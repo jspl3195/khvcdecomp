@@ -581,6 +581,19 @@ typedef struct SwvKeyframeSequence {
  * The constructor (FUN_010292b8) sets JSR-184 1.1, Fog()'s defaults: LINEAR, density 1.0, near 0.0, far
  * 1.0, colour 0. */
 
+/* ---- Light (class 13), the native object (no struct yet) ----------------------------------------
+ * 0xac bytes (FUN_0100eb7c); its fields (GUESS: the names; swvM3G_ReadLight, M3G file format section
+ * 11.13):
+ *   +0x88 .. +0x90    the attenuation: constant, linear, quadratic (floats)
+ *   +0x94             the colour (0x00RRGGBB)
+ *   +0x98             the intensity (a float)
+ *   +0x9c / +0xa0     the spot angle (degrees, 0 .. 90) and the spot exponent (0 .. 128), floats
+ *   +0xa4             the mode: AMBIENT 0x80, DIRECTIONAL 0x81, OMNI 0x82, SPOT 0x83
+ *   +0xa8             set by every setter (swvLight_Set*Value, swvLight_SetColor; GUESS: changed)
+ * The constructor sets JSR-184 1.1, Light()'s defaults: DIRECTIONAL, white (0xffffff), intensity 1.0,
+ * attenuation 1, 0, 0, spot angle 45.0, exponent 0; and +0xa8. Its BREW slots 43 - 52
+ * (swv_InitVtbl_Light): get / set of the mode, colour, intensity, spot angle, spot exponent. */
+
 /* ---- the M3G reader, the Loader's stream parser (no struct yet) ------------------------------------
  * 0xe8 bytes (swvM3GReader_New / swvM3GReader_Construct); its engine vtables 0x01002410 at +0 and
  * 0x01002438 at +4. Its slots: +0x04 swvM3GReader_Begin, +0x08 swvM3GReader_Feed, +0x0c

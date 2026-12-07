@@ -29183,13 +29183,17 @@ void swvTexture2D_SetImage(uint8 *texture,uint8 *image)
     swv_Throw(INTEGER_MINUS_1301);   /* the binary: a tail jump */
 }
 
-/* ==== 0x01021B6C  (file offset 0x21B6C)  FUN_01021b6c ================================================ */
-void FUN_01021b6c(int param_1,undefined4 param_2)
+/* ==== 0x01021B6C  (file offset 0x21B6C)  swvLight_SetIntensityValue ================================== */
+/* JSR-184 1.1, Light.setIntensity: stores the intensity (+0x98, a float's bits) of the Light light,
+   with no check (the spec: "may be negative or zero"; the colour is multiplied by it before lighting).
+   Then +0xa8 set (GUESS: changed), as every Light setter does. swvLight_SetIntensity (BREW slot 48)
+   runs swv_CheckFloat on it first. Evidence: 0x01021b6c - 0x01021b78 (`str r1, [r0, #0x98]`, `mov r1,
+   #1` / `str r1, [r0, #0xa8]`). */
+void swvLight_SetIntensityValue(uint8 *light,uint32 intensity)
 
 {
-  *(undefined4 *)(param_1 + 0x98) = param_2;
-  *(undefined4 *)(param_1 + 0xa8) = 1;
-  return;
+  *(uint32 *)(light + 0x98) = intensity;
+  *(int32 *)(light + 0xa8) = 1;
 }
 
 /* ==== 0x01021B7C  (file offset 0x21B7C)  FUN_01021b7c ================================================ */
@@ -29436,13 +29440,17 @@ void FUN_01021e64(int param_1,int param_2)
   return;
 }
 
-/* ==== 0x01021EC8  (file offset 0x21EC8)  FUN_01021ec8 ================================================ */
-void FUN_01021ec8(int param_1,undefined4 param_2)
+/* ==== 0x01021EC8  (file offset 0x21EC8)  swvLight_SetModeValue ======================================= */
+/* JSR-184 1.1, Light.setMode: stores the mode (+0xa4: AMBIENT 0x80, DIRECTIONAL 0x81, OMNI 0x82, SPOT
+   0x83) of the Light light, unchecked. Then +0xa8 set (GUESS: changed), as every Light setter does.
+   swvLight_SetMode (BREW slot 44) refuses any other value first (-1301, IllegalArgumentException, as
+   the spec). Evidence: 0x01021ec8 - 0x01021ed4 (`str r1, [r0, #0xa4]`, `mov r1, #1` / `str r1, [r0,
+   #0xa8]`). */
+void swvLight_SetModeValue(uint8 *light,int32 mode)
 
 {
-  *(undefined4 *)(param_1 + 0xa4) = param_2;
-  *(undefined4 *)(param_1 + 0xa8) = 1;
-  return;
+  *(int32 *)(light + 0xa4) = mode;
+  *(int32 *)(light + 0xa8) = 1;
 }
 
 /* ==== 0x01021ED8  (file offset 0x21ED8)  swvPolygonMode_SetFlags ===================================== */
@@ -30815,22 +30823,30 @@ void swvAnimationController_SetSpeedValue(uint8 *controller,uint32 speed,int32 w
   *(uint32 *)(controller + 0x2c) = speed;
 }
 
-/* ==== 0x0102327C  (file offset 0x2327C)  FUN_0102327c ================================================ */
-void FUN_0102327c(int param_1,undefined4 param_2)
+/* ==== 0x0102327C  (file offset 0x2327C)  swvLight_SetSpotAngleValue ================================== */
+/* JSR-184 1.1, Light.setSpotAngle: stores the spot cone angle (+0x9c, a float's bits, degrees) of the
+   Light light, unchecked. Then +0xa8 set (GUESS: changed), as every Light setter does.
+   swvLight_SetSpotAngle (BREW slot 50) refuses one outside [0, 90] first (-1301,
+   IllegalArgumentException, as the spec). Evidence: 0x0102327c - 0x01023288 (`str r1, [r0, #0x9c]`,
+   `mov r1, #1` / `str r1, [r0, #0xa8]`). */
+void swvLight_SetSpotAngleValue(uint8 *light,uint32 angle)
 
 {
-  *(undefined4 *)(param_1 + 0x9c) = param_2;
-  *(undefined4 *)(param_1 + 0xa8) = 1;
-  return;
+  *(uint32 *)(light + 0x9c) = angle;
+  *(int32 *)(light + 0xa8) = 1;
 }
 
-/* ==== 0x0102328C  (file offset 0x2328C)  FUN_0102328c ================================================ */
-void FUN_0102328c(int param_1,undefined4 param_2)
+/* ==== 0x0102328C  (file offset 0x2328C)  swvLight_SetSpotExponentValue =============================== */
+/* JSR-184 1.1, Light.setSpotExponent: stores the spot exponent (+0xa0, a float's bits) of the Light
+   light, unchecked. Then +0xa8 set (GUESS: changed), as every Light setter does.
+   swvLight_SetSpotExponent (BREW slot 52) refuses one outside [0, 128] first (-1301,
+   IllegalArgumentException, as the spec). Evidence: 0x0102328c - 0x01023298 (`str r1, [r0, #0xa0]`,
+   `mov r1, #1` / `str r1, [r0, #0xa8]`). */
+void swvLight_SetSpotExponentValue(uint8 *light,uint32 exponent)
 
 {
-  *(undefined4 *)(param_1 + 0xa0) = param_2;
-  *(undefined4 *)(param_1 + 0xa8) = 1;
-  return;
+  *(uint32 *)(light + 0xa0) = exponent;
+  *(int32 *)(light + 0xa8) = 1;
 }
 
 /* ==== 0x0102329C  (file offset 0x2329C)  FUN_0102329c ================================================ */
@@ -46108,8 +46124,11 @@ int32 swv_Create_Light(void **ppObj)
   return result;
 }
 
-/* ==== 0x01032E58  (file offset 0x32E58)  FUN_01032e58 ================================================ */
-void FUN_01032e58(int param_1,uint *param_2)
+/* ==== 0x01032E58  (file offset 0x32E58)  swvLight_GetColor =========================================== */
+/* (not yet rewritten) JSR-184 1.1, Light.getColor. ISwerveObject slot 45 (+0xb4) of Light
+   (swv_InitVtbl_Light's pVtbl[0x2d]), on the native object (po->pNative, +4, less 4): *pColor = the
+   colour (+0x94) & 0xffffff. */
+void swvLight_GetColor(int param_1,uint *param_2)
 
 {
   int iVar1;
@@ -46136,8 +46155,11 @@ void FUN_01032e74(int param_1,undefined4 *param_2)
   return;
 }
 
-/* ==== 0x01032E8C  (file offset 0x32E8C)  FUN_01032e8c ================================================ */
-void FUN_01032e8c(int param_1,undefined4 *param_2)
+/* ==== 0x01032E8C  (file offset 0x32E8C)  swvLight_GetIntensity ======================================= */
+/* (not yet rewritten) JSR-184 1.1, Light.getIntensity. ISwerveObject slot 47 (+0xbc) of Light
+   (swv_InitVtbl_Light's pVtbl[0x2f]), on the native object (po->pNative, +4, less 4): *pIntensity = the
+   intensity (+0x98). */
+void swvLight_GetIntensity(int param_1,undefined4 *param_2)
 
 {
   int iVar1;
@@ -46164,8 +46186,11 @@ void FUN_01032ea4(int param_1,undefined4 *param_2)
   return;
 }
 
-/* ==== 0x01032EBC  (file offset 0x32EBC)  FUN_01032ebc ================================================ */
-void FUN_01032ebc(int param_1,undefined4 *param_2)
+/* ==== 0x01032EBC  (file offset 0x32EBC)  swvLight_GetMode ============================================ */
+/* (not yet rewritten) JSR-184 1.1, Light.getMode. ISwerveObject slot 43 (+0xac) of Light
+   (swv_InitVtbl_Light's pVtbl[0x2b]), on the native object (po->pNative, +4, less 4): *pMode = the mode
+   (+0xa4). */
+void swvLight_GetMode(int param_1,undefined4 *param_2)
 
 {
   int iVar1;
@@ -46192,8 +46217,11 @@ void FUN_01032ed4(int param_1,undefined4 *param_2)
   return;
 }
 
-/* ==== 0x01032EEC  (file offset 0x32EEC)  FUN_01032eec ================================================ */
-void FUN_01032eec(int param_1,undefined4 *param_2)
+/* ==== 0x01032EEC  (file offset 0x32EEC)  swvLight_GetSpotAngle ======================================= */
+/* (not yet rewritten) JSR-184 1.1, Light.getSpotAngle. ISwerveObject slot 49 (+0xc4) of Light
+   (swv_InitVtbl_Light's pVtbl[0x31]), on the native object (po->pNative, +4, less 4): *pAngle = the
+   spot angle (+0x9c). */
+void swvLight_GetSpotAngle(int param_1,undefined4 *param_2)
 
 {
   int iVar1;
@@ -46206,8 +46234,11 @@ void FUN_01032eec(int param_1,undefined4 *param_2)
   return;
 }
 
-/* ==== 0x01032F04  (file offset 0x32F04)  FUN_01032f04 ================================================ */
-void FUN_01032f04(int param_1,undefined4 *param_2)
+/* ==== 0x01032F04  (file offset 0x32F04)  swvLight_GetSpotExponent ==================================== */
+/* (not yet rewritten) JSR-184 1.1, Light.getSpotExponent. ISwerveObject slot 51 (+0xcc) of Light
+   (swv_InitVtbl_Light's pVtbl[0x33]), on the native object (po->pNative, +4, less 4): *pExponent = the
+   spot exponent (+0xa0). */
+void swvLight_GetSpotExponent(int param_1,undefined4 *param_2)
 
 {
   int iVar1;
@@ -46227,18 +46258,21 @@ void swv_InitVtbl_Light(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the Light BREW vtable
                        (0xe4 bytes = 57 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 12 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
+                       swvObj_QueryInterface's table. Slots 43 - 52 (pVtbl[0x2b] - [0x34]): the
+                       JSR-184 1.1 Light accessors, get / set of the mode, colour, intensity, spot angle
+                       and spot exponent (swvLight_GetMode .. swvLight_SetSpotExponent; the setters
+                       check as the spec); the others not yet identified. */
   FUN_01034a6c();
-  pVtbl[0x2b] = (void *)(ADDRESS_OF_FUNCTION_01032ebc_OFFSET + 0x1032f34);
-  pVtbl[0x2c] = (void *)(ADDRESS_OF_FUNCTION_01033174_OFFSET + 0x1032f40);
-  pVtbl[0x2d] = (void *)(ADDRESS_OF_FUNCTION_01032e58_OFFSET + 0x1032f4c);
-  pVtbl[0x2e] = (void *)(ADDRESS_OF_FUNCTION_010330f8_OFFSET + 0x1032f58);
-  pVtbl[0x2f] = (void *)(ADDRESS_OF_FUNCTION_01032e8c_OFFSET + 0x1032f64);
-  pVtbl[0x30] = (void *)(ADDRESS_OF_FUNCTION_01033108_OFFSET + 0x1032f70);
-  pVtbl[0x31] = (void *)(ADDRESS_OF_FUNCTION_01032eec_OFFSET + 0x1032f7c);
-  pVtbl[0x32] = (void *)(ADDRESS_OF_FUNCTION_010331ec_OFFSET + 0x1032f88);
-  pVtbl[0x33] = (void *)(ADDRESS_OF_FUNCTION_01032f04_OFFSET + 0x1032f94);
-  pVtbl[0x34] = (void *)(ADDRESS_OF_FUNCTION_01033294_OFFSET + 0x1032fa0);
+  pVtbl[0x2b] = (void *)(ADDRESS_OF_swvLight_GetMode_OFFSET + 0x1032f34);
+  pVtbl[0x2c] = (void *)(ADDRESS_OF_swvLight_SetMode_OFFSET + 0x1032f40);
+  pVtbl[0x2d] = (void *)(ADDRESS_OF_swvLight_GetColor_OFFSET + 0x1032f4c);
+  pVtbl[0x2e] = (void *)(ADDRESS_OF_swvLight_SetColor_OFFSET + 0x1032f58);
+  pVtbl[0x2f] = (void *)(ADDRESS_OF_swvLight_GetIntensity_OFFSET + 0x1032f64);
+  pVtbl[0x30] = (void *)(ADDRESS_OF_swvLight_SetIntensity_OFFSET + 0x1032f70);
+  pVtbl[0x31] = (void *)(ADDRESS_OF_swvLight_GetSpotAngle_OFFSET + 0x1032f7c);
+  pVtbl[0x32] = (void *)(ADDRESS_OF_swvLight_SetSpotAngle_OFFSET + 0x1032f88);
+  pVtbl[0x33] = (void *)(ADDRESS_OF_swvLight_GetSpotExponent_OFFSET + 0x1032f94);
+  pVtbl[0x34] = (void *)(ADDRESS_OF_swvLight_SetSpotExponent_OFFSET + 0x1032fa0);
   pVtbl[0x35] = (void *)(ADDRESS_OF_FUNCTION_01032e74_OFFSET + 0x1032fac);
   pVtbl[0x36] = (void *)(ADDRESS_OF_FUNCTION_01032ea4_OFFSET + 0x1032fb8);
   pVtbl[0x37] = (void *)(ADDRESS_OF_FUNCTION_01032ed4_OFFSET + 0x1032fc4);
@@ -46299,8 +46333,12 @@ undefined4 FUN_0103300c(int param_1,undefined4 param_2,undefined4 param_3,undefi
   return uVar7;
 }
 
-/* ==== 0x010330F8  (file offset 0x330F8)  FUN_010330f8 ================================================ */
-void FUN_010330f8(int param_1,uint param_2)
+/* ==== 0x010330F8  (file offset 0x330F8)  swvLight_SetColor =========================================== */
+/* (not yet rewritten) JSR-184 1.1, Light.setColor. ISwerveObject slot 46 (+0xb8) of Light
+   (swv_InitVtbl_Light's pVtbl[0x2e]), on the native object (po->pNative, +4, less 4): the colour &
+   0xffffff (the spec: the high 8 bits are ignored) stored at +0x94 and +0xa8 set, inline (no engine
+   setter, no error frame, nothing to refuse). */
+void swvLight_SetColor(int param_1,uint param_2)
 
 {
   int iVar1;
@@ -46314,8 +46352,12 @@ void FUN_010330f8(int param_1,uint param_2)
   return;
 }
 
-/* ==== 0x01033108  (file offset 0x33108)  FUN_01033108 ================================================ */
-undefined4 FUN_01033108(int param_1,undefined4 param_2)
+/* ==== 0x01033108  (file offset 0x33108)  swvLight_SetIntensity ======================================= */
+/* (not yet rewritten) JSR-184 1.1, Light.setIntensity. ISwerveObject slot 48 (+0xc0) of Light
+   (swv_InitVtbl_Light's pVtbl[0x30]), on the native object (po->pNative, +4, less 4): in an error
+   frame, swv_CheckFloat on the intensity (-1001 for a denormal, an infinity or a NaN; the spec refuses
+   nothing), then swvLight_SetIntensityValue; 0, or on an error its result code. */
+undefined4 swvLight_SetIntensity(int param_1,undefined4 param_2)
 
 {
   int iVar1;
@@ -46332,7 +46374,7 @@ undefined4 FUN_01033108(int param_1,undefined4 param_2)
       iVar1 = iVar1 + -4;
     }
     uVar2 = swv_CheckFloat(param_2);
-    FUN_01021b6c(iVar1,uVar2);
+    swvLight_SetIntensityValue((uint8 *)iVar1,(uint32)uVar2);
     swv_TryPop();
   }
   else {
@@ -46341,8 +46383,13 @@ undefined4 FUN_01033108(int param_1,undefined4 param_2)
   return uVar3;
 }
 
-/* ==== 0x01033174  (file offset 0x33174)  FUN_01033174 ================================================ */
-undefined4 FUN_01033174(int param_1,int param_2)
+/* ==== 0x01033174  (file offset 0x33174)  swvLight_SetMode ============================================ */
+/* (not yet rewritten) JSR-184 1.1, Light.setMode. ISwerveObject slot 44 (+0xb0) of Light
+   (swv_InitVtbl_Light's pVtbl[0x2c]), on the native object (po->pNative, +4, less 4): in an error
+   frame, -1301 (IllegalArgumentException, as the spec) unless mode is AMBIENT 0x80 .. SPOT 0x83 (mode -
+   0x80 above 3, unsigned), then swvLight_SetModeValue; 0, or on an error its result code
+   (swv_ErrorToResult). */
+undefined4 swvLight_SetMode(int param_1,int param_2)
 
 {
   int iVar1;
@@ -46360,7 +46407,7 @@ undefined4 FUN_01033174(int param_1,int param_2)
     if (3 < param_2 - 0x80U) {
       swv_Throw(INTEGER_MINUS_1301);
     }
-    FUN_01021ec8(iVar1,param_2);
+    swvLight_SetModeValue((uint8 *)iVar1,param_2);
     swv_TryPop();
   }
   else {
@@ -46369,8 +46416,13 @@ undefined4 FUN_01033174(int param_1,int param_2)
   return uVar2;
 }
 
-/* ==== 0x010331EC  (file offset 0x331EC)  FUN_010331ec ================================================ */
-undefined4 FUN_010331ec(int param_1,undefined4 param_2)
+/* ==== 0x010331EC  (file offset 0x331EC)  swvLight_SetSpotAngle ======================================= */
+/* (not yet rewritten) JSR-184 1.1, Light.setSpotAngle. ISwerveObject slot 50 (+0xc8) of Light
+   (swv_InitVtbl_Light's pVtbl[0x32]), on the native object (po->pNative, +4, less 4): in an error
+   frame, swv_CheckFloat on the angle, -1301 (IllegalArgumentException, as the spec) unless 0 <= angle
+   <= 90 (swv_fcmp_c / swv_fcmp_b against swv_CheckFloat(0) and (90.0)), then
+   swvLight_SetSpotAngleValue; 0, or on an error its result code. */
+undefined4 swvLight_SetSpotAngle(int param_1,undefined4 param_2)
 
 {
   int iVar1;
@@ -46402,13 +46454,18 @@ undefined4 FUN_010331ec(int param_1,undefined4 param_2)
   }
   swv_Throw(INTEGER_MINUS_1301);
 LAB_01033264:
-  FUN_0102327c(iVar1,uVar2);
+  swvLight_SetSpotAngleValue((uint8 *)iVar1,(uint32)uVar2);
   swv_TryPop();
   return 0;
 }
 
-/* ==== 0x01033294  (file offset 0x33294)  FUN_01033294 ================================================ */
-undefined4 FUN_01033294(int param_1,undefined4 param_2)
+/* ==== 0x01033294  (file offset 0x33294)  swvLight_SetSpotExponent ==================================== */
+/* (not yet rewritten) JSR-184 1.1, Light.setSpotExponent. ISwerveObject slot 52 (+0xd0) of Light
+   (swv_InitVtbl_Light's pVtbl[0x34]), on the native object (po->pNative, +4, less 4): in an error
+   frame, swv_CheckFloat on the exponent, -1301 (IllegalArgumentException, as the spec) unless 0 <=
+   exponent <= 128 (against 0 and 128.0), then swvLight_SetSpotExponentValue; 0, or on an error its
+   result code. */
+undefined4 swvLight_SetSpotExponent(int param_1,undefined4 param_2)
 
 {
   int iVar1;
@@ -46440,7 +46497,7 @@ undefined4 FUN_01033294(int param_1,undefined4 param_2)
   }
   swv_Throw(INTEGER_MINUS_1301);
 LAB_0103330c:
-  FUN_0102328c(iVar1,uVar2);
+  swvLight_SetSpotExponentValue((uint8 *)iVar1,(uint32)uVar2);
   swv_TryPop();
   return 0;
 }
