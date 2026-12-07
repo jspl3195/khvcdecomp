@@ -598,7 +598,7 @@ uint32 swvAnimationController_Speed(const uint8 *controller);   /* 0x01010818 JS
 uint8 *swvVertexBuffer_GetTexCoordsValue(const uint8 *buffer,uint32 index,int32 length,uint32 *scaleBias);   /* 0x01010828 JSR-184 1.1, see swv21brew.c */
 int32 swvNode_GetTransformTo(uint8 *node,uint8 *target,uint8 *transform);   /* 0x010108D4 JSR-184 1.1, see swv21brew.c */
 int FUN_01010924(int param_1,int param_2);
-undefined4 FUN_01010938(int param_1);
+undefined4 swvSkinnedMesh_SkinnedBuffer(int param_1);   /* 0x01010938 GUESS: name, see swv21brew.c */
 int32 swvNode_Depth(const uint8 *node);   /* 0x01010CC8 GUESS: name, see swv21brew.c */
 int FUN_01010cf4(int param_1,int param_2,undefined4 param_3,int param_4);
 int FUN_01010d40(int param_1,int param_2,undefined4 param_3,int param_4);
@@ -826,7 +826,7 @@ undefined8 FUN_01020b64(int param_1,undefined4 param_2,undefined4 param_3,undefi
 void FUN_01020bcc(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5);
 void swvPolygonMode_SetCullingValue(uint8 *mode,int32 culling);   /* 0x01020C1C GUESS: name, see swv21brew.c */
 void FUN_01020c44(int param_1,undefined4 param_2);
-void FUN_01020c60(int param_1,int param_2,int param_3,undefined2 param_4);
+void swvVertexArray_SetComponent(uint8 *array,int32 vertex,int32 component,int32 value);   /* 0x01020C60 GUESS: name, see swv21brew.c */
 void FUN_01020c90(int param_1,int param_2);
 void FUN_01020cc0(int param_1,int param_2,undefined4 param_3,int param_4);
 void FUN_01020d0c(int *param_1,int param_2);

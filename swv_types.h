@@ -301,7 +301,7 @@ typedef struct SwvExtObject {
  *                     changed, node +0x3d bit 3; cleared by swvSkinnedMesh_BoneMatrix)
  * The mesh's out-of-date flags, set by swvSkinnedMesh_MarkMovedBones before each draw:
  *   +0xf4             the bone sets' matrices (swvSkinnedMesh_BoneSetMatrix makes them again, clears it)
- *   +0xf8             the skinned VertexBuffer (FUN_01010938 makes it again, clears it)
+ *   +0xf8             the skinned VertexBuffer (swvSkinnedMesh_SkinnedBuffer makes it again, clears it)
  * GUESS: the field names. */
 typedef struct SwvSkinBone {
     int32    weight;        /* +0x00 swvSkin_VertexBones keeps the heaviest */
@@ -481,8 +481,11 @@ typedef struct SwvKeyframeSequence {
  * them), +0xc8 / +0xcc the morph targets and their count, +0xd4 their weights: an engine dynamic array
  * (FUN_01023184), +0xd8 the floats (as uint32 bits), +0xdc their count (swvMorphingMesh_Weights;
  * FUN_01006918 copies them).
- * A SkinnedMesh's (FUN_01010938): +0xf8 set when the skinned buffer must be made again, +0x100 the
- * skinned VertexBuffer; its bones and skinning data: SkinnedMesh skinning data, above. */
+ * A SkinnedMesh's (swvSkinnedMesh_SkinnedBuffer): +0xf8 set when the skinned buffer must be made again,
+ * +0x100 the skinned VertexBuffer (its positions always 16-bit, the scale fitted to the largest skinned
+ * magnitude, the bias 0), +0x104 the work buffer (an engine dynamic array: +0x108 its items, x, y, z
+ * floats as uint32 bits a vertex; +0x10c their count); its bones and skinning data: SkinnedMesh skinning
+ * data, above. */
 
 /* ---- VertexArray (class 29), the native object (no struct yet) ------------------------------
  * The fields its readers use (GUESS: the names; swvVertexArray_GetComponent, FUN_010257fc,
@@ -492,7 +495,7 @@ typedef struct SwvKeyframeSequence {
  *   +0x24             the bytes per component: 1 (signed bytes) or 2 (signed 16-bit words)
  *   +0x2c             the values, vertex after vertex
  *   +0x38             set by the setters (swvVertexArray_SetShorts, swvVertexArray_SetBytes,
- *                     swvVertexArray_SetFixed; GUESS: changed) */
+ *                     swvVertexArray_SetFixed, swvVertexArray_SetComponent; GUESS: changed) */
 
 /* ---- PolygonMode (class 20), the native object (no struct yet) --------------------------------
  * +0x1c, its flags word (GUESS: the names, JSR-184 PolygonMode; swvPolygonMode_SetFlags and the

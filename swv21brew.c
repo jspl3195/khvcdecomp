@@ -12367,8 +12367,8 @@ void swv_SpanFillTextured(uint8 *raster)
    componentSize): componentSize 1 or 2; M3G file format section 11.28). The array: +0x1c the vertex count,
    +0x20 the components per vertex, +0x24 the component size, +0x2c the values. Evidence: 0x0100e490 -
    0x0100e4b4 (mla, mul, ldrsbeq / ldrshne; Ghidra's (char) cast is that signed byte, wrong where char
-   is unsigned). Every caller (FUN_01010938, FUN_01015ce8, FUN_01025a50) converts the result straight
-   to float (swv_fflt), as x, y and z. */
+   is unsigned). Every caller (swvSkinnedMesh_SkinnedBuffer, FUN_01015ce8, FUN_01025a50) converts the
+   result straight to float (swv_fflt), as x, y and z. swvVertexArray_SetComponent is its writer. */
 int32 swvVertexArray_GetComponent(uint8 *array,int32 vertex,int32 component)
 
 {
@@ -14093,13 +14093,13 @@ int FUN_0100fdec(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
 /* ==== 0x0100FE8C  (file offset 0x0FE8C)  swvSkinnedMesh_BoneSetMatrix ================================ */
 /* GUESS (not yet rewritten): name. The matrix of bone set param_2 of the SkinnedMesh param_1 (its +0xd4
    list, 0x4c bytes a set; swv_types.h, SwvSkinBoneSet): the skinning data built first
-   (swvSkin_BuildBoneSets; Ghidra had dropped its argument, the mesh); when the bone sets are out of
-   date (+0xf4, swvSkinnedMesh_MarkMovedBones) and param_2 is above 0 (set 0 is the no-bone template),
-   each set from 1 gets the weighted sum of its (at most 2) bones' matrices (swvSkinnedMesh_BoneMatrix,
-   each times its weight, swv_fflt, times the set's weight scale +0x48: FUN_0101da48; the second added,
-   FUN_01027970), its elements 3, 7 and 11 set to 0 and 15 to 1.0 (the projective part) and its flags
-   made again (FUN_0101d674); a set whose first bone is 0xffff ends the walk; then +0xf4 cleared. Returns
-   the set's matrix (+4). Called by FUN_01010938 (the skinned positions) and FUN_0100a470. */
+   (swvSkin_BuildBoneSets; Ghidra had dropped its argument, the mesh); when the bone sets are out of date
+   (+0xf4, swvSkinnedMesh_MarkMovedBones) and param_2 is above 0 (set 0 is the no-bone template), each set
+   from 1 gets the weighted sum of its (at most 2) bones' matrices (swvSkinnedMesh_BoneMatrix, each times
+   its weight, swv_fflt, times the set's weight scale +0x48: FUN_0101da48; the second added, FUN_01027970),
+   its elements 3, 7 and 11 set to 0 and 15 to 1.0 (the projective part) and its flags made again
+   (FUN_0101d674); a set whose first bone is 0xffff ends the walk; then +0xf4 cleared. Returns the set's
+   matrix (+4). Called by swvSkinnedMesh_SkinnedBuffer (the skinned positions) and FUN_0100a470. */
 int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2)
 
 {
@@ -14693,16 +14693,22 @@ int FUN_01010924(int param_1,int param_2)
   return param_2 + 0xc;
 }
 
-/* ==== 0x01010938  (file offset 0x10938)  FUN_01010938 ================================================ */
-/* GUESS (not yet rewritten): a SkinnedMesh's skinned positions, made again when +0xf8 is set: error -1300
-   when its own buffer (swvMesh_VertexBuffer) has no positions; a new VertexBuffer at +0x100 the first time
-   (FUN_01028898); the bone sets (swvSkin_BuildBoneSets), each position read as floats
-   (swvVertexArray_GetComponent, swv_fflt), transformed by its bones and stored
-   (swvVertexBuffer_SetPositionsValue). */
+/* ==== 0x01010938  (file offset 0x10938)  swvSkinnedMesh_SkinnedBuffer ================================ */
+/* GUESS (not yet rewritten): name. A SkinnedMesh's skinned VertexBuffer (+0x100, returned), its
+   positions made again when +0xf8 is set: error -1300 when its own buffer (swvMesh_VertexBuffer) has no
+   positions; the first time a new VertexBuffer (FUN_01028898) with a new 16-bit positions array
+   (FUN_010286dc, FUN_01008144 with component size 2, swvVertexBuffer_SetPositionsValue); its default
+   colour copied from the mesh's buffer; the bone sets (swvSkin_BuildBoneSets), and each vertex's position
+   read as floats (swvVertexArray_GetComponent, swv_fflt), transformed by its bone set's matrix
+   (swvSkinnedMesh_BoneSetMatrix, with the mesh buffer's position scale and bias) into the work buffer
+   (+0x104, x, y, z floats a vertex; JSR-184 1.1, SkinnedMesh: v' = sum w M B v). Then made 16-bit again:
+   the scale the largest magnitude over 32767.0 (0x46FFFE00), each value times its inverse made an
+   integer (swv_ffix) and stored (swvVertexArray_SetComponent), the buffer's position scale (+0x44) set
+   to it and its bias (+0x38) to 0, 0, 0 (the engine's choice: the spec leaves the result's form open). */
 /* WARNING: Removing unreachable block (ram,0x01010a24) */
 /* WARNING: Removing unreachable block (ram,0x01010a30) */
 
-undefined4 FUN_01010938(int param_1)
+undefined4 swvSkinnedMesh_SkinnedBuffer(int param_1)
 
 {
   int iVar1;
@@ -14812,11 +14818,11 @@ undefined4 FUN_01010938(int param_1)
       uVar9 = swv_fmul(puVar10[2],uVar7);
       puVar10[2] = uVar9;
       uVar8 = swv_ffix(uVar8);
-      FUN_01020c60(uVar15,iVar2,0,uVar8);
+      swvVertexArray_SetComponent((uint8 *)uVar15,iVar2,0,(int32)uVar8);
       uVar8 = swv_ffix(puVar10[1]);
-      FUN_01020c60(uVar15,iVar2,1,uVar8);
+      swvVertexArray_SetComponent((uint8 *)uVar15,iVar2,1,(int32)uVar8);
       uVar8 = swv_ffix(puVar10[2]);
-      FUN_01020c60(uVar15,iVar2,2,uVar8);
+      swvVertexArray_SetComponent((uint8 *)uVar15,iVar2,2,(int32)uVar8);
     }
     *(undefined4 *)(*(int *)(param_1 + 0x100) + 0x44) = uVar4;
     local_bc = 0;
@@ -15040,7 +15046,7 @@ uint8 *swvVertexBuffer_Array(const uint8 *buffer,int32 attribute)
    made with: a MorphingMesh blends it into its morphed buffer (+0xb0), a SkinnedMesh skins it into
    +0x100. Evidence: 0x01010f90 - 0x01010f94 (`ldr r0, [r0, #0x88]` / `bx lr`). The BREW-facing
    swvMesh_GetVertexBuffer does not call it: it asks the mesh's engine vtable +0x2c instead. Used by
-   FUN_010104f0 and FUN_01010938. */
+   FUN_010104f0 and swvSkinnedMesh_SkinnedBuffer. */
 uint8 *swvMesh_VertexBuffer(const uint8 *mesh)
 
 {
@@ -19442,7 +19448,7 @@ void FUN_01015ce8(undefined4 param_1,int param_2,int *param_3)
       local_64 = (*(code *)(*(int *)(*local_28 + 0x34) + *local_28))();
     }
     else {
-      local_64 = FUN_01010938();
+      local_64 = swvSkinnedMesh_SkinnedBuffer();
     }
     local_68 = local_28[0x25];
     local_6c = *(int *)(local_64 + 0x24);
@@ -25082,17 +25088,17 @@ void FUN_0101d554(int *param_1,int param_2,undefined4 param_3,undefined4 param_4
 
 /* ==== 0x0101D598  (file offset 0x1D598)  swvSkinnedMesh_MarkMovedBones =============================== */
 /* GUESS: name. Marks what of the SkinnedMesh mesh its moved bones make out of date, before the draw
-   (FUN_0101a514, for a SkinnedMesh, then the skeleton): for each bone entry (+0xb4, 0x90 bytes each,
-   +0xb8 their count; swv_types.h, SkinnedMesh) its out-of-date flag (+0x8c) is set when its bone node
-   (+0) has its transform-changed bit (node +0x3d bit 3, which FUN_01023d00 sets on a node and its
-   descendants) and stays set until swvSkinnedMesh_BoneMatrix makes the bone's matrix again; then
-   the bone sets' flag (mesh +0xf4, swvSkinnedMesh_BoneSetMatrix) and the skinned buffer's (+0xf8,
-   FUN_01010938) are set with it. The matrix it keeps current is M B of JSR-184 1.1, SkinnedMesh (v' =
-   sum w M B v: B the at-rest transformation from the mesh to the bone, M the bone's to a reference
-   system, here the mesh's own); the out-of-date flags are engine behaviour. Evidence: 0x0101d598 -
-   0x0101d61c (`ldr r1, [r0, #0xb4]`, `add r3, r2, r2, lsl #3` / `add r3, r1, r3, lsl #4`, `ldr lr, [r3,
-   #0x8c]`, `ldrb r1, [r1, #0x3d]` / `tst ip, r1, lsr #3`, `str r1, [r3, #0x8c]`, `str r1, [r0, #0xf4]`,
-   `str r1, [r0, #0xf8]`, `ldr r1, [r0, #0xb8]` / `cmp r1, r2` / `bgt`). */
+   (FUN_0101a514, for a SkinnedMesh, then the skeleton): for each bone entry (+0xb4, 0x90 bytes each, +0xb8
+   their count; swv_types.h, SkinnedMesh) its out-of-date flag (+0x8c) is set when its bone node (+0) has
+   its transform-changed bit (node +0x3d bit 3, which FUN_01023d00 sets on a node and its descendants) and
+   stays set until swvSkinnedMesh_BoneMatrix makes the bone's matrix again; then the bone sets' flag (mesh
+   +0xf4, swvSkinnedMesh_BoneSetMatrix) and the skinned buffer's (+0xf8, swvSkinnedMesh_SkinnedBuffer) are
+   set with it. The matrix it keeps current is M B of JSR-184 1.1, SkinnedMesh (v' = sum w M B v: B the
+   at-rest transformation from the mesh to the bone, M the bone's to a reference system, here the mesh's
+   own); the out-of-date flags are engine behaviour. Evidence: 0x0101d598 - 0x0101d61c (`ldr r1, [r0,
+   #0xb4]`, `add r3, r2, r2, lsl #3` / `add r3, r1, r3, lsl #4`, `ldr lr, [r3, #0x8c]`, `ldrb r1, [r1,
+   #0x3d]` / `tst ip, r1, lsr #3`, `str r1, [r3, #0x8c]`, `str r1, [r0, #0xf4]`, `str r1, [r0, #0xf8]`,
+   `ldr r1, [r0, #0xb8]` / `cmp r1, r2` / `bgt`). */
 void swvSkinnedMesh_MarkMovedBones(uint8 *mesh)
 
 {
@@ -28513,23 +28519,28 @@ void FUN_01020c44(int param_1,undefined4 param_2)
   return;
 }
 
-/* ==== 0x01020C60  (file offset 0x20C60)  FUN_01020c60 ================================================ */
-void FUN_01020c60(int param_1,int param_2,int param_3,undefined2 param_4)
+/* ==== 0x01020C60  (file offset 0x20C60)  swvVertexArray_SetComponent ================================= */
+/* GUESS: name. Writes one component of one vertex of a native VertexArray, the counterpart of
+   swvVertexArray_GetComponent: the element vertex * components (+0x20) + component of its values (+0x2c),
+   a byte when the component size (+0x24) is 1, a 16-bit word otherwise (JSR-184 1.1, VertexArray:
+   component size 1 or 2), value's low 8 or 16 bits (wrapped, not clamped); then +0x38 set (GUESS:
+   changed), as the setters do. Nothing is checked. The one caller, swvSkinnedMesh_SkinnedBuffer, stores
+   the skinned positions with it (always 16-bit), each a float made an integer (swv_ffix): value is a full
+   word (Ghidra had read only its low half). Evidence: 0x01020c60 - 0x01020c8c (`mla r1, ip, r1, r2`, `mul
+   r1, r2, r1`, `cmp r2, #1` / `strhne r3, [r1]` / `strbeq r3, [r1]`, `mov r1, #1` / `str r1, [r0,
+   #0x38]`). */
+void swvVertexArray_SetComponent(uint8 *array,int32 vertex,int32 component,int32 value)
 
 {
-  undefined2 *puVar1;
-  
-  puVar1 = (undefined2 *)
-           (*(int *)(param_1 + 0x2c) +
-           *(int *)(param_1 + 0x24) * (*(int *)(param_1 + 0x20) * param_2 + param_3));
-  if (*(int *)(param_1 + 0x24) == 1) {
-    *(char *)puVar1 = (char)param_4;
-  }
-  else {
-    *puVar1 = param_4;
-  }
-  *(undefined4 *)(param_1 + 0x38) = 1;
-  return;
+  int32 size = *(const int32 *)(array + 0x24);
+  uint8 *element =
+      *(uint8 **)(array + 0x2c) + size * (*(const int32 *)(array + 0x20) * vertex + component);
+
+  if (size == 1)
+    *element = (uint8)value;
+  else
+    *(int16 *)element = (int16)value;
+  *(int32 *)(array + 0x38) = 1;
 }
 
 /* ==== 0x01020C90  (file offset 0x20C90)  FUN_01020c90 ================================================ */
@@ -29747,10 +29758,10 @@ void swvAnimationController_SetPositionValue(uint8 *controller,uint32 sequenceTi
    for a bias of fewer floats (length) than that (checked again as length < 3); +0x44 the scale, +0x38 ..
    +0x40 the bias (swv_CheckFloat each: -1001 for a denormal, infinite or NaN float; 0 without one); then
    FUN_01023b3c with the slot +0x24 (a tail jump in the binary; Ghidra had repeated its code here).
-   Callers: swvVertexBuffer_SetPositions (slot 26), FUN_010104f0 and FUN_01010938 (the morphed and skinned
-   buffers). Evidence: 0x0102234c - 0x010223e8 (`ldr r8, [0x10223ec]`, -1301 for every check; `cmp r5,
-   #0x0` / `ldrne r0, [r6, #0x20]` / `cmpne r0, r7` / `blgt`, `str r9, [r4, #0x44]`, `streq` 0, `cmp r7,
-   #0x3` / `bllt`, the three `bl 0x0102ed04`, `add r1, r4, #0x24` / `b 0x01023b3c`). */
+   Callers: swvVertexBuffer_SetPositions (slot 26), FUN_010104f0 and swvSkinnedMesh_SkinnedBuffer (the
+   morphed and skinned buffers). Evidence: 0x0102234c - 0x010223e8 (`ldr r8, [0x10223ec]`, -1301 for every
+   check; `cmp r5, #0x0` / `ldrne r0, [r6, #0x20]` / `cmpne r0, r7` / `blgt`, `str r9, [r4, #0x44]`,
+   `streq` 0, `cmp r7, #0x3` / `bllt`, the three `bl 0x0102ed04`, `add r1, r4, #0x24` / `b 0x01023b3c`). */
 void swvVertexBuffer_SetPositionsValue(uint8 *buffer,uint8 *positions,uint32 scale,int32 length,
                                        const uint32 *bias)
 
