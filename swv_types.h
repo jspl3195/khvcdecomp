@@ -571,6 +571,16 @@ typedef struct SwvKeyframeSequence {
  *                     colorClearEnabled at +0x40 (M3G file format, Background: depth first), so a
  *                     loaded Background has the two swapped */
 
+/* ---- Fog (class 7), the native object (no struct yet) ------------------------------------------
+ * Its fields (GUESS: the names; swvM3G_ReadFog, M3G file format section 11.7):
+ *   +0x1c             the colour (0x00RRGGBB; JSR-184 1.1, Fog.setColor ignores the high 8 bits)
+ *   +0x20             the density (a float, EXPONENTIAL)
+ *   +0x24 / +0x28     near and far (floats, LINEAR)
+ *   +0x2c             the mode: EXPONENTIAL 0x50, LINEAR 0x51; 0x4f GUESS no fog (the renderer and
+ *                     swvRaster_SetFog skip it; no spec value)
+ * The constructor (FUN_010292b8) sets JSR-184 1.1, Fog()'s defaults: LINEAR, density 1.0, near 0.0, far
+ * 1.0, colour 0. */
+
 /* ---- the M3G reader, the Loader's stream parser (no struct yet) ------------------------------------
  * 0xe8 bytes (swvM3GReader_New / swvM3GReader_Construct); its engine vtables 0x01002410 at +0 and
  * 0x01002438 at +4. Its slots: +0x04 swvM3GReader_Begin, +0x08 swvM3GReader_Feed, +0x0c
@@ -619,6 +629,8 @@ typedef struct SwvRect {
  *   +0x1c / +0x4c     the depth at the first pixel (compared as >> 12) and its step per pixel
  *   +0x38 .. +0x40    the red, green, blue the Gouraud span routines interpolate (16.16, 1.0 = 0x10000)
  *   +0x44             the alpha (0xff00 = opaque; swv_SpanFillGouraudAlpha, swv_SpanFillGeneric)
+ *   +0x48             the fog value (16 bits, from the vertices' fog bytes * 0x101; >> 3 the factor,
+ *                     0 .. 0x1fff), with flag 0x200
  *   +0x68 .. +0x74    the steps per pixel of red, green, blue and alpha
  *   +0x148 .. +0x154  4 RGB565 pixels (a word each): the flat colour's 2x2 dither (swv_SetupFlatDither),
  *                     word (x & 1) + (y & 1) * 2 (swv_SpanFillFlatDithered)
@@ -627,18 +639,22 @@ typedef struct SwvRect {
  *   +0x15c / +0x190   the texture blending of unit 0 / 1: the JSR-184 Texture2D FUNC_ADD 0xe0,
  *                     BLEND 0xe1, DECAL 0xe2, MODULATE 0xe3, REPLACE 0xe4
  *   +0x258            the flags: 1 colour write, 2 smooth shading (cleared when the three vertex
- *                     colours are equal), 4 textured, 0x20 depth test, 0x40 depth write, 0x800 alpha
- *                     write (0x200, 0x400 not identified)
+ *                     colours are equal), 4 textured, 0x20 depth test, 0x40 depth write, 0x200 fog
+ *                     (swvRaster_SetFog: each pixel's colour moved toward the fog colour by the
+ *                     factor), 0x800 alpha write (0x400 GUESS: colour clamping needed); each triangle
+ *                     starts from the template +0x28c
  *   +0x25c            the alpha threshold (a pixel is drawn where alpha >> 8 >= it)
  *   +0x260 / +0x264   the 8-bit alpha buffer and its row stride (written with flag 0x800)
  *   +0x268            the blending: the JSR-184 CompositingMode ALPHA 0x40, ALPHA_ADD 0x41, MODULATE
  *                     0x42, MODULATE_X2 0x43, REPLACE 0x44
+ *   +0x270 .. +0x278  the fog colour, red, green, blue, each the byte << 8 (swvRaster_SetFog)
  *   +0x27c            the colour buffer (RGB565); a span's row (+0x08) is +0x27c + +0x288 * y
  *   +0x280 / +0x284   the target's width and height (swv_FillRect clips to them)
  *   +0x288            the colour buffer's row stride, in bytes
+ *   +0x28c            the flags template (as +0x258; swvRaster_SetFog sets and clears 0x200)
  *   +0x290 .. +0x298  the triangle's three vertices (swv_RasterTriangle); a vertex is 0x3c bytes, its
  *                     +0x0c / +0x10 / +0x14 the red, green, blue in 16.16 (1.0 = 0x10000),
- *                     +0x18 the alpha (a byte)
+ *                     +0x18 the alpha (a byte), +0x19 the fog byte (0xff all fog)
  *   +0x2b8            the span routine swv_RasterTriangleSetup picked (swv_SpanFillGeneric,
  *                     swv_SpanFillFlatDithered, swv_SpanFillGouraud, swv_SpanFillGouraudAlpha,
  *                     swv_SpanFillTextured, FUN_0100bb68, FUN_0100ac0c, FUN_0100c92c) */

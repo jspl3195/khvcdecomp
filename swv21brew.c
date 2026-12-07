@@ -11816,35 +11816,36 @@ void swv_RasterTriangle(uint8 *raster,uint8 *vertex0,uint8 *vertex1,uint8 *verte
    (swv_SpanFillTextured, FUN_0100ac0c, FUN_0100c92c) need unit 0 alone (unit 1's +0x18c = 0x5f) with an
    RGB or RGBA image (+0x158 = 99 / 100, JSR-184 1.1 Image2D.RGB / RGBA). Called by swv_RasterTriangle (its
    tail jump) and twice by FUN_0100bae0. In detail: a vertex is x, y (+0 / +4, 28.4 fixed point: rows and
-   columns are (v + 0xf) >> 4), z (+8), red, green, blue (+0xc .. +0x14, 16.16), alpha (+0x18) and a second
-   alpha byte (+0x19), and per texture unit two coordinates from +0x1c (0x10 bytes a unit). The flags
-   (+0x258) start as +0x28c; with flags 0x204 and all three +0x19 bytes 0xff, 0x204 is cleared and the
-   colours set to +0x270 .. +0x278. Flag 0x400 (GUESS: colour clamping needed) is cleared, set for blending
-   ALPHA_ADD (0x41) or MODULATE_X2 (0x43), a unit blending FUNC_ADD (0xe0), or (shading or texturing) a
-   colour component that is 0 in all nine words' common bits or one of them 0x10000 or above; flag 2 is
-   cleared when the vertices' colours agree (red and blue but the low 9 bits, green but the low 8, alpha
-   exactly), and a flat white opaque first vertex (three 0x10000, alpha 0xff) lets REPLACE / MODULATE
-   (0xe3) texturing use swv_SpanFillTextured rather than FUN_0100ac0c. Nothing is drawn when the triangle
-   covers no column or no row. From the top vertex the back edge walks the vertices backwards (the span's
-   end, +0xdc) and the front edge forwards (its start, +0x10); an edge's x steps (16.12 fixed point, +
-   0xfff) are dx times FUN_0102f468 (dy, 0x14; GUESS: a table reciprocal) >> 8, both edges sharing one
-   count of 3 vertex changes. The back edge also sets up the per-unit texture values (+0xe8 .. +0x140,
-   fractions +0xe0 / +0xe4), the front edge the depth (+0x1c, steps +0x7c / +0xac from +0x1c0 / +0x1c4),
-   colours (+0x38 .. +0x40, clamped to 0xffff untextured), alpha (+0x44, +0x48 with flag 0x200) and texture
-   values (+0x20 .. +0xc0, fraction +0x14 / +0x18): the value at the first pixel centre (the gradient times
-   the sub-pixel offset >> 4) and two steps per row, picked by the carry out of the x fraction. Each row
-   (+4) inside the target (+0x284 rows, +0x280 columns) runs the span routine on the colour row +8 (+0x27c
-   + +0x288 * row) and the depth row +0xc (+0x2a0 + +0x280 * row * 2), or FUN_01006078 (GUESS: the clipped
-   span) when the span leaves the target; a span whose start is past its end ends the triangle. The texture
-   products are signed 32 x 32 -> 64, summed (`smull` / `adds` / `adc`, MULTIPLY_SIGNED_WORDS / ADD_WORDS)
-   and the bits 16..47 kept. Evidence: 0x0100cf00 - 0x0100dfc0 (the min / max loop with `strlt r5, [sp,
-   #0x38]`, `subs r0, r1, r0, asr #4` / `cmpne r1, #0` / `popeq`, `bics r0, r0, r2` 0x204, the +0x19 `cmp
-   r0, #0xff` chain, `bic r0, r0, #0x400` / `orr r2, r0, #2`, `cmp r3, #0xe0`, the `lsr #9` / `lsl #9` and
-   `bic #0xff` colour compares, `cmp r3, #0x10000` / `mov r1, #0`, the and / or of the nine words / `cmpne
-   r2, #0x10000` / `orrhs`, the span literals at 0x0100d220 - 0x0100d37c and `bl 0x01004b54`, `mla r0, r2,
-   r1, r0` / `bl 0x01020dec`, `mov r1, #3` / `str r1, [sp, #0x40]`, `bl 0x0102f468` with 0x14, `ldr r1,
-   [pc, #0xb80]` 0xfff, the `smull` / `adds` / `adc` / `lsr #0x10` / `orr lsl #16`, `subs ip, r3, #0xff00`
-   / `subsge ip, ip, #0xff` / `movge r3, lr` the clamp, `orrs r0, ip, r0` / `bmi`, `blx r1`, `cmp r1, r2` /
+   columns are (v + 0xf) >> 4), z (+8), red, green, blue (+0xc .. +0x14, 16.16), alpha (+0x18) and the fog
+   byte (+0x19, 0xff all fog; swvRaster_SetFog), and per texture unit two coordinates from +0x1c (0x10
+   bytes a unit). The flags (+0x258) start as +0x28c; with flags 0x204 (fog, textured) and all three fog
+   bytes 0xff (all fog), 0x204 is cleared and the colours set to the fog colour, +0x270 .. +0x278. Flag
+   0x400 (GUESS: colour clamping needed) is cleared, set for blending ALPHA_ADD (0x41) or MODULATE_X2
+   (0x43), a unit blending FUNC_ADD (0xe0), or (shading or texturing) a colour component that is 0 in all
+   nine words' common bits or one of them 0x10000 or above; flag 2 is cleared when the vertices' colours
+   agree (red and blue but the low 9 bits, green but the low 8, alpha exactly), and a flat white opaque
+   first vertex (three 0x10000, alpha 0xff) lets REPLACE / MODULATE (0xe3) texturing use
+   swv_SpanFillTextured rather than FUN_0100ac0c. Nothing is drawn when the triangle covers no column or no
+   row. From the top vertex the back edge walks the vertices backwards (the span's end, +0xdc) and the
+   front edge forwards (its start, +0x10); an edge's x steps (16.12 fixed point, + 0xfff) are dx times
+   FUN_0102f468 (dy, 0x14; GUESS: a table reciprocal) >> 8, both edges sharing one count of 3 vertex
+   changes. The back edge also sets up the per-unit texture values (+0xe8 .. +0x140, fractions +0xe0 /
+   +0xe4), the front edge the depth (+0x1c, steps +0x7c / +0xac from +0x1c0 / +0x1c4), colours (+0x38 ..
+   +0x40, clamped to 0xffff untextured), alpha (+0x44, +0x48 with flag 0x200) and texture values (+0x20 ..
+   +0xc0, fraction +0x14 / +0x18): the value at the first pixel centre (the gradient times the sub-pixel
+   offset >> 4) and two steps per row, picked by the carry out of the x fraction. Each row (+4) inside the
+   target (+0x284 rows, +0x280 columns) runs the span routine on the colour row +8 (+0x27c + +0x288 * row)
+   and the depth row +0xc (+0x2a0 + +0x280 * row * 2), or FUN_01006078 (GUESS: the clipped span) when the
+   span leaves the target; a span whose start is past its end ends the triangle. The texture products are
+   signed 32 x 32 -> 64, summed (`smull` / `adds` / `adc`, MULTIPLY_SIGNED_WORDS / ADD_WORDS) and the bits
+   16..47 kept. Evidence: 0x0100cf00 - 0x0100dfc0 (the min / max loop with `strlt r5, [sp, #0x38]`, `subs
+   r0, r1, r0, asr #4` / `cmpne r1, #0` / `popeq`, `bics r0, r0, r2` 0x204, the +0x19 `cmp r0, #0xff`
+   chain, `bic r0, r0, #0x400` / `orr r2, r0, #2`, `cmp r3, #0xe0`, the `lsr #9` / `lsl #9` and `bic #0xff`
+   colour compares, `cmp r3, #0x10000` / `mov r1, #0`, the and / or of the nine words / `cmpne r2,
+   #0x10000` / `orrhs`, the span literals at 0x0100d220 - 0x0100d37c and `bl 0x01004b54`, `mla r0, r2, r1,
+   r0` / `bl 0x01020dec`, `mov r1, #3` / `str r1, [sp, #0x40]`, `bl 0x0102f468` with 0x14, `ldr r1, [pc,
+   #0xb80]` 0xfff, the `smull` / `adds` / `adc` / `lsr #0x10` / `orr lsl #16`, `subs ip, r3, #0xff00` /
+   `subsge ip, ip, #0xff` / `movge r3, lr` the clamp, `orrs r0, ip, r0` / `bmi`, `blx r1`, `cmp r1, r2` /
    `popgt` / `bllt 0x01006078`, the row steps at 0x0100ddec - 0x0100dfa8). */
 void swv_RasterTriangleSetup(uint8 *raster)
 
@@ -23577,7 +23578,7 @@ void FUN_0101a89c(int param_1,int param_2)
     }
     if (iVar19 != 0 && iVar6 != 0x4f) {
       swv_ColourFromRGB((int32 *)param_1 + 0x99c,*(uint *)(iVar19 + 0x1c) & 0xffffff);
-      FUN_01020cc0(*(undefined4 *)(param_1 + 8),iVar19);
+      swvRaster_SetFog(*(uint8 **)(param_1 + 8),(const uint8 *)iVar19);
       puVar22[0x12] = *(undefined4 *)(iVar19 + 0x2c);
       if (puVar22[0x23] == 0x20) {
         FUN_01027acc(puVar22 + 0x13,param_1 + 0x24);
@@ -23663,7 +23664,7 @@ void FUN_0101a89c(int param_1,int param_2)
       *(undefined1 *)(param_1 + 0x135) = uVar27;
     }
     else {
-      FUN_01020cc0(*(undefined4 *)(param_1 + 8),0);
+      swvRaster_SetFog(*(uint8 **)(param_1 + 8),NULL);
     }
     iVar6 = 0;
     do {
@@ -24053,11 +24054,11 @@ void FUN_0101bd48(int param_1,int param_2,int param_3,int param_4,undefined4 par
   iVar9 = *(int *)(local_28 + 0x24);
   local_38 = param_1 + 0x99c;
   if (iVar9 == 0) {
-    FUN_01020cc0(*(undefined4 *)(param_1 + 8),0);
+    swvRaster_SetFog(*(uint8 **)(param_1 + 8),NULL);
   }
   else {
     swv_ColourFromRGB((int32 *)local_38,*(uint *)(iVar9 + 0x1c) & 0xffffff);
-    FUN_01020cc0(*(undefined4 *)(param_1 + 8),iVar9);
+    swvRaster_SetFog(*(uint8 **)(param_1 + 8),(const uint8 *)iVar9);
   }
   local_88 = 0;
   local_8c = 0;
@@ -28564,25 +28565,36 @@ void FUN_01020c90(int param_1,int param_2)
   return;
 }
 
-/* ==== 0x01020CC0  (file offset 0x20CC0)  FUN_01020cc0 ================================================ */
-void FUN_01020cc0(int param_1,int param_2,undefined4 param_3,int param_4)
+/* ==== 0x01020CC0  (file offset 0x20CC0)  swvRaster_SetFog ============================================ */
+/* GUESS: name. Sets the software rasteriser's fog (swv_types.h, the software rasteriser's context) from
+   the Fog fog: its colour (+0x1c; the alpha byte dropped, JSR-184 1.1, Fog.setColor: the high 8 bits are
+   ignored) into +0x270 / +0x274 / +0x278, red, green and blue each as the byte << 8, and flag 0x200 (fog)
+   set in the flags template (+0x28c, which swv_RasterTriangleSetup copies to +0x258); for no fog (NULL)
+   or one whose mode (+0x2c) is 0x4f the flag is cleared. 0x4f (79) is not a JSR-184 mode (EXPONENTIAL 80,
+   LINEAR 81; swvM3G_ReadFog takes only values strictly between 0x4f and 0x52, the constructor sets 0x51):
+   GUESS, the engine's "no fog". The span routines then move each pixel's colour toward that colour by
+   the fog value interpolated from the vertices' fog bytes (+0x19; 0xff all fog). The mode, density and
+   distances are not read here (the vertex fog bytes carry them). Callers: FUN_0101a89c and FUN_0101bd48,
+   with the renderer's rasteriser (+8) and an Appearance's fog (+0x24) or NULL; they check NULL and 0x4f
+   themselves too. Evidence: 0x01020cc0 - 0x01020d08 (`cmp r1, #0` / `ldrne r3, [r1, #0x2c]` / `cmpne r3,
+   #0x4f` / `biceq r1, r2, #0x200` / `streq r1, [r0, #0x28c]` / `bxeq lr`, `bic r1, r1, #0xff000000`, `and
+   ip, r3, r1, lsr #8` / `str ip, [r0, #0x270]`, `and ip, r1, r3`, `and r1, r3, r1, lsl #8` / `str r1, [r0,
+   #0x278]`, `str ip, [r0, #0x274]!` / `orr r1, r2, #0x200` / `str r1, [r0, #0x18]`; Ghidra's third and
+   fourth arguments do not exist: r3 is loaded before it is read). */
+void swvRaster_SetFog(uint8 *raster,const uint8 *fog)
 
 {
-  uint uVar1;
-  
-  if (param_2 != 0) {
-    param_4 = *(int *)(param_2 + 0x2c);
+  uint32 colour;
+
+  if (fog != NULL && *(const int32 *)(fog + 0x2c) != 0x4f) {
+    colour = *(const uint32 *)(fog + 0x1c) & 0xffffff;
+    *(uint32 *)(raster + 0x270) = colour >> 8 & 0xff00;
+    *(uint32 *)(raster + 0x278) = colour << 8 & 0xff00;
+    *(uint32 *)(raster + 0x274) = colour & 0xff00;
+    *(uint32 *)(raster + 0x28c) |= 0x200;
   }
-  if (param_2 != 0 && param_4 != 0x4f) {
-    uVar1 = *(uint *)(param_2 + 0x1c);
-    *(uint *)(param_1 + 0x270) = (uVar1 & 0xffffff) >> 8 & 0xff00;
-    *(uint *)(param_1 + 0x278) = (uVar1 & 0xff) << 8;
-    *(uint *)(param_1 + 0x274) = uVar1 & 0xff00;
-    *(uint *)(param_1 + 0x28c) = *(uint *)(param_1 + 0x28c) | 0x200;
-    return;
-  }
-  *(uint *)(param_1 + 0x28c) = *(uint *)(param_1 + 0x28c) & 0xfffffdff;
-  return;
+  else
+    *(uint32 *)(raster + 0x28c) &= ~(uint32)0x200;
 }
 
 /* ==== 0x01020D0C  (file offset 0x20D0C)  FUN_01020d0c ================================================ */

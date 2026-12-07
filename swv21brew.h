@@ -828,7 +828,7 @@ void swvPolygonMode_SetCullingValue(uint8 *mode,int32 culling);   /* 0x01020C1C 
 void FUN_01020c44(int param_1,undefined4 param_2);
 void swvVertexArray_SetComponent(uint8 *array,int32 vertex,int32 component,int32 value);   /* 0x01020C60 GUESS: name, see swv21brew.c */
 void FUN_01020c90(int param_1,int param_2);
-void FUN_01020cc0(int param_1,int param_2,undefined4 param_3,int param_4);
+void swvRaster_SetFog(uint8 *raster,const uint8 *fog);   /* 0x01020CC0 GUESS: name, see swv21brew.c */
 void FUN_01020d0c(int *param_1,int param_2);
 void FUN_01020da0(int param_1,int param_2);
 void FUN_01020dec(int param_1);
