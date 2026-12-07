@@ -5636,8 +5636,9 @@ void FUN_01006078(int param_1)
    to the array (FUN_01023124 grows it) the crossing point of an edge that crosses (FUN_0102060c, the
    vertices interpolated at the 16.16 fraction FUN_0102ed54 divides out, from the inside one) and each
    vertex inside (all 0x44 bytes copied). Returns the old count: where the clipped polygon starts.
-   Evidence: 0x01006240 on (`ldr` of the coordinate at (plane >> 1) * 4, `tst` plane, #1 / `rsbeq`,
-   `add` +0xc, `eor` / `bmi` for the crossing, `bl 0x01023124`, `bl 0x0102ed54`, `bl 0x0102060c`). */
+   Evidence: 0x01006240 - 0x01006434 (`asr r3, r3, #1` / `ldr` of the coordinate at it * 4, `and r2, r2,
+   #1` / `subeq r6, r0, r1` / `addne r6, r1, r0` with w (+0xc), `teq r6, r5` / `bpl` for no crossing,
+   `bl 0x01023124`, `bl 0x0102ed54`, `bl 0x0102060c`, `ldr r0, [sp, #0xc]` the old count returned). */
 int swvRenderer_ClipPlane(int param_1,int param_2,uint param_3)
 
 {
@@ -10076,8 +10077,9 @@ uint FUN_0100a470(int param_1,undefined4 param_2,undefined4 param_3)
    by FUN_01017eb8 into a raster vertex (the renderer's +0x11c on, 0x3c bytes each, its texture
    coordinates at +0x1c on) with the colour, alpha and fog copied, and the polygon drawn as a fan from
    its first vertex (swv_RasterTriangle per triangle). One argument (Ghidra's others are not read).
-   Evidence: 0x0100a624 on (`tst` of +0x340 per plane / `bl 0x01006240`, `bl 0x0102f080`, `bl
-   0x01017eb8`, `bl` swv_RasterTriangle with +0x11c). */
+   Evidence: 0x0100a624 on (`ldr r2, [r6, #0x340]` / `tst r2, r5, lsl r4` / `bl 0x01006240` for r4 below
+   6 while vertices are left (`ldr r1, [r6, #0x114]` / `sub r8, r1, r0`), `bl 0x0102f080`, `bl
+   0x01017eb8`, then swv_RasterTriangle with +0x11c). */
 void swvRenderer_ClipTriangle(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
 
 {
