@@ -29410,13 +29410,18 @@ void FUN_01021d50(int param_1,int param_2,undefined4 param_3,int param_4)
   return;
 }
 
-/* ==== 0x01021E58  (file offset 0x21E58)  FUN_01021e58 ================================================ */
-void FUN_01021e58(int param_1,undefined4 param_2,undefined4 param_3)
+/* ==== 0x01021E58  (file offset 0x21E58)  swvFog_SetLinearValue ======================================= */
+/* JSR-184 1.1, Fog.setLinear: stores the linear fog near (+0x24) and far (+0x28) distances (floats'
+   bits) of the Fog fog, unchecked: the spec refuses nothing (near need not be below far). No changed
+   flag is set (the Fog has none; compare the Light's +0xa8). Its only caller, swvFog_SetLinear (BREW
+   slot 26), runs swv_CheckFloat on both first; swvM3G_ReadFog stores the two itself, and refuses near
+   and far too close (-1202). Evidence: 0x01021e58 - 0x01021e60 (`str r1, [r0, #0x24]`, `str r2, [r0,
+   #0x28]`, `bx lr`). */
+void swvFog_SetLinearValue(uint8 *fog,uint32 nearDistance,uint32 farDistance)
 
 {
-  *(undefined4 *)(param_1 + 0x24) = param_2;
-  *(undefined4 *)(param_1 + 0x28) = param_3;
-  return;
+  *(uint32 *)(fog + 0x24) = nearDistance;
+  *(uint32 *)(fog + 0x28) = farDistance;
 }
 
 /* ==== 0x01021E64  (file offset 0x21E64)  FUN_01021e64 ================================================ */
@@ -41595,8 +41600,11 @@ int32 swv_Create_Fog(void **ppObj)
   return result;
 }
 
-/* ==== 0x0102EA40  (file offset 0x2EA40)  FUN_0102ea40 ================================================ */
-void FUN_0102ea40(int param_1,uint *param_2)
+/* ==== 0x0102EA40  (file offset 0x2EA40)  swvFog_GetColor ============================================= */
+/* (not yet rewritten) JSR-184 1.1, Fog.getColor. ISwerveObject slot 18 (+0x48) of Fog
+   (swv_InitVtbl_Fog's pVtbl[0x12]), on the native object (po->pNative, +4, less 4): *pColor = the
+   colour (+0x1c) & 0xffffff. */
+void swvFog_GetColor(int param_1,uint *param_2)
 
 {
   int iVar1;
@@ -41609,8 +41617,11 @@ void FUN_0102ea40(int param_1,uint *param_2)
   return;
 }
 
-/* ==== 0x0102EA5C  (file offset 0x2EA5C)  FUN_0102ea5c ================================================ */
-void FUN_0102ea5c(int param_1,undefined4 *param_2)
+/* ==== 0x0102EA5C  (file offset 0x2EA5C)  swvFog_GetDensity =========================================== */
+/* (not yet rewritten) JSR-184 1.1, Fog.getDensity. ISwerveObject slot 20 (+0x50) of Fog
+   (swv_InitVtbl_Fog's pVtbl[0x14]), on the native object (po->pNative, +4, less 4): *pDensity = the
+   density (+0x20). */
+void swvFog_GetDensity(int param_1,undefined4 *param_2)
 
 {
   int iVar1;
@@ -41623,8 +41634,11 @@ void FUN_0102ea5c(int param_1,undefined4 *param_2)
   return;
 }
 
-/* ==== 0x0102EA74  (file offset 0x2EA74)  FUN_0102ea74 ================================================ */
-void FUN_0102ea74(int param_1,undefined4 *param_2)
+/* ==== 0x0102EA74  (file offset 0x2EA74)  swvFog_GetFarDistance ======================================= */
+/* (not yet rewritten) JSR-184 1.1, Fog.getFarDistance. ISwerveObject slot 25 (+0x64) of Fog
+   (swv_InitVtbl_Fog's pVtbl[0x19]), on the native object (po->pNative, +4, less 4): *pFar = the far
+   distance (+0x28). */
+void swvFog_GetFarDistance(int param_1,undefined4 *param_2)
 
 {
   int iVar1;
@@ -41637,8 +41651,11 @@ void FUN_0102ea74(int param_1,undefined4 *param_2)
   return;
 }
 
-/* ==== 0x0102EA8C  (file offset 0x2EA8C)  FUN_0102ea8c ================================================ */
-void FUN_0102ea8c(int param_1,undefined4 *param_2)
+/* ==== 0x0102EA8C  (file offset 0x2EA8C)  swvFog_GetMode ============================================== */
+/* (not yet rewritten) JSR-184 1.1, Fog.getMode. ISwerveObject slot 22 (+0x58) of Fog
+   (swv_InitVtbl_Fog's pVtbl[0x16]), on the native object (po->pNative, +4, less 4): *pMode = the mode
+   (+0x2c). */
+void swvFog_GetMode(int param_1,undefined4 *param_2)
 
 {
   int iVar1;
@@ -41651,8 +41668,11 @@ void FUN_0102ea8c(int param_1,undefined4 *param_2)
   return;
 }
 
-/* ==== 0x0102EAA4  (file offset 0x2EAA4)  FUN_0102eaa4 ================================================ */
-void FUN_0102eaa4(int param_1,undefined4 *param_2)
+/* ==== 0x0102EAA4  (file offset 0x2EAA4)  swvFog_GetNearDistance ====================================== */
+/* (not yet rewritten) JSR-184 1.1, Fog.getNearDistance. ISwerveObject slot 24 (+0x60) of Fog
+   (swv_InitVtbl_Fog's pVtbl[0x18]), on the native object (po->pNative, +4, less 4): *pNear = the near
+   distance (+0x24). */
+void swvFog_GetNearDistance(int param_1,undefined4 *param_2)
 
 {
   int iVar1;
@@ -41672,22 +41692,28 @@ void swv_InitVtbl_Fog(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the Fog BREW vtable (0x6c
                        bytes = 27 slots incl. the 3 shared ones). Called once by swv_WrapObject for
                        internal object type 7 (SwerveObjectType); class from swvObj_QueryInterface's
-                       table. Slot names not yet identified. */
+                       table. Slots 18 - 26 (pVtbl[0x12] - [0x1a]): the JSR-184 1.1 Fog accessors, get /
+                       set of the colour, density and mode, get of the near and far distances, setLinear
+                       (swvFog_GetColor .. swvFog_SetLinear; the setters check as the spec). */
   swv_InitVtbl_Object3D();
-  pVtbl[0x12] = (void *)(ADDRESS_OF_FUNCTION_0102ea40_OFFSET + 0x102ead4);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_FUNCTION_0102eb5c_OFFSET + 0x102eae0);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_FUNCTION_0102ea5c_OFFSET + 0x102eaec);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_FUNCTION_0102eb74_OFFSET + 0x102eaf8);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_FUNCTION_0102ea8c_OFFSET + 0x102eb04);
-  pVtbl[0x17] = (void *)(ADDRESS_OF_FUNCTION_0102ec78_OFFSET + 0x102eb10);
-  pVtbl[0x18] = (void *)(ADDRESS_OF_FUNCTION_0102eaa4_OFFSET + 0x102eb1c);
-  pVtbl[0x19] = (void *)(ADDRESS_OF_FUNCTION_0102ea74_OFFSET + 0x102eb28);
-  pVtbl[0x1a] = (void *)(ADDRESS_OF_FUNCTION_0102ebf8_OFFSET + 0x102eb34);
+  pVtbl[0x12] = (void *)(ADDRESS_OF_swvFog_GetColor_OFFSET + 0x102ead4);
+  pVtbl[0x13] = (void *)(ADDRESS_OF_swvFog_SetColor_OFFSET + 0x102eae0);
+  pVtbl[0x14] = (void *)(ADDRESS_OF_swvFog_GetDensity_OFFSET + 0x102eaec);
+  pVtbl[0x15] = (void *)(ADDRESS_OF_swvFog_SetDensity_OFFSET + 0x102eaf8);
+  pVtbl[0x16] = (void *)(ADDRESS_OF_swvFog_GetMode_OFFSET + 0x102eb04);
+  pVtbl[0x17] = (void *)(ADDRESS_OF_swvFog_SetMode_OFFSET + 0x102eb10);
+  pVtbl[0x18] = (void *)(ADDRESS_OF_swvFog_GetNearDistance_OFFSET + 0x102eb1c);
+  pVtbl[0x19] = (void *)(ADDRESS_OF_swvFog_GetFarDistance_OFFSET + 0x102eb28);
+  pVtbl[0x1a] = (void *)(ADDRESS_OF_swvFog_SetLinear_OFFSET + 0x102eb34);
   return;
 }
 
-/* ==== 0x0102EB5C  (file offset 0x2EB5C)  FUN_0102eb5c ================================================ */
-void FUN_0102eb5c(int param_1,uint param_2)
+/* ==== 0x0102EB5C  (file offset 0x2EB5C)  swvFog_SetColor ============================================= */
+/* (not yet rewritten) JSR-184 1.1, Fog.setColor. ISwerveObject slot 19 (+0x4c) of Fog
+   (swv_InitVtbl_Fog's pVtbl[0x13]), on the native object (po->pNative, +4, less 4): the colour &
+   0xffffff (the spec: the high 8 bits are ignored) stored at +0x1c, inline (no engine setter, no error
+   frame, nothing to refuse). */
+void swvFog_SetColor(int param_1,uint param_2)
 
 {
   int iVar1;
@@ -41700,8 +41726,13 @@ void FUN_0102eb5c(int param_1,uint param_2)
   return;
 }
 
-/* ==== 0x0102EB74  (file offset 0x2EB74)  FUN_0102eb74 ================================================ */
-undefined4 FUN_0102eb74(int param_1,undefined4 param_2)
+/* ==== 0x0102EB74  (file offset 0x2EB74)  swvFog_SetDensity =========================================== */
+/* (not yet rewritten) JSR-184 1.1, Fog.setDensity. ISwerveObject slot 21 (+0x54) of Fog
+   (swv_InitVtbl_Fog's pVtbl[0x15]), on the native object (po->pNative, +4, less 4): in an error frame,
+   swv_CheckFloat on the density, -1301 (IllegalArgumentException, as the spec) when density < 0
+   (swv_fcmp_c against swv_CheckFloat(0), `hi`), then stored at +0x20 inline (no engine setter); 0, or
+   on an error its result code (swv_ErrorToResult). */
+undefined4 swvFog_SetDensity(int param_1,undefined4 param_2)
 
 {
   int iVar1;
@@ -41737,8 +41768,12 @@ undefined4 FUN_0102eb74(int param_1,undefined4 param_2)
   return uVar4;
 }
 
-/* ==== 0x0102EBF8  (file offset 0x2EBF8)  FUN_0102ebf8 ================================================ */
-undefined4 FUN_0102ebf8(int param_1,undefined4 param_2,undefined4 param_3)
+/* ==== 0x0102EBF8  (file offset 0x2EBF8)  swvFog_SetLinear ============================================ */
+/* (not yet rewritten) JSR-184 1.1, Fog.setLinear. ISwerveObject slot 26 (+0x68) of Fog
+   (swv_InitVtbl_Fog's pVtbl[0x1a]), on the native object (po->pNative, +4, less 4): in an error frame,
+   swv_CheckFloat on near, then on far (-1001 for a denormal, an infinity or a NaN; the spec refuses
+   nothing), then swvFog_SetLinearValue; 0, or on an error its result code. */
+undefined4 swvFog_SetLinear(int param_1,undefined4 param_2,undefined4 param_3)
 
 {
   int iVar1;
@@ -41757,7 +41792,7 @@ undefined4 FUN_0102ebf8(int param_1,undefined4 param_2,undefined4 param_3)
     }
     uVar2 = swv_CheckFloat(param_2);
     uVar3 = swv_CheckFloat(param_3);
-    FUN_01021e58(iVar1,uVar2,uVar3);
+    swvFog_SetLinearValue((uint8 *)iVar1,(uint32)uVar2,(uint32)uVar3);
     swv_TryPop();
   }
   else {
@@ -41766,8 +41801,13 @@ undefined4 FUN_0102ebf8(int param_1,undefined4 param_2,undefined4 param_3)
   return uVar4;
 }
 
-/* ==== 0x0102EC78  (file offset 0x2EC78)  FUN_0102ec78 ================================================ */
-undefined4 FUN_0102ec78(int param_1,int param_2)
+/* ==== 0x0102EC78  (file offset 0x2EC78)  swvFog_SetMode ============================================== */
+/* (not yet rewritten) JSR-184 1.1, Fog.setMode. ISwerveObject slot 23 (+0x5c) of Fog
+   (swv_InitVtbl_Fog's pVtbl[0x17]), on the native object (po->pNative, +4, less 4): in an error frame,
+   -1301 (IllegalArgumentException, as the spec) unless mode is EXPONENTIAL 0x50 or LINEAR 0x51 (mode -
+   0x50 above 1, unsigned; so 0x4f, the engine's no fog, cannot be set from here), then stored at +0x2c
+   inline; 0, or on an error its result code. */
+undefined4 swvFog_SetMode(int param_1,int param_2)
 
 {
   int iVar1;

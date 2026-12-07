@@ -579,7 +579,9 @@ typedef struct SwvKeyframeSequence {
  *   +0x2c             the mode: EXPONENTIAL 0x50, LINEAR 0x51; 0x4f GUESS no fog (the renderer and
  *                     swvRaster_SetFog skip it; no spec value)
  * The constructor (FUN_010292b8) sets JSR-184 1.1, Fog()'s defaults: LINEAR, density 1.0, near 0.0, far
- * 1.0, colour 0. */
+ * 1.0, colour 0. No setter marks the Fog changed (no such field; compare the Light's +0xa8). Its BREW
+ * slots 18 - 26 (swv_InitVtbl_Fog): get / set of the colour, density and mode, get of near and far,
+ * setLinear (swvFog_SetLinearValue); setMode takes only 0x50 / 0x51, so 0x4f is never set there. */
 
 /* ---- Light (class 13), the native object (no struct yet) ----------------------------------------
  * 0xac bytes (FUN_0100eb7c); its fields (GUESS: the names; swvM3G_ReadLight, M3G file format section

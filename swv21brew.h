@@ -840,7 +840,7 @@ void FUN_01021bac(int param_1,int param_2,undefined4 param_3,int param_4,int par
 int FUN_01021c7c(int param_1,int param_2,int param_3,int param_4);
 void FUN_01021d10(int param_1);
 void FUN_01021d50(int param_1,int param_2,undefined4 param_3,int param_4);
-void FUN_01021e58(int param_1,undefined4 param_2,undefined4 param_3);
+void swvFog_SetLinearValue(uint8 *fog,uint32 nearDistance,uint32 farDistance);   /* 0x01021E58 JSR-184 1.1, see swv21brew.c */
 void FUN_01021e64(int param_1,int param_2);
 void swvLight_SetModeValue(uint8 *light,int32 mode);   /* 0x01021EC8 JSR-184 1.1, see swv21brew.c */
 void swvPolygonMode_SetFlags(uint8 *mode,uint32 value);   /* 0x01021ED8 GUESS: name, see swv21brew.c */
@@ -1160,15 +1160,15 @@ void FUN_0102e828(int param_1,int param_2);
 void FUN_0102e844(int param_1,int param_2);
 uint FUN_0102e860(uint param_1,byte *param_2,uint param_3);
 bool FUN_0102e968(int *param_1,undefined4 param_2,undefined4 param_3);
-void FUN_0102ea40(int param_1,uint *param_2);
-void FUN_0102ea5c(int param_1,undefined4 *param_2);
-void FUN_0102ea74(int param_1,undefined4 *param_2);
-void FUN_0102ea8c(int param_1,undefined4 *param_2);
-void FUN_0102eaa4(int param_1,undefined4 *param_2);
-void FUN_0102eb5c(int param_1,uint param_2);
-undefined4 FUN_0102eb74(int param_1,undefined4 param_2);
-undefined4 FUN_0102ebf8(int param_1,undefined4 param_2,undefined4 param_3);
-undefined4 FUN_0102ec78(int param_1,int param_2);
+void swvFog_GetColor(int param_1,uint *param_2);   /* 0x0102EA40 JSR-184 1.1, see swv21brew.c */
+void swvFog_GetDensity(int param_1,undefined4 *param_2);   /* 0x0102EA5C JSR-184 1.1, see swv21brew.c */
+void swvFog_GetFarDistance(int param_1,undefined4 *param_2);   /* 0x0102EA74 JSR-184 1.1, see swv21brew.c */
+void swvFog_GetMode(int param_1,undefined4 *param_2);   /* 0x0102EA8C JSR-184 1.1, see swv21brew.c */
+void swvFog_GetNearDistance(int param_1,undefined4 *param_2);   /* 0x0102EAA4 JSR-184 1.1, see swv21brew.c */
+void swvFog_SetColor(int param_1,uint param_2);   /* 0x0102EB5C JSR-184 1.1, see swv21brew.c */
+undefined4 swvFog_SetDensity(int param_1,undefined4 param_2);   /* 0x0102EB74 JSR-184 1.1, see swv21brew.c */
+undefined4 swvFog_SetLinear(int param_1,undefined4 param_2,undefined4 param_3);   /* 0x0102EBF8 JSR-184 1.1, see swv21brew.c */
+undefined4 swvFog_SetMode(int param_1,int param_2);   /* 0x0102EC78 JSR-184 1.1, see swv21brew.c */
 uint32 FUN_0102ecec(void);
 uint32 swv_CheckFloat(uint32 value);   /* 0x0102ED04 GUESS: name, see swv21brew.c */
 ulonglong FUN_0102ed3c(uint param_1,uint param_2);
@@ -1970,15 +1970,15 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_FUNCTION_0102e4f4_OFFSET 0xFFFFFF34   /* was DAT_0102e604 (word at 0x0102E604); PC-relative offset: + 0x102e5c0 (the pc) = 0x0102E4F4 */
 #define ADDRESS_OF_FUNCTION_0102e7b0_OFFSET 0x000001E4   /* was DAT_0102e608 (word at 0x0102E608); PC-relative offset: + 0x102e5cc (the pc) = 0x0102E7B0 */
 #define DATA_AT_01040A04_OFFSET 0x00012184   /* was DAT_0102e964 (word at 0x0102E964); PC-relative offset: + 0x102e880 (the pc) = 0x01040A04 */
-#define ADDRESS_OF_FUNCTION_0102ea40_OFFSET 0xFFFFFF6C   /* was DAT_0102eb38 (word at 0x0102EB38); PC-relative offset: + 0x102ead4 (the pc) = 0x0102EA40 */
-#define ADDRESS_OF_FUNCTION_0102eb5c_OFFSET 0x0000007C   /* was DAT_0102eb3c (word at 0x0102EB3C); PC-relative offset: + 0x102eae0 (the pc) = 0x0102EB5C */
-#define ADDRESS_OF_FUNCTION_0102ea5c_OFFSET 0xFFFFFF70   /* was DAT_0102eb40 (word at 0x0102EB40); PC-relative offset: + 0x102eaec (the pc) = 0x0102EA5C */
-#define ADDRESS_OF_FUNCTION_0102eb74_OFFSET 0x0000007C   /* was DAT_0102eb44 (word at 0x0102EB44); PC-relative offset: + 0x102eaf8 (the pc) = 0x0102EB74 */
-#define ADDRESS_OF_FUNCTION_0102ea8c_OFFSET 0xFFFFFF88   /* was DAT_0102eb48 (word at 0x0102EB48); PC-relative offset: + 0x102eb04 (the pc) = 0x0102EA8C */
-#define ADDRESS_OF_FUNCTION_0102ec78_OFFSET 0x00000168   /* was DAT_0102eb4c (word at 0x0102EB4C); PC-relative offset: + 0x102eb10 (the pc) = 0x0102EC78 */
-#define ADDRESS_OF_FUNCTION_0102eaa4_OFFSET 0xFFFFFF88   /* was DAT_0102eb50 (word at 0x0102EB50); PC-relative offset: + 0x102eb1c (the pc) = 0x0102EAA4 */
-#define ADDRESS_OF_FUNCTION_0102ea74_OFFSET 0xFFFFFF4C   /* was DAT_0102eb54 (word at 0x0102EB54); PC-relative offset: + 0x102eb28 (the pc) = 0x0102EA74 */
-#define ADDRESS_OF_FUNCTION_0102ebf8_OFFSET 0x000000C4   /* was DAT_0102eb58 (word at 0x0102EB58); PC-relative offset: + 0x102eb34 (the pc) = 0x0102EBF8 */
+#define ADDRESS_OF_swvFog_GetColor_OFFSET 0xFFFFFF6C   /* was DAT_0102eb38 (word at 0x0102EB38); PC-relative offset: + 0x102ead4 (the pc) = 0x0102EA40 */
+#define ADDRESS_OF_swvFog_SetColor_OFFSET 0x0000007C   /* was DAT_0102eb3c (word at 0x0102EB3C); PC-relative offset: + 0x102eae0 (the pc) = 0x0102EB5C */
+#define ADDRESS_OF_swvFog_GetDensity_OFFSET 0xFFFFFF70   /* was DAT_0102eb40 (word at 0x0102EB40); PC-relative offset: + 0x102eaec (the pc) = 0x0102EA5C */
+#define ADDRESS_OF_swvFog_SetDensity_OFFSET 0x0000007C   /* was DAT_0102eb44 (word at 0x0102EB44); PC-relative offset: + 0x102eaf8 (the pc) = 0x0102EB74 */
+#define ADDRESS_OF_swvFog_GetMode_OFFSET 0xFFFFFF88   /* was DAT_0102eb48 (word at 0x0102EB48); PC-relative offset: + 0x102eb04 (the pc) = 0x0102EA8C */
+#define ADDRESS_OF_swvFog_SetMode_OFFSET 0x00000168   /* was DAT_0102eb4c (word at 0x0102EB4C); PC-relative offset: + 0x102eb10 (the pc) = 0x0102EC78 */
+#define ADDRESS_OF_swvFog_GetNearDistance_OFFSET 0xFFFFFF88   /* was DAT_0102eb50 (word at 0x0102EB50); PC-relative offset: + 0x102eb1c (the pc) = 0x0102EAA4 */
+#define ADDRESS_OF_swvFog_GetFarDistance_OFFSET 0xFFFFFF4C   /* was DAT_0102eb54 (word at 0x0102EB54); PC-relative offset: + 0x102eb28 (the pc) = 0x0102EA74 */
+#define ADDRESS_OF_swvFog_SetLinear_OFFSET 0x000000C4   /* was DAT_0102eb58 (word at 0x0102EB58); PC-relative offset: + 0x102eb34 (the pc) = 0x0102EBF8 */
 #define INTEGER_MINUS_1 0xFFFFFFFF   /* was DAT_0102edac (word at 0x0102EDAC); integer -1 */
 #define WORD_HEXADECIMAL_7FFFFFFF 0x7FFFFFFF   /* was DAT_0102edb0 (word at 0x0102EDB0); value 0x7FFFFFFF (2147483647) */
 #define WORD_HEXADECIMAL_0001921F 0x0001921F   /* was DAT_0102ee80 (word at 0x0102EE80); value 0x0001921F (102943) */
