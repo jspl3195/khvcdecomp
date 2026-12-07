@@ -855,8 +855,8 @@ void FUN_01022278(int param_1,int param_2);
 void swvRenderer_MakeClipVertex(uint8 *clip,const uint8 *vertex,const int32 *texCoords,int32 count);   /* 0x010222A8 GUESS: name, see swv21brew.c */
 void swvAnimationController_SetPositionValue(uint8 *controller,uint32 sequenceTime,int32 worldTime);   /* 0x01022340 JSR-184 1.1, see swv21brew.c */
 void swvVertexBuffer_SetPositionsValue(uint8 *buffer,uint8 *positions,uint32 scale,int32 length,const uint32 *bias);   /* 0x0102234C JSR-184 1.1, see swv21brew.c */
-void FUN_010223f0(int param_1,uint param_2,uint param_3,uint *param_4);
-void FUN_010224fc(void);
+void swvMaterial_SetAnimatedValue(int param_1,uint param_2,uint param_3,uint *param_4);   /* 0x010223F0 GUESS: name, see swv21brew.c */
+void swvObject3D_SetAnimatedValue(uint8 *object,int32 property,int32 components,const uint32 *values);   /* 0x010224FC GUESS: name, see swv21brew.c */
 int FUN_01022600(int param_1,uint param_2,undefined4 param_3,undefined4 *param_4);
 void FUN_010226fc(int param_1,uint param_2,undefined4 param_3,undefined4 *param_4);
 void FUN_0102277c(int *param_1,uint param_2,undefined4 param_3,int *param_4);

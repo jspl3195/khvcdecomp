@@ -29889,8 +29889,17 @@ void swvVertexBuffer_SetPositionsValue(uint8 *buffer,uint8 *positions,uint32 sca
   FUN_01023b3c((int)buffer,(int *)(buffer + 0x24),(int)positions);
 }
 
-/* ==== 0x010223F0  (file offset 0x223F0)  FUN_010223f0 ================================================ */
-void FUN_010223f0(int param_1,uint param_2,uint param_3,uint *param_4)
+/* ==== 0x010223F0  (file offset 0x223F0)  swvMaterial_SetAnimatedValue ================================ */
+/* GUESS: name. Material's engine vtable +0x1c, SetAnimatedValue (as swvObject3D_SetAnimatedValue) for
+   the properties SWV_ANIMATED_MATERIAL names, each clamped as JSR-184 1.1, AnimationTrack says: ALPHA
+   0x100 (the diffuse colour's alpha) clamped to [0, 1], * 255 + 0.5 (swv_fmul, swv_fadd, swv_ffix) into
+   the byte +0x23; AMBIENT_COLOR 0x101, DIFFUSE_COLOR 0x105, EMISSIVE_COLOR 0x106, SPECULAR_COLOR 0x110,
+   the three floats to FUN_01022acc (each component clamped to [0, 1], into the colour at +0x1c, +0x20,
+   +0x24, +0x28); SHININESS 0x10f clamped to [0, 128] into +0x30; any other to
+   swvObject3D_SetAnimatedValue. Evidence: 0x010223f0 - 0x010224f4 (the `cmp` / `sub` chain on the
+   property, swv_fcmp_c / swv_fcmp_b against 0, 1.0 and 128.0 (0x43000000), `strb` +0x23, `str` +0x30,
+   `bl 0x01022acc`, `bl 0x010224fc`). */
+void swvMaterial_SetAnimatedValue(int param_1,uint param_2,uint param_3,uint *param_4)
 
 {
   undefined4 uVar1;
@@ -29940,7 +29949,8 @@ void FUN_010223f0(int param_1,uint param_2,uint param_3,uint *param_4)
       }
       if (param_2 != 0x110) {
 LAB_010224e8:
-        FUN_010224fc(param_1,param_2,param_3,param_4);
+        swvObject3D_SetAnimatedValue((uint8 *)param_1,(int32)param_2,(int32)param_3,
+                                  (const uint32 *)param_4);
         return;
       }
       param_2 = *param_4;
@@ -29989,11 +29999,20 @@ LAB_010224e8:
   return;
 }
 
-/* ==== 0x010224FC  (file offset 0x224FC)  FUN_010224fc ================================================ */
-void FUN_010224fc(void)
+/* ==== 0x010224FC  (file offset 0x224FC)  swvObject3D_SetAnimatedValue ================================ */
+/* GUESS: name. Object3D's engine vtable +0x1c, SetAnimatedValue (object, property, components, values):
+   sets an animated property (JSR-184 1.1, AnimationTrack's targets) from the values
+   swvObject3D_AnimateValue blended. Object3D animates nothing (swvObject3D_IsAnimatable, its +0x20,
+   gives none, so JSR-184 1.1, Object3D.addAnimationTrack refuses every property for it), so it does
+   nothing. It is the +0x1c of the classes with no animatable property of their own (Image2D, Class24,
+   Appearance, ProceduralImage, PolygonMode, VertexArray, AnimationTrack, CompositingMode,
+   KeyframeSequence, TriangleStripArray, AnimationController), and each other class's +0x1c ends here
+   for a property it does not take (swvMaterial_SetAnimatedValue calls it; the Background's, the Fog's
+   and the Transformable's tail-jump to it). Evidence: 0x010224fc (`bx lr`); the word at +0x1c of those
+   classes' tables (swv_types.h, the engine's static vtables) leads here. */
+void swvObject3D_SetAnimatedValue(uint8 *object,int32 property,int32 components,const uint32 *values)
 
 {
-  return;
 }
 
 /* ==== 0x01022600  (file offset 0x22600)  FUN_01022600 ================================================ */

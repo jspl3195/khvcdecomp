@@ -701,6 +701,18 @@ typedef struct SwvRect {
  *   the second, 8 bytes on, at the object's +4: +0x0 and +0x4 thunks (sub r0, r0, #4 / b) to the
  *   destructor and to getType (swv<Class>_GetType, 0x01026100 - 0x010261ec, the SwerveObjectType), then
  *   the class's other methods.
+ * Two of the first table's later slots (offsets from its start, the object's +0 table):
+ *   +0x1c SetAnimatedValue (object, property, components, values): sets an animated property from the
+ *         values swvObject3D_AnimateValue blended, a class taking its own and passing the rest to its
+ *         base's: Object3D swvObject3D_SetAnimatedValue (none) for Image2D, Class24, Appearance,
+ *         ProceduralImage, PolygonMode, VertexArray, AnimationTrack, CompositingMode, KeyframeSequence,
+ *         TriangleStripArray, AnimationController; Material swvMaterial_SetAnimatedValue; Texture2D
+ *         0x01022500, Background 0x0102251c, MorphingMesh 0x010225dc, Transformable 0x01022694 (no
+ *         table of its own: Texture2D's and Node's pass to it), VertexBuffer FUN_01022600, Fog
+ *         FUN_010226fc, Node FUN_0102277c (Mesh, SkinnedMesh, Group), Light FUN_0102282c, World 0x01022900
+ *         (a jump to Node's), Camera 0x01022904, Sprite3D 0x010229f0 (the bare addresses have no Ghidra
+ *         function yet; 0x01022694 is in FUN_0102277c's body)
+ *   +0x20 IsAnimatable (object, property), as SWV_ANIM_BIT's note above
  * By type, each class's first table (its getType's thunk is at +0xc):
  *     1 AnimationController 0x0100248C  2 AnimationTrack 0x0100229C       3 Appearance 0x01001F74
  *     4 Background 0x01001FD4           5 Camera 0x01002810               6 CompositingMode 0x010022EC
