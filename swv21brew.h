@@ -371,7 +371,7 @@ void swvObject3D_AddAnimationTrackValue(uint8 *object,uint8 *track);   /* 0x0100
 int FUN_01002c70(int param_1,int param_2);
 void swvGroup_AddChild(uint8 *group,uint8 *child);   /* 0x01002D60 GUESS: name, see swv21brew.c */
 undefined4 FUN_01002dfc(undefined1 *param_1,int param_2,int param_3);
-void FUN_01002ef8(int param_1,int param_2,int param_3,undefined4 param_4,int param_5,int param_6);
+void swvMorphingMesh_AddWeighted(int param_1,int param_2,int param_3,undefined4 param_4,int param_5,int param_6);   /* 0x01002EF8 GUESS: name, see swv21brew.c */
 void FUN_0100300c(int param_1,uint param_2,uint param_3,int param_4,int param_5,int *param_6);
 void swvAlignmentTracker_AddNode(uint8 *tracker,uint8 *node);   /* 0x010031A0 GUESS: name, see swv21brew.c */
 void swvSkinnedMesh_AddTransform(uint8 *mesh,uint8 *bone,int32 weight,int32 firstVertex,int32 numVertices);   /* 0x01003234 GUESS: name, see swv21brew.c */
@@ -577,7 +577,7 @@ int FUN_0100f950(int param_1);
 int FUN_0100f9e4(int param_1);
 undefined4 FUN_0100f9f8(int param_1);
 undefined4 FUN_0100fac0(int param_1);
-int FUN_0100fb34(int param_1,int param_2);
+int swvMorphingMesh_BlendAttribute(int param_1,int param_2);   /* 0x0100FB34 GUESS: name, see swv21brew.c */
 int FUN_0100fdec(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2);   /* 0x0100FE8C GUESS: name, see swv21brew.c */
 uint16 *swvImage2D_Palette(const uint8 *image);   /* 0x0100FFE4 GUESS: name, see swv21brew.c */
@@ -807,7 +807,7 @@ void swvM3G_ReadWorld(uint8 *world,uint8 *stream);   /* 0x0101FB28 JSR-184 1.1, 
 void swvM3G_ReadCamera(uint8 *camera,uint8 *stream);   /* 0x0101FBA8 JSR-184 1.1, see swv21brew.c */
 void swvM3G_ReadSprite3D(uint8 *sprite,uint8 *stream);   /* 0x0101FCCC GUESS: name, see swv21brew.c */
 void swvVertexArray_SetShorts(uint8 *array,int32 firstVertex,int32 numVertices,int32 length,const int16 *values);   /* 0x0101FDC4 JSR-184 1.1, see swv21brew.c */
-void FUN_0101fe5c(int param_1,int param_2,int param_3,undefined4 param_4,int param_5,int param_6);
+void swvVertexArray_SetFixed(uint8 *array,int32 firstVertex,int32 numVertices,int32 length,const int32 *values,int32 clamp);   /* 0x0101FE5C GUESS: name, see swv21brew.c */
 void swvVertexArray_SetBytes(uint8 *array,int32 firstVertex,int32 numVertices,int32 length,const int8 *values);   /* 0x0101FEFC JSR-184 1.1, see swv21brew.c */
 void swvAnimationController_SetActiveIntervalValue(uint8 *controller,int32 start,int32 end);   /* 0x0101FF90 JSR-184 1.1, see swv21brew.c */
 void swvAlignment_RegisterReference(uint8 *trackers,uint8 *node,uint8 *reference);   /* 0x0101FFBC GUESS: name, see swv21brew.c */

@@ -475,10 +475,12 @@ typedef struct SwvKeyframeSequence {
  * Its fields (GUESS: the names):
  *   +0x88             its own VertexBuffer (swvMesh_VertexBuffer)
  * Its engine vtable +0x2c gives the VertexBuffer to draw with (GUESS; swvMesh_GetVertexBuffer asks it).
- * A MorphingMesh's (FUN_010104f0, FUN_0100fb34): +0xac set when the morphed buffer must be made again,
- * +0xb0 the morphed VertexBuffer, +0xb4 / +0xb8 the work buffer, +0xc8 / +0xcc the morph targets and
- * their count, +0xd4 their weights: an engine dynamic array (FUN_01023184), +0xd8 the floats (as uint32
- * bits), +0xdc their count (swvMorphingMesh_Weights; FUN_01006918 copies them).
+ * A MorphingMesh's (FUN_010104f0, swvMorphingMesh_BlendAttribute): +0xac set when the morphed buffer must
+ * be made again, +0xb0 the morphed VertexBuffer, +0xb4 the work buffer (an engine dynamic array: +0xb8 its
+ * items, 32-bit x.8 sums, swvMorphingMesh_AddWeighted; +0xbc their count; swvVertexArray_SetFixed stores
+ * them), +0xc8 / +0xcc the morph targets and their count, +0xd4 their weights: an engine dynamic array
+ * (FUN_01023184), +0xd8 the floats (as uint32 bits), +0xdc their count (swvMorphingMesh_Weights;
+ * FUN_01006918 copies them).
  * A SkinnedMesh's (FUN_01010938): +0xf8 set when the skinned buffer must be made again, +0x100 the
  * skinned VertexBuffer; its bones and skinning data: SkinnedMesh skinning data, above. */
 
@@ -488,7 +490,9 @@ typedef struct SwvKeyframeSequence {
  *   +0x1c             the vertex count
  *   +0x20             the components per vertex (the transforms take 2 or 3)
  *   +0x24             the bytes per component: 1 (signed bytes) or 2 (signed 16-bit words)
- *   +0x2c             the values, vertex after vertex */
+ *   +0x2c             the values, vertex after vertex
+ *   +0x38             set by the setters (swvVertexArray_SetShorts, swvVertexArray_SetBytes,
+ *                     swvVertexArray_SetFixed; GUESS: changed) */
 
 /* ---- PolygonMode (class 20), the native object (no struct yet) --------------------------------
  * +0x1c, its flags word (GUESS: the names, JSR-184 PolygonMode; swvPolygonMode_SetFlags and the

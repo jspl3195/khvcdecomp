@@ -3075,12 +3075,13 @@ undefined4 FUN_01002dfc(undefined1 *param_1,int param_2,int param_3)
   return uVar4;
 }
 
-/* ==== 0x01002EF8  (file offset 0x02EF8)  FUN_01002ef8 ================================================ */
-/* GUESS (not yet rewritten): adds the VertexArray param_2's param_3 components, weighted by param_4 (a
-   float), into the MorphingMesh param_1's work buffer (+0xb8, a word each): each component (bytes or
-   16-bit words, param_6) offset by param_5 and wrapped to its size, scaled (<< 8), times the weight,
-   less the weight times the offset, made an integer. */
-void FUN_01002ef8(int param_1,int param_2,int param_3,undefined4 param_4,int param_5,int param_6)
+/* ==== 0x01002EF8  (file offset 0x02EF8)  swvMorphingMesh_AddWeighted ================================= */
+/* GUESS (not yet rewritten): name. Adds the VertexArray param_2's param_3 components, weighted by param_4
+   (a float), into the MorphingMesh param_1's work buffer (+0xb8, a word each): each component (bytes or
+   16-bit words, param_6) offset by param_5 and wrapped to its size, scaled (<< 8), times the weight, less
+   the weight times the offset, made an integer. */
+void swvMorphingMesh_AddWeighted(int param_1,int param_2,int param_3,undefined4 param_4,int param_5,
+                                 int param_6)
 
 {
   byte bVar1;
@@ -13965,14 +13966,18 @@ undefined4 FUN_0100fac0(int param_1)
   return 0x3f800000;
 }
 
-/* ==== 0x0100FB34  (file offset 0x0FB34)  FUN_0100fb34 ================================================ */
-/* GUESS (not yet rewritten): a MorphingMesh's blend of one vertex attribute (param_2, as
+/* ==== 0x0100FB34  (file offset 0x0FB34)  swvMorphingMesh_BlendAttribute ============================== */
+/* GUESS (not yet rewritten): name. A MorphingMesh's blend of one vertex attribute (param_2, as
    swvVertexBuffer_Array numbers them): the base VertexBuffer's array (+0x88) and each morph target's
-   (+0xc8, +0xcc of them); with no base array every target must have none, else error -1300; otherwise
-   each must match the base's component size (+0x24), components (+0x20) and vertex count (+0x1c), else
-   error -1300, and is added, weighted (+0xd8 the weights), into the work buffer (+0xb4 / +0xb8) by
-   FUN_01002ef8, the base last with weight 1 - their sum. */
-int FUN_0100fb34(int param_1,int param_2)
+   (+0xc8, +0xcc of them); with no base array every target must have none, else error -1300; otherwise each
+   must match the base's component size (+0x24), components (+0x20) and vertex count (+0x1c), else error
+   -1300, and is added, weighted (+0xd8 the weights), into the work buffer (+0xb4 / +0xb8) by
+   swvMorphingMesh_AddWeighted, the base last with weight 1 - their sum (JSR-184 1.1, MorphingMesh: R = B +
+   sum wi (Ti - B), the same; its targets' rules, the same arrays, vertex counts, components and component
+   sizes, are the -1300 checks); the sums (x.8) rounded into the morphed VertexBuffer's array for the
+   attribute (+0xb0; a new VertexArray, FUN_010286dc, when it has none) by swvVertexArray_SetFixed,
+   saturated for the colours (attribute 1). Returns that array. */
+int swvMorphingMesh_BlendAttribute(int param_1,int param_2)
 
 {
   int iVar1;
@@ -14032,14 +14037,14 @@ int FUN_0100fb34(int param_1,int param_2)
         }
         if (iVar1 != iVar2) {
           uVar6 = swv_fadd(uVar6,uVar5);
-          FUN_01002ef8(param_1,iVar2,local_28,uVar5,local_2c,iVar3);
+          swvMorphingMesh_AddWeighted(param_1,iVar2,local_28,uVar5,local_2c,iVar3);
         }
       }
     }
     swv_fcmp_a(uVar6,0x3f800000);
     if (!bVar7) {
       uVar6 = swv_frsb(uVar6,0x3f800000);
-      FUN_01002ef8(param_1,iVar1,local_28,uVar6,local_2c,iVar3);
+      swvMorphingMesh_AddWeighted(param_1,iVar1,local_28,uVar6,local_2c,iVar3);
     }
     iVar3 = (int)swvVertexBuffer_Array((uint8 *)*(undefined4 *)(param_1 + 0xb0),param_2);
     if (iVar3 == 0) {
@@ -14054,8 +14059,8 @@ int FUN_0100fb34(int param_1,int param_2)
       iVar3 = FUN_01038730(&local_30);
       FUN_0102baf0(&local_30,0);
     }
-    FUN_0101fe5c(iVar3,0,*(undefined4 *)(iVar1 + 0x1c),*(undefined4 *)(param_1 + 0xbc),
-                 *(undefined4 *)(param_1 + 0xb8),param_2 == 1);
+    swvVertexArray_SetFixed((uint8 *)iVar3,0,*(int32 *)(iVar1 + 0x1c),*(int32 *)(param_1 + 0xbc),
+                            *(const int32 **)(param_1 + 0xb8),param_2 == 1);
     iVar1 = iVar3;
   }
   return iVar1;
@@ -14468,8 +14473,8 @@ int32 swvObject3D_References(uint8 *object,int32 max,uint8 **out)
 /* ==== 0x010104F0  (file offset 0x104F0)  FUN_010104f0 ================================================ */
 /* GUESS (not yet rewritten): a MorphingMesh's morphed VertexBuffer, made again when +0xac is set: error
    -1300 when its own buffer (swvMesh_VertexBuffer) has no positions; a new VertexBuffer at +0xb0 the first
-   time (0x78 bytes, FUN_01028898); then each attribute blended (FUN_0100fb34) and set into it: the
-   positions (swvVertexBuffer_SetPositionsValue), the normals (attribute 2,
+   time (0x78 bytes, FUN_01028898); then each attribute blended (swvMorphingMesh_BlendAttribute) and set
+   into it: the positions (swvVertexBuffer_SetPositionsValue), the normals (attribute 2,
    swvVertexBuffer_SetNormalsValue), the colours (attribute 1, swvVertexBuffer_SetColorsValue) and the
    texture coordinates (swvVertexBuffer_SetTexCoordsValue). */
 undefined4 FUN_010104f0(int param_1)
@@ -14498,7 +14503,7 @@ undefined4 FUN_010104f0(int param_1)
       *(int *)(iVar2 + 8) = *(int *)(iVar2 + 8) + 1;
     }
     FUN_01021f28(param_1);
-    iVar2 = FUN_0100fb34(param_1,0);
+    iVar2 = swvMorphingMesh_BlendAttribute(param_1,0);
     local_1c = iVar2;
     if (iVar2 != 0) {
       uVar3 = (undefined4)swv_CleanupStack();
@@ -14508,7 +14513,7 @@ undefined4 FUN_010104f0(int param_1)
     0x44),3,
                  (const uint32 *)(iVar1 + 0x38));
     FUN_01038730(&local_1c);
-    iVar2 = FUN_0100fb34(param_1,2);
+    iVar2 = swvMorphingMesh_BlendAttribute(param_1,2);
     local_20 = iVar2;
     if (iVar2 != 0) {
       uVar3 = (undefined4)swv_CleanupStack();
@@ -14516,7 +14521,7 @@ undefined4 FUN_010104f0(int param_1)
     }
     swvVertexBuffer_SetNormalsValue((uint8 *)*(undefined4 *)(param_1 + 0xb0),(uint8 *)local_20);
     FUN_01038730(&local_20);
-    iVar2 = FUN_0100fb34(param_1,1);
+    iVar2 = swvMorphingMesh_BlendAttribute(param_1,1);
     local_24 = iVar2;
     if (iVar2 != 0) {
       uVar3 = (undefined4)swv_CleanupStack();
@@ -14526,7 +14531,7 @@ undefined4 FUN_010104f0(int param_1)
     FUN_01038730(&local_24);
     iVar2 = 0;
     do {
-      iVar4 = FUN_0100fb34(param_1,iVar2 + 3);
+      iVar4 = swvMorphingMesh_BlendAttribute(param_1,iVar2 + 3);
       local_28 = iVar4;
       if (iVar4 != 0) {
         uVar3 = (undefined4)swv_CleanupStack();
@@ -15013,7 +15018,7 @@ void FUN_01010e84(int param_1,int param_2,int *param_3,undefined4 *param_4)
    #2 / +0x28, else `sub r1, r1, #3` / `add r0, r0, r1, lsl #2` / `ldr r0, [r0, #0x30]`); the fields from
    the BREW-facing slots (swvVertexBuffer_GetNormals +0x28, GetColors +0x2c) and the setters' rules
    (swvVertexBuffer_SetNormalsValue normals, swvVertexBuffer_SetColorsValue colours). Only the MorphingMesh
-   blend FUN_0100fb34 calls it. */
+   blend swvMorphingMesh_BlendAttribute calls it. */
 uint8 *swvVertexBuffer_Array(const uint8 *buffer,int32 attribute)
 
 {
@@ -27598,8 +27603,9 @@ void swvM3G_ReadSprite3D(uint8 *sprite,uint8 *stream)
    firstVertex + numVertices above it (differs from 1.1, whose only limits are firstVertex < 0 and
    firstVertex + numVertices > the count); then the values copied (thunk_swv_memcpy) into the array's
    values (+0x2c) from firstVertex on, and +0x38 set (GUESS: changed). The BREW wrapper FUN_0103cb10 checks
-   numVertices < 0 (-1301) and NULL values (-1302). Evidence: 0x0101fdc4 - 0x0101fe4c (`cmp r0, #0x2` /
-   `blne`, `mul r0, r6, r0` / `cmp r0, r8` / `ldrgt r0, [0x101fe54]` -1301, the argument Ghidra had
+   numVertices < 0 (-1301) and NULL values (-1302). swvVertexArray_SetFixed is the engine's own, unchecked
+   form (x.8 values; the MorphingMesh's morphed arrays). Evidence: 0x0101fdc4 - 0x0101fe4c (`cmp r0,
+   #0x2` / `blne`, `mul r0, r6, r0` / `cmp r0, r8` / `ldrgt r0, [0x101fe54]` -1301, the argument Ghidra had
    dropped, `cmp r5, #0x0` / `cmpge r0, r5` / `ble`, `cmp r1, r0` / `ble`, `add r0, r2, r0, lsl #0x1`, `str
    r0, [r4, #0x38]`). */
 void swvVertexArray_SetShorts(uint8 *array,int32 firstVertex,int32 numVertices,int32 length,
@@ -27621,36 +27627,46 @@ void swvVertexArray_SetShorts(uint8 *array,int32 firstVertex,int32 numVertices,i
   *(int32 *)(array + 0x38) = 1;
 }
 
-/* ==== 0x0101FE5C  (file offset 0x1FE5C)  FUN_0101fe5c ================================================ */
-void FUN_0101fe5c(int param_1,int param_2,int param_3,undefined4 param_4,int param_5,int param_6)
+/* ==== 0x0101FE5C  (file offset 0x1FE5C)  swvVertexArray_SetFixed ===================================== */
+/* GUESS: name. The engine's own form of VertexArray.set (swvVertexArray_SetShorts,
+   swvVertexArray_SetBytes): numVertices vertices of the VertexArray array, from firstVertex on, set from
+   32-bit values with 8 fraction bits (x.8 fixed point), each rounded, (value + 0x7f) >> 8 (the shift
+   logical), and stored in the array's component size (+0x24: 1 bytes, else 16-bit words; +0x2c the values,
+   +0x20 the components): bytes wrapped to 8 bits, or, when clamp is set, saturated at 0xff (a negative
+   value too: shifted logically it is large); words always wrapped to 16 bits. Then +0x38 set (GUESS:
+   changed), as the two setters do. Nothing is checked: length is not read, and firstVertex is not
+   multiplied by the components (it is a component index; the one caller passes 0). The MorphingMesh blend
+   swvMorphingMesh_BlendAttribute is the caller: its work buffer (+0xb4, x.8 sums; length its count, values
+   its items) into the morphed VertexArray, clamp for the colours (attribute 1). JSR-184 1.1, MorphingMesh
+   (Morphing equation) leaves results outside [0, 255] / [0, 65535] undefined; colours saturating and the
+   rest wrapping is the engine's choice. Evidence: 0x0101fe5c - 0x0101fef8 (`ldr r3, [sp, #8]` over r3,
+   `mul r2, ip, lr`, `cmp lr, #1`, `add lr, ip, r1` / `add lr, ip, r1, lsl #1`, `add ip, ip, #0x7f` / `lsr
+   ip, ip, #8` / `andeq ip, ip, #0xff` / `cmp ip, #0xff` / `movhi ip, #0xff` / `strb`, `lsl ip, ip, #8` /
+   `lsr ip, ip, #0x10` / `strh`, `str r1, [r0, #0x38]`). */
+void swvVertexArray_SetFixed(uint8 *array,int32 firstVertex,int32 numVertices,int32 length,
+                             const int32 *values,int32 clamp)
 
 {
-  int iVar1;
-  int iVar2;
-  uint uVar3;
-  
-  param_3 = param_3 * *(int *)(param_1 + 0x20);
-  iVar2 = *(int *)(param_1 + 0x2c);
-  if (*(int *)(param_1 + 0x24) == 1) {
-    for (iVar1 = 0; iVar1 < param_3; iVar1 = iVar1 + 1) {
-      uVar3 = *(int *)(param_5 + iVar1 * 4) + 0x7fU >> 8;
-      if (param_6 == 0) {
-        uVar3 = uVar3 & 0xff;
-      }
-      else if (0xff < uVar3) {
-        uVar3 = 0xff;
-      }
-      *(char *)(iVar2 + param_2 + iVar1) = (char)uVar3;
+  int32 count = numVertices * *(const int32 *)(array + 0x20);
+  uint8 *data = *(uint8 **)(array + 0x2c);
+  uint32 value;
+  int32 i;
+
+  if (*(const int32 *)(array + 0x24) == 1) {
+    for (i = 0; i < count; i++) {
+      value = (uint32)(values[i] + 0x7f) >> 8;
+      if (clamp == 0)
+        value &= 0xff;
+      else if (value > 0xff)
+        value = 0xff;
+      data[firstVertex + i] = (uint8)value;
     }
   }
   else {
-    for (iVar1 = 0; iVar1 < param_3; iVar1 = iVar1 + 1) {
-      *(short *)(iVar2 + param_2 * 2 + iVar1 * 2) =
-           (short)((uint)((*(int *)(param_5 + iVar1 * 4) + 0x7f) * 0x100) >> 0x10);
-    }
+    for (i = 0; i < count; i++)
+      ((uint16 *)data)[firstVertex + i] = (uint16)((uint32)(values[i] + 0x7f) << 8 >> 16);
   }
-  *(undefined4 *)(param_1 + 0x38) = 1;
-  return;
+  *(int32 *)(array + 0x38) = 1;
 }
 
 /* ==== 0x0101FEFC  (file offset 0x1FEFC)  swvVertexArray_SetBytes ===================================== */
