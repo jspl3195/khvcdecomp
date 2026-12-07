@@ -420,7 +420,7 @@ void FUN_01005f28(int param_1,int param_2,int param_3,int param_4,int param_5);
 void FUN_01005f88(int param_1,int param_2);
 void FUN_01006020(int param_1);
 void FUN_01006078(int param_1);
-int FUN_01006240(int param_1,int param_2,uint param_3);
+int swvRenderer_ClipPlane(int param_1,int param_2,uint param_3);   /* 0x01006240 GUESS: name, see swv21brew.c */
 int FUN_01006438(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 int FUN_010064c4(int param_1,int param_2);
 int FUN_01006518(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
@@ -498,7 +498,7 @@ void swvAlignmentTracker_Clear(uint8 *tracker);   /* 0x01009E54 GUESS: name, see
 uint * FUN_01009eac(int param_1,int param_2,int *param_3);
 void FUN_0100a02c(int param_1,int param_2);
 uint FUN_0100a470(int param_1,undefined4 param_2,undefined4 param_3);
-void FUN_0100a624(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+void swvRenderer_ClipTriangle(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);   /* 0x0100A624 GUESS: name, see swv21brew.c */
 void swv_SpanFillFlatDithered(uint8 *raster);   /* 0x0100A820 GUESS: name, see swv21brew.c */
 void FUN_0100ac0c(int param_1);
 undefined4 FUN_0100b280(int param_1,int param_2);
@@ -852,7 +852,7 @@ void swvCamera_SetParallelValue(uint8 *camera,uint32 height,uint32 aspectRatio,u
 void swvCamera_SetPerspectiveValue(uint8 *camera,uint32 fovy,uint32 aspectRatio,uint32 nearDistance,uint32 farDistance);   /* 0x01022204 JSR-184 1.1, see swv21brew.c */
 void FUN_01022234(int *param_1,int param_2);
 void FUN_01022278(int param_1,int param_2);
-void FUN_010222a8(undefined4 *param_1,int *param_2,int param_3,int param_4);
+void swvRenderer_MakeClipVertex(uint8 *clip,const uint8 *vertex,const int32 *texCoords,int32 count);   /* 0x010222A8 GUESS: name, see swv21brew.c */
 void swvAnimationController_SetPositionValue(uint8 *controller,uint32 sequenceTime,int32 worldTime);   /* 0x01022340 JSR-184 1.1, see swv21brew.c */
 void swvVertexBuffer_SetPositionsValue(uint8 *buffer,uint8 *positions,uint32 scale,int32 length,const uint32 *bias);   /* 0x0102234C JSR-184 1.1, see swv21brew.c */
 void FUN_010223f0(int param_1,uint param_2,uint param_3,uint *param_4);

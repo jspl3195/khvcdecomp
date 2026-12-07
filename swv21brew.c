@@ -5627,8 +5627,18 @@ void FUN_01006078(int param_1)
   return;
 }
 
-/* ==== 0x01006240  (file offset 0x06240)  FUN_01006240 ================================================ */
-int FUN_01006240(int param_1,int param_2,uint param_3)
+/* ==== 0x01006240  (file offset 0x06240)  swvRenderer_ClipPlane ======================================= */
+/* GUESS: name. One pass of Sutherland and Hodgman's polygon clipping ("Reentrant Polygon Clipping",
+   Communications of the ACM 17(1), 1974), in homogeneous coordinates: the polygon is the clip vertices
+   from first to the end of the renderer's array (+0x10c; items +0x110, count +0x114), the plane is
+   plane 0 .. 5, x, y, z (plane >> 1) against w, +coordinate for an odd plane, -coordinate for an even
+   one: a vertex is inside when w + that >= 0. Going round the edges (from the last vertex), it appends
+   to the array (FUN_01023124 grows it) the crossing point of an edge that crosses (FUN_0102060c, the
+   vertices interpolated at the 16.16 fraction FUN_0102ed54 divides out, from the inside one) and each
+   vertex inside (all 0x44 bytes copied). Returns the old count: where the clipped polygon starts.
+   Evidence: 0x01006240 on (`ldr` of the coordinate at (plane >> 1) * 4, `tst` plane, #1 / `rsbeq`,
+   `add` +0xc, `eor` / `bmi` for the crossing, `bl 0x01023124`, `bl 0x0102ed54`, `bl 0x0102060c`). */
+int swvRenderer_ClipPlane(int param_1,int param_2,uint param_3)
 
 {
   int iVar1;
@@ -10057,8 +10067,18 @@ uint FUN_0100a470(int param_1,undefined4 param_2,undefined4 param_3)
   return uVar4;
 }
 
-/* ==== 0x0100A624  (file offset 0x0A624)  FUN_0100a624 ================================================ */
-void FUN_0100a624(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x0100A624  (file offset 0x0A624)  swvRenderer_ClipTriangle ==================================== */
+/* GUESS: name. Clips the triangle in the renderer's clip vertex array (+0x10c; items +0x110, count
+   +0x114: three from swvRenderer_MakeClipVertex) and rasterises what is left: for each plane 0 .. 5 set
+   in the mask +0x340, swvRenderer_ClipPlane appends the polygon cut by it and the next plane works on
+   that (stopping when nothing is left); then each vertex of the final polygon is projected (w copied to
+   +0x10 and scaled down to 16.16 range, FUN_0102f080 its reciprocal, x, y, z multiplied by it), mapped
+   by FUN_01017eb8 into a raster vertex (the renderer's +0x11c on, 0x3c bytes each, its texture
+   coordinates at +0x1c on) with the colour, alpha and fog copied, and the polygon drawn as a fan from
+   its first vertex (swv_RasterTriangle per triangle). One argument (Ghidra's others are not read).
+   Evidence: 0x0100a624 on (`tst` of +0x340 per plane / `bl 0x01006240`, `bl 0x0102f080`, `bl
+   0x01017eb8`, `bl` swv_RasterTriangle with +0x11c). */
+void swvRenderer_ClipTriangle(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
 
 {
   undefined1 *puVar1;
@@ -10078,7 +10098,7 @@ void FUN_0100a624(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
   iVar9 = 3;
   do {
     if ((*(uint *)(param_1 + 0x340) & 1 << (uVar6 & 0xff)) != 0) {
-      iVar3 = FUN_01006240(param_1,iVar3,uVar6);
+      iVar3 = swvRenderer_ClipPlane(param_1,iVar3,uVar6);
       iVar9 = *(int *)(param_1 + 0x114) - iVar3;
     }
     uVar6 = uVar6 + 1;
@@ -11789,11 +11809,11 @@ void FUN_0100c92c(int param_1)
 }
 
 /* ==== 0x0100CEF4  (file offset 0x0CEF4)  swv_RasterTriangle ========================================== */
-/* GUESS: name. Draws a triangle: stores its three vertices' addresses in the rasteriser (+0x290,
-   +0x294, +0x298; vertices of 0x3c bytes) and goes on to swv_RasterTriangleSetup. Evidence (0x0100cef4 -
-   0x0100cefc): `add r12, r0, #0x290` / `stmia r12, {r1, r2, r3}` / `b 0x0100cf00`, a tail jump (Ghidra
-   had pasted all of swv_RasterTriangleSetup in here). Called for each triangle of a fan (FUN_0100a624)
-   and by FUN_0101bd48. */
+/* GUESS: name. Draws a triangle: stores its three vertices' addresses in the rasteriser (+0x290, +0x294,
+   +0x298; vertices of 0x3c bytes) and goes on to swv_RasterTriangleSetup. Evidence (0x0100cef4 -
+   0x0100cefc): `add r12, r0, #0x290` / `stmia r12, {r1, r2, r3}` / `b 0x0100cf00`, a tail jump (Ghidra had
+   pasted all of swv_RasterTriangleSetup in here). Called for each triangle of a fan
+   (swvRenderer_ClipTriangle) and by FUN_0101bd48. */
 void swv_RasterTriangle(uint8 *raster,uint8 *vertex0,uint8 *vertex1,uint8 *vertex2)
 
 {
@@ -24734,13 +24754,17 @@ LAB_0101c710:
               }
               else {
                 FUN_01023184(iStack_5c,3);
-                FUN_010222a8(*(undefined4 *)(param_1 + 0x110),param_1 + uStack_1f0 * 0x5c + 0x9c4,
-                             auStack_1ec + uStack_1f0 * 8,*(undefined4 *)(param_1 + 0x358));
-                FUN_010222a8(*(int *)(param_1 + 0x110) + 0x44,param_1 + uVar4 * 0x5c + 0x9c4,
-                             auStack_1ec + uVar4 * 8,*(undefined4 *)(param_1 + 0x358));
-                FUN_010222a8(*(int *)(param_1 + 0x110) + 0x88,iStack_60,piStack_64,
-                             *(undefined4 *)(param_1 + 0x358));
-                FUN_0100a624(param_1);
+                swvRenderer_MakeClipVertex(*(uint8 **)(param_1 + 0x110),
+                                           (const uint8 *)(param_1 + uStack_1f0 * 0x5c + 0x9c4),
+                                           (const int32 *)(auStack_1ec + uStack_1f0 * 8),
+                                           *(int32 *)(param_1 + 0x358));
+                swvRenderer_MakeClipVertex(*(uint8 **)(param_1 + 0x110) + 0x44,
+                                           (const uint8 *)(param_1 + uVar4 * 0x5c + 0x9c4),
+                                           (const int32 *)(auStack_1ec + uVar4 * 8),
+                                           *(int32 *)(param_1 + 0x358));
+                swvRenderer_MakeClipVertex(*(uint8 **)(param_1 + 0x110) + 0x88,(const uint8 *)iStack_60,
+                                           (const int32 *)piStack_64,*(int32 *)(param_1 + 0x358));
+                swvRenderer_ClipTriangle(param_1);
               }
             }
           }
@@ -29772,41 +29796,47 @@ void FUN_01022278(int param_1,int param_2)
   return;
 }
 
-/* ==== 0x010222A8  (file offset 0x222A8)  FUN_010222a8 ================================================ */
-void FUN_010222a8(undefined4 *param_1,int *param_2,int param_3,int param_4)
+/* ==== 0x010222A8  (file offset 0x222A8)  swvRenderer_MakeClipVertex ================================== */
+/* GUESS: name. Makes the clip vertex clip (0x44 bytes; swv_types.h, the renderer's clipping) of the
+   renderer vertex vertex (one of the three 0x5c-byte vertices at the renderer's +0x9c4): the
+   transformed position x, y, z (the three words at vertex +0x38, a pointer FUN_01010e84 sets) and w
+   (vertex +0x40) into +0x00 .. +0x0c; the red, green and blue (vertex +0x00 .. +0x08, 8.8,
+   swv_ColourFromRGB) << 8 into +0x14 .. +0x1c (16.16, as the raster vertex); the alpha and fog bytes
+   (vertex +0x48, +0x49) into +0x20, +0x21; count (a byte) into +0x22 and count texture coordinate sets
+   of four words each from texCoords into +0x24 on, the last first (count is the renderer's +0x358, the
+   texture units: two fit). +0x10 is left for swvRenderer_ClipTriangle. Its only caller, FUN_0101bd48,
+   makes the three of a triangle that needs clipping (into the renderer's clip vertex array, +0x10c,
+   sized to 3), then calls swvRenderer_ClipTriangle; a triangle that needs none gets the same done
+   inline into the raster vertices. Evidence: 0x010222a8 - 0x0102233c (`ldr r2, [r1, #0x38]` / three
+   `ldr` / `str`, `ldr r2, [r1, #0x40]` / `str r2, [r0, #0xc]`, three `lsl r2, r2, #8` / `str` to +0x14
+   .. +0x1c, `ldrb` / `strb` +0x48, +0x49 to +0x20, +0x21, `strb r3, [r0, #0x22]`, `pople`, `ldm r1,
+   {r1, r2, r3, ip}` / `stm r4, ...` with `bgt` back). */
+void swvRenderer_MakeClipVertex(uint8 *clip,const uint8 *vertex,const int32 *texCoords,int32 count)
 
 {
-  undefined4 *puVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  
-  puVar1 = (undefined4 *)param_2[0xe];
-  *param_1 = *puVar1;
-  param_1[1] = puVar1[1];
-  param_1[2] = puVar1[2];
-  param_1[3] = param_2[0x10];
-  param_1[5] = *param_2 << 8;
-  param_1[6] = param_2[1] << 8;
-  param_1[7] = param_2[2] << 8;
-  *(char *)(param_1 + 8) = (char)param_2[0x12];
-  *(undefined1 *)((int)param_1 + 0x21) = *(undefined1 *)((int)param_2 + 0x49);
-  *(char *)((int)param_1 + 0x22) = (char)param_4;
-  if (param_4 < 1) {
-    return;
+  const int32 *position = *(const int32 * const *)(vertex + 0x38);
+  int32 *set;
+  const int32 *from;
+
+  *(int32 *)(clip + 0x00) = position[0];
+  *(int32 *)(clip + 0x04) = position[1];
+  *(int32 *)(clip + 0x08) = position[2];
+  *(int32 *)(clip + 0x0c) = *(const int32 *)(vertex + 0x40);
+  *(int32 *)(clip + 0x14) = *(const int32 *)(vertex + 0x00) << 8;
+  *(int32 *)(clip + 0x18) = *(const int32 *)(vertex + 0x04) << 8;
+  *(int32 *)(clip + 0x1c) = *(const int32 *)(vertex + 0x08) << 8;
+  clip[0x20] = vertex[0x48];
+  clip[0x21] = vertex[0x49];
+  clip[0x22] = (uint8)count;
+  while (count > 0) {
+    count--;
+    set = (int32 *)(clip + 0x24) + count * 4;
+    from = texCoords + count * 4;
+    set[0] = from[0];
+    set[1] = from[1];
+    set[2] = from[2];
+    set[3] = from[3];
   }
-  do {
-    param_4 = param_4 + -1;
-    puVar1 = (undefined4 *)(param_3 + param_4 * 0x10);
-    uVar2 = puVar1[1];
-    uVar3 = puVar1[2];
-    uVar4 = puVar1[3];
-    param_1[param_4 * 4 + 9] = *puVar1;
-    param_1[param_4 * 4 + 10] = uVar2;
-    param_1[param_4 * 4 + 0xb] = uVar3;
-    param_1[param_4 * 4 + 0xc] = uVar4;
-  } while (0 < param_4);
-  return;
 }
 
 /* ==== 0x01022340  (file offset 0x22340)  swvAnimationController_SetPositionValue ===================== */

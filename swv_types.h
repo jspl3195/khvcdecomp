@@ -741,6 +741,24 @@ typedef struct SwvRect {
  *                     and the plane; +0x90 the image's +0x4c (for the image vtable +0x2c's 0x18)
  * The M3G reader's 0x01002410 (10 slots) is the other long one; 0x010027D8 is the World's second table. */
 
+/* ---- the renderer's clipping (no struct yet) ---------------------------------------------------
+ * The renderer's (0x01002398) fields for drawing a triangle (GUESS: the names):
+ *   +0x10c            the clip vertex array (an engine dynamic array: items +0x110, count +0x114)
+ *   +0x11c            the raster vertices of the clipped polygon (0x3c bytes each;
+ *                     swvRenderer_ClipTriangle)
+ *   +0x340            the clip planes to test (bits 0 .. 5: x <= w, x >= -w, then y, then z)
+ *   +0x358            the texture units in use (the texture coordinate sets per vertex)
+ *   +0x9c4            three renderer vertices, 0x5c bytes each: +0x00 .. +0x08 red, green, blue (8.8),
+ *                     +0x38 a pointer to the transformed x, y, z, +0x40 w, +0x48 the alpha byte, +0x49
+ *                     the fog byte, +0x58 1 once made
+ * A clip vertex (0x44 bytes; swvRenderer_MakeClipVertex, swvRenderer_ClipPlane):
+ *   +0x00 .. +0x0c    x, y, z, w
+ *   +0x10             w scaled (swvRenderer_ClipTriangle's work)
+ *   +0x14 .. +0x1c    red, green, blue (16.16)
+ *   +0x20 / +0x21     the alpha and fog bytes
+ *   +0x22             the texture coordinate sets (a byte)
+ *   +0x24 / +0x34     the texture coordinate sets, four words each */
+
 /* ---- RayIntersection (class 26), the native object (no struct yet) ----------------------------
  * 0x4c bytes (swvRayIntersection_New; swvPick_NewRecord makes the engine's shared pick record, kept in the
  * engine globals +0x30, swvPick_Record). Its tables: 0x01002324 at +0 (swvRayIntersection_Destroy;

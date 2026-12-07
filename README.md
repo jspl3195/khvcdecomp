@@ -83,6 +83,7 @@ Some routines are known code, recognised from their structure. Their comments na
 | swv21brew's `swvRandom_Next` (0x010181b4), `swvRandom_Hash` (0x0101dbcc) and the entry-name hash in `swvArchive_OpenEntry` (0x01004638) | the quick linear congruential generator of *Numerical Recipes in C*, 2nd ed., ch. 7.1 (`ranqd1`: x = 1664525 x + 1013904223) |
 | `raise_signal`, `raise_signal_and_exit`, `default_signal_handler`, `semihosting_exit`, `debug_write_char`; swv21brew's `raise_signal` (0x01001bb4), `default_signal_handler` (0x01001c30), `raise_signal_and_exit` (0x01001a40), `semihosting_exit` (0x01001c18) and `debug_write_char` (0x01001d94) | the ARM C library's signal raising (GUESS: `__raise`), its default signal handler, the semihosting SYS_EXIT and `_ttywrch` (SYS_WRITEC) |
 | swv21brew's `swv_setjmp` (0x01000500), `swv_longjmp` (0x01000524), `rt_stack_postlongjmp` (0x01000c24) | GUESS: the ARM C library's `setjmp`, `longjmp`, `__rt_stack_postlongjmp` |
+| swv21brew's `swvRenderer_ClipPlane` (0x01006240) | Sutherland and Hodgman's polygon clipping, "Reentrant Polygon Clipping", *Communications of the ACM* 17(1) (1974), in homogeneous coordinates |
 | swv21brew's PNG decoder: `png_sig_cmp` (0x01037e48), `png_warning` (0x01037eb0), `png_error` (0x01036088), `png_read_data` (0x01036b2c), `png_malloc` (0x01036ad0), `png_memcpy_check` (0x01036b0c), `png_memset_check` (0x01036b1c), `png_combine_row` (0x010354e0), ... | libpng 1.2.0 (its version string); its inflate is zlib |
 
 ## Status
