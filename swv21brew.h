@@ -587,8 +587,8 @@ void *swvImage2D_Pixels(uint8 *image);   /* 0x01010084 GUESS: name, see swv21bre
 uint32 swvAnimationController_Position(const uint8 *controller,int32 worldTime);   /* 0x01010094 JSR-184 1.1, see swv21brew.c */
 uint8 *swvVertexBuffer_GetPositionsValue(const uint8 *buffer,int32 length,uint32 *scaleBias);   /* 0x010100F0 JSR-184 1.1, see swv21brew.c */
 undefined8 FUN_01010148(int param_1,uint param_2);
-undefined4 FUN_010102c8(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
-undefined4 FUN_01010320(int param_1,int param_2,undefined4 *param_3);
+undefined4 swvCamera_GetProjectionTransformValue(int param_1,int param_2,undefined4 param_3,undefined4 param_4);   /* 0x010102C8 JSR-184 1.1, see swv21brew.c */
+undefined4 swvCamera_GetProjectionParamsValue(int param_1,int param_2,undefined4 *param_3);   /* 0x01010320 JSR-184 1.1, see swv21brew.c */
 void FUN_01010384(int param_1,int param_2,undefined4 *param_3);
 int32 swvObject3D_References(uint8 *object,int32 max,uint8 **out);   /* 0x010103D4 JSR-184 1.1, see swv21brew.c */
 undefined4 FUN_010104f0(int param_1);
@@ -749,7 +749,7 @@ void FUN_01019afc(int param_1,int param_2);
 void FUN_01019ba4(undefined4 param_1,undefined4 *param_2);
 undefined1 FUN_01019bd4(int param_1);
 void FUN_01019c10(uint param_1,int param_2,undefined4 param_3);
-void FUN_01019cc0(int param_1,int param_2);
+void swvCamera_UpdateProjection(int param_1,int param_2);   /* 0x01019CC0 GUESS: name, see swv21brew.c */
 void swvAlignment_Register(uint8 *node);   /* 0x01019EBC GUESS: name, see swv21brew.c */
 void FUN_01019f00(undefined4 param_1,int param_2,undefined4 param_3);
 void swvAlignment_Unregister(uint8 *node);   /* 0x01019F54 GUESS: name, see swv21brew.c */
@@ -830,7 +830,7 @@ void swvVertexArray_SetComponent(uint8 *array,int32 vertex,int32 component,int32
 void FUN_01020c90(int param_1,int param_2);
 void swvRaster_SetFog(uint8 *raster,const uint8 *fog);   /* 0x01020CC0 GUESS: name, see swv21brew.c */
 void FUN_01020d0c(int *param_1,int param_2);
-void FUN_01020da0(int param_1,int param_2);
+void swvCamera_SetGenericValue(uint8 *camera,const uint8 *transform);   /* 0x01020DA0 JSR-184 1.1, see swv21brew.c */
 void FUN_01020dec(int param_1);
 void FUN_01021a78(int param_1,undefined4 param_2,int param_3);
 void swvTexture2D_SetImage(uint8 *texture,uint8 *image);   /* 0x01021ABC JSR-184 1.1, see swv21brew.c */
@@ -848,8 +848,8 @@ void FUN_01021f28(int param_1);
 void swvVertexBuffer_SetNormalsValue(uint8 *buffer,uint8 *normals);   /* 0x010220B0 JSR-184 1.1, see swv21brew.c */
 void FUN_01022140(int *param_1,undefined4 param_2);
 void swv_ColourFromRGB(int32 *colour,uint32 argb);   /* 0x010221A0 GUESS: name, see swv21brew.c */
-void FUN_010221dc(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5);
-void FUN_01022204(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5);
+void swvCamera_SetParallelValue(uint8 *camera,uint32 height,uint32 aspectRatio,uint32 nearDistance,uint32 farDistance);   /* 0x010221DC JSR-184 1.1, see swv21brew.c */
+void swvCamera_SetPerspectiveValue(uint8 *camera,uint32 fovy,uint32 aspectRatio,uint32 nearDistance,uint32 farDistance);   /* 0x01022204 JSR-184 1.1, see swv21brew.c */
 void FUN_01022234(int *param_1,int param_2);
 void FUN_01022278(int param_1,int param_2);
 void FUN_010222a8(undefined4 *param_1,int *param_2,int param_3,int param_4);
@@ -1120,7 +1120,7 @@ undefined4 FUN_0102d788(int param_1,int param_2);
 void FUN_0102d7f8(int param_1,int param_2);
 void FUN_0102d818(int param_1,int param_2);
 undefined4 FUN_0102d838(int param_1,undefined4 param_2,int param_3);
-void FUN_0102da44(int param_1);
+int32 swvTransform_IsInvertible(const uint8 *transform);   /* 0x0102DA44 GUESS: name, see swv21brew.c */
 void FUN_0102dadc(int param_1,undefined4 *param_2);
 void FUN_0102daf4(int param_1,undefined4 *param_2);
 void FUN_0102db20(int param_1,undefined4 *param_2);
@@ -1138,11 +1138,11 @@ void FUN_0102de64(int param_1,int param_2);
 undefined4 FUN_0102de80(int param_1,int param_2);
 undefined4 FUN_0102deec(int param_1,int param_2,int param_3);
 int FUN_0102df78(int param_1,int param_2);
-undefined4 FUN_0102e06c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 *param_4);
-undefined4 FUN_0102e0dc(int param_1,int param_2,undefined4 *param_3);
-undefined4 FUN_0102e1b0(int param_1,int param_2);
-undefined4 FUN_0102e234(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5 );
-undefined4 FUN_0102e318(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5 );
+undefined4 swvCamera_GetProjectionParams(int param_1,undefined4 param_2,undefined4 param_3,undefined4 *param_4);   /* 0x0102E06C JSR-184 1.1, see swv21brew.c */
+undefined4 swvCamera_GetProjectionTransform(int param_1,int param_2,undefined4 *param_3);   /* 0x0102E0DC JSR-184 1.1, see swv21brew.c */
+undefined4 swvCamera_SetGeneric(int param_1,int param_2);   /* 0x0102E1B0 JSR-184 1.1, see swv21brew.c */
+undefined4 swvCamera_SetParallel(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5 );   /* 0x0102E234 JSR-184 1.1, see swv21brew.c */
+undefined4 swvCamera_SetPerspective(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5 );   /* 0x0102E318 JSR-184 1.1, see swv21brew.c */
 void FUN_0102e4ac(int param_1,undefined4 *param_2);
 void FUN_0102e4c4(int param_1,undefined4 *param_2);
 void FUN_0102e4dc(int param_1,undefined4 *param_2);
@@ -1948,11 +1948,11 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_FUNCTION_0102de64_OFFSET 0x00000170   /* was DAT_0102dd44 (word at 0x0102DD44); PC-relative offset: + 0x102dcf4 (the pc) = 0x0102DE64 */
 #define ADDRESS_OF_FUNCTION_0102deec_OFFSET 0x000001EC   /* was DAT_0102dd48 (word at 0x0102DD48); PC-relative offset: + 0x102dd00 (the pc) = 0x0102DEEC */
 #define ADDRESS_OF_FUNCTION_0102ddb0_OFFSET 0x000000A4   /* was DAT_0102dd4c (word at 0x0102DD4C); PC-relative offset: + 0x102dd0c (the pc) = 0x0102DDB0 */
-#define ADDRESS_OF_FUNCTION_0102e06c_OFFSET 0xFFFFFF04   /* was DAT_0102e19c (word at 0x0102E19C); PC-relative offset: + 0x102e168 (the pc) = 0x0102E06C */
-#define ADDRESS_OF_FUNCTION_0102e0dc_OFFSET 0xFFFFFF68   /* was DAT_0102e1a0 (word at 0x0102E1A0); PC-relative offset: + 0x102e174 (the pc) = 0x0102E0DC */
-#define ADDRESS_OF_FUNCTION_0102e1b0_OFFSET 0x00000030   /* was DAT_0102e1a4 (word at 0x0102E1A4); PC-relative offset: + 0x102e180 (the pc) = 0x0102E1B0 */
-#define ADDRESS_OF_FUNCTION_0102e234_OFFSET 0x000000A8   /* was DAT_0102e1a8 (word at 0x0102E1A8); PC-relative offset: + 0x102e18c (the pc) = 0x0102E234 */
-#define ADDRESS_OF_FUNCTION_0102e318_OFFSET 0x00000180   /* was DAT_0102e1ac (word at 0x0102E1AC); PC-relative offset: + 0x102e198 (the pc) = 0x0102E318 */
+#define ADDRESS_OF_swvCamera_GetProjectionParams_OFFSET 0xFFFFFF04   /* was DAT_0102e19c (word at 0x0102E19C); PC-relative offset: + 0x102e168 (the pc) = 0x0102E06C */
+#define ADDRESS_OF_swvCamera_GetProjectionTransform_OFFSET 0xFFFFFF68   /* was DAT_0102e1a0 (word at 0x0102E1A0); PC-relative offset: + 0x102e174 (the pc) = 0x0102E0DC */
+#define ADDRESS_OF_swvCamera_SetGeneric_OFFSET 0x00000030   /* was DAT_0102e1a4 (word at 0x0102E1A4); PC-relative offset: + 0x102e180 (the pc) = 0x0102E1B0 */
+#define ADDRESS_OF_swvCamera_SetParallel_OFFSET 0x000000A8   /* was DAT_0102e1a8 (word at 0x0102E1A8); PC-relative offset: + 0x102e18c (the pc) = 0x0102E234 */
+#define ADDRESS_OF_swvCamera_SetPerspective_OFFSET 0x00000180   /* was DAT_0102e1ac (word at 0x0102E1AC); PC-relative offset: + 0x102e198 (the pc) = 0x0102E318 */
 #define FLOAT_180 0x43340000   /* was DAT_0102e448 (word at 0x0102E448); the float 180.0 */
 #define ADDRESS_OF_FUNCTION_0102e4ac_OFFSET 0xFFFFFF88   /* was DAT_0102e5d0 (word at 0x0102E5D0); PC-relative offset: + 0x102e524 (the pc) = 0x0102E4AC */
 #define ADDRESS_OF_FUNCTION_0102e66c_OFFSET 0x0000013C   /* was DAT_0102e5d4 (word at 0x0102E5D4); PC-relative offset: + 0x102e530 (the pc) = 0x0102E66C */

@@ -13845,7 +13845,7 @@ int FUN_0100f910(int param_1)
   if (!(bool)in_CY || (bool)in_ZR) {
     swv_Throw(INTEGER_MINUS_1000);
   }
-  FUN_01019cc0(param_1);
+  swvCamera_UpdateProjection(param_1);
   return param_1 + 0x94;
 }
 
@@ -13881,7 +13881,7 @@ int FUN_0100f950(int param_1)
 int FUN_0100f9e4(int param_1)
 
 {
-  FUN_01019cc0();
+  swvCamera_UpdateProjection();
   return param_1 + 0x94;
 }
 
@@ -14341,8 +14341,17 @@ undefined8 FUN_01010148(int param_1,uint param_2)
   return CONCAT44(param_2,*(int *)(param_1 + 0x94) + param_2 * 0xc);
 }
 
-/* ==== 0x010102C8  (file offset 0x102C8)  FUN_010102c8 ================================================ */
-undefined4 FUN_010102c8(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x010102C8  (file offset 0x102C8)  swvCamera_GetProjectionTransformValue ======================= */
+/* JSR-184 1.1, Camera.getProjection(Transform): -1000 (ArithmeticException) when |far - near| (+0xe8,
+   +0xe4) is at most 0x377BA882 (about 1.5e-5), the spec's near == far; this is tested for every type,
+   GENERIC too, where the spec has nothing to refuse (GUESS: harmless, if the constructor sets near and
+   far apart). Then, for a transform, swvCamera_UpdateProjection and the matrix (+0x94) copied to its
+   +0xc (FUN_01027acc); returns the projection type (+0x88). Two arguments (Ghidra's third and fourth do
+   not exist). Evidence: 0x010102c8 - 0x01010314 (`bl 0x0103f064` (swv_fsub) / `bic r0, r0, #0x80000000`
+   / `bl 0x0103f534` (swv_fcmp_b) / `blls 0x0102f7e0`, `cmp r5, #0` / `beq`, `bl 0x01019cc0`, `bl
+   0x01027acc`, `ldr r0, [r4, #0x88]`). */
+undefined4 swvCamera_GetProjectionTransformValue(int param_1,int param_2,undefined4 param_3,
+                                                 undefined4 param_4)
 
 {
   uint uVar1;
@@ -14355,14 +14364,20 @@ undefined4 FUN_010102c8(int param_1,int param_2,undefined4 param_3,undefined4 pa
     swv_Throw(INTEGER_MINUS_1000);
   }
   if (param_2 != 0) {
-    FUN_01019cc0(param_1);
+    swvCamera_UpdateProjection(param_1);
     FUN_01027acc(param_2 + 0xc,param_1 + 0x94);
   }
   return *(undefined4 *)(param_1 + 0x88);
 }
 
-/* ==== 0x01010320  (file offset 0x10320)  FUN_01010320 ================================================ */
-undefined4 FUN_01010320(int param_1,int param_2,undefined4 *param_3)
+/* ==== 0x01010320  (file offset 0x10320)  swvCamera_GetProjectionParamsValue ========================== */
+/* JSR-184 1.1, Camera.getProjection(float[]): -1301 (IllegalArgumentException, as the spec) for params
+   != NULL with length < 4; for a type (+0x88) other than GENERIC and params, the four parameters in the
+   setters' order (fovy +0xd8 for PERSPECTIVE, else the height +0xdc; the aspect ratio +0xe0, near
+   +0xe4, far +0xe8; GENERIC leaves params untouched, as the spec); returns the type. Evidence:
+   0x01010320 - 0x0101037c (`cmp r2, #0` / `cmpne r1, #4` / `bllt 0x0102f7e0`, `cmp r1, #0x30` / `cmpne
+   r5, #0` / `beq`, `cmp r1, #0x32` / `ldrne r1, [r4, #0xdc]` / `ldreq r1, [r4, #0xd8]`). */
+undefined4 swvCamera_GetProjectionParamsValue(int param_1,int param_2,undefined4 *param_3)
 
 {
   int iVar1;
@@ -19860,7 +19875,7 @@ LAB_01016740:
           uVar11 = (undefined4)swv_CleanupStack();
           swvCleanupStack_Push((uint8 *)uVar11,iVar3);
         }
-        FUN_010102c8(*(undefined4 *)(param_2 + 0x30),local_78[0]);
+        swvCamera_GetProjectionTransformValue(*(undefined4 *)(param_2 + 0x30),local_78[0]);
         iVar3 = local_78[0] + 0xc;
         FUN_010252f4(auStack_84,iVar3,local_78 + 1,0x3f800000);
         uVar9 = **(undefined4 **)(param_2 + 0xc);
@@ -22455,8 +22470,16 @@ void FUN_01019c10(uint param_1,int param_2,undefined4 param_3)
   return;
 }
 
-/* ==== 0x01019CC0  (file offset 0x19CC0)  FUN_01019cc0 ================================================ */
-void FUN_01019cc0(int param_1,int param_2)
+/* ==== 0x01019CC0  (file offset 0x19CC0)  swvCamera_UpdateProjection ================================== */
+/* GUESS: name. Rebuilds the Camera camera's projection matrix (+0x94, 0x44 bytes) when it is stale:
+   only for a projection type (+0x88) other than GENERIC 0x30 with +0x8c set. PARALLEL 0x31: the spec's
+   matrix, 2/w, 2/h, -2/d, -(near+far)/d (h the height +0xdc, w h * the aspect ratio +0xe0, d far -
+   near, +0xe8 - +0xe4), classification +0xd4 3; PERSPECTIVE: h = tan(fovy / 2) (+0xd8 * pi/180 / 2,
+   through swv_f2d, FUN_01000880 and FUN_0100062c), 1/w, 1/h, -(near+far)/d, -2*near*far/d, -1 (as the
+   spec). Then +0x8c cleared. One argument (Ghidra's param_2 is r1, loaded from +0x8c). Evidence:
+   0x01019cc0 - 0x01019cdc (`ldr r0, [r0, #0x88]` / `cmp r0, #0x30` / `ldrne r1, [r4, #0x8c]` / `cmpne
+   r1, #0` / `beq`). */
+void swvCamera_UpdateProjection(int param_1,int param_2)
 
 {
   int iVar1;
@@ -28014,7 +28037,7 @@ void FUN_01020480(int param_1,int param_2,int param_3,undefined4 param_4)
   }
   *(int *)(param_1 + 0xac) = iVar1;
   if (param_3 != 0) {
-    iVar1 = FUN_0102da44(param_3);
+    iVar1 = swvTransform_IsInvertible((const uint8 *)param_3);
     if (iVar1 == 0) {
       swv_Throw(INTEGER_MINUS_1000);
     }
@@ -28629,21 +28652,25 @@ void FUN_01020d0c(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x01020DA0  (file offset 0x20DA0)  FUN_01020da0 ================================================ */
-void FUN_01020da0(int param_1,int param_2)
+/* ==== 0x01020DA0  (file offset 0x20DA0)  swvCamera_SetGenericValue =================================== */
+/* JSR-184 1.1, Camera.setGeneric: -1301 (IllegalArgumentException) unless the native Transform
+   transform's matrix can be inverted (swvTransform_IsInvertible; differs from 1.1, which throws only
+   NullPointerException for null: GUESS: 1.0 behaviour), then the projection type (+0x88) GENERIC 0x30
+   (48), the matrix copied in (FUN_01027acc, the 0x44 bytes from +0xc to +0x94: 16 floats and the
+   classification word +0xd4), +0x8c 0 (the matrix is current: nothing to rebuild) and +0x90 1 (GUESS:
+   changed). Its caller swvCamera_SetGeneric (BREW slot 45) raises -1302 (NullPointerException, as the
+   spec) for NULL first. Evidence: 0x01020da0 - 0x01020de4 (`bl 0x0102da44` / `cmp r0, #0` / `ldreq` /
+   `bleq 0x0102f7e0`, `mov r0, #0x30` / `str r0, [r4, #0x88]`, `add r0, r4, #0x94` / `add r1, r5, #0xc`
+   / `bl 0x01027acc`, `str r0, [r4, #0x8c]` with 0, `str r0, [r4, #0x90]` with 1). */
+void swvCamera_SetGenericValue(uint8 *camera,const uint8 *transform)
 
 {
-  int iVar1;
-  
-  iVar1 = FUN_0102da44(param_2);
-  if (iVar1 == 0) {
+  if (swvTransform_IsInvertible(transform) == 0)
     swv_Throw(INTEGER_MINUS_1301);
-  }
-  *(undefined4 *)(param_1 + 0x88) = 0x30;
-  FUN_01027acc(param_1 + 0x94,param_2 + 0xc);
-  *(undefined4 *)(param_1 + 0x8c) = 0;
-  *(undefined4 *)(param_1 + 0x90) = 1;
-  return;
+  *(int32 *)(camera + 0x88) = 0x30;
+  FUN_01027acc((undefined4)(camera + 0x94),(undefined4)(transform + 0xc));
+  *(int32 *)(camera + 0x8c) = 0;
+  *(int32 *)(camera + 0x90) = 1;
 }
 
 /* ==== 0x01020DEC  (file offset 0x20DEC)  FUN_01020dec ================================================ */
@@ -29639,34 +29666,51 @@ void swv_ColourFromRGB(int32 *colour,uint32 argb)
   colour[2] = b + ((b + 0x80) >> 8);
 }
 
-/* ==== 0x010221DC  (file offset 0x221DC)  FUN_010221dc ================================================ */
-void FUN_010221dc(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
-                 undefined4 param_5)
+/* ==== 0x010221DC  (file offset 0x221DC)  swvCamera_SetParallelValue ================================== */
+/* JSR-184 1.1, Camera.setParallel: PARALLEL, an orthographic (glOrtho-style) projection. Stores the
+   height (+0xdc), the aspect ratio (+0xe0), near (+0xe4) and far (+0xe8) of the Camera camera (floats'
+   bits), unchecked, then the projection type (+0x88) PARALLEL 0x31 (49, as the spec's constant), +0x8c
+   1 (the matrix stale: swvCamera_UpdateProjection rebuilds +0x94 from these before it is next used,
+   2/w, 2/h, -2/d and -(near+far)/d as the spec) and +0x90 1 (GUESS: changed; every projection setter
+   sets it, no reader found). Its caller swvCamera_SetParallel (BREW slot 46) refuses height <= 0 or
+   aspectRatio <= 0 first (-1301, IllegalArgumentException, as the spec); near == far is not refused
+   here (the spec: nothing is rendered; swvCamera_GetProjectionTransformValue raises -1000 for it,
+   swvM3G_ReadCamera -1202). Evidence: 0x010221dc - 0x01022200 (`ldr ip, [sp, #4]` the fifth argument,
+   `add r0, r0, #0xdc` / `stm r0, {r1, r2, r3, ip}`, `str r1, [r0, #-0x50]!` with 1, `str lr, [r0,
+   #-4]!` with 0x31, `str r1, [r0, #8]`). */
+void swvCamera_SetParallelValue(uint8 *camera,uint32 height,uint32 aspectRatio,uint32 nearDistance,
+                                uint32 farDistance)
 
 {
-  *(undefined4 *)(param_1 + 0xdc) = param_2;
-  *(undefined4 *)(param_1 + 0xe0) = param_3;
-  *(undefined4 *)(param_1 + 0xe4) = param_4;
-  *(undefined4 *)(param_1 + 0xe8) = param_5;
-  *(undefined4 *)(param_1 + 0x8c) = 1;
-  *(undefined4 *)(param_1 + 0x88) = 0x31;
-  *(undefined4 *)(param_1 + 0x90) = 1;
-  return;
+  *(uint32 *)(camera + 0xdc) = height;
+  *(uint32 *)(camera + 0xe0) = aspectRatio;
+  *(uint32 *)(camera + 0xe4) = nearDistance;
+  *(uint32 *)(camera + 0xe8) = farDistance;
+  *(int32 *)(camera + 0x8c) = 1;
+  *(int32 *)(camera + 0x88) = 0x31;
+  *(int32 *)(camera + 0x90) = 1;
 }
 
-/* ==== 0x01022204  (file offset 0x22204)  FUN_01022204 ================================================ */
-void FUN_01022204(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
-                 undefined4 param_5)
+/* ==== 0x01022204  (file offset 0x22204)  swvCamera_SetPerspectiveValue =============================== */
+/* JSR-184 1.1, Camera.setPerspective: stores the vertical field of view (+0xd8, degrees), the aspect
+   ratio (+0xe0), near (+0xe4) and far (+0xe8) of the Camera camera (floats' bits), unchecked, then the
+   projection type (+0x88) PERSPECTIVE 0x32 (50), +0x8c 1 (the matrix stale, as
+   swvCamera_SetParallelValue) and +0x90 1 (GUESS: changed). Its caller swvCamera_SetPerspective (BREW
+   slot 47) refuses any argument <= 0 or fovy >= 180 first (-1301, IllegalArgumentException, as the
+   spec). Evidence: 0x01022204 - 0x01022230 (`str r1, [r0, #0xd8]`, `str r1, [r0, #0x8c]` with 1, `str
+   r2, [r0, #0xe0]`, `str r3, [r0, #0xe4]`, `str ip, [r0, #0xe8]` the fifth argument, `mov lr, #0x32` /
+   `str lr, [r0, #0x88]`, `str r1, [r0, #0x90]`). */
+void swvCamera_SetPerspectiveValue(uint8 *camera,uint32 fovy,uint32 aspectRatio,uint32 nearDistance,
+                                   uint32 farDistance)
 
 {
-  *(undefined4 *)(param_1 + 0xd8) = param_2;
-  *(undefined4 *)(param_1 + 0x8c) = 1;
-  *(undefined4 *)(param_1 + 0xe0) = param_3;
-  *(undefined4 *)(param_1 + 0xe4) = param_4;
-  *(undefined4 *)(param_1 + 0xe8) = param_5;
-  *(undefined4 *)(param_1 + 0x88) = 0x32;
-  *(undefined4 *)(param_1 + 0x90) = 1;
-  return;
+  *(uint32 *)(camera + 0xd8) = fovy;
+  *(int32 *)(camera + 0x8c) = 1;
+  *(uint32 *)(camera + 0xe0) = aspectRatio;
+  *(uint32 *)(camera + 0xe4) = nearDistance;
+  *(uint32 *)(camera + 0xe8) = farDistance;
+  *(int32 *)(camera + 0x88) = 0x32;
+  *(int32 *)(camera + 0x90) = 1;
 }
 
 /* ==== 0x01022234  (file offset 0x22234)  FUN_01022234 ================================================ */
@@ -40484,15 +40528,20 @@ int32 swv_Create_Ext101(void **ppObj)
   return result;
 }
 
-/* ==== 0x0102DA44  (file offset 0x2DA44)  FUN_0102da44 ================================================ */
-void FUN_0102da44(int param_1)
+/* ==== 0x0102DA44  (file offset 0x2DA44)  swvTransform_IsInvertible =================================== */
+/* GUESS: name. Whether the native Transform transform's matrix (+0xc, 0x44 bytes: 16 floats and the
+   classification word) can be inverted: a copy on the stack (swv_Matrix4Copy) is inverted
+   (swv_Matrix4Invert) and its result returned, nonzero for invertible; the transform itself is left as
+   it was. Callers: swvCamera_SetGenericValue (-1301 for a singular one) and FUN_01020480 (-1000).
+   Evidence: 0x0102da44 - 0x0102da64 (`sub sp, sp, #0x44`, `add r1, r0, #0xc` / `mov r0, sp` / `bl
+   0x010296e8`, `mov r0, sp` / `bl 0x0101376c`, r0 kept to `pop {pc}`: Ghidra had made it void). */
+int32 swvTransform_IsInvertible(const uint8 *transform)
 
 {
-  undefined1 auStack_48 [72];
-  
-  swv_Matrix4Copy(auStack_48,param_1 + 0xc);
-  swv_Matrix4Invert((uint32 *)auStack_48);
-  return;
+  uint32 matrix[17];
+
+  swv_Matrix4Copy(matrix,transform + 0xc);
+  return swv_Matrix4Invert(matrix);
 }
 
 /* ==== 0x0102DA68  (file offset 0x2DA68)  FUN_0102da68 ================================================ */
@@ -40960,8 +41009,13 @@ int32 swv_Create_Camera(void **ppObj)
   return result;
 }
 
-/* ==== 0x0102E06C  (file offset 0x2E06C)  FUN_0102e06c ================================================ */
-undefined4 FUN_0102e06c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 *param_4)
+/* ==== 0x0102E06C  (file offset 0x2E06C)  swvCamera_GetProjectionParams =============================== */
+/* (not yet rewritten) JSR-184 1.1, Camera.getProjection(float[]). ISwerveObject slot 43 (+0xac) of
+   Camera (swv_InitVtbl_Camera's pVtbl[0x2b]), on the native object (po->pNative, +4, less 4): in an
+   error frame, *pType = swvCamera_GetProjectionParamsValue (params, its length); 0, or on an error its
+   result code. */
+undefined4 swvCamera_GetProjectionParams(int param_1,undefined4 param_2,undefined4 param_3,
+                                         undefined4 *param_4)
 
 {
   int iVar1;
@@ -40977,7 +41031,7 @@ undefined4 FUN_0102e06c(int param_1,undefined4 param_2,undefined4 param_3,undefi
     if (iVar1 != 0) {
       iVar1 = iVar1 + -4;
     }
-    uVar2 = FUN_01010320(iVar1,param_2,param_3);
+    uVar2 = swvCamera_GetProjectionParamsValue(iVar1,param_2,param_3);
     *param_4 = uVar2;
     swv_TryPop();
   }
@@ -40987,8 +41041,12 @@ undefined4 FUN_0102e06c(int param_1,undefined4 param_2,undefined4 param_3,undefi
   return uVar3;
 }
 
-/* ==== 0x0102E0DC  (file offset 0x2E0DC)  FUN_0102e0dc ================================================ */
-undefined4 FUN_0102e0dc(int param_1,int param_2,undefined4 *param_3)
+/* ==== 0x0102E0DC  (file offset 0x2E0DC)  swvCamera_GetProjectionTransform ============================ */
+/* (not yet rewritten) JSR-184 1.1, Camera.getProjection(Transform). ISwerveObject slot 44 (+0xb0) of
+   Camera (swv_InitVtbl_Camera's pVtbl[0x2c]), on the native object (po->pNative, +4, less 4): in an
+   error frame, the Transform's native object (or NULL) to swvCamera_GetProjectionTransformValue, *pType
+   = its result; 0, or on an error its result code. */
+undefined4 swvCamera_GetProjectionTransform(int param_1,int param_2,undefined4 *param_3)
 
 {
   int iVar1;
@@ -41012,7 +41070,7 @@ undefined4 FUN_0102e0dc(int param_1,int param_2,undefined4 *param_3)
     if (iVar3 != 0) {
       iVar3 = iVar3 + -4;
     }
-    uVar2 = FUN_010102c8(iVar1,iVar3);
+    uVar2 = swvCamera_GetProjectionTransformValue(iVar1,iVar3);
     *param_3 = uVar2;
     swv_TryPop();
   }
@@ -41029,18 +41087,26 @@ void swv_InitVtbl_Camera(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the Camera BREW vtable
                        (0xc0 bytes = 48 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 5 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
+                       swvObj_QueryInterface's table. Slots 43 - 47 (pVtbl[0x2b] - [0x2f]): the
+                       JSR-184 1.1 Camera projection methods, getProjection(float[]),
+                       getProjection(Transform), setGeneric, setParallel, setPerspective
+                       (swvCamera_GetProjectionParams .. swvCamera_SetPerspective; the setters check
+                       as the spec, setGeneric also refuses a singular matrix). */
   FUN_01034a6c();
-  pVtbl[0x2b] = (void *)(ADDRESS_OF_FUNCTION_0102e06c_OFFSET + 0x102e168);
-  pVtbl[0x2c] = (void *)(ADDRESS_OF_FUNCTION_0102e0dc_OFFSET + 0x102e174);
-  pVtbl[0x2d] = (void *)(ADDRESS_OF_FUNCTION_0102e1b0_OFFSET + 0x102e180);
-  pVtbl[0x2e] = (void *)(ADDRESS_OF_FUNCTION_0102e234_OFFSET + 0x102e18c);
-  pVtbl[0x2f] = (void *)(ADDRESS_OF_FUNCTION_0102e318_OFFSET + 0x102e198);
+  pVtbl[0x2b] = (void *)(ADDRESS_OF_swvCamera_GetProjectionParams_OFFSET + 0x102e168);
+  pVtbl[0x2c] = (void *)(ADDRESS_OF_swvCamera_GetProjectionTransform_OFFSET + 0x102e174);
+  pVtbl[0x2d] = (void *)(ADDRESS_OF_swvCamera_SetGeneric_OFFSET + 0x102e180);
+  pVtbl[0x2e] = (void *)(ADDRESS_OF_swvCamera_SetParallel_OFFSET + 0x102e18c);
+  pVtbl[0x2f] = (void *)(ADDRESS_OF_swvCamera_SetPerspective_OFFSET + 0x102e198);
   return;
 }
 
-/* ==== 0x0102E1B0  (file offset 0x2E1B0)  FUN_0102e1b0 ================================================ */
-undefined4 FUN_0102e1b0(int param_1,int param_2)
+/* ==== 0x0102E1B0  (file offset 0x2E1B0)  swvCamera_SetGeneric ======================================== */
+/* (not yet rewritten) JSR-184 1.1, Camera.setGeneric. ISwerveObject slot 45 (+0xb4) of Camera
+   (swv_InitVtbl_Camera's pVtbl[0x2d]), on the native object (po->pNative, +4, less 4): in an error
+   frame, -1302 (NullPointerException, as the spec) for no Transform, then swvCamera_SetGenericValue
+   (which also refuses a singular matrix, -1301); 0, or on an error its result code. */
+undefined4 swvCamera_SetGeneric(int param_1,int param_2)
 
 {
   int iVar1;
@@ -41066,7 +41132,7 @@ undefined4 FUN_0102e1b0(int param_1,int param_2)
     if (iVar2 == 0) {
       swv_Throw(INTEGER_MINUS_1302);
     }
-    FUN_01020da0(iVar1,iVar2);
+    swvCamera_SetGenericValue((uint8 *)iVar1,(const uint8 *)iVar2);
     swv_TryPop();
   }
   else {
@@ -41075,10 +41141,15 @@ undefined4 FUN_0102e1b0(int param_1,int param_2)
   return uVar3;
 }
 
-/* ==== 0x0102E234  (file offset 0x2E234)  FUN_0102e234 ================================================ */
+/* ==== 0x0102E234  (file offset 0x2E234)  swvCamera_SetParallel ======================================= */
+/* (not yet rewritten) JSR-184 1.1, Camera.setParallel. ISwerveObject slot 46 (+0xb8) of Camera
+   (swv_InitVtbl_Camera's pVtbl[0x2e]), on the native object (po->pNative, +4, less 4): in an error
+   frame, swv_CheckFloat on each argument, -1301 (IllegalArgumentException, as the spec) for height <= 0
+   or aspectRatio <= 0 (swv_fcmp_c against swv_CheckFloat(0), `hs`), then swvCamera_SetParallelValue; 0,
+   or on an error its result code. */
 undefined4
-FUN_0102e234(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5
-            )
+swvCamera_SetParallel(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
+                      undefined4 param_5)
 
 {
   int iVar1;
@@ -41114,7 +41185,7 @@ FUN_0102e234(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_
     }
     uVar5 = swv_CheckFloat(param_4);
     uVar4 = swv_CheckFloat(param_5);
-    FUN_010221dc(iVar1,uVar2,uVar3,uVar5,uVar4);
+    swvCamera_SetParallelValue((uint8 *)iVar1,(uint32)uVar2,(uint32)uVar3,(uint32)uVar5,(uint32)uVar4);
     swv_TryPop();
   }
   else {
@@ -41123,10 +41194,15 @@ FUN_0102e234(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_
   return uVar6;
 }
 
-/* ==== 0x0102E318  (file offset 0x2E318)  FUN_0102e318 ================================================ */
+/* ==== 0x0102E318  (file offset 0x2E318)  swvCamera_SetPerspective ==================================== */
+/* (not yet rewritten) JSR-184 1.1, Camera.setPerspective. ISwerveObject slot 47 (+0xbc) of Camera
+   (swv_InitVtbl_Camera's pVtbl[0x2f]), on the native object (po->pNative, +4, less 4): in an error
+   frame, swv_CheckFloat on each argument, -1301 (IllegalArgumentException, as the spec) unless 0 < fovy
+   < 180 and the aspect ratio, near and far are above 0, then swvCamera_SetPerspectiveValue; 0, or on an
+   error its result code. */
 undefined4
-FUN_0102e318(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5
-            )
+swvCamera_SetPerspective(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
+                         undefined4 param_5)
 
 {
   int iVar1;
@@ -41181,7 +41257,7 @@ LAB_0102e3a4:
   if ((bool)uVar8) {
     swv_Throw(uVar7);
   }
-  FUN_01022204(iVar1,uVar2,uVar3,uVar4,uVar5);
+  swvCamera_SetPerspectiveValue((uint8 *)iVar1,(uint32)uVar2,(uint32)uVar3,(uint32)uVar4,(uint32)uVar5);
   swv_TryPop();
   return 0;
 }

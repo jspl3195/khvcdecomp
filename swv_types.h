@@ -571,6 +571,22 @@ typedef struct SwvKeyframeSequence {
  *                     colorClearEnabled at +0x40 (M3G file format, Background: depth first), so a
  *                     loaded Background has the two swapped */
 
+/* ---- Camera (class 5), the native object (no struct yet) ---------------------------------------
+ * Its fields past the Node part (GUESS: the names; swvM3G_ReadCamera, M3G file format section 11.5):
+ *   +0x88             the projection type: GENERIC 0x30, PARALLEL 0x31 (orthographic), PERSPECTIVE 0x32
+ *   +0x8c             the matrix stale: set by setParallel / setPerspective, cleared by
+ *                     swvCamera_UpdateProjection (which rebuilds +0x94) and setGeneric
+ *   +0x90             set by every projection setter (GUESS: changed; no reader found)
+ *   +0x94 .. +0xd7    the projection matrix (16 floats) and its classification word (+0xd4)
+ *   +0xd8             fovy (PERSPECTIVE, degrees)
+ *   +0xdc             the height (PARALLEL)
+ *   +0xe0             the aspect ratio
+ *   +0xe4 / +0xe8     near and far
+ * Engine setters swvCamera_SetParallelValue / SetPerspectiveValue / SetGenericValue; getters
+ * swvCamera_GetProjectionParamsValue / GetProjectionTransformValue. Its BREW slots 43 - 47
+ * (swv_InitVtbl_Camera): getProjection(float[]), getProjection(Transform), setGeneric, setParallel,
+ * setPerspective. */
+
 /* ---- Fog (class 7), the native object (no struct yet) ------------------------------------------
  * Its fields (GUESS: the names; swvM3G_ReadFog, M3G file format section 11.7):
  *   +0x1c             the colour (0x00RRGGBB; JSR-184 1.1, Fog.setColor ignores the high 8 bits)
