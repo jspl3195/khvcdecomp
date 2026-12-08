@@ -24475,7 +24475,7 @@ LAB_0101c710:
                   }
                   if (local_94 == 0) {
                     if (*(int *)(param_1 + 0x344) == 0) {
-                      swv_ColourFromRGB((int32 *)iVar18 + 0x9c4,local_7c);
+                      swv_ColourFromRGB((int32 *)(iVar18 + 0x9c4),local_7c);
                       /* Ghidra had dropped it */
                       uVar14 = swv_ffix(swv_fmul(uStack_6c,*(undefined4 *)(param_1 + 0xc)));
                       *(char *)(iVar18 + 0xa0c) = (char)uVar14;
@@ -24484,7 +24484,7 @@ LAB_0101c710:
                       puVar16 = (undefined1 *)
                                 (*(int *)(param_1 + 0x378) * auStack_c8[iVar17] +
                                 *(int *)(param_1 + 0x374));
-                      FUN_01022a6c(iVar18 + 0x9c4,*puVar16,puVar16[1],puVar16[2]);
+                      swv_ColourFromBytes((int32 *)(iVar18 + 0x9c4),*puVar16,puVar16[1],puVar16[2]);
                       if (*(int *)(param_1 + 0x378) == 3) {
                         *(char *)(iVar18 + 0xa0c) = (char)local_80;
                         uVar14 = local_80;
@@ -24500,9 +24500,9 @@ LAB_0101c710:
                     iVar5 = iVar18 + 0x9c4;
                     swv_ColourFromRGB((int32 *)iVar5,uVar3);
                     uVar3 = swvMaterial_Color((uint8 *)local_94,0x2000);
-                    swv_ColourFromRGB((int32 *)iVar18 + 0x9dc,uVar3);
+                    swv_ColourFromRGB((int32 *)(iVar18 + 0x9dc),uVar3);
                     if (*(int *)(local_94 + 0x2c) == 0) {
-                      swv_ColourFromRGB((int32 *)iVar18 + 0x9d0,local_7c);
+                      swv_ColourFromRGB((int32 *)(iVar18 + 0x9d0),local_7c);
                       /* Ghidra had dropped it */
                       uVar19 = swv_ffix(swv_fmul(uStack_6c,*(undefined4 *)(param_1 + 0xc)));
                       *(undefined1 *)(iVar18 + 0xa0c) = uVar19;
@@ -24510,7 +24510,7 @@ LAB_0101c710:
                     }
                     else {
                       if (*(int *)(param_1 + 0x344) == 0) {
-                        swv_ColourFromRGB((int32 *)iVar18 + 0x9d0,local_7c);
+                        swv_ColourFromRGB((int32 *)(iVar18 + 0x9d0),local_7c);
                         /* Ghidra had dropped it */
                         uVar19 = swv_ffix(swv_fmul(uStack_6c,*(undefined4 *)(param_1 + 0xc)));
                         *(undefined1 *)(iVar18 + 0xa0c) = uVar19;
@@ -24519,7 +24519,7 @@ LAB_0101c710:
                         puVar16 = (undefined1 *)
                                   (*(int *)(param_1 + 0x378) * auStack_c8[iVar17] +
                                   *(int *)(param_1 + 0x374));
-                        FUN_01022a6c(iVar18 + 0x9d0,*puVar16,puVar16[1],puVar16[2]);
+                        swv_ColourFromBytes((int32 *)(iVar18 + 0x9d0),*puVar16,puVar16[1],puVar16[2]);
                         if (*(int *)(param_1 + 0x378) == 3) {
                           *(char *)(iVar18 + 0xa0c) = (char)uStack_54;
                         }
@@ -29679,7 +29679,8 @@ void FUN_01022140(int *param_1,undefined4 param_2)
    of an ARGB word (the alpha byte is not read): each byte c to c + ((c + 0x80) >> 8), so 0xff gives
    0x100 (1.0) and 0 gives 0. Evidence: 0x010221a0 - 0x010221d8 (`lsl` / `lsr #0x18` or `and #0xff` for
    each byte, `add #0x80` / `add rN, rN, rM, asr #8`, a `str` each). The inverse of
-   swv_ColourToRGB565. Used for the Background's colour, the lights' (+0x48) and the materials'. */
+   swv_ColourToRGB565. Used for the Background's colour, the lights' (+0x48) and the materials';
+   swv_ColourFromBytes does the same from three separate bytes (a vertex's colour). */
 void swv_ColourFromRGB(int32 *colour,uint32 argb)
 
 {
@@ -30499,14 +30500,23 @@ void swvSprite3D_SetAnimatedValue(uint8 *object,int32 property,int32 components,
     FUN_0102277c(object,(uint)property,components,values);
 }
 
-/* ==== 0x01022A6C  (file offset 0x22A6C)  FUN_01022a6c ================================================ */
-void FUN_01022a6c(int *param_1,int param_2,int param_3,int param_4)
+/* ==== 0x01022A6C  (file offset 0x22A6C)  swv_ColourFromBytes ========================================= */
+/* GUESS: name. A lighting colour (three int32 in 8.8 fixed point, as swv_ColourFromRGB) from three
+   separate red, green and blue bytes: each c to c + ((c + 0x80) >> 8), so 0xff gives 0x100 (1.0) and 0
+   gives 0 (the shift is logical here, arithmetic in swv_ColourFromRGB: the same for a byte).
+   FUN_0101bd48 uses it for a vertex's colour from the VertexBuffer's colour array (JSR-184 1.1,
+   VertexBuffer.setColors: three or four unsigned bytes a vertex; the renderer's +0x374 and stride
+   +0x378, swv_types.h): with no Material into the vertex's +0x00 (its colour), with a Material that
+   tracks the vertex colours into +0x0c (the diffuse colour; JSR-184 1.1,
+   Material.setVertexColorTrackingEnable). The alpha byte is the caller's. Evidence: 0x01022a6c -
+   0x01022a90 (`add ip, r1, #0x80` / `add r1, r1, ip, lsr #8` / `str r1, [r0]`, the same for r2 into +4
+   and r3 into +8, `bx lr`). */
+void swv_ColourFromBytes(int32 *colour,uint32 red,uint32 green,uint32 blue)
 
 {
-  *param_1 = param_2 + (param_2 + 0x80U >> 8);
-  param_1[1] = param_3 + (param_3 + 0x80U >> 8);
-  param_1[2] = param_4 + (param_4 + 0x80U >> 8);
-  return;
+  colour[0] = (int32)(red + ((red + 0x80) >> 8));
+  colour[1] = (int32)(green + ((green + 0x80) >> 8));
+  colour[2] = (int32)(blue + ((blue + 0x80) >> 8));
 }
 
 /* ==== 0x01022A94  (file offset 0x22A94)  FUN_01022a94 ================================================ */

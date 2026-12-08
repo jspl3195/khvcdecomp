@@ -868,7 +868,7 @@ void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4);
 void swvWorld_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x01022900 GUESS: name, see swv21brew.c */
 void swvCamera_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x01022904 GUESS: name, see swv21brew.c */
 void swvSprite3D_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x010229F0 GUESS: name, see swv21brew.c */
-void FUN_01022a6c(int *param_1,int param_2,int param_3,int param_4);
+void swv_ColourFromBytes(int32 *colour,uint32 red,uint32 green,uint32 blue);   /* 0x01022A6C GUESS: name, see swv21brew.c */
 void FUN_01022a94(int param_1,undefined4 param_2,undefined4 *param_3);
 void FUN_01022acc(undefined1 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void FUN_01022bb8(int *param_1,int param_2);

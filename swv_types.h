@@ -759,8 +759,13 @@ typedef struct SwvRect {
  *   +0x11c            the raster vertices of the clipped polygon (0x3c bytes each;
  *                     swvRenderer_ClipTriangle)
  *   +0x340            the clip planes to test (bits 0 .. 5: x <= w, x >= -w, then y, then z)
+ *   +0x344            not 0 when the VertexBuffer has a colour array (FUN_0101bd48)
  *   +0x358            the texture units in use (the texture coordinate sets per vertex)
- *   +0x9c4            three renderer vertices, 0x5c bytes each: +0x00 .. +0x08 red, green, blue (8.8),
+ *   +0x374 / +0x378   the colour array's bytes and its stride, 3 (RGB) or 4 (RGBA; JSR-184 1.1,
+ *                     VertexBuffer.setColors); swv_ColourFromBytes reads a vertex's red, green, blue
+ *   +0x9c4            three renderer vertices, 0x5c bytes each: +0x00 .. +0x08 red, green, blue (8.8;
+ *                     with a Material its emissive colour), +0x0c with a Material the diffuse (the vertex
+ *                     colour when the Material tracks them, +0x2c), +0x18 with a Material its specular,
  *                     +0x38 a pointer to the transformed x, y, z, +0x40 w, +0x48 the alpha byte, +0x49
  *                     the fog byte, +0x58 1 once made
  * A clip vertex (0x44 bytes; swvRenderer_MakeClipVertex, swvRenderer_ClipPlane):
