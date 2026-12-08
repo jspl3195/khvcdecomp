@@ -29290,6 +29290,21 @@ void FUN_01021a78(int param_1,undefined4 param_2,int param_3)
   return;
 }
 
+/* ==== 0x01021AAC  (file offset 0x21AAC)  swvRaster_SetDepthBufferEnabled ============================= */
+/* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it; it
+   follows FUN_01021a78's `bx r2`), reached only by swvRenderer_BindGraphics3D's tail jump; written from
+   its disassembly (0x01021aac - 0x01021ab0). GUESS: name. Sets the raster's depth buffer flag (+0x2a8)
+   to the Graphics3D's +0x9c, which FUN_01021a78 stores with the hint bits 2 (+0xa0) and 4 (+0xa4)
+   (GUESS: the depthBuffer flag of JSR-184 1.1, Graphics3D.bindTarget(target, depthBuffer, hints), with
+   the ANTIALIAS and DITHER hints). FUN_01020a28 reads it: when set, the raster's depth test (flag 0x20)
+   and depth write (0x40) follow the CompositingMode (its +0x24, +0x28) and its depth offset goes to
+   +0x2b0 / +0x2b4; when clear, no depth work. Evidence: `str r1, [r0, #0x2a8]` / `bx lr`. */
+void swvRaster_SetDepthBufferEnabled(uint8 *raster,int32 enabled)
+
+{
+  *(int32 *)(raster + 0x2a8) = enabled;
+}
+
 /* ==== 0x01021ABC  (file offset 0x21ABC)  swvTexture2D_SetImage ======================================= */
 /* JSR-184 1.1, Texture2D.setImage(image), on the native texture: the image swapped in at +0x2c with the
    counts of references kept (FUN_01004848, on the objects' +4 parts); then error -1301
@@ -32289,43 +32304,45 @@ void FUN_01023ff4(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
 }
 
 /* ==== 0x01024058  (file offset 0x24058)  swvRenderer_BindGraphics3D ================================== */
-/* GUESS: name (not yet rewritten). Slot +0x08 of the renderer's engine vtable (0x01002398): binds the
-   renderer to the Graphics3D param_2 (called by FUN_01021a78 with the Graphics3D's renderer, +0xa8, and
-   the Graphics3D): renderer +4 = the Graphics3D; the buffer at +0x9ac (FUN_01023184) sized to the
-   clipped target's width * height (+0x3c * +0x40) (0 when its +0x90 is set; GUESS: the depth buffer);
-   then the raster (+8) set up by FUN_01024280 (the clipped target's first pixel +0x44, its width and
-   height, the row stride +0x1c, FUN_01035388's result, the Graphics3D's +0x9c), its alpha buffer by
-   swvRaster_SetAlphaTarget (the Graphics3D's +0x8c plane, +0x88 stride), and last a tail jump to
-   0x01021aac, a routine Ghidra has no function for (`str r1, [r0, #0x2a8]` / `bx lr`), with the raster
-   and the Graphics3D's +0x9c: Ghidra pasted it in as the final store. Evidence: 0x01024058 - 0x010240f8
-   (`str r1, [r0, #4]`, `bl 0x01023184`, `bl 0x01035388`, `bl 0x01024280`, `ldr r2, [r0, #0x88]!` / `ldr
-   r1, [r0, #4]` / `bl 0x01024274`, `b 0x01021aac`). */
-void swvRenderer_BindGraphics3D(int param_1,int param_2)
+/* GUESS: name. Slot +0x08 of the renderer's engine vtable (0x01002398): binds the renderer to the
+   Graphics3D (called by FUN_01021a78 with the Graphics3D's renderer, +0xa8, and the Graphics3D):
+   renderer +4 = the Graphics3D; the renderer's depth buffer array (+0x9ac; items +0x9b0, count +0x9b4)
+   resized by FUN_01023184 to the clipped target's width * height (+0x3c * +0x40), or to 0 when the
+   Graphics3D has a depth buffer of its own (+0x90; GUESS); then the raster (+8) set up by FUN_01024280
+   with the clipped target's first pixel (+0x44), its width and height, the row stride (+0x1c), the
+   depth buffer FUN_01035388 picks (the Graphics3D's +0x90, else the renderer's own when not empty, else
+   NULL) and the depth buffer flag (+0x9c); its alpha buffer by swvRaster_SetAlphaTarget (the
+   Graphics3D's +0x8c plane, +0x88 stride); and last the depth buffer flag again by
+   swvRaster_SetDepthBufferEnabled, a tail jump (Ghidra had pasted it in as a store). The Graphics3D is
+   read again from renderer +4 after each call, as the code does. Evidence: 0x01024058 - 0x010240f8
+   (`str r1, [r0, #4]`, `mul r1, r6, r5` / `bl 0x01023184`, `ldr r3, [r0, #0x9c]` / `bl 0x01035388`,
+   `ldr r1, [r0, #0x1c]!` / `ldr ip, [r0, #0x28]` / `stm sp, {r1, r2, r3}` / `bl 0x01024280`, `ldr r2,
+   [r0, #0x88]!` / `ldr r1, [r0, #4]` / `bl 0x01024274`, `ldr r1, [r0, #0x9c]` / `b 0x01021aac`). */
+void swvRenderer_BindGraphics3D(uint8 *renderer,uint8 *graphics)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  int iVar3;
-  int iVar4;
-  
-  *(int *)(param_1 + 4) = param_2;
-  iVar3 = *(int *)(param_2 + 0x3c);
-  iVar4 = *(int *)(param_2 + 0x40);
-  if (*(int *)(param_2 + 0x90) == 0) {
-    FUN_01023184(param_1 + 0x9ac,iVar4 * iVar3);
-  }
-  else {
-    FUN_01023184(param_1 + 0x9ac,0);
-  }
-  uVar2 = *(undefined4 *)(*(int *)(param_1 + 4) + 0x9c);
-  uVar1 = FUN_01035388(param_1);
-  FUN_01024280(*(undefined4 *)(param_1 + 8),*(undefined4 *)(*(int *)(param_1 + 4) + 0x44),iVar3,
-               iVar4,*(undefined4 *)(*(int *)(param_1 + 4) + 0x1c),uVar1,uVar2);
+  int32 width;
+  int32 height;
+  int32 depthBufferFlag;
+  int32 depthBuffer;
+
+  *(uint8 **)(renderer + 4) = graphics;
+  width = *(int32 *)(graphics + 0x3c);
+  height = *(int32 *)(graphics + 0x40);
+  if (*(int32 *)(graphics + 0x90) == 0)
+    FUN_01023184((int *)(renderer + 0x9ac),height * width);
+  else
+    FUN_01023184((int *)(renderer + 0x9ac),0);
+  depthBufferFlag = *(int32 *)(*(uint8 **)(renderer + 4) + 0x9c);
+  depthBuffer = FUN_01035388((int)renderer);
+  graphics = *(uint8 **)(renderer + 4);
+  FUN_01024280(*(int32 *)(renderer + 8),*(int32 *)(graphics + 0x44),width,height,
+               *(int32 *)(graphics + 0x1c),depthBuffer,depthBufferFlag);
+  graphics = *(uint8 **)(renderer + 4);
   swvRaster_SetAlphaTarget
-            (*(uint8 **)(param_1 + 8),*(uint8 **)(*(int *)(param_1 + 4) + 0x8c),
-             *(int32 *)(*(int *)(param_1 + 4) + 0x88));
-  *(undefined4 *)(*(int *)(param_1 + 8) + 0x2a8) = *(undefined4 *)(*(int *)(param_1 + 4) + 0x9c);
-  return;
+            (*(uint8 **)(renderer + 8),*(uint8 **)(graphics + 0x8c),*(int32 *)(graphics + 0x88));
+  graphics = *(uint8 **)(renderer + 4);
+  swvRaster_SetDepthBufferEnabled(*(uint8 **)(renderer + 8),*(int32 *)(graphics + 0x9c));
 }
 
 /* ==== 0x010240FC  (file offset 0x240FC)  FUN_010240fc ================================================ */

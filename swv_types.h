@@ -698,6 +698,8 @@ typedef struct SwvRect {
  *   +0x290 .. +0x298  the triangle's three vertices (swv_RasterTriangle); a vertex is 0x3c bytes, its
  *                     +0x0c / +0x10 / +0x14 the red, green, blue in 16.16 (1.0 = 0x10000),
  *                     +0x18 the alpha (a byte), +0x19 the fog byte (0xff all fog)
+ *   +0x2a8            the depth buffer flag (swvRaster_SetDepthBufferEnabled; FUN_01020a28 does the
+ *                     depth test and write only when it is set)
  *   +0x2b8            the span routine swv_RasterTriangleSetup picked (swv_SpanFillGeneric,
  *                     swv_SpanFillFlatDithered, swv_SpanFillGouraud, swv_SpanFillGouraudAlpha,
  *                     swv_SpanFillTextured, FUN_0100bb68, FUN_0100ac0c, FUN_0100c92c) */
@@ -750,7 +752,9 @@ typedef struct SwvRect {
  *   +0x10 swvRenderer_SetViewport            +0x2c swvRenderer_Kind (returns 2)
  *   +0x14 FUN_01005104 (the Background clear) +0x30 FUN_0101a89c
  *   +0x18 FUN_010204ec
- * Its +0x04 is its Graphics3D native object; +0xf0 / +0xf4 the viewport's width and height << 19
+ * Its +0x04 is its Graphics3D native object (swvRenderer_BindGraphics3D); +0x08 its raster; +0x9ac
+ * its depth buffer array (items +0x9b0, count +0x9b4; GUESS: unused when the Graphics3D has its own,
+ * +0x90); +0xf0 / +0xf4 the viewport's width and height << 19
  * (swvRenderer_SetViewport; FUN_01017dc4 / FUN_01017eb8 scale by them to window coordinates, 28.4).
  * The Graphics3D native object (class 25, first table 0x0100201C, constructor FUN_01027eec; +0xa8 its
  * renderer, made by swv_Graphics3D_New) has the target, clip and viewport fields (an earlier reading gave

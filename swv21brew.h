@@ -834,6 +834,7 @@ void FUN_01020d0c(int *param_1,int param_2);
 void swvCamera_SetGenericValue(uint8 *camera,const uint8 *transform);   /* 0x01020DA0 JSR-184 1.1, see swv21brew.c */
 void FUN_01020dec(int param_1);
 void FUN_01021a78(int param_1,undefined4 param_2,int param_3);
+void swvRaster_SetDepthBufferEnabled(uint8 *raster,int32 enabled);   /* 0x01021AAC GUESS: name, see swv21brew.c */
 void swvTexture2D_SetImage(uint8 *texture,uint8 *image);   /* 0x01021ABC JSR-184 1.1, see swv21brew.c */
 void swvLight_SetIntensityValue(uint8 *light,uint32 intensity);   /* 0x01021B6C JSR-184 1.1, see swv21brew.c */
 void FUN_01021b7c(int param_1,int param_2);
@@ -906,7 +907,7 @@ void FUN_01023f50(int param_1,int param_2,undefined4 *param_3);
 void swvPolygonMode_SetTwoSidedLightingValue(uint8 *mode,int32 enable);   /* 0x01023FB4 GUESS: name, see swv21brew.c */
 void FUN_01023fc4(int param_1,int param_2);
 void FUN_01023ff4(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
-void swvRenderer_BindGraphics3D(int param_1,int param_2);   /* 0x01024058 GUESS: name, see swv21brew.c */
+void swvRenderer_BindGraphics3D(uint8 *renderer,uint8 *graphics);   /* 0x01024058 GUESS: name, see swv21brew.c */
 void FUN_010240fc(int param_1,int param_2);
 void FUN_0102412c(int param_1,int *param_2);
 void FUN_010241f4(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
