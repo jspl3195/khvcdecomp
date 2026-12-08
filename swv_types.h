@@ -381,7 +381,11 @@ typedef struct SwvKeyframeSequence {
  * The halfword array (2-byte elements; swvHalfwordArray_Construct), vtable 0x01001FC0: +0
  * swvHalfwordArray_Destroy, +8 swvHalfwordArray_Move, +0xc swvHalfwordArray_Allocate, +0x10
  * swvHalfwordArray_Free; the TriangleStripArray's two (+0x28, +0x38; its constructor FUN_010290c4; GUESS:
- * the indices and the strip lengths), FUN_0100e724's +0xe0, the Class24's +0x48, the renderer's +0x9ac. */
+ * the indices and the strip lengths), FUN_0100e724's +0xe0, the Class24's +0x48, the renderer's +0x9ac.
+ * The byte array (1-byte elements; no constructor of its own, always built inline), vtable 0x01001FAC: +0
+ * swvByteArray_Destroy, +8 swvByteArray_Move, +0xc swvByteArray_Allocate, +0x10 swvByteArray_Free; the
+ * M3G Header's AuthoringField (+0x18), and inside the objects of FUN_01029914 (+0x1c), FUN_0102a4cc
+ * (+0x28), FUN_0102ab04 (+0xd0), FUN_0102ad0c (+0x96c), FUN_0102b83c (+4) and FUN_0102c254 (+0xc). */
 
 /* ---- Object3D, the base of every native object (no struct yet) --------------------------------
  * The fields every class shares (GUESS: the names; swvObject3D_AnimationTrackCount,
@@ -678,10 +682,23 @@ typedef struct SwvKeyframeSequence {
  *                     and Swerve's "\xbbSWERVE\xab\r\n\x1a\n" (swvSwerveIdentifier_Construct, 0x01002264)
  *   +0x64             the read's state: 0 new, 1 begun, 2 reading, 3 ended, 4 failed
  *   +0x70 .. +0x7c    the record reader's state, ObjectType byte, Length and record buffer (section 7)
+ *   +0xa0             the object table (an engine word array: one entry for each object, the Header's
+ *                     0, from index 1 on; section 10.1)
+ *   +0xb0             a word list beside it (1 for the Header, 0 for the others; GUESS: a flag)
+ *   +0xe0             the native Header object (swvM3GReader_ReadHeaderObject), below
  * The section reader (+0x10) is one of two subclasses of an abstract base (swvSection_Construct, vtable
  * 0x0100200C: +0 swvSection_Destroy, +4 / +8 the pure virtual trap), one for each CompressionScheme
  * (section 6.1): 0 swvSectionStored_Construct (vtable 0x010022D4), 1 swvSectionZlib_Construct
- * (0x010022E0, +8 the zlib stream). */
+ * (0x010022E0, +8 the zlib stream).
+ * The native Header object (M3G file format section 10.1; 0x28 bytes, swvM3GHeader_Construct, vtables
+ * 0x010021AC: +0 swvM3GHeader_Destroy, +4 swvM3G_ReadHeader; and 0x010021B4 at +4):
+ *   +0x08             0 (GUESS: unused)
+ *   +0x0c             hasExternalReferences (Boolean): FUN_010157e8 then reads section 1 as the
+ *                     external references (section 10.2)
+ *   +0x10             TotalFileSize, copied to the reader's +0x1c
+ *   +0x14             ApproximateContentSize
+ *   +0x18             AuthoringField, an engine byte array of the String's UTF-8 bytes (0x10 bytes)
+ * VersionNumber is checked (1.0, else error -1202) and not kept. */
 
 /* ---- the lighting colour ---------------------------------------------------------------------------
  * Three int32, red, green, blue, in 8.8 fixed point (0x100 is 1.0; no struct yet). Made from the RGB

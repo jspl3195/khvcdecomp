@@ -3524,14 +3524,15 @@ void * FUN_010036c4(int param_1,int param_2)
   return swv_NewArray(param_2 << 2);
 }
 
-/* ==== 0x010036D0  (file offset 0x036D0)  FUN_010036d0 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01001FAC +0xc;
-   written from its disassembly (0x010036d0 - 0x010036d8). Allocates an array of param_2 elements
-   (swv_NewArray, a tail jump; r1 is 0). param_1 (the object) is not read. */
-void * FUN_010036d0(int param_1,int param_2)
+/* ==== 0x010036D0  (file offset 0x036D0)  swvByteArray_Allocate ======================================= */
+/* A routine Ghidra has no function for, reached only through slot +0xc of the engine byte array's
+   vtable 0x01001FAC; written from its disassembly. GUESS: name. Allocates the items for capacity bytes
+   (swv_NewArray, a tail jump; r1 is set to 0, which swv_NewArray does not read); array is not read.
+   Evidence: 0x010036d0 - 0x010036d8 (`mov r0, r1` / `mov r1, #0` / `b 0x0102cb54`). */
+uint8 *swvByteArray_Allocate(uint8 *array,int32 capacity)
 
 {
-  return swv_NewArray(param_2);
+  return (uint8 *)swv_NewArray(capacity);
 }
 
 /* ==== 0x010036DC  (file offset 0x036DC)  swvHalfwordArray_Allocate =================================== */
@@ -8074,34 +8075,37 @@ void FUN_0100885c(int param_1,uint32 *src,uint32 *dst,int32 count)
   }
 }
 
-/* ==== 0x010088CC  (file offset 0x088CC)  FUN_010088cc ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01001FAC +0x8;
-   written from its disassembly (0x010088cc - 0x01008938). Moves `count` elements of 1 bytes from src to
-   dst (GUESS: an array traits method): when the two ranges do not overlap with one memory copy
-   (thunk_swv_memcpy, a tail jump), otherwise element by element, back to front when dst is above src.
-   param_1 (the object) is not read. */
-void FUN_010088cc(int param_1,uint8 *src,uint8 *dst,int32 count)
+/* ==== 0x010088CC  (file offset 0x088CC)  swvByteArray_Move =========================================== */
+/* A routine Ghidra has no function for, reached only through slot +0x8 of the engine byte array's
+   vtable 0x01001FAC; written from its disassembly. GUESS: name. Moves count bytes from source to
+   destination (array is not read): when the two ranges do not overlap with one memory copy
+   (thunk_swv_memcpy, a tail jump), otherwise a byte at a time, back to front when destination is above
+   source. r0 is left as the copy or the loop leaves it, hence void. Evidence: 0x010088cc - 0x01008938
+   (`add ip, r0, r3` / `cmp ip, r1` / `bls`, `add r3, r1, r2` / `cmp r3, r0` / `bhi`, `b 0x01039dec`,
+   `ldrb r0, [r3, #-1]!` / `strb r0, [ip, #-1]!` back to front, `ldrb r2, [r1], #1` / `strb r2, [r0],
+   #1` front to back). */
+void swvByteArray_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count)
 
 {
-  uint8 *srcEnd = src + count;
-  uint8 *dstEnd = dst + count;
+  uint8 *sourceEnd = source + count;
+  uint8 *destinationEnd = destination + count;
 
-  if (dstEnd <= src || srcEnd <= dst) {
-    thunk_swv_memcpy(dst,src,count * 1);
+  if (destinationEnd <= source || sourceEnd <= destination) {
+    thunk_swv_memcpy(destination,source,count * 1);
     return;
   }
-  if (src < dst) {
-    while (srcEnd != src) {
-      srcEnd = srcEnd - 1;
-      dstEnd = dstEnd - 1;
-      *dstEnd = *srcEnd;
+  if (source < destination) {
+    while (sourceEnd != source) {
+      sourceEnd = sourceEnd - 1;
+      destinationEnd = destinationEnd - 1;
+      *destinationEnd = *sourceEnd;
     }
   }
-  else if (src != dst) {
-    while (src != srcEnd) {
-      *dst = *src;
-      dst = dst + 1;
-      src = src + 1;
+  else if (source != destination) {
+    while (source != sourceEnd) {
+      *destination = *source;
+      destination = destination + 1;
+      source = source + 1;
     }
   }
 }
@@ -9470,15 +9474,14 @@ void FUN_01009c98(int param_1,void *param_2)
   return;
 }
 
-/* ==== 0x01009CA0  (file offset 0x09CA0)  FUN_01009ca0 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01001FAC +0x10;
-   written from its disassembly (0x01009ca0 - 0x01009ca4). Frees the array param_2 (helper_free, a tail
-   jump). param_1 (the object) is not read. */
-void FUN_01009ca0(int param_1,void *param_2)
+/* ==== 0x01009CA0  (file offset 0x09CA0)  swvByteArray_Free =========================================== */
+/* A routine Ghidra has no function for, reached only through slot +0x10 of the engine byte array's
+   vtable 0x01001FAC; written from its disassembly. GUESS: name. Frees the items (helper_free, a tail
+   jump); array is not read. Evidence: 0x01009ca0 - 0x01009ca4 (`mov r0, r1` / `b 0x01029908`). */
+void swvByteArray_Free(uint8 *array,uint8 *items)
 
 {
-  helper_free(param_2);
-  return;
+  helper_free(items);
 }
 
 /* ==== 0x01009CA8  (file offset 0x09CA8)  swvHalfwordArray_Free ======================================= */
@@ -19243,13 +19246,13 @@ int32 swvM3GReader_Feed(uint8 *reader,int32 array,const uint8 *data,int32 offset
 
 /* ==== 0x010157E8  (file offset 0x157E8)  FUN_010157e8 ================================================ */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002410 +0x18;
-   written from its disassembly (0x010157e8 - 0x010159c8). Feeds param_3 bytes to a record reader
-   (GUESS): state +0x70 is 0 for the type byte (+0x78; the object at +0x10 is asked for its virtual slot
-   +8, kept at +0xe4), 1 to 4 for the 32-bit length (+0x74, least significant byte first; when it is
-   below +0x34, FUN_0101d8e8 prepares +0x7c), and 5 for the record itself (copied to +0x7c with
-   FUN_01026d30; a whole record is handled by FUN_01017b00, FUN_01017ccc or FUN_01017bc4 by mode +0x28,
-   then the state starts over). Returns 0 when a step fails (and stops), else 1, and then adds the bytes
-   to +0x44. */
+   written from its disassembly (0x010157e8 - 0x010159c8). Feeds param_3 bytes to a record reader (GUESS):
+   state +0x70 is 0 for the type byte (+0x78; the object at +0x10 is asked for its virtual slot +8, kept at
+   +0xe4), 1 to 4 for the 32-bit length (+0x74, least significant byte first; when it is below +0x34,
+   FUN_0101d8e8 prepares +0x7c), and 5 for the record itself (copied to +0x7c with FUN_01026d30; a whole
+   record is handled by swvM3GReader_ReadHeaderObject, FUN_01017ccc or FUN_01017bc4 by mode +0x28, then the
+   state starts over). Returns 0 when a step fails (and stops), else 1, and then adds the bytes to +0x44.
+   */
 int FUN_010157e8(int param_1,uint8 *param_2,uint32 param_3)
 
 {
@@ -19309,7 +19312,7 @@ int FUN_010157e8(int param_1,uint8 *param_2,uint32 param_3)
       }
       FUN_01026d30(param_1 + 0x7c,param_2,*(uint *)(param_1 + 0x74));
       if (*(int *)(param_1 + 0x28) == 0)
-        ok = FUN_01017b00(param_1);
+        ok = swvM3GReader_ReadHeaderObject((uint8 *)param_1);
       else if (*(int *)(*(int *)(param_1 + 0xe0) + 0xc) != 0 && *(int *)(param_1 + 0x28) == 1)
         ok = FUN_01017ccc(param_1);
       else
@@ -20876,45 +20879,53 @@ void swvSkin_BuildBoneSets(uint8 *mesh)
   }
 }
 
-/* ==== 0x01017B00  (file offset 0x17B00)  FUN_01017b00 ================================================ */
-bool FUN_01017b00(int param_1)
+/* ==== 0x01017B00  (file offset 0x17B00)  swvM3GReader_ReadHeaderObject =============================== */
+/* GUESS: name. The M3G reader's record handler for section 0 (the reader's +0x28 is 0; FUN_010157e8
+   calls it once a whole record is in the record buffer +0x7c): M3G file format section 10.1, "There
+   must be exactly one Header object in a file, and it must be the only object in the first section". It
+   takes the record only when its ObjectType (+0x78) is 0 and no header was read yet (+0xe0 NULL);
+   otherwise it returns 0, which fails the load. Inside a try frame (swv_TryPush / swv_setjmp /
+   swv_TryArm; an error thrown returns 0): makes the native header (swv_New_2(0x28),
+   swvM3GHeader_Construct), keeps it at +0xe0, appends 0 to the object table +0xa0 (the Header is no
+   Object3D, yet it holds the first index, 1: section 10.1) and the word at 0x01040134 (1) to the list
+   +0xb0 (FUN_01017bc4 and FUN_01017ccc append the 0 at 0x01040138; GUESS: a per-object flag), reads the
+   record with the header's virtual slot +4 (swvM3G_ReadHeader) from the record stream +0x7c and keeps
+   the TotalFileSize (the header's +0x10) at +0x1c. Returns 1 when the header was read. r1 is set to 0
+   for swv_New_2, which reads only r0. Evidence: 0x01017b00 - 0x01017bbc (`ldr r0, [r0, #0x78]` / `cmp
+   r0, #0` / `ldreq r0, [r4, #0xe0]` / `cmpeq r0, #0` / `moveq r6, #1`, `add r0, sp, #8` / `bl
+   0x01025e98` / `bl 0x01000500` / `movne r6, #0`, `mov r0, #0x28` / `bl 0x0102cbe0` / `blne
+   0x01028758`, `str r5, [r4, #0xe0]`, `ldr r2, [r1, #4]` / `blx r2`, `ldr r0, [r0, #0x10]` / `str r0,
+   [r4, #0x1c]`, `bl 0x01026298`). */
+int32 swvM3GReader_ReadHeaderObject(uint8 *reader)
 
 {
-  int iVar1;
-  bool bVar2;
-  undefined4 local_9c;
-  undefined1 auStack_98 [136];
-  
-  iVar1 = *(int *)(param_1 + 0x78);
-  bVar2 = iVar1 == 0;
-  if (bVar2) {
-    iVar1 = *(int *)(param_1 + 0xe0);
-  }
-  bVar2 = bVar2 && iVar1 == 0;
-  if (bVar2) {
-    iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-    if (iVar1 == 0) {
-      swv_TryArm(auStack_98);
-      iVar1 = swv_New_2(0x28);
-      if (iVar1 != 0) {
-        FUN_01028758(iVar1);
-      }
-      *(int *)(param_1 + 0xe0) = iVar1;
-      local_9c = 0;
-      FUN_0100412c(param_1 + 0xa0,&local_9c);
-      FUN_0100400c(param_1 + 0xb0,DATA_AT_01040134_OFFSET + 0x1017b88);
-      iVar1 = **(int **)(param_1 + 0xe0);
-      /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
-         the object's class) */
-      (*(code *)(*(int *)(iVar1 + 4) + iVar1))(*(int **)(param_1 + 0xe0),param_1 + 0x7c);
-      *(undefined4 *)(param_1 + 0x1c) = *(undefined4 *)(*(int *)(param_1 + 0xe0) + 0x10);
+  int32 ok = *(int32 *)(reader + 0x78) == 0 && *(uint8 **)(reader + 0xe0) == NULL;
+  uint8 *header;
+  int32 vtable;
+  uint32 entry;
+  uint8 frame[136];
+
+  if (ok) {
+    if (swv_setjmp((uint32 *)swv_TryPush(frame)) == 0) {
+      swv_TryArm(frame);
+      header = (uint8 *)swv_New_2(0x28);
+      if (header != NULL)
+        swvM3GHeader_Construct(header);
+      *(uint8 **)(reader + 0xe0) = header;
+      entry = 0;
+      FUN_0100412c((int *)(reader + 0xa0),&entry);
+      FUN_0100400c((int *)(reader + 0xb0),(uint32 *)(DATA_AT_01040134_OFFSET + 0x1017b88));
+      vtable = **(int32 **)(reader + 0xe0);
+      /* engine virtual call, slot +0x4: the Header's M3G record reader, swvM3G_ReadHeader (vtable
+         0x010021AC), given the record stream +0x7c */
+      (*(code *)(*(int32 *)(vtable + 4) + vtable))(*(uint8 **)(reader + 0xe0),reader + 0x7c);
+      *(uint32 *)(reader + 0x1c) = *(uint32 *)(*(uint8 **)(reader + 0xe0) + 0x10);
       swv_TryPop();
     }
-    else {
-      bVar2 = false;
-    }
+    else
+      ok = 0;
   }
-  return bVar2;
+  return ok;
 }
 
 /* ==== 0x01017BC4  (file offset 0x17BC4)  FUN_01017bc4 ================================================ */
@@ -26821,14 +26832,15 @@ void swvM3G_ReadVertexArray(uint8 *array,uint8 *stream)
 }
 
 /* ==== 0x0101EA94  (file offset 0x1EA94)  swvM3G_ReadHeader =========================================== */
-/* M3G file format section 10.1, the Header object (ObjectType 0): reads the record into the native header:
+/* M3G file format section 10.1, the Header object (ObjectType 0): reads the record into the native header
+   (swvM3GHeader_Construct; slot +4 of its vtable 0x010021AC, called by swvM3GReader_ReadHeaderObject):
    VersionNumber (two Bytes, FUN_01019640), error -1202 (the file is bad) unless it is 1.0 (both bytes are
    read first), hasExternalReferences (+0xc, a Boolean, FUN_01019618), TotalFileSize (+0x10) and
-   ApproximateContentSize (+0x14) (UInt32s, FUN_01019abc), then the AuthoringField (a String:
-   FUN_01019afc reads the UTF-8 bytes into the engine string at +0x18; a tail jump). Evidence: 0x0101ea94
-   - 0x0101eaf4 (`cmp r6, #1` / `cmpeq r0, #0` / `blne`, `add r1, r5, #0x18` / `ldmia` / `b 0x01019afc`:
-   Ghidra had pasted FUN_01019afc's code here and read its stack slots as the parameters param_3 and
-   param_4, which the code never reads). */
+   ApproximateContentSize (+0x14) (UInt32s, FUN_01019abc), then the AuthoringField (a String: FUN_01019afc
+   reads the UTF-8 bytes into the engine string at +0x18; a tail jump). Evidence: 0x0101ea94 - 0x0101eaf4
+   (`cmp r6, #1` / `cmpeq r0, #0` / `blne`, `add r1, r5, #0x18` / `ldmia` / `b 0x01019afc`: Ghidra had
+   pasted FUN_01019afc's code here and read its stack slots as the parameters param_3 and param_4, which
+   the code never reads). */
 void swvM3G_ReadHeader(uint8 *header,uint8 *stream)
 
 {
@@ -36412,29 +36424,37 @@ int * FUN_010286dc(int *param_1)
   return param_1;
 }
 
-/* ==== 0x01028758  (file offset 0x28758)  FUN_01028758 ================================================ */
-void FUN_01028758(int *param_1)
+/* ==== 0x01028758  (file offset 0x28758)  swvM3GHeader_Construct ====================================== */
+/* GUESS: name. Constructs the native M3G Header object (M3G file format section 10.1, ObjectType 0;
+   0x28 bytes, swv_types.h), everything inline: the root tables 0x0100203C / 0x01001E5C first (the root
+   constructor's work, overwritten at once; kept), then the class's pair 0x010021AC (+0
+   swvM3GHeader_Destroy, +4 swvM3G_ReadHeader) and, at +4, 0x010021B4 (+4 swvObject3D_GetType, 0: the
+   Header's ObjectType); +8 (GUESS: unused), hasExternalReferences (+0xc), TotalFileSize (+0x10) and
+   ApproximateContentSize (+0x14) 0; and the AuthoringField at +0x18, an engine byte array
+   (swvArray_Construct's work: the base vtable 0x01001EAC, items, count and capacity 0; then the byte
+   array's vtable 0x01001FAC). VersionNumber is not kept: swvM3G_ReadHeader only checks it. Its one
+   caller, swvM3GReader_ReadHeaderObject, keeps it at the M3G reader's +0xe0. r0 is left the header,
+   unread, hence void. Evidence: 0x01028758 - 0x010287b4 (`stm r0, {r1, r2}`, `str r1, [r0]` / `add r1,
+   r1, #8` / `stmib r0, {r1, r2}`, `str r2` at #0xc, #0x10, #0x14, `str r3, [r0, #0x18]`, `str r2` at
+   #0x1c, #0x20, #0x24, `str r2, [r0, #0x18]`, `bx lr`). */
+void swvM3GHeader_Construct(uint8 *header)
 
 {
-  int iVar1;
-  
-  iVar1 = DATA_AT_01001E5C_OFFSET_7 + 0x102876c;
-  *param_1 = DATA_AT_0100203C_OFFSET_12 + 0x1028764;
-  param_1[1] = iVar1;
-  iVar1 = WORD_HEXADECIMAL_FFFD9A30;
-  *param_1 = WORD_HEXADECIMAL_FFFD9A30 + 0x102877c;
-  param_1[1] = iVar1 + 0x1028784;
-  param_1[2] = 0;
-  iVar1 = WORD_HEXADECIMAL_FFFD9714;
-  param_1[3] = 0;
-  param_1[4] = 0;
-  param_1[5] = 0;
-  param_1[6] = iVar1 + 0x1028798;
-  param_1[7] = 0;
-  param_1[8] = 0;
-  param_1[9] = 0;
-  param_1[6] = DATA_AT_01001FAC_OFFSET + 0x10287b4;
-  return;
+  uint32 *words = (uint32 *)header;
+
+  words[0] = DATA_AT_0100203C_OFFSET_12 + 0x1028764;
+  words[1] = DATA_AT_01001E5C_OFFSET_7 + 0x102876c;
+  words[0] = DATA_AT_010021AC_OFFSET + 0x102877c;
+  words[1] = DATA_AT_010021AC_OFFSET + 0x1028784;   /* 0x010021B4 */
+  words[2] = 0;
+  words[3] = 0;
+  words[4] = 0;
+  words[5] = 0;
+  words[6] = DATA_AT_01001EAC_OFFSET_12 + 0x1028798;
+  words[7] = 0;
+  words[8] = 0;
+  words[9] = 0;
+  words[6] = DATA_AT_01001FAC_OFFSET + 0x10287b4;
 }
 
 /* ==== 0x010287CC  (file offset 0x287CC)  FUN_010287cc ================================================ */
@@ -37764,23 +37784,25 @@ void FUN_01029e10(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x01029EB8  (file offset 0x29EB8)  FUN_01029eb8 ================================================ */
-void FUN_01029eb8(int *param_1,int param_2)
+/* ==== 0x01029EB8  (file offset 0x29EB8)  swvByteArray_Destroy ======================================== */
+/* GUESS: name. The engine byte array's destructor (slot +0 of its vtable 0x01001FAC): its vtable stored
+   again, the items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under way), the
+   new buffer at +0xc; then the root table 0x0100203C (swvArray_Destroy's work, inline) and, when
+   deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail jump, which Ghidra
+   had read as a jump through g_pHelperFuncs). Not called directly: the classes with a byte array inside
+   tear it down inline (swvM3GHeader_Destroy, FUN_0102a4cc). Evidence: 0x01029eb8 - 0x01029f04 (`str r0,
+   [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq
+   0x01029908`, `str r0, [r4]`, `cmp r5, #0` / `movne r0, r4` / `bne 0x0102990c`). */
+void swvByteArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_01001FAC_OFFSET_3 + 0x1029ed0;
-  helper_free((void *)param_1[1]);
-  if (param_1[2] == -1) {
-    helper_free((void *)param_1[3]);
-  }
-  *param_1 = DATA_AT_0100203C_OFFSET_21 + 0x1029ef4;
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  *(uint32 *)array = DATA_AT_01001FAC_OFFSET_3 + 0x1029ed0;
+  helper_free(*(void **)(array + 4));
+  if (*(int32 *)(array + 8) == -1)
+    helper_free(*(void **)(array + 0xc));
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_21 + 0x1029ef4;
+  if (deleting != 0)
+    helper_free(array);
 }
 
 /* ==== 0x01029F10  (file offset 0x29F10)  swvHalfwordArray_Destroy ==================================== */
@@ -37905,6 +37927,35 @@ void FUN_0102a4cc(int *param_1,int param_2)
   if (param_2 != 0)
     helper_free(param_1);
   return;
+}
+
+/* ==== 0x0102A534  (file offset 0x2A534)  swvM3GHeader_Destroy ======================================== */
+/* A routine Ghidra has no function for, reached only through slot +0x0 of the M3G Header's vtable
+   0x010021AC; written from its disassembly. GUESS: name. The Header's destructor, everything inline:
+   its vtables (0x010021AC, 0x010021B4) stored again; the AuthoringField byte array (+0x18) torn down as
+   swvByteArray_Destroy does (its vtable 0x01001FAC, the items +0x1c freed and, when the count +0x20 is
+   -1, the new buffer +0x24; then the root table 0x0100203C); the root tables 0x0100203C / 0x01001E5C
+   stored back and, when deleting is set, the header freed (helper_free's second entry, 0x0102990c; a
+   tail jump). Evidence: 0x0102a534 - 0x0102a5a4 (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4,
+   #4]`, `add r5, r4, #0x18` / `str r0, [r4, #0x18]`, `ldr r0, [r4, #0x1c]` / `bl 0x01029908`, `cmn r0,
+   #1` / `ldreq r0, [r5, #0xc]` / `bleq 0x01029908`, `str r0, [r5]` / `stm r4, {r0, r2}`, `cmp r6, #0` /
+   `movne r0, r4` / `bne 0x0102990c`). */
+void swvM3GHeader_Destroy(uint8 *header,int32 deleting)
+
+{
+  uint8 *authoring = header + 0x18;
+
+  *(uint32 *)header = DATA_AT_010021AC_OFFSET_2 + 0x102a54c;
+  *(uint32 *)(header + 4) = DATA_AT_010021AC_OFFSET_2 + 0x102a554;   /* 0x010021B4 */
+  *(uint32 *)authoring = DATA_AT_01001FAC_OFFSET_9 + 0x102a564;
+  helper_free(*(void **)(authoring + 4));
+  if (*(int32 *)(authoring + 8) == -1)
+    helper_free(*(void **)(authoring + 0xc));
+  *(uint32 *)authoring = DATA_AT_0100203C_OFFSET_68 + 0x102a588;
+  *(uint32 *)header = DATA_AT_0100203C_OFFSET_68 + 0x102a588;
+  *(uint32 *)(header + 4) = DATA_AT_01001E5C_OFFSET_14 + 0x102a590;
+  if (deleting != 0)
+    helper_free(header);
 }
 
 /* ==== 0x0102A6D8  (file offset 0x2A6D8)  FUN_0102a6d8 ================================================ */

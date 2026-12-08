@@ -33,7 +33,7 @@ void * FUN_010036a0(int param_1,int param_2);   /* 0x010036A0, no Ghidra functio
 uint32 *swvWordArray_Allocate(uint8 *array,int32 capacity);   /* 0x010036AC no Ghidra function; GUESS: name, see swv21brew.c */
 void * FUN_010036b8(int param_1,int param_2);   /* 0x010036B8, no Ghidra function */
 void * FUN_010036c4(int param_1,int param_2);   /* 0x010036C4, no Ghidra function */
-void * FUN_010036d0(int param_1,int param_2);   /* 0x010036D0, no Ghidra function */
+uint8 *swvByteArray_Allocate(uint8 *array,int32 capacity);   /* 0x010036D0 no Ghidra function; GUESS: name, see swv21brew.c */
 uint16 *swvHalfwordArray_Allocate(uint8 *array,int32 capacity);   /* 0x010036DC no Ghidra function; GUESS: name, see swv21brew.c */
 void * FUN_010036e8(int param_1,int param_2);   /* 0x010036E8, no Ghidra function */
 void * FUN_010036f4(int param_1,int param_2);   /* 0x010036F4, no Ghidra function */
@@ -65,7 +65,7 @@ int32 swvErrorFrames_Throw(uint8 *frames,int32 error);   /* 0x01013C1C, no Ghidr
 void swvCleanupFrame_Push(uint8 *frame,int32 object);   /* 0x01018188, no Ghidra function */
 void swvCleanupFrame_Open(uint8 *frame);   /* 0x010125BC, no Ghidra function */
 void swvCleanupFrame_Pop(uint8 *frame,int32 object);   /* 0x010171B8, no Ghidra function */
-void FUN_010088cc(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x010088CC, no Ghidra function */
+void swvByteArray_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count);   /* 0x010088CC no Ghidra function; GUESS: name, see swv21brew.c */
 void swvHalfwordArray_Move(uint8 *array,uint16 *source,uint16 *destination,int32 count);   /* 0x0100893C no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_010089ac(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x010089AC, no Ghidra function */
 void FUN_01008a1c(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x01008A1C, no Ghidra function */
@@ -95,7 +95,7 @@ void FUN_01009c80(int param_1,void *param_2);   /* 0x01009C80, no Ghidra functio
 void swvWordArray_Free(uint8 *array,uint32 *items);   /* 0x01009C88 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01009c90(int param_1,void *param_2);   /* 0x01009C90, no Ghidra function */
 void FUN_01009c98(int param_1,void *param_2);   /* 0x01009C98, no Ghidra function */
-void FUN_01009ca0(int param_1,void *param_2);   /* 0x01009CA0, no Ghidra function */
+void swvByteArray_Free(uint8 *array,uint8 *items);   /* 0x01009CA0 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvHalfwordArray_Free(uint8 *array,uint16 *items);   /* 0x01009CA8 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01009cec(int param_1,void *param_2);   /* 0x01009CEC, no Ghidra function */
 void FUN_01009cf4(int param_1,void *param_2);   /* 0x01009CF4, no Ghidra function */
@@ -172,6 +172,7 @@ void swvSection_Destroy(uint8 *section,int32 freeIt);   /* 0x01029FC8 no Ghidra 
 void FUN_01029ff8(int *param_1,int param_2);   /* 0x01029FF8, no Ghidra function */
 void FUN_0102a138(int *param_1,int param_2);   /* 0x0102A138, no Ghidra function */
 void FUN_0102a4cc(int *param_1,int param_2);   /* 0x0102A4CC, no Ghidra function */
+void swvM3GHeader_Destroy(uint8 *header,int32 deleting);   /* 0x0102A534 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_0102a6d8(int *param_1,int param_2);   /* 0x0102A6D8, no Ghidra function */
 void swvSwerveIdentifier_Destroy(uint8 *identifier,int32 deleting);   /* 0x0102A804 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_0102a84c(int *param_1,int param_2);   /* 0x0102A84C, no Ghidra function */
@@ -716,7 +717,7 @@ undefined4 * FUN_0101749c(undefined4 *param_1,undefined4 *param_2);
 void FUN_01017840(int *param_1,undefined4 param_2);
 int32 swv_Vec3ScaleDown(int32 *vector);   /* 0x01017894 GUESS: name, see swv21brew.c */
 void swvSkin_BuildBoneSets(uint8 *mesh);   /* 0x0101790C GUESS: name, see swv21brew.c */
-bool FUN_01017b00(int param_1);
+int32 swvM3GReader_ReadHeaderObject(uint8 *reader);   /* 0x01017B00 GUESS: name, see swv21brew.c */
 int FUN_01017bc4(int param_1);
 bool FUN_01017ccc(int param_1);
 void FUN_01017dc4(int param_1,int *param_2,int *param_3);
@@ -998,7 +999,7 @@ undefined8 FUN_01028464(int *param_1,int param_2,int param_3,int param_4);
 int * FUN_010285fc(int *param_1);
 int * FUN_01028630(int *param_1);
 int * FUN_010286dc(int *param_1);
-void FUN_01028758(int *param_1);
+void swvM3GHeader_Construct(uint8 *header);   /* 0x01028758 GUESS: name, see swv21brew.c */
 int * FUN_010287cc(int *param_1);
 void FUN_0102885c(int *param_1);
 int * FUN_01028898(int *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
@@ -1053,7 +1054,7 @@ void FUN_01029c14(int *param_1,int param_2);
 void FUN_01029d1c(int *param_1,int param_2);
 void FUN_01029d74(int *param_1,int param_2);
 void FUN_01029e10(int *param_1,int param_2);
-void FUN_01029eb8(int *param_1,int param_2);
+void swvByteArray_Destroy(uint8 *array,int32 deleting);   /* 0x01029EB8 GUESS: name, see swv21brew.c */
 void swvByteString_Destroy(uint8 *string,int32 deleting);   /* 0x01029FDC GUESS: name, see swv21brew.c */
 void swvM3GIdentifier_Destroy(uint8 *identifier,int32 deleting);   /* 0x0102A7C8 GUESS: name, see swv21brew.c */
 void FUN_0102a898(int *param_1,int param_2);
@@ -1764,8 +1765,8 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define WORD_HEXADECIMAL_FFFD987C 0xFFFD987C   /* was DAT_01028754 (word at 0x01028754); value 0xFFFD987C (-157572) */
 #define DATA_AT_0100203C_OFFSET_12 0xFFFD98D8   /* was DAT_010287b8 (word at 0x010287B8); PC-relative offset: + 0x1028764 (the pc) = 0x0100203C */
 #define DATA_AT_01001E5C_OFFSET_7 0xFFFD96F0   /* was DAT_010287bc (word at 0x010287BC); PC-relative offset: + 0x102876c (the pc) = 0x01001E5C */
-#define WORD_HEXADECIMAL_FFFD9A30 0xFFFD9A30   /* was DAT_010287c0 (word at 0x010287C0); value 0xFFFD9A30 (-157136) */
-#define WORD_HEXADECIMAL_FFFD9714 0xFFFD9714   /* was DAT_010287c4 (word at 0x010287C4); value 0xFFFD9714 (-157932) */
+#define DATA_AT_010021AC_OFFSET 0xFFFD9A30   /* was DAT_010287c0 (word at 0x010287C0); PC-relative offset: + 0x102877c (the pc) = 0x010021AC */
+#define DATA_AT_01001EAC_OFFSET_12 0xFFFD9714   /* was DAT_010287c4 (word at 0x010287C4); PC-relative offset: + 0x1028798 (the pc) = 0x01001EAC */
 #define DATA_AT_01001FAC_OFFSET 0xFFFD97F8   /* was DAT_010287c8 (word at 0x010287C8); PC-relative offset: + 0x10287b4 (the pc) = 0x01001FAC */
 #define WORD_HEXADECIMAL_FFFD99E0 0xFFFD99E0   /* was DAT_0102884c (word at 0x0102884C); value 0xFFFD99E0 (-157216) */
 #define DATA_AT_01001EE8_OFFSET_2 0xFFFD96D4   /* was DAT_01028850 (word at 0x01028850); PC-relative offset: + 0x1028814 (the pc) = 0x01001EE8 */
@@ -2477,6 +2478,10 @@ extern undefined4 STRING_INVALID_CHUNK_TYPE_SELF_RELATIVE_OFFSET;   /* was DAT_0
 #define DATA_AT_0100203C_OFFSET_47 0xFFFD7EF8   /* was DAT_0102a150 (word at 0x0102A150); PC-relative offset: + 0x102a144 (the pc) = 0x0100203C */
 #define DATA_AT_01001FAC_OFFSET_6 0xFFFD7AC4   /* was DAT_0102a52c (word at 0x0102A52C); PC-relative offset: + 0x102a4e8 (the pc) = 0x01001FAC */
 #define DATA_AT_0100203C_OFFSET_48 0xFFFD7B30   /* was DAT_0102a530 (word at 0x0102A530); PC-relative offset: + 0x102a50c (the pc) = 0x0100203C */
+#define DATA_AT_010021AC_OFFSET_2 0xFFFD7C60   /* word at 0x0102A5A8 (no Ghidra function); PC-relative offset: + 0x102a54c (the pc) = 0x010021AC */
+#define DATA_AT_01001FAC_OFFSET_9 0xFFFD7A48   /* word at 0x0102A5AC (no Ghidra function); PC-relative offset: + 0x102a564 (the pc) = 0x01001FAC */
+#define DATA_AT_0100203C_OFFSET_68 0xFFFD7AB4   /* word at 0x0102A5B0 (no Ghidra function); PC-relative offset: + 0x102a588 (the pc) = 0x0100203C */
+#define DATA_AT_01001E5C_OFFSET_14 0xFFFD78CC   /* word at 0x0102A5B4 (no Ghidra function); PC-relative offset: + 0x102a590 (the pc) = 0x01001E5C */
 #define DATA_AT_0100220C_OFFSET_2 0xFFFD7B28   /* was DAT_0102a6f0 (word at 0x0102A6F0); PC-relative offset: + 0x102a6e4 (the pc) = 0x0100220C */
 #define DATA_AT_01002264_OFFSET_2 0xFFFD7A48   /* was DAT_0102a83c (word at 0x0102A83C); PC-relative offset: + 0x102a81c (the pc) = 0x01002264 */
 #define DATA_AT_01002268_OFFSET_2 0xFFFD7A10   /* was DAT_0102a890 (word at 0x0102A890); PC-relative offset: + 0x102a858 (the pc) = 0x01002268 */
