@@ -857,10 +857,17 @@ void swvAnimationController_SetPositionValue(uint8 *controller,uint32 sequenceTi
 void swvVertexBuffer_SetPositionsValue(uint8 *buffer,uint8 *positions,uint32 scale,int32 length,const uint32 *bias);   /* 0x0102234C JSR-184 1.1, see swv21brew.c */
 void swvMaterial_SetAnimatedValue(int param_1,uint param_2,uint param_3,uint *param_4);   /* 0x010223F0 GUESS: name, see swv21brew.c */
 void swvObject3D_SetAnimatedValue(uint8 *object,int32 property,int32 components,const uint32 *values);   /* 0x010224FC GUESS: name, see swv21brew.c */
+void swvTexture2D_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x01022500 GUESS: name, see swv21brew.c */
+void swvBackground_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x0102251C GUESS: name, see swv21brew.c */
+void swvMorphingMesh_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x010225DC GUESS: name, see swv21brew.c */
 int FUN_01022600(int param_1,uint param_2,undefined4 param_3,undefined4 *param_4);
-void FUN_010226fc(int param_1,uint param_2,undefined4 param_3,undefined4 *param_4);
-void FUN_0102277c(int *param_1,uint param_2,undefined4 param_3,int *param_4);
+void swvTransformable_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x01022694 GUESS: name, see swv21brew.c */
+void FUN_010226fc(uint8 *param_1,uint param_2,int32 param_3,uint32 *param_4);
+void FUN_0102277c(uint8 *param_1,uint param_2,int32 param_3,uint32 *param_4);
 void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4);
+void swvWorld_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x01022900 GUESS: name, see swv21brew.c */
+void swvCamera_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x01022904 GUESS: name, see swv21brew.c */
+void swvSprite3D_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x010229F0 GUESS: name, see swv21brew.c */
 void FUN_01022a6c(int *param_1,int param_2,int param_3,int param_4);
 void FUN_01022a94(int param_1,undefined4 param_2,undefined4 *param_3);
 void FUN_01022acc(undefined1 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
@@ -1953,6 +1960,7 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_swvCamera_SetGeneric_OFFSET 0x00000030   /* was DAT_0102e1a4 (word at 0x0102E1A4); PC-relative offset: + 0x102e180 (the pc) = 0x0102E1B0 */
 #define ADDRESS_OF_swvCamera_SetParallel_OFFSET 0x000000A8   /* was DAT_0102e1a8 (word at 0x0102E1A8); PC-relative offset: + 0x102e18c (the pc) = 0x0102E234 */
 #define ADDRESS_OF_swvCamera_SetPerspective_OFFSET 0x00000180   /* was DAT_0102e1ac (word at 0x0102E1AC); PC-relative offset: + 0x102e198 (the pc) = 0x0102E318 */
+#define FLOAT_BELOW_180 0x4333FFFF   /* word at 0x010229EC; the largest float below 180.0 (179.99998) */
 #define FLOAT_180 0x43340000   /* was DAT_0102e448 (word at 0x0102E448); the float 180.0 */
 #define ADDRESS_OF_FUNCTION_0102e4ac_OFFSET 0xFFFFFF88   /* was DAT_0102e5d0 (word at 0x0102E5D0); PC-relative offset: + 0x102e524 (the pc) = 0x0102E4AC */
 #define ADDRESS_OF_FUNCTION_0102e66c_OFFSET 0x0000013C   /* was DAT_0102e5d4 (word at 0x0102E5D4); PC-relative offset: + 0x102e530 (the pc) = 0x0102E66C */

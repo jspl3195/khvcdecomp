@@ -30007,12 +30007,84 @@ LAB_010224e8:
    nothing. It is the +0x1c of the classes with no animatable property of their own (Image2D, Class24,
    Appearance, ProceduralImage, PolygonMode, VertexArray, AnimationTrack, CompositingMode,
    KeyframeSequence, TriangleStripArray, AnimationController), and each other class's +0x1c ends here
-   for a property it does not take (swvMaterial_SetAnimatedValue calls it; the Background's, the Fog's
-   and the Transformable's tail-jump to it). Evidence: 0x010224fc (`bx lr`); the word at +0x1c of those
+   for a property it does not take (swvMaterial_SetAnimatedValue calls it;
+   swvBackground_SetAnimatedValue, the Fog's FUN_010226fc and swvTransformable_SetAnimatedValue tail-jump
+   to it). Evidence: 0x010224fc (`bx lr`); the word at +0x1c of those
    classes' tables (swv_types.h, the engine's static vtables) leads here. */
 void swvObject3D_SetAnimatedValue(uint8 *object,int32 property,int32 components,const uint32 *values)
 
 {
+}
+
+/* ==== 0x01022500  (file offset 0x22500)  swvTexture2D_SetAnimatedValue =============================== */
+/* A routine Ghidra had no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it),
+   reached through slot +0x1c of the Texture2D's first engine vtable, 0x01001F10; written from its
+   disassembly (0x01022500 - 0x01022518). GUESS: name. The Texture2D's SetAnimatedValue (as
+   swvObject3D_SetAnimatedValue): COLOR 0x102, the three floats to FUN_01022acc (each component clamped
+   to [0, 1], as JSR-184 1.1, AnimationTrack.COLOR) into the blend colour at +0x24; any other to
+   swvTransformable_SetAnimatedValue (both tail jumps). Evidence: `sub ip, r1, #0x100` / `subs ip, ip,
+   #2` / `ldmeq r3, {r1, r2, ip}` / `addeq r0, r0, #0x24` / `beq 0x01022acc`, `bne 0x01022694`. */
+void swvTexture2D_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values)
+
+{
+  if (property == 0x102)
+    FUN_01022acc(object + 0x24,values[0],values[1],values[2]);
+  else
+    swvTransformable_SetAnimatedValue(object,property,components,values);
+}
+
+/* ==== 0x0102251C  (file offset 0x2251C)  swvBackground_SetAnimatedValue ============================== */
+/* A routine Ghidra had no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it),
+   reached through slot +0x1c of the Background's first engine vtable, 0x01001FD4; written from its
+   disassembly (0x0102251c - 0x010225d4). GUESS: name. The Background's SetAnimatedValue (as
+   swvObject3D_SetAnimatedValue): ALPHA 0x100 (the colour's alpha) clamped to [0, 1], * 255 + 0.5
+   (swv_fmul with FLOAT_255, swv_fadd, swv_ffix) into the byte +0x1f; COLOR 0x102, the three floats to
+   FUN_01022acc (into the colour at +0x1c; a tail jump); CROP 0x103, the four values into +0x2c .. +0x38
+   as they come (JSR-184 1.1, AnimationTrack.CROP clamps a negative width and height of a Background to
+   zero: differs from 1.1, GUESS: 1.0 behaviour); any other to swvObject3D_SetAnimatedValue (a tail
+   jump). Evidence: `cmp r1, #0x100` / `beq`, `bl 0x0103f59c` (swv_fcmp_c) / `blo`, `bl 0x0103f534`
+   (swv_fcmp_b) / `ldrls` / `movhi`, `strb r0, [r5, #0x1f]`, `addeq r0, r5, #0x1c` / `beq 0x01022acc`,
+   `bne 0x010224fc`, the four `ldr` / `str` to +0x2c .. +0x38; the literal 0x010225d8, 255.0. */
+void swvBackground_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values)
+
+{
+  uint32 alpha;
+
+  if (property == 0x100) {
+    if ((swv_fcmp_c(values[0],0), FLOAT_LT(values[0],0)))
+      alpha = 0;
+    else if ((swv_fcmp_b(values[0],0x3f800000), !FLOAT_GT(values[0],0x3f800000)))
+      alpha = values[0];
+    else
+      alpha = 0x3f800000;
+    object[0x1f] = (uint8)swv_ffix(swv_fadd(swv_fmul(alpha,FLOAT_255),0x3f000000));
+  }
+  else if (property == 0x102)
+    FUN_01022acc(object + 0x1c,values[0],values[1],values[2]);
+  else if (property == 0x103) {
+    *(uint32 *)(object + 0x2c) = values[0];
+    *(uint32 *)(object + 0x30) = values[1];
+    *(uint32 *)(object + 0x34) = values[2];
+    *(uint32 *)(object + 0x38) = values[3];
+  }
+  else
+    swvObject3D_SetAnimatedValue(object,property,components,values);
+}
+
+/* ==== 0x010225DC  (file offset 0x225DC)  swvMorphingMesh_SetAnimatedValue ============================ */
+/* A routine Ghidra had no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it),
+   reached through slot +0x1c of the MorphingMesh's first engine vtable, 0x010021C4; written from its
+   disassembly (0x010225dc - 0x010225fc). GUESS: name. The MorphingMesh's SetAnimatedValue (as
+   swvObject3D_SetAnimatedValue): any property but MORPH_WEIGHTS 0x10a to the Node's (FUN_0102277c);
+   then +0xac set, for every property (GUESS: the morphed vertices to be made again). The weights
+   themselves are not stored here (swvObject3D_AnimateValue treats MORPH_WEIGHTS apart). Evidence: `subs
+   ip, ip, #0xa` / `blne 0x0102277c`, `mov r0, #1` / `str r0, [r4, #0xac]`. */
+void swvMorphingMesh_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values)
+
+{
+  if (property != 0x10a)
+    FUN_0102277c(object,(uint)property,components,values);
+  *(int32 *)(object + 0xac) = 1;
 }
 
 /* ==== 0x01022600  (file offset 0x22600)  FUN_01022600 ================================================ */
@@ -30095,166 +30167,102 @@ int FUN_01022600(int param_1,uint param_2,undefined4 param_3,undefined4 *param_4
   return param_1;
 }
 
-/* ==== 0x010226FC  (file offset 0x226FC)  FUN_010226fc ================================================ */
-void FUN_010226fc(int param_1,uint param_2,undefined4 param_3,undefined4 *param_4)
+/* ==== 0x01022694  (file offset 0x22694)  swvTransformable_SetAnimatedValue =========================== */
+/* A routine Ghidra had pasted into FUN_0102277c (ghidra_scripts/CreateHandWrittenFunctions.java creates
+   it and marks that function's jump to it, 0x010227bc, a tail call); written from its disassembly
+   (0x01022694 - 0x010226f8). GUESS: name. The Transformable's SetAnimatedValue (as
+   swvObject3D_SetAnimatedValue; the Transformable has no table of its own: Texture2D's and Node's pass
+   to it): ORIENTATION 0x10c, FUN_01015128 on the values (GUESS: the quaternion normalized), then
+   FUN_01022140 (GUESS: the orientation set); SCALE 0x10e to FUN_01022bfc and TRANSLATION 0x113 to
+   FUN_010239a4 (tail jumps); any other to swvObject3D_SetAnimatedValue (a tail jump). Evidence: `cmp
+   r1, #0x10c` / `beq`, `bl 0x01015128`, `bl 0x01022140`, `subs ip, ip, #0xe` / `beq 0x01022bfc`, `subs
+   ip, ip, #0x13` / `beq 0x010239a4`, `bne 0x010224fc`. */
+void swvTransformable_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values)
 
 {
-  undefined1 uVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  undefined1 uVar6;
-  undefined1 uVar7;
-  bool bVar8;
-  
-  uVar5 = FLOAT_255;
-  uVar7 = 1 < param_2 - 0x100;
-  uVar6 = param_2 - 0x100 == 2;
-  if ((bool)uVar6) {
-    uVar2 = *param_4;
-    uVar3 = param_4[1];
-    uVar4 = param_4[2];
-    swv_fcmp_c(uVar2,0);
-    if ((bool)uVar7) {
-      swv_fcmp_b(uVar2,0x3f800000);
-      if ((bool)uVar7 && !(bool)uVar6) {
-        uVar2 = 0x3f800000;
-      }
-    }
-    else {
-      uVar2 = 0;
-    }
-    uVar2 = swv_fmul(uVar2,uVar5);
-    uVar1 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
-    *(undefined1 *)(param_1 + 0x1e) = uVar1;
-    swv_fcmp_c(uVar3,0);
-    if ((bool)uVar7) {
-      swv_fcmp_b(uVar3,0x3f800000);
-      if ((bool)uVar7 && !(bool)uVar6) {
-        uVar3 = 0x3f800000;
-      }
-    }
-    else {
-      uVar3 = 0;
-    }
-    uVar2 = swv_fmul(uVar3,uVar5);
-    uVar1 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
-    *(undefined1 *)(param_1 + 0x1d) = uVar1;
-    swv_fcmp_c(uVar4,0);
-    if ((bool)uVar7) {
-      swv_fcmp_b(uVar4,0x3f800000);
-      if ((bool)uVar7 && !(bool)uVar6) {
-        uVar4 = 0x3f800000;
-      }
-    }
-    else {
-      uVar4 = 0;
-    }
-    uVar5 = swv_fmul(uVar4,uVar5);
-    uVar6 = swv_ffix(swv_fadd(uVar5,0x3f000000));   /* Ghidra had dropped it */
-    *(undefined1 *)(param_1 + 0x1c) = uVar6;
+  if (property == 0x10c) {
+    FUN_01015128((undefined4 *)values);
+    FUN_01022140((int *)object,(undefined4)values);
+  }
+  else if (property == 0x10e)
+    FUN_01022bfc((int *)object,(undefined4)values);
+  else if (property == 0x113)
+    FUN_010239a4((int *)object,(undefined4)values);
+  else
+    swvObject3D_SetAnimatedValue(object,property,components,values);
+}
+
+/* ==== 0x010226FC  (file offset 0x226FC)  FUN_010226fc ================================================ */
+void FUN_010226fc(uint8 *param_1,uint param_2,int32 param_3,uint32 *param_4)
+
+{
+  uint32 uVar1;
+  bool bVar2;
+
+  if (param_2 == 0x102) {
+    FUN_01022acc(param_1 + 0x1c,*param_4,param_4[1],param_4[2]);   /* Ghidra had dropped them */
     return;
   }
-  uVar5 = 0;
-  bVar8 = 0x103 < param_2;
+  uVar1 = 0;
+  bVar2 = 0x103 < param_2;
   if (param_2 == 0x104) {
     swv_fcmp_c(*param_4,0);
-    if (bVar8) {
-      uVar5 = *param_4;
+    if (bVar2) {
+      uVar1 = *param_4;
     }
-    *(undefined4 *)(param_1 + 0x20) = uVar5;
+    *(uint32 *)(param_1 + 0x20) = uVar1;
     return;
   }
   if (param_2 == 0x107) {
-    *(undefined4 *)(param_1 + 0x28) = *param_4;
+    *(uint32 *)(param_1 + 0x28) = *param_4;
     return;
   }
-  if (param_2 == 0x10b) {
-    *(undefined4 *)(param_1 + 0x24) = *param_4;
+  if (param_2 != 0x10b) {
+    swvObject3D_SetAnimatedValue(param_1,param_2,param_3,param_4);
     return;
   }
+  *(uint32 *)(param_1 + 0x24) = *param_4;
   return;
 }
 
 /* ==== 0x0102277C  (file offset 0x2277C)  FUN_0102277c ================================================ */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-void FUN_0102277c(int *param_1,uint param_2,undefined4 param_3,int *param_4)
+void FUN_0102277c(uint8 *param_1,uint param_2,int32 param_3,uint32 *param_4)
 
 {
-  int iVar1;
+  uint uVar1;
   undefined1 uVar2;
   bool bVar3;
-  
+
   bVar3 = 0xff < param_2;
   uVar2 = param_2 == 0x100;
-  iVar1 = 0;
+  uVar1 = 0;
   if ((bool)uVar2) {
     swv_fcmp_c(*param_4,0);
     if (bVar3) {
       swv_fcmp_b(*param_4,0x3f800000);
       if (!bVar3 || (bool)uVar2) {
-        iVar1 = *param_4;
+        uVar1 = *param_4;
       }
       else {
-        iVar1 = 0x3f800000;
+        uVar1 = 0x3f800000;
       }
     }
-    param_1[10] = iVar1;
+    *(uint *)(param_1 + 0x28) = uVar1;
   }
   else {
     uVar2 = 0xc < param_2 - 0x100;
     if (param_2 - 0x100 == 0xd) {
       swv_fcmp_b(*param_4,0x3f000000);
-      FUN_01022234(param_1,uVar2);
+      FUN_01022234((int *)param_1,uVar2);
     }
     else {
       uVar2 = 0x113 < param_2;
       if (param_2 != 0x114) {
-        if (param_2 == 0x10c) {
-          FUN_01015128(param_4);
-          FUN_01022140(param_1,param_4);
-          return;
-        }
-        if (param_2 == 0x10e) {
-          iVar1 = FUN_0102cb6c(param_1[8] + 0xc);
-          if (iVar1 != 0) {
-            if ((*(byte *)(param_1 + 7) & 2) != 0) {
-              FUN_01003604(param_1);
-            }
-            FUN_010279d0(param_1[8] + 0xc,param_4);
-                    /* WARNING: Could not recover jumptable at 0x01022c54. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-            /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's
-               (0x01002398) FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is
-               not among them (GUESS: not static), so for one the method is not known here */
-            (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
-            return;
-          }
-          return;
-        }
-        if (param_2 != 0x113) {
-          return;
-        }
-        iVar1 = FUN_0102cb6c(param_1[8]);
-        if (iVar1 != 0) {
-          if ((*(byte *)(param_1 + 7) & 2) != 0) {
-            FUN_01003604(param_1);
-          }
-          FUN_010279d0(param_1[8],param_4);
-                    /* WARNING: Could not recover jumptable at 0x010239f4. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-          /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-             FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them
-             (GUESS: not static), so for one the method is not known here */
-          (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
-          return;
-        }
+        swvTransformable_SetAnimatedValue(param_1,param_2,param_3,param_4);
         return;
       }
       swv_fcmp_b(*param_4,0x3f000000);
-      FUN_01022bb8(param_1,uVar2);
+      FUN_01022bb8((int *)param_1,uVar2);
     }
   }
   return;
@@ -30401,6 +30409,94 @@ void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4)
   }
   param_1[0x2a] = 1;
   return;
+}
+
+/* ==== 0x01022900  (file offset 0x22900)  swvWorld_SetAnimatedValue =================================== */
+/* A routine Ghidra had no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it),
+   reached through slot +0x1c of the World's first engine vtable, 0x010027D0; written from its
+   disassembly (0x01022900 - 0x01022900). GUESS: name. The World's SetAnimatedValue (as
+   swvObject3D_SetAnimatedValue): the Node's (FUN_0102277c), a tail jump: the World adds no property.
+   Evidence: `b 0x0102277c`. */
+void swvWorld_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values)
+
+{
+  FUN_0102277c(object,(uint)property,components,values);
+}
+
+/* ==== 0x01022904  (file offset 0x22904)  swvCamera_SetAnimatedValue ================================== */
+/* A routine Ghidra had no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it),
+   reached through slot +0x1c of the Camera's first engine vtable, 0x01002810; written from its
+   disassembly (0x01022904 - 0x010229e0). GUESS: name. The Camera's SetAnimatedValue (as
+   swvObject3D_SetAnimatedValue): FAR_DISTANCE 0x107 into +0xe8 and NEAR_DISTANCE 0x10b into +0xe4, for
+   a PERSPECTIVE camera (+0x88 0x32) one <= 0 made 0x00800000 (the smallest normal float; JSR-184 1.1,
+   AnimationTrack.FAR_DISTANCE: the smallest representable positive number), for the others not clamped
+   (as the spec); FIELD_OF_VIEW 0x108, for PARALLEL 0x31 the height +0xdc, one not above 0 made
+   0x377BA882 (about 1.5e-5), otherwise fovy +0xd8 kept within (0, 180): one <= 0 made 0x377BA882, one
+   >= 180 0x4333FFFF (the largest float below 180; the spec: clamped to (0, 180) for a perspective
+   Camera, and for a parallel one non-positive values to the smallest positive number: the engine's
+   smallest is its epsilon). Then +0x8c (the projection matrix stale) and +0x90 set. Any other property
+   to the Node's (FUN_0102277c, a tail jump). Evidence: `subs ip, ip, #7` / `beq`, `cmp r1, #0x108` /
+   `beq`, `subs ip, ip, #0xb` / `bne 0x0102277c`, `cmp r1, #0x32` / `bl 0x0103f59c` (swv_fcmp_c) /
+   `strls r6` with r6 0x800000, `cmp r0, #0x31` / `ldrhi r6, [r5]`, `ldrlo` / `ldrhs` after `bl
+   0x0103f534` (swv_fcmp_b) with 180.0, `str r0, [r4, #0x8c]` / `str r0, [r4, #0x90]`; the literals
+   0x010229e4 - 0x010229ec. */
+void swvCamera_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values)
+
+{
+  if (property == 0x107) {
+    *(uint32 *)(object + 0xe8) = values[0];
+    if (*(int32 *)(object + 0x88) == 0x32 && (swv_fcmp_c(values[0],0), FLOAT_LE(values[0],0)))
+      *(uint32 *)(object + 0xe8) = 0x00800000;
+  }
+  else if (property == 0x108) {
+    if (*(int32 *)(object + 0x88) == 0x31) {
+      if ((swv_fcmp_c(values[0],0), !FLOAT_LE(values[0],0)))
+        *(uint32 *)(object + 0xdc) = values[0];
+      else
+        *(uint32 *)(object + 0xdc) = WORD_HEXADECIMAL_377BA882;
+    }
+    else if ((swv_fcmp_c(values[0],0), FLOAT_LE(values[0],0)))
+      *(uint32 *)(object + 0xd8) = WORD_HEXADECIMAL_377BA882;
+    else if ((swv_fcmp_b(values[0],FLOAT_180), !FLOAT_GE(values[0],FLOAT_180)))
+      *(uint32 *)(object + 0xd8) = values[0];
+    else
+      *(uint32 *)(object + 0xd8) = FLOAT_BELOW_180;
+  }
+  else if (property == 0x10b) {
+    *(uint32 *)(object + 0xe4) = values[0];
+    if (*(int32 *)(object + 0x88) == 0x32 && (swv_fcmp_c(values[0],0), FLOAT_LE(values[0],0)))
+      *(uint32 *)(object + 0xe4) = 0x00800000;
+  }
+  else {
+    FUN_0102277c(object,(uint)property,components,values);
+    return;
+  }
+  *(int32 *)(object + 0x8c) = 1;
+  *(int32 *)(object + 0x90) = 1;
+}
+
+/* ==== 0x010229F0  (file offset 0x229F0)  swvSprite3D_SetAnimatedValue ================================ */
+/* A routine Ghidra had no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it),
+   reached through slot +0x1c of the Sprite3D's first engine vtable, 0x01002850; written from its
+   disassembly (0x010229f0 - 0x01022a68). GUESS: name. The Sprite3D's SetAnimatedValue (as
+   swvObject3D_SetAnimatedValue): CROP 0x103, each value rounded to an integer and clamped
+   (FUN_01038644): x into +0x90 and y into +0x94 within the int32 range, the width into +0x8c and the
+   height into +0x88 within [-1024, 1024] (JSR-184 1.1, AnimationTrack.CROP: a Sprite3D's width and
+   height clamped to [-N, N], N the implementation's largest crop size); any other property to the
+   Node's (FUN_0102277c, a tail jump). Evidence: `subs ip, ip, #3` / `bne 0x0102277c`, four `bl
+   0x01038644` with `mov r1, #0x80000000` / `mvn r2, #0x80000000`, then `mov r2, #0x400` / `sub r1, r2,
+   #0x800`, `str` to +0x90, +0x94, +0x8c, +0x88. */
+void swvSprite3D_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values)
+
+{
+  if (property == 0x103) {
+    *(int32 *)(object + 0x90) = FUN_01038644(values[0],-0x7fffffff - 1,0x7fffffff);
+    *(int32 *)(object + 0x94) = FUN_01038644(values[1],-0x7fffffff - 1,0x7fffffff);
+    *(int32 *)(object + 0x8c) = FUN_01038644(values[2],-0x400,0x400);
+    *(int32 *)(object + 0x88) = FUN_01038644(values[3],-0x400,0x400);
+  }
+  else
+    FUN_0102277c(object,(uint)property,components,values);
 }
 
 /* ==== 0x01022A6C  (file offset 0x22A6C)  FUN_01022a6c ================================================ */

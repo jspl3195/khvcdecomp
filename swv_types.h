@@ -707,11 +707,11 @@ typedef struct SwvRect {
  *         base's: Object3D swvObject3D_SetAnimatedValue (none) for Image2D, Class24, Appearance,
  *         ProceduralImage, PolygonMode, VertexArray, AnimationTrack, CompositingMode, KeyframeSequence,
  *         TriangleStripArray, AnimationController; Material swvMaterial_SetAnimatedValue; Texture2D
- *         0x01022500, Background 0x0102251c, MorphingMesh 0x010225dc, Transformable 0x01022694 (no
- *         table of its own: Texture2D's and Node's pass to it), VertexBuffer FUN_01022600, Fog
- *         FUN_010226fc, Node FUN_0102277c (Mesh, SkinnedMesh, Group), Light FUN_0102282c, World 0x01022900
- *         (a jump to Node's), Camera 0x01022904, Sprite3D 0x010229f0 (the bare addresses have no Ghidra
- *         function yet; 0x01022694 is in FUN_0102277c's body)
+ *         swvTexture2D_SetAnimatedValue, Background swvBackground_SetAnimatedValue, MorphingMesh
+ *         swvMorphingMesh_SetAnimatedValue, Transformable swvTransformable_SetAnimatedValue (no table of
+ *         its own: Texture2D's and Node's pass to it), VertexBuffer FUN_01022600, Fog FUN_010226fc, Node
+ *         FUN_0102277c (Mesh, SkinnedMesh, Group), Light FUN_0102282c, World swvWorld_SetAnimatedValue
+ *         (a jump to Node's), Camera swvCamera_SetAnimatedValue, Sprite3D swvSprite3D_SetAnimatedValue
  *   +0x20 IsAnimatable (object, property), as SWV_ANIM_BIT's note above
  * By type, each class's first table (its getType's thunk is at +0xc):
  *     1 AnimationController 0x0100248C  2 AnimationTrack 0x0100229C       3 Appearance 0x01001F74
