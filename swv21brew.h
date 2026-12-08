@@ -959,12 +959,12 @@ undefined8 FUN_010268d4(int param_1,int param_2,undefined4 param_3,undefined4 pa
 void FUN_01026d30(int param_1,undefined4 param_2,int param_3);
 int FUN_01026d84(int *param_1,int param_2);
 undefined4 * FUN_0102727c(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
-void FUN_010272c0(int *param_1,int *param_2);
+void swv_ColourSubtract(int32 *colour,const int32 *subtract);   /* 0x010272C0 GUESS: name, see swv21brew.c */
 uint * FUN_010272f4(uint *param_1,undefined4 *param_2);
 undefined4 * FUN_0102748c(undefined4 *param_1,undefined4 param_2);
 undefined8 FUN_010274dc(uint *param_1,int param_2);
 void swv_ColourModulate(int32 *colour,const int32 *by);   /* 0x01027538 GUESS: name, see swv21brew.c */
-int * FUN_01027578(int *param_1,uint param_2,undefined4 param_3,undefined4 param_4);
+int32 *swv_ColourScaleFloat(int32 *colour,uint32 factor);   /* 0x01027578 GUESS: name, see swv21brew.c */
 undefined4 * FUN_010275fc(undefined4 *param_1,undefined4 *param_2);
 void swv_ColourAdd(int32 *colour,const int32 *add);   /* 0x0102793C GUESS: name, see swv21brew.c */
 int FUN_01027970(int param_1,int param_2);

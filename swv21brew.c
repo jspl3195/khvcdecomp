@@ -16754,7 +16754,7 @@ int FUN_01012908(int *param_1,int param_2,int param_3)
     param_1[1] = (uint)(uVar5 != 0x80);
     param_1[2] = 0;
     swv_ColourFromRGB((int32 *)param_1 + 0x12,*(uint *)(param_2 + 0x94) & 0xffffff);
-    FUN_01027578(param_1 + 0x12,*(undefined4 *)(param_2 + 0x98));
+    swv_ColourScaleFloat((int32 *)param_1 + 0x12,*(uint32 *)(param_2 + 0x98));
     param_1[0x1f] = *(int *)(param_2 + 0x2c);
     *param_1 = 0;
     param_1[0x21] = 0;
@@ -17924,8 +17924,9 @@ void FUN_01013e88(int param_1,int param_2)
 /* GUESS (not yet rewritten): the DIRECTIONAL light term (mode 0x81, JSR-184 1.1 Light.DIRECTIONAL): adds
    the light (param_1, 0x90 bytes; swvLight_Shade's own routine at +0, set by FUN_01012908 from the
    JSR-184 mode) to the vertex colour param_2: the light colour (+0x48 .. +0x50) scaled by the diffuse
-   factor (swv_ColourScale), modulated by the material colour (swv_ColourModulate) and added
-   (swv_ColourAdd); the specular term, FUN_01013c58, when +8 is set. */
+   factor (swv_ColourScale), modulated by the material colour (swv_ColourModulate) and subtracted
+   (swv_ColourSubtract: the factor, FUN_0102c868's dot product, is below 0 when the vertex is lit, so
+   this adds the light); the specular term, FUN_01013c58, when +8 is set. */
 void FUN_0101411c(int param_1,int param_2)
 
 {
@@ -17950,7 +17951,7 @@ void FUN_0101411c(int param_1,int param_2)
       local_14 = *(undefined4 *)(param_1 + 0x50);
       swv_ColourScale(&local_1c,iVar1);
       swv_ColourModulate(&local_1c,param_2 + 0xc);
-      FUN_010272c0(param_2,&local_1c);
+      swv_ColourSubtract((int32 *)param_2,&local_1c);
     }
   }
   if (*(int *)(param_1 + 8) == 0) {
@@ -21383,7 +21384,7 @@ void FUN_010183b0(int param_1)
    +0x30, call it first; GUESS: its texture copy, made a power of two in
    each size, +0x54 / +0x58 the log2 of the width and height, FUN_01023174 when they differ, and its
    levels). On the way it uses swv_ColourScale three times: two colours scaled by the same factor
-   and each added to a colour (swv_ColourAdd), the second blended with the first (FUN_010272c0),
+   and each added to a colour (swv_ColourAdd), the second blended with the first (swv_ColourSubtract),
    scaled by a 0 .. 1.0 weight (clamped) and added to it, the result packed to RGB565
    (swv_ColourToRGB565). */
 void FUN_01018460(int param_1)
@@ -21614,12 +21615,12 @@ void FUN_01018460(int param_1)
       local_a4 = *(int *)(param_1 + 0x164);
       local_a0 = *(uint *)(param_1 + 0x168);
       local_5c = param_1 + 0x16c;
-      FUN_010272c0(&local_a8);
+      swv_ColourSubtract(&local_a8,(const int32 *)local_5c);   /* Ghidra had dropped the second */
       local_b4 = *(int *)(param_1 + 0x178);
       local_b0 = *(undefined4 *)(param_1 + 0x17c);
       local_ac = *(uint *)(param_1 + 0x180);
       local_60 = param_1 + 0x184;
-      FUN_010272c0(&local_b4);
+      swv_ColourSubtract(&local_b4,(const int32 *)local_60);   /* Ghidra had dropped the second */
       iVar3 = 1 << (*(uint *)(param_1 + 0x68) & 0xff);
       local_b8 = 1 << (*(uint *)(param_1 + 0x6c) & 0xff);
       iVar6 = swvImage2D_Width((uint8 *)param_1);
@@ -21966,7 +21967,7 @@ LAB_010190c8:
           local_15c = local_ac;
           swv_ColourScale(&local_164,iVar10);
           swv_ColourAdd(&local_164,local_60);
-          FUN_010272c0(&local_164,&local_158);
+          swv_ColourSubtract(&local_164,&local_158);
           swv_ColourScale(&local_164,iVar8);
           swv_ColourAdd(&local_164,&local_158);
           uVar2 = swv_ColourToRGB565((int32 *)&local_164);
@@ -24730,9 +24731,9 @@ LAB_0101c710:
                       if (!bVar20) {
                         uVar3 = 0;
                       }
-                      FUN_010272c0(piVar11,local_38);
-                      FUN_01027578(piVar11,uVar3);
-                      FUN_010272c0(puStack_78,piVar11);
+                      swv_ColourSubtract(piVar11,local_38);
+                      swv_ColourScaleFloat(piVar11,uVar3);
+                      swv_ColourSubtract((int32 *)puStack_78,piVar11);
                     }
                     else {
                       /* Ghidra had dropped it */
@@ -26012,6 +26013,11 @@ void thunk_swvM3G_ReadObject3D(uint8 *object,uint8 *stream)
 }
 
 /* ==== 0x0101E534  (file offset 0x1E534)  FUN_0101e534 ================================================ */
+/* (not yet rewritten) An M3G record reader: swvM3G_ReadObject3D first, then its own fields (+0x4c,
+   +0x54, ...). It ends with a tail jump to FUN_01018460 (`pop {r4 - r10, lr}` / `b 0x01018460` at
+   0x0101e76c), whose code Ghidra pasted into this listing after its own: the rest of the listing, from
+   FUN_01018460's first statements on, is that function (its swv_ColourScale, swv_ColourSubtract and
+   swv_ColourAdd calls repeat it). */
 void FUN_0101e534(int param_1,undefined4 param_2)
 
 {
@@ -26325,12 +26331,12 @@ void FUN_0101e534(int param_1,undefined4 param_2)
       iStack_a4 = *(int *)(param_1 + 0x164);
       uStack_a0 = *(uint *)(param_1 + 0x168);
       iStack_5c = param_1 + 0x16c;
-      FUN_010272c0(&iStack_a8);
+      swv_ColourSubtract(&iStack_a8,(const int32 *)iStack_5c);   /* Ghidra had dropped the second */
       iStack_b4 = *(int *)(param_1 + 0x178);
       uStack_b0 = *(undefined4 *)(param_1 + 0x17c);
       uStack_ac = *(uint *)(param_1 + 0x180);
       iStack_60 = param_1 + 0x184;
-      FUN_010272c0(&iStack_b4);
+      swv_ColourSubtract(&iStack_b4,(const int32 *)iStack_60);   /* Ghidra had dropped the second */
       iVar9 = 1 << (*(uint *)(param_1 + 0x68) & 0xff);
       iStack_b8 = 1 << (*(uint *)(param_1 + 0x6c) & 0xff);
       iVar5 = swvImage2D_Width((uint8 *)param_1);
@@ -26682,7 +26688,7 @@ LAB_010190c8:
           uStack_15c = uStack_ac;
           swv_ColourScale(&iStack_164,iVar12);
           swv_ColourAdd(&iStack_164,iStack_60);
-          FUN_010272c0(&iStack_164,&iStack_158);
+          swv_ColourSubtract(&iStack_164,&iStack_158);
           swv_ColourScale(&iStack_164,iVar7);
           swv_ColourAdd(&iStack_164,&iStack_158);
           uVar3 = swv_ColourToRGB565((int32 *)&iStack_164);
@@ -35272,14 +35278,21 @@ FUN_0102727c(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefine
   return param_1;
 }
 
-/* ==== 0x010272C0  (file offset 0x272C0)  FUN_010272c0 ================================================ */
-void FUN_010272c0(int *param_1,int *param_2)
+/* ==== 0x010272C0  (file offset 0x272C0)  swv_ColourSubtract ========================================== */
+/* GUESS: name. Subtracts subtract from colour, component by component (three int32; 8.8 fixed point
+   red, green, blue as swv_ColourAdd, whose counterpart it is), wrapping as the `sub` does. Callers: the
+   DIRECTIONAL light term FUN_0101411c (the light's colour, scaled by a negative factor, so this adds
+   the light), FUN_01018460 (its two colour pairs, +0x160 - +0x16c and +0x178 - +0x184, and the
+   difference before its weighted blend; FUN_0101e534's listing repeats it) and FUN_0101bd48 (a lerp of
+   +0x9c4: the difference, swv_ColourScaleFloat, then subtracted from it). Evidence: 0x010272c0 -
+   0x010272f0 (`ldr r2, [r0]` / `ldr r3, [r1]` / `sub r2, r2, r3` / `str r2, [r0]` for each word, `bx
+   lr`). */
+void swv_ColourSubtract(int32 *colour,const int32 *subtract)
 
 {
-  *param_1 = *param_1 - *param_2;
-  param_1[1] = param_1[1] - param_2[1];
-  param_1[2] = param_1[2] - param_2[2];
-  return;
+  colour[0] -= subtract[0];
+  colour[1] -= subtract[1];
+  colour[2] -= subtract[2];
 }
 
 /* ==== 0x010272F4  (file offset 0x272F4)  FUN_010272f4 ================================================ */
@@ -35378,31 +35391,34 @@ void swv_ColourModulate(int32 *colour,const int32 *by)
   colour[2] = by[2] * colour[2] >> 8;
 }
 
-/* ==== 0x01027578  (file offset 0x27578)  FUN_01027578 ================================================ */
-int * FUN_01027578(int *param_1,uint param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01027578  (file offset 0x27578)  swv_ColourScaleFloat ======================================== */
+/* GUESS: name. Scales colour (three int32, 8.8 fixed point, as swv_ColourScale) by the float factor, in
+   place, and returns colour: the factor clamped to 1024.0 above (swv_fcmp_b `hi`; FLOAT_1024) and to
+   -1024.0 below (swv_fcmp_c `lo`; the binary makes -1024.0 as FLOAT_1024 | FLOAT_1024 << 8,
+   0xc4800000), a NaN kept; then to 8.8 (swv_ffix(swv_fmul(factor, 256.0))) and colour = scale * colour
+   >> 8 (arithmetic). The float twin of swv_ColourScale (16.16, clamped the same). Callers: FUN_01012908
+   (a light's colour by its intensity, +0x98: JSR-184 1.1, Light.setIntensity, "The RGB color of this
+   Light is multiplied component-wise with the intensity"; the clamp is the engine's) and FUN_0101bd48
+   (a lerp weight). Ghidra had given it two phantom parameters. Evidence: 0x01027578 - 0x010275f0 (`ldr
+   r6, [pc, #0x64]` FLOAT_1024 / `orr r7, r6, r6, lsl #8`, `bl 0x0103f534` / `movhi r5, r6`, `bl
+   0x0103f59c` / `movlo r5, r7`, `bl 0x0103f604` with FLOAT_256 / `bl 0x0103f490`, a `mul` / `asr #8` /
+   `str` for each word, `mov r0, r4`). */
+int32 *swv_ColourScaleFloat(int32 *colour,uint32 factor)
 
 {
-  uint uVar1;
-  int iVar2;
-  uint uVar3;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  
-  uVar1 = FLOAT_1024;
-  uVar3 = FLOAT_1024 | FLOAT_1024 << 8;
-  swv_fcmp_b(param_2,FLOAT_1024);
-  if ((bool)in_CY && !(bool)in_ZR) {
-    param_2 = uVar1;
-  }
-  swv_fcmp_c(param_2,uVar3);
-  if (!(bool)in_CY) {
-    param_2 = uVar3;
-  }
-  iVar2 = swv_ffix(swv_fmul(param_2,FLOAT_256));   /* Ghidra had dropped it */
-  *param_1 = iVar2 * *param_1 >> 8;
-  param_1[1] = iVar2 * param_1[1] >> 8;
-  param_1[2] = iVar2 * param_1[2] >> 8;
-  return param_1;
+  uint32 maximum = FLOAT_1024;
+  uint32 minimum = FLOAT_1024 | FLOAT_1024 << 8;   /* -1024.0 */
+  int32 scale;
+
+  if ((swv_fcmp_b(factor,maximum), FLOAT_GT(factor,maximum)))
+    factor = maximum;
+  if ((swv_fcmp_c(factor,minimum), FLOAT_LT(factor,minimum)))
+    factor = minimum;
+  scale = swv_ffix(swv_fmul(factor,FLOAT_256));
+  colour[0] = scale * colour[0] >> 8;
+  colour[1] = scale * colour[1] >> 8;
+  colour[2] = scale * colour[2] >> 8;
+  return colour;
 }
 
 /* ==== 0x010275FC  (file offset 0x275FC)  FUN_010275fc ================================================ */
