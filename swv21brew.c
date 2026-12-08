@@ -29285,8 +29285,7 @@ void FUN_01021a78(int param_1,undefined4 param_2,int param_3)
   iVar1 = **(int **)(param_1 + 0xa8);
                     /* WARNING: Could not recover jumptable at 0x01021aa8. Too many branches */
                     /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x8: one of the 40 functions the static engine vtables put there (by the
-     object's class) */
+  /* engine virtual call, slot +0x8: the renderer's (0x01002398) swvRenderer_BindGraphics3D */
   (*(code *)(*(int *)(iVar1 + 8) + iVar1))(*(int **)(param_1 + 0xa8),param_1);
   return;
 }
@@ -32289,8 +32288,19 @@ void FUN_01023ff4(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
   return;
 }
 
-/* ==== 0x01024058  (file offset 0x24058)  FUN_01024058 ================================================ */
-void FUN_01024058(int param_1,int param_2)
+/* ==== 0x01024058  (file offset 0x24058)  swvRenderer_BindGraphics3D ================================== */
+/* GUESS: name (not yet rewritten). Slot +0x08 of the renderer's engine vtable (0x01002398): binds the
+   renderer to the Graphics3D param_2 (called by FUN_01021a78 with the Graphics3D's renderer, +0xa8, and
+   the Graphics3D): renderer +4 = the Graphics3D; the buffer at +0x9ac (FUN_01023184) sized to the
+   clipped target's width * height (+0x3c * +0x40) (0 when its +0x90 is set; GUESS: the depth buffer);
+   then the raster (+8) set up by FUN_01024280 (the clipped target's first pixel +0x44, its width and
+   height, the row stride +0x1c, FUN_01035388's result, the Graphics3D's +0x9c), its alpha buffer by
+   swvRaster_SetAlphaTarget (the Graphics3D's +0x8c plane, +0x88 stride), and last a tail jump to
+   0x01021aac, a routine Ghidra has no function for (`str r1, [r0, #0x2a8]` / `bx lr`), with the raster
+   and the Graphics3D's +0x9c: Ghidra pasted it in as the final store. Evidence: 0x01024058 - 0x010240f8
+   (`str r1, [r0, #4]`, `bl 0x01023184`, `bl 0x01035388`, `bl 0x01024280`, `ldr r2, [r0, #0x88]!` / `ldr
+   r1, [r0, #4]` / `bl 0x01024274`, `b 0x01021aac`). */
+void swvRenderer_BindGraphics3D(int param_1,int param_2)
 
 {
   undefined4 uVar1;
@@ -32311,8 +32321,9 @@ void FUN_01024058(int param_1,int param_2)
   uVar1 = FUN_01035388(param_1);
   FUN_01024280(*(undefined4 *)(param_1 + 8),*(undefined4 *)(*(int *)(param_1 + 4) + 0x44),iVar3,
                iVar4,*(undefined4 *)(*(int *)(param_1 + 4) + 0x1c),uVar1,uVar2);
-  FUN_01024274(*(undefined4 *)(param_1 + 8),*(undefined4 *)(*(int *)(param_1 + 4) + 0x8c),
-               *(undefined4 *)(*(int *)(param_1 + 4) + 0x88));
+  swvRaster_SetAlphaTarget
+            (*(uint8 **)(param_1 + 8),*(uint8 **)(*(int *)(param_1 + 4) + 0x8c),
+             *(int32 *)(*(int *)(param_1 + 4) + 0x88));
   *(undefined4 *)(*(int *)(param_1 + 8) + 0x2a8) = *(undefined4 *)(*(int *)(param_1 + 4) + 0x9c);
   return;
 }
@@ -32439,13 +32450,19 @@ void FUN_010241f4(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
   return;
 }
 
-/* ==== 0x01024274  (file offset 0x24274)  FUN_01024274 ================================================ */
-void FUN_01024274(int param_1,undefined4 param_2,undefined4 param_3)
+/* ==== 0x01024274  (file offset 0x24274)  swvRaster_SetAlphaTarget ==================================== */
+/* GUESS: name. Sets the rasteriser's 8-bit alpha buffer: the plane at +0x260, its row stride at +0x264.
+   The span routines and swv_FillRect write each pixel's alpha byte to +0x260 + +0x264 * y + x when it
+   is set and flag 0x800 is on. Its one caller, swvRenderer_BindGraphics3D, passes the Graphics3D's
+   alpha plane (+0x8c) and stride (+0x88): an RGBA Image2D target's (FUN_0102035c), NULL for a raw
+   bitmap (swv_Graphics3D_bindTarget). JSR-184 1.1, Graphics3D (the class description): a target's alpha
+   channel is optional ("the alpha channel is missing from Canvas and Image targets in MIDP"). Evidence:
+   `str r1, [r0, #0x260]` / `str r2, [r0, #0x264]` / `bx lr`. */
+void swvRaster_SetAlphaTarget(uint8 *raster,uint8 *alpha,int32 stride)
 
 {
-  *(undefined4 *)(param_1 + 0x260) = param_2;
-  *(undefined4 *)(param_1 + 0x264) = param_3;
-  return;
+  *(uint8 **)(raster + 0x260) = alpha;
+  *(int32 *)(raster + 0x264) = stride;
 }
 
 /* ==== 0x01024280  (file offset 0x24280)  FUN_01024280 ================================================ */

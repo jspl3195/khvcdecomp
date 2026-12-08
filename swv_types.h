@@ -685,7 +685,9 @@ typedef struct SwvRect {
  *                     factor), 0x800 alpha write (0x400 GUESS: colour clamping needed); each triangle
  *                     starts from the template +0x28c
  *   +0x25c            the alpha threshold (a pixel is drawn where alpha >> 8 >= it)
- *   +0x260 / +0x264   the 8-bit alpha buffer and its row stride (written with flag 0x800)
+ *   +0x260 / +0x264   the 8-bit alpha buffer and its row stride (written with flag 0x800;
+ *                     swvRaster_SetAlphaTarget, from the Graphics3D's +0x8c / +0x88: NULL for a
+ *                     raw-bitmap target)
  *   +0x268            the blending: the JSR-184 CompositingMode ALPHA 0x40, ALPHA_ADD 0x41, MODULATE
  *                     0x42, MODULATE_X2 0x43, REPLACE 0x44
  *   +0x270 .. +0x278  the fog colour, red, green, blue, each the byte << 8 (swvRaster_SetFog)
@@ -743,7 +745,7 @@ typedef struct SwvRect {
  * The renderer's (0x01002398; constructor FUN_01028d2c, GUESS JSR-184 Graphics3D's implementation):
  *   +0x00 0x0102ad0c the destructor          +0x1c FUN_01021d50
  *   +0x04 FUN_01005eb8                       +0x20 FUN_0101d01c
- *   +0x08 FUN_01024058                       +0x24 FUN_0101a380 (GUESS: render a node)
+ *   +0x08 swvRenderer_BindGraphics3D         +0x24 FUN_0101a380 (GUESS: render a node)
  *   +0x0c 0x010266b0                         +0x28 FUN_0101d21c (GUESS: render a World)
  *   +0x10 swvRenderer_SetViewport            +0x2c swvRenderer_Kind (returns 2)
  *   +0x14 FUN_01005104 (the Background clear) +0x30 FUN_0101a89c
@@ -768,7 +770,9 @@ typedef struct SwvRect {
  *   +0x7c             1 when +0x6c must be made again (FUN_01020b64, swvGraphics3D_SetViewportValue
  *                     set it; swvGraphics3D_ClipViewport clears it)
  *   +0x84             an RGBA image target (FUN_0102035c); +0x88 / +0x8c its alpha plane's stride
- *                     and the plane; +0x90 the image's +0x4c (for the image vtable +0x2c's 0x18)
+ *                     and the plane (swvRenderer_BindGraphics3D hands them to the raster,
+ *                     swvRaster_SetAlphaTarget)
+ *   +0x90             the image's +0x4c (for the image vtable +0x2c's 0x18)
  * The M3G reader's 0x01002410 (10 slots) is the other long one.
  * 0x010027D8, the World's second table, is its two thunks only (an earlier reading took it for a long
  * one: its later words are the World's first table's, 0x010027D0, from +0x10). */
