@@ -7191,17 +7191,18 @@ int32 swvSectionZlib_Get0c(const uint8 *section)
   return *(const int32 *)(section + 0xc);
 }
 
-/* ==== 0x01007D70  (file offset 0x07D70)  FUN_01007d70 ================================================ */
-/* GUESS (not yet rewritten): builds an unpalettised, immutable Image2D (JSR-184 1.1, Image2D(format,
+/* ==== 0x01007D70  (file offset 0x07D70)  swvImage2D_InitFromPixelsValue ============================== */
+/* GUESS: name (not yet rewritten). Builds an unpalettised, immutable Image2D (JSR-184 1.1, Image2D(format,
    width, height, image)); the format, width > 0 and height > 0 (-1301) and NULL image (-1302) checks are
    its BREW-facing caller's (swvImage2D_InitFromPixels, Image2D slot 18). Here error -1301
    (IllegalArgumentException) when the param_5 bytes of pixels are fewer than swvImage2D_BytesPerPixel *
    width * height, as the spec lists; not mutable (+0x44 = 0), the format (+0x40), width (+0x34) and height
-   (+0x38); its storage (FUN_0100350c); then each pixel of param_6 converted by FUN_01025bc4 into the
-   16-bit colour plane (the data +0x20 at +0x30) and the alpha plane (swvImage2D_AlphaPlane). Differs from
-   1.1: error -4 (not a SwerveError code; GUESS: an engine size limit) when the width (param_3) or the
-   height (param_4) is 0x8000 or more, which the spec bounds only by memory. */
-void FUN_01007d70(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5,int param_6)
+   (+0x38); its storage (FUN_0100350c); then each pixel of param_6 converted by swvImage2D_ConvertPixel
+   into the 16-bit colour plane (the data +0x20 at +0x30) and the alpha plane (swvImage2D_AlphaPlane).
+   Differs from 1.1: error -4 (not a SwerveError code; GUESS: an engine size limit) when the width
+   (param_3) or the height (param_4) is 0x8000 or more, which the spec bounds only by memory. */
+void swvImage2D_InitFromPixelsValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5,
+                                    int param_6)
 
 {
   int iVar1;
@@ -7227,7 +7228,7 @@ void FUN_01007d70(int param_1,undefined4 param_2,uint param_3,uint param_4,int p
   iVar2 = iVar4 + iVar2;
   iVar4 = param_4 * param_3;
   while (0 < iVar4) {
-    FUN_01025bc4(param_6,param_2,iVar2,iVar3);
+    swvImage2D_ConvertPixel((const uint8 *)param_6,(int32)param_2,(uint16 *)iVar2,(uint8 *)iVar3);
     param_6 = param_6 + iVar1;
     iVar3 = iVar3 + 1;
     iVar2 = iVar2 + 2;
@@ -7236,20 +7237,20 @@ void FUN_01007d70(int param_1,undefined4 param_2,uint param_3,uint param_4,int p
   return;
 }
 
-/* ==== 0x01007E30  (file offset 0x07E30)  FUN_01007e30 ================================================ */
-/* GUESS (not yet rewritten): builds a palettised, immutable Image2D (JSR-184 1.1, Image2D(format, width,
-   height, image, palette)); the format, width > 0 and height > 0 (-1301) and NULL image or palette (-1302)
-   checks are its BREW-facing caller's (swvImage2D_InitFromPalette, Image2D slot 19). Here error -1301
-   (IllegalArgumentException) when the param_5 index bytes are fewer than width * height, or when the
+/* ==== 0x01007E30  (file offset 0x07E30)  swvImage2D_InitFromPaletteValue ============================= */
+/* GUESS: name (not yet rewritten). Builds a palettised, immutable Image2D (JSR-184 1.1, Image2D(format,
+   width, height, image, palette)); the format, width > 0 and height > 0 (-1301) and NULL image or palette
+   (-1302) checks are its BREW-facing caller's (swvImage2D_InitFromPalette, Image2D slot 19). Here error
+   -1301 (IllegalArgumentException) when the param_5 index bytes are fewer than width * height, or when the
    palette's param_7 bytes are fewer than 256 entries and not a whole number of entries (the spec's
    (palette.length < 256*C) && (palette.length % C != 0); FUN_010001f4 the division); the format (+0x40),
    width (+0x34) and height (+0x38); the width * height index bytes param_6 copied to the index plane
    (swvImage2D_Indices, +0x30); then up to 256 palette colours (param_8; the first 256 only, as the spec
-   says) converted by FUN_01025bc4 into the palette (swvImage2D_Palette, RGB565) and its alpha
+   says) converted by swvImage2D_ConvertPixel into the palette (swvImage2D_Palette, RGB565) and its alpha
    (swvImage2D_AlphaPlane). Differs from 1.1: error -4 (not a SwerveError code) when the width or the
    height is 0x8000 or more. */
-void FUN_01007e30(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5,
-                 undefined4 param_6,int param_7,int param_8)
+void swvImage2D_InitFromPaletteValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5,
+                                     undefined4 param_6,int param_7,int param_8)
 
 {
   int iVar1;
@@ -7280,7 +7281,7 @@ void FUN_01007e30(int param_1,undefined4 param_2,uint param_3,uint param_4,int p
   iVar3 = (int)swvImage2D_Palette((uint8 *)param_1);
   iVar4 = (int)swvImage2D_AlphaPlane((uint8 *)param_1);
   while (0 < iVar2) {
-    FUN_01025bc4(param_8,param_2,iVar3,iVar4);
+    swvImage2D_ConvertPixel((const uint8 *)param_8,(int32)param_2,(uint16 *)iVar3,(uint8 *)iVar4);
     param_8 = param_8 + iVar1;
     iVar4 = iVar4 + 1;
     iVar2 = iVar2 + -1;
@@ -7348,18 +7349,18 @@ void swvImage2D_InitEmptyValue(int param_1,undefined4 param_2,uint param_3,uint 
 }
 
 /* ==== 0x01007F8C  (file offset 0x07F8C)  FUN_01007f8c ================================================ */
-/* GUESS (not yet rewritten): builds an RGB Image2D (FUN_01007d70 with RGB, 0x63) whose pixels (param_5)
-   are followed by a second plane of two bytes a pixel: error -1301 when the param_4 bytes are fewer
-   than (3 + 2) * width * height; the buffer at +0x48 (an engine dynamic array, FUN_01023184) sized to
-   width * height and that plane copied into its items (+0x4c; GUESS: the pixels ready-made in RGB565).
-   Returns the buffer (the copy is a tail jump). */
+/* GUESS (not yet rewritten): builds an RGB Image2D (swvImage2D_InitFromPixelsValue with RGB, 0x63) whose
+   pixels (param_5) are followed by a second plane of two bytes a pixel: error -1301 when the param_4 bytes
+   are fewer than (3 + 2) * width * height; the buffer at +0x48 (an engine dynamic array, FUN_01023184)
+   sized to width * height and that plane copied into its items (+0x4c; GUESS: the pixels ready-made in
+   RGB565). Returns the buffer (the copy is a tail jump). */
 undefined4 FUN_01007f8c(int param_1,int param_2,int param_3,int param_4,int param_5)
 
 {
   int iVar1;
   undefined4 uVar2;
   
-  FUN_01007d70(param_1,99,param_2,param_3,param_4,param_5);
+  swvImage2D_InitFromPixelsValue(param_1,99,param_2,param_3,param_4,param_5);
   param_3 = param_3 * param_2;
   iVar1 = swvImage2D_BytesPerPixel(99);
   if (param_4 < (iVar1 + 2) * param_3) {
@@ -14228,11 +14229,11 @@ int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2)
 }
 
 /* ==== 0x0100FFE4  (file offset 0x0FFE4)  swvImage2D_Palette ========================================== */
-/* GUESS: name. A palettised Image2D's palette, RGB565 (two bytes an entry, at most 256): its data
-   (+0x20) + the palette's offset (+0x2c), or NULL when the offset is -1 (no palette). Its alpha, a
-   byte an entry, is then the alpha plane (swvImage2D_AlphaPlane, +0x3c); the pixels are indices
-   (swvImage2D_Indices, +0x30). Evidence: 0x0100ffe4 - 0x0100fff8 (`cmn r1, #1`, `ldrne` / `addne`,
-   `moveq r0, #0`); its callers FUN_01007e30 and swvM3G_ReadImage2D fill it one colour at a time. */
+/* GUESS: name. A palettised Image2D's palette, RGB565 (two bytes an entry, at most 256): its data (+0x20)
+   + the palette's offset (+0x2c), or NULL when the offset is -1 (no palette). Its alpha, a byte an entry,
+   is then the alpha plane (swvImage2D_AlphaPlane, +0x3c); the pixels are indices (swvImage2D_Indices,
+   +0x30). Evidence: 0x0100ffe4 - 0x0100fff8 (`cmn r1, #1`, `ldrne` / `addne`, `moveq r0, #0`); its callers
+   swvImage2D_InitFromPaletteValue and swvM3G_ReadImage2D fill it one colour at a time. */
 uint16 *swvImage2D_Palette(const uint8 *image)
 
 {
@@ -15626,8 +15627,9 @@ uint32 swvPolygonMode_TwoSidedLighting(const uint8 *mode)
    (JSR-184 1.1, Image2D, its format constants): LUMINANCE_ALPHA (0x62) 2, RGB (0x63) 3, RGBA (0x64) 4,
    anything else (ALPHA 0x60, LUMINANCE 0x61) 1; SwerveImageFormat, swv_types.h. Evidence: 0x01011ab8 -
    0x01011adc (`cmp r0, #0x62` / `moveq r0, #2` / `bxeq lr`, the same for 0x63 and 0x64, `movne r0, #1`).
-   Used by the Image2D constructors and set (FUN_01007d70, FUN_01007e30, FUN_01007f8c, swvImage2D_SetValue,
-   FUN_01023e44) and the M3G reader (FUN_01019920, swvM3G_ReadImage2D). */
+   Used by the Image2D constructors and set (swvImage2D_InitFromPixelsValue,
+   swvImage2D_InitFromPaletteValue, FUN_01007f8c, swvImage2D_SetValue, FUN_01023e44) and the M3G reader
+   (swvM3G_ReadPixel, swvM3G_ReadImage2D). */
 int32 swvImage2D_BytesPerPixel(int32 format)
 
 {
@@ -15731,7 +15733,7 @@ uint8 *swvImage2D_AlphaPlane(const uint8 *image)
    index plane's offset (+0x30), or NULL when the offset is -1. Evidence: 0x01011bcc - 0x01011be0 (`ldr r1,
    [r0, #0x30]`, `cmn r1, #1`, `ldrne` / `addne`, `moveq r0, #0`); its function was created by
    ghidra_scripts/SwvImage2DIndices.java (auto-analysis had folded it into swvProceduralImage_Indices,
-   which tail-jumps here). FUN_01007e30 copies the indices there. */
+   which tail-jumps here). swvImage2D_InitFromPaletteValue copies the indices there. */
 uint8 *swvImage2D_Indices(const uint8 *image)
 
 {
@@ -22350,46 +22352,38 @@ undefined4 FUN_010198c8(int param_1)
   return uVar3;
 }
 
-/* ==== 0x01019920  (file offset 0x19920)  FUN_01019920 ================================================ */
-/* (not yet rewritten) M3G file format section 11.10: reads one pixel specifier of the format param_2 from
-   the M3G stream param_1: swvImage2D_BytesPerPixel bytes (1 ALPHA / LUMINANCE, 2 LUMINANCE_ALPHA, 3 RGB, 4
-   RGBA; FUN_01019640, one byte each) into a word on the stack, which FUN_01025bc4 converts into the 16-bit
-   colour param_3 and the alpha param_4. Called by the M3G Image2D reader swvM3G_ReadImage2D for each pixel
-   and each palette colour. */
-void FUN_01019920(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01019920  (file offset 0x19920)  swvM3G_ReadPixel ============================================ */
+/* GUESS: name. M3G file format section 11.10: reads one pixel specifier of the format format from the
+   M3G stream: swvImage2D_BytesPerPixel bytes (1 ALPHA / LUMINANCE, 2 LUMINANCE_ALPHA, 3 RGB, 4 RGBA;
+   FUN_01019640, one byte each, in the file's order) into a 4-byte buffer on the stack, which
+   swvImage2D_ConvertPixel converts into the RGB565 colour *colour and the alpha *alpha. The buffer is
+   the slot of the r3 it saved on entry: the bytes not read keep that, and swvImage2D_ConvertPixel never
+   reads them. Its one caller, swvM3G_ReadImage2D, calls it for each pixel and each palette colour.
+   Evidence: 0x01019920 - 0x010199a8 (`push {r2, r3, ...}` / `add r4, sp, #4` the buffer, `bl
+   0x01011ab8` / `cmp r0, #1 .. #4` / `beq` into the fall-through reads, `bl 0x01019640` / `strb r0,
+   [r4], #1` each, `add r0, sp, #4` / `bl 0x01025bc4` with r1 - r3 as passed; Ghidra had added a phantom
+   fifth argument to that call). */
+void swvM3G_ReadPixel(uint8 *stream,int32 format,uint16 *colour,uint8 *alpha)
 
 {
-  undefined1 uVar1;
-  int iVar2;
-  undefined4 *puVar3;
-  undefined4 *puVar4;
-  undefined4 local_1c;
-  
-  puVar4 = &local_1c;
-  local_1c = param_4;
-  iVar2 = swvImage2D_BytesPerPixel(param_2);
-  if (iVar2 != 1) {
-    puVar3 = puVar4;
-    if (iVar2 != 2) {
-      if (iVar2 != 3) {
-        if (iVar2 != 4) goto LAB_01019994;
-        uVar1 = FUN_01019640(param_1);
-        local_1c = CONCAT31(local_1c._1_3_,uVar1);
-        puVar4 = (undefined4 *)((int)&local_1c + 1);
-      }
-      uVar1 = FUN_01019640(param_1);
-      puVar3 = (undefined4 *)((int)puVar4 + 1);
-      *(undefined1 *)puVar4 = uVar1;
-    }
-    uVar1 = FUN_01019640(param_1);
-    puVar4 = (undefined4 *)((int)puVar3 + 1);
-    *(undefined1 *)puVar3 = uVar1;
+  uint8 pixel[4];
+  int32 i = 0;
+
+  switch (swvImage2D_BytesPerPixel(format)) {
+  case 4:
+    pixel[i++] = (uint8)FUN_01019640((int)stream);
+    /* falls through */
+  case 3:
+    pixel[i++] = (uint8)FUN_01019640((int)stream);
+    /* falls through */
+  case 2:
+    pixel[i++] = (uint8)FUN_01019640((int)stream);
+    /* falls through */
+  case 1:
+    pixel[i] = (uint8)FUN_01019640((int)stream);
+    break;
   }
-  uVar1 = FUN_01019640(param_1);
-  *(undefined1 *)puVar4 = uVar1;
-LAB_01019994:
-  FUN_01025bc4(&local_1c,param_2,param_3,param_4);   /* Ghidra had added a phantom fifth */
-  return;
+  swvImage2D_ConvertPixel(pixel,format,colour,alpha);
 }
 
 /* ==== 0x010199AC  (file offset 0x199AC)  FUN_010199ac ================================================ */
@@ -25635,19 +25629,19 @@ uint32 swvRandom_Hash(uint8 *image,uint32 seed)
    them to 0xff (JSR-184 1.1, Image2D(format, width, height): opaque white; a tail jump, whose code Ghidra
    had pasted here). Otherwise the palette (Byte[], FUN_01019698): none, then the pixels themselves (a
    Byte[] of at least width * height pixel specifiers, swvImage2D_BytesPerPixel bytes each, else -1202;
-   FUN_01019920 each, the colour into the plane at +0x20 + +0x30 and the alpha into the alpha plane,
+   swvM3G_ReadPixel each, the colour into the plane at +0x20 + +0x30 and the alpha into the alpha plane,
    swvImage2D_AlphaPlane, when there is one; any beyond width * height read and dropped); else its colours
    (error -1202 for a size not a multiple of the pixel's below 256 entries; differs from section 11.10: a
    longer palette is not refused, its first 256 entries are kept), each written to the palette
    (swvImage2D_Palette) and its alpha to the alpha plane, then the indices (a Byte[] of at least width *
-   height, else -1202, FUN_01019640, into +0x20 + +0x30). For ALPHA (0x60) FUN_01019920 writes no colour
-   (FUN_01025bc4), so the colour stored is whatever the local held (a stack slot the code never sets: the
-   r1 .. r3 it saved on entry). The size tests use swv_rt_udiv (ARM's __rt_udiv): its remainder (r1) is
-   the size less quotient * bytes per pixel here, its prototype giving the quotient only. Evidence:
-   0x0101dbf8 - 0x0101de24 (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra had dropped them and given the
-   function the saved r1 .. r3 as parameters; `orr r0, r7, r5` / `movs r0, r0, asr #15` / `mvnne r0, #3`;
-   `ldmiane` / `bne 0x0100350c`; `cmp r7, r9, lsl #8` / `bcs` / `cmp r1, #0` the remainder, `cmp r0,
-   #0x100` / `movgt`; the palette's `do` loop (`subs r7, r7, r9` / `bne`), the colour at sp + 4 and the
+   height, else -1202, FUN_01019640, into +0x20 + +0x30). For ALPHA (0x60) swvM3G_ReadPixel writes no
+   colour (swvImage2D_ConvertPixel), so the colour stored is whatever the local held (a stack slot the code
+   never sets: the r1 .. r3 it saved on entry). The size tests use swv_rt_udiv (ARM's __rt_udiv): its
+   remainder (r1) is the size less quotient * bytes per pixel here, its prototype giving the quotient only.
+   Evidence: 0x0101dbf8 - 0x0101de24 (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra had dropped them and
+   given the function the saved r1 .. r3 as parameters; `orr r0, r7, r5` / `movs r0, r0, asr #15` / `mvnne
+   r0, #3`; `ldmiane` / `bne 0x0100350c`; `cmp r7, r9, lsl #8` / `bcs` / `cmp r1, #0` the remainder, `cmp
+   r0, #0x100` / `movgt`; the palette's `do` loop (`subs r7, r7, r9` / `bne`), the colour at sp + 4 and the
    alpha at sp; the pixels' `while` loop, the colour at sp + 8 and the alpha at sp + 4; `cmp r1, r0` /
    `blhi`, `cmp r0, r5` / `blcc` the -1202s). */
 void swvM3G_ReadImage2D(uint8 *image,uint8 *stream)
@@ -25697,7 +25691,7 @@ void swvM3G_ReadImage2D(uint8 *image,uint8 *stream)
       palette = swvImage2D_Palette(image);
       alphaPlane = swvImage2D_AlphaPlane(image);
       do {
-        FUN_01019920((int32)stream,format,(uint32)&colour,(uint32)&alpha);
+        swvM3G_ReadPixel(stream,format,&colour,&alpha);
         if (colours > 0) {
           *palette++ = colour;
           if (alphaPlane != NULL)
@@ -25726,7 +25720,7 @@ void swvM3G_ReadImage2D(uint8 *image,uint8 *stream)
       colourPlane = (uint16 *)(*(uint8 **)(image + 0x20) + *(int32 *)(image + 0x30));
       alphaPlane = swvImage2D_AlphaPlane(image);
       for (; size != 0; size -= bytesPerPixel) {
-        FUN_01019920((int32)stream,format,(uint32)&colour,(uint32)&alpha);
+        swvM3G_ReadPixel(stream,format,&colour,&alpha);
         if (pixels != 0) {
           *colourPlane++ = colour;
           if (alphaPlane != NULL)
@@ -31951,17 +31945,16 @@ void FUN_01023d00(int param_1)
 
 /* ==== 0x01023D30  (file offset 0x23D30)  swvImage2D_SetValue ========================================= */
 /* JSR-184 1.1, Image2D.set(x, y, width, height, image) on the native Image2D image (size the bytes of
-   pixels); its BREW-facing caller swvImage2D_Set (Image2D slot 29) first refuses x < 0, y < 0, width <=
-   0 and height <= 0 (-1301) and NULL pixels (-1302). Here error -1301 (IllegalArgumentException;
-   swv_Throw, which does not return) unless the rectangle is inside the image (+0x34 / +0x38; signed
-   compares of the wrapped sums), not empty, and size holds at least swvImage2D_BytesPerPixel * width *
-   height bytes; then -1300 (IllegalStateException) when the image is not mutable (+0x44); then each
-   pixel converted by FUN_01025bc4 into the 16-bit colour plane (the data +0x20 at +0x30, row pitch the
-   width) and the alpha plane (swvImage2D_AlphaPlane). Evidence: 0x01023d30 - 0x01023e38 (`ldr r0, [r0,
-   #0x40]` / `bl 0x01011ab8`, Ghidra had dropped the format; `cmp r4, #0` / `cmpge r9, #0` / `ble`, `add
-   r0, r4, r9` / `cmp r0, r1` / `bgt`, the same for y, `mulle` / `mulle` / `cmple r0, r8` / `ble`, `mla
-   r2, r0, r7, r4`, the loops `cmp r4, r9` / `blt` and `cmp r10, r0` / `blt`). Callers: swvImage2D_Set
-   and FUN_01023e44. */
+   pixels); its BREW-facing caller swvImage2D_Set (Image2D slot 29) first refuses x < 0, y < 0, width <= 0
+   and height <= 0 (-1301) and NULL pixels (-1302). Here error -1301 (IllegalArgumentException; swv_Throw,
+   which does not return) unless the rectangle is inside the image (+0x34 / +0x38; signed compares of the
+   wrapped sums), not empty, and size holds at least swvImage2D_BytesPerPixel * width * height bytes; then
+   -1300 (IllegalStateException) when the image is not mutable (+0x44); then each pixel converted by
+   swvImage2D_ConvertPixel into the 16-bit colour plane (the data +0x20 at +0x30, row pitch the width) and
+   the alpha plane (swvImage2D_AlphaPlane). Evidence: 0x01023d30 - 0x01023e38 (`ldr r0, [r0, #0x40]` / `bl
+   0x01011ab8`, Ghidra had dropped the format; `cmp r4, #0` / `cmpge r9, #0` / `ble`, `add r0, r4, r9` /
+   `cmp r0, r1` / `bgt`, the same for y, `mulle` / `mulle` / `cmple r0, r8` / `ble`, `mla r2, r0, r7, r4`,
+   the loops `cmp r4, r9` / `blt` and `cmp r10, r0` / `blt`). Callers: swvImage2D_Set and FUN_01023e44. */
 void swvImage2D_SetValue(uint8 *image,int32 x,int32 y,int32 width,int32 height,int32 size,
                          const uint8 *pixels)
 
@@ -31985,7 +31978,7 @@ void swvImage2D_SetValue(uint8 *image,int32 x,int32 y,int32 width,int32 height,i
   alpha = swvImage2D_AlphaPlane(image) + offset;
   for (row = 0; row < height; row++) {
     for (column = 0; column < width; column++) {
-      FUN_01025bc4((byte *)pixels,(undefined4)format,(ushort *)(colour + column * 2),alpha + column);
+      swvImage2D_ConvertPixel(pixels,format,(uint16 *)(colour + column * 2),alpha + column);
       pixels += bytesPerPixel;
     }
     colour += *(int32 *)(image + 0x34) * 2;
@@ -33726,47 +33719,41 @@ void FUN_01025b30(int param_1,uint param_2,undefined4 *param_3)
   return;
 }
 
-/* ==== 0x01025BC4  (file offset 0x25BC4)  FUN_01025bc4 ================================================ */
-void FUN_01025bc4(byte *param_1,undefined4 param_2,ushort *param_3,byte *param_4)
+/* ==== 0x01025BC4  (file offset 0x25BC4)  swvImage2D_ConvertPixel ===================================== */
+/* GUESS: name. Converts one pixel of the JSR-184 format format (SwerveImageFormat) at pixel into the
+   engine's RGB565 colour (*colour) and alpha byte (*alpha). The bytes a pixel and their order are
+   JSR-184 1.1's (Image2D.ALPHA, LUMINANCE, LUMINANCE_ALPHA "luminance and alpha values, in that order",
+   RGB, RGBA): ALPHA writes the alpha only, LUMINANCE the colour only, LUMINANCE_ALPHA both, RGB the
+   colour only, RGBA both; any other format writes nothing. The luminance goes to each of R, G and B (as
+   JSR-184 1.1, Image2D: "Luminance to RGB: The luminance value is replicated to each of R, G and B"),
+   each truncated to 5 / 6 / 5 bits. Callers: swvImage2D_InitFromPixelsValue (each pixel),
+   swvImage2D_InitFromPaletteValue (each palette colour), swvM3G_ReadPixel and swvImage2D_SetValue. For
+   ALPHA the colour is left as it was, and for LUMINANCE and RGB the alpha (those images have no alpha
+   plane). Evidence: 0x01025bc4 - 0x01025c88 (`sub r1, r1, #0x60` / `cmp r1, #4` / `addls pc, pc, r1,
+   lsl #2` / `pop {pc}` the table, `lsr r1, r0, #3` / `lsl r1, r1, #0xb` / `orr r1, r1, ip, lsl #5` /
+   `orr r1, r1, lr, lsr #3` / `strh r1, [r2]`, `strb r0, [r3]`). */
+void swvImage2D_ConvertPixel(const uint8 *pixel,int32 format,uint16 *colour,uint8 *alpha)
 
 {
-  byte bVar1;
-  ushort uVar2;
-  byte *pbVar3;
-  byte *pbVar4;
-  
-  pbVar4 = param_1 + 1;
-  switch(param_2) {
-  case 0x60:
+  switch (format) {
+  case SWV_IMAGE_ALPHA:
+    *alpha = pixel[0];
     break;
-  case 0x61:
-    bVar1 = *param_1 >> 3;
-    uVar2 = (ushort)bVar1 << 0xb | (ushort)(*param_1 >> 2) << 5 | (ushort)bVar1;
-    goto LAB_01025c84;
-  case 0x62:
-    bVar1 = *param_1 >> 3;
-    *param_3 = (ushort)bVar1 << 0xb | (ushort)(*param_1 >> 2) << 5 | (ushort)bVar1;
-    bVar1 = *pbVar4;
-    goto LAB_01025c64;
-  case 99:
-    uVar2 = (ushort)(*param_1 >> 3) << 0xb | (ushort)(*pbVar4 >> 2) << 5 | (ushort)(param_1[2] >> 3)
-    ;
-LAB_01025c84:
-    *param_3 = uVar2;
-    return;
-  case 100:
-    bVar1 = *param_1;
-    pbVar3 = param_1 + 2;
-    param_1 = param_1 + 3;
-    *param_3 = (ushort)(bVar1 >> 3) << 0xb | (ushort)(*pbVar4 >> 2) << 5 | (ushort)(*pbVar3 >> 3);
+  case SWV_IMAGE_LUMINANCE:
+    *colour = (uint16)(((pixel[0] >> 3) << 11) | ((pixel[0] >> 2) << 5) | (pixel[0] >> 3));
     break;
-  default:
-    return;
+  case SWV_IMAGE_LUMINANCE_ALPHA:
+    *colour = (uint16)(((pixel[0] >> 3) << 11) | ((pixel[0] >> 2) << 5) | (pixel[0] >> 3));
+    *alpha = pixel[1];
+    break;
+  case SWV_IMAGE_RGB:
+    *colour = (uint16)(((pixel[0] >> 3) << 11) | ((pixel[1] >> 2) << 5) | (pixel[2] >> 3));
+    break;
+  case SWV_IMAGE_RGBA:
+    *colour = (uint16)(((pixel[0] >> 3) << 11) | ((pixel[1] >> 2) << 5) | (pixel[2] >> 3));
+    *alpha = pixel[3];
+    break;
   }
-  bVar1 = *param_1;
-LAB_01025c64:
-  *param_4 = bVar1;
-  return;
 }
 
 /* ==== 0x01025C8C  (file offset 0x25C8C)  FUN_01025c8c ================================================ */
@@ -44627,15 +44614,14 @@ void swv_InitVtbl_Image2D(void **pVtbl)
 }
 
 /* ==== 0x01030C54  (file offset 0x30C54)  swvImage2D_InitFromPixels =================================== */
-/* GUESS: name. ISwerveObject slot 18 (+0x48) of Image2D (swv_InitVtbl_Image2D's pVtbl[0x12]; JSR-184
-   1.1, Image2D(format, width, height, image)): in an error frame, error -1301 (IllegalArgumentException;
-   swv_Throw, which does not return) unless 0x60 <= format <= 0x64 (ALPHA, LUMINANCE,
-   LUMINANCE_ALPHA, RGB, RGBA), width > 0 and height > 0; -1302 (NullPointerException) for NULL pixels;
-   then FUN_01007d70 builds the native object (po->pNative, +4, less 4) from the size bytes of pixels;
-   returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x01030c54 - 0x01030d08 (r10
-   / r9 the stack arguments size and pixels, `sub r0, r4, #0x60` / `cmp r0, #4` / `blhi`, `cmp r5, #0`
-   / `blle`, `cmp r6, #0` / `blle`, `cmp r9, #0` / `bleq`, `bl 0x01007d70` with the six, r7 the
-   result). */
+/* GUESS: name. ISwerveObject slot 18 (+0x48) of Image2D (swv_InitVtbl_Image2D's pVtbl[0x12]; JSR-184 1.1,
+   Image2D(format, width, height, image)): in an error frame, error -1301 (IllegalArgumentException;
+   swv_Throw, which does not return) unless 0x60 <= format <= 0x64 (ALPHA, LUMINANCE, LUMINANCE_ALPHA, RGB,
+   RGBA), width > 0 and height > 0; -1302 (NullPointerException) for NULL pixels; then
+   swvImage2D_InitFromPixelsValue builds the native object (po->pNative, +4, less 4) from the size bytes of
+   pixels; returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x01030c54 - 0x01030d08
+   (r10 / r9 the stack arguments size and pixels, `sub r0, r4, #0x60` / `cmp r0, #4` / `blhi`, `cmp r5, #0`
+   / `blle`, `cmp r6, #0` / `blle`, `cmp r9, #0` / `bleq`, `bl 0x01007d70` with the six, r7 the result). */
 int32 swvImage2D_InitFromPixels(ISwerveObject *po,int32 format,int32 width,int32 height,int32 size,
                                 const uint8 *pixels)
 
@@ -44659,7 +44645,8 @@ int32 swvImage2D_InitFromPixels(ISwerveObject *po,int32 format,int32 width,int32
     image = (uint8 *)po->pNative;
     if (image != NULL)
       image -= 4;
-    FUN_01007d70((int)image,(undefined4)format,(uint)width,(uint)height,size,(int)pixels);
+    swvImage2D_InitFromPixelsValue
+              ((int)image,(undefined4)format,(uint)width,(uint)height,size,(int)pixels);
     swv_TryPop();
   }
   else
@@ -44705,16 +44692,16 @@ int32 swvImage2D_InitEmpty(ISwerveObject *po,int32 format,int32 width,int32 heig
 }
 
 /* ==== 0x01030DBC  (file offset 0x30DBC)  swvImage2D_InitFromPalette ================================== */
-/* GUESS: name. ISwerveObject slot 19 (+0x4c) of Image2D (swv_InitVtbl_Image2D's pVtbl[0x13]; JSR-184
-   1.1, Image2D(format, width, height, image, palette)): in an error frame, error -1301
-   (IllegalArgumentException; swv_Throw, which does not return) unless 0x60 <= format <= 0x64, width
-   > 0 and height > 0; -1302 (NullPointerException) for NULL indices or a NULL palette; then
-   FUN_01007e30 builds the native object (po->pNative, +4, less 4) from the indexSize bytes of indices
-   and the paletteSize bytes of palette; returns 0, or on an error its result code (swv_ErrorToResult).
-   Evidence: 0x01030dbc - 0x01030e8c (r0 - r3 pushed, the stack arguments at sp + 0xd0 .. 0xdc: indexSize,
-   indices r7, paletteSize r10, palette r8; the format, width and height `blhi` / `blle` checks, `cmp r7,
-   #0` / `bleq`, `cmp r8, #0` / `bleq`, `stmia sp, {r0, r7, r10}` / `str r8, [sp, #0xc]` / `bl
-   0x01007e30`, r9 the result). */
+/* GUESS: name. ISwerveObject slot 19 (+0x4c) of Image2D (swv_InitVtbl_Image2D's pVtbl[0x13]; JSR-184 1.1,
+   Image2D(format, width, height, image, palette)): in an error frame, error -1301
+   (IllegalArgumentException; swv_Throw, which does not return) unless 0x60 <= format <= 0x64, width > 0
+   and height > 0; -1302 (NullPointerException) for NULL indices or a NULL palette; then
+   swvImage2D_InitFromPaletteValue builds the native object (po->pNative, +4, less 4) from the indexSize
+   bytes of indices and the paletteSize bytes of palette; returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x01030dbc - 0x01030e8c (r0 - r3 pushed, the stack arguments at sp + 0xd0
+   .. 0xdc: indexSize, indices r7, paletteSize r10, palette r8; the format, width and height `blhi` /
+   `blle` checks, `cmp r7, #0` / `bleq`, `cmp r8, #0` / `bleq`, `stmia sp, {r0, r7, r10}` / `str r8, [sp,
+   #0xc]` / `bl 0x01007e30`, r9 the result). */
 int32 swvImage2D_InitFromPalette(ISwerveObject *po,int32 format,int32 width,int32 height,int32 indexSize,
                                  const uint8 *indices,int32 paletteSize,const uint8 *palette)
 
@@ -44740,8 +44727,8 @@ int32 swvImage2D_InitFromPalette(ISwerveObject *po,int32 format,int32 width,int3
     image = (uint8 *)po->pNative;
     if (image != NULL)
       image -= 4;
-    FUN_01007e30((int)image,(undefined4)format,(uint)width,(uint)height,indexSize,(undefined4)indices,
-                 paletteSize,(int)palette);
+    swvImage2D_InitFromPaletteValue((int)image,(undefined4)format,(uint)width,(uint)height,indexSize,
+                                    (undefined4)indices,paletteSize,(int)palette);
     swv_TryPop();
   }
   else

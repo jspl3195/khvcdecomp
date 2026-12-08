@@ -459,8 +459,8 @@ int FUN_01007aec(int param_1);
 int FUN_01007b94(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 int FUN_01007c50(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 int FUN_01007d04(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-void FUN_01007d70(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5,int param_6);
-void FUN_01007e30(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5, undefined4 param_6,int param_7,int param_8);
+void swvImage2D_InitFromPixelsValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5,int param_6);   /* 0x01007D70 GUESS: name, see swv21brew.c */
+void swvImage2D_InitFromPaletteValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5, undefined4 param_6,int param_7,int param_8);   /* 0x01007E30 GUESS: name, see swv21brew.c */
 void swvImage2D_InitEmptyValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5);   /* 0x01007F40 GUESS: name, see swv21brew.c */
 undefined4 FUN_01007f8c(int param_1,int param_2,int param_3,int param_4,int param_5);
 undefined4 FUN_0100800c(int param_1,undefined4 param_2,undefined4 param_3);
@@ -741,7 +741,7 @@ int FUN_010197c4(undefined4 param_1,int param_2);
 int FUN_0101981c(undefined4 param_1,int param_2);
 int FUN_01019888(undefined4 param_1,int param_2);
 undefined4 FUN_010198c8(int param_1);
-void FUN_01019920(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+void swvM3G_ReadPixel(uint8 *stream,int32 format,uint16 *colour,uint8 *alpha);   /* 0x01019920 GUESS: name, see swv21brew.c */
 void FUN_010199ac(undefined4 param_1,int param_2,int param_3,undefined4 param_4);
 uint FUN_01019a0c(int param_1);
 uint FUN_01019a98(undefined4 param_1);
@@ -933,7 +933,7 @@ void swvVertexArray_TransformVertex(const uint8 *array,int32 index,const int32 *
 void FUN_010258d0(int param_1,int param_2,int param_3,undefined4 param_4,int param_5,int param_6);
 void FUN_01025a50(int param_1,int param_2,int param_3,int param_4,int param_5);
 void FUN_01025b30(int param_1,uint param_2,undefined4 *param_3);
-void FUN_01025bc4(byte *param_1,undefined4 param_2,ushort *param_3,byte *param_4);
+void swvImage2D_ConvertPixel(const uint8 *pixel,int32 format,uint16 *colour,uint8 *alpha);   /* 0x01025BC4 GUESS: name, see swv21brew.c */
 void FUN_01025c8c(int *param_1,uint *param_2);
 void FUN_01025d30(undefined4 *param_1,uint *param_2);
 void FUN_01025d38(undefined4 *param_1,uint param_2,uint param_3,uint param_4);
