@@ -461,7 +461,7 @@ int FUN_01007c50(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
 int FUN_01007d04(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void FUN_01007d70(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5,int param_6);
 void FUN_01007e30(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5, undefined4 param_6,int param_7,int param_8);
-void FUN_01007f40(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5);
+void swvImage2D_InitEmptyValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5);   /* 0x01007F40 GUESS: name, see swv21brew.c */
 undefined4 FUN_01007f8c(int param_1,int param_2,int param_3,int param_4,int param_5);
 undefined4 FUN_0100800c(int param_1,undefined4 param_2,undefined4 param_3);
 void thunk_swvTexture2D_SetImage(uint8 *texture,uint8 *image);   /* 0x01008064 */
@@ -1227,10 +1227,10 @@ void swvImage2D_GetPalette(ISwerveObject *po,uint16 **pPalette);   /* 0x01030B10
 void swvImage2D_GetPixels(ISwerveObject *po,void **pPixels);   /* 0x01030B38 GUESS: name, see swv21brew.c */
 void swvImage2D_GetWidth(ISwerveObject *po,int32 *pWidth);   /* 0x01030B58 JSR-184 1.1, see swv21brew.c */
 int32 swvImage2D_InitFromPixels(ISwerveObject *po,int32 format,int32 width,int32 height,int32 size, const uint8 *pixels);   /* 0x01030C54 GUESS: name, see swv21brew.c */
-undefined4 FUN_01030d14(int param_1,int param_2,int param_3,int param_4);
+int32 swvImage2D_InitEmpty(ISwerveObject *po,int32 format,int32 width,int32 height);   /* 0x01030D14 JSR-184 1.1, see swv21brew.c */
 int32 swvImage2D_InitFromPalette(ISwerveObject *po,int32 format,int32 width,int32 height,int32 indexSize, const uint8 *indices,int32 paletteSize,const uint8 *palette);   /* 0x01030DBC GUESS: name, see swv21brew.c */
-undefined4 FUN_01030e98(int param_1,int param_2,int param_3,int param_4,int param_5);
-void FUN_01030f48(int param_1,undefined1 *param_2);
+int32 swvImage2D_InitEmptyEx(ISwerveObject *po,int32 format,int32 width,int32 height,int32 immutable);   /* 0x01030E98 GUESS: name, see swv21brew.c */
+void swvImage2D_IsMutable(ISwerveObject *po,uint8 *pMutable);   /* 0x01030F48 JSR-184 1.1, see swv21brew.c */
 int32 swvImage2D_Set(ISwerveObject *po,int32 x,int32 y,int32 width,int32 height,int32 size, const uint8 *pixels);   /* 0x01030F60 JSR-184 1.1, see swv21brew.c */
 void thunk_swv_InitVtbl_Object3D(void **pVtbl);   /* 0x01031030 */
 void FUN_01031034(int param_1,int param_2);
@@ -2061,15 +2061,15 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_FUNCTION_010303f0_OFFSET 0x0000001C   /* was DAT_010303ec (word at 0x010303EC); PC-relative offset: + 0x10303d4 (the pc) = 0x010303F0 (swvGroup_PickCamera) */
 #define ADDRESS_OF_swvImage2D_InitFromPixels_OFFSET 0x000000B8   /* was DAT_01030c24 (word at 0x01030C24); PC-relative offset: + 0x1030b9c (the pc) = 0x01030C54 */
 #define ADDRESS_OF_swvImage2D_InitFromPalette_OFFSET 0x00000214   /* was DAT_01030c28 (word at 0x01030C28); PC-relative offset: + 0x1030ba8 (the pc) = 0x01030DBC */
-#define ADDRESS_OF_FUNCTION_01030d14_OFFSET 0x00000160   /* was DAT_01030c2c (word at 0x01030C2C); PC-relative offset: + 0x1030bb4 (the pc) = 0x01030D14 */
-#define ADDRESS_OF_FUNCTION_01030e98_OFFSET 0x000002D8   /* was DAT_01030c30 (word at 0x01030C30); PC-relative offset: + 0x1030bc0 (the pc) = 0x01030E98 */
+#define ADDRESS_OF_swvImage2D_InitEmpty_OFFSET 0x00000160   /* was DAT_01030c2c (word at 0x01030C2C); PC-relative offset: + 0x1030bb4 (the pc) = 0x01030D14 */
+#define ADDRESS_OF_swvImage2D_InitEmptyEx_OFFSET 0x000002D8   /* was DAT_01030c30 (word at 0x01030C30); PC-relative offset: + 0x1030bc0 (the pc) = 0x01030E98 */
 #define ADDRESS_OF_swvImage2D_GetFormat_OFFSET 0xFFFFFF00   /* was DAT_01030c34 (word at 0x01030C34); PC-relative offset: + 0x1030bcc (the pc) = 0x01030ACC */
 #define ADDRESS_OF_swvImage2D_GetWidth_OFFSET 0xFFFFFF80   /* was DAT_01030c38 (word at 0x01030C38); PC-relative offset: + 0x1030bd8 (the pc) = 0x01030B58 */
 #define ADDRESS_OF_swvImage2D_GetHeight_OFFSET 0xFFFFFF00   /* was DAT_01030c3c (word at 0x01030C3C); PC-relative offset: + 0x1030be4 (the pc) = 0x01030AE4 */
 #define ADDRESS_OF_swvImage2D_GetPixels_OFFSET 0xFFFFFF48   /* was DAT_01030c40 (word at 0x01030C40); PC-relative offset: + 0x1030bf0 (the pc) = 0x01030B38 */
 #define ADDRESS_OF_swvImage2D_GetPalette_OFFSET 0xFFFFFF14   /* was DAT_01030c44 (word at 0x01030C44); PC-relative offset: + 0x1030bfc (the pc) = 0x01030B10 */
 #define ADDRESS_OF_swvImage2D_GetAlphaPlane_OFFSET 0xFFFFFEA4   /* was DAT_01030c48 (word at 0x01030C48); PC-relative offset: + 0x1030c08 (the pc) = 0x01030AAC */
-#define ADDRESS_OF_FUNCTION_01030f48_OFFSET 0x00000334   /* was DAT_01030c4c (word at 0x01030C4C); PC-relative offset: + 0x1030c14 (the pc) = 0x01030F48 */
+#define ADDRESS_OF_swvImage2D_IsMutable_OFFSET 0x00000334   /* was DAT_01030c4c (word at 0x01030C4C); PC-relative offset: + 0x1030c14 (the pc) = 0x01030F48 */
 #define ADDRESS_OF_swvImage2D_Set_OFFSET 0x00000340   /* was DAT_01030c50 (word at 0x01030C50); PC-relative offset: + 0x1030c20 (the pc) = 0x01030F60 */
 #define STRING_1_DOT_1_DOT_4_OFFSET 0x0000EFA8   /* was DAT_010311b4 (word at 0x010311B4); PC-relative offset: + 0x10310a4 (the pc) = 0x0104004C */
 #define ADDRESS_OF_FUNCTION_0103d3b8_OFFSET 0x0000C2D4   /* was DAT_010311b8 (word at 0x010311B8); PC-relative offset: + 0x10310e4 (the pc) = 0x0103D3B8 */

@@ -541,7 +541,8 @@ typedef struct SwvKeyframeSequence {
  *   +0x3c             the alpha plane's offset in the data, -1 when there is none
  *   +0x40             the JSR-184 format (SwerveImageFormat: ALPHA 0x60, LUMINANCE 0x61, LUMINANCE_ALPHA
  *                     0x62, RGB 0x63, RGBA 0x64; swvImage2D_BytesPerPixel gives the bytes a pixel)
- *   +0x44             mutable (FUN_0102035c, Graphics3D.bindTarget of an Image2D, wants it)
+ *   +0x44             mutable (swvImage2D_InitEmptyValue sets it; swvImage2D_IsMutable; FUN_0102035c,
+ *                     Graphics3D.bindTarget of an Image2D, wants it)
  * The plain Image2D ends there (0x48 bytes: FUN_01006f8c allocates that and copies it with FUN_01006438).
  * From +0x48 the fields depend on the kind of image (GUESS: subclasses):
  *   +0x48             FUN_0100800c's image: a colour buffer (width * height words; GUESS: a work copy),

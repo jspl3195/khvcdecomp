@@ -7286,7 +7286,14 @@ void FUN_01007e30(int param_1,undefined4 param_2,uint param_3,uint param_4,int p
   return;
 }
 
-/* ==== 0x01007F40  (file offset 0x07F40)  FUN_01007f40 ================================================ */
+/* ==== 0x01007F40  (file offset 0x07F40)  swvImage2D_InitEmptyValue =================================== */
+/* GUESS: name (not yet rewritten). Makes the Image2D param_1 an empty image: the size param_3 x param_4
+   (-4 from swv_Throw when either is 0x8000 or more), the format param_2 (+0x40), mutable (+0x44) 1 -
+   param_5, no palette (+0x2c -1, +0x30 0), an alpha plane (+0x3c) for ALPHA, LUMINANCE_ALPHA and RGBA,
+   the data (+0x1c, FUN_01023184) the pixels and that plane; a mutable image (and an ALPHA one) is
+   filled with 0xff, opaque white (JSR-184 1.1, Image2D(format, width, height): "All pixels in the image
+   are initialized to opaque white"). Called by swvImage2D_InitEmpty, swvImage2D_InitEmptyEx and
+   FUN_0100800c. */
 /* WARNING: Removing unreachable block (ram,0x0100358c) */
 /* WARNING: Removing unreachable block (ram,0x01003590) */
 /* WARNING: Removing unreachable block (ram,0x0100354c) */
@@ -7295,7 +7302,7 @@ void FUN_01007e30(int param_1,undefined4 param_2,uint param_3,uint param_4,int p
 /* WARNING: Removing unreachable block (ram,0x01003578) */
 /* WARNING: Removing unreachable block (ram,0x010035c0) */
 
-void FUN_01007f40(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5)
+void swvImage2D_InitEmptyValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5)
 
 {
   int iVar1;
@@ -7364,8 +7371,8 @@ undefined4 FUN_01007f8c(int param_1,int param_2,int param_3,int param_4,int para
 
 /* ==== 0x0100800C  (file offset 0x0800C)  FUN_0100800c ================================================ */
 /* GUESS (not yet rewritten): makes the Image2D param_1 a blank RGB (99) image of the size param_2 x
-   param_3 (FUN_01007f40), its colour buffer (+0x48, swvImage2D_Width * swvImage2D_Height words)
-   filled with 0xff bytes. */
+   param_3 (swvImage2D_InitEmptyValue), its colour buffer (+0x48, swvImage2D_Width * swvImage2D_Height
+   words) filled with 0xff bytes. */
 undefined4 FUN_0100800c(int param_1,undefined4 param_2,undefined4 param_3)
 
 {
@@ -7373,7 +7380,7 @@ undefined4 FUN_0100800c(int param_1,undefined4 param_2,undefined4 param_3)
   int iVar2;
   undefined4 uVar3;
   
-  FUN_01007f40(param_1,99,param_2,param_3,0);
+  swvImage2D_InitEmptyValue(param_1,99,param_2,param_3,0);
   iVar1 = swvImage2D_Width((uint8 *)param_1);
   iVar2 = swvImage2D_Height((uint8 *)param_1);
   FUN_01023184(param_1 + 0x48,iVar2 * iVar1);
@@ -44605,21 +44612,22 @@ void swv_InitVtbl_Image2D(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the Image2D BREW vtable
                        (0x78 bytes = 30 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 10 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slots 22 - 27: swvImage2D_GetFormat,
+                       swvObj_QueryInterface's table. Slots 20 - 28: swvImage2D_InitEmpty,
+                       swvImage2D_InitEmptyEx, swvImage2D_GetFormat,
                        swvImage2D_GetWidth, swvImage2D_GetHeight, swvImage2D_GetPixels,
-                       swvImage2D_GetPalette, swvImage2D_GetAlphaPlane. */
+                       swvImage2D_GetPalette, swvImage2D_GetAlphaPlane, swvImage2D_IsMutable. */
   swv_InitVtbl_Object3D();
   pVtbl[0x12] = (void *)(ADDRESS_OF_swvImage2D_InitFromPixels_OFFSET + 0x1030b9c);
   pVtbl[0x13] = (void *)(ADDRESS_OF_swvImage2D_InitFromPalette_OFFSET + 0x1030ba8);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_FUNCTION_01030d14_OFFSET + 0x1030bb4);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_FUNCTION_01030e98_OFFSET + 0x1030bc0);
+  pVtbl[0x14] = (void *)(ADDRESS_OF_swvImage2D_InitEmpty_OFFSET + 0x1030bb4);
+  pVtbl[0x15] = (void *)(ADDRESS_OF_swvImage2D_InitEmptyEx_OFFSET + 0x1030bc0);
   pVtbl[0x16] = (void *)(ADDRESS_OF_swvImage2D_GetFormat_OFFSET + 0x1030bcc);
   pVtbl[0x17] = (void *)(ADDRESS_OF_swvImage2D_GetWidth_OFFSET + 0x1030bd8);
   pVtbl[0x18] = (void *)(ADDRESS_OF_swvImage2D_GetHeight_OFFSET + 0x1030be4);
   pVtbl[0x19] = (void *)(ADDRESS_OF_swvImage2D_GetPixels_OFFSET + 0x1030bf0);
   pVtbl[0x1a] = (void *)(ADDRESS_OF_swvImage2D_GetPalette_OFFSET + 0x1030bfc);
   pVtbl[0x1b] = (void *)(ADDRESS_OF_swvImage2D_GetAlphaPlane_OFFSET + 0x1030c08);
-  pVtbl[0x1c] = (void *)(ADDRESS_OF_FUNCTION_01030f48_OFFSET + 0x1030c14);
+  pVtbl[0x1c] = (void *)(ADDRESS_OF_swvImage2D_IsMutable_OFFSET + 0x1030c14);
   pVtbl[0x1d] = (void *)(ADDRESS_OF_swvImage2D_Set_OFFSET + 0x1030c20);
   return;
 }
@@ -44665,40 +44673,41 @@ int32 swvImage2D_InitFromPixels(ISwerveObject *po,int32 format,int32 width,int32
   return result;
 }
 
-/* ==== 0x01030D14  (file offset 0x30D14)  FUN_01030d14 ================================================ */
-undefined4 FUN_01030d14(int param_1,int param_2,int param_3,int param_4)
+/* ==== 0x01030D14  (file offset 0x30D14)  swvImage2D_InitEmpty ======================================== */
+/* JSR-184 1.1, Image2D(format, width, height): ISwerveObject slot 20 (+0x50) of Image2D
+   (swv_InitVtbl_Image2D's pVtbl[0x14]): in an error frame, error -1301 (IllegalArgumentException;
+   swv_Throw, which does not return) unless 0x60 <= format <= 0x64 (ALPHA, LUMINANCE, LUMINANCE_ALPHA,
+   RGB, RGBA), width > 0 and height > 0 (as the spec); then swvImage2D_InitEmptyValue on the native
+   object (po->pNative, +4, less 4) with 0, a mutable image filled with opaque white; returns 0, or on
+   an error its result code (swv_ErrorToResult). Evidence: 0x01030d14 - 0x01030db4 (`sub r0, r4, #0x60`
+   / `cmp r0, #4` / `blhi`, `cmp r5, #0` / `blle`, `cmp r6, #0` / `blle`, `mov r3, #0` / `str r3, [sp]`
+   the fifth argument, `bl 0x01007f40`). */
+int32 swvImage2D_InitEmpty(ISwerveObject *po,int32 format,int32 width,int32 height)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_a4 [136];
-  
-  uVar3 = 0;
-  iVar2 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a4));   /* Ghidra had dropped it */
-  if (iVar2 == 0) {
-    swv_TryArm(auStack_a4);
-    uVar1 = INTEGER_MINUS_1301;
-    if (4 < param_2 - 0x60U) {
+  int32 result = 0;
+  int32 error;
+  uint8 frame[136];
+  uint8 *image;
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    if ((uint32)format - 0x60 > 4)
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    if (param_3 < 1) {
-      swv_Throw(uVar1);
-    }
-    if (param_4 < 1) {
-      swv_Throw(uVar1);
-    }
-    iVar2 = *(int *)(param_1 + 4);
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    FUN_01007f40(iVar2,param_2,param_3,param_4,0);
+    if (width < 1)
+      swv_Throw(INTEGER_MINUS_1301);
+    if (height < 1)
+      swv_Throw(INTEGER_MINUS_1301);
+    image = (uint8 *)po->pNative;
+    if (image != NULL)
+      image -= 4;
+    swvImage2D_InitEmptyValue((int)image,(undefined4)format,(uint)width,(uint)height,0);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar2);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x01030DBC  (file offset 0x30DBC)  swvImage2D_InitFromPalette ================================== */
@@ -44746,54 +44755,58 @@ int32 swvImage2D_InitFromPalette(ISwerveObject *po,int32 format,int32 width,int3
   return result;
 }
 
-/* ==== 0x01030E98  (file offset 0x30E98)  FUN_01030e98 ================================================ */
-undefined4 FUN_01030e98(int param_1,int param_2,int param_3,int param_4,int param_5)
+/* ==== 0x01030E98  (file offset 0x30E98)  swvImage2D_InitEmptyEx ====================================== */
+/* GUESS: name. A Swerve form of JSR-184 1.1, Image2D(format, width, height) with a flag: ISwerveObject
+   slot 21 (+0x54) of Image2D (swv_InitVtbl_Image2D's pVtbl[0x15]): in an error frame, error -1301
+   (IllegalArgumentException; swv_Throw, which does not return) unless 0x60 <= format <= 0x64 (ALPHA,
+   LUMINANCE, LUMINANCE_ALPHA, RGB, RGBA), width > 0 and height > 0 (as the spec); then
+   swvImage2D_InitEmptyValue on the native object (po->pNative, +4, less 4) with immutable != 0 (0:
+   mutable and white, as swvImage2D_InitEmpty; otherwise immutable, its pixels left as allocated: GUESS
+   for the Image2D(format, image) form, the caller filling them through swvImage2D_GetPixels); returns
+   0, or on an error its result code (swv_ErrorToResult). Evidence: 0x01030e98 - 0x01030f40 (the fifth
+   argument from the stack, `ldr r9, [sp, #0xb0]`; the checks as swvImage2D_InitEmpty; `movs r3, r9` /
+   `movne r3, #1` / `str r3, [sp]`, `bl 0x01007f40`). */
+int32 swvImage2D_InitEmptyEx(ISwerveObject *po,int32 format,int32 width,int32 height,int32 immutable)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_a8 [136];
-  
-  uVar3 = 0;
-  iVar2 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a8));   /* Ghidra had dropped it */
-  if (iVar2 == 0) {
-    swv_TryArm(auStack_a8);
-    uVar1 = INTEGER_MINUS_1301;
-    if (4 < param_2 - 0x60U) {
+  int32 result = 0;
+  int32 error;
+  uint8 frame[136];
+  uint8 *image;
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    if ((uint32)format - 0x60 > 4)
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    if (param_3 < 1) {
-      swv_Throw(uVar1);
-    }
-    if (param_4 < 1) {
-      swv_Throw(uVar1);
-    }
-    iVar2 = *(int *)(param_1 + 4);
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    FUN_01007f40(iVar2,param_2,param_3,param_4,param_5 != 0);
+    if (width < 1)
+      swv_Throw(INTEGER_MINUS_1301);
+    if (height < 1)
+      swv_Throw(INTEGER_MINUS_1301);
+    image = (uint8 *)po->pNative;
+    if (image != NULL)
+      image -= 4;
+    swvImage2D_InitEmptyValue((int)image,(undefined4)format,(uint)width,(uint)height,immutable != 0);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar2);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x01030F48  (file offset 0x30F48)  FUN_01030f48 ================================================ */
-void FUN_01030f48(int param_1,undefined1 *param_2)
+/* ==== 0x01030F48  (file offset 0x30F48)  swvImage2D_IsMutable ======================================== */
+/* JSR-184 1.1, Image2D.isMutable: ISwerveObject slot 28 (+0x70) of Image2D (swv_InitVtbl_Image2D's
+   pVtbl[0x1c]): *pMutable = the native image (po->pNative, +4, less 4)'s mutable word (+0x44), its low
+   byte. Evidence: 0x01030f48 - 0x01030f5c (`ldr r0, [r0, #4]` / `subne r0, r0, #4`, `ldr r0, [r0,
+   #0x44]` / `strb r0, [r1]`). */
+void swvImage2D_IsMutable(ISwerveObject *po,uint8 *pMutable)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = (char)*(undefined4 *)(iVar1 + 0x44);
-  return;
+  const uint8 *image = (const uint8 *)po->pNative;
+
+  if (image != NULL)
+    image -= 4;
+  *pMutable = (uint8)*(const int32 *)(image + 0x44);
 }
 
 /* ==== 0x01030F60  (file offset 0x30F60)  swvImage2D_Set ============================================== */
