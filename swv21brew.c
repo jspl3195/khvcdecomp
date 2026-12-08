@@ -6151,13 +6151,13 @@ int FUN_01006a10(int param_1,int param_2)
       iVar2 = iVar2 + -4;
     }
     *(int *)(iVar4 + 0x30) = iVar2;
-    FUN_010279d0(param_1 + iVar1 * 0xc + 0x58,param_2 + iVar1 * 0xc + 0x58);
+    swv_Vec3Copy(param_1 + iVar1 * 0xc + 0x58,param_2 + iVar1 * 0xc + 0x58);
     iVar1 = iVar1 + 1;
     *(undefined4 *)(iVar4 + 0x70) = *(undefined4 *)(iVar5 + 0x70);
   } while (iVar1 < 2);
-  FUN_010279d0(param_1 + 0x38,param_2 + 0x38);
+  swv_Vec3Copy(param_1 + 0x38,param_2 + 0x38);
   *(undefined4 *)(param_1 + 0x44) = *(undefined4 *)(param_2 + 0x44);
-  FUN_010279d0(param_1 + 0x48,param_2 + 0x48);
+  swv_Vec3Copy(param_1 + 0x48,param_2 + 0x48);
   *(undefined4 *)(param_1 + 0x54) = *(undefined4 *)(param_2 + 0x54);
   return param_1;
 }
@@ -6174,9 +6174,9 @@ int FUN_01006b38(int param_1,int param_2)
     if ((*(byte *)(param_1 + 0x1c) & 2) != 0) {
       FUN_01003604(param_1);
     }
-    FUN_010279d0(*(undefined4 *)(param_1 + 0x20),*(undefined4 *)(param_2 + 0x20));
-    FUN_010279d0(*(int *)(param_1 + 0x20) + 0xc,*(int *)(param_2 + 0x20) + 0xc);
-    FUN_01027a30(*(int *)(param_1 + 0x20) + 0x18,*(int *)(param_2 + 0x20) + 0x18);
+    swv_Vec3Copy(*(undefined4 *)(param_1 + 0x20),*(undefined4 *)(param_2 + 0x20));
+    swv_Vec3Copy(*(int *)(param_1 + 0x20) + 0xc,*(int *)(param_2 + 0x20) + 0xc);
+    swv_Vec4Copy(*(int *)(param_1 + 0x20) + 0x18,*(int *)(param_2 + 0x20) + 0x18);
     FUN_01027acc(*(int *)(param_1 + 0x20) + 0x2c,*(int *)(param_2 + 0x20) + 0x2c);
     if (((*(byte *)(param_1 + 0x1c) & 4) == 0) &&
        (p = *(void **)(*(int *)(param_1 + 0x20) + 0x28), p != (void *)0x0)) {
@@ -8716,7 +8716,7 @@ void FUN_010090fc(int param_1,uint8 *src,uint8 *dst,int32 count)
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x010025E8 +0x8;
    written from its disassembly (0x010092a4 - 0x01009328). Moves `count` elements of 24 bytes from src
    to dst (GUESS: an array traits method): when the two ranges do not overlap with one memory copy
-   (thunk_swv_memcpy, a tail jump), otherwise through FUN_01027ae4 (dst, src) per element, back to
+   (thunk_swv_memcpy, a tail jump), otherwise through swv_Vec3PairCopy (dst, src) per element, back to
    front when dst is above src. param_1 (the object) is not read. */
 void FUN_010092a4(int param_1,uint8 *src,uint8 *dst,int32 count)
 
@@ -8732,12 +8732,12 @@ void FUN_010092a4(int param_1,uint8 *src,uint8 *dst,int32 count)
     while (srcEnd != src) {
       srcEnd = srcEnd - 24;
       dstEnd = dstEnd - 24;
-      FUN_01027ae4(dstEnd,srcEnd);
+      swv_Vec3PairCopy(dstEnd,srcEnd);
     }
   }
   else if (src != dst) {
     while (src != srcEnd) {
-      FUN_01027ae4(dst,src);
+      swv_Vec3PairCopy(dst,src);
       dst = dst + 24;
       src = src + 24;
     }
@@ -10055,7 +10055,7 @@ void FUN_0100a02c(int param_1,int param_2)
     local_15c = 0;
     FUN_01028030(&local_178,&local_168);
   }
-  FUN_01027a30(&local_34,puVar8);
+  swv_Vec4Copy(&local_34,puVar8);
   FUN_01015128(&local_34);
   FUN_01022140(param_1,&local_34);
   return;
@@ -14892,7 +14892,7 @@ undefined4 swvSkinnedMesh_SkinnedBuffer(int param_1)
       local_bc = uVar4;
       local_b8 = uVar7;
       FUN_0102c8bc(auStack_c8,auStack_6c,&local_bc);
-      FUN_010279d0(iVar13,auStack_c8);
+      swv_Vec3Copy(iVar13,auStack_c8);
       iVar6 = 0;
       uVar5 = uVar11;
       do {
@@ -14926,7 +14926,7 @@ undefined4 swvSkinnedMesh_SkinnedBuffer(int param_1)
     local_bc = 0;
     local_b8 = 0;
     local_b4 = 0;
-    FUN_010279d0(*(int *)(param_1 + 0x100) + 0x38,&local_bc);
+    swv_Vec3Copy(*(int *)(param_1 + 0x100) + 0x38,&local_bc);
     *(undefined4 *)(param_1 + 0xf8) = 0;
   }
   return *(undefined4 *)(param_1 + 0x100);
@@ -19639,7 +19639,7 @@ void FUN_01015ce8(undefined4 param_1,int param_2,int *param_3)
                 local_12c = swv_fflt(swvVertexArray_GetComponent((uint8 *)local_6c,uVar9,2));
                 local_134 = uVar8;
                 local_130 = uVar12;
-                FUN_010279d0(auStack_128 + uVar4 * 0xc,&local_134);
+                swv_Vec3Copy(auStack_128 + uVar4 * 0xc,&local_134);
                 FUN_0102727c(auStack_128 + uVar4 * 0xc,local_34);
               }
               local_12c = (uint)*(ushort *)(*(int *)(local_e4 + 4) + local_104[4] * 2);
@@ -19649,7 +19649,7 @@ void FUN_01015ce8(undefined4 param_1,int param_2,int *param_3)
                 local_104[2] = local_f0 + local_130;
                 if (local_ec == 0) {
 LAB_0101610c:
-                  FUN_010279d0(auStack_128 + uVar4 * 0xc,local_60);
+                  swv_Vec3Copy(auStack_128 + uVar4 * 0xc,local_60);
                   uVar4 = local_104[2];
                   /* Ghidra had dropped swv_fflt's argument, the component just read */
                   uVar8 = swv_fflt(swvVertexArray_GetComponent((uint8 *)local_6c,local_104[2],0));
@@ -19657,7 +19657,7 @@ LAB_0101610c:
                   local_134 = swv_fflt(swvVertexArray_GetComponent((uint8 *)local_6c,uVar4,2));
                   local_13c = uVar8;
                   local_138 = uVar5;
-                  FUN_010279d0(local_60,&local_13c);
+                  swv_Vec3Copy(local_60,&local_13c);
                   FUN_0102727c(local_60,local_34);
                   puStack_1e8 = &local_13c;
                   puStack_1ec = &local_138;
@@ -19713,9 +19713,9 @@ LAB_0101610c:
                           puVar6 = auStack_1a4 + iVar2 * 0xc;
                           local_1bc = uVar8;
                           local_1b8 = uVar5;
-                          FUN_010279d0(puVar6,&local_1bc);
+                          swv_Vec3Copy(puVar6,&local_1bc);
                           FUN_01024eac(&local_1bc,auStack_180,puVar6,local_1b0 + iVar2);
-                          FUN_010279d0(puVar6,&local_1bc);
+                          swv_Vec3Copy(puVar6,&local_1bc);
                           iVar2 = iVar2 + 1;
                         } while (iVar2 < 3);
                         FUN_0102c760(auStack_1c8,auStack_1a4,auStack_18c);
@@ -19749,7 +19749,7 @@ LAB_0101610c:
                       FUN_0102c760(auStack_154,auStack_128,local_60);
                       FUN_0102c760(auStack_160,local_54,local_60);
                       FUN_0102c6b4(auStack_16c,auStack_154,auStack_160);
-                      FUN_010279d0(&local_148,auStack_16c);
+                      swv_Vec3Copy(&local_148,auStack_16c);
                     }
                     else {
                       FUN_01000388(auStack_16c,local_48,0xc,ADDRESS_OF_FUNCTION_01027c84_OFFSET_4 + 0x101648c);
@@ -19762,7 +19762,7 @@ LAB_0101610c:
                         local_170 = swv_fflt(swvVertexArray_GetComponent((uint8 *)iVar2,uVar4,2));
                         local_178 = uVar8;
                         local_174 = uVar5;
-                        FUN_010279d0(auStack_16c + iVar10 * 0xc,&local_178);
+                        swv_Vec3Copy(auStack_16c + iVar10 * 0xc,&local_178);
                         FUN_010263e8(auStack_16c + iVar10 * 0xc);
                         iVar10 = iVar10 + 1;
                       } while (iVar10 < 3);
@@ -19772,11 +19772,11 @@ LAB_0101610c:
                       FUN_0102c760(auStack_19c,local_4c,local_5c);
                       FUN_0102c820(local_1b0 + 2,auStack_19c,local_13c);
                       FUN_0102cc18(&local_1b4,auStack_190,local_1b0 + 2);
-                      FUN_010279d0(&local_148,&local_1b4);
+                      swv_Vec3Copy(&local_148,&local_1b4);
                       FUN_010003cc(local_5c,local_50,0xfffffff4,ADDRESS_OF_FUNCTION_01029bf4_OFFSET_2 + 0x1016598);
                     }
                     FUN_010263e8(&local_148);
-                    FUN_010279d0(*(int *)(param_2 + 0x34) + 0x28,&local_148);
+                    swv_Vec3Copy(*(int *)(param_2 + 0x34) + 0x28,&local_148);
                   }
                 }
                 else {
@@ -19943,7 +19943,7 @@ LAB_01016740:
         local_78[2] = 0;
         local_78[3] = 0;
         FUN_010252f4(auStack_80,auStack_68,local_78 + 1,0x3f800000);
-        FUN_010279d0(local_78 + 1,auStack_80);
+        swv_Vec3Copy(local_78 + 1,auStack_80);
         iVar3 = *(int *)(param_2 + 0xc);
         uVar11 = *(undefined4 *)(iVar3 + 0x20);
         uVar6 = swv_frsb(uVar11,local_78[3]);
@@ -19979,10 +19979,10 @@ LAB_01016740:
         uStack_9c = 0;
         FUN_0102c8bc(local_b0,auStack_68,&local_a4);
         FUN_0102c760(local_bc,local_b0,local_78 + 1);
-        FUN_010279d0(&local_a4,local_bc);
+        swv_Vec3Copy(&local_a4,local_bc);
         FUN_0102c8bc(local_b0,auStack_68,&local_98);
         FUN_0102c760(local_bc,local_b0,local_78 + 1);
-        FUN_010279d0(&local_98,local_bc);
+        swv_Vec3Copy(&local_98,local_bc);
         uVar11 = FUN_010146c8(&local_a4);
         local_a8 = swv_fmul(uVar11,0x3f000000);
         uVar11 = FUN_010146c8(&local_98);
@@ -19996,9 +19996,9 @@ LAB_01016740:
         local_cc = local_a8;
         FUN_0102cc18(&local_c0,local_78 + 1,&local_cc);
         FUN_010252f4(&local_cc,iVar3,local_bc + 2,0x3f800000);
-        FUN_010279d0(local_bc + 2,&local_cc);
+        swv_Vec3Copy(local_bc + 2,&local_cc);
         FUN_010252f4(&local_cc,iVar3,&local_c0,0x3f800000);
-        FUN_010279d0(&local_c0,&local_cc);
+        swv_Vec3Copy(&local_c0,&local_cc);
         local_88 = local_c0;
         local_8c = local_bc[0];
         swv_fcmp_b(uVar9,local_bc[2]);
@@ -20083,7 +20083,7 @@ LAB_01016740:
         uStack_dc = 0;
         uStack_d8 = 0;
         uStack_d4 = 0x3f800000;
-        FUN_010279d0(*(int *)(param_2 + 0x34) + 0x28,&uStack_dc);
+        swv_Vec3Copy(*(int *)(param_2 + 0x34) + 0x28,&uStack_dc);
 LAB_01016d6c:
         FUN_0102b7e0(local_78,0);
         return;
@@ -20107,7 +20107,7 @@ LAB_01016d6c:
    which does not return) when the direction is zero, which the engine takes as each |d| at most
    0x377ba882 (about 1.5e-5; the spec says dx = dy = dz = 0); then the pick state (FUN_0100f7b0: +0x30 no
    camera, +0x38 the scope, +8 to FUN_01023184 with 0) gets the ray's two ends, +0x18 the origin and +0x24
-   origin + direction (FUN_010279d0); the result record (swvPick_Record, +0x34; FUN_01021b7c with 0: no
+   origin + direction (swv_Vec3Copy); the result record (swvPick_Record, +0x34; FUN_01021b7c with 0: no
    intersected node, its +0xc; +0x14 the distance FLT_MAX 0x7f7fffff) given the origin and the direction
    (FUN_01022a94: its +0x34 and +0x40, the ray RayIntersection.getRay returns); FUN_010166a4 the pick
    through the group (its picker, +0x88, the state, the group). Returns 1 for a hit (the record's
@@ -20144,11 +20144,11 @@ int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const 
   *(uint32 *)(state + 0x30) = 0;
   *(int32 *)(state + 0x38) = scope;
   FUN_01023184((int *)(state + 8),0);
-  FUN_010279d0((undefined4 *)(state + 0x18),(undefined4 *)origin);
+  swv_Vec3Copy((undefined4 *)(state + 0x18),(undefined4 *)origin);
   end[0] = swv_fadd(direction[0],origin[0]);
   end[1] = swv_fadd(direction[1],origin[1]);
   end[2] = swv_fadd(direction[2],origin[2]);
-  FUN_010279d0((undefined4 *)(state + 0x24),end);
+  swv_Vec3Copy((undefined4 *)(state + 0x24),end);
   record = swvPick_Record();
   *(uint32 *)(state + 0x34) = record;
   FUN_01021b7c((int)record,0);
@@ -20169,7 +20169,7 @@ int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const 
    (IllegalStateException; swv_Throw, which does not return) unless the camera is in the group's scene
    graph (swvNode_SameSceneGraph; the spec: no scene graph path between camera and this Group); then the
    pick state (FUN_0100f7b0: +8 to FUN_01023184 with 0, +0x30 the camera, +0x38 the scope) gets a ray
-   through the viewport point (2x - 1, 1 - 2y) at depths -1 and 1 (+0x18 and +0x24, FUN_010279d0; the
+   through the viewport point (2x - 1, 1 - 2y) at depths -1 and 1 (+0x18 and +0x24, swv_Vec3Copy; the
    spec's p and p' in NDC), by the inverse of the camera's matrix (FUN_0100f910, swv_Matrix4Copy,
    swv_Matrix4Invert; GUESS: its projection, the spec's P inverse; FUN_010252f4 with w 1.0), error -1300
    too when it cannot be inverted: differs from 1.1 (GUESS: 1.0 behaviour), whose ArithmeticException is
@@ -20219,16 +20219,16 @@ int32 swvGroup_PickCameraValue(uint8 *group,int32 scope,uint32 x,uint32 y,uint8 
   point[0] = pointX;
   point[1] = pointY;
   point[2] = 0xbf800000;
-  FUN_010279d0(nearPoint,point);
+  swv_Vec3Copy(nearPoint,point);
   point[0] = pointX;
   point[1] = pointY;
   point[2] = 0x3f800000;
-  FUN_010279d0(farPoint,point);
+  swv_Vec3Copy(farPoint,point);
   FUN_01018018((undefined4)picker,(int)state);
   FUN_010252f4(point,inverse,nearPoint,0x3f800000);
-  FUN_010279d0(nearPoint,point);
+  swv_Vec3Copy(nearPoint,point);
   FUN_010252f4(point,inverse,farPoint,0x3f800000);
-  FUN_010279d0(farPoint,point);
+  swv_Vec3Copy(farPoint,point);
   FUN_01018018((undefined4)picker,(int)state);
   transform[16] = 0x20;
   FUN_010048e4((int)camera,(int)group,(undefined4)transform);
@@ -20258,7 +20258,7 @@ void FUN_01017120(undefined4 param_1,int param_2)
   int iVar1;
   int iVar2;
   
-  FUN_01027ae4(param_2 + 0x18,*(int *)(param_2 + 0xc) + (*(int *)(param_2 + 0x10) + -1) * 0x18);
+  swv_Vec3PairCopy(param_2 + 0x18,*(int *)(param_2 + 0xc) + (*(int *)(param_2 + 0x10) + -1) * 0x18);
   iVar1 = *(int *)(param_2 + 0x10) + -1;
   if (*(int *)(param_2 + 0x10) != iVar1) {
     if (*(int *)(param_2 + 0x14) < iVar1) {
@@ -21149,9 +21149,8 @@ int FUN_01018018(undefined4 param_1,int param_2)
   iVar2 = *(int *)(param_2 + 0x10);
   *(int *)(param_2 + 0x10) = iVar2 + 1;
   iVar2 = *(int *)(param_2 + 0xc) + iVar2 * 0x18;
-  FUN_010279d0(iVar2,param_2 + 0x18);
-  FUN_010279d0(iVar2 + 0xc,param_2 + 0x24);
-  return iVar2;
+  /* a tail jump (`b 0x01027ae4` at 0x01018078): Ghidra had pasted swv_Vec3PairCopy's body here */
+  return (int)swv_Vec3PairCopy((uint32 *)iVar2,(const uint32 *)(param_2 + 0x18));
 }
 
 /* ==== 0x0101807C  (file offset 0x1807C)  swvCleanupStack_Push ======================================== */
@@ -26891,7 +26890,7 @@ void swvM3G_ReadMorphingMesh(uint8 *mesh,uint8 *stream)
    texCoords (error -1202, the file is bad, for none: the spec never serialises a null one), its
    texCoordBias (Float32[3], into a stack buffer zeroed before the loop) and texCoordScale; only the
    first two (the engine's texturing units) are kept: +0x30 + 4i (FUN_01004848), the bias +0x58 + 12i
-   (FUN_010279d0) and the scale +0x70 + 4i; the others are read and dropped (the spec asks for an
+   (swv_Vec3Copy) and the scale +0x70 + 4i; the others are read and dropped (the spec asks for an
    error). Each array after the first one set must have the same vertex count, else -1202. Positions,
    colours and texture coordinates are stored directly, without the swvVertexBuffer_Set*Value checks.
    The class's M3G reader: slot +0x4 of its engine vtable 0x01002210 (constructor FUN_01028898, made by
@@ -26975,7 +26974,7 @@ void swvM3G_ReadVertexBuffer(uint8 *buffer,uint8 *stream)
         counted = 1;
         *(int32 *)(buffer + 0x1c) = *(int32 *)(array + 0x1c);
       }
-      FUN_010279d0((undefined4 *)(buffer + 0x58 + i * 12),(undefined4 *)bias);
+      swv_Vec3Copy((undefined4 *)(buffer + 0x58 + i * 12),(undefined4 *)bias);
       *(uint32 *)(buffer + 0x70 + i * 4) = scale;
     }
   }
@@ -29691,7 +29690,7 @@ void FUN_01021f28(int param_1)
    slot 19, and FUN_010104f0 call it): error -1301 (IllegalArgumentException) unless the array normals
    (NULL clears) has 3 components a vertex; FUN_01023b3c with the slot +0x28; then the normals' scale
    (+0x54: 1 / 127.5 for bytes, 1 / 32767.5 for 16-bit words, swv_frdiv; 1.0 without normals) and bias
-   (+0x48 .. +0x50, half the scale each, swv_fmul; 0 without normals; FUN_010279d0 copies the three),
+   (+0x48 .. +0x50, half the scale each, swv_fmul; 0 without normals; swv_Vec3Copy copies the three),
    mapping the stored values to -1 .. 1, the largest positive integer to +1 and the most negative to -1, as
    the spec asks. Two arguments: the stack words Ghidra had taken for more (the `stmdb sp!, {r1, r2, r3,
    ...}`) are the bias's room. Evidence: 0x010220b0 - 0x01022130 (`movs r5, r1` / `ldrne r0, [r5, #0x20]` /
@@ -29720,7 +29719,7 @@ void swvVertexBuffer_SetNormalsValue(uint8 *buffer,uint8 *normals)
   bias[0] = half;
   bias[1] = half;
   bias[2] = half;
-  FUN_010279d0((undefined4 *)(buffer + 0x48),bias);
+  swv_Vec3Copy((undefined4 *)(buffer + 0x48),bias);
 }
 
 /* ==== 0x01022140  (file offset 0x22140)  FUN_01022140 ================================================ */
@@ -29736,7 +29735,7 @@ void FUN_01022140(int *param_1,undefined4 param_2)
   if ((*(byte *)(param_1 + 7) & 2) != 0) {
     FUN_01003604(param_1);
   }
-  FUN_01027a30(param_1[8] + 0x18,param_2);
+  swv_Vec4Copy(param_1[8] + 0x18,param_2);
                     /* WARNING: Could not recover jumptable at 0x01022198. Too many branches */
                     /* WARNING: Treating indirect jump as call */
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
@@ -30439,7 +30438,7 @@ void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4)
                   if ((*(byte *)(param_1 + 7) & 2) != 0) {
                     FUN_01003604(param_1);
                   }
-                  FUN_010279d0(param_1[8] + 0xc,param_4);
+                  swv_Vec3Copy(param_1[8] + 0xc,param_4);
                     /* WARNING: Could not recover jumptable at 0x01022c54. Too many branches */
                     /* WARNING: Treating indirect jump as call */
                   /* engine virtual call, slot +0x24: by the object's class, from the static engine
@@ -30467,7 +30466,7 @@ void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4)
                 if ((*(byte *)(param_1 + 7) & 2) != 0) {
                   FUN_01003604(param_1);
                 }
-                FUN_010279d0(param_1[8],param_4);
+                swv_Vec3Copy(param_1[8],param_4);
                     /* WARNING: Could not recover jumptable at 0x010239f4. Too many branches */
                     /* WARNING: Treating indirect jump as call */
                 /* engine virtual call, slot +0x24: by the object's class, from the static engine
@@ -30618,8 +30617,8 @@ void FUN_01022a94(int param_1,undefined4 param_2,undefined4 *param_3)
   local_14 = *param_3;
   local_10 = param_3[1];
   local_c = param_3[2];
-  FUN_010279d0(param_1 + 0x34);
-  FUN_010279d0(param_1 + 0x40,&local_14);
+  swv_Vec3Copy(param_1 + 0x34,param_2);   /* Ghidra had dropped the second (r1 = param_2) */
+  swv_Vec3Copy(param_1 + 0x40,&local_14);
   return;
 }
 
@@ -30731,7 +30730,7 @@ void FUN_01022bfc(int *param_1,undefined4 param_2)
   if ((*(byte *)(param_1 + 7) & 2) != 0) {
     FUN_01003604(param_1);
   }
-  FUN_010279d0(param_1[8] + 0xc,param_2);
+  swv_Vec3Copy(param_1[8] + 0xc,param_2);
                     /* WARNING: Could not recover jumptable at 0x01022c54. Too many branches */
                     /* WARNING: Treating indirect jump as call */
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
@@ -31612,7 +31611,7 @@ void FUN_010239a4(int *param_1,undefined4 param_2)
   if ((*(byte *)(param_1 + 7) & 2) != 0) {
     FUN_01003604(param_1);
   }
-  FUN_010279d0(param_1[8],param_2);
+  swv_Vec3Copy(param_1[8],param_2);
                     /* WARNING: Could not recover jumptable at 0x010239f4. Too many branches */
                     /* WARNING: Treating indirect jump as call */
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
@@ -33463,9 +33462,9 @@ undefined8 FUN_010257a8(undefined4 param_1,int param_2,undefined4 param_3,undefi
   uStack_18 = param_3;
   uStack_14 = param_4;
   FUN_0102c8bc(&iStack_1c,param_3,param_2 + 0x18);
-  FUN_010279d0(param_2 + 0x18,&iStack_1c);
+  swv_Vec3Copy(param_2 + 0x18,&iStack_1c);
   FUN_0102c8bc(&iStack_1c,param_3);
-  FUN_010279d0(param_2 + 0x24,&iStack_1c);
+  swv_Vec3Copy(param_2 + 0x24,&iStack_1c);
   return CONCAT44(iStack_1c,param_1);
 }
 
@@ -35596,14 +35595,20 @@ int FUN_01027970(int param_1,int param_2)
   return param_1;
 }
 
-/* ==== 0x010279D0  (file offset 0x279D0)  FUN_010279d0 ================================================ */
-void FUN_010279d0(undefined4 *param_1,undefined4 *param_2)
+/* ==== 0x010279D0  (file offset 0x279D0)  swv_Vec3Copy ================================================ */
+/* GUESS: name. Copies three 32-bit words from source to destination: a vector whatever its payload,
+   16.16 fixed point (positions, normals: swvVertexBuffer_SetNormalsValue's default normal), float bits
+   (the pick ray's points in swvGroup_PickRayValue and swvGroup_PickCameraValue) or 8.8 colours. r0 is
+   left destination, but none of the 41 call sites in the binary reads it (two return straight after the
+   call, from void functions), hence void. swv_Vec3PairCopy is two of these; swv_Vec4Copy the four-word
+   twin. Evidence: 0x010279d0 - 0x010279e8 (`ldr r2, [r1]` / `str r2, [r0]`, the same at #4, `ldr r1,
+   [r1, #8]` / `str r1, [r0, #8]`, `bx lr`). */
+void swv_Vec3Copy(uint32 *destination,const uint32 *source)
 
 {
-  *param_1 = *param_2;
-  param_1[1] = param_2[1];
-  param_1[2] = param_2[2];
-  return;
+  destination[0] = source[0];
+  destination[1] = source[1];
+  destination[2] = source[2];
 }
 
 /* ==== 0x010279EC  (file offset 0x279EC)  FUN_010279ec ================================================ */
@@ -35619,15 +35624,23 @@ int * FUN_010279ec(int *param_1,int param_2,undefined4 param_3,undefined4 param_
   return param_1;
 }
 
-/* ==== 0x01027A30  (file offset 0x27A30)  FUN_01027a30 ================================================ */
-void FUN_01027a30(undefined4 *param_1,undefined4 *param_2)
+/* ==== 0x01027A30  (file offset 0x27A30)  swv_Vec4Copy ================================================ */
+/* GUESS: name. Copies four 32-bit words from source to destination, the last word first (the binary's
+   order, kept): the four-word twin of swv_Vec3Copy. Its callers copy a node's orientation quaternion
+   (x, y, z, w; 1.0 in w for none), the transform components record's +0x18, after two vectors (+0,
+   +0xc): FUN_01006b38 (that record copied whole), FUN_01022140 (stores it), FUN_0100a02c (the
+   alignment's result), FUN_0103baa8 and FUN_0103bfac (JSR-184 1.1, Transformable.setOrientation /
+   getOrientation, which take and give an angle in degrees and an axis: FUN_0103bfac converts the copy
+   with FUN_0100f1fc and swv_fmul by 57.29578, GUESS). r0 is left destination, unread by the 5 call
+   sites. Evidence: 0x01027a30 - 0x01027a50 (`ldr r2, [r1, #0xc]` / `str r2, [r0, #0xc]` first, then #0,
+   #4, #8, `bx lr`). */
+void swv_Vec4Copy(uint32 *destination,const uint32 *source)
 
 {
-  param_1[3] = param_2[3];
-  *param_1 = *param_2;
-  param_1[1] = param_2[1];
-  param_1[2] = param_2[2];
-  return;
+  destination[3] = source[3];
+  destination[0] = source[0];
+  destination[1] = source[1];
+  destination[2] = source[2];
 }
 
 /* ==== 0x01027A54  (file offset 0x27A54)  FUN_01027a54 ================================================ */
@@ -35641,9 +35654,9 @@ int FUN_01027a54(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
   FUN_01021b7c(param_1,*(undefined4 *)(param_2 + 0xc),param_3,param_4,param_4);
   *(undefined4 *)(param_1 + 0x10) = *(undefined4 *)(param_2 + 0x10);
   *(undefined4 *)(param_1 + 0x14) = *(undefined4 *)(param_2 + 0x14);
-  FUN_010279d0(param_1 + 0x28,param_2 + 0x28);
-  FUN_010279d0(param_1 + 0x34,param_2 + 0x34);
-  FUN_010279d0(param_1 + 0x40,param_2 + 0x40);
+  swv_Vec3Copy(param_1 + 0x28,param_2 + 0x28);
+  swv_Vec3Copy(param_1 + 0x34,param_2 + 0x34);
+  swv_Vec3Copy(param_1 + 0x40,param_2 + 0x40);
   iVar1 = 0;
   do {
     iVar3 = param_2 + iVar1 * 4;
@@ -35663,13 +35676,19 @@ undefined4 FUN_01027acc(undefined4 param_1,undefined4 param_2)
   return param_1;
 }
 
-/* ==== 0x01027AE4  (file offset 0x27AE4)  FUN_01027ae4 ================================================ */
-int FUN_01027ae4(int param_1,int param_2)
+/* ==== 0x01027AE4  (file offset 0x27AE4)  swv_Vec3PairCopy ============================================ */
+/* GUESS: name. Copies two vectors (six 32-bit words, a 24-byte element) from source to destination with
+   two swv_Vec3Copy calls, and returns destination: the element copy of the 24-byte arrays FUN_010092a4
+   moves when the ranges overlap, and of the pick state's stack of ray segments (its +0x18 / +0x24
+   points: FUN_01017120 pops into it, FUN_01018018 pushes from it with a tail jump here). Ghidra had
+   dropped the first call's arguments. Evidence: 0x01027ae4 - 0x01027b04 (`mov r4, r0` / `mov r5, r1` /
+   `bl 0x010279d0`, `add r1, r5, #0xc` / `add r0, r4, #0xc` / `bl 0x010279d0`, `mov r0, r4`). */
+uint32 *swv_Vec3PairCopy(uint32 *destination,const uint32 *source)
 
 {
-  FUN_010279d0();
-  FUN_010279d0(param_1 + 0xc,param_2 + 0xc);
-  return param_1;
+  swv_Vec3Copy(destination,source);
+  swv_Vec3Copy(destination + 3,source + 3);
+  return destination;
 }
 
 /* ==== 0x01027B08  (file offset 0x27B08)  FUN_01027b08 ================================================ */
@@ -55009,7 +55028,7 @@ undefined4 FUN_0103baa8(int param_1,undefined4 *param_2)
     local_c8 = uVar3;
     uStack_c4 = uVar4;
     local_bc = uVar2;
-    FUN_01027a30(&local_b8,&local_c8);
+    swv_Vec4Copy(&local_b8,&local_c8);
     swv_fcmp_a(local_ac,0);
     if ((bool)uVar6) {
       swv_fcmp_a(local_b8,0);
@@ -55345,7 +55364,7 @@ void FUN_0103bfac(int param_1,undefined4 *param_2)
   local_24 = 0;
   local_20 = 0;
   local_1c = 0x3f800000;
-  FUN_01027a30(&local_28,*(int *)(iVar1 + 0x20) + 0x18);
+  swv_Vec4Copy(&local_28,*(int *)(iVar1 + 0x20) + 0x18);
   FUN_0100f1fc(&local_28,&local_18,&local_c);
   uVar2 = swv_fmul(local_c,WORD_HEXADECIMAL_42652EE0);
   *param_2 = uVar2;

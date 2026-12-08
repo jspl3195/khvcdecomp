@@ -968,12 +968,12 @@ int32 *swv_ColourScaleFloat(int32 *colour,uint32 factor);   /* 0x01027578 GUESS:
 undefined4 * FUN_010275fc(undefined4 *param_1,undefined4 *param_2);
 void swv_ColourAdd(int32 *colour,const int32 *add);   /* 0x0102793C GUESS: name, see swv21brew.c */
 int FUN_01027970(int param_1,int param_2);
-void FUN_010279d0(undefined4 *param_1,undefined4 *param_2);
+void swv_Vec3Copy(uint32 *destination,const uint32 *source);   /* 0x010279D0 GUESS: name, see swv21brew.c */
 int * FUN_010279ec(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
-void FUN_01027a30(undefined4 *param_1,undefined4 *param_2);
+void swv_Vec4Copy(uint32 *destination,const uint32 *source);   /* 0x01027A30 GUESS: name, see swv21brew.c */
 int FUN_01027a54(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 undefined4 FUN_01027acc(undefined4 param_1,undefined4 param_2);
-int FUN_01027ae4(int param_1,int param_2);
+uint32 *swv_Vec3PairCopy(uint32 *destination,const uint32 *source);   /* 0x01027AE4 GUESS: name, see swv21brew.c */
 undefined4 * FUN_01027b08(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
 int * FUN_01027b6c(int *param_1);
 void FUN_01027bf4(int *param_1);
