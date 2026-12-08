@@ -368,12 +368,18 @@ typedef struct SwvKeyframeSequence {
 /* ---- Object3D, the base of every native object (no struct yet) --------------------------------
  * The fields every class shares (GUESS: the names; swvObject3D_AnimationTrackCount,
  * swvObject3D_AnimationTrack, FUN_01006518):
- *   +0x00             the vtable (engine-relative offsets; +4 getType)
+ *   +0x00             the vtable (engine-relative offsets; +4 getType); the Object3D's own tables
+ *                     0x01001E2C (+0 swvObject3D_Destroy, +4 swvM3G_ReadObject3D) and, at +4,
+ *                     0x01001E34 (+4 swvObject3D_GetType); swvObject3D_Construct stores them
+ *   +0x08             0 from the constructor (GUESS: unknown)
  *   +0x0c             the user id (JSR-184 1.1, Object3D.getUserID / setUserID: swvObject3D_GetUserId and
  *                     swvObject3D_SetUserId, the slots 3 and 4; kept by a duplicate, FUN_01006518)
  *   +0x10             the animation track list, or NULL: a growable array, +4 the items (a word each),
  *                     +8 the count
  *   +0x14             a list of its own, copied when not empty (GUESS: the user parameters)
+ *   +0x18             -1 from the constructor (GUESS: unknown)
+ * A bare Object3D is 0x1c bytes. The constructor's defaults are JSR-184 1.1, Object3D's ("user ID : 0,
+ * user object : null, animation tracks : none").
  * Its engine vtable's +0x20 is IsAnimatable(property) (GUESS: the name; Object3D.addAnimationTrack,
  * swvObject3D_AddAnimationTrackValue, asks it): swvObject3D_IsAnimatable gives 0; each class's own tests
  * the properties it adds (SWV_ANIMATED_*) and then asks its base class's. Its engine vtable's +0x18 is

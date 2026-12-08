@@ -6451,7 +6451,7 @@ int FUN_01007064(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefi
   
   iVar1 = swv_New_2(0x1c);
   if (iVar1 != 0) {
-    FUN_01027c34(iVar1);
+    swvObject3D_Construct((uint8 *)iVar1);
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
@@ -12552,7 +12552,7 @@ int * FUN_0100e5d4(void)
   
   piVar3 = (int *)swv_New_2(0x34);
   if (piVar3 != (int *)0x0) {
-    FUN_01027c34(piVar3);
+    swvObject3D_Construct((uint8 *)piVar3);
     iVar1 = INTEGER_MINUS_51212;
     *piVar3 = INTEGER_MINUS_51212 + 0x100e600;
     piVar3[1] = iVar1 + 0x100e608;
@@ -12639,7 +12639,7 @@ int * FUN_0100e724(void)
   
   piVar2 = (int *)swv_New_2(0x44);
   if (piVar2 != (int *)0x0) {
-    FUN_01027c34(piVar2);
+    swvObject3D_Construct((uint8 *)piVar2);
     iVar1 = INTEGER_MINUS_51068;
     *piVar2 = INTEGER_MINUS_51068 + 0x100e750;
     piVar2[1] = iVar1 + 0x100e758;
@@ -35726,7 +35726,7 @@ int * FUN_01027b6c(int *param_1)
 {
   int iVar1;
   
-  FUN_01027c34();
+  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
   *param_1 = DATA_AT_01001DAC_OFFSET + 0x1027b84;
   iVar1 = DATA_AT_01001DB4_OFFSET + 0x1027b90;
   param_1[7] = DATA_AT_01001EAC_OFFSET_4 + 0x1027b98;
@@ -35773,24 +35773,36 @@ void swvProceduralImage_ConstructArray(uint8 *holder)
   *(uint32 *)(holder + 8) = DATA_AT_01002348_OFFSET + 0x1027c24;
 }
 
-/* ==== 0x01027C34  (file offset 0x27C34)  FUN_01027c34 ================================================ */
-void FUN_01027c34(int *param_1)
+/* ==== 0x01027C34  (file offset 0x27C34)  swvObject3D_Construct ======================================= */
+/* GUESS: name. The Object3D constructor, the base of every native object (swv_types.h, Object3D): the
+   root base tables first (0x0100203C at +0, 0x01001E5C at +4, the pair every constructor starts from),
+   then the Object3D's own, 0x01001E2C (slot +0 swvObject3D_Destroy, +4 swvM3G_ReadObject3D) and 8 bytes
+   on, 0x01001E34 (+4 swvObject3D_GetType); then +0x8 0, the user id (+0xc) 0, the animation track list
+   (+0x10) NULL, the user parameters (+0x14) NULL and +0x18 -1 (stored before +0x14, as the binary
+   does). These are JSR-184 1.1, Object3D's instantiation defaults: "user ID : 0, user object : null,
+   animation tracks : none"; +0x8 and +0x18 are the engine's own. A bare Object3D is 0x1c bytes
+   (FUN_01007064 allocates that). Every class's constructor calls it first (FUN_01027b6c, FUN_01027e10,
+   FUN_01028430 .. FUN_010292b8; Ghidra had dropped the argument at those 12), the allocators
+   FUN_01007064, FUN_0100e5d4 (Material) and FUN_0100e724 after swv_New_2. r0 is left the object; none
+   of the 15 call sites reads it, hence void. Evidence: 0x01027c34 - 0x01027c74 (`stm r0, {r1, r2}` with
+   the two root tables, `str r1, [r0]` / `add r1, r1, #8` / `stmib r0, {r1, r2}` with r2 0, `mvn r1,
+   #0`, the stores at #0xc, #0x10, #0x18, #0x14, `bx lr`). */
+void swvObject3D_Construct(uint8 *object)
 
 {
-  int iVar1;
-  
-  iVar1 = DATA_AT_01001E5C_OFFSET_3 + 0x1027c48;
-  *param_1 = DATA_AT_0100203C_OFFSET_8 + 0x1027c40;
-  param_1[1] = iVar1;
-  iVar1 = WORD_HEXADECIMAL_FFFDA1D4;
-  *param_1 = WORD_HEXADECIMAL_FFFDA1D4 + 0x1027c58;
-  param_1[1] = iVar1 + 0x1027c60;
-  param_1[2] = 0;
-  param_1[3] = 0;
-  param_1[4] = 0;
-  param_1[6] = -1;
-  param_1[5] = 0;
-  return;
+  uint32 baseVtable = DATA_AT_01001E5C_OFFSET_3 + 0x1027c48;
+  uint32 vtable;
+
+  *(uint32 *)object = DATA_AT_0100203C_OFFSET_8 + 0x1027c40;
+  *(uint32 *)(object + 4) = baseVtable;
+  vtable = WORD_HEXADECIMAL_FFFDA1D4 + 0x1027c58;
+  *(uint32 *)object = vtable;
+  *(uint32 *)(object + 4) = vtable + 8;
+  *(uint32 *)(object + 8) = 0;
+  *(uint32 *)(object + 0xc) = 0;
+  *(uint32 *)(object + 0x10) = 0;
+  *(int32 *)(object + 0x18) = -1;
+  *(uint32 *)(object + 0x14) = 0;
 }
 
 /* ==== 0x01027C84  (file offset 0x27C84)  FUN_01027c84 ================================================ */
@@ -35909,7 +35921,7 @@ int * FUN_01027e10(int *param_1)
   int iVar1;
   int iVar2;
   
-  FUN_01027c34();
+  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
   iVar1 = WORD_HEXADECIMAL_FFFDA14C;
   *param_1 = WORD_HEXADECIMAL_FFFDA14C + 0x1027e28;
   param_1[1] = iVar1 + 0x1027e30;
@@ -36195,7 +36207,7 @@ int * FUN_01028430(int *param_1)
 {
   int iVar1;
   
-  FUN_01027c34();
+  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
   iVar1 = WORD_HEXADECIMAL_FFFD9BF8;
   *param_1 = WORD_HEXADECIMAL_FFFD9BF8 + 0x1028448;
   param_1[1] = iVar1 + 0x1028450;
@@ -36276,7 +36288,7 @@ int * FUN_010285fc(int *param_1)
 {
   int iVar1;
   
-  FUN_01027c34();
+  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
   iVar1 = WORD_HEXADECIMAL_FFFD9AA8;
   *param_1 = WORD_HEXADECIMAL_FFFD9AA8 + 0x1028614;
   param_1[1] = iVar1 + 0x102861c;
@@ -36327,7 +36339,7 @@ int * FUN_010286dc(int *param_1)
 {
   int iVar1;
   
-  FUN_01027c34();
+  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
   *param_1 = DATA_AT_01002174_OFFSET + 0x10286f4;
   param_1[1] = DATA_AT_0100217C_OFFSET + 0x1028700;
   param_1[7] = 0;
@@ -36414,7 +36426,7 @@ int * FUN_01028898(int *param_1,undefined4 param_2,undefined4 param_3,undefined4
   int iVar1;
   int iVar2;
   
-  FUN_01027c34();
+  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
   iVar1 = WORD_HEXADECIMAL_FFFD9960;
   *param_1 = WORD_HEXADECIMAL_FFFD9960 + 0x10288b0;
   param_1[1] = iVar1 + 0x10288b8;
@@ -36519,7 +36531,7 @@ int * FUN_01028a7c(int *param_1)
 {
   int iVar1;
   
-  FUN_01027c34();
+  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
   iVar1 = WORD_HEXADECIMAL_FFFD97D8;
   *param_1 = WORD_HEXADECIMAL_FFFD97D8 + 0x1028a94;
   param_1[1] = iVar1 + 0x1028a9c;
@@ -36535,7 +36547,7 @@ int * FUN_01028abc(int *param_1)
 {
   int iVar1;
   
-  FUN_01027c34();
+  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
   iVar1 = WORD_HEXADECIMAL_FFFD97C8;
   *param_1 = WORD_HEXADECIMAL_FFFD97C8 + 0x1028ad4;
   param_1[1] = iVar1 + 0x1028adc;
@@ -36580,7 +36592,7 @@ int * FUN_01028b58(int *param_1)
 {
   int iVar1;
   
-  FUN_01027c34();
+  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
   iVar1 = WORD_HEXADECIMAL_FFFD977C;
   *param_1 = WORD_HEXADECIMAL_FFFD977C + 0x1028b70;
   param_1[1] = iVar1 + 0x1028b78;
@@ -36661,7 +36673,7 @@ int * FUN_01028cc8(int *param_1)
 {
   int iVar1;
   
-  FUN_01027c34();
+  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
   iVar1 = WORD_HEXADECIMAL_FFFD9680;
   *param_1 = WORD_HEXADECIMAL_FFFD9680 + 0x1028ce0;
   param_1[1] = iVar1 + 0x1028ce8;
@@ -36911,7 +36923,7 @@ int * FUN_010291bc(int *param_1)
 {
   int iVar1;
   
-  FUN_01027c34();
+  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
   iVar1 = WORD_HEXADECIMAL_FFFD92B8;
   *param_1 = WORD_HEXADECIMAL_FFFD92B8 + 0x10291d4;
   param_1[1] = iVar1 + 0x10291dc;
@@ -36979,7 +36991,7 @@ int * FUN_010292b8(int *param_1)
 {
   int iVar1;
   
-  FUN_01027c34();
+  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
   iVar1 = WORD_HEXADECIMAL_FFFD93A8;
   *param_1 = WORD_HEXADECIMAL_FFFD93A8 + 0x10292d0;
   param_1[1] = iVar1 + 0x10292d8;
@@ -37366,7 +37378,7 @@ void FUN_01029914(int *param_1,int param_2)
     helper_free((void *)param_1[10]);
   }
   param_1[7] = DATA_AT_0100203C_OFFSET_14 + 0x1029968;
-  FUN_01029a54(param_1,0);
+  swvObject3D_Destroy((uint8 *)param_1,0);
   if (param_2 == 0) {
     return;
   }
@@ -37424,7 +37436,7 @@ void FUN_01029a10(int *param_1,int param_2,undefined4 param_3,undefined4 param_4
   iVar1 = WORD_HEXADECIMAL_FFFD83CC;
   *param_1 = WORD_HEXADECIMAL_FFFD83CC + 0x1029a28;
   param_1[1] = iVar1 + 0x1029a30;
-  FUN_01029a54(param_1,0,param_3,param_4,param_4);
+  swvObject3D_Destroy((uint8 *)param_1,0);   /* Ghidra had added three */
   if (param_2 == 0) {
     return;
   }
@@ -37434,29 +37446,33 @@ void FUN_01029a10(int *param_1,int param_2,undefined4 param_3,undefined4 param_4
   return;
 }
 
-/* ==== 0x01029A54  (file offset 0x29A54)  FUN_01029a54 ================================================ */
-void FUN_01029a54(int *param_1,int param_2)
+/* ==== 0x01029A54  (file offset 0x29A54)  swvObject3D_Destroy ========================================= */
+/* GUESS: name. The Object3D destructor (slot +0 of its table 0x01001E2C; every class's destructor calls
+   it last, with deleting 0): its two tables stored again, the user parameters (+0x14) freed
+   (FUN_0101a230: each entry's buffer, then the list's own destructor), the animation track list (+0x10)
+   destroyed when set (FUN_0102c4d0 with 1: each track released, swv_NativeRelease, and the list freed),
+   the root base tables 0x0100203C / 0x01001E5C stored back; when deleting is set the object is freed
+   (helper_free's second entry, 0x0102990c; a tail jump). Two callers had phantom arguments in Ghidra's
+   listing (FUN_01029a10 and FUN_0102b38c: `mov r1, #0` / `mov r0, r4` only). Evidence: 0x01029a54 -
+   0x01029aac (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `mov r0, r4` / `bl 0x0101a230`,
+   `ldr r0, [r4, #0x10]` / `cmp r0, #0` / `movne r1, #1` / `blne 0x0102c4d0`, `stm r4, {r0, r1}`, `cmp
+   r5, #0` / `movne r0, r4` / `bne 0x0102990c`). */
+void swvObject3D_Destroy(uint8 *object,int32 deleting)
 
 {
-  int iVar1;
-  
-  iVar1 = WORD_HEXADECIMAL_FFFD83C0;
-  *param_1 = WORD_HEXADECIMAL_FFFD83C0 + 0x1029a6c;
-  param_1[1] = iVar1 + 0x1029a74;
-  FUN_0101a230(param_1);
-  if (param_1[4] != 0) {
-    FUN_0102c4d0(param_1[4],1);
-  }
-  iVar1 = DATA_AT_01001E5C_OFFSET_9 + 0x1029a98;
-  *param_1 = DATA_AT_0100203C_OFFSET_16 + 0x1029aa0;
-  param_1[1] = iVar1;
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  uint32 vtable = WORD_HEXADECIMAL_FFFD83C0 + 0x1029a6c;
+  uint32 baseVtable;
+
+  *(uint32 *)object = vtable;
+  *(uint32 *)(object + 4) = vtable + 8;
+  FUN_0101a230((int)object);
+  if (*(int **)(object + 0x10) != NULL)
+    FUN_0102c4d0(*(int **)(object + 0x10),1);
+  baseVtable = DATA_AT_01001E5C_OFFSET_9 + 0x1029a98;
+  *(uint32 *)object = DATA_AT_0100203C_OFFSET_16 + 0x1029aa0;
+  *(uint32 *)(object + 4) = baseVtable;
+  if (deleting != 0)
+    helper_free(object);
 }
 
 /* ==== 0x01029AC0  (file offset 0x29AC0)  FUN_01029ac0 ================================================ */
@@ -37666,7 +37682,7 @@ void FUN_01029e10(int *param_1,int param_2)
     }
     iVar1 = iVar1 + 1;
   } while (iVar1 < 2);
-  FUN_01029a54(param_1,0);
+  swvObject3D_Destroy((uint8 *)param_1,0);
   if (param_2 == 0) {
     return;
   }
@@ -37799,7 +37815,7 @@ void FUN_0102a138(int *param_1,int param_2)
 /* ==== 0x0102A4CC  (file offset 0x2A4CC)  FUN_0102a4cc ================================================ */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002174 +0x0;
    written from its disassembly (0x0102a4cc - 0x0102a528). Destructor (GUESS): the member container at
-   +0x28 (its buffers freed), then FUN_01029a54 and, when param_2 is set, frees the object
+   +0x28 (its buffers freed), then swvObject3D_Destroy and, when param_2 is set, frees the object
    (helper_free's second entry, 0x0102990c; a tail jump). */
 void FUN_0102a4cc(int *param_1,int param_2)
 
@@ -37809,7 +37825,7 @@ void FUN_0102a4cc(int *param_1,int param_2)
   if (param_1[0xc] == -1)
     helper_free((void *)param_1[0xd]);
   param_1[0xa] = DATA_AT_0100203C_OFFSET_48 + 0x102a50c;
-  FUN_01029a54(param_1,0);
+  swvObject3D_Destroy((uint8 *)param_1,0);
   if (param_2 != 0)
     helper_free(param_1);
   return;
@@ -37894,7 +37910,7 @@ void FUN_0102a898(int *param_1,int param_2)
   if (((*(byte *)(param_1 + 7) & 2) == 0) && ((void *)param_1[8] != (void *)0x0)) {
     helper_free((void *)param_1[8]);
   }
-  FUN_01029a54(param_1,0);
+  swvObject3D_Destroy((uint8 *)param_1,0);
   if (param_2 == 0) {
     return;
   }
@@ -37919,7 +37935,7 @@ void FUN_0102a910(int *param_1,int param_2)
   if (param_1[8] != 0) {
     swv_NativeRelease(param_1[8] + 4);
   }
-  FUN_01029a54(param_1,0);
+  swvObject3D_Destroy((uint8 *)param_1,0);
   if (param_2 == 0) {
     return;
   }
@@ -37967,14 +37983,14 @@ void swvSectionZlib_Destroy(uint8 *section,int32 freeIt)
 /* A routine Ghidra has no function for, reached only through slot +0x0 of the CompositingMode's first
    engine vtable, 0x010022EC (and the thunk at 0x01002314, slot +0x0 of its second, 0x010022F4); written
    from its disassembly (0x0102aa04 - 0x0102aa40). Destructor (GUESS): its class's vtables (+0, and at +4
-   the second one, 8 bytes on), then FUN_01029a54 and, when param_2 is set, frees the object
+   the second one, 8 bytes on), then swvObject3D_Destroy and, when param_2 is set, frees the object
    (helper_free's second entry, 0x0102990c; a tail jump). */
 void FUN_0102aa04(int *param_1,int param_2)
 
 {
   *param_1 = DATA_AT_010022EC_OFFSET + 0x102aa1c;
   param_1[1] = DATA_AT_010022EC_OFFSET + 0x102aa1c + 8;
-  FUN_01029a54(param_1,0);
+  swvObject3D_Destroy((uint8 *)param_1,0);
   if (param_2 != 0)
     helper_free(param_1);
   return;
@@ -38316,7 +38332,7 @@ void FUN_0102b38c(int *param_1,int param_2,undefined4 param_3,undefined4 param_4
   iVar1 = WORD_HEXADECIMAL_FFFD70E8;
   *param_1 = WORD_HEXADECIMAL_FFFD70E8 + 0x102b3a4;
   param_1[1] = iVar1 + 0x102b3ac;
-  FUN_01029a54(param_1,0,param_3,param_4,param_4);
+  swvObject3D_Destroy((uint8 *)param_1,0);   /* Ghidra had added three */
   if (param_2 == 0) {
     return;
   }
