@@ -14176,8 +14176,8 @@ int FUN_0100fdec(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
    from 1 gets the weighted sum of its (at most 2) bones' matrices (swvSkinnedMesh_BoneMatrix, each times
    its weight, swv_fflt, times the set's weight scale +0x48: FUN_0101da48; the second added, FUN_01027970),
    its elements 3, 7 and 11 set to 0 and 15 to 1.0 (the projective part) and its flags made again
-   (FUN_0101d674); a set whose first bone is 0xffff ends the walk; then +0xf4 cleared. Returns the set's
-   matrix (+4). Called by swvSkinnedMesh_SkinnedBuffer (the skinned positions) and FUN_0100a470. */
+   (swv_Matrix4Classify); a set whose first bone is 0xffff ends the walk; then +0xf4 cleared. Returns the
+   set's matrix (+4). Called by swvSkinnedMesh_SkinnedBuffer (the skinned positions) and FUN_0100a470. */
 int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2)
 
 {
@@ -14221,7 +14221,7 @@ int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2)
       puVar3[0x21] = 0x3f80;
       puVar3[8] = 0;
       puVar3[9] = 0;
-      FUN_0101d674(puVar2);
+      swv_Matrix4Classify((uint32 *)puVar2);
     }
     *(undefined4 *)(param_1 + 0xf4) = 0;
   }
@@ -20163,28 +20163,28 @@ int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const 
 
 /* ==== 0x01016ECC  (file offset 0x16ECC)  swvGroup_PickCameraValue ==================================== */
 /* JSR-184 1.1, Group.pick(scope, x, y, camera, ri), the camera form, on the native group group (the
-   ISwerveObject slot 48, swvGroup_PickCamera, passes x and y as floats, the native Camera, never NULL:
-   its -1302 NullPointerException for a NULL camera, and ri as the native RayIntersection or NULL): error
-   -1300 (IllegalStateException; swv_Throw, which does not return) unless the camera is in the
-   group's scene graph (swvNode_SameSceneGraph; the spec: no scene graph path between camera and this
-   Group); then the pick state (FUN_0100f7b0: +8 to FUN_01023184 with 0, +0x30 the camera, +0x38 the
-   scope) gets a ray through the viewport point (2x - 1, 1 - 2y) at depths -1 and 1 (+0x18 and +0x24,
-   FUN_010279d0; the spec's p and p' in NDC), by the inverse of the camera's matrix (FUN_0100f910,
-   swv_Matrix4Copy, swv_Matrix4Invert; GUESS: its projection, the spec's P inverse; FUN_010252f4 with w
-   1.0), error -1300 too when it cannot be inverted: differs from 1.1 (GUESS: 1.0 behaviour), whose
-   ArithmeticException is -1000 (the same r6, 0x01016f40); the group's picker (+0x88: FUN_01018018
-   before and after); the ray then taken to the group (FUN_010048e4, camera to group, into a matrix
-   whose flags word, +0x40, is first set to 0x20: the binary keeps the point's three words in that
-   matrix's last three, as here; FUN_0101d674, FUN_010257a8); the result record (swvPick_Record, +0x34;
-   FUN_01021b7c with 0, +0x14 the distance FLT_MAX 0x7f7fffff) given the ray's start and far - near
-   (swv_frsb; FUN_01022a94; the spec's origin p and direction p' - p); FUN_010166a4 the pick through the
-   group, FUN_01017120 twice; the result 1 for a hit (the record's +0xc), and then ri, when set, filled
-   from the record (FUN_01027a54(ri, record): r1 restored, Ghidra had dropped it; the spec leaves ri
-   unmodified on a miss), FUN_01021b7c on the record again. The same tail as the ray form
-   (swvGroup_PickRayValue, 0x01016D8C). Evidence: 0x01016ecc - 0x01017118 (`ldr r6, [0x101711c]` -1300
-   for both checks, `str r10, [r4, #0x30]` / `str r11, [r4, #0x38]`, `orr r0, r11, r11, lsl #0x8` -1.0
-   at sp + 0x4c, `mov r0, #0x20` / `str r0, [sp, #0x4c]` then `add r2, sp, #0xc` / `bl 0x010048e4`, `sub
-   r1, r11, #0xc0000001`, `ldr r1, [r4, #0x34]` / `movne r0, r9` / `blne 0x01027a54`). */
+   ISwerveObject slot 48, swvGroup_PickCamera, passes x and y as floats, the native Camera, never NULL: its
+   -1302 NullPointerException for a NULL camera, and ri as the native RayIntersection or NULL): error -1300
+   (IllegalStateException; swv_Throw, which does not return) unless the camera is in the group's scene
+   graph (swvNode_SameSceneGraph; the spec: no scene graph path between camera and this Group); then the
+   pick state (FUN_0100f7b0: +8 to FUN_01023184 with 0, +0x30 the camera, +0x38 the scope) gets a ray
+   through the viewport point (2x - 1, 1 - 2y) at depths -1 and 1 (+0x18 and +0x24, FUN_010279d0; the
+   spec's p and p' in NDC), by the inverse of the camera's matrix (FUN_0100f910, swv_Matrix4Copy,
+   swv_Matrix4Invert; GUESS: its projection, the spec's P inverse; FUN_010252f4 with w 1.0), error -1300
+   too when it cannot be inverted: differs from 1.1 (GUESS: 1.0 behaviour), whose ArithmeticException is
+   -1000 (the same r6, 0x01016f40); the group's picker (+0x88: FUN_01018018 before and after); the ray then
+   taken to the group (FUN_010048e4, camera to group, into a matrix whose flags word, +0x40, is first set
+   to 0x20: the binary keeps the point's three words in that matrix's last three, as here;
+   swv_Matrix4Classify, FUN_010257a8); the result record (swvPick_Record, +0x34; FUN_01021b7c with 0, +0x14
+   the distance FLT_MAX 0x7f7fffff) given the ray's start and far - near (swv_frsb; FUN_01022a94; the
+   spec's origin p and direction p' - p); FUN_010166a4 the pick through the group, FUN_01017120 twice; the
+   result 1 for a hit (the record's +0xc), and then ri, when set, filled from the record (FUN_01027a54(ri,
+   record): r1 restored, Ghidra had dropped it; the spec leaves ri unmodified on a miss), FUN_01021b7c on
+   the record again. The same tail as the ray form (swvGroup_PickRayValue, 0x01016D8C). Evidence:
+   0x01016ecc - 0x01017118 (`ldr r6, [0x101711c]` -1300 for both checks, `str r10, [r4, #0x30]` / `str r11,
+   [r4, #0x38]`, `orr r0, r11, r11, lsl #0x8` -1.0 at sp + 0x4c, `mov r0, #0x20` / `str r0, [sp, #0x4c]`
+   then `add r2, sp, #0xc` / `bl 0x010048e4`, `sub r1, r11, #0xc0000001`, `ldr r1, [r4, #0x34]` / `movne
+   r0, r9` / `blne 0x01027a54`). */
 int32 swvGroup_PickCameraValue(uint8 *group,int32 scope,uint32 x,uint32 y,uint8 *camera,uint8 *ri)
 
 {
@@ -20231,7 +20231,7 @@ int32 swvGroup_PickCameraValue(uint8 *group,int32 scope,uint32 x,uint32 y,uint8 
   FUN_01018018((undefined4)picker,(int)state);
   transform[16] = 0x20;
   FUN_010048e4((int)camera,(int)group,(undefined4)transform);
-  FUN_0101d674(transform);
+  swv_Matrix4Classify(transform);
   FUN_010257a8((undefined4)picker,(int)state,(undefined4)transform);
   *(uint32 *)(state + 0x34) = swvPick_Record();
   FUN_01021b7c(*(int *)(state + 0x34),0);
@@ -25279,97 +25279,65 @@ void FUN_0101d620(int param_1)
   return;
 }
 
-/* ==== 0x0101D674  (file offset 0x1D674)  FUN_0101d674 ================================================ */
-void FUN_0101d674(undefined4 *param_1)
+/* ==== 0x0101D674  (file offset 0x1D674)  swv_Matrix4Classify ========================================= */
+/* GUESS: name. Classifies the float transform matrix (16 floats and the classification word +0x40;
+   swv_types.h) and stores the word in matrix[16], returning it. "Near" is within the epsilon
+   WORD_HEXADECIMAL_377BA882 (about 1.5e-5), magnitudes through the soft-float compares: 1 (general)
+   unless matrix[3], [7] and [11] are near 0 and [15] near 1.0 (swv_fsub); else, with a translation (any
+   of [12] .. [14] beyond the epsilon), 0x13 when [1], [2], [4], [6], [8] and [9] are near 0 and [0],
+   [5] and [10] near 1.0 (translation only), else 3; without one, 7 when those six are not all near 0,
+   0xf when they are but the diagonal is not near 1.0 (a scale), else 0x3f (the identity). A NaN counts
+   as beyond the epsilon (swv_fcmp_c: C set, `bhi` taken), except in the translation, which uses
+   swv_fcmp_b (a NaN is no translation). Each test stops at its first element beyond the epsilon.
+   Callers: swvSkinnedMesh_BoneSetMatrix (each bone set, after it clears the projective part),
+   swvGroup_PickCameraValue and swvTransform_TransposeValue (a tail jump). Evidence: 0x0101d674 -
+   0x0101d85c (`ldr r6, [pc, #0x1d8]` the epsilon at 0x0101d860, `bic r0, r0, #0x80000000` / `bl
+   0x0103f59c` / `bhi`, `bl 0x0103f064` with 1.0, `moveq r0, #1` / `streq r0, [r4, #0x40]`, the
+   translation's `bl 0x0103f534` / `bhi` into r7, the six into r5, the diagonal into r0, `movne r0,
+   #0x13`, `mov r0, #3`, `moveq r0, #7`, `moveq r0, #0xf` / `movne r0, #0x3f`, each with `str r0, [r4,
+   #0x40]`: r0 is the word). */
+int32 swv_Matrix4Classify(uint32 *matrix)
 
 {
-  bool bVar1;
-  bool bVar2;
-  bool bVar3;
-  uint uVar4;
-  undefined4 uVar5;
-  undefined1 in_ZR;
-  undefined1 uVar6;
-  undefined1 in_CY;
-  undefined1 uVar7;
-  
-  uVar5 = WORD_HEXADECIMAL_377BA882;
-  swv_fcmp_c(param_1[3] & 0x7fffffff,WORD_HEXADECIMAL_377BA882);
-  if ((((bool)in_CY && !(bool)in_ZR) ||
-      (swv_fcmp_c(param_1[7] & 0x7fffffff,uVar5), (bool)in_CY && !(bool)in_ZR)) ||
-     (swv_fcmp_c(param_1[0xb] & 0x7fffffff,uVar5), (bool)in_CY && !(bool)in_ZR)) {
-LAB_0101d6e0:
-    bVar1 = false;
+  uint32 epsilon = WORD_HEXADECIMAL_377BA882;
+  uint32 value;
+  int32 translated;
+  int32 diagonal;
+  int32 unit;
+
+  if ((value = matrix[3] & 0x7fffffff, swv_fcmp_c(value,epsilon), value > epsilon)
+      || (value = matrix[7] & 0x7fffffff, swv_fcmp_c(value,epsilon), value > epsilon)
+      || (value = matrix[11] & 0x7fffffff, swv_fcmp_c(value,epsilon), value > epsilon)
+      || (value = swv_fsub(matrix[15],0x3f800000) & 0x7fffffff, swv_fcmp_c(value,epsilon),
+          value > epsilon)) {
+    matrix[16] = 1;
+    return 1;
   }
-  else {
-    uVar4 = swv_fsub(param_1[0xf],0x3f800000);
-    swv_fcmp_c(uVar4 & 0x7fffffff,uVar5);
-    if ((bool)in_CY && !(bool)in_ZR) goto LAB_0101d6e0;
-    bVar1 = true;
-  }
-  uVar6 = !bVar1;
-  uVar7 = true;
-  if ((bool)uVar6) {
-    param_1[0x10] = 1;
-    return;
-  }
-  swv_fcmp_b(param_1[0xc] & 0x7fffffff,uVar5);
-  if ((((bool)uVar7 && !(bool)uVar6) ||
-      (swv_fcmp_b(param_1[0xd] & 0x7fffffff,uVar5), (bool)uVar7 && !(bool)uVar6)) ||
-     (swv_fcmp_b(param_1[0xe] & 0x7fffffff,uVar5), (bool)uVar7 && !(bool)uVar6)) {
-    bVar1 = true;
-  }
-  else {
-    bVar1 = false;
-  }
-  swv_fcmp_c(param_1[1] & 0x7fffffff,uVar5);
-  if ((((bool)uVar7 && !(bool)uVar6) ||
-      (swv_fcmp_c(param_1[2] & 0x7fffffff,uVar5), (bool)uVar7 && !(bool)uVar6)) ||
-     ((swv_fcmp_c(param_1[4] & 0x7fffffff,uVar5), (bool)uVar7 && !(bool)uVar6 ||
-      (((swv_fcmp_c(param_1[6] & 0x7fffffff,uVar5), (bool)uVar7 && !(bool)uVar6 ||
-        (swv_fcmp_c(param_1[8] & 0x7fffffff,uVar5), (bool)uVar7 && !(bool)uVar6)) ||
-       (swv_fcmp_c(param_1[9] & 0x7fffffff,uVar5), (bool)uVar7 && !(bool)uVar6)))))) {
-    bVar2 = false;
-  }
-  else {
-    bVar2 = true;
-  }
-  uVar4 = swv_fsub(*param_1,0x3f800000);
-  swv_fcmp_c(uVar4 & 0x7fffffff,uVar5);
-  if (!(bool)uVar7 || (bool)uVar6) {
-    uVar4 = swv_fsub(param_1[5],0x3f800000);
-    swv_fcmp_c(uVar4 & 0x7fffffff,uVar5);
-    if (!(bool)uVar7 || (bool)uVar6) {
-      uVar4 = swv_fsub(param_1[10],0x3f800000);
-      swv_fcmp_c(uVar4 & 0x7fffffff,uVar5);
-      if (!(bool)uVar7 || (bool)uVar6) {
-        bVar3 = true;
-        goto LAB_0101d814;
-      }
-    }
-  }
-  bVar3 = false;
-LAB_0101d814:
-  if (!bVar1) {
-    if (bVar2) {
-      if (bVar3) {
-        uVar5 = 0x3f;
-      }
-      else {
-        uVar5 = 0xf;
-      }
-      param_1[0x10] = uVar5;
-      return;
-    }
-    param_1[0x10] = 7;
-    return;
-  }
-  if (!bVar2 || !bVar3) {
-    param_1[0x10] = 3;
-    return;
-  }
-  param_1[0x10] = 0x13;
-  return;
+  translated = (value = matrix[12] & 0x7fffffff, swv_fcmp_b(value,epsilon),
+                value <= 0x7f800000 && value > epsilon)
+               || (value = matrix[13] & 0x7fffffff, swv_fcmp_b(value,epsilon),
+                   value <= 0x7f800000 && value > epsilon)
+               || (value = matrix[14] & 0x7fffffff, swv_fcmp_b(value,epsilon),
+                   value <= 0x7f800000 && value > epsilon);
+  diagonal = !((value = matrix[1] & 0x7fffffff, swv_fcmp_c(value,epsilon), value > epsilon)
+               || (value = matrix[2] & 0x7fffffff, swv_fcmp_c(value,epsilon), value > epsilon)
+               || (value = matrix[4] & 0x7fffffff, swv_fcmp_c(value,epsilon), value > epsilon)
+               || (value = matrix[6] & 0x7fffffff, swv_fcmp_c(value,epsilon), value > epsilon)
+               || (value = matrix[8] & 0x7fffffff, swv_fcmp_c(value,epsilon), value > epsilon)
+               || (value = matrix[9] & 0x7fffffff, swv_fcmp_c(value,epsilon), value > epsilon));
+  unit = !((value = swv_fsub(matrix[0],0x3f800000) & 0x7fffffff, swv_fcmp_c(value,epsilon),
+            value > epsilon)
+           || (value = swv_fsub(matrix[5],0x3f800000) & 0x7fffffff, swv_fcmp_c(value,epsilon),
+               value > epsilon)
+           || (value = swv_fsub(matrix[10],0x3f800000) & 0x7fffffff, swv_fcmp_c(value,epsilon),
+               value > epsilon));
+  if (translated)
+    matrix[16] = diagonal && unit ? 0x13 : 3;
+  else if (!diagonal)
+    matrix[16] = 7;
+  else
+    matrix[16] = unit ? 0x3f : 0xf;
+  return (int32)matrix[16];
 }
 
 /* ==== 0x0101D864  (file offset 0x1D864)  FUN_0101d864 ================================================ */
@@ -33907,37 +33875,44 @@ void FUN_01025d38(undefined4 *param_1,uint param_2,uint param_3,uint param_4)
   return;
 }
 
-/* ==== 0x01025E3C  (file offset 0x25E3C)  FUN_01025e3c ================================================ */
-void FUN_01025e3c(int param_1)
+/* ==== 0x01025E20  (file offset 0x25E20)  swvTransform_TransposeValue ================================= */
+/* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it; it
+   follows FUN_01025d38's literal pool, the epsilon at 0x01025e1c), reached only by
+   swvTransform_Transpose's tail jump; written from its disassembly (0x01025e20 - 0x01025e38). GUESS:
+   name. JSR-184 1.1, Transform.transpose on the native Transform transform: its matrix (+0xc,
+   swv_types.h) transposed (swv_Matrix4Transpose) and classified again (swv_Matrix4Classify, a tail
+   jump, whose classification word is returned). Evidence: `push {r4, lr}`, `add r0, r0, #0xc` / `mov
+   r4, r0` / `bl 0x01025e3c`, `mov r0, r4` / `pop {r4, lr}` / `b 0x0101d674`. */
+int32 swvTransform_TransposeValue(uint8 *transform)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  undefined4 uVar5;
-  int iVar6;
-  
-  if (*(int *)(param_1 + 0x40) == 0x20 || *(int *)(param_1 + 0x40) == 0x3f) {
+  swv_Matrix4Transpose((uint32 *)(transform + 0xc));
+  return swv_Matrix4Classify((uint32 *)(transform + 0xc));
+}
+
+/* ==== 0x01025E3C  (file offset 0x25E3C)  swv_Matrix4Transpose ======================================== */
+/* GUESS: name. Transposes the float transform matrix (swv_types.h) in place: element [r * 4 + c]
+   swapped with [c * 4 + r] for each r < c. Nothing is done when its classification word (+0x40) is 0x20
+   or 0x3f (the identity, GUESS for 0x20, as swv_Matrix4Invert); the word is left as it was, its one
+   caller, swvTransform_TransposeValue, making it again (swv_Matrix4Classify). Evidence: 0x01025e3c -
+   0x01025e94 (`ldr r1, [r0, #0x40]` / `cmp r1, #0x20` / `cmpne r1, #0x3f` / `bxeq lr`, `add r3, r0, r2,
+   lsl #4` / `add lr, r0, r1, lsl #4`, `ldr r4, [lr, r2, lsl #2]` / `ldr ip, [r3, r1, lsl #2]` and the
+   two `str`, `cmp r1, #4` / `blt`, `cmp r5, #3` / `blt`). */
+void swv_Matrix4Transpose(uint32 *matrix)
+
+{
+  int32 row;
+  int32 column;
+  uint32 value;
+
+  if (matrix[16] == 0x20 || matrix[16] == 0x3f)
     return;
-  }
-  iVar3 = 0;
-  do {
-    iVar1 = iVar3 + 1;
-    if (iVar1 < 4) {
-      iVar4 = param_1 + iVar3 * 0x10;
-      iVar2 = iVar1;
-      do {
-        iVar6 = param_1 + iVar2 * 0x10;
-        uVar5 = *(undefined4 *)(iVar4 + iVar2 * 4);
-        *(undefined4 *)(iVar4 + iVar2 * 4) = *(undefined4 *)(iVar6 + iVar3 * 4);
-        iVar2 = iVar2 + 1;
-        *(undefined4 *)(iVar6 + iVar3 * 4) = uVar5;
-      } while (iVar2 < 4);
+  for (row = 0; row < 3; row++)
+    for (column = row + 1; column < 4; column++) {
+      value = matrix[row * 4 + column];
+      matrix[row * 4 + column] = matrix[column * 4 + row];
+      matrix[column * 4 + row] = value;
     }
-    iVar3 = iVar1;
-  } while (iVar1 < 3);
-  return;
 }
 
 /* ==== 0x01025E98  (file offset 0x25E98)  swv_TryPush ================================================= */
@@ -54765,7 +54740,8 @@ void swv_InitVtbl_Transform(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the Transform BREW vtable
                        (0x44 bytes = 17 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 27 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
+                       swvObj_QueryInterface's table. Slot 16: swvTransform_Transpose (JSR-184
+                       1.1, Transform.transpose); the others not yet identified here. */
   pVtbl[3] = (void *)(ADDRESS_OF_FUNCTION_0103b84c_OFFSET + 0x103b774);
   pVtbl[4] = (void *)(ADDRESS_OF_FUNCTION_0103b6ec_OFFSET + 0x103b780);
   pVtbl[5] = (void *)(ADDRESS_OF_FUNCTION_0103bce8_OFFSET + 0x103b78c);
@@ -54779,7 +54755,7 @@ void swv_InitVtbl_Transform(void **pVtbl)
   pVtbl[0xd] = (void *)(ADDRESS_OF_FUNCTION_0103bc40_OFFSET + 0x103b7ec);
   pVtbl[0xe] = (void *)(ADDRESS_OF_FUNCTION_0103bde8_OFFSET + 0x103b7f8);
   pVtbl[0xf] = (void *)(ADDRESS_OF_FUNCTION_0103be9c_OFFSET + 0x103b804);
-  pVtbl[0x10] = (void *)(ADDRESS_OF_FUNCTION_0103bf18_OFFSET + 0x103b810);
+  pVtbl[0x10] = (void *)(ADDRESS_OF_swvTransform_Transpose_OFFSET + 0x103b810);
   return;
 }
 
@@ -55228,105 +55204,24 @@ undefined4 FUN_0103be9c(int param_1,undefined4 param_2,int param_3)
   return uVar2;
 }
 
-/* ==== 0x0103BF18  (file offset 0x3BF18)  FUN_0103bf18 ================================================ */
-void FUN_0103bf18(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x0103BF18  (file offset 0x3BF18)  swvTransform_Transpose ====================================== */
+/* JSR-184 1.1, Transform.transpose ("Transposes this matrix. The contents of this transformation are
+   replaced with the result."): ISwerveObject slot 16 (+0x40) of Transform (swv_InitVtbl_Transform's
+   pVtbl[0x10]; SwerveTransformVtbl.Transpose). The native object (po->pNative, +4, less 4) goes to
+   swvTransform_TransposeValue by a tail jump, with no error frame (the spec lists no exception), so the
+   slot returns that one's classification word (1 .. 0x3f, swv_Matrix4Classify), not a result code: not
+   0 (GUESS: no caller reads it; kh.mod does not call this slot). Ghidra had pasted in
+   swvTransform_TransposeValue and swv_Matrix4Classify, given the function three phantom parameters and
+   called swv_Matrix4Transpose with none. Evidence: 0x0103bf18 - 0x0103bf24 (`ldr r0, [r0, #4]` / `cmp
+   r0, #0` / `subne r0, r0, #4` / `b 0x01025e20`). */
+int32 swvTransform_Transpose(ISwerveObject *po)
 
 {
-  bool bVar1;
-  bool bVar2;
-  bool bVar3;
-  uint uVar4;
-  undefined4 uVar5;
-  int iVar6;
-  undefined1 uVar7;
-  undefined1 uVar8;
-  
-  iVar6 = *(int *)(param_1 + 4);
-  uVar8 = 1;
-  uVar7 = iVar6 == 0;
-  if (!(bool)uVar7) {
-    iVar6 = iVar6 + -4;
-  }
-  FUN_01025e3c();
-  uVar5 = WORD_HEXADECIMAL_377BA882;
-  swv_fcmp_c(*(uint *)(iVar6 + 0x18) & 0x7fffffff,WORD_HEXADECIMAL_377BA882);
-  if ((((bool)uVar8 && !(bool)uVar7) ||
-      (swv_fcmp_c(*(uint *)(iVar6 + 0x28) & 0x7fffffff,uVar5),
-      (bool)uVar8 && !(bool)uVar7)) ||
-     (swv_fcmp_c(*(uint *)(iVar6 + 0x38) & 0x7fffffff,uVar5),
-     (bool)uVar8 && !(bool)uVar7)) {
-LAB_0101d6e0:
-    bVar1 = false;
-  }
-  else {
-    uVar4 = swv_fsub(*(undefined4 *)(iVar6 + 0x48),0x3f800000);
-    swv_fcmp_c(uVar4 & 0x7fffffff,uVar5);
-    if ((bool)uVar8 && !(bool)uVar7) goto LAB_0101d6e0;
-    bVar1 = true;
-  }
-  uVar7 = !bVar1;
-  uVar8 = true;
-  if ((bool)uVar7) {
-    *(undefined4 *)(iVar6 + 0x4c) = 1;
-    return;
-  }
-  swv_fcmp_b(*(uint *)(iVar6 + 0x3c) & 0x7fffffff,uVar5);
-  if ((((bool)uVar8 && !(bool)uVar7) ||
-      (swv_fcmp_b(*(uint *)(iVar6 + 0x40) & 0x7fffffff,uVar5), (bool)uVar8 && !(bool)uVar7)) ||
-     (swv_fcmp_b(*(uint *)(iVar6 + 0x44) & 0x7fffffff,uVar5), (bool)uVar8 && !(bool)uVar7)) {
-    bVar1 = true;
-  }
-  else {
-    bVar1 = false;
-  }
-  swv_fcmp_c(*(uint *)(iVar6 + 0x10) & 0x7fffffff,uVar5);
-  if ((((bool)uVar8 && !(bool)uVar7) ||
-      (swv_fcmp_c(*(uint *)(iVar6 + 0x14) & 0x7fffffff,uVar5), (bool)uVar8 && !(bool)uVar7)) ||
-     ((swv_fcmp_c(*(uint *)(iVar6 + 0x1c) & 0x7fffffff,uVar5), (bool)uVar8 && !(bool)uVar7 ||
-      (((swv_fcmp_c(*(uint *)(iVar6 + 0x24) & 0x7fffffff,uVar5), (bool)uVar8 && !(bool)uVar7 ||
-        (swv_fcmp_c(*(uint *)(iVar6 + 0x2c) & 0x7fffffff,uVar5), (bool)uVar8 && !(bool)uVar7)) ||
-       (swv_fcmp_c(*(uint *)(iVar6 + 0x30) & 0x7fffffff,uVar5), (bool)uVar8 && !(bool)uVar7)))))) {
-    bVar2 = false;
-  }
-  else {
-    bVar2 = true;
-  }
-  uVar4 = swv_fsub(*(undefined4 *)(iVar6 + 0xc),0x3f800000);
-  swv_fcmp_c(uVar4 & 0x7fffffff,uVar5);
-  if (!(bool)uVar8 || (bool)uVar7) {
-    uVar4 = swv_fsub(*(undefined4 *)(iVar6 + 0x20),0x3f800000);
-    swv_fcmp_c(uVar4 & 0x7fffffff,uVar5);
-    if (!(bool)uVar8 || (bool)uVar7) {
-      uVar4 = swv_fsub(*(undefined4 *)(iVar6 + 0x34),0x3f800000);
-      swv_fcmp_c(uVar4 & 0x7fffffff,uVar5);
-      if (!(bool)uVar8 || (bool)uVar7) {
-        bVar3 = true;
-        goto LAB_0101d814;
-      }
-    }
-  }
-  bVar3 = false;
-LAB_0101d814:
-  if (!bVar1) {
-    if (bVar2) {
-      if (bVar3) {
-        uVar5 = 0x3f;
-      }
-      else {
-        uVar5 = 0xf;
-      }
-      *(undefined4 *)(iVar6 + 0x4c) = uVar5;
-      return;
-    }
-    *(undefined4 *)(iVar6 + 0x4c) = 7;
-    return;
-  }
-  if (!bVar2 || !bVar3) {
-    *(undefined4 *)(iVar6 + 0x4c) = 3;
-    return;
-  }
-  *(undefined4 *)(iVar6 + 0x4c) = 0x13;
-  return;
+  uint8 *transform = (uint8 *)po->pNative;
+
+  if (transform != NULL)
+    transform -= 4;
+  return swvTransform_TransposeValue(transform);
 }
 
 /* ==== 0x0103BF28  (file offset 0x3BF28)  FUN_0103bf28 ================================================ */

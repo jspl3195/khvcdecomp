@@ -791,6 +791,25 @@ typedef struct SwvRect {
  * 0x010027D8, the World's second table, is its two thunks only (an earlier reading took it for a long
  * one: its later words are the World's first table's, 0x010027D0, from +0x10). */
 
+/* ---- the engine's float transform matrix (no struct yet) ----------------------------------------
+ * 0x44 bytes, 17 words: [0x00] .. [0x0f] 16 floats (uint32 bits), [0x10] the classification word.
+ * Held by the native Transform (+0xc), the Camera (its projection, +0x94), the skin's bone sets and
+ * swvGroup_PickCameraValue's transforms. [12] .. [14] are the translation and [3], [7], [11], [15] the
+ * projective part, (0, 0, 0, 1) when the matrix is affine (FUN_0102c8bc: x' = [0] x + [4] y + [8] z +
+ * [12]). swv_Matrix4Classify makes the word ("near": within about 1.5e-5):
+ *   1     general: [3], [7], [11] not near 0 or [15] not near 1.0
+ *   3     affine, with a translation
+ *   7     affine, no translation; [1], [2], [4], [6], [8], [9] not all near 0
+ *   0xf   no translation, those six near 0, [0], [5], [10] not all near 1.0 (a scale)
+ *   0x13  a translation only (the rest the identity's)
+ *   0x3f  the identity (swv_Matrix4SetIdentity sets it too)
+ *   0x20  set by swv_Matrix4Invert (overwritten by its identity's) and swvGroup_PickCameraValue before
+ *         FUN_010048e4 fills the matrix; swv_Matrix4Transpose, swv_Matrix4Invert and FUN_0102c8bc treat
+ *         it as 0x3f (GUESS: the identity bit alone)
+ * GUESS: the bits mean 1 classified, 2 affine, 4 no translation, 8 diagonal, 0x10 unit, 0x20 identity.
+ * Users: swv_Matrix4SetIdentity, swv_Matrix4Copy, swv_Matrix4Invert, swv_Matrix4Transpose,
+ * swv_Matrix4Classify, FUN_0102c8bc (a point by it, by the word). */
+
 /* ---- the engine's fixed-point matrix (no struct yet) --------------------------------------------
  * 0x50 bytes, 20 words (GUESS: the names; FUN_010254f0 steps an array of them, one per bone set,
  * +0xe4 + set * 0x50):

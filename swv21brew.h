@@ -775,7 +775,7 @@ void FUN_0101d37c(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
 void FUN_0101d554(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void swvSkinnedMesh_MarkMovedBones(uint8 *mesh);   /* 0x0101D598 GUESS: name, see swv21brew.c */
 void FUN_0101d620(int param_1);
-void FUN_0101d674(undefined4 *param_1);
+int32 swv_Matrix4Classify(uint32 *matrix);   /* 0x0101D674 GUESS: name, see swv21brew.c */
 void FUN_0101d864(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void FUN_0101d8c8(int param_1);
 void FUN_0101d974(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
@@ -937,7 +937,8 @@ void swvImage2D_ConvertPixel(const uint8 *pixel,int32 format,uint16 *colour,uint
 void FUN_01025c8c(int *param_1,uint *param_2);
 void FUN_01025d30(undefined4 *param_1,uint *param_2);
 void FUN_01025d38(undefined4 *param_1,uint param_2,uint param_3,uint param_4);
-void FUN_01025e3c(int param_1);
+int32 swvTransform_TransposeValue(uint8 *transform);   /* 0x01025E20, no Ghidra function; GUESS: name, see swv21brew.c */
+void swv_Matrix4Transpose(uint32 *matrix);   /* 0x01025E3C GUESS: name, see swv21brew.c */
 undefined4 FUN_01025ec8(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,uint param_6,undefined4 *param_7,undefined4 *param_8, undefined4 *param_9);
 void FUN_010261f0(int param_1);
 void FUN_010262b0(void);
@@ -1485,7 +1486,7 @@ undefined4 FUN_0103bce8(int param_1,undefined4 param_2,int param_3);
 undefined4 FUN_0103bd64(int param_1,int param_2);
 undefined4 FUN_0103bde8(int param_1,int param_2,undefined4 param_3,int param_4,int param_5);
 undefined4 FUN_0103be9c(int param_1,undefined4 param_2,int param_3);
-void FUN_0103bf18(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+int32 swvTransform_Transpose(ISwerveObject *po);   /* 0x0103BF18 JSR-184 1.1, see swv21brew.c */
 undefined4 FUN_0103bf28(int param_1,int param_2);
 void FUN_0103bfac(int param_1,undefined4 *param_2);
 void FUN_0103c03c(int param_1,undefined4 *param_2);
@@ -2372,7 +2373,7 @@ extern undefined4 STRING_INVALID_CHUNK_TYPE_SELF_RELATIVE_OFFSET;   /* was DAT_0
 #define ADDRESS_OF_FUNCTION_0103bc40_OFFSET 0x00000454   /* was DAT_0103b83c (word at 0x0103B83C); PC-relative offset: + 0x103b7ec (the pc) = 0x0103BC40 */
 #define ADDRESS_OF_FUNCTION_0103bde8_OFFSET 0x000005F0   /* was DAT_0103b840 (word at 0x0103B840); PC-relative offset: + 0x103b7f8 (the pc) = 0x0103BDE8 */
 #define ADDRESS_OF_FUNCTION_0103be9c_OFFSET 0x00000698   /* was DAT_0103b844 (word at 0x0103B844); PC-relative offset: + 0x103b804 (the pc) = 0x0103BE9C */
-#define ADDRESS_OF_FUNCTION_0103bf18_OFFSET 0x00000708   /* was DAT_0103b848 (word at 0x0103B848); PC-relative offset: + 0x103b810 (the pc) = 0x0103BF18 */
+#define ADDRESS_OF_swvTransform_Transpose_OFFSET 0x00000708   /* was DAT_0103b848 (word at 0x0103B848); PC-relative offset: + 0x103b810 (the pc) = 0x0103BF18 */
 #define WORD_HEXADECIMAL_42652EE0 0x42652EE0   /* was DAT_0103c038 (word at 0x0103C038); value 0x42652EE0 (1113927392) */
 #define ADDRESS_OF_FUNCTION_0103c118_OFFSET 0xFFFFFF90   /* was DAT_0103c21c (word at 0x0103C21C); PC-relative offset: + 0x103c188 (the pc) = 0x0103C118 */
 #define ADDRESS_OF_FUNCTION_0103c6ec_OFFSET 0x00000558   /* was DAT_0103c220 (word at 0x0103C220); PC-relative offset: + 0x103c194 (the pc) = 0x0103C6EC */

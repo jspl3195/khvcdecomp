@@ -1082,7 +1082,7 @@ typedef struct SwerveTransformVtbl {
     int32 (*TransformArray)(ISwerveObject *po,void *vertexArray,int32 count,void *out);
                                                                          /* +0x38 slot 14, 0x0103bde8 */
     int32 (*TransformVector)(ISwerveObject *po,int32 size,void *vector); /* +0x3c slot 15, 0x0103be9c */
-    int32 (*slot16)();                                                   /* +0x40 slot 16, 0x0103bf18 */
+    int32 (*Transpose)(ISwerveObject *po);                               /* +0x40 slot 16, 0x0103bf18 */
 } SwerveTransformVtbl;
 
 /* ---- The scene's animations (GUESS: names) -------------------------------------------------------
