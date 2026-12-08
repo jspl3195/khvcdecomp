@@ -36007,12 +36007,18 @@ void FUN_01027e90(undefined4 *param_1)
   return;
 }
 
-/* ==== 0x01027EC0  (file offset 0x27EC0)  FUN_01027ec0 ================================================ */
-void FUN_01027ec0(int *param_1)
+/* ==== 0x01027EC0  (file offset 0x27EC0)  swvSection_Construct ======================================== */
+/* GUESS: name. The M3G section reader's base constructor (swv_types.h, the M3G reader, +0x10): only the
+   base vtable 0x0100200C stored, an abstract class (+0 swvSection_Destroy; +4 and +8 the pure virtual
+   trap 0x01000128, which each reader fills). Its two subclasses are the file format's two compression
+   schemes (M3G file format section 6.1, CompressionScheme 0 and 1): swvSectionStored_Construct (vtable
+   0x010022D4) and swvSectionZlib_Construct (0x010022E0), its only callers. r0 is left the reader; both
+   reload r0 straight after, hence void. Evidence: 0x01027ec0 - 0x01027ecc (`ldr r1, [pc, #8]` / `add
+   r1, pc, r1` / `str r1, [r0]`, `bx lr`). */
+void swvSection_Construct(uint8 *section)
 
 {
-  *param_1 = DATA_AT_0100200C_OFFSET + 0x1027ecc;
-  return;
+  *(uint32 *)section = DATA_AT_0100200C_OFFSET + 0x1027ecc;
 }
 
 /* ==== 0x01027ED4  (file offset 0x27ED4)  FUN_01027ed4 ================================================ */
@@ -36602,13 +36608,13 @@ int * FUN_01028abc(int *param_1)
 
 /* ==== 0x01028AFC  (file offset 0x28AFC)  swvSectionStored_Construct ================================== */
 /* GUESS: name. The stored-section reader's constructor (swvSection_CreateStored calls it): the base
-   constructor FUN_01027ec0 (base vtable 0x0100200C), then its own vtable (0x010022D4) and +8 = 0;
+   constructor swvSection_Construct (base vtable 0x0100200C), then its own vtable (0x010022D4) and +8 = 0;
    returns section. Evidence: 0x01028afc - 0x01028b20 (`mov r4, r0` / `bl 0x01027ec0`, r0 the object:
    Ghidra had dropped it; `str r0, [r4, #0]`, `str r0, [r4, #8]`, `mov r0, r4`). */
 uint8 *swvSectionStored_Construct(uint8 *section)
 
 {
-  FUN_01027ec0((int *)section);
+  swvSection_Construct(section);
   *(uint32 *)section = VTABLE_SECTION_STORED_OFFSET + 0x1028b14;
   *(int32 *)(section + 8) = 0;
   return section;
@@ -36616,13 +36622,13 @@ uint8 *swvSectionStored_Construct(uint8 *section)
 
 /* ==== 0x01028B28  (file offset 0x28B28)  swvSectionZlib_Construct ==================================== */
 /* GUESS: name. The zlib-section reader's constructor (swvSection_CreateZlib calls it): the base
-   constructor FUN_01027ec0 (base vtable 0x0100200C), then its own vtable (0x010022E0), +8 (the zlib
-   stream) and +0xc = 0; returns section. Evidence: 0x01028b28 - 0x01028b50 (`mov r4, r0` / `bl
+   constructor swvSection_Construct (base vtable 0x0100200C), then its own vtable (0x010022E0), +8 (the
+   zlib stream) and +0xc = 0; returns section. Evidence: 0x01028b28 - 0x01028b50 (`mov r4, r0` / `bl
    0x01027ec0`, r0 the object: Ghidra had dropped it; the three `str`, `mov r0, r4`). */
 uint8 *swvSectionZlib_Construct(uint8 *section)
 
 {
-  FUN_01027ec0((int *)section);
+  swvSection_Construct(section);
   *(uint32 *)section = VTABLE_SECTION_ZLIB_OFFSET + 0x1028b40;
   *(int32 *)(section + 8) = 0;
   *(int32 *)(section + 0xc) = 0;
@@ -37781,15 +37787,16 @@ void swvHalfwordArray_Destroy(uint8 *array,int32 deleting)
     helper_free(array);
 }
 
-/* ==== 0x01029FC8  (file offset 0x29FC8)  FUN_01029fc8 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x0100200C +0x0;
-   written from its disassembly (0x01029fc8 - 0x01029fd4). The base destructor (GUESS): puts the base
-   class's vtable back. param_2 (the free flag its callers pass, 0) is not read. */
-void FUN_01029fc8(int *param_1,int param_2)
+/* ==== 0x01029FC8  (file offset 0x29FC8)  swvSection_Destroy ========================================== */
+/* A routine Ghidra has no function for, reached only through slot +0x0 of the M3G section reader's base
+   vtable 0x0100200C; written from its disassembly. GUESS: name. The base destructor: the root table
+   0x0100203C stored back. freeIt is not read (the subclass destructors, swvSectionStored_Destroy and
+   swvSectionZlib_Destroy, call it with 0 and free the reader themselves). Evidence: 0x01029fc8 -
+   0x01029fd4 (`ldr r1, [pc, #8]` / `add r1, pc, r1` / `str r1, [r0]`, `bx lr`). */
+void swvSection_Destroy(uint8 *section,int32 freeIt)
 
 {
-  *param_1 = DATA_AT_0100203C_OFFSET_45 + 0x1029fd4;
-  return;
+  *(uint32 *)section = DATA_AT_0100203C_OFFSET_45 + 0x1029fd4;
 }
 
 /* ==== 0x01029FDC  (file offset 0x29FDC)  FUN_01029fdc ================================================ */
@@ -37998,35 +38005,35 @@ void FUN_0102a910(int *param_1,int param_2)
 }
 
 /* ==== 0x0102A974  (file offset 0x2A974)  swvSectionStored_Destroy ==================================== */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010022D4 +0x0;
-   written from its disassembly (0x0102a974 - 0x0102a9a8). The stored-section reader's destructor
-   (GUESS): its class's vtable back, then the base destructor FUN_01029fc8 (with 0) and, when freeIt is
-   set, frees the object (helper_free's second entry, 0x0102990c; a tail jump: `ldmiane` / `bne`). The
-   M3G reader destroys its section reader through slot 0 with 1 (swvM3GReader_Feed, swvM3GReader_End,
+/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010022D4 +0x0; written
+   from its disassembly (0x0102a974 - 0x0102a9a8). The stored-section reader's destructor (GUESS): its
+   class's vtable back, then the base destructor swvSection_Destroy (with 0) and, when freeIt is set, frees
+   the object (helper_free's second entry, 0x0102990c; a tail jump: `ldmiane` / `bne`). The M3G reader
+   destroys its section reader through slot 0 with 1 (swvM3GReader_Feed, swvM3GReader_End,
    swvM3GReader_Begin). */
 void swvSectionStored_Destroy(uint8 *section,int32 freeIt)
 
 {
   *(uint32 *)section = VTABLE_SECTION_STORED_OFFSET_2 + 0x102a98c;
-  FUN_01029fc8((int *)section,0);
+  swvSection_Destroy(section,0);
   if (freeIt != 0)
     helper_free(section);
 }
 
 /* ==== 0x0102A9B0  (file offset 0x2A9B0)  swvSectionZlib_Destroy ====================================== */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010022E0 +0x0;
-   written from its disassembly (0x0102a9b0 - 0x0102a9fc). The zlib-section reader's destructor (GUESS):
-   its class's vtable back; the zlib stream at +8 torn down by thunk_FUN_01039670 when FUN_01039670 says 0
-   (both free it and clear the word, so the second finds nothing); then the base destructor FUN_01029fc8
-   (with 0) and, when freeIt is set, frees the object (helper_free's second entry, 0x0102990c; a tail
-   jump). Called through slot 0 with 1, like swvSectionStored_Destroy. */
+/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010022E0 +0x0; written
+   from its disassembly (0x0102a9b0 - 0x0102a9fc). The zlib-section reader's destructor (GUESS): its
+   class's vtable back; the zlib stream at +8 torn down by thunk_FUN_01039670 when FUN_01039670 says 0
+   (both free it and clear the word, so the second finds nothing); then the base destructor
+   swvSection_Destroy (with 0) and, when freeIt is set, frees the object (helper_free's second entry,
+   0x0102990c; a tail jump). Called through slot 0 with 1, like swvSectionStored_Destroy. */
 void swvSectionZlib_Destroy(uint8 *section,int32 freeIt)
 
 {
   *(uint32 *)section = VTABLE_SECTION_ZLIB_OFFSET_2 + 0x102a9c8;
   if (FUN_01039670((uint32 *)(section + 8)) == 0)
     thunk_FUN_01039670((uint32 *)(section + 8));
-  FUN_01029fc8((int *)section,0);
+  swvSection_Destroy(section,0);
   if (freeIt != 0)
     helper_free(section);
 }

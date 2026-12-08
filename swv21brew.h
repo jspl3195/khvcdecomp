@@ -168,7 +168,7 @@ void FUN_01029b74(int *param_1,int param_2);   /* 0x01029B74, no Ghidra function
 void swvWordArray_Destroy(uint8 *array,int32 deleting);   /* 0x01029C6C no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01029cc4(int *param_1,int param_2);   /* 0x01029CC4, no Ghidra function */
 void swvHalfwordArray_Destroy(uint8 *array,int32 deleting);   /* 0x01029F10 no Ghidra function; GUESS: name, see swv21brew.c */
-void FUN_01029fc8(int *param_1,int param_2);   /* 0x01029FC8, no Ghidra function */
+void swvSection_Destroy(uint8 *section,int32 freeIt);   /* 0x01029FC8 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01029ff8(int *param_1,int param_2);   /* 0x01029FF8, no Ghidra function */
 void FUN_0102a138(int *param_1,int param_2);   /* 0x0102A138, no Ghidra function */
 void FUN_0102a4cc(int *param_1,int param_2);   /* 0x0102A4CC, no Ghidra function */
@@ -988,7 +988,7 @@ void FUN_01027dbc(undefined4 *param_1);
 int * FUN_01027e10(int *param_1);
 void swvHalfwordArray_Construct(uint8 *array);   /* 0x01027E6C GUESS: name, see swv21brew.c */
 void FUN_01027e90(undefined4 *param_1);
-void FUN_01027ec0(int *param_1);
+void swvSection_Construct(uint8 *section);   /* 0x01027EC0 GUESS: name, see swv21brew.c */
 void FUN_01027ed4(int *param_1,int param_2,int param_3);
 int * FUN_01027eec(int *param_1);
 undefined4 * FUN_01028030(undefined4 *param_1,undefined4 *param_2);

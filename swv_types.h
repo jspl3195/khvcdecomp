@@ -674,7 +674,11 @@ typedef struct SwvKeyframeSequence {
  *   +0x44             the object bytes the record reader took (must equal +0x34)
  *   +0x48 / +0x54     the two file identifiers (section 5; 12 bytes each)
  *   +0x64             the read's state: 0 new, 1 begun, 2 reading, 3 ended, 4 failed
- *   +0x70 .. +0x7c    the record reader's state, ObjectType byte, Length and record buffer (section 7) */
+ *   +0x70 .. +0x7c    the record reader's state, ObjectType byte, Length and record buffer (section 7)
+ * The section reader (+0x10) is one of two subclasses of an abstract base (swvSection_Construct, vtable
+ * 0x0100200C: +0 swvSection_Destroy, +4 / +8 the pure virtual trap), one for each CompressionScheme
+ * (section 6.1): 0 swvSectionStored_Construct (vtable 0x010022D4), 1 swvSectionZlib_Construct
+ * (0x010022E0, +8 the zlib stream). */
 
 /* ---- the lighting colour ---------------------------------------------------------------------------
  * Three int32, red, green, blue, in 8.8 fixed point (0x100 is 1.0; no struct yet). Made from the RGB
