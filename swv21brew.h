@@ -912,7 +912,7 @@ void FUN_010240fc(int param_1,int param_2);
 void FUN_0102412c(int param_1,int *param_2);
 void FUN_010241f4(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void swvRaster_SetAlphaTarget(uint8 *raster,uint8 *alpha,int32 stride);   /* 0x01024274 GUESS: name, see swv21brew.c */
-void FUN_01024280(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,undefined4 param_6,undefined4 param_7);
+void swvRaster_SetTarget(uint8 *raster,uint16 *pixels,int32 width,int32 height,int32 stride,uint16 *depthBuffer,int32 depthBufferFlag);   /* 0x01024280 GUESS: name, see swv21brew.c */
 void FUN_010242a4(int param_1);
 void FUN_01024338(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,uint param_4, int param_5);
 void FUN_010246a0(uint *param_1,uint *param_2,undefined4 param_3);
@@ -1329,7 +1329,7 @@ int32 swvObject3D_RemoveAnimationTrack(ISwerveObject *po,ISwerveObject *track); 
 void FUN_010352f4(int param_1);
 void swvObject3D_SetUserId(ISwerveObject *po,int32 userId);   /* 0x01035304 JSR-184 1.1, see swv21brew.c */
 undefined4 FUN_01035318(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-int FUN_01035388(int param_1);
+int swvRenderer_DepthBuffer(int param_1);   /* 0x01035388 GUESS: name, see swv21brew.c */
 void FUN_01035404(undefined4 param_1,byte *param_2);
 void FUN_01035488(undefined4 param_1,undefined4 param_2);
 void FUN_010354b4(undefined4 param_1,undefined4 param_2);

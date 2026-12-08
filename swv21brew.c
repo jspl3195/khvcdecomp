@@ -4943,13 +4943,13 @@ void swvCleanupFrame_DestroyAll(uint8 *frame)
 /* ==== 0x01005104  (file offset 0x05104)  FUN_01005104 ================================================ */
 /* GUESS (not yet rewritten): the Background clear (JSR-184 1.1, Graphics3D.clear) of the viewport in
    param_1 (+4 the target, +8 the rasteriser) with the Background param_2 (NULL: the colour and alpha are
-   cleared to 0 and the depth cleared too, the spec's defaults of transparent black and the maximum
-   depth): +0x1c the ARGB colour, +0x20 the image, +0x24 / +0x28 the x / y image modes (JSR-184 1.1,
-   Background: 0x20 BORDER, 0x21 REPEAT), +0x2c .. +0x38 the crop rectangle, +0x3c / +0x40 the colour and
-   depth clear enables (+0x40 gates the depth clear at the end). With a BORDER image it fills the strips
-   around it with the colour (swv_FillRect: above, below, left, right) and draws the image (FUN_0102329c,
-   FUN_01024a8c); without one, swv_FillRect over the whole viewport. With the depth clear on it ends by
-   setting the z-buffer (FUN_01035388) to 0xffff. Differs from 1.1 (GUESS: left to its callers): no error
+   cleared to 0 and the depth cleared too, the spec's defaults of transparent black and the maximum depth):
+   +0x1c the ARGB colour, +0x20 the image, +0x24 / +0x28 the x / y image modes (JSR-184 1.1, Background:
+   0x20 BORDER, 0x21 REPEAT), +0x2c .. +0x38 the crop rectangle, +0x3c / +0x40 the colour and depth clear
+   enables (+0x40 gates the depth clear at the end). With a BORDER image it fills the strips around it with
+   the colour (swv_FillRect: above, below, left, right) and draws the image (FUN_0102329c, FUN_01024a8c);
+   without one, swv_FillRect over the whole viewport. With the depth clear on it ends by setting the
+   z-buffer (swvRenderer_DepthBuffer) to 0xffff. Differs from 1.1 (GUESS: left to its callers): no error
    -1301 (IllegalArgumentException) here for a background image in another format than the target, nor
    -1300 (IllegalStateException) when no target is bound. */
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
@@ -5169,7 +5169,7 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
                 iVar6 = *(int *)(param_2 + 0x20);
                 FUN_0101d37c(iVar6,iStack_28);
                 *(undefined4 *)(param_1 + 0x9bc) = *(undefined4 *)(iVar6 + 0x4c);
-                uVar2 = FUN_01035388(param_1,iStack_9c,iVar11 * iStack_9c * 2);
+                uVar2 = swvRenderer_DepthBuffer(param_1,iStack_9c,iVar11 * iStack_9c * 2);
                 /* the binary: a tail jump to the thunk (Ghidra had merged it, swv_memcpy and rt_memcpy) */
                 thunk_swv_memcpy(uVar2,*(undefined4 *)(param_1 + 0x9bc),iVar11 * iStack_9c * 2);
                 return uVar2;
@@ -5440,7 +5440,7 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
           return uVar2;
         }
         iVar6 = *(int *)(*(int *)(param_1 + 4) + 0x40) * *(int *)(*(int *)(param_1 + 4) + 0x3c);
-        uVar2 = FUN_01035388(param_1,iVar6,iVar6 * 2);
+        uVar2 = swvRenderer_DepthBuffer(param_1,iVar6,iVar6 * 2);
         thunk_swv_memset(uVar2,0xff);
       }
       goto swv_memset;
@@ -5483,7 +5483,7 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
 swv_memset:
   iVar8 = *(int *)(*(int *)(param_1 + 4) + 0x40) * *(int *)(*(int *)(param_1 + 4) + 0x3c);
   iVar6 = iVar8 * 2;
-  uVar2 = FUN_01035388(param_1,iVar8,iVar6);
+  uVar2 = swvRenderer_DepthBuffer(param_1,iVar8,iVar6);
   /* the binary: a tail jump to the thunk (Ghidra had merged it and swv_memset) */
   thunk_swv_memset(uVar2,0xff,iVar6);
   return uVar2;
@@ -5531,7 +5531,7 @@ void FUN_01005f28(int param_1,int param_2,int param_3,int param_4,int param_5)
   int iVar1;
   int iVar2;
   
-  iVar1 = FUN_01035388();
+  iVar1 = swvRenderer_DepthBuffer();
   iVar2 = 0;
   iVar1 = iVar1 + (*(int *)(*(int *)(param_1 + 4) + 0x3c) * param_3 + param_2) * 2;
   if (param_5 < 1) {
@@ -9060,7 +9060,7 @@ void FUN_0100973c(int param_1,int param_2,int param_3,int param_4,int param_5,in
   undefined2 *puVar6;
   int iVar7;
   
-  iVar3 = FUN_01035388();
+  iVar3 = swvRenderer_DepthBuffer();
   iVar7 = 0;
   puVar6 = (undefined2 *)(iVar3 + param_10 * param_3 * 2 + param_2 * 2);
   if (param_5 < 1) {
@@ -32305,26 +32305,26 @@ void FUN_01023ff4(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
 
 /* ==== 0x01024058  (file offset 0x24058)  swvRenderer_BindGraphics3D ================================== */
 /* GUESS: name. Slot +0x08 of the renderer's engine vtable (0x01002398): binds the renderer to the
-   Graphics3D (called by FUN_01021a78 with the Graphics3D's renderer, +0xa8, and the Graphics3D):
-   renderer +4 = the Graphics3D; the renderer's depth buffer array (+0x9ac; items +0x9b0, count +0x9b4)
-   resized by FUN_01023184 to the clipped target's width * height (+0x3c * +0x40), or to 0 when the
-   Graphics3D has a depth buffer of its own (+0x90; GUESS); then the raster (+8) set up by FUN_01024280
-   with the clipped target's first pixel (+0x44), its width and height, the row stride (+0x1c), the
-   depth buffer FUN_01035388 picks (the Graphics3D's +0x90, else the renderer's own when not empty, else
-   NULL) and the depth buffer flag (+0x9c); its alpha buffer by swvRaster_SetAlphaTarget (the
-   Graphics3D's +0x8c plane, +0x88 stride); and last the depth buffer flag again by
-   swvRaster_SetDepthBufferEnabled, a tail jump (Ghidra had pasted it in as a store). The Graphics3D is
-   read again from renderer +4 after each call, as the code does. Evidence: 0x01024058 - 0x010240f8
-   (`str r1, [r0, #4]`, `mul r1, r6, r5` / `bl 0x01023184`, `ldr r3, [r0, #0x9c]` / `bl 0x01035388`,
-   `ldr r1, [r0, #0x1c]!` / `ldr ip, [r0, #0x28]` / `stm sp, {r1, r2, r3}` / `bl 0x01024280`, `ldr r2,
-   [r0, #0x88]!` / `ldr r1, [r0, #4]` / `bl 0x01024274`, `ldr r1, [r0, #0x9c]` / `b 0x01021aac`). */
+   Graphics3D (called by FUN_01021a78 with the Graphics3D's renderer, +0xa8, and the Graphics3D): renderer
+   +4 = the Graphics3D; the renderer's depth buffer array (+0x9ac; items +0x9b0, count +0x9b4) resized by
+   FUN_01023184 to the clipped target's width * height (+0x3c * +0x40), or to 0 when the Graphics3D has a
+   depth buffer of its own (+0x90; GUESS); then the raster (+8) set up by swvRaster_SetTarget with the
+   clipped target's first pixel (+0x44), its width and height, the row stride (+0x1c), the depth buffer
+   swvRenderer_DepthBuffer picks (the Graphics3D's +0x90, else the renderer's own when not empty, else
+   NULL) and the depth buffer flag (+0x9c); its alpha buffer by swvRaster_SetAlphaTarget (the Graphics3D's
+   +0x8c plane, +0x88 stride); and last the depth buffer flag again by swvRaster_SetDepthBufferEnabled, a
+   tail jump (Ghidra had pasted it in as a store). The Graphics3D is read again from renderer +4 after each
+   call, as the code does. Evidence: 0x01024058 - 0x010240f8 (`str r1, [r0, #4]`, `mul r1, r6, r5` / `bl
+   0x01023184`, `ldr r3, [r0, #0x9c]` / `bl 0x01035388`, `ldr r1, [r0, #0x1c]!` / `ldr ip, [r0, #0x28]` /
+   `stm sp, {r1, r2, r3}` / `bl 0x01024280`, `ldr r2, [r0, #0x88]!` / `ldr r1, [r0, #4]` / `bl 0x01024274`,
+   `ldr r1, [r0, #0x9c]` / `b 0x01021aac`). */
 void swvRenderer_BindGraphics3D(uint8 *renderer,uint8 *graphics)
 
 {
   int32 width;
   int32 height;
   int32 depthBufferFlag;
-  int32 depthBuffer;
+  uint16 *depthBuffer;
 
   *(uint8 **)(renderer + 4) = graphics;
   width = *(int32 *)(graphics + 0x3c);
@@ -32334,10 +32334,10 @@ void swvRenderer_BindGraphics3D(uint8 *renderer,uint8 *graphics)
   else
     FUN_01023184((int *)(renderer + 0x9ac),0);
   depthBufferFlag = *(int32 *)(*(uint8 **)(renderer + 4) + 0x9c);
-  depthBuffer = FUN_01035388((int)renderer);
+  depthBuffer = (uint16 *)swvRenderer_DepthBuffer((int)renderer);
   graphics = *(uint8 **)(renderer + 4);
-  FUN_01024280(*(int32 *)(renderer + 8),*(int32 *)(graphics + 0x44),width,height,
-               *(int32 *)(graphics + 0x1c),depthBuffer,depthBufferFlag);
+  swvRaster_SetTarget(*(uint8 **)(renderer + 8),*(uint16 **)(graphics + 0x44),width,height,
+                      *(int32 *)(graphics + 0x1c),depthBuffer,depthBufferFlag);
   graphics = *(uint8 **)(renderer + 4);
   swvRaster_SetAlphaTarget
             (*(uint8 **)(renderer + 8),*(uint8 **)(graphics + 0x8c),*(int32 *)(graphics + 0x88));
@@ -32482,18 +32482,27 @@ void swvRaster_SetAlphaTarget(uint8 *raster,uint8 *alpha,int32 stride)
   *(int32 *)(raster + 0x264) = stride;
 }
 
-/* ==== 0x01024280  (file offset 0x24280)  FUN_01024280 ================================================ */
-void FUN_01024280(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
-                 undefined4 param_5,undefined4 param_6,undefined4 param_7)
+/* ==== 0x01024280  (file offset 0x24280)  swvRaster_SetTarget ========================================= */
+/* GUESS: name. Sets the raster's target: the colour buffer (RGB565; +0x27c), its width and height
+   (+0x280 / +0x284; swv_FillRect clips to them), its row stride in bytes (+0x288), the 16-bit depth
+   buffer (+0x2a0; its row is width * 2 bytes: swv_RasterTriangleSetup points the span's +0x0c at +0x2a0
+   + width * y * 2, FUN_0100b280 reads it the same way) and the depth buffer flag (+0x2a8, as
+   swvRaster_SetDepthBufferEnabled; GUESS: the depthBuffer flag of JSR-184 1.1, Graphics3D.bindTarget).
+   Its one caller, swvRenderer_BindGraphics3D, passes the clipped target's first pixel, width, height
+   and stride, swvRenderer_DepthBuffer's buffer and the Graphics3D's +0x9c. Evidence: 0x01024280 -
+   0x010242a0 (`add r0, r0, #0x27c`, `ldr ip, [sp, #8]` / `ldr lr, [sp, #0xc]` / `ldr r4, [sp, #0x10]`
+   the stack arguments, `stm r0!, {r1, r2, r3, ip}`, `str lr, [r0, #0x14]!` (+0x2a0), `str r4, [r0, #8]`
+   (+0x2a8)). */
+void swvRaster_SetTarget(uint8 *raster,uint16 *pixels,int32 width,int32 height,int32 stride,
+                         uint16 *depthBuffer,int32 depthBufferFlag)
 
 {
-  *(undefined4 *)(param_1 + 0x27c) = param_2;
-  *(undefined4 *)(param_1 + 0x280) = param_3;
-  *(undefined4 *)(param_1 + 0x284) = param_4;
-  *(undefined4 *)(param_1 + 0x288) = param_5;
-  *(undefined4 *)(param_1 + 0x2a0) = param_6;
-  *(undefined4 *)(param_1 + 0x2a8) = param_7;
-  return;
+  *(uint16 **)(raster + 0x27c) = pixels;
+  *(int32 *)(raster + 0x280) = width;
+  *(int32 *)(raster + 0x284) = height;
+  *(int32 *)(raster + 0x288) = stride;
+  *(uint16 **)(raster + 0x2a0) = depthBuffer;
+  *(int32 *)(raster + 0x2a8) = depthBufferFlag;
 }
 
 /* ==== 0x010242A4  (file offset 0x242A4)  FUN_010242a4 ================================================ */
@@ -49197,8 +49206,16 @@ undefined4 FUN_01035318(int param_1,undefined4 param_2,undefined4 param_3,undefi
   return uVar2;
 }
 
-/* ==== 0x01035388  (file offset 0x35388)  FUN_01035388 ================================================ */
-int FUN_01035388(int param_1)
+/* ==== 0x01035388  (file offset 0x35388)  swvRenderer_DepthBuffer ===================================== */
+/* GUESS: name (not yet rewritten). The renderer's depth buffer: the bound Graphics3D's (+4) own (+0x90,
+   the target image's +0x4c when the image's vtable +0x2c gives 0x18, Class24; GUESS) when there is one,
+   else the renderer's depth buffer array's items (+0x9b0) when its count (+0x9b4) is not 0, else NULL.
+   Callers: swvRenderer_BindGraphics3D (for swvRaster_SetTarget), the Background clear FUN_01005104 (it
+   sets the buffer to 0xffff), FUN_01005f28 and FUN_0100973c (Ghidra gives some calls phantom arguments:
+   it takes r0 only). Evidence: 0x01035388 - 0x010353b0 (`ldr r1, [r0, #4]` / `ldrne r1, [r1, #0x90]` /
+   `cmpne r1, #0` / `movne r0, r1` / `bxne lr`, `ldr r1, [r0, #0x9b4]` / `ldrne r0, [r0, #0x9b0]` /
+   `moveq r0, #0`). */
+int swvRenderer_DepthBuffer(int param_1)
 
 {
   int iVar1;
