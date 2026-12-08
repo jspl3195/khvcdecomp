@@ -887,7 +887,7 @@ void swvAnimationController_SetSpeedValue(uint8 *controller,uint32 speed,int32 w
 void swvLight_SetSpotAngleValue(uint8 *light,uint32 angle);   /* 0x0102327C JSR-184 1.1, see swv21brew.c */
 void swvLight_SetSpotExponentValue(uint8 *light,uint32 exponent);   /* 0x0102328C JSR-184 1.1, see swv21brew.c */
 void swvRaster_SetImageTexture(int param_1,int *param_2);   /* 0x0102329C GUESS: name, see swv21brew.c */
-void FUN_01023420(int *param_1,int param_2,int param_3,undefined4 param_4);
+void swvArray_Reserve(uint8 *array,int32 capacity,int32 count);   /* 0x01023420 GUESS: name, see swv21brew.c */
 undefined4 FUN_010234bc(int param_1,int param_2,undefined4 param_3,uint param_4,int param_5);
 void swvVertexBuffer_SetTexCoordsValue(uint8 *buffer,uint32 index,uint8 *texCoords,uint32 scale,int32 length,const uint32 *bias);   /* 0x0102358C JSR-184 1.1, see swv21brew.c */
 void FUN_01023678(int param_1,uint param_2,int param_3);
@@ -979,7 +979,7 @@ int * FUN_01027b6c(int *param_1);
 void swvProceduralImage_ConstructArray(uint8 *holder);   /* 0x01027BF4 GUESS: name, see swv21brew.c */
 void swvObject3D_Construct(uint8 *object);   /* 0x01027C34 GUESS: name, see swv21brew.c */
 void FUN_01027c84(undefined4 *param_1);
-void FUN_01027cb4(int *param_1);
+void swvArray_Construct(uint8 *array);   /* 0x01027CB4 GUESS: name, see swv21brew.c */
 void FUN_01027cd8(int *param_1);
 void FUN_01027cfc(int param_1);
 int * FUN_01027d0c(int *param_1);
@@ -1048,7 +1048,7 @@ void FUN_01029a10(int *param_1,int param_2,undefined4 param_3,undefined4 param_4
 void swvObject3D_Destroy(uint8 *object,int32 deleting);   /* 0x01029A54 GUESS: name, see swv21brew.c */
 void FUN_01029ac0(int *param_1,int param_2);
 void FUN_01029bf4(undefined4 param_1,int param_2);
-void FUN_01029c00(int *param_1);
+void swvArray_Destroy(uint8 *array,int32 deleting);   /* 0x01029C00 GUESS: name, see swv21brew.c */
 void FUN_01029c14(int *param_1,int param_2);
 void FUN_01029d1c(int *param_1,int param_2);
 void FUN_01029d74(int *param_1,int param_2);

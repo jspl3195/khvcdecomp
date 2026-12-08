@@ -2835,9 +2835,9 @@ int AEEStaticMod_New(int16 nSize,IShell *pIShell,AEEHelperFuncs *ph,IModule **pp
    object cannot animate its property (track +0x24; the object's IsAnimatable, engine vtable +0x20); the
    track list at +0x10 made on first use (0x20 bytes, two engine dynamic arrays: the tracks, and at +0x10
    how many tracks each property has, the properties in the list's order; each array initialised by
-   FUN_01027cb4, then given its static engine vtable, 0x010025AC and 0x01001EE8); then the track inserted
-   into the list by swvObject3D_InsertAnimationTrack (0x01002B00, a tail jump Ghidra had merged into this
-   function). No result (r0 is left as the insert leaves it). Ghidra had read r2 / r3 as two more
+   swvArray_Construct, then given its static engine vtable, 0x010025AC and 0x01001EE8); then the track
+   inserted into the list by swvObject3D_InsertAnimationTrack (0x01002B00, a tail jump Ghidra had merged
+   into this function). No result (r0 is left as the insert leaves it). Ghidra had read r2 / r3 as two more
    parameters (r3 is only pushed to keep the stack aligned). Evidence: 0x01002a58 - 0x01002af0 (`movs r6,
    r1` / `bleq`, `ldr r1, [r6, #0x24]` / `blx r2` / `cmp r0, #0x0` / `bleq`, `ldr r0, [r4, #0x10]` / `bne`,
    `mov r0, #0x20` / `bl 0x0102cc00`, `bl 0x01027cb4` twice with r5 and r5 + 0x10, `add r0, pc, r0` / `str
@@ -2858,9 +2858,9 @@ void swvObject3D_AddAnimationTrackValue(uint8 *object,uint8 *track)
   if (*(uint8 **)(object + 0x10) == NULL) {
     tracks = (uint8 *)swv_New(0x20);
     if (tracks != NULL) {
-      FUN_01027cb4((int *)tracks);
+      swvArray_Construct(tracks);
       *(int32 *)tracks = DATA_AT_010025AC_OFFSET + 0x1002ac8;
-      FUN_01027cb4((int *)(tracks + 0x10));
+      swvArray_Construct(tracks + 0x10);
       *(int32 *)(tracks + 0x10) = DATA_AT_01001EE8_OFFSET + 0x1002ae0;
     }
     *(uint8 **)(object + 0x10) = tracks;
@@ -5865,7 +5865,7 @@ int FUN_01006518(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
   if (iVar1 != 0 && unaff_r10 != 0) {
     piVar2 = (int *)swv_New_2(0x10);
     if (piVar2 != (int *)0x0) {
-      FUN_01027cb4(piVar2);
+      swvArray_Construct((uint8 *)piVar2);
       *piVar2 = DATA_AT_01002628_OFFSET + 0x10065cc;
     }
     *(int **)(param_1 + 0x14) = piVar2;
@@ -12705,19 +12705,19 @@ int * FUN_0100e810(undefined4 param_1,undefined4 param_2,undefined4 param_3,unde
     *piVar2 = INTEGER_MINUS_50960 + 0x100e83c;
     piVar2[1] = iVar1 + 0x100e844;
     piVar2[0x2b] = 0;
-    FUN_01027cb4(piVar2 + 0x2c);
+    swvArray_Construct((uint8 *)(piVar2 + 0x2c));
     piVar2[0x2c] = DATA_AT_01002614_OFFSET + 0x100e864;
-    FUN_01027cb4(piVar2 + 0x30);
+    swvArray_Construct((uint8 *)(piVar2 + 0x30));
     piVar2[0x30] = DATA_AT_01002600_OFFSET + 0x100e87c;
-    FUN_01027cb4(piVar2 + 0x34);
+    swvArray_Construct((uint8 *)(piVar2 + 0x34));
     piVar2[0x34] = DATA_AT_0100263C_OFFSET + 0x100e894;
-    FUN_01027cb4(piVar2 + 0x38);
+    swvArray_Construct((uint8 *)(piVar2 + 0x38));
     piVar2[0x38] = DATA_AT_01001FC0_OFFSET + 0x100e8ac;
     piVar2[0x3c] = 0;
     piVar2[0x3d] = 1;
     piVar2[0x3e] = 1;
     piVar2[0x40] = 0;
-    FUN_01027cb4(piVar2 + 0x41);
+    swvArray_Construct((uint8 *)(piVar2 + 0x41));
     piVar2[0x41] = DATA_AT_010024DC_OFFSET + 0x100e8e0;
   }
   return piVar2;
@@ -13848,7 +13848,7 @@ undefined4 swvPick_Record(void)
 /* GUESS: name. The list of alignment reference trackers (swv_types.h, the alignment reference trackers),
    kept in the engine globals (FUN_0102ecec, +0x28) and made on first use: 0x14 bytes (swv_New_2), the
    base engine vtable 0x0100203C and then its own, 0x010023E0, and at +4 an engine dynamic array
-   (FUN_01027cb4, then its vtable 0x01002664); the new list is pushed on the engine's cleanup stack
+   (swvArray_Construct, then its vtable 0x01002664); the new list is pushed on the engine's cleanup stack
    (swvCleanupStack_Push on swv_CleanupStack) and popped (swv_CleanupPop) once it is stored. The second
    hand-over test is dead code (the list was moved out of the held pointer just before: an inlined
    reference holder's release, which Ghidra dropped): it is kept. Evidence: 0x0100f810 - 0x0100f8d8 (`ldr
@@ -13868,7 +13868,7 @@ uint8 *swvAlignment_Trackers(void)
     if (list != NULL) {
       *(uint32 *)list = DATA_AT_0100203C_OFFSET_4 + 0x100f844;
       *(uint32 *)list = DATA_AT_010023E0_OFFSET + 0x100f850;
-      FUN_01027cb4((int *)(list + 4));
+      swvArray_Construct(list + 4);
       *(uint32 *)(list + 4) = DATA_AT_01002664_OFFSET + 0x100f868;
       swvCleanupStack_Push(swv_CleanupStack(),(int32)list);
     }
@@ -25738,7 +25738,7 @@ void swvM3G_ReadMaterial(uint8 *material,uint8 *stream)
    (ObjectIndex[] of AnimationTrack, type 2: a count, FUN_01019698 with 4 bytes an element, each
    FUN_01019888; added by swvObject3D_AddAnimationTrackValue), then the user parameters (a count, 8 bytes
    an element): when there are any, an engine array of 0xc-byte entries (swv_New_2(0x10), its base
-   FUN_01027cb4 and vtable 0x01002628) at +0x14, sized by FUN_01023184, its byte pointers (+4 of each
+   swvArray_Construct and vtable 0x01002628) at +0x14, sized by FUN_01023184, its byte pointers (+4 of each
    entry) cleared first; each entry then gets parameterID (+0, UInt32), the value's length (+8, a count
    of bytes) and, for a length above 0, the bytes themselves (swv_NewArray, at +4; FUN_01019640 each).
    Called first by every record reader of a class, directly or through the Transformable / Node part;
@@ -25763,7 +25763,7 @@ void swvM3G_ReadObject3D(uint8 *object,uint8 *stream)
   if (count != 0) {
     parameters = (uint8 *)swv_New_2(0x10);
     if (parameters != NULL) {
-      FUN_01027cb4((int *)parameters);
+      swvArray_Construct(parameters);
       *(uint32 *)parameters = DATA_AT_01002628_OFFSET_2 + 0x101dff4;
     }
     *(uint8 **)(object + 0x14) = parameters;
@@ -27820,7 +27820,7 @@ void swvAnimationController_SetActiveIntervalValue(uint8 *controller,int32 start
    trackers, +0xc the count, read once for the search): the tracker whose reference (+4) it is gets the
    node (swvAlignmentTracker_AddNode); without one, a new tracker (0x18 bytes, swv_New_2; the base engine
    vtable 0x0100203C and then its own, 0x01002890, no reference, at +8 an engine dynamic array,
-   FUN_01027cb4, then its vtable 0x010023CC) is pushed on the engine's cleanup stack
+   swvArray_Construct, then its vtable 0x010023CC) is pushed on the engine's cleanup stack
    (swvCleanupStack_Push), given the reference (swvAlignmentTracker_SetReference) and the node, appended to
    the list (its array grown first when full: its engine vtable +4, with the new capacity from
    FUN_0102df78(count + 1, capacity) and the count) and popped (swv_CleanupPop, a tail jump that Ghidra
@@ -27851,7 +27851,7 @@ void swvAlignment_RegisterReference(uint8 *trackers,uint8 *node,uint8 *reference
         *(uint32 *)tracker = DATA_AT_0100203C_OFFSET_7 + 0x102003c;
         *(uint32 *)tracker = DATA_AT_01002890_OFFSET + 0x1020048;
         *(uint8 **)(tracker + 4) = NULL;
-        FUN_01027cb4((int *)(tracker + 8));
+        swvArray_Construct(tracker + 8);
         *(uint32 *)(tracker + 8) = DATA_AT_010023CC_OFFSET + 0x1020060;
         swvCleanupStack_Push(swv_CleanupStack(),(int32)tracker);
       }
@@ -31265,35 +31265,45 @@ void swvRaster_SetImageTexture(int param_1,int *param_2)
   return;
 }
 
-/* ==== 0x01023420  (file offset 0x23420)  FUN_01023420 ================================================ */
-void FUN_01023420(int *param_1,int param_2,int param_3,undefined4 param_4)
+/* ==== 0x01023420  (file offset 0x23420)  swvArray_Reserve ============================================ */
+/* GUESS: name. Reserves capacity elements in the engine dynamic array (slot +4 of the base vtable
+   0x01001EAC and of most array classes'; callers pass the current count): a new buffer from the class's
+   slot +0xc (allocate; none when capacity is 0); when count is above 0 the count elements moved into it
+   by slot +8 (move: array, the old items, the new buffer, count), with the count (+8) set to -1 and the
+   capacity (+0xc) to the new buffer meanwhile, then both restored: the marker by which every array
+   destructor frees +0xc too when +8 is -1, so the new buffer is not lost when the move throws; then the
+   old items freed by slot +0x10 (free), the new buffer and capacity stored. r0 is left as the free slot
+   leaves it, hence void. Ghidra had given it a phantom fourth parameter and the virtual calls phantom
+   arguments. Evidence: 0x01023420 - 0x010234b8 (`movs r6, r1` / `beq`, `ldr r2, [r1, #0xc]` / `blx r2`,
+   `cmp r7, #0` / `ble`, `mvn r0, #0` / `str r0, [r4, #8]` / `str r5, [r4, #0xc]`, `ldr r2, [r1, #8]` /
+   `blx ip`, `str r8` / `str sb` back, `ldr r2, [r1, #0x10]` / `blx r2`, `str r5, [r4, #4]!` / `str r6,
+   [r4, #8]`). */
+void swvArray_Reserve(uint8 *array,int32 capacity,int32 count)
 
 {
-  code *pcVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  
-  iVar2 = 0;
-  if ((param_2 != 0) &&
-     (pcVar1 = (code *)(*(int *)(*param_1 + 0xc) + *param_1),
-     iVar2 = (*pcVar1)(param_1,param_2,pcVar1,param_4,param_4), 0 < param_3)) {
-    iVar3 = param_1[2];
-    iVar4 = param_1[3];
-    param_1[2] = -1;
-    param_1[3] = iVar2;
-    /* engine virtual call, slot +0x8: one of the 40 functions the static engine vtables put there (by the
-       object's class) */
-    (*(code *)(*(int *)(*param_1 + 8) + *param_1))(param_1,param_1[1],iVar2,param_3);
-    param_1[2] = iVar3;
-    param_1[3] = iVar4;
+  uint8 *buffer = NULL;
+  int32 vtable;
+  int32 savedCount;
+  int32 savedCapacity;
+
+  if (capacity != 0) {
+    vtable = *(int32 *)array;
+    buffer = (uint8 *)(*(code *)(*(int32 *)(vtable + 0xc) + vtable))(array,capacity);
+    if (count > 0) {
+      savedCount = *(int32 *)(array + 8);
+      savedCapacity = *(int32 *)(array + 0xc);
+      *(int32 *)(array + 8) = -1;
+      *(uint8 **)(array + 0xc) = buffer;
+      vtable = *(int32 *)array;
+      (*(code *)(*(int32 *)(vtable + 8) + vtable))(array,*(uint8 **)(array + 4),buffer,count);
+      *(int32 *)(array + 8) = savedCount;
+      *(int32 *)(array + 0xc) = savedCapacity;
+    }
   }
-  /* engine virtual call, slot +0x10: one of the 35 functions the static engine vtables put there (by the
-     object's class) */
-  (*(code *)(*(int *)(*param_1 + 0x10) + *param_1))(param_1,param_1[1]);
-  param_1[1] = iVar2;
-  param_1[3] = param_2;
-  return;
+  vtable = *(int32 *)array;
+  (*(code *)(*(int32 *)(vtable + 0x10) + vtable))(array,*(uint8 **)(array + 4));
+  *(uint8 **)(array + 4) = buffer;
+  *(int32 *)(array + 0xc) = capacity;
 }
 
 /* ==== 0x010234BC  (file offset 0x234BC)  FUN_010234bc ================================================ */
@@ -31640,7 +31650,7 @@ void FUN_010239fc(int param_1,int param_2,int param_3,int param_4)
   if (piVar1 == (int *)0x0) {
     piVar1 = (int *)swv_New_2(0x10);
     if (piVar1 != (int *)0x0) {
-      FUN_01027cb4(piVar1);
+      swvArray_Construct((uint8 *)piVar1);
       *piVar1 = DATA_AT_01002628_OFFSET_3 + 0x1023a48;
     }
     iVar2 = 1;
@@ -35819,15 +35829,22 @@ void FUN_01027c84(undefined4 *param_1)
   return;
 }
 
-/* ==== 0x01027CB4  (file offset 0x27CB4)  FUN_01027cb4 ================================================ */
-void FUN_01027cb4(int *param_1)
+/* ==== 0x01027CB4  (file offset 0x27CB4)  swvArray_Construct ========================================== */
+/* GUESS: name. Constructs an engine dynamic array (swv_types.h, the engine dynamic array; 0x10 bytes):
+   the base vtable 0x01001EAC (+0 swvArray_Destroy, +4 swvArray_Reserve), the items (+4), count (+8) and
+   capacity (+0xc) 0. Every caller stores its own class's vtable over +0 straight after (the element
+   traits: +8 move, +0xc allocate, +0x10 free): the Object3D track lists (0x010025AC, 0x01001EE8), the
+   user parameters (0x01002628), the align tracker (0x010023CC), the M3G reader's four, the containers
+   in the class constructors and others. r0 is left the array; none of the 31 call sites reads it, hence
+   void. Evidence: 0x01027cb4 - 0x01027cd0 (`ldr r1, [pc, #0x18]` / `add r1, pc, r1` / `str r1, [r0]`,
+   `mov r1, #0` / `str r1` at #4, #8, #0xc, `bx lr`). */
+void swvArray_Construct(uint8 *array)
 
 {
-  *param_1 = DATA_AT_01001EAC_OFFSET_6 + 0x1027cc0;
-  param_1[1] = 0;
-  param_1[2] = 0;
-  param_1[3] = 0;
-  return;
+  *(uint32 *)array = DATA_AT_01001EAC_OFFSET_6 + 0x1027cc0;
+  *(uint32 *)(array + 4) = 0;
+  *(uint32 *)(array + 8) = 0;
+  *(uint32 *)(array + 0xc) = 0;
 }
 
 /* ==== 0x01027CD8  (file offset 0x27CD8)  FUN_01027cd8 ================================================ */
@@ -36039,9 +36056,9 @@ int * FUN_01027eec(int *param_1)
   param_1[0x2a] = 0;
   param_1[0x2b] = 0;
   param_1[0x3c] = 0x20;
-  FUN_01027cb4(param_1 + 0x3d);
+  swvArray_Construct((uint8 *)(param_1 + 0x3d));
   param_1[0x3d] = DATA_AT_010023F8_OFFSET + 0x1027ff8;
-  FUN_01027cb4(param_1 + 0x41);
+  swvArray_Construct((uint8 *)(param_1 + 0x41));
   param_1[0x41] = DATA_AT_010023E4_OFFSET + 0x1028010;
   return param_1;
 }
@@ -36394,11 +36411,11 @@ int * FUN_010287cc(int *param_1)
   param_1[1] = iVar1 + 0x10287ec;
   param_1[0x2b] = 1;
   param_1[0x2c] = 0;
-  FUN_01027cb4(param_1 + 0x2d);
+  swvArray_Construct((uint8 *)(param_1 + 0x2d));
   param_1[0x2d] = DATA_AT_01001EE8_OFFSET_2 + 0x1028814;
-  FUN_01027cb4(param_1 + 0x31);
+  swvArray_Construct((uint8 *)(param_1 + 0x31));
   param_1[0x31] = DATA_AT_01002584_OFFSET + 0x102882c;
-  FUN_01027cb4(param_1 + 0x35);
+  swvArray_Construct((uint8 *)(param_1 + 0x35));
   param_1[0x35] = DATA_AT_01001ED4_OFFSET_2 + 0x1028844;
   return param_1;
 }
@@ -36827,11 +36844,11 @@ int * FUN_01028f54(int *param_1,undefined4 param_2,undefined4 param_3,undefined4
 
 /* ==== 0x01029010  (file offset 0x29010)  swvM3GReader_Construct ====================================== */
 /* GUESS: name. Constructs an M3G reader (swvM3GReader_New calls it): its base (FUN_01028630), its vtables
-   (0x01002410 at +0, 0x01002438 at +4), the record reader's state +0x70 .. +0x78 = 0, and its
-   containers: +0x7c (FUN_01029268), then four engine arrays (FUN_01027cb4 each, then its vtable): +0xa0
+   (0x01002410 at +0, 0x01002438 at +4), the record reader's state +0x70 .. +0x78 = 0, and its containers:
+   +0x7c (FUN_01029268), then four engine arrays (swvArray_Construct each, then its vtable): +0xa0
    (0x01002598), +0xb0 (0x01001EC0), +0xc0 and +0xd0 (both 0x01001EE8); +0xe0 = 0. Returns reader.
-   Evidence: 0x01029010 - 0x010290ac (`mov r4, r0` / `bl 0x01028630`, r0 the object: Ghidra had dropped
-   it; `ldr r7, [0x10290c0]` / `add r7, pc, r7` kept for both last arrays). */
+   Evidence: 0x01029010 - 0x010290ac (`mov r4, r0` / `bl 0x01028630`, r0 the object: Ghidra had dropped it;
+   `ldr r7, [0x10290c0]` / `add r7, pc, r7` kept for both last arrays). */
 uint8 *swvM3GReader_Construct(uint8 *reader)
 
 {
@@ -36844,14 +36861,14 @@ uint8 *swvM3GReader_Construct(uint8 *reader)
   *(int32 *)(reader + 0x74) = 0;
   *(int32 *)(reader + 0x78) = 0;
   FUN_01029268((int *)(reader + 0x7c));
-  FUN_01027cb4((int *)(reader + 0xa0));
+  swvArray_Construct(reader + 0xa0);
   *(uint32 *)(reader + 0xa0) = DATA_AT_01002598_OFFSET + 0x1029064;
-  FUN_01027cb4((int *)(reader + 0xb0));
+  swvArray_Construct(reader + 0xb0);
   *(uint32 *)(reader + 0xb0) = DATA_AT_01001EC0_OFFSET + 0x102907c;
-  FUN_01027cb4((int *)(reader + 0xc0));
+  swvArray_Construct(reader + 0xc0);
   vtable = DATA_AT_01001EE8_OFFSET_3 + 0x1029094;
   *(uint32 *)(reader + 0xc0) = vtable;
-  FUN_01027cb4((int *)(reader + 0xd0));
+  swvArray_Construct(reader + 0xd0);
   *(uint32 *)(reader + 0xd0) = vtable;
   *(int32 *)(reader + 0xe0) = 0;
   return reader;
@@ -37014,9 +37031,9 @@ int * FUN_01029304(int *param_1)
   *param_1 = WORD_HEXADECIMAL_FFFD9394 + 0x102931c;
   param_1[1] = iVar1 + 0x1029324;
   param_1[0x22] = 0;
-  FUN_01027cb4(param_1 + 0x23);
+  swvArray_Construct((uint8 *)(param_1 + 0x23));
   param_1[0x23] = DATA_AT_0100255C_OFFSET + 0x1029344;
-  FUN_01027cb4(param_1 + 0x27);
+  swvArray_Construct((uint8 *)(param_1 + 0x27));
   param_1[0x27] = DATA_AT_0100252C_OFFSET + 0x102935c;
   return param_1;
 }
@@ -37550,12 +37567,15 @@ void FUN_01029bf4(undefined4 param_1,int param_2)
   return;
 }
 
-/* ==== 0x01029C00  (file offset 0x29C00)  FUN_01029c00 ================================================ */
-void FUN_01029c00(int *param_1)
+/* ==== 0x01029C00  (file offset 0x29C00)  swvArray_Destroy ============================================ */
+/* GUESS: name. The engine dynamic array's base destructor (slot +0 of the base vtable 0x01001EAC): only
+   the root table 0x0100203C stored back. deleting is not read (the base never frees the object; each
+   array class's destructor frees its buffers, calls this with 0 and frees the object itself). Evidence:
+   0x01029c00 - 0x01029c0c (`ldr r1, [pc, #8]` / `add r1, pc, r1` / `str r1, [r0]`, `bx lr`). */
+void swvArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_0100203C_OFFSET_18 + 0x1029c0c;
-  return;
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_18 + 0x1029c0c;
 }
 
 /* ==== 0x01029C14  (file offset 0x29C14)  FUN_01029c14 ================================================ */
@@ -38870,7 +38890,7 @@ void FUN_0102bd4c(int *param_1,int param_2)
 /* ==== 0x0102BDD0  (file offset 0x2BDD0)  FUN_0102bdd0 ================================================ */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002600 +0x0;
    written from its disassembly (0x0102bdd0 - 0x0102be1c). Destructor (GUESS): its class's vtable; its
-   buffers freed (+4, and +0xc when +8 is -1); then FUN_01029c00 and, when param_2 is set, frees the
+   buffers freed (+4, and +0xc when +8 is -1); then swvArray_Destroy and, when param_2 is set, frees the
    object (helper_free's second entry, 0x0102990c; a tail jump). */
 void FUN_0102bdd0(int *param_1,int param_2)
 
@@ -38879,7 +38899,7 @@ void FUN_0102bdd0(int *param_1,int param_2)
   helper_free((void *)param_1[1]);
   if (param_1[2] == -1)
     helper_free((void *)param_1[3]);
-  FUN_01029c00(param_1,0);
+  swvArray_Destroy((uint8 *)param_1,0);
   if (param_2 != 0)
     helper_free(param_1);
   return;
@@ -38889,7 +38909,7 @@ void FUN_0102bdd0(int *param_1,int param_2)
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002614 +0x0;
    written from its disassembly (0x0102be24 - 0x0102be90). Destructor (GUESS): its class's vtable; its
    0x90-byte elements destroyed (FUN_01000474 with FUN_0102c590, on the buffer at +4, and on +0xc when
-   +8 is -1); then FUN_01029c00 and, when param_2 is set, frees the object (helper_free's second entry,
+   +8 is -1); then swvArray_Destroy and, when param_2 is set, frees the object (helper_free's second entry,
    0x0102990c; a tail jump). */
 void FUN_0102be24(int *param_1,int param_2)
 
@@ -38898,7 +38918,7 @@ void FUN_0102be24(int *param_1,int param_2)
   FUN_01000474(param_1[1],0x90,ADDRESS_OF_FUNCTION_0102c590_OFFSET_2 + 0x102be4c,0);
   if (param_1[2] == -1)
     FUN_01000474(param_1[3],0x90,ADDRESS_OF_FUNCTION_0102c590_OFFSET_2 + 0x102be4c,0);
-  FUN_01029c00(param_1,0);
+  swvArray_Destroy((uint8 *)param_1,0);
   if (param_2 != 0)
     helper_free(param_1);
   return;
@@ -38963,7 +38983,7 @@ void FUN_0102bf50(int *param_1,int param_2)
   if (param_1[2] == -1) {
     FUN_01000474(param_1[3],0x4c);
   }
-  FUN_01029c00(param_1,0);
+  swvArray_Destroy((uint8 *)param_1,0);
   if (param_2 == 0) {
     return;
   }
@@ -47831,7 +47851,7 @@ undefined4 FUN_01033ec4(int param_1,int param_2,uint param_3,int param_4,uint pa
     }
     piVar2 = (int *)swv_New_2(0x10);
     if (piVar2 != (int *)0x0) {
-      FUN_01027cb4(piVar2);
+      swvArray_Construct((uint8 *)piVar2);
       *piVar2 = DATA_AT_0100255C_OFFSET_3 + 0x1033f44;
       uVar3 = (undefined4)swv_CleanupStack();
       swvCleanupStack_Push((uint8 *)uVar3,piVar2);
@@ -47854,7 +47874,7 @@ undefined4 FUN_01033ec4(int param_1,int param_2,uint param_3,int param_4,uint pa
     }
     piVar5 = (int *)swv_New_2(0x10);
     if (piVar5 != (int *)0x0) {
-      FUN_01027cb4(piVar5);
+      swvArray_Construct((uint8 *)piVar5);
       *piVar5 = DATA_AT_0100252C_OFFSET_3 + 0x1033fd0;
       uVar3 = (undefined4)swv_CleanupStack();
       swvCleanupStack_Push((uint8 *)uVar3,piVar5);
@@ -48177,7 +48197,7 @@ FUN_010343f4(int param_1,int param_2,uint param_3,int param_4,uint param_5,int p
     piVar2 = (int *)swv_New_2(0x10);
     local_c4 = piVar2;
     if (piVar2 != (int *)0x0) {
-      FUN_01027cb4(piVar2);
+      swvArray_Construct((uint8 *)piVar2);
       *piVar2 = DATA_AT_01002584_OFFSET_2 + 0x103447c;
       uVar3 = (undefined4)swv_CleanupStack();
       swvCleanupStack_Push((uint8 *)uVar3,piVar2);
@@ -48200,7 +48220,7 @@ FUN_010343f4(int param_1,int param_2,uint param_3,int param_4,uint param_5,int p
     }
     piVar2 = (int *)swv_New_2(0x10);
     if (piVar2 != (int *)0x0) {
-      FUN_01027cb4(piVar2);
+      swvArray_Construct((uint8 *)piVar2);
       *piVar2 = DATA_AT_0100255C_OFFSET_4 + 0x1034514;
       uVar3 = (undefined4)swv_CleanupStack();
       swvCleanupStack_Push((uint8 *)uVar3,piVar2);
@@ -48223,7 +48243,7 @@ FUN_010343f4(int param_1,int param_2,uint param_3,int param_4,uint param_5,int p
     }
     piVar5 = (int *)swv_New_2(0x10);
     if (piVar5 != (int *)0x0) {
-      FUN_01027cb4(piVar5);
+      swvArray_Construct((uint8 *)piVar5);
       *piVar5 = DATA_AT_0100252C_OFFSET_4 + 0x10345a0;
       uVar3 = (undefined4)swv_CleanupStack();
       swvCleanupStack_Push((uint8 *)uVar3,piVar5);
@@ -48319,7 +48339,7 @@ undefined4 FUN_010346bc(int param_1,int param_2,uint param_3,int param_4,int par
     piVar3 = (int *)swv_New_2(0x10);
     local_c0 = piVar3;
     if (piVar3 != (int *)0x0) {
-      FUN_01027cb4(piVar3);
+      swvArray_Construct((uint8 *)piVar3);
       *piVar3 = DATA_AT_01002584_OFFSET_3 + 0x1034740;
       uVar4 = (undefined4)swv_CleanupStack();
       swvCleanupStack_Push((uint8 *)uVar4,piVar3);
@@ -52376,7 +52396,7 @@ FUN_01038934(int param_1,int param_2,uint param_3,int param_4,uint param_5,int p
     }
     piVar2 = (int *)swv_New_2(0x10);
     if (piVar2 != (int *)0x0) {
-      FUN_01027cb4(piVar2);
+      swvArray_Construct((uint8 *)piVar2);
       *piVar2 = DATA_AT_0100255C_OFFSET_5 + 0x10389b4;
       uVar3 = (undefined4)swv_CleanupStack();
       swvCleanupStack_Push((uint8 *)uVar3,piVar2);
@@ -52399,7 +52419,7 @@ FUN_01038934(int param_1,int param_2,uint param_3,int param_4,uint param_5,int p
     }
     piVar5 = (int *)swv_New_2(0x10);
     if (piVar5 != (int *)0x0) {
-      FUN_01027cb4(piVar5);
+      swvArray_Construct((uint8 *)piVar5);
       *piVar5 = DATA_AT_0100252C_OFFSET_5 + 0x1038a40;
       uVar3 = (undefined4)swv_CleanupStack();
       swvCleanupStack_Push((uint8 *)uVar3,piVar5);

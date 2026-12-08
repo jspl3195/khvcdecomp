@@ -365,6 +365,17 @@ typedef struct SwvKeyframeSequence {
     int32    prepared;       /* +0x4c set by swvKeyframeSequence_Prepare */
 } SwvKeyframeSequence;
 
+/* ---- The engine dynamic array (no struct yet) ---------------------------------------------------
+ * 0x10 bytes, made by swvArray_Construct, alone or inside a larger object (GUESS: the names):
+ *   +0x00             the vtable: the base 0x01001EAC (+0 swvArray_Destroy, +4 swvArray_Reserve), then
+ *                     the array's own class, which adds the element traits: +8 move (array, from, to,
+ *                     count), +0xc allocate (array, capacity), +0x10 free (array, items)
+ *   +0x04             the items
+ *   +0x08             the count; -1 while swvArray_Reserve moves the items
+ *   +0x0c             the capacity; the new buffer while swvArray_Reserve moves the items (every array
+ *                     destructor frees it when +8 is -1, so a move that throws loses nothing)
+ * Most array classes keep +4 swvArray_Reserve (callers pass the new capacity and the current count). */
+
 /* ---- Object3D, the base of every native object (no struct yet) --------------------------------
  * The fields every class shares (GUESS: the names; swvObject3D_AnimationTrackCount,
  * swvObject3D_AnimationTrack, FUN_01006518):
@@ -763,8 +774,8 @@ typedef struct SwvRect {
  *    25 Graphics3D 0x0100201C          26 RayIntersection 0x01002324     27 Transform 0x01001F50
  *    28 Loader 0x01002430             255 ExternalReference 0x0100272C
  * Base classes' second tables give getType 0 directly (swvObject3D_GetType). The containers (the dynamic
- * arrays and other small classes) have one small table (slot +4 FUN_01023420 in most). An earlier reading
- * had cut the tables at the wrong starts (0x0100235C, one slot, run into the KeyframeSequence's
+ * arrays and other small classes) have one small table (slot +4 swvArray_Reserve in most). An earlier
+ * reading had cut the tables at the wrong starts (0x0100235C, one slot, run into the KeyframeSequence's
  * 0x01002360).
  * The renderer's (0x01002398; constructor FUN_01028d2c, GUESS JSR-184 Graphics3D's implementation):
  *   +0x00 0x0102ad0c the destructor          +0x1c FUN_01021d50
