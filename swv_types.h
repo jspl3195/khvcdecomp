@@ -679,6 +679,12 @@ typedef struct SwvRect {
  *                     Image2D RGB 99, RGBA 100; 0x5f when the unit is unused (GUESS)
  *   +0x15c / +0x190   the texture blending of unit 0 / 1: the JSR-184 Texture2D FUNC_ADD 0xe0,
  *                     BLEND 0xe1, DECAL 0xe2, MODULATE 0xe3, REPLACE 0xe4
+ *   +0x16c / +0x170   unit 0's image width and height log2 (-1 unless both are powers of two)
+ *   +0x174 / +0x178   unit 0's image width and height (swvRaster_SetImageTexture)
+ *   +0x180            unit 0's RGB565 pixels, or its palette when +0x188 is set
+ *   +0x184            unit 0's alpha plane (NULL: none)
+ *   +0x188            unit 0's palette indices (NULL: not palettised); swvRaster_DrawBackgroundImage
+ *                     reads unit 0
  *   +0x258            the flags: 1 colour write, 2 smooth shading (cleared when the three vertex
  *                     colours are equal), 4 textured, 0x20 depth test, 0x40 depth write, 0x200 fog
  *                     (swvRaster_SetFog: each pixel's colour moved toward the fog colour by the

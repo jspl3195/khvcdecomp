@@ -4947,11 +4947,11 @@ void swvCleanupFrame_DestroyAll(uint8 *frame)
    +0x1c the ARGB colour, +0x20 the image, +0x24 / +0x28 the x / y image modes (JSR-184 1.1, Background:
    0x20 BORDER, 0x21 REPEAT), +0x2c .. +0x38 the crop rectangle, +0x3c / +0x40 the colour and depth clear
    enables (+0x40 gates the depth clear at the end). With a BORDER image it fills the strips around it with
-   the colour (swv_FillRect: above, below, left, right) and draws the image (FUN_0102329c, FUN_01024a8c);
-   without one, swv_FillRect over the whole viewport. With the depth clear on it ends by setting the
-   z-buffer (swvRenderer_DepthBuffer) to 0xffff. Differs from 1.1 (GUESS: left to its callers): no error
-   -1301 (IllegalArgumentException) here for a background image in another format than the target, nor
-   -1300 (IllegalStateException) when no target is bound. */
+   the colour (swv_FillRect: above, below, left, right) and draws the image (swvRaster_SetImageTexture,
+   swvRaster_DrawBackgroundImage); without one, swv_FillRect over the whole viewport. With the depth clear
+   on it ends by setting the z-buffer (swvRenderer_DepthBuffer) to 0xffff. Differs from 1.1 (GUESS: left to
+   its callers): no error -1301 (IllegalArgumentException) here for a background image in another format
+   than the target, nor -1300 (IllegalStateException) when no target is bound. */
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
 undefined4 FUN_01005104(int param_1,int param_2,int param_3)
@@ -5391,8 +5391,11 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
             swv_FillRect(*(uint8 **)(param_1 + 8),iStack_50,iVar12,iStack_84 - iStack_50,iVar8,
                          (uint16)iStack_cc,(uint8)uStack_d0);
           }
-          FUN_0102329c(*(undefined4 *)(param_1 + 8),piVar7);
-          FUN_01024a8c(*(undefined4 *)(param_1 + 8),iVar11,iVar12,iStack_a0);
+          swvRaster_SetImageTexture(*(undefined4 *)(param_1 + 8),piVar7);
+          /* height, u, v, du, dv: Ghidra had dropped the stack arguments (0x01005acc - 0x01005af4) */
+          swvRaster_DrawBackgroundImage
+                    (*(uint8 **)(param_1 + 8),iVar11,iVar12,iStack_a0,iVar8,iStack_c4,iStack_c8,iStack_bc,
+                     iStack_c0);
         }
         else {
           /* height, colour and alpha: Ghidra had dropped the stack arguments */
@@ -23258,7 +23261,7 @@ void FUN_0101a89c(int param_1,int param_2)
     FUN_01020a28(*(undefined4 *)(param_1 + 8));
   }
   *(undefined4 *)(param_1 + 0x354) = 0xc9;
-  FUN_0102329c(*(undefined4 *)(param_1 + 8),uVar14);
+  swvRaster_SetImageTexture(*(undefined4 *)(param_1 + 8),uVar14);
   swv_Matrix4Copy(puVar22 + 0x27,param_1 + 0x68);
   uVar14 = FUN_0100f950(param_2);
   FUN_010275fc(puVar22 + 0x27,uVar14);
@@ -31213,8 +31216,17 @@ void swvLight_SetSpotExponentValue(uint8 *light,uint32 exponent)
   *(int32 *)(light + 0xa8) = 1;
 }
 
-/* ==== 0x0102329C  (file offset 0x2329C)  FUN_0102329c ================================================ */
-void FUN_0102329c(int param_1,int *param_2)
+/* ==== 0x0102329C  (file offset 0x2329C)  swvRaster_SetImageTexture =================================== */
+/* GUESS: name (not yet rewritten). Loads the image param_2 into the raster's texture unit 0 (+0x158)
+   and turns unit 1 off (+0x18c 0x5f, its +0x1b4 .. +0x1bc 0): +0x26c 1 (textured; 0 and flag 4 cleared
+   for a NULL image, though the image's vtable is called anyway), +0x174 / +0x178 the width and height
+   (the image's vtable +0x24 / +0x28), +0x16c / +0x170 their log2 (both -1 unless both are powers of
+   two), then without a palette (+0x2c -1, or the data +0x20 + +0x2c 0) +0x188 0 and +0x180 the pixels
+   (vtable +0x30), with one +0x188 the indices (vtable +0x30) and +0x180 the palette (+0x20 + +0x2c);
+   +0x184 the alpha plane (swvImage2D_AlphaPlane), +0x15c REPLACE (0xe4), +0x158 the format (+0x40),
+   +0x17c 0, and the template flags +0x28c | 0xc (4 textured, 8). Callers: the Background clear
+   FUN_01005104 (for swvRaster_DrawBackgroundImage) and the renderer's vtable +0x30 FUN_0101a89c. */
+void swvRaster_SetImageTexture(int param_1,int *param_2)
 
 {
   int iVar1;
@@ -32930,181 +32942,146 @@ void ISwerve_GetVersion(ISwerve *po,SwerveVersion *pVer)
   return;
 }
 
-/* ==== 0x01024A8C  (file offset 0x24A8C)  FUN_01024a8c ================================================ */
-void FUN_01024a8c(int param_1,int param_2,int param_3,int param_4,int param_5,int param_6,
-                 int param_7,int param_8,int param_9)
+/* ==== 0x01024A8C  (file offset 0x24A8C)  swvRaster_DrawBackgroundImage =============================== */
+/* GUESS: name. Draws the Background image (JSR-184 1.1, Background: its crop rectangle scaled to the
+   viewport; REPEAT tiles it) from texture unit 0 (raster +0x158, swvRaster_SetImageTexture: +0x174 /
+   +0x178 the image's width and height, +0x180 its RGB565 pixels or its palette, +0x184 its alpha plane,
+   +0x188 its palette indices, 0 when it has none) into the rectangle x, y, width, height of the target
+   (the colour buffer +0x27c, row stride +0x288 in bytes; the alpha buffer +0x260, row stride +0x264,
+   when there is one). The rectangle is first cut to the target (+0x280 / +0x284), and nothing drawn
+   when nothing is left. Each row reads the texel row v >> 16, each pixel the texel u >> 16; u steps by
+   du, v by dv (16.16), each wrapped once at the image's width / height << 16 (one subtract, the REPEAT
+   tiling; the caller starts u, v inside the image). A palettised image looks its index byte up in the
+   palette. The alpha row is 0xff without an alpha plane; with one, two engine bugs (GUESS): every alpha
+   byte is read at the start column u >> 16 (the binary also steps an accumulator from u << 16 it never
+   reads), and a palettised image takes its index from the alpha plane (+0x184) instead of the indices
+   (+0x188), then looks it up in the alpha plane. Called by the Background clear FUN_01005104 after
+   swvRaster_SetImageTexture. Evidence: 0x01024a8c - 0x01024d80 (the clip: `addlt r3, r3, r1` / `movlt
+   r1, #0`, `subgt r3, ip, r1`, `cmp ip, r1` / `cmpgt r3, #0` / `cmpgt lr, r8` / `cmpgt r7, #0` /
+   `pople`; `mla ip, sb, r8, ip` / `add lr, ip, r1, lsl #1`; `rsb r1, r3, sb, lsr #1`; `ldr sb, [r4,
+   #0x30]` / `bne` the palettised loop; `asr sb, r1, #0x10` / `ldrh` / `add r1, r1, r5` / `cmp r1, r0` /
+   `subge r1, r1, r0` / `strh sb, [lr], #2`; `ldrb sb, [fp, r6, asr #16]` the alpha column; `ldrb sb,
+   [sb, r6, asr #16]` / `ldr fp, [sp, #0xc]` / `ldrb sb, [fp, sb]` the palettised alpha; `mov r3, #0xff`
+   / `strb r3, [ip], #1`; `add r2, r2, r1` / `cmp r2, r8` / `subge r2, r2, r8`). */
+void swvRaster_DrawBackgroundImage(uint8 *raster,int32 x,int32 y,int32 width,int32 height,int32 u,int32 v,
+                                   int32 du,int32 dv)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  int iVar6;
-  int iVar7;
-  int iVar8;
-  int iVar9;
-  int iVar10;
-  int iVar11;
-  undefined1 *puVar12;
-  int iVar13;
-  undefined2 *puVar14;
-  bool bVar15;
-  bool bVar16;
-  bool bVar17;
-  int iStack_44;
-  int iStack_3c;
-  
-  if (param_2 < 0) {
-    param_4 = param_4 + param_2;
-    param_2 = 0;
+  const uint8 *unit = raster + 0x158;
+  int32 targetWidth;
+  int32 targetHeight;
+  uint16 *pixel;
+  uint8 *alpha;
+  int32 pixelSkip;
+  int32 alphaSkip;
+  int32 uLimit;
+  int32 vLimit;
+  int32 last;
+  int32 row;
+  int32 texelRow;
+  int32 uu;
+  int32 n;
+  const uint16 *texels;
+  const uint16 *palette;
+  const uint8 *indices;
+  const uint8 *alphaPlane;
+  const uint8 *alphaRow;
+
+  if (x < 0) {
+    width += x;
+    x = 0;
   }
-  if (param_3 < 0) {
-    param_5 = param_5 + param_3;
+  if (y < 0) {
+    height += y;
+    y = 0;
   }
-  iVar11 = *(int *)(param_1 + 0x280);
-  if (param_3 < 0) {
-    param_3 = 0;
-  }
-  iVar13 = *(int *)(param_1 + 0x284);
-  if (iVar11 < param_2 + param_4) {
-    param_4 = iVar11 - param_2;
-  }
-  if (iVar13 < param_3 + param_5) {
-    param_5 = iVar13 - param_3;
-  }
-  bVar16 = iVar11 == param_2;
-  iVar1 = iVar11 - param_2;
-  if (iVar11 > param_2) {
-    bVar16 = param_4 == 0;
-    iVar1 = param_4;
-  }
-  bVar15 = iVar1 < 0;
-  bVar17 = iVar11 <= param_2 && SBORROW4(iVar11,param_2);
-  if (!bVar16 && bVar15 == bVar17) {
-    bVar17 = SBORROW4(iVar13,param_3);
-    bVar15 = iVar13 - param_3 < 0;
-    bVar16 = iVar13 == param_3;
-  }
-  if (!bVar16 && bVar15 == bVar17) {
-    bVar15 = param_5 < 0;
-    bVar16 = param_5 == 0;
-    bVar17 = false;
-  }
-  if (bVar16 || bVar15 != bVar17) {
+  targetWidth = *(int32 *)(raster + 0x280);
+  targetHeight = *(int32 *)(raster + 0x284);
+  if (x + width > targetWidth)
+    width = targetWidth - x;
+  if (y + height > targetHeight)
+    height = targetHeight - y;
+  if (targetWidth <= x || width <= 0 || targetHeight <= y || height <= 0)
     return;
-  }
-  puVar14 = (undefined2 *)
-            (*(uint *)(param_1 + 0x288) * param_3 + *(int *)(param_1 + 0x27c) + param_2 * 2);
-  puVar12 = *(undefined1 **)(param_1 + 0x260);
-  if (puVar12 != (undefined1 *)0x0) {
-    puVar12 = puVar12 + *(int *)(param_1 + 0x264) * param_3 + param_2;
-  }
-  iVar1 = (*(uint *)(param_1 + 0x288) >> 1) - param_4;
-  iVar2 = *(int *)(param_1 + 0x264) - param_4;
-  iVar3 = *(int *)(param_1 + 0x178);
-  iVar13 = *(int *)(param_1 + 0x174);
-  iVar11 = iVar13 * 0x10000;
-  if (*(int *)(param_1 + 0x188) == 0) {
-    iStack_3c = 0;
-    param_4 = param_4 + -1;
+  pixel = (uint16 *)(*(uint8 **)(raster + 0x27c) + *(uint32 *)(raster + 0x288) * (uint32)y + x * 2);
+  alpha = *(uint8 **)(raster + 0x260);
+  if (alpha != NULL)
+    alpha += *(int32 *)(raster + 0x264) * y + x;
+  pixelSkip = (int32)(*(uint32 *)(raster + 0x288) >> 1) - width;
+  alphaSkip = *(int32 *)(raster + 0x264) - width;
+  vLimit = (int32)(*(uint32 *)(unit + 0x20) << 16);
+  uLimit = (int32)(*(uint32 *)(unit + 0x1c) << 16);
+  last = width - 1;
+  if (*(const uint8 * const *)(unit + 0x30) == NULL) {
+    /* RGB565 texels */
+    row = 0;
     do {
-      iVar6 = *(int *)(param_1 + 0x174);
-      iVar7 = *(int *)(param_1 + 0x180);
-      iVar4 = param_6;
-      for (iVar8 = param_4; -1 < iVar8; iVar8 = iVar8 + -1) {
-        iVar9 = iVar4 >> 0x10;
-        iVar4 = iVar4 + param_8;
-        if (iVar11 <= iVar4) {
-          iVar4 = iVar4 + iVar13 * -0x10000;
-        }
-        *puVar14 = *(undefined2 *)(iVar7 + iVar6 * (param_7 >> 0x10) * 2 + iVar9 * 2);
-        puVar14 = puVar14 + 1;
+      texelRow = v >> 16;
+      texels = *(const uint16 * const *)(unit + 0x28) + *(const int32 *)(unit + 0x1c) * texelRow;
+      uu = u;
+      for (n = last; n >= 0; n--) {
+        *pixel++ = texels[uu >> 16];
+        uu += du;
+        if (uu >= uLimit)
+          uu -= uLimit;
       }
-      puVar14 = puVar14 + iVar1;
-      if (puVar12 != (undefined1 *)0x0) {
-        iVar4 = *(int *)(param_1 + 0x184);
-        iVar8 = param_4;
-        if (iVar4 == 0) {
-          for (; -1 < iVar8; iVar8 = iVar8 + -1) {
-            *puVar12 = 0xff;
-            puVar12 = puVar12 + 1;
-          }
+      pixel += pixelSkip;
+      if (alpha != NULL) {
+        alphaPlane = *(const uint8 * const *)(unit + 0x2c);
+        if (alphaPlane != NULL) {
+          /* GUESS: engine bug, the start column for every pixel */
+          alphaRow = alphaPlane + *(const int32 *)(unit + 0x1c) * texelRow;
+          for (n = last; n >= 0; n--)
+            *alpha++ = alphaRow[u >> 16];
         }
         else {
-          iVar7 = *(int *)(param_1 + 0x174);
-          iVar8 = param_6 << 0x10;
-          for (iVar6 = param_4; -1 < iVar6; iVar6 = iVar6 + -1) {
-            iVar8 = iVar8 + param_8;
-            if (iVar11 <= iVar8) {
-              iVar8 = iVar8 + iVar13 * -0x10000;
-            }
-            *puVar12 = *(undefined1 *)((param_7 >> 0x10) * iVar7 + iVar4 + (param_6 >> 0x10));
-            puVar12 = puVar12 + 1;
-          }
+          for (n = last; n >= 0; n--)
+            *alpha++ = 0xff;
         }
-        puVar12 = puVar12 + iVar2;
+        alpha += alphaSkip;
       }
-      param_7 = param_7 + param_9;
-      iStack_3c = iStack_3c + 1;
-      if (iVar3 * 0x10000 <= param_7) {
-        param_7 = param_7 + iVar3 * -0x10000;
-      }
-    } while (iStack_3c < param_5);
-    return;
+      v += dv;
+      row++;
+      if (v >= vLimit)
+        v -= vLimit;
+    } while (row < height);
   }
-  iVar8 = *(int *)(param_1 + 0x180);
-  iVar4 = *(int *)(param_1 + 0x184);
-  iStack_44 = 0;
-  param_4 = param_4 + -1;
-  do {
-    iVar9 = *(int *)(param_1 + 0x188);
-    iVar10 = *(int *)(param_1 + 0x174);
-    iVar7 = param_6;
-    for (iVar6 = param_4; -1 < iVar6; iVar6 = iVar6 + -1) {
-      iVar5 = iVar7 + param_8;
-      if (iVar11 <= iVar5) {
-        iVar5 = iVar5 + iVar13 * -0x10000;
+  else {
+    /* palette indices */
+    palette = *(const uint16 * const *)(unit + 0x28);
+    alphaPlane = *(const uint8 * const *)(unit + 0x2c);
+    row = 0;
+    do {
+      texelRow = v >> 16;
+      indices = *(const uint8 * const *)(unit + 0x30) + *(const int32 *)(unit + 0x1c) * texelRow;
+      uu = u;
+      for (n = last; n >= 0; n--) {
+        *pixel++ = palette[indices[uu >> 16]];
+        uu += du;
+        if (uu >= uLimit)
+          uu -= uLimit;
       }
-      *puVar14 = *(undefined2 *)
-                  (iVar8 + (uint)*(byte *)(iVar10 * (param_7 >> 0x10) + iVar9 + (iVar7 >> 0x10)) * 2
-                  );
-      puVar14 = puVar14 + 1;
-      iVar7 = iVar5;
-    }
-    puVar14 = puVar14 + iVar1;
-    if (puVar12 != (undefined1 *)0x0) {
-      iVar7 = *(int *)(param_1 + 0x184);
-      iVar6 = param_4;
-      if (iVar7 == 0) {
-        for (; -1 < iVar6; iVar6 = iVar6 + -1) {
-          *puVar12 = 0xff;
-          puVar12 = puVar12 + 1;
+      pixel += pixelSkip;
+      if (alpha != NULL) {
+        alphaRow = *(const uint8 * const *)(unit + 0x2c);
+        if (alphaRow != NULL) {
+          /* GUESS: engine bug, the start column, and the index taken from the alpha plane */
+          alphaRow += *(const int32 *)(unit + 0x1c) * texelRow;
+          for (n = last; n >= 0; n--)
+            *alpha++ = alphaPlane[alphaRow[u >> 16]];
         }
-      }
-      else {
-        iVar10 = *(int *)(param_1 + 0x174);
-        iVar6 = param_6 << 0x10;
-        for (iVar9 = param_4; -1 < iVar9; iVar9 = iVar9 + -1) {
-          iVar6 = iVar6 + param_8;
-          if (iVar11 <= iVar6) {
-            iVar6 = iVar6 + iVar13 * -0x10000;
-          }
-          *puVar12 = *(undefined1 *)
-                      (iVar4 + (uint)*(byte *)(iVar10 * (param_7 >> 0x10) + iVar7 +
-                                              (param_6 >> 0x10)));
-          puVar12 = puVar12 + 1;
+        else {
+          for (n = last; n >= 0; n--)
+            *alpha++ = 0xff;
         }
+        alpha += alphaSkip;
       }
-      puVar12 = puVar12 + iVar2;
-    }
-    param_7 = param_7 + param_9;
-    iStack_44 = iStack_44 + 1;
-    if (iVar3 * 0x10000 <= param_7) {
-      param_7 = param_7 + iVar3 * -0x10000;
-    }
-  } while (iStack_44 < param_5);
-  return;
+      v += dv;
+      row++;
+      if (v >= vLimit)
+        v -= vLimit;
+    } while (row < height);
+  }
 }
 
 /* ==== 0x01024D84  (file offset 0x24D84)  FUN_01024d84 ================================================ */

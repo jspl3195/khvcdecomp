@@ -884,7 +884,7 @@ void FUN_010231c4(int param_1,int *param_2);
 void swvAnimationController_SetSpeedValue(uint8 *controller,uint32 speed,int32 worldTime);   /* 0x01023244 JSR-184 1.1, see swv21brew.c */
 void swvLight_SetSpotAngleValue(uint8 *light,uint32 angle);   /* 0x0102327C JSR-184 1.1, see swv21brew.c */
 void swvLight_SetSpotExponentValue(uint8 *light,uint32 exponent);   /* 0x0102328C JSR-184 1.1, see swv21brew.c */
-void FUN_0102329c(int param_1,int *param_2);
+void swvRaster_SetImageTexture(int param_1,int *param_2);   /* 0x0102329C GUESS: name, see swv21brew.c */
 void FUN_01023420(int *param_1,int param_2,int param_3,undefined4 param_4);
 undefined4 FUN_010234bc(int param_1,int param_2,undefined4 param_3,uint param_4,int param_5);
 void swvVertexBuffer_SetTexCoordsValue(uint8 *buffer,uint32 index,uint8 *texCoords,uint32 scale,int32 length,const uint32 *bias);   /* 0x0102358C JSR-184 1.1, see swv21brew.c */
@@ -917,7 +917,7 @@ void FUN_010242a4(int param_1);
 void FUN_01024338(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,uint param_4, int param_5);
 void FUN_010246a0(uint *param_1,uint *param_2,undefined4 param_3);
 void FUN_010246f4(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,undefined4 param_6);
-void FUN_01024a8c(int param_1,int param_2,int param_3,int param_4,int param_5,int param_6, int param_7,int param_8,int param_9);
+void swvRaster_DrawBackgroundImage(uint8 *raster,int32 x,int32 y,int32 width,int32 height,int32 u,int32 v,int32 du,int32 dv);   /* 0x01024A8C GUESS: name, see swv21brew.c */
 void FUN_01024d84(int *param_1,char *param_2,int *param_3,int *param_4);
 void FUN_01024e18(int *param_1,short *param_2,int *param_3,int *param_4);
 void FUN_01024eac(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,undefined4 *param_4);
