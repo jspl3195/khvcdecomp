@@ -14161,7 +14161,7 @@ int FUN_0100fdec(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
     swvVertexArray_TransformVertex
               (*(const uint8 **)(param_1 + 4),param_2,(const int32 *)iVar1,
                (int32 *)(*(int *)(param_1 + 0x94) + param_2 * 0xc),NULL);
-    FUN_01026468(*(int *)(param_1 + 0x94) + param_2 * 0xc);
+    swv_Vec3Normalize((int32 *)(*(int *)(param_1 + 0x94) + param_2 * 0xc));
     *(undefined1 *)(*(int *)(param_1 + 0xd4) + param_2) = 1;
     return *(int *)(param_1 + 0x94) + param_2 * 0xc;
   }
@@ -17752,7 +17752,7 @@ void FUN_01013c58(int param_1,int param_2,int *param_3,int param_4)
     local_2c = *(int *)(param_2 + 0x24);
     local_28 = *(int *)(param_2 + 0x28);
     local_24 = *(int *)(param_2 + 0x2c);
-    FUN_01026468(&local_2c);
+    swv_Vec3Normalize(&local_2c);
   }
   local_38 = *param_3 - local_2c;
   local_34 = param_3[1] - local_28;
@@ -17855,7 +17855,7 @@ void FUN_01013e88(int param_1,int param_2)
   if (!bVar7 || iVar3 != iVar2) {
     FUN_010181e4(param_1,param_2);
   }
-  FUN_010274dc(&iStack_2c,*(undefined4 *)(param_1 + 0x8c));
+  swv_Vec3Scale(&iStack_2c,*(int32 *)(param_1 + 0x8c));
   iStack_38 = *(int *)(param_1 + 0x28) - iStack_2c;
   iStack_34 = *(int *)(param_1 + 0x2c) - iStack_28;
   iStack_30 = *(int *)(param_1 + 0x30) - iStack_24;
@@ -17915,7 +17915,7 @@ void FUN_01013e88(int param_1,int param_2)
   if (*(int *)(param_1 + 8) == 0) {
     return;
   }
-  FUN_010274dc(&iStack_38,iVar3);
+  swv_Vec3Scale(&iStack_38,iVar3);
   FUN_01013c58(param_1,param_2,&iStack_38,iVar6);
   return;
 }
@@ -18017,7 +18017,7 @@ void FUN_0101420c(int param_1,int param_2)
   if (!bVar9 || iVar3 != iVar2) {
     FUN_010181e4(param_1,param_2);
   }
-  FUN_010274dc(&iStack_30,*(undefined4 *)(param_1 + 0x8c));
+  swv_Vec3Scale(&iStack_30,*(int32 *)(param_1 + 0x8c));
   iStack_3c = *(int *)(param_1 + 0x28) - iStack_30;
   iStack_38 = *(int *)(param_1 + 0x2c) - iStack_2c;
   iStack_34 = *(int *)(param_1 + 0x30) - iStack_28;
@@ -18089,7 +18089,7 @@ void FUN_0101420c(int param_1,int param_2)
   if (*(int *)(param_1 + 8) == 0) {
     return;
   }
-  FUN_010274dc(&iStack_3c,iVar6);
+  swv_Vec3Scale(&iStack_3c,iVar6);
   FUN_01013c58(param_1,param_2,&iStack_3c,uVar7);
   return;
 }
@@ -21989,65 +21989,48 @@ LAB_010190c8:
   return;
 }
 
-/* ==== 0x0101956C  (file offset 0x1956C)  FUN_0101956c ================================================ */
-void FUN_0101956c(uint *param_1)
+/* ==== 0x0101956C  (file offset 0x1956C)  swv_Vec3Rescale ============================================= */
+/* GUESS: name. Rescales the vector (three int32) in place by a power of two, so that the OR of its
+   components' magnitudes lies in 0x10000 .. 0x20000 (1.0 .. 2.0 in 16.16), for the squares that follow:
+   nothing when all are 0 or it is already in range; above 0x20000 each component shifted right
+   (arithmetic) by the count that brings it to 0x20000 or below; below 0x10000 each shifted left until
+   it reaches 0x10000. The magnitudes are 0 - v (`rsblt`): a component of 0x80000000 stays negative, so
+   the OR is below 0x10000 and the left shifts never reach it when the others are 0 (the binary loops
+   for ever; no caller passes it, GUESS). r0 is left the vector. Its one caller, swv_Vec3Normalize, then
+   squares it. Ghidra had read the `pop {pc}` exits as jumps through a table. Evidence: 0x0101956c -
+   0x01019614 (`cmp r2, #0` / `rsblt r2, r2, #0` for each, `orrs r1, r1, r2` / `popeq {pc}`, `cmp r1,
+   #0x20000` / `ble`, `asr r1, r1, #1` / `add r2, r2, #1` / `bgt`, `asr r1, r3, r2` / `str` for each;
+   `cmp r1, #0x10000` / `popge {pc}`, `lsl r1, r1, #1` / `blt`, `lsl r1, r3, r2` / `str` for each). */
+void swv_Vec3Rescale(int32 *vector)
 
 {
-  uint uVar1;
-  uint uVar2;
-  uint uVar3;
-  uint uVar4;
-  uint uVar5;
-  uint uVar6;
-  code *UNRECOVERED_JUMPTABLE_00;
-  
-  uVar5 = *param_1;
-  uVar1 = param_1[1];
-  uVar6 = uVar5;
-  if ((int)uVar5 < 0) {
-    uVar6 = -uVar5;
-  }
-  uVar2 = uVar1;
-  if ((int)uVar1 < 0) {
-    uVar2 = -uVar1;
-  }
-  uVar3 = param_1[2];
-  uVar4 = uVar3;
-  if ((int)uVar3 < 0) {
-    uVar4 = -uVar3;
-  }
-  uVar4 = uVar4 | uVar2 | uVar6;
-  uVar6 = 0;
-  if (uVar4 == 0) {
+  int32 x = vector[0];
+  int32 y = vector[1];
+  int32 z = vector[2];
+  int32 bits = (x < 0 ? (int32)(0 - (uint32)x) : x) | (y < 0 ? (int32)(0 - (uint32)y) : y) |
+               (z < 0 ? (int32)(0 - (uint32)z) : z);
+  int32 shift = 0;
+
+  if (bits == 0)
     return;
+  if (bits > 0x20000) {
+    while (bits > 0x20000) {
+      bits >>= 1;
+      shift++;
+    }
+    vector[0] = x >> shift;
+    vector[1] = y >> shift;
+    vector[2] = z >> shift;
   }
-  if (0x20000 < (int)uVar4) {
-    do {
-      uVar4 = (int)uVar4 >> 1;
-      uVar6 = uVar6 + 1;
-    } while (0x20000 < (int)uVar4);
-    *param_1 = (int)uVar5 >> (uVar6 & 0xff);
-    param_1[1] = (int)uVar1 >> (uVar6 & 0xff);
-    param_1[2] = (int)uVar3 >> (uVar6 & 0xff);
-    return;
+  else if (bits < 0x10000) {
+    while (bits < 0x10000) {
+      bits = (int32)((uint32)bits << 1);
+      shift++;
+    }
+    vector[0] = (int32)((uint32)x << shift);
+    vector[1] = (int32)((uint32)y << shift);
+    vector[2] = (int32)((uint32)z << shift);
   }
-                    /* WARNING: Could not recover jumptable at 0x010195e8. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  if (0xffff < (int)uVar4) {
-    (*UNRECOVERED_JUMPTABLE_00)();
-    return;
-  }
-  do {
-    uVar4 = uVar4 * 2;
-    uVar6 = uVar6 + 1;
-  } while ((int)uVar4 < 0x10000);
-  *param_1 = uVar5 << (uVar6 & 0xff);
-  param_1[1] = uVar1 << (uVar6 & 0xff);
-  param_1[2] = uVar3 << (uVar6 & 0xff);
-                    /* WARNING: Could not recover jumptable at 0x01019614. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*UNRECOVERED_JUMPTABLE_00)();
-  return;
 }
 
 /* ==== 0x01019618  (file offset 0x19618)  FUN_01019618 ================================================ */
@@ -34610,31 +34593,43 @@ void FUN_010263e8(undefined4 *param_1,undefined4 param_2,undefined4 param_3,unde
   return;
 }
 
-/* ==== 0x01026468  (file offset 0x26468)  FUN_01026468 ================================================ */
-void FUN_01026468(uint *param_1)
+/* ==== 0x01026468  (file offset 0x26468)  swv_Vec3Normalize =========================================== */
+/* GUESS: name. Normalises the vector (three int32, 16.16) in place: first rescaled by a power of two
+   (swv_Vec3Rescale; its length then about 0.5 .. 3.5), then the sum of the squares (64-bit signed,
+   `smull` / `adds` / `adc`: MULTIPLY_SIGNED_WORDS / ADD_WORDS) shifted right 16 to 16.16, its inverse
+   square root (swv_FixedInvSqrt, which reads r0 only) and each component scaled by it as swv_Vec3Scale
+   does (written inline here). Callers: FUN_0100fdec (a skinned vertex's normal after
+   swvVertexArray_TransformVertex) and the specular term FUN_01013c58 (the vertex position, with the
+   local camera flag 0x200: JSR-184 1.1, PolygonMode.setLocalCameraLightingEnable). Ghidra had dropped
+   swv_Vec3Rescale's argument. Evidence: 0x01026468 - 0x01026508 (`mov r4, r0` / `bl 0x0101956c`,
+   `smull` x3 / `adds` / `adc` x2, `lsr r0, r0, #0x10` / `orr r0, r0, r1, lsl #16`, `bl 0x0102f088`,
+   `smull` / `lsr` / `orr` / `str` for each word). */
+void swv_Vec3Normalize(int32 *vector)
 
 {
-  longlong lVar1;
-  int iVar2;
-  
-  FUN_0101956c();
-  lVar1 = (longlong)(int)*param_1 * (longlong)(int)*param_1 +
-          (longlong)(int)param_1[1] * (longlong)(int)param_1[1] +
-          (longlong)(int)param_1[2] * (longlong)(int)param_1[2];
-  iVar2 = (int)((ulonglong)lVar1 >> 0x20);
-  iVar2 = (int)swv_FixedInvSqrt((uint)lVar1 >> 0x10 | iVar2 * 0x10000);
-  *param_1 = (uint)((longlong)iVar2 * (longlong)(int)*param_1) >> 0x10 |
-             (int)((ulonglong)((longlong)iVar2 * (longlong)(int)*param_1) >> 0x20) << 0x10;
-  param_1[1] = (uint)((longlong)iVar2 * (longlong)(int)param_1[1]) >> 0x10 |
-               (int)((ulonglong)((longlong)iVar2 * (longlong)(int)param_1[1]) >> 0x20) << 0x10;
-  param_1[2] = (uint)((longlong)iVar2 * (longlong)(int)param_1[2]) >> 0x10 |
-               (int)((ulonglong)((longlong)iVar2 * (longlong)(int)param_1[2]) >> 0x20) << 0x10;
-  return;
+  int64 sum;
+  int64 square;
+  int32 scale;
+  int64 product;
+
+  swv_Vec3Rescale(vector);
+  MULTIPLY_SIGNED_WORDS(sum,vector[0],vector[0]);
+  MULTIPLY_SIGNED_WORDS(square,vector[1],vector[1]);
+  ADD_WORDS(sum,square,sum);
+  MULTIPLY_SIGNED_WORDS(square,vector[2],vector[2]);
+  ADD_WORDS(sum,square,sum);
+  scale = (int32)swv_FixedInvSqrt(sum.low >> 16 | (uint32)sum.high << 16);
+  MULTIPLY_SIGNED_WORDS(product,scale,vector[0]);
+  vector[0] = (int32)(product.low >> 16 | (uint32)product.high << 16);
+  MULTIPLY_SIGNED_WORDS(product,scale,vector[1]);
+  vector[1] = (int32)(product.low >> 16 | (uint32)product.high << 16);
+  MULTIPLY_SIGNED_WORDS(product,scale,vector[2]);
+  vector[2] = (int32)(product.low >> 16 | (uint32)product.high << 16);
 }
 
 /* ==== 0x0102650C  (file offset 0x2650C)  swvGraphics3D_SetTargetPixelsValue ========================== */
 /* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it; it
-   follows FUN_01026468), reached only by swvGraphics3D_SetTargetPixels's tail jump; written from its
+   follows swv_Vec3Normalize), reached only by swvGraphics3D_SetTargetPixels's tail jump; written from its
    disassembly (0x0102650c - 0x0102653c). GUESS: name. Sets the Graphics3D graphics's target pixels
    (+0x20, RGB565) to pixels: nothing when they are already those; else +0x20 = pixels, +0x7c = 1 (the
    viewport to be cut again, swvGraphics3D_ClipViewport) and the renderer's (+0xa8) engine vtable +0xc,
@@ -35363,19 +35358,27 @@ undefined4 * FUN_0102748c(undefined4 *param_1,undefined4 param_2)
   return param_1;
 }
 
-/* ==== 0x010274DC  (file offset 0x274DC)  FUN_010274dc ================================================ */
-undefined8 FUN_010274dc(uint *param_1,int param_2)
+/* ==== 0x010274DC  (file offset 0x274DC)  swv_Vec3Scale =============================================== */
+/* GUESS: name. Scales the vector (three int32) by factor in 16.16 fixed point, in place: each component
+   the 64-bit signed product factor * v (`smull`, MULTIPLY_SIGNED_WORDS) shifted right 16, its bits 16
+   .. 47 kept; returns vector. The binary also shifts each product's high word (`asr r1, r1, #16`, the
+   64-bit shift's high half), unused: r1 is left the last one, hence Ghidra's 64-bit return. Callers:
+   the OMNI and SPOT light terms FUN_01013e88 and FUN_0101420c (JSR-184 1.1, Light.OMNI / Light.SPOT),
+   each scaling the vertex position by the light's +0x8c and, for the specular term FUN_01013c58, the
+   vector to the light. Evidence: 0x010274dc - 0x01027534 (`smull r0, r1, r5, r1` / `lsr r0, r0, #0x10`
+   / `orr r0, r0, r1, lsl #16` / `str` for each word, `mov r0, r4`). */
+int32 *swv_Vec3Scale(int32 *vector,int32 factor)
 
 {
-  longlong lVar1;
-  
-  *param_1 = (uint)((longlong)param_2 * (longlong)(int)*param_1) >> 0x10 |
-             (int)((ulonglong)((longlong)param_2 * (longlong)(int)*param_1) >> 0x20) << 0x10;
-  param_1[1] = (uint)((longlong)param_2 * (longlong)(int)param_1[1]) >> 0x10 |
-               (int)((ulonglong)((longlong)param_2 * (longlong)(int)param_1[1]) >> 0x20) << 0x10;
-  lVar1 = (longlong)param_2 * (longlong)(int)param_1[2] >> 0x10;
-  param_1[2] = (uint)lVar1;
-  return CONCAT44((int)((ulonglong)lVar1 >> 0x20),param_1);
+  int64 product;
+
+  MULTIPLY_SIGNED_WORDS(product,factor,vector[0]);
+  vector[0] = (int32)(product.low >> 16 | (uint32)product.high << 16);
+  MULTIPLY_SIGNED_WORDS(product,factor,vector[1]);
+  vector[1] = (int32)(product.low >> 16 | (uint32)product.high << 16);
+  MULTIPLY_SIGNED_WORDS(product,factor,vector[2]);
+  vector[2] = (int32)(product.low >> 16 | (uint32)product.high << 16);
+  return vector;
 }
 
 /* ==== 0x01027538  (file offset 0x27538)  swv_ColourModulate ========================================== */
@@ -42651,7 +42654,7 @@ int FUN_0102f080(int param_1)
    shift), then two Newton-Raphson steps y = y * (3 - x * y * y) / 2 (0x30000 is 3.0), the products in
    one of two orders by the estimate's size (compared with 0x199a, 0.1: `subs ip, r4, #0x1900` / `subsge
    ip, ip, #0x9a`). Returns the 64-bit last product shifted right 16 (r0:r1; its callers read r0). Called
-   by swv_FixedSqrt and FUN_01026468. */
+   by swv_FixedSqrt and swv_Vec3Normalize. */
 ulonglong swv_FixedInvSqrt(uint param_1)
 
 {

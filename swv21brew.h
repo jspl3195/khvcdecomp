@@ -729,7 +729,7 @@ uint32 swvRandom_Next(uint8 *generator);   /* 0x010181B4 GUESS: name, see swv21b
 void FUN_010181e4(int param_1,int param_2);
 void FUN_010183b0(int param_1);
 void FUN_01018460(int param_1);
-void FUN_0101956c(uint *param_1);
+void swv_Vec3Rescale(int32 *vector);   /* 0x0101956C GUESS: name, see swv21brew.c */
 bool FUN_01019618(int param_1);
 undefined1 FUN_01019640(int param_1);
 void FUN_01019650(undefined4 param_1,undefined1 *param_2,int param_3);
@@ -949,7 +949,7 @@ void FUN_01026310(void);
 void FUN_01026348(void);
 void FUN_01026380(void);
 void FUN_010263e8(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-void FUN_01026468(uint *param_1);
+void swv_Vec3Normalize(int32 *vector);   /* 0x01026468 GUESS: name, see swv21brew.c */
 void swvGraphics3D_ClipViewport(uint8 *graphics);   /* 0x01026548 GUESS: name, see swv21brew.c */
 void FUN_010265fc(int param_1);
 void swvNode_SetDepth(uint8 *node,int32 parentDepth);   /* 0x01026614 GUESS: name, see swv21brew.c */
@@ -962,7 +962,7 @@ undefined4 * FUN_0102727c(undefined4 *param_1,undefined4 *param_2,undefined4 par
 void swv_ColourSubtract(int32 *colour,const int32 *subtract);   /* 0x010272C0 GUESS: name, see swv21brew.c */
 uint * FUN_010272f4(uint *param_1,undefined4 *param_2);
 undefined4 * FUN_0102748c(undefined4 *param_1,undefined4 param_2);
-undefined8 FUN_010274dc(uint *param_1,int param_2);
+int32 *swv_Vec3Scale(int32 *vector,int32 factor);   /* 0x010274DC GUESS: name, see swv21brew.c */
 void swv_ColourModulate(int32 *colour,const int32 *by);   /* 0x01027538 GUESS: name, see swv21brew.c */
 int32 *swv_ColourScaleFloat(int32 *colour,uint32 factor);   /* 0x01027578 GUESS: name, see swv21brew.c */
 undefined4 * FUN_010275fc(undefined4 *param_1,undefined4 *param_2);
