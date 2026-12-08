@@ -790,6 +790,19 @@ typedef struct SwvRect {
  * 0x010027D8, the World's second table, is its two thunks only (an earlier reading took it for a long
  * one: its later words are the World's first table's, 0x010027D0, from +0x10). */
 
+/* ---- the engine's fixed-point matrix (no struct yet) --------------------------------------------
+ * 0x50 bytes, 20 words (GUESS: the names; FUN_010254f0 steps an array of them, one per bone set,
+ * +0xe4 + set * 0x50):
+ *   [0x00] .. [0x0f]  a 4x4 matrix by columns: x' = [0] x + [4] y + [8] z, y' from [1] / [5] / [9],
+ *                     z' from [2] / [6] / [10], w' from [3] / [7] / [11]; [0xc] .. [0xf] the
+ *                     translation column
+ *   [0x10]            the right shift of the x', y', z' sums
+ *   [0x11]            the right shift of w'
+ *   [0x13]            not 0 when the fourth row is (0, 0, 0, 1): w' is [0xf] >> [0x11] alone
+ * Users: FUN_010257fc (one vertex), FUN_010258d0 (a range), swvFixedMatrix_TransformByte2 /
+ * swvFixedMatrix_TransformShort2 (2 components), FUN_010251ec / FUN_01025270 (3, no w),
+ * FUN_0102501c / FUN_01025104 (3, a run with w). */
+
 /* ---- the renderer's clipping (no struct yet) ---------------------------------------------------
  * The renderer's (0x01002398) fields for drawing a triangle (GUESS: the names):
  *   +0x10c            the clip vertex array (an engine dynamic array: items +0x110, count +0x114)

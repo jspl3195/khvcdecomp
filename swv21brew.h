@@ -918,8 +918,8 @@ void FUN_01024338(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,ui
 void FUN_010246a0(uint *param_1,uint *param_2,undefined4 param_3);
 void FUN_010246f4(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,undefined4 param_6);
 void swvRaster_DrawBackgroundImage(uint8 *raster,int32 x,int32 y,int32 width,int32 height,int32 u,int32 v,int32 du,int32 dv);   /* 0x01024A8C GUESS: name, see swv21brew.c */
-void FUN_01024d84(int *param_1,char *param_2,int *param_3,int *param_4);
-void FUN_01024e18(int *param_1,short *param_2,int *param_3,int *param_4);
+void swvFixedMatrix_TransformByte2(const int32 *matrix,const int8 *vertex,int32 *out,int32 *w);   /* 0x01024D84 GUESS: name, see swv21brew.c */
+void swvFixedMatrix_TransformShort2(const int32 *matrix,const int16 *vertex,int32 *out,int32 *w);   /* 0x01024E18 GUESS: name, see swv21brew.c */
 void FUN_01024eac(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,undefined4 *param_4);
 void FUN_0102501c(int *param_1,char *param_2,int *param_3,int *param_4,int param_5);
 void FUN_01025104(int *param_1,short *param_2,int *param_3,int *param_4,int param_5);
