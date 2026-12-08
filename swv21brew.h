@@ -127,7 +127,8 @@ int32 swvM3GReader_Feed(uint8 *reader,int32 array,const uint8 *data,int32 offset
 int FUN_010157e8(int param_1,uint8 *param_2,uint32 param_3);   /* 0x010157E8, no Ghidra function */
 void swvM3GReader_Fail(uint8 *reader,int32 error);   /* 0x010159CC GUESS: name, see swv21brew.c */
 void swvM3G_ReadRayIntersection(uint8 *intersection,uint8 *stream);   /* 0x0101F0B0, no Ghidra function */
-void FUN_010230f8(int param_1,int param_2);   /* 0x010230F8, no Ghidra function */
+void swvNode_SetScopeValue(uint8 *node,int32 scope);   /* 0x010230F0 GUESS: name, see swv21brew.c */
+void swvLight_SetScopeValue(uint8 *light,int32 scope);   /* 0x010230F8 GUESS: name, see swv21brew.c */
 int32 swvImage2D_GetType(const uint8 *object);   /* 0x01026100, no Ghidra function */
 int32 swvMaterial_GetType(const uint8 *object);   /* 0x01026108, no Ghidra function */
 void FUN_01023c60(int param_1,int param_2,int param_3,int param_4,int param_5);   /* 0x01023C60 */
@@ -1301,7 +1302,7 @@ undefined4 FUN_01034834(int param_1,undefined4 param_2,int param_3);
 undefined4 FUN_010348b0(int param_1,int param_2);
 void FUN_0103491c(int param_1,undefined4 *param_2);
 int FUN_01034934(int param_1,ISwerveObject **param_2);
-void FUN_010349a0(int param_1,undefined4 *param_2);
+void swvNode_GetScope(ISwerveObject *po,int32 *pScope);   /* 0x010349A0 JSR-184 1.1, see swv21brew.c */
 undefined4 FUN_010349b8(int param_1,int param_2,int param_3,undefined1 *param_4);
 void FUN_01034a6c(int param_1);
 void FUN_01034b3c(int param_1,byte *param_2);
@@ -1310,7 +1311,7 @@ undefined4 FUN_01034b78(int param_1,int param_2,int param_3,int param_4,int para
 undefined4 FUN_01034c3c(int param_1,undefined4 param_2);
 void FUN_01034cd8(int param_1,int param_2);
 void FUN_01034cf0(int param_1,int param_2);
-void FUN_01034d08(int param_1);
+void swvNode_SetScope(ISwerveObject *po,int32 scope);   /* 0x01034D08 JSR-184 1.1, see swv21brew.c */
 int32 swvObject3D_AddAnimationTrack(ISwerveObject *po,ISwerveObject *track);   /* 0x01034D24 JSR-184 1.1, see swv21brew.c */
 int32 swvObject3D_Animate(ISwerveObject *po,int32 worldTime,int32 *pValidity);   /* 0x01034DA8 JSR-184 1.1, see swv21brew.c */
 int32 swvObject3D_Duplicate(ISwerveObject *po,ISwerveObject **ppo);   /* 0x01034E14 JSR-184 1.1, see swv21brew.c */
@@ -2161,8 +2162,8 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_FUNCTION_01034cf0_OFFSET 0x0000023C   /* was DAT_01034b1c (word at 0x01034B1C); PC-relative offset: + 0x1034ab4 (the pc) = 0x01034CF0 */
 #define ADDRESS_OF_FUNCTION_01034b3c_OFFSET 0x0000007C   /* was DAT_01034b20 (word at 0x01034B20); PC-relative offset: + 0x1034ac0 (the pc) = 0x01034B3C */
 #define ADDRESS_OF_FUNCTION_01034cd8_OFFSET 0x0000020C   /* was DAT_01034b24 (word at 0x01034B24); PC-relative offset: + 0x1034acc (the pc) = 0x01034CD8 */
-#define ADDRESS_OF_FUNCTION_010349a0_OFFSET 0xFFFFFEC8   /* was DAT_01034b28 (word at 0x01034B28); PC-relative offset: + 0x1034ad8 (the pc) = 0x010349A0 */
-#define ADDRESS_OF_FUNCTION_01034d08_OFFSET 0x00000224   /* was DAT_01034b2c (word at 0x01034B2C); PC-relative offset: + 0x1034ae4 (the pc) = 0x01034D08 */
+#define ADDRESS_OF_swvNode_GetScope_OFFSET 0xFFFFFEC8   /* was DAT_01034b28 (word at 0x01034B28); PC-relative offset: + 0x1034ad8 (the pc) = 0x010349A0 */
+#define ADDRESS_OF_swvNode_SetScope_OFFSET 0x00000224   /* was DAT_01034b2c (word at 0x01034B2C); PC-relative offset: + 0x1034ae4 (the pc) = 0x01034D08 */
 #define ADDRESS_OF_FUNCTION_010349b8_OFFSET 0xFFFFFEC8   /* was DAT_01034b30 (word at 0x01034B30); PC-relative offset: + 0x1034af0 (the pc) = 0x010349B8 */
 #define ADDRESS_OF_FUNCTION_01034b78_OFFSET 0x0000007C   /* was DAT_01034b34 (word at 0x01034B34); PC-relative offset: + 0x1034afc (the pc) = 0x01034B78 */
 #define ADDRESS_OF_FUNCTION_010348b0_OFFSET 0xFFFFFDA8   /* was DAT_01034b38 (word at 0x01034B38); PC-relative offset: + 0x1034b08 (the pc) = 0x010348B0 */

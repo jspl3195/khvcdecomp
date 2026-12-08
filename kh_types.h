@@ -853,8 +853,8 @@ typedef struct SwerveNodeVtbl {
     int32 (*SetRenderingEnable)(ISwerveObject *po,int32 enable);         /* +0x8c slot 35, 0x01034cf0 */
     int32 (*IsPickingEnabled)(ISwerveObject *po,void *pEnabled);         /* +0x90 slot 36, 0x01034b3c */
     int32 (*SetPickingEnable)(ISwerveObject *po,int32 enable);           /* +0x94 slot 37, 0x01034cd8 */
-    int32 (*slot38)();                                                   /* +0x98 slot 38, 0x010349a0 */
-    int32 (*slot39)();                                                   /* +0x9c slot 39, 0x01034d08 */
+    void (*GetScope)(ISwerveObject *po,int32 *pScope);                   /* +0x98 slot 38, 0x010349a0 */
+    void (*SetScope)(ISwerveObject *po,int32 scope);                     /* +0x9c slot 39, 0x01034d08 */
     int32 (*GetTransformTo)(ISwerveObject *po,void *target,void *transform,void *pResult);
                                                                          /* +0xa0 slot 40, 0x010349b8 */
     int32 (*slot41)();                                                   /* +0xa4 slot 41, 0x01034b78 */

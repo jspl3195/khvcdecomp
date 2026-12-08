@@ -393,6 +393,12 @@ typedef struct SwvKeyframeSequence {
  *                     A reference of -1: its node was destroyed (swvNode_ForgetAlignmentReference,
  *                     through the alignment reference trackers below); Node.align (FUN_0100a02c) then
  *                     raises -1300 (GUESS: engine behaviour; 1.1 has no such case)
+ *   +0x2c             the scope (JSR-184 1.1, Node.setScope; -1 from the constructor FUN_01029370, as
+ *                     the spec): swvNode_GetScope / swvNode_SetScope, the engine vtable +0x28 sets it;
+ *                     a node is drawn when it shares a bit with the renderer's +0x108 (FUN_0101a514;
+ *                     -1 from the constructor, FUN_010204ec stores an object's +0x2c there: GUESS the
+ *                     camera's) and picked when with the pick state's +0x38 (FUN_010166a4,
+ *                     FUN_01015ce8; swvGroup_PickRayValue stores the pick's scope there)
  *   +0x30             the parent (NULL for a root; swvNode_Depth walks it, FUN_010048e4 too,
  *                     swvNode_SameSceneGraph to the root, swvNode_HasAncestor / IsAncestorOf for an
  *                     ancestor)
@@ -607,7 +613,8 @@ typedef struct SwvKeyframeSequence {
  *   +0x98             the intensity (a float)
  *   +0x9c / +0xa0     the spot angle (degrees, 0 .. 90) and the spot exponent (0 .. 128), floats
  *   +0xa4             the mode: AMBIENT 0x80, DIRECTIONAL 0x81, OMNI 0x82, SPOT 0x83
- *   +0xa8             set by every setter (swvLight_Set*Value, swvLight_SetColor; GUESS: changed)
+ *   +0xa8             set by every setter (swvLight_Set*Value, swvLight_SetColor,
+ *                     swvLight_SetScopeValue; GUESS: changed)
  * The constructor sets JSR-184 1.1, Light()'s defaults: DIRECTIONAL, white (0xffffff), intensity 1.0,
  * attenuation 1, 0, 0, spot angle 45.0, exponent 0; and +0xa8. Its BREW slots 43 - 52
  * (swv_InitVtbl_Light): get / set of the mode, colour, intensity, spot angle, spot exponent. */
@@ -713,6 +720,8 @@ typedef struct SwvRect {
  *         FUN_0102277c (Mesh, SkinnedMesh, Group), Light FUN_0102282c, World swvWorld_SetAnimatedValue
  *         (a jump to Node's), Camera swvCamera_SetAnimatedValue, Sprite3D swvSprite3D_SetAnimatedValue
  *   +0x20 IsAnimatable (object, property), as SWV_ANIM_BIT's note above
+ *   +0x28 SetScope (node, scope), the Node classes': swvNode_SetScopeValue, the Light's
+ *         swvLight_SetScopeValue (it marks the Light changed too); swvNode_SetScope calls it
  * By type, each class's first table (its getType's thunk is at +0xc):
  *     1 AnimationController 0x0100248C  2 AnimationTrack 0x0100229C       3 Appearance 0x01001F74
  *     4 Background 0x01001FD4           5 Camera 0x01002810               6 CompositingMode 0x010022EC
@@ -751,7 +760,9 @@ typedef struct SwvRect {
  *                     FUN_01026548 clears it)
  *   +0x84             an RGBA image target (FUN_0102035c); +0x88 / +0x8c its alpha plane's stride
  *                     and the plane; +0x90 the image's +0x4c (for the image vtable +0x2c's 0x18)
- * The M3G reader's 0x01002410 (10 slots) is the other long one; 0x010027D8 is the World's second table. */
+ * The M3G reader's 0x01002410 (10 slots) is the other long one.
+ * 0x010027D8, the World's second table, is its two thunks only (an earlier reading took it for a long
+ * one: its later words are the World's first table's, 0x010027D0, from +0x10). */
 
 /* ---- the renderer's clipping (no struct yet) ---------------------------------------------------
  * The renderer's (0x01002398) fields for drawing a triangle (GUESS: the names):

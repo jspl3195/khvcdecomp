@@ -4050,7 +4050,7 @@ int32 swvObject3D_AnimateValue(uint8 *object,int32 worldTime,int32 pass)
     }
   vtable = *(int32 *)object;
   /* engine virtual call, slot +0x14 (a tail call): of the static engine vtables only the renderer's
-     (0x01002398) FUN_01005104 and 0x01002410's swvM3GReader_State and 0x010027d8's 0x01022908 have it;
+     (0x01002398) FUN_01005104 and 0x01002410's swvM3GReader_State have it;
      a scene object's vtable is not among them (GUESS: not static), so for one the method is not known
      here */
   result = (*(code *)(*(int32 *)(vtable + 0x14) + vtable))(object,worldTime,validity,pass);
@@ -5538,7 +5538,7 @@ void FUN_01005f88(int param_1,int param_2)
     swv_TryArm(auStack_98);
     iVar1 = **(int **)(param_1 + 0xa8);
     /* engine virtual call, slot +0x14: of the static engine vtables only the renderer's (0x01002398)
-       FUN_01005104 and 0x01002410's swvM3GReader_State and 0x010027d8's 0x01022908 have it; a scene
+       FUN_01005104 and 0x01002410's swvM3GReader_State have it; a scene
        object's vtable is not among them (GUESS: not static), so for one the method is not known here */
     (*(code *)(*(int *)(iVar1 + 0x14) + iVar1))(*(int **)(param_1 + 0xa8),param_2,0);
     swv_TryPop();
@@ -24953,11 +24953,11 @@ int FUN_0101d21c(int *param_1,int param_2)
     }
     param_1[0x270] = param_2;
     /* engine virtual call, slot +0x18: of the static engine vtables only the renderer's (0x01002398)
-       FUN_010204ec and 0x01002410's FUN_010157e8 and 0x010027d8's 0x010124b4 have it; a scene object's
+       FUN_010204ec and 0x01002410's FUN_010157e8 have it; a scene object's
        vtable is not among them (GUESS: not static), so for one the method is not known here */
     (*(code *)(*(int *)(*param_1 + 0x18) + *param_1))(param_1,piVar7,0);
     /* engine virtual call, slot +0x14: of the static engine vtables only the renderer's (0x01002398)
-       FUN_01005104 and 0x01002410's swvM3GReader_State and 0x010027d8's 0x01022908 have it; a scene
+       FUN_01005104 and 0x01002410's swvM3GReader_State have it; a scene
        object's vtable is not among them (GUESS: not static), so for one the method is not known here */
     (*(code *)(*(int *)(*param_1 + 0x14) + *param_1))
               (param_1,*(undefined4 *)(param_2 + 0x8c),piVar7);
@@ -30855,15 +30855,37 @@ LAB_01022d6c:
   return local_3c;
 }
 
-/* ==== 0x010230F8  (file offset 0x230F8)  FUN_010230f8 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010027D8 +0x20;
-   written from its disassembly (0x010230f8 - 0x01023104). Stores param_2 at +0x2c and sets +0xa8. */
-void FUN_010230f8(int param_1,int param_2)
+/* ==== 0x010230F0  (file offset 0x230F0)  swvNode_SetScopeValue ======================================= */
+/* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it; it
+   follows FUN_01022c5c's literal word 0x010230ec); written from its disassembly (0x010230f0 -
+   0x010230f4). GUESS: name. The engine vtable +0x28 SetScope (object, scope) of the Node classes (the
+   first tables of Group, World, Mesh, SkinnedMesh, MorphingMesh, Camera and Sprite3D; the Light has
+   swvLight_SetScopeValue): stores the scope at the node's +0x2c (JSR-184 1.1, Node.setScope: the scope
+   "is used to limit the set of nodes that are taken into account in rendering, lighting and picking";
+   the Node constructor FUN_01029370 sets -1, as the spec's default). swvNode_SetScope (BREW slot 39)
+   calls it. Evidence: `str r1, [r0, #0x2c]` / `bx lr`; the word at +0x28 of those tables (each an
+   offset from its table's start) leads here. */
+void swvNode_SetScopeValue(uint8 *node,int32 scope)
 
 {
-  *(int *)(param_1 + 0x2c) = param_2;
-  *(int *)(param_1 + 0xa8) = 1;
-  return;
+  *(int32 *)(node + 0x2c) = scope;
+}
+
+/* ==== 0x010230F8  (file offset 0x230F8)  swvLight_SetScopeValue ====================================== */
+/* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it),
+   reached through slot +0x28 of the Light's first engine vtable, 0x01002790 (an earlier reading had it
+   at +0x20 of a table at 0x010027D8: those words are the World's first table, 0x010027D0, read from the
+   wrong start); written from its disassembly (0x010230f8 - 0x01023104). GUESS: name. The Light's
+   SetScope (as swvNode_SetScopeValue): the scope into +0x2c, then +0xa8 set, as every Light setter does
+   (GUESS: changed; a Light lights only the nodes its scope shares a bit with, JSR-184 1.1,
+   Node.setScope: the scope "is used to limit the set of nodes that are taken into account in rendering,
+   lighting and picking", so its new scope changes the lighting). Evidence: `str r1, [r0, #0x2c]` / `mov
+   r1, #1` / `str r1, [r0, #0xa8]` / `bx lr`. */
+void swvLight_SetScopeValue(uint8 *light,int32 scope)
+
+{
+  *(int32 *)(light + 0x2c) = scope;
+  *(int32 *)(light + 0xa8) = 1;
 }
 
 /* ==== 0x01023108  (file offset 0x23108)  swvPolygonMode_SetShadingValue ============================== */
@@ -32307,7 +32329,7 @@ void FUN_010242a4(int param_1)
   if (iVar2 != 0 && iVar1 != 0) {
     iVar1 = **(int **)(param_1 + 0xa8);
     /* engine virtual call, slot +0x18: of the static engine vtables only the renderer's (0x01002398)
-       FUN_010204ec and 0x01002410's FUN_010157e8 and 0x010027d8's 0x010124b4 have it; a scene object's
+       FUN_010204ec and 0x01002410's FUN_010157e8 have it; a scene object's
        vtable is not among them (GUESS: not static), so for one the method is not known here */
     (*(code *)(*(int *)(iVar1 + 0x18) + iVar1))(*(int **)(param_1 + 0xa8),iVar2,param_1 + 0xb0);
   }
@@ -41787,7 +41809,7 @@ bool FUN_0102e968(int *param_1,undefined4 param_2,undefined4 param_3)
   if (iVar1 == 0) {
     swv_TryArm(auStack_a0);
     /* engine virtual call, slot +0x18: of the static engine vtables only the renderer's (0x01002398)
-       FUN_010204ec and 0x01002410's FUN_010157e8 and 0x010027d8's 0x010124b4 have it; a scene object's
+       FUN_010204ec and 0x01002410's FUN_010157e8 have it; a scene object's
        vtable is not among them (GUESS: not static), so for one the method is not known here */
     iVar1 = (*(code *)(*(int *)(*param_1 + 0x18) + *param_1))(param_1,param_3,param_2);
     bVar3 = iVar1 != 0;
@@ -48225,18 +48247,19 @@ int FUN_01034934(int param_1,ISwerveObject **param_2)
   return iVar1;
 }
 
-/* ==== 0x010349A0  (file offset 0x349A0)  FUN_010349a0 ================================================ */
-void FUN_010349a0(int param_1,undefined4 *param_2)
+/* ==== 0x010349A0  (file offset 0x349A0)  swvNode_GetScope ============================================ */
+/* JSR-184 1.1, Node.getScope: ISwerveObject slot 38 (+0x98) of every Node class (kh_types.h
+   SwerveNodeVtbl): *pScope = the native node (po->pNative, +4, less 4)'s scope (+0x2c). Evidence:
+   0x010349a0 - 0x010349b4 (`ldr r0, [r0, #4]` / `subne r0, r0, #4`, `ldr r0, [r0, #0x2c]` / `str r0,
+   [r1]`). */
+void swvNode_GetScope(ISwerveObject *po,int32 *pScope)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x2c);
-  return;
+  const uint8 *node = (const uint8 *)po->pNative;
+
+  if (node != NULL)
+    node -= 4;
+  *pScope = *(const int32 *)(node + 0x2c);
 }
 
 /* ==== 0x010349B8  (file offset 0x349B8)  FUN_010349b8 ================================================ */
@@ -48302,8 +48325,8 @@ void FUN_01034a6c(int param_1)
   *(int *)(param_1 + 0x8c) = ADDRESS_OF_FUNCTION_01034cf0_OFFSET + 0x1034ab4;
   *(int *)(param_1 + 0x90) = ADDRESS_OF_FUNCTION_01034b3c_OFFSET + 0x1034ac0;
   *(int *)(param_1 + 0x94) = ADDRESS_OF_FUNCTION_01034cd8_OFFSET + 0x1034acc;
-  *(int *)(param_1 + 0x98) = ADDRESS_OF_FUNCTION_010349a0_OFFSET + 0x1034ad8;
-  *(int *)(param_1 + 0x9c) = ADDRESS_OF_FUNCTION_01034d08_OFFSET + 0x1034ae4;
+  *(int *)(param_1 + 0x98) = ADDRESS_OF_swvNode_GetScope_OFFSET + 0x1034ad8;
+  *(int *)(param_1 + 0x9c) = ADDRESS_OF_swvNode_SetScope_OFFSET + 0x1034ae4;
   *(int *)(param_1 + 0xa0) = ADDRESS_OF_FUNCTION_010349b8_OFFSET + 0x1034af0;
   *(int *)(param_1 + 0xa4) = ADDRESS_OF_FUNCTION_01034b78_OFFSET + 0x1034afc;
   *(int *)(param_1 + 0xa8) = ADDRESS_OF_FUNCTION_010348b0_OFFSET + 0x1034b08;
@@ -48511,23 +48534,25 @@ void FUN_01034cf0(int param_1,int param_2)
   return;
 }
 
-/* ==== 0x01034D08  (file offset 0x34D08)  FUN_01034d08 ================================================ */
-void FUN_01034d08(int param_1)
+/* ==== 0x01034D08  (file offset 0x34D08)  swvNode_SetScope ============================================ */
+/* JSR-184 1.1, Node.setScope: ISwerveObject slot 39 (+0x9c) of every Node class (kh_types.h
+   SwerveNodeVtbl): the native node (po->pNative, +4, less 4)'s engine vtable +0x28 SetScope with the
+   scope (swvNode_SetScopeValue, or the Light's swvLight_SetScopeValue), a tail jump; any value is taken
+   (as the spec: no exception). Ghidra had dropped the scope (r1, passed on untouched). No result (r0 is
+   left as the method leaves it). Evidence: 0x01034d08 - 0x01034d20 (`ldr r0, [r0, #4]` / `subne r0, r0,
+   #4`, `ldr r2, [r0]` / `ldr r3, [r2, #0x28]` / `add r2, r3, r2` / `bx r2`). */
+void swvNode_SetScope(ISwerveObject *po,int32 scope)
 
 {
-  int *piVar1;
-  
-  piVar1 = *(int **)(param_1 + 4);
-  if (piVar1 != (int *)0x0) {
-    piVar1 = piVar1 + -1;
-  }
-                    /* WARNING: Could not recover jumptable at 0x01034d20. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x28: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101d21c has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-     method is not known here */
-  (*(code *)(*(int *)(*piVar1 + 0x28) + *piVar1))();
-  return;
+  uint8 *node = (uint8 *)po->pNative;
+  int32 vtable;
+
+  if (node != NULL)
+    node -= 4;
+  vtable = *(int32 *)node;
+  /* engine virtual call, slot +0x28 (a tail call): SetScope, swvNode_SetScopeValue or
+     swvLight_SetScopeValue */
+  (*(code *)(*(int32 *)(vtable + 0x28) + vtable))(node,scope);
 }
 
 /* ==== 0x01034D24  (file offset 0x34D24)  swvObject3D_AddAnimationTrack =============================== */
