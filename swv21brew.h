@@ -131,7 +131,7 @@ void swvNode_SetScopeValue(uint8 *node,int32 scope);   /* 0x010230F0 GUESS: name
 void swvLight_SetScopeValue(uint8 *light,int32 scope);   /* 0x010230F8 GUESS: name, see swv21brew.c */
 int32 swvImage2D_GetType(const uint8 *object);   /* 0x01026100, no Ghidra function */
 int32 swvMaterial_GetType(const uint8 *object);   /* 0x01026108, no Ghidra function */
-void FUN_01023c60(int param_1,int param_2,int param_3,int param_4,int param_5);   /* 0x01023C60 */
+void swvRenderer_SetViewport(uint8 *renderer,int32 x,int32 y,int32 width,int32 height);   /* 0x01023C60 GUESS: name, see swv21brew.c */
 int32 swvObject3D_GetType(const uint8 *object);   /* 0x01026110, no Ghidra function */
 int32 swvClass24_GetType(const uint8 *object);   /* 0x01026118, no Ghidra function */
 int32 swvTexture2D_GetType(const uint8 *object);   /* 0x01026120, no Ghidra function */
@@ -894,7 +894,7 @@ void FUN_010239a4(int *param_1,undefined4 param_2);
 void FUN_010239fc(int param_1,int param_2,int param_3,int param_4);
 void FUN_01023af0(int param_1,int param_2,int param_3);
 void FUN_01023b3c(int param_1,int *param_2,int param_3);
-undefined8 FUN_01023bc8(int param_1,undefined4 param_2,undefined4 param_3,int param_4,int param_5);
+void swvGraphics3D_SetViewportValue(uint8 *graphics,int32 x,int32 y,int32 width,int32 height);   /* 0x01023BC8 GUESS: name, see swv21brew.c */
 void swvAnimationController_SetWeightValue(uint8 *controller,uint32 weight);   /* 0x01023C88 JSR-184 1.1, see swv21brew.c */
 void FUN_01023c90(int param_1,int param_2,int param_3);
 void swvPolygonMode_SetWindingValue(uint8 *mode,int32 winding);   /* 0x01023CE4 GUESS: name, see swv21brew.c */
@@ -946,7 +946,7 @@ void FUN_01026348(void);
 void FUN_01026380(void);
 void FUN_010263e8(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void FUN_01026468(uint *param_1);
-undefined8 FUN_01026548(int param_1,int param_2);
+undefined8 swvGraphics3D_ClipViewport(int param_1,int param_2);   /* 0x01026548 GUESS: name, see swv21brew.c */
 void FUN_010265fc(int param_1);
 void swvNode_SetDepth(uint8 *node,int32 parentDepth);   /* 0x01026614 GUESS: name, see swv21brew.c */
 void swvKeyframeSequence_Prepare(SwvKeyframeSequence *sequence);   /* 0x010266C0 GUESS: name, see swv21brew.c */
@@ -1211,7 +1211,7 @@ undefined4 FUN_0102feb8(int param_1,int param_2,int param_3);
 undefined4 FUN_0102ffb8(int param_1,undefined4 param_2,undefined4 param_3);
 undefined4 FUN_010300a4(int param_1,int param_2,undefined4 param_3);
 undefined4 FUN_01030110(int param_1,undefined4 param_2,int param_3,int param_4);
-undefined4 FUN_01030198(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5 );
+int32 swvGraphics3D_SetViewport(IGraphics3D *po,int32 x,int32 y,int32 width,int32 height);   /* 0x01030198 JSR-184 1.1, see swv21brew.c */
 void FUN_01030210(int param_1,int param_2);
 undefined4 FUN_01030220(int param_1,int param_2);
 int32 swvGroup_GetChild(ISwerveObject *po,int32 index,ISwerveObject **ppo);   /* 0x010302EC GUESS: name, see swv21brew.c */
@@ -2042,7 +2042,7 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_FUNCTION_0102fe4c_OFFSET 0x000003C8   /* was DAT_0102fb3c (word at 0x0102FB3C); PC-relative offset: + 0x102fa84 (the pc) = 0x0102FE4C */
 #define ADDRESS_OF_FUNCTION_01030210_OFFSET 0x00000780   /* was DAT_0102fb40 (word at 0x0102FB40); PC-relative offset: + 0x102fa90 (the pc) = 0x01030210 */
 #define ADDRESS_OF_FUNCTION_010300a4_OFFSET 0x00000608   /* was DAT_0102fb44 (word at 0x0102FB44); PC-relative offset: + 0x102fa9c (the pc) = 0x010300A4 */
-#define ADDRESS_OF_FUNCTION_01030198_OFFSET 0x000006F0   /* was DAT_0102fb48 (word at 0x0102FB48); PC-relative offset: + 0x102faa8 (the pc) = 0x01030198 */
+#define ADDRESS_OF_swvGraphics3D_SetViewport_OFFSET 0x000006F0   /* was DAT_0102fb48 (word at 0x0102FB48); PC-relative offset: + 0x102faa8 (the pc) = 0x01030198 */
 #define ADDRESS_OF_FUNCTION_0102ffb8_OFFSET 0x00000504   /* was DAT_0102fb4c (word at 0x0102FB4C); PC-relative offset: + 0x102fab4 (the pc) = 0x0102FFB8 */
 #define ADDRESS_OF_FUNCTION_0102f898_OFFSET 0xFFFFFDD8   /* was DAT_0102fb50 (word at 0x0102FB50); PC-relative offset: + 0x102fac0 (the pc) = 0x0102F898 */
 #define ADDRESS_OF_FUNCTION_0102fc0c_OFFSET 0x00000140   /* was DAT_0102fb54 (word at 0x0102FB54); PC-relative offset: + 0x102facc (the pc) = 0x0102FC0C */

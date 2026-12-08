@@ -246,7 +246,9 @@ typedef struct IGraphics3DVtbl {
     /*  9 +0x24 */ int (*slot9)(IGraphics3D *po, ...);
     /* 10 +0x28 */ int (*slot10)(IGraphics3D *po, ...);
     /* 11 +0x2c */ int (*slot11)(IGraphics3D *po, ...);
-    /* 12 +0x30 */ int (*slot12)(IGraphics3D *po, ...);
+    /* 12 +0x30 */ int (*SetViewport)(IGraphics3D *po, int32 x, int32 y, int32 width, int32 height);
+                   /* 0x01030198 swvGraphics3D_SetViewport (JSR-184 1.1, Graphics3D.setViewport):
+                      -1301 unless width and height are 1 .. 1024 */
     /* 13 +0x34 */ int (*slot13)(IGraphics3D *po, ...);
     /* 14 +0x38 */ int (*slot14)(IGraphics3D *po, ...);
     /* 15 +0x3c */ int (*slot15)(IGraphics3D *po, ...);
@@ -651,7 +653,7 @@ typedef struct SwvKeyframeSequence {
  * packed into an RGB565 pixel by swv_ColourToRGB565. */
 
 /* ---- an integer rectangle ------------------------------------------------------------------
- * The engine's (BREW's AEERect has 16-bit fields): the renderer's target, clip and viewport, cut by
+ * The engine's (BREW's AEERect has 16-bit fields): the Graphics3D's target, clip and viewport, cut by
  * swv_RectIntersect. GUESS: the names. */
 typedef struct SwvRect {
     int32    x;              /* +0x00 */
@@ -743,22 +745,28 @@ typedef struct SwvRect {
  *   +0x04 FUN_01005eb8                       +0x20 FUN_0101d01c
  *   +0x08 FUN_01024058                       +0x24 FUN_0101a380 (GUESS: render a node)
  *   +0x0c 0x010266b0                         +0x28 FUN_0101d21c (GUESS: render a World)
- *   +0x10 0x01023c60                         +0x2c swvRenderer_Kind (returns 2)
+ *   +0x10 swvRenderer_SetViewport            +0x2c swvRenderer_Kind (returns 2)
  *   +0x14 FUN_01005104 (the Background clear) +0x30 FUN_0101a89c
  *   +0x18 FUN_010204ec
- * Its target, clip and viewport fields (GUESS: the names; each rectangle an SwvRect):
+ * Its +0x04 is its Graphics3D native object; +0xf0 / +0xf4 the viewport's width and height << 19
+ * (swvRenderer_SetViewport; FUN_01017dc4 / FUN_01017eb8 scale by them to window coordinates, 28.4).
+ * The Graphics3D native object (class 25, first table 0x0100201C, constructor FUN_01027eec; +0xa8 its
+ * renderer, made by swv_Graphics3D_New) has the target, clip and viewport fields (an earlier reading gave
+ * them to the renderer; GUESS: the names; each rectangle an SwvRect):
  *   +0x0c             the target's rectangle: 0, 0, its width and height (swv_Graphics3D_bindTarget,
  *                     FUN_0102035c)
  *   +0x1c / +0x20     the target's row stride (bytes) and pixels (RGB565)
  *   +0x24             the clip (FUN_01020b64)
  *   +0x34             the target cut to the clip (swv_RectIntersect); +0x44 the address of its first
  *                     pixel, 0 when it is empty
- *   +0x48             the viewport (FUN_01023bc8: its width and height 1 .. 1024, else -1301)
+ *   +0x48             the viewport (swvGraphics3D_SetViewportValue: its width and height 1 .. 1024,
+ *                     else -1301; JSR-184 1.1, Graphics3D.setViewport)
  *   +0x58 / +0x5c     the viewport's x, y less +0x34's; +0x60 / +0x64 its width and height
  *   +0x68             1 when the viewport is cut by the clipped target (+0x6c is not all of it)
- *   +0x6c             the clipped target cut to the viewport (FUN_01026548); +0x80 1 when not empty
- *   +0x7c             1 when +0x6c must be made again (FUN_01020b64, FUN_01023bc8 set it;
- *                     FUN_01026548 clears it)
+ *   +0x6c             the clipped target cut to the viewport (swvGraphics3D_ClipViewport); +0x80 1
+ *                     when not empty
+ *   +0x7c             1 when +0x6c must be made again (FUN_01020b64, swvGraphics3D_SetViewportValue
+ *                     set it; swvGraphics3D_ClipViewport clears it)
  *   +0x84             an RGBA image target (FUN_0102035c); +0x88 / +0x8c its alpha plane's stride
  *                     and the plane; +0x90 the image's +0x4c (for the image vtable +0x2c's 0x18)
  * The M3G reader's 0x01002410 (10 slots) is the other long one.

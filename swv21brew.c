@@ -5025,7 +5025,7 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
   iStack_30 = param_1;
   iVar6 = *(int *)(param_1 + 4);
   if (*(int *)(iVar6 + 0x7c) != 0) {
-    FUN_01026548(iVar6);
+    swvGraphics3D_ClipViewport(iVar6);
   }
   if (*(int *)(iVar6 + 0x80) == 0) {
     return 0;
@@ -5037,11 +5037,11 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
   iVar12 = *(int *)(iVar6 + 0x8c);
   iStack_70 = 1;
   if (*(int *)(iVar6 + 0x7c) != 0) {
-    FUN_01026548(iVar6);
+    swvGraphics3D_ClipViewport(iVar6);
   }
   iVar9 = *(int *)(param_1 + 4);
   if (*(int *)(iVar9 + 0x7c) != 0) {
-    FUN_01026548(iVar9);
+    swvGraphics3D_ClipViewport(iVar9);
   }
   iStack_74 = *(int *)(iVar6 + 0x58);
   iStack_78 = *(int *)(iVar6 + 0x5c);
@@ -5296,7 +5296,7 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
       iStack_c8 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
       iStack_cc = *(int *)(param_1 + 4);
       if (*(int *)(iStack_cc + 0x7c) != 0) {
-        FUN_01026548(iStack_cc);
+        swvGraphics3D_ClipViewport(iStack_cc);
       }
       if (*(int *)(iStack_cc + 0x68) != 0) {
         if (iVar11 < 0) {
@@ -13512,8 +13512,8 @@ undefined4 * swvSkinnedMesh_BoneMatrix(int param_1,int param_2,undefined4 param_
    supportDithering and supportMipmapping false; supportPerspectiveCorrection and
    supportLocalCameraLighting true; maxLights 256; maxViewportDimension, maxTextureDimension and
    maxSpriteCropDimension 1024 (the engine's own limits: a viewport 1 .. 1024, swv_Graphics3D_bindTarget
-   and FUN_01023bc8; a texture up to 1024, swvTexture2D_SetImage); maxTransformsPerVertex and
-   numTextureUnits 2 (the rasteriser has two texture units). kh.mod never asks, so nothing confirms the
+   and swvGraphics3D_SetViewportValue; a texture up to 1024, swvTexture2D_SetImage); maxTransformsPerVertex
+   and numTextureUnits 2 (the rasteriser has two texture units). kh.mod never asks, so nothing confirms the
    order. Evidence: 0x0100f530 - 0x0100f590 (`cmp r0, #0xb` / `addls pc, pc, r0, lsl #2`, a table of
    branches to the five `mov r0` / `bx lr`). Only swvGraphics3D_GetProperty calls it. */
 int32 swvGraphics3D_Property(uint32 index)
@@ -17193,13 +17193,13 @@ void FUN_01013368(int *param_1,int param_2,undefined4 *param_3)
 }
 
 /* ==== 0x01013440  (file offset 0x13440)  swv_RectIntersect =========================================== */
-/* GUESS: name. Intersects the rectangle rect with clip, in place: when they overlap (both edges
-   inclusive, x + width - 1 the right, y + height - 1 the bottom; signed compares) rect becomes their
-   intersection and the result is 1; otherwise rect is set to 0, 0, 0, 0 and the result is 0. Callers:
-   FUN_01020b64 (the target against the clip) and FUN_01026548 (that against the viewport). Evidence:
-   0x01013440 - 0x010134e8 (`ldmia r0, {r2, r3, r12}` / `ldmia r1, {r4, r5, r6}`, the `add` / `sub
-   #1` edges, `cmp r2, r6` / `cmple r3, r1` / `bgt`, `cmp r12, r4` / `cmpge lr, r5` / `bge`, the
-   `movlt` / `movgt` max and min, `stmia r0, {r2, r3}`, `sub` / `add #1` the sizes). */
+/* GUESS: name. Intersects the rectangle rect with clip, in place: when they overlap (both edges inclusive,
+   x + width - 1 the right, y + height - 1 the bottom; signed compares) rect becomes their intersection and
+   the result is 1; otherwise rect is set to 0, 0, 0, 0 and the result is 0. Callers: FUN_01020b64 (the
+   target against the clip) and swvGraphics3D_ClipViewport (that against the viewport). Evidence:
+   0x01013440 - 0x010134e8 (`ldmia r0, {r2, r3, r12}` / `ldmia r1, {r4, r5, r6}`, the `add` / `sub #1`
+   edges, `cmp r2, r6` / `cmple r3, r1` / `bgt`, `cmp r12, r4` / `cmpge lr, r5` / `bge`, the `movlt` /
+   `movgt` max and min, `stmia r0, {r2, r3}`, `sub` / `add #1` the sizes). */
 int32 swv_RectIntersect(SwvRect *rect,const SwvRect *clip)
 
 {
@@ -21023,7 +21023,7 @@ void FUN_01017dc4(int param_1,int *param_2,int *param_3)
   }
   iVar3 = *(int *)(param_1 + 4);
   if (*(int *)(iVar3 + 0x7c) != 0) {
-    FUN_01026548(iVar3);
+    swvGraphics3D_ClipViewport(iVar3);
   }
   iVar1 = (int)((ulonglong)((longlong)iVar1 * (longlong)*(int *)(param_1 + 0xf0)) >> 0x20);
   *param_2 = iVar1;
@@ -21079,7 +21079,7 @@ void FUN_01017eb8(int param_1,int *param_2,int *param_3,int param_4)
   }
   iVar5 = *(int *)(param_1 + 4);
   if (*(int *)(iVar5 + 0x7c) != 0) {
-    FUN_01026548(iVar5);
+    swvGraphics3D_ClipViewport(iVar5);
   }
   lVar2 = (longlong)(int)uVar3 * (longlong)*(int *)(param_1 + 0xf0);
   iVar1 = (int)(((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10) + 0x8000) >> 0x10;
@@ -22973,7 +22973,7 @@ void FUN_0101a380(int param_1,int param_2,int param_3)
   }
   iVar1 = *(int *)(param_1 + 4);
   if (*(int *)(iVar1 + 0x7c) != 0) {
-    FUN_01026548(iVar1);
+    swvGraphics3D_ClipViewport(iVar1);
   }
   if (*(int *)(iVar1 + 0x80) != 0) {
     swv_Matrix4Copy(auStack_64);
@@ -23670,11 +23670,11 @@ void FUN_0101a89c(int param_1,int param_2)
   } while (iVar2 < 4);
   iVar2 = *(int *)(param_1 + 4);
   if (*(int *)(iVar2 + 0x7c) != 0) {
-    FUN_01026548(iVar2);
+    swvGraphics3D_ClipViewport(iVar2);
   }
   iVar7 = *(int *)(param_1 + 4);
   if (*(int *)(iVar7 + 0x7c) != 0) {
-    FUN_01026548(iVar7);
+    swvGraphics3D_ClipViewport(iVar7);
   }
   iVar8 = *(int *)(iVar2 + 0x58);
   iVar11 = iVar8 * 0x10;
@@ -24891,7 +24891,7 @@ void FUN_0101d01c(int param_1,int param_2,int param_3,int param_4,int param_5)
   }
   iVar2 = *(int *)(param_1 + 4);
   if (*(int *)(iVar2 + 0x7c) != 0) {
-    FUN_01026548(iVar2);
+    swvGraphics3D_ClipViewport(iVar2);
   }
   uVar1 = INTEGER_MINUS_1300;
   if (*(int *)(iVar2 + 0x80) == 0) {
@@ -24987,7 +24987,7 @@ int FUN_0101d21c(int *param_1,int param_2)
   
   iVar6 = param_1[1];
   if (*(int *)(iVar6 + 0x7c) != 0) {
-    FUN_01026548(iVar6);
+    swvGraphics3D_ClipViewport(iVar6);
   }
   uVar8 = INTEGER_MINUS_1300;
   if (*(int *)(iVar6 + 0x80) == 0) {
@@ -25394,7 +25394,8 @@ void FUN_0101d864(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
     iVar2 = 0x400;
   }
   FUN_01021a78(param_1,1,0,param_4,param_3,param_4);
-  FUN_01023bc8(param_1,*(undefined4 *)(param_1 + 0x24),*(undefined4 *)(param_1 + 0x28),iVar1,iVar2);
+  swvGraphics3D_SetViewportValue
+            ((uint8 *)param_1,*(int32 *)(param_1 + 0x24),*(int32 *)(param_1 + 0x28),iVar1,iVar2);
   return;
 }
 
@@ -28030,18 +28031,18 @@ void FUN_01020290(undefined4 param_1,undefined4 param_2,undefined4 param_3,undef
 /* ==== 0x010202E4  (file offset 0x202E4)  swv_Graphics3D_bindTarget =================================== */
 /* Native Graphics3D bindTarget, called by IGraphics3D_BindTarget (0x0102ff38) with the target's cx, cy,
    pitch, pixels and viewport, and by FUN_01020290 (the viewport the whole target). GUESS: name from
-   JSR-184 and the arguments. Sets the target's rectangle (+0x0c / +0x10 = 0, +0x14 / +0x18 the width
-   and height), +0x1c the pitch, +0x20 the pixels, and +0x84, +0x88, +0x8c, +0x90 = 0 (no alpha plane;
-   FUN_0102035c sets them for an Image2D); then FUN_01020b64(x, y, dx, dy) and FUN_0101d864 (a tail
-   jump; Ghidra had pasted its code in: the viewport's width and height clamped to 1 .. 1024, then
-   FUN_01021a78 and FUN_01023bc8). Differs from 1.1 (Graphics3D.bindTarget): the target is a raw RGB565
-   bitmap, not a Graphics; the clip (FUN_01020b64) and the viewport are the x, y, dx, dy given (the
-   spec: the target's clipping rectangle), the viewport's width and height clamped to 1 .. 1024 where
-   the spec throws -1301 (IllegalArgumentException) above maxViewportWidth / maxViewportHeight; no
-   -1300 (IllegalStateException) when a target is already bound. Evidence: 0x010202e4 - 0x01020358
-   (`stmib sp, {r0, r1, r2}` / `ldmia sp, {r1, r2, r3, r12}` / `stmia r9, ...` the rectangle, the `str`s
-   of +0x84 .. +0x90, `str r7, [sp]` / `bl 0x01020b64` with r1 x, r2 y, r3 dx and dy on the stack, `mov
-   r0, r4` / `b 0x0101d864`). */
+   JSR-184 and the arguments. Sets the target's rectangle (+0x0c / +0x10 = 0, +0x14 / +0x18 the width and
+   height), +0x1c the pitch, +0x20 the pixels, and +0x84, +0x88, +0x8c, +0x90 = 0 (no alpha plane;
+   FUN_0102035c sets them for an Image2D); then FUN_01020b64(x, y, dx, dy) and FUN_0101d864 (a tail jump;
+   Ghidra had pasted its code in: the viewport's width and height clamped to 1 .. 1024, then FUN_01021a78
+   and swvGraphics3D_SetViewportValue). Differs from 1.1 (Graphics3D.bindTarget): the target is a raw
+   RGB565 bitmap, not a Graphics; the clip (FUN_01020b64) and the viewport are the x, y, dx, dy given (the
+   spec: the target's clipping rectangle), the viewport's width and height clamped to 1 .. 1024 where the
+   spec throws -1301 (IllegalArgumentException) above maxViewportWidth / maxViewportHeight; no -1300
+   (IllegalStateException) when a target is already bound. Evidence: 0x010202e4 - 0x01020358 (`stmib sp,
+   {r0, r1, r2}` / `ldmia sp, {r1, r2, r3, r12}` / `stmia r9, ...` the rectangle, the `str`s of +0x84 ..
+   +0x90, `str r7, [sp]` / `bl 0x01020b64` with r1 x, r2 y, r3 dx and dy on the stack, `mov r0, r4` / `b
+   0x0101d864`). */
 void swv_Graphics3D_bindTarget(uint8 *graphics,int32 width,int32 height,int32 pitch,void *pixels,int32 x,
                                int32 y,int32 dx,int32 dy)
 
@@ -28572,14 +28573,14 @@ void FUN_01020a28(int param_1,int param_2)
 }
 
 /* ==== 0x01020B64  (file offset 0x20B64)  FUN_01020b64 ================================================ */
-/* GUESS (not yet rewritten): sets the renderer's clip, the target clipping rectangle (JSR-184 1.1:
-   Graphics3D has no setClip; bindTarget sets the viewport to the target's clipping rectangle): the clip
-   x, y, width, height (param_2 .. param_5) at +0x24, +0x7c = 1 (the viewport to be clipped again,
-   FUN_01026548), the target's rectangle (+0x0c) copied to +0x34 and cut to the clip (swv_RectIntersect);
-   +0x44 the address of its first pixel (the pixels +0x20, y * the row stride +0x1c, x * 2: RGB565), 0
-   when it is empty. Callers: swv_Graphics3D_bindTarget (its viewport arguments) and FUN_0102035c (the
-   whole image). The undefined8 result (CONCAT44 of param_3 and param_2) is Ghidra reading registers left
-   as they were: GUESS, no result its callers use. */
+/* GUESS (not yet rewritten): sets the Graphics3D's clip, the target clipping rectangle (JSR-184 1.1:
+   Graphics3D has no setClip; bindTarget sets the viewport to the target's clipping rectangle): the clip x,
+   y, width, height (param_2 .. param_5) at +0x24, +0x7c = 1 (the viewport to be clipped again,
+   swvGraphics3D_ClipViewport), the target's rectangle (+0x0c) copied to +0x34 and cut to the clip
+   (swv_RectIntersect); +0x44 the address of its first pixel (the pixels +0x20, y * the row stride +0x1c, x
+   * 2: RGB565), 0 when it is empty. Callers: swv_Graphics3D_bindTarget (its viewport arguments) and
+   FUN_0102035c (the whole image). The undefined8 result (CONCAT44 of param_3 and param_2) is Ghidra
+   reading registers left as they were: GUESS, no result its callers use. */
 undefined8
 FUN_01020b64(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5
             )
@@ -31797,60 +31798,59 @@ void FUN_01023b3c(int param_1,int *param_2,int param_3)
   return;
 }
 
-/* ==== 0x01023BC8  (file offset 0x23BC8)  FUN_01023bc8 ================================================ */
-undefined8 FUN_01023bc8(int param_1,undefined4 param_2,undefined4 param_3,int param_4,int param_5)
+/* ==== 0x01023BC8  (file offset 0x23BC8)  swvGraphics3D_SetViewportValue ============================== */
+/* JSR-184 1.1, Graphics3D.setViewport: IllegalArgumentException if width <= 0 or height <= 0, or either
+   is above maxViewportWidth / maxViewportHeight; the engine's largest viewport is 1024,
+   swvGraphics3D_Property 7. GUESS: name. The Graphics3D native object's setViewport: error -1301
+   (swv_Throw, which does not return) unless width and height are 1 .. 1024 (as the spec); the viewport
+   x, y, width, height into +0x48 .. +0x54, +0x7c = 1, then swvGraphics3D_ClipViewport (it cuts the
+   viewport to the clipped target), then the renderer's (+0xa8) engine vtable +0x10,
+   swvRenderer_SetViewport, with the cut viewport (+0x58 .. +0x64; Ghidra had dropped the fifth
+   argument, +0x64 on the stack). Called by swvGraphics3D_SetViewport. No result: r0 is popped from the
+   scratch words the code stores the viewport through (Ghidra's undefined8 CONCAT44 of param_3 and
+   +0x64), which its caller does not read. Evidence: 0x01023bc8 - 0x01023c54 (`sub r0, r3, #1` / `subs
+   ip, r0, #0x300` / `subshs ip, ip, #0xff`, `ldrls ip, =1023` / `subls r0, r5, #1` / `cmpls r0, ip`,
+   `blhi` swv_Throw; `stm r0, {r2, r3, r5, r6}` at +0x48; `ldmib r4!, {r1, r2, lr}` / `ldr r3, [r4, #4]`
+   / `str r3, [sp]` / `ldr r0, [r4, #0x48]`, `blx ip`; `pop {r0 - r8, pc}`). */
+void swvGraphics3D_SetViewportValue(uint8 *graphics,int32 x,int32 y,int32 width,int32 height)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  uint uVar3;
-  uint uVar4;
-  bool bVar5;
-  bool bVar6;
-  bool bVar7;
-  
-  bVar6 = 0x2ff < param_4 - 1U;
-  uVar3 = param_4 - 0x301;
-  uVar4 = uVar3;
-  if (bVar6) {
-    uVar4 = param_4 - 0x400;
-  }
-  bVar5 = uVar4 == 0;
-  bVar7 = bVar6 && 0xfe < uVar3;
-  if ((!bVar6 || 0xfe >= uVar3) || bVar5) {
-    bVar7 = INTEGER_1023 <= param_5 - 1U;
-    bVar5 = param_5 - 1U == INTEGER_1023;
-  }
-  if (bVar7 && !bVar5) {
+  uint8 *renderer;
+  int32 vtable;
+
+  if ((uint32)width - 1 > 1023 || (uint32)height - 1 > INTEGER_1023)
     swv_Throw(INTEGER_MINUS_1301);
-  }
-  *(undefined4 *)(param_1 + 0x48) = param_2;
-  *(undefined4 *)(param_1 + 0x4c) = param_3;
-  *(int *)(param_1 + 0x50) = param_4;
-  *(int *)(param_1 + 0x54) = param_5;
-  *(undefined4 *)(param_1 + 0x7c) = 1;
-  FUN_01026548(param_1);
-  uVar1 = *(undefined4 *)(param_1 + 100);
-  iVar2 = **(int **)(param_1 + 0xa8);
-  /* engine virtual call, slot +0x10: one of the 35 functions the static engine vtables put there (by the
-     object's class) */
-  (*(code *)(*(int *)(iVar2 + 0x10) + iVar2))
-            (*(int **)(param_1 + 0xa8),*(undefined4 *)(param_1 + 0x58),
-             *(undefined4 *)(param_1 + 0x5c),*(undefined4 *)(param_1 + 0x60));
-  return CONCAT44(param_3,uVar1);
+  *(int32 *)(graphics + 0x48) = x;
+  *(int32 *)(graphics + 0x4c) = y;
+  *(int32 *)(graphics + 0x50) = width;
+  *(int32 *)(graphics + 0x54) = height;
+  *(int32 *)(graphics + 0x7c) = 1;
+  swvGraphics3D_ClipViewport((int)graphics);
+  renderer = *(uint8 **)(graphics + 0xa8);
+  vtable = *(int32 *)renderer;
+  /* engine virtual call, slot +0x10: the renderer's (0x01002398) swvRenderer_SetViewport */
+  (*(code *)(*(int32 *)(vtable + 0x10) + vtable))
+            (renderer,*(int32 *)(graphics + 0x58),*(int32 *)(graphics + 0x5c),
+             *(int32 *)(graphics + 0x60),*(int32 *)(graphics + 100));
 }
 
-/* ==== 0x01023C60  (file offset 0x23C60)  FUN_01023c60 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002398 +0x10;
-   written from its disassembly (0x01023c60 - 0x01023c84). Stores param_4 and param_5 (the fifth
-   argument, on the stack), each sign-extended from 28 bits and shifted into the high half, at +0xf0 and
-   +0xf4. param_2 and param_3 are not read. */
-void FUN_01023c60(int param_1,int param_2,int param_3,int param_4,int param_5)
+/* ==== 0x01023C60  (file offset 0x23C60)  swvRenderer_SetViewport ===================================== */
+/* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it),
+   reached only through slot +0x10 of the renderer's engine vtable, 0x01002398; written from its
+   disassembly (0x01023c60 - 0x01023c84). GUESS: name. The renderer's SetViewport (renderer, x, y,
+   width, height; the height is the fifth argument, on the stack), called by
+   swvGraphics3D_SetViewportValue with the viewport cut to the clipped target (the Graphics3D's +0x58 ..
+   +0x64): stores width << 19 at +0xf0 and height << 19 at +0xf4 (the code's lsl 4, asr 1, lsl 16 is the
+   same value: the sign the asr copies in is shifted out again). x and y are not read. FUN_01017dc4 and
+   FUN_01017eb8 make window coordinates with them: (the coordinate + 1.0), 16.16 and clamped to -128 ..
+   128, times +0xf0 (+0xf4), the high word, is the coordinate * width / 2 in 28.4, plus the Graphics3D's
+   +0x58 (+0x5c) * 16; y is flipped. Evidence: `ldr r1, [sp]`, `lsl r2, r3, #4` / `asr r2, r2, #1` /
+   `lsl r2, r2, #0x10` / `str r2, [r0, #0xf0]!`, the same for r1 / `str r1, [r0, #4]`. */
+void swvRenderer_SetViewport(uint8 *renderer,int32 x,int32 y,int32 width,int32 height)
 
 {
-  *(int *)(param_1 + 0xf0) = ((param_4 << 4) >> 1) << 0x10;
-  *(int *)(param_1 + 0xf4) = ((param_5 << 4) >> 1) << 0x10;
-  return;
+  *(int32 *)(renderer + 0xf0) = (int32)((uint32)width << 19);
+  *(int32 *)(renderer + 0xf4) = (int32)((uint32)height << 19);
 }
 
 /* ==== 0x01023C88  (file offset 0x23C88)  swvAnimationController_SetWeightValue ======================= */
@@ -34654,16 +34654,16 @@ void FUN_01026468(uint *param_1)
   return;
 }
 
-/* ==== 0x01026548  (file offset 0x26548)  FUN_01026548 ================================================ */
-/* GUESS (not yet rewritten): clips the renderer's viewport (+0x48) to the
-   clipped target (+0x34): +0x7c = 0 (done), +0x6c the intersection (swv_RectIntersect), +0x80 1 when
-   it is not empty; then +0x58 / +0x5c the viewport's x, y less the clipped target's, +0x60 / +0x64 its
-   width and height, +0x68 1 when the intersection is not the whole viewport. The callers (the
-   Background clear FUN_01005104, the renderer's vtable +0x20 .. +0x30 methods, FUN_01017dc4,
-   FUN_01017eb8, FUN_01023bc8 the viewport setter) call it when +0x7c is set. The undefined8 result
-   (CONCAT44 of two locals) and param_2 are Ghidra's reading of r0 - r3 pushed as scratch space (the
-   offsets stored over them) and popped on return: GUESS, no result its callers use. */
-undefined8 FUN_01026548(int param_1,int param_2)
+/* ==== 0x01026548  (file offset 0x26548)  swvGraphics3D_ClipViewport ================================== */
+/* GUESS: name (not yet rewritten). Clips the Graphics3D's viewport (+0x48) to the clipped target
+   (+0x34): +0x7c = 0 (done), +0x6c the intersection (swv_RectIntersect), +0x80 1 when it is not empty;
+   then +0x58 / +0x5c the viewport's x, y less the clipped target's, +0x60 / +0x64 its width and height,
+   +0x68 1 when the intersection is not the whole viewport. The callers (the Background clear
+   FUN_01005104, the renderer's vtable +0x20 .. +0x30 methods, FUN_01017dc4 and FUN_01017eb8, each with
+   the renderer's +4, its Graphics3D; swvGraphics3D_SetViewportValue) call it when +0x7c is set. The
+   undefined8 result (CONCAT44 of two locals) and param_2 are Ghidra's reading of r0 - r3 pushed as
+   scratch space (the offsets stored over them) and popped on return: GUESS, no result its callers use. */
+undefined8 swvGraphics3D_ClipViewport(int param_1,int param_2)
 
 {
   int iVar1;
@@ -43482,7 +43482,7 @@ void swv_InitVtbl_Graphics3D(void **pVtbl)
   pVtbl[9] = (void *)(ADDRESS_OF_FUNCTION_0102fe4c_OFFSET + 0x102fa84);
   pVtbl[10] = (void *)(ADDRESS_OF_FUNCTION_01030210_OFFSET + 0x102fa90);
   pVtbl[0xb] = (void *)(ADDRESS_OF_FUNCTION_010300a4_OFFSET + 0x102fa9c);
-  pVtbl[0xc] = (void *)(ADDRESS_OF_FUNCTION_01030198_OFFSET + 0x102faa8);
+  pVtbl[0xc] = (void *)(ADDRESS_OF_swvGraphics3D_SetViewport_OFFSET + 0x102faa8);
   pVtbl[0xd] = (void *)(ADDRESS_OF_FUNCTION_0102ffb8_OFFSET + 0x102fab4);
   pVtbl[0xe] = (void *)(ADDRESS_OF_FUNCTION_0102f898_OFFSET + 0x102fac0);
   pVtbl[0xf] = (void *)(ADDRESS_OF_FUNCTION_0102fc0c_OFFSET + 0x102facc);
@@ -43922,31 +43922,32 @@ undefined4 FUN_01030110(int param_1,undefined4 param_2,int param_3,int param_4)
   return uVar4;
 }
 
-/* ==== 0x01030198  (file offset 0x30198)  FUN_01030198 ================================================ */
-undefined4
-FUN_01030198(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5
-            )
+/* ==== 0x01030198  (file offset 0x30198)  swvGraphics3D_SetViewport =================================== */
+/* JSR-184 1.1, Graphics3D.setViewport: IGraphics3D slot 12 (+0x30; swv_InitVtbl_Graphics3D's
+   pVtbl[0xc]): in an error frame, swvGraphics3D_SetViewportValue on the native object (po->pNative, +4,
+   less 4) with x, y, width, height (the fifth argument, from the stack); returns 0, or on an error
+   (-1301 for a width or height outside 1 .. 1024) its result code (swv_ErrorToResult). Evidence:
+   0x01030198 - 0x0103020c (`ldr r5, [sp, #0xa8]`, `str r5, [sp]`, `bl 0x01023bc8`). */
+int32 swvGraphics3D_SetViewport(IGraphics3D *po,int32 x,int32 y,int32 width,int32 height)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_a4 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a4));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a4);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    FUN_01023bc8(iVar1,param_2,param_3,param_4,param_5);
+  int32 result = 0;
+  int32 error;
+  uint8 frame[136];
+  uint8 *graphics;
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    graphics = (uint8 *)po->pNative;
+    if (graphics != NULL)
+      graphics -= 4;
+    swvGraphics3D_SetViewportValue(graphics,x,y,width,height);
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x01030210  (file offset 0x30210)  FUN_01030210 ================================================ */
