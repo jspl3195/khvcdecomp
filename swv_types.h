@@ -560,6 +560,9 @@ typedef struct SwvKeyframeSequence {
  *                     +0x50 the state, reset from the seed before each fill (the same image every time)
  *   +0x54 / +0x58     the log2 of the width and the height (7 and 7, 128 x 128, from the constructor;
  *                     FUN_01018460 resizes the image, FUN_01023174, when they differ)
+ *   +0x70, +0x88,     four array holders of 0x18 bytes (swvProceduralImage_ConstructArray; GUESS: their
+ *   +0xa0, +0xb8      use): +0 the vtable 0x01001DF0 (slot +0 swvProceduralImage_DestroyArray), at +8 an
+ *                     engine dynamic array of 8-byte elements (vtable 0x01002348), +0xc its items
  *   +0x190            set: no fill
  *   +0x194            the fill is due (1 from the constructor and the copy; FUN_01018460 clears it
  *                     after a fill; GUESS: FUN_01013214 sets it when a parameter changes)

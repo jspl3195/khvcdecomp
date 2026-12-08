@@ -35746,21 +35746,31 @@ int * FUN_01027b6c(int *param_1)
   return param_1;
 }
 
-/* ==== 0x01027BF4  (file offset 0x27BF4)  FUN_01027bf4 ================================================ */
-void FUN_01027bf4(int *param_1)
+/* ==== 0x01027BF4  (file offset 0x27BF4)  swvProceduralImage_ConstructArray =========================== */
+/* GUESS: name. Constructs one of the procedural image's four 0x18-byte array holders (its +0x70, +0x88,
+   +0xa0 and +0xb8; swv_types.h, Image2D; its only caller is the constructor FUN_01028464; GUESS: what
+   they hold): +0 the engine vtable 0x01001DF0 (slot +0 swvProceduralImage_DestroyArray), +4 0, at +8 an
+   engine dynamic array of 8-byte elements: its base vtable 0x01001EAC stored first, then its own,
+   0x01002348 (slot +0 its destructor FUN_0102aaac, +8 FUN_010089ac moving 8-byte elements, +0xc
+   FUN_010036e8 allocating, +0x10 FUN_01009cec freeing), +0xc the items, +0x10 / +0x14 (the destructors
+   free +0x14 when +0x10 is -1), all 0. Neither swv_types.h nor JSR-184 names the class (ProceduralImage
+   is the engine's). r0 is left the holder; the constructor reloads r0 straight after each call, hence
+   void. Ghidra had dropped the argument at all four calls. Evidence: 0x01027bf4 - 0x01027c24 (`ldr r1,
+   [pc, #0x2c]` / `add r1, pc, r1`, `ldr r3, [pc, #0x28]` / `add r3, pc, r3`, `stm r0, {r1, r2, r3}`
+   with r2 0, `str r2` at #0xc / #0x10 / #0x14, `ldr r2, [pc, #0x10]` / `add r2, pc, r2` / `str r2, [r0,
+   #8]`, `bx lr`). */
+void swvProceduralImage_ConstructArray(uint8 *holder)
 
 {
-  int iVar1;
-  
-  iVar1 = DATA_AT_01001EAC_OFFSET_5 + 0x1027c0c;
-  *param_1 = DATA_AT_01001DF0_OFFSET + 0x1027c00;
-  param_1[1] = 0;
-  param_1[2] = iVar1;
-  param_1[3] = 0;
-  param_1[4] = 0;
-  param_1[5] = 0;
-  param_1[2] = DATA_AT_01002348_OFFSET + 0x1027c24;
-  return;
+  uint32 baseVtable = DATA_AT_01001EAC_OFFSET_5 + 0x1027c0c;
+
+  *(uint32 *)holder = DATA_AT_01001DF0_OFFSET + 0x1027c00;
+  *(uint32 *)(holder + 4) = 0;
+  *(uint32 *)(holder + 8) = baseVtable;
+  *(uint32 *)(holder + 0xc) = 0;
+  *(uint32 *)(holder + 0x10) = 0;
+  *(uint32 *)(holder + 0x14) = 0;
+  *(uint32 *)(holder + 8) = DATA_AT_01002348_OFFSET + 0x1027c24;
 }
 
 /* ==== 0x01027C34  (file offset 0x27C34)  FUN_01027c34 ================================================ */
@@ -36219,10 +36229,10 @@ undefined8 FUN_01028464(int *param_1,int param_2,int param_3,int param_4)
   param_1[0x18] = 0;
   param_1[0x19] = 1;
   param_1[0x1b] = 4;
-  FUN_01027bf4();
-  FUN_01027bf4();
-  FUN_01027bf4();
-  FUN_01027bf4();
+  swvProceduralImage_ConstructArray((uint8 *)(param_1 + 0x1c));   /* Ghidra had dropped all four */
+  swvProceduralImage_ConstructArray((uint8 *)(param_1 + 0x22));
+  swvProceduralImage_ConstructArray((uint8 *)(param_1 + 0x28));
+  swvProceduralImage_ConstructArray((uint8 *)(param_1 + 0x2e));
   FUN_01000388(param_1 + 0x58,param_1 + 100,0xc,ADDRESS_OF_FUNCTION_010294dc_OFFSET + 0x10284fc);
   param_1[100] = 0;
   iVar1 = WORD_HEXADECIMAL_31417926;
@@ -37379,28 +37389,30 @@ void FUN_01029994(undefined4 param_1,int param_2)
   return;
 }
 
-/* ==== 0x010299A0  (file offset 0x299A0)  FUN_010299a0 ================================================ */
-void FUN_010299a0(int *param_1,int param_2)
+/* ==== 0x010299A0  (file offset 0x299A0)  swvProceduralImage_DestroyArray ============================= */
+/* GUESS: name. The destructor of swvProceduralImage_ConstructArray's holder (slot +0 of its vtable
+   0x01001DF0): its own vtable and its array's (0x01002348) stored again, the items (+0xc) freed and the
+   buffer at +0x14 when +0x10 is -1 (as the array's own destructor FUN_0102aaac does, inline here), the
+   base vtable 0x0100203C stored at +8 and +0; when deleting is set the holder is freed (helper_free's
+   second entry, 0x0102990c; a tail jump). Evidence: 0x010299a0 - 0x01029a00 (`str r0, [r5]` / `str r0,
+   [r5, #8]` with the two tables, `ldr r0, [r5, #0xc]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4,
+   #0xc]` / `bleq 0x01029908`, `str r0, [r4]` / `str r0, [r5]`, `cmp r6, #0` / `movne r0, r5` / `bne
+   0x0102990c`). */
+void swvProceduralImage_DestroyArray(uint8 *holder,int32 deleting)
 
 {
-  int iVar1;
-  
-  *param_1 = DATA_AT_01001DF0_OFFSET_2 + 0x10299b8;
-  param_1[2] = DATA_AT_01002348_OFFSET_2 + 0x10299c8;
-  helper_free((void *)param_1[3]);
-  if (param_1[4] == -1) {
-    helper_free((void *)param_1[5]);
-  }
-  iVar1 = DATA_AT_0100203C_OFFSET_15 + 0x10299ec;
-  param_1[2] = iVar1;
-  *param_1 = iVar1;
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  uint32 baseVtable;
+
+  *(uint32 *)holder = DATA_AT_01001DF0_OFFSET_2 + 0x10299b8;
+  *(uint32 *)(holder + 8) = DATA_AT_01002348_OFFSET_2 + 0x10299c8;
+  helper_free(*(void **)(holder + 0xc));
+  if (*(int32 *)(holder + 0x10) == -1)
+    helper_free(*(void **)(holder + 0x14));
+  baseVtable = DATA_AT_0100203C_OFFSET_15 + 0x10299ec;
+  *(uint32 *)(holder + 8) = baseVtable;
+  *(uint32 *)holder = baseVtable;
+  if (deleting != 0)
+    helper_free(holder);
 }
 
 /* ==== 0x01029A10  (file offset 0x29A10)  FUN_01029a10 ================================================ */

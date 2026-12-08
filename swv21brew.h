@@ -976,7 +976,7 @@ undefined4 FUN_01027acc(undefined4 param_1,undefined4 param_2);
 uint32 *swv_Vec3PairCopy(uint32 *destination,const uint32 *source);   /* 0x01027AE4 GUESS: name, see swv21brew.c */
 undefined4 * FUN_01027b08(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
 int * FUN_01027b6c(int *param_1);
-void FUN_01027bf4(int *param_1);
+void swvProceduralImage_ConstructArray(uint8 *holder);   /* 0x01027BF4 GUESS: name, see swv21brew.c */
 void FUN_01027c34(int *param_1);
 void FUN_01027c84(undefined4 *param_1);
 void FUN_01027cb4(int *param_1);
@@ -1043,7 +1043,7 @@ void FUN_010298b4(void *param_1);
 void FUN_010298e0(void *param_1);
 void FUN_01029914(int *param_1,int param_2);
 void FUN_01029994(undefined4 param_1,int param_2);
-void FUN_010299a0(int *param_1,int param_2);
+void swvProceduralImage_DestroyArray(uint8 *holder,int32 deleting);   /* 0x010299A0 GUESS: name, see swv21brew.c */
 void FUN_01029a10(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void FUN_01029a54(int *param_1,int param_2);
 void FUN_01029ac0(int *param_1,int param_2);
