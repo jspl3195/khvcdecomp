@@ -496,8 +496,8 @@ typedef struct SwvKeyframeSequence {
  * data, above. */
 
 /* ---- VertexArray (class 29), the native object (no struct yet) ------------------------------
- * The fields its readers use (GUESS: the names; swvVertexArray_GetComponent, FUN_010257fc,
- * FUN_010258d0, FUN_01025a50):
+ * The fields its readers use (GUESS: the names; swvVertexArray_GetComponent,
+ * swvVertexArray_TransformVertex, FUN_010258d0, FUN_01025a50):
  *   +0x1c             the vertex count
  *   +0x20             the components per vertex (the transforms take 2 or 3)
  *   +0x24             the bytes per component: 1 (signed bytes) or 2 (signed 16-bit words)
@@ -799,9 +799,10 @@ typedef struct SwvRect {
  *   [0x10]            the right shift of the x', y', z' sums
  *   [0x11]            the right shift of w'
  *   [0x13]            not 0 when the fourth row is (0, 0, 0, 1): w' is [0xf] >> [0x11] alone
- * Users: FUN_010257fc (one vertex), FUN_010258d0 (a range), swvFixedMatrix_TransformByte2 /
- * swvFixedMatrix_TransformShort2 (2 components), FUN_010251ec / FUN_01025270 (3, no w),
- * FUN_0102501c / FUN_01025104 (3, a run with w). */
+ * Users: swvVertexArray_TransformVertex (one vertex), FUN_010258d0 (a range),
+ * swvFixedMatrix_TransformByte2 / swvFixedMatrix_TransformShort2 (2 components),
+ * swvFixedMatrix_TransformByte3 / swvFixedMatrix_TransformShort3 (3, no w),
+ * swvFixedMatrix_TransformBytes3 / swvFixedMatrix_TransformShorts3 (3, a run with w). */
 
 /* ---- the renderer's clipping (no struct yet) ---------------------------------------------------
  * The renderer's (0x01002398) fields for drawing a triangle (GUESS: the names):

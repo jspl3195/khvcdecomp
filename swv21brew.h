@@ -921,15 +921,15 @@ void swvRaster_DrawBackgroundImage(uint8 *raster,int32 x,int32 y,int32 width,int
 void swvFixedMatrix_TransformByte2(const int32 *matrix,const int8 *vertex,int32 *out,int32 *w);   /* 0x01024D84 GUESS: name, see swv21brew.c */
 void swvFixedMatrix_TransformShort2(const int32 *matrix,const int16 *vertex,int32 *out,int32 *w);   /* 0x01024E18 GUESS: name, see swv21brew.c */
 void FUN_01024eac(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,undefined4 *param_4);
-void FUN_0102501c(int *param_1,char *param_2,int *param_3,int *param_4,int param_5);
-void FUN_01025104(int *param_1,short *param_2,int *param_3,int *param_4,int param_5);
-void FUN_010251ec(int *param_1,char *param_2,int *param_3);
-void FUN_01025270(int *param_1,short *param_2,int *param_3);
+void swvFixedMatrix_TransformBytes3(const int32 *matrix,const int8 *vertex,int32 *out,int32 *w,int32 count);   /* 0x0102501C GUESS: name, see swv21brew.c */
+void swvFixedMatrix_TransformShorts3(const int32 *matrix,const int16 *vertex,int32 *out,int32 *w,int32 count);   /* 0x01025104 GUESS: name, see swv21brew.c */
+void swvFixedMatrix_TransformByte3(const int32 *matrix,const int8 *vertex,int32 *out);   /* 0x010251EC GUESS: name, see swv21brew.c */
+void swvFixedMatrix_TransformShort3(const int32 *matrix,const int16 *vertex,int32 *out);   /* 0x01025270 GUESS: name, see swv21brew.c */
 void FUN_010252f4(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,undefined4 param_4);
 void FUN_010254f0(int param_1);
 void FUN_010255dc(int param_1,undefined4 param_2);
 undefined8 FUN_010257a8(undefined4 param_1,int param_2,undefined4 param_3,undefined4 param_4);
-void FUN_010257fc(int param_1,int param_2,int *param_3,int *param_4,int *param_5);
+void swvVertexArray_TransformVertex(const uint8 *array,int32 index,const int32 *matrix,int32 *out,int32 *w);   /* 0x010257FC GUESS: name, see swv21brew.c */
 void FUN_010258d0(int param_1,int param_2,int param_3,undefined4 param_4,int param_5,int param_6);
 void FUN_01025a50(int param_1,int param_2,int param_3,int param_4,int param_5);
 void FUN_01025b30(int param_1,uint param_2,undefined4 *param_3);

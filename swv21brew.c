@@ -14157,8 +14157,9 @@ int FUN_0100fdec(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
       iVar1 = *(int *)(param_1 + 0xe4) +
               (uint)*(ushort *)(*(int *)(iVar2 + 0xe4) + param_2 * 2) * 0x50;
     }
-    FUN_010257fc(*(undefined4 *)(param_1 + 4),param_2,iVar1,*(int *)(param_1 + 0x94) + param_2 * 0xc
-                 ,0);
+    swvVertexArray_TransformVertex
+              (*(const uint8 **)(param_1 + 4),param_2,(const int32 *)iVar1,
+               (int32 *)(*(int *)(param_1 + 0x94) + param_2 * 0xc),NULL);
     FUN_01026468(*(int *)(param_1 + 0x94) + param_2 * 0xc);
     *(undefined1 *)(*(int *)(param_1 + 0xd4) + param_2) = 1;
     return *(int *)(param_1 + 0x94) + param_2 * 0xc;
@@ -14375,8 +14376,10 @@ undefined8 FUN_01010148(int param_1,uint param_2)
       iVar7 = uVar4 + (uint)*(ushort *)(*(int *)(iVar5 + 0xe4) + param_2 * 2) * 0x50;
     }
     if (iVar7 != 0) {
-      FUN_010257fc(*(undefined4 *)(param_1 + 4),param_2,iVar7,
-                   *(int *)(param_1 + 0x94) + param_2 * 0xc,*(int *)(param_1 + 0xb4) + param_2 * 4);
+      swvVertexArray_TransformVertex
+                (*(const uint8 **)(param_1 + 4),param_2,(const int32 *)iVar7,
+                 (int32 *)(*(int *)(param_1 + 0x94) + param_2 * 0xc),
+                 (int32 *)(*(int *)(param_1 + 0xb4) + param_2 * 4));
       uVar4 = *(uint *)(param_1 + 0x94);
       uVar2 = *(uint *)(*(int *)(param_1 + 0xb4) + param_2 * 4);
       puVar6 = (uint *)(uVar4 + param_2 * 0xc);
@@ -14687,8 +14690,10 @@ void FUN_0101070c(int param_1,int param_2,int *param_3,undefined4 *param_4,undef
   }
   uVar3 = *(undefined4 *)(iVar2 + 0x44);
   *(undefined4 *)(iVar2 + 0x44) = 0;
-  FUN_010257fc(*(undefined4 *)(param_1 + 4),param_2,iVar2,*(int *)(param_1 + 0x94) + param_2 * 0xc,
-               *(int *)(param_1 + 0xb4) + param_2 * 4);
+  swvVertexArray_TransformVertex
+            (*(const uint8 **)(param_1 + 4),param_2,(const int32 *)iVar2,
+             (int32 *)(*(int *)(param_1 + 0x94) + param_2 * 0xc),
+             (int32 *)(*(int *)(param_1 + 0xb4) + param_2 * 4));
   *(undefined4 *)(iVar2 + 0x44) = uVar3;
   *(undefined1 *)(*(int *)(param_1 + 0xd4) + param_2) = 1;
   *param_3 = *(int *)(param_1 + 0x94) + param_2 * 0xc;
@@ -15097,8 +15102,10 @@ void FUN_01010e84(int param_1,int param_2,int *param_3,undefined4 *param_4)
     iVar1 = *(int *)(param_1 + 0xe4) +
             (uint)*(ushort *)(*(int *)(iVar2 + 0xe4) + param_2 * 2) * 0x50;
   }
-  FUN_010257fc(*(undefined4 *)(param_1 + 4),param_2,iVar1,*(int *)(param_1 + 0x94) + param_2 * 0xc,
-               *(int *)(param_1 + 0xb4) + param_2 * 4);
+  swvVertexArray_TransformVertex
+            (*(const uint8 **)(param_1 + 4),param_2,(const int32 *)iVar1,
+             (int32 *)(*(int *)(param_1 + 0x94) + param_2 * 0xc),
+             (int32 *)(*(int *)(param_1 + 0xb4) + param_2 * 4));
   *(undefined1 *)(*(int *)(param_1 + 0xd4) + param_2) = 1;
   *param_3 = *(int *)(param_1 + 0x94) + param_2 * 0xc;
   if (param_4 == (undefined4 *)0x0) {
@@ -33183,120 +33190,130 @@ void FUN_01024eac(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,un
   return;
 }
 
-/* ==== 0x0102501C  (file offset 0x2501C)  FUN_0102501c ================================================ */
-void FUN_0102501c(int *param_1,char *param_2,int *param_3,int *param_4,int param_5)
+/* ==== 0x0102501C  (file offset 0x2501C)  swvFixedMatrix_TransformBytes3 ============================== */
+/* GUESS: name. Transforms count 3-component vertices with signed byte components (JSR-184 1.1,
+   VertexBuffer.setPositions) by the engine fixed-point matrix (swv_types.h): x, y, z into out[0] ..
+   out[2], each the row (matrix[0] / [4] / [8], matrix[1] / [5] / [9], matrix[2] / [6] / [10]) >>
+   matrix[0x10] plus the translation (matrix[0xc] .. [0xe]); the shifts are taken as 0 .. 31 (the ARM
+   `asr` by register would give the sign for 32 .. 255); and each one's w into w[]: the fourth row
+   (matrix[3] / [7] / [11] >> matrix[0x10], plus matrix[0xf]) >> matrix[0x11], or matrix[0xf] >>
+   matrix[0x11] alone when the matrix is affine (matrix[0x13]; [0x11] and [0x13] are read again for each
+   vertex). A do-while: a count of 0 runs 2^32 times (`subs` / `bne`; no caller passes 0, GUESS).
+   swvFixedMatrix_TransformShorts3 is the same with 16-bit components. Callers:
+   swvVertexArray_TransformVertex (a count of 1) and FUN_010258d0 (a range). Evidence: 0x0102501c -
+   0x01025100 (`ldr r6, [sp, #0x18]` the count, `ldr r5, [r0, #0x40]` the shift once, `ldrsb` x3, the
+   rows as swvFixedMatrix_TransformByte3, `ldr r7, [r0, #0x4c]` / `beq`, `add r1, r1, #3` / `add r2, r2,
+   #0xc` / `add r3, r3, #4`, `subs r6, r6, #1` / `bne`). */
+void swvFixedMatrix_TransformBytes3(const int32 *matrix,const int8 *vertex,int32 *out,int32 *w,
+                                    int32 count)
 
 {
-  int iVar1;
-  uint uVar2;
-  int iVar3;
-  int iVar4;
-  
-  uVar2 = param_1[0x10];
+  int32 a;
+  int32 b;
+  int32 c;
+  int32 shift = matrix[0x10];
+
   do {
-    iVar3 = (int)*param_2;
-    iVar4 = (int)param_2[1];
-    iVar1 = (int)param_2[2];
-    *param_3 = param_1[0xc] +
-               (iVar1 * param_1[8] + iVar4 * param_1[4] + iVar3 * *param_1 >> (uVar2 & 0xff));
-    param_3[1] = param_1[0xd] +
-                 (iVar1 * param_1[9] + iVar4 * param_1[5] + iVar3 * param_1[1] >> (uVar2 & 0xff));
-    param_3[2] = param_1[0xe] +
-                 (iVar1 * param_1[10] + iVar4 * param_1[6] + iVar3 * param_1[2] >> (uVar2 & 0xff));
-    if (param_1[0x13] == 0) {
-      *param_4 = param_1[0xf] +
-                 (iVar1 * param_1[0xb] + iVar4 * param_1[7] + iVar3 * param_1[3] >> (uVar2 & 0xff))
-                 >> (param_1[0x11] & 0xffU);
-    }
-    else {
-      *param_4 = param_1[0xf] >> (param_1[0x11] & 0xffU);
-    }
-    param_2 = param_2 + 3;
-    param_3 = param_3 + 3;
-    param_4 = param_4 + 1;
-    param_5 = param_5 + -1;
-  } while (param_5 != 0);
-  return;
+    a = vertex[0];
+    b = vertex[1];
+    c = vertex[2];
+    out[0] = matrix[0xc] + ((c * matrix[8] + b * matrix[4] + a * matrix[0]) >> shift);
+    out[1] = matrix[0xd] + ((c * matrix[9] + b * matrix[5] + a * matrix[1]) >> shift);
+    out[2] = matrix[0xe] + ((c * matrix[10] + b * matrix[6] + a * matrix[2]) >> shift);
+    if (matrix[0x13] != 0)
+      *w = matrix[0xf] >> matrix[0x11];
+    else
+      *w = (matrix[0xf] + ((c * matrix[11] + b * matrix[7] + a * matrix[3]) >> shift)) >> matrix[0x11];
+    vertex += 3;
+    out += 3;
+    w++;
+    count--;
+  } while (count != 0);
 }
 
-/* ==== 0x01025104  (file offset 0x25104)  FUN_01025104 ================================================ */
-void FUN_01025104(int *param_1,short *param_2,int *param_3,int *param_4,int param_5)
+/* ==== 0x01025104  (file offset 0x25104)  swvFixedMatrix_TransformShorts3 ============================= */
+/* GUESS: name. Transforms count 3-component vertices with signed 16-bit components (JSR-184 1.1,
+   VertexBuffer.setPositions) by the engine fixed-point matrix (swv_types.h): x, y, z into out[0] ..
+   out[2], each the row (matrix[0] / [4] / [8], matrix[1] / [5] / [9], matrix[2] / [6] / [10]) >>
+   matrix[0x10] plus the translation (matrix[0xc] .. [0xe]); the shifts are taken as 0 .. 31 (the ARM
+   `asr` by register would give the sign for 32 .. 255); and each one's w into w[]: the fourth row
+   (matrix[3] / [7] / [11] >> matrix[0x10], plus matrix[0xf]) >> matrix[0x11], or matrix[0xf] >>
+   matrix[0x11] alone when the matrix is affine (matrix[0x13]; [0x11] and [0x13] are read again for each
+   vertex). A do-while: a count of 0 runs 2^32 times (`subs` / `bne`; no caller passes 0, GUESS).
+   swvFixedMatrix_TransformBytes3 is the same with byte components. Callers:
+   swvVertexArray_TransformVertex (a count of 1) and FUN_010258d0 (a range). Evidence: 0x01025104 -
+   0x010251e8 (`ldr r6, [sp, #0x18]` the count, `ldr r5, [r0, #0x40]` the shift once, `ldrsh` x3, the
+   rows as swvFixedMatrix_TransformByte3, `ldr r7, [r0, #0x4c]` / `beq`, `add r1, r1, #6` / `add r2, r2,
+   #0xc` / `add r3, r3, #4`, `subs r6, r6, #1` / `bne`). */
+void swvFixedMatrix_TransformShorts3(const int32 *matrix,const int16 *vertex,int32 *out,int32 *w,
+                                     int32 count)
 
 {
-  int iVar1;
-  uint uVar2;
-  int iVar3;
-  int iVar4;
-  
-  uVar2 = param_1[0x10];
+  int32 a;
+  int32 b;
+  int32 c;
+  int32 shift = matrix[0x10];
+
   do {
-    iVar3 = (int)*param_2;
-    iVar4 = (int)param_2[1];
-    iVar1 = (int)param_2[2];
-    *param_3 = param_1[0xc] +
-               (iVar1 * param_1[8] + iVar4 * param_1[4] + iVar3 * *param_1 >> (uVar2 & 0xff));
-    param_3[1] = param_1[0xd] +
-                 (iVar1 * param_1[9] + iVar4 * param_1[5] + iVar3 * param_1[1] >> (uVar2 & 0xff));
-    param_3[2] = param_1[0xe] +
-                 (iVar1 * param_1[10] + iVar4 * param_1[6] + iVar3 * param_1[2] >> (uVar2 & 0xff));
-    if (param_1[0x13] == 0) {
-      *param_4 = param_1[0xf] +
-                 (iVar1 * param_1[0xb] + iVar4 * param_1[7] + iVar3 * param_1[3] >> (uVar2 & 0xff))
-                 >> (param_1[0x11] & 0xffU);
-    }
-    else {
-      *param_4 = param_1[0xf] >> (param_1[0x11] & 0xffU);
-    }
-    param_2 = param_2 + 3;
-    param_3 = param_3 + 3;
-    param_4 = param_4 + 1;
-    param_5 = param_5 + -1;
-  } while (param_5 != 0);
-  return;
+    a = vertex[0];
+    b = vertex[1];
+    c = vertex[2];
+    out[0] = matrix[0xc] + ((c * matrix[8] + b * matrix[4] + a * matrix[0]) >> shift);
+    out[1] = matrix[0xd] + ((c * matrix[9] + b * matrix[5] + a * matrix[1]) >> shift);
+    out[2] = matrix[0xe] + ((c * matrix[10] + b * matrix[6] + a * matrix[2]) >> shift);
+    if (matrix[0x13] != 0)
+      *w = matrix[0xf] >> matrix[0x11];
+    else
+      *w = (matrix[0xf] + ((c * matrix[11] + b * matrix[7] + a * matrix[3]) >> shift)) >> matrix[0x11];
+    vertex += 3;
+    out += 3;
+    w++;
+    count--;
+  } while (count != 0);
 }
 
-/* ==== 0x010251EC  (file offset 0x251EC)  FUN_010251ec ================================================ */
-void FUN_010251ec(int *param_1,char *param_2,int *param_3)
+/* ==== 0x010251EC  (file offset 0x251EC)  swvFixedMatrix_TransformByte3 =============================== */
+/* GUESS: name. Transforms one 3-component vertex with signed byte components (JSR-184 1.1,
+   VertexBuffer.setPositions: 3 components, byte or short) by the engine fixed-point matrix
+   (swv_types.h): x, y, z into out[0] .. out[2], each the row (matrix[0] / [4] / [8], matrix[1] / [5] /
+   [9], matrix[2] / [6] / [10]) >> matrix[0x10] plus the translation (matrix[0xc] .. [0xe]); the shifts
+   are taken as 0 .. 31 (the ARM `asr` by register would give the sign for 32 .. 255); no w.
+   swvFixedMatrix_TransformShort3 is the same with 16-bit components. Callers:
+   swvVertexArray_TransformVertex (a tail jump) and FUN_010258d0 (without w). Evidence: 0x010251ec -
+   0x0102526c (`ldrsb` x3, `mul` / `mla` / `mla`, `add r4, r5, r4, asr lr` per row). */
+void swvFixedMatrix_TransformByte3(const int32 *matrix,const int8 *vertex,int32 *out)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  uint uVar4;
-  
-  iVar2 = (int)*param_2;
-  iVar3 = (int)param_2[1];
-  iVar1 = (int)param_2[2];
-  uVar4 = param_1[0x10];
-  *param_3 = param_1[0xc] +
-             (iVar1 * param_1[8] + iVar3 * param_1[4] + iVar2 * *param_1 >> (uVar4 & 0xff));
-  param_3[1] = param_1[0xd] +
-               (iVar1 * param_1[9] + iVar3 * param_1[5] + iVar2 * param_1[1] >> (uVar4 & 0xff));
-  param_3[2] = param_1[0xe] +
-               (iVar1 * param_1[10] + iVar3 * param_1[6] + iVar2 * param_1[2] >> (uVar4 & 0xff));
-  return;
+  int32 a = vertex[0];
+  int32 b = vertex[1];
+  int32 c = vertex[2];
+  int32 shift = matrix[0x10];
+
+  out[0] = matrix[0xc] + ((c * matrix[8] + b * matrix[4] + a * matrix[0]) >> shift);
+  out[1] = matrix[0xd] + ((c * matrix[9] + b * matrix[5] + a * matrix[1]) >> shift);
+  out[2] = matrix[0xe] + ((c * matrix[10] + b * matrix[6] + a * matrix[2]) >> shift);
 }
 
-/* ==== 0x01025270  (file offset 0x25270)  FUN_01025270 ================================================ */
-void FUN_01025270(int *param_1,short *param_2,int *param_3)
+/* ==== 0x01025270  (file offset 0x25270)  swvFixedMatrix_TransformShort3 ============================== */
+/* GUESS: name. Transforms one 3-component vertex with signed 16-bit components (JSR-184 1.1,
+   VertexBuffer.setPositions: 3 components, byte or short) by the engine fixed-point matrix
+   (swv_types.h): x, y, z into out[0] .. out[2], each the row (matrix[0] / [4] / [8], matrix[1] / [5] /
+   [9], matrix[2] / [6] / [10]) >> matrix[0x10] plus the translation (matrix[0xc] .. [0xe]); the shifts
+   are taken as 0 .. 31 (the ARM `asr` by register would give the sign for 32 .. 255); no w.
+   swvFixedMatrix_TransformByte3 is the same with byte components. Callers:
+   swvVertexArray_TransformVertex (a tail jump) and FUN_010258d0 (without w). Evidence: 0x01025270 -
+   0x010252f0 (`ldrsh` x3, `mul` / `mla` / `mla`, `add r4, r5, r4, asr lr` per row). */
+void swvFixedMatrix_TransformShort3(const int32 *matrix,const int16 *vertex,int32 *out)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  uint uVar4;
-  
-  iVar2 = (int)*param_2;
-  iVar3 = (int)param_2[1];
-  iVar1 = (int)param_2[2];
-  uVar4 = param_1[0x10];
-  *param_3 = param_1[0xc] +
-             (iVar1 * param_1[8] + iVar3 * param_1[4] + iVar2 * *param_1 >> (uVar4 & 0xff));
-  param_3[1] = param_1[0xd] +
-               (iVar1 * param_1[9] + iVar3 * param_1[5] + iVar2 * param_1[1] >> (uVar4 & 0xff));
-  param_3[2] = param_1[0xe] +
-               (iVar1 * param_1[10] + iVar3 * param_1[6] + iVar2 * param_1[2] >> (uVar4 & 0xff));
-  return;
+  int32 a = vertex[0];
+  int32 b = vertex[1];
+  int32 c = vertex[2];
+  int32 shift = matrix[0x10];
+
+  out[0] = matrix[0xc] + ((c * matrix[8] + b * matrix[4] + a * matrix[0]) >> shift);
+  out[1] = matrix[0xd] + ((c * matrix[9] + b * matrix[5] + a * matrix[1]) >> shift);
+  out[2] = matrix[0xe] + ((c * matrix[10] + b * matrix[6] + a * matrix[2]) >> shift);
 }
 
 /* ==== 0x010252F4  (file offset 0x252F4)  FUN_010252f4 ================================================ */
@@ -33502,103 +33519,58 @@ undefined8 FUN_010257a8(undefined4 param_1,int param_2,undefined4 param_3,undefi
   return CONCAT44(iStack_1c,param_1);
 }
 
-/* ==== 0x010257FC  (file offset 0x257FC)  FUN_010257fc ================================================ */
-/* GUESS (not yet rewritten): transforms vertex param_2 of the VertexArray param_1 (2 or 3
-   components, 1 or 2 bytes each; see swvVertexArray_GetComponent) by the fixed-point matrix param_3:
-   x, y, z into param_4 ([0..2], [4..6], [8..10] the rows, [0xc..0xe] the translation, >> [0x10]);
-   with param_5 also the fourth row into *param_5 ([3], [7], [0xf], >> [0x11]; only [0xf] when [0x13]
-   is set). 3 components with a fourth row go through FUN_0102501c (bytes) or FUN_01025104 (words). */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-void FUN_010257fc(int param_1,int param_2,int *param_3,int *param_4,int *param_5)
+/* ==== 0x010257FC  (file offset 0x257FC)  swvVertexArray_TransformVertex ============================== */
+/* GUESS: name. Transforms vertex index of the VertexArray array (+0x20 its components, 2 or 3; +0x24
+   the bytes per component, 1 or 2; +0x2c the values) by the engine fixed-point matrix (swv_types.h)
+   into out (x, y, z) and, when w is not NULL, *w. Without w and with 3 components:
+   swvFixedMatrix_TransformByte3 / swvFixedMatrix_TransformShort3 (tail jumps). Otherwise 2 components:
+   out[2] = 0 and swvFixedMatrix_TransformByte2 / swvFixedMatrix_TransformShort2 (tail jumps; they write
+   *w, so a NULL w with 2 components would write at address 0: no caller does it, GUESS); 3 components:
+   swvFixedMatrix_TransformBytes3 / swvFixedMatrix_TransformShorts3 with a count of 1. Ghidra had pasted
+   the four tail-jumped routines in and dropped the count. Callers: the mesh vertex routines
+   FUN_0100fdec, FUN_01010148, FUN_0101070c and FUN_01010e84 (each with the mesh's VertexArray, +4; out
+   +0x94 + index * 12; w +0xb4 + index * 4 or NULL). Evidence: 0x010257fc - 0x010258cc (`cmp lr, #0` /
+   `cmpeq r4, #3` / `bne`, `cmp ip, #1` / `addne r1, r1, r2, lsl #1` / `addeq r1, r1, r2`, `bne
+   0x01025270` / `beq 0x010251ec`; `add r6, r3, #8` / `streq r5, [r6]` / `beq 0x01024d84`, `beq
+   0x01024e18`; `mov r3, #1` / `str r3, [sp]` / `bl 0x0102501c`, `bl 0x01025104`). */
+void swvVertexArray_TransformVertex(const uint8 *array,int32 index,const int32 *matrix,int32 *out,int32 *w)
 
 {
-  int iVar1;
-  short *psVar2;
-  char *pcVar3;
-  int iVar4;
-  int iVar5;
-  uint uVar6;
-  
-  iVar4 = *(int *)(param_1 + 0x20);
-  param_2 = param_2 * iVar4;
-  iVar1 = *(int *)(param_1 + 0x2c);
-  if (param_5 == (int *)0x0 && iVar4 == 3) {
-    if (*(int *)(param_1 + 0x24) == 1) {
-      pcVar3 = (char *)(iVar1 + param_2);
-      iVar4 = (int)*pcVar3;
-      iVar5 = (int)pcVar3[1];
-      iVar1 = (int)pcVar3[2];
-      uVar6 = param_3[0x10];
-      *param_4 = param_3[0xc] +
-                 (iVar1 * param_3[8] + iVar5 * param_3[4] + iVar4 * *param_3 >> (uVar6 & 0xff));
-      param_4[1] = param_3[0xd] +
-                   (iVar1 * param_3[9] + iVar5 * param_3[5] + iVar4 * param_3[1] >> (uVar6 & 0xff));
-      param_4[2] = param_3[0xe] +
-                   (iVar1 * param_3[10] + iVar5 * param_3[6] + iVar4 * param_3[2] >> (uVar6 & 0xff))
-      ;
-      return;
-    }
-    psVar2 = (short *)(iVar1 + param_2 * 2);
-    iVar4 = (int)*psVar2;
-    iVar5 = (int)psVar2[1];
-    iVar1 = (int)psVar2[2];
-    uVar6 = param_3[0x10];
-    *param_4 = param_3[0xc] +
-               (iVar1 * param_3[8] + iVar5 * param_3[4] + iVar4 * *param_3 >> (uVar6 & 0xff));
-    param_4[1] = param_3[0xd] +
-                 (iVar1 * param_3[9] + iVar5 * param_3[5] + iVar4 * param_3[1] >> (uVar6 & 0xff));
-    param_4[2] = param_3[0xe] +
-                 (iVar1 * param_3[10] + iVar5 * param_3[6] + iVar4 * param_3[2] >> (uVar6 & 0xff));
-    return;
+  int32 components = *(const int32 *)(array + 0x20);
+  int32 offset = index * components;
+  const uint8 *values = *(const uint8 * const *)(array + 0x2c);
+
+  if (w == NULL && components == 3) {
+    if (*(const int32 *)(array + 0x24) == 1)
+      swvFixedMatrix_TransformByte3(matrix,(const int8 *)(values + offset),out);
+    else
+      swvFixedMatrix_TransformShort3(matrix,(const int16 *)(values + offset * 2),out);
   }
-  if (*(int *)(param_1 + 0x24) == 1) {
-    pcVar3 = (char *)(iVar1 + param_2);
-    if (iVar4 == 2) {
-      param_4[2] = 0;
-      iVar4 = (int)*pcVar3;
-      iVar1 = (int)pcVar3[1];
-      uVar6 = param_3[0x10];
-      *param_4 = param_3[0xc] + (iVar1 * param_3[4] + iVar4 * *param_3 >> (uVar6 & 0xff));
-      param_4[1] = param_3[0xd] + (iVar1 * param_3[5] + iVar4 * param_3[1] >> (uVar6 & 0xff));
-      if (param_3[0x13] != 0) {
-        *param_5 = param_3[0xf] >> (param_3[0x11] & 0xffU);
-        return;
-      }
-      *param_5 = (iVar1 * param_3[7] + iVar4 * param_3[3] >> (uVar6 & 0xff)) + param_3[0xf] >>
-                 (param_3[0x11] & 0xffU);
-      return;
+  else if (*(const int32 *)(array + 0x24) == 1) {
+    if (components == 2) {
+      out[2] = 0;
+      swvFixedMatrix_TransformByte2(matrix,(const int8 *)(values + offset),out,w);
     }
-    FUN_0102501c(param_3,pcVar3,param_4,param_5);
+    else
+      swvFixedMatrix_TransformBytes3(matrix,(const int8 *)(values + offset),out,w,1);
   }
   else {
-    psVar2 = (short *)(iVar1 + param_2 * 2);
-    if (iVar4 == 2) {
-      param_4[2] = 0;
-      iVar4 = (int)*psVar2;
-      iVar1 = (int)psVar2[1];
-      uVar6 = param_3[0x10];
-      *param_4 = param_3[0xc] + (iVar1 * param_3[4] + iVar4 * *param_3 >> (uVar6 & 0xff));
-      param_4[1] = param_3[0xd] + (iVar1 * param_3[5] + iVar4 * param_3[1] >> (uVar6 & 0xff));
-      if (param_3[0x13] != 0) {
-        *param_5 = param_3[0xf] >> (param_3[0x11] & 0xffU);
-        return;
-      }
-      *param_5 = (iVar1 * param_3[7] + iVar4 * param_3[3] >> (uVar6 & 0xff)) + param_3[0xf] >>
-                 (param_3[0x11] & 0xffU);
-      return;
+    if (components == 2) {
+      out[2] = 0;
+      swvFixedMatrix_TransformShort2(matrix,(const int16 *)(values + offset * 2),out,w);
     }
-    FUN_01025104(param_3,psVar2,param_4,param_5);
+    else
+      swvFixedMatrix_TransformShorts3(matrix,(const int16 *)(values + offset * 2),out,w,1);
   }
-  return;
 }
 
 /* ==== 0x010258D0  (file offset 0x258D0)  FUN_010258d0 ================================================ */
-/* GUESS (not yet rewritten): FUN_010257fc for the vertices param_2 .. param_3 - 1 of the VertexArray
-   param_1, by the fixed-point matrix param_4, into 12-byte vectors (param_5) and, when param_6 is not
-   NULL, words (param_6): FUN_010251ec / FUN_01025270 (3 components, bytes / words),
-   swvFixedMatrix_TransformByte2 / swvFixedMatrix_TransformShort2 (2 components), FUN_0102501c /
-   FUN_01025104 (3 with the fourth row). */
+/* GUESS (not yet rewritten): swvVertexArray_TransformVertex for the vertices param_2 .. param_3 - 1 of the
+   VertexArray param_1, by the fixed-point matrix param_4, into 12-byte vectors (param_5) and, when param_6
+   is not NULL, words (param_6): swvFixedMatrix_TransformByte3 / swvFixedMatrix_TransformShort3 (3
+   components, bytes / words), swvFixedMatrix_TransformByte2 / swvFixedMatrix_TransformShort2 (2
+   components), swvFixedMatrix_TransformBytes3 / swvFixedMatrix_TransformShorts3 (3 with the fourth row).
+   */
 void FUN_010258d0(int param_1,int param_2,int param_3,undefined4 param_4,int param_5,int param_6)
 
 {
@@ -33614,7 +33586,7 @@ void FUN_010258d0(int param_1,int param_2,int param_3,undefined4 param_4,int par
     if (*(int *)(param_1 + 0x24) == 1) {
       iVar2 = iVar2 + iVar3;
       for (; param_2 < param_3; param_2 = param_2 + 1) {
-        FUN_010251ec(param_4,iVar2,param_5);
+        swvFixedMatrix_TransformByte3((const int32 *)param_4,(const int8 *)iVar2,(int32 *)param_5);
         iVar2 = iVar2 + 3;
         param_5 = param_5 + 0xc;
       }
@@ -33622,7 +33594,7 @@ void FUN_010258d0(int param_1,int param_2,int param_3,undefined4 param_4,int par
     else {
       iVar2 = iVar2 + iVar3 * 2;
       for (; param_2 < param_3; param_2 = param_2 + 1) {
-        FUN_01025270(param_4,iVar2,param_5);
+        swvFixedMatrix_TransformShort3((const int32 *)param_4,(const int16 *)iVar2,(int32 *)param_5);
         iVar2 = iVar2 + 6;
         param_5 = param_5 + 0xc;
       }
@@ -33643,7 +33615,9 @@ void FUN_010258d0(int param_1,int param_2,int param_3,undefined4 param_4,int par
         }
       }
       else {
-        FUN_0102501c(param_4,iVar2,param_5,param_6,param_3 - param_2);
+        swvFixedMatrix_TransformBytes3
+                  ((const int32 *)param_4,(const int8 *)iVar2,(int32 *)param_5,(int32 *)param_6,
+                   param_3 - param_2);
       }
     }
     else {
@@ -33660,7 +33634,10 @@ void FUN_010258d0(int param_1,int param_2,int param_3,undefined4 param_4,int par
         }
       }
       else {
-        FUN_01025104(param_4,iVar2,param_5,param_6,param_3 - param_2,param_4);
+        /* Ghidra had passed a sixth argument (param_4 again) the routine does not read */
+        swvFixedMatrix_TransformShorts3
+                  ((const int32 *)param_4,(const int16 *)iVar2,(int32 *)param_5,(int32 *)param_6,
+                   param_3 - param_2);
       }
     }
   }
