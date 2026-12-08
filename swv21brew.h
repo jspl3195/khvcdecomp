@@ -562,7 +562,7 @@ void FUN_0100f654(int param_1,int param_2);
 int32 swvPolygonMode_Culling(const uint8 *mode);   /* 0x0100F6D8 GUESS: name, see swv21brew.c */
 int32 swvImage2D_StorageFormat(const uint8 *image);   /* 0x0100F6F8 GUESS: name, see swv21brew.c */
 int32 swvImage2D_Height(const uint8 *image);   /* 0x0100F714 GUESS: name, see swv21brew.c */
-int32 swvImage2D_GetHeight(uint8 *image);   /* 0x0100F71C GUESS: name, see swv21brew.c */
+int32 swvProceduralImage_Height(uint8 *image);   /* 0x0100F71C GUESS: name, see swv21brew.c */
 undefined4 FUN_0100f734(int param_1,int param_2);
 undefined4 FUN_0100f768(void);
 undefined4 FUN_0100f780(void);
@@ -612,7 +612,7 @@ uint32 swvKeyframeSequence_Sample(SwvKeyframeSequence *sequence,uint32 time,int3
 void swvMorphingMesh_Weights(const uint8 *mesh,int32 *pCount,uint32 **pWeights);   /* 0x01011900 GUESS: name, see swv21brew.c */
 void FUN_0101191c(int param_1,int param_2,undefined4 *param_3);
 int32 swvImage2D_Width(const uint8 *image);   /* 0x01011960 GUESS: name, see swv21brew.c */
-int32 swvImage2D_GetWidth(uint8 *image);   /* 0x01011968 GUESS: name, see swv21brew.c */
+int32 swvProceduralImage_Width(uint8 *image);   /* 0x01011968 GUESS: name, see swv21brew.c */
 int32 swvPolygonMode_Winding(const uint8 *mode);   /* 0x01011980 GUESS: name, see swv21brew.c */
 undefined4 FUN_01011994(int param_1);
 int FUN_010119a8(int param_1,int param_2,int param_3);
@@ -627,7 +627,7 @@ int32 swvImage2D_BytesPerPixel(int32 format);   /* 0x01011AB8 GUESS: name, see s
 int32 swvKeyframeSequence_PreviousValid(const SwvKeyframeSequence *sequence,int32 keyframe);   /* 0x01011AE0 GUESS: name, see swv21brew.c */
 int32 swvKeyframeSequence_NextValid(const SwvKeyframeSequence *sequence,int32 keyframe);   /* 0x01011B4C GUESS: name, see swv21brew.c */
 uint8 *swvImage2D_AlphaPlane(const uint8 *image);   /* 0x01011BB4 GUESS: name, see swv21brew.c */
-uint8 *swvImage2D_GetIndices(uint8 *image);   /* 0x01011BE4 GUESS: name, see swv21brew.c */
+uint8 *swvProceduralImage_Indices(uint8 *image);   /* 0x01011BE4 GUESS: name, see swv21brew.c */
 int32 swvObject3D_Reference(const uint8 *object,int32 index);   /* 0x01011BFC GUESS: name, see swv21brew.c */
 int32 FUN_01011c20(const uint8 *object,int32 index);   /* 0x01011C20 see swv21brew.c */
 undefined4 FUN_01011c4c(int param_1,int param_2);
@@ -1220,12 +1220,12 @@ int32 swvGroup_PickCamera(ISwerveObject *po,int32 scope,uint32 x,uint32 y,ISwerv
 int32 swvGroup_PickRay(ISwerveObject *po,int32 scope,const uint32 *origin,const uint32 *direction,ISwerveObject *ri,uint8 *pHit);   /* 0x010304C0 JSR-184 1.1, see swv21brew.c */
 undefined4 FUN_010305b8(int param_1,int param_2);
 undefined4 FUN_01030624(int *param_1,uint param_2,uint param_3,int param_4,int param_5,uint *param_6, uint *param_7,int param_8,int *param_9,uint *param_10);
-void FUN_01030aac(int param_1,undefined4 *param_2);
-void FUN_01030acc(int param_1,undefined4 *param_2);
-void FUN_01030ae4(int param_1,undefined4 *param_2);
-void FUN_01030b10(int param_1,int *param_2);
+void swvImage2D_GetAlphaPlane(ISwerveObject *po,uint8 **pAlpha);   /* 0x01030AAC GUESS: name, see swv21brew.c */
+void swvImage2D_GetFormat(ISwerveObject *po,int32 *pFormat);   /* 0x01030ACC JSR-184 1.1, see swv21brew.c */
+void swvImage2D_GetHeight(ISwerveObject *po,int32 *pHeight);   /* 0x01030AE4 JSR-184 1.1, see swv21brew.c */
+void swvImage2D_GetPalette(ISwerveObject *po,uint16 **pPalette);   /* 0x01030B10 GUESS: name, see swv21brew.c */
 void swvImage2D_GetPixels(ISwerveObject *po,void **pPixels);   /* 0x01030B38 GUESS: name, see swv21brew.c */
-void FUN_01030b58(int param_1,undefined4 *param_2);
+void swvImage2D_GetWidth(ISwerveObject *po,int32 *pWidth);   /* 0x01030B58 JSR-184 1.1, see swv21brew.c */
 int32 swvImage2D_InitFromPixels(ISwerveObject *po,int32 format,int32 width,int32 height,int32 size, const uint8 *pixels);   /* 0x01030C54 GUESS: name, see swv21brew.c */
 undefined4 FUN_01030d14(int param_1,int param_2,int param_3,int param_4);
 int32 swvImage2D_InitFromPalette(ISwerveObject *po,int32 format,int32 width,int32 height,int32 indexSize, const uint8 *indices,int32 paletteSize,const uint8 *palette);   /* 0x01030DBC GUESS: name, see swv21brew.c */
@@ -2063,12 +2063,12 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_swvImage2D_InitFromPalette_OFFSET 0x00000214   /* was DAT_01030c28 (word at 0x01030C28); PC-relative offset: + 0x1030ba8 (the pc) = 0x01030DBC */
 #define ADDRESS_OF_FUNCTION_01030d14_OFFSET 0x00000160   /* was DAT_01030c2c (word at 0x01030C2C); PC-relative offset: + 0x1030bb4 (the pc) = 0x01030D14 */
 #define ADDRESS_OF_FUNCTION_01030e98_OFFSET 0x000002D8   /* was DAT_01030c30 (word at 0x01030C30); PC-relative offset: + 0x1030bc0 (the pc) = 0x01030E98 */
-#define ADDRESS_OF_FUNCTION_01030acc_OFFSET 0xFFFFFF00   /* was DAT_01030c34 (word at 0x01030C34); PC-relative offset: + 0x1030bcc (the pc) = 0x01030ACC */
-#define ADDRESS_OF_FUNCTION_01030b58_OFFSET 0xFFFFFF80   /* was DAT_01030c38 (word at 0x01030C38); PC-relative offset: + 0x1030bd8 (the pc) = 0x01030B58 */
-#define ADDRESS_OF_FUNCTION_01030ae4_OFFSET 0xFFFFFF00   /* was DAT_01030c3c (word at 0x01030C3C); PC-relative offset: + 0x1030be4 (the pc) = 0x01030AE4 */
+#define ADDRESS_OF_swvImage2D_GetFormat_OFFSET 0xFFFFFF00   /* was DAT_01030c34 (word at 0x01030C34); PC-relative offset: + 0x1030bcc (the pc) = 0x01030ACC */
+#define ADDRESS_OF_swvImage2D_GetWidth_OFFSET 0xFFFFFF80   /* was DAT_01030c38 (word at 0x01030C38); PC-relative offset: + 0x1030bd8 (the pc) = 0x01030B58 */
+#define ADDRESS_OF_swvImage2D_GetHeight_OFFSET 0xFFFFFF00   /* was DAT_01030c3c (word at 0x01030C3C); PC-relative offset: + 0x1030be4 (the pc) = 0x01030AE4 */
 #define ADDRESS_OF_swvImage2D_GetPixels_OFFSET 0xFFFFFF48   /* was DAT_01030c40 (word at 0x01030C40); PC-relative offset: + 0x1030bf0 (the pc) = 0x01030B38 */
-#define ADDRESS_OF_FUNCTION_01030b10_OFFSET 0xFFFFFF14   /* was DAT_01030c44 (word at 0x01030C44); PC-relative offset: + 0x1030bfc (the pc) = 0x01030B10 */
-#define ADDRESS_OF_FUNCTION_01030aac_OFFSET 0xFFFFFEA4   /* was DAT_01030c48 (word at 0x01030C48); PC-relative offset: + 0x1030c08 (the pc) = 0x01030AAC */
+#define ADDRESS_OF_swvImage2D_GetPalette_OFFSET 0xFFFFFF14   /* was DAT_01030c44 (word at 0x01030C44); PC-relative offset: + 0x1030bfc (the pc) = 0x01030B10 */
+#define ADDRESS_OF_swvImage2D_GetAlphaPlane_OFFSET 0xFFFFFEA4   /* was DAT_01030c48 (word at 0x01030C48); PC-relative offset: + 0x1030c08 (the pc) = 0x01030AAC */
 #define ADDRESS_OF_FUNCTION_01030f48_OFFSET 0x00000334   /* was DAT_01030c4c (word at 0x01030C4C); PC-relative offset: + 0x1030c14 (the pc) = 0x01030F48 */
 #define ADDRESS_OF_swvImage2D_Set_OFFSET 0x00000340   /* was DAT_01030c50 (word at 0x01030C50); PC-relative offset: + 0x1030c20 (the pc) = 0x01030F60 */
 #define STRING_1_DOT_1_DOT_4_OFFSET 0x0000EFA8   /* was DAT_010311b4 (word at 0x010311B4); PC-relative offset: + 0x10310a4 (the pc) = 0x0104004C */

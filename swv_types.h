@@ -548,7 +548,7 @@ typedef struct SwvKeyframeSequence {
  *                     an engine dynamic array (+0x4c the items); FUN_01007f8c / FUN_01023e44 fill it
  *                     from a second plane after the pixels (two bytes a pixel)
  * The procedural image (0x198 bytes: FUN_0100732c allocates it, FUN_01028464 its constructor,
- * FUN_01006750 its copy; FUN_01018460 fills it, from swvImage2D_GetWidth / GetHeight):
+ * FUN_01006750 its copy; FUN_01018460 fills it, from swvProceduralImage_Width / GetHeight):
  *   +0x48             its random generator (FUN_0102885c, 0xc bytes: +0 a vtable, set again to
  *                     0x010020a0 by the constructor; swvRandom_Next): +0x4c the seed (0x31417926),
  *                     +0x50 the state, reset from the seed before each fill (the same image every time)
@@ -558,7 +558,7 @@ typedef struct SwvKeyframeSequence {
  *   +0x194            the fill is due (1 from the constructor and the copy; FUN_01018460 clears it
  *                     after a fill; GUESS: FUN_01013214 sets it when a parameter changes)
  * Its vtable (offsets from the table, like every engine vtable): +0x24 / +0x28 the width and height
- * (GUESS: getWidth / getHeight, swvImage2D_GetWidth / GetHeight), +0x30 the pixels (swvImage2D_Pixels
+ * (GUESS: getWidth / getHeight, swvProceduralImage_Width / GetHeight), +0x30 the pixels (swvImage2D_Pixels
  * calls it; the BREW-facing slot 25, swvImage2D_GetPixels, returns them). A Texture2D's image (its +0x2c;
  * swvTexture2D_SetImage, JSR-184 1.1 Texture2D.setImage, and the loader's swvM3G_ReadTexture2D) must have
  * a width and height that are powers of two (swv_IsPowerOfTwo) up to 1024 (the engine's maximum; the spec

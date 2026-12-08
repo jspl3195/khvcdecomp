@@ -4595,13 +4595,13 @@ void FUN_01004a68(int param_1,int *param_2,int *param_3,int *param_4,int *param_
   piVar9 = param_4;
   /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
      classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
-     Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+     Class24's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
      swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
   iVar1 = (*(code *)(*(int *)(**(int **)(param_1 + 0x98) + 0x28) + **(int **)(param_1 + 0x98)))();
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
      classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
      Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
      FUN_0102da68 */
@@ -5106,15 +5106,15 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
     if (piVar7 != (int *)0x0) {
       /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
          Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
-         and Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+         and Class24's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
          swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
-      /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
-         Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
-         0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-         swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-         VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's
-         (0x01002410) FUN_0102da68 */
+      /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+         classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+         Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+         swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
+         VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+         FUN_0102da68 */
       if ((((piVar7[0xb] == -1) || (piVar7[8] + piVar7[0xb] == 0)) &&
           ((iVar12 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7), iVar12 == iVar11 &&
            ((iVar12 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7), iVar12 == iStack_9c
@@ -5126,7 +5126,7 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
         /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
            Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
            0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width,
-           ProceduralImage's swvImage2D_GetWidth, the getType of Material, Appearance, Background,
+           ProceduralImage's swvProceduralImage_Width, the getType of Material, Appearance, Background,
            PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
            TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the
            M3G reader's (0x01002410) FUN_0102da68 */
@@ -5135,7 +5135,7 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
           iVar9 = FUN_01038644(*(undefined4 *)(param_2 + 0x38),0,0x7fffffff);
           /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
              Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue),
-             Image2D's and Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight,
+             Image2D's and Class24's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height,
              Texture2D's swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
           iVar12 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
           bVar13 = iVar9 == iVar12;
@@ -5183,18 +5183,18 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
       uStack_a8 = *(uint *)(param_2 + 0x30);
       uStack_ac = *(undefined4 *)(param_2 + 0x34);
       uStack_b0 = *(undefined4 *)(param_2 + 0x38);
-      /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
-         Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
-         0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-         swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-         VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's
-         (0x01002410) FUN_0102da68 */
+      /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+         classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+         Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+         swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
+         VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+         FUN_0102da68 */
       /* Ghidra had dropped it */
       uStack_b4 = swv_fflt((*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7));
       /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
          Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
-         and Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+         and Class24's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
          swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
       /* Ghidra had dropped it */
       uStack_b8 = swv_fflt((*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7));
@@ -5322,25 +5322,25 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
         /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
            Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
            0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width,
-           ProceduralImage's swvImage2D_GetWidth, the getType of Material, Appearance, Background,
+           ProceduralImage's swvProceduralImage_Width, the getType of Material, Appearance, Background,
            PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
            TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the
            M3G reader's (0x01002410) FUN_0102da68 */
         iVar9 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
       }
-      /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
-         Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
-         0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-         swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-         VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's
-         (0x01002410) FUN_0102da68 */
+      /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+         classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+         Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+         swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
+         VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+         FUN_0102da68 */
       while (iVar9 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7),
             iVar9 * 0x10000 <= iStack_c4) {
         /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
            Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
            0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width,
-           ProceduralImage's swvImage2D_GetWidth, the getType of Material, Appearance, Background,
+           ProceduralImage's swvProceduralImage_Width, the getType of Material, Appearance, Background,
            PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
            TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the
            M3G reader's (0x01002410) FUN_0102da68 */
@@ -5350,19 +5350,19 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
       for (; iStack_c8 < 0; iStack_c8 = iStack_c8 + iVar9 * 0x10000) {
         /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
            Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
-           and Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+           and Class24's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
            swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
         iVar9 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
       }
       /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
          Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
-         and Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+         and Class24's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
          swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
       while (iVar9 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7),
             iVar9 * 0x10000 <= iStack_c8) {
         /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
            Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
-           and Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+           and Class24's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
            swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
         iVar9 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
         iStack_c8 = iStack_c8 + iVar9 * -0x10000;
@@ -5423,13 +5423,13 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
           *(undefined4 *)(param_1 + 0x9bc) = *(undefined4 *)(iStack_cc + 0x4c);
           /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
              Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue),
-             Image2D's and Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight,
+             Image2D's and Class24's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height,
              Texture2D's swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
           uVar2 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
           /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
              Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
              0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width,
-             ProceduralImage's swvImage2D_GetWidth, the getType of Material, Appearance, Background,
+             ProceduralImage's swvProceduralImage_Width, the getType of Material, Appearance, Background,
              PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
              TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the
              M3G reader's (0x01002410) FUN_0102da68 */
@@ -13691,19 +13691,20 @@ int32 swvImage2D_StorageFormat(const uint8 *image)
 /* ==== 0x0100F714  (file offset 0x0F714)  swvImage2D_Height =========================================== */
 /* GUESS: name. A native Image2D's height (+0x38; its width is swvImage2D_Width, +0x34). Evidence:
    0x0100f714 - 0x0100f718 (`ldr r0, [r0, #0x38]` / `bx lr`); its callers take width * height
-   (FUN_0100800c) or check both against 1 << +0x54 / +0x58 (FUN_01018460). swvImage2D_GetHeight calls it
-   after bringing the image up to date. */
+   (FUN_0100800c) or check both against 1 << +0x54 / +0x58 (FUN_01018460). swvProceduralImage_Height calls
+   it after bringing the image up to date. */
 int32 swvImage2D_Height(const uint8 *image)
 
 {
   return *(const int32 *)(image + 0x38);
 }
 
-/* ==== 0x0100F71C  (file offset 0x0F71C)  swvImage2D_GetHeight ======================================== */
-/* GUESS: name (GUESS: the Image2D's vtable +0x28, getHeight; nothing calls it directly). FUN_01018460
-   on the image first (Ghidra had dropped the argument: r0 is the image, kept in r4), then the height
+/* ==== 0x0100F71C  (file offset 0x0F71C)  swvProceduralImage_Height =================================== */
+/* GUESS: name. The ProceduralImage's engine vtable +0x28 (its first table 0x0100206C; Image2D's and
+   Class24's is swvImage2D_Height; nothing calls it directly): FUN_01018460 (GUESS: the image made up to
+   date) on the image first (Ghidra had dropped the argument: r0 is the image, kept in r4), then the height
    (swvImage2D_Height, a tail jump in the binary: 0x0100f730). Evidence: 0x0100f71c - 0x0100f730. */
-int32 swvImage2D_GetHeight(uint8 *image)
+int32 swvProceduralImage_Height(uint8 *image)
 
 {
   FUN_01018460((int)image);
@@ -14272,14 +14273,13 @@ uint32 swv_ColourToRGB565(const int32 *colour)
 }
 
 /* ==== 0x01010084  (file offset 0x10084)  swvImage2D_Pixels =========================================== */
-/* GUESS: name. An Image2D's pixels (RGB565): its own method at engine vtable +0x30 called with the
-   image, its result returned (in the binary a tail jump: `ldr r1, [r0]` / `ldr r2, [r1, #0x30]` /
-   `add r1, r2, r1` / `bx r1`, 0x01010084 - 0x01010090; Ghidra had dropped the receiver and the result).
-   The static engine vtables put Image2D's and Class24's swvImage2D_Indices and ProceduralImage's
-   swvImage2D_GetIndices at +0x30 (the index plane, a byte a pixel: the name Pixels is a GUESS from the
-   callers). Used by
-   FUN_0102035c (GUESS: bindTarget; the target's pixels, +0x20) and swvImage2D_GetPixels (BREW slot 25);
-   the Background clear FUN_01005104 makes the same call itself. */
+/* GUESS: name. An Image2D's pixels (RGB565): its own method at engine vtable +0x30 called with the image,
+   its result returned (in the binary a tail jump: `ldr r1, [r0]` / `ldr r2, [r1, #0x30]` / `add r1, r2,
+   r1` / `bx r1`, 0x01010084 - 0x01010090; Ghidra had dropped the receiver and the result). The static
+   engine vtables put Image2D's and Class24's swvImage2D_Indices and ProceduralImage's
+   swvProceduralImage_Indices at +0x30 (the index plane, a byte a pixel: the name Pixels is a GUESS from
+   the callers). Used by FUN_0102035c (GUESS: bindTarget; the target's pixels, +0x20) and
+   swvImage2D_GetPixels (BREW slot 25); the Background clear FUN_01005104 makes the same call itself. */
 void *swvImage2D_Pixels(uint8 *image)
 
 {
@@ -15405,18 +15405,19 @@ void FUN_0101191c(int param_1,int param_2,undefined4 *param_3)
 /* ==== 0x01011960  (file offset 0x11960)  swvImage2D_Width ============================================ */
 /* GUESS: name. A native Image2D's width (+0x34, also its row pitch in pixels; the height is
    swvImage2D_Height, +0x38). Evidence: 0x01011960 - 0x01011964 (`ldr r0, [r0, #0x34]` / `bx lr`).
-   swvImage2D_GetWidth calls it after bringing the image up to date. */
+   swvProceduralImage_Width calls it after bringing the image up to date. */
 int32 swvImage2D_Width(const uint8 *image)
 
 {
   return *(const int32 *)(image + 0x34);
 }
 
-/* ==== 0x01011968  (file offset 0x11968)  swvImage2D_GetWidth ========================================= */
-/* GUESS: name (GUESS: the Image2D's vtable +0x24, getWidth). FUN_01018460 on the image first (Ghidra
-   had dropped the argument), then the width (swvImage2D_Width, a tail jump in the binary: 0x0101197c).
-   Evidence: 0x01011968 - 0x0101197c. */
-int32 swvImage2D_GetWidth(uint8 *image)
+/* ==== 0x01011968  (file offset 0x11968)  swvProceduralImage_Width ==================================== */
+/* GUESS: name. The ProceduralImage's engine vtable +0x24 (its first table 0x0100206C; Image2D's and
+   Class24's is swvImage2D_Width): FUN_01018460 (GUESS: the image made up to date) on the image first
+   (Ghidra had dropped the argument), then the width (swvImage2D_Width, a tail jump in the binary:
+   0x0101197c). Evidence: 0x01011968 - 0x0101197c. */
+int32 swvProceduralImage_Width(uint8 *image)
 
 {
   FUN_01018460((int)image);
@@ -15710,10 +15711,10 @@ uint8 *swvImage2D_AlphaPlane(const uint8 *image)
 
 /* ==== 0x01011BCC  (file offset 0x11BCC)  swvImage2D_Indices ========================================== */
 /* GUESS: name. A palettised Image2D's pixels, a byte each (the palette index): its data (+0x20) + the
-   index plane's offset (+0x30), or NULL when the offset is -1. Evidence: 0x01011bcc - 0x01011be0
-   (`ldr r1, [r0, #0x30]`, `cmn r1, #1`, `ldrne` / `addne`, `moveq r0, #0`); its function was created by
-   ghidra_scripts/SwvImage2DIndices.java (auto-analysis had folded it into swvImage2D_GetIndices, which
-   tail-jumps here). FUN_01007e30 copies the indices there. */
+   index plane's offset (+0x30), or NULL when the offset is -1. Evidence: 0x01011bcc - 0x01011be0 (`ldr r1,
+   [r0, #0x30]`, `cmn r1, #1`, `ldrne` / `addne`, `moveq r0, #0`); its function was created by
+   ghidra_scripts/SwvImage2DIndices.java (auto-analysis had folded it into swvProceduralImage_Indices,
+   which tail-jumps here). FUN_01007e30 copies the indices there. */
 uint8 *swvImage2D_Indices(const uint8 *image)
 
 {
@@ -15727,11 +15728,12 @@ uint8 *swvImage2D_Indices(const uint8 *image)
   return indices;
 }
 
-/* ==== 0x01011BE4  (file offset 0x11BE4)  swvImage2D_GetIndices ======================================= */
-/* GUESS: name (GUESS: a slot of the Image2D's vtable; nothing calls it directly). FUN_01018460 on the
-   image first (Ghidra had dropped the argument: r0 is the image, kept in r4), then swvImage2D_Indices
-   (a tail jump in the binary: 0x01011bf8). Evidence: 0x01011be4 - 0x01011bf8. */
-uint8 *swvImage2D_GetIndices(uint8 *image)
+/* ==== 0x01011BE4  (file offset 0x11BE4)  swvProceduralImage_Indices ================================== */
+/* GUESS: name. The ProceduralImage's engine vtable +0x30 (its first table 0x0100206C; Image2D's and
+   Class24's is swvImage2D_Indices; nothing calls it directly): FUN_01018460 (GUESS: the image made up to
+   date) on the image first (Ghidra had dropped the argument: r0 is the image, kept in r4), then
+   swvImage2D_Indices (a tail jump in the binary: 0x01011bf8). Evidence: 0x01011be4 - 0x01011bf8. */
+uint8 *swvProceduralImage_Indices(uint8 *image)
 
 {
   FUN_01018460((int)image);
@@ -19176,13 +19178,13 @@ int32 swvM3GReader_Feed(uint8 *reader,int32 array,const uint8 *data,int32 offset
       *(uint32 *)(reader + 0x38) |= (uint32)*p << 0x18;
       if (*(uint32 *)(reader + 0x3c) != *(uint32 *)(reader + 0x38))
         status = -9;
-      /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
-         Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
-         0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-         swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-         VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's
-         (0x01002410) FUN_0102da68 */
+      /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+         classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+         Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+         swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
+         VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+         FUN_0102da68 */
       else if ((*(code *)(*(int32 *)(*(int32 *)reader + 0x24) + *(int32 *)reader))(reader) != 0)
         done = 1;
       next = 2;
@@ -19520,7 +19522,7 @@ void FUN_01015ce8(undefined4 param_1,int param_2,int *param_3)
     iStack_2c = param_2;
     local_28 = param_3;
     /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables: Image2D's
-       and Class24's swvImage2D_Indices, ProceduralImage's swvImage2D_GetIndices, the getType of Mesh,
+       and Class24's swvImage2D_Indices, ProceduralImage's swvProceduralImage_Indices, the getType of Mesh,
        SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
     iVar2 = (*(code *)(*(int *)(*param_3 + 0x30) + *param_3))();
     piVar3 = local_28;
@@ -20014,20 +20016,20 @@ LAB_01016740:
             /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables:
                the Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera,
                Sprite3D) 0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width,
-               ProceduralImage's swvImage2D_GetWidth, the getType of Material, Appearance, Background,
+               ProceduralImage's swvProceduralImage_Width, the getType of Material, Appearance, Background,
                PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode,
                KeyframeSequence, TriangleStripArray, AnimationController, Fog; the renderer's
                (0x01002398) FUN_0101a380, the M3G reader's (0x01002410) FUN_0102da68 */
             iVar7 = (*(code *)(*(int *)(*piVar10 + 0x24) + *piVar10))(piVar10);
             /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables:
                the Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue),
-               Image2D's and Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight,
+               Image2D's and Class24's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height,
                Texture2D's swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
             iVar8 = (*(code *)(*(int *)(*piVar10 + 0x28) + *piVar10))(piVar10);
             uVar5 = (iVar8 * iVar4 >> 0x10) * iVar7 + (iVar7 * iVar3 >> 0x10);
             if ((piVar10[0xb] != -1) && (piVar10[8] + piVar10[0xb] != 0)) {
               /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables:
-                 Image2D's and Class24's swvImage2D_Indices, ProceduralImage's swvImage2D_GetIndices,
+                 Image2D's and Class24's swvImage2D_Indices, ProceduralImage's swvProceduralImage_Indices,
                  the getType of Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398)
                  FUN_0101a89c */
               iVar7 = (*(code *)(*(int *)(*piVar10 + 0x30) + *piVar10))(piVar10);
@@ -20486,7 +20488,7 @@ void FUN_01017254(int *param_1,undefined4 param_2)
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
      classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
      Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
      FUN_0102da68 */
@@ -20726,7 +20728,7 @@ void FUN_01017840(int *param_1,undefined4 param_2)
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
      classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
      Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
      FUN_0102da68 */
@@ -21358,7 +21360,8 @@ void FUN_010183b0(int param_1)
 
 /* ==== 0x01018460  (file offset 0x18460)  FUN_01018460 ================================================ */
 /* GUESS (not yet rewritten): brings an Image2D (param_1) up to date before its size is read
-   (swvImage2D_GetWidth / GetHeight call it first; GUESS: its texture copy, made a power of two in
+   (swvProceduralImage_Width / _Height / _Indices, the ProceduralImage's engine vtable +0x24 / +0x28 /
+   +0x30, call it first; GUESS: its texture copy, made a power of two in
    each size, +0x54 / +0x58 the log2 of the width and height, FUN_01023174 when they differ, and its
    levels). On the way it uses swv_ColourScale three times: two colours scaled by the same factor
    and each added to a colour (swv_ColourAdd), the second blended with the first (FUN_010272c0),
@@ -22933,7 +22936,7 @@ void FUN_0101a2c0(int param_1,int param_2,undefined4 param_3)
     /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
        classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
        Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-       swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+       swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
        VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
        AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
        FUN_0102da68 */
@@ -24033,7 +24036,7 @@ int FUN_0101bb58(int *param_1)
       }
       else if (iVar7 == 0x12) {
         /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables:
-           Image2D's and Class24's swvImage2D_Indices, ProceduralImage's swvImage2D_GetIndices, the
+           Image2D's and Class24's swvImage2D_Indices, ProceduralImage's swvProceduralImage_Indices, the
            getType of Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
         (*(code *)(*(int *)(*param_1 + 0x30) + *param_1))(param_1,piVar8);
       }
@@ -24941,7 +24944,7 @@ void FUN_0101d17c(int param_1,int param_2)
     iVar2 = **(int **)(param_1 + 0xa8);
     /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
        classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
-       Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+       Class24's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
        swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
     (*(code *)(*(int *)(iVar2 + 0x28) + iVar2))(*(int **)(param_1 + 0xa8),param_2);
     swv_TryPop();
@@ -25094,7 +25097,7 @@ int FUN_0101d21c(int *param_1,int param_2)
         }
         else if (iVar5 == 0x12) {
           /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables:
-             Image2D's and Class24's swvImage2D_Indices, ProceduralImage's swvImage2D_GetIndices, the
+             Image2D's and Class24's swvImage2D_Indices, ProceduralImage's swvProceduralImage_Indices, the
              getType of Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
           (*(code *)(*(int *)(*param_1 + 0x30) + *param_1))(param_1,piVar9);
         }
@@ -25437,7 +25440,7 @@ void FUN_0101d974(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
      classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
      Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
      FUN_0102da68 */
@@ -28084,14 +28087,14 @@ undefined8 FUN_0102035c(int param_1,int *param_2)
     /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
        classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
        Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-       swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+       swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
        VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
        AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
        FUN_0102da68 */
     uVar2 = (*(code *)(*(int *)(*param_2 + 0x24) + *param_2))(param_2);
     /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
        classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
-       Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+       Class24's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
        swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
     uVar3 = (*(code *)(*(int *)(*param_2 + 0x28) + *param_2))(param_2);
     local_24 = (int *)0x0;
@@ -28755,7 +28758,7 @@ void FUN_01020d0c(int *param_1,int param_2)
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
      classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
      Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
      FUN_0102da68 */
@@ -29281,21 +29284,21 @@ void FUN_01021a78(int param_1,undefined4 param_2,int param_3)
 }
 
 /* ==== 0x01021ABC  (file offset 0x21ABC)  swvTexture2D_SetImage ======================================= */
-/* JSR-184 1.1, Texture2D.setImage(image), on the native texture: the image swapped in at +0x2c with
-   the counts of references kept (FUN_01004848, on the objects' +4 parts); then error -1301
-   (IllegalArgumentException; a tail jump to swv_Throw, which does not return) unless its width and
-   its height (the image's vtable +0x24 / +0x28, each asked twice) are powers of two (swv_IsPowerOfTwo)
-   up to 1024 (the implementation's maximum; GUESS: getProperties' maxTextureDimension,
-   swvGraphics3D_Property 7 - 9). A NULL image (-1302, NullPointerException) is refused by its callers,
-   the Texture2D slots FUN_0103b57c (33) and FUN_0103b3ec (31, through thunk_swvTexture2D_SetImage),
-   before they call it. GUESS, a latent engine bug: the image is stored before it is checked, so a
-   texture keeps an image it refused. thunk_swvTexture2D_SetImage (0x01008064) is a jump here; Ghidra
-   repeated the code there. The image's +0x24 / +0x28 are its width and height (the static engine
-   vtables: Image2D's and Class24's swvImage2D_Width / swvImage2D_Height, ProceduralImage's
-   swvImage2D_GetWidth / swvImage2D_GetHeight). Evidence: 0x01021abc - 0x01021b64 (`addne r1, r1, #4` /
-   `addne r0, r0, #4` / `bl 0x01004848` / `subne r0, r0, #4` / `str r0, [r4, #0x2c]`; each `blx r1` with
-   r0 the image, its result to `bl 0x01013af8` or `cmp r0, #0x400`; `ldmiale sp!, {r4, pc}`, else `b
-   0x0102f7e0`; Ghidra had dropped the receivers and followed the tail jump into swv_Throw's code). */
+/* JSR-184 1.1, Texture2D.setImage(image), on the native texture: the image swapped in at +0x2c with the
+   counts of references kept (FUN_01004848, on the objects' +4 parts); then error -1301
+   (IllegalArgumentException; a tail jump to swv_Throw, which does not return) unless its width and its
+   height (the image's vtable +0x24 / +0x28, each asked twice) are powers of two (swv_IsPowerOfTwo) up to
+   1024 (the implementation's maximum; GUESS: getProperties' maxTextureDimension, swvGraphics3D_Property 7
+   - 9). A NULL image (-1302, NullPointerException) is refused by its callers, the Texture2D slots
+   FUN_0103b57c (33) and FUN_0103b3ec (31, through thunk_swvTexture2D_SetImage), before they call it.
+   GUESS, a latent engine bug: the image is stored before it is checked, so a texture keeps an image it
+   refused. thunk_swvTexture2D_SetImage (0x01008064) is a jump here; Ghidra repeated the code there. The
+   image's +0x24 / +0x28 are its width and height (the static engine vtables: Image2D's and Class24's
+   swvImage2D_Width / swvImage2D_Height, ProceduralImage's swvProceduralImage_Width /
+   swvProceduralImage_Height). Evidence: 0x01021abc - 0x01021b64 (`addne r1, r1, #4` / `addne r0, r0, #4` /
+   `bl 0x01004848` / `subne r0, r0, #4` / `str r0, [r4, #0x2c]`; each `blx r1` with r0 the image, its
+   result to `bl 0x01013af8` or `cmp r0, #0x400`; `ldmiale sp!, {r4, pc}`, else `b 0x0102f7e0`; Ghidra had
+   dropped the receivers and followed the tail jump into swv_Throw's code). */
 void swvTexture2D_SetImage(uint8 *texture,uint8 *image)
 
 {
@@ -29756,7 +29759,7 @@ void FUN_01022140(int *param_1,undefined4 param_2)
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
      classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
      Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
      FUN_0102da68 */
@@ -29845,7 +29848,7 @@ void FUN_01022234(int *param_1,int param_2)
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
      classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
      Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
      FUN_0102da68 */
@@ -30459,7 +30462,7 @@ void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4)
                   /* engine virtual call, slot +0x24: by the object's class, from the static engine
                      vtables: the Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light,
                      Camera, Sprite3D) 0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's
-                     swvImage2D_Width, ProceduralImage's swvImage2D_GetWidth, the getType of Material,
+                     swvImage2D_Width, ProceduralImage's swvProceduralImage_Width, the getType of Material,
                      Appearance, Background, PolygonMode, VertexArray, VertexBuffer, AnimationTrack,
                      CompositingMode, KeyframeSequence, TriangleStripArray, AnimationController, Fog;
                      the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
@@ -30487,7 +30490,7 @@ void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4)
                 /* engine virtual call, slot +0x24: by the object's class, from the static engine
                    vtables: the Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light,
                    Camera, Sprite3D) 0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's
-                   swvImage2D_Width, ProceduralImage's swvImage2D_GetWidth, the getType of Material,
+                   swvImage2D_Width, ProceduralImage's swvProceduralImage_Width, the getType of Material,
                    Appearance, Background, PolygonMode, VertexArray, VertexBuffer, AnimationTrack,
                    CompositingMode, KeyframeSequence, TriangleStripArray, AnimationController, Fog; the
                    renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410) FUN_0102da68 */
@@ -30705,7 +30708,7 @@ void FUN_01022bb8(int *param_1,int param_2)
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
      classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
      Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
      FUN_0102da68 */
@@ -30751,7 +30754,7 @@ void FUN_01022bfc(int *param_1,undefined4 param_2)
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
      classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
      Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
      FUN_0102da68 */
@@ -31211,14 +31214,14 @@ void FUN_0102329c(int param_1,int *param_2)
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
      classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
      Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
      FUN_0102da68 */
   iVar1 = (*(code *)(*(int *)(*param_2 + 0x24) + *param_2))(param_2);
   /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
      classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
-     Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+     Class24's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
      swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
   iVar2 = (*(code *)(*(int *)(*param_2 + 0x28) + *param_2))(param_2);
   *(int *)(param_1 + 0x174) = iVar1;
@@ -31243,14 +31246,14 @@ void FUN_0102329c(int param_1,int *param_2)
   if ((param_2[0xb] == -1) || (param_2[8] + param_2[0xb] == 0)) {
     *(undefined4 *)(param_1 + 0x188) = 0;
     /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables: Image2D's
-       and Class24's swvImage2D_Indices, ProceduralImage's swvImage2D_GetIndices, the getType of Mesh,
+       and Class24's swvImage2D_Indices, ProceduralImage's swvProceduralImage_Indices, the getType of Mesh,
        SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
     uVar3 = (*(code *)(*(int *)(*param_2 + 0x30) + *param_2))(param_2);
     *(undefined4 *)(param_1 + 0x180) = uVar3;
   }
   else {
     /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables: Image2D's
-       and Class24's swvImage2D_Indices, ProceduralImage's swvImage2D_GetIndices, the getType of Mesh,
+       and Class24's swvImage2D_Indices, ProceduralImage's swvProceduralImage_Indices, the getType of Mesh,
        SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
     uVar3 = (*(code *)(*(int *)(*param_2 + 0x30) + *param_2))(param_2);
     *(undefined4 *)(param_1 + 0x188) = uVar3;
@@ -31437,17 +31440,17 @@ void FUN_010236c4(int param_1,int param_2,int param_3,int param_4)
       piVar7 = *(int **)(param_3 + 0x2c);
     }
     if (piVar7 != (int *)0x0) {
-      /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
-         Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
-         0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-         swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-         VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's
-         (0x01002410) FUN_0102da68 */
+      /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+         classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+         Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+         swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
+         VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+         FUN_0102da68 */
       iVar2 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
       /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
          Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
-         and Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+         and Class24's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
          swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
       iVar3 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
       *(int *)(iVar1 + 0x174) = iVar2;
@@ -31472,14 +31475,14 @@ void FUN_010236c4(int param_1,int param_2,int param_3,int param_4)
       if ((piVar7[0xb] == -1) || (piVar7[8] + piVar7[0xb] == 0)) {
         *(undefined4 *)(iVar1 + 0x188) = 0;
         /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables:
-           Image2D's and Class24's swvImage2D_Indices, ProceduralImage's swvImage2D_GetIndices, the
+           Image2D's and Class24's swvImage2D_Indices, ProceduralImage's swvProceduralImage_Indices, the
            getType of Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
         uVar4 = (*(code *)(*(int *)(*piVar7 + 0x30) + *piVar7))(piVar7);
         *(undefined4 *)(iVar1 + 0x180) = uVar4;
       }
       else {
         /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables:
-           Image2D's and Class24's swvImage2D_Indices, ProceduralImage's swvImage2D_GetIndices, the
+           Image2D's and Class24's swvImage2D_Indices, ProceduralImage's swvProceduralImage_Indices, the
            getType of Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
         uVar4 = (*(code *)(*(int *)(*piVar7 + 0x30) + *piVar7))(piVar7);
         *(undefined4 *)(iVar1 + 0x188) = uVar4;
@@ -31596,7 +31599,7 @@ void FUN_01023944(int *param_1,int param_2)
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
      classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
      Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
      FUN_0102da68 */
@@ -31623,7 +31626,7 @@ void FUN_010239a4(int *param_1,undefined4 param_2)
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
      classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
      Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
      FUN_0102da68 */
@@ -32368,7 +32371,7 @@ void FUN_0102412c(int param_1,int *param_2)
     /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
        classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
        Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-       swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+       swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
        VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
        AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
        FUN_0102da68 */
@@ -32376,7 +32379,7 @@ void FUN_0102412c(int param_1,int *param_2)
     *(undefined4 *)(param_1 + 0x34) = uVar3;
     /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
        classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
-       Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+       Class24's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
        swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
     /* Ghidra had dropped it */
     uVar3 = swv_fflt((*(code *)(*(int *)(**(int **)(param_1 + 0x20) + 0x28) +
@@ -32409,14 +32412,14 @@ void FUN_010241f4(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
      classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
      Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
      FUN_0102da68 */
   iVar1 = (*(code *)(*(int *)(*piVar2 + 0x24) + *piVar2))();
   /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
      classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
-     Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+     Class24's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
      swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
   iVar3 = (*(code *)(*(int *)(**(int **)(param_1 + 0x98) + 0x28) + **(int **)(param_1 + 0x98)))();
   if (0x400 < iVar1) {
@@ -33782,7 +33785,7 @@ void FUN_01025c8c(int *param_1,uint *param_2)
     /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
        classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
        Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-       swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+       swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
        VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
        AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
        FUN_0102da68 */
@@ -44494,74 +44497,71 @@ int32 swv_Create_Image2D(void **ppObj)
   return result;
 }
 
-/* ==== 0x01030AAC  (file offset 0x30AAC)  FUN_01030aac ================================================ */
-void FUN_01030aac(int param_1,undefined4 *param_2)
+/* ==== 0x01030AAC  (file offset 0x30AAC)  swvImage2D_GetAlphaPlane ==================================== */
+/* GUESS: name. ISwerveObject slot 27 (+0x6c) of Image2D (swv_InitVtbl_Image2D's pVtbl[0x1b]); a Swerve
+   extension, as swvImage2D_GetPixels: *pAlpha = swvImage2D_AlphaPlane of the native image (po->pNative,
+   +4, less 4), its alpha plane or NULL. Evidence: 0x01030aac - 0x01030ac8 (`ldr r0, [r0, #4]` / `subne
+   r0, r0, #4`, `bl 0x01011bb4`, `str r0, [r4]`). */
+void swvImage2D_GetAlphaPlane(ISwerveObject *po,uint8 **pAlpha)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  uVar2 = (int)swvImage2D_AlphaPlane((uint8 *)iVar1);
-  *param_2 = uVar2;
-  return;
+  uint8 *image = (uint8 *)po->pNative;
+
+  if (image != NULL)
+    image -= 4;
+  *pAlpha = swvImage2D_AlphaPlane(image);
 }
 
-/* ==== 0x01030ACC  (file offset 0x30ACC)  FUN_01030acc ================================================ */
-void FUN_01030acc(int param_1,undefined4 *param_2)
+/* ==== 0x01030ACC  (file offset 0x30ACC)  swvImage2D_GetFormat ======================================== */
+/* JSR-184 1.1, Image2D.getFormat: ISwerveObject slot 22 (+0x58) of Image2D (swv_InitVtbl_Image2D's
+   pVtbl[0x16]): *pFormat = the native image (po->pNative, +4, less 4)'s format (+0x40,
+   SwerveImageFormat: ALPHA 0x60 .. RGBA 0x64, as the spec's constants). Evidence: 0x01030acc -
+   0x01030ae0 (`ldr r0, [r0, #4]` / `subne r0, r0, #4`, `ldr r0, [r0, #0x40]` / `str r0, [r1]`). */
+void swvImage2D_GetFormat(ISwerveObject *po,int32 *pFormat)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x40);
-  return;
+  const uint8 *image = (const uint8 *)po->pNative;
+
+  if (image != NULL)
+    image -= 4;
+  *pFormat = *(const int32 *)(image + 0x40);
 }
 
-/* ==== 0x01030AE4  (file offset 0x30AE4)  FUN_01030ae4 ================================================ */
-void FUN_01030ae4(int param_1,undefined4 *param_2)
+/* ==== 0x01030AE4  (file offset 0x30AE4)  swvImage2D_GetHeight ======================================== */
+/* JSR-184 1.1, Image2D.getHeight: ISwerveObject slot 24 (+0x60) of Image2D (swv_InitVtbl_Image2D's
+   pVtbl[0x18]): *pHeight = the native image (po->pNative, +4, less 4)'s engine vtable +0x28, its height
+   (swvImage2D_Height for an Image2D, swvProceduralImage_Height for a ProceduralImage, which makes its
+   pixels first). Evidence: 0x01030ae4 - 0x01030b0c (`ldr r0, [r0, #4]` / `subne r0, r0, #4`, `ldr r1,
+   [r0]` / `ldr r2, [r1, #0x28]` / `add r1, r2, r1` / `blx r1`, `str r0, [r4]`). */
+void swvImage2D_GetHeight(ISwerveObject *po,int32 *pHeight)
 
 {
-  int *piVar1;
-  undefined4 uVar2;
-  
-  piVar1 = *(int **)(param_1 + 4);
-  if (piVar1 != (int *)0x0) {
-    piVar1 = piVar1 + -1;
-  }
-  /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
-     classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
-     Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
-     swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
-  uVar2 = (*(code *)(*(int *)(*piVar1 + 0x28) + *piVar1))();
-  *param_2 = uVar2;
-  return;
+  uint8 *image = (uint8 *)po->pNative;
+  int32 vtable;
+
+  if (image != NULL)
+    image -= 4;
+  vtable = *(int32 *)image;
+  /* engine virtual call, slot +0x28: the height, swvImage2D_Height or swvProceduralImage_Height */
+  *pHeight = (*(code *)(*(int32 *)(vtable + 0x28) + vtable))(image);
 }
 
-/* ==== 0x01030B10  (file offset 0x30B10)  FUN_01030b10 ================================================ */
-void FUN_01030b10(int param_1,int *param_2)
+/* ==== 0x01030B10  (file offset 0x30B10)  swvImage2D_GetPalette ======================================= */
+/* GUESS: name. ISwerveObject slot 26 (+0x68) of Image2D (swv_InitVtbl_Image2D's pVtbl[0x1a]); a Swerve
+   extension, as swvImage2D_GetPixels: *pPalette = the native image (po->pNative, +4, less 4)'s palette,
+   its data (+0x20) + the palette's offset (+0x2c), or NULL when the offset is -1 (swvImage2D_Palette's
+   work, inline). Evidence: 0x01030b10 - 0x01030b34 (`ldr r2, [r0, #0x2c]` / `cmn r2, #1`, `ldrne r0,
+   [r0, #0x20]` / `addne r0, r0, r2`, `moveq r0, #0`, `str r0, [r1]`). */
+void swvImage2D_GetPalette(ISwerveObject *po,uint16 **pPalette)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  if (*(int *)(iVar1 + 0x2c) == -1) {
-    iVar1 = 0;
-  }
-  else {
-    iVar1 = *(int *)(iVar1 + 0x20) + *(int *)(iVar1 + 0x2c);
-  }
-  *param_2 = iVar1;
-  return;
+  const uint8 *image = (const uint8 *)po->pNative;
+  int32 offset;
+
+  if (image != NULL)
+    image -= 4;
+  offset = *(const int32 *)(image + 0x2c);
+  *pPalette = offset != -1 ? (uint16 *)(*(uint8 *const *)(image + 0x20) + offset) : NULL;
 }
 
 /* ==== 0x01030B38  (file offset 0x30B38)  swvImage2D_GetPixels ======================================== */
@@ -44579,27 +44579,23 @@ void swvImage2D_GetPixels(ISwerveObject *po,void **pPixels)
   *pPixels = swvImage2D_Pixels(image);
 }
 
-/* ==== 0x01030B58  (file offset 0x30B58)  FUN_01030b58 ================================================ */
-void FUN_01030b58(int param_1,undefined4 *param_2)
+/* ==== 0x01030B58  (file offset 0x30B58)  swvImage2D_GetWidth ========================================= */
+/* JSR-184 1.1, Image2D.getWidth: ISwerveObject slot 23 (+0x5c) of Image2D (swv_InitVtbl_Image2D's
+   pVtbl[0x17]): *pWidth = the native image (po->pNative, +4, less 4)'s engine vtable +0x24, its width
+   (swvImage2D_Width for an Image2D, swvProceduralImage_Width for a ProceduralImage, which makes its
+   pixels first). Evidence: 0x01030b58 - 0x01030b80 (`ldr r0, [r0, #4]` / `subne r0, r0, #4`, `ldr r1,
+   [r0]` / `ldr r2, [r1, #0x24]` / `add r1, r2, r1` / `blx r1`, `str r0, [r4]`). */
+void swvImage2D_GetWidth(ISwerveObject *po,int32 *pWidth)
 
 {
-  int *piVar1;
-  undefined4 uVar2;
-  
-  piVar1 = *(int **)(param_1 + 4);
-  if (piVar1 != (int *)0x0) {
-    piVar1 = piVar1 + -1;
-  }
-  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     FUN_0102da68 */
-  uVar2 = (*(code *)(*(int *)(*piVar1 + 0x24) + *piVar1))();
-  *param_2 = uVar2;
-  return;
+  uint8 *image = (uint8 *)po->pNative;
+  int32 vtable;
+
+  if (image != NULL)
+    image -= 4;
+  vtable = *(int32 *)image;
+  /* engine virtual call, slot +0x24: the width, swvImage2D_Width or swvProceduralImage_Width */
+  *pWidth = (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(image);
 }
 
 /* ==== 0x01030B84  (file offset 0x30B84)  swv_InitVtbl_Image2D ======================================== */
@@ -44609,18 +44605,20 @@ void swv_InitVtbl_Image2D(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the Image2D BREW vtable
                        (0x78 bytes = 30 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 10 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
+                       swvObj_QueryInterface's table. Slots 22 - 27: swvImage2D_GetFormat,
+                       swvImage2D_GetWidth, swvImage2D_GetHeight, swvImage2D_GetPixels,
+                       swvImage2D_GetPalette, swvImage2D_GetAlphaPlane. */
   swv_InitVtbl_Object3D();
   pVtbl[0x12] = (void *)(ADDRESS_OF_swvImage2D_InitFromPixels_OFFSET + 0x1030b9c);
   pVtbl[0x13] = (void *)(ADDRESS_OF_swvImage2D_InitFromPalette_OFFSET + 0x1030ba8);
   pVtbl[0x14] = (void *)(ADDRESS_OF_FUNCTION_01030d14_OFFSET + 0x1030bb4);
   pVtbl[0x15] = (void *)(ADDRESS_OF_FUNCTION_01030e98_OFFSET + 0x1030bc0);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_FUNCTION_01030acc_OFFSET + 0x1030bcc);
-  pVtbl[0x17] = (void *)(ADDRESS_OF_FUNCTION_01030b58_OFFSET + 0x1030bd8);
-  pVtbl[0x18] = (void *)(ADDRESS_OF_FUNCTION_01030ae4_OFFSET + 0x1030be4);
+  pVtbl[0x16] = (void *)(ADDRESS_OF_swvImage2D_GetFormat_OFFSET + 0x1030bcc);
+  pVtbl[0x17] = (void *)(ADDRESS_OF_swvImage2D_GetWidth_OFFSET + 0x1030bd8);
+  pVtbl[0x18] = (void *)(ADDRESS_OF_swvImage2D_GetHeight_OFFSET + 0x1030be4);
   pVtbl[0x19] = (void *)(ADDRESS_OF_swvImage2D_GetPixels_OFFSET + 0x1030bf0);
-  pVtbl[0x1a] = (void *)(ADDRESS_OF_FUNCTION_01030b10_OFFSET + 0x1030bfc);
-  pVtbl[0x1b] = (void *)(ADDRESS_OF_FUNCTION_01030aac_OFFSET + 0x1030c08);
+  pVtbl[0x1a] = (void *)(ADDRESS_OF_swvImage2D_GetPalette_OFFSET + 0x1030bfc);
+  pVtbl[0x1b] = (void *)(ADDRESS_OF_swvImage2D_GetAlphaPlane_OFFSET + 0x1030c08);
   pVtbl[0x1c] = (void *)(ADDRESS_OF_FUNCTION_01030f48_OFFSET + 0x1030c14);
   pVtbl[0x1d] = (void *)(ADDRESS_OF_swvImage2D_Set_OFFSET + 0x1030c20);
   return;
@@ -48622,7 +48620,7 @@ void FUN_01034cd8(int param_1,int param_2)
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
      classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
      Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
      FUN_0102da68 */
@@ -48669,7 +48667,7 @@ void FUN_01034cf0(int param_1,int param_2)
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
      classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
      Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
      FUN_0102da68 */
