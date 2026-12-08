@@ -244,7 +244,9 @@ typedef struct IGraphics3DVtbl {
                       for a bound target; see swv_Graphics3D_bindTarget); kh.mod passes the screen
                       IDIB's cx, cy, nPitch, pBmp and its view rect */
     /*  9 +0x24 */ int (*slot9)(IGraphics3D *po, ...);
-    /* 10 +0x28 */ int (*slot10)(IGraphics3D *po, ...);
+    /* 10 +0x28 */ void (*SetTargetPixels)(IGraphics3D *po, uint16 *pixels);
+                   /* 0x01030210 swvGraphics3D_SetTargetPixels (GUESS: a Swerve extension, no JSR-184
+                      method): the target's pixels, +0x20; r0 left junk */
     /* 11 +0x2c */ int (*slot11)(IGraphics3D *po, ...);
     /* 12 +0x30 */ int (*SetViewport)(IGraphics3D *po, int32 x, int32 y, int32 width, int32 height);
                    /* 0x01030198 swvGraphics3D_SetViewport (JSR-184 1.1, Graphics3D.setViewport):
@@ -699,7 +701,8 @@ typedef struct SwvRect {
  *                     0x42, MODULATE_X2 0x43, REPLACE 0x44
  *   +0x270 .. +0x278  the fog colour, red, green, blue, each the byte << 8 (swvRaster_SetFog)
  *   +0x27c            the colour buffer (RGB565; swvRaster_SetTarget sets it, +0x280 .. +0x288,
- *                     +0x2a0 and +0x2a8); a span's row (+0x08) is +0x27c + +0x288 * y
+ *                     +0x2a0 and +0x2a8; swvRaster_SetPixels sets it alone); a span's row (+0x08)
+ *                     is +0x27c + +0x288 * y
  *   +0x280 / +0x284   the target's width and height (swv_FillRect clips to them)
  *   +0x288            the colour buffer's row stride, in bytes
  *   +0x28c            the flags template (as +0x258; swvRaster_SetFog sets and clears 0x200)
@@ -758,7 +761,7 @@ typedef struct SwvRect {
  *   +0x00 0x0102ad0c the destructor          +0x1c FUN_01021d50
  *   +0x04 FUN_01005eb8                       +0x20 FUN_0101d01c
  *   +0x08 swvRenderer_BindGraphics3D         +0x24 FUN_0101a380 (GUESS: render a node)
- *   +0x0c 0x010266b0                         +0x28 FUN_0101d21c (GUESS: render a World)
+ *   +0x0c swvRenderer_SetTargetPixels        +0x28 FUN_0101d21c (GUESS: render a World)
  *   +0x10 swvRenderer_SetViewport            +0x2c swvRenderer_Kind (returns 2)
  *   +0x14 FUN_01005104 (the Background clear) +0x30 FUN_0101a89c
  *   +0x18 FUN_010204ec
@@ -771,7 +774,8 @@ typedef struct SwvRect {
  * them to the renderer; GUESS: the names; each rectangle an SwvRect):
  *   +0x0c             the target's rectangle: 0, 0, its width and height (swv_Graphics3D_bindTarget,
  *                     FUN_0102035c)
- *   +0x1c / +0x20     the target's row stride (bytes) and pixels (RGB565)
+ *   +0x1c / +0x20     the target's row stride (bytes) and pixels (RGB565; swvGraphics3D_SetTargetPixels
+ *                     sets +0x20 alone, and the raster gets +0x44 as it was: FUN_01020b64 makes +0x44)
  *   +0x24             the clip (FUN_01020b64)
  *   +0x34             the target cut to the clip (swv_RectIntersect); +0x44 the address of its first
  *                     pixel, 0 when it is empty

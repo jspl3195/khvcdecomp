@@ -160,7 +160,9 @@ int32 swvLight_GetType(const uint8 *object);   /* 0x010261D0, no Ghidra function
 int32 swvWorld_GetType(const uint8 *object);   /* 0x010261D8, no Ghidra function */
 int32 swvCamera_GetType(const uint8 *object);   /* 0x010261E0, no Ghidra function */
 int32 swvSprite3D_GetType(const uint8 *object);   /* 0x010261E8, no Ghidra function */
-void FUN_010266b0(int param_1,int param_2,int param_3,int param_4);   /* 0x010266B0, no Ghidra function */
+void swvGraphics3D_SetTargetPixelsValue(uint8 *graphics,uint16 *pixels);   /* 0x0102650C, no Ghidra function; GUESS: name, see swv21brew.c */
+void swvRaster_SetPixels(uint8 *raster,uint16 *pixels);   /* 0x01026540, no Ghidra function; GUESS: name, see swv21brew.c */
+void swvRenderer_SetTargetPixels(uint8 *renderer,uint8 *graphics);   /* 0x010266B0, no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01029b58(int *param_1,int param_2);   /* 0x01029B58, no Ghidra function */
 void FUN_01029b74(int *param_1,int param_2);   /* 0x01029B74, no Ghidra function */
 void FUN_01029c6c(int *param_1,int param_2);   /* 0x01029C6C, no Ghidra function */
@@ -1214,7 +1216,7 @@ undefined4 FUN_0102ffb8(int param_1,undefined4 param_2,undefined4 param_3);
 undefined4 FUN_010300a4(int param_1,int param_2,undefined4 param_3);
 undefined4 FUN_01030110(int param_1,undefined4 param_2,int param_3,int param_4);
 int32 swvGraphics3D_SetViewport(IGraphics3D *po,int32 x,int32 y,int32 width,int32 height);   /* 0x01030198 JSR-184 1.1, see swv21brew.c */
-void FUN_01030210(int param_1,int param_2);
+void swvGraphics3D_SetTargetPixels(IGraphics3D *po,uint16 *pixels);   /* 0x01030210 GUESS: name, see swv21brew.c */
 undefined4 FUN_01030220(int param_1,int param_2);
 int32 swvGroup_GetChild(ISwerveObject *po,int32 index,ISwerveObject **ppo);   /* 0x010302EC GUESS: name, see swv21brew.c */
 void swvGroup_GetChildCount(ISwerveObject *po,int32 *pCount);   /* 0x01030360 GUESS: name, see swv21brew.c */
@@ -2042,7 +2044,7 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_FUNCTION_0102fdd4_OFFSET 0x00000368   /* was DAT_0102fb34 (word at 0x0102FB34); PC-relative offset: + 0x102fa6c (the pc) = 0x0102FDD4 */
 #define ADDRESS_OF_IGraphics3D_BindTarget_OFFSET 0x000004C0   /* was DAT_0102fb38 (word at 0x0102FB38); PC-relative offset: + 0x102fa78 (the pc) = 0x0102FF38 */
 #define ADDRESS_OF_FUNCTION_0102fe4c_OFFSET 0x000003C8   /* was DAT_0102fb3c (word at 0x0102FB3C); PC-relative offset: + 0x102fa84 (the pc) = 0x0102FE4C */
-#define ADDRESS_OF_FUNCTION_01030210_OFFSET 0x00000780   /* was DAT_0102fb40 (word at 0x0102FB40); PC-relative offset: + 0x102fa90 (the pc) = 0x01030210 */
+#define ADDRESS_OF_swvGraphics3D_SetTargetPixels_OFFSET 0x00000780   /* was DAT_0102fb40 (word at 0x0102FB40); PC-relative offset: + 0x102fa90 (the pc) = 0x01030210 */
 #define ADDRESS_OF_FUNCTION_010300a4_OFFSET 0x00000608   /* was DAT_0102fb44 (word at 0x0102FB44); PC-relative offset: + 0x102fa9c (the pc) = 0x010300A4 */
 #define ADDRESS_OF_swvGraphics3D_SetViewport_OFFSET 0x000006F0   /* was DAT_0102fb48 (word at 0x0102FB48); PC-relative offset: + 0x102faa8 (the pc) = 0x01030198 */
 #define ADDRESS_OF_FUNCTION_0102ffb8_OFFSET 0x00000504   /* was DAT_0102fb4c (word at 0x0102FB4C); PC-relative offset: + 0x102fab4 (the pc) = 0x0102FFB8 */

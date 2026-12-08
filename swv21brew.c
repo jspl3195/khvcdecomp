@@ -34626,6 +34626,48 @@ void FUN_01026468(uint *param_1)
   return;
 }
 
+/* ==== 0x0102650C  (file offset 0x2650C)  swvGraphics3D_SetTargetPixelsValue ========================== */
+/* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it; it
+   follows FUN_01026468), reached only by swvGraphics3D_SetTargetPixels's tail jump; written from its
+   disassembly (0x0102650c - 0x0102653c). GUESS: name. Sets the Graphics3D graphics's target pixels
+   (+0x20, RGB565) to pixels: nothing when they are already those; else +0x20 = pixels, +0x7c = 1 (the
+   viewport to be cut again, swvGraphics3D_ClipViewport) and the renderer's (+0xa8) engine vtable +0xc,
+   swvRenderer_SetTargetPixels, called with the renderer and graphics (a tail jump, `bx r2`). Not a
+   JSR-184 1.1 method (Graphics3D changes its target only through bindTarget and releaseTarget; GUESS: a
+   Swerve extension for swapping the target's pixel buffer). The Graphics3D's +0x44 (the clipped
+   target's first pixel) is not made again here (FUN_01020b64, the clip, makes it from +0x20), so the
+   raster gets the address made from the previous pixels until the clip is set again (GUESS: an engine
+   quirk, or its callers always set the clip after). Evidence: `ldr r2, [r0, #0x20]` / `cmp r2, r1` /
+   `bxeq lr`, `str r1, [r0, #0x20]`, `mov r1, #1` / `str r1, [r0, #0x7c]`, `ldr r3, [r0, #0xa8]` / `ldr
+   r1, [r3]` / `ldr r2, [r1, #0xc]` / `add r2, r2, r1`, `mov r1, r0` / `mov r0, r3` / `bx r2`. */
+void swvGraphics3D_SetTargetPixelsValue(uint8 *graphics,uint16 *pixels)
+
+{
+  uint8 *renderer;
+  int32 vtable;
+
+  if (*(uint16 **)(graphics + 0x20) == pixels)
+    return;
+  *(uint16 **)(graphics + 0x20) = pixels;
+  *(int32 *)(graphics + 0x7c) = 1;
+  renderer = *(uint8 **)(graphics + 0xa8);
+  vtable = *(int32 *)renderer;
+  /* engine virtual call, slot +0xc: the renderer's (0x01002398) swvRenderer_SetTargetPixels */
+  (*(code *)(*(int32 *)(vtable + 0xc) + vtable))(renderer,graphics);
+}
+
+/* ==== 0x01026540  (file offset 0x26540)  swvRaster_SetPixels ========================================= */
+/* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it; it
+   follows swvGraphics3D_SetTargetPixelsValue), reached only by swvRenderer_SetTargetPixels's tail jump;
+   written from its disassembly (0x01026540 - 0x01026544). GUESS: name. Sets the raster's colour buffer
+   (+0x27c, RGB565) alone, as swvRaster_SetTarget does with the rest of the target. Evidence: `str r1,
+   [r0, #0x27c]` / `bx lr`. */
+void swvRaster_SetPixels(uint8 *raster,uint16 *pixels)
+
+{
+  *(uint16 **)(raster + 0x27c) = pixels;
+}
+
 /* ==== 0x01026548  (file offset 0x26548)  swvGraphics3D_ClipViewport ================================== */
 /* GUESS: name. Clips the Graphics3D's viewport (+0x48) to the clipped target (+0x34): +0x7c = 0 (done),
    +0x6c a copy of the clipped target cut to the viewport (swv_RectIntersect), +0x80 its result (1 when
@@ -34695,16 +34737,21 @@ void swvNode_SetDepth(uint8 *node,int32 parentDepth)
     swvNode_SetDepth(child,*(node + 0x3c));
 }
 
-/* ==== 0x010266B0  (file offset 0x266B0)  FUN_010266b0 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002398 +0xc;
-   written from its disassembly (0x010266b0 - 0x010266bc). Calls FUN_01026540 (no Ghidra function
-   either) with the object's +8 and its +4 object's +0x44, and param_3 and param_4 as they came (a tail
-   jump). */
-void FUN_010266b0(int param_1,int param_2,int param_3,int param_4)
+/* ==== 0x010266B0  (file offset 0x266B0)  swvRenderer_SetTargetPixels ================================= */
+/* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it), the
+   renderer's engine vtable (0x01002398) slot +0xc (its self-relative entry 0x24318), called only by
+   swvGraphics3D_SetTargetPixelsValue; written from its disassembly (0x010266b0 - 0x010266bc). GUESS:
+   name. Hands the raster (+8) the bound Graphics3D's (+4) clipped target's first pixel (+0x44) as its
+   colour buffer (swvRaster_SetPixels, a tail jump). graphics (r1, the Graphics3D the caller passes) is
+   not read: r1 is loaded again from +4. The Graphics3D's +0x44 (the clipped target's first pixel) is
+   not made again here (FUN_01020b64, the clip, makes it from +0x20), so the raster gets the address
+   made from the previous pixels until the clip is set again (GUESS: an engine quirk, or its callers
+   always set the clip after). Ghidra's listing had given it four parameters. Evidence: `ldr r1, [r0,
+   #4]` / `ldr r1, [r1, #0x44]` / `ldr r0, [r0, #8]` / `b 0x01026540`. */
+void swvRenderer_SetTargetPixels(uint8 *renderer,uint8 *graphics)
 
 {
-  FUN_01026540(*(int *)(param_1 + 8),*(int *)(*(int *)(param_1 + 4) + 0x44),param_3,param_4);
-  return;
+  swvRaster_SetPixels(*(uint8 **)(renderer + 8),*(uint16 **)(*(uint8 **)(renderer + 4) + 0x44));
 }
 
 /* ==== 0x010266C0  (file offset 0x266C0)  swvKeyframeSequence_Prepare ================================= */
@@ -43435,7 +43482,7 @@ void swv_InitVtbl_Graphics3D(void **pVtbl)
   pVtbl[7] = (void *)(ADDRESS_OF_FUNCTION_0102fdd4_OFFSET + 0x102fa6c);
   pVtbl[8] = (void *)(ADDRESS_OF_IGraphics3D_BindTarget_OFFSET + 0x102fa78);
   pVtbl[9] = (void *)(ADDRESS_OF_FUNCTION_0102fe4c_OFFSET + 0x102fa84);
-  pVtbl[10] = (void *)(ADDRESS_OF_FUNCTION_01030210_OFFSET + 0x102fa90);
+  pVtbl[10] = (void *)(ADDRESS_OF_swvGraphics3D_SetTargetPixels_OFFSET + 0x102fa90);
   pVtbl[0xb] = (void *)(ADDRESS_OF_FUNCTION_010300a4_OFFSET + 0x102fa9c);
   pVtbl[0xc] = (void *)(ADDRESS_OF_swvGraphics3D_SetViewport_OFFSET + 0x102faa8);
   pVtbl[0xd] = (void *)(ADDRESS_OF_FUNCTION_0102ffb8_OFFSET + 0x102fab4);
@@ -43905,29 +43952,22 @@ int32 swvGraphics3D_SetViewport(IGraphics3D *po,int32 x,int32 y,int32 width,int3
   return result;
 }
 
-/* ==== 0x01030210  (file offset 0x30210)  FUN_01030210 ================================================ */
-void FUN_01030210(int param_1,int param_2)
+/* ==== 0x01030210  (file offset 0x30210)  swvGraphics3D_SetTargetPixels =============================== */
+/* GUESS: name. IGraphics3D slot 10 (+0x28; swv_InitVtbl_Graphics3D's pVtbl[10]): the native object
+   (po->pNative, +4, less 4) and pixels to swvGraphics3D_SetTargetPixelsValue by a tail jump, with no
+   error frame; no JSR-184 1.1 method (GUESS: a Swerve extension; kh.mod does not call this slot). The
+   chain ends in swvRaster_SetPixels's `bx lr` (or the setter's own when the pixels are unchanged), so
+   r0 is left the raster or the Graphics3D: void here (GUESS: no caller reads it). Ghidra had pasted in
+   swvGraphics3D_SetTargetPixelsValue. Evidence: 0x01030210 - 0x0103021c (`ldr r0, [r0, #4]` / `cmp r0,
+   #0` / `subne r0, r0, #4` / `b 0x0102650c`). */
+void swvGraphics3D_SetTargetPixels(IGraphics3D *po,uint16 *pixels)
 
 {
-  int iVar1;
-  int iVar2;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  if (*(int *)(iVar1 + 0x20) == param_2) {
-    return;
-  }
-  *(int *)(iVar1 + 0x20) = param_2;
-  *(undefined4 *)(iVar1 + 0x7c) = 1;
-  iVar2 = **(int **)(iVar1 + 0xa8);
-                    /* WARNING: Could not recover jumptable at 0x0102653c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0xc: one of the 36 functions the static engine vtables put there (by the
-     object's class) */
-  (*(code *)(*(int *)(iVar2 + 0xc) + iVar2))(*(int **)(iVar1 + 0xa8),iVar1);
-  return;
+  uint8 *graphics = (uint8 *)po->pNative;
+
+  if (graphics != NULL)
+    graphics -= 4;
+  swvGraphics3D_SetTargetPixelsValue(graphics,pixels);
 }
 
 /* ==== 0x01030220  (file offset 0x30220)  FUN_01030220 ================================================ */
