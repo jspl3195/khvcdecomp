@@ -4041,18 +4041,17 @@ int32 swvObject3D_AnimateValue(uint8 *object,int32 worldTime,int32 pass)
       }
       if (started) {
         vtable = *(int32 *)object;
-        /* engine virtual call, slot +0x1c: the property set (this, the property, the component count, the
-           values); of the static engine vtables only the renderer's (0x01002398) FUN_01021d50 and
-           0x01002410's FUN_0100486c have it; a scene object's vtable is not among them (GUESS: not
-           static), so for one the method is not known here */
+        /* engine virtual call, slot +0x1c: the property set (this, the property, the component count,
+           the values): by the object's class, from the static engine vtables: SetAnimatedValue
+           (swv_types.h lists each class's); the renderer's (0x01002398) FUN_01021d50, the M3G reader's
+           (0x01002410) FUN_0100486c */
         (*(code *)(*(int32 *)(vtable + 0x1c) + vtable))(object,property,components,buffer);
       }
     }
   vtable = *(int32 *)object;
-  /* engine virtual call, slot +0x14 (a tail call): of the static engine vtables only the renderer's
-     (0x01002398) FUN_01005104 and 0x01002410's swvM3GReader_State have it;
-     a scene object's vtable is not among them (GUESS: not static), so for one the method is not known
-     here */
+  /* engine virtual call, slot +0x14 (a tail call): by the object's class, from the static engine
+     vtables: 0x01003a1c in most classes, Group's FUN_01003b00, World's FUN_01003be8; the renderer's
+     (0x01002398) FUN_01005104, the M3G reader's (0x01002410) swvM3GReader_State */
   result = (*(code *)(*(int32 *)(vtable + 0x14) + vtable))(object,worldTime,validity,pass);
   return result;
 }
@@ -4594,13 +4593,18 @@ void FUN_01004a68(int param_1,int *param_2,int *param_3,int *param_4,int *param_
   
   iVar6 = param_1;
   piVar9 = param_4;
-  /* engine virtual call, slot +0x28: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101d21c has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-     method is not known here */
+  /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
+     classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
+     Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+     swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
   iVar1 = (*(code *)(*(int *)(**(int **)(param_1 + 0x98) + 0x28) + **(int **)(param_1 + 0x98)))();
-  /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them (GUESS:
-     not static), so for one the method is not known here */
+  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+     FUN_0102da68 */
   iVar2 = (*(code *)(*(int *)(**(int **)(param_1 + 0x98) + 0x24) + **(int **)(param_1 + 0x98)))();
   iVar3 = *(int *)(param_1 + 0x8c);
   iVar7 = *(int *)(param_1 + 0x90);
@@ -5076,9 +5080,10 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
   else {
     iStack_70 = *(int *)(param_2 + 0x40);
     iStack_8c = *(int *)(param_2 + 0x3c);
-    /* engine virtual call, slot +0x2c: of the static engine vtables only the renderer's (0x01002398)
-       swvRenderer_Kind has it; a scene object's vtable is not among them (GUESS: not static), so for one
-       the method is not known here */
+    /* engine virtual call, slot +0x2c: by the object's class, from the static engine vtables: the
+       meshes' (Mesh, SkinnedMesh, MorphingMesh) swvMesh_VertexBuffer, the getType of Group, World,
+       Light, Camera, Sprite3D, Image2D, Class24 and ProceduralImage, Texture2D's 0x010181e0; the
+       renderer's (0x01002398) swvRenderer_Kind */
     if ((((iStack_28 == 0) || (*(int *)(param_1 + 0x104) != 0)) ||
         (*(int **)(param_2 + 0x20) == (int *)0x0)) ||
        (iVar9 = **(int **)(param_2 + 0x20), iVar9 = (*(code *)(*(int *)(iVar9 + 0x2c) + iVar9))(),
@@ -5099,12 +5104,17 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
     iStack_9c = *(int *)(*(int *)(param_1 + 4) + 0x3c);
     piVar7 = *(int **)(param_2 + 0x20);
     if (piVar7 != (int *)0x0) {
-      /* engine virtual call, slot +0x28: of the static engine vtables only the renderer's (0x01002398)
-         FUN_0101d21c has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-         method is not known here */
-      /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-         FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them
-         (GUESS: not static), so for one the method is not known here */
+      /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
+         Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
+         and Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+         swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
+      /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
+         Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
+         0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+         swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+         VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's
+         (0x01002410) FUN_0102da68 */
       if ((((piVar7[0xb] == -1) || (piVar7[8] + piVar7[0xb] == 0)) &&
           ((iVar12 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7), iVar12 == iVar11 &&
            ((iVar12 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7), iVar12 == iStack_9c
@@ -5113,15 +5123,20 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
          (iVar12 = FUN_01038644(*(undefined4 *)(param_2 + 0x30),0x80000000,0x7fffffff), iVar12 == 0)
          ) {
         iVar12 = FUN_01038644(*(undefined4 *)(param_2 + 0x34),0,0x7fffffff);
-        /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-           FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them
-           (GUESS: not static), so for one the method is not known here */
+        /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
+           Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
+           0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width,
+           ProceduralImage's swvImage2D_GetWidth, the getType of Material, Appearance, Background,
+           PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
+           TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the
+           M3G reader's (0x01002410) FUN_0102da68 */
         iVar9 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
         if (iVar12 == iVar9) {
           iVar9 = FUN_01038644(*(undefined4 *)(param_2 + 0x38),0,0x7fffffff);
-          /* engine virtual call, slot +0x28: of the static engine vtables only the renderer's (0x01002398)
-             FUN_0101d21c has it; a scene object's vtable is not among them (GUESS: not static), so for one
-             the method is not known here */
+          /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
+             Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue),
+             Image2D's and Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight,
+             Texture2D's swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
           iVar12 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
           bVar13 = iVar9 == iVar12;
           if (bVar13) {
@@ -5168,14 +5183,19 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
       uStack_a8 = *(uint *)(param_2 + 0x30);
       uStack_ac = *(undefined4 *)(param_2 + 0x34);
       uStack_b0 = *(undefined4 *)(param_2 + 0x38);
-      /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-         FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them
-         (GUESS: not static), so for one the method is not known here */
+      /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
+         Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
+         0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+         swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+         VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's
+         (0x01002410) FUN_0102da68 */
       /* Ghidra had dropped it */
       uStack_b4 = swv_fflt((*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7));
-      /* engine virtual call, slot +0x28: of the static engine vtables only the renderer's (0x01002398)
-         FUN_0101d21c has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-         method is not known here */
+      /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
+         Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
+         and Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+         swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
       /* Ghidra had dropped it */
       uStack_b8 = swv_fflt((*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7));
       iVar11 = iStack_74;
@@ -5299,36 +5319,51 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
         }
       }
       for (; iStack_c4 < 0; iStack_c4 = iStack_c4 + iVar9 * 0x10000) {
-        /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-           FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them
-           (GUESS: not static), so for one the method is not known here */
+        /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
+           Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
+           0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width,
+           ProceduralImage's swvImage2D_GetWidth, the getType of Material, Appearance, Background,
+           PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
+           TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the
+           M3G reader's (0x01002410) FUN_0102da68 */
         iVar9 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
       }
-      /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-         FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them
-         (GUESS: not static), so for one the method is not known here */
+      /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
+         Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
+         0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+         swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+         VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's
+         (0x01002410) FUN_0102da68 */
       while (iVar9 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7),
             iVar9 * 0x10000 <= iStack_c4) {
-        /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-           FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them
-           (GUESS: not static), so for one the method is not known here */
+        /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
+           Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
+           0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width,
+           ProceduralImage's swvImage2D_GetWidth, the getType of Material, Appearance, Background,
+           PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
+           TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the
+           M3G reader's (0x01002410) FUN_0102da68 */
         iVar9 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
         iStack_c4 = iStack_c4 + iVar9 * -0x10000;
       }
       for (; iStack_c8 < 0; iStack_c8 = iStack_c8 + iVar9 * 0x10000) {
-        /* engine virtual call, slot +0x28: of the static engine vtables only the renderer's (0x01002398)
-           FUN_0101d21c has it; a scene object's vtable is not among them (GUESS: not static), so for one
-           the method is not known here */
+        /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
+           Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
+           and Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+           swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
         iVar9 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
       }
-      /* engine virtual call, slot +0x28: of the static engine vtables only the renderer's (0x01002398)
-         FUN_0101d21c has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-         method is not known here */
+      /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
+         Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
+         and Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+         swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
       while (iVar9 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7),
             iVar9 * 0x10000 <= iStack_c8) {
-        /* engine virtual call, slot +0x28: of the static engine vtables only the renderer's (0x01002398)
-           FUN_0101d21c has it; a scene object's vtable is not among them (GUESS: not static), so for one
-           the method is not known here */
+        /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
+           Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
+           and Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+           swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
         iVar9 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
         iStack_c8 = iStack_c8 + iVar9 * -0x10000;
       }
@@ -5386,13 +5421,18 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
           }
           FUN_0101d37c(iStack_cc,iStack_28);
           *(undefined4 *)(param_1 + 0x9bc) = *(undefined4 *)(iStack_cc + 0x4c);
-          /* engine virtual call, slot +0x28: of the static engine vtables only the renderer's (0x01002398)
-             FUN_0101d21c has it; a scene object's vtable is not among them (GUESS: not static), so for one
-             the method is not known here */
+          /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
+             Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue),
+             Image2D's and Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight,
+             Texture2D's swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
           uVar2 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
-          /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-             FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them
-             (GUESS: not static), so for one the method is not known here */
+          /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
+             Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
+             0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width,
+             ProceduralImage's swvImage2D_GetWidth, the getType of Material, Appearance, Background,
+             PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
+             TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the
+             M3G reader's (0x01002410) FUN_0102da68 */
           uStack_d8 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
           iStack_dc = iStack_9c;
           uStack_d4 = uVar2;
@@ -5537,9 +5577,9 @@ void FUN_01005f88(int param_1,int param_2)
   if (iVar1 == 0) {
     swv_TryArm(auStack_98);
     iVar1 = **(int **)(param_1 + 0xa8);
-    /* engine virtual call, slot +0x14: of the static engine vtables only the renderer's (0x01002398)
-       FUN_01005104 and 0x01002410's swvM3GReader_State have it; a scene
-       object's vtable is not among them (GUESS: not static), so for one the method is not known here */
+    /* engine virtual call, slot +0x14: by the object's class, from the static engine vtables:
+       0x01003a1c in most classes, Group's FUN_01003b00, World's FUN_01003be8; the renderer's
+       (0x01002398) FUN_01005104, the M3G reader's (0x01002410) swvM3GReader_State */
     (*(code *)(*(int *)(iVar1 + 0x14) + iVar1))(*(int **)(param_1 + 0xa8),param_2,0);
     swv_TryPop();
   }
@@ -7486,9 +7526,10 @@ void FUN_010080e4(int param_1)
   if (in_stack_00000000 == (int *)0x0) {
     swv_Throw(INTEGER_MINUS_1302);
   }
-  /* engine virtual call, slot +0x2c: of the static engine vtables only the renderer's (0x01002398)
-     swvRenderer_Kind has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-     method is not known here */
+  /* engine virtual call, slot +0x2c: by the object's class, from the static engine vtables: the meshes'
+     (Mesh, SkinnedMesh, MorphingMesh) swvMesh_VertexBuffer, the getType of Group, World, Light, Camera,
+     Sprite3D, Image2D, Class24 and ProceduralImage, Texture2D's 0x010181e0; the renderer's (0x01002398)
+     swvRenderer_Kind */
   iVar2 = (*(code *)(*(int *)(*in_stack_00000000 + 0x2c) + *in_stack_00000000))(in_stack_00000000);
   uVar1 = INTEGER_MINUS_1301;
   if (iVar2 != 9) {
@@ -7521,9 +7562,10 @@ void FUN_01008104(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
   if (param_7 == (int *)0x0) {
     swv_Throw(INTEGER_MINUS_1302);
   }
-  /* engine virtual call, slot +0x2c: of the static engine vtables only the renderer's (0x01002398)
-     swvRenderer_Kind has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-     method is not known here */
+  /* engine virtual call, slot +0x2c: by the object's class, from the static engine vtables: the meshes'
+     (Mesh, SkinnedMesh, MorphingMesh) swvMesh_VertexBuffer, the getType of Group, World, Light, Camera,
+     Sprite3D, Image2D, Class24 and ProceduralImage, Texture2D's 0x010181e0; the renderer's (0x01002398)
+     swvRenderer_Kind */
   iVar2 = (*(code *)(*(int *)(*param_7 + 0x2c) + *param_7))(param_7);
   uVar1 = INTEGER_MINUS_1301;
   if (iVar2 != 9) {
@@ -14233,7 +14275,9 @@ uint32 swv_ColourToRGB565(const int32 *colour)
 /* GUESS: name. An Image2D's pixels (RGB565): its own method at engine vtable +0x30 called with the
    image, its result returned (in the binary a tail jump: `ldr r1, [r0]` / `ldr r2, [r1, #0x30]` /
    `add r1, r2, r1` / `bx r1`, 0x01010084 - 0x01010090; Ghidra had dropped the receiver and the result).
-   The Image2D's vtable is not among the static engine ones, so the method itself is not known. Used by
+   The static engine vtables put Image2D's and Class24's swvImage2D_Indices and ProceduralImage's
+   swvImage2D_GetIndices at +0x30 (the index plane, a byte a pixel: the name Pixels is a GUESS from the
+   callers). Used by
    FUN_0102035c (GUESS: bindTarget; the target's pixels, +0x20) and swvImage2D_GetPixels (BREW slot 25);
    the Background clear FUN_01005104 makes the same call itself. */
 void *swvImage2D_Pixels(uint8 *image)
@@ -18914,8 +18958,7 @@ int32 swvM3GReader_End(uint8 *reader)
     swv_Throw(INTEGER_MINUS_1103);
   *(int32 *)(reader + 0x64) = 3;
   result = -1;
-  /* engine virtual call, slot +0x20: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101d01c and 0x01002410's FUN_01003408 have it */
+  /* engine virtual call, slot +0x20: the M3G reader's own (0x01002410), FUN_01003408 */
   if ((*(code *)(*(int32 *)(*(int32 *)reader + 0x20) + *(int32 *)reader))(reader) == 0) {
     result = -10;
     (*(code *)(*(int32 *)(*(int32 *)reader + 0x10) + *(int32 *)reader))(reader,-10);
@@ -19031,9 +19074,9 @@ int32 swvM3GReader_Feed(uint8 *reader,int32 array,const uint8 *data,int32 offset
       }
       break;
     case 2:
-      /* engine virtual call, slot +0x1c: of the static engine vtables only the renderer's (0x01002398)
-         FUN_01021d50 and 0x01002410's FUN_0100486c have it; a scene object's vtable is not among them
-         (GUESS: not static), so for one the method is not known here */
+      /* engine virtual call, slot +0x1c: by the object's class, from the static engine vtables:
+         SetAnimatedValue (swv_types.h lists each class's); the renderer's (0x01002398) FUN_01021d50,
+         the M3G reader's (0x01002410) FUN_0100486c */
       if ((*(code *)(*(int32 *)(*(int32 *)reader + 0x1c) + *(int32 *)reader))(reader) == 0)
         status = -10;
       else {
@@ -19133,9 +19176,13 @@ int32 swvM3GReader_Feed(uint8 *reader,int32 array,const uint8 *data,int32 offset
       *(uint32 *)(reader + 0x38) |= (uint32)*p << 0x18;
       if (*(uint32 *)(reader + 0x3c) != *(uint32 *)(reader + 0x38))
         status = -9;
-      /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-         FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them
-         (GUESS: not static), so for one the method is not known here */
+      /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
+         Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
+         0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+         swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+         VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's
+         (0x01002410) FUN_0102da68 */
       else if ((*(code *)(*(int32 *)(*(int32 *)reader + 0x24) + *(int32 *)reader))(reader) != 0)
         done = 1;
       next = 2;
@@ -19472,9 +19519,9 @@ void FUN_01015ce8(undefined4 param_1,int param_2,int *param_3)
     local_30 = param_1;
     iStack_2c = param_2;
     local_28 = param_3;
-    /* engine virtual call, slot +0x30: of the static engine vtables only the renderer's (0x01002398)
-       FUN_0101a89c has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-       method is not known here */
+    /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables: Image2D's
+       and Class24's swvImage2D_Indices, ProceduralImage's swvImage2D_GetIndices, the getType of Mesh,
+       SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
     iVar2 = (*(code *)(*(int *)(*param_3 + 0x30) + *param_3))();
     piVar3 = local_28;
     if (iVar2 != 0x10) {
@@ -19964,19 +20011,25 @@ LAB_01016740:
           piVar10 = *(int **)(param_3 + 0x98);
           iVar7 = piVar10[0x10];
           if ((iVar7 == 0x60 || iVar7 == 0x62) || iVar7 == 100) {
-            /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's
-               (0x01002398) FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is
-               not among them (GUESS: not static), so for one the method is not known here */
+            /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables:
+               the Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera,
+               Sprite3D) 0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width,
+               ProceduralImage's swvImage2D_GetWidth, the getType of Material, Appearance, Background,
+               PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode,
+               KeyframeSequence, TriangleStripArray, AnimationController, Fog; the renderer's
+               (0x01002398) FUN_0101a380, the M3G reader's (0x01002410) FUN_0102da68 */
             iVar7 = (*(code *)(*(int *)(*piVar10 + 0x24) + *piVar10))(piVar10);
-            /* engine virtual call, slot +0x28: of the static engine vtables only the renderer's
-               (0x01002398) FUN_0101d21c has it; a scene object's vtable is not among them (GUESS: not
-               static), so for one the method is not known here */
+            /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables:
+               the Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue),
+               Image2D's and Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight,
+               Texture2D's swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
             iVar8 = (*(code *)(*(int *)(*piVar10 + 0x28) + *piVar10))(piVar10);
             uVar5 = (iVar8 * iVar4 >> 0x10) * iVar7 + (iVar7 * iVar3 >> 0x10);
             if ((piVar10[0xb] != -1) && (piVar10[8] + piVar10[0xb] != 0)) {
-              /* engine virtual call, slot +0x30: of the static engine vtables only the renderer's
-                 (0x01002398) FUN_0101a89c has it; a scene object's vtable is not among them (GUESS: not
-                 static), so for one the method is not known here */
+              /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables:
+                 Image2D's and Class24's swvImage2D_Indices, ProceduralImage's swvImage2D_GetIndices,
+                 the getType of Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398)
+                 FUN_0101a89c */
               iVar7 = (*(code *)(*(int *)(*piVar10 + 0x30) + *piVar10))(piVar10);
               uVar5 = (uint)*(byte *)(iVar7 + uVar5);
             }
@@ -20430,9 +20483,13 @@ void FUN_01017254(int *param_1,undefined4 param_2)
   FUN_01015128(param_1[8] + 0x18);
                     /* WARNING: Could not recover jumptable at 0x010172a4. Too many branches */
                     /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them (GUESS:
-     not static), so for one the method is not known here */
+  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+     FUN_0102da68 */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -20666,9 +20723,13 @@ void FUN_01017840(int *param_1,undefined4 param_2)
   FUN_01015128(param_1[8] + 0x18);
                     /* WARNING: Could not recover jumptable at 0x01017890. Too many branches */
                     /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them (GUESS:
-     not static), so for one the method is not known here */
+  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+     FUN_0102da68 */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -22869,9 +22930,13 @@ void FUN_0101a2c0(int param_1,int param_2,undefined4 param_3)
     swv_TryArm(auStack_9c);
     FUN_010242a4(param_1);
     iVar1 = **(int **)(param_1 + 0xa8);
-    /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-       FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them
-       (GUESS: not static), so for one the method is not known here */
+    /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+       classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+       Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+       swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+       VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+       AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+       FUN_0102da68 */
     (*(code *)(*(int *)(iVar1 + 0x24) + iVar1))(*(int **)(param_1 + 0xa8),param_2,param_3);
     swv_TryPop();
   }
@@ -22937,9 +23002,9 @@ void FUN_0101a478(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
     swv_TryArm(auStack_a8);
     FUN_010242a4(param_1);
     iVar1 = **(int **)(param_1 + 0xa8);
-    /* engine virtual call, slot +0x20: of the static engine vtables only the renderer's (0x01002398)
-       FUN_0101d01c and 0x01002410's FUN_01003408 have it; a scene object's vtable is not among them
-       (GUESS: not static), so for one the method is not known here */
+    /* engine virtual call, slot +0x20: by the object's class, from the static engine vtables:
+       IsAnimatable (swvObject3D_IsAnimatable or the class's own, World's FUN_010124ac); the renderer's
+       (0x01002398) FUN_0101d01c, the M3G reader's (0x01002410) FUN_01003408 */
     (*(code *)(*(int *)(iVar1 + 0x20) + iVar1))
               (*(int **)(param_1 + 0xa8),param_2,param_3,param_4,param_5,param_6);
     swv_TryPop();
@@ -23017,9 +23082,10 @@ LAB_0101a5c0:
       }
     }
   }
-  /* engine virtual call, slot +0x2c: of the static engine vtables only the renderer's (0x01002398)
-     swvRenderer_Kind has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-     method is not known here */
+  /* engine virtual call, slot +0x2c: by the object's class, from the static engine vtables: the meshes'
+     (Mesh, SkinnedMesh, MorphingMesh) swvMesh_VertexBuffer, the getType of Group, World, Light, Camera,
+     Sprite3D, Image2D, Class24 and ProceduralImage, Texture2D's 0x010181e0; the renderer's (0x01002398)
+     swvRenderer_Kind */
   if (((param_2[0xb] & *(uint *)(param_1 + 0x108)) != 0) &&
      (iVar9 = (*(code *)(*(int *)(*param_2 + 0x2c) + *param_2))(param_2), iVar9 != 0)) {
     iVar9 = param_2[0x25];
@@ -23966,9 +24032,9 @@ int FUN_0101bb58(int *param_1)
         param_1[0x1c8] = 0;
       }
       else if (iVar7 == 0x12) {
-        /* engine virtual call, slot +0x30: of the static engine vtables only the renderer's (0x01002398)
-           FUN_0101a89c has it; a scene object's vtable is not among them (GUESS: not static), so for one
-           the method is not known here */
+        /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables:
+           Image2D's and Class24's swvImage2D_Indices, ProceduralImage's swvImage2D_GetIndices, the
+           getType of Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
         (*(code *)(*(int *)(*param_1 + 0x30) + *param_1))(param_1,piVar8);
       }
       iVar7 = param_1[5] + iVar2 * 0x14;
@@ -24873,9 +24939,10 @@ void FUN_0101d17c(int param_1,int param_2)
     swv_TryArm(auStack_98);
     FUN_01009638(param_1,param_2);
     iVar2 = **(int **)(param_1 + 0xa8);
-    /* engine virtual call, slot +0x28: of the static engine vtables only the renderer's (0x01002398)
-       FUN_0101d21c has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-       method is not known here */
+    /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
+       classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
+       Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+       swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
     (*(code *)(*(int *)(iVar2 + 0x28) + iVar2))(*(int **)(param_1 + 0xa8),param_2);
     swv_TryPop();
   }
@@ -24917,9 +24984,10 @@ int FUN_0101d21c(int *param_1,int param_2)
     return 0;
   }
   piVar7 = *(int **)(param_2 + 0x88);
-  /* engine virtual call, slot +0x2c: of the static engine vtables only the renderer's (0x01002398)
-     swvRenderer_Kind has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-     method is not known here */
+  /* engine virtual call, slot +0x2c: by the object's class, from the static engine vtables: the meshes'
+     (Mesh, SkinnedMesh, MorphingMesh) swvMesh_VertexBuffer, the getType of Group, World, Light, Camera,
+     Sprite3D, Image2D, Class24 and ProceduralImage, Texture2D's 0x010181e0; the renderer's (0x01002398)
+     swvRenderer_Kind */
   if ((piVar7 == (int *)0x0) ||
      (iVar6 = (*(code *)(*(int *)(*piVar7 + 0x2c) + *piVar7))(piVar7), iVar6 != 5)) {
     swv_Throw(uVar8);
@@ -24952,21 +25020,24 @@ int FUN_0101d21c(int *param_1,int param_2)
       return iVar6;
     }
     param_1[0x270] = param_2;
-    /* engine virtual call, slot +0x18: of the static engine vtables only the renderer's (0x01002398)
-       FUN_010204ec and 0x01002410's FUN_010157e8 have it; a scene object's
-       vtable is not among them (GUESS: not static), so for one the method is not known here */
+    /* engine virtual call, slot +0x18: by the object's class, from the static engine vtables:
+       swvObject3D_Reference in most classes, AnimationTrack's swvAnimationTrack_Reference, Group's
+       swvGroup_Reference, Texture2D's FUN_01011c20, Appearance's FUN_01011c4c, Background's
+       FUN_01011cbc, SkinnedMesh's FUN_01011ce8, MorphingMesh's FUN_01011d54, VertexBuffer's
+       FUN_01011de0, Mesh's FUN_01011e84, World's FUN_01011f0c, Sprite3D's FUN_01011f4c; the renderer's
+       (0x01002398) FUN_010204ec, the M3G reader's (0x01002410) FUN_010157e8 */
     (*(code *)(*(int *)(*param_1 + 0x18) + *param_1))(param_1,piVar7,0);
-    /* engine virtual call, slot +0x14: of the static engine vtables only the renderer's (0x01002398)
-       FUN_01005104 and 0x01002410's swvM3GReader_State have it; a scene
-       object's vtable is not among them (GUESS: not static), so for one the method is not known here */
+    /* engine virtual call, slot +0x14: by the object's class, from the static engine vtables:
+       0x01003a1c in most classes, Group's FUN_01003b00, World's FUN_01003be8; the renderer's
+       (0x01002398) FUN_01005104, the M3G reader's (0x01002410) swvM3GReader_State */
     (*(code *)(*(int *)(*param_1 + 0x14) + *param_1))
               (param_1,*(undefined4 *)(param_2 + 0x8c),piVar7);
     iVar6 = FUN_01011a84(param_2);
     uVar8 = *(undefined4 *)(iVar6 + 4);
     iVar6 = FUN_01011a84(param_2);
-    /* engine virtual call, slot +0x1c: of the static engine vtables only the renderer's (0x01002398)
-       FUN_01021d50 and 0x01002410's FUN_0100486c have it; a scene object's vtable is not among them
-       (GUESS: not static), so for one the method is not known here */
+    /* engine virtual call, slot +0x1c: by the object's class, from the static engine vtables:
+       SetAnimatedValue (swv_types.h lists each class's); the renderer's (0x01002398) FUN_01021d50, the
+       M3G reader's (0x01002410) FUN_0100486c */
     (*(code *)(*(int *)(*param_1 + 0x1c) + *param_1))(param_1,*(undefined4 *)(iVar6 + 8),uVar8,0);
     FUN_0101a830(param_1,param_2);
     FUN_01006020(param_1 + 0x102);
@@ -25022,9 +25093,9 @@ int FUN_0101d21c(int *param_1,int param_2)
           param_1[0x1c8] = 0;
         }
         else if (iVar5 == 0x12) {
-          /* engine virtual call, slot +0x30: of the static engine vtables only the renderer's (0x01002398)
-             FUN_0101a89c has it; a scene object's vtable is not among them (GUESS: not static), so for one
-             the method is not known here */
+          /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables:
+             Image2D's and Class24's swvImage2D_Indices, ProceduralImage's swvImage2D_GetIndices, the
+             getType of Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
           (*(code *)(*(int *)(*param_1 + 0x30) + *param_1))(param_1,piVar9);
         }
         iVar5 = param_1[5] + iVar6 * 0x14;
@@ -25363,9 +25434,13 @@ void FUN_0101d974(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4
   *(undefined4 *)(iVar2 + 0x14) = uVar3;
                     /* WARNING: Could not recover jumptable at 0x0101da3c. Too many branches */
                     /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them (GUESS:
-     not static), so for one the method is not known here */
+  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+     FUN_0102da68 */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -28006,13 +28081,18 @@ undefined8 FUN_0102035c(int param_1,int *param_2)
     if ((param_2[0x11] == 0) || (iVar1 != 99 && iVar1 != 100)) {
       swv_Throw(INTEGER_MINUS_1301);
     }
-    /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-       FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them
-       (GUESS: not static), so for one the method is not known here */
+    /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+       classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+       Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+       swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+       VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+       AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+       FUN_0102da68 */
     uVar2 = (*(code *)(*(int *)(*param_2 + 0x24) + *param_2))(param_2);
-    /* engine virtual call, slot +0x28: of the static engine vtables only the renderer's (0x01002398)
-       FUN_0101d21c has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-       method is not known here */
+    /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
+       classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
+       Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+       swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
     uVar3 = (*(code *)(*(int *)(*param_2 + 0x28) + *param_2))(param_2);
     local_24 = (int *)0x0;
     *(undefined4 *)(param_1 + 0xc) = 0;
@@ -28029,9 +28109,10 @@ undefined8 FUN_0102035c(int param_1,int *param_2)
     uVar2 = (int)swvImage2D_AlphaPlane((uint8 *)param_2);
     *(undefined4 *)(param_1 + 0x8c) = uVar2;
     *(undefined4 *)(param_1 + 0x90) = 0;
-    /* engine virtual call, slot +0x2c: of the static engine vtables only the renderer's (0x01002398)
-       swvRenderer_Kind has it; a scene object's vtable is not among them (GUESS: not static), so for one
-       the method is not known here */
+    /* engine virtual call, slot +0x2c: by the object's class, from the static engine vtables: the
+       meshes' (Mesh, SkinnedMesh, MorphingMesh) swvMesh_VertexBuffer, the getType of Group, World,
+       Light, Camera, Sprite3D, Image2D, Class24 and ProceduralImage, Texture2D's 0x010181e0; the
+       renderer's (0x01002398) swvRenderer_Kind */
     iVar1 = (*(code *)(*(int *)(*param_2 + 0x2c) + *param_2))(param_2);
     if (iVar1 == 0x18) {
       *(int *)(param_1 + 0x90) = param_2[0x13];
@@ -28671,9 +28752,13 @@ void FUN_01020d0c(int *param_1,int param_2)
   }
                     /* WARNING: Could not recover jumptable at 0x01020d9c. Too many branches */
                     /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them (GUESS:
-     not static), so for one the method is not known here */
+  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+     FUN_0102da68 */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -29205,10 +29290,11 @@ void FUN_01021a78(int param_1,undefined4 param_2,int param_3)
    the Texture2D slots FUN_0103b57c (33) and FUN_0103b3ec (31, through thunk_swvTexture2D_SetImage),
    before they call it. GUESS, a latent engine bug: the image is stored before it is checked, so a
    texture keeps an image it refused. thunk_swvTexture2D_SetImage (0x01008064) is a jump here; Ghidra
-   repeated the code there. The image's vtable is not among the static engine ones (its +0x24 / +0x28
-   are GUESS getWidth / getHeight). Evidence: 0x01021abc - 0x01021b64 (`addne r1, r1, #4` / `addne r0,
-   r0, #4` / `bl 0x01004848` / `subne r0, r0, #4` / `str r0, [r4, #0x2c]`; each `blx r1` with r0 the
-   image, its result to `bl 0x01013af8` or `cmp r0, #0x400`; `ldmiale sp!, {r4, pc}`, else `b
+   repeated the code there. The image's +0x24 / +0x28 are its width and height (the static engine
+   vtables: Image2D's and Class24's swvImage2D_Width / swvImage2D_Height, ProceduralImage's
+   swvImage2D_GetWidth / swvImage2D_GetHeight). Evidence: 0x01021abc - 0x01021b64 (`addne r1, r1, #4` /
+   `addne r0, r0, #4` / `bl 0x01004848` / `subne r0, r0, #4` / `str r0, [r4, #0x2c]`; each `blx r1` with
+   r0 the image, its result to `bl 0x01013af8` or `cmp r0, #0x400`; `ldmiale sp!, {r4, pc}`, else `b
    0x0102f7e0`; Ghidra had dropped the receivers and followed the tail jump into swv_Throw's code). */
 void swvTexture2D_SetImage(uint8 *texture,uint8 *image)
 
@@ -29667,9 +29753,13 @@ void FUN_01022140(int *param_1,undefined4 param_2)
   FUN_01027a30(param_1[8] + 0x18,param_2);
                     /* WARNING: Could not recover jumptable at 0x01022198. Too many branches */
                     /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them (GUESS:
-     not static), so for one the method is not known here */
+  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+     FUN_0102da68 */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -29752,9 +29842,13 @@ void FUN_01022234(int *param_1,int param_2)
     return;
   }
   *(byte *)((int)param_1 + 0x3d) = *(byte *)((int)param_1 + 0x3d) | 2;
-  /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them (GUESS:
-     not static), so for one the method is not known here */
+  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+     FUN_0102da68 */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   do {
     piVar1 = param_1;
@@ -30362,10 +30456,14 @@ void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4)
                   FUN_010279d0(param_1[8] + 0xc,param_4);
                     /* WARNING: Could not recover jumptable at 0x01022c54. Too many branches */
                     /* WARNING: Treating indirect jump as call */
-                  /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's
-                     (0x01002398) FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's
-                     vtable is not among them (GUESS: not static), so for one the method is not known here
-                     */
+                  /* engine virtual call, slot +0x24: by the object's class, from the static engine
+                     vtables: the Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light,
+                     Camera, Sprite3D) 0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's
+                     swvImage2D_Width, ProceduralImage's swvImage2D_GetWidth, the getType of Material,
+                     Appearance, Background, PolygonMode, VertexArray, VertexBuffer, AnimationTrack,
+                     CompositingMode, KeyframeSequence, TriangleStripArray, AnimationController, Fog;
+                     the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+                     FUN_0102da68 */
                   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
                   return;
                 }
@@ -30386,9 +30484,13 @@ void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4)
                 FUN_010279d0(param_1[8],param_4);
                     /* WARNING: Could not recover jumptable at 0x010239f4. Too many branches */
                     /* WARNING: Treating indirect jump as call */
-                /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's
-                   (0x01002398) FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable
-                   is not among them (GUESS: not static), so for one the method is not known here */
+                /* engine virtual call, slot +0x24: by the object's class, from the static engine
+                   vtables: the Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light,
+                   Camera, Sprite3D) 0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's
+                   swvImage2D_Width, ProceduralImage's swvImage2D_GetWidth, the getType of Material,
+                   Appearance, Background, PolygonMode, VertexArray, VertexBuffer, AnimationTrack,
+                   CompositingMode, KeyframeSequence, TriangleStripArray, AnimationController, Fog; the
+                   renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410) FUN_0102da68 */
                 (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
                 return;
               }
@@ -30600,9 +30702,13 @@ void FUN_01022bb8(int *param_1,int param_2)
     return;
   }
   *(byte *)((int)param_1 + 0x3d) = *(byte *)((int)param_1 + 0x3d) | 1;
-  /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them (GUESS:
-     not static), so for one the method is not known here */
+  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+     FUN_0102da68 */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   do {
     piVar1 = param_1;
@@ -30642,9 +30748,13 @@ void FUN_01022bfc(int *param_1,undefined4 param_2)
   FUN_010279d0(param_1[8] + 0xc,param_2);
                     /* WARNING: Could not recover jumptable at 0x01022c54. Too many branches */
                     /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them (GUESS:
-     not static), so for one the method is not known here */
+  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+     FUN_0102da68 */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -31010,9 +31120,10 @@ void FUN_010231c4(int param_1,int *param_2)
   if (param_2 == (int *)0x0) {
     swv_Throw(INTEGER_MINUS_1302);
   }
-  /* engine virtual call, slot +0x2c: of the static engine vtables only the renderer's (0x01002398)
-     swvRenderer_Kind has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-     method is not known here */
+  /* engine virtual call, slot +0x2c: by the object's class, from the static engine vtables: the meshes'
+     (Mesh, SkinnedMesh, MorphingMesh) swvMesh_VertexBuffer, the getType of Group, World, Light, Camera,
+     Sprite3D, Image2D, Class24 and ProceduralImage, Texture2D's 0x010181e0; the renderer's (0x01002398)
+     swvRenderer_Kind */
   iVar2 = (*(code *)(*(int *)(*param_2 + 0x2c) + *param_2))(param_2);
   uVar1 = INTEGER_MINUS_1301;
   if (iVar2 != 9) {
@@ -31097,13 +31208,18 @@ void FUN_0102329c(int param_1,int *param_2)
     *(undefined4 *)(param_1 + 0x26c) = 0;
     *(uint *)(param_1 + 0x28c) = *(uint *)(param_1 + 0x28c) & 0xfffffffb;
   }
-  /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them (GUESS:
-     not static), so for one the method is not known here */
+  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+     FUN_0102da68 */
   iVar1 = (*(code *)(*(int *)(*param_2 + 0x24) + *param_2))(param_2);
-  /* engine virtual call, slot +0x28: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101d21c has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-     method is not known here */
+  /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
+     classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
+     Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+     swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
   iVar2 = (*(code *)(*(int *)(*param_2 + 0x28) + *param_2))(param_2);
   *(int *)(param_1 + 0x174) = iVar1;
   *(undefined4 *)(param_1 + 0x16c) = 0;
@@ -31126,16 +31242,16 @@ void FUN_0102329c(int param_1,int *param_2)
   }
   if ((param_2[0xb] == -1) || (param_2[8] + param_2[0xb] == 0)) {
     *(undefined4 *)(param_1 + 0x188) = 0;
-    /* engine virtual call, slot +0x30: of the static engine vtables only the renderer's (0x01002398)
-       FUN_0101a89c has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-       method is not known here */
+    /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables: Image2D's
+       and Class24's swvImage2D_Indices, ProceduralImage's swvImage2D_GetIndices, the getType of Mesh,
+       SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
     uVar3 = (*(code *)(*(int *)(*param_2 + 0x30) + *param_2))(param_2);
     *(undefined4 *)(param_1 + 0x180) = uVar3;
   }
   else {
-    /* engine virtual call, slot +0x30: of the static engine vtables only the renderer's (0x01002398)
-       FUN_0101a89c has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-       method is not known here */
+    /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables: Image2D's
+       and Class24's swvImage2D_Indices, ProceduralImage's swvImage2D_GetIndices, the getType of Mesh,
+       SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
     uVar3 = (*(code *)(*(int *)(*param_2 + 0x30) + *param_2))(param_2);
     *(undefined4 *)(param_1 + 0x188) = uVar3;
     if (param_2[0xb] == -1) {
@@ -31321,13 +31437,18 @@ void FUN_010236c4(int param_1,int param_2,int param_3,int param_4)
       piVar7 = *(int **)(param_3 + 0x2c);
     }
     if (piVar7 != (int *)0x0) {
-      /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-         FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them
-         (GUESS: not static), so for one the method is not known here */
+      /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
+         Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
+         0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+         swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+         VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's
+         (0x01002410) FUN_0102da68 */
       iVar2 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
-      /* engine virtual call, slot +0x28: of the static engine vtables only the renderer's (0x01002398)
-         FUN_0101d21c has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-         method is not known here */
+      /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
+         Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
+         and Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+         swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
       iVar3 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
       *(int *)(iVar1 + 0x174) = iVar2;
       *(undefined4 *)(iVar1 + 0x16c) = 0;
@@ -31350,16 +31471,16 @@ void FUN_010236c4(int param_1,int param_2,int param_3,int param_4)
       }
       if ((piVar7[0xb] == -1) || (piVar7[8] + piVar7[0xb] == 0)) {
         *(undefined4 *)(iVar1 + 0x188) = 0;
-        /* engine virtual call, slot +0x30: of the static engine vtables only the renderer's (0x01002398)
-           FUN_0101a89c has it; a scene object's vtable is not among them (GUESS: not static), so for one
-           the method is not known here */
+        /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables:
+           Image2D's and Class24's swvImage2D_Indices, ProceduralImage's swvImage2D_GetIndices, the
+           getType of Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
         uVar4 = (*(code *)(*(int *)(*piVar7 + 0x30) + *piVar7))(piVar7);
         *(undefined4 *)(iVar1 + 0x180) = uVar4;
       }
       else {
-        /* engine virtual call, slot +0x30: of the static engine vtables only the renderer's (0x01002398)
-           FUN_0101a89c has it; a scene object's vtable is not among them (GUESS: not static), so for one
-           the method is not known here */
+        /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables:
+           Image2D's and Class24's swvImage2D_Indices, ProceduralImage's swvImage2D_GetIndices, the
+           getType of Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
         uVar4 = (*(code *)(*(int *)(*piVar7 + 0x30) + *piVar7))(piVar7);
         *(undefined4 *)(iVar1 + 0x188) = uVar4;
         if (piVar7[0xb] == -1) {
@@ -31472,9 +31593,13 @@ void FUN_01023944(int *param_1,int param_2)
   }
                     /* WARNING: Could not recover jumptable at 0x01020d9c. Too many branches */
                     /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them (GUESS:
-     not static), so for one the method is not known here */
+  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+     FUN_0102da68 */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -31495,9 +31620,13 @@ void FUN_010239a4(int *param_1,undefined4 param_2)
   FUN_010279d0(param_1[8],param_2);
                     /* WARNING: Could not recover jumptable at 0x010239f4. Too many branches */
                     /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them (GUESS:
-     not static), so for one the method is not known here */
+  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+     FUN_0102da68 */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -32236,14 +32365,19 @@ void FUN_0102412c(int param_1,int *param_2)
   if (param_2 != (int *)0x0) {
     *(undefined4 *)(param_1 + 0x2c) = 0;
     *(undefined4 *)(param_1 + 0x30) = 0;
-    /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-       FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them
-       (GUESS: not static), so for one the method is not known here */
+    /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+       classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+       Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+       swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+       VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+       AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+       FUN_0102da68 */
     uVar3 = swv_fflt((*(code *)(*(int *)(*param_2 + 0x24) + *param_2))());   /* Ghidra had dropped it */
     *(undefined4 *)(param_1 + 0x34) = uVar3;
-    /* engine virtual call, slot +0x28: of the static engine vtables only the renderer's (0x01002398)
-       FUN_0101d21c has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-       method is not known here */
+    /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
+       classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
+       Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+       swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
     /* Ghidra had dropped it */
     uVar3 = swv_fflt((*(code *)(*(int *)(**(int **)(param_1 + 0x20) + 0x28) +
                                 **(int **)(param_1 + 0x20)))());
@@ -32272,13 +32406,18 @@ void FUN_010241f4(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
     piVar2 = piVar2 + -1;
   }
   *(int **)(param_1 + 0x98) = piVar2;
-  /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them (GUESS:
-     not static), so for one the method is not known here */
+  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+     FUN_0102da68 */
   iVar1 = (*(code *)(*(int *)(*piVar2 + 0x24) + *piVar2))();
-  /* engine virtual call, slot +0x28: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101d21c has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-     method is not known here */
+  /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
+     classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
+     Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+     swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
   iVar3 = (*(code *)(*(int *)(**(int **)(param_1 + 0x98) + 0x28) + **(int **)(param_1 + 0x98)))();
   if (0x400 < iVar1) {
     iVar1 = 0x400;
@@ -32328,9 +32467,12 @@ void FUN_010242a4(int param_1)
   }
   if (iVar2 != 0 && iVar1 != 0) {
     iVar1 = **(int **)(param_1 + 0xa8);
-    /* engine virtual call, slot +0x18: of the static engine vtables only the renderer's (0x01002398)
-       FUN_010204ec and 0x01002410's FUN_010157e8 have it; a scene object's
-       vtable is not among them (GUESS: not static), so for one the method is not known here */
+    /* engine virtual call, slot +0x18: by the object's class, from the static engine vtables:
+       swvObject3D_Reference in most classes, AnimationTrack's swvAnimationTrack_Reference, Group's
+       swvGroup_Reference, Texture2D's FUN_01011c20, Appearance's FUN_01011c4c, Background's
+       FUN_01011cbc, SkinnedMesh's FUN_01011ce8, MorphingMesh's FUN_01011d54, VertexBuffer's
+       FUN_01011de0, Mesh's FUN_01011e84, World's FUN_01011f0c, Sprite3D's FUN_01011f4c; the renderer's
+       (0x01002398) FUN_010204ec, the M3G reader's (0x01002410) FUN_010157e8 */
     (*(code *)(*(int *)(iVar1 + 0x18) + iVar1))(*(int **)(param_1 + 0xa8),iVar2,param_1 + 0xb0);
   }
   iVar1 = 0;
@@ -32349,9 +32491,9 @@ void FUN_010242a4(int param_1)
   iVar1 = **(int **)(param_1 + 0xa8);
                     /* WARNING: Could not recover jumptable at 0x01024334. Too many branches */
                     /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x1c: of the static engine vtables only the renderer's (0x01002398)
-     FUN_01021d50 and 0x01002410's FUN_0100486c have it; a scene object's vtable is not among them (GUESS:
-     not static), so for one the method is not known here */
+  /* engine virtual call, slot +0x1c: by the object's class, from the static engine vtables:
+     SetAnimatedValue (swv_types.h lists each class's); the renderer's (0x01002398) FUN_01021d50, the
+     M3G reader's (0x01002410) FUN_0100486c */
   (*(code *)(*(int *)(iVar1 + 0x1c) + iVar1))
             (*(int **)(param_1 + 0xa8),*(int *)(param_1 + 0xfc),*(undefined4 *)(param_1 + 0xf8),
              *(undefined4 *)(param_1 + 0x108));
@@ -33637,9 +33779,13 @@ void FUN_01025c8c(int *param_1,uint *param_2)
     puVar2[2] = uVar1;
                     /* WARNING: Could not recover jumptable at 0x01025d28. Too many branches */
                     /* WARNING: Treating indirect jump as call */
-    /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-       FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them
-       (GUESS: not static), so for one the method is not known here */
+    /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+       classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+       Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+       swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+       VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+       AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+       FUN_0102da68 */
     (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
     return;
   }
@@ -41808,9 +41954,12 @@ bool FUN_0102e968(int *param_1,undefined4 param_2,undefined4 param_3)
   iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a0));   /* Ghidra had dropped it */
   if (iVar1 == 0) {
     swv_TryArm(auStack_a0);
-    /* engine virtual call, slot +0x18: of the static engine vtables only the renderer's (0x01002398)
-       FUN_010204ec and 0x01002410's FUN_010157e8 have it; a scene object's
-       vtable is not among them (GUESS: not static), so for one the method is not known here */
+    /* engine virtual call, slot +0x18: by the object's class, from the static engine vtables:
+       swvObject3D_Reference in most classes, AnimationTrack's swvAnimationTrack_Reference, Group's
+       swvGroup_Reference, Texture2D's FUN_01011c20, Appearance's FUN_01011c4c, Background's
+       FUN_01011cbc, SkinnedMesh's FUN_01011ce8, MorphingMesh's FUN_01011d54, VertexBuffer's
+       FUN_01011de0, Mesh's FUN_01011e84, World's FUN_01011f0c, Sprite3D's FUN_01011f4c; the renderer's
+       (0x01002398) FUN_010204ec, the M3G reader's (0x01002410) FUN_010157e8 */
     iVar1 = (*(code *)(*(int *)(*param_1 + 0x18) + *param_1))(param_1,param_3,param_2);
     bVar3 = iVar1 != 0;
     swv_TryPop();
@@ -44386,9 +44535,10 @@ void FUN_01030ae4(int param_1,undefined4 *param_2)
   if (piVar1 != (int *)0x0) {
     piVar1 = piVar1 + -1;
   }
-  /* engine virtual call, slot +0x28: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101d21c has it; a scene object's vtable is not among them (GUESS: not static), so for one the
-     method is not known here */
+  /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
+     classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
+     Class24's swvImage2D_Height, ProceduralImage's swvImage2D_GetHeight, Texture2D's
+     swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
   uVar2 = (*(code *)(*(int *)(*piVar1 + 0x28) + *piVar1))();
   *param_2 = uVar2;
   return;
@@ -44440,9 +44590,13 @@ void FUN_01030b58(int param_1,undefined4 *param_2)
   if (piVar1 != (int *)0x0) {
     piVar1 = piVar1 + -1;
   }
-  /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them (GUESS:
-     not static), so for one the method is not known here */
+  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+     FUN_0102da68 */
   uVar2 = (*(code *)(*(int *)(*piVar1 + 0x24) + *piVar1))();
   *param_2 = uVar2;
   return;
@@ -48465,9 +48619,13 @@ void FUN_01034cd8(int param_1,int param_2)
     return;
   }
   *(byte *)((int)piVar3 + 0x3d) = *(byte *)((int)piVar3 + 0x3d) | 2;
-  /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them (GUESS:
-     not static), so for one the method is not known here */
+  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+     FUN_0102da68 */
   (*(code *)(*(int *)(*piVar3 + 0x24) + *piVar3))(piVar3);
   do {
     piVar1 = piVar3;
@@ -48508,9 +48666,13 @@ void FUN_01034cf0(int param_1,int param_2)
     return;
   }
   *(byte *)((int)piVar3 + 0x3d) = *(byte *)((int)piVar3 + 0x3d) | 1;
-  /* engine virtual call, slot +0x24: of the static engine vtables only the renderer's (0x01002398)
-     FUN_0101a380 and 0x01002410's FUN_0102da68 have it; a scene object's vtable is not among them (GUESS:
-     not static), so for one the method is not known here */
+  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
+     swvImage2D_GetWidth, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
+     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
+     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+     FUN_0102da68 */
   (*(code *)(*(int *)(*piVar3 + 0x24) + *piVar3))(piVar3);
   do {
     piVar1 = piVar3;
