@@ -672,7 +672,10 @@ typedef struct SwvKeyframeSequence {
  *   +0x38 / +0x3c     the section's Checksum read / the Adler-32 computed (section 6.5)
  *   +0x40             the Objects' bytes still to read (TotalSectionLength - 13)
  *   +0x44             the object bytes the record reader took (must equal +0x34)
- *   +0x48 / +0x54     the two file identifiers (section 5; 12 bytes each)
+ *   +0x48 / +0x54     the two file identifiers (section 5; 12 bytes each): constant byte strings
+ *                     (swvByteString_Construct: +0 the vtable, +4 the bytes, +8 the length 12), the
+ *                     M3G one "\xabJSR184\xbb\r\n\x1a\n" (swvM3GIdentifier_Construct, vtable 0x01002260)
+ *                     and Swerve's "\xbbSWERVE\xab\r\n\x1a\n" (swvSwerveIdentifier_Construct, 0x01002264)
  *   +0x64             the read's state: 0 new, 1 begun, 2 reading, 3 ended, 4 failed
  *   +0x70 .. +0x7c    the record reader's state, ObjectType byte, Length and record buffer (section 7)
  * The section reader (+0x10) is one of two subclasses of an abstract base (swvSection_Construct, vtable

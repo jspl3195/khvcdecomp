@@ -173,7 +173,7 @@ void FUN_01029ff8(int *param_1,int param_2);   /* 0x01029FF8, no Ghidra function
 void FUN_0102a138(int *param_1,int param_2);   /* 0x0102A138, no Ghidra function */
 void FUN_0102a4cc(int *param_1,int param_2);   /* 0x0102A4CC, no Ghidra function */
 void FUN_0102a6d8(int *param_1,int param_2);   /* 0x0102A6D8, no Ghidra function */
-void FUN_0102a804(int *param_1,int param_2);   /* 0x0102A804, no Ghidra function */
+void swvSwerveIdentifier_Destroy(uint8 *identifier,int32 deleting);   /* 0x0102A804 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_0102a84c(int *param_1,int param_2);   /* 0x0102A84C, no Ghidra function */
 void swvSectionStored_Destroy(uint8 *section,int32 freeIt);   /* 0x0102A974, no Ghidra function */
 void swvSectionZlib_Destroy(uint8 *section,int32 freeIt);   /* 0x0102A9B0, no Ghidra function */
@@ -989,7 +989,7 @@ int * FUN_01027e10(int *param_1);
 void swvHalfwordArray_Construct(uint8 *array);   /* 0x01027E6C GUESS: name, see swv21brew.c */
 void FUN_01027e90(undefined4 *param_1);
 void swvSection_Construct(uint8 *section);   /* 0x01027EC0 GUESS: name, see swv21brew.c */
-void FUN_01027ed4(int *param_1,int param_2,int param_3);
+void swvByteString_Construct(uint8 *string,const uint8 *bytes,int32 length);   /* 0x01027ED4 GUESS: name, see swv21brew.c */
 int * FUN_01027eec(int *param_1);
 undefined4 * FUN_01028030(undefined4 *param_1,undefined4 *param_2);
 undefined4 * FUN_01028344(undefined4 *param_1,undefined4 param_2,undefined4 *param_3);
@@ -1002,8 +1002,8 @@ void FUN_01028758(int *param_1);
 int * FUN_010287cc(int *param_1);
 void FUN_0102885c(int *param_1);
 int * FUN_01028898(int *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-int * FUN_01028948(int *param_1);
-int * FUN_0102897c(int *param_1);
+uint8 *swvM3GIdentifier_Construct(uint8 *identifier);   /* 0x01028948 GUESS: name, see swv21brew.c */
+uint8 *swvSwerveIdentifier_Construct(uint8 *identifier);   /* 0x0102897C GUESS: name, see swv21brew.c */
 undefined4 * FUN_010289b0(undefined4 *param_1,undefined4 *param_2);
 void FUN_01028a3c(undefined4 *param_1);
 void FUN_01028a6c(int param_1);
@@ -1054,8 +1054,8 @@ void FUN_01029d1c(int *param_1,int param_2);
 void FUN_01029d74(int *param_1,int param_2);
 void FUN_01029e10(int *param_1,int param_2);
 void FUN_01029eb8(int *param_1,int param_2);
-void FUN_01029fdc(int *param_1,int param_2);
-void FUN_0102a7c8(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
+void swvByteString_Destroy(uint8 *string,int32 deleting);   /* 0x01029FDC GUESS: name, see swv21brew.c */
+void swvM3GIdentifier_Destroy(uint8 *identifier,int32 deleting);   /* 0x0102A7C8 GUESS: name, see swv21brew.c */
 void FUN_0102a898(int *param_1,int param_2);
 void FUN_0102a910(int *param_1,int param_2);
 void FUN_0102b194(int32 *holder,int32 deleting);
