@@ -30,7 +30,7 @@ extern AEEHelperFuncs *g_pHelperFuncs;   /* 0x00FFFFFC */
 
 /* ---- prototypes, address order ---------------------------------------------------- */
 void * FUN_010036a0(int param_1,int param_2);   /* 0x010036A0, no Ghidra function */
-void * FUN_010036ac(int param_1,int param_2);   /* 0x010036AC, no Ghidra function */
+uint32 *swvWordArray_Allocate(uint8 *array,int32 capacity);   /* 0x010036AC no Ghidra function; GUESS: name, see swv21brew.c */
 void * FUN_010036b8(int param_1,int param_2);   /* 0x010036B8, no Ghidra function */
 void * FUN_010036c4(int param_1,int param_2);   /* 0x010036C4, no Ghidra function */
 void * FUN_010036d0(int param_1,int param_2);   /* 0x010036D0, no Ghidra function */
@@ -57,7 +57,7 @@ void * FUN_01003a10(int param_1,int param_2);   /* 0x01003A10, no Ghidra functio
 int32 swvSectionStored_Get08(const uint8 *section);   /* 0x01007D60, no Ghidra function; GUESS: name */
 int32 swvSectionZlib_Get0c(const uint8 *section);   /* 0x01007D68, no Ghidra function */
 void FUN_01008754(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x01008754, no Ghidra function */
-void FUN_010087ac(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x010087AC, no Ghidra function */
+void swvWordArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count);   /* 0x010087AC no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01008804(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x01008804, no Ghidra function */
 void FUN_0100885c(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x0100885C, no Ghidra function */
 int32 swv_CloseApplet(void);   /* 0x010398A4, no Ghidra function */
@@ -92,7 +92,7 @@ void FUN_01009548(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x0100954
 void FUN_010095e0(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x010095E0, no Ghidra function */
 int32 swvSectionStored_Feed(uint8 *section,const uint8 *data,int32 length);   /* 0x01009BA4, no Ghidra function */
 void FUN_01009c80(int param_1,void *param_2);   /* 0x01009C80, no Ghidra function */
-void FUN_01009c88(int param_1,void *param_2);   /* 0x01009C88, no Ghidra function */
+void swvWordArray_Free(uint8 *array,uint32 *items);   /* 0x01009C88 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01009c90(int param_1,void *param_2);   /* 0x01009C90, no Ghidra function */
 void FUN_01009c98(int param_1,void *param_2);   /* 0x01009C98, no Ghidra function */
 void FUN_01009ca0(int param_1,void *param_2);   /* 0x01009CA0, no Ghidra function */
@@ -165,7 +165,7 @@ void swvRaster_SetPixels(uint8 *raster,uint16 *pixels);   /* 0x01026540, no Ghid
 void swvRenderer_SetTargetPixels(uint8 *renderer,uint8 *graphics);   /* 0x010266B0, no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01029b58(int *param_1,int param_2);   /* 0x01029B58, no Ghidra function */
 void FUN_01029b74(int *param_1,int param_2);   /* 0x01029B74, no Ghidra function */
-void FUN_01029c6c(int *param_1,int param_2);   /* 0x01029C6C, no Ghidra function */
+void swvWordArray_Destroy(uint8 *array,int32 deleting);   /* 0x01029C6C no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01029cc4(int *param_1,int param_2);   /* 0x01029CC4, no Ghidra function */
 void FUN_01029f10(int *param_1,int param_2);   /* 0x01029F10, no Ghidra function */
 void FUN_01029fc8(int *param_1,int param_2);   /* 0x01029FC8, no Ghidra function */
@@ -980,7 +980,7 @@ void swvProceduralImage_ConstructArray(uint8 *holder);   /* 0x01027BF4 GUESS: na
 void swvObject3D_Construct(uint8 *object);   /* 0x01027C34 GUESS: name, see swv21brew.c */
 void FUN_01027c84(undefined4 *param_1);
 void swvArray_Construct(uint8 *array);   /* 0x01027CB4 GUESS: name, see swv21brew.c */
-void FUN_01027cd8(int *param_1);
+void swvWordArray_Construct(uint8 *array);   /* 0x01027CD8 GUESS: name, see swv21brew.c */
 void FUN_01027cfc(int param_1);
 int * FUN_01027d0c(int *param_1);
 int * FUN_01027d68(int *param_1);

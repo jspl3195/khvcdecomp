@@ -374,7 +374,10 @@ typedef struct SwvKeyframeSequence {
  *   +0x08             the count; -1 while swvArray_Reserve moves the items
  *   +0x0c             the capacity; the new buffer while swvArray_Reserve moves the items (every array
  *                     destructor frees it when +8 is -1, so a move that throws loses nothing)
- * Most array classes keep +4 swvArray_Reserve (callers pass the new capacity and the current count). */
+ * Most array classes keep +4 swvArray_Reserve (callers pass the new capacity and the current count).
+ * The word array (4-byte elements; swvWordArray_Construct), vtable 0x01001ED4: +0 swvWordArray_Destroy,
+ * +8 swvWordArray_Move, +0xc swvWordArray_Allocate, +0x10 swvWordArray_Free; the KeyframeSequence's
+ * keyframes (+0x3c), the M3G loader's vectorBias / vectorScale, FUN_01028898's +0xd4. */
 
 /* ---- Object3D, the base of every native object (no struct yet) --------------------------------
  * The fields every class shares (GUESS: the names; swvObject3D_AnimationTrackCount,

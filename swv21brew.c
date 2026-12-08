@@ -3492,14 +3492,16 @@ void * FUN_010036a0(int param_1,int param_2)
   return swv_NewArray(param_2 << 2);
 }
 
-/* ==== 0x010036AC  (file offset 0x036AC)  FUN_010036ac ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01001ED4 +0xc;
-   written from its disassembly (0x010036ac - 0x010036b4). Allocates an array of param_2 elements
-   (swv_NewArray, a tail jump; r1 is 0). param_1 (the object) is not read. */
-void * FUN_010036ac(int param_1,int param_2)
+/* ==== 0x010036AC  (file offset 0x036AC)  swvWordArray_Allocate ======================================= */
+/* A routine Ghidra has no function for, reached only through slot +0xc of the engine word array's
+   vtable 0x01001ED4; written from its disassembly. GUESS: name. Allocates the items for capacity 4-byte
+   elements (swv_NewArray of capacity * 4, a tail jump; r1 is set to 0, which swv_NewArray does not
+   read); array is not read. Evidence: 0x010036ac - 0x010036b4 (`lsl r0, r1, #2` / `mov r1, #0` / `b
+   0x0102cb54`). */
+uint32 *swvWordArray_Allocate(uint8 *array,int32 capacity)
 
 {
-  return swv_NewArray(param_2 << 2);
+  return (uint32 *)swv_NewArray(capacity << 2);
 }
 
 /* ==== 0x010036B8  (file offset 0x036B8)  FUN_010036b8 ================================================ */
@@ -7971,34 +7973,37 @@ void FUN_01008754(int param_1,uint32 *src,uint32 *dst,int32 count)
   }
 }
 
-/* ==== 0x010087AC  (file offset 0x087AC)  FUN_010087ac ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01001ED4 +0x8;
-   written from its disassembly (0x010087ac - 0x01008800). Moves `count` elements of 4 bytes from src to
-   dst (GUESS: an array traits method): when the two ranges do not overlap with one memory copy
-   (thunk_swv_memcpy, a tail jump), otherwise element by element, back to front when dst is above src.
-   param_1 (the object) is not read. */
-void FUN_010087ac(int param_1,uint32 *src,uint32 *dst,int32 count)
+/* ==== 0x010087AC  (file offset 0x087AC)  swvWordArray_Move =========================================== */
+/* A routine Ghidra has no function for, reached only through slot +0x8 of the engine word array's
+   vtable 0x01001ED4; written from its disassembly. GUESS: name. Moves count 4-byte elements from source
+   to destination (array is not read): when the two ranges do not overlap with one memory copy
+   (thunk_swv_memcpy, a tail jump), otherwise a word at a time, back to front when destination is above
+   source. r0 is left as the copy or the loop leaves it, hence void. Evidence: 0x010087ac - 0x01008800
+   (`add ip, r2, r3, lsl #2` / `cmp ip, r1`, `addhi r2, r1, r3, lsl #2` / `cmphi r2, r0`, `bls
+   0x01039dec`, `ldrne r0, [r2, #-4]!` / `strne r0, [ip, #-4]!` back to front, `ldrne r3, [r1], #4` /
+   `strne r3, [r0], #4` front to back). */
+void swvWordArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count)
 
 {
-  uint32 *srcEnd = src + count;
-  uint32 *dstEnd = dst + count;
+  uint32 *sourceEnd = source + count;
+  uint32 *destinationEnd = destination + count;
 
-  if (dstEnd <= src || srcEnd <= dst) {
-    thunk_swv_memcpy(dst,src,count * 4);
+  if (destinationEnd <= source || sourceEnd <= destination) {
+    thunk_swv_memcpy(destination,source,count * 4);
     return;
   }
-  if (src < dst) {
-    while (srcEnd != src) {
-      srcEnd = srcEnd - 1;
-      dstEnd = dstEnd - 1;
-      *dstEnd = *srcEnd;
+  if (source < destination) {
+    while (sourceEnd != source) {
+      sourceEnd = sourceEnd - 1;
+      destinationEnd = destinationEnd - 1;
+      *destinationEnd = *sourceEnd;
     }
   }
-  else if (src != dst) {
-    while (src != srcEnd) {
-      *dst = *src;
-      dst = dst + 1;
-      src = src + 1;
+  else if (source != destination) {
+    while (source != sourceEnd) {
+      *destination = *source;
+      destination = destination + 1;
+      source = source + 1;
     }
   }
 }
@@ -9428,15 +9433,14 @@ void FUN_01009c80(int param_1,void *param_2)
   return;
 }
 
-/* ==== 0x01009C88  (file offset 0x09C88)  FUN_01009c88 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01001ED4 +0x10;
-   written from its disassembly (0x01009c88 - 0x01009c8c). Frees the array param_2 (helper_free, a tail
-   jump). param_1 (the object) is not read. */
-void FUN_01009c88(int param_1,void *param_2)
+/* ==== 0x01009C88  (file offset 0x09C88)  swvWordArray_Free =========================================== */
+/* A routine Ghidra has no function for, reached only through slot +0x10 of the engine word array's
+   vtable 0x01001ED4; written from its disassembly. GUESS: name. Frees the items (helper_free, a tail
+   jump); array is not read. Evidence: 0x01009c88 - 0x01009c8c (`mov r0, r1` / `b 0x01029908`). */
+void swvWordArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(param_2);
-  return;
+  helper_free(items);
 }
 
 /* ==== 0x01009C90  (file offset 0x09C90)  FUN_01009c90 ================================================ */
@@ -27133,21 +27137,21 @@ void swvM3G_ReadRayIntersection(uint8 *intersection,uint8 *stream)
    0xb0 .. STEP 0xb4) and repeat mode (+0x20: CONSTANT 0xc0, LOOP 0xc1) (FUN_010196cc), the encoding (a
    Byte, above 2 -1202, the file is bad), the duration (+0x28, UInt32, below 1 -1202; +0x24 the same as a
    float, swv_fflt), validRangeFirst and validRangeLast (kept for the end), componentCount (+0x34: below 1
-   -1202, and SLERP 0xb1 / SQUAD 0xb3 need 4) and keyframeCount (+0x38, below 1 -1202); error -4 when
-   the keyframes' words (swvKeyframeSequence_KeyframeWords each) pass 0x7fffffff, then the keyframe array
-   (+0x3c, its data +0x40) sized (FUN_01023184). Each keyframe: its time (UInt32, thunk_FUN_01019abc;
-   -1202 when negative) and componentCount values: encoding 0 Float32s (FUN_01019a0c); encodings 1 and 2
-   the vectorBias and vectorScale first (two engine float arrays, swv_New_2(0x10) / FUN_01027cd8, kept on
-   the engine's cleanup stack, swvCleanupStack_Push, and read by FUN_010199ac), then Bytes (FUN_01019640)
-   or UInt16s (FUN_01019a98), each bias + scale * (value / 255 or 65535); the two arrays released at the
-   end (FUN_0102b784). Last the valid range set (FUN_01023af0: KeyframeSequence.setValidRange, error -1101
-   out of range; a tail jump, whose code Ghidra had pasted here). Evidence: 0x0101f0b4 - 0x0101f3d0 (r0 and
-   r1 kept for swvM3G_ReadObject3D: Ghidra had dropped them; `cmp r0, #1` / `blt` and `cmp r1, #0xb1` /
-   `cmpne r1, #0xb3` / `bne` / `cmp r0, #4` / `beq` past the error (Ghidra had 0xb1 alone as an error);
-   `smull` / `subs` / `sbc` / `subs` / `sbcs` from the double 0.0 (0x0101f3d8) / `mvnlt r0, #3`; the bias
-   at sp + 4 read first, the scale at sp; `bl 0x0103f240` (swv_frdiv: the value / the range), `bl
-   0x0103f604` (swv_fmul, the scale first), `bl 0x0103eee8` (swv_fadd, the bias second); `b 0x01023af0`
-   with the range from sp + 0xc / sp + 8). */
+   -1202, and SLERP 0xb1 / SQUAD 0xb3 need 4) and keyframeCount (+0x38, below 1 -1202); error -4 when the
+   keyframes' words (swvKeyframeSequence_KeyframeWords each) pass 0x7fffffff, then the keyframe array
+   (+0x3c, its data +0x40) sized (FUN_01023184). Each keyframe: its time (UInt32, thunk_FUN_01019abc; -1202
+   when negative) and componentCount values: encoding 0 Float32s (FUN_01019a0c); encodings 1 and 2 the
+   vectorBias and vectorScale first (two engine float arrays, swv_New_2(0x10) / swvWordArray_Construct,
+   kept on the engine's cleanup stack, swvCleanupStack_Push, and read by FUN_010199ac), then Bytes
+   (FUN_01019640) or UInt16s (FUN_01019a98), each bias + scale * (value / 255 or 65535); the two arrays
+   released at the end (FUN_0102b784). Last the valid range set (FUN_01023af0:
+   KeyframeSequence.setValidRange, error -1101 out of range; a tail jump, whose code Ghidra had pasted
+   here). Evidence: 0x0101f0b4 - 0x0101f3d0 (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra had dropped
+   them; `cmp r0, #1` / `blt` and `cmp r1, #0xb1` / `cmpne r1, #0xb3` / `bne` / `cmp r0, #4` / `beq` past
+   the error (Ghidra had 0xb1 alone as an error); `smull` / `subs` / `sbc` / `subs` / `sbcs` from the
+   double 0.0 (0x0101f3d8) / `mvnlt r0, #3`; the bias at sp + 4 read first, the scale at sp; `bl
+   0x0103f240` (swv_frdiv: the value / the range), `bl 0x0103f604` (swv_fmul, the scale first), `bl
+   0x0103eee8` (swv_fadd, the bias second); `b 0x01023af0` with the range from sp + 0xc / sp + 8). */
 void swvM3G_ReadKeyframeSequence(SwvKeyframeSequence *sequence,uint8 *stream)
 
 {
@@ -27207,12 +27211,12 @@ void swvM3G_ReadKeyframeSequence(SwvKeyframeSequence *sequence,uint8 *stream)
   else if (encoding == 1 || encoding == 2) {
     bias = (uint8 *)swv_New_2(0x10);
     if (bias != NULL) {
-      FUN_01027cd8((int *)bias);
+      swvWordArray_Construct(bias);
       swvCleanupStack_Push(swv_CleanupStack(),(int32)bias);
     }
     scale = (uint8 *)swv_New_2(0x10);
     if (scale != NULL) {
-      FUN_01027cd8((int *)scale);
+      swvWordArray_Construct(scale);
       swvCleanupStack_Push(swv_CleanupStack(),(int32)scale);
     }
     FUN_010199ac((int32)stream,(int32)bias,sequence->componentCount);
@@ -35847,15 +35851,24 @@ void swvArray_Construct(uint8 *array)
   *(uint32 *)(array + 0xc) = 0;
 }
 
-/* ==== 0x01027CD8  (file offset 0x27CD8)  FUN_01027cd8 ================================================ */
-void FUN_01027cd8(int *param_1)
+/* ==== 0x01027CD8  (file offset 0x27CD8)  swvWordArray_Construct ====================================== */
+/* GUESS: name. Constructs an engine word array (swv_types.h, the engine dynamic array): an array of
+   4-byte elements, class vtable 0x01001ED4 (+0 swvWordArray_Destroy, +4 swvArray_Reserve, +8
+   swvWordArray_Move, +0xc swvWordArray_Allocate, +0x10 swvWordArray_Free); the items (+4), count (+8)
+   and capacity (+0xc) 0 first, then the vtable: the base part folded in (no swvArray_Construct call,
+   the base vtable never stored). Callers: swvM3G_ReadKeyframeSequence (the vectorBias and vectorScale
+   arrays of encodings 1 and 2, 0x10 bytes each from swv_New_2) and the KeyframeSequence constructor
+   FUN_01028cc8 (its keyframe array, +0x3c). FUN_01028898 makes one too, at its +0xd4
+   (swvArray_Construct, then this class's vtable). r0 is left the array; none of the 3 call sites reads
+   it, hence void. Evidence: 0x01027cd8 - 0x01027cf4 (`mov r1, #0` / `str r1` at #4, #8, #0xc, `ldr r1,
+   [pc, #8]` / `add r1, pc, r1` / `str r1, [r0]`, `bx lr`). */
+void swvWordArray_Construct(uint8 *array)
 
 {
-  param_1[1] = 0;
-  param_1[2] = 0;
-  param_1[3] = 0;
-  *param_1 = DATA_AT_01001ED4_OFFSET + 0x1027cf4;
-  return;
+  *(uint32 *)(array + 4) = 0;
+  *(uint32 *)(array + 8) = 0;
+  *(uint32 *)(array + 0xc) = 0;
+  *(uint32 *)array = DATA_AT_01001ED4_OFFSET + 0x1027cf4;
 }
 
 /* ==== 0x01027CFC  (file offset 0x27CFC)  FUN_01027cfc ================================================ */
@@ -36702,7 +36715,7 @@ int * FUN_01028cc8(int *param_1)
   param_1[0xc] = 0;
   param_1[0xd] = 0;
   param_1[0xe] = 0;
-  FUN_01027cd8(param_1 + 0xf);
+  swvWordArray_Construct((uint8 *)(param_1 + 0xf));
   param_1[0x13] = 0;
   return param_1;
 }
@@ -37597,22 +37610,25 @@ void FUN_01029c14(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x01029C6C  (file offset 0x29C6C)  FUN_01029c6c ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01001ED4 +0x0;
-   written from its disassembly (0x01029c6c - 0x01029cb8). Destructor (GUESS): its class's vtable, frees
-   the buffer at +4 and, when +8 is -1, the one at +0xc; then the base class's vtable and, when param_2
-   is set, frees the object (through helper_free's second entry, 0x0102990c; a tail jump). */
-void FUN_01029c6c(int *param_1,int param_2)
+/* ==== 0x01029C6C  (file offset 0x29C6C)  swvWordArray_Destroy ======================================== */
+/* A routine Ghidra has no function for, reached only through slot +0x0 of the engine word array's
+   vtable 0x01001ED4; written from its disassembly. GUESS: name. The word array's destructor: its vtable
+   stored again, the items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under
+   way), the new buffer at +0xc; then the root table 0x0100203C (swvArray_Destroy's work, inline) and,
+   when deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail jump).
+   Evidence: 0x01029c6c - 0x01029cb8 (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1`
+   / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` / `movne r0, r4` / `bne
+   0x0102990c`). */
+void swvWordArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_01001ED4_OFFSET_3 + 0x1029c84;
-  helper_free((void *)param_1[1]);
-  if (param_1[2] == -1)
-    helper_free((void *)param_1[3]);
-  *param_1 = DATA_AT_0100203C_OFFSET_42 + 0x1029ca8;
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  *(uint32 *)array = DATA_AT_01001ED4_OFFSET_3 + 0x1029c84;
+  helper_free(*(void **)(array + 4));
+  if (*(int32 *)(array + 8) == -1)
+    helper_free(*(void **)(array + 0xc));
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_42 + 0x1029ca8;
+  if (deleting != 0)
+    helper_free(array);
 }
 
 /* ==== 0x01029CC4  (file offset 0x29CC4)  FUN_01029cc4 ================================================ */
