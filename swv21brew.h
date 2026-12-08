@@ -34,7 +34,7 @@ uint32 *swvWordArray_Allocate(uint8 *array,int32 capacity);   /* 0x010036AC no G
 void * FUN_010036b8(int param_1,int param_2);   /* 0x010036B8, no Ghidra function */
 void * FUN_010036c4(int param_1,int param_2);   /* 0x010036C4, no Ghidra function */
 void * FUN_010036d0(int param_1,int param_2);   /* 0x010036D0, no Ghidra function */
-void * FUN_010036dc(int param_1,int param_2);   /* 0x010036DC, no Ghidra function */
+uint16 *swvHalfwordArray_Allocate(uint8 *array,int32 capacity);   /* 0x010036DC no Ghidra function; GUESS: name, see swv21brew.c */
 void * FUN_010036e8(int param_1,int param_2);   /* 0x010036E8, no Ghidra function */
 void * FUN_010036f4(int param_1,int param_2);   /* 0x010036F4, no Ghidra function */
 void FUN_01003700(undefined4 param_1,int param_2);   /* 0x01003700, no Ghidra function */
@@ -66,7 +66,7 @@ void swvCleanupFrame_Push(uint8 *frame,int32 object);   /* 0x01018188, no Ghidra
 void swvCleanupFrame_Open(uint8 *frame);   /* 0x010125BC, no Ghidra function */
 void swvCleanupFrame_Pop(uint8 *frame,int32 object);   /* 0x010171B8, no Ghidra function */
 void FUN_010088cc(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x010088CC, no Ghidra function */
-void FUN_0100893c(int param_1,uint16 *src,uint16 *dst,int32 count);   /* 0x0100893C, no Ghidra function */
+void swvHalfwordArray_Move(uint8 *array,uint16 *source,uint16 *destination,int32 count);   /* 0x0100893C no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_010089ac(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x010089AC, no Ghidra function */
 void FUN_01008a1c(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x01008A1C, no Ghidra function */
 void FUN_01008a74(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x01008A74, no Ghidra function */
@@ -96,7 +96,7 @@ void swvWordArray_Free(uint8 *array,uint32 *items);   /* 0x01009C88 no Ghidra fu
 void FUN_01009c90(int param_1,void *param_2);   /* 0x01009C90, no Ghidra function */
 void FUN_01009c98(int param_1,void *param_2);   /* 0x01009C98, no Ghidra function */
 void FUN_01009ca0(int param_1,void *param_2);   /* 0x01009CA0, no Ghidra function */
-void FUN_01009ca8(int param_1,void *param_2);   /* 0x01009CA8, no Ghidra function */
+void swvHalfwordArray_Free(uint8 *array,uint16 *items);   /* 0x01009CA8 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01009cec(int param_1,void *param_2);   /* 0x01009CEC, no Ghidra function */
 void FUN_01009cf4(int param_1,void *param_2);   /* 0x01009CF4, no Ghidra function */
 longlong FUN_01009cfc(int param_1,int param_2);   /* 0x01009CFC, no Ghidra function */
@@ -167,7 +167,7 @@ void FUN_01029b58(int *param_1,int param_2);   /* 0x01029B58, no Ghidra function
 void FUN_01029b74(int *param_1,int param_2);   /* 0x01029B74, no Ghidra function */
 void swvWordArray_Destroy(uint8 *array,int32 deleting);   /* 0x01029C6C no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01029cc4(int *param_1,int param_2);   /* 0x01029CC4, no Ghidra function */
-void FUN_01029f10(int *param_1,int param_2);   /* 0x01029F10, no Ghidra function */
+void swvHalfwordArray_Destroy(uint8 *array,int32 deleting);   /* 0x01029F10 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01029fc8(int *param_1,int param_2);   /* 0x01029FC8, no Ghidra function */
 void FUN_01029ff8(int *param_1,int param_2);   /* 0x01029FF8, no Ghidra function */
 void FUN_0102a138(int *param_1,int param_2);   /* 0x0102A138, no Ghidra function */
@@ -986,7 +986,7 @@ int * FUN_01027d0c(int *param_1);
 int * FUN_01027d68(int *param_1);
 void FUN_01027dbc(undefined4 *param_1);
 int * FUN_01027e10(int *param_1);
-void FUN_01027e6c(int *param_1);
+void swvHalfwordArray_Construct(uint8 *array);   /* 0x01027E6C GUESS: name, see swv21brew.c */
 void FUN_01027e90(undefined4 *param_1);
 void FUN_01027ec0(int *param_1);
 void FUN_01027ed4(int *param_1,int param_2,int param_3);

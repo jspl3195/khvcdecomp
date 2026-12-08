@@ -3534,14 +3534,16 @@ void * FUN_010036d0(int param_1,int param_2)
   return swv_NewArray(param_2);
 }
 
-/* ==== 0x010036DC  (file offset 0x036DC)  FUN_010036dc ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01001FC0 +0xc;
-   written from its disassembly (0x010036dc - 0x010036e4). Allocates an array of param_2 elements
-   (swv_NewArray, a tail jump; r1 is 0). param_1 (the object) is not read. */
-void * FUN_010036dc(int param_1,int param_2)
+/* ==== 0x010036DC  (file offset 0x036DC)  swvHalfwordArray_Allocate =================================== */
+/* A routine Ghidra has no function for, reached only through slot +0xc of the engine halfword array's
+   vtable 0x01001FC0; written from its disassembly. GUESS: name. Allocates the items for capacity 2-byte
+   elements (swv_NewArray of capacity * 2, a tail jump; r1 is set to 0, which swv_NewArray does not
+   read); array is not read. Evidence: 0x010036dc - 0x010036e4 (`lsl r0, r1, #1` / `mov r1, #0` / `b
+   0x0102cb54`). */
+uint16 *swvHalfwordArray_Allocate(uint8 *array,int32 capacity)
 
 {
-  return swv_NewArray(param_2 << 1);
+  return (uint16 *)swv_NewArray(capacity << 1);
 }
 
 /* ==== 0x010036E8  (file offset 0x036E8)  FUN_010036e8 ================================================ */
@@ -8104,34 +8106,37 @@ void FUN_010088cc(int param_1,uint8 *src,uint8 *dst,int32 count)
   }
 }
 
-/* ==== 0x0100893C  (file offset 0x0893C)  FUN_0100893c ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01001FC0 +0x8;
-   written from its disassembly (0x0100893c - 0x010089a8). Moves `count` elements of 2 bytes from src to
-   dst (GUESS: an array traits method): when the two ranges do not overlap with one memory copy
-   (thunk_swv_memcpy, a tail jump), otherwise element by element, back to front when dst is above src.
-   param_1 (the object) is not read. */
-void FUN_0100893c(int param_1,uint16 *src,uint16 *dst,int32 count)
+/* ==== 0x0100893C  (file offset 0x0893C)  swvHalfwordArray_Move ======================================= */
+/* A routine Ghidra has no function for, reached only through slot +0x8 of the engine halfword array's
+   vtable 0x01001FC0; written from its disassembly. GUESS: name. Moves count 2-byte elements from source
+   to destination (array is not read): when the two ranges do not overlap with one memory copy
+   (thunk_swv_memcpy, a tail jump), otherwise a halfword at a time, back to front when destination is
+   above source. r0 is left as the copy or the loop leaves it, hence void. Evidence: 0x0100893c -
+   0x010089a8 (`add ip, r2, r3, lsl #1` / `cmp ip, r1` / `bls`, `add r2, r1, r3, lsl #1` / `cmp r2, r0`
+   / `bhi`, `b 0x01039dec`, `ldrh r0, [r2, #-2]!` / `strh r0, [ip, #-2]!` back to front, `ldrh r3, [r1],
+   #2` / `strh r3, [r0], #2` front to back). */
+void swvHalfwordArray_Move(uint8 *array,uint16 *source,uint16 *destination,int32 count)
 
 {
-  uint16 *srcEnd = src + count;
-  uint16 *dstEnd = dst + count;
+  uint16 *sourceEnd = source + count;
+  uint16 *destinationEnd = destination + count;
 
-  if (dstEnd <= src || srcEnd <= dst) {
-    thunk_swv_memcpy(dst,src,count * 2);
+  if (destinationEnd <= source || sourceEnd <= destination) {
+    thunk_swv_memcpy(destination,source,count * 2);
     return;
   }
-  if (src < dst) {
-    while (srcEnd != src) {
-      srcEnd = srcEnd - 1;
-      dstEnd = dstEnd - 1;
-      *dstEnd = *srcEnd;
+  if (source < destination) {
+    while (sourceEnd != source) {
+      sourceEnd = sourceEnd - 1;
+      destinationEnd = destinationEnd - 1;
+      *destinationEnd = *sourceEnd;
     }
   }
-  else if (src != dst) {
-    while (src != srcEnd) {
-      *dst = *src;
-      dst = dst + 1;
-      src = src + 1;
+  else if (source != destination) {
+    while (source != sourceEnd) {
+      *destination = *source;
+      destination = destination + 1;
+      source = source + 1;
     }
   }
 }
@@ -9476,15 +9481,14 @@ void FUN_01009ca0(int param_1,void *param_2)
   return;
 }
 
-/* ==== 0x01009CA8  (file offset 0x09CA8)  FUN_01009ca8 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01001FC0 +0x10;
-   written from its disassembly (0x01009ca8 - 0x01009cac). Frees the array param_2 (helper_free, a tail
-   jump). param_1 (the object) is not read. */
-void FUN_01009ca8(int param_1,void *param_2)
+/* ==== 0x01009CA8  (file offset 0x09CA8)  swvHalfwordArray_Free ======================================= */
+/* A routine Ghidra has no function for, reached only through slot +0x10 of the engine halfword array's
+   vtable 0x01001FC0; written from its disassembly. GUESS: name. Frees the items (helper_free, a tail
+   jump); array is not read. Evidence: 0x01009ca8 - 0x01009cac (`mov r0, r1` / `b 0x01029908`). */
+void swvHalfwordArray_Free(uint8 *array,uint16 *items)
 
 {
-  helper_free(param_2);
-  return;
+  helper_free(items);
 }
 
 /* ==== 0x01009CB0  (file offset 0x09CB0)  FUN_01009cb0 ================================================ */
@@ -35969,15 +35973,24 @@ int * FUN_01027e10(int *param_1)
   return param_1;
 }
 
-/* ==== 0x01027E6C  (file offset 0x27E6C)  FUN_01027e6c ================================================ */
-void FUN_01027e6c(int *param_1)
+/* ==== 0x01027E6C  (file offset 0x27E6C)  swvHalfwordArray_Construct ================================== */
+/* GUESS: name. Constructs an engine halfword array (swv_types.h, the engine dynamic array): an array of
+   2-byte elements, class vtable 0x01001FC0 (+0 swvHalfwordArray_Destroy, +4 swvArray_Reserve, +8
+   swvHalfwordArray_Move, +0xc swvHalfwordArray_Allocate, +0x10 swvHalfwordArray_Free); the items (+4),
+   count (+8) and capacity (+0xc) 0 first, then the vtable: the base part folded in, as
+   swvWordArray_Construct. Its one caller is the TriangleStripArray constructor FUN_010290c4 (its two
+   arrays, +0x28 and +0x38; GUESS: the indices and the strip lengths, JSR-184 1.1, TriangleStripArray).
+   FUN_0100e724 (+0xe0), the Class24 (+0x48) and the renderer (+0x9ac) hold one too, made by
+   swvArray_Construct and then this class's vtable. r0 is left the array; neither call site reads it,
+   hence void. Evidence: 0x01027e6c - 0x01027e88 (`mov r1, #0` / `str r1` at #4, #8, #0xc, `ldr r1, [pc,
+   #8]` / `add r1, pc, r1` / `str r1, [r0]`, `bx lr`). */
+void swvHalfwordArray_Construct(uint8 *array)
 
 {
-  param_1[1] = 0;
-  param_1[2] = 0;
-  param_1[3] = 0;
-  *param_1 = DATA_AT_01001FC0_OFFSET_2 + 0x1027e88;
-  return;
+  *(uint32 *)(array + 4) = 0;
+  *(uint32 *)(array + 8) = 0;
+  *(uint32 *)(array + 0xc) = 0;
+  *(uint32 *)array = DATA_AT_01001FC0_OFFSET_2 + 0x1027e88;
 }
 
 /* ==== 0x01027E90  (file offset 0x27E90)  FUN_01027e90 ================================================ */
@@ -36893,14 +36906,14 @@ int * FUN_010290c4(int *param_1)
 {
   int iVar1;
   
-  FUN_01028430();
+  FUN_01028430(param_1);   /* Ghidra had dropped it */
   iVar1 = WORD_HEXADECIMAL_FFFD9378;
   *param_1 = WORD_HEXADECIMAL_FFFD9378 + 0x10290dc;
   param_1[1] = iVar1 + 0x10290e4;
   param_1[8] = 1;
   *(undefined2 *)(param_1 + 9) = 0;
-  FUN_01027e6c(param_1 + 10);
-  FUN_01027e6c(param_1 + 0xe);
+  swvHalfwordArray_Construct((uint8 *)(param_1 + 10));
+  swvHalfwordArray_Construct((uint8 *)(param_1 + 0xe));
   return param_1;
 }
 
@@ -37747,22 +37760,25 @@ void FUN_01029eb8(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x01029F10  (file offset 0x29F10)  FUN_01029f10 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01001FC0 +0x0;
-   written from its disassembly (0x01029f10 - 0x01029f5c). Destructor (GUESS): its class's vtable, frees
-   the buffer at +4 and, when +8 is -1, the one at +0xc; then the base class's vtable and, when param_2
-   is set, frees the object (through helper_free's second entry, 0x0102990c; a tail jump). */
-void FUN_01029f10(int *param_1,int param_2)
+/* ==== 0x01029F10  (file offset 0x29F10)  swvHalfwordArray_Destroy ==================================== */
+/* A routine Ghidra has no function for, reached only through slot +0x0 of the engine halfword array's
+   vtable 0x01001FC0; written from its disassembly. GUESS: name. The halfword array's destructor: its
+   vtable stored again, the items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move
+   under way), the new buffer at +0xc; then the root table 0x0100203C (swvArray_Destroy's work, inline)
+   and, when deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail jump).
+   Evidence: 0x01029f10 - 0x01029f5c (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1`
+   / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` / `movne r0, r4` / `bne
+   0x0102990c`). */
+void swvHalfwordArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_01001FC0_OFFSET_4 + 0x1029f28;
-  helper_free((void *)param_1[1]);
-  if (param_1[2] == -1)
-    helper_free((void *)param_1[3]);
-  *param_1 = DATA_AT_0100203C_OFFSET_44 + 0x1029f4c;
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  *(uint32 *)array = DATA_AT_01001FC0_OFFSET_4 + 0x1029f28;
+  helper_free(*(void **)(array + 4));
+  if (*(int32 *)(array + 8) == -1)
+    helper_free(*(void **)(array + 0xc));
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_44 + 0x1029f4c;
+  if (deleting != 0)
+    helper_free(array);
 }
 
 /* ==== 0x01029FC8  (file offset 0x29FC8)  FUN_01029fc8 ================================================ */

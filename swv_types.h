@@ -377,7 +377,11 @@ typedef struct SwvKeyframeSequence {
  * Most array classes keep +4 swvArray_Reserve (callers pass the new capacity and the current count).
  * The word array (4-byte elements; swvWordArray_Construct), vtable 0x01001ED4: +0 swvWordArray_Destroy,
  * +8 swvWordArray_Move, +0xc swvWordArray_Allocate, +0x10 swvWordArray_Free; the KeyframeSequence's
- * keyframes (+0x3c), the M3G loader's vectorBias / vectorScale, FUN_01028898's +0xd4. */
+ * keyframes (+0x3c), the M3G loader's vectorBias / vectorScale, FUN_01028898's +0xd4.
+ * The halfword array (2-byte elements; swvHalfwordArray_Construct), vtable 0x01001FC0: +0
+ * swvHalfwordArray_Destroy, +8 swvHalfwordArray_Move, +0xc swvHalfwordArray_Allocate, +0x10
+ * swvHalfwordArray_Free; the TriangleStripArray's two (+0x28, +0x38; its constructor FUN_010290c4; GUESS:
+ * the indices and the strip lengths), FUN_0100e724's +0xe0, the Class24's +0x48, the renderer's +0x9ac. */
 
 /* ---- Object3D, the base of every native object (no struct yet) --------------------------------
  * The fields every class shares (GUESS: the names; swvObject3D_AnimationTrackCount,
