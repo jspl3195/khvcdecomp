@@ -946,7 +946,7 @@ void FUN_01026348(void);
 void FUN_01026380(void);
 void FUN_010263e8(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void FUN_01026468(uint *param_1);
-undefined8 swvGraphics3D_ClipViewport(int param_1,int param_2);   /* 0x01026548 GUESS: name, see swv21brew.c */
+void swvGraphics3D_ClipViewport(uint8 *graphics);   /* 0x01026548 GUESS: name, see swv21brew.c */
 void FUN_010265fc(int param_1);
 void swvNode_SetDepth(uint8 *node,int32 parentDepth);   /* 0x01026614 GUESS: name, see swv21brew.c */
 void swvKeyframeSequence_Prepare(SwvKeyframeSequence *sequence);   /* 0x010266C0 GUESS: name, see swv21brew.c */

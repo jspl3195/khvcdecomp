@@ -5025,7 +5025,7 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
   iStack_30 = param_1;
   iVar6 = *(int *)(param_1 + 4);
   if (*(int *)(iVar6 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport(iVar6);
+    swvGraphics3D_ClipViewport((uint8 *)iVar6);
   }
   if (*(int *)(iVar6 + 0x80) == 0) {
     return 0;
@@ -5037,11 +5037,11 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
   iVar12 = *(int *)(iVar6 + 0x8c);
   iStack_70 = 1;
   if (*(int *)(iVar6 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport(iVar6);
+    swvGraphics3D_ClipViewport((uint8 *)iVar6);
   }
   iVar9 = *(int *)(param_1 + 4);
   if (*(int *)(iVar9 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport(iVar9);
+    swvGraphics3D_ClipViewport((uint8 *)iVar9);
   }
   iStack_74 = *(int *)(iVar6 + 0x58);
   iStack_78 = *(int *)(iVar6 + 0x5c);
@@ -5296,7 +5296,7 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
       iStack_c8 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
       iStack_cc = *(int *)(param_1 + 4);
       if (*(int *)(iStack_cc + 0x7c) != 0) {
-        swvGraphics3D_ClipViewport(iStack_cc);
+        swvGraphics3D_ClipViewport((uint8 *)iStack_cc);
       }
       if (*(int *)(iStack_cc + 0x68) != 0) {
         if (iVar11 < 0) {
@@ -21023,7 +21023,7 @@ void FUN_01017dc4(int param_1,int *param_2,int *param_3)
   }
   iVar3 = *(int *)(param_1 + 4);
   if (*(int *)(iVar3 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport(iVar3);
+    swvGraphics3D_ClipViewport((uint8 *)iVar3);
   }
   iVar1 = (int)((ulonglong)((longlong)iVar1 * (longlong)*(int *)(param_1 + 0xf0)) >> 0x20);
   *param_2 = iVar1;
@@ -21079,7 +21079,7 @@ void FUN_01017eb8(int param_1,int *param_2,int *param_3,int param_4)
   }
   iVar5 = *(int *)(param_1 + 4);
   if (*(int *)(iVar5 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport(iVar5);
+    swvGraphics3D_ClipViewport((uint8 *)iVar5);
   }
   lVar2 = (longlong)(int)uVar3 * (longlong)*(int *)(param_1 + 0xf0);
   iVar1 = (int)(((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10) + 0x8000) >> 0x10;
@@ -22973,7 +22973,7 @@ void FUN_0101a380(int param_1,int param_2,int param_3)
   }
   iVar1 = *(int *)(param_1 + 4);
   if (*(int *)(iVar1 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport(iVar1);
+    swvGraphics3D_ClipViewport((uint8 *)iVar1);
   }
   if (*(int *)(iVar1 + 0x80) != 0) {
     swv_Matrix4Copy(auStack_64);
@@ -23670,11 +23670,11 @@ void FUN_0101a89c(int param_1,int param_2)
   } while (iVar2 < 4);
   iVar2 = *(int *)(param_1 + 4);
   if (*(int *)(iVar2 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport(iVar2);
+    swvGraphics3D_ClipViewport((uint8 *)iVar2);
   }
   iVar7 = *(int *)(param_1 + 4);
   if (*(int *)(iVar7 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport(iVar7);
+    swvGraphics3D_ClipViewport((uint8 *)iVar7);
   }
   iVar8 = *(int *)(iVar2 + 0x58);
   iVar11 = iVar8 * 0x10;
@@ -24891,7 +24891,7 @@ void FUN_0101d01c(int param_1,int param_2,int param_3,int param_4,int param_5)
   }
   iVar2 = *(int *)(param_1 + 4);
   if (*(int *)(iVar2 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport(iVar2);
+    swvGraphics3D_ClipViewport((uint8 *)iVar2);
   }
   uVar1 = INTEGER_MINUS_1300;
   if (*(int *)(iVar2 + 0x80) == 0) {
@@ -24987,7 +24987,7 @@ int FUN_0101d21c(int *param_1,int param_2)
   
   iVar6 = param_1[1];
   if (*(int *)(iVar6 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport(iVar6);
+    swvGraphics3D_ClipViewport((uint8 *)iVar6);
   }
   uVar8 = INTEGER_MINUS_1300;
   if (*(int *)(iVar6 + 0x80) == 0) {
@@ -31825,7 +31825,7 @@ void swvGraphics3D_SetViewportValue(uint8 *graphics,int32 x,int32 y,int32 width,
   *(int32 *)(graphics + 0x50) = width;
   *(int32 *)(graphics + 0x54) = height;
   *(int32 *)(graphics + 0x7c) = 1;
-  swvGraphics3D_ClipViewport((int)graphics);
+  swvGraphics3D_ClipViewport(graphics);
   renderer = *(uint8 **)(graphics + 0xa8);
   vtable = *(int32 *)renderer;
   /* engine virtual call, slot +0x10: the renderer's (0x01002398) swvRenderer_SetViewport */
@@ -34655,59 +34655,42 @@ void FUN_01026468(uint *param_1)
 }
 
 /* ==== 0x01026548  (file offset 0x26548)  swvGraphics3D_ClipViewport ================================== */
-/* GUESS: name (not yet rewritten). Clips the Graphics3D's viewport (+0x48) to the clipped target
-   (+0x34): +0x7c = 0 (done), +0x6c the intersection (swv_RectIntersect), +0x80 1 when it is not empty;
-   then +0x58 / +0x5c the viewport's x, y less the clipped target's, +0x60 / +0x64 its width and height,
-   +0x68 1 when the intersection is not the whole viewport. The callers (the Background clear
+/* GUESS: name. Clips the Graphics3D's viewport (+0x48) to the clipped target (+0x34): +0x7c = 0 (done),
+   +0x6c a copy of the clipped target cut to the viewport (swv_RectIntersect), +0x80 its result (1 when
+   not empty); when not empty, +0x58 / +0x5c the viewport's x, y less the clipped target's (the viewport
+   in the target's coordinates), +0x60 / +0x64 its width and height, +0x68 1 when the intersection is
+   not the whole viewport (the viewport is cut). Callers (each when +0x7c is set): the Background clear
    FUN_01005104, the renderer's vtable +0x20 .. +0x30 methods, FUN_01017dc4 and FUN_01017eb8, each with
-   the renderer's +4, its Graphics3D; swvGraphics3D_SetViewportValue) call it when +0x7c is set. The
-   undefined8 result (CONCAT44 of two locals) and param_2 are Ghidra's reading of r0 - r3 pushed as
-   scratch space (the offsets stored over them) and popped on return: GUESS, no result its callers use. */
-undefined8 swvGraphics3D_ClipViewport(int param_1,int param_2)
+   the renderer's +4, its Graphics3D; swvGraphics3D_SetViewportValue. No result: r0 is popped from the
+   four words pushed as scratch space (the offsets stored through them; Ghidra's undefined8 and its
+   param_2), which no caller reads. Evidence: 0x01026548 - 0x010265f8 (`push {r0 - r4, lr}`, `ldm r1,
+   {r2, r3, ip, lr}` / `stm r0, ...` +0x34 to +0x6c, `bl 0x01013440` / `str r0, [r4, #0x80]` / `beq`,
+   the `sub`s, `stm sp, {r2, r3}` / `ldm r1, ...` / `stm r0, ...` at +0x58, the `cmpeq` chain / `moveq
+   r0, #0` / `mov r0, #1` / `str r0, [r4, #0x68]`, `pop {r0 - r4, pc}`). */
+void swvGraphics3D_ClipViewport(uint8 *graphics)
 
 {
-  int iVar1;
-  int iVar2;
-  bool bVar3;
-  bool bVar4;
-  int local_18;
-  int iStack_14;
-  
-  *(undefined4 *)(param_1 + 0x7c) = 0;
-  *(undefined4 *)(param_1 + 0x6c) = *(undefined4 *)(param_1 + 0x34);
-  *(undefined4 *)(param_1 + 0x70) = *(undefined4 *)(param_1 + 0x38);
-  *(undefined4 *)(param_1 + 0x74) = *(undefined4 *)(param_1 + 0x3c);
-  *(undefined4 *)(param_1 + 0x78) = *(undefined4 *)(param_1 + 0x40);
-  /* the clipped target (+0x6c, a copy of +0x34) against the viewport (+0x48) */
-  iVar1 = swv_RectIntersect((SwvRect *)(param_1 + 0x6c),(const SwvRect *)(param_1 + 0x48));
-  *(int *)(param_1 + 0x80) = iVar1;
-  local_18 = param_1;
-  iStack_14 = param_2;
-  if (iVar1 != 0) {
-    local_18 = *(int *)(param_1 + 0x48) - *(int *)(param_1 + 0x34);
-    iStack_14 = *(int *)(param_1 + 0x4c) - *(int *)(param_1 + 0x38);
-    *(int *)(param_1 + 0x58) = local_18;
-    *(int *)(param_1 + 0x5c) = iStack_14;
-    *(undefined4 *)(param_1 + 0x60) = *(undefined4 *)(param_1 + 0x50);
-    *(undefined4 *)(param_1 + 100) = *(undefined4 *)(param_1 + 0x54);
-    iVar2 = *(int *)(param_1 + 0x6c);
-    iVar1 = *(int *)(param_1 + 0x48);
-    bVar3 = iVar2 == iVar1;
-    if (bVar3) {
-      iVar2 = *(int *)(param_1 + 0x70);
-      iVar1 = *(int *)(param_1 + 0x4c);
-    }
-    bVar4 = bVar3 && iVar2 == iVar1;
-    if (bVar3 && iVar2 == iVar1) {
-      bVar4 = *(int *)(param_1 + 0x74) == *(int *)(param_1 + 0x50);
-    }
-    bVar3 = false;
-    if (bVar4) {
-      bVar3 = *(int *)(param_1 + 0x78) == *(int *)(param_1 + 0x54);
-    }
-    *(uint *)(param_1 + 0x68) = (uint)!bVar3;
+  const SwvRect *target = (const SwvRect *)(graphics + 0x34);
+  const SwvRect *viewport = (const SwvRect *)(graphics + 0x48);
+  SwvRect *clipped = (SwvRect *)(graphics + 0x6c);
+  int32 visible;
+
+  *(int32 *)(graphics + 0x7c) = 0;
+  clipped->x = target->x;
+  clipped->y = target->y;
+  clipped->width = target->width;
+  clipped->height = target->height;
+  visible = swv_RectIntersect(clipped,viewport);
+  *(int32 *)(graphics + 0x80) = visible;
+  if (visible != 0) {
+    *(int32 *)(graphics + 0x58) = viewport->x - target->x;
+    *(int32 *)(graphics + 0x5c) = viewport->y - target->y;
+    *(int32 *)(graphics + 0x60) = viewport->width;
+    *(int32 *)(graphics + 0x64) = viewport->height;
+    *(int32 *)(graphics + 0x68) =
+         clipped->x != viewport->x || clipped->y != viewport->y ||
+         clipped->width != viewport->width || clipped->height != viewport->height;
   }
-  return CONCAT44(iStack_14,local_18);
 }
 
 /* ==== 0x010265FC  (file offset 0x265FC)  FUN_010265fc ================================================ */
