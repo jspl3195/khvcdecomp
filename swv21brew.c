@@ -45421,7 +45421,8 @@ LAB_01031990:
     param_2[2] = (int)(pbVar11 + (param_2[2] - *param_2));
     *param_2 = (int)pbVar11;
     param_1[0xd] = uVar12;
-    param_3 = FUN_01031c90(param_1,param_2);
+    /* Ghidra had dropped r (r2 is fp, the r param_3 holds) */
+    param_3 = inflate_codes((inflate_blocks_state *)param_1,(z_stream *)param_2,param_3);
     if (param_3 != 1) goto LAB_01031ab8;
     param_3 = 0;
     inflate_codes_free((inflate_codes_state *)param_1[1],(z_stream *)param_2);
@@ -45573,398 +45574,309 @@ void FUN_01031c04(int *param_1,int param_2,int *param_3,undefined4 param_4)
   return;
 }
 
-/* ==== 0x01031C90  (file offset 0x31C90)  FUN_01031c90 ================================================ */
-int FUN_01031c90(int param_1,int *param_2,int param_3,undefined4 param_4)
+/* ==== 0x01031C90  (file offset 0x31C90)  inflate_codes =============================================== */
+/* zlib 1.1.4's inflate_codes(s, z, r) (infcodes.c, Mark Adler): the state machine that decodes one
+   fixed or dynamic block with the codes state s->sub[0] (START 0, LEN, LENEXT, DIST, DISTEXT, COPY,
+   LIT, WASH, END, BADCODE 9): hands off to inflate_fast while at least 258 window bytes and 10 input
+   bytes are left, otherwise decodes one code at a time, copying literals and matches into the window,
+   flushing it through inflate_flush when it fills. Returns through LEAVE, the binary's tail jump to
+   inflate_flush: Z_STREAM_END (1) at the end of the block, Z_DATA_ERROR (-3) with z->msg "invalid
+   literal/length code" or "invalid distance code", Z_STREAM_ERROR (-2) on a bad mode, or r (Z_OK, or
+   the caller's Z_BUF_ERROR) when input or output runs out. The four inflate_mask lookups each load the
+   table through their own literal. Called by inflate_blocks (mode CODES). Evidence: 0x01031c90 -
+   0x01032248 (the 10-way `addls pc, pc, r2, lsl #2` switch on c->mode, `bl inflate_fast`, three `bl
+   inflate_flush`, the tail jump `b inflate_flush` at 0x010320f4). */
+int32 inflate_codes(inflate_blocks_state *s,z_stream *z,int32 r)
 
 {
-  byte bVar1;
-  uint uVar2;
-  int iVar3;
-  undefined1 *puVar4;
-  byte *pbVar5;
-  undefined1 *puVar6;
-  undefined4 uVar7;
-  undefined1 *puVar8;
-  undefined1 *puVar9;
-  int iVar10;
-  undefined1 *puVar11;
-  code *pcVar12;
-  undefined4 unaff_r4;
-  undefined4 unaff_r5;
-  undefined4 *puVar13;
-  undefined4 unaff_r6;
-  uint uVar14;
-  undefined4 unaff_r7;
-  undefined4 unaff_r8;
-  uint uVar15;
-  undefined4 unaff_r9;
-  uint uVar16;
-  int iVar17;
-  byte *pbVar18;
-  undefined4 in_lr;
-  uint uVar19;
-  
-  pbVar18 = (byte *)*param_2;
-  uVar16 = param_2[1];
-  puVar4 = *(undefined1 **)(param_1 + 0x34);
-  uVar14 = *(uint *)(param_1 + 0x1c);
-  puVar13 = *(undefined4 **)(param_1 + 4);
-  uVar15 = *(uint *)(param_1 + 0x20);
-  if (puVar4 < *(undefined1 **)(param_1 + 0x30)) {
-    puVar9 = *(undefined1 **)(param_1 + 0x30) + (-1 - (int)puVar4);
-  }
-  else {
-    puVar9 = (undefined1 *)(*(int *)(param_1 + 0x2c) - (int)puVar4);
-  }
-LAB_01031cd0:
+  uint32 j;                 /* temporary storage */
+  inflate_huft *t;          /* temporary pointer */
+  uint32 e;                 /* extra bits or operation */
+  uint32 b;                 /* bit buffer */
+  uint32 k;                 /* bits in bit buffer */
+  uint8 *p;                 /* input data pointer */
+  uint32 n;                 /* bytes available there */
+  uint8 *q;                 /* output window write pointer */
+  uint32 m;                 /* bytes to end of window or read pointer */
+  uint8 *f;                 /* pointer to copy strings from */
+  int32 leave;              /* zlib's LEAVE: stop and flush */
+  inflate_codes_state *c;   /* codes state */
+
+  /* c->sub is zlib's union: code (tree sub[0], need sub[1]), lit (sub[0]), copy (get sub[0], dist
+     sub[1]) */
+  c = (inflate_codes_state *)s->sub[0];
+
+  /* copy input/output information to locals (LOAD; the UPDATE macro restores) */
+  p = z->next_in;
+  n = z->avail_in;
+  b = s->bitb;
+  k = s->bitk;
+  q = s->write;
+  m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
+
+  /* process input and output based on current state */
+  leave = 0;
   do {
-    switch(*puVar13) {
-    case 0:
-      if ((puVar9 < (undefined1 *)0x100 || puVar9 + -0x100 < (undefined1 *)0x2) || uVar16 < 10) {
-LAB_01031da0:
-        puVar13[3] = (uint)*(byte *)(puVar13 + 4);
-        puVar13[2] = puVar13[5];
-        *puVar13 = 1;
-        goto LAB_01031db8;
+    switch (c->mode) {   /* waiting for "i:"=input, "o:"=output, "x:"=nothing */
+    case 0:   /* START, x: set up for LEN */
+      if (m >= 258 && n >= 10) {
+        /* UPDATE */
+        s->bitb = b;
+        s->bitk = k;
+        z->avail_in = n;
+        z->total_in += (uint32)(p - z->next_in);
+        z->next_in = p;
+        s->write = q;
+        r = inflate_fast(c->lbits,c->dbits,c->ltree,c->dtree,s,z);
+        /* LOAD */
+        p = z->next_in;
+        n = z->avail_in;
+        b = s->bitb;
+        k = s->bitk;
+        q = s->write;
+        m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
+        if (r != 0) {
+          c->mode = r == 1 ? 7 : 9;   /* WASH : BADCODE */
+          break;
+        }
       }
-      *(uint *)(param_1 + 0x1c) = uVar14;
-      *(uint *)(param_1 + 0x20) = uVar15;
-      param_2[1] = uVar16;
-      param_2[2] = (int)(pbVar18 + (param_2[2] - *param_2));
-      *param_2 = (int)pbVar18;
-      *(undefined1 **)(param_1 + 0x34) = puVar4;
-      /* Ghidra had added a seventh argument */
-      param_3 = inflate_fast(*(undefined1 *)(puVar13 + 4),*(undefined1 *)((int)puVar13 + 0x11),
-                             (inflate_huft *)puVar13[5],(inflate_huft *)puVar13[6],
-                             (inflate_blocks_state *)param_1,(z_stream *)param_2);
-      puVar4 = *(undefined1 **)(param_1 + 0x34);
-      uVar16 = param_2[1];
-      pbVar18 = (byte *)*param_2;
-      uVar14 = *(uint *)(param_1 + 0x1c);
-      uVar15 = *(uint *)(param_1 + 0x20);
-      if (puVar4 < *(undefined1 **)(param_1 + 0x30)) {
-        puVar9 = *(undefined1 **)(param_1 + 0x30) + (-1 - (int)puVar4);
+      c->sub[1] = c->lbits;
+      c->sub[0] = (uint32)c->ltree;
+      c->mode = 1;   /* LEN */
+      /* falls through */
+    case 1:   /* LEN, i: get length/literal/eob next */
+      j = c->sub[1];
+      /* NEEDBITS(j) */
+      while (k < j) {
+        if (n == 0) {
+          leave = 1;
+          break;
+        }
+        r = 0;
+        n--;
+        b |= (uint32)*p++ << k;
+        k += 8;
       }
-      else {
-        puVar9 = (undefined1 *)(*(int *)(param_1 + 0x2c) - (int)puVar4);
+      if (leave)
+        break;
+      t = (inflate_huft *)c->sub[0] + (b & ((const uint32 *)(DATA_AT_010425CC_OFFSET_3 + 0x1031df0))[j]);
+      b >>= t->bits;
+      k -= t->bits;
+      e = t->exop;
+      if (e == 0) {   /* literal */
+        c->sub[0] = t->base;
+        c->mode = 6;   /* LIT */
+        break;
       }
-      if (param_3 == 0) goto LAB_01031da0;
-      if (param_3 == 1) {
-LAB_01031d98:
-        uVar7 = 7;
+      if (e & 16) {   /* length */
+        c->sub[0] = e & 15;
+        c->len = t->base;
+        c->mode = 2;   /* LENEXT */
+        break;
       }
-      else {
-        uVar7 = 9;
+      if ((e & 64) == 0) {   /* next table */
+        c->sub[1] = e;
+        c->sub[0] = (uint32)(t + t->base);
+        break;
       }
-      goto LAB_01032130;
-    case 1:
-LAB_01031db8:
-      for (; uVar14 < (uint)puVar13[3]; uVar14 = uVar14 + 8) {
-        if (uVar16 == 0) goto LAB_01031e60;
-        param_3 = 0;
-        uVar15 = uVar15 | (uint)*pbVar18 << (uVar14 & 0xff);
-        uVar16 = uVar16 - 1;
-        pbVar18 = pbVar18 + 1;
+      if (e & 32) {   /* end of block */
+        c->mode = 7;   /* WASH */
+        break;
       }
-      pbVar5 = (byte *)(puVar13[2] +
-                       (*(uint *)(DATA_AT_010425CC_OFFSET_3 + 0x1031df0 + puVar13[3] * 4) & uVar15) * 8);
-      uVar15 = uVar15 >> (uint)pbVar5[1];
-      uVar14 = uVar14 - pbVar5[1];
-      bVar1 = *pbVar5;
-      uVar2 = (uint)bVar1;
-      if (uVar2 == 0) {
-        puVar13[2] = *(undefined4 *)(pbVar5 + 4);
-        uVar7 = 6;
-        goto LAB_01032130;
-      }
-      if ((bVar1 & 0x10) != 0) {
-        puVar13[2] = uVar2 & 0xf;
-        puVar13[1] = *(undefined4 *)(pbVar5 + 4);
-        uVar7 = 2;
-        goto LAB_01032130;
-      }
-      if ((bVar1 & 0x40) == 0) goto LAB_01031f70;
-      if ((bVar1 & 0x20) != 0) goto LAB_01031d98;
-      *puVar13 = 9;
-      iVar10 = STRING_INVALID_LITERAL_SLASH_LENGTH_CODE_OFFSET + 0x1031e60;
-      goto LAB_01031f94;
-    case 2:
-      uVar2 = puVar13[2];
-      for (; uVar14 < uVar2; uVar14 = uVar14 + 8) {
-        if (uVar16 == 0) goto LAB_01031e60;
-        param_3 = 0;
-        uVar15 = uVar15 | (uint)*pbVar18 << (uVar14 & 0xff);
-        uVar16 = uVar16 - 1;
-        pbVar18 = pbVar18 + 1;
-      }
-      puVar13[1] = puVar13[1] + (*(uint *)(DATA_AT_010425CC_OFFSET_4 + 0x1031ec8 + uVar2 * 4) & uVar15);
-      uVar15 = uVar15 >> (uVar2 & 0xff);
-      uVar14 = uVar14 - uVar2;
-      puVar13[3] = (uint)*(byte *)((int)puVar13 + 0x11);
-      puVar13[2] = puVar13[6];
-      *puVar13 = 3;
+      c->mode = 9;   /* BADCODE: invalid code */
+      z->msg = (char *)(STRING_INVALID_LITERAL_SLASH_LENGTH_CODE_OFFSET + 0x1031e60);
+      r = -3;   /* Z_DATA_ERROR */
+      leave = 1;
       break;
-    case 3:
+    case 2:   /* LENEXT, i: getting length extra (have base) */
+      j = c->sub[0];
+      /* NEEDBITS(j) */
+      while (k < j) {
+        if (n == 0) {
+          leave = 1;
+          break;
+        }
+        r = 0;
+        n--;
+        b |= (uint32)*p++ << k;
+        k += 8;
+      }
+      if (leave)
+        break;
+      c->len += b & ((const uint32 *)(DATA_AT_010425CC_OFFSET_4 + 0x1031ec8))[j];
+      b >>= j;
+      k -= j;
+      c->sub[1] = c->dbits;
+      c->sub[0] = (uint32)c->dtree;
+      c->mode = 3;   /* DIST */
+      /* falls through */
+    case 3:   /* DIST, i: get distance next */
+      j = c->sub[1];
+      /* NEEDBITS(j) */
+      while (k < j) {
+        if (n == 0) {
+          leave = 1;
+          break;
+        }
+        r = 0;
+        n--;
+        b |= (uint32)*p++ << k;
+        k += 8;
+      }
+      if (leave)
+        break;
+      t = (inflate_huft *)c->sub[0] + (b & ((const uint32 *)(DATA_AT_010425CC_OFFSET_5 + 0x1031f30))[j]);
+      b >>= t->bits;
+      k -= t->bits;
+      e = t->exop;
+      if (e & 16) {   /* distance */
+        c->sub[0] = e & 15;
+        c->sub[1] = t->base;
+        c->mode = 4;   /* DISTEXT */
+        break;
+      }
+      if ((e & 64) == 0) {   /* next table */
+        c->sub[1] = e;
+        c->sub[0] = (uint32)(t + t->base);
+        break;
+      }
+      c->mode = 9;   /* BADCODE: invalid code */
+      z->msg = (char *)(STRING_INVALID_DISTANCE_CODE_OFFSET + 0x1031f98);
+      r = -3;   /* Z_DATA_ERROR */
+      leave = 1;
       break;
-    case 4:
-      uVar2 = puVar13[2];
-      for (; uVar14 < uVar2; uVar14 = uVar14 + 8) {
-        if (uVar16 == 0) goto LAB_01031e60;
-        param_3 = 0;
-        uVar15 = uVar15 | (uint)*pbVar18 << (uVar14 & 0xff);
-        uVar16 = uVar16 - 1;
-        pbVar18 = pbVar18 + 1;
+    case 4:   /* DISTEXT, i: getting distance extra */
+      j = c->sub[0];
+      /* NEEDBITS(j) */
+      while (k < j) {
+        if (n == 0) {
+          leave = 1;
+          break;
+        }
+        r = 0;
+        n--;
+        b |= (uint32)*p++ << k;
+        k += 8;
       }
-      uVar19 = *(uint *)(DATA_AT_010425CC_OFFSET_6 + 0x1031fd8 + uVar2 * 4) & uVar15;
-      uVar15 = uVar15 >> (uVar2 & 0xff);
-      uVar14 = uVar14 - uVar2;
-      *puVar13 = 5;
-      puVar13[3] = puVar13[3] + uVar19;
-      goto LAB_01031ff8;
-    case 5:
-LAB_01031ff8:
-      for (puVar11 = puVar4 + -puVar13[3]; puVar8 = puVar4,
-          puVar11 < *(undefined1 **)(param_1 + 0x28);
-          puVar11 = puVar11 + (*(int *)(param_1 + 0x2c) - (int)*(undefined1 **)(param_1 + 0x28))) {
-      }
-      while (puVar13[1] != 0) {
-        puVar4 = puVar8;
-        if (puVar9 == (undefined1 *)0x0) {
-          if (*(undefined1 **)(param_1 + 0x2c) == puVar8) {
-            puVar6 = *(undefined1 **)(param_1 + 0x30);
-            puVar4 = *(undefined1 **)(param_1 + 0x28);
-            if (puVar6 != puVar4) {
-              puVar9 = puVar4;
-              if (puVar4 < puVar6) {
-                puVar9 = puVar6 + (-1 - (int)puVar4);
-              }
-              if (puVar6 < puVar4) {
-                puVar9 = *(undefined1 **)(param_1 + 0x2c) + -(int)puVar4;
-              }
-              puVar8 = puVar4;
-              if (puVar9 != (undefined1 *)0x0) goto LAB_010320f8;
-            }
+      if (leave)
+        break;
+      c->sub[1] += b & ((const uint32 *)(DATA_AT_010425CC_OFFSET_6 + 0x1031fd8))[j];
+      b >>= j;
+      k -= j;
+      c->mode = 5;   /* COPY */
+      /* falls through */
+    case 5:   /* COPY, o: copying bytes in window, waiting for space */
+      f = q - c->sub[1];
+      while (f < s->window)             /* modulo window size-"while" instead */
+        f += s->end - s->window;        /* of "if" handles invalid distances */
+      while (c->len) {
+        /* NEEDOUT */
+        if (m == 0) {
+          /* WRAP */
+          if (q == s->end && s->read != s->window) {
+            q = s->window;
+            m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
           }
-          *(undefined1 **)(param_1 + 0x34) = puVar8;
-          param_3 = inflate_flush((inflate_blocks_state *)param_1,(z_stream *)param_2,param_3);
-          puVar4 = *(undefined1 **)(param_1 + 0x34);
-          puVar8 = *(undefined1 **)(param_1 + 0x30);
-          if (puVar4 < puVar8) {
-            puVar9 = puVar8 + (-1 - (int)puVar4);
-          }
-          else {
-            puVar9 = (undefined1 *)(*(int *)(param_1 + 0x2c) - (int)puVar4);
-          }
-          if (*(undefined1 **)(param_1 + 0x2c) == puVar4) {
-            puVar6 = *(undefined1 **)(param_1 + 0x28);
-            if (puVar8 != puVar6) {
-              puVar4 = puVar6;
-              if (puVar8 < puVar6) {
-                puVar9 = *(undefined1 **)(param_1 + 0x2c) + -(int)puVar6;
-              }
-              else {
-                puVar9 = puVar8 + (-1 - (int)puVar6);
-              }
+          if (m == 0) {
+            /* FLUSH */
+            s->write = q;
+            r = inflate_flush(s,z,r);
+            q = s->write;
+            m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
+            /* WRAP */
+            if (q == s->end && s->read != s->window) {
+              q = s->window;
+              m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
             }
-          }
-          if (puVar9 == (undefined1 *)0x0) goto LAB_010320bc;
-        }
-LAB_010320f8:
-        puVar6 = puVar11 + 1;
-        param_3 = 0;
-        *puVar4 = *puVar11;
-        puVar9 = puVar9 + -1;
-        if (*(undefined1 **)(param_1 + 0x2c) == puVar6) {
-          puVar6 = *(undefined1 **)(param_1 + 0x28);
-        }
-        puVar13[1] = puVar13[1] + -1;
-        puVar8 = puVar4 + 1;
-        puVar11 = puVar6;
-      }
-LAB_0103212c:
-      uVar7 = 0;
-      puVar4 = puVar8;
-      goto LAB_01032130;
-    case 6:
-      if (puVar9 == (undefined1 *)0x0) {
-        if (*(undefined1 **)(param_1 + 0x2c) == puVar4) {
-          puVar8 = *(undefined1 **)(param_1 + 0x30);
-          puVar11 = *(undefined1 **)(param_1 + 0x28);
-          if (puVar8 != puVar11) {
-            puVar9 = puVar11;
-            if (puVar11 < puVar8) {
-              puVar9 = puVar8 + (-1 - (int)puVar11);
-            }
-            if (puVar8 < puVar11) {
-              puVar9 = *(undefined1 **)(param_1 + 0x2c) + -(int)puVar11;
-            }
-            puVar4 = puVar11;
-            if (puVar9 != (undefined1 *)0x0) goto LAB_010321d4;
-          }
-        }
-        *(undefined1 **)(param_1 + 0x34) = puVar4;
-        iVar10 = param_3;
-        /* Ghidra had dropped r (r2 still param_3) */
-        param_3 = inflate_flush((inflate_blocks_state *)param_1,(z_stream *)param_2,param_3);
-        puVar4 = *(undefined1 **)(param_1 + 0x34);
-        puVar8 = *(undefined1 **)(param_1 + 0x30);
-        if (puVar8 <= puVar4) {
-          iVar10 = *(int *)(param_1 + 0x2c);
-        }
-        if (puVar4 < puVar8) {
-          puVar9 = puVar8 + (-1 - (int)puVar4);
-        }
-        else {
-          puVar9 = (undefined1 *)(iVar10 - (int)puVar4);
-        }
-        if (*(undefined1 **)(param_1 + 0x2c) == puVar4) {
-          puVar11 = *(undefined1 **)(param_1 + 0x28);
-          if (puVar8 != puVar11) {
-            if (puVar11 < puVar8) {
-              puVar9 = puVar8 + (-1 - (int)puVar11);
-            }
-            puVar4 = puVar11;
-            if (puVar8 < puVar11) {
-              puVar9 = *(undefined1 **)(param_1 + 0x2c) + -(int)puVar11;
+            if (m == 0) {
+              leave = 1;
+              break;
             }
           }
         }
-        if (puVar9 == (undefined1 *)0x0) goto LAB_01031e60;
+        r = 0;
+        /* OUTBYTE(*f++) */
+        *q++ = *f++;
+        m--;
+        if (f == s->end)
+          f = s->window;
+        c->len--;
       }
-LAB_010321d4:
-      param_3 = 0;
-      puVar9 = puVar9 + -1;
-      puVar8 = puVar4 + 1;
-      *puVar4 = (char)puVar13[2];
-      goto LAB_0103212c;
-    case 7:
-      *(undefined1 **)(param_1 + 0x34) = puVar4;
-      if (7 < uVar14) {
-        uVar14 = uVar14 - 8;
-        uVar16 = uVar16 + 1;
-        pbVar18 = pbVar18 + -1;
-      }
-      param_3 = inflate_flush((inflate_blocks_state *)param_1,(z_stream *)param_2,param_3);
-      puVar4 = *(undefined1 **)(param_1 + 0x34);
-      if (*(undefined1 **)(param_1 + 0x30) == puVar4) {
-        *puVar13 = 8;
-LAB_01032224:
-        param_3 = 1;
-LAB_010320bc:
-        *(uint *)(param_1 + 0x1c) = uVar14;
-        *(uint *)(param_1 + 0x20) = uVar15;
-        param_2[1] = uVar16;
-        iVar10 = (int)pbVar18 - *param_2;
-        param_2[2] = param_2[2] + iVar10;
-        *param_2 = (int)pbVar18;
-        *(undefined1 **)(param_1 + 0x34) = puVar4;
-      }
-      else {
-LAB_01031e60:
-        *(uint *)(param_1 + 0x1c) = uVar14;
-        *(uint *)(param_1 + 0x20) = uVar15;
-        param_2[1] = uVar16;
-        iVar10 = (int)pbVar18 - *param_2;
-        param_2[2] = param_2[2] + iVar10;
-        *param_2 = (int)pbVar18;
-        *(undefined1 **)(param_1 + 0x34) = puVar4;
-      }
-      uVar16 = *(uint *)(param_1 + 0x30);
-      uVar15 = *(uint *)(param_1 + 0x34);
-      iVar17 = param_2[3];
-      if (uVar15 < uVar16) {
-        uVar15 = *(uint *)(param_1 + 0x2c);
-      }
-      uVar2 = param_2[4];
-      uVar14 = uVar15 - uVar16;
-      if (uVar2 < uVar15 - uVar16) {
-        uVar14 = uVar2;
-      }
-      if ((uVar14 != 0) && (param_3 == -5)) {
-        param_3 = 0;
-      }
-      param_2[4] = uVar2 - uVar14;
-      param_2[5] = param_2[5] + uVar14;
-      pcVar12 = *(code **)(param_1 + 0x38);
-      if (pcVar12 != (code *)0x0) {
-        iVar10 = (*pcVar12)(*(undefined4 *)(param_1 + 0x3c),uVar16,uVar14,pcVar12,iVar10,unaff_r4,
-                            unaff_r5,unaff_r6,unaff_r7,unaff_r8,unaff_r9,in_lr);
-        *(int *)(param_1 + 0x3c) = iVar10;
-        param_2[0xc] = iVar10;
-      }
-      thunk_swv_memcpy(iVar17,uVar16,uVar14);
-      iVar10 = uVar16 + uVar14;
-      iVar17 = iVar17 + uVar14;
-      if (*(int *)(param_1 + 0x2c) == iVar10) {
-        iVar10 = *(int *)(param_1 + 0x28);
-        if (*(int *)(param_1 + 0x34) == *(int *)(param_1 + 0x2c)) {
-          *(int *)(param_1 + 0x34) = iVar10;
+      if (leave)
+        break;
+      c->mode = 0;   /* START */
+      break;
+    case 6:   /* LIT, o: got literal, waiting for output space */
+      /* NEEDOUT */
+      if (m == 0) {
+        /* WRAP */
+        if (q == s->end && s->read != s->window) {
+          q = s->window;
+          m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
         }
-        uVar15 = *(int *)(param_1 + 0x34) - iVar10;
-        uVar16 = param_2[4];
-        if (uVar16 < uVar15) {
-          uVar15 = uVar16;
+        if (m == 0) {
+          /* FLUSH */
+          s->write = q;
+          r = inflate_flush(s,z,r);
+          q = s->write;
+          m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
+          /* WRAP */
+          if (q == s->end && s->read != s->window) {
+            q = s->window;
+            m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
+          }
+          if (m == 0) {
+            leave = 1;
+            break;
+          }
         }
-        if ((uVar15 != 0) && (param_3 == -5)) {
-          param_3 = 0;
-        }
-        param_2[4] = uVar16 - uVar15;
-        param_2[5] = param_2[5] + uVar15;
-        if (*(code **)(param_1 + 0x38) != (code *)0x0) {
-          /* the inflater's check function (+0x38, with +0x3c; GUESS: the Adler-32) */
-          iVar3 = (**(code **)(param_1 + 0x38))(*(undefined4 *)(param_1 + 0x3c),iVar10,uVar15);
-          *(int *)(param_1 + 0x3c) = iVar3;
-          param_2[0xc] = iVar3;
-        }
-        thunk_swv_memcpy(iVar17,iVar10,uVar15);
-        iVar17 = iVar17 + uVar15;
-        iVar10 = iVar10 + uVar15;
       }
-      param_2[3] = iVar17;
-      *(int *)(param_1 + 0x30) = iVar10;
-      return param_3;
-    case 8:
-      goto LAB_01032224;
-    case 9:
-      goto LAB_01031f98;
+      r = 0;
+      /* OUTBYTE(c->sub.lit) */
+      *q++ = (uint8)c->sub[0];
+      m--;
+      c->mode = 0;   /* START */
+      break;
+    case 7:   /* WASH, o: got eob, possibly more output */
+      if (k > 7) {   /* return unused byte, if any */
+        k -= 8;
+        n++;
+        p--;   /* can always return one */
+      }
+      /* FLUSH */
+      s->write = q;
+      r = inflate_flush(s,z,r);
+      q = s->write;
+      m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
+      if (s->read != s->write) {
+        leave = 1;
+        break;
+      }
+      c->mode = 8;   /* END */
+      /* falls through */
+    case 8:   /* END */
+      r = 1;   /* Z_STREAM_END */
+      leave = 1;
+      break;
+    case 9:   /* BADCODE, x: got error */
+      r = -3;   /* Z_DATA_ERROR */
+      leave = 1;
+      break;
     default:
-      param_3 = -2;
-      goto LAB_010320bc;
+      r = -2;   /* Z_STREAM_ERROR */
+      leave = 1;
+      break;
     }
-    for (; uVar14 < (uint)puVar13[3]; uVar14 = uVar14 + 8) {
-      if (uVar16 == 0) goto LAB_01031e60;
-      param_3 = 0;
-      uVar15 = uVar15 | (uint)*pbVar18 << (uVar14 & 0xff);
-      uVar16 = uVar16 - 1;
-      pbVar18 = pbVar18 + 1;
-    }
-    pbVar5 = (byte *)(puVar13[2] +
-                     (*(uint *)(DATA_AT_010425CC_OFFSET_5 + 0x1031f30 + puVar13[3] * 4) & uVar15) * 8);
-    uVar15 = uVar15 >> (uint)pbVar5[1];
-    uVar14 = uVar14 - pbVar5[1];
-    bVar1 = *pbVar5;
-    uVar2 = (uint)bVar1;
-    if ((bVar1 & 0x10) != 0) {
-      puVar13[2] = uVar2 & 0xf;
-      puVar13[3] = *(undefined4 *)(pbVar5 + 4);
-      uVar7 = 4;
-LAB_01032130:
-      *puVar13 = uVar7;
-      goto LAB_01031cd0;
-    }
-    if ((bVar1 & 0x40) != 0) {
-      *puVar13 = 9;
-      iVar10 = STRING_INVALID_DISTANCE_CODE_OFFSET + 0x1031f98;
-LAB_01031f94:
-      param_2[6] = iVar10;
-LAB_01031f98:
-      param_3 = -3;
-      goto LAB_010320bc;
-    }
-LAB_01031f70:
-    puVar13[3] = uVar2;
-    puVar13[2] = pbVar5 + *(int *)(pbVar5 + 4) * 8;
-  } while( true );
+  } while (!leave);
+
+  /* LEAVE: UPDATE, then a tail jump to inflate_flush */
+  s->bitb = b;
+  s->bitk = k;
+  z->avail_in = n;
+  z->total_in += (uint32)(p - z->next_in);
+  z->next_in = p;
+  s->write = q;
+  return inflate_flush(s,z,r);
 }
 
 /* ==== 0x0103224C  (file offset 0x3224C)  inflate_codes_free ========================================== */
@@ -46225,7 +46137,7 @@ int32 inflate_fast(uint32 bl,uint32 bd,inflate_huft *tl,inflate_huft *td,inflate
    s->write) to z->next_out, counting it off avail_out and into total_out and running the check function
    (s->checkfn, the stream's adler32 when it is set) over it into s->check and z->adler; r Z_BUF_ERROR
    (-5) becomes Z_OK when anything was copied; returns r. zmemcpy is the engine's memcpy
-   (thunk_swv_memcpy). Called by inflate_blocks (FUN_01031224) and inflate_codes (FUN_01031c90), the
+   (thunk_swv_memcpy). Called by inflate_blocks (FUN_01031224) and inflate_codes (also its tail jump), the
    FLUSH / LEAVE macros. Evidence: 0x01032658 - 0x01032788 (the `ldr [r4, #0x30]` / `#0x34` / `#0x2c`
    window pointers, `cmn r6, #5`, `ldr r3, [r4, #0x38]` / `blx r3` / `str r0, [r4, #0x3c]` / `str r0,
    [r5, #0x30]`, the two `bl` thunk_swv_memcpy). */

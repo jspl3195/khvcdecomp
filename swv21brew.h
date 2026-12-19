@@ -1249,7 +1249,7 @@ void FUN_01031224(undefined4 *param_1,int *param_2,int param_3);
 undefined4 FUN_01031ae4(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 undefined4 * FUN_01031b30(int param_1,undefined4 param_2,int param_3,undefined4 param_4);
 void FUN_01031c04(int *param_1,int param_2,int *param_3,undefined4 param_4);
-int FUN_01031c90(int param_1,int *param_2,int param_3,undefined4 param_4);
+int32 inflate_codes(inflate_blocks_state *s,z_stream *z,int32 r);   /* 0x01031C90 zlib 1.1.4, see swv21brew.c */
 void inflate_codes_free(inflate_codes_state *c,z_stream *z);   /* 0x0103224C zlib 1.1.4, see swv21brew.c */
 inflate_codes_state *inflate_codes_new(uint32 bl,uint32 bd,inflate_huft *tl,inflate_huft *td,z_stream *z);   /* 0x01032260 zlib 1.1.4, see swv21brew.c */
 int32 inflate_fast(uint32 bl,uint32 bd,inflate_huft *tl,inflate_huft *td,inflate_blocks_state *s,z_stream *z);   /* 0x010322AC zlib 1.1.4, see swv21brew.c */
