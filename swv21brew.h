@@ -974,7 +974,7 @@ void swv_Vec3Copy(uint32 *destination,const uint32 *source);   /* 0x010279D0 GUE
 int * FUN_010279ec(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void swv_Vec4Copy(uint32 *destination,const uint32 *source);   /* 0x01027A30 GUESS: name, see swv21brew.c */
 int FUN_01027a54(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
-undefined4 FUN_01027acc(undefined4 param_1,undefined4 param_2);
+uint32 *swv_Matrix4Assign(uint32 *destination,const uint32 *source);   /* 0x01027ACC GUESS: name, see swv21brew.c */
 uint32 *swv_Vec3PairCopy(uint32 *destination,const uint32 *source);   /* 0x01027AE4 GUESS: name, see swv21brew.c */
 undefined4 * FUN_01027b08(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
 int * FUN_01027b6c(int *param_1);
@@ -1093,7 +1093,7 @@ void FUN_0102c584(undefined4 param_1,int param_2);
 void FUN_0102c590(undefined4 param_1,int param_2);
 void swvAlignmentTracker_Destroy(uint8 *tracker,int32 deleting);   /* 0x0102C5A8 GUESS: name, see swv21brew.c */
 undefined4 FUN_0102c620(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
-undefined4 FUN_0102c670(int *param_1,int *param_2);
+int32 swv_Matrix4Equal(const uint32 *matrix,const uint32 *other);   /* 0x0102C670 GUESS: name, see swv21brew.c */
 void FUN_0102c6b4(undefined4 *param_1,uint *param_2,undefined4 *param_3,undefined4 param_4);
 void FUN_0102c760(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3);
 void FUN_0102c7a8(uint *param_1,uint *param_2);

@@ -886,7 +886,8 @@ typedef struct SwvRect {
  *         FUN_010048e4 fills the matrix; swv_Matrix4Transpose, swv_Matrix4Invert and FUN_0102c8bc treat
  *         it as 0x3f (GUESS: the identity bit alone)
  * GUESS: the bits mean 1 classified, 2 affine, 4 no translation, 8 diagonal, 0x10 unit, 0x20 identity.
- * Users: swv_Matrix4SetIdentity, swv_Matrix4Copy, swv_Matrix4Invert, swv_Matrix4Transpose,
+ * Users: swv_Matrix4SetIdentity, swv_Matrix4Copy (allocating), swv_Matrix4Assign (the plain copy),
+ * swv_Matrix4Equal (bit for bit, the word first), swv_Matrix4Invert, swv_Matrix4Transpose,
  * swv_Matrix4Classify, FUN_0102c8bc (a point by it, by the word). */
 
 /* ---- the engine's fixed-point matrix (no struct yet) --------------------------------------------

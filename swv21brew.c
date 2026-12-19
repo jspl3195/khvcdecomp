@@ -3071,7 +3071,7 @@ undefined4 FUN_01002dfc(undefined1 *param_1,int param_2,int param_3)
   }
   iVar2 = *(int *)(param_1 + 0x10c);
   *(int *)(param_1 + 0x10c) = iVar2 + 1;
-  FUN_01027acc(*(int *)(param_1 + 0x108) + iVar2 * 0x44,puVar3);
+  swv_Matrix4Assign((uint32 *)(*(int *)(param_1 + 0x108) + iVar2 * 0x44),(const uint32 *)puVar3);
   return uVar4;
 }
 
@@ -4573,7 +4573,7 @@ int FUN_010048e4(int param_1,int param_2,undefined4 param_3)
       return iVar1;
     }
     uVar2 = FUN_0100f950();
-    FUN_01027acc(param_3,uVar2);
+    swv_Matrix4Assign((uint32 *)param_3,(const uint32 *)uVar2);
     iVar1 = swvNode_IsAncestorOf((uint8 *)param_2,(uint8 *)param_1);
     if (iVar1 != 0) {
       return param_2;
@@ -6182,7 +6182,8 @@ int FUN_01006b38(int param_1,int param_2)
     swv_Vec3Copy(*(undefined4 *)(param_1 + 0x20),*(undefined4 *)(param_2 + 0x20));
     swv_Vec3Copy(*(int *)(param_1 + 0x20) + 0xc,*(int *)(param_2 + 0x20) + 0xc);
     swv_Vec4Copy(*(int *)(param_1 + 0x20) + 0x18,*(int *)(param_2 + 0x20) + 0x18);
-    FUN_01027acc(*(int *)(param_1 + 0x20) + 0x2c,*(int *)(param_2 + 0x20) + 0x2c);
+    swv_Matrix4Assign((uint32 *)(*(int *)(param_1 + 0x20) + 0x2c),
+                      (const uint32 *)(*(int *)(param_2 + 0x20) + 0x2c));
     if (((*(byte *)(param_1 + 0x1c) & 4) == 0) &&
        (p = *(void **)(*(int *)(param_1 + 0x20) + 0x28), p != (void *)0x0)) {
       helper_free(p);
@@ -7133,7 +7134,7 @@ int FUN_01007c50(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
   FUN_01006da4(iVar1,param_1);
   *(undefined4 *)(iVar1 + 0x88) = *(undefined4 *)(param_1 + 0x88);
   *(undefined4 *)(iVar1 + 0x8c) = *(undefined4 *)(param_1 + 0x8c);
-  FUN_01027acc(iVar1 + 0x94,param_1 + 0x94);
+  swv_Matrix4Assign((uint32 *)(iVar1 + 0x94),(const uint32 *)(param_1 + 0x94));
   *(undefined4 *)(iVar1 + 0xd8) = *(undefined4 *)(param_1 + 0xd8);
   *(undefined4 *)(iVar1 + 0xdc) = *(undefined4 *)(param_1 + 0xdc);
   *(undefined4 *)(iVar1 + 0xe0) = *(undefined4 *)(param_1 + 0xe0);
@@ -7423,7 +7424,7 @@ void thunk_FUN_01023f30(int param_1,int param_2,undefined4 param_3,undefined4 pa
   undefined1 in_CY;
   undefined1 uVar7;
   
-  FUN_01027acc((undefined4 *)(param_1 + 0xc),param_2 + 0xc);
+  swv_Matrix4Assign((uint32 *)(param_1 + 0xc),(const uint32 *)(param_2 + 0xc));
   uVar5 = WORD_HEXADECIMAL_377BA882;
   swv_fcmp_c(*(uint *)(param_1 + 0x18) & 0x7fffffff,WORD_HEXADECIMAL_377BA882);
   if ((((bool)in_CY && !(bool)in_ZR) ||
@@ -8216,7 +8217,7 @@ void FUN_01008a1c(int param_1,uint32 *src,uint32 *dst,int32 count)
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x010023E4 +0x8;
    written from its disassembly (0x01008a74 - 0x01008af8). Moves `count` elements of 68 bytes from src
    to dst (GUESS: an array traits method): when the two ranges do not overlap with one memory copy
-   (thunk_swv_memcpy, a tail jump), otherwise through FUN_01027acc (dst, src) per element, back to
+   (thunk_swv_memcpy, a tail jump), otherwise through swv_Matrix4Assign (dst, src) per element, back to
    front when dst is above src. param_1 (the object) is not read. */
 void FUN_01008a74(int param_1,uint8 *src,uint8 *dst,int32 count)
 
@@ -8232,12 +8233,12 @@ void FUN_01008a74(int param_1,uint8 *src,uint8 *dst,int32 count)
     while (srcEnd != src) {
       srcEnd = srcEnd - 68;
       dstEnd = dstEnd - 68;
-      FUN_01027acc(dstEnd,srcEnd);
+      swv_Matrix4Assign((uint32 *)dstEnd,(const uint32 *)srcEnd);
     }
   }
   else if (src != dst) {
     while (src != srcEnd) {
-      FUN_01027acc(dst,src);
+      swv_Matrix4Assign((uint32 *)dst,(const uint32 *)src);
       dst = dst + 68;
       src = src + 68;
     }
@@ -9054,7 +9055,7 @@ int FUN_01009638(int param_1,int param_2)
       return iVar6;
     }
     uVar1 = FUN_0100f950();
-    FUN_01027acc(param_1,uVar1);
+    swv_Matrix4Assign((uint32 *)param_1,(const uint32 *)uVar1);
     iVar3 = swvNode_IsAncestorOf((uint8 *)param_2,(uint8 *)iVar3);
     if (iVar3 != 0) {
       return param_2;
@@ -10021,7 +10022,7 @@ void FUN_0100a02c(int param_1,int param_2)
     FUN_0101749c(auStack_bc,auStack_78);
     FUN_01029620(auStack_100,0x3f);
     if (iVar4 == iVar3) {
-      FUN_01027acc(auStack_100,auStack_bc);
+      swv_Matrix4Assign((uint32 *)auStack_100,(const uint32 *)auStack_bc);
     }
     else {
       iVar3 = FUN_010048e4(iVar4,*(undefined4 *)(param_1 + 0x30),auStack_100);
@@ -13660,7 +13661,7 @@ void FUN_0100f654(int param_1,int param_2)
   
   param_2 = param_2 + 0xc;
   FUN_01029650(auStack_50,*(undefined4 *)(param_1 + 0x20));
-  FUN_01027acc(param_2,auStack_50);
+  swv_Matrix4Assign((uint32 *)param_2,(const uint32 *)auStack_50);
   local_10 = 0x20;
   FUN_010148c8(*(int *)(param_1 + 0x20) + 0x18,auStack_50);
   FUN_010275fc(param_2,auStack_50);
@@ -13950,7 +13951,7 @@ int FUN_0100f950(int param_1)
   if (((*(byte *)(param_1 + 0x3d) & 0x10) == 0) && (*(int *)(param_1 + 0x30) != 0)) {
     if ((*(byte *)(param_1 + 0x3d) & 8) != 0) {
       FUN_010183b0(param_1);
-      FUN_01027acc(iVar2,*(int *)(param_1 + 0x20) + 0x2c);
+      swv_Matrix4Assign((uint32 *)iVar2,(const uint32 *)(*(int *)(param_1 + 0x20) + 0x2c));
       uVar1 = FUN_0100f950(*(undefined4 *)(param_1 + 0x30));
       FUN_0101749c(iVar2,uVar1);
       uVar1 = FUN_0100fac0(iVar2);
@@ -14210,7 +14211,7 @@ int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2)
       puVar4 = (undefined4 *)(*(int *)(param_1 + 0xc4) + (uint)*puVar3 * 0xc);
       puVar2 = puVar3 + 2;
       uVar1 = swvSkinnedMesh_BoneMatrix(param_1,puVar4);
-      FUN_01027acc(puVar2,uVar1);
+      swv_Matrix4Assign((uint32 *)puVar2,(const uint32 *)uVar1);
       if (*puVar3 == 0xffff) break;
       uVar1 = swv_fflt(*puVar4);
       uVar1 = swv_fmul(uVar1,*(undefined4 *)(puVar3 + 0x24));
@@ -14438,11 +14439,11 @@ undefined8 FUN_01010148(int param_1,uint param_2)
 /* ==== 0x010102C8  (file offset 0x102C8)  swvCamera_GetProjectionTransformValue ======================= */
 /* JSR-184 1.1, Camera.getProjection(Transform): -1000 (ArithmeticException) when |far - near| (+0xe8,
    +0xe4) is at most 0x377BA882 (about 1.5e-5), the spec's near == far; this is tested for every type,
-   GENERIC too, where the spec has nothing to refuse (GUESS: harmless, if the constructor sets near and
-   far apart). Then, for a transform, swvCamera_UpdateProjection and the matrix (+0x94) copied to its
-   +0xc (FUN_01027acc); returns the projection type (+0x88). Two arguments (Ghidra's third and fourth do
-   not exist). Evidence: 0x010102c8 - 0x01010314 (`bl 0x0103f064` (swv_fsub) / `bic r0, r0, #0x80000000`
-   / `bl 0x0103f534` (swv_fcmp_b) / `blls 0x0102f7e0`, `cmp r5, #0` / `beq`, `bl 0x01019cc0`, `bl
+   GENERIC too, where the spec has nothing to refuse (GUESS: harmless, if the constructor sets near and far
+   apart). Then, for a transform, swvCamera_UpdateProjection and the matrix (+0x94) copied to its +0xc
+   (swv_Matrix4Assign); returns the projection type (+0x88). Two arguments (Ghidra's third and fourth do
+   not exist). Evidence: 0x010102c8 - 0x01010314 (`bl 0x0103f064` (swv_fsub) / `bic r0, r0, #0x80000000` /
+   `bl 0x0103f534` (swv_fcmp_b) / `blls 0x0102f7e0`, `cmp r5, #0` / `beq`, `bl 0x01019cc0`, `bl
    0x01027acc`, `ldr r0, [r4, #0x88]`). */
 undefined4 swvCamera_GetProjectionTransformValue(int param_1,int param_2,undefined4 param_3,
                                                  undefined4 param_4)
@@ -14459,7 +14460,7 @@ undefined4 swvCamera_GetProjectionTransformValue(int param_1,int param_2,undefin
   }
   if (param_2 != 0) {
     swvCamera_UpdateProjection(param_1);
-    FUN_01027acc(param_2 + 0xc,param_1 + 0x94);
+    swv_Matrix4Assign((uint32 *)(param_2 + 0xc),(const uint32 *)(param_1 + 0x94));
   }
   return *(undefined4 *)(param_1 + 0x88);
 }
@@ -14777,12 +14778,12 @@ uint8 *swvVertexBuffer_GetTexCoordsValue(const uint8 *buffer,uint32 index,int32 
 /* ==== 0x010108D4  (file offset 0x108D4)  swvNode_GetTransformTo ====================================== */
 /* JSR-184 1.1, Node.getTransformTo(target, transform) on the node node: a matrix on the stack (0x44 bytes:
    16 floats and the flags word) made identity (FUN_01029620), FUN_010048e4(node, target, matrix) (the
-   node-to-target matrix; 0 when there is no path), and when there is one the matrix copied (FUN_01027acc)
-   into the Transform transform (its matrix at +0xc); 1 then, else 0. The binary also sets r1 = 0x3f for
-   FUN_01029620, which neither it nor swv_Matrix4SetIdentity reads (not an argument). Only the BREW wrapper
-   FUN_010349b8 (slot 40, the -1302 NullPointerException checks) calls it. Evidence: 0x010108d4 -
-   0x01010920 (`add r0, sp, #0x4` / `bl 0x01029620`, `bl 0x010048e4` with r0 - r2, `beq` with r0 0, `add
-   r0, r4, #0xc` / `bl 0x01027acc`, `mov r0, #0x1`). */
+   node-to-target matrix; 0 when there is no path), and when there is one the matrix copied
+   (swv_Matrix4Assign) into the Transform transform (its matrix at +0xc); 1 then, else 0. The binary also
+   sets r1 = 0x3f for FUN_01029620, which neither it nor swv_Matrix4SetIdentity reads (not an argument).
+   Only the BREW wrapper FUN_010349b8 (slot 40, the -1302 NullPointerException checks) calls it. Evidence:
+   0x010108d4 - 0x01010920 (`add r0, sp, #0x4` / `bl 0x01029620`, `bl 0x010048e4` with r0 - r2, `beq` with
+   r0 0, `add r0, r4, #0xc` / `bl 0x01027acc`, `mov r0, #0x1`). */
 int32 swvNode_GetTransformTo(uint8 *node,uint8 *target,uint8 *transform)
 
 {
@@ -14791,7 +14792,7 @@ int32 swvNode_GetTransformTo(uint8 *node,uint8 *target,uint8 *transform)
 
   FUN_01029620(matrix);
   if (FUN_010048e4((int)node,(int)target,(undefined4)matrix) != 0) {
-    FUN_01027acc((undefined4)(transform + 0xc),(undefined4)matrix);
+    swv_Matrix4Assign((uint32 *)(transform + 0xc),(const uint32 *)matrix);
     found = 1;
   }
   return found;
@@ -14894,7 +14895,7 @@ undefined4 swvSkinnedMesh_SkinnedBuffer(int param_1)
       uVar5 = (uint)*(ushort *)(*(int *)(local_28 + 4) + iVar2 * 2);
       if (uVar5 != uVar14) {
         uVar4 = swvSkinnedMesh_BoneSetMatrix(param_1,uVar5);
-        FUN_01027acc(auStack_6c,uVar4);
+        swv_Matrix4Assign((uint32 *)auStack_6c,(const uint32 *)uVar4);
         FUN_010275fc(auStack_6c,auStack_b0);
         uVar14 = uVar5;
       }
@@ -16581,7 +16582,9 @@ void FUN_010125e4(int param_1,uint param_2,undefined4 param_3,undefined4 param_4
           if (!(bool)uVar5 || (bool)uVar4) {
             swv_fcmp_a(*(undefined4 *)(param_1 + 0xf4),param_4);
           }
-          if (((bool)uVar4) && (iVar2 = FUN_0102c670(param_1 + 8,param_3), iVar2 != 0)) {
+          if (((bool)uVar4) &&
+              (iVar2 = swv_Matrix4Equal((const uint32 *)(param_1 + 8),(const uint32 *)param_3),
+               iVar2 != 0)) {
             return;
           }
         }
@@ -16589,7 +16592,7 @@ void FUN_010125e4(int param_1,uint param_2,undefined4 param_3,undefined4 param_4
     }
   }
   *(uint *)(param_1 + 4) = param_2;
-  FUN_01027acc(param_1 + 8,param_3);
+  swv_Matrix4Assign((uint32 *)(param_1 + 8),(const uint32 *)param_3);
   *(undefined4 *)(param_1 + 0xf8) = *param_5;
   *(undefined4 *)(param_1 + 0xfc) = param_5[1];
   uVar3 = param_5[2];
@@ -16707,7 +16710,9 @@ void FUN_010127fc(int param_1,uint param_2,undefined4 param_3,undefined4 param_4
           if (!(bool)uVar5 || (bool)uVar4) {
             swv_fcmp_a(*(undefined4 *)(param_1 + 0xf4),param_4);
           }
-          if (((bool)uVar4) && (iVar2 = FUN_0102c670(param_1 + 8,param_3), iVar2 != 0)) {
+          if (((bool)uVar4) &&
+              (iVar2 = swv_Matrix4Equal((const uint32 *)(param_1 + 8),(const uint32 *)param_3),
+               iVar2 != 0)) {
             return;
           }
         }
@@ -16715,7 +16720,7 @@ void FUN_010127fc(int param_1,uint param_2,undefined4 param_3,undefined4 param_4
     }
   }
   *(uint *)(param_1 + 4) = param_2;
-  FUN_01027acc(param_1 + 8,param_3);
+  swv_Matrix4Assign((uint32 *)(param_1 + 8),(const uint32 *)param_3);
   *(undefined4 *)(param_1 + 0xf8) = *param_5;
   *(undefined4 *)(param_1 + 0xfc) = param_5[1];
   *(undefined4 *)(param_1 + 0x100) = param_5[2];
@@ -21381,7 +21386,8 @@ void FUN_010183b0(int param_1)
   
   uVar3 = (*(byte *)(param_1 + 0x1c) & 1) == 0;
   if (!(bool)uVar3) {
-    FUN_01027acc(*(int *)(param_1 + 0x20) + 0x2c,*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x28));
+    swv_Matrix4Assign((uint32 *)(*(int *)(param_1 + 0x20) + 0x2c),
+                      (const uint32 *)(*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x28)));
     iVar1 = *(int *)(param_1 + 0x20);
     FUN_0101da90(iVar1 + 0x2c,*(undefined4 *)(iVar1 + 0xc),*(undefined4 *)(iVar1 + 0x10),
                  *(undefined4 *)(iVar1 + 0x14));
@@ -22612,7 +22618,7 @@ void swvCamera_UpdateProjection(int param_1,int param_2)
       uVar6 = swv_frdiv(uVar5,uVar4 ^ 0x80000000);
       uVar5 = swv_frdiv(uVar5,0xc0000000);
       FUN_010297d4(auStack_6c,uVar3,0,0,0,0,uVar2,0,0,0,0,uVar5,0,0,0,uVar6,0x3f800000);
-      FUN_01027acc(param_1 + 0x94,auStack_6c);
+      swv_Matrix4Assign((uint32 *)(param_1 + 0x94),(const uint32 *)auStack_6c);
       *(undefined4 *)(param_1 + 0xd4) = 3;
     }
     else {
@@ -22632,7 +22638,7 @@ void swvCamera_UpdateProjection(int param_1,int param_2)
       uVar4 = swv_fadd(uVar7,uVar6);
       uVar5 = swv_frdiv(uVar5,uVar4 ^ 0x80000000);
       FUN_010297d4(auStack_6c,local_28,0,0,0,0,uVar2,0,0,0,0,uVar5,FLOAT_MINUS_1,0,0,uVar3,0);
-      FUN_01027acc(param_1 + 0x94,auStack_6c);
+      swv_Matrix4Assign((uint32 *)(param_1 + 0x94),(const uint32 *)auStack_6c);
     }
     *(undefined4 *)(param_1 + 0x8c) = 0;
   }
@@ -23000,8 +23006,8 @@ void FUN_0101a380(int param_1,int param_2,int param_3)
     FUN_0101bb58(param_1);
     *(byte *)(param_2 + 0x3d) = *(byte *)(param_2 + 0x3d) & 0xef;
     FUN_01023d00(param_2);
-    FUN_01027acc(param_1 + 0x24,auStack_64);
-    FUN_01027acc(param_1 + 0x68,auStack_a8);
+    swv_Matrix4Assign((uint32 *)(param_1 + 0x24),(const uint32 *)auStack_64);
+    swv_Matrix4Assign((uint32 *)(param_1 + 0x68),(const uint32 *)auStack_a8);
     return;
   }
   return;
@@ -23429,7 +23435,7 @@ void FUN_0101a89c(int param_1,int param_2)
     *(int *)(param_1 + 0x1d4) = iVar11;
   }
   else {
-    FUN_01027acc(puVar22 + 0x13,param_1 + 0x24);
+    swv_Matrix4Assign((uint32 *)(puVar22 + 0x13),(const uint32 *)(param_1 + 0x24));
     uVar14 = FUN_0100f950(param_2);
     FUN_010275fc(puVar22 + 0x13,uVar14);
     puVar22[0x10] = puVar22[0x1f];
@@ -23713,7 +23719,7 @@ void FUN_0101a89c(int param_1,int param_2)
       swvRaster_SetFog(*(uint8 **)(param_1 + 8),(const uint8 *)iVar19);
       puVar22[0x12] = *(undefined4 *)(iVar19 + 0x2c);
       if (puVar22[0x23] == 0x20) {
-        FUN_01027acc(puVar22 + 0x13,param_1 + 0x24);
+        swv_Matrix4Assign((uint32 *)(puVar22 + 0x13),(const uint32 *)(param_1 + 0x24));
         uVar14 = FUN_0100f950(param_2);
         FUN_010275fc(puVar22 + 0x13,uVar14);
       }
@@ -24304,7 +24310,7 @@ void FUN_0101bd48(int param_1,int param_2,int param_3,int param_4,undefined4 par
     uVar19 = *(int *)(param_1 + 0x404) == 0;
     uVar23 = 1;
     if ((bool)uVar19) {
-      FUN_01027acc(iVar2,param_1 + 0x37c);
+      swv_Matrix4Assign((uint32 *)iVar2,(const uint32 *)(param_1 + 0x37c));
       *(undefined4 *)(param_1 + 0x3f0) = 0;
       *(undefined4 *)(param_1 + 0x3f4) = 0;
       *(undefined4 *)(param_1 + 0x3f8) = 0;
@@ -24928,7 +24934,7 @@ void FUN_0101d01c(int param_1,int param_2,int param_3,int param_4,int param_5)
   *(undefined4 *)(param_1 + 0xc) = 0x3f800000;
   FUN_01029620(auStack_64,0x3f);
   if (param_5 != 0) {
-    FUN_01027acc(auStack_64,param_5 + 0xc);
+    swv_Matrix4Assign((uint32 *)auStack_64,(const uint32 *)(param_5 + 0xc));
   }
   uVar1 = FUN_0100fac0(auStack_64);
   FUN_010255dc(param_1,auStack_64,uVar1);
@@ -28163,7 +28169,7 @@ void FUN_01020480(int param_1,int param_2,int param_3,undefined4 param_4)
     if (iVar1 == 0) {
       swv_Throw(INTEGER_MINUS_1000);
     }
-    FUN_01027acc((undefined4 *)(param_1 + 0xb0),param_3 + 0xc);
+    swv_Matrix4Assign((uint32 *)(param_1 + 0xb0),(const uint32 *)(param_3 + 0xc));
     return;
   }
   *(undefined4 *)(param_1 + 0xe8) = 0;
@@ -28220,10 +28226,11 @@ undefined4 * FUN_010204ec(undefined4 *param_1,int param_2,int param_3)
     puVar10 = param_1 + 9;
     if (param_3 == 0) {
       uVar1 = FUN_0100f950(param_2);
-      FUN_01027acc(puVar10,uVar1);
+      swv_Matrix4Assign((uint32 *)puVar10,(const uint32 *)uVar1);
     }
     else {
-      FUN_01027acc(puVar10);
+      /* Ghidra had dropped the second argument (r1 = r2 = param_3 at 0x010204fc) */
+      swv_Matrix4Assign((uint32 *)puVar10,(const uint32 *)param_3);
     }
     uStack_20 = 0;
     uStack_1c = 0;
@@ -28246,10 +28253,10 @@ undefined4 * FUN_010204ec(undefined4 *param_1,int param_2,int param_3)
     }
     if (param_1[0x41] == 0) {
       uVar1 = FUN_0100f9e4(param_2);
-      FUN_01027acc(param_1 + 0x2b,uVar1);
+      swv_Matrix4Assign((uint32 *)(param_1 + 0x2b),(const uint32 *)uVar1);
     }
     puVar3 = param_1 + 0x1a;
-    FUN_01027acc(puVar3,param_1 + 0x2b);
+    swv_Matrix4Assign((uint32 *)puVar3,(const uint32 *)(param_1 + 0x2b));
     uVar7 = param_1[0x2a];
     uVar8 = param_1[0x19];
     uVar4 = uVar7 | uVar8;
@@ -28755,7 +28762,7 @@ void FUN_01020d0c(int *param_1,int param_2)
     FUN_01003604(param_1);
   }
   if ((*(byte *)(param_1 + 7) & 4) == 0) {
-    FUN_01027acc(*(undefined4 *)(param_1[8] + 0x28),param_2);
+    swv_Matrix4Assign((uint32 *)(*(undefined4 *)(param_1[8] + 0x28)),(const uint32 *)param_2);
   }
   else {
     iVar1 = swv_New(0x44);
@@ -28782,7 +28789,7 @@ void FUN_01020d0c(int *param_1,int param_2)
 /* JSR-184 1.1, Camera.setGeneric: -1301 (IllegalArgumentException) unless the native Transform
    transform's matrix can be inverted (swvTransform_IsInvertible; differs from 1.1, which throws only
    NullPointerException for null: GUESS: 1.0 behaviour), then the projection type (+0x88) GENERIC 0x30
-   (48), the matrix copied in (FUN_01027acc, the 0x44 bytes from +0xc to +0x94: 16 floats and the
+   (48), the matrix copied in (swv_Matrix4Assign, the 0x44 bytes from +0xc to +0x94: 16 floats and the
    classification word +0xd4), +0x8c 0 (the matrix is current: nothing to rebuild) and +0x90 1 (GUESS:
    changed). Its caller swvCamera_SetGeneric (BREW slot 45) raises -1302 (NullPointerException, as the
    spec) for NULL first. Evidence: 0x01020da0 - 0x01020de4 (`bl 0x0102da44` / `cmp r0, #0` / `ldreq` /
@@ -28794,7 +28801,7 @@ void swvCamera_SetGenericValue(uint8 *camera,const uint8 *transform)
   if (swvTransform_IsInvertible(transform) == 0)
     swv_Throw(INTEGER_MINUS_1301);
   *(int32 *)(camera + 0x88) = 0x30;
-  FUN_01027acc((undefined4)(camera + 0x94),(undefined4)(transform + 0xc));
+  swv_Matrix4Assign((uint32 *)(camera + 0x94),(const uint32 *)(transform + 0xc));
   *(int32 *)(camera + 0x8c) = 0;
   *(int32 *)(camera + 0x90) = 1;
 }
@@ -31629,7 +31636,7 @@ void FUN_01023944(int *param_1,int param_2)
     FUN_01003604(param_1);
   }
   if ((*(byte *)(param_1 + 7) & 4) == 0) {
-    FUN_01027acc(*(undefined4 *)(param_1[8] + 0x28),iVar2);
+    swv_Matrix4Assign((uint32 *)(*(undefined4 *)(param_1[8] + 0x28)),(const uint32 *)iVar2);
   }
   else {
     iVar1 = swv_New(0x44);
@@ -32056,7 +32063,7 @@ void FUN_01023f30(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
   undefined1 uVar7;
   undefined1 in_CY;
   
-  FUN_01027acc((undefined4 *)(param_1 + 0xc),param_2 + 0xc);
+  swv_Matrix4Assign((uint32 *)(param_1 + 0xc),(const uint32 *)(param_2 + 0xc));
   uVar5 = WORD_HEXADECIMAL_377BA882;
   swv_fcmp_c(*(uint *)(param_1 + 0x18) & 0x7fffffff,WORD_HEXADECIMAL_377BA882);
   if ((((bool)in_CY && !(bool)in_ZR) ||
@@ -33492,7 +33499,7 @@ void FUN_010255dc(int param_1,undefined4 param_2)
       piVar5 = piVar10 + 2;
       swv_Matrix4Copy(piVar5,param_1 + 0x24);
       FUN_010275fc(piVar5,param_2);
-      FUN_01027acc(param_1 + 0x37c,piVar5);
+      swv_Matrix4Assign((uint32 *)(param_1 + 0x37c),(const uint32 *)piVar5);
       *(undefined4 *)(param_1 + 0x404) = 0;
       uVar4 = *(undefined4 *)(*(int *)(param_1 + 0x36c) + 0x44);
       *piVar10 = *(int *)(param_1 + 0x36c) + 0x38;
@@ -35728,12 +35735,19 @@ int FUN_01027a54(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
   return param_1;
 }
 
-/* ==== 0x01027ACC  (file offset 0x27ACC)  FUN_01027acc ================================================ */
-undefined4 FUN_01027acc(undefined4 param_1,undefined4 param_2)
+/* ==== 0x01027ACC  (file offset 0x27ACC)  swv_Matrix4Assign =========================================== */
+/* GUESS: name. Assigns one engine float matrix to another: the 0x44 bytes (16 float bits and the
+   classification word) copied from source to destination (thunk_swv_memcpy), destination returned.
+   Unlike swv_Matrix4Copy it never allocates. The engine's matrix copy everywhere (40 call sites: the
+   Transform's +0xc, the Camera's projection +0x94, the skin's bone sets through FUN_01027b08 and
+   swvSkin_CopyBoneSet, the renderer's matrices, the caches before swv_Matrix4Equal, ...); none reads
+   the result. Evidence: 0x01027acc - 0x01027ae0 (`mov r4, r0` / `mov r2, #0x44` / `bl 0x01039dec`, `mov
+   r0, r4`). */
+uint32 *swv_Matrix4Assign(uint32 *destination,const uint32 *source)
 
 {
-  thunk_swv_memcpy(param_1,param_2,0x44);
-  return param_1;
+  thunk_swv_memcpy(destination,source,0x44);
+  return destination;
 }
 
 /* ==== 0x01027AE4  (file offset 0x27AE4)  swv_Vec3PairCopy ============================================ */
@@ -35757,15 +35771,16 @@ FUN_01027b08(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefine
 
 {
   *param_1 = *param_2;
-  FUN_01027acc(param_1 + 1,param_2 + 1,param_3,param_4,param_4);
-  FUN_01027acc(param_1 + 0x12,param_2 + 0x12);
+  /* Ghidra had given this call three phantom arguments */
+  swv_Matrix4Assign((uint32 *)(param_1 + 1),(const uint32 *)(param_2 + 1));
+  swv_Matrix4Assign((uint32 *)(param_1 + 0x12),(const uint32 *)(param_2 + 0x12));
   param_1[0x23] = param_2[0x23];
   return param_1;
 }
 
 /* ==== 0x01027B40  (file offset 0x27B40)  swvSkin_CopyBoneSet ========================================= */
 /* GUESS: name. Copies the SkinnedMesh bone set source (SwvSkinBoneSet, 0x4c bytes) into destination: the
-   two bone indices (one word), the 0x44-byte transform (FUN_01027acc) and the weight scale; returns
+   two bone indices (one word), the 0x44-byte transform (swv_Matrix4Assign) and the weight scale; returns
    destination. Ghidra had no function here: only swvSkin_AppendBoneSet reaches it, by a tail jump, and
    Ghidra took it into that function's body. Evidence: 0x01027b40 - 0x01027b68 (`ldr r0, [r1], #4` / `str
    r0, [r4]`, `add r0, r4, #4` / `bl 0x01027acc` with r1 = source + 4, `ldr r0, [r5, #0x48]` / `str r0,
@@ -35775,7 +35790,7 @@ SwvSkinBoneSet *swvSkin_CopyBoneSet(SwvSkinBoneSet *destination,const SwvSkinBon
 {
   destination->bones[0] = source->bones[0];
   destination->bones[1] = source->bones[1];
-  FUN_01027acc((undefined4)destination->transform,(undefined4)source->transform);
+  swv_Matrix4Assign((uint32 *)destination->transform,(const uint32 *)source->transform);
   destination->weightScale = source->weightScale;
   return destination;
 }
@@ -39440,28 +39455,31 @@ FUN_0102c620(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefine
   return 0;
 }
 
-/* ==== 0x0102C670  (file offset 0x2C670)  FUN_0102c670 ================================================ */
-undefined4 FUN_0102c670(int *param_1,int *param_2)
+/* ==== 0x0102C670  (file offset 0x2C670)  swv_Matrix4Equal ============================================ */
+/* GUESS: name. Tests two engine float matrices (0x44 bytes: 16 float bits and the classification word,
+   swv_types.h) for equality, bit by bit: the classification words (+0x40) first, then the 16 words in
+   order, 0 at the first difference, 1 when all match. Bits, not floats: +0.0 and -0.0 differ, a NaN
+   equals itself; what the callers want is "the same matrix as last time". Callers: FUN_010125e4 and
+   FUN_010127fc, two caches that skip their work when the object (+4), three position floats (within
+   about 1.5e-5, as swv_Matrix4Classify's "near"), +0xf4 and the matrix (+8) are unchanged, and
+   otherwise store them (the matrix with swv_Matrix4Assign). Evidence: 0x0102c670 - 0x0102c6b0 (`ldr r2,
+   [r0, #0x40]` / `ldr r3, [r1, #0x40]` / `cmp` / `movne r0, #0` / `bxne lr`, `add r2, r0, #0x40`, `ldr
+   r3, [r0], #4` / `ldr ip, [r1], #4` / `cmp` / `movne r0, #0` / `bxne lr` while r0 is below r2, `mov
+   r0, #1`). */
+int32 swv_Matrix4Equal(const uint32 *matrix,const uint32 *other)
 
 {
-  int *piVar1;
-  int iVar2;
-  int iVar3;
-  
-  if (param_1[0x10] != param_2[0x10]) {
+  const uint32 *word = matrix;
+
+  if (matrix[0x10] != other[0x10])
     return 0;
+  while (word < matrix + 0x10) {
+    if (*word != *other)
+      return 0;
+    word++;
+    other++;
   }
-  piVar1 = param_1;
-  do {
-    if (param_1 + 0x10 <= piVar1) {
-      return 1;
-    }
-    iVar2 = *piVar1;
-    iVar3 = *param_2;
-    piVar1 = piVar1 + 1;
-    param_2 = param_2 + 1;
-  } while (iVar2 == iVar3);
-  return 0;
+  return 1;
 }
 
 /* ==== 0x0102C6B4  (file offset 0x2C6B4)  FUN_0102c6b4 ================================================ */
