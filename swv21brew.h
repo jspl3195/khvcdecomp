@@ -1094,10 +1094,10 @@ void FUN_0102c590(undefined4 param_1,int param_2);
 void swvAlignmentTracker_Destroy(uint8 *tracker,int32 deleting);   /* 0x0102C5A8 GUESS: name, see swv21brew.c */
 undefined4 FUN_0102c620(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
 int32 swv_Matrix4Equal(const uint32 *matrix,const uint32 *other);   /* 0x0102C670 GUESS: name, see swv21brew.c */
-void FUN_0102c6b4(undefined4 *param_1,uint *param_2,undefined4 *param_3,undefined4 param_4);
-void FUN_0102c760(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3);
-void FUN_0102c7a8(uint *param_1,uint *param_2);
-uint FUN_0102c7d4(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,uint param_4);
+void swv_Vec3Cross(uint32 *destination,const uint32 *left,const uint32 *right);   /* 0x0102C6B4 GUESS: name, see swv21brew.c */
+void swv_Vec3Subtract(uint32 *destination,const uint32 *left,const uint32 *right);   /* 0x0102C760 GUESS: name, see swv21brew.c */
+void swv_Vec3Negate(uint32 *destination,const uint32 *source);   /* 0x0102C7A8 GUESS: name, see swv21brew.c */
+uint32 swv_Vec3Dot(const uint32 *left,const uint32 *right);   /* 0x0102C7D4 GUESS: name, see swv21brew.c */
 void FUN_0102c820(undefined4 *param_1,undefined4 *param_2,undefined4 param_3);
 undefined8 FUN_0102c868(int *param_1,int *param_2);
 void FUN_0102c8bc(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,undefined4 param_4);

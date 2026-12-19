@@ -418,7 +418,7 @@ typedef struct SwvKeyframeSequence {
 /* ---- Node, the base of the scene-graph objects (no struct yet) ---------------------------------
  * The fields the alignment code reads (GUESS: the names; FUN_0100a02c, the Node alignment, JSR-184
  * 1.1 Node.align):
- *   +0x20             the node's transform (FUN_0102c7a8 reads it)
+ *   +0x20             the node's transform (swv_Vec3Negate negates its first three words)
  *   +0x24             the alignment block, or NULL (no alignment):
  *                       +0x0 the z target (swvNode_AlignmentTargetZ; NONE without a block)
  *                       +0x4 the y target (swvNode_AlignmentTargetY; NONE without a block)

@@ -9870,12 +9870,12 @@ uint * FUN_01009eac(int param_1,int param_2,int *param_3)
    scene graph, and so also any aligned node without a parent) or a descendant of the node
    (swvNode_IsAncestorOf), the 1.1 IllegalStateExceptions for a node aligned to itself or its descendant
    and for a reference in another scene graph. The reference's transform is taken to the node's parent
-   and then by the node's +0x20 (FUN_0102c7a8, FUN_01029650; GUESS: the T component alone, as the spec's
+   and then by the node's +0x20 (swv_Vec3Negate, FUN_01029650; GUESS: the T component alone, as the spec's
    frame A). With one target NONE (0x90) the shortest rotation taking the other axis (z, or y) to its
    target vector (GUESS: a quaternion from the cross product with that axis, as the spec's single-axis
    case); with both, the z vector (swvNode_AlignmentVector of the z reference's matrix relative to the
    node, normalised by FUN_010263e8) is kept and y is made perpendicular to it (cross products,
-   FUN_0102c6b4), z first as 1.1 says. Before: param_2 had been read as the parent. */
+   swv_Vec3Cross), z first as 1.1 says. Before: param_2 had been read as the parent. */
 void FUN_0100a02c(int param_1,int param_2)
 
 {
@@ -9945,7 +9945,7 @@ void FUN_0100a02c(int param_1,int param_2)
   local_2c = 0;
   local_28 = 0x3f800000;
   if (iVar1 == 0x90 || iVar2 == 0x90) {
-    FUN_0102c7a8(auStack_84,*(undefined4 *)(param_1 + 0x20));
+    swv_Vec3Negate((uint32 *)auStack_84,(const uint32 *)(*(undefined4 *)(param_1 + 0x20)));
     FUN_01029650(auStack_78,auStack_84);
     if (iVar1 == 0x90) {
       iVar4 = (int)swvNode_AlignmentReferenceY((uint8 *)param_1);
@@ -9999,7 +9999,7 @@ void FUN_0100a02c(int param_1,int param_2)
     puVar8 = local_ec + 2;
   }
   else {
-    FUN_0102c7a8(auStack_84,*(undefined4 *)(param_1 + 0x20));
+    swv_Vec3Negate((uint32 *)auStack_84,(const uint32 *)(*(undefined4 *)(param_1 + 0x20)));
     FUN_01029650(auStack_78,auStack_84);
     iVar3 = (int)swvNode_AlignmentReferenceZ((uint8 *)param_1);
     iVar4 = (int)swvNode_AlignmentReferenceY((uint8 *)param_1);
@@ -10038,9 +10038,9 @@ void FUN_0100a02c(int param_1,int param_2)
     FUN_010263e8(&uStack_10c);
     swvNode_AlignmentVector((uint32 *)&local_118,(uint8 *)param_1,(uint32 *)auStack_100,iVar2);
     FUN_010263e8(&local_118);
-    FUN_0102c6b4(&local_124,&local_118,&uStack_10c);
+    swv_Vec3Cross((uint32 *)&local_124,(const uint32 *)&local_118,(const uint32 *)&uStack_10c);
     FUN_010263e8(&local_124);
-    FUN_0102c6b4(&local_130,&uStack_10c,&local_124);
+    swv_Vec3Cross((uint32 *)&local_130,(const uint32 *)&uStack_10c,(const uint32 *)&local_124);
     local_150 = local_128;
     local_118 = local_130;
     local_178 = local_124;
@@ -19392,7 +19392,7 @@ undefined4 FUN_01015a40(undefined4 param_1,int param_2,undefined4 *param_3,undef
   
   uVar2 = WORD_HEXADECIMAL_377BA882;
   puVar3 = (undefined4 *)(param_2 + 0x18);
-  FUN_0102c760(&local_28,param_2 + 0x24,puVar3);
+  swv_Vec3Subtract((uint32 *)&local_28,(const uint32 *)(param_2 + 0x24),(const uint32 *)puVar3);
   swv_fcmp_b(*param_4,*puVar3);
   if ((((!(bool)in_CY) || (swv_fcmp_c(*param_3,*puVar3), (bool)in_CY && !(bool)in_ZR)) ||
       (swv_fcmp_b(param_4[1],*(undefined4 *)(param_2 + 0x1c)), !(bool)in_CY)) ||
@@ -19591,13 +19591,16 @@ void FUN_01015ce8(undefined4 param_1,int param_2,int *param_3)
       if (iVar2 != 0) {
         FUN_01018018(local_30,param_2);
         FUN_01029620(auStack_c8,0x3f);
-        FUN_0102c7a8(auStack_d4,iVar10);
+        swv_Vec3Negate((uint32 *)auStack_d4,(const uint32 *)iVar10);
         FUN_01025d30(auStack_c8,auStack_d4);
         uVar8 = swv_frdiv(uVar8,0x3f800000);
         FUN_0101da48(auStack_c8,uVar8);
         FUN_010257a8(local_30,param_2,auStack_c8);
         local_34 = param_2 + 0x18;
-        FUN_0102c760(auStack_d4,param_2 + 0x24);
+        /* Ghidra had dropped the third argument (r2 = param_2 + 0x18 at 0x01015e30) */
+        swv_Vec3Subtract((uint32 *)auStack_d4,
+                         (const uint32 *)(param_2 + 0x24),
+                         (const uint32 *)(param_2 + 0x18));
         local_38 = local_104;
         local_3c = auStack_180;
         local_40 = auStack_198;
@@ -19738,10 +19741,14 @@ LAB_0101610c:
                           swv_Vec3Copy(puVar6,&local_1bc);
                           iVar2 = iVar2 + 1;
                         } while (iVar2 < 3);
-                        FUN_0102c760(auStack_1c8,auStack_1a4,auStack_18c);
+                        swv_Vec3Subtract((uint32 *)auStack_1c8,
+                                         (const uint32 *)auStack_1a4,
+                                         (const uint32 *)auStack_18c);
                         FUN_0102c820(auStack_1d4,auStack_1c8,local_138);
                         FUN_0102cc18(auStack_1e0,auStack_18c,auStack_1d4);
-                        FUN_0102c760(&puStack_1ec,local_40,auStack_18c);
+                        swv_Vec3Subtract((uint32 *)&puStack_1ec,
+                                         (const uint32 *)local_40,
+                                         (const uint32 *)auStack_18c);
                         FUN_0102c820(&local_1f8,&puStack_1ec,local_13c);
                         FUN_0102cc18(&local_1bc,auStack_1e0,&local_1f8);
                         uVar8 = swv_fsub(local_1b0[0],local_1b0[2]);
@@ -19766,9 +19773,15 @@ LAB_0101610c:
                     local_144 = 0;
                     local_140 = 0;
                     if (iVar2 == 0) {
-                      FUN_0102c760(auStack_154,auStack_128,local_60);
-                      FUN_0102c760(auStack_160,local_54,local_60);
-                      FUN_0102c6b4(auStack_16c,auStack_154,auStack_160);
+                      swv_Vec3Subtract((uint32 *)auStack_154,
+                                       (const uint32 *)auStack_128,
+                                       (const uint32 *)local_60);
+                      swv_Vec3Subtract((uint32 *)auStack_160,
+                                       (const uint32 *)local_54,
+                                       (const uint32 *)local_60);
+                      swv_Vec3Cross((uint32 *)auStack_16c,
+                                    (const uint32 *)auStack_154,
+                                    (const uint32 *)auStack_160);
                       swv_Vec3Copy(&local_148,auStack_16c);
                     }
                     else {
@@ -19786,10 +19799,14 @@ LAB_0101610c:
                         FUN_010263e8(auStack_16c + iVar10 * 0xc);
                         iVar10 = iVar10 + 1;
                       } while (iVar10 < 3);
-                      FUN_0102c760(&local_178,auStack_16c,local_5c);
+                      swv_Vec3Subtract((uint32 *)&local_178,
+                                       (const uint32 *)auStack_16c,
+                                       (const uint32 *)local_5c);
                       FUN_0102c820(auStack_184,&local_178,local_138);
                       FUN_0102cc18(auStack_190,local_5c,auStack_184);
-                      FUN_0102c760(auStack_19c,local_4c,local_5c);
+                      swv_Vec3Subtract((uint32 *)auStack_19c,
+                                       (const uint32 *)local_4c,
+                                       (const uint32 *)local_5c);
                       FUN_0102c820(local_1b0 + 2,auStack_19c,local_13c);
                       FUN_0102cc18(&local_1b4,auStack_190,local_1b0 + 2);
                       swv_Vec3Copy(&local_148,&local_1b4);
@@ -19998,10 +20015,10 @@ LAB_01016740:
         uStack_a0 = 0;
         uStack_9c = 0;
         FUN_0102c8bc(local_b0,auStack_68,&local_a4);
-        FUN_0102c760(local_bc,local_b0,local_78 + 1);
+        swv_Vec3Subtract((uint32 *)local_bc,(const uint32 *)local_b0,(const uint32 *)(local_78 + 1));
         swv_Vec3Copy(&local_a4,local_bc);
         FUN_0102c8bc(local_b0,auStack_68,&local_98);
-        FUN_0102c760(local_bc,local_b0,local_78 + 1);
+        swv_Vec3Subtract((uint32 *)local_bc,(const uint32 *)local_b0,(const uint32 *)(local_78 + 1));
         swv_Vec3Copy(&local_98,local_bc);
         uVar11 = FUN_010146c8(&local_a4);
         local_a8 = swv_fmul(uVar11,0x3f000000);
@@ -34004,16 +34021,16 @@ FUN_01025ec8(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4
   undefined1 auStack_3c [12];
   undefined1 auStack_30 [12];
   
-  FUN_0102c760(auStack_30,param_3,param_5);
-  FUN_0102c760(auStack_3c,param_4,param_5);
-  FUN_0102c6b4(auStack_48,param_2,auStack_3c);
-  uVar1 = FUN_0102c7d4(auStack_30,auStack_48);
+  swv_Vec3Subtract((uint32 *)auStack_30,(const uint32 *)param_3,(const uint32 *)param_5);
+  swv_Vec3Subtract((uint32 *)auStack_3c,(const uint32 *)param_4,(const uint32 *)param_5);
+  swv_Vec3Cross((uint32 *)auStack_48,(const uint32 *)param_2,(const uint32 *)auStack_3c);
+  uVar1 = swv_Vec3Dot((const uint32 *)auStack_30,(const uint32 *)auStack_48);
   swv_fcmp_c(uVar1 & 0x7fffffff,WORD_HEXADECIMAL_377BA882);
   if ((((bool)in_CY) &&
       ((swv_fcmp_b(uVar1,0), !(bool)in_CY || (bool)in_ZR || (in_ZR = 1, (param_6 & 2) == 0)))) &&
      ((swv_fcmp_c(uVar1,0), (bool)in_CY || (in_ZR = 1, (param_6 & 1) == 0)))) {
-    FUN_0102c7a8(auStack_54,param_5);
-    uVar2 = FUN_0102c7d4(auStack_54,auStack_48);
+    swv_Vec3Negate((uint32 *)auStack_54,(const uint32 *)param_5);
+    uVar2 = swv_Vec3Dot((const uint32 *)auStack_54,(const uint32 *)auStack_48);
     swv_fcmp_b(uVar1,0);
     if (((!(bool)in_CY || (bool)in_ZR) ||
         ((swv_fcmp_c(uVar2,0), (bool)in_CY && (swv_fcmp_b(uVar2,uVar1), !(bool)in_CY || (bool)in_ZR)
@@ -34021,8 +34038,8 @@ FUN_01025ec8(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4
                  ((swv_fcmp_b(uVar2,0), !(bool)in_CY || (bool)in_ZR &&
                   (swv_fcmp_c(uVar2,uVar1), (bool)in_CY)))))) {
       uVar6 = 1;
-      FUN_0102c6b4(auStack_60,auStack_54,auStack_30);
-      uVar3 = FUN_0102c7d4(param_2,auStack_60);
+      swv_Vec3Cross((uint32 *)auStack_60,(const uint32 *)auStack_54,(const uint32 *)auStack_30);
+      uVar3 = swv_Vec3Dot((const uint32 *)param_2,(const uint32 *)auStack_60);
       swv_fcmp_b(uVar1,0);
       uVar7 = uVar6;
       if ((bool)uVar6 && !(bool)in_ZR) {
@@ -34052,7 +34069,7 @@ FUN_01025ec8(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4
         }
       }
       uVar4 = swv_frdiv(uVar1,0x3f800000);
-      uVar5 = FUN_0102c7d4(auStack_3c,auStack_60);
+      uVar5 = swv_Vec3Dot((const uint32 *)auStack_3c,(const uint32 *)auStack_60);
       uVar5 = swv_fmul(uVar5,uVar4);
       *param_7 = uVar5;
       uVar2 = swv_fmul(uVar2,uVar4);
@@ -39482,410 +39499,91 @@ int32 swv_Matrix4Equal(const uint32 *matrix,const uint32 *other)
   return 1;
 }
 
-/* ==== 0x0102C6B4  (file offset 0x2C6B4)  FUN_0102c6b4 ================================================ */
-void FUN_0102c6b4(undefined4 *param_1,uint *param_2,undefined4 *param_3,undefined4 param_4)
+/* ==== 0x0102C6B4  (file offset 0x2C6B4)  swv_Vec3Cross =============================================== */
+/* GUESS: name. The cross product of two three-float vectors: destination = left x right, x = left.y *
+   right.z - left.z * right.y and so on round, each component as swv_fadd(swv_fmul(right[j], -left[k]),
+   swv_fmul(right[k], left[j])), the minus a sign-bit flip of left's word rather than a subtraction. All
+   three are computed before any is stored (z, y, x), so destination may be left or right. Callers:
+   FUN_0100a02c, the Node alignment with both axes (y made perpendicular to z, z first: JSR-184 1.1,
+   Node.align), FUN_01015ce8 (a triangle's normal from two edges) and FUN_01025ec8 (the ray / triangle
+   test). Ghidra had given it a phantom fourth parameter. Evidence: 0x0102c6b4 - 0x0102c75c (`ldr r7,
+   [r1, #4]` / `ldr r8, [r2, #8]` / `bl 0x0103f604`, `eor r1, sb, #0x80000000` / `bl 0x0103f604` / `bl
+   0x0103eee8`, three times, `str r0, [r4, #8]` / `str r8, [r4, #4]` / `str fp, [r4]`). */
+void swv_Vec3Cross(uint32 *destination,const uint32 *left,const uint32 *right)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  uint uVar4;
-  undefined4 uVar5;
-  uint uVar6;
-  undefined4 uVar7;
-  
-  uVar4 = param_2[1];
-  uVar5 = param_3[2];
-  uVar1 = swv_fmul(uVar5,uVar4);
-  uVar6 = param_2[2];
-  uVar7 = param_3[1];
-  uVar2 = swv_fmul(uVar7,uVar6 ^ 0x80000000);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar3 = *param_3;
-  uVar2 = swv_fmul(uVar3,uVar6);
-  uVar6 = *param_2;
-  uVar5 = swv_fmul(uVar5,uVar6 ^ 0x80000000);
-  uVar2 = swv_fadd(uVar5,uVar2);
-  uVar5 = swv_fmul(uVar7,uVar6);
-  uVar3 = swv_fmul(uVar3,uVar4 ^ 0x80000000);
-  uVar5 = swv_fadd(uVar3,uVar5);
-  param_1[2] = uVar5;
-  param_1[1] = uVar2;
-  *param_1 = uVar1;
-  return;
+  uint32 x;
+  uint32 y;
+  uint32 z;
+
+  x = swv_fmul(right[2],left[1]);
+  x = swv_fadd(swv_fmul(right[1],left[2] ^ 0x80000000),x);
+  y = swv_fmul(right[0],left[2]);
+  y = swv_fadd(swv_fmul(right[2],left[0] ^ 0x80000000),y);
+  z = swv_fmul(right[1],left[0]);
+  z = swv_fadd(swv_fmul(right[0],left[1] ^ 0x80000000),z);
+  destination[2] = z;
+  destination[1] = y;
+  destination[0] = x;
 }
 
-/* ==== 0x0102C760  (file offset 0x2C760)  FUN_0102c760 ================================================ */
-void FUN_0102c760(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3)
+/* ==== 0x0102C760  (file offset 0x2C760)  swv_Vec3Subtract ============================================ */
+/* GUESS: name. Subtracts two three-float vectors: destination = left - right, component by component
+   with swv_frsb (reverse subtract: swv_frsb(right[i], left[i]) is left[i] - right[i]), x first. The
+   three results are stored only after the last subtraction, so destination may be left or right.
+   Callers (12 calls): FUN_01015a40, FUN_01015ce8 (7: edges and offsets of the picked triangle; one call
+   had lost its third argument, param_2 + 0x18), FUN_010166a4 (2) and FUN_01025ec8 (2: the ray /
+   triangle test's two edges from the first corner). Evidence: 0x0102c760 - 0x0102c7a4 (`ldr r1, [r5]` /
+   `ldr r0, [r6]` / `bl 0x0103f030`, the same at #4 and #8, `stm r4, {r7, r8}` / `str r0, [r4, #8]`). */
+void swv_Vec3Subtract(uint32 *destination,const uint32 *left,const uint32 *right)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  
-  uVar1 = swv_frsb(*param_3,*param_2);
-  uVar2 = swv_frsb(param_3[1],param_2[1]);
-  uVar3 = swv_frsb(param_3[2],param_2[2]);
-  *param_1 = uVar1;
-  param_1[1] = uVar2;
-  param_1[2] = uVar3;
-  return;
+  uint32 x = swv_frsb(right[0],left[0]);
+  uint32 y = swv_frsb(right[1],left[1]);
+  uint32 z = swv_frsb(right[2],left[2]);
+
+  destination[0] = x;
+  destination[1] = y;
+  destination[2] = z;
 }
 
-/* ==== 0x0102C7A8  (file offset 0x2C7A8)  FUN_0102c7a8 ================================================ */
-void FUN_0102c7a8(uint *param_1,uint *param_2)
+/* ==== 0x0102C7A8  (file offset 0x2C7A8)  swv_Vec3Negate ============================================== */
+/* GUESS: name. Negates a three-float vector: destination = -source, each word's sign bit flipped (`eor
+   #0x80000000`), no soft-float call, so 0 gives -0, a NaN keeps its payload and nothing rounds. All
+   three words are read before any is stored, so destination may be source. r0 is left the last word
+   stored (-z), which none of the 4 call sites reads, hence void. Callers: FUN_0100a02c, the Node
+   alignment (twice: the node's translation, +0x20, negated and made a matrix by FUN_01029650, the move
+   to the spec's frame A, JSR-184 1.1, Node.align), FUN_01015ce8 and FUN_01025ec8 (the ray / triangle
+   test: the first corner negated, the vector from it to the ray's origin at 0). The float twin of the
+   fixed-point swv_Vec3* helpers. Evidence: 0x0102c7a8 - 0x0102c7d0 (`ldr r0, [r1]` / `eor r6, r0,
+   #0x80000000`, the same at #4 into r7 and at #8 into r0, `stm r4, {r6, r7}` / `str r0, [r4, #8]`). */
+void swv_Vec3Negate(uint32 *destination,const uint32 *source)
 
 {
-  uint uVar1;
-  uint uVar2;
-  
-  uVar1 = param_2[1];
-  uVar2 = param_2[2];
-  *param_1 = *param_2 ^ 0x80000000;
-  param_1[1] = uVar1 ^ 0x80000000;
-  param_1[2] = uVar2 ^ 0x80000000;
-  return;
+  uint32 x = source[0] ^ 0x80000000;
+  uint32 y = source[1] ^ 0x80000000;
+  uint32 z = source[2] ^ 0x80000000;
+
+  destination[0] = x;
+  destination[1] = y;
+  destination[2] = z;
 }
 
-/* ==== 0x0102C7D4  (file offset 0x2C7D4)  FUN_0102c7d4 ================================================ */
-/* WARNING: Removing unreachable block (ram,0x0103ee1c) */
-/* WARNING: Removing unreachable block (ram,0x0103edd4) */
-/* WARNING: Removing unreachable block (ram,0x0103ede0) */
-/* WARNING: Removing unreachable block (ram,0x0103ede8) */
-/* WARNING: Removing unreachable block (ram,0x0103ede4) */
-/* WARNING: Removing unreachable block (ram,0x0103edec) */
-/* WARNING: Removing unreachable block (ram,0x0103ee0c) */
-/* WARNING: Removing unreachable block (ram,0x0103f988) */
-/* WARNING: Removing unreachable block (ram,0x0103f994) */
-/* WARNING: Removing unreachable block (ram,0x0103f99c) */
-/* WARNING: Removing unreachable block (ram,0x0103f944) */
-/* WARNING: Removing unreachable block (ram,0x0103f94c) */
-/* WARNING: Removing unreachable block (ram,0x0103f954) */
-/* WARNING: Removing unreachable block (ram,0x0103f958) */
-/* WARNING: Removing unreachable block (ram,0x0103f95c) */
-/* WARNING: Removing unreachable block (ram,0x0103f96c) */
-/* WARNING: Removing unreachable block (ram,0x0103f970) */
-/* WARNING: Removing unreachable block (ram,0x0103f978) */
-/* WARNING: Removing unreachable block (ram,0x0103f97c) */
-/* WARNING: Removing unreachable block (ram,0x0103ee38) */
-/* WARNING: Removing unreachable block (ram,0x0103ee44) */
-/* WARNING: Removing unreachable block (ram,0x0103edc4) */
-/* WARNING: Removing unreachable block (ram,0x0103edd0) */
-/* WARNING: Removing unreachable block (ram,0x0103f9a8) */
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-
-uint FUN_0102c7d4(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,uint param_4)
+/* ==== 0x0102C7D4  (file offset 0x2C7D4)  swv_Vec3Dot ================================================= */
+/* GUESS: name. The dot product of two three-float vectors, as float bits: (left.x * right.x + left.y *
+   right.y) + left.z * right.z, with swv_fmul(right[i], left[i]) and swv_fadd(product, sum). The last
+   addition is a tail jump into swv_fadd (0x0102c81c `b 0x0103eee8`), which Ghidra had inlined,
+   soft-float body and all, and given two phantom parameters. Callers: FUN_01025ec8 only (4 calls, the
+   ray / triangle test: the determinant and the u, v, t numerators). Evidence: 0x0102c7d4 - 0x0102c81c
+   (`ldr r1, [r0]` / `ldr r0, [r5]` / `bl 0x0103f604`, the same at #4 then `bl 0x0103eee8`, at #8, `pop
+   {r4, r5, r6, lr}` / `b 0x0103eee8`). */
+uint32 swv_Vec3Dot(const uint32 *left,const uint32 *right)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  uint uVar3;
-  uint uVar4;
-  uint *puVar5;
-  uint uVar6;
-  uint uVar7;
-  int iVar8;
-  uint uVar9;
-  uint uVar10;
-  uint in_lr;
-  bool bVar11;
-  bool bVar12;
-  
-  uVar1 = swv_fmul(*param_2,*param_1);
-  uVar2 = swv_fmul(param_2[1],param_1[1]);
-  uVar3 = swv_fadd(uVar2,uVar1);
-  uVar4 = swv_fmul(param_2[2],param_1[2]);
-  if ((~(uVar4 << 1) & 0xff000000) == 0 || (~(uVar3 << 1) & 0xff000000) == 0) {
-    uVar9 = uVar4 * 2;
-    uVar6 = 0x4000001;
-    if (0xff000000 < uVar3 << 1 || 0xff000000 < uVar9) {
-      uVar9 = uVar4 * 2 + 0x800000;
-      param_4 = uVar3 * 2 + 0x800000;
-      if (uVar9 < 0xff800001) {
-        uVar9 = param_4;
-      }
-      if (0xff800000 < uVar9) goto LAB_0103ed1c;
-LAB_0103f924:
-      if ((uVar6 & 0xf) != 9) {
-                    /* WARNING: Could not recover jumptable at 0x0103f938. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        if ((uVar6 & 0xf) == 8) {
-                    /* WARNING: Could not recover jumptable at 0x0103f9b0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-          uVar3 = (*(code *)(in_lr & 0xfffffffc))(_UNK_0103f9b4,uVar3);
-          return uVar3;
-        }
-        uVar3 = (*(code *)(in_lr & 0xfffffffc))();
-        return uVar3;
-      }
-      uVar3 = 8;
-      goto LAB_0103f9e0;
-    }
-    if (uVar9 != uVar3 * 2) {
-      if (uVar9 != 0xff000000) {
-        return uVar3;
-      }
-      return uVar4;
-    }
-    if (-1 < (int)(uVar4 ^ uVar3)) {
-      return uVar4;
-    }
-    uVar6 = 0x4000001;
-LAB_0103ed1c:
-    uVar9 = uVar3;
-    puVar5 = (uint *)swv_GetFpStatusPtr();
-    uVar7 = *puVar5;
-    uVar10 = uVar6;
-    if ((uVar6 & ~(uVar7 << 0x12) & 0x30000000) != 0) {
-      uVar10 = uVar6 | 0x40000000;
-    }
-    uVar6 = uVar10 | uVar7 & 0x1c00000;
-    *puVar5 = uVar7 | uVar10 >> 0x1a;
-    bVar12 = (uVar10 & 0xf) != 8;
-    if (bVar12) {
-      uVar10 = 0;
-    }
-    else {
-      uVar10 = 0x20000;
-    }
-    if (!bVar12 && (uVar10 & ~uVar6) == 0) {
-      uVar6 = uVar6 | 0xc00000;
-    }
-    if ((uVar6 & 0x10000000) == 0) {
-      if ((uVar6 & 0x40000000) == 0) {
-        if ((uVar7 & 0x100) == 0) goto LAB_0103f924;
-      }
-      else if ((uVar7 & 0x1000) == 0) {
-        return uVar4;
-      }
-    }
-    else if ((uVar7 & 0x400) == 0) {
-      return WORD_HEXADECIMAL_7F800000 | uVar4 & 0x80000000;
-    }
-  }
-  else {
-    if ((int)(uVar4 ^ uVar3) < 0) {
-      uVar3 = uVar3 ^ 0x80000000;
-      if (uVar4 < uVar3) {
-        uVar9 = uVar4 - uVar3 ^ 0x80000000;
-        uVar4 = uVar4 - uVar9;
-        uVar3 = uVar3 + uVar9;
-      }
-      uVar9 = uVar4 >> 0x17;
-      param_4 = uVar9 - (uVar3 >> 0x17);
-      if ((uVar3 & 0x7f800000) == 0) {
-        uVar3 = uVar3 << 8;
-        if (uVar3 == 0) {
-          if ((uVar4 & 0x7fffffff) == 0) {
-            uVar4 = 0;
-          }
-          goto LAB_0103efd8;
-        }
-        uVar4 = uVar4 << 8;
-        if ((uVar9 & 0xff) == 0) {
-          uVar9 = uVar9 + 1;
-        }
-        else {
-          uVar4 = uVar4 | 0x80000000;
-          param_4 = param_4 - 1;
-        }
-      }
-      else {
-        uVar4 = uVar4 << 8 | 0x80000000;
-        uVar3 = uVar3 << 8 | 0x80000000;
-      }
-      uVar6 = uVar4 - (uVar3 >> (param_4 & 0xff));
-      if ((int)uVar6 < 0) {
-        bVar12 = (bool)((byte)(uVar6 >> 7) & 1);
-        uVar4 = (uVar6 >> 8) + (uVar9 - 1) * 0x800000 + (uint)bVar12;
-        if (!bVar12) {
-          return uVar4;
-        }
-        if ((uVar6 & 0x7f) != 0) {
-          return uVar4;
-        }
-LAB_0103f0f0:
-        if (uVar3 << (0x20 - param_4 & 0xff) == 0) {
-          uVar4 = uVar4 & 0xfffffffe;
-        }
-        else {
-          uVar4 = uVar4 - 1;
-        }
-        return uVar4;
-      }
-      bVar11 = (uVar9 & 0xfe) == 0;
-      bVar12 = false;
-      if (!bVar11) {
-        uVar4 = uVar6 * 2;
-        bVar12 = (int)uVar4 < 0;
-        bVar11 = uVar4 == 0;
-      }
-      if (bVar12) {
-        bVar12 = (bool)((byte)(uVar4 >> 7) & 1);
-        uVar4 = ((int)uVar4 >> 8) + uVar9 * 0x800000 + (uint)bVar12;
-        if (!bVar12) {
-          return uVar4;
-        }
-        if ((uVar6 & 0x3f) != 0) {
-          return uVar4;
-        }
-        goto LAB_0103f0f0;
-      }
-      param_4 = uVar9 >> 8;
-      if (bVar11) {
-        if (uVar6 >> 7 == 0) {
-          return 0;
-        }
-        uVar4 = (uVar6 >> 7) >> (uVar9 & 0xff) | param_4 << 0x1f;
-        uVar9 = 2;
-      }
-      else {
-        if (uVar4 == 0) {
-          return 0;
-        }
-        uVar4 = uVar4 >> 2;
-        uVar6 = uVar9 - LZCOUNT(uVar4);
-        uVar3 = 0x28U - LZCOUNT(uVar4) & 0x1f;
-        uVar3 = uVar4 >> uVar3 | uVar4 << 0x20 - uVar3;
-        if ((uVar9 ^ uVar6) >> 8 == 0) {
-          return uVar3 + uVar6 * 0x800000;
-        }
-        uVar4 = uVar3 >> (-uVar6 & 0xff) | param_4 << 0x1f;
-        uVar9 = 2;
-      }
-    }
-    else {
-      iVar8 = uVar4 - uVar3;
-      if (uVar4 < uVar3) {
-        uVar4 = uVar4 - iVar8;
-        uVar3 = uVar3 + iVar8;
-      }
-      uVar9 = uVar4 >> 0x17;
-      param_4 = uVar9 - (uVar3 >> 0x17);
-      if ((uVar3 & 0x7f800000) != 0) {
-        uVar3 = uVar3 << 8 | 0x80000000;
-LAB_0103ef2c:
-        uVar6 = uVar4 << 8 | 0x80000000;
-        uVar4 = uVar3 >> (param_4 & 0xff);
-        uVar10 = uVar6 + uVar4;
-        if (CARRY4(uVar6,uVar4)) {
-          uVar6 = uVar10 >> 1 | 0x80000000;
-          bVar12 = (bool)((byte)(uVar6 >> 7) & 1);
-          uVar6 = uVar6 >> 8;
-          uVar4 = uVar6 + uVar9 * 0x800000 + (uint)bVar12;
-          if (bVar12) {
-            uVar6 = uVar10 & 0xff;
-          }
-          uVar9 = uVar4 * 2;
-          if (uVar6 == 0) goto LAB_0103ef54;
-          if (uVar9 < 0xff000000) {
-            return uVar4;
-          }
-        }
-        else {
-          bVar12 = (bool)((byte)(uVar10 >> 7) & 1);
-          uVar4 = (uVar10 >> 8) + (uVar9 - 1) * 0x800000 + (uint)bVar12;
-          if (!bVar12) {
-            return uVar4;
-          }
-          uVar9 = uVar4 * 2;
-          if ((uVar10 & 0x7f) != 0) {
-            bVar12 = 0xfeffffff < uVar9;
-          }
-          if (!bVar12) {
-            return uVar4;
-          }
-LAB_0103ef54:
-          param_4 = 0x20 - param_4;
-          uVar3 = uVar3 << (param_4 & 0xff);
-          if (uVar3 == 0) {
-            uVar4 = uVar4 & 0xfffffffe;
-          }
-          if (uVar9 < 0xff000000) {
-            return uVar4;
-          }
-        }
-        uVar4 = uVar4 + 0xa0000000;
-        uVar6 = 0x10000001;
-        goto LAB_0103ed1c;
-      }
-      uVar3 = uVar3 * 0x100;
-      if (uVar3 == 0) {
-LAB_0103efd8:
-        if ((uVar9 & 0xff) != 0) {
-          return uVar4;
-        }
-        if ((uVar4 & 0x7fffffff) == 0) {
-          return uVar4;
-        }
-        uVar9 = 1;
-      }
-      else {
-        if ((uVar9 & 0xff) != 0) {
-          param_4 = param_4 - 1;
-          goto LAB_0103ef2c;
-        }
-        uVar4 = uVar4 * 0x100 + uVar3 >> 8 | uVar9 << 0x17;
-        if ((uVar4 & 0x800000) != 0) {
-          return uVar4;
-        }
-        uVar9 = 1;
-      }
-    }
-    puVar5 = (uint *)swv_GetFpStatusPtr();
-    if ((*puVar5 & 0x1000000) != 0) {
-      return uVar4 & 0x80000000;
-    }
-    if ((*puVar5 & 0x800) == 0) {
-      return uVar4;
-    }
-    uVar3 = uVar4 & 0x80000000 | 0x60000000;
-    if ((uVar4 & 0xff0000) == 0) {
-      uVar4 = uVar4 << 8;
-      uVar3 = uVar3 + 0xfc000000;
-    }
-    if ((uVar4 & 0xff0000) == 0) {
-      uVar4 = uVar4 << 8;
-      uVar3 = uVar3 + 0xfc000000;
-    }
-    if ((uVar4 & 0xf00000) == 0) {
-      uVar4 = uVar4 << 4;
-      uVar3 = uVar3 + 0xfe000000;
-    }
-    if ((uVar4 & 0xc00000) == 0) {
-      uVar4 = uVar4 << 2;
-      uVar3 = uVar3 - 0x1000000;
-    }
-    if ((uVar4 & 0x800000) == 0) {
-      uVar4 = uVar4 << 1;
-    }
-    else {
-      uVar3 = uVar3 + 0x800000;
-    }
-    uVar4 = uVar4 & 0xff7fffff | uVar3;
-    uVar6 = uVar9 | 0x20000000;
-  }
-  uVar3 = FUN_010019e0(uVar4,uVar3,uVar9,param_4,uVar6,in_lr,uVar6,in_lr);
-  if ((uVar6 & 0xf) != 9) {
-    return uVar3;
-  }
-LAB_0103f9e0:
-  if ((uVar6 & 0x100000) == 0) {
-    return (uint)((uVar6 & uVar3 << 0x10) != 0);
-  }
-  if ((uVar6 & 0xf0000) == 0) {
-    uVar4 = uVar3 << 0x1d;
-    if ((bool)((byte)(uVar3 >> 3) & 1)) {
-      uVar4 = uVar4 | 0x30000000;
-    }
-    puVar5 = (uint *)swv_GetFpStatusPtr();
-    *puVar5 = *puVar5 & 0xfffffff | uVar4;
-    return uVar3;
-  }
-  if ((uVar3 & 8) != 0) {
-    return uVar3;
-  }
-  return 2 - uVar3;
+  uint32 sum = swv_fmul(right[0],left[0]);
+
+  sum = swv_fadd(swv_fmul(right[1],left[1]),sum);
+  return swv_fadd(swv_fmul(right[2],left[2]),sum);
 }
 
 /* ==== 0x0102C820  (file offset 0x2C820)  FUN_0102c820 ================================================ */
