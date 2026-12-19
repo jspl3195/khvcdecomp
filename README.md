@@ -65,7 +65,7 @@ The code shows it was built against these libraries:
 | Library | Module | Evidence |
 |---|---|---|
 | libpng 1.2.0 | swv21brew.mod (the PNG decoder) | the version string `"1.2.0"` (0x0103FAA4) passed to the read struct's constructor (FUN_0103586c, GUESS: `png_create_read_struct`), its "Incompatible libpng version in application and library" check, and routines that match libpng 1.2.0's source (`png_sig_cmp`, `png_warning`, `png_error`, `png_read_data`, `png_malloc`, `png_memcpy_check`, `png_memset_check`, `png_combine_row`) |
-| zlib 1.1.x (1.1.4 or older; libpng 1.2.0 came with 1.1.3) | swv21brew.mod (libpng's inflate and CRCs) | libpng's "zlib version error" / "zlib memory error" messages, `adler32`, and `crc32` in its byte-wise DO1 / DO8 form with the static `crc_table`, which zlib 1.2.0 replaced |
+| zlib 1.1.4 (libpng 1.2.0 came with 1.1.3) | swv21brew.mod (libpng's inflate and CRCs) | the string `"1.1.4"` (0x0103FA64); `huft_build`'s Z_DATA_ERROR on its table-space (MANY) overflow, which 1.1.3 returned as Z_MEM_ERROR; libpng's "zlib version error" / "zlib memory error" messages, `adler32`, and `crc32` in its byte-wise DO1 / DO8 form with the static `crc_table`, which zlib 1.2.0 replaced |
 
 ## Known code
 
@@ -81,7 +81,8 @@ Some routines are known code, recognised from their structure. Their comments na
 | swv21brew's `swv_memcmp` (0x01000080) | `memcmp` (GUESS: the ARM C library's, from its shape) |
 | swv21brew's `swv_abs` (0x0102EDB4) | `abs` (GUESS: the ARM C library's, from its shape) |
 | swv21brew's `adler32` (0x0102cc94) | zlib's `adler32` (Mark Adler's checksum: BASE 65521, NMAX 5552) |
-| swv21brew's `crc32` (0x0102e860) and its table (0x01040a04) | zlib 1.1.x's `crc32` and `crc_table` (crc32.c, Mark Adler; the CRC-32 with the reflected polynomial 0xEDB88320) |
+| swv21brew's `huft_build` (0x01030624) and its tables `cplens`, `cplext`, `cpdist`, `cpdext` (0x010411f4, 0x01041270, 0x010412ec, 0x01041364) | zlib 1.1.4's `huft_build` (inftrees.c, Mark Adler; inflate's Huffman decoding tables) |
+| swv21brew's `crc32` (0x0102e860) and its table (0x01040a04) | zlib 1.1.4's `crc32` and `crc_table` (crc32.c, Mark Adler; the CRC-32 with the reflected polynomial 0xEDB88320) |
 | swv21brew's `swvRandom_Next` (0x010181b4), `swvRandom_Hash` (0x0101dbcc) and the entry-name hash in `swvArchive_OpenEntry` (0x01004638) | the quick linear congruential generator of *Numerical Recipes in C*, 2nd ed., ch. 7.1 (`ranqd1`: x = 1664525 x + 1013904223) |
 | `raise_signal`, `raise_signal_and_exit`, `default_signal_handler`, `semihosting_exit`, `debug_write_char`; swv21brew's `raise_signal` (0x01001bb4), `default_signal_handler` (0x01001c30), `raise_signal_and_exit` (0x01001a40), `semihosting_exit` (0x01001c18) and `debug_write_char` (0x01001d94) | the ARM C library's signal raising (GUESS: `__raise`), its default signal handler, the semihosting SYS_EXIT and `_ttywrch` (SYS_WRITEC) |
 | swv21brew's `swv_setjmp` (0x01000500), `swv_longjmp` (0x01000524), `rt_stack_postlongjmp` (0x01000c24) | GUESS: the ARM C library's `setjmp`, `longjmp`, `__rt_stack_postlongjmp` |

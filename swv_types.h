@@ -777,6 +777,19 @@ typedef struct SwvKeyframeSequence {
  * swv_ColourModulate, swv_ColourScale (by a 16.16 factor) and swv_ColourClamp (to 0 .. 1.0), and
  * packed into an RGB565 pixel by swv_ColourToRGB565. */
 
+/* ---- zlib's inflate_huft (inftrees.h) -----------------------------------------------------
+ * zlib 1.1.4's Huffman table entry, 8 bytes on a 32-bit target: built by huft_build. exop: the extra
+ * bits or operation (0 a literal, 0x60 the end of block, 16 + 64 + extra bits a length or distance,
+ * 128 + 64 an invalid code; in a link, the subtable's bits), bits: the bits of this code or subcode,
+ * pad: zlib's union with a uInt, padding the entry to a power of two, base: the literal, the length or
+ * distance base, or the subtable's offset. */
+typedef struct inflate_huft {
+    uint8    exop;           /* +0x00 */
+    uint8    bits;           /* +0x01 */
+    uint16   pad;            /* +0x02 */
+    uint32   base;           /* +0x04 */
+} inflate_huft;
+
 /* ---- an integer rectangle ------------------------------------------------------------------
  * The engine's (BREW's AEERect has 16-bit fields): the Graphics3D's target, clip and viewport, cut by
  * swv_RectIntersect. GUESS: the names. */

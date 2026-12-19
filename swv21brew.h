@@ -1175,7 +1175,7 @@ void swvCompositingMode_SetColorWriteEnable(ISwerveObject *po,int32 enable);   /
 int32 swvCompositingMode_SetDepthOffset(ISwerveObject *po,uint32 factor,uint32 units);   /* 0x0102E7B0 JSR-184 1.1, see swv21brew.c */
 void swvCompositingMode_SetDepthTestEnable(ISwerveObject *po,int32 enable);   /* 0x0102E828 JSR-184 1.1, see swv21brew.c */
 void swvCompositingMode_SetDepthWriteEnable(ISwerveObject *po,int32 enable);   /* 0x0102E844 JSR-184 1.1, see swv21brew.c */
-uint32 crc32(uint32 crc,const uint8 *buf,uint32 len);   /* 0x0102E860 zlib 1.1.x, see swv21brew.c */
+uint32 crc32(uint32 crc,const uint8 *buf,uint32 len);   /* 0x0102E860 zlib 1.1.4, see swv21brew.c */
 bool FUN_0102e968(int *param_1,undefined4 param_2,undefined4 param_3);
 void swvFog_GetColor(int param_1,uint *param_2);   /* 0x0102EA40 JSR-184 1.1, see swv21brew.c */
 void swvFog_GetDensity(int param_1,undefined4 *param_2);   /* 0x0102EA5C JSR-184 1.1, see swv21brew.c */
@@ -1228,7 +1228,7 @@ void swvGroup_GetChildCount(ISwerveObject *po,int32 *pCount);   /* 0x01030360 GU
 int32 swvGroup_PickCamera(ISwerveObject *po,int32 scope,uint32 x,uint32 y,ISwerveObject *camera,ISwerveObject *ri,uint8 *pHit);   /* 0x010303F0 JSR-184 1.1, see swv21brew.c */
 int32 swvGroup_PickRay(ISwerveObject *po,int32 scope,const uint32 *origin,const uint32 *direction,ISwerveObject *ri,uint8 *pHit);   /* 0x010304C0 JSR-184 1.1, see swv21brew.c */
 undefined4 FUN_010305b8(int param_1,int param_2);
-undefined4 FUN_01030624(int *param_1,uint param_2,uint param_3,int param_4,int param_5,uint *param_6, uint *param_7,int param_8,int *param_9,uint *param_10);
+int32 huft_build(uint32 *b,uint32 n,uint32 s,const uint32 *d,const uint32 *e,inflate_huft **t,uint32 *m,inflate_huft *hp,uint32 *hn,uint32 *v);   /* 0x01030624 zlib 1.1.4, see swv21brew.c */
 void swvImage2D_GetAlphaPlane(ISwerveObject *po,uint8 **pAlpha);   /* 0x01030AAC GUESS: name, see swv21brew.c */
 void swvImage2D_GetFormat(ISwerveObject *po,int32 *pFormat);   /* 0x01030ACC JSR-184 1.1, see swv21brew.c */
 void swvImage2D_GetHeight(ISwerveObject *po,int32 *pHeight);   /* 0x01030AE4 JSR-184 1.1, see swv21brew.c */
@@ -2104,12 +2104,12 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define STRING_INVALID_LITERAL_SLASH_LENGTH_CODE_OFFSET_2 0x000101D0   /* was DAT_01032654 (word at 0x01032654); PC-relative offset: + 0x10325fc (the pc) = 0x010427CC */
 #define STRING_OVERSUBSCRIBED_DYNAMIC_BIT_LENGTHS_TREE_OFFSET 0x0000FCC8   /* was DAT_01032850 (word at 0x01032850); PC-relative offset: + 0x1032814 (the pc) = 0x010424DC */
 #define STRING_INCOMPLETE_DYNAMIC_BIT_LENGTHS_TREE_OFFSET 0x0000FCD4   /* was DAT_01032854 (word at 0x01032854); PC-relative offset: + 0x1032830 (the pc) = 0x01042504 */
-#define DATA_AT_01041270_OFFSET 0x0000E9B4   /* was DAT_01032a00 (word at 0x01032A00); PC-relative offset: + 0x10328bc (the pc) = 0x01041270 */
-#define DATA_AT_010411F4_OFFSET 0x0000E930   /* was DAT_01032a04 (word at 0x01032A04); PC-relative offset: + 0x10328c4 (the pc) = 0x010411F4 */
+#define DATA_AT_01041270_OFFSET 0x0000E9B4   /* zlib's cplext (the length extra bits, 112 invalid); was DAT_01032a00 (word at 0x01032A00); PC-relative offset: + 0x10328bc (the pc) = 0x01041270 */
+#define DATA_AT_010411F4_OFFSET 0x0000E930   /* zlib's cplens (inftrees.c: the length bases, 31 words); was DAT_01032a04 (word at 0x01032A04); PC-relative offset: + 0x10328c4 (the pc) = 0x010411F4 */
 #define STRING_OVERSUBSCRIBED_LITERAL_SLASH_LENGTH_TREE_OFFSET 0x0000FC28   /* was DAT_01032a0c (word at 0x01032A0C); PC-relative offset: + 0x1032900 (the pc) = 0x01042528 */
 #define STRING_INCOMPLETE_LITERAL_SLASH_LENGTH_TREE_OFFSET 0x0000FC34   /* was DAT_01032a10 (word at 0x01032A10); PC-relative offset: + 0x1032918 (the pc) = 0x0104254C */
-#define DATA_AT_01041364_OFFSET 0x0000EA14   /* was DAT_01032a14 (word at 0x01032A14); PC-relative offset: + 0x1032950 (the pc) = 0x01041364 */
-#define DATA_AT_010412EC_OFFSET 0x0000E988   /* was DAT_01032a18 (word at 0x01032A18); PC-relative offset: + 0x1032964 (the pc) = 0x010412EC */
+#define DATA_AT_01041364_OFFSET 0x0000EA14   /* zlib's cpdext (the distance extra bits); was DAT_01032a14 (word at 0x01032A14); PC-relative offset: + 0x1032950 (the pc) = 0x01041364 */
+#define DATA_AT_010412EC_OFFSET 0x0000E988   /* zlib's cpdist (the distance bases, 30 words); was DAT_01032a18 (word at 0x01032A18); PC-relative offset: + 0x1032964 (the pc) = 0x010412EC */
 #define STRING_OVERSUBSCRIBED_DISTANCE_TREE_OFFSET 0x0000FBCC   /* was DAT_01032a1c (word at 0x01032A1C); PC-relative offset: + 0x10329a0 (the pc) = 0x0104256C */
 #define STRING_INCOMPLETE_DISTANCE_TREE_OFFSET 0x0000FBD8   /* was DAT_01032a20 (word at 0x01032A20); PC-relative offset: + 0x10329b4 (the pc) = 0x0104258C */
 #define STRING_EMPTY_DISTANCE_TREE_WITH_LENGTHS_OFFSET 0x0000FBE0   /* was DAT_01032a24 (word at 0x01032A24); PC-relative offset: + 0x10329c8 (the pc) = 0x010425A8 */

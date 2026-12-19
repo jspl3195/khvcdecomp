@@ -42046,15 +42046,15 @@ void swvCompositingMode_SetDepthWriteEnable(ISwerveObject *po,int32 enable)
 }
 
 /* ==== 0x0102E860  (file offset 0x2E860)  crc32 ======================================================= */
-/* zlib 1.1.x's crc32(crc, buf, len) (crc32.c, Mark Adler; the byte-wise DO1 / DO8 form, which zlib
-   1.2.0 replaced with the word-wise crc32_little / crc32_big, so the engine's zlib is 1.1.4 or older;
-   libpng 1.2.0 came with 1.1.3): the CRC-32 (reflected polynomial 0xEDB88320) of len bytes at buf
-   continued from crc; 0 when buf is NULL (so crc32(0, NULL, 0) gives the initial value, png_reset_crc).
-   crc_table is zlib's static table at 0x01040A04 (256 words, the same as the generated table). The
-   8-byte passes (DO8, unrolled in the binary) are the inner loop here. Used for the PNG chunk CRCs only
-   (png_calculate_crc); the M3G checksum is adler32. Evidence: 0x0102e860 - 0x0102e960 (`cmp r1, #0` /
-   `moveq r0, #0` / `bxeq lr`, `mvn ip, r0`, eight `ldrb` / `eor` / `and #0xff` / `ldr [r0, r, lsl #2]`
-   / `eor ..., lsr #8`, `cmp r2, #8` / `bhs`, the byte loop `subs r2, r2, #1` / `bne`, `mvn r0, ip`). */
+/* zlib 1.1.4's crc32(crc, buf, len) (crc32.c, Mark Adler; the byte-wise DO1 / DO8 form, which zlib 1.2.0
+   replaced with the word-wise crc32_little / crc32_big; huft_build pins the version to 1.1.4): the CRC-32
+   (reflected polynomial 0xEDB88320) of len bytes at buf continued from crc; 0 when buf is NULL (so
+   crc32(0, NULL, 0) gives the initial value, png_reset_crc). crc_table is zlib's static table at
+   0x01040A04 (256 words, the same as the generated table). The 8-byte passes (DO8, unrolled in the binary)
+   are the inner loop here. Used for the PNG chunk CRCs only (png_calculate_crc); the M3G checksum is
+   adler32. Evidence: 0x0102e860 - 0x0102e960 (`cmp r1, #0` / `moveq r0, #0` / `bxeq lr`, `mvn ip, r0`,
+   eight `ldrb` / `eor` / `and #0xff` / `ldr [r0, r, lsl #2]` / `eor ..., lsr #8`, `cmp r2, #8` / `bhs`,
+   the byte loop `subs r2, r2, #1` / `bne`, `mvn r0, ip`). */
 uint32 crc32(uint32 crc,const uint8 *buf,uint32 len)
 
 {
@@ -44364,228 +44364,177 @@ undefined4 FUN_010305b8(int param_1,int param_2)
   return uVar3;
 }
 
-/* ==== 0x01030624  (file offset 0x30624)  FUN_01030624 ================================================ */
-undefined4
-FUN_01030624(int *param_1,uint param_2,uint param_3,int param_4,int param_5,uint *param_6,
-            uint *param_7,int param_8,int *param_9,uint *param_10)
+/* ==== 0x01030624  (file offset 0x30624)  huft_build ================================================== */
+/* zlib 1.1.4's huft_build(b, n, s, d, e, t, m, hp, hn, v) (inftrees.c, Mark Adler): builds inflate's
+   multi-level Huffman decoding tables for the n code lengths at b (s simple codes, the rest looked up
+   in the base and extra-bit lists d and e) in the space hp (*hn entries used, at most MANY 1440), the
+   first table into *t and its lookup bits into *m (bounded by the shortest and longest code), v the
+   values in bit-length order. Returns 0 (Z_OK), -3 (Z_DATA_ERROR) for over-subscribed lengths or too
+   many entries, -5 (Z_BUF_ERROR) for an incomplete set whose longest code is not 1 (the tables still
+   built); all-zero lengths give *t NULL, *m 0 and 0. The entries' exop: 0 a literal, 0x60 (32 + 64) the
+   end of block, e + 0x50 (16 + 64) a length or distance, 0xc0 (128 + 64) an invalid code; a link to a
+   subtable holds its bits. The pad halfword is left as it was (in the binary, the stack's). The version
+   is 1.1.4: 1.1.3 returned Z_MEM_ERROR (-4) on the MANY overflow, 1.1.4 Z_DATA_ERROR; the string
+   "1.1.4" sits at 0x0103FA64. zlib's C4 clear of c[] (16 stores) is a loop here. Called by FUN_0103278c
+   (inflate_trees_bits) and FUN_01032858 (inflate_trees_dynamic, with cplens / cplext and cpdist /
+   cpdext). Evidence: 0x01030624 - 0x01030a48 (the 16 `str` of 0, `cmp ..., #0x5a0` and the `mvn r0, #2`
+   returns, the exop bytes 0xc0 / 0x60 / + 0x50, `mvn r0, #4`). */
+int32 huft_build(uint32 *b,uint32 n,uint32 s,const uint32 *d,const uint32 *e,inflate_huft **t,uint32 *m,
+                 inflate_huft *hp,uint32 *hn,uint32 *v)
 
 {
-  int iVar1;
-  uint uVar2;
-  uint uVar3;
-  uint uVar4;
-  uint uVar5;
-  uint uVar6;
-  uint uVar7;
-  uint uVar8;
-  int iVar9;
-  uint uVar10;
-  uint uVar11;
-  int iVar12;
-  uint uVar13;
-  char cVar14;
-  int iVar15;
-  uint *puVar16;
-  uint *puVar17;
-  undefined4 *puVar18;
-  int *piVar19;
-  uint local_110 [16];
-  uint local_d0 [15];
-  undefined4 local_94;
-  uint local_90;
-  uint local_8c;
-  int local_88;
-  uint local_84 [17];
-  uint *local_40;
-  uint *local_3c;
-  uint local_38;
-  int *piStack_34;
-  uint uStack_30;
-  uint local_2c;
-  int local_28;
-  
-  local_28 = param_4;
-  local_2c = param_3;
-  uStack_30 = param_2;
-  piStack_34 = param_1;
-  puVar17 = local_84;
-  local_84[3] = 0;
-  local_84[5] = 0;
-  local_84[6] = 0;
-  local_84[7] = 0;
-  local_84[4] = 0;
-  local_84[2] = 0;
-  local_84[1] = 0;
-  local_84[0] = 0;
-  local_84[8] = 0;
-  local_84[9] = 0;
-  local_84[10] = 0;
-  local_84[0xc] = 0;
-  local_84[0xf] = 0;
-  local_84[0xe] = 0;
-  local_84[0xd] = 0;
-  local_84[0xb] = 0;
-  uVar5 = param_2;
-  piVar19 = param_1;
+  uint32 a;               /* counter for codes of length k */
+  uint32 c[16];           /* bit length count table */
+  uint32 f;               /* i repeats in table every f entries */
+  int32 g;                /* maximum code length */
+  int32 h;                /* table level */
+  uint32 i;               /* counter, current code */
+  uint32 j;               /* counter */
+  int32 k;                /* number of bits in current code */
+  int32 l;                /* bits per table (returned in m) */
+  uint32 mask;            /* (1 << w) - 1 */
+  uint32 *p;              /* pointer into c[], b[], or v[] */
+  inflate_huft *q;        /* points to current table */
+  inflate_huft r;         /* table entry for structure assignment */
+  inflate_huft *u[15];    /* table stack */
+  int32 w;                /* bits before this table == (l * h) */
+  uint32 x[16];           /* bit offsets, then code stack */
+  uint32 *xp;             /* pointer into x */
+  int32 y;                /* number of dummy codes added */
+  uint32 z;               /* number of entries in current table */
+
+  /* generate counts for each bit length */
+  for (i = 0; i < 16; i++)
+    c[i] = 0;
+  p = b;
+  i = n;
   do {
-    uVar5 = uVar5 - 1;
-    local_84[*piVar19] = local_84[*piVar19] + 1;
-    piVar19 = piVar19 + 1;
-  } while (uVar5 != 0);
-  if (local_84[0] == param_2) {
-    *param_6 = 0;
-    *param_7 = 0;
+    c[*p++]++;
+  } while (--i);
+  if (c[0] == n) {
+    *t = NULL;
+    *m = 0;
+    return 0;
   }
-  else {
-    uVar5 = 1;
-    do {
-      if (local_84[uVar5] != 0) break;
-      uVar5 = uVar5 + 1;
-    } while (uVar5 < 0x10);
-    uVar10 = *param_7;
-    if (*param_7 < uVar5) {
-      uVar10 = uVar5;
-    }
-    uVar6 = 0xf;
-    do {
-      if (local_84[uVar6] != 0) break;
-      uVar6 = uVar6 - 1;
-    } while (uVar6 != 0);
-    if (uVar6 < uVar10) {
-      uVar10 = uVar6;
-    }
-    local_8c = uVar6;
-    *param_7 = uVar10;
-    iVar15 = 1 << (uVar5 & 0xff);
-    for (uVar13 = uVar5; uVar13 < uVar6; uVar13 = uVar13 + 1) {
-      if ((int)(iVar15 - local_84[uVar13]) < 0) {
-        return 0xfffffffd;
-      }
-      iVar15 = (iVar15 - local_84[uVar13]) * 2;
-    }
-    iVar15 = iVar15 - local_84[uVar6];
-    if (iVar15 < 0) {
-      return 0xfffffffd;
-    }
-    local_84[uVar6] = local_84[uVar6] + iVar15;
-    uVar13 = 0;
-    local_110[1] = 0;
-    puVar16 = local_110 + 2;
-    while( true ) {
-      puVar17 = puVar17 + 1;
-      uVar6 = uVar6 - 1;
-      if (uVar6 == 0) break;
-      uVar13 = *puVar17 + uVar13;
-      *puVar16 = uVar13;
-      puVar16 = puVar16 + 1;
-    }
-    uVar6 = 0;
-    do {
-      iVar1 = *param_1;
-      if (iVar1 != 0) {
-        uVar13 = local_110[iVar1];
-        local_110[iVar1] = uVar13 + 1;
-        param_10[uVar13] = uVar6;
-      }
-      uVar6 = uVar6 + 1;
-      param_1 = param_1 + 1;
-    } while (uVar6 < param_2);
-    local_d0[0] = 0;
-    uVar7 = 0;
-    local_3c = param_10 + local_110[local_8c];
-    local_38 = uVar10 & 0xff;
-    local_110[0] = 0;
-    uVar11 = 0;
-    uVar13 = -uVar10;
-    iVar1 = -1;
-    uVar6 = 0;
-    for (; (int)uVar5 <= (int)local_8c; uVar5 = uVar5 + 1) {
-      local_40 = local_84 + uVar5;
-      local_84[0x10] = 1 << (uVar5 - 1 & 0xff);
-      uVar4 = local_84[uVar5];
-      while (uVar8 = uVar4 - 1, uVar8 != 0xffffffff) {
-        while (uVar3 = uVar13 + uVar10, (int)uVar3 < (int)uVar5) {
-          uVar2 = uVar5 - uVar3;
-          uVar6 = local_8c - uVar3;
-          if (uVar10 < local_8c - uVar3) {
-            uVar6 = uVar10;
-          }
-          uVar13 = 1 << (uVar2 & 0xff);
-          iVar9 = iVar1 + 1;
-          if ((uVar4 < uVar13) && (iVar12 = uVar13 - uVar4, puVar17 = local_40, uVar2 < uVar6)) {
-            while (uVar2 = uVar2 + 1, uVar2 < uVar6) {
-              uVar13 = puVar17[1];
-              if ((uint)(iVar12 * 2) <= uVar13) break;
-              iVar12 = iVar12 * 2 - uVar13;
-              puVar17 = puVar17 + 1;
+
+  /* find minimum and maximum length, bound *m by those */
+  l = (int32)*m;
+  for (j = 1; j <= 15; j++)
+    if (c[j])
+      break;
+  k = (int32)j;
+  if ((uint32)l < j)
+    l = (int32)j;
+  for (i = 15; i; i--)
+    if (c[i])
+      break;
+  g = (int32)i;
+  if ((uint32)l > i)
+    l = (int32)i;
+  *m = (uint32)l;
+
+  /* adjust last length count to fill out codes, if needed */
+  for (y = 1 << j; j < i; j++, y <<= 1)
+    if ((y -= (int32)c[j]) < 0)
+      return -3;
+  if ((y -= (int32)c[i]) < 0)
+    return -3;
+  c[i] += (uint32)y;
+
+  /* generate starting offsets into the value table for each length */
+  x[1] = j = 0;
+  p = c + 1;
+  xp = x + 2;
+  while (--i)
+    *xp++ = (j += *p++);
+
+  /* make a table of values in order of bit lengths */
+  p = b;
+  i = 0;
+  do {
+    if ((j = *p++) != 0)
+      v[x[j]++] = i;
+  } while (++i < n);
+  n = x[g];
+
+  /* generate the Huffman codes and for each, make the table entries */
+  x[0] = i = 0;
+  p = v;
+  h = -1;
+  w = -l;
+  u[0] = NULL;
+  q = NULL;
+  z = 0;
+  for (; k <= g; k++) {
+    a = c[k];
+    while (a--) {
+      /* make tables up to the required level */
+      while (k > w + l) {
+        h++;
+        w += l;
+        z = (uint32)(g - w);
+        z = z > (uint32)l ? (uint32)l : z;
+        if ((f = 1u << (j = (uint32)(k - w))) > a + 1) {
+          f -= a + 1;
+          xp = c + k;
+          if (j < z)
+            while (++j < z) {
+              if ((f <<= 1) <= *++xp)
+                break;
+              f -= *xp;
             }
-          }
-          uVar6 = 1 << (uVar2 & 0xff);
-          if (0x5a0 < *param_9 + uVar6) {
-            return 0xfffffffd;
-          }
-          uVar11 = param_8 + *param_9 * 8;
-          local_110[iVar1 + 0x11] = uVar11;
-          *param_9 = *param_9 + uVar6;
-          uVar13 = uVar3;
-          if (iVar9 == 0) {
-            *param_6 = uVar11;
-            iVar1 = iVar9;
-          }
-          else {
-            local_110[iVar9] = uVar7;
-            local_94 = CONCAT31(CONCAT21(local_94._2_2_,(char)local_38),(char)uVar2);
-            uVar3 = uVar7 >> (uVar3 - uVar10 & 0xff);
-            local_90 = ((int)(uVar11 - local_110[iVar1 + 0x10]) >> 3) - uVar3;
-            puVar18 = (undefined4 *)(local_110[iVar1 + 0x10] + uVar3 * 8);
-            *puVar18 = local_94;
-            puVar18[1] = local_90;
-            iVar1 = iVar9;
-          }
         }
-        if (param_10 < local_3c) {
-          local_90 = *param_10;
-          if (local_90 < local_2c) {
-            if (local_90 < 0x100) {
-              cVar14 = '\0';
-            }
-            else {
-              cVar14 = '`';
-            }
-          }
-          else {
-            cVar14 = (char)*(undefined4 *)(param_5 + (local_90 - local_2c) * 4) + 'P';
-            local_90 = *(uint *)(local_28 + (local_90 - local_2c) * 4);
-          }
-          param_10 = param_10 + 1;
+        z = 1u << j;
+        if (*hn + z > 1440)
+          return -3;   /* overflow of MANY */
+        u[h] = q = hp + *hn;
+        *hn += z;
+        if (h) {
+          /* connect to the last table */
+          x[h] = i;
+          r.bits = (uint8)l;
+          r.exop = (uint8)j;
+          j = i >> (w - l);
+          r.base = (uint32)(q - u[h - 1] - j);
+          u[h - 1][j] = r;
         }
-        else {
-          cVar14 = -0x40;
-        }
-        local_94 = CONCAT31(CONCAT21(local_94._2_2_,(char)(uVar5 - uVar13)),cVar14);
-        local_88 = 1 << (uVar5 - uVar13 & 0xff);
-        for (uVar4 = uVar7 >> (uVar13 & 0xff); uVar3 = local_84[0x10], uVar4 < uVar6;
-            uVar4 = uVar4 + local_88) {
-          puVar18 = (undefined4 *)(uVar11 + uVar4 * 8);
-          *puVar18 = local_94;
-          puVar18[1] = local_90;
-        }
-        while ((uVar7 & uVar3) != 0) {
-          uVar7 = uVar7 ^ uVar3;
-          uVar3 = uVar3 >> 1;
-        }
-        uVar7 = uVar7 ^ uVar3;
-        for (; uVar4 = uVar8, (uVar7 & (1 << (uVar13 & 0xff)) - 1U) != local_110[iVar1];
-            iVar1 = iVar1 + -1) {
-          uVar13 = uVar13 - uVar10;
-        }
+        else
+          *t = q;
       }
-    }
-    if (iVar15 != 0 && local_8c != 1) {
-      return 0xfffffffb;
+
+      /* set up the table entry in r */
+      r.bits = (uint8)(k - w);
+      if (p >= v + n)
+        r.exop = 128 + 64;   /* out of values: an invalid code */
+      else if (*p < s) {
+        r.exop = (uint8)(*p < 256 ? 0 : 32 + 64);   /* 256 is the end of block */
+        r.base = *p++;
+      }
+      else {
+        r.exop = (uint8)(e[*p - s] + 16 + 64);
+        r.base = d[*p++ - s];
+      }
+
+      /* fill code-like entries with r */
+      f = 1u << (k - w);
+      for (j = i >> w; j < z; j += f)
+        q[j] = r;
+
+      /* backwards increment the k-bit code i */
+      for (j = 1u << (k - 1); i & j; j >>= 1)
+        i ^= j;
+      i ^= j;
+
+      /* back up over finished tables */
+      mask = (1u << w) - 1;
+      while ((i & mask) != x[h]) {
+        h--;
+        w -= l;
+        mask = (1u << w) - 1;
+      }
     }
   }
-  return 0;
+  return y != 0 && g != 1 ? -5 : 0;
 }
 
 /* ==== 0x01030A4C  (file offset 0x30A4C)  swv_Create_Image2D ========================================== */
@@ -46326,7 +46275,8 @@ int FUN_0103278c(undefined4 param_1,int *param_2,undefined4 param_3,undefined4 p
     iVar2 = -4;
   }
   else {
-    iVar2 = FUN_01030624(param_1,0x13,0x13,0,0,param_3,param_2,param_4,&local_20,iVar1);
+    iVar2 = huft_build((uint32 *)param_1,0x13,0x13,NULL,NULL,(inflate_huft **)param_3,(uint32 *)param_2,
+                       (inflate_huft *)param_4,(uint32 *)&local_20,(uint32 *)iVar1);
     if (iVar2 == -3) {
       *(int *)(param_5 + 0x18) = STRING_OVERSUBSCRIBED_DYNAMIC_BIT_LENGTHS_TREE_OFFSET + 0x1032814;
     }
@@ -46373,12 +46323,16 @@ int FUN_01032858(uint param_1,undefined4 param_2,int param_3,int *param_4,int *p
   if (iVar1 == 0) {
     return -4;
   }
-  iVar2 = FUN_01030624(param_3,param_1,INTEGER_257,DATA_AT_010411F4_OFFSET + 0x10328c4,
-                       DATA_AT_01041270_OFFSET + 0x10328bc,param_6,param_4,param_8,&local_38,iVar1);
+  iVar2 = huft_build((uint32 *)param_3,param_1,INTEGER_257,
+                     (const uint32 *)(DATA_AT_010411F4_OFFSET + 0x10328c4),
+                     (const uint32 *)(DATA_AT_01041270_OFFSET + 0x10328bc),(inflate_huft **)param_6,
+                     (uint32 *)param_4,(inflate_huft *)param_8,(uint32 *)&local_38,(uint32 *)iVar1);
   if (iVar2 == 0) {
     if (*param_4 != 0) {
-      iVar2 = FUN_01030624(param_3 + param_1 * 4,local_30,0,DATA_AT_010412EC_OFFSET + 0x1032964,
-                           DATA_AT_01041364_OFFSET + 0x1032950,param_7,param_5,param_8,&local_38,iVar1);
+      iVar2 = huft_build((uint32 *)(param_3 + param_1 * 4),local_30,0,
+                         (const uint32 *)(DATA_AT_010412EC_OFFSET + 0x1032964),
+                         (const uint32 *)(DATA_AT_01041364_OFFSET + 0x1032950),(inflate_huft **)param_7,
+                         (uint32 *)param_5,(inflate_huft *)param_8,(uint32 *)&local_38,(uint32 *)iVar1);
       if (iVar2 == 0) {
         if (*param_5 != 0) {
 LAB_010329e8:
