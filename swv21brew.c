@@ -49468,259 +49468,268 @@ void png_destroy_struct(void *struct_ptr)
     helper_free(struct_ptr);   /* a tail jump (bne) */
 }
 
-/* ==== 0x01035B14  (file offset 0x35B14)  FUN_01035b14 ================================================ */
-void FUN_01035b14(int *param_1,undefined1 *param_2)
+/* ==== 0x01035B14  (file offset 0x35B14)  png_do_chop ================================================= */
+/* libpng 1.2.0's png_do_chop(row_info, row) (pngrtran.c, without PNG_READ_16_TO_8_ACCURATE_SCALE): for
+   a 16-bit row (a png_row_info: width +0, rowbytes +4, color_type +8, bit_depth +9, channels +0xa,
+   pixel_depth +0xb) keeps the high byte of each of the width * channels samples, and sets bit_depth 8,
+   pixel_depth 8 * channels and rowbytes width * channels. Called by png_do_read_transformations for
+   PNG_16_TO_8. Evidence: 0x01035b14 - 0x01035b6c (`ldrb r2, [r0, #9]` / `cmp r2, #0x10` / `bxne lr`,
+   `mul lr, r3, ip`, `ldrblo ip, [r1], #2` / `strblo ip, [r2], #1`, `mov r1, #8` / `strb r1, [r0, #9]`,
+   `lsl r2, r1, #3` / `strb r2, [r0, #0xb]`, `str r2, [r0, #4]`). */
+void png_do_chop(uint8 *row_info,uint8 *row)
 
 {
-  byte bVar1;
-  undefined1 *puVar2;
-  uint uVar3;
-  int iVar4;
-  
-  if (*(char *)((int)param_1 + 9) == '\x10') {
-    iVar4 = *param_1;
-    bVar1 = *(byte *)((int)param_1 + 10);
-    puVar2 = param_2;
-    for (uVar3 = 0; uVar3 < (uint)bVar1 * iVar4; uVar3 = uVar3 + 1) {
-      *puVar2 = *param_2;
-      param_2 = param_2 + 2;
-      puVar2 = puVar2 + 1;
-    }
-    *(undefined1 *)((int)param_1 + 9) = 8;
-    *(byte *)((int)param_1 + 0xb) = *(byte *)((int)param_1 + 10) << 3;
-    param_1[1] = (uint)*(byte *)((int)param_1 + 10) * *param_1;
-    return;
+  uint8 *sp;
+  uint8 *dp;
+  uint32 i;
+  uint32 istop;
+
+  if (row_info[9] == 16) {   /* bit_depth */
+    sp = row;
+    dp = row;
+    istop = *(uint32 *)row_info * row_info[0xa];   /* width * channels */
+    for (i = 0; i < istop; i++, sp += 2, dp++)
+      /* Simply discard the low order byte */
+      *dp = *sp;
+    row_info[9] = 8;
+    row_info[0xb] = (uint8)(8 * row_info[0xa]);   /* pixel_depth */
+    *(uint32 *)(row_info + 4) = *(uint32 *)row_info * row_info[0xa];   /* rowbytes */
   }
-  return;
 }
 
-/* ==== 0x01035B70  (file offset 0x35B70)  FUN_01035b70 ================================================ */
-void FUN_01035b70(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01035B70  (file offset 0x35B70)  png_do_read_interlace ======================================= */
+/* libpng 1.2.0's png_do_read_interlace(png_ptr) (pngrutil.c, without PNG_READ_PACKSWAP_SUPPORTED):
+   expands the current pass's row in place (row_buf +0x120, plus 1; row_info +0x134) to its final width,
+   width * png_pass_inc[pass] (pass +0x158; png_pass_inc {8, 8, 4, 4, 2, 2, 1} at 0x0103FF18), working
+   from the right: 1, 2 and 4-bit pixels shifted within the bytes (masks 0x7f7f, 0x3f3f, 0x0f0f), larger
+   ones copied pixel_depth / 8 bytes at a time through an 8-byte buffer with thunk_swv_memcpy; then sets
+   width and rowbytes. Ghidra's three extra arguments were that buffer, on the stack. Called by
+   png_read_row (Ghidra had dropped png_ptr there). Evidence: 0x01035b70 - 0x01035e70 (`add r4, r0,
+   #0x134`, `ldr r1, [r0, #0x120]` / `adds r1, r1, #1` / `cmpne r4, #0`, `ldr fp, [r3, r2, lsl #2]`,
+   `ldrb r2, [r4, #0xb]` / `cmp #1` / `#2` / `#4`, the literals 0x7f7f, 0x3f3f, 0x0f0f at 0x01035e78 -
+   0x01035e80, `add r0, sp, #4` / `bl thunk_swv_memcpy` twice, `str r5, [r4]`, `str r0, [r4, #4]`). */
+void png_do_read_interlace(uint8 *png_ptr)
 
 {
-  byte bVar1;
-  uint uVar2;
-  uint uVar3;
-  int iVar4;
-  byte *pbVar5;
-  uint uVar6;
-  uint *puVar7;
-  uint uVar8;
-  byte *pbVar9;
-  int iVar10;
-  uint uVar11;
-  int iVar12;
-  int iVar13;
-  undefined4 local_2c;
-  undefined4 local_28;
-  
-  uVar3 = INTEGER_16191;
-  uVar11 = INTEGER_32639;
-  uVar6 = INTEGER_3855;
-  puVar7 = (uint *)(param_1 + 0x134);
-  iVar4 = *(int *)(param_1 + 0x120) + 1;
-  if (iVar4 != 0 && puVar7 != (uint *)0x0) {
-    uVar2 = *puVar7;
-    iVar13 = *(int *)(DATA_AT_0103FF18_OFFSET + 0x1035b98 + (uint)*(byte *)(param_1 + 0x158) * 4);
-    bVar1 = *(byte *)(param_1 + 0x13f);
-    uVar8 = iVar13 * uVar2;
-    if (bVar1 == 1) {
-      uVar3 = 7 - (uVar2 + 7 & 7);
-      pbVar9 = (byte *)(iVar4 + (uVar2 - 1 >> 3));
-      uVar6 = 7 - (uVar8 + 7 & 7);
-      pbVar5 = (byte *)(iVar4 + (uVar8 - 1 >> 3));
-      for (uVar2 = 0; uVar2 < *puVar7; uVar2 = uVar2 + 1) {
-        bVar1 = *pbVar9;
-        for (iVar4 = 0; iVar4 < iVar13; iVar4 = iVar4 + 1) {
-          *pbVar5 = *pbVar5 & (byte)(uVar11 >> (7 - uVar6 & 0xff)) |
-                    (byte)((bVar1 >> (uVar3 & 0xff) & 1) << (uVar6 & 0xff));
-          if (uVar6 == 7) {
-            uVar6 = 0;
-            pbVar5 = pbVar5 + -1;
+  uint8 *row_info = png_ptr + 0x134;
+  uint8 *row = *(uint8 **)(png_ptr + 0x120) + 1;   /* row_buf + 1 */
+  int32 pass = png_ptr[0x158];
+  const int32 *png_pass_inc = (const int32 *)(PNG_PASS_INC_OFFSET + 0x1035b98);
+  uint32 final_width;
+  uint8 *sp;
+  uint8 *dp;
+  int32 sshift;
+  int32 dshift;
+  int32 jstop;
+  uint8 v;
+  uint8 pixel[8];
+  uint32 pixel_bytes;
+  uint32 i;
+  int32 j;
+
+  if (row != NULL && row_info != NULL) {
+    final_width = *(uint32 *)row_info * png_pass_inc[pass];
+    jstop = png_pass_inc[pass];
+
+    switch (row_info[0xb]) {   /* pixel_depth */
+    case 1:
+      sp = row + ((*(uint32 *)row_info - 1) >> 3);
+      dp = row + ((final_width - 1) >> 3);
+      sshift = 7 - (int32)((*(uint32 *)row_info + 7) & 7);
+      dshift = 7 - (int32)((final_width + 7) & 7);
+      for (i = 0; i < *(uint32 *)row_info; i++) {
+        v = (uint8)((*sp >> sshift) & 1);
+        for (j = 0; j < jstop; j++) {
+          *dp &= (uint8)((0x7f7f >> (7 - dshift)) & 0xff);
+          *dp |= (uint8)(v << dshift);
+          if (dshift == 7) {
+            dshift = 0;
+            dp--;
           }
-          else {
-            uVar6 = uVar6 + 1;
-          }
+          else
+            dshift += 1;
         }
-        if (uVar3 == 7) {
-          uVar3 = 0;
-          pbVar9 = pbVar9 + -1;
+        if (sshift == 7) {
+          sshift = 0;
+          sp--;
         }
-        else {
-          uVar3 = uVar3 + 1;
-        }
+        else
+          sshift += 1;
       }
-    }
-    else if (bVar1 == 2) {
-      uVar6 = (3 - (uVar2 + 3 & 3)) * 2;
-      pbVar9 = (byte *)(iVar4 + (uVar2 - 1 >> 2));
-      uVar11 = (3 - (uVar8 + 3 & 3)) * 2;
-      pbVar5 = (byte *)(iVar4 + (uVar8 - 1 >> 2));
-      for (uVar2 = 0; uVar2 < *puVar7; uVar2 = uVar2 + 1) {
-        bVar1 = *pbVar9;
-        for (iVar4 = 0; iVar4 < iVar13; iVar4 = iVar4 + 1) {
-          *pbVar5 = *pbVar5 & (byte)(uVar3 >> (6 - uVar11 & 0xff)) |
-                    (byte)((bVar1 >> (uVar6 & 0xff) & 3) << (uVar11 & 0xff));
-          if (uVar11 == 6) {
-            uVar11 = 0;
-            pbVar5 = pbVar5 + -1;
+      break;
+    case 2:
+      sp = row + ((*(uint32 *)row_info - 1) >> 2);
+      dp = row + ((final_width - 1) >> 2);
+      sshift = (int32)((3 - ((*(uint32 *)row_info + 3) & 3)) << 1);
+      dshift = (int32)((3 - ((final_width + 3) & 3)) << 1);
+      for (i = 0; i < *(uint32 *)row_info; i++) {
+        v = (uint8)((*sp >> sshift) & 3);
+        for (j = 0; j < jstop; j++) {
+          *dp &= (uint8)((0x3f3f >> (6 - dshift)) & 0xff);
+          *dp |= (uint8)(v << dshift);
+          if (dshift == 6) {
+            dshift = 0;
+            dp--;
           }
-          else {
-            uVar11 = uVar11 + 2;
-          }
+          else
+            dshift += 2;
         }
-        if (uVar6 == 6) {
-          uVar6 = 0;
-          pbVar9 = pbVar9 + -1;
+        if (sshift == 6) {
+          sshift = 0;
+          sp--;
         }
-        else {
-          uVar6 = uVar6 + 2;
-        }
+        else
+          sshift += 2;
       }
-    }
-    else if (bVar1 == 4) {
-      uVar11 = (1 - (uVar2 + 1 & 1)) * 4;
-      pbVar9 = (byte *)(iVar4 + (uVar2 - 1 >> 1));
-      uVar3 = (1 - (uVar8 + 1 & 1)) * 4;
-      pbVar5 = (byte *)(iVar4 + (uVar8 - 1 >> 1));
-      for (uVar2 = 0; uVar2 < *puVar7; uVar2 = uVar2 + 1) {
-        bVar1 = *pbVar9;
-        for (iVar4 = 0; iVar4 < iVar13; iVar4 = iVar4 + 1) {
-          *pbVar5 = *pbVar5 & (byte)(uVar6 >> (4 - uVar3 & 0xff)) |
-                    (byte)((bVar1 >> (uVar11 & 0xff) & 0xf) << (uVar3 & 0xff));
-          if (uVar3 == 4) {
-            uVar3 = 0;
-            pbVar5 = pbVar5 + -1;
+      break;
+    case 4:
+      sp = row + ((*(uint32 *)row_info - 1) >> 1);
+      dp = row + ((final_width - 1) >> 1);
+      sshift = (int32)((1 - ((*(uint32 *)row_info + 1) & 1)) << 2);
+      dshift = (int32)((1 - ((final_width + 1) & 1)) << 2);
+      for (i = 0; i < *(uint32 *)row_info; i++) {
+        v = (uint8)((*sp >> sshift) & 0xf);
+        for (j = 0; j < jstop; j++) {
+          *dp &= (uint8)((0xf0f >> (4 - dshift)) & 0xff);
+          *dp |= (uint8)(v << dshift);
+          if (dshift == 4) {
+            dshift = 0;
+            dp--;
           }
-          else {
-            uVar3 = uVar3 + 4;
-          }
+          else
+            dshift += 4;
         }
-        if (uVar11 == 4) {
-          uVar11 = 0;
-          pbVar9 = pbVar9 + -1;
+        if (sshift == 4) {
+          sshift = 0;
+          sp--;
         }
-        else {
-          uVar11 = uVar11 + 4;
-        }
+        else
+          sshift += 4;
       }
-    }
-    else {
-      uVar6 = (uint)(bVar1 >> 3);
-      iVar12 = uVar6 * (uVar2 - 1) + iVar4;
-      iVar4 = uVar6 * (uVar8 - 1) + iVar4;
-      local_2c = param_3;
-      local_28 = param_4;
-      for (uVar11 = 0; uVar11 < *puVar7; uVar11 = uVar11 + 1) {
-        thunk_swv_memcpy(&local_2c,iVar12,uVar6);
-        for (iVar10 = 0; iVar10 < iVar13; iVar10 = iVar10 + 1) {
-          thunk_swv_memcpy(iVar4,&local_2c,uVar6);
-          iVar4 = iVar4 - uVar6;
+      break;
+    default:
+      pixel_bytes = row_info[0xb] >> 3;
+      sp = row + (*(uint32 *)row_info - 1) * pixel_bytes;
+      dp = row + (final_width - 1) * pixel_bytes;
+      for (i = 0; i < *(uint32 *)row_info; i++) {
+        thunk_swv_memcpy(pixel,sp,pixel_bytes);
+        for (j = 0; j < jstop; j++) {
+          thunk_swv_memcpy(dp,pixel,pixel_bytes);
+          dp -= pixel_bytes;
         }
-        iVar12 = iVar12 - uVar6;
+        sp -= pixel_bytes;
       }
+      break;
     }
-    *puVar7 = uVar8;
-    *(uint *)(param_1 + 0x138) = uVar8 * *(byte *)(param_1 + 0x13f) + 7 >> 3;
+    *(uint32 *)row_info = final_width;
+    *(uint32 *)(row_info + 4) = (final_width * row_info[0xb] + 7) >> 3;   /* rowbytes */
   }
-  return;
 }
 
-/* ==== 0x01035E84  (file offset 0x35E84)  FUN_01035e84 ================================================ */
-void FUN_01035e84(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01035E84  (file offset 0x35E84)  png_do_read_transformations ================================= */
+/* libpng 1.2.0's png_do_read_transformations(png_ptr) (pngrtran.c, built with PNG_NO_STDIO and only the
+   16-to-8, pack and user transformations): png_error("NULL row buffer") without a row_buf (+0x120);
+   then on row_info (+0x134) and row_buf + 1, by transformations (+0xa4): PNG_16_TO_8 (0x400)
+   png_do_chop, PNG_PACK (4) png_do_unpack, PNG_USER_TRANSFORM (0x100000) the read_user_transform_fn
+   (+0x98) when set (Ghidra had dropped its row argument and Ghidra's png_error three phantom ones),
+   then pixel_depth (+0x13f) = bit_depth * channels and rowbytes (+0x138) from width. Called by
+   png_read_row. Evidence: 0x01035e84 - 0x01035f28 (`ldr r0, [r0, #0x120]` / `bleq png_error`, `add r5,
+   r4, #0x134`, `tst r0, #0x400` / `blne png_do_chop`, `tst r0, #4` / `blne png_do_unpack`, `tst r0,
+   #0x100000`, `ldr r3, [r4, #0x98]` / `addne r2, r0, #1` / `blxne r3`, `smulbb`, `strb r0, [r4,
+   #0x13f]`, `str r0, [r4, #0x138]`). */
+void png_do_read_transformations(uint8 *png_ptr)
 
 {
-  byte bVar1;
-  int iVar2;
-  
-  if (*(int *)(param_1 + 0x120) == 0) {
-    png_error((uint8 *)param_1,(const char *)(STRING_NULL_ROW_BUFFER_OFFSET + 0x1035ea0),param_3,param_4,
-        param_4);
+  void (*read_user_transform_fn)(uint8 *png_ptr,uint8 *row_info,uint8 *data);
+
+  if (*(uint8 **)(png_ptr + 0x120) == NULL)   /* row_buf */
+    png_error(png_ptr,(const char *)(STRING_NULL_ROW_BUFFER_OFFSET + 0x1035ea0));
+
+  /* transformations +0xa4, row_info +0x134 */
+  if ((*(uint32 *)(png_ptr + 0xa4) & 0x400) != 0)   /* PNG_16_TO_8 */
+    png_do_chop(png_ptr + 0x134,*(uint8 **)(png_ptr + 0x120) + 1);
+  if ((*(uint32 *)(png_ptr + 0xa4) & 4) != 0)   /* PNG_PACK */
+    png_do_unpack(png_ptr + 0x134,*(uint8 **)(png_ptr + 0x120) + 1);
+  if ((*(uint32 *)(png_ptr + 0xa4) & 0x100000) != 0) {   /* PNG_USER_TRANSFORM */
+    read_user_transform_fn = *(void (**)(uint8 *,uint8 *,uint8 *))(png_ptr + 0x98);
+    if (read_user_transform_fn != NULL)
+      (*read_user_transform_fn)(png_ptr,png_ptr + 0x134,*(uint8 **)(png_ptr + 0x120) + 1);
+    /* row_info.pixel_depth = bit_depth * channels */
+    png_ptr[0x13f] = (uint8)(png_ptr[0x13d] * png_ptr[0x13e]);
+    *(uint32 *)(png_ptr + 0x138) = (*(uint32 *)(png_ptr + 0x134) * png_ptr[0x13f] + 7) >> 3;
   }
-  iVar2 = param_1 + 0x134;
-  if ((*(uint *)(param_1 + 0xa4) & 0x400) != 0) {
-    FUN_01035b14(iVar2,*(int *)(param_1 + 0x120) + 1);
-  }
-  if ((*(uint *)(param_1 + 0xa4) & 4) != 0) {
-    FUN_01035f30(iVar2,*(int *)(param_1 + 0x120) + 1);
-  }
-  if ((*(uint *)(param_1 + 0xa4) & 0x100000) != 0) {
-    if (*(code **)(param_1 + 0x98) != (code *)0x0) {
-      /* a function pointer the object keeps at +0x98 (not identified) */
-      (**(code **)(param_1 + 0x98))(param_1,iVar2);
-    }
-    bVar1 = *(char *)(param_1 + 0x13d) * *(char *)(param_1 + 0x13e);
-    *(byte *)(param_1 + 0x13f) = bVar1;
-    *(uint *)(param_1 + 0x138) = (uint)bVar1 * *(int *)(param_1 + 0x134) + 7 >> 3;
-  }
-  return;
 }
 
-/* ==== 0x01035F30  (file offset 0x35F30)  FUN_01035f30 ================================================ */
-void FUN_01035f30(uint *param_1,int param_2)
+/* ==== 0x01035F30  (file offset 0x35F30)  png_do_unpack =============================================== */
+/* libpng 1.2.0's png_do_unpack(row_info, row) (pngrtran.c): for a row of 1, 2 or 4-bit samples (a
+   png_row_info: width +0, rowbytes +4, color_type +8, bit_depth +9, channels +0xa, pixel_depth +0xb)
+   spreads them, from the right, one to a byte; then for any depth below 8 sets bit_depth 8, pixel_depth
+   8 * channels and rowbytes width * channels. Called by png_do_read_transformations for PNG_PACK.
+   Evidence: 0x01035f30 - 0x01036084 (`ldrb r3, [r0, #9]` / `cmp r3, #8` / `pophs`, `cmp r3, #1` / `#2`
+   / `#4`, `lsr r4, r4, r1` / `and r4, r4, #1` / `#3` / `#0xf`, `strb r4, [ip]`, `mov r1, #8` / `strb
+   r1, [r0, #9]`, `str r1, [r0, #4]`). */
+void png_do_unpack(uint8 *row_info,uint8 *row)
 
 {
-  byte bVar1;
-  byte *pbVar2;
-  uint uVar3;
-  uint uVar4;
-  byte *pbVar5;
-  uint uVar6;
-  
-  bVar1 = *(byte *)((int)param_1 + 9);
-  if (7 < bVar1) {
-    return;
-  }
-  uVar4 = *param_1;
-  if (bVar1 == 1) {
-    pbVar5 = (byte *)(param_2 + (uVar4 - 1 >> 3));
-    pbVar2 = (byte *)(param_2 + uVar4);
-    uVar3 = 7 - (uVar4 + 7 & 7);
-    for (uVar6 = 0; pbVar2 = pbVar2 + -1, uVar6 < uVar4; uVar6 = uVar6 + 1) {
-      *pbVar2 = *pbVar5 >> (uVar3 & 0xff) & 1;
-      if (uVar3 == 7) {
-        uVar3 = 0;
-        pbVar5 = pbVar5 + -1;
+  uint32 i;
+  uint32 row_width;
+  uint8 *sp;
+  uint8 *dp;
+  uint32 shift;
+
+  if (row_info[9] < 8) {   /* bit_depth */
+    row_width = *(uint32 *)row_info;
+    switch (row_info[9]) {
+    case 1:
+      sp = row + ((row_width - 1) >> 3);
+      dp = row + row_width - 1;
+      shift = 7 - (uint32)((row_width + 7) & 7);
+      for (i = 0; i < row_width; i++) {
+        *dp = (uint8)((*sp >> shift) & 1);
+        if (shift == 7) {
+          shift = 0;
+          sp--;
+        }
+        else
+          shift++;
+        dp--;
       }
-      else {
-        uVar3 = uVar3 + 1;
+      break;
+    case 2:
+      sp = row + ((row_width - 1) >> 2);
+      dp = row + row_width - 1;
+      shift = (uint32)((3 - ((row_width + 3) & 3)) << 1);
+      for (i = 0; i < row_width; i++) {
+        *dp = (uint8)((*sp >> shift) & 3);
+        if (shift == 6) {
+          shift = 0;
+          sp--;
+        }
+        else
+          shift += 2;
+        dp--;
       }
+      break;
+    case 4:
+      sp = row + ((row_width - 1) >> 1);
+      dp = row + row_width - 1;
+      shift = (uint32)((1 - ((row_width + 1) & 1)) << 2);
+      for (i = 0; i < row_width; i++) {
+        *dp = (uint8)((*sp >> shift) & 0xf);
+        if (shift == 4) {
+          shift = 0;
+          sp--;
+        }
+        else
+          shift = 4;
+        dp--;
+      }
+      break;
     }
+    row_info[9] = 8;
+    row_info[0xb] = (uint8)(8 * row_info[0xa]);   /* pixel_depth */
+    *(uint32 *)(row_info + 4) = row_width * row_info[0xa];   /* rowbytes */
   }
-  else if (bVar1 == 2) {
-    pbVar5 = (byte *)(param_2 + (uVar4 - 1 >> 2));
-    pbVar2 = (byte *)(param_2 + uVar4);
-    uVar3 = (3 - (uVar4 + 3 & 3)) * 2;
-    for (uVar6 = 0; pbVar2 = pbVar2 + -1, uVar6 < uVar4; uVar6 = uVar6 + 1) {
-      *pbVar2 = *pbVar5 >> (uVar3 & 0xff) & 3;
-      if (uVar3 == 6) {
-        uVar3 = 0;
-        pbVar5 = pbVar5 + -1;
-      }
-      else {
-        uVar3 = uVar3 + 2;
-      }
-    }
-  }
-  else if (bVar1 == 4) {
-    pbVar5 = (byte *)(param_2 + (uVar4 - 1 >> 1));
-    pbVar2 = (byte *)(param_2 + uVar4);
-    uVar3 = (1 - (uVar4 + 1 & 1)) * 4;
-    for (uVar6 = 0; pbVar2 = pbVar2 + -1, uVar6 < uVar4; uVar6 = uVar6 + 1) {
-      *pbVar2 = *pbVar5 >> (uVar3 & 0xff) & 0xf;
-      if (uVar3 == 4) {
-        uVar3 = 0;
-        pbVar5 = pbVar5 + -1;
-      }
-      else {
-        uVar3 = 4;
-      }
-    }
-  }
-  *(undefined1 *)((int)param_1 + 9) = 8;
-  *(byte *)((int)param_1 + 0xb) = *(byte *)((int)param_1 + 10) << 3;
-  param_1[1] = uVar4 * *(byte *)((int)param_1 + 10);
-  return;
 }
 
 /* ==== 0x01036088  (file offset 0x36088)  png_error =================================================== */
@@ -50498,107 +50507,99 @@ void FUN_01036c24(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
   return;
 }
 
-/* ==== 0x01036DB4  (file offset 0x36DB4)  FUN_01036db4 ================================================ */
-void FUN_01036db4(undefined4 param_1,int param_2,byte *param_3,byte *param_4,undefined4 param_5)
+/* ==== 0x01036DB4  (file offset 0x36DB4)  png_read_filter_row ========================================= */
+/* libpng 1.2.0's png_read_filter_row(png_ptr, row_info, row, prev_row, filter) (pngrutil.c): undoes the
+   row's PNG filter in place over rowbytes (row_info +4) bytes, bpp being (pixel_depth (+0xb) + 7) >> 3:
+   0 none, 1 Sub, 2 Up, 3 Average, 4 Paeth (the predictor of the PNG specification); any other filter
+   warns "Ignoring bad adaptive filter type" and zeroes the first byte. Called by png_read_row (Ghidra
+   had dropped the filter there, the 5th argument on the stack). Evidence: 0x01036db4 - 0x01036f58 (`cmp
+   r12, #4` / `addls pc, pc, r12, lsl #2`, `add r12, r12, #7` / `lsr #3`, the Paeth `rsbmi` absolute
+   values, `bl png_warning`, `strb r0, [r2]`). */
+void png_read_filter_row(uint8 *png_ptr,uint8 *row_info,uint8 *row,uint8 *prev_row,int32 filter)
 
 {
-  byte bVar1;
-  uint uVar2;
-  byte *pbVar3;
-  int iVar4;
-  uint uVar5;
-  int iVar6;
-  int iVar7;
-  byte *pbVar8;
-  int iVar9;
-  int iVar10;
-  byte bVar11;
-  
-  switch(param_5) {
-  case 0:
-    return;
-  case 1:
-    uVar5 = *(uint *)(param_2 + 4);
-    uVar2 = *(byte *)(param_2 + 0xb) + 7 >> 3;
-    pbVar3 = param_3 + uVar2;
-    for (; uVar2 < uVar5; uVar2 = uVar2 + 1) {
-      *pbVar3 = *pbVar3 + *param_3;
-      pbVar3 = pbVar3 + 1;
-      param_3 = param_3 + 1;
+  uint32 i;
+  uint32 istop;
+  uint32 bpp;
+  uint8 *rp;
+  uint8 *pp;
+  uint8 *lp;
+  uint8 *cp;
+  int32 a;
+  int32 b;
+  int32 c;
+  int32 pa;
+  int32 pb;
+  int32 pc;
+  int32 p;
+
+  switch (filter) {
+  case 0:   /* PNG_FILTER_VALUE_NONE */
+    break;
+  case 1:   /* PNG_FILTER_VALUE_SUB */
+    istop = *(uint32 *)(row_info + 4);   /* rowbytes */
+    bpp = (row_info[0xb] + 7) >> 3;   /* pixel_depth */
+    rp = row + bpp;
+    lp = row;
+    for (i = bpp; i < istop; i++) {
+      *rp = (uint8)(((int32)*rp + (int32)*lp++) & 0xff);
+      rp++;
     }
-    return;
-  case 2:
-    uVar2 = *(uint *)(param_2 + 4);
-    for (uVar5 = 0; uVar5 < uVar2; uVar5 = uVar5 + 1) {
-      *param_3 = *param_3 + *param_4;
-      param_4 = param_4 + 1;
-      param_3 = param_3 + 1;
+    break;
+  case 2:   /* PNG_FILTER_VALUE_UP */
+    istop = *(uint32 *)(row_info + 4);
+    rp = row;
+    pp = prev_row;
+    for (i = 0; i < istop; i++) {
+      *rp = (uint8)(((int32)*rp + (int32)*pp++) & 0xff);
+      rp++;
     }
-    return;
-  case 3:
-    iVar4 = *(int *)(param_2 + 4);
-    uVar2 = *(byte *)(param_2 + 0xb) + 7 >> 3;
-    pbVar3 = param_3;
-    for (uVar5 = 0; uVar5 < uVar2; uVar5 = uVar5 + 1) {
-      *pbVar3 = *pbVar3 + (*param_4 >> 1);
-      param_4 = param_4 + 1;
-      pbVar3 = pbVar3 + 1;
+    break;
+  case 3:   /* PNG_FILTER_VALUE_AVG */
+    rp = row;
+    pp = prev_row;
+    lp = row;
+    bpp = (row_info[0xb] + 7) >> 3;
+    istop = *(uint32 *)(row_info + 4) - bpp;
+    for (i = 0; i < bpp; i++) {
+      *rp = (uint8)(((int32)*rp + ((int32)*pp++ / 2)) & 0xff);
+      rp++;
     }
-    for (uVar5 = 0; uVar5 < iVar4 - uVar2; uVar5 = uVar5 + 1) {
-      *pbVar3 = *pbVar3 + (char)((uint)*param_4 + (uint)*param_3 >> 1);
-      param_3 = param_3 + 1;
-      param_4 = param_4 + 1;
-      pbVar3 = pbVar3 + 1;
+    for (i = 0; i < istop; i++) {
+      *rp = (uint8)(((int32)*rp + (int32)(*pp++ + *lp++) / 2) & 0xff);
+      rp++;
     }
-    return;
-  case 4:
-    iVar4 = *(int *)(param_2 + 4);
-    uVar2 = *(byte *)(param_2 + 0xb) + 7 >> 3;
-    pbVar3 = param_3;
-    pbVar8 = param_4;
-    for (uVar5 = 0; uVar5 < uVar2; uVar5 = uVar5 + 1) {
-      *pbVar3 = *pbVar3 + *pbVar8;
-      pbVar3 = pbVar3 + 1;
-      pbVar8 = pbVar8 + 1;
+    break;
+  case 4:   /* PNG_FILTER_VALUE_PAETH */
+    rp = row;
+    pp = prev_row;
+    lp = row;
+    cp = prev_row;
+    bpp = (row_info[0xb] + 7) >> 3;
+    istop = *(uint32 *)(row_info + 4) - bpp;
+    for (i = 0; i < bpp; i++) {
+      *rp = (uint8)(((int32)*rp + (int32)*pp++) & 0xff);
+      rp++;
+    }
+    for (i = 0; i < istop; i++) {   /* use leftover rp,pp */
+      a = *lp++;
+      b = *pp++;
+      c = *cp++;
+      p = b - c;
+      pc = a - c;
+      pa = p < 0 ? -p : p;
+      pb = pc < 0 ? -pc : pc;
+      pc = (p + pc) < 0 ? -(p + pc) : p + pc;
+      p = (pa <= pb && pa <= pc) ? a : (pb <= pc) ? b : c;
+      *rp = (uint8)(((int32)*rp + p) & 0xff);
+      rp++;
     }
     break;
   default:
-    png_warning((uint8 *)param_1,
-        (const char *)(STRING_IGNORING_BAD_ADAPTIVE_FILTER_TYPE_OFFSET + 0x1036f5c));
-    *param_3 = 0;
-    return;
+    png_warning(png_ptr,(const char *)(STRING_IGNORING_BAD_ADAPTIVE_FILTER_TYPE_OFFSET + 0x1036f5c));
+    *row = 0;
+    break;
   }
-  for (uVar5 = 0; uVar5 < iVar4 - uVar2; uVar5 = uVar5 + 1) {
-    bVar11 = *param_3;
-    bVar1 = *param_4;
-    iVar7 = (uint)*pbVar8 - (uint)bVar1;
-    iVar9 = iVar7;
-    if (iVar7 < 0) {
-      iVar9 = -iVar7;
-    }
-    iVar6 = (uint)bVar11 - (uint)bVar1;
-    iVar10 = iVar6;
-    if (iVar6 < 0) {
-      iVar10 = -iVar6;
-    }
-    iVar7 = iVar7 + iVar6;
-    if (iVar7 < 0) {
-      iVar7 = -iVar7;
-    }
-    iVar6 = iVar10;
-    if (iVar9 <= iVar10) {
-      iVar6 = iVar7;
-    }
-    if ((iVar6 < iVar9) && (bVar11 = bVar1, iVar10 <= iVar7)) {
-      bVar11 = *pbVar8;
-    }
-    *pbVar3 = *pbVar3 + bVar11;
-    pbVar3 = pbVar3 + 1;
-    pbVar8 = pbVar8 + 1;
-    param_3 = param_3 + 1;
-    param_4 = param_4 + 1;
-  }
-  return;
 }
 
 /* ==== 0x01036F6C  (file offset 0x36F6C)  FUN_01036f6c ================================================ */
@@ -50629,10 +50630,10 @@ void FUN_01036f6c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
     *(undefined4 *)(param_1 + 0x118) = 0;
     png_memset_check((uint8 *)param_1,(void *)*(undefined4 *)(param_1 + 0x11c),0,
         *(int *)(param_1 + 0x10c) + 1,param_2);
-    iVar6 = DATA_AT_0103FEFC_OFFSET + 0x1036fc8;
-    iVar7 = DATA_AT_0103FF18_OFFSET_2 + 0x1036fd0;
-    iVar8 = DATA_AT_0103FF34_OFFSET + 0x1036fd8;
-    iVar9 = DATA_AT_0103FF50_OFFSET + 0x1036fe0;
+    iVar6 = PNG_PASS_START_OFFSET + 0x1036fc8;
+    iVar7 = PNG_PASS_INC_OFFSET_2 + 0x1036fd0;
+    iVar8 = PNG_PASS_YSTART_OFFSET + 0x1036fd8;
+    iVar9 = PNG_PASS_YINC_OFFSET + 0x1036fe0;
     while( true ) {
       bVar1 = *(char *)(param_1 + 0x158) + 1;
       uVar2 = (uint)bVar1;
@@ -50912,14 +50913,16 @@ LAB_010377a4:
         uVar5 = (uint)**(byte **)(param_1 + 0x120);
         if (uVar5 != 0) {
           local_28 = uVar5;
-          FUN_01036db4(param_1,param_1 + 0x134,*(byte **)(param_1 + 0x120) + 1,
-                       *(int *)(param_1 + 0x11c) + 1);
+          /* Ghidra had dropped the filter (on the stack: local_28, row_buf[0]) */
+          png_read_filter_row((uint8 *)param_1,(uint8 *)(param_1 + 0x134),
+                              (uint8 *)(*(byte **)(param_1 + 0x120) + 1),
+                       (uint8 *)(*(int *)(param_1 + 0x11c) + 1),(int32)local_28);
         }
         png_memcpy_check((uint8 *)param_1,(void *)*(undefined4 *)(param_1 + 0x11c),
             (void *)*(undefined4 *)(param_1 + 0x120),
                      *(int *)(param_1 + 0x10c) + 1);
         if (*(int *)(param_1 + 0xa4) != 0) {
-          FUN_01035e84(param_1);
+          png_do_read_transformations((uint8 *)param_1);
         }
         bVar7 = *(char *)(param_1 + 0x157) == '\0';
         uVar5 = 0;
@@ -50934,7 +50937,8 @@ LAB_010377a4:
         }
         else {
           if (*(byte *)(param_1 + 0x158) < 6) {
-            FUN_01035b70();
+            /* Ghidra had dropped png_ptr (r0 still param_1) */
+            png_do_read_interlace((uint8 *)param_1);
           }
           iVar4 = param_2;
           if (param_3 != 0) {
@@ -51026,17 +51030,17 @@ void FUN_01037904(int param_1)
   }
   else {
     if ((*(uint *)(param_1 + 0xa4) & 2) == 0) {
-      uVar3 = swv_rt_udiv(*(int *)(DATA_AT_0103FF50_OFFSET_2 + 0x103795c),
-                          (*(int *)(param_1 + 0x100) + *(int *)(DATA_AT_0103FF50_OFFSET_2 + 0x103795c) + -1) -
-                          *(int *)(DATA_AT_0103FF34_OFFSET_2 + 0x1037974)).low;
+      uVar3 = swv_rt_udiv(*(int *)(PNG_PASS_YINC_OFFSET_2 + 0x103795c),
+                          (*(int *)(param_1 + 0x100) + *(int *)(PNG_PASS_YINC_OFFSET_2 + 0x103795c) + -1) -
+                          *(int *)(PNG_PASS_YSTART_OFFSET_2 + 0x1037974)).low;
     }
     else {
       uVar3 = *(undefined4 *)(param_1 + 0x100);
     }
     *(undefined4 *)(param_1 + 0x104) = uVar3;
-    iVar4 = *(int *)(DATA_AT_0103FF18_OFFSET_3 + 0x1037998 + (uint)*(byte *)(param_1 + 0x158) * 4);
+    iVar4 = *(int *)(PNG_PASS_INC_OFFSET_3 + 0x1037998 + (uint)*(byte *)(param_1 + 0x158) * 4);
     iVar4 = swv_rt_udiv(iVar4,(*(int *)(param_1 + 0xfc) + iVar4 + -1) -
-                              *(int *)(DATA_AT_0103FEFC_OFFSET_2 + 0x10379ac +
+                              *(int *)(PNG_PASS_START_OFFSET_2 + 0x10379ac +
                                       (uint)*(byte *)(param_1 + 0x158) * 4)).low;
     *(int *)(param_1 + 0x114) = iVar4;
     uVar2 = (uint)*(byte *)(param_1 + 0x15d) * iVar4 + 7 >> 3;
