@@ -292,8 +292,9 @@ typedef struct SwvExtObject {
  * Built once by swvSkin_BuildBoneSets (0x0101790c). A SkinnedMesh keeps its bone table at +0xc4
  * (count +0xc8: SwvSkinBone, one per M3G addTransform(bone, weight, firstVertex, numVertices)); at
  * +0xd0 a list (array +0xd4, count +0xd8) of SwvSkinBoneSet, the distinct sets of the (at most 2)
- * heaviest bones of its vertices, index 0 the no-bone template; and at +0xe0 a list (array +0xe4,
- * count +0xe8) of uint16, each vertex's bone-set index. +0xf0 becomes 1 once built.
+ * heaviest bones of its vertices, index 0 the no-bone template (an entry's address: swvSkin_BoneSetAt);
+ * and at +0xe0 a list (array +0xe4, count +0xe8) of uint16, each vertex's bone-set index. +0xf0
+ * becomes 1 once built.
  * Its bone entries: at +0xb4 (count +0xb8), 0x90 bytes each, one a bone node (FUN_01002c70 finds or adds
  * the bone's, its index the SwvSkinBone bone):
  *   +0x00             the bone node

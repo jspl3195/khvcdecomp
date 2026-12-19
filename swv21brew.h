@@ -1106,7 +1106,7 @@ undefined4 FUN_0102cb6c(undefined4 *param_1,undefined4 *param_2);
 void * swv_New_2(uint32 size);   /* 0x0102CBE0 GUESS: name, see swv21brew.c */
 void FUN_0102cc18(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3);
 int FUN_0102cc60(void);
-int FUN_0102cc80(int param_1,int param_2);
+SwvSkinBoneSet *swvSkin_BoneSetAt(const uint8 *list,int32 index);   /* 0x0102CC80 GUESS: name, see swv21brew.c */
 uint32 adler32(uint32 adler,const uint8 *buf,uint32 len);
 void swvAnimationController_GetActiveIntervalEnd(ISwerveObject *po,int32 *pEnd);   /* 0x0102CE5C JSR-184 1.1, see swv21brew.c */
 void swvAnimationController_GetActiveIntervalStart(ISwerveObject *po,int32 *pStart);   /* 0x0102CE74 JSR-184 1.1, see swv21brew.c */

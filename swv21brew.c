@@ -3313,6 +3313,7 @@ void swvSkinnedMesh_AddTransform(uint8 *mesh,uint8 *bone,int32 weight,int32 firs
 int32 swvSkin_FindOrAddBoneSet(uint8 *mesh,const SwvSkinBoneSet *boneSet)
 
 {
+  /* sets[index] below: swvSkin_BoneSetAt's indexing, inline in the binary */
   const SwvSkinBoneSet *sets = *(const SwvSkinBoneSet **)(mesh + 0xd4);
   int32 count = *(int32 *)(mesh + 0xd8);
   int32 index = 1;
@@ -4149,8 +4150,8 @@ void FUN_0100412c(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4
 /* GUESS: name. Appends a copy of the bone set boneSet (SwvSkinBoneSet, 0x4c bytes: the indices, the
    0x44-byte transform, the weight scale) to the list list (a SkinnedMesh's +0xd0: vtable +0, array +4,
    count +8, capacity +0xc) and returns the new entry: a full list is first grown through its virtual slot
-   +4 to FUN_0102df78(count + 1, capacity); the entry is FUN_0102cc80(list, old count), filled by a tail
-   jump to swvSkin_CopyBoneSet (0x01027b40; Ghidra had pasted its code here). Called by
+   +4 to FUN_0102df78(count + 1, capacity); the entry is swvSkin_BoneSetAt(list, old count), filled by a
+   tail jump to swvSkin_CopyBoneSet (0x01027b40; Ghidra had pasted its code here). Called by
    swvSkin_BuildBoneSets (the template) and swvSkin_FindOrAddBoneSet. Evidence: 0x0100418c - 0x010041e8
    (`cmp r0, r1` / `bne`, `add r0, r0, #1` with r1 still the capacity for `bl 0x0102df78` (Ghidra had
    dropped it), r1 its result and r2 the count for the `blx r3`, `ldr r1, [r4, #8]` / `add r0, r1, #1` /
@@ -4170,7 +4171,7 @@ SwvSkinBoneSet *swvSkin_AppendBoneSet(uint8 *list,const SwvSkinBoneSet *boneSet)
   }
   count = *(int32 *)(list + 8);
   *(int32 *)(list + 8) = count + 1;
-  return swvSkin_CopyBoneSet((SwvSkinBoneSet *)FUN_0102cc80((int)list,count),boneSet);
+  return swvSkin_CopyBoneSet(swvSkin_BoneSetAt(list,count),boneSet);
 }
 
 /* ==== 0x010041EC  (file offset 0x041EC)  swvExt_AddRef =============================================== */
@@ -14207,6 +14208,7 @@ int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2)
   swvSkin_BuildBoneSets((uint8 *)param_1);   /* Ghidra had dropped it */
   if ((0 < param_2) && (*(int *)(param_1 + 0xf4) != 0)) {
     for (iVar6 = 1; iVar6 < *(int *)(param_1 + 0xd8); iVar6 = iVar6 + 1) {
+      /* swvSkin_BoneSetAt(param_1 + 0xd0,iVar6), inline */
       puVar3 = (ushort *)(*(int *)(param_1 + 0xd4) + iVar6 * 0x4c);
       puVar4 = (undefined4 *)(*(int *)(param_1 + 0xc4) + (uint)*puVar3 * 0xc);
       puVar2 = puVar3 + 2;
@@ -14240,6 +14242,7 @@ int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2)
     }
     *(undefined4 *)(param_1 + 0xf4) = 0;
   }
+  /* swvSkin_BoneSetAt(param_1 + 0xd0,param_2)->transform, inline */
   return *(int *)(param_1 + 0xd4) + param_2 * 0x4c + 4;
 }
 
@@ -39845,11 +39848,17 @@ uint32 *swv_GetFpStatusPtr(void)
   return (uint32 *)(FUN_0102ecec() + 0x34);
 }
 
-/* ==== 0x0102CC80  (file offset 0x2CC80)  FUN_0102cc80 ================================================ */
-int FUN_0102cc80(int param_1,int param_2)
+/* ==== 0x0102CC80  (file offset 0x2CC80)  swvSkin_BoneSetAt =========================================== */
+/* GUESS: name. Returns the address of the bone set index in the list list (a SkinnedMesh's +0xd0:
+   vtable +0, items +4, count +8, capacity +0xc; swv_types.h, SkinnedMesh): items + index * 0x4c, the
+   size of SwvSkinBoneSet, with no bounds test. Its only caller is swvSkin_AppendBoneSet (the new entry,
+   at the old count); swvSkin_FindOrAddBoneSet and swvSkinnedMesh_BoneSetMatrix do the same indexing
+   inline. Evidence: 0x0102cc80 - 0x0102cc90 (`mov r2, #0x13` / `mul r1, r2, r1`, `ldr r0, [r0, #4]` /
+   `add r0, r0, r1, lsl #2`, `bx lr`). */
+SwvSkinBoneSet *swvSkin_BoneSetAt(const uint8 *list,int32 index)
 
 {
-  return *(int *)(param_1 + 4) + param_2 * 0x4c;
+  return *(SwvSkinBoneSet *const *)(list + 4) + index;
 }
 
 /* ==== 0x0102CC94  (file offset 0x2CC94)  adler32 ===================================================== */
