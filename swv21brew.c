@@ -44366,17 +44366,17 @@ undefined4 FUN_010305b8(int param_1,int param_2)
 
 /* ==== 0x01030624  (file offset 0x30624)  huft_build ================================================== */
 /* zlib 1.1.4's huft_build(b, n, s, d, e, t, m, hp, hn, v) (inftrees.c, Mark Adler): builds inflate's
-   multi-level Huffman decoding tables for the n code lengths at b (s simple codes, the rest looked up
-   in the base and extra-bit lists d and e) in the space hp (*hn entries used, at most MANY 1440), the
-   first table into *t and its lookup bits into *m (bounded by the shortest and longest code), v the
-   values in bit-length order. Returns 0 (Z_OK), -3 (Z_DATA_ERROR) for over-subscribed lengths or too
-   many entries, -5 (Z_BUF_ERROR) for an incomplete set whose longest code is not 1 (the tables still
-   built); all-zero lengths give *t NULL, *m 0 and 0. The entries' exop: 0 a literal, 0x60 (32 + 64) the
-   end of block, e + 0x50 (16 + 64) a length or distance, 0xc0 (128 + 64) an invalid code; a link to a
-   subtable holds its bits. The pad halfword is left as it was (in the binary, the stack's). The version
-   is 1.1.4: 1.1.3 returned Z_MEM_ERROR (-4) on the MANY overflow, 1.1.4 Z_DATA_ERROR; the string
-   "1.1.4" sits at 0x0103FA64. zlib's C4 clear of c[] (16 stores) is a loop here. Called by FUN_0103278c
-   (inflate_trees_bits) and FUN_01032858 (inflate_trees_dynamic, with cplens / cplext and cpdist /
+   multi-level Huffman decoding tables for the n code lengths at b (s simple codes, the rest looked up in
+   the base and extra-bit lists d and e) in the space hp (*hn entries used, at most MANY 1440), the first
+   table into *t and its lookup bits into *m (bounded by the shortest and longest code), v the values in
+   bit-length order. Returns 0 (Z_OK), -3 (Z_DATA_ERROR) for over-subscribed lengths or too many entries,
+   -5 (Z_BUF_ERROR) for an incomplete set whose longest code is not 1 (the tables still built); all-zero
+   lengths give *t NULL, *m 0 and 0. The entries' exop: 0 a literal, 0x60 (32 + 64) the end of block, e +
+   0x50 (16 + 64) a length or distance, 0xc0 (128 + 64) an invalid code; a link to a subtable holds its
+   bits. The pad halfword is left as it was (in the binary, the stack's). The version is 1.1.4: 1.1.3
+   returned Z_MEM_ERROR (-4) on the MANY overflow, 1.1.4 Z_DATA_ERROR; the string "1.1.4" sits at
+   0x0103FA64. zlib's C4 clear of c[] (16 stores) is a loop here. Called by inflate_trees_bits
+   (inflate_trees_bits) and inflate_trees_dynamic (inflate_trees_dynamic, with cplens / cplext and cpdist /
    cpdext). Evidence: 0x01030624 - 0x01030a48 (the 16 `str` of 0, `cmp ..., #0x5a0` and the `mvn r0, #2`
    returns, the exop bytes 0xc0 / 0x60 / + 0x50, `mvn r0, #4`). */
 int32 huft_build(uint32 *b,uint32 n,uint32 s,const uint32 *d,const uint32 *e,inflate_huft **t,uint32 *m,
@@ -45102,7 +45102,8 @@ LAB_01031274:
       goto LAB_01031444;
     }
     if (uVar1 == 1) {
-      FUN_01032a28(&local_3c,&local_40,&local_44,&local_48,param_2);
+      inflate_trees_fixed((uint32 *)&local_3c,(uint32 *)&local_40,(inflate_huft **)&local_44,
+                          (inflate_huft **)&local_48,(z_stream *)param_2);
       iVar4 = (int)inflate_codes_new(local_3c,local_40,(inflate_huft *)local_44,(inflate_huft *)local_48,
                                      (z_stream *)param_2);
       param_1[1] = iVar4;
@@ -45290,7 +45291,8 @@ LAB_01031624:
       *(undefined4 *)(param_1[3] + *(int *)(iVar6 + uVar1 * 4) * 4) = 0;
     }
     param_1[4] = 7;
-    param_3 = FUN_0103278c(param_1[3],local_28,local_2c,param_1[9],param_2);
+    param_3 = inflate_trees_bits((uint32 *)param_1[3],(uint32 *)local_28,(inflate_huft **)local_2c,
+                                 (inflate_huft *)param_1[9],(z_stream *)param_2);
     if (param_3 != 0) {
       if (param_3 == -3) {
         /* zlib's zfree (z_stream +0x24, opaque +0x28; GUESS: FUN_0103d3c0, which the inflater's setup
@@ -45376,8 +45378,10 @@ LAB_01031810:
     param_1[5] = 0;
     local_3c = 9;
     local_40 = 6;
-    local_34 = FUN_01032858((param_1[1] & 0x1f) + 0x101,((param_1[1] & 0x3ff) >> 5) + 1,param_1[3],
-                            &local_3c,&local_40,&local_44,&local_48,param_1[9],param_2);
+    local_34 = inflate_trees_dynamic((param_1[1] & 0x1f) + 0x101,((param_1[1] & 0x3ff) >> 5) + 1,
+                                     (uint32 *)param_1[3],(uint32 *)&local_3c,(uint32 *)&local_40,
+                                     (inflate_huft **)&local_44,(inflate_huft **)&local_48,
+                                     (inflate_huft *)param_1[9],(z_stream *)param_2);
     if (local_34 != 0) {
       uVar1 = local_34;
       if (local_34 == 0xfffffffd) {
@@ -45978,7 +45982,7 @@ void inflate_codes_free(inflate_codes_state *c,z_stream *z)
    it got one sets mode START (0), the bits per branch bl and bd (bytes, +0x10 / +0x11) and the literal
    / length and distance trees tl and td (+0x14 / +0x18); returns it, or NULL (Ghidra had made it void,
    with two arguments too many on the zalloc call). Called by FUN_01031224 (inflate_blocks: the fixed
-   trees from FUN_01032a28, inflate_trees_fixed, and the dynamic ones). Evidence: 0x01032260 -
+   trees from inflate_trees_fixed, inflate_trees_fixed, and the dynamic ones). Evidence: 0x01032260 -
    0x010322a8 (`ldr r3, [r1, #0x20]!` / `ldr r0, [r1, #8]` / `mov r1, #1` / `mov r2, #0x1c` / `blx r3`,
    `strne` / `strbne` at +0, +0x10, +0x11, +0x14, +0x18). */
 inflate_codes_state *inflate_codes_new(uint32 bl,uint32 bd,inflate_huft *tl,inflate_huft *td,z_stream *z)
@@ -46265,140 +46269,111 @@ int FUN_01032658(int param_1,int param_2,int param_3,undefined4 param_4)
   return param_3;
 }
 
-/* ==== 0x0103278C  (file offset 0x3278C)  FUN_0103278c ================================================ */
-int FUN_0103278c(undefined4 param_1,int *param_2,undefined4 param_3,undefined4 param_4,int param_5)
+/* ==== 0x0103278C  (file offset 0x3278C)  inflate_trees_bits ========================================== */
+/* zlib 1.1.4's inflate_trees_bits(c, bb, tb, hp, z) (inftrees.c, Mark Adler): the bit-length code tree
+   of a dynamic block, from the 19 code lengths c: a work area of 19 words from the stream's zalloc
+   (Z_MEM_ERROR, -4, without one), huft_build(c, 19, 19, NULL, NULL, tb, bb, hp, &hn, v), then z->msg
+   "oversubscribed dynamic bit lengths tree" on Z_DATA_ERROR, or "incomplete dynamic bit lengths tree"
+   and Z_DATA_ERROR (-3) when the set is incomplete (Z_BUF_ERROR) or *bb came back 0; the work area
+   freed through zfree. Called by FUN_01031224 (inflate_blocks, mode BTREE). Evidence: 0x0103278c -
+   0x0103284c (`mov r1, #0x13` / `mov r2, #4` / `blx r3`, `bl 0x01030624`, `cmn r0, #3`, `cmn r7, #5` /
+   `ldrne r0, [r6]`, `str r0, [r4, #0x18]`, `ldr r2, [r4, #0x24]!` / `blx r2`). */
+int32 inflate_trees_bits(uint32 *c,uint32 *bb,inflate_huft **tb,inflate_huft *hp,z_stream *z)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  undefined4 local_20;
-  
-  local_20 = 0;
-  /* zlib's zalloc (z_stream +0x20, opaque +0x28; GUESS: FUN_0103d3b8, which the inflater's setup
-     stores) */
-  iVar1 = (**(code **)(param_5 + 0x20))(*(undefined4 *)(param_5 + 0x28),0x13,4);
-  if (iVar1 == 0) {
-    iVar2 = -4;
+  int32 r;
+  uint32 hn = 0;   /* hufts used in space */
+  uint32 *v;       /* work area for huft_build */
+
+  v = (uint32 *)(*z->zalloc)(z->opaque,19,sizeof(uint32));
+  if (v == NULL)
+    return -4;   /* Z_MEM_ERROR */
+  r = huft_build(c,19,19,NULL,NULL,tb,bb,hp,&hn,v);
+  if (r == -3)
+    z->msg = (char *)(STRING_OVERSUBSCRIBED_DYNAMIC_BIT_LENGTHS_TREE_OFFSET + 0x1032814);
+  else if (r == -5 || *bb == 0) {
+    z->msg = (char *)(STRING_INCOMPLETE_DYNAMIC_BIT_LENGTHS_TREE_OFFSET + 0x1032830);
+    r = -3;
   }
-  else {
-    iVar2 = huft_build((uint32 *)param_1,0x13,0x13,NULL,NULL,(inflate_huft **)param_3,(uint32 *)param_2,
-                       (inflate_huft *)param_4,(uint32 *)&local_20,(uint32 *)iVar1);
-    if (iVar2 == -3) {
-      *(int *)(param_5 + 0x18) = STRING_OVERSUBSCRIBED_DYNAMIC_BIT_LENGTHS_TREE_OFFSET + 0x1032814;
-    }
-    else {
-      iVar3 = iVar2;
-      if (iVar2 != -5) {
-        iVar3 = *param_2;
-      }
-      if (iVar2 == -5 || iVar3 == 0) {
-        iVar2 = -3;
-        *(int *)(param_5 + 0x18) = STRING_INCOMPLETE_DYNAMIC_BIT_LENGTHS_TREE_OFFSET + 0x1032830;
-      }
-    }
-    /* zlib's zfree (z_stream +0x24, opaque +0x28; GUESS: FUN_0103d3c0, which the inflater's setup
-       stores) */
-    (**(code **)(param_5 + 0x24))(*(undefined4 *)(param_5 + 0x28),iVar1);
-  }
-  return iVar2;
+  (*z->zfree)(z->opaque,v);
+  return r;
 }
 
-/* ==== 0x01032858  (file offset 0x32858)  FUN_01032858 ================================================ */
-int FUN_01032858(uint param_1,undefined4 param_2,int param_3,int *param_4,int *param_5,
-                undefined4 param_6,undefined4 param_7,undefined4 param_8,int param_9)
+/* ==== 0x01032858  (file offset 0x32858)  inflate_trees_dynamic ======================================= */
+/* zlib 1.1.4's inflate_trees_dynamic(nl, nd, c, bl, bd, tl, td, hp, z) (inftrees.c, Mark Adler): the
+   literal / length and distance trees of a dynamic block from the nl + nd code lengths c: a work area
+   of 288 words from zalloc (Z_MEM_ERROR, -4, without one); huft_build of the literal / length tree (257
+   simple codes, cplens / cplext) and, when it succeeded with *bl not 0, of the distance tree (cpdist /
+   cpdext) into the same space; on a failure z->msg is set ("oversubscribed" for Z_DATA_ERROR, else
+   "incomplete" with Z_DATA_ERROR; for the distance tree "empty distance tree with lengths" when *bd is
+   0 and nl is above 257, Z_MEM_ERROR passed on as it is; PKZIP_BUG_WORKAROUND off, as the binary), the
+   work area freed through zfree and the code returned. Called by FUN_01031224 (inflate_blocks, mode
+   DTREE). Evidence: 0x01032858 - 0x010329fc (`mov r1, #0x120` / `mov r2, #4`, the two `bl 0x01030624`,
+   the `cmn #3` / `cmn #5` / `cmn #4` tests, `cmp r6, #0x100` / `cmphi r6, #0x101`). */
+int32 inflate_trees_dynamic(uint32 nl,uint32 nd,uint32 *c,uint32 *bl,uint32 *bd,inflate_huft **tl,
+                            inflate_huft **td,inflate_huft *hp,z_stream *z)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  bool bVar4;
-  undefined4 local_38;
-  uint uStack_34;
-  undefined4 local_30;
-  int iStack_2c;
-  int *piStack_28;
-  
-  local_38 = 0;
-  uStack_34 = param_1;
-  local_30 = param_2;
-  iStack_2c = param_3;
-  piStack_28 = param_4;
-  /* zlib's zalloc (z_stream +0x20, opaque +0x28; GUESS: FUN_0103d3b8, which the inflater's setup
-     stores) */
-  iVar1 = (**(code **)(param_9 + 0x20))(*(undefined4 *)(param_9 + 0x28),0x120,4);
-  if (iVar1 == 0) {
-    return -4;
-  }
-  iVar2 = huft_build((uint32 *)param_3,param_1,INTEGER_257,
-                     (const uint32 *)(DATA_AT_010411F4_OFFSET + 0x10328c4),
-                     (const uint32 *)(DATA_AT_01041270_OFFSET + 0x10328bc),(inflate_huft **)param_6,
-                     (uint32 *)param_4,(inflate_huft *)param_8,(uint32 *)&local_38,(uint32 *)iVar1);
-  if (iVar2 == 0) {
-    if (*param_4 != 0) {
-      iVar2 = huft_build((uint32 *)(param_3 + param_1 * 4),local_30,0,
-                         (const uint32 *)(DATA_AT_010412EC_OFFSET + 0x1032964),
-                         (const uint32 *)(DATA_AT_01041364_OFFSET + 0x1032950),(inflate_huft **)param_7,
-                         (uint32 *)param_5,(inflate_huft *)param_8,(uint32 *)&local_38,(uint32 *)iVar1);
-      if (iVar2 == 0) {
-        if (*param_5 != 0) {
-LAB_010329e8:
-          /* zlib's zfree (z_stream +0x24, opaque +0x28; GUESS: FUN_0103d3c0, which the inflater's setup
-             stores) */
-          (**(code **)(param_9 + 0x24))(*(undefined4 *)(param_9 + 0x28),iVar1);
-          return 0;
-        }
-        bVar4 = param_1 == 0x100;
-        if (0xff < param_1) {
-          bVar4 = param_1 == 0x101;
-        }
-        if (param_1 < 0x101 || bVar4) goto LAB_010329e8;
-LAB_010329bc:
-        iVar3 = STRING_EMPTY_DISTANCE_TREE_WITH_LENGTHS_OFFSET + 0x10329c8;
-      }
-      else {
-        if (iVar2 == -3) {
-          *(int *)(param_9 + 0x18) = STRING_OVERSUBSCRIBED_DISTANCE_TREE_OFFSET + 0x10329a0;
-          goto LAB_010329cc;
-        }
-        if (iVar2 != -5) {
-          if (iVar2 == -4) goto LAB_010329cc;
-          goto LAB_010329bc;
-        }
-        iVar3 = STRING_INCOMPLETE_DISTANCE_TREE_OFFSET + 0x10329b4;
-      }
-      iVar2 = -3;
-      *(int *)(param_9 + 0x18) = iVar3;
-LAB_010329cc:
-      /* zlib's zfree (z_stream +0x24, opaque +0x28; GUESS: FUN_0103d3c0, which the inflater's setup
-         stores) */
-      (**(code **)(param_9 + 0x24))(*(undefined4 *)(param_9 + 0x28),iVar1);
-      return iVar2;
+  int32 r;
+  uint32 hn = 0;   /* hufts used in space */
+  uint32 *v;       /* work area for huft_build */
+
+  /* allocate work area */
+  v = (uint32 *)(*z->zalloc)(z->opaque,288,sizeof(uint32));
+  if (v == NULL)
+    return -4;   /* Z_MEM_ERROR */
+
+  /* build literal/length tree */
+  r = huft_build(c,nl,257,(const uint32 *)(DATA_AT_010411F4_OFFSET + 0x10328c4),
+                 (const uint32 *)(DATA_AT_01041270_OFFSET + 0x10328bc),tl,bl,hp,&hn,v);
+  if (r != 0 || *bl == 0) {
+    if (r == -3)
+      z->msg = (char *)(STRING_OVERSUBSCRIBED_LITERAL_SLASH_LENGTH_TREE_OFFSET + 0x1032900);
+    else if (r != -4) {
+      z->msg = (char *)(STRING_INCOMPLETE_LITERAL_SLASH_LENGTH_TREE_OFFSET + 0x1032918);
+      r = -3;
     }
+    (*z->zfree)(z->opaque,v);
+    return r;
   }
-  else {
-    if (iVar2 == -3) {
-      *(int *)(param_9 + 0x18) = STRING_OVERSUBSCRIBED_LITERAL_SLASH_LENGTH_TREE_OFFSET + 0x1032900;
-      goto LAB_0103291c;
+
+  /* build distance tree */
+  r = huft_build(c + nl,nd,0,(const uint32 *)(DATA_AT_010412EC_OFFSET + 0x1032964),
+                 (const uint32 *)(DATA_AT_01041364_OFFSET + 0x1032950),td,bd,hp,&hn,v);
+  if (r != 0 || (*bd == 0 && nl > 257)) {
+    if (r == -3)
+      z->msg = (char *)(STRING_OVERSUBSCRIBED_DISTANCE_TREE_OFFSET + 0x10329a0);
+    else if (r == -5) {
+      z->msg = (char *)(STRING_INCOMPLETE_DISTANCE_TREE_OFFSET + 0x10329b4);
+      r = -3;
     }
-    if (iVar2 == -4) goto LAB_0103291c;
+    else if (r != -4) {
+      z->msg = (char *)(STRING_EMPTY_DISTANCE_TREE_WITH_LENGTHS_OFFSET + 0x10329c8);
+      r = -3;
+    }
+    (*z->zfree)(z->opaque,v);
+    return r;
   }
-  iVar2 = -3;
-  *(int *)(param_9 + 0x18) = STRING_INCOMPLETE_LITERAL_SLASH_LENGTH_TREE_OFFSET + 0x1032918;
-LAB_0103291c:
-  /* zlib's zfree (z_stream +0x24, opaque +0x28; GUESS: FUN_0103d3c0, which the inflater's setup stores) */
-  (**(code **)(param_9 + 0x24))(*(undefined4 *)(param_9 + 0x28),iVar1);
-  return iVar2;
+
+  /* done */
+  (*z->zfree)(z->opaque,v);
+  return 0;
 }
 
-/* ==== 0x01032A28  (file offset 0x32A28)  FUN_01032a28 ================================================ */
-undefined4 FUN_01032a28(undefined4 *param_1,undefined4 *param_2,int *param_3,int *param_4)
+/* ==== 0x01032A28  (file offset 0x32A28)  inflate_trees_fixed ========================================= */
+/* zlib 1.1.4's inflate_trees_fixed(bl, bd, tl, td, z) (inftrees.c, Mark Adler; BUILDFIXED off, so the
+   tables are inffixed.h's): *bl = fixed_bl 9, *bd = fixed_bd 5, *tl = fixed_tl (0x010413DC, 512
+   entries), *td = fixed_td (0x010423DC, 32 entries); returns Z_OK. z is not read (zlib's own code does
+   not use it either without BUILDFIXED). Called by FUN_01031224 (inflate_blocks, a fixed block).
+   Evidence: 0x01032a28 - 0x01032a54 (`mov ip, #9` / `mov r0, #5`, the two `add ..., pc, ...` / `str`,
+   `mov r0, #0`); the tables match inffixed.h. */
+int32 inflate_trees_fixed(uint32 *bl,uint32 *bd,inflate_huft **tl,inflate_huft **td,z_stream *z)
 
 {
-  *param_1 = 9;
-  *param_2 = 5;
-  *param_3 = DATA_AT_010413DC_OFFSET + 0x1032a44;
-  *param_4 = DATA_AT_010423DC_OFFSET + 0x1032a50;
+  *bl = 9;   /* fixed_bl */
+  *bd = 5;   /* fixed_bd */
+  *tl = (inflate_huft *)(DATA_AT_010413DC_OFFSET + 0x1032a44);   /* fixed_tl */
+  *td = (inflate_huft *)(DATA_AT_010423DC_OFFSET + 0x1032a50);   /* fixed_td */
   return 0;
 }
 

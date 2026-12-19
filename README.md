@@ -82,6 +82,7 @@ Some routines are known code, recognised from their structure. Their comments na
 | swv21brew's `swv_abs` (0x0102EDB4) | `abs` (GUESS: the ARM C library's, from its shape) |
 | swv21brew's `adler32` (0x0102cc94) | zlib's `adler32` (Mark Adler's checksum: BASE 65521, NMAX 5552) |
 | swv21brew's `huft_build` (0x01030624) and its tables `cplens`, `cplext`, `cpdist`, `cpdext` (0x010411f4, 0x01041270, 0x010412ec, 0x01041364) | zlib 1.1.4's `huft_build` (inftrees.c, Mark Adler; inflate's Huffman decoding tables) |
+| swv21brew's `inflate_trees_bits` (0x0103278c), `inflate_trees_dynamic` (0x01032858), `inflate_trees_fixed` (0x01032a28) and its tables `fixed_tl`, `fixed_td` (0x010413dc, 0x010423dc) | zlib 1.1.4's `inflate_trees_bits`, `inflate_trees_dynamic`, `inflate_trees_fixed` and inffixed.h's tables (inftrees.c, Mark Adler) |
 | swv21brew's `inflate_codes_new` (0x01032260) and `inflate_codes_free` (0x0103224c) | zlib 1.1.4's `inflate_codes_new` and `inflate_codes_free` (infcodes.c, Mark Adler) |
 | swv21brew's `crc32` (0x0102e860) and its table (0x01040a04) | zlib 1.1.4's `crc32` and `crc_table` (crc32.c, Mark Adler; the CRC-32 with the reflected polynomial 0xEDB88320) |
 | swv21brew's `swvRandom_Next` (0x010181b4), `swvRandom_Hash` (0x0101dbcc) and the entry-name hash in `swvArchive_OpenEntry` (0x01004638) | the quick linear congruential generator of *Numerical Recipes in C*, 2nd ed., ch. 7.1 (`ranqd1`: x = 1664525 x + 1013904223) |
