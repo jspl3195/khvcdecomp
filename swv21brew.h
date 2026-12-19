@@ -780,7 +780,8 @@ void swvSkinnedMesh_MarkMovedBones(uint8 *mesh);   /* 0x0101D598 GUESS: name, se
 void FUN_0101d620(int param_1);
 int32 swv_Matrix4Classify(uint32 *matrix);   /* 0x0101D674 GUESS: name, see swv21brew.c */
 void FUN_0101d864(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-void FUN_0101d8c8(int param_1);
+void swvM3GRecord_Reset(uint8 *record,int32 length);   /* 0x0101D8C8 GUESS: name, see swv21brew.c */
+void swvM3GRecord_Begin(uint8 *record,int32 length,uint8 *objects,uint8 *referenced);   /* 0x0101D8E8 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_0101d974(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
 void FUN_0101da48(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void FUN_0101da90(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
@@ -957,7 +958,7 @@ void swvNode_SetDepth(uint8 *node,int32 parentDepth);   /* 0x01026614 GUESS: nam
 void swvKeyframeSequence_Prepare(SwvKeyframeSequence *sequence);   /* 0x010266C0 GUESS: name, see swv21brew.c */
 int FUN_010268b4(void);
 undefined8 FUN_010268d4(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
-void FUN_01026d30(int param_1,undefined4 param_2,int param_3);
+void swvM3GRecord_Append(uint8 *record,const uint8 *bytes,uint32 count);   /* 0x01026D30 GUESS: name, see swv21brew.c */
 int FUN_01026d84(int *param_1,int param_2);
 undefined4 * FUN_0102727c(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
 void swv_ColourSubtract(int32 *colour,const int32 *subtract);   /* 0x010272C0 GUESS: name, see swv21brew.c */
@@ -1022,7 +1023,7 @@ int * FUN_010290c4(int *param_1);
 void FUN_01029110(undefined4 *param_1);
 int * FUN_010291bc(int *param_1);
 uint8 *swvCleanupFrame_Construct(uint8 *frame);   /* 0x01029208 GUESS: name, see swv21brew.c */
-void FUN_01029268(int *param_1);
+void swvM3GRecord_Construct(uint8 *record);   /* 0x01029268 GUESS: name, see swv21brew.c */
 int * FUN_010292b8(int *param_1);
 int * FUN_01029304(int *param_1);
 int * FUN_01029370(int *param_1);
@@ -1070,7 +1071,7 @@ void FUN_0102b6d4(int *param_1,int param_2);
 void FUN_0102b72c(int *param_1,int param_2);
 void FUN_0102b784(int *param_1,int param_2);
 void FUN_0102b7e0(int *param_1,int param_2);
-void FUN_0102b83c(int *param_1,int param_2);
+void swvM3GRecord_Destroy(uint8 *record,int32 deleting);   /* 0x0102B83C GUESS: name, see swv21brew.c */
 void FUN_0102b8ac(int *param_1,int param_2);
 void FUN_0102b90c(int *param_1,int param_2);
 void FUN_0102b964(int *param_1,int param_2);
@@ -1814,7 +1815,7 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define WORD_HEXADECIMAL_FFFD92F0 0xFFFD92F0   /* was DAT_01029264 (word at 0x01029264); value 0xFFFD92F0 (-158992) */
 #define DATA_AT_01002554_OFFSET 0xFFFD92E0   /* was DAT_010292ac (word at 0x010292AC); PC-relative offset: + 0x1029274 (the pc) = 0x01002554 */
 #define DATA_AT_01001EAC_OFFSET_10 0xFFFD8C30   /* was DAT_010292b0 (word at 0x010292B0); PC-relative offset: + 0x102927c (the pc) = 0x01001EAC */
-#define WORD_HEXADECIMAL_FFFD8D18 0xFFFD8D18   /* was DAT_010292b4 (word at 0x010292B4); value 0xFFFD8D18 (-160488) */
+#define DATA_AT_01001FAC_OFFSET_10 0xFFFD8D18   /* was DAT_010292b4 (word at 0x010292B4); PC-relative offset: + 0x1029294 (the pc) = 0x01001FAC */
 #define WORD_HEXADECIMAL_FFFD93A8 0xFFFD93A8   /* was DAT_01029300 (word at 0x01029300); value 0xFFFD93A8 (-158808) */
 #define WORD_HEXADECIMAL_FFFD9394 0xFFFD9394   /* was DAT_01029364 (word at 0x01029364); value 0xFFFD9394 (-158828) */
 #define DATA_AT_0100255C_OFFSET 0xFFFD9218   /* was DAT_01029368 (word at 0x01029368); PC-relative offset: + 0x1029344 (the pc) = 0x0100255C */

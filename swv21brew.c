@@ -19249,10 +19249,10 @@ int32 swvM3GReader_Feed(uint8 *reader,int32 array,const uint8 *data,int32 offset
    written from its disassembly (0x010157e8 - 0x010159c8). Feeds param_3 bytes to a record reader (GUESS):
    state +0x70 is 0 for the type byte (+0x78; the object at +0x10 is asked for its virtual slot +8, kept at
    +0xe4), 1 to 4 for the 32-bit length (+0x74, least significant byte first; when it is below +0x34,
-   FUN_0101d8e8 prepares +0x7c), and 5 for the record itself (copied to +0x7c with FUN_01026d30; a whole
-   record is handled by swvM3GReader_ReadHeaderObject, FUN_01017ccc or FUN_01017bc4 by mode +0x28, then the
-   state starts over). Returns 0 when a step fails (and stops), else 1, and then adds the bytes to +0x44.
-   */
+   swvM3GRecord_Begin prepares +0x7c), and 5 for the record itself (copied to +0x7c with
+   swvM3GRecord_Append; a whole record is handled by swvM3GReader_ReadHeaderObject, FUN_01017ccc or
+   FUN_01017bc4 by mode +0x28, then the state starts over). Returns 0 when a step fails (and stops), else
+   1, and then adds the bytes to +0x44. */
 int FUN_010157e8(int param_1,uint8 *param_2,uint32 param_3)
 
 {
@@ -19298,19 +19298,20 @@ int FUN_010157e8(int param_1,uint8 *param_2,uint32 param_3)
       *(uint *)(param_1 + 0x74) = *(uint *)(param_1 + 0x74) | (uint)*param_2 << 0x18;
       ok = *(uint *)(param_1 + 0x74) < *(uint *)(param_1 + 0x34);
       if (ok != 0)
-        FUN_0101d8e8(param_1 + 0x7c,*(uint *)(param_1 + 0x74),param_1 + 0xa0,param_1 + 0xb0);
+        swvM3GRecord_Begin((uint8 *)(param_1 + 0x7c),*(int32 *)(param_1 + 0x74),(uint8 *)(param_1 + 0xa0),
+                           (uint8 *)(param_1 + 0xb0));
       param_2 = param_2 + 1;
       left = left - 1;
       *(int *)(param_1 + 0x70) = 5;
       break;
     case 5:
       if (*(uint *)(param_1 + 0x74) > left) {
-        FUN_01026d30(param_1 + 0x7c,param_2,left);
+        swvM3GRecord_Append((uint8 *)(param_1 + 0x7c),param_2,left);
         *(uint *)(param_1 + 0x74) = *(uint *)(param_1 + 0x74) - left;
         left = 0;
         break;
       }
-      FUN_01026d30(param_1 + 0x7c,param_2,*(uint *)(param_1 + 0x74));
+      swvM3GRecord_Append((uint8 *)(param_1 + 0x7c),param_2,*(uint32 *)(param_1 + 0x74));
       if (*(int *)(param_1 + 0x28) == 0)
         ok = swvM3GReader_ReadHeaderObject((uint8 *)param_1);
       else if (*(int *)(*(int *)(param_1 + 0xe0) + 0xc) != 0 && *(int *)(param_1 + 0x28) == 1)
@@ -20880,22 +20881,23 @@ void swvSkin_BuildBoneSets(uint8 *mesh)
 }
 
 /* ==== 0x01017B00  (file offset 0x17B00)  swvM3GReader_ReadHeaderObject =============================== */
-/* GUESS: name. The M3G reader's record handler for section 0 (the reader's +0x28 is 0; FUN_010157e8
-   calls it once a whole record is in the record buffer +0x7c): M3G file format section 10.1, "There
-   must be exactly one Header object in a file, and it must be the only object in the first section". It
-   takes the record only when its ObjectType (+0x78) is 0 and no header was read yet (+0xe0 NULL);
-   otherwise it returns 0, which fails the load. Inside a try frame (swv_TryPush / swv_setjmp /
-   swv_TryArm; an error thrown returns 0): makes the native header (swv_New_2(0x28),
-   swvM3GHeader_Construct), keeps it at +0xe0, appends 0 to the object table +0xa0 (the Header is no
-   Object3D, yet it holds the first index, 1: section 10.1) and the word at 0x01040134 (1) to the list
-   +0xb0 (FUN_01017bc4 and FUN_01017ccc append the 0 at 0x01040138; GUESS: a per-object flag), reads the
-   record with the header's virtual slot +4 (swvM3G_ReadHeader) from the record stream +0x7c and keeps
-   the TotalFileSize (the header's +0x10) at +0x1c. Returns 1 when the header was read. r1 is set to 0
-   for swv_New_2, which reads only r0. Evidence: 0x01017b00 - 0x01017bbc (`ldr r0, [r0, #0x78]` / `cmp
-   r0, #0` / `ldreq r0, [r4, #0xe0]` / `cmpeq r0, #0` / `moveq r6, #1`, `add r0, sp, #8` / `bl
-   0x01025e98` / `bl 0x01000500` / `movne r6, #0`, `mov r0, #0x28` / `bl 0x0102cbe0` / `blne
-   0x01028758`, `str r5, [r4, #0xe0]`, `ldr r2, [r1, #4]` / `blx r2`, `ldr r0, [r0, #0x10]` / `str r0,
-   [r4, #0x1c]`, `bl 0x01026298`). */
+/* GUESS: name. The M3G reader's record handler for section 0 (the reader's +0x28 is 0; FUN_010157e8 calls
+   it once a whole record is in the record buffer +0x7c): M3G file format section 10.1, "There must be
+   exactly one Header object in a file, and it must be the only object in the first section". It takes the
+   record only when its ObjectType (+0x78) is 0 and no header was read yet (+0xe0 NULL); otherwise it
+   returns 0, which fails the load. Inside a try frame (swv_TryPush / swv_setjmp / swv_TryArm; an error
+   thrown returns 0): makes the native header (swv_New_2(0x28), swvM3GHeader_Construct), keeps it at +0xe0,
+   appends 0 to the object table +0xa0 (the Header is no Object3D, yet it holds the first index, 1: section
+   10.1) and the word at 0x01040134 (1) to the list +0xb0 of referenced flags (FUN_01017bc4 and
+   FUN_01017ccc append the 0 at 0x01040138; FUN_010198c8 sets an object's to 1 when an ObjectIndex names
+   it; JSR-184 1.1, Loader: the root level objects returned are "those objects that are not referenced by
+   any other objects", so the Header is never one), reads the record with the header's virtual slot +4
+   (swvM3G_ReadHeader) from the record stream +0x7c and keeps the TotalFileSize (the header's +0x10) at
+   +0x1c. Returns 1 when the header was read. r1 is set to 0 for swv_New_2, which reads only r0. Evidence:
+   0x01017b00 - 0x01017bbc (`ldr r0, [r0, #0x78]` / `cmp r0, #0` / `ldreq r0, [r4, #0xe0]` / `cmpeq r0, #0`
+   / `moveq r6, #1`, `add r0, sp, #8` / `bl 0x01025e98` / `bl 0x01000500` / `movne r6, #0`, `mov r0, #0x28`
+   / `bl 0x0102cbe0` / `blne 0x01028758`, `str r5, [r4, #0xe0]`, `ldr r2, [r1, #4]` / `blx r2`, `ldr r0,
+   [r0, #0x10]` / `str r0, [r4, #0x1c]`, `bl 0x01026298`). */
 int32 swvM3GReader_ReadHeaderObject(uint8 *reader)
 
 {
@@ -25373,14 +25375,33 @@ void FUN_0101d864(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
   return;
 }
 
-/* ==== 0x0101D8C8  (file offset 0x1D8C8)  FUN_0101d8c8 ================================================ */
-void FUN_0101d8c8(int param_1)
+/* ==== 0x0101D8C8  (file offset 0x1D8C8)  swvM3GRecord_Reset ========================================== */
+/* GUESS: name. Readies the M3G record stream for a record of length bytes: the byte array at +4 resized
+   to length (FUN_01023184; Ghidra had dropped length, which arrives in r1 and is passed on untouched),
+   the read (+0x14) and write (+0x18) positions 0. Reached only by swvM3GRecord_Begin's tail jump. r0 is
+   left 0, hence void. Evidence: 0x0101d8c8 - 0x0101d8e4 (`mov r4, r0` / `add r0, r0, #4` / `bl
+   0x01023184`, `mov r0, #0` / `str r0, [r4, #0x14]` / `str r0, [r4, #0x18]`). */
+void swvM3GRecord_Reset(uint8 *record,int32 length)
 
 {
-  FUN_01023184(param_1 + 4);
-  *(undefined4 *)(param_1 + 0x14) = 0;
-  *(undefined4 *)(param_1 + 0x18) = 0;
-  return;
+  FUN_01023184((int *)(record + 4),length);
+  *(int32 *)(record + 0x14) = 0;
+  *(int32 *)(record + 0x18) = 0;
+}
+
+/* ==== 0x0101D8E8  (file offset 0x1D8E8)  swvM3GRecord_Begin ========================================== */
+/* A routine Ghidra has no function for (it read it as the end of swvM3GRecord_Reset's), reached only by a
+   call from the M3G reader's record reader FUN_010157e8; written from its disassembly. GUESS: name.
+   Starts a record (M3G file format section 7) once its Length is read: the reader's object table
+   (objects, its +0xa0) and referenced flags (referenced, its +0xb0) kept at +0x1c / +0x20 for the
+   ObjectIndex reads (FUN_010198c8), then swvM3GRecord_Reset(record, length), a tail jump. Evidence:
+   0x0101d8e8 - 0x0101d8f0 (`str r2, [r0, #0x1c]` / `str r3, [r0, #0x20]` / `b 0x0101d8c8`). */
+void swvM3GRecord_Begin(uint8 *record,int32 length,uint8 *objects,uint8 *referenced)
+
+{
+  *(uint8 **)(record + 0x1c) = objects;
+  *(uint8 **)(record + 0x20) = referenced;
+  swvM3GRecord_Reset(record,length);
 }
 
 /* ==== 0x0101D974  (file offset 0x1D974)  FUN_0101d974 ================================================ */
@@ -35038,16 +35059,21 @@ LAB_01026970:
   return CONCAT44(param_2,iVar5);
 }
 
-/* ==== 0x01026D30  (file offset 0x26D30)  FUN_01026d30 ================================================ */
-void FUN_01026d30(int param_1,undefined4 param_2,int param_3)
+/* ==== 0x01026D30  (file offset 0x26D30)  swvM3GRecord_Append ========================================= */
+/* GUESS: name. Appends count bytes from bytes to the M3G record stream's record at its write position
+   (+0x18), which then moves on: error -1200 (SWVE_END_OF_DATA) when they would pass the record's Length
+   (the byte array's count, +0xc, set by swvM3GRecord_Begin), the comparison unsigned. Called twice by
+   the record reader FUN_010157e8: a part of a record and the record's last bytes. r0 is left the new
+   write position, which neither call site reads, hence void. Evidence: 0x01026d30 - 0x01026d7c (`ldr
+   r0, [r0, #0xc]` / `ldr r1, [r4, #0x18]` / `add r1, r1, r2` / `cmp r0, r1` / `bllo 0x0102f7e0`, `ldr
+   r0, [r4, #8]` / `add r0, r0, r1` / `bl 0x01039dec`, `add r0, r0, r5` / `str r0, [r4, #0x18]`). */
+void swvM3GRecord_Append(uint8 *record,const uint8 *bytes,uint32 count)
 
 {
-  if (*(uint *)(param_1 + 0xc) < (uint)(*(int *)(param_1 + 0x18) + param_3)) {
+  if (*(uint32 *)(record + 0xc) < *(uint32 *)(record + 0x18) + count)
     swv_Throw(INTEGER_MINUS_1200);
-  }
-  thunk_swv_memcpy(*(int *)(param_1 + 8) + *(int *)(param_1 + 0x18),param_2,param_3);
-  *(int *)(param_1 + 0x18) = *(int *)(param_1 + 0x18) + param_3;
-  return;
+  thunk_swv_memcpy(*(uint8 **)(record + 8) + *(uint32 *)(record + 0x18),bytes,count);
+  *(uint32 *)(record + 0x18) += count;
 }
 
 /* ==== 0x01026D84  (file offset 0x26D84)  FUN_01026d84 ================================================ */
@@ -36914,8 +36940,8 @@ int * FUN_01028f54(int *param_1,undefined4 param_2,undefined4 param_3,undefined4
 /* ==== 0x01029010  (file offset 0x29010)  swvM3GReader_Construct ====================================== */
 /* GUESS: name. Constructs an M3G reader (swvM3GReader_New calls it): its base (FUN_01028630), its vtables
    (0x01002410 at +0, 0x01002438 at +4), the record reader's state +0x70 .. +0x78 = 0, and its containers:
-   +0x7c (FUN_01029268), then four engine arrays (swvArray_Construct each, then its vtable): +0xa0
-   (0x01002598), +0xb0 (0x01001EC0), +0xc0 and +0xd0 (both 0x01001EE8); +0xe0 = 0. Returns reader.
+   +0x7c (swvM3GRecord_Construct), then four engine arrays (swvArray_Construct each, then its vtable):
+   +0xa0 (0x01002598), +0xb0 (0x01001EC0), +0xc0 and +0xd0 (both 0x01001EE8); +0xe0 = 0. Returns reader.
    Evidence: 0x01029010 - 0x010290ac (`mov r4, r0` / `bl 0x01028630`, r0 the object: Ghidra had dropped it;
    `ldr r7, [0x10290c0]` / `add r7, pc, r7` kept for both last arrays). */
 uint8 *swvM3GReader_Construct(uint8 *reader)
@@ -36929,7 +36955,7 @@ uint8 *swvM3GReader_Construct(uint8 *reader)
   *(int32 *)(reader + 0x70) = 0;
   *(int32 *)(reader + 0x74) = 0;
   *(int32 *)(reader + 0x78) = 0;
-  FUN_01029268((int *)(reader + 0x7c));
+  swvM3GRecord_Construct(reader + 0x7c);
   swvArray_Construct(reader + 0xa0);
   *(uint32 *)(reader + 0xa0) = DATA_AT_01002598_OFFSET + 0x1029064;
   swvArray_Construct(reader + 0xb0);
@@ -37050,25 +37076,32 @@ uint8 *swvCleanupFrame_Construct(uint8 *frame)
   return frame;
 }
 
-/* ==== 0x01029268  (file offset 0x29268)  FUN_01029268 ================================================ */
-void FUN_01029268(int *param_1)
+/* ==== 0x01029268  (file offset 0x29268)  swvM3GRecord_Construct ====================================== */
+/* GUESS: name. Constructs the M3G reader's record stream (its +0x7c; 0x24 bytes, swv_types.h),
+   everything inline: its vtable 0x01002554 (+0 swvM3GRecord_Destroy), at +4 an engine byte array for
+   the record's bytes (swvArray_Construct's work: the base vtable 0x01001EAC, items, count and capacity
+   0; then the byte array's vtable 0x01001FAC), and the read position (+0x14), the write position
+   (+0x18) and the pointers to the reader's object table (+0x1c) and referenced flags (+0x20) 0. The
+   record is M3G file format section 7's Data: swvM3GRecord_Begin sizes it to the record's Length,
+   swvM3GRecord_Append fills it, the readers (FUN_01019bd4 a Byte, FUN_010198c8 an ObjectIndex, ...)
+   take it in order. Its one caller is swvM3GReader_Construct. r0 is left the record, unread, hence
+   void. Evidence: 0x01029268 - 0x010292a8 (`stm r0, {r1, r2}`, `str r2` at #8, #0xc, #0x10, `str r3,
+   [r0, #4]`, `str r2` at #0x14, #0x18, #0x1c, #0x20, `bx lr`). */
+void swvM3GRecord_Construct(uint8 *record)
 
 {
-  int iVar1;
-  
-  iVar1 = DATA_AT_01001EAC_OFFSET_10 + 0x102927c;
-  *param_1 = DATA_AT_01002554_OFFSET + 0x1029274;
-  param_1[1] = iVar1;
-  param_1[2] = 0;
-  iVar1 = WORD_HEXADECIMAL_FFFD8D18;
-  param_1[3] = 0;
-  param_1[4] = 0;
-  param_1[1] = iVar1 + 0x1029294;
-  param_1[5] = 0;
-  param_1[6] = 0;
-  param_1[7] = 0;
-  param_1[8] = 0;
-  return;
+  uint32 *words = (uint32 *)record;
+
+  words[0] = DATA_AT_01002554_OFFSET + 0x1029274;
+  words[1] = DATA_AT_01001EAC_OFFSET_10 + 0x102927c;
+  words[2] = 0;
+  words[3] = 0;
+  words[4] = 0;
+  words[1] = DATA_AT_01001FAC_OFFSET_10 + 0x1029294;
+  words[5] = 0;
+  words[6] = 0;
+  words[7] = 0;
+  words[8] = 0;
 }
 
 /* ==== 0x010292B8  (file offset 0x292B8)  FUN_010292b8 ================================================ */
@@ -38412,7 +38445,7 @@ void FUN_0102b1e8(int *param_1,int param_2)
    written from its disassembly (0x0102b204 - 0x0102b310). Destructor (GUESS): its class's vtables (+0,
    and at +4 the second one, 0x28 bytes on); the object at +0xe0 deleted; each native object of the
    array at +0xa4 (count +0xa8) released (swv_NativeRelease); FUN_01029cc4 on +0xd0 and +0xc0; the
-   containers at +0xb0 and +0xa0; FUN_0102b83c on +0x7c and FUN_0102a280 on the object; then, when
+   containers at +0xb0 and +0xa0; swvM3GRecord_Destroy on +0x7c and FUN_0102a280 on the object; then, when
    param_2 is set, frees the object (helper_free's second entry, 0x0102990c; a tail jump). */
 void FUN_0102b204(int *param_1,int param_2)
 
@@ -38443,7 +38476,7 @@ void FUN_0102b204(int *param_1,int param_2)
   if (param_1[0x2a] == -1)
     helper_free((void *)param_1[0x2b]);
   param_1[0x28] = DATA_AT_0100203C_OFFSET_58 + 0x102b2bc;
-  FUN_0102b83c(param_1 + 0x1f,0);
+  swvM3GRecord_Destroy((uint8 *)(param_1 + 0x1f),0);
   FUN_0102a280(param_1,0);
   if (param_2 != 0)
     helper_free(param_1);
@@ -38705,28 +38738,31 @@ void FUN_0102b7e0(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x0102B83C  (file offset 0x2B83C)  FUN_0102b83c ================================================ */
-void FUN_0102b83c(int *param_1,int param_2)
+/* ==== 0x0102B83C  (file offset 0x2B83C)  swvM3GRecord_Destroy ======================================== */
+/* GUESS: name. The M3G record stream's destructor (slot +0 of its vtable 0x01002554), everything
+   inline: its vtable stored again; the byte array at +4 torn down as swvByteArray_Destroy does (its
+   vtable 0x01001FAC, the items +8 freed and, when the count +0xc is -1, the new buffer +0x10; then the
+   root table 0x0100203C); the root table stored at +0 too and, when deleting is set, the stream freed
+   (helper_free's second entry, 0x0102990c; a tail jump, which Ghidra had read as a jump through
+   g_pHelperFuncs). The objects +0x1c / +0x20 point to are the reader's, not freed. Called directly by
+   the M3G reader's destructor FUN_0102b204 (deleting 0). Evidence: 0x0102b83c - 0x0102b89c (`str r0,
+   [r5]`, `add r4, r5, #4` / `str r0, [r5, #4]`, `ldr r0, [r5, #8]` / `bl 0x01029908`, `ldr r0, [r4,
+   #8]` / `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]` / `str r0, [r5]`,
+   `cmp r6, #0` / `movne r0, r5` / `bne 0x0102990c`). */
+void swvM3GRecord_Destroy(uint8 *record,int32 deleting)
 
 {
-  int iVar1;
-  
-  *param_1 = DATA_AT_01002554_OFFSET_2 + 0x102b854;
-  param_1[1] = DATA_AT_01001FAC_OFFSET_4 + 0x102b864;
-  helper_free((void *)param_1[2]);
-  if (param_1[3] == -1) {
-    helper_free((void *)param_1[4]);
-  }
-  iVar1 = DATA_AT_0100203C_OFFSET_30 + 0x102b888;
-  param_1[1] = iVar1;
-  *param_1 = iVar1;
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  uint8 *bytes = record + 4;
+
+  *(uint32 *)record = DATA_AT_01002554_OFFSET_2 + 0x102b854;
+  *(uint32 *)bytes = DATA_AT_01001FAC_OFFSET_4 + 0x102b864;
+  helper_free(*(void **)(bytes + 4));
+  if (*(int32 *)(bytes + 8) == -1)
+    helper_free(*(void **)(bytes + 0xc));
+  *(uint32 *)bytes = DATA_AT_0100203C_OFFSET_30 + 0x102b888;
+  *(uint32 *)record = DATA_AT_0100203C_OFFSET_30 + 0x102b888;
+  if (deleting != 0)
+    helper_free(record);
 }
 
 /* ==== 0x0102B8AC  (file offset 0x2B8AC)  FUN_0102b8ac ================================================ */

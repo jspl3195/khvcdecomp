@@ -95,7 +95,7 @@ typedef enum SwerveError {
     SWVE_READER_STATE         = -1103,   /* GUESS: the M3G reader used out of order (swvM3GReader_End /
                                             _Begin); no spec method maps to it */
     SWVE_END_OF_DATA          = -1200,   /* GUESS: a read past the end of the loader's buffer
-                                            (FUN_01019698, FUN_01026d30); an IOException to the
+                                            (FUN_01019698, swvM3GRecord_Append); an IOException to the
                                             application */
     SWVE_BAD_LENGTH           = -1201,   /* GUESS: name; an M3G section's lengths are not consistent
                                             (swvM3GReader_Feed); an IOException to the application */
@@ -384,8 +384,9 @@ typedef struct SwvKeyframeSequence {
  * the indices and the strip lengths), FUN_0100e724's +0xe0, the Class24's +0x48, the renderer's +0x9ac.
  * The byte array (1-byte elements; no constructor of its own, always built inline), vtable 0x01001FAC: +0
  * swvByteArray_Destroy, +8 swvByteArray_Move, +0xc swvByteArray_Allocate, +0x10 swvByteArray_Free; the
- * M3G Header's AuthoringField (+0x18), and inside the objects of FUN_01029914 (+0x1c), FUN_0102a4cc
- * (+0x28), FUN_0102ab04 (+0xd0), FUN_0102ad0c (+0x96c), FUN_0102b83c (+4) and FUN_0102c254 (+0xc). */
+ * M3G Header's AuthoringField (+0x18), the M3G record stream's bytes (+4), and inside the objects of
+ * FUN_01029914 (+0x1c), FUN_0102a4cc (+0x28), FUN_0102ab04 (+0xd0), FUN_0102ad0c (+0x96c) and
+ * FUN_0102c254 (+0xc). */
 
 /* ---- Object3D, the base of every native object (no struct yet) --------------------------------
  * The fields every class shares (GUESS: the names; swvObject3D_AnimationTrackCount,
@@ -681,10 +682,13 @@ typedef struct SwvKeyframeSequence {
  *                     M3G one "\xabJSR184\xbb\r\n\x1a\n" (swvM3GIdentifier_Construct, vtable 0x01002260)
  *                     and Swerve's "\xbbSWERVE\xab\r\n\x1a\n" (swvSwerveIdentifier_Construct, 0x01002264)
  *   +0x64             the read's state: 0 new, 1 begun, 2 reading, 3 ended, 4 failed
- *   +0x70 .. +0x7c    the record reader's state, ObjectType byte, Length and record buffer (section 7)
+ *   +0x70 .. +0x78    the record reader's state, ObjectType byte and Length (section 7)
+ *   +0x7c             the record stream (0x24 bytes), below
  *   +0xa0             the object table (an engine word array: one entry for each object, the Header's
  *                     0, from index 1 on; section 10.1)
- *   +0xb0             a word list beside it (1 for the Header, 0 for the others; GUESS: a flag)
+ *   +0xb0             the referenced flags beside it (an engine word array: 1 for the Header, 0 for an
+ *                     object until an ObjectIndex names it, FUN_010198c8; JSR-184 1.1, Loader: the root
+ *                     level objects are "those objects that are not referenced by any other objects")
  *   +0xe0             the native Header object (swvM3GReader_ReadHeaderObject), below
  * The section reader (+0x10) is one of two subclasses of an abstract base (swvSection_Construct, vtable
  * 0x0100200C: +0 swvSection_Destroy, +4 / +8 the pure virtual trap), one for each CompressionScheme
@@ -698,7 +702,16 @@ typedef struct SwvKeyframeSequence {
  *   +0x10             TotalFileSize, copied to the reader's +0x1c
  *   +0x14             ApproximateContentSize
  *   +0x18             AuthoringField, an engine byte array of the String's UTF-8 bytes (0x10 bytes)
- * VersionNumber is checked (1.0, else error -1202) and not kept. */
+ * VersionNumber is checked (1.0, else error -1202) and not kept.
+ * The record stream (+0x7c; swvM3GRecord_Construct, vtable 0x01002554: +0 swvM3GRecord_Destroy) holds one
+ * record's Data (section 7) for the record readers:
+ *   +0x04             an engine byte array of the record's bytes (its count +0xc is the record's Length;
+ *                     swvM3GRecord_Begin / swvM3GRecord_Reset size it)
+ *   +0x14             the read position (FUN_01019bd4 takes a Byte; error -1200 past the Length)
+ *   +0x18             the write position (swvM3GRecord_Append; error -1200 past the Length)
+ *   +0x1c / +0x20     the reader's object table (+0xa0) and referenced flags (+0xb0), for the
+ *                     ObjectIndex reads (FUN_010198c8: 0 null, 1 the Header and indices not yet loaded
+ *                     error -1202) */
 
 /* ---- the lighting colour ---------------------------------------------------------------------------
  * Three int32, red, green, blue, in 8.8 fixed point (0x100 is 1.0; no struct yet). Made from the RGB
