@@ -79,6 +79,7 @@ Some routines are known code, recognised from their structure. Their comments na
 | swv21brew's `ll_mul` (0x0100094c) and `ll_mul_int` (0x01000028) | the ARM C library's 64-bit multiply, `_ll_mul` (`__aeabi_lmul` in later ABIs) |
 | swv21brew's `swv_rt_sdiv` (0x010001f4), `swv_rt_udiv` (0x010002c8) and `swv_rt_div0` (0x01000c44) | the ARM C library's integer division `__rt_sdiv`, `__rt_udiv` (quotient and remainder) and its divide-by-zero path (`__rt_div0`, SIGFPE) |
 | swv21brew's `swv_memcmp` (0x01000080) | `memcmp` (GUESS: the ARM C library's, from its shape) |
+| swv21brew's `swv_abs` (0x0102EDB4) | `abs` (GUESS: the ARM C library's, from its shape) |
 | swv21brew's `adler32` (0x0102cc94) | zlib's `adler32` (Mark Adler's checksum: BASE 65521, NMAX 5552) |
 | swv21brew's `crc32` (0x0102e860) and its table (0x01040a04) | zlib 1.1.x's `crc32` and `crc_table` (crc32.c, Mark Adler; the CRC-32 with the reflected polynomial 0xEDB88320) |
 | swv21brew's `swvRandom_Next` (0x010181b4), `swvRandom_Hash` (0x0101dbcc) and the entry-name hash in `swvArchive_OpenEntry` (0x01004638) | the quick linear congruential generator of *Numerical Recipes in C*, 2nd ed., ch. 7.1 (`ranqd1`: x = 1664525 x + 1013904223) |

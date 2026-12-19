@@ -1190,7 +1190,7 @@ uint32 FUN_0102ecec(void);
 uint32 swv_CheckFloat(uint32 value);   /* 0x0102ED04 GUESS: name, see swv21brew.c */
 ulonglong FUN_0102ed3c(uint param_1,uint param_2);
 undefined8 FUN_0102ed54(int param_1,int param_2,int param_3,uint param_4);
-int FUN_0102edb4(int param_1);
+int32 swv_abs(int32 value);   /* 0x0102EDB4 GUESS: name, see swv21brew.c */
 int FUN_0102edc0(uint param_1,uint param_2,undefined4 param_3,undefined4 param_4);
 int FUN_0102ee88(uint param_1);
 int FUN_0102f080(int param_1);

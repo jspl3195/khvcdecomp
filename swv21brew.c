@@ -21724,9 +21724,9 @@ void FUN_01018460(int param_1)
       iVar10 = 0;
       do {
         iVar15 = param_1 + iVar10 * 4;
-        iVar8 = FUN_0102edb4(*(undefined4 *)(iVar15 + 0xe0));
+        iVar8 = swv_abs(*(undefined4 *)(iVar15 + 0xe0));
         local_10c = iVar8 + local_10c;
-        iVar8 = FUN_0102edb4(*(undefined4 *)(iVar15 + 0x120));
+        iVar8 = swv_abs(*(undefined4 *)(iVar15 + 0x120));
         iVar10 = iVar10 + 1;
         local_110 = iVar8 + local_110;
       } while (iVar10 < 0xe);
@@ -21747,9 +21747,9 @@ void FUN_01018460(int param_1)
       local_120 = local_110;
       do {
         iVar15 = param_1 + iVar10 * 4;
-        iVar8 = FUN_0102edb4(*(undefined4 *)(iVar15 + 0xe0));
+        iVar8 = swv_abs(*(undefined4 *)(iVar15 + 0xe0));
         local_11c = iVar8 + local_11c;
-        iVar8 = FUN_0102edb4(*(undefined4 *)(iVar15 + 0x120));
+        iVar8 = swv_abs(*(undefined4 *)(iVar15 + 0x120));
         iVar10 = iVar10 + 1;
         local_120 = iVar8 + local_120;
       } while (iVar10 < 0x10);
@@ -21942,8 +21942,8 @@ LAB_01018ec8:
             }
             uVar9 = local_124 * (uVar9 - uVar17) * 2;
             uVar14 = local_128 * (uVar14 - local_150) * 2;
-            local_15c = FUN_0102edb4(uVar9);
-            local_108[9] = FUN_0102edb4(uVar14);
+            local_15c = swv_abs(uVar9);
+            local_108[9] = swv_abs(uVar14);
             if (local_108[9] < (int)local_15c) {
               local_108[9] = local_15c;
             }
@@ -26443,9 +26443,9 @@ void FUN_0101e534(int param_1,undefined4 param_2)
       iVar12 = 0;
       do {
         iVar18 = param_1 + iVar12 * 4;
-        iVar7 = FUN_0102edb4(*(undefined4 *)(iVar18 + 0xe0));
+        iVar7 = swv_abs(*(undefined4 *)(iVar18 + 0xe0));
         iStack_10c = iVar7 + iStack_10c;
-        iVar7 = FUN_0102edb4(*(undefined4 *)(iVar18 + 0x120));
+        iVar7 = swv_abs(*(undefined4 *)(iVar18 + 0x120));
         iVar12 = iVar12 + 1;
         iStack_110 = iVar7 + iStack_110;
       } while (iVar12 < 0xe);
@@ -26466,9 +26466,9 @@ void FUN_0101e534(int param_1,undefined4 param_2)
       iStack_120 = iStack_110;
       do {
         iVar18 = param_1 + iVar12 * 4;
-        iVar7 = FUN_0102edb4(*(undefined4 *)(iVar18 + 0xe0));
+        iVar7 = swv_abs(*(undefined4 *)(iVar18 + 0xe0));
         iStack_11c = iVar7 + iStack_11c;
-        iVar7 = FUN_0102edb4(*(undefined4 *)(iVar18 + 0x120));
+        iVar7 = swv_abs(*(undefined4 *)(iVar18 + 0x120));
         iVar12 = iVar12 + 1;
         iStack_120 = iVar7 + iStack_120;
       } while (iVar12 < 0x10);
@@ -26663,8 +26663,8 @@ LAB_01018ec8:
             }
             uVar16 = iStack_124 * (uVar16 - uVar19) * 2;
             uVar17 = iStack_128 * (uVar17 - uStack_150) * 2;
-            uStack_15c = FUN_0102edb4(uVar16);
-            aiStack_108[9] = FUN_0102edb4(uVar17);
+            uStack_15c = swv_abs(uVar16);
+            aiStack_108[9] = swv_abs(uVar17);
             if (aiStack_108[9] < (int)uStack_15c) {
               aiStack_108[9] = uStack_15c;
             }
@@ -42543,14 +42543,19 @@ undefined8 FUN_0102ed54(int param_1,int param_2,int param_3,uint param_4)
   return CONCAT44(WORD_HEXADECIMAL_7FFFFFFF,INTEGER_MINUS_1);
 }
 
-/* ==== 0x0102EDB4  (file offset 0x2EDB4)  FUN_0102edb4 ================================================ */
-int FUN_0102edb4(int param_1)
+/* ==== 0x0102EDB4  (file offset 0x2EDB4)  swv_abs ===================================================== */
+/* GUESS: name. The C library's abs, GUESS: the ARM C library's, from its shape (a signed compare and a
+   conditional reverse subtract). Returns value, negated when it is negative; abs(INT_MIN) returns
+   INT_MIN (the reverse subtract wraps; C leaves it undefined). Only caller FUN_01018460: the sums of
+   |+0xe0[i]| and |+0x120[i]| over 14 and 2 entries, and the larger of |dx| and |dy| of the 16.16
+   products. Plain C runtime: JSR-184 1.1 has nothing on it. Evidence: 0x0102edb4 - 0x0102edbc (`cmp r0,
+   #0` / `rsblt r0, r0, #0` / `bx lr`). */
+int32 swv_abs(int32 value)
 
 {
-  if (param_1 < 0) {
-    param_1 = -param_1;
-  }
-  return param_1;
+  if (value < 0)
+    value = -value;
+  return value;
 }
 
 /* ==== 0x0102EDC0  (file offset 0x2EDC0)  FUN_0102edc0 ================================================ */
