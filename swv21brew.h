@@ -1348,9 +1348,9 @@ int32 png_crc_finish(uint8 *png_ptr,uint32 skip);   /* 0x01035774 libpng 1.2.0, 
 void png_calculate_crc(uint8 *png_ptr,const uint8 *ptr,uint32 length);   /* 0x010353B4 no Ghidra function; libpng 1.2.0, see swv21brew.c */
 void png_crc_read(uint8 *png_ptr,uint8 *buf,uint32 length);   /* 0x01035814 libpng 1.2.0, see swv21brew.c */
 uint8 *png_create_info_struct(uint8 *png_ptr);   /* 0x0103583C libpng 1.2.0, see swv21brew.c */
-int FUN_0103586c(char *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+uint8 *png_create_read_struct(const char *user_png_ver,void *error_ptr,void (*error_fn)(uint8 *png_ptr,const char *message),void (*warn_fn)(uint8 *png_ptr,const char *message));   /* 0x0103586C libpng 1.2.0, see swv21brew.c */
 void *png_create_struct(int32 type);   /* 0x01035A40 libpng 1.2.0, see swv21brew.c */
-void FUN_01035a84(int *param_1,int *param_2,int *param_3);
+void png_destroy_read_struct(uint8 **png_ptr_ptr,uint8 **info_ptr_ptr,uint8 **end_info_ptr_ptr);   /* 0x01035A84 libpng 1.2.0, see swv21brew.c */
 void png_destroy_struct(void *struct_ptr);   /* 0x01035B08 libpng 1.2.0, see swv21brew.c */
 void png_do_chop(uint8 *row_info,uint8 *row);   /* 0x01035B14 libpng 1.2.0, see swv21brew.c */
 void png_do_read_interlace(uint8 *png_ptr);   /* 0x01035B70 libpng 1.2.0, see swv21brew.c */
@@ -1380,14 +1380,14 @@ void *png_memcpy_check(uint8 *png_ptr,void *s1,void *s2,uint32 length);   /* 0x0
 /* 0x01036B1C libpng */
 void *png_memset_check(uint8 *png_ptr,void *s1,int32 value,uint32 length);   /* 0x01036B1C libpng */
 void png_read_data(uint8 *png_ptr,uint8 *data,uint32 length);   /* 0x01036B2C libpng */
-void FUN_01036b48(int param_1,int param_2,int param_3);
-void FUN_01036c24(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+void png_read_destroy(uint8 *png_ptr,uint8 *info_ptr,uint8 *end_info_ptr);   /* 0x01036B48 libpng 1.2.0, see swv21brew.c */
+void png_read_end(uint8 *png_ptr,uint8 *info_ptr);   /* 0x01036C24 libpng 1.2.0, see swv21brew.c */
 void png_read_filter_row(uint8 *png_ptr,uint8 *row_info,uint8 *row,uint8 *prev_row,int32 filter);   /* 0x01036DB4 libpng 1.2.0, see swv21brew.c */
-void FUN_01036f6c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-void FUN_01037248(int param_1,undefined4 *param_2);
-void FUN_010372a8(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
-void FUN_010374dc(int param_1,int param_2,int param_3,uint param_4);
-void FUN_01037904(int param_1);
+void png_read_finish_row(uint8 *png_ptr);   /* 0x01036F6C libpng 1.2.0, see swv21brew.c */
+void png_read_image(uint8 *png_ptr,uint8 **image);   /* 0x01037248 libpng 1.2.0, see swv21brew.c */
+void png_read_info(uint8 *png_ptr,uint8 *info_ptr);   /* 0x010372A8 libpng 1.2.0, see swv21brew.c */
+void png_read_row(uint8 *png_ptr,uint8 *row,uint8 *dsp_row);   /* 0x010374DC libpng 1.2.0, see swv21brew.c */
+void png_read_start_row(uint8 *png_ptr);   /* 0x01037904 libpng 1.2.0, see swv21brew.c */
 void png_reset_crc(uint8 *png_ptr);   /* 0x01037A70 libpng 1.2.0, see swv21brew.c */
 void png_set_IHDR(uint8 *png_ptr,uint8 *info_ptr,uint32 width,uint32 height,int32 bit_depth,int32 color_type,int32 interlace_type,int32 compression_type,int32 filter_type);   /* 0x01037A90 libpng 1.2.0, see swv21brew.c */
 void png_set_PLTE(uint8 *png_ptr,uint8 *info_ptr,const uint8 *palette,int32 num_palette);   /* 0x01037C78 libpng 1.2.0, see swv21brew.c */
@@ -2200,11 +2200,11 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define INTEGER_3855 0x00000F0F   /* was DAT_010356fc, DAT_01035e78 (word at 0x010356FC); integer 3855 */
 #define INTEGER_16191 0x00003F3F   /* was DAT_01035700, DAT_01035e80 (word at 0x01035700); integer 16191 */
 #define STRING_CRC_ERROR_OFFSET 0x0000B6E8   /* was DAT_01035810 (word at 0x01035810); PC-relative offset: + 0x10357dc (the pc) = 0x01040EC4 */
-#define INTEGER_42468 0x0000A5E4   /* was DAT_01035a20 (word at 0x01035A20); integer 42468 */
+#define STRING_1_DOT_2_DOT_0_OFFSET_2 0x0000A5E4   /* png_libpng_ver; was DAT_01035a20 (word at 0x01035A20); PC-relative offset: + 0x10358ec (the pc) = 0x0103FED0 */
 #define STRING_INCOMPATIBLE_LIBPNG_VERSION_IN_APPLICATION_AND_OFFSET 0x0000A144   /* was DAT_01035a24 (word at 0x01035A24); PC-relative offset: + 0x1035974 (the pc) = 0x0103FAB8 */
-#define ADDRESS_OF_FUNCTION_01037eec_OFFSET 0x00002554   /* was DAT_01035a28 (word at 0x01035A28); PC-relative offset: + 0x1035998 (the pc) = 0x01037EEC */
-#define DATA_AT_01037F3C_OFFSET 0x00002598   /* png_zfree; was DAT_01035a2c (word at 0x01035A2C); PC-relative offset: + 0x10359a4 (the pc) = 0x01037F3C */
-#define INTEGER_41272 0x0000A138   /* was DAT_01035a30 (word at 0x01035A30); integer 41272 */
+#define PNG_ZALLOC_OFFSET 0x00002554   /* png_zalloc; was DAT_01035a28 (word at 0x01035A28); PC-relative offset: + 0x1035998 (the pc) = 0x01037EEC */
+#define PNG_ZFREE_OFFSET 0x00002598   /* png_zfree; was DAT_01035a2c (word at 0x01035A2C); PC-relative offset: + 0x10359a4 (the pc) = 0x01037F3C */
+#define STRING_1_DOT_1_DOT_4_OFFSET_2 0x0000A138   /* ZLIB_VERSION; was DAT_01035a30 (word at 0x01035A30); PC-relative offset: + 0x10359b8 (the pc) = 0x0103FAF0 */
 #define STRING_ZLIB_VERSION_ERROR_OFFSET 0x0000A140   /* was DAT_01035a34 (word at 0x01035A34); PC-relative offset: + 0x10359cc (the pc) = 0x0103FB0C */
 #define STRING_ZLIB_MEMORY_ERROR_OFFSET 0x0000A118   /* was DAT_01035a38 (word at 0x01035A38); PC-relative offset: + 0x10359e0 (the pc) = 0x0103FAF8 */
 #define STRING_UNKNOWN_ZLIB_ERROR_OFFSET 0x0000A12C   /* was DAT_01035a3c (word at 0x01035A3C); PC-relative offset: + 0x10359f4 (the pc) = 0x0103FB20 */
@@ -2262,7 +2262,9 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define STRING_MISSING_IHDR_BEFORE_IDAT_OFFSET 0x00008820   /* was DAT_010374d4 (word at 0x010374D4); PC-relative offset: + 0x1037450 (the pc) = 0x0103FC70 */
 #define STRING_MISSING_PLTE_BEFORE_IDAT_OFFSET 0x00008820   /* was DAT_010374d8 (word at 0x010374D8); PC-relative offset: + 0x103746c (the pc) = 0x0103FC8C */
 #define STRING_INVALID_ATTEMPT_TO_READ_ROW_DATA_OFFSET 0x000086B0   /* was DAT_010378ec (word at 0x010378EC); PC-relative offset: + 0x1037640 (the pc) = 0x0103FCF0 */
-#define INTEGER_34955 0x0000888B   /* was DAT_010378f0 (word at 0x010378F0); integer 34955 */
+#define PNG_PASS_DSP_MASK_OFFSET 0x00008A78   /* libpng 1.2.0 png_pass_dsp_mask {0xff, 0x0f, 0xff, 0x33, 0xff, 0x55, 0xff}; the word at 0x010378E8; PC-relative offset: + 0x1037510 (the pc) = 0x0103FF88 */
+#define STRING_IDAT_OFFSET_5 0x0000888B   /* was DAT_010378f0 (word at 0x010378F0); PC-relative offset: + 0x103765c (the pc) = 0x0103FEE7 */
+#define PNG_PASS_MASK_OFFSET 0x000086EC   /* libpng 1.2.0 png_pass_mask {0x80, 0x08, 0x88, 0x22, 0xaa, 0x55, 0xff}; the word at 0x01037900; PC-relative offset: + 0x1037880 (the pc) = 0x0103FF6C */
 #define STRING_NOT_ENOUGH_IMAGE_DATA_OFFSET_2 0x000086B0   /* was DAT_010378f4 (word at 0x010378F4); PC-relative offset: + 0x1037664 (the pc) = 0x0103FD14 */
 #define STRING_EXTRA_COMPRESSED_DATA_OFFSET_2 0x000085D4   /* was DAT_010378f8 (word at 0x010378F8); PC-relative offset: + 0x1037758 (the pc) = 0x0103FD2C */
 #define STRING_DECOMPRESSION_ERROR_OFFSET_2 0x000085B0   /* was DAT_010378fc (word at 0x010378FC); PC-relative offset: + 0x1037794 (the pc) = 0x0103FD44 */

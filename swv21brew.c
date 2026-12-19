@@ -49322,76 +49322,91 @@ uint8 *png_create_info_struct(uint8 *png_ptr)
   return info_ptr;
 }
 
-/* ==== 0x0103586C  (file offset 0x3586C)  FUN_0103586c ================================================ */
-int FUN_0103586c(char *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x0103586C  (file offset 0x3586C)  png_create_read_struct ====================================== */
+/* libpng 1.2.0's png_create_read_struct(user_png_ver, error_ptr, error_fn, warn_fn) (pngread.c, without
+   PNG_USER_MEM_SUPPORTED, built with PNG_NO_STDIO): a png_struct from
+   png_create_struct(PNG_STRUCT_PNG); its jmpbuf armed with swv_setjmp (a longjmp back frees zbuf and
+   the structure and returns NULL); png_set_error_fn; PNG_FLAG_LIBRARY_MISMATCH (0x20000) in flags
+   (+0xa0) when user_png_ver differs from png_libpng_ver "1.2.0" (0x0103FED0), png_error("Incompatible
+   libpng version in application and library") when the major version differs; an 0x2000-byte zbuf
+   (+0xe0, zbuf_size +0xe4, png_malloc), zstream (+0xa8) zalloc / zfree / opaque png_zalloc, png_zfree
+   and png_ptr, inflateInit_(.., "1.1.4" (0x0103FAF0), 0x38) with png_error "zlib version error" / "zlib
+   memory error" / "Unknown zlib error" (one shared call), next_out / avail_out the zbuf, and
+   png_set_read_fn(png_ptr, NULL, NULL). Ghidra had dropped png_malloc's size (r1 still 0x2000). Called
+   by the engine's PNG loader FUN_0103a77c. Evidence: 0x0103586c - 0x01035a1c (`mov r0, #1` / `bl
+   png_create_struct`, `bl swv_setjmp`, `bl png_free` / `bl png_destroy_struct`, `bl png_set_error_fn`,
+   the version loop with `orrne r1, r1, #0x20000`, `cmp r0, #0x31` / `#0x30` / `#0x39`, `mov r1,
+   #0x2000` / `str r1, [r4, #0xe4]` / `bl png_malloc`, `str [r4, #0xc8]` / `#0xcc` / `#0xd0`, `mov r2,
+   #0x38` / `bl inflateInit_`, `cmn r0, #6` / `#4` / `#2`, `bl png_set_read_fn`). */
+uint8 *png_create_read_struct(const char *user_png_ver,void *error_ptr,
+                              void (*error_fn)(uint8 *png_ptr,const char *message),
+                              void (*warn_fn)(uint8 *png_ptr,const char *message))
 
 {
-  char *pcVar1;
-  char cVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  undefined4 uVar6;
-  char *pcVar7;
-  
-  iVar3 = png_create_struct(1);
-  if (iVar3 == 0) {
-    return 0;
+  uint8 *png_ptr;
+  const char *png_libpng_ver = (const char *)(STRING_1_DOT_2_DOT_0_OFFSET_2 + 0x10358ec);
+  int32 i;
+  int32 ret;
+  const char *message;
+
+  if ((png_ptr = (uint8 *)png_create_struct(1)) == NULL)   /* PNG_STRUCT_PNG */
+    return NULL;
+
+  if (swv_setjmp((uint32 *)png_ptr)) {   /* png_ptr->jmpbuf */
+    png_free(png_ptr,*(void **)(png_ptr + 0xe0));   /* zbuf */
+    *(uint8 **)(png_ptr + 0xe0) = NULL;
+    png_destroy_struct(png_ptr);
+    return NULL;
   }
-  iVar4 = swv_setjmp(iVar3);
-  if (iVar4 != 0) {
-    png_free((uint8 *)iVar3,(void *)(*(undefined4 *)(iVar3 + 0xe0)));
-    *(undefined4 *)(iVar3 + 0xe0) = 0;
-    png_destroy_struct((void *)iVar3);
-    return 0;
-  }
-  png_set_error_fn((uint8 *)iVar3,(void *)param_2,(void (*)(uint8 *,const char *))param_3,
-                   (void (*)(uint8 *,const char *))param_4);
-  iVar4 = INTEGER_42468;
-  iVar5 = 0;
-  pcVar7 = (char *)(INTEGER_42468 + 0x10358ec);
+
+  png_set_error_fn(png_ptr,error_ptr,error_fn,warn_fn);
+
+  i = 0;
   do {
-    if (param_1[iVar5] != pcVar7[iVar5]) {
-      *(uint *)(iVar3 + 0xa0) = *(uint *)(iVar3 + 0xa0) | 0x20000;
-    }
-    pcVar1 = pcVar7 + iVar5;
-    iVar5 = iVar5 + 1;
-  } while (*pcVar1 != '\0');
-  if ((*(uint *)(iVar3 + 0xa0) & 0x20000) == 0) goto LAB_01035978;
-  if ((param_1 == (char *)0x0) || (cVar2 = *param_1, cVar2 != *pcVar7)) {
-LAB_01035968:
-    png_error((uint8 *)iVar3,
-        (const char *)(STRING_INCOMPATIBLE_LIBPNG_VERSION_IN_APPLICATION_AND_OFFSET + 0x1035974));
+    if (user_png_ver[i] != png_libpng_ver[i])
+      *(uint32 *)(png_ptr + 0xa0) |= 0x20000;   /* flags |= PNG_FLAG_LIBRARY_MISMATCH */
+  } while (png_libpng_ver[i++]);
+
+  if ((*(uint32 *)(png_ptr + 0xa0) & 0x20000) != 0) {
+    /* Libpng 0.90 and later are binary incompatible with libpng 0.89, so we must recompile any
+       applications that use any older library version. For versions after libpng 1.0, we will be
+       compatible, so we need only check the first digit. */
+    if (user_png_ver == NULL || user_png_ver[0] != png_libpng_ver[0] ||
+        (user_png_ver[0] == '1' && user_png_ver[2] != png_libpng_ver[2]) ||
+        (user_png_ver[0] == '0' && user_png_ver[2] < '9'))
+      png_error(png_ptr,
+                (const char *)(STRING_INCOMPATIBLE_LIBPNG_VERSION_IN_APPLICATION_AND_OFFSET + 0x1035974));
   }
-  else if (cVar2 == '1') {
-    if (param_1[2] != *(char *)(iVar4 + 0x10358ee)) goto LAB_01035968;
-  }
-  else if ((cVar2 == '0') && ((byte)param_1[2] < 0x39)) goto LAB_01035968;
-LAB_01035978:
-  *(undefined4 *)(iVar3 + 0xe4) = 0x2000;
-  uVar6 = png_malloc((uint8 *)iVar3);
-  *(undefined4 *)(iVar3 + 0xe0) = uVar6;
-  *(int *)(iVar3 + 200) = ADDRESS_OF_FUNCTION_01037eec_OFFSET + 0x1035998;
-  *(int *)(iVar3 + 0xcc) = DATA_AT_01037F3C_OFFSET + 0x10359a4;
-  iVar4 = INTEGER_41272;
-  *(int *)(iVar3 + 0xd0) = iVar3;
-  iVar4 = inflateInit_((z_stream *)(iVar3 + 0xa8),(const char *)(iVar4 + 0x10359b8),0x38);
-  if (iVar4 == -6) {
-    iVar4 = STRING_ZLIB_VERSION_ERROR_OFFSET + 0x10359cc;
-  }
-  else if (iVar4 == -4 || iVar4 == -2) {
-    iVar4 = STRING_ZLIB_MEMORY_ERROR_OFFSET + 0x10359e0;
-  }
-  else {
-    if (iVar4 == 0) goto LAB_010359f8;
-    iVar4 = STRING_UNKNOWN_ZLIB_ERROR_OFFSET + 0x10359f4;
-  }
-  png_error((uint8 *)iVar3,(const char *)iVar4);
-LAB_010359f8:
-  *(undefined4 *)(iVar3 + 0xb4) = *(undefined4 *)(iVar3 + 0xe0);
-  *(undefined4 *)(iVar3 + 0xb8) = *(undefined4 *)(iVar3 + 0xe4);
-  png_set_read_fn((uint8 *)iVar3,NULL,NULL);
-  return iVar3;
+
+  /* initialize zbuf - compression buffer */
+  *(uint32 *)(png_ptr + 0xe4) = 0x2000;   /* zbuf_size = PNG_ZBUF_SIZE */
+  *(uint8 **)(png_ptr + 0xe0) = (uint8 *)png_malloc(png_ptr,*(uint32 *)(png_ptr + 0xe4));
+  /* zstream (+0xa8): zalloc +0xc8, zfree +0xcc, opaque +0xd0 */
+  *(uint32 *)(png_ptr + 0xc8) = PNG_ZALLOC_OFFSET + 0x1035998;   /* png_zalloc */
+  *(uint32 *)(png_ptr + 0xcc) = PNG_ZFREE_OFFSET + 0x10359a4;   /* png_zfree */
+  *(uint8 **)(png_ptr + 0xd0) = png_ptr;
+
+  /* inflateInit(&png_ptr->zstream): ZLIB_VERSION "1.1.4", sizeof(z_stream) */
+  ret = inflateInit_((z_stream *)(png_ptr + 0xa8),
+                     (const char *)(STRING_1_DOT_1_DOT_4_OFFSET_2 + 0x10359b8),
+                     0x38);
+  message = NULL;
+  if (ret == -6)   /* Z_VERSION_ERROR */
+    message = (const char *)(STRING_ZLIB_VERSION_ERROR_OFFSET + 0x10359cc);
+  else if (ret == -4 || ret == -2)   /* Z_MEM_ERROR, Z_STREAM_ERROR */
+    message = (const char *)(STRING_ZLIB_MEMORY_ERROR_OFFSET + 0x10359e0);
+  else if (ret != 0)   /* Z_OK */
+    message = (const char *)(STRING_UNKNOWN_ZLIB_ERROR_OFFSET + 0x10359f4);
+  /* the binary shares one png_error call */
+  if (message != NULL)
+    png_error(png_ptr,message);
+
+  /* zstream.next_out +0xb4, avail_out +0xb8 */
+  *(uint8 **)(png_ptr + 0xb4) = *(uint8 **)(png_ptr + 0xe0);
+  *(uint32 *)(png_ptr + 0xb8) = *(uint32 *)(png_ptr + 0xe4);
+
+  png_set_read_fn(png_ptr,NULL,NULL);
+  return png_ptr;
 }
 
 /* ==== 0x01035A40  (file offset 0x35A40)  png_create_struct =========================================== */
@@ -49419,41 +49434,41 @@ void *png_create_struct(int32 type)
   return struct_ptr;
 }
 
-/* ==== 0x01035A84  (file offset 0x35A84)  FUN_01035a84 ================================================ */
-void FUN_01035a84(int *param_1,int *param_2,int *param_3)
+/* ==== 0x01035A84  (file offset 0x35A84)  png_destroy_read_struct ===================================== */
+/* libpng 1.2.0's png_destroy_read_struct(png_ptr_ptr, info_ptr_ptr, end_info_ptr_ptr) (pngread.c,
+   without PNG_USER_MEM_SUPPORTED or text support): png_read_destroy on the three structures (each NULL
+   when its pointer is), then png_destroy_struct on the info, end info and png structures that exist,
+   clearing the caller's pointers. Called by the engine's PNG loader FUN_0103a77c. Evidence: 0x01035a84
+   - 0x01035b04 (`movs r7, r0` / `ldrne r4, [r7]`, `ldrne r5, [r8]`, `ldrne r6, [sb]`, `bl
+   png_read_destroy`, the three `bl png_destroy_struct` / `str sl, [..]`). */
+void png_destroy_read_struct(uint8 **png_ptr_ptr,uint8 **info_ptr_ptr,uint8 **end_info_ptr_ptr)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  
-  iVar1 = 0;
-  iVar2 = 0;
-  if (param_1 != (int *)0x0) {
-    iVar1 = *param_1;
+  uint8 *png_ptr = NULL;
+  uint8 *info_ptr = NULL;
+  uint8 *end_info_ptr = NULL;
+
+  if (png_ptr_ptr != NULL)
+    png_ptr = *png_ptr_ptr;
+  if (info_ptr_ptr != NULL)
+    info_ptr = *info_ptr_ptr;
+  if (end_info_ptr_ptr != NULL)
+    end_info_ptr = *end_info_ptr_ptr;
+
+  png_read_destroy(png_ptr,info_ptr,end_info_ptr);
+
+  if (info_ptr != NULL) {
+    png_destroy_struct(info_ptr);
+    *info_ptr_ptr = NULL;
   }
-  if (param_2 != (int *)0x0) {
-    iVar2 = *param_2;
+  if (end_info_ptr != NULL) {
+    png_destroy_struct(end_info_ptr);
+    *end_info_ptr_ptr = NULL;
   }
-  iVar3 = 0;
-  if (param_3 != (int *)0x0) {
-    iVar3 = *param_3;
+  if (png_ptr != NULL) {
+    png_destroy_struct(png_ptr);
+    *png_ptr_ptr = NULL;
   }
-  FUN_01036b48(iVar1,iVar2,iVar3);
-  if (iVar2 != 0) {
-    png_destroy_struct((void *)iVar2);
-    *param_2 = 0;
-  }
-  if (iVar3 != 0) {
-    png_destroy_struct((void *)iVar3);
-    *param_3 = 0;
-  }
-  if (iVar1 == 0) {
-    return;
-  }
-  png_destroy_struct((void *)iVar1);
-  *param_1 = 0;
-  return;
 }
 
 /* ==== 0x01035B08  (file offset 0x35B08)  png_destroy_struct ========================================== */
@@ -50396,115 +50411,102 @@ void png_read_data(uint8 *png_ptr,uint8 *data,uint32 length)
     (*read_data_fn)(png_ptr,data,length);
 }
 
-/* ==== 0x01036B48  (file offset 0x36B48)  FUN_01036b48 ================================================ */
-void FUN_01036b48(int param_1,int param_2,int param_3)
+/* ==== 0x01036B48  (file offset 0x36B48)  png_read_destroy ============================================ */
+/* libpng 1.2.0's png_read_destroy(png_ptr, info_ptr, end_info_ptr) (pngread.c, PNG_FREE_ME_SUPPORTED,
+   without dither, gamma, background, hIST or progressive reading): png_info_destroy on the info
+   structures given; frees zbuf (+0xe0), big_row_buf (+0x180) and prev_row (+0x11c), the palette
+   (+0x148, png_zfree) and trans (+0x164) when free_me (+0x17c) has PNG_FREE_PLTE (0x1000) /
+   PNG_FREE_TRNS (0x2000), clearing those bits; inflateEnd on the zstream (+0xa8); then clears the
+   0x184-byte png_struct, keeping the jmpbuf (0x80 bytes, through a stack copy), error_fn, warning_fn
+   and error_ptr (+0x80 - +0x88). Called by png_destroy_read_struct. Evidence: 0x01036b48 - 0x01036c20
+   (`sub sp, sp, #0x84`, the two `blne png_info_destroy`, three `bl png_free`, `tst r0, #0x1000` / `blne
+   png_zfree`, `bic #0x1000`, `tst #0x2000` / `blne png_free`, `add r0, r4, #0xa8` / `bl inflateEnd`,
+   `mov r2, #0x80` / `bl thunk_swv_memcpy`, `ldm r7, {r5, r6, r7}`, `mov r2, #0x184` / `bl
+   thunk_swv_memset`, `stm r3, {r5, r6, r7}`). */
+void png_read_destroy(uint8 *png_ptr,uint8 *info_ptr,uint8 *end_info_ptr)
 
 {
-  uint uVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined1 auStack_94 [128];
-  
-  if (param_2 != 0) {
-    /* Ghidra had dropped info_ptr (r1 still param_2) */
-    png_info_destroy((uint8 *)param_1,(uint8 *)param_2);
-  }
-  if (param_3 != 0) {
-    png_info_destroy((uint8 *)param_1,(uint8 *)param_3);
-  }
-  png_free((uint8 *)param_1,(void *)(*(undefined4 *)(param_1 + 0xe0)));
-  png_free((uint8 *)param_1,(void *)(*(undefined4 *)(param_1 + 0x180)));
-  png_free((uint8 *)param_1,(void *)(*(undefined4 *)(param_1 + 0x11c)));
-  if ((*(uint *)(param_1 + 0x17c) & 0x1000) != 0) {
-    png_zfree((void *)param_1,(void *)(*(undefined4 *)(param_1 + 0x148)));
-  }
-  uVar1 = *(uint *)(param_1 + 0x17c);
-  *(uint *)(param_1 + 0x17c) = uVar1 & 0xffffefff;
-  if ((uVar1 & 0x2000) != 0) {
-    png_free((uint8 *)param_1,(void *)(*(undefined4 *)(param_1 + 0x164)));
-  }
-  *(uint *)(param_1 + 0x17c) = *(uint *)(param_1 + 0x17c) & 0xffffdfff;
-  inflateEnd((z_stream *)(param_1 + 0xa8));
-  thunk_swv_memcpy(auStack_94,param_1,0x80);
-  uVar2 = *(undefined4 *)(param_1 + 0x80);
-  uVar3 = *(undefined4 *)(param_1 + 0x84);
-  uVar4 = *(undefined4 *)(param_1 + 0x88);
-  thunk_swv_memset(param_1,0,0x184);
-  *(undefined4 *)(param_1 + 0x80) = uVar2;
-  *(undefined4 *)(param_1 + 0x84) = uVar3;
-  *(undefined4 *)(param_1 + 0x88) = uVar4;
-  thunk_swv_memcpy(param_1,auStack_94,0x80);
-  return;
+  uint8 tmp_jmp[0x80];   /* jmp_buf */
+  void (*error_fn)(uint8 *png_ptr,const char *message);
+  void (*warning_fn)(uint8 *png_ptr,const char *message);
+  void *error_ptr;
+
+  if (info_ptr != NULL)
+    png_info_destroy(png_ptr,info_ptr);
+  if (end_info_ptr != NULL)
+    png_info_destroy(png_ptr,end_info_ptr);
+
+  png_free(png_ptr,*(void **)(png_ptr + 0xe0));   /* zbuf */
+  png_free(png_ptr,*(void **)(png_ptr + 0x180));   /* big_row_buf */
+  png_free(png_ptr,*(void **)(png_ptr + 0x11c));   /* prev_row */
+
+  /* free_me +0x17c */
+  if ((*(uint32 *)(png_ptr + 0x17c) & 0x1000) != 0)   /* PNG_FREE_PLTE */
+    png_zfree(png_ptr,*(void **)(png_ptr + 0x148));   /* palette */
+  *(uint32 *)(png_ptr + 0x17c) &= ~0x1000;
+  if ((*(uint32 *)(png_ptr + 0x17c) & 0x2000) != 0)   /* PNG_FREE_TRNS */
+    png_free(png_ptr,*(void **)(png_ptr + 0x164));   /* trans */
+  *(uint32 *)(png_ptr + 0x17c) &= ~0x2000;
+
+  inflateEnd((z_stream *)(png_ptr + 0xa8));
+
+  /* Save the important info out of the png_struct, in case it is being used again. */
+  thunk_swv_memcpy(tmp_jmp,png_ptr,0x80);   /* png_ptr->jmpbuf */
+  error_fn = *(void (**)(uint8 *,const char *))(png_ptr + 0x80);
+  warning_fn = *(void (**)(uint8 *,const char *))(png_ptr + 0x84);
+  error_ptr = *(void **)(png_ptr + 0x88);
+
+  thunk_swv_memset(png_ptr,0,0x184);   /* sizeof(png_struct) */
+
+  *(void (**)(uint8 *,const char *))(png_ptr + 0x80) = error_fn;
+  *(void (**)(uint8 *,const char *))(png_ptr + 0x84) = warning_fn;
+  *(void **)(png_ptr + 0x88) = error_ptr;
+  thunk_swv_memcpy(png_ptr,tmp_jmp,0x80);
 }
 
-/* ==== 0x01036C24  (file offset 0x36C24)  FUN_01036c24 ================================================ */
-void FUN_01036c24(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01036C24  (file offset 0x36C24)  png_read_end ================================================ */
+/* libpng 1.2.0's png_read_end(png_ptr, info_ptr) (pngread.c, with only the tRNS ancillary chunk built
+   in): finishes the last IDAT's CRC (png_crc_finish(0)), then reads chunks (a 4-byte length through
+   png_read_data, png_reset_crc, the name into chunk_name +0x150 with png_crc_read) and passes them to
+   png_handle_IHDR / IEND / PLTE / tRNS / unknown, an IDAT being png_error("Too many IDAT's found")
+   unless empty and before PNG_AFTER_IDAT (8) and else skipped with png_crc_finish, until mode (+0x9c)
+   has PNG_HAVE_IEND (0x10). Ghidra's two extra arguments were the chunk_length buffer on the stack.
+   Called by the engine's PNG loader FUN_0103a77c. Evidence: 0x01036c24 - 0x01036d9c (`mov r1, #0` / `bl
+   png_crc_finish`, `mov r2, #4` / `bl png_read_data`, `bl png_get_uint_32`, `bl png_reset_crc`, `bl
+   png_crc_read`, the `bl swv_memcmp` chain, `bl png_error`, `tst r0, #0x10`). */
+void png_read_end(uint8 *png_ptr,uint8 *info_ptr)
 
 {
-  int iVar1;
-  int iVar2;
-  uint uVar3;
-  int iVar4;
-  int iVar5;
-  int iVar6;
-  int iVar7;
-  int iVar8;
-  undefined4 uStack_28;
-  
-  uStack_28 = param_4;
-  png_crc_finish((uint8 *)param_1,0);
-  iVar5 = STRING_IDAT_OFFSET_2 + 0x1036c44;
-  iVar8 = STRING_TOO_MANY_IDAT_S_FOUND_OFFSET + 0x1036c4c;
-  iVar6 = STRING_PLTE_OFFSET + 0x1036c54;
-  iVar7 = STRING_TRNS_OFFSET + 0x1036c5c;
-  iVar4 = param_1 + 0x150;
+  uint8 chunk_length[4];
+  uint32 length;
+  uint8 *chunk_name = png_ptr + 0x150;
+
+  png_crc_finish(png_ptr,0);   /* Finish off CRC from last IDAT chunk */
+
   do {
-    png_read_data((uint8 *)param_1,(uint8 *)&uStack_28,4);
-    iVar1 = png_get_uint_32((const uint8 *)&uStack_28);
-    png_reset_crc((uint8 *)param_1);
-    png_crc_read((uint8 *)param_1,(uint8 *)iVar4,4);
-    iVar2 = swv_memcmp(iVar4,STRING_IHDR_OFFSET + 0x1036ca0,4);
-    if (iVar2 == 0) {
-      png_handle_IHDR((uint8 *)param_1,(uint8 *)param_2,iVar1);
+    png_read_data(png_ptr,chunk_length,4);
+    length = png_get_uint_32(chunk_length);
+    png_reset_crc(png_ptr);
+    png_crc_read(png_ptr,chunk_name,4);
+
+    if (swv_memcmp(chunk_name,(const uint8 *)(STRING_IHDR_OFFSET + 0x1036ca0),4) == 0)
+      png_handle_IHDR(png_ptr,info_ptr,length);
+    else if (swv_memcmp(chunk_name,(const uint8 *)(STRING_IEND_OFFSET + 0x1036cd0),4) == 0)
+      png_handle_IEND(png_ptr,info_ptr,length);
+    else if (swv_memcmp(chunk_name,(const uint8 *)(STRING_IDAT_OFFSET_2 + 0x1036c44),4) == 0) {
+      /* Zero length IDATs are legal after the last IDAT has been read, but not after other chunks have
+         been read. */
+      if (length > 0 || (*(uint32 *)(png_ptr + 0x9c) & 8) != 0)   /* mode & PNG_AFTER_IDAT */
+        png_error(png_ptr,(const char *)(STRING_TOO_MANY_IDAT_S_FOUND_OFFSET + 0x1036c4c));
+      png_crc_finish(png_ptr,length);
     }
-    else {
-      iVar2 = swv_memcmp(iVar4,STRING_IEND_OFFSET + 0x1036cd0,4);
-      if (iVar2 == 0) {
-        png_handle_IEND((uint8 *)param_1,(uint8 *)param_2,iVar1);
-      }
-      else {
-        iVar2 = swv_memcmp(iVar4,iVar5,4);
-        if (iVar2 == 0) {
-          uVar3 = 0;
-          if (iVar1 == 0) {
-            uVar3 = *(uint *)(param_1 + 0x9c);
-          }
-          if (iVar1 != 0 || (uVar3 & 8) != 0) {
-            png_error((uint8 *)param_1,(const char *)iVar8);
-          }
-          png_crc_finish((uint8 *)param_1,iVar1);
-        }
-        else {
-          iVar2 = swv_memcmp(iVar4,iVar6,4);
-          if (iVar2 == 0) {
-            png_handle_PLTE((uint8 *)param_1,(uint8 *)param_2,iVar1);
-          }
-          else {
-            iVar2 = swv_memcmp(iVar4,iVar7,4);
-            if (iVar2 == 0) {
-              /* Ghidra had dropped all three arguments (r0 - r2 still png_ptr, info_ptr, length) */
-              png_handle_tRNS((uint8 *)param_1,(uint8 *)param_2,iVar1);
-            }
-            else {
-              png_handle_unknown((uint8 *)param_1,(uint8 *)param_2,iVar1);
-            }
-          }
-        }
-      }
-    }
-  } while ((*(uint *)(param_1 + 0x9c) & 0x10) == 0);
-  return;
+    else if (swv_memcmp(chunk_name,(const uint8 *)(STRING_PLTE_OFFSET + 0x1036c54),4) == 0)
+      png_handle_PLTE(png_ptr,info_ptr,length);
+    else if (swv_memcmp(chunk_name,(const uint8 *)(STRING_TRNS_OFFSET + 0x1036c5c),4) == 0)
+      png_handle_tRNS(png_ptr,info_ptr,length);
+    else
+      png_handle_unknown(png_ptr,info_ptr,length);
+  } while ((*(uint32 *)(png_ptr + 0x9c) & 0x10) == 0);   /* PNG_HAVE_IEND */
 }
 
 /* ==== 0x01036DB4  (file offset 0x36DB4)  png_read_filter_row ========================================= */
@@ -50602,468 +50604,434 @@ void png_read_filter_row(uint8 *png_ptr,uint8 *row_info,uint8 *row,uint8 *prev_r
   }
 }
 
-/* ==== 0x01036F6C  (file offset 0x36F6C)  FUN_01036f6c ================================================ */
-void FUN_01036f6c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01036F6C  (file offset 0x36F6C)  png_read_finish_row ========================================= */
+/* libpng 1.2.0's png_read_finish_row(png_ptr) (pngrutil.c): counts the row (row_number +0x118); after
+   the last one (num_rows +0x104) of an interlaced image (+0x157) clears prev_row (+0x11c,
+   png_memset_check) and moves on to the next pass (+0x158) with rows in it, setting iwidth (+0x114) and
+   irowbytes (+0x110) and, without PNG_INTERLACE (2) in transformations, num_rows, from the Adam7 tables
+   png_pass_start / _inc / _ystart / _yinc (the divisions are the runtime's swv_rt_udiv); after the last
+   pass, unless PNG_FLAG_ZLIB_FINISHED (0x20) is in flags, inflates (feeding IDAT chunks as png_read_row
+   does) into a 1-byte dummy until Z_STREAM_END, png_error "Not enough image data", "Decompression
+   Error" (or the zstream's msg +0xc0) or "Extra compressed data", then sets PNG_AFTER_IDAT and the
+   flag; png_error("Extra compression data") for any data left; inflateReset. Ghidra's three extra
+   arguments were the chunk_length and dummy buffers on the stack. Called by png_read_row. Evidence:
+   0x01036f6c - 0x01037220 (`ldr [r0, #0x118]` / `add #1`, `bl png_memset_check`, `strb r5, [r4,
+   #0x158]` / `cmp r5, #7`, the two `bl swv_rt_udiv`, `tst r0, #2`, `add r0, sp, #8` / `str r0, [r4,
+   #0xb4]`, `bl inflate`, `bl inflateReset`). */
+void png_read_finish_row(uint8 *png_ptr)
 
 {
-  byte bVar1;
-  uint uVar2;
-  int iVar3;
-  int iVar4;
-  undefined4 uVar5;
-  int iVar6;
-  int iVar7;
-  int iVar8;
-  int iVar9;
-  bool bVar10;
-  undefined4 uStack_2c;
-  undefined4 uStack_28;
-  
-  uVar2 = *(int *)(param_1 + 0x118) + 1;
-  *(uint *)(param_1 + 0x118) = uVar2;
-  if (uVar2 < *(uint *)(param_1 + 0x104)) {
+  const int32 *png_pass_start = (const int32 *)(PNG_PASS_START_OFFSET + 0x1036fc8);
+  const int32 *png_pass_inc = (const int32 *)(PNG_PASS_INC_OFFSET_2 + 0x1036fd0);
+  const int32 *png_pass_ystart = (const int32 *)(PNG_PASS_YSTART_OFFSET + 0x1036fd8);
+  const int32 *png_pass_yinc = (const int32 *)(PNG_PASS_YINC_OFFSET + 0x1036fe0);
+  uint8 chunk_length[4];
+  uint8 extra;
+  int32 ret;
+
+  (*(uint32 *)(png_ptr + 0x118))++;   /* row_number */
+  if (*(uint32 *)(png_ptr + 0x118) < *(uint32 *)(png_ptr + 0x104))   /* num_rows */
     return;
+
+  if (png_ptr[0x157] != 0) {   /* interlaced */
+    *(uint32 *)(png_ptr + 0x118) = 0;
+    png_memset_check(png_ptr,*(void **)(png_ptr + 0x11c),0,*(uint32 *)(png_ptr + 0x10c) + 1);
+    do {
+      png_ptr[0x158]++;   /* pass */
+      if (png_ptr[0x158] >= 7)
+        break;
+      /* iwidth, irowbytes */
+      *(uint32 *)(png_ptr + 0x114) =
+        swv_rt_udiv(png_pass_inc[png_ptr[0x158]],
+                    *(uint32 *)(png_ptr + 0xfc) + png_pass_inc[png_ptr[0x158]] - 1 -
+                    png_pass_start[png_ptr[0x158]]).low;
+      *(uint32 *)(png_ptr + 0x110) = ((*(uint32 *)(png_ptr + 0x114) * png_ptr[0x15d] + 7) >> 3) + 1;
+      if ((*(uint32 *)(png_ptr + 0xa4) & 2) == 0) {   /* !PNG_INTERLACE */
+        *(uint32 *)(png_ptr + 0x104) =
+          swv_rt_udiv(png_pass_yinc[png_ptr[0x158]],
+                      *(uint32 *)(png_ptr + 0x100) + png_pass_yinc[png_ptr[0x158]] - 1 -
+                      png_pass_ystart[png_ptr[0x158]]).low;
+        if (*(uint32 *)(png_ptr + 0x104) == 0)
+          continue;
+      }
+      else
+        break;
+    } while (*(uint32 *)(png_ptr + 0x114) == 0);
+
+    if (png_ptr[0x158] < 7)
+      return;
   }
-  uStack_2c = param_3;
-  uStack_28 = param_4;
-  if (*(char *)(param_1 + 0x157) != '\0') {
-    *(undefined4 *)(param_1 + 0x118) = 0;
-    png_memset_check((uint8 *)param_1,(void *)*(undefined4 *)(param_1 + 0x11c),0,
-        *(int *)(param_1 + 0x10c) + 1,param_2);
-    iVar6 = PNG_PASS_START_OFFSET + 0x1036fc8;
-    iVar7 = PNG_PASS_INC_OFFSET_2 + 0x1036fd0;
-    iVar8 = PNG_PASS_YSTART_OFFSET + 0x1036fd8;
-    iVar9 = PNG_PASS_YINC_OFFSET + 0x1036fe0;
-    while( true ) {
-      bVar1 = *(char *)(param_1 + 0x158) + 1;
-      uVar2 = (uint)bVar1;
-      *(byte *)(param_1 + 0x158) = bVar1;
-      if (6 < uVar2) break;
-      iVar3 = *(int *)(iVar7 + uVar2 * 4);
-      iVar3 = swv_rt_udiv(iVar3,(*(int *)(param_1 + 0xfc) + iVar3 + -1) -
-                                *(int *)(iVar6 + uVar2 * 4)).low;
-      *(int *)(param_1 + 0x114) = iVar3;
-      *(uint *)(param_1 + 0x110) = ((uint)*(byte *)(param_1 + 0x15d) * iVar3 + 7 >> 3) + 1;
-      if ((*(uint *)(param_1 + 0xa4) & 2) != 0) {
-        return;
+
+  if ((*(uint32 *)(png_ptr + 0xa0) & 0x20) == 0) {   /* PNG_FLAG_ZLIB_FINISHED */
+    *(uint8 **)(png_ptr + 0xb4) = &extra;   /* zstream.next_out */
+    *(uint32 *)(png_ptr + 0xb8) = 1;   /* zstream.avail_out */
+    for (;;) {
+      if (*(uint32 *)(png_ptr + 0xac) == 0) {
+      while (*(uint32 *)(png_ptr + 0x140) == 0) {   /* idat_size */
+        png_crc_finish(png_ptr,0);
+        png_read_data(png_ptr,chunk_length,4);
+        *(uint32 *)(png_ptr + 0x140) = png_get_uint_32(chunk_length);
+        png_reset_crc(png_ptr);
+        png_crc_read(png_ptr,png_ptr + 0x150,4);   /* chunk_name */
+        if (swv_memcmp(png_ptr + 0x150,(const uint8 *)(STRING_IDAT_OFFSET_3 + 0x103708c),4))
+          png_error(png_ptr,(const char *)(STRING_NOT_ENOUGH_IMAGE_DATA_OFFSET + 0x1037094));
       }
-      iVar4 = *(int *)(iVar9 + uVar2 * 4);
-      uVar5 = swv_rt_udiv(iVar4,(*(int *)(param_1 + 0x100) + iVar4 + -1) -
-                                *(int *)(iVar8 + uVar2 * 4)).low;
-      *(undefined4 *)(param_1 + 0x104) = uVar5;
-      if (iVar3 != 0) {
-        return;
+      /* zstream: next_in +0xa8, avail_in +0xac; zbuf +0xe0, zbuf_size +0xe4 */
+      *(uint32 *)(png_ptr + 0xac) = *(uint32 *)(png_ptr + 0xe4);
+      *(uint8 **)(png_ptr + 0xa8) = *(uint8 **)(png_ptr + 0xe0);
+      if (*(uint32 *)(png_ptr + 0xe4) > *(uint32 *)(png_ptr + 0x140))
+        *(uint32 *)(png_ptr + 0xac) = *(uint32 *)(png_ptr + 0x140);
+      png_crc_read(png_ptr,*(uint8 **)(png_ptr + 0xe0),*(uint32 *)(png_ptr + 0xac));
+      *(uint32 *)(png_ptr + 0x140) -= *(uint32 *)(png_ptr + 0xac);
       }
+      ret = inflate((z_stream *)(png_ptr + 0xa8),1);   /* Z_PARTIAL_FLUSH */
+      if (ret == 1) {   /* Z_STREAM_END */
+        if (*(uint32 *)(png_ptr + 0xb8) == 0 || *(uint32 *)(png_ptr + 0xac) != 0 ||
+            *(uint32 *)(png_ptr + 0x140) != 0)
+          png_error(png_ptr,(const char *)(STRING_EXTRA_COMPRESSED_DATA_OFFSET + 0x10370a4));
+        *(uint32 *)(png_ptr + 0x9c) |= 8;   /* mode |= PNG_AFTER_IDAT */
+        *(uint32 *)(png_ptr + 0xa0) |= 0x20;   /* flags |= PNG_FLAG_ZLIB_FINISHED */
+        break;
+      }
+      if (ret != 0)   /* Z_OK */
+        png_error(png_ptr,*(const char **)(png_ptr + 0xc0) != NULL ? *(const char **)(png_ptr + 0xc0) :
+                          (const char *)(STRING_DECOMPRESSION_ERROR_OFFSET + 0x103709c));
+      if (*(uint32 *)(png_ptr + 0xb8) == 0)
+        png_error(png_ptr,(const char *)(STRING_EXTRA_COMPRESSED_DATA_OFFSET + 0x10370a4));
+    }
+    *(uint32 *)(png_ptr + 0xb8) = 0;
+  }
+
+  if (*(uint32 *)(png_ptr + 0x140) != 0 || *(uint32 *)(png_ptr + 0xac) != 0)
+    png_error(png_ptr,(const char *)(STRING_EXTRA_COMPRESSION_DATA_OFFSET + 0x10371d4));
+
+  inflateReset((z_stream *)(png_ptr + 0xa8));
+
+  *(uint32 *)(png_ptr + 0x9c) |= 8;   /* PNG_AFTER_IDAT */
+}
+
+/* ==== 0x01037248  (file offset 0x37248)  png_read_image ============================================== */
+/* libpng 1.2.0's png_read_image(png_ptr, image) (pngread.c): sets num_rows (+0x104) to height (+0x100)
+   and reads every row of the image, once per interlace pass (png_set_interlace_handling), with
+   png_read_row(png_ptr, image[i], NULL). Called by the engine's PNG loader FUN_0103a77c. Evidence:
+   0x01037248 - 0x010372a4 (`bl png_set_interlace_handling`, `ldr r8, [r6, #0x100]` / `str r8, [r6,
+   #0x104]`, `mov r2, #0` / `ldr r1, [r4]` / `bl png_read_row`, the two loops). */
+void png_read_image(uint8 *png_ptr,uint8 **image)
+
+{
+  uint32 i;
+  uint32 image_height;
+  int32 pass;
+  int32 j;
+  uint8 **rp;
+
+  pass = png_set_interlace_handling(png_ptr);
+  image_height = *(uint32 *)(png_ptr + 0x100);   /* height */
+  *(uint32 *)(png_ptr + 0x104) = image_height;   /* num_rows: make sure this is set correctly */
+
+  for (j = 0; j < pass; j++) {
+    rp = image;
+    for (i = 0; i < image_height; i++) {
+      png_read_row(png_ptr,*rp,NULL);
+      rp++;
     }
   }
-  if ((*(uint *)(param_1 + 0xa0) & 0x20) != 0) goto LAB_010371b8;
-  *(undefined4 **)(param_1 + 0xb4) = &uStack_28;
-  *(undefined4 *)(param_1 + 0xb8) = 1;
-  iVar6 = STRING_IDAT_OFFSET_3 + 0x103708c;
-  iVar7 = STRING_NOT_ENOUGH_IMAGE_DATA_OFFSET + 0x1037094;
-  iVar9 = STRING_DECOMPRESSION_ERROR_OFFSET + 0x103709c;
-  iVar8 = STRING_EXTRA_COMPRESSED_DATA_OFFSET + 0x10370a4;
-  while( true ) {
-    if (*(int *)(param_1 + 0xac) == 0) {
-      while (*(int *)(param_1 + 0x140) == 0) {
-        png_crc_finish((uint8 *)param_1,0);
-        png_read_data((uint8 *)param_1,(uint8 *)&uStack_2c,4);
-        uVar5 = png_get_uint_32((const uint8 *)&uStack_2c);
-        *(undefined4 *)(param_1 + 0x140) = uVar5;
-        png_reset_crc((uint8 *)param_1);
-        png_crc_read((uint8 *)param_1,(uint8 *)(param_1 + 0x150),4);
-        iVar3 = swv_memcmp(param_1 + 0x150,iVar6,4);
-        if (iVar3 != 0) {
-          png_error((uint8 *)param_1,(const char *)iVar7);
-        }
-      }
-      *(uint *)(param_1 + 0xac) = *(uint *)(param_1 + 0xe4);
-      *(undefined4 *)(param_1 + 0xa8) = *(undefined4 *)(param_1 + 0xe0);
-      if (*(uint *)(param_1 + 0x140) < *(uint *)(param_1 + 0xe4)) {
-        *(uint *)(param_1 + 0xac) = *(uint *)(param_1 + 0x140);
-      }
-      png_crc_read((uint8 *)param_1,*(uint8 **)(param_1 + 0xe0),*(undefined4 *)(param_1 + 0xac));
-      *(int *)(param_1 + 0x140) = *(int *)(param_1 + 0x140) - *(int *)(param_1 + 0xac);
+}
+
+/* ==== 0x010372A8  (file offset 0x372A8)  png_read_info =============================================== */
+/* libpng 1.2.0's png_read_info(png_ptr, info_ptr) (pngread.c, with only the tRNS ancillary chunk built
+   in): checks the signature bytes not yet seen (sig_bytes +0x160) into info_ptr->signature (+0x20) with
+   png_read_data and png_sig_cmp, png_error "Not a PNG file" or "PNG file corrupted by ASCII conversion"
+   (one shared call), and sets PNG_HAVE_PNG_SIGNATURE (0x1000) when fewer than 3 were checked before;
+   then reads chunks as png_read_end does (IHDR, IEND, PLTE, tRNS, unknown) up to the first IDAT, where
+   png_error("Missing IHDR before IDAT" / "Missing PLTE before IDAT", one shared call) for a bad order,
+   and keeps its length as idat_size (+0x140) with PNG_HAVE_IDAT (4). Ghidra's two extra arguments were
+   the chunk_length buffer on the stack. Called by the engine's PNG loader FUN_0103a77c. Evidence:
+   0x010372a8 - 0x01037480 (`ldrb [r0, #0x160]` / `cmp #8`, `add r1, .., #0x20` / `bl png_read_data`,
+   `strb #8`, the two `bl png_sig_cmp`, `orrlo #0x1000`, the chunk loop, `ldrb [.., #0x15a]` / `cmp #3`,
+   `str [.., #0x140]`, `orr #4`). */
+void png_read_info(uint8 *png_ptr,uint8 *info_ptr)
+
+{
+  uint32 num_checked;
+  uint32 num_to_check;
+  uint8 chunk_length[4];
+  uint32 length;
+  uint8 *chunk_name = png_ptr + 0x150;
+  const char *message;
+
+  /* If we haven't checked all of the PNG signature bytes, do so now. */
+  if (png_ptr[0x160] < 8) {   /* sig_bytes */
+    num_checked = png_ptr[0x160];
+    num_to_check = 8 - num_checked;
+    png_read_data(png_ptr,info_ptr + 0x20 + num_checked,num_to_check);   /* info_ptr->signature */
+    png_ptr[0x160] = 8;
+
+    if (png_sig_cmp(info_ptr + 0x20,num_checked,num_to_check)) {
+      if (num_checked < 4 && png_sig_cmp(info_ptr + 0x20,num_checked,num_to_check - 4))
+        message = (const char *)(STRING_NOT_A_PNG_FILE_OFFSET + 0x1037324);
+      else
+        message = (const char *)(STRING_PNG_FILE_CORRUPTED_BY_ASCII_CONVERSION_OFFSET + 0x1037330);
+      png_error(png_ptr,message);
     }
-    iVar3 = inflate((z_stream *)(param_1 + 0xa8),1);
-    if (iVar3 == 1) break;
-    if (iVar3 != 0) {
-      iVar3 = *(int *)(param_1 + 0xc0);
-      if (*(int *)(param_1 + 0xc0) == 0) {
-        iVar3 = iVar9;
-      }
-      png_error((uint8 *)param_1,(const char *)iVar3);
+    if (num_checked < 3)
+      *(uint32 *)(png_ptr + 0x9c) |= 0x1000;   /* PNG_HAVE_PNG_SIGNATURE */
+  }
+
+  for (;;) {
+    png_read_data(png_ptr,chunk_length,4);
+    length = png_get_uint_32(chunk_length);
+    png_reset_crc(png_ptr);
+    png_crc_read(png_ptr,chunk_name,4);
+
+    if (swv_memcmp(chunk_name,(const uint8 *)(STRING_IHDR_OFFSET_2 + 0x10373ac),4) == 0)
+      png_handle_IHDR(png_ptr,info_ptr,length);
+    else if (swv_memcmp(chunk_name,(const uint8 *)(STRING_IEND_OFFSET_2 + 0x1037350),4) == 0)
+      png_handle_IEND(png_ptr,info_ptr,length);
+    else if (swv_memcmp(chunk_name,(const uint8 *)(STRING_PLTE_OFFSET_2 + 0x1037358),4) == 0)
+      png_handle_PLTE(png_ptr,info_ptr,length);
+    else if (swv_memcmp(chunk_name,(const uint8 *)(STRING_IDAT_OFFSET_4 + 0x1037360),4) == 0)
+      break;
+    else if (swv_memcmp(chunk_name,(const uint8 *)(STRING_TRNS_OFFSET_2 + 0x1037368),4) == 0)
+      png_handle_tRNS(png_ptr,info_ptr,length);
+    else
+      png_handle_unknown(png_ptr,info_ptr,length);
+  }
+
+  /* IDAT; mode +0x9c */
+  message = NULL;
+  if ((*(uint32 *)(png_ptr + 0x9c) & 1) == 0)   /* PNG_HAVE_IHDR */
+    message = (const char *)(STRING_MISSING_IHDR_BEFORE_IDAT_OFFSET + 0x1037450);
+  else if (png_ptr[0x15a] == 3 && (*(uint32 *)(png_ptr + 0x9c) & 2) == 0)   /* palette, no PLTE */
+    message = (const char *)(STRING_MISSING_PLTE_BEFORE_IDAT_OFFSET + 0x103746c);
+  if (message != NULL)
+    png_error(png_ptr,message);
+  *(uint32 *)(png_ptr + 0x140) = length;   /* idat_size */
+  *(uint32 *)(png_ptr + 0x9c) |= 4;   /* PNG_HAVE_IDAT */
+}
+
+/* ==== 0x010374DC  (file offset 0x374DC)  png_read_row ================================================ */
+/* libpng 1.2.0's png_read_row(png_ptr, row, dsp_row) (pngread.c, with interlace handling): starts the
+   rows (png_read_start_row) unless PNG_FLAG_ROW_INIT (0x40); for an interlaced image read with
+   PNG_INTERLACE, a row the current pass (+0x158) does not hold only gets the pass's pixels merged into
+   dsp_row (png_combine_row with png_pass_dsp_mask, 0x0103FF88) and is counted (png_read_finish_row);
+   else png_error("Invalid attempt to read row data") before PNG_HAVE_IDAT, inflates irowbytes (+0x110)
+   into row_buf (+0x120), feeding it IDAT chunks (png_crc_finish, png_read_data, png_reset_crc,
+   png_crc_read; "Not enough image data" for another chunk), with png_error "Extra compressed data" at a
+   premature end and "Decompression error" (or the zstream's msg) on failure; sets row_info (+0x134)
+   from the image, undoes the filter (png_read_filter_row, when row_buf[0] is not 0), keeps it as
+   prev_row (png_memcpy_check), runs png_do_read_transformations, expands interlaced rows
+   (png_do_read_interlace for passes 0 - 5) and merges them into dsp_row and row (png_pass_mask,
+   0x0103FF6C), or copies the row whole (mask 0xff); then png_read_finish_row and the read_row_fn
+   (+0x174) with row_number and pass, a tail call (Ghidra had dropped pass, and the arguments of one
+   png_combine_row). The binary shares one png_combine_row call between the skipped rows' cases and one
+   between the interlaced row and the plain dsp_row. Called by png_read_image. Evidence: 0x010374dc -
+   0x010378e0 (`tst r0, #0x40` / `bleq png_read_start_row`, `addls pc, pc, r1, lsl #2` on the pass, the
+   `ldrne r2, [r8, #..]` masks, `bl png_combine_row` at 0x01037610, 0x01037868, 0x0103789c and
+   0x010378b4, `bl png_read_finish_row` at 0x01037624 and 0x010378bc, `bl inflate`, `bl
+   png_read_filter_row`, `bl png_memcpy_check`, `blne png_do_read_transformations`, `bllo
+   png_do_read_interlace`, `ldr r3, [r4, #0x174]` / `bxne ip`). */
+void png_read_row(uint8 *png_ptr,uint8 *row,uint8 *dsp_row)
+
+{
+  const int32 *png_pass_dsp_mask = (const int32 *)(PNG_PASS_DSP_MASK_OFFSET + 0x1037510);
+  const int32 *png_pass_mask = (const int32 *)(PNG_PASS_MASK_OFFSET + 0x1037880);
+  uint8 chunk_length[4];
+  int32 ret;
+  int32 skip;
+  int32 combine;
+  uint8 *last_row;
+  int32 last_mask;
+  void (*read_row_fn)(uint8 *png_ptr,uint32 row_number,int32 pass);
+
+  if ((*(uint32 *)(png_ptr + 0xa0) & 0x40) == 0)   /* PNG_FLAG_ROW_INIT */
+    png_read_start_row(png_ptr);
+
+  /* if interlaced and we do not need a new row, combine row and return; row_number +0x118, width +0xfc */
+  if (png_ptr[0x157] != 0 && (*(uint32 *)(png_ptr + 0xa4) & 2) != 0) {   /* PNG_INTERLACE */
+    skip = 0;
+    combine = dsp_row != NULL;
+    switch (png_ptr[0x158]) {   /* pass */
+    case 0:
+      skip = (*(uint32 *)(png_ptr + 0x118) & 7) != 0;
+      break;
+    case 1:
+      skip = (*(uint32 *)(png_ptr + 0x118) & 7) != 0 || *(uint32 *)(png_ptr + 0xfc) < 5;
+      break;
+    case 2:
+      skip = (*(uint32 *)(png_ptr + 0x118) & 7) != 4;
+      combine = dsp_row != NULL && (*(uint32 *)(png_ptr + 0x118) & 4) != 0;
+      break;
+    case 3:
+      skip = (*(uint32 *)(png_ptr + 0x118) & 3) != 0 || *(uint32 *)(png_ptr + 0xfc) < 3;
+      break;
+    case 4:
+      skip = (*(uint32 *)(png_ptr + 0x118) & 3) != 2;
+      combine = dsp_row != NULL && (*(uint32 *)(png_ptr + 0x118) & 2) != 0;
+      break;
+    case 5:
+      skip = (*(uint32 *)(png_ptr + 0x118) & 1) != 0 || *(uint32 *)(png_ptr + 0xfc) < 2;
+      break;
+    case 6:
+      skip = (*(uint32 *)(png_ptr + 0x118) & 1) == 0;
+      combine = 0;
+      break;
     }
-    if (*(int *)(param_1 + 0xb8) == 0) {
-      png_error((uint8 *)param_1,(const char *)iVar8);
+    if (skip) {
+      if (combine)
+        png_combine_row(png_ptr,dsp_row,png_pass_dsp_mask[png_ptr[0x158]]);
+      png_read_finish_row(png_ptr);
+      return;
     }
   }
-  if (*(int *)(param_1 + 0xb8) == 0) {
-LAB_0103718c:
-    png_error((uint8 *)param_1,(const char *)iVar8);
+
+  if ((*(uint32 *)(png_ptr + 0x9c) & 4) == 0)   /* mode & PNG_HAVE_IDAT */
+    png_error(png_ptr,(const char *)(STRING_INVALID_ATTEMPT_TO_READ_ROW_DATA_OFFSET + 0x1037640));
+
+  /* zstream.next_out +0xb4 = row_buf, avail_out +0xb8 = irowbytes */
+  *(uint8 **)(png_ptr + 0xb4) = *(uint8 **)(png_ptr + 0x120);
+  *(uint32 *)(png_ptr + 0xb8) = *(uint32 *)(png_ptr + 0x110);
+  do {
+    if (*(uint32 *)(png_ptr + 0xac) == 0) {
+      while (*(uint32 *)(png_ptr + 0x140) == 0) {   /* idat_size */
+        png_crc_finish(png_ptr,0);
+        png_read_data(png_ptr,chunk_length,4);
+        *(uint32 *)(png_ptr + 0x140) = png_get_uint_32(chunk_length);
+        png_reset_crc(png_ptr);
+        png_crc_read(png_ptr,png_ptr + 0x150,4);   /* chunk_name */
+        if (swv_memcmp(png_ptr + 0x150,(const uint8 *)(STRING_IDAT_OFFSET_5 + 0x103765c),4))
+          png_error(png_ptr,(const char *)(STRING_NOT_ENOUGH_IMAGE_DATA_OFFSET_2 + 0x1037664));
+      }
+      /* zstream: next_in +0xa8, avail_in +0xac; zbuf +0xe0, zbuf_size +0xe4 */
+      *(uint32 *)(png_ptr + 0xac) = *(uint32 *)(png_ptr + 0xe4);
+      *(uint8 **)(png_ptr + 0xa8) = *(uint8 **)(png_ptr + 0xe0);
+      if (*(uint32 *)(png_ptr + 0xe4) > *(uint32 *)(png_ptr + 0x140))
+        *(uint32 *)(png_ptr + 0xac) = *(uint32 *)(png_ptr + 0x140);
+      png_crc_read(png_ptr,*(uint8 **)(png_ptr + 0xe0),*(uint32 *)(png_ptr + 0xac));
+      *(uint32 *)(png_ptr + 0x140) -= *(uint32 *)(png_ptr + 0xac);
+    }
+    ret = inflate((z_stream *)(png_ptr + 0xa8),1);   /* Z_PARTIAL_FLUSH */
+    if (ret == 1) {   /* Z_STREAM_END */
+      if (*(uint32 *)(png_ptr + 0xb8) != 0 || *(uint32 *)(png_ptr + 0xac) != 0 ||
+          *(uint32 *)(png_ptr + 0x140) != 0)
+        png_error(png_ptr,(const char *)(STRING_EXTRA_COMPRESSED_DATA_OFFSET_2 + 0x1037758));
+      *(uint32 *)(png_ptr + 0x9c) |= 8;   /* mode |= PNG_AFTER_IDAT */
+      *(uint32 *)(png_ptr + 0xa0) |= 0x20;   /* flags |= PNG_FLAG_ZLIB_FINISHED */
+      break;
+    }
+    if (ret != 0)   /* Z_OK */
+      png_error(png_ptr,*(const char **)(png_ptr + 0xc0) != NULL ? *(const char **)(png_ptr + 0xc0) :
+                        (const char *)(STRING_DECOMPRESSION_ERROR_OFFSET_2 + 0x1037794));
+  } while (*(uint32 *)(png_ptr + 0xb8) != 0);
+
+  /* row_info +0x134: color_type, width = iwidth, channels, bit_depth, pixel_depth, rowbytes */
+  png_ptr[0x13c] = png_ptr[0x15a];
+  *(uint32 *)(png_ptr + 0x134) = *(uint32 *)(png_ptr + 0x114);
+  png_ptr[0x13e] = png_ptr[0x15e];
+  png_ptr[0x13d] = png_ptr[0x15b];
+  png_ptr[0x13f] = png_ptr[0x15d];
+  *(uint32 *)(png_ptr + 0x138) = (*(uint32 *)(png_ptr + 0x134) * png_ptr[0x13f] + 7) >> 3;
+
+  if ((*(uint8 **)(png_ptr + 0x120))[0] != 0)   /* row_buf[0], the filter */
+    png_read_filter_row(png_ptr,png_ptr + 0x134,*(uint8 **)(png_ptr + 0x120) + 1,
+                        *(uint8 **)(png_ptr + 0x11c) + 1,(int32)(*(uint8 **)(png_ptr + 0x120))[0]);
+
+  /* prev_row = row_buf, rowbytes + 1 */
+  png_memcpy_check(png_ptr,*(void **)(png_ptr + 0x11c),*(void **)(png_ptr + 0x120),
+                   *(uint32 *)(png_ptr + 0x10c) + 1);
+
+  if (*(uint32 *)(png_ptr + 0xa4) != 0)   /* transformations */
+    png_do_read_transformations(png_ptr);
+
+  /* blow up interlaced rows to full size */
+  if (png_ptr[0x157] != 0 && (*(uint32 *)(png_ptr + 0xa4) & 2) != 0) {
+    if (png_ptr[0x158] < 6)
+      png_do_read_interlace(png_ptr);
+    if (dsp_row != NULL)
+      png_combine_row(png_ptr,dsp_row,png_pass_dsp_mask[png_ptr[0x158]]);
+    last_row = row;
+    last_mask = row != NULL ? png_pass_mask[png_ptr[0x158]] : 0;
   }
   else {
-    iVar6 = *(int *)(param_1 + 0xac);
-    bVar10 = iVar6 == 0;
-    if (bVar10) {
-      iVar6 = *(int *)(param_1 + 0x140);
-    }
-    if (!bVar10 || iVar6 != 0) goto LAB_0103718c;
+    if (row != NULL)
+      png_combine_row(png_ptr,row,0xff);
+    last_row = dsp_row;
+    last_mask = 0xff;
   }
-  *(uint *)(param_1 + 0x9c) = *(uint *)(param_1 + 0x9c) | 8;
-  *(uint *)(param_1 + 0xa0) = *(uint *)(param_1 + 0xa0) | 0x20;
-  *(undefined4 *)(param_1 + 0xb8) = 0;
-LAB_010371b8:
-  iVar6 = *(int *)(param_1 + 0x140);
-  bVar10 = iVar6 == 0;
-  if (bVar10) {
-    iVar6 = *(int *)(param_1 + 0xac);
-  }
-  if (!bVar10 || iVar6 != 0) {
-    png_error((uint8 *)param_1,(const char *)(STRING_EXTRA_COMPRESSION_DATA_OFFSET + 0x10371d4));
-  }
-  inflateReset((z_stream *)(param_1 + 0xa8));
-  *(uint *)(param_1 + 0x9c) = *(uint *)(param_1 + 0x9c) | 8;
-  return;
+  /* the binary shares this call: row with png_pass_mask, or dsp_row with 0xff */
+  if (last_row != NULL)
+    png_combine_row(png_ptr,last_row,last_mask);
+
+  png_read_finish_row(png_ptr);
+
+  read_row_fn = *(void (**)(uint8 *,uint32,int32))(png_ptr + 0x174);
+  if (read_row_fn != NULL)
+    /* a tail call (bx) */
+    (*read_row_fn)(png_ptr,*(uint32 *)(png_ptr + 0x118),png_ptr[0x158]);
 }
 
-/* ==== 0x01037248  (file offset 0x37248)  FUN_01037248 ================================================ */
-void FUN_01037248(int param_1,undefined4 *param_2)
+/* ==== 0x01037904  (file offset 0x37904)  png_read_start_row ========================================== */
+/* libpng 1.2.0's png_read_start_row(png_ptr) (pngrutil.c, with only the pack and user transformations
+   built in): clears zstream.avail_in (+0xac), runs png_init_read_transformations, and sets num_rows
+   (+0x104), iwidth (+0x114) and irowbytes (+0x110), for an interlaced image from the Adam7 tables (pass
+   0's rows unless PNG_INTERLACE; the divisions are the runtime's swv_rt_udiv; the source's irowbytes
+   overflow check compiles away, png_size_t being 32 bits); then png_mallocs big_row_buf (+0x180) for
+   the widest row (width rounded up to 8 pixels at max_pixel_depth, 8 for packed depths below 8, plus a
+   byte and a pixel, plus 64), row_buf (+0x120) 32 bytes into it, and prev_row (+0x11c) of rowbytes + 1,
+   cleared with png_memset_check; sets PNG_FLAG_ROW_INIT (0x40). Called by png_read_row. Evidence:
+   0x01037904 - 0x01037a5c (`str r0, [r4, #0xac]`, `bl png_init_read_transformations`, `ldrb [r4,
+   #0x157]`, the two `bl swv_rt_udiv`, `cmpne r1, #8` / `movlo r0, #8`, `bic r1, r1, #7`, `add r1, r0,
+   #0x41` / `bl png_malloc`, `add r0, r0, #0x20`, `bl png_malloc`, `bl png_memset_check`, `orr r0, r0,
+   #0x40`). */
+void png_read_start_row(uint8 *png_ptr)
 
 {
-  int iVar1;
-  undefined4 *puVar2;
-  uint uVar3;
-  int iVar4;
-  uint uVar5;
-  
-  /* Ghidra had dropped png_ptr (r0 still param_1) */
-  iVar1 = png_set_interlace_handling((uint8 *)param_1);
-  uVar5 = *(uint *)(param_1 + 0x100);
-  *(uint *)(param_1 + 0x104) = uVar5;
-  for (iVar4 = 0; iVar4 < iVar1; iVar4 = iVar4 + 1) {
-    puVar2 = param_2;
-    for (uVar3 = 0; uVar3 < uVar5; uVar3 = uVar3 + 1) {
-      FUN_010374dc(param_1,*puVar2,0);
-      puVar2 = puVar2 + 1;
-    }
-  }
-  return;
-}
+  const int32 *png_pass_yinc = (const int32 *)(PNG_PASS_YINC_OFFSET_2 + 0x103795c);
+  const int32 *png_pass_ystart = (const int32 *)(PNG_PASS_YSTART_OFFSET_2 + 0x1037974);
+  const int32 *png_pass_inc = (const int32 *)(PNG_PASS_INC_OFFSET_3 + 0x1037998);
+  const int32 *png_pass_start = (const int32 *)(PNG_PASS_START_OFFSET_2 + 0x10379ac);
+  int32 max_pixel_depth;
+  uint32 row_bytes;
 
-/* ==== 0x010372A8  (file offset 0x372A8)  FUN_010372a8 ================================================ */
-void FUN_010372a8(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+  *(uint32 *)(png_ptr + 0xac) = 0;   /* zstream.avail_in */
+  png_init_read_transformations(png_ptr);
+  if (png_ptr[0x157] != 0) {   /* interlaced */
+    if ((*(uint32 *)(png_ptr + 0xa4) & 2) == 0)   /* !PNG_INTERLACE */
+      *(uint32 *)(png_ptr + 0x104) =
+        swv_rt_udiv(png_pass_yinc[0],*(uint32 *)(png_ptr + 0x100) + png_pass_yinc[0] - 1 -
+                    png_pass_ystart[0]).low;
+    else
+      *(uint32 *)(png_ptr + 0x104) = *(uint32 *)(png_ptr + 0x100);
 
-{
-  undefined4 uVar1;
-  int iVar2;
-  uint uVar3;
-  int iVar4;
-  int iVar5;
-  int iVar6;
-  int iVar7;
-  int iVar8;
-  undefined4 uStack_28;
-  
-  uVar3 = (uint)*(byte *)(param_1 + 0x160);
-  uStack_28 = param_4;
-  if (uVar3 < 8) {
-    iVar4 = -uVar3 + 8;
-    png_read_data((uint8 *)param_1,(uint8 *)(param_2 + uVar3 + 0x20),iVar4);
-    *(undefined1 *)(param_1 + 0x160) = 8;
-    iVar4 = png_sig_cmp(param_2 + 0x20,uVar3,iVar4);
-    if (iVar4 != 0) {
-      if ((uVar3 < 4) && (iVar4 = png_sig_cmp(param_2 + 0x20,uVar3,-uVar3 + 4), iVar4 != 0)) {
-        iVar4 = STRING_NOT_A_PNG_FILE_OFFSET + 0x1037324;
-      }
-      else {
-        iVar4 = STRING_PNG_FILE_CORRUPTED_BY_ASCII_CONVERSION_OFFSET + 0x1037330;
-      }
-      png_error((uint8 *)param_1,(const char *)iVar4);
-    }
-    if (uVar3 < 3) {
-      *(uint *)(param_1 + 0x9c) = *(uint *)(param_1 + 0x9c) | 0x1000;
-    }
-  }
-  iVar5 = STRING_IEND_OFFSET_2 + 0x1037350;
-  iVar6 = STRING_PLTE_OFFSET_2 + 0x1037358;
-  iVar7 = STRING_IDAT_OFFSET_4 + 0x1037360;
-  iVar8 = STRING_TRNS_OFFSET_2 + 0x1037368;
-  iVar4 = param_1 + 0x150;
-  while( true ) {
-    while( true ) {
-      while( true ) {
-        while( true ) {
-          png_read_data((uint8 *)param_1,(uint8 *)&uStack_28,4);
-          uVar1 = png_get_uint_32((const uint8 *)&uStack_28);
-          png_reset_crc((uint8 *)param_1);
-          png_crc_read((uint8 *)param_1,(uint8 *)iVar4,4);
-          iVar2 = swv_memcmp(iVar4,STRING_IHDR_OFFSET_2 + 0x10373ac,4);
-          if (iVar2 != 0) break;
-          png_handle_IHDR((uint8 *)param_1,(uint8 *)param_2,uVar1);
-        }
-        iVar2 = swv_memcmp(iVar4,iVar5,4);
-        if (iVar2 != 0) break;
-        png_handle_IEND((uint8 *)param_1,(uint8 *)param_2,uVar1);
-      }
-      iVar2 = swv_memcmp(iVar4,iVar6,4);
-      if (iVar2 != 0) break;
-      png_handle_PLTE((uint8 *)param_1,(uint8 *)param_2,uVar1);
-    }
-    iVar2 = swv_memcmp(iVar4,iVar7,4);
-    if (iVar2 == 0) break;
-    iVar2 = swv_memcmp(iVar4,iVar8,4);
-    if (iVar2 == 0) {
-      /* Ghidra had dropped all three arguments (r0 - r2 still png_ptr, info_ptr, length) */
-      png_handle_tRNS((uint8 *)param_1,(uint8 *)param_2,uVar1);
-    }
-    else {
-      png_handle_unknown((uint8 *)param_1,(uint8 *)param_2,uVar1);
-    }
-  }
-  if ((*(uint *)(param_1 + 0x9c) & 1) == 0) {
-    iVar4 = STRING_MISSING_IHDR_BEFORE_IDAT_OFFSET + 0x1037450;
+    *(uint32 *)(png_ptr + 0x114) =
+      swv_rt_udiv(png_pass_inc[png_ptr[0x158]],
+                  *(uint32 *)(png_ptr + 0xfc) + png_pass_inc[png_ptr[0x158]] - 1 -
+                  png_pass_start[png_ptr[0x158]]).low;
+    row_bytes = ((*(uint32 *)(png_ptr + 0x114) * png_ptr[0x15d] + 7) >> 3) + 1;
+    *(uint32 *)(png_ptr + 0x110) = row_bytes;
   }
   else {
-    if (*(char *)(param_1 + 0x15a) != '\x03' || (*(uint *)(param_1 + 0x9c) & 2) != 0)
-    goto LAB_01037470;
-    iVar4 = STRING_MISSING_PLTE_BEFORE_IDAT_OFFSET + 0x103746c;
+    *(uint32 *)(png_ptr + 0x104) = *(uint32 *)(png_ptr + 0x100);   /* num_rows = height */
+    *(uint32 *)(png_ptr + 0x114) = *(uint32 *)(png_ptr + 0xfc);   /* iwidth = width */
+    *(uint32 *)(png_ptr + 0x110) = *(uint32 *)(png_ptr + 0x10c) + 1;   /* irowbytes = rowbytes + 1 */
   }
-  png_error((uint8 *)param_1,(const char *)iVar4);
-LAB_01037470:
-  *(undefined4 *)(param_1 + 0x140) = uVar1;
-  *(uint *)(param_1 + 0x9c) = *(uint *)(param_1 + 0x9c) | 4;
-  return;
-}
 
-/* ==== 0x010374DC  (file offset 0x374DC)  FUN_010374dc ================================================ */
-void FUN_010374dc(int param_1,int param_2,int param_3,uint param_4)
+  max_pixel_depth = png_ptr[0x15d];   /* pixel_depth */
+  if ((*(uint32 *)(png_ptr + 0xa4) & 4) != 0 && png_ptr[0x15b] < 8)   /* PNG_PACK, bit_depth */
+    max_pixel_depth = 8;
 
-{
-  uint uVar1;
-  undefined4 uVar2;
-  int iVar3;
-  int iVar4;
-  uint uVar5;
-  int iVar6;
-  bool bVar7;
-  bool bVar8;
-  uint local_28;
-  
-  local_28 = param_4;
-  if ((*(uint *)(param_1 + 0xa0) & 0x40) == 0) {
-    FUN_01037904(param_1);
-  }
-  uVar1 = *(uint *)(param_1 + 0x118);
-  bVar7 = *(char *)(param_1 + 0x157) != '\0';
-  uVar5 = 0;
-  if (bVar7) {
-    uVar5 = *(uint *)(param_1 + 0xa4);
-  }
-  if (!bVar7 || (uVar5 & 2) == 0) {
-switchD_01037524_default:
-    if ((*(uint *)(param_1 + 0x9c) & 4) == 0) {
-      png_error((uint8 *)param_1,
-          (const char *)(STRING_INVALID_ATTEMPT_TO_READ_ROW_DATA_OFFSET + 0x1037640));
-    }
-    iVar4 = INTEGER_34955;
-    *(undefined4 *)(param_1 + 0xb4) = *(undefined4 *)(param_1 + 0x120);
-    iVar6 = STRING_NOT_ENOUGH_IMAGE_DATA_OFFSET_2 + 0x1037664;
-    *(undefined4 *)(param_1 + 0xb8) = *(undefined4 *)(param_1 + 0x110);
-    while( true ) {
-      if (*(int *)(param_1 + 0xac) == 0) {
-        while (*(int *)(param_1 + 0x140) == 0) {
-          png_crc_finish((uint8 *)param_1,0);
-          png_read_data((uint8 *)param_1,(uint8 *)&local_28,4);
-          uVar2 = png_get_uint_32((const uint8 *)&local_28);
-          *(undefined4 *)(param_1 + 0x140) = uVar2;
-          png_reset_crc((uint8 *)param_1);
-          png_crc_read((uint8 *)param_1,(uint8 *)(param_1 + 0x150),4);
-          iVar3 = swv_memcmp(param_1 + 0x150,iVar4 + 0x103765c,4);
-          if (iVar3 != 0) {
-            png_error((uint8 *)param_1,(const char *)iVar6);
-          }
-        }
-        *(uint *)(param_1 + 0xac) = *(uint *)(param_1 + 0xe4);
-        *(undefined4 *)(param_1 + 0xa8) = *(undefined4 *)(param_1 + 0xe0);
-        if (*(uint *)(param_1 + 0x140) < *(uint *)(param_1 + 0xe4)) {
-          *(uint *)(param_1 + 0xac) = *(uint *)(param_1 + 0x140);
-        }
-        png_crc_read((uint8 *)param_1,*(uint8 **)(param_1 + 0xe0),*(undefined4 *)(param_1 + 0xac));
-        *(int *)(param_1 + 0x140) = *(int *)(param_1 + 0x140) - *(int *)(param_1 + 0xac);
-      }
-      iVar3 = inflate((z_stream *)(param_1 + 0xa8),1);
-      if (iVar3 == 1) break;
-      if (iVar3 != 0) {
-        iVar3 = *(int *)(param_1 + 0xc0);
-        if (iVar3 == 0) {
-          iVar3 = STRING_DECOMPRESSION_ERROR_OFFSET_2 + 0x1037794;
-        }
-        png_error((uint8 *)param_1,(const char *)iVar3);
-      }
-      if (*(int *)(param_1 + 0xb8) == 0) {
-LAB_010377a4:
-        *(undefined1 *)(param_1 + 0x13c) = *(undefined1 *)(param_1 + 0x15a);
-        *(int *)(param_1 + 0x134) = *(int *)(param_1 + 0x114);
-        *(undefined1 *)(param_1 + 0x13e) = *(undefined1 *)(param_1 + 0x15e);
-        *(undefined1 *)(param_1 + 0x13d) = *(undefined1 *)(param_1 + 0x15b);
-        *(byte *)(param_1 + 0x13f) = *(byte *)(param_1 + 0x15d);
-        *(uint *)(param_1 + 0x138) =
-             (uint)*(byte *)(param_1 + 0x15d) * *(int *)(param_1 + 0x114) + 7 >> 3;
-        uVar5 = (uint)**(byte **)(param_1 + 0x120);
-        if (uVar5 != 0) {
-          local_28 = uVar5;
-          /* Ghidra had dropped the filter (on the stack: local_28, row_buf[0]) */
-          png_read_filter_row((uint8 *)param_1,(uint8 *)(param_1 + 0x134),
-                              (uint8 *)(*(byte **)(param_1 + 0x120) + 1),
-                       (uint8 *)(*(int *)(param_1 + 0x11c) + 1),(int32)local_28);
-        }
-        png_memcpy_check((uint8 *)param_1,(void *)*(undefined4 *)(param_1 + 0x11c),
-            (void *)*(undefined4 *)(param_1 + 0x120),
-                     *(int *)(param_1 + 0x10c) + 1);
-        if (*(int *)(param_1 + 0xa4) != 0) {
-          png_do_read_transformations((uint8 *)param_1);
-        }
-        bVar7 = *(char *)(param_1 + 0x157) == '\0';
-        uVar5 = 0;
-        if (!bVar7) {
-          uVar5 = *(uint *)(param_1 + 0xa4);
-        }
-        if (bVar7 || (uVar5 & 2) == 0) {
-          iVar4 = param_3;
-          if (param_2 != 0) {
-            png_combine_row((uint8 *)param_1,(uint8 *)param_2);
-          }
-        }
-        else {
-          if (*(byte *)(param_1 + 0x158) < 6) {
-            /* Ghidra had dropped png_ptr (r0 still param_1) */
-            png_do_read_interlace((uint8 *)param_1);
-          }
-          iVar4 = param_2;
-          if (param_3 != 0) {
-            png_combine_row();
-          }
-        }
-        if (iVar4 != 0) {
-          png_combine_row((uint8 *)param_1,(uint8 *)iVar4);
-        }
-        FUN_01036f6c(param_1);
-        if (*(code **)(param_1 + 0x174) == (code *)0x0) {
-          return;
-        }
-                    /* WARNING: Could not recover jumptable at 0x010378e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        /* a function pointer the object keeps at +0x174 (not identified) */
-        (**(code **)(param_1 + 0x174))(param_1,*(undefined4 *)(param_1 + 0x118));
-        return;
-      }
-    }
-    iVar4 = *(int *)(param_1 + 0xb8);
-    bVar7 = iVar4 == 0;
-    if (bVar7) {
-      iVar4 = *(int *)(param_1 + 0xac);
-    }
-    bVar8 = bVar7 && iVar4 == 0;
-    if (bVar7 && iVar4 == 0) {
-      bVar8 = *(int *)(param_1 + 0x140) == 0;
-    }
-    if (!bVar8) {
-      png_error((uint8 *)param_1,(const char *)(STRING_EXTRA_COMPRESSED_DATA_OFFSET_2 + 0x1037758));
-    }
-    *(uint *)(param_1 + 0x9c) = *(uint *)(param_1 + 0x9c) | 8;
-    *(uint *)(param_1 + 0xa0) = *(uint *)(param_1 + 0xa0) | 0x20;
-    goto LAB_010377a4;
-  }
-  switch(*(undefined1 *)(param_1 + 0x158)) {
-  case 0:
-    if ((uVar1 & 7) == 0) goto switchD_01037524_default;
-    break;
-  case 1:
-    if (((uVar1 & 7) == 0) && (4 < *(uint *)(param_1 + 0xfc))) goto switchD_01037524_default;
-    break;
-  case 2:
-    if ((uVar1 & 7) == 4) goto switchD_01037524_default;
-    if (param_3 == 0 || (uVar1 & 4) == 0) goto LAB_01037620;
-    goto LAB_01037608;
-  case 3:
-    if (((uVar1 & 3) == 0) && (2 < *(uint *)(param_1 + 0xfc))) goto switchD_01037524_default;
-    break;
-  case 4:
-    if ((uVar1 & 3) == 2) goto switchD_01037524_default;
-    if (param_3 == 0 || (uVar1 & 2) == 0) goto LAB_01037620;
-    goto LAB_01037608;
-  case 5:
-    if (((uVar1 & 1) == 0) && (1 < *(uint *)(param_1 + 0xfc))) goto switchD_01037524_default;
-    break;
-  case 6:
-    if ((uVar1 & 1) != 0) goto switchD_01037524_default;
-    goto LAB_01037620;
-  default:
-    goto switchD_01037524_default;
-  }
-  if (param_3 != 0) {
-LAB_01037608:
-    png_combine_row((uint8 *)param_1,(uint8 *)param_3);
-  }
-LAB_01037620:
-  FUN_01036f6c(param_1);
-  return;
-}
+  /* align the width on the next larger 8 pixels.  Mainly used for interlacing */
+  row_bytes = (*(uint32 *)(png_ptr + 0xfc) + 7) & ~7;
+  /* calculate the maximum bytes needed, adding a byte and a pixel for safety's sake */
+  row_bytes = ((row_bytes * (uint32)max_pixel_depth + 7) >> 3) + 1 + ((max_pixel_depth + 7) >> 3);
 
-/* ==== 0x01037904  (file offset 0x37904)  FUN_01037904 ================================================ */
-void FUN_01037904(int param_1)
+  *(uint8 **)(png_ptr + 0x180) = (uint8 *)png_malloc(png_ptr,row_bytes + 64);   /* big_row_buf */
+  *(uint8 **)(png_ptr + 0x120) = *(uint8 **)(png_ptr + 0x180) + 32;   /* row_buf */
 
-{
-  byte bVar1;
-  uint uVar2;
-  undefined4 uVar3;
-  int iVar4;
-  bool bVar5;
-  
-  *(undefined4 *)(param_1 + 0xac) = 0;
-  png_init_read_transformations((uint8 *)param_1);
-  if (*(char *)(param_1 + 0x157) == '\0') {
-    *(undefined4 *)(param_1 + 0x104) = *(undefined4 *)(param_1 + 0x100);
-    *(undefined4 *)(param_1 + 0x114) = *(undefined4 *)(param_1 + 0xfc);
-    uVar2 = *(uint *)(param_1 + 0x10c);
-  }
-  else {
-    if ((*(uint *)(param_1 + 0xa4) & 2) == 0) {
-      uVar3 = swv_rt_udiv(*(int *)(PNG_PASS_YINC_OFFSET_2 + 0x103795c),
-                          (*(int *)(param_1 + 0x100) + *(int *)(PNG_PASS_YINC_OFFSET_2 + 0x103795c) + -1) -
-                          *(int *)(PNG_PASS_YSTART_OFFSET_2 + 0x1037974)).low;
-    }
-    else {
-      uVar3 = *(undefined4 *)(param_1 + 0x100);
-    }
-    *(undefined4 *)(param_1 + 0x104) = uVar3;
-    iVar4 = *(int *)(PNG_PASS_INC_OFFSET_3 + 0x1037998 + (uint)*(byte *)(param_1 + 0x158) * 4);
-    iVar4 = swv_rt_udiv(iVar4,(*(int *)(param_1 + 0xfc) + iVar4 + -1) -
-                              *(int *)(PNG_PASS_START_OFFSET_2 + 0x10379ac +
-                                      (uint)*(byte *)(param_1 + 0x158) * 4)).low;
-    *(int *)(param_1 + 0x114) = iVar4;
-    uVar2 = (uint)*(byte *)(param_1 + 0x15d) * iVar4 + 7 >> 3;
-  }
-  *(uint *)(param_1 + 0x110) = uVar2 + 1;
-  uVar2 = (uint)*(byte *)(param_1 + 0x15d);
-  bVar5 = (*(uint *)(param_1 + 0xa4) & 4) != 0;
-  bVar1 = 0;
-  if (bVar5) {
-    bVar1 = *(byte *)(param_1 + 0x15b);
-  }
-  if (bVar5 && bVar1 < 8) {
-    uVar2 = 8;
-  }
-  iVar4 = png_malloc((uint8 *)param_1,(uVar2 * (*(int *)(param_1 + 0xfc) + 7U & 0xfffffff8) + 7 >> 3) +
-                               ((int)(uVar2 + 7) >> 3) + 0x41);
-  *(int *)(param_1 + 0x180) = iVar4;
-  *(int *)(param_1 + 0x120) = iVar4 + 0x20;
-  uVar3 = png_malloc((uint8 *)param_1,*(int *)(param_1 + 0x10c) + 1);
-  *(undefined4 *)(param_1 + 0x11c) = uVar3;
-  png_memset_check((uint8 *)param_1,(void *)uVar3,0,*(int *)(param_1 + 0x10c) + 1);
-  *(uint *)(param_1 + 0xa0) = *(uint *)(param_1 + 0xa0) | 0x40;
-  return;
+  *(uint8 **)(png_ptr + 0x11c) = (uint8 *)png_malloc(png_ptr,*(uint32 *)(png_ptr + 0x10c) + 1);
+  png_memset_check(png_ptr,*(void **)(png_ptr + 0x11c),0,*(uint32 *)(png_ptr + 0x10c) + 1);
+
+  *(uint32 *)(png_ptr + 0xa0) |= 0x40;   /* PNG_FLAG_ROW_INIT */
 }
 
 /* ==== 0x01037A70  (file offset 0x37A70)  png_reset_crc =============================================== */
@@ -53805,7 +53773,8 @@ int FUN_0103a77c(int param_1,int param_2,void **param_3)
   if (iVar4 != 0) {
     return 0;
   }
-  local_40 = FUN_0103586c(STRING_1_DOT_2_DOT_0_OFFSET + 0x103a7d4,0,0,0);
+  local_40 = (int)png_create_read_struct((const char *)(STRING_1_DOT_2_DOT_0_OFFSET + 0x103a7d4),NULL,NULL,
+                                         NULL);
   /* Ghidra had dropped png_ptr (r0 still png_create_read_struct's result) */
   local_44 = png_create_info_struct((uint8 *)local_40);
   if (local_40 == 0 || local_44 == 0) goto LAB_0103ad00;
@@ -53825,7 +53794,7 @@ int FUN_0103a77c(int param_1,int param_2,void **param_3)
   local_84 = param_2;
   png_set_read_fn((uint8 *)local_40,(void *)(&local_84),
                   (void (*)(uint8 *,uint8 *,uint32))(ADDRESS_OF_FUNCTION_010159e4_OFFSET + 0x103a85c));
-  FUN_010372a8(local_40,local_44);
+  png_read_info((uint8 *)local_40,(uint8 *)local_44);
   local_a0 = (undefined1 *)0x0;
   /* Ghidra had dropped compression_type and filter_type (both NULL on the stack) */
   png_get_IHDR((uint8 *)local_40,(uint8 *)local_44,(uint32 *)&local_88,(uint32 *)&local_8c,
@@ -53921,8 +53890,8 @@ switchD_0103a908_default:
     for (iVar15 = 0; iVar15 < iVar4; iVar15 = iVar15 + 1) {
       *(char **)((int)p_00 + iVar15 * 4) = p + iVar5 * iVar15;
     }
-    FUN_01037248(local_40,p_00);
-    FUN_01036c24(local_40,local_44);
+    png_read_image((uint8 *)local_40,(uint8 **)p_00);
+    png_read_end((uint8 *)local_40,(uint8 *)local_44);
     po = swv_GetSwerveObject();
     iVar15 = (*po->pvt->CreateObject)(po,SWV_IMAGE2D,local_28);
     if (iVar15 == 0) {
@@ -54014,7 +53983,7 @@ LAB_0103ace8:
   helper_free(local_4c);
   helper_free(p_00);
 LAB_0103ad00:
-  FUN_01035a84(&local_40,&local_44,0);
+  png_destroy_read_struct((uint8 **)&local_40,(uint8 **)&local_44,NULL);
   return iVar15;
 }
 
