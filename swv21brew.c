@@ -50200,19 +50200,20 @@ void png_handle_PLTE(uint8 *png_ptr,uint8 *info_ptr,uint32 length)
 }
 
 /* ==== 0x01036838  (file offset 0x36838)  png_handle_tRNS ============================================= */
-/* libpng 1.2.0's png_handle_tRNS(png_ptr, info_ptr, length) (pngrutil.c): png_error "Missing IHDR
-   before tRNS"; for a tRNS after IDAT or a second one, and for a bad length ("Incorrect tRNS chunk
-   length", "Zero length tRNS chunk") or a colour type with alpha ("tRNS chunk not allowed with alpha
-   channel"), a warning and png_crc_finish to skip it (the binary shares that png_warning call);
-   "Missing PLTE before tRNS" is only a warning. Reads a palette image's alpha table (length bytes, at
-   most num_palette +0x14c, into a 256-byte buffer), an RGB image's 6-byte colour key (trans_values.red
-   / .green / .blue, +0x16a / +0x16c / +0x16e) or a grey image's 2-byte one (.gray, +0x170), sets
-   num_trans (+0x14e), and when png_crc_finish finds the CRC good stores them with png_set_tRNS(png_ptr,
-   info_ptr, readbuf, num_trans, &trans_values +0x168). Called by png_read_end and png_read_info (Ghidra
-   had dropped all three arguments there). Evidence: 0x01036838 - 0x010369d4 (`sub sp, sp, #0x108`, `tst
-   r0, #1` / `bl png_error`, `tst r0, #4`, `ldrne r0, [r7, #8]` / `tstne r0, #0x10`, `ldrb [r4, #0x15a]`
-   / `cmp #3` / `#2` / `#0`, `ldrh [r6, #0x4c]`, `strh [r6, #0x4e]`, the three `bl png_get_uint_16`, `bl
-   png_warning` / `bl png_crc_finish` at 0x0103696c, `add r3, r4, #0x168` / `bl png_set_tRNS`). */
+/* libpng 1.2.0's png_handle_tRNS(png_ptr, info_ptr, length) (pngrutil.c): png_error "Missing IHDR before
+   tRNS"; for a tRNS after IDAT or a second one, and for a bad length ("Incorrect tRNS chunk length", "Zero
+   length tRNS chunk") or a colour type with alpha ("tRNS chunk not allowed with alpha channel"), a warning
+   and png_crc_finish to skip it (the binary shares that png_warning call); "Missing PLTE before tRNS" is
+   only a warning. Reads a palette image's alpha table (length bytes, at most num_palette +0x14c when PLTE
+   came first, into a 256-byte buffer: CVE-2004-0597, a tRNS longer than 256 bytes before PLTE overruns the
+   stack, fixed in libpng 1.2.6; kept as is), an RGB image's 6-byte colour key (trans_values.red / .green /
+   .blue, +0x16a / +0x16c / +0x16e) or a grey image's 2-byte one (.gray, +0x170), sets num_trans (+0x14e),
+   and when png_crc_finish finds the CRC good stores them with png_set_tRNS(png_ptr, info_ptr, readbuf,
+   num_trans, &trans_values +0x168). Called by png_read_end and png_read_info (Ghidra had dropped all three
+   arguments there). Evidence: 0x01036838 - 0x010369d4 (`sub sp, sp, #0x108`, `tst r0, #1` / `bl
+   png_error`, `tst r0, #4`, `ldrne r0, [r7, #8]` / `tstne r0, #0x10`, `ldrb [r4, #0x15a]` / `cmp #3` /
+   `#2` / `#0`, `ldrh [r6, #0x4c]`, `strh [r6, #0x4e]`, the three `bl png_get_uint_16`, `bl png_warning` /
+   `bl png_crc_finish` at 0x0103696c, `add r3, r4, #0x168` / `bl png_set_tRNS`). */
 void png_handle_tRNS(uint8 *png_ptr,uint8 *info_ptr,uint32 length)
 
 {
