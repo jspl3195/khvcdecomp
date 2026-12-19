@@ -1098,8 +1098,8 @@ void swv_Vec3Cross(uint32 *destination,const uint32 *left,const uint32 *right); 
 void swv_Vec3Subtract(uint32 *destination,const uint32 *left,const uint32 *right);   /* 0x0102C760 GUESS: name, see swv21brew.c */
 void swv_Vec3Negate(uint32 *destination,const uint32 *source);   /* 0x0102C7A8 GUESS: name, see swv21brew.c */
 uint32 swv_Vec3Dot(const uint32 *left,const uint32 *right);   /* 0x0102C7D4 GUESS: name, see swv21brew.c */
-void FUN_0102c820(undefined4 *param_1,undefined4 *param_2,undefined4 param_3);
-undefined8 FUN_0102c868(int *param_1,int *param_2);
+void swv_Vec3ScaleFloat(uint32 *destination,const uint32 *source,uint32 factor);   /* 0x0102C820 GUESS: name, see swv21brew.c */
+int64 swv_Vec3DotFixed(const int32 *left,const int32 *right);   /* 0x0102C868 GUESS: name, see swv21brew.c */
 void FUN_0102c8bc(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,undefined4 param_4);
 void * swv_NewArray(uint32 size);   /* 0x0102CB54 GUESS: name, see swv21brew.c */
 undefined4 FUN_0102cb6c(undefined4 *param_1,undefined4 *param_2);

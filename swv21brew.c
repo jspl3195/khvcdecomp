@@ -13450,7 +13450,7 @@ void FUN_0100f3cc(undefined4 param_1,int param_2,undefined4 param_3,undefined4 *
   local_34 = swv_fflt(*(undefined4 *)(param_2 + 0x48));
   uStack_3c = uVar1;
   uStack_38 = uVar2;
-  FUN_0102c820(auStack_30,&uStack_3c,param_3);
+  swv_Vec3ScaleFloat((uint32 *)auStack_30,(const uint32 *)&uStack_3c,(uint32)param_3);
   FUN_0102cc18(param_1,auStack_30,&local_24);
   return;
 }
@@ -13478,7 +13478,7 @@ void FUN_0100f450(undefined4 param_1,int param_2,undefined4 param_3,undefined4 *
   local_34 = swv_fflt(*(undefined4 *)(param_2 + 0x54));
   uStack_3c = uVar1;
   uStack_38 = uVar2;
-  FUN_0102c820(auStack_30,&uStack_3c,param_3);
+  swv_Vec3ScaleFloat((uint32 *)auStack_30,(const uint32 *)&uStack_3c,(uint32)param_3);
   FUN_0102cc18(param_1,auStack_30,&local_24);
   return;
 }
@@ -17785,7 +17785,7 @@ void FUN_01013c58(int param_1,int param_2,int *param_3,int param_4)
   local_2c = local_38;
   local_28 = local_34;
   local_24 = local_30;
-  iVar3 = FUN_0102c868(&local_38,piVar8);
+  iVar3 = (int32)swv_Vec3DotFixed((const int32 *)&local_38,(const int32 *)piVar8).low;
   if (iVar3 < 1) {
     return;
   }
@@ -17884,7 +17884,7 @@ void FUN_01013e88(int param_1,int param_2)
     iStack_3c = -piVar5[2];
     piVar5 = &iStack_44;
   }
-  iVar2 = FUN_0102c868(piVar5,&iStack_38);
+  iVar2 = (int32)swv_Vec3DotFixed((const int32 *)piVar5,(const int32 *)&iStack_38).low;
   if (iVar2 < 1) {
     return;
   }
@@ -17944,7 +17944,7 @@ void FUN_01013e88(int param_1,int param_2)
    the light (param_1, 0x90 bytes; swvLight_Shade's own routine at +0, set by FUN_01012908 from the
    JSR-184 mode) to the vertex colour param_2: the light colour (+0x48 .. +0x50) scaled by the diffuse
    factor (swv_ColourScale), modulated by the material colour (swv_ColourModulate) and subtracted
-   (swv_ColourSubtract: the factor, FUN_0102c868's dot product, is below 0 when the vertex is lit, so
+   (swv_ColourSubtract: the factor, swv_Vec3DotFixed's dot product, is below 0 when the vertex is lit, so
    this adds the light); the specular term, FUN_01013c58, when +8 is set. */
 void FUN_0101411c(int param_1,int param_2)
 
@@ -17963,7 +17963,7 @@ void FUN_0101411c(int param_1,int param_2)
       local_14 = -piVar2[2];
       piVar2 = &local_1c;
     }
-    iVar1 = FUN_0102c868(piVar2,param_1 + 0x1c);
+    iVar1 = (int32)swv_Vec3DotFixed((const int32 *)piVar2,(const int32 *)(param_1 + 0x1c)).low;
     if (iVar1 < 0) {
       local_1c = *(int *)(param_1 + 0x48);
       local_18 = *(undefined4 *)(param_1 + 0x4c);
@@ -18046,11 +18046,11 @@ void FUN_0101420c(int param_1,int param_2)
     iStack_40 = -piVar8[2];
     piVar8 = &iStack_48;
   }
-  iVar2 = FUN_0102c868(piVar8,&iStack_3c);
+  iVar2 = (int32)swv_Vec3DotFixed((const int32 *)piVar8,(const int32 *)&iStack_3c).low;
   if (iVar2 < 1) {
     return;
   }
-  iVar4 = FUN_0102c868(&iStack_3c,param_1 + 0x1c);
+  iVar4 = (int32)swv_Vec3DotFixed((const int32 *)&iStack_3c,(const int32 *)(param_1 + 0x1c)).low;
   uVar5 = (uint)swv_Vec3ScaleDown(&iStack_3c);
   lVar1 = (longlong)iStack_3c * (longlong)iStack_3c + (longlong)iStack_38 * (longlong)iStack_38 +
           (longlong)iStack_34 * (longlong)iStack_34;
@@ -19412,7 +19412,7 @@ undefined4 FUN_01015a40(undefined4 param_1,int param_2,undefined4 *param_3,undef
       uVar1 = swv_frdiv(local_20,uVar1);
       swv_fcmp_b(uVar1,0);
       if ((bool)in_CY) {
-        FUN_0102c820(auStack_40,&local_28,uVar1);
+        swv_Vec3ScaleFloat((uint32 *)auStack_40,(const uint32 *)&local_28,(uint32)uVar1);
         FUN_0102cc18(&local_34,puVar3,auStack_40);
         swv_fcmp_b(param_4[1],local_30);
         if ((((bool)in_CY) && (swv_fcmp_c(param_3[1],local_30), !(bool)in_CY || (bool)in_ZR)) &&
@@ -19433,7 +19433,7 @@ undefined4 FUN_01015a40(undefined4 param_1,int param_2,undefined4 *param_3,undef
       uVar1 = swv_frdiv(local_24,uVar1);
       swv_fcmp_b(uVar1,0);
       if ((bool)in_CY) {
-        FUN_0102c820(auStack_40,&local_28,uVar1);
+        swv_Vec3ScaleFloat((uint32 *)auStack_40,(const uint32 *)&local_28,(uint32)uVar1);
         FUN_0102cc18(&local_34,puVar3,auStack_40);
         swv_fcmp_b(*param_4,local_34);
         if (((((bool)in_CY) && (swv_fcmp_c(*param_3,local_34), !(bool)in_CY || (bool)in_ZR)) &&
@@ -19454,7 +19454,7 @@ undefined4 FUN_01015a40(undefined4 param_1,int param_2,undefined4 *param_3,undef
       uVar2 = swv_frdiv(local_28,uVar2);
       swv_fcmp_b(uVar2,0);
       if ((bool)in_CY) {
-        FUN_0102c820(auStack_40,&local_28,uVar2);
+        swv_Vec3ScaleFloat((uint32 *)auStack_40,(const uint32 *)&local_28,(uint32)uVar2);
         FUN_0102cc18(&local_34,puVar3,auStack_40);
         swv_fcmp_b(param_4[1],local_30);
         if ((((bool)in_CY) && (swv_fcmp_c(param_3[1],local_30), !(bool)in_CY || (bool)in_ZR)) &&
@@ -19744,12 +19744,16 @@ LAB_0101610c:
                         swv_Vec3Subtract((uint32 *)auStack_1c8,
                                          (const uint32 *)auStack_1a4,
                                          (const uint32 *)auStack_18c);
-                        FUN_0102c820(auStack_1d4,auStack_1c8,local_138);
+                        swv_Vec3ScaleFloat((uint32 *)auStack_1d4,
+                                           (const uint32 *)auStack_1c8,
+                                           (uint32)local_138);
                         FUN_0102cc18(auStack_1e0,auStack_18c,auStack_1d4);
                         swv_Vec3Subtract((uint32 *)&puStack_1ec,
                                          (const uint32 *)local_40,
                                          (const uint32 *)auStack_18c);
-                        FUN_0102c820(&local_1f8,&puStack_1ec,local_13c);
+                        swv_Vec3ScaleFloat((uint32 *)&local_1f8,
+                                           (const uint32 *)&puStack_1ec,
+                                           (uint32)local_13c);
                         FUN_0102cc18(&local_1bc,auStack_1e0,&local_1f8);
                         uVar8 = swv_fsub(local_1b0[0],local_1b0[2]);
                         uVar8 = swv_fmul(uVar8,local_138);
@@ -19802,12 +19806,16 @@ LAB_0101610c:
                       swv_Vec3Subtract((uint32 *)&local_178,
                                        (const uint32 *)auStack_16c,
                                        (const uint32 *)local_5c);
-                      FUN_0102c820(auStack_184,&local_178,local_138);
+                      swv_Vec3ScaleFloat((uint32 *)auStack_184,
+                                         (const uint32 *)&local_178,
+                                         (uint32)local_138);
                       FUN_0102cc18(auStack_190,local_5c,auStack_184);
                       swv_Vec3Subtract((uint32 *)auStack_19c,
                                        (const uint32 *)local_4c,
                                        (const uint32 *)local_5c);
-                      FUN_0102c820(local_1b0 + 2,auStack_19c,local_13c);
+                      swv_Vec3ScaleFloat((uint32 *)(local_1b0 + 2),
+                                         (const uint32 *)auStack_19c,
+                                         (uint32)local_13c);
                       FUN_0102cc18(&local_1b4,auStack_190,local_1b0 + 2);
                       swv_Vec3Copy(&local_148,&local_1b4);
                       FUN_010003cc(local_5c,local_50,0xfffffff4,ADDRESS_OF_FUNCTION_01029bf4_OFFSET_2 + 0x1016598);
@@ -39586,34 +39594,53 @@ uint32 swv_Vec3Dot(const uint32 *left,const uint32 *right)
   return swv_fadd(swv_fmul(right[2],left[2]),sum);
 }
 
-/* ==== 0x0102C820  (file offset 0x2C820)  FUN_0102c820 ================================================ */
-void FUN_0102c820(undefined4 *param_1,undefined4 *param_2,undefined4 param_3)
+/* ==== 0x0102C820  (file offset 0x2C820)  swv_Vec3ScaleFloat ========================================== */
+/* GUESS: name. Scales a three-float vector: destination = source * factor, component by component with
+   swv_fmul(source[i], factor), x first; the three products are stored only after the last, so
+   destination may be source. r0 is left the last product (z), which none of the 9 call sites reads,
+   hence void. The float twin of the fixed-point swv_Vec3Scale. Callers: FUN_0100f3cc and FUN_0100f450
+   (once each), FUN_01015a40 (3) and FUN_01015ce8 (4: a difference from swv_Vec3Subtract scaled, then
+   passed to FUN_0102cc18). Evidence: 0x0102c820 - 0x0102c864 (`ldr r0, [r1]` / `mov r1, r2` / `bl
+   0x0103f604`, the same at #4 and #8, `stm r5, {r7, r8}` / `str r0, [r5, #8]`). */
+void swv_Vec3ScaleFloat(uint32 *destination,const uint32 *source,uint32 factor)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  
-  uVar1 = swv_fmul(*param_2,param_3);
-  uVar2 = swv_fmul(param_2[1],param_3);
-  uVar3 = swv_fmul(param_2[2],param_3);
-  *param_1 = uVar1;
-  param_1[1] = uVar2;
-  param_1[2] = uVar3;
-  return;
+  uint32 x = swv_fmul(source[0],factor);
+  uint32 y = swv_fmul(source[1],factor);
+  uint32 z = swv_fmul(source[2],factor);
+
+  destination[0] = x;
+  destination[1] = y;
+  destination[2] = z;
 }
 
-/* ==== 0x0102C868  (file offset 0x2C868)  FUN_0102c868 ================================================ */
-undefined8 FUN_0102c868(int *param_1,int *param_2)
+/* ==== 0x0102C868  (file offset 0x2C868)  swv_Vec3DotFixed ============================================ */
+/* GUESS: name. The dot product of two 16.16 fixed-point vectors (three int32): the three products
+   signed 32 x 32 -> 64 (`smull`, MULTIPLY_SIGNED_WORDS) summed in 64 bits (`adds` / `adc`, ADD_WORDS;
+   no overflow test), the sum shifted right 16, arithmetic, and all 64 bits returned (r0:r1, as
+   swv_FixedSqrt); every caller reads the low word only. The fixed-point twin of swv_Vec3Dot. Callers,
+   the light terms (the lighting equation is OpenGL 1.3's, section 2.13.1: JSR-184 1.1, Material):
+   FUN_01013c58 (the specular term), FUN_01013e88 (OMNI), FUN_0101411c (DIRECTIONAL: the normal and the
+   light's direction, +0x1c, below 0 when the vertex is lit) and FUN_0101420c (SPOT, twice: the normal
+   and the light vector, then the light vector and the spot direction, the cone's cosine); the normal
+   negated first when the light's +0x80 is set. Evidence: 0x0102c868 - 0x0102c8b8 (`smull r2, r1, r0,
+   r1`, `smull ip, r1, r0, r1` / `adds r2, ip, r2` / `adc r3, r1, r3`, the same for #8, `lsr r0, r0,
+   #0x10` / `orr r0, r0, r1, lsl #16`, `asr r1, r1, #0x10`). */
+int64 swv_Vec3DotFixed(const int32 *left,const int32 *right)
 
 {
-  longlong lVar1;
-  int iVar2;
-  
-  lVar1 = (longlong)*param_2 * (longlong)*param_1 + (longlong)param_2[1] * (longlong)param_1[1] +
-          (longlong)param_2[2] * (longlong)param_1[2];
-  iVar2 = (int)((ulonglong)lVar1 >> 0x20);
-  return CONCAT44(iVar2 >> 0x10,(uint)lVar1 >> 0x10 | iVar2 * 0x10000);
+  int64 sum;
+  int64 product;
+  int64 result;
+
+  MULTIPLY_SIGNED_WORDS(sum,right[0],left[0]);
+  MULTIPLY_SIGNED_WORDS(product,right[1],left[1]);
+  ADD_WORDS(sum,product,sum);
+  MULTIPLY_SIGNED_WORDS(product,right[2],left[2]);
+  ADD_WORDS(sum,product,sum);
+  result.low = sum.low >> 16 | (uint32)sum.high << 16;
+  result.high = sum.high >> 16;
+  return result;
 }
 
 /* ==== 0x0102C8BC  (file offset 0x2C8BC)  FUN_0102c8bc ================================================ */
