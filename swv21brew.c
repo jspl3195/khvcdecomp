@@ -28611,6 +28611,31 @@ void FUN_01020a28(int param_1,int param_2)
   return;
 }
 
+/* ==== 0x01020B34  (file offset 0x20B34)  swvAnimationTrack_SetControllerValue ======================== */
+/* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it; it
+   follows FUN_01020a28), reached only by swvAnimationTrack_SetController's tail jump; written from its
+   disassembly. GUESS: name. Sets the native AnimationTrack track's controller (+0x20) to controller
+   (NULL for none) through FUN_01004848, the reference assignment on the objects' +4 parts (the new
+   one's reference count taken, the old one released by swv_NativeRelease), the result kept less 4. r0
+   is left the kept controller, which no caller reads, hence void. Evidence: 0x01020b34 - 0x01020b60
+   (`ldr r0, [r0, #0x20]`, `addne r1, r1, #4`, `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` /
+   `str r0, [r4, #0x20]`). */
+void swvAnimationTrack_SetControllerValue(uint8 *track,uint8 *controller)
+
+{
+  uint8 *old = *(uint8 **)(track + 0x20);
+  uint8 *kept;
+
+  if (controller != NULL)
+    controller += 4;
+  if (old != NULL)
+    old += 4;
+  kept = (uint8 *)FUN_01004848((int)old,(int)controller);
+  if (kept != NULL)
+    kept -= 4;
+  *(uint8 **)(track + 0x20) = kept;
+}
+
 /* ==== 0x01020B64  (file offset 0x20B64)  FUN_01020b64 ================================================ */
 /* GUESS (not yet rewritten): sets the Graphics3D's clip, the target clipping rectangle (JSR-184 1.1:
    Graphics3D has no setClip; bindTarget sets the viewport to the target's clipping rectangle): the clip x,
@@ -40192,74 +40217,88 @@ int32 swv_Create_AnimationTrack(void **ppObj)
   return result;
 }
 
-/* ==== 0x0102D1C0  (file offset 0x2D1C0)  FUN_0102d1c0 ================================================ */
-int FUN_0102d1c0(int param_1,ISwerveObject **param_2)
+/* ==== 0x0102D1C0  (file offset 0x2D1C0)  swvAnimationTrack_GetController ============================= */
+/* JSR-184 1.1, AnimationTrack.getController: ISwerveObject slot 19 (+0x4c) of AnimationTrack
+   (kh_types.h SwerveAnimationTrackVtbl): in an error frame, the native object's (po->pNative, less 4
+   when not NULL) animation controller, or NULL (+0x20; swv_types.h, AnimationTrack) wrapped for BREW by
+   swv_WrapObject into *ppController (the pointer passed as its +4 part, NULL kept); returns
+   swv_WrapObject's result, or on an error its result code (swv_ErrorToResult). The game calls it
+   (kh_mod.c). Evidence: 0x0102d1c0 - 0x0102d228 (the frame at sp + 4, `ldr r0, [r4, #4]` / `subne r0,
+   r0, #4`, `ldr r0, [r0, #0x20]` / `addne r0, r0, #4`, `bl 0x01039fb4`; Ghidra had dropped the
+   swv_TryPush and swv_ErrorToResult arguments). */
+int32 swvAnimationTrack_GetController(ISwerveObject *po,ISwerveObject **ppController)
 
 {
-  int iVar1;
-  void *pNative;
-  undefined1 auStack_94 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_94));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_94);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    pNative = *(void **)(iVar1 + 0x20);
-    if (pNative != (void *)0x0) {
-      pNative = (void *)((int)pNative + 4);
-    }
-    iVar1 = swv_WrapObject(pNative,param_2);
+  int32 result;
+  const uint8 *track;
+  uint8 *controller;
+  uint8 frame[136];
+
+  result = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (result == 0) {
+    swv_TryArm(frame);
+    track = (const uint8 *)po->pNative;
+    if (track != NULL)
+      track -= 4;
+    controller = *(uint8 *const *)(track + 0x20);
+    if (controller != NULL)
+      controller += 4;
+    result = swv_WrapObject(controller,ppController);
     swv_TryPop();
   }
-  else {
-    iVar1 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return iVar1;
+  else
+    result = (int32)swv_ErrorToResult(result);
+  return result;
 }
 
-/* ==== 0x0102D22C  (file offset 0x2D22C)  FUN_0102d22c ================================================ */
-int FUN_0102d22c(int param_1,ISwerveObject **param_2)
+/* ==== 0x0102D22C  (file offset 0x2D22C)  swvAnimationTrack_GetKeyframeSequence ======================= */
+/* JSR-184 1.1, AnimationTrack.getKeyframeSequence: ISwerveObject slot 21 (+0x54) of AnimationTrack
+   (kh_types.h SwerveAnimationTrackVtbl): in an error frame, the native object's (po->pNative, less 4
+   when not NULL) keyframe sequence (+0x1c; swv_types.h, AnimationTrack) wrapped for BREW by
+   swv_WrapObject into *ppKeyframeSequence (the pointer passed as its +4 part, NULL kept); returns
+   swv_WrapObject's result, or on an error its result code (swv_ErrorToResult). The game calls it
+   (kh_mod.c). Evidence: 0x0102d22c - 0x0102d294 (the frame at sp + 4, `ldr r0, [r4, #4]` / `subne r0,
+   r0, #4`, `ldr r0, [r0, #0x1c]` / `addne r0, r0, #4`, `bl 0x01039fb4`; Ghidra had dropped the
+   swv_TryPush and swv_ErrorToResult arguments). */
+int32 swvAnimationTrack_GetKeyframeSequence(ISwerveObject *po,ISwerveObject **ppKeyframeSequence)
 
 {
-  int iVar1;
-  void *pNative;
-  undefined1 auStack_94 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_94));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_94);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    pNative = *(void **)(iVar1 + 0x1c);
-    if (pNative != (void *)0x0) {
-      pNative = (void *)((int)pNative + 4);
-    }
-    iVar1 = swv_WrapObject(pNative,param_2);
+  int32 result;
+  const uint8 *track;
+  uint8 *sequence;
+  uint8 frame[136];
+
+  result = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (result == 0) {
+    swv_TryArm(frame);
+    track = (const uint8 *)po->pNative;
+    if (track != NULL)
+      track -= 4;
+    sequence = *(uint8 *const *)(track + 0x1c);
+    if (sequence != NULL)
+      sequence += 4;
+    result = swv_WrapObject(sequence,ppKeyframeSequence);
     swv_TryPop();
   }
-  else {
-    iVar1 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return iVar1;
+  else
+    result = (int32)swv_ErrorToResult(result);
+  return result;
 }
 
-/* ==== 0x0102D298  (file offset 0x2D298)  FUN_0102d298 ================================================ */
-void FUN_0102d298(int param_1,undefined4 *param_2)
+/* ==== 0x0102D298  (file offset 0x2D298)  swvAnimationTrack_GetTargetProperty ========================= */
+/* JSR-184 1.1, AnimationTrack.getTargetProperty: ISwerveObject slot 22 (+0x58) of AnimationTrack
+   (kh_types.h SwerveAnimationTrackVtbl): *pProperty = the native object's (po->pNative, less 4 when not
+   NULL) target property (+0x24, a SwerveAnimTarget, 0x100 .. 0x114). No error frame: it cannot fail.
+   Evidence: 0x0102d298 - 0x0102d2ac (`ldr r0, [r0, #4]` / `subne r0, r0, #4`, `ldr r0, [r0, #0x24]` /
+   `str r0, [r1]`). */
+void swvAnimationTrack_GetTargetProperty(ISwerveObject *po,int32 *pProperty)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x24);
-  return;
+  const uint8 *track = (const uint8 *)po->pNative;
+
+  if (track != NULL)
+    track -= 4;
+  *pProperty = *(const int32 *)(track + 0x24);
 }
 
 /* ==== 0x0102D2B0  (file offset 0x2D2B0)  swv_InitVtbl_AnimationTrack ================================= */
@@ -40269,87 +40308,85 @@ void swv_InitVtbl_AnimationTrack(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the AnimationTrack BREW
                        vtable (0x5c bytes = 23 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 2 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
-  swv_InitVtbl_Object3D();
-  pVtbl[0x12] = (void *)(ADDRESS_OF_FUNCTION_0102d310_OFFSET + 0x102d2c8);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_FUNCTION_0102d1c0_OFFSET + 0x102d2d4);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_FUNCTION_0102d3ac_OFFSET + 0x102d2e0);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_FUNCTION_0102d22c_OFFSET + 0x102d2ec);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_FUNCTION_0102d298_OFFSET + 0x102d2f8);
+                       swvObj_QueryInterface's table. Slots 18 - 22: swvAnimationTrack_Init,
+                       GetController, SetController, GetKeyframeSequence, GetTargetProperty
+                       (JSR-184 1.1, AnimationTrack). */
+  /* Ghidra had dropped the argument (r0 = pVtbl at 0x0102d2b8) */
+  swv_InitVtbl_Object3D(pVtbl);
+  pVtbl[0x12] = (void *)(ADDRESS_OF_swvAnimationTrack_Init_OFFSET + 0x102d2c8);
+  pVtbl[0x13] = (void *)(ADDRESS_OF_swvAnimationTrack_GetController_OFFSET + 0x102d2d4);
+  pVtbl[0x14] = (void *)(ADDRESS_OF_swvAnimationTrack_SetController_OFFSET + 0x102d2e0);
+  pVtbl[0x15] = (void *)(ADDRESS_OF_swvAnimationTrack_GetKeyframeSequence_OFFSET + 0x102d2ec);
+  pVtbl[0x16] = (void *)(ADDRESS_OF_swvAnimationTrack_GetTargetProperty_OFFSET + 0x102d2f8);
   return;
 }
 
-/* ==== 0x0102D310  (file offset 0x2D310)  FUN_0102d310 ================================================ */
-undefined4 FUN_0102d310(int param_1,int param_2,int param_3)
+/* ==== 0x0102D310  (file offset 0x2D310)  swvAnimationTrack_Init ====================================== */
+/* JSR-184 1.1, AnimationTrack(KeyframeSequence sequence, int property), the constructor's checks and
+   set-up on a track swv_Create_AnimationTrack has made: ISwerveObject slot 18 (+0x48) of AnimationTrack
+   (kh_types.h SwerveAnimationTrackVtbl; GUESS: the name Init). In an error frame: error -1302
+   (NullPointerException) when the sequence is NULL (pSequence or its native object), error -1301
+   (IllegalArgumentException) when property is not one of the spec's 0x100 .. 0x114 (ALPHA ..
+   VISIBILITY, SwerveAnimTarget), then FUN_010082f0 on the native track (po->pNative, less 4 when not
+   NULL): keeps the sequence (+0x1c, its reference count taken), the property (+0x24), and raises -1301
+   when the sequence is not compatible with the property (the spec's third IllegalArgumentException;
+   FUN_01010dac's mask against the sequence's +0x34). Returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x0102d310 - 0x0102d3a0 (`movs r0, r6` / `ldrne r0, [r6, #4]` / `movs
+   r6, r0` / `subne r6, r0, #4`, `ldreq` / `bleq 0x0102f7e0`, `sub r0, r4, #0x100` / `cmp r0, #0x14` /
+   `ldrhi` / `blhi`, `bl 0x010082f0`; Ghidra had dropped the swv_TryPush and swv_ErrorToResult
+   arguments). */
+int32 swvAnimationTrack_Init(ISwerveObject *po,ISwerveObject *pSequence,int32 property)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_9c [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_9c));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_9c);
-    iVar1 = 0;
-    if (param_2 != 0) {
-      iVar1 = *(int *)(param_2 + 4);
-    }
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (iVar1 == 0) {
+  int32 result = 0;
+  int32 error;
+  uint8 *sequence;
+  uint8 *track;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    sequence = NULL;
+    if (pSequence != NULL)
+      sequence = (uint8 *)pSequence->pNative;
+    if (sequence != NULL)
+      sequence -= 4;
+    if (sequence == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    if (0x14 < param_3 - 0x100U) {
+    if ((uint32)(property - 0x100) > 0x14)
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    iVar2 = *(int *)(param_1 + 4);
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    FUN_010082f0(iVar2,iVar1,param_3);
+    track = (uint8 *)po->pNative;
+    if (track != NULL)
+      track -= 4;
+    FUN_010082f0((int)track,(int)sequence,property);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0102D3AC  (file offset 0x2D3AC)  FUN_0102d3ac ================================================ */
-void FUN_0102d3ac(int param_1,int param_2)
+/* ==== 0x0102D3AC  (file offset 0x2D3AC)  swvAnimationTrack_SetController ============================= */
+/* JSR-184 1.1, AnimationTrack.setController: ISwerveObject slot 20 (+0x50) of AnimationTrack
+   (kh_types.h SwerveAnimationTrackVtbl): the native track (po->pNative, less 4 when not NULL) and the
+   native controller (pController's, less 4; NULL for none, which the spec allows: as an inactive
+   controller) to swvAnimationTrack_SetControllerValue, a tail jump (0x0102d3c8 `b 0x01020b34`; Ghidra
+   had pasted its code here). No error frame, no checks. r0 is left what SetControllerValue leaves (the
+   controller kept), which no caller is known to read, hence void. Evidence: 0x0102d3ac - 0x0102d3c8. */
+void swvAnimationTrack_SetController(ISwerveObject *po,ISwerveObject *pController)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  
-  iVar2 = *(int *)(param_1 + 4);
-  if (iVar2 != 0) {
-    iVar2 = iVar2 + -4;
-  }
-  iVar3 = 0;
-  if (param_2 != 0) {
-    iVar3 = *(int *)(param_2 + 4);
-  }
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  iVar1 = *(int *)(iVar2 + 0x20);
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar3 = FUN_01004848(iVar1,iVar3);
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  *(int *)(iVar2 + 0x20) = iVar3;
-  return;
+  uint8 *track = (uint8 *)po->pNative;
+  uint8 *controller = NULL;
+
+  if (track != NULL)
+    track -= 4;
+  if (pController != NULL)
+    controller = (uint8 *)pController->pNative;
+  if (controller != NULL)
+    controller -= 4;
+  swvAnimationTrack_SetControllerValue(track,controller);
 }
 
 /* ==== 0x0102D3CC  (file offset 0x2D3CC)  swv_Create_Appearance ======================================= */

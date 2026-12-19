@@ -338,6 +338,15 @@ typedef struct SwvSkinBoneSet {
  * the spec's ts = tsref + s (tw - twref)); an AnimationTrack's sample gives its validity as 0x7fffffff
  * (for ever) when the controller is not active (FUN_01010de0). */
 
+/* ---- AnimationTrack (class 2), the native object (no struct yet) -----------------------------
+ * Its fields (JSR-184 1.1, AnimationTrack; the BREW slots 18 - 22, kh_types.h
+ * SwerveAnimationTrackVtbl):
+ *   +0x1c             the keyframe sequence (its reference count taken; getKeyframeSequence,
+ *                     swvAnimationTrack_GetKeyframeSequence)
+ *   +0x20             the animation controller, or NULL (getController / setController,
+ *                     swvAnimationTrack_SetControllerValue)
+ *   +0x24             the target property (SwerveAnimTarget; swvAnimationTrack_GetTargetProperty) */
+
 /* ---- KeyframeSequence (class 12) --------------------------------------------------------------
  * The fields the keyframe code reads (swvKeyframeSequence_*); the Object3D part before +0x1c is not
  * identified yet. The values: JSR-184 1.1, KeyframeSequence (Constant Field Values): interpolation

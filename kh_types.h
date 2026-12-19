@@ -1003,14 +1003,15 @@ typedef struct SwerveVertexBufferVtbl {
     int32 (*SetTexCoords)();                                             /* +0x70 slot 28, 0x0103d0f0 */
 } SwerveVertexBufferVtbl;
 
-/* AnimationTrack */
+/* AnimationTrack: JSR-184 1.1's constructor checks (Init) and four methods */
 typedef struct SwerveAnimationTrackVtbl {
     SwerveObject3DVtbl base;                                             /* +0x00 - +0x44 */
-    int32 (*slot18)();                                                   /* +0x48 slot 18, 0x0102d310 */
+    int32 (*Init)(ISwerveObject *po,ISwerveObject *pSequence,int32 property);
+                                                                         /* +0x48 slot 18, 0x0102d310 */
     int32 (*GetController)(ISwerveObject *po,ISwerveObject **ppo);       /* +0x4c slot 19, 0x0102d1c0 */
-    int32 (*slot20)();                                                   /* +0x50 slot 20, 0x0102d3ac */
+    void (*SetController)(ISwerveObject *po,ISwerveObject *pController);  /* +0x50 slot 20, 0x0102d3ac */
     int32 (*GetKeyframeSequence)(ISwerveObject *po,ISwerveObject **ppo); /* +0x54 slot 21, 0x0102d22c */
-    int32 (*slot22)();                                                   /* +0x58 slot 22, 0x0102d298 */
+    void (*GetTargetProperty)(ISwerveObject *po,int32 *pProperty);       /* +0x58 slot 22, 0x0102d298 */
 } SwerveAnimationTrackVtbl;
 
 /* KeyframeSequence */

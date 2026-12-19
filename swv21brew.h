@@ -827,6 +827,7 @@ void FUN_0102060c(int *param_1,int *param_2,int *param_3,int param_4);
 void swvMaterial_SetColorValue(uint8 *material,uint32 targets,uint32 argb);   /* 0x01020948 GUESS: name, see swv21brew.c */
 void swvVertexBuffer_SetColorsValue(uint8 *buffer,uint8 *colors);   /* 0x010209AC JSR-184 1.1, see swv21brew.c */
 void FUN_01020a28(int param_1,int param_2);
+void swvAnimationTrack_SetControllerValue(uint8 *track,uint8 *controller);   /* 0x01020B34 no Ghidra function; GUESS: name, see swv21brew.c */
 undefined8 FUN_01020b64(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5 );
 void FUN_01020bcc(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5);
 void swvPolygonMode_SetCullingValue(uint8 *mode,int32 culling);   /* 0x01020C1C GUESS: name, see swv21brew.c */
@@ -1117,11 +1118,11 @@ int32 swvAnimationController_SetActiveInterval(ISwerveObject *po,int32 start,int
 int32 swvAnimationController_SetPosition(ISwerveObject *po,uint32 sequenceTime,int32 worldTime);   /* 0x0102CFEC JSR-184 1.1, see swv21brew.c */
 int32 swvAnimationController_SetSpeed(ISwerveObject *po,uint32 speed,int32 worldTime);   /* 0x0102D060 JSR-184 1.1, see swv21brew.c */
 int32 swvAnimationController_SetWeight(ISwerveObject *po,uint32 weight);   /* 0x0102D0D4 JSR-184 1.1, see swv21brew.c */
-int FUN_0102d1c0(int param_1,ISwerveObject **param_2);
-int FUN_0102d22c(int param_1,ISwerveObject **param_2);
-void FUN_0102d298(int param_1,undefined4 *param_2);
-undefined4 FUN_0102d310(int param_1,int param_2,int param_3);
-void FUN_0102d3ac(int param_1,int param_2);
+int32 swvAnimationTrack_GetController(ISwerveObject *po,ISwerveObject **ppController);   /* 0x0102D1C0 JSR-184 1.1, see swv21brew.c */
+int32 swvAnimationTrack_GetKeyframeSequence(ISwerveObject *po,ISwerveObject **ppKeyframeSequence);   /* 0x0102D22C JSR-184 1.1, see swv21brew.c */
+void swvAnimationTrack_GetTargetProperty(ISwerveObject *po,int32 *pProperty);   /* 0x0102D298 JSR-184 1.1, see swv21brew.c */
+int32 swvAnimationTrack_Init(ISwerveObject *po,ISwerveObject *pSequence,int32 property);   /* 0x0102D310 GUESS: name, see swv21brew.c */
+void swvAnimationTrack_SetController(ISwerveObject *po,ISwerveObject *pController);   /* 0x0102D3AC JSR-184 1.1, see swv21brew.c */
 int FUN_0102d42c(int param_1,ISwerveObject **param_2);
 int FUN_0102d498(int param_1,ISwerveObject **param_2);
 void FUN_0102d504(int param_1,undefined4 *param_2);
@@ -1920,11 +1921,11 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_swvAnimationController_GetPosition_OFFSET 0xFFFFFF48   /* was DAT_0102cf78 (word at 0x0102CF78); PC-relative offset: + 0x102cf44 (the pc) = 0x0102CE8C */
 #define ADDRESS_OF_swvAnimationController_SetPosition_OFFSET 0x0000009C   /* was DAT_0102cf7c (word at 0x0102CF7C); PC-relative offset: + 0x102cf50 (the pc) = 0x0102CFEC */
 #define ADDRESS_OF_swvAnimationController_SetSpeed_OFFSET 0x00000104   /* was DAT_0102cf80 (word at 0x0102CF80); PC-relative offset: + 0x102cf5c (the pc) = 0x0102D060 */
-#define ADDRESS_OF_FUNCTION_0102d310_OFFSET 0x00000048   /* was DAT_0102d2fc (word at 0x0102D2FC); PC-relative offset: + 0x102d2c8 (the pc) = 0x0102D310 */
-#define ADDRESS_OF_FUNCTION_0102d1c0_OFFSET 0xFFFFFEEC   /* was DAT_0102d300 (word at 0x0102D300); PC-relative offset: + 0x102d2d4 (the pc) = 0x0102D1C0 */
-#define ADDRESS_OF_FUNCTION_0102d3ac_OFFSET 0x000000CC   /* was DAT_0102d304 (word at 0x0102D304); PC-relative offset: + 0x102d2e0 (the pc) = 0x0102D3AC */
-#define ADDRESS_OF_FUNCTION_0102d22c_OFFSET 0xFFFFFF40   /* was DAT_0102d308 (word at 0x0102D308); PC-relative offset: + 0x102d2ec (the pc) = 0x0102D22C */
-#define ADDRESS_OF_FUNCTION_0102d298_OFFSET 0xFFFFFFA0   /* was DAT_0102d30c (word at 0x0102D30C); PC-relative offset: + 0x102d2f8 (the pc) = 0x0102D298 */
+#define ADDRESS_OF_swvAnimationTrack_Init_OFFSET 0x00000048   /* was DAT_0102d2fc (word at 0x0102D2FC); PC-relative offset: + 0x102d2c8 (the pc) = 0x0102D310 */
+#define ADDRESS_OF_swvAnimationTrack_GetController_OFFSET 0xFFFFFEEC   /* was DAT_0102d300 (word at 0x0102D300); PC-relative offset: + 0x102d2d4 (the pc) = 0x0102D1C0 */
+#define ADDRESS_OF_swvAnimationTrack_SetController_OFFSET 0x000000CC   /* was DAT_0102d304 (word at 0x0102D304); PC-relative offset: + 0x102d2e0 (the pc) = 0x0102D3AC */
+#define ADDRESS_OF_swvAnimationTrack_GetKeyframeSequence_OFFSET 0xFFFFFF40   /* was DAT_0102d308 (word at 0x0102D308); PC-relative offset: + 0x102d2ec (the pc) = 0x0102D22C */
+#define ADDRESS_OF_swvAnimationTrack_GetTargetProperty_OFFSET 0xFFFFFFA0   /* was DAT_0102d30c (word at 0x0102D30C); PC-relative offset: + 0x102d2f8 (the pc) = 0x0102D298 */
 #define ADDRESS_OF_FUNCTION_0102d504_OFFSET 0xFFFFFE74   /* was DAT_0102d718 (word at 0x0102D718); PC-relative offset: + 0x102d690 (the pc) = 0x0102D504 */
 #define ADDRESS_OF_FUNCTION_0102d788_OFFSET 0x000000EC   /* was DAT_0102d71c (word at 0x0102D71C); PC-relative offset: + 0x102d69c (the pc) = 0x0102D788 */
 #define ADDRESS_OF_FUNCTION_0102d51c_OFFSET 0xFFFFFE74   /* was DAT_0102d720 (word at 0x0102D720); PC-relative offset: + 0x102d6a8 (the pc) = 0x0102D51C */
