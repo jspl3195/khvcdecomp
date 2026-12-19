@@ -1175,7 +1175,7 @@ void swvCompositingMode_SetColorWriteEnable(ISwerveObject *po,int32 enable);   /
 int32 swvCompositingMode_SetDepthOffset(ISwerveObject *po,uint32 factor,uint32 units);   /* 0x0102E7B0 JSR-184 1.1, see swv21brew.c */
 void swvCompositingMode_SetDepthTestEnable(ISwerveObject *po,int32 enable);   /* 0x0102E828 JSR-184 1.1, see swv21brew.c */
 void swvCompositingMode_SetDepthWriteEnable(ISwerveObject *po,int32 enable);   /* 0x0102E844 JSR-184 1.1, see swv21brew.c */
-uint FUN_0102e860(uint param_1,byte *param_2,uint param_3);
+uint32 crc32(uint32 crc,const uint8 *buf,uint32 len);   /* 0x0102E860 zlib 1.1.x, see swv21brew.c */
 bool FUN_0102e968(int *param_1,undefined4 param_2,undefined4 param_3);
 void swvFog_GetColor(int param_1,uint *param_2);   /* 0x0102EA40 JSR-184 1.1, see swv21brew.c */
 void swvFog_GetDensity(int param_1,undefined4 *param_2);   /* 0x0102EA5C JSR-184 1.1, see swv21brew.c */
@@ -1344,7 +1344,8 @@ void FUN_010354b4(undefined4 param_1,undefined4 param_2);
 void png_combine_row(uint8 *png_ptr,uint8 *row,int32 mask);   /* 0x010354E0 libpng */
 undefined4 FUN_01035704(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 undefined4 FUN_01035774(int param_1,uint param_2);
-void FUN_01035814(int param_1,undefined4 param_2,undefined4 param_3);
+void png_calculate_crc(uint8 *png_ptr,const uint8 *ptr,uint32 length);   /* 0x010353B4 no Ghidra function; libpng 1.2.0, see swv21brew.c */
+void png_crc_read(uint8 *png_ptr,uint8 *buf,uint32 length);   /* 0x01035814 libpng 1.2.0, see swv21brew.c */
 int FUN_0103583c(int param_1,undefined4 param_2,undefined4 param_3,int param_4);
 int FUN_0103586c(char *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void * FUN_01035a40(int param_1);
@@ -1386,7 +1387,7 @@ void FUN_01037248(int param_1,undefined4 *param_2);
 void FUN_010372a8(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void FUN_010374dc(int param_1,int param_2,int param_3,uint param_4);
 void FUN_01037904(int param_1);
-void FUN_01037a70(int param_1);
+void png_reset_crc(uint8 *png_ptr);   /* 0x01037A70 libpng 1.2.0, see swv21brew.c */
 void FUN_01037a90(int param_1,uint *param_2,uint param_3,uint param_4,uint param_5,uint param_6, int param_7,int param_8,int param_9);
 void FUN_01037c78(int param_1,int param_2,undefined4 param_3,int param_4);
 void FUN_01037cf8(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
@@ -1987,7 +1988,7 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_swvCompositingMode_GetDepthOffsetFactor_OFFSET 0xFFFFFF28   /* was DAT_0102e600 (word at 0x0102E600); PC-relative offset: + 0x102e5b4 (the pc) = 0x0102E4DC */
 #define ADDRESS_OF_swvCompositingMode_GetDepthOffsetUnits_OFFSET 0xFFFFFF34   /* was DAT_0102e604 (word at 0x0102E604); PC-relative offset: + 0x102e5c0 (the pc) = 0x0102E4F4 */
 #define ADDRESS_OF_swvCompositingMode_SetDepthOffset_OFFSET 0x000001E4   /* was DAT_0102e608 (word at 0x0102E608); PC-relative offset: + 0x102e5cc (the pc) = 0x0102E7B0 */
-#define DATA_AT_01040A04_OFFSET 0x00012184   /* was DAT_0102e964 (word at 0x0102E964); PC-relative offset: + 0x102e880 (the pc) = 0x01040A04 */
+#define DATA_AT_01040A04_OFFSET 0x00012184   /* zlib's crc_table (crc32); was DAT_0102e964 (word at 0x0102E964); PC-relative offset: + 0x102e880 (the pc) = 0x01040A04 */
 #define ADDRESS_OF_swvFog_GetColor_OFFSET 0xFFFFFF6C   /* was DAT_0102eb38 (word at 0x0102EB38); PC-relative offset: + 0x102ead4 (the pc) = 0x0102EA40 */
 #define ADDRESS_OF_swvFog_SetColor_OFFSET 0x0000007C   /* was DAT_0102eb3c (word at 0x0102EB3C); PC-relative offset: + 0x102eae0 (the pc) = 0x0102EB5C */
 #define ADDRESS_OF_swvFog_GetDensity_OFFSET 0xFFFFFF70   /* was DAT_0102eb40 (word at 0x0102EB40); PC-relative offset: + 0x102eaec (the pc) = 0x0102EA5C */

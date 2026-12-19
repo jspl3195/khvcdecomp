@@ -42042,36 +42042,35 @@ void swvCompositingMode_SetDepthWriteEnable(ISwerveObject *po,int32 enable)
   *(int32 *)(mode + 0x28) = enable != 0;
 }
 
-/* ==== 0x0102E860  (file offset 0x2E860)  FUN_0102e860 ================================================ */
-uint FUN_0102e860(uint param_1,byte *param_2,uint param_3)
+/* ==== 0x0102E860  (file offset 0x2E860)  crc32 ======================================================= */
+/* zlib 1.1.x's crc32(crc, buf, len) (crc32.c, Mark Adler; the byte-wise DO1 / DO8 form, which zlib
+   1.2.0 replaced with the word-wise crc32_little / crc32_big, so the engine's zlib is 1.1.4 or older;
+   libpng 1.2.0 came with 1.1.3): the CRC-32 (reflected polynomial 0xEDB88320) of len bytes at buf
+   continued from crc; 0 when buf is NULL (so crc32(0, NULL, 0) gives the initial value, png_reset_crc).
+   crc_table is zlib's static table at 0x01040A04 (256 words, the same as the generated table). The
+   8-byte passes (DO8, unrolled in the binary) are the inner loop here. Used for the PNG chunk CRCs only
+   (png_calculate_crc); the M3G checksum is adler32. Evidence: 0x0102e860 - 0x0102e960 (`cmp r1, #0` /
+   `moveq r0, #0` / `bxeq lr`, `mvn ip, r0`, eight `ldrb` / `eor` / `and #0xff` / `ldr [r0, r, lsl #2]`
+   / `eor ..., lsr #8`, `cmp r2, #8` / `bhs`, the byte loop `subs r2, r2, #1` / `bne`, `mvn r0, ip`). */
+uint32 crc32(uint32 crc,const uint8 *buf,uint32 len)
 
 {
-  int iVar1;
-  uint uVar2;
-  byte *pbVar3;
-  
-  if (param_2 != (byte *)0x0) {
-    param_1 = ~param_1;
-    iVar1 = DATA_AT_01040A04_OFFSET + 0x102e880;
-    for (; 7 < param_3; param_3 = param_3 - 8) {
-      uVar2 = *(uint *)(iVar1 + ((*param_2 ^ param_1) & 0xff) * 4) ^ param_1 >> 8;
-      uVar2 = *(uint *)(iVar1 + ((param_2[1] ^ uVar2) & 0xff) * 4) ^ uVar2 >> 8;
-      uVar2 = *(uint *)(iVar1 + ((param_2[2] ^ uVar2) & 0xff) * 4) ^ uVar2 >> 8;
-      uVar2 = *(uint *)(iVar1 + ((param_2[3] ^ uVar2) & 0xff) * 4) ^ uVar2 >> 8;
-      uVar2 = *(uint *)(iVar1 + ((param_2[4] ^ uVar2) & 0xff) * 4) ^ uVar2 >> 8;
-      uVar2 = *(uint *)(iVar1 + ((param_2[5] ^ uVar2) & 0xff) * 4) ^ uVar2 >> 8;
-      pbVar3 = param_2 + 7;
-      uVar2 = *(uint *)(iVar1 + ((param_2[6] ^ uVar2) & 0xff) * 4) ^ uVar2 >> 8;
-      param_2 = param_2 + 8;
-      param_1 = *(uint *)(iVar1 + ((*pbVar3 ^ uVar2) & 0xff) * 4) ^ uVar2 >> 8;
-    }
-    for (; param_3 != 0; param_3 = param_3 - 1) {
-      param_1 = *(uint *)(iVar1 + ((*param_2 ^ param_1) & 0xff) * 4) ^ param_1 >> 8;
-      param_2 = param_2 + 1;
-    }
-    return ~param_1;
+  const uint32 *crc_table = (const uint32 *)(DATA_AT_01040A04_OFFSET + 0x102e880);
+  int32 i;
+
+  if (buf == NULL)
+    return 0;
+  crc = ~crc;
+  while (len >= 8) {
+    for (i = 0; i < 8; i++)
+      crc = crc_table[(crc ^ *buf++) & 0xff] ^ crc >> 8;
+    len -= 8;
   }
-  return 0;
+  while (len != 0) {
+    crc = crc_table[(crc ^ *buf++) & 0xff] ^ crc >> 8;
+    len--;
+  }
+  return ~crc;
 }
 
 /* ==== 0x0102E968  (file offset 0x2E968)  FUN_0102e968 ================================================ */
@@ -49330,6 +49329,32 @@ int swvRenderer_DepthBuffer(int param_1)
   return iVar2;
 }
 
+/* ==== 0x010353B4  (file offset 0x353B4)  png_calculate_crc =========================================== */
+/* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it; it
+   follows swvRenderer_DepthBuffer), reached only by png_crc_read's tail jump; written from its
+   disassembly. libpng 1.2.0's png_calculate_crc(png_ptr, ptr, length) (png.c): the CRC is skipped for
+   an ancillary chunk (bit 0x20 of chunk_name[0], +0x150) when the flags (+0xa0) have both
+   PNG_FLAG_CRC_ANCILLARY_USE 0x100 and PNG_FLAG_CRC_ANCILLARY_NOWARN 0x200, and for a critical one when
+   they have PNG_FLAG_CRC_CRITICAL_IGNORE 0x800; else the png_struct's crc (+0x144) = crc32(crc, ptr,
+   length). Evidence: 0x010353b4 - 0x01035400 (`ldrb r3, [r4, #0x150]` / `tst r3, #0x20`, `ldr r3, [r4,
+   #0xa0]`, `mov ip, #0x300` / `bics r3, ip, r3`, `tst r3, #0x800`, `ldr r0, [r4, #0x144]` / `bl
+   0x0102e860` / `str r0, [r4, #0x144]`). */
+void png_calculate_crc(uint8 *png_ptr,const uint8 *ptr,uint32 length)
+
+{
+  int32 need_crc = 1;
+  uint32 flags = *(const uint32 *)(png_ptr + 0xa0);
+
+  if ((png_ptr[0x150] & 0x20) != 0) {   /* ancillary */
+    if ((flags & 0x300) == 0x300)
+      need_crc = 0;
+  }
+  else if ((flags & 0x800) != 0)        /* critical */
+    need_crc = 0;
+  if (need_crc != 0)
+    *(uint32 *)(png_ptr + 0x144) = crc32(*(const uint32 *)(png_ptr + 0x144),ptr,length);
+}
+
 /* ==== 0x01035404  (file offset 0x35404)  FUN_01035404 ================================================ */
 void FUN_01035404(undefined4 param_1,byte *param_2)
 
@@ -49522,10 +49547,11 @@ undefined4 FUN_01035774(int param_1,uint param_2)
   
   uVar2 = *(uint *)(param_1 + 0xe4);
   for (; uVar2 < param_2; param_2 = param_2 - uVar2) {
-    FUN_01035814(param_1,*(undefined4 *)(param_1 + 0xe0),*(undefined4 *)(param_1 + 0xe4));
+    png_crc_read((uint8 *)param_1,*(uint8 **)(param_1 + 0xe0),*(undefined4 *)(param_1 + 0xe4));
   }
   if (param_2 != 0) {
-    FUN_01035814(param_1,*(undefined4 *)(param_1 + 0xe0));
+    /* Ghidra had dropped the length */
+    png_crc_read((uint8 *)param_1,*(uint8 **)(param_1 + 0xe0),param_2);
   }
   iVar1 = FUN_01035704(param_1);
   if (iVar1 == 0) {
@@ -49543,34 +49569,16 @@ LAB_01035800:
   return 1;
 }
 
-/* ==== 0x01035814  (file offset 0x35814)  FUN_01035814 ================================================ */
-void FUN_01035814(int param_1,undefined4 param_2,undefined4 param_3)
+/* ==== 0x01035814  (file offset 0x35814)  png_crc_read ================================================ */
+/* libpng 1.2.0's png_crc_read(png_ptr, buf, length) (pngrutil.c): png_read_data(png_ptr, buf, length),
+   then png_calculate_crc on the same bytes, a tail jump (0x01035838 `b 0x010353b4`; Ghidra had pasted
+   its code here, with three phantom crc32 arguments and a goto). Evidence: 0x01035814 - 0x01035838 (`bl
+   0x01036b2c`, r0 - r2 restored, `pop {r4, r5, r6, lr}` / `b 0x010353b4`). */
+void png_crc_read(uint8 *png_ptr,uint8 *buf,uint32 length)
 
 {
-  bool bVar1;
-  undefined4 uVar2;
-  uint uVar3;
-  undefined4 unaff_r4;
-  undefined4 in_lr;
-  
-  png_read_data((uint8 *)param_1,(uint8 *)param_2,param_3);
-  bVar1 = true;
-  uVar3 = *(uint *)(param_1 + 0xa0);
-  if ((*(byte *)(param_1 + 0x150) & 0x20) == 0) {
-    if ((uVar3 & 0x800) == 0) goto LAB_010353ec;
-  }
-  else {
-    uVar3 = ~uVar3 & 0x300;
-    if (uVar3 != 0) goto LAB_010353ec;
-  }
-  bVar1 = false;
-LAB_010353ec:
-  if (bVar1) {
-    uVar2 = FUN_0102e860(*(undefined4 *)(param_1 + 0x144),param_2,param_3,uVar3,unaff_r4,in_lr);
-    *(undefined4 *)(param_1 + 0x144) = uVar2;
-    return;
-  }
-  return;
+  png_read_data(png_ptr,buf,length);
+  png_calculate_crc(png_ptr,buf,length);
 }
 
 /* ==== 0x0103583C  (file offset 0x3583C)  FUN_0103583c ================================================ */
@@ -50269,10 +50277,11 @@ undefined4 FUN_01036474(int param_1,int param_2,uint param_3,undefined4 param_4)
   }
   uVar2 = *(uint *)(param_1 + 0xe4);
   for (; uVar2 < param_3; param_3 = param_3 - uVar2) {
-    FUN_01035814(param_1,*(undefined4 *)(param_1 + 0xe0),*(undefined4 *)(param_1 + 0xe4));
+    png_crc_read((uint8 *)param_1,*(uint8 **)(param_1 + 0xe0),*(undefined4 *)(param_1 + 0xe4));
   }
   if (param_3 != 0) {
-    FUN_01035814(param_1,*(undefined4 *)(param_1 + 0xe0));
+    /* Ghidra had dropped the length */
+    png_crc_read((uint8 *)param_1,*(uint8 **)(param_1 + 0xe0),param_3);
   }
   iVar1 = FUN_01035704(param_1);
   if (iVar1 == 0) {
@@ -50313,7 +50322,7 @@ void FUN_010364d4(int param_1,undefined4 param_2,int param_3)
     png_error((uint8 *)param_1,(const char *)(STRING_INVALID_IHDR_CHUNK_OFFSET + 0x1036510));
   }
   *(uint *)(param_1 + 0x9c) = *(uint *)(param_1 + 0x9c) | 1;
-  FUN_01035814(param_1,auStack_28,0xd);
+  png_crc_read((uint8 *)param_1,(uint8 *)auStack_28,0xd);
   FUN_01035774(param_1,0);
   iVar1 = FUN_01036438(auStack_28);
   uVar2 = FUN_01036438(auStack_24);
@@ -50382,7 +50391,7 @@ LAB_01036660:
         uVar1 = swv_rt_sdiv(3,param_3).low;
         puVar4 = local_318;
         for (iVar3 = 0; iVar3 < (int)uVar1; iVar3 = iVar3 + 1) {
-          FUN_01035814(param_1,&local_31c,3);
+          png_crc_read((uint8 *)param_1,(uint8 *)&local_31c,3);
           *puVar4 = local_31c;
           puVar4[1] = local_31b;
           puVar4[2] = local_31a;
@@ -50488,7 +50497,7 @@ void FUN_01036838(int param_1,int param_2,uint param_3)
     }
     else if (*(ushort *)(param_1 + 0x14c) < param_3) goto LAB_01036968;
     if (param_3 != 0) {
-      FUN_01035814(param_1,auStack_118,param_3);
+      png_crc_read((uint8 *)param_1,(uint8 *)auStack_118,param_3);
       *(short *)(param_1 + 0x14e) = (short)param_3;
 LAB_010369a4:
       iVar4 = FUN_01035774(param_1,0);
@@ -50503,7 +50512,7 @@ LAB_010369a4:
   }
   else if (cVar1 == '\x02') {
     if (param_3 == 6) {
-      FUN_01035814(param_1,&local_120,6);
+      png_crc_read((uint8 *)param_1,(uint8 *)&local_120,6);
       *(undefined2 *)(param_1 + 0x14e) = 1;
       uVar2 = FUN_01036424(&local_120);
       *(undefined2 *)(param_1 + 0x16a) = uVar2;
@@ -50516,7 +50525,7 @@ LAB_010369a4:
   }
   else if (cVar1 == '\0') {
     if (param_3 == 2) {
-      FUN_01035814(param_1,&local_120,2);
+      png_crc_read((uint8 *)param_1,(uint8 *)&local_120,2);
       *(undefined2 *)(param_1 + 0x14e) = 1;
       uVar2 = FUN_01036424(&local_120);
       *(undefined2 *)(param_1 + 0x170) = uVar2;
@@ -50537,11 +50546,7 @@ undefined4 FUN_010369f4(int param_1,undefined4 param_2,uint param_3,undefined4 p
 
 {
   int iVar1;
-  undefined4 unaff_r4;
-  undefined4 unaff_r5;
   uint uVar2;
-  undefined4 unaff_r6;
-  undefined4 in_lr;
   
   if (((*(uint *)(param_1 + 0x9c) & 4) != 0) &&
      (iVar1 = swv_memcmp(param_1 + 0x150,STRING_IDAT_OFFSET + 0x1036a20,4), iVar1 != 0)) {
@@ -50553,11 +50558,11 @@ undefined4 FUN_010369f4(int param_1,undefined4 param_2,uint param_3,undefined4 p
   }
   uVar2 = *(uint *)(param_1 + 0xe4);
   for (; uVar2 < param_3; param_3 = param_3 - uVar2) {
-    FUN_01035814(param_1,*(undefined4 *)(param_1 + 0xe0),*(undefined4 *)(param_1 + 0xe4),param_4,
-                 unaff_r4,unaff_r5,unaff_r6,in_lr);
+    png_crc_read((uint8 *)param_1,*(uint8 **)(param_1 + 0xe0),*(undefined4 *)(param_1 + 0xe4));
   }
   if (param_3 != 0) {
-    FUN_01035814(param_1,*(undefined4 *)(param_1 + 0xe0));
+    /* Ghidra had dropped the length */
+    png_crc_read((uint8 *)param_1,*(uint8 **)(param_1 + 0xe0),param_3);
   }
   iVar1 = FUN_01035704(param_1);
   if (iVar1 == 0) {
@@ -50740,8 +50745,8 @@ void FUN_01036c24(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
   do {
     png_read_data((uint8 *)param_1,(uint8 *)&uStack_28,4);
     iVar1 = FUN_01036438(&uStack_28);
-    FUN_01037a70(param_1);
-    FUN_01035814(param_1,iVar4,4);
+    png_reset_crc((uint8 *)param_1);
+    png_crc_read((uint8 *)param_1,(uint8 *)iVar4,4);
     iVar2 = swv_memcmp(iVar4,STRING_IHDR_OFFSET + 0x1036ca0,4);
     if (iVar2 == 0) {
       FUN_010364d4(param_1,param_2,iVar1);
@@ -50955,8 +50960,8 @@ void FUN_01036f6c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
         png_read_data((uint8 *)param_1,(uint8 *)&uStack_2c,4);
         uVar5 = FUN_01036438(&uStack_2c);
         *(undefined4 *)(param_1 + 0x140) = uVar5;
-        FUN_01037a70(param_1);
-        FUN_01035814(param_1,param_1 + 0x150,4);
+        png_reset_crc((uint8 *)param_1);
+        png_crc_read((uint8 *)param_1,(uint8 *)(param_1 + 0x150),4);
         iVar3 = swv_memcmp(param_1 + 0x150,iVar6,4);
         if (iVar3 != 0) {
           png_error((uint8 *)param_1,(const char *)iVar7);
@@ -50967,7 +50972,7 @@ void FUN_01036f6c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
       if (*(uint *)(param_1 + 0x140) < *(uint *)(param_1 + 0xe4)) {
         *(uint *)(param_1 + 0xac) = *(uint *)(param_1 + 0x140);
       }
-      FUN_01035814(param_1,*(undefined4 *)(param_1 + 0xe0),*(undefined4 *)(param_1 + 0xac));
+      png_crc_read((uint8 *)param_1,*(uint8 **)(param_1 + 0xe0),*(undefined4 *)(param_1 + 0xac));
       *(int *)(param_1 + 0x140) = *(int *)(param_1 + 0x140) - *(int *)(param_1 + 0xac);
     }
     iVar3 = FUN_01026d84(param_1 + 0xa8,1);
@@ -51080,8 +51085,8 @@ void FUN_010372a8(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
         while( true ) {
           png_read_data((uint8 *)param_1,(uint8 *)&uStack_28,4);
           uVar1 = FUN_01036438(&uStack_28);
-          FUN_01037a70(param_1);
-          FUN_01035814(param_1,iVar4,4);
+          png_reset_crc((uint8 *)param_1);
+          png_crc_read((uint8 *)param_1,(uint8 *)iVar4,4);
           iVar2 = swv_memcmp(iVar4,STRING_IHDR_OFFSET_2 + 0x10373ac,4);
           if (iVar2 != 0) break;
           FUN_010364d4(param_1,param_2,uVar1);
@@ -51160,8 +51165,8 @@ switchD_01037524_default:
           png_read_data((uint8 *)param_1,(uint8 *)&local_28,4);
           uVar2 = FUN_01036438(&local_28);
           *(undefined4 *)(param_1 + 0x140) = uVar2;
-          FUN_01037a70(param_1);
-          FUN_01035814(param_1,param_1 + 0x150,4);
+          png_reset_crc((uint8 *)param_1);
+          png_crc_read((uint8 *)param_1,(uint8 *)(param_1 + 0x150),4);
           iVar3 = swv_memcmp(param_1 + 0x150,iVar4 + 0x103765c,4);
           if (iVar3 != 0) {
             png_error((uint8 *)param_1,(const char *)iVar6);
@@ -51172,7 +51177,7 @@ switchD_01037524_default:
         if (*(uint *)(param_1 + 0x140) < *(uint *)(param_1 + 0xe4)) {
           *(uint *)(param_1 + 0xac) = *(uint *)(param_1 + 0x140);
         }
-        FUN_01035814(param_1,*(undefined4 *)(param_1 + 0xe0),*(undefined4 *)(param_1 + 0xac));
+        png_crc_read((uint8 *)param_1,*(uint8 **)(param_1 + 0xe0),*(undefined4 *)(param_1 + 0xac));
         *(int *)(param_1 + 0x140) = *(int *)(param_1 + 0x140) - *(int *)(param_1 + 0xac);
       }
       iVar3 = FUN_01026d84(param_1 + 0xa8,1);
@@ -51346,15 +51351,14 @@ void FUN_01037904(int param_1)
   return;
 }
 
-/* ==== 0x01037A70  (file offset 0x37A70)  FUN_01037a70 ================================================ */
-void FUN_01037a70(int param_1)
+/* ==== 0x01037A70  (file offset 0x37A70)  png_reset_crc =============================================== */
+/* libpng 1.2.0's png_reset_crc(png_ptr) (png.c): the png_struct's crc (+0x144) = crc32(0, NULL, 0), the
+   initial value (0). Evidence: 0x01037a70 - 0x01037a8c (`mov r0, #0` / `mov r2, #0` / `mov r1, #0` /
+   `bl 0x0102e860` / `str r0, [r4, #0x144]`). */
+void png_reset_crc(uint8 *png_ptr)
 
 {
-  undefined4 uVar1;
-  
-  uVar1 = FUN_0102e860(0,0,0);
-  *(undefined4 *)(param_1 + 0x144) = uVar1;
-  return;
+  *(uint32 *)(png_ptr + 0x144) = crc32(0,NULL,0);
 }
 
 /* ==== 0x01037A90  (file offset 0x37A90)  FUN_01037a90 ================================================ */
