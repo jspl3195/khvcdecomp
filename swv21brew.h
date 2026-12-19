@@ -1154,7 +1154,7 @@ int32 swvBackground_SetCrop(ISwerveObject *po,int32 cropX,int32 cropY,int32 widt
 void swvBackground_SetDepthClearEnable(ISwerveObject *po,int32 enable);   /* 0x0102DE64 JSR-184 1.1, see swv21brew.c */
 int32 swvBackground_SetImage(ISwerveObject *po,ISwerveObject *pImage);   /* 0x0102DE80 JSR-184 1.1, see swv21brew.c */
 int32 swvBackground_SetImageMode(ISwerveObject *po,int32 modeX,int32 modeY);   /* 0x0102DEEC JSR-184 1.1, see swv21brew.c */
-int FUN_0102df78(int param_1,int param_2);
+int32 swv_GrowCapacity(int32 needed,int32 capacity);   /* 0x0102DF78 GUESS: name, see swv21brew.c */
 undefined4 swvCamera_GetProjectionParams(int param_1,undefined4 param_2,undefined4 param_3,undefined4 *param_4);   /* 0x0102E06C JSR-184 1.1, see swv21brew.c */
 undefined4 swvCamera_GetProjectionTransform(int param_1,int param_2,undefined4 *param_3);   /* 0x0102E0DC JSR-184 1.1, see swv21brew.c */
 undefined4 swvCamera_SetGeneric(int param_1,int param_2);   /* 0x0102E1B0 JSR-184 1.1, see swv21brew.c */

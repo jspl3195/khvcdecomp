@@ -2874,21 +2874,21 @@ void swvObject3D_AddAnimationTrackValue(uint8 *object,uint8 *track)
    - 0x01002c68): inserts the AnimationTrack track into an Object3D's track list tracks (0x20 bytes, two
    engine dynamic arrays: the tracks, +4 the items, +8 the count, kept grouped by property, track +0x24;
    and at +0x10 each group's track count, +0x14 the items, +0x18 the count, +0x1c the capacity). Error
-   -1301 (IllegalArgumentException; swv_Throw, which does not return) for a track already in the list,
-   or for one on a property already animated whose keyframe sequence (+0x1c; none counts as 0) has another
+   -1301 (IllegalArgumentException; swv_Throw, which does not return) for a track already in the list, or
+   for one on a property already animated whose keyframe sequence (+0x1c; none counts as 0) has another
    component count (+0x34, the spec's keyframe size: JSR-184 1.1, Object3D.addAnimationTrack). Walking the
    tracks, the group number goes up at each change of property (as swvObject3D_RemoveAnimationTrackValue
    does); the track is inserted (FUN_01013368, given the address of the track) before the first track on
    its property, or after all of them for a new property (the spec leaves the order undefined); its count
    of references (+8) up; its group's count up, or for a new property a count of 1 appended to the second
-   array (grown first when full: its engine vtable +4 with the new capacity, FUN_0102df78(count + 1,
+   array (grown first when full: its engine vtable +4 with the new capacity, swv_GrowCapacity(count + 1,
    capacity), and the count). Evidence: 0x01002b00 - 0x01002c68 (`push {r0, r1, ...}` the track kept at sp
    + 8, `cmp r0, r1` / `bleq` the duplicate test; `mov r2, #0xff` / `mvn r7, #0x0` / `mov r1, r6` / `ldr
    r8, [r4, #0x18]`, `cmp r2, r0` / `movne r2, r0` / `addne r7, r7, #1`, `cmp ip, r0` / `bne`, `ldrne r0,
    [r0, #0x34]` twice / `cmp r1, r0` / `blne`, `mov r1, r5` / `mov r8, r7`; `add r2, sp, #0x8` / `bl
    0x01013368`, `ldr r1, [r0, #4]` / `add r1, r1, #1` on track + 8, `cmp r0, r8` / `ldrgt` / `addgt`, `ldr
-   r1, [r4, #0xc]` kept as FUN_0102df78's r1, `blx r3`, `str r1, [r0]`). No result (r0 is left pointing at
-   the count it stored). */
+   r1, [r4, #0xc]` kept as swv_GrowCapacity's r1, `blx r3`, `str r1, [r0]`). No result (r0 is left pointing
+   at the count it stored). */
 void swvObject3D_InsertAnimationTrack(uint8 *tracks,uint8 *track)
 
 {
@@ -2931,7 +2931,7 @@ void swvObject3D_InsertAnimationTrack(uint8 *tracks,uint8 *track)
     (*(int32 **)(tracks + 0x14))[target]++;
   else {
     if (*(int32 *)(counts + 8) == *(int32 *)(counts + 0xc)) {
-      capacity = FUN_0102df78(*(int32 *)(counts + 8) + 1,*(int32 *)(counts + 0xc));
+      capacity = swv_GrowCapacity(*(int32 *)(counts + 8) + 1,*(int32 *)(counts + 0xc));
       vtable = *(int32 *)counts;
       /* engine virtual call, slot +0x4: the group count array's growth to capacity */
       (*(code *)(*(int32 *)(vtable + 4) + vtable))(counts,capacity,*(int32 *)(counts + 8));
@@ -2971,7 +2971,8 @@ int FUN_01002c70(int param_1,int param_2)
       }
       local_9c[0] = param_2;
       if (*(int *)(param_1 + 0xb8) == *(int *)(param_1 + 0xbc)) {
-        uVar1 = FUN_0102df78(*(int *)(param_1 + 0xb8) + 1);
+        /* Ghidra had dropped the capacity */
+        uVar1 = swv_GrowCapacity(*(int *)(param_1 + 0xb8) + 1,*(int *)(param_1 + 0xbc));
         iVar2 = *(int *)(param_1 + 0xb0);
         /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
            the object's class) */
@@ -3043,7 +3044,8 @@ undefined4 FUN_01002dfc(undefined1 *param_1,int param_2,int param_3)
   local_1c = param_2;
   iStack_18 = param_3;
   if (*(int *)(param_1 + 0xfc) == *(int *)(param_1 + 0x100)) {
-    uVar1 = FUN_0102df78(*(int *)(param_1 + 0xfc) + 1);
+    /* Ghidra had dropped the capacity */
+    uVar1 = swv_GrowCapacity(*(int *)(param_1 + 0xfc) + 1,*(int *)(param_1 + 0x100));
     iVar2 = *(int *)(param_1 + 0xf4);
     /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
        object's class) */
@@ -3062,7 +3064,8 @@ undefined4 FUN_01002dfc(undefined1 *param_1,int param_2,int param_3)
     puVar3 = auStack_64;
   }
   if (*(int *)(param_1 + 0x10c) == *(int *)(param_1 + 0x110)) {
-    uVar1 = FUN_0102df78(*(int *)(param_1 + 0x10c) + 1);
+    /* Ghidra had dropped the capacity */
+    uVar1 = swv_GrowCapacity(*(int *)(param_1 + 0x10c) + 1,*(int *)(param_1 + 0x110));
     iVar2 = *(int *)(param_1 + 0x104);
     /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
        object's class) */
@@ -3196,7 +3199,7 @@ void FUN_0100300c(int param_1,uint param_2,uint param_3,int param_4,int param_5,
 /* GUESS: name. Adds the aligned node node to the alignment reference tracker tracker (swv_types.h, the
    alignment reference trackers): nothing for a NULL node or one already in its node array (+8: +0xc the
    items, +0x10 the count, read once for the search); otherwise appended, the array grown first when full
-   (its engine vtable +4, given the new capacity from FUN_0102df78(count + 1, capacity) and the count).
+   (its engine vtable +4, given the new capacity from swv_GrowCapacity(count + 1, capacity) and the count).
    Called by swvAlignment_RegisterReference. Ghidra had read r2 / r3 as more parameters (r0 / r1 are only
    pushed, the node kept on the stack). Evidence: 0x010031a0 - 0x01003230 (`push {r0, r1, r4, lr}` / `ldr
    r12, [sp, #4]` / `cmp r12, #0`, `ldr r3, [r0, #0x10]` before the loop, `cmp r2, r12` / `beq` to the
@@ -3218,7 +3221,7 @@ void swvAlignmentTracker_AddNode(uint8 *tracker,uint8 *node)
     if (i >= count) {
       count = *(int32 *)(nodes + 8);
       if (count == *(int32 *)(nodes + 0xc)) {
-        capacity = FUN_0102df78(count + 1,*(int32 *)(nodes + 0xc));
+        capacity = swv_GrowCapacity(count + 1,*(int32 *)(nodes + 0xc));
         vtable = *(int32 *)nodes;
         /* engine virtual call, slot +0x4: the node array's grow (GUESS; as in FUN_01023184), r1 the new
            capacity, r2 the count */
@@ -3239,8 +3242,8 @@ void swvAlignmentTracker_AddNode(uint8 *tracker,uint8 *node)
    0xffff (65535; a signed compare of the wrapped sum); then a 10-byte record (the weight, the two 16-bit
    vertex numbers, the bone's 16-bit index from FUN_01002c70; 12 bytes zeroed on the stack) appended to the
    engine dynamic array at +0xc0 (+0xc4 the items, 12 bytes each, +0xc8 the count, +0xcc the capacity; when
-   full, its vtable +4 called with the new capacity from FUN_0102df78(count + 1, capacity) and the count),
-   the bone's at-rest matrix (+4 in its 0x90-byte entry of +0xb4) set by FUN_010048e4
+   full, its vtable +4 called with the new capacity from swv_GrowCapacity(count + 1, capacity) and the
+   count), the bone's at-rest matrix (+4 in its 0x90-byte entry of +0xb4) set by FUN_010048e4
    (this.getTransformTo(bone); -1000 ArithmeticException when it cannot be inverted, its result not read
    here) with its +0xc, +0x1c, +0x2c cleared and +0x3c 1.0, +0xac raised to the last vertex, +0xf0 cleared
    (to be rebuilt). No result: Ghidra's 64-bit one was the saved r0 (the mesh) and a stack word, restored
@@ -3248,8 +3251,8 @@ void swvAlignmentTracker_AddNode(uint8 *tracker,uint8 *node)
    `bleq`, `cmp r10, #0x0` / `blle`, `ldr r1, [r4, #0x38]` / `cmp r1, r5` / `bl 0x01013ac8` with r1 the
    skeleton, `cmp r6, #0x0` / `blle`, `add r9, r7, r6`, `cmp r7, #0x0` / `blt`, `subs r12, r9, #0xff00` /
    `subges r12, r12, #0xff` / `ble`, `stmia r0!, {r1, r2}` / `str r1`, the three `strh`, `ldr r1, [r4,
-   #0xcc]` kept as FUN_0102df78's r1 (Ghidra had dropped it), `blx r3`, `mov r2, #0xa` / `bl 0x01000188`,
-   `str r2, [r6, #0xc]!` / `str r1, [r6, #0x30]`, `strcc r0, [r4, #0xac]`). */
+   #0xcc]` kept as swv_GrowCapacity's r1 (Ghidra had dropped it), `blx r3`, `mov r2, #0xa` / `bl
+   0x01000188`, `str r2, [r6, #0xc]!` / `str r1, [r6, #0x30]`, `strcc r0, [r4, #0xac]`). */
 void swvSkinnedMesh_AddTransform(uint8 *mesh,uint8 *bone,int32 weight,int32 firstVertex,int32 numVertices)
 
 {
@@ -3284,7 +3287,7 @@ void swvSkinnedMesh_AddTransform(uint8 *mesh,uint8 *bone,int32 weight,int32 firs
   halves[3] = (uint16)numVertices;
   halves[4] = (uint16)boneIndex;
   if (*(int32 *)(list + 8) == *(int32 *)(list + 0xc)) {
-    capacity = FUN_0102df78(*(int32 *)(list + 8) + 1,*(int32 *)(list + 0xc));
+    capacity = swv_GrowCapacity(*(int32 *)(list + 8) + 1,*(int32 *)(list + 0xc));
     vtable = *(int32 *)list;
     (*(code *)(*(int32 *)(vtable + 4) + vtable))(list,capacity,*(int32 *)(list + 8));
   }
@@ -4074,7 +4077,8 @@ void FUN_0100400c(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4
   code *pcVar3;
   
   if (param_1[2] == param_1[3]) {
-    uVar1 = FUN_0102df78(param_1[2] + 1);
+    /* Ghidra had dropped the capacity */
+    uVar1 = swv_GrowCapacity(param_1[2] + 1,param_1[3]);
     pcVar3 = (code *)(*(int *)(*param_1 + 4) + *param_1);
     /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
        object's class) */
@@ -4095,7 +4099,8 @@ void FUN_0100406c(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4
   code *pcVar3;
   
   if (param_1[2] == param_1[3]) {
-    uVar1 = FUN_0102df78(param_1[2] + 1);
+    /* Ghidra had dropped the capacity */
+    uVar1 = swv_GrowCapacity(param_1[2] + 1,param_1[3]);
     pcVar3 = (code *)(*(int *)(*param_1 + 4) + *param_1);
     /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
        object's class) */
@@ -4116,7 +4121,8 @@ void FUN_010040cc(int *param_1,undefined1 *param_2,undefined4 param_3,undefined4
   code *pcVar3;
   
   if (param_1[2] == param_1[3]) {
-    uVar1 = FUN_0102df78(param_1[2] + 1);
+    /* Ghidra had dropped the capacity */
+    uVar1 = swv_GrowCapacity(param_1[2] + 1,param_1[3]);
     pcVar3 = (code *)(*(int *)(*param_1 + 4) + *param_1);
     /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
        object's class) */
@@ -4137,7 +4143,8 @@ void FUN_0100412c(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4
   code *pcVar3;
   
   if (param_1[2] == param_1[3]) {
-    uVar1 = FUN_0102df78(param_1[2] + 1);
+    /* Ghidra had dropped the capacity */
+    uVar1 = swv_GrowCapacity(param_1[2] + 1,param_1[3]);
     pcVar3 = (code *)(*(int *)(*param_1 + 4) + *param_1);
     /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
        object's class) */
@@ -4153,8 +4160,8 @@ void FUN_0100412c(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4
 /* GUESS: name. Appends a copy of the bone set boneSet (SwvSkinBoneSet, 0x4c bytes: the indices, the
    0x44-byte transform, the weight scale) to the list list (a SkinnedMesh's +0xd0: vtable +0, array +4,
    count +8, capacity +0xc) and returns the new entry: a full list is first grown through its virtual slot
-   +4 to FUN_0102df78(count + 1, capacity); the entry is swvSkin_BoneSetAt(list, old count), filled by a
-   tail jump to swvSkin_CopyBoneSet (0x01027b40; Ghidra had pasted its code here). Called by
+   +4 to swv_GrowCapacity(count + 1, capacity); the entry is swvSkin_BoneSetAt(list, old count), filled by
+   a tail jump to swvSkin_CopyBoneSet (0x01027b40; Ghidra had pasted its code here). Called by
    swvSkin_BuildBoneSets (the template) and swvSkin_FindOrAddBoneSet. Evidence: 0x0100418c - 0x010041e8
    (`cmp r0, r1` / `bne`, `add r0, r0, #1` with r1 still the capacity for `bl 0x0102df78` (Ghidra had
    dropped it), r1 its result and r2 the count for the `blx r3`, `ldr r1, [r4, #8]` / `add r0, r1, #1` /
@@ -4170,7 +4177,7 @@ SwvSkinBoneSet *swvSkin_AppendBoneSet(uint8 *list,const SwvSkinBoneSet *boneSet)
     /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
        object's class); here the list's grow (the new capacity, the count) */
     (*(code *)(*(int32 *)(vtable + 4) + vtable))
-        (list,FUN_0102df78(count + 1,*(int32 *)(list + 0xc)),*(int32 *)(list + 8));
+        (list,swv_GrowCapacity(count + 1,*(int32 *)(list + 0xc)),*(int32 *)(list + 8));
   }
   count = *(int32 *)(list + 8);
   *(int32 *)(list + 8) = count + 1;
@@ -17181,7 +17188,8 @@ void FUN_01013290(int *param_1,int param_2,undefined4 *param_3)
   iVar1 = param_1[2];
   if (iVar1 == param_2) {
     if (iVar1 == param_1[3]) {
-      uVar2 = FUN_0102df78(iVar1 + 1);
+      /* Ghidra had dropped the capacity */
+      uVar2 = swv_GrowCapacity(iVar1 + 1,param_1[3]);
       /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
          the object's class) */
       (*(code *)(*(int *)(*param_1 + 4) + *param_1))(param_1,uVar2,param_1[2]);
@@ -17192,7 +17200,8 @@ void FUN_01013290(int *param_1,int param_2,undefined4 *param_3)
   }
   else {
     if (iVar1 == param_1[3]) {
-      uVar2 = FUN_0102df78(iVar1 + 1);
+      /* Ghidra had dropped the capacity */
+      uVar2 = swv_GrowCapacity(iVar1 + 1,param_1[3]);
       /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
          the object's class) */
       (*(code *)(*(int *)(*param_1 + 4) + *param_1))(param_1,uVar2,param_1[2]);
@@ -17221,7 +17230,8 @@ void FUN_01013368(int *param_1,int param_2,undefined4 *param_3)
   iVar1 = param_1[2];
   if (iVar1 == param_2) {
     if (iVar1 == param_1[3]) {
-      uVar2 = FUN_0102df78(iVar1 + 1);
+      /* Ghidra had dropped the capacity */
+      uVar2 = swv_GrowCapacity(iVar1 + 1,param_1[3]);
       /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
          the object's class) */
       (*(code *)(*(int *)(*param_1 + 4) + *param_1))(param_1,uVar2,param_1[2]);
@@ -17232,7 +17242,8 @@ void FUN_01013368(int *param_1,int param_2,undefined4 *param_3)
   }
   else {
     if (iVar1 == param_1[3]) {
-      uVar2 = FUN_0102df78(iVar1 + 1);
+      /* Ghidra had dropped the capacity */
+      uVar2 = swv_GrowCapacity(iVar1 + 1,param_1[3]);
       /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
          the object's class) */
       (*(code *)(*(int *)(*param_1 + 4) + *param_1))(param_1,uVar2,param_1[2]);
@@ -21218,7 +21229,8 @@ int FUN_01018018(undefined4 param_1,int param_2)
   int iVar2;
   
   if (*(int *)(param_2 + 0x10) == *(int *)(param_2 + 0x14)) {
-    uVar1 = FUN_0102df78(*(int *)(param_2 + 0x10) + 1);
+    /* Ghidra had dropped the capacity */
+    uVar1 = swv_GrowCapacity(*(int *)(param_2 + 0x10) + 1,*(int *)(param_2 + 0x14));
     iVar2 = *(int *)(param_2 + 8);
     /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
        object's class) */
@@ -21249,10 +21261,10 @@ void swvCleanupStack_Push(uint8 *stack,int32 object)
 /* GUESS: name. Enters a new level of the cleanup stack stack, for swv_TryArm: the stack not ready
    (+0x18 = 0) meanwhile; when every frame is in use (the frame count +0xc equal to the depth +0x14) a
    new one is added: an empty slot appended to the frame array (+4; grown first when full: its engine
-   vtable +4, with the new capacity from FUN_0102df78(count + 1, capacity) and the count), then a new
+   vtable +4, with the new capacity from swv_GrowCapacity(count + 1, capacity) and the count), then a new
    frame (swv_New(0x18), swvCleanupFrame_Construct when not NULL, swv_CheckNotNull) stored in it. Then
    the depth one more, the stack ready (+0x18 = 1), and the new level's frame opened
-   (swvCleanupFrame_Open; a tail jump that Ghidra took in). Ghidra had dropped the FUN_0102df78 and
+   (swvCleanupFrame_Open; a tail jump that Ghidra took in). Ghidra had dropped the swv_GrowCapacity and
    swvCleanupFrame_Construct arguments. Evidence: 0x01018094 - 0x0101816c (`str r0, [r4, #0x18]` with 0,
    `cmp r0, r1` with +0xc / +0x14, `add r5, r4, #4`, `bl 0x0102df78` with r1 the capacity, `blx r3` with
    r2 the count, `str r1, [r0]` the 0 from `[sp]`, `mov r0, #0x18` / `bl 0x0102cc00`, `blne 0x01029208`,
@@ -21272,7 +21284,7 @@ void swvCleanupStack_Enter(uint8 *stack)
   if (*(int32 *)(stack + 0xc) == *(int32 *)(stack + 0x14)) {
     count = *(int32 *)(stack + 0xc);
     if (count == *(int32 *)(stack + 0x10)) {
-      capacity = FUN_0102df78(count + 1,*(int32 *)(stack + 0x10));
+      capacity = swv_GrowCapacity(count + 1,*(int32 *)(stack + 0x10));
       vtable = *(int32 *)frames;
       /* engine virtual call, slot +0x4: the frame array's grow (GUESS; as in FUN_01023184), r1 the new
          capacity, r2 the count */
@@ -22612,7 +22624,8 @@ void FUN_01019c10(uint param_1,int param_2,undefined4 param_3)
     iVar2 = (*(code *)(*(int *)(*(int *)(param_2 + 4) + 4) + *(int *)(param_2 + 4)))(param_2 + 4);
     if (iVar2 == 0xc) {
       if (*(int *)(param_1 + 0x98) == *(int *)(param_1 + 0x9c)) {
-        uVar3 = FUN_0102df78(*(int *)(param_1 + 0x98) + 1);
+        /* Ghidra had dropped the capacity */
+        uVar3 = swv_GrowCapacity(*(int *)(param_1 + 0x98) + 1,*(int *)(param_1 + 0x9c));
         iVar2 = *(int *)(param_1 + 0x90);
         pcVar4 = (code *)(*(int *)(iVar2 + 4) + iVar2);
         /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
@@ -27923,7 +27936,7 @@ void swvAnimationController_SetActiveIntervalValue(uint8 *controller,int32 start
    swvArray_Construct, then its vtable 0x010023CC) is pushed on the engine's cleanup stack
    (swvCleanupStack_Push), given the reference (swvAlignmentTracker_SetReference) and the node, appended to
    the list (its array grown first when full: its engine vtable +4, with the new capacity from
-   FUN_0102df78(count + 1, capacity) and the count) and popped (swv_CleanupPop, a tail jump that Ghidra
+   swv_GrowCapacity(count + 1, capacity) and the count) and popped (swv_CleanupPop, a tail jump that Ghidra
    took in). Called twice by swvAlignment_Register (z, then y). Evidence: 0x0101ffbc - 0x010200f4 (`movs
    r6, r2` / `beq`, `ldr r2, [r5, #0xc]` before the loop, `bl 0x010031a0` on a match, `mov r0, #0x18` / `bl
    0x0102cbe0`, `stm r4, {r0, r1}` with r1 0, `bl 0x01027cb4` on r4 + 8, `bl 0x0100f8e8` / `bl 0x0101807c`
@@ -27960,7 +27973,7 @@ void swvAlignment_RegisterReference(uint8 *trackers,uint8 *node,uint8 *reference
       list = trackers + 4;
       count = *(int32 *)(list + 8);
       if (count == *(int32 *)(list + 0xc)) {
-        capacity = FUN_0102df78(count + 1,*(int32 *)(list + 0xc));
+        capacity = swv_GrowCapacity(count + 1,*(int32 *)(list + 0xc));
         vtable = *(int32 *)list;
         /* engine virtual call, slot +0x4: the tracker array's grow (GUESS; as in FUN_01023184), r1 the
            new capacity, r2 the count */
@@ -31170,7 +31183,8 @@ void FUN_01023124(int *param_1,int param_2,undefined4 param_3,undefined4 param_4
   
   if (param_1[2] != param_2) {
     if (param_1[3] < param_2) {
-      uVar1 = FUN_0102df78(param_2);
+      /* Ghidra had dropped the capacity */
+      uVar1 = swv_GrowCapacity(param_2,param_1[3]);
       pcVar2 = (code *)(*(int *)(*param_1 + 4) + *param_1);
       /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
          the object's class) */
@@ -41361,56 +41375,36 @@ int32 swvBackground_SetImageMode(ISwerveObject *po,int32 modeX,int32 modeY)
   return result;
 }
 
-/* ==== 0x0102DF78  (file offset 0x2DF78)  FUN_0102df78 ================================================ */
-int FUN_0102df78(int param_1,int param_2)
+/* ==== 0x0102DF78  (file offset 0x2DF78)  swv_GrowCapacity ============================================ */
+/* GUESS: name. The engine arrays' growth rule: the capacity for needed elements when the array has
+   capacity. Callers pass the count + 1 when the array is full, before reallocating through its engine
+   vtable +4 (the word, halfword and byte arrays' appends, the node, cleanup and bone-set lists).
+   capacity itself when needed is not above it (signed); else needed rounded up: 0 - 2 kept, 3 - 4 to 4,
+   5 - 8 to 8, 9 - 16 to 16 (an unsigned test, a jump table), above 16 (or negative) the first power of
+   two from 32 not below it (signed doubling). GUESS, a latent engine bug: from needed 0x40000001 on the
+   doubling overflows (0x80000000, then 0) and never ends; no array gets near it. Engine-internal
+   storage: JSR-184 1.1 has nothing on it. Evidence: 0x0102df78 - 0x0102e008 (`cmp r2, r1` / `mov r0,
+   r1` / `bxle lr`, `cmp r2, #0x10` / `addls pc, pc, r2, lsl #2` and the 17 branches, `mov r0, #0x20` /
+   `cmp r2, r0` / `lslgt r0, r0, #1` / `bgt`). */
+int32 swv_GrowCapacity(int32 needed,int32 capacity)
 
 {
-  int iVar1;
-  
-  if (param_2 < param_1) {
-    switch(param_1) {
-    case 0:
-      return param_1;
-    case 1:
-      return param_1;
-    case 2:
-      return param_1;
-    case 3:
-      return 4;
-    case 4:
-      return 4;
-    case 5:
-      return 8;
-    case 6:
-      return 8;
-    case 7:
-      return 8;
-    case 8:
-      return 8;
-    case 9:
-      break;
-    case 10:
-      break;
-    case 0xb:
-      break;
-    case 0xc:
-      break;
-    case 0xd:
-      break;
-    case 0xe:
-      break;
-    case 0xf:
-      break;
-    case 0x10:
-      break;
-    default:
-      for (iVar1 = 0x20; iVar1 < param_1; iVar1 = iVar1 << 1) {
-      }
-      return iVar1;
-    }
-    return 0x10;
-  }
-  return param_2;
+  int32 grown;
+
+  if (needed <= capacity)
+    return capacity;
+  if ((uint32)needed <= 2)
+    return needed;
+  if ((uint32)needed <= 4)
+    return 4;
+  if ((uint32)needed <= 8)
+    return 8;
+  if ((uint32)needed <= 16)
+    return 16;
+  grown = 0x20;
+  while (needed > grown)
+    grown <<= 1;
+  return grown;
 }
 
 /* ==== 0x0102E00C  (file offset 0x2E00C)  swv_Create_Camera =========================================== */
@@ -51885,7 +51879,7 @@ int32 swvPolygonMode_SetWinding(ISwerveObject *po,int32 winding)
 /* ==== 0x01038280  (file offset 0x38280)  swvCleanupFrame_Append ====================================== */
 /* GUESS: name. Appends the word at slot to the cleanup frame frame's array (+4: +8 the items, +0xc the
    count, +0x10 the capacity), grown first when full (its engine vtable +4, with the new capacity from
-   FUN_0102df78(count + 1, capacity) and the count). Called by swvCleanupFrame_Push and
+   swv_GrowCapacity(count + 1, capacity) and the count). Called by swvCleanupFrame_Push and
    swvCleanupFrame_Open, each with an empty slot (0). Ghidra had read r2 / r3 as more parameters.
    Evidence: 0x01038280 - 0x010382dc (`add r4, r0, #4`, `ldr r0, [r0, #0xc]` / `ldr r1, [r4, #0xc]` / `cmp
    r0, r1`, `bl 0x0102df78`, `blx r3` with r2 the count, `str r1, [r4, #8]` + 1, `ldr r1, [r5]` / `str r1,
@@ -51899,7 +51893,7 @@ void swvCleanupFrame_Append(uint8 *frame,const uint32 *slot)
   int32 vtable;
 
   if (count == *(int32 *)(objects + 0xc)) {
-    capacity = FUN_0102df78(count + 1,*(int32 *)(objects + 0xc));
+    capacity = swv_GrowCapacity(count + 1,*(int32 *)(objects + 0xc));
     vtable = *(int32 *)objects;
     /* engine virtual call, slot +0x4: the array's grow (GUESS; as in FUN_01023184), r1 the new capacity,
        r2 the count */
