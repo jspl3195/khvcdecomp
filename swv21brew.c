@@ -49123,31 +49123,37 @@ void FUN_01035404(undefined4 param_1,byte *param_2)
       }
     }
   }
-  FUN_010360b0(param_1,auStack_5c,(int)&STRING_INVALID_CHUNK_TYPE_SELF_RELATIVE_OFFSET + STRING_INVALID_CHUNK_TYPE_SELF_RELATIVE_OFFSET);
+  png_format_buffer((uint8 *)param_1,(char *)auStack_5c,
+                    (const char *)((int)&STRING_INVALID_CHUNK_TYPE_SELF_RELATIVE_OFFSET +
+                                   STRING_INVALID_CHUNK_TYPE_SELF_RELATIVE_OFFSET));
   png_error((uint8 *)param_1,(const char *)auStack_5c);
   return;
 }
 
-/* ==== 0x01035488  (file offset 0x35488)  FUN_01035488 ================================================ */
-void FUN_01035488(undefined4 param_1,undefined4 param_2)
+/* ==== 0x01035488  (file offset 0x35488)  png_chunk_error ============================================= */
+/* libpng 1.2.0's png_chunk_error(png_ptr, message) (pngerror.c): formats the current chunk name and the
+   message into an 82-byte buffer (png_format_buffer) and raises it with png_error. Evidence: 0x01035488
+   - 0x010354b0 (`sub sp, sp, #0x54`, `bl png_format_buffer`, `bl png_error`). */
+void png_chunk_error(uint8 *png_ptr,const char *message)
 
 {
-  undefined1 auStack_5c [84];
-  
-  FUN_010360b0(param_1,auStack_5c,param_2);
-  png_error((uint8 *)param_1,(const char *)auStack_5c);
-  return;
+  char msg[18 + 64];
+
+  png_format_buffer(png_ptr,msg,message);
+  png_error(png_ptr,msg);
 }
 
-/* ==== 0x010354B4  (file offset 0x354B4)  FUN_010354b4 ================================================ */
-void FUN_010354b4(undefined4 param_1,undefined4 param_2)
+/* ==== 0x010354B4  (file offset 0x354B4)  png_chunk_warning =========================================== */
+/* libpng 1.2.0's png_chunk_warning(png_ptr, message) (pngerror.c): formats the current chunk name and
+   the message into an 82-byte buffer (png_format_buffer) and passes it to png_warning. Evidence:
+   0x010354b4 - 0x010354dc (`sub sp, sp, #0x54`, `bl png_format_buffer`, `bl png_warning`). */
+void png_chunk_warning(uint8 *png_ptr,const char *message)
 
 {
-  undefined1 auStack_5c [84];
-  
-  FUN_010360b0(param_1,auStack_5c,param_2);
-  png_warning((uint8 *)param_1,(const char *)auStack_5c);
-  return;
+  char msg[18 + 64];
+
+  png_format_buffer(png_ptr,msg,message);
+  png_warning(png_ptr,msg);
 }
 
 /* ==== 0x010354E0  (file offset 0x354E0)  png_combine_row ============================================= */
@@ -49297,10 +49303,11 @@ undefined4 FUN_01035774(int param_1,uint param_2)
   }
   else if ((*(uint *)(param_1 + 0xa0) & 0x200) != 0) {
 LAB_01035800:
-    FUN_01035488(param_1,STRING_CRC_ERROR_OFFSET + 0x10357dc);
+    png_chunk_error((uint8 *)param_1,(const char *)(STRING_CRC_ERROR_OFFSET + 0x10357dc));
     return 1;
   }
-  FUN_010354b4(param_1);
+  /* Ghidra had dropped the message (r1 still "CRC error") */
+  png_chunk_warning((uint8 *)param_1,(const char *)(STRING_CRC_ERROR_OFFSET + 0x10357dc));
   return 1;
 }
 
@@ -49324,7 +49331,7 @@ int FUN_0103583c(int param_1,undefined4 param_2,undefined4 param_3,int param_4)
   
   if (param_1 != 0) {
     local_8[0] = param_4;
-    local_8[0] = FUN_01035a40(2);
+    local_8[0] = png_create_struct(2);
     if (local_8[0] != 0) {
       FUN_01036a98(local_8,0x40);
     }
@@ -49345,18 +49352,19 @@ int FUN_0103586c(char *param_1,undefined4 param_2,undefined4 param_3,undefined4 
   undefined4 uVar6;
   char *pcVar7;
   
-  iVar3 = FUN_01035a40(1);
+  iVar3 = png_create_struct(1);
   if (iVar3 == 0) {
     return 0;
   }
   iVar4 = swv_setjmp(iVar3);
   if (iVar4 != 0) {
-    FUN_01036188(iVar3,*(undefined4 *)(iVar3 + 0xe0));
+    png_free((uint8 *)iVar3,(void *)(*(undefined4 *)(iVar3 + 0xe0)));
     *(undefined4 *)(iVar3 + 0xe0) = 0;
-    FUN_01035b08(iVar3);
+    png_destroy_struct((void *)iVar3);
     return 0;
   }
-  FUN_01037cf8(iVar3,param_2,param_3,param_4);
+  png_set_error_fn((uint8 *)iVar3,(void *)param_2,(void (*)(uint8 *,const char *))param_3,
+                   (void (*)(uint8 *,const char *))param_4);
   iVar4 = INTEGER_42468;
   iVar5 = 0;
   pcVar7 = (char *)(INTEGER_42468 + 0x10358ec);
@@ -49400,31 +49408,33 @@ LAB_01035978:
 LAB_010359f8:
   *(undefined4 *)(iVar3 + 0xb4) = *(undefined4 *)(iVar3 + 0xe0);
   *(undefined4 *)(iVar3 + 0xb8) = *(undefined4 *)(iVar3 + 0xe4);
-  FUN_01037d48(iVar3,0,0);
+  png_set_read_fn((uint8 *)iVar3,NULL,NULL);
   return iVar3;
 }
 
-/* ==== 0x01035A40  (file offset 0x35A40)  FUN_01035a40 ================================================ */
-void * FUN_01035a40(int param_1)
+/* ==== 0x01035A40  (file offset 0x35A40)  png_create_struct =========================================== */
+/* libpng 1.2.0's png_create_struct(type) (pngmem.c, without PNG_USER_MEM_SUPPORTED, so
+   png_create_struct_2's body): PNG_STRUCT_INFO (2) a png_info (0x40 bytes), PNG_STRUCT_PNG (1) a
+   png_struct (0x184), anything else NULL; allocated with the engine's malloc (farmalloc) and cleared.
+   Called by png_create_read_struct, png_create_info_struct and png_info_init_3. Evidence: 0x01035a40 -
+   0x01035a80 (`cmp r0, #2` / `moveq r4, #0x40`, `cmp r0, #1` / `mov r4, #0x184`, `bl helper_malloc`,
+   `movne r2, r4` / `movne r1, #0` / `blne thunk_swv_memset`; Ghidra had dropped the memset's size). */
+void *png_create_struct(int32 type)
 
 {
-  void *pvVar1;
   uint32 size;
-  
-  if (param_1 == 2) {
-    size = 0x40;
-  }
-  else {
-    if (param_1 != 1) {
-      return (void *)0x0;
-    }
-    size = 0x184;
-  }
-  pvVar1 = helper_malloc(size);
-  if (pvVar1 != (void *)0x0) {
-    thunk_swv_memset(pvVar1,0);
-  }
-  return pvVar1;
+  void *struct_ptr;
+
+  if (type == 2)   /* PNG_STRUCT_INFO */
+    size = 0x40;   /* sizeof(png_info) */
+  else if (type == 1)   /* PNG_STRUCT_PNG */
+    size = 0x184;   /* sizeof(png_struct) */
+  else
+    return NULL;
+
+  if ((struct_ptr = helper_malloc(size)) != NULL)
+    thunk_swv_memset(struct_ptr,0,size);
+  return struct_ptr;
 }
 
 /* ==== 0x01035A84  (file offset 0x35A84)  FUN_01035a84 ================================================ */
@@ -49449,32 +49459,31 @@ void FUN_01035a84(int *param_1,int *param_2,int *param_3)
   }
   FUN_01036b48(iVar1,iVar2,iVar3);
   if (iVar2 != 0) {
-    FUN_01035b08(iVar2);
+    png_destroy_struct((void *)iVar2);
     *param_2 = 0;
   }
   if (iVar3 != 0) {
-    FUN_01035b08(iVar3);
+    png_destroy_struct((void *)iVar3);
     *param_3 = 0;
   }
   if (iVar1 == 0) {
     return;
   }
-  FUN_01035b08(iVar1);
+  png_destroy_struct((void *)iVar1);
   *param_1 = 0;
   return;
 }
 
-/* ==== 0x01035B08  (file offset 0x35B08)  FUN_01035b08 ================================================ */
-void FUN_01035b08(int param_1)
+/* ==== 0x01035B08  (file offset 0x35B08)  png_destroy_struct ========================================== */
+/* libpng 1.2.0's png_destroy_struct(struct_ptr) (pngmem.c, without PNG_USER_MEM_SUPPORTED): frees a
+   png_struct or png_info with the engine's free (farfree) when it is not NULL; the call is the binary's
+   tail jump (`bne helper_free`). Called by png_create_read_struct, png_destroy_read_struct and
+   png_info_init_3. Evidence: 0x01035b08 - 0x01035b10 (`cmp r0, #0` / `bne 0x010398d0` / `bx lr`). */
+void png_destroy_struct(void *struct_ptr)
 
 {
-  if (param_1 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)();
-  return;
+  if (struct_ptr != NULL)
+    helper_free(struct_ptr);   /* a tail jump (bne) */
 }
 
 /* ==== 0x01035B14  (file offset 0x35B14)  FUN_01035b14 ================================================ */
@@ -49750,58 +49759,56 @@ void png_error(uint8 *png_ptr,const char *message)
   swv_longjmp((uint32 *)png_ptr,1);
 }
 
-/* ==== 0x010360B0  (file offset 0x360B0)  FUN_010360b0 ================================================ */
-void FUN_010360b0(int param_1,int param_2,int param_3)
+/* ==== 0x010360B0  (file offset 0x360B0)  png_format_buffer =========================================== */
+/* libpng 1.2.0's png_format_buffer(png_ptr, buffer, message) (pngerror.c, static there): writes the
+   chunk name (png_struct +0x150), each byte that is not a letter (isnonalpha: below 41, above 122, or
+   91 .. 96) as "[XX]" in hex from png_digit ("0123456789ABCDEF"), then ": " and the first 64 bytes of
+   the message, cut at 63, or just a NUL without one. Called by png_chunk_error and png_chunk_warning.
+   Evidence: 0x010360b0 - 0x01036150 (`ldrb [.., #0x150]`, `cmp #0x29` / `cmp #0x7a` / `sub #0x5b` /
+   `cmp #6`, `mov #0x5b` / `mov #0x5d`, `mov #0x3a` / `mov #0x20`, `mov r2, #0x40` / `bl
+   thunk_swv_memcpy`, `strb` of 0 at +0x3f). */
+void png_format_buffer(uint8 *png_ptr,char *buffer,const char *message)
 
 {
-  byte bVar1;
-  uint uVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  
-  iVar3 = 0;
-  iVar5 = 0;
-  iVar4 = STRING_0123456789ABCDEF_OFFSET + 0x10360d0;
-  do {
-    bVar1 = *(byte *)(iVar5 + param_1 + 0x150);
-    uVar2 = (uint)bVar1;
-    iVar5 = iVar5 + 1;
-    if (((uVar2 < 0x29) || (0x7a < uVar2)) || (uVar2 - 0x5b < 6)) {
-      *(undefined1 *)(param_2 + iVar3) = 0x5b;
-      *(undefined1 *)(param_2 + iVar3 + 1) = *(undefined1 *)(iVar4 + (uint)(bVar1 >> 4));
-      *(undefined1 *)(param_2 + iVar3 + 2) = *(undefined1 *)(iVar4 + (uVar2 & 0xf));
-      *(undefined1 *)(param_2 + iVar3 + 3) = 0x5d;
-      iVar3 = iVar3 + 4;
+  const char *png_digit = (const char *)(STRING_0123456789ABCDEF_OFFSET + 0x10360d0);
+  int32 iout = 0;
+  int32 iin = 0;
+  int32 c;
+
+  while (iin < 4) {
+    c = png_ptr[0x150 + iin++];   /* chunk_name */
+    if (c < 41 || c > 122 || (c > 90 && c < 97)) {   /* isnonalpha(c) */
+      buffer[iout++] = '[';
+      buffer[iout++] = png_digit[(c & 0xf0) >> 4];
+      buffer[iout++] = png_digit[c & 0x0f];
+      buffer[iout++] = ']';
     }
     else {
-      *(byte *)(param_2 + iVar3) = bVar1;
-      iVar3 = iVar3 + 1;
+      buffer[iout++] = (char)c;
     }
-  } while (iVar5 < 4);
-  if (param_3 != 0) {
-    *(undefined1 *)(param_2 + iVar3) = 0x3a;
-    *(undefined1 *)(param_2 + iVar3 + 1) = 0x20;
-    param_2 = param_2 + iVar3 + 2;
-    thunk_swv_memcpy(param_2,param_3,0x40);
-    *(undefined1 *)(param_2 + 0x3f) = 0;
-    return;
   }
-  *(undefined1 *)(param_2 + iVar3) = 0;
-  return;
+
+  if (message == NULL)
+    buffer[iout] = 0;
+  else {
+    buffer[iout++] = ':';
+    buffer[iout++] = ' ';
+    thunk_swv_memcpy(buffer + iout,message,64);
+    buffer[iout + 63] = 0;
+  }
 }
 
-/* ==== 0x01036188  (file offset 0x36188)  FUN_01036188 ================================================ */
-void FUN_01036188(int param_1,int param_2)
+/* ==== 0x01036188  (file offset 0x36188)  png_free ==================================================== */
+/* libpng 1.2.0's png_free(png_ptr, ptr) (pngmem.c, without PNG_USER_MEM_SUPPORTED, so
+   png_free_default's farfree): frees ptr with the engine's free unless png_ptr or ptr is NULL; the call
+   is the binary's tail jump (`bne helper_free`). Evidence: 0x01036188 - 0x01036198 (`cmp r0, #0` /
+   `cmpne r1, #0` / `movne r0, r1` / `bne 0x010398d0`). */
+void png_free(uint8 *png_ptr,void *ptr)
 
 {
-  if (param_1 == 0 || param_2 == 0) {
+  if (png_ptr == NULL || ptr == NULL)
     return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_2);
-  return;
+  helper_free(ptr);   /* a tail jump (bne) */
 }
 
 /* ==== 0x0103619C  (file offset 0x3619C)  FUN_0103619c ================================================ */
@@ -49817,13 +49824,14 @@ void FUN_0103619c(int param_1,uint param_2,uint param_3,int param_4)
   if (param_1 != 0 && param_2 != 0) {
     uVar1 = param_2;
     if ((*(uint *)(param_2 + 0x38) & param_3 & 0x2000) != 0) {
-      FUN_01036188(param_1,*(undefined4 *)(param_2 + 0x28),param_3,param_4,param_4);
+      /* Ghidra had added three arguments */
+      png_free((uint8 *)param_1,(void *)(*(undefined4 *)(param_2 + 0x28)));
       *(uint *)(param_2 + 8) = *(uint *)(param_2 + 8) & 0xffffffef;
       *(undefined4 *)(param_2 + 0x28) = 0;
       uVar1 = extraout_r1;
     }
     if ((*(uint *)(param_2 + 0x38) & param_3 & 0x1000) != 0) {
-      FUN_01036188(param_1,*(undefined4 *)(param_2 + 0x10));
+      png_free((uint8 *)param_1,(void *)(*(undefined4 *)(param_2 + 0x10)));
       *(undefined4 *)(param_2 + 0x10) = 0;
       *(uint *)(param_2 + 8) = *(uint *)(param_2 + 8) & 0xfffffff7;
       *(undefined2 *)(param_2 + 0x14) = 0;
@@ -49832,10 +49840,10 @@ void FUN_0103619c(int param_1,uint param_2,uint param_3,int param_4)
     if ((*(uint *)(param_2 + 0x38) & param_3 & 0x40) != 0) {
       if (*(int *)(param_2 + 0x3c) != 0) {
         for (iVar2 = 0; iVar2 < *(int *)(param_2 + 4); iVar2 = iVar2 + 1) {
-          FUN_01036188(param_1,*(undefined4 *)(*(int *)(param_2 + 0x3c) + iVar2 * 4));
+          png_free((uint8 *)param_1,(void *)(*(undefined4 *)(*(int *)(param_2 + 0x3c) + iVar2 * 4)));
           *(undefined4 *)(*(int *)(param_2 + 0x3c) + iVar2 * 4) = 0;
         }
-        FUN_01036188(param_1,*(undefined4 *)(param_2 + 0x3c));
+        png_free((uint8 *)param_1,(void *)(*(undefined4 *)(param_2 + 0x3c)));
         *(undefined4 *)(param_2 + 0x3c) = 0;
         uVar1 = extraout_r1_01;
       }
@@ -50027,10 +50035,11 @@ undefined4 FUN_01036474(int param_1,int param_2,uint param_3,undefined4 param_4)
   }
   else if ((*(uint *)(param_1 + 0xa0) & 0x200) != 0) {
 LAB_01035800:
-    FUN_01035488(param_1,STRING_CRC_ERROR_OFFSET + 0x10357dc);
+    png_chunk_error((uint8 *)param_1,(const char *)(STRING_CRC_ERROR_OFFSET + 0x10357dc));
     return 1;
   }
-  FUN_010354b4(param_1);
+  /* Ghidra had dropped the message (r1 still "CRC error") */
+  png_chunk_warning((uint8 *)param_1,(const char *)(STRING_CRC_ERROR_OFFSET + 0x10357dc));
   return 1;
 }
 
@@ -50141,13 +50150,14 @@ LAB_01036660:
             uVar2 = *(uint *)(param_1 + 0xa0) & 0x200;
             if ((*(uint *)(param_1 + 0xa0) & 0x100) == 0) {
               if (uVar2 == 0) {
-                FUN_010354b4(param_1,STRING_CRC_ERROR_OFFSET_2 + 0x1036768);
+                png_chunk_warning((uint8 *)param_1,(const char *)(STRING_CRC_ERROR_OFFSET_2 + 0x1036768));
                 return;
               }
-              FUN_01035488(param_1);
+              /* Ghidra had dropped the message (r1 still "CRC error") */
+              png_chunk_error((uint8 *)param_1,(const char *)(STRING_CRC_ERROR_OFFSET_2 + 0x1036768));
             }
             else if (uVar2 == 0) {
-              FUN_010354b4(param_1,STRING_CRC_ERROR_OFFSET_2 + 0x1036768);
+              png_chunk_warning((uint8 *)param_1,(const char *)(STRING_CRC_ERROR_OFFSET_2 + 0x1036768));
             }
           }
         }
@@ -50289,7 +50299,7 @@ undefined4 FUN_010369f4(int param_1,undefined4 param_2,uint param_3,undefined4 p
   }
   FUN_01035404(param_1,param_1 + 0x150);
   if ((*(byte *)(param_1 + 0x150) & 0x20) == 0) {
-    FUN_01035488(param_1,STRING_UNKNOWN_CRITICAL_CHUNK_OFFSET + 0x1036a54);
+    png_chunk_error((uint8 *)param_1,(const char *)(STRING_UNKNOWN_CRITICAL_CHUNK_OFFSET + 0x1036a54));
   }
   uVar2 = *(uint *)(param_1 + 0xe4);
   for (; uVar2 < param_3; param_3 = param_3 - uVar2) {
@@ -50308,10 +50318,11 @@ undefined4 FUN_010369f4(int param_1,undefined4 param_2,uint param_3,undefined4 p
   }
   else if ((*(uint *)(param_1 + 0xa0) & 0x200) != 0) {
 LAB_01035800:
-    FUN_01035488(param_1,STRING_CRC_ERROR_OFFSET + 0x10357dc);
+    png_chunk_error((uint8 *)param_1,(const char *)(STRING_CRC_ERROR_OFFSET + 0x10357dc));
     return 1;
   }
-  FUN_010354b4(param_1);
+  /* Ghidra had dropped the message (r1 still "CRC error") */
+  png_chunk_warning((uint8 *)param_1,(const char *)(STRING_CRC_ERROR_OFFSET + 0x10357dc));
   return 1;
 }
 
@@ -50335,8 +50346,9 @@ undefined4 FUN_01036a98(undefined4 *param_1,uint param_2)
   
   uVar1 = *param_1;
   if (param_2 < 0x40) {
-    FUN_01035b08();
-    uVar1 = FUN_01035a40(2);
+    /* Ghidra had dropped info_ptr (r0 still *ptr_ptr) */
+    png_destroy_struct((void *)uVar1);
+    uVar1 = png_create_struct(2);
     *param_1 = uVar1;
   }
   /* the binary: a tail jump to the thunk (Ghidra had merged it and swv_memset) */
@@ -50431,16 +50443,16 @@ void FUN_01036b48(int param_1,int param_2,int param_3)
   if (param_3 != 0) {
     FUN_01036a70(param_1,param_3);
   }
-  FUN_01036188(param_1,*(undefined4 *)(param_1 + 0xe0));
-  FUN_01036188(param_1,*(undefined4 *)(param_1 + 0x180));
-  FUN_01036188(param_1,*(undefined4 *)(param_1 + 0x11c));
+  png_free((uint8 *)param_1,(void *)(*(undefined4 *)(param_1 + 0xe0)));
+  png_free((uint8 *)param_1,(void *)(*(undefined4 *)(param_1 + 0x180)));
+  png_free((uint8 *)param_1,(void *)(*(undefined4 *)(param_1 + 0x11c)));
   if ((*(uint *)(param_1 + 0x17c) & 0x1000) != 0) {
-    thunk_FUN_01036188(param_1,*(undefined4 *)(param_1 + 0x148));
+    png_zfree((void *)param_1,(void *)(*(undefined4 *)(param_1 + 0x148)));
   }
   uVar1 = *(uint *)(param_1 + 0x17c);
   *(uint *)(param_1 + 0x17c) = uVar1 & 0xffffefff;
   if ((uVar1 & 0x2000) != 0) {
-    FUN_01036188(param_1,*(undefined4 *)(param_1 + 0x164));
+    png_free((uint8 *)param_1,(void *)(*(undefined4 *)(param_1 + 0x164)));
   }
   *(uint *)(param_1 + 0x17c) = *(uint *)(param_1 + 0x17c) & 0xffffdfff;
   inflateEnd((z_stream *)(param_1 + 0xa8));
@@ -51193,14 +51205,18 @@ void FUN_01037c78(int param_1,int param_2,undefined4 param_3,int param_4)
   return;
 }
 
-/* ==== 0x01037CF8  (file offset 0x37CF8)  FUN_01037cf8 ================================================ */
-void FUN_01037cf8(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01037CF8  (file offset 0x37CF8)  png_set_error_fn ============================================ */
+/* libpng 1.2.0's png_set_error_fn(png_ptr, error_ptr, error_fn, warning_fn) (pngerror.c): stores
+   error_ptr (+0x88), error_fn (+0x80) and warning_fn (+0x84). Called by png_create_read_struct.
+   Evidence: 0x01037cf8 - 0x01037d04 (`str r2, [r0, #0x80]` / `str r3, [r0, #0x84]` / `str r1, [r0,
+   #0x88]`). */
+void png_set_error_fn(uint8 *png_ptr,void *error_ptr,void (*error_fn)(uint8 *png_ptr,const char *message),
+                      void (*warning_fn)(uint8 *png_ptr,const char *message))
 
 {
-  *(undefined4 *)(param_1 + 0x80) = param_3;
-  *(undefined4 *)(param_1 + 0x84) = param_4;
-  *(undefined4 *)(param_1 + 0x88) = param_2;
-  return;
+  *(void **)(png_ptr + 0x88) = error_ptr;
+  *(void (**)(uint8 *,const char *))(png_ptr + 0x80) = error_fn;
+  *(void (**)(uint8 *,const char *))(png_ptr + 0x84) = warning_fn;
 }
 
 /* ==== 0x01037D08  (file offset 0x37D08)  FUN_01037d08 ================================================ */
@@ -51230,47 +51246,28 @@ void FUN_01037d28(int param_1)
   return;
 }
 
-/* ==== 0x01037D48  (file offset 0x37D48)  FUN_01037d48 ================================================ */
-void FUN_01037d48(int param_1,undefined4 param_2,undefined4 param_3)
+/* ==== 0x01037D48  (file offset 0x37D48)  png_set_read_fn ============================================= */
+/* libpng 1.2.0's png_set_read_fn(png_ptr, io_ptr, read_data_fn) (pngrio.c, built with PNG_NO_STDIO, so
+   a NULL read_data_fn is stored as it is): stores io_ptr (+0x94) and read_data_fn (+0x90); when a
+   write_data_fn (+0x8c) is set, clears it and warns twice, the second png_warning being the binary's
+   tail jump (Ghidra had pasted png_warning's code). Called by png_create_read_struct (NULL, NULL) and
+   the engine's PNG loader FUN_0103a77c (its read callback FUN_010159e4). Evidence: 0x01037d48 -
+   0x01037d8c (`str r1, [r0, #0x94]` / `str r2, [r0, #0x90]`, `ldr r0, [r0, #0x8c]`, `str r0, [r4,
+   #0x8c]` of 0, `bl png_warning`, `b png_warning`). */
+void png_set_read_fn(uint8 *png_ptr,void *io_ptr,
+                     void (*read_data_fn)(uint8 *png_ptr,uint8 *data,uint32 length))
 
 {
-  int iVar1;
-  int iVar2;
-  char *pcVar3;
-  uint uVar4;
-  bool bVar5;
-  
-  *(undefined4 *)(param_1 + 0x94) = param_2;
-  *(undefined4 *)(param_1 + 0x90) = param_3;
-  if (*(int *)(param_1 + 0x8c) == 0) {
-    return;
+  *(void **)(png_ptr + 0x94) = io_ptr;
+  *(void (**)(uint8 *,uint8 *,uint32))(png_ptr + 0x90) = read_data_fn;
+
+  /* It is an error to write to a read device */
+  if (*(void **)(png_ptr + 0x8c) != NULL) {   /* write_data_fn */
+    *(void **)(png_ptr + 0x8c) = NULL;
+    png_warning(png_ptr,(const char *)(STRING_IT_S_AN_ERROR_TO_SET_OFFSET + 0x1037d74));
+    /* a tail jump (b) to png_warning */
+    png_warning(png_ptr,(const char *)(STRING_SAME_STRUCTURE_DOT_RESETTING_WRITE_DATA_OFFSET + 0x1037d88));
   }
-  iVar2 = STRING_IT_S_AN_ERROR_TO_SET_OFFSET + 0x1037d74;
-  *(undefined4 *)(param_1 + 0x8c) = 0;
-  png_warning((uint8 *)param_1,(const char *)iVar2);
-  pcVar3 = (char *)(STRING_SAME_STRUCTURE_DOT_RESETTING_WRITE_DATA_OFFSET + 0x1037d88);
-  iVar2 = 0;
-  if (*pcVar3 == '#') {
-    iVar2 = 1;
-    do {
-      uVar4 = (uint)(byte)pcVar3[iVar2];
-      bVar5 = SBORROW4(uVar4,0x20);
-      iVar1 = uVar4 - 0x20;
-      if (uVar4 != 0x20) {
-        bVar5 = SBORROW4(iVar2 + 1,0xf);
-        iVar1 = iVar2 + -0xe;
-        iVar2 = iVar2 + 1;
-      }
-    } while (iVar1 < 0 != bVar5);
-  }
-  if (*(code **)(param_1 + 0x84) == (code *)0x0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x01037ee4. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  /* a function pointer the object keeps at +0x84 (not identified) */
-  (**(code **)(param_1 + 0x84))(param_1,pcVar3 + iVar2);
-  return;
 }
 
 /* ==== 0x01037D98  (file offset 0x37D98)  FUN_01037d98 ================================================ */
@@ -51371,17 +51368,16 @@ int FUN_01037eec(undefined4 param_1,int param_2,int param_3,undefined4 param_4)
   return iVar1;
 }
 
-/* ==== 0x01037F3C  (file offset 0x37F3C)  thunk_FUN_01036188 ========================================== */
-void thunk_FUN_01036188(int param_1,int param_2)
+/* ==== 0x01037F3C  (file offset 0x37F3C)  png_zfree =================================================== */
+/* libpng 1.2.0's png_zfree(png_ptr, ptr) (png.c): zlib's zfree for libpng's stream (stored at
+   zstream.zfree, +0xcc, by png_create_read_struct): png_free(png_ptr, ptr), the binary's tail jump
+   (Ghidra had named it png_zfree and pasted png_free's code). Also called by png_read_destroy
+   for the palette. Evidence: 0x01037f3c (`b 0x01036188`). */
+void png_zfree(void *png_ptr,void *ptr)
 
 {
-  if (param_1 == 0 || param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_2);
-  return;
+  /* a tail jump (b) to png_free */
+  png_free((uint8 *)png_ptr,ptr);
 }
 
 /* ==== 0x01037F40  (file offset 0x37F40)  swv_Create_PolygonMode ====================================== */
@@ -53840,7 +53836,8 @@ int FUN_0103a77c(int param_1,int param_2,void **param_3)
   local_9c = 0;
   local_80 = param_2 + param_1;
   local_84 = param_2;
-  FUN_01037d48(local_40,&local_84,ADDRESS_OF_FUNCTION_010159e4_OFFSET + 0x103a85c);
+  png_set_read_fn((uint8 *)local_40,(void *)(&local_84),
+                  (void (*)(uint8 *,uint8 *,uint32))(ADDRESS_OF_FUNCTION_010159e4_OFFSET + 0x103a85c));
   FUN_010372a8(local_40,local_44);
   local_a0 = (undefined1 *)0x0;
   FUN_010362a0(local_40,local_44,&local_88,&local_8c,&local_74,&local_90,0);

@@ -1340,8 +1340,8 @@ void swvObject3D_SetUserId(ISwerveObject *po,int32 userId);   /* 0x01035304 JSR-
 undefined4 FUN_01035318(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 int swvRenderer_DepthBuffer(int param_1);   /* 0x01035388 GUESS: name, see swv21brew.c */
 void FUN_01035404(undefined4 param_1,byte *param_2);
-void FUN_01035488(undefined4 param_1,undefined4 param_2);
-void FUN_010354b4(undefined4 param_1,undefined4 param_2);
+void png_chunk_error(uint8 *png_ptr,const char *message);   /* 0x01035488 libpng 1.2.0, see swv21brew.c */
+void png_chunk_warning(uint8 *png_ptr,const char *message);   /* 0x010354B4 libpng 1.2.0, see swv21brew.c */
 void png_combine_row(uint8 *png_ptr,uint8 *row,int32 mask);   /* 0x010354E0 libpng */
 undefined4 FUN_01035704(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 undefined4 FUN_01035774(int param_1,uint param_2);
@@ -1349,16 +1349,16 @@ void png_calculate_crc(uint8 *png_ptr,const uint8 *ptr,uint32 length);   /* 0x01
 void png_crc_read(uint8 *png_ptr,uint8 *buf,uint32 length);   /* 0x01035814 libpng 1.2.0, see swv21brew.c */
 int FUN_0103583c(int param_1,undefined4 param_2,undefined4 param_3,int param_4);
 int FUN_0103586c(char *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-void * FUN_01035a40(int param_1);
+void *png_create_struct(int32 type);   /* 0x01035A40 libpng 1.2.0, see swv21brew.c */
 void FUN_01035a84(int *param_1,int *param_2,int *param_3);
-void FUN_01035b08(int param_1);
+void png_destroy_struct(void *struct_ptr);   /* 0x01035B08 libpng 1.2.0, see swv21brew.c */
 void FUN_01035b14(int *param_1,undefined1 *param_2);
 void FUN_01035b70(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void FUN_01035e84(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void FUN_01035f30(uint *param_1,int param_2);
 void png_error(uint8 *png_ptr,const char *message);   /* 0x01036088 libpng */
-void FUN_010360b0(int param_1,int param_2,int param_3);
-void FUN_01036188(int param_1,int param_2);
+void png_format_buffer(uint8 *png_ptr,char *buffer,const char *message);   /* 0x010360B0 libpng 1.2.0, see swv21brew.c */
+void png_free(uint8 *png_ptr,void *ptr);   /* 0x01036188 libpng 1.2.0, see swv21brew.c */
 void FUN_0103619c(int param_1,uint param_2,uint param_3,int param_4);
 uint * FUN_010362a0(int param_1,uint *param_2,uint *param_3,uint *param_4,uint *param_5, uint *param_6,uint *param_7,uint *param_8,uint *param_9);
 undefined4 FUN_01036370(uint param_1,int param_2,undefined4 *param_3,uint *param_4);
@@ -1391,16 +1391,16 @@ void FUN_01037904(int param_1);
 void png_reset_crc(uint8 *png_ptr);   /* 0x01037A70 libpng 1.2.0, see swv21brew.c */
 void FUN_01037a90(int param_1,uint *param_2,uint param_3,uint param_4,uint param_5,uint param_6, int param_7,int param_8,int param_9);
 void FUN_01037c78(int param_1,int param_2,undefined4 param_3,int param_4);
-void FUN_01037cf8(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+void png_set_error_fn(uint8 *png_ptr,void *error_ptr,void (*error_fn)(uint8 *png_ptr,const char *message),void (*warning_fn)(uint8 *png_ptr,const char *message));   /* 0x01037CF8 libpng 1.2.0, see swv21brew.c */
 undefined4 FUN_01037d08(int param_1);
 void FUN_01037d28(int param_1);
-void FUN_01037d48(int param_1,undefined4 param_2,undefined4 param_3);
+void png_set_read_fn(uint8 *png_ptr,void *io_ptr,void (*read_data_fn)(uint8 *png_ptr,uint8 *data,uint32 length));   /* 0x01037D48 libpng 1.2.0, see swv21brew.c */
 void FUN_01037d98(int param_1);
 void FUN_01037da8(int param_1,int param_2,int param_3,int param_4,int param_5);
 int32 png_sig_cmp(const uint8 *sig,uint32 start,uint32 numToCheck);   /* 0x01037E48 libpng */
 void png_warning(uint8 *png_ptr,const char *message);   /* 0x01037EB0 libpng */
 int FUN_01037eec(undefined4 param_1,int param_2,int param_3,undefined4 param_4);
-void thunk_FUN_01036188(int param_1,int param_2);
+void png_zfree(void *png_ptr,void *ptr);   /* 0x01037F3C libpng 1.2.0, see swv21brew.c */
 void swvPolygonMode_GetCulling(ISwerveObject *po,int32 *pCulling);   /* 0x01037FA0 JSR-184 1.1, see swv21brew.c */
 void swvPolygonMode_GetShading(ISwerveObject *po,int32 *pShading);   /* 0x01037FC0 JSR-184 1.1, see swv21brew.c */
 void swvPolygonMode_GetWinding(ISwerveObject *po,int32 *pWinding);   /* 0x01037FE0 JSR-184 1.1, see swv21brew.c */
@@ -2203,7 +2203,7 @@ extern undefined4 STRING_INVALID_CHUNK_TYPE_SELF_RELATIVE_OFFSET;   /* was DAT_0
 #define INTEGER_42468 0x0000A5E4   /* was DAT_01035a20 (word at 0x01035A20); integer 42468 */
 #define STRING_INCOMPATIBLE_LIBPNG_VERSION_IN_APPLICATION_AND_OFFSET 0x0000A144   /* was DAT_01035a24 (word at 0x01035A24); PC-relative offset: + 0x1035974 (the pc) = 0x0103FAB8 */
 #define ADDRESS_OF_FUNCTION_01037eec_OFFSET 0x00002554   /* was DAT_01035a28 (word at 0x01035A28); PC-relative offset: + 0x1035998 (the pc) = 0x01037EEC */
-#define DATA_AT_01037F3C_OFFSET 0x00002598   /* was DAT_01035a2c (word at 0x01035A2C); PC-relative offset: + 0x10359a4 (the pc) = 0x01037F3C */
+#define DATA_AT_01037F3C_OFFSET 0x00002598   /* png_zfree; was DAT_01035a2c (word at 0x01035A2C); PC-relative offset: + 0x10359a4 (the pc) = 0x01037F3C */
 #define INTEGER_41272 0x0000A138   /* was DAT_01035a30 (word at 0x01035A30); integer 41272 */
 #define STRING_ZLIB_VERSION_ERROR_OFFSET 0x0000A140   /* was DAT_01035a34 (word at 0x01035A34); PC-relative offset: + 0x10359cc (the pc) = 0x0103FB0C */
 #define STRING_ZLIB_MEMORY_ERROR_OFFSET 0x0000A118   /* was DAT_01035a38 (word at 0x01035A38); PC-relative offset: + 0x10359e0 (the pc) = 0x0103FAF8 */
