@@ -684,8 +684,9 @@ typedef struct SwvKeyframeSequence {
  * 0xe8 bytes (swvM3GReader_New / swvM3GReader_Construct); its engine vtables 0x01002410 at +0 and
  * 0x01002438 at +4. Its slots: +0x04 swvM3GReader_Begin, +0x08 swvM3GReader_Feed, +0x0c
  * swvM3GReader_End, +0x10 swvM3GReader_Fail, +0x14 swvM3GReader_State, +0x18 the record reader
- * (FUN_010157e8), +0x24 FUN_0102da68 (+0xd8 above 0). Its fields (GUESS: the names; the file format's
- * parts, M3G file format sections 5 - 7, from swvM3GReader_Feed and FUN_010157e8):
+ * (FUN_010157e8), +0x20 swvM3GReader_CollectRoots, +0x24 swvM3GReader_HasExternalReferences. Its fields
+ * (GUESS: the names; the file format's parts, M3G file format sections 5 - 7, from swvM3GReader_Feed and
+ * FUN_010157e8):
  *   +0x0c             the first error code (-1 while there is none; swvM3GReader_Fail)
  *   +0x10             the current section's reader (swvSection_CreateStored / swvSection_CreateZlib)
  *   +0x14             0 for an M3G file identifier, 1 for Swerve's own ("\xbbSWERVE\xab\r\n\x1a\n")
@@ -712,6 +713,9 @@ typedef struct SwvKeyframeSequence {
  *   +0xb0             the referenced flags beside it (an engine word array: 1 for the Header, 0 for an
  *                     object until an ObjectIndex names it, FUN_010198c8; JSR-184 1.1, Loader: the root
  *                     level objects are "those objects that are not referenced by any other objects")
+ *   +0xc0             the root-level objects' indices (an engine word array, swvM3GReader_CollectRoots)
+ *   +0xd0             the External References' indices (an engine word array, count +0xd8; section
+ *                     10.2: swvM3GReader_HasExternalReferences, swvM3GReader_LastExternalReferenceURI)
  *   +0xe0             the native Header object (swvM3GReader_ReadHeaderObject), below
  * The section reader (+0x10) is one of two subclasses of an abstract base (swvSection_Construct, vtable
  * 0x0100200C: +0 swvSection_Destroy, +4 / +8 the pure virtual trap), one for each CompressionScheme

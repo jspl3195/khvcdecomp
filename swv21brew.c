@@ -3327,27 +3327,30 @@ int32 swvSkin_FindOrAddBoneSet(uint8 *mesh,const SwvSkinBoneSet *boneSet)
   return index;
 }
 
-/* ==== 0x01003408  (file offset 0x03408)  FUN_01003408 ================================================ */
-int FUN_01003408(int param_1)
+/* ==== 0x01003408  (file offset 0x03408)  swvM3GReader_CollectRoots =================================== */
+/* GUESS: name. The M3G reader's engine vtable 0x01002410 slot +0x20: when the record reader is between
+   records (+0x70 0; 1 or more: 0), appends to the list at +0xc0 the object-table index of each object
+   from 1 on (0 is the Header) whose referenced flag (+0xb4) is 0, the root-level objects (JSR-184 1.1,
+   Loader: "those objects that are not referenced by any other objects"; the flags are set by
+   FUN_010198c8, the ObjectIndex read). The count (+0xa8) is read once, the flags at each step. Returns
+   1 when it collected, else 0. Evidence: 0x01003408 - 0x01003470 (`rsbs r6, r0, #1` / `movlo r6, #0`,
+   `ldr r5, [r4, #0xa8]`, the index at sp from 1, `ldr r1, [r4, #0xb4]` / `ldr r0, [r0]` / `cmp r0, #0`
+   / `bleq 0x0100406c` with r7 = +0xc0 and sp, `cmp r0, r5` / `blt`). */
+int32 swvM3GReader_CollectRoots(uint8 *reader)
 
 {
-  int iVar1;
-  int iVar2;
-  int local_18;
-  
-  iVar2 = 1 - *(uint *)(param_1 + 0x70);
-  if (1 < *(uint *)(param_1 + 0x70)) {
-    iVar2 = 0;
+  uint32 state = *(uint32 *)(reader + 0x70);
+  int32 idle = state <= 1 ? (int32)(1 - state) : 0;
+  int32 count;
+  int32 index;
+
+  if (idle != 0) {
+    count = *(int32 *)(reader + 0xa8);
+    for (index = 1; index < count; index++)
+      if ((*(int32 **)(reader + 0xb4))[index] == 0)
+        FUN_0100406c((int *)(reader + 0xc0),(undefined4 *)&index);
   }
-  if (iVar2 != 0) {
-    iVar1 = *(int *)(param_1 + 0xa8);
-    for (local_18 = 1; local_18 < iVar1; local_18 = local_18 + 1) {
-      if (*(int *)(*(int *)(param_1 + 0xb4) + local_18 * 4) == 0) {
-        FUN_0100406c(param_1 + 0xc0,&local_18);
-      }
-    }
-  }
-  return iVar2;
+  return idle;
 }
 
 /* ==== 0x01003474  (file offset 0x03474)  FUN_01003474 ================================================ */
@@ -4610,7 +4613,7 @@ void FUN_01004a68(int param_1,int *param_2,int *param_3,int *param_4,int *param_
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     FUN_0102da68 */
+     swvM3GReader_HasExternalReferences */
   iVar2 = (*(code *)(*(int *)(**(int **)(param_1 + 0x98) + 0x24) + **(int **)(param_1 + 0x98)))();
   iVar3 = *(int *)(param_1 + 0x8c);
   iVar7 = *(int *)(param_1 + 0x90);
@@ -5120,7 +5123,7 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
          swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
          VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
          AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-         FUN_0102da68 */
+         swvM3GReader_HasExternalReferences */
       if ((((piVar7[0xb] == -1) || (piVar7[8] + piVar7[0xb] == 0)) &&
           ((iVar12 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7), iVar12 == iVar11 &&
            ((iVar12 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7), iVar12 == iStack_9c
@@ -5135,7 +5138,7 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
            ProceduralImage's swvProceduralImage_Width, the getType of Material, Appearance, Background,
            PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
            TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the
-           M3G reader's (0x01002410) FUN_0102da68 */
+           M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
         iVar9 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
         if (iVar12 == iVar9) {
           iVar9 = FUN_01038644(*(undefined4 *)(param_2 + 0x38),0,0x7fffffff);
@@ -5195,7 +5198,7 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
          swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
          VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
          AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-         FUN_0102da68 */
+         swvM3GReader_HasExternalReferences */
       /* Ghidra had dropped it */
       uStack_b4 = swv_fflt((*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7));
       /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
@@ -5331,7 +5334,7 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
            ProceduralImage's swvProceduralImage_Width, the getType of Material, Appearance, Background,
            PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
            TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the
-           M3G reader's (0x01002410) FUN_0102da68 */
+           M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
         iVar9 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
       }
       /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
@@ -5340,7 +5343,7 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
          swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
          VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
          AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-         FUN_0102da68 */
+         swvM3GReader_HasExternalReferences */
       while (iVar9 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7),
             iVar9 * 0x10000 <= iStack_c4) {
         /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
@@ -5349,7 +5352,7 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
            ProceduralImage's swvProceduralImage_Width, the getType of Material, Appearance, Background,
            PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
            TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the
-           M3G reader's (0x01002410) FUN_0102da68 */
+           M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
         iVar9 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
         iStack_c4 = iStack_c4 + iVar9 * -0x10000;
       }
@@ -5441,7 +5444,7 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
              ProceduralImage's swvProceduralImage_Width, the getType of Material, Appearance, Background,
              PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
              TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the
-             M3G reader's (0x01002410) FUN_0102da68 */
+             M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
           uStack_d8 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
           iStack_dc = iStack_9c;
           uStack_d4 = uVar2;
@@ -14159,6 +14162,26 @@ int swvMorphingMesh_BlendAttribute(int param_1,int param_2)
   return iVar1;
 }
 
+/* ==== 0x0100FDB8  (file offset 0x0FDB8)  swvExternalReference_CopyURI ================================ */
+/* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it; it
+   follows swvMorphingMesh_BlendAttribute), reached only by swvM3GReader_LastExternalReferenceURI's tail
+   jump; written from its disassembly. GUESS: name. Copies the native External Reference reference's URI
+   (M3G file format section 10.2; its byte array at +0xc: the bytes +0x10, the length +0x14) into buffer
+   when buffer is not NULL and size is above 0 and at least the length (signed tests; no terminating 0
+   added: the caller adds it), and returns the length either way, so a call with no buffer asks for the
+   size. Evidence: 0x0100fdb8 - 0x0100fde8 (`cmp r2, #0` / `cmpne r1, #0` / `ble`, `ldr r4, [r3, #0x14]`,
+   `cmp r1, r4` / `movge r2, r4` / `ldrge r1, [r3, #0x10]` / `blge 0x01039dec` with r0 the buffer, `mov r0,
+   r4`). */
+int32 swvExternalReference_CopyURI(const uint8 *reference,int32 size,uint8 *buffer)
+
+{
+  int32 length = *(const int32 *)(reference + 0x14);
+
+  if (buffer != NULL && size > 0 && size >= length)
+    thunk_swv_memcpy(buffer,*(uint8 *const *)(reference + 0x10),(uint32)length);
+  return length;
+}
+
 /* ==== 0x0100FDEC  (file offset 0x0FDEC)  FUN_0100fdec ================================================ */
 int FUN_0100fdec(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
 
@@ -15485,28 +15508,27 @@ undefined4 FUN_01011994(int param_1)
   return *(undefined4 *)(param_1 + 0x84);
 }
 
-/* ==== 0x010119A8  (file offset 0x119A8)  FUN_010119a8 ================================================ */
-int FUN_010119a8(int param_1,int param_2,int param_3)
+/* ==== 0x010119A8  (file offset 0x119A8)  swvM3GReader_LastExternalReferenceURI ======================= */
+/* GUESS: name. The URI of the last External Reference the M3G reader reader has read (M3G file format
+   section 10.2): -1 when it has read none (+0xd8, swvM3GReader_HasExternalReferences), else the
+   object-table (+0xa4) entry of the last index in its list (+0xd4) handed to
+   swvExternalReference_CopyURI with size and buffer, a tail jump (0x010119d4 `b 0x0100fdb8`; Ghidra had
+   pasted its code here), whose result, the URI's length, it returns. Called by
+   swvLoader_LastExternalReferenceURI. Evidence: 0x010119a8 - 0x010119d4 (`ldr r3, [r0, #0xd8]` / `cmp
+   r3, #0` / `mvnle r0, #0` / `bxle lr`, `ldr ip, [r0, #0xd4]` / `sub r3, r3, #1`, `ldr r0, [r0, #0xa4]`
+   / `add r0, r0, r3, lsl #2` / `ldr r0, [r0]`, r1 and r2 untouched). */
+int32 swvM3GReader_LastExternalReferenceURI(const uint8 *reader,int32 size,uint8 *buffer)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  
-  if (0 < *(int *)(param_1 + 0xd8)) {
-    iVar2 = *(int *)(*(int *)(param_1 + 0xa4) +
-                    *(int *)(*(int *)(param_1 + 0xd4) + (*(int *)(param_1 + 0xd8) + -1) * 4) * 4);
-    iVar1 = 0;
-    if (param_3 != 0) {
-      iVar1 = param_2;
-    }
-    iVar3 = *(int *)(iVar2 + 0x14);
-    if (((param_3 != 0 && param_2 != 0) && -1 < iVar1) && (iVar3 <= param_2)) {
-      thunk_swv_memcpy(param_3,*(undefined4 *)(iVar2 + 0x10),iVar3);
-    }
-    return iVar3;
-  }
-  return -1;
+  int32 count = *(const int32 *)(reader + 0xd8);
+  const int32 *indices;
+  uint8 *const *objects;
+
+  if (count <= 0)
+    return -1;
+  indices = *(const int32 *const *)(reader + 0xd4);
+  objects = *(uint8 *const *const *)(reader + 0xa4);
+  return swvExternalReference_CopyURI(objects[indices[count - 1]],size,buffer);
 }
 
 /* ==== 0x010119D8  (file offset 0x119D8)  swvNode_AlignmentReferenceY ================================= */
@@ -19002,7 +19024,7 @@ int32 swvM3GReader_End(uint8 *reader)
     swv_Throw(INTEGER_MINUS_1103);
   *(int32 *)(reader + 0x64) = 3;
   result = -1;
-  /* engine virtual call, slot +0x20: the M3G reader's own (0x01002410), FUN_01003408 */
+  /* engine virtual call, slot +0x20: the M3G reader's own (0x01002410), swvM3GReader_CollectRoots */
   if ((*(code *)(*(int32 *)(*(int32 *)reader + 0x20) + *(int32 *)reader))(reader) == 0) {
     result = -10;
     (*(code *)(*(int32 *)(*(int32 *)reader + 0x10) + *(int32 *)reader))(reader,-10);
@@ -19226,7 +19248,7 @@ int32 swvM3GReader_Feed(uint8 *reader,int32 array,const uint8 *data,int32 offset
          swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
          VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
          AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-         FUN_0102da68 */
+         swvM3GReader_HasExternalReferences */
       else if ((*(code *)(*(int32 *)(*(int32 *)reader + 0x24) + *(int32 *)reader))(reader) != 0)
         done = 1;
       next = 2;
@@ -20081,13 +20103,13 @@ LAB_01016740:
           piVar10 = *(int **)(param_3 + 0x98);
           iVar7 = piVar10[0x10];
           if ((iVar7 == 0x60 || iVar7 == 0x62) || iVar7 == 100) {
-            /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables:
-               the Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera,
-               Sprite3D) 0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width,
+            /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
+               Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
+               0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width,
                ProceduralImage's swvProceduralImage_Width, the getType of Material, Appearance, Background,
-               PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode,
-               KeyframeSequence, TriangleStripArray, AnimationController, Fog; the renderer's
-               (0x01002398) FUN_0101a380, the M3G reader's (0x01002410) FUN_0102da68 */
+               PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
+               TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the
+               M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
             iVar7 = (*(code *)(*(int *)(*piVar10 + 0x24) + *piVar10))(piVar10);
             /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables:
                the Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue),
@@ -20559,7 +20581,7 @@ void FUN_01017254(int *param_1,undefined4 param_2)
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     FUN_0102da68 */
+     swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -20799,7 +20821,7 @@ void FUN_01017840(int *param_1,undefined4 param_2)
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     FUN_0102da68 */
+     swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -22991,7 +23013,7 @@ void FUN_0101a2c0(int param_1,int param_2,undefined4 param_3)
        swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
        VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
        AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-       FUN_0102da68 */
+       swvM3GReader_HasExternalReferences */
     (*(code *)(*(int *)(iVar1 + 0x24) + iVar1))(*(int **)(param_1 + 0xa8),param_2,param_3);
     swv_TryPop();
   }
@@ -23059,7 +23081,7 @@ void FUN_0101a478(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
     iVar1 = **(int **)(param_1 + 0xa8);
     /* engine virtual call, slot +0x20: by the object's class, from the static engine vtables:
        IsAnimatable (swvObject3D_IsAnimatable or the class's own, World's FUN_010124ac); the renderer's
-       (0x01002398) FUN_0101d01c, the M3G reader's (0x01002410) FUN_01003408 */
+       (0x01002398) FUN_0101d01c, the M3G reader's (0x01002410) swvM3GReader_CollectRoots */
     (*(code *)(*(int *)(iVar1 + 0x20) + iVar1))
               (*(int **)(param_1 + 0xa8),param_2,param_3,param_4,param_5,param_6);
     swv_TryPop();
@@ -25483,7 +25505,7 @@ void FUN_0101d974(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     FUN_0102da68 */
+     swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -28136,7 +28158,7 @@ undefined8 FUN_0102035c(int param_1,int *param_2)
        swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
        VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
        AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-       FUN_0102da68 */
+       swvM3GReader_HasExternalReferences */
     uVar2 = (*(code *)(*(int *)(*param_2 + 0x24) + *param_2))(param_2);
     /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
        classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
@@ -28860,7 +28882,7 @@ void FUN_01020d0c(int *param_1,int param_2)
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     FUN_0102da68 */
+     swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -29878,7 +29900,7 @@ void FUN_01022140(int *param_1,undefined4 param_2)
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     FUN_0102da68 */
+     swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -29967,7 +29989,7 @@ void FUN_01022234(int *param_1,int param_2)
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     FUN_0102da68 */
+     swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   do {
     piVar1 = param_1;
@@ -30584,7 +30606,7 @@ void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4)
                      Appearance, Background, PolygonMode, VertexArray, VertexBuffer, AnimationTrack,
                      CompositingMode, KeyframeSequence, TriangleStripArray, AnimationController, Fog;
                      the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-                     FUN_0102da68 */
+                     swvM3GReader_HasExternalReferences */
                   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
                   return;
                 }
@@ -30605,13 +30627,14 @@ void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4)
                 swv_Vec3Copy(param_1[8],param_4);
                     /* WARNING: Could not recover jumptable at 0x010239f4. Too many branches */
                     /* WARNING: Treating indirect jump as call */
-                /* engine virtual call, slot +0x24: by the object's class, from the static engine
-                   vtables: the Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light,
-                   Camera, Sprite3D) 0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's
-                   swvImage2D_Width, ProceduralImage's swvProceduralImage_Width, the getType of Material,
-                   Appearance, Background, PolygonMode, VertexArray, VertexBuffer, AnimationTrack,
-                   CompositingMode, KeyframeSequence, TriangleStripArray, AnimationController, Fog; the
-                   renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410) FUN_0102da68 */
+                /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables:
+                   the Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera,
+                   Sprite3D) 0x01021ea8, Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width,
+                   ProceduralImage's swvProceduralImage_Width, the getType of Material, Appearance,
+                   Background, PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode,
+                   KeyframeSequence, TriangleStripArray, AnimationController, Fog; the renderer's
+                   (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+                   swvM3GReader_HasExternalReferences */
                 (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
                 return;
               }
@@ -30829,7 +30852,7 @@ void FUN_01022bb8(int *param_1,int param_2)
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     FUN_0102da68 */
+     swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   do {
     piVar1 = param_1;
@@ -30875,7 +30898,7 @@ void FUN_01022bfc(int *param_1,undefined4 param_2)
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     FUN_0102da68 */
+     swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -31344,7 +31367,7 @@ void swvRaster_SetImageTexture(int param_1,int *param_2)
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     FUN_0102da68 */
+     swvM3GReader_HasExternalReferences */
   iVar1 = (*(code *)(*(int *)(*param_2 + 0x24) + *param_2))(param_2);
   /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
      classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
@@ -31587,7 +31610,7 @@ void FUN_010236c4(int param_1,int param_2,int param_3,int param_4)
          swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
          VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
          AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-         FUN_0102da68 */
+         swvM3GReader_HasExternalReferences */
       iVar2 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
       /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
          Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
@@ -31743,7 +31766,7 @@ void FUN_01023944(int *param_1,int param_2)
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     FUN_0102da68 */
+     swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -31770,7 +31793,7 @@ void FUN_010239a4(int *param_1,undefined4 param_2)
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     FUN_0102da68 */
+     swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -32527,7 +32550,7 @@ void FUN_0102412c(int param_1,int *param_2)
        swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
        VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
        AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-       FUN_0102da68 */
+       swvM3GReader_HasExternalReferences */
     uVar3 = swv_fflt((*(code *)(*(int *)(*param_2 + 0x24) + *param_2))());   /* Ghidra had dropped it */
     *(undefined4 *)(param_1 + 0x34) = uVar3;
     /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
@@ -32568,7 +32591,7 @@ void FUN_010241f4(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     FUN_0102da68 */
+     swvM3GReader_HasExternalReferences */
   iVar1 = (*(code *)(*(int *)(*piVar2 + 0x24) + *piVar2))();
   /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
      classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
@@ -33898,7 +33921,7 @@ void FUN_01025c8c(int *param_1,uint *param_2)
        swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
        VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
        AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-       FUN_0102da68 */
+       swvM3GReader_HasExternalReferences */
     (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
     return;
   }
@@ -40934,14 +40957,19 @@ int32 swvTransform_IsInvertible(const uint8 *transform)
   return swv_Matrix4Invert(matrix);
 }
 
-/* ==== 0x0102DA68  (file offset 0x2DA68)  FUN_0102da68 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002410 +0x24;
-   written from its disassembly (0x0102da68 - 0x0102da78). Returns 1 when the word at +0xd8 is above 0,
-   else 0. */
-int FUN_0102da68(int param_1)
+/* ==== 0x0102DA68  (file offset 0x2DA68)  swvM3GReader_HasExternalReferences ========================== */
+/* GUESS: name. The M3G reader's engine vtable 0x01002410 slot +0x24 (its last): 1 when reader has read
+   any External Reference (M3G file format section 10.2: the count, +0xd8, of its list at +0xd0 of their
+   object-table indices, which the record reader FUN_01017bc4 appends to after
+   swvM3G_ReadExternalReference), else 0. swvM3GReader_Feed asks it once a section's checksum is good
+   (state 0xf) and stops there when it gives 1, so the Loader can fetch the referenced files before the
+   rest (the external references have a section of their own after the header, M3G file format section
+   4; the URI: swvM3GReader_LastExternalReferenceURI). Evidence: 0x0102da68 - 0x0102da78 (`ldr r0, [r0,
+   #0xd8]` / `cmp r0, #0` / `movle r0, #0` / `movgt r0, #1`). */
+int32 swvM3GReader_HasExternalReferences(const uint8 *reader)
 
 {
-  return 0 < *(int *)(param_1 + 0xd8);
+  return *(const int32 *)(reader + 0xd8) > 0;
 }
 
 /* ==== 0x0102DA7C  (file offset 0x2DA7C)  swv_Create_Background ======================================= */
@@ -47210,20 +47238,23 @@ int FUN_01033690(int param_1,int param_2,ISwerveObject **param_3)
   return iVar1;
 }
 
-/* ==== 0x0103372C  (file offset 0x3372C)  FUN_0103372c ================================================ */
-void FUN_0103372c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 *param_4)
+/* ==== 0x0103372C  (file offset 0x3372C)  swvLoader_LastExternalReferenceURI ========================== */
+/* GUESS: name. On the BREW Loader object po (its native object, po->pNative less 4 when not NULL, is
+   the M3G reader): *pLength = swvM3GReader_LastExternalReferenceURI(reader, size, buffer), the last
+   External Reference's URI length (-1 for none), its bytes copied into buffer when it fits. Not in a
+   vtable: FUN_01039c24, the Loader's fetch of the referenced files (JSR-184 1.1, Loader; M3G file
+   format section 10.2), calls it twice, first with no buffer for the length, then with a buffer of
+   length + 1 and adds the 0. r0 is left the length, which neither call reads, hence void. Ghidra had
+   dropped size and buffer at the inner call (r1 and r2 passed through). Evidence: 0x0103372c -
+   0x01033748 (`mov r4, r3`, `ldr r0, [r0, #4]` / `subne r0, r0, #4`, `bl 0x010119a8`, `str r0, [r4]`). */
+void swvLoader_LastExternalReferenceURI(ISwerveObject *po,int32 size,uint8 *buffer,int32 *pLength)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  uVar2 = FUN_010119a8(iVar1);
-  *param_4 = uVar2;
-  return;
+  uint8 *reader = (uint8 *)po->pNative;
+
+  if (reader != NULL)
+    reader -= 4;
+  *pLength = swvM3GReader_LastExternalReferenceURI(reader,size,buffer);
 }
 
 /* ==== 0x0103374C  (file offset 0x3374C)  FUN_0103374c ================================================ */
@@ -48685,7 +48716,7 @@ void FUN_01034cd8(int param_1,int param_2)
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     FUN_0102da68 */
+     swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*piVar3 + 0x24) + *piVar3))(piVar3);
   do {
     piVar1 = piVar3;
@@ -48732,7 +48763,7 @@ void FUN_01034cf0(int param_1,int param_2)
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     FUN_0102da68 */
+     swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*piVar3 + 0x24) + *piVar3))(piVar3);
   do {
     piVar1 = piVar3;
@@ -53630,14 +53661,14 @@ int FUN_01039c24(int param_1,int param_2)
   iVar5 = WORD_HEXADECIMAL_0001000E + -0xd;
   iVar4 = 0;
   do {
-    FUN_0103372c(param_1,0,0,&local_28);
+    swvLoader_LastExternalReferenceURI((ISwerveObject *)param_1,0,NULL,&local_28);
     iVar2 = iVar4;
     if (local_28 != -1) {
       p = helper_malloc(local_28 + 1);
       if (p == (void *)0x0) {
         return iVar5;
       }
-      FUN_0103372c(param_1,local_28,p,&local_28);
+      swvLoader_LastExternalReferenceURI((ISwerveObject *)param_1,local_28,(uint8 *)p,&local_28);
       *(undefined1 *)((int)p + local_28) = 0;
       iVar2 = FUN_0103afb4(p);
       pvVar3 = p;

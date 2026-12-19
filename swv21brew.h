@@ -199,7 +199,7 @@ void FUN_0102be24(int *param_1,int param_2);   /* 0x0102BE24, no Ghidra function
 void FUN_0102be9c(int *param_1,int param_2);   /* 0x0102BE9C, no Ghidra function */
 void FUN_0102c020(int *param_1,int param_2);   /* 0x0102C020, no Ghidra function */
 void FUN_0102c37c(int *param_1,int param_2);   /* 0x0102C37C, no Ghidra function */
-int FUN_0102da68(int param_1);   /* 0x0102DA68, no Ghidra function */
+int32 swvM3GReader_HasExternalReferences(const uint8 *reader);   /* 0x0102DA68 GUESS: name, see swv21brew.c */
 
 /* Named functions (entry points, SDK glue, helper wrappers, identified game code). */
 int AEEMod_Load(IShell *pIShell,AEEHelperFuncs *ph,IModule **ppMod);   /* 0x01000000 */
@@ -380,7 +380,7 @@ void FUN_0100300c(int param_1,uint param_2,uint param_3,int param_4,int param_5,
 void swvAlignmentTracker_AddNode(uint8 *tracker,uint8 *node);   /* 0x010031A0 GUESS: name, see swv21brew.c */
 void swvSkinnedMesh_AddTransform(uint8 *mesh,uint8 *bone,int32 weight,int32 firstVertex,int32 numVertices);   /* 0x01003234 GUESS: name, see swv21brew.c */
 int32 swvSkin_FindOrAddBoneSet(uint8 *mesh,const SwvSkinBoneSet *boneSet);   /* 0x010033A4 GUESS: name, see swv21brew.c */
-int FUN_01003408(int param_1);
+int32 swvM3GReader_CollectRoots(uint8 *reader);   /* 0x01003408 GUESS: name, see swv21brew.c */
 void FUN_01003474(int param_1,undefined4 param_2);
 void swvNode_Align(uint8 *node,uint8 *reference);   /* 0x010034CC JSR-184 1.1, see swv21brew.c */
 void FUN_0100350c(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
@@ -582,6 +582,7 @@ int FUN_0100f9e4(int param_1);
 undefined4 FUN_0100f9f8(int param_1);
 undefined4 FUN_0100fac0(int param_1);
 int swvMorphingMesh_BlendAttribute(int param_1,int param_2);   /* 0x0100FB34 GUESS: name, see swv21brew.c */
+int32 swvExternalReference_CopyURI(const uint8 *reference,int32 size,uint8 *buffer);   /* 0x0100FDB8 no Ghidra function; GUESS: name, see swv21brew.c */
 int FUN_0100fdec(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2);   /* 0x0100FE8C GUESS: name, see swv21brew.c */
 uint16 *swvImage2D_Palette(const uint8 *image);   /* 0x0100FFE4 GUESS: name, see swv21brew.c */
@@ -618,7 +619,7 @@ int32 swvImage2D_Width(const uint8 *image);   /* 0x01011960 GUESS: name, see swv
 int32 swvProceduralImage_Width(uint8 *image);   /* 0x01011968 GUESS: name, see swv21brew.c */
 int32 swvPolygonMode_Winding(const uint8 *mode);   /* 0x01011980 GUESS: name, see swv21brew.c */
 undefined4 FUN_01011994(int param_1);
-int FUN_010119a8(int param_1,int param_2,int param_3);
+int32 swvM3GReader_LastExternalReferenceURI(const uint8 *reader,int32 size,uint8 *buffer);   /* 0x010119A8 GUESS: name, see swv21brew.c */
 uint8 *swvNode_AlignmentReferenceY(const uint8 *node);   /* 0x010119D8 JSR-184 1.1, see swv21brew.c */
 int32 swvNode_AlignmentTargetY(const uint8 *node);   /* 0x010119E8 JSR-184 1.1, see swv21brew.c */
 uint8 *swvNode_AlignmentReferenceZ(const uint8 *node);   /* 0x010119FC JSR-184 1.1, see swv21brew.c */
@@ -1280,7 +1281,7 @@ undefined4 swvLight_SetSpotExponent(int param_1,undefined4 param_2);   /* 0x0103
 undefined8 FUN_01033338(int param_1,uint param_2,uint param_3,int param_4);
 int FUN_01033474(int param_1,undefined1 param_2,undefined4 param_3);
 int FUN_01033690(int param_1,int param_2,ISwerveObject **param_3);
-void FUN_0103372c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 *param_4);
+void swvLoader_LastExternalReferenceURI(ISwerveObject *po,int32 size,uint8 *buffer,int32 *pLength);   /* 0x0103372C GUESS: name, see swv21brew.c */
 void FUN_0103374c(int param_1,undefined4 *param_2);
 undefined4 FUN_010337a8(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5 ,undefined4 *param_6);
 undefined4 FUN_01033834(int param_1,undefined4 *param_2);
