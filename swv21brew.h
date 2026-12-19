@@ -1193,12 +1193,12 @@ undefined8 FUN_0102ed54(int param_1,int param_2,int param_3,uint param_4);
 int32 swv_abs(int32 value);   /* 0x0102EDB4 GUESS: name, see swv21brew.c */
 int FUN_0102edc0(uint param_1,uint param_2,undefined4 param_3,undefined4 param_4);
 int FUN_0102ee88(uint param_1);
-int FUN_0102f080(int param_1);
+int32 swv_FixedReciprocal(int32 value);   /* 0x0102F080 GUESS: name, see swv21brew.c */
 ulonglong swv_FixedInvSqrt(uint param_1);   /* 0x0102F088 GUESS: name, see swv21brew.c */
 int64 swv_FixedSqrt(int32 value);   /* 0x0102F240 GUESS: name, see swv21brew.c */
 uint FUN_0102f264(undefined4 param_1);
 uint FUN_0102f3e4(int param_1);
-int FUN_0102f468(int param_1,int param_2);
+int32 swv_ReciprocalShifted(int32 value,int32 shift);   /* 0x0102F468 GUESS: name, see swv21brew.c */
 int thunk_FUN_01009ad0(void);
 void FUN_0102f514(undefined4 param_1);
 void FUN_0102f774(undefined4 param_1);
@@ -2015,7 +2015,7 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define WORD_HEXADECIMAL_49FDF403 0x49FDF403   /* was DAT_0102f3d8 (word at 0x0102F3D8); value 0x49FDF403 (1241379843) */
 #define WORD_HEXADECIMAL_3FB504F3 0x3FB504F3   /* was DAT_0102f3dc (word at 0x0102F3DC); value 0x3FB504F3 (1068827891) */
 #define WORD_HEXADECIMAL_5F374800 0x5F374800   /* was DAT_0102f45c (word at 0x0102F45C); value 0x5F374800 (1597458432) */
-#define DATA_AT_01040194_OFFSET 0x00010D0C   /* was DAT_0102f50c (word at 0x0102F50C); PC-relative offset: + 0x102f488 (the pc) = 0x01040194 */
+#define DATA_AT_01040194_OFFSET 0x00010D0C   /* the reciprocal table, [i] floor(2^30 / i) (swv_ReciprocalShifted); was DAT_0102f50c (word at 0x0102F50C); PC-relative offset: + 0x102f488 (the pc) = 0x01040194 */
 #define ADDRESS_OF_FUNCTION_0100eac8_OFFSET 0xFFFDF5A0   /* was DAT_0102f710 (word at 0x0102F710); PC-relative offset: + 0x102f528 (the pc) = 0x0100EAC8 */
 #define ADDRESS_OF_FUNCTION_0100e96c_OFFSET 0xFFFDF434   /* was DAT_0102f714 (word at 0x0102F714); PC-relative offset: + 0x102f538 (the pc) = 0x0100E96C */
 #define ADDRESS_OF_FUNCTION_0100e700_OFFSET 0xFFFDF1B4   /* was DAT_0102f718 (word at 0x0102F718); PC-relative offset: + 0x102f54c (the pc) = 0x0100E700 */

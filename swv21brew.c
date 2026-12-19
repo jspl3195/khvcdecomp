@@ -9846,7 +9846,8 @@ uint * FUN_01009eac(int param_1,int param_2,int *param_3)
       for (; 0x10000 < iVar5; iVar5 = iVar5 >> 1) {
         *(int *)(param_1 + 0x10c) = *(int *)(param_1 + 0x10c) + 1;
       }
-      uVar6 = FUN_0102f080();
+      /* Ghidra had dropped the value */
+      uVar6 = swv_FixedReciprocal(iVar5);
       *(undefined4 *)(param_1 + 0x108) = uVar6;
     }
     uVar7 = *(uint *)(param_1 + 0x10c);
@@ -10145,17 +10146,17 @@ uint FUN_0100a470(int param_1,undefined4 param_2,undefined4 param_3)
 }
 
 /* ==== 0x0100A624  (file offset 0x0A624)  swvRenderer_ClipTriangle ==================================== */
-/* GUESS: name. Clips the triangle in the renderer's clip vertex array (+0x10c; items +0x110, count
-   +0x114: three from swvRenderer_MakeClipVertex) and rasterises what is left: for each plane 0 .. 5 set
-   in the mask +0x340, swvRenderer_ClipPlane appends the polygon cut by it and the next plane works on
-   that (stopping when nothing is left); then each vertex of the final polygon is projected (w copied to
-   +0x10 and scaled down to 16.16 range, FUN_0102f080 its reciprocal, x, y, z multiplied by it), mapped
-   by FUN_01017eb8 into a raster vertex (the renderer's +0x11c on, 0x3c bytes each, its texture
-   coordinates at +0x1c on) with the colour, alpha and fog copied, and the polygon drawn as a fan from
-   its first vertex (swv_RasterTriangle per triangle). One argument (Ghidra's others are not read).
-   Evidence: 0x0100a624 on (`ldr r2, [r6, #0x340]` / `tst r2, r5, lsl r4` / `bl 0x01006240` for r4 below
-   6 while vertices are left (`ldr r1, [r6, #0x114]` / `sub r8, r1, r0`), `bl 0x0102f080`, `bl
-   0x01017eb8`, then swv_RasterTriangle with +0x11c). */
+/* GUESS: name. Clips the triangle in the renderer's clip vertex array (+0x10c; items +0x110, count +0x114:
+   three from swvRenderer_MakeClipVertex) and rasterises what is left: for each plane 0 .. 5 set in the
+   mask +0x340, swvRenderer_ClipPlane appends the polygon cut by it and the next plane works on that
+   (stopping when nothing is left); then each vertex of the final polygon is projected (w copied to +0x10
+   and scaled down to 16.16 range, swv_FixedReciprocal its reciprocal, x, y, z multiplied by it), mapped by
+   FUN_01017eb8 into a raster vertex (the renderer's +0x11c on, 0x3c bytes each, its texture coordinates at
+   +0x1c on) with the colour, alpha and fog copied, and the polygon drawn as a fan from its first vertex
+   (swv_RasterTriangle per triangle). One argument (Ghidra's others are not read). Evidence: 0x0100a624 on
+   (`ldr r2, [r6, #0x340]` / `tst r2, r5, lsl r4` / `bl 0x01006240` for r4 below 6 while vertices are left
+   (`ldr r1, [r6, #0x114]` / `sub r8, r1, r0`), `bl 0x0102f080`, `bl 0x01017eb8`, then swv_RasterTriangle
+   with +0x11c). */
 void swvRenderer_ClipTriangle(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
 
 {
@@ -10219,7 +10220,7 @@ void swvRenderer_ClipTriangle(int param_1,undefined4 param_2,undefined4 param_3,
         uVar6 = (int)puVar7[4] >> 1;
         puVar7[4] = uVar6;
       }
-      iVar4 = FUN_0102f080(puVar7[4]);
+      iVar4 = swv_FixedReciprocal(puVar7[4]);
       lVar2 = (longlong)iVar4 * (longlong)((int)*puVar7 >> (uVar10 & 0xff));
       *puVar7 = (uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10;
       lVar2 = (longlong)iVar4 * (longlong)((int)puVar7[1] >> (uVar10 & 0xff));
@@ -10469,7 +10470,7 @@ void FUN_0100ac0c(int param_1)
   local_58 = *(uint *)(param_1 + 0x1f0);
   if ((*(uint *)(param_1 + 600) & 8) == 0) {
     local_2c = *(int *)(param_1 + 0x208) + *(int *)(param_1 + 0x20);
-    iVar6 = FUN_0102f468(*(int *)(param_1 + 0x20),0x2e);
+    iVar6 = swv_ReciprocalShifted(*(int *)(param_1 + 0x20),0x2e);
     local_30 = *(int *)(param_1 + 0x214) + *(int *)(param_1 + 0x28);
     local_34 = *(int *)(param_1 + 0x220) + *(int *)(param_1 + 0x30);
     lVar1 = (longlong)(*(int *)(param_1 + 0x28) >> 7) * (longlong)iVar6;
@@ -10530,9 +10531,9 @@ void FUN_0100ac0c(int param_1)
       puVar19[1] = puVar19[6];
       if ((*(uint *)(param_1 + 600) & 8) == 0) {
         if ((int)puVar19[1] < (int)uVar12) {
-          uVar4 = FUN_0102f468((int)puVar19[0x11] >> 6,0x28);
+          uVar4 = swv_ReciprocalShifted((int)puVar19[0x11] >> 6,0x28);
           puVar19[4] = uVar4;
-          iVar6 = FUN_0102f468(puVar19[6],0x1e);
+          iVar6 = swv_ReciprocalShifted(puVar19[6],0x1e);
           *puVar19 = iVar6 + 0x4000;
           puVar19[0xe] = (uint)((longlong)((int)puVar19[0x10] >> 7) * (longlong)(int)puVar19[4]) >>
                          0x17 | (int)((ulonglong)
@@ -10559,9 +10560,9 @@ void FUN_0100ac0c(int param_1)
           puVar19[6] = uVar12;
           puVar19[1] = uVar12;
           if (1 < (int)uVar12) {
-            uVar4 = FUN_0102f468(*(int *)(param_1 + 0xe8) - *(int *)(param_1 + 0x200) >> 6,0x28);
+            uVar4 = swv_ReciprocalShifted(*(int *)(param_1 + 0xe8) - *(int *)(param_1 + 0x200) >> 6,0x28);
             puVar19[4] = uVar4;
-            iVar6 = FUN_0102f468(uVar12 - 1,0x1e);
+            iVar6 = swv_ReciprocalShifted(uVar12 - 1,0x1e);
             *puVar19 = iVar6 + 0x4000;
             lVar1 = (longlong)(*(int *)(param_1 + 0xf0) - *(int *)(param_1 + 0x20c) >> 7) *
                     (longlong)(int)puVar19[4];
@@ -11184,7 +11185,7 @@ void FUN_0100bb68(int param_1)
         iVar15 = *(int *)(iVar16 + 0x20);
         auStack_ac[iVar4 + 0x10] = *(int *)(iVar6 + 0x208) + iVar15;
         if (*(int *)(iVar6 + 0x158) != 0x5f) {
-          iVar15 = FUN_0102f468(iVar15,0x2e);
+          iVar15 = swv_ReciprocalShifted(iVar15,0x2e);
           uVar8 = *(uint *)(iVar16 + 0x28);
           auStack_ac[iVar4 + 0x1c] = uVar8;
           uVar17 = *(uint *)(iVar16 + 0x30);
@@ -11281,8 +11282,8 @@ void FUN_0100bb68(int param_1)
                 if (iVar6 == 0) {
                   iVar6 = 1;
                 }
-                iVar6 = FUN_0102f468(iVar6,0x28);
-                iVar16 = FUN_0102f468(local_e8[iVar4],0x1e);
+                iVar6 = swv_ReciprocalShifted(iVar6,0x28);
+                iVar16 = swv_ReciprocalShifted(local_e8[iVar4],0x1e);
                 lVar3 = (longlong)((int)auStack_ac[iVar4 + 0x18] >> 7) * (longlong)iVar6;
                 uVar8 = (uint)lVar3 >> 0x17 | (int)((ulonglong)lVar3 >> 0x20) << 9;
                 auStack_ac[iVar4 + 0x14] = uVar8;
@@ -11308,8 +11309,8 @@ void FUN_0100bb68(int param_1)
                   if (iVar6 == 0) {
                     iVar6 = 1;
                   }
-                  iVar6 = FUN_0102f468(iVar6,0x28);
-                  iVar5 = FUN_0102f468(iStack_28,0x1e);
+                  iVar6 = swv_ReciprocalShifted(iVar6,0x28);
+                  iVar5 = swv_ReciprocalShifted(iStack_28,0x1e);
                   lVar3 = (longlong)(*(int *)(iVar15 + 0xf0) - *(int *)(iVar16 + 0x20c) >> 7) *
                           (longlong)iVar6;
                   uVar8 = (uint)lVar3 >> 0x17 | (int)((ulonglong)lVar3 >> 0x20) << 9;
@@ -11704,7 +11705,7 @@ void FUN_0100c92c(int param_1)
   local_5c = *(int *)(param_1 + 0x1f0);
   if ((*(uint *)(param_1 + 600) & 8) == 0) {
     local_2c = *(int *)(param_1 + 0x208) + *(int *)(param_1 + 0x20);
-    iVar7 = FUN_0102f468(*(int *)(param_1 + 0x20),0x2e);
+    iVar7 = swv_ReciprocalShifted(*(int *)(param_1 + 0x20),0x2e);
     local_30 = *(int *)(param_1 + 0x214) + *(int *)(param_1 + 0x28);
     local_34 = *(int *)(param_1 + 0x220) + *(int *)(param_1 + 0x30);
     lVar2 = (longlong)(*(int *)(param_1 + 0x28) >> 7) * (longlong)iVar7;
@@ -11765,9 +11766,9 @@ void FUN_0100c92c(int param_1)
       piVar18[2] = piVar18[7];
       if ((*(uint *)(param_1 + 600) & 8) == 0) {
         if (piVar18[2] < iVar11) {
-          iVar7 = FUN_0102f468(piVar18[0x13] >> 6,0x28);
+          iVar7 = swv_ReciprocalShifted(piVar18[0x13] >> 6,0x28);
           piVar18[5] = iVar7;
-          iVar7 = FUN_0102f468(piVar18[7],0x1e);
+          iVar7 = swv_ReciprocalShifted(piVar18[7],0x1e);
           piVar18[1] = iVar7 + 0x4000;
           piVar18[0x10] =
                (uint)((longlong)(piVar18[0x12] >> 7) * (longlong)piVar18[5]) >> 0x17 |
@@ -11793,9 +11794,9 @@ void FUN_0100c92c(int param_1)
           piVar18[7] = iVar11;
           piVar18[2] = iVar11;
           if (1 < iVar11) {
-            iVar7 = FUN_0102f468(*(int *)(param_1 + 0xe8) - *(int *)(param_1 + 0x200) >> 6,0x28);
+            iVar7 = swv_ReciprocalShifted(*(int *)(param_1 + 0xe8) - *(int *)(param_1 + 0x200) >> 6,0x28);
             piVar18[5] = iVar7;
-            iVar7 = FUN_0102f468(iVar11 + -1,0x1e);
+            iVar7 = swv_ReciprocalShifted(iVar11 + -1,0x1e);
             piVar18[1] = iVar7 + 0x4000;
             lVar2 = (longlong)(*(int *)(param_1 + 0xf0) - *(int *)(param_1 + 0x20c) >> 7) *
                     (longlong)piVar18[5];
@@ -11926,7 +11927,7 @@ void swv_RasterTriangle(uint8 *raster,uint8 *vertex0,uint8 *vertex1,uint8 *verte
    swv_SpanFillTextured rather than FUN_0100ac0c. Nothing is drawn when the triangle covers no column or no
    row. From the top vertex the back edge walks the vertices backwards (the span's end, +0xdc) and the
    front edge forwards (its start, +0x10); an edge's x steps (16.12 fixed point, + 0xfff) are dx times
-   FUN_0102f468 (dy, 0x14; GUESS: a table reciprocal) >> 8, both edges sharing one count of 3 vertex
+   swv_ReciprocalShifted (dy, 0x14: 2^20 / dy) >> 8, both edges sharing one count of 3 vertex
    changes. The back edge also sets up the per-unit texture values (+0xe8 .. +0x140, fractions +0xe0 /
    +0xe4), the front edge the depth (+0x1c, steps +0x7c / +0xac from +0x1c0 / +0x1c4), colours (+0x38 ..
    +0x40, clamped to 0xffff untextured), alpha (+0x44, +0x48 with flag 0x200) and texture values (+0x20 ..
@@ -12077,7 +12078,7 @@ void swv_RasterTriangleSetup(uint8 *raster)
         to = (const int32 *)vertices[next];
         backEnd = to[1] + 0xf >> 4;
         if (*row < backEnd) {
-          slope = (to[0] - from[0]) * FUN_0102f468(to[1] - from[1],0x14);
+          slope = (to[0] - from[0]) * swv_ReciprocalShifted(to[1] - from[1],0x14);
           backStep = slope >> 8;
           backX = INTEGER_4095 + from[0] * 0x100;
           if ((from[1] & 0xf) != 0)
@@ -12142,7 +12143,7 @@ void swv_RasterTriangleSetup(uint8 *raster)
         from = (const int32 *)vertices[front];
         frontEnd = to[1] + 0xf >> 4;
         if (*row < frontEnd) {
-          slope = (to[0] - from[0]) * FUN_0102f468(to[1] - from[1],0x14);
+          slope = (to[0] - from[0]) * swv_ReciprocalShifted(to[1] - from[1],0x14);
           frontStep = slope >> 8;
           frontX = INTEGER_4095 + from[0] * 0x100;
           if ((from[1] & 0xf) != 0)
@@ -12303,28 +12304,27 @@ void swv_RasterTriangleSetup(uint8 *raster)
 
 /* ==== 0x0100DFEC  (file offset 0x0DFEC)  swv_SpanFillTextured ======================================== */
 /* Contains the textured span fill: profiled region 0x0100E2E0-0x0100E460, inner loop at 0x0100E31C
-   (tools/profile_state.py, gen_swerve_patch.py). GUESS: name; the rasteriser's span routine for
-   textured triangles with unit 0 alone (swv_RasterTriangleSetup picks it; the fields in swv_types.h).
-   It first scans the z-buffer from the first x to the end (+0xdc) for a pixel the nearer end's depth
-   (+0x1c, or the far end's when the step +0x4c is negative, >> 12) can pass, and returns when there is
-   none. Then it fills the span from the first x in segments: flag 8 of +0x258 (GUESS: affine) gives one
-   segment of the whole span with u, v (+0x28 / +0x30 >> 7) stepped by +0x20c / +0x218 >> 7; else the
-   segments are +0x1f0 pixels (GUESS: perspective), u and v at each segment end being the interpolated
-   u / w and v / w (+0x28 / +0x30, steps +0x214 / +0x220) times the reciprocal of w (+0x20, step +0x208;
-   FUN_0102f468, GUESS: a table reciprocal, with 0x2e, then 0x28 of w >> 6), and the steps (end - start)
-   times the reciprocal of the pixel count (FUN_0102f468 with 0x1e, + 0x4000); the last segment uses
-   the span's far end (+0xe8 - +0x200 for w, +0xf0 - +0x20c, +0xf8 - +0x218 for u / v) and, as the
-   binary, starts its next u, v from the previous segment's (stale) end. Texture unit 0 (+0x158): +0x14
-   / +0x18 the log2 width / height (u, v are 16-bit fractions), +0x28 the RGB565 colours, +0x2c the
-   alphas (bytes), +0x30 the palette indices (bytes, or none). A pixel is drawn where the z-buffer's
-   word >= depth >> 12 (then both are written); with an alpha map and a threshold (+0x25c) only where
-   (alpha * 0x101 + (alpha >> 7)) >> 8 >= the threshold. The fixed-point products are signed 32 x 32
-   -> 64 (`smull`, MULTIPLY_SIGNED_WORDS), the bits 23..54 kept for u, v and 16..47 (then >> 14) for the
-   steps. Like the binary, a segment of 0 pixels would run 2^32 times (do-while on `subs`). Evidence:
-   0x0100dfec - 0x0100e48c (`mlalt r2, r11, r12, r2` / `asr #0xc`, the `ldrh r12, [r1], #2` scan,
-   `tst r0, #8`, `bl 0x0102f468` with 0x2e / 0x28 / 0x1e, `smull` / `lsr #0x17` / `orr lsl #9` and
-   `lsr #0x10` / `orr lsl #0x10` / `asr #0xe`, `cmpne r0, #0` the alpha loop, `subs r9, r9, #1` /
-   `bne`, `cmp r11, #0` / `bgt 0x0100e144`). */
+   (tools/profile_state.py, gen_swerve_patch.py). GUESS: name; the rasteriser's span routine for textured
+   triangles with unit 0 alone (swv_RasterTriangleSetup picks it; the fields in swv_types.h). It first
+   scans the z-buffer from the first x to the end (+0xdc) for a pixel the nearer end's depth (+0x1c, or the
+   far end's when the step +0x4c is negative, >> 12) can pass, and returns when there is none. Then it
+   fills the span from the first x in segments: flag 8 of +0x258 (GUESS: affine) gives one segment of the
+   whole span with u, v (+0x28 / +0x30 >> 7) stepped by +0x20c / +0x218 >> 7; else the segments are +0x1f0
+   pixels (GUESS: perspective), u and v at each segment end being the interpolated u / w and v / w (+0x28 /
+   +0x30, steps +0x214 / +0x220) times the reciprocal of w (+0x20, step +0x208; swv_ReciprocalShifted with
+   0x2e, then 0x28 of w >> 6), and the steps (end - start) times the reciprocal of the pixel count
+   (swv_ReciprocalShifted with 0x1e, + 0x4000); the last segment uses the span's far end (+0xe8 - +0x200
+   for w, +0xf0 - +0x20c, +0xf8 - +0x218 for u / v) and, as the binary, starts its next u, v from the
+   previous segment's (stale) end. Texture unit 0 (+0x158): +0x14 / +0x18 the log2 width / height (u, v are
+   16-bit fractions), +0x28 the RGB565 colours, +0x2c the alphas (bytes), +0x30 the palette indices (bytes,
+   or none). A pixel is drawn where the z-buffer's word >= depth >> 12 (then both are written); with an
+   alpha map and a threshold (+0x25c) only where (alpha * 0x101 + (alpha >> 7)) >> 8 >= the threshold. The
+   fixed-point products are signed 32 x 32 -> 64 (`smull`, MULTIPLY_SIGNED_WORDS), the bits 23..54 kept for
+   u, v and 16..47 (then >> 14) for the steps. Like the binary, a segment of 0 pixels would run 2^32 times
+   (do-while on `subs`). Evidence: 0x0100dfec - 0x0100e48c (`mlalt r2, r11, r12, r2` / `asr #0xc`, the
+   `ldrh r12, [r1], #2` scan, `tst r0, #8`, `bl 0x0102f468` with 0x2e / 0x28 / 0x1e, `smull` / `lsr #0x17`
+   / `orr lsl #9` and `lsr #0x10` / `orr lsl #0x10` / `asr #0xe`, `cmpne r0, #0` the alpha loop, `subs r9,
+   r9, #1` / `bne`, `cmp r11, #0` / `bgt 0x0100e144`). */
 void swv_SpanFillTextured(uint8 *raster)
 
 {
@@ -12363,7 +12363,7 @@ void swv_SpanFillTextured(uint8 *raster)
   }
   else {
     w = *(int32 *)(raster + 0x208) + *(int32 *)(raster + 0x20);
-    reciprocal = FUN_0102f468(*(int32 *)(raster + 0x20),0x2e);
+    reciprocal = swv_ReciprocalShifted(*(int32 *)(raster + 0x20),0x2e);
     uw = *(int32 *)(raster + 0x214) + *(int32 *)(raster + 0x28);
     vw = *(int32 *)(raster + 0x220) + *(int32 *)(raster + 0x30);
     MULTIPLY_SIGNED_WORDS(product,*(int32 *)(raster + 0x28) >> 7,reciprocal);
@@ -12379,8 +12379,8 @@ void swv_SpanFillTextured(uint8 *raster)
     n = segment;
     if ((*(uint32 *)(raster + 0x258) & 8) == 0) {
       if (segment < count) {
-        reciprocal = FUN_0102f468(w >> 6,0x28);
-        scale = FUN_0102f468(segment,0x1e) + 0x4000;
+        reciprocal = swv_ReciprocalShifted(w >> 6,0x28);
+        scale = swv_ReciprocalShifted(segment,0x1e) + 0x4000;
         MULTIPLY_SIGNED_WORDS(product,uw >> 7,reciprocal);
         uLast = (int32)(product.low >> 23 | (uint32)product.high << 9);
         MULTIPLY_SIGNED_WORDS(product,vw >> 7,reciprocal);
@@ -12396,8 +12396,9 @@ void swv_SpanFillTextured(uint8 *raster)
         n = count;
         segment = count;
         if (count > 1) {
-          reciprocal = FUN_0102f468((*(int32 *)(raster + 0xe8) - *(int32 *)(raster + 0x200)) >> 6,0x28);
-          scale = FUN_0102f468(count - 1,0x1e) + 0x4000;
+          reciprocal = swv_ReciprocalShifted((*(int32 *)(raster + 0xe8) - *(int32 *)(raster + 0x200)) >> 6,
+                                             0x28);
+          scale = swv_ReciprocalShifted(count - 1,0x1e) + 0x4000;
           MULTIPLY_SIGNED_WORDS(product,(*(int32 *)(raster + 0xf0) - *(int32 *)(raster + 0x20c)) >> 7,
                                 reciprocal);
           uEnd = (int32)(product.low >> 23 | (uint32)product.high << 9);
@@ -14452,7 +14453,8 @@ undefined8 FUN_01010148(int param_1,uint param_2)
         else {
           if (*(uint *)(param_1 + 0x104) != uVar2) {
             *(uint *)(param_1 + 0x104) = uVar2;
-            uVar3 = FUN_0102f080();
+            /* Ghidra had dropped the value */
+            uVar3 = swv_FixedReciprocal(uVar2);
             *(undefined4 *)(param_1 + 0x108) = uVar3;
           }
           lVar1 = (longlong)*(int *)(param_1 + 0x108) * (longlong)(int)*puVar6;
@@ -17863,7 +17865,7 @@ void FUN_01013c58(int param_1,int param_2,int *param_3,int param_4)
 /* GUESS (not yet rewritten): the OMNI light term (mode 0x82, JSR-184 1.1 Light.OMNI): adds the light
    (param_1, 0x90 bytes; swvLight_Shade's own routine at +0, set by FUN_01012908 from the JSR-184 mode)
    to the vertex colour param_2: like FUN_0101411c, with the distance attenuation (+0x5c .. +0x64:
-   constant, linear, quadratic, Light.setAttenuation's order; FUN_0102f080) in the factor
+   constant, linear, quadratic, Light.setAttenuation's order; swv_FixedReciprocal) in the factor
    (swv_ColourScale); the specular term, FUN_01013c58, when +8 is set. The distance is the d of JSR-184
    1.1, Light.setAttenuation (1 / (c + l d + q d^2), d the distance between the light and the vertex):
    the vertex-to-light vector scaled down (swv_Vec3ScaleDown), its length (swv_FixedSqrt of the sum of
@@ -17950,9 +17952,9 @@ void FUN_01013e88(int param_1,int param_2)
     if (iVar6 < 6) {
       iVar6 = 6;
     }
-    iVar6 = FUN_0102f080(iVar6);
+    iVar6 = swv_FixedReciprocal(iVar6);
   }
-  iVar3 = FUN_0102f080(iVar3);
+  iVar3 = swv_FixedReciprocal(iVar3);
   if (*(int *)(param_1 + 4) != 0) {
     uVar4 = (uint)((longlong)iVar3 * (longlong)iVar2) >> 0x10 |
             (int)((ulonglong)((longlong)iVar3 * (longlong)iVar2) >> 0x20) << 0x10;
@@ -18096,7 +18098,7 @@ void FUN_0101420c(int param_1,int param_2)
     return;
   }
   iVar3 = iVar3 << (uVar5 & 0xff);
-  iVar6 = FUN_0102f080(iVar3);
+  iVar6 = swv_FixedReciprocal(iVar3);
   uVar5 = (uint)((longlong)iVar6 * (longlong)-iVar4) >> 0x10 |
           (int)((ulonglong)((longlong)iVar6 * (longlong)-iVar4) >> 0x20) << 0x10;
   if ((int)uVar5 <= *(int *)(param_1 + 0x54)) {
@@ -18122,7 +18124,7 @@ void FUN_0101420c(int param_1,int param_2)
     if (iVar3 < 6) {
       iVar3 = 6;
     }
-    uVar7 = FUN_0102f080(iVar3);
+    uVar7 = swv_FixedReciprocal(iVar3);
   }
   if (0 < *(int *)(param_1 + 0x58)) {
     iVar3 = FUN_010390ac(uVar5);
@@ -21378,7 +21380,7 @@ void FUN_010181e4(int param_1,int param_2)
     uVar4 = uVar4 + 2;
   }
   if (-1 < (int)uVar4) {
-    iVar3 = FUN_0102f080(iVar3);
+    iVar3 = swv_FixedReciprocal(iVar3);
     *(int *)(param_1 + 0x8c) = iVar3 >> (uVar4 & 0xff);
     return;
   }
@@ -21431,7 +21433,7 @@ void FUN_010181e4(int param_1,int param_2)
       *(undefined4 *)(param_1 + 100) = uVar6;
     }
   }
-  uVar6 = FUN_0102f080(iVar3);
+  uVar6 = swv_FixedReciprocal(iVar3);
   *(undefined4 *)(param_1 + 0x8c) = uVar6;
   return;
 }
@@ -21734,13 +21736,13 @@ void FUN_01018460(int param_1)
         local_114 = 0x10000;
       }
       else {
-        local_114 = FUN_0102f080(local_10c);
+        local_114 = swv_FixedReciprocal(local_10c);
       }
       if (local_110 == 0) {
         local_118 = 0x10000;
       }
       else {
-        local_118 = FUN_0102f080(local_110);
+        local_118 = swv_FixedReciprocal(local_110);
       }
       iVar10 = 0xe;
       local_11c = local_10c;
@@ -21754,10 +21756,10 @@ void FUN_01018460(int param_1)
         local_120 = iVar8 + local_120;
       } while (iVar10 < 0x10);
       if (local_11c != 0) {
-        local_11c = FUN_0102f080(local_11c);
+        local_11c = swv_FixedReciprocal(local_11c);
       }
       if (local_120 != 0) {
-        local_120 = FUN_0102f080(local_120);
+        local_120 = swv_FixedReciprocal(local_120);
       }
       uVar16 = 0;
       uVar9 = 0;
@@ -21772,10 +21774,10 @@ void FUN_01018460(int param_1)
         }
         uVar9 = uVar9 + 1;
       } while ((int)uVar9 < 0x10);
-      local_124 = FUN_0102f080(iVar3 << 0x10);
-      local_128 = FUN_0102f080(local_b8 << 0x10);
-      local_12c = FUN_0102f080(iVar6 << 0x10);
-      local_130 = FUN_0102f080(local_bc << 0x10);
+      local_124 = swv_FixedReciprocal(iVar3 << 0x10);
+      local_128 = swv_FixedReciprocal(local_b8 << 0x10);
+      local_12c = swv_FixedReciprocal(iVar6 << 0x10);
+      local_130 = swv_FixedReciprocal(local_bc << 0x10);
       local_64 = param_1 + 0x88;
       local_68 = param_1 + 0x70;
       local_70 = iVar3 << 2;
@@ -21892,7 +21894,7 @@ LAB_01018ec8:
               iVar10 = (iVar10 >> 0x10) + 1;
               uVar17 = (iVar6 >> 1) - (iVar10 << (*(uint *)(param_1 + 0x68) & 0xff));
               local_150 = (local_bc >> 1) - (iVar10 << (*(uint *)(param_1 + 0x6c) & 0xff));
-              iVar10 = FUN_0102f080(iVar10 * 0x10000);
+              iVar10 = swv_FixedReciprocal(iVar10 * 0x10000);
               local_15c = iVar10 >> 1;
               local_108[6] = (uVar9 - uVar17) *
                              ((uint)((longlong)local_124 * (longlong)(int)local_15c) >> 0x10 |
@@ -26453,13 +26455,13 @@ void FUN_0101e534(int param_1,undefined4 param_2)
         iStack_114 = 0x10000;
       }
       else {
-        iStack_114 = FUN_0102f080(iStack_10c);
+        iStack_114 = swv_FixedReciprocal(iStack_10c);
       }
       if (iStack_110 == 0) {
         iStack_118 = 0x10000;
       }
       else {
-        iStack_118 = FUN_0102f080(iStack_110);
+        iStack_118 = swv_FixedReciprocal(iStack_110);
       }
       iVar12 = 0xe;
       iStack_11c = iStack_10c;
@@ -26473,10 +26475,10 @@ void FUN_0101e534(int param_1,undefined4 param_2)
         iStack_120 = iVar7 + iStack_120;
       } while (iVar12 < 0x10);
       if (iStack_11c != 0) {
-        iStack_11c = FUN_0102f080(iStack_11c);
+        iStack_11c = swv_FixedReciprocal(iStack_11c);
       }
       if (iStack_120 != 0) {
-        iStack_120 = FUN_0102f080(iStack_120);
+        iStack_120 = swv_FixedReciprocal(iStack_120);
       }
       uVar11 = 0;
       uVar16 = 0;
@@ -26491,10 +26493,10 @@ void FUN_0101e534(int param_1,undefined4 param_2)
         }
         uVar16 = uVar16 + 1;
       } while ((int)uVar16 < 0x10);
-      iStack_124 = FUN_0102f080(iVar9 << 0x10);
-      iStack_128 = FUN_0102f080(iStack_b8 << 0x10);
-      iStack_12c = FUN_0102f080(iVar5 << 0x10);
-      iStack_130 = FUN_0102f080(iStack_bc << 0x10);
+      iStack_124 = swv_FixedReciprocal(iVar9 << 0x10);
+      iStack_128 = swv_FixedReciprocal(iStack_b8 << 0x10);
+      iStack_12c = swv_FixedReciprocal(iVar5 << 0x10);
+      iStack_130 = swv_FixedReciprocal(iStack_bc << 0x10);
       iStack_64 = param_1 + 0x88;
       iStack_68 = param_1 + 0x70;
       iStack_70 = iVar9 << 2;
@@ -26611,7 +26613,7 @@ LAB_01018ec8:
               iVar12 = (iVar12 >> 0x10) + 1;
               uVar19 = (iVar5 >> 1) - (iVar12 << (*(uint *)(param_1 + 0x68) & 0xff));
               uStack_150 = (iStack_bc >> 1) - (iVar12 << (*(uint *)(param_1 + 0x6c) & 0xff));
-              iVar12 = FUN_0102f080(iVar12 * 0x10000);
+              iVar12 = swv_FixedReciprocal(iVar12 * 0x10000);
               uStack_15c = iVar12 >> 1;
               aiStack_108[6] =
                    (uVar16 - uVar19) *
@@ -28520,7 +28522,8 @@ void FUN_0102060c(int *param_1,int *param_2,int *param_3,int param_4)
           iVar5 = iVar5 >> 6;
           iVar6 = iVar6 >> 6;
         }
-        iVar5 = FUN_0102f080();
+        /* Ghidra had dropped the value */
+        iVar5 = swv_FixedReciprocal(iVar5);
         lVar1 = (longlong)
                 (int)((uint)((longlong)iVar5 * (longlong)iVar6) >> 0x10 |
                      (int)((ulonglong)((longlong)iVar5 * (longlong)iVar6) >> 0x20) << 0x10) *
@@ -28970,7 +28973,7 @@ void FUN_01020dec(int param_1)
       iVar8 = 8;
     }
   }
-  iVar8 = FUN_0102f468(iVar8,0x1e);
+  iVar8 = swv_ReciprocalShifted(iVar8,0x1e);
   iVar8 = iVar8 - (iVar8 >> 9);
   lVar2 = (longlong)-iVar8 * (longlong)iVar19;
   uVar20 = (uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10;
@@ -29360,7 +29363,7 @@ void FUN_01020dec(int param_1)
         if (iVar19 == 0) {
           iVar19 = 1;
         }
-        iVar19 = FUN_0102f468(iVar19,0xe);
+        iVar19 = swv_ReciprocalShifted(iVar19,0xe);
         iVar19 = iVar19 + 8;
         if (0x96 < iVar19) {
           iVar19 = 0x96;
@@ -42637,7 +42640,7 @@ int FUN_0102ee88(uint param_1)
     uVar5 = 0;
   }
   else {
-    uVar2 = FUN_0102f468(uVar2,0x20);
+    uVar2 = swv_ReciprocalShifted(uVar2,0x20);
     uVar5 = 2;
   }
   bVar9 = SBORROW4(uVar2,0x4400);
@@ -42705,49 +42708,17 @@ int FUN_0102ee88(uint param_1)
   return iVar7;
 }
 
-/* ==== 0x0102F080  (file offset 0x2F080)  FUN_0102f080 ================================================ */
-int FUN_0102f080(int param_1)
+/* ==== 0x0102F080  (file offset 0x2F080)  swv_FixedReciprocal ========================================= */
+/* GUESS: name. The 16.16 fixed-point reciprocal 1 / x: a tail jump to swv_ReciprocalShifted with shift
+   0x20, so about 2^32 / value (Ghidra had shown that body here). A quirk: value 0 gives the table's
+   0x7fffffff shifted left 2, 0xfffffffc (-4); callers clamp or skip 0. Used for the projection's 1 / w,
+   the light attenuation factor and the texture-setup scales. Engine-internal fixed point: JSR-184 1.1
+   has nothing on it. Evidence: 0x0102f080 - 0x0102f084 (`mov r1, #0x20` / `b 0x0102f468`). */
+int32 swv_FixedReciprocal(int32 value)
 
 {
-  int iVar1;
-  int iVar2;
-  uint uVar3;
-  int iVar4;
-  bool bVar5;
-  
-  iVar2 = 0x20;
-  bVar5 = param_1 < 0;
-  if (bVar5) {
-    param_1 = -param_1;
-  }
-  iVar4 = DATA_AT_01040194_OFFSET + 0x102f488;
-  if (param_1 < 0x201) {
-    iVar1 = *(int *)(iVar4 + param_1 * 4);
-  }
-  else {
-    uVar3 = param_1 << 8;
-    for (; 0xfff < param_1; param_1 = param_1 >> 4) {
-      iVar2 = iVar2 + -4;
-      uVar3 = (int)uVar3 >> 4;
-    }
-    for (; 0x1ff < param_1; param_1 = param_1 >> 1) {
-      iVar2 = iVar2 + -1;
-      uVar3 = (int)uVar3 >> 1;
-    }
-    iVar1 = *(int *)(iVar4 + param_1 * 4);
-    iVar1 = iVar1 + ((int)((uVar3 & 0xff) * (*(int *)(iVar4 + param_1 * 4 + 4) - iVar1)) >> 8);
-  }
-  uVar3 = iVar2 - 0x1e;
-  if ((int)uVar3 < 0) {
-    iVar1 = iVar1 >> (-uVar3 & 0xff);
-  }
-  else if (0 < (int)uVar3) {
-    iVar1 = iVar1 << (uVar3 & 0xff);
-  }
-  if (bVar5) {
-    iVar1 = -iVar1;
-  }
-  return iVar1;
+  /* a tail jump */
+  return swv_ReciprocalShifted(value,0x20);
 }
 
 /* ==== 0x0102F088  (file offset 0x2F088)  swv_FixedInvSqrt ============================================ */
@@ -43252,47 +43223,50 @@ uint32 swv_GetGlobal00(void)
   return swv_GetGlobal00();
 }
 
-/* ==== 0x0102F468  (file offset 0x2F468)  FUN_0102f468 ================================================ */
-int FUN_0102f468(int param_1,int param_2)
+/* ==== 0x0102F468  (file offset 0x2F468)  swv_ReciprocalShifted ======================================= */
+/* GUESS: name. The engine's table-driven reciprocal: about 2^shift / value, signed (shift 0x20 gives
+   the 16.16 reciprocal, 0x1e 2^30 / x; the rasteriser also uses 0x14, 0x28 and 0x2e). The table at
+   0x01040194 holds 513 words, [0] 0x7fffffff and [i] floor(2^30 / i). |value| up to 0x200 reads the
+   table directly; a larger one is shifted down into 256 .. 511 (by 4 while at least 0x1000, then by 1
+   while at least 0x200), shift lowered to match, and the two neighbouring entries interpolated by the 8
+   bits shifted out. The entry is then shifted by shift - 30 (left or right) and the sign put back.
+   INT_MIN stays negative and reads [0] (the index wraps). Shifts of 32 or more follow ARM rules (C
+   leaves them undefined); no caller reaches them. Engine-internal fixed point: JSR-184 1.1 has nothing
+   on it. Evidence: 0x0102f468 - 0x0102f508 (`cmp r0, #0x200` / `ldrle r0, [lr, r0, lsl #2]`, the two
+   `asr` loops, `mul` / `add r0, r3, r0, asr #8`, `sub r1, r1, #0x1e`, `rsbne r0, r0, #0`). */
+int32 swv_ReciprocalShifted(int32 value,int32 shift)
 
 {
-  int iVar1;
-  uint uVar2;
-  int iVar3;
-  bool bVar4;
-  
-  bVar4 = param_1 < 0;
-  if (bVar4) {
-    param_1 = -param_1;
-  }
-  iVar3 = DATA_AT_01040194_OFFSET + 0x102f488;
-  if (param_1 < 0x201) {
-    iVar1 = *(int *)(iVar3 + param_1 * 4);
-  }
+  const int32 *table = (const int32 *)(DATA_AT_01040194_OFFSET + 0x102f488);
+  int32 negative, result, fraction;
+
+  negative = value < 0;
+  if (negative)
+    value = -value;
+  if (value <= 0x200)
+    result = table[value];
   else {
-    uVar2 = param_1 << 8;
-    for (; 0xfff < param_1; param_1 = param_1 >> 4) {
-      param_2 = param_2 + -4;
-      uVar2 = (int)uVar2 >> 4;
+    fraction = value << 8;
+    while (value >= 0x1000) {
+      value >>= 4;
+      shift -= 4;
+      fraction >>= 4;
     }
-    for (; 0x1ff < param_1; param_1 = param_1 >> 1) {
-      param_2 = param_2 + -1;
-      uVar2 = (int)uVar2 >> 1;
+    while (value >= 0x200) {
+      value >>= 1;
+      shift -= 1;
+      fraction >>= 1;
     }
-    iVar1 = *(int *)(iVar3 + param_1 * 4);
-    iVar1 = iVar1 + ((int)((uVar2 & 0xff) * (*(int *)(iVar3 + param_1 * 4 + 4) - iVar1)) >> 8);
+    result = table[value] + (((fraction & 0xff) * (table[value + 1] - table[value])) >> 8);
   }
-  uVar2 = param_2 - 0x1e;
-  if ((int)uVar2 < 0) {
-    iVar1 = iVar1 >> (-uVar2 & 0xff);
-  }
-  else if (0 < (int)uVar2) {
-    iVar1 = iVar1 << (uVar2 & 0xff);
-  }
-  if (bVar4) {
-    iVar1 = -iVar1;
-  }
-  return iVar1;
+  shift -= 30;
+  if (shift < 0)
+    result >>= -shift;
+  else if (shift > 0)
+    result = (int32)((uint32)result << shift);
+  if (negative)
+    result = -result;
+  return result;
 }
 
 /* ==== 0x0102F510  (file offset 0x2F510)  thunk_FUN_01009ad0 ========================================== */
