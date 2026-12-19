@@ -45103,7 +45103,8 @@ LAB_01031274:
     }
     if (uVar1 == 1) {
       FUN_01032a28(&local_3c,&local_40,&local_44,&local_48,param_2);
-      iVar4 = FUN_01032260(local_3c,local_40,local_44,local_48,param_2);
+      iVar4 = (int)inflate_codes_new(local_3c,local_40,(inflate_huft *)local_44,(inflate_huft *)local_48,
+                                     (z_stream *)param_2);
       param_1[1] = iVar4;
       if (iVar4 != 0) {
         uVar2 = 6;
@@ -45396,7 +45397,8 @@ LAB_01031918:
       FUN_01032658(param_1,param_2,uVar1);
       return;
     }
-    iVar4 = FUN_01032260(local_3c,local_40,local_44,local_48,param_2);
+    iVar4 = (int)inflate_codes_new(local_3c,local_40,(inflate_huft *)local_44,(inflate_huft *)local_48,
+                                   (z_stream *)param_2);
     if (iVar4 == 0) {
 LAB_010313c4:
       uVar1 = 0xfffffffc;
@@ -45417,7 +45419,7 @@ LAB_01031990:
     param_3 = FUN_01031c90(param_1,param_2);
     if (param_3 != 1) goto LAB_01031ab8;
     param_3 = 0;
-    FUN_0103224c(param_1[1],param_2);
+    inflate_codes_free((inflate_codes_state *)param_1[1],(z_stream *)param_2);
     uVar12 = param_1[0xd];
     uVar10 = param_2[1];
     pbVar11 = (byte *)*param_2;
@@ -45550,7 +45552,7 @@ void FUN_01031c04(int *param_1,int param_2,int *param_3,undefined4 param_4)
               );
   }
   if (*param_1 == 6) {
-    FUN_0103224c(param_1[1],param_2);
+    inflate_codes_free((inflate_codes_state *)param_1[1],(z_stream *)param_2);
   }
   *param_1 = 0;
   param_1[7] = 0;
@@ -45957,37 +45959,42 @@ LAB_01031f70:
   } while( true );
 }
 
-/* ==== 0x0103224C  (file offset 0x3224C)  FUN_0103224c ================================================ */
-void FUN_0103224c(undefined4 param_1,int param_2)
+/* ==== 0x0103224C  (file offset 0x3224C)  inflate_codes_free ========================================== */
+/* zlib 1.1.4's inflate_codes_free(c, z) (infcodes.c, Mark Adler): frees the codes state c through the
+   stream's zfree, ZFREE(z, c) = (*z->zfree)(z->opaque, c). The call is the binary's tail jump (`bx
+   r2`), so r0 is what zfree leaves: void, as zlib's. Called by FUN_01031224 (inflate_blocks, when
+   inflate_codes ends a block) and FUN_01031c04 (inflate_blocks_reset, in mode CODES, 6). Evidence:
+   0x0103224c - 0x0103225c (`ldr r2, [r1, #0x24]!` / `ldr r0, [r1, #4]` / `mov r1, r3` / `bx r2`). */
+void inflate_codes_free(inflate_codes_state *c,z_stream *z)
 
 {
-                    /* WARNING: Could not recover jumptable at 0x0103225c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  /* zlib's zfree (z_stream +0x24, opaque +0x28; GUESS: FUN_0103d3c0, which the inflater's setup stores) */
-  (**(code **)(param_2 + 0x24))(*(undefined4 *)(param_2 + 0x28),param_1);
-  return;
+  /* a tail jump (bx) to zfree */
+  (*z->zfree)(z->opaque,c);
 }
 
-/* ==== 0x01032260  (file offset 0x32260)  FUN_01032260 ================================================ */
-void FUN_01032260(undefined1 param_1,undefined1 param_2,undefined4 param_3,undefined4 param_4,
-                 int param_5)
+/* ==== 0x01032260  (file offset 0x32260)  inflate_codes_new =========================================== */
+/* zlib 1.1.4's inflate_codes_new(bl, bd, tl, td, z) (infcodes.c, Mark Adler): allocates the codes state
+   through the stream's zalloc, ZALLOC(z, 1, sizeof(struct inflate_codes_state)) (0x1c bytes), and when
+   it got one sets mode START (0), the bits per branch bl and bd (bytes, +0x10 / +0x11) and the literal
+   / length and distance trees tl and td (+0x14 / +0x18); returns it, or NULL (Ghidra had made it void,
+   with two arguments too many on the zalloc call). Called by FUN_01031224 (inflate_blocks: the fixed
+   trees from FUN_01032a28, inflate_trees_fixed, and the dynamic ones). Evidence: 0x01032260 -
+   0x010322a8 (`ldr r3, [r1, #0x20]!` / `ldr r0, [r1, #8]` / `mov r1, #1` / `mov r2, #0x1c` / `blx r3`,
+   `strne` / `strbne` at +0, +0x10, +0x11, +0x14, +0x18). */
+inflate_codes_state *inflate_codes_new(uint32 bl,uint32 bd,inflate_huft *tl,inflate_huft *td,z_stream *z)
 
 {
-  undefined4 *puVar1;
-  
-  puVar1 = (undefined4 *)
-           /* zlib's zalloc (z_stream +0x20, opaque +0x28; GUESS: FUN_0103d3b8, which the inflater's
-              setup stores) */
-           (**(code **)(param_5 + 0x20))
-                     (*(undefined4 *)(param_5 + 0x28),1,0x1c,*(code **)(param_5 + 0x20),param_4);
-  if (puVar1 != (undefined4 *)0x0) {
-    *puVar1 = 0;
-    *(undefined1 *)(puVar1 + 4) = param_1;
-    *(undefined1 *)((int)puVar1 + 0x11) = param_2;
-    puVar1[5] = param_3;
-    puVar1[6] = param_4;
+  inflate_codes_state *c;
+
+  c = (inflate_codes_state *)(*z->zalloc)(z->opaque,1,sizeof(inflate_codes_state));
+  if (c != NULL) {
+    c->mode = 0;   /* START */
+    c->lbits = (uint8)bl;
+    c->dbits = (uint8)bd;
+    c->ltree = tl;
+    c->dtree = td;
   }
-  return;
+  return c;
 }
 
 /* ==== 0x010322AC  (file offset 0x322AC)  FUN_010322ac ================================================ */

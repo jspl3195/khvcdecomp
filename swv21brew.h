@@ -1250,8 +1250,8 @@ undefined4 FUN_01031ae4(int param_1,int param_2,undefined4 param_3,undefined4 pa
 undefined4 * FUN_01031b30(int param_1,undefined4 param_2,int param_3,undefined4 param_4);
 void FUN_01031c04(int *param_1,int param_2,int *param_3,undefined4 param_4);
 int FUN_01031c90(int param_1,int *param_2,int param_3,undefined4 param_4);
-void FUN_0103224c(undefined4 param_1,int param_2);
-void FUN_01032260(undefined1 param_1,undefined1 param_2,undefined4 param_3,undefined4 param_4, int param_5);
+void inflate_codes_free(inflate_codes_state *c,z_stream *z);   /* 0x0103224C zlib 1.1.4, see swv21brew.c */
+inflate_codes_state *inflate_codes_new(uint32 bl,uint32 bd,inflate_huft *tl,inflate_huft *td,z_stream *z);   /* 0x01032260 zlib 1.1.4, see swv21brew.c */
 undefined4 FUN_010322ac(int param_1,int param_2,int param_3,int param_4,int param_5,int *param_6);
 int FUN_01032658(int param_1,int param_2,int param_3,undefined4 param_4);
 int FUN_0103278c(undefined4 param_1,int *param_2,undefined4 param_3,undefined4 param_4,int param_5);

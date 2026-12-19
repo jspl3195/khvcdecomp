@@ -777,6 +777,27 @@ typedef struct SwvKeyframeSequence {
  * swv_ColourModulate, swv_ColourScale (by a 16.16 factor) and swv_ColourClamp (to 0 .. 1.0), and
  * packed into an RGB565 pixel by swv_ColourToRGB565. */
 
+/* ---- zlib's z_stream (zlib.h) -----------------------------------------------------------
+ * zlib 1.1.4's stream, 0x38 bytes on a 32-bit target (libpng's zstream): the in and out buffers, the
+ * last error message (msg, set by the inflater to its static strings), the inflater's state, and the
+ * allocator zalloc / zfree called with opaque (ZALLOC / ZFREE). */
+typedef struct z_stream {
+    uint8   *next_in;        /* +0x00 next input byte */
+    uint32   avail_in;       /* +0x04 number of bytes available at next_in */
+    uint32   total_in;       /* +0x08 total number of input bytes read so far */
+    uint8   *next_out;       /* +0x0c next output byte */
+    uint32   avail_out;      /* +0x10 remaining free space at next_out */
+    uint32   total_out;      /* +0x14 total number of bytes output so far */
+    char    *msg;            /* +0x18 last error message, NULL if no error */
+    void    *state;          /* +0x1c the inflater's internal state */
+    void *(*zalloc)(void *opaque, uint32 items, uint32 size);   /* +0x20 */
+    void (*zfree)(void *opaque, void *address);                 /* +0x24 */
+    void    *opaque;         /* +0x28 passed to zalloc and zfree */
+    int32    data_type;      /* +0x2c */
+    uint32   adler;          /* +0x30 adler32 of the uncompressed data */
+    uint32   reserved;       /* +0x34 */
+} z_stream;
+
 /* ---- zlib's inflate_huft (inftrees.h) -----------------------------------------------------
  * zlib 1.1.4's Huffman table entry, 8 bytes on a 32-bit target: built by huft_build. exop: the extra
  * bits or operation (0 a literal, 0x60 the end of block, 16 + 64 + extra bits a length or distance,
@@ -789,6 +810,21 @@ typedef struct inflate_huft {
     uint16   pad;            /* +0x02 */
     uint32   base;           /* +0x04 */
 } inflate_huft;
+
+/* ---- zlib's inflate_codes_state (infcodes.c) -------------------------------------------
+ * zlib 1.1.4's codes state, 0x1c bytes: made by inflate_codes_new, freed by inflate_codes_free. sub
+ * is zlib's union (code: the tree pointer and the bits needed; lit: the literal; copy: the extra bits
+ * to get and the distance); pad is the compiler's padding before ltree. */
+typedef struct inflate_codes_state {
+    int32    mode;           /* +0x00 inflate_codes_mode, START 0 */
+    uint32   len;            /* +0x04 */
+    uint32   sub[2];         /* +0x08 the submode's union */
+    uint8    lbits;          /* +0x10 ltree bits decoded per branch */
+    uint8    dbits;          /* +0x11 dtree bits decoded per branch */
+    uint8    pad[2];         /* +0x12 */
+    inflate_huft *ltree;     /* +0x14 literal / length / end-of-block tree */
+    inflate_huft *dtree;     /* +0x18 distance tree */
+} inflate_codes_state;
 
 /* ---- an integer rectangle ------------------------------------------------------------------
  * The engine's (BREW's AEERect has 16-bit fields): the Graphics3D's target, clip and viewport, cut by
