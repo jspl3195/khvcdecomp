@@ -45133,7 +45133,7 @@ LAB_01031a98:
       *param_2 = (int)pbVar11;
       param_1[0xd] = uVar12;
 LAB_01031ab8:
-      FUN_01032658(param_1,param_2,param_3);
+      inflate_flush((inflate_blocks_state *)param_1,(z_stream *)param_2,param_3);
       return;
     }
     goto LAB_01031274;
@@ -45193,7 +45193,8 @@ LAB_0103134c:
         }
       }
       param_1[0xd] = uVar12;
-      param_3 = FUN_01032658(param_1,param_2);
+      /* Ghidra had dropped r (r2 still param_3) */
+      param_3 = inflate_flush((inflate_blocks_state *)param_1,(z_stream *)param_2,param_3);
       uVar12 = param_1[0xc];
       uVar1 = param_1[0xd];
       if (uVar1 < uVar12) {
@@ -45398,7 +45399,7 @@ LAB_01031918:
       param_2[2] = (int)(pbVar11 + (param_2[2] - *param_2));
       *param_2 = (int)pbVar11;
       param_1[0xd] = uVar12;
-      FUN_01032658(param_1,param_2,uVar1);
+      inflate_flush((inflate_blocks_state *)param_1,(z_stream *)param_2,uVar1);
       return;
     }
     iVar4 = (int)inflate_codes_new(local_3c,local_40,(inflate_huft *)local_44,(inflate_huft *)local_48,
@@ -45445,7 +45446,7 @@ LAB_01031444:
     *param_1 = 7;
 LAB_01031a2c:
     param_1[0xd] = uVar12;
-    param_3 = FUN_01032658(param_1,param_2,param_3);
+    param_3 = inflate_flush((inflate_blocks_state *)param_1,(z_stream *)param_2,param_3);
     uVar1 = param_1[0xd];
     if (param_1[0xc] != uVar1) {
 LAB_01031a50:
@@ -45743,7 +45744,7 @@ LAB_01031ff8:
             }
           }
           *(undefined1 **)(param_1 + 0x34) = puVar8;
-          param_3 = FUN_01032658(param_1,param_2,param_3);
+          param_3 = inflate_flush((inflate_blocks_state *)param_1,(z_stream *)param_2,param_3);
           puVar4 = *(undefined1 **)(param_1 + 0x34);
           puVar8 = *(undefined1 **)(param_1 + 0x30);
           if (puVar4 < puVar8) {
@@ -45801,7 +45802,8 @@ LAB_0103212c:
         }
         *(undefined1 **)(param_1 + 0x34) = puVar4;
         iVar10 = param_3;
-        param_3 = FUN_01032658(param_1,param_2);
+        /* Ghidra had dropped r (r2 still param_3) */
+        param_3 = inflate_flush((inflate_blocks_state *)param_1,(z_stream *)param_2,param_3);
         puVar4 = *(undefined1 **)(param_1 + 0x34);
         puVar8 = *(undefined1 **)(param_1 + 0x30);
         if (puVar8 <= puVar4) {
@@ -45840,7 +45842,7 @@ LAB_010321d4:
         uVar16 = uVar16 + 1;
         pbVar18 = pbVar18 + -1;
       }
-      param_3 = FUN_01032658(param_1,param_2,param_3);
+      param_3 = inflate_flush((inflate_blocks_state *)param_1,(z_stream *)param_2,param_3);
       puVar4 = *(undefined1 **)(param_1 + 0x34);
       if (*(undefined1 **)(param_1 + 0x30) == puVar4) {
         *puVar13 = 8;
@@ -46201,72 +46203,79 @@ code_r0x01032504:
   goto LAB_01032338;
 }
 
-/* ==== 0x01032658  (file offset 0x32658)  FUN_01032658 ================================================ */
-int FUN_01032658(int param_1,int param_2,int param_3,undefined4 param_4)
+/* ==== 0x01032658  (file offset 0x32658)  inflate_flush =============================================== */
+/* zlib 1.1.4's inflate_flush(s, z, r) (infutil.c, Mark Adler): copies as much as the output has room
+   for from the sliding window (s->read up to s->write, or to s->end and then from s->window up to
+   s->write) to z->next_out, counting it off avail_out and into total_out and running the check function
+   (s->checkfn, the stream's adler32 when it is set) over it into s->check and z->adler; r Z_BUF_ERROR
+   (-5) becomes Z_OK when anything was copied; returns r. zmemcpy is the engine's memcpy
+   (thunk_swv_memcpy). Called by inflate_blocks (FUN_01031224) and inflate_codes (FUN_01031c90), the
+   FLUSH / LEAVE macros. Evidence: 0x01032658 - 0x01032788 (the `ldr [r4, #0x30]` / `#0x34` / `#0x2c`
+   window pointers, `cmn r6, #5`, `ldr r3, [r4, #0x38]` / `blx r3` / `str r0, [r4, #0x3c]` / `str r0,
+   [r5, #0x30]`, the two `bl` thunk_swv_memcpy). */
+int32 inflate_flush(inflate_blocks_state *s,z_stream *z,int32 r)
 
 {
-  uint uVar1;
-  uint uVar2;
-  undefined4 uVar3;
-  int iVar4;
-  code *pcVar5;
-  uint uVar6;
-  uint uVar7;
-  int iVar8;
-  
-  uVar7 = *(uint *)(param_1 + 0x30);
-  uVar1 = *(uint *)(param_1 + 0x34);
-  iVar8 = *(int *)(param_2 + 0xc);
-  if (uVar1 < uVar7) {
-    uVar1 = *(uint *)(param_1 + 0x2c);
+  uint32 n;
+  uint8 *p;
+  uint8 *q;
+
+  /* local copies of source and destination pointers */
+  p = z->next_out;
+  q = s->read;
+
+  /* compute number of bytes to copy as far as end of window */
+  n = (uint32)((q <= s->write ? s->write : s->end) - q);
+  if (n > z->avail_out)
+    n = z->avail_out;
+  if (n && r == -5)
+    r = 0;
+
+  /* update counters */
+  z->avail_out -= n;
+  z->total_out += n;
+
+  /* update check information */
+  if (s->checkfn != NULL)
+    z->adler = s->check = (*s->checkfn)(s->check,q,n);
+
+  /* copy as far as end of window */
+  thunk_swv_memcpy(p,q,n);
+  p += n;
+  q += n;
+
+  /* see if more to copy at beginning of window */
+  if (q == s->end) {
+    /* wrap pointers */
+    q = s->window;
+    if (s->write == s->end)
+      s->write = s->window;
+
+    /* compute bytes to copy */
+    n = (uint32)(s->write - q);
+    if (n > z->avail_out)
+      n = z->avail_out;
+    if (n && r == -5)
+      r = 0;
+
+    /* update counters */
+    z->avail_out -= n;
+    z->total_out += n;
+
+    /* update check information */
+    if (s->checkfn != NULL)
+      z->adler = s->check = (*s->checkfn)(s->check,q,n);
+
+    /* copy */
+    thunk_swv_memcpy(p,q,n);
+    p += n;
+    q += n;
   }
-  uVar2 = *(uint *)(param_2 + 0x10);
-  uVar6 = uVar1 - uVar7;
-  if (uVar2 < uVar1 - uVar7) {
-    uVar6 = uVar2;
-  }
-  if ((uVar6 != 0) && (param_3 == -5)) {
-    param_3 = 0;
-  }
-  *(uint *)(param_2 + 0x10) = uVar2 - uVar6;
-  *(uint *)(param_2 + 0x14) = *(int *)(param_2 + 0x14) + uVar6;
-  pcVar5 = *(code **)(param_1 + 0x38);
-  if (pcVar5 != (code *)0x0) {
-    uVar3 = (*pcVar5)(*(undefined4 *)(param_1 + 0x3c),uVar7,uVar6,pcVar5,param_4);
-    *(undefined4 *)(param_1 + 0x3c) = uVar3;
-    *(undefined4 *)(param_2 + 0x30) = uVar3;
-  }
-  thunk_swv_memcpy(iVar8,uVar7,uVar6);
-  iVar4 = uVar7 + uVar6;
-  iVar8 = iVar8 + uVar6;
-  if (*(int *)(param_1 + 0x2c) == iVar4) {
-    iVar4 = *(int *)(param_1 + 0x28);
-    if (*(int *)(param_1 + 0x34) == *(int *)(param_1 + 0x2c)) {
-      *(int *)(param_1 + 0x34) = iVar4;
-    }
-    uVar1 = *(int *)(param_1 + 0x34) - iVar4;
-    uVar7 = *(uint *)(param_2 + 0x10);
-    if (uVar7 < uVar1) {
-      uVar1 = uVar7;
-    }
-    if ((uVar1 != 0) && (param_3 == -5)) {
-      param_3 = 0;
-    }
-    *(uint *)(param_2 + 0x10) = uVar7 - uVar1;
-    *(uint *)(param_2 + 0x14) = *(int *)(param_2 + 0x14) + uVar1;
-    if (*(code **)(param_1 + 0x38) != (code *)0x0) {
-      /* the inflater's check function (+0x38, with +0x3c; GUESS: the Adler-32) */
-      uVar3 = (**(code **)(param_1 + 0x38))(*(undefined4 *)(param_1 + 0x3c),iVar4,uVar1);
-      *(undefined4 *)(param_1 + 0x3c) = uVar3;
-      *(undefined4 *)(param_2 + 0x30) = uVar3;
-    }
-    thunk_swv_memcpy(iVar8,iVar4,uVar1);
-    iVar8 = iVar8 + uVar1;
-    iVar4 = iVar4 + uVar1;
-  }
-  *(int *)(param_2 + 0xc) = iVar8;
-  *(int *)(param_1 + 0x30) = iVar4;
-  return param_3;
+
+  /* update pointers */
+  z->next_out = p;
+  s->read = q;
+  return r;
 }
 
 /* ==== 0x0103278C  (file offset 0x3278C)  inflate_trees_bits ========================================== */

@@ -1253,7 +1253,7 @@ int FUN_01031c90(int param_1,int *param_2,int param_3,undefined4 param_4);
 void inflate_codes_free(inflate_codes_state *c,z_stream *z);   /* 0x0103224C zlib 1.1.4, see swv21brew.c */
 inflate_codes_state *inflate_codes_new(uint32 bl,uint32 bd,inflate_huft *tl,inflate_huft *td,z_stream *z);   /* 0x01032260 zlib 1.1.4, see swv21brew.c */
 undefined4 FUN_010322ac(int param_1,int param_2,int param_3,int param_4,int param_5,int *param_6);
-int FUN_01032658(int param_1,int param_2,int param_3,undefined4 param_4);
+int32 inflate_flush(inflate_blocks_state *s,z_stream *z,int32 r);   /* 0x01032658 zlib 1.1.4, see swv21brew.c */
 int32 inflate_trees_bits(uint32 *c,uint32 *bb,inflate_huft **tb,inflate_huft *hp,z_stream *z);   /* 0x0103278C zlib 1.1.4, see swv21brew.c */
 int32 inflate_trees_dynamic(uint32 nl,uint32 nd,uint32 *c,uint32 *bl,uint32 *bd,inflate_huft **tl,inflate_huft **td,inflate_huft *hp,z_stream *z);   /* 0x01032858 zlib 1.1.4, see swv21brew.c */
 int32 inflate_trees_fixed(uint32 *bl,uint32 *bd,inflate_huft **tl,inflate_huft **td,z_stream *z);   /* 0x01032A28 zlib 1.1.4, see swv21brew.c */
