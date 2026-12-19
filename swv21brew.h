@@ -962,7 +962,7 @@ void swvKeyframeSequence_Prepare(SwvKeyframeSequence *sequence);   /* 0x010266C0
 int FUN_010268b4(void);
 undefined8 FUN_010268d4(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void swvM3GRecord_Append(uint8 *record,const uint8 *bytes,uint32 count);   /* 0x01026D30 GUESS: name, see swv21brew.c */
-int FUN_01026d84(int *param_1,int param_2);
+int32 inflate(z_stream *z,int32 f);   /* 0x01026D84 zlib 1.1.4, see swv21brew.c */
 undefined4 * FUN_0102727c(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
 void swv_ColourSubtract(int32 *colour,const int32 *subtract);   /* 0x010272C0 GUESS: name, see swv21brew.c */
 uint * FUN_010272f4(uint *param_1,undefined4 *param_2);
@@ -1242,9 +1242,10 @@ int32 swvImage2D_InitEmptyEx(ISwerveObject *po,int32 format,int32 width,int32 he
 void swvImage2D_IsMutable(ISwerveObject *po,uint8 *pMutable);   /* 0x01030F48 JSR-184 1.1, see swv21brew.c */
 int32 swvImage2D_Set(ISwerveObject *po,int32 x,int32 y,int32 width,int32 height,int32 size, const uint8 *pixels);   /* 0x01030F60 JSR-184 1.1, see swv21brew.c */
 void thunk_swv_InitVtbl_Object3D(void **pVtbl);   /* 0x01031030 */
-void FUN_01031034(int param_1,int param_2);
-undefined4 FUN_010311c4(int param_1,char *param_2,int param_3);
-undefined4 FUN_010311d4(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+int32 inflateEnd(z_stream *z);   /* 0x01031034 zlib 1.1.4, see swv21brew.c */
+int32 inflateInit2_(z_stream *z,int32 w,const char *version,int32 stream_size);   /* 0x01031080 zlib 1.1.4, see swv21brew.c */
+int32 inflateInit_(z_stream *z,const char *version,int32 stream_size);   /* 0x010311C4 zlib 1.1.4, see swv21brew.c */
+int32 inflateReset(z_stream *z);   /* 0x010311D4 zlib 1.1.4, see swv21brew.c */
 int32 inflate_blocks(inflate_blocks_state *s,z_stream *z,int32 r);   /* 0x01031224 zlib 1.1.4, see swv21brew.c */
 int32 inflate_blocks_free(inflate_blocks_state *s,z_stream *z);   /* 0x01031AE4 zlib 1.1.4, see swv21brew.c */
 inflate_blocks_state *inflate_blocks_new(z_stream *z,uint32 (*c)(uint32 check,const uint8 *buf,uint32 len),uint32 w);   /* 0x01031B30 zlib 1.1.4, see swv21brew.c */

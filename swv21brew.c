@@ -35210,241 +35210,165 @@ void swvM3GRecord_Append(uint8 *record,const uint8 *bytes,uint32 count)
   *(uint32 *)(record + 0x18) += count;
 }
 
-/* ==== 0x01026D84  (file offset 0x26D84)  FUN_01026d84 ================================================ */
-int FUN_01026d84(int *param_1,int param_2)
+/* ==== 0x01026D84  (file offset 0x26D84)  inflate ===================================================== */
+/* zlib 1.1.4's inflate(z, f) (inflate.c, Mark Adler): the stream-level state machine on z->state
+   (METHOD 0, FLAG, DICT4 .. DICT0, BLOCKS 7, CHECK4 .. CHECK1, DONE 12, BAD 13): reads the zlib header
+   (deflate method, window size against wbits, the FCHECK multiple of 31 and the preset-dictionary
+   flag), runs inflate_blocks, and after the last block resets the blocks state (taking its Adler-32
+   into check.was) and compares the trailer's Adler-32. f is the flush (Z_FINISH 4 turns Z_OK into
+   Z_BUF_ERROR). Returns Z_OK (0) or Z_BUF_ERROR (-5) when the input runs out, Z_STREAM_END (1),
+   Z_NEED_DICT (2, the dictionary's Adler-32 in z->adler), Z_DATA_ERROR (-3, with z->msg "unknown
+   compression method", "invalid window size", "incorrect header check" or "incorrect data check", or
+   from inflate_blocks), Z_STREAM_ERROR (-2) for a NULL z, state or next_in, a bad mode or DICT0 ("need
+   dictionary"). The % 31 is the ARM runtime's division (swv_rt_udiv, the remainder). Called by libpng's
+   png_read_row (0x010374dc) and png_read_finish_row (0x01036f6c) and the engine's FUN_010395b4.
+   Evidence: 0x01026d84 - 0x01027240 (the 14-way switch on z->state->mode, `cmp r1, #4` / `mvneq r0,
+   #4`, `mov r0, #0x1f` / `bl swv_rt_udiv`, `bl inflate_blocks`, `bl inflate_blocks_reset`). */
+int32 inflate(z_stream *z,int32 f)
 
 {
-  byte bVar1;
-  int iVar2;
-  undefined4 *puVar3;
-  int iVar4;
-  byte *pbVar5;
-  bool bVar6;
-  bool bVar7;
-  
-  bVar6 = param_1 != (int *)0x0;
-  iVar2 = 0;
-  if (bVar6) {
-    iVar2 = param_1[7];
-  }
-  bVar7 = iVar2 != 0;
-  if (bVar6 && bVar7) {
-    iVar2 = *param_1;
-  }
-  if ((!bVar6 || !bVar7) || iVar2 == 0) {
-switchD_01026dc8_default:
-    return -2;
-  }
-  if (param_2 == 4) {
-    iVar2 = -5;
-  }
-  else {
-    iVar2 = 0;
-  }
-  iVar4 = -5;
-LAB_01026dbc:
-  puVar3 = (undefined4 *)param_1[7];
-  switch(*puVar3) {
-  case 0:
-    if (param_1[1] == 0) {
-      return iVar4;
-    }
-    param_1[1] = param_1[1] + -1;
-    param_1[2] = param_1[2] + 1;
-    pbVar5 = (byte *)*param_1;
-    *param_1 = (int)(pbVar5 + 1);
-    bVar1 = *pbVar5;
-    puVar3[1] = (uint)bVar1;
-    puVar3 = (undefined4 *)param_1[7];
-    if ((bVar1 & 0xf) == 8) {
-      if ((bVar1 >> 4) + 8 <= (uint)puVar3[4]) {
-        *puVar3 = 1;
-        iVar4 = iVar2;
-        goto LAB_01026e80;
+  int32 r;
+  uint32 b;
+  internal_state *st;
+
+  if (z == NULL || z->state == NULL || z->next_in == NULL)
+    return -2;   /* Z_STREAM_ERROR */
+  f = f == 4 ? -5 : 0;   /* Z_FINISH ? Z_BUF_ERROR : Z_OK */
+  r = -5;   /* Z_BUF_ERROR */
+  st = (internal_state *)z->state;
+  while (1) {
+    switch (st->mode) {
+    case 0:   /* METHOD */
+      /* NEEDBYTE */
+      if (z->avail_in == 0)
+        return r;
+      r = f;
+      if (((st->sub[0] = (z->avail_in--,z->total_in++,*z->next_in++)) & 0xf) != 8) {   /* Z_DEFLATED */
+        st->mode = 13;   /* BAD */
+        z->msg = (char *)(STRING_UNKNOWN_COMPRESSION_METHOD_OFFSET + 0x1026e5c);
+        st->sub[0] = 5;   /* marker: can't try inflateSync */
+        break;
       }
-      *puVar3 = 0xd;
-      iVar4 = STRING_INVALID_WINDOW_SIZE_OFFSET + 0x1026e78;
-    }
-    else {
-      *puVar3 = 0xd;
-      iVar4 = STRING_UNKNOWN_COMPRESSION_METHOD_OFFSET + 0x1026e5c;
-    }
-    break;
-  case 1:
-LAB_01026e80:
-    if (param_1[1] == 0) {
-      return iVar4;
-    }
-    param_1[1] = param_1[1] + -1;
-    param_1[2] = param_1[2] + 1;
-    pbVar5 = (byte *)*param_1;
-    *param_1 = (int)(pbVar5 + 1);
-    puVar3 = (undefined4 *)param_1[7];
-    bVar1 = *pbVar5;
-    if (swv_rt_udiv(0x1f,(uint)bVar1 + puVar3[1] * 0x100).high == 0) {
-      if ((bVar1 & 0x20) != 0) {
-        *(undefined4 *)param_1[7] = 2;
-        iVar4 = iVar2;
-        goto LAB_01026ef8;
+      if ((st->sub[0] >> 4) + 8 > st->wbits) {
+        st->mode = 13;   /* BAD */
+        z->msg = (char *)(STRING_INVALID_WINDOW_SIZE_OFFSET + 0x1026e78);
+        st->sub[0] = 5;   /* marker: can't try inflateSync */
+        break;
       }
-      *puVar3 = 7;
-      iVar4 = iVar2;
-      goto LAB_01026dbc;
-    }
-    iVar4 = STRING_INCORRECT_HEADER_CHECK_OFFSET + 0x1026ed8;
-    *puVar3 = 0xd;
-    break;
-  case 2:
-LAB_01026ef8:
-    if (param_1[1] == 0) {
-      return iVar4;
-    }
-    param_1[1] = param_1[1] + -1;
-    param_1[2] = param_1[2] + 1;
-    pbVar5 = (byte *)*param_1;
-    *param_1 = (int)(pbVar5 + 1);
-    *(uint *)(param_1[7] + 8) = (uint)*pbVar5 << 0x18;
-    *(undefined4 *)param_1[7] = 3;
-    iVar4 = iVar2;
-LAB_01026f44:
-    if (param_1[1] == 0) {
-      return iVar4;
-    }
-    param_1[1] = param_1[1] + -1;
-    param_1[2] = param_1[2] + 1;
-    pbVar5 = (byte *)*param_1;
-    *param_1 = (int)(pbVar5 + 1);
-    *(int *)(param_1[7] + 8) = *(int *)(param_1[7] + 8) + (uint)*pbVar5 * 0x10000;
-    *(undefined4 *)param_1[7] = 4;
-    iVar4 = iVar2;
-LAB_01026f98:
-    if (param_1[1] == 0) {
-      return iVar4;
-    }
-    param_1[1] = param_1[1] + -1;
-    param_1[2] = param_1[2] + 1;
-    pbVar5 = (byte *)*param_1;
-    *param_1 = (int)(pbVar5 + 1);
-    *(int *)(param_1[7] + 8) = *(int *)(param_1[7] + 8) + (uint)*pbVar5 * 0x100;
-    *(undefined4 *)param_1[7] = 5;
-LAB_01026fe8:
-    if (param_1[1] != 0) {
-      param_1[1] = param_1[1] + -1;
-      param_1[2] = param_1[2] + 1;
-      pbVar5 = (byte *)*param_1;
-      *param_1 = (int)(pbVar5 + 1);
-      *(int *)(param_1[7] + 8) = (uint)*pbVar5 + *(int *)(param_1[7] + 8);
-      param_1[0xc] = ((undefined4 *)param_1[7])[2];
-      *(undefined4 *)param_1[7] = 6;
-      return 2;
-    }
-    return iVar2;
-  case 3:
-    goto LAB_01026f44;
-  case 4:
-    goto LAB_01026f98;
-  case 5:
-    iVar2 = iVar4;
-    goto LAB_01026fe8;
-  case 6:
-    *(undefined4 *)param_1[7] = 0xd;
-    param_1[6] = STRING_NEED_DICTIONARY_OFFSET + 0x1027058;
-    *(undefined4 *)(param_1[7] + 4) = 0;
-    return -2;
-  case 7:
-    iVar4 = inflate_blocks((inflate_blocks_state *)puVar3[5],(z_stream *)param_1,iVar4);
-    if (iVar4 == -3) {
-      *(undefined4 *)param_1[7] = 0xd;
-      *(undefined4 *)(param_1[7] + 4) = 0;
-      iVar4 = -3;
-    }
-    else {
-      if (iVar4 == 0) {
-        iVar4 = iVar2;
+      st->mode = 1;   /* FLAG */
+      /* falls through */
+    case 1:   /* FLAG */
+      if (z->avail_in == 0)
+        return r;
+      r = f;
+      b = (z->avail_in--,z->total_in++,*z->next_in++);
+      if (swv_rt_udiv(31,(st->sub[0] << 8) + b).high != 0) {   /* % 31 */
+        st->mode = 13;   /* BAD */
+        z->msg = (char *)(STRING_INCORRECT_HEADER_CHECK_OFFSET + 0x1026ed8);
+        st->sub[0] = 5;   /* marker: can't try inflateSync */
+        break;
       }
-      if (iVar4 != 1) {
-        return iVar4;
+      if (!(b & 0x20)) {   /* PRESET_DICT */
+        st->mode = 7;   /* BLOCKS */
+        break;
       }
-      inflate_blocks_reset(*(inflate_blocks_state **)(param_1[7] + 0x14),(z_stream *)param_1,
-                           (uint32 *)(param_1[7] + 4));
-      puVar3 = (undefined4 *)param_1[7];
-      if (puVar3[3] == 0) {
-        *puVar3 = 8;
-        iVar4 = iVar2;
-        goto LAB_010270e0;
+      st->mode = 2;   /* DICT4 */
+      /* falls through */
+    case 2:   /* DICT4 */
+      if (z->avail_in == 0)
+        return r;
+      r = f;
+      st->sub[1] = (uint32)(z->avail_in--,z->total_in++,*z->next_in++) << 24;
+      st->mode = 3;   /* DICT3 */
+      /* falls through */
+    case 3:   /* DICT3 */
+      if (z->avail_in == 0)
+        return r;
+      r = f;
+      st->sub[1] += (uint32)(z->avail_in--,z->total_in++,*z->next_in++) << 16;
+      st->mode = 4;   /* DICT2 */
+      /* falls through */
+    case 4:   /* DICT2 */
+      if (z->avail_in == 0)
+        return r;
+      r = f;
+      st->sub[1] += (uint32)(z->avail_in--,z->total_in++,*z->next_in++) << 8;
+      st->mode = 5;   /* DICT1 */
+      /* falls through */
+    case 5:   /* DICT1 */
+      if (z->avail_in == 0)
+        return r;
+      r = f;
+      st->sub[1] += (uint32)(z->avail_in--,z->total_in++,*z->next_in++);
+      z->adler = st->sub[1];
+      st->mode = 6;   /* DICT0 */
+      return 2;   /* Z_NEED_DICT */
+    case 6:   /* DICT0 */
+      st->mode = 13;   /* BAD */
+      z->msg = (char *)(STRING_NEED_DICTIONARY_OFFSET + 0x1027058);
+      st->sub[0] = 0;   /* marker: can try inflateSync */
+      return -2;   /* Z_STREAM_ERROR */
+    case 7:   /* BLOCKS */
+      r = inflate_blocks(st->blocks,z,r);
+      if (r == -3) {   /* Z_DATA_ERROR */
+        st->mode = 13;   /* BAD */
+        st->sub[0] = 0;   /* marker: can try inflateSync */
+        break;
       }
-      *puVar3 = 0xc;
-      iVar4 = iVar2;
+      if (r == 0)
+        r = f;
+      if (r != 1)   /* Z_STREAM_END */
+        return r;
+      r = f;
+      inflate_blocks_reset(st->blocks,z,&st->sub[0]);   /* check.was */
+      if (st->nowrap) {
+        st->mode = 12;   /* DONE */
+        break;
+      }
+      st->mode = 8;   /* CHECK4 */
+      /* falls through */
+    case 8:   /* CHECK4 */
+      if (z->avail_in == 0)
+        return r;
+      r = f;
+      st->sub[1] = (uint32)(z->avail_in--,z->total_in++,*z->next_in++) << 24;
+      st->mode = 9;   /* CHECK3 */
+      /* falls through */
+    case 9:   /* CHECK3 */
+      if (z->avail_in == 0)
+        return r;
+      r = f;
+      st->sub[1] += (uint32)(z->avail_in--,z->total_in++,*z->next_in++) << 16;
+      st->mode = 10;   /* CHECK2 */
+      /* falls through */
+    case 10:   /* CHECK2 */
+      if (z->avail_in == 0)
+        return r;
+      r = f;
+      st->sub[1] += (uint32)(z->avail_in--,z->total_in++,*z->next_in++) << 8;
+      st->mode = 11;   /* CHECK1 */
+      /* falls through */
+    case 11:   /* CHECK1 */
+      if (z->avail_in == 0)
+        return r;
+      r = f;
+      st->sub[1] += (uint32)(z->avail_in--,z->total_in++,*z->next_in++);
+      if (st->sub[0] != st->sub[1]) {
+        st->mode = 13;   /* BAD */
+        z->msg = (char *)(STRING_INCORRECT_DATA_CHECK_OFFSET + 0x102723c);
+        st->sub[0] = 5;   /* marker: can't try inflateSync */
+        break;
+      }
+      st->mode = 12;   /* DONE */
+      /* falls through */
+    case 12:   /* DONE */
+      return 1;   /* Z_STREAM_END */
+    case 13:   /* BAD */
+      return -3;   /* Z_DATA_ERROR */
+    default:
+      return -2;   /* Z_STREAM_ERROR */
     }
-    goto LAB_01026dbc;
-  case 8:
-LAB_010270e0:
-    if (param_1[1] == 0) {
-      return iVar4;
-    }
-    param_1[1] = param_1[1] + -1;
-    param_1[2] = param_1[2] + 1;
-    pbVar5 = (byte *)*param_1;
-    *param_1 = (int)(pbVar5 + 1);
-    *(uint *)(param_1[7] + 8) = (uint)*pbVar5 << 0x18;
-    *(undefined4 *)param_1[7] = 9;
-    iVar4 = iVar2;
-    goto LAB_0102712c;
-  case 9:
-LAB_0102712c:
-    if (param_1[1] == 0) {
-      return iVar4;
-    }
-    param_1[1] = param_1[1] + -1;
-    param_1[2] = param_1[2] + 1;
-    pbVar5 = (byte *)*param_1;
-    *param_1 = (int)(pbVar5 + 1);
-    *(int *)(param_1[7] + 8) = *(int *)(param_1[7] + 8) + (uint)*pbVar5 * 0x10000;
-    *(undefined4 *)param_1[7] = 10;
-    iVar4 = iVar2;
-LAB_01027180:
-    if (param_1[1] == 0) {
-      return iVar4;
-    }
-    param_1[1] = param_1[1] + -1;
-    param_1[2] = param_1[2] + 1;
-    pbVar5 = (byte *)*param_1;
-    *param_1 = (int)(pbVar5 + 1);
-    *(int *)(param_1[7] + 8) = *(int *)(param_1[7] + 8) + (uint)*pbVar5 * 0x100;
-    *(undefined4 *)param_1[7] = 0xb;
-    iVar4 = iVar2;
-LAB_010271d4:
-    if (param_1[1] == 0) {
-      return iVar4;
-    }
-    param_1[1] = param_1[1] + -1;
-    param_1[2] = param_1[2] + 1;
-    pbVar5 = (byte *)*param_1;
-    *param_1 = (int)(pbVar5 + 1);
-    *(int *)(param_1[7] + 8) = (uint)*pbVar5 + *(int *)(param_1[7] + 8);
-    puVar3 = (undefined4 *)param_1[7];
-    if (puVar3[1] == puVar3[2]) {
-      *(undefined4 *)param_1[7] = 0xc;
-      return 1;
-    }
-    *puVar3 = 0xd;
-    iVar4 = STRING_INCORRECT_DATA_CHECK_OFFSET + 0x102723c;
-    break;
-  case 10:
-    goto LAB_01027180;
-  case 0xb:
-    goto LAB_010271d4;
-  case 0xc:
-    return 1;
-  case 0xd:
-    return -3;
-  default:
-    goto switchD_01026dc8_default;
   }
-  param_1[6] = iVar4;
-  *(undefined4 *)(param_1[7] + 4) = 5;
-  iVar4 = iVar2;
-  goto LAB_01026dbc;
 }
 
 /* ==== 0x0102727C  (file offset 0x2727C)  FUN_0102727c ================================================ */
@@ -39965,7 +39889,7 @@ SwvSkinBoneSet *swvSkin_BoneSetAt(const uint8 *list,int32 index)
    The reductions are swv_rt_udiv (ARM's __rt_udiv: the quotient in r0, the remainder in r1, which the
    code keeps; its prototype gives the quotient, so the remainder is the value less quotient * 65521).
    Used by the M3G loader's section checksums (swvM3GReader_Feed, FUN_010265fc), by zlib's inflate setup
-   (FUN_010311c4 passes its address, the word at 0x010311c0, as the check function) and by
+   (inflateInit2_ passes its address, the word at 0x010311c0, as the check function) and by
    swvArchive_Open. Reached through thunk_adler32 (0x01039594). Evidence: 0x0102cc94 - 0x0102cdf0 (`mov
    r5, r0, lsl #16` / `lsr #16`, `moveq r0, #1` / `beq`; `subs r12, r7, #0x1000` / `subcss r12, r12,
    #0x5b0` the NMAX test, `cmp r0, #0x10` / `bge` the 16-byte blocks; `bl 0x010002c8` / `mov r5, r1` and
@@ -44375,11 +44299,11 @@ undefined4 FUN_010305b8(int param_1,int param_2)
    lengths give *t NULL, *m 0 and 0. The entries' exop: 0 a literal, 0x60 (32 + 64) the end of block, e +
    0x50 (16 + 64) a length or distance, 0xc0 (128 + 64) an invalid code; a link to a subtable holds its
    bits. The pad halfword is left as it was (in the binary, the stack's). The version is 1.1.4: 1.1.3
-   returned Z_MEM_ERROR (-4) on the MANY overflow, 1.1.4 Z_DATA_ERROR; the string "1.1.4" sits at
-   0x0103FA64. zlib's C4 clear of c[] (16 stores) is a loop here. Called by inflate_trees_bits
-   (inflate_trees_bits) and inflate_trees_dynamic (inflate_trees_dynamic, with cplens / cplext and cpdist /
-   cpdext). Evidence: 0x01030624 - 0x01030a48 (the 16 `str` of 0, `cmp ..., #0x5a0` and the `mvn r0, #2`
-   returns, the exop bytes 0xc0 / 0x60 / + 0x50, `mvn r0, #4`). */
+   returned Z_MEM_ERROR (-4) on the MANY overflow, 1.1.4 Z_DATA_ERROR; inflateInit2_ checks its version
+   argument against ZLIB_VERSION "1.1.4" (0x0104004C). zlib's C4 clear of c[] (16 stores) is a loop here.
+   Called by inflate_trees_bits and inflate_trees_dynamic (with cplens / cplext and cpdist / cpdext).
+   Evidence: 0x01030624 - 0x01030a48 (the 16 `str` of 0, `cmp ..., #0x5a0` and the `mvn r0, #2` returns,
+   the exop bytes 0xc0 / 0x60 / + 0x50, `mvn r0, #4`). */
 int32 huft_build(uint32 *b,uint32 n,uint32 s,const uint32 *d,const uint32 *e,inflate_huft **t,uint32 *m,
                  inflate_huft *hp,uint32 *hn,uint32 *v)
 
@@ -44926,120 +44850,120 @@ void thunk_swv_InitVtbl_Object3D(void **pVtbl)
   swv_InitVtbl_Object3D(pVtbl);
 }
 
-/* ==== 0x01031034  (file offset 0x31034)  FUN_01031034 ================================================ */
-void FUN_01031034(int param_1,int param_2)
+/* ==== 0x01031034  (file offset 0x31034)  inflateEnd ================================================== */
+/* zlib 1.1.4's inflateEnd(z) (inflate.c, Mark Adler): frees the blocks state (inflate_blocks_free) and
+   the internal state (zfree) and clears z->state; Z_STREAM_ERROR (-2) when z, its state or zfree is
+   NULL, else Z_OK (0) (Ghidra had made it void). Called by inflateInit2_ (on a bad window size or no
+   blocks state), libpng's png_read_destroy (0x01036b48) and the engine's FUN_01039670 (twice).
+   Evidence: 0x01031034 - 0x0103107c (`movs r4, r0` / `ldrne [r4, #0x1c]` / `ldrne [r4, #0x24]` / `mvneq
+   r0, #1`, `blne inflate_blocks_free`, `blx r2` zfree, `str r0, [r4, #0x1c]` of 0). */
+int32 inflateEnd(z_stream *z)
 
 {
-  int iVar1;
-  bool bVar2;
-  bool bVar3;
-  
-  bVar2 = param_1 != 0;
-  iVar1 = 0;
-  if (bVar2) {
-    iVar1 = *(int *)(param_1 + 0x1c);
-  }
-  bVar3 = iVar1 != 0;
-  if (bVar2 && bVar3) {
-    param_2 = *(int *)(param_1 + 0x24);
-  }
-  if ((!bVar2 || !bVar3) || param_2 == 0) {
-    iVar1 = -2;
-  }
-  if ((bVar2 && bVar3) && param_2 != 0) {
-    if (*(int *)(iVar1 + 0x14) != 0) {
-      inflate_blocks_free(*(inflate_blocks_state **)(iVar1 + 0x14),(z_stream *)param_1);
-    }
-    /* zlib's zfree (z_stream +0x24, opaque +0x28; GUESS: FUN_0103d3c0, which the inflater's setup
-       stores) */
-    (**(code **)(param_1 + 0x24))(*(undefined4 *)(param_1 + 0x28),*(undefined4 *)(param_1 + 0x1c));
-    *(undefined4 *)(param_1 + 0x1c) = 0;
-    return;
-  }
-  return;
+  if (z == NULL || z->state == NULL || z->zfree == NULL)
+    return -2;   /* Z_STREAM_ERROR */
+  if (((internal_state *)z->state)->blocks != NULL)
+    inflate_blocks_free(((internal_state *)z->state)->blocks,z);
+  (*z->zfree)(z->opaque,z->state);   /* ZFREE(z, z->state) */
+  z->state = NULL;
+  return 0;   /* Z_OK */
 }
 
-/* ==== 0x010311C4  (file offset 0x311C4)  FUN_010311c4 ================================================ */
-/* WARNING: Removing unreachable block (ram,0x0103113c) */
-/* WARNING: Removing unreachable block (ram,0x01031134) */
-/* WARNING: Removing unreachable block (ram,0x01031140) */
-/* WARNING: Removing unreachable block (ram,0x01031154) */
-
-undefined4 FUN_010311c4(int param_1,char *param_2,int param_3)
+/* ==== 0x01031080  (file offset 0x31080)  inflateInit2_ =============================================== */
+/* zlib 1.1.4's inflateInit2_(z, w, version, stream_size) (inflate.c, Mark Adler), reached only by
+   inflateInit_'s tail jump (Ghidra read it as inflateInit_'s code): Z_VERSION_ERROR (-6) unless
+   version[0] is zlib's own ZLIB_VERSION's ("1.1.4", 0x0104004C) and stream_size is sizeof(z_stream)
+   (0x38); Z_STREAM_ERROR (-2) for a NULL z; clears msg, defaults zalloc / zfree to zcalloc / zcfree
+   (FUN_0103d3b8 / FUN_0103d3c0, the engine's allocator) with opaque NULL, allocates the internal state
+   (0x18 bytes; Z_MEM_ERROR -4 without), takes a negative w as a raw stream (nowrap), rejects w outside
+   8..15 (inflateEnd, Z_STREAM_ERROR), makes the blocks state with inflate_blocks_new (adler32 as the
+   check unless nowrap, a 1 << w window; inflateEnd and Z_MEM_ERROR without) and resets with
+   inflateReset; Z_OK (0). Evidence: 0x01031080 - 0x010311b0 (`ldrb r0, [r2]` / `ldrb r1, [r1]` / `cmpeq
+   r3, #0x38` / `mvn r0, #5`, `mov r2, #0x18` / `blx r3`, `rsblt r5, r5, #0`, `cmp r5, #8` / `cmp r5,
+   #0xf`, `lsl r2, r0, r5` / `bl inflate_blocks_new`, `bl inflateEnd` twice, `bl inflateReset`; its
+   literals 0x010311b4 - 0x010311c0). */
+int32 inflateInit2_(z_stream *z,int32 w,const char *version,int32 stream_size)
 
 {
-  int iVar1;
-  
-  if ((param_2 == (char *)0x0) ||
-     (*param_2 != *(char *)(STRING_1_DOT_1_DOT_4_OFFSET + 0x10310a4) || param_3 != 0x38)) {
-    return 0xfffffffa;
+  internal_state *st;
+
+  if (version == NULL || version[0] != *(const char *)(STRING_1_DOT_1_DOT_4_OFFSET + 0x10310a4) ||
+      stream_size != sizeof(z_stream))
+    return -6;   /* Z_VERSION_ERROR */
+
+  /* initialize state */
+  if (z == NULL)
+    return -2;   /* Z_STREAM_ERROR */
+  z->msg = NULL;
+  if (z->zalloc == NULL) {
+    /* zcalloc */
+    z->zalloc = (void *(*)(void *,uint32,uint32))(ADDRESS_OF_FUNCTION_0103d3b8_OFFSET + 0x10310e4);
+    z->opaque = NULL;
   }
-  if (param_1 == 0) {
-    return 0xfffffffe;
+  if (z->zfree == NULL)   /* zcfree */
+    z->zfree = (void (*)(void *,void *))(ADDRESS_OF_FUNCTION_0103d3c0_OFFSET + 0x10310fc);
+  if ((z->state = (*z->zalloc)(z->opaque,1,sizeof(internal_state))) == NULL)
+    return -4;   /* Z_MEM_ERROR */
+  st = (internal_state *)z->state;
+  st->blocks = NULL;
+
+  /* handle undocumented nowrap option (no zlib header or check) */
+  st->nowrap = 0;
+  if (w < 0) {
+    w = -w;
+    st->nowrap = 1;
   }
-  *(undefined4 *)(param_1 + 0x18) = 0;
-  if (*(int *)(param_1 + 0x20) == 0) {
-    *(int *)(param_1 + 0x20) = ADDRESS_OF_FUNCTION_0103d3b8_OFFSET + 0x10310e4;
-    *(undefined4 *)(param_1 + 0x28) = 0;
+
+  /* set window size */
+  if (w < 8 || w > 15) {
+    inflateEnd(z);
+    return -2;   /* Z_STREAM_ERROR */
   }
-  if (*(int *)(param_1 + 0x24) == 0) {
-    *(int *)(param_1 + 0x24) = ADDRESS_OF_FUNCTION_0103d3c0_OFFSET + 0x10310fc;
+  st->wbits = (uint32)w;
+
+  /* create inflate_blocks state */
+  if ((st->blocks = inflate_blocks_new(z,st->nowrap ? NULL : (uint32 (*)(uint32,const uint8 *,uint32))
+                                       (ADDRESS_OF_adler32_OFFSET + 0x1031184),(uint32)1 << w)) == NULL) {
+    inflateEnd(z);
+    return -4;   /* Z_MEM_ERROR */
   }
-  /* zlib's zalloc (z_stream +0x20, opaque +0x28; GUESS: FUN_0103d3b8, which the inflater's setup
-     stores) */
-  iVar1 = (**(code **)(param_1 + 0x20))(*(undefined4 *)(param_1 + 0x28),1,0x18);
-  *(int *)(param_1 + 0x1c) = iVar1;
-  if (iVar1 != 0) {
-    *(undefined4 *)(iVar1 + 0x14) = 0;
-    *(undefined4 *)(*(int *)(param_1 + 0x1c) + 0xc) = 0;
-    *(undefined4 *)(*(int *)(param_1 + 0x1c) + 0x10) = 0xf;
-    if (*(int *)(*(int *)(param_1 + 0x1c) + 0xc) == 0) {
-      iVar1 = ADDRESS_OF_adler32_OFFSET + 0x1031184;
-    }
-    else {
-      iVar1 = 0;
-    }
-    iVar1 = (int)inflate_blocks_new((z_stream *)param_1,
-                                    (uint32 (*)(uint32,const uint8 *,uint32))iVar1,0x8000);
-    *(int *)(*(int *)(param_1 + 0x1c) + 0x14) = iVar1;
-    if (iVar1 != 0) {
-      FUN_010311d4(param_1);
-      return 0;
-    }
-    FUN_01031034();
-  }
-  return 0xfffffffc;
+
+  /* reset state */
+  inflateReset(z);
+  return 0;   /* Z_OK */
 }
 
-/* ==== 0x010311D4  (file offset 0x311D4)  FUN_010311d4 ================================================ */
-undefined4 FUN_010311d4(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x010311C4  (file offset 0x311C4)  inflateInit_ ================================================ */
+/* zlib 1.1.4's inflateInit_(z, version, stream_size) (inflate.c, Mark Adler): inflateInit2_(z,
+   DEF_WBITS 15, version, stream_size), the binary's tail jump (`b 0x01031080`). Called by libpng's
+   png_create_read_struct (0x0103586c) and the engine's FUN_010396cc, both with "1.1.4" (0x0103FAF0 /
+   0x0103FA60) and 0x38. Evidence: 0x010311c4 - 0x010311d0 (`mov r3, r2` / `mov r2, r1` / `mov r1, #0xf`
+   / `b 0x01031080`). */
+int32 inflateInit_(z_stream *z,const char *version,int32 stream_size)
 
 {
-  undefined4 *puVar1;
-  undefined4 uVar2;
-  
-  puVar1 = (undefined4 *)0x0;
-  if (param_1 != 0) {
-    puVar1 = *(undefined4 **)(param_1 + 0x1c);
-  }
-  if (param_1 != 0 && puVar1 != (undefined4 *)0x0) {
-    *(undefined4 *)(param_1 + 0x14) = 0;
-    *(undefined4 *)(param_1 + 8) = 0;
-    *(undefined4 *)(param_1 + 0x18) = 0;
-    uVar2 = 0;
-    if (puVar1[3] != 0) {
-      uVar2 = 7;
-    }
-    *puVar1 = uVar2;
-    /* Ghidra had added two arguments */
-    inflate_blocks_reset(*(inflate_blocks_state **)(*(int *)(param_1 + 0x1c) + 0x14),(z_stream *)param_1,
-                         NULL);
-    uVar2 = 0;
-  }
-  else {
-    uVar2 = 0xfffffffe;
-  }
-  return uVar2;
+  /* a tail jump (b) to inflateInit2_ */
+  return inflateInit2_(z,15,version,stream_size);
+}
+
+/* ==== 0x010311D4  (file offset 0x311D4)  inflateReset ================================================ */
+/* zlib 1.1.4's inflateReset(z) (inflate.c, Mark Adler): Z_STREAM_ERROR (-2) for a NULL z or state; else
+   clears total_in / total_out and msg, sets mode BLOCKS (7) for a raw stream (nowrap) or METHOD (0),
+   resets the blocks state (inflate_blocks_reset(blocks, z, NULL)) and returns Z_OK (0). Called by
+   inflateInit2_ and libpng's png_read_finish_row (0x01036f6c). Evidence: 0x010311d4 - 0x01031220 (`str`
+   of 0 to +0x14, +8, +0x18, `ldr [r1, #0xc]` / `movne r2, #7`, `mov r2, #0` / `bl
+   inflate_blocks_reset`). */
+int32 inflateReset(z_stream *z)
+
+{
+  if (z == NULL || z->state == NULL)
+    return -2;   /* Z_STREAM_ERROR */
+  z->total_in = z->total_out = 0;
+  z->msg = NULL;
+  /* BLOCKS : METHOD */
+  ((internal_state *)z->state)->mode = ((internal_state *)z->state)->nowrap ? 7 : 0;
+  inflate_blocks_reset(((internal_state *)z->state)->blocks,z,NULL);
+  return 0;   /* Z_OK */
 }
 
 /* ==== 0x01031224  (file offset 0x31224)  inflate_blocks ============================================== */
@@ -45054,7 +44978,7 @@ undefined4 FUN_010311d4(int param_1,undefined4 param_2,undefined4 param_3,undefi
    are out, Z_DATA_ERROR (-3) with z->msg "invalid block type", "invalid stored block lengths", "too
    many length or distance symbols" or "invalid bit length repeat" (mode BAD), Z_MEM_ERROR (-4),
    Z_STREAM_ERROR (-2) on a bad mode, or r when input or output runs out (Ghidra had made it void).
-   Called by inflate (FUN_01026d84). Evidence: 0x01031224 - 0x01031ac4 (the 10-way `addls pc, pc, r0,
+   Called by inflate. Evidence: 0x01031224 - 0x01031ac4 (the 10-way `addls pc, pc, r0,
    lsl #2` switch on s->mode, the calls to inflate_trees_fixed / bits / dynamic, inflate_codes_new,
    inflate_codes, inflate_codes_free, thunk_swv_memcpy and the four `bl inflate_flush`). */
 int32 inflate_blocks(inflate_blocks_state *s,z_stream *z,int32 r)
@@ -49461,7 +49385,7 @@ LAB_01035978:
   *(int *)(iVar3 + 0xcc) = DATA_AT_01037F3C_OFFSET + 0x10359a4;
   iVar4 = INTEGER_41272;
   *(int *)(iVar3 + 0xd0) = iVar3;
-  iVar4 = FUN_010311c4(iVar3 + 0xa8,iVar4 + 0x10359b8,0x38);
+  iVar4 = inflateInit_((z_stream *)(iVar3 + 0xa8),(const char *)(iVar4 + 0x10359b8),0x38);
   if (iVar4 == -6) {
     iVar4 = STRING_ZLIB_VERSION_ERROR_OFFSET + 0x10359cc;
   }
@@ -50519,7 +50443,7 @@ void FUN_01036b48(int param_1,int param_2,int param_3)
     FUN_01036188(param_1,*(undefined4 *)(param_1 + 0x164));
   }
   *(uint *)(param_1 + 0x17c) = *(uint *)(param_1 + 0x17c) & 0xffffdfff;
-  FUN_01031034(param_1 + 0xa8);
+  inflateEnd((z_stream *)(param_1 + 0xa8));
   thunk_swv_memcpy(auStack_94,param_1,0x80);
   uVar2 = *(undefined4 *)(param_1 + 0x80);
   uVar3 = *(undefined4 *)(param_1 + 0x84);
@@ -50786,7 +50710,7 @@ void FUN_01036f6c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
       png_crc_read((uint8 *)param_1,*(uint8 **)(param_1 + 0xe0),*(undefined4 *)(param_1 + 0xac));
       *(int *)(param_1 + 0x140) = *(int *)(param_1 + 0x140) - *(int *)(param_1 + 0xac);
     }
-    iVar3 = FUN_01026d84(param_1 + 0xa8,1);
+    iVar3 = inflate((z_stream *)(param_1 + 0xa8),1);
     if (iVar3 == 1) break;
     if (iVar3 != 0) {
       iVar3 = *(int *)(param_1 + 0xc0);
@@ -50823,7 +50747,7 @@ LAB_010371b8:
   if (!bVar10 || iVar6 != 0) {
     png_error((uint8 *)param_1,(const char *)(STRING_EXTRA_COMPRESSION_DATA_OFFSET + 0x10371d4));
   }
-  FUN_010311d4(param_1 + 0xa8);
+  inflateReset((z_stream *)(param_1 + 0xa8));
   *(uint *)(param_1 + 0x9c) = *(uint *)(param_1 + 0x9c) | 8;
   return;
 }
@@ -50991,7 +50915,7 @@ switchD_01037524_default:
         png_crc_read((uint8 *)param_1,*(uint8 **)(param_1 + 0xe0),*(undefined4 *)(param_1 + 0xac));
         *(int *)(param_1 + 0x140) = *(int *)(param_1 + 0x140) - *(int *)(param_1 + 0xac);
       }
-      iVar3 = FUN_01026d84(param_1 + 0xa8,1);
+      iVar3 = inflate((z_stream *)(param_1 + 0xa8),1);
       if (iVar3 == 1) break;
       if (iVar3 != 0) {
         iVar3 = *(int *)(param_1 + 0xc0);
@@ -53075,7 +52999,7 @@ bool thunk_FUN_01039670(undefined4 *param_1)
   }
   if (param_1 != (undefined4 *)0x0 && unaff_r4 != (int *)0x0) {
     if (*unaff_r4 == FOUR_CHARACTER_TAG_ZLIB) {
-      iVar1 = FUN_01031034(unaff_r4[2]);
+      iVar1 = inflateEnd((z_stream *)unaff_r4[2]);
       bVar2 = iVar1 == 0;
       helper_free((void *)unaff_r4[2]);
     }
@@ -53108,7 +53032,7 @@ undefined4 FUN_010395b4(undefined4 param_1,undefined4 param_2,int *param_3)
     do {
       puVar3[3] = unaff_r6 + 3;
       puVar3[4] = 0x400;
-      iVar1 = FUN_01026d84(puVar3,2);
+      iVar1 = inflate((z_stream *)puVar3,2);
       iVar2 = puVar3[4];
       if (0x400 - iVar2 != 0) {
         iVar2 = FUN_0102e968(unaff_r6[1],0x400 - iVar2,unaff_r6 + 3);
@@ -53148,7 +53072,7 @@ bool FUN_01039670(undefined4 *param_1)
   }
   if (param_1 != (undefined4 *)0x0 && unaff_r4 != (int *)0x0) {
     if (*unaff_r4 == FOUR_CHARACTER_TAG_ZLIB) {
-      iVar1 = FUN_01031034(unaff_r4[2]);
+      iVar1 = inflateEnd((z_stream *)unaff_r4[2]);
       bVar2 = iVar1 == 0;
       helper_free((void *)unaff_r4[2]);
     }
@@ -53184,7 +53108,7 @@ undefined4 FUN_010396cc(int param_1,int param_2,undefined4 *param_3)
       iVar3 = INTEGER_25364;
       puVar2[9] = 0;
       puVar2[10] = 0;
-      iVar3 = FUN_010311c4(puVar2,iVar3 + 0x103974c,0x38);
+      iVar3 = inflateInit_((z_stream *)puVar2,(const char *)(iVar3 + 0x103974c),0x38);
       if (iVar3 == 0) {
         uVar4 = 1;
       }

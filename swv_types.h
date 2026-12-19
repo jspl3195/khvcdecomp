@@ -846,6 +846,19 @@ typedef struct inflate_codes_state {
     inflate_huft *dtree;     /* +0x18 distance tree */
 } inflate_codes_state;
 
+/* ---- zlib's internal_state (inflate.c) ---------------------------------------------------
+ * zlib 1.1.4's inflate state, 0x18 bytes (z_stream's state): mode (inflate_mode: METHOD 0, FLAG, DICT4,
+ * DICT3, DICT2, DICT1, DICT0, BLOCKS 7, CHECK4, CHECK3, CHECK2, CHECK1, DONE 12, BAD 13), sub is zlib's
+ * union (method: sub[0]; check: was sub[0], need sub[1]; marker: sub[0]), nowrap set for a raw stream
+ * (no zlib header or Adler-32), the window bits and the blocks state. */
+typedef struct internal_state {
+    int32    mode;           /* +0x00 */
+    uint32   sub[2];         /* +0x04 the submode's union */
+    int32    nowrap;         /* +0x0c */
+    uint32   wbits;          /* +0x10 log2(window size) (8..15) */
+    inflate_blocks_state *blocks;   /* +0x14 */
+} internal_state;
+
 /* ---- an integer rectangle ------------------------------------------------------------------
  * The engine's (BREW's AEERect has 16-bit fields): the Graphics3D's target, clip and viewport, cut by
  * swv_RectIntersect. GUESS: the names. */

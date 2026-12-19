@@ -65,7 +65,7 @@ The code shows it was built against these libraries:
 | Library | Module | Evidence |
 |---|---|---|
 | libpng 1.2.0 | swv21brew.mod (the PNG decoder) | the version string `"1.2.0"` (0x0103FAA4) passed to the read struct's constructor (FUN_0103586c, GUESS: `png_create_read_struct`), its "Incompatible libpng version in application and library" check, and routines that match libpng 1.2.0's source (`png_sig_cmp`, `png_warning`, `png_error`, `png_read_data`, `png_malloc`, `png_memcpy_check`, `png_memset_check`, `png_combine_row`) |
-| zlib 1.1.4 (libpng 1.2.0 came with 1.1.3) | swv21brew.mod (libpng's inflate and CRCs) | the string `"1.1.4"` (0x0103FA64); `huft_build`'s Z_DATA_ERROR on its table-space (MANY) overflow, which 1.1.3 returned as Z_MEM_ERROR; libpng's "zlib version error" / "zlib memory error" messages, `adler32`, and `crc32` in its byte-wise DO1 / DO8 form with the static `crc_table`, which zlib 1.2.0 replaced |
+| zlib 1.1.4 (libpng 1.2.0 came with 1.1.3) | swv21brew.mod (libpng's inflate and CRCs) | zlib's ZLIB_VERSION `"1.1.4"` (0x0104004c), which `inflateInit2_` checks, and the `"1.1.4"` libpng and the engine pass to `inflateInit_` (0x0103faf0, 0x0103fa60); `huft_build`'s Z_DATA_ERROR on its table-space (MANY) overflow, which 1.1.3 returned as Z_MEM_ERROR; libpng's "zlib version error" / "zlib memory error" messages, `adler32`, and `crc32` in its byte-wise DO1 / DO8 form with the static `crc_table`, which zlib 1.2.0 replaced |
 
 ## Known code
 
@@ -85,6 +85,7 @@ Some routines are known code, recognised from their structure. Their comments na
 | swv21brew's `inflate_trees_bits` (0x0103278c), `inflate_trees_dynamic` (0x01032858), `inflate_trees_fixed` (0x01032a28) and its tables `fixed_tl`, `fixed_td` (0x010413dc, 0x010423dc) | zlib 1.1.4's `inflate_trees_bits`, `inflate_trees_dynamic`, `inflate_trees_fixed` and inffixed.h's tables (inftrees.c, Mark Adler) |
 | swv21brew's `inflate_flush` (0x01032658) and the table `inflate_mask` (0x010425cc) | zlib 1.1.4's `inflate_flush` and `inflate_mask` (infutil.c, Mark Adler) |
 | swv21brew's `inflate_fast` (0x010322ac) | zlib 1.1.4's `inflate_fast` (inffast.c, Mark Adler) |
+| swv21brew's `inflate` (0x01026d84), `inflateEnd` (0x01031034), `inflateInit2_` (0x01031080), `inflateInit_` (0x010311c4), `inflateReset` (0x010311d4) | zlib 1.1.4's `inflate`, `inflateEnd`, `inflateInit2_`, `inflateInit_`, `inflateReset` (inflate.c, Mark Adler) |
 | swv21brew's `inflate_blocks` (0x01031224), `inflate_blocks_free` (0x01031ae4), `inflate_blocks_new` (0x01031b30), `inflate_blocks_reset` (0x01031c04) and the table `border` (0x01040e04) | zlib 1.1.4's `inflate_blocks`, `inflate_blocks_free`, `inflate_blocks_new`, `inflate_blocks_reset` and `border` (infblock.c, Mark Adler) |
 | swv21brew's `inflate_codes` (0x01031c90), `inflate_codes_new` (0x01032260) and `inflate_codes_free` (0x0103224c) | zlib 1.1.4's `inflate_codes`, `inflate_codes_new` and `inflate_codes_free` (infcodes.c, Mark Adler) |
 | swv21brew's `crc32` (0x0102e860) and its table (0x01040a04) | zlib 1.1.4's `crc32` and `crc_table` (crc32.c, Mark Adler; the CRC-32 with the reflected polynomial 0xEDB88320) |
