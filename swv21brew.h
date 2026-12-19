@@ -1339,12 +1339,12 @@ void FUN_010352f4(int param_1);
 void swvObject3D_SetUserId(ISwerveObject *po,int32 userId);   /* 0x01035304 JSR-184 1.1, see swv21brew.c */
 undefined4 FUN_01035318(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 int swvRenderer_DepthBuffer(int param_1);   /* 0x01035388 GUESS: name, see swv21brew.c */
-void FUN_01035404(undefined4 param_1,byte *param_2);
+void png_check_chunk_name(uint8 *png_ptr,const uint8 *chunk_name);   /* 0x01035404 libpng 1.2.0, see swv21brew.c */
 void png_chunk_error(uint8 *png_ptr,const char *message);   /* 0x01035488 libpng 1.2.0, see swv21brew.c */
 void png_chunk_warning(uint8 *png_ptr,const char *message);   /* 0x010354B4 libpng 1.2.0, see swv21brew.c */
 void png_combine_row(uint8 *png_ptr,uint8 *row,int32 mask);   /* 0x010354E0 libpng */
-undefined4 FUN_01035704(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-undefined4 FUN_01035774(int param_1,uint param_2);
+int32 png_crc_error(uint8 *png_ptr);   /* 0x01035704 libpng 1.2.0, see swv21brew.c */
+int32 png_crc_finish(uint8 *png_ptr,uint32 skip);   /* 0x01035774 libpng 1.2.0, see swv21brew.c */
 void png_calculate_crc(uint8 *png_ptr,const uint8 *ptr,uint32 length);   /* 0x010353B4 no Ghidra function; libpng 1.2.0, see swv21brew.c */
 void png_crc_read(uint8 *png_ptr,uint8 *buf,uint32 length);   /* 0x01035814 libpng 1.2.0, see swv21brew.c */
 uint8 *png_create_info_struct(uint8 *png_ptr);   /* 0x0103583C libpng 1.2.0, see swv21brew.c */
@@ -1366,11 +1366,11 @@ uint32 png_get_tRNS(uint8 *png_ptr,uint8 *info_ptr,uint8 **trans,int32 *num_tran
 uint16 png_get_uint_16(const uint8 *buf);   /* 0x01036424 libpng 1.2.0, see swv21brew.c */
 uint32 png_get_uint_32(const uint8 *buf);   /* 0x01036438 libpng 1.2.0, see swv21brew.c */
 uint32 png_get_valid(uint8 *png_ptr,uint8 *info_ptr,uint32 flag);   /* 0x0103645C libpng 1.2.0, see swv21brew.c */
-undefined4 FUN_01036474(int param_1,int param_2,uint param_3,undefined4 param_4);
-void FUN_010364d4(int param_1,undefined4 param_2,int param_3);
-void FUN_01036610(int param_1,int param_2,uint param_3);
-void FUN_01036838(int param_1,int param_2,uint param_3);
-undefined4 FUN_010369f4(int param_1,undefined4 param_2,uint param_3,undefined4 param_4);
+void png_handle_IEND(uint8 *png_ptr,uint8 *info_ptr,uint32 length);   /* 0x01036474 libpng 1.2.0, see swv21brew.c */
+void png_handle_IHDR(uint8 *png_ptr,uint8 *info_ptr,uint32 length);   /* 0x010364D4 libpng 1.2.0, see swv21brew.c */
+void png_handle_PLTE(uint8 *png_ptr,uint8 *info_ptr,uint32 length);   /* 0x01036610 libpng 1.2.0, see swv21brew.c */
+void png_handle_tRNS(uint8 *png_ptr,uint8 *info_ptr,uint32 length);   /* 0x01036838 libpng 1.2.0, see swv21brew.c */
+void png_handle_unknown(uint8 *png_ptr,uint8 *info_ptr,uint32 length);   /* 0x010369F4 libpng 1.2.0, see swv21brew.c */
 void png_info_destroy(uint8 *png_ptr,uint8 *info_ptr);   /* 0x01036A70 libpng 1.2.0, see swv21brew.c */
 void png_info_init_3(uint8 **ptr_ptr,uint32 png_info_struct_size);   /* 0x01036A98 libpng 1.2.0, see swv21brew.c */
 void png_init_read_transformations(uint8 *png_ptr);   /* 0x01036ACC libpng 1.2.0, see swv21brew.c */
@@ -2196,7 +2196,7 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_FUNCTION_01035134_OFFSET 0xFFFFFF1C   /* was DAT_01035264 (word at 0x01035264); PC-relative offset: + 0x1035218 (the pc) = 0x01035134 */
 #define ADDRESS_OF_FUNCTION_0103515c_OFFSET 0xFFFFFF38   /* was DAT_01035268 (word at 0x01035268); PC-relative offset: + 0x1035224 (the pc) = 0x0103515C */
 #define ADDRESS_OF_swvObject3D_Duplicate_OFFSET 0xFFFFFBE4   /* was DAT_0103526c (word at 0x0103526C); PC-relative offset: + 0x1035230 (the pc) = 0x01034E14 */
-extern undefined4 STRING_INVALID_CHUNK_TYPE_SELF_RELATIVE_OFFSET;   /* was DAT_01035484 (word at 0x01035484 = 0x0000BC4C); word relative to its own address: 0x01035484 + 0x0000BC4C = 0x010410D0 */
+#define STRING_INVALID_CHUNK_TYPE_OFFSET 0x0000BC4C   /* was DAT_01035484 (word at 0x01035484); PC-relative offset: + 0x1035484 (the pc) = 0x010410D0 */
 #define INTEGER_3855 0x00000F0F   /* was DAT_010356fc, DAT_01035e78 (word at 0x010356FC); integer 3855 */
 #define INTEGER_16191 0x00003F3F   /* was DAT_01035700, DAT_01035e80 (word at 0x01035700); integer 16191 */
 #define STRING_CRC_ERROR_OFFSET 0x0000B6E8   /* was DAT_01035810 (word at 0x01035810); PC-relative offset: + 0x10357dc (the pc) = 0x01040EC4 */
@@ -2214,7 +2214,7 @@ extern undefined4 STRING_INVALID_CHUNK_TYPE_SELF_RELATIVE_OFFSET;   /* was DAT_0
 #define STRING_0123456789ABCDEF_OFFSET 0x00009F68   /* was DAT_01036184 (word at 0x01036184); PC-relative offset: + 0x10360d0 (the pc) = 0x01040038 */
 #define STRING_WIDTH_TOO_LARGE_FOR_LIBPNG_TO_OFFSET 0x00009DA0   /* was DAT_0103636c (word at 0x0103636C); PC-relative offset: + 0x1036360 (the pc) = 0x01040100 */
 #define STRING_NO_IMAGE_IN_FILE_OFFSET 0x0000AB40   /* was DAT_010364cc (word at 0x010364CC); PC-relative offset: + 0x1036498 (the pc) = 0x01040FD8 */
-#define INTEGER_43828 0x0000AB34   /* was DAT_010364d0 (word at 0x010364D0); integer 43828 */
+#define STRING_INCORRECT_IEND_CHUNK_LENGTH_OFFSET 0x0000AB34   /* was DAT_010364d0 (word at 0x010364D0); PC-relative offset: + 0x10364b8 (the pc) = 0x01040FEC */
 #define STRING_OUT_OF_PLACE_IHDR_OFFSET 0x0000A9D4   /* was DAT_01036608 (word at 0x01036608); PC-relative offset: + 0x10364fc (the pc) = 0x01040ED0 */
 #define STRING_INVALID_IHDR_CHUNK_OFFSET 0x0000A9D4   /* was DAT_0103660c (word at 0x0103660C); PC-relative offset: + 0x1036510 (the pc) = 0x01040EE4 */
 #define STRING_MISSING_IHDR_BEFORE_PLTE_OFFSET 0x0000A8C0   /* was DAT_01036818 (word at 0x01036818); PC-relative offset: + 0x1036638 (the pc) = 0x01040EF8 */

@@ -49090,44 +49090,23 @@ void png_calculate_crc(uint8 *png_ptr,const uint8 *ptr,uint32 length)
     *(uint32 *)(png_ptr + 0x144) = crc32(*(const uint32 *)(png_ptr + 0x144),ptr,length);
 }
 
-/* ==== 0x01035404  (file offset 0x35404)  FUN_01035404 ================================================ */
-void FUN_01035404(undefined4 param_1,byte *param_2)
+/* ==== 0x01035404  (file offset 0x35404)  png_check_chunk_name ======================================== */
+/* libpng 1.2.0's png_check_chunk_name(png_ptr, chunk_name) (pngrutil.c): png_chunk_error(png_ptr,
+   "invalid chunk type") (the string at 0x010410D0) unless the four bytes are letters, the source's
+   isnonalpha(c) being c < 41 || c > 122 || (c > 90 && c < 97); the error is the binary's tail jump
+   (Ghidra had pasted png_chunk_error's body). Called by png_handle_unknown. Evidence: 0x01035404 -
+   0x01035480 (`cmp r2, #0x29` / `blo`, `cmp r2, #0x7a` / `bhi`, `sub r2, r2, #0x5b` / `cmp r2, #6`,
+   four times, `bxhs lr`, `add r1, pc, r1` / `b png_chunk_error`). */
+void png_check_chunk_name(uint8 *png_ptr,const uint8 *chunk_name)
 
 {
-  uint uVar1;
-  bool bVar2;
-  undefined1 auStack_5c [84];
-  
-  uVar1 = (uint)*param_2;
-  if ((0x28 < uVar1) && (uVar1 < 0x7b)) {
-    uVar1 = uVar1 - 0x5b;
-    bVar2 = 5 < uVar1;
-    if (bVar2) {
-      uVar1 = (uint)param_2[1];
-    }
-    if ((bVar2 && 0x28 < uVar1) && (uVar1 < 0x7b)) {
-      uVar1 = uVar1 - 0x5b;
-      bVar2 = 5 < uVar1;
-      if (bVar2) {
-        uVar1 = (uint)param_2[2];
-      }
-      if ((bVar2 && 0x28 < uVar1) && (uVar1 < 0x7b)) {
-        bVar2 = 5 < uVar1 - 0x5b;
-        if (bVar2) {
-          param_2 = (byte *)(uint)param_2[3];
-        }
-        if (((bVar2 && (byte *)0x28 < param_2) && (param_2 < (byte *)0x7b)) &&
-           ((byte *)0x5 < param_2 + -0x5b)) {
-          return;
-        }
-      }
-    }
-  }
-  png_format_buffer((uint8 *)param_1,(char *)auStack_5c,
-                    (const char *)((int)&STRING_INVALID_CHUNK_TYPE_SELF_RELATIVE_OFFSET +
-                                   STRING_INVALID_CHUNK_TYPE_SELF_RELATIVE_OFFSET));
-  png_error((uint8 *)param_1,(const char *)auStack_5c);
-  return;
+  /* isnonalpha(c) on each of the four bytes */
+  if (chunk_name[0] < 41 || chunk_name[0] > 122 || (chunk_name[0] > 90 && chunk_name[0] < 97) ||
+      chunk_name[1] < 41 || chunk_name[1] > 122 || (chunk_name[1] > 90 && chunk_name[1] < 97) ||
+      chunk_name[2] < 41 || chunk_name[2] > 122 || (chunk_name[2] > 90 && chunk_name[2] < 97) ||
+      chunk_name[3] < 41 || chunk_name[3] > 122 || (chunk_name[3] > 90 && chunk_name[3] < 97))
+    /* a tail jump (b) to png_chunk_error */
+    png_chunk_error(png_ptr,(const char *)(STRING_INVALID_CHUNK_TYPE_OFFSET + 0x1035484));
 }
 
 /* ==== 0x01035488  (file offset 0x35488)  png_chunk_error ============================================= */
@@ -49252,64 +49231,65 @@ void png_combine_row(uint8 *png_ptr,uint8 *row,int32 mask)
   }
 }
 
-/* ==== 0x01035704  (file offset 0x35704)  FUN_01035704 ================================================ */
-undefined4 FUN_01035704(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01035704  (file offset 0x35704)  png_crc_error =============================================== */
+/* libpng 1.2.0's png_crc_error(png_ptr) (pngrutil.c): reads the chunk's 4-byte CRC (png_read_data) and
+   returns 1 when it differs from the running crc (+0x144), unless the check is off: for an ancillary
+   chunk (bit 0x20 of chunk_name[0], +0x150) when flags (+0xa0) has both PNG_FLAG_CRC_ANCILLARY_USE
+   (0x100) and _NOWARN (0x200), for a critical one with PNG_FLAG_CRC_CRITICAL_IGNORE (0x800). Ghidra's
+   three extra arguments were phantoms. Called by png_crc_finish and png_handle_PLTE. Evidence:
+   0x01035704 - 0x01035770 (`ldrb [r0, #0x150]` / `tst #0x20`, `bics r0, #0x300, r0`, `tst #0x800`, `mov
+   r2, #4` / `bl png_read_data`, `bl png_get_uint_32` / `ldr [r4, #0x144]` / `cmp`). */
+int32 png_crc_error(uint8 *png_ptr)
 
 {
-  bool bVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined4 uStack_10;
-  
-  bVar1 = true;
-  if ((*(byte *)(param_1 + 0x150) & 0x20) == 0) {
-    if ((*(uint *)(param_1 + 0xa0) & 0x800) == 0) goto LAB_0103573c;
+  uint8 crc_bytes[4];
+  int32 need_crc = 1;
+
+  if ((png_ptr[0x150] & 0x20) != 0) {   /* ancillary */
+    /* PNG_FLAG_CRC_ANCILLARY_MASK == PNG_FLAG_CRC_ANCILLARY_USE | PNG_FLAG_CRC_ANCILLARY_NOWARN */
+    if ((*(uint32 *)(png_ptr + 0xa0) & 0x300) == 0x300)
+      need_crc = 0;
   }
-  else if ((~*(uint *)(param_1 + 0xa0) & 0x300) != 0) goto LAB_0103573c;
-  bVar1 = false;
-LAB_0103573c:
-  uStack_10 = param_4;
-  png_read_data((uint8 *)param_1,(uint8 *)&uStack_10,4);
-  if ((bVar1) &&
-      (iVar2 = png_get_uint_32((const uint8 *)&uStack_10), *(int *)(param_1 + 0x144) != iVar2)) {
-    uVar3 = 1;
-  }
-  else {
-    uVar3 = 0;
-  }
-  return uVar3;
+  else if ((*(uint32 *)(png_ptr + 0xa0) & 0x800) != 0)   /* critical, PNG_FLAG_CRC_CRITICAL_IGNORE */
+    need_crc = 0;
+
+  png_read_data(png_ptr,crc_bytes,4);
+  if (need_crc)
+    return png_get_uint_32(crc_bytes) != *(uint32 *)(png_ptr + 0x144);
+  return 0;
 }
 
-/* ==== 0x01035774  (file offset 0x35774)  FUN_01035774 ================================================ */
-undefined4 FUN_01035774(int param_1,uint param_2)
+/* ==== 0x01035774  (file offset 0x35774)  png_crc_finish ============================================== */
+/* libpng 1.2.0's png_crc_finish(png_ptr, skip) (pngrutil.c): reads the skip bytes left in the chunk
+   through png_crc_read into zbuf (+0xe0), zbuf_size (+0xe4) at a time, then checks the CRC
+   (png_crc_error): on a mismatch png_chunk_warning("CRC error") for an ancillary chunk without
+   PNG_FLAG_CRC_ANCILLARY_NOWARN (0x200) or a critical one with PNG_FLAG_CRC_CRITICAL_USE (0x400), else
+   png_chunk_error, and returns 1; else 0. Called by the chunk handlers (png_handle_IEND and
+   png_handle_unknown by tail jumps), png_read_end and png_read_info. Evidence: 0x01035774 - 0x0103580c
+   (`ldr r6, [r0, #0xe4]`, `cmp r5, r6` / `bhi`, the two `bl png_crc_read`, `bl png_crc_error`, `tst
+   #0x20`, `tst #0x200`, `tst #0x400`, `bl png_chunk_warning`, `bl png_chunk_error`, `mov r0, #1`). */
+int32 png_crc_finish(uint8 *png_ptr,uint32 skip)
 
 {
-  int iVar1;
-  uint uVar2;
-  
-  uVar2 = *(uint *)(param_1 + 0xe4);
-  for (; uVar2 < param_2; param_2 = param_2 - uVar2) {
-    png_crc_read((uint8 *)param_1,*(uint8 **)(param_1 + 0xe0),*(undefined4 *)(param_1 + 0xe4));
-  }
-  if (param_2 != 0) {
-    /* Ghidra had dropped the length */
-    png_crc_read((uint8 *)param_1,*(uint8 **)(param_1 + 0xe0),param_2);
-  }
-  iVar1 = FUN_01035704(param_1);
-  if (iVar1 == 0) {
-    return 0;
-  }
-  if ((*(byte *)(param_1 + 0x150) & 0x20) == 0) {
-    if ((*(uint *)(param_1 + 0xa0) & 0x400) == 0) goto LAB_01035800;
-  }
-  else if ((*(uint *)(param_1 + 0xa0) & 0x200) != 0) {
-LAB_01035800:
-    png_chunk_error((uint8 *)param_1,(const char *)(STRING_CRC_ERROR_OFFSET + 0x10357dc));
+  uint32 i;
+  uint32 istop = *(uint32 *)(png_ptr + 0xe4);   /* zbuf_size */
+
+  for (i = skip; i > istop; i -= istop)
+    png_crc_read(png_ptr,*(uint8 **)(png_ptr + 0xe0),*(uint32 *)(png_ptr + 0xe4));
+  if (i != 0)
+    png_crc_read(png_ptr,*(uint8 **)(png_ptr + 0xe0),i);
+
+  if (png_crc_error(png_ptr)) {
+    if (((png_ptr[0x150] & 0x20) != 0 &&   /* ancillary */
+         (*(uint32 *)(png_ptr + 0xa0) & 0x200) == 0) ||   /* PNG_FLAG_CRC_ANCILLARY_NOWARN */
+        ((png_ptr[0x150] & 0x20) == 0 &&   /* critical */
+         (*(uint32 *)(png_ptr + 0xa0) & 0x400) != 0))   /* PNG_FLAG_CRC_CRITICAL_USE */
+      png_chunk_warning(png_ptr,(const char *)(STRING_CRC_ERROR_OFFSET + 0x10357dc));
+    else
+      png_chunk_error(png_ptr,(const char *)(STRING_CRC_ERROR_OFFSET + 0x10357dc));
     return 1;
   }
-  /* Ghidra had dropped the message (r1 still "CRC error") */
-  png_chunk_warning((uint8 *)param_1,(const char *)(STRING_CRC_ERROR_OFFSET + 0x10357dc));
-  return 1;
+  return 0;
 }
 
 /* ==== 0x01035814  (file offset 0x35814)  png_crc_read ================================================ */
@@ -49998,334 +49978,304 @@ uint32 png_get_valid(uint8 *png_ptr,uint8 *info_ptr,uint32 flag)
     return 0;
 }
 
-/* ==== 0x01036474  (file offset 0x36474)  FUN_01036474 ================================================ */
-undefined4 FUN_01036474(int param_1,int param_2,uint param_3,undefined4 param_4)
+/* ==== 0x01036474  (file offset 0x36474)  png_handle_IEND ============================================= */
+/* libpng 1.2.0's png_handle_IEND(png_ptr, info_ptr, length) (pngrutil.c): png_error("No image in file")
+   unless mode (+0x9c) has PNG_HAVE_IHDR (1) and PNG_HAVE_IDAT (4); sets PNG_AFTER_IDAT | PNG_HAVE_IEND
+   (0x18), warns "Incorrect IEND chunk length" (0x01040FEC) for a nonzero length and skips it with
+   png_crc_finish, the binary's tail jump (Ghidra had pasted png_crc_finish's body and given png_error
+   three extra arguments). info_ptr is not read. Called by png_read_end and png_read_info. Evidence:
+   0x01036474 - 0x010364c8 (`tst r0, #1` / `tstne r0, #4` / `bleq png_error`, `orr r0, r0, #0x18`, `blne
+   png_warning`, `mov r1, r5` / `b png_crc_finish`). */
+void png_handle_IEND(uint8 *png_ptr,uint8 *info_ptr,uint32 length)
 
 {
-  int iVar1;
-  int extraout_r1;
-  uint uVar2;
-  
-  if ((*(uint *)(param_1 + 0x9c) & 1) == 0 || (*(uint *)(param_1 + 0x9c) & 4) == 0) {
-    png_error((uint8 *)param_1,(const char *)(STRING_NO_IMAGE_IN_FILE_OFFSET + 0x1036498),param_3,param_4,
-        param_4);
-    param_2 = extraout_r1;
-  }
-  if (param_3 != 0) {
-    param_2 = INTEGER_43828;
-  }
-  *(uint *)(param_1 + 0x9c) = *(uint *)(param_1 + 0x9c) | 0x18;
-  if (param_3 != 0) {
-    png_warning((uint8 *)param_1,(const char *)(param_2 + 0x10364b8));
-  }
-  uVar2 = *(uint *)(param_1 + 0xe4);
-  for (; uVar2 < param_3; param_3 = param_3 - uVar2) {
-    png_crc_read((uint8 *)param_1,*(uint8 **)(param_1 + 0xe0),*(undefined4 *)(param_1 + 0xe4));
-  }
-  if (param_3 != 0) {
-    /* Ghidra had dropped the length */
-    png_crc_read((uint8 *)param_1,*(uint8 **)(param_1 + 0xe0),param_3);
-  }
-  iVar1 = FUN_01035704(param_1);
-  if (iVar1 == 0) {
-    return 0;
-  }
-  if ((*(byte *)(param_1 + 0x150) & 0x20) == 0) {
-    if ((*(uint *)(param_1 + 0xa0) & 0x400) == 0) goto LAB_01035800;
-  }
-  else if ((*(uint *)(param_1 + 0xa0) & 0x200) != 0) {
-LAB_01035800:
-    png_chunk_error((uint8 *)param_1,(const char *)(STRING_CRC_ERROR_OFFSET + 0x10357dc));
-    return 1;
-  }
-  /* Ghidra had dropped the message (r1 still "CRC error") */
-  png_chunk_warning((uint8 *)param_1,(const char *)(STRING_CRC_ERROR_OFFSET + 0x10357dc));
-  return 1;
+  /* mode +0x9c: PNG_HAVE_IHDR, PNG_HAVE_IDAT */
+  if ((*(uint32 *)(png_ptr + 0x9c) & 1) == 0 || (*(uint32 *)(png_ptr + 0x9c) & 4) == 0)
+    png_error(png_ptr,(const char *)(STRING_NO_IMAGE_IN_FILE_OFFSET + 0x1036498));
+
+  *(uint32 *)(png_ptr + 0x9c) |= 0x18;   /* PNG_AFTER_IDAT | PNG_HAVE_IEND */
+
+  if (length != 0)
+    png_warning(png_ptr,(const char *)(STRING_INCORRECT_IEND_CHUNK_LENGTH_OFFSET + 0x10364b8));
+  /* a tail jump (b) to png_crc_finish */
+  png_crc_finish(png_ptr,length);
 }
 
-/* ==== 0x010364D4  (file offset 0x364D4)  FUN_010364d4 ================================================ */
-void FUN_010364d4(int param_1,undefined4 param_2,int param_3)
+/* ==== 0x010364D4  (file offset 0x364D4)  png_handle_IHDR ============================================= */
+/* libpng 1.2.0's png_handle_IHDR(png_ptr, info_ptr, length) (pngrutil.c, without MNG features):
+   png_error("Out of place IHDR") when PNG_HAVE_IHDR (1) is already in mode (+0x9c) and "Invalid IHDR
+   chunk" unless length is 13; sets PNG_HAVE_IHDR, reads the 13 bytes (png_crc_read, png_crc_finish) and
+   keeps width (+0xfc), height (+0x100), bit_depth (+0x15b), interlaced (+0x157), color_type (+0x15a),
+   channels (+0x15e: 1 grey or palette, 3 RGB, 2 grey + alpha, 4 RGBA; unchanged for the invalid types),
+   pixel_depth (+0x15d) and rowbytes (+0x10c), then png_set_IHDR. Called by png_read_end and
+   png_read_info. Evidence: 0x010364d4 - 0x01036604 (`blne png_error` twice, `cmp r5, #0xd`, `orr r0,
+   r0, #1`, `mov r2, #0xd` / `bl png_crc_read`, `bl png_crc_finish`, the two `bl png_get_uint_32`, `strb
+   [r4, #0x15b]` / `#0x157` / `#0x15a`, `addls pc, pc, r0, lsl #2`, `strb r7, [r4, #0x15e]`, `bl
+   png_set_IHDR`). */
+void png_handle_IHDR(uint8 *png_ptr,uint8 *info_ptr,uint32 length)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 uVar3;
-  byte bVar4;
-  undefined1 auStack_28 [4];
-  undefined1 auStack_24 [4];
-  char local_20;
-  undefined1 local_1f;
-  undefined1 local_1e;
-  undefined1 local_1d;
-  undefined1 local_1c;
-  
-  if ((*(uint *)(param_1 + 0x9c) & 1) != 0) {
-    png_error((uint8 *)param_1,(const char *)(STRING_OUT_OF_PLACE_IHDR_OFFSET + 0x10364fc));
+  uint8 buf[13];
+  uint32 width;
+  uint32 height;
+  int32 bit_depth;
+  int32 color_type;
+  int32 compression_type;
+  int32 filter_type;
+  int32 interlace_type;
+
+  if ((*(uint32 *)(png_ptr + 0x9c) & 1) != 0)   /* mode & PNG_HAVE_IHDR */
+    png_error(png_ptr,(const char *)(STRING_OUT_OF_PLACE_IHDR_OFFSET + 0x10364fc));
+
+  /* check the length */
+  if (length != 13)
+    png_error(png_ptr,(const char *)(STRING_INVALID_IHDR_CHUNK_OFFSET + 0x1036510));
+
+  *(uint32 *)(png_ptr + 0x9c) |= 1;   /* PNG_HAVE_IHDR */
+
+  png_crc_read(png_ptr,buf,13);
+  png_crc_finish(png_ptr,0);
+
+  width = png_get_uint_32(buf);
+  height = png_get_uint_32(buf + 4);
+  bit_depth = buf[8];
+  color_type = buf[9];
+  compression_type = buf[10];
+  filter_type = buf[11];
+  interlace_type = buf[12];
+
+  /* set internal variables */
+  *(uint32 *)(png_ptr + 0xfc) = width;
+  *(uint32 *)(png_ptr + 0x100) = height;
+  png_ptr[0x15b] = (uint8)bit_depth;
+  png_ptr[0x157] = (uint8)interlace_type;
+  png_ptr[0x15a] = (uint8)color_type;
+
+  /* find number of channels */
+  switch (color_type) {
+  case 0:   /* PNG_COLOR_TYPE_GRAY */
+  case 3:   /* PNG_COLOR_TYPE_PALETTE */
+    png_ptr[0x15e] = 1;
+    break;
+  case 2:   /* PNG_COLOR_TYPE_RGB */
+    png_ptr[0x15e] = 3;
+    break;
+  case 4:   /* PNG_COLOR_TYPE_GRAY_ALPHA */
+    png_ptr[0x15e] = 2;
+    break;
+  case 6:   /* PNG_COLOR_TYPE_RGB_ALPHA */
+    png_ptr[0x15e] = 4;
+    break;
   }
-  if (param_3 != 0xd) {
-    png_error((uint8 *)param_1,(const char *)(STRING_INVALID_IHDR_CHUNK_OFFSET + 0x1036510));
-  }
-  *(uint *)(param_1 + 0x9c) = *(uint *)(param_1 + 0x9c) | 1;
-  png_crc_read((uint8 *)param_1,(uint8 *)auStack_28,0xd);
-  FUN_01035774(param_1,0);
-  iVar1 = png_get_uint_32((const uint8 *)auStack_28);
-  uVar2 = png_get_uint_32((const uint8 *)auStack_24);
-  *(int *)(param_1 + 0xfc) = iVar1;
-  *(undefined4 *)(param_1 + 0x100) = uVar2;
-  *(char *)(param_1 + 0x15b) = local_20;
-  *(undefined1 *)(param_1 + 0x157) = local_1c;
-  *(undefined1 *)(param_1 + 0x15a) = local_1f;
-  switch(local_1f) {
-  case 0:
-    goto LAB_010365a4;
-  case 1:
-    goto switchD_01036580_default;
-  case 2:
-    uVar3 = 3;
-    break;
-  case 3:
-LAB_010365a4:
-    uVar3 = 1;
-    break;
-  case 4:
-    uVar3 = 2;
-    break;
-  case 5:
-    goto switchD_01036580_default;
-  case 6:
-    uVar3 = 4;
-    break;
-  default:
-    goto switchD_01036580_default;
-  }
-  *(undefined1 *)(param_1 + 0x15e) = uVar3;
-switchD_01036580_default:
-  bVar4 = *(char *)(param_1 + 0x15e) * local_20;
-  *(byte *)(param_1 + 0x15d) = bVar4;
-  *(uint *)(param_1 + 0x10c) = (uint)bVar4 * iVar1 + 7 >> 3;
-  png_set_IHDR((uint8 *)param_1,(uint8 *)param_2,iVar1,uVar2,local_20,local_1f,local_1c,local_1e,local_1d);
-  return;
+
+  /* set up other useful info */
+  png_ptr[0x15d] = (uint8)(png_ptr[0x15e] * bit_depth);   /* pixel_depth */
+  *(uint32 *)(png_ptr + 0x10c) = (width * png_ptr[0x15d] + 7) >> 3;   /* rowbytes */
+  png_set_IHDR(png_ptr,info_ptr,width,height,bit_depth,color_type,interlace_type,compression_type,
+               filter_type);
 }
 
-/* ==== 0x01036610  (file offset 0x36610)  FUN_01036610 ================================================ */
-void FUN_01036610(int param_1,int param_2,uint param_3)
+/* ==== 0x01036610  (file offset 0x36610)  png_handle_PLTE ============================================= */
+/* libpng 1.2.0's png_handle_PLTE(png_ptr, info_ptr, length) (pngrutil.c, without
+   PNG_READ_OPT_PLTE_SUPPORTED): png_error "Missing IHDR before PLTE" / "Duplicate PLTE chunk" (one
+   shared call), or a warning ("Invalid PLTE after IDAT", "Ignoring PLTE chunk in grayscale PNG") and
+   png_crc_finish to skip it; sets PNG_HAVE_PLTE (2) in mode (+0x9c); skips it too for a non-palette
+   colour image. For a palette image a length over 768 or not a multiple of 3 is png_error("Invalid
+   palette chunk") (the source's warning for non-palette images compiles away here, color_type being 3),
+   then length / 3 RGB entries are read (png_crc_read, 3 bytes each) into a 768-byte palette, checked
+   (png_crc_finish; the source's ancillary CRC handling is kept, color_type being reloaded) and stored
+   with png_set_PLTE; an earlier tRNS longer than the palette is cut down with the warnings "Truncating
+   incorrect tRNS chunk length" (num_trans +0x14e) and "Truncating incorrect info tRNS chunk length"
+   (+0x16). The % 3 and / 3 are the runtime's swv_rt_udiv and swv_rt_sdiv. Called by png_read_end and
+   png_read_info. Evidence: 0x01036610 - 0x01036814 (`sub sp, sp, #0x308`, `tst r0, #1` / `#4` / `#2`,
+   `orr r0, r0, #2`, `ldrb [r4, #0x15a]` / `tst #2` / `cmp #3`, `cmp r5, #0x300` / `bl swv_rt_udiv` /
+   `cmp r1, #0`, `bl swv_rt_sdiv`, `mov r2, #3` / `bl png_crc_read`, `bl png_crc_error`, `tst #0x100`,
+   `bl png_set_PLTE`, `ldrh [r5, #0x4e]`, `ldrh [r7, #0x16]`). */
+void png_handle_PLTE(uint8 *png_ptr,uint8 *info_ptr,uint32 length)
 
 {
-  uint uVar1;
-  uint uVar2;
-  int iVar3;
-  undefined1 *puVar4;
-  undefined1 local_31c;
-  undefined1 local_31b;
-  undefined1 local_31a;
-  undefined1 local_318 [768];
-  
-  uVar1 = *(uint *)(param_1 + 0x9c);
-  if ((uVar1 & 1) == 0) {
-    iVar3 = STRING_MISSING_IHDR_BEFORE_PLTE_OFFSET + 0x1036638;
-LAB_01036658:
-    png_error((uint8 *)param_1,(const char *)iVar3);
-LAB_01036660:
-    *(uint *)(param_1 + 0x9c) = *(uint *)(param_1 + 0x9c) | 2;
-    if ((*(byte *)(param_1 + 0x15a) & 2) != 0) {
-      if (*(byte *)(param_1 + 0x15a) == 3) {
-        if ((0x300 < param_3) || swv_rt_udiv(3,param_3).high != 0) {
-          png_error((uint8 *)param_1,(const char *)(STRING_INVALID_PALETTE_CHUNK_OFFSET + 0x10366d0));
-        }
-        uVar1 = swv_rt_sdiv(3,param_3).low;
-        puVar4 = local_318;
-        for (iVar3 = 0; iVar3 < (int)uVar1; iVar3 = iVar3 + 1) {
-          png_crc_read((uint8 *)param_1,(uint8 *)&local_31c,3);
-          *puVar4 = local_31c;
-          puVar4[1] = local_31b;
-          puVar4[2] = local_31a;
-          puVar4 = puVar4 + 3;
-        }
-        if (*(char *)(param_1 + 0x15a) == '\x03') {
-          FUN_01035774(param_1,0);
-        }
-        else {
-          iVar3 = FUN_01035704(param_1);
-          if (iVar3 != 0) {
-            uVar2 = *(uint *)(param_1 + 0xa0) & 0x200;
-            if ((*(uint *)(param_1 + 0xa0) & 0x100) == 0) {
-              if (uVar2 == 0) {
-                png_chunk_warning((uint8 *)param_1,(const char *)(STRING_CRC_ERROR_OFFSET_2 + 0x1036768));
-                return;
-              }
-              /* Ghidra had dropped the message (r1 still "CRC error") */
-              png_chunk_error((uint8 *)param_1,(const char *)(STRING_CRC_ERROR_OFFSET_2 + 0x1036768));
-            }
-            else if (uVar2 == 0) {
-              png_chunk_warning((uint8 *)param_1,(const char *)(STRING_CRC_ERROR_OFFSET_2 + 0x1036768));
-            }
-          }
-        }
-        png_set_PLTE((uint8 *)param_1,(uint8 *)param_2,(const uint8 *)local_318,uVar1);
-        if (*(char *)(param_1 + 0x15a) != '\x03') {
-          return;
-        }
-        uVar2 = 0;
-        if (param_2 != 0) {
-          uVar2 = *(uint *)(param_2 + 8);
-        }
-        if (param_2 == 0 || (uVar2 & 0x10) == 0) {
-          return;
-        }
-        if ((uVar1 & 0xffff) < (uint)*(ushort *)(param_1 + 0x14e)) {
-          png_warning((uint8 *)param_1,
-              (const char *)(STRING_TRUNCATING_INCORRECT_TRNS_CHUNK_LENGTH_OFFSET + 0x10367ec));
-          *(short *)(param_1 + 0x14e) = (short)uVar1;
-        }
-        if ((uint)*(ushort *)(param_2 + 0x16) <= (uVar1 & 0xffff)) {
-          return;
-        }
-        png_warning((uint8 *)param_1,
-            (const char *)(STRING_TRUNCATING_INCORRECT_INFO_TRNS_CHUNK_LENGTH_OFFSET + 0x103680c));
-        *(short *)(param_2 + 0x16) = (short)uVar1;
+  uint8 palette[3 * 256];   /* png_color[PNG_MAX_PALETTE_LENGTH] */
+  int32 num;
+  int32 i;
+  uint8 *pal_ptr;
+  uint8 buf[3];
+  const char *error_message = NULL;
+  const char *message = NULL;
+
+  /* mode +0x9c */
+  if ((*(uint32 *)(png_ptr + 0x9c) & 1) == 0)   /* PNG_HAVE_IHDR */
+    error_message = (const char *)(STRING_MISSING_IHDR_BEFORE_PLTE_OFFSET + 0x1036638);
+  else if ((*(uint32 *)(png_ptr + 0x9c) & 4) != 0)   /* PNG_HAVE_IDAT */
+    message = (const char *)(STRING_INVALID_PLTE_AFTER_IDAT_OFFSET + 0x1036648);
+  else if ((*(uint32 *)(png_ptr + 0x9c) & 2) != 0)   /* PNG_HAVE_PLTE */
+    error_message = (const char *)(STRING_DUPLICATE_PLTE_CHUNK_OFFSET + 0x103665c);
+  /* the binary shares one png_error call */
+  if (error_message != NULL)
+    png_error(png_ptr,error_message);
+
+  if (message == NULL) {
+    *(uint32 *)(png_ptr + 0x9c) |= 2;   /* PNG_HAVE_PLTE */
+    if ((png_ptr[0x15a] & 2) == 0)   /* color_type & PNG_COLOR_MASK_COLOR */
+      message = (const char *)(STRING_IGNORING_PLTE_CHUNK_IN_GRAYSCALE_PNG_OFFSET + 0x1036684);
+  }
+  /* the binary shares one png_warning call, and one png_crc_finish with the non-palette images */
+  if (message != NULL)
+    png_warning(png_ptr,message);
+  if (message != NULL || png_ptr[0x15a] != 3) {   /* PNG_COLOR_TYPE_PALETTE */
+    png_crc_finish(png_ptr,length);
+    return;
+  }
+
+  if (length > 3 * 256 || swv_rt_udiv(3,length).high != 0)
+    png_error(png_ptr,(const char *)(STRING_INVALID_PALETTE_CHUNK_OFFSET + 0x10366d0));
+
+  num = swv_rt_sdiv(3,(int32)length).low;
+  for (i = 0, pal_ptr = palette; i < num; i++, pal_ptr += 3) {
+    png_crc_read(png_ptr,buf,3);
+    pal_ptr[0] = buf[0];   /* red */
+    pal_ptr[1] = buf[1];   /* green */
+    pal_ptr[2] = buf[2];   /* blue */
+  }
+
+  /* If we actually NEED the PLTE chunk (ie for a paletted image), we do whatever the normal CRC
+     configuration tells us.  However, if we have an RGB image, the PLTE can be considered ancillary, so
+     we will act as though it is. */
+  if (png_ptr[0x15a] == 3)
+    png_crc_finish(png_ptr,0);
+  else if (png_crc_error(png_ptr)) {   /* Only if we have a CRC error */
+    /* flags +0xa0 */
+    if ((*(uint32 *)(png_ptr + 0xa0) & 0x100) == 0) {   /* PNG_FLAG_CRC_ANCILLARY_USE */
+      if ((*(uint32 *)(png_ptr + 0xa0) & 0x200) != 0)   /* PNG_FLAG_CRC_ANCILLARY_NOWARN */
+        png_chunk_error(png_ptr,(const char *)(STRING_CRC_ERROR_OFFSET_2 + 0x1036768));
+      else {
+        png_chunk_warning(png_ptr,(const char *)(STRING_CRC_ERROR_OFFSET_2 + 0x1036768));
         return;
       }
-      goto LAB_01036694;
     }
-    iVar3 = STRING_IGNORING_PLTE_CHUNK_IN_GRAYSCALE_PNG_OFFSET + 0x1036684;
+    /* Otherwise, we (optionally) emit a warning and use the chunk. */
+    else if ((*(uint32 *)(png_ptr + 0xa0) & 0x200) == 0)
+      png_chunk_warning(png_ptr,(const char *)(STRING_CRC_ERROR_OFFSET_2 + 0x1036768));
   }
-  else {
-    if ((uVar1 & 4) == 0) {
-      if ((uVar1 & 2) != 0) {
-        iVar3 = STRING_DUPLICATE_PLTE_CHUNK_OFFSET + 0x103665c;
-        goto LAB_01036658;
+
+  png_set_PLTE(png_ptr,info_ptr,palette,num);
+
+  if (png_ptr[0x15a] == 3) {
+    if (info_ptr != NULL && (*(uint32 *)(info_ptr + 8) & 0x10) != 0) {   /* valid & PNG_INFO_tRNS */
+      if (*(uint16 *)(png_ptr + 0x14e) > (uint16)num) {   /* num_trans */
+        png_warning(png_ptr,
+                    (const char *)(STRING_TRUNCATING_INCORRECT_TRNS_CHUNK_LENGTH_OFFSET + 0x10367ec));
+        *(uint16 *)(png_ptr + 0x14e) = (uint16)num;
       }
-      goto LAB_01036660;
+      if (*(uint16 *)(info_ptr + 0x16) > (uint16)num) {
+        png_warning(png_ptr,
+                    (const char *)(STRING_TRUNCATING_INCORRECT_INFO_TRNS_CHUNK_LENGTH_OFFSET + 0x103680c));
+        *(uint16 *)(info_ptr + 0x16) = (uint16)num;
+      }
     }
-    iVar3 = STRING_INVALID_PLTE_AFTER_IDAT_OFFSET + 0x1036648;
   }
-  png_warning((uint8 *)param_1,(const char *)iVar3);
-LAB_01036694:
-  FUN_01035774(param_1,param_3);
-  return;
 }
 
-/* ==== 0x01036838  (file offset 0x36838)  FUN_01036838 ================================================ */
-void FUN_01036838(int param_1,int param_2,uint param_3)
+/* ==== 0x01036838  (file offset 0x36838)  png_handle_tRNS ============================================= */
+/* libpng 1.2.0's png_handle_tRNS(png_ptr, info_ptr, length) (pngrutil.c): png_error "Missing IHDR
+   before tRNS"; for a tRNS after IDAT or a second one, and for a bad length ("Incorrect tRNS chunk
+   length", "Zero length tRNS chunk") or a colour type with alpha ("tRNS chunk not allowed with alpha
+   channel"), a warning and png_crc_finish to skip it (the binary shares that png_warning call);
+   "Missing PLTE before tRNS" is only a warning. Reads a palette image's alpha table (length bytes, at
+   most num_palette +0x14c, into a 256-byte buffer), an RGB image's 6-byte colour key (trans_values.red
+   / .green / .blue, +0x16a / +0x16c / +0x16e) or a grey image's 2-byte one (.gray, +0x170), sets
+   num_trans (+0x14e), and when png_crc_finish finds the CRC good stores them with png_set_tRNS(png_ptr,
+   info_ptr, readbuf, num_trans, &trans_values +0x168). Called by png_read_end and png_read_info (Ghidra
+   had dropped all three arguments there). Evidence: 0x01036838 - 0x010369d4 (`sub sp, sp, #0x108`, `tst
+   r0, #1` / `bl png_error`, `tst r0, #4`, `ldrne r0, [r7, #8]` / `tstne r0, #0x10`, `ldrb [r4, #0x15a]`
+   / `cmp #3` / `#2` / `#0`, `ldrh [r6, #0x4c]`, `strh [r6, #0x4e]`, the three `bl png_get_uint_16`, `bl
+   png_warning` / `bl png_crc_finish` at 0x0103696c, `add r3, r4, #0x168` / `bl png_set_tRNS`). */
+void png_handle_tRNS(uint8 *png_ptr,uint8 *info_ptr,uint32 length)
 
 {
-  char cVar1;
-  undefined2 uVar2;
-  uint uVar3;
-  int iVar4;
-  undefined4 local_120;
-  undefined1 auStack_11c [4];
-  undefined1 auStack_118 [256];
-  
-  uVar3 = *(uint *)(param_1 + 0x9c);
-  if ((uVar3 & 1) == 0) {
-    png_error((uint8 *)param_1,(const char *)(STRING_MISSING_IHDR_BEFORE_TRNS_OFFSET + 0x1036864));
-  }
-  else {
-    if ((uVar3 & 4) != 0) {
-      iVar4 = STRING_INVALID_TRNS_AFTER_IDAT_OFFSET + 0x103687c;
-      goto LAB_01036968;
-    }
-    if (param_2 != 0) {
-      uVar3 = *(uint *)(param_2 + 8);
-    }
-    if (param_2 != 0 && (uVar3 & 0x10) != 0) {
-      iVar4 = STRING_DUPLICATE_TRNS_CHUNK_OFFSET + 0x1036894;
-      goto LAB_01036968;
-    }
-  }
-  cVar1 = *(char *)(param_1 + 0x15a);
-  iVar4 = STRING_INCORRECT_TRNS_CHUNK_LENGTH_OFFSET + 0x10368a4;
-  if (cVar1 == '\x03') {
-    if ((*(uint *)(param_1 + 0x9c) & 2) == 0) {
-      png_warning((uint8 *)param_1,(const char *)(STRING_MISSING_PLTE_BEFORE_TRNS_OFFSET + 0x10368c4));
-    }
-    else if (*(ushort *)(param_1 + 0x14c) < param_3) goto LAB_01036968;
-    if (param_3 != 0) {
-      png_crc_read((uint8 *)param_1,(uint8 *)auStack_118,param_3);
-      *(short *)(param_1 + 0x14e) = (short)param_3;
-LAB_010369a4:
-      iVar4 = FUN_01035774(param_1,0);
-      if (iVar4 != 0) {
-        return;
+  uint8 readbuf[256];   /* PNG_MAX_PALETTE_LENGTH */
+  uint8 buf[6];
+  const char *message = NULL;
+
+  /* mode +0x9c */
+  if ((*(uint32 *)(png_ptr + 0x9c) & 1) == 0)   /* PNG_HAVE_IHDR */
+    png_error(png_ptr,(const char *)(STRING_MISSING_IHDR_BEFORE_TRNS_OFFSET + 0x1036864));
+  else if ((*(uint32 *)(png_ptr + 0x9c) & 4) != 0)   /* PNG_HAVE_IDAT */
+    message = (const char *)(STRING_INVALID_TRNS_AFTER_IDAT_OFFSET + 0x103687c);
+  else if (info_ptr != NULL && (*(uint32 *)(info_ptr + 8) & 0x10) != 0)   /* valid & PNG_INFO_tRNS */
+    message = (const char *)(STRING_DUPLICATE_TRNS_CHUNK_OFFSET + 0x1036894);
+
+  if (message == NULL) {
+    if (png_ptr[0x15a] == 3) {   /* PNG_COLOR_TYPE_PALETTE */
+      if ((*(uint32 *)(png_ptr + 0x9c) & 2) == 0)   /* PNG_HAVE_PLTE */
+        /* Should be an error, but we can cope with it */
+        png_warning(png_ptr,(const char *)(STRING_MISSING_PLTE_BEFORE_TRNS_OFFSET + 0x10368c4));
+      else if (length > *(uint16 *)(png_ptr + 0x14c))   /* num_palette */
+        message = (const char *)(STRING_INCORRECT_TRNS_CHUNK_LENGTH_OFFSET + 0x10368a4);
+
+      if (message == NULL && length == 0)
+        message = (const char *)(STRING_ZERO_LENGTH_TRNS_CHUNK_OFFSET + 0x10368e8);
+      if (message == NULL) {
+        png_crc_read(png_ptr,readbuf,length);
+        *(uint16 *)(png_ptr + 0x14e) = (uint16)length;   /* num_trans */
       }
-      local_120 = param_1 + 0x168;
-      /* Ghidra had dropped trans_values (on the stack: local_120, png_ptr + 0x168) */
-      png_set_tRNS((uint8 *)param_1,(uint8 *)param_2,(const uint8 *)auStack_118,
-                   *(undefined2 *)(param_1 + 0x14e),(const uint8 *)local_120);
-      return;
     }
-    iVar4 = STRING_ZERO_LENGTH_TRNS_CHUNK_OFFSET + 0x10368e8;
-  }
-  else if (cVar1 == '\x02') {
-    if (param_3 == 6) {
-      png_crc_read((uint8 *)param_1,(uint8 *)&local_120,6);
-      *(undefined2 *)(param_1 + 0x14e) = 1;
-      uVar2 = png_get_uint_16((const uint8 *)&local_120);
-      *(undefined2 *)(param_1 + 0x16a) = uVar2;
-      uVar2 = png_get_uint_16((const uint8 *)((int)&local_120 + 2));
-      *(undefined2 *)(param_1 + 0x16c) = uVar2;
-      uVar2 = png_get_uint_16((const uint8 *)auStack_11c);
-      *(undefined2 *)(param_1 + 0x16e) = uVar2;
-      goto LAB_010369a4;
+    else if (png_ptr[0x15a] == 2) {   /* PNG_COLOR_TYPE_RGB */
+      if (length != 6)
+        message = (const char *)(STRING_INCORRECT_TRNS_CHUNK_LENGTH_OFFSET + 0x10368a4);
+      else {
+        png_crc_read(png_ptr,buf,length);
+        *(uint16 *)(png_ptr + 0x14e) = 1;
+        *(uint16 *)(png_ptr + 0x16a) = png_get_uint_16(buf);   /* trans_values.red */
+        *(uint16 *)(png_ptr + 0x16c) = png_get_uint_16(buf + 2);   /* .green */
+        *(uint16 *)(png_ptr + 0x16e) = png_get_uint_16(buf + 4);   /* .blue */
+      }
     }
-  }
-  else if (cVar1 == '\0') {
-    if (param_3 == 2) {
-      png_crc_read((uint8 *)param_1,(uint8 *)&local_120,2);
-      *(undefined2 *)(param_1 + 0x14e) = 1;
-      uVar2 = png_get_uint_16((const uint8 *)&local_120);
-      *(undefined2 *)(param_1 + 0x170) = uVar2;
-      goto LAB_010369a4;
+    else if (png_ptr[0x15a] == 0) {   /* PNG_COLOR_TYPE_GRAY */
+      if (length != 2)
+        message = (const char *)(STRING_INCORRECT_TRNS_CHUNK_LENGTH_OFFSET + 0x10368a4);
+      else {
+        png_crc_read(png_ptr,buf,2);
+        *(uint16 *)(png_ptr + 0x14e) = 1;
+        *(uint16 *)(png_ptr + 0x170) = png_get_uint_16(buf);   /* trans_values.gray */
+      }
     }
+    else
+      message = (const char *)(STRING_TRNS_CHUNK_NOT_ALLOWED_WITH_ALPHA_OFFSET + 0x1036960);
   }
-  else {
-    iVar4 = STRING_TRNS_CHUNK_NOT_ALLOWED_WITH_ALPHA_OFFSET + 0x1036960;
+
+  if (message != NULL) {
+    png_warning(png_ptr,message);
+    png_crc_finish(png_ptr,length);
   }
-LAB_01036968:
-  png_warning((uint8 *)param_1,(const char *)iVar4);
-  FUN_01035774(param_1,param_3);
-  return;
+  else if (png_crc_finish(png_ptr,0) == 0)
+    png_set_tRNS(png_ptr,info_ptr,readbuf,*(uint16 *)(png_ptr + 0x14e),png_ptr + 0x168);
 }
 
-/* ==== 0x010369F4  (file offset 0x369F4)  FUN_010369f4 ================================================ */
-undefined4 FUN_010369f4(int param_1,undefined4 param_2,uint param_3,undefined4 param_4)
+/* ==== 0x010369F4  (file offset 0x369F4)  png_handle_unknown ========================================== */
+/* libpng 1.2.0's png_handle_unknown(png_ptr, info_ptr, length) (pngrutil.c, without unknown or user
+   chunk support): after IDAT (mode +0x9c & 4) any chunk but IDAT (swv_memcmp with "IDAT") sets
+   PNG_AFTER_IDAT (8); checks the name (png_check_chunk_name on chunk_name +0x150), png_chunk_error
+   "unknown critical chunk" for a critical one (bit 0x20 of the first byte clear), and skips the length
+   bytes with png_crc_finish, the binary's tail jump (Ghidra had pasted png_crc_finish's body). info_ptr
+   is not read. Called by png_read_end and png_read_info. Evidence: 0x010369f4 - 0x01036a64 (`add r5,
+   r4, #0x150`, `tst r0, #4`, `mov r2, #4` / `bl swv_memcmp`, `orrne r0, r0, #8`, `bl
+   png_check_chunk_name`, `tst r0, #0x20` / `bleq png_chunk_error`, `mov r1, r6` / `b png_crc_finish`). */
+void png_handle_unknown(uint8 *png_ptr,uint8 *info_ptr,uint32 length)
 
 {
-  int iVar1;
-  uint uVar2;
-  
-  if (((*(uint *)(param_1 + 0x9c) & 4) != 0) &&
-     (iVar1 = swv_memcmp(param_1 + 0x150,STRING_IDAT_OFFSET + 0x1036a20,4), iVar1 != 0)) {
-    *(uint *)(param_1 + 0x9c) = *(uint *)(param_1 + 0x9c) | 8;
+  if ((*(uint32 *)(png_ptr + 0x9c) & 4) != 0) {   /* mode & PNG_HAVE_IDAT */
+    /* not an IDAT */
+    if (swv_memcmp(png_ptr + 0x150,(const uint8 *)(STRING_IDAT_OFFSET + 0x1036a20),4) != 0)
+      *(uint32 *)(png_ptr + 0x9c) |= 8;   /* PNG_AFTER_IDAT */
   }
-  FUN_01035404(param_1,param_1 + 0x150);
-  if ((*(byte *)(param_1 + 0x150) & 0x20) == 0) {
-    png_chunk_error((uint8 *)param_1,(const char *)(STRING_UNKNOWN_CRITICAL_CHUNK_OFFSET + 0x1036a54));
-  }
-  uVar2 = *(uint *)(param_1 + 0xe4);
-  for (; uVar2 < param_3; param_3 = param_3 - uVar2) {
-    png_crc_read((uint8 *)param_1,*(uint8 **)(param_1 + 0xe0),*(undefined4 *)(param_1 + 0xe4));
-  }
-  if (param_3 != 0) {
-    /* Ghidra had dropped the length */
-    png_crc_read((uint8 *)param_1,*(uint8 **)(param_1 + 0xe0),param_3);
-  }
-  iVar1 = FUN_01035704(param_1);
-  if (iVar1 == 0) {
-    return 0;
-  }
-  if ((*(byte *)(param_1 + 0x150) & 0x20) == 0) {
-    if ((*(uint *)(param_1 + 0xa0) & 0x400) == 0) goto LAB_01035800;
-  }
-  else if ((*(uint *)(param_1 + 0xa0) & 0x200) != 0) {
-LAB_01035800:
-    png_chunk_error((uint8 *)param_1,(const char *)(STRING_CRC_ERROR_OFFSET + 0x10357dc));
-    return 1;
-  }
-  /* Ghidra had dropped the message (r1 still "CRC error") */
-  png_chunk_warning((uint8 *)param_1,(const char *)(STRING_CRC_ERROR_OFFSET + 0x10357dc));
-  return 1;
+
+  png_check_chunk_name(png_ptr,png_ptr + 0x150);
+
+  if ((png_ptr[0x150] & 0x20) == 0)   /* critical */
+    png_chunk_error(png_ptr,(const char *)(STRING_UNKNOWN_CRITICAL_CHUNK_OFFSET + 0x1036a54));
+
+  /* skip = length; a tail jump (b) to png_crc_finish */
+  png_crc_finish(png_ptr,length);
 }
 
 /* ==== 0x01036A70  (file offset 0x36A70)  png_info_destroy ============================================ */
@@ -50494,7 +50444,7 @@ void FUN_01036c24(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
   undefined4 uStack_28;
   
   uStack_28 = param_4;
-  FUN_01035774(param_1,0);
+  png_crc_finish((uint8 *)param_1,0);
   iVar5 = STRING_IDAT_OFFSET_2 + 0x1036c44;
   iVar8 = STRING_TOO_MANY_IDAT_S_FOUND_OFFSET + 0x1036c4c;
   iVar6 = STRING_PLTE_OFFSET + 0x1036c54;
@@ -50507,12 +50457,12 @@ void FUN_01036c24(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
     png_crc_read((uint8 *)param_1,(uint8 *)iVar4,4);
     iVar2 = swv_memcmp(iVar4,STRING_IHDR_OFFSET + 0x1036ca0,4);
     if (iVar2 == 0) {
-      FUN_010364d4(param_1,param_2,iVar1);
+      png_handle_IHDR((uint8 *)param_1,(uint8 *)param_2,iVar1);
     }
     else {
       iVar2 = swv_memcmp(iVar4,STRING_IEND_OFFSET + 0x1036cd0,4);
       if (iVar2 == 0) {
-        FUN_01036474(param_1,param_2,iVar1);
+        png_handle_IEND((uint8 *)param_1,(uint8 *)param_2,iVar1);
       }
       else {
         iVar2 = swv_memcmp(iVar4,iVar5,4);
@@ -50524,20 +50474,21 @@ void FUN_01036c24(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
           if (iVar1 != 0 || (uVar3 & 8) != 0) {
             png_error((uint8 *)param_1,(const char *)iVar8);
           }
-          FUN_01035774(param_1,iVar1);
+          png_crc_finish((uint8 *)param_1,iVar1);
         }
         else {
           iVar2 = swv_memcmp(iVar4,iVar6,4);
           if (iVar2 == 0) {
-            FUN_01036610(param_1,param_2,iVar1);
+            png_handle_PLTE((uint8 *)param_1,(uint8 *)param_2,iVar1);
           }
           else {
             iVar2 = swv_memcmp(iVar4,iVar7,4);
             if (iVar2 == 0) {
-              FUN_01036838();
+              /* Ghidra had dropped all three arguments (r0 - r2 still png_ptr, info_ptr, length) */
+              png_handle_tRNS((uint8 *)param_1,(uint8 *)param_2,iVar1);
             }
             else {
-              FUN_010369f4(param_1,param_2,iVar1);
+              png_handle_unknown((uint8 *)param_1,(uint8 *)param_2,iVar1);
             }
           }
         }
@@ -50714,7 +50665,7 @@ void FUN_01036f6c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
   while( true ) {
     if (*(int *)(param_1 + 0xac) == 0) {
       while (*(int *)(param_1 + 0x140) == 0) {
-        FUN_01035774(param_1,0);
+        png_crc_finish((uint8 *)param_1,0);
         png_read_data((uint8 *)param_1,(uint8 *)&uStack_2c,4);
         uVar5 = png_get_uint_32((const uint8 *)&uStack_2c);
         *(undefined4 *)(param_1 + 0x140) = uVar5;
@@ -50848,24 +50799,25 @@ void FUN_010372a8(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
           png_crc_read((uint8 *)param_1,(uint8 *)iVar4,4);
           iVar2 = swv_memcmp(iVar4,STRING_IHDR_OFFSET_2 + 0x10373ac,4);
           if (iVar2 != 0) break;
-          FUN_010364d4(param_1,param_2,uVar1);
+          png_handle_IHDR((uint8 *)param_1,(uint8 *)param_2,uVar1);
         }
         iVar2 = swv_memcmp(iVar4,iVar5,4);
         if (iVar2 != 0) break;
-        FUN_01036474(param_1,param_2,uVar1);
+        png_handle_IEND((uint8 *)param_1,(uint8 *)param_2,uVar1);
       }
       iVar2 = swv_memcmp(iVar4,iVar6,4);
       if (iVar2 != 0) break;
-      FUN_01036610(param_1,param_2,uVar1);
+      png_handle_PLTE((uint8 *)param_1,(uint8 *)param_2,uVar1);
     }
     iVar2 = swv_memcmp(iVar4,iVar7,4);
     if (iVar2 == 0) break;
     iVar2 = swv_memcmp(iVar4,iVar8,4);
     if (iVar2 == 0) {
-      FUN_01036838();
+      /* Ghidra had dropped all three arguments (r0 - r2 still png_ptr, info_ptr, length) */
+      png_handle_tRNS((uint8 *)param_1,(uint8 *)param_2,uVar1);
     }
     else {
-      FUN_010369f4(param_1,param_2,uVar1);
+      png_handle_unknown((uint8 *)param_1,(uint8 *)param_2,uVar1);
     }
   }
   if ((*(uint *)(param_1 + 0x9c) & 1) == 0) {
@@ -50920,7 +50872,7 @@ switchD_01037524_default:
     while( true ) {
       if (*(int *)(param_1 + 0xac) == 0) {
         while (*(int *)(param_1 + 0x140) == 0) {
-          FUN_01035774(param_1,0);
+          png_crc_finish((uint8 *)param_1,0);
           png_read_data((uint8 *)param_1,(uint8 *)&local_28,4);
           uVar2 = png_get_uint_32((const uint8 *)&local_28);
           *(undefined4 *)(param_1 + 0x140) = uVar2;
