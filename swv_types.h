@@ -627,11 +627,14 @@ typedef struct SwvKeyframeSequence {
  * +0x34 the wrapping S / T, +0x38 the level filter, +0x3c the image filter (JSR-184's values). */
 
 /* ---- Background (class 4), the native object (no struct yet) ---------------------------------
- * The fields the Background clear (FUN_01005104, GUESS) reads (GUESS: the names, from JSR-184):
+ * The fields the Background clear (FUN_01005104, GUESS) reads (GUESS: the names, from JSR-184; the
+ * BREW slots 18 - 33, kh_types.h SwerveBackgroundVtbl, swvBackground_GetColor .. swvBackground_SetCrop,
+ * read and write them as JSR-184 1.1, Background says):
  *   +0x1c             the colour, ARGB (alpha >> 24 into the alpha buffer, the rest as RGB565)
- *   +0x20             the image (an Image2D, or NULL)
+ *   +0x20             the image (an Image2D, RGB or RGBA, or NULL; swvBackground_SetImageValue)
  *   +0x24 / +0x28     the x and y image modes: BORDER 0x20, REPEAT 0x21
- *   +0x2c .. +0x38    the crop rectangle: x, y, width, height (floats)
+ *   +0x2c .. +0x38    the crop rectangle: x, y, width, height (floats: setCrop converts the ints, the
+ *                     getters round and clamp them back, FUN_01038644)
  *   +0x3c / +0x40     the colour clear and the depth clear enables, as the clear uses them (+0x3c
  *                     gates the colour, +0x40 the depth). GUESS, a latent engine bug:
  *                     swvM3G_ReadBackground stores the M3G record's depthClearEnabled at +0x3c and

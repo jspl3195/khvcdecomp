@@ -916,7 +916,7 @@ void FUN_01023fc4(int param_1,int param_2);
 void FUN_01023ff4(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void swvRenderer_BindGraphics3D(uint8 *renderer,uint8 *graphics);   /* 0x01024058 GUESS: name, see swv21brew.c */
 void FUN_010240fc(int param_1,int param_2);
-void FUN_0102412c(int param_1,int *param_2);
+void swvBackground_SetImageValue(uint8 *background,uint8 *image);   /* 0x0102412C GUESS: name, see swv21brew.c */
 void FUN_010241f4(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void swvRaster_SetAlphaTarget(uint8 *raster,uint8 *alpha,int32 stride);   /* 0x01024274 GUESS: name, see swv21brew.c */
 void swvRaster_SetTarget(uint8 *raster,uint16 *pixels,int32 width,int32 height,int32 stride,uint16 *depthBuffer,int32 depthBufferFlag);   /* 0x01024280 GUESS: name, see swv21brew.c */
@@ -1138,22 +1138,22 @@ void swvAppearance_SetMaterial(ISwerveObject *po,ISwerveObject *pMaterial);   /*
 void swvAppearance_SetPolygonMode(ISwerveObject *po,ISwerveObject *pPolygonMode);   /* 0x0102D818 JSR-184 1.1, see swv21brew.c */
 int32 swvAppearance_SetTexture(ISwerveObject *po,uint32 index,ISwerveObject *pTexture);   /* 0x0102D838 JSR-184 1.1, see swv21brew.c */
 int32 swvTransform_IsInvertible(const uint8 *transform);   /* 0x0102DA44 GUESS: name, see swv21brew.c */
-void FUN_0102dadc(int param_1,undefined4 *param_2);
-void FUN_0102daf4(int param_1,undefined4 *param_2);
-void FUN_0102db20(int param_1,undefined4 *param_2);
-void FUN_0102db4c(int param_1,undefined4 *param_2);
-void FUN_0102db78(int param_1,undefined4 *param_2);
-int FUN_0102dba4(int param_1,ISwerveObject **param_2);
-void FUN_0102dc10(int param_1,undefined4 *param_2);
-void FUN_0102dc28(int param_1,undefined4 *param_2);
-void FUN_0102dd50(int param_1,undefined1 *param_2);
-void FUN_0102dd68(int param_1,undefined1 *param_2);
-void FUN_0102dd80(int param_1,undefined4 param_2);
-void FUN_0102dd94(int param_1,int param_2);
-undefined4 FUN_0102ddb0(int param_1,undefined4 param_2,undefined4 param_3,int param_4,int param_5);
-void FUN_0102de64(int param_1,int param_2);
-undefined4 FUN_0102de80(int param_1,int param_2);
-undefined4 FUN_0102deec(int param_1,int param_2,int param_3);
+void swvBackground_GetColor(ISwerveObject *po,uint32 *pColor);   /* 0x0102DADC JSR-184 1.1, see swv21brew.c */
+void swvBackground_GetCropHeight(ISwerveObject *po,int32 *pCropHeight);   /* 0x0102DAF4 JSR-184 1.1, see swv21brew.c */
+void swvBackground_GetCropWidth(ISwerveObject *po,int32 *pCropWidth);   /* 0x0102DB20 JSR-184 1.1, see swv21brew.c */
+void swvBackground_GetCropX(ISwerveObject *po,int32 *pCropX);   /* 0x0102DB4C JSR-184 1.1, see swv21brew.c */
+void swvBackground_GetCropY(ISwerveObject *po,int32 *pCropY);   /* 0x0102DB78 JSR-184 1.1, see swv21brew.c */
+int32 swvBackground_GetImage(ISwerveObject *po,ISwerveObject **ppImage);   /* 0x0102DBA4 JSR-184 1.1, see swv21brew.c */
+void swvBackground_GetImageModeX(ISwerveObject *po,int32 *pMode);   /* 0x0102DC10 JSR-184 1.1, see swv21brew.c */
+void swvBackground_GetImageModeY(ISwerveObject *po,int32 *pMode);   /* 0x0102DC28 JSR-184 1.1, see swv21brew.c */
+void swvBackground_IsColorClearEnabled(ISwerveObject *po,uint8 *pEnabled);   /* 0x0102DD50 JSR-184 1.1, see swv21brew.c */
+void swvBackground_IsDepthClearEnabled(ISwerveObject *po,uint8 *pEnabled);   /* 0x0102DD68 JSR-184 1.1, see swv21brew.c */
+void swvBackground_SetColor(ISwerveObject *po,uint32 argb);   /* 0x0102DD80 JSR-184 1.1, see swv21brew.c */
+void swvBackground_SetColorClearEnable(ISwerveObject *po,int32 enable);   /* 0x0102DD94 JSR-184 1.1, see swv21brew.c */
+int32 swvBackground_SetCrop(ISwerveObject *po,int32 cropX,int32 cropY,int32 width,int32 height);   /* 0x0102DDB0 JSR-184 1.1, see swv21brew.c */
+void swvBackground_SetDepthClearEnable(ISwerveObject *po,int32 enable);   /* 0x0102DE64 JSR-184 1.1, see swv21brew.c */
+int32 swvBackground_SetImage(ISwerveObject *po,ISwerveObject *pImage);   /* 0x0102DE80 JSR-184 1.1, see swv21brew.c */
+int32 swvBackground_SetImageMode(ISwerveObject *po,int32 modeX,int32 modeY);   /* 0x0102DEEC JSR-184 1.1, see swv21brew.c */
 int FUN_0102df78(int param_1,int param_2);
 undefined4 swvCamera_GetProjectionParams(int param_1,undefined4 param_2,undefined4 param_3,undefined4 *param_4);   /* 0x0102E06C JSR-184 1.1, see swv21brew.c */
 undefined4 swvCamera_GetProjectionTransform(int param_1,int param_2,undefined4 *param_3);   /* 0x0102E0DC JSR-184 1.1, see swv21brew.c */
@@ -1949,22 +1949,22 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_swvExt_AddRef_OFFSET_2 0xFFFD681C   /* was DAT_0102da38 (word at 0x0102DA38); PC-relative offset: + 0x102d9d0 (the pc) = 0x010041EC */
 #define ADDRESS_OF_swvExt_Release_OFFSET_2 0xFFFD6824   /* was DAT_0102da3c (word at 0x0102DA3C); PC-relative offset: + 0x102d9dc (the pc) = 0x01004200 */
 #define ADDRESS_OF_swvArchiveEntry_Read_OFFSET 0xFFFD6868   /* was DAT_0102da40 (word at 0x0102DA40); PC-relative offset: + 0x102d9e8 (the pc) = 0x01004250 */
-#define ADDRESS_OF_FUNCTION_0102dadc_OFFSET 0xFFFFFE84   /* was DAT_0102dd10 (word at 0x0102DD10); PC-relative offset: + 0x102dc58 (the pc) = 0x0102DADC */
-#define ADDRESS_OF_FUNCTION_0102dd80_OFFSET 0x0000011C   /* was DAT_0102dd14 (word at 0x0102DD14); PC-relative offset: + 0x102dc64 (the pc) = 0x0102DD80 */
-#define ADDRESS_OF_FUNCTION_0102dba4_OFFSET 0xFFFFFF34   /* was DAT_0102dd18 (word at 0x0102DD18); PC-relative offset: + 0x102dc70 (the pc) = 0x0102DBA4 */
-#define ADDRESS_OF_FUNCTION_0102de80_OFFSET 0x00000204   /* was DAT_0102dd1c (word at 0x0102DD1C); PC-relative offset: + 0x102dc7c (the pc) = 0x0102DE80 */
-#define ADDRESS_OF_FUNCTION_0102dc10_OFFSET 0xFFFFFF88   /* was DAT_0102dd20 (word at 0x0102DD20); PC-relative offset: + 0x102dc88 (the pc) = 0x0102DC10 */
-#define ADDRESS_OF_FUNCTION_0102dc28_OFFSET 0xFFFFFF94   /* was DAT_0102dd24 (word at 0x0102DD24); PC-relative offset: + 0x102dc94 (the pc) = 0x0102DC28 */
-#define ADDRESS_OF_FUNCTION_0102db4c_OFFSET 0xFFFFFEAC   /* was DAT_0102dd28 (word at 0x0102DD28); PC-relative offset: + 0x102dca0 (the pc) = 0x0102DB4C */
-#define ADDRESS_OF_FUNCTION_0102db78_OFFSET 0xFFFFFECC   /* was DAT_0102dd2c (word at 0x0102DD2C); PC-relative offset: + 0x102dcac (the pc) = 0x0102DB78 */
-#define ADDRESS_OF_FUNCTION_0102db20_OFFSET 0xFFFFFE68   /* was DAT_0102dd30 (word at 0x0102DD30); PC-relative offset: + 0x102dcb8 (the pc) = 0x0102DB20 */
-#define ADDRESS_OF_FUNCTION_0102daf4_OFFSET 0xFFFFFE30   /* was DAT_0102dd34 (word at 0x0102DD34); PC-relative offset: + 0x102dcc4 (the pc) = 0x0102DAF4 */
-#define ADDRESS_OF_FUNCTION_0102dd50_OFFSET 0x00000080   /* was DAT_0102dd38 (word at 0x0102DD38); PC-relative offset: + 0x102dcd0 (the pc) = 0x0102DD50 */
-#define ADDRESS_OF_FUNCTION_0102dd94_OFFSET 0x000000B8   /* was DAT_0102dd3c (word at 0x0102DD3C); PC-relative offset: + 0x102dcdc (the pc) = 0x0102DD94 */
-#define ADDRESS_OF_FUNCTION_0102dd68_OFFSET 0x00000080   /* was DAT_0102dd40 (word at 0x0102DD40); PC-relative offset: + 0x102dce8 (the pc) = 0x0102DD68 */
-#define ADDRESS_OF_FUNCTION_0102de64_OFFSET 0x00000170   /* was DAT_0102dd44 (word at 0x0102DD44); PC-relative offset: + 0x102dcf4 (the pc) = 0x0102DE64 */
-#define ADDRESS_OF_FUNCTION_0102deec_OFFSET 0x000001EC   /* was DAT_0102dd48 (word at 0x0102DD48); PC-relative offset: + 0x102dd00 (the pc) = 0x0102DEEC */
-#define ADDRESS_OF_FUNCTION_0102ddb0_OFFSET 0x000000A4   /* was DAT_0102dd4c (word at 0x0102DD4C); PC-relative offset: + 0x102dd0c (the pc) = 0x0102DDB0 */
+#define ADDRESS_OF_swvBackground_GetColor_OFFSET 0xFFFFFE84   /* was DAT_0102dd10 (word at 0x0102DD10); PC-relative offset: + 0x102dc58 (the pc) = 0x0102DADC */
+#define ADDRESS_OF_swvBackground_SetColor_OFFSET 0x0000011C   /* was DAT_0102dd14 (word at 0x0102DD14); PC-relative offset: + 0x102dc64 (the pc) = 0x0102DD80 */
+#define ADDRESS_OF_swvBackground_GetImage_OFFSET 0xFFFFFF34   /* was DAT_0102dd18 (word at 0x0102DD18); PC-relative offset: + 0x102dc70 (the pc) = 0x0102DBA4 */
+#define ADDRESS_OF_swvBackground_SetImage_OFFSET 0x00000204   /* was DAT_0102dd1c (word at 0x0102DD1C); PC-relative offset: + 0x102dc7c (the pc) = 0x0102DE80 */
+#define ADDRESS_OF_swvBackground_GetImageModeX_OFFSET 0xFFFFFF88   /* was DAT_0102dd20 (word at 0x0102DD20); PC-relative offset: + 0x102dc88 (the pc) = 0x0102DC10 */
+#define ADDRESS_OF_swvBackground_GetImageModeY_OFFSET 0xFFFFFF94   /* was DAT_0102dd24 (word at 0x0102DD24); PC-relative offset: + 0x102dc94 (the pc) = 0x0102DC28 */
+#define ADDRESS_OF_swvBackground_GetCropX_OFFSET 0xFFFFFEAC   /* was DAT_0102dd28 (word at 0x0102DD28); PC-relative offset: + 0x102dca0 (the pc) = 0x0102DB4C */
+#define ADDRESS_OF_swvBackground_GetCropY_OFFSET 0xFFFFFECC   /* was DAT_0102dd2c (word at 0x0102DD2C); PC-relative offset: + 0x102dcac (the pc) = 0x0102DB78 */
+#define ADDRESS_OF_swvBackground_GetCropWidth_OFFSET 0xFFFFFE68   /* was DAT_0102dd30 (word at 0x0102DD30); PC-relative offset: + 0x102dcb8 (the pc) = 0x0102DB20 */
+#define ADDRESS_OF_swvBackground_GetCropHeight_OFFSET 0xFFFFFE30   /* was DAT_0102dd34 (word at 0x0102DD34); PC-relative offset: + 0x102dcc4 (the pc) = 0x0102DAF4 */
+#define ADDRESS_OF_swvBackground_IsColorClearEnabled_OFFSET 0x00000080   /* was DAT_0102dd38 (word at 0x0102DD38); PC-relative offset: + 0x102dcd0 (the pc) = 0x0102DD50 */
+#define ADDRESS_OF_swvBackground_SetColorClearEnable_OFFSET 0x000000B8   /* was DAT_0102dd3c (word at 0x0102DD3C); PC-relative offset: + 0x102dcdc (the pc) = 0x0102DD94 */
+#define ADDRESS_OF_swvBackground_IsDepthClearEnabled_OFFSET 0x00000080   /* was DAT_0102dd40 (word at 0x0102DD40); PC-relative offset: + 0x102dce8 (the pc) = 0x0102DD68 */
+#define ADDRESS_OF_swvBackground_SetDepthClearEnable_OFFSET 0x00000170   /* was DAT_0102dd44 (word at 0x0102DD44); PC-relative offset: + 0x102dcf4 (the pc) = 0x0102DE64 */
+#define ADDRESS_OF_swvBackground_SetImageMode_OFFSET 0x000001EC   /* was DAT_0102dd48 (word at 0x0102DD48); PC-relative offset: + 0x102dd00 (the pc) = 0x0102DEEC */
+#define ADDRESS_OF_swvBackground_SetCrop_OFFSET 0x000000A4   /* was DAT_0102dd4c (word at 0x0102DD4C); PC-relative offset: + 0x102dd0c (the pc) = 0x0102DDB0 */
 #define ADDRESS_OF_swvCamera_GetProjectionParams_OFFSET 0xFFFFFF04   /* was DAT_0102e19c (word at 0x0102E19C); PC-relative offset: + 0x102e168 (the pc) = 0x0102E06C */
 #define ADDRESS_OF_swvCamera_GetProjectionTransform_OFFSET 0xFFFFFF68   /* was DAT_0102e1a0 (word at 0x0102E1A0); PC-relative offset: + 0x102e174 (the pc) = 0x0102E0DC */
 #define ADDRESS_OF_swvCamera_SetGeneric_OFFSET 0x00000030   /* was DAT_0102e1a4 (word at 0x0102E1A4); PC-relative offset: + 0x102e180 (the pc) = 0x0102E1B0 */

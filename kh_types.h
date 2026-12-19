@@ -916,25 +916,26 @@ typedef struct SwerveCameraVtbl {
                                                                          /* +0xbc slot 47, 0x0102e318 */
 } SwerveCameraVtbl;
 
-/* Background */
+/* Background: JSR-184 1.1's sixteen methods */
 typedef struct SwerveBackgroundVtbl {
     SwerveObject3DVtbl base;                                             /* +0x00 - +0x44 */
-    int32 (*GetColor)(ISwerveObject *po,void *pColor);                   /* +0x48 slot 18, 0x0102dadc */
-    int32 (*SetColor)(ISwerveObject *po,uint32 argb);                    /* +0x4c slot 19, 0x0102dd80 */
-    int32 (*slot20)();                                                   /* +0x50 slot 20, 0x0102dba4 */
-    int32 (*slot21)();                                                   /* +0x54 slot 21, 0x0102de80 */
-    int32 (*slot22)();                                                   /* +0x58 slot 22, 0x0102dc10 */
-    int32 (*slot23)();                                                   /* +0x5c slot 23, 0x0102dc28 */
-    int32 (*slot24)();                                                   /* +0x60 slot 24, 0x0102db4c */
-    int32 (*slot25)();                                                   /* +0x64 slot 25, 0x0102db78 */
-    int32 (*slot26)();                                                   /* +0x68 slot 26, 0x0102db20 */
-    int32 (*slot27)();                                                   /* +0x6c slot 27, 0x0102daf4 */
-    int32 (*slot28)();                                                   /* +0x70 slot 28, 0x0102dd50 */
-    int32 (*slot29)();                                                   /* +0x74 slot 29, 0x0102dd94 */
-    int32 (*slot30)();                                                   /* +0x78 slot 30, 0x0102dd68 */
-    int32 (*slot31)();                                                   /* +0x7c slot 31, 0x0102de64 */
-    int32 (*slot32)();                                                   /* +0x80 slot 32, 0x0102deec */
-    int32 (*slot33)();                                                   /* +0x84 slot 33, 0x0102ddb0 */
+    void (*GetColor)(ISwerveObject *po,uint32 *pColor);                  /* +0x48 slot 18, 0x0102dadc */
+    void (*SetColor)(ISwerveObject *po,uint32 argb);                     /* +0x4c slot 19, 0x0102dd80 */
+    int32 (*GetImage)(ISwerveObject *po,ISwerveObject **ppImage);        /* +0x50 slot 20, 0x0102dba4 */
+    int32 (*SetImage)(ISwerveObject *po,ISwerveObject *pImage);          /* +0x54 slot 21, 0x0102de80 */
+    void (*GetImageModeX)(ISwerveObject *po,int32 *pMode);               /* +0x58 slot 22, 0x0102dc10 */
+    void (*GetImageModeY)(ISwerveObject *po,int32 *pMode);               /* +0x5c slot 23, 0x0102dc28 */
+    void (*GetCropX)(ISwerveObject *po,int32 *pCropX);                   /* +0x60 slot 24, 0x0102db4c */
+    void (*GetCropY)(ISwerveObject *po,int32 *pCropY);                   /* +0x64 slot 25, 0x0102db78 */
+    void (*GetCropWidth)(ISwerveObject *po,int32 *pCropWidth);           /* +0x68 slot 26, 0x0102db20 */
+    void (*GetCropHeight)(ISwerveObject *po,int32 *pCropHeight);         /* +0x6c slot 27, 0x0102daf4 */
+    void (*IsColorClearEnabled)(ISwerveObject *po,uint8 *pEnabled);      /* +0x70 slot 28, 0x0102dd50 */
+    void (*SetColorClearEnable)(ISwerveObject *po,int32 enable);         /* +0x74 slot 29, 0x0102dd94 */
+    void (*IsDepthClearEnabled)(ISwerveObject *po,uint8 *pEnabled);      /* +0x78 slot 30, 0x0102dd68 */
+    void (*SetDepthClearEnable)(ISwerveObject *po,int32 enable);         /* +0x7c slot 31, 0x0102de64 */
+    int32 (*SetImageMode)(ISwerveObject *po,int32 modeX,int32 modeY);    /* +0x80 slot 32, 0x0102deec */
+    int32 (*SetCrop)(ISwerveObject *po,int32 cropX,int32 cropY,int32 width,int32 height);
+                                                                         /* +0x84 slot 33, 0x0102ddb0 */
 } SwerveBackgroundVtbl;
 
 /* Appearance: JSR-184 1.1's twelve methods, each getter then its setter */

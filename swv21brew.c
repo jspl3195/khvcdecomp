@@ -32507,43 +32507,39 @@ void FUN_010240fc(int param_1,int param_2)
   return;
 }
 
-/* ==== 0x0102412C  (file offset 0x2412C)  FUN_0102412c ================================================ */
-void FUN_0102412c(int param_1,int *param_2)
+/* ==== 0x0102412C  (file offset 0x2412C)  swvBackground_SetImageValue ================================= */
+/* GUESS: name. Called only by swvBackground_SetImage. JSR-184 1.1, Background.setImage: error -1301
+   (IllegalArgumentException, as the spec says) when image is not NULL and its format (+0x40) is not RGB
+   99 or RGBA 100. Then the native Background background's image (+0x20) becomes image, kept by
+   reference on the +4 parts, inline (the new one's reference count, +4 of the part, taken; the old
+   one's dropped, and at 0 its engine destructor, slot 0, called with 1). With an image, the crop
+   rectangle is reset to the whole image, as the spec says: x and y 0.0, the width and the height (the
+   image's engine slots +0x24 and +0x28) converted to floats (swv_fflt). Evidence: 0x0102412c -
+   0x010241ec (`ldrne r0, [r5, #0x40]` / `cmpne r0, #0x63` / `cmpne r0, #0x64` / `blne 0x0102f7e0`,
+   `ldrne r1, [r5, #4]` / `addne r1, r1, #1`, `subs r1, r1, #1` / `blxeq r2` with r1 1, `str r0, [r4,
+   #0x20]`, `str r1, [r4, #0x2c]` / `[r4, #0x30]`, `blx r1` / `bl 0x0103f500` twice). */
+void swvBackground_SetImageValue(uint8 *background,uint8 *image)
 
 {
-  int iVar1;
-  int *piVar2;
-  undefined4 uVar3;
-  
-  iVar1 = param_1;
-  if (param_2 != (int *)0x0) {
-    iVar1 = param_2[0x10];
-  }
-  if ((param_2 != (int *)0x0 && iVar1 != 99) && iVar1 != 100) {
+  uint8 *old = *(uint8 **)(background + 0x20);
+  uint8 *part = image;
+
+  if (image != NULL && *(const int32 *)(image + 0x40) != 99 && *(const int32 *)(image + 0x40) != 100)
     swv_Throw(INTEGER_MINUS_1301);
-  }
-  piVar2 = *(int **)(param_1 + 0x20);
-  if (piVar2 != (int *)0x0) {
-    piVar2 = piVar2 + 1;
-  }
-  if (param_2 != (int *)0x0) {
-    param_2 = param_2 + 1;
-  }
-  if (param_2 != (int *)0x0) {
-    param_2[1] = param_2[1] + 1;
-  }
-  if ((piVar2 != (int *)0x0) && (iVar1 = piVar2[1], piVar2[1] = iVar1 + -1, iVar1 + -1 == 0)) {
+  if (old != NULL)
+    old += 4;
+  if (part != NULL)
+    part += 4;
+  if (part != NULL)
+    (*(int32 *)(part + 4))++;
+  if (old != NULL && --*(int32 *)(old + 4) == 0)
     /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by the
        object's class); slot 0 is the destructor */
-    (*(code *)(*(int *)*piVar2 + *piVar2))(piVar2,1);
-  }
-  if (param_2 != (int *)0x0) {
-    param_2 = param_2 + -1;
-  }
-  *(int **)(param_1 + 0x20) = param_2;
-  if (param_2 != (int *)0x0) {
-    *(undefined4 *)(param_1 + 0x2c) = 0;
-    *(undefined4 *)(param_1 + 0x30) = 0;
+    (*(code *)(*(int32 *)*(int32 *)old + *(int32 *)old))(old,1);
+  *(uint8 **)(background + 0x20) = image;
+  if (image != NULL) {
+    *(uint32 *)(background + 0x2c) = 0;
+    *(uint32 *)(background + 0x30) = 0;
     /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
        classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
        Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
@@ -32551,18 +32547,16 @@ void FUN_0102412c(int param_1,int *param_2)
        VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
        AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
        swvM3GReader_HasExternalReferences */
-    uVar3 = swv_fflt((*(code *)(*(int *)(*param_2 + 0x24) + *param_2))());   /* Ghidra had dropped it */
-    *(undefined4 *)(param_1 + 0x34) = uVar3;
+    *(uint32 *)(background + 0x34) =
+        swv_fflt((*(code *)(*(int32 *)(*(int32 *)image + 0x24) + *(int32 *)image))(image));
+    image = *(uint8 **)(background + 0x20);
     /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
        classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
        Class24's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
        swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
-    /* Ghidra had dropped it */
-    uVar3 = swv_fflt((*(code *)(*(int *)(**(int **)(param_1 + 0x20) + 0x28) +
-                                **(int **)(param_1 + 0x20)))());
-    *(undefined4 *)(param_1 + 0x38) = uVar3;
+    *(uint32 *)(background + 0x38) =
+        swv_fflt((*(code *)(*(int32 *)(*(int32 *)image + 0x28) + *(int32 *)image))(image));
   }
-  return;
 }
 
 /* ==== 0x010241F4  (file offset 0x241F4)  FUN_010241f4 ================================================ */
@@ -41004,138 +40998,152 @@ int32 swv_Create_Background(void **ppObj)
   return result;
 }
 
-/* ==== 0x0102DADC  (file offset 0x2DADC)  FUN_0102dadc ================================================ */
-void FUN_0102dadc(int param_1,undefined4 *param_2)
+/* ==== 0x0102DADC  (file offset 0x2DADC)  swvBackground_GetColor ====================================== */
+/* JSR-184 1.1, Background.getColor: ISwerveObject slot 18 (+0x48) of Background (kh_types.h
+   SwerveBackgroundVtbl): *pColor = the native object's (po->pNative, less 4 when not NULL) background
+   colour (+0x1c, 0xAARRGGBB). No error frame: it cannot fail. r0 is left the colour, not a result code,
+   hence void (as every Background getter that writes through a pointer). Evidence: 0x0102dadc -
+   0x0102daf0 (`ldr r0, [r0, #4]` / `subne r0, r0, #4`, `ldr r0, [r0, #0x1c]` / `str r0, [r1]`). */
+void swvBackground_GetColor(ISwerveObject *po,uint32 *pColor)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x1c);
-  return;
+  const uint8 *background = (const uint8 *)po->pNative;
+
+  if (background != NULL)
+    background -= 4;
+  *pColor = *(const uint32 *)(background + 0x1c);
 }
 
-/* ==== 0x0102DAF4  (file offset 0x2DAF4)  FUN_0102daf4 ================================================ */
-void FUN_0102daf4(int param_1,undefined4 *param_2)
+/* ==== 0x0102DAF4  (file offset 0x2DAF4)  swvBackground_GetCropHeight ================================= */
+/* JSR-184 1.1, Background.getCropHeight: ISwerveObject slot 27 (+0x6c) of Background (kh_types.h
+   SwerveBackgroundVtbl): *pCropHeight = the native object's (po->pNative, less 4 when not NULL) crop
+   rectangle height (+0x38, a float: swvBackground_SetCrop converts the int, swvBackground_SetImageValue
+   sets it from the image) rounded to an int and clamped to 0 .. 0x7fffffff by FUN_01038644. No error
+   frame; r0 is left the value, hence void. Evidence: 0x0102daf4 - 0x0102db1c (`ldr r0, [r0, #0x38]`,
+   `mov r1, #0` / `mvn r2, #0x80000000`, `bl 0x01038644` / `str r0, [r4]`). */
+void swvBackground_GetCropHeight(ISwerveObject *po,int32 *pCropHeight)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  uVar2 = FUN_01038644(*(undefined4 *)(iVar1 + 0x38),0,0x7fffffff);
-  *param_2 = uVar2;
-  return;
+  const uint8 *background = (const uint8 *)po->pNative;
+
+  if (background != NULL)
+    background -= 4;
+  *pCropHeight = FUN_01038644(*(const uint32 *)(background + 0x38),0,0x7fffffff);
 }
 
-/* ==== 0x0102DB20  (file offset 0x2DB20)  FUN_0102db20 ================================================ */
-void FUN_0102db20(int param_1,undefined4 *param_2)
+/* ==== 0x0102DB20  (file offset 0x2DB20)  swvBackground_GetCropWidth ================================== */
+/* JSR-184 1.1, Background.getCropWidth: ISwerveObject slot 26 (+0x68) of Background (kh_types.h
+   SwerveBackgroundVtbl): *pCropWidth = the native object's (po->pNative, less 4 when not NULL) crop
+   rectangle width (+0x34, a float: swvBackground_SetCrop converts the int, swvBackground_SetImageValue
+   sets it from the image) rounded to an int and clamped to 0 .. 0x7fffffff by FUN_01038644. No error
+   frame; r0 is left the value, hence void. Evidence: 0x0102db20 - 0x0102db48 (`ldr r0, [r0, #0x34]`,
+   `mov r1, #0` / `mvn r2, #0x80000000`, `bl 0x01038644` / `str r0, [r4]`). */
+void swvBackground_GetCropWidth(ISwerveObject *po,int32 *pCropWidth)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  uVar2 = FUN_01038644(*(undefined4 *)(iVar1 + 0x34),0,0x7fffffff);
-  *param_2 = uVar2;
-  return;
+  const uint8 *background = (const uint8 *)po->pNative;
+
+  if (background != NULL)
+    background -= 4;
+  *pCropWidth = FUN_01038644(*(const uint32 *)(background + 0x34),0,0x7fffffff);
 }
 
-/* ==== 0x0102DB4C  (file offset 0x2DB4C)  FUN_0102db4c ================================================ */
-void FUN_0102db4c(int param_1,undefined4 *param_2)
+/* ==== 0x0102DB4C  (file offset 0x2DB4C)  swvBackground_GetCropX ====================================== */
+/* JSR-184 1.1, Background.getCropX: ISwerveObject slot 24 (+0x60) of Background (kh_types.h
+   SwerveBackgroundVtbl): *pCropX = the native object's (po->pNative, less 4 when not NULL) crop
+   rectangle X offset (+0x2c, a float: swvBackground_SetCrop converts the int,
+   swvBackground_SetImageValue sets it from the image) rounded to an int and clamped to the int32 range
+   by FUN_01038644. No error frame; r0 is left the value, hence void. Evidence: 0x0102db4c - 0x0102db74
+   (`ldr r0, [r0, #0x2c]`, `mov r1, #0x80000000` / `mvn r2, #0x80000000`, `bl 0x01038644` / `str r0,
+   [r4]`). */
+void swvBackground_GetCropX(ISwerveObject *po,int32 *pCropX)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  uVar2 = FUN_01038644(*(undefined4 *)(iVar1 + 0x2c),0x80000000,0x7fffffff);
-  *param_2 = uVar2;
-  return;
+  const uint8 *background = (const uint8 *)po->pNative;
+
+  if (background != NULL)
+    background -= 4;
+  *pCropX = FUN_01038644(*(const uint32 *)(background + 0x2c),-0x7fffffff - 1,0x7fffffff);
 }
 
-/* ==== 0x0102DB78  (file offset 0x2DB78)  FUN_0102db78 ================================================ */
-void FUN_0102db78(int param_1,undefined4 *param_2)
+/* ==== 0x0102DB78  (file offset 0x2DB78)  swvBackground_GetCropY ====================================== */
+/* JSR-184 1.1, Background.getCropY: ISwerveObject slot 25 (+0x64) of Background (kh_types.h
+   SwerveBackgroundVtbl): *pCropY = the native object's (po->pNative, less 4 when not NULL) crop
+   rectangle Y offset (+0x30, a float: swvBackground_SetCrop converts the int,
+   swvBackground_SetImageValue sets it from the image) rounded to an int and clamped to the int32 range
+   by FUN_01038644. No error frame; r0 is left the value, hence void. Evidence: 0x0102db78 - 0x0102dba0
+   (`ldr r0, [r0, #0x30]`, `mov r1, #0x80000000` / `mvn r2, #0x80000000`, `bl 0x01038644` / `str r0,
+   [r4]`). */
+void swvBackground_GetCropY(ISwerveObject *po,int32 *pCropY)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  uVar2 = FUN_01038644(*(undefined4 *)(iVar1 + 0x30),0x80000000,0x7fffffff);
-  *param_2 = uVar2;
-  return;
+  const uint8 *background = (const uint8 *)po->pNative;
+
+  if (background != NULL)
+    background -= 4;
+  *pCropY = FUN_01038644(*(const uint32 *)(background + 0x30),-0x7fffffff - 1,0x7fffffff);
 }
 
-/* ==== 0x0102DBA4  (file offset 0x2DBA4)  FUN_0102dba4 ================================================ */
-int FUN_0102dba4(int param_1,ISwerveObject **param_2)
+/* ==== 0x0102DBA4  (file offset 0x2DBA4)  swvBackground_GetImage ====================================== */
+/* JSR-184 1.1, Background.getImage: ISwerveObject slot 20 (+0x50) of Background (kh_types.h
+   SwerveBackgroundVtbl): in an error frame, the native object's (po->pNative, less 4 when not NULL)
+   image (+0x20, an Image2D or NULL) wrapped for BREW by swv_WrapObject into *ppImage (the pointer
+   passed as its +4 part); returns swv_WrapObject's result, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x0102dba4 - 0x0102dc0c (the frame at sp + 4, `ldr r0, [r0, #0x20]` /
+   `addne r0, r0, #4`, `bl 0x01039fb4`). */
+int32 swvBackground_GetImage(ISwerveObject *po,ISwerveObject **ppImage)
 
 {
-  int iVar1;
-  void *pNative;
-  undefined1 auStack_94 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_94));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_94);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    pNative = *(void **)(iVar1 + 0x20);
-    if (pNative != (void *)0x0) {
-      pNative = (void *)((int)pNative + 4);
-    }
-    iVar1 = swv_WrapObject(pNative,param_2);
+  int32 result;
+  const uint8 *background;
+  uint8 *image;
+  uint8 frame[136];
+
+  result = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (result == 0) {
+    swv_TryArm(frame);
+    background = (const uint8 *)po->pNative;
+    if (background != NULL)
+      background -= 4;
+    image = *(uint8 *const *)(background + 0x20);
+    if (image != NULL)
+      image += 4;
+    result = swv_WrapObject(image,ppImage);
     swv_TryPop();
   }
-  else {
-    iVar1 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return iVar1;
+  else
+    result = (int32)swv_ErrorToResult(result);
+  return result;
 }
 
-/* ==== 0x0102DC10  (file offset 0x2DC10)  FUN_0102dc10 ================================================ */
-void FUN_0102dc10(int param_1,undefined4 *param_2)
+/* ==== 0x0102DC10  (file offset 0x2DC10)  swvBackground_GetImageModeX ================================= */
+/* JSR-184 1.1, Background.getImageModeX: ISwerveObject slot 22 (+0x58) of Background (kh_types.h
+   SwerveBackgroundVtbl): *pMode = the native object's (po->pNative, less 4 when not NULL) X image
+   repeat mode (+0x24: BORDER 0x20, REPEAT 0x21). No error frame; r0 is left the mode, hence void.
+   Evidence: 0x0102dc10 - 0x0102dc24 (`ldr r0, [r0, #0x24]` / `str r0, [r1]`). */
+void swvBackground_GetImageModeX(ISwerveObject *po,int32 *pMode)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x24);
-  return;
+  const uint8 *background = (const uint8 *)po->pNative;
+
+  if (background != NULL)
+    background -= 4;
+  *pMode = *(const int32 *)(background + 0x24);
 }
 
-/* ==== 0x0102DC28  (file offset 0x2DC28)  FUN_0102dc28 ================================================ */
-void FUN_0102dc28(int param_1,undefined4 *param_2)
+/* ==== 0x0102DC28  (file offset 0x2DC28)  swvBackground_GetImageModeY ================================= */
+/* JSR-184 1.1, Background.getImageModeY: ISwerveObject slot 23 (+0x5c) of Background (kh_types.h
+   SwerveBackgroundVtbl): *pMode = the native object's (po->pNative, less 4 when not NULL) Y image
+   repeat mode (+0x28: BORDER 0x20, REPEAT 0x21). No error frame; r0 is left the mode, hence void.
+   Evidence: 0x0102dc28 - 0x0102dc3c (`ldr r0, [r0, #0x28]` / `str r0, [r1]`). */
+void swvBackground_GetImageModeY(ISwerveObject *po,int32 *pMode)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x28);
-  return;
+  const uint8 *background = (const uint8 *)po->pNative;
+
+  if (background != NULL)
+    background -= 4;
+  *pMode = *(const int32 *)(background + 0x28);
 }
 
 /* ==== 0x0102DC40  (file offset 0x2DC40)  swv_InitVtbl_Background ===================================== */
@@ -41145,202 +41153,212 @@ void swv_InitVtbl_Background(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the Background BREW
                        vtable (0x88 bytes = 34 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 4 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
-  swv_InitVtbl_Object3D();
-  pVtbl[0x12] = (void *)(ADDRESS_OF_FUNCTION_0102dadc_OFFSET + 0x102dc58);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_FUNCTION_0102dd80_OFFSET + 0x102dc64);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_FUNCTION_0102dba4_OFFSET + 0x102dc70);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_FUNCTION_0102de80_OFFSET + 0x102dc7c);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_FUNCTION_0102dc10_OFFSET + 0x102dc88);
-  pVtbl[0x17] = (void *)(ADDRESS_OF_FUNCTION_0102dc28_OFFSET + 0x102dc94);
-  pVtbl[0x18] = (void *)(ADDRESS_OF_FUNCTION_0102db4c_OFFSET + 0x102dca0);
-  pVtbl[0x19] = (void *)(ADDRESS_OF_FUNCTION_0102db78_OFFSET + 0x102dcac);
-  pVtbl[0x1a] = (void *)(ADDRESS_OF_FUNCTION_0102db20_OFFSET + 0x102dcb8);
-  pVtbl[0x1b] = (void *)(ADDRESS_OF_FUNCTION_0102daf4_OFFSET + 0x102dcc4);
-  pVtbl[0x1c] = (void *)(ADDRESS_OF_FUNCTION_0102dd50_OFFSET + 0x102dcd0);
-  pVtbl[0x1d] = (void *)(ADDRESS_OF_FUNCTION_0102dd94_OFFSET + 0x102dcdc);
-  pVtbl[0x1e] = (void *)(ADDRESS_OF_FUNCTION_0102dd68_OFFSET + 0x102dce8);
-  pVtbl[0x1f] = (void *)(ADDRESS_OF_FUNCTION_0102de64_OFFSET + 0x102dcf4);
-  pVtbl[0x20] = (void *)(ADDRESS_OF_FUNCTION_0102deec_OFFSET + 0x102dd00);
-  pVtbl[0x21] = (void *)(ADDRESS_OF_FUNCTION_0102ddb0_OFFSET + 0x102dd0c);
+                       swvObj_QueryInterface's table. Slots 18 - 33 (JSR-184 1.1, Background):
+                       colour, image, image modes, crop, the clear enables, setImageMode, setCrop
+                       (swvBackground_GetColor .. swvBackground_SetCrop). */
+  /* Ghidra had dropped the argument (r0 = pVtbl at 0x0102dc48) */
+  swv_InitVtbl_Object3D(pVtbl);
+  pVtbl[0x12] = (void *)(ADDRESS_OF_swvBackground_GetColor_OFFSET + 0x102dc58);
+  pVtbl[0x13] = (void *)(ADDRESS_OF_swvBackground_SetColor_OFFSET + 0x102dc64);
+  pVtbl[0x14] = (void *)(ADDRESS_OF_swvBackground_GetImage_OFFSET + 0x102dc70);
+  pVtbl[0x15] = (void *)(ADDRESS_OF_swvBackground_SetImage_OFFSET + 0x102dc7c);
+  pVtbl[0x16] = (void *)(ADDRESS_OF_swvBackground_GetImageModeX_OFFSET + 0x102dc88);
+  pVtbl[0x17] = (void *)(ADDRESS_OF_swvBackground_GetImageModeY_OFFSET + 0x102dc94);
+  pVtbl[0x18] = (void *)(ADDRESS_OF_swvBackground_GetCropX_OFFSET + 0x102dca0);
+  pVtbl[0x19] = (void *)(ADDRESS_OF_swvBackground_GetCropY_OFFSET + 0x102dcac);
+  pVtbl[0x1a] = (void *)(ADDRESS_OF_swvBackground_GetCropWidth_OFFSET + 0x102dcb8);
+  pVtbl[0x1b] = (void *)(ADDRESS_OF_swvBackground_GetCropHeight_OFFSET + 0x102dcc4);
+  pVtbl[0x1c] = (void *)(ADDRESS_OF_swvBackground_IsColorClearEnabled_OFFSET + 0x102dcd0);
+  pVtbl[0x1d] = (void *)(ADDRESS_OF_swvBackground_SetColorClearEnable_OFFSET + 0x102dcdc);
+  pVtbl[0x1e] = (void *)(ADDRESS_OF_swvBackground_IsDepthClearEnabled_OFFSET + 0x102dce8);
+  pVtbl[0x1f] = (void *)(ADDRESS_OF_swvBackground_SetDepthClearEnable_OFFSET + 0x102dcf4);
+  pVtbl[0x20] = (void *)(ADDRESS_OF_swvBackground_SetImageMode_OFFSET + 0x102dd00);
+  pVtbl[0x21] = (void *)(ADDRESS_OF_swvBackground_SetCrop_OFFSET + 0x102dd0c);
   return;
 }
 
-/* ==== 0x0102DD50  (file offset 0x2DD50)  FUN_0102dd50 ================================================ */
-void FUN_0102dd50(int param_1,undefined1 *param_2)
+/* ==== 0x0102DD50  (file offset 0x2DD50)  swvBackground_IsColorClearEnabled =========================== */
+/* JSR-184 1.1, Background.isColorClearEnabled: ISwerveObject slot 28 (+0x70) of Background (kh_types.h
+   SwerveBackgroundVtbl): *pEnabled = the low byte of the native object's (po->pNative, less 4 when not
+   NULL) colour clear enable (+0x3c, 0 or 1; swv_types.h, Background, on the two being swapped in a
+   loaded one). No error frame; r0 is left the word, hence void. Evidence: 0x0102dd50 - 0x0102dd64 (`ldr
+   r0, [r0, #0x3c]` / `strb r0, [r1]`). */
+void swvBackground_IsColorClearEnabled(ISwerveObject *po,uint8 *pEnabled)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = (char)*(undefined4 *)(iVar1 + 0x3c);
-  return;
+  const uint8 *background = (const uint8 *)po->pNative;
+
+  if (background != NULL)
+    background -= 4;
+  *pEnabled = (uint8)*(const int32 *)(background + 0x3c);
 }
 
-/* ==== 0x0102DD68  (file offset 0x2DD68)  FUN_0102dd68 ================================================ */
-void FUN_0102dd68(int param_1,undefined1 *param_2)
+/* ==== 0x0102DD68  (file offset 0x2DD68)  swvBackground_IsDepthClearEnabled =========================== */
+/* JSR-184 1.1, Background.isDepthClearEnabled: ISwerveObject slot 30 (+0x78) of Background (kh_types.h
+   SwerveBackgroundVtbl): *pEnabled = the low byte of the native object's (po->pNative, less 4 when not
+   NULL) depth clear enable (+0x40, 0 or 1; swv_types.h, Background, on the two being swapped in a
+   loaded one). No error frame; r0 is left the word, hence void. Evidence: 0x0102dd68 - 0x0102dd7c (`ldr
+   r0, [r0, #0x40]` / `strb r0, [r1]`). */
+void swvBackground_IsDepthClearEnabled(ISwerveObject *po,uint8 *pEnabled)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = (char)*(undefined4 *)(iVar1 + 0x40);
-  return;
+  const uint8 *background = (const uint8 *)po->pNative;
+
+  if (background != NULL)
+    background -= 4;
+  *pEnabled = (uint8)*(const int32 *)(background + 0x40);
 }
 
-/* ==== 0x0102DD80  (file offset 0x2DD80)  FUN_0102dd80 ================================================ */
-void FUN_0102dd80(int param_1,undefined4 param_2)
+/* ==== 0x0102DD80  (file offset 0x2DD80)  swvBackground_SetColor ====================================== */
+/* JSR-184 1.1, Background.setColor: ISwerveObject slot 19 (+0x4c) of Background (kh_types.h
+   SwerveBackgroundVtbl): the native object's (po->pNative, less 4 when not NULL) background colour
+   (+0x1c) = argb (0xAARRGGBB; any value, as the spec). No error frame. r0 is left the native object,
+   hence void. The game calls it (kh_mod.c, the setBackground command). Evidence: 0x0102dd80 -
+   0x0102dd90 (`subne r0, r0, #4`, `str r1, [r0, #0x1c]`). */
+void swvBackground_SetColor(ISwerveObject *po,uint32 argb)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(undefined4 *)(iVar1 + 0x1c) = param_2;
-  return;
+  uint8 *background = (uint8 *)po->pNative;
+
+  if (background != NULL)
+    background -= 4;
+  *(uint32 *)(background + 0x1c) = argb;
 }
 
-/* ==== 0x0102DD94  (file offset 0x2DD94)  FUN_0102dd94 ================================================ */
-void FUN_0102dd94(int param_1,int param_2)
+/* ==== 0x0102DD94  (file offset 0x2DD94)  swvBackground_SetColorClearEnable =========================== */
+/* JSR-184 1.1, Background.setColorClearEnable: ISwerveObject slot 29 (+0x74) of Background (kh_types.h
+   SwerveBackgroundVtbl): the native object's (po->pNative, less 4 when not NULL) colour clear enable
+   (+0x3c) = 1 when enable is not 0, else 0. No error frame. r0 is left the native object, hence void.
+   Evidence: 0x0102dd94 - 0x0102ddac (`cmp r1, #0` / `movne r1, #1`, `str r1, [r0, #0x3c]`). */
+void swvBackground_SetColorClearEnable(ISwerveObject *po,int32 enable)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(uint *)(iVar1 + 0x3c) = (uint)(param_2 != 0);
-  return;
+  uint8 *background = (uint8 *)po->pNative;
+
+  if (background != NULL)
+    background -= 4;
+  *(int32 *)(background + 0x3c) = enable != 0;
 }
 
-/* ==== 0x0102DDB0  (file offset 0x2DDB0)  FUN_0102ddb0 ================================================ */
-undefined4 FUN_0102ddb0(int param_1,undefined4 param_2,undefined4 param_3,int param_4,int param_5)
+/* ==== 0x0102DDB0  (file offset 0x2DDB0)  swvBackground_SetCrop ======================================= */
+/* JSR-184 1.1, Background.setCrop: ISwerveObject slot 33 (+0x84) of Background (kh_types.h
+   SwerveBackgroundVtbl): in an error frame, error -1301 (IllegalArgumentException, as the spec says)
+   when width or then height is negative, else the native object's (po->pNative, less 4 when not NULL)
+   crop rectangle +0x2c .. +0x38 = cropX, cropY, width, height, each converted to a float (swv_fflt);
+   returns 0, or on an error its result code (swv_ErrorToResult). height is the fifth argument, on the
+   stack. Evidence: 0x0102ddb0 - 0x0102de5c (the frame at sp, `ldr r6, [sp, #0xa8]`, `cmp r5, #0` /
+   `movlt r0, sl` / `bllt 0x0102f7e0`, the same for r6, four `bl 0x0103f500` / `str r0, [r4, #0x2c]` ..
+   `#0x38`). */
+int32 swvBackground_SetCrop(ISwerveObject *po,int32 cropX,int32 cropY,int32 width,int32 height)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined1 auStack_a8 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a8));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a8);
-    uVar2 = INTEGER_MINUS_1301;
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (param_4 < 0) {
+  int32 result = 0;
+  int32 error;
+  uint8 *background;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    background = (uint8 *)po->pNative;
+    if (background != NULL)
+      background -= 4;
+    if (width < 0)
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    if (param_5 < 0) {
-      swv_Throw(uVar2);
-    }
-    uVar2 = swv_fflt(param_2);
-    *(undefined4 *)(iVar1 + 0x2c) = uVar2;
-    uVar2 = swv_fflt(param_3);
-    *(undefined4 *)(iVar1 + 0x30) = uVar2;
-    uVar2 = swv_fflt(param_4);
-    *(undefined4 *)(iVar1 + 0x34) = uVar2;
-    uVar2 = swv_fflt(param_5);
-    *(undefined4 *)(iVar1 + 0x38) = uVar2;
-    swv_TryPop();
-  }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
-}
-
-/* ==== 0x0102DE64  (file offset 0x2DE64)  FUN_0102de64 ================================================ */
-void FUN_0102de64(int param_1,int param_2)
-
-{
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(uint *)(iVar1 + 0x40) = (uint)(param_2 != 0);
-  return;
-}
-
-/* ==== 0x0102DE80  (file offset 0x2DE80)  FUN_0102de80 ================================================ */
-undefined4 FUN_0102de80(int param_1,int param_2)
-
-{
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_98 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_2 != 0) {
-      iVar2 = *(int *)(param_2 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    FUN_0102412c(iVar1,iVar2);
-    swv_TryPop();
-  }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
-}
-
-/* ==== 0x0102DEEC  (file offset 0x2DEEC)  FUN_0102deec ================================================ */
-undefined4 FUN_0102deec(int param_1,int param_2,int param_3)
-
-{
-  undefined4 uVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_a0 [136];
-  
-  uVar3 = 0;
-  iVar2 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a0));   /* Ghidra had dropped it */
-  if (iVar2 == 0) {
-    swv_TryArm(auStack_a0);
-    uVar1 = INTEGER_MINUS_1301;
-    iVar2 = *(int *)(param_1 + 4);
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    if (1 < param_2 - 0x20U) {
+    if (height < 0)
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    if (1 < param_3 - 0x20U) {
-      swv_Throw(uVar1);
-    }
-    *(int *)(iVar2 + 0x24) = param_2;
-    *(int *)(iVar2 + 0x28) = param_3;
+    *(uint32 *)(background + 0x2c) = swv_fflt(cropX);
+    *(uint32 *)(background + 0x30) = swv_fflt(cropY);
+    *(uint32 *)(background + 0x34) = swv_fflt(width);
+    *(uint32 *)(background + 0x38) = swv_fflt(height);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar2);   /* Ghidra had dropped it */
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
+}
+
+/* ==== 0x0102DE64  (file offset 0x2DE64)  swvBackground_SetDepthClearEnable =========================== */
+/* JSR-184 1.1, Background.setDepthClearEnable: ISwerveObject slot 31 (+0x7c) of Background (kh_types.h
+   SwerveBackgroundVtbl): the native object's (po->pNative, less 4 when not NULL) depth clear enable
+   (+0x40) = 1 when enable is not 0, else 0. No error frame. r0 is left the native object, hence void.
+   Evidence: 0x0102de64 - 0x0102de7c (`cmp r1, #0` / `movne r1, #1`, `str r1, [r0, #0x40]`). */
+void swvBackground_SetDepthClearEnable(ISwerveObject *po,int32 enable)
+
+{
+  uint8 *background = (uint8 *)po->pNative;
+
+  if (background != NULL)
+    background -= 4;
+  *(int32 *)(background + 0x40) = enable != 0;
+}
+
+/* ==== 0x0102DE80  (file offset 0x2DE80)  swvBackground_SetImage ====================================== */
+/* JSR-184 1.1, Background.setImage: ISwerveObject slot 21 (+0x54) of Background (kh_types.h
+   SwerveBackgroundVtbl): in an error frame, the native Background (po->pNative, less 4 when not NULL)
+   and the native image (pImage's, less 4; NULL for none, which the spec allows) to
+   swvBackground_SetImageValue, which checks the format and resets the crop rectangle; returns 0, or on
+   an error its result code (swv_ErrorToResult). Evidence: 0x0102de80 - 0x0102dee8 (the frame at sp,
+   `movs r1, r5` / `ldrne r1, [r5, #4]` / `subne r1, r1, #4`, `bl 0x0102412c`). */
+int32 swvBackground_SetImage(ISwerveObject *po,ISwerveObject *pImage)
+
+{
+  int32 result = 0;
+  int32 error;
+  uint8 *background;
+  uint8 *image;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    background = (uint8 *)po->pNative;
+    if (background != NULL)
+      background -= 4;
+    image = pImage != NULL ? (uint8 *)pImage->pNative : NULL;
+    if (image != NULL)
+      image -= 4;
+    swvBackground_SetImageValue(background,image);
+    swv_TryPop();
   }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
+}
+
+/* ==== 0x0102DEEC  (file offset 0x2DEEC)  swvBackground_SetImageMode ================================== */
+/* JSR-184 1.1, Background.setImageMode: ISwerveObject slot 32 (+0x80) of Background (kh_types.h
+   SwerveBackgroundVtbl): in an error frame, error -1301 (IllegalArgumentException, as the spec says)
+   when modeX or then modeY is not BORDER 0x20 or REPEAT 0x21, else the native object's (po->pNative,
+   less 4 when not NULL) +0x24 = modeX and +0x28 = modeY; returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x0102deec - 0x0102df70 (the frame at sp, `sub r0, r4, #0x20` / `cmp
+   r0, #1` / `movhi r0, r8` / `blhi 0x0102f7e0` for each, `str r4, [r6, #0x24]` / `str r5, [r6,
+   #0x28]`). */
+int32 swvBackground_SetImageMode(ISwerveObject *po,int32 modeX,int32 modeY)
+
+{
+  int32 result = 0;
+  int32 error;
+  uint8 *background;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    background = (uint8 *)po->pNative;
+    if (background != NULL)
+      background -= 4;
+    if ((uint32)(modeX - 0x20) > 1)
+      swv_Throw(INTEGER_MINUS_1301);
+    if ((uint32)(modeY - 0x20) > 1)
+      swv_Throw(INTEGER_MINUS_1301);
+    *(int32 *)(background + 0x24) = modeX;
+    *(int32 *)(background + 0x28) = modeY;
+    swv_TryPop();
+  }
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0102DF78  (file offset 0x2DF78)  FUN_0102df78 ================================================ */
