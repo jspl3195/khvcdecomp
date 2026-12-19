@@ -833,7 +833,8 @@ void FUN_01020bcc(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
 void swvPolygonMode_SetCullingValue(uint8 *mode,int32 culling);   /* 0x01020C1C GUESS: name, see swv21brew.c */
 void FUN_01020c44(int param_1,undefined4 param_2);
 void swvVertexArray_SetComponent(uint8 *array,int32 vertex,int32 component,int32 value);   /* 0x01020C60 GUESS: name, see swv21brew.c */
-void FUN_01020c90(int param_1,int param_2);
+void swvAppearance_SetCompositingModeValue(uint8 *appearance,uint8 *mode);   /* 0x010209F8 no Ghidra function; GUESS: name, see swv21brew.c */
+void swvAppearance_SetFogValue(uint8 *appearance,uint8 *fog);   /* 0x01020C90 GUESS: name, see swv21brew.c */
 void swvRaster_SetFog(uint8 *raster,const uint8 *fog);   /* 0x01020CC0 GUESS: name, see swv21brew.c */
 void FUN_01020d0c(int *param_1,int param_2);
 void swvCamera_SetGenericValue(uint8 *camera,const uint8 *transform);   /* 0x01020DA0 JSR-184 1.1, see swv21brew.c */
@@ -848,7 +849,7 @@ int FUN_01021c7c(int param_1,int param_2,int param_3,int param_4);
 void FUN_01021d10(int param_1);
 void FUN_01021d50(int param_1,int param_2,undefined4 param_3,int param_4);
 void swvFog_SetLinearValue(uint8 *fog,uint32 nearDistance,uint32 farDistance);   /* 0x01021E58 JSR-184 1.1, see swv21brew.c */
-void FUN_01021e64(int param_1,int param_2);
+void swvAppearance_SetMaterialValue(uint8 *appearance,uint8 *material);   /* 0x01021E64 GUESS: name, see swv21brew.c */
 void swvLight_SetModeValue(uint8 *light,int32 mode);   /* 0x01021EC8 JSR-184 1.1, see swv21brew.c */
 void swvPolygonMode_SetFlags(uint8 *mode,uint32 value);   /* 0x01021ED8 GUESS: name, see swv21brew.c */
 void FUN_01021f28(int param_1);
@@ -858,7 +859,7 @@ void swv_ColourFromRGB(int32 *colour,uint32 argb);   /* 0x010221A0 GUESS: name, 
 void swvCamera_SetParallelValue(uint8 *camera,uint32 height,uint32 aspectRatio,uint32 nearDistance,uint32 farDistance);   /* 0x010221DC JSR-184 1.1, see swv21brew.c */
 void swvCamera_SetPerspectiveValue(uint8 *camera,uint32 fovy,uint32 aspectRatio,uint32 nearDistance,uint32 farDistance);   /* 0x01022204 JSR-184 1.1, see swv21brew.c */
 void FUN_01022234(int *param_1,int param_2);
-void FUN_01022278(int param_1,int param_2);
+void swvAppearance_SetPolygonModeValue(uint8 *appearance,uint8 *mode);   /* 0x01022278 GUESS: name, see swv21brew.c */
 void swvRenderer_MakeClipVertex(uint8 *clip,const uint8 *vertex,const int32 *texCoords,int32 count);   /* 0x010222A8 GUESS: name, see swv21brew.c */
 void swvAnimationController_SetPositionValue(uint8 *controller,uint32 sequenceTime,int32 worldTime);   /* 0x01022340 JSR-184 1.1, see swv21brew.c */
 void swvVertexBuffer_SetPositionsValue(uint8 *buffer,uint8 *positions,uint32 scale,int32 length,const uint32 *bias);   /* 0x0102234C JSR-184 1.1, see swv21brew.c */
@@ -893,7 +894,7 @@ void swvRaster_SetImageTexture(int param_1,int *param_2);   /* 0x0102329C GUESS:
 void swvArray_Reserve(uint8 *array,int32 capacity,int32 count);   /* 0x01023420 GUESS: name, see swv21brew.c */
 undefined4 FUN_010234bc(int param_1,int param_2,undefined4 param_3,uint param_4,int param_5);
 void swvVertexBuffer_SetTexCoordsValue(uint8 *buffer,uint32 index,uint8 *texCoords,uint32 scale,int32 length,const uint32 *bias);   /* 0x0102358C JSR-184 1.1, see swv21brew.c */
-void FUN_01023678(int param_1,uint param_2,int param_3);
+void swvAppearance_SetTextureValue(uint8 *appearance,uint32 index,uint8 *texture);   /* 0x01023678 GUESS: name, see swv21brew.c */
 void FUN_010236c4(int param_1,int param_2,int param_3,int param_4);
 void FUN_01023944(int *param_1,int param_2);
 void FUN_010239a4(int *param_1,undefined4 param_2);
@@ -1123,18 +1124,18 @@ int32 swvAnimationTrack_GetKeyframeSequence(ISwerveObject *po,ISwerveObject **pp
 void swvAnimationTrack_GetTargetProperty(ISwerveObject *po,int32 *pProperty);   /* 0x0102D298 JSR-184 1.1, see swv21brew.c */
 int32 swvAnimationTrack_Init(ISwerveObject *po,ISwerveObject *pSequence,int32 property);   /* 0x0102D310 GUESS: name, see swv21brew.c */
 void swvAnimationTrack_SetController(ISwerveObject *po,ISwerveObject *pController);   /* 0x0102D3AC JSR-184 1.1, see swv21brew.c */
-int FUN_0102d42c(int param_1,ISwerveObject **param_2);
-int FUN_0102d498(int param_1,ISwerveObject **param_2);
-void FUN_0102d504(int param_1,undefined4 *param_2);
-int FUN_0102d51c(int param_1,ISwerveObject **param_2);
-int FUN_0102d588(int param_1,ISwerveObject **param_2);
-int FUN_0102d5f4(int param_1,uint param_2,ISwerveObject **param_3);
-void FUN_0102d748(int param_1,int param_2);
-void FUN_0102d768(int param_1,int param_2);
-undefined4 FUN_0102d788(int param_1,int param_2);
-void FUN_0102d7f8(int param_1,int param_2);
-void FUN_0102d818(int param_1,int param_2);
-undefined4 FUN_0102d838(int param_1,undefined4 param_2,int param_3);
+int32 swvAppearance_GetCompositingMode(ISwerveObject *po,ISwerveObject **ppCompositingMode);   /* 0x0102D42C JSR-184 1.1, see swv21brew.c */
+int32 swvAppearance_GetFog(ISwerveObject *po,ISwerveObject **ppFog);   /* 0x0102D498 JSR-184 1.1, see swv21brew.c */
+void swvAppearance_GetLayer(ISwerveObject *po,int32 *pLayer);   /* 0x0102D504 JSR-184 1.1, see swv21brew.c */
+int32 swvAppearance_GetMaterial(ISwerveObject *po,ISwerveObject **ppMaterial);   /* 0x0102D51C JSR-184 1.1, see swv21brew.c */
+int32 swvAppearance_GetPolygonMode(ISwerveObject *po,ISwerveObject **ppPolygonMode);   /* 0x0102D588 JSR-184 1.1, see swv21brew.c */
+int32 swvAppearance_GetTexture(ISwerveObject *po,uint32 index,ISwerveObject **ppTexture);   /* 0x0102D5F4 JSR-184 1.1, see swv21brew.c */
+void swvAppearance_SetCompositingMode(ISwerveObject *po,ISwerveObject *pCompositingMode);   /* 0x0102D748 JSR-184 1.1, see swv21brew.c */
+void swvAppearance_SetFog(ISwerveObject *po,ISwerveObject *pFog);   /* 0x0102D768 JSR-184 1.1, see swv21brew.c */
+int32 swvAppearance_SetLayer(ISwerveObject *po,int32 layer);   /* 0x0102D788 JSR-184 1.1, see swv21brew.c */
+void swvAppearance_SetMaterial(ISwerveObject *po,ISwerveObject *pMaterial);   /* 0x0102D7F8 JSR-184 1.1, see swv21brew.c */
+void swvAppearance_SetPolygonMode(ISwerveObject *po,ISwerveObject *pPolygonMode);   /* 0x0102D818 JSR-184 1.1, see swv21brew.c */
+int32 swvAppearance_SetTexture(ISwerveObject *po,uint32 index,ISwerveObject *pTexture);   /* 0x0102D838 JSR-184 1.1, see swv21brew.c */
 int32 swvTransform_IsInvertible(const uint8 *transform);   /* 0x0102DA44 GUESS: name, see swv21brew.c */
 void FUN_0102dadc(int param_1,undefined4 *param_2);
 void FUN_0102daf4(int param_1,undefined4 *param_2);
@@ -1926,18 +1927,18 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_swvAnimationTrack_SetController_OFFSET 0x000000CC   /* was DAT_0102d304 (word at 0x0102D304); PC-relative offset: + 0x102d2e0 (the pc) = 0x0102D3AC */
 #define ADDRESS_OF_swvAnimationTrack_GetKeyframeSequence_OFFSET 0xFFFFFF40   /* was DAT_0102d308 (word at 0x0102D308); PC-relative offset: + 0x102d2ec (the pc) = 0x0102D22C */
 #define ADDRESS_OF_swvAnimationTrack_GetTargetProperty_OFFSET 0xFFFFFFA0   /* was DAT_0102d30c (word at 0x0102D30C); PC-relative offset: + 0x102d2f8 (the pc) = 0x0102D298 */
-#define ADDRESS_OF_FUNCTION_0102d504_OFFSET 0xFFFFFE74   /* was DAT_0102d718 (word at 0x0102D718); PC-relative offset: + 0x102d690 (the pc) = 0x0102D504 */
-#define ADDRESS_OF_FUNCTION_0102d788_OFFSET 0x000000EC   /* was DAT_0102d71c (word at 0x0102D71C); PC-relative offset: + 0x102d69c (the pc) = 0x0102D788 */
-#define ADDRESS_OF_FUNCTION_0102d51c_OFFSET 0xFFFFFE74   /* was DAT_0102d720 (word at 0x0102D720); PC-relative offset: + 0x102d6a8 (the pc) = 0x0102D51C */
-#define ADDRESS_OF_FUNCTION_0102d7f8_OFFSET 0x00000144   /* was DAT_0102d724 (word at 0x0102D724); PC-relative offset: + 0x102d6b4 (the pc) = 0x0102D7F8 */
-#define ADDRESS_OF_FUNCTION_0102d498_OFFSET 0xFFFFFDD8   /* was DAT_0102d728 (word at 0x0102D728); PC-relative offset: + 0x102d6c0 (the pc) = 0x0102D498 */
-#define ADDRESS_OF_FUNCTION_0102d768_OFFSET 0x0000009C   /* was DAT_0102d72c (word at 0x0102D72C); PC-relative offset: + 0x102d6cc (the pc) = 0x0102D768 */
-#define ADDRESS_OF_FUNCTION_0102d42c_OFFSET 0xFFFFFD54   /* was DAT_0102d730 (word at 0x0102D730); PC-relative offset: + 0x102d6d8 (the pc) = 0x0102D42C */
-#define ADDRESS_OF_FUNCTION_0102d748_OFFSET 0x00000064   /* was DAT_0102d734 (word at 0x0102D734); PC-relative offset: + 0x102d6e4 (the pc) = 0x0102D748 */
-#define ADDRESS_OF_FUNCTION_0102d588_OFFSET 0xFFFFFE98   /* was DAT_0102d738 (word at 0x0102D738); PC-relative offset: + 0x102d6f0 (the pc) = 0x0102D588 */
-#define ADDRESS_OF_FUNCTION_0102d818_OFFSET 0x0000011C   /* was DAT_0102d73c (word at 0x0102D73C); PC-relative offset: + 0x102d6fc (the pc) = 0x0102D818 */
-#define ADDRESS_OF_FUNCTION_0102d5f4_OFFSET 0xFFFFFEEC   /* was DAT_0102d740 (word at 0x0102D740); PC-relative offset: + 0x102d708 (the pc) = 0x0102D5F4 */
-#define ADDRESS_OF_FUNCTION_0102d838_OFFSET 0x00000124   /* was DAT_0102d744 (word at 0x0102D744); PC-relative offset: + 0x102d714 (the pc) = 0x0102D838 */
+#define ADDRESS_OF_swvAppearance_GetLayer_OFFSET 0xFFFFFE74   /* was DAT_0102d718 (word at 0x0102D718); PC-relative offset: + 0x102d690 (the pc) = 0x0102D504 */
+#define ADDRESS_OF_swvAppearance_SetLayer_OFFSET 0x000000EC   /* was DAT_0102d71c (word at 0x0102D71C); PC-relative offset: + 0x102d69c (the pc) = 0x0102D788 */
+#define ADDRESS_OF_swvAppearance_GetMaterial_OFFSET 0xFFFFFE74   /* was DAT_0102d720 (word at 0x0102D720); PC-relative offset: + 0x102d6a8 (the pc) = 0x0102D51C */
+#define ADDRESS_OF_swvAppearance_SetMaterial_OFFSET 0x00000144   /* was DAT_0102d724 (word at 0x0102D724); PC-relative offset: + 0x102d6b4 (the pc) = 0x0102D7F8 */
+#define ADDRESS_OF_swvAppearance_GetFog_OFFSET 0xFFFFFDD8   /* was DAT_0102d728 (word at 0x0102D728); PC-relative offset: + 0x102d6c0 (the pc) = 0x0102D498 */
+#define ADDRESS_OF_swvAppearance_SetFog_OFFSET 0x0000009C   /* was DAT_0102d72c (word at 0x0102D72C); PC-relative offset: + 0x102d6cc (the pc) = 0x0102D768 */
+#define ADDRESS_OF_swvAppearance_GetCompositingMode_OFFSET 0xFFFFFD54   /* was DAT_0102d730 (word at 0x0102D730); PC-relative offset: + 0x102d6d8 (the pc) = 0x0102D42C */
+#define ADDRESS_OF_swvAppearance_SetCompositingMode_OFFSET 0x00000064   /* was DAT_0102d734 (word at 0x0102D734); PC-relative offset: + 0x102d6e4 (the pc) = 0x0102D748 */
+#define ADDRESS_OF_swvAppearance_GetPolygonMode_OFFSET 0xFFFFFE98   /* was DAT_0102d738 (word at 0x0102D738); PC-relative offset: + 0x102d6f0 (the pc) = 0x0102D588 */
+#define ADDRESS_OF_swvAppearance_SetPolygonMode_OFFSET 0x0000011C   /* was DAT_0102d73c (word at 0x0102D73C); PC-relative offset: + 0x102d6fc (the pc) = 0x0102D818 */
+#define ADDRESS_OF_swvAppearance_GetTexture_OFFSET 0xFFFFFEEC   /* was DAT_0102d740 (word at 0x0102D740); PC-relative offset: + 0x102d708 (the pc) = 0x0102D5F4 */
+#define ADDRESS_OF_swvAppearance_SetTexture_OFFSET 0x00000124   /* was DAT_0102d744 (word at 0x0102D744); PC-relative offset: + 0x102d714 (the pc) = 0x0102D838 */
 #define ADDRESS_OF_swvExt_AddRef_OFFSET 0xFFFD6900   /* was DAT_0102d978 (word at 0x0102D978); PC-relative offset: + 0x102d8ec (the pc) = 0x010041EC */
 #define ADDRESS_OF_swvExt_Release_OFFSET 0xFFFD6908   /* was DAT_0102d97c (word at 0x0102D97C); PC-relative offset: + 0x102d8f8 (the pc) = 0x01004200 */
 #define ADDRESS_OF_swvArchive_EnumInit_OFFSET 0xFFFD69B8   /* was DAT_0102d980 (word at 0x0102D980); PC-relative offset: + 0x102d904 (the pc) = 0x010042BC */

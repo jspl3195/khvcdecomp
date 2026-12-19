@@ -937,21 +937,27 @@ typedef struct SwerveBackgroundVtbl {
     int32 (*slot33)();                                                   /* +0x84 slot 33, 0x0102ddb0 */
 } SwerveBackgroundVtbl;
 
-/* Appearance */
+/* Appearance: JSR-184 1.1's twelve methods, each getter then its setter */
 typedef struct SwerveAppearanceVtbl {
     SwerveObject3DVtbl base;                                             /* +0x00 - +0x44 */
-    int32 (*slot18)();                                                   /* +0x48 slot 18, 0x0102d504 */
-    int32 (*slot19)();                                                   /* +0x4c slot 19, 0x0102d788 */
+    void (*GetLayer)(ISwerveObject *po,int32 *pLayer);                   /* +0x48 slot 18, 0x0102d504 */
+    int32 (*SetLayer)(ISwerveObject *po,int32 layer);                    /* +0x4c slot 19, 0x0102d788 */
     int32 (*GetMaterial)(ISwerveObject *po,void *ppo);                   /* +0x50 slot 20, 0x0102d51c */
-    int32 (*slot21)();                                                   /* +0x54 slot 21, 0x0102d7f8 */
-    int32 (*slot22)();                                                   /* +0x58 slot 22, 0x0102d498 */
-    int32 (*slot23)();                                                   /* +0x5c slot 23, 0x0102d768 */
-    int32 (*slot24)();                                                   /* +0x60 slot 24, 0x0102d42c */
-    int32 (*slot25)();                                                   /* +0x64 slot 25, 0x0102d748 */
-    int32 (*slot26)();                                                   /* +0x68 slot 26, 0x0102d588 */
-    int32 (*slot27)();                                                   /* +0x6c slot 27, 0x0102d818 */
-    int32 (*slot28)();                                                   /* +0x70 slot 28, 0x0102d5f4 */
-    int32 (*slot29)();                                                   /* +0x74 slot 29, 0x0102d838 */
+    void (*SetMaterial)(ISwerveObject *po,ISwerveObject *pMaterial);     /* +0x54 slot 21, 0x0102d7f8 */
+    int32 (*GetFog)(ISwerveObject *po,ISwerveObject **ppFog);            /* +0x58 slot 22, 0x0102d498 */
+    void (*SetFog)(ISwerveObject *po,ISwerveObject *pFog);               /* +0x5c slot 23, 0x0102d768 */
+    int32 (*GetCompositingMode)(ISwerveObject *po,ISwerveObject **ppCompositingMode);
+                                                                         /* +0x60 slot 24, 0x0102d42c */
+    void (*SetCompositingMode)(ISwerveObject *po,ISwerveObject *pCompositingMode);
+                                                                         /* +0x64 slot 25, 0x0102d748 */
+    int32 (*GetPolygonMode)(ISwerveObject *po,ISwerveObject **ppPolygonMode);
+                                                                         /* +0x68 slot 26, 0x0102d588 */
+    void (*SetPolygonMode)(ISwerveObject *po,ISwerveObject *pPolygonMode);
+                                                                         /* +0x6c slot 27, 0x0102d818 */
+    int32 (*GetTexture)(ISwerveObject *po,uint32 index,ISwerveObject **ppTexture);
+                                                                         /* +0x70 slot 28, 0x0102d5f4 */
+    int32 (*SetTexture)(ISwerveObject *po,uint32 index,ISwerveObject *pTexture);
+                                                                         /* +0x74 slot 29, 0x0102d838 */
 } SwerveAppearanceVtbl;
 
 /* Material (target: AMBIENT 0x400, DIFFUSE 0x800, EMISSIVE 0x1000, SPECULAR 0x2000) */

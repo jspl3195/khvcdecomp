@@ -347,6 +347,17 @@ typedef struct SwvSkinBoneSet {
  *                     swvAnimationTrack_SetControllerValue)
  *   +0x24             the target property (SwerveAnimTarget; swvAnimationTrack_GetTargetProperty) */
 
+/* ---- Appearance (class 3), the native object (no struct yet) ----------------------------------
+ * Its fields (M3G file format section 11.3, swvM3G_ReadAppearance; JSR-184 1.1, Appearance, the BREW
+ * slots 18 - 29, kh_types.h SwerveAppearanceVtbl, swvAppearance_GetLayer .. swvAppearance_SetTexture);
+ * the objects are kept by reference (FUN_01004848), NULL for none:
+ *   +0x1c             the rendering layer, -63 .. 63
+ *   +0x20             the CompositingMode
+ *   +0x24             the Fog
+ *   +0x28             the PolygonMode
+ *   +0x2c             the Material
+ *   +0x30 / +0x34     the Texture2D of texture units 0 and 1 (the engine has two) */
+
 /* ---- KeyframeSequence (class 12) --------------------------------------------------------------
  * The fields the keyframe code reads (swvKeyframeSequence_*); the Object3D part before +0x1c is not
  * identified yet. The values: JSR-184 1.1, KeyframeSequence (Constant Field Values): interpolation

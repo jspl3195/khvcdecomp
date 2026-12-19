@@ -28562,6 +28562,31 @@ void swvVertexBuffer_SetColorsValue(uint8 *buffer,uint8 *colors)
   FUN_01023b3c((int)buffer,(int *)(buffer + 0x2c),(int)colors);
 }
 
+/* ==== 0x010209F8  (file offset 0x209F8)  swvAppearance_SetCompositingModeValue ======================= */
+/* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it; it
+   follows swvVertexBuffer_SetColorsValue), reached only by swvAppearance_SetCompositingMode's tail
+   jump; written from its disassembly. GUESS: name. Sets the native Appearance appearance's compositing
+   mode (+0x20, M3G file format section 11.3, ObjectType 6) to mode (NULL for none) through
+   FUN_01004848, the reference assignment on the objects' +4 parts (the new one's reference count taken,
+   the old one released by swv_NativeRelease), the result kept less 4. r0 is left the kept object, which
+   no caller reads, hence void. Evidence: 0x010209f8 - 0x01020a24 (`ldr r0, [r0, #0x20]`, `addne r1, r1,
+   #4`, `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` / `str r0, [r4, #0x20]`). */
+void swvAppearance_SetCompositingModeValue(uint8 *appearance,uint8 *mode)
+
+{
+  uint8 *old = *(uint8 **)(appearance + 0x20);
+  uint8 *kept;
+
+  if (mode != NULL)
+    mode += 4;
+  if (old != NULL)
+    old += 4;
+  kept = (uint8 *)FUN_01004848((int)old,(int)mode);
+  if (kept != NULL)
+    kept -= 4;
+  *(uint8 **)(appearance + 0x20) = kept;
+}
+
 /* ==== 0x01020A28  (file offset 0x20A28)  FUN_01020a28 ================================================ */
 void FUN_01020a28(int param_1,int param_2)
 
@@ -28749,25 +28774,27 @@ void swvVertexArray_SetComponent(uint8 *array,int32 vertex,int32 component,int32
   *(int32 *)(array + 0x38) = 1;
 }
 
-/* ==== 0x01020C90  (file offset 0x20C90)  FUN_01020c90 ================================================ */
-void FUN_01020c90(int param_1,int param_2)
+/* ==== 0x01020C90  (file offset 0x20C90)  swvAppearance_SetFogValue =================================== */
+/* Reached only by swvAppearance_SetFog's tail jump. GUESS: name. Sets the native Appearance
+   appearance's fog (+0x24, M3G file format section 11.3, ObjectType 7) to fog (NULL for none) through
+   FUN_01004848, the reference assignment on the objects' +4 parts (the new one's reference count taken,
+   the old one released by swv_NativeRelease), the result kept less 4. r0 is left the kept object, which
+   no caller reads, hence void. Evidence: 0x01020c90 - 0x01020cbc (`ldr r0, [r0, #0x24]`, `addne r1, r1,
+   #4`, `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` / `str r0, [r4, #0x24]`). */
+void swvAppearance_SetFogValue(uint8 *appearance,uint8 *fog)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 0x24);
-  if (param_2 != 0) {
-    param_2 = param_2 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar1 = FUN_01004848(iVar1,param_2);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(int *)(param_1 + 0x24) = iVar1;
-  return;
+  uint8 *old = *(uint8 **)(appearance + 0x24);
+  uint8 *kept;
+
+  if (fog != NULL)
+    fog += 4;
+  if (old != NULL)
+    old += 4;
+  kept = (uint8 *)FUN_01004848((int)old,(int)fog);
+  if (kept != NULL)
+    kept -= 4;
+  *(uint8 **)(appearance + 0x24) = kept;
 }
 
 /* ==== 0x01020CC0  (file offset 0x20CC0)  swvRaster_SetFog ============================================ */
@@ -29652,25 +29679,28 @@ void swvFog_SetLinearValue(uint8 *fog,uint32 nearDistance,uint32 farDistance)
   *(uint32 *)(fog + 0x28) = farDistance;
 }
 
-/* ==== 0x01021E64  (file offset 0x21E64)  FUN_01021e64 ================================================ */
-void FUN_01021e64(int param_1,int param_2)
+/* ==== 0x01021E64  (file offset 0x21E64)  swvAppearance_SetMaterialValue ============================== */
+/* Reached only by swvAppearance_SetMaterial's tail jump. GUESS: name. Sets the native Appearance
+   appearance's material (+0x2c, M3G file format section 11.3, ObjectType 13) to material (NULL for
+   none) through FUN_01004848, the reference assignment on the objects' +4 parts (the new one's
+   reference count taken, the old one released by swv_NativeRelease), the result kept less 4. r0 is left
+   the kept object, which no caller reads, hence void. Evidence: 0x01021e64 - 0x01021e90 (`ldr r0, [r0,
+   #0x2c]`, `addne r1, r1, #4`, `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` / `str r0, [r4,
+   #0x2c]`). */
+void swvAppearance_SetMaterialValue(uint8 *appearance,uint8 *material)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 0x2c);
-  if (param_2 != 0) {
-    param_2 = param_2 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar1 = FUN_01004848(iVar1,param_2);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(int *)(param_1 + 0x2c) = iVar1;
-  return;
+  uint8 *old = *(uint8 **)(appearance + 0x2c);
+  uint8 *kept;
+
+  if (material != NULL)
+    material += 4;
+  if (old != NULL)
+    old += 4;
+  kept = (uint8 *)FUN_01004848((int)old,(int)material);
+  if (kept != NULL)
+    kept -= 4;
+  *(uint8 **)(appearance + 0x2c) = kept;
 }
 
 /* ==== 0x01021EC8  (file offset 0x21EC8)  swvLight_SetModeValue ======================================= */
@@ -29961,25 +29991,27 @@ void FUN_01022234(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x01022278  (file offset 0x22278)  FUN_01022278 ================================================ */
-void FUN_01022278(int param_1,int param_2)
+/* ==== 0x01022278  (file offset 0x22278)  swvAppearance_SetPolygonModeValue =========================== */
+/* Reached only by swvAppearance_SetPolygonMode's tail jump. GUESS: name. Sets the native Appearance
+   appearance's polygon mode (+0x28, M3G file format section 11.3, ObjectType 8) to mode (NULL for none)
+   through FUN_01004848, the reference assignment on the objects' +4 parts (the new one's reference
+   count taken, the old one released by swv_NativeRelease), the result kept less 4. r0 is left the kept
+   object, which no caller reads, hence void. Evidence: 0x01022278 - 0x010222a4 (`ldr r0, [r0, #0x28]`,
+   `addne r1, r1, #4`, `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` / `str r0, [r4, #0x28]`). */
+void swvAppearance_SetPolygonModeValue(uint8 *appearance,uint8 *mode)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 0x28);
-  if (param_2 != 0) {
-    param_2 = param_2 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar1 = FUN_01004848(iVar1,param_2);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(int *)(param_1 + 0x28) = iVar1;
-  return;
+  uint8 *old = *(uint8 **)(appearance + 0x28);
+  uint8 *kept;
+
+  if (mode != NULL)
+    mode += 4;
+  if (old != NULL)
+    old += 4;
+  kept = (uint8 *)FUN_01004848((int)old,(int)mode);
+  if (kept != NULL)
+    kept -= 4;
+  *(uint8 **)(appearance + 0x28) = kept;
 }
 
 /* ==== 0x010222A8  (file offset 0x222A8)  swvRenderer_MakeClipVertex ================================== */
@@ -31497,29 +31529,33 @@ void swvVertexBuffer_SetTexCoordsValue(uint8 *buffer,uint32 index,uint8 *texCoor
   FUN_01023b3c((int)buffer,(int *)(unit + 0x30),(int)texCoords);
 }
 
-/* ==== 0x01023678  (file offset 0x23678)  FUN_01023678 ================================================ */
-void FUN_01023678(int param_1,uint param_2,int param_3)
+/* ==== 0x01023678  (file offset 0x23678)  swvAppearance_SetTextureValue =============================== */
+/* GUESS: name. Sets the native Appearance appearance's texture for unit index (+0x30 + index * 4, M3G
+   file format section 11.3, ObjectType 17) to texture (NULL for none): error -1101
+   (IndexOutOfBoundsException) unless index is 0 or 1 (the engine's two texture units, unsigned test),
+   then FUN_01004848, the reference assignment on the objects' +4 parts, the result kept less 4. Called
+   by swvAppearance_SetTexture only. r0 is left the kept texture, which no caller reads, hence void.
+   Evidence: 0x01023678 - 0x010236bc (`cmp r1, #2` / `ldrhs` / `blhs 0x0102f7e0`, `add r4, r6, r4, lsl
+   #2` / `ldr r0, [r4, #0x30]`, `bl 0x01004848`, `str r0, [r4, #0x30]`). */
+void swvAppearance_SetTextureValue(uint8 *appearance,uint32 index,uint8 *texture)
 
 {
-  int iVar1;
-  
-  if (1 < param_2) {
+  uint8 **unit;
+  uint8 *old;
+  uint8 *kept;
+
+  if (index >= 2)
     swv_Throw(INTEGER_MINUS_1101);
-  }
-  param_1 = param_1 + param_2 * 4;
-  iVar1 = *(int *)(param_1 + 0x30);
-  if (param_3 != 0) {
-    param_3 = param_3 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar1 = FUN_01004848(iVar1,param_3);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(int *)(param_1 + 0x30) = iVar1;
-  return;
+  unit = (uint8 **)(appearance + index * 4 + 0x30);
+  old = *unit;
+  if (texture != NULL)
+    texture += 4;
+  if (old != NULL)
+    old += 4;
+  kept = (uint8 *)FUN_01004848((int)old,(int)texture);
+  if (kept != NULL)
+    kept -= 4;
+  *unit = kept;
 }
 
 /* ==== 0x010236C4  (file offset 0x236C4)  FUN_010236c4 ================================================ */
@@ -40421,161 +40457,188 @@ int32 swv_Create_Appearance(void **ppObj)
   return result;
 }
 
-/* ==== 0x0102D42C  (file offset 0x2D42C)  FUN_0102d42c ================================================ */
-int FUN_0102d42c(int param_1,ISwerveObject **param_2)
+/* ==== 0x0102D42C  (file offset 0x2D42C)  swvAppearance_GetCompositingMode ============================ */
+/* JSR-184 1.1, Appearance.getCompositingMode: ISwerveObject slot 24 (+0x60) of Appearance (kh_types.h
+   SwerveAppearanceVtbl): in an error frame, the native object's (po->pNative, less 4 when not NULL)
+   compositing mode (+0x20, or NULL; swv_types.h, Appearance) wrapped for BREW by swv_WrapObject into
+   *ppCompositingMode (the pointer passed as its +4 part); returns swv_WrapObject's result, or on an
+   error its result code (swv_ErrorToResult). Evidence: 0x0102d42c - 0x102d494 (the frame at sp + 4,
+   `ldr r0, [r4, #4]` / `subne r0, r0, #4`, `ldr r0, [r0, #0x20]` / `addne r0, r0, #4`, `bl 0x01039fb4`;
+   Ghidra had dropped the swv_TryPush and swv_ErrorToResult arguments). */
+int32 swvAppearance_GetCompositingMode(ISwerveObject *po,ISwerveObject **ppCompositingMode)
 
 {
-  int iVar1;
-  void *pNative;
-  undefined1 auStack_94 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_94));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_94);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    pNative = *(void **)(iVar1 + 0x20);
-    if (pNative != (void *)0x0) {
-      pNative = (void *)((int)pNative + 4);
-    }
-    iVar1 = swv_WrapObject(pNative,param_2);
+  int32 result;
+  const uint8 *appearance;
+  uint8 *mode;
+  uint8 frame[136];
+
+  result = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (result == 0) {
+    swv_TryArm(frame);
+    appearance = (const uint8 *)po->pNative;
+    if (appearance != NULL)
+      appearance -= 4;
+    mode = *(uint8 *const *)(appearance + 0x20);
+    if (mode != NULL)
+      mode += 4;
+    result = swv_WrapObject(mode,ppCompositingMode);
     swv_TryPop();
   }
-  else {
-    iVar1 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return iVar1;
+  else
+    result = (int32)swv_ErrorToResult(result);
+  return result;
 }
 
-/* ==== 0x0102D498  (file offset 0x2D498)  FUN_0102d498 ================================================ */
-int FUN_0102d498(int param_1,ISwerveObject **param_2)
+/* ==== 0x0102D498  (file offset 0x2D498)  swvAppearance_GetFog ======================================== */
+/* JSR-184 1.1, Appearance.getFog: ISwerveObject slot 22 (+0x58) of Appearance (kh_types.h
+   SwerveAppearanceVtbl): in an error frame, the native object's (po->pNative, less 4 when not NULL) fog
+   (+0x24, or NULL; swv_types.h, Appearance) wrapped for BREW by swv_WrapObject into *ppFog (the pointer
+   passed as its +4 part); returns swv_WrapObject's result, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x0102d498 - 0x102d500 (the frame at sp + 4, `ldr r0, [r4, #4]` /
+   `subne r0, r0, #4`, `ldr r0, [r0, #0x24]` / `addne r0, r0, #4`, `bl 0x01039fb4`; Ghidra had dropped
+   the swv_TryPush and swv_ErrorToResult arguments). */
+int32 swvAppearance_GetFog(ISwerveObject *po,ISwerveObject **ppFog)
 
 {
-  int iVar1;
-  void *pNative;
-  undefined1 auStack_94 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_94));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_94);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    pNative = *(void **)(iVar1 + 0x24);
-    if (pNative != (void *)0x0) {
-      pNative = (void *)((int)pNative + 4);
-    }
-    iVar1 = swv_WrapObject(pNative,param_2);
+  int32 result;
+  const uint8 *appearance;
+  uint8 *fog;
+  uint8 frame[136];
+
+  result = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (result == 0) {
+    swv_TryArm(frame);
+    appearance = (const uint8 *)po->pNative;
+    if (appearance != NULL)
+      appearance -= 4;
+    fog = *(uint8 *const *)(appearance + 0x24);
+    if (fog != NULL)
+      fog += 4;
+    result = swv_WrapObject(fog,ppFog);
     swv_TryPop();
   }
-  else {
-    iVar1 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return iVar1;
+  else
+    result = (int32)swv_ErrorToResult(result);
+  return result;
 }
 
-/* ==== 0x0102D504  (file offset 0x2D504)  FUN_0102d504 ================================================ */
-void FUN_0102d504(int param_1,undefined4 *param_2)
+/* ==== 0x0102D504  (file offset 0x2D504)  swvAppearance_GetLayer ====================================== */
+/* JSR-184 1.1, Appearance.getLayer: ISwerveObject slot 18 (+0x48) of Appearance (kh_types.h
+   SwerveAppearanceVtbl): *pLayer = the native object's (po->pNative, less 4 when not NULL) rendering
+   layer (+0x1c; swvAppearance_SetLayer and swvM3G_ReadAppearance keep it in -63 .. 63, as the spec says
+   it always is). No error frame: it cannot fail. Evidence: 0x0102d504 - 0x0102d518 (`ldr r0, [r0, #4]`
+   / `subne r0, r0, #4`, `ldr r0, [r0, #0x1c]` / `str r0, [r1]`). */
+void swvAppearance_GetLayer(ISwerveObject *po,int32 *pLayer)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x1c);
-  return;
+  const uint8 *appearance = (const uint8 *)po->pNative;
+
+  if (appearance != NULL)
+    appearance -= 4;
+  *pLayer = *(const int32 *)(appearance + 0x1c);
 }
 
-/* ==== 0x0102D51C  (file offset 0x2D51C)  FUN_0102d51c ================================================ */
-int FUN_0102d51c(int param_1,ISwerveObject **param_2)
+/* ==== 0x0102D51C  (file offset 0x2D51C)  swvAppearance_GetMaterial =================================== */
+/* JSR-184 1.1, Appearance.getMaterial: ISwerveObject slot 20 (+0x50) of Appearance (kh_types.h
+   SwerveAppearanceVtbl): in an error frame, the native object's (po->pNative, less 4 when not NULL)
+   material (+0x2c, or NULL; swv_types.h, Appearance) wrapped for BREW by swv_WrapObject into
+   *ppMaterial (the pointer passed as its +4 part); returns swv_WrapObject's result, or on an error its
+   result code (swv_ErrorToResult). The game calls it (kh_mod.c). Evidence: 0x0102d51c - 0x102d584 (the
+   frame at sp + 4, `ldr r0, [r4, #4]` / `subne r0, r0, #4`, `ldr r0, [r0, #0x2c]` / `addne r0, r0, #4`,
+   `bl 0x01039fb4`; Ghidra had dropped the swv_TryPush and swv_ErrorToResult arguments). */
+int32 swvAppearance_GetMaterial(ISwerveObject *po,ISwerveObject **ppMaterial)
 
 {
-  int iVar1;
-  void *pNative;
-  undefined1 auStack_94 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_94));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_94);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    pNative = *(void **)(iVar1 + 0x2c);
-    if (pNative != (void *)0x0) {
-      pNative = (void *)((int)pNative + 4);
-    }
-    iVar1 = swv_WrapObject(pNative,param_2);
+  int32 result;
+  const uint8 *appearance;
+  uint8 *material;
+  uint8 frame[136];
+
+  result = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (result == 0) {
+    swv_TryArm(frame);
+    appearance = (const uint8 *)po->pNative;
+    if (appearance != NULL)
+      appearance -= 4;
+    material = *(uint8 *const *)(appearance + 0x2c);
+    if (material != NULL)
+      material += 4;
+    result = swv_WrapObject(material,ppMaterial);
     swv_TryPop();
   }
-  else {
-    iVar1 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return iVar1;
+  else
+    result = (int32)swv_ErrorToResult(result);
+  return result;
 }
 
-/* ==== 0x0102D588  (file offset 0x2D588)  FUN_0102d588 ================================================ */
-int FUN_0102d588(int param_1,ISwerveObject **param_2)
+/* ==== 0x0102D588  (file offset 0x2D588)  swvAppearance_GetPolygonMode ================================ */
+/* JSR-184 1.1, Appearance.getPolygonMode: ISwerveObject slot 26 (+0x68) of Appearance (kh_types.h
+   SwerveAppearanceVtbl): in an error frame, the native object's (po->pNative, less 4 when not NULL)
+   polygon mode (+0x28, or NULL; swv_types.h, Appearance) wrapped for BREW by swv_WrapObject into
+   *ppPolygonMode (the pointer passed as its +4 part); returns swv_WrapObject's result, or on an error
+   its result code (swv_ErrorToResult). Evidence: 0x0102d588 - 0x102d5f0 (the frame at sp + 4, `ldr r0,
+   [r4, #4]` / `subne r0, r0, #4`, `ldr r0, [r0, #0x28]` / `addne r0, r0, #4`, `bl 0x01039fb4`; Ghidra
+   had dropped the swv_TryPush and swv_ErrorToResult arguments). */
+int32 swvAppearance_GetPolygonMode(ISwerveObject *po,ISwerveObject **ppPolygonMode)
 
 {
-  int iVar1;
-  void *pNative;
-  undefined1 auStack_94 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_94));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_94);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    pNative = *(void **)(iVar1 + 0x28);
-    if (pNative != (void *)0x0) {
-      pNative = (void *)((int)pNative + 4);
-    }
-    iVar1 = swv_WrapObject(pNative,param_2);
+  int32 result;
+  const uint8 *appearance;
+  uint8 *mode;
+  uint8 frame[136];
+
+  result = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (result == 0) {
+    swv_TryArm(frame);
+    appearance = (const uint8 *)po->pNative;
+    if (appearance != NULL)
+      appearance -= 4;
+    mode = *(uint8 *const *)(appearance + 0x28);
+    if (mode != NULL)
+      mode += 4;
+    result = swv_WrapObject(mode,ppPolygonMode);
     swv_TryPop();
   }
-  else {
-    iVar1 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return iVar1;
+  else
+    result = (int32)swv_ErrorToResult(result);
+  return result;
 }
 
-/* ==== 0x0102D5F4  (file offset 0x2D5F4)  FUN_0102d5f4 ================================================ */
-int FUN_0102d5f4(int param_1,uint param_2,ISwerveObject **param_3)
+/* ==== 0x0102D5F4  (file offset 0x2D5F4)  swvAppearance_GetTexture ==================================== */
+/* JSR-184 1.1, Appearance.getTexture(index): ISwerveObject slot 28 (+0x70) of Appearance (kh_types.h
+   SwerveAppearanceVtbl): in an error frame, error -1101 (IndexOutOfBoundsException, as the spec says
+   for an index outside the texture units) unless index is 0 or 1 (the engine's two units, unsigned
+   test), then the native object's (po->pNative, less 4 when not NULL) texture at +0x30 + index * 4 (or
+   NULL) wrapped by swv_WrapObject into *ppTexture (as its +4 part); returns swv_WrapObject's result, or
+   on an error its result code (swv_ErrorToResult). Evidence: 0x0102d5f4 - 0x0102d670 (the frame at sp,
+   `cmp r4, #2` / `ldrhs` / `blhs 0x0102f7e0`, `add r0, r5, r4, lsl #2` / `ldr r0, [r0, #0x30]`, `bl
+   0x01039fb4`; Ghidra had dropped the swv_TryPush and swv_ErrorToResult arguments). */
+int32 swvAppearance_GetTexture(ISwerveObject *po,uint32 index,ISwerveObject **ppTexture)
 
 {
-  int iVar1;
-  void *pNative;
-  undefined1 auStack_98 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (1 < param_2) {
+  int32 result;
+  const uint8 *appearance;
+  uint8 *texture;
+  uint8 frame[136];
+
+  result = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (result == 0) {
+    swv_TryArm(frame);
+    appearance = (const uint8 *)po->pNative;
+    if (appearance != NULL)
+      appearance -= 4;
+    if (index >= 2)
       swv_Throw(INTEGER_MINUS_1101);
-    }
-    pNative = *(void **)(iVar1 + param_2 * 4 + 0x30);
-    if (pNative != (void *)0x0) {
-      pNative = (void *)((int)pNative + 4);
-    }
-    iVar1 = swv_WrapObject(pNative,param_3);
+    texture = *(uint8 *const *)(appearance + index * 4 + 0x30);
+    if (texture != NULL)
+      texture += 4;
+    result = swv_WrapObject(texture,ppTexture);
     swv_TryPop();
   }
-  else {
-    iVar1 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return iVar1;
+  else
+    result = (int32)swv_ErrorToResult(result);
+  return result;
 }
 
 /* ==== 0x0102D678  (file offset 0x2D678)  swv_InitVtbl_Appearance ===================================== */
@@ -40585,218 +40648,179 @@ void swv_InitVtbl_Appearance(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the Appearance BREW
                        vtable (0x78 bytes = 30 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 3 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
-  swv_InitVtbl_Object3D();
-  pVtbl[0x12] = (void *)(ADDRESS_OF_FUNCTION_0102d504_OFFSET + 0x102d690);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_FUNCTION_0102d788_OFFSET + 0x102d69c);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_FUNCTION_0102d51c_OFFSET + 0x102d6a8);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_FUNCTION_0102d7f8_OFFSET + 0x102d6b4);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_FUNCTION_0102d498_OFFSET + 0x102d6c0);
-  pVtbl[0x17] = (void *)(ADDRESS_OF_FUNCTION_0102d768_OFFSET + 0x102d6cc);
-  pVtbl[0x18] = (void *)(ADDRESS_OF_FUNCTION_0102d42c_OFFSET + 0x102d6d8);
-  pVtbl[0x19] = (void *)(ADDRESS_OF_FUNCTION_0102d748_OFFSET + 0x102d6e4);
-  pVtbl[0x1a] = (void *)(ADDRESS_OF_FUNCTION_0102d588_OFFSET + 0x102d6f0);
-  pVtbl[0x1b] = (void *)(ADDRESS_OF_FUNCTION_0102d818_OFFSET + 0x102d6fc);
-  pVtbl[0x1c] = (void *)(ADDRESS_OF_FUNCTION_0102d5f4_OFFSET + 0x102d708);
-  pVtbl[0x1d] = (void *)(ADDRESS_OF_FUNCTION_0102d838_OFFSET + 0x102d714);
+                       swvObj_QueryInterface's table. Slots 18 - 29, each getter then its setter
+                       (JSR-184 1.1, Appearance): layer, material, fog, compositing mode, polygon
+                       mode, texture (swvAppearance_GetLayer .. swvAppearance_SetTexture). */
+  /* Ghidra had dropped the argument (r0 = pVtbl at 0x0102d680) */
+  swv_InitVtbl_Object3D(pVtbl);
+  pVtbl[0x12] = (void *)(ADDRESS_OF_swvAppearance_GetLayer_OFFSET + 0x102d690);
+  pVtbl[0x13] = (void *)(ADDRESS_OF_swvAppearance_SetLayer_OFFSET + 0x102d69c);
+  pVtbl[0x14] = (void *)(ADDRESS_OF_swvAppearance_GetMaterial_OFFSET + 0x102d6a8);
+  pVtbl[0x15] = (void *)(ADDRESS_OF_swvAppearance_SetMaterial_OFFSET + 0x102d6b4);
+  pVtbl[0x16] = (void *)(ADDRESS_OF_swvAppearance_GetFog_OFFSET + 0x102d6c0);
+  pVtbl[0x17] = (void *)(ADDRESS_OF_swvAppearance_SetFog_OFFSET + 0x102d6cc);
+  pVtbl[0x18] = (void *)(ADDRESS_OF_swvAppearance_GetCompositingMode_OFFSET + 0x102d6d8);
+  pVtbl[0x19] = (void *)(ADDRESS_OF_swvAppearance_SetCompositingMode_OFFSET + 0x102d6e4);
+  pVtbl[0x1a] = (void *)(ADDRESS_OF_swvAppearance_GetPolygonMode_OFFSET + 0x102d6f0);
+  pVtbl[0x1b] = (void *)(ADDRESS_OF_swvAppearance_SetPolygonMode_OFFSET + 0x102d6fc);
+  pVtbl[0x1c] = (void *)(ADDRESS_OF_swvAppearance_GetTexture_OFFSET + 0x102d708);
+  pVtbl[0x1d] = (void *)(ADDRESS_OF_swvAppearance_SetTexture_OFFSET + 0x102d714);
   return;
 }
 
-/* ==== 0x0102D748  (file offset 0x2D748)  FUN_0102d748 ================================================ */
-void FUN_0102d748(int param_1,int param_2)
+/* ==== 0x0102D748  (file offset 0x2D748)  swvAppearance_SetCompositingMode ============================ */
+/* JSR-184 1.1, Appearance.setCompositingMode: ISwerveObject slot 25 (+0x64) of Appearance (kh_types.h
+   SwerveAppearanceVtbl): the native Appearance (po->pNative, less 4 when not NULL) and the native
+   compositing mode (pCompositingMode's, less 4; NULL for none, which the spec allows) to
+   swvAppearance_SetCompositingModeValue, a tail jump (0x0102d764 `b 0x010209f8`; Ghidra had pasted its
+   code here). No error frame, no checks. r0 is left what the Value routine leaves (the object kept),
+   which no caller is known to read, hence void. Evidence: 0x0102d748 - 0x0102d764. */
+void swvAppearance_SetCompositingMode(ISwerveObject *po,ISwerveObject *pCompositingMode)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  
-  iVar2 = *(int *)(param_1 + 4);
-  if (iVar2 != 0) {
-    iVar2 = iVar2 + -4;
-  }
-  iVar3 = 0;
-  if (param_2 != 0) {
-    iVar3 = *(int *)(param_2 + 4);
-  }
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  iVar1 = *(int *)(iVar2 + 0x20);
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar3 = FUN_01004848(iVar1,iVar3);
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  *(int *)(iVar2 + 0x20) = iVar3;
-  return;
+  uint8 *appearance = (uint8 *)po->pNative;
+  uint8 *mode = NULL;
+
+  if (appearance != NULL)
+    appearance -= 4;
+  if (pCompositingMode != NULL)
+    mode = (uint8 *)pCompositingMode->pNative;
+  if (mode != NULL)
+    mode -= 4;
+  swvAppearance_SetCompositingModeValue(appearance,mode);
 }
 
-/* ==== 0x0102D768  (file offset 0x2D768)  FUN_0102d768 ================================================ */
-void FUN_0102d768(int param_1,int param_2)
+/* ==== 0x0102D768  (file offset 0x2D768)  swvAppearance_SetFog ======================================== */
+/* JSR-184 1.1, Appearance.setFog: ISwerveObject slot 23 (+0x5c) of Appearance (kh_types.h
+   SwerveAppearanceVtbl): the native Appearance (po->pNative, less 4 when not NULL) and the native fog
+   (pFog's, less 4; NULL for none, which the spec allows) to swvAppearance_SetFogValue, a tail jump
+   (0x0102d784 `b 0x01020c90`; Ghidra had pasted its code here). No error frame, no checks. r0 is left
+   what the Value routine leaves (the object kept), which no caller is known to read, hence void.
+   Evidence: 0x0102d768 - 0x0102d784. */
+void swvAppearance_SetFog(ISwerveObject *po,ISwerveObject *pFog)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  
-  iVar2 = *(int *)(param_1 + 4);
-  if (iVar2 != 0) {
-    iVar2 = iVar2 + -4;
-  }
-  iVar3 = 0;
-  if (param_2 != 0) {
-    iVar3 = *(int *)(param_2 + 4);
-  }
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  iVar1 = *(int *)(iVar2 + 0x24);
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar3 = FUN_01004848(iVar1,iVar3);
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  *(int *)(iVar2 + 0x24) = iVar3;
-  return;
+  uint8 *appearance = (uint8 *)po->pNative;
+  uint8 *fog = NULL;
+
+  if (appearance != NULL)
+    appearance -= 4;
+  if (pFog != NULL)
+    fog = (uint8 *)pFog->pNative;
+  if (fog != NULL)
+    fog -= 4;
+  swvAppearance_SetFogValue(appearance,fog);
 }
 
-/* ==== 0x0102D788  (file offset 0x2D788)  FUN_0102d788 ================================================ */
-undefined4 FUN_0102d788(int param_1,int param_2)
+/* ==== 0x0102D788  (file offset 0x2D788)  swvAppearance_SetLayer ====================================== */
+/* JSR-184 1.1, Appearance.setLayer: ISwerveObject slot 19 (+0x4c) of Appearance (kh_types.h
+   SwerveAppearanceVtbl): in an error frame, error -1101 (IndexOutOfBoundsException, as the spec says)
+   when layer is not in -63 .. 63, else the native object's (po->pNative, less 4 when not NULL) +0x1c =
+   layer; returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0102d788 -
+   0x0102d7f0 (the frame at sp, `add r0, r4, #0x3f` / `cmp r0, #0x7e` / `ldrhi` / `blhi 0x0102f7e0`,
+   `str r4, [r6, #0x1c]`; Ghidra had dropped the swv_TryPush and swv_ErrorToResult arguments). */
+int32 swvAppearance_SetLayer(ISwerveObject *po,int32 layer)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_98 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (0x7e < param_2 + 0x3fU) {
+  int32 result = 0;
+  int32 error;
+  uint8 *appearance;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    appearance = (uint8 *)po->pNative;
+    if (appearance != NULL)
+      appearance -= 4;
+    if ((uint32)(layer + 0x3f) > 0x7e)
       swv_Throw(INTEGER_MINUS_1101);
-    }
-    *(int *)(iVar1 + 0x1c) = param_2;
+    *(int32 *)(appearance + 0x1c) = layer;
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0102D7F8  (file offset 0x2D7F8)  FUN_0102d7f8 ================================================ */
-void FUN_0102d7f8(int param_1,int param_2)
+/* ==== 0x0102D7F8  (file offset 0x2D7F8)  swvAppearance_SetMaterial =================================== */
+/* JSR-184 1.1, Appearance.setMaterial: ISwerveObject slot 21 (+0x54) of Appearance (kh_types.h
+   SwerveAppearanceVtbl): the native Appearance (po->pNative, less 4 when not NULL) and the native
+   material (pMaterial's, less 4; NULL for none, which the spec allows) to
+   swvAppearance_SetMaterialValue, a tail jump (0x0102d814 `b 0x01021e64`; Ghidra had pasted its code
+   here). No error frame, no checks. r0 is left what the Value routine leaves (the object kept), which
+   no caller is known to read, hence void. Evidence: 0x0102d7f8 - 0x0102d814. */
+void swvAppearance_SetMaterial(ISwerveObject *po,ISwerveObject *pMaterial)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  
-  iVar2 = *(int *)(param_1 + 4);
-  if (iVar2 != 0) {
-    iVar2 = iVar2 + -4;
-  }
-  iVar3 = 0;
-  if (param_2 != 0) {
-    iVar3 = *(int *)(param_2 + 4);
-  }
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  iVar1 = *(int *)(iVar2 + 0x2c);
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar3 = FUN_01004848(iVar1,iVar3);
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  *(int *)(iVar2 + 0x2c) = iVar3;
-  return;
+  uint8 *appearance = (uint8 *)po->pNative;
+  uint8 *material = NULL;
+
+  if (appearance != NULL)
+    appearance -= 4;
+  if (pMaterial != NULL)
+    material = (uint8 *)pMaterial->pNative;
+  if (material != NULL)
+    material -= 4;
+  swvAppearance_SetMaterialValue(appearance,material);
 }
 
-/* ==== 0x0102D818  (file offset 0x2D818)  FUN_0102d818 ================================================ */
-void FUN_0102d818(int param_1,int param_2)
+/* ==== 0x0102D818  (file offset 0x2D818)  swvAppearance_SetPolygonMode ================================ */
+/* JSR-184 1.1, Appearance.setPolygonMode: ISwerveObject slot 27 (+0x6c) of Appearance (kh_types.h
+   SwerveAppearanceVtbl): the native Appearance (po->pNative, less 4 when not NULL) and the native
+   polygon mode (pPolygonMode's, less 4; NULL for none, which the spec allows) to
+   swvAppearance_SetPolygonModeValue, a tail jump (0x0102d834 `b 0x01022278`; Ghidra had pasted its code
+   here). No error frame, no checks. r0 is left what the Value routine leaves (the object kept), which
+   no caller is known to read, hence void. Evidence: 0x0102d818 - 0x0102d834. */
+void swvAppearance_SetPolygonMode(ISwerveObject *po,ISwerveObject *pPolygonMode)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  
-  iVar2 = *(int *)(param_1 + 4);
-  if (iVar2 != 0) {
-    iVar2 = iVar2 + -4;
-  }
-  iVar3 = 0;
-  if (param_2 != 0) {
-    iVar3 = *(int *)(param_2 + 4);
-  }
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  iVar1 = *(int *)(iVar2 + 0x28);
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar3 = FUN_01004848(iVar1,iVar3);
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  *(int *)(iVar2 + 0x28) = iVar3;
-  return;
+  uint8 *appearance = (uint8 *)po->pNative;
+  uint8 *mode = NULL;
+
+  if (appearance != NULL)
+    appearance -= 4;
+  if (pPolygonMode != NULL)
+    mode = (uint8 *)pPolygonMode->pNative;
+  if (mode != NULL)
+    mode -= 4;
+  swvAppearance_SetPolygonModeValue(appearance,mode);
 }
 
-/* ==== 0x0102D838  (file offset 0x2D838)  FUN_0102d838 ================================================ */
-undefined4 FUN_0102d838(int param_1,undefined4 param_2,int param_3)
+/* ==== 0x0102D838  (file offset 0x2D838)  swvAppearance_SetTexture ==================================== */
+/* JSR-184 1.1, Appearance.setTexture(index, texture): ISwerveObject slot 29 (+0x74) of Appearance
+   (kh_types.h SwerveAppearanceVtbl): in an error frame, swvAppearance_SetTextureValue with the native
+   Appearance (po->pNative, less 4 when not NULL), index and the native Texture2D (pTexture's, less 4;
+   NULL for none, which the spec allows), which raises the index error; returns 0, or on an error its
+   result code (swv_ErrorToResult). Evidence: 0x0102d838 - 0x0102d8a8 (the frame at sp + 4, `movs r2,
+   r5` / `ldrne r2, [r5, #4]` / `subne r2, r2, #4`, `bl 0x01023678`; Ghidra had dropped the swv_TryPush
+   and swv_ErrorToResult arguments). */
+int32 swvAppearance_SetTexture(ISwerveObject *po,uint32 index,ISwerveObject *pTexture)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_9c [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_9c));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_9c);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_3 != 0) {
-      iVar2 = *(int *)(param_3 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    FUN_01023678(iVar1,param_2,iVar2);
+  int32 result = 0;
+  int32 error;
+  uint8 *appearance;
+  uint8 *texture;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    appearance = (uint8 *)po->pNative;
+    if (appearance != NULL)
+      appearance -= 4;
+    texture = NULL;
+    if (pTexture != NULL)
+      texture = (uint8 *)pTexture->pNative;
+    if (texture != NULL)
+      texture -= 4;
+    swvAppearance_SetTextureValue(appearance,index,texture);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0102D8AC  (file offset 0x2D8AC)  swv_Create_Ext100 =========================================== */
