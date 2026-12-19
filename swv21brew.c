@@ -35352,7 +35352,7 @@ LAB_01026fe8:
     *(undefined4 *)(param_1[7] + 4) = 0;
     return -2;
   case 7:
-    iVar4 = FUN_01031224(puVar3[5],param_1,iVar4);
+    iVar4 = inflate_blocks((inflate_blocks_state *)puVar3[5],(z_stream *)param_1,iVar4);
     if (iVar4 == -3) {
       *(undefined4 *)param_1[7] = 0xd;
       *(undefined4 *)(param_1[7] + 4) = 0;
@@ -35365,7 +35365,8 @@ LAB_01026fe8:
       if (iVar4 != 1) {
         return iVar4;
       }
-      FUN_01031c04(*(undefined4 *)(param_1[7] + 0x14),param_1,param_1[7] + 4);
+      inflate_blocks_reset(*(inflate_blocks_state **)(param_1[7] + 0x14),(z_stream *)param_1,
+                           (uint32 *)(param_1[7] + 4));
       puVar3 = (undefined4 *)param_1[7];
       if (puVar3[3] == 0) {
         *puVar3 = 8;
@@ -44947,7 +44948,7 @@ void FUN_01031034(int param_1,int param_2)
   }
   if ((bVar2 && bVar3) && param_2 != 0) {
     if (*(int *)(iVar1 + 0x14) != 0) {
-      FUN_01031ae4(*(int *)(iVar1 + 0x14),param_1);
+      inflate_blocks_free(*(inflate_blocks_state **)(iVar1 + 0x14),(z_stream *)param_1);
     }
     /* zlib's zfree (z_stream +0x24, opaque +0x28; GUESS: FUN_0103d3c0, which the inflater's setup
        stores) */
@@ -44998,7 +44999,8 @@ undefined4 FUN_010311c4(int param_1,char *param_2,int param_3)
     else {
       iVar1 = 0;
     }
-    iVar1 = FUN_01031b30(param_1,iVar1,0x8000);
+    iVar1 = (int)inflate_blocks_new((z_stream *)param_1,
+                                    (uint32 (*)(uint32,const uint8 *,uint32))iVar1,0x8000);
     *(int *)(*(int *)(param_1 + 0x1c) + 0x14) = iVar1;
     if (iVar1 != 0) {
       FUN_010311d4(param_1);
@@ -45029,7 +45031,9 @@ undefined4 FUN_010311d4(int param_1,undefined4 param_2,undefined4 param_3,undefi
       uVar2 = 7;
     }
     *puVar1 = uVar2;
-    FUN_01031c04(*(undefined4 *)(*(int *)(param_1 + 0x1c) + 0x14),param_1,0,param_4,param_4);
+    /* Ghidra had added two arguments */
+    inflate_blocks_reset(*(inflate_blocks_state **)(*(int *)(param_1 + 0x1c) + 0x14),(z_stream *)param_1,
+                         NULL);
     uVar2 = 0;
   }
   else {
@@ -45038,540 +45042,473 @@ undefined4 FUN_010311d4(int param_1,undefined4 param_2,undefined4 param_3,undefi
   return uVar2;
 }
 
-/* ==== 0x01031224  (file offset 0x31224)  FUN_01031224 ================================================ */
-void FUN_01031224(undefined4 *param_1,int *param_2,int param_3)
+/* ==== 0x01031224  (file offset 0x31224)  inflate_blocks ============================================== */
+/* zlib 1.1.4's inflate_blocks(s, z, r) (infblock.c, Mark Adler): the block-level state machine of
+   inflate (TYPE 0, LENS, STORED, TABLE, BTREE, DTREE, CODES 6, DRY, DONE, BAD 9): reads a block header;
+   copies a stored block into the window; for a fixed block takes the trees from inflate_trees_fixed,
+   for a dynamic one reads the code-length codes in the order `border` (0x01040e04) and builds them with
+   inflate_trees_bits, then the literal / length and distance code lengths (the repeat codes 16 / 17 /
+   18) and the trees with inflate_trees_dynamic; makes a codes state with inflate_codes_new and runs
+   inflate_codes on it (returning through inflate_flush unless it ended the block); after the last block
+   flushes the window. Returns through inflate_flush (zlib's LEAVE): Z_STREAM_END (1) when all blocks
+   are out, Z_DATA_ERROR (-3) with z->msg "invalid block type", "invalid stored block lengths", "too
+   many length or distance symbols" or "invalid bit length repeat" (mode BAD), Z_MEM_ERROR (-4),
+   Z_STREAM_ERROR (-2) on a bad mode, or r when input or output runs out (Ghidra had made it void).
+   Called by inflate (FUN_01026d84). Evidence: 0x01031224 - 0x01031ac4 (the 10-way `addls pc, pc, r0,
+   lsl #2` switch on s->mode, the calls to inflate_trees_fixed / bits / dynamic, inflate_codes_new,
+   inflate_codes, inflate_codes_free, thunk_swv_memcpy and the four `bl inflate_flush`). */
+int32 inflate_blocks(inflate_blocks_state *s,z_stream *z,int32 r)
 
 {
-  uint uVar1;
-  undefined4 uVar2;
-  uint uVar3;
-  int iVar4;
-  uint uVar5;
-  int iVar6;
-  uint uVar7;
-  uint uVar8;
-  uint uVar9;
-  uint uVar10;
-  byte *pbVar11;
-  uint uVar12;
-  bool bVar13;
-  undefined4 local_48;
-  undefined4 local_44;
-  undefined4 local_40;
-  int local_3c;
-  uint local_38;
-  uint local_34;
-  uint local_30;
-  undefined4 *local_2c;
-  undefined4 *local_28;
-  
-  local_2c = param_1 + 5;
-  uVar12 = param_1[0xd];
-  pbVar11 = (byte *)*param_2;
-  uVar10 = param_2[1];
-  uVar9 = param_1[8];
-  uVar8 = param_1[7];
-  uVar1 = param_1[0xc];
-  local_28 = param_1 + 4;
-  local_38 = uVar1;
-  if (uVar1 <= uVar12) {
-    local_38 = param_1[0xb];
-  }
-  local_38 = local_38 - uVar12;
-  if (uVar12 < uVar1) {
-    local_38 = local_38 - 1;
-  }
-LAB_01031274:
-  uVar1 = uVar12;
-  switch(*param_1) {
-  case 0:
-    for (; uVar8 < 3; uVar8 = uVar8 + 8) {
-      if (uVar10 == 0) goto LAB_0103134c;
-      param_3 = 0;
-      uVar9 = uVar9 | (uint)*pbVar11 << (uVar8 & 0xff);
-      uVar10 = uVar10 - 1;
-      pbVar11 = pbVar11 + 1;
-    }
-    uVar1 = (uVar9 & 7) >> 1;
-    param_1[6] = uVar9 & 1;
-    if (uVar1 == 0) {
-      uVar1 = uVar8 - 3 & 7;
-      uVar9 = (uVar9 >> 3) >> uVar1;
-      uVar8 = (uVar8 - 3) - uVar1;
-      uVar2 = 1;
-      goto LAB_01031444;
-    }
-    if (uVar1 == 1) {
-      inflate_trees_fixed((uint32 *)&local_3c,(uint32 *)&local_40,(inflate_huft **)&local_44,
-                          (inflate_huft **)&local_48,(z_stream *)param_2);
-      iVar4 = (int)inflate_codes_new(local_3c,local_40,(inflate_huft *)local_44,(inflate_huft *)local_48,
-                                     (z_stream *)param_2);
-      param_1[1] = iVar4;
-      if (iVar4 != 0) {
-        uVar2 = 6;
-        uVar9 = uVar9 >> 3;
-        uVar8 = uVar8 - 3;
-        goto LAB_01031444;
-      }
-      goto LAB_010313c4;
-    }
-    if (uVar1 == 2) {
-      uVar9 = uVar9 >> 3;
-      uVar8 = uVar8 - 3;
-      uVar2 = 3;
-      goto LAB_01031444;
-    }
-    if (uVar1 == 3) {
-      *param_1 = 9;
-      param_2[6] = STRING_INVALID_BLOCK_TYPE_OFFSET + 0x103133c;
-      param_1[8] = uVar9 >> 3;
-      param_1[7] = uVar8 - 3;
-      param_3 = -3;
-LAB_01031a98:
-      param_2[1] = uVar10;
-      param_2[2] = (int)(pbVar11 + (param_2[2] - *param_2));
-      *param_2 = (int)pbVar11;
-      param_1[0xd] = uVar12;
-LAB_01031ab8:
-      inflate_flush((inflate_blocks_state *)param_1,(z_stream *)param_2,param_3);
-      return;
-    }
-    goto LAB_01031274;
-  case 1:
-    for (; uVar8 < 0x20; uVar8 = uVar8 + 8) {
-      if (uVar10 == 0) goto LAB_0103134c;
-      param_3 = 0;
-      uVar9 = uVar9 | (uint)*pbVar11 << (uVar8 & 0xff);
-      uVar10 = uVar10 - 1;
-      pbVar11 = pbVar11 + 1;
-    }
-    uVar1 = uVar9 & 0xffff;
-    if (uVar1 == ~uVar9 >> 0x10) {
-      uVar8 = 0;
-      param_1[1] = uVar1;
-      uVar2 = 0;
-      if (uVar1 != 0) {
-        uVar2 = 2;
-      }
-      uVar9 = 0;
-      if (uVar1 != 0) goto LAB_01031444;
-      if (param_1[6] == 0) goto LAB_01031440;
-LAB_01031438:
-      uVar2 = 7;
-      goto LAB_01031444;
-    }
-    *param_1 = 9;
-    iVar4 = STRING_INVALID_STORED_BLOCK_LENGTHS_OFFSET + 0x1031414;
-LAB_01031830:
-    param_2[6] = iVar4;
-    goto LAB_01031834;
-  case 2:
-    if (uVar10 == 0) {
-LAB_0103134c:
-      param_1[7] = uVar8;
-      param_1[8] = uVar9;
-      param_2[1] = uVar10;
-      param_2[2] = (int)(pbVar11 + (param_2[2] - *param_2));
-      *param_2 = (int)pbVar11;
-      param_1[0xd] = uVar12;
-      goto LAB_01031ab8;
-    }
-    if (local_38 == 0) {
-      if (param_1[0xb] == uVar12) {
-        uVar5 = param_1[0xc];
-        uVar1 = param_1[10];
-        if (uVar5 != uVar1) {
-          local_38 = uVar1;
-          if (uVar1 < uVar5) {
-            local_38 = (uVar5 - uVar1) - 1;
-          }
-          if (uVar5 < uVar1) {
-            local_38 = param_1[0xb] - uVar1;
-          }
-          uVar12 = uVar1;
-          if (local_38 != 0) goto LAB_01031504;
+  uint32 t;                 /* temporary storage */
+  uint32 b;                 /* bit buffer */
+  uint32 k;                 /* bits in bit buffer */
+  uint8 *p;                 /* input data pointer */
+  uint32 n;                 /* bytes available there */
+  uint8 *q;                 /* output window write pointer */
+  uint32 m;                 /* bytes to end of window or read pointer */
+  uint32 bl;                /* literal / length tree bits */
+  uint32 bd;                /* distance tree bits */
+  inflate_huft *tl;         /* literal / length tree */
+  inflate_huft *td;         /* distance tree */
+  inflate_codes_state *c;   /* the new codes state */
+  inflate_huft *h;          /* bit-length code */
+  uint32 i;                 /* index, extra bits of a repeat */
+  uint32 j;                 /* repeat count */
+  uint32 cl;                /* the code length or repeat code (zlib's c) */
+  int32 leave;              /* zlib's LEAVE: stop and flush */
+  const uint32 *border;     /* zlib's border[19]: the order of the bit length code lengths */
+
+  /* s->sub is zlib's union: left (sub[0]); trees: table (sub[0]), index (sub[1]), blens (sub[2]), bb
+     (sub[3]), tb (sub[4]); decode: codes (sub[0]) */
+
+  /* copy input/output information to locals (LOAD; the UPDATE macro restores) */
+  p = z->next_in;
+  n = z->avail_in;
+  b = s->bitb;
+  k = s->bitk;
+  q = s->write;
+  m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
+
+  /* process input based on current state */
+  leave = 0;
+  do {
+    switch (s->mode) {
+    case 0:   /* TYPE */
+      /* NEEDBITS(3) */
+      while (k < 3) {
+        if (n == 0) {
+          leave = 1;
+          break;
         }
+        r = 0;
+        n--;
+        b |= (uint32)*p++ << k;
+        k += 8;
       }
-      param_1[0xd] = uVar12;
-      /* Ghidra had dropped r (r2 still param_3) */
-      param_3 = inflate_flush((inflate_blocks_state *)param_1,(z_stream *)param_2,param_3);
-      uVar12 = param_1[0xc];
-      uVar1 = param_1[0xd];
-      if (uVar1 < uVar12) {
-        local_38 = (uVar12 - uVar1) - 1;
+      if (leave)
+        break;
+      t = b & 7;
+      s->last = t & 1;
+      switch (t >> 1) {
+      case 0:   /* stored */
+        b >>= 3;
+        k -= 3;
+        t = k & 7;   /* go to byte boundary */
+        b >>= t;
+        k -= t;
+        s->mode = 1;   /* LENS: get length of stored block */
+        break;
+      case 1:   /* fixed */
+        inflate_trees_fixed(&bl,&bd,&tl,&td,z);
+        s->sub[0] = (uint32)inflate_codes_new(bl,bd,tl,td,z);
+        if (s->sub[0] == 0) {
+          r = -4;   /* Z_MEM_ERROR */
+          leave = 1;
+          break;
+        }
+        b >>= 3;
+        k -= 3;
+        s->mode = 6;   /* CODES */
+        break;
+      case 2:   /* dynamic */
+        b >>= 3;
+        k -= 3;
+        s->mode = 3;   /* TABLE */
+        break;
+      case 3:   /* illegal */
+        b >>= 3;
+        k -= 3;
+        s->mode = 9;   /* BAD */
+        z->msg = (char *)(STRING_INVALID_BLOCK_TYPE_OFFSET + 0x103133c);
+        r = -3;   /* Z_DATA_ERROR */
+        leave = 1;
+        break;
       }
-      else {
-        local_38 = param_1[0xb] - uVar1;
+      break;
+    case 1:   /* LENS */
+      /* NEEDBITS(32) */
+      while (k < 32) {
+        if (n == 0) {
+          leave = 1;
+          break;
+        }
+        r = 0;
+        n--;
+        b |= (uint32)*p++ << k;
+        k += 8;
       }
-      if (param_1[0xb] == uVar1) {
-        uVar5 = param_1[10];
-        bVar13 = uVar12 < uVar5;
-        if (uVar12 != uVar5) {
-          if (uVar5 < uVar12) {
-            uVar12 = (uVar12 - uVar5) - 1;
+      if (leave)
+        break;
+      if (((~b >> 16) & 0xffff) != (b & 0xffff)) {
+        s->mode = 9;   /* BAD */
+        z->msg = (char *)(STRING_INVALID_STORED_BLOCK_LENGTHS_OFFSET + 0x1031414);
+        r = -3;   /* Z_DATA_ERROR */
+        leave = 1;
+        break;
+      }
+      s->sub[0] = b & 0xffff;
+      b = k = 0;   /* dump bits */
+      s->mode = s->sub[0] ? 2 : (s->last ? 7 : 0);   /* STORED : DRY : TYPE */
+      break;
+    case 2:   /* STORED */
+      if (n == 0) {
+        leave = 1;
+        break;
+      }
+      /* NEEDOUT */
+      if (m == 0) {
+        /* WRAP */
+        if (q == s->end && s->read != s->window) {
+          q = s->window;
+          m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
+        }
+        if (m == 0) {
+          /* FLUSH */
+          s->write = q;
+          r = inflate_flush(s,z,r);
+          q = s->write;
+          m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
+          /* WRAP */
+          if (q == s->end && s->read != s->window) {
+            q = s->window;
+            m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
           }
-          uVar1 = uVar5;
-          local_38 = uVar12;
-          if (bVar13) {
-            local_38 = param_1[0xb] - uVar5;
+          if (m == 0) {
+            leave = 1;
+            break;
           }
         }
       }
-      if (local_38 != 0) goto LAB_01031504;
-      goto LAB_01031a50;
-    }
-LAB_01031504:
-    local_34 = param_1[1];
-    if (uVar10 < (uint)param_1[1]) {
-      local_34 = uVar10;
-    }
-    param_3 = 0;
-    if (local_38 < local_34) {
-      local_34 = local_38;
-    }
-    /* the count restored from r2: Ghidra had dropped it */
-    thunk_swv_memcpy(uVar1,pbVar11,local_34);
-    pbVar11 = pbVar11 + local_34;
-    local_38 = local_38 - local_34;
-    uVar10 = uVar10 - local_34;
-    uVar12 = uVar1 + local_34;
-    iVar4 = param_1[1];
-    param_1[1] = iVar4 - local_34;
-    if (iVar4 - local_34 == 0) {
-      if (param_1[6] != 0) goto LAB_01031438;
-      goto LAB_01031440;
-    }
-    goto LAB_01031274;
-  case 3:
-    for (; uVar8 < 0xe; uVar8 = uVar8 + 8) {
-      if (uVar10 == 0) goto LAB_0103134c;
-      param_3 = 0;
-      uVar9 = uVar9 | (uint)*pbVar11 << (uVar8 & 0xff);
-      uVar10 = uVar10 - 1;
-      pbVar11 = pbVar11 + 1;
-    }
-    param_1[1] = uVar9 & 0x3fff;
-    if ((0x1d < (uVar9 & 0x1f)) || (0x1d < (uVar9 & 0x3ff) >> 5)) {
-      *param_1 = 9;
-      iVar4 = STRING_TOO_MANY_LENGTH_OR_DISTANCE_SYMBOLS_OFFSET + 0x10315dc;
-      goto LAB_01031830;
-    }
-    /* zlib's zalloc (z_stream +0x20, opaque +0x28; GUESS: FUN_0103d3b8, which the inflater's setup
-       stores) */
-    iVar4 = (*(code *)param_2[8])(param_2[10],(uVar9 & 0x1f) + ((uVar9 & 0x3ff) >> 5) + 0x102,4);
-    param_1[3] = iVar4;
-    if (iVar4 != 0) {
-      param_1[2] = 0;
-      *param_1 = 4;
-      uVar9 = uVar9 >> 0xe;
-      uVar8 = uVar8 - 0xe;
-      goto LAB_01031624;
-    }
-    param_3 = -4;
-    break;
-  case 4:
-LAB_01031624:
-    iVar6 = DATA_AT_01040E04_OFFSET + 0x1031634;
-    iVar4 = param_3;
-    while (uVar1 = param_1[2], param_3 = iVar4, uVar1 < ((uint)param_1[1] >> 10) + 4) {
-      for (; uVar8 < 3; uVar8 = uVar8 + 8) {
-        if (uVar10 == 0) goto LAB_0103134c;
-        param_3 = 0;
-        uVar9 = uVar9 | (uint)*pbVar11 << (uVar8 & 0xff);
-        uVar10 = uVar10 - 1;
-        pbVar11 = pbVar11 + 1;
-      }
-      param_1[2] = uVar1 + 1;
-      *(uint *)(param_1[3] + *(int *)(iVar6 + uVar1 * 4) * 4) = uVar9 & 7;
-      uVar9 = uVar9 >> 3;
-      uVar8 = uVar8 - 3;
-      iVar4 = param_3;
-    }
-    while (uVar1 = param_1[2], uVar1 < 0x13) {
-      param_1[2] = uVar1 + 1;
-      *(undefined4 *)(param_1[3] + *(int *)(iVar6 + uVar1 * 4) * 4) = 0;
-    }
-    param_1[4] = 7;
-    param_3 = inflate_trees_bits((uint32 *)param_1[3],(uint32 *)local_28,(inflate_huft **)local_2c,
-                                 (inflate_huft *)param_1[9],(z_stream *)param_2);
-    if (param_3 != 0) {
-      if (param_3 == -3) {
-        /* zlib's zfree (z_stream +0x24, opaque +0x28; GUESS: FUN_0103d3c0, which the inflater's setup
-           stores) */
-        (*(code *)param_2[9])(param_2[10],param_1[3]);
-        *param_1 = 9;
-      }
-      goto LAB_0103134c;
-    }
-    *param_1 = 5;
-    param_1[2] = 0;
-    goto LAB_01031864;
-  case 5:
-    iVar4 = param_3;
-LAB_01031864:
-    while( true ) {
-      local_30 = (param_1[1] & 0x1f) + ((param_1[1] & 0x3ff) >> 5) + 0x102;
-      uVar1 = param_1[2];
-      if (local_30 <= uVar1) break;
-      param_3 = iVar4;
-      for (; uVar8 < (uint)param_1[4]; uVar8 = uVar8 + 8) {
-        if (uVar10 == 0) goto LAB_0103134c;
-        param_3 = 0;
-        uVar9 = uVar9 | (uint)*pbVar11 << (uVar8 & 0xff);
-        uVar10 = uVar10 - 1;
-        pbVar11 = pbVar11 + 1;
-      }
-      iVar4 = param_1[5] + (*(uint *)(DATA_AT_010425CC_OFFSET + 0x103174c + param_1[4] * 4) & uVar9) * 8;
-      uVar5 = (uint)*(byte *)(iVar4 + 1);
-      uVar7 = *(uint *)(iVar4 + 4);
-      if (uVar7 < 0x10) {
-        param_1[2] = uVar1 + 1;
-        uVar9 = uVar9 >> uVar5;
-        uVar8 = uVar8 - uVar5;
-        *(uint *)(param_1[3] + uVar1 * 4) = uVar7;
-        iVar4 = param_3;
-      }
-      else {
-        if (uVar7 == 0x12) {
-          uVar3 = 7;
-          local_3c = 0xb;
+      r = 0;
+      t = s->sub[0];
+      if (t > n)
+        t = n;
+      if (t > m)
+        t = m;
+      thunk_swv_memcpy(q,p,t);
+      p += t;
+      n -= t;
+      q += t;
+      m -= t;
+      if ((s->sub[0] -= t) != 0)
+        break;
+      s->mode = s->last ? 7 : 0;   /* DRY : TYPE */
+      break;
+    case 3:   /* TABLE */
+      /* NEEDBITS(14) */
+      while (k < 14) {
+        if (n == 0) {
+          leave = 1;
+          break;
         }
-        else {
-          uVar3 = uVar7 - 0xe;
-          local_3c = 3;
-        }
-        for (; uVar8 < uVar5 + uVar3; uVar8 = uVar8 + 8) {
-          if (uVar10 == 0) goto LAB_0103134c;
-          param_3 = 0;
-          uVar9 = uVar9 | (uint)*pbVar11 << (uVar8 & 0xff);
-          uVar10 = uVar10 - 1;
-          pbVar11 = pbVar11 + 1;
-        }
-        iVar4 = (*(uint *)(DATA_AT_010425CC_OFFSET_2 + 0x10317d8 + uVar3 * 4) & uVar9 >> uVar5) + local_3c;
-        uVar8 = (uVar8 - uVar5) - uVar3;
-        uVar9 = (uVar9 >> uVar5) >> (uVar3 & 0xff);
-        if (local_30 < uVar1 + iVar4) {
-LAB_01031810:
-          /* zlib's zfree (z_stream +0x24, opaque +0x28; GUESS: FUN_0103d3c0, which the inflater's setup
-             stores) */
-          (*(code *)param_2[9])(param_2[10],param_1[3]);
-          *param_1 = 9;
-          iVar4 = STRING_INVALID_BIT_LENGTH_REPEAT_OFFSET + 0x1031834;
-          goto LAB_01031830;
-        }
-        if (uVar7 == 0x10) {
-          if (uVar1 == 0) goto LAB_01031810;
-          uVar2 = *(undefined4 *)(param_1[3] + uVar1 * 4 + -4);
-        }
-        else {
-          uVar2 = 0;
-        }
-        do {
-          uVar5 = uVar1 + 1;
-          iVar4 = iVar4 + -1;
-          *(undefined4 *)(param_1[3] + uVar1 * 4) = uVar2;
-          uVar1 = uVar5;
-        } while (iVar4 != 0);
-        param_1[2] = uVar5;
-        iVar4 = param_3;
+        r = 0;
+        n--;
+        b |= (uint32)*p++ << k;
+        k += 8;
       }
-    }
-    param_1[5] = 0;
-    local_3c = 9;
-    local_40 = 6;
-    local_34 = inflate_trees_dynamic((param_1[1] & 0x1f) + 0x101,((param_1[1] & 0x3ff) >> 5) + 1,
-                                     (uint32 *)param_1[3],(uint32 *)&local_3c,(uint32 *)&local_40,
-                                     (inflate_huft **)&local_44,(inflate_huft **)&local_48,
-                                     (inflate_huft *)param_1[9],(z_stream *)param_2);
-    if (local_34 != 0) {
-      uVar1 = local_34;
-      if (local_34 == 0xfffffffd) {
-        /* zlib's zfree (z_stream +0x24, opaque +0x28; GUESS: FUN_0103d3c0, which the inflater's setup
-           stores) */
-        (*(code *)param_2[9])(param_2[10],param_1[3]);
-        *param_1 = 9;
-        uVar1 = local_34;
+      if (leave)
+        break;
+      s->sub[0] = t = b & 0x3fff;
+      if ((t & 0x1f) > 29 || ((t >> 5) & 0x1f) > 29) {
+        s->mode = 9;   /* BAD */
+        z->msg = (char *)(STRING_TOO_MANY_LENGTH_OR_DISTANCE_SYMBOLS_OFFSET + 0x10315dc);
+        r = -3;   /* Z_DATA_ERROR */
+        leave = 1;
+        break;
       }
-LAB_01031918:
-      param_1[7] = uVar8;
-      param_1[8] = uVar9;
-      param_2[1] = uVar10;
-      param_2[2] = (int)(pbVar11 + (param_2[2] - *param_2));
-      *param_2 = (int)pbVar11;
-      param_1[0xd] = uVar12;
-      inflate_flush((inflate_blocks_state *)param_1,(z_stream *)param_2,uVar1);
-      return;
+      t = 258 + (t & 0x1f) + ((t >> 5) & 0x1f);
+      if ((s->sub[2] = (uint32)(*z->zalloc)(z->opaque,t,sizeof(uint32))) == 0) {
+        r = -4;   /* Z_MEM_ERROR */
+        leave = 1;
+        break;
+      }
+      b >>= 14;
+      k -= 14;
+      s->sub[1] = 0;
+      s->mode = 4;   /* BTREE */
+      /* falls through */
+    case 4:   /* BTREE */
+      border = (const uint32 *)(DATA_AT_01040E04_OFFSET + 0x1031634);
+      while (s->sub[1] < 4 + (s->sub[0] >> 10)) {
+        /* NEEDBITS(3) */
+        while (k < 3) {
+          if (n == 0) {
+            leave = 1;
+            break;
+          }
+          r = 0;
+          n--;
+          b |= (uint32)*p++ << k;
+          k += 8;
+        }
+        if (leave)
+          break;
+        ((uint32 *)s->sub[2])[border[s->sub[1]++]] = b & 7;
+        b >>= 3;
+        k -= 3;
+      }
+      if (leave)
+        break;
+      while (s->sub[1] < 19)
+        ((uint32 *)s->sub[2])[border[s->sub[1]++]] = 0;
+      s->sub[3] = 7;
+      t = (uint32)inflate_trees_bits((uint32 *)s->sub[2],&s->sub[3],(inflate_huft **)&s->sub[4],s->hufts,
+                                     z);
+      if (t != 0) {
+        r = (int32)t;
+        if (r == -3) {   /* Z_DATA_ERROR */
+          (*z->zfree)(z->opaque,(void *)s->sub[2]);   /* ZFREE(z, s->sub.trees.blens) */
+          s->mode = 9;   /* BAD */
+        }
+        leave = 1;
+        break;
+      }
+      s->sub[1] = 0;
+      s->mode = 5;   /* DTREE */
+      /* falls through */
+    case 5:   /* DTREE */
+      while (t = s->sub[0], s->sub[1] < 258 + (t & 0x1f) + ((t >> 5) & 0x1f)) {
+        t = s->sub[3];
+        /* NEEDBITS(t) */
+        while (k < t) {
+          if (n == 0) {
+            leave = 1;
+            break;
+          }
+          r = 0;
+          n--;
+          b |= (uint32)*p++ << k;
+          k += 8;
+        }
+        if (leave)
+          break;
+        h = (inflate_huft *)s->sub[4] + (b & ((const uint32 *)(DATA_AT_010425CC_OFFSET + 0x103174c))[t]);
+        t = h->bits;
+        cl = h->base;
+        if (cl < 16) {
+          b >>= t;
+          k -= t;
+          ((uint32 *)s->sub[2])[s->sub[1]++] = cl;
+        }
+        else {   /* c == 16..18 */
+          i = cl == 18 ? 7 : cl - 14;
+          j = cl == 18 ? 11 : 3;
+          /* NEEDBITS(t + i) */
+          while (k < t + i) {
+            if (n == 0) {
+              leave = 1;
+              break;
+            }
+            r = 0;
+            n--;
+            b |= (uint32)*p++ << k;
+            k += 8;
+          }
+          if (leave)
+            break;
+          b >>= t;
+          k -= t;
+          j += b & ((const uint32 *)(DATA_AT_010425CC_OFFSET_2 + 0x10317d8))[i];
+          b >>= i;
+          k -= i;
+          i = s->sub[1];
+          t = s->sub[0];
+          if (i + j > 258 + (t & 0x1f) + ((t >> 5) & 0x1f) || (cl == 16 && i < 1)) {
+            (*z->zfree)(z->opaque,(void *)s->sub[2]);   /* ZFREE(z, s->sub.trees.blens) */
+            s->mode = 9;   /* BAD */
+            z->msg = (char *)(STRING_INVALID_BIT_LENGTH_REPEAT_OFFSET + 0x1031834);
+            r = -3;   /* Z_DATA_ERROR */
+            leave = 1;
+            break;
+          }
+          cl = cl == 16 ? ((uint32 *)s->sub[2])[i - 1] : 0;
+          do {
+            ((uint32 *)s->sub[2])[i++] = cl;
+          } while (--j);
+          s->sub[1] = i;
+        }
+      }
+      if (leave)
+        break;
+      s->sub[4] = 0;
+      bl = 9;   /* must be <= 9 for lookahead assumptions */
+      bd = 6;   /* must be <= 9 for lookahead assumptions */
+      t = s->sub[0];
+      t = (uint32)inflate_trees_dynamic(257 + (t & 0x1f),1 + ((t >> 5) & 0x1f),(uint32 *)s->sub[2],&bl,&bd,
+                                        &tl,&td,s->hufts,z);
+      if (t != 0) {
+        if (t == (uint32)-3) {   /* Z_DATA_ERROR */
+          (*z->zfree)(z->opaque,(void *)s->sub[2]);   /* ZFREE(z, s->sub.trees.blens) */
+          s->mode = 9;   /* BAD */
+        }
+        r = (int32)t;
+        leave = 1;
+        break;
+      }
+      if ((c = inflate_codes_new(bl,bd,tl,td,z)) == NULL) {
+        r = -4;   /* Z_MEM_ERROR */
+        leave = 1;
+        break;
+      }
+      s->sub[0] = (uint32)c;
+      (*z->zfree)(z->opaque,(void *)s->sub[2]);   /* ZFREE(z, s->sub.trees.blens) */
+      s->mode = 6;   /* CODES */
+      /* falls through */
+    case 6:   /* CODES */
+      /* UPDATE */
+      s->bitb = b;
+      s->bitk = k;
+      z->avail_in = n;
+      z->total_in += (uint32)(p - z->next_in);
+      z->next_in = p;
+      s->write = q;
+      if ((r = inflate_codes(s,z,r)) != 1)   /* Z_STREAM_END */
+        return inflate_flush(s,z,r);
+      r = 0;
+      inflate_codes_free((inflate_codes_state *)s->sub[0],z);
+      /* LOAD */
+      p = z->next_in;
+      n = z->avail_in;
+      b = s->bitb;
+      k = s->bitk;
+      q = s->write;
+      m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
+      if (!s->last) {
+        s->mode = 0;   /* TYPE */
+        break;
+      }
+      s->mode = 7;   /* DRY */
+      /* falls through */
+    case 7:   /* DRY */
+      /* FLUSH */
+      s->write = q;
+      r = inflate_flush(s,z,r);
+      q = s->write;
+      m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
+      if (s->read != s->write) {
+        leave = 1;
+        break;
+      }
+      s->mode = 8;   /* DONE */
+      /* falls through */
+    case 8:   /* DONE */
+      r = 1;   /* Z_STREAM_END */
+      leave = 1;
+      break;
+    case 9:   /* BAD */
+      r = -3;   /* Z_DATA_ERROR */
+      leave = 1;
+      break;
+    default:
+      r = -2;   /* Z_STREAM_ERROR */
+      leave = 1;
+      break;
     }
-    iVar4 = (int)inflate_codes_new(local_3c,local_40,(inflate_huft *)local_44,(inflate_huft *)local_48,
-                                   (z_stream *)param_2);
-    if (iVar4 == 0) {
-LAB_010313c4:
-      uVar1 = 0xfffffffc;
-      goto LAB_01031918;
-    }
-    param_1[1] = iVar4;
-    /* zlib's zfree (z_stream +0x24, opaque +0x28; GUESS: FUN_0103d3c0, which the inflater's setup
-       stores) */
-    (*(code *)param_2[9])(param_2[10],param_1[3]);
-    *param_1 = 6;
-LAB_01031990:
-    param_1[7] = uVar8;
-    param_1[8] = uVar9;
-    param_2[1] = uVar10;
-    param_2[2] = (int)(pbVar11 + (param_2[2] - *param_2));
-    *param_2 = (int)pbVar11;
-    param_1[0xd] = uVar12;
-    /* Ghidra had dropped r (r2 is fp, the r param_3 holds) */
-    param_3 = inflate_codes((inflate_blocks_state *)param_1,(z_stream *)param_2,param_3);
-    if (param_3 != 1) goto LAB_01031ab8;
-    param_3 = 0;
-    inflate_codes_free((inflate_codes_state *)param_1[1],(z_stream *)param_2);
-    uVar12 = param_1[0xd];
-    uVar10 = param_2[1];
-    pbVar11 = (byte *)*param_2;
-    uVar8 = param_1[7];
-    uVar9 = param_1[8];
-    if (uVar12 < (uint)param_1[0xc]) {
-      local_38 = (param_1[0xc] - uVar12) - 1;
-    }
-    else {
-      local_38 = param_1[0xb] - uVar12;
-    }
-    if (param_1[6] == 0) {
-LAB_01031440:
-      uVar2 = 0;
-LAB_01031444:
-      *param_1 = uVar2;
-      goto LAB_01031274;
-    }
-    *param_1 = 7;
-LAB_01031a2c:
-    param_1[0xd] = uVar12;
-    param_3 = inflate_flush((inflate_blocks_state *)param_1,(z_stream *)param_2,param_3);
-    uVar1 = param_1[0xd];
-    if (param_1[0xc] != uVar1) {
-LAB_01031a50:
-      param_1[7] = uVar8;
-      param_1[8] = uVar9;
-      param_2[1] = uVar10;
-      param_2[2] = (int)(pbVar11 + (param_2[2] - *param_2));
-      *param_2 = (int)pbVar11;
-      param_1[0xd] = uVar1;
-      goto LAB_01031ab8;
-    }
-    *param_1 = 8;
-LAB_01031a84:
-    param_3 = 1;
-    uVar12 = uVar1;
-    break;
-  case 6:
-    goto LAB_01031990;
-  case 7:
-    goto LAB_01031a2c;
-  case 8:
-    goto LAB_01031a84;
-  case 9:
-LAB_01031834:
-    param_3 = -3;
-    break;
-  default:
-    param_3 = -2;
-  }
-  param_1[7] = uVar8;
-  param_1[8] = uVar9;
-  goto LAB_01031a98;
+  } while (!leave);
+
+  /* LEAVE: UPDATE, then inflate_flush */
+  s->bitb = b;
+  s->bitk = k;
+  z->avail_in = n;
+  z->total_in += (uint32)(p - z->next_in);
+  z->next_in = p;
+  s->write = q;
+  return inflate_flush(s,z,r);
 }
 
-/* ==== 0x01031AE4  (file offset 0x31AE4)  FUN_01031ae4 ================================================ */
-undefined4 FUN_01031ae4(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01031AE4  (file offset 0x31AE4)  inflate_blocks_free ========================================= */
+/* zlib 1.1.4's inflate_blocks_free(s, z) (infblock.c, Mark Adler): resets the blocks state
+   (inflate_blocks_reset(s, z, NULL), which frees a codes state or bit-length array in use) and frees
+   the window, the Huffman table space and the state through zfree; returns Z_OK (0). Called by
+   inflateEnd. Evidence: 0x01031ae4 - 0x01031b2c (`mov r2, #0` / `bl inflate_blocks_reset`, `ldr r0,
+   [r4, #0x28]` / `#0x24` and the three zfree `blx`, `mov r0, #0`). */
+int32 inflate_blocks_free(inflate_blocks_state *s,z_stream *z)
 
 {
-  FUN_01031c04(param_1,param_2,0,param_4,param_4);
-  /* zlib's zfree (z_stream +0x24, opaque +0x28; GUESS: FUN_0103d3c0, which the inflater's setup stores) */
-  (**(code **)(param_2 + 0x24))(*(undefined4 *)(param_2 + 0x28),*(undefined4 *)(param_1 + 0x28));
-  /* zlib's zfree (z_stream +0x24, opaque +0x28; GUESS: FUN_0103d3c0, which the inflater's setup stores) */
-  (**(code **)(param_2 + 0x24))(*(undefined4 *)(param_2 + 0x28),*(undefined4 *)(param_1 + 0x24));
-  /* zlib's zfree (z_stream +0x24, opaque +0x28; GUESS: FUN_0103d3c0, which the inflater's setup stores) */
-  (**(code **)(param_2 + 0x24))(*(undefined4 *)(param_2 + 0x28),param_1);
-  return 0;
+  inflate_blocks_reset(s,z,NULL);
+  (*z->zfree)(z->opaque,s->window);
+  (*z->zfree)(z->opaque,s->hufts);
+  (*z->zfree)(z->opaque,s);
+  return 0;   /* Z_OK */
 }
 
-/* ==== 0x01031B30  (file offset 0x31B30)  FUN_01031b30 ================================================ */
-undefined4 * FUN_01031b30(int param_1,undefined4 param_2,int param_3,undefined4 param_4)
+/* ==== 0x01031B30  (file offset 0x31B30)  inflate_blocks_new ========================================== */
+/* zlib 1.1.4's inflate_blocks_new(z, c, w) (infblock.c, Mark Adler): allocates the blocks state (0x40
+   bytes), its Huffman table space (MANY = 1440 entries of 8 bytes) and the w-byte sliding window
+   through zalloc, freeing what it got through zfree when one fails (then NULL); sets end, the check
+   function c (adler32, or NULL for a raw stream) and mode TYPE, and resets it with
+   inflate_blocks_reset(s, z, NULL). Called by inflateInit2_ (w = 0x8000, a 15-bit window). Evidence:
+   0x01031b30 - 0x01031c00 (`mov r1, #1` / `mov r2, #0x40`, `mov r1, #8` / `mov r2, #0x5a0`, the three
+   zfree / two zalloc `blx`, `bl inflate_blocks_reset`). */
+inflate_blocks_state *inflate_blocks_new(z_stream *z,uint32 (*c)(uint32 check,const uint8 *buf,uint32 len),
+                                         uint32 w)
 
 {
-  undefined4 *puVar1;
-  int iVar2;
-  
-  puVar1 = (undefined4 *)
-           /* zlib's zalloc (z_stream +0x20, opaque +0x28; GUESS: FUN_0103d3b8, which the inflater's
-              setup stores) */
-           (**(code **)(param_1 + 0x20))
-                     (*(undefined4 *)(param_1 + 0x28),1,0x40,*(code **)(param_1 + 0x20),param_4);
-  if (puVar1 != (undefined4 *)0x0) {
-    /* zlib's zalloc (z_stream +0x20, opaque +0x28; GUESS: FUN_0103d3b8, which the inflater's setup
-       stores) */
-    iVar2 = (**(code **)(param_1 + 0x20))(*(undefined4 *)(param_1 + 0x28),8,0x5a0);
-    puVar1[9] = iVar2;
-    if (iVar2 == 0) {
-      /* zlib's zfree (z_stream +0x24, opaque +0x28; GUESS: FUN_0103d3c0, which the inflater's setup
-         stores) */
-      (**(code **)(param_1 + 0x24))(*(undefined4 *)(param_1 + 0x28),puVar1);
-    }
-    else {
-      /* zlib's zalloc (z_stream +0x20, opaque +0x28; GUESS: FUN_0103d3b8, which the inflater's setup
-         stores) */
-      iVar2 = (**(code **)(param_1 + 0x20))(*(undefined4 *)(param_1 + 0x28),1,param_3);
-      puVar1[10] = iVar2;
-      if (iVar2 != 0) {
-        puVar1[0xb] = iVar2 + param_3;
-        *puVar1 = 0;
-        puVar1[0xe] = param_2;
-        FUN_01031c04(puVar1,param_1,0);
-        return puVar1;
-      }
-      /* zlib's zfree (z_stream +0x24, opaque +0x28; GUESS: FUN_0103d3c0, which the inflater's setup
-         stores) */
-      (**(code **)(param_1 + 0x24))(*(undefined4 *)(param_1 + 0x28),puVar1[9]);
-      /* zlib's zfree (z_stream +0x24, opaque +0x28; GUESS: FUN_0103d3c0, which the inflater's setup
-         stores) */
-      (**(code **)(param_1 + 0x24))(*(undefined4 *)(param_1 + 0x28),puVar1);
-    }
+  inflate_blocks_state *s;
+
+  if ((s = (inflate_blocks_state *)(*z->zalloc)(z->opaque,1,sizeof(inflate_blocks_state))) == NULL)
+    return s;
+  if ((s->hufts = (inflate_huft *)(*z->zalloc)(z->opaque,sizeof(inflate_huft),1440)) == NULL) {
+    (*z->zfree)(z->opaque,s);
+    return NULL;
   }
-  return (undefined4 *)0x0;
+  if ((s->window = (uint8 *)(*z->zalloc)(z->opaque,1,w)) == NULL) {
+    (*z->zfree)(z->opaque,s->hufts);
+    (*z->zfree)(z->opaque,s);
+    return NULL;
+  }
+  s->end = s->window + w;
+  s->checkfn = c;
+  s->mode = 0;   /* TYPE */
+  inflate_blocks_reset(s,z,NULL);
+  return s;
 }
 
-/* ==== 0x01031C04  (file offset 0x31C04)  FUN_01031c04 ================================================ */
-void FUN_01031c04(int *param_1,int param_2,int *param_3,undefined4 param_4)
+/* ==== 0x01031C04  (file offset 0x31C04)  inflate_blocks_reset ======================================== */
+/* zlib 1.1.4's inflate_blocks_reset(s, z, c) (infblock.c, Mark Adler): stores the running check in *c
+   when c is not NULL, frees the bit-length array of a dynamic header in progress (modes BTREE 4 / DTREE
+   5) through zfree or the codes state (mode CODES 6) through inflate_codes_free, then sets mode TYPE
+   (0), empties the bit buffer and the window (read = write = window) and restarts the check with
+   checkfn(0, NULL, 0) into s->check and z->adler when there is a checkfn. Called by inflate_blocks_new,
+   inflate_blocks_free, inflate (at the end of the blocks) and inflateReset. Evidence: 0x01031c04 -
+   0x01031c8c (`cmp #4` / `cmp #5`, `cmp #6` / `bl inflate_codes_free`, the stores to +0, +0x1c, +0x20,
+   +0x30, +0x34, `ldr r3, [r4, #0x38]` / `blx r3`). */
+void inflate_blocks_reset(inflate_blocks_state *s,z_stream *z,uint32 *c)
 
 {
-  int iVar1;
-  
-  if (param_3 != (int *)0x0) {
-    *param_3 = param_1[0xf];
-  }
-  if (*param_1 == 4 || *param_1 == 5) {
-    /* zlib's zfree (z_stream +0x24, opaque +0x28; GUESS: FUN_0103d3c0, which the inflater's setup
-       stores) */
-    (**(code **)(param_2 + 0x24))
-              (*(undefined4 *)(param_2 + 0x28),param_1[3],*(code **)(param_2 + 0x24),param_4,param_4
-              );
-  }
-  if (*param_1 == 6) {
-    inflate_codes_free((inflate_codes_state *)param_1[1],(z_stream *)param_2);
-  }
-  *param_1 = 0;
-  param_1[7] = 0;
-  param_1[8] = 0;
-  param_1[0xd] = param_1[10];
-  param_1[0xc] = param_1[10];
-  if ((code *)param_1[0xe] != (code *)0x0) {
-    /* the inflater's check function (+0x38, with +0x3c; GUESS: the Adler-32) */
-    iVar1 = (*(code *)param_1[0xe])(0,0,0);
-    param_1[0xf] = iVar1;
-    *(int *)(param_2 + 0x30) = iVar1;
-  }
-  return;
+  if (c != NULL)
+    *c = s->check;
+  if (s->mode == 4 || s->mode == 5)   /* BTREE, DTREE */
+    (*z->zfree)(z->opaque,(void *)s->sub[2]);   /* ZFREE(z, s->sub.trees.blens) */
+  if (s->mode == 6)   /* CODES */
+    inflate_codes_free((inflate_codes_state *)s->sub[0],z);
+  s->mode = 0;   /* TYPE */
+  s->bitk = 0;
+  s->bitb = 0;
+  s->read = s->write = s->window;
+  if (s->checkfn != NULL)
+    z->adler = s->check = (*s->checkfn)(0,NULL,0);
 }
 
 /* ==== 0x01031C90  (file offset 0x31C90)  inflate_codes =============================================== */
@@ -45882,8 +45819,8 @@ int32 inflate_codes(inflate_blocks_state *s,z_stream *z,int32 r)
 /* ==== 0x0103224C  (file offset 0x3224C)  inflate_codes_free ========================================== */
 /* zlib 1.1.4's inflate_codes_free(c, z) (infcodes.c, Mark Adler): frees the codes state c through the
    stream's zfree, ZFREE(z, c) = (*z->zfree)(z->opaque, c). The call is the binary's tail jump (`bx
-   r2`), so r0 is what zfree leaves: void, as zlib's. Called by FUN_01031224 (inflate_blocks, when
-   inflate_codes ends a block) and FUN_01031c04 (inflate_blocks_reset, in mode CODES, 6). Evidence:
+   r2`), so r0 is what zfree leaves: void, as zlib's. Called by inflate_blocks (when
+   inflate_codes ends a block) and inflate_blocks_reset (in mode CODES, 6). Evidence:
    0x0103224c - 0x0103225c (`ldr r2, [r1, #0x24]!` / `ldr r0, [r1, #4]` / `mov r1, r3` / `bx r2`). */
 void inflate_codes_free(inflate_codes_state *c,z_stream *z)
 
@@ -45897,8 +45834,8 @@ void inflate_codes_free(inflate_codes_state *c,z_stream *z)
    through the stream's zalloc, ZALLOC(z, 1, sizeof(struct inflate_codes_state)) (0x1c bytes), and when
    it got one sets mode START (0), the bits per branch bl and bd (bytes, +0x10 / +0x11) and the literal
    / length and distance trees tl and td (+0x14 / +0x18); returns it, or NULL (Ghidra had made it void,
-   with two arguments too many on the zalloc call). Called by FUN_01031224 (inflate_blocks: the fixed
-   trees from inflate_trees_fixed, inflate_trees_fixed, and the dynamic ones). Evidence: 0x01032260 -
+   with two arguments too many on the zalloc call). Called by inflate_blocks (the fixed
+   trees from inflate_trees_fixed, and the dynamic ones). Evidence: 0x01032260 -
    0x010322a8 (`ldr r3, [r1, #0x20]!` / `ldr r0, [r1, #8]` / `mov r1, #1` / `mov r2, #0x1c` / `blx r3`,
    `strne` / `strbne` at +0, +0x10, +0x11, +0x14, +0x18). */
 inflate_codes_state *inflate_codes_new(uint32 bl,uint32 bd,inflate_huft *tl,inflate_huft *td,z_stream *z)
@@ -46132,15 +46069,15 @@ int32 inflate_fast(uint32 bl,uint32 bd,inflate_huft *tl,inflate_huft *td,inflate
 }
 
 /* ==== 0x01032658  (file offset 0x32658)  inflate_flush =============================================== */
-/* zlib 1.1.4's inflate_flush(s, z, r) (infutil.c, Mark Adler): copies as much as the output has room
-   for from the sliding window (s->read up to s->write, or to s->end and then from s->window up to
-   s->write) to z->next_out, counting it off avail_out and into total_out and running the check function
-   (s->checkfn, the stream's adler32 when it is set) over it into s->check and z->adler; r Z_BUF_ERROR
-   (-5) becomes Z_OK when anything was copied; returns r. zmemcpy is the engine's memcpy
-   (thunk_swv_memcpy). Called by inflate_blocks (FUN_01031224) and inflate_codes (also its tail jump), the
-   FLUSH / LEAVE macros. Evidence: 0x01032658 - 0x01032788 (the `ldr [r4, #0x30]` / `#0x34` / `#0x2c`
-   window pointers, `cmn r6, #5`, `ldr r3, [r4, #0x38]` / `blx r3` / `str r0, [r4, #0x3c]` / `str r0,
-   [r5, #0x30]`, the two `bl` thunk_swv_memcpy). */
+/* zlib 1.1.4's inflate_flush(s, z, r) (infutil.c, Mark Adler): copies as much as the output has room for
+   from the sliding window (s->read up to s->write, or to s->end and then from s->window up to s->write) to
+   z->next_out, counting it off avail_out and into total_out and running the check function (s->checkfn,
+   the stream's adler32 when it is set) over it into s->check and z->adler; r Z_BUF_ERROR (-5) becomes Z_OK
+   when anything was copied; returns r. zmemcpy is the engine's memcpy (thunk_swv_memcpy). Called by
+   inflate_blocks and inflate_codes (also its tail jump), the FLUSH / LEAVE macros.
+   Evidence: 0x01032658 - 0x01032788 (the `ldr [r4, #0x30]` / `#0x34` / `#0x2c` window pointers, `cmn r6,
+   #5`, `ldr r3, [r4, #0x38]` / `blx r3` / `str r0, [r4, #0x3c]` / `str r0, [r5, #0x30]`, the two `bl`
+   thunk_swv_memcpy). */
 int32 inflate_flush(inflate_blocks_state *s,z_stream *z,int32 r)
 
 {
@@ -46212,7 +46149,7 @@ int32 inflate_flush(inflate_blocks_state *s,z_stream *z,int32 r)
    (Z_MEM_ERROR, -4, without one), huft_build(c, 19, 19, NULL, NULL, tb, bb, hp, &hn, v), then z->msg
    "oversubscribed dynamic bit lengths tree" on Z_DATA_ERROR, or "incomplete dynamic bit lengths tree"
    and Z_DATA_ERROR (-3) when the set is incomplete (Z_BUF_ERROR) or *bb came back 0; the work area
-   freed through zfree. Called by FUN_01031224 (inflate_blocks, mode BTREE). Evidence: 0x0103278c -
+   freed through zfree. Called by inflate_blocks (mode BTREE). Evidence: 0x0103278c -
    0x0103284c (`mov r1, #0x13` / `mov r2, #4` / `blx r3`, `bl 0x01030624`, `cmn r0, #3`, `cmn r7, #5` /
    `ldrne r0, [r6]`, `str r0, [r4, #0x18]`, `ldr r2, [r4, #0x24]!` / `blx r2`). */
 int32 inflate_trees_bits(uint32 *c,uint32 *bb,inflate_huft **tb,inflate_huft *hp,z_stream *z)
@@ -46244,7 +46181,7 @@ int32 inflate_trees_bits(uint32 *c,uint32 *bb,inflate_huft **tb,inflate_huft *hp
    cpdext) into the same space; on a failure z->msg is set ("oversubscribed" for Z_DATA_ERROR, else
    "incomplete" with Z_DATA_ERROR; for the distance tree "empty distance tree with lengths" when *bd is
    0 and nl is above 257, Z_MEM_ERROR passed on as it is; PKZIP_BUG_WORKAROUND off, as the binary), the
-   work area freed through zfree and the code returned. Called by FUN_01031224 (inflate_blocks, mode
+   work area freed through zfree and the code returned. Called by inflate_blocks (mode
    DTREE). Evidence: 0x01032858 - 0x010329fc (`mov r1, #0x120` / `mov r2, #4`, the two `bl 0x01030624`,
    the `cmn #3` / `cmn #5` / `cmn #4` tests, `cmp r6, #0x100` / `cmphi r6, #0x101`). */
 int32 inflate_trees_dynamic(uint32 nl,uint32 nd,uint32 *c,uint32 *bl,uint32 *bd,inflate_huft **tl,
@@ -46301,7 +46238,7 @@ int32 inflate_trees_dynamic(uint32 nl,uint32 nd,uint32 *c,uint32 *bl,uint32 *bd,
 /* zlib 1.1.4's inflate_trees_fixed(bl, bd, tl, td, z) (inftrees.c, Mark Adler; BUILDFIXED off, so the
    tables are inffixed.h's): *bl = fixed_bl 9, *bd = fixed_bd 5, *tl = fixed_tl (0x010413DC, 512
    entries), *td = fixed_td (0x010423DC, 32 entries); returns Z_OK. z is not read (zlib's own code does
-   not use it either without BUILDFIXED). Called by FUN_01031224 (inflate_blocks, a fixed block).
+   not use it either without BUILDFIXED). Called by inflate_blocks (a fixed block).
    Evidence: 0x01032a28 - 0x01032a54 (`mov ip, #9` / `mov r0, #5`, the two `add ..., pc, ...` / `str`,
    `mov r0, #0`); the tables match inffixed.h. */
 int32 inflate_trees_fixed(uint32 *bl,uint32 *bd,inflate_huft **tl,inflate_huft **td,z_stream *z)

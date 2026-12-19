@@ -1245,10 +1245,10 @@ void thunk_swv_InitVtbl_Object3D(void **pVtbl);   /* 0x01031030 */
 void FUN_01031034(int param_1,int param_2);
 undefined4 FUN_010311c4(int param_1,char *param_2,int param_3);
 undefined4 FUN_010311d4(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-void FUN_01031224(undefined4 *param_1,int *param_2,int param_3);
-undefined4 FUN_01031ae4(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
-undefined4 * FUN_01031b30(int param_1,undefined4 param_2,int param_3,undefined4 param_4);
-void FUN_01031c04(int *param_1,int param_2,int *param_3,undefined4 param_4);
+int32 inflate_blocks(inflate_blocks_state *s,z_stream *z,int32 r);   /* 0x01031224 zlib 1.1.4, see swv21brew.c */
+int32 inflate_blocks_free(inflate_blocks_state *s,z_stream *z);   /* 0x01031AE4 zlib 1.1.4, see swv21brew.c */
+inflate_blocks_state *inflate_blocks_new(z_stream *z,uint32 (*c)(uint32 check,const uint8 *buf,uint32 len),uint32 w);   /* 0x01031B30 zlib 1.1.4, see swv21brew.c */
+void inflate_blocks_reset(inflate_blocks_state *s,z_stream *z,uint32 *c);   /* 0x01031C04 zlib 1.1.4, see swv21brew.c */
 int32 inflate_codes(inflate_blocks_state *s,z_stream *z,int32 r);   /* 0x01031C90 zlib 1.1.4, see swv21brew.c */
 void inflate_codes_free(inflate_codes_state *c,z_stream *z);   /* 0x0103224C zlib 1.1.4, see swv21brew.c */
 inflate_codes_state *inflate_codes_new(uint32 bl,uint32 bd,inflate_huft *tl,inflate_huft *td,z_stream *z);   /* 0x01032260 zlib 1.1.4, see swv21brew.c */
@@ -2088,7 +2088,7 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define STRING_INVALID_BLOCK_TYPE_OFFSET 0x0000FB14   /* was DAT_01031ac8 (word at 0x01031AC8); PC-relative offset: + 0x103133c (the pc) = 0x01040E50 */
 #define STRING_INVALID_STORED_BLOCK_LENGTHS_OFFSET 0x0000FA50   /* was DAT_01031acc (word at 0x01031ACC); PC-relative offset: + 0x1031414 (the pc) = 0x01040E64 */
 #define STRING_TOO_MANY_LENGTH_OR_DISTANCE_SYMBOLS_OFFSET 0x0000F8A8   /* was DAT_01031ad0 (word at 0x01031AD0); PC-relative offset: + 0x10315dc (the pc) = 0x01040E84 */
-#define DATA_AT_01040E04_OFFSET 0x0000F7D0   /* was DAT_01031ad4 (word at 0x01031AD4); PC-relative offset: + 0x1031634 (the pc) = 0x01040E04 */
+#define DATA_AT_01040E04_OFFSET 0x0000F7D0   /* zlib's border[19] (infblock.c); was DAT_01031ad4 (word at 0x01031AD4); PC-relative offset: + 0x1031634 (the pc) = 0x01040E04 */
 #define DATA_AT_010425CC_OFFSET 0x00010E80   /* was DAT_01031ad8 (word at 0x01031AD8); PC-relative offset: + 0x103174c (the pc) = 0x010425CC */
 #define DATA_AT_010425CC_OFFSET_2 0x00010DF4   /* was DAT_01031adc (word at 0x01031ADC); PC-relative offset: + 0x10317d8 (the pc) = 0x010425CC */
 #define STRING_INVALID_BIT_LENGTH_REPEAT_OFFSET 0x0000F674   /* was DAT_01031ae0 (word at 0x01031AE0); PC-relative offset: + 0x1031834 (the pc) = 0x01040EA8 */
