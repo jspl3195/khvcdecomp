@@ -1347,7 +1347,7 @@ undefined4 FUN_01035704(int param_1,undefined4 param_2,undefined4 param_3,undefi
 undefined4 FUN_01035774(int param_1,uint param_2);
 void png_calculate_crc(uint8 *png_ptr,const uint8 *ptr,uint32 length);   /* 0x010353B4 no Ghidra function; libpng 1.2.0, see swv21brew.c */
 void png_crc_read(uint8 *png_ptr,uint8 *buf,uint32 length);   /* 0x01035814 libpng 1.2.0, see swv21brew.c */
-int FUN_0103583c(int param_1,undefined4 param_2,undefined4 param_3,int param_4);
+uint8 *png_create_info_struct(uint8 *png_ptr);   /* 0x0103583C libpng 1.2.0, see swv21brew.c */
 int FUN_0103586c(char *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void *png_create_struct(int32 type);   /* 0x01035A40 libpng 1.2.0, see swv21brew.c */
 void FUN_01035a84(int *param_1,int *param_2,int *param_3);
@@ -1359,21 +1359,21 @@ void FUN_01035f30(uint *param_1,int param_2);
 void png_error(uint8 *png_ptr,const char *message);   /* 0x01036088 libpng */
 void png_format_buffer(uint8 *png_ptr,char *buffer,const char *message);   /* 0x010360B0 libpng 1.2.0, see swv21brew.c */
 void png_free(uint8 *png_ptr,void *ptr);   /* 0x01036188 libpng 1.2.0, see swv21brew.c */
-void FUN_0103619c(int param_1,uint param_2,uint param_3,int param_4);
-uint * FUN_010362a0(int param_1,uint *param_2,uint *param_3,uint *param_4,uint *param_5, uint *param_6,uint *param_7,uint *param_8,uint *param_9);
-undefined4 FUN_01036370(uint param_1,int param_2,undefined4 *param_3,uint *param_4);
-undefined4 FUN_010363a8(uint param_1,int param_2,undefined4 *param_3,uint *param_4,int *param_5);
-int FUN_01036424(byte *param_1);
-int FUN_01036438(byte *param_1);
-uint FUN_0103645c(int param_1,int param_2,uint param_3);
+void png_free_data(uint8 *png_ptr,uint8 *info_ptr,uint32 mask,int32 num);   /* 0x0103619C libpng 1.2.0, see swv21brew.c */
+uint32 png_get_IHDR(uint8 *png_ptr,uint8 *info_ptr,uint32 *width,uint32 *height,int32 *bit_depth,int32 *color_type,int32 *interlace_type,int32 *compression_type,int32 *filter_type);   /* 0x010362A0 libpng 1.2.0, see swv21brew.c */
+uint32 png_get_PLTE(uint8 *png_ptr,uint8 *info_ptr,uint8 **palette,int32 *num_palette);   /* 0x01036370 libpng 1.2.0, see swv21brew.c */
+uint32 png_get_tRNS(uint8 *png_ptr,uint8 *info_ptr,uint8 **trans,int32 *num_trans,uint8 **trans_values);   /* 0x010363A8 libpng 1.2.0, see swv21brew.c */
+uint16 png_get_uint_16(const uint8 *buf);   /* 0x01036424 libpng 1.2.0, see swv21brew.c */
+uint32 png_get_uint_32(const uint8 *buf);   /* 0x01036438 libpng 1.2.0, see swv21brew.c */
+uint32 png_get_valid(uint8 *png_ptr,uint8 *info_ptr,uint32 flag);   /* 0x0103645C libpng 1.2.0, see swv21brew.c */
 undefined4 FUN_01036474(int param_1,int param_2,uint param_3,undefined4 param_4);
 void FUN_010364d4(int param_1,undefined4 param_2,int param_3);
 void FUN_01036610(int param_1,int param_2,uint param_3);
 void FUN_01036838(int param_1,int param_2,uint param_3);
 undefined4 FUN_010369f4(int param_1,undefined4 param_2,uint param_3,undefined4 param_4);
-void FUN_01036a70(undefined4 param_1,undefined4 param_2);
-undefined4 FUN_01036a98(undefined4 *param_1,uint param_2);
-void FUN_01036acc(void);
+void png_info_destroy(uint8 *png_ptr,uint8 *info_ptr);   /* 0x01036A70 libpng 1.2.0, see swv21brew.c */
+void png_info_init_3(uint8 **ptr_ptr,uint32 png_info_struct_size);   /* 0x01036A98 libpng 1.2.0, see swv21brew.c */
+void png_init_read_transformations(uint8 *png_ptr);   /* 0x01036ACC libpng 1.2.0, see swv21brew.c */
 void *png_malloc(uint8 *png_ptr,uint32 size);   /* 0x01036AD0 libpng */
 /* 0x01036B0C libpng */
 void *png_memcpy_check(uint8 *png_ptr,void *s1,void *s2,uint32 length);   /* 0x01036B0C libpng */
@@ -1389,17 +1389,17 @@ void FUN_010372a8(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
 void FUN_010374dc(int param_1,int param_2,int param_3,uint param_4);
 void FUN_01037904(int param_1);
 void png_reset_crc(uint8 *png_ptr);   /* 0x01037A70 libpng 1.2.0, see swv21brew.c */
-void FUN_01037a90(int param_1,uint *param_2,uint param_3,uint param_4,uint param_5,uint param_6, int param_7,int param_8,int param_9);
-void FUN_01037c78(int param_1,int param_2,undefined4 param_3,int param_4);
+void png_set_IHDR(uint8 *png_ptr,uint8 *info_ptr,uint32 width,uint32 height,int32 bit_depth,int32 color_type,int32 interlace_type,int32 compression_type,int32 filter_type);   /* 0x01037A90 libpng 1.2.0, see swv21brew.c */
+void png_set_PLTE(uint8 *png_ptr,uint8 *info_ptr,const uint8 *palette,int32 num_palette);   /* 0x01037C78 libpng 1.2.0, see swv21brew.c */
 void png_set_error_fn(uint8 *png_ptr,void *error_ptr,void (*error_fn)(uint8 *png_ptr,const char *message),void (*warning_fn)(uint8 *png_ptr,const char *message));   /* 0x01037CF8 libpng 1.2.0, see swv21brew.c */
-undefined4 FUN_01037d08(int param_1);
-void FUN_01037d28(int param_1);
+int32 png_set_interlace_handling(uint8 *png_ptr);   /* 0x01037D08 libpng 1.2.0, see swv21brew.c */
+void png_set_packing(uint8 *png_ptr);   /* 0x01037D28 libpng 1.2.0, see swv21brew.c */
 void png_set_read_fn(uint8 *png_ptr,void *io_ptr,void (*read_data_fn)(uint8 *png_ptr,uint8 *data,uint32 length));   /* 0x01037D48 libpng 1.2.0, see swv21brew.c */
-void FUN_01037d98(int param_1);
-void FUN_01037da8(int param_1,int param_2,int param_3,int param_4,int param_5);
+void png_set_strip_16(uint8 *png_ptr);   /* 0x01037D98 libpng 1.2.0, see swv21brew.c */
+void png_set_tRNS(uint8 *png_ptr,uint8 *info_ptr,const uint8 *trans,int32 num_trans,const uint8 *trans_values);   /* 0x01037DA8 libpng 1.2.0, see swv21brew.c */
 int32 png_sig_cmp(const uint8 *sig,uint32 start,uint32 numToCheck);   /* 0x01037E48 libpng */
 void png_warning(uint8 *png_ptr,const char *message);   /* 0x01037EB0 libpng */
-int FUN_01037eec(undefined4 param_1,int param_2,int param_3,undefined4 param_4);
+void *png_zalloc(void *png_ptr,uint32 items,uint32 size);   /* 0x01037EEC libpng 1.2.0, see swv21brew.c */
 void png_zfree(void *png_ptr,void *ptr);   /* 0x01037F3C libpng 1.2.0, see swv21brew.c */
 void swvPolygonMode_GetCulling(ISwerveObject *po,int32 *pCulling);   /* 0x01037FA0 JSR-184 1.1, see swv21brew.c */
 void swvPolygonMode_GetShading(ISwerveObject *po,int32 *pShading);   /* 0x01037FC0 JSR-184 1.1, see swv21brew.c */

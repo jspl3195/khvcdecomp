@@ -49270,7 +49270,8 @@ undefined4 FUN_01035704(int param_1,undefined4 param_2,undefined4 param_3,undefi
 LAB_0103573c:
   uStack_10 = param_4;
   png_read_data((uint8 *)param_1,(uint8 *)&uStack_10,4);
-  if ((bVar1) && (iVar2 = FUN_01036438(&uStack_10), *(int *)(param_1 + 0x144) != iVar2)) {
+  if ((bVar1) &&
+      (iVar2 = png_get_uint_32((const uint8 *)&uStack_10), *(int *)(param_1 + 0x144) != iVar2)) {
     uVar3 = 1;
   }
   else {
@@ -49323,21 +49324,22 @@ void png_crc_read(uint8 *png_ptr,uint8 *buf,uint32 length)
   png_calculate_crc(png_ptr,buf,length);
 }
 
-/* ==== 0x0103583C  (file offset 0x3583C)  FUN_0103583c ================================================ */
-int FUN_0103583c(int param_1,undefined4 param_2,undefined4 param_3,int param_4)
+/* ==== 0x0103583C  (file offset 0x3583C)  png_create_info_struct ====================================== */
+/* libpng 1.2.0's png_create_info_struct(png_ptr) (png.c, without PNG_USER_MEM_SUPPORTED): NULL for a
+   NULL png_ptr; else a png_info from png_create_struct(PNG_STRUCT_INFO), cleared by
+   png_info_init_3(&info_ptr, sizeof(png_info) 0x40) when there is one. Called by the engine's PNG
+   loader FUN_0103a77c. Evidence: 0x0103583c - 0x01035868 (`cmp r0, #0` / `bxeq lr`, `mov r0, #2` / `bl
+   png_create_struct`, `str r0, [sp]` / `movne r0, sp` / `movne r1, #0x40` / `blne png_info_init_3`). */
+uint8 *png_create_info_struct(uint8 *png_ptr)
 
 {
-  int local_8 [2];
-  
-  if (param_1 != 0) {
-    local_8[0] = param_4;
-    local_8[0] = png_create_struct(2);
-    if (local_8[0] != 0) {
-      FUN_01036a98(local_8,0x40);
-    }
-    return local_8[0];
-  }
-  return 0;
+  uint8 *info_ptr;
+
+  if (png_ptr == NULL)
+    return NULL;
+  if ((info_ptr = (uint8 *)png_create_struct(2)) != NULL)   /* PNG_STRUCT_INFO */
+    png_info_init_3(&info_ptr,0x40);   /* sizeof(png_info) */
+  return info_ptr;
 }
 
 /* ==== 0x0103586C  (file offset 0x3586C)  FUN_0103586c ================================================ */
@@ -49811,191 +49813,189 @@ void png_free(uint8 *png_ptr,void *ptr)
   helper_free(ptr);   /* a tail jump (bne) */
 }
 
-/* ==== 0x0103619C  (file offset 0x3619C)  FUN_0103619c ================================================ */
-void FUN_0103619c(int param_1,uint param_2,uint param_3,int param_4)
+/* ==== 0x0103619C  (file offset 0x3619C)  png_free_data =============================================== */
+/* libpng 1.2.0's png_free_data(png_ptr, info_ptr, mask, num) (png.c, PNG_FREE_ME_SUPPORTED, with only
+   tRNS, PLTE and the image rows built in): frees what mask and info_ptr->free_me (+0x38) both select:
+   PNG_FREE_TRNS (0x2000) the transparency (+0x28, clearing PNG_INFO_tRNS 0x10 in valid, +8),
+   PNG_FREE_PLTE (0x1000) the palette (+0x10, num_palette +0x14 to 0, PNG_INFO_PLTE 8; source's
+   png_zfree, inlined here as its png_free), PNG_FREE_ROWS (0x40) the row pointers (+0x3c, one per row
+   of height +4, then the array; PNG_INFO_IDAT 0x8000); then clears mask in free_me, without
+   PNG_FREE_MUL (0x4220) unless num is -1. Called by png_info_destroy, png_set_PLTE and png_set_tRNS.
+   Evidence: 0x0103619c - 0x0103629c (`ldr [r5, #0x38]` / `and` / `tst #0x2000`, `#0x1000`, `#0x40`, the
+   four `bl png_free`, `cmn r3, #1` / `bic #0x4200` / `bic #0x20`). */
+void png_free_data(uint8 *png_ptr,uint8 *info_ptr,uint32 mask,int32 num)
 
 {
-  uint extraout_r1;
-  uint extraout_r1_00;
-  uint extraout_r1_01;
-  uint uVar1;
-  int iVar2;
-  
-  if (param_1 != 0 && param_2 != 0) {
-    uVar1 = param_2;
-    if ((*(uint *)(param_2 + 0x38) & param_3 & 0x2000) != 0) {
-      /* Ghidra had added three arguments */
-      png_free((uint8 *)param_1,(void *)(*(undefined4 *)(param_2 + 0x28)));
-      *(uint *)(param_2 + 8) = *(uint *)(param_2 + 8) & 0xffffffef;
-      *(undefined4 *)(param_2 + 0x28) = 0;
-      uVar1 = extraout_r1;
-    }
-    if ((*(uint *)(param_2 + 0x38) & param_3 & 0x1000) != 0) {
-      png_free((uint8 *)param_1,(void *)(*(undefined4 *)(param_2 + 0x10)));
-      *(undefined4 *)(param_2 + 0x10) = 0;
-      *(uint *)(param_2 + 8) = *(uint *)(param_2 + 8) & 0xfffffff7;
-      *(undefined2 *)(param_2 + 0x14) = 0;
-      uVar1 = extraout_r1_00;
-    }
-    if ((*(uint *)(param_2 + 0x38) & param_3 & 0x40) != 0) {
-      if (*(int *)(param_2 + 0x3c) != 0) {
-        for (iVar2 = 0; iVar2 < *(int *)(param_2 + 4); iVar2 = iVar2 + 1) {
-          png_free((uint8 *)param_1,(void *)(*(undefined4 *)(*(int *)(param_2 + 0x3c) + iVar2 * 4)));
-          *(undefined4 *)(*(int *)(param_2 + 0x3c) + iVar2 * 4) = 0;
-        }
-        png_free((uint8 *)param_1,(void *)(*(undefined4 *)(param_2 + 0x3c)));
-        *(undefined4 *)(param_2 + 0x3c) = 0;
-        uVar1 = extraout_r1_01;
-      }
-      *(uint *)(param_2 + 8) = *(uint *)(param_2 + 8) & 0xffff7fff;
-    }
-    if (param_4 != -1) {
-      uVar1 = param_3 & 0xffffbfff;
-    }
-    if (param_4 != -1) {
-      param_3 = uVar1 & 0xfffffddf;
-    }
-    *(uint *)(param_2 + 0x38) = *(uint *)(param_2 + 0x38) & ~param_3;
+  int32 row;
+
+  if (png_ptr == NULL || info_ptr == NULL)
+    return;
+
+  /* free_me +0x38, valid +8 */
+  if ((mask & 0x2000) & *(uint32 *)(info_ptr + 0x38)) {   /* PNG_FREE_TRNS */
+    png_free(png_ptr,*(uint8 **)(info_ptr + 0x28));
+    *(uint32 *)(info_ptr + 8) &= ~0x10;   /* PNG_INFO_tRNS */
+    *(uint8 **)(info_ptr + 0x28) = NULL;
   }
-  return;
+
+  /* free any PLTE entry that was internally allocated */
+  if ((mask & 0x1000) & *(uint32 *)(info_ptr + 0x38)) {   /* PNG_FREE_PLTE */
+    png_free(png_ptr,*(uint8 **)(info_ptr + 0x10));   /* the source's png_zfree */
+    *(uint8 **)(info_ptr + 0x10) = NULL;
+    *(uint32 *)(info_ptr + 8) &= ~8;   /* PNG_INFO_PLTE */
+    *(uint16 *)(info_ptr + 0x14) = 0;
+  }
+
+  /* free any image bits attached to the info structure */
+  if ((mask & 0x40) & *(uint32 *)(info_ptr + 0x38)) {   /* PNG_FREE_ROWS */
+    if (*(uint8 ***)(info_ptr + 0x3c) != NULL) {
+      for (row = 0; row < (int32)*(uint32 *)(info_ptr + 4); row++) {
+        png_free(png_ptr,(*(uint8 ***)(info_ptr + 0x3c))[row]);
+        (*(uint8 ***)(info_ptr + 0x3c))[row] = NULL;
+      }
+      png_free(png_ptr,*(uint8 ***)(info_ptr + 0x3c));
+      *(uint8 ***)(info_ptr + 0x3c) = NULL;
+    }
+    *(uint32 *)(info_ptr + 8) &= ~0x8000;   /* PNG_INFO_IDAT */
+  }
+
+  if (num == -1)
+    *(uint32 *)(info_ptr + 0x38) &= ~mask;
+  else
+    *(uint32 *)(info_ptr + 0x38) &= ~(mask & ~0x4220);   /* PNG_FREE_MUL */
 }
 
-/* ==== 0x010362A0  (file offset 0x362A0)  FUN_010362a0 ================================================ */
-uint * FUN_010362a0(int param_1,uint *param_2,uint *param_3,uint *param_4,uint *param_5,
-                   uint *param_6,uint *param_7,uint *param_8,uint *param_9)
+/* ==== 0x010362A0  (file offset 0x362A0)  png_get_IHDR ================================================ */
+/* libpng 1.2.0's png_get_IHDR(png_ptr, info_ptr, width, height, bit_depth, color_type, interlace_type,
+   compression_type, filter_type) (pngget.c): with png_ptr, info_ptr and the first four outputs
+   non-NULL, copies the png_info's width (+0), height (+4), bit_depth (+0x18), color_type (+0x19) and,
+   when asked, compression_type (+0x1a), filter_type (+0x1b), interlace_type (+0x1c); warns "Width too
+   large for libpng to process image data." when width > 0x7fffffff / bytes per pixel (the runtime's
+   swv_rt_udiv) and returns 1, else 0. Called by the engine's PNG loader FUN_0103a77c. Evidence:
+   0x010362a0 - 0x0103636c (the six NULL tests, `ldrb [r1, #0x18]` .. `#0x1c`, `cmp #3` / `tst #2` /
+   `tst #4`, `mvn r1, #0x80000000` / `bl swv_rt_udiv`, `bl png_warning`). */
+uint32 png_get_IHDR(uint8 *png_ptr,uint8 *info_ptr,uint32 *width,uint32 *height,int32 *bit_depth,
+                    int32 *color_type,int32 *interlace_type,int32 *compression_type,int32 *filter_type)
 
 {
-  int iVar1;
-  uint uVar2;
-  uint uVar3;
-  bool bVar4;
-  
-  bVar4 = param_5 == (uint *)0x0;
-  if (((((param_1 == 0 || param_2 == (uint *)0x0) || param_3 == (uint *)0x0) ||
-       param_4 == (uint *)0x0) || bVar4) || param_6 == (uint *)0x0) {
-    param_5 = (uint *)0x0;
+  int32 pixel_depth;
+  int32 channels;
+  uint32 rowbytes_per_pixel;
+
+  if (png_ptr != NULL && info_ptr != NULL && width != NULL && height != NULL && bit_depth != NULL &&
+      color_type != NULL) {
+    *width = *(uint32 *)(info_ptr + 0);
+    *height = *(uint32 *)(info_ptr + 4);
+    *bit_depth = info_ptr[0x18];
+    *color_type = info_ptr[0x19];
+    if (compression_type != NULL)
+      *compression_type = info_ptr[0x1a];
+    if (filter_type != NULL)
+      *filter_type = info_ptr[0x1b];
+    if (interlace_type != NULL)
+      *interlace_type = info_ptr[0x1c];
+
+    /* check for potential overflow of rowbytes */
+    if (*color_type == 3)   /* PNG_COLOR_TYPE_PALETTE */
+      channels = 1;
+    else if (*color_type & 2)   /* PNG_COLOR_MASK_COLOR */
+      channels = 3;
+    else
+      channels = 1;
+    if (*color_type & 4)   /* PNG_COLOR_MASK_ALPHA */
+      channels++;
+    pixel_depth = *bit_depth * channels;
+    rowbytes_per_pixel = (uint32)((pixel_depth + 7) >> 3);
+    if (*width > swv_rt_udiv(rowbytes_per_pixel,0x7fffffff).low)   /* PNG_MAX_UINT / rowbytes_per_pixel */
+      png_warning(png_ptr,(const char *)(STRING_WIDTH_TOO_LARGE_FOR_LIBPNG_TO_OFFSET + 0x1036360));
+    return 1;
   }
-  if (((((param_1 != 0 && param_2 != (uint *)0x0) && param_3 != (uint *)0x0) &&
-       param_4 != (uint *)0x0) && !bVar4) && param_6 != (uint *)0x0) {
-    *param_3 = *param_2;
-    *param_4 = param_2[1];
-    *param_5 = (uint)(byte)param_2[6];
-    uVar3 = (uint)*(byte *)((int)param_2 + 0x19);
-    *param_6 = uVar3;
-    if (param_8 != (uint *)0x0) {
-      uVar3 = (uint)*(byte *)((int)param_2 + 0x1a);
-      *param_8 = uVar3;
-    }
-    if (param_9 != (uint *)0x0) {
-      uVar3 = (uint)*(byte *)((int)param_2 + 0x1b);
-      *param_9 = uVar3;
-    }
-    if (param_7 != (uint *)0x0) {
-      *param_7 = (uint)(byte)param_2[7];
-    }
-    uVar2 = *param_6;
-    if (uVar2 == 3 || (uVar2 & 2) == 0) {
-      iVar1 = 1;
+  return 0;
+}
+
+/* ==== 0x01036370  (file offset 0x36370)  png_get_PLTE ================================================ */
+/* libpng 1.2.0's png_get_PLTE(png_ptr, info_ptr, palette, num_palette) (pngget.c): with png_ptr,
+   info_ptr, PNG_INFO_PLTE (8) in valid (+8) and palette non-NULL, returns the palette (+0x10) and its
+   size (+0x14, 16 bits) and PNG_INFO_PLTE, else 0. Called by the engine's PNG loader FUN_0103a77c.
+   Evidence: 0x01036370 - 0x010363a4 (`ldr [r1, #8]` / `and #8`, `ldr [r1, #0x10]`, `ldrh [r1, #0x14]`,
+   `mov r0, #8`). */
+uint32 png_get_PLTE(uint8 *png_ptr,uint8 *info_ptr,uint8 **palette,int32 *num_palette)
+
+{
+  if (png_ptr != NULL && info_ptr != NULL && (*(uint32 *)(info_ptr + 8) & 8) && palette != NULL) {
+    *palette = *(uint8 **)(info_ptr + 0x10);
+    *num_palette = *(uint16 *)(info_ptr + 0x14);
+    return 8;   /* PNG_INFO_PLTE */
+  }
+  return 0;
+}
+
+/* ==== 0x010363A8  (file offset 0x363A8)  png_get_tRNS ================================================ */
+/* libpng 1.2.0's png_get_tRNS(png_ptr, info_ptr, trans, num_trans, trans_values) (pngget.c): with
+   PNG_INFO_tRNS (0x10) in valid (+8), returns for a palette image the alpha table (+0x28) and for
+   others NULL, the colour key trans_values (+0x2c, a png_color_16) and num_trans (+0x16, 16 bits), each
+   when asked; PNG_INFO_tRNS when anything useful was returned, else 0. Called by the engine's PNG
+   loader FUN_0103a77c. Evidence: 0x010363a8 - 0x01036420 (`ldr [r1, #8]` / `tst #0x10`, `ldrb [r1,
+   #0x19]` / `cmp #3`, `ldr [r1, #0x28]`, `add #0x2c`, `ldrh [r1, #0x16]`). */
+uint32 png_get_tRNS(uint8 *png_ptr,uint8 *info_ptr,uint8 **trans,int32 *num_trans,uint8 **trans_values)
+
+{
+  uint32 retval = 0;
+
+  if (png_ptr != NULL && info_ptr != NULL && (*(uint32 *)(info_ptr + 8) & 0x10)) {   /* PNG_INFO_tRNS */
+    if (info_ptr[0x19] == 3) {   /* PNG_COLOR_TYPE_PALETTE */
+      if (trans != NULL) {
+        *trans = *(uint8 **)(info_ptr + 0x28);
+        retval |= 0x10;
+      }
+      if (trans_values != NULL)
+        *trans_values = info_ptr + 0x2c;
     }
     else {
-      iVar1 = 3;
+      if (trans_values != NULL) {
+        *trans_values = info_ptr + 0x2c;
+        retval |= 0x10;
+      }
+      if (trans != NULL)
+        *trans = NULL;
     }
-    if ((uVar2 & 4) != 0) {
-      iVar1 = iVar1 + 1;
+    if (num_trans != NULL) {
+      *num_trans = *(uint16 *)(info_ptr + 0x16);
+      retval |= 0x10;
     }
-    uVar3 = swv_rt_udiv((int)(iVar1 * *param_5 + 7) >> 3,0x7fffffff).low;   /* r0, r1 only */
-    if (uVar3 < *param_3) {
-      png_warning((uint8 *)param_1,
-          (const char *)(STRING_WIDTH_TOO_LARGE_FOR_LIBPNG_TO_OFFSET + 0x1036360));
-    }
-    param_5 = (uint *)0x1;
   }
-  return param_5;
+  return retval;
 }
 
-/* ==== 0x01036370  (file offset 0x36370)  FUN_01036370 ================================================ */
-undefined4 FUN_01036370(uint param_1,int param_2,undefined4 *param_3,uint *param_4)
+/* ==== 0x01036424  (file offset 0x36424)  png_get_uint_16 ============================================= */
+/* libpng 1.2.0's png_get_uint_16(buf) (pngrutil.c): the big-endian 16-bit value at buf. Evidence:
+   0x01036424 - 0x01036434 (`ldrb r1, [r0]` / `ldrb r0, [r0, #1]` / `add r0, r0, r1, lsl #8`). */
+uint16 png_get_uint_16(const uint8 *buf)
 
 {
-  bool bVar1;
-  
-  bVar1 = param_1 != 0;
-  if (bVar1 && param_2 != 0) {
-    param_1 = *(uint *)(param_2 + 8) & 8;
-  }
-  if (((!bVar1 || param_2 == 0) || param_1 == 0) || param_3 == (undefined4 *)0x0) {
+  return (uint16)((buf[0] << 8) + buf[1]);
+}
+
+/* ==== 0x01036438  (file offset 0x36438)  png_get_uint_32 ============================================= */
+/* libpng 1.2.0's png_get_uint_32(buf) (pngrutil.c): the big-endian 32-bit value at buf. Evidence:
+   0x01036438 - 0x01036458 (four `ldrb`, `lsl #24` / `#16` / `#8`). */
+uint32 png_get_uint_32(const uint8 *buf)
+
+{
+  return ((uint32)buf[0] << 24) + ((uint32)buf[1] << 16) + ((uint32)buf[2] << 8) + (uint32)buf[3];
+}
+
+/* ==== 0x0103645C  (file offset 0x3645C)  png_get_valid =============================================== */
+/* libpng 1.2.0's png_get_valid(png_ptr, info_ptr, flag) (pngget.c): info_ptr->valid (+8) & flag, or 0
+   for a NULL png_ptr or info_ptr. Called by the engine's PNG loader FUN_0103a77c. Evidence: 0x0103645c
+   - 0x01036470 (`ldrne r0, [r1, #8]` / `andne r0, r0, r2`). */
+uint32 png_get_valid(uint8 *png_ptr,uint8 *info_ptr,uint32 flag)
+
+{
+  if (png_ptr != NULL && info_ptr != NULL)
+    return *(uint32 *)(info_ptr + 8) & flag;
+  else
     return 0;
-  }
-  *param_3 = *(undefined4 *)(param_2 + 0x10);
-  *param_4 = (uint)*(ushort *)(param_2 + 0x14);
-  return 8;
-}
-
-/* ==== 0x010363A8  (file offset 0x363A8)  FUN_010363a8 ================================================ */
-undefined4 FUN_010363a8(uint param_1,int param_2,undefined4 *param_3,uint *param_4,int *param_5)
-
-{
-  undefined4 uVar1;
-  bool bVar2;
-  
-  bVar2 = param_1 != 0;
-  if (bVar2 && param_2 != 0) {
-    param_1 = *(uint *)(param_2 + 8);
-  }
-  uVar1 = 0;
-  if ((bVar2 && param_2 != 0) && (param_1 & 0x10) != 0) {
-    if (*(char *)(param_2 + 0x19) == '\x03') {
-      if (param_3 != (undefined4 *)0x0) {
-        *param_3 = *(undefined4 *)(param_2 + 0x28);
-        uVar1 = 0x10;
-      }
-      if (param_5 != (int *)0x0) {
-        *param_5 = param_2 + 0x2c;
-      }
-    }
-    else {
-      if (param_5 != (int *)0x0) {
-        uVar1 = 0x10;
-        *param_5 = param_2 + 0x2c;
-      }
-      if (param_3 != (undefined4 *)0x0) {
-        *param_3 = 0;
-      }
-    }
-    if (param_4 != (uint *)0x0) {
-      uVar1 = 0x10;
-      *param_4 = (uint)*(ushort *)(param_2 + 0x16);
-    }
-  }
-  return uVar1;
-}
-
-/* ==== 0x01036424  (file offset 0x36424)  FUN_01036424 ================================================ */
-int FUN_01036424(byte *param_1)
-
-{
-  return (uint)param_1[1] + (uint)*param_1 * 0x100;
-}
-
-/* ==== 0x01036438  (file offset 0x36438)  FUN_01036438 ================================================ */
-int FUN_01036438(byte *param_1)
-
-{
-  return (uint)*param_1 * 0x1000000 + (uint)param_1[1] * 0x10000 + (uint)param_1[2] * 0x100 +
-         (uint)param_1[3];
-}
-
-/* ==== 0x0103645C  (file offset 0x3645C)  FUN_0103645c ================================================ */
-uint FUN_0103645c(int param_1,int param_2,uint param_3)
-
-{
-  if (param_1 == 0 || param_2 == 0) {
-    param_3 = 0;
-  }
-  else {
-    param_3 = *(uint *)(param_2 + 8) & param_3;
-  }
-  return param_3;
 }
 
 /* ==== 0x01036474  (file offset 0x36474)  FUN_01036474 ================================================ */
@@ -50068,8 +50068,8 @@ void FUN_010364d4(int param_1,undefined4 param_2,int param_3)
   *(uint *)(param_1 + 0x9c) = *(uint *)(param_1 + 0x9c) | 1;
   png_crc_read((uint8 *)param_1,(uint8 *)auStack_28,0xd);
   FUN_01035774(param_1,0);
-  iVar1 = FUN_01036438(auStack_28);
-  uVar2 = FUN_01036438(auStack_24);
+  iVar1 = png_get_uint_32((const uint8 *)auStack_28);
+  uVar2 = png_get_uint_32((const uint8 *)auStack_24);
   *(int *)(param_1 + 0xfc) = iVar1;
   *(undefined4 *)(param_1 + 0x100) = uVar2;
   *(char *)(param_1 + 0x15b) = local_20;
@@ -50103,7 +50103,7 @@ switchD_01036580_default:
   bVar4 = *(char *)(param_1 + 0x15e) * local_20;
   *(byte *)(param_1 + 0x15d) = bVar4;
   *(uint *)(param_1 + 0x10c) = (uint)bVar4 * iVar1 + 7 >> 3;
-  FUN_01037a90(param_1,param_2,iVar1,uVar2,local_20,local_1f,local_1c,local_1e,local_1d);
+  png_set_IHDR((uint8 *)param_1,(uint8 *)param_2,iVar1,uVar2,local_20,local_1f,local_1c,local_1e,local_1d);
   return;
 }
 
@@ -50161,7 +50161,7 @@ LAB_01036660:
             }
           }
         }
-        FUN_01037c78(param_1,param_2,local_318,uVar1);
+        png_set_PLTE((uint8 *)param_1,(uint8 *)param_2,(const uint8 *)local_318,uVar1);
         if (*(char *)(param_1 + 0x15a) != '\x03') {
           return;
         }
@@ -50250,7 +50250,9 @@ LAB_010369a4:
         return;
       }
       local_120 = param_1 + 0x168;
-      FUN_01037da8(param_1,param_2,auStack_118,*(undefined2 *)(param_1 + 0x14e));
+      /* Ghidra had dropped trans_values (on the stack: local_120, png_ptr + 0x168) */
+      png_set_tRNS((uint8 *)param_1,(uint8 *)param_2,(const uint8 *)auStack_118,
+                   *(undefined2 *)(param_1 + 0x14e),(const uint8 *)local_120);
       return;
     }
     iVar4 = STRING_ZERO_LENGTH_TRNS_CHUNK_OFFSET + 0x10368e8;
@@ -50259,11 +50261,11 @@ LAB_010369a4:
     if (param_3 == 6) {
       png_crc_read((uint8 *)param_1,(uint8 *)&local_120,6);
       *(undefined2 *)(param_1 + 0x14e) = 1;
-      uVar2 = FUN_01036424(&local_120);
+      uVar2 = png_get_uint_16((const uint8 *)&local_120);
       *(undefined2 *)(param_1 + 0x16a) = uVar2;
-      uVar2 = FUN_01036424((int)&local_120 + 2);
+      uVar2 = png_get_uint_16((const uint8 *)((int)&local_120 + 2));
       *(undefined2 *)(param_1 + 0x16c) = uVar2;
-      uVar2 = FUN_01036424(auStack_11c);
+      uVar2 = png_get_uint_16((const uint8 *)auStack_11c);
       *(undefined2 *)(param_1 + 0x16e) = uVar2;
       goto LAB_010369a4;
     }
@@ -50272,7 +50274,7 @@ LAB_010369a4:
     if (param_3 == 2) {
       png_crc_read((uint8 *)param_1,(uint8 *)&local_120,2);
       *(undefined2 *)(param_1 + 0x14e) = 1;
-      uVar2 = FUN_01036424(&local_120);
+      uVar2 = png_get_uint_16((const uint8 *)&local_120);
       *(undefined2 *)(param_1 + 0x170) = uVar2;
       goto LAB_010369a4;
     }
@@ -50326,41 +50328,49 @@ LAB_01035800:
   return 1;
 }
 
-/* ==== 0x01036A70  (file offset 0x36A70)  FUN_01036a70 ================================================ */
-void FUN_01036a70(undefined4 param_1,undefined4 param_2)
+/* ==== 0x01036A70  (file offset 0x36A70)  png_info_destroy ============================================ */
+/* libpng 1.2.0's png_info_destroy(png_ptr, info_ptr) (png.c, without unknown-chunk support):
+   png_free_data(png_ptr, info_ptr, PNG_FREE_ALL 0x7fff, -1) and png_info_init_3(&info_ptr, 0x40) to
+   clear it (Ghidra had dropped the -1). Called by png_read_destroy. Evidence: 0x01036a70 - 0x01036a94
+   (`mvn r3, #0` / `lsr r2, r3, #0x11` / `bl png_free_data`, `mov r1, #0x40` / `add r0, sp, #8` / `bl
+   png_info_init_3`). */
+void png_info_destroy(uint8 *png_ptr,uint8 *info_ptr)
 
 {
-  undefined4 local_8 [2];
-  
-  local_8[0] = param_2;
-  FUN_0103619c(param_1,param_2,0x7fff);
-  FUN_01036a98(local_8,0x40);
-  return;
+  png_free_data(png_ptr,info_ptr,0x7fff,-1);   /* PNG_FREE_ALL */
+  png_info_init_3(&info_ptr,0x40);   /* sizeof(png_info) */
 }
 
-/* ==== 0x01036A98  (file offset 0x36A98)  FUN_01036a98 ================================================ */
-undefined4 FUN_01036a98(undefined4 *param_1,uint param_2)
+/* ==== 0x01036A98  (file offset 0x36A98)  png_info_init_3 ============================================= */
+/* libpng 1.2.0's png_info_init_3(ptr_ptr, png_info_struct_size) (png.c): when the caller's png_info is
+   smaller than this build's (0x40), destroys it and makes a new one
+   (png_create_struct(PNG_STRUCT_INFO)) into *ptr_ptr; then clears the 0x40 bytes, the memset being the
+   binary's tail jump (r0 is left the info pointer; void, as libpng's). Called by png_create_info_struct
+   and png_info_destroy. Evidence: 0x01036a98 - 0x01036ac8 (`ldr r4, [r0]`, `cmp r1, #0x40` / `bcs`, `bl
+   png_destroy_struct`, `mov r0, #2` / `bl png_create_struct`, `mov r2, #0x40` / `mov r1, #0` / `b
+   thunk_swv_memset`). */
+void png_info_init_3(uint8 **ptr_ptr,uint32 png_info_struct_size)
 
 {
-  undefined4 uVar1;
-  
-  uVar1 = *param_1;
-  if (param_2 < 0x40) {
-    /* Ghidra had dropped info_ptr (r0 still *ptr_ptr) */
-    png_destroy_struct((void *)uVar1);
-    uVar1 = png_create_struct(2);
-    *param_1 = uVar1;
+  uint8 *info_ptr = *ptr_ptr;
+
+  if (0x40 > png_info_struct_size) {   /* sizeof(png_info) */
+    png_destroy_struct(info_ptr);
+    info_ptr = (uint8 *)png_create_struct(2);   /* PNG_STRUCT_INFO */
+    *ptr_ptr = info_ptr;
   }
-  /* the binary: a tail jump to the thunk (Ghidra had merged it and swv_memset) */
-  thunk_swv_memset(uVar1,0,0x40);
-  return uVar1;
+
+  /* set everything to 0; a tail jump (b) to the memset */
+  thunk_swv_memset(info_ptr,0,0x40);
 }
 
-/* ==== 0x01036ACC  (file offset 0x36ACC)  FUN_01036acc ================================================ */
-void FUN_01036acc(void)
+/* ==== 0x01036ACC  (file offset 0x36ACC)  png_init_read_transformations =============================== */
+/* libpng 1.2.0's png_init_read_transformations(png_ptr) (pngrtran.c): empty in this build, its whole
+   body being behind the background, gamma, expand and shift transformations, none of which is built in.
+   Called by png_read_start_row. Evidence: 0x01036acc (`bx lr`). */
+void png_init_read_transformations(uint8 *png_ptr)
 
 {
-  return;
 }
 
 /* ==== 0x01036AD0  (file offset 0x36AD0)  png_malloc ================================================== */
@@ -50438,10 +50448,11 @@ void FUN_01036b48(int param_1,int param_2,int param_3)
   undefined1 auStack_94 [128];
   
   if (param_2 != 0) {
-    FUN_01036a70(param_1);
+    /* Ghidra had dropped info_ptr (r1 still param_2) */
+    png_info_destroy((uint8 *)param_1,(uint8 *)param_2);
   }
   if (param_3 != 0) {
-    FUN_01036a70(param_1,param_3);
+    png_info_destroy((uint8 *)param_1,(uint8 *)param_3);
   }
   png_free((uint8 *)param_1,(void *)(*(undefined4 *)(param_1 + 0xe0)));
   png_free((uint8 *)param_1,(void *)(*(undefined4 *)(param_1 + 0x180)));
@@ -50491,7 +50502,7 @@ void FUN_01036c24(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
   iVar4 = param_1 + 0x150;
   do {
     png_read_data((uint8 *)param_1,(uint8 *)&uStack_28,4);
-    iVar1 = FUN_01036438(&uStack_28);
+    iVar1 = png_get_uint_32((const uint8 *)&uStack_28);
     png_reset_crc((uint8 *)param_1);
     png_crc_read((uint8 *)param_1,(uint8 *)iVar4,4);
     iVar2 = swv_memcmp(iVar4,STRING_IHDR_OFFSET + 0x1036ca0,4);
@@ -50705,7 +50716,7 @@ void FUN_01036f6c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
       while (*(int *)(param_1 + 0x140) == 0) {
         FUN_01035774(param_1,0);
         png_read_data((uint8 *)param_1,(uint8 *)&uStack_2c,4);
-        uVar5 = FUN_01036438(&uStack_2c);
+        uVar5 = png_get_uint_32((const uint8 *)&uStack_2c);
         *(undefined4 *)(param_1 + 0x140) = uVar5;
         png_reset_crc((uint8 *)param_1);
         png_crc_read((uint8 *)param_1,(uint8 *)(param_1 + 0x150),4);
@@ -50774,7 +50785,8 @@ void FUN_01037248(int param_1,undefined4 *param_2)
   int iVar4;
   uint uVar5;
   
-  iVar1 = FUN_01037d08();
+  /* Ghidra had dropped png_ptr (r0 still param_1) */
+  iVar1 = png_set_interlace_handling((uint8 *)param_1);
   uVar5 = *(uint *)(param_1 + 0x100);
   *(uint *)(param_1 + 0x104) = uVar5;
   for (iVar4 = 0; iVar4 < iVar1; iVar4 = iVar4 + 1) {
@@ -50831,7 +50843,7 @@ void FUN_010372a8(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
       while( true ) {
         while( true ) {
           png_read_data((uint8 *)param_1,(uint8 *)&uStack_28,4);
-          uVar1 = FUN_01036438(&uStack_28);
+          uVar1 = png_get_uint_32((const uint8 *)&uStack_28);
           png_reset_crc((uint8 *)param_1);
           png_crc_read((uint8 *)param_1,(uint8 *)iVar4,4);
           iVar2 = swv_memcmp(iVar4,STRING_IHDR_OFFSET_2 + 0x10373ac,4);
@@ -50910,7 +50922,7 @@ switchD_01037524_default:
         while (*(int *)(param_1 + 0x140) == 0) {
           FUN_01035774(param_1,0);
           png_read_data((uint8 *)param_1,(uint8 *)&local_28,4);
-          uVar2 = FUN_01036438(&local_28);
+          uVar2 = png_get_uint_32((const uint8 *)&local_28);
           *(undefined4 *)(param_1 + 0x140) = uVar2;
           png_reset_crc((uint8 *)param_1);
           png_crc_read((uint8 *)param_1,(uint8 *)(param_1 + 0x150),4);
@@ -51054,7 +51066,7 @@ void FUN_01037904(int param_1)
   bool bVar5;
   
   *(undefined4 *)(param_1 + 0xac) = 0;
-  FUN_01036acc(param_1);
+  png_init_read_transformations((uint8 *)param_1);
   if (*(char *)(param_1 + 0x157) == '\0') {
     *(undefined4 *)(param_1 + 0x104) = *(undefined4 *)(param_1 + 0x100);
     *(undefined4 *)(param_1 + 0x114) = *(undefined4 *)(param_1 + 0xfc);
@@ -51108,101 +51120,102 @@ void png_reset_crc(uint8 *png_ptr)
   *(uint32 *)(png_ptr + 0x144) = crc32(0,NULL,0);
 }
 
-/* ==== 0x01037A90  (file offset 0x37A90)  FUN_01037a90 ================================================ */
-void FUN_01037a90(int param_1,uint *param_2,uint param_3,uint param_4,uint param_5,uint param_6,
-                 int param_7,int param_8,int param_9)
+/* ==== 0x01037A90  (file offset 0x37A90)  png_set_IHDR ================================================ */
+/* libpng 1.2.0's png_set_IHDR(png_ptr, info_ptr, width, height, bit_depth, color_type, interlace_type,
+   compression_type, filter_type) (pngset.c, without MNG features): validates the header (png_error
+   "Image width or height is zero in IHDR", "Invalid image size in IHDR", "Invalid bit depth in IHDR",
+   "Invalid color type in IHDR", "Invalid color type/bit depth combination in IHDR", "Unknown interlace
+   method in IHDR", "Unknown compression method in IHDR", "Unknown filter method in IHDR") and stores it
+   in the png_info with its channels (+0x1d), pixel_depth (+0x1e) and rowbytes (+0xc; 0 with the warning
+   "Width too large to process image data; rowbytes will overflow." when width > 0x7fffffff / bytes per
+   pixel, the runtime's swv_rt_udiv). Called by png_handle_IHDR. Evidence: 0x01037a90 - 0x01037c40 (the
+   eight `bl png_error`, the `strb` at +0x18 .. +0x1e, `bl swv_rt_udiv`, `bl png_warning`). */
+void png_set_IHDR(uint8 *png_ptr,uint8 *info_ptr,uint32 width,uint32 height,int32 bit_depth,
+                  int32 color_type,
+                  int32 interlace_type,int32 compression_type,int32 filter_type)
 
 {
-  uint uVar1;
-  uint uVar2;
-  
-  if (param_1 == 0 || param_2 == (uint *)0x0) {
+  int32 rowbytes_per_pixel;
+
+  if (png_ptr == NULL || info_ptr == NULL)
     return;
+
+  /* check for width and height valid values */
+  if (width == 0 || height == 0)
+    png_error(png_ptr,(const char *)(STRING_IMAGE_WIDTH_OR_HEIGHT_IS_ZERO_OFFSET + 0x1037ad0));
+  if (width > 0x7fffffff || height > 0x7fffffff)   /* PNG_MAX_UINT */
+    png_error(png_ptr,(const char *)(STRING_INVALID_IMAGE_SIZE_IN_IHDR_OFFSET + 0x1037ae8));
+
+  /* check other values */
+  if (bit_depth != 1 && bit_depth != 2 && bit_depth != 4 && bit_depth != 8 && bit_depth != 16)
+    png_error(png_ptr,(const char *)(STRING_INVALID_BIT_DEPTH_IN_IHDR_OFFSET + 0x1037b0c));
+
+  if (color_type < 0 || color_type == 1 || color_type == 5 || color_type > 6)
+    png_error(png_ptr,(const char *)(STRING_INVALID_COLOR_TYPE_IN_IHDR_OFFSET + 0x1037b38));
+
+  if ((color_type == 3 && bit_depth > 8) ||
+      ((color_type == 2 || color_type == 4 || color_type == 6) && bit_depth < 8))
+    png_error(png_ptr,(const char *)(STRING_INVALID_COLOR_TYPE_SLASH_BIT_DEPTH_OFFSET + 0x1037b74));
+
+  if (interlace_type >= 2)   /* PNG_INTERLACE_LAST */
+    png_error(png_ptr,(const char *)(STRING_UNKNOWN_INTERLACE_METHOD_IN_IHDR_OFFSET + 0x1037b8c));
+
+  if (compression_type != 0)   /* PNG_COMPRESSION_TYPE_BASE */
+    png_error(png_ptr,(const char *)(STRING_UNKNOWN_COMPRESSION_METHOD_IN_IHDR_OFFSET + 0x1037ba0));
+
+  if (filter_type != 0)   /* PNG_FILTER_TYPE_BASE */
+    png_error(png_ptr,(const char *)(STRING_UNKNOWN_FILTER_METHOD_IN_IHDR_OFFSET + 0x1037bb4));
+
+  *(uint32 *)(info_ptr + 0) = width;
+  *(uint32 *)(info_ptr + 4) = height;
+  info_ptr[0x18] = (uint8)bit_depth;
+  info_ptr[0x19] = (uint8)color_type;
+  info_ptr[0x1a] = (uint8)compression_type;
+  info_ptr[0x1b] = (uint8)filter_type;
+  info_ptr[0x1c] = (uint8)interlace_type;
+  if (info_ptr[0x19] == 3)   /* PNG_COLOR_TYPE_PALETTE */
+    info_ptr[0x1d] = 1;   /* channels */
+  else if (info_ptr[0x19] & 2)   /* PNG_COLOR_MASK_COLOR */
+    info_ptr[0x1d] = 3;
+  else
+    info_ptr[0x1d] = 1;
+  if (info_ptr[0x19] & 4)   /* PNG_COLOR_MASK_ALPHA */
+    info_ptr[0x1d]++;
+  info_ptr[0x1e] = (uint8)(info_ptr[0x1d] * info_ptr[0x18]);   /* pixel_depth */
+
+  /* check for overflow */
+  rowbytes_per_pixel = (info_ptr[0x1e] + 7) >> 3;
+  if (width > swv_rt_udiv((uint32)rowbytes_per_pixel,0x7fffffff).low) {   /* PNG_MAX_UINT / ... */
+    png_warning(png_ptr,(const char *)(STRING_WIDTH_TOO_LARGE_TO_PROCESS_IMAGE_OFFSET + 0x1037c44));
+    *(uint32 *)(info_ptr + 0xc) = 0;   /* rowbytes */
   }
-  if (param_3 == 0 || param_4 == 0) {
-    png_error((uint8 *)param_1,(const char *)(STRING_IMAGE_WIDTH_OR_HEIGHT_IS_ZERO_OFFSET + 0x1037ad0),
-        param_3,param_4,param_4);
-  }
-  uVar1 = param_3;
-  if (param_3 < 0x80000000) {
-    uVar1 = param_4;
-  }
-  if (0x7fffffff < uVar1) {
-    png_error((uint8 *)param_1,(const char *)(STRING_INVALID_IMAGE_SIZE_IN_IHDR_OFFSET + 0x1037ae8));
-  }
-  if ((((param_5 != 1 && param_5 != 2) && param_5 != 4) && param_5 != 8) && param_5 != 0x10) {
-    png_error((uint8 *)param_1,(const char *)(STRING_INVALID_BIT_DEPTH_IN_IHDR_OFFSET + 0x1037b0c));
-  }
-  if ((((int)param_6 < 0) || (param_6 == 1 || param_6 == 5)) || (6 < (int)param_6)) {
-    png_error((uint8 *)param_1,(const char *)(STRING_INVALID_COLOR_TYPE_IN_IHDR_OFFSET + 0x1037b38));
-  }
-  if (param_6 == 3) {
-    if ((int)param_5 < 9) goto LAB_01037b78;
-  }
-  else if (((param_6 != 2 && param_6 != 4) && param_6 != 6) || (7 < (int)param_5))
-  goto LAB_01037b78;
-  png_error((uint8 *)param_1,(const char *)(STRING_INVALID_COLOR_TYPE_SLASH_BIT_DEPTH_OFFSET + 0x1037b74));
-LAB_01037b78:
-  if (1 < param_7) {
-    png_error((uint8 *)param_1,(const char *)(STRING_UNKNOWN_INTERLACE_METHOD_IN_IHDR_OFFSET + 0x1037b8c));
-  }
-  if (param_8 != 0) {
-    png_error((uint8 *)param_1,
-        (const char *)(STRING_UNKNOWN_COMPRESSION_METHOD_IN_IHDR_OFFSET + 0x1037ba0));
-  }
-  if (param_9 != 0) {
-    png_error((uint8 *)param_1,(const char *)(STRING_UNKNOWN_FILTER_METHOD_IN_IHDR_OFFSET + 0x1037bb4));
-  }
-  *param_2 = param_3;
-  param_2[1] = param_4;
-  *(char *)(param_2 + 6) = (char)param_5;
-  *(char *)((int)param_2 + 0x19) = (char)param_6;
-  *(char *)((int)param_2 + 0x1a) = (char)param_8;
-  *(char *)((int)param_2 + 0x1b) = (char)param_9;
-  *(char *)(param_2 + 7) = (char)param_7;
-  if ((param_6 & 0xff) == 3 || (param_6 & 2) == 0) {
-    *(undefined1 *)((int)param_2 + 0x1d) = 1;
-  }
-  else {
-    *(undefined1 *)((int)param_2 + 0x1d) = 3;
-  }
-  if ((param_6 & 4) != 0) {
-    *(char *)((int)param_2 + 0x1d) = *(char *)((int)param_2 + 0x1d) + '\x01';
-  }
-  uVar1 = (param_5 & 0xff) * (uint)*(byte *)((int)param_2 + 0x1d);
-  uVar2 = uVar1 & 0xff;
-  *(char *)((int)param_2 + 0x1e) = (char)uVar1;
-  uVar1 = swv_rt_udiv(uVar2 + 7 >> 3,0x7fffffff).low;
-  if (uVar1 < param_3) {
-    png_warning((uint8 *)param_1,
-        (const char *)(STRING_WIDTH_TOO_LARGE_TO_PROCESS_IMAGE_OFFSET + 0x1037c44));
-    uVar1 = 0;
-  }
-  else {
-    uVar1 = uVar2 * param_3 + 7 >> 3;
-  }
-  param_2[3] = uVar1;
-  return;
+  else
+    *(uint32 *)(info_ptr + 0xc) = (*(uint32 *)(info_ptr + 0) * info_ptr[0x1e] + 7) >> 3;
 }
 
-/* ==== 0x01037C78  (file offset 0x37C78)  FUN_01037c78 ================================================ */
-void FUN_01037c78(int param_1,int param_2,undefined4 param_3,int param_4)
+/* ==== 0x01037C78  (file offset 0x37C78)  png_set_PLTE ================================================ */
+/* libpng 1.2.0's png_set_PLTE(png_ptr, info_ptr, palette, num_palette) (pngset.c): frees the old
+   palette (png_free_data(PNG_FREE_PLTE 0x1000, 0); Ghidra had added an argument), copies the
+   num_palette RGB triples into a new one from png_zalloc, kept in both the png_struct (+0x148,
+   num_palette +0x14c) and the png_info (+0x10, +0x14), and sets PNG_FREE_PLTE in free_me (+0x38) and
+   PNG_INFO_PLTE (8) in valid. Called by png_handle_PLTE. Evidence: 0x01037c78 - 0x01037cf4 (`mov r2,
+   #0x1000` / `mov r3, #0` / `bl png_free_data`, `mov r2, #3` / `bl png_zalloc`, `add r2, r4, r4, lsl
+   #1` / `bl thunk_swv_memcpy`, `strh [.., #0x14c]` / `strh [.., #0x14]`). */
+void png_set_PLTE(uint8 *png_ptr,uint8 *info_ptr,const uint8 *palette,int32 num_palette)
 
 {
-  undefined4 uVar1;
-  
-  if (param_1 != 0 && param_2 != 0) {
-    FUN_0103619c(param_1,param_2,0x1000,0,param_4);
-    uVar1 = FUN_01037eec(param_1,param_4,3);
-    *(undefined4 *)(param_1 + 0x148) = uVar1;
-    thunk_swv_memcpy(uVar1,param_3,param_4 * 3);
-    *(undefined4 *)(param_2 + 0x10) = *(undefined4 *)(param_1 + 0x148);
-    *(short *)(param_1 + 0x14c) = (short)param_4;
-    *(short *)(param_2 + 0x14) = (short)param_4;
-    *(uint *)(param_2 + 0x38) = *(uint *)(param_2 + 0x38) | 0x1000;
-    *(uint *)(param_2 + 8) = *(uint *)(param_2 + 8) | 8;
-  }
-  return;
+  if (png_ptr == NULL || info_ptr == NULL)
+    return;
+
+  png_free_data(png_ptr,info_ptr,0x1000,0);   /* PNG_FREE_PLTE */
+  /* sizeof(png_color) 3 */
+  *(uint8 **)(png_ptr + 0x148) = (uint8 *)png_zalloc(png_ptr,(uint32)num_palette,3);
+  thunk_swv_memcpy(*(uint8 **)(png_ptr + 0x148),palette,(uint32)num_palette * 3);
+  *(uint8 **)(info_ptr + 0x10) = *(uint8 **)(png_ptr + 0x148);
+  *(uint16 *)(info_ptr + 0x14) = *(uint16 *)(png_ptr + 0x14c) = (uint16)num_palette;
+
+  *(uint32 *)(info_ptr + 0x38) |= 0x1000;   /* free_me |= PNG_FREE_PLTE */
+  *(uint32 *)(info_ptr + 8) |= 8;   /* valid |= PNG_INFO_PLTE */
 }
 
 /* ==== 0x01037CF8  (file offset 0x37CF8)  png_set_error_fn ============================================ */
@@ -51219,31 +51232,32 @@ void png_set_error_fn(uint8 *png_ptr,void *error_ptr,void (*error_fn)(uint8 *png
   *(void (**)(uint8 *,const char *))(png_ptr + 0x84) = warning_fn;
 }
 
-/* ==== 0x01037D08  (file offset 0x37D08)  FUN_01037d08 ================================================ */
-undefined4 FUN_01037d08(int param_1)
+/* ==== 0x01037D08  (file offset 0x37D08)  png_set_interlace_handling ================================== */
+/* libpng 1.2.0's png_set_interlace_handling(png_ptr) (pngtrans.c): for an interlaced image (+0x157)
+   sets PNG_INTERLACE (2) in transformations (+0xa4) and returns the 7 passes, else 1. Called by
+   png_read_image. Evidence: 0x01037d08 - 0x01037d24 (`ldrb [r0, #0x157]`, `orr #2`, `mov r0, #7`). */
+int32 png_set_interlace_handling(uint8 *png_ptr)
 
 {
-  undefined4 uVar1;
-  
-  if (*(char *)(param_1 + 0x157) == '\0') {
-    uVar1 = 1;
+  if (png_ptr[0x157]) {   /* interlaced */
+    *(uint32 *)(png_ptr + 0xa4) |= 2;   /* PNG_INTERLACE */
+    return 7;
   }
-  else {
-    *(uint *)(param_1 + 0xa4) = *(uint *)(param_1 + 0xa4) | 2;
-    uVar1 = 7;
-  }
-  return uVar1;
+  return 1;
 }
 
-/* ==== 0x01037D28  (file offset 0x37D28)  FUN_01037d28 ================================================ */
-void FUN_01037d28(int param_1)
+/* ==== 0x01037D28  (file offset 0x37D28)  png_set_packing ============================================= */
+/* libpng 1.2.0's png_set_packing(png_ptr) (pngtrans.c): for bit depths below 8 (+0x15b) sets PNG_PACK
+   (4) in transformations (+0xa4) and usr_bit_depth (+0x15c) to 8. Called by the engine's PNG loader
+   FUN_0103a77c. Evidence: 0x01037d28 - 0x01037d44 (`ldrb [r0, #0x15b]` / `cmp #8`, `orr #4`, `strb [r0,
+   #0x15c]`). */
+void png_set_packing(uint8 *png_ptr)
 
 {
-  if (*(byte *)(param_1 + 0x15b) < 8) {
-    *(uint *)(param_1 + 0xa4) = *(uint *)(param_1 + 0xa4) | 4;
-    *(undefined1 *)(param_1 + 0x15c) = 8;
+  if (png_ptr[0x15b] < 8) {   /* bit_depth */
+    *(uint32 *)(png_ptr + 0xa4) |= 4;   /* PNG_PACK */
+    png_ptr[0x15c] = 8;   /* usr_bit_depth */
   }
-  return;
 }
 
 /* ==== 0x01037D48  (file offset 0x37D48)  png_set_read_fn ============================================= */
@@ -51270,37 +51284,47 @@ void png_set_read_fn(uint8 *png_ptr,void *io_ptr,
   }
 }
 
-/* ==== 0x01037D98  (file offset 0x37D98)  FUN_01037d98 ================================================ */
-void FUN_01037d98(int param_1)
+/* ==== 0x01037D98  (file offset 0x37D98)  png_set_strip_16 ============================================ */
+/* libpng 1.2.0's png_set_strip_16(png_ptr) (pngrtran.c): sets PNG_16_TO_8 (0x400) in transformations
+   (+0xa4). Called by the engine's PNG loader FUN_0103a77c. Evidence: 0x01037d98 - 0x01037da4 (`orr
+   #0x400`). */
+void png_set_strip_16(uint8 *png_ptr)
 
 {
-  *(uint *)(param_1 + 0xa4) = *(uint *)(param_1 + 0xa4) | 0x400;
-  return;
+  *(uint32 *)(png_ptr + 0xa4) |= 0x400;   /* PNG_16_TO_8 */
 }
 
-/* ==== 0x01037DA8  (file offset 0x37DA8)  FUN_01037da8 ================================================ */
-void FUN_01037da8(int param_1,int param_2,int param_3,int param_4,int param_5)
+/* ==== 0x01037DA8  (file offset 0x37DA8)  png_set_tRNS ================================================ */
+/* libpng 1.2.0's png_set_tRNS(png_ptr, info_ptr, trans, num_trans, trans_values) (pngset.c): with a
+   palette alpha table trans, frees the old one (png_free_data(PNG_FREE_TRNS 0x2000, 0)) and copies
+   num_trans bytes into a new png_malloc block kept in both the png_struct (+0x164) and the png_info
+   (+0x28), setting PNG_FREE_TRNS in free_me (+0x38); with a colour key trans_values copies its 10-byte
+   png_color_16 to +0x2c (num_trans 0 then counts as 1); stores num_trans (+0x16) and sets PNG_INFO_tRNS
+   (0x10) in valid. Called by png_handle_tRNS. Evidence: 0x01037da8 - 0x01037e44 (`mov r2, #0x2000` /
+   `bl png_free_data`, `bl png_malloc`, `str [.., #0x164]`, the two `bl thunk_swv_memcpy`, `mov r2,
+   #10`, `strh [.., #0x16]`). */
+void png_set_tRNS(uint8 *png_ptr,uint8 *info_ptr,const uint8 *trans,int32 num_trans,
+                  const uint8 *trans_values)
 
 {
-  undefined4 uVar1;
-  
-  if (param_1 == 0 || param_2 == 0) {
+  if (png_ptr == NULL || info_ptr == NULL)
     return;
+
+  if (trans != NULL) {
+    png_free_data(png_ptr,info_ptr,0x2000,0);   /* PNG_FREE_TRNS */
+    *(uint8 **)(png_ptr + 0x164) = *(uint8 **)(info_ptr + 0x28) =
+      (uint8 *)png_malloc(png_ptr,(uint32)num_trans);
+    thunk_swv_memcpy(*(uint8 **)(info_ptr + 0x28),trans,(uint32)num_trans);
+    *(uint32 *)(info_ptr + 0x38) |= 0x2000;   /* free_me |= PNG_FREE_TRNS */
   }
-  if (param_3 != 0) {
-    FUN_0103619c(param_1,param_2,0x2000,0);
-    uVar1 = png_malloc((uint8 *)param_1,param_4);
-    *(undefined4 *)(param_2 + 0x28) = uVar1;
-    *(undefined4 *)(param_1 + 0x164) = uVar1;
-    thunk_swv_memcpy(*(undefined4 *)(param_2 + 0x28),param_3,param_4);
-    *(uint *)(param_2 + 0x38) = *(uint *)(param_2 + 0x38) | 0x2000;
+
+  if (trans_values != NULL) {
+    thunk_swv_memcpy(info_ptr + 0x2c,trans_values,10);   /* sizeof(png_color_16) */
+    if (num_trans == 0)
+      num_trans = 1;
   }
-  if ((param_5 != 0) && (thunk_swv_memcpy(param_2 + 0x2c,param_5,10), param_4 == 0)) {
-    param_4 = 1;
-  }
-  *(short *)(param_2 + 0x16) = (short)param_4;
-  *(uint *)(param_2 + 8) = *(uint *)(param_2 + 8) | 0x10;
-  return;
+  *(uint16 *)(info_ptr + 0x16) = (uint16)num_trans;
+  *(uint32 *)(info_ptr + 8) |= 0x10;   /* valid |= PNG_INFO_tRNS */
 }
 
 /* ==== 0x01037E48  (file offset 0x37E48)  png_sig_cmp ================================================= */
@@ -51351,21 +51375,27 @@ void png_warning(uint8 *png_ptr,const char *message)
     (*warning_fn)(png_ptr,message + offset);
 }
 
-/* ==== 0x01037EEC  (file offset 0x37EEC)  FUN_01037eec ================================================ */
-int FUN_01037eec(undefined4 param_1,int param_2,int param_3,undefined4 param_4)
+/* ==== 0x01037EEC  (file offset 0x37EEC)  png_zalloc ================================================== */
+/* libpng 1.2.0's png_zalloc(png_ptr, items, size) (png.c, without PNG_NO_ZALLOC_ZERO): zlib's zalloc
+   for libpng's stream (stored at zstream.zalloc, +0xc8) and png_set_PLTE's palette: png_malloc(items *
+   size), cleared, in two memsets of 0x8000 and the rest when it is larger (the binary shares the second
+   memset call with the small case; Ghidra had dropped its size). Evidence: 0x01037eec - 0x01037f38
+   (`mul r5, r2, r1` / `bl png_malloc`, `cmp r5, #0x8000` / `bls`, the two `bl thunk_swv_memset`). */
+void *png_zalloc(void *png_ptr,uint32 items,uint32 size)
 
 {
-  int iVar1;
-  int iVar2;
-  
-  iVar1 = png_malloc((uint8 *)param_1,param_3 * param_2,param_3,param_4,param_4);
-  iVar2 = iVar1;
-  if (0x8000 < (uint)(param_3 * param_2)) {
-    thunk_swv_memset(iVar1,0,0x8000);
-    iVar2 = iVar1 + 0x8000;
+  uint32 num_bytes = items * size;
+  uint8 *ptr = (uint8 *)png_malloc((uint8 *)png_ptr,num_bytes);
+  uint8 *p = ptr;
+  uint32 n = num_bytes;
+
+  if (num_bytes > 0x8000) {
+    thunk_swv_memset(ptr,0,0x8000);
+    p = ptr + 0x8000;
+    n = num_bytes - 0x8000;
   }
-  thunk_swv_memset(iVar2,0);
-  return iVar1;
+  thunk_swv_memset(p,0,n);
+  return ptr;
 }
 
 /* ==== 0x01037F3C  (file offset 0x37F3C)  png_zfree =================================================== */
@@ -53820,7 +53850,8 @@ int FUN_0103a77c(int param_1,int param_2,void **param_3)
     return 0;
   }
   local_40 = FUN_0103586c(STRING_1_DOT_2_DOT_0_OFFSET + 0x103a7d4,0,0,0);
-  local_44 = FUN_0103583c();
+  /* Ghidra had dropped png_ptr (r0 still png_create_read_struct's result) */
+  local_44 = png_create_info_struct((uint8 *)local_40);
   if (local_40 == 0 || local_44 == 0) goto LAB_0103ad00;
   iVar14 = -1;
   p = (char *)0x0;
@@ -53840,18 +53871,21 @@ int FUN_0103a77c(int param_1,int param_2,void **param_3)
                   (void (*)(uint8 *,uint8 *,uint32))(ADDRESS_OF_FUNCTION_010159e4_OFFSET + 0x103a85c));
   FUN_010372a8(local_40,local_44);
   local_a0 = (undefined1 *)0x0;
-  FUN_010362a0(local_40,local_44,&local_88,&local_8c,&local_74,&local_90,0);
+  /* Ghidra had dropped compression_type and filter_type (both NULL on the stack) */
+  png_get_IHDR((uint8 *)local_40,(uint8 *)local_44,(uint32 *)&local_88,(uint32 *)&local_8c,
+               (int32 *)&local_74,(int32 *)&local_90,NULL,NULL,NULL);
   iVar3 = local_88;
   iVar4 = local_8c;
-  iVar5 = FUN_0103645c(local_40,local_44,0x10);
+  iVar5 = png_get_valid((uint8 *)local_40,(uint8 *)local_44,0x10);
   if (iVar5 != 0) {
-    FUN_010363a8(local_40,local_44,&local_94,&local_9c,&local_98);
+    png_get_tRNS((uint8 *)local_40,(uint8 *)local_44,(uint8 **)&local_94,(int32 *)&local_9c,
+                 (uint8 **)&local_98);
   }
   if (local_74 == 0x10) {
-    FUN_01037d98(local_40);
+    png_set_strip_16((uint8 *)local_40);
   }
   if (local_74 < 8) {
-    FUN_01037d28(local_40);
+    png_set_packing((uint8 *)local_40);
   }
   switch(local_90) {
   case 0:
@@ -53884,7 +53918,8 @@ switchD_0103a908_default:
     }
     break;
   case 3:
-    FUN_01036370(local_40,local_44,&local_a0);
+    /* Ghidra had dropped num_palette (r3, sp + 0xc: a local its listing does not show) */
+    png_get_PLTE((uint8 *)local_40,(uint8 *)local_44,(uint8 **)&local_a0);
     if (local_9c < 1) {
       iVar14 = 99;
     }
