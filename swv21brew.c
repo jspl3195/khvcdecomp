@@ -45633,8 +45633,10 @@ LAB_01031da0:
       param_2[2] = (int)(pbVar18 + (param_2[2] - *param_2));
       *param_2 = (int)pbVar18;
       *(undefined1 **)(param_1 + 0x34) = puVar4;
-      param_3 = FUN_010322ac(*(undefined1 *)(puVar13 + 4),*(undefined1 *)((int)puVar13 + 0x11),
-                             puVar13[5],puVar13[6],param_1,param_2,param_4);
+      /* Ghidra had added a seventh argument */
+      param_3 = inflate_fast(*(undefined1 *)(puVar13 + 4),*(undefined1 *)((int)puVar13 + 0x11),
+                             (inflate_huft *)puVar13[5],(inflate_huft *)puVar13[6],
+                             (inflate_blocks_state *)param_1,(z_stream *)param_2);
       puVar4 = *(undefined1 **)(param_1 + 0x34);
       uVar16 = param_2[1];
       pbVar18 = (byte *)*param_2;
@@ -46003,204 +46005,218 @@ inflate_codes_state *inflate_codes_new(uint32 bl,uint32 bd,inflate_huft *tl,infl
   return c;
 }
 
-/* ==== 0x010322AC  (file offset 0x322AC)  FUN_010322ac ================================================ */
-undefined4 FUN_010322ac(int param_1,int param_2,int param_3,int param_4,int param_5,int *param_6)
+/* ==== 0x010322AC  (file offset 0x322AC)  inflate_fast ================================================ */
+/* zlib 1.1.4's inflate_fast(bl, bd, tl, td, s, z) (inffast.c, Mark Adler): the fast decoding loop for a
+   fixed or dynamic block, called by inflate_codes when at least 258 bytes of window and 10 of input are
+   left: decodes literals and length / distance pairs with the trees tl / td (bl / bd lookup bits, masks
+   from inflate_mask at 0x010425CC) straight into the window, until less than 258 window bytes or 10
+   input bytes are left (Z_OK), the end of block (Z_STREAM_END, 1) or a bad code (z->msg "invalid
+   literal/length code" or "invalid distance code", Z_DATA_ERROR -3); the unused whole bytes of the bit
+   buffer are given back to the input (UNGRAB) and the state stored (UPDATE). The binary loads
+   inflate_mask through two literals (one for ml / md, one for the rest). Evidence: 0x010322ac -
+   0x01032644 (`cmp r?, #0x14` GRABBITS(20), `ldrb [.., #0]` exop / `ldrb [.., #1]` bits, `tst #0x10` /
+   `#0x40` / `#0x20`, the copy loops, `cmp #0x102` / `cmp #10`). */
+int32 inflate_fast(uint32 bl,uint32 bd,inflate_huft *tl,inflate_huft *td,inflate_blocks_state *s,
+                   z_stream *z)
 
 {
-  byte bVar1;
-  uint uVar2;
-  uint uVar3;
-  uint uVar4;
-  undefined1 *puVar5;
-  undefined1 *puVar6;
-  undefined1 *puVar7;
-  byte *pbVar8;
-  uint uVar9;
-  uint uVar10;
-  uint uVar11;
-  byte *pbVar12;
-  undefined1 *puVar13;
-  int iVar14;
-  uint uVar15;
-  undefined1 *puVar16;
-  uint uVar17;
-  
-  puVar6 = *(undefined1 **)(param_5 + 0x34);
-  uVar10 = *(uint *)(param_5 + 0x20);
-  uVar11 = param_6[1];
-  uVar17 = *(uint *)(param_5 + 0x1c);
-  if (puVar6 < *(undefined1 **)(param_5 + 0x30)) {
-    puVar13 = *(undefined1 **)(param_5 + 0x30) + (-1 - (int)puVar6);
-  }
-  else {
-    puVar13 = (undefined1 *)(*(int *)(param_5 + 0x2c) - (int)puVar6);
-  }
-  uVar2 = *(uint *)(DATA_AT_010425CC_OFFSET_7 + 0x10322f4 + param_1 * 4);
-  uVar3 = *(uint *)(DATA_AT_010425CC_OFFSET_7 + 0x10322f4 + param_2 * 4);
-  pbVar12 = (byte *)*param_6;
-  while( true ) {
-    for (; uVar17 < 0x14; uVar17 = uVar17 + 8) {
-      uVar11 = uVar11 - 1;
-      uVar10 = uVar10 | (uint)*pbVar12 << (uVar17 & 0xff);
-      pbVar12 = pbVar12 + 1;
+  inflate_huft *t;              /* temporary pointer */
+  uint32 e;                     /* extra bits or operation */
+  uint32 b;                     /* bit buffer */
+  uint32 k;                     /* bits in bit buffer */
+  uint8 *p;                     /* input data pointer */
+  uint32 n;                     /* bytes available there */
+  uint8 *q;                     /* output window write pointer */
+  uint32 m;                     /* bytes to end of window or read pointer */
+  uint32 ml;                    /* mask for literal/length tree */
+  uint32 md;                    /* mask for distance tree */
+  uint32 c;                     /* bytes to copy */
+  uint32 d;                     /* distance back to copy from */
+  uint8 *r;                     /* copy source pointer */
+  const uint32 *inflate_mask;   /* zlib's inflate_mask[17] */
+
+  /* load input, output, bit values (LOAD) */
+  p = z->next_in;
+  n = z->avail_in;
+  b = s->bitb;
+  k = s->bitk;
+  q = s->write;
+  m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
+
+  /* initialize masks */
+  ml = ((const uint32 *)(DATA_AT_010425CC_OFFSET_7 + 0x10322f4))[bl];
+  md = ((const uint32 *)(DATA_AT_010425CC_OFFSET_7 + 0x10322f4))[bd];
+  inflate_mask = (const uint32 *)(DATA_AT_010425CC_OFFSET_8 + 0x103233c);
+
+  /* do until not enough input or output space for fast loop */
+  do {
+    /* get literal/length code: GRABBITS(20) */
+    while (k < 20) {
+      n--;
+      b |= (uint32)*p++ << k;
+      k += 8;
     }
-    pbVar8 = (byte *)(param_3 + (uVar10 & uVar2) * 8);
-    uVar4 = (uint)*pbVar8;
-    if (uVar4 != 0) break;
-LAB_01032524:
-    puVar13 = puVar13 + -1;
-    uVar10 = uVar10 >> (uint)pbVar8[1];
-    uVar17 = uVar17 - pbVar8[1];
-    puVar16 = puVar6 + 1;
-    *puVar6 = (char)*(undefined4 *)(pbVar8 + 4);
-LAB_0103253c:
-    puVar6 = puVar16;
-    if ((puVar13 < (undefined1 *)0x100 || puVar13 + -0x100 < (undefined1 *)0x2) || uVar11 < 10) {
-      uVar2 = param_6[1] - uVar11;
-      if (uVar17 >> 3 < uVar2) {
-        uVar2 = uVar17 >> 3;
-      }
-      *(uint *)(param_5 + 0x1c) = uVar17 + uVar2 * -8;
-      *(uint *)(param_5 + 0x20) = uVar10;
-      param_6[1] = uVar11 + uVar2;
-      param_6[2] = param_6[2] + (((int)pbVar12 - uVar2) - *param_6);
-      *param_6 = (int)pbVar12 - uVar2;
-      *(undefined1 **)(param_5 + 0x34) = puVar16;
-      return 0;
+    if ((e = (t = tl + (b & ml))->exop) == 0) {
+      b >>= t->bits;
+      k -= t->bits;
+      *q++ = (uint8)t->base;
+      m--;
+      continue;
     }
-  }
-  iVar14 = DATA_AT_010425CC_OFFSET_8 + 0x103233c;
-LAB_01032338:
-  uVar10 = uVar10 >> (uint)pbVar8[1];
-  uVar17 = uVar17 - pbVar8[1];
-  if ((uVar4 & 0x10) == 0) {
-    if ((uVar4 & 0x40) == 0) goto code_r0x01032504;
-    if ((uVar4 & 0x20) != 0) {
-      uVar2 = param_6[1] - uVar11;
-      if (uVar17 >> 3 < uVar2) {
-        uVar2 = uVar17 >> 3;
-      }
-      *(uint *)(param_5 + 0x1c) = uVar17 + uVar2 * -8;
-      *(uint *)(param_5 + 0x20) = uVar10;
-      param_6[1] = uVar11 + uVar2;
-      param_6[2] = param_6[2] + (((int)pbVar12 - uVar2) - *param_6);
-      *param_6 = (int)pbVar12 - uVar2;
-      *(undefined1 **)(param_5 + 0x34) = puVar6;
-      return 1;
-    }
-    param_6[6] = STRING_INVALID_LITERAL_SLASH_LENGTH_CODE_OFFSET_2 + 0x10325fc;
-    uVar2 = param_6[1] - uVar11;
-    if (uVar17 >> 3 < uVar2) {
-      uVar2 = uVar17 >> 3;
-    }
-    *(uint *)(param_5 + 0x1c) = uVar17 + uVar2 * -8;
-    *(uint *)(param_5 + 0x20) = uVar10;
-    param_6[1] = uVar11 + uVar2;
-    param_6[2] = param_6[2] + (((int)pbVar12 - uVar2) - *param_6);
-    *param_6 = (int)pbVar12 - uVar2;
-  }
-  else {
-    uVar4 = uVar4 & 0xf;
-    uVar9 = *(int *)(pbVar8 + 4) + (*(uint *)(iVar14 + uVar4 * 4) & uVar10);
-    uVar15 = uVar10 >> uVar4;
-    for (uVar17 = uVar17 - uVar4; uVar17 < 0xf; uVar17 = uVar17 + 8) {
-      uVar11 = uVar11 - 1;
-      uVar15 = uVar15 | (uint)*pbVar12 << (uVar17 & 0xff);
-      pbVar12 = pbVar12 + 1;
-    }
-    pbVar8 = (byte *)(param_4 + (uVar15 & uVar3) * 8);
-    while( true ) {
-      bVar1 = *pbVar8;
-      uVar15 = uVar15 >> (uint)pbVar8[1];
-      uVar17 = uVar17 - pbVar8[1];
-      if ((bVar1 & 0x10) != 0) {
-        uVar4 = bVar1 & 0xf;
-        for (; uVar17 < uVar4; uVar17 = uVar17 + 8) {
-          uVar11 = uVar11 - 1;
-          uVar15 = uVar15 | (uint)*pbVar12 << (uVar17 & 0xff);
-          pbVar12 = pbVar12 + 1;
+    do {
+      b >>= t->bits;
+      k -= t->bits;
+      if (e & 16) {
+        /* get extra bits for length */
+        e &= 15;
+        c = t->base + (b & inflate_mask[e]);
+        b >>= e;
+        k -= e;
+
+        /* decode distance base of block to copy: GRABBITS(15) */
+        while (k < 15) {
+          n--;
+          b |= (uint32)*p++ << k;
+          k += 8;
         }
-        uVar10 = uVar15 >> uVar4;
-        puVar16 = *(undefined1 **)(param_5 + 0x28);
-        uVar17 = uVar17 - uVar4;
-        puVar5 = puVar6 + -(*(int *)(pbVar8 + 4) + (*(uint *)(iVar14 + uVar4 * 4) & uVar15));
-        puVar13 = puVar13 + -uVar9;
-        if (puVar5 < puVar16) {
-          do {
-            puVar5 = puVar5 + (*(int *)(param_5 + 0x2c) - (int)puVar16);
-          } while (puVar5 < puVar16);
-          uVar4 = *(int *)(param_5 + 0x2c) - (int)puVar5;
-          if (uVar4 < uVar9) {
-            iVar14 = uVar9 - uVar4;
-            do {
-              uVar4 = uVar4 - 1;
-              puVar7 = puVar6 + 1;
-              *puVar6 = *puVar5;
-              puVar5 = puVar5 + 1;
-              puVar6 = puVar7;
-            } while (uVar4 != 0);
-            puVar6 = *(undefined1 **)(param_5 + 0x28);
-            do {
-              iVar14 = iVar14 + -1;
-              puVar16 = puVar7 + 1;
-              *puVar7 = *puVar6;
-              puVar6 = puVar6 + 1;
-              puVar7 = puVar16;
-            } while (iVar14 != 0);
+        e = (t = td + (b & md))->exop;
+        do {
+          b >>= t->bits;
+          k -= t->bits;
+          if (e & 16) {
+            /* get extra bits to add to distance base: GRABBITS(e) */
+            e &= 15;
+            while (k < e) {
+              n--;
+              b |= (uint32)*p++ << k;
+              k += 8;
+            }
+            d = t->base + (b & inflate_mask[e]);
+            b >>= e;
+            k -= e;
+
+            /* do the copy */
+            m -= c;
+            r = q - d;
+            if (r < s->window) {
+              /* wrap if needed */
+              do {
+                r += s->end - s->window;   /* force pointer in window */
+              } while (r < s->window);     /* covers invalid distances */
+              e = (uint32)(s->end - r);
+              if (c > e) {
+                c -= e;   /* wrapped copy */
+                do {
+                  *q++ = *r++;
+                } while (--e);
+                r = s->window;
+                do {
+                  *q++ = *r++;
+                } while (--c);
+              }
+              else {
+                /* normal copy */
+                *q++ = *r++;
+                c--;
+                *q++ = *r++;
+                c--;
+                do {
+                  *q++ = *r++;
+                } while (--c);
+              }
+            }
+            else {
+              /* normal copy */
+              *q++ = *r++;
+              c--;
+              *q++ = *r++;
+              c--;
+              do {
+                *q++ = *r++;
+              } while (--c);
+            }
+            break;
+          }
+          else if ((e & 64) == 0) {
+            t += t->base;
+            e = (t += (b & inflate_mask[e]))->exop;
           }
           else {
-            iVar14 = uVar9 - 2;
-            *puVar6 = *puVar5;
-            puVar6[1] = puVar5[1];
-            puVar5 = puVar5 + 2;
-            puVar6 = puVar6 + 2;
-            do {
-              iVar14 = iVar14 + -1;
-              puVar16 = puVar6 + 1;
-              *puVar6 = *puVar5;
-              puVar5 = puVar5 + 1;
-              puVar6 = puVar16;
-            } while (iVar14 != 0);
+            z->msg = (char *)(STRING_INVALID_DISTANCE_CODE_OFFSET_2 + 0x10324b8);
+            /* UNGRAB, UPDATE */
+            c = z->avail_in - n;
+            c = (k >> 3) < c ? k >> 3 : c;
+            n += c;
+            p -= c;
+            k -= c << 3;
+            s->bitb = b;
+            s->bitk = k;
+            z->avail_in = n;
+            z->total_in += (uint32)(p - z->next_in);
+            z->next_in = p;
+            s->write = q;
+            return -3;   /* Z_DATA_ERROR */
           }
-        }
-        else {
-          iVar14 = uVar9 - 2;
-          *puVar6 = *puVar5;
-          puVar6[1] = puVar5[1];
-          puVar5 = puVar5 + 2;
-          puVar6 = puVar6 + 2;
-          do {
-            iVar14 = iVar14 + -1;
-            puVar16 = puVar6 + 1;
-            *puVar6 = *puVar5;
-            puVar5 = puVar5 + 1;
-            puVar6 = puVar16;
-          } while (iVar14 != 0);
-        }
-        goto LAB_0103253c;
+        } while (1);
+        break;
       }
-      if ((bVar1 & 0x40) != 0) break;
-      pbVar8 = pbVar8 + (*(uint *)(iVar14 + (uint)bVar1 * 4) & uVar15) * 8 +
-                        *(int *)(pbVar8 + 4) * 8;
-    }
-    param_6[6] = STRING_INVALID_DISTANCE_CODE_OFFSET_2 + 0x10324b8;
-    uVar10 = param_6[1] - uVar11;
-    if (uVar17 >> 3 < uVar10) {
-      uVar10 = uVar17 >> 3;
-    }
-    *(uint *)(param_5 + 0x1c) = uVar17 + uVar10 * -8;
-    *(uint *)(param_5 + 0x20) = uVar15;
-    param_6[1] = uVar11 + uVar10;
-    param_6[2] = param_6[2] + (((int)pbVar12 - uVar10) - *param_6);
-    *param_6 = (int)pbVar12 - uVar10;
-  }
-  *(undefined1 **)(param_5 + 0x34) = puVar6;
-  return 0xfffffffd;
-code_r0x01032504:
-  pbVar8 = pbVar8 + (*(uint *)(iVar14 + uVar4 * 4) & uVar10) * 8 + *(int *)(pbVar8 + 4) * 8;
-  uVar4 = (uint)*pbVar8;
-  if (uVar4 == 0) goto LAB_01032524;
-  goto LAB_01032338;
+      if ((e & 64) == 0) {
+        t += t->base;
+        if ((e = (t += (b & inflate_mask[e]))->exop) == 0) {
+          b >>= t->bits;
+          k -= t->bits;
+          *q++ = (uint8)t->base;
+          m--;
+          break;
+        }
+      }
+      else if (e & 32) {
+        /* end of block: UNGRAB, UPDATE */
+        c = z->avail_in - n;
+        c = (k >> 3) < c ? k >> 3 : c;
+        n += c;
+        p -= c;
+        k -= c << 3;
+        s->bitb = b;
+        s->bitk = k;
+        z->avail_in = n;
+        z->total_in += (uint32)(p - z->next_in);
+        z->next_in = p;
+        s->write = q;
+        return 1;   /* Z_STREAM_END */
+      }
+      else {
+        z->msg = (char *)(STRING_INVALID_LITERAL_SLASH_LENGTH_CODE_OFFSET_2 + 0x10325fc);
+        /* UNGRAB, UPDATE */
+        c = z->avail_in - n;
+        c = (k >> 3) < c ? k >> 3 : c;
+        n += c;
+        p -= c;
+        k -= c << 3;
+        s->bitb = b;
+        s->bitk = k;
+        z->avail_in = n;
+        z->total_in += (uint32)(p - z->next_in);
+        z->next_in = p;
+        s->write = q;
+        return -3;   /* Z_DATA_ERROR */
+      }
+    } while (1);
+  } while (m >= 258 && n >= 10);
+
+  /* not enough input or output: restore pointers and return (UNGRAB, UPDATE) */
+  c = z->avail_in - n;
+  c = (k >> 3) < c ? k >> 3 : c;
+  n += c;
+  p -= c;
+  k -= c << 3;
+  s->bitb = b;
+  s->bitk = k;
+  z->avail_in = n;
+  z->total_in += (uint32)(p - z->next_in);
+  z->next_in = p;
+  s->write = q;
+  return 0;
 }
 
 /* ==== 0x01032658  (file offset 0x32658)  inflate_flush =============================================== */

@@ -1252,7 +1252,7 @@ void FUN_01031c04(int *param_1,int param_2,int *param_3,undefined4 param_4);
 int FUN_01031c90(int param_1,int *param_2,int param_3,undefined4 param_4);
 void inflate_codes_free(inflate_codes_state *c,z_stream *z);   /* 0x0103224C zlib 1.1.4, see swv21brew.c */
 inflate_codes_state *inflate_codes_new(uint32 bl,uint32 bd,inflate_huft *tl,inflate_huft *td,z_stream *z);   /* 0x01032260 zlib 1.1.4, see swv21brew.c */
-undefined4 FUN_010322ac(int param_1,int param_2,int param_3,int param_4,int param_5,int *param_6);
+int32 inflate_fast(uint32 bl,uint32 bd,inflate_huft *tl,inflate_huft *td,inflate_blocks_state *s,z_stream *z);   /* 0x010322AC zlib 1.1.4, see swv21brew.c */
 int32 inflate_flush(inflate_blocks_state *s,z_stream *z,int32 r);   /* 0x01032658 zlib 1.1.4, see swv21brew.c */
 int32 inflate_trees_bits(uint32 *c,uint32 *bb,inflate_huft **tb,inflate_huft *hp,z_stream *z);   /* 0x0103278C zlib 1.1.4, see swv21brew.c */
 int32 inflate_trees_dynamic(uint32 nl,uint32 nd,uint32 *c,uint32 *bl,uint32 *bd,inflate_huft **tl,inflate_huft **td,inflate_huft *hp,z_stream *z);   /* 0x01032858 zlib 1.1.4, see swv21brew.c */
@@ -2098,8 +2098,8 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define DATA_AT_010425CC_OFFSET_5 0x0001069C   /* was DAT_01032240 (word at 0x01032240); PC-relative offset: + 0x1031f30 (the pc) = 0x010425CC */
 #define STRING_INVALID_DISTANCE_CODE_OFFSET 0x000107EC   /* was DAT_01032244 (word at 0x01032244); PC-relative offset: + 0x1031f98 (the pc) = 0x01042784 */
 #define DATA_AT_010425CC_OFFSET_6 0x000105F4   /* was DAT_01032248 (word at 0x01032248); PC-relative offset: + 0x1031fd8 (the pc) = 0x010425CC */
-#define DATA_AT_010425CC_OFFSET_7 0x000102D8   /* was DAT_01032648 (word at 0x01032648); PC-relative offset: + 0x10322f4 (the pc) = 0x010425CC */
-#define DATA_AT_010425CC_OFFSET_8 0x00010290   /* was DAT_0103264c (word at 0x0103264C); PC-relative offset: + 0x103233c (the pc) = 0x010425CC */
+#define DATA_AT_010425CC_OFFSET_7 0x000102D8   /* zlib's inflate_mask[17] (infutil.c); was DAT_01032648 (word at 0x01032648); PC-relative offset: + 0x10322f4 (the pc) = 0x010425CC */
+#define DATA_AT_010425CC_OFFSET_8 0x00010290   /* zlib's inflate_mask[17] (infutil.c); was DAT_0103264c (word at 0x0103264C); PC-relative offset: + 0x103233c (the pc) = 0x010425CC */
 #define STRING_INVALID_DISTANCE_CODE_OFFSET_2 0x000102FC   /* was DAT_01032650 (word at 0x01032650); PC-relative offset: + 0x10324b8 (the pc) = 0x010427B4 */
 #define STRING_INVALID_LITERAL_SLASH_LENGTH_CODE_OFFSET_2 0x000101D0   /* was DAT_01032654 (word at 0x01032654); PC-relative offset: + 0x10325fc (the pc) = 0x010427CC */
 #define STRING_OVERSUBSCRIBED_DYNAMIC_BIT_LENGTHS_TREE_OFFSET 0x0000FCC8   /* was DAT_01032850 (word at 0x01032850); PC-relative offset: + 0x1032814 (the pc) = 0x010424DC */
