@@ -1206,10 +1206,10 @@ int32 swv_Throw(int32 error);   /* 0x0102F7E0 GUESS: name, see swv21brew.c */
 undefined4 FUN_0102f7f8(int param_1,int param_2,int param_3,undefined4 *param_4);
 undefined4 FUN_0102f898(int param_1,int param_2);
 int32 swvGraphics3D_GetProperty(IGraphics3D *po,uint32 index,int32 *value);   /* 0x0102F960 GUESS: name, see swv21brew.c */
-void FUN_0102f9d0(int param_1,undefined4 *param_2);
-void FUN_0102f9e8(int param_1,undefined4 *param_2);
-void FUN_0102fa00(int param_1,undefined4 *param_2);
-void FUN_0102fa18(int param_1,undefined4 *param_2);
+void swvGraphics3D_GetTargetHeight(IGraphics3D *po,int32 *pHeight);   /* 0x0102F9D0 GUESS: name, see swv21brew.c */
+void swvGraphics3D_GetTargetPitch(IGraphics3D *po,int32 *pPitch);   /* 0x0102F9E8 GUESS: name, see swv21brew.c */
+void swvGraphics3D_GetTargetPixels(IGraphics3D *po,uint16 **ppPixels);   /* 0x0102FA00 GUESS: name, see swv21brew.c */
+void swvGraphics3D_GetTargetWidth(IGraphics3D *po,int32 *pWidth);   /* 0x0102FA18 GUESS: name, see swv21brew.c */
 undefined4 FUN_0102fb74(int param_1,int param_2,int param_3);
 undefined4 FUN_0102fc0c(int param_1,int param_2,int param_3,int param_4,int param_5,undefined4 param_6);
 undefined4 FUN_0102fcf8(int param_1,int param_2);
@@ -2043,10 +2043,10 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_FUNCTION_0100eb34_OFFSET 0xFFFDF430   /* was DAT_0102f770 (word at 0x0102F770); PC-relative offset: + 0x102f704 (the pc) = 0x0100EB34 */
 #define ADDRESS_OF_FUNCTION_0100e798_OFFSET 0xFFFDF010   /* was DAT_0102f7a4 (word at 0x0102F7A4); PC-relative offset: + 0x102f788 (the pc) = 0x0100E798 */
 #define ADDRESS_OF_FUNCTION_0100e63c_OFFSET 0xFFFDEEA4   /* was DAT_0102f7a8 (word at 0x0102F7A8); PC-relative offset: + 0x102f798 (the pc) = 0x0100E63C */
-#define ADDRESS_OF_FUNCTION_0102fa18_OFFSET 0xFFFFFFDC   /* was DAT_0102fb24 (word at 0x0102FB24); PC-relative offset: + 0x102fa3c (the pc) = 0x0102FA18 */
-#define ADDRESS_OF_FUNCTION_0102f9d0_OFFSET 0xFFFFFF88   /* was DAT_0102fb28 (word at 0x0102FB28); PC-relative offset: + 0x102fa48 (the pc) = 0x0102F9D0 */
-#define ADDRESS_OF_FUNCTION_0102f9e8_OFFSET 0xFFFFFF94   /* was DAT_0102fb2c (word at 0x0102FB2C); PC-relative offset: + 0x102fa54 (the pc) = 0x0102F9E8 */
-#define ADDRESS_OF_FUNCTION_0102fa00_OFFSET 0xFFFFFFA0   /* was DAT_0102fb30 (word at 0x0102FB30); PC-relative offset: + 0x102fa60 (the pc) = 0x0102FA00 */
+#define ADDRESS_OF_swvGraphics3D_GetTargetWidth_OFFSET 0xFFFFFFDC   /* was DAT_0102fb24 (word at 0x0102FB24); PC-relative offset: + 0x102fa3c (the pc) = 0x0102FA18 */
+#define ADDRESS_OF_swvGraphics3D_GetTargetHeight_OFFSET 0xFFFFFF88   /* was DAT_0102fb28 (word at 0x0102FB28); PC-relative offset: + 0x102fa48 (the pc) = 0x0102F9D0 */
+#define ADDRESS_OF_swvGraphics3D_GetTargetPitch_OFFSET 0xFFFFFF94   /* was DAT_0102fb2c (word at 0x0102FB2C); PC-relative offset: + 0x102fa54 (the pc) = 0x0102F9E8 */
+#define ADDRESS_OF_swvGraphics3D_GetTargetPixels_OFFSET 0xFFFFFFA0   /* was DAT_0102fb30 (word at 0x0102FB30); PC-relative offset: + 0x102fa60 (the pc) = 0x0102FA00 */
 #define ADDRESS_OF_FUNCTION_0102fdd4_OFFSET 0x00000368   /* was DAT_0102fb34 (word at 0x0102FB34); PC-relative offset: + 0x102fa6c (the pc) = 0x0102FDD4 */
 #define ADDRESS_OF_IGraphics3D_BindTarget_OFFSET 0x000004C0   /* was DAT_0102fb38 (word at 0x0102FB38); PC-relative offset: + 0x102fa78 (the pc) = 0x0102FF38 */
 #define ADDRESS_OF_FUNCTION_0102fe4c_OFFSET 0x000003C8   /* was DAT_0102fb3c (word at 0x0102FB3C); PC-relative offset: + 0x102fa84 (the pc) = 0x0102FE4C */

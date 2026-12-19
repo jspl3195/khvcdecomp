@@ -43509,60 +43509,82 @@ int32 swvGraphics3D_GetProperty(IGraphics3D *po,uint32 index,int32 *value)
   return result;
 }
 
-/* ==== 0x0102F9D0  (file offset 0x2F9D0)  FUN_0102f9d0 ================================================ */
-void FUN_0102f9d0(int param_1,undefined4 *param_2)
+/* ==== 0x0102F9D0  (file offset 0x2F9D0)  swvGraphics3D_GetTargetHeight =============================== */
+/* GUESS: name. IGraphics3D slot 4 (+0x10; swv_InitVtbl_Graphics3D's pVtbl[4]): stores into *pHeight,
+   from the native object (po->pNative, +4, less 4), the clipped target's height (+0x40); no error
+   frame. FUN_01020b64 sets it: the target's rectangle (+0x0c) copied to +0x34 .. +0x40 and cut to the
+   clip (+0x24, swv_RectIntersect); swvRenderer_BindGraphics3D reads the same field to set up the
+   raster. No JSR-184 1.1 method (Graphics3D's getViewport* read the viewport, +0x48 .. +0x54, not the
+   target): GUESS, a Swerve extension for the raw bitmap target, as SetTargetPixels; kh.mod does not
+   call it. r0 is left the value: void, as the other BREW getters. Evidence: 0x0102f9d0 - 0x0102f9e4
+   (`ldr r0, [r0, #4]` / `cmp r0, #0` / `subne r0, r0, #4` / `ldr r0, [r0, #0x40]` / `str r0, [r1]` /
+   `bx lr`). */
+void swvGraphics3D_GetTargetHeight(IGraphics3D *po,int32 *pHeight)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x40);
-  return;
+  uint8 *graphics = (uint8 *)po->pNative;
+
+  if (graphics != NULL)
+    graphics -= 4;
+  *pHeight = *(int32 *)(graphics + 0x40);
 }
 
-/* ==== 0x0102F9E8  (file offset 0x2F9E8)  FUN_0102f9e8 ================================================ */
-void FUN_0102f9e8(int param_1,undefined4 *param_2)
+/* ==== 0x0102F9E8  (file offset 0x2F9E8)  swvGraphics3D_GetTargetPitch ================================ */
+/* GUESS: name. IGraphics3D slot 5 (+0x14; swv_InitVtbl_Graphics3D's pVtbl[5]): stores into *pPitch,
+   from the native object (po->pNative, +4, less 4), the target's row stride in bytes (+0x1c); no error
+   frame. Swv_Graphics3D_bindTarget sets it from the bound bitmap's pitch; swvRenderer_BindGraphics3D
+   reads the same field to set up the raster. No JSR-184 1.1 method (Graphics3D's getViewport* read the
+   viewport, +0x48 .. +0x54, not the target): GUESS, a Swerve extension for the raw bitmap target, as
+   SetTargetPixels; kh.mod does not call it. r0 is left the value: void, as the other BREW getters.
+   Evidence: 0x0102f9e8 - 0x0102f9fc (`ldr r0, [r0, #4]` / `cmp r0, #0` / `subne r0, r0, #4` / `ldr r0,
+   [r0, #0x1c]` / `str r0, [r1]` / `bx lr`). */
+void swvGraphics3D_GetTargetPitch(IGraphics3D *po,int32 *pPitch)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x1c);
-  return;
+  uint8 *graphics = (uint8 *)po->pNative;
+
+  if (graphics != NULL)
+    graphics -= 4;
+  *pPitch = *(int32 *)(graphics + 0x1c);
 }
 
-/* ==== 0x0102FA00  (file offset 0x2FA00)  FUN_0102fa00 ================================================ */
-void FUN_0102fa00(int param_1,undefined4 *param_2)
+/* ==== 0x0102FA00  (file offset 0x2FA00)  swvGraphics3D_GetTargetPixels =============================== */
+/* GUESS: name. IGraphics3D slot 6 (+0x18; swv_InitVtbl_Graphics3D's pVtbl[6]): stores into *ppPixels,
+   from the native object (po->pNative, +4, less 4), the clipped target's first pixel (+0x44; RGB565),
+   NULL when the clipped target is empty; no error frame. FUN_01020b64 sets it: the pixels (+0x20) + y *
+   the row stride (+0x1c) + x * 2 of the clipped rectangle; swvRenderer_BindGraphics3D reads the same
+   field to set up the raster. No JSR-184 1.1 method (Graphics3D's getViewport* read the viewport, +0x48
+   .. +0x54, not the target): GUESS, a Swerve extension for the raw bitmap target, as SetTargetPixels;
+   kh.mod does not call it. r0 is left the value: void, as the other BREW getters. Evidence: 0x0102fa00
+   - 0x0102fa14 (`ldr r0, [r0, #4]` / `cmp r0, #0` / `subne r0, r0, #4` / `ldr r0, [r0, #0x44]` / `str
+   r0, [r1]` / `bx lr`). */
+void swvGraphics3D_GetTargetPixels(IGraphics3D *po,uint16 **ppPixels)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x44);
-  return;
+  uint8 *graphics = (uint8 *)po->pNative;
+
+  if (graphics != NULL)
+    graphics -= 4;
+  *ppPixels = *(uint16 **)(graphics + 0x44);
 }
 
-/* ==== 0x0102FA18  (file offset 0x2FA18)  FUN_0102fa18 ================================================ */
-void FUN_0102fa18(int param_1,undefined4 *param_2)
+/* ==== 0x0102FA18  (file offset 0x2FA18)  swvGraphics3D_GetTargetWidth ================================ */
+/* GUESS: name. IGraphics3D slot 3 (+0x0c; swv_InitVtbl_Graphics3D's pVtbl[3]): stores into *pWidth,
+   from the native object (po->pNative, +4, less 4), the clipped target's width (+0x3c); no error frame.
+   FUN_01020b64 sets it: the target's rectangle (+0x0c) copied to +0x34 .. +0x40 and cut to the clip
+   (+0x24, swv_RectIntersect); swvRenderer_BindGraphics3D reads the same field to set up the raster. No
+   JSR-184 1.1 method (Graphics3D's getViewport* read the viewport, +0x48 .. +0x54, not the target):
+   GUESS, a Swerve extension for the raw bitmap target, as SetTargetPixels; kh.mod does not call it. r0
+   is left the value: void, as the other BREW getters. Evidence: 0x0102fa18 - 0x0102fa2c (`ldr r0, [r0,
+   #4]` / `cmp r0, #0` / `subne r0, r0, #4` / `ldr r0, [r0, #0x3c]` / `str r0, [r1]` / `bx lr`). */
+void swvGraphics3D_GetTargetWidth(IGraphics3D *po,int32 *pWidth)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x3c);
-  return;
+  uint8 *graphics = (uint8 *)po->pNative;
+
+  if (graphics != NULL)
+    graphics -= 4;
+  *pWidth = *(int32 *)(graphics + 0x3c);
 }
 
 /* ==== 0x0102FA30  (file offset 0x2FA30)  swv_InitVtbl_Graphics3D ===================================== */
@@ -43572,11 +43594,11 @@ void swv_InitVtbl_Graphics3D(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the Graphics3D BREW
                        vtable (0x5c bytes = 23 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 25 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
-  pVtbl[3] = (void *)(ADDRESS_OF_FUNCTION_0102fa18_OFFSET + 0x102fa3c);
-  pVtbl[4] = (void *)(ADDRESS_OF_FUNCTION_0102f9d0_OFFSET + 0x102fa48);
-  pVtbl[5] = (void *)(ADDRESS_OF_FUNCTION_0102f9e8_OFFSET + 0x102fa54);
-  pVtbl[6] = (void *)(ADDRESS_OF_FUNCTION_0102fa00_OFFSET + 0x102fa60);
+                       swvObj_QueryInterface's table. Slot names in IGraphics3DVtbl (swv_types.h). */
+  pVtbl[3] = (void *)(ADDRESS_OF_swvGraphics3D_GetTargetWidth_OFFSET + 0x102fa3c);
+  pVtbl[4] = (void *)(ADDRESS_OF_swvGraphics3D_GetTargetHeight_OFFSET + 0x102fa48);
+  pVtbl[5] = (void *)(ADDRESS_OF_swvGraphics3D_GetTargetPitch_OFFSET + 0x102fa54);
+  pVtbl[6] = (void *)(ADDRESS_OF_swvGraphics3D_GetTargetPixels_OFFSET + 0x102fa60);
   pVtbl[7] = (void *)(ADDRESS_OF_FUNCTION_0102fdd4_OFFSET + 0x102fa6c);
   pVtbl[8] = (void *)(ADDRESS_OF_IGraphics3D_BindTarget_OFFSET + 0x102fa78);
   pVtbl[9] = (void *)(ADDRESS_OF_FUNCTION_0102fe4c_OFFSET + 0x102fa84);

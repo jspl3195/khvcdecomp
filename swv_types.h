@@ -226,16 +226,24 @@ struct ISwerveObject {
 };
 
 /* Graphics3D interface (class 8). 23 slots (0x5c bytes, swv_InitVtbl_Graphics3D 0x0102fa30).
- * Only BindTarget is identified; other slots are generic until analysed. */
+ * Slots not yet analysed are generic. */
 typedef struct IGraphics3D IGraphics3D;
 typedef struct IGraphics3DVtbl {
     /*  0 +0x00 */ uint32 (*AddRef)(IGraphics3D *po);
     /*  1 +0x04 */ uint32 (*Release)(IGraphics3D *po);
     /*  2 +0x08 */ int (*QueryInterface)(IGraphics3D *po, SwerveClassId cls, void **ppo);
-    /*  3 +0x0c */ int (*slot3)(IGraphics3D *po, ...);
-    /*  4 +0x10 */ int (*slot4)(IGraphics3D *po, ...);
-    /*  5 +0x14 */ int (*slot5)(IGraphics3D *po, ...);
-    /*  6 +0x18 */ int (*slot6)(IGraphics3D *po, ...);
+    /*  3 +0x0c */ void (*GetTargetWidth)(IGraphics3D *po, int32 *pWidth);
+                   /* 0x0102FA18 swvGraphics3D_GetTargetWidth (GUESS: a Swerve extension,
+                      no JSR-184 1.1 method): the clipped target's width (+0x3c) */
+    /*  4 +0x10 */ void (*GetTargetHeight)(IGraphics3D *po, int32 *pHeight);
+                   /* 0x0102F9D0 swvGraphics3D_GetTargetHeight (GUESS: a Swerve extension,
+                      no JSR-184 1.1 method): the clipped target's height (+0x40) */
+    /*  5 +0x14 */ void (*GetTargetPitch)(IGraphics3D *po, int32 *pPitch);
+                   /* 0x0102F9E8 swvGraphics3D_GetTargetPitch (GUESS: a Swerve extension,
+                      no JSR-184 1.1 method): the target's row stride in bytes (+0x1c) */
+    /*  6 +0x18 */ void (*GetTargetPixels)(IGraphics3D *po, uint16 **ppPixels);
+                   /* 0x0102FA00 swvGraphics3D_GetTargetPixels (GUESS: a Swerve extension,
+                      no JSR-184 1.1 method): the clipped target's first pixel (+0x44; RGB565) or NULL */
     /*  7 +0x1c */ int (*slot7)(IGraphics3D *po, ...);
     /*  8 +0x20 */ int (*BindTarget)(IGraphics3D *po, uint16 cx, uint16 cy, int nPitch, void *pBits,
                                      int x, int y, int dx, int dy);
