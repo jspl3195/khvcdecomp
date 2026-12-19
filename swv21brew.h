@@ -535,7 +535,7 @@ int FUN_0100eaa4(void);
 int FUN_0100eac8(void);
 int FUN_0100eaec(void);
 int FUN_0100eb10(void);
-int FUN_0100eb34(void);
+uint8 *swvExternalReference_New(void);   /* 0x0100EB34 GUESS: name, see swv21brew.c */
 int FUN_0100eb58(void);
 int * FUN_0100eb7c(void);
 int FUN_0100ebf8(void);
@@ -1028,7 +1028,7 @@ int * FUN_010292b8(int *param_1);
 int * FUN_01029304(int *param_1);
 int * FUN_01029370(int *param_1);
 void FUN_010293d4(int param_1);
-void FUN_010293e4(int *param_1);
+void swvExternalReference_Construct(uint8 *reference);   /* 0x010293E4 GUESS: name, see swv21brew.c */
 int * FUN_01029450(int *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void FUN_010294dc(undefined4 *param_1);
 int * FUN_0102950c(int *param_1);
@@ -1084,7 +1084,7 @@ void FUN_0102bef4(int *param_1,int param_2);
 void FUN_0102bf50(int *param_1,int param_2);
 void FUN_0102bfc8(int *param_1,int param_2);
 void FUN_0102c1dc(int *param_1,int param_2);
-void FUN_0102c254(int *param_1,int param_2);
+void swvExternalReference_Destroy(uint8 *reference,int32 deleting);   /* 0x0102C254 GUESS: name, see swv21brew.c */
 void FUN_0102c2f4(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void FUN_0102c338(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void FUN_0102c46c(int *param_1,int param_2);
@@ -1823,9 +1823,9 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define WORD_HEXADECIMAL_FFFD9370 0xFFFD9370   /* was DAT_010293d0 (word at 0x010293D0); value 0xFFFD9370 (-158864) */
 #define DATA_AT_0100203C_OFFSET_13 0xFFFD8C4C   /* was DAT_0102943c (word at 0x0102943C); PC-relative offset: + 0x10293f0 (the pc) = 0x0100203C */
 #define DATA_AT_01001E5C_OFFSET_8 0xFFFD8A64   /* was DAT_01029440 (word at 0x01029440); PC-relative offset: + 0x10293f8 (the pc) = 0x01001E5C */
-#define WORD_HEXADECIMAL_FFFD9324 0xFFFD9324   /* was DAT_01029444 (word at 0x01029444); value 0xFFFD9324 (-158940) */
-#define WORD_HEXADECIMAL_FFFD8A94 0xFFFD8A94   /* was DAT_01029448 (word at 0x01029448); value 0xFFFD8A94 (-161132) */
-#define WORD_HEXADECIMAL_FFFD8B80 0xFFFD8B80   /* was DAT_0102944c (word at 0x0102944C); value 0xFFFD8B80 (-160896) */
+#define DATA_AT_0100272C_OFFSET 0xFFFD9324   /* was DAT_01029444 (word at 0x01029444); PC-relative offset: + 0x1029408 (the pc) = 0x0100272C */
+#define DATA_AT_01001EAC_OFFSET_13 0xFFFD8A94   /* was DAT_01029448 (word at 0x01029448); PC-relative offset: + 0x1029418 (the pc) = 0x01001EAC */
+#define DATA_AT_01001FAC_OFFSET_11 0xFFFD8B80   /* was DAT_0102944c (word at 0x0102944C); PC-relative offset: + 0x102942c (the pc) = 0x01001FAC */
 #define WORD_HEXADECIMAL_FFFD9224 0xFFFD9224   /* was DAT_0102953c (word at 0x0102953C); value 0xFFFD9224 (-159196) */
 #define DATA_AT_010027D0_OFFSET 0xFFFD9278   /* was DAT_0102959c (word at 0x0102959C); PC-relative offset: + 0x1029558 (the pc) = 0x010027D0 */
 #define DATA_AT_010027D8_OFFSET 0xFFFD9274   /* was DAT_010295a0 (word at 0x010295A0); PC-relative offset: + 0x1029564 (the pc) = 0x010027D8 */
@@ -1896,7 +1896,7 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define DATA_AT_01002650_OFFSET 0xFFFD6670   /* was DAT_0102c018 (word at 0x0102C018); PC-relative offset: + 0x102bfe0 (the pc) = 0x01002650 */
 #define DATA_AT_0100203C_OFFSET_36 0xFFFD6038   /* was DAT_0102c01c (word at 0x0102C01C); PC-relative offset: + 0x102c004 (the pc) = 0x0100203C */
 #define WORD_HEXADECIMAL_FFFD6504 0xFFFD6504   /* was DAT_0102c250 (word at 0x0102C250); value 0xFFFD6504 (-170748) */
-#define WORD_HEXADECIMAL_FFFD64C0 0xFFFD64C0   /* was DAT_0102c2d8 (word at 0x0102C2D8); value 0xFFFD64C0 (-170816) */
+#define DATA_AT_0100272C_OFFSET_2 0xFFFD64C0   /* was DAT_0102c2d8 (word at 0x0102C2D8); PC-relative offset: + 0x102c26c (the pc) = 0x0100272C */
 #define DATA_AT_01001FAC_OFFSET_5 0xFFFD5D18   /* was DAT_0102c2dc (word at 0x0102C2DC); PC-relative offset: + 0x102c294 (the pc) = 0x01001FAC */
 #define DATA_AT_0100203C_OFFSET_37 0xFFFD5D84   /* was DAT_0102c2e0 (word at 0x0102C2E0); PC-relative offset: + 0x102c2b8 (the pc) = 0x0100203C */
 #define DATA_AT_01001E5C_OFFSET_10 0xFFFD5B9C   /* was DAT_0102c2e4 (word at 0x0102C2E4); PC-relative offset: + 0x102c2c0 (the pc) = 0x01001E5C */

@@ -9137,8 +9137,8 @@ void FUN_01009860(int param_1)
   }
                     /* WARNING: Could not recover jumptable at 0x0100989c. Too many branches */
                     /* WARNING: Treating indirect jump as call */
-  /* a jump through the factory table's +0x78 entry, type 255: FUN_0100eb34, the External Reference
-     (its reader swvM3G_ReadExternalReference) */
+  /* a jump through the factory table's +0x78 entry, type 255: swvExternalReference_New, the External
+     Reference (its reader swvM3G_ReadExternalReference) */
   (**(code **)(*piVar1 + 0x78))();
   return;
 }
@@ -12913,17 +12913,20 @@ int FUN_0100eb10(void)
   return iVar1;
 }
 
-/* ==== 0x0100EB34  (file offset 0x0EB34)  FUN_0100eb34 ================================================ */
-int FUN_0100eb34(void)
+/* ==== 0x0100EB34  (file offset 0x0EB34)  swvExternalReference_New ==================================== */
+/* GUESS: name. The factory's type 255 entry (FUN_01009860 jumps through its table's +0x78): makes a
+   native External Reference, swv_New_2(0x24) (r1 set to 0, which swv_New_2 does not read) and, when
+   that is not NULL, swvExternalReference_Construct; returns it. FUN_01017ccc then reads its record with
+   swvM3G_ReadExternalReference. Evidence: 0x0100eb34 - 0x0100eb54 (`mov r1, #0` / `mov r0, #0x24` / `bl
+   0x0102cbe0`, `movs r4, r0` / `blne 0x010293e4`, `mov r0, r4`). */
+uint8 *swvExternalReference_New(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_New_2(0x24);
-  if (iVar1 != 0) {
-    FUN_010293e4(iVar1);
-  }
-  return iVar1;
+  uint8 *reference = (uint8 *)swv_New_2(0x24);
+
+  if (reference != NULL)
+    swvExternalReference_Construct(reference);
+  return reference;
 }
 
 /* ==== 0x0100EB58  (file offset 0x0EB58)  FUN_0100eb58 ================================================ */
@@ -27536,11 +27539,11 @@ void swvM3G_ReadNode(uint8 *node,uint8 *stream)
 /* GUESS: name. M3G file format section 10.2, External Reference (ObjectType 255): reads the record into
    the native external reference reference: no superclass data (no Object3D part, as the spec says), only
    the URI (a String: FUN_01019afc reads the UTF-8 bytes into the engine string at +0xc, which the
-   constructor FUN_010293e4 makes; a tail jump). The class's M3G reader: slot +0x4 of its engine vtable
-   0x0100272C (made by FUN_0100eb34, the factory FUN_01009860's type 255 entry), called by FUN_01017ccc
-   for each record of the external-reference section. A routine Ghidra had no function for, reached
-   only through that vtable, written from its disassembly (0x0101f998 - 0x0101f9a4: `mov r2, r0`, `mov
-   r0, r1`, `add r1, r2, #0xc`, `b 0x01019afc`). */
+   constructor swvExternalReference_Construct makes; a tail jump). The class's M3G reader: slot +0x4 of its
+   engine vtable 0x0100272C (made by swvExternalReference_New, the factory FUN_01009860's type 255 entry),
+   called by FUN_01017ccc for each record of the external-reference section. A routine Ghidra had no
+   function for, reached only through that vtable, written from its disassembly (0x0101f998 - 0x0101f9a4:
+   `mov r2, r0`, `mov r0, r1`, `add r1, r2, #0xc`, `b 0x01019afc`). */
 void swvM3G_ReadExternalReference(uint8 *reference,uint8 *stream)
 
 {
@@ -34377,9 +34380,10 @@ int32 swvMesh_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x01002748 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the ExternalReference's second engine vtable 0x01002734 (the object's
    +4; its first, 0x0100272C: the destructor 0x0102C254, slot +0x4 swvM3G_ReadExternalReference; the tables
-   stored by FUN_010293e4); written from its disassembly (0x010261c0 - 0x010261c4). GUESS: name. The
-   ExternalReference's getType: returns 255 (0xff, SwerveObjectType; the M3G ObjectType of an external
-   reference, M3G file format section 12). object is not read. Evidence: `mov r0, #0xff` / `bx lr`. */
+   stored by swvExternalReference_Construct); written from its disassembly (0x010261c0 - 0x010261c4).
+   GUESS: name. The ExternalReference's getType: returns 255 (0xff, SwerveObjectType; the M3G ObjectType of
+   an external reference, M3G file format section 12). object is not read. Evidence: `mov r0, #0xff` / `bx
+   lr`. */
 int32 swvExternalReference_GetType(const uint8 *object)
 
 {
@@ -36451,18 +36455,18 @@ int * FUN_010286dc(int *param_1)
 }
 
 /* ==== 0x01028758  (file offset 0x28758)  swvM3GHeader_Construct ====================================== */
-/* GUESS: name. Constructs the native M3G Header object (M3G file format section 10.1, ObjectType 0;
-   0x28 bytes, swv_types.h), everything inline: the root tables 0x0100203C / 0x01001E5C first (the root
+/* GUESS: name. Constructs the native M3G Header object (M3G file format section 10.1, ObjectType 0; 0x28
+   bytes, swv_types.h), everything inline: the root tables 0x0100203C / 0x01001E5C first (the root
    constructor's work, overwritten at once; kept), then the class's pair 0x010021AC (+0
    swvM3GHeader_Destroy, +4 swvM3G_ReadHeader) and, at +4, 0x010021B4 (+4 swvObject3D_GetType, 0: the
-   Header's ObjectType); +8 (GUESS: unused), hasExternalReferences (+0xc), TotalFileSize (+0x10) and
-   ApproximateContentSize (+0x14) 0; and the AuthoringField at +0x18, an engine byte array
-   (swvArray_Construct's work: the base vtable 0x01001EAC, items, count and capacity 0; then the byte
-   array's vtable 0x01001FAC). VersionNumber is not kept: swvM3G_ReadHeader only checks it. Its one
+   Header's ObjectType); the reference count (+8; as the Object3D's), hasExternalReferences (+0xc),
+   TotalFileSize (+0x10) and ApproximateContentSize (+0x14) 0; and the AuthoringField at +0x18, an engine
+   byte array (swvArray_Construct's work: the base vtable 0x01001EAC, items, count and capacity 0; then the
+   byte array's vtable 0x01001FAC). VersionNumber is not kept: swvM3G_ReadHeader only checks it. Its one
    caller, swvM3GReader_ReadHeaderObject, keeps it at the M3G reader's +0xe0. r0 is left the header,
-   unread, hence void. Evidence: 0x01028758 - 0x010287b4 (`stm r0, {r1, r2}`, `str r1, [r0]` / `add r1,
-   r1, #8` / `stmib r0, {r1, r2}`, `str r2` at #0xc, #0x10, #0x14, `str r3, [r0, #0x18]`, `str r2` at
-   #0x1c, #0x20, #0x24, `str r2, [r0, #0x18]`, `bx lr`). */
+   unread, hence void. Evidence: 0x01028758 - 0x010287b4 (`stm r0, {r1, r2}`, `str r1, [r0]` / `add r1, r1,
+   #8` / `stmib r0, {r1, r2}`, `str r2` at #0xc, #0x10, #0x14, `str r3, [r0, #0x18]`, `str r2` at #0x1c,
+   #0x20, #0x24, `str r2, [r0, #0x18]`, `bx lr`). */
 void swvM3GHeader_Construct(uint8 *header)
 
 {
@@ -37175,30 +37179,35 @@ void FUN_010293d4(int param_1)
   return;
 }
 
-/* ==== 0x010293E4  (file offset 0x293E4)  FUN_010293e4 ================================================ */
-void FUN_010293e4(int *param_1)
+/* ==== 0x010293E4  (file offset 0x293E4)  swvExternalReference_Construct ============================== */
+/* GUESS: name. Constructs the native External Reference (M3G file format section 10.2, ObjectType 255;
+   0x24 bytes, swv_types.h), everything inline: the root tables 0x0100203C / 0x01001E5C first (the root
+   constructor's work, overwritten at once; kept), then the class's pair 0x0100272C (+0
+   swvExternalReference_Destroy, +4 swvM3G_ReadExternalReference) and, at +4, 0x01002734 (+4
+   swvExternalReference_GetType, 255); the reference count (+8) 0; the URI at +0xc, an engine byte array
+   (swvArray_Construct's work: the base vtable 0x01001EAC, items, count and capacity 0; then the byte
+   array's vtable 0x01001FAC); +0x1c (GUESS: unknown) and the object the reference stands for (+0x20) 0.
+   No Object3D part: "Superclass data: none" (section 10.2). Its one caller is the factory
+   swvExternalReference_New. r0 is left the reference, unread, hence void. Evidence: 0x010293e4 -
+   0x01029438 (`stm r0, {r1, r2}`, `str r1, [r0]` / `add r1, r1, #8` / `stmib r0, {r1, r2, r3}`, `str
+   r2` at #0x10, #0x14, #0x18, `str r3, [r0, #0xc]`, `str r2` at #0x1c, #0x20, `bx lr`). */
+void swvExternalReference_Construct(uint8 *reference)
 
 {
-  int iVar1;
-  int iVar2;
-  
-  iVar2 = DATA_AT_01001E5C_OFFSET_8 + 0x10293f8;
-  *param_1 = DATA_AT_0100203C_OFFSET_13 + 0x10293f0;
-  param_1[1] = iVar2;
-  iVar1 = WORD_HEXADECIMAL_FFFD8A94;
-  iVar2 = WORD_HEXADECIMAL_FFFD9324;
-  *param_1 = WORD_HEXADECIMAL_FFFD9324 + 0x1029408;
-  param_1[1] = iVar2 + 0x1029410;
-  param_1[2] = 0;
-  param_1[3] = iVar1 + 0x1029418;
-  iVar2 = WORD_HEXADECIMAL_FFFD8B80;
-  param_1[4] = 0;
-  param_1[5] = 0;
-  param_1[6] = 0;
-  param_1[3] = iVar2 + 0x102942c;
-  param_1[7] = 0;
-  param_1[8] = 0;
-  return;
+  uint32 *words = (uint32 *)reference;
+
+  words[0] = DATA_AT_0100203C_OFFSET_13 + 0x10293f0;
+  words[1] = DATA_AT_01001E5C_OFFSET_8 + 0x10293f8;
+  words[0] = DATA_AT_0100272C_OFFSET + 0x1029408;
+  words[1] = DATA_AT_0100272C_OFFSET + 0x1029410;   /* 0x01002734 */
+  words[2] = 0;
+  words[3] = DATA_AT_01001EAC_OFFSET_13 + 0x1029418;
+  words[4] = 0;
+  words[5] = 0;
+  words[6] = 0;
+  words[3] = DATA_AT_01001FAC_OFFSET_11 + 0x102942c;
+  words[7] = 0;
+  words[8] = 0;
 }
 
 /* ==== 0x01029450  (file offset 0x29450)  FUN_01029450 ================================================ */
@@ -39200,36 +39209,38 @@ void FUN_0102c1dc(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x0102C254  (file offset 0x2C254)  FUN_0102c254 ================================================ */
-void FUN_0102c254(int *param_1,int param_2)
+/* ==== 0x0102C254  (file offset 0x2C254)  swvExternalReference_Destroy ================================ */
+/* GUESS: name. The External Reference's destructor (slot +0 of its vtable 0x0100272C), everything
+   inline but the release: its vtables (0x0100272C, 0x01002734) stored again; the object it stands for
+   (+0x20), when there is one, released (swv_NativeRelease on its +4 part); the URI byte array (+0xc)
+   torn down as swvByteArray_Destroy does (its vtable 0x01001FAC, the items +0x10 freed and, when the
+   count +0x14 is -1, the new buffer +0x18; then the root table 0x0100203C); the root tables 0x0100203C
+   / 0x01001E5C stored back and, when deleting is set, the reference freed (helper_free's second entry,
+   0x0102990c; a tail jump, which Ghidra had read as a jump through g_pHelperFuncs). Evidence:
+   0x0102c254 - 0x0102c2d4 (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `ldr r0, [r4,
+   #0x20]` / `cmp r0, #0` / `addne r0, r0, #4` / `blne 0x01019f28`, `add r5, r4, #0xc` / `str r0, [r4,
+   #0xc]`, `ldr r0, [r4, #0x10]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r5, #0xc]` / `bleq
+   0x01029908`, `str r0, [r5]` / `stm r4, {r0, r2}`, `cmp r6, #0` / `movne r0, r4` / `bne 0x0102990c`). */
+void swvExternalReference_Destroy(uint8 *reference,int32 deleting)
 
 {
-  int iVar1;
-  int iVar2;
-  
-  iVar1 = WORD_HEXADECIMAL_FFFD64C0;
-  *param_1 = WORD_HEXADECIMAL_FFFD64C0 + 0x102c26c;
-  param_1[1] = iVar1 + 0x102c274;
-  if (param_1[8] != 0) {
-    swv_NativeRelease(param_1[8] + 4);
-  }
-  param_1[3] = DATA_AT_01001FAC_OFFSET_5 + 0x102c294;
-  helper_free((void *)param_1[4]);
-  if (param_1[5] == -1) {
-    helper_free((void *)param_1[6]);
-  }
-  iVar1 = DATA_AT_0100203C_OFFSET_37 + 0x102c2b8;
-  iVar2 = DATA_AT_01001E5C_OFFSET_10 + 0x102c2c0;
-  param_1[3] = iVar1;
-  *param_1 = iVar1;
-  param_1[1] = iVar2;
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  uint8 *uri = reference + 0xc;
+  uint8 *target;
+
+  *(uint32 *)reference = DATA_AT_0100272C_OFFSET_2 + 0x102c26c;
+  *(uint32 *)(reference + 4) = DATA_AT_0100272C_OFFSET_2 + 0x102c274;   /* 0x01002734 */
+  target = *(uint8 **)(reference + 0x20);
+  if (target != NULL)
+    swv_NativeRelease(target + 4);
+  *(uint32 *)uri = DATA_AT_01001FAC_OFFSET_5 + 0x102c294;
+  helper_free(*(void **)(uri + 4));
+  if (*(int32 *)(uri + 8) == -1)
+    helper_free(*(void **)(uri + 0xc));
+  *(uint32 *)uri = DATA_AT_0100203C_OFFSET_37 + 0x102c2b8;
+  *(uint32 *)reference = DATA_AT_0100203C_OFFSET_37 + 0x102c2b8;
+  *(uint32 *)(reference + 4) = DATA_AT_01001E5C_OFFSET_10 + 0x102c2c0;
+  if (deleting != 0)
+    helper_free(reference);
 }
 
 /* ==== 0x0102C2F4  (file offset 0x2C2F4)  FUN_0102c2f4 ================================================ */

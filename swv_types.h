@@ -386,7 +386,7 @@ typedef struct SwvKeyframeSequence {
  * swvByteArray_Destroy, +8 swvByteArray_Move, +0xc swvByteArray_Allocate, +0x10 swvByteArray_Free; the
  * M3G Header's AuthoringField (+0x18), the M3G record stream's bytes (+4), and inside the objects of
  * FUN_01029914 (+0x1c), FUN_0102a4cc (+0x28), FUN_0102ab04 (+0xd0), FUN_0102ad0c (+0x96c) and
- * FUN_0102c254 (+0xc). */
+ * the External Reference's URI (+0xc). */
 
 /* ---- Object3D, the base of every native object (no struct yet) --------------------------------
  * The fields every class shares (GUESS: the names; swvObject3D_AnimationTrackCount,
@@ -394,7 +394,9 @@ typedef struct SwvKeyframeSequence {
  *   +0x00             the vtable (engine-relative offsets; +4 getType); the Object3D's own tables
  *                     0x01001E2C (+0 swvObject3D_Destroy, +4 swvM3G_ReadObject3D) and, at +4,
  *                     0x01001E34 (+4 swvObject3D_GetType); swvObject3D_Construct stores them
- *   +0x08             0 from the constructor (GUESS: unknown)
+ *   +0x08             the reference count, 0 from the constructor: the +4 part's +4, which
+ *                     swv_NativeRelease takes one from (destroying the object at 0); the M3G record
+ *                     handlers FUN_01017bc4 / FUN_01017ccc add one to each object the factory makes
  *   +0x0c             the user id (JSR-184 1.1, Object3D.getUserID / setUserID: swvObject3D_GetUserId and
  *                     swvObject3D_SetUserId, the slots 3 and 4; kept by a duplicate, FUN_01006518)
  *   +0x10             the animation track list, or NULL: a growable array, +4 the items (a word each),
@@ -696,7 +698,7 @@ typedef struct SwvKeyframeSequence {
  * (0x010022E0, +8 the zlib stream).
  * The native Header object (M3G file format section 10.1; 0x28 bytes, swvM3GHeader_Construct, vtables
  * 0x010021AC: +0 swvM3GHeader_Destroy, +4 swvM3G_ReadHeader; and 0x010021B4 at +4):
- *   +0x08             0 (GUESS: unused)
+ *   +0x08             the reference count, 0 (as the Object3D's +8)
  *   +0x0c             hasExternalReferences (Boolean): FUN_010157e8 then reads section 1 as the
  *                     external references (section 10.2)
  *   +0x10             TotalFileSize, copied to the reader's +0x1c
@@ -711,7 +713,16 @@ typedef struct SwvKeyframeSequence {
  *   +0x18             the write position (swvM3GRecord_Append; error -1200 past the Length)
  *   +0x1c / +0x20     the reader's object table (+0xa0) and referenced flags (+0xb0), for the
  *                     ObjectIndex reads (FUN_010198c8: 0 null, 1 the Header and indices not yet loaded
- *                     error -1202) */
+ *                     error -1202)
+ * The native External Reference (section 10.2, ObjectType 255; 0x24 bytes, swvExternalReference_New /
+ * swvExternalReference_Construct, vtables 0x0100272C: +0 swvExternalReference_Destroy, +4
+ * swvM3G_ReadExternalReference; and 0x01002734 at +4: +4 swvExternalReference_GetType), no Object3D
+ * part ("Superclass data: none"):
+ *   +0x08             the reference count
+ *   +0x0c             the URI, an engine byte array of the String's UTF-8 bytes (0x10 bytes)
+ *   +0x1c             0 (GUESS: unknown)
+ *   +0x20             the object the reference stands for (the root-level object of the file the URI
+ *                     names, section 10.2), released by the destructor; NULL until then */
 
 /* ---- the lighting colour ---------------------------------------------------------------------------
  * Three int32, red, green, blue, in 8.8 fixed point (0x100 is 1.0; no struct yet). Made from the RGB
