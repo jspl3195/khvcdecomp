@@ -961,6 +961,27 @@ typedef struct SwerveAppearanceVtbl {
                                                                          /* +0x74 slot 29, 0x0102d838 */
 } SwerveAppearanceVtbl;
 
+/* CompositingMode: JSR-184 1.1's fifteen methods (the game does not call them) */
+typedef struct SwerveCompositingModeVtbl {
+    SwerveObject3DVtbl base;                                             /* +0x00 - +0x44 */
+    void (*GetAlphaThreshold)(ISwerveObject *po,uint32 *pThreshold);     /* +0x48 slot 18, 0x0102e4ac */
+    int32 (*SetAlphaThreshold)(ISwerveObject *po,uint32 threshold);      /* +0x4c slot 19, 0x0102e66c */
+    void (*GetBlending)(ISwerveObject *po,int32 *pMode);                 /* +0x50 slot 20, 0x0102e4c4 */
+    int32 (*SetBlending)(ISwerveObject *po,int32 blending);              /* +0x54 slot 21, 0x0102e724 */
+    void (*IsColorWriteEnabled)(ISwerveObject *po,uint8 *pEnabled);      /* +0x58 slot 22, 0x0102e624 */
+    void (*SetColorWriteEnable)(ISwerveObject *po,int32 enable);         /* +0x5c slot 23, 0x0102e794 */
+    void (*IsAlphaWriteEnabled)(ISwerveObject *po,uint8 *pEnabled);      /* +0x60 slot 24, 0x0102e60c */
+    void (*SetAlphaWriteEnable)(ISwerveObject *po,int32 enable);         /* +0x64 slot 25, 0x0102e708 */
+    void (*IsDepthWriteEnabled)(ISwerveObject *po,uint8 *pEnabled);      /* +0x68 slot 26, 0x0102e654 */
+    void (*SetDepthWriteEnable)(ISwerveObject *po,int32 enable);         /* +0x6c slot 27, 0x0102e844 */
+    void (*IsDepthTestEnabled)(ISwerveObject *po,uint8 *pEnabled);       /* +0x70 slot 28, 0x0102e63c */
+    void (*SetDepthTestEnable)(ISwerveObject *po,int32 enable);          /* +0x74 slot 29, 0x0102e828 */
+    void (*GetDepthOffsetFactor)(ISwerveObject *po,uint32 *pFactor);     /* +0x78 slot 30, 0x0102e4dc */
+    void (*GetDepthOffsetUnits)(ISwerveObject *po,uint32 *pUnits);       /* +0x7c slot 31, 0x0102e4f4 */
+    int32 (*SetDepthOffset)(ISwerveObject *po,uint32 factor,uint32 units);
+                                                                         /* +0x80 slot 32, 0x0102e7b0 */
+} SwerveCompositingModeVtbl;
+
 /* Material (target: AMBIENT 0x400, DIFFUSE 0x800, EMISSIVE 0x1000, SPECULAR 0x2000) */
 typedef struct SwerveMaterialVtbl {
     SwerveObject3DVtbl base;                                             /* +0x00 - +0x44 */

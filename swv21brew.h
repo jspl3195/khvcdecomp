@@ -1160,21 +1160,21 @@ undefined4 swvCamera_GetProjectionTransform(int param_1,int param_2,undefined4 *
 undefined4 swvCamera_SetGeneric(int param_1,int param_2);   /* 0x0102E1B0 JSR-184 1.1, see swv21brew.c */
 undefined4 swvCamera_SetParallel(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5 );   /* 0x0102E234 JSR-184 1.1, see swv21brew.c */
 undefined4 swvCamera_SetPerspective(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5 );   /* 0x0102E318 JSR-184 1.1, see swv21brew.c */
-void FUN_0102e4ac(int param_1,undefined4 *param_2);
-void FUN_0102e4c4(int param_1,undefined4 *param_2);
-void FUN_0102e4dc(int param_1,undefined4 *param_2);
-void FUN_0102e4f4(int param_1,undefined4 *param_2);
-void FUN_0102e60c(int param_1,undefined1 *param_2);
-void FUN_0102e624(int param_1,undefined1 *param_2);
-void FUN_0102e63c(int param_1,undefined1 *param_2);
-void FUN_0102e654(int param_1,undefined1 *param_2);
-undefined4 FUN_0102e66c(int param_1,undefined4 param_2);
-void FUN_0102e708(int param_1,int param_2);
-undefined4 FUN_0102e724(int param_1,int param_2);
-void FUN_0102e794(int param_1,int param_2);
-undefined4 FUN_0102e7b0(int param_1,undefined4 param_2,undefined4 param_3);
-void FUN_0102e828(int param_1,int param_2);
-void FUN_0102e844(int param_1,int param_2);
+void swvCompositingMode_GetAlphaThreshold(ISwerveObject *po,uint32 *pThreshold);   /* 0x0102E4AC JSR-184 1.1, see swv21brew.c */
+void swvCompositingMode_GetBlending(ISwerveObject *po,int32 *pMode);   /* 0x0102E4C4 JSR-184 1.1, see swv21brew.c */
+void swvCompositingMode_GetDepthOffsetFactor(ISwerveObject *po,uint32 *pFactor);   /* 0x0102E4DC JSR-184 1.1, see swv21brew.c */
+void swvCompositingMode_GetDepthOffsetUnits(ISwerveObject *po,uint32 *pUnits);   /* 0x0102E4F4 JSR-184 1.1, see swv21brew.c */
+void swvCompositingMode_IsAlphaWriteEnabled(ISwerveObject *po,uint8 *pEnabled);   /* 0x0102E60C JSR-184 1.1, see swv21brew.c */
+void swvCompositingMode_IsColorWriteEnabled(ISwerveObject *po,uint8 *pEnabled);   /* 0x0102E624 JSR-184 1.1, see swv21brew.c */
+void swvCompositingMode_IsDepthTestEnabled(ISwerveObject *po,uint8 *pEnabled);   /* 0x0102E63C JSR-184 1.1, see swv21brew.c */
+void swvCompositingMode_IsDepthWriteEnabled(ISwerveObject *po,uint8 *pEnabled);   /* 0x0102E654 JSR-184 1.1, see swv21brew.c */
+int32 swvCompositingMode_SetAlphaThreshold(ISwerveObject *po,uint32 threshold);   /* 0x0102E66C JSR-184 1.1, see swv21brew.c */
+void swvCompositingMode_SetAlphaWriteEnable(ISwerveObject *po,int32 enable);   /* 0x0102E708 JSR-184 1.1, see swv21brew.c */
+int32 swvCompositingMode_SetBlending(ISwerveObject *po,int32 blending);   /* 0x0102E724 JSR-184 1.1, see swv21brew.c */
+void swvCompositingMode_SetColorWriteEnable(ISwerveObject *po,int32 enable);   /* 0x0102E794 JSR-184 1.1, see swv21brew.c */
+int32 swvCompositingMode_SetDepthOffset(ISwerveObject *po,uint32 factor,uint32 units);   /* 0x0102E7B0 JSR-184 1.1, see swv21brew.c */
+void swvCompositingMode_SetDepthTestEnable(ISwerveObject *po,int32 enable);   /* 0x0102E828 JSR-184 1.1, see swv21brew.c */
+void swvCompositingMode_SetDepthWriteEnable(ISwerveObject *po,int32 enable);   /* 0x0102E844 JSR-184 1.1, see swv21brew.c */
 uint FUN_0102e860(uint param_1,byte *param_2,uint param_3);
 bool FUN_0102e968(int *param_1,undefined4 param_2,undefined4 param_3);
 void swvFog_GetColor(int param_1,uint *param_2);   /* 0x0102EA40 JSR-184 1.1, see swv21brew.c */
@@ -1972,21 +1972,21 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_swvCamera_SetPerspective_OFFSET 0x00000180   /* was DAT_0102e1ac (word at 0x0102E1AC); PC-relative offset: + 0x102e198 (the pc) = 0x0102E318 */
 #define FLOAT_BELOW_180 0x4333FFFF   /* word at 0x010229EC; the largest float below 180.0 (179.99998) */
 #define FLOAT_180 0x43340000   /* was DAT_0102e448 (word at 0x0102E448); the float 180.0 */
-#define ADDRESS_OF_FUNCTION_0102e4ac_OFFSET 0xFFFFFF88   /* was DAT_0102e5d0 (word at 0x0102E5D0); PC-relative offset: + 0x102e524 (the pc) = 0x0102E4AC */
-#define ADDRESS_OF_FUNCTION_0102e66c_OFFSET 0x0000013C   /* was DAT_0102e5d4 (word at 0x0102E5D4); PC-relative offset: + 0x102e530 (the pc) = 0x0102E66C */
-#define ADDRESS_OF_FUNCTION_0102e4c4_OFFSET 0xFFFFFF88   /* was DAT_0102e5d8 (word at 0x0102E5D8); PC-relative offset: + 0x102e53c (the pc) = 0x0102E4C4 */
-#define ADDRESS_OF_FUNCTION_0102e724_OFFSET 0x000001DC   /* was DAT_0102e5dc (word at 0x0102E5DC); PC-relative offset: + 0x102e548 (the pc) = 0x0102E724 */
-#define ADDRESS_OF_FUNCTION_0102e624_OFFSET 0x000000D0   /* was DAT_0102e5e0 (word at 0x0102E5E0); PC-relative offset: + 0x102e554 (the pc) = 0x0102E624 */
-#define ADDRESS_OF_FUNCTION_0102e794_OFFSET 0x00000234   /* was DAT_0102e5e4 (word at 0x0102E5E4); PC-relative offset: + 0x102e560 (the pc) = 0x0102E794 */
-#define ADDRESS_OF_FUNCTION_0102e60c_OFFSET 0x000000A0   /* was DAT_0102e5e8 (word at 0x0102E5E8); PC-relative offset: + 0x102e56c (the pc) = 0x0102E60C */
-#define ADDRESS_OF_FUNCTION_0102e708_OFFSET 0x00000190   /* was DAT_0102e5ec (word at 0x0102E5EC); PC-relative offset: + 0x102e578 (the pc) = 0x0102E708 */
-#define ADDRESS_OF_FUNCTION_0102e654_OFFSET 0x000000D0   /* was DAT_0102e5f0 (word at 0x0102E5F0); PC-relative offset: + 0x102e584 (the pc) = 0x0102E654 */
-#define ADDRESS_OF_FUNCTION_0102e844_OFFSET 0x000002B4   /* was DAT_0102e5f4 (word at 0x0102E5F4); PC-relative offset: + 0x102e590 (the pc) = 0x0102E844 */
-#define ADDRESS_OF_FUNCTION_0102e63c_OFFSET 0x000000A0   /* was DAT_0102e5f8 (word at 0x0102E5F8); PC-relative offset: + 0x102e59c (the pc) = 0x0102E63C */
-#define ADDRESS_OF_FUNCTION_0102e828_OFFSET 0x00000280   /* was DAT_0102e5fc (word at 0x0102E5FC); PC-relative offset: + 0x102e5a8 (the pc) = 0x0102E828 */
-#define ADDRESS_OF_FUNCTION_0102e4dc_OFFSET 0xFFFFFF28   /* was DAT_0102e600 (word at 0x0102E600); PC-relative offset: + 0x102e5b4 (the pc) = 0x0102E4DC */
-#define ADDRESS_OF_FUNCTION_0102e4f4_OFFSET 0xFFFFFF34   /* was DAT_0102e604 (word at 0x0102E604); PC-relative offset: + 0x102e5c0 (the pc) = 0x0102E4F4 */
-#define ADDRESS_OF_FUNCTION_0102e7b0_OFFSET 0x000001E4   /* was DAT_0102e608 (word at 0x0102E608); PC-relative offset: + 0x102e5cc (the pc) = 0x0102E7B0 */
+#define ADDRESS_OF_swvCompositingMode_GetAlphaThreshold_OFFSET 0xFFFFFF88   /* was DAT_0102e5d0 (word at 0x0102E5D0); PC-relative offset: + 0x102e524 (the pc) = 0x0102E4AC */
+#define ADDRESS_OF_swvCompositingMode_SetAlphaThreshold_OFFSET 0x0000013C   /* was DAT_0102e5d4 (word at 0x0102E5D4); PC-relative offset: + 0x102e530 (the pc) = 0x0102E66C */
+#define ADDRESS_OF_swvCompositingMode_GetBlending_OFFSET 0xFFFFFF88   /* was DAT_0102e5d8 (word at 0x0102E5D8); PC-relative offset: + 0x102e53c (the pc) = 0x0102E4C4 */
+#define ADDRESS_OF_swvCompositingMode_SetBlending_OFFSET 0x000001DC   /* was DAT_0102e5dc (word at 0x0102E5DC); PC-relative offset: + 0x102e548 (the pc) = 0x0102E724 */
+#define ADDRESS_OF_swvCompositingMode_IsColorWriteEnabled_OFFSET 0x000000D0   /* was DAT_0102e5e0 (word at 0x0102E5E0); PC-relative offset: + 0x102e554 (the pc) = 0x0102E624 */
+#define ADDRESS_OF_swvCompositingMode_SetColorWriteEnable_OFFSET 0x00000234   /* was DAT_0102e5e4 (word at 0x0102E5E4); PC-relative offset: + 0x102e560 (the pc) = 0x0102E794 */
+#define ADDRESS_OF_swvCompositingMode_IsAlphaWriteEnabled_OFFSET 0x000000A0   /* was DAT_0102e5e8 (word at 0x0102E5E8); PC-relative offset: + 0x102e56c (the pc) = 0x0102E60C */
+#define ADDRESS_OF_swvCompositingMode_SetAlphaWriteEnable_OFFSET 0x00000190   /* was DAT_0102e5ec (word at 0x0102E5EC); PC-relative offset: + 0x102e578 (the pc) = 0x0102E708 */
+#define ADDRESS_OF_swvCompositingMode_IsDepthWriteEnabled_OFFSET 0x000000D0   /* was DAT_0102e5f0 (word at 0x0102E5F0); PC-relative offset: + 0x102e584 (the pc) = 0x0102E654 */
+#define ADDRESS_OF_swvCompositingMode_SetDepthWriteEnable_OFFSET 0x000002B4   /* was DAT_0102e5f4 (word at 0x0102E5F4); PC-relative offset: + 0x102e590 (the pc) = 0x0102E844 */
+#define ADDRESS_OF_swvCompositingMode_IsDepthTestEnabled_OFFSET 0x000000A0   /* was DAT_0102e5f8 (word at 0x0102E5F8); PC-relative offset: + 0x102e59c (the pc) = 0x0102E63C */
+#define ADDRESS_OF_swvCompositingMode_SetDepthTestEnable_OFFSET 0x00000280   /* was DAT_0102e5fc (word at 0x0102E5FC); PC-relative offset: + 0x102e5a8 (the pc) = 0x0102E828 */
+#define ADDRESS_OF_swvCompositingMode_GetDepthOffsetFactor_OFFSET 0xFFFFFF28   /* was DAT_0102e600 (word at 0x0102E600); PC-relative offset: + 0x102e5b4 (the pc) = 0x0102E4DC */
+#define ADDRESS_OF_swvCompositingMode_GetDepthOffsetUnits_OFFSET 0xFFFFFF34   /* was DAT_0102e604 (word at 0x0102E604); PC-relative offset: + 0x102e5c0 (the pc) = 0x0102E4F4 */
+#define ADDRESS_OF_swvCompositingMode_SetDepthOffset_OFFSET 0x000001E4   /* was DAT_0102e608 (word at 0x0102E608); PC-relative offset: + 0x102e5cc (the pc) = 0x0102E7B0 */
 #define DATA_AT_01040A04_OFFSET 0x00012184   /* was DAT_0102e964 (word at 0x0102E964); PC-relative offset: + 0x102e880 (the pc) = 0x01040A04 */
 #define ADDRESS_OF_swvFog_GetColor_OFFSET 0xFFFFFF6C   /* was DAT_0102eb38 (word at 0x0102EB38); PC-relative offset: + 0x102ead4 (the pc) = 0x0102EA40 */
 #define ADDRESS_OF_swvFog_SetColor_OFFSET 0x0000007C   /* was DAT_0102eb3c (word at 0x0102EB3C); PC-relative offset: + 0x102eae0 (the pc) = 0x0102EB5C */

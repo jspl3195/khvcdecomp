@@ -358,6 +358,17 @@ typedef struct SwvSkinBoneSet {
  *   +0x2c             the Material
  *   +0x30 / +0x34     the Texture2D of texture units 0 and 1 (the engine has two) */
 
+/* ---- CompositingMode (class 6), the native object (no struct yet) ----------------------------
+ * Its fields (M3G file format section 11.6, swvM3G_ReadCompositingMode; JSR-184 1.1, CompositingMode, the
+ * BREW slots 18 - 32, kh_types.h SwerveCompositingModeVtbl, swvCompositingMode_GetAlphaThreshold ..
+ * swvCompositingMode_SetDepthOffset):
+ *   +0x1c / +0x20     the colour write and the alpha write enables (0 or 1)
+ *   +0x24 / +0x28     the depth test and the depth write enables (0 or 1)
+ *   +0x2c             the blending: ALPHA 0x40, ALPHA_ADD 0x41, MODULATE 0x42, MODULATE_X2 0x43,
+ *                     REPLACE 0x44
+ *   +0x30             the alpha threshold, a float 0.0 .. 1.0 (the file's byte / 255)
+ *   +0x34 / +0x38     the depth offset factor and units (floats) */
+
 /* ---- KeyframeSequence (class 12) --------------------------------------------------------------
  * The fields the keyframe code reads (swvKeyframeSequence_*); the Object3D part before +0x1c is not
  * identified yet. The values: JSR-184 1.1, KeyframeSequence (Constant Field Values): interpolation

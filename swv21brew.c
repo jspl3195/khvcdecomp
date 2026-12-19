@@ -41724,60 +41724,68 @@ int32 swv_Create_CompositingMode(void **ppObj)
   return result;
 }
 
-/* ==== 0x0102E4AC  (file offset 0x2E4AC)  FUN_0102e4ac ================================================ */
-void FUN_0102e4ac(int param_1,undefined4 *param_2)
+/* ==== 0x0102E4AC  (file offset 0x2E4AC)  swvCompositingMode_GetAlphaThreshold ======================== */
+/* JSR-184 1.1, CompositingMode.getAlphaThreshold: ISwerveObject slot 18 (+0x48) of CompositingMode
+   (kh_types.h SwerveCompositingModeVtbl): *pThreshold = the native object's (po->pNative, less 4 when
+   not NULL) alpha threshold (a float, 0.0 .. 1.0), its bits (+0x30). No error frame: it cannot fail. r0
+   is left the value, not a result code, hence void. Evidence: 0x0102e4ac - 0x0102e4c0 (`ldr r0, [r0,
+   #4]` / `subne r0, r0, #4`, `ldr r0, [r0, #0x30]` / `str r0, [r1]`). */
+void swvCompositingMode_GetAlphaThreshold(ISwerveObject *po,uint32 *pThreshold)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x30);
-  return;
+  const uint8 *mode = (const uint8 *)po->pNative;
+
+  if (mode != NULL)
+    mode -= 4;
+  *pThreshold = *(const uint32 *)(mode + 0x30);
 }
 
-/* ==== 0x0102E4C4  (file offset 0x2E4C4)  FUN_0102e4c4 ================================================ */
-void FUN_0102e4c4(int param_1,undefined4 *param_2)
+/* ==== 0x0102E4C4  (file offset 0x2E4C4)  swvCompositingMode_GetBlending ============================== */
+/* JSR-184 1.1, CompositingMode.getBlending: ISwerveObject slot 20 (+0x50) of CompositingMode
+   (kh_types.h SwerveCompositingModeVtbl): *pMode = the native object's (po->pNative, less 4 when not
+   NULL) blending mode (+0x2c: ALPHA 0x40, ALPHA_ADD 0x41, MODULATE 0x42, MODULATE_X2 0x43, REPLACE
+   0x44). No error frame; r0 is left the mode, hence void. Evidence: 0x0102e4c4 - 0x0102e4d8 (`ldr r0,
+   [r0, #0x2c]` / `str r0, [r1]`). */
+void swvCompositingMode_GetBlending(ISwerveObject *po,int32 *pMode)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x2c);
-  return;
+  const uint8 *mode = (const uint8 *)po->pNative;
+
+  if (mode != NULL)
+    mode -= 4;
+  *pMode = *(const int32 *)(mode + 0x2c);
 }
 
-/* ==== 0x0102E4DC  (file offset 0x2E4DC)  FUN_0102e4dc ================================================ */
-void FUN_0102e4dc(int param_1,undefined4 *param_2)
+/* ==== 0x0102E4DC  (file offset 0x2E4DC)  swvCompositingMode_GetDepthOffsetFactor ===================== */
+/* JSR-184 1.1, CompositingMode.getDepthOffsetFactor: ISwerveObject slot 30 (+0x78) of CompositingMode
+   (kh_types.h SwerveCompositingModeVtbl): *pFactor = the native object's (po->pNative, less 4 when not
+   NULL) depth offset factor (a float), its bits (+0x34). No error frame: it cannot fail. r0 is left the
+   value, not a result code, hence void. Evidence: 0x0102e4dc - 0x0102e4f0 (`ldr r0, [r0, #4]` / `subne
+   r0, r0, #4`, `ldr r0, [r0, #0x34]` / `str r0, [r1]`). */
+void swvCompositingMode_GetDepthOffsetFactor(ISwerveObject *po,uint32 *pFactor)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x34);
-  return;
+  const uint8 *mode = (const uint8 *)po->pNative;
+
+  if (mode != NULL)
+    mode -= 4;
+  *pFactor = *(const uint32 *)(mode + 0x34);
 }
 
-/* ==== 0x0102E4F4  (file offset 0x2E4F4)  FUN_0102e4f4 ================================================ */
-void FUN_0102e4f4(int param_1,undefined4 *param_2)
+/* ==== 0x0102E4F4  (file offset 0x2E4F4)  swvCompositingMode_GetDepthOffsetUnits ====================== */
+/* JSR-184 1.1, CompositingMode.getDepthOffsetUnits: ISwerveObject slot 31 (+0x7c) of CompositingMode
+   (kh_types.h SwerveCompositingModeVtbl): *pUnits = the native object's (po->pNative, less 4 when not
+   NULL) depth offset units (a float), its bits (+0x38). No error frame: it cannot fail. r0 is left the
+   value, not a result code, hence void. Evidence: 0x0102e4f4 - 0x0102e508 (`ldr r0, [r0, #4]` / `subne
+   r0, r0, #4`, `ldr r0, [r0, #0x38]` / `str r0, [r1]`). */
+void swvCompositingMode_GetDepthOffsetUnits(ISwerveObject *po,uint32 *pUnits)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x38);
-  return;
+  const uint8 *mode = (const uint8 *)po->pNative;
+
+  if (mode != NULL)
+    mode -= 4;
+  *pUnits = *(const uint32 *)(mode + 0x38);
 }
 
 /* ==== 0x0102E50C  (file offset 0x2E50C)  swv_InitVtbl_CompositingMode ================================ */
@@ -41787,232 +41795,251 @@ void swv_InitVtbl_CompositingMode(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the CompositingMode BREW
                        vtable (0x84 bytes = 33 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 6 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
-  swv_InitVtbl_Object3D();
-  pVtbl[0x12] = (void *)(ADDRESS_OF_FUNCTION_0102e4ac_OFFSET + 0x102e524);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_FUNCTION_0102e66c_OFFSET + 0x102e530);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_FUNCTION_0102e4c4_OFFSET + 0x102e53c);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_FUNCTION_0102e724_OFFSET + 0x102e548);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_FUNCTION_0102e624_OFFSET + 0x102e554);
-  pVtbl[0x17] = (void *)(ADDRESS_OF_FUNCTION_0102e794_OFFSET + 0x102e560);
-  pVtbl[0x18] = (void *)(ADDRESS_OF_FUNCTION_0102e60c_OFFSET + 0x102e56c);
-  pVtbl[0x19] = (void *)(ADDRESS_OF_FUNCTION_0102e708_OFFSET + 0x102e578);
-  pVtbl[0x1a] = (void *)(ADDRESS_OF_FUNCTION_0102e654_OFFSET + 0x102e584);
-  pVtbl[0x1b] = (void *)(ADDRESS_OF_FUNCTION_0102e844_OFFSET + 0x102e590);
-  pVtbl[0x1c] = (void *)(ADDRESS_OF_FUNCTION_0102e63c_OFFSET + 0x102e59c);
-  pVtbl[0x1d] = (void *)(ADDRESS_OF_FUNCTION_0102e828_OFFSET + 0x102e5a8);
-  pVtbl[0x1e] = (void *)(ADDRESS_OF_FUNCTION_0102e4dc_OFFSET + 0x102e5b4);
-  pVtbl[0x1f] = (void *)(ADDRESS_OF_FUNCTION_0102e4f4_OFFSET + 0x102e5c0);
-  pVtbl[0x20] = (void *)(ADDRESS_OF_FUNCTION_0102e7b0_OFFSET + 0x102e5cc);
+                       swvObj_QueryInterface's table. Slots 18 - 32 (JSR-184 1.1, CompositingMode):
+                       alpha threshold, blending, the colour / alpha / depth write and depth test
+                       enables, the depth offset (swvCompositingMode_GetAlphaThreshold ..
+                       swvCompositingMode_SetDepthOffset). */
+  /* Ghidra had dropped the argument (r0 = pVtbl at 0x0102e514) */
+  swv_InitVtbl_Object3D(pVtbl);
+  pVtbl[0x12] = (void *)(ADDRESS_OF_swvCompositingMode_GetAlphaThreshold_OFFSET + 0x102e524);
+  pVtbl[0x13] = (void *)(ADDRESS_OF_swvCompositingMode_SetAlphaThreshold_OFFSET + 0x102e530);
+  pVtbl[0x14] = (void *)(ADDRESS_OF_swvCompositingMode_GetBlending_OFFSET + 0x102e53c);
+  pVtbl[0x15] = (void *)(ADDRESS_OF_swvCompositingMode_SetBlending_OFFSET + 0x102e548);
+  pVtbl[0x16] = (void *)(ADDRESS_OF_swvCompositingMode_IsColorWriteEnabled_OFFSET + 0x102e554);
+  pVtbl[0x17] = (void *)(ADDRESS_OF_swvCompositingMode_SetColorWriteEnable_OFFSET + 0x102e560);
+  pVtbl[0x18] = (void *)(ADDRESS_OF_swvCompositingMode_IsAlphaWriteEnabled_OFFSET + 0x102e56c);
+  pVtbl[0x19] = (void *)(ADDRESS_OF_swvCompositingMode_SetAlphaWriteEnable_OFFSET + 0x102e578);
+  pVtbl[0x1a] = (void *)(ADDRESS_OF_swvCompositingMode_IsDepthWriteEnabled_OFFSET + 0x102e584);
+  pVtbl[0x1b] = (void *)(ADDRESS_OF_swvCompositingMode_SetDepthWriteEnable_OFFSET + 0x102e590);
+  pVtbl[0x1c] = (void *)(ADDRESS_OF_swvCompositingMode_IsDepthTestEnabled_OFFSET + 0x102e59c);
+  pVtbl[0x1d] = (void *)(ADDRESS_OF_swvCompositingMode_SetDepthTestEnable_OFFSET + 0x102e5a8);
+  pVtbl[0x1e] = (void *)(ADDRESS_OF_swvCompositingMode_GetDepthOffsetFactor_OFFSET + 0x102e5b4);
+  pVtbl[0x1f] = (void *)(ADDRESS_OF_swvCompositingMode_GetDepthOffsetUnits_OFFSET + 0x102e5c0);
+  pVtbl[0x20] = (void *)(ADDRESS_OF_swvCompositingMode_SetDepthOffset_OFFSET + 0x102e5cc);
   return;
 }
 
-/* ==== 0x0102E60C  (file offset 0x2E60C)  FUN_0102e60c ================================================ */
-void FUN_0102e60c(int param_1,undefined1 *param_2)
+/* ==== 0x0102E60C  (file offset 0x2E60C)  swvCompositingMode_IsAlphaWriteEnabled ====================== */
+/* JSR-184 1.1, CompositingMode.isAlphaWriteEnabled: ISwerveObject slot 24 (+0x60) of CompositingMode
+   (kh_types.h SwerveCompositingModeVtbl): *pEnabled = the low byte of the native object's (po->pNative,
+   less 4 when not NULL) alpha write enable (+0x20, 0 or 1). No error frame; r0 is left the word, hence
+   void. Evidence: 0x0102e60c - 0x0102e620 (`ldr r0, [r0, #0x20]` / `strb r0, [r1]`). */
+void swvCompositingMode_IsAlphaWriteEnabled(ISwerveObject *po,uint8 *pEnabled)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = (char)*(undefined4 *)(iVar1 + 0x20);
-  return;
+  const uint8 *mode = (const uint8 *)po->pNative;
+
+  if (mode != NULL)
+    mode -= 4;
+  *pEnabled = (uint8)*(const int32 *)(mode + 0x20);
 }
 
-/* ==== 0x0102E624  (file offset 0x2E624)  FUN_0102e624 ================================================ */
-void FUN_0102e624(int param_1,undefined1 *param_2)
+/* ==== 0x0102E624  (file offset 0x2E624)  swvCompositingMode_IsColorWriteEnabled ====================== */
+/* JSR-184 1.1, CompositingMode.isColorWriteEnabled: ISwerveObject slot 22 (+0x58) of CompositingMode
+   (kh_types.h SwerveCompositingModeVtbl): *pEnabled = the low byte of the native object's (po->pNative,
+   less 4 when not NULL) colour write enable (+0x1c, 0 or 1). No error frame; r0 is left the word, hence
+   void. Evidence: 0x0102e624 - 0x0102e638 (`ldr r0, [r0, #0x1c]` / `strb r0, [r1]`). */
+void swvCompositingMode_IsColorWriteEnabled(ISwerveObject *po,uint8 *pEnabled)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = (char)*(undefined4 *)(iVar1 + 0x1c);
-  return;
+  const uint8 *mode = (const uint8 *)po->pNative;
+
+  if (mode != NULL)
+    mode -= 4;
+  *pEnabled = (uint8)*(const int32 *)(mode + 0x1c);
 }
 
-/* ==== 0x0102E63C  (file offset 0x2E63C)  FUN_0102e63c ================================================ */
-void FUN_0102e63c(int param_1,undefined1 *param_2)
+/* ==== 0x0102E63C  (file offset 0x2E63C)  swvCompositingMode_IsDepthTestEnabled ======================= */
+/* JSR-184 1.1, CompositingMode.isDepthTestEnabled: ISwerveObject slot 28 (+0x70) of CompositingMode
+   (kh_types.h SwerveCompositingModeVtbl): *pEnabled = the low byte of the native object's (po->pNative,
+   less 4 when not NULL) depth test enable (+0x24, 0 or 1). No error frame; r0 is left the word, hence
+   void. Evidence: 0x0102e63c - 0x0102e650 (`ldr r0, [r0, #0x24]` / `strb r0, [r1]`). */
+void swvCompositingMode_IsDepthTestEnabled(ISwerveObject *po,uint8 *pEnabled)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = (char)*(undefined4 *)(iVar1 + 0x24);
-  return;
+  const uint8 *mode = (const uint8 *)po->pNative;
+
+  if (mode != NULL)
+    mode -= 4;
+  *pEnabled = (uint8)*(const int32 *)(mode + 0x24);
 }
 
-/* ==== 0x0102E654  (file offset 0x2E654)  FUN_0102e654 ================================================ */
-void FUN_0102e654(int param_1,undefined1 *param_2)
+/* ==== 0x0102E654  (file offset 0x2E654)  swvCompositingMode_IsDepthWriteEnabled ====================== */
+/* JSR-184 1.1, CompositingMode.isDepthWriteEnabled: ISwerveObject slot 26 (+0x68) of CompositingMode
+   (kh_types.h SwerveCompositingModeVtbl): *pEnabled = the low byte of the native object's (po->pNative,
+   less 4 when not NULL) depth write enable (+0x28, 0 or 1). No error frame; r0 is left the word, hence
+   void. Evidence: 0x0102e654 - 0x0102e668 (`ldr r0, [r0, #0x28]` / `strb r0, [r1]`). */
+void swvCompositingMode_IsDepthWriteEnabled(ISwerveObject *po,uint8 *pEnabled)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = (char)*(undefined4 *)(iVar1 + 0x28);
-  return;
+  const uint8 *mode = (const uint8 *)po->pNative;
+
+  if (mode != NULL)
+    mode -= 4;
+  *pEnabled = (uint8)*(const int32 *)(mode + 0x28);
 }
 
-/* ==== 0x0102E66C  (file offset 0x2E66C)  FUN_0102e66c ================================================ */
-undefined4 FUN_0102e66c(int param_1,undefined4 param_2)
+/* ==== 0x0102E66C  (file offset 0x2E66C)  swvCompositingMode_SetAlphaThreshold ======================== */
+/* JSR-184 1.1, CompositingMode.setAlphaThreshold: ISwerveObject slot 19 (+0x4c) of CompositingMode
+   (kh_types.h SwerveCompositingModeVtbl): in an error frame, threshold checked by swv_CheckFloat (-1001
+   for a NaN, an infinity or a denormal), then error -1301 (IllegalArgumentException, as the spec says)
+   when it is below 0.0 (swv_fcmp_c of 0.0 and it, `bhi`) or, 1.0 checked only then, above 1.0
+   (swv_fcmp_b of 1.0 and it, not `bhs`); 0.0 and 1.0 go through swv_CheckFloat too, as the binary does.
+   Else the native object's (po->pNative, less 4 when not NULL) +0x30 = threshold; returns 0, or on an
+   error its result code (swv_ErrorToResult). Evidence: 0x0102e66c - 0x0102e700 (the frame at sp, `bl
+   0x0102ed04` on r4, on 0, `bl 0x0103f59c` / `bhi`, `mov r0, #0x3f800000` / `bl 0x0102ed04` / `bl
+   0x0103f534` / `bhs`, `ldr r0` -1301 / `bl 0x0102f7e0`, `str r4, [r6, #0x30]`). */
+int32 swvCompositingMode_SetAlphaThreshold(ISwerveObject *po,uint32 threshold)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined1 uVar4;
-  undefined1 uVar5;
-  undefined1 auStack_98 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  uVar4 = 1;
-  if (iVar1 != 0) {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-    return uVar2;
-  }
-  swv_TryArm(auStack_98);
-  iVar1 = *(int *)(param_1 + 4);
-  uVar5 = iVar1 == 0;
-  if (!(bool)uVar5) {
-    iVar1 = iVar1 + -4;
-  }
-  uVar2 = swv_CheckFloat(param_2);
-  uVar3 = swv_CheckFloat(0);
-  swv_fcmp_c(uVar3,uVar2);
-  if (!(bool)uVar4 || (bool)uVar5) {
-    uVar3 = swv_CheckFloat(0x3f800000);
-    swv_fcmp_b(uVar3,uVar2);
-    if ((bool)uVar4) goto LAB_0102e6e4;
-  }
-  swv_Throw(INTEGER_MINUS_1301);
-LAB_0102e6e4:
-  *(undefined4 *)(iVar1 + 0x30) = uVar2;
-  swv_TryPop();
-  return 0;
-}
+  int32 result = 0;
+  int32 error;
+  uint8 *mode;
+  uint32 zero;
+  uint32 one;
+  uint8 frame[136];
 
-/* ==== 0x0102E708  (file offset 0x2E708)  FUN_0102e708 ================================================ */
-void FUN_0102e708(int param_1,int param_2)
-
-{
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(uint *)(iVar1 + 0x20) = (uint)(param_2 != 0);
-  return;
-}
-
-/* ==== 0x0102E724  (file offset 0x2E724)  FUN_0102e724 ================================================ */
-undefined4 FUN_0102e724(int param_1,int param_2)
-
-{
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_98 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (4 < param_2 - 0x40U) {
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    mode = (uint8 *)po->pNative;
+    if (mode != NULL)
+      mode -= 4;
+    threshold = swv_CheckFloat(threshold);
+    zero = swv_CheckFloat(0);
+    if ((swv_fcmp_c(zero,threshold), FLOAT_GT(zero,threshold)) ||
+        (one = swv_CheckFloat(0x3f800000), swv_fcmp_b(one,threshold), !FLOAT_GE(one,threshold)))
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    *(int *)(iVar1 + 0x2c) = param_2;
+    *(uint32 *)(mode + 0x30) = threshold;
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0102E794  (file offset 0x2E794)  FUN_0102e794 ================================================ */
-void FUN_0102e794(int param_1,int param_2)
+/* ==== 0x0102E708  (file offset 0x2E708)  swvCompositingMode_SetAlphaWriteEnable ====================== */
+/* JSR-184 1.1, CompositingMode.setAlphaWriteEnable: ISwerveObject slot 25 (+0x64) of CompositingMode
+   (kh_types.h SwerveCompositingModeVtbl): the native object's (po->pNative, less 4 when not NULL) alpha
+   write enable (+0x20) = 1 when enable is not 0, else 0. No error frame. r0 is left the native object,
+   hence void. Evidence: 0x0102e708 - 0x0102e720 (`cmp r1, #0` / `movne r1, #1`, `str r1, [r0, #0x20]`). */
+void swvCompositingMode_SetAlphaWriteEnable(ISwerveObject *po,int32 enable)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(uint *)(iVar1 + 0x1c) = (uint)(param_2 != 0);
-  return;
+  uint8 *mode = (uint8 *)po->pNative;
+
+  if (mode != NULL)
+    mode -= 4;
+  *(int32 *)(mode + 0x20) = enable != 0;
 }
 
-/* ==== 0x0102E7B0  (file offset 0x2E7B0)  FUN_0102e7b0 ================================================ */
-undefined4 FUN_0102e7b0(int param_1,undefined4 param_2,undefined4 param_3)
+/* ==== 0x0102E724  (file offset 0x2E724)  swvCompositingMode_SetBlending ============================== */
+/* JSR-184 1.1, CompositingMode.setBlending: ISwerveObject slot 21 (+0x54) of CompositingMode
+   (kh_types.h SwerveCompositingModeVtbl): in an error frame, error -1301 (IllegalArgumentException, as
+   the spec says) when mode is not ALPHA 0x40 .. REPLACE 0x44, else the native object's (po->pNative,
+   less 4 when not NULL) +0x2c = mode; returns 0, or on an error its result code (swv_ErrorToResult).
+   Evidence: 0x0102e724 - 0x0102e78c (the frame at sp, `sub r0, r4, #0x40` / `cmp r0, #4` / `ldrhi` /
+   `blhi 0x0102f7e0`, `str r4, [r6, #0x2c]`). */
+int32 swvCompositingMode_SetBlending(ISwerveObject *po,int32 blending)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined1 auStack_9c [136];
-  
-  uVar4 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_9c));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_9c);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    uVar2 = swv_CheckFloat(param_2);
-    uVar3 = swv_CheckFloat(param_3);
-    *(undefined4 *)(iVar1 + 0x34) = uVar2;
-    *(undefined4 *)(iVar1 + 0x38) = uVar3;
+  int32 result = 0;
+  int32 error;
+  uint8 *mode;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    mode = (uint8 *)po->pNative;
+    if (mode != NULL)
+      mode -= 4;
+    if ((uint32)(blending - 0x40) > 4)
+      swv_Throw(INTEGER_MINUS_1301);
+    *(int32 *)(mode + 0x2c) = blending;
     swv_TryPop();
   }
-  else {
-    uVar4 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar4;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0102E828  (file offset 0x2E828)  FUN_0102e828 ================================================ */
-void FUN_0102e828(int param_1,int param_2)
+/* ==== 0x0102E794  (file offset 0x2E794)  swvCompositingMode_SetColorWriteEnable ====================== */
+/* JSR-184 1.1, CompositingMode.setColorWriteEnable: ISwerveObject slot 23 (+0x5c) of CompositingMode
+   (kh_types.h SwerveCompositingModeVtbl): the native object's (po->pNative, less 4 when not NULL)
+   colour write enable (+0x1c) = 1 when enable is not 0, else 0. No error frame. r0 is left the native
+   object, hence void. Evidence: 0x0102e794 - 0x0102e7ac (`cmp r1, #0` / `movne r1, #1`, `str r1, [r0,
+   #0x1c]`). */
+void swvCompositingMode_SetColorWriteEnable(ISwerveObject *po,int32 enable)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(uint *)(iVar1 + 0x24) = (uint)(param_2 != 0);
-  return;
+  uint8 *mode = (uint8 *)po->pNative;
+
+  if (mode != NULL)
+    mode -= 4;
+  *(int32 *)(mode + 0x1c) = enable != 0;
 }
 
-/* ==== 0x0102E844  (file offset 0x2E844)  FUN_0102e844 ================================================ */
-void FUN_0102e844(int param_1,int param_2)
+/* ==== 0x0102E7B0  (file offset 0x2E7B0)  swvCompositingMode_SetDepthOffset =========================== */
+/* JSR-184 1.1, CompositingMode.setDepthOffset: ISwerveObject slot 32 (+0x80) of CompositingMode
+   (kh_types.h SwerveCompositingModeVtbl): in an error frame, factor and units checked by swv_CheckFloat
+   (-1001 for a NaN, an infinity or a denormal; the spec has no exception here, the engine is stricter),
+   then the native object's (po->pNative, less 4 when not NULL) +0x34 = factor and +0x38 = units;
+   returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0102e7b0 - 0x0102e824 (the
+   frame at sp + 4, `bl 0x0102ed04` twice, `str r6, [r4, #0x34]!` / `str r0, [r4, #4]`). */
+int32 swvCompositingMode_SetDepthOffset(ISwerveObject *po,uint32 factor,uint32 units)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
+  int32 result = 0;
+  int32 error;
+  uint8 *mode;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    mode = (uint8 *)po->pNative;
+    if (mode != NULL)
+      mode -= 4;
+    factor = swv_CheckFloat(factor);
+    units = swv_CheckFloat(units);
+    *(uint32 *)(mode + 0x34) = factor;
+    *(uint32 *)(mode + 0x38) = units;
+    swv_TryPop();
   }
-  *(uint *)(iVar1 + 0x28) = (uint)(param_2 != 0);
-  return;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
+}
+
+/* ==== 0x0102E828  (file offset 0x2E828)  swvCompositingMode_SetDepthTestEnable ======================= */
+/* JSR-184 1.1, CompositingMode.setDepthTestEnable: ISwerveObject slot 29 (+0x74) of CompositingMode
+   (kh_types.h SwerveCompositingModeVtbl): the native object's (po->pNative, less 4 when not NULL) depth
+   test enable (+0x24) = 1 when enable is not 0, else 0. No error frame. r0 is left the native object,
+   hence void. Evidence: 0x0102e828 - 0x0102e840 (`cmp r1, #0` / `movne r1, #1`, `str r1, [r0, #0x24]`). */
+void swvCompositingMode_SetDepthTestEnable(ISwerveObject *po,int32 enable)
+
+{
+  uint8 *mode = (uint8 *)po->pNative;
+
+  if (mode != NULL)
+    mode -= 4;
+  *(int32 *)(mode + 0x24) = enable != 0;
+}
+
+/* ==== 0x0102E844  (file offset 0x2E844)  swvCompositingMode_SetDepthWriteEnable ====================== */
+/* JSR-184 1.1, CompositingMode.setDepthWriteEnable: ISwerveObject slot 27 (+0x6c) of CompositingMode
+   (kh_types.h SwerveCompositingModeVtbl): the native object's (po->pNative, less 4 when not NULL) depth
+   write enable (+0x28) = 1 when enable is not 0, else 0. No error frame. r0 is left the native object,
+   hence void. Evidence: 0x0102e844 - 0x0102e85c (`cmp r1, #0` / `movne r1, #1`, `str r1, [r0, #0x28]`). */
+void swvCompositingMode_SetDepthWriteEnable(ISwerveObject *po,int32 enable)
+
+{
+  uint8 *mode = (uint8 *)po->pNative;
+
+  if (mode != NULL)
+    mode -= 4;
+  *(int32 *)(mode + 0x28) = enable != 0;
 }
 
 /* ==== 0x0102E860  (file offset 0x2E860)  FUN_0102e860 ================================================ */
