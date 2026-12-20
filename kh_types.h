@@ -1098,14 +1098,14 @@ typedef struct SwerveLoaderVtbl {
 typedef struct SwerveRayIntersectionVtbl {
     ISwerveObjectVtbl object;                                              /* +0x00 slots 0-2 */
     int32 (*GetDistance)(ISwerveObject *po,void *pDistance);             /* +0x0c slot 3, 0x01038340 */
-    int32 (*GetIntersected)(ISwerveObject *po,void *ppo);                /* +0x10 slot 4, 0x01038358 */
-    int32 (*slot5)();                                                    /* +0x14 slot 5, 0x01038488 */
-    int32 (*slot6)();                                                    /* +0x18 slot 6, 0x010383c4 */
-    int32 (*slot7)();                                                    /* +0x1c slot 7, 0x010383dc */
-    int32 (*slot8)();                                                    /* +0x20 slot 8, 0x010383f4 */
-    int32 (*slot9)();                                                    /* +0x24 slot 9, 0x010384a0 */
-    int32 (*slot10)();                                                   /* +0x28 slot 10, 0x01038518 */
-    int32 (*slot11)();                                                   /* +0x2c slot 11, 0x0103840c */
+    int32 (*GetIntersected)(ISwerveObject *po,ISwerveObject **ppo);      /* +0x10 slot 4, 0x01038358 */
+    void (*GetSubmeshIndex)(ISwerveObject *po,int32 *pIndex);            /* +0x14 slot 5, 0x01038488 */
+    void (*GetNormalX)(ISwerveObject *po,uint32 *pX);                    /* +0x18 slot 6, 0x010383c4 */
+    void (*GetNormalY)(ISwerveObject *po,uint32 *pY);                    /* +0x1c slot 7, 0x010383dc */
+    void (*GetNormalZ)(ISwerveObject *po,uint32 *pZ);                    /* +0x20 slot 8, 0x010383f4 */
+    int32 (*GetTextureS)(ISwerveObject *po,uint32 index,uint32 *pCoord); /* +0x24 slot 9, 0x010384a0 */
+    int32 (*GetTextureT)(ISwerveObject *po,uint32 index,uint32 *pCoord); /* +0x28 slot 10, 0x01038518 */
+    int32 (*GetRay)(ISwerveObject *po,int32 length,uint32 *ray);         /* +0x2c slot 11, 0x0103840c */
 } SwerveRayIntersectionVtbl;
 
 /* Transform (not an Object3D) */

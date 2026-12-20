@@ -14518,20 +14518,24 @@ undefined4 swvCamera_GetProjectionParamsValue(int param_1,int param_2,undefined4
   return *(undefined4 *)(param_1 + 0x88);
 }
 
-/* ==== 0x01010384  (file offset 0x10384)  FUN_01010384 ================================================ */
-void FUN_01010384(int param_1,int param_2,undefined4 *param_3)
+/* ==== 0x01010384  (file offset 0x10384)  swvRayIntersection_GetRayValue ============================== */
+/* JSR-184 1.1, RayIntersection.getRay, native: a ray array of fewer than 6 floats throws -1301
+   (IllegalArgumentException, as the spec's ray.length < 6); otherwise the pick ray's origin (+0x34,
+   +0x38, +0x3c) and direction (+0x40, +0x44, +0x48), float bits, are copied into it in that order.
+   Called by swvRayIntersection_GetRay (slot 11), which has already thrown for a NULL ray. Evidence:
+   0x01010384 - 0x010103cc (`cmp r1, #6` / `ldrlt r0, [pc, #0x38]` / `bllt swv_Throw`, six `ldr r0, [r4,
+   #0x34..0x48]` / `str r0, [r5, #0..0x14]`). */
+void swvRayIntersection_GetRayValue(const uint8 *ray,int32 length,uint32 *out)
 
 {
-  if (param_2 < 6) {
+  if (length < 6)
     swv_Throw(INTEGER_MINUS_1301);
-  }
-  *param_3 = *(undefined4 *)(param_1 + 0x34);
-  param_3[1] = *(undefined4 *)(param_1 + 0x38);
-  param_3[2] = *(undefined4 *)(param_1 + 0x3c);
-  param_3[3] = *(undefined4 *)(param_1 + 0x40);
-  param_3[4] = *(undefined4 *)(param_1 + 0x44);
-  param_3[5] = *(undefined4 *)(param_1 + 0x48);
-  return;
+  out[0] = *(const uint32 *)(ray + 0x34);
+  out[1] = *(const uint32 *)(ray + 0x38);
+  out[2] = *(const uint32 *)(ray + 0x3c);
+  out[3] = *(const uint32 *)(ray + 0x40);
+  out[4] = *(const uint32 *)(ray + 0x44);
+  out[5] = *(const uint32 *)(ray + 0x48);
 }
 
 /* ==== 0x010103D4  (file offset 0x103D4)  swvObject3D_References ====================================== */
@@ -51525,172 +51529,194 @@ void swvRayIntersection_GetDistance(ISwerveObject *po,uint32 *pDistance)
   *pDistance = *(const uint32 *)(ray + 0x14);
 }
 
-/* ==== 0x01038358  (file offset 0x38358)  FUN_01038358 ================================================ */
-int FUN_01038358(int param_1,ISwerveObject **param_2)
+/* ==== 0x01038358  (file offset 0x38358)  swvRayIntersection_GetIntersected =========================== */
+/* JSR-184 1.1, RayIntersection.getIntersected: ISwerveObject slot 4 (+0x10) of RayIntersection
+   (kh_types.h SwerveRayIntersectionVtbl.GetIntersected): in an error frame, the native object's
+   (po->pNative, less 4 when not NULL) intersected node (+0x0c; its +4 part, NULL kept) wrapped as a
+   BREW object in *ppo (swv_WrapObject). Returns its result, or on an error the error's result code
+   (swv_ErrorToResult). Evidence: 0x01038358 - 0x010383c0 (`subne r0, r0, #4`, `ldr r0, [r0, #0xc]` /
+   `addne r0, r0, #4`, `bl swv_WrapObject` with r1 ppo). */
+int32 swvRayIntersection_GetIntersected(ISwerveObject *po,ISwerveObject **ppo)
 
 {
-  int iVar1;
-  void *pNative;
-  undefined1 auStack_94 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_94));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_94);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    pNative = *(void **)(iVar1 + 0xc);
-    if (pNative != (void *)0x0) {
-      pNative = (void *)((int)pNative + 4);
-    }
-    iVar1 = swv_WrapObject(pNative,param_2);
+  int32 result;
+  int32 error;
+  const uint8 *ray;
+  uint8 *node;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    ray = (const uint8 *)po->pNative;
+    if (ray != NULL)
+      ray -= 4;
+    node = *(uint8 *const *)(ray + 0xc);
+    if (node != NULL)
+      node += 4;
+    result = swv_WrapObject(node,ppo);
     swv_TryPop();
   }
-  else {
-    iVar1 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return iVar1;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x010383C4  (file offset 0x383C4)  FUN_010383c4 ================================================ */
-void FUN_010383c4(int param_1,undefined4 *param_2)
+/* ==== 0x010383C4  (file offset 0x383C4)  swvRayIntersection_GetNormalX =============================== */
+/* JSR-184 1.1, RayIntersection.getNormalX: ISwerveObject slot 6 (+0x18) of RayIntersection (kh_types.h
+   SwerveRayIntersectionVtbl.GetNormalX): *pX = the native object's (po->pNative, less 4 when not NULL)
+   surface normal's X (+0x28, float bits). No error frame, the spec lists no exception. Evidence:
+   0x010383c4 - 0x010383d8 (`subne r0, r0, #4`, `ldr r0, [r0, #0x28]` / `str r0, [r1]` / `bx lr`). */
+void swvRayIntersection_GetNormalX(ISwerveObject *po,uint32 *pX)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x28);
-  return;
+  const uint8 *ray = (const uint8 *)po->pNative;
+
+  if (ray != NULL)
+    ray -= 4;
+  *pX = *(const uint32 *)(ray + 0x28);
 }
 
-/* ==== 0x010383DC  (file offset 0x383DC)  FUN_010383dc ================================================ */
-void FUN_010383dc(int param_1,undefined4 *param_2)
+/* ==== 0x010383DC  (file offset 0x383DC)  swvRayIntersection_GetNormalY =============================== */
+/* JSR-184 1.1, RayIntersection.getNormalY: ISwerveObject slot 7 (+0x1c) of RayIntersection (kh_types.h
+   SwerveRayIntersectionVtbl.GetNormalY): *pY = the native object's (po->pNative, less 4 when not NULL)
+   surface normal's Y (+0x2c, float bits). No error frame, the spec lists no exception. Evidence:
+   0x010383dc - 0x010383f0 (`subne r0, r0, #4`, `ldr r0, [r0, #0x2c]` / `str r0, [r1]` / `bx lr`). */
+void swvRayIntersection_GetNormalY(ISwerveObject *po,uint32 *pY)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x2c);
-  return;
+  const uint8 *ray = (const uint8 *)po->pNative;
+
+  if (ray != NULL)
+    ray -= 4;
+  *pY = *(const uint32 *)(ray + 0x2c);
 }
 
-/* ==== 0x010383F4  (file offset 0x383F4)  FUN_010383f4 ================================================ */
-void FUN_010383f4(int param_1,undefined4 *param_2)
+/* ==== 0x010383F4  (file offset 0x383F4)  swvRayIntersection_GetNormalZ =============================== */
+/* JSR-184 1.1, RayIntersection.getNormalZ: ISwerveObject slot 8 (+0x20) of RayIntersection (kh_types.h
+   SwerveRayIntersectionVtbl.GetNormalZ): *pZ = the native object's (po->pNative, less 4 when not NULL)
+   surface normal's Z (1.0 from the constructor, the spec's default normal (0 0 1)) (+0x30, float bits).
+   No error frame, the spec lists no exception. Evidence: 0x010383f4 - 0x01038408 (`subne r0, r0, #4`,
+   `ldr r0, [r0, #0x30]` / `str r0, [r1]` / `bx lr`). */
+void swvRayIntersection_GetNormalZ(ISwerveObject *po,uint32 *pZ)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x30);
-  return;
+  const uint8 *ray = (const uint8 *)po->pNative;
+
+  if (ray != NULL)
+    ray -= 4;
+  *pZ = *(const uint32 *)(ray + 0x30);
 }
 
-/* ==== 0x0103840C  (file offset 0x3840C)  FUN_0103840c ================================================ */
-undefined4 FUN_0103840c(int param_1,undefined4 param_2,int param_3)
+/* ==== 0x0103840C  (file offset 0x3840C)  swvRayIntersection_GetRay =================================== */
+/* JSR-184 1.1, RayIntersection.getRay: ISwerveObject slot 11 (+0x2c) of RayIntersection (kh_types.h
+   SwerveRayIntersectionVtbl.GetRay): in an error frame, a NULL ray throws -1302 (NullPointerException,
+   as the spec), then swvRayIntersection_GetRayValue(the native object's (po->pNative, less 4 when not
+   NUL), length, ray) checks the length and copies the origin and direction. Returns 0, or on an error
+   its result code (swv_ErrorToResult). Evidence: 0x0103840c - 0x01038480 (`subne r6, r0, #4`, `cmp r4,
+   #0` / `ldreq r0, [pc, #0x2c]` / `bleq swv_Throw`, `bl 0x01010384` with r1 length, r2 ray). */
+int32 swvRayIntersection_GetRay(ISwerveObject *po,int32 length,uint32 *ray)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_9c [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_9c));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_9c);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (param_3 == 0) {
+  int32 result = 0;
+  int32 error;
+  const uint8 *native;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    native = (const uint8 *)po->pNative;
+    if (native != NULL)
+      native -= 4;
+    if (ray == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    FUN_01010384(iVar1,param_2,param_3);
+    swvRayIntersection_GetRayValue(native,length,ray);
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x01038488  (file offset 0x38488)  FUN_01038488 ================================================ */
-void FUN_01038488(int param_1,undefined4 *param_2)
+/* ==== 0x01038488  (file offset 0x38488)  swvRayIntersection_GetSubmeshIndex ========================== */
+/* JSR-184 1.1, RayIntersection.getSubmeshIndex: ISwerveObject slot 5 (+0x14) of RayIntersection
+   (kh_types.h SwerveRayIntersectionVtbl.GetSubmeshIndex): *pIndex = the native object's (po->pNative,
+   less 4 when not NULL) intersected submesh index (+0x10). No error frame, the spec lists no exception,
+   and it is always 0 for a Sprite3D. Evidence: 0x01038488 - 0x0103849c (`subne r0, r0, #4`, `ldr r0,
+   [r0, #0x10]` / `str r0, [r1]` / `bx lr`). */
+void swvRayIntersection_GetSubmeshIndex(ISwerveObject *po,int32 *pIndex)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x10);
-  return;
+  const uint8 *ray = (const uint8 *)po->pNative;
+
+  if (ray != NULL)
+    ray -= 4;
+  *pIndex = *(const int32 *)(ray + 0x10);
 }
 
-/* ==== 0x010384A0  (file offset 0x384A0)  FUN_010384a0 ================================================ */
-undefined4 FUN_010384a0(int param_1,uint param_2,undefined4 *param_3)
+/* ==== 0x010384A0  (file offset 0x384A0)  swvRayIntersection_GetTextureS ============================== */
+/* JSR-184 1.1, RayIntersection.getTextureS: ISwerveObject slot 9 (+0x24) of RayIntersection (kh_types.h
+   SwerveRayIntersectionVtbl.GetTextureS): in an error frame, an index not below 2 (unsigned, so
+   negatives too) throws -1101 (IndexOutOfBoundsException, as the spec: this engine has 2 texturing
+   units); otherwise *pCoord = the native object's (po->pNative, less 4 when not NULL) S texture
+   coordinate of that unit (+0x18 + index * 4, float bits). Returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x010384a0 - 0x01038510 (`cmp r4, #2` / `ldrhs r0, [pc, #0x28]` /
+   `blhs swv_Throw`, `add r0, r6, r4, lsl #2` / `ldr r0, [r0, #0x18]` / `str r0, [r7]`). */
+int32 swvRayIntersection_GetTextureS(ISwerveObject *po,uint32 index,uint32 *pCoord)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_9c [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_9c));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_9c);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (1 < param_2) {
+  int32 result = 0;
+  int32 error;
+  const uint8 *ray;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    ray = (const uint8 *)po->pNative;
+    if (ray != NULL)
+      ray -= 4;
+    if (index > 1)
       swv_Throw(INTEGER_MINUS_1101);
-    }
-    *param_3 = *(undefined4 *)(iVar1 + param_2 * 4 + 0x18);
+    *pCoord = *(const uint32 *)(ray + index * 4 + 0x18);
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x01038518  (file offset 0x38518)  FUN_01038518 ================================================ */
-undefined4 FUN_01038518(int param_1,uint param_2,undefined4 *param_3)
+/* ==== 0x01038518  (file offset 0x38518)  swvRayIntersection_GetTextureT ============================== */
+/* JSR-184 1.1, RayIntersection.getTextureT: ISwerveObject slot 10 (+0x28) of RayIntersection
+   (kh_types.h SwerveRayIntersectionVtbl.GetTextureT): in an error frame, an index not below 2
+   (unsigned, so negatives too) throws -1101 (IndexOutOfBoundsException, as the spec: this engine has 2
+   texturing units); otherwise *pCoord = the native object's (po->pNative, less 4 when not NULL) T
+   texture coordinate of that unit (+0x20 + index * 4, float bits). Returns 0, or on an error its result
+   code (swv_ErrorToResult). Evidence: 0x01038518 - 0x01038588 (`cmp r4, #2` / `ldrhs r0, [pc, #0x28]` /
+   `blhs swv_Throw`, `add r0, r6, r4, lsl #2` / `ldr r0, [r0, #0x20]` / `str r0, [r7]`). */
+int32 swvRayIntersection_GetTextureT(ISwerveObject *po,uint32 index,uint32 *pCoord)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_9c [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_9c));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_9c);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (1 < param_2) {
+  int32 result = 0;
+  int32 error;
+  const uint8 *ray;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    ray = (const uint8 *)po->pNative;
+    if (ray != NULL)
+      ray -= 4;
+    if (index > 1)
       swv_Throw(INTEGER_MINUS_1101);
-    }
-    *param_3 = *(undefined4 *)(iVar1 + param_2 * 4 + 0x20);
+    *pCoord = *(const uint32 *)(ray + index * 4 + 0x20);
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x01038590  (file offset 0x38590)  swv_InitVtbl_RayIntersection ================================ */
@@ -51698,18 +51724,20 @@ void swv_InitVtbl_RayIntersection(void **pVtbl)
 
 {
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the RayIntersection BREW
-                       vtable (0x30 bytes = 12 slots incl. the 3 shared ones). Called once by
-                       swv_WrapObject for internal object type 26 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
-  pVtbl[3] = (void *)(ADDRESS_OF_FUNCTION_01038340_OFFSET + 0x103859c);
-  pVtbl[4] = (void *)(ADDRESS_OF_FUNCTION_01038358_OFFSET + 0x10385a8);
-  pVtbl[5] = (void *)(ADDRESS_OF_FUNCTION_01038488_OFFSET + 0x10385b4);
-  pVtbl[6] = (void *)(ADDRESS_OF_FUNCTION_010383c4_OFFSET + 0x10385c0);
-  pVtbl[7] = (void *)(ADDRESS_OF_FUNCTION_010383dc_OFFSET + 0x10385cc);
-  pVtbl[8] = (void *)(ADDRESS_OF_FUNCTION_010383f4_OFFSET + 0x10385d8);
-  pVtbl[9] = (void *)(ADDRESS_OF_FUNCTION_010384a0_OFFSET + 0x10385e4);
-  pVtbl[10] = (void *)(ADDRESS_OF_FUNCTION_01038518_OFFSET + 0x10385f0);
-  pVtbl[0xb] = (void *)(ADDRESS_OF_FUNCTION_0103840c_OFFSET + 0x10385fc);
+                       vtable (0x30 bytes = 12 slots incl. the 3 shared ones): kh_types.h
+                       SwerveRayIntersectionVtbl, JSR-184 1.1 RayIntersection's getters (getDistance,
+                       getIntersected, getSubmeshIndex, getNormalX/Y/Z, getTextureS/T, getRay). Called
+                       once by swv_WrapObject for internal object type 26 (SwerveObjectType); class
+                       from swvObj_QueryInterface's table. */
+  pVtbl[3] = (void *)(ADDRESS_OF_swvRayIntersection_GetDistance_OFFSET + 0x103859c);
+  pVtbl[4] = (void *)(ADDRESS_OF_swvRayIntersection_GetIntersected_OFFSET + 0x10385a8);
+  pVtbl[5] = (void *)(ADDRESS_OF_swvRayIntersection_GetSubmeshIndex_OFFSET + 0x10385b4);
+  pVtbl[6] = (void *)(ADDRESS_OF_swvRayIntersection_GetNormalX_OFFSET + 0x10385c0);
+  pVtbl[7] = (void *)(ADDRESS_OF_swvRayIntersection_GetNormalY_OFFSET + 0x10385cc);
+  pVtbl[8] = (void *)(ADDRESS_OF_swvRayIntersection_GetNormalZ_OFFSET + 0x10385d8);
+  pVtbl[9] = (void *)(ADDRESS_OF_swvRayIntersection_GetTextureS_OFFSET + 0x10385e4);
+  pVtbl[10] = (void *)(ADDRESS_OF_swvRayIntersection_GetTextureT_OFFSET + 0x10385f0);
+  pVtbl[0xb] = (void *)(ADDRESS_OF_swvRayIntersection_GetRay_OFFSET + 0x10385fc);
   return;
 }
 

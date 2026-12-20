@@ -1068,10 +1068,16 @@ typedef struct SwvRect {
  * swvM3G_ReadRayIntersection, empty: the M3G file format has no RayIntersection record) and 0x0100232C at
  * +4 (swvRayIntersection_GetType, 26); its base's 0x01002248 has the pure virtual trap for the reader.
  * The fields the Group.pick forms fill (JSR-184 1.1, RayIntersection; GUESS: the names):
- *   +0x0c             the intersected node (FUN_01021b7c sets it; the destructor releases it)
- *   +0x14             the distance (FLT_MAX before a pick)
+ *   +0x0c             the intersected node (FUN_01021b7c sets it; the destructor releases it;
+ *                     getIntersected)
+ *   +0x10             the intersected submesh index (int32; getSubmeshIndex)
+ *   +0x14             the distance (FLT_MAX before a pick; getDistance)
+ *   +0x18 / +0x20     texture S and T, two units each (getTextureS / getTextureT, index 0 or 1)
+ *   +0x28 .. +0x30    the surface normal's X, Y, Z (getNormalX / Y / Z)
  *   +0x34 / +0x40     the ray's origin and direction (FUN_01022a94; RayIntersection.getRay)
- * The constructor clears the others and sets +0x30 and +0x48 to 1.0. */
+ * The getters are the BREW slots 3 - 11 (swvRayIntersection_*, kh_types.h SwerveRayIntersectionVtbl).
+ * The constructor clears the others and sets +0x30 and +0x48 to 1.0: the normal's and the direction's
+ * Z, the spec's defaults (0 0 1). */
 
 /* ---- engine globals ------------------------------------------------------------------------
  * Swerve has no writable statics either: swv_NewSwerve allocates this 0x24-byte block and

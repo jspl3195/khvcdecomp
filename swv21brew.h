@@ -594,7 +594,7 @@ uint8 *swvVertexBuffer_GetPositionsValue(const uint8 *buffer,int32 length,uint32
 undefined8 FUN_01010148(int param_1,uint param_2);
 undefined4 swvCamera_GetProjectionTransformValue(int param_1,int param_2,undefined4 param_3,undefined4 param_4);   /* 0x010102C8 JSR-184 1.1, see swv21brew.c */
 undefined4 swvCamera_GetProjectionParamsValue(int param_1,int param_2,undefined4 *param_3);   /* 0x01010320 JSR-184 1.1, see swv21brew.c */
-void FUN_01010384(int param_1,int param_2,undefined4 *param_3);
+void swvRayIntersection_GetRayValue(const uint8 *ray,int32 length,uint32 *out);   /* 0x01010384 JSR-184 1.1, see swv21brew.c */
 int32 swvObject3D_References(uint8 *object,int32 max,uint8 **out);   /* 0x010103D4 JSR-184 1.1, see swv21brew.c */
 undefined4 FUN_010104f0(int param_1);
 int32 swvPolygonMode_Shading(const uint8 *mode);   /* 0x010106F8 GUESS: name, see swv21brew.c */
@@ -1416,14 +1416,14 @@ void swvPolygonMode_SetTwoSidedLightingEnable(ISwerveObject *po,int32 enable);  
 int32 swvPolygonMode_SetWinding(ISwerveObject *po,int32 winding);   /* 0x01038208 JSR-184 1.1, see swv21brew.c */
 void swvCleanupFrame_Append(uint8 *frame,const uint32 *slot);   /* 0x01038280 GUESS: name, see swv21brew.c */
 void swvRayIntersection_GetDistance(ISwerveObject *po,uint32 *pDistance);   /* 0x01038340 JSR-184 1.1, see swv21brew.c */
-int FUN_01038358(int param_1,ISwerveObject **param_2);
-void FUN_010383c4(int param_1,undefined4 *param_2);
-void FUN_010383dc(int param_1,undefined4 *param_2);
-void FUN_010383f4(int param_1,undefined4 *param_2);
-undefined4 FUN_0103840c(int param_1,undefined4 param_2,int param_3);
-void FUN_01038488(int param_1,undefined4 *param_2);
-undefined4 FUN_010384a0(int param_1,uint param_2,undefined4 *param_3);
-undefined4 FUN_01038518(int param_1,uint param_2,undefined4 *param_3);
+int32 swvRayIntersection_GetIntersected(ISwerveObject *po,ISwerveObject **ppo);   /* 0x01038358 JSR-184 1.1, see swv21brew.c */
+void swvRayIntersection_GetNormalX(ISwerveObject *po,uint32 *pX);   /* 0x010383C4 JSR-184 1.1, see swv21brew.c */
+void swvRayIntersection_GetNormalY(ISwerveObject *po,uint32 *pY);   /* 0x010383DC JSR-184 1.1, see swv21brew.c */
+void swvRayIntersection_GetNormalZ(ISwerveObject *po,uint32 *pZ);   /* 0x010383F4 JSR-184 1.1, see swv21brew.c */
+int32 swvRayIntersection_GetRay(ISwerveObject *po,int32 length,uint32 *ray);   /* 0x0103840C JSR-184 1.1, see swv21brew.c */
+void swvRayIntersection_GetSubmeshIndex(ISwerveObject *po,int32 *pIndex);   /* 0x01038488 JSR-184 1.1, see swv21brew.c */
+int32 swvRayIntersection_GetTextureS(ISwerveObject *po,uint32 index,uint32 *pCoord);   /* 0x010384A0 JSR-184 1.1, see swv21brew.c */
+int32 swvRayIntersection_GetTextureT(ISwerveObject *po,uint32 index,uint32 *pCoord);   /* 0x01038518 JSR-184 1.1, see swv21brew.c */
 uint32 swv_ReadLE32(const uint8 *bytes);   /* 0x01038624 GUESS: name, see swv21brew.c */
 int FUN_01038644(uint param_1,int param_2,int param_3);
 int FUN_010386cc(int *param_1);
@@ -2297,15 +2297,15 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_swvPolygonMode_SetPerspectiveCorrectionEnable_OFFSET 0x000000F4   /* was DAT_010380a4 (word at 0x010380A4); PC-relative offset: + 0x103806c (the pc) = 0x01038160 */
 #define ADDRESS_OF_swvPolygonMode_IsTwoSidedLightingEnabled_OFFSET 0x00000038   /* was DAT_010380a8 (word at 0x010380A8); PC-relative offset: + 0x1038078 (the pc) = 0x010380B0 */
 #define ADDRESS_OF_swvPolygonMode_SetTwoSidedLightingEnable_OFFSET 0x0000016C   /* was DAT_010380ac (word at 0x010380AC); PC-relative offset: + 0x1038084 (the pc) = 0x010381F0 */
-#define ADDRESS_OF_FUNCTION_01038340_OFFSET 0xFFFFFDA4   /* was DAT_01038600 (word at 0x01038600); PC-relative offset: + 0x103859c (the pc) = 0x01038340 (swvRayIntersection_GetDistance) */
-#define ADDRESS_OF_FUNCTION_01038358_OFFSET 0xFFFFFDB0   /* was DAT_01038604 (word at 0x01038604); PC-relative offset: + 0x10385a8 (the pc) = 0x01038358 */
-#define ADDRESS_OF_FUNCTION_01038488_OFFSET 0xFFFFFED4   /* was DAT_01038608 (word at 0x01038608); PC-relative offset: + 0x10385b4 (the pc) = 0x01038488 */
-#define ADDRESS_OF_FUNCTION_010383c4_OFFSET 0xFFFFFE04   /* was DAT_0103860c (word at 0x0103860C); PC-relative offset: + 0x10385c0 (the pc) = 0x010383C4 */
-#define ADDRESS_OF_FUNCTION_010383dc_OFFSET 0xFFFFFE10   /* was DAT_01038610 (word at 0x01038610); PC-relative offset: + 0x10385cc (the pc) = 0x010383DC */
-#define ADDRESS_OF_FUNCTION_010383f4_OFFSET 0xFFFFFE1C   /* was DAT_01038614 (word at 0x01038614); PC-relative offset: + 0x10385d8 (the pc) = 0x010383F4 */
-#define ADDRESS_OF_FUNCTION_010384a0_OFFSET 0xFFFFFEBC   /* was DAT_01038618 (word at 0x01038618); PC-relative offset: + 0x10385e4 (the pc) = 0x010384A0 */
-#define ADDRESS_OF_FUNCTION_01038518_OFFSET 0xFFFFFF28   /* was DAT_0103861c (word at 0x0103861C); PC-relative offset: + 0x10385f0 (the pc) = 0x01038518 */
-#define ADDRESS_OF_FUNCTION_0103840c_OFFSET 0xFFFFFE10   /* was DAT_01038620 (word at 0x01038620); PC-relative offset: + 0x10385fc (the pc) = 0x0103840C */
+#define ADDRESS_OF_swvRayIntersection_GetDistance_OFFSET 0xFFFFFDA4   /* was DAT_01038600 (word at 0x01038600); PC-relative offset: + 0x103859c (the pc) = 0x01038340 (swvRayIntersection_GetDistance) */
+#define ADDRESS_OF_swvRayIntersection_GetIntersected_OFFSET 0xFFFFFDB0   /* was DAT_01038604 (word at 0x01038604); PC-relative offset: + 0x10385a8 (the pc) = 0x01038358 */
+#define ADDRESS_OF_swvRayIntersection_GetSubmeshIndex_OFFSET 0xFFFFFED4   /* was DAT_01038608 (word at 0x01038608); PC-relative offset: + 0x10385b4 (the pc) = 0x01038488 */
+#define ADDRESS_OF_swvRayIntersection_GetNormalX_OFFSET 0xFFFFFE04   /* was DAT_0103860c (word at 0x0103860C); PC-relative offset: + 0x10385c0 (the pc) = 0x010383C4 */
+#define ADDRESS_OF_swvRayIntersection_GetNormalY_OFFSET 0xFFFFFE10   /* was DAT_01038610 (word at 0x01038610); PC-relative offset: + 0x10385cc (the pc) = 0x010383DC */
+#define ADDRESS_OF_swvRayIntersection_GetNormalZ_OFFSET 0xFFFFFE1C   /* was DAT_01038614 (word at 0x01038614); PC-relative offset: + 0x10385d8 (the pc) = 0x010383F4 */
+#define ADDRESS_OF_swvRayIntersection_GetTextureS_OFFSET 0xFFFFFEBC   /* was DAT_01038618 (word at 0x01038618); PC-relative offset: + 0x10385e4 (the pc) = 0x010384A0 */
+#define ADDRESS_OF_swvRayIntersection_GetTextureT_OFFSET 0xFFFFFF28   /* was DAT_0103861c (word at 0x0103861C); PC-relative offset: + 0x10385f0 (the pc) = 0x01038518 */
+#define ADDRESS_OF_swvRayIntersection_GetRay_OFFSET 0xFFFFFE10   /* was DAT_01038620 (word at 0x01038620); PC-relative offset: + 0x10385fc (the pc) = 0x0103840C */
 #define ADDRESS_OF_swvSkinnedMesh_Init_OFFSET 0x00000038   /* was DAT_01038924 (word at 0x01038924); PC-relative offset: + 0x10388fc (the pc) = 0x01038934 */
 #define ADDRESS_OF_swvSkinnedMesh_InitSingle_OFFSET 0x0000024C   /* was DAT_01038928 (word at 0x01038928); PC-relative offset: + 0x1038908 (the pc) = 0x01038B54 */
 #define ADDRESS_OF_FUNCTION_01038878_OFFSET 0xFFFFFF64   /* was DAT_0103892c (word at 0x0103892C); PC-relative offset: + 0x1038914 (the pc) = 0x01038878 */
