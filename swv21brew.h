@@ -1258,8 +1258,8 @@ int32 inflate_flush(inflate_blocks_state *s,z_stream *z,int32 r);   /* 0x0103265
 int32 inflate_trees_bits(uint32 *c,uint32 *bb,inflate_huft **tb,inflate_huft *hp,z_stream *z);   /* 0x0103278C zlib 1.1.4, see swv21brew.c */
 int32 inflate_trees_dynamic(uint32 nl,uint32 nd,uint32 *c,uint32 *bl,uint32 *bd,inflate_huft **tl,inflate_huft **td,inflate_huft *hp,z_stream *z);   /* 0x01032858 zlib 1.1.4, see swv21brew.c */
 int32 inflate_trees_fixed(uint32 *bl,uint32 *bd,inflate_huft **tl,inflate_huft **td,z_stream *z);   /* 0x01032A28 zlib 1.1.4, see swv21brew.c */
-void FUN_01032ac0(int param_1,undefined4 *param_2);
-void FUN_01032ad8(int param_1,undefined4 *param_2);
+void swvKeyframeSequence_GetDuration(ISwerveObject *po,int32 *pDuration);   /* 0x01032AC0 JSR-184 1.1, see swv21brew.c */
+void swvKeyframeSequence_GetRepeatMode(ISwerveObject *po,int32 *pMode);   /* 0x01032AD8 JSR-184 1.1, see swv21brew.c */
 undefined4 FUN_01032b70(int param_1,int param_2,int param_3,int param_4);
 undefined4 FUN_01032c10(int param_1,int param_2);
 undefined4 FUN_01032c84(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5);
@@ -2117,9 +2117,9 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define DATA_AT_010413DC_OFFSET 0x0000E998   /* zlib's fixed_tl (inffixed.h, 512 inflate_huft); was DAT_01032a58 (word at 0x01032A58); PC-relative offset: + 0x1032a44 (the pc) = 0x010413DC */
 #define DATA_AT_010423DC_OFFSET 0x0000F98C   /* zlib's fixed_td (inffixed.h, 32 inflate_huft); was DAT_01032a5c (word at 0x01032A5C); PC-relative offset: + 0x1032a50 (the pc) = 0x010423DC */
 #define ADDRESS_OF_FUNCTION_01032b70_OFFSET 0x00000068   /* was DAT_01032b54 (word at 0x01032B54); PC-relative offset: + 0x1032b08 (the pc) = 0x01032B70 */
-#define ADDRESS_OF_FUNCTION_01032ac0_OFFSET 0xFFFFFFAC   /* was DAT_01032b58 (word at 0x01032B58); PC-relative offset: + 0x1032b14 (the pc) = 0x01032AC0 */
+#define ADDRESS_OF_swvKeyframeSequence_GetDuration_OFFSET 0xFFFFFFAC   /* was DAT_01032b58 (word at 0x01032B58); PC-relative offset: + 0x1032b14 (the pc) = 0x01032AC0 */
 #define ADDRESS_OF_FUNCTION_01032c10_OFFSET 0x000000F0   /* was DAT_01032b5c (word at 0x01032B5C); PC-relative offset: + 0x1032b20 (the pc) = 0x01032C10 */
-#define ADDRESS_OF_FUNCTION_01032ad8_OFFSET 0xFFFFFFAC   /* was DAT_01032b60 (word at 0x01032B60); PC-relative offset: + 0x1032b2c (the pc) = 0x01032AD8 */
+#define ADDRESS_OF_swvKeyframeSequence_GetRepeatMode_OFFSET 0xFFFFFFAC   /* was DAT_01032b60 (word at 0x01032B60); PC-relative offset: + 0x1032b2c (the pc) = 0x01032AD8 */
 #define ADDRESS_OF_FUNCTION_01032d20_OFFSET 0x000001E8   /* was DAT_01032b64 (word at 0x01032B64); PC-relative offset: + 0x1032b38 (the pc) = 0x01032D20 */
 #define ADDRESS_OF_FUNCTION_01032c84_OFFSET 0x00000140   /* was DAT_01032b68 (word at 0x01032B68); PC-relative offset: + 0x1032b44 (the pc) = 0x01032C84 */
 #define ADDRESS_OF_FUNCTION_01032d90_OFFSET 0x00000240   /* was DAT_01032b6c (word at 0x01032B6C); PC-relative offset: + 0x1032b50 (the pc) = 0x01032D90 */

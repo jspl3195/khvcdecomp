@@ -46207,32 +46207,36 @@ int32 swv_Create_KeyframeSequence(void **ppObj)
   return result;
 }
 
-/* ==== 0x01032AC0  (file offset 0x32AC0)  FUN_01032ac0 ================================================ */
-void FUN_01032ac0(int param_1,undefined4 *param_2)
+/* ==== 0x01032AC0  (file offset 0x32AC0)  swvKeyframeSequence_GetDuration ============================= */
+/* JSR-184 1.1, KeyframeSequence.getDuration: ISwerveObject slot 19 (+0x4c) of KeyframeSequence
+   (kh_types.h SwerveKeyframeSequenceVtbl): *pDuration = the native object (po->pNative, +4, less 4)'s
+   duration as an int (durationInt, +0x28; swv_types.h SwvKeyframeSequence). The game calls it
+   (kh_mod.c). Evidence: 0x01032ac0 - 0x01032ad4 (`ldr r0, [r0, #4]` / `subne r0, r0, #4`, `ldr r0, [r0,
+   #0x28]` / `str r0, [r1]`). */
+void swvKeyframeSequence_GetDuration(ISwerveObject *po,int32 *pDuration)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x28);
-  return;
+  const SwvKeyframeSequence *sequence = (const SwvKeyframeSequence *)po->pNative;
+
+  if (sequence != NULL)
+    sequence = (const SwvKeyframeSequence *)((const uint8 *)sequence - 4);
+  *pDuration = sequence->durationInt;
 }
 
-/* ==== 0x01032AD8  (file offset 0x32AD8)  FUN_01032ad8 ================================================ */
-void FUN_01032ad8(int param_1,undefined4 *param_2)
+/* ==== 0x01032AD8  (file offset 0x32AD8)  swvKeyframeSequence_GetRepeatMode =========================== */
+/* JSR-184 1.1, KeyframeSequence.getRepeatMode: ISwerveObject slot 21 (+0x54) of KeyframeSequence
+   (kh_types.h SwerveKeyframeSequenceVtbl): *pMode = the native object (po->pNative, +4, less 4)'s
+   repeat mode (repeatMode, +0x20: CONSTANT 0xc0 or LOOP 0xc1; swv_types.h SwvKeyframeSequence).
+   Evidence: 0x01032ad8 - 0x01032aec (`ldr r0, [r0, #4]` / `subne r0, r0, #4`, `ldr r0, [r0, #0x20]` /
+   `str r0, [r1]`). */
+void swvKeyframeSequence_GetRepeatMode(ISwerveObject *po,int32 *pMode)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x20);
-  return;
+  const SwvKeyframeSequence *sequence = (const SwvKeyframeSequence *)po->pNative;
+
+  if (sequence != NULL)
+    sequence = (const SwvKeyframeSequence *)((const uint8 *)sequence - 4);
+  *pMode = sequence->repeatMode;
 }
 
 /* ==== 0x01032AF0  (file offset 0x32AF0)  swv_InitVtbl_KeyframeSequence =============================== */
@@ -46242,12 +46246,14 @@ void swv_InitVtbl_KeyframeSequence(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the KeyframeSequence BREW
                        vtable (0x64 bytes = 25 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 19 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
+                       swvObj_QueryInterface's table. Slot 19 is JSR-184 1.1, KeyframeSequence.getDuration
+                       (swvKeyframeSequence_GetDuration), slot 21 getRepeatMode
+                       (swvKeyframeSequence_GetRepeatMode); the others not yet identified. */
   swv_InitVtbl_Object3D();
   pVtbl[0x12] = (void *)(ADDRESS_OF_FUNCTION_01032b70_OFFSET + 0x1032b08);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_FUNCTION_01032ac0_OFFSET + 0x1032b14);
+  pVtbl[0x13] = (void *)(ADDRESS_OF_swvKeyframeSequence_GetDuration_OFFSET + 0x1032b14);
   pVtbl[0x14] = (void *)(ADDRESS_OF_FUNCTION_01032c10_OFFSET + 0x1032b20);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_FUNCTION_01032ad8_OFFSET + 0x1032b2c);
+  pVtbl[0x15] = (void *)(ADDRESS_OF_swvKeyframeSequence_GetRepeatMode_OFFSET + 0x1032b2c);
   pVtbl[0x16] = (void *)(ADDRESS_OF_FUNCTION_01032d20_OFFSET + 0x1032b38);
   pVtbl[0x17] = (void *)(ADDRESS_OF_FUNCTION_01032c84_OFFSET + 0x1032b44);
   pVtbl[0x18] = (void *)(ADDRESS_OF_FUNCTION_01032d90_OFFSET + 0x1032b50);

@@ -387,7 +387,8 @@ typedef struct SwvSkinBoneSet {
 typedef struct SwvKeyframeSequence {
     uint32   field_00[7];    /* +0x00 .. +0x1b not identified */
     int32    interpolation;  /* +0x1c 0xb0 .. 0xb4 */
-    int32    repeatMode;     /* +0x20 0xc0 CONSTANT, 0xc1 LOOP */
+    int32    repeatMode;     /* +0x20 0xc0 CONSTANT, 0xc1 LOOP (JSR-184 1.1,
+                                KeyframeSequence.getRepeatMode, slot 21, 0x01032ad8) */
     uint32   duration;       /* +0x24 the duration as float bits (swv_fflt of +0x28); must be above 0 */
     int32    durationInt;    /* +0x28 the duration, an int: the M3G file's UInt32
                                 (swvM3G_ReadKeyframeSequence) and what JSR-184 1.1,
