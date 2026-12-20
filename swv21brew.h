@@ -832,7 +832,7 @@ void swvVertexBuffer_SetColorsValue(uint8 *buffer,uint8 *colors);   /* 0x010209A
 void FUN_01020a28(int param_1,int param_2);
 void swvAnimationTrack_SetControllerValue(uint8 *track,uint8 *controller);   /* 0x01020B34 no Ghidra function; GUESS: name, see swv21brew.c */
 undefined8 FUN_01020b64(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5 );
-void FUN_01020bcc(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5);
+void swvSprite3D_SetCropValue(uint8 *sprite,int32 x,int32 y,int32 width,int32 height);   /* 0x01020BCC JSR-184 1.1, see swv21brew.c */
 void swvPolygonMode_SetCullingValue(uint8 *mode,int32 culling);   /* 0x01020C1C GUESS: name, see swv21brew.c */
 void FUN_01020c44(int param_1,undefined4 param_2);
 void swvVertexArray_SetComponent(uint8 *array,int32 vertex,int32 component,int32 value);   /* 0x01020C60 GUESS: name, see swv21brew.c */
@@ -915,11 +915,11 @@ void FUN_01023f30(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
 void FUN_01023f50(int param_1,int param_2,undefined4 *param_3);
 void swvPolygonMode_SetTwoSidedLightingValue(uint8 *mode,int32 enable);   /* 0x01023FB4 GUESS: name, see swv21brew.c */
 void FUN_01023fc4(int param_1,int param_2);
-void FUN_01023ff4(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
+void swvSprite3D_SetAppearanceValue(uint8 *sprite,uint8 *appearance);   /* 0x01023FF4 JSR-184 1.1, see swv21brew.c */
 void swvRenderer_BindGraphics3D(uint8 *renderer,uint8 *graphics);   /* 0x01024058 GUESS: name, see swv21brew.c */
 void FUN_010240fc(int param_1,int param_2);
 void swvBackground_SetImageValue(uint8 *background,uint8 *image);   /* 0x0102412C GUESS: name, see swv21brew.c */
-void FUN_010241f4(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
+void swvSprite3D_SetImageValue(uint8 *sprite,uint8 *image);   /* 0x010241F4 JSR-184 1.1, see swv21brew.c */
 void swvRaster_SetAlphaTarget(uint8 *raster,uint8 *alpha,int32 stride);   /* 0x01024274 GUESS: name, see swv21brew.c */
 void swvRaster_SetTarget(uint8 *raster,uint16 *pixels,int32 width,int32 height,int32 stride,uint16 *depthBuffer,int32 depthBufferFlag);   /* 0x01024280 GUESS: name, see swv21brew.c */
 void FUN_010242a4(int param_1);
@@ -1434,20 +1434,20 @@ int32 swvSkinnedMesh_AddTransform(ISwerveObject *po,ISwerveObject *bone,int32 we
 int FUN_01038878(int param_1,ISwerveObject **param_2);
 int32 swvSkinnedMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 submeshCount, ISwerveObject *const *indexBuffers,uint32 appearanceCount,ISwerveObject *const *appearances, ISwerveObject *skeleton);   /* 0x01038934 GUESS: name, see swv21brew.c */
 int32 swvSkinnedMesh_InitSingle(ISwerveObject *po,ISwerveObject *vertexBuffer,ISwerveObject *indexBuffer, ISwerveObject *appearance,ISwerveObject *skeleton);   /* 0x01038B54 GUESS: name, see swv21brew.c */
-int FUN_01038c8c(int param_1,ISwerveObject **param_2);
-void FUN_01038cf8(int param_1,undefined4 *param_2);
-void FUN_01038d10(int param_1,undefined4 *param_2);
-void FUN_01038d28(int param_1,undefined4 *param_2);
-void FUN_01038d40(int param_1,undefined4 *param_2);
-int FUN_01038d58(int param_1,ISwerveObject **param_2);
-undefined4 FUN_01038e84(int param_1,int param_2,int param_3,int param_4);
-void FUN_01038f38(int param_1,undefined1 *param_2);
-void FUN_01038f50(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
-undefined4 FUN_01038f70(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5 );
-undefined4 FUN_01038fe8(int param_1,int param_2);
+int32 swvSprite3D_GetAppearance(ISwerveObject *po,ISwerveObject **ppo);   /* 0x01038C8C JSR-184 1.1, see swv21brew.c */
+void swvSprite3D_GetCropHeight(ISwerveObject *po,int32 *pHeight);   /* 0x01038CF8 JSR-184 1.1, see swv21brew.c */
+void swvSprite3D_GetCropWidth(ISwerveObject *po,int32 *pWidth);   /* 0x01038D10 JSR-184 1.1, see swv21brew.c */
+void swvSprite3D_GetCropX(ISwerveObject *po,int32 *pX);   /* 0x01038D28 JSR-184 1.1, see swv21brew.c */
+void swvSprite3D_GetCropY(ISwerveObject *po,int32 *pY);   /* 0x01038D40 JSR-184 1.1, see swv21brew.c */
+int32 swvSprite3D_GetImage(ISwerveObject *po,ISwerveObject **ppo);   /* 0x01038D58 JSR-184 1.1, see swv21brew.c */
+int32 swvSprite3D_Init(ISwerveObject *po,int32 scaled,ISwerveObject *pImage,ISwerveObject *pAppearance);   /* 0x01038E84 JSR-184 1.1, see swv21brew.c */
+void swvSprite3D_IsScaled(ISwerveObject *po,uint8 *pScaled);   /* 0x01038F38 JSR-184 1.1, see swv21brew.c */
+void swvSprite3D_SetAppearance(ISwerveObject *po,ISwerveObject *pAppearance);   /* 0x01038F50 JSR-184 1.1, see swv21brew.c */
+int32 swvSprite3D_SetCrop(ISwerveObject *po,int32 x,int32 y,int32 width,int32 height);   /* 0x01038F70 JSR-184 1.1, see swv21brew.c */
+int32 swvSprite3D_SetImage(ISwerveObject *po,ISwerveObject *pImage);   /* 0x01038FE8 JSR-184 1.1, see swv21brew.c */
 int FUN_0103906c(int param_1);
 uint FUN_010390ac(int param_1,int param_2);
-int FUN_01039270(int param_1);
+int32 swv_Abs(int32 value);   /* 0x01039270 GUESS: name, see swv21brew.c */
 void FUN_010392dc(int param_1,undefined4 *param_2);
 void FUN_010392f4(int param_1,undefined4 *param_2);
 undefined4 FUN_0103937c(int param_1,int param_2,int param_3,undefined4 param_4,int param_5);
@@ -2312,17 +2312,17 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_swvSkinnedMesh_AddTransformOFFSET 0xFFFFFE74   /* was DAT_01038930 (word at 0x01038930); PC-relative offset: + 0x1038920 (the pc) = 0x01038794 */
 #define DATA_AT_0100255C_OFFSET_5 0xFFFC9BA8   /* was DAT_01038b4c (word at 0x01038B4C); PC-relative offset: + 0x10389b4 (the pc) = 0x0100255C */
 #define DATA_AT_0100252C_OFFSET_5 0xFFFC9AEC   /* was DAT_01038b50 (word at 0x01038B50); PC-relative offset: + 0x1038a40 (the pc) = 0x0100252C */
-#define ADDRESS_OF_FUNCTION_01038e84_OFFSET 0x000000A8   /* was DAT_01038e58 (word at 0x01038E58); PC-relative offset: + 0x1038ddc (the pc) = 0x01038E84 */
-#define ADDRESS_OF_FUNCTION_01038c8c_OFFSET 0xFFFFFEA4   /* was DAT_01038e5c (word at 0x01038E5C); PC-relative offset: + 0x1038de8 (the pc) = 0x01038C8C */
-#define ADDRESS_OF_FUNCTION_01038f50_OFFSET 0x0000015C   /* was DAT_01038e60 (word at 0x01038E60); PC-relative offset: + 0x1038df4 (the pc) = 0x01038F50 */
-#define ADDRESS_OF_FUNCTION_01038d58_OFFSET 0xFFFFFF58   /* was DAT_01038e64 (word at 0x01038E64); PC-relative offset: + 0x1038e00 (the pc) = 0x01038D58 */
-#define ADDRESS_OF_FUNCTION_01038fe8_OFFSET 0x000001DC   /* was DAT_01038e68 (word at 0x01038E68); PC-relative offset: + 0x1038e0c (the pc) = 0x01038FE8 */
-#define ADDRESS_OF_FUNCTION_01038cf8_OFFSET 0xFFFFFEE0   /* was DAT_01038e6c (word at 0x01038E6C); PC-relative offset: + 0x1038e18 (the pc) = 0x01038CF8 */
-#define ADDRESS_OF_FUNCTION_01038d10_OFFSET 0xFFFFFEEC   /* was DAT_01038e70 (word at 0x01038E70); PC-relative offset: + 0x1038e24 (the pc) = 0x01038D10 */
-#define ADDRESS_OF_FUNCTION_01038d28_OFFSET 0xFFFFFEF8   /* was DAT_01038e74 (word at 0x01038E74); PC-relative offset: + 0x1038e30 (the pc) = 0x01038D28 */
-#define ADDRESS_OF_FUNCTION_01038d40_OFFSET 0xFFFFFF04   /* was DAT_01038e78 (word at 0x01038E78); PC-relative offset: + 0x1038e3c (the pc) = 0x01038D40 */
-#define ADDRESS_OF_FUNCTION_01038f38_OFFSET 0x000000F0   /* was DAT_01038e7c (word at 0x01038E7C); PC-relative offset: + 0x1038e48 (the pc) = 0x01038F38 */
-#define ADDRESS_OF_FUNCTION_01038f70_OFFSET 0x0000011C   /* was DAT_01038e80 (word at 0x01038E80); PC-relative offset: + 0x1038e54 (the pc) = 0x01038F70 */
+#define ADDRESS_OF_swvSprite3D_Init_OFFSET 0x000000A8   /* was DAT_01038e58 (word at 0x01038E58); PC-relative offset: + 0x1038ddc (the pc) = 0x01038E84 */
+#define ADDRESS_OF_swvSprite3D_GetAppearance_OFFSET 0xFFFFFEA4   /* was DAT_01038e5c (word at 0x01038E5C); PC-relative offset: + 0x1038de8 (the pc) = 0x01038C8C */
+#define ADDRESS_OF_swvSprite3D_SetAppearance_OFFSET 0x0000015C   /* was DAT_01038e60 (word at 0x01038E60); PC-relative offset: + 0x1038df4 (the pc) = 0x01038F50 */
+#define ADDRESS_OF_swvSprite3D_GetImage_OFFSET 0xFFFFFF58   /* was DAT_01038e64 (word at 0x01038E64); PC-relative offset: + 0x1038e00 (the pc) = 0x01038D58 */
+#define ADDRESS_OF_swvSprite3D_SetImage_OFFSET 0x000001DC   /* was DAT_01038e68 (word at 0x01038E68); PC-relative offset: + 0x1038e0c (the pc) = 0x01038FE8 */
+#define ADDRESS_OF_swvSprite3D_GetCropHeight_OFFSET 0xFFFFFEE0   /* was DAT_01038e6c (word at 0x01038E6C); PC-relative offset: + 0x1038e18 (the pc) = 0x01038CF8 */
+#define ADDRESS_OF_swvSprite3D_GetCropWidth_OFFSET 0xFFFFFEEC   /* was DAT_01038e70 (word at 0x01038E70); PC-relative offset: + 0x1038e24 (the pc) = 0x01038D10 */
+#define ADDRESS_OF_swvSprite3D_GetCropX_OFFSET 0xFFFFFEF8   /* was DAT_01038e74 (word at 0x01038E74); PC-relative offset: + 0x1038e30 (the pc) = 0x01038D28 */
+#define ADDRESS_OF_swvSprite3D_GetCropY_OFFSET 0xFFFFFF04   /* was DAT_01038e78 (word at 0x01038E78); PC-relative offset: + 0x1038e3c (the pc) = 0x01038D40 */
+#define ADDRESS_OF_swvSprite3D_IsScaled_OFFSET 0x000000F0   /* was DAT_01038e7c (word at 0x01038E7C); PC-relative offset: + 0x1038e48 (the pc) = 0x01038F38 */
+#define ADDRESS_OF_swvSprite3D_SetCrop_OFFSET 0x0000011C   /* was DAT_01038e80 (word at 0x01038E80); PC-relative offset: + 0x1038e54 (the pc) = 0x01038F70 */
 #define DATA_AT_010427E8_OFFSET 0x00009748   /* was DAT_010390a8 (word at 0x010390A8); PC-relative offset: + 0x10390a0 (the pc) = 0x010427E8 */
 #define ADDRESS_OF_FUNCTION_0103937c_OFFSET 0x00000058   /* was DAT_01039364 (word at 0x01039364); PC-relative offset: + 0x1039324 (the pc) = 0x0103937C */
 #define ADDRESS_OF_FUNCTION_01039424_OFFSET 0x000000F4   /* was DAT_01039368 (word at 0x01039368); PC-relative offset: + 0x1039330 (the pc) = 0x01039424 */

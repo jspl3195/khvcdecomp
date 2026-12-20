@@ -928,6 +928,24 @@ typedef struct SwerveCameraVtbl {
                                                                          /* +0xbc slot 47, 0x0102e318 */
 } SwerveCameraVtbl;
 
+/* Sprite3D: JSR-184 1.1's eleven methods and its constructor */
+typedef struct SwerveSprite3DVtbl {
+    SwerveNodeVtbl base;                                                 /* +0x00 - +0xa8 */
+    int32 (*Init)(ISwerveObject *po,int32 scaled,ISwerveObject *image,ISwerveObject *appearance);
+                                                                         /* +0xac slot 43, 0x01038e84 */
+    int32 (*GetAppearance)(ISwerveObject *po,ISwerveObject **ppo);       /* +0xb0 slot 44, 0x01038c8c */
+    void (*SetAppearance)(ISwerveObject *po,ISwerveObject *appearance);  /* +0xb4 slot 45, 0x01038f50 */
+    int32 (*GetImage)(ISwerveObject *po,ISwerveObject **ppo);            /* +0xb8 slot 46, 0x01038d58 */
+    int32 (*SetImage)(ISwerveObject *po,ISwerveObject *image);           /* +0xbc slot 47, 0x01038fe8 */
+    void (*GetCropHeight)(ISwerveObject *po,int32 *pHeight);             /* +0xc0 slot 48, 0x01038cf8 */
+    void (*GetCropWidth)(ISwerveObject *po,int32 *pWidth);               /* +0xc4 slot 49, 0x01038d10 */
+    void (*GetCropX)(ISwerveObject *po,int32 *pX);                       /* +0xc8 slot 50, 0x01038d28 */
+    void (*GetCropY)(ISwerveObject *po,int32 *pY);                       /* +0xcc slot 51, 0x01038d40 */
+    void (*IsScaled)(ISwerveObject *po,uint8 *pScaled);                  /* +0xd0 slot 52, 0x01038f38 */
+    int32 (*SetCrop)(ISwerveObject *po,int32 x,int32 y,int32 width,int32 height);
+                                                                         /* +0xd4 slot 53, 0x01038f70 */
+} SwerveSprite3DVtbl;
+
 /* Background: JSR-184 1.1's sixteen methods */
 typedef struct SwerveBackgroundVtbl {
     SwerveObject3DVtbl base;                                             /* +0x00 - +0x44 */

@@ -707,6 +707,19 @@ typedef struct SwvKeyframeSequence {
  * (swv_InitVtbl_Light): get / set of the mode, colour, intensity, spot angle, spot exponent; 53 - 56
  * the attenuation (swvLight_GetConstantAttenuation .. swvLight_SetAttenuation). */
 
+/* ---- Sprite3D (class 23), the native object (no struct yet) ------------------------------------
+ * Internal object type 18; the Node part first (swv_types.h Node). Its own fields (JSR-184 1.1,
+ * Sprite3D; M3G file format section 11.23, swvM3G_ReadSprite3D):
+ *   +0x88 / +0x8c     the crop rectangle's height and width (int32s; magnitude at most 1024,
+ *                     swvSprite3D_SetCropValue; the CROP animation clamps them,
+ *                     swvSprite3D_SetAnimatedValue)
+ *   +0x90 / +0x94     the crop rectangle's x and y (int32s)
+ *   +0x98             the image (an Image2D; swvSprite3D_SetImageValue also resets the crop to it)
+ *   +0x9c             the appearance (or NULL; swvSprite3D_SetAppearanceValue)
+ *   +0xa0             scaled (a word, 0 or 1; isScaled)
+ * Its BREW slots 43 - 53 (swv_InitVtbl_Sprite3D, kh_types.h SwerveSprite3DVtbl): swvSprite3D_Init ..
+ * swvSprite3D_SetCrop. */
+
 /* ---- the M3G reader, the Loader's stream parser (no struct yet) ------------------------------------
  * 0xe8 bytes (swvM3GReader_New / swvM3GReader_Construct); its engine vtables 0x01002410 at +0 and
  * 0x01002438 at +4. Its slots: +0x04 swvM3GReader_Begin, +0x08 swvM3GReader_Feed, +0x0c

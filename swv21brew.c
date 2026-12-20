@@ -27779,7 +27779,7 @@ void swvM3G_ReadCamera(uint8 *camera,uint8 *stream)
    file is bad) for none (Sprite3D(scaled, image, appearance): NullPointerException); isScaled (+0xa0, a
    Boolean), then the crop rectangle cropX (+0x90), cropY (+0x94), cropWidth (+0x8c) and cropHeight
    (+0x88) (Int32s, thunk_FUN_01019abc), error -1202 when the width or height is more than 1024 either
-   way (FUN_01039270, the magnitude; Sprite3D.setCrop: IllegalArgumentException). Evidence: 0x0101fccc -
+   way (swv_Abs, the magnitude; Sprite3D.setCrop: IllegalArgumentException). Evidence: 0x0101fccc -
    0x0101fdbc (r0 and r1 kept for swvM3G_ReadNode: Ghidra had dropped them; the `str` order of the four
    words, `cmp r0, #0x400` / `bgt`, `ble` past the error). */
 void swvM3G_ReadSprite3D(uint8 *sprite,uint8 *stream)
@@ -27812,7 +27812,7 @@ void swvM3G_ReadSprite3D(uint8 *sprite,uint8 *stream)
   *(int32 *)(sprite + 0x94) = thunk_FUN_01019abc((int32)stream);
   *(int32 *)(sprite + 0x8c) = thunk_FUN_01019abc((int32)stream);
   *(int32 *)(sprite + 0x88) = thunk_FUN_01019abc((int32)stream);
-  if (FUN_01039270(*(int32 *)(sprite + 0x8c)) > 0x400 || FUN_01039270(*(int32 *)(sprite + 0x88)) > 0x400)
+  if (swv_Abs(*(int32 *)(sprite + 0x8c)) > 0x400 || swv_Abs(*(int32 *)(sprite + 0x88)) > 0x400)
     swv_Throw(INTEGER_MINUS_1202);
 }
 
@@ -28749,22 +28749,22 @@ FUN_01020b64(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_
   return CONCAT44(param_3,param_2);
 }
 
-/* ==== 0x01020BCC  (file offset 0x20BCC)  FUN_01020bcc ================================================ */
-void FUN_01020bcc(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
-                 undefined4 param_5)
+/* ==== 0x01020BCC  (file offset 0x20BCC)  swvSprite3D_SetCropValue ==================================== */
+/* JSR-184 1.1, Sprite3D.setCrop, native: a width or height of magnitude above 1024 (swv_Abs; the spec's
+   implementation maximum, Graphics3D's maxSpriteCropDimension) throws -1301 (IllegalArgumentException);
+   otherwise the Sprite3D sprite's crop rectangle is set: height +0x88, width +0x8c, x +0x90, y +0x94
+   (one `stm`). Called by swvSprite3D_SetCrop (slot 53) and swvSprite3D_SetImageValue. Evidence:
+   0x01020bcc - 0x01020c14 (`ldr r5, [sp, #0x18]` the stack fifth argument, `bl 0x01039270` / `cmp r0,
+   #0x400` / `bgt` twice, `bl swv_Throw`, `add r0, r4, #0x88` / `stm r0, {r5, r6, r7, r8}`). */
+void swvSprite3D_SetCropValue(uint8 *sprite,int32 x,int32 y,int32 width,int32 height)
 
 {
-  int iVar1;
-  
-  iVar1 = FUN_01039270(param_4);
-  if ((0x400 < iVar1) || (iVar1 = FUN_01039270(param_5), 0x400 < iVar1)) {
+  if (swv_Abs(width) > 0x400 || swv_Abs(height) > 0x400)
     swv_Throw(INTEGER_MINUS_1301);
-  }
-  *(undefined4 *)(param_1 + 0x88) = param_5;
-  *(undefined4 *)(param_1 + 0x8c) = param_4;
-  *(undefined4 *)(param_1 + 0x90) = param_2;
-  *(undefined4 *)(param_1 + 0x94) = param_3;
-  return;
+  *(int32 *)(sprite + 0x88) = height;
+  *(int32 *)(sprite + 0x8c) = width;
+  *(int32 *)(sprite + 0x90) = x;
+  *(int32 *)(sprite + 0x94) = y;
 }
 
 /* ==== 0x01020C1C  (file offset 0x20C1C)  swvPolygonMode_SetCullingValue ============================== */
@@ -32398,35 +32398,31 @@ void FUN_01023fc4(int param_1,int param_2)
   return;
 }
 
-/* ==== 0x01023FF4  (file offset 0x23FF4)  FUN_01023ff4 ================================================ */
-void FUN_01023ff4(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01023FF4  (file offset 0x23FF4)  swvSprite3D_SetAppearanceValue ============================== */
+/* JSR-184 1.1, Sprite3D.setAppearance, native: the Sprite3D sprite's appearance (+0x9c) becomes
+   appearance (NULL allowed), kept by reference on the +4 parts, inline (the new one's reference count,
+   +4 of the part, taken; the old one's dropped, and at 0 its engine destructor, slot 0, called with 1).
+   Called by swvSprite3D_Init (slot 43) and, by a tail jump, swvSprite3D_SetAppearance (slot 45).
+   Evidence: 0x01023ff4 - 0x01024054 (`ldr r0, [r0, #0x9c]` / `addne r0, r0, #4`, `ldrne r1, [r4, #4]` /
+   `addne r1, r1, #1`, `subs r1, r1, #1` / `blxeq r2` with r1 1, `subne r0, r4, #4` / `str r0, [r5,
+   #0x9c]`). */
+void swvSprite3D_SetAppearanceValue(uint8 *sprite,uint8 *appearance)
 
 {
-  int *piVar1;
-  int iVar2;
-  code *pcVar3;
-  
-  piVar1 = *(int **)(param_1 + 0x9c);
-  if (piVar1 != (int *)0x0) {
-    piVar1 = piVar1 + 1;
-  }
-  if (param_2 != 0) {
-    param_2 = param_2 + 4;
-  }
-  if (param_2 != 0) {
-    *(int *)(param_2 + 4) = *(int *)(param_2 + 4) + 1;
-  }
-  if ((piVar1 != (int *)0x0) && (iVar2 = piVar1[1], piVar1[1] = iVar2 + -1, iVar2 + -1 == 0)) {
-    pcVar3 = (code *)(*(int *)*piVar1 + *piVar1);
+  uint8 *old = *(uint8 **)(sprite + 0x9c);
+  uint8 *part = appearance;
+
+  if (old != NULL)
+    old += 4;
+  if (part != NULL)
+    part += 4;
+  if (part != NULL)
+    (*(int32 *)(part + 4))++;
+  if (old != NULL && --*(int32 *)(old + 4) == 0)
     /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by the
        object's class); slot 0 is the destructor */
-    (*pcVar3)(piVar1,1,pcVar3,param_4,param_4);
-  }
-  if (param_2 != 0) {
-    param_2 = param_2 + -4;
-  }
-  *(int *)(param_1 + 0x9c) = param_2;
-  return;
+    (*(code *)(*(int32 *)*(int32 *)old + *(int32 *)old))(old,1);
+  *(uint8 **)(sprite + 0x9c) = appearance;
 }
 
 /* ==== 0x01024058  (file offset 0x24058)  swvRenderer_BindGraphics3D ================================== */
@@ -32544,26 +32540,26 @@ void swvBackground_SetImageValue(uint8 *background,uint8 *image)
   }
 }
 
-/* ==== 0x010241F4  (file offset 0x241F4)  FUN_010241f4 ================================================ */
-void FUN_010241f4(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x010241F4  (file offset 0x241F4)  swvSprite3D_SetImageValue =================================== */
+/* JSR-184 1.1, Sprite3D.setImage, native: the Sprite3D sprite's image (+0x98) becomes image, kept by
+   FUN_01004848 (a reference assignment on the +4 parts), then the crop rectangle is reset, as the spec
+   says, to (0, 0, width, height) of the image (its engine slots +0x24 and +0x28), each capped at 1024
+   (swvSprite3D_SetCropValue). The image is not checked for NULL here: the callers (swvSprite3D_Init,
+   swvSprite3D_SetImage) throw first. Evidence: 0x010241f4 - 0x01024270 (`ldr r0, [r0, #0x98]` / `addne
+   r1, r1, #4` / `addne r0, r0, #4` / `bl 0x01004848`, `subne r0, r0, #4` / `str r0, [r4, #0x98]`, `ldr
+   r2, [r1, #0x24]` / `blx r1`, `ldr r0, [r4, #0x98]` / `ldr r2, [r1, #0x28]` / `blx r1`, `cmp r5,
+   #0x400` / `movgt`, `str r0, [sp]` / `mov r2, #0` / `mov r1, #0` / `bl 0x01020bcc`). */
+void swvSprite3D_SetImageValue(uint8 *sprite,uint8 *image)
 
 {
-  int iVar1;
-  int *piVar2;
-  int iVar3;
-  
-  iVar1 = *(int *)(param_1 + 0x98);
-  if (param_2 != 0) {
-    param_2 = param_2 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  piVar2 = (int *)FUN_01004848(iVar1,param_2,param_3,param_4,param_4);
-  if (piVar2 != (int *)0x0) {
-    piVar2 = piVar2 + -1;
-  }
-  *(int **)(param_1 + 0x98) = piVar2;
+  uint8 *old = *(uint8 **)(sprite + 0x98);
+  int32 width;
+  int32 height;
+
+  image = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,image != NULL ? (int32)(image + 4) : 0);
+  if (image != NULL)
+    image -= 4;
+  *(uint8 **)(sprite + 0x98) = image;
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
      classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
      Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
@@ -32571,20 +32567,18 @@ void FUN_010241f4(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
      AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
      swvM3GReader_HasExternalReferences */
-  iVar1 = (*(code *)(*(int *)(*piVar2 + 0x24) + *piVar2))();
+  width = (int32)(*(code *)(*(int32 *)(*(int32 *)image + 0x24) + *(int32 *)image))(image);
+  image = *(uint8 **)(sprite + 0x98);
   /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
      classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
      Class24's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
      swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
-  iVar3 = (*(code *)(*(int *)(**(int **)(param_1 + 0x98) + 0x28) + **(int **)(param_1 + 0x98)))();
-  if (0x400 < iVar1) {
-    iVar1 = 0x400;
-  }
-  if (0x400 < iVar3) {
-    iVar3 = 0x400;
-  }
-  FUN_01020bcc(param_1,0,0,iVar1,iVar3);
-  return;
+  height = (int32)(*(code *)(*(int32 *)(*(int32 *)image + 0x28) + *(int32 *)image))(image);
+  if (width > 0x400)
+    width = 0x400;
+  if (height > 0x400)
+    height = 0x400;
+  swvSprite3D_SetCropValue(sprite,0,0,width,height);
 }
 
 /* ==== 0x01024274  (file offset 0x24274)  swvRaster_SetAlphaTarget ==================================== */
@@ -52172,116 +52166,134 @@ int32 swv_Create_Sprite3D(void **ppObj)
   return result;
 }
 
-/* ==== 0x01038C8C  (file offset 0x38C8C)  FUN_01038c8c ================================================ */
-int FUN_01038c8c(int param_1,ISwerveObject **param_2)
+/* ==== 0x01038C8C  (file offset 0x38C8C)  swvSprite3D_GetAppearance =================================== */
+/* JSR-184 1.1, Sprite3D.getAppearance: ISwerveObject slot 44 (+0xb0) of Sprite3D (kh_types.h
+   SwerveSprite3DVtbl.GetAppearance): in an error frame, the native Sprite3D's (po->pNative, less 4 when
+   not NULL) appearance (+0x9c; its +4 part, NULL kept) wrapped as a BREW object in *ppo
+   (swv_WrapObject). Returns its result, or on an error the error's result code (swv_ErrorToResult).
+   Evidence: 0x01038c8c - 0x01038cf4 (`subne r0, r0, #4`, `ldr r0, [r0, #0x9c]` / `addne r0, r0, #4`,
+   `bl swv_WrapObject` with r1 ppo). */
+int32 swvSprite3D_GetAppearance(ISwerveObject *po,ISwerveObject **ppo)
 
 {
-  int iVar1;
-  void *pNative;
-  undefined1 auStack_94 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_94));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_94);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    pNative = *(void **)(iVar1 + 0x9c);
-    if (pNative != (void *)0x0) {
-      pNative = (void *)((int)pNative + 4);
-    }
-    iVar1 = swv_WrapObject(pNative,param_2);
+  int32 result;
+  int32 error;
+  const uint8 *sprite;
+  uint8 *object;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    sprite = (const uint8 *)po->pNative;
+    if (sprite != NULL)
+      sprite -= 4;
+    object = *(uint8 *const *)(sprite + 0x9c);
+    if (object != NULL)
+      object += 4;
+    result = swv_WrapObject(object,ppo);
     swv_TryPop();
   }
-  else {
-    iVar1 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return iVar1;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x01038CF8  (file offset 0x38CF8)  FUN_01038cf8 ================================================ */
-void FUN_01038cf8(int param_1,undefined4 *param_2)
+/* ==== 0x01038CF8  (file offset 0x38CF8)  swvSprite3D_GetCropHeight =================================== */
+/* JSR-184 1.1, Sprite3D.getCropHeight: ISwerveObject slot 48 (+0xc0) of Sprite3D (kh_types.h
+   SwerveSprite3DVtbl.GetCropHeight): *pHeight = the native Sprite3D's (po->pNative, less 4 when not
+   NULL) crop rectangle height (+0x88, an int32; swvSprite3D_SetCropValue, swvSprite3D_SetAnimatedValue
+   and swvM3G_ReadSprite3D store it). No error frame, the spec lists no exception. Evidence: 0x01038cf8
+   - 0x01038d0c (`subne r0, r0, #4`, `ldr r0, [r0, #0x88]` / `str r0, [r1]` / `bx lr`). */
+void swvSprite3D_GetCropHeight(ISwerveObject *po,int32 *pHeight)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x88);
-  return;
+  const uint8 *sprite = (const uint8 *)po->pNative;
+
+  if (sprite != NULL)
+    sprite -= 4;
+  *pHeight = *(const int32 *)(sprite + 0x88);
 }
 
-/* ==== 0x01038D10  (file offset 0x38D10)  FUN_01038d10 ================================================ */
-void FUN_01038d10(int param_1,undefined4 *param_2)
+/* ==== 0x01038D10  (file offset 0x38D10)  swvSprite3D_GetCropWidth ==================================== */
+/* JSR-184 1.1, Sprite3D.getCropWidth: ISwerveObject slot 49 (+0xc4) of Sprite3D (kh_types.h
+   SwerveSprite3DVtbl.GetCropWidth): *pWidth = the native Sprite3D's (po->pNative, less 4 when not NULL)
+   crop rectangle width (+0x8c, an int32; swvSprite3D_SetCropValue, swvSprite3D_SetAnimatedValue and
+   swvM3G_ReadSprite3D store it). No error frame, the spec lists no exception. Evidence: 0x01038d10 -
+   0x01038d24 (`subne r0, r0, #4`, `ldr r0, [r0, #0x8c]` / `str r0, [r1]` / `bx lr`). */
+void swvSprite3D_GetCropWidth(ISwerveObject *po,int32 *pWidth)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x8c);
-  return;
+  const uint8 *sprite = (const uint8 *)po->pNative;
+
+  if (sprite != NULL)
+    sprite -= 4;
+  *pWidth = *(const int32 *)(sprite + 0x8c);
 }
 
-/* ==== 0x01038D28  (file offset 0x38D28)  FUN_01038d28 ================================================ */
-void FUN_01038d28(int param_1,undefined4 *param_2)
+/* ==== 0x01038D28  (file offset 0x38D28)  swvSprite3D_GetCropX ======================================== */
+/* JSR-184 1.1, Sprite3D.getCropX: ISwerveObject slot 50 (+0xc8) of Sprite3D (kh_types.h
+   SwerveSprite3DVtbl.GetCropX): *pX = the native Sprite3D's (po->pNative, less 4 when not NULL) crop
+   rectangle X offset (+0x90, an int32; swvSprite3D_SetCropValue, swvSprite3D_SetAnimatedValue and
+   swvM3G_ReadSprite3D store it). No error frame, the spec lists no exception. Evidence: 0x01038d28 -
+   0x01038d3c (`subne r0, r0, #4`, `ldr r0, [r0, #0x90]` / `str r0, [r1]` / `bx lr`). */
+void swvSprite3D_GetCropX(ISwerveObject *po,int32 *pX)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x90);
-  return;
+  const uint8 *sprite = (const uint8 *)po->pNative;
+
+  if (sprite != NULL)
+    sprite -= 4;
+  *pX = *(const int32 *)(sprite + 0x90);
 }
 
-/* ==== 0x01038D40  (file offset 0x38D40)  FUN_01038d40 ================================================ */
-void FUN_01038d40(int param_1,undefined4 *param_2)
+/* ==== 0x01038D40  (file offset 0x38D40)  swvSprite3D_GetCropY ======================================== */
+/* JSR-184 1.1, Sprite3D.getCropY: ISwerveObject slot 51 (+0xcc) of Sprite3D (kh_types.h
+   SwerveSprite3DVtbl.GetCropY): *pY = the native Sprite3D's (po->pNative, less 4 when not NULL) crop
+   rectangle Y offset (+0x94, an int32; swvSprite3D_SetCropValue, swvSprite3D_SetAnimatedValue and
+   swvM3G_ReadSprite3D store it). No error frame, the spec lists no exception. Evidence: 0x01038d40 -
+   0x01038d54 (`subne r0, r0, #4`, `ldr r0, [r0, #0x94]` / `str r0, [r1]` / `bx lr`). */
+void swvSprite3D_GetCropY(ISwerveObject *po,int32 *pY)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x94);
-  return;
+  const uint8 *sprite = (const uint8 *)po->pNative;
+
+  if (sprite != NULL)
+    sprite -= 4;
+  *pY = *(const int32 *)(sprite + 0x94);
 }
 
-/* ==== 0x01038D58  (file offset 0x38D58)  FUN_01038d58 ================================================ */
-int FUN_01038d58(int param_1,ISwerveObject **param_2)
+/* ==== 0x01038D58  (file offset 0x38D58)  swvSprite3D_GetImage ======================================== */
+/* JSR-184 1.1, Sprite3D.getImage: ISwerveObject slot 46 (+0xb8) of Sprite3D (kh_types.h
+   SwerveSprite3DVtbl.GetImage): in an error frame, the native Sprite3D's (po->pNative, less 4 when not
+   NULL) image (+0x98; its +4 part, NULL kept) wrapped as a BREW object in *ppo (swv_WrapObject).
+   Returns its result, or on an error the error's result code (swv_ErrorToResult). Evidence: 0x01038d58
+   - 0x01038dc0 (`subne r0, r0, #4`, `ldr r0, [r0, #0x98]` / `addne r0, r0, #4`, `bl swv_WrapObject`
+   with r1 ppo). */
+int32 swvSprite3D_GetImage(ISwerveObject *po,ISwerveObject **ppo)
 
 {
-  int iVar1;
-  void *pNative;
-  undefined1 auStack_94 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_94));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_94);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    pNative = *(void **)(iVar1 + 0x98);
-    if (pNative != (void *)0x0) {
-      pNative = (void *)((int)pNative + 4);
-    }
-    iVar1 = swv_WrapObject(pNative,param_2);
+  int32 result;
+  int32 error;
+  const uint8 *sprite;
+  uint8 *object;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    sprite = (const uint8 *)po->pNative;
+    if (sprite != NULL)
+      sprite -= 4;
+    object = *(uint8 *const *)(sprite + 0x98);
+    if (object != NULL)
+      object += 4;
+    result = swv_WrapObject(object,ppo);
     swv_TryPop();
   }
-  else {
-    iVar1 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return iVar1;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x01038DC4  (file offset 0x38DC4)  swv_InitVtbl_Sprite3D ======================================= */
@@ -52289,189 +52301,168 @@ void swv_InitVtbl_Sprite3D(void **pVtbl)
 
 {
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the Sprite3D BREW vtable
-                       (0xd8 bytes = 54 slots incl. the 3 shared ones). Called once by
-                       swv_WrapObject for internal object type 18 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
+                       (0xd8 bytes = 54 slots incl. the 3 shared ones): the Node slots
+                       (swv_InitVtbl_Node), then 43 - 53, kh_types.h SwerveSprite3DVtbl: the
+                       constructor's Init, get / set of the appearance and the image, the crop
+                       rectangle's getters, isScaled and setCrop (JSR-184 1.1, Sprite3D). Called once
+                       by swv_WrapObject for internal object type 18 (SwerveObjectType); class from
+                       swvObj_QueryInterface's table. */
   swv_InitVtbl_Node(pVtbl);   /* Ghidra had dropped pVtbl */
-  pVtbl[0x2b] = (void *)(ADDRESS_OF_FUNCTION_01038e84_OFFSET + 0x1038ddc);
-  pVtbl[0x2c] = (void *)(ADDRESS_OF_FUNCTION_01038c8c_OFFSET + 0x1038de8);
-  pVtbl[0x2d] = (void *)(ADDRESS_OF_FUNCTION_01038f50_OFFSET + 0x1038df4);
-  pVtbl[0x2e] = (void *)(ADDRESS_OF_FUNCTION_01038d58_OFFSET + 0x1038e00);
-  pVtbl[0x2f] = (void *)(ADDRESS_OF_FUNCTION_01038fe8_OFFSET + 0x1038e0c);
-  pVtbl[0x30] = (void *)(ADDRESS_OF_FUNCTION_01038cf8_OFFSET + 0x1038e18);
-  pVtbl[0x31] = (void *)(ADDRESS_OF_FUNCTION_01038d10_OFFSET + 0x1038e24);
-  pVtbl[0x32] = (void *)(ADDRESS_OF_FUNCTION_01038d28_OFFSET + 0x1038e30);
-  pVtbl[0x33] = (void *)(ADDRESS_OF_FUNCTION_01038d40_OFFSET + 0x1038e3c);
-  pVtbl[0x34] = (void *)(ADDRESS_OF_FUNCTION_01038f38_OFFSET + 0x1038e48);
-  pVtbl[0x35] = (void *)(ADDRESS_OF_FUNCTION_01038f70_OFFSET + 0x1038e54);
+  pVtbl[0x2b] = (void *)(ADDRESS_OF_swvSprite3D_Init_OFFSET + 0x1038ddc);
+  pVtbl[0x2c] = (void *)(ADDRESS_OF_swvSprite3D_GetAppearance_OFFSET + 0x1038de8);
+  pVtbl[0x2d] = (void *)(ADDRESS_OF_swvSprite3D_SetAppearance_OFFSET + 0x1038df4);
+  pVtbl[0x2e] = (void *)(ADDRESS_OF_swvSprite3D_GetImage_OFFSET + 0x1038e00);
+  pVtbl[0x2f] = (void *)(ADDRESS_OF_swvSprite3D_SetImage_OFFSET + 0x1038e0c);
+  pVtbl[0x30] = (void *)(ADDRESS_OF_swvSprite3D_GetCropHeight_OFFSET + 0x1038e18);
+  pVtbl[0x31] = (void *)(ADDRESS_OF_swvSprite3D_GetCropWidth_OFFSET + 0x1038e24);
+  pVtbl[0x32] = (void *)(ADDRESS_OF_swvSprite3D_GetCropX_OFFSET + 0x1038e30);
+  pVtbl[0x33] = (void *)(ADDRESS_OF_swvSprite3D_GetCropY_OFFSET + 0x1038e3c);
+  pVtbl[0x34] = (void *)(ADDRESS_OF_swvSprite3D_IsScaled_OFFSET + 0x1038e48);
+  pVtbl[0x35] = (void *)(ADDRESS_OF_swvSprite3D_SetCrop_OFFSET + 0x1038e54);
   return;
 }
 
-/* ==== 0x01038E84  (file offset 0x38E84)  FUN_01038e84 ================================================ */
-undefined4 FUN_01038e84(int param_1,int param_2,int param_3,int param_4)
+/* ==== 0x01038E84  (file offset 0x38E84)  swvSprite3D_Init ============================================ */
+/* JSR-184 1.1, the Sprite3D(scaled, image, appearance) constructor: ISwerveObject slot 43 (+0xac) of
+   Sprite3D (kh_types.h SwerveSprite3DVtbl.Init): in an error frame, a NULL image (its native object,
+   pNative less 4) throws -1302 (NullPointerException, as the spec); then the native Sprite3D's
+   (po->pNative, less 4 when not NULL) scaled flag (+0xa0) = scaled != 0, swvSprite3D_SetImageValue (the
+   image, and the crop rectangle reset to it) and swvSprite3D_SetAppearanceValue (the appearance, NULL
+   allowed). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x01038e84 -
+   0x01038f30 (`cmp r8, #0` / `movne r8, #1`, `ldrne r0, [r6, #4]` / `subne r6, r0, #4` / `cmp r6, #0` /
+   `bleq swv_Throw`, `str r8, [r4, #0xa0]`, `bl 0x010241f4`, `bl 0x01023ff4`). */
+int32 swvSprite3D_Init(ISwerveObject *po,int32 scaled,ISwerveObject *pImage,ISwerveObject *pAppearance)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  undefined4 uVar4;
-  undefined1 auStack_a0 [136];
-  
-  uVar4 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a0));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a0);
-    iVar1 = 0;
-    if (param_3 != 0) {
-      iVar1 = *(int *)(param_3 + 4);
-    }
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (iVar1 == 0) {
+  int32 result = 0;
+  int32 error;
+  uint8 *sprite;
+  uint8 *image;
+  uint8 *appearance;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    image = pImage != NULL ? (uint8 *)pImage->pNative : NULL;
+    if (image != NULL)
+      image -= 4;
+    if (image == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    iVar2 = 0;
-    if (param_4 != 0) {
-      iVar2 = *(int *)(param_4 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    iVar3 = *(int *)(param_1 + 4);
-    if (iVar3 != 0) {
-      iVar3 = iVar3 + -4;
-    }
-    *(uint *)(iVar3 + 0xa0) = (uint)(param_2 != 0);
-    FUN_010241f4(iVar3,iVar1);
-    FUN_01023ff4(iVar3,iVar2);
+    appearance = pAppearance != NULL ? (uint8 *)pAppearance->pNative : NULL;
+    if (appearance != NULL)
+      appearance -= 4;
+    sprite = (uint8 *)po->pNative;
+    if (sprite != NULL)
+      sprite -= 4;
+    *(int32 *)(sprite + 0xa0) = scaled != 0;
+    swvSprite3D_SetImageValue(sprite,image);
+    swvSprite3D_SetAppearanceValue(sprite,appearance);
     swv_TryPop();
   }
-  else {
-    uVar4 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar4;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x01038F38  (file offset 0x38F38)  FUN_01038f38 ================================================ */
-void FUN_01038f38(int param_1,undefined1 *param_2)
+/* ==== 0x01038F38  (file offset 0x38F38)  swvSprite3D_IsScaled ======================================== */
+/* JSR-184 1.1, Sprite3D.isScaled: ISwerveObject slot 52 (+0xd0) of Sprite3D (kh_types.h
+   SwerveSprite3DVtbl.IsScaled): *pScaled (a byte) = the native Sprite3D's (po->pNative, less 4 when not
+   NULL) scaled flag (+0xa0, a word: 0 or 1 from swvSprite3D_Init, the M3G record's Boolean from
+   swvM3G_ReadSprite3D), its low byte. No error frame. Evidence: 0x01038f38 - 0x01038f4c (`subne r0, r0,
+   #4`, `ldr r0, [r0, #0xa0]` / `strb r0, [r1]` / `bx lr`). */
+void swvSprite3D_IsScaled(ISwerveObject *po,uint8 *pScaled)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = (char)*(undefined4 *)(iVar1 + 0xa0);
-  return;
+  const uint8 *sprite = (const uint8 *)po->pNative;
+
+  if (sprite != NULL)
+    sprite -= 4;
+  *pScaled = (uint8)*(const int32 *)(sprite + 0xa0);
 }
 
-/* ==== 0x01038F50  (file offset 0x38F50)  FUN_01038f50 ================================================ */
-void FUN_01038f50(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01038F50  (file offset 0x38F50)  swvSprite3D_SetAppearance =================================== */
+/* JSR-184 1.1, Sprite3D.setAppearance: ISwerveObject slot 45 (+0xb4) of Sprite3D (kh_types.h
+   SwerveSprite3DVtbl.SetAppearance): swvSprite3D_SetAppearanceValue(the native Sprite3D's (po->pNative,
+   less 4 when not NUL), the appearance's native object (pNative less 4, NULL kept)); no error frame, a
+   tail jump (Ghidra had pasted the native's code here). Evidence: 0x01038f50 - 0x01038f6c (`subne r0,
+   r0, #4`, `cmp r1, #0` / `ldrne r1, [r1, #4]` / `subne r1, r1, #4`, `b 0x01023ff4`). */
+void swvSprite3D_SetAppearance(ISwerveObject *po,ISwerveObject *pAppearance)
 
 {
-  int *piVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  code *pcVar5;
-  
-  iVar2 = *(int *)(param_1 + 4);
-  if (iVar2 != 0) {
-    iVar2 = iVar2 + -4;
-  }
-  iVar4 = 0;
-  if (param_2 != 0) {
-    iVar4 = *(int *)(param_2 + 4);
-  }
-  if (iVar4 != 0) {
-    iVar4 = iVar4 + -4;
-  }
-  piVar1 = *(int **)(iVar2 + 0x9c);
-  if (piVar1 != (int *)0x0) {
-    piVar1 = piVar1 + 1;
-  }
-  if (iVar4 != 0) {
-    iVar4 = iVar4 + 4;
-  }
-  if (iVar4 != 0) {
-    *(int *)(iVar4 + 4) = *(int *)(iVar4 + 4) + 1;
-  }
-  if ((piVar1 != (int *)0x0) && (iVar3 = piVar1[1], piVar1[1] = iVar3 + -1, iVar3 + -1 == 0)) {
-    pcVar5 = (code *)(*(int *)*piVar1 + *piVar1);
-    /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by the
-       object's class); slot 0 is the destructor */
-    (*pcVar5)(piVar1,1,pcVar5,param_4,param_4);
-  }
-  if (iVar4 != 0) {
-    iVar4 = iVar4 + -4;
-  }
-  *(int *)(iVar2 + 0x9c) = iVar4;
-  return;
+  uint8 *sprite = (uint8 *)po->pNative;
+  uint8 *appearance;
+
+  if (sprite != NULL)
+    sprite -= 4;
+  appearance = pAppearance != NULL ? (uint8 *)pAppearance->pNative : NULL;
+  if (appearance != NULL)
+    appearance -= 4;
+  swvSprite3D_SetAppearanceValue(sprite,appearance);
 }
 
-/* ==== 0x01038F70  (file offset 0x38F70)  FUN_01038f70 ================================================ */
-undefined4
-FUN_01038f70(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5
-            )
+/* ==== 0x01038F70  (file offset 0x38F70)  swvSprite3D_SetCrop ========================================= */
+/* JSR-184 1.1, Sprite3D.setCrop(cropX, cropY, width, height): ISwerveObject slot 53 (+0xd4) of Sprite3D
+   (kh_types.h SwerveSprite3DVtbl.SetCrop): in an error frame, swvSprite3D_SetCropValue(the native
+   Sprite3D's (po->pNative, less 4 when not NUL), x, y, width, height); height is the stack fifth
+   argument. Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x01038f70 -
+   0x01038fe4 (`ldr r5, [sp, #0xa8]`, `str r5, [sp]` / `bl 0x01020bcc` with r1 - r3 kept). */
+int32 swvSprite3D_SetCrop(ISwerveObject *po,int32 x,int32 y,int32 width,int32 height)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_a4 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a4));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a4);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    FUN_01020bcc(iVar1,param_2,param_3,param_4,param_5);
+  int32 result = 0;
+  int32 error;
+  uint8 *sprite;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    sprite = (uint8 *)po->pNative;
+    if (sprite != NULL)
+      sprite -= 4;
+    swvSprite3D_SetCropValue(sprite,x,y,width,height);
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x01038FE8  (file offset 0x38FE8)  FUN_01038fe8 ================================================ */
-undefined4 FUN_01038fe8(int param_1,int param_2)
+/* ==== 0x01038FE8  (file offset 0x38FE8)  swvSprite3D_SetImage ======================================== */
+/* JSR-184 1.1, Sprite3D.setImage: ISwerveObject slot 47 (+0xbc) of Sprite3D (kh_types.h
+   SwerveSprite3DVtbl.SetImage): in an error frame, a NULL image (its native object, pNative less 4)
+   throws -1302 (NullPointerException, as the spec), then swvSprite3D_SetImageValue(the native
+   Sprite3D's (po->pNative, less 4 when not NUL), image), which also resets the crop rectangle. Returns
+   0, or on an error its result code (swv_ErrorToResult). Evidence: 0x01038fe8 - 0x01039064 (`subne r6,
+   r0, #4`, `ldrne r0, [r5, #4]` / `subne r5, r0, #4` / `cmp r5, #0` / `bleq swv_Throw`, `bl
+   0x010241f4`). */
+int32 swvSprite3D_SetImage(ISwerveObject *po,ISwerveObject *pImage)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_98 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_2 != 0) {
-      iVar2 = *(int *)(param_2 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    if (iVar2 == 0) {
+  int32 result = 0;
+  int32 error;
+  uint8 *sprite;
+  uint8 *image;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    sprite = (uint8 *)po->pNative;
+    if (sprite != NULL)
+      sprite -= 4;
+    image = pImage != NULL ? (uint8 *)pImage->pNative : NULL;
+    if (image != NULL)
+      image -= 4;
+    if (image == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    FUN_010241f4(iVar1,iVar2);
+    swvSprite3D_SetImageValue(sprite,image);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0103906C  (file offset 0x3906C)  FUN_0103906c ================================================ */
@@ -52563,14 +52554,16 @@ uint FUN_010390ac(int param_1,int param_2)
   return 0;
 }
 
-/* ==== 0x01039270  (file offset 0x39270)  FUN_01039270 ================================================ */
-int FUN_01039270(int param_1)
+/* ==== 0x01039270  (file offset 0x39270)  swv_Abs ===================================================== */
+/* GUESS: name. The magnitude of a 32-bit integer: value for value > 0, else -value (so 0x80000000 stays
+   itself). Used for the crop size limits of swvSprite3D_SetCropValue and swvM3G_ReadSprite3D. Evidence:
+   0x01039270 - 0x01039278 (`cmp r0, #0` / `rsble r0, r0, #0` / `bx lr`). */
+int32 swv_Abs(int32 value)
 
 {
-  if (param_1 < 1) {
-    param_1 = -param_1;
-  }
-  return param_1;
+  if (value <= 0)
+    value = -value;
+  return value;
 }
 
 /* ==== 0x0103927C  (file offset 0x3927C)  swv_Create_Class24 ========================================== */
