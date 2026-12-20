@@ -133,7 +133,7 @@ int32 swvImage2D_GetType(const uint8 *object);   /* 0x01026100, no Ghidra functi
 int32 swvMaterial_GetType(const uint8 *object);   /* 0x01026108, no Ghidra function */
 void swvRenderer_SetViewport(uint8 *renderer,int32 x,int32 y,int32 width,int32 height);   /* 0x01023C60 GUESS: name, see swv21brew.c */
 int32 swvObject3D_GetType(const uint8 *object);   /* 0x01026110, no Ghidra function */
-int32 swvClass24_GetType(const uint8 *object);   /* 0x01026118, no Ghidra function */
+int32 swvDepthImage_GetType(const uint8 *object);   /* 0x01026118, no Ghidra function */
 int32 swvTexture2D_GetType(const uint8 *object);   /* 0x01026120, no Ghidra function */
 int32 swvTransform_GetType(const uint8 *object);   /* 0x01026128, no Ghidra function */
 int32 swvAppearance_GetType(const uint8 *object);   /* 0x01026130, no Ghidra function */
@@ -279,8 +279,8 @@ int32 swv_Create_SkinnedMesh(void **ppObj);   /* 0x01038818 */
 void swv_InitVtbl_SkinnedMesh(void **pVtbl);   /* 0x010388E4 */
 int32 swv_Create_Sprite3D(void **ppObj);   /* 0x01038C2C */
 void swv_InitVtbl_Sprite3D(void **pVtbl);   /* 0x01038DC4 */
-int32 swv_Create_Class24(void **ppObj);   /* 0x0103927C */
-void swv_InitVtbl_Class24(void **pVtbl);   /* 0x0103930C */
+int32 swv_Create_DepthImage(void **ppObj);   /* 0x0103927C */
+void swv_InitVtbl_DepthImage(void **pVtbl);   /* 0x0103930C */
 void * helper_malloc(uint32 size);   /* 0x01039598 */
 uint32 swv_ErrorToResult(int32 error);   /* 0x0103976C GUESS: name, see swv21brew.c */
 void helper_free(void *p);   /* 0x010398D0 */
@@ -465,8 +465,8 @@ int FUN_01007d04(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefi
 void swvImage2D_InitFromPixelsValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5,int param_6);   /* 0x01007D70 GUESS: name, see swv21brew.c */
 void swvImage2D_InitFromPaletteValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5, undefined4 param_6,int param_7,int param_8);   /* 0x01007E30 GUESS: name, see swv21brew.c */
 void swvImage2D_InitEmptyValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5);   /* 0x01007F40 GUESS: name, see swv21brew.c */
-undefined4 FUN_01007f8c(int param_1,int param_2,int param_3,int param_4,int param_5);
-undefined4 FUN_0100800c(int param_1,undefined4 param_2,undefined4 param_3);
+uint16 *swvDepthImage_InitValue(uint8 *image,int32 width,int32 height,int32 length,const uint8 *data);   /* 0x01007F8C GUESS: name, see swv21brew.c */
+uint16 *swvDepthImage_InitEmptyValue(uint8 *image,int32 width,int32 height);   /* 0x0100800C GUESS: name, see swv21brew.c */
 void thunk_swvTexture2D_SetImage(uint8 *texture,uint8 *image);   /* 0x01008064 */
 void thunk_FUN_01023f30(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void swvSection_SetSink(uint8 *section,void *sink);
@@ -775,7 +775,7 @@ void FUN_0101bd48(int param_1,int param_2,int param_3,int param_4,undefined4 par
 void FUN_0101d01c(int param_1,int param_2,int param_3,int param_4,int param_5);
 void FUN_0101d17c(int param_1,int param_2);
 int FUN_0101d21c(int *param_1,int param_2);
-void FUN_0101d37c(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
+void swvDepthImage_ConvertDepth(uint8 *image,const uint8 *camera);   /* 0x0101D37C GUESS: name, see swv21brew.c */
 void FUN_0101d554(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void swvSkinnedMesh_MarkMovedBones(uint8 *mesh);   /* 0x0101D598 GUESS: name, see swv21brew.c */
 void FUN_0101d620(int param_1);
@@ -1448,12 +1448,12 @@ int32 swvSprite3D_SetImage(ISwerveObject *po,ISwerveObject *pImage);   /* 0x0103
 int32 swv_CountLeadingZeros(int32 value);   /* 0x0103906C GUESS: name, see swv21brew.c */
 uint FUN_010390ac(int param_1,int param_2);
 int32 swv_Abs(int32 value);   /* 0x01039270 GUESS: name, see swv21brew.c */
-void FUN_010392dc(int param_1,undefined4 *param_2);
-void FUN_010392f4(int param_1,undefined4 *param_2);
-undefined4 FUN_0103937c(int param_1,int param_2,int param_3,undefined4 param_4,int param_5);
-undefined4 FUN_01039424(int param_1,int param_2,int param_3);
-undefined4 FUN_010394ac(int param_1,undefined4 param_2);
-undefined4 FUN_01039510(int param_1,undefined4 param_2);
+void swvDepthImage_GetDepthOffset(ISwerveObject *po,uint32 *pOffset);   /* 0x010392DC GUESS: name, see swv21brew.c */
+void swvDepthImage_GetDepthScale(ISwerveObject *po,uint32 *pScale);   /* 0x010392F4 GUESS: name, see swv21brew.c */
+int32 swvDepthImage_Init(ISwerveObject *po,int32 width,int32 height,int32 length,const uint8 *data);   /* 0x0103937C GUESS: name, see swv21brew.c */
+int32 swvDepthImage_InitEmpty(ISwerveObject *po,int32 width,int32 height);   /* 0x01039424 GUESS: name, see swv21brew.c */
+int32 swvDepthImage_SetDepthOffset(ISwerveObject *po,uint32 offset);   /* 0x010394AC GUESS: name, see swv21brew.c */
+int32 swvDepthImage_SetDepthScale(ISwerveObject *po,uint32 scale);   /* 0x01039510 GUESS: name, see swv21brew.c */
 uint32 thunk_adler32(uint32 adler,const uint8 *buf,uint32 len);
 bool thunk_FUN_01039670(undefined4 *param_1);
 undefined4 FUN_010395b4(undefined4 param_1,undefined4 param_2,int *param_3);
@@ -2324,12 +2324,12 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_swvSprite3D_IsScaled_OFFSET 0x000000F0   /* was DAT_01038e7c (word at 0x01038E7C); PC-relative offset: + 0x1038e48 (the pc) = 0x01038F38 */
 #define ADDRESS_OF_swvSprite3D_SetCrop_OFFSET 0x0000011C   /* was DAT_01038e80 (word at 0x01038E80); PC-relative offset: + 0x1038e54 (the pc) = 0x01038F70 */
 #define DATA_AT_010427E8_OFFSET 0x00009748   /* the bit lengths of 0 - 15, [i] 0, 1, 2, 2, 3 ... 4 (swv_CountLeadingZeros); was DAT_010390a8 (word at 0x010390A8); PC-relative offset: + 0x10390a0 (the pc) = 0x010427E8 */
-#define ADDRESS_OF_FUNCTION_0103937c_OFFSET 0x00000058   /* was DAT_01039364 (word at 0x01039364); PC-relative offset: + 0x1039324 (the pc) = 0x0103937C */
-#define ADDRESS_OF_FUNCTION_01039424_OFFSET 0x000000F4   /* was DAT_01039368 (word at 0x01039368); PC-relative offset: + 0x1039330 (the pc) = 0x01039424 */
-#define ADDRESS_OF_FUNCTION_010392f4_OFFSET 0xFFFFFFB8   /* was DAT_0103936c (word at 0x0103936C); PC-relative offset: + 0x103933c (the pc) = 0x010392F4 */
-#define ADDRESS_OF_FUNCTION_01039510_OFFSET 0x000001C8   /* was DAT_01039370 (word at 0x01039370); PC-relative offset: + 0x1039348 (the pc) = 0x01039510 */
-#define ADDRESS_OF_FUNCTION_010392dc_OFFSET 0xFFFFFF88   /* was DAT_01039374 (word at 0x01039374); PC-relative offset: + 0x1039354 (the pc) = 0x010392DC */
-#define ADDRESS_OF_FUNCTION_010394ac_OFFSET 0x0000014C   /* was DAT_01039378 (word at 0x01039378); PC-relative offset: + 0x1039360 (the pc) = 0x010394AC */
+#define ADDRESS_OF_swvDepthImage_Init_OFFSET 0x00000058   /* was DAT_01039364 (word at 0x01039364); PC-relative offset: + 0x1039324 (the pc) = 0x0103937C */
+#define ADDRESS_OF_swvDepthImage_InitEmpty_OFFSET 0x000000F4   /* was DAT_01039368 (word at 0x01039368); PC-relative offset: + 0x1039330 (the pc) = 0x01039424 */
+#define ADDRESS_OF_swvDepthImage_GetDepthScale_OFFSET 0xFFFFFFB8   /* was DAT_0103936c (word at 0x0103936C); PC-relative offset: + 0x103933c (the pc) = 0x010392F4 */
+#define ADDRESS_OF_swvDepthImage_SetDepthScale_OFFSET 0x000001C8   /* was DAT_01039370 (word at 0x01039370); PC-relative offset: + 0x1039348 (the pc) = 0x01039510 */
+#define ADDRESS_OF_swvDepthImage_GetDepthOffset_OFFSET 0xFFFFFF88   /* was DAT_01039374 (word at 0x01039374); PC-relative offset: + 0x1039354 (the pc) = 0x010392DC */
+#define ADDRESS_OF_swvDepthImage_SetDepthOffset_OFFSET 0x0000014C   /* was DAT_01039378 (word at 0x01039378); PC-relative offset: + 0x1039360 (the pc) = 0x010394AC */
 #define INTEGER_1036 0x0000040C   /* was DAT_01039764 (word at 0x01039764); integer 1036 */
 #define INTEGER_25364 0x00006314   /* was DAT_01039768 (word at 0x01039768); integer 25364 */
 #define WORD_HEXADECIMAL_0001000F 0x0001000F   /* was DAT_01039870 (word at 0x01039870); value 0x0001000F (65551) */

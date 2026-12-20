@@ -47,9 +47,12 @@ typedef enum SwerveClassId {
     SWV_RAYINTERSECTION     = 21,
     SWV_SKINNEDMESH         = 22,
     SWV_SPRITE3D            = 23,
-    SWV_CLASS24             = 24,   /* an Image2D subclass (QI accepts 10 and 24) that is not a
-                                       JSR-184 class: JSR-184 1.1 has none between Sprite3D and
-                                       Texture2D, where its name would sort (GUESS: what it is) */
+    SWV_DEPTHIMAGE          = 24,   /* an Image2D subclass (QI accepts 10 and 24) that is not a
+                                       JSR-184 class: an RGB image with a 16-bit depth plane, its
+                                       depth copied into the z-buffer by the Background clear
+                                       (swv_types.h DepthImage). GUESS: the name, which is not
+                                       Swerve's: by the class order its real one sorts between
+                                       Sprite3D and Texture2D */
     SWV_TEXTURE2D           = 25,
     SWV_TRANSFORM           = 26,
     SWV_TRANSFORMABLE       = 27,   /* abstract */
@@ -74,7 +77,7 @@ typedef enum SwerveObjectType {
     SWVT_KEYFRAMESEQUENCE = 19,    SWVT_VERTEXARRAY = 20,    SWVT_VERTEXBUFFER = 21,
     SWVT_WORLD = 22,
     SWVT_UNUSED23 = 23,            /* refused by QueryInterface; the procedural image (FUN_01028464) */
-    SWVT_CLASS24 = 24,             SWVT_GRAPHICS3D = 25,     SWVT_RAYINTERSECTION = 26,
+    SWVT_DEPTHIMAGE = 24,          SWVT_GRAPHICS3D = 25,     SWVT_RAYINTERSECTION = 26,
     SWVT_TRANSFORM = 27,           SWVT_LOADER = 28
 } SwerveObjectType;
 
@@ -422,7 +425,7 @@ typedef struct SwvKeyframeSequence {
  * The halfword array (2-byte elements; swvHalfwordArray_Construct), vtable 0x01001FC0: +0
  * swvHalfwordArray_Destroy, +8 swvHalfwordArray_Move, +0xc swvHalfwordArray_Allocate, +0x10
  * swvHalfwordArray_Free; the TriangleStripArray's two (+0x28, +0x38; its constructor FUN_010290c4; GUESS:
- * the indices and the strip lengths), FUN_0100e724's +0xe0, the Class24's +0x48, the renderer's +0x9ac.
+ * the indices and the strip lengths), FUN_0100e724's +0xe0, the DepthImage's +0x48, the renderer's +0x9ac.
  * The byte array (1-byte elements; no constructor of its own, always built inline), vtable 0x01001FAC: +0
  * swvByteArray_Destroy, +8 swvByteArray_Move, +0xc swvByteArray_Allocate, +0x10 swvByteArray_Free; the
  * M3G Header's AuthoringField (+0x18), the M3G record stream's bytes (+4), and inside the objects of
@@ -624,10 +627,18 @@ typedef struct SwvKeyframeSequence {
  *   +0x44             mutable (swvImage2D_InitEmptyValue sets it; swvImage2D_IsMutable; FUN_0102035c,
  *                     Graphics3D.bindTarget of an Image2D, wants it)
  * The plain Image2D ends there (0x48 bytes: FUN_01006f8c allocates that and copies it with FUN_01006438).
- * From +0x48 the fields depend on the kind of image (GUESS: subclasses):
- *   +0x48             FUN_0100800c's image: a colour buffer (width * height words; GUESS: a work copy),
- *                     an engine dynamic array (+0x4c the items); FUN_01007f8c / FUN_01023e44 fill it
- *                     from a second plane after the pixels (two bytes a pixel)
+ * From +0x48 the fields depend on the kind of image (subclasses). The DepthImage (class 24, internal
+ * type 24; GUESS: the name, Swerve's own class: an RGB image with a depth value a pixel):
+ *   +0x48             the depth plane, a halfword array (+0x4c the items, +0x50 the count: width *
+ *                     height); swvDepthImage_InitValue / FUN_01023e44 fill it from a second plane after
+ *                     the pixels (two bytes a pixel), swvDepthImage_InitEmptyValue with 0xffff
+ *   +0x58 / +0x5c     the depth scale (at least 0) and offset (floats; slots 32 - 35): d * scale +
+ *                     offset is a value's eye-space depth, 0 the far plane
+ *   +0x60             the plane still holds those values: swvDepthImage_ConvertDepth turns them into
+ *                     z-buffer values for the camera once and clears it; bound as a rendering target
+ *                     (FUN_0102035c) the plane is the Graphics3D's depth buffer (+0x90) and it is cleared
+ * The Background clear (FUN_01005104) copies a DepthImage background's converted plane into the
+ * z-buffer, so a pre-rendered picture hides what is drawn behind it.
  * The procedural image (0x198 bytes: FUN_0100732c allocates it, FUN_01028464 its constructor,
  * FUN_01006750 its copy; FUN_01018460 fills it, from swvProceduralImage_Width / GetHeight):
  *   +0x48             its random generator (FUN_0102885c, 0xc bytes: +0 a vtable, set again to
@@ -954,7 +965,7 @@ typedef struct SwvRect {
  * Two of the first table's later slots (offsets from its start, the object's +0 table):
  *   +0x1c SetAnimatedValue (object, property, components, values): sets an animated property from the
  *         values swvObject3D_AnimateValue blended, a class taking its own and passing the rest to its
- *         base's: Object3D swvObject3D_SetAnimatedValue (none) for Image2D, Class24, Appearance,
+ *         base's: Object3D swvObject3D_SetAnimatedValue (none) for Image2D, DepthImage, Appearance,
  *         ProceduralImage, PolygonMode, VertexArray, AnimationTrack, CompositingMode, KeyframeSequence,
  *         TriangleStripArray, AnimationController; Material swvMaterial_SetAnimatedValue; Texture2D
  *         swvTexture2D_SetAnimatedValue, Background swvBackground_SetAnimatedValue, MorphingMesh
@@ -973,7 +984,7 @@ typedef struct SwvRect {
  *    13 Material 0x01001DF4            14 Mesh 0x010026B0                15 MorphingMesh 0x010021C4
  *    16 SkinnedMesh 0x0100212C         17 Texture2D 0x01001F10           18 Sprite3D 0x01002850
  *    19 KeyframeSequence 0x01002360    20 VertexArray 0x01002174         21 VertexBuffer 0x01002210
- *    22 World 0x010027D0               23 ProceduralImage 0x0100206C     24 Class24 0x01001E64
+ *    22 World 0x010027D0               23 ProceduralImage 0x0100206C     24 DepthImage 0x01001E64
  *    25 Graphics3D 0x0100201C          26 RayIntersection 0x01002324     27 Transform 0x01001F50
  *    28 Loader 0x01002430             255 ExternalReference 0x0100272C
  * Base classes' second tables give getType 0 directly (swvObject3D_GetType). The containers (the dynamic
