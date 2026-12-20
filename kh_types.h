@@ -889,7 +889,8 @@ typedef struct SwerveMeshVtbl {
     int32 (*Init)(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 submeshCount,
                   const void *indexBuffers,uint32 appearanceCount,const void *appearances);
                                                                          /* +0xac slot 43, 0x01033ec4 */
-    int32 (*slot44)();                                                   /* +0xb0 slot 44, 0x010340d0 */
+    int32 (*InitSingle)(ISwerveObject *po,ISwerveObject *vertexBuffer,ISwerveObject *indexBuffer,
+                        ISwerveObject *appearance);                      /* +0xb0 slot 44, 0x010340d0 */
     int32 (*GetSubmeshCount)(ISwerveObject *po,void *pCount);            /* +0xb4 slot 45, 0x01033db4 */
     int32 (*GetVertexBuffer)(ISwerveObject *po,void *ppo);               /* +0xb8 slot 46, 0x01033dcc */
     int32 (*GetIndexBuffer)(ISwerveObject *po,int32 index,void *ppo);    /* +0xbc slot 47, 0x01033d40 */

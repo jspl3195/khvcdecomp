@@ -481,7 +481,7 @@ uint32 swvSectionZlib_Init(uint8 *section,void *sink);
 void swvKeyframeSequence_Construct(SwvKeyframeSequence *sequence,int32 keyframeCount,int32 componentCount,int32 interpolation);   /* 0x01008398 GUESS: name, see swv21brew.c */
 void FUN_0100844c(int param_1,int param_2,int param_3,int param_4,int param_5);
 void FUN_01008540(int param_1,int param_2,int param_3,int param_4);
-void FUN_010085e8(void);
+void swvMesh_InitSingleValue(uint8 *mesh,uint8 *vertexBuffer,uint8 *indexBuffer,uint8 *appearance);   /* 0x010085E8 GUESS: name, see swv21brew.c */
 void FUN_01008624(int param_1,int param_2,int param_3,int param_4,int param_5,int param_6);
 void swvAlignmentTracker_SetReference(uint8 *tracker,uint8 *reference);   /* 0x01008744 GUESS: name, see swv21brew.c */
 uint FUN_01008c54(undefined4 param_1,uint param_2,uint param_3,int param_4);
@@ -1304,12 +1304,12 @@ int32 swvMesh_GetIndexBuffer(ISwerveObject *po,int32 index,ISwerveObject **ppo);
 void swvMesh_GetSubmeshCount(ISwerveObject *po,int32 *pCount);   /* 0x01033DB4 GUESS: name, see swv21brew.c */
 int32 swvMesh_GetVertexBuffer(ISwerveObject *po,ISwerveObject **ppo);   /* 0x01033DCC GUESS: name, see swv21brew.c */
 int32 swvMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 submeshCount,ISwerveObject *const *indexBuffers,uint32 appearanceCount,ISwerveObject *const *appearances);   /* 0x01033EC4 GUESS: name, see swv21brew.c */
-undefined4 FUN_010340d0(int param_1,int param_2,int param_3,int param_4);
-undefined4 FUN_0103418c(int param_1,undefined4 param_2,int param_3);
-int FUN_01034260(int param_1,int param_2,ISwerveObject **param_3);
-void FUN_010342f0(int param_1,undefined4 *param_2);
-undefined4 FUN_01034308(int param_1,undefined4 param_2,int param_3);
-undefined4 FUN_010343f4(int param_1,int param_2,uint param_3,int param_4,uint param_5,int param_6,uint param_7, int param_8);
+int32 swvMesh_InitSingle(ISwerveObject *po,ISwerveObject *vertexBuffer,ISwerveObject *indexBuffer,ISwerveObject *appearance);   /* 0x010340D0 GUESS: name, see swv21brew.c */
+int32 swvMesh_SetAppearance(ISwerveObject *po,int32 index,ISwerveObject *appearance);   /* 0x0103418C GUESS: name, see swv21brew.c */
+int32 swvMorphingMesh_GetMorphTarget(ISwerveObject *po,int32 index,ISwerveObject **ppo);   /* 0x01034260 GUESS: name, see swv21brew.c */
+void swvMorphingMesh_GetMorphTargetCount(ISwerveObject *po,int32 *pCount);   /* 0x010342F0 GUESS: name, see swv21brew.c */
+int32 swvMorphingMesh_SetWeights(ISwerveObject *po,int32 count,uint32 *weights);   /* 0x01034308 GUESS: name, see swv21brew.c */
+int32 swvMorphingMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 targetCount,ISwerveObject *const *targets,uint32 submeshCount,ISwerveObject *const *indexBuffers,uint32 appearanceCount,ISwerveObject *const *appearances);   /* 0x010343F4 GUESS: name, see swv21brew.c */
 undefined4 FUN_010346bc(int param_1,int param_2,uint param_3,int param_4,int param_5,int param_6);
 undefined4 FUN_01034834(int param_1,undefined4 param_2,int param_3);
 undefined4 FUN_010348b0(int param_1,int param_2);
@@ -2151,19 +2151,19 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_swvMaterial_GetColor_OFFSET 0xFFFFFF18   /* was DAT_01033b2c (word at 0x01033B2C); PC-relative offset: + 0x1033b0c (the pc) = 0x01033A24 */
 #define ADDRESS_OF_swvMaterial_SetColor_OFFSET 0x00000034   /* was DAT_01033b30 (word at 0x01033B30); PC-relative offset: + 0x1033b18 (the pc) = 0x01033B4C */
 #define ADDRESS_OF_swvMesh_Init_OFFSET 0x00000068   /* was DAT_01033ea8 (word at 0x01033EA8); PC-relative offset: + 0x1033e5c (the pc) = 0x01033EC4 */
-#define ADDRESS_OF_FUNCTION_010340d0_OFFSET 0x00000268   /* was DAT_01033eac (word at 0x01033EAC); PC-relative offset: + 0x1033e68 (the pc) = 0x010340D0 */
+#define ADDRESS_OF_swvMesh_InitSingle_OFFSET 0x00000268   /* was DAT_01033eac (word at 0x01033EAC); PC-relative offset: + 0x1033e68 (the pc) = 0x010340D0 */
 #define ADDRESS_OF_swvMesh_GetSubmeshCount_OFFSET 0xFFFFFF40   /* was DAT_01033eb0 (word at 0x01033EB0); PC-relative offset: + 0x1033e74 (the pc) = 0x01033DB4 */
 #define ADDRESS_OF_swvMesh_GetVertexBuffer_OFFSET 0xFFFFFF4C   /* was DAT_01033eb4 (word at 0x01033EB4); PC-relative offset: + 0x1033e80 (the pc) = 0x01033DCC */
 #define ADDRESS_OF_swvMesh_GetIndexBuffer_OFFSET 0xFFFFFEB4   /* was DAT_01033eb8 (word at 0x01033EB8); PC-relative offset: + 0x1033e8c (the pc) = 0x01033D40 */
 #define ADDRESS_OF_swvMesh_GetAppearance_OFFSET 0xFFFFFE34   /* was DAT_01033ebc (word at 0x01033EBC); PC-relative offset: + 0x1033e98 (the pc) = 0x01033CCC */
-#define ADDRESS_OF_FUNCTION_0103418c_OFFSET 0x000002E8   /* was DAT_01033ec0 (word at 0x01033EC0); PC-relative offset: + 0x1033ea4 (the pc) = 0x0103418C */
+#define ADDRESS_OF_swvMesh_SetAppearance_OFFSET 0x000002E8   /* was DAT_01033ec0 (word at 0x01033EC0); PC-relative offset: + 0x1033ea4 (the pc) = 0x0103418C */
 #define DATA_AT_0100255C_OFFSET_3 0xFFFCE618   /* was DAT_010340c8 (word at 0x010340C8); PC-relative offset: + 0x1033f44 (the pc) = 0x0100255C */
 #define DATA_AT_0100252C_OFFSET_3 0xFFFCE55C   /* was DAT_010340cc (word at 0x010340CC); PC-relative offset: + 0x1033fd0 (the pc) = 0x0100252C */
-#define ADDRESS_OF_FUNCTION_010343f4_OFFSET 0x00000058   /* was DAT_010343dc (word at 0x010343DC); PC-relative offset: + 0x103439c (the pc) = 0x010343F4 */
+#define ADDRESS_OF_swvMorphingMesh_Init_OFFSET 0x00000058   /* was DAT_010343dc (word at 0x010343DC); PC-relative offset: + 0x103439c (the pc) = 0x010343F4 */
 #define ADDRESS_OF_FUNCTION_010346bc_OFFSET 0x00000314   /* was DAT_010343e0 (word at 0x010343E0); PC-relative offset: + 0x10343a8 (the pc) = 0x010346BC */
-#define ADDRESS_OF_FUNCTION_010342f0_OFFSET 0xFFFFFF3C   /* was DAT_010343e4 (word at 0x010343E4); PC-relative offset: + 0x10343b4 (the pc) = 0x010342F0 */
-#define ADDRESS_OF_FUNCTION_01034260_OFFSET 0xFFFFFEA0   /* was DAT_010343e8 (word at 0x010343E8); PC-relative offset: + 0x10343c0 (the pc) = 0x01034260 */
-#define ADDRESS_OF_FUNCTION_01034308_OFFSET 0xFFFFFF3C   /* was DAT_010343ec (word at 0x010343EC); PC-relative offset: + 0x10343cc (the pc) = 0x01034308 */
+#define ADDRESS_OF_swvMorphingMesh_GetMorphTargetCount_OFFSET 0xFFFFFF3C   /* was DAT_010343e4 (word at 0x010343E4); PC-relative offset: + 0x10343b4 (the pc) = 0x010342F0 */
+#define ADDRESS_OF_swvMorphingMesh_GetMorphTarget_OFFSET 0xFFFFFEA0   /* was DAT_010343e8 (word at 0x010343E8); PC-relative offset: + 0x10343c0 (the pc) = 0x01034260 */
+#define ADDRESS_OF_swvMorphingMesh_SetWeights_OFFSET 0xFFFFFF3C   /* was DAT_010343ec (word at 0x010343EC); PC-relative offset: + 0x10343cc (the pc) = 0x01034308 */
 #define ADDRESS_OF_FUNCTION_01034834_OFFSET 0x0000045C   /* was DAT_010343f0 (word at 0x010343F0); PC-relative offset: + 0x10343d8 (the pc) = 0x01034834 */
 #define DATA_AT_01002584_OFFSET_2 0xFFFCE108   /* was DAT_010346b0 (word at 0x010346B0); PC-relative offset: + 0x103447c (the pc) = 0x01002584 */
 #define DATA_AT_0100255C_OFFSET_4 0xFFFCE048   /* was DAT_010346b4 (word at 0x010346B4); PC-relative offset: + 0x1034514 (the pc) = 0x0100255C */
