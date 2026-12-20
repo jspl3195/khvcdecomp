@@ -474,7 +474,7 @@ void FUN_01008074(undefined4 param_1,undefined4 param_2,undefined4 param_3,undef
 void FUN_010080e4(int param_1);
 void FUN_01008104(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,undefined4 param_6,int *param_7);
 void FUN_01008144(int param_1,int param_2,int param_3,int param_4);
-void FUN_01008184(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, int param_5,int param_6);
+void swvMorphingMesh_InitSingleValue(uint8 *mesh,uint8 *vertexBuffer,uint32 targetCount,uint8 **targets,uint8 *indexBuffer,uint8 *appearance);   /* 0x01008184 GUESS: name, see swv21brew.c */
 void FUN_010081ec(int param_1,undefined4 param_2,int param_3,int param_4,undefined4 param_5, undefined4 param_6,undefined4 param_7,undefined4 param_8);
 void FUN_010082f0(int param_1,int param_2,undefined4 param_3);
 uint32 swvSectionZlib_Init(uint8 *section,void *sink);
@@ -614,7 +614,7 @@ uint8 *swvVertexBuffer_Array(const uint8 *buffer,int32 attribute);   /* 0x01010F
 uint8 *swvMesh_VertexBuffer(const uint8 *mesh);   /* 0x01010F90 GUESS: name, see swv21brew.c */
 uint32 swvKeyframeSequence_Sample(SwvKeyframeSequence *sequence,uint32 time,int32 count,uint32 *value,uint32 weight);   /* 0x01010F98 GUESS: name, see swv21brew.c */
 void swvMorphingMesh_Weights(const uint8 *mesh,int32 *pCount,uint32 **pWeights);   /* 0x01011900 GUESS: name, see swv21brew.c */
-void FUN_0101191c(int param_1,int param_2,undefined4 *param_3);
+void swvMorphingMesh_GetWeightsValue(uint8 *mesh,int32 count,uint32 *weights);   /* 0x0101191C GUESS: name, see swv21brew.c */
 int32 swvImage2D_Width(const uint8 *image);   /* 0x01011960 GUESS: name, see swv21brew.c */
 int32 swvProceduralImage_Width(uint8 *image);   /* 0x01011968 GUESS: name, see swv21brew.c */
 int32 swvPolygonMode_Winding(const uint8 *mode);   /* 0x01011980 GUESS: name, see swv21brew.c */
@@ -906,7 +906,7 @@ void FUN_01023af0(int param_1,int param_2,int param_3);
 void FUN_01023b3c(int param_1,int *param_2,int param_3);
 void swvGraphics3D_SetViewportValue(uint8 *graphics,int32 x,int32 y,int32 width,int32 height);   /* 0x01023BC8 GUESS: name, see swv21brew.c */
 void swvAnimationController_SetWeightValue(uint8 *controller,uint32 weight);   /* 0x01023C88 JSR-184 1.1, see swv21brew.c */
-void FUN_01023c90(int param_1,int param_2,int param_3);
+void swvMorphingMesh_SetWeightsValue(uint8 *mesh,int32 count,const uint32 *weights);   /* 0x01023C90 GUESS: name, see swv21brew.c */
 void swvPolygonMode_SetWindingValue(uint8 *mode,int32 winding);   /* 0x01023CE4 GUESS: name, see swv21brew.c */
 void FUN_01023d00(int param_1);
 void swvImage2D_SetValue(uint8 *image,int32 x,int32 y,int32 width,int32 height,int32 size, const uint8 *pixels);   /* 0x01023D30 JSR-184 1.1, see swv21brew.c */
@@ -1308,10 +1308,10 @@ int32 swvMesh_InitSingle(ISwerveObject *po,ISwerveObject *vertexBuffer,ISwerveOb
 int32 swvMesh_SetAppearance(ISwerveObject *po,int32 index,ISwerveObject *appearance);   /* 0x0103418C GUESS: name, see swv21brew.c */
 int32 swvMorphingMesh_GetMorphTarget(ISwerveObject *po,int32 index,ISwerveObject **ppo);   /* 0x01034260 GUESS: name, see swv21brew.c */
 void swvMorphingMesh_GetMorphTargetCount(ISwerveObject *po,int32 *pCount);   /* 0x010342F0 GUESS: name, see swv21brew.c */
-int32 swvMorphingMesh_SetWeights(ISwerveObject *po,int32 count,uint32 *weights);   /* 0x01034308 GUESS: name, see swv21brew.c */
+int32 swvMorphingMesh_GetWeights(ISwerveObject *po,int32 count,uint32 *weights);   /* 0x01034308 GUESS: name, see swv21brew.c */
 int32 swvMorphingMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 targetCount,ISwerveObject *const *targets,uint32 submeshCount,ISwerveObject *const *indexBuffers,uint32 appearanceCount,ISwerveObject *const *appearances);   /* 0x010343F4 GUESS: name, see swv21brew.c */
-undefined4 FUN_010346bc(int param_1,int param_2,uint param_3,int param_4,int param_5,int param_6);
-undefined4 FUN_01034834(int param_1,undefined4 param_2,int param_3);
+int32 swvMorphingMesh_InitSingle(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 targetCount,ISwerveObject *const *targets,ISwerveObject *indexBuffer,ISwerveObject *appearance);   /* 0x010346BC GUESS: name, see swv21brew.c */
+int32 swvMorphingMesh_SetWeights(ISwerveObject *po,int32 count,const uint32 *weights);   /* 0x01034834 GUESS: name, see swv21brew.c */
 undefined4 FUN_010348b0(int param_1,int param_2);
 void FUN_0103491c(int param_1,undefined4 *param_2);
 int FUN_01034934(int param_1,ISwerveObject **param_2);
@@ -2160,11 +2160,11 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define DATA_AT_0100255C_OFFSET_3 0xFFFCE618   /* was DAT_010340c8 (word at 0x010340C8); PC-relative offset: + 0x1033f44 (the pc) = 0x0100255C */
 #define DATA_AT_0100252C_OFFSET_3 0xFFFCE55C   /* was DAT_010340cc (word at 0x010340CC); PC-relative offset: + 0x1033fd0 (the pc) = 0x0100252C */
 #define ADDRESS_OF_swvMorphingMesh_Init_OFFSET 0x00000058   /* was DAT_010343dc (word at 0x010343DC); PC-relative offset: + 0x103439c (the pc) = 0x010343F4 */
-#define ADDRESS_OF_FUNCTION_010346bc_OFFSET 0x00000314   /* was DAT_010343e0 (word at 0x010343E0); PC-relative offset: + 0x10343a8 (the pc) = 0x010346BC */
+#define ADDRESS_OF_swvMorphingMesh_InitSingle_OFFSET 0x00000314   /* was DAT_010343e0 (word at 0x010343E0); PC-relative offset: + 0x10343a8 (the pc) = 0x010346BC */
 #define ADDRESS_OF_swvMorphingMesh_GetMorphTargetCount_OFFSET 0xFFFFFF3C   /* was DAT_010343e4 (word at 0x010343E4); PC-relative offset: + 0x10343b4 (the pc) = 0x010342F0 */
 #define ADDRESS_OF_swvMorphingMesh_GetMorphTarget_OFFSET 0xFFFFFEA0   /* was DAT_010343e8 (word at 0x010343E8); PC-relative offset: + 0x10343c0 (the pc) = 0x01034260 */
-#define ADDRESS_OF_swvMorphingMesh_SetWeights_OFFSET 0xFFFFFF3C   /* was DAT_010343ec (word at 0x010343EC); PC-relative offset: + 0x10343cc (the pc) = 0x01034308 */
-#define ADDRESS_OF_FUNCTION_01034834_OFFSET 0x0000045C   /* was DAT_010343f0 (word at 0x010343F0); PC-relative offset: + 0x10343d8 (the pc) = 0x01034834 */
+#define ADDRESS_OF_swvMorphingMesh_GetWeights_OFFSET 0xFFFFFF3C   /* was DAT_010343ec (word at 0x010343EC); PC-relative offset: + 0x10343cc (the pc) = 0x01034308 */
+#define ADDRESS_OF_swvMorphingMesh_SetWeights_OFFSET 0x0000045C   /* was DAT_010343f0 (word at 0x010343F0); PC-relative offset: + 0x10343d8 (the pc) = 0x01034834 */
 #define DATA_AT_01002584_OFFSET_2 0xFFFCE108   /* was DAT_010346b0 (word at 0x010346B0); PC-relative offset: + 0x103447c (the pc) = 0x01002584 */
 #define DATA_AT_0100255C_OFFSET_4 0xFFFCE048   /* was DAT_010346b4 (word at 0x010346B4); PC-relative offset: + 0x1034514 (the pc) = 0x0100255C */
 #define DATA_AT_0100252C_OFFSET_4 0xFFFCDF8C   /* was DAT_010346b8 (word at 0x010346B8); PC-relative offset: + 0x10345a0 (the pc) = 0x0100252C */
