@@ -5849,8 +5849,8 @@ int FUN_010064c4(int param_1,int param_2)
    user ID, the same references): copies param_2's user id (+0x0c) into param_1, frees param_1's animation
    track list (+0x10; FUN_0102c4d0, GUESS its deleting destructor), adds each of param_2's tracks again
    (swvObject3D_AnimationTrack, swvObject3D_AddAnimationTrackValue: the native addAnimationTrack), then
-   FUN_0101a230; and a new 0x10-byte object at +0x14 when param_2 has a non-empty one there (GUESS: the
-   user parameters). */
+   swvObject3D_ClearUserParametersValue; and a new 0x10-byte object at +0x14 when param_2 has a non-empty
+   one there (GUESS: the user parameters). */
 int FUN_01006518(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
 
 {
@@ -5875,7 +5875,7 @@ int FUN_01006518(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
       swvObject3D_AddAnimationTrackValue((uint8 *)param_1,(uint8 *)uVar3);
     }
   }
-  FUN_0101a230(param_1);
+  swvObject3D_ClearUserParametersValue((uint8 *)param_1);
   iVar1 = *(int *)(param_2 + 0x14);
   if (iVar1 != 0) {
     unaff_r10 = *(uint *)(iVar1 + 8);
@@ -14987,69 +14987,52 @@ int32 swvNode_Depth(const uint8 *node)
   return depth;
 }
 
-/* ==== 0x01010CF4  (file offset 0x10CF4)  FUN_01010cf4 ================================================ */
-int FUN_01010cf4(int param_1,int param_2,undefined4 param_3,int param_4)
+/* ==== 0x01010CF4  (file offset 0x10CF4)  swvObject3D_GetUserParameterAtValue ========================= */
+/* GUESS: name. Of an object's the user parameters (+0x14: NULL, or an engine array of 12-byte entries,
+   +4 the items, +8 the count; an entry is parameterID +0, the bytes +4, their length +8; M3G file
+   format section 11.19, filled by swvM3G_ReadObject3D), the index-th entry: -1 when there is no list or
+   index is not below the count; otherwise its bytes copied to buffer when buffer is not NULL and the
+   length is above 0 (thunk_swv_memcpy, the whole length: size is not read), and its length returned.
+   Called by swvObject3D_GetUserParameterAt (slot 16). Evidence: 0x01010cf4 - 0x01010d3c (`ldr r2, [r2,
+   #0x14]` / `cmp r2, #0` / `ldrne r3, [r2, #8]` / `cmpne r3, r1` / `mvnle r0, #0`, `add r1, r1, r1, lsl
+   #1`, `cmp r0, #0` / `ldrne r2, [r4, #8]` / `cmpne r2, #0` / `blgt 0x01039dec`, `ldr r0, [r4, #8]`). */
+int32 swvObject3D_GetUserParameterAtValue(const uint8 *object,int32 index,int32 size,uint8 *buffer)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  bool bVar5;
-  bool bVar6;
-  
-  iVar1 = *(int *)(param_1 + 0x14);
-  bVar6 = iVar1 != 0;
-  iVar2 = 0;
-  iVar3 = param_4;
-  if (bVar6) {
-    iVar3 = *(int *)(iVar1 + 8);
-    iVar2 = iVar3 - param_2;
-  }
-  bVar5 = bVar6 && SBORROW4(iVar3,param_2);
-  if ((!bVar6 || iVar3 == param_2) || iVar2 < 0 != bVar5) {
-    param_4 = -1;
-  }
-  if ((bVar6 && iVar3 != param_2) && iVar2 < 0 == bVar5) {
-    iVar4 = *(int *)(iVar1 + 4) + param_2 * 0xc;
-    iVar2 = 0;
-    iVar3 = *(int *)(iVar1 + 4);
-    if (param_4 != 0) {
-      iVar2 = *(int *)(iVar4 + 8);
-      iVar3 = iVar2;
-    }
-    if ((param_4 != 0 && iVar3 != 0) && -1 < iVar2) {
-      /* the count restored from r2: Ghidra had dropped it */
-      thunk_swv_memcpy(param_4,*(undefined4 *)(iVar4 + 4),iVar2);
-    }
-    return *(int *)(iVar4 + 8);
-  }
-  return param_4;
+  const uint8 *list = *(uint8 *const *)(object + 0x14);
+  const uint8 *entry;
+
+  if (list == NULL || *(const int32 *)(list + 8) <= index)
+    return -1;
+  entry = *(uint8 *const *)(list + 4) + index * 12;
+  if (buffer != NULL && *(const int32 *)(entry + 8) > 0)
+    thunk_swv_memcpy(buffer,*(void *const *)(entry + 4),*(const uint32 *)(entry + 8));
+  return *(const int32 *)(entry + 8);
 }
 
-/* ==== 0x01010D40  (file offset 0x10D40)  FUN_01010d40 ================================================ */
-int FUN_01010d40(int param_1,int param_2,undefined4 param_3,int param_4)
+/* ==== 0x01010D40  (file offset 0x10D40)  swvObject3D_GetUserParameterValue =========================== */
+/* GUESS: name. Of an object's the user parameters (+0x14: NULL, or an engine array of 12-byte entries,
+   +4 the items, +8 the count; an entry is parameterID +0, the bytes +4, their length +8; M3G file
+   format section 11.19, filled by swvM3G_ReadObject3D), the entry whose parameterID is id: its bytes
+   copied to buffer when buffer is not NULL and the length is above 0 (thunk_swv_memcpy, the whole
+   length: size is not read) and its length returned; -1 when there is none. Called by
+   swvObject3D_GetUserParameter (slot 12). Evidence: 0x01010d40 - 0x01010da8 (`ldr r3, [r2, #0x14]` /
+   `beq`, the loop `ldr ip, [r4]` / `cmp ip, r1`, `cmp r0, #0` / `ldrne r2, [r4, #8]` / `cmpne r2, #0` /
+   `blgt 0x01039dec`, `mvn r0, #0`). */
+int32 swvObject3D_GetUserParameterValue(const uint8 *object,int32 id,int32 size,uint8 *buffer)
 
 {
-  int iVar1;
-  int iVar2;
-  int *piVar3;
-  
-  iVar2 = *(int *)(param_1 + 0x14);
-  if (iVar2 != 0) {
-    for (iVar1 = 0; iVar1 < *(int *)(iVar2 + 8); iVar1 = iVar1 + 1) {
-      piVar3 = (int *)(*(int *)(iVar2 + 4) + iVar1 * 0xc);
-      if (*piVar3 == param_2) {
-        iVar2 = 0;
-        if (param_4 != 0) {
-          iVar2 = piVar3[2];
-          iVar1 = iVar2;
-        }
-        if ((param_4 != 0 && iVar1 != 0) && -1 < iVar2) {
-          /* the count restored from r2: Ghidra had dropped it */
-          thunk_swv_memcpy(param_4,piVar3[1],iVar2);
-        }
-        return piVar3[2];
+  const uint8 *list = *(uint8 *const *)(object + 0x14);
+  const uint8 *entry;
+  int32 i;
+
+  if (list != NULL) {
+    for (i = 0; i < *(const int32 *)(list + 8); i++) {
+      entry = *(uint8 *const *)(list + 4) + i * 12;
+      if (*(const int32 *)entry == id) {
+        if (buffer != NULL && *(const int32 *)(entry + 8) > 0)
+          thunk_swv_memcpy(buffer,*(void *const *)(entry + 4),*(const uint32 *)(entry + 8));
+        return *(const int32 *)(entry + 8);
       }
     }
   }
@@ -22938,32 +22921,38 @@ void swvAlignment_ReferenceDestroyed(uint8 *node)
   }
 }
 
-/* ==== 0x0101A230  (file offset 0x1A230)  FUN_0101a230 ================================================ */
-void FUN_0101a230(int param_1)
+/* ==== 0x0101A230  (file offset 0x1A230)  swvObject3D_ClearUserParametersValue ======================== */
+/* GUESS: name. Frees an object's the user parameters (+0x14: NULL, or an engine array of 12-byte
+   entries, +4 the items, +8 the count; an entry is parameterID +0, the bytes +4, their length +8; M3G
+   file format section 11.19, filled by swvM3G_ReadObject3D): each entry's bytes (helper_free's third
+   entry, 0x01029910, when not NULL), then the list itself (its engine vtable +0, deleting), and +0x14
+   cleared. Reached by a tail jump from swvObject3D_ClearUserParameters (slot 14); called by
+   swvObject3D_Destroy and the duplicate's Object3D part FUN_01006518. Evidence: 0x0101a230 - 0x0101a2a0
+   (`ldr r0, [r0, #0x14]` / `beq`, the loop `ldr r0, [r0, #4]` / `ldr r0, [r0, #4]` / `blne 0x01029910`,
+   `ldr r0, [r5, #0x14]` / `ldr r1, [r0, #8]` reloaded, `cmp r0, #0` / `blxne r2` with r1 1, `str r0,
+   [r5, #0x14]` with 0). */
+void swvObject3D_ClearUserParametersValue(uint8 *object)
 
 {
-  void *p;
-  int iVar1;
-  int *piVar2;
-  int iVar3;
-  
-  if (*(int *)(param_1 + 0x14) != 0) {
-    for (iVar3 = 0; iVar1 = *(int *)(param_1 + 0x14), iVar3 < *(int *)(iVar1 + 8); iVar3 = iVar3 + 1
-        ) {
-      p = *(void **)(*(int *)(iVar1 + 4) + iVar3 * 0xc + 4);
-      if (p != (void *)0x0) {
-        helper_free(p);
-      }
+  uint8 *list;
+  void *bytes;
+  int32 vtable;
+  int32 i;
+
+  if (*(uint8 **)(object + 0x14) != NULL) {
+    for (i = 0; list = *(uint8 **)(object + 0x14), i < *(int32 *)(list + 8); i++) {
+      bytes = *(void **)(*(uint8 **)(list + 4) + i * 12 + 4);
+      if (bytes != NULL)
+        helper_free(bytes);
     }
-    if (iVar1 != 0) {
-      piVar2 = (int *)**(int **)(param_1 + 0x14);
-      /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by
-         the object's class); slot 0 is the destructor */
-      (*(code *)(*piVar2 + (int)piVar2))(*(int **)(param_1 + 0x14),1);
+    if (list != NULL) {
+      list = *(uint8 **)(object + 0x14);
+      vtable = *(int32 *)list;
+      /* engine virtual call, slot +0x0: the list's destructor, deleting (1) */
+      (*(code *)(*(int32 *)vtable + vtable))(list,1);
     }
-    *(undefined4 *)(param_1 + 0x14) = 0;
+    *(uint8 **)(object + 0x14) = NULL;
   }
-  return;
 }
 
 /* ==== 0x0101A2A4  (file offset 0x1A2A4)  swvAlignment_RemoveTracker ================================== */
@@ -31790,56 +31779,56 @@ void FUN_010239a4(int *param_1,undefined4 param_2)
   return;
 }
 
-/* ==== 0x010239FC  (file offset 0x239FC)  FUN_010239fc ================================================ */
-void FUN_010239fc(int param_1,int param_2,int param_3,int param_4)
+/* ==== 0x010239FC  (file offset 0x239FC)  swvObject3D_SetUserParameterValue =========================== */
+/* GUESS: name. Sets, in an object's the user parameters (+0x14: NULL, or an engine array of 12-byte
+   entries, +4 the items, +8 the count; an entry is parameterID +0, the bytes +4, their length +8; M3G
+   file format section 11.19, filled by swvM3G_ReadObject3D), the parameter id: with no list yet a new
+   one (swv_New_2(0x10) / swvArray_Construct, vtable 0x01002628, stored at +0x14) of one entry
+   (FUN_01023184), the entry 0; otherwise the entry with that id, or a new last one (FUN_01023184 to
+   count + 1). The entry's bytes pointer is cleared (the old bytes are not freed), its id stored; then
+   for a NULL data or a length not above 0 the length is 0, otherwise a copy of the bytes (swv_NewArray,
+   thunk_swv_memcpy) and the length. Called by swvObject3D_SetUserParameter (slot 13). Evidence:
+   0x010239fc - 0x01023ae8 (`ldr r0, [r0, #0x14]` / `bne`, `mov r0, #0x10` / `bl swv_New_2` / `bl
+   swvArray_Construct` / `str r0, [r5]`, `str r5, [r7, #0x14]` / `mov r1, #1`, the loop `cmp r2, r8` /
+   `beq`, `add r1, r1, #1` / `bl 0x01023184`, `str r0, [r4, #4]` with 0 / `str r8, [r4]`, `cmp sb, #0` /
+   `cmpne r6, #0` / `strle r0, [r4, #8]`, `bl 0x0102cb54` / `bl 0x01039dec` / `str r6, [r4, #8]`;
+   Ghidra's goto removed). */
+void swvObject3D_SetUserParameterValue(uint8 *object,int32 id,int32 length,const uint8 *data)
 
 {
-  int *piVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  bool bVar5;
-  
-  iVar4 = 0;
-  piVar1 = *(int **)(param_1 + 0x14);
-  if (piVar1 == (int *)0x0) {
-    piVar1 = (int *)swv_New_2(0x10);
-    if (piVar1 != (int *)0x0) {
-      swvArray_Construct((uint8 *)piVar1);
-      *piVar1 = DATA_AT_01002628_OFFSET_3 + 0x1023a48;
+  uint8 *list = *(uint8 **)(object + 0x14);
+  uint8 *entry;
+  int32 count;
+  int32 i = 0;
+
+  if (list == NULL) {
+    list = (uint8 *)swv_New_2(0x10);
+    if (list != NULL) {
+      swvArray_Construct(list);
+      *(uint32 *)list = DATA_AT_01002628_OFFSET_3 + 0x1023a48;
     }
-    iVar2 = 1;
-    *(int **)(param_1 + 0x14) = piVar1;
-    iVar3 = iVar4;
+    *(uint8 **)(object + 0x14) = list;
+    FUN_01023184((int *)list,1);
   }
   else {
-    iVar3 = piVar1[2];
-    for (; iVar4 < iVar3; iVar4 = iVar4 + 1) {
-      if (*(int *)(piVar1[1] + iVar4 * 0xc) == param_2) goto LAB_01023a9c;
+    count = *(int32 *)(list + 8);
+    while (i < count && *(int32 *)(*(uint8 **)(list + 4) + i * 12) != id)
+      i++;
+    if (i >= count) {
+      i = count;
+      FUN_01023184((int *)list,count + 1);
     }
-    iVar2 = iVar3 + 1;
   }
-  FUN_01023184(piVar1,iVar2);
-  iVar4 = iVar3;
-LAB_01023a9c:
-  bVar5 = param_4 == 0;
-  piVar1 = (int *)(*(int *)(*(int *)(param_1 + 0x14) + 4) + iVar4 * 0xc);
-  piVar1[1] = 0;
-  *piVar1 = param_2;
-  iVar4 = 0;
-  if (!bVar5) {
-    iVar4 = param_3;
+  entry = *(uint8 **)(*(uint8 **)(object + 0x14) + 4) + i * 12;
+  *(uint8 **)(entry + 4) = NULL;
+  *(int32 *)entry = id;
+  if (data == NULL || length <= 0)
+    *(int32 *)(entry + 8) = 0;
+  else {
+    *(uint8 **)(entry + 4) = (uint8 *)swv_NewArray((uint32)length);
+    thunk_swv_memcpy(*(uint8 **)(entry + 4),data,(uint32)length);
+    *(int32 *)(entry + 8) = length;
   }
-  if ((bVar5 || param_3 == 0) || iVar4 < 0) {
-    piVar1[2] = 0;
-  }
-  if ((!bVar5 && param_3 != 0) && iVar4 >= 0) {
-    iVar4 = swv_NewArray(param_3);
-    piVar1[1] = iVar4;
-    thunk_swv_memcpy(iVar4,param_4,param_3);
-    piVar1[2] = param_3;
-  }
-  return;
 }
 
 /* ==== 0x01023AF0  (file offset 0x23AF0)  FUN_01023af0 ================================================ */
@@ -37613,16 +37602,16 @@ void FUN_01029a10(int *param_1,int param_2,undefined4 param_3,undefined4 param_4
 }
 
 /* ==== 0x01029A54  (file offset 0x29A54)  swvObject3D_Destroy ========================================= */
-/* GUESS: name. The Object3D destructor (slot +0 of its table 0x01001E2C; every class's destructor calls
-   it last, with deleting 0): its two tables stored again, the user parameters (+0x14) freed
-   (FUN_0101a230: each entry's buffer, then the list's own destructor), the animation track list (+0x10)
-   destroyed when set (FUN_0102c4d0 with 1: each track released, swv_NativeRelease, and the list freed),
-   the root base tables 0x0100203C / 0x01001E5C stored back; when deleting is set the object is freed
-   (helper_free's second entry, 0x0102990c; a tail jump). Two callers had phantom arguments in Ghidra's
-   listing (FUN_01029a10 and FUN_0102b38c: `mov r1, #0` / `mov r0, r4` only). Evidence: 0x01029a54 -
-   0x01029aac (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `mov r0, r4` / `bl 0x0101a230`,
-   `ldr r0, [r4, #0x10]` / `cmp r0, #0` / `movne r1, #1` / `blne 0x0102c4d0`, `stm r4, {r0, r1}`, `cmp
-   r5, #0` / `movne r0, r4` / `bne 0x0102990c`). */
+/* GUESS: name. The Object3D destructor (slot +0 of its table 0x01001E2C; every class's destructor calls it
+   last, with deleting 0): its two tables stored again, the user parameters (+0x14) freed
+   (swvObject3D_ClearUserParametersValue: each entry's buffer, then the list's own destructor), the
+   animation track list (+0x10) destroyed when set (FUN_0102c4d0 with 1: each track released,
+   swv_NativeRelease, and the list freed), the root base tables 0x0100203C / 0x01001E5C stored back; when
+   deleting is set the object is freed (helper_free's second entry, 0x0102990c; a tail jump). Two callers
+   had phantom arguments in Ghidra's listing (FUN_01029a10 and FUN_0102b38c: `mov r1, #0` / `mov r0, r4`
+   only). Evidence: 0x01029a54 - 0x01029aac (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `mov
+   r0, r4` / `bl 0x0101a230`, `ldr r0, [r4, #0x10]` / `cmp r0, #0` / `movne r1, #1` / `blne 0x0102c4d0`,
+   `stm r4, {r0, r1}`, `cmp r5, #0` / `movne r0, r4` / `bne 0x0102990c`). */
 void swvObject3D_Destroy(uint8 *object,int32 deleting)
 
 {
@@ -37631,7 +37620,7 @@ void swvObject3D_Destroy(uint8 *object,int32 deleting)
 
   *(uint32 *)object = vtable;
   *(uint32 *)(object + 4) = vtable + 8;
-  FUN_0101a230((int)object);
+  swvObject3D_ClearUserParametersValue(object);
   if (*(int **)(object + 0x10) != NULL)
     FUN_0102c4d0(*(int **)(object + 0x10),1);
   baseVtable = DATA_AT_01001E5C_OFFSET_9 + 0x1029a98;
@@ -48719,52 +48708,60 @@ void swvObject3D_GetUserId(ISwerveObject *po,int32 *pUserId)
   *pUserId = *(const int32 *)(object + 0xc);
 }
 
-/* ==== 0x01035114  (file offset 0x35114)  FUN_01035114 ================================================ */
-void FUN_01035114(int param_1)
+/* ==== 0x01035114  (file offset 0x35114)  swvObject3D_GetUserParameter ================================ */
+/* GUESS: name. ISwerveObject slot 12 (+0x30) of every class (kh_types.h
+   SwerveObject3DVtbl.GetUserParameter; the M3G file's user parameters, section 11.19, which JSR-184 1.1
+   hands over as the user object): *pLength = swvObject3D_GetUserParameterValue(the native object
+   (po->pNative, less 4 when not NULL), id, size, buffer), the parameter's length, -1 when there is
+   none; that length is also left in r0, and the game uses it (kh_mod.c FUN_0011448c). pLength is the
+   fifth argument, on the stack (Ghidra had read it as in_stack and dropped r1 - r3). Evidence:
+   0x01035114 - 0x01035130 (`ldr r4, [sp, #8]`, `subne r0, r0, #4`, `bl 0x01010d40` with r1 - r3 passed
+   through, `str r0, [r4]`). */
+int32 swvObject3D_GetUserParameter(ISwerveObject *po,int32 id,int32 size,uint8 *buffer,int32 *pLength)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 *in_stack_00000000;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  uVar2 = FUN_01010d40(iVar1);
-  *in_stack_00000000 = uVar2;
-  return;
+  const uint8 *object = (const uint8 *)po->pNative;
+
+  if (object != NULL)
+    object -= 4;
+  *pLength = swvObject3D_GetUserParameterValue(object,id,size,buffer);
+  return *pLength;
 }
 
-/* ==== 0x01035134  (file offset 0x35134)  FUN_01035134 ================================================ */
-void FUN_01035134(int param_1,int param_2,undefined4 *param_3)
+/* ==== 0x01035134  (file offset 0x35134)  swvObject3D_GetUserParameterId ============================== */
+/* GUESS: name. ISwerveObject slot 15 (+0x3c) of every class (kh_types.h
+   SwerveObject3DVtbl.GetUserParameterId): *pId = the parameterID of the index-th of the native object's
+   (po->pNative, less 4 when not NULL) user parameters (+0x14, 12-byte entries). Neither the list (NULL
+   for an object without parameters) nor the index is checked. Evidence: 0x01035134 - 0x01035158 (`ldr
+   r0, [r0, #0x14]` / `ldr r0, [r0, #4]`, `add r1, r1, r1, lsl #1` / `add r0, r0, r1, lsl #2` / `ldr r0,
+   [r0]`, `str r0, [r2]`). */
+void swvObject3D_GetUserParameterId(ISwerveObject *po,int32 index,int32 *pId)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_3 = *(undefined4 *)(*(int *)(*(int *)(iVar1 + 0x14) + 4) + param_2 * 0xc);
-  return;
+  const uint8 *object = (const uint8 *)po->pNative;
+
+  if (object != NULL)
+    object -= 4;
+  *pId = *(const int32 *)(*(uint8 *const *)(*(uint8 *const *)(object + 0x14) + 4) + index * 12);
 }
 
-/* ==== 0x0103515C  (file offset 0x3515C)  FUN_0103515c ================================================ */
-void FUN_0103515c(int param_1)
+/* ==== 0x0103515C  (file offset 0x3515C)  swvObject3D_GetUserParameterAt ============================== */
+/* GUESS: name. ISwerveObject slot 16 (+0x40) of every class (kh_types.h
+   SwerveObject3DVtbl.GetUserParameterAt): swvObject3D_GetUserParameter by position: *pLength =
+   swvObject3D_GetUserParameterAtValue(the native object (po->pNative, less 4 when not NULL), index,
+   size, buffer), -1 past the last parameter (with swvObject3D_GetUserParameterId the way to list them);
+   the length is also left in r0. pLength is the fifth argument, on the stack (Ghidra had read it as
+   in_stack and dropped r1 - r3). Evidence: 0x0103515c - 0x01035178 (`ldr r4, [sp, #8]`, `subne r0, r0,
+   #4`, `bl 0x01010cf4` with r1 - r3 passed through, `str r0, [r4]`). */
+int32 swvObject3D_GetUserParameterAt(ISwerveObject *po,int32 index,int32 size,uint8 *buffer,int32 *pLength)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 *in_stack_00000000;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  uVar2 = FUN_01010cf4(iVar1);
-  *in_stack_00000000 = uVar2;
-  return;
+  const uint8 *object = (const uint8 *)po->pNative;
+
+  if (object != NULL)
+    object -= 4;
+  *pLength = swvObject3D_GetUserParameterAtValue(object,index,size,buffer);
+  return *pLength;
 }
 
 /* ==== 0x0103517C  (file offset 0x3517C)  swv_InitVtbl_Object3D ======================================= */
@@ -48784,11 +48781,11 @@ void swv_InitVtbl_Object3D(void **pVtbl)
   pVtbl[9] = (void *)(ADDRESS_OF_swvObject3D_Animate_OFFSET + 0x10351d0);
   pVtbl[10] = (void *)(ADDRESS_OF_swvObject3D_Find_OFFSET + 0x10351dc);
   pVtbl[11] = (void *)(ADDRESS_OF_swvObject3D_GetReferences_OFFSET + 0x10351e8);
-  pVtbl[12] = (void *)(ADDRESS_OF_FUNCTION_01035114_OFFSET + 0x10351f4);
-  pVtbl[13] = (void *)(ADDRESS_OF_FUNCTION_01035318_OFFSET + 0x1035200);
-  pVtbl[14] = (void *)(ADDRESS_OF_FUNCTION_010352f4_OFFSET + 0x103520c);
-  pVtbl[15] = (void *)(ADDRESS_OF_FUNCTION_01035134_OFFSET + 0x1035218);
-  pVtbl[16] = (void *)(ADDRESS_OF_FUNCTION_0103515c_OFFSET + 0x1035224);
+  pVtbl[12] = (void *)(ADDRESS_OF_swvObject3D_GetUserParameter_OFFSET + 0x10351f4);
+  pVtbl[13] = (void *)(ADDRESS_OF_swvObject3D_SetUserParameter_OFFSET + 0x1035200);
+  pVtbl[14] = (void *)(ADDRESS_OF_swvObject3D_ClearUserParameters_OFFSET + 0x103520c);
+  pVtbl[15] = (void *)(ADDRESS_OF_swvObject3D_GetUserParameterId_OFFSET + 0x1035218);
+  pVtbl[16] = (void *)(ADDRESS_OF_swvObject3D_GetUserParameterAt_OFFSET + 0x1035224);
   pVtbl[17] = (void *)(ADDRESS_OF_swvObject3D_Duplicate_OFFSET + 0x1035230);
 }
 
@@ -48830,37 +48827,19 @@ int32 swvObject3D_RemoveAnimationTrack(ISwerveObject *po,ISwerveObject *track)
   return result;
 }
 
-/* ==== 0x010352F4  (file offset 0x352F4)  FUN_010352f4 ================================================ */
-void FUN_010352f4(int param_1)
+/* ==== 0x010352F4  (file offset 0x352F4)  swvObject3D_ClearUserParameters ============================= */
+/* GUESS: name. ISwerveObject slot 14 (+0x38) of every class (kh_types.h
+   SwerveObject3DVtbl.ClearUserParameters): swvObject3D_ClearUserParametersValue on the native object
+   (po->pNative, less 4 when not NULL; a tail jump: Ghidra had pasted its code here). Evidence:
+   0x010352f4 - 0x01035300 (`subne r0, r0, #4`, `b 0x0101a230`). */
+void swvObject3D_ClearUserParameters(ISwerveObject *po)
 
 {
-  void *p;
-  int iVar1;
-  int iVar2;
-  int *piVar3;
-  int iVar4;
-  
-  iVar2 = *(int *)(param_1 + 4);
-  if (iVar2 != 0) {
-    iVar2 = iVar2 + -4;
-  }
-  if (*(int *)(iVar2 + 0x14) != 0) {
-    for (iVar4 = 0; iVar1 = *(int *)(iVar2 + 0x14), iVar4 < *(int *)(iVar1 + 8); iVar4 = iVar4 + 1)
-    {
-      p = *(void **)(*(int *)(iVar1 + 4) + iVar4 * 0xc + 4);
-      if (p != (void *)0x0) {
-        helper_free(p);
-      }
-    }
-    if (iVar1 != 0) {
-      piVar3 = (int *)**(int **)(iVar2 + 0x14);
-      /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by
-         the object's class); slot 0 is the destructor */
-      (*(code *)(*piVar3 + (int)piVar3))(*(int **)(iVar2 + 0x14),1);
-    }
-    *(undefined4 *)(iVar2 + 0x14) = 0;
-  }
-  return;
+  uint8 *object = (uint8 *)po->pNative;
+
+  if (object != NULL)
+    object -= 4;
+  swvObject3D_ClearUserParametersValue(object);
 }
 
 /* ==== 0x01035304  (file offset 0x35304)  swvObject3D_SetUserId ======================================= */
@@ -48879,29 +48858,32 @@ void swvObject3D_SetUserId(ISwerveObject *po,int32 userId)
   *(int32 *)(object + 0xc) = userId;
 }
 
-/* ==== 0x01035318  (file offset 0x35318)  FUN_01035318 ================================================ */
-undefined4 FUN_01035318(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01035318  (file offset 0x35318)  swvObject3D_SetUserParameter ================================ */
+/* GUESS: name. ISwerveObject slot 13 (+0x34) of every class (kh_types.h
+   SwerveObject3DVtbl.SetUserParameter): in an error frame, swvObject3D_SetUserParameterValue(the native
+   object (po->pNative, less 4 when not NULL), id, length, data). Returns 0, or on an error its result
+   code (swv_ErrorToResult). Evidence: 0x01035318 - 0x01035384 (`subne r0, r0, #4`, `bl 0x010239fc` with
+   r1 - r3 kept). */
+int32 swvObject3D_SetUserParameter(ISwerveObject *po,int32 id,int32 length,const uint8 *data)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_a0 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a0));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a0);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    FUN_010239fc(iVar1,param_2,param_3,param_4);
+  int32 result = 0;
+  int32 error;
+  uint8 *object;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    object = (uint8 *)po->pNative;
+    if (object != NULL)
+      object -= 4;
+    swvObject3D_SetUserParameterValue(object,id,length,data);
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x01035388  (file offset 0x35388)  swvRenderer_DepthBuffer ===================================== */

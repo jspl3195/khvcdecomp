@@ -818,10 +818,13 @@ typedef struct SwerveObject3DVtbl {
                                                                          /* +0x2c slot 11, 0x01034f94 */
     int32 (*GetUserParameter)(ISwerveObject *po,int32 id,int32 size,void *buffer,int32 *pLength);
                                                                          /* +0x30 slot 12, 0x01035114 */
-    int32 (*slot13)();                                                   /* +0x34 slot 13, 0x01035318 */
-    int32 (*slot14)();                                                   /* +0x38 slot 14, 0x010352f4 */
-    int32 (*slot15)();                                                   /* +0x3c slot 15, 0x01035134 */
-    int32 (*slot16)();                                                   /* +0x40 slot 16, 0x0103515c */
+    int32 (*SetUserParameter)(ISwerveObject *po,int32 id,int32 length,const void *data);
+                                                                         /* +0x34 slot 13, 0x01035318 */
+    void (*ClearUserParameters)(ISwerveObject *po);                      /* +0x38 slot 14, 0x010352f4 */
+    void (*GetUserParameterId)(ISwerveObject *po,int32 index,int32 *pId);
+                                                                         /* +0x3c slot 15, 0x01035134 */
+    int32 (*GetUserParameterAt)(ISwerveObject *po,int32 index,int32 size,void *buffer,int32 *pLength);
+                                                                         /* +0x40 slot 16, 0x0103515c */
     int32 (*Duplicate)(ISwerveObject *po,void *ppo);                     /* +0x44 slot 17, 0x01034e14 */
 } SwerveObject3DVtbl;
 

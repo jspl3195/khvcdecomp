@@ -442,7 +442,9 @@ typedef struct SwvKeyframeSequence {
  *                     swvObject3D_SetUserId, the slots 3 and 4; kept by a duplicate, FUN_01006518)
  *   +0x10             the animation track list, or NULL: a growable array, +4 the items (a word each),
  *                     +8 the count
- *   +0x14             a list of its own, copied when not empty (GUESS: the user parameters)
+ *   +0x14             the user parameters (M3G file format section 11.19), or NULL: an engine array,
+ *                     +4 the items, +8 the count, of 12-byte entries (parameterID +0, the bytes +4,
+ *                     their length +8); slots 12 - 16, swvObject3D_GetUserParameter and the others
  *   +0x18             -1 from the constructor (GUESS: unknown)
  * A bare Object3D is 0x1c bytes. The constructor's defaults are JSR-184 1.1, Object3D's ("user ID : 0,
  * user object : null, animation tracks : none").

@@ -605,8 +605,8 @@ int32 swvNode_GetTransformToValue(uint8 *node,uint8 *target,uint8 *transform);  
 int FUN_01010924(int param_1,int param_2);
 undefined4 swvSkinnedMesh_SkinnedBuffer(int param_1);   /* 0x01010938 GUESS: name, see swv21brew.c */
 int32 swvNode_Depth(const uint8 *node);   /* 0x01010CC8 GUESS: name, see swv21brew.c */
-int FUN_01010cf4(int param_1,int param_2,undefined4 param_3,int param_4);
-int FUN_01010d40(int param_1,int param_2,undefined4 param_3,int param_4);
+int32 swvObject3D_GetUserParameterAtValue(const uint8 *object,int32 index,int32 size,uint8 *buffer);   /* 0x01010CF4 GUESS: name, see swv21brew.c */
+int32 swvObject3D_GetUserParameterValue(const uint8 *object,int32 id,int32 size,uint8 *buffer);   /* 0x01010D40 GUESS: name, see swv21brew.c */
 undefined4 FUN_01010dac(undefined4 param_1,int param_2);
 undefined4 FUN_01010de0(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5 );
 void FUN_01010e84(int param_1,int param_2,int *param_3,undefined4 *param_4);
@@ -762,7 +762,7 @@ void swvObject3D_RemoveAnimationTrackValue(uint8 *object,const uint8 *track);   
 void FUN_0101a104(int param_1,int param_2);
 void swvAlignmentTracker_RemoveNode(uint8 *tracker,uint8 *node);   /* 0x0101A154 GUESS: name, see swv21brew.c */
 void swvAlignment_ReferenceDestroyed(uint8 *node);   /* 0x0101A1B0 GUESS: name, see swv21brew.c */
-void FUN_0101a230(int param_1);
+void swvObject3D_ClearUserParametersValue(uint8 *object);   /* 0x0101A230 GUESS: name, see swv21brew.c */
 void swvAlignment_RemoveTracker(uint8 *list,int32 index);   /* 0x0101A2A4 GUESS: name, see swv21brew.c */
 void FUN_0101a2c0(int param_1,int param_2,undefined4 param_3);
 void FUN_0101a380(int param_1,int param_2,int param_3);
@@ -901,7 +901,7 @@ void swvAppearance_SetTextureValue(uint8 *appearance,uint32 index,uint8 *texture
 void FUN_010236c4(int param_1,int param_2,int param_3,int param_4);
 void FUN_01023944(int *param_1,int param_2);
 void FUN_010239a4(int *param_1,undefined4 param_2);
-void FUN_010239fc(int param_1,int param_2,int param_3,int param_4);
+void swvObject3D_SetUserParameterValue(uint8 *object,int32 id,int32 length,const uint8 *data);   /* 0x010239FC GUESS: name, see swv21brew.c */
 void FUN_01023af0(int param_1,int param_2,int param_3);
 void FUN_01023b3c(int param_1,int *param_2,int param_3);
 void swvGraphics3D_SetViewportValue(uint8 *graphics,int32 x,int32 y,int32 width,int32 height);   /* 0x01023BC8 GUESS: name, see swv21brew.c */
@@ -1333,14 +1333,14 @@ int32 swvObject3D_GetAnimationTrack(ISwerveObject *po,int32 index,ISwerveObject 
 void swvObject3D_GetAnimationTrackCount(ISwerveObject *po,int32 *pCount);   /* 0x01034F74 GUESS: name, see swv21brew.c */
 int32 swvObject3D_GetReferences(ISwerveObject *po,uint32 max,ISwerveObject **refs,uint32 *pCount);   /* 0x01034F94 GUESS: name, see swv21brew.c */
 void swvObject3D_GetUserId(ISwerveObject *po,int32 *pUserId);   /* 0x010350FC JSR-184 1.1, see swv21brew.c */
-void FUN_01035114(int param_1);
-void FUN_01035134(int param_1,int param_2,undefined4 *param_3);
-void FUN_0103515c(int param_1);
+int32 swvObject3D_GetUserParameter(ISwerveObject *po,int32 id,int32 size,uint8 *buffer,int32 *pLength);   /* 0x01035114 GUESS: name, see swv21brew.c */
+void swvObject3D_GetUserParameterId(ISwerveObject *po,int32 index,int32 *pId);   /* 0x01035134 GUESS: name, see swv21brew.c */
+int32 swvObject3D_GetUserParameterAt(ISwerveObject *po,int32 index,int32 size,uint8 *buffer,int32 *pLength);   /* 0x0103515C GUESS: name, see swv21brew.c */
 void swv_InitVtbl_Object3D(void **pVtbl);   /* 0x0103517C GUESS: name, see swv21brew.c */
 int32 swvObject3D_RemoveAnimationTrack(ISwerveObject *po,ISwerveObject *track);   /* 0x01035270 GUESS: name, see swv21brew.c */
-void FUN_010352f4(int param_1);
+void swvObject3D_ClearUserParameters(ISwerveObject *po);   /* 0x010352F4 GUESS: name, see swv21brew.c */
 void swvObject3D_SetUserId(ISwerveObject *po,int32 userId);   /* 0x01035304 JSR-184 1.1, see swv21brew.c */
-undefined4 FUN_01035318(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+int32 swvObject3D_SetUserParameter(ISwerveObject *po,int32 id,int32 length,const uint8 *data);   /* 0x01035318 GUESS: name, see swv21brew.c */
 int swvRenderer_DepthBuffer(int param_1);   /* 0x01035388 GUESS: name, see swv21brew.c */
 void png_check_chunk_name(uint8 *png_ptr,const uint8 *chunk_name);   /* 0x01035404 libpng 1.2.0, see swv21brew.c */
 void png_chunk_error(uint8 *png_ptr,const char *message);   /* 0x01035488 libpng 1.2.0, see swv21brew.c */
@@ -2193,11 +2193,11 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_swvObject3D_Animate_OFFSET 0xFFFFFBD8   /* was DAT_0103524c (word at 0x0103524C); PC-relative offset: + 0x10351d0 (the pc) = 0x01034DA8 */
 #define ADDRESS_OF_swvObject3D_Find_OFFSET 0xFFFFFCB0   /* was DAT_01035250 (word at 0x01035250); PC-relative offset: + 0x10351dc (the pc) = 0x01034E8C */
 #define ADDRESS_OF_swvObject3D_GetReferences_OFFSET 0xFFFFFDAC   /* was DAT_01035254 (word at 0x01035254); PC-relative offset: + 0x10351e8 (the pc) = 0x01034F94 */
-#define ADDRESS_OF_FUNCTION_01035114_OFFSET 0xFFFFFF20   /* was DAT_01035258 (word at 0x01035258); PC-relative offset: + 0x10351f4 (the pc) = 0x01035114 */
-#define ADDRESS_OF_FUNCTION_01035318_OFFSET 0x00000118   /* was DAT_0103525c (word at 0x0103525C); PC-relative offset: + 0x1035200 (the pc) = 0x01035318 */
-#define ADDRESS_OF_FUNCTION_010352f4_OFFSET 0x000000E8   /* was DAT_01035260 (word at 0x01035260); PC-relative offset: + 0x103520c (the pc) = 0x010352F4 */
-#define ADDRESS_OF_FUNCTION_01035134_OFFSET 0xFFFFFF1C   /* was DAT_01035264 (word at 0x01035264); PC-relative offset: + 0x1035218 (the pc) = 0x01035134 */
-#define ADDRESS_OF_FUNCTION_0103515c_OFFSET 0xFFFFFF38   /* was DAT_01035268 (word at 0x01035268); PC-relative offset: + 0x1035224 (the pc) = 0x0103515C */
+#define ADDRESS_OF_swvObject3D_GetUserParameter_OFFSET 0xFFFFFF20   /* was DAT_01035258 (word at 0x01035258); PC-relative offset: + 0x10351f4 (the pc) = 0x01035114 */
+#define ADDRESS_OF_swvObject3D_SetUserParameter_OFFSET 0x00000118   /* was DAT_0103525c (word at 0x0103525C); PC-relative offset: + 0x1035200 (the pc) = 0x01035318 */
+#define ADDRESS_OF_swvObject3D_ClearUserParameters_OFFSET 0x000000E8   /* was DAT_01035260 (word at 0x01035260); PC-relative offset: + 0x103520c (the pc) = 0x010352F4 */
+#define ADDRESS_OF_swvObject3D_GetUserParameterId_OFFSET 0xFFFFFF1C   /* was DAT_01035264 (word at 0x01035264); PC-relative offset: + 0x1035218 (the pc) = 0x01035134 */
+#define ADDRESS_OF_swvObject3D_GetUserParameterAt_OFFSET 0xFFFFFF38   /* was DAT_01035268 (word at 0x01035268); PC-relative offset: + 0x1035224 (the pc) = 0x0103515C */
 #define ADDRESS_OF_swvObject3D_Duplicate_OFFSET 0xFFFFFBE4   /* was DAT_0103526c (word at 0x0103526C); PC-relative offset: + 0x1035230 (the pc) = 0x01034E14 */
 #define STRING_INVALID_CHUNK_TYPE_OFFSET 0x0000BC4C   /* was DAT_01035484 (word at 0x01035484); PC-relative offset: + 0x1035484 (the pc) = 0x010410D0 */
 #define INTEGER_3855 0x00000F0F   /* was DAT_010356fc, DAT_01035e78 (word at 0x010356FC); integer 3855 */
