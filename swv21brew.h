@@ -826,6 +826,7 @@ void FUN_01020480(int param_1,int param_2,int param_3,undefined4 param_4);
 undefined4 * FUN_010204ec(undefined4 *param_1,int param_2,int param_3);
 void FUN_0102060c(int *param_1,int *param_2,int *param_3,int param_4);
 void swvMaterial_SetColorValue(uint8 *material,uint32 targets,uint32 argb);   /* 0x01020948 GUESS: name, see swv21brew.c */
+void swvLight_SetColorValue(uint8 *light,uint32 color);   /* 0x01020998 no Ghidra function; JSR-184 1.1, see swv21brew.c */
 void swvVertexBuffer_SetColorsValue(uint8 *buffer,uint8 *colors);   /* 0x010209AC JSR-184 1.1, see swv21brew.c */
 void FUN_01020a28(int param_1,int param_2);
 void swvAnimationTrack_SetControllerValue(uint8 *track,uint8 *controller);   /* 0x01020B34 no Ghidra function; GUESS: name, see swv21brew.c */
@@ -1265,20 +1266,20 @@ undefined4 FUN_01032c10(int param_1,int param_2);
 undefined4 FUN_01032c84(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5);
 undefined4 FUN_01032d20(int param_1,int param_2);
 undefined4 FUN_01032d90(int param_1,undefined4 param_2,undefined4 param_3);
-void swvLight_GetColor(int param_1,uint *param_2);   /* 0x01032E58 JSR-184 1.1, see swv21brew.c */
+void swvLight_GetColor(ISwerveObject *po,uint32 *pColor);   /* 0x01032E58 JSR-184 1.1, see swv21brew.c */
 void swvLight_GetConstantAttenuation(ISwerveObject *po,uint32 *pConstant);   /* 0x01032E74 JSR-184 1.1, see swv21brew.c */
-void swvLight_GetIntensity(int param_1,undefined4 *param_2);   /* 0x01032E8C JSR-184 1.1, see swv21brew.c */
+void swvLight_GetIntensity(ISwerveObject *po,uint32 *pIntensity);   /* 0x01032E8C JSR-184 1.1, see swv21brew.c */
 void swvLight_GetLinearAttenuation(ISwerveObject *po,uint32 *pLinear);   /* 0x01032EA4 JSR-184 1.1, see swv21brew.c */
-void swvLight_GetMode(int param_1,undefined4 *param_2);   /* 0x01032EBC JSR-184 1.1, see swv21brew.c */
+void swvLight_GetMode(ISwerveObject *po,int32 *pMode);   /* 0x01032EBC JSR-184 1.1, see swv21brew.c */
 void swvLight_GetQuadraticAttenuation(ISwerveObject *po,uint32 *pQuadratic);   /* 0x01032ED4 JSR-184 1.1, see swv21brew.c */
-void swvLight_GetSpotAngle(int param_1,undefined4 *param_2);   /* 0x01032EEC JSR-184 1.1, see swv21brew.c */
-void swvLight_GetSpotExponent(int param_1,undefined4 *param_2);   /* 0x01032F04 JSR-184 1.1, see swv21brew.c */
+void swvLight_GetSpotAngle(ISwerveObject *po,uint32 *pAngle);   /* 0x01032EEC JSR-184 1.1, see swv21brew.c */
+void swvLight_GetSpotExponent(ISwerveObject *po,uint32 *pExponent);   /* 0x01032F04 JSR-184 1.1, see swv21brew.c */
 int32 swvLight_SetAttenuation(ISwerveObject *po,uint32 constant,uint32 linear,uint32 quadratic);   /* 0x0103300C JSR-184 1.1, see swv21brew.c */
-void swvLight_SetColor(int param_1,uint param_2);   /* 0x010330F8 JSR-184 1.1, see swv21brew.c */
-undefined4 swvLight_SetIntensity(int param_1,undefined4 param_2);   /* 0x01033108 JSR-184 1.1, see swv21brew.c */
-undefined4 swvLight_SetMode(int param_1,int param_2);   /* 0x01033174 JSR-184 1.1, see swv21brew.c */
-undefined4 swvLight_SetSpotAngle(int param_1,undefined4 param_2);   /* 0x010331EC JSR-184 1.1, see swv21brew.c */
-undefined4 swvLight_SetSpotExponent(int param_1,undefined4 param_2);   /* 0x01033294 JSR-184 1.1, see swv21brew.c */
+void swvLight_SetColor(ISwerveObject *po,uint32 color);   /* 0x010330F8 JSR-184 1.1, see swv21brew.c */
+int32 swvLight_SetIntensity(ISwerveObject *po,uint32 intensity);   /* 0x01033108 JSR-184 1.1, see swv21brew.c */
+int32 swvLight_SetMode(ISwerveObject *po,int32 mode);   /* 0x01033174 JSR-184 1.1, see swv21brew.c */
+int32 swvLight_SetSpotAngle(ISwerveObject *po,uint32 angle);   /* 0x010331EC JSR-184 1.1, see swv21brew.c */
+int32 swvLight_SetSpotExponent(ISwerveObject *po,uint32 exponent);   /* 0x01033294 JSR-184 1.1, see swv21brew.c */
 undefined8 FUN_01033338(int param_1,uint param_2,uint param_3,int param_4);
 int FUN_01033474(int param_1,undefined1 param_2,undefined4 param_3);
 int FUN_01033690(int param_1,int param_2,ISwerveObject **param_3);

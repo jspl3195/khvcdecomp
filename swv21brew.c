@@ -28579,6 +28579,19 @@ void swvMaterial_SetColorValue(uint8 *material,uint32 targets,uint32 argb)
     *(uint32 *)(material + 0x20) = argb;
 }
 
+/* ==== 0x01020998  (file offset 0x20998)  swvLight_SetColorValue ====================================== */
+/* JSR-184 1.1, Light.setColor, native: a routine Ghidra has no function for, reached only by
+   swvLight_SetColor's tail jump (0x01033104): stores the colour's low 24 bits (the spec: the high 8
+   bits are ignored) at +0x94 and sets +0xa8 (swv_types.h, Light: set by every setter). Evidence:
+   0x01020998 - 0x010209a8 (`bic r1, r1, #0xff000000`, `str r1, [r0, #0x94]`, `mov r1, #1` / `str r1,
+   [r0, #0xa8]`, `bx lr`). */
+void swvLight_SetColorValue(uint8 *light,uint32 color)
+
+{
+  *(uint32 *)(light + 0x94) = color & 0xffffff;
+  *(int32 *)(light + 0xa8) = 1;
+}
+
 /* ==== 0x010209AC  (file offset 0x209AC)  swvVertexBuffer_SetColorsValue ============================== */
 /* JSR-184 1.1, VertexBuffer.setColors(colors) on the VertexBuffer buffer (swvVertexBuffer_SetColors, slot
    21, and FUN_010104f0 call it): error -1301 (IllegalArgumentException) unless the array colors (NULL
@@ -46437,20 +46450,18 @@ int32 swv_Create_Light(void **ppObj)
 }
 
 /* ==== 0x01032E58  (file offset 0x32E58)  swvLight_GetColor =========================================== */
-/* (not yet rewritten) JSR-184 1.1, Light.getColor. ISwerveObject slot 45 (+0xb4) of Light
-   (swv_InitVtbl_Light's pVtbl[0x2d]), on the native object (po->pNative, +4, less 4): *pColor = the
-   colour (+0x94) & 0xffffff. */
-void swvLight_GetColor(int param_1,uint *param_2)
+/* JSR-184 1.1, Light.getColor: ISwerveObject slot 45 (+0xb4) of Light (swv_InitVtbl_Light's
+   pVtbl[0x2d]): *pColor = the native object (po->pNative, +4, less 4)'s the colour (0x00RRGGBB) (+0x94,
+   the low 24 bits; swv_types.h, Light). Evidence: 0x01032e58 - 0x01032e70 (`ldr r0, [r0, #4]` / `subne
+   r0, r0, #4`, `ldr r0, [r0, #0x94]` / `bic r0, r0, #0xff000000` / `str r0, [r1]`). */
+void swvLight_GetColor(ISwerveObject *po,uint32 *pColor)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(uint *)(iVar1 + 0x94) & 0xffffff;
-  return;
+  const uint8 *light = (const uint8 *)po->pNative;
+
+  if (light != NULL)
+    light -= 4;
+  *pColor = *(const uint32 *)(light + 0x94) & 0xffffff;
 }
 
 /* ==== 0x01032E74  (file offset 0x32E74)  swvLight_GetConstantAttenuation ============================= */
@@ -46469,20 +46480,18 @@ void swvLight_GetConstantAttenuation(ISwerveObject *po,uint32 *pConstant)
 }
 
 /* ==== 0x01032E8C  (file offset 0x32E8C)  swvLight_GetIntensity ======================================= */
-/* (not yet rewritten) JSR-184 1.1, Light.getIntensity. ISwerveObject slot 47 (+0xbc) of Light
-   (swv_InitVtbl_Light's pVtbl[0x2f]), on the native object (po->pNative, +4, less 4): *pIntensity = the
-   intensity (+0x98). */
-void swvLight_GetIntensity(int param_1,undefined4 *param_2)
+/* JSR-184 1.1, Light.getIntensity: ISwerveObject slot 47 (+0xbc) of Light (swv_InitVtbl_Light's
+   pVtbl[0x2f]): *pIntensity = the native object (po->pNative, +4, less 4)'s the intensity (a float, its
+   bits) (+0x98; swv_types.h, Light). Evidence: 0x01032e8c - 0x01032ea0 (`ldr r0, [r0, #4]` / `subne r0,
+   r0, #4`, `ldr r0, [r0, #0x98]` / `str r0, [r1]`). */
+void swvLight_GetIntensity(ISwerveObject *po,uint32 *pIntensity)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x98);
-  return;
+  const uint8 *light = (const uint8 *)po->pNative;
+
+  if (light != NULL)
+    light -= 4;
+  *pIntensity = *(const uint32 *)(light + 0x98);
 }
 
 /* ==== 0x01032EA4  (file offset 0x32EA4)  swvLight_GetLinearAttenuation =============================== */
@@ -46501,20 +46510,18 @@ void swvLight_GetLinearAttenuation(ISwerveObject *po,uint32 *pLinear)
 }
 
 /* ==== 0x01032EBC  (file offset 0x32EBC)  swvLight_GetMode ============================================ */
-/* (not yet rewritten) JSR-184 1.1, Light.getMode. ISwerveObject slot 43 (+0xac) of Light
-   (swv_InitVtbl_Light's pVtbl[0x2b]), on the native object (po->pNative, +4, less 4): *pMode = the mode
-   (+0xa4). */
-void swvLight_GetMode(int param_1,undefined4 *param_2)
+/* JSR-184 1.1, Light.getMode: ISwerveObject slot 43 (+0xac) of Light (swv_InitVtbl_Light's
+   pVtbl[0x2b]): *pMode = the native object (po->pNative, +4, less 4)'s the mode (AMBIENT 0x80,
+   DIRECTIONAL 0x81, OMNI 0x82, SPOT 0x83) (+0xa4; swv_types.h, Light). Evidence: 0x01032ebc -
+   0x01032ed0 (`ldr r0, [r0, #4]` / `subne r0, r0, #4`, `ldr r0, [r0, #0xa4]` / `str r0, [r1]`). */
+void swvLight_GetMode(ISwerveObject *po,int32 *pMode)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0xa4);
-  return;
+  const uint8 *light = (const uint8 *)po->pNative;
+
+  if (light != NULL)
+    light -= 4;
+  *pMode = *(const int32 *)(light + 0xa4);
 }
 
 /* ==== 0x01032ED4  (file offset 0x32ED4)  swvLight_GetQuadraticAttenuation ============================ */
@@ -46534,37 +46541,33 @@ void swvLight_GetQuadraticAttenuation(ISwerveObject *po,uint32 *pQuadratic)
 }
 
 /* ==== 0x01032EEC  (file offset 0x32EEC)  swvLight_GetSpotAngle ======================================= */
-/* (not yet rewritten) JSR-184 1.1, Light.getSpotAngle. ISwerveObject slot 49 (+0xc4) of Light
-   (swv_InitVtbl_Light's pVtbl[0x31]), on the native object (po->pNative, +4, less 4): *pAngle = the
-   spot angle (+0x9c). */
-void swvLight_GetSpotAngle(int param_1,undefined4 *param_2)
+/* JSR-184 1.1, Light.getSpotAngle: ISwerveObject slot 49 (+0xc4) of Light (swv_InitVtbl_Light's
+   pVtbl[0x31]): *pAngle = the native object (po->pNative, +4, less 4)'s the spot angle (degrees, a
+   float, its bits) (+0x9c; swv_types.h, Light). Evidence: 0x01032eec - 0x01032f00 (`ldr r0, [r0, #4]` /
+   `subne r0, r0, #4`, `ldr r0, [r0, #0x9c]` / `str r0, [r1]`). */
+void swvLight_GetSpotAngle(ISwerveObject *po,uint32 *pAngle)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x9c);
-  return;
+  const uint8 *light = (const uint8 *)po->pNative;
+
+  if (light != NULL)
+    light -= 4;
+  *pAngle = *(const uint32 *)(light + 0x9c);
 }
 
 /* ==== 0x01032F04  (file offset 0x32F04)  swvLight_GetSpotExponent ==================================== */
-/* (not yet rewritten) JSR-184 1.1, Light.getSpotExponent. ISwerveObject slot 51 (+0xcc) of Light
-   (swv_InitVtbl_Light's pVtbl[0x33]), on the native object (po->pNative, +4, less 4): *pExponent = the
-   spot exponent (+0xa0). */
-void swvLight_GetSpotExponent(int param_1,undefined4 *param_2)
+/* JSR-184 1.1, Light.getSpotExponent: ISwerveObject slot 51 (+0xcc) of Light (swv_InitVtbl_Light's
+   pVtbl[0x33]): *pExponent = the native object (po->pNative, +4, less 4)'s the spot exponent (a float,
+   its bits) (+0xa0; swv_types.h, Light). Evidence: 0x01032f04 - 0x01032f18 (`ldr r0, [r0, #4]` / `subne
+   r0, r0, #4`, `ldr r0, [r0, #0xa0]` / `str r0, [r1]`). */
+void swvLight_GetSpotExponent(ISwerveObject *po,uint32 *pExponent)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0xa0);
-  return;
+  const uint8 *light = (const uint8 *)po->pNative;
+
+  if (light != NULL)
+    light -= 4;
+  *pExponent = *(const uint32 *)(light + 0xa0);
 }
 
 /* ==== 0x01032F1C  (file offset 0x32F1C)  swv_InitVtbl_Light ========================================== */
@@ -46644,172 +46647,155 @@ int32 swvLight_SetAttenuation(ISwerveObject *po,uint32 constant,uint32 linear,ui
 }
 
 /* ==== 0x010330F8  (file offset 0x330F8)  swvLight_SetColor =========================================== */
-/* (not yet rewritten) JSR-184 1.1, Light.setColor. ISwerveObject slot 46 (+0xb8) of Light
-   (swv_InitVtbl_Light's pVtbl[0x2e]), on the native object (po->pNative, +4, less 4): the colour &
-   0xffffff (the spec: the high 8 bits are ignored) stored at +0x94 and +0xa8 set, inline (no engine
-   setter, no error frame, nothing to refuse). */
-void swvLight_SetColor(int param_1,uint param_2)
+/* JSR-184 1.1, Light.setColor: ISwerveObject slot 46 (+0xb8) of Light (swv_InitVtbl_Light's
+   pVtbl[0x2e]): swvLight_SetColorValue on the native object (po->pNative, less 4 when not NULL), by a
+   tail jump; no error frame, nothing to refuse. Ghidra had run the tail jump's target into this
+   function. Evidence: 0x010330f8 - 0x01033104 (`ldr r0, [r0, #4]` / `subne r0, r0, #4`, `b`
+   0x01020998). */
+void swvLight_SetColor(ISwerveObject *po,uint32 color)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(uint *)(iVar1 + 0x94) = param_2 & 0xffffff;
-  *(undefined4 *)(iVar1 + 0xa8) = 1;
-  return;
+  uint8 *light = (uint8 *)po->pNative;
+
+  if (light != NULL)
+    light -= 4;
+  swvLight_SetColorValue(light,color);
 }
 
 /* ==== 0x01033108  (file offset 0x33108)  swvLight_SetIntensity ======================================= */
-/* (not yet rewritten) JSR-184 1.1, Light.setIntensity. ISwerveObject slot 48 (+0xc0) of Light
-   (swv_InitVtbl_Light's pVtbl[0x30]), on the native object (po->pNative, +4, less 4): in an error
-   frame, swv_CheckFloat on the intensity (-1001 for a denormal, an infinity or a NaN; the spec refuses
-   nothing), then swvLight_SetIntensityValue; 0, or on an error its result code. */
-undefined4 swvLight_SetIntensity(int param_1,undefined4 param_2)
+/* JSR-184 1.1, Light.setIntensity: ISwerveObject slot 48 (+0xc0) of Light (swv_InitVtbl_Light's
+   pVtbl[0x30]): in an error frame, the intensity checked by swv_CheckFloat (error -1001 for a denormal,
+   an infinity or a NaN; the spec refuses nothing), then swvLight_SetIntensityValue on the native object
+   (po->pNative, less 4 when not NULL); returns 0, or on an error its result code (swv_ErrorToResult).
+   Evidence: 0x01033108 - 0x01033170 (the frame at sp, `bl` 0x0102ed04, `bl` swvLight_SetIntensityValue;
+   Ghidra had dropped the swv_TryPush and swv_ErrorToResult arguments). */
+int32 swvLight_SetIntensity(ISwerveObject *po,uint32 intensity)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined1 auStack_98 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    uVar2 = swv_CheckFloat(param_2);
-    swvLight_SetIntensityValue((uint8 *)iVar1,(uint32)uVar2);
+  int32 result = 0;
+  int32 error;
+  uint8 *light;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    light = (uint8 *)po->pNative;
+    if (light != NULL)
+      light -= 4;
+    intensity = swv_CheckFloat(intensity);
+    swvLight_SetIntensityValue(light,intensity);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x01033174  (file offset 0x33174)  swvLight_SetMode ============================================ */
-/* (not yet rewritten) JSR-184 1.1, Light.setMode. ISwerveObject slot 44 (+0xb0) of Light
-   (swv_InitVtbl_Light's pVtbl[0x2c]), on the native object (po->pNative, +4, less 4): in an error
-   frame, -1301 (IllegalArgumentException, as the spec) unless mode is AMBIENT 0x80 .. SPOT 0x83 (mode -
-   0x80 above 3, unsigned), then swvLight_SetModeValue; 0, or on an error its result code
-   (swv_ErrorToResult). */
-undefined4 swvLight_SetMode(int param_1,int param_2)
+/* JSR-184 1.1, Light.setMode: ISwerveObject slot 44 (+0xb0) of Light (swv_InitVtbl_Light's
+   pVtbl[0x2c]): in an error frame, error -1301 (IllegalArgumentException, as the spec) unless mode is
+   AMBIENT 0x80 .. SPOT 0x83 (mode - 0x80 above 3, unsigned), then swvLight_SetModeValue on the native
+   object (po->pNative, less 4 when not NULL); returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x01033174 - 0x010331e4 (the frame at sp, `sub r0, r4, #0x80` / `cmp
+   r0, #3`, `ldrhi` / `blhi` the error, `bl` swvLight_SetModeValue; Ghidra had dropped the swv_TryPush
+   and swv_ErrorToResult arguments). */
+int32 swvLight_SetMode(ISwerveObject *po,int32 mode)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_98 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (3 < param_2 - 0x80U) {
+  int32 result = 0;
+  int32 error;
+  uint8 *light;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    light = (uint8 *)po->pNative;
+    if (light != NULL)
+      light -= 4;
+    if ((uint32)(mode - 0x80) > 3)
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    swvLight_SetModeValue((uint8 *)iVar1,param_2);
+    swvLight_SetModeValue(light,mode);
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x010331EC  (file offset 0x331EC)  swvLight_SetSpotAngle ======================================= */
-/* (not yet rewritten) JSR-184 1.1, Light.setSpotAngle. ISwerveObject slot 50 (+0xc8) of Light
-   (swv_InitVtbl_Light's pVtbl[0x32]), on the native object (po->pNative, +4, less 4): in an error
-   frame, swv_CheckFloat on the angle, -1301 (IllegalArgumentException, as the spec) unless 0 <= angle
-   <= 90 (swv_fcmp_c / swv_fcmp_b against swv_CheckFloat(0) and (90.0)), then
-   swvLight_SetSpotAngleValue; 0, or on an error its result code. */
-undefined4 swvLight_SetSpotAngle(int param_1,undefined4 param_2)
+/* JSR-184 1.1, Light.setSpotAngle: ISwerveObject slot 50 (+0xc8) of Light (swv_InitVtbl_Light's
+   pVtbl[0x32]): in an error frame, the angle checked by swv_CheckFloat (error -1001 for a denormal, an
+   infinity or a NaN) and refused with error -1301 (IllegalArgumentException, as the spec) unless 0 <=
+   angle <= 90: swv_fcmp_c(swv_CheckFloat(0), angle) and `bhi` (!FLOAT_LE(0, angle)), else
+   swv_fcmp_b(swv_CheckFloat(90.0), angle) and `bhs` past the error (FLOAT_GE(90.0, angle)), then
+   swvLight_SetSpotAngleValue on the native object (po->pNative, less 4 when not NULL); returns 0, or on
+   an error its result code (swv_ErrorToResult). Evidence: 0x010331ec - 0x01033288 (the frame at sp,
+   `bl` 0x0102ed04 on the angle, then on 0, `bl` 0x0103f59c / `bhi` the error, `ldr r0` FLOAT_90 / `bl`
+   0x0102ed04, `bl` 0x0103f534 / `bhs` past it, `bl` swvLight_SetSpotAngleValue; Ghidra had dropped the
+   swv_TryPush and swv_ErrorToResult arguments). */
+int32 swvLight_SetSpotAngle(ISwerveObject *po,uint32 angle)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined1 uVar4;
-  undefined1 uVar5;
-  undefined1 auStack_98 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  uVar4 = 1;
-  if (iVar1 != 0) {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-    return uVar2;
+  int32 result = 0;
+  int32 error;
+  uint8 *light;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    light = (uint8 *)po->pNative;
+    if (light != NULL)
+      light -= 4;
+    angle = swv_CheckFloat(angle);
+    if ((swv_fcmp_c(swv_CheckFloat(0),angle), !FLOAT_LE(0,angle)) ||
+        (swv_fcmp_b(swv_CheckFloat(FLOAT_90),angle), !FLOAT_GE(FLOAT_90,angle)))
+      swv_Throw(INTEGER_MINUS_1301);
+    swvLight_SetSpotAngleValue(light,angle);
+    swv_TryPop();
   }
-  swv_TryArm(auStack_98);
-  iVar1 = *(int *)(param_1 + 4);
-  uVar5 = iVar1 == 0;
-  if (!(bool)uVar5) {
-    iVar1 = iVar1 + -4;
-  }
-  uVar2 = swv_CheckFloat(param_2);
-  uVar3 = swv_CheckFloat(0);
-  swv_fcmp_c(uVar3,uVar2);
-  if (!(bool)uVar4 || (bool)uVar5) {
-    uVar3 = swv_CheckFloat(FLOAT_90);
-    swv_fcmp_b(uVar3,uVar2);
-    if ((bool)uVar4) goto LAB_01033264;
-  }
-  swv_Throw(INTEGER_MINUS_1301);
-LAB_01033264:
-  swvLight_SetSpotAngleValue((uint8 *)iVar1,(uint32)uVar2);
-  swv_TryPop();
-  return 0;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x01033294  (file offset 0x33294)  swvLight_SetSpotExponent ==================================== */
-/* (not yet rewritten) JSR-184 1.1, Light.setSpotExponent. ISwerveObject slot 52 (+0xd0) of Light
-   (swv_InitVtbl_Light's pVtbl[0x34]), on the native object (po->pNative, +4, less 4): in an error
-   frame, swv_CheckFloat on the exponent, -1301 (IllegalArgumentException, as the spec) unless 0 <=
-   exponent <= 128 (against 0 and 128.0), then swvLight_SetSpotExponentValue; 0, or on an error its
-   result code. */
-undefined4 swvLight_SetSpotExponent(int param_1,undefined4 param_2)
+/* JSR-184 1.1, Light.setSpotExponent: ISwerveObject slot 52 (+0xd0) of Light (swv_InitVtbl_Light's
+   pVtbl[0x34]): in an error frame, the exponent checked by swv_CheckFloat (error -1001 for a denormal,
+   an infinity or a NaN) and refused with error -1301 (IllegalArgumentException, as the spec) unless 0
+   <= exponent <= 128: swv_fcmp_c(swv_CheckFloat(0), exponent) and `bhi` (!FLOAT_LE(0, exponent)), else
+   swv_fcmp_b(swv_CheckFloat(128.0, 0x43000000), exponent) and `bhs` past the error (FLOAT_GE(128.0,
+   exponent)), then swvLight_SetSpotExponentValue on the native object (po->pNative, less 4 when not
+   NULL); returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x01033294 -
+   0x01033330 (the frame at sp, `bl` 0x0102ed04 on the exponent, then on 0, `bl` 0x0103f59c / `bhi` the
+   error, `mov r0, #0x43000000` / `bl` 0x0102ed04, `bl` 0x0103f534 / `bhs` past it, `bl`
+   swvLight_SetSpotExponentValue; Ghidra had dropped the swv_TryPush and swv_ErrorToResult arguments). */
+int32 swvLight_SetSpotExponent(ISwerveObject *po,uint32 exponent)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined1 uVar4;
-  undefined1 uVar5;
-  undefined1 auStack_98 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  uVar4 = 1;
-  if (iVar1 != 0) {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-    return uVar2;
+  int32 result = 0;
+  int32 error;
+  uint8 *light;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    light = (uint8 *)po->pNative;
+    if (light != NULL)
+      light -= 4;
+    exponent = swv_CheckFloat(exponent);
+    if ((swv_fcmp_c(swv_CheckFloat(0),exponent), !FLOAT_LE(0,exponent)) ||
+        (swv_fcmp_b(swv_CheckFloat(0x43000000),exponent), !FLOAT_GE(0x43000000,exponent)))
+      swv_Throw(INTEGER_MINUS_1301);
+    swvLight_SetSpotExponentValue(light,exponent);
+    swv_TryPop();
   }
-  swv_TryArm(auStack_98);
-  iVar1 = *(int *)(param_1 + 4);
-  uVar5 = iVar1 == 0;
-  if (!(bool)uVar5) {
-    iVar1 = iVar1 + -4;
-  }
-  uVar2 = swv_CheckFloat(param_2);
-  uVar3 = swv_CheckFloat(0);
-  swv_fcmp_c(uVar3,uVar2);
-  if (!(bool)uVar4 || (bool)uVar5) {
-    uVar3 = swv_CheckFloat(0x43000000);
-    swv_fcmp_b(uVar3,uVar2);
-    if ((bool)uVar4) goto LAB_0103330c;
-  }
-  swv_Throw(INTEGER_MINUS_1301);
-LAB_0103330c:
-  swvLight_SetSpotExponentValue((uint8 *)iVar1,(uint32)uVar2);
-  swv_TryPop();
-  return 0;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x01033338  (file offset 0x33338)  FUN_01033338 ================================================ */
