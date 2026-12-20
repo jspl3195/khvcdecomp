@@ -901,8 +901,12 @@ typedef struct SwerveMeshVtbl {
 /* SkinnedMesh */
 typedef struct SwerveSkinnedMeshVtbl {
     SwerveMeshVtbl base;                                                 /* +0x00 - +0xc4 */
-    int32 (*slot50)();                                                   /* +0xc8 slot 50, 0x01038934 */
-    int32 (*slot51)();                                                   /* +0xcc slot 51, 0x01038b54 */
+    int32 (*Init)(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 submeshCount,
+                  const void *indexBuffers,uint32 appearanceCount,const void *appearances,
+                  ISwerveObject *skeleton);                              /* +0xc8 slot 50, 0x01038934 */
+    int32 (*InitSingle)(ISwerveObject *po,ISwerveObject *vertexBuffer,ISwerveObject *indexBuffer,
+                        ISwerveObject *appearance,ISwerveObject *skeleton);
+                                                                         /* +0xcc slot 51, 0x01038b54 */
     int32 (*GetSkeleton)(ISwerveObject *po,ISwerveObject **ppo);         /* +0xd0 slot 52, 0x01038878 */
     int32 (*slot53)();                                                   /* +0xd4 slot 53, 0x01038794 */
 } SwerveSkinnedMeshVtbl;

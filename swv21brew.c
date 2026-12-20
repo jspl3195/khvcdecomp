@@ -7541,11 +7541,11 @@ void FUN_01008074(undefined4 param_1,undefined4 param_2,undefined4 param_3,undef
 
 /* ==== 0x010080E4  (file offset 0x080E4)  swvSkinnedMesh_InitSingleValue ============================== */
 /* GUESS: name. The native side of the one-submesh SkinnedMesh constructor (JSR-184 1.1,
-   SkinnedMesh(VertexBuffer, IndexBuffer, Appearance, Group)): the Mesh part by swvMesh_InitSingleValue
-   (r1 - r3 passed through), then the skeleton (the fifth argument, on the stack) set by
-   swvSkinnedMesh_SetSkeleton (a tail jump). Called by FUN_01038b54. Evidence: 0x010080e4 - 0x01008100
-   (`ldr r5, [sp, #0x10]`, `bl 0x010085e8`, `mov r1, r5` / `mov r0, r4` / `b 0x010231c4`; Ghidra had
-   pasted the target's code here). */
+   SkinnedMesh(VertexBuffer, IndexBuffer, Appearance, Group)): the Mesh part by swvMesh_InitSingleValue (r1
+   - r3 passed through), then the skeleton (the fifth argument, on the stack) set by
+   swvSkinnedMesh_SetSkeleton (a tail jump). Called by swvSkinnedMesh_InitSingle. Evidence: 0x010080e4 -
+   0x01008100 (`ldr r5, [sp, #0x10]`, `bl 0x010085e8`, `mov r1, r5` / `mov r0, r4` / `b 0x010231c4`; Ghidra
+   had pasted the target's code here). */
 void swvSkinnedMesh_InitSingleValue(uint8 *mesh,uint8 *vertexBuffer,uint8 *indexBuffer,uint8 *appearance,
                                     uint8 *skeleton)
 
@@ -7558,8 +7558,8 @@ void swvSkinnedMesh_InitSingleValue(uint8 *mesh,uint8 *vertexBuffer,uint8 *index
 /* GUESS: name. The native side of the SkinnedMesh constructor (JSR-184 1.1, SkinnedMesh(VertexBuffer,
    IndexBuffer[], Appearance[], Group)): the Mesh part by swvMesh_InitValue (the counts and the item
    arrays), then the skeleton (the seventh argument) set by swvSkinnedMesh_SetSkeleton (a tail jump).
-   Called by FUN_01038934. Evidence: 0x01008104 - 0x01008140 (`add r5, sp, #0x18` / `ldm r5, {r2, r3,
-   r5}` / `stm sp, {r2, r3}`, `bl 0x01008624` with six arguments: Ghidra had added a seventh, `mov r1,
+   Called by swvSkinnedMesh_Init. Evidence: 0x01008104 - 0x01008140 (`add r5, sp, #0x18` / `ldm r5, {r2,
+   r3, r5}` / `stm sp, {r2, r3}`, `bl 0x01008624` with six arguments: Ghidra had added a seventh, `mov r1,
    r5` / `b 0x010231c4`; Ghidra had pasted the target's code here). */
 void swvSkinnedMesh_InitValue(uint8 *mesh,uint8 *vertexBuffer,int32 submeshCount,uint8 **indexBuffers,
                               int32 appearanceCount,uint8 **appearances,uint8 *skeleton)
@@ -7571,13 +7571,13 @@ void swvSkinnedMesh_InitValue(uint8 *mesh,uint8 *vertexBuffer,int32 submeshCount
 
 /* ==== 0x01008144  (file offset 0x08144)  swvVertexArray_InitValue ==================================== */
 /* GUESS: name. The native side of the VertexArray constructor (JSR-184 1.1, VertexArray(numVertices,
-   numComponents, componentSize)): the three stored (+0x1c, +0x20, +0x24), the data array (+0x28, items
-   at +0x2c, count at +0x30) sized to their product (bytes) and, when not empty, zeroed, and the array
-   marked changed (+0x38 = 1). The range checks are the caller's (FUN_0103ca64, the BREW slot). Called
-   also by swvMorphingMesh_BlendAttribute and swvSkinnedMesh_SkinnedBuffer for their work arrays.
-   Evidence: 0x01008144 - 0x01008180 (`stm ip, {r1, r2, r3}` at +0x1c, `mul r0, r2, r1` / `mul r1, r3,
-   r0`, `add r0, r4, #0x28` / `bl 0x01023184`, `ldr r2, [r4, #0x30]` / `cmp r2, #0` / `blgt 0x01039df0`:
-   Ghidra had dropped that size, `str r0, [r4, #0x38]` with 1). */
+   numComponents, componentSize)): the three stored (+0x1c, +0x20, +0x24), the data array (+0x28, items at
+   +0x2c, count at +0x30) sized to their product (bytes) and, when not empty, zeroed, and the array marked
+   changed (+0x38 = 1). The range checks are the caller's (swvVertexArray_Init, the BREW slot). Called also
+   by swvMorphingMesh_BlendAttribute and swvSkinnedMesh_SkinnedBuffer for their work arrays. Evidence:
+   0x01008144 - 0x01008180 (`stm ip, {r1, r2, r3}` at +0x1c, `mul r0, r2, r1` / `mul r1, r3, r0`, `add r0,
+   r4, #0x28` / `bl 0x01023184`, `ldr r2, [r4, #0x30]` / `cmp r2, #0` / `blgt 0x01039df0`: Ghidra had
+   dropped that size, `str r0, [r4, #0x38]` with 1). */
 void swvVertexArray_InitValue(uint8 *array,int32 vertexCount,int32 componentCount,int32 componentSize)
 
 {
@@ -52040,202 +52040,185 @@ void swv_InitVtbl_SkinnedMesh(void **pVtbl)
                        swv_WrapObject for internal object type 16 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names not yet identified. */
   swv_InitVtbl_Mesh(pVtbl);
-  pVtbl[0x32] = (void *)(ADDRESS_OF_FUNCTION_01038934_OFFSET + 0x10388fc);
-  pVtbl[0x33] = (void *)(ADDRESS_OF_FUNCTION_01038b54_OFFSET + 0x1038908);
+  pVtbl[0x32] = (void *)(ADDRESS_OF_swvSkinnedMesh_Init_OFFSET + 0x10388fc);
+  pVtbl[0x33] = (void *)(ADDRESS_OF_swvSkinnedMesh_InitSingle_OFFSET + 0x1038908);
   pVtbl[0x34] = (void *)(ADDRESS_OF_FUNCTION_01038878_OFFSET + 0x1038914);
   pVtbl[0x35] = (void *)(ADDRESS_OF_FUNCTION_01038794_OFFSET + 0x1038920);
   return;
 }
 
-/* ==== 0x01038934  (file offset 0x38934)  FUN_01038934 ================================================ */
-undefined4
-FUN_01038934(int param_1,int param_2,uint param_3,int param_4,uint param_5,int param_6,int param_7)
+/* ==== 0x01038934  (file offset 0x38934)  swvSkinnedMesh_Init ========================================= */
+/* GUESS: name. ISwerveObject slot 50 (+0xc8) of SkinnedMesh (JSR-184 1.1, SkinnedMesh(VertexBuffer,
+   IndexBuffer[], Appearance[], Group): the constructor's arguments; kh_types.h
+   SwerveSkinnedMeshVtbl.Init), swvMesh_Init's code with a skeleton: in an error frame, the vertex
+   buffer's native object (pNative less 4; error -1302 for NULL, as the spec's NullPointerException);
+   two engine arrays (swv_New_2(0x10) / swvArray_Construct, their vtables set; each pushed on the
+   cleanup stack, FUN_01023184 to the count) filled with the native objects of the index buffers and of
+   the appearances (NULL kept; error -1302 when the index array has no items, i.e. no submesh); the
+   skeleton's native object (NULL kept); all handed with the counts to swvSkinnedMesh_InitValue on the
+   native mesh, then both arrays popped off the cleanup stack and destroyed (engine slot 0 with 1),
+   appearances first. Returns 0, or on an error its result code (swv_ErrorToResult). Evidence:
+   0x01038934 - 0x01038b44 (`ldrne r0, [r4, #4]` / `subne sl, r0, #4`, `bleq swv_Throw`, the two `bl
+   swv_New_2` / `bl swvArray_Construct` / `str r0, [r4]` / `bl swvCleanupStack_Push` / `bl FUN_01023184`
+   and `blo` loops, `ldrne r0, [r8, #4]` / `subne r3, r0, #4`, `bl 0x01008104` with seven arguments, the
+   two `bl swvCleanupStack_Pop` / `blxne r2`). */
+int32 swvSkinnedMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 submeshCount,
+                          ISwerveObject *const *indexBuffers,uint32 appearanceCount,
+                          ISwerveObject *const *appearances,ISwerveObject *skeleton)
 
 {
-  int iVar1;
-  int *piVar2;
-  undefined4 uVar3;
-  uint uVar4;
-  int *piVar5;
-  int iVar6;
-  int iVar7;
-  int iVar8;
-  int iVar9;
-  int iVar10;
-  undefined4 uVar11;
-  undefined1 auStack_bc [136];
-  int local_34;
-  int iStack_30;
-  uint uStack_2c;
-  int iStack_28;
-  
-  uVar11 = 0;
-  local_34 = param_1;
-  iStack_30 = param_2;
-  uStack_2c = param_3;
-  iStack_28 = param_4;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_bc));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_bc);
-    iVar1 = 0;
-    if (param_2 != 0) {
-      iVar1 = *(int *)(param_2 + 4);
-    }
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (iVar1 == 0) {
+  int32 result = 0;
+  int32 error;
+  uint32 i;
+  uint8 *buffer;
+  uint8 *native;
+  uint8 *bones;
+  uint8 *mesh;
+  uint8 *indexArray;
+  uint8 *appearanceArray;
+  uint8 **indexItems;
+  uint8 **appearanceItems;
+  int32 vtable;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    buffer = NULL;
+    if (vertexBuffer != NULL)
+      buffer = (uint8 *)vertexBuffer->pNative;
+    if (buffer != NULL)
+      buffer -= 4;
+    if (buffer == NULL)
       swv_Throw(INTEGER_MINUS_1302);
+    indexArray = (uint8 *)swv_New_2(0x10);
+    if (indexArray != NULL) {
+      swvArray_Construct(indexArray);
+      *(uint32 *)indexArray = DATA_AT_0100255C_OFFSET_5 + 0x10389b4;
     }
-    piVar2 = (int *)swv_New_2(0x10);
-    if (piVar2 != (int *)0x0) {
-      swvArray_Construct((uint8 *)piVar2);
-      *piVar2 = DATA_AT_0100255C_OFFSET_5 + 0x10389b4;
-      uVar3 = (undefined4)swv_CleanupStack();
-      swvCleanupStack_Push((uint8 *)uVar3,piVar2);
+    if (indexArray != NULL)
+      swvCleanupStack_Push(swv_CleanupStack(),(int32)indexArray);
+    FUN_01023184((int *)indexArray,(int)submeshCount);
+    indexItems = *(uint8 ***)(indexArray + 4);
+    for (i = 0; i < submeshCount; i++) {
+      native = NULL;
+      if (indexBuffers[i] != NULL)
+        native = (uint8 *)indexBuffers[i]->pNative;
+      if (native != NULL)
+        native -= 4;
+      (*(uint8 ***)(indexArray + 4))[i] = native;
     }
-    FUN_01023184(piVar2,param_3);
-    iVar10 = piVar2[1];
-    for (uVar4 = 0; uVar4 < param_3; uVar4 = uVar4 + 1) {
-      iVar6 = *(int *)(param_4 + uVar4 * 4);
-      iVar9 = 0;
-      if (iVar6 != 0) {
-        iVar9 = *(int *)(iVar6 + 4);
-      }
-      if (iVar9 != 0) {
-        iVar9 = iVar9 + -4;
-      }
-      *(int *)(piVar2[1] + uVar4 * 4) = iVar9;
-    }
-    if (iVar10 == 0) {
+    if (indexItems == NULL)
       swv_Throw(INTEGER_MINUS_1302);
+    appearanceArray = (uint8 *)swv_New_2(0x10);
+    if (appearanceArray != NULL) {
+      swvArray_Construct(appearanceArray);
+      *(uint32 *)appearanceArray = DATA_AT_0100252C_OFFSET_5 + 0x1038a40;
     }
-    piVar5 = (int *)swv_New_2(0x10);
-    if (piVar5 != (int *)0x0) {
-      swvArray_Construct((uint8 *)piVar5);
-      *piVar5 = DATA_AT_0100252C_OFFSET_5 + 0x1038a40;
-      uVar3 = (undefined4)swv_CleanupStack();
-      swvCleanupStack_Push((uint8 *)uVar3,piVar5);
+    if (appearanceArray != NULL)
+      swvCleanupStack_Push(swv_CleanupStack(),(int32)appearanceArray);
+    FUN_01023184((int *)appearanceArray,(int)appearanceCount);
+    appearanceItems = *(uint8 ***)(appearanceArray + 4);
+    for (i = 0; i < appearanceCount; i++) {
+      native = NULL;
+      if (appearances[i] != NULL)
+        native = (uint8 *)appearances[i]->pNative;
+      if (native != NULL)
+        native -= 4;
+      (*(uint8 ***)(appearanceArray + 4))[i] = native;
     }
-    FUN_01023184(piVar5,param_5);
-    uVar4 = 0;
-    iVar9 = piVar5[1];
-    while (uVar4 < param_5) {
-      iVar8 = *(int *)(param_6 + uVar4 * 4);
-      iVar6 = uVar4 * 4;
-      iVar7 = 0;
-      if (iVar8 != 0) {
-        iVar7 = *(int *)(iVar8 + 4);
-      }
-      uVar4 = uVar4 + 1;
-      if (iVar7 != 0) {
-        iVar7 = iVar7 + -4;
-      }
-      *(int *)(piVar5[1] + iVar6) = iVar7;
-    }
-    iVar6 = 0;
-    if (param_7 != 0) {
-      iVar6 = *(int *)(param_7 + 4);
-    }
-    if (iVar6 != 0) {
-      iVar6 = iVar6 + -4;
-    }
-    iVar7 = *(int *)(local_34 + 4);
-    if (iVar7 != 0) {
-      iVar7 = iVar7 + -4;
-    }
-    swvSkinnedMesh_InitValue((uint8 *)iVar7,(uint8 *)iVar1,(int32)param_3,(uint8 **)iVar10,(int32)param_5,
-                             (uint8 **)iVar9,(uint8 *)iVar6);
-    if (piVar5 != (int *)0x0) {
-      uVar3 = (undefined4)swv_CleanupStack();
-      swvCleanupStack_Pop((uint8 *)uVar3,piVar5);
-      if (piVar5 != (int *)0x0) {
-        /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by
-           the object's class); slot 0 is the destructor */
-        (*(code *)(*(int *)*piVar5 + *piVar5))(piVar5,1);
+    bones = NULL;
+    if (skeleton != NULL)
+      bones = (uint8 *)skeleton->pNative;
+    if (bones != NULL)
+      bones -= 4;
+    mesh = (uint8 *)po->pNative;
+    if (mesh != NULL)
+      mesh -= 4;
+    swvSkinnedMesh_InitValue(mesh,buffer,(int32)submeshCount,indexItems,(int32)appearanceCount,
+                             appearanceItems,bones);
+    if (appearanceArray != NULL) {
+      swvCleanupStack_Pop(swv_CleanupStack(),(int32)appearanceArray);
+      /* delete: its own NULL check; engine virtual call, slot +0x0: the destructor */
+      if (appearanceArray != NULL) {
+        vtable = *(int32 *)appearanceArray;
+        (*(code *)(*(int32 *)vtable + vtable))(appearanceArray,1);
       }
     }
-    if (piVar2 != (int *)0x0) {
-      uVar3 = (undefined4)swv_CleanupStack();
-      swvCleanupStack_Pop((uint8 *)uVar3,piVar2);
-      if (piVar2 != (int *)0x0) {
-        /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by
-           the object's class); slot 0 is the destructor */
-        (*(code *)(*(int *)*piVar2 + *piVar2))(piVar2,1);
+    if (indexArray != NULL) {
+      swvCleanupStack_Pop(swv_CleanupStack(),(int32)indexArray);
+      /* delete: its own NULL check; engine virtual call, slot +0x0: the destructor */
+      if (indexArray != NULL) {
+        vtable = *(int32 *)indexArray;
+        (*(code *)(*(int32 *)vtable + vtable))(indexArray,1);
       }
     }
     swv_TryPop();
   }
-  else {
-    uVar11 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar11;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x01038B54  (file offset 0x38B54)  FUN_01038b54 ================================================ */
-undefined4 FUN_01038b54(int param_1,int param_2,int param_3,int param_4,int param_5)
+/* ==== 0x01038B54  (file offset 0x38B54)  swvSkinnedMesh_InitSingle =================================== */
+/* GUESS: name. ISwerveObject slot 51 (+0xcc) of SkinnedMesh (JSR-184 1.1, SkinnedMesh(VertexBuffer,
+   IndexBuffer, Appearance, Group): the one-submesh constructor's arguments; kh_types.h
+   SwerveSkinnedMeshVtbl.InitSingle): in an error frame, the native objects (pNative less 4, NULL kept)
+   of the vertex buffer and the index buffer (error -1302 for either NULL, as the spec's
+   NullPointerException), of the appearance and of the skeleton (either may be NULL here: the skeleton's
+   checks are swvSkinnedMesh_SetSkeleton's) handed to swvSkinnedMesh_InitSingleValue on the native mesh.
+   Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x01038b54 - 0x01038c24 (the
+   four `ldrne r0, [rN, #4]` / `subne`, `moveq r0, sb` / `bleq swv_Throw` twice, `str r3, [sp]` / `bl
+   0x010080e4`). */
+int32 swvSkinnedMesh_InitSingle(ISwerveObject *po,ISwerveObject *vertexBuffer,ISwerveObject *indexBuffer,
+                                ISwerveObject *appearance,ISwerveObject *skeleton)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  int iVar6;
-  undefined4 uVar7;
-  undefined1 auStack_a8 [136];
-  
-  uVar7 = 0;
-  iVar2 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a8));   /* Ghidra had dropped it */
-  if (iVar2 == 0) {
-    swv_TryArm(auStack_a8);
-    uVar1 = INTEGER_MINUS_1302;
-    iVar2 = 0;
-    if (param_2 != 0) {
-      iVar2 = *(int *)(param_2 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    if (iVar2 == 0) {
+  int32 result = 0;
+  int32 error;
+  uint8 *buffer;
+  uint8 *indices;
+  uint8 *look;
+  uint8 *bones;
+  uint8 *mesh;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    buffer = NULL;
+    if (vertexBuffer != NULL)
+      buffer = (uint8 *)vertexBuffer->pNative;
+    if (buffer != NULL)
+      buffer -= 4;
+    if (buffer == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    iVar3 = 0;
-    if (param_3 != 0) {
-      iVar3 = *(int *)(param_3 + 4);
-    }
-    if (iVar3 != 0) {
-      iVar3 = iVar3 + -4;
-    }
-    if (iVar3 == 0) {
-      swv_Throw(uVar1);
-    }
-    iVar4 = 0;
-    if (param_4 != 0) {
-      iVar4 = *(int *)(param_4 + 4);
-    }
-    if (iVar4 != 0) {
-      iVar4 = iVar4 + -4;
-    }
-    iVar5 = 0;
-    if (param_5 != 0) {
-      iVar5 = *(int *)(param_5 + 4);
-    }
-    if (iVar5 != 0) {
-      iVar5 = iVar5 + -4;
-    }
-    iVar6 = *(int *)(param_1 + 4);
-    if (iVar6 != 0) {
-      iVar6 = iVar6 + -4;
-    }
-    swvSkinnedMesh_InitSingleValue((uint8 *)iVar6,(uint8 *)iVar2,(uint8 *)iVar3,(uint8 *)iVar4,
-                                   (uint8 *)iVar5);
+    indices = NULL;
+    if (indexBuffer != NULL)
+      indices = (uint8 *)indexBuffer->pNative;
+    if (indices != NULL)
+      indices -= 4;
+    if (indices == NULL)
+      swv_Throw(INTEGER_MINUS_1302);
+    look = NULL;
+    if (appearance != NULL)
+      look = (uint8 *)appearance->pNative;
+    if (look != NULL)
+      look -= 4;
+    bones = NULL;
+    if (skeleton != NULL)
+      bones = (uint8 *)skeleton->pNative;
+    if (bones != NULL)
+      bones -= 4;
+    mesh = (uint8 *)po->pNative;
+    if (mesh != NULL)
+      mesh -= 4;
+    swvSkinnedMesh_InitSingleValue(mesh,buffer,indices,look,bones);
     swv_TryPop();
   }
-  else {
-    uVar7 = swv_ErrorToResult(iVar2);   /* Ghidra had dropped it */
-  }
-  return uVar7;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x01038C2C  (file offset 0x38C2C)  swv_Create_Sprite3D ========================================= */
@@ -55701,53 +55684,47 @@ void swv_InitVtbl_VertexArray(void **pVtbl)
                        swv_WrapObject for internal object type 20 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names not yet identified. */
   swv_InitVtbl_Object3D();
-  pVtbl[0x12] = (void *)(ADDRESS_OF_FUNCTION_0103ca64_OFFSET + 0x103ca3c);
+  pVtbl[0x12] = (void *)(ADDRESS_OF_swvVertexArray_Init_OFFSET + 0x103ca3c);
   pVtbl[0x13] = (void *)(ADDRESS_OF_FUNCTION_0103cb10_OFFSET + 0x103ca48);
   pVtbl[0x14] = (void *)(ADDRESS_OF_FUNCTION_0103cbac_OFFSET + 0x103ca54);
   return;
 }
 
-/* ==== 0x0103CA64  (file offset 0x3CA64)  FUN_0103ca64 ================================================ */
-undefined4 FUN_0103ca64(int param_1,int param_2,int param_3,int param_4)
+/* ==== 0x0103CA64  (file offset 0x3CA64)  swvVertexArray_Init ========================================= */
+/* GUESS: name. ISwerveObject slot 18 (+0x48) of VertexArray (JSR-184 1.1, VertexArray(numVertices,
+   numComponents, componentSize): the constructor's arguments): in an error frame, error -1301
+   (IllegalArgumentException) unless numVertices is in [1, 65535], numComponents in [2, 4] and
+   componentSize in [1, 2], as the spec; then swvVertexArray_InitValue on the native object (pNative
+   less 4). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103ca64 -
+   0x0103cb08 (`sub r0, r4, #1` / `subs ip, r0, #0xff00` / `subshs ip, ip, #0xfe` / `blhi swv_Throw`:
+   numVertices - 1 above 0xfffe unsigned, `sub r0, r5, #2` / `cmp r0, #2` / `blhi`, `sub r0, r6, #1` /
+   `cmp r0, #1` / `blhi`, `bl 0x01008144`). */
+int32 swvVertexArray_Init(ISwerveObject *po,int32 vertexCount,int32 componentCount,int32 componentSize)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  undefined4 uVar3;
-  bool bVar4;
-  bool bVar5;
-  undefined1 auStack_a4 [136];
-  
-  uVar3 = 0;
-  iVar2 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a4));   /* Ghidra had dropped it */
-  if (iVar2 == 0) {
-    swv_TryArm(auStack_a4);
-    uVar1 = INTEGER_MINUS_1301;
-    bVar5 = 0xfeff < param_2 - 1U;
-    bVar4 = param_2 == 0xff01;
-    if (bVar5) {
-      bVar4 = param_2 - 0xff01U == 0xfe;
-    }
-    if ((bVar5 && 0xfd < param_2 - 0xff01U) && !bVar4) {
+  int32 result = 0;
+  int32 error;
+  uint8 *array;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    if ((uint32)(vertexCount - 1) > 0xfffe)
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    if (2 < param_3 - 2U) {
-      swv_Throw(uVar1);
-    }
-    if (1 < param_4 - 1U) {
-      swv_Throw(uVar1);
-    }
-    iVar2 = *(int *)(param_1 + 4);
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    swvVertexArray_InitValue((uint8 *)iVar2,(int32)param_2,(int32)param_3,(int32)param_4);
+    if ((uint32)(componentCount - 2) > 2)
+      swv_Throw(INTEGER_MINUS_1301);
+    if ((uint32)(componentSize - 1) > 1)
+      swv_Throw(INTEGER_MINUS_1301);
+    array = (uint8 *)po->pNative;
+    if (array != NULL)
+      array -= 4;
+    swvVertexArray_InitValue(array,vertexCount,componentCount,componentSize);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar2);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0103CB10  (file offset 0x3CB10)  FUN_0103cb10 ================================================ */

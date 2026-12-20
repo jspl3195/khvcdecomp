@@ -1432,8 +1432,8 @@ int FUN_01038730(int *param_1);
 int FUN_01038760(int *param_1);
 undefined4 FUN_01038794(int param_1,int param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5);
 int FUN_01038878(int param_1,ISwerveObject **param_2);
-undefined4 FUN_01038934(int param_1,int param_2,uint param_3,int param_4,uint param_5,int param_6,int param_7);
-undefined4 FUN_01038b54(int param_1,int param_2,int param_3,int param_4,int param_5);
+int32 swvSkinnedMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 submeshCount, ISwerveObject *const *indexBuffers,uint32 appearanceCount,ISwerveObject *const *appearances, ISwerveObject *skeleton);   /* 0x01038934 GUESS: name, see swv21brew.c */
+int32 swvSkinnedMesh_InitSingle(ISwerveObject *po,ISwerveObject *vertexBuffer,ISwerveObject *indexBuffer, ISwerveObject *appearance,ISwerveObject *skeleton);   /* 0x01038B54 GUESS: name, see swv21brew.c */
 int FUN_01038c8c(int param_1,ISwerveObject **param_2);
 void FUN_01038cf8(int param_1,undefined4 *param_2);
 void FUN_01038d10(int param_1,undefined4 *param_2);
@@ -1515,7 +1515,7 @@ undefined4 FUN_0103c6ec(int param_1,undefined4 *param_2);
 undefined4 FUN_0103c784(int param_1,undefined4 *param_2);
 undefined4 FUN_0103c8ac(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5);
 undefined4 FUN_0103c944(int param_1,undefined4 param_2,undefined4 param_3,int param_4);
-undefined4 FUN_0103ca64(int param_1,int param_2,int param_3,int param_4);
+int32 swvVertexArray_Init(ISwerveObject *po,int32 vertexCount,int32 componentCount,int32 componentSize);   /* 0x0103CA64 GUESS: name, see swv21brew.c */
 undefined4 FUN_0103cb10(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5);
 undefined4 FUN_0103cbac(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5);
 int32 swvVertexBuffer_GetColors(ISwerveObject *po,ISwerveObject **ppo);   /* 0x0103CCA8 JSR-184 1.1, see swv21brew.c */
@@ -2306,8 +2306,8 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_FUNCTION_010384a0_OFFSET 0xFFFFFEBC   /* was DAT_01038618 (word at 0x01038618); PC-relative offset: + 0x10385e4 (the pc) = 0x010384A0 */
 #define ADDRESS_OF_FUNCTION_01038518_OFFSET 0xFFFFFF28   /* was DAT_0103861c (word at 0x0103861C); PC-relative offset: + 0x10385f0 (the pc) = 0x01038518 */
 #define ADDRESS_OF_FUNCTION_0103840c_OFFSET 0xFFFFFE10   /* was DAT_01038620 (word at 0x01038620); PC-relative offset: + 0x10385fc (the pc) = 0x0103840C */
-#define ADDRESS_OF_FUNCTION_01038934_OFFSET 0x00000038   /* was DAT_01038924 (word at 0x01038924); PC-relative offset: + 0x10388fc (the pc) = 0x01038934 */
-#define ADDRESS_OF_FUNCTION_01038b54_OFFSET 0x0000024C   /* was DAT_01038928 (word at 0x01038928); PC-relative offset: + 0x1038908 (the pc) = 0x01038B54 */
+#define ADDRESS_OF_swvSkinnedMesh_Init_OFFSET 0x00000038   /* was DAT_01038924 (word at 0x01038924); PC-relative offset: + 0x10388fc (the pc) = 0x01038934 */
+#define ADDRESS_OF_swvSkinnedMesh_InitSingle_OFFSET 0x0000024C   /* was DAT_01038928 (word at 0x01038928); PC-relative offset: + 0x1038908 (the pc) = 0x01038B54 */
 #define ADDRESS_OF_FUNCTION_01038878_OFFSET 0xFFFFFF64   /* was DAT_0103892c (word at 0x0103892C); PC-relative offset: + 0x1038914 (the pc) = 0x01038878 */
 #define ADDRESS_OF_FUNCTION_01038794_OFFSET 0xFFFFFE74   /* was DAT_01038930 (word at 0x01038930); PC-relative offset: + 0x1038920 (the pc) = 0x01038794 */
 #define DATA_AT_0100255C_OFFSET_5 0xFFFC9BA8   /* was DAT_01038b4c (word at 0x01038B4C); PC-relative offset: + 0x10389b4 (the pc) = 0x0100255C */
@@ -2404,7 +2404,7 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_FUNCTION_0103c680_OFFSET 0x00000468   /* was DAT_0103c24c (word at 0x0103C24C); PC-relative offset: + 0x103c218 (the pc) = 0x0103C680 */
 #define ADDRESS_OF_FUNCTION_0103c944_OFFSET 0x000000B0   /* was DAT_0103c8a4 (word at 0x0103C8A4); PC-relative offset: + 0x103c894 (the pc) = 0x0103C944 */
 #define ADDRESS_OF_FUNCTION_0103c8ac_OFFSET 0x0000000C   /* was DAT_0103c8a8 (word at 0x0103C8A8); PC-relative offset: + 0x103c8a0 (the pc) = 0x0103C8AC */
-#define ADDRESS_OF_FUNCTION_0103ca64_OFFSET 0x00000028   /* was DAT_0103ca58 (word at 0x0103CA58); PC-relative offset: + 0x103ca3c (the pc) = 0x0103CA64 */
+#define ADDRESS_OF_swvVertexArray_Init_OFFSET 0x00000028   /* was DAT_0103ca58 (word at 0x0103CA58); PC-relative offset: + 0x103ca3c (the pc) = 0x0103CA64 */
 #define ADDRESS_OF_FUNCTION_0103cb10_OFFSET 0x000000C8   /* was DAT_0103ca5c (word at 0x0103CA5C); PC-relative offset: + 0x103ca48 (the pc) = 0x0103CB10 */
 #define ADDRESS_OF_FUNCTION_0103cbac_OFFSET 0x00000158   /* was DAT_0103ca60 (word at 0x0103CA60); PC-relative offset: + 0x103ca54 (the pc) = 0x0103CBAC */
 #define ADDRESS_OF_swvVertexBuffer_GetNormals_OFFSET 0xFFFFFE64   /* was DAT_0103cf44 (word at 0x0103CF44); PC-relative offset: + 0x103cec8 (the pc) = 0x0103CD2C */
