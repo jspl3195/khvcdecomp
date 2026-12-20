@@ -382,7 +382,7 @@ void swvSkinnedMesh_AddTransformValue(uint8 *mesh,uint8 *bone,int32 weight,int32
 int32 swvSkin_FindOrAddBoneSet(uint8 *mesh,const SwvSkinBoneSet *boneSet);   /* 0x010033A4 GUESS: name, see swv21brew.c */
 int32 swvM3GReader_CollectRoots(uint8 *reader);   /* 0x01003408 GUESS: name, see swv21brew.c */
 void FUN_01003474(int param_1,undefined4 param_2);
-void swvNode_Align(uint8 *node,uint8 *reference);   /* 0x010034CC JSR-184 1.1, see swv21brew.c */
+void swvNode_AlignValue(uint8 *node,uint8 *reference);   /* 0x010034CC JSR-184 1.1, see swv21brew.c */
 void FUN_0100350c(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void FUN_01003604(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void FUN_01003758(undefined4 param_1,int param_2);
@@ -601,7 +601,7 @@ int32 swvPolygonMode_Shading(const uint8 *mode);   /* 0x010106F8 GUESS: name, se
 void FUN_0101070c(int param_1,int param_2,int *param_3,undefined4 *param_4,undefined4 *param_5);
 uint32 swvAnimationController_Speed(const uint8 *controller);   /* 0x01010818 JSR-184 1.1, see swv21brew.c */
 uint8 *swvVertexBuffer_GetTexCoordsValue(const uint8 *buffer,uint32 index,int32 length,uint32 *scaleBias);   /* 0x01010828 JSR-184 1.1, see swv21brew.c */
-int32 swvNode_GetTransformTo(uint8 *node,uint8 *target,uint8 *transform);   /* 0x010108D4 JSR-184 1.1, see swv21brew.c */
+int32 swvNode_GetTransformToValue(uint8 *node,uint8 *target,uint8 *transform);   /* 0x010108D4 JSR-184 1.1, see swv21brew.c */
 int FUN_01010924(int param_1,int param_2);
 undefined4 swvSkinnedMesh_SkinnedBuffer(int param_1);   /* 0x01010938 GUESS: name, see swv21brew.c */
 int32 swvNode_Depth(const uint8 *node);   /* 0x01010CC8 GUESS: name, see swv21brew.c */
@@ -818,7 +818,7 @@ void swvVertexArray_SetFixed(uint8 *array,int32 firstVertex,int32 numVertices,in
 void swvVertexArray_SetBytesValue(uint8 *array,int32 firstVertex,int32 numVertices,int32 length,const int8 *values);   /* 0x0101FEFC JSR-184 1.1, see swv21brew.c */
 void swvAnimationController_SetActiveIntervalValue(uint8 *controller,int32 start,int32 end);   /* 0x0101FF90 JSR-184 1.1, see swv21brew.c */
 void swvAlignment_RegisterReference(uint8 *trackers,uint8 *node,uint8 *reference);   /* 0x0101FFBC GUESS: name, see swv21brew.c */
-void swvNode_SetAlignment(uint8 *node,uint8 *zReference,int32 zTarget,uint8 *yReference,int32 yTarget);   /* 0x01020104 GUESS: name, see swv21brew.c */
+void swvNode_SetAlignmentValue(uint8 *node,uint8 *zReference,int32 zTarget,uint8 *yReference,int32 yTarget);   /* 0x01020104 GUESS: name, see swv21brew.c */
 void FUN_010201dc(int param_1,int param_2,int param_3);
 void swvLight_SetAttenuationValue(uint8 *light,uint32 constant,uint32 linear,uint32 quadratic);   /* 0x0102023C JSR-184 1.1, see swv21brew.c */
 void FUN_01020290(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5);
@@ -849,7 +849,7 @@ void swvLight_SetIntensityValue(uint8 *light,uint32 intensity);   /* 0x01021B6C 
 void FUN_01021b7c(int param_1,int param_2);
 void FUN_01021bac(int param_1,int param_2,undefined4 param_3,int param_4,int param_5);
 int FUN_01021c7c(int param_1,int param_2,int param_3,int param_4);
-void FUN_01021d10(int param_1);
+void swvNode_InvalidateWorld(uint8 *node);   /* 0x01021D10 GUESS: name, see swv21brew.c */
 void FUN_01021d50(int param_1,int param_2,undefined4 param_3,int param_4);
 void swvFog_SetLinearValue(uint8 *fog,uint32 nearDistance,uint32 farDistance);   /* 0x01021E58 JSR-184 1.1, see swv21brew.c */
 void swvAppearance_SetMaterialValue(uint8 *appearance,uint8 *material);   /* 0x01021E64 GUESS: name, see swv21brew.c */
@@ -861,7 +861,7 @@ void FUN_01022140(int *param_1,undefined4 param_2);
 void swv_ColourFromRGB(int32 *colour,uint32 argb);   /* 0x010221A0 GUESS: name, see swv21brew.c */
 void swvCamera_SetParallelValue(uint8 *camera,uint32 height,uint32 aspectRatio,uint32 nearDistance,uint32 farDistance);   /* 0x010221DC JSR-184 1.1, see swv21brew.c */
 void swvCamera_SetPerspectiveValue(uint8 *camera,uint32 fovy,uint32 aspectRatio,uint32 nearDistance,uint32 farDistance);   /* 0x01022204 JSR-184 1.1, see swv21brew.c */
-void FUN_01022234(int *param_1,int param_2);
+void swvNode_SetPickingEnableValue(uint8 *node,int32 enable);   /* 0x01022234 GUESS: name, see swv21brew.c */
 void swvAppearance_SetPolygonModeValue(uint8 *appearance,uint8 *mode);   /* 0x01022278 GUESS: name, see swv21brew.c */
 void swvRenderer_MakeClipVertex(uint8 *clip,const uint8 *vertex,const int32 *texCoords,int32 count);   /* 0x010222A8 GUESS: name, see swv21brew.c */
 void swvAnimationController_SetPositionValue(uint8 *controller,uint32 sequenceTime,int32 worldTime);   /* 0x01022340 JSR-184 1.1, see swv21brew.c */
@@ -882,7 +882,7 @@ void swvSprite3D_SetAnimatedValue(uint8 *object,int32 property,int32 components,
 void swv_ColourFromBytes(int32 *colour,uint32 red,uint32 green,uint32 blue);   /* 0x01022A6C GUESS: name, see swv21brew.c */
 void FUN_01022a94(int param_1,undefined4 param_2,undefined4 *param_3);
 void FUN_01022acc(undefined1 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-void FUN_01022bb8(int *param_1,int param_2);
+void swvNode_SetRenderingEnableValue(uint8 *node,int32 enable);   /* 0x01022BB8 GUESS: name, see swv21brew.c */
 void FUN_01022bfc(int *param_1,undefined4 param_2);
 undefined4 FUN_01022c5c(int param_1,int param_2,undefined4 param_3,int param_4,int param_5);
 void swvPolygonMode_SetShadingValue(uint8 *mode,int32 shading);   /* 0x01023108 GUESS: name, see swv21brew.c */
@@ -1312,18 +1312,18 @@ int32 swvMorphingMesh_GetWeights(ISwerveObject *po,int32 count,uint32 *weights);
 int32 swvMorphingMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 targetCount,ISwerveObject *const *targets,uint32 submeshCount,ISwerveObject *const *indexBuffers,uint32 appearanceCount,ISwerveObject *const *appearances);   /* 0x010343F4 GUESS: name, see swv21brew.c */
 int32 swvMorphingMesh_InitSingle(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 targetCount,ISwerveObject *const *targets,ISwerveObject *indexBuffer,ISwerveObject *appearance);   /* 0x010346BC GUESS: name, see swv21brew.c */
 int32 swvMorphingMesh_SetWeights(ISwerveObject *po,int32 count,const uint32 *weights);   /* 0x01034834 GUESS: name, see swv21brew.c */
-undefined4 FUN_010348b0(int param_1,int param_2);
-void FUN_0103491c(int param_1,undefined4 *param_2);
-int FUN_01034934(int param_1,ISwerveObject **param_2);
+int32 swvNode_Align(ISwerveObject *po,ISwerveObject *reference);   /* 0x010348B0 GUESS: name, see swv21brew.c */
+void swvNode_GetAlphaFactor(ISwerveObject *po,uint32 *pAlpha);   /* 0x0103491C GUESS: name, see swv21brew.c */
+int32 swvNode_GetParent(ISwerveObject *po,ISwerveObject **ppo);   /* 0x01034934 GUESS: name, see swv21brew.c */
 void swvNode_GetScope(ISwerveObject *po,int32 *pScope);   /* 0x010349A0 JSR-184 1.1, see swv21brew.c */
-undefined4 FUN_010349b8(int param_1,int param_2,int param_3,undefined1 *param_4);
-void FUN_01034a6c(int param_1);
-void FUN_01034b3c(int param_1,byte *param_2);
-void FUN_01034b5c(int param_1,byte *param_2);
-undefined4 FUN_01034b78(int param_1,int param_2,int param_3,int param_4,int param_5);
-undefined4 FUN_01034c3c(int param_1,undefined4 param_2);
-void FUN_01034cd8(int param_1,int param_2);
-void FUN_01034cf0(int param_1,int param_2);
+int32 swvNode_GetTransformTo(ISwerveObject *po,ISwerveObject *target,ISwerveObject *transform, uint8 *pResult);   /* 0x010349B8 GUESS: name, see swv21brew.c */
+void swv_InitVtbl_Node(void **pVtbl);   /* 0x01034A6C GUESS: name, see swv21brew.c */
+void swvNode_IsPickingEnabled(ISwerveObject *po,uint8 *pEnabled);   /* 0x01034B3C GUESS: name, see swv21brew.c */
+void swvNode_IsRenderingEnabled(ISwerveObject *po,uint8 *pEnabled);   /* 0x01034B5C GUESS: name, see swv21brew.c */
+int32 swvNode_SetAlignment(ISwerveObject *po,ISwerveObject *zReference,int32 zTarget, ISwerveObject *yReference,int32 yTarget);   /* 0x01034B78 GUESS: name, see swv21brew.c */
+int32 swvNode_SetAlphaFactor(ISwerveObject *po,uint32 alpha);   /* 0x01034C3C GUESS: name, see swv21brew.c */
+void swvNode_SetPickingEnable(ISwerveObject *po,int32 enable);   /* 0x01034CD8 GUESS: name, see swv21brew.c */
+void swvNode_SetRenderingEnable(ISwerveObject *po,int32 enable);   /* 0x01034CF0 GUESS: name, see swv21brew.c */
 void swvNode_SetScope(ISwerveObject *po,int32 scope);   /* 0x01034D08 JSR-184 1.1, see swv21brew.c */
 int32 swvObject3D_AddAnimationTrack(ISwerveObject *po,ISwerveObject *track);   /* 0x01034D24 JSR-184 1.1, see swv21brew.c */
 int32 swvObject3D_Animate(ISwerveObject *po,int32 worldTime,int32 *pValidity);   /* 0x01034DA8 JSR-184 1.1, see swv21brew.c */
@@ -2169,18 +2169,18 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define DATA_AT_0100255C_OFFSET_4 0xFFFCE048   /* was DAT_010346b4 (word at 0x010346B4); PC-relative offset: + 0x1034514 (the pc) = 0x0100255C */
 #define DATA_AT_0100252C_OFFSET_4 0xFFFCDF8C   /* was DAT_010346b8 (word at 0x010346B8); PC-relative offset: + 0x10345a0 (the pc) = 0x0100252C */
 #define DATA_AT_01002584_OFFSET_3 0xFFFCDE44   /* was DAT_01034830 (word at 0x01034830); PC-relative offset: + 0x1034740 (the pc) = 0x01002584 */
-#define ADDRESS_OF_FUNCTION_01034934_OFFSET 0xFFFFFEB0   /* was DAT_01034b0c (word at 0x01034B0C); PC-relative offset: + 0x1034a84 (the pc) = 0x01034934 */
-#define ADDRESS_OF_FUNCTION_0103491c_OFFSET 0xFFFFFE8C   /* was DAT_01034b10 (word at 0x01034B10); PC-relative offset: + 0x1034a90 (the pc) = 0x0103491C */
-#define ADDRESS_OF_FUNCTION_01034c3c_OFFSET 0x000001A0   /* was DAT_01034b14 (word at 0x01034B14); PC-relative offset: + 0x1034a9c (the pc) = 0x01034C3C */
-#define ADDRESS_OF_FUNCTION_01034b5c_OFFSET 0x000000B4   /* was DAT_01034b18 (word at 0x01034B18); PC-relative offset: + 0x1034aa8 (the pc) = 0x01034B5C */
-#define ADDRESS_OF_FUNCTION_01034cf0_OFFSET 0x0000023C   /* was DAT_01034b1c (word at 0x01034B1C); PC-relative offset: + 0x1034ab4 (the pc) = 0x01034CF0 */
-#define ADDRESS_OF_FUNCTION_01034b3c_OFFSET 0x0000007C   /* was DAT_01034b20 (word at 0x01034B20); PC-relative offset: + 0x1034ac0 (the pc) = 0x01034B3C */
-#define ADDRESS_OF_FUNCTION_01034cd8_OFFSET 0x0000020C   /* was DAT_01034b24 (word at 0x01034B24); PC-relative offset: + 0x1034acc (the pc) = 0x01034CD8 */
+#define ADDRESS_OF_swvNode_GetParent_OFFSET 0xFFFFFEB0   /* was DAT_01034b0c (word at 0x01034B0C); PC-relative offset: + 0x1034a84 (the pc) = 0x01034934 */
+#define ADDRESS_OF_swvNode_GetAlphaFactor_OFFSET 0xFFFFFE8C   /* was DAT_01034b10 (word at 0x01034B10); PC-relative offset: + 0x1034a90 (the pc) = 0x0103491C */
+#define ADDRESS_OF_swvNode_SetAlphaFactor_OFFSET 0x000001A0   /* was DAT_01034b14 (word at 0x01034B14); PC-relative offset: + 0x1034a9c (the pc) = 0x01034C3C */
+#define ADDRESS_OF_swvNode_IsRenderingEnabled_OFFSET 0x000000B4   /* was DAT_01034b18 (word at 0x01034B18); PC-relative offset: + 0x1034aa8 (the pc) = 0x01034B5C */
+#define ADDRESS_OF_swvNode_SetRenderingEnable_OFFSET 0x0000023C   /* was DAT_01034b1c (word at 0x01034B1C); PC-relative offset: + 0x1034ab4 (the pc) = 0x01034CF0 */
+#define ADDRESS_OF_swvNode_IsPickingEnabled_OFFSET 0x0000007C   /* was DAT_01034b20 (word at 0x01034B20); PC-relative offset: + 0x1034ac0 (the pc) = 0x01034B3C */
+#define ADDRESS_OF_swvNode_SetPickingEnable_OFFSET 0x0000020C   /* was DAT_01034b24 (word at 0x01034B24); PC-relative offset: + 0x1034acc (the pc) = 0x01034CD8 */
 #define ADDRESS_OF_swvNode_GetScope_OFFSET 0xFFFFFEC8   /* was DAT_01034b28 (word at 0x01034B28); PC-relative offset: + 0x1034ad8 (the pc) = 0x010349A0 */
 #define ADDRESS_OF_swvNode_SetScope_OFFSET 0x00000224   /* was DAT_01034b2c (word at 0x01034B2C); PC-relative offset: + 0x1034ae4 (the pc) = 0x01034D08 */
-#define ADDRESS_OF_FUNCTION_010349b8_OFFSET 0xFFFFFEC8   /* was DAT_01034b30 (word at 0x01034B30); PC-relative offset: + 0x1034af0 (the pc) = 0x010349B8 */
-#define ADDRESS_OF_FUNCTION_01034b78_OFFSET 0x0000007C   /* was DAT_01034b34 (word at 0x01034B34); PC-relative offset: + 0x1034afc (the pc) = 0x01034B78 */
-#define ADDRESS_OF_FUNCTION_010348b0_OFFSET 0xFFFFFDA8   /* was DAT_01034b38 (word at 0x01034B38); PC-relative offset: + 0x1034b08 (the pc) = 0x010348B0 */
+#define ADDRESS_OF_swvNode_GetTransformTo_OFFSET 0xFFFFFEC8   /* was DAT_01034b30 (word at 0x01034B30); PC-relative offset: + 0x1034af0 (the pc) = 0x010349B8 */
+#define ADDRESS_OF_swvNode_SetAlignment_OFFSET 0x0000007C   /* was DAT_01034b34 (word at 0x01034B34); PC-relative offset: + 0x1034afc (the pc) = 0x01034B78 */
+#define ADDRESS_OF_swvNode_Align_OFFSET 0xFFFFFDA8   /* was DAT_01034b38 (word at 0x01034B38); PC-relative offset: + 0x1034b08 (the pc) = 0x010348B0 */
 #define DATA_AT_0100203C_OFFSET_40 0xFFFCD040   /* was DAT_010350ec (word at 0x010350EC); PC-relative offset: + 0x1034ffc (the pc) = 0x0100203C */
 #define DATA_AT_01001EAC_OFFSET_11 0xFFFCCEA4   /* was DAT_010350f0 (word at 0x010350F0); PC-relative offset: + 0x1035008 (the pc) = 0x01001EAC */
 #define WORD_HEXADECIMAL_FFFCD4EC 0xFFFCD4EC   /* was DAT_010350f4 (word at 0x010350F4); value 0xFFFCD4EC (-207636) */

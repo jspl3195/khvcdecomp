@@ -843,21 +843,22 @@ typedef struct SwerveTransformableVtbl {
     int32 (*slot30)();                                                   /* +0x78 slot 30, 0x0103c680 */
 } SwerveTransformableVtbl;
 
-/* Node: Group, World, Mesh, Camera, Light, Sprite3D (FUN_01034a6c) */
+/* Node: Group, World, Mesh, Camera, Light, Sprite3D (swv_InitVtbl_Node) */
 typedef struct SwerveNodeVtbl {
     SwerveTransformableVtbl base;                                        /* +0x00 - +0x78 */
     int32 (*GetParent)(ISwerveObject *po,void *ppo);                     /* +0x7c slot 31, 0x01034934 */
-    int32 (*GetAlphaFactor)(ISwerveObject *po,void *pAlpha);             /* +0x80 slot 32, 0x0103491c */
+    void (*GetAlphaFactor)(ISwerveObject *po,uint32 *pAlpha);            /* +0x80 slot 32, 0x0103491c */
     int32 (*SetAlphaFactor)(ISwerveObject *po,uint32 alpha);             /* +0x84 slot 33, 0x01034c3c */
-    int32 (*IsRenderingEnabled)(ISwerveObject *po,void *pEnabled);       /* +0x88 slot 34, 0x01034b5c */
-    int32 (*SetRenderingEnable)(ISwerveObject *po,int32 enable);         /* +0x8c slot 35, 0x01034cf0 */
-    int32 (*IsPickingEnabled)(ISwerveObject *po,void *pEnabled);         /* +0x90 slot 36, 0x01034b3c */
-    int32 (*SetPickingEnable)(ISwerveObject *po,int32 enable);           /* +0x94 slot 37, 0x01034cd8 */
+    void (*IsRenderingEnabled)(ISwerveObject *po,void *pEnabled);        /* +0x88 slot 34, 0x01034b5c */
+    void (*SetRenderingEnable)(ISwerveObject *po,int32 enable);          /* +0x8c slot 35, 0x01034cf0 */
+    void (*IsPickingEnabled)(ISwerveObject *po,void *pEnabled);          /* +0x90 slot 36, 0x01034b3c */
+    void (*SetPickingEnable)(ISwerveObject *po,int32 enable);            /* +0x94 slot 37, 0x01034cd8 */
     void (*GetScope)(ISwerveObject *po,int32 *pScope);                   /* +0x98 slot 38, 0x010349a0 */
     void (*SetScope)(ISwerveObject *po,int32 scope);                     /* +0x9c slot 39, 0x01034d08 */
     int32 (*GetTransformTo)(ISwerveObject *po,void *target,void *transform,void *pResult);
                                                                          /* +0xa0 slot 40, 0x010349b8 */
-    int32 (*slot41)();                                                   /* +0xa4 slot 41, 0x01034b78 */
+    int32 (*SetAlignment)(ISwerveObject *po,void *zReference,int32 zTarget,void *yReference,int32 yTarget);
+                                                                         /* +0xa4 slot 41, 0x01034b78 */
     int32 (*Align)(ISwerveObject *po,void *reference);                   /* +0xa8 slot 42, 0x010348b0 */
 } SwerveNodeVtbl;
 

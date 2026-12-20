@@ -3376,15 +3376,15 @@ void FUN_01003474(int param_1,undefined4 param_2)
   return;
 }
 
-/* ==== 0x010034CC  (file offset 0x034CC)  swvNode_Align =============================================== */
+/* ==== 0x010034CC  (file offset 0x034CC)  swvNode_AlignValue ========================================== */
 /* JSR-184 1.1, Node.align(reference) on the node node: a NULL reference is the node itself; otherwise
    error -1301 (IllegalArgumentException) unless it is in the node's scene graph (swvNode_SameSceneGraph);
    then FUN_01003474's work on the node and its children (FUN_0100a02c for each aligned node, with the
    reference), a tail jump in the binary (Ghidra had repeated its code here). Only the BREW wrapper
-   FUN_010348b0 (slot 42) calls it. Evidence: 0x010034cc - 0x01003504 (`movs r4, r1` / `moveq r4, r5`, `bl
+   swvNode_Align (slot 42) calls it. Evidence: 0x010034cc - 0x01003504 (`movs r4, r1` / `moveq r4, r5`, `bl
    0x01012508` with r0 the reference, r1 the node, `bleq` -1301, `mov r1, r4` / `mov r0, r5` / `b
    0x01003474`). */
-void swvNode_Align(uint8 *node,uint8 *reference)
+void swvNode_AlignValue(uint8 *node,uint8 *reference)
 
 {
   if (reference == NULL)
@@ -4533,8 +4533,9 @@ int FUN_0100486c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
    to their common ancestor, each node's transform (FUN_0100f8f8) multiplied in on the way (FUN_0101749c);
    param_2's side inverted (swv_Matrix4Invert, error -1000 (ArithmeticException) when it cannot be);
    returns the common ancestor, or 0 when there is no path (getTransformTo's false) or a node is NULL (the
-   -1302 NullPointerException checks are in the BREW wrapper FUN_010349b8, slot 40). swvNode_GetTransformTo
-   is the boolean getTransformTo on it. A World target (type 0x16) is handled apart. */
+   -1302 NullPointerException checks are in the BREW wrapper swvNode_GetTransformTo, slot 40).
+   swvNode_GetTransformToValue is the boolean getTransformTo on it. A World target (type 0x16) is handled
+   apart. */
 int FUN_010048e4(int param_1,int param_2,undefined4 param_3)
 
 {
@@ -6317,7 +6318,7 @@ undefined8 FUN_01006da4(int param_1,int param_2,int param_3,int param_4)
     uVar3 = *(undefined4 *)(iVar1 + 4);
     uVar2 = *(undefined4 *)(iVar1 + 8);
   }
-  swvNode_SetAlignment((uint8 *)param_1,(uint8 *)uVar2);
+  swvNode_SetAlignmentValue((uint8 *)param_1,(uint8 *)uVar2);
   *(undefined4 *)(param_1 + 0x30) = 0;
   *(undefined4 *)(param_1 + 0x34) = 0;
   piVar4 = *(int **)(param_2 + 0x38);
@@ -13214,8 +13215,8 @@ void swv_ColourScale(int32 *colour,int32 factor)
 
 /* ==== 0x0100F030  (file offset 0x0F030)  FUN_0100f030 ================================================ */
 /* GUESS (not yet rewritten): copies node param_2's alignment into param_1 (a duplicate): the references
-   (mapped through swvNode_HasAncestor / FUN_0100ed84 when they are in the copied subtree) and the
-   targets go to swvNode_SetAlignment (JSR-184 1.1, Node.setAlignment(zRef, zTarget, yRef, yTarget)). */
+   (mapped through swvNode_HasAncestor / FUN_0100ed84 when they are in the copied subtree) and the targets
+   go to swvNode_SetAlignmentValue (JSR-184 1.1, Node.setAlignment(zRef, zTarget, yRef, yTarget)). */
 void FUN_0100f030(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
 
 {
@@ -13243,7 +13244,7 @@ void FUN_0100f030(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
     }
     uVar6 = swvNode_AlignmentTargetY((uint8 *)param_2);
     uVar7 = swvNode_AlignmentTargetZ((uint8 *)param_2);
-    swvNode_SetAlignment((uint8 *)param_1,(uint8 *)uVar3,uVar7,(uint8 *)uVar4,uVar6);
+    swvNode_SetAlignmentValue((uint8 *)param_1,(uint8 *)uVar3,uVar7,(uint8 *)uVar4,uVar6);
   }
   iVar2 = *(int *)(param_1 + 0x38);
   for (iVar1 = *(int *)(param_2 + 0x38); iVar1 != 0; iVar1 = *(int *)(iVar1 + 0x34)) {
@@ -14792,16 +14793,16 @@ uint8 *swvVertexBuffer_GetTexCoordsValue(const uint8 *buffer,uint32 index,int32 
   return texCoords;
 }
 
-/* ==== 0x010108D4  (file offset 0x108D4)  swvNode_GetTransformTo ====================================== */
+/* ==== 0x010108D4  (file offset 0x108D4)  swvNode_GetTransformToValue ================================= */
 /* JSR-184 1.1, Node.getTransformTo(target, transform) on the node node: a matrix on the stack (0x44 bytes:
    16 floats and the flags word) made identity (FUN_01029620), FUN_010048e4(node, target, matrix) (the
    node-to-target matrix; 0 when there is no path), and when there is one the matrix copied
    (swv_Matrix4Assign) into the Transform transform (its matrix at +0xc); 1 then, else 0. The binary also
    sets r1 = 0x3f for FUN_01029620, which neither it nor swv_Matrix4SetIdentity reads (not an argument).
-   Only the BREW wrapper FUN_010349b8 (slot 40, the -1302 NullPointerException checks) calls it. Evidence:
-   0x010108d4 - 0x01010920 (`add r0, sp, #0x4` / `bl 0x01029620`, `bl 0x010048e4` with r0 - r2, `beq` with
-   r0 0, `add r0, r4, #0xc` / `bl 0x01027acc`, `mov r0, #0x1`). */
-int32 swvNode_GetTransformTo(uint8 *node,uint8 *target,uint8 *transform)
+   Only the BREW wrapper swvNode_GetTransformTo (slot 40, the -1302 NullPointerException checks) calls it.
+   Evidence: 0x010108d4 - 0x01010920 (`add r0, sp, #0x4` / `bl 0x01029620`, `bl 0x010048e4` with r0 - r2,
+   `beq` with r0 0, `add r0, r4, #0xc` / `bl 0x01027acc`, `mov r0, #0x1`). */
+int32 swvNode_GetTransformToValue(uint8 *node,uint8 *target,uint8 *transform)
 
 {
   uint32 matrix[17];
@@ -15580,10 +15581,10 @@ uint8 *swvNode_AlignmentReferenceZ(const uint8 *node)
 }
 
 /* ==== 0x01011A0C  (file offset 0x11A0C)  swvNode_AlignmentTargetZ ==================================== */
-/* The target of a node's z alignment (JSR-184 1.1, Node.getAlignmentTarget(Z_AXIS)): its alignment
-   block's (+0x24) first word, or NONE (0x90) when it has no block (the 1.1 default). Evidence:
-   0x01011a0c - 0x01011a1c (`ldr r0, [r0, #0x24]`, `cmp r0, #0`, `moveq r0, #0x90`, `ldrne r0, [r0]`).
-   The z reference is swvNode_AlignmentReferenceZ (+8); FUN_0100f030 passes both to swvNode_SetAlignment
+/* The target of a node's z alignment (JSR-184 1.1, Node.getAlignmentTarget(Z_AXIS)): its alignment block's
+   (+0x24) first word, or NONE (0x90) when it has no block (the 1.1 default). Evidence: 0x01011a0c -
+   0x01011a1c (`ldr r0, [r0, #0x24]`, `cmp r0, #0`, `moveq r0, #0x90`, `ldrne r0, [r0]`). The z reference
+   is swvNode_AlignmentReferenceZ (+8); FUN_0100f030 passes both to swvNode_SetAlignmentValue
    (Node.setAlignment(zRef, zTarget, yRef, yTarget)). */
 int32 swvNode_AlignmentTargetZ(const uint8 *node)
 
@@ -16498,7 +16499,7 @@ int32 swvSprite3D_IsAnimatable(const uint8 *object,int32 property)
    (each walked up its parents, +0x30, to the node with none), else 0. The binary tests three things,
    the other's root being the node, the other being the node's root, or the two roots equal; the first
    two are cases of the third (a root has no parent, so it is its own root), so only the third is
-   written here. Callers: swvNode_Align (JSR-184 1.1, Node.align: -1301 IllegalArgumentException for a
+   written here. Callers: swvNode_AlignValue (JSR-184 1.1, Node.align: -1301 IllegalArgumentException for a
    reference in another graph) and swvGroup_PickCameraValue (JSR-184 1.1, Group.pick: -1300
    IllegalStateException for a camera with no path to the group). Evidence: 0x01012508 - 0x01012558 (`cmp
    r0, #0` / `cmpne r1, #0` / `beq`, two `ldr r2, [r2, #0x30]` loops, `cmp r3, r0` / `cmpne r1, r12` /
@@ -22697,7 +22698,7 @@ void swvCamera_UpdateProjection(int param_1,int param_2)
    (swv_types.h, the alignment reference trackers): swvAlignment_RegisterReference on the tracker list
    (swvAlignment_Trackers) with the z reference (swvNode_AlignmentReferenceZ), then with the y reference
    (swvNode_AlignmentReferenceY; a tail jump, which Ghidra took in, reading r1 - r3 as more parameters).
-   Only swvNode_SetAlignment calls it, after storing the new alignment block. Evidence: 0x01019ebc -
+   Only swvNode_SetAlignmentValue calls it, after storing the new alignment block. Evidence: 0x01019ebc -
    0x01019efc (`bl 0x0100f810`, `bl 0x010119fc` / `bl 0x0101ffbc`, `bl 0x010119d8`, `pop` / `b
    0x0101ffbc`, r0 the list, r1 the node, r2 the reference each time). */
 void swvAlignment_Register(uint8 *node)
@@ -22748,16 +22749,16 @@ void swv_NativeRelease(uint8 *object)
 /* ==== 0x01019F54  (file offset 0x19F54)  swvAlignment_Unregister ===================================== */
 /* GUESS: name. Takes the aligned node node out of the trackers of its alignment references (swv_types.h,
    the alignment reference trackers), when the list (the engine globals, FUN_0102ecec, +0x28) exists: for
-   each tracker whose reference (+4) is node's y or z reference (swvNode_AlignmentReferenceY, then Z;
-   both always called), swvAlignmentTracker_RemoveNode; a tracker left with no node (+0x10) is removed
-   from the list (swvAlignment_RemoveTracker, the last one moved into its place, which the loop then
-   visits) and destroyed (its engine vtable +0, deleting). Called by swvNode_SetAlignment before it drops
-   the old alignment block, and by the Node destructor (FUN_0102c1dc) for a node with one. Ghidra had read
-   a 64-bit result of FUN_0102ecec and lost the destructor's arguments. Evidence: 0x01019f54 - 0x0101a00c
-   (`ldr r0, [r0, #0x28]` / `popeq`, `add r6, r0, #4`, `bl 0x010119d8` / `moveq r8, #1`, `bl 0x010119fc`
-   / `orrs r0, r8, r0` / `beq`, `bl 0x0101a154`, `ldr r0, [r5, #0x10]` / `bne`, `bl 0x0101a2a4` with r0
-   the list + 4 and r1 the index, `movne r1, #1` / `blxne r2`, `sub r4, r4, #1`, the count reloaded at
-   the loop test). */
+   each tracker whose reference (+4) is node's y or z reference (swvNode_AlignmentReferenceY, then Z; both
+   always called), swvAlignmentTracker_RemoveNode; a tracker left with no node (+0x10) is removed from the
+   list (swvAlignment_RemoveTracker, the last one moved into its place, which the loop then visits) and
+   destroyed (its engine vtable +0, deleting). Called by swvNode_SetAlignmentValue before it drops the old
+   alignment block, and by the Node destructor (FUN_0102c1dc) for a node with one. Ghidra had read a 64-bit
+   result of FUN_0102ecec and lost the destructor's arguments. Evidence: 0x01019f54 - 0x0101a00c (`ldr r0,
+   [r0, #0x28]` / `popeq`, `add r6, r0, #4`, `bl 0x010119d8` / `moveq r8, #1`, `bl 0x010119fc` / `orrs r0,
+   r8, r0` / `beq`, `bl 0x0101a154`, `ldr r0, [r5, #0x10]` / `bne`, `bl 0x0101a2a4` with r0 the list + 4
+   and r1 the index, `movne r1, #1` / `blxne r2`, `sub r4, r4, #1`, the count reloaded at the loop test).
+   */
 void swvAlignment_Unregister(uint8 *node)
 
 {
@@ -27583,17 +27584,17 @@ void swvM3G_ReadMesh(uint8 *mesh,uint8 *stream)
 
 /* ==== 0x0101F8AC  (file offset 0x1F8AC)  swvM3G_ReadNode ============================================= */
 /* M3G file format section 11.18, Node (no ObjectType of its own): reads the Node part of a record into the
-   native node: the Transformable part (swvM3G_ReadTransformable); error -1202 (the file is bad) unless
-   bit 1 of the word at +0x40 of the object the node's +0x20 +0x28 points to is set (GUESS: the record's
-   class must be a Node class); then, in the file's order, enableRendering (FUN_01022bb8) and
-   enablePicking (FUN_01022234) (Booleans, FUN_01019618), alphaFactor (a Byte, FUN_01019640: byte / 255,
-   a float at +0x28), scope (+0x2c, FUN_01019abc) and hasAlignment; with an alignment, zTarget and
-   yTarget (NONE 0x90 .. Z_AXIS 0x94, FUN_010196cc) and zReference and yReference (Nodes or null,
-   FUN_0101981c with 1), set by swvNode_SetAlignment (Node.setAlignment(zRef, zTarget, yRef, yTarget)).
-   Called for their Node part by swvM3G_ReadGroup, swvM3G_ReadLight, swvM3G_ReadMesh, swvM3G_ReadCamera
-   and swvM3G_ReadSprite3D. Evidence: 0x0101f8ac - 0x0101f98c (r0 and r1 kept for
-   swvM3G_ReadTransformable: Ghidra had dropped them; `tst r0, #2` / `bleq` the error; r6, r7 the
-   targets, r8 the first reference, `str r7, [sp]` the fifth argument). */
+   native node: the Transformable part (swvM3G_ReadTransformable); error -1202 (the file is bad) unless bit
+   1 of the word at +0x40 of the object the node's +0x20 +0x28 points to is set (GUESS: the record's class
+   must be a Node class); then, in the file's order, enableRendering (swvNode_SetRenderingEnableValue) and
+   enablePicking (swvNode_SetPickingEnableValue) (Booleans, FUN_01019618), alphaFactor (a Byte,
+   FUN_01019640: byte / 255, a float at +0x28), scope (+0x2c, FUN_01019abc) and hasAlignment; with an
+   alignment, zTarget and yTarget (NONE 0x90 .. Z_AXIS 0x94, FUN_010196cc) and zReference and yReference
+   (Nodes or null, FUN_0101981c with 1), set by swvNode_SetAlignmentValue (Node.setAlignment(zRef, zTarget,
+   yRef, yTarget)). Called for their Node part by swvM3G_ReadGroup, swvM3G_ReadLight, swvM3G_ReadMesh,
+   swvM3G_ReadCamera and swvM3G_ReadSprite3D. Evidence: 0x0101f8ac - 0x0101f98c (r0 and r1 kept for
+   swvM3G_ReadTransformable: Ghidra had dropped them; `tst r0, #2` / `bleq` the error; r6, r7 the targets,
+   r8 the first reference, `str r7, [sp]` the fifth argument). */
 void swvM3G_ReadNode(uint8 *node,uint8 *stream)
 
 {
@@ -27604,15 +27605,15 @@ void swvM3G_ReadNode(uint8 *node,uint8 *stream)
   swvM3G_ReadTransformable(node,stream);
   if ((*(uint32 *)(*(uint8 **)(*(uint8 **)(node + 0x20) + 0x28) + 0x40) & 2) == 0)
     swv_Throw(INTEGER_MINUS_1202);
-  FUN_01022bb8((int *)node,FUN_01019618((int32)stream));
-  FUN_01022234((int *)node,FUN_01019618((int32)stream));
+  swvNode_SetRenderingEnableValue(node,(int32)FUN_01019618((int32)stream));
+  swvNode_SetPickingEnableValue(node,(int32)FUN_01019618((int32)stream));
   *(uint32 *)(node + 0x28) = swv_fdiv(swv_fflt(FUN_01019640((int32)stream)),FLOAT_255);
   *(uint32 *)(node + 0x2c) = FUN_01019abc((int32)stream);
   if (FUN_01019618((int32)stream) != 0) {
     zTarget = FUN_010196cc((int32)stream,0x8f,0x95);
     yTarget = FUN_010196cc((int32)stream,0x8f,0x95);
     zReference = (uint8 *)FUN_0101981c((int32)stream,1);
-    swvNode_SetAlignment(node,zReference,zTarget,(uint8 *)FUN_0101981c((int32)stream,1),yTarget);
+    swvNode_SetAlignmentValue(node,zReference,zTarget,(uint8 *)FUN_0101981c((int32)stream,1),yTarget);
   }
 }
 
@@ -28000,7 +28001,7 @@ void swvAlignment_RegisterReference(uint8 *trackers,uint8 *node,uint8 *reference
   }
 }
 
-/* ==== 0x01020104  (file offset 0x20104)  swvNode_SetAlignment ======================================== */
+/* ==== 0x01020104  (file offset 0x20104)  swvNode_SetAlignmentValue =================================== */
 /* GUESS: name. JSR-184 1.1, Node.setAlignment(zRef, zTarget, yRef, yTarget) on the node node: error
    -1301 (IllegalArgumentException) when a reference is the node itself, or when both references are the
    same node with the same target other than NONE (0x90); the old alignment record (+0x24) dropped
@@ -28013,7 +28014,7 @@ void swvAlignment_RegisterReference(uint8 *trackers,uint8 *node,uint8 *reference
    `cmp r7, r5` / `bleq`, `bl 0x01019f54` / `bl 0x01029910`, the `cmpeq` chain, `mov r0, #0x10` / `bl
    0x0102cc00`, `stmiane r0!, {r1, r2}` / `stmiane r0, {r1, r2}`, the four `str` through +0x24, `bl
    0x01019ebc` with r0 the node). */
-void swvNode_SetAlignment(uint8 *node,uint8 *zReference,int32 zTarget,uint8 *yReference,int32 yTarget)
+void swvNode_SetAlignmentValue(uint8 *node,uint8 *zReference,int32 zTarget,uint8 *yReference,int32 yTarget)
 
 {
   uint32 *alignment;
@@ -29633,33 +29634,31 @@ int FUN_01021c7c(int param_1,int param_2,int param_3,int param_4)
   return iVar1;
 }
 
-/* ==== 0x01021D10  (file offset 0x21D10)  FUN_01021d10 ================================================ */
-void FUN_01021d10(int param_1)
+/* ==== 0x01021D10  (file offset 0x21D10)  swvNode_InvalidateWorld ===================================== */
+/* GUESS: name. After a Node's rendering or picking flag is set: walks up the parents (+0x30) to the
+   root and, when the root is a World (its +4 part's engine vtable +4, the object type, gives 22,
+   SWVT_WORLD), empties the World's array at +0x90 (GUESS: its cached render list; FUN_01023184 to 0
+   items, a tail jump: Ghidra had pasted that code here). Reached by tail jumps from
+   swvNode_SetPickingEnableValue and swvNode_SetRenderingEnableValue, called by FUN_010261f0. Evidence:
+   0x01021d10 - 0x01021d4c (`ldr r0, [r0, #0x30]` / `bne` the loop, `ldr r1, [r4, #4]` / `add r0, r4,
+   #4` / `ldr r2, [r1, #4]` / `blx r1`, `cmp r0, #0x16`, `addeq r0, r4, #0x90` / `moveq r1, #0` / `beq
+   0x01023184`). */
+void swvNode_InvalidateWorld(uint8 *node)
 
 {
-  int iVar1;
-  int iVar2;
-  
+  uint8 *root;
+  int32 vtable;
+  int32 type;
+
   do {
-    iVar1 = param_1;
-    param_1 = *(int *)(iVar1 + 0x30);
-  } while (*(int *)(iVar1 + 0x30) != 0);
-  /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-     object's class) */
-  iVar2 = (*(code *)(*(int *)(*(int *)(iVar1 + 4) + 4) + *(int *)(iVar1 + 4)))(iVar1 + 4);
-  if (iVar2 != 0x16) {
-    return;
-  }
-  if (*(int *)(iVar1 + 0x98) != 0) {
-    if (*(int *)(iVar1 + 0x9c) < 0) {
-      iVar2 = *(int *)(iVar1 + 0x90);
-      /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
-         the object's class) */
-      (*(code *)(*(int *)(iVar2 + 4) + iVar2))((int *)(iVar1 + 0x90),0);
-    }
-    *(undefined4 *)(iVar1 + 0x98) = 0;
-  }
-  return;
+    root = node;
+    node = *(uint8 **)(root + 0x30);
+  } while (node != NULL);
+  vtable = *(int32 *)(root + 4);
+  /* engine virtual call, slot +0x4 of the +4 part: the object type */
+  type = (int32)(*(code *)(*(int32 *)(vtable + 4) + vtable))(root + 4);
+  if (type == 0x16)
+    FUN_01023184((int *)(root + 0x90),0);
 }
 
 /* ==== 0x01021D50  (file offset 0x21D50)  FUN_01021d50 ================================================ */
@@ -30006,46 +30005,27 @@ void swvCamera_SetPerspectiveValue(uint8 *camera,uint32 fovy,uint32 aspectRatio,
   *(int32 *)(camera + 0x90) = 1;
 }
 
-/* ==== 0x01022234  (file offset 0x22234)  FUN_01022234 ================================================ */
-void FUN_01022234(int *param_1,int param_2)
+/* ==== 0x01022234  (file offset 0x22234)  swvNode_SetPickingEnableValue =============================== */
+/* GUESS: name. The native side of Node.setPickingEnable (JSR-184 1.1): bit 1 (mask 2) of the flags byte
+   +0x3d cleared for false; for true set, then the engine virtual call +0x24 on the node (for the Node
+   classes 0x01021ea8) and swvNode_InvalidateWorld (a tail jump: Ghidra had pasted its code here).
+   Reached by a tail jump from swvNode_SetPickingEnable (slot), called by swvM3G_ReadNode and the
+   animation target code. Evidence: 0x01022234 - 0x01022274 (`ldrb r0, [r0, #0x3d]`, `biceq r0, r0, #2`
+   / `strbeq` / `popeq`, `orr r0, r0, #2` / `strb`, `ldr r2, [r1, #0x24]` / `blx r1`, `b 0x01021d10`). */
+void swvNode_SetPickingEnableValue(uint8 *node,int32 enable)
 
 {
-  int *piVar1;
-  int iVar2;
-  
-  if (param_2 == 0) {
-    *(byte *)((int)param_1 + 0x3d) = *(byte *)((int)param_1 + 0x3d) & 0xfd;
-    return;
+  int32 vtable;
+
+  if (enable == 0)
+    node[0x3d] = (uint8)(node[0x3d] & ~2);
+  else {
+    node[0x3d] = (uint8)(node[0x3d] | 2);
+    vtable = *(int32 *)node;
+    /* engine virtual call, slot +0x24: for the Node classes 0x01021ea8 */
+    (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(node);
+    swvNode_InvalidateWorld(node);
   }
-  *(byte *)((int)param_1 + 0x3d) = *(byte *)((int)param_1 + 0x3d) | 2;
-  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     swvM3GReader_HasExternalReferences */
-  (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
-  do {
-    piVar1 = param_1;
-    param_1 = (int *)piVar1[0xc];
-  } while ((int *)piVar1[0xc] != (int *)0x0);
-  /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-     object's class) */
-  iVar2 = (*(code *)(*(int *)(piVar1[1] + 4) + piVar1[1]))(piVar1 + 1);
-  if (iVar2 != 0x16) {
-    return;
-  }
-  if (piVar1[0x26] != 0) {
-    if (piVar1[0x27] < 0) {
-      iVar2 = piVar1[0x24];
-      /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
-         the object's class) */
-      (*(code *)(*(int *)(iVar2 + 4) + iVar2))(piVar1 + 0x24,0);
-    }
-    piVar1[0x26] = 0;
-  }
-  return;
 }
 
 /* ==== 0x01022278  (file offset 0x22278)  swvAppearance_SetPolygonModeValue =========================== */
@@ -30526,7 +30506,7 @@ void FUN_0102277c(uint8 *param_1,uint param_2,int32 param_3,uint32 *param_4)
     uVar2 = 0xc < param_2 - 0x100;
     if (param_2 - 0x100 == 0xd) {
       swv_fcmp_b(*param_4,0x3f000000);
-      FUN_01022234((int *)param_1,uVar2);
+      swvNode_SetPickingEnableValue((uint8 *)param_1,(int32)uVar2);
     }
     else {
       uVar2 = 0x113 < param_2;
@@ -30535,7 +30515,7 @@ void FUN_0102277c(uint8 *param_1,uint param_2,int32 param_3,uint32 *param_4)
         return;
       }
       swv_fcmp_b(*param_4,0x3f000000);
-      FUN_01022bb8((int *)param_1,uVar2);
+      swvNode_SetRenderingEnableValue((uint8 *)param_1,(int32)uVar2);
     }
   }
   return;
@@ -30606,7 +30586,7 @@ void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4)
           uVar4 = 0xc < param_2 - 0x100;
           if (param_2 - 0x100 == 0xd) {
             swv_fcmp_b(*param_4,0x3f000000);
-            FUN_01022234(param_1,uVar4);
+            swvNode_SetPickingEnableValue((uint8 *)param_1,(int32)uVar4);
           }
           else {
             uVar4 = 0x113 < param_2;
@@ -30676,7 +30656,7 @@ void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4)
               return;
             }
             swv_fcmp_b(*param_4,0x3f000000);
-            FUN_01022bb8(param_1,uVar4);
+            swvNode_SetRenderingEnableValue((uint8 *)param_1,(int32)uVar4);
           }
         }
         return;
@@ -30869,46 +30849,27 @@ void FUN_01022acc(undefined1 *param_1,undefined4 param_2,undefined4 param_3,unde
   return;
 }
 
-/* ==== 0x01022BB8  (file offset 0x22BB8)  FUN_01022bb8 ================================================ */
-void FUN_01022bb8(int *param_1,int param_2)
+/* ==== 0x01022BB8  (file offset 0x22BB8)  swvNode_SetRenderingEnableValue ============================= */
+/* GUESS: name. The native side of Node.setRenderingEnable (JSR-184 1.1): bit 0 (mask 1) of the flags
+   byte +0x3d cleared for false; for true set, then the engine virtual call +0x24 on the node (for the
+   Node classes 0x01021ea8) and swvNode_InvalidateWorld (a tail jump: Ghidra had pasted its code here).
+   Reached by a tail jump from swvNode_SetRenderingEnable (slot), called by swvM3G_ReadNode and the
+   animation target code. Evidence: 0x01022bb8 - 0x01022bf8 (`ldrb r0, [r0, #0x3d]`, `biceq r0, r0, #1`
+   / `strbeq` / `popeq`, `orr r0, r0, #1` / `strb`, `ldr r2, [r1, #0x24]` / `blx r1`, `b 0x01021d10`). */
+void swvNode_SetRenderingEnableValue(uint8 *node,int32 enable)
 
 {
-  int *piVar1;
-  int iVar2;
-  
-  if (param_2 == 0) {
-    *(byte *)((int)param_1 + 0x3d) = *(byte *)((int)param_1 + 0x3d) & 0xfe;
-    return;
+  int32 vtable;
+
+  if (enable == 0)
+    node[0x3d] = (uint8)(node[0x3d] & ~1);
+  else {
+    node[0x3d] = (uint8)(node[0x3d] | 1);
+    vtable = *(int32 *)node;
+    /* engine virtual call, slot +0x24: for the Node classes 0x01021ea8 */
+    (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(node);
+    swvNode_InvalidateWorld(node);
   }
-  *(byte *)((int)param_1 + 0x3d) = *(byte *)((int)param_1 + 0x3d) | 1;
-  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     swvM3GReader_HasExternalReferences */
-  (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
-  do {
-    piVar1 = param_1;
-    param_1 = (int *)piVar1[0xc];
-  } while ((int *)piVar1[0xc] != (int *)0x0);
-  /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-     object's class) */
-  iVar2 = (*(code *)(*(int *)(piVar1[1] + 4) + piVar1[1]))(piVar1 + 1);
-  if (iVar2 != 0x16) {
-    return;
-  }
-  if (piVar1[0x26] != 0) {
-    if (piVar1[0x27] < 0) {
-      iVar2 = piVar1[0x24];
-      /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
-         the object's class) */
-      (*(code *)(*(int *)(iVar2 + 4) + iVar2))(piVar1 + 0x24,0);
-    }
-    piVar1[0x26] = 0;
-  }
-  return;
 }
 
 /* ==== 0x01022BFC  (file offset 0x22BFC)  FUN_01022bfc ================================================ */
@@ -34610,7 +34571,7 @@ void FUN_010261f0(int param_1)
   if (*(int *)(param_1 + 0x30) == 0) {
     return;
   }
-  FUN_01021d10(param_1);
+  swvNode_InvalidateWorld((uint8 *)param_1);
   iVar1 = *(int *)(*(int *)(param_1 + 0x30) + 0x38);
   if (iVar1 == param_1) {
     *(undefined4 *)(*(int *)(param_1 + 0x30) + 0x38) = *(undefined4 *)(param_1 + 0x34);
@@ -41463,7 +41424,7 @@ void swv_InitVtbl_Camera(void **pVtbl)
                        getProjection(Transform), setGeneric, setParallel, setPerspective
                        (swvCamera_GetProjectionParams .. swvCamera_SetPerspective; the setters check
                        as the spec, setGeneric also refuses a singular matrix). */
-  FUN_01034a6c();
+  swv_InitVtbl_Node(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x2b] = (void *)(ADDRESS_OF_swvCamera_GetProjectionParams_OFFSET + 0x102e168);
   pVtbl[0x2c] = (void *)(ADDRESS_OF_swvCamera_GetProjectionTransform_OFFSET + 0x102e174);
   pVtbl[0x2d] = (void *)(ADDRESS_OF_swvCamera_SetGeneric_OFFSET + 0x102e180);
@@ -44147,7 +44108,7 @@ void swv_InitVtbl_Group(void **pVtbl)
                        (0xc4 bytes = 49 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 9 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names not yet identified. */
-  FUN_01034a6c();
+  swv_InitVtbl_Node(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x2b] = (void *)(ADDRESS_OF_swvGroup_GetChildCount_OFFSET + 0x1030398);
   pVtbl[0x2c] = (void *)(ADDRESS_OF_swvGroup_GetChild_OFFSET + 0x10303a4);
   pVtbl[0x2d] = (void *)(ADDRESS_OF_FUNCTION_01030220_OFFSET + 0x10303b0);
@@ -46587,7 +46548,7 @@ void swv_InitVtbl_Light(void **pVtbl)
                        check as the spec); slots 53 - 56 (pVtbl[0x35] - [0x38]): the attenuation,
                        get constant / linear / quadratic and set (swvLight_GetConstantAttenuation ..
                        swvLight_SetAttenuation). */
-  FUN_01034a6c();
+  swv_InitVtbl_Node(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x2b] = (void *)(ADDRESS_OF_swvLight_GetMode_OFFSET + 0x1032f34);
   pVtbl[0x2c] = (void *)(ADDRESS_OF_swvLight_SetMode_OFFSET + 0x1032f40);
   pVtbl[0x2d] = (void *)(ADDRESS_OF_swvLight_GetColor_OFFSET + 0x1032f4c);
@@ -47581,7 +47542,7 @@ void swv_InitVtbl_Mesh(void **pVtbl)
                        (0xc8 bytes = 50 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 14 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names not yet identified. */
-  FUN_01034a6c();
+  swv_InitVtbl_Node(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x2b] = (void *)(ADDRESS_OF_swvMesh_Init_OFFSET + 0x1033e5c);
   pVtbl[0x2c] = (void *)(ADDRESS_OF_swvMesh_InitSingle_OFFSET + 0x1033e68);
   pVtbl[0x2d] = (void *)(ADDRESS_OF_swvMesh_GetSubmeshCount_OFFSET + 0x1033e74);
@@ -48157,79 +48118,86 @@ int32 swvMorphingMesh_SetWeights(ISwerveObject *po,int32 count,const uint32 *wei
   return result;
 }
 
-/* ==== 0x010348B0  (file offset 0x348B0)  FUN_010348b0 ================================================ */
-undefined4 FUN_010348b0(int param_1,int param_2)
+/* ==== 0x010348B0  (file offset 0x348B0)  swvNode_Align =============================================== */
+/* GUESS: name. ISwerveObject slot 42 (+0xa8) of every Node class (JSR-184 1.1, Node.align; kh_types.h
+   SwerveNodeVtbl.Align): in an error frame, swvNode_AlignValue on the native node and the reference's
+   native object (pNative less 4, NULL kept: the spec's null means the node itself). Returns 0, or on an
+   error its result code (swv_ErrorToResult). Evidence: 0x010348b0 - 0x01034918 (`ldr r0, [r6, #4]` /
+   `subne`, `movs r1, r5` / `ldrne r1, [r5, #4]` / `subne`, `bl 0x010034cc`). */
+int32 swvNode_Align(ISwerveObject *po,ISwerveObject *reference)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_98 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_2 != 0) {
-      iVar2 = *(int *)(param_2 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    swvNode_Align((uint8 *)iVar1,(uint8 *)iVar2);
+  int32 result = 0;
+  int32 error;
+  uint8 *node;
+  uint8 *other;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    node = (uint8 *)po->pNative;
+    if (node != NULL)
+      node -= 4;
+    other = NULL;
+    if (reference != NULL)
+      other = (uint8 *)reference->pNative;
+    if (other != NULL)
+      other -= 4;
+    swvNode_AlignValue(node,other);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0103491C  (file offset 0x3491C)  FUN_0103491c ================================================ */
-void FUN_0103491c(int param_1,undefined4 *param_2)
+/* ==== 0x0103491C  (file offset 0x3491C)  swvNode_GetAlphaFactor ====================================== */
+/* GUESS: name. ISwerveObject slot 32 (+0x80) of every Node class (JSR-184 1.1, Node.getAlphaFactor;
+   kh_types.h SwerveNodeVtbl.GetAlphaFactor): *pAlpha = the native node's (po->pNative, less 4 when not
+   NULL) own alpha factor (+0x28, float bits; swvM3G_ReadNode stores byte / 255 there). Evidence:
+   0x0103491c - 0x01034930 (`ldr r0, [r0, #4]` / `subne r0, r0, #4`, `ldr r0, [r0, #0x28]` / `str r0,
+   [r1]`). */
+void swvNode_GetAlphaFactor(ISwerveObject *po,uint32 *pAlpha)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x28);
-  return;
+  const uint8 *node = (const uint8 *)po->pNative;
+
+  if (node != NULL)
+    node -= 4;
+  *pAlpha = *(const uint32 *)(node + 0x28);
 }
 
-/* ==== 0x01034934  (file offset 0x34934)  FUN_01034934 ================================================ */
-int FUN_01034934(int param_1,ISwerveObject **param_2)
+/* ==== 0x01034934  (file offset 0x34934)  swvNode_GetParent =========================================== */
+/* GUESS: name. ISwerveObject slot 31 (+0x7c) of every Node class (JSR-184 1.1, Node.getParent;
+   kh_types.h SwerveNodeVtbl.GetParent): in an error frame, the native node's (po->pNative, less 4 when
+   not NULL) parent (+0x30; its +4 part, NULL kept) wrapped as a BREW object in *ppo (swv_WrapObject).
+   Returns its result, or on an error the error's result code (swv_ErrorToResult). Evidence: 0x01034934
+   - 0x0103499c (`ldr r0, [r0, #0x30]` / `addne r0, r0, #4`, `bl swv_WrapObject` with r1 ppo). */
+int32 swvNode_GetParent(ISwerveObject *po,ISwerveObject **ppo)
 
 {
-  int iVar1;
-  void *pNative;
-  undefined1 auStack_94 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_94));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_94);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    pNative = *(void **)(iVar1 + 0x30);
-    if (pNative != (void *)0x0) {
-      pNative = (void *)((int)pNative + 4);
-    }
-    iVar1 = swv_WrapObject(pNative,param_2);
+  int32 result = 0;
+  int32 error;
+  uint8 *node;
+  uint8 *parent;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    node = (uint8 *)po->pNative;
+    if (node != NULL)
+      node -= 4;
+    parent = *(uint8 **)(node + 0x30);
+    if (parent != NULL)
+      parent += 4;
+    result = swv_WrapObject(parent,ppo);
     swv_TryPop();
   }
-  else {
-    iVar1 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return iVar1;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x010349A0  (file offset 0x349A0)  swvNode_GetScope ============================================ */
@@ -48247,284 +48215,221 @@ void swvNode_GetScope(ISwerveObject *po,int32 *pScope)
   *pScope = *(const int32 *)(node + 0x2c);
 }
 
-/* ==== 0x010349B8  (file offset 0x349B8)  FUN_010349b8 ================================================ */
-undefined4 FUN_010349b8(int param_1,int param_2,int param_3,undefined1 *param_4)
+/* ==== 0x010349B8  (file offset 0x349B8)  swvNode_GetTransformTo ====================================== */
+/* GUESS: name. ISwerveObject slot 40 (+0xa0) of every Node class (JSR-184 1.1, Node.getTransformTo;
+   kh_types.h SwerveNodeVtbl.GetTransformTo): in an error frame, the native objects (pNative less 4,
+   NULL kept) of the node, of the target Node and of the Transform (error -1302, NullPointerException,
+   for either NULL, as the spec), then *pResult = swvNode_GetTransformToValue(node, target, transform)
+   (a byte: false when there is no path). Returns 0, or on an error its result code (swv_ErrorToResult).
+   Evidence: 0x010349b8 - 0x01034a64 (the three `ldrne` / `subne`, `moveq r0, r8` / `bleq swv_Throw`
+   twice, `bl 0x010108d4` / `strb r0, [sb]`). */
+int32 swvNode_GetTransformTo(ISwerveObject *po,ISwerveObject *target,ISwerveObject *transform,
+                             uint8 *pResult)
 
 {
-  undefined4 uVar1;
-  undefined1 uVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  undefined4 uVar6;
-  undefined1 auStack_a4 [136];
-  
-  uVar6 = 0;
-  iVar3 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a4));   /* Ghidra had dropped it */
-  if (iVar3 == 0) {
-    swv_TryArm(auStack_a4);
-    uVar1 = INTEGER_MINUS_1302;
-    iVar3 = *(int *)(param_1 + 4);
-    if (iVar3 != 0) {
-      iVar3 = iVar3 + -4;
-    }
-    iVar4 = 0;
-    if (param_2 != 0) {
-      iVar4 = *(int *)(param_2 + 4);
-    }
-    if (iVar4 != 0) {
-      iVar4 = iVar4 + -4;
-    }
-    if (iVar4 == 0) {
+  int32 result = 0;
+  int32 error;
+  uint8 *node;
+  uint8 *other;
+  uint8 *matrix;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    node = (uint8 *)po->pNative;
+    if (node != NULL)
+      node -= 4;
+    other = NULL;
+    if (target != NULL)
+      other = (uint8 *)target->pNative;
+    if (other != NULL)
+      other -= 4;
+    if (other == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    iVar5 = 0;
-    if (param_3 != 0) {
-      iVar5 = *(int *)(param_3 + 4);
-    }
-    if (iVar5 != 0) {
-      iVar5 = iVar5 + -4;
-    }
-    if (iVar5 == 0) {
-      swv_Throw(uVar1);
-    }
-    uVar2 = swvNode_GetTransformTo((uint8 *)iVar3,(uint8 *)iVar4,(uint8 *)iVar5);
-    *param_4 = uVar2;
+    matrix = NULL;
+    if (transform != NULL)
+      matrix = (uint8 *)transform->pNative;
+    if (matrix != NULL)
+      matrix -= 4;
+    if (matrix == NULL)
+      swv_Throw(INTEGER_MINUS_1302);
+    *pResult = (uint8)swvNode_GetTransformToValue(node,other,matrix);
     swv_TryPop();
   }
-  else {
-    uVar6 = swv_ErrorToResult(iVar3);   /* Ghidra had dropped it */
-  }
-  return uVar6;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x01034A6C  (file offset 0x34A6C)  FUN_01034a6c ================================================ */
-void FUN_01034a6c(int param_1)
+/* ==== 0x01034A6C  (file offset 0x34A6C)  swv_InitVtbl_Node =========================================== */
+/* Fills the Node slots (from +0x7c, slot 31 on) of a BREW Node vtable after the Transformable ones
+   (FUN_0103c170 with pVtbl: Ghidra had dropped it, r0 passed through); called by the InitVtbl functions
+   of Group, Camera, Light, Mesh and Sprite3D with their pVtbl (r0 passed through as well). Slots 31 -
+   42 (pVtbl[0x1f] - [0x2a]): kh_types.h SwerveNodeVtbl. Evidence: 0x01034a6c - 0x01034b08 (`mov r4,
+   r0`, `bl 0x0103c170`, the twelve `ldr r0, [pc, #N]` / `add r0, pc, r0` / `str r0, [r4,
+   #0x7c..0xa8]`). */
+void swv_InitVtbl_Node(void **pVtbl)
 
 {
-  FUN_0103c170();
-  *(int *)(param_1 + 0x7c) = ADDRESS_OF_FUNCTION_01034934_OFFSET + 0x1034a84;
-  *(int *)(param_1 + 0x80) = ADDRESS_OF_FUNCTION_0103491c_OFFSET + 0x1034a90;
-  *(int *)(param_1 + 0x84) = ADDRESS_OF_FUNCTION_01034c3c_OFFSET + 0x1034a9c;
-  *(int *)(param_1 + 0x88) = ADDRESS_OF_FUNCTION_01034b5c_OFFSET + 0x1034aa8;
-  *(int *)(param_1 + 0x8c) = ADDRESS_OF_FUNCTION_01034cf0_OFFSET + 0x1034ab4;
-  *(int *)(param_1 + 0x90) = ADDRESS_OF_FUNCTION_01034b3c_OFFSET + 0x1034ac0;
-  *(int *)(param_1 + 0x94) = ADDRESS_OF_FUNCTION_01034cd8_OFFSET + 0x1034acc;
-  *(int *)(param_1 + 0x98) = ADDRESS_OF_swvNode_GetScope_OFFSET + 0x1034ad8;
-  *(int *)(param_1 + 0x9c) = ADDRESS_OF_swvNode_SetScope_OFFSET + 0x1034ae4;
-  *(int *)(param_1 + 0xa0) = ADDRESS_OF_FUNCTION_010349b8_OFFSET + 0x1034af0;
-  *(int *)(param_1 + 0xa4) = ADDRESS_OF_FUNCTION_01034b78_OFFSET + 0x1034afc;
-  *(int *)(param_1 + 0xa8) = ADDRESS_OF_FUNCTION_010348b0_OFFSET + 0x1034b08;
-  return;
+  FUN_0103c170((int)pVtbl);
+  pVtbl[0x1f] = (void *)(ADDRESS_OF_swvNode_GetParent_OFFSET + 0x1034a84);
+  pVtbl[0x20] = (void *)(ADDRESS_OF_swvNode_GetAlphaFactor_OFFSET + 0x1034a90);
+  pVtbl[0x21] = (void *)(ADDRESS_OF_swvNode_SetAlphaFactor_OFFSET + 0x1034a9c);
+  pVtbl[0x22] = (void *)(ADDRESS_OF_swvNode_IsRenderingEnabled_OFFSET + 0x1034aa8);
+  pVtbl[0x23] = (void *)(ADDRESS_OF_swvNode_SetRenderingEnable_OFFSET + 0x1034ab4);
+  pVtbl[0x24] = (void *)(ADDRESS_OF_swvNode_IsPickingEnabled_OFFSET + 0x1034ac0);
+  pVtbl[0x25] = (void *)(ADDRESS_OF_swvNode_SetPickingEnable_OFFSET + 0x1034acc);
+  pVtbl[0x26] = (void *)(ADDRESS_OF_swvNode_GetScope_OFFSET + 0x1034ad8);
+  pVtbl[0x27] = (void *)(ADDRESS_OF_swvNode_SetScope_OFFSET + 0x1034ae4);
+  pVtbl[0x28] = (void *)(ADDRESS_OF_swvNode_GetTransformTo_OFFSET + 0x1034af0);
+  pVtbl[0x29] = (void *)(ADDRESS_OF_swvNode_SetAlignment_OFFSET + 0x1034afc);
+  pVtbl[0x2a] = (void *)(ADDRESS_OF_swvNode_Align_OFFSET + 0x1034b08);
 }
 
-/* ==== 0x01034B3C  (file offset 0x34B3C)  FUN_01034b3c ================================================ */
-void FUN_01034b3c(int param_1,byte *param_2)
+/* ==== 0x01034B3C  (file offset 0x34B3C)  swvNode_IsPickingEnabled ==================================== */
+/* GUESS: name. ISwerveObject slot 36 (+0x90) of every Node class (JSR-184 1.1, Node.isPickingEnabled;
+   kh_types.h SwerveNodeVtbl.IsPickingEnabled): *pEnabled = the native node's (po->pNative, less 4 when
+   not NULL) flag, bit 1 of the flags byte +0x3d. Evidence: 0x01034b3c - 0x01034b58 (`ldrb r0, [r0,
+   #0x3d]`, `and r0, r2, r0, lsr #1` with r2 1 / `strb r0, [r1]`). */
+void swvNode_IsPickingEnabled(ISwerveObject *po,uint8 *pEnabled)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(byte *)(iVar1 + 0x3d) >> 1 & 1;
-  return;
+  const uint8 *node = (const uint8 *)po->pNative;
+
+  if (node != NULL)
+    node -= 4;
+  *pEnabled = (uint8)((node[0x3d] >> 1) & 1);
 }
 
-/* ==== 0x01034B5C  (file offset 0x34B5C)  FUN_01034b5c ================================================ */
-void FUN_01034b5c(int param_1,byte *param_2)
+/* ==== 0x01034B5C  (file offset 0x34B5C)  swvNode_IsRenderingEnabled ================================== */
+/* GUESS: name. ISwerveObject slot 34 (+0x88) of every Node class (JSR-184 1.1, Node.isRenderingEnabled;
+   kh_types.h SwerveNodeVtbl.IsRenderingEnabled): *pEnabled = the native node's (po->pNative, less 4
+   when not NULL) flag, bit 0 of the flags byte +0x3d. Evidence: 0x01034b5c - 0x01034b78 (`ldrb r0, [r0,
+   #0x3d]`, `and r0, r0, #1` / `strb r0, [r1]`). */
+void swvNode_IsRenderingEnabled(ISwerveObject *po,uint8 *pEnabled)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(byte *)(iVar1 + 0x3d) & 1;
-  return;
+  const uint8 *node = (const uint8 *)po->pNative;
+
+  if (node != NULL)
+    node -= 4;
+  *pEnabled = (uint8)(node[0x3d] & 1);
 }
 
-/* ==== 0x01034B78  (file offset 0x34B78)  FUN_01034b78 ================================================ */
-undefined4 FUN_01034b78(int param_1,int param_2,int param_3,int param_4,int param_5)
+/* ==== 0x01034B78  (file offset 0x34B78)  swvNode_SetAlignment ======================================== */
+/* GUESS: name. ISwerveObject slot 41 (+0xa4) of every Node class (JSR-184 1.1, Node.setAlignment(Node,
+   int, Node, int); kh_types.h SwerveNodeVtbl.SetAlignment): in an error frame, the native node (pNative
+   less 4), the z reference's native object (NULL kept), error -1301 (IllegalArgumentException) unless
+   zTarget is NONE .. Z_AXIS (144 - 148), the y reference's native object, the same check of yTarget,
+   then swvNode_SetAlignmentValue (which does the spec's other checks). Returns 0, or on an error its
+   result code (swv_ErrorToResult). Evidence: 0x01034b78 - 0x01034c34 (`sub r0, r4, #0x90` / `cmp r0,
+   #4` / `blhi swv_Throw`, the same with r5, `str r5, [sp]` / `bl 0x01020104`). */
+int32 swvNode_SetAlignment(ISwerveObject *po,ISwerveObject *zReference,int32 zTarget,
+                           ISwerveObject *yReference,int32 yTarget)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  undefined4 uVar5;
-  undefined1 auStack_a8 [136];
-  
-  uVar5 = 0;
-  iVar2 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a8));   /* Ghidra had dropped it */
-  if (iVar2 == 0) {
-    swv_TryArm(auStack_a8);
-    uVar1 = INTEGER_MINUS_1301;
-    iVar2 = *(int *)(param_1 + 4);
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    iVar3 = 0;
-    if (param_2 != 0) {
-      iVar3 = *(int *)(param_2 + 4);
-    }
-    if (iVar3 != 0) {
-      iVar3 = iVar3 + -4;
-    }
-    if (4 < param_3 - 0x90U) {
+  int32 result = 0;
+  int32 error;
+  uint8 *node;
+  uint8 *zNode;
+  uint8 *yNode;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    node = (uint8 *)po->pNative;
+    if (node != NULL)
+      node -= 4;
+    zNode = NULL;
+    if (zReference != NULL)
+      zNode = (uint8 *)zReference->pNative;
+    if (zNode != NULL)
+      zNode -= 4;
+    if ((uint32)(zTarget - 0x90) > 4)
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    iVar4 = 0;
-    if (param_4 != 0) {
-      iVar4 = *(int *)(param_4 + 4);
-    }
-    if (iVar4 != 0) {
-      iVar4 = iVar4 + -4;
-    }
-    if (4 < param_5 - 0x90U) {
-      swv_Throw(uVar1);
-    }
-    swvNode_SetAlignment((uint8 *)iVar2,(uint8 *)iVar3,param_3,(uint8 *)iVar4,param_5);
+    yNode = NULL;
+    if (yReference != NULL)
+      yNode = (uint8 *)yReference->pNative;
+    if (yNode != NULL)
+      yNode -= 4;
+    if ((uint32)(yTarget - 0x90) > 4)
+      swv_Throw(INTEGER_MINUS_1301);
+    swvNode_SetAlignmentValue(node,zNode,zTarget,yNode,yTarget);
     swv_TryPop();
   }
-  else {
-    uVar5 = swv_ErrorToResult(iVar2);   /* Ghidra had dropped it */
-  }
-  return uVar5;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x01034C3C  (file offset 0x34C3C)  FUN_01034c3c ================================================ */
-undefined4 FUN_01034c3c(int param_1,undefined4 param_2)
+/* ==== 0x01034C3C  (file offset 0x34C3C)  swvNode_SetAlphaFactor ====================================== */
+/* GUESS: name. ISwerveObject slot 33 (+0x84) of every Node class (JSR-184 1.1, Node.setAlphaFactor;
+   kh_types.h SwerveNodeVtbl.SetAlphaFactor): in an error frame, the alpha checked by swv_CheckFloat
+   (error -1001 for a denormal, an infinity or a NaN) and refused with error -1301
+   (IllegalArgumentException, as the spec) unless 0 <= alpha <= 1: swv_fcmp_c(swv_CheckFloat(0), alpha)
+   and `bhi` (!FLOAT_LE(0, alpha)), else swv_fcmp_b(swv_CheckFloat(1.0), alpha) and `bhs` (FLOAT_GE);
+   then stored in the native node (+0x28). Returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x01034c3c - 0x01034cd0 (`bl swv_CheckFloat` three times, `bl
+   swv_fcmp_c` / `bhi`, `mov r0, #0x3f800000`, `bl swv_fcmp_b` / `bhs`, `bl swv_Throw`, `str r4, [r6,
+   #0x28]`). */
+int32 swvNode_SetAlphaFactor(ISwerveObject *po,uint32 alpha)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined1 uVar4;
-  undefined1 uVar5;
-  undefined1 auStack_98 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  uVar4 = 1;
-  if (iVar1 != 0) {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-    return uVar2;
+  int32 result = 0;
+  int32 error;
+  uint8 *node;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    node = (uint8 *)po->pNative;
+    if (node != NULL)
+      node -= 4;
+    alpha = swv_CheckFloat(alpha);
+    if ((swv_fcmp_c(swv_CheckFloat(0),alpha), !FLOAT_LE(0,alpha)) ||
+        (swv_fcmp_b(swv_CheckFloat(0x3f800000),alpha), !FLOAT_GE(0x3f800000,alpha)))
+      swv_Throw(INTEGER_MINUS_1301);
+    *(uint32 *)(node + 0x28) = alpha;
+    swv_TryPop();
   }
-  swv_TryArm(auStack_98);
-  iVar1 = *(int *)(param_1 + 4);
-  uVar5 = iVar1 == 0;
-  if (!(bool)uVar5) {
-    iVar1 = iVar1 + -4;
-  }
-  uVar2 = swv_CheckFloat(param_2);
-  uVar3 = swv_CheckFloat(0);
-  swv_fcmp_c(uVar3,uVar2);
-  if (!(bool)uVar4 || (bool)uVar5) {
-    uVar3 = swv_CheckFloat(0x3f800000);
-    swv_fcmp_b(uVar3,uVar2);
-    if ((bool)uVar4) goto LAB_01034cb4;
-  }
-  swv_Throw(INTEGER_MINUS_1301);
-LAB_01034cb4:
-  *(undefined4 *)(iVar1 + 0x28) = uVar2;
-  swv_TryPop();
-  return 0;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x01034CD8  (file offset 0x34CD8)  FUN_01034cd8 ================================================ */
-void FUN_01034cd8(int param_1,int param_2)
+/* ==== 0x01034CD8  (file offset 0x34CD8)  swvNode_SetPickingEnable ==================================== */
+/* GUESS: name. ISwerveObject slot 37 (+0x94) of every Node class (JSR-184 1.1, Node.setPickingEnable;
+   kh_types.h SwerveNodeVtbl.SetPickingEnable): swvNode_SetPickingEnableValue on the native node
+   (po->pNative, less 4 when not NULL) with enable != 0 (a tail jump: Ghidra had pasted its code here).
+   Evidence: 0x01034cd8 - 0x01034cec (`subne r0, r0, #4`, `cmp r1, #0` / `movne r1, #1`, `b
+   0x01022234`). */
+void swvNode_SetPickingEnable(ISwerveObject *po,int32 enable)
 
 {
-  int *piVar1;
-  int iVar2;
-  int *piVar3;
-  
-  piVar3 = *(int **)(param_1 + 4);
-  if (piVar3 != (int *)0x0) {
-    piVar3 = piVar3 + -1;
-  }
-  if (param_2 == 0) {
-    *(byte *)((int)piVar3 + 0x3d) = *(byte *)((int)piVar3 + 0x3d) & 0xfd;
-    return;
-  }
-  *(byte *)((int)piVar3 + 0x3d) = *(byte *)((int)piVar3 + 0x3d) | 2;
-  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     swvM3GReader_HasExternalReferences */
-  (*(code *)(*(int *)(*piVar3 + 0x24) + *piVar3))(piVar3);
-  do {
-    piVar1 = piVar3;
-    piVar3 = (int *)piVar1[0xc];
-  } while ((int *)piVar1[0xc] != (int *)0x0);
-  /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-     object's class) */
-  iVar2 = (*(code *)(*(int *)(piVar1[1] + 4) + piVar1[1]))(piVar1 + 1);
-  if (iVar2 != 0x16) {
-    return;
-  }
-  if (piVar1[0x26] != 0) {
-    if (piVar1[0x27] < 0) {
-      iVar2 = piVar1[0x24];
-      /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
-         the object's class) */
-      (*(code *)(*(int *)(iVar2 + 4) + iVar2))(piVar1 + 0x24,0);
-    }
-    piVar1[0x26] = 0;
-  }
-  return;
+  uint8 *node = (uint8 *)po->pNative;
+
+  if (node != NULL)
+    node -= 4;
+  swvNode_SetPickingEnableValue(node,enable != 0);
 }
 
-/* ==== 0x01034CF0  (file offset 0x34CF0)  FUN_01034cf0 ================================================ */
-void FUN_01034cf0(int param_1,int param_2)
+/* ==== 0x01034CF0  (file offset 0x34CF0)  swvNode_SetRenderingEnable ================================== */
+/* GUESS: name. ISwerveObject slot 35 (+0x8c) of every Node class (JSR-184 1.1, Node.setRenderingEnable;
+   kh_types.h SwerveNodeVtbl.SetRenderingEnable): swvNode_SetRenderingEnableValue on the native node
+   (po->pNative, less 4 when not NULL) with enable != 0 (a tail jump: Ghidra had pasted its code here).
+   Evidence: 0x01034cf0 - 0x01034d04 (`subne r0, r0, #4`, `cmp r1, #0` / `movne r1, #1`, `b
+   0x01022bb8`). */
+void swvNode_SetRenderingEnable(ISwerveObject *po,int32 enable)
 
 {
-  int *piVar1;
-  int iVar2;
-  int *piVar3;
-  
-  piVar3 = *(int **)(param_1 + 4);
-  if (piVar3 != (int *)0x0) {
-    piVar3 = piVar3 + -1;
-  }
-  if (param_2 == 0) {
-    *(byte *)((int)piVar3 + 0x3d) = *(byte *)((int)piVar3 + 0x3d) & 0xfe;
-    return;
-  }
-  *(byte *)((int)piVar3 + 0x3d) = *(byte *)((int)piVar3 + 0x3d) | 1;
-  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-     Texture2D's 0x01021e94, Image2D's and Class24's swvImage2D_Width, ProceduralImage's
-     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     swvM3GReader_HasExternalReferences */
-  (*(code *)(*(int *)(*piVar3 + 0x24) + *piVar3))(piVar3);
-  do {
-    piVar1 = piVar3;
-    piVar3 = (int *)piVar1[0xc];
-  } while ((int *)piVar1[0xc] != (int *)0x0);
-  /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-     object's class) */
-  iVar2 = (*(code *)(*(int *)(piVar1[1] + 4) + piVar1[1]))(piVar1 + 1);
-  if (iVar2 != 0x16) {
-    return;
-  }
-  if (piVar1[0x26] != 0) {
-    if (piVar1[0x27] < 0) {
-      iVar2 = piVar1[0x24];
-      /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
-         the object's class) */
-      (*(code *)(*(int *)(iVar2 + 4) + iVar2))(piVar1 + 0x24,0);
-    }
-    piVar1[0x26] = 0;
-  }
-  return;
+  uint8 *node = (uint8 *)po->pNative;
+
+  if (node != NULL)
+    node -= 4;
+  swvNode_SetRenderingEnableValue(node,enable != 0);
 }
 
 /* ==== 0x01034D08  (file offset 0x34D08)  swvNode_SetScope ============================================ */
@@ -52377,7 +52282,7 @@ void swv_InitVtbl_Sprite3D(void **pVtbl)
                        (0xd8 bytes = 54 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 18 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names not yet identified. */
-  FUN_01034a6c();
+  swv_InitVtbl_Node(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x2b] = (void *)(ADDRESS_OF_FUNCTION_01038e84_OFFSET + 0x1038ddc);
   pVtbl[0x2c] = (void *)(ADDRESS_OF_FUNCTION_01038c8c_OFFSET + 0x1038de8);
   pVtbl[0x2d] = (void *)(ADDRESS_OF_FUNCTION_01038f50_OFFSET + 0x1038df4);

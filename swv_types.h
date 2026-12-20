@@ -486,8 +486,9 @@ typedef struct SwvKeyframeSequence {
  *                     and its descendants; FUN_0100f950 makes the node's matrix again and clears it;
  *                     swvSkinnedMesh_MarkMovedBones reads it for the bones)
  * The alignment targets (JSR-184 1.1, Node constants): NONE 0x90, ORIGIN 0x91, X_AXIS 0x92, Y_AXIS 0x93,
- * Z_AXIS 0x94; swvNode_SetAlignment (Node.setAlignment) stores them, the range 0x90 - 0x94 is checked by
- * its callers (-1301 in the BREW wrapper FUN_01034b78, -1202 in the M3G Node reader, FUN_010196cc). */
+ * Z_AXIS 0x94; swvNode_SetAlignmentValue (Node.setAlignment) stores them, the range 0x90 - 0x94 is checked
+ * by its callers (-1301 in the BREW wrapper swvNode_SetAlignment, -1202 in the M3G Node reader,
+ * FUN_010196cc). */
 
 /* ---- Node alignment reference trackers (no struct yet) -----------------------------------------
  * For each node used as an alignment reference the engine keeps a tracker of the nodes aligned to it,
@@ -499,7 +500,7 @@ typedef struct SwvKeyframeSequence {
  *   +0x04             the reference node (a plain pointer: no reference count is taken)
  *   +0x08             an engine dynamic array (vtable 0x010023CC) of the aligned nodes: +0xc the
  *                     items, +0x10 the count, +0x14 the capacity
- * swvNode_SetAlignment unregisters the node (swvAlignment_Unregister: out of the trackers of its old
+ * swvNode_SetAlignmentValue unregisters the node (swvAlignment_Unregister: out of the trackers of its old
  * references, an emptied tracker destroyed), then registers it with the tracker of each new non-NULL
  * reference (swvAlignment_Register, swvAlignment_RegisterReference: found or made). The Node destructor
  * (FUN_0102c1dc) unregisters the node and destroys the tracker of which it is the reference
