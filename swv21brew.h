@@ -475,14 +475,14 @@ void FUN_010080e4(int param_1);
 void FUN_01008104(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,undefined4 param_6,int *param_7);
 void FUN_01008144(int param_1,int param_2,int param_3,int param_4);
 void swvMorphingMesh_InitSingleValue(uint8 *mesh,uint8 *vertexBuffer,uint32 targetCount,uint8 **targets,uint8 *indexBuffer,uint8 *appearance);   /* 0x01008184 GUESS: name, see swv21brew.c */
-void FUN_010081ec(int param_1,undefined4 param_2,int param_3,int param_4,undefined4 param_5, undefined4 param_6,undefined4 param_7,undefined4 param_8);
+void swvMorphingMesh_InitValue(uint8 *mesh,uint8 *vertexBuffer,int32 targetCount,uint8 **targets, int32 submeshCount,uint8 **indexBuffers,int32 appearanceCount,uint8 **appearances);   /* 0x010081EC GUESS: name, see swv21brew.c */
 void FUN_010082f0(int param_1,int param_2,undefined4 param_3);
 uint32 swvSectionZlib_Init(uint8 *section,void *sink);
 void swvKeyframeSequence_Construct(SwvKeyframeSequence *sequence,int32 keyframeCount,int32 componentCount,int32 interpolation);   /* 0x01008398 GUESS: name, see swv21brew.c */
 void FUN_0100844c(int param_1,int param_2,int param_3,int param_4,int param_5);
 void FUN_01008540(int param_1,int param_2,int param_3,int param_4);
 void swvMesh_InitSingleValue(uint8 *mesh,uint8 *vertexBuffer,uint8 *indexBuffer,uint8 *appearance);   /* 0x010085E8 GUESS: name, see swv21brew.c */
-void FUN_01008624(int param_1,int param_2,int param_3,int param_4,int param_5,int param_6);
+void swvMesh_InitValue(uint8 *mesh,uint8 *vertexBuffer,int32 submeshCount,uint8 **indexBuffers, int32 appearanceCount,uint8 **appearances);   /* 0x01008624 GUESS: name, see swv21brew.c */
 void swvAlignmentTracker_SetReference(uint8 *tracker,uint8 *reference);   /* 0x01008744 GUESS: name, see swv21brew.c */
 uint FUN_01008c54(undefined4 param_1,uint param_2,uint param_3,int param_4);
 int FUN_01009638(int param_1,int param_2);
@@ -1085,7 +1085,7 @@ void FUN_0102baf0(int32 *holder,int32 deleting);
 void FUN_0102bb44(int *param_1,int param_2);
 void FUN_0102bba0(int *param_1,int param_2);
 void FUN_0102bbf8(int *param_1,int param_2);
-void FUN_0102bef4(int *param_1,int param_2);
+void swvCleanupHolder_Destroy(uint8 **holder,int32 deleting);   /* 0x0102BEF4 GUESS: name, see swv21brew.c */
 void FUN_0102bf50(int *param_1,int param_2);
 void FUN_0102bfc8(int *param_1,int param_2);
 void FUN_0102c1dc(int *param_1,int param_2);

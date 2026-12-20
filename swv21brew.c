@@ -7576,7 +7576,7 @@ void FUN_010080e4(int param_1)
 }
 
 /* ==== 0x01008104  (file offset 0x08104)  FUN_01008104 ================================================ */
-/* GUESS (not yet rewritten): the other SkinnedMesh constructor: FUN_01008624 (GUESS: the Mesh
+/* GUESS (not yet rewritten): the other SkinnedMesh constructor: swvMesh_InitValue (GUESS: the Mesh
    part with several submeshes), then a tail jump to FUN_010231c4 with the skeleton param_7; Ghidra
    repeated FUN_010231c4's code here. */
 void FUN_01008104(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
@@ -7586,7 +7586,8 @@ void FUN_01008104(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
   undefined4 uVar1;
   int iVar2;
   
-  FUN_01008624(param_1,param_2,param_3,param_4,param_5,param_6,param_4);
+  swvMesh_InitValue((uint8 *)param_1,(uint8 *)param_2,(int32)param_3,(uint8 **)param_4,(int32)param_5,
+                    (uint8 **)param_6);   /* Ghidra had added a seventh argument */
   if (param_7 == (int *)0x0) {
     swv_Throw(INTEGER_MINUS_1302);
   }
@@ -7628,11 +7629,12 @@ void FUN_01008144(int param_1,int param_2,int param_3,int param_4)
 
 /* ==== 0x01008184  (file offset 0x08184)  swvMorphingMesh_InitSingleValue ============================= */
 /* GUESS: name. The native side of the one-submesh MorphingMesh constructor (JSR-184 1.1,
-   MorphingMesh(VertexBuffer, VertexBuffer[], IndexBuffer, Appearance)): FUN_010081ec, the general one,
-   with one submesh: the index buffer's and the appearance's +4 parts (NULL kept) as one-item arrays on
-   the stack. Called by swvMorphingMesh_InitSingle. Evidence: 0x01008184 - 0x010081e8 (`addne r0, r0,
-   #4` / `str r0, [sp, #0x18]`, `addne r0, r1, #4` / `str r0, [sp, #0x14]`, `mov r0, #1` / `add r1, sp,
-   #0x18` / `mov r2, #1` / `add r3, sp, #0x14` / `stm sp, {r0, r1, r2, r3}`, `bl FUN_010081ec`). */
+   MorphingMesh(VertexBuffer, VertexBuffer[], IndexBuffer, Appearance)): swvMorphingMesh_InitValue, the
+   general one, with one submesh: the index buffer's and the appearance's +4 parts (NULL kept) as one-item
+   arrays on the stack. Called by swvMorphingMesh_InitSingle. Evidence: 0x01008184 - 0x010081e8 (`addne r0,
+   r0, #4` / `str r0, [sp, #0x18]`, `addne r0, r1, #4` / `str r0, [sp, #0x14]`, `mov r0, #1` / `add r1, sp,
+   #0x18` / `mov r2, #1` / `add r3, sp, #0x14` / `stm sp, {r0, r1, r2, r3}`, `bl
+   swvMorphingMesh_InitValue`). */
 void swvMorphingMesh_InitSingleValue(uint8 *mesh,uint8 *vertexBuffer,uint32 targetCount,uint8 **targets,
                                      uint8 *indexBuffer,uint8 *appearance)
 
@@ -7644,43 +7646,47 @@ void swvMorphingMesh_InitSingleValue(uint8 *mesh,uint8 *vertexBuffer,uint32 targ
     indexPart += 4;
   if (appearancePart != NULL)
     appearancePart += 4;
-  FUN_010081ec((int)mesh,(undefined4)vertexBuffer,(int)targetCount,(int)targets,1,(undefined4)&indexPart,1,
-               (undefined4)&appearancePart);
+  swvMorphingMesh_InitValue(mesh,vertexBuffer,(int32)targetCount,targets,1,&indexPart,1,&appearancePart);
 }
 
-/* ==== 0x010081EC  (file offset 0x081EC)  FUN_010081ec ================================================ */
-void FUN_010081ec(int param_1,undefined4 param_2,int param_3,int param_4,undefined4 param_5,
-                 undefined4 param_6,undefined4 param_7,undefined4 param_8)
+/* ==== 0x010081EC  (file offset 0x081EC)  swvMorphingMesh_InitValue =================================== */
+/* GUESS: name. The native side of the MorphingMesh constructors (JSR-184 1.1,
+   MorphingMesh(VertexBuffer, VertexBuffer[], IndexBuffer[], Appearance[])): error -1301
+   (IllegalArgumentException) when there is no morph target; the Mesh part set up by swvMesh_InitValue
+   (base vertex buffer, submeshes, appearances); the target array (+0xc4, items at +0xc8) sized to
+   targetCount and zeroed, the weight array (+0xd4, items at +0xd8) sized to it; then for each target
+   its +4 part made a native (-4, NULL kept), stored and, when not NULL, its reference count (+8)
+   raised, error -1302 (NullPointerException) for a NULL one, and its weight set to 0. Called by
+   swvMorphingMesh_Init and swvMorphingMesh_InitSingleValue. Evidence: 0x010081ec - 0x010082c0 (`cmp r2,
+   #0` / `blle swv_Throw`, `stm sp, {sb, sl}` / `bl 0x01008624` with six arguments: Ghidra had added a
+   seventh, `add r0, r4, #0xc4` / `bl 0x01023184`, `lsl r2, r5, #2` / `bl 0x01039df0`, `add r0, r4,
+   #0xd4` / `bl 0x01023184`, the loop `subne r0, r0, #4` / `addne r0, r0, #4` / `ldrne r1, [r0, #4]`,
+   `bleq swv_Throw`, `str r8, [r0]` with 0). */
+void swvMorphingMesh_InitValue(uint8 *mesh,uint8 *vertexBuffer,int32 targetCount,uint8 **targets,
+                               int32 submeshCount,uint8 **indexBuffers,int32 appearanceCount,
+                               uint8 **appearances)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  int iVar3;
-  
-  iVar3 = param_4;
-  if (param_3 < 1) {
+  int32 i;
+  uint8 *target;
+
+  if (targetCount < 1)
     swv_Throw(INTEGER_MINUS_1301);
+  swvMesh_InitValue(mesh,vertexBuffer,submeshCount,indexBuffers,appearanceCount,appearances);
+  FUN_01023184((int *)(mesh + 0xc4),targetCount);
+  thunk_swv_memset(*(void **)(mesh + 0xc8),0,(uint32)targetCount << 2);
+  FUN_01023184((int *)(mesh + 0xd4),targetCount);
+  for (i = 0; i < targetCount; i++) {
+    target = targets[i];
+    if (target != NULL)
+      target -= 4;
+    (*(uint8 ***)(mesh + 0xc8))[i] = target;
+    if (target != NULL)
+      *(int32 *)(target + 8) += 1;
+    if ((*(uint8 ***)(mesh + 0xc8))[i] == NULL)
+      swv_Throw(INTEGER_MINUS_1302);
+    (*(uint32 **)(mesh + 0xd8))[i] = 0;
   }
-  FUN_01008624(param_1,param_2,param_5,param_6,param_7,param_8,iVar3);
-  FUN_01023184(param_1 + 0xc4,param_3);
-  thunk_swv_memset(*(undefined4 *)(param_1 + 200),0,param_3 << 2);
-  FUN_01023184(param_1 + 0xd4,param_3);
-  uVar1 = INTEGER_MINUS_1302;
-  for (iVar3 = 0; iVar3 < param_3; iVar3 = iVar3 + 1) {
-    iVar2 = *(int *)(param_4 + iVar3 * 4);
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    *(int *)(*(int *)(param_1 + 200) + iVar3 * 4) = iVar2;
-    if (iVar2 != 0) {
-      *(int *)(iVar2 + 8) = *(int *)(iVar2 + 8) + 1;
-    }
-    if (*(int *)(*(int *)(param_1 + 200) + iVar3 * 4) == 0) {
-      swv_Throw(uVar1);
-    }
-    *(undefined4 *)(*(int *)(param_1 + 0xd8) + iVar3 * 4) = 0;
-  }
-  return;
 }
 
 /* ==== 0x010082F0  (file offset 0x082F0)  FUN_010082f0 ================================================ */
@@ -7885,11 +7891,11 @@ void FUN_01008540(int param_1,int param_2,int param_3,int param_4)
 
 /* ==== 0x010085E8  (file offset 0x085E8)  swvMesh_InitSingleValue ===================================== */
 /* GUESS: name. The native side of the one-submesh Mesh constructor (JSR-184 1.1, Mesh(VertexBuffer,
-   IndexBuffer, Appearance)): FUN_01008624, the general one, with one submesh: the index buffer's and
-   the appearance's +4 parts (NULL kept) as one-item arrays on the stack. Called by swvMesh_InitSingle
-   and by the SkinnedMesh constructor FUN_010080e4 (which passes r1 - r3 through). Evidence: 0x010085e8
-   - 0x01008620 (`addne r2, r2, #4` / `str r2, [sp, #0x10]`, `addne r2, r3, #4` / `str r2, [sp, #0xc]`,
-   `mov r2, #1`, `add r3, sp, #0xc` / `stm sp, {r2, r3}`, `add r3, sp, #0x10`, `bl FUN_01008624`; Ghidra
+   IndexBuffer, Appearance)): swvMesh_InitValue, the general one, with one submesh: the index buffer's and
+   the appearance's +4 parts (NULL kept) as one-item arrays on the stack. Called by swvMesh_InitSingle and
+   by the SkinnedMesh constructor FUN_010080e4 (which passes r1 - r3 through). Evidence: 0x010085e8 -
+   0x01008620 (`addne r2, r2, #4` / `str r2, [sp, #0x10]`, `addne r2, r3, #4` / `str r2, [sp, #0xc]`, `mov
+   r2, #1`, `add r3, sp, #0xc` / `stm sp, {r2, r3}`, `add r3, sp, #0x10`, `bl swvMesh_InitValue`; Ghidra
    had dropped all the arguments). */
 void swvMesh_InitSingleValue(uint8 *mesh,uint8 *vertexBuffer,uint8 *indexBuffer,uint8 *appearance)
 
@@ -7901,62 +7907,59 @@ void swvMesh_InitSingleValue(uint8 *mesh,uint8 *vertexBuffer,uint8 *indexBuffer,
     indexPart += 4;
   if (appearancePart != NULL)
     appearancePart += 4;
-  FUN_01008624((int)mesh,(int)vertexBuffer,1,(int)&indexPart,1,(int)&appearancePart);
+  swvMesh_InitValue(mesh,vertexBuffer,1,&indexPart,1,&appearancePart);
 }
 
-/* ==== 0x01008624  (file offset 0x08624)  FUN_01008624 ================================================ */
-void FUN_01008624(int param_1,int param_2,int param_3,int param_4,int param_5,int param_6)
+/* ==== 0x01008624  (file offset 0x08624)  swvMesh_InitValue =========================================== */
+/* GUESS: name. The native side of the Mesh constructors (JSR-184 1.1, Mesh(VertexBuffer, IndexBuffer[],
+   Appearance[])): error -1301 (IllegalArgumentException) when there is no submesh, or when the
+   appearances are given and fewer than the submeshes; the vertex buffer stored (+0x88) and its
+   reference count (+8) raised; the index buffer array (+0x8c, items at +0x90) and the appearance array
+   (+0x9c, items at +0xa0) sized to submeshCount and zeroed; then for each submesh error -1302
+   (NullPointerException) for a NULL index buffer, its reference count (+4 of its +4 part) raised and it
+   stored as a native (-4); when the appearances are given, each stored as a native (-4, NULL kept) and,
+   when not NULL, its reference count raised. Called by swvMesh_Init, swvMesh_InitSingleValue,
+   swvMorphingMesh_InitValue and the SkinnedMesh constructor FUN_01008104. Evidence: 0x01008624 -
+   0x01008738 (`cmp r2, #0` / `blle swv_Throw`, `cmp r7, #0` / `cmpne r8, r5` / `bllt swv_Throw`, `str
+   sl, [r4, #0x88]` / `ldr r1, [sl, #8]`, the two `bl 0x01023184` / `movgt r2, r8` / `blgt 0x01039df0`:
+   Ghidra had dropped the sizes, the loop `bleq swv_Throw`, `ldr r1, [r0, #4]` / `add` / `str`, `subne
+   r0, r0, #4`, `cmp r7, #0` / `beq`). */
+void swvMesh_InitValue(uint8 *mesh,uint8 *vertexBuffer,int32 submeshCount,uint8 **indexBuffers,
+                       int32 appearanceCount,uint8 **appearances)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  int iVar3;
-  
-  uVar1 = INTEGER_MINUS_1301;
-  if (param_3 < 1) {
+  int32 i;
+  uint8 *native;
+
+  if (submeshCount < 1)
     swv_Throw(INTEGER_MINUS_1301);
-  }
-  iVar3 = 0;
-  if (param_6 != 0) {
-    iVar3 = param_5 - param_3;
-  }
-  if (iVar3 < 0 != (param_6 != 0 && SBORROW4(param_5,param_3))) {
-    swv_Throw(uVar1);
-  }
-  *(int *)(param_1 + 0x88) = param_2;
-  *(int *)(param_2 + 8) = *(int *)(param_2 + 8) + 1;
-  FUN_01023184(param_1 + 0x8c,param_3);
-  if (0 < param_3) {
-    thunk_swv_memset(*(undefined4 *)(param_1 + 0x90),0);
-  }
-  FUN_01023184(param_1 + 0x9c,param_3);
-  if (0 < param_3) {
-    thunk_swv_memset(*(undefined4 *)(param_1 + 0xa0),0);
-  }
-  uVar1 = INTEGER_MINUS_1302;
-  for (iVar3 = 0; iVar3 < param_3; iVar3 = iVar3 + 1) {
-    if (*(int *)(param_4 + iVar3 * 4) == 0) {
-      swv_Throw(uVar1);
-    }
-    iVar2 = *(int *)(param_4 + iVar3 * 4);
-    *(int *)(iVar2 + 4) = *(int *)(iVar2 + 4) + 1;
-    iVar2 = *(int *)(param_4 + iVar3 * 4);
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    *(int *)(*(int *)(param_1 + 0x90) + iVar3 * 4) = iVar2;
-    if (param_6 != 0) {
-      iVar2 = *(int *)(param_6 + iVar3 * 4);
-      if (iVar2 != 0) {
-        iVar2 = iVar2 + -4;
-      }
-      *(int *)(*(int *)(param_1 + 0xa0) + iVar3 * 4) = iVar2;
-      if (iVar2 != 0) {
-        *(int *)(iVar2 + 8) = *(int *)(iVar2 + 8) + 1;
-      }
+  if (appearances != NULL && appearanceCount < submeshCount)
+    swv_Throw(INTEGER_MINUS_1301);
+  *(uint8 **)(mesh + 0x88) = vertexBuffer;
+  *(int32 *)(vertexBuffer + 8) += 1;
+  FUN_01023184((int *)(mesh + 0x8c),submeshCount);
+  if (submeshCount > 0)
+    thunk_swv_memset(*(void **)(mesh + 0x90),0,(uint32)submeshCount << 2);
+  FUN_01023184((int *)(mesh + 0x9c),submeshCount);
+  if (submeshCount > 0)
+    thunk_swv_memset(*(void **)(mesh + 0xa0),0,(uint32)submeshCount << 2);
+  for (i = 0; i < submeshCount; i++) {
+    if (indexBuffers[i] == NULL)
+      swv_Throw(INTEGER_MINUS_1302);
+    *(int32 *)(indexBuffers[i] + 4) += 1;
+    native = indexBuffers[i];
+    if (native != NULL)
+      native -= 4;
+    (*(uint8 ***)(mesh + 0x90))[i] = native;
+    if (appearances != NULL) {
+      native = appearances[i];
+      if (native != NULL)
+        native -= 4;
+      (*(uint8 ***)(mesh + 0xa0))[i] = native;
+      if (native != NULL)
+        *(int32 *)(native + 8) += 1;
     }
   }
-  return;
 }
 
 /* ==== 0x01008744  (file offset 0x08744)  swvAlignmentTracker_SetReference ============================ */
@@ -39210,33 +39213,32 @@ void FUN_0102be9c(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x0102BEF4  (file offset 0x2BEF4)  FUN_0102bef4 ================================================ */
-void FUN_0102bef4(int *param_1,int param_2)
+/* ==== 0x0102BEF4  (file offset 0x2BEF4)  swvCleanupHolder_Destroy ==================================== */
+/* GUESS: name. The destructor of a one-word holder of an object on the cleanup stack (a local of its
+   callers, given with deleting 0), like FUN_0102b194 but popping through swvCleanupStack_Pop: when it
+   holds one, the object is popped from the cleanup stack (swv_CleanupStack), destroyed through its
+   engine vtable +0 (deleting) and the holder cleared; when deleting is set the holder is freed
+   (helper_free's third entry, 0x01029910; a tail jump). Called by swvMorphingMesh_Init and
+   swvMorphingMesh_InitSingle on their target arrays. Evidence: 0x0102bef4 - 0x0102bf4c (`ldr r5, [r0]`
+   / `beq`, `bl 0x0100f8e8` / `mov r1, r5` / `bl 0x0101715c`, `ldr r0, [r4]` reloaded, `blxne r2` with
+   r1 1, `str r0, [r4]` with 0, `cmp r6, #0` / `bne 0x01029910`). */
+void swvCleanupHolder_Destroy(uint8 **holder,int32 deleting)
 
 {
-  undefined4 uVar1;
-  int *piVar2;
-  int iVar3;
-  
-  iVar3 = *param_1;
-  if (iVar3 != 0) {
-    uVar1 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar1,iVar3);
-    piVar2 = (int *)*param_1;
-    if (piVar2 != (int *)0x0) {
-      /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by
-         the object's class); slot 0 is the destructor */
-      (*(code *)(*(int *)*piVar2 + *piVar2))(piVar2,1);
+  uint8 *object = *holder;
+  int32 vtable;
+
+  if (object != NULL) {
+    swvCleanupStack_Pop(swv_CleanupStack(),(int32)object);
+    if (*holder != NULL) {
+      vtable = *(int32 *)*holder;
+      /* engine virtual call, slot +0x0: the held object's destructor, deleting (1) */
+      (*(code *)(*(int32 *)vtable + vtable))(*holder,1);
     }
-    *param_1 = 0;
+    *holder = NULL;
   }
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  if (deleting != 0)
+    helper_free(holder);
 }
 
 /* ==== 0x0102BF50  (file offset 0x2BF50)  FUN_0102bf50 ================================================ */
@@ -47635,17 +47637,17 @@ void swv_InitVtbl_Mesh(void **pVtbl)
 /* ==== 0x01033EC4  (file offset 0x33EC4)  swvMesh_Init ================================================ */
 /* GUESS: name. ISwerveObject slot 43 (+0xac) of Mesh (JSR-184 1.1, Mesh(VertexBuffer, IndexBuffer[],
    Appearance[]): the constructor's arguments; kh_types.h SwerveMeshVtbl.Init): in an error frame, the
-   vertex buffer's native object (its pNative less 4; error -1302 when the buffer or its native is
-   NULL), then two engine arrays (swv_New_2(0x10), swvArray_Construct, class vtables 0x0100255C /
-   0x0100252C, each pushed on the cleanup stack) sized (FUN_01023184) and filled with the native objects
-   of the index buffers and of the appearances (NULL kept; error -1302 when the index array has no
-   items, i.e. no submesh), handed with their counts to FUN_01008624 on the native mesh (po->pNative
-   less 4), then both popped off the cleanup stack and destroyed (engine slot 0 with 1), appearances
-   first. JSR-184's checks (null items, lengths) are FUN_01008624's. Returns 0, or on an error its
-   result code (swv_ErrorToResult). Evidence: 0x01033ec4 - 0x010340c0 (`ldrne r0, [r4, #4]` / `subne sb,
-   r0, #4`, `bleq swv_Throw`, the two `mov r0, #0x10` / `bl swv_New_2` / `bl swvArray_Construct` / `str
-   r0, [r4]` / `bl swv_CleanupStack` / `bl swvCleanupStack_Push` / `bl FUN_01023184` and loops, `bl
-   FUN_01008624` with the counts and the arrays' items, the two `bl swvCleanupStack_Pop` / `blxne r2`). */
+   vertex buffer's native object (its pNative less 4; error -1302 when the buffer or its native is NULL),
+   then two engine arrays (swv_New_2(0x10), swvArray_Construct, class vtables 0x0100255C / 0x0100252C, each
+   pushed on the cleanup stack) sized (FUN_01023184) and filled with the native objects of the index
+   buffers and of the appearances (NULL kept; error -1302 when the index array has no items, i.e. no
+   submesh), handed with their counts to swvMesh_InitValue on the native mesh (po->pNative less 4), then
+   both popped off the cleanup stack and destroyed (engine slot 0 with 1), appearances first. JSR-184's
+   checks (null items, lengths) are swvMesh_InitValue's. Returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x01033ec4 - 0x010340c0 (`ldrne r0, [r4, #4]` / `subne sb, r0, #4`, `bleq
+   swv_Throw`, the two `mov r0, #0x10` / `bl swv_New_2` / `bl swvArray_Construct` / `str r0, [r4]` / `bl
+   swv_CleanupStack` / `bl swvCleanupStack_Push` / `bl FUN_01023184` and loops, `bl swvMesh_InitValue` with
+   the counts and the arrays' items, the two `bl swvCleanupStack_Pop` / `blxne r2`). */
 int32 swvMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 submeshCount,
                    ISwerveObject *const *indexBuffers,uint32 appearanceCount,
                    ISwerveObject *const *appearances)
@@ -47713,8 +47715,7 @@ int32 swvMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 submeshC
     mesh = (uint8 *)po->pNative;
     if (mesh != NULL)
       mesh -= 4;
-    FUN_01008624((int)mesh,(int)buffer,(int)submeshCount,(int)indexItems,(int)appearanceCount,
-                 (int)appearanceItems);
+    swvMesh_InitValue(mesh,buffer,(int32)submeshCount,indexItems,(int32)appearanceCount,appearanceItems);
     if (appearanceArray != NULL) {
       swvCleanupStack_Pop(swv_CleanupStack(),(int32)appearanceArray);
       /* delete: its own NULL check; engine virtual call, slot +0x0: the destructor */
@@ -47959,18 +47960,18 @@ void swv_InitVtbl_MorphingMesh(void **pVtbl)
 
 /* ==== 0x010343F4  (file offset 0x343F4)  swvMorphingMesh_Init ======================================== */
 /* GUESS: name. ISwerveObject slot 50 (+0xc8) of MorphingMesh (JSR-184 1.1, MorphingMesh(VertexBuffer,
-   VertexBuffer[], IndexBuffer[], Appearance[]): the constructor's arguments): as swvMesh_Init with a
-   third engine array first: in an error frame, the base vertex buffer's native object (error -1302 when
-   NULL), then the morph targets' (class vtable 0x01002584), the index buffers' (0x0100255C) and the
-   appearances' (0x0100252C) native objects in engine arrays (swv_New_2(0x10), swvArray_Construct,
-   pushed on the cleanup stack, FUN_01023184; error -1302 when the targets' or the index buffers' array
-   has no items), handed with their counts to FUN_010081ec on the native mesh; the appearance and index
-   arrays popped and destroyed (engine slot 0 with 1), the targets' array through FUN_0102bef4(&array,
+   VertexBuffer[], IndexBuffer[], Appearance[]): the constructor's arguments): as swvMesh_Init with a third
+   engine array first: in an error frame, the base vertex buffer's native object (error -1302 when NULL),
+   then the morph targets' (class vtable 0x01002584), the index buffers' (0x0100255C) and the appearances'
+   (0x0100252C) native objects in engine arrays (swv_New_2(0x10), swvArray_Construct, pushed on the cleanup
+   stack, FUN_01023184; error -1302 when the targets' or the index buffers' array has no items), handed
+   with their counts to swvMorphingMesh_InitValue on the native mesh; the appearance and index arrays
+   popped and destroyed (engine slot 0 with 1), the targets' array through swvCleanupHolder_Destroy(&array,
    0) (pop, destroy, clear). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence:
    0x010343f4 - 0x010346a8 (`bleq swv_Throw` three times, the three `bl swv_New_2` / `bl
    swvArray_Construct` / `bl swvCleanupStack_Push` / `bl FUN_01023184` and loops, `str r8, [sp, #0x14]`,
-   `bl FUN_010081ec` with eight arguments, the two `bl swvCleanupStack_Pop` / `blxne r2`, `add r0, sp,
-   #0x14` / `bl FUN_0102bef4`). */
+   `bl swvMorphingMesh_InitValue` with eight arguments, the two `bl swvCleanupStack_Pop` / `blxne r2`, `add
+   r0, sp, #0x14` / `bl swvCleanupHolder_Destroy`). */
 int32 swvMorphingMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 targetCount,
                            ISwerveObject *const *targets,uint32 submeshCount,
                            ISwerveObject *const *indexBuffers,uint32 appearanceCount,
@@ -48060,8 +48061,8 @@ int32 swvMorphingMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 
     mesh = (uint8 *)po->pNative;
     if (mesh != NULL)
       mesh -= 4;
-    FUN_010081ec((int)mesh,(undefined4)buffer,(int)targetCount,(int)targetItems,(undefined4)submeshCount,
-                 (undefined4)indexItems,(undefined4)appearanceCount,(undefined4)appearanceItems);
+    swvMorphingMesh_InitValue(mesh,buffer,(int32)targetCount,targetItems,(int32)submeshCount,indexItems,
+                              (int32)appearanceCount,appearanceItems);
     if (appearanceArray != NULL) {
       swvCleanupStack_Pop(swv_CleanupStack(),(int32)appearanceArray);
       /* delete: its own NULL check; engine virtual call, slot +0x0: the destructor */
@@ -48078,7 +48079,7 @@ int32 swvMorphingMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 
         (*(code *)(*(int32 *)vtable + vtable))(indexArray,1);
       }
     }
-    FUN_0102bef4((int *)&targetArray,0);
+    swvCleanupHolder_Destroy(&targetArray,0);
     swv_TryPop();
   }
   else
@@ -48088,16 +48089,16 @@ int32 swvMorphingMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 
 
 /* ==== 0x010346BC  (file offset 0x346BC)  swvMorphingMesh_InitSingle ================================== */
 /* GUESS: name. ISwerveObject slot 51 (+0xcc) of MorphingMesh (JSR-184 1.1, MorphingMesh(VertexBuffer,
-   VertexBuffer[], IndexBuffer, Appearance): the one-submesh constructor's arguments): in an error
-   frame, the base vertex buffer's native object (error -1302 when NULL), the morph targets' native
-   objects in an engine array (swv_New_2(0x10), swvArray_Construct, class vtable 0x01002584, pushed on
-   the cleanup stack, FUN_01023184; error -1302 when it has no items), the index buffer's native object
-   (error -1302 when NULL) and the appearance's (may be NULL) handed to swvMorphingMesh_InitSingleValue
-   on the native mesh; the array released through FUN_0102bef4(&array, 0). Returns 0, or on an error its
-   result code (swv_ErrorToResult). Evidence: 0x010346bc - 0x01034828 (`moveq r0, fp` / `bleq swv_Throw`
-   three times, `bl swv_New_2` / `bl swvArray_Construct` / `str r4, [sp, #8]` / `bl
-   swvCleanupStack_Push` / `bl FUN_01023184` and the loop, `bl 0x01008184` with six arguments, `add r0,
-   sp, #8` / `bl FUN_0102bef4`). */
+   VertexBuffer[], IndexBuffer, Appearance): the one-submesh constructor's arguments): in an error frame,
+   the base vertex buffer's native object (error -1302 when NULL), the morph targets' native objects in an
+   engine array (swv_New_2(0x10), swvArray_Construct, class vtable 0x01002584, pushed on the cleanup stack,
+   FUN_01023184; error -1302 when it has no items), the index buffer's native object (error -1302 when
+   NULL) and the appearance's (may be NULL) handed to swvMorphingMesh_InitSingleValue on the native mesh;
+   the array released through swvCleanupHolder_Destroy(&array, 0). Returns 0, or on an error its result
+   code (swv_ErrorToResult). Evidence: 0x010346bc - 0x01034828 (`moveq r0, fp` / `bleq swv_Throw` three
+   times, `bl swv_New_2` / `bl swvArray_Construct` / `str r4, [sp, #8]` / `bl swvCleanupStack_Push` / `bl
+   FUN_01023184` and the loop, `bl 0x01008184` with six arguments, `add r0, sp, #8` / `bl
+   swvCleanupHolder_Destroy`). */
 int32 swvMorphingMesh_InitSingle(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 targetCount,
                                  ISwerveObject *const *targets,ISwerveObject *indexBuffer,
                                  ISwerveObject *appearance)
@@ -48160,7 +48161,7 @@ int32 swvMorphingMesh_InitSingle(ISwerveObject *po,ISwerveObject *vertexBuffer,u
     if (mesh != NULL)
       mesh -= 4;
     swvMorphingMesh_InitSingleValue(mesh,buffer,targetCount,targetItems,indices,look);
-    FUN_0102bef4((int *)&targetArray,0);
+    swvCleanupHolder_Destroy(&targetArray,0);
     swv_TryPop();
   }
   else
