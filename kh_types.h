@@ -1074,7 +1074,7 @@ typedef struct SwerveAnimationControllerVtbl {
 /* Loader (not an Object3D) */
 typedef struct SwerveLoaderVtbl {
     ISwerveObjectVtbl object;                                              /* +0x00 slots 0-2 */
-    int32 (*slot3)();                                                    /* +0x0c slot 3, 0x01039a28 */
+    int32 (*LoadBuffer)(ISwerveObject *po,int32 length,const void *data); /* +0x0c slot 3, 0x01039a28 */
     int32 (*Load)(ISwerveObject *po,void *name);                         /* +0x10 slot 4, 0x01039aac */
     int32 (*GetObjectCount)(ISwerveObject *po,void *pCount);             /* +0x14 slot 5, 0x01039a10 */
     int32 (*GetObject)(ISwerveObject *po,int32 index,void *ppo);         /* +0x18 slot 6, 0x010399c4 */

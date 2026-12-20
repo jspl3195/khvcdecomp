@@ -25478,6 +25478,35 @@ void swvM3GRecord_Begin(uint8 *record,int32 length,uint8 *objects,uint8 *referen
   swvM3GRecord_Reset(record,length);
 }
 
+/* ==== 0x0101D8F4  (file offset 0x1D8F4)  swvM3GReader_SetExternalReference =========================== */
+/* GUESS: name. A routine Ghidra has no function for, reached only by swvLoader_SetExternalReference's
+   tail jump (0x010339a0). Resolves the reader's last pending External Reference (M3G file format
+   section 10.2): its object index, the last of the word array at +0xd0 (items +0xd4, count +0xd8),
+   names the object table's (+0xa0, items +0xa4) entry that object replaces: the new object's reference
+   count (its +4 part's +4) taken, the old entry's dropped (swv_NativeRelease of its +4 part), then the
+   pending list shortened by one (its last item moved into the removed place, itself). Evidence:
+   0x0101d8f4 - 0x0101d970 (`ldr r0, [r0, #0xd8]` / `sub r7, r0, #1`, `ldr r0, [r4, #0xd4]` / `ldr r6`,
+   `ldr r0, [r4, #0xa4]`, `addne r0, r0, #4`, `addne r5, r1, #4` / `ldrne r1, [r5, #4]` / `addne r1, r1,
+   #1`, `blne swv_NativeRelease`, `subne r0, r5, #4` / `str r0, [r1]`, `str r0, [r4, #0xd8]`, `str r0,
+   [r1, r7, lsl #2]`). */
+void swvM3GReader_SetExternalReference(uint8 *reader,uint8 *object)
+
+{
+  int32 last = *(int32 *)(reader + 0xd8) - 1;
+  int32 index = (*(int32 **)(reader + 0xd4))[last];
+  uint8 *previous = (*(uint8 ***)(reader + 0xa4))[index];
+
+  if (previous != NULL)
+    previous += 4;
+  if (object != NULL)
+    (*(int32 *)(object + 4 + 4))++;
+  if (previous != NULL)
+    swv_NativeRelease(previous);
+  (*(uint8 ***)(reader + 0xa4))[index] = object;
+  *(int32 *)(reader + 0xd8) = *(int32 *)(reader + 0xd8) - 1;
+  (*(int32 **)(reader + 0xd4))[last] = (*(int32 **)(reader + 0xd4))[*(int32 *)(reader + 0xd8)];
+}
+
 /* ==== 0x0101D974  (file offset 0x1D974)  FUN_0101d974 ================================================ */
 void FUN_0101d974(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4)
 
@@ -46798,86 +46827,75 @@ int32 swvLight_SetSpotExponent(ISwerveObject *po,uint32 exponent)
   return result;
 }
 
-/* ==== 0x01033338  (file offset 0x33338)  FUN_01033338 ================================================ */
-undefined8 FUN_01033338(int param_1,uint param_2,uint param_3,int param_4)
+/* ==== 0x01033338  (file offset 0x33338)  swvLoader_ReadBuffer ======================================== */
+/* GUESS: name. Loads an M3G (or, with allowSwerve, Swerve) file held in memory (length bytes at data) into
+   the BREW Loader object po, swvLoader_LoadStream's counterpart for a buffer: swvLoader_Begin; when the
+   reader wants data (-1), swvLoader_Feed of the whole buffer; when it stops part-way (the External
+   References' section read, a result >= 0) the referenced files are fetched
+   (swvLoader_FetchExternalReferences, no base name: only absolute names) and the rest fed, or on a failed
+   fetch swvLoader_Fail(-10); then swvLoader_End when the reader still reads (-1) or had data past the
+   file's end (-11, taken as the end); when the reader ended cleanly +0x10 is set (loaded), else
+   FUN_0103a77c, the PNG decoder, may still make an Image2D of the buffer at +0xc (JSR-184 1.1, Loader: PNG
+   files load as an Image2D; then +0x10 set and 0), otherwise the error, or the reader's result. The second
+   swvLoader_Feed passes 0 and -offset where the first passed length twice (as the binary does). Called by
+   swvLoader_LoadBuffer (Loader slot 3). Evidence: 0x01033338 - 0x01033470 (`and r1, r1, #0xff`, `bl
+   swvLoader_Begin`, `str r6, [sp]` / `mov r1, r6` the first `bl swvLoader_Feed`, `mov r1, #0` / `bl
+   swvLoader_FetchExternalReferences`, `rsb r2, r8, #0` / `mov r1, sl` the second, `cmn r0, #0xb` / `mvneq
+   r0, #0`, `bl swvLoader_End`, `mvn r1, #9` / `bl swvLoader_Fail`, `streq fp, [r5, #0x10]`, `mov r0, r6` /
+   `mov r1, r7` / `bl FUN_0103a77c`; Ghidra had passed three phantom arguments to swvLoader_Begin and made
+   the result 64 bits). */
+int32 swvLoader_ReadBuffer(ISwerveObject *po,uint8 allowSwerve,int32 length,const uint8 *data)
 
 {
-  int iVar1;
-  int iVar2;
-  int local_28;
-  
-  local_28 = param_4;
-  iVar1 = swvLoader_Begin((ISwerveObject *)param_1,(int32)(param_2 & 0xff),(int32 *)&local_28);
-  if (iVar1 == 0) {
-    if (local_28 == -1) {
-      param_2 = param_3;
-      iVar1 = swvLoader_Feed((ISwerveObject *)param_1,(int32)param_3,(const uint8 *)param_4,0,
-                             (int32)param_3,(int32 *)&local_28);
-      iVar2 = local_28;
-      if (iVar1 != 0) goto LAB_01033438;
-      if (local_28 < 0) goto LAB_010333e4;
-      iVar1 = FUN_01039c24(param_1,0);
-      if (iVar1 == 0) {
-        param_2 = -iVar2;
-        iVar1 = swvLoader_Feed((ISwerveObject *)param_1,0,(const uint8 *)param_4,(int32)iVar2,
-                               (int32)param_2,(int32 *)&local_28);
-        iVar2 = iVar1;
-        if (iVar1 == 0) goto LAB_010333e4;
-      }
-      else {
-        iVar2 = swvLoader_Fail((ISwerveObject *)param_1,-10);
-      }
-    }
-    else {
-LAB_010333e4:
-      if (local_28 == -0xb) {
-        local_28 = -1;
-      }
-      else {
-        iVar2 = local_28;
-        if (local_28 != -1) goto LAB_01033424;
-      }
-      iVar2 = swvLoader_End((ISwerveObject *)param_1,(int32 *)&local_28);
-      iVar1 = iVar2;
-    }
-LAB_01033424:
-    if (iVar1 == 0) {
-      iVar2 = local_28;
-    }
-    if (iVar1 == 0 && iVar2 == -1) {
-      *(undefined4 *)(param_1 + 0x10) = 1;
-      goto LAB_0103346c;
+  uint8 *loader = (uint8 *)po;
+  int32 result;
+  int32 state;
+  int32 offset;
+
+  result = swvLoader_Begin(po,allowSwerve,&state);
+  if (result == 0 && state == -1) {
+    result = swvLoader_Feed(po,length,data,0,length,&state);
+    if (result == 0 && state >= 0) {
+      offset = state;
+      result = swvLoader_FetchExternalReferences(po,NULL);
+      if (result != 0)
+        swvLoader_Fail(po,-10);
+      else
+        result = swvLoader_Feed(po,0,data,offset,-offset,&state);
     }
   }
-LAB_01033438:
-  iVar2 = FUN_0103a77c(param_3,param_4,param_1 + 0xc);
-  if ((iVar2 == 0) && (*(int *)(param_1 + 0xc) != 0)) {
-    *(undefined4 *)(param_1 + 0x10) = 1;
-    iVar1 = 0;
+  if (result == 0 && (state == -11 || state == -1)) {
+    state = -1;
+    result = swvLoader_End(po,&state);
   }
-  else if (iVar1 == 0) {
-    iVar1 = local_28;
+  if (result == 0 && state == -1)
+    *(int32 *)(loader + 0x10) = 1;
+  else if (FUN_0103a77c((int)length,(int)data,(void **)(loader + 0xc)) == 0 &&
+           *(void **)(loader + 0xc) != NULL) {
+    *(int32 *)(loader + 0x10) = 1;
+    result = 0;
   }
-LAB_0103346c:
-  return CONCAT44(param_2,iVar1);
+  else if (result == 0)
+    result = state;
+  return result;
 }
 
 /* ==== 0x01033474  (file offset 0x33474)  swvLoader_LoadStream ======================================== */
-/* GUESS: name. Loads an M3G (or, with allowSwerve, Swerve) file into the BREW Loader object po through
-   its read callback (+0x18, with its stream object at +0x14: FUN_0103b0a4 on an IFileMgr for files or
-   FUN_0103aff8 on an Ext100 stream, set by FUN_01039aac / FUN_01039a28): swvLoader_Begin; then, while
-   the reader wants more (-1), reads up to 0x400 bytes into a stack buffer (name passed to the first
-   read only) and feeds them with swvLoader_Feed; when the reader stops part-way (the External
-   References' section read, a result >= 0) fetches the referenced files (FUN_01039c24) and feeds the
-   rest of the buffer. Then the callback once more with nothing (closing the stream), swvLoader_End when
-   still reading, swvLoader_Fail(-10) after a failed read or fetch; when the reader ended cleanly +0x10
-   is set (loaded), else FUN_0103ad28(po, name, +0xc) may still supply the objects (then +0x10 set and
-   0), otherwise the error, or the reader's result. Callers: FUN_01039aac (Loader slot 4) and
-   FUN_01039c24 (the child Loader, with swvLoader_IsSwerveFile's kind). Evidence: 0x01033474 -
-   0x01033630 (`sub sp, sp, #0x400` / `#0x14`, `and r1, r1, #0xff`, `bl swvLoader_Begin`, `cmp r8, #1` /
-   `movne r1, #0` / `moveq r1, r7`, `mov r2, #0x400` / `blx ip`, the two `bl swvLoader_Feed`, `bl
-   FUN_01039c24`, the closing `blx ip` with 0s, `bl swvLoader_End`, `mvnne r1, #9` / `blne
-   swvLoader_Fail`, `streq r6, [r5, #0x10]`, `bl FUN_0103ad28`). */
+/* GUESS: name. Loads an M3G (or, with allowSwerve, Swerve) file into the BREW Loader object po through its
+   read callback (+0x18, with its stream object at +0x14: FUN_0103b0a4 on an IFileMgr for files or
+   FUN_0103aff8 on an Ext100 stream, set by swvLoader_Load / swvLoader_LoadBuffer): swvLoader_Begin; then,
+   while the reader wants more (-1), reads up to 0x400 bytes into a stack buffer (name passed to the first
+   read only) and feeds them with swvLoader_Feed; when the reader stops part-way (the External References'
+   section read, a result >= 0) fetches the referenced files (swvLoader_FetchExternalReferences) and feeds
+   the rest of the buffer. Then the callback once more with nothing (closing the stream), swvLoader_End
+   when still reading, swvLoader_Fail(-10) after a failed read or fetch; when the reader ended cleanly
+   +0x10 is set (loaded), else swvLoader_ReadImageStream(po, name, +0xc) may still supply the objects (then
+   +0x10 set and 0), otherwise the error, or the reader's result. Callers: swvLoader_Load (Loader slot 4)
+   and swvLoader_FetchExternalReferences (the child Loader, with swvLoader_IsSwerveFile's kind). Evidence:
+   0x01033474 - 0x01033630 (`sub sp, sp, #0x400` / `#0x14`, `and r1, r1, #0xff`, `bl swvLoader_Begin`, `cmp
+   r8, #1` / `movne r1, #0` / `moveq r1, r7`, `mov r2, #0x400` / `blx ip`, the two `bl swvLoader_Feed`, `bl
+   swvLoader_FetchExternalReferences`, the closing `blx ip` with 0s, `bl swvLoader_End`, `mvnne r1, #9` /
+   `blne swvLoader_Fail`, `streq r6, [r5, #0x10]`, `bl swvLoader_ReadImageStream`). */
 int32 swvLoader_LoadStream(ISwerveObject *po,uint8 allowSwerve,const char *name)
 
 {
@@ -46906,7 +46924,7 @@ int32 swvLoader_LoadStream(ISwerveObject *po,uint8 allowSwerve,const char *name)
       break;
     offset = state;
     if (offset >= 0) {
-      result = FUN_01039c24((int)po,(int)name);
+      result = swvLoader_FetchExternalReferences(po,name);
       if (result != 0) {
         failed = 1;
         break;
@@ -46926,8 +46944,8 @@ int32 swvLoader_LoadStream(ISwerveObject *po,uint8 allowSwerve,const char *name)
     swvLoader_Fail(po,-10);
   if (result == 0 && state == -1)
     *(int32 *)(loader + 0x10) = 1;
-  else if (FUN_0103ad28((int)po,(undefined4)name,(undefined4 *)(loader + 0xc)) == 0 &&
-           *(int32 *)(loader + 0xc) != 0) {
+  else if (swvLoader_ReadImageStream(po,name,(void **)(loader + 0xc)) == 0 &&
+           *(void **)(loader + 0xc) != NULL) {
     *(int32 *)(loader + 0x10) = 1;
     result = 0;
   }
@@ -46997,14 +47015,14 @@ int FUN_01033690(int param_1,int param_2,ISwerveObject **param_3)
 }
 
 /* ==== 0x0103372C  (file offset 0x3372C)  swvLoader_LastExternalReferenceURI ========================== */
-/* GUESS: name. On the BREW Loader object po (its native object, po->pNative less 4 when not NULL, is
-   the M3G reader): *pLength = swvM3GReader_LastExternalReferenceURI(reader, size, buffer), the last
-   External Reference's URI length (-1 for none), its bytes copied into buffer when it fits. Not in a
-   vtable: FUN_01039c24, the Loader's fetch of the referenced files (JSR-184 1.1, Loader; M3G file
-   format section 10.2), calls it twice, first with no buffer for the length, then with a buffer of
+/* GUESS: name. On the BREW Loader object po (its native object, po->pNative less 4 when not NULL, is the
+   M3G reader): *pLength = swvM3GReader_LastExternalReferenceURI(reader, size, buffer), the last External
+   Reference's URI length (-1 for none), its bytes copied into buffer when it fits. Not in a vtable:
+   swvLoader_FetchExternalReferences, the Loader's fetch of the referenced files (JSR-184 1.1, Loader; M3G
+   file format section 10.2), calls it twice, first with no buffer for the length, then with a buffer of
    length + 1 and adds the 0. r0 is left the length, which neither call reads, hence void. Ghidra had
-   dropped size and buffer at the inner call (r1 and r2 passed through). Evidence: 0x0103372c -
-   0x01033748 (`mov r4, r3`, `ldr r0, [r0, #4]` / `subne r0, r0, #4`, `bl 0x010119a8`, `str r0, [r4]`). */
+   dropped size and buffer at the inner call (r1 and r2 passed through). Evidence: 0x0103372c - 0x01033748
+   (`mov r4, r3`, `ldr r0, [r0, #4]` / `subne r0, r0, #4`, `bl 0x010119a8`, `str r0, [r4]`). */
 void swvLoader_LastExternalReferenceURI(ISwerveObject *po,int32 size,uint8 *buffer,int32 *pLength)
 
 {
@@ -47016,13 +47034,13 @@ void swvLoader_LastExternalReferenceURI(ISwerveObject *po,int32 size,uint8 *buff
 }
 
 /* ==== 0x0103374C  (file offset 0x3374C)  swvLoader_IsSwerveFile ====================================== */
-/* GUESS: name. On the BREW Loader object po: *pSwerve = its native M3G reader's (po->pNative, +4, less
-   4) file identifier kind (+0x14: 0 the M3G one, 1 Swerve's own; swv_types.h, the M3G reader). Not in
-   the vtable: FUN_01039c24, the Loader's fetch of an External Reference (M3G file format section 10.2),
-   calls it on the parent Loader and loads the referenced file into a new Loader with
+/* GUESS: name. On the BREW Loader object po: *pSwerve = its native M3G reader's (po->pNative, +4, less 4)
+   file identifier kind (+0x14: 0 the M3G one, 1 Swerve's own; swv_types.h, the M3G reader). Not in the
+   vtable: swvLoader_FetchExternalReferences, the Loader's fetch of an External Reference (M3G file format
+   section 10.2), calls it on the parent Loader and loads the referenced file into a new Loader with
    swvLoader_LoadStream(child, swerve, uri), so a referenced file may use Swerve's identifier and object
-   types only when the referencing one did. Evidence: 0x0103374c - 0x01033760 (`ldr r0, [r0, #4]` /
-   `subne r0, r0, #4`, `ldr r0, [r0, #0x14]` / `str r0, [r1]`). */
+   types only when the referencing one did. Evidence: 0x0103374c - 0x01033760 (`ldr r0, [r0, #4]` / `subne
+   r0, r0, #4`, `ldr r0, [r0, #0x14]` / `str r0, [r1]`). */
 void swvLoader_IsSwerveFile(ISwerveObject *po,int32 *pSwerve)
 
 {
@@ -47041,8 +47059,8 @@ void swv_InitVtbl_Loader(void **pVtbl)
                        (0x1c bytes = 7 slots incl. the 3 shared ones). Called once by swv_WrapObject
                        for internal object type 28 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names not yet identified. */
-  pVtbl[3] = (void *)(ADDRESS_OF_FUNCTION_01039a28_OFFSET + 0x1033770);
-  pVtbl[4] = (void *)(ADDRESS_OF_FUNCTION_01039aac_OFFSET + 0x103377c);
+  pVtbl[3] = (void *)(ADDRESS_OF_swvLoader_LoadBuffer_OFFSET + 0x1033770);
+  pVtbl[4] = (void *)(ADDRESS_OF_swvLoader_Load_OFFSET + 0x103377c);
   pVtbl[5] = (void *)(ADDRESS_OF_FUNCTION_01039a10_OFFSET + 0x1033788);
   pVtbl[6] = (void *)(ADDRESS_OF_FUNCTION_010399c4_OFFSET + 0x1033794);
   return;
@@ -47053,7 +47071,7 @@ void swv_InitVtbl_Loader(void **pVtbl)
    less 4 when not NULL) swvM3GReader_Feed(reader, array, data, offset, length), its result (-1 while it
    needs more, the bytes used when the file ended, or an error) kept in *pResult, through its engine
    vtable (slot +0x8, a self-relative entry); returns 0, or on an error its result code
-   (swv_ErrorToResult). Called by FUN_01033338 and swvLoader_LoadStream. Evidence: 0x010337a8 -
+   (swv_ErrorToResult). Called by swvLoader_ReadBuffer and swvLoader_LoadStream. Evidence: 0x010337a8 -
    0x01033830 (the frame at sp + 8, `ldr r6, [sp, #0xb4]` / `ldr r5, [sp, #0xb0]`, `str r5, [sp]`, `ldr
    r3, [r1, #8]` / `add ip, r3, r1`, `blx ip`, `str r0, [r6]`; Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments). */
@@ -47087,7 +47105,7 @@ int32 swvLoader_Feed(ISwerveObject *po,int32 array,const uint8 *data,int32 offse
 /* GUESS: name. On the BREW Loader object po, in an error frame, the native M3G reader's (po->pNative,
    less 4 when not NULL) swvM3GReader_End(reader), its result (-1, or -10) kept in *pResult, through its
    engine vtable (slot +0xc, a self-relative entry); returns 0, or on an error its result code
-   (swv_ErrorToResult). Called by FUN_01033338 and swvLoader_LoadStream. Evidence: 0x01033834 -
+   (swv_ErrorToResult). Called by swvLoader_ReadBuffer and swvLoader_LoadStream. Evidence: 0x01033834 -
    0x0103389c (the frame at sp, `ldr r0, [r5, #4]` / `subne r0, r0, #4`, `ldr r2, [r1, #0xc]` / `add r1,
    r2, r1`, `blx r1` with r0 the reader, `str r0, [r6]`; Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments, and the reader passed to the slot). */
@@ -47117,14 +47135,14 @@ int32 swvLoader_End(ISwerveObject *po,int32 *pResult)
 }
 
 /* ==== 0x010338A0  (file offset 0x338A0)  swvLoader_Begin ============================================= */
-/* GUESS: name. On the BREW Loader object po, in an error frame, the native M3G reader's (po->pNative,
-   less 4 when not NULL) swvM3GReader_Begin(reader, allowSwerve != 0), its result (-1 begun, -5 when a
-   file identifier was already begun) kept in *pResult, through its engine vtable (slot +0x4, a
-   self-relative entry); returns 0, or on an error its result code (swv_ErrorToResult). Called by
-   FUN_01033338 and swvLoader_LoadStream. Evidence: 0x010338a0 - 0x01033914 (the frame at sp + 4, `ldr
-   r0, [r5, #4]` / `subne r0, r0, #4`, `ldr r3, [r2, #4]` / `add r2, r3, r2`, `movs r1, r6` / `movne r1,
-   #1`, `blx r2`, `str r0, [r7]`; Ghidra had dropped the swv_TryPush and swv_ErrorToResult arguments;
-   FUN_01033338's call had three phantom arguments). */
+/* GUESS: name. On the BREW Loader object po, in an error frame, the native M3G reader's (po->pNative, less
+   4 when not NULL) swvM3GReader_Begin(reader, allowSwerve != 0), its result (-1 begun, -5 when a file
+   identifier was already begun) kept in *pResult, through its engine vtable (slot +0x4, a self-relative
+   entry); returns 0, or on an error its result code (swv_ErrorToResult). Called by swvLoader_ReadBuffer
+   and swvLoader_LoadStream. Evidence: 0x010338a0 - 0x01033914 (the frame at sp + 4, `ldr r0, [r5, #4]` /
+   `subne r0, r0, #4`, `ldr r3, [r2, #4]` / `add r2, r3, r2`, `movs r1, r6` / `movne r1, #1`, `blx r2`,
+   `str r0, [r7]`; Ghidra had dropped the swv_TryPush and swv_ErrorToResult arguments;
+   swvLoader_ReadBuffer's call had three phantom arguments). */
 int32 swvLoader_Begin(ISwerveObject *po,int32 allowSwerve,int32 *pResult)
 
 {
@@ -47151,12 +47169,12 @@ int32 swvLoader_Begin(ISwerveObject *po,int32 allowSwerve,int32 *pResult)
 }
 
 /* ==== 0x01033918  (file offset 0x33918)  swvLoader_Fail ============================================== */
-/* GUESS: name. On the BREW Loader object po, in an error frame, the native M3G reader's (po->pNative,
-   less 4 when not NULL) swvM3GReader_Fail(reader, error), which marks the read failed and keeps error
-   as the first error code, through its engine vtable (slot +0x10, a self-relative entry); returns 0, or
-   on an error its result code (swv_ErrorToResult). Called by FUN_01033338 and swvLoader_LoadStream.
-   Evidence: 0x01033918 - 0x01033980 (the frame at sp, `mov r1, r5`, `ldr r3, [r2, #0x10]` / `add r2,
-   r3, r2`, `blx r2`; Ghidra had dropped the swv_TryPush and swv_ErrorToResult arguments). */
+/* GUESS: name. On the BREW Loader object po, in an error frame, the native M3G reader's (po->pNative, less
+   4 when not NULL) swvM3GReader_Fail(reader, error), which marks the read failed and keeps error as the
+   first error code, through its engine vtable (slot +0x10, a self-relative entry); returns 0, or on an
+   error its result code (swv_ErrorToResult). Called by swvLoader_ReadBuffer and swvLoader_LoadStream.
+   Evidence: 0x01033918 - 0x01033980 (the frame at sp, `mov r1, r5`, `ldr r3, [r2, #0x10]` / `add r2, r3,
+   r2`, `blx r2`; Ghidra had dropped the swv_TryPush and swv_ErrorToResult arguments). */
 int32 swvLoader_Fail(ISwerveObject *po,int32 error)
 
 {
@@ -47182,51 +47200,26 @@ int32 swvLoader_Fail(ISwerveObject *po,int32 error)
   return result;
 }
 
-/* ==== 0x01033984  (file offset 0x33984)  FUN_01033984 ================================================ */
-void FUN_01033984(int param_1,int param_2)
+/* ==== 0x01033984  (file offset 0x33984)  swvLoader_SetExternalReference ============================== */
+/* GUESS: name. On the BREW Loader object po: its native M3G reader's (po->pNative, less 4 when not
+   NULL) last pending External Reference resolved to object's native one (object->pNative less 4; NULL
+   for either NULL) by swvM3GReader_SetExternalReference, a tail jump (Ghidra had run that routine into
+   this function). Called by swvLoader_FetchExternalReferences. Evidence: 0x01033984 - 0x010339a0 (`ldr
+   r0, [r0, #4]` / `subne r0, r0, #4`, `cmp r1, #0` / `ldrne r1, [r1, #4]` / `subne r1, r1, #4`, `b
+   0x0101d8f4`). */
+void swvLoader_SetExternalReference(ISwerveObject *po,ISwerveObject *object)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  
-  iVar2 = *(int *)(param_1 + 4);
-  if (iVar2 != 0) {
-    iVar2 = iVar2 + -4;
-  }
-  iVar3 = 0;
-  if (param_2 != 0) {
-    iVar3 = *(int *)(param_2 + 4);
-  }
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  iVar5 = *(int *)(iVar2 + 0xd8) + -1;
-  iVar4 = *(int *)(*(int *)(iVar2 + 0xd4) + iVar5 * 4);
-  iVar1 = *(int *)(*(int *)(iVar2 + 0xa4) + iVar4 * 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + 4;
-  }
-  if (iVar3 != 0) {
-    *(int *)(iVar3 + 4) = *(int *)(iVar3 + 4) + 1;
-  }
-  if (iVar1 != 0) {
-    swv_NativeRelease();
-  }
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  *(int *)(*(int *)(iVar2 + 0xa4) + iVar4 * 4) = iVar3;
-  iVar3 = *(int *)(iVar2 + 0xd8) + -1;
-  *(int *)(iVar2 + 0xd8) = iVar3;
-  *(undefined4 *)(*(int *)(iVar2 + 0xd4) + iVar5 * 4) =
-       *(undefined4 *)(*(int *)(iVar2 + 0xd4) + iVar3 * 4);
-  return;
+  uint8 *reader = (uint8 *)po->pNative;
+  uint8 *native = NULL;
+
+  if (reader != NULL)
+    reader -= 4;
+  if (object != NULL)
+    native = (uint8 *)object->pNative;
+  if (native != NULL)
+    native -= 4;
+  swvM3GReader_SetExternalReference(reader,native);
 }
 
 /* ==== 0x010339A4  (file offset 0x339A4)  FUN_010339a4 ================================================ */
@@ -53284,177 +53277,181 @@ void FUN_01039a10(int param_1,undefined4 *param_2)
   return;
 }
 
-/* ==== 0x01039A28  (file offset 0x39A28)  FUN_01039a28 ================================================ */
-int FUN_01039a28(int param_1,undefined4 param_2,undefined4 param_3,int *param_4)
+/* ==== 0x01039A28  (file offset 0x39A28)  swvLoader_LoadBuffer ======================================== */
+/* GUESS: name. Loader slot 3 (+0xc; kh_types.h SwerveLoaderVtbl LoadBuffer; JSR-184 1.1,
+   Loader.load(byte[], int)): an IFileMgr (ISHELL_CreateInstance on the applet's shell,
+   AEECLSID_FILEMGR) becomes the Loader's stream object (+0x14) with the file read callback FUN_0103b0a4
+   (+0x18), for the External References a buffer may name, and swvLoader_ReadBuffer(po, 1, length, data)
+   loads the buffer; the IFileMgr is released after. Returns its result, or CreateInstance's error.
+   Evidence: 0x01039a28 - 0x01039aa0 (`bl helper_GetAppInstance` / `ldr r0, [r0, #0xc]`, `ldr r3, [r1,
+   #8]` / `blx r3`, `str r0, [r5, #0x14]`, `add r0, pc, r0` / `str r0, [r5, #0x18]`, `mov r1, #1` / `bl
+   swvLoader_ReadBuffer`, `ldr r1, [r1, #4]` / `blx r1`; Ghidra had added two arguments to
+   CreateInstance and a fourth parameter). */
+int32 swvLoader_LoadBuffer(ISwerveObject *po,int32 length,const uint8 *data)
 
 {
-  void *pvVar1;
-  int iVar2;
-  code *pcVar3;
-  undefined4 uVar4;
-  int *local_1c;
-  
-  uVar4 = param_3;
-  local_1c = param_4;
-  pvVar1 = helper_GetAppInstance();
-  pcVar3 = (code *)((IShell *)*(int **)((int)pvVar1 + 0xc))->pvt->CreateInstance;
-  iVar2 = (*pcVar3)(*(int **)((int)pvVar1 + 0xc),AEECLSID_FILEMGR_VALUE,&local_1c,pcVar3,uVar4);
-  if (iVar2 == 0) {
-    *(int **)(param_1 + 0x14) = local_1c;
-    *(int *)(param_1 + 0x18) = ADDRESS_OF_FUNCTION_0103b0a4_OFFSET + 0x1039a74;
-    iVar2 = FUN_01033338(param_1,1,param_2,param_3);
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((IFileMgr *)local_1c)->pvt->Release)((IFileMgr *)local_1c);
+  IShell *shell;
+  IFileMgr *fileMgr;
+  int32 result;
+
+  shell = ((AEEApplet *)helper_GetAppInstance())->m_pIShell;
+  result = (*shell->pvt->CreateInstance)(shell,AEECLSID_FILEMGR_VALUE,(void **)&fileMgr);
+  if (result == 0) {
+    *(IFileMgr **)((uint8 *)po + 0x14) = fileMgr;
+    /* the file read callback FUN_0103b0a4 */
+    *(int32 *)((uint8 *)po + 0x18) = ADDRESS_OF_FUNCTION_0103b0a4_OFFSET + 0x1039a74;
+    result = swvLoader_ReadBuffer(po,1,length,data);
+    (*fileMgr->pvt->Release)(fileMgr);
   }
-  return iVar2;
+  return result;
 }
 
-/* ==== 0x01039AAC  (file offset 0x39AAC)  FUN_01039aac ================================================ */
-int FUN_01039aac(int param_1,undefined4 param_2,undefined4 param_3,int *param_4)
+/* ==== 0x01039AAC  (file offset 0x39AAC)  swvLoader_Load ============================================== */
+/* GUESS: name. Loader slot 4 (+0x10; kh_types.h SwerveLoaderVtbl Load; JSR-184 1.1,
+   Loader.load(String)): a name "swvarc:archive!member" (strncmp with "swvarc:" (0x0103FA68), 7) is read
+   from a SWVARC archive: a strdup of the name (error 2, ENOMEMORY, without), cut at the "!"
+   (0x0103FA70, strstr; error 259 without it), an Ext100 archive (swv_Create_Ext100) opened on the
+   archive's name (its slot 4, swvArchive_Open) becomes the stream object (+0x14) with the archive read
+   callback FUN_0103aff8 (+0x18), and swvLoader_LoadStream(po, 1, member); the archive released (its
+   slot 1, swvExt_Release) and the copy freed. Any other name is a file: an IFileMgr
+   (ISHELL_CreateInstance, AEECLSID_FILEMGR) with the file read callback FUN_0103b0a4 and
+   swvLoader_LoadStream(po, 1, name), the IFileMgr released after. The game calls it (kh_mod.c).
+   Evidence: 0x01039aac - 0x01039c04 (`ldr r3, [r0, #0xcc]` / `mov r2, #7` / `blx r3`, `ldr r1, [r0,
+   #0xf4]` / `blx r1`, `add r4, r0, #7` / `moveq r4, #2`, `ldr r2, [r0, #0xd8]` / `blx r2`, `ldreq r4`
+   259, `strb r1, [r0]` / `add r7, r0, #1`, `bl swv_Create_Ext100`, `ldr r2, [r1, #0x10]` / `blx r2`,
+   the two `str` +0x14 / +0x18 and `bl swvLoader_LoadStream` of each branch, `ldr r1, [r1, #4]` / `blx
+   r1`, `ldr r1, [r0, #0x6c]` / `blx r1`; Ghidra had dropped the archive's release receiver and added a
+   third and fourth parameter). */
+int32 swvLoader_Load(ISwerveObject *po,const char *name)
 
 {
-  int iVar2;
-  int iVar3;
-  undefined1 *puVar4;
-  void *pvVar5;
-  int *local_20;
-  local_20 = param_4;
-                    /* helper[51] int strncmp(const char *a, const char *b, uint32 n)
-                       (AEEHelperFuncs +0xcc, via *(base-4)) */
-  iVar2 = (*g_pHelperFuncs->strncmp)
-                    (STRING_SWVARC_COLON_OFFSET + 0x1039adc,param_2,7);
-  if (iVar2 == 0) {
-                    /* helper[61] char * strdup(const char *s)  (AEEHelperFuncs +0xf4, via
-                       *(base-4)) */
-    iVar3 = (*g_pHelperFuncs->strdup)(param_2);
-    if (iVar3 == 0) {
-      iVar2 = 2;
-    }
+  uint8 *loader = (uint8 *)po;
+  int32 result;
+  char *copy;
+  char *member;
+  SwvExtObject *archive;
+  IShell *shell;
+  IFileMgr *fileMgr;
+
+  if ((*g_pHelperFuncs->strncmp)((const char *)(STRING_SWVARC_COLON_OFFSET + 0x1039adc),name,7) == 0) {
+    copy = (*g_pHelperFuncs->strdup)(name);
+    if (copy == NULL)
+      result = 2;
     else {
-                    /* helper[54] char * strstr(const char *haystack, const char *needle)
-                       (AEEHelperFuncs +0xd8, via *(base-4)) */
-      puVar4 = (undefined1 *)
-               (*g_pHelperFuncs->strstr)(iVar3,DATA_AT_0103FA70_OFFSET + 0x1039b14);
-      iVar2 = INTEGER_259;
-      if (puVar4 != (undefined1 *)0x0) {
-        *puVar4 = 0;
-        swv_Create_Ext100(&local_20);
-        /* the Ext100 object's slot (GUESS: an engine-owned stream object, from swv_Create_Ext100; not
-           identified) */
-        iVar2 = (**(code **)(*local_20 + 0x10))(local_20,iVar3 + 7);
-        if (iVar2 == 0) {
-          *(int **)(param_1 + 0x14) = local_20;
-          *(int *)(param_1 + 0x18) = ADDRESS_OF_FUNCTION_0103aff8_OFFSET + 0x1039b6c;
-          iVar2 = swvLoader_LoadStream((ISwerveObject *)param_1,1,(const char *)(puVar4 + 1));
+      member = (*g_pHelperFuncs->strstr)(copy,(const char *)(STRING_EXCLAMATION_MARK_OFFSET + 0x1039b14));
+      if (member == NULL)
+        result = INTEGER_259;
+      else {
+        *member = 0;
+        swv_Create_Ext100((void **)&archive);
+        /* the archive's slot 4: swvArchive_Open(archive, the archive's name) */
+        result = (*(code *)((const int32 *)archive->pvt)[4])(archive,copy + 7);
+        if (result == 0) {
+          *(SwvExtObject **)(loader + 0x14) = archive;
+          /* the archive read callback FUN_0103aff8 */
+          *(int32 *)(loader + 0x18) = ADDRESS_OF_FUNCTION_0103aff8_OFFSET + 0x1039b6c;
+          result = swvLoader_LoadStream(po,1,member + 1);
         }
-        /* the Ext100 object's slot (GUESS: an engine-owned stream object, from swv_Create_Ext100; not
-           identified) */
-        (**(code **)(*local_20 + 4))();
+        /* the archive's slot 1: swvExt_Release */
+        (*(code *)((const int32 *)archive->pvt)[1])(archive);
       }
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-      (*g_pHelperFuncs->free)(iVar3);
+      (*g_pHelperFuncs->free)(copy);
     }
   }
   else {
-    pvVar5 = helper_GetAppInstance();
-    iVar2 = (*((IShell *)*(int **)((int)pvVar5 + 0xc))->pvt->CreateInstance)
-                ((IShell *)*(int **)((int)pvVar5 + 0xc),AEECLSID_FILEMGR_VALUE,&local_20);
-    if (iVar2 == 0) {
-      *(int **)(param_1 + 0x14) = local_20;
-      *(int *)(param_1 + 0x18) = ADDRESS_OF_FUNCTION_0103b0a4_OFFSET_2 + 0x1039bdc;
-      iVar2 = swvLoader_LoadStream((ISwerveObject *)param_1,1,(const char *)param_2);
-      /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-      (*((IFileMgr *)local_20)->pvt->Release)((IFileMgr *)local_20);
+    shell = ((AEEApplet *)helper_GetAppInstance())->m_pIShell;
+    result = (*shell->pvt->CreateInstance)(shell,AEECLSID_FILEMGR_VALUE,(void **)&fileMgr);
+    if (result == 0) {
+      *(IFileMgr **)(loader + 0x14) = fileMgr;
+      /* the file read callback FUN_0103b0a4 */
+      *(int32 *)(loader + 0x18) = ADDRESS_OF_FUNCTION_0103b0a4_OFFSET_2 + 0x1039bdc;
+      result = swvLoader_LoadStream(po,1,name);
+      (*fileMgr->pvt->Release)(fileMgr);
     }
   }
-  return iVar2;
+  return result;
 }
 
-/* ==== 0x01039C24  (file offset 0x39C24)  FUN_01039c24 ================================================ */
-int FUN_01039c24(int param_1,int param_2)
+/* ==== 0x01039C24  (file offset 0x39C24)  swvLoader_FetchExternalReferences =========================== */
+/* GUESS: name. Fetches the files the External References of the file being read name (M3G file format
+   section 10.2), last first, while the reader holds any: the last one's URI
+   (swvLoader_LastExternalReferenceURI, once for its length (-1: none left), then into a helper_malloc'd
+   copy with a 0 added; 0x10001 without memory); a relative URI (swv_IsRelativePath) is joined to the
+   directory of the loading file's name (swv_JoinPath; 0x1000E when there is no name, as for a buffer);
+   then a new Loader (ISwerve CreateObject, SWV_LOADER) sharing the stream object and read callback (+0x14
+   / +0x18) loads it with swvLoader_LoadStream, allowSwerve the referencing file's kind
+   (swvLoader_IsSwerveFile; 1 before it is read), and its first object (FUN_01039a10 / FUN_010399c4, Loader
+   slots 5 and 6) resolves the reference (swvLoader_SetExternalReference) and is released; no object makes
+   the result 0x10001. The new Loader is released whether or not CreateObject made one (as the binary
+   does). Stops at the first error. Called by swvLoader_LoadStream and swvLoader_ReadBuffer. Evidence:
+   0x01039c24 - 0x01039de4 (`ldr fp, [pc, #0x1a4]` 0x1000E / `sub sb, fp, #0xd`, `str r0, [sp, #0xc]` 1,
+   the two `bl swvLoader_LastExternalReferenceURI`, `bl helper_malloc`, `strb sl, [r5, r0]`, `bl
+   swv_IsRelativePath`, the two `bl swv_JoinPath`, `bl swv_GetSwerveObject` / `ldr r3, [r1, #0x10]` / `mov
+   r1, #0xe`, `bl swvLoader_IsSwerveFile`, `bl swvLoader_LoadStream`, `bl FUN_01039a10`, `bl FUN_010399c4`,
+   the two Release `blx r1`, `bl swvLoader_SetExternalReference` with r1 the object, `bl helper_free`;
+   Ghidra had dropped swvLoader_SetExternalReference's object). */
+int32 swvLoader_FetchExternalReferences(ISwerveObject *po,const char *name)
 
 {
-  int iVar1;
-  void *p;
-  int iVar2;
-  uint32 size;
-  void *pvVar3;
-  ISwerve *po;
-  int iVar4;
-  int iVar5;
-  int local_38;
-  int *local_34;
-  int *local_30;
-  undefined4 local_2c;
-  int local_28;
-  
-  iVar1 = WORD_HEXADECIMAL_0001000E;
-  local_2c = 1;
-  iVar5 = WORD_HEXADECIMAL_0001000E + -0xd;
-  iVar4 = 0;
+  int32 result = 0;
+  int32 length;
+  int32 swerve = 1;
+  int32 count;
+  char *uri;
+  char *path;
+  ISwerve *swerveObject;
+  ISwerveObject *loader;
+  ISwerveObject *object;
+
   do {
-    swvLoader_LastExternalReferenceURI((ISwerveObject *)param_1,0,NULL,&local_28);
-    iVar2 = iVar4;
-    if (local_28 != -1) {
-      p = helper_malloc(local_28 + 1);
-      if (p == (void *)0x0) {
-        return iVar5;
-      }
-      swvLoader_LastExternalReferenceURI((ISwerveObject *)param_1,local_28,(uint8 *)p,&local_28);
-      *(undefined1 *)((int)p + local_28) = 0;
-      iVar2 = FUN_0103afb4(p);
-      pvVar3 = p;
-      if (iVar2 == 0) {
-LAB_01039cf0:
-        iVar2 = iVar4;
-        p = pvVar3;
-        if (iVar4 == 0) {
-          local_34 = (int *)0x0;
-          po = swv_GetSwerveObject();
-          iVar4 = (*po->pvt->CreateObject)(po,SWV_LOADER,&local_30);
-          if (iVar4 == 0) {
-            local_30[5] = *(int *)(param_1 + 0x14);
-            local_30[6] = *(int *)(param_1 + 0x18);
-            swvLoader_IsSwerveFile((ISwerveObject *)param_1,(int32 *)&local_2c);
-            iVar4 = swvLoader_LoadStream((ISwerveObject *)local_30,(uint8)local_2c,(const char *)pvVar3);
-            if ((iVar4 == 0) && (FUN_01039a10(local_30,&local_38), 0 < local_38)) {
-              iVar4 = FUN_010399c4(local_30,0,&local_34);
-            }
-          }
-          /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-          (*((ISwerveObject *)local_30)->pvt->Release)((ISwerveObject *)local_30);
-          iVar2 = iVar5;
-          if (local_34 != (int *)0x0) {
-            FUN_01033984(param_1);
-            /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-            (*((ISwerveObject *)local_34)->pvt->Release)((ISwerveObject *)local_34);
-            iVar2 = iVar4;
+    swvLoader_LastExternalReferenceURI(po,0,NULL,&length);
+    if (length != -1) {
+      uri = (char *)helper_malloc((uint32)(length + 1));
+      if (uri == NULL)
+        return WORD_HEXADECIMAL_0001000E - 0xd;
+      swvLoader_LastExternalReferenceURI(po,length,(uint8 *)uri,&length);
+      uri[length] = 0;
+      if (swv_IsRelativePath(uri) != 0) {
+        if (name == NULL)
+          result = WORD_HEXADECIMAL_0001000E;
+        else {
+          path = (char *)helper_malloc(swv_JoinPath(name,uri,NULL));
+          if (path == NULL)
+            result = WORD_HEXADECIMAL_0001000E - 0xd;
+          else {
+            swv_JoinPath(name,uri,path);
+            helper_free(uri);
+            uri = path;
           }
         }
       }
-      else {
-        iVar2 = iVar1;
-        if (param_2 != 0) {
-          size = FUN_0103b154(param_2,p,0);
-          pvVar3 = helper_malloc(size);
-          iVar2 = iVar5;
-          if (pvVar3 != (void *)0x0) {
-            FUN_0103b154(param_2,p,pvVar3);
-            helper_free(p);
-            goto LAB_01039cf0;
+      if (result == 0) {
+        object = NULL;
+        swerveObject = swv_GetSwerveObject();
+        result = (*swerveObject->pvt->CreateObject)(swerveObject,SWV_LOADER,(void **)&loader);
+        if (result == 0) {
+          *(void **)((uint8 *)loader + 0x14) = *(void **)((uint8 *)po + 0x14);
+          *(int32 *)((uint8 *)loader + 0x18) = *(int32 *)((uint8 *)po + 0x18);
+          swvLoader_IsSwerveFile(po,&swerve);
+          result = swvLoader_LoadStream(loader,(uint8)swerve,uri);
+          if (result == 0) {
+            FUN_01039a10((int)loader,(undefined4 *)&count);
+            if (count > 0)
+              result = (int32)FUN_010399c4((int)loader,0,(undefined4 *)&object);
           }
         }
+        (*loader->pvt->Release)(loader);
+        if (object == NULL)
+          result = WORD_HEXADECIMAL_0001000E - 0xd;
+        else {
+          swvLoader_SetExternalReference(po,object);
+          (*object->pvt->Release)(object);
+        }
       }
-      helper_free(p);
+      helper_free(uri);
     }
-    if (iVar2 != 0) {
-      return iVar2;
-    }
-    iVar4 = iVar2;
-    if (local_28 == -1) {
-      return 0;
-    }
-  } while( true );
+  } while (result == 0 && length != -1);
+  return result;
 }
 
 /* ==== 0x01039DEC  (file offset 0x39DEC)  thunk_swv_memcpy ============================================ */
@@ -53991,58 +53988,55 @@ LAB_0103ad00:
   return iVar15;
 }
 
-/* ==== 0x0103AD28  (file offset 0x3AD28)  FUN_0103ad28 ================================================ */
-int FUN_0103ad28(int param_1,undefined4 param_2,undefined4 *param_3)
+/* ==== 0x0103AD28  (file offset 0x3AD28)  swvLoader_ReadImageStream =================================== */
+/* GUESS: name. swvLoader_LoadStream's fallback when the stream is not an M3G file: reads the whole
+   stream again through the Loader's read callback (+0x18; name passed to the first read only) in blocks
+   of up to 0x400 bytes, each one growing a helper_malloc'd copy (0x10001 without memory), closes it
+   (the callback with nothing) and, when every read succeeded, hands the bytes to FUN_0103a77c, the PNG
+   decoder, for an Image2D in *ppImage (JSR-184 1.1, Loader: a PNG file loads as an Image2D); on a
+   failed read *ppImage = NULL. Returns the read's error, 0x10001, or the decoder's result. Evidence:
+   0x0103ad28 - 0x0103ae40 (`sub sp, sp, #0x400` / `#0xc`, `cmp r8, #1` / `movne r1, #0` / `moveq r1,
+   sl`, `mov r2, #0x400` / `blx ip`, `add r0, r0, r4` / `bl helper_malloc`, `ldreq r7` 0x10001, `blne
+   thunk_swv_memcpy`, `bl thunk_swv_memcpy`, `bl helper_free`, the closing `blx ip` with 0s, `strne r0,
+   [fp]`, `bl FUN_0103a77c`, `bl helper_free`). */
+int32 swvLoader_ReadImageStream(ISwerveObject *po,const char *name,void **ppImage)
 
 {
-  int iVar1;
-  void *pvVar2;
-  int iVar3;
-  undefined4 uVar4;
-  int iVar5;
-  void *p;
-  int iVar6;
-  int local_428;
-  undefined1 auStack_424 [1024];
-  
-  iVar5 = 0;
-  local_428 = 0;
-  iVar6 = 0;
-  p = (void *)0x0;
+  uint8 *loader = (uint8 *)po;
+  int32 result;
+  int32 length = 0;
+  int32 size = 0;
+  int32 reads = 0;
+  uint8 *data = NULL;
+  uint8 *grown;
+  uint8 buffer[0x400];
+
   do {
-    iVar6 = iVar6 + 1;
-    uVar4 = param_2;
-    if (iVar6 != 1) {
-      uVar4 = 0;
+    reads++;
+    /* the read callback (+0x18): FUN_0103b0a4 for files or FUN_0103aff8 for archive members */
+    result = (*(code *)*(int32 *)(loader + 0x18))(po,reads == 1 ? name : NULL,0x400,buffer,&length);
+    if (result != 0 || length == 0)
+      break;
+    grown = (uint8 *)helper_malloc((uint32)(length + size));
+    if (grown == NULL) {
+      result = WORD_HEXADECIMAL_00010001;
+      break;
     }
-    /* the loader's read callback (+0x18): FUN_0103b0a4 for files or FUN_0103aff8 for Ext100 streams,
-       set by FUN_01039a28 / FUN_01039aac */
-    iVar1 = (**(code **)(param_1 + 0x18))(param_1,uVar4,0x400,auStack_424,&local_428);
-    iVar3 = iVar1;
-    if (((iVar1 != 0) || (local_428 == 0)) ||
-       (pvVar2 = helper_malloc(local_428 + iVar5), iVar3 = WORD_HEXADECIMAL_00010001, pvVar2 == (void *)0x0))
-    break;
-    if (p != (void *)0x0) {
-      /* the count restored from r2: Ghidra had dropped it */
-      thunk_swv_memcpy(pvVar2,p,iVar5);
-    }
-    thunk_swv_memcpy((int)pvVar2 + iVar5,auStack_424,local_428);
-    helper_free(p);
-    iVar5 = iVar5 + local_428;
-    p = pvVar2;
-    iVar3 = iVar1;
-  } while (local_428 != 0);
-  /* the loader's read callback (+0x18): FUN_0103b0a4 for files or FUN_0103aff8 for Ext100 streams, set
-     by FUN_01039a28 / FUN_01039aac */
-  (**(code **)(param_1 + 0x18))(param_1,0,0,0,&local_428);
-  if (iVar3 == 0) {
-    iVar3 = FUN_0103a77c(iVar5,p,param_3);
-  }
-  else {
-    *param_3 = 0;
-  }
-  helper_free(p);
-  return iVar3;
+    if (data != NULL)
+      thunk_swv_memcpy(grown,data,(uint32)size);
+    thunk_swv_memcpy(grown + size,buffer,(uint32)length);
+    helper_free(data);
+    size += length;
+    data = grown;
+  } while (length != 0);
+  /* the read callback with nothing: closes the stream */
+  (*(code *)*(int32 *)(loader + 0x18))(po,NULL,0,NULL,&length);
+  if (result != 0)
+    *ppImage = NULL;
+  else
+    result = FUN_0103a77c((int)size,(int)data,ppImage);
+  helper_free(data);
+  return result;
 }
 
 /* ==== 0x0103AE48  (file offset 0x3AE48)  FUN_0103ae48 ================================================ */
@@ -54091,18 +54085,16 @@ void swv_SetGlobal00(uint32 value)
   (*(SwerveGlobals **)(applet + 0x20))->field_00 = value;
 }
 
-/* ==== 0x0103AFB4  (file offset 0x3AFB4)  FUN_0103afb4 ================================================ */
-undefined4 FUN_0103afb4(char *param_1)
+/* ==== 0x0103AFB4  (file offset 0x3AFB4)  swv_IsRelativePath ========================================== */
+/* GUESS: name. 0 when path is absolute on BREW's file system, i.e. starts with a backslash; 1
+   otherwise, an empty path included (strlen first). Called by swvLoader_FetchExternalReferences.
+   Evidence: 0x0103afb4 - 0x0103aff0 (`ldr r1, [r0, #0x14]` / `blx r1` strlen, `ldrb r0, [r4]` / `cmp
+   r0, #0x5c` / `moveq r0, #0`, `mov r0, #1`). */
+int32 swv_IsRelativePath(const char *path)
 
 {
-  int iVar1;
-  
-                    /* helper[5] uint32 strlen(const char *s)  (AEEHelperFuncs +0x14, via *(base-4))
-                        */
-  iVar1 = (*g_pHelperFuncs->strlen)(param_1);
-  if ((iVar1 != 0) && (*param_1 == '\\')) {
+  if ((*g_pHelperFuncs->strlen)(path) != 0 && path[0] == '\\')
     return 0;
-  }
   return 1;
 }
 
@@ -54117,7 +54109,7 @@ int FUN_0103aff8(int param_1,int param_2,undefined4 param_3,int param_4,undefine
   local_20 = param_4;
   if (param_2 != 0) {
     local_20 = 0;
-    /* the Ext100 stream object's slot (GUESS: the one FUN_01039aac stores at +0x14; not identified) */
+    /* the Ext100 stream object's slot (GUESS: the one swvLoader_Load stores at +0x14; not identified) */
     iVar1 = (**(code **)(**(int **)(param_1 + 0x14) + 0x14))
                       (*(int **)(param_1 + 0x14),param_2,0,&local_20);
     if (local_20 == 0) {
@@ -54132,13 +54124,13 @@ int FUN_0103aff8(int param_1,int param_2,undefined4 param_3,int param_4,undefine
   }
   if (param_4 == 0) {
     if (*(int **)(param_1 + 0x1c) != (int *)0x0) {
-      /* the Ext100 stream object's slot (GUESS: the one FUN_01039aac stores at +0x14; not identified) */
+      /* the Ext100 stream object's slot (GUESS: the one swvLoader_Load stores at +0x14; not identified) */
       (**(code **)(**(int **)(param_1 + 0x1c) + 4))();
       *(undefined4 *)(param_1 + 0x1c) = 0;
     }
   }
   else {
-    /* the Ext100 stream object's slot (GUESS: the one FUN_01039aac stores at +0x14; not identified) */
+    /* the Ext100 stream object's slot (GUESS: the one swvLoader_Load stores at +0x14; not identified) */
     uVar2 = (**(code **)(**(int **)(param_1 + 0x1c) + 8))(*(int **)(param_1 + 0x1c),param_4,param_3)
     ;
     *param_5 = uVar2;
@@ -54183,36 +54175,29 @@ int FUN_0103b0a4(int param_1,int param_2,undefined4 param_3,int param_4,undefine
   return 0;
 }
 
-/* ==== 0x0103B154  (file offset 0x3B154)  FUN_0103b154 ================================================ */
-int FUN_0103b154(int param_1,undefined4 param_2,int param_3)
+/* ==== 0x0103B154  (file offset 0x3B154)  swv_JoinPath ================================================ */
+/* GUESS: name. The size of (with out NULL), or writes into out, base's directory (base up to and with
+   its last backslash; nothing when it has none) followed by path and its 0: the size is the directory's
+   length + strlen(path) + 1. Called twice by swvLoader_FetchExternalReferences, first for the size.
+   Evidence: 0x0103b154 - 0x0103b1fc (the two `ldr r1, [r0, #0x14]` / `blx r1` strlen, `ldrbne r0, [r0,
+   #-1]` / `cmpne r0, #0x5c` / `sub r4, r4, #1`, `add sb, r0, #1`, `bl thunk_swv_memcpy` of the
+   directory, the `bl thunk_swv_memcpy` of path both branches share). */
+uint32 swv_JoinPath(const char *base,const char *path,char *out)
 
 {
-  int iVar2;
-  uint uVar3;
-  uint uVar4;
-                    /* helper[5] uint32 strlen(const char *s)  (AEEHelperFuncs +0x14, via *(base-4))
-                        */
-  iVar2 = (*g_pHelperFuncs->strlen)(param_1);
-                    /* helper[5] uint32 strlen(const char *s)  (AEEHelperFuncs +0x14, via *(base-4))
-                        */
-  uVar3 = (*g_pHelperFuncs->strlen)(param_2);
-  uVar4 = uVar3;
-  while( true ) {
-    if (iVar2 != 0) {
-      uVar4 = (uint)*(byte *)(param_1 + iVar2 + -1);
+  uint32 directoryLength = (*g_pHelperFuncs->strlen)(base);
+  uint32 pathLength = (*g_pHelperFuncs->strlen)(path);
+
+  while (directoryLength != 0 && base[directoryLength - 1] != '\\')
+    directoryLength--;
+  if (out != NULL) {
+    if (directoryLength != 0) {
+      thunk_swv_memcpy(out,base,directoryLength);
+      out += directoryLength;
     }
-    if (iVar2 == 0 || uVar4 == 0x5c) break;
-    iVar2 = iVar2 + -1;
+    thunk_swv_memcpy(out,path,pathLength + 1);
   }
-  if (param_3 != 0) {
-    if (iVar2 != 0) {
-      thunk_swv_memcpy(param_3,param_1,iVar2);
-      param_3 = param_3 + iVar2;
-    }
-    /* the count restored from r2: Ghidra had dropped it */
-    thunk_swv_memcpy(param_3,param_2,uVar3 + 1);
-  }
-  return iVar2 + uVar3 + 1;
+  return directoryLength + pathLength + 1;
 }
 
 /* ==== 0x0103B200  (file offset 0x3B200)  swv_Create_Texture2D ======================================== */

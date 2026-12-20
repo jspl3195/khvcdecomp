@@ -783,6 +783,7 @@ int32 swv_Matrix4Classify(uint32 *matrix);   /* 0x0101D674 GUESS: name, see swv2
 void FUN_0101d864(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void swvM3GRecord_Reset(uint8 *record,int32 length);   /* 0x0101D8C8 GUESS: name, see swv21brew.c */
 void swvM3GRecord_Begin(uint8 *record,int32 length,uint8 *objects,uint8 *referenced);   /* 0x0101D8E8 no Ghidra function; GUESS: name, see swv21brew.c */
+void swvM3GReader_SetExternalReference(uint8 *reader,uint8 *object);   /* 0x0101D8F4 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_0101d974(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
 void FUN_0101da48(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void FUN_0101da90(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
@@ -1280,7 +1281,7 @@ int32 swvLight_SetIntensity(ISwerveObject *po,uint32 intensity);   /* 0x01033108
 int32 swvLight_SetMode(ISwerveObject *po,int32 mode);   /* 0x01033174 JSR-184 1.1, see swv21brew.c */
 int32 swvLight_SetSpotAngle(ISwerveObject *po,uint32 angle);   /* 0x010331EC JSR-184 1.1, see swv21brew.c */
 int32 swvLight_SetSpotExponent(ISwerveObject *po,uint32 exponent);   /* 0x01033294 JSR-184 1.1, see swv21brew.c */
-undefined8 FUN_01033338(int param_1,uint param_2,uint param_3,int param_4);
+int32 swvLoader_ReadBuffer(ISwerveObject *po,uint8 allowSwerve,int32 length,const uint8 *data);   /* 0x01033338 GUESS: name, see swv21brew.c */
 int32 swvLoader_LoadStream(ISwerveObject *po,uint8 allowSwerve,const char *name);   /* 0x01033474 GUESS: name, see swv21brew.c */
 int FUN_01033690(int param_1,int param_2,ISwerveObject **param_3);
 void swvLoader_LastExternalReferenceURI(ISwerveObject *po,int32 size,uint8 *buffer,int32 *pLength);   /* 0x0103372C GUESS: name, see swv21brew.c */
@@ -1289,7 +1290,7 @@ int32 swvLoader_Feed(ISwerveObject *po,int32 array,const uint8 *data,int32 offse
 int32 swvLoader_End(ISwerveObject *po,int32 *pResult);   /* 0x01033834 GUESS: name, see swv21brew.c */
 int32 swvLoader_Begin(ISwerveObject *po,int32 allowSwerve,int32 *pResult);   /* 0x010338A0 GUESS: name, see swv21brew.c */
 int32 swvLoader_Fail(ISwerveObject *po,int32 error);   /* 0x01033918 GUESS: name, see swv21brew.c */
-void FUN_01033984(int param_1,int param_2);
+void swvLoader_SetExternalReference(ISwerveObject *po,ISwerveObject *object);   /* 0x01033984 GUESS: name, see swv21brew.c */
 int FUN_010339a4(int param_1);
 int32 swvMaterial_GetColor(ISwerveObject *po,int32 target,uint32 *pArgb);   /* 0x01033A24 GUESS: name, see swv21brew.c */
 void FUN_01033aac(int param_1,undefined4 *param_2);
@@ -1460,18 +1461,18 @@ undefined4 FUN_010396cc(int param_1,int param_2,undefined4 *param_3);
 void FUN_010398e8(int param_1);
 undefined4 FUN_010399c4(int param_1,undefined4 param_2,undefined4 *param_3);
 void FUN_01039a10(int param_1,undefined4 *param_2);
-int FUN_01039a28(int param_1,undefined4 param_2,undefined4 param_3,int *param_4);
-int FUN_01039aac(int param_1,undefined4 param_2,undefined4 param_3,int *param_4);
-int FUN_01039c24(int param_1,int param_2);
+int32 swvLoader_LoadBuffer(ISwerveObject *po,int32 length,const uint8 *data);   /* 0x01039A28 GUESS: name, see swv21brew.c */
+int32 swvLoader_Load(ISwerveObject *po,const char *name);   /* 0x01039AAC GUESS: name, see swv21brew.c */
+int32 swvLoader_FetchExternalReferences(ISwerveObject *po,const char *name);   /* 0x01039C24 GUESS: name, see swv21brew.c */
 void * thunk_swv_memcpy(void *destination,const void *source,uint32 byteCount);   /* 0x01039DEC */
 int FUN_0103a77c(int param_1,int param_2,void **param_3);
-int FUN_0103ad28(int param_1,undefined4 param_2,undefined4 *param_3);
+int32 swvLoader_ReadImageStream(ISwerveObject *po,const char *name,void **ppImage);   /* 0x0103AD28 GUESS: name, see swv21brew.c */
 void FUN_0103ae48(void);
 undefined4 FUN_0103aed8(undefined4 param_1);
-undefined4 FUN_0103afb4(char *param_1);
+int32 swv_IsRelativePath(const char *path);   /* 0x0103AFB4 GUESS: name, see swv21brew.c */
 int FUN_0103aff8(int param_1,int param_2,undefined4 param_3,int param_4,undefined4 *param_5);
 int FUN_0103b0a4(int param_1,int param_2,undefined4 param_3,int param_4,undefined4 *param_5);
-int FUN_0103b154(int param_1,undefined4 param_2,int param_3);
+uint32 swv_JoinPath(const char *base,const char *path,char *out);   /* 0x0103B154 GUESS: name, see swv21brew.c */
 void FUN_0103b260(int param_1,undefined4 *param_2);
 void FUN_0103b278(int param_1,undefined4 *param_2);
 int FUN_0103b290(int param_1,ISwerveObject **param_2);
@@ -2138,8 +2139,8 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_swvLight_GetLinearAttenuation_OFFSET 0xFFFFFEEC   /* was DAT_01033000 (word at 0x01033000); PC-relative offset: + 0x1032fb8 (the pc) = 0x01032EA4 */
 #define ADDRESS_OF_swvLight_GetQuadraticAttenuation_OFFSET 0xFFFFFF10   /* was DAT_01033004 (word at 0x01033004); PC-relative offset: + 0x1032fc4 (the pc) = 0x01032ED4 */
 #define ADDRESS_OF_swvLight_SetAttenuation_OFFSET 0x0000003C   /* was DAT_01033008 (word at 0x01033008); PC-relative offset: + 0x1032fd0 (the pc) = 0x0103300C */
-#define ADDRESS_OF_FUNCTION_01039a28_OFFSET 0x000062B8   /* was DAT_01033798 (word at 0x01033798); PC-relative offset: + 0x1033770 (the pc) = 0x01039A28 */
-#define ADDRESS_OF_FUNCTION_01039aac_OFFSET 0x00006330   /* was DAT_0103379c (word at 0x0103379C); PC-relative offset: + 0x103377c (the pc) = 0x01039AAC */
+#define ADDRESS_OF_swvLoader_LoadBuffer_OFFSET 0x000062B8   /* was DAT_01033798 (word at 0x01033798); PC-relative offset: + 0x1033770 (the pc) = 0x01039A28 */
+#define ADDRESS_OF_swvLoader_Load_OFFSET 0x00006330   /* was DAT_0103379c (word at 0x0103379C); PC-relative offset: + 0x103377c (the pc) = 0x01039AAC */
 #define ADDRESS_OF_FUNCTION_01039a10_OFFSET 0x00006288   /* was DAT_010337a0 (word at 0x010337A0); PC-relative offset: + 0x1033788 (the pc) = 0x01039A10 */
 #define ADDRESS_OF_FUNCTION_010399c4_OFFSET 0x00006230   /* was DAT_010337a4 (word at 0x010337A4); PC-relative offset: + 0x1033794 (the pc) = 0x010399C4 */
 #define ADDRESS_OF_FUNCTION_01033aac_OFFSET 0xFFFFFFD0   /* was DAT_01033b1c (word at 0x01033B1C); PC-relative offset: + 0x1033adc (the pc) = 0x01033AAC */
@@ -2345,7 +2346,7 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define WORD_HEXADECIMAL_00010001 0x00010001   /* was DAT_010398a0, DAT_0103ae44 (word at 0x010398A0); value 0x00010001 (65537) */
 #define ADDRESS_OF_FUNCTION_0103b0a4_OFFSET 0x00001630   /* was DAT_01039aa8 (word at 0x01039AA8); PC-relative offset: + 0x1039a74 (the pc) = 0x0103B0A4 */
 #define STRING_SWVARC_COLON_OFFSET 0x00005F8C   /* was DAT_01039c0c (word at 0x01039C0C); PC-relative offset: + 0x1039adc (the pc) = 0x0103FA68 */
-#define DATA_AT_0103FA70_OFFSET 0x00005F5C   /* was DAT_01039c10 (word at 0x01039C10); PC-relative offset: + 0x1039b14 (the pc) = 0x0103FA70 */
+#define STRING_EXCLAMATION_MARK_OFFSET 0x00005F5C   /* was DAT_01039c10 (word at 0x01039C10); PC-relative offset: + 0x1039b14 (the pc) = 0x0103FA70, the string "!" */
 #define INTEGER_259 0x00000103   /* was DAT_01039c14 (word at 0x01039C14); integer 259 */
 #define ADDRESS_OF_FUNCTION_0103aff8_OFFSET 0x0000148C   /* was DAT_01039c18 (word at 0x01039C18); PC-relative offset: + 0x1039b6c (the pc) = 0x0103AFF8 */
 #define ADDRESS_OF_FUNCTION_0103b0a4_OFFSET_2 0x000014C8   /* was DAT_01039c20 (word at 0x01039C20); PC-relative offset: + 0x1039bdc (the pc) = 0x0103B0A4 */
