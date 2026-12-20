@@ -6030,7 +6030,7 @@ int FUN_01006810(int param_1,int param_2)
     uVar1 = (*(code *)(*(int *)(iVar2 + 0x10) + iVar2))();
     FUN_010261f0();
   }
-  FUN_010231c4(param_1,uVar1);
+  swvSkinnedMesh_SetSkeleton((uint8 *)param_1,(uint8 *)uVar1);
   FUN_01023184(param_1 + 0xc0,0);
   FUN_01023184(param_1 + 0xb0,0);
   FUN_01023184(param_1 + 0xd0,0);
@@ -7539,92 +7539,55 @@ void FUN_01008074(undefined4 param_1,undefined4 param_2,undefined4 param_3,undef
   return;
 }
 
-/* ==== 0x010080E4  (file offset 0x080E4)  FUN_010080e4 ================================================ */
-/* GUESS (not yet rewritten): a SkinnedMesh constructor: swvMesh_InitSingleValue (GUESS: the Mesh part),
-   then a tail jump to FUN_010231c4 with the skeleton (the stack argument, r5). Ghidra repeated
-   FUN_010231c4's code here and read the skeleton as in_stack_00000000. */
-void FUN_010080e4(int param_1)
+/* ==== 0x010080E4  (file offset 0x080E4)  swvSkinnedMesh_InitSingleValue ============================== */
+/* GUESS: name. The native side of the one-submesh SkinnedMesh constructor (JSR-184 1.1,
+   SkinnedMesh(VertexBuffer, IndexBuffer, Appearance, Group)): the Mesh part by swvMesh_InitSingleValue
+   (r1 - r3 passed through), then the skeleton (the fifth argument, on the stack) set by
+   swvSkinnedMesh_SetSkeleton (a tail jump). Called by FUN_01038b54. Evidence: 0x010080e4 - 0x01008100
+   (`ldr r5, [sp, #0x10]`, `bl 0x010085e8`, `mov r1, r5` / `mov r0, r4` / `b 0x010231c4`; Ghidra had
+   pasted the target's code here). */
+void swvSkinnedMesh_InitSingleValue(uint8 *mesh,uint8 *vertexBuffer,uint8 *indexBuffer,uint8 *appearance,
+                                    uint8 *skeleton)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  int *in_stack_00000000;
-  
-  swvMesh_InitSingleValue();   /* r0 - r3 passed through: Ghidra had dropped them */
-  if (in_stack_00000000 == (int *)0x0) {
-    swv_Throw(INTEGER_MINUS_1302);
-  }
-  /* engine virtual call, slot +0x2c: by the object's class, from the static engine vtables: the meshes'
-     (Mesh, SkinnedMesh, MorphingMesh) swvMesh_VertexBuffer, the getType of Group, World, Light, Camera,
-     Sprite3D, Image2D, Class24 and ProceduralImage, Texture2D's 0x010181e0; the renderer's (0x01002398)
-     swvRenderer_Kind */
-  iVar2 = (*(code *)(*(int *)(*in_stack_00000000 + 0x2c) + *in_stack_00000000))(in_stack_00000000);
-  uVar1 = INTEGER_MINUS_1301;
-  if (iVar2 != 9) {
-    swv_Throw(INTEGER_MINUS_1301);
-  }
-  if (in_stack_00000000[0xc] != 0) {
-    swv_Throw(uVar1);
-  }
-  iVar2 = swvNode_IsAncestorOf((uint8 *)in_stack_00000000,(uint8 *)param_1);
-  if (iVar2 != 0) {
-    swv_Throw(uVar1);
-  }
-  FUN_0101456c(in_stack_00000000,param_1);
-  *(undefined4 *)(param_1 + 0xf0) = 0;
-  return;
+  swvMesh_InitSingleValue(mesh,vertexBuffer,indexBuffer,appearance);
+  swvSkinnedMesh_SetSkeleton(mesh,skeleton);
 }
 
-/* ==== 0x01008104  (file offset 0x08104)  FUN_01008104 ================================================ */
-/* GUESS (not yet rewritten): the other SkinnedMesh constructor: swvMesh_InitValue (GUESS: the Mesh
-   part with several submeshes), then a tail jump to FUN_010231c4 with the skeleton param_7; Ghidra
-   repeated FUN_010231c4's code here. */
-void FUN_01008104(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
-                 undefined4 param_5,undefined4 param_6,int *param_7)
+/* ==== 0x01008104  (file offset 0x08104)  swvSkinnedMesh_InitValue ==================================== */
+/* GUESS: name. The native side of the SkinnedMesh constructor (JSR-184 1.1, SkinnedMesh(VertexBuffer,
+   IndexBuffer[], Appearance[], Group)): the Mesh part by swvMesh_InitValue (the counts and the item
+   arrays), then the skeleton (the seventh argument) set by swvSkinnedMesh_SetSkeleton (a tail jump).
+   Called by FUN_01038934. Evidence: 0x01008104 - 0x01008140 (`add r5, sp, #0x18` / `ldm r5, {r2, r3,
+   r5}` / `stm sp, {r2, r3}`, `bl 0x01008624` with six arguments: Ghidra had added a seventh, `mov r1,
+   r5` / `b 0x010231c4`; Ghidra had pasted the target's code here). */
+void swvSkinnedMesh_InitValue(uint8 *mesh,uint8 *vertexBuffer,int32 submeshCount,uint8 **indexBuffers,
+                              int32 appearanceCount,uint8 **appearances,uint8 *skeleton)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  
-  swvMesh_InitValue((uint8 *)param_1,(uint8 *)param_2,(int32)param_3,(uint8 **)param_4,(int32)param_5,
-                    (uint8 **)param_6);   /* Ghidra had added a seventh argument */
-  if (param_7 == (int *)0x0) {
-    swv_Throw(INTEGER_MINUS_1302);
-  }
-  /* engine virtual call, slot +0x2c: by the object's class, from the static engine vtables: the meshes'
-     (Mesh, SkinnedMesh, MorphingMesh) swvMesh_VertexBuffer, the getType of Group, World, Light, Camera,
-     Sprite3D, Image2D, Class24 and ProceduralImage, Texture2D's 0x010181e0; the renderer's (0x01002398)
-     swvRenderer_Kind */
-  iVar2 = (*(code *)(*(int *)(*param_7 + 0x2c) + *param_7))(param_7);
-  uVar1 = INTEGER_MINUS_1301;
-  if (iVar2 != 9) {
-    swv_Throw(INTEGER_MINUS_1301);
-  }
-  if (param_7[0xc] != 0) {
-    swv_Throw(uVar1);
-  }
-  iVar2 = swvNode_IsAncestorOf((uint8 *)param_7,(uint8 *)param_1);
-  if (iVar2 != 0) {
-    swv_Throw(uVar1);
-  }
-  FUN_0101456c(param_7,param_1);
-  *(undefined4 *)(param_1 + 0xf0) = 0;
-  return;
+  swvMesh_InitValue(mesh,vertexBuffer,submeshCount,indexBuffers,appearanceCount,appearances);
+  swvSkinnedMesh_SetSkeleton(mesh,skeleton);
 }
 
-/* ==== 0x01008144  (file offset 0x08144)  FUN_01008144 ================================================ */
-void FUN_01008144(int param_1,int param_2,int param_3,int param_4)
+/* ==== 0x01008144  (file offset 0x08144)  swvVertexArray_InitValue ==================================== */
+/* GUESS: name. The native side of the VertexArray constructor (JSR-184 1.1, VertexArray(numVertices,
+   numComponents, componentSize)): the three stored (+0x1c, +0x20, +0x24), the data array (+0x28, items
+   at +0x2c, count at +0x30) sized to their product (bytes) and, when not empty, zeroed, and the array
+   marked changed (+0x38 = 1). The range checks are the caller's (FUN_0103ca64, the BREW slot). Called
+   also by swvMorphingMesh_BlendAttribute and swvSkinnedMesh_SkinnedBuffer for their work arrays.
+   Evidence: 0x01008144 - 0x01008180 (`stm ip, {r1, r2, r3}` at +0x1c, `mul r0, r2, r1` / `mul r1, r3,
+   r0`, `add r0, r4, #0x28` / `bl 0x01023184`, `ldr r2, [r4, #0x30]` / `cmp r2, #0` / `blgt 0x01039df0`:
+   Ghidra had dropped that size, `str r0, [r4, #0x38]` with 1). */
+void swvVertexArray_InitValue(uint8 *array,int32 vertexCount,int32 componentCount,int32 componentSize)
 
 {
-  *(int *)(param_1 + 0x1c) = param_2;
-  *(int *)(param_1 + 0x20) = param_3;
-  *(int *)(param_1 + 0x24) = param_4;
-  FUN_01023184(param_1 + 0x28,param_4 * param_3 * param_2);
-  if (0 < *(int *)(param_1 + 0x30)) {
-    thunk_swv_memset(*(undefined4 *)(param_1 + 0x2c),0);
-  }
-  *(undefined4 *)(param_1 + 0x38) = 1;
-  return;
+  *(int32 *)(array + 0x1c) = vertexCount;
+  *(int32 *)(array + 0x20) = componentCount;
+  *(int32 *)(array + 0x24) = componentSize;
+  FUN_01023184((int *)(array + 0x28),componentSize * (componentCount * vertexCount));
+  if (*(int32 *)(array + 0x30) > 0)
+    thunk_swv_memset(*(void **)(array + 0x2c),0,*(uint32 *)(array + 0x30));
+  *(int32 *)(array + 0x38) = 1;
 }
 
 /* ==== 0x01008184  (file offset 0x08184)  swvMorphingMesh_InitSingleValue ============================= */
@@ -7893,10 +7856,10 @@ void FUN_01008540(int param_1,int param_2,int param_3,int param_4)
 /* GUESS: name. The native side of the one-submesh Mesh constructor (JSR-184 1.1, Mesh(VertexBuffer,
    IndexBuffer, Appearance)): swvMesh_InitValue, the general one, with one submesh: the index buffer's and
    the appearance's +4 parts (NULL kept) as one-item arrays on the stack. Called by swvMesh_InitSingle and
-   by the SkinnedMesh constructor FUN_010080e4 (which passes r1 - r3 through). Evidence: 0x010085e8 -
-   0x01008620 (`addne r2, r2, #4` / `str r2, [sp, #0x10]`, `addne r2, r3, #4` / `str r2, [sp, #0xc]`, `mov
-   r2, #1`, `add r3, sp, #0xc` / `stm sp, {r2, r3}`, `add r3, sp, #0x10`, `bl swvMesh_InitValue`; Ghidra
-   had dropped all the arguments). */
+   by the SkinnedMesh constructor swvSkinnedMesh_InitSingleValue (which passes r1 - r3 through). Evidence:
+   0x010085e8 - 0x01008620 (`addne r2, r2, #4` / `str r2, [sp, #0x10]`, `addne r2, r3, #4` / `str r2, [sp,
+   #0xc]`, `mov r2, #1`, `add r3, sp, #0xc` / `stm sp, {r2, r3}`, `add r3, sp, #0x10`, `bl
+   swvMesh_InitValue`; Ghidra had dropped all the arguments). */
 void swvMesh_InitSingleValue(uint8 *mesh,uint8 *vertexBuffer,uint8 *indexBuffer,uint8 *appearance)
 
 {
@@ -7912,18 +7875,17 @@ void swvMesh_InitSingleValue(uint8 *mesh,uint8 *vertexBuffer,uint8 *indexBuffer,
 
 /* ==== 0x01008624  (file offset 0x08624)  swvMesh_InitValue =========================================== */
 /* GUESS: name. The native side of the Mesh constructors (JSR-184 1.1, Mesh(VertexBuffer, IndexBuffer[],
-   Appearance[])): error -1301 (IllegalArgumentException) when there is no submesh, or when the
-   appearances are given and fewer than the submeshes; the vertex buffer stored (+0x88) and its
-   reference count (+8) raised; the index buffer array (+0x8c, items at +0x90) and the appearance array
-   (+0x9c, items at +0xa0) sized to submeshCount and zeroed; then for each submesh error -1302
-   (NullPointerException) for a NULL index buffer, its reference count (+4 of its +4 part) raised and it
-   stored as a native (-4); when the appearances are given, each stored as a native (-4, NULL kept) and,
-   when not NULL, its reference count raised. Called by swvMesh_Init, swvMesh_InitSingleValue,
-   swvMorphingMesh_InitValue and the SkinnedMesh constructor FUN_01008104. Evidence: 0x01008624 -
-   0x01008738 (`cmp r2, #0` / `blle swv_Throw`, `cmp r7, #0` / `cmpne r8, r5` / `bllt swv_Throw`, `str
-   sl, [r4, #0x88]` / `ldr r1, [sl, #8]`, the two `bl 0x01023184` / `movgt r2, r8` / `blgt 0x01039df0`:
-   Ghidra had dropped the sizes, the loop `bleq swv_Throw`, `ldr r1, [r0, #4]` / `add` / `str`, `subne
-   r0, r0, #4`, `cmp r7, #0` / `beq`). */
+   Appearance[])): error -1301 (IllegalArgumentException) when there is no submesh, or when the appearances
+   are given and fewer than the submeshes; the vertex buffer stored (+0x88) and its reference count (+8)
+   raised; the index buffer array (+0x8c, items at +0x90) and the appearance array (+0x9c, items at +0xa0)
+   sized to submeshCount and zeroed; then for each submesh error -1302 (NullPointerException) for a NULL
+   index buffer, its reference count (+4 of its +4 part) raised and it stored as a native (-4); when the
+   appearances are given, each stored as a native (-4, NULL kept) and, when not NULL, its reference count
+   raised. Called by swvMesh_Init, swvMesh_InitSingleValue, swvMorphingMesh_InitValue and the SkinnedMesh
+   constructor swvSkinnedMesh_InitValue. Evidence: 0x01008624 - 0x01008738 (`cmp r2, #0` / `blle
+   swv_Throw`, `cmp r7, #0` / `cmpne r8, r5` / `bllt swv_Throw`, `str sl, [r4, #0x88]` / `ldr r1, [sl,
+   #8]`, the two `bl 0x01023184` / `movgt r2, r8` / `blgt 0x01039df0`: Ghidra had dropped the sizes, the
+   loop `bleq swv_Throw`, `ldr r1, [r0, #4]` / `add` / `str`, `subne r0, r0, #4`, `cmp r7, #0` / `beq`). */
 void swvMesh_InitValue(uint8 *mesh,uint8 *vertexBuffer,int32 submeshCount,uint8 **indexBuffers,
                        int32 appearanceCount,uint8 **appearances)
 
@@ -14177,7 +14139,8 @@ int swvMorphingMesh_BlendAttribute(int param_1,int param_2)
         uVar6 = (undefined4)swv_CleanupStack();
         swvCleanupStack_Push((uint8 *)uVar6,iVar3);
       }
-      FUN_01008144(local_30,*(undefined4 *)(iVar1 + 0x1c),*(undefined4 *)(iVar1 + 0x20));
+      swvVertexArray_InitValue((uint8 *)local_30,*(int32 *)(iVar1 + 0x1c),*(int32 *)(iVar1 + 0x20),
+                               *(int32 *)(iVar1 + 0x24));   /* Ghidra had dropped the component size */
       iVar3 = FUN_01038730(&local_30);
       FUN_0102baf0(&local_30,0);
     }
@@ -14860,17 +14823,17 @@ int FUN_01010924(int param_1,int param_2)
 }
 
 /* ==== 0x01010938  (file offset 0x10938)  swvSkinnedMesh_SkinnedBuffer ================================ */
-/* GUESS (not yet rewritten): name. A SkinnedMesh's skinned VertexBuffer (+0x100, returned), its
-   positions made again when +0xf8 is set: error -1300 when its own buffer (swvMesh_VertexBuffer) has no
-   positions; the first time a new VertexBuffer (FUN_01028898) with a new 16-bit positions array
-   (FUN_010286dc, FUN_01008144 with component size 2, swvVertexBuffer_SetPositionsValue); its default
-   colour copied from the mesh's buffer; the bone sets (swvSkin_BuildBoneSets), and each vertex's position
-   read as floats (swvVertexArray_GetComponent, swv_fflt), transformed by its bone set's matrix
+/* GUESS (not yet rewritten): name. A SkinnedMesh's skinned VertexBuffer (+0x100, returned), its positions
+   made again when +0xf8 is set: error -1300 when its own buffer (swvMesh_VertexBuffer) has no positions;
+   the first time a new VertexBuffer (FUN_01028898) with a new 16-bit positions array (FUN_010286dc,
+   swvVertexArray_InitValue with component size 2, swvVertexBuffer_SetPositionsValue); its default colour
+   copied from the mesh's buffer; the bone sets (swvSkin_BuildBoneSets), and each vertex's position read as
+   floats (swvVertexArray_GetComponent, swv_fflt), transformed by its bone set's matrix
    (swvSkinnedMesh_BoneSetMatrix, with the mesh buffer's position scale and bias) into the work buffer
    (+0x104, x, y, z floats a vertex; JSR-184 1.1, SkinnedMesh: v' = sum w M B v). Then made 16-bit again:
-   the scale the largest magnitude over 32767.0 (0x46FFFE00), each value times its inverse made an
-   integer (swv_ffix) and stored (swvVertexArray_SetComponent), the buffer's position scale (+0x44) set
-   to it and its bias (+0x38) to 0, 0, 0 (the engine's choice: the spec leaves the result's form open). */
+   the scale the largest magnitude over 32767.0 (0x46FFFE00), each value times its inverse made an integer
+   (swv_ffix) and stored (swvVertexArray_SetComponent), the buffer's position scale (+0x44) set to it and
+   its bias (+0x38) to 0, 0, 0 (the engine's choice: the spec leaves the result's form open). */
 /* WARNING: Removing unreachable block (ram,0x01010a24) */
 /* WARNING: Removing unreachable block (ram,0x01010a30) */
 
@@ -14920,7 +14883,7 @@ undefined4 swvSkinnedMesh_SkinnedBuffer(int param_1)
         uVar4 = (undefined4)swv_CleanupStack();
         swvCleanupStack_Push((uint8 *)uVar4,iVar3);
       }
-      FUN_01008144(iVar3,*(undefined4 *)(iVar12 + 0x1c),*(undefined4 *)(iVar12 + 0x20),2);
+      swvVertexArray_InitValue((uint8 *)iVar3,*(int32 *)(iVar12 + 0x1c),*(int32 *)(iVar12 + 0x20),2);
       uVar4 = *(undefined4 *)(iVar2 + 0x44);
       iVar6 = 0;
       if (iVar3 != 0) {
@@ -17640,13 +17603,13 @@ int32 swvAnimationController_IsActive(const uint8 *controller,int32 worldTime)
 
 /* ==== 0x01013AB0  (file offset 0x13AB0)  swvNode_IsAncestorOf ======================================== */
 /* GUESS: name. Whether ancestor is a proper ancestor of the Node node (its parent, its parent's parent,
-   ...): 0 for a NULL node, else swvNode_HasAncestor(node, ancestor). The binary has no loop of its own:
-   it tests node, swaps the two arguments and jumps into the next routine (a conditional tail jump, here
-   a call; Ghidra had repeated that routine's loop here). Callers: swvGroup_AddChild (JSR-184 1.1,
-   Group.addChild: the child must not be an ancestor of the group), FUN_010231c4 (GUESS the SkinnedMesh
-   skeleton: not an ancestor of the mesh), FUN_010048e4 (Node.getTransformTo), FUN_0100a02c (Node.align:
-   a node aligned to its descendant). Evidence: 0x01013ab0 - 0x01013ac4 (`mov r2, r0`, `movs r0, r1`,
-   `movne r1, r2` / `bne 0x01013ac8`, `moveq r0, #0` / `bx lr`). */
+   ...): 0 for a NULL node, else swvNode_HasAncestor(node, ancestor). The binary has no loop of its own: it
+   tests node, swaps the two arguments and jumps into the next routine (a conditional tail jump, here a
+   call; Ghidra had repeated that routine's loop here). Callers: swvGroup_AddChild (JSR-184 1.1,
+   Group.addChild: the child must not be an ancestor of the group), swvSkinnedMesh_SetSkeleton (GUESS the
+   SkinnedMesh skeleton: not an ancestor of the mesh), FUN_010048e4 (Node.getTransformTo), FUN_0100a02c
+   (Node.align: a node aligned to its descendant). Evidence: 0x01013ab0 - 0x01013ac4 (`mov r2, r0`, `movs
+   r0, r1`, `movne r1, r2` / `bne 0x01013ac8`, `moveq r0, #0` / `bx lr`). */
 int32 swvNode_IsAncestorOf(const uint8 *ancestor,const uint8 *node)
 
 {
@@ -26879,14 +26842,13 @@ void swvM3G_ReadPolygonMode(uint8 *mode,uint8 *stream)
 /* ==== 0x0101E824  (file offset 0x1E824)  swvM3G_ReadSkinnedMesh ====================================== */
 /* M3G file format section 11.22, SkinnedMesh (ObjectType 16): reads the record into the native SkinnedMesh
    mesh: the Mesh part (swvM3G_ReadMesh), the skeleton (a Group, FUN_01019888 with 9; set by
-   FUN_010231c4), then transformReferenceCount bone references (FUN_01019698 with 16 bytes an element;
-   FUN_0101d554 makes room in the bone array +0xc0), each a transformNode (a Node, FUN_0101981c with 0),
-   firstVertex and vertexCount (UInt32s, FUN_01019abc; each at most 0x80000000) and the weight (Int32,
-   thunk_FUN_01019abc), added by swvSkinnedMesh_AddTransform (SkinnedMesh.addTransform(node, weight,
-   firstVertex, numVertices)); +0xac keeps the highest firstVertex + vertexCount - 1 (unsigned).
-   Evidence: 0x0101e824 - 0x0101e8e8 (r0 and r1 kept for swvM3G_ReadMesh: Ghidra had dropped them; `cmp
-   r6, #0x80000000` / `movhi`, `cmp r1, r0` / `strcc r0, [r7, #0xac]`, `str r5, [sp]` the fifth
-   argument). */
+   swvSkinnedMesh_SetSkeleton), then transformReferenceCount bone references (FUN_01019698 with 16 bytes an
+   element; FUN_0101d554 makes room in the bone array +0xc0), each a transformNode (a Node, FUN_0101981c
+   with 0), firstVertex and vertexCount (UInt32s, FUN_01019abc; each at most 0x80000000) and the weight
+   (Int32, thunk_FUN_01019abc), added by swvSkinnedMesh_AddTransform (SkinnedMesh.addTransform(node,
+   weight, firstVertex, numVertices)); +0xac keeps the highest firstVertex + vertexCount - 1 (unsigned).
+   Evidence: 0x0101e824 - 0x0101e8e8 (r0 and r1 kept for swvM3G_ReadMesh: Ghidra had dropped them; `cmp r6,
+   #0x80000000` / `movhi`, `cmp r1, r0` / `strcc r0, [r7, #0xac]`, `str r5, [sp]` the fifth argument). */
 void swvM3G_ReadSkinnedMesh(uint8 *mesh,uint8 *stream)
 
 {
@@ -26897,7 +26859,7 @@ void swvM3G_ReadSkinnedMesh(uint8 *mesh,uint8 *stream)
   uint32 vertexCount;
 
   swvM3G_ReadMesh(mesh,stream);
-  FUN_010231c4((int32)mesh,(int *)FUN_01019888((int32)stream,9));
+  swvSkinnedMesh_SetSkeleton(mesh,(uint8 *)FUN_01019888((int32)stream,9));
   count = FUN_01019698((int32)stream,0x10);
   FUN_0101d554((int *)(mesh + 0xc0),count);
   for (i = 0; i < count; i++) {
@@ -31322,40 +31284,35 @@ void FUN_01023184(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x010231C4  (file offset 0x231C4)  FUN_010231c4 ================================================ */
-/* GUESS (not yet rewritten): sets the skeleton of the SkinnedMesh param_1 (its constructors,
-   FUN_010080e4 and FUN_01008104, end in a tail jump to it): error -1302 for a NULL skeleton; -1301
-   unless it is a Group (its vtable +0x2c gives 9, SWVT_GROUP) without a parent (+0x30) that is not an
-   ancestor of the mesh (swvNode_IsAncestorOf); then FUN_0101456c (GUESS: attached as the mesh's
-   child) and +0xf0 cleared. */
-void FUN_010231c4(int param_1,int *param_2)
+/* ==== 0x010231C4  (file offset 0x231C4)  swvSkinnedMesh_SetSkeleton ================================== */
+/* GUESS: name. Sets the skeleton of a SkinnedMesh (JSR-184 1.1, the SkinnedMesh constructors): error
+   -1302 (NullPointerException) for a NULL skeleton; error -1301 (IllegalArgumentException) unless it is
+   a Group (its engine vtable +0x2c gives 9, so not a World) without a parent (+0x30), and when it is an
+   ancestor of the mesh (swvNode_IsAncestorOf); then FUN_0101456c (GUESS: attached as the mesh's child,
+   the spec's getSkeleton().getParent() == this) and +0xf0 cleared. Reached by tail jumps from
+   swvSkinnedMesh_InitSingleValue and swvSkinnedMesh_InitValue, called by swvM3G_ReadSkinnedMesh and
+   FUN_01006810. Evidence: 0x010231c4 - 0x01023238 (`movs r4, r1` / `bleq swv_Throw`, `ldr r2, [r1,
+   #0x2c]` / `blx r1`, `cmp r0, #9` / `blne`, `ldr r0, [r4, #0x30]` / `blne`, `bl 0x01013ab0` / `blne`,
+   `bl 0x0101456c`, `str r0, [r5, #0xf0]` with 0). */
+void swvSkinnedMesh_SetSkeleton(uint8 *mesh,uint8 *skeleton)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  
-  if (param_2 == (int *)0x0) {
+  int32 vtable;
+  int32 type;
+
+  if (skeleton == NULL)
     swv_Throw(INTEGER_MINUS_1302);
-  }
-  /* engine virtual call, slot +0x2c: by the object's class, from the static engine vtables: the meshes'
-     (Mesh, SkinnedMesh, MorphingMesh) swvMesh_VertexBuffer, the getType of Group, World, Light, Camera,
-     Sprite3D, Image2D, Class24 and ProceduralImage, Texture2D's 0x010181e0; the renderer's (0x01002398)
-     swvRenderer_Kind */
-  iVar2 = (*(code *)(*(int *)(*param_2 + 0x2c) + *param_2))(param_2);
-  uVar1 = INTEGER_MINUS_1301;
-  if (iVar2 != 9) {
+  vtable = *(int32 *)skeleton;
+  /* engine virtual call, slot +0x2c: the object's type (9 for a Group) */
+  type = (int32)(*(code *)(*(int32 *)(vtable + 0x2c) + vtable))(skeleton);
+  if (type != 9)
     swv_Throw(INTEGER_MINUS_1301);
-  }
-  if (param_2[0xc] != 0) {
-    swv_Throw(uVar1);
-  }
-  iVar2 = swvNode_IsAncestorOf((uint8 *)param_2,(uint8 *)param_1);
-  if (iVar2 != 0) {
-    swv_Throw(uVar1);
-  }
-  FUN_0101456c(param_2,param_1);
-  *(undefined4 *)(param_1 + 0xf0) = 0;
-  return;
+  if (*(int32 *)(skeleton + 0x30) != 0)
+    swv_Throw(INTEGER_MINUS_1301);
+  if (swvNode_IsAncestorOf(skeleton,mesh) != 0)
+    swv_Throw(INTEGER_MINUS_1301);
+  FUN_0101456c((int)skeleton,(int)mesh);
+  *(int32 *)(mesh + 0xf0) = 0;
 }
 
 /* ==== 0x01023244  (file offset 0x23244)  swvAnimationController_SetSpeedValue ======================== */
@@ -52187,7 +52144,8 @@ FUN_01038934(int param_1,int param_2,uint param_3,int param_4,uint param_5,int p
     if (iVar7 != 0) {
       iVar7 = iVar7 + -4;
     }
-    FUN_01008104(iVar7,iVar1,param_3,iVar10,param_5,iVar9,iVar6);
+    swvSkinnedMesh_InitValue((uint8 *)iVar7,(uint8 *)iVar1,(int32)param_3,(uint8 **)iVar10,(int32)param_5,
+                             (uint8 **)iVar9,(uint8 *)iVar6);
     if (piVar5 != (int *)0x0) {
       uVar3 = (undefined4)swv_CleanupStack();
       swvCleanupStack_Pop((uint8 *)uVar3,piVar5);
@@ -52270,7 +52228,8 @@ undefined4 FUN_01038b54(int param_1,int param_2,int param_3,int param_4,int para
     if (iVar6 != 0) {
       iVar6 = iVar6 + -4;
     }
-    FUN_010080e4(iVar6,iVar2,iVar3,iVar4,iVar5);
+    swvSkinnedMesh_InitSingleValue((uint8 *)iVar6,(uint8 *)iVar2,(uint8 *)iVar3,(uint8 *)iVar4,
+                                   (uint8 *)iVar5);
     swv_TryPop();
   }
   else {
@@ -55782,7 +55741,7 @@ undefined4 FUN_0103ca64(int param_1,int param_2,int param_3,int param_4)
     if (iVar2 != 0) {
       iVar2 = iVar2 + -4;
     }
-    FUN_01008144(iVar2,param_2,param_3,param_4);
+    swvVertexArray_InitValue((uint8 *)iVar2,(int32)param_2,(int32)param_3,(int32)param_4);
     swv_TryPop();
   }
   else {
