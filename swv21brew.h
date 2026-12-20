@@ -819,7 +819,7 @@ void swvAnimationController_SetActiveIntervalValue(uint8 *controller,int32 start
 void swvAlignment_RegisterReference(uint8 *trackers,uint8 *node,uint8 *reference);   /* 0x0101FFBC GUESS: name, see swv21brew.c */
 void swvNode_SetAlignment(uint8 *node,uint8 *zReference,int32 zTarget,uint8 *yReference,int32 yTarget);   /* 0x01020104 GUESS: name, see swv21brew.c */
 void FUN_010201dc(int param_1,int param_2,int param_3);
-void FUN_0102023c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+void swvLight_SetAttenuationValue(uint8 *light,uint32 constant,uint32 linear,uint32 quadratic);   /* 0x0102023C JSR-184 1.1, see swv21brew.c */
 void FUN_01020290(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5);
 undefined8 FUN_0102035c(int param_1,int *param_2);
 void FUN_01020480(int param_1,int param_2,int param_3,undefined4 param_4);
@@ -1266,14 +1266,14 @@ undefined4 FUN_01032c84(int param_1,undefined4 param_2,int param_3,undefined4 pa
 undefined4 FUN_01032d20(int param_1,int param_2);
 undefined4 FUN_01032d90(int param_1,undefined4 param_2,undefined4 param_3);
 void swvLight_GetColor(int param_1,uint *param_2);   /* 0x01032E58 JSR-184 1.1, see swv21brew.c */
-void FUN_01032e74(int param_1,undefined4 *param_2);
+void swvLight_GetConstantAttenuation(ISwerveObject *po,uint32 *pConstant);   /* 0x01032E74 JSR-184 1.1, see swv21brew.c */
 void swvLight_GetIntensity(int param_1,undefined4 *param_2);   /* 0x01032E8C JSR-184 1.1, see swv21brew.c */
-void FUN_01032ea4(int param_1,undefined4 *param_2);
+void swvLight_GetLinearAttenuation(ISwerveObject *po,uint32 *pLinear);   /* 0x01032EA4 JSR-184 1.1, see swv21brew.c */
 void swvLight_GetMode(int param_1,undefined4 *param_2);   /* 0x01032EBC JSR-184 1.1, see swv21brew.c */
-void FUN_01032ed4(int param_1,undefined4 *param_2);
+void swvLight_GetQuadraticAttenuation(ISwerveObject *po,uint32 *pQuadratic);   /* 0x01032ED4 JSR-184 1.1, see swv21brew.c */
 void swvLight_GetSpotAngle(int param_1,undefined4 *param_2);   /* 0x01032EEC JSR-184 1.1, see swv21brew.c */
 void swvLight_GetSpotExponent(int param_1,undefined4 *param_2);   /* 0x01032F04 JSR-184 1.1, see swv21brew.c */
-undefined4 FUN_0103300c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+int32 swvLight_SetAttenuation(ISwerveObject *po,uint32 constant,uint32 linear,uint32 quadratic);   /* 0x0103300C JSR-184 1.1, see swv21brew.c */
 void swvLight_SetColor(int param_1,uint param_2);   /* 0x010330F8 JSR-184 1.1, see swv21brew.c */
 undefined4 swvLight_SetIntensity(int param_1,undefined4 param_2);   /* 0x01033108 JSR-184 1.1, see swv21brew.c */
 undefined4 swvLight_SetMode(int param_1,int param_2);   /* 0x01033174 JSR-184 1.1, see swv21brew.c */
@@ -2133,10 +2133,10 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_swvLight_SetSpotAngle_OFFSET 0x00000264   /* was DAT_01032ff0 (word at 0x01032FF0); PC-relative offset: + 0x1032f88 (the pc) = 0x010331EC */
 #define ADDRESS_OF_swvLight_GetSpotExponent_OFFSET 0xFFFFFF70   /* was DAT_01032ff4 (word at 0x01032FF4); PC-relative offset: + 0x1032f94 (the pc) = 0x01032F04 */
 #define ADDRESS_OF_swvLight_SetSpotExponent_OFFSET 0x000002F4   /* was DAT_01032ff8 (word at 0x01032FF8); PC-relative offset: + 0x1032fa0 (the pc) = 0x01033294 */
-#define ADDRESS_OF_FUNCTION_01032e74_OFFSET 0xFFFFFEC8   /* was DAT_01032ffc (word at 0x01032FFC); PC-relative offset: + 0x1032fac (the pc) = 0x01032E74 */
-#define ADDRESS_OF_FUNCTION_01032ea4_OFFSET 0xFFFFFEEC   /* was DAT_01033000 (word at 0x01033000); PC-relative offset: + 0x1032fb8 (the pc) = 0x01032EA4 */
-#define ADDRESS_OF_FUNCTION_01032ed4_OFFSET 0xFFFFFF10   /* was DAT_01033004 (word at 0x01033004); PC-relative offset: + 0x1032fc4 (the pc) = 0x01032ED4 */
-#define ADDRESS_OF_FUNCTION_0103300c_OFFSET 0x0000003C   /* was DAT_01033008 (word at 0x01033008); PC-relative offset: + 0x1032fd0 (the pc) = 0x0103300C */
+#define ADDRESS_OF_swvLight_GetConstantAttenuation_OFFSET 0xFFFFFEC8   /* was DAT_01032ffc (word at 0x01032FFC); PC-relative offset: + 0x1032fac (the pc) = 0x01032E74 */
+#define ADDRESS_OF_swvLight_GetLinearAttenuation_OFFSET 0xFFFFFEEC   /* was DAT_01033000 (word at 0x01033000); PC-relative offset: + 0x1032fb8 (the pc) = 0x01032EA4 */
+#define ADDRESS_OF_swvLight_GetQuadraticAttenuation_OFFSET 0xFFFFFF10   /* was DAT_01033004 (word at 0x01033004); PC-relative offset: + 0x1032fc4 (the pc) = 0x01032ED4 */
+#define ADDRESS_OF_swvLight_SetAttenuation_OFFSET 0x0000003C   /* was DAT_01033008 (word at 0x01033008); PC-relative offset: + 0x1032fd0 (the pc) = 0x0103300C */
 #define ADDRESS_OF_FUNCTION_01039a28_OFFSET 0x000062B8   /* was DAT_01033798 (word at 0x01033798); PC-relative offset: + 0x1033770 (the pc) = 0x01039A28 */
 #define ADDRESS_OF_FUNCTION_01039aac_OFFSET 0x00006330   /* was DAT_0103379c (word at 0x0103379C); PC-relative offset: + 0x103377c (the pc) = 0x01039AAC */
 #define ADDRESS_OF_FUNCTION_01039a10_OFFSET 0x00006288   /* was DAT_010337a0 (word at 0x010337A0); PC-relative offset: + 0x1033788 (the pc) = 0x01039A10 */

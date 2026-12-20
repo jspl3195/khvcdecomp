@@ -28072,26 +28072,22 @@ void FUN_010201dc(int param_1,int param_2,int param_3)
   return;
 }
 
-/* ==== 0x0102023C  (file offset 0x2023C)  FUN_0102023c ================================================ */
-void FUN_0102023c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x0102023C  (file offset 0x2023C)  swvLight_SetAttenuationValue ================================ */
+/* JSR-184 1.1, Light.setAttenuation, native: error -1301 (IllegalArgumentException) when all three
+   coefficients are zero (swv_fcmp_a and `beq` on each in turn: FLOAT_EQ(x, 0), +0 and -0 alike), else
+   stores them (floats, their bits) at +0x88 / +0x8c / +0x90 (swv_types.h, Light); the negative check is
+   the caller's, swvLight_SetAttenuation (slot 56), its only caller. Evidence: 0x0102023c - 0x01020288
+   (`bl` 0x0103f428, `moveq` / `bleq` twice, `ldreq` / `bleq` the error, `add r0, r4, #0x88` / `stm r0,
+   {r5, r6, r7}`). */
+void swvLight_SetAttenuationValue(uint8 *light,uint32 constant,uint32 linear,uint32 quadratic)
 
 {
-  undefined1 in_ZR;
-  
-  swv_fcmp_a(param_2,0);
-  if ((bool)in_ZR) {
-    swv_fcmp_a(param_3,0);
-  }
-  if ((bool)in_ZR) {
-    swv_fcmp_a(param_4,0);
-  }
-  if ((bool)in_ZR) {
+  if ((swv_fcmp_a(constant,0), FLOAT_EQ(constant,0)) && (swv_fcmp_a(linear,0), FLOAT_EQ(linear,0)) &&
+      (swv_fcmp_a(quadratic,0), FLOAT_EQ(quadratic,0)))
     swv_Throw(INTEGER_MINUS_1301);
-  }
-  *(undefined4 *)(param_1 + 0x88) = param_2;
-  *(undefined4 *)(param_1 + 0x8c) = param_3;
-  *(undefined4 *)(param_1 + 0x90) = param_4;
-  return;
+  *(uint32 *)(light + 0x88) = constant;
+  *(uint32 *)(light + 0x8c) = linear;
+  *(uint32 *)(light + 0x90) = quadratic;
 }
 
 /* ==== 0x01020290  (file offset 0x20290)  FUN_01020290 ================================================ */
@@ -46457,18 +46453,19 @@ void swvLight_GetColor(int param_1,uint *param_2)
   return;
 }
 
-/* ==== 0x01032E74  (file offset 0x32E74)  FUN_01032e74 ================================================ */
-void FUN_01032e74(int param_1,undefined4 *param_2)
+/* ==== 0x01032E74  (file offset 0x32E74)  swvLight_GetConstantAttenuation ============================= */
+/* JSR-184 1.1, Light.getConstantAttenuation: ISwerveObject slot 53 (+0xd4) of Light
+   (swv_InitVtbl_Light's pVtbl[0x35]): *pConstant = the native object (po->pNative, +4, less 4)'s
+   constant attenuation coefficient (+0x88, a float, its bits; swv_types.h, Light). Evidence: 0x01032e74
+   - 0x01032e88 (`ldr r0, [r0, #4]` / `subne r0, r0, #4`, `ldr r0, [r0, #0x88]` / `str r0, [r1]`). */
+void swvLight_GetConstantAttenuation(ISwerveObject *po,uint32 *pConstant)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x88);
-  return;
+  const uint8 *light = (const uint8 *)po->pNative;
+
+  if (light != NULL)
+    light -= 4;
+  *pConstant = *(const uint32 *)(light + 0x88);
 }
 
 /* ==== 0x01032E8C  (file offset 0x32E8C)  swvLight_GetIntensity ======================================= */
@@ -46488,18 +46485,19 @@ void swvLight_GetIntensity(int param_1,undefined4 *param_2)
   return;
 }
 
-/* ==== 0x01032EA4  (file offset 0x32EA4)  FUN_01032ea4 ================================================ */
-void FUN_01032ea4(int param_1,undefined4 *param_2)
+/* ==== 0x01032EA4  (file offset 0x32EA4)  swvLight_GetLinearAttenuation =============================== */
+/* JSR-184 1.1, Light.getLinearAttenuation: ISwerveObject slot 54 (+0xd8) of Light (swv_InitVtbl_Light's
+   pVtbl[0x36]): *pLinear = the native object (po->pNative, +4, less 4)'s linear attenuation coefficient
+   (+0x8c, a float, its bits; swv_types.h, Light). Evidence: 0x01032ea4 - 0x01032eb8 (`ldr r0, [r0, #4]`
+   / `subne r0, r0, #4`, `ldr r0, [r0, #0x8c]` / `str r0, [r1]`). */
+void swvLight_GetLinearAttenuation(ISwerveObject *po,uint32 *pLinear)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x8c);
-  return;
+  const uint8 *light = (const uint8 *)po->pNative;
+
+  if (light != NULL)
+    light -= 4;
+  *pLinear = *(const uint32 *)(light + 0x8c);
 }
 
 /* ==== 0x01032EBC  (file offset 0x32EBC)  swvLight_GetMode ============================================ */
@@ -46519,18 +46517,20 @@ void swvLight_GetMode(int param_1,undefined4 *param_2)
   return;
 }
 
-/* ==== 0x01032ED4  (file offset 0x32ED4)  FUN_01032ed4 ================================================ */
-void FUN_01032ed4(int param_1,undefined4 *param_2)
+/* ==== 0x01032ED4  (file offset 0x32ED4)  swvLight_GetQuadraticAttenuation ============================ */
+/* JSR-184 1.1, Light.getQuadraticAttenuation: ISwerveObject slot 55 (+0xdc) of Light
+   (swv_InitVtbl_Light's pVtbl[0x37]): *pQuadratic = the native object (po->pNative, +4, less 4)'s
+   quadratic attenuation coefficient (+0x90, a float, its bits; swv_types.h, Light). Evidence:
+   0x01032ed4 - 0x01032ee8 (`ldr r0, [r0, #4]` / `subne r0, r0, #4`, `ldr r0, [r0, #0x90]` / `str r0,
+   [r1]`). */
+void swvLight_GetQuadraticAttenuation(ISwerveObject *po,uint32 *pQuadratic)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x90);
-  return;
+  const uint8 *light = (const uint8 *)po->pNative;
+
+  if (light != NULL)
+    light -= 4;
+  *pQuadratic = *(const uint32 *)(light + 0x90);
 }
 
 /* ==== 0x01032EEC  (file offset 0x32EEC)  swvLight_GetSpotAngle ======================================= */
@@ -46577,7 +46577,9 @@ void swv_InitVtbl_Light(void **pVtbl)
                        swvObj_QueryInterface's table. Slots 43 - 52 (pVtbl[0x2b] - [0x34]): the
                        JSR-184 1.1 Light accessors, get / set of the mode, colour, intensity, spot angle
                        and spot exponent (swvLight_GetMode .. swvLight_SetSpotExponent; the setters
-                       check as the spec); the others not yet identified. */
+                       check as the spec); slots 53 - 56 (pVtbl[0x35] - [0x38]): the attenuation,
+                       get constant / linear / quadratic and set (swvLight_GetConstantAttenuation ..
+                       swvLight_SetAttenuation). */
   FUN_01034a6c();
   pVtbl[0x2b] = (void *)(ADDRESS_OF_swvLight_GetMode_OFFSET + 0x1032f34);
   pVtbl[0x2c] = (void *)(ADDRESS_OF_swvLight_SetMode_OFFSET + 0x1032f40);
@@ -46589,64 +46591,56 @@ void swv_InitVtbl_Light(void **pVtbl)
   pVtbl[0x32] = (void *)(ADDRESS_OF_swvLight_SetSpotAngle_OFFSET + 0x1032f88);
   pVtbl[0x33] = (void *)(ADDRESS_OF_swvLight_GetSpotExponent_OFFSET + 0x1032f94);
   pVtbl[0x34] = (void *)(ADDRESS_OF_swvLight_SetSpotExponent_OFFSET + 0x1032fa0);
-  pVtbl[0x35] = (void *)(ADDRESS_OF_FUNCTION_01032e74_OFFSET + 0x1032fac);
-  pVtbl[0x36] = (void *)(ADDRESS_OF_FUNCTION_01032ea4_OFFSET + 0x1032fb8);
-  pVtbl[0x37] = (void *)(ADDRESS_OF_FUNCTION_01032ed4_OFFSET + 0x1032fc4);
-  pVtbl[0x38] = (void *)(ADDRESS_OF_FUNCTION_0103300c_OFFSET + 0x1032fd0);
+  pVtbl[0x35] = (void *)(ADDRESS_OF_swvLight_GetConstantAttenuation_OFFSET + 0x1032fac);
+  pVtbl[0x36] = (void *)(ADDRESS_OF_swvLight_GetLinearAttenuation_OFFSET + 0x1032fb8);
+  pVtbl[0x37] = (void *)(ADDRESS_OF_swvLight_GetQuadraticAttenuation_OFFSET + 0x1032fc4);
+  pVtbl[0x38] = (void *)(ADDRESS_OF_swvLight_SetAttenuation_OFFSET + 0x1032fd0);
   return;
 }
 
-/* ==== 0x0103300C  (file offset 0x3300C)  FUN_0103300c ================================================ */
-undefined4 FUN_0103300c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x0103300C  (file offset 0x3300C)  swvLight_SetAttenuation ===================================== */
+/* JSR-184 1.1, Light.setAttenuation: ISwerveObject slot 56 (+0xe0) of Light (swv_InitVtbl_Light's
+   pVtbl[0x38]): in an error frame, each coefficient checked by swv_CheckFloat (error -1001 for a
+   denormal, an infinity or a NaN) and refused with error -1301 (IllegalArgumentException) when negative
+   (swv_fcmp_c(swv_CheckFloat(0), x) and `hi`: !FLOAT_LE(0, x)), then swvLight_SetAttenuationValue
+   (which refuses all three zero, as the spec) on the native object (po->pNative, less 4 when not NULL);
+   returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103300c - 0x010330f0 (the
+   frame at sp, `bl` 0x0102ed04 on each coefficient then on 0, `bl` 0x0103f59c, `movhi` / `blhi` the
+   error, three times; `bl` swvLight_SetAttenuationValue; Ghidra had dropped the swv_TryPush and
+   swv_ErrorToResult arguments and made the flags unrelated values). */
+int32 swvLight_SetAttenuation(ISwerveObject *po,uint32 constant,uint32 linear,uint32 quadratic)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  undefined4 uVar6;
-  undefined4 uVar7;
-  undefined1 uVar8;
-  undefined1 uVar9;
-  undefined1 auStack_a8 [136];
-  
-  uVar7 = 0;
-  iVar2 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a8));   /* Ghidra had dropped it */
-  uVar8 = 1;
-  if (iVar2 == 0) {
-    swv_TryArm(auStack_a8);
-    uVar1 = INTEGER_MINUS_1301;
-    iVar2 = *(int *)(param_1 + 4);
-    uVar9 = iVar2 == 0;
-    if (!(bool)uVar9) {
-      iVar2 = iVar2 + -4;
-    }
-    uVar3 = swv_CheckFloat(param_2);
-    uVar4 = swv_CheckFloat(0);
-    swv_fcmp_c(uVar4,uVar3);
-    if ((bool)uVar8 && !(bool)uVar9) {
-      swv_Throw(uVar1);
-    }
-    uVar4 = swv_CheckFloat(param_3);
-    uVar5 = swv_CheckFloat(0);
-    swv_fcmp_c(uVar5,uVar4);
-    if ((bool)uVar8 && !(bool)uVar9) {
-      swv_Throw(uVar1);
-    }
-    uVar5 = swv_CheckFloat(param_4);
-    uVar6 = swv_CheckFloat(0);
-    swv_fcmp_c(uVar6,uVar5);
-    if ((bool)uVar8 && !(bool)uVar9) {
-      swv_Throw(uVar1);
-    }
-    FUN_0102023c(iVar2,uVar3,uVar4,uVar5);
+  int32 result = 0;
+  int32 error;
+  uint8 *light;
+  uint32 zero;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    light = (uint8 *)po->pNative;
+    if (light != NULL)
+      light -= 4;
+    constant = swv_CheckFloat(constant);
+    zero = swv_CheckFloat(0);
+    if ((swv_fcmp_c(zero,constant), !FLOAT_LE(zero,constant)))
+      swv_Throw(INTEGER_MINUS_1301);
+    linear = swv_CheckFloat(linear);
+    zero = swv_CheckFloat(0);
+    if ((swv_fcmp_c(zero,linear), !FLOAT_LE(zero,linear)))
+      swv_Throw(INTEGER_MINUS_1301);
+    quadratic = swv_CheckFloat(quadratic);
+    zero = swv_CheckFloat(0);
+    if ((swv_fcmp_c(zero,quadratic), !FLOAT_LE(zero,quadratic)))
+      swv_Throw(INTEGER_MINUS_1301);
+    swvLight_SetAttenuationValue(light,constant,linear,quadratic);
     swv_TryPop();
   }
-  else {
-    uVar7 = swv_ErrorToResult(iVar2);   /* Ghidra had dropped it */
-  }
-  return uVar7;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x010330F8  (file offset 0x330F8)  swvLight_SetColor =========================================== */

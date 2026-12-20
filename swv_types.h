@@ -701,7 +701,8 @@ typedef struct SwvKeyframeSequence {
  *                     swvLight_SetScopeValue; GUESS: changed)
  * The constructor sets JSR-184 1.1, Light()'s defaults: DIRECTIONAL, white (0xffffff), intensity 1.0,
  * attenuation 1, 0, 0, spot angle 45.0, exponent 0; and +0xa8. Its BREW slots 43 - 52
- * (swv_InitVtbl_Light): get / set of the mode, colour, intensity, spot angle, spot exponent. */
+ * (swv_InitVtbl_Light): get / set of the mode, colour, intensity, spot angle, spot exponent; 53 - 56
+ * the attenuation (swvLight_GetConstantAttenuation .. swvLight_SetAttenuation). */
 
 /* ---- the M3G reader, the Loader's stream parser (no struct yet) ------------------------------------
  * 0xe8 bytes (swvM3GReader_New / swvM3GReader_Construct); its engine vtables 0x01002410 at +0 and
