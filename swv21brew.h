@@ -1281,14 +1281,14 @@ int32 swvLight_SetMode(ISwerveObject *po,int32 mode);   /* 0x01033174 JSR-184 1.
 int32 swvLight_SetSpotAngle(ISwerveObject *po,uint32 angle);   /* 0x010331EC JSR-184 1.1, see swv21brew.c */
 int32 swvLight_SetSpotExponent(ISwerveObject *po,uint32 exponent);   /* 0x01033294 JSR-184 1.1, see swv21brew.c */
 undefined8 FUN_01033338(int param_1,uint param_2,uint param_3,int param_4);
-int FUN_01033474(int param_1,undefined1 param_2,undefined4 param_3);
+int32 swvLoader_LoadStream(ISwerveObject *po,uint8 allowSwerve,const char *name);   /* 0x01033474 GUESS: name, see swv21brew.c */
 int FUN_01033690(int param_1,int param_2,ISwerveObject **param_3);
 void swvLoader_LastExternalReferenceURI(ISwerveObject *po,int32 size,uint8 *buffer,int32 *pLength);   /* 0x0103372C GUESS: name, see swv21brew.c */
-void FUN_0103374c(int param_1,undefined4 *param_2);
-undefined4 FUN_010337a8(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5 ,undefined4 *param_6);
-undefined4 FUN_01033834(int param_1,undefined4 *param_2);
-undefined4 FUN_010338a0(int param_1,int param_2,undefined4 *param_3);
-undefined4 FUN_01033918(int param_1,undefined4 param_2);
+void swvLoader_IsSwerveFile(ISwerveObject *po,int32 *pSwerve);   /* 0x0103374C GUESS: name, see swv21brew.c */
+int32 swvLoader_Feed(ISwerveObject *po,int32 array,const uint8 *data,int32 offset,int32 length,int32 *pResult);   /* 0x010337A8 GUESS: name, see swv21brew.c */
+int32 swvLoader_End(ISwerveObject *po,int32 *pResult);   /* 0x01033834 GUESS: name, see swv21brew.c */
+int32 swvLoader_Begin(ISwerveObject *po,int32 allowSwerve,int32 *pResult);   /* 0x010338A0 GUESS: name, see swv21brew.c */
+int32 swvLoader_Fail(ISwerveObject *po,int32 error);   /* 0x01033918 GUESS: name, see swv21brew.c */
 void FUN_01033984(int param_1,int param_2);
 int FUN_010339a4(int param_1);
 int32 swvMaterial_GetColor(ISwerveObject *po,int32 target,uint32 *pArgb);   /* 0x01033A24 GUESS: name, see swv21brew.c */

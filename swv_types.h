@@ -713,7 +713,8 @@ typedef struct SwvKeyframeSequence {
  * FUN_010157e8):
  *   +0x0c             the first error code (-1 while there is none; swvM3GReader_Fail)
  *   +0x10             the current section's reader (swvSection_CreateStored / swvSection_CreateZlib)
- *   +0x14             0 for an M3G file identifier, 1 for Swerve's own ("\xbbSWERVE\xab\r\n\x1a\n")
+ *   +0x14             0 for an M3G file identifier, 1 for Swerve's own ("\xbbSWERVE\xab\r\n\x1a\n");
+ *                     swvLoader_IsSwerveFile hands it to the Loader of a referenced file (allowSwerve)
  *   +0x18             swvM3GReader_Begin's argument (non-zero: Swerve's identifier and the types
  *                     23, 24 allowed)
  *   +0x1c             the header's TotalFileSize (section 10.1; -1 before it)

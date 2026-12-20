@@ -46807,23 +46807,25 @@ undefined8 FUN_01033338(int param_1,uint param_2,uint param_3,int param_4)
   int local_28;
   
   local_28 = param_4;
-  iVar1 = FUN_010338a0(param_1,param_2 & 0xff,&local_28,param_4,param_2,param_3);
+  iVar1 = swvLoader_Begin((ISwerveObject *)param_1,(int32)(param_2 & 0xff),(int32 *)&local_28);
   if (iVar1 == 0) {
     if (local_28 == -1) {
       param_2 = param_3;
-      iVar1 = FUN_010337a8(param_1,param_3,param_4,0,param_3,&local_28);
+      iVar1 = swvLoader_Feed((ISwerveObject *)param_1,(int32)param_3,(const uint8 *)param_4,0,
+                             (int32)param_3,(int32 *)&local_28);
       iVar2 = local_28;
       if (iVar1 != 0) goto LAB_01033438;
       if (local_28 < 0) goto LAB_010333e4;
       iVar1 = FUN_01039c24(param_1,0);
       if (iVar1 == 0) {
         param_2 = -iVar2;
-        iVar1 = FUN_010337a8(param_1,0,param_4,iVar2,param_2,&local_28);
+        iVar1 = swvLoader_Feed((ISwerveObject *)param_1,0,(const uint8 *)param_4,(int32)iVar2,
+                               (int32)param_2,(int32 *)&local_28);
         iVar2 = iVar1;
         if (iVar1 == 0) goto LAB_010333e4;
       }
       else {
-        iVar2 = FUN_01033918(param_1,0xfffffff6);
+        iVar2 = swvLoader_Fail((ISwerveObject *)param_1,-10);
       }
     }
     else {
@@ -46835,7 +46837,7 @@ LAB_010333e4:
         iVar2 = local_28;
         if (local_28 != -1) goto LAB_01033424;
       }
-      iVar2 = FUN_01033834(param_1,&local_28);
+      iVar2 = swvLoader_End((ISwerveObject *)param_1,(int32 *)&local_28);
       iVar1 = iVar2;
     }
 LAB_01033424:
@@ -46860,81 +46862,78 @@ LAB_0103346c:
   return CONCAT44(param_2,iVar1);
 }
 
-/* ==== 0x01033474  (file offset 0x33474)  FUN_01033474 ================================================ */
-int FUN_01033474(int param_1,undefined1 param_2,undefined4 param_3)
+/* ==== 0x01033474  (file offset 0x33474)  swvLoader_LoadStream ======================================== */
+/* GUESS: name. Loads an M3G (or, with allowSwerve, Swerve) file into the BREW Loader object po through
+   its read callback (+0x18, with its stream object at +0x14: FUN_0103b0a4 on an IFileMgr for files or
+   FUN_0103aff8 on an Ext100 stream, set by FUN_01039aac / FUN_01039a28): swvLoader_Begin; then, while
+   the reader wants more (-1), reads up to 0x400 bytes into a stack buffer (name passed to the first
+   read only) and feeds them with swvLoader_Feed; when the reader stops part-way (the External
+   References' section read, a result >= 0) fetches the referenced files (FUN_01039c24) and feeds the
+   rest of the buffer. Then the callback once more with nothing (closing the stream), swvLoader_End when
+   still reading, swvLoader_Fail(-10) after a failed read or fetch; when the reader ended cleanly +0x10
+   is set (loaded), else FUN_0103ad28(po, name, +0xc) may still supply the objects (then +0x10 set and
+   0), otherwise the error, or the reader's result. Callers: FUN_01039aac (Loader slot 4) and
+   FUN_01039c24 (the child Loader, with swvLoader_IsSwerveFile's kind). Evidence: 0x01033474 -
+   0x01033630 (`sub sp, sp, #0x400` / `#0x14`, `and r1, r1, #0xff`, `bl swvLoader_Begin`, `cmp r8, #1` /
+   `movne r1, #0` / `moveq r1, r7`, `mov r2, #0x400` / `blx ip`, the two `bl swvLoader_Feed`, `bl
+   FUN_01039c24`, the closing `blx ip` with 0s, `bl swvLoader_End`, `mvnne r1, #9` / `blne
+   swvLoader_Fail`, `streq r6, [r5, #0x10]`, `bl FUN_0103ad28`). */
+int32 swvLoader_LoadStream(ISwerveObject *po,uint8 allowSwerve,const char *name)
 
 {
-  bool bVar1;
-  int iVar2;
-  int iVar3;
-  undefined4 uVar4;
-  int iVar5;
-  int local_424;
-  int local_420;
-  undefined1 auStack_41c [1024];
-  
-  bVar1 = false;
-  local_420 = 0;
-  iVar5 = 0;
-  iVar2 = FUN_010338a0(param_1,param_2,&local_424);
-  iVar3 = iVar2;
-  while( true ) {
-    if (iVar2 == 0) {
-      iVar3 = local_424;
+  uint8 *loader = (uint8 *)po;
+  int32 result;
+  int32 state;
+  int32 length = 0;
+  int32 reads = 0;
+  int32 failed = 0;
+  int32 offset;
+  uint8 buffer[0x400];
+
+  result = swvLoader_Begin(po,allowSwerve,&state);
+  while (result == 0 && state == -1) {
+    reads++;
+    /* the read callback (+0x18): FUN_0103b0a4 for files or FUN_0103aff8 for Ext100 streams */
+    result = (*(code *)*(int32 *)(loader + 0x18))(po,reads == 1 ? name : NULL,0x400,buffer,&length);
+    if (result != 0) {
+      failed = 1;
+      break;
     }
-    if (iVar2 != 0 || iVar3 != -1) goto LAB_01033580;
-    iVar5 = iVar5 + 1;
-    uVar4 = param_3;
-    if (iVar5 != 1) {
-      uVar4 = 0;
+    if (state != -1 || length == 0)
+      break;
+    result = swvLoader_Feed(po,length,buffer,0,length,&state);
+    if (result != 0)
+      break;
+    offset = state;
+    if (offset >= 0) {
+      result = FUN_01039c24((int)po,(int)name);
+      if (result != 0) {
+        failed = 1;
+        break;
+      }
+      result = swvLoader_Feed(po,length,buffer,offset,length - offset,&state);
+      if (result != 0)
+        break;
     }
-    /* the loader's read callback (+0x18): FUN_0103b0a4 for files or FUN_0103aff8 for Ext100 streams,
-       set by FUN_01039a28 / FUN_01039aac */
-    iVar2 = (**(code **)(param_1 + 0x18))(param_1,uVar4,0x400,auStack_41c,&local_420);
-    if (iVar2 != 0) break;
-    if (((local_424 != -1) || (local_420 == 0)) ||
-       (iVar2 = FUN_010337a8(param_1,local_420,auStack_41c,0,local_420,&local_424),
-       iVar3 = local_424, iVar2 != 0)) goto LAB_01033580;
-    if (-1 < local_424) {
-      iVar2 = FUN_01039c24(param_1,param_3);
-      if (iVar2 != 0) break;
-      iVar2 = FUN_010337a8(param_1,local_420,auStack_41c,iVar3,local_420 - iVar3,&local_424);
-      if (iVar2 != 0) goto LAB_01033580;
-    }
-    if ((local_424 != -1) || (iVar3 = local_420, local_420 == 0)) goto LAB_01033580;
+    if (length == 0)
+      break;
   }
-  bVar1 = true;
-LAB_01033580:
-  /* the loader's read callback (+0x18): FUN_0103b0a4 for files or FUN_0103aff8 for Ext100 streams, set
-     by FUN_01039a28 / FUN_01039aac */
-  iVar3 = (**(code **)(param_1 + 0x18))(param_1,0,0,0,&local_420);
-  if (iVar2 == 0) {
-    iVar3 = local_424;
+  /* the read callback with nothing: closes the stream */
+  (*(code *)*(int32 *)(loader + 0x18))(po,NULL,0,NULL,&length);
+  if (result == 0 && state == -1)
+    result = swvLoader_End(po,&state);
+  if (failed)
+    swvLoader_Fail(po,-10);
+  if (result == 0 && state == -1)
+    *(int32 *)(loader + 0x10) = 1;
+  else if (FUN_0103ad28((int)po,(undefined4)name,(undefined4 *)(loader + 0xc)) == 0 &&
+           *(int32 *)(loader + 0xc) != 0) {
+    *(int32 *)(loader + 0x10) = 1;
+    result = 0;
   }
-  if (iVar2 == 0 && iVar3 == -1) {
-    iVar3 = FUN_01033834(param_1,&local_424);
-    iVar2 = iVar3;
-  }
-  if (bVar1) {
-    iVar3 = FUN_01033918(param_1,0xfffffff6);
-  }
-  if (iVar2 == 0) {
-    iVar3 = local_424;
-  }
-  if (iVar2 == 0 && iVar3 == -1) {
-    *(undefined4 *)(param_1 + 0x10) = 1;
-  }
-  else {
-    iVar3 = FUN_0103ad28(param_1,param_3,param_1 + 0xc);
-    if ((iVar3 == 0) && (*(int *)(param_1 + 0xc) != 0)) {
-      *(undefined4 *)(param_1 + 0x10) = 1;
-      iVar2 = 0;
-    }
-    else if (iVar2 == 0) {
-      iVar2 = local_424;
-    }
-  }
-  return iVar2;
+  else if (result == 0)
+    result = state;
+  return result;
 }
 
 /* ==== 0x01033634  (file offset 0x33634)  swv_Create_Loader =========================================== */
@@ -47016,18 +47015,22 @@ void swvLoader_LastExternalReferenceURI(ISwerveObject *po,int32 size,uint8 *buff
   *pLength = swvM3GReader_LastExternalReferenceURI(reader,size,buffer);
 }
 
-/* ==== 0x0103374C  (file offset 0x3374C)  FUN_0103374c ================================================ */
-void FUN_0103374c(int param_1,undefined4 *param_2)
+/* ==== 0x0103374C  (file offset 0x3374C)  swvLoader_IsSwerveFile ====================================== */
+/* GUESS: name. On the BREW Loader object po: *pSwerve = its native M3G reader's (po->pNative, +4, less
+   4) file identifier kind (+0x14: 0 the M3G one, 1 Swerve's own; swv_types.h, the M3G reader). Not in
+   the vtable: FUN_01039c24, the Loader's fetch of an External Reference (M3G file format section 10.2),
+   calls it on the parent Loader and loads the referenced file into a new Loader with
+   swvLoader_LoadStream(child, swerve, uri), so a referenced file may use Swerve's identifier and object
+   types only when the referencing one did. Evidence: 0x0103374c - 0x01033760 (`ldr r0, [r0, #4]` /
+   `subne r0, r0, #4`, `ldr r0, [r0, #0x14]` / `str r0, [r1]`). */
+void swvLoader_IsSwerveFile(ISwerveObject *po,int32 *pSwerve)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x14);
-  return;
+  const uint8 *reader = (const uint8 *)po->pNative;
+
+  if (reader != NULL)
+    reader -= 4;
+  *pSwerve = *(const int32 *)(reader + 0x14);
 }
 
 /* ==== 0x01033764  (file offset 0x33764)  swv_InitVtbl_Loader ========================================= */
@@ -47045,124 +47048,138 @@ void swv_InitVtbl_Loader(void **pVtbl)
   return;
 }
 
-/* ==== 0x010337A8  (file offset 0x337A8)  FUN_010337a8 ================================================ */
-undefined4
-FUN_010337a8(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5
-            ,undefined4 *param_6)
+/* ==== 0x010337A8  (file offset 0x337A8)  swvLoader_Feed ============================================== */
+/* GUESS: name. On the BREW Loader object po, in an error frame, the native M3G reader's (po->pNative,
+   less 4 when not NULL) swvM3GReader_Feed(reader, array, data, offset, length), its result (-1 while it
+   needs more, the bytes used when the file ended, or an error) kept in *pResult, through its engine
+   vtable (slot +0x8, a self-relative entry); returns 0, or on an error its result code
+   (swv_ErrorToResult). Called by FUN_01033338 and swvLoader_LoadStream. Evidence: 0x010337a8 -
+   0x01033830 (the frame at sp + 8, `ldr r6, [sp, #0xb4]` / `ldr r5, [sp, #0xb0]`, `str r5, [sp]`, `ldr
+   r3, [r1, #8]` / `add ip, r3, r1`, `blx ip`, `str r0, [r6]`; Ghidra had dropped the swv_TryPush and
+   swv_ErrorToResult arguments). */
+int32 swvLoader_Feed(ISwerveObject *po,int32 array,const uint8 *data,int32 offset,int32 length,
+                     int32 *pResult)
 
 {
-  int iVar1;
-  int *piVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined1 auStack_a8 [136];
-  
-  uVar4 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a8));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a8);
-    piVar2 = *(int **)(param_1 + 4);
-    if (piVar2 != (int *)0x0) {
-      piVar2 = piVar2 + -1;
-    }
-    /* engine virtual call, slot +0x8: one of the 40 functions the static engine vtables put there (by the
-       object's class) */
-    uVar3 = (*(code *)(*(int *)(*piVar2 + 8) + *piVar2))(piVar2,param_2,param_3,param_4,param_5);
-    *param_6 = uVar3;
+  int32 result = 0;
+  int32 error;
+  uint8 *reader;
+  int32 vtable;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    reader = (uint8 *)po->pNative;
+    if (reader != NULL)
+      reader -= 4;
+    vtable = *(int32 *)reader;
+    /* engine virtual call, slot +0x8: swvM3GReader_Feed */
+    *pResult = (*(code *)(*(int32 *)(vtable + 8) + vtable))(reader,array,data,offset,length);
     swv_TryPop();
   }
-  else {
-    uVar4 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar4;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x01033834  (file offset 0x33834)  FUN_01033834 ================================================ */
-undefined4 FUN_01033834(int param_1,undefined4 *param_2)
+/* ==== 0x01033834  (file offset 0x33834)  swvLoader_End =============================================== */
+/* GUESS: name. On the BREW Loader object po, in an error frame, the native M3G reader's (po->pNative,
+   less 4 when not NULL) swvM3GReader_End(reader), its result (-1, or -10) kept in *pResult, through its
+   engine vtable (slot +0xc, a self-relative entry); returns 0, or on an error its result code
+   (swv_ErrorToResult). Called by FUN_01033338 and swvLoader_LoadStream. Evidence: 0x01033834 -
+   0x0103389c (the frame at sp, `ldr r0, [r5, #4]` / `subne r0, r0, #4`, `ldr r2, [r1, #0xc]` / `add r1,
+   r2, r1`, `blx r1` with r0 the reader, `str r0, [r6]`; Ghidra had dropped the swv_TryPush and
+   swv_ErrorToResult arguments, and the reader passed to the slot). */
+int32 swvLoader_End(ISwerveObject *po,int32 *pResult)
 
 {
-  int iVar1;
-  int *piVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined1 auStack_98 [136];
-  
-  uVar4 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    piVar2 = *(int **)(param_1 + 4);
-    if (piVar2 != (int *)0x0) {
-      piVar2 = piVar2 + -1;
-    }
-    /* engine virtual call, slot +0xc: one of the 36 functions the static engine vtables put there (by the
-       object's class) */
-    uVar3 = (*(code *)(*(int *)(*piVar2 + 0xc) + *piVar2))();
-    *param_2 = uVar3;
+  int32 result = 0;
+  int32 error;
+  uint8 *reader;
+  int32 vtable;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    reader = (uint8 *)po->pNative;
+    if (reader != NULL)
+      reader -= 4;
+    vtable = *(int32 *)reader;
+    /* engine virtual call, slot +0xc: swvM3GReader_End */
+    *pResult = (*(code *)(*(int32 *)(vtable + 0xc) + vtable))(reader);
     swv_TryPop();
   }
-  else {
-    uVar4 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar4;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x010338A0  (file offset 0x338A0)  FUN_010338a0 ================================================ */
-undefined4 FUN_010338a0(int param_1,int param_2,undefined4 *param_3)
+/* ==== 0x010338A0  (file offset 0x338A0)  swvLoader_Begin ============================================= */
+/* GUESS: name. On the BREW Loader object po, in an error frame, the native M3G reader's (po->pNative,
+   less 4 when not NULL) swvM3GReader_Begin(reader, allowSwerve != 0), its result (-1 begun, -5 when a
+   file identifier was already begun) kept in *pResult, through its engine vtable (slot +0x4, a
+   self-relative entry); returns 0, or on an error its result code (swv_ErrorToResult). Called by
+   FUN_01033338 and swvLoader_LoadStream. Evidence: 0x010338a0 - 0x01033914 (the frame at sp + 4, `ldr
+   r0, [r5, #4]` / `subne r0, r0, #4`, `ldr r3, [r2, #4]` / `add r2, r3, r2`, `movs r1, r6` / `movne r1,
+   #1`, `blx r2`, `str r0, [r7]`; Ghidra had dropped the swv_TryPush and swv_ErrorToResult arguments;
+   FUN_01033338's call had three phantom arguments). */
+int32 swvLoader_Begin(ISwerveObject *po,int32 allowSwerve,int32 *pResult)
 
 {
-  int iVar1;
-  int *piVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined1 auStack_9c [136];
-  
-  uVar4 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_9c));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_9c);
-    piVar2 = *(int **)(param_1 + 4);
-    if (piVar2 != (int *)0x0) {
-      piVar2 = piVar2 + -1;
-    }
-    /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-       object's class) */
-    uVar3 = (*(code *)(*(int *)(*piVar2 + 4) + *piVar2))(piVar2,param_2 != 0);
-    *param_3 = uVar3;
+  int32 result = 0;
+  int32 error;
+  uint8 *reader;
+  int32 vtable;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    reader = (uint8 *)po->pNative;
+    if (reader != NULL)
+      reader -= 4;
+    vtable = *(int32 *)reader;
+    /* engine virtual call, slot +0x4: swvM3GReader_Begin */
+    *pResult = (*(code *)(*(int32 *)(vtable + 4) + vtable))(reader,allowSwerve != 0);
     swv_TryPop();
   }
-  else {
-    uVar4 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar4;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x01033918  (file offset 0x33918)  FUN_01033918 ================================================ */
-undefined4 FUN_01033918(int param_1,undefined4 param_2)
+/* ==== 0x01033918  (file offset 0x33918)  swvLoader_Fail ============================================== */
+/* GUESS: name. On the BREW Loader object po, in an error frame, the native M3G reader's (po->pNative,
+   less 4 when not NULL) swvM3GReader_Fail(reader, error), which marks the read failed and keeps error
+   as the first error code, through its engine vtable (slot +0x10, a self-relative entry); returns 0, or
+   on an error its result code (swv_ErrorToResult). Called by FUN_01033338 and swvLoader_LoadStream.
+   Evidence: 0x01033918 - 0x01033980 (the frame at sp, `mov r1, r5`, `ldr r3, [r2, #0x10]` / `add r2,
+   r3, r2`, `blx r2`; Ghidra had dropped the swv_TryPush and swv_ErrorToResult arguments). */
+int32 swvLoader_Fail(ISwerveObject *po,int32 error)
 
 {
-  int iVar1;
-  int *piVar2;
-  undefined4 uVar3;
-  undefined1 auStack_98 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    piVar2 = *(int **)(param_1 + 4);
-    if (piVar2 != (int *)0x0) {
-      piVar2 = piVar2 + -1;
-    }
-    /* engine virtual call, slot +0x10: one of the 35 functions the static engine vtables put there (by the
-       object's class) */
-    (*(code *)(*(int *)(*piVar2 + 0x10) + *piVar2))(piVar2,param_2);
+  int32 result = 0;
+  int32 frameError;
+  uint8 *reader;
+  int32 vtable;
+  uint8 frame[136];
+
+  frameError = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (frameError == 0) {
+    swv_TryArm(frame);
+    reader = (uint8 *)po->pNative;
+    if (reader != NULL)
+      reader -= 4;
+    vtable = *(int32 *)reader;
+    /* engine virtual call, slot +0x10: swvM3GReader_Fail */
+    (*(code *)(*(int32 *)(vtable + 0x10) + vtable))(reader,error);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(frameError);
+  return result;
 }
 
 /* ==== 0x01033984  (file offset 0x33984)  FUN_01033984 ================================================ */
@@ -53328,7 +53345,7 @@ int FUN_01039aac(int param_1,undefined4 param_2,undefined4 param_3,int *param_4)
         if (iVar2 == 0) {
           *(int **)(param_1 + 0x14) = local_20;
           *(int *)(param_1 + 0x18) = ADDRESS_OF_FUNCTION_0103aff8_OFFSET + 0x1039b6c;
-          iVar2 = FUN_01033474(param_1,1,puVar4 + 1);
+          iVar2 = swvLoader_LoadStream((ISwerveObject *)param_1,1,(const char *)(puVar4 + 1));
         }
         /* the Ext100 object's slot (GUESS: an engine-owned stream object, from swv_Create_Ext100; not
            identified) */
@@ -53345,7 +53362,7 @@ int FUN_01039aac(int param_1,undefined4 param_2,undefined4 param_3,int *param_4)
     if (iVar2 == 0) {
       *(int **)(param_1 + 0x14) = local_20;
       *(int *)(param_1 + 0x18) = ADDRESS_OF_FUNCTION_0103b0a4_OFFSET_2 + 0x1039bdc;
-      iVar2 = FUN_01033474(param_1,1,param_2);
+      iVar2 = swvLoader_LoadStream((ISwerveObject *)param_1,1,(const char *)param_2);
       /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
       (*((IFileMgr *)local_20)->pvt->Release)((IFileMgr *)local_20);
     }
@@ -53398,8 +53415,8 @@ LAB_01039cf0:
           if (iVar4 == 0) {
             local_30[5] = *(int *)(param_1 + 0x14);
             local_30[6] = *(int *)(param_1 + 0x18);
-            FUN_0103374c(param_1,&local_2c);
-            iVar4 = FUN_01033474(local_30,local_2c,pvVar3);
+            swvLoader_IsSwerveFile((ISwerveObject *)param_1,(int32 *)&local_2c);
+            iVar4 = swvLoader_LoadStream((ISwerveObject *)local_30,(uint8)local_2c,(const char *)pvVar3);
             if ((iVar4 == 0) && (FUN_01039a10(local_30,&local_38), 0 < local_38)) {
               iVar4 = FUN_010399c4(local_30,0,&local_34);
             }
