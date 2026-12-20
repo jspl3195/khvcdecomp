@@ -3234,7 +3234,7 @@ void swvAlignmentTracker_AddNode(uint8 *tracker,uint8 *node)
   }
 }
 
-/* ==== 0x01003234  (file offset 0x03234)  swvSkinnedMesh_AddTransform ================================= */
+/* ==== 0x01003234  (file offset 0x03234)  swvSkinnedMesh_AddTransformValue ============================ */
 /* GUESS: name. JSR-184 1.1, SkinnedMesh.addTransform(bone, weight, firstVertex, numVertices) on the mesh
    mesh: error -1302 (NullPointerException) for a NULL bone; -1301 (IllegalArgumentException) for a weight
    below 1, a bone that is neither the skeleton (+0x38) nor under it (swvNode_HasAncestor), or numVertices
@@ -3253,7 +3253,8 @@ void swvAlignmentTracker_AddNode(uint8 *tracker,uint8 *node)
    `subges r12, r12, #0xff` / `ble`, `stmia r0!, {r1, r2}` / `str r1`, the three `strh`, `ldr r1, [r4,
    #0xcc]` kept as swv_GrowCapacity's r1 (Ghidra had dropped it), `blx r3`, `mov r2, #0xa` / `bl
    0x01000188`, `str r2, [r6, #0xc]!` / `str r1, [r6, #0x30]`, `strcc r0, [r4, #0xac]`). */
-void swvSkinnedMesh_AddTransform(uint8 *mesh,uint8 *bone,int32 weight,int32 firstVertex,int32 numVertices)
+void swvSkinnedMesh_AddTransformValue(uint8 *mesh,uint8 *bone,int32 weight,int32 firstVertex,
+                                      int32 numVertices)
 
 {
   uint32 record[3];
@@ -6041,7 +6042,7 @@ int FUN_01006810(int param_1,int param_2)
                           (uint)*(ushort *)(*(int *)(param_2 + 0xc4) + iVar2 * 0xc + 8) * 0x90),
                          *(undefined4 *)(param_2 + 0x38),*(undefined4 *)(param_1 + 0x38));
     puVar3 = (undefined4 *)(*(int *)(param_2 + 0xc4) + iVar2 * 0xc);
-    swvSkinnedMesh_AddTransform((uint8 *)param_1,(uint8 *)uVar1,*puVar3,*(undefined2 *)(puVar3 + 1),
+    swvSkinnedMesh_AddTransformValue((uint8 *)param_1,(uint8 *)uVar1,*puVar3,*(undefined2 *)(puVar3 + 1),
         *(undefined2
     *)((int)puVar3 + 6)) ;
   }
@@ -17623,7 +17624,7 @@ int32 swvNode_IsAncestorOf(const uint8 *ancestor,const uint8 *node)
 /* ==== 0x01013AC8  (file offset 0x13AC8)  swvNode_HasAncestor ========================================= */
 /* GUESS: name. Whether the Node node has ancestor among its ancestors: its parents (+0x30) walked from its
    own parent to the root, 1 on meeting ancestor, else 0 (the node itself does not count).
-   swvNode_IsAncestorOf jumps into it with the arguments swapped. Callers: swvSkinnedMesh_AddTransform
+   swvNode_IsAncestorOf jumps into it with the arguments swapped. Callers: swvSkinnedMesh_AddTransformValue
    (JSR-184 1.1, SkinnedMesh.addTransform: the bone must be the skeleton or under it), FUN_0100f030 (the
    alignment references in a copied subtree), FUN_0101d17c, FUN_0101d21c. Evidence: 0x01013ac8 - 0x01013af4
    (`ldr r0, [r0, #0x30]` / `cmp r0, #0` / `beq` 0, `cmp r0, r1` / `ldrne r0, [r0, #0x30]`, `mov r0, #1`).
@@ -26845,7 +26846,7 @@ void swvM3G_ReadPolygonMode(uint8 *mode,uint8 *stream)
    swvSkinnedMesh_SetSkeleton), then transformReferenceCount bone references (FUN_01019698 with 16 bytes an
    element; FUN_0101d554 makes room in the bone array +0xc0), each a transformNode (a Node, FUN_0101981c
    with 0), firstVertex and vertexCount (UInt32s, FUN_01019abc; each at most 0x80000000) and the weight
-   (Int32, thunk_FUN_01019abc), added by swvSkinnedMesh_AddTransform (SkinnedMesh.addTransform(node,
+   (Int32, thunk_FUN_01019abc), added by swvSkinnedMesh_AddTransformValue (SkinnedMesh.addTransform(node,
    weight, firstVertex, numVertices)); +0xac keeps the highest firstVertex + vertexCount - 1 (unsigned).
    Evidence: 0x0101e824 - 0x0101e8e8 (r0 and r1 kept for swvM3G_ReadMesh: Ghidra had dropped them; `cmp r6,
    #0x80000000` / `movhi`, `cmp r1, r0` / `strcc r0, [r7, #0xac]`, `str r5, [sp]` the fifth argument). */
@@ -26872,7 +26873,7 @@ void swvM3G_ReadSkinnedMesh(uint8 *mesh,uint8 *stream)
       vertexCount = 0x80000000;
     if (*(uint32 *)(mesh + 0xac) < firstVertex + vertexCount - 1)
       *(uint32 *)(mesh + 0xac) = firstVertex + vertexCount - 1;
-    swvSkinnedMesh_AddTransform((int32)mesh,bone,thunk_FUN_01019abc((int32)stream),firstVertex,
+    swvSkinnedMesh_AddTransformValue((int32)mesh,bone,thunk_FUN_01019abc((int32)stream),firstVertex,
                                 vertexCount);
   }
 }
@@ -27821,20 +27822,20 @@ void swvM3G_ReadSprite3D(uint8 *sprite,uint8 *stream)
     swv_Throw(INTEGER_MINUS_1202);
 }
 
-/* ==== 0x0101FDC4  (file offset 0x1FDC4)  swvVertexArray_SetShorts ==================================== */
+/* ==== 0x0101FDC4  (file offset 0x1FDC4)  swvVertexArray_SetShortsValue =============================== */
 /* JSR-184 1.1, VertexArray.set(firstVertex, numVertices, short[] values) on the VertexArray array: error
    -1300 (IllegalStateException) unless it holds 16-bit components (+0x24 is 2); -1301
    (IllegalArgumentException) for fewer values (length) than numVertices * its components (+0x20); -1101
    (IndexOutOfBoundsException) for a negative firstVertex, one not below the vertex count (+0x1c), or
    firstVertex + numVertices above it (differs from 1.1, whose only limits are firstVertex < 0 and
    firstVertex + numVertices > the count); then the values copied (thunk_swv_memcpy) into the array's
-   values (+0x2c) from firstVertex on, and +0x38 set (GUESS: changed). The BREW wrapper FUN_0103cb10 checks
-   numVertices < 0 (-1301) and NULL values (-1302). swvVertexArray_SetFixed is the engine's own, unchecked
-   form (x.8 values; the MorphingMesh's morphed arrays). Evidence: 0x0101fdc4 - 0x0101fe4c (`cmp r0,
-   #0x2` / `blne`, `mul r0, r6, r0` / `cmp r0, r8` / `ldrgt r0, [0x101fe54]` -1301, the argument Ghidra had
-   dropped, `cmp r5, #0x0` / `cmpge r0, r5` / `ble`, `cmp r1, r0` / `ble`, `add r0, r2, r0, lsl #0x1`, `str
-   r0, [r4, #0x38]`). */
-void swvVertexArray_SetShorts(uint8 *array,int32 firstVertex,int32 numVertices,int32 length,
+   values (+0x2c) from firstVertex on, and +0x38 set (GUESS: changed). The BREW wrapper
+   swvVertexArray_SetShorts checks numVertices < 0 (-1301) and NULL values (-1302). swvVertexArray_SetFixed
+   is the engine's own, unchecked form (x.8 values; the MorphingMesh's morphed arrays). Evidence:
+   0x0101fdc4 - 0x0101fe4c (`cmp r0, #0x2` / `blne`, `mul r0, r6, r0` / `cmp r0, r8` / `ldrgt r0,
+   [0x101fe54]` -1301, the argument Ghidra had dropped, `cmp r5, #0x0` / `cmpge r0, r5` / `ble`, `cmp r1,
+   r0` / `ble`, `add r0, r2, r0, lsl #0x1`, `str r0, [r4, #0x38]`). */
+void swvVertexArray_SetShortsValue(uint8 *array,int32 firstVertex,int32 numVertices,int32 length,
                               const int16 *values)
 
 {
@@ -27854,9 +27855,9 @@ void swvVertexArray_SetShorts(uint8 *array,int32 firstVertex,int32 numVertices,i
 }
 
 /* ==== 0x0101FE5C  (file offset 0x1FE5C)  swvVertexArray_SetFixed ===================================== */
-/* GUESS: name. The engine's own form of VertexArray.set (swvVertexArray_SetShorts,
-   swvVertexArray_SetBytes): numVertices vertices of the VertexArray array, from firstVertex on, set from
-   32-bit values with 8 fraction bits (x.8 fixed point), each rounded, (value + 0x7f) >> 8 (the shift
+/* GUESS: name. The engine's own form of VertexArray.set (swvVertexArray_SetShortsValue,
+   swvVertexArray_SetBytesValue): numVertices vertices of the VertexArray array, from firstVertex on, set
+   from 32-bit values with 8 fraction bits (x.8 fixed point), each rounded, (value + 0x7f) >> 8 (the shift
    logical), and stored in the array's component size (+0x24: 1 bytes, else 16-bit words; +0x2c the values,
    +0x20 the components): bytes wrapped to 8 bits, or, when clamp is set, saturated at 0xff (a negative
    value too: shifted logically it is large); words always wrapped to 16 bits. Then +0x38 set (GUESS:
@@ -27895,16 +27896,16 @@ void swvVertexArray_SetFixed(uint8 *array,int32 firstVertex,int32 numVertices,in
   *(int32 *)(array + 0x38) = 1;
 }
 
-/* ==== 0x0101FEFC  (file offset 0x1FEFC)  swvVertexArray_SetBytes ===================================== */
+/* ==== 0x0101FEFC  (file offset 0x1FEFC)  swvVertexArray_SetBytesValue ================================ */
 /* JSR-184 1.1, VertexArray.set(firstVertex, numVertices, byte[] values) on the VertexArray array: as
-   swvVertexArray_SetShorts for 8-bit components (error -1300, IllegalStateException, unless +0x24 is 1;
-   -1301 for fewer values, length, than numVertices * the components; -1101 for the vertex range, with the
-   same extra firstVertex < the count), the values copied a byte each; +0x38 set (GUESS: changed). The BREW
-   wrapper FUN_0103cbac checks numVertices < 0 (-1301) and NULL values (-1302). Evidence: 0x0101fefc -
-   0x0101ff80 (`cmp r0, #0x1` / `blne`, `mul` / `cmp r0, r8` / `ldrgt r0, [0x101ff88]` -1301, the argument
-   Ghidra had dropped, `cmp r5, #0x0` / `cmpge r0, r5` / `ble`, `add r0, r2, r0`, `str r0, [r4, #0x38]`).
-   */
-void swvVertexArray_SetBytes(uint8 *array,int32 firstVertex,int32 numVertices,int32 length,
+   swvVertexArray_SetShortsValue for 8-bit components (error -1300, IllegalStateException, unless +0x24 is
+   1; -1301 for fewer values, length, than numVertices * the components; -1101 for the vertex range, with
+   the same extra firstVertex < the count), the values copied a byte each; +0x38 set (GUESS: changed). The
+   BREW wrapper swvVertexArray_SetBytes checks numVertices < 0 (-1301) and NULL values (-1302). Evidence:
+   0x0101fefc - 0x0101ff80 (`cmp r0, #0x1` / `blne`, `mul` / `cmp r0, r8` / `ldrgt r0, [0x101ff88]` -1301,
+   the argument Ghidra had dropped, `cmp r5, #0x0` / `cmpge r0, r5` / `ble`, `add r0, r2, r0`, `str r0,
+   [r4, #0x38]`). */
+void swvVertexArray_SetBytesValue(uint8 *array,int32 firstVertex,int32 numVertices,int32 length,
                              const int8 *values)
 
 {
@@ -51937,38 +51938,41 @@ int FUN_01038760(int *param_1)
   return iVar1;
 }
 
-/* ==== 0x01038794  (file offset 0x38794)  FUN_01038794 ================================================ */
-undefined4
-FUN_01038794(int param_1,int param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5)
+/* ==== 0x01038794  (file offset 0x38794)  swvSkinnedMesh_AddTransform ================================= */
+/* GUESS: name. ISwerveObject slot 53 (+0xd4) of SkinnedMesh (JSR-184 1.1,
+   SkinnedMesh.addTransform(Node, int, int, int); kh_types.h SwerveSkinnedMeshVtbl.AddTransform): in an
+   error frame, the native mesh (pNative less 4) and the bone's native object (NULL kept) handed with
+   weight, firstVertex and numVertices to swvSkinnedMesh_AddTransformValue, which does the spec's
+   checks. Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x01038794 -
+   0x01038814 (`ldr r0, [sb, #4]` / `subne r0, r0, #4`, `movs r1, r5` / `ldrne r1, [r5, #4]` / `subne
+   r1, r1, #4`, `str r6, [sp]` / `bl 0x01003234`). */
+int32 swvSkinnedMesh_AddTransform(ISwerveObject *po,ISwerveObject *bone,int32 weight,int32 firstVertex,
+                                   int32 numVertices)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_a4 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a4));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a4);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_2 != 0) {
-      iVar2 = *(int *)(param_2 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    swvSkinnedMesh_AddTransform((uint8 *)iVar1,(uint8 *)iVar2,param_3,param_4,param_5);
+  int32 result = 0;
+  int32 error;
+  uint8 *mesh;
+  uint8 *node;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    mesh = (uint8 *)po->pNative;
+    if (mesh != NULL)
+      mesh -= 4;
+    node = NULL;
+    if (bone != NULL)
+      node = (uint8 *)bone->pNative;
+    if (node != NULL)
+      node -= 4;
+    swvSkinnedMesh_AddTransformValue(mesh,node,weight,firstVertex,numVertices);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x01038818  (file offset 0x38818)  swv_Create_SkinnedMesh ====================================== */
@@ -52043,7 +52047,7 @@ void swv_InitVtbl_SkinnedMesh(void **pVtbl)
   pVtbl[0x32] = (void *)(ADDRESS_OF_swvSkinnedMesh_Init_OFFSET + 0x10388fc);
   pVtbl[0x33] = (void *)(ADDRESS_OF_swvSkinnedMesh_InitSingle_OFFSET + 0x1038908);
   pVtbl[0x34] = (void *)(ADDRESS_OF_FUNCTION_01038878_OFFSET + 0x1038914);
-  pVtbl[0x35] = (void *)(ADDRESS_OF_FUNCTION_01038794_OFFSET + 0x1038920);
+  pVtbl[0x35] = (void *)(ADDRESS_OF_swvSkinnedMesh_AddTransformOFFSET + 0x1038920);
   return;
 }
 
@@ -55685,8 +55689,8 @@ void swv_InitVtbl_VertexArray(void **pVtbl)
                        swvObj_QueryInterface's table. Slot names not yet identified. */
   swv_InitVtbl_Object3D();
   pVtbl[0x12] = (void *)(ADDRESS_OF_swvVertexArray_Init_OFFSET + 0x103ca3c);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_FUNCTION_0103cb10_OFFSET + 0x103ca48);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_FUNCTION_0103cbac_OFFSET + 0x103ca54);
+  pVtbl[0x13] = (void *)(ADDRESS_OF_swvVertexArray_SetShortsOFFSET + 0x103ca48);
+  pVtbl[0x14] = (void *)(ADDRESS_OF_swvVertexArray_SetBytesOFFSET + 0x103ca54);
   return;
 }
 
@@ -55727,66 +55731,76 @@ int32 swvVertexArray_Init(ISwerveObject *po,int32 vertexCount,int32 componentCou
   return result;
 }
 
-/* ==== 0x0103CB10  (file offset 0x3CB10)  FUN_0103cb10 ================================================ */
-undefined4 FUN_0103cb10(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5)
+/* ==== 0x0103CB10  (file offset 0x3CB10)  swvVertexArray_SetShorts ==================================== */
+/* GUESS: name. ISwerveObject slot 19 (+0x4c) of VertexArray (JSR-184 1.1, VertexArray.set(int, int,
+   short[])): in an error frame, error -1301 (IllegalArgumentException) for a negative numVertices and
+   -1302 (NullPointerException) for a NULL values array, as the spec; then swvVertexArray_SetShortsValue
+   on the native object (pNative less 4, NULL kept) with firstVertex, numVertices, the array's length
+   and the values (the range checks against the vertex count are swvVertexArray_SetShortsValue's).
+   Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103cb10 - 0x0103cba0
+   (`ldr r0, [r8, #4]` / `subne r8, r0, #4`, `cmp r4, #0` / `bllt swv_Throw`, `cmp r5, #0` / `bleq
+   swv_Throw`, `str r5, [sp]` / `bl 0x0101fdc4`). */
+int32 swvVertexArray_SetShorts(ISwerveObject *po,int32 firstVertex,int32 numVertices,int32 length,
+                               const int16 *values)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_a4 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a4));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a4);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (param_3 < 0) {
+  int32 result = 0;
+  int32 error;
+  uint8 *array;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    array = (uint8 *)po->pNative;
+    if (array != NULL)
+      array -= 4;
+    if (numVertices < 0)
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    if (param_5 == 0) {
+    if (values == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    swvVertexArray_SetShorts((uint8 *)iVar1,param_2,param_3,param_4,(const int16 *)param_5);
+    swvVertexArray_SetShortsValue(array,firstVertex,numVertices,length,values);
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0103CBAC  (file offset 0x3CBAC)  FUN_0103cbac ================================================ */
-undefined4 FUN_0103cbac(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5)
+/* ==== 0x0103CBAC  (file offset 0x3CBAC)  swvVertexArray_SetBytes ===================================== */
+/* GUESS: name. ISwerveObject slot 20 (+0x50) of VertexArray (JSR-184 1.1, VertexArray.set(int, int,
+   byte[])): in an error frame, error -1301 (IllegalArgumentException) for a negative numVertices and
+   -1302 (NullPointerException) for a NULL values array, as the spec; then swvVertexArray_SetBytesValue
+   on the native object (pNative less 4, NULL kept) with firstVertex, numVertices, the array's length
+   and the values (the range checks against the vertex count are swvVertexArray_SetBytesValue's).
+   Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103cbac - 0x0103cc3c
+   (`ldr r0, [r8, #4]` / `subne r8, r0, #4`, `cmp r4, #0` / `bllt swv_Throw`, `cmp r5, #0` / `bleq
+   swv_Throw`, `str r5, [sp]` / `bl 0x0101fefc`). */
+int32 swvVertexArray_SetBytes(ISwerveObject *po,int32 firstVertex,int32 numVertices,int32 length,
+                              const int8 *values)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_a4 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a4));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a4);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (param_3 < 0) {
+  int32 result = 0;
+  int32 error;
+  uint8 *array;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    array = (uint8 *)po->pNative;
+    if (array != NULL)
+      array -= 4;
+    if (numVertices < 0)
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    if (param_5 == 0) {
+    if (values == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    swvVertexArray_SetBytes((uint8 *)iVar1,param_2,param_3,param_4,(const int8 *)param_5);
+    swvVertexArray_SetBytesValue(array,firstVertex,numVertices,length,values);
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0103CC48  (file offset 0x3CC48)  swv_Create_VertexBuffer ===================================== */

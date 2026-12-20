@@ -908,7 +908,8 @@ typedef struct SwerveSkinnedMeshVtbl {
                         ISwerveObject *appearance,ISwerveObject *skeleton);
                                                                          /* +0xcc slot 51, 0x01038b54 */
     int32 (*GetSkeleton)(ISwerveObject *po,ISwerveObject **ppo);         /* +0xd0 slot 52, 0x01038878 */
-    int32 (*slot53)();                                                   /* +0xd4 slot 53, 0x01038794 */
+    int32 (*AddTransform)(ISwerveObject *po,ISwerveObject *bone,int32 weight,int32 firstVertex,
+                          int32 numVertices);                            /* +0xd4 slot 53, 0x01038794 */
 } SwerveSkinnedMeshVtbl;
 
 /* Camera */

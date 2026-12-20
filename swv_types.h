@@ -307,7 +307,7 @@ typedef struct SwvExtObject {
  * the bone's, its index the SwvSkinBone bone):
  *   +0x00             the bone node
  *   +0x04             the at-rest matrix (B of JSR-184 1.1, SkinnedMesh: this.getTransformTo(bone) at
- *                     addTransform, swvSkinnedMesh_AddTransform)
+ *                     addTransform, swvSkinnedMesh_AddTransformValue)
  *   +0x48             the current matrix: the bone's transform to the mesh times the at-rest one (M B;
  *                     swvSkinnedMesh_BoneMatrix makes it again when +0x8c is set)
  *   +0x8c             out of date (set by swvSkinnedMesh_MarkMovedBones when the bone node's transform
@@ -576,7 +576,7 @@ typedef struct SwvKeyframeSequence {
  *   +0x20             the components per vertex (the transforms take 2 or 3)
  *   +0x24             the bytes per component: 1 (signed bytes) or 2 (signed 16-bit words)
  *   +0x2c             the values, vertex after vertex
- *   +0x38             set by the setters (swvVertexArray_SetShorts, swvVertexArray_SetBytes,
+ *   +0x38             set by the setters (swvVertexArray_SetShortsValue, swvVertexArray_SetBytesValue,
  *                     swvVertexArray_SetFixed, swvVertexArray_SetComponent; GUESS: changed) */
 
 /* ---- PolygonMode (class 20), the native object (no struct yet) --------------------------------

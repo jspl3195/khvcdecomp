@@ -378,7 +378,7 @@ undefined4 FUN_01002dfc(undefined1 *param_1,int param_2,int param_3);
 void swvMorphingMesh_AddWeighted(int param_1,int param_2,int param_3,undefined4 param_4,int param_5,int param_6);   /* 0x01002EF8 GUESS: name, see swv21brew.c */
 void FUN_0100300c(int param_1,uint param_2,uint param_3,int param_4,int param_5,int *param_6);
 void swvAlignmentTracker_AddNode(uint8 *tracker,uint8 *node);   /* 0x010031A0 GUESS: name, see swv21brew.c */
-void swvSkinnedMesh_AddTransform(uint8 *mesh,uint8 *bone,int32 weight,int32 firstVertex,int32 numVertices);   /* 0x01003234 GUESS: name, see swv21brew.c */
+void swvSkinnedMesh_AddTransformValue(uint8 *mesh,uint8 *bone,int32 weight,int32 firstVertex,int32 numVertices);   /* 0x01003234 GUESS: name, see swv21brew.c */
 int32 swvSkin_FindOrAddBoneSet(uint8 *mesh,const SwvSkinBoneSet *boneSet);   /* 0x010033A4 GUESS: name, see swv21brew.c */
 int32 swvM3GReader_CollectRoots(uint8 *reader);   /* 0x01003408 GUESS: name, see swv21brew.c */
 void FUN_01003474(int param_1,undefined4 param_2);
@@ -813,9 +813,9 @@ void swvM3G_ReadLight(uint8 *light,uint8 *stream);   /* 0x0101F9F8 JSR-184 1.1, 
 void swvM3G_ReadWorld(uint8 *world,uint8 *stream);   /* 0x0101FB28 JSR-184 1.1, see swv21brew.c */
 void swvM3G_ReadCamera(uint8 *camera,uint8 *stream);   /* 0x0101FBA8 JSR-184 1.1, see swv21brew.c */
 void swvM3G_ReadSprite3D(uint8 *sprite,uint8 *stream);   /* 0x0101FCCC GUESS: name, see swv21brew.c */
-void swvVertexArray_SetShorts(uint8 *array,int32 firstVertex,int32 numVertices,int32 length,const int16 *values);   /* 0x0101FDC4 JSR-184 1.1, see swv21brew.c */
+void swvVertexArray_SetShortsValue(uint8 *array,int32 firstVertex,int32 numVertices,int32 length,const int16 *values);   /* 0x0101FDC4 JSR-184 1.1, see swv21brew.c */
 void swvVertexArray_SetFixed(uint8 *array,int32 firstVertex,int32 numVertices,int32 length,const int32 *values,int32 clamp);   /* 0x0101FE5C GUESS: name, see swv21brew.c */
-void swvVertexArray_SetBytes(uint8 *array,int32 firstVertex,int32 numVertices,int32 length,const int8 *values);   /* 0x0101FEFC JSR-184 1.1, see swv21brew.c */
+void swvVertexArray_SetBytesValue(uint8 *array,int32 firstVertex,int32 numVertices,int32 length,const int8 *values);   /* 0x0101FEFC JSR-184 1.1, see swv21brew.c */
 void swvAnimationController_SetActiveIntervalValue(uint8 *controller,int32 start,int32 end);   /* 0x0101FF90 JSR-184 1.1, see swv21brew.c */
 void swvAlignment_RegisterReference(uint8 *trackers,uint8 *node,uint8 *reference);   /* 0x0101FFBC GUESS: name, see swv21brew.c */
 void swvNode_SetAlignment(uint8 *node,uint8 *zReference,int32 zTarget,uint8 *yReference,int32 yTarget);   /* 0x01020104 GUESS: name, see swv21brew.c */
@@ -1430,7 +1430,7 @@ int FUN_010386cc(int *param_1);
 int FUN_010386fc(int *param_1);
 int FUN_01038730(int *param_1);
 int FUN_01038760(int *param_1);
-undefined4 FUN_01038794(int param_1,int param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5);
+int32 swvSkinnedMesh_AddTransform(ISwerveObject *po,ISwerveObject *bone,int32 weight,int32 firstVertex,int32 numVertices);   /* 0x01038794 GUESS: name, see swv21brew.c */
 int FUN_01038878(int param_1,ISwerveObject **param_2);
 int32 swvSkinnedMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 submeshCount, ISwerveObject *const *indexBuffers,uint32 appearanceCount,ISwerveObject *const *appearances, ISwerveObject *skeleton);   /* 0x01038934 GUESS: name, see swv21brew.c */
 int32 swvSkinnedMesh_InitSingle(ISwerveObject *po,ISwerveObject *vertexBuffer,ISwerveObject *indexBuffer, ISwerveObject *appearance,ISwerveObject *skeleton);   /* 0x01038B54 GUESS: name, see swv21brew.c */
@@ -1516,8 +1516,8 @@ undefined4 FUN_0103c784(int param_1,undefined4 *param_2);
 undefined4 FUN_0103c8ac(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5);
 undefined4 FUN_0103c944(int param_1,undefined4 param_2,undefined4 param_3,int param_4);
 int32 swvVertexArray_Init(ISwerveObject *po,int32 vertexCount,int32 componentCount,int32 componentSize);   /* 0x0103CA64 GUESS: name, see swv21brew.c */
-undefined4 FUN_0103cb10(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5);
-undefined4 FUN_0103cbac(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5);
+int32 swvVertexArray_SetShorts(ISwerveObject *po,int32 firstVertex,int32 numVertices,int32 length,const int16 *values);   /* 0x0103CB10 GUESS: name, see swv21brew.c */
+int32 swvVertexArray_SetBytes(ISwerveObject *po,int32 firstVertex,int32 numVertices,int32 length,const int8 *values);   /* 0x0103CBAC GUESS: name, see swv21brew.c */
 int32 swvVertexBuffer_GetColors(ISwerveObject *po,ISwerveObject **ppo);   /* 0x0103CCA8 JSR-184 1.1, see swv21brew.c */
 void swvVertexBuffer_GetDefaultColor(ISwerveObject *po,uint32 *pArgb);   /* 0x0103CD14 JSR-184 1.1, see swv21brew.c */
 int32 swvVertexBuffer_GetNormals(ISwerveObject *po,ISwerveObject **ppo);   /* 0x0103CD2C JSR-184 1.1, see swv21brew.c */
@@ -2309,7 +2309,7 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_swvSkinnedMesh_Init_OFFSET 0x00000038   /* was DAT_01038924 (word at 0x01038924); PC-relative offset: + 0x10388fc (the pc) = 0x01038934 */
 #define ADDRESS_OF_swvSkinnedMesh_InitSingle_OFFSET 0x0000024C   /* was DAT_01038928 (word at 0x01038928); PC-relative offset: + 0x1038908 (the pc) = 0x01038B54 */
 #define ADDRESS_OF_FUNCTION_01038878_OFFSET 0xFFFFFF64   /* was DAT_0103892c (word at 0x0103892C); PC-relative offset: + 0x1038914 (the pc) = 0x01038878 */
-#define ADDRESS_OF_FUNCTION_01038794_OFFSET 0xFFFFFE74   /* was DAT_01038930 (word at 0x01038930); PC-relative offset: + 0x1038920 (the pc) = 0x01038794 */
+#define ADDRESS_OF_swvSkinnedMesh_AddTransformOFFSET 0xFFFFFE74   /* was DAT_01038930 (word at 0x01038930); PC-relative offset: + 0x1038920 (the pc) = 0x01038794 */
 #define DATA_AT_0100255C_OFFSET_5 0xFFFC9BA8   /* was DAT_01038b4c (word at 0x01038B4C); PC-relative offset: + 0x10389b4 (the pc) = 0x0100255C */
 #define DATA_AT_0100252C_OFFSET_5 0xFFFC9AEC   /* was DAT_01038b50 (word at 0x01038B50); PC-relative offset: + 0x1038a40 (the pc) = 0x0100252C */
 #define ADDRESS_OF_FUNCTION_01038e84_OFFSET 0x000000A8   /* was DAT_01038e58 (word at 0x01038E58); PC-relative offset: + 0x1038ddc (the pc) = 0x01038E84 */
@@ -2405,8 +2405,8 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_FUNCTION_0103c944_OFFSET 0x000000B0   /* was DAT_0103c8a4 (word at 0x0103C8A4); PC-relative offset: + 0x103c894 (the pc) = 0x0103C944 */
 #define ADDRESS_OF_FUNCTION_0103c8ac_OFFSET 0x0000000C   /* was DAT_0103c8a8 (word at 0x0103C8A8); PC-relative offset: + 0x103c8a0 (the pc) = 0x0103C8AC */
 #define ADDRESS_OF_swvVertexArray_Init_OFFSET 0x00000028   /* was DAT_0103ca58 (word at 0x0103CA58); PC-relative offset: + 0x103ca3c (the pc) = 0x0103CA64 */
-#define ADDRESS_OF_FUNCTION_0103cb10_OFFSET 0x000000C8   /* was DAT_0103ca5c (word at 0x0103CA5C); PC-relative offset: + 0x103ca48 (the pc) = 0x0103CB10 */
-#define ADDRESS_OF_FUNCTION_0103cbac_OFFSET 0x00000158   /* was DAT_0103ca60 (word at 0x0103CA60); PC-relative offset: + 0x103ca54 (the pc) = 0x0103CBAC */
+#define ADDRESS_OF_swvVertexArray_SetShortsOFFSET 0x000000C8   /* was DAT_0103ca5c (word at 0x0103CA5C); PC-relative offset: + 0x103ca48 (the pc) = 0x0103CB10 */
+#define ADDRESS_OF_swvVertexArray_SetBytesOFFSET 0x00000158   /* was DAT_0103ca60 (word at 0x0103CA60); PC-relative offset: + 0x103ca54 (the pc) = 0x0103CBAC */
 #define ADDRESS_OF_swvVertexBuffer_GetNormals_OFFSET 0xFFFFFE64   /* was DAT_0103cf44 (word at 0x0103CF44); PC-relative offset: + 0x103cec8 (the pc) = 0x0103CD2C */
 #define ADDRESS_OF_swvVertexBuffer_SetNormals_OFFSET 0x0000011C   /* was DAT_0103cf48 (word at 0x0103CF48); PC-relative offset: + 0x103ced4 (the pc) = 0x0103CFF0 */
 #define ADDRESS_OF_swvVertexBuffer_GetColors_OFFSET 0xFFFFFDC8   /* was DAT_0103cf4c (word at 0x0103CF4C); PC-relative offset: + 0x103cee0 (the pc) = 0x0103CCA8 */
