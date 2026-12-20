@@ -19755,7 +19755,7 @@ LAB_0101610c:
                         FUN_01029620(auStack_180,0x3f);
                         FUN_0101da48(auStack_180,*(undefined4 *)(iVar11 + 0x70));
                         FUN_01025d30(auStack_180,local_64 + uVar4 * 0xc + 0x58);
-                        uVar8 = FUN_010339a4(iVar10);
+                        uVar8 = (undefined4)swvTransformable_GetCompositeMatrix((uint8 *)iVar10);
                         FUN_0101749c(auStack_180,uVar8);
                         FUN_01000388(auStack_1a4,local_3c,0xc,ADDRESS_OF_FUNCTION_01027c84_OFFSET_3 + 0x10162ac);
                         iVar2 = 0;
@@ -24306,7 +24306,7 @@ void FUN_0101bd48(int param_1,int param_2,int param_3,int param_4,undefined4 par
       if (local_98 == 0) {
         swv_Throw(INTEGER_MINUS_1300);
       }
-      local_9c = (undefined4 *)FUN_010339a4(iVar17);
+      local_9c = (undefined4 *)swvTransformable_GetCompositeMatrix((uint8 *)iVar17);
       iVar2 = HIGH_WORD_OF_DOUBLE_5_POINT_277655813_TIMES_TEN_TO_THE_13;
       uVar23 = (*(uint *)((int)local_9c + 0x40) & 2) == 0;
       if ((bool)uVar23) {
@@ -47243,13 +47243,19 @@ void swvLoader_SetExternalReference(ISwerveObject *po,ISwerveObject *object)
   swvM3GReader_SetExternalReference(reader,native);
 }
 
-/* ==== 0x010339A4  (file offset 0x339A4)  FUN_010339a4 ================================================ */
-int FUN_010339a4(int param_1)
+/* ==== 0x010339A4  (file offset 0x339A4)  swvTransformable_GetCompositeMatrix ========================= */
+/* GUESS: name. The composite matrix of a Transformable (native object; JSR-184 1.1,
+   Transformable.getCompositeTransform: T R S M) brought up to date (FUN_010183b0, which rebuilds it
+   into its transform part (+0x20) at +0x2c only while its dirty bit (+0x1c bit 0) is set; called twice,
+   as the binary does) and returned: the transform part's +0x2c. Called by the renderer's node walks
+   (FUN_01016xxx / FUN_0101a8xx). Evidence: 0x010339a4 - 0x010339c0 (the two `bl 0x010183b0` with r0 the
+   object, `ldr r0, [r4, #0x20]` / `add r0, r0, #0x2c`; Ghidra had dropped the first call's argument). */
+uint32 *swvTransformable_GetCompositeMatrix(uint8 *transformable)
 
 {
-  FUN_010183b0();
-  FUN_010183b0(param_1);
-  return *(int *)(param_1 + 0x20) + 0x2c;
+  FUN_010183b0((int)transformable);
+  FUN_010183b0((int)transformable);
+  return (uint32 *)(*(uint8 **)(transformable + 0x20) + 0x2c);
 }
 
 /* ==== 0x010339C4  (file offset 0x339C4)  swv_Create_Material ========================================= */
@@ -47316,18 +47322,19 @@ int32 swvMaterial_GetColor(ISwerveObject *po,int32 target,uint32 *pArgb)
   return result;
 }
 
-/* ==== 0x01033AAC  (file offset 0x33AAC)  FUN_01033aac ================================================ */
-void FUN_01033aac(int param_1,undefined4 *param_2)
+/* ==== 0x01033AAC  (file offset 0x33AAC)  swvMaterial_GetShininess ==================================== */
+/* GUESS: name. ISwerveObject slot 18 (+0x48) of Material (JSR-184 1.1, Material.getShininess;
+   kh_types.h SwerveMaterialVtbl.GetShininess): *pShininess = the native object's (po->pNative, less 4
+   when not NULL) shininess (+0x30, float bits). Evidence: 0x01033aac - 0x01033ac0 (`ldr r0, [r0, #4]` /
+   `subne r0, r0, #4`, `ldr r0, [r0, #0x30]` / `str r0, [r1]`). */
+void swvMaterial_GetShininess(ISwerveObject *po,uint32 *pShininess)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x30);
-  return;
+  uint8 *material = (uint8 *)po->pNative;
+
+  if (material != NULL)
+    material -= 4;
+  *pShininess = *(uint32 *)(material + 0x30);
 }
 
 /* ==== 0x01033AC4  (file offset 0x33AC4)  swv_InitVtbl_Material ======================================= */
@@ -47339,27 +47346,28 @@ void swv_InitVtbl_Material(void **pVtbl)
                        swv_WrapObject for internal object type 13 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names not yet identified. */
   swv_InitVtbl_Object3D();
-  pVtbl[0x12] = (void *)(ADDRESS_OF_FUNCTION_01033aac_OFFSET + 0x1033adc);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_FUNCTION_01033bb4_OFFSET + 0x1033ae8);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_FUNCTION_01033b34_OFFSET + 0x1033af4);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_FUNCTION_01033c50_OFFSET + 0x1033b00);
+  pVtbl[0x12] = (void *)(ADDRESS_OF_swvMaterial_GetShininess_OFFSET + 0x1033adc);
+  pVtbl[0x13] = (void *)(ADDRESS_OF_swvMaterial_SetShininess_OFFSET + 0x1033ae8);
+  pVtbl[0x14] = (void *)(ADDRESS_OF_swvMaterial_IsVertexColorTrackingEnabled_OFFSET + 0x1033af4);
+  pVtbl[0x15] = (void *)(ADDRESS_OF_swvMaterial_SetVertexColorTrackingEnable_OFFSET + 0x1033b00);
   pVtbl[0x16] = (void *)(ADDRESS_OF_swvMaterial_GetColor_OFFSET + 0x1033b0c);
   pVtbl[0x17] = (void *)(ADDRESS_OF_swvMaterial_SetColor_OFFSET + 0x1033b18);
   return;
 }
 
-/* ==== 0x01033B34  (file offset 0x33B34)  FUN_01033b34 ================================================ */
-void FUN_01033b34(int param_1,undefined1 *param_2)
+/* ==== 0x01033B34  (file offset 0x33B34)  swvMaterial_IsVertexColorTrackingEnabled ==================== */
+/* GUESS: name. ISwerveObject slot 20 (+0x50) of Material (JSR-184 1.1,
+   Material.isVertexColorTrackingEnabled; kh_types.h SwerveMaterialVtbl.IsVertexColorTrackingEnabled):
+   *pEnabled = the native object's (po->pNative, less 4 when not NULL) vertex colour tracking flag
+   (+0x2c), its low byte. Evidence: 0x01033b34 - 0x01033b48 (`ldr r0, [r0, #0x2c]` / `strb r0, [r1]`). */
+void swvMaterial_IsVertexColorTrackingEnabled(ISwerveObject *po,uint8 *pEnabled)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = (char)*(undefined4 *)(iVar1 + 0x2c);
-  return;
+  uint8 *material = (uint8 *)po->pNative;
+
+  if (material != NULL)
+    material -= 4;
+  *pEnabled = (uint8)*(int32 *)(material + 0x2c);
 }
 
 /* ==== 0x01033B4C  (file offset 0x33B4C)  swvMaterial_SetColor ======================================== */
@@ -47390,56 +47398,55 @@ int32 swvMaterial_SetColor(ISwerveObject *po,uint32 targets,uint32 argb)
   return result;
 }
 
-/* ==== 0x01033BB4  (file offset 0x33BB4)  FUN_01033bb4 ================================================ */
-undefined4 FUN_01033bb4(int param_1,undefined4 param_2)
+/* ==== 0x01033BB4  (file offset 0x33BB4)  swvMaterial_SetShininess ==================================== */
+/* GUESS: name. ISwerveObject slot 19 (+0x4c) of Material (JSR-184 1.1, Material.setShininess;
+   kh_types.h SwerveMaterialVtbl.SetShininess): in an error frame, the shininess checked by
+   swv_CheckFloat (error -1001 for a denormal, an infinity or a NaN) and refused with error -1301
+   (IllegalArgumentException, as the spec) unless 0 <= shininess <= 128: swv_fcmp_c(swv_CheckFloat(0),
+   shininess) and `bhi` (!FLOAT_LE(0, shininess)), else swv_fcmp_b(swv_CheckFloat(128.0), shininess) and
+   `bhs` (FLOAT_GE); then stored in the native object (+0x30). Returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x01033bb4 - 0x01033c48 (`bl swv_CheckFloat` three times, `bl
+   swv_fcmp_c` / `bhi`, `mov r0, #0x43000000`, `bl swv_fcmp_b` / `bhs`, `bl swv_Throw`, `str r4, [r6,
+   #0x30]`). */
+int32 swvMaterial_SetShininess(ISwerveObject *po,uint32 shininess)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined1 uVar4;
-  undefined1 uVar5;
-  undefined1 auStack_98 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  uVar4 = 1;
-  if (iVar1 != 0) {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-    return uVar2;
+  int32 result = 0;
+  int32 error;
+  uint8 *material;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    material = (uint8 *)po->pNative;
+    if (material != NULL)
+      material -= 4;
+    shininess = swv_CheckFloat(shininess);
+    if ((swv_fcmp_c(swv_CheckFloat(0),shininess), !FLOAT_LE(0,shininess)) ||
+        (swv_fcmp_b(swv_CheckFloat(0x43000000),shininess), !FLOAT_GE(0x43000000,shininess)))
+      swv_Throw(INTEGER_MINUS_1301);
+    *(uint32 *)(material + 0x30) = shininess;
+    swv_TryPop();
   }
-  swv_TryArm(auStack_98);
-  iVar1 = *(int *)(param_1 + 4);
-  uVar5 = iVar1 == 0;
-  if (!(bool)uVar5) {
-    iVar1 = iVar1 + -4;
-  }
-  uVar2 = swv_CheckFloat(param_2);
-  uVar3 = swv_CheckFloat(0);
-  swv_fcmp_c(uVar3,uVar2);
-  if (!(bool)uVar4 || (bool)uVar5) {
-    uVar3 = swv_CheckFloat(0x43000000);
-    swv_fcmp_b(uVar3,uVar2);
-    if ((bool)uVar4) goto LAB_01033c2c;
-  }
-  swv_Throw(INTEGER_MINUS_1301);
-LAB_01033c2c:
-  *(undefined4 *)(iVar1 + 0x30) = uVar2;
-  swv_TryPop();
-  return 0;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x01033C50  (file offset 0x33C50)  FUN_01033c50 ================================================ */
-void FUN_01033c50(int param_1,int param_2)
+/* ==== 0x01033C50  (file offset 0x33C50)  swvMaterial_SetVertexColorTrackingEnable ==================== */
+/* GUESS: name. ISwerveObject slot 21 (+0x54) of Material (JSR-184 1.1,
+   Material.setVertexColorTrackingEnable; kh_types.h SwerveMaterialVtbl.SetVertexColorTrackingEnable):
+   the native object's (po->pNative, less 4 when not NULL) flag (+0x2c) = enable != 0. Evidence:
+   0x01033c50 - 0x01033c68 (`cmp r1, #0` / `movne r1, #1`, `str r1, [r0, #0x2c]`). */
+void swvMaterial_SetVertexColorTrackingEnable(ISwerveObject *po,int32 enable)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(uint *)(iVar1 + 0x2c) = (uint)(param_2 != 0);
-  return;
+  uint8 *material = (uint8 *)po->pNative;
+
+  if (material != NULL)
+    material -= 4;
+  *(uint32 *)(material + 0x2c) = enable != 0;
 }
 
 /* ==== 0x01033C6C  (file offset 0x33C6C)  swv_Create_Mesh ============================================= */
@@ -47474,74 +47481,85 @@ int32 swv_Create_Mesh(void **ppObj)
   return result;
 }
 
-/* ==== 0x01033CCC  (file offset 0x33CCC)  FUN_01033ccc ================================================ */
-int FUN_01033ccc(int param_1,undefined4 param_2,ISwerveObject **param_3)
+/* ==== 0x01033CCC  (file offset 0x33CCC)  swvMesh_GetAppearance ======================================= */
+/* GUESS: name. ISwerveObject slot 48 (+0xc0) of Mesh (JSR-184 1.1, Mesh.getAppearance; kh_types.h
+   SwerveMeshVtbl.GetAppearance): in an error frame, the native mesh's (po->pNative, less 4 when not
+   NULL) index-th submesh Appearance (FUN_0100f1c8, which checks the index) wrapped as a BREW object in
+   *ppo (swv_WrapObject; its +4 part, NULL kept). Returns its result, or on an error the error's result
+   code (swv_ErrorToResult). The game calls GetAppearance (kh_mod.c). Evidence: 0x01033ccc - 0x01033d3c
+   (`bl swv_TryPush` / `bl swv_setjmp`, `ldr r0, [r5, #4]` / `subne r0, r0, #4` / `mov r1, r4`, `bl
+   FUN_0100f1c8`, `addne r0, r0, #4`, `bl swv_WrapObject`, `bl swv_ErrorToResult`). */
+int32 swvMesh_GetAppearance(ISwerveObject *po,int32 index,ISwerveObject **ppo)
 
 {
-  int iVar1;
-  void *pNative;
-  undefined1 auStack_98 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    pNative = (void *)FUN_0100f1c8(iVar1,param_2);
-    if (pNative != (void *)0x0) {
-      pNative = (void *)((int)pNative + 4);
-    }
-    iVar1 = swv_WrapObject(pNative,param_3);
+  int32 result;
+  uint8 *mesh;
+  uint8 *native;
+  uint8 frame[136];
+
+  result = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (result == 0) {
+    swv_TryArm(frame);
+    mesh = (uint8 *)po->pNative;
+    if (mesh != NULL)
+      mesh -= 4;
+    native = (uint8 *)FUN_0100f1c8((int)mesh,(int)index);
+    if (native != NULL)
+      native += 4;
+    result = swv_WrapObject(native,ppo);
     swv_TryPop();
   }
-  else {
-    iVar1 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return iVar1;
+  else
+    result = (int32)swv_ErrorToResult(result);
+  return result;
 }
 
-/* ==== 0x01033D40  (file offset 0x33D40)  FUN_01033d40 ================================================ */
-int FUN_01033d40(int param_1,undefined4 param_2,ISwerveObject **param_3)
+/* ==== 0x01033D40  (file offset 0x33D40)  swvMesh_GetIndexBuffer ====================================== */
+/* GUESS: name. ISwerveObject slot 47 (+0xbc) of Mesh (JSR-184 1.1, Mesh.getIndexBuffer; kh_types.h
+   SwerveMeshVtbl.GetIndexBuffer): in an error frame, the native mesh's (po->pNative, less 4 when not
+   NULL) index-th submesh IndexBuffer (FUN_0100f734, which checks the index) wrapped as a BREW object in
+   *ppo (swv_WrapObject; its +4 part, NULL kept). Returns its result, or on an error the error's result
+   code (swv_ErrorToResult). The game calls GetAppearance (kh_mod.c). Evidence: 0x01033d40 - 0x01033db0
+   (`bl swv_TryPush` / `bl swv_setjmp`, `ldr r0, [r5, #4]` / `subne r0, r0, #4` / `mov r1, r4`, `bl
+   FUN_0100f734`, `addne r0, r0, #4`, `bl swv_WrapObject`, `bl swv_ErrorToResult`). */
+int32 swvMesh_GetIndexBuffer(ISwerveObject *po,int32 index,ISwerveObject **ppo)
 
 {
-  int iVar1;
-  void *pNative;
-  undefined1 auStack_98 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    pNative = (void *)FUN_0100f734(iVar1,param_2);
-    if (pNative != (void *)0x0) {
-      pNative = (void *)((int)pNative + 4);
-    }
-    iVar1 = swv_WrapObject(pNative,param_3);
+  int32 result;
+  uint8 *mesh;
+  uint8 *native;
+  uint8 frame[136];
+
+  result = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (result == 0) {
+    swv_TryArm(frame);
+    mesh = (uint8 *)po->pNative;
+    if (mesh != NULL)
+      mesh -= 4;
+    native = (uint8 *)FUN_0100f734((int)mesh,(int)index);
+    if (native != NULL)
+      native += 4;
+    result = swv_WrapObject(native,ppo);
     swv_TryPop();
   }
-  else {
-    iVar1 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return iVar1;
+  else
+    result = (int32)swv_ErrorToResult(result);
+  return result;
 }
 
-/* ==== 0x01033DB4  (file offset 0x33DB4)  FUN_01033db4 ================================================ */
-void FUN_01033db4(int param_1,undefined4 *param_2)
+/* ==== 0x01033DB4  (file offset 0x33DB4)  swvMesh_GetSubmeshCount ===================================== */
+/* GUESS: name. ISwerveObject slot 45 (+0xb4) of Mesh (JSR-184 1.1, Mesh.getSubmeshCount; kh_types.h
+   SwerveMeshVtbl.GetSubmeshCount): *pCount = the native mesh's (po->pNative, less 4 when not NULL)
+   submesh count (+0x94). The game calls it (kh_mod.c). Evidence: 0x01033db4 - 0x01033dc8 (`ldr r0, [r0,
+   #0x94]` / `str r0, [r1]`). */
+void swvMesh_GetSubmeshCount(ISwerveObject *po,int32 *pCount)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x94);
-  return;
+  uint8 *mesh = (uint8 *)po->pNative;
+
+  if (mesh != NULL)
+    mesh -= 4;
+  *pCount = *(int32 *)(mesh + 0x94);
 }
 
 /* ==== 0x01033DCC  (file offset 0x33DCC)  swvMesh_GetVertexBuffer ===================================== */
@@ -47589,126 +47607,120 @@ void swv_InitVtbl_Mesh(void **pVtbl)
                        swv_WrapObject for internal object type 14 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names not yet identified. */
   FUN_01034a6c();
-  pVtbl[0x2b] = (void *)(ADDRESS_OF_FUNCTION_01033ec4_OFFSET + 0x1033e5c);
+  pVtbl[0x2b] = (void *)(ADDRESS_OF_swvMesh_Init_OFFSET + 0x1033e5c);
   pVtbl[0x2c] = (void *)(ADDRESS_OF_FUNCTION_010340d0_OFFSET + 0x1033e68);
-  pVtbl[0x2d] = (void *)(ADDRESS_OF_FUNCTION_01033db4_OFFSET + 0x1033e74);
+  pVtbl[0x2d] = (void *)(ADDRESS_OF_swvMesh_GetSubmeshCount_OFFSET + 0x1033e74);
   pVtbl[0x2e] = (void *)(ADDRESS_OF_swvMesh_GetVertexBuffer_OFFSET + 0x1033e80);
-  pVtbl[0x2f] = (void *)(ADDRESS_OF_FUNCTION_01033d40_OFFSET + 0x1033e8c);
-  pVtbl[0x30] = (void *)(ADDRESS_OF_FUNCTION_01033ccc_OFFSET + 0x1033e98);
+  pVtbl[0x2f] = (void *)(ADDRESS_OF_swvMesh_GetIndexBuffer_OFFSET + 0x1033e8c);
+  pVtbl[0x30] = (void *)(ADDRESS_OF_swvMesh_GetAppearance_OFFSET + 0x1033e98);
   pVtbl[0x31] = (void *)(ADDRESS_OF_FUNCTION_0103418c_OFFSET + 0x1033ea4);
   return;
 }
 
-/* ==== 0x01033EC4  (file offset 0x33EC4)  FUN_01033ec4 ================================================ */
-undefined4 FUN_01033ec4(int param_1,int param_2,uint param_3,int param_4,uint param_5,int param_6)
+/* ==== 0x01033EC4  (file offset 0x33EC4)  swvMesh_Init ================================================ */
+/* GUESS: name. ISwerveObject slot 43 (+0xac) of Mesh (JSR-184 1.1, Mesh(VertexBuffer, IndexBuffer[],
+   Appearance[]): the constructor's arguments; kh_types.h SwerveMeshVtbl.Init): in an error frame, the
+   vertex buffer's native object (its pNative less 4; error -1302 when the buffer or its native is
+   NULL), then two engine arrays (swv_New_2(0x10), swvArray_Construct, class vtables 0x0100255C /
+   0x0100252C, each pushed on the cleanup stack) sized (FUN_01023184) and filled with the native objects
+   of the index buffers and of the appearances (NULL kept; error -1302 when the index array has no
+   items, i.e. no submesh), handed with their counts to FUN_01008624 on the native mesh (po->pNative
+   less 4), then both popped off the cleanup stack and destroyed (engine slot 0 with 1), appearances
+   first. JSR-184's checks (null items, lengths) are FUN_01008624's. Returns 0, or on an error its
+   result code (swv_ErrorToResult). Evidence: 0x01033ec4 - 0x010340c0 (`ldrne r0, [r4, #4]` / `subne sb,
+   r0, #4`, `bleq swv_Throw`, the two `mov r0, #0x10` / `bl swv_New_2` / `bl swvArray_Construct` / `str
+   r0, [r4]` / `bl swv_CleanupStack` / `bl swvCleanupStack_Push` / `bl FUN_01023184` and loops, `bl
+   FUN_01008624` with the counts and the arrays' items, the two `bl swvCleanupStack_Pop` / `blxne r2`). */
+int32 swvMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 submeshCount,
+                   ISwerveObject *const *indexBuffers,uint32 appearanceCount,
+                   ISwerveObject *const *appearances)
 
 {
-  int iVar1;
-  int *piVar2;
-  undefined4 uVar3;
-  uint uVar4;
-  int *piVar5;
-  int iVar6;
-  int iVar7;
-  int iVar8;
-  int iVar9;
-  undefined4 uVar10;
-  undefined1 auStack_bc [136];
-  int local_34;
-  int iStack_30;
-  uint uStack_2c;
-  int iStack_28;
-  
-  uVar10 = 0;
-  local_34 = param_1;
-  iStack_30 = param_2;
-  uStack_2c = param_3;
-  iStack_28 = param_4;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_bc));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_bc);
-    iVar1 = 0;
-    if (param_2 != 0) {
-      iVar1 = *(int *)(param_2 + 4);
-    }
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (iVar1 == 0) {
+  int32 result = 0;
+  int32 error;
+  uint32 i;
+  uint8 *buffer;
+  uint8 *native;
+  uint8 *mesh;
+  uint8 *indexArray;
+  uint8 *appearanceArray;
+  uint8 **indexItems;
+  uint8 **appearanceItems;
+  int32 vtable;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    buffer = NULL;
+    if (vertexBuffer != NULL)
+      buffer = (uint8 *)vertexBuffer->pNative;
+    if (buffer != NULL)
+      buffer -= 4;
+    if (buffer == NULL)
       swv_Throw(INTEGER_MINUS_1302);
+    indexArray = (uint8 *)swv_New_2(0x10);
+    if (indexArray != NULL) {
+      swvArray_Construct(indexArray);
+      *(uint32 *)indexArray = DATA_AT_0100255C_OFFSET_3 + 0x1033f44;
     }
-    piVar2 = (int *)swv_New_2(0x10);
-    if (piVar2 != (int *)0x0) {
-      swvArray_Construct((uint8 *)piVar2);
-      *piVar2 = DATA_AT_0100255C_OFFSET_3 + 0x1033f44;
-      uVar3 = (undefined4)swv_CleanupStack();
-      swvCleanupStack_Push((uint8 *)uVar3,piVar2);
+    if (indexArray != NULL)
+      swvCleanupStack_Push(swv_CleanupStack(),(int32)indexArray);
+    FUN_01023184((int *)indexArray,(int)submeshCount);
+    indexItems = *(uint8 ***)(indexArray + 4);
+    for (i = 0; i < submeshCount; i++) {
+      native = NULL;
+      if (indexBuffers[i] != NULL)
+        native = (uint8 *)indexBuffers[i]->pNative;
+      if (native != NULL)
+        native -= 4;
+      (*(uint8 ***)(indexArray + 4))[i] = native;
     }
-    FUN_01023184(piVar2,param_3);
-    iVar9 = piVar2[1];
-    for (uVar4 = 0; uVar4 < param_3; uVar4 = uVar4 + 1) {
-      iVar6 = *(int *)(param_4 + uVar4 * 4);
-      iVar8 = 0;
-      if (iVar6 != 0) {
-        iVar8 = *(int *)(iVar6 + 4);
-      }
-      if (iVar8 != 0) {
-        iVar8 = iVar8 + -4;
-      }
-      *(int *)(piVar2[1] + uVar4 * 4) = iVar8;
-    }
-    if (iVar9 == 0) {
+    if (indexItems == NULL)
       swv_Throw(INTEGER_MINUS_1302);
+    appearanceArray = (uint8 *)swv_New_2(0x10);
+    if (appearanceArray != NULL) {
+      swvArray_Construct(appearanceArray);
+      *(uint32 *)appearanceArray = DATA_AT_0100252C_OFFSET_3 + 0x1033fd0;
     }
-    piVar5 = (int *)swv_New_2(0x10);
-    if (piVar5 != (int *)0x0) {
-      swvArray_Construct((uint8 *)piVar5);
-      *piVar5 = DATA_AT_0100252C_OFFSET_3 + 0x1033fd0;
-      uVar3 = (undefined4)swv_CleanupStack();
-      swvCleanupStack_Push((uint8 *)uVar3,piVar5);
+    if (appearanceArray != NULL)
+      swvCleanupStack_Push(swv_CleanupStack(),(int32)appearanceArray);
+    FUN_01023184((int *)appearanceArray,(int)appearanceCount);
+    appearanceItems = *(uint8 ***)(appearanceArray + 4);
+    for (i = 0; i < appearanceCount; i++) {
+      native = NULL;
+      if (appearances[i] != NULL)
+        native = (uint8 *)appearances[i]->pNative;
+      if (native != NULL)
+        native -= 4;
+      (*(uint8 ***)(appearanceArray + 4))[i] = native;
     }
-    FUN_01023184(piVar5,param_5);
-    iVar8 = piVar5[1];
-    for (uVar4 = 0; uVar4 < param_5; uVar4 = uVar4 + 1) {
-      iVar7 = *(int *)(param_6 + uVar4 * 4);
-      iVar6 = 0;
-      if (iVar7 != 0) {
-        iVar6 = *(int *)(iVar7 + 4);
-      }
-      if (iVar6 != 0) {
-        iVar6 = iVar6 + -4;
-      }
-      *(int *)(piVar5[1] + uVar4 * 4) = iVar6;
-    }
-    iVar6 = *(int *)(local_34 + 4);
-    if (iVar6 != 0) {
-      iVar6 = iVar6 + -4;
-    }
-    FUN_01008624(iVar6,iVar1,param_3,iVar9,param_5,iVar8);
-    if (piVar5 != (int *)0x0) {
-      uVar3 = (undefined4)swv_CleanupStack();
-      swvCleanupStack_Pop((uint8 *)uVar3,piVar5);
-      if (piVar5 != (int *)0x0) {
-        /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by
-           the object's class); slot 0 is the destructor */
-        (*(code *)(*(int *)*piVar5 + *piVar5))(piVar5,1);
+    mesh = (uint8 *)po->pNative;
+    if (mesh != NULL)
+      mesh -= 4;
+    FUN_01008624((int)mesh,(int)buffer,(int)submeshCount,(int)indexItems,(int)appearanceCount,
+                 (int)appearanceItems);
+    if (appearanceArray != NULL) {
+      swvCleanupStack_Pop(swv_CleanupStack(),(int32)appearanceArray);
+      /* delete: its own NULL check; engine virtual call, slot +0x0: the destructor */
+      if (appearanceArray != NULL) {
+        vtable = *(int32 *)appearanceArray;
+        (*(code *)(*(int32 *)vtable + vtable))(appearanceArray,1);
       }
     }
-    if (piVar2 != (int *)0x0) {
-      uVar3 = (undefined4)swv_CleanupStack();
-      swvCleanupStack_Pop((uint8 *)uVar3,piVar2);
-      if (piVar2 != (int *)0x0) {
-        /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by
-           the object's class); slot 0 is the destructor */
-        (*(code *)(*(int *)*piVar2 + *piVar2))(piVar2,1);
+    if (indexArray != NULL) {
+      swvCleanupStack_Pop(swv_CleanupStack(),(int32)indexArray);
+      /* delete: its own NULL check; engine virtual call, slot +0x0: the destructor */
+      if (indexArray != NULL) {
+        vtable = *(int32 *)indexArray;
+        (*(code *)(*(int32 *)vtable + vtable))(indexArray,1);
       }
     }
     swv_TryPop();
   }
-  else {
-    uVar10 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar10;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x010340D0  (file offset 0x340D0)  FUN_010340d0 ================================================ */

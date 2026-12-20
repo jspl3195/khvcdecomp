@@ -886,7 +886,9 @@ typedef struct SwerveWorldVtbl {
 /* Mesh, SkinnedMesh, MorphingMesh */
 typedef struct SwerveMeshVtbl {
     SwerveNodeVtbl base;                                                 /* +0x00 - +0xa8 */
-    int32 (*slot43)();                                                   /* +0xac slot 43, 0x01033ec4 */
+    int32 (*Init)(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 submeshCount,
+                  const void *indexBuffers,uint32 appearanceCount,const void *appearances);
+                                                                         /* +0xac slot 43, 0x01033ec4 */
     int32 (*slot44)();                                                   /* +0xb0 slot 44, 0x010340d0 */
     int32 (*GetSubmeshCount)(ISwerveObject *po,void *pCount);            /* +0xb4 slot 45, 0x01033db4 */
     int32 (*GetVertexBuffer)(ISwerveObject *po,void *ppo);               /* +0xb8 slot 46, 0x01033dcc */
@@ -985,10 +987,12 @@ typedef struct SwerveCompositingModeVtbl {
 /* Material (target: AMBIENT 0x400, DIFFUSE 0x800, EMISSIVE 0x1000, SPECULAR 0x2000) */
 typedef struct SwerveMaterialVtbl {
     SwerveObject3DVtbl base;                                             /* +0x00 - +0x44 */
-    int32 (*slot18)();                                                   /* +0x48 slot 18, 0x01033aac */
-    int32 (*slot19)();                                                   /* +0x4c slot 19, 0x01033bb4 */
-    int32 (*slot20)();                                                   /* +0x50 slot 20, 0x01033b34 */
-    int32 (*slot21)();                                                   /* +0x54 slot 21, 0x01033c50 */
+    void (*GetShininess)(ISwerveObject *po,uint32 *pShininess);          /* +0x48 slot 18, 0x01033aac */
+    int32 (*SetShininess)(ISwerveObject *po,uint32 shininess);           /* +0x4c slot 19, 0x01033bb4 */
+    void (*IsVertexColorTrackingEnabled)(ISwerveObject *po,uint8 *pEnabled);
+                                                                         /* +0x50 slot 20, 0x01033b34 */
+    void (*SetVertexColorTrackingEnable)(ISwerveObject *po,int32 enable);
+                                                                         /* +0x54 slot 21, 0x01033c50 */
     int32 (*GetColor)(ISwerveObject *po,int32 target,void *pColor);      /* +0x58 slot 22, 0x01033a24 */
     int32 (*SetColor)(ISwerveObject *po,int32 target,uint32 argb);       /* +0x5c slot 23, 0x01033b4c */
 } SwerveMaterialVtbl;
