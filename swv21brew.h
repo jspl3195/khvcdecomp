@@ -1445,7 +1445,7 @@ void swvSprite3D_IsScaled(ISwerveObject *po,uint8 *pScaled);   /* 0x01038F38 JSR
 void swvSprite3D_SetAppearance(ISwerveObject *po,ISwerveObject *pAppearance);   /* 0x01038F50 JSR-184 1.1, see swv21brew.c */
 int32 swvSprite3D_SetCrop(ISwerveObject *po,int32 x,int32 y,int32 width,int32 height);   /* 0x01038F70 JSR-184 1.1, see swv21brew.c */
 int32 swvSprite3D_SetImage(ISwerveObject *po,ISwerveObject *pImage);   /* 0x01038FE8 JSR-184 1.1, see swv21brew.c */
-int FUN_0103906c(int param_1);
+int32 swv_CountLeadingZeros(int32 value);   /* 0x0103906C GUESS: name, see swv21brew.c */
 uint FUN_010390ac(int param_1,int param_2);
 int32 swv_Abs(int32 value);   /* 0x01039270 GUESS: name, see swv21brew.c */
 void FUN_010392dc(int param_1,undefined4 *param_2);
@@ -2323,7 +2323,7 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_swvSprite3D_GetCropY_OFFSET 0xFFFFFF04   /* was DAT_01038e78 (word at 0x01038E78); PC-relative offset: + 0x1038e3c (the pc) = 0x01038D40 */
 #define ADDRESS_OF_swvSprite3D_IsScaled_OFFSET 0x000000F0   /* was DAT_01038e7c (word at 0x01038E7C); PC-relative offset: + 0x1038e48 (the pc) = 0x01038F38 */
 #define ADDRESS_OF_swvSprite3D_SetCrop_OFFSET 0x0000011C   /* was DAT_01038e80 (word at 0x01038E80); PC-relative offset: + 0x1038e54 (the pc) = 0x01038F70 */
-#define DATA_AT_010427E8_OFFSET 0x00009748   /* was DAT_010390a8 (word at 0x010390A8); PC-relative offset: + 0x10390a0 (the pc) = 0x010427E8 */
+#define DATA_AT_010427E8_OFFSET 0x00009748   /* the bit lengths of 0 - 15, [i] 0, 1, 2, 2, 3 ... 4 (swv_CountLeadingZeros); was DAT_010390a8 (word at 0x010390A8); PC-relative offset: + 0x10390a0 (the pc) = 0x010427E8 */
 #define ADDRESS_OF_FUNCTION_0103937c_OFFSET 0x00000058   /* was DAT_01039364 (word at 0x01039364); PC-relative offset: + 0x1039324 (the pc) = 0x0103937C */
 #define ADDRESS_OF_FUNCTION_01039424_OFFSET 0x000000F4   /* was DAT_01039368 (word at 0x01039368); PC-relative offset: + 0x1039330 (the pc) = 0x01039424 */
 #define ADDRESS_OF_FUNCTION_010392f4_OFFSET 0xFFFFFFB8   /* was DAT_0103936c (word at 0x0103936C); PC-relative offset: + 0x103933c (the pc) = 0x010392F4 */

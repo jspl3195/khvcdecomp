@@ -24501,12 +24501,12 @@ LAB_0101c464:
                 iVar18 = iVar10;
               }
             } while (iVar5 < 3);
-            iVar17 = FUN_0103906c();
+            iVar17 = swv_CountLeadingZeros(iVar17);   /* Ghidra had dropped it */
             uVar4 = 0x12 - iVar17;
             if ((int)uVar4 < 0) {
               uVar4 = 0;
             }
-            iVar17 = FUN_0103906c(iVar18);
+            iVar17 = swv_CountLeadingZeros(iVar18);
             uVar14 = 0x12 - iVar17;
             if ((int)uVar14 < 0) {
               uVar14 = 0;
@@ -24556,12 +24556,12 @@ LAB_0101c464:
                 }
                 iVar17 = iVar10;
               } while (iVar5 < 3);
-              iVar17 = FUN_0103906c();
+              iVar17 = swv_CountLeadingZeros(iVar17);   /* Ghidra had dropped it */
               uVar4 = 0x12 - iVar17;
               if ((int)uVar4 < 0) {
                 uVar4 = 0;
               }
-              iVar17 = FUN_0103906c(iVar18);
+              iVar17 = swv_CountLeadingZeros(iVar18);
               uVar14 = 0x12 - iVar17;
               if ((int)uVar14 < 0) {
                 uVar14 = 0;
@@ -52465,26 +52465,36 @@ int32 swvSprite3D_SetImage(ISwerveObject *po,ISwerveObject *pImage)
   return result;
 }
 
-/* ==== 0x0103906C  (file offset 0x3906C)  FUN_0103906c ================================================ */
-int FUN_0103906c(int param_1)
+/* ==== 0x0103906C  (file offset 0x3906C)  swv_CountLeadingZeros ======================================= */
+/* GUESS: name. The leading zero bits of a 32-bit value, in software (the ARM `clz` is not used; the
+   generic nibble-table method): n = 32; value >= 0x10000: n = 16, value >>= 16; >= 0x100: n -= 8, >>=
+   8; >= 0x10: n -= 4, >>= 4; then n - the bit length of the last nibble (the 16-word table at
+   0x010427e8: 0, 1, 2, 2, 3, 3, 3, 3, 4 ...). So 0 gives 32, 1 gives 31, 0x7fffffff 1. The compares and
+   shifts are signed: a negative value is never shifted and indexes before the table (the callers pass
+   magnitudes, so only 0x80000000 could). FUN_0101bd48 uses it four times to shift a triangle's
+   coordinates down (by 18 - the result, at least 0) before its 32-bit cross products. Evidence:
+   0x0103906c - 0x010390a4 (`cmp r0, #0x10000` / `movge r1, #0x10` / `asrge r0, r0, #0x10`, `cmp r0,
+   #0x100` / `subge r1, r1, #8`, `cmp r0, #0x10` / `subge r1, r1, #4`, `ldr r0, [r2, r0, lsl #2]` / `sub
+   r0, r1, r0`). */
+int32 swv_CountLeadingZeros(int32 value)
 
 {
-  int iVar1;
-  
-  iVar1 = 0x20;
-  if (0xffff < param_1) {
-    iVar1 = 0x10;
-    param_1 = param_1 >> 0x10;
+  const int32 *bitLength = (const int32 *)(DATA_AT_010427E8_OFFSET + 0x10390a0);
+  int32 n = 32;
+
+  if (value >= 0x10000) {
+    n = 16;
+    value >>= 16;
   }
-  if (0xff < param_1) {
-    iVar1 = iVar1 + -8;
-    param_1 = param_1 >> 8;
+  if (value >= 0x100) {
+    n -= 8;
+    value >>= 8;
   }
-  if (0xf < param_1) {
-    iVar1 = iVar1 + -4;
-    param_1 = param_1 >> 4;
+  if (value >= 0x10) {
+    n -= 4;
+    value >>= 4;
   }
-  return iVar1 - *(int *)(DATA_AT_010427E8_OFFSET + 0x10390a0 + param_1 * 4);
+  return n - bitLength[value];
 }
 
 /* ==== 0x010390AC  (file offset 0x390AC)  FUN_010390ac ================================================ */
