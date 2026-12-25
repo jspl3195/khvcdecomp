@@ -1214,6 +1214,7 @@ int FUN_01000f94(undefined4 param_1,uint param_2,undefined8 *param_3)
                          listing's undefined8 words */
   float64 divisor;
   float64 quotient;
+  float64 converted;  /* swv_dflt's result, to the listing's undefined8 words */
   undefined8 uVar16;
   undefined8 uVar17;
   undefined8 uVar18;
@@ -1296,7 +1297,8 @@ int FUN_01000f94(undefined4 param_1,uint param_2,undefined8 *param_3)
       uVar16 = FUN_0103e36c(param_1,param_2 & 0x7fffffff,TWO_OVER_PI_DOUBLE_LOW_WORD,TWO_OVER_PI_DOUBLE_HIGH_WORD);
       FUN_0103d58c((int)uVar16,(int)((ulonglong)uVar16 >> 0x20),HALF_DOUBLE_LOW_WORD,HALF_DOUBLE_HIGH_WORD);
       iVar2 = FUN_0103e18c();
-      uVar16 = FUN_0103e23c();
+      converted = swv_dflt(iVar2);   /* Ghidra had dropped it */
+      uVar16 = CONCAT44(converted.high,converted.low);
       uVar13 = (undefined4)((ulonglong)uVar16 >> 0x20);
       uVar8 = (undefined4)uVar16;
       uVar16 = FUN_0103e36c(uVar8,uVar13,DOUBLE_1_POINT_570796327_LOW_WORD,DOUBLE_1_POINT_570796327_HIGH_WORD);
@@ -1428,6 +1430,7 @@ uint FUN_010015ec(uint param_1,uint param_2,undefined4 param_3,uint param_4,int 
                          listing's undefined8 words */
   float64 divisor;
   float64 quotient;
+  float64 converted;  /* swv_dflt's result, to the listing's undefined8 words */
   uint64 mantissas;   /* swv_ddiv_mantissas' quotient */
   
   uVar20 = CONCAT44(param_2,param_1);
@@ -1498,9 +1501,11 @@ uint FUN_010015ec(uint param_1,uint param_2,undefined4 param_3,uint param_4,int 
       }
     }
     else {
-      uVar20 = FUN_0103e23c();
+      converted = swv_dflt(param_5);   /* Ghidra had dropped it */
+      uVar20 = CONCAT44(converted.high,converted.low);
       uVar5 = (undefined4)((ulonglong)uVar20 >> 0x20);
-      uVar21 = FUN_0103e23c(1 - ((int)param_2 >> 0x1e & 2U));
+      converted = swv_dflt(1 - ((int)param_2 >> 0x1e & 2U));
+      uVar21 = CONCAT44(converted.high,converted.low);
       uVar22 = FUN_0103e36c(uVar6,uVar4,uVar6,uVar4);
       uVar23 = FUN_0103d58c(uVar6,uVar4,(int)uVar20,uVar5);
       MAKE_WORDS(divisor,(uint32)((ulonglong)uVar23 >> 0x20),(uint32)uVar23);
@@ -59770,23 +59775,36 @@ LAB_0103f9e0:
   return 2 - uVar9;
 }
 
-/* ==== 0x0103E23C  (file offset 0x3E23C)  FUN_0103e23c ================================================ */
-undefined8 FUN_0103e23c(uint param_1)
+/* ==== 0x0103E23C  (file offset 0x3E23C)  swv_dflt ==================================================== */
+/* The soft-float library's int -> double conversion, ARM's fplib _dflt (__aeabi_i2d in the run-time
+   ABI). Returns the double in two words: high word the sign, the exponent 1023 + 31 - the leading zeros
+   of the magnitude and the top 20 mantissa bits, low word the next 32; exact for every int32, 0 gives
+   +0.0 (`lsls` sets Z, `moveq pc, lr` with r0 = r1 = 0). The binary adds 0x41F00000 (`orr r3, r3,
+   #0x40000000` / `add r3, r3, #0x1f00000`) and the mantissa shifted right arithmetically, whose sign
+   bits and hidden bit make 0x41E00000; written here with unsigned arithmetic, the `clz` as a loop. No
+   status word, no trap. Its second entry, 0x0103e24c (the `clz`), is swv_f2d's denormal path, written
+   inline there. Ghidra had read the parameter as unsigned and dropped it at two of the three callers.
+   The same code, word for word, as kh.mod's int_to_double (0x00125604; kh_mod.c), from which this
+   rewrite is taken. Evidence: 0x0103e23c - 0x0103e268 (`ands r3, r0, #0x80000000` / `rsbne r1, r0, #0`,
+   `clz ip, r1`, `lsls r1, r1, ip`, `sub r3, r3, ip, lsl #20`, `lsl r0, r1, #0x15`, `add r1, r3, r1, asr
+   #11`). Verified against the binary under emulation (unicorn): 200,066 cases (0, +-1, INT_MIN, INT_MAX,
+   the powers of 2 and their neighbours, random words), r0:r1 the same, 0 mismatches; against the host's
+   IEEE conversion: no difference. */
+float64 swv_dflt(int32 value)
 
 {
-  int iVar1;
-  uint uVar2;
-  
-  uVar2 = param_1 & 0x80000000;
-  if (uVar2 != 0) {
-    param_1 = -param_1;
-  }
-  iVar1 = param_1 << LZCOUNT(param_1);
-  if (iVar1 == 0) {
-    return 0;
-  }
-  return CONCAT44((uVar2 | 0x40000000) + 0x1f00000 + LZCOUNT(param_1) * -0x100000 + (iVar1 >> 0xb),
-                  iVar1 << 0x15);
+  float64 result;
+  uint32 sign = (uint32)value & 0x80000000u;
+  uint32 magnitude = sign != 0 ? 0u - (uint32)value : (uint32)value;
+  uint32 zeros;
+
+  if (magnitude == 0)
+    return MAKE_WORDS(result,0,0);
+  for (zeros = 0; !(magnitude << zeros & 0x80000000); zeros++)
+    ;
+  magnitude <<= zeros;                            /* the top bit set; zeros is below 32 here */
+  return MAKE_WORDS(result,(sign | 0x41E00000u) - zeros * 0x100000u + ((magnitude >> 11) & 0xfffffu),
+                    magnitude << 21);
 }
 
 /* ==== 0x0103E26C  (file offset 0x3E26C)  FUN_0103e26c ================================================ */
@@ -61524,7 +61542,7 @@ LAB_0103f9e0:
 /* The soft-float library's float -> double conversion, ARM's fplib _f2d (__aeabi_f2d in the run-time ABI).
    Returns the float a as a double, exactly: a normal a is rebiased by 896 (1023 - 127; its bits shifted
    right by 3, `asr`, the sign's copies taken back); +-0 is +-0, +-Inf +-Inf (the high word a | 0x700000);
-   a denormal is normalized through FUN_0103e23c's int -> double code (0x0103e24c: the leading zeros of a
+   a denormal is normalized through swv_dflt's int -> double code (0x0103e24c: the leading zeros of a
    << 3, the exponent 0x38600000 less them), written inline here. A quiet NaN gives the default NaN,
    DOUBLE_NOT_A_NUMBER_HIGH_WORD:DOUBLE_NOT_A_NUMBER_LOW_WORD (the binary's copy at 0x0103f9b4 /
    0x0103f9b8), its sign and payload dropped (0x0103f924 / 0x0103f9a0); a signalling NaN is invalid

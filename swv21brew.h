@@ -1545,7 +1545,7 @@ float64 swv_ddiv(float64 a,float64 b);   /* 0x0103DB7C */
 uint64 swv_ddiv_mantissas(uint32 dividendLow,uint32 dividendHigh,uint32 divisorLow,uint32 divisorHigh);   /* 0x0103DE24 GUESS: name, see swv21brew.c */
 uint FUN_0103e10c(uint param_1,uint param_2,uint param_3,uint param_4);
 uint FUN_0103e18c(uint param_1,uint param_2);
-undefined8 FUN_0103e23c(uint param_1);
+float64 swv_dflt(int32 value);   /* 0x0103E23C */
 uint FUN_0103e26c(uint param_1,uint param_2,uint param_3,uint param_4);
 uint FUN_0103e2ec(uint param_1,uint param_2,uint param_3,uint param_4);
 uint FUN_0103e36c(uint param_1,uint param_2,uint param_3,uint param_4);
