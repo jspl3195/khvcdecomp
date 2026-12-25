@@ -915,6 +915,25 @@ typedef struct internal_state {
     inflate_blocks_state *blocks;   /* +0x14 */
 } internal_state;
 
+/* ---- the engine's inflater ('ZLIB') ---------------------------------------------------------------
+ * 1036 bytes (helper_malloc), made by swvInflater_Open, fed by swvInflater_Feed, torn down by
+ * swvInflater_Close; the zlib section reader keeps its pointer at +8. tag: FOUR_CHARACTER_TAG_ZLIB, the
+ * only kind; sink: the object the inflated bytes go to (FUN_0102e968, the sink's slot +0x18); stream:
+ * zlib's z_stream (helper_malloc, 0x38 bytes); output: each inflate round's output. */
+typedef struct SwvInflater {
+    uint32    tag;            /* +0x000 */
+    void     *sink;           /* +0x004 */
+    z_stream *stream;         /* +0x008 */
+    uint8     output[0x400];  /* +0x00c */
+} SwvInflater;
+
+/* ---- the PNG in memory (swvPng_ReadFromMemory's io_ptr) ---------------------------------------------
+ * On swvLoader_DecodePng's stack: the next byte to read and the end of the PNG. */
+typedef struct SwvPngMemoryReader {
+    const uint8 *next;        /* +0x00 */
+    const uint8 *end;         /* +0x04 */
+} SwvPngMemoryReader;
+
 /* ---- an integer rectangle ------------------------------------------------------------------
  * The engine's (BREW's AEERect has 16-bit fields): the Graphics3D's target, clip and viewport, cut by
  * swv_RectIntersect. GUESS: the names. */

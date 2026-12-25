@@ -6565,21 +6565,21 @@ void FUN_010082f0(int param_1,int param_2,undefined4 param_3)
 
 /* ==== 0x0100835C  (file offset 0x0835C)  swvSectionZlib_Init ========================================= */
 /* GUESS: name. Sets up the zlib-section reader section (swvSection_CreateZlib calls it): its sink
-   (swvSection_SetSink, r0 and r1 passed through), then its zlib stream at +8 opened by FUN_010396cc (the
-   tag "ZLIB", the sink, which the stream's state keeps at +4 for what it inflates, and the stream's
+   (swvSection_SetSink, r0 and r1 passed through), then its zlib stream at +8 opened by swvInflater_Open
+   (the tag "ZLIB", the sink, which the stream's state keeps at +4 for what it inflates, and the stream's
    address; 1 when it is set up, 0 when not); when it gives 0 the stream is torn down at once
-   (thunk_FUN_01039670, a tail jump, its result returned). Returns 1, or the tear-down's result.
-   Evidence: 0x0100835c - 0x01008390 (`add r2, r4, #8` FUN_010396cc's third argument: Ghidra had dropped
-   it; `moveq r0, r4` / `ldmiaeq` / `beq 0x010395b0`; Ghidra had pasted the target's code here). */
+   (thunk_swvInflater_Close, a tail jump, its result returned). Returns 1, or the tear-down's result.
+   Evidence: 0x0100835c - 0x01008390 (`add r2, r4, #8` swvInflater_Open's third argument: Ghidra had
+   dropped it; `moveq r0, r4` / `ldmiaeq` / `beq 0x010395b0`; Ghidra had pasted the target's code here). */
 uint32 swvSectionZlib_Init(uint8 *section,void *sink)
 
 {
   uint32 result;
 
   swvSection_SetSink(section,sink);
-  result = FUN_010396cc(FOUR_CHARACTER_TAG_ZLIB,(int32)sink,(uint32 *)(section + 8));
+  result = swvInflater_Open(FOUR_CHARACTER_TAG_ZLIB,sink,(SwvInflater **)(section + 8));
   if (result == 0)
-    result = thunk_FUN_01039670((uint32 *)(section + 8));
+    result = thunk_swvInflater_Close((SwvInflater **)(section + 8));
   return result;
 }
 
@@ -8240,10 +8240,10 @@ int32 swvSectionStored_Feed(uint8 *section,const uint8 *data,int32 length)
 /* ==== 0x01009BB8  (file offset 0x09BB8)  swvSectionZlib_Feed ========================================= */
 /* GUESS: name. Slot 1 of the zlib-section reader's vtable (0x010022E0 +0x4): clears the error word of the
    engine's globals (FUN_0102ecec, +0x24), then inflates length bytes at data through the section's zlib
-   stream (+8; FUN_010395b4, which hands what it inflates to the sink); on failure the stream is torn
-   down (thunk_FUN_01039670) and an error the inflate left in the globals, if any, raised (swv_Throw,
-   which does not return). Returns 1, or 0 on failure. Evidence: 0x01009bb8 - 0x01009c1c (`add r2, r4,
-   #8` the stream, FUN_010395b4's third argument: Ghidra had dropped it; `movne r0, #1` / `ldmiane`, `mov
+   stream (+8; swvInflater_Feed, which hands what it inflates to the sink); on failure the stream is torn
+   down (thunk_swvInflater_Close) and an error the inflate left in the globals, if any, raised (swv_Throw,
+   which does not return). Returns 1, or 0 on failure. Evidence: 0x01009bb8 - 0x01009c1c (`add r2, r4, #8`
+   the stream, swvInflater_Feed's third argument: Ghidra had dropped it; `movne r0, #1` / `ldmiane`, `mov
    r0, #0`). swvM3GReader_Feed calls it through the section reader's slot +4. */
 int32 swvSectionZlib_Feed(uint8 *section,const uint8 *data,int32 length)
 
@@ -8251,10 +8251,10 @@ int32 swvSectionZlib_Feed(uint8 *section,const uint8 *data,int32 length)
   int32 fed = 0;
 
   *(int32 *)(FUN_0102ecec() + 0x24) = 0;
-  if (FUN_010395b4((uint32)data,(uint32)length,(int *)(section + 8)) != 0)
+  if (swvInflater_Feed(data,(uint32)length,(SwvInflater **)(section + 8)) != 0)
     fed = 1;
   else {
-    thunk_FUN_01039670((uint32 *)(section + 8));
+    thunk_swvInflater_Close((SwvInflater **)(section + 8));
     if (*(int32 *)(FUN_0102ecec() + 0x24) != 0)
       swv_Throw(*(int32 *)(FUN_0102ecec() + 0x24));
   }
@@ -18223,19 +18223,24 @@ void swvM3GReader_Fail(uint8 *reader,int32 error)
     *(int32 *)(reader + 0xc) = error;
 }
 
-/* ==== 0x010159E4  (file offset 0x159E4)  FUN_010159e4 ================================================ */
-void FUN_010159e4(int param_1,undefined4 param_2,int param_3)
+/* ==== 0x010159E4  (file offset 0x159E4)  swvPng_ReadFromMemory ======================================= */
+/* GUESS: name. The read callback (libpng's read_data_fn, png_ptr->read_data_fn) the engine's PNG decoder
+   swvLoader_DecodePng installs with png_set_read_fn: reads length bytes from the PNG in memory its
+   io_ptr (png_ptr +0x94) points at (a SwvPngMemoryReader, the next byte and the end), png_error "Read
+   Error" (which does not return) when there is no reader or fewer than length bytes are left, else
+   copies them to data and moves the reader on. Evidence: 0x010159e4 - 0x01015a38 (`ldr r4, [r0,
+   #0x94]`, `cmp r4, #0` / `add r1, r1, r5` / `cmp r1, r2` / `bls` (unsigned), `bl png_error`, `bl
+   thunk_swv_memcpy`, `add r0, r0, r5` / `str r0, [r4]`). Verified with swvLoader_DecodePng (see
+   there). */
+void swvPng_ReadFromMemory(uint8 *png_ptr,uint8 *data,uint32 length)
 
 {
-  int *piVar1;
-  
-  piVar1 = *(int **)(param_1 + 0x94);
-  if ((piVar1 == (int *)0x0) || ((uint)piVar1[1] < (uint)(*piVar1 + param_3))) {
-    png_error((uint8 *)param_1,(const char *)(STRING_READ_ERROR_OFFSET + 0x1015a1c));
-  }
-  thunk_swv_memcpy(param_2,*piVar1,param_3);
-  *piVar1 = *piVar1 + param_3;
-  return;
+  SwvPngMemoryReader *reader = *(SwvPngMemoryReader **)(png_ptr + 0x94);   /* io_ptr */
+
+  if (reader == NULL || reader->next + length > reader->end)
+    png_error(png_ptr,(const char *)(STRING_READ_ERROR_OFFSET + 0x1015a1c));
+  thunk_swv_memcpy(data,reader->next,length);
+  reader->next += length;
 }
 
 /* ==== 0x01015A40  (file offset 0x15A40)  FUN_01015a40 ================================================ */
@@ -34036,7 +34041,7 @@ void swvM3GRecord_Append(uint8 *record,const uint8 *bytes,uint32 count)
    compression method", "invalid window size", "incorrect header check" or "incorrect data check", or
    from inflate_blocks), Z_STREAM_ERROR (-2) for a NULL z, state or next_in, a bad mode or DICT0 ("need
    dictionary"). The % 31 is the ARM runtime's division (swv_rt_udiv, the remainder). Called by libpng's
-   png_read_row (0x010374dc) and png_read_finish_row (0x01036f6c) and the engine's FUN_010395b4.
+   png_read_row (0x010374dc) and png_read_finish_row (0x01036f6c) and the engine's swvInflater_Feed.
    Evidence: 0x01026d84 - 0x01027240 (the 14-way switch on z->state->mode, `cmp r1, #4` / `mvneq r0,
    #4`, `mov r0, #0x1f` / `bl swv_rt_udiv`, `bl inflate_blocks`, `bl inflate_blocks_reset`). */
 int32 inflate(z_stream *z,int32 f)
@@ -37003,16 +37008,16 @@ void swvSectionStored_Destroy(uint8 *section,int32 freeIt)
 /* ==== 0x0102A9B0  (file offset 0x2A9B0)  swvSectionZlib_Destroy ====================================== */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x010022E0 +0x0; written
    from its disassembly (0x0102a9b0 - 0x0102a9fc). The zlib-section reader's destructor (GUESS): its
-   class's vtable back; the zlib stream at +8 torn down by thunk_FUN_01039670 when FUN_01039670 says 0
-   (both free it and clear the word, so the second finds nothing); then the base destructor
+   class's vtable back; the zlib stream at +8 torn down by thunk_swvInflater_Close when swvInflater_Close
+   says 0 (both free it and clear the word, so the second finds nothing); then the base destructor
    swvSection_Destroy (with 0) and, when freeIt is set, frees the object (helper_free's second entry,
    0x0102990c; a tail jump). Called through slot 0 with 1, like swvSectionStored_Destroy. */
 void swvSectionZlib_Destroy(uint8 *section,int32 freeIt)
 
 {
   *(uint32 *)section = VTABLE_SECTION_ZLIB_OFFSET_2 + 0x102a9c8;
-  if (FUN_01039670((uint32 *)(section + 8)) == 0)
-    thunk_FUN_01039670((uint32 *)(section + 8));
+  if (swvInflater_Close((SwvInflater **)(section + 8)) == 0)
+    thunk_swvInflater_Close((SwvInflater **)(section + 8));
   swvSection_Destroy(section,0);
   if (freeIt != 0)
     helper_free(section);
@@ -43661,7 +43666,7 @@ void thunk_swv_InitVtbl_Object3D(void **pVtbl)
 /* zlib 1.1.4's inflateEnd(z) (inflate.c, Mark Adler): frees the blocks state (inflate_blocks_free) and
    the internal state (zfree) and clears z->state; Z_STREAM_ERROR (-2) when z, its state or zfree is
    NULL, else Z_OK (0) (Ghidra had made it void). Called by inflateInit2_ (on a bad window size or no
-   blocks state), libpng's png_read_destroy (0x01036b48) and the engine's FUN_01039670 (twice).
+   blocks state), libpng's png_read_destroy (0x01036b48) and the engine's swvInflater_Close (twice).
    Evidence: 0x01031034 - 0x0103107c (`movs r4, r0` / `ldrne [r4, #0x1c]` / `ldrne [r4, #0x24]` / `mvneq
    r0, #1`, `blne inflate_blocks_free`, `blx r2` zfree, `str r0, [r4, #0x1c]` of 0). */
 int32 inflateEnd(z_stream *z)
@@ -43743,7 +43748,7 @@ int32 inflateInit2_(z_stream *z,int32 w,const char *version,int32 stream_size)
 /* ==== 0x010311C4  (file offset 0x311C4)  inflateInit_ ================================================ */
 /* zlib 1.1.4's inflateInit_(z, version, stream_size) (inflate.c, Mark Adler): inflateInit2_(z,
    DEF_WBITS 15, version, stream_size), the binary's tail jump (`b 0x01031080`). Called by libpng's
-   png_create_read_struct (0x0103586c) and the engine's FUN_010396cc, both with "1.1.4" (0x0103FAF0 /
+   png_create_read_struct (0x0103586c) and the engine's swvInflater_Open, both with "1.1.4" (0x0103FAF0 /
    0x0103FA60) and 0x38. Evidence: 0x010311c4 - 0x010311d0 (`mov r3, r2` / `mov r2, r1` / `mov r1, #0xf`
    / `b 0x01031080`). */
 int32 inflateInit_(z_stream *z,const char *version,int32 stream_size)
@@ -45604,15 +45609,15 @@ int32 swvLight_SetSpotExponent(ISwerveObject *po,uint32 exponent)
    (swvLoader_FetchExternalReferences, no base name: only absolute names) and the rest fed, or on a failed
    fetch swvLoader_Fail(-10); then swvLoader_End when the reader still reads (-1) or had data past the
    file's end (-11, taken as the end); when the reader ended cleanly +0x10 is set (loaded), else
-   FUN_0103a77c, the PNG decoder, may still make an Image2D of the buffer at +0xc (JSR-184 1.1, Loader: PNG
-   files load as an Image2D; then +0x10 set and 0), otherwise the error, or the reader's result. The second
-   swvLoader_Feed passes 0 and -offset where the first passed length twice (as the binary does). Called by
-   swvLoader_LoadBuffer (Loader slot 3). Evidence: 0x01033338 - 0x01033470 (`and r1, r1, #0xff`, `bl
-   swvLoader_Begin`, `str r6, [sp]` / `mov r1, r6` the first `bl swvLoader_Feed`, `mov r1, #0` / `bl
-   swvLoader_FetchExternalReferences`, `rsb r2, r8, #0` / `mov r1, sl` the second, `cmn r0, #0xb` / `mvneq
-   r0, #0`, `bl swvLoader_End`, `mvn r1, #9` / `bl swvLoader_Fail`, `streq fp, [r5, #0x10]`, `mov r0, r6` /
-   `mov r1, r7` / `bl FUN_0103a77c`; Ghidra had passed three phantom arguments to swvLoader_Begin and made
-   the result 64 bits). */
+   swvLoader_DecodePng, the PNG decoder, may still make an Image2D of the buffer at +0xc (JSR-184 1.1,
+   Loader: PNG files load as an Image2D; then +0x10 set and 0), otherwise the error, or the reader's
+   result. The second swvLoader_Feed passes 0 and -offset where the first passed length twice (as the
+   binary does). Called by swvLoader_LoadBuffer (Loader slot 3). Evidence: 0x01033338 - 0x01033470 (`and
+   r1, r1, #0xff`, `bl swvLoader_Begin`, `str r6, [sp]` / `mov r1, r6` the first `bl swvLoader_Feed`, `mov
+   r1, #0` / `bl swvLoader_FetchExternalReferences`, `rsb r2, r8, #0` / `mov r1, sl` the second, `cmn r0,
+   #0xb` / `mvneq r0, #0`, `bl swvLoader_End`, `mvn r1, #9` / `bl swvLoader_Fail`, `streq fp, [r5, #0x10]`,
+   `mov r0, r6` / `mov r1, r7` / `bl swvLoader_DecodePng`; Ghidra had passed three phantom arguments to
+   swvLoader_Begin and made the result 64 bits). */
 int32 swvLoader_ReadBuffer(ISwerveObject *po,uint8 allowSwerve,int32 length,const uint8 *data)
 
 {
@@ -45639,7 +45644,7 @@ int32 swvLoader_ReadBuffer(ISwerveObject *po,uint8 allowSwerve,int32 length,cons
   }
   if (result == 0 && state == -1)
     *(int32 *)(loader + 0x10) = 1;
-  else if (FUN_0103a77c((int)length,(int)data,(void **)(loader + 0xc)) == 0 &&
+  else if (swvLoader_DecodePng((int32)length,data,(void **)(loader + 0xc)) == 0 &&
            *(void **)(loader + 0xc) != NULL) {
     *(int32 *)(loader + 0x10) = 1;
     result = 0;
@@ -48003,11 +48008,11 @@ void png_crc_read(uint8 *png_ptr,uint8 *buf,uint32 length)
 }
 
 /* ==== 0x0103583C  (file offset 0x3583C)  png_create_info_struct ====================================== */
-/* libpng 1.2.0's png_create_info_struct(png_ptr) (png.c, without PNG_USER_MEM_SUPPORTED): NULL for a
-   NULL png_ptr; else a png_info from png_create_struct(PNG_STRUCT_INFO), cleared by
-   png_info_init_3(&info_ptr, sizeof(png_info) 0x40) when there is one. Called by the engine's PNG
-   loader FUN_0103a77c. Evidence: 0x0103583c - 0x01035868 (`cmp r0, #0` / `bxeq lr`, `mov r0, #2` / `bl
-   png_create_struct`, `str r0, [sp]` / `movne r0, sp` / `movne r1, #0x40` / `blne png_info_init_3`). */
+/* libpng 1.2.0's png_create_info_struct(png_ptr) (png.c, without PNG_USER_MEM_SUPPORTED): NULL for a NULL
+   png_ptr; else a png_info from png_create_struct(PNG_STRUCT_INFO), cleared by png_info_init_3(&info_ptr,
+   sizeof(png_info) 0x40) when there is one. Called by the engine's PNG loader swvLoader_DecodePng.
+   Evidence: 0x0103583c - 0x01035868 (`cmp r0, #0` / `bxeq lr`, `mov r0, #2` / `bl png_create_struct`, `str
+   r0, [sp]` / `movne r0, sp` / `movne r1, #0x40` / `blne png_info_init_3`). */
 uint8 *png_create_info_struct(uint8 *png_ptr)
 
 {
@@ -48031,7 +48036,7 @@ uint8 *png_create_info_struct(uint8 *png_ptr)
    and png_ptr, inflateInit_(.., "1.1.4" (0x0103FAF0), 0x38) with png_error "zlib version error" / "zlib
    memory error" / "Unknown zlib error" (one shared call), next_out / avail_out the zbuf, and
    png_set_read_fn(png_ptr, NULL, NULL). Ghidra had dropped png_malloc's size (r1 still 0x2000). Called
-   by the engine's PNG loader FUN_0103a77c. Evidence: 0x0103586c - 0x01035a1c (`mov r0, #1` / `bl
+   by the engine's PNG loader swvLoader_DecodePng. Evidence: 0x0103586c - 0x01035a1c (`mov r0, #1` / `bl
    png_create_struct`, `bl swv_setjmp`, `bl png_free` / `bl png_destroy_struct`, `bl png_set_error_fn`,
    the version loop with `orrne r1, r1, #0x20000`, `cmp r0, #0x31` / `#0x30` / `#0x39`, `mov r1,
    #0x2000` / `str r1, [r4, #0xe4]` / `bl png_malloc`, `str [r4, #0xc8]` / `#0xcc` / `#0xd0`, `mov r2,
@@ -48133,12 +48138,12 @@ void *png_create_struct(int32 type)
 }
 
 /* ==== 0x01035A84  (file offset 0x35A84)  png_destroy_read_struct ===================================== */
-/* libpng 1.2.0's png_destroy_read_struct(png_ptr_ptr, info_ptr_ptr, end_info_ptr_ptr) (pngread.c,
-   without PNG_USER_MEM_SUPPORTED or text support): png_read_destroy on the three structures (each NULL
-   when its pointer is), then png_destroy_struct on the info, end info and png structures that exist,
-   clearing the caller's pointers. Called by the engine's PNG loader FUN_0103a77c. Evidence: 0x01035a84
-   - 0x01035b04 (`movs r7, r0` / `ldrne r4, [r7]`, `ldrne r5, [r8]`, `ldrne r6, [sb]`, `bl
-   png_read_destroy`, the three `bl png_destroy_struct` / `str sl, [..]`). */
+/* libpng 1.2.0's png_destroy_read_struct(png_ptr_ptr, info_ptr_ptr, end_info_ptr_ptr) (pngread.c, without
+   PNG_USER_MEM_SUPPORTED or text support): png_read_destroy on the three structures (each NULL when its
+   pointer is), then png_destroy_struct on the info, end info and png structures that exist, clearing the
+   caller's pointers. Called by the engine's PNG loader swvLoader_DecodePng. Evidence: 0x01035a84 -
+   0x01035b04 (`movs r7, r0` / `ldrne r4, [r7]`, `ldrne r5, [r8]`, `ldrne r6, [sb]`, `bl png_read_destroy`,
+   the three `bl png_destroy_struct` / `str sl, [..]`). */
 void png_destroy_read_struct(uint8 **png_ptr_ptr,uint8 **info_ptr_ptr,uint8 **end_info_ptr_ptr)
 
 {
@@ -48573,7 +48578,7 @@ void png_free_data(uint8 *png_ptr,uint8 *info_ptr,uint32 mask,int32 num)
    non-NULL, copies the png_info's width (+0), height (+4), bit_depth (+0x18), color_type (+0x19) and,
    when asked, compression_type (+0x1a), filter_type (+0x1b), interlace_type (+0x1c); warns "Width too
    large for libpng to process image data." when width > 0x7fffffff / bytes per pixel (the runtime's
-   swv_rt_udiv) and returns 1, else 0. Called by the engine's PNG loader FUN_0103a77c. Evidence:
+   swv_rt_udiv) and returns 1, else 0. Called by the engine's PNG loader swvLoader_DecodePng. Evidence:
    0x010362a0 - 0x0103636c (the six NULL tests, `ldrb [r1, #0x18]` .. `#0x1c`, `cmp #3` / `tst #2` /
    `tst #4`, `mvn r1, #0x80000000` / `bl swv_rt_udiv`, `bl png_warning`). */
 uint32 png_get_IHDR(uint8 *png_ptr,uint8 *info_ptr,uint32 *width,uint32 *height,int32 *bit_depth,
@@ -48618,7 +48623,7 @@ uint32 png_get_IHDR(uint8 *png_ptr,uint8 *info_ptr,uint32 *width,uint32 *height,
 /* ==== 0x01036370  (file offset 0x36370)  png_get_PLTE ================================================ */
 /* libpng 1.2.0's png_get_PLTE(png_ptr, info_ptr, palette, num_palette) (pngget.c): with png_ptr,
    info_ptr, PNG_INFO_PLTE (8) in valid (+8) and palette non-NULL, returns the palette (+0x10) and its
-   size (+0x14, 16 bits) and PNG_INFO_PLTE, else 0. Called by the engine's PNG loader FUN_0103a77c.
+   size (+0x14, 16 bits) and PNG_INFO_PLTE, else 0. Called by the engine's PNG loader swvLoader_DecodePng.
    Evidence: 0x01036370 - 0x010363a4 (`ldr [r1, #8]` / `and #8`, `ldr [r1, #0x10]`, `ldrh [r1, #0x14]`,
    `mov r0, #8`). */
 uint32 png_get_PLTE(uint8 *png_ptr,uint8 *info_ptr,uint8 **palette,int32 *num_palette)
@@ -48637,7 +48642,7 @@ uint32 png_get_PLTE(uint8 *png_ptr,uint8 *info_ptr,uint8 **palette,int32 *num_pa
    PNG_INFO_tRNS (0x10) in valid (+8), returns for a palette image the alpha table (+0x28) and for
    others NULL, the colour key trans_values (+0x2c, a png_color_16) and num_trans (+0x16, 16 bits), each
    when asked; PNG_INFO_tRNS when anything useful was returned, else 0. Called by the engine's PNG
-   loader FUN_0103a77c. Evidence: 0x010363a8 - 0x01036420 (`ldr [r1, #8]` / `tst #0x10`, `ldrb [r1,
+   loader swvLoader_DecodePng. Evidence: 0x010363a8 - 0x01036420 (`ldr [r1, #8]` / `tst #0x10`, `ldrb [r1,
    #0x19]` / `cmp #3`, `ldr [r1, #0x28]`, `add #0x2c`, `ldrh [r1, #0x16]`). */
 uint32 png_get_tRNS(uint8 *png_ptr,uint8 *info_ptr,uint8 **trans,int32 *num_trans,uint8 **trans_values)
 
@@ -48688,8 +48693,8 @@ uint32 png_get_uint_32(const uint8 *buf)
 }
 
 /* ==== 0x0103645C  (file offset 0x3645C)  png_get_valid =============================================== */
-/* libpng 1.2.0's png_get_valid(png_ptr, info_ptr, flag) (pngget.c): info_ptr->valid (+8) & flag, or 0
-   for a NULL png_ptr or info_ptr. Called by the engine's PNG loader FUN_0103a77c. Evidence: 0x0103645c
+/* libpng 1.2.0's png_get_valid(png_ptr, info_ptr, flag) (pngget.c): info_ptr->valid (+8) & flag, or 0 for
+   a NULL png_ptr or info_ptr. Called by the engine's PNG loader swvLoader_DecodePng. Evidence: 0x0103645c
    - 0x01036470 (`ldrne r0, [r1, #8]` / `andne r0, r0, r2`). */
 uint32 png_get_valid(uint8 *png_ptr,uint8 *info_ptr,uint32 flag)
 
@@ -49164,13 +49169,13 @@ void png_read_destroy(uint8 *png_ptr,uint8 *info_ptr,uint8 *end_info_ptr)
 }
 
 /* ==== 0x01036C24  (file offset 0x36C24)  png_read_end ================================================ */
-/* libpng 1.2.0's png_read_end(png_ptr, info_ptr) (pngread.c, with only the tRNS ancillary chunk built
-   in): finishes the last IDAT's CRC (png_crc_finish(0)), then reads chunks (a 4-byte length through
+/* libpng 1.2.0's png_read_end(png_ptr, info_ptr) (pngread.c, with only the tRNS ancillary chunk built in):
+   finishes the last IDAT's CRC (png_crc_finish(0)), then reads chunks (a 4-byte length through
    png_read_data, png_reset_crc, the name into chunk_name +0x150 with png_crc_read) and passes them to
-   png_handle_IHDR / IEND / PLTE / tRNS / unknown, an IDAT being png_error("Too many IDAT's found")
-   unless empty and before PNG_AFTER_IDAT (8) and else skipped with png_crc_finish, until mode (+0x9c)
-   has PNG_HAVE_IEND (0x10). Ghidra's two extra arguments were the chunk_length buffer on the stack.
-   Called by the engine's PNG loader FUN_0103a77c. Evidence: 0x01036c24 - 0x01036d9c (`mov r1, #0` / `bl
+   png_handle_IHDR / IEND / PLTE / tRNS / unknown, an IDAT being png_error("Too many IDAT's found") unless
+   empty and before PNG_AFTER_IDAT (8) and else skipped with png_crc_finish, until mode (+0x9c) has
+   PNG_HAVE_IEND (0x10). Ghidra's two extra arguments were the chunk_length buffer on the stack. Called by
+   the engine's PNG loader swvLoader_DecodePng. Evidence: 0x01036c24 - 0x01036d9c (`mov r1, #0` / `bl
    png_crc_finish`, `mov r2, #4` / `bl png_read_data`, `bl png_get_uint_32`, `bl png_reset_crc`, `bl
    png_crc_read`, the `bl swv_memcmp` chain, `bl png_error`, `tst r0, #0x10`). */
 void png_read_end(uint8 *png_ptr,uint8 *info_ptr)
@@ -49412,7 +49417,7 @@ void png_read_finish_row(uint8 *png_ptr)
 /* ==== 0x01037248  (file offset 0x37248)  png_read_image ============================================== */
 /* libpng 1.2.0's png_read_image(png_ptr, image) (pngread.c): sets num_rows (+0x104) to height (+0x100)
    and reads every row of the image, once per interlace pass (png_set_interlace_handling), with
-   png_read_row(png_ptr, image[i], NULL). Called by the engine's PNG loader FUN_0103a77c. Evidence:
+   png_read_row(png_ptr, image[i], NULL). Called by the engine's PNG loader swvLoader_DecodePng. Evidence:
    0x01037248 - 0x010372a4 (`bl png_set_interlace_handling`, `ldr r8, [r6, #0x100]` / `str r8, [r6,
    #0x104]`, `mov r2, #0` / `ldr r1, [r4]` / `bl png_read_row`, the two loops). */
 void png_read_image(uint8 *png_ptr,uint8 **image)
@@ -49445,7 +49450,7 @@ void png_read_image(uint8 *png_ptr,uint8 **image)
    then reads chunks as png_read_end does (IHDR, IEND, PLTE, tRNS, unknown) up to the first IDAT, where
    png_error("Missing IHDR before IDAT" / "Missing PLTE before IDAT", one shared call) for a bad order,
    and keeps its length as idat_size (+0x140) with PNG_HAVE_IDAT (4). Ghidra's two extra arguments were
-   the chunk_length buffer on the stack. Called by the engine's PNG loader FUN_0103a77c. Evidence:
+   the chunk_length buffer on the stack. Called by the engine's PNG loader swvLoader_DecodePng. Evidence:
    0x010372a8 - 0x01037480 (`ldrb [r0, #0x160]` / `cmp #8`, `add r1, .., #0x20` / `bl png_read_data`,
    `strb #8`, the two `bl png_sig_cmp`, `orrlo #0x1000`, the chunk loop, `ldrb [.., #0x15a]` / `cmp #3`,
    `str [.., #0x140]`, `orr #4`). */
@@ -49870,10 +49875,10 @@ int32 png_set_interlace_handling(uint8 *png_ptr)
 }
 
 /* ==== 0x01037D28  (file offset 0x37D28)  png_set_packing ============================================= */
-/* libpng 1.2.0's png_set_packing(png_ptr) (pngtrans.c): for bit depths below 8 (+0x15b) sets PNG_PACK
-   (4) in transformations (+0xa4) and usr_bit_depth (+0x15c) to 8. Called by the engine's PNG loader
-   FUN_0103a77c. Evidence: 0x01037d28 - 0x01037d44 (`ldrb [r0, #0x15b]` / `cmp #8`, `orr #4`, `strb [r0,
-   #0x15c]`). */
+/* libpng 1.2.0's png_set_packing(png_ptr) (pngtrans.c): for bit depths below 8 (+0x15b) sets PNG_PACK (4)
+   in transformations (+0xa4) and usr_bit_depth (+0x15c) to 8. Called by the engine's PNG loader
+   swvLoader_DecodePng. Evidence: 0x01037d28 - 0x01037d44 (`ldrb [r0, #0x15b]` / `cmp #8`, `orr #4`, `strb
+   [r0, #0x15c]`). */
 void png_set_packing(uint8 *png_ptr)
 
 {
@@ -49884,12 +49889,12 @@ void png_set_packing(uint8 *png_ptr)
 }
 
 /* ==== 0x01037D48  (file offset 0x37D48)  png_set_read_fn ============================================= */
-/* libpng 1.2.0's png_set_read_fn(png_ptr, io_ptr, read_data_fn) (pngrio.c, built with PNG_NO_STDIO, so
-   a NULL read_data_fn is stored as it is): stores io_ptr (+0x94) and read_data_fn (+0x90); when a
-   write_data_fn (+0x8c) is set, clears it and warns twice, the second png_warning being the binary's
-   tail jump (Ghidra had pasted png_warning's code). Called by png_create_read_struct (NULL, NULL) and
-   the engine's PNG loader FUN_0103a77c (its read callback FUN_010159e4). Evidence: 0x01037d48 -
-   0x01037d8c (`str r1, [r0, #0x94]` / `str r2, [r0, #0x90]`, `ldr r0, [r0, #0x8c]`, `str r0, [r4,
+/* libpng 1.2.0's png_set_read_fn(png_ptr, io_ptr, read_data_fn) (pngrio.c, built with PNG_NO_STDIO, so a
+   NULL read_data_fn is stored as it is): stores io_ptr (+0x94) and read_data_fn (+0x90); when a
+   write_data_fn (+0x8c) is set, clears it and warns twice, the second png_warning being the binary's tail
+   jump (Ghidra had pasted png_warning's code). Called by png_create_read_struct (NULL, NULL) and the
+   engine's PNG loader swvLoader_DecodePng (its read callback swvPng_ReadFromMemory). Evidence: 0x01037d48
+   - 0x01037d8c (`str r1, [r0, #0x94]` / `str r2, [r0, #0x90]`, `ldr r0, [r0, #0x8c]`, `str r0, [r4,
    #0x8c]` of 0, `bl png_warning`, `b png_warning`). */
 void png_set_read_fn(uint8 *png_ptr,void *io_ptr,
                      void (*read_data_fn)(uint8 *png_ptr,uint8 *data,uint32 length))
@@ -49909,7 +49914,7 @@ void png_set_read_fn(uint8 *png_ptr,void *io_ptr,
 
 /* ==== 0x01037D98  (file offset 0x37D98)  png_set_strip_16 ============================================ */
 /* libpng 1.2.0's png_set_strip_16(png_ptr) (pngrtran.c): sets PNG_16_TO_8 (0x400) in transformations
-   (+0xa4). Called by the engine's PNG loader FUN_0103a77c. Evidence: 0x01037d98 - 0x01037da4 (`orr
+   (+0xa4). Called by the engine's PNG loader swvLoader_DecodePng. Evidence: 0x01037d98 - 0x01037da4 (`orr
    #0x400`). */
 void png_set_strip_16(uint8 *png_ptr)
 
@@ -51657,136 +51662,126 @@ void *helper_malloc(uint32 size)
   return (*g_pHelperFuncs->malloc)(size);
 }
 
-/* ==== 0x010395B0  (file offset 0x395B0)  thunk_FUN_01039670 ========================================== */
-bool thunk_FUN_01039670(undefined4 *param_1)
+/* ==== 0x010395B0  (file offset 0x395B0)  thunk_swvInflater_Close ===================================== */
+/* A thunk: a tail jump to swvInflater_Close, the inflater pointer passed through and its result
+   returned. Evidence: 0x010395b0 (`b 0x01039670`). swvSectionZlib_Init, swvSectionZlib_Feed and
+   swvSectionZlib_Destroy call it. */
+uint32 thunk_swvInflater_Close(SwvInflater **pInflater)
 
 {
-  int iVar1;
-  int *unaff_r4;
-  bool bVar2;
-  
-  bVar2 = false;
-  if (param_1 != (undefined4 *)0x0) {
-    unaff_r4 = (int *)*param_1;
-  }
-  if (param_1 != (undefined4 *)0x0 && unaff_r4 != (int *)0x0) {
-    if (*unaff_r4 == FOUR_CHARACTER_TAG_ZLIB) {
-      iVar1 = inflateEnd((z_stream *)unaff_r4[2]);
-      bVar2 = iVar1 == 0;
-      helper_free((void *)unaff_r4[2]);
-    }
-    helper_free(unaff_r4);
-    *param_1 = 0;
-  }
-  return bVar2;
+  return swvInflater_Close(pInflater);
 }
 
-/* ==== 0x010395B4  (file offset 0x395B4)  FUN_010395b4 ================================================ */
-undefined4 FUN_010395b4(undefined4 param_1,undefined4 param_2,int *param_3)
+/* ==== 0x010395B4  (file offset 0x395B4)  swvInflater_Feed ============================================ */
+/* GUESS: name. Inflates length bytes at data through the engine's inflater *pInflater (made by
+   swvInflater_Open, tagged "ZLIB"): the input given to its z_stream, then rounds of zlib's inflate
+   (Z_SYNC_FLUSH 2) into the inflater's 0x400-byte output buffer, each round's output handed to the sink
+   (FUN_0102e968(sink, count, buffer), under a try frame; 0 when the sink fails), while the buffer comes
+   back full and inflate says Z_OK. Returns 1 on success: inflate Z_OK with room left over, Z_STREAM_END
+   (1), or Z_BUF_ERROR (-5) with nothing produced in the last round (the input used up); 0 for another
+   inflate error, a failed sink, no inflater or an inflater without the tag. Evidence: 0x010395b4 -
+   0x01039668 (`cmp r2, #0` / `ldrne r6, [r2]` / `cmpne r6, #0`, `ldr r2, [r6]` / `cmp r2, r3` the tag,
+   `stm r4, {r0, r1}`, `str r8, [r4, #0xc]` / `str sb, [r4, #0x10]` (0x400), `mov r1, #2` / `bl
+   inflate`, `rsbs r1, r0, #0x400` / `beq`, `bl FUN_0102e968`, `cmp r7, #1`, `cmn r7, #5` / `ldreq r0,
+   [r4, #0x10]` / `cmpeq r0, #0x400`, `mov r5, #1`). swvSectionZlib_Feed calls it. Verified with
+   swvInflater_Open, swvInflater_Close and the thunk against the binary under emulation (unicorn; the
+   rewritten zlib 1.1.4 on the host, the sink stubbed): 3,000 zlib streams, whole, split, cut short,
+   damaged or with trailing bytes, some sinks failing, wrong tags and NULL pointers, 18,450 calls, every
+   allocation, free, sink call (count and the bytes' CRC) and result the same, 0 mismatches. */
+uint32 swvInflater_Feed(const uint8 *data,uint32 length,SwvInflater **pInflater)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 *puVar3;
-  undefined4 uVar4;
-  int iVar5;
-  int *unaff_r6;
-  
-  uVar4 = 0;
-  if (param_3 != (int *)0x0) {
-    unaff_r6 = (int *)*param_3;
-  }
-  if ((param_3 != (int *)0x0 && unaff_r6 != (int *)0x0) && (*unaff_r6 == FOUR_CHARACTER_TAG_ZLIB)) {
-    puVar3 = (undefined4 *)unaff_r6[2];
-    iVar5 = 1;
-    *puVar3 = param_1;
-    puVar3[1] = param_2;
+  SwvInflater *inflater;
+  z_stream *stream;
+  int32 err;
+  uint32 produced;
+  uint32 fed = 0;
+
+  if (pInflater != NULL && (inflater = *pInflater) != NULL && inflater->tag == FOUR_CHARACTER_TAG_ZLIB) {
+    stream = inflater->stream;
+    fed = 1;
+    stream->next_in = (uint8 *)data;
+    stream->avail_in = length;
     do {
-      puVar3[3] = unaff_r6 + 3;
-      puVar3[4] = 0x400;
-      iVar1 = inflate((z_stream *)puVar3,2);
-      iVar2 = puVar3[4];
-      if (0x400 - iVar2 != 0) {
-        iVar2 = FUN_0102e968(unaff_r6[1],0x400 - iVar2,unaff_r6 + 3);
-        iVar5 = iVar2;
-      }
-      if (iVar5 == 0) {
-        return 0;
-      }
-      if (iVar1 != 0) {
-        if (iVar1 != 1) {
-          if (iVar1 == -5) {
-            iVar2 = puVar3[4];
-          }
-          if (iVar1 != -5 || iVar2 != 0x400) {
-            return 0;
-          }
-        }
-        break;
-      }
-    } while (puVar3[4] == 0);
-    uVar4 = 1;
+      stream->next_out = inflater->output;
+      stream->avail_out = 0x400;
+      err = inflate(stream,2);   /* Z_SYNC_FLUSH */
+      produced = 0x400 - stream->avail_out;
+      if (produced != 0)
+        fed = FUN_0102e968((int *)inflater->sink,produced,(uint32)inflater->output);
+    } while (fed != 0 && err == 0 && stream->avail_out == 0);
+    if (fed != 0 && err != 0 && err != 1 && (err != -5 || stream->avail_out != 0x400))
+      fed = 0;   /* not Z_OK, Z_STREAM_END or a Z_BUF_ERROR with nothing left to do */
   }
-  return uVar4;
+  return fed;
 }
 
-/* ==== 0x01039670  (file offset 0x39670)  FUN_01039670 ================================================ */
-bool FUN_01039670(undefined4 *param_1)
+/* ==== 0x01039670  (file offset 0x39670)  swvInflater_Close =========================================== */
+/* GUESS: name. Tears down the engine's inflater *pInflater: for one tagged "ZLIB", zlib's inflateEnd on
+   its z_stream and the stream freed; then the inflater freed and *pInflater cleared. Returns 1 when
+   inflateEnd said Z_OK, else 0 (0 also with no inflater, or one without the tag, which is only freed).
+   Evidence: 0x01039670 - 0x010396c4 (`movs r5, r0` / `ldrne r4, [r5]` / `cmpne r4, #0`, `ldr r0, [r4]`
+   / `cmp r0, r1` the tag, `bl inflateEnd` / `cmp r0, #0` / `moveq r6, #1`, the two `bl helper_free`,
+   `str r0, [r5]` with 0). Its thunk thunk_swvInflater_Close (0x010395b0) is what the zlib section reader
+   calls; swvSectionZlib_Destroy calls both, the second finding nothing. Verified with swvInflater_Feed
+   (see there). */
+uint32 swvInflater_Close(SwvInflater **pInflater)
 
 {
-  int iVar1;
-  int *unaff_r4;
-  bool bVar2;
-  
-  bVar2 = false;
-  if (param_1 != (undefined4 *)0x0) {
-    unaff_r4 = (int *)*param_1;
-  }
-  if (param_1 != (undefined4 *)0x0 && unaff_r4 != (int *)0x0) {
-    if (*unaff_r4 == FOUR_CHARACTER_TAG_ZLIB) {
-      iVar1 = inflateEnd((z_stream *)unaff_r4[2]);
-      bVar2 = iVar1 == 0;
-      helper_free((void *)unaff_r4[2]);
+  SwvInflater *inflater;
+  uint32 closed = 0;
+
+  if (pInflater != NULL && (inflater = *pInflater) != NULL) {
+    if (inflater->tag == FOUR_CHARACTER_TAG_ZLIB) {
+      if (inflateEnd(inflater->stream) == 0)
+        closed = 1;
+      helper_free(inflater->stream);
     }
-    helper_free(unaff_r4);
-    *param_1 = 0;
+    helper_free(inflater);
+    *pInflater = NULL;
   }
-  return bVar2;
+  return closed;
 }
 
-/* ==== 0x010396CC  (file offset 0x396CC)  FUN_010396cc ================================================ */
-undefined4 FUN_010396cc(int param_1,int param_2,undefined4 *param_3)
+/* ==== 0x010396CC  (file offset 0x396CC)  swvInflater_Open ============================================ */
+/* GUESS: name. Makes the engine's inflater for a stream of the given kind into *pInflater (NULL first):
+   only tag "ZLIB" is known; the 1036-byte SwvInflater (helper_malloc) gets the tag, the sink its output
+   goes to and a cleared 0x400-byte output buffer, then its 0x38-byte z_stream (helper_malloc) with
+   next_in, avail_in, zalloc, zfree and opaque cleared (so inflateInit2_ installs zcalloc / zcfree) is
+   opened by zlib's inflateInit_ ("1.1.4", sizeof z_stream). Returns 1 when inflateInit_ says Z_OK, else
+   0; the inflater stays in *pInflater on a later failure, for the caller to close. Evidence: 0x010396cc
+   - 0x0103975c (`str r7, [r2]`, `cmp r0, r8` the tag, `ldr r0` 1036 / `bl helper_malloc`, `str r4,
+   [r6]` / `stm r4, {r8, sb}`, `mov r2, #0x400` / `bl thunk_swv_memset`, `mov r0, #0x38` / `bl
+   helper_malloc` / `str r0, [r4, #8]`, the five `str r7` (+0, +4, +0x20, +0x24, +0x28), `add r1, pc,
+   r1` "1.1.4" / `mov r2, #0x38` / `bl inflateInit_`, `moveq r5, #1`). swvSectionZlib_Init calls it.
+   Verified with swvInflater_Feed (see there). */
+uint32 swvInflater_Open(uint32 tag,void *sink,SwvInflater **pInflater)
 
 {
-  int *piVar1;
-  undefined4 *puVar2;
-  int iVar3;
-  undefined4 uVar4;
-  
-  iVar3 = FOUR_CHARACTER_TAG_ZLIB;
-  uVar4 = 0;
-  *param_3 = 0;
-  if ((param_1 == iVar3) && (piVar1 = helper_malloc(INTEGER_1036), piVar1 != (int *)0x0)) {
-    *param_3 = piVar1;
-    *piVar1 = iVar3;
-    piVar1[1] = param_2;
-    thunk_swv_memset(piVar1 + 3,0,0x400);
-    puVar2 = helper_malloc(0x38);
-    piVar1[2] = (int)puVar2;
-    if (puVar2 != (undefined4 *)0x0) {
-      *puVar2 = 0;
-      puVar2[1] = 0;
-      puVar2[8] = 0;
-      iVar3 = INTEGER_25364;
-      puVar2[9] = 0;
-      puVar2[10] = 0;
-      iVar3 = inflateInit_((z_stream *)puVar2,(const char *)(iVar3 + 0x103974c),0x38);
-      if (iVar3 == 0) {
-        uVar4 = 1;
-      }
+  SwvInflater *inflater;
+  z_stream *stream;
+  uint32 opened = 0;
+
+  *pInflater = NULL;
+  if (tag == FOUR_CHARACTER_TAG_ZLIB &&
+      (inflater = (SwvInflater *)helper_malloc(INTEGER_1036)) != NULL) {
+    *pInflater = inflater;
+    inflater->tag = tag;
+    inflater->sink = sink;
+    thunk_swv_memset(inflater->output,0,0x400);
+    stream = (z_stream *)helper_malloc(0x38);
+    inflater->stream = stream;
+    if (stream != NULL) {
+      stream->next_in = NULL;
+      stream->avail_in = 0;
+      stream->zalloc = NULL;
+      stream->zfree = NULL;
+      stream->opaque = NULL;
+      if (inflateInit_(stream,(const char *)(STRING_1_DOT_1_DOT_4_OFFSET_3 + 0x103974c),0x38) == 0)
+        opened = 1;
     }
   }
-  return uVar4;
+  return opened;
 }
 
 /* ==== 0x0103976C  (file offset 0x3976C)  swv_ErrorToResult =========================================== */
@@ -52432,297 +52427,258 @@ int32 swv_WrapObject(void *pNative,ISwerveObject **ppOut)
   return result;
 }
 
-/* ==== 0x0103A77C  (file offset 0x3A77C)  FUN_0103a77c ================================================ */
-int FUN_0103a77c(int param_1,int param_2,void **param_3)
+/* ==== 0x0103A77C  (file offset 0x3A77C)  swvLoader_DecodePng ========================================= */
+/* GUESS: name. The engine's PNG decoder (JSR-184 1.1, Loader: a PNG file loads as an Image2D), over
+   libpng 1.2.0: *ppImage = NULL; for data with the 8-byte PNG signature (png_sig_cmp), a png_struct
+   ("1.2.0", the default error and warning handlers) and its info; under png_setjmp (swv_setjmp on the
+   png_struct's jmpbuf, a longjmp from png_error coming back to the clean-up) reads the length bytes
+   through swvPng_ReadFromMemory (png_set_read_fn), the header (png_read_info, png_get_IHDR), tRNS when
+   valid (PNG_INFO_tRNS 0x10, png_get_tRNS), 16-bit samples stripped to 8 (png_set_strip_16) and
+   1-, 2- and 4-bit ones unpacked to a byte (png_set_packing). The JSR-184 format and the bytes a row by
+   the colour type: grey LUMINANCE (0x61, width) or, with a tRNS key and fewer than 16 bits,
+   LUMINANCE_ALPHA (0x62, width * 2); RGB (0x63, width * 3) or, keyed, RGBA (0x64, width * 4); a
+   palette's indices (width), the palette (png_get_PLTE) copied as RGB, or RGBA with each entry's tRNS
+   alpha (0xff past num_trans), to a helper_malloc'd block; grey + alpha LUMINANCE_ALPHA, RGBA RGBA; other
+   colour types fail (the binary tests a stack copy of result, 0 there). Then the pixels (height *
+   row bytes) and a row pointer table (helper_malloc), png_read_image, png_read_end, and an Image2D from
+   ISwerve's CreateObject (SWV_IMAGE2D 10) into *ppImage: a palette image through its slot +0x4c
+   (swvImage2D_InitFromPalette: format, width, height, the index bytes, the palette bytes); else samples
+   under 8 bits scaled up to 0 .. 0xff (the table at 0x0103FA74 by bit depth: 1 0xff, 2 0x55, 4 0x11, 8
+   1), a keyed image expanded in place from its last pixel back to grey + alpha or RGBA (alpha 0 where
+   the pixel is the tRNS colour, scaled like the samples, else 0xff), then slot +0x48
+   (swvImage2D_InitFromPixels: format, width, height, the bytes). Frees the pixels, the palette and the
+   rows and destroys the png_struct (png_destroy_read_struct). After a longjmp the pixels and rows are
+   what they were at the setjmp, NULL (the binary keeps them in registers swv_setjmp restores), so a
+   png_error from png_read_image or png_read_end leaks them; the palette copy, kept on the stack, is
+   freed. Returns CreateObject's or the Init call's result; 0 when there is nothing to decode or the
+   decode fails (*ppImage then NULL). Evidence: 0x0103a77c - 0x0103ad18 (`str r0, [r1]` *ppImage, `bl
+   png_sig_cmp` (8), `bl png_create_read_struct` / `bl png_create_info_struct`, `mvn r5, #0`, `bl
+   swv_memcpy_word_aligned` (0x24), `bl swv_setjmp` / `bne 0x0103ace8`, `bl png_set_read_fn`, `bl
+   png_read_info`, `bl png_get_IHDR` (interlace, compression and filter NULL), `mov r2, #0x10` / `bl
+   png_get_valid`, `bl png_get_tRNS`, `bleq png_set_strip_16`, `bllt png_set_packing`, `addls pc, pc,
+   r0, lsl #2` the switch, `bl png_get_PLTE`, the palette loop 0x0103a9cc, `ldr r0, [sp, #0x74]` / `beq`,
+   `mul r0, r1, r4` / `bl helper_malloc`, `lsl r0, r0, #2` / `bl helper_malloc`, `mlalt` the rows, `bl
+   png_read_image`, `bl png_read_end`, `bl swv_GetSwerveObject` / `ldr r3, [r1, #0x10]` / `mov r1,
+   #0xa` / `blx r3`, `ldr ip, [r1, #0x4c]` / `blx ip`, the scale loop 0x0103ab98, the grey key loop
+   0x0103ac08, the RGB key loop 0x0103ac60, `ldr ip, [r1, #0x48]` / `blx ip`, the three `bl
+   helper_free`, `bl png_destroy_read_struct`; Ghidra had passed InitFromPalette a 0 for the palette
+   bytes and the palette, and helper_malloc a 0 for the palette's size). Verified against the binary
+   under emulation (unicorn; the rewritten libpng 1.2.0 and zlib 1.1.4 under it on the host, CreateObject
+   and the Init slots stubbed): 3,000 generated PNGs of every colour type and bit depth, with and without
+   tRNS, interlaced, damaged and cut short, every allocation, free, Init call (its arguments and the
+   pixel and palette bytes' CRC) and the result the same, 0 mismatches; in the 705 that end in a
+   png_error the host frees the pixels and rows where the binary leaks them (the longjmp note above). */
+int32 swvLoader_DecodePng(int32 length,const uint8 *data,void **ppImage)
 
 {
-  char cVar1;
-  char cVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  undefined1 *puVar6;
-  undefined1 *puVar7;
-  ISwerve *po;
-  uint32 uVar8;
-  char *pcVar9;
-  char *pcVar10;
-  undefined1 uVar11;
-  char cVar12;
-  char cVar13;
-  int iVar14;
-  char *p;
-  void *p_00;
-  int iVar15;
-  char *pcVar16;
-  int iVar17;
-  char *pcVar18;
-  bool bVar19;
-  bool bVar20;
-  undefined1 *local_a0;
-  int local_9c;
-  int local_98;
-  undefined1 *local_94;
-  undefined4 local_90;
-  int local_8c;
-  int local_88;
-  int local_84;
-  int local_80;
-  char local_7c;
-  char local_7b;
-  char local_7a;
-  int local_78;
-  int local_74;
-  undefined4 auStack_70 [9];
-  undefined1 *local_4c;
-  uint32 local_48;
-  int local_44;
-  int local_40;
-  int local_3c;
-  char *local_38;
-  int local_34;
-  int iStack_30;
-  int iStack_2c;
-  void **local_28;
-  
-  iVar15 = 0;
-  local_3c = 0;
-  *param_3 = (void *)0x0;
-  if (param_2 == 0) {
-    return 0;
-  }
-  iStack_30 = param_1;
-  iStack_2c = param_2;
-  local_28 = param_3;
-  iVar4 = png_sig_cmp(param_2,0,8);
-  if (iVar4 != 0) {
-    return 0;
-  }
-  local_40 = (int)png_create_read_struct((const char *)(STRING_1_DOT_2_DOT_0_OFFSET + 0x103a7d4),NULL,NULL,
-                                         NULL);
-  /* Ghidra had dropped png_ptr (r0 still png_create_read_struct's result) */
-  local_44 = png_create_info_struct((uint8 *)local_40);
-  if (local_40 == 0 || local_44 == 0) goto LAB_0103ad00;
-  iVar14 = -1;
-  p = (char *)0x0;
-  local_4c = (undefined1 *)0x0;
-  swv_memcpy_word_aligned(auStack_70,DATA_AT_0103FA74_OFFSET + 0x103a810,0x24);
-  local_74 = 8;
-  p_00 = (void *)0x0;
-  local_78 = 0;
-  iVar4 = swv_setjmp(local_40);
-  if (iVar4 != 0) goto LAB_0103ace8;
-  local_94 = (undefined1 *)0x0;
-  local_98 = 0;
-  local_9c = 0;
-  local_80 = param_2 + param_1;
-  local_84 = param_2;
-  png_set_read_fn((uint8 *)local_40,(void *)(&local_84),
-                  (void (*)(uint8 *,uint8 *,uint32))(ADDRESS_OF_FUNCTION_010159e4_OFFSET + 0x103a85c));
-  png_read_info((uint8 *)local_40,(uint8 *)local_44);
-  local_a0 = (undefined1 *)0x0;
-  /* Ghidra had dropped compression_type and filter_type (both NULL on the stack) */
-  png_get_IHDR((uint8 *)local_40,(uint8 *)local_44,(uint32 *)&local_88,(uint32 *)&local_8c,
-               (int32 *)&local_74,(int32 *)&local_90,NULL,NULL,NULL);
-  iVar3 = local_88;
-  iVar4 = local_8c;
-  iVar5 = png_get_valid((uint8 *)local_40,(uint8 *)local_44,0x10);
-  if (iVar5 != 0) {
-    png_get_tRNS((uint8 *)local_40,(uint8 *)local_44,(uint8 **)&local_94,(int32 *)&local_9c,
-                 (uint8 **)&local_98);
-  }
-  if (local_74 == 0x10) {
-    png_set_strip_16((uint8 *)local_40);
-  }
-  if (local_74 < 8) {
-    png_set_packing((uint8 *)local_40);
-  }
-  switch(local_90) {
-  case 0:
-    iVar14 = 0x61;
-    iVar5 = local_88;
-    if ((0 < local_9c) && (local_74 != 0x10)) {
-      local_78 = 1;
-      iVar14 = 0x62;
-      local_7c = (char)auStack_70[local_74] * (char)*(undefined2 *)(local_98 + 8);
-      iVar5 = local_88 << 1;
-    }
-    break;
-  case 1:
-  default:
-switchD_0103a908_default:
-    iVar5 = 0;
-    if (local_3c != 0) break;
-    goto LAB_0103ace8;
-  case 2:
-    iVar14 = 99;
-    iVar5 = local_88 * 3;
-    if ((0 < local_9c) && (local_74 != 0x10)) {
-      local_78 = 1;
-      iVar14 = 100;
-      local_7a = (char)auStack_70[local_74];
-      local_7c = local_7a * (char)*(undefined2 *)(local_98 + 2);
-      local_7b = local_7a * (char)*(undefined2 *)(local_98 + 4);
-      local_7a = local_7a * (char)*(undefined2 *)(local_98 + 6);
-      iVar5 = local_88 << 2;
-    }
-    break;
-  case 3:
-    /* Ghidra had dropped num_palette (r3, sp + 0xc: a local its listing does not show) */
-    png_get_PLTE((uint8 *)local_40,(uint8 *)local_44,(uint8 **)&local_a0);
-    if (local_9c < 1) {
-      iVar14 = 99;
-    }
-    else {
-      iVar14 = 100;
-    }
-    local_4c = helper_malloc(0);
-    if (local_4c == (undefined1 *)0x0) goto LAB_0103ace8;
-    puVar7 = local_4c;
-    for (iVar17 = 0; iVar5 = local_88, iVar17 < 0; iVar17 = iVar17 + 1) {
-      *puVar7 = *local_a0;
-      puVar7[1] = local_a0[1];
-      puVar7[2] = local_a0[2];
-      puVar6 = puVar7 + 3;
-      if (0 < local_9c) {
-        if (iVar17 < local_9c) {
-          uVar11 = *local_94;
-          local_94 = local_94 + 1;
-        }
-        else {
-          uVar11 = 0xff;
-        }
-        puVar6 = puVar7 + 4;
-        puVar7[3] = uVar11;
-      }
-      local_a0 = local_a0 + 3;
-      puVar7 = puVar6;
-    }
-    break;
-  case 4:
-    iVar14 = 0x62;
-    iVar5 = local_88 << 1;
-    break;
-  case 5:
-    goto switchD_0103a908_default;
-  case 6:
-    iVar14 = 100;
-    iVar5 = local_88 << 2;
-  }
-  local_48 = local_8c * iVar5;
-  p = helper_malloc(local_48);
-  if ((p != (char *)0x0) && (p_00 = helper_malloc(local_8c << 2), p_00 != (void *)0x0)) {
-    for (iVar15 = 0; iVar15 < iVar4; iVar15 = iVar15 + 1) {
-      *(char **)((int)p_00 + iVar15 * 4) = p + iVar5 * iVar15;
-    }
-    png_read_image((uint8 *)local_40,(uint8 **)p_00);
-    png_read_end((uint8 *)local_40,(uint8 *)local_44);
-    po = swv_GetSwerveObject();
-    iVar15 = (*po->pvt->CreateObject)(po,SWV_IMAGE2D,local_28);
-    if (iVar15 == 0) {
-      if (local_4c == (undefined1 *)0x0) {
-        pcVar18 = p;
-        uVar8 = local_48;
-        if (local_74 < 8) {
-          while (uVar8 != 0) {
-            *pcVar18 = (char)auStack_70[local_74] * *pcVar18;
-            pcVar18 = pcVar18 + 1;
-            uVar8 = uVar8 - 1;
+  int32 result = 0;
+  int32 ok;
+  uint8 *png_ptr;
+  uint8 *info_ptr;
+  SwvPngMemoryReader reader;
+  uint32 width;
+  uint32 height;
+  int32 bit_depth;
+  int32 color_type;
+  uint8 *trans;
+  int32 num_trans;
+  uint8 *trans_values;   /* a png_color_16: index +0, red +2, green +4, blue +6, gray +8 */
+  uint8 *palette;
+  int32 num_palette;
+  uint32 scale[9];
+  int32 format;
+  int32 rowBytes;
+  int32 paletteSize;
+  int32 hasKey;
+  uint8 key[3];
+  uint8 red;
+  uint8 green;
+  uint8 blue;
+  uint32 imageSize;
+  uint8 *pixels;
+  uint8 *paletteCopy;
+  uint8 **rows;
+  uint8 *row;
+  uint8 *out;
+  const uint8 *in;
+  int32 i;
+  uint32 n;
+  ISwerve *swerve;
+  ISwerveObject *image;
+
+  *ppImage = NULL;
+  if (data != NULL && png_sig_cmp(data,0,8) == 0) {
+    png_ptr = png_create_read_struct((const char *)(STRING_1_DOT_2_DOT_0_OFFSET + 0x103a7d4),
+                                     NULL,NULL,NULL);
+    info_ptr = png_create_info_struct(png_ptr);
+    if (png_ptr != NULL && info_ptr != NULL) {
+      format = -1;
+      rowBytes = 0;
+      pixels = NULL;
+      paletteSize = 0;
+      paletteCopy = NULL;
+      swv_memcpy_word_aligned(scale,(void *)(PNG_SAMPLE_SCALE_TABLE_OFFSET + 0x103a810),sizeof scale);
+      bit_depth = 8;
+      rows = NULL;
+      hasKey = 0;
+      if (swv_setjmp((uint32 *)png_ptr) == 0) {   /* png_setjmp: png_ptr->jmpbuf is at +0 */
+        trans = NULL;
+        trans_values = NULL;
+        num_trans = 0;
+        reader.next = data;
+        reader.end = data + length;
+        png_set_read_fn(png_ptr,&reader,(void (*)(uint8 *,uint8 *,uint32))
+                                         (ADDRESS_OF_swvPng_ReadFromMemory_OFFSET + 0x103a85c));
+        png_read_info(png_ptr,info_ptr);
+        png_get_IHDR(png_ptr,info_ptr,&width,&height,&bit_depth,&color_type,NULL,NULL,NULL);
+        if (png_get_valid(png_ptr,info_ptr,0x10) != 0)   /* PNG_INFO_tRNS */
+          png_get_tRNS(png_ptr,info_ptr,&trans,&num_trans,&trans_values);
+        if (bit_depth == 16)
+          png_set_strip_16(png_ptr);
+        if (bit_depth < 8)
+          png_set_packing(png_ptr);
+        ok = 1;
+        switch (color_type) {
+        case 0:   /* PNG_COLOR_TYPE_GRAY */
+          format = SWV_IMAGE_LUMINANCE;
+          rowBytes = (int32)width;
+          if (num_trans > 0 && bit_depth != 16) {
+            hasKey = 1;
+            key[0] = (uint8)(scale[bit_depth] * *(uint16 *)(trans_values + 8));
+            format = SWV_IMAGE_LUMINANCE_ALPHA;
+            rowBytes = (int32)width * 2;
           }
-        }
-        if (local_78 != 0) {
-          if (iVar14 == 0x62) {
-            pcVar18 = p;
-            for (iVar15 = 0; iVar15 < iVar4; iVar15 = iVar15 + 1) {
-              pcVar16 = pcVar18 + iVar3;
-              pcVar18 = pcVar18 + iVar5;
-              pcVar9 = pcVar18 + -1;
-              iVar17 = iVar3;
-              while( true ) {
-                pcVar16 = pcVar16 + -1;
-                bVar20 = iVar17 == 0;
-                iVar17 = iVar17 + -1;
-                if (bVar20) break;
-                if (local_7c == *pcVar16) {
-                  cVar12 = '\0';
-                }
-                else {
-                  cVar12 = -1;
-                }
-                pcVar10 = pcVar9 + -1;
-                *pcVar9 = cVar12;
-                pcVar9 = pcVar9 + -2;
-                *pcVar10 = *pcVar16;
-              }
+          break;
+        case 2:   /* PNG_COLOR_TYPE_RGB */
+          format = SWV_IMAGE_RGB;
+          rowBytes = (int32)width * 3;
+          if (num_trans > 0 && bit_depth != 16) {
+            rowBytes = (int32)width * 4;
+            hasKey = 1;
+            format = SWV_IMAGE_RGBA;
+            key[0] = (uint8)(scale[bit_depth] * *(uint16 *)(trans_values + 2));
+            key[1] = (uint8)(scale[bit_depth] * *(uint16 *)(trans_values + 4));
+            key[2] = (uint8)(scale[bit_depth] * *(uint16 *)(trans_values + 6));
+          }
+          break;
+        case 3:   /* PNG_COLOR_TYPE_PALETTE */
+          png_get_PLTE(png_ptr,info_ptr,&palette,&num_palette);
+          if (num_trans <= 0) {
+            format = SWV_IMAGE_RGB;
+            paletteSize = num_palette * 3;
+          }
+          else {
+            format = SWV_IMAGE_RGBA;
+            paletteSize = num_palette * 4;
+          }
+          paletteCopy = (uint8 *)helper_malloc((uint32)paletteSize);
+          rowBytes = (int32)width;
+          if (paletteCopy == NULL)
+            ok = 0;
+          else {
+            out = paletteCopy;
+            for (i = 0; i < num_palette; i++) {
+              *out++ = palette[0];
+              *out++ = palette[1];
+              *out++ = palette[2];
+              if (num_trans > 0)
+                *out++ = i < num_trans ? *trans++ : 0xff;
+              palette += 3;
             }
           }
-          else if (iVar14 == 100) {
-            local_34 = iVar3 * 3;
-            pcVar18 = p;
-            for (iVar15 = 0; iVar15 < iVar4; iVar15 = iVar15 + 1) {
-              local_38 = pcVar18 + iVar5;
-              pcVar16 = local_38 + -1;
-              pcVar18 = pcVar18 + local_34 + -1;
-              iVar17 = iVar3;
-              while (bVar20 = iVar17 != 0, iVar17 = iVar17 + -1, bVar20) {
-                cVar12 = pcVar18[-2];
-                cVar1 = pcVar18[-1];
-                bVar20 = local_7c == cVar12;
-                cVar13 = local_7c;
-                if (bVar20) {
-                  cVar13 = local_7b;
-                }
-                cVar2 = *pcVar18;
-                bVar19 = bVar20 && cVar13 == cVar1;
-                if (bVar20 && cVar13 == cVar1) {
-                  bVar19 = local_7a == cVar2;
-                }
-                pcVar18 = pcVar18 + -3;
-                if (bVar19) {
-                  cVar13 = '\0';
-                }
-                else {
-                  cVar13 = -1;
-                }
-                *pcVar16 = cVar13;
-                pcVar16[-1] = cVar2;
-                pcVar16[-2] = cVar1;
-                pcVar16[-3] = cVar12;
-                pcVar16 = pcVar16 + -4;
+          break;
+        case 4:   /* PNG_COLOR_TYPE_GRAY_ALPHA */
+          format = SWV_IMAGE_LUMINANCE_ALPHA;
+          rowBytes = (int32)width * 2;
+          break;
+        case 6:   /* PNG_COLOR_TYPE_RGB_ALPHA */
+          format = SWV_IMAGE_RGBA;
+          rowBytes = (int32)width * 4;
+          break;
+        default:
+          if (result == 0)
+            ok = 0;
+          break;
+        }
+        if (ok != 0) {
+          imageSize = height * (uint32)rowBytes;
+          pixels = (uint8 *)helper_malloc(imageSize);
+          if (pixels != NULL)
+            rows = (uint8 **)helper_malloc(height << 2);
+        }
+        if (ok != 0 && pixels != NULL && rows != NULL) {
+          for (i = 0; i < (int32)height; i++)
+            rows[i] = pixels + rowBytes * i;
+          png_read_image(png_ptr,rows);
+          png_read_end(png_ptr,info_ptr);
+          swerve = swv_GetSwerveObject();
+          result = (*swerve->pvt->CreateObject)(swerve,SWV_IMAGE2D,ppImage);
+          if (result == 0) {
+            image = (ISwerveObject *)*ppImage;
+            if (paletteCopy != NULL)   /* slot +0x4c: swvImage2D_InitFromPalette */
+              result = (*(code *)*(uint32 *)((const uint8 *)image->pvt + 0x4c))
+                         (image,format,width,height,imageSize,pixels,paletteSize,paletteCopy);
+            else {
+              if (bit_depth < 8)
+                for (out = pixels, n = imageSize; n-- != 0; out++)
+                  *out = (uint8)(scale[bit_depth] * *out);
+              if (hasKey != 0) {
+                row = pixels;
+                if (format == SWV_IMAGE_LUMINANCE_ALPHA)
+                  for (i = 0; i < (int32)height; i++) {
+                    in = row + width - 1;
+                    row += rowBytes;
+                    out = row - 1;
+                    for (n = width; n-- != 0; ) {
+                      *out-- = key[0] == *in ? 0 : 0xff;
+                      *out-- = *in--;
+                    }
+                  }
+                else if (format == SWV_IMAGE_RGBA)
+                  for (i = 0; i < (int32)height; i++) {
+                    in = row + width * 3 - 1;
+                    row += rowBytes;
+                    out = row - 1;
+                    for (n = width; n-- != 0; ) {
+                      red = in[-2];
+                      green = in[-1];
+                      blue = in[0];
+                      in -= 3;
+                      out[0] = red == key[0] && green == key[1] && blue == key[2] ? 0 : 0xff;
+                      out[-1] = blue;
+                      out[-2] = green;
+                      out[-3] = red;
+                      out -= 4;
+                    }
+                  }
               }
-              pcVar18 = local_38;
+              /* slot +0x48: swvImage2D_InitFromPixels */
+              result = (*(code *)*(uint32 *)((const uint8 *)image->pvt + 0x48))
+                         (image,format,width,height,imageSize,pixels);
             }
           }
         }
-        /* Image2D slot +0x48: swvImage2D_InitFromPixels (the object is an Image2D) */
-        iVar15 = (**(code **)(*(int *)*local_28 + 0x48))(*local_28,iVar14,iVar3,iVar4,local_48,p);
       }
-      else {
-        /* Image2D slot +0x4c: swvImage2D_InitFromPalette (the object is an Image2D) */
-        iVar15 = (**(code **)(*(int *)*local_28 + 0x4c))(*local_28,iVar14,iVar3,iVar4,local_48,p,0);
-      }
+      helper_free(pixels);
+      helper_free(paletteCopy);
+      helper_free(rows);
     }
+    png_destroy_read_struct(&png_ptr,&info_ptr,NULL);
   }
-LAB_0103ace8:
-  helper_free(p);
-  helper_free(local_4c);
-  helper_free(p_00);
-LAB_0103ad00:
-  png_destroy_read_struct((uint8 **)&local_40,(uint8 **)&local_44,NULL);
-  return iVar15;
+  return result;
 }
 
 /* ==== 0x0103AD28  (file offset 0x3AD28)  swvLoader_ReadImageStream =================================== */
-/* GUESS: name. swvLoader_LoadStream's fallback when the stream is not an M3G file: reads the whole
-   stream again through the Loader's read callback (+0x18; name passed to the first read only) in blocks
-   of up to 0x400 bytes, each one growing a helper_malloc'd copy (0x10001 without memory), closes it
-   (the callback with nothing) and, when every read succeeded, hands the bytes to FUN_0103a77c, the PNG
-   decoder, for an Image2D in *ppImage (JSR-184 1.1, Loader: a PNG file loads as an Image2D); on a
-   failed read *ppImage = NULL. Returns the read's error, 0x10001, or the decoder's result. Evidence:
-   0x0103ad28 - 0x0103ae40 (`sub sp, sp, #0x400` / `#0xc`, `cmp r8, #1` / `movne r1, #0` / `moveq r1,
-   sl`, `mov r2, #0x400` / `blx ip`, `add r0, r0, r4` / `bl helper_malloc`, `ldreq r7` 0x10001, `blne
-   thunk_swv_memcpy`, `bl thunk_swv_memcpy`, `bl helper_free`, the closing `blx ip` with 0s, `strne r0,
-   [fp]`, `bl FUN_0103a77c`, `bl helper_free`). */
+/* GUESS: name. swvLoader_LoadStream's fallback when the stream is not an M3G file: reads the whole stream
+   again through the Loader's read callback (+0x18; name passed to the first read only) in blocks of up to
+   0x400 bytes, each one growing a helper_malloc'd copy (0x10001 without memory), closes it (the callback
+   with nothing) and, when every read succeeded, hands the bytes to swvLoader_DecodePng, the PNG decoder,
+   for an Image2D in *ppImage (JSR-184 1.1, Loader: a PNG file loads as an Image2D); on a failed read
+   *ppImage = NULL. Returns the read's error, 0x10001, or the decoder's result. Evidence: 0x0103ad28 -
+   0x0103ae40 (`sub sp, sp, #0x400` / `#0xc`, `cmp r8, #1` / `movne r1, #0` / `moveq r1, sl`, `mov r2,
+   #0x400` / `blx ip`, `add r0, r0, r4` / `bl helper_malloc`, `ldreq r7` 0x10001, `blne thunk_swv_memcpy`,
+   `bl thunk_swv_memcpy`, `bl helper_free`, the closing `blx ip` with 0s, `strne r0, [fp]`, `bl
+   swvLoader_DecodePng`, `bl helper_free`). */
 int32 swvLoader_ReadImageStream(ISwerveObject *po,const char *name,void **ppImage)
 
 {
@@ -52758,7 +52714,7 @@ int32 swvLoader_ReadImageStream(ISwerveObject *po,const char *name,void **ppImag
   if (result != 0)
     *ppImage = NULL;
   else
-    result = FUN_0103a77c((int)size,(int)data,ppImage);
+    result = swvLoader_DecodePng(size,data,ppImage);
   helper_free(data);
   return result;
 }

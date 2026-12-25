@@ -697,7 +697,7 @@ void FUN_01015128(undefined4 *param_1);
 void swvNode_ForgetAlignmentReference(uint8 *node,const uint8 *reference);   /* 0x010151F0 GUESS: name, see swv21brew.c */
 int32 swvM3GReader_End(uint8 *reader);   /* 0x01015220 GUESS: name, see swv21brew.c */
 int32 swvM3GReader_Begin(uint8 *reader,int32 allowSwerve);   /* 0x010152D8 GUESS: name, see swv21brew.c */
-void FUN_010159e4(int param_1,undefined4 param_2,int param_3);
+void swvPng_ReadFromMemory(uint8 *png_ptr,uint8 *data,uint32 length);   /* 0x010159E4 GUESS: name, see swv21brew.c */
 undefined4 FUN_01015a40(undefined4 param_1,int param_2,undefined4 *param_3,undefined4 *param_4);
 void FUN_01015ce8(undefined4 param_1,int param_2,int *param_3);
 void FUN_010166a4(undefined4 param_1,int param_2,int param_3);
@@ -1456,10 +1456,10 @@ int32 swvDepthImage_InitEmpty(ISwerveObject *po,int32 width,int32 height);   /* 
 int32 swvDepthImage_SetDepthOffset(ISwerveObject *po,uint32 offset);   /* 0x010394AC GUESS: name, see swv21brew.c */
 int32 swvDepthImage_SetDepthScale(ISwerveObject *po,uint32 scale);   /* 0x01039510 GUESS: name, see swv21brew.c */
 uint32 thunk_adler32(uint32 adler,const uint8 *buf,uint32 len);
-bool thunk_FUN_01039670(undefined4 *param_1);
-undefined4 FUN_010395b4(undefined4 param_1,undefined4 param_2,int *param_3);
-bool FUN_01039670(undefined4 *param_1);
-undefined4 FUN_010396cc(int param_1,int param_2,undefined4 *param_3);
+uint32 thunk_swvInflater_Close(SwvInflater **pInflater);   /* 0x010395B0 see swv21brew.c */
+uint32 swvInflater_Feed(const uint8 *data,uint32 length,SwvInflater **pInflater);   /* 0x010395B4 GUESS: name, see swv21brew.c */
+uint32 swvInflater_Close(SwvInflater **pInflater);   /* 0x01039670 GUESS: name, see swv21brew.c */
+uint32 swvInflater_Open(uint32 tag,void *sink,SwvInflater **pInflater);   /* 0x010396CC GUESS: name, see swv21brew.c */
 void swv_FreeAppData(AEEApplet *applet);   /* 0x010398E8 GUESS: name, see swv21brew.c */
 int32 swvLoader_GetObject(ISwerveObject *po,int32 index,ISwerveObject **ppo);   /* 0x010399C4 GUESS: name, see swv21brew.c */
 int32 swvLoader_GetObjectCount(ISwerveObject *po,int32 *pCount);   /* 0x01039A10 GUESS: name, see swv21brew.c */
@@ -1467,7 +1467,7 @@ int32 swvLoader_LoadBuffer(ISwerveObject *po,int32 length,const uint8 *data);   
 int32 swvLoader_Load(ISwerveObject *po,const char *name);   /* 0x01039AAC GUESS: name, see swv21brew.c */
 int32 swvLoader_FetchExternalReferences(ISwerveObject *po,const char *name);   /* 0x01039C24 GUESS: name, see swv21brew.c */
 void * thunk_swv_memcpy(void *destination,const void *source,uint32 byteCount);   /* 0x01039DEC */
-int FUN_0103a77c(int param_1,int param_2,void **param_3);
+int32 swvLoader_DecodePng(int32 length,const uint8 *data,void **ppImage);   /* 0x0103A77C GUESS: name, see swv21brew.c */
 int32 swvLoader_ReadImageStream(ISwerveObject *po,const char *name,void **ppImage);   /* 0x0103AD28 GUESS: name, see swv21brew.c */
 void swv_RestoreSectionCaching(void);   /* 0x0103AE48 GUESS: name, see swv21brew.c */
 void swv_SetSectionWriteBack(const void *address);   /* 0x0103AED8 GUESS: name, see swv21brew.c */
@@ -2325,8 +2325,8 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define ADDRESS_OF_swvDepthImage_SetDepthScale_OFFSET 0x000001C8   /* was DAT_01039370 (word at 0x01039370); PC-relative offset: + 0x1039348 (the pc) = 0x01039510 */
 #define ADDRESS_OF_swvDepthImage_GetDepthOffset_OFFSET 0xFFFFFF88   /* was DAT_01039374 (word at 0x01039374); PC-relative offset: + 0x1039354 (the pc) = 0x010392DC */
 #define ADDRESS_OF_swvDepthImage_SetDepthOffset_OFFSET 0x0000014C   /* was DAT_01039378 (word at 0x01039378); PC-relative offset: + 0x1039360 (the pc) = 0x010394AC */
-#define INTEGER_1036 0x0000040C   /* was DAT_01039764 (word at 0x01039764); integer 1036 */
-#define INTEGER_25364 0x00006314   /* was DAT_01039768 (word at 0x01039768); integer 25364 */
+#define INTEGER_1036 0x0000040C   /* was DAT_01039764 (word at 0x01039764); integer 1036, sizeof (SwvInflater) */
+#define STRING_1_DOT_1_DOT_4_OFFSET_3 0x00006314   /* ZLIB_VERSION; was DAT_01039768 (word at 0x01039768); PC-relative offset: + 0x103974c (the pc) = 0x0103FA60 */
 #define WORD_HEXADECIMAL_0001000F 0x0001000F   /* was DAT_01039870 (word at 0x01039870); value 0x0001000F (65551) */
 #define WORD_HEXADECIMAL_0001000E 0x0001000E   /* was DAT_01039874, DAT_01039de8 (word at 0x01039874); value 0x0001000E (65550) */
 #define WORD_HEXADECIMAL_0001000D 0x0001000D   /* was DAT_01039878, DAT_0103a76c (word at 0x01039878); value 0x0001000D (65549) */
@@ -2356,8 +2356,8 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define ADDRESS_OF_swvObj_Release_OFFSET 0xFFFD7BF4   /* was DAT_0103a774 (word at 0x0103A774); PC-relative offset: + 0x103a6a0 (the pc) = 0x01012294 */
 #define ADDRESS_OF_swvObj_QueryInterface_OFFSET 0xFFFD7918   /* was DAT_0103a778 (word at 0x0103A778); PC-relative offset: + 0x103a6ac (the pc) = 0x01011FC4 */
 #define STRING_1_DOT_2_DOT_0_OFFSET 0x000052D0   /* was DAT_0103ad1c (word at 0x0103AD1C); PC-relative offset: + 0x103a7d4 (the pc) = 0x0103FAA4 */
-#define DATA_AT_0103FA74_OFFSET 0x00005264   /* was DAT_0103ad20 (word at 0x0103AD20); PC-relative offset: + 0x103a810 (the pc) = 0x0103FA74 */
-#define ADDRESS_OF_FUNCTION_010159e4_OFFSET 0xFFFDB188   /* was DAT_0103ad24 (word at 0x0103AD24); PC-relative offset: + 0x103a85c (the pc) = 0x010159E4 */
+#define PNG_SAMPLE_SCALE_TABLE_OFFSET 0x00005264   /* swvLoader_DecodePng's uint32[9] sample scale by bit depth {0, 0xff, 0x55, 0x24, 0x11, 8, 4, 2, 1}; was DAT_0103ad20 (word at 0x0103AD20); PC-relative offset: + 0x103a810 (the pc) = 0x0103FA74 */
+#define ADDRESS_OF_swvPng_ReadFromMemory_OFFSET 0xFFFDB188   /* was DAT_0103ad24 (word at 0x0103AD24); PC-relative offset: + 0x103a85c (the pc) = 0x010159E4 */
 #define ADDRESS_OF_swvTexture2D_Init_OFFSET 0x000000A8   /* was DAT_0103b3c0 (word at 0x0103B3C0); PC-relative offset: + 0x103b344 (the pc) = 0x0103B3EC */
 #define ADDRESS_OF_swvTexture2D_GetImage_OFFSET 0xFFFFFF40   /* was DAT_0103b3c4 (word at 0x0103B3C4); PC-relative offset: + 0x103b350 (the pc) = 0x0103B290 */
 #define ADDRESS_OF_swvTexture2D_SetImage_OFFSET 0x00000220   /* was DAT_0103b3c8 (word at 0x0103B3C8); PC-relative offset: + 0x103b35c (the pc) = 0x0103B57C */
