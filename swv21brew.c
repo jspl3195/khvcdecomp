@@ -26859,29 +26859,31 @@ void swvLight_SetAttenuationValue(uint8 *light,uint32 constant,uint32 linear,uin
   *(uint32 *)(light + 0x90) = quadratic;
 }
 
-/* ==== 0x01020290  (file offset 0x20290)  FUN_01020290 ================================================ */
-void FUN_01020290(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
-                 undefined4 param_5)
+/* ==== 0x01020290  (file offset 0x20290)  swvGraphics3D_BindBitmapValue =============================== */
+/* GUESS: name. The native of swvGraphics3D_BindBitmap (slot 7): swv_Graphics3D_bindTarget with the
+   viewport the whole bitmap (0, 0, width, height). Evidence: 0x01020290 - 0x010202e0 (the stack arguments
+   0, 0, width, height, pixels, then `bl 0x010202e4`). Verified against the binary under emulation (see
+   swvGraphics3D_SetCameraValue). */
+void swvGraphics3D_BindBitmapValue(uint8 *graphics,int32 width,int32 height,int32 pitch,void *pixels)
 
 {
-  swv_Graphics3D_bindTarget((uint8 *)param_1,param_2,param_3,param_4,(void *)param_5,0,0,param_2,param_3);
-  return;
+  swv_Graphics3D_bindTarget(graphics,width,height,pitch,pixels,0,0,width,height);
 }
 
 /* ==== 0x010202E4  (file offset 0x202E4)  swv_Graphics3D_bindTarget =================================== */
 /* Native Graphics3D bindTarget, called by IGraphics3D_BindTarget (0x0102ff38) with the target's cx, cy,
-   pitch, pixels and viewport, and by FUN_01020290 (the viewport the whole target). GUESS: name from
-   JSR-184 and the arguments. Sets the target's rectangle (+0x0c / +0x10 = 0, +0x14 / +0x18 the width and
-   height), +0x1c the pitch, +0x20 the pixels, and +0x84, +0x88, +0x8c, +0x90 = 0 (no alpha plane;
-   FUN_0102035c sets them for an Image2D); then FUN_01020b64(x, y, dx, dy) and FUN_0101d864 (a tail jump;
-   Ghidra had pasted its code in: the viewport's width and height clamped to 1 .. 1024, then FUN_01021a78
-   and swvGraphics3D_SetViewportValue). Differs from 1.1 (Graphics3D.bindTarget): the target is a raw
-   RGB565 bitmap, not a Graphics; the clip (FUN_01020b64) and the viewport are the x, y, dx, dy given (the
-   spec: the target's clipping rectangle), the viewport's width and height clamped to 1 .. 1024 where the
-   spec throws -1301 (IllegalArgumentException) above maxViewportWidth / maxViewportHeight; no -1300
-   (IllegalStateException) when a target is already bound. Evidence: 0x010202e4 - 0x01020358 (`stmib sp,
-   {r0, r1, r2}` / `ldmia sp, {r1, r2, r3, r12}` / `stmia r9, ...` the rectangle, the `str`s of +0x84 ..
-   +0x90, `str r7, [sp]` / `bl 0x01020b64` with r1 x, r2 y, r3 dx and dy on the stack, `mov r0, r4` / `b
+   pitch, pixels and viewport, and by swvGraphics3D_BindBitmapValue (the viewport the whole target). GUESS:
+   name from JSR-184 and the arguments. Sets the target's rectangle (+0x0c / +0x10 = 0, +0x14 / +0x18 the
+   width and height), +0x1c the pitch, +0x20 the pixels, and +0x84, +0x88, +0x8c, +0x90 = 0 (no alpha
+   plane; FUN_0102035c sets them for an Image2D); then FUN_01020b64(x, y, dx, dy) and FUN_0101d864 (a tail
+   jump; Ghidra had pasted its code in: the viewport's width and height clamped to 1 .. 1024, then
+   FUN_01021a78 and swvGraphics3D_SetViewportValue). Differs from 1.1 (Graphics3D.bindTarget): the target
+   is a raw RGB565 bitmap, not a Graphics; the clip (FUN_01020b64) and the viewport are the x, y, dx, dy
+   given (the spec: the target's clipping rectangle), the viewport's width and height clamped to 1 .. 1024
+   where the spec throws -1301 (IllegalArgumentException) above maxViewportWidth / maxViewportHeight; no
+   -1300 (IllegalStateException) when a target is already bound. Evidence: 0x010202e4 - 0x01020358 (`stmib
+   sp, {r0, r1, r2}` / `ldmia sp, {r1, r2, r3, r12}` / `stmia r9, ...` the rectangle, the `str`s of +0x84
+   .. +0x90, `str r7, [sp]` / `bl 0x01020b64` with r1 x, r2 y, r3 dx and dy on the stack, `mov r0, r4` / `b
    0x0101d864`). */
 void swv_Graphics3D_bindTarget(uint8 *graphics,int32 width,int32 height,int32 pitch,void *pixels,int32 x,
                                int32 y,int32 dx,int32 dy)
@@ -26905,17 +26907,17 @@ void swv_Graphics3D_bindTarget(uint8 *graphics,int32 width,int32 height,int32 pi
 
 /* ==== 0x0102035C  (file offset 0x2035C)  FUN_0102035c ================================================ */
 /* GUESS (not yet rewritten): binds an Image2D (param_2) as the render target param_1 (JSR-184 1.1,
-   Graphics3D.bindTarget; its BREW-facing caller FUN_0102fe4c): error -1301 (IllegalArgumentException)
-   unless the image is mutable (+0x44) and stored as RGB or RGBA (swvImage2D_StorageFormat); then the
-   target's +0x0c / +0x10 = 0, +0x14 / +0x18 the width and height (the image's vtable +0x24 / +0x28),
-   +0x1c the colour stride (swvImage2D_ColourStride), +0x20 the pixels (swvImage2D_Pixels), +0x84 RGBA,
-   +0x88 the alpha stride (swvImage2D_AlphaStride), +0x8c the alpha plane (swvImage2D_AlphaPlane), +0x90
-   the image's +0x4c when its vtable +0x2c gives 0x18; then FUN_01020b64 and FUN_0101d864 (GUESS: the
-   viewport, the rasteriser's buffers). Differs from 1.1: a NULL image is passed over without an error
-   (the spec: NullPointerException, -1302; FUN_0102fe4c does not check it either); LUMINANCE and
-   LUMINANCE_ALPHA images pass, being stored as RGB / RGBA (the spec refuses any format but RGB and
-   RGBA); no -1300 (IllegalStateException) for a target already bound, nor -1301 for an image above the
-   largest viewport. */
+   Graphics3D.bindTarget; its BREW-facing caller swvGraphics3D_BindImage): error -1301
+   (IllegalArgumentException) unless the image is mutable (+0x44) and stored as RGB or RGBA
+   (swvImage2D_StorageFormat); then the target's +0x0c / +0x10 = 0, +0x14 / +0x18 the width and height (the
+   image's vtable +0x24 / +0x28), +0x1c the colour stride (swvImage2D_ColourStride), +0x20 the pixels
+   (swvImage2D_Pixels), +0x84 RGBA, +0x88 the alpha stride (swvImage2D_AlphaStride), +0x8c the alpha plane
+   (swvImage2D_AlphaPlane), +0x90 the image's +0x4c when its vtable +0x2c gives 0x18; then FUN_01020b64 and
+   FUN_0101d864 (GUESS: the viewport, the rasteriser's buffers). Differs from 1.1: a NULL image is passed
+   over without an error (the spec: NullPointerException, -1302; swvGraphics3D_BindImage does not check it
+   either); LUMINANCE and LUMINANCE_ALPHA images pass, being stored as RGB / RGBA (the spec refuses any
+   format but RGB and RGBA); no -1300 (IllegalStateException) for a target already bound, nor -1301 for an
+   image above the largest viewport. */
 undefined8 FUN_0102035c(int param_1,int *param_2)
 
 {
@@ -26976,50 +26978,35 @@ undefined8 FUN_0102035c(int param_1,int *param_2)
   return CONCAT44(local_24,local_28);
 }
 
-/* ==== 0x01020480  (file offset 0x20480)  FUN_01020480 ================================================ */
-void FUN_01020480(int param_1,int param_2,int param_3,undefined4 param_4)
+/* ==== 0x01020480  (file offset 0x20480)  swvGraphics3D_SetCameraValue ================================ */
+/* JSR-184 1.1, Graphics3D.setCamera, native: the camera (+0xac, NULL allowed) kept by reference on the +4
+   parts through FUN_01004848 (the new one's count taken, the old one released); then for no transform the
+   camera-to-world matrix (+0xb0) set to identity (swv_Matrix4SetIdentity, a tail jump), else error -1000
+   (ArithmeticException, as the spec says; swv_Throw, which does not return) for a transform that cannot be
+   inverted (swvTransform_IsInvertible) and its matrix copied there (swv_Matrix4Assign). Ghidra had pasted
+   swv_Matrix4SetIdentity's code here and given FUN_01004848 three more arguments. Evidence: 0x01020480 -
+   0x010204e4 (`addne r1, r1, #4`, `ldr r0, [r0, #0xac]` / `addne r0, r0, #4`, `bl 0x01004848`, `subne r0,
+   r0, #4` / `str r0, [r4, #0xac]!`, `add r4, r4, #4`, `cmp r5, #0` / `beq 0x01012568`, `bl 0x0102da44` /
+   `bleq 0x0102f7e0`, `add r1, r5, #0xc` / `bl 0x01027acc`). Verified with the twelve Graphics3D slots and
+   swvGraphics3D_BindBitmapValue against the binary under emulation (unicorn, every callee stubbed but
+   swv_fcmp_b and swv_fcmp_c, error frames entered and failed): 10,000 cases, every call, its arguments,
+   the stores and the result the same, 0 mismatches. */
+void swvGraphics3D_SetCameraValue(uint8 *graphics,uint8 *camera,uint8 *transform)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 0xac);
-  if (param_2 != 0) {
-    param_2 = param_2 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar1 = FUN_01004848(iVar1,param_2,param_3,param_4,param_4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(int *)(param_1 + 0xac) = iVar1;
-  if (param_3 != 0) {
-    iVar1 = swvTransform_IsInvertible((const uint8 *)param_3);
-    if (iVar1 == 0) {
+  uint8 *old = *(uint8 **)(graphics + 0xac);
+  uint8 *kept;
+
+  kept = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
+                               camera != NULL ? (int32)(camera + 4) : 0);
+  *(uint8 **)(graphics + 0xac) = kept != NULL ? kept - 4 : NULL;
+  if (transform == NULL)
+    swv_Matrix4SetIdentity((uint32 *)(graphics + 0xb0));
+  else {
+    if (swvTransform_IsInvertible(transform) == 0)
       swv_Throw(INTEGER_MINUS_1000);
-    }
-    swv_Matrix4Assign((uint32 *)(param_1 + 0xb0),(const uint32 *)(param_3 + 0xc));
-    return;
+    swv_Matrix4Assign((uint32 *)(graphics + 0xb0),(const uint32 *)(transform + 0xc));
   }
-  *(undefined4 *)(param_1 + 0xe8) = 0;
-  *(undefined4 *)(param_1 + 0xe4) = 0;
-  *(undefined4 *)(param_1 + 0xe0) = 0;
-  *(undefined4 *)(param_1 + 0xdc) = 0;
-  *(undefined4 *)(param_1 + 0xd4) = 0;
-  *(undefined4 *)(param_1 + 0xd0) = 0;
-  *(undefined4 *)(param_1 + 0xcc) = 0;
-  *(undefined4 *)(param_1 + 200) = 0;
-  *(undefined4 *)(param_1 + 0xc0) = 0;
-  *(undefined4 *)(param_1 + 0xbc) = 0;
-  *(undefined4 *)(param_1 + 0xb8) = 0;
-  *(undefined4 *)(param_1 + 0xb4) = 0;
-  *(undefined4 *)(param_1 + 0xec) = 0x3f800000;
-  *(undefined4 *)(param_1 + 0xd8) = 0x3f800000;
-  *(undefined4 *)(param_1 + 0xc4) = 0x3f800000;
-  *(undefined4 *)(param_1 + 0xb0) = 0x3f800000;
-  *(undefined4 *)(param_1 + 0xf0) = 0x3f;
-  return;
 }
 
 /* ==== 0x010204EC  (file offset 0x204EC)  FUN_010204ec ================================================ */
@@ -39563,9 +39550,9 @@ int32 swv_Create_Ext101(void **ppObj)
 /* ==== 0x0102DA44  (file offset 0x2DA44)  swvTransform_IsInvertible =================================== */
 /* GUESS: name. Whether the native Transform transform's matrix (+0xc, 0x44 bytes: 16 floats and the
    classification word) can be inverted: a copy on the stack (swv_Matrix4Copy) is inverted
-   (swv_Matrix4Invert) and its result returned, nonzero for invertible; the transform itself is left as
-   it was. Callers: swvCamera_SetGenericValue (-1301 for a singular one) and FUN_01020480 (-1000).
-   Evidence: 0x0102da44 - 0x0102da64 (`sub sp, sp, #0x44`, `add r1, r0, #0xc` / `mov r0, sp` / `bl
+   (swv_Matrix4Invert) and its result returned, nonzero for invertible; the transform itself is left as it
+   was. Callers: swvCamera_SetGenericValue (-1301 for a singular one) and swvGraphics3D_SetCameraValue
+   (-1000). Evidence: 0x0102da44 - 0x0102da64 (`sub sp, sp, #0x44`, `add r1, r0, #0xc` / `mov r0, sp` / `bl
    0x010296e8`, `mov r0, sp` / `bl 0x0101376c`, r0 kept to `pop {pc}`: Ghidra had made it void). */
 int32 swvTransform_IsInvertible(const uint8 *transform)
 
@@ -41982,83 +41969,79 @@ int32 swv_Throw(int32 error)
   return swvErrorFrames_Throw(swv_ErrorFrames(),error);
 }
 
-/* ==== 0x0102F7F8  (file offset 0x2F7F8)  FUN_0102f7f8 ================================================ */
-undefined4 FUN_0102f7f8(int param_1,int param_2,int param_3,undefined4 *param_4)
+/* ==== 0x0102F7F8  (file offset 0x2F7F8)  swvGraphics3D_AddLight ====================================== */
+/* JSR-184 1.1, Graphics3D.addLight(Light light, Transform transform): ISwerveObject slot 20 (+0x50) of
+   Graphics3D (swv_types.h IGraphics3DVtbl.AddLight): in an error frame, error -1302 (NullPointerException,
+   as the spec says; swv_Throw, which does not return) for a NULL light (or one without a native object),
+   then FUN_01002dfc(the native Graphics3D, the light, the transform; NULL allowed) and its result, the
+   light's index, stored in *pIndex. Returns 0, or on an error its result code (swv_ErrorToResult).
+   Evidence: 0x0102f7f8 - 0x0102f894 (`ldr r0, [rN, #4]` / `subne` the native Graphics3D, `ldrne r0, [r5,
+   #4]` / `subne` / `bleq 0x0102f7e0`, `ldrne r0, [r6, #4]` / `subne r2, r0, #4`, `bl 0x01002dfc` / `str
+   r0, [r8]`). Verified against the binary under emulation (see swvGraphics3D_SetCameraValue). */
+int32 swvGraphics3D_AddLight(ISwerveObject *po,ISwerveObject *pLight,ISwerveObject *pTransform,
+                             int32 *pIndex)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  undefined1 auStack_a0 [136];
-  
-  uVar5 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a0));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a0);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_2 != 0) {
-      iVar2 = *(int *)(param_2 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    if (iVar2 == 0) {
+  int32 result = 0;
+  int32 error;
+  uint8 *graphics;
+  uint8 *light;
+  uint8 *transform;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    graphics = (uint8 *)po->pNative;
+    if (graphics != NULL)
+      graphics -= 4;
+    light = pLight != NULL ? (uint8 *)pLight->pNative : NULL;
+    if (light != NULL)
+      light -= 4;
+    if (light == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    iVar3 = 0;
-    if (param_3 != 0) {
-      iVar3 = *(int *)(param_3 + 4);
-    }
-    if (iVar3 != 0) {
-      iVar3 = iVar3 + -4;
-    }
-    uVar4 = FUN_01002dfc(iVar1,iVar2,iVar3);
-    *param_4 = uVar4;
+    transform = pTransform != NULL ? (uint8 *)pTransform->pNative : NULL;
+    if (transform != NULL)
+      transform -= 4;
+    *pIndex = (int32)FUN_01002dfc((undefined1 *)graphics,(int)light,(int)transform);
     swv_TryPop();
   }
-  else {
-    uVar5 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar5;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0102F898  (file offset 0x2F898)  FUN_0102f898 ================================================ */
-undefined4 FUN_0102f898(int param_1,int param_2)
+/* ==== 0x0102F898  (file offset 0x2F898)  swvGraphics3D_Clear ========================================= */
+/* JSR-184 1.1, Graphics3D.clear(Background background): ISwerveObject slot 14 (+0x38) of Graphics3D
+   (swv_types.h IGraphics3DVtbl.Clear): in an error frame, FUN_01005f88(the native Graphics3D, the
+   background's native object; NULL allowed, as the spec says: the defaults). Returns 0, or on an error its
+   result code (swv_ErrorToResult). Evidence: 0x0102f898 - 0x0102f904 (`ldr r0, [rN, #4]` / `subne` the
+   native Graphics3D, `movs r1, r5` / `ldrne r1, [r5, #4]` / `subne r1, r1, #4`, `bl 0x01005f88`). Verified
+   against the binary under emulation (see swvGraphics3D_SetCameraValue). */
+int32 swvGraphics3D_Clear(ISwerveObject *po,ISwerveObject *pBackground)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_98 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_2 != 0) {
-      iVar2 = *(int *)(param_2 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    FUN_01005f88(iVar1,iVar2);
+  int32 result = 0;
+  int32 error;
+  uint8 *graphics;
+  uint8 *background;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    graphics = (uint8 *)po->pNative;
+    if (graphics != NULL)
+      graphics -= 4;
+    background = pBackground != NULL ? (uint8 *)pBackground->pNative : NULL;
+    if (background != NULL)
+      background -= 4;
+    FUN_01005f88((int)graphics,(int)background);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0102F904  (file offset 0x2F904)  swv_Create_Graphics3D ======================================= */
@@ -42207,298 +42190,286 @@ void swv_InitVtbl_Graphics3D(void **pVtbl)
   pVtbl[4] = (void *)(ADDRESS_OF_swvGraphics3D_GetTargetHeight_OFFSET + 0x102fa48);
   pVtbl[5] = (void *)(ADDRESS_OF_swvGraphics3D_GetTargetPitch_OFFSET + 0x102fa54);
   pVtbl[6] = (void *)(ADDRESS_OF_swvGraphics3D_GetTargetPixels_OFFSET + 0x102fa60);
-  pVtbl[7] = (void *)(ADDRESS_OF_FUNCTION_0102fdd4_OFFSET + 0x102fa6c);
+  pVtbl[7] = (void *)(ADDRESS_OF_swvGraphics3D_BindBitmap_OFFSET + 0x102fa6c);
   pVtbl[8] = (void *)(ADDRESS_OF_IGraphics3D_BindTarget_OFFSET + 0x102fa78);
-  pVtbl[9] = (void *)(ADDRESS_OF_FUNCTION_0102fe4c_OFFSET + 0x102fa84);
+  pVtbl[9] = (void *)(ADDRESS_OF_swvGraphics3D_BindImage_OFFSET + 0x102fa84);
   pVtbl[10] = (void *)(ADDRESS_OF_swvGraphics3D_SetTargetPixels_OFFSET + 0x102fa90);
-  pVtbl[0xb] = (void *)(ADDRESS_OF_FUNCTION_010300a4_OFFSET + 0x102fa9c);
+  pVtbl[0xb] = (void *)(ADDRESS_OF_swvGraphics3D_SetTargetHints_OFFSET + 0x102fa9c);
   pVtbl[0xc] = (void *)(ADDRESS_OF_swvGraphics3D_SetViewport_OFFSET + 0x102faa8);
-  pVtbl[0xd] = (void *)(ADDRESS_OF_FUNCTION_0102ffb8_OFFSET + 0x102fab4);
-  pVtbl[0xe] = (void *)(ADDRESS_OF_FUNCTION_0102f898_OFFSET + 0x102fac0);
-  pVtbl[0xf] = (void *)(ADDRESS_OF_FUNCTION_0102fc0c_OFFSET + 0x102facc);
-  pVtbl[0x10] = (void *)(ADDRESS_OF_FUNCTION_0102fb74_OFFSET + 0x102fad8);
-  pVtbl[0x11] = (void *)(ADDRESS_OF_FUNCTION_0102fcf8_OFFSET + 0x102fae4);
-  pVtbl[0x12] = (void *)(ADDRESS_OF_FUNCTION_0102feb8_OFFSET + 0x102faf0);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_FUNCTION_01030110_OFFSET + 0x102fafc);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_FUNCTION_0102f7f8_OFFSET + 0x102fb08);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_FUNCTION_0102fd7c_OFFSET + 0x102fb14);
+  pVtbl[0xd] = (void *)(ADDRESS_OF_swvGraphics3D_SetDepthRange_OFFSET + 0x102fab4);
+  pVtbl[0xe] = (void *)(ADDRESS_OF_swvGraphics3D_Clear_OFFSET + 0x102fac0);
+  pVtbl[0xf] = (void *)(ADDRESS_OF_swvGraphics3D_RenderSubmesh_OFFSET + 0x102facc);
+  pVtbl[0x10] = (void *)(ADDRESS_OF_swvGraphics3D_RenderNode_OFFSET + 0x102fad8);
+  pVtbl[0x11] = (void *)(ADDRESS_OF_swvGraphics3D_RenderWorld_OFFSET + 0x102fae4);
+  pVtbl[0x12] = (void *)(ADDRESS_OF_swvGraphics3D_SetCamera_OFFSET + 0x102faf0);
+  pVtbl[0x13] = (void *)(ADDRESS_OF_swvGraphics3D_SetLight_OFFSET + 0x102fafc);
+  pVtbl[0x14] = (void *)(ADDRESS_OF_swvGraphics3D_AddLight_OFFSET + 0x102fb08);
+  pVtbl[0x15] = (void *)(ADDRESS_OF_swvGraphics3D_ResetLights_OFFSET + 0x102fb14);
   pVtbl[0x16] = (void *)(ADDRESS_OF_swvGraphics3D_GetProperty_OFFSET + 0x102fb20);
   return;
 }
 
-/* ==== 0x0102FB74  (file offset 0x2FB74)  FUN_0102fb74 ================================================ */
-undefined4 FUN_0102fb74(int param_1,int param_2,int param_3)
+/* ==== 0x0102FB74  (file offset 0x2FB74)  swvGraphics3D_RenderNode ==================================== */
+/* JSR-184 1.1, Graphics3D.render(Node node, Transform transform): ISwerveObject slot 16 (+0x40) of
+   Graphics3D (swv_types.h IGraphics3DVtbl.RenderNode): in an error frame, error -1302
+   (NullPointerException, as the spec says; swv_Throw, which does not return) for a NULL node (or one
+   without a native object), then FUN_0101a2c0(the native Graphics3D, the node, the transform; NULL
+   allowed). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0102fb74 -
+   0x0102fc08 (`ldr r0, [rN, #4]` / `subne` the native Graphics3D, `ldrne r0, [r5, #4]` / `subne` / `bleq
+   0x0102f7e0`, `ldrne r0, [r6, #4]` / `subne r2, r0, #4`, `bl 0x0101a2c0`). Verified against the binary
+   under emulation (see swvGraphics3D_SetCameraValue). */
+int32 swvGraphics3D_RenderNode(ISwerveObject *po,ISwerveObject *pNode,ISwerveObject *pTransform)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  undefined4 uVar4;
-  undefined1 auStack_9c [136];
-  
-  uVar4 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_9c));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_9c);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_2 != 0) {
-      iVar2 = *(int *)(param_2 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    if (iVar2 == 0) {
+  int32 result = 0;
+  int32 error;
+  uint8 *graphics;
+  uint8 *node;
+  uint8 *transform;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    graphics = (uint8 *)po->pNative;
+    if (graphics != NULL)
+      graphics -= 4;
+    node = pNode != NULL ? (uint8 *)pNode->pNative : NULL;
+    if (node != NULL)
+      node -= 4;
+    if (node == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    iVar3 = 0;
-    if (param_3 != 0) {
-      iVar3 = *(int *)(param_3 + 4);
-    }
-    if (iVar3 != 0) {
-      iVar3 = iVar3 + -4;
-    }
-    FUN_0101a2c0(iVar1,iVar2,iVar3);
+    transform = pTransform != NULL ? (uint8 *)pTransform->pNative : NULL;
+    if (transform != NULL)
+      transform -= 4;
+    FUN_0101a2c0((int)graphics,(int)node,(undefined4)transform);
     swv_TryPop();
   }
-  else {
-    uVar4 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar4;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0102FC0C  (file offset 0x2FC0C)  FUN_0102fc0c ================================================ */
-undefined4
-FUN_0102fc0c(int param_1,int param_2,int param_3,int param_4,int param_5,undefined4 param_6)
+/* ==== 0x0102FC0C  (file offset 0x2FC0C)  swvGraphics3D_RenderSubmesh ================================= */
+/* JSR-184 1.1, Graphics3D.render(VertexBuffer vertices, IndexBuffer triangles, Appearance appearance,
+   Transform transform, int scope): ISwerveObject slot 15 (+0x3c) of Graphics3D (swv_types.h
+   IGraphics3DVtbl.RenderSubmesh): in an error frame, error -1302 (NullPointerException, as the spec says;
+   swv_Throw, which does not return) for a NULL vertex buffer, index buffer or appearance (or one without a
+   native object), each in turn; then FUN_0101a478(the native Graphics3D, the four native objects, the
+   transform's NULL allowed, scope). Returns 0, or on an error its result code (swv_ErrorToResult).
+   Evidence: 0x0102fc0c - 0x0102fcf4 (`ldr r0, [rN, #4]` / `subne` the native Graphics3D, `ldr sl, [sp,
+   #0xbc]` scope / `ldr r4, [sp, #0xb8]` the transform, the three `bleq 0x0102f7e0`, `stm sp, {r2, sl}`,
+   `bl 0x0101a478`). Verified against the binary under emulation (see swvGraphics3D_SetCameraValue). */
+int32 swvGraphics3D_RenderSubmesh(ISwerveObject *po,ISwerveObject *pVertices,ISwerveObject *pTriangles,
+                                  ISwerveObject *pAppearance,ISwerveObject *pTransform,int32 scope)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  int iVar6;
-  undefined4 uVar7;
-  undefined1 auStack_ac [136];
-  
-  uVar7 = 0;
-  iVar2 = swv_setjmp((undefined4 *)swv_TryPush(auStack_ac));   /* Ghidra had dropped it */
-  if (iVar2 == 0) {
-    swv_TryArm(auStack_ac);
-    uVar1 = INTEGER_MINUS_1302;
-    iVar2 = *(int *)(param_1 + 4);
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    iVar3 = 0;
-    if (param_2 != 0) {
-      iVar3 = *(int *)(param_2 + 4);
-    }
-    if (iVar3 != 0) {
-      iVar3 = iVar3 + -4;
-    }
-    if (iVar3 == 0) {
+  int32 result = 0;
+  int32 error;
+  uint8 *graphics;
+  uint8 *vertices;
+  uint8 *triangles;
+  uint8 *appearance;
+  uint8 *transform;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    graphics = (uint8 *)po->pNative;
+    if (graphics != NULL)
+      graphics -= 4;
+    vertices = pVertices != NULL ? (uint8 *)pVertices->pNative : NULL;
+    if (vertices != NULL)
+      vertices -= 4;
+    if (vertices == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    iVar4 = 0;
-    if (param_3 != 0) {
-      iVar4 = *(int *)(param_3 + 4);
-    }
-    if (iVar4 != 0) {
-      iVar4 = iVar4 + -4;
-    }
-    if (iVar4 == 0) {
-      swv_Throw(uVar1);
-    }
-    iVar5 = 0;
-    if (param_4 != 0) {
-      iVar5 = *(int *)(param_4 + 4);
-    }
-    if (iVar5 != 0) {
-      iVar5 = iVar5 + -4;
-    }
-    if (iVar5 == 0) {
-      swv_Throw(uVar1);
-    }
-    iVar6 = 0;
-    if (param_5 != 0) {
-      iVar6 = *(int *)(param_5 + 4);
-    }
-    if (iVar6 != 0) {
-      iVar6 = iVar6 + -4;
-    }
-    FUN_0101a478(iVar2,iVar3,iVar4,iVar5,iVar6,param_6);
-    swv_TryPop();
-  }
-  else {
-    uVar7 = swv_ErrorToResult(iVar2);   /* Ghidra had dropped it */
-  }
-  return uVar7;
-}
-
-/* ==== 0x0102FCF8  (file offset 0x2FCF8)  FUN_0102fcf8 ================================================ */
-undefined4 FUN_0102fcf8(int param_1,int param_2)
-
-{
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_98 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_2 != 0) {
-      iVar2 = *(int *)(param_2 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    if (iVar2 == 0) {
+    triangles = pTriangles != NULL ? (uint8 *)pTriangles->pNative : NULL;
+    if (triangles != NULL)
+      triangles -= 4;
+    if (triangles == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    FUN_0101d17c(iVar1,iVar2);
+    appearance = pAppearance != NULL ? (uint8 *)pAppearance->pNative : NULL;
+    if (appearance != NULL)
+      appearance -= 4;
+    if (appearance == NULL)
+      swv_Throw(INTEGER_MINUS_1302);
+    transform = pTransform != NULL ? (uint8 *)pTransform->pNative : NULL;
+    if (transform != NULL)
+      transform -= 4;
+    FUN_0101a478((int)graphics,(undefined4)vertices,(undefined4)triangles,(undefined4)appearance,
+                 (undefined4)transform,(undefined4)scope);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0102FD7C  (file offset 0x2FD7C)  FUN_0102fd7c ================================================ */
-undefined4 FUN_0102fd7c(int param_1)
+/* ==== 0x0102FCF8  (file offset 0x2FCF8)  swvGraphics3D_RenderWorld =================================== */
+/* JSR-184 1.1, Graphics3D.render(World world): ISwerveObject slot 17 (+0x44) of Graphics3D (swv_types.h
+   IGraphics3DVtbl.Render): in an error frame, error -1302 (NullPointerException, as the spec says;
+   swv_Throw, which does not return) for a NULL world (or one without a native object), then
+   FUN_0101d17c(the native Graphics3D, the native World). Returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x0102fcf8 - 0x0102fd78 (`ldr r0, [rN, #4]` / `subne` the native
+   Graphics3D, `ldrne r0, [r5, #4]` / `subne` / `bleq 0x0102f7e0`, `bl 0x0101d17c`). Verified against the
+   binary under emulation (see swvGraphics3D_SetCameraValue). */
+int32 swvGraphics3D_RenderWorld(ISwerveObject *po,ISwerveObject *pWorld)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_94 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_94));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_94);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    FUN_0101d620(iVar1);
+  int32 result = 0;
+  int32 error;
+  uint8 *graphics;
+  uint8 *world;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    graphics = (uint8 *)po->pNative;
+    if (graphics != NULL)
+      graphics -= 4;
+    world = pWorld != NULL ? (uint8 *)pWorld->pNative : NULL;
+    if (world != NULL)
+      world -= 4;
+    if (world == NULL)
+      swv_Throw(INTEGER_MINUS_1302);
+    FUN_0101d17c((int)graphics,(int)world);
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0102FDD4  (file offset 0x2FDD4)  FUN_0102fdd4 ================================================ */
-undefined4
-FUN_0102fdd4(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5
-            )
+/* ==== 0x0102FD7C  (file offset 0x2FD7C)  swvGraphics3D_ResetLights =================================== */
+/* JSR-184 1.1, Graphics3D.resetLights: ISwerveObject slot 21 (+0x54) of Graphics3D (swv_types.h
+   IGraphics3DVtbl.ResetLights): in an error frame, FUN_0101d620 (each light released, the list
+   emptied)(the native Graphics3D). Returns 0, or on an error its result code (swv_ErrorToResult).
+   Evidence: 0x0102fd7c - 0x0102fdd0 (`ldr r0, [rN, #4]` / `subne` the native Graphics3D, `bl 0x0101d620`).
+   Verified against the binary under emulation (see swvGraphics3D_SetCameraValue). */
+int32 swvGraphics3D_ResetLights(ISwerveObject *po)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_a4 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a4));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a4);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    FUN_01020290(iVar1,param_2,param_3,param_4,param_5);
+  int32 result = 0;
+  int32 error;
+  uint8 *graphics;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    graphics = (uint8 *)po->pNative;
+    if (graphics != NULL)
+      graphics -= 4;
+    FUN_0101d620((int)graphics);
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0102FE4C  (file offset 0x2FE4C)  FUN_0102fe4c ================================================ */
-undefined4 FUN_0102fe4c(int param_1,int param_2)
+/* ==== 0x0102FDD4  (file offset 0x2FDD4)  swvGraphics3D_BindBitmap ==================================== */
+/* GUESS: name. ISwerveObject slot 7 (+0x1c) of Graphics3D (swv_types.h IGraphics3DVtbl.BindBitmap):
+   JSR-184 1.1, Graphics3D.bindTarget for a raw RGB565 bitmap, as slot 8 (IGraphics3D_BindTarget) without a
+   viewport: in an error frame, swvGraphics3D_BindBitmapValue(the native Graphics3D, width, height, pitch,
+   pixels). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0102fdd4 -
+   0x0102fe48 (`ldr r0, [rN, #4]` / `subne` the native Graphics3D, `ldr r5, [sp, #0xa8]` pixels / `str r5,
+   [sp]`, `bl 0x01020290`). Verified against the binary under emulation (see swvGraphics3D_SetCameraValue).
+   */
+int32 swvGraphics3D_BindBitmap(ISwerveObject *po,int32 width,int32 height,int32 pitch,void *pixels)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_98 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_2 != 0) {
-      iVar2 = *(int *)(param_2 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    FUN_0102035c(iVar1,iVar2);
+  int32 result = 0;
+  int32 error;
+  uint8 *graphics;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    graphics = (uint8 *)po->pNative;
+    if (graphics != NULL)
+      graphics -= 4;
+    swvGraphics3D_BindBitmapValue(graphics,width,height,pitch,pixels);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0102FEB8  (file offset 0x2FEB8)  FUN_0102feb8 ================================================ */
-undefined4 FUN_0102feb8(int param_1,int param_2,int param_3)
+/* ==== 0x0102FE4C  (file offset 0x2FE4C)  swvGraphics3D_BindImage ===================================== */
+/* JSR-184 1.1, Graphics3D.bindTarget(Object target) for an Image2D: ISwerveObject slot 9 (+0x24) of
+   Graphics3D (swv_types.h IGraphics3DVtbl.BindImage): in an error frame, FUN_0102035c(the native
+   Graphics3D, the image's native object or NULL; it binds a mutable RGB or RGBA image). Differs from the
+   spec: no -1302 for a NULL image here nor there. Returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x0102fe4c - 0x0102feb4 (`ldr r0, [rN, #4]` / `subne` the native
+   Graphics3D, `movs r1, r5` / `ldrne r1, [r5, #4]` / `subne r1, r1, #4`, `bl 0x0102035c`). Verified
+   against the binary under emulation (see swvGraphics3D_SetCameraValue). */
+int32 swvGraphics3D_BindImage(ISwerveObject *po,ISwerveObject *pImage)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  undefined4 uVar4;
-  undefined1 auStack_9c [136];
-  
-  uVar4 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_9c));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_9c);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_2 != 0) {
-      iVar2 = *(int *)(param_2 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    iVar3 = 0;
-    if (param_3 != 0) {
-      iVar3 = *(int *)(param_3 + 4);
-    }
-    if (iVar3 != 0) {
-      iVar3 = iVar3 + -4;
-    }
-    FUN_01020480(iVar1,iVar2,iVar3);
+  int32 result = 0;
+  int32 error;
+  uint8 *graphics;
+  uint8 *image;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    graphics = (uint8 *)po->pNative;
+    if (graphics != NULL)
+      graphics -= 4;
+    image = pImage != NULL ? (uint8 *)pImage->pNative : NULL;
+    if (image != NULL)
+      image -= 4;
+    FUN_0102035c((int)graphics,(int *)image);
     swv_TryPop();
   }
-  else {
-    uVar4 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
+}
+
+/* ==== 0x0102FEB8  (file offset 0x2FEB8)  swvGraphics3D_SetCamera ===================================== */
+/* JSR-184 1.1, Graphics3D.setCamera(Camera camera, Transform transform): ISwerveObject slot 18 (+0x48) of
+   Graphics3D (swv_types.h IGraphics3DVtbl.SetCamera): in an error frame, swvGraphics3D_SetCameraValue(the
+   native Graphics3D, the camera's and the transform's native objects; both NULL allowed, as the spec
+   says). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0102feb8 - 0x0102ff34
+   (`ldr r0, [rN, #4]` / `subne` the native Graphics3D, `ldrne r1, [r5, #4]` / `subne`, `ldrne r2, [r6,
+   #4]` / `subne`, `bl 0x01020480`). Verified against the binary under emulation (see
+   swvGraphics3D_SetCameraValue). */
+int32 swvGraphics3D_SetCamera(ISwerveObject *po,ISwerveObject *pCamera,ISwerveObject *pTransform)
+
+{
+  int32 result = 0;
+  int32 error;
+  uint8 *graphics;
+  uint8 *camera;
+  uint8 *transform;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    graphics = (uint8 *)po->pNative;
+    if (graphics != NULL)
+      graphics -= 4;
+    camera = pCamera != NULL ? (uint8 *)pCamera->pNative : NULL;
+    if (camera != NULL)
+      camera -= 4;
+    transform = pTransform != NULL ? (uint8 *)pTransform->pNative : NULL;
+    if (transform != NULL)
+      transform -= 4;
+    swvGraphics3D_SetCameraValue(graphics,camera,transform);
+    swv_TryPop();
   }
-  return uVar4;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0102FF38  (file offset 0x2FF38)  IGraphics3D_BindTarget ====================================== */
@@ -42532,124 +42503,119 @@ int IGraphics3D_BindTarget
   return result;
 }
 
-/* ==== 0x0102FFB8  (file offset 0x2FFB8)  FUN_0102ffb8 ================================================ */
-undefined4 FUN_0102ffb8(int param_1,undefined4 param_2,undefined4 param_3)
+/* ==== 0x0102FFB8  (file offset 0x2FFB8)  swvGraphics3D_SetDepthRange ================================= */
+/* JSR-184 1.1, Graphics3D.setDepthRange(near, far): ISwerveObject slot 13 (+0x34) of Graphics3D
+   (swv_types.h IGraphics3DVtbl.SetDepthRange; the floats as their bits): in an error frame, near checked
+   by swv_CheckFloat (error -1001 for a denormal, infinite or NaN float) and error -1301
+   (IllegalArgumentException; swv_Throw, which does not return) unless 0 <= near <= 1 (the bounds
+   swv_CheckFloat'd too, the comparisons swv_fcmp_c's and swv_fcmp_b's), then the same for far, as the spec
+   says; then near and far stored (+0x94, +0x98). Returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x0102ffb8 - 0x0103009c (`ldr r0, [rN, #4]` / `subne` the native
+   Graphics3D, `bl 0x0102ed04` on near, then on 0 / `bl 0x0103f59c` / `bhi`, on 1.0 / `bl 0x0103f534` /
+   `bhs`, `bl 0x0102f7e0`, the same for far, `str r4, [r6, #0x94]` / `str r5, [r6, #0x98]`). Verified
+   against the binary under emulation (see swvGraphics3D_SetCameraValue). */
+int32 swvGraphics3D_SetDepthRange(ISwerveObject *po,uint32 depthNear,uint32 depthFar)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  undefined1 uVar6;
-  undefined1 uVar7;
-  undefined1 auStack_a8 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a8));   /* Ghidra had dropped it */
-  uVar6 = 1;
-  if (iVar1 != 0) {
-    uVar5 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-    return uVar5;
-  }
-  swv_TryArm(auStack_a8);
-  uVar5 = INTEGER_MINUS_1301;
-  iVar1 = *(int *)(param_1 + 4);
-  uVar7 = iVar1 == 0;
-  if (!(bool)uVar7) {
-    iVar1 = iVar1 + -4;
-  }
-  uVar2 = swv_CheckFloat(param_2);
-  uVar3 = swv_CheckFloat(0);
-  swv_fcmp_c(uVar3,uVar2);
-  if ((bool)uVar6 && !(bool)uVar7) {
-LAB_01030038:
-    swv_Throw(uVar5);
-  }
-  else {
-    uVar3 = swv_CheckFloat(0x3f800000);
-    swv_fcmp_b(uVar3,uVar2);
-    if (!(bool)uVar6) goto LAB_01030038;
-  }
-  uVar3 = swv_CheckFloat(param_3);
-  uVar4 = swv_CheckFloat(0);
-  swv_fcmp_c(uVar4,uVar3);
-  if (!(bool)uVar6 || (bool)uVar7) {
-    uVar4 = swv_CheckFloat(0x3f800000);
-    swv_fcmp_b(uVar4,uVar3);
-    if ((bool)uVar6) goto LAB_0103007c;
-  }
-  swv_Throw(uVar5);
-LAB_0103007c:
-  *(undefined4 *)(iVar1 + 0x94) = uVar2;
-  *(undefined4 *)(iVar1 + 0x98) = uVar3;
-  swv_TryPop();
-  return 0;
-}
+  int32 result = 0;
+  int32 error;
+  uint8 *graphics;
+  uint32 nearValue;
+  uint32 farValue;
+  uint32 bound;
+  uint8 frame[136];
 
-/* ==== 0x010300A4  (file offset 0x300A4)  FUN_010300a4 ================================================ */
-undefined4 FUN_010300a4(int param_1,int param_2,undefined4 param_3)
-
-{
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_9c [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_9c));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_9c);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    FUN_01021a78(iVar1,param_2 != 0,param_3);
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    graphics = (uint8 *)po->pNative;
+    if (graphics != NULL)
+      graphics -= 4;
+    nearValue = swv_CheckFloat(depthNear);
+    bound = swv_CheckFloat(0);
+    if ((swv_fcmp_c(bound,nearValue), !FLOAT_LE(bound,nearValue)) ||
+        (bound = swv_CheckFloat(0x3f800000), swv_fcmp_b(bound,nearValue), !FLOAT_GE(bound,nearValue)))
+      swv_Throw(INTEGER_MINUS_1301);
+    farValue = swv_CheckFloat(depthFar);
+    bound = swv_CheckFloat(0);
+    if ((swv_fcmp_c(bound,farValue), !FLOAT_LE(bound,farValue)) ||
+        (bound = swv_CheckFloat(0x3f800000), swv_fcmp_b(bound,farValue), !FLOAT_GE(bound,farValue)))
+      swv_Throw(INTEGER_MINUS_1301);
+    *(uint32 *)(graphics + 0x94) = nearValue;
+    *(uint32 *)(graphics + 0x98) = farValue;
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x01030110  (file offset 0x30110)  FUN_01030110 ================================================ */
-undefined4 FUN_01030110(int param_1,undefined4 param_2,int param_3,int param_4)
+/* ==== 0x010300A4  (file offset 0x300A4)  swvGraphics3D_SetTargetHints ================================ */
+/* GUESS: name. ISwerveObject slot 11 (+0x2c) of Graphics3D (swv_types.h IGraphics3DVtbl.SetTargetHints):
+   the depthBuffer and hints arguments of JSR-184 1.1, Graphics3D.bindTarget(target, depthBuffer, hints),
+   set apart: in an error frame, FUN_01021a78 (+0x9c the depth buffer flag, +0xa0 / +0xa4 hint bits 1 and
+   2, ANTIALIAS and DITHER, then the renderer told)(the native Graphics3D, depthBuffer as 0 or 1, hints).
+   Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x010300a4 - 0x0103010c (`ldr
+   r0, [rN, #4]` / `subne` the native Graphics3D, `movs r1, r7` / `movne r1, #1`, `bl 0x01021a78`).
+   Verified against the binary under emulation (see swvGraphics3D_SetCameraValue). */
+int32 swvGraphics3D_SetTargetHints(ISwerveObject *po,int32 depthBuffer,int32 hints)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  undefined4 uVar4;
-  undefined1 auStack_a0 [136];
-  
-  uVar4 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a0));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a0);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_3 != 0) {
-      iVar2 = *(int *)(param_3 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    iVar3 = 0;
-    if (param_4 != 0) {
-      iVar3 = *(int *)(param_4 + 4);
-    }
-    if (iVar3 != 0) {
-      iVar3 = iVar3 + -4;
-    }
-    FUN_01021c7c(iVar1,param_2,iVar2,iVar3);
+  int32 result = 0;
+  int32 error;
+  uint8 *graphics;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    graphics = (uint8 *)po->pNative;
+    if (graphics != NULL)
+      graphics -= 4;
+    FUN_01021a78((int)graphics,depthBuffer != 0,hints);
     swv_TryPop();
   }
-  else {
-    uVar4 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
+}
+
+/* ==== 0x01030110  (file offset 0x30110)  swvGraphics3D_SetLight ====================================== */
+/* JSR-184 1.1, Graphics3D.setLight(int index, Light light, Transform transform): ISwerveObject slot 19
+   (+0x4c) of Graphics3D (swv_types.h IGraphics3DVtbl.SetLight): in an error frame, FUN_01021c7c(the native
+   Graphics3D, index, the light's and the transform's native objects; both NULL allowed, as the spec says).
+   Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x01030110 - 0x01030194 (`ldr
+   r0, [rN, #4]` / `subne` the native Graphics3D, `mov r1, r7` the index, `ldrne r2, [r5, #4]` / `subne`,
+   `ldrne r3, [r6, #4]` / `subne`, `bl 0x01021c7c`). Verified against the binary under emulation (see
+   swvGraphics3D_SetCameraValue). */
+int32 swvGraphics3D_SetLight(ISwerveObject *po,int32 index,ISwerveObject *pLight,ISwerveObject *pTransform)
+
+{
+  int32 result = 0;
+  int32 error;
+  uint8 *graphics;
+  uint8 *light;
+  uint8 *transform;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    graphics = (uint8 *)po->pNative;
+    if (graphics != NULL)
+      graphics -= 4;
+    light = pLight != NULL ? (uint8 *)pLight->pNative : NULL;
+    if (light != NULL)
+      light -= 4;
+    transform = pTransform != NULL ? (uint8 *)pTransform->pNative : NULL;
+    if (transform != NULL)
+      transform -= 4;
+    FUN_01021c7c((int)graphics,index,(int)light,(int)transform);
+    swv_TryPop();
   }
-  return uVar4;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x01030198  (file offset 0x30198)  swvGraphics3D_SetViewport =================================== */

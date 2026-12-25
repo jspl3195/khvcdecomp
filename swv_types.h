@@ -247,30 +247,35 @@ typedef struct IGraphics3DVtbl {
     /*  6 +0x18 */ void (*GetTargetPixels)(IGraphics3D *po, uint16 **ppPixels);
                    /* 0x0102FA00 swvGraphics3D_GetTargetPixels (GUESS: a Swerve extension,
                       no JSR-184 1.1 method): the clipped target's first pixel (+0x44; RGB565) or NULL */
-    /*  7 +0x1c */ int (*slot7)(IGraphics3D *po, ...);
+    /*  7 +0x1c */ int32 (*BindBitmap)(IGraphics3D *po, int32 width, int32 height, int32 pitch, void *pixels);
     /*  8 +0x20 */ int (*BindTarget)(IGraphics3D *po, uint16 cx, uint16 cy, int nPitch, void *pBits,
                                      int x, int y, int dx, int dy);
                    /* 0x0102ff38 -> native 0x010202e4. GUESS: name (JSR-184 1.1, Graphics3D.bindTarget,
                       for a raw bitmap: the viewport clamped to 1 .. 1024 instead of -1301, no -1300
                       for a bound target; see swv_Graphics3D_bindTarget); kh.mod passes the screen
                       IDIB's cx, cy, nPitch, pBmp and its view rect */
-    /*  9 +0x24 */ int (*slot9)(IGraphics3D *po, ...);
+    /*  9 +0x24 */ int32 (*BindImage)(IGraphics3D *po, ISwerveObject *image);
     /* 10 +0x28 */ void (*SetTargetPixels)(IGraphics3D *po, uint16 *pixels);
                    /* 0x01030210 swvGraphics3D_SetTargetPixels (GUESS: a Swerve extension, no JSR-184
                       method): the target's pixels, +0x20; r0 left junk */
-    /* 11 +0x2c */ int (*slot11)(IGraphics3D *po, ...);
+    /* 11 +0x2c */ int32 (*SetTargetHints)(IGraphics3D *po, int32 depthBuffer, int32 hints);
     /* 12 +0x30 */ int (*SetViewport)(IGraphics3D *po, int32 x, int32 y, int32 width, int32 height);
                    /* 0x01030198 swvGraphics3D_SetViewport (JSR-184 1.1, Graphics3D.setViewport):
                       -1301 unless width and height are 1 .. 1024 */
-    /* 13 +0x34 */ int (*slot13)(IGraphics3D *po, ...);
-    /* 14 +0x38 */ int (*slot14)(IGraphics3D *po, ...);
-    /* 15 +0x3c */ int (*slot15)(IGraphics3D *po, ...);
-    /* 16 +0x40 */ int (*slot16)(IGraphics3D *po, ...);
+    /* 13 +0x34 */ int32 (*SetDepthRange)(IGraphics3D *po, uint32 depthNear, uint32 depthFar);
+    /* 14 +0x38 */ int32 (*Clear)(IGraphics3D *po, ISwerveObject *background);
+    /* 15 +0x3c */ int32 (*RenderSubmesh)(IGraphics3D *po, ISwerveObject *vertices, ISwerveObject *triangles,
+                                        ISwerveObject *appearance, ISwerveObject *transform, int32 scope);
+    /* 16 +0x40 */ int32 (*RenderNode)(IGraphics3D *po, ISwerveObject *node, ISwerveObject *transform);
     /* 17 +0x44 */ int (*Render)(IGraphics3D *po, ...);
-    /* 18 +0x48 */ int (*slot18)(IGraphics3D *po, ...);
-    /* 19 +0x4c */ int (*slot19)(IGraphics3D *po, ...);
-    /* 20 +0x50 */ int (*slot20)(IGraphics3D *po, ...);
-    /* 21 +0x54 */ int (*slot21)(IGraphics3D *po, ...);
+                   /* 0x0102FCF8 swvGraphics3D_RenderWorld (JSR-184 1.1, Graphics3D.render(World));
+                      kh_mod.c calls it by this name */
+    /* 18 +0x48 */ int32 (*SetCamera)(IGraphics3D *po, ISwerveObject *camera, ISwerveObject *transform);
+    /* 19 +0x4c */ int32 (*SetLight)(IGraphics3D *po, int32 index, ISwerveObject *light,
+                                   ISwerveObject *transform);
+    /* 20 +0x50 */ int32 (*AddLight)(IGraphics3D *po, ISwerveObject *light, ISwerveObject *transform,
+                                   int32 *pIndex);
+    /* 21 +0x54 */ int32 (*ResetLights)(IGraphics3D *po);
     /* 22 +0x58 */ int (*GetProperty)(IGraphics3D *po, uint32 index, int32 *pValue);
                    /* 0x0102f960 swvGraphics3D_GetProperty. GUESS: name (JSR-184
                       Graphics3D.getProperties, by index): -1301 above 11, else the value of
