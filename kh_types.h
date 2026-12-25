@@ -1104,13 +1104,15 @@ typedef struct SwerveAnimationTrackVtbl {
 /* KeyframeSequence */
 typedef struct SwerveKeyframeSequenceVtbl {
     SwerveObject3DVtbl base;                                             /* +0x00 - +0x44 */
-    int32 (*slot18)();                                                   /* +0x48 slot 18, 0x01032b70 */
+    int32 (*Init)(ISwerveObject *po,int32 keyframeCount,int32 componentCount,int32 interpolation);
+                                                                         /* +0x48 slot 18, 0x01032b70 */
     void (*GetDuration)(ISwerveObject *po,int32 *pDuration);             /* +0x4c slot 19, 0x01032ac0 */
-    int32 (*slot20)();                                                   /* +0x50 slot 20, 0x01032c10 */
+    int32 (*SetDuration)(ISwerveObject *po,int32 duration);              /* +0x50 slot 20, 0x01032c10 */
     void (*GetRepeatMode)(ISwerveObject *po,int32 *pMode);               /* +0x54 slot 21, 0x01032ad8 */
-    int32 (*slot22)();                                                   /* +0x58 slot 22, 0x01032d20 */
-    int32 (*slot23)();                                                   /* +0x5c slot 23, 0x01032c84 */
-    int32 (*slot24)();                                                   /* +0x60 slot 24, 0x01032d90 */
+    int32 (*SetRepeatMode)(ISwerveObject *po,int32 mode);                /* +0x58 slot 22, 0x01032d20 */
+    int32 (*SetKeyframe)(ISwerveObject *po,int32 index,int32 time,int32 valueLength,const uint32 *value);
+                                                                         /* +0x5c slot 23, 0x01032c84 */
+    int32 (*SetValidRange)(ISwerveObject *po,int32 first,int32 last);    /* +0x60 slot 24, 0x01032d90 */
 } SwerveKeyframeSequenceVtbl;
 
 /* AnimationController: JSR-184 1.0's nine methods, in this order (the times are int32, the weight,

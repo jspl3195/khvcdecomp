@@ -6593,10 +6593,11 @@ uint32 swvSectionZlib_Init(uint8 *section,void *sink)
    words, ZERO_DOUBLE_*, as the 0); the keyframe array (+0x3c, its items at +0x40) sized to that many words
    (FUN_01023184) and, when not empty, zeroed (thunk_swv_memset, 4 bytes a word); not prepared yet (+0x4c =
    0, swvKeyframeSequence_Prepare). The range checks of the counts and the interpolation are the caller's
-   (FUN_01032b70's, the BREW slot). Evidence: 0x01008398 - 0x0100843c (`cmp r3, #0xb1` / `cmpne r6, #0xb3`,
-   `cmp r7, #4` / `blne` the error, the four `str`, `bl` 0x01004c30, `smull r12, r1, r0, r5`, `mvn r2,
-   #0x80000000` / `subs` / `sbc`, `adr r2, 0x1008444` / `ldmia`, `subs` / `sbcs` / `mvnlt r0, #3` / `bllt`,
-   `mul r5, r6, r5`, `movgt r2, r5, lsl #2` for the `blgt` 0x01039df0: Ghidra had dropped that size). */
+   (swvKeyframeSequence_Init's, the BREW slot). Evidence: 0x01008398 - 0x0100843c (`cmp r3, #0xb1` / `cmpne
+   r6, #0xb3`, `cmp r7, #4` / `blne` the error, the four `str`, `bl` 0x01004c30, `smull r12, r1, r0, r5`,
+   `mvn r2, #0x80000000` / `subs` / `sbc`, `adr r2, 0x1008444` / `ldmia`, `subs` / `sbcs` / `mvnlt r0, #3`
+   / `bllt`, `mul r5, r6, r5`, `movgt r2, r5, lsl #2` for the `blgt` 0x01039df0: Ghidra had dropped that
+   size). */
 void swvKeyframeSequence_Construct(SwvKeyframeSequence *sequence,int32 keyframeCount,int32 componentCount,
                                    int32 interpolation)
 
@@ -26110,7 +26111,7 @@ void swvM3G_ReadRayIntersection(uint8 *intersection,uint8 *stream)
    vectorBias and vectorScale first (two engine float arrays, swv_New_2(0x10) / swvWordArray_Construct,
    kept on the engine's cleanup stack, swvCleanupStack_Push, and read by FUN_010199ac), then Bytes
    (FUN_01019640) or UInt16s (FUN_01019a98), each bias + scale * (value / 255 or 65535); the two arrays
-   released at the end (FUN_0102b784). Last the valid range set (FUN_01023af0:
+   released at the end (FUN_0102b784). Last the valid range set (swvKeyframeSequence_SetValidRangeValue:
    KeyframeSequence.setValidRange, error -1101 out of range; a tail jump, whose code Ghidra had pasted
    here). Evidence: 0x0101f0b4 - 0x0101f3d0 (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra had dropped
    them; `cmp r0, #1` / `blt` and `cmp r1, #0xb1` / `cmpne r1, #0xb3` / `bne` / `cmp r0, #4` / `beq` past
@@ -26208,7 +26209,7 @@ void swvM3G_ReadKeyframeSequence(SwvKeyframeSequence *sequence,uint8 *stream)
   }
   else
     swv_Throw(INTEGER_MINUS_1202);
-  FUN_01023af0((int32)sequence,validFirst,validLast);
+  swvKeyframeSequence_SetValidRangeValue(sequence,validFirst,validLast);
 }
 
 /* ==== 0x0101F3E4  (file offset 0x1F3E4)  swvM3G_ReadTriangleStripArray =============================== */
@@ -27640,16 +27641,17 @@ void swvPolygonMode_SetCullingValue(uint8 *mode,int32 culling)
   swvPolygonMode_SetFlags(mode,value);
 }
 
-/* ==== 0x01020C44  (file offset 0x20C44)  FUN_01020c44 ================================================ */
-void FUN_01020c44(int param_1,undefined4 param_2)
+/* ==== 0x01020C44  (file offset 0x20C44)  swvKeyframeSequence_SetDurationValue ======================== */
+/* JSR-184 1.1, KeyframeSequence.setDuration, native: the duration kept as an int (durationInt, +0x28) and
+   as float bits (duration, +0x24, swv_fflt). Called by swvKeyframeSequence_SetDuration (slot 20), which
+   refuses a duration not above 0. Evidence: 0x01020c44 - 0x01020c5c (`str r1, [r4, #0x28]`, `bl
+   0x0103f500` / `str r0, [r4, #0x24]`). Verified with swvKeyframeSequence_SetValidRangeValue (see there).
+   */
+void swvKeyframeSequence_SetDurationValue(SwvKeyframeSequence *sequence,int32 duration)
 
 {
-  undefined4 uVar1;
-  
-  *(undefined4 *)(param_1 + 0x28) = param_2;
-  uVar1 = swv_fflt(param_2);
-  *(undefined4 *)(param_1 + 0x24) = uVar1;
-  return;
+  sequence->durationInt = duration;
+  sequence->duration = swv_fflt(duration);
 }
 
 /* ==== 0x01020C60  (file offset 0x20C60)  swvVertexArray_SetComponent ================================= */
@@ -28388,61 +28390,41 @@ void FUN_01021b7c(int param_1,int param_2)
   return;
 }
 
-/* ==== 0x01021BAC  (file offset 0x21BAC)  FUN_01021bac ================================================ */
-void FUN_01021bac(int param_1,int param_2,undefined4 param_3,int param_4,int param_5)
+/* ==== 0x01021BAC  (file offset 0x21BAC)  swvKeyframeSequence_SetKeyframeValue ======================== */
+/* JSR-184 1.1, KeyframeSequence.setKeyframe, native: error -1101 (IndexOutOfBoundsException; swv_Throw,
+   which does not return) for an index outside 0 .. keyframeCount - 1, -1301 (IllegalArgumentException) for
+   fewer than componentCount values, as the spec says; then keyframe index (of
+   swvKeyframeSequence_KeyframeWords words) gets the time and each component checked by swv_CheckFloat
+   (error -1001 for a denormal, infinite or NaN float); last, when the sequence is prepared (+0x4c) and the
+   index is inside the valid range (first .. last, or for first > last, the wrapped range from first on and
+   up to last), prepared cleared. Evidence: 0x01021bac - 0x01021c70 (`cmp r1, #0` / `ldrge r0, [r4, #0x38]`
+   / `cmpge r0, r6` / `blle 0x0102f7e0`, `ldr r0, [r4, #0x34]` / `cmp r0, r7` / `blgt`, `bl 0x01004c30` /
+   `mul r0, r6, r0`, `str r5, [r7]`, the `bl 0x0102ed04` / `str r0, [r1, #4]` loop, `ldr r0, [r4, #0x4c]` /
+   `popeq`, `cmp r0, r1` / `bgt`, `popgt` / `poplt`, `ble` / `poplt`, `str r2, [r4, #0x4c]`). Verified with
+   swvKeyframeSequence_SetValidRangeValue (see there). */
+void swvKeyframeSequence_SetKeyframeValue(SwvKeyframeSequence *sequence,int32 index,int32 time,
+                                          int32 valueLength,const uint32 *value)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  undefined4 *puVar4;
-  bool bVar5;
-  bool bVar6;
-  
-  bVar5 = -1 < param_2;
-  bVar6 = param_2 == 0;
-  iVar1 = param_1;
-  if (bVar5) {
-    iVar1 = *(int *)(param_1 + 0x38);
-    bVar6 = iVar1 == param_2;
-  }
-  iVar3 = iVar1;
-  if (bVar6 || (!bVar5 || iVar1 < param_2)) {
-    iVar3 = INTEGER_MINUS_1101;
-  }
-  if (bVar6 || (!bVar5 || iVar1 < param_2)) {
-    swv_Throw(iVar3);
-  }
-  if (param_4 < *(int *)(param_1 + 0x34)) {
+  int32 *keyframe;
+  int32 i;
+
+  if (index < 0 || sequence->keyframeCount <= index)
+    swv_Throw(INTEGER_MINUS_1101);
+  if (sequence->componentCount > valueLength)
     swv_Throw(INTEGER_MINUS_1301);
-  }
-  iVar1 = swvKeyframeSequence_KeyframeWords((SwvKeyframeSequence *)param_1);
-  puVar4 = (undefined4 *)(*(int *)(param_1 + 0x40) + param_2 * iVar1 * 4);
-  *puVar4 = param_3;
-  for (iVar1 = 0; iVar1 < *(int *)(param_1 + 0x34); iVar1 = iVar1 + 1) {
-    uVar2 = swv_CheckFloat(*(undefined4 *)(param_5 + iVar1 * 4));
-    puVar4[iVar1 + 1] = uVar2;
-  }
-  if (*(int *)(param_1 + 0x4c) == 0) {
-    return;
-  }
-  iVar1 = *(int *)(param_1 + 0x2c);
-  iVar3 = *(int *)(param_1 + 0x30);
-  if (iVar3 < iVar1) {
-    if ((param_2 < iVar1) && (iVar3 < param_2)) {
-      return;
+  keyframe = sequence->keyframes + index * swvKeyframeSequence_KeyframeWords(sequence);
+  keyframe[0] = time;
+  for (i = 0; i < sequence->componentCount; i++)
+    keyframe[i + 1] = (int32)swv_CheckFloat(value[i]);
+  if (sequence->prepared != 0) {
+    if (sequence->validFirst <= sequence->validLast) {
+      if (sequence->validFirst <= index && index <= sequence->validLast)
+        sequence->prepared = 0;
     }
+    else if (sequence->validFirst <= index || index <= sequence->validLast)
+      sequence->prepared = 0;
   }
-  else {
-    if (param_2 < iVar1) {
-      return;
-    }
-    if (iVar3 < param_2) {
-      return;
-    }
-  }
-  *(undefined4 *)(param_1 + 0x4c) = 0;
-  return;
 }
 
 /* ==== 0x01021C7C  (file offset 0x21C7C)  FUN_01021c7c ================================================ */
@@ -30700,32 +30682,25 @@ void swvObject3D_SetUserParameterValue(uint8 *object,int32 id,int32 length,const
   }
 }
 
-/* ==== 0x01023AF0  (file offset 0x23AF0)  FUN_01023af0 ================================================ */
-void FUN_01023af0(int param_1,int param_2,int param_3)
+/* ==== 0x01023AF0  (file offset 0x23AF0)  swvKeyframeSequence_SetValidRangeValue ====================== */
+/* JSR-184 1.1, KeyframeSequence.setValidRange, native: error -1101 (IndexOutOfBoundsException; swv_Throw,
+   which does not return) for a first or a last outside 0 .. keyframeCount - 1, as the spec says; then the
+   range stored (validFirst +0x2c, validLast +0x30) and prepared (+0x4c) cleared. Called by
+   swvKeyframeSequence_SetValidRange (slot 24) and by swvM3G_ReadKeyframeSequence. Evidence: 0x01023af0 -
+   0x01023b34 (`cmp r1, #0` / `ldrge r0, [r4, #0x38]` / `cmpge r0, r5` / `ble`, `cmp r6, #0` / `cmpge r0,
+   r6` / `bgt`, `bl 0x0102f7e0`, `add r4, r4, #0x28` / `stmib r4!, {r5, r6}`, `str r0, [r4, #0x1c]`).
+   Verified with the five KeyframeSequence slots, swvKeyframeSequence_SetDurationValue and
+   swvKeyframeSequence_SetKeyframeValue against the binary under emulation (unicorn, every callee stubbed,
+   error frames entered and failed): 8,000 cases, every call, its arguments, the stores and the result the
+   same, 0 mismatches. */
+void swvKeyframeSequence_SetValidRangeValue(SwvKeyframeSequence *sequence,int32 first,int32 last)
 
 {
-  int iVar1;
-  bool bVar2;
-  
-  bVar2 = param_2 == 0;
-  iVar1 = param_1;
-  if (-1 < param_2) {
-    iVar1 = *(int *)(param_1 + 0x38);
-    bVar2 = iVar1 == param_2;
-  }
-  if (!bVar2 && (-1 < param_2 && param_2 <= iVar1)) {
-    bVar2 = param_3 == 0;
-    if (-1 < param_3) {
-      bVar2 = iVar1 == param_3;
-    }
-    if (!bVar2 && (-1 < param_3 && param_3 <= iVar1)) goto LAB_01023b24;
-  }
-  swv_Throw(INTEGER_MINUS_1101);
-LAB_01023b24:
-  *(int *)(param_1 + 0x2c) = param_2;
-  *(int *)(param_1 + 0x30) = param_3;
-  *(undefined4 *)(param_1 + 0x4c) = 0;
-  return;
+  if (first < 0 || sequence->keyframeCount <= first || last < 0 || sequence->keyframeCount <= last)
+    swv_Throw(INTEGER_MINUS_1101);
+  sequence->validFirst = first;
+  sequence->validLast = last;
+  sequence->prepared = 0;
 }
 
 /* ==== 0x01023B3C  (file offset 0x23B3C)  FUN_01023b3c ================================================ */
@@ -45060,164 +45035,189 @@ void swv_InitVtbl_KeyframeSequence(void **pVtbl)
                        swv_WrapObject for internal object type 19 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot 19 is JSR-184 1.1, KeyframeSequence.getDuration
                        (swvKeyframeSequence_GetDuration), slot 21 getRepeatMode
-                       (swvKeyframeSequence_GetRepeatMode); the others not yet identified. */
+                       (swvKeyframeSequence_GetRepeatMode), the others the constructor and the
+                       setters (kh_types.h SwerveKeyframeSequenceVtbl). */
   swv_InitVtbl_Object3D();
-  pVtbl[0x12] = (void *)(ADDRESS_OF_FUNCTION_01032b70_OFFSET + 0x1032b08);
+  pVtbl[0x12] = (void *)(ADDRESS_OF_swvKeyframeSequence_Init_OFFSET + 0x1032b08);
   pVtbl[0x13] = (void *)(ADDRESS_OF_swvKeyframeSequence_GetDuration_OFFSET + 0x1032b14);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_FUNCTION_01032c10_OFFSET + 0x1032b20);
+  pVtbl[0x14] = (void *)(ADDRESS_OF_swvKeyframeSequence_SetDuration_OFFSET + 0x1032b20);
   pVtbl[0x15] = (void *)(ADDRESS_OF_swvKeyframeSequence_GetRepeatMode_OFFSET + 0x1032b2c);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_FUNCTION_01032d20_OFFSET + 0x1032b38);
-  pVtbl[0x17] = (void *)(ADDRESS_OF_FUNCTION_01032c84_OFFSET + 0x1032b44);
-  pVtbl[0x18] = (void *)(ADDRESS_OF_FUNCTION_01032d90_OFFSET + 0x1032b50);
+  pVtbl[0x16] = (void *)(ADDRESS_OF_swvKeyframeSequence_SetRepeatMode_OFFSET + 0x1032b38);
+  pVtbl[0x17] = (void *)(ADDRESS_OF_swvKeyframeSequence_SetKeyframe_OFFSET + 0x1032b44);
+  pVtbl[0x18] = (void *)(ADDRESS_OF_swvKeyframeSequence_SetValidRange_OFFSET + 0x1032b50);
   return;
 }
 
-/* ==== 0x01032B70  (file offset 0x32B70)  FUN_01032b70 ================================================ */
-undefined4 FUN_01032b70(int param_1,int param_2,int param_3,int param_4)
+/* ==== 0x01032B70  (file offset 0x32B70)  swvKeyframeSequence_Init ==================================== */
+/* JSR-184 1.1, KeyframeSequence(numKeyframes, numComponents, interpolation), the constructor:
+   ISwerveObject slot 18 (+0x48) of KeyframeSequence (kh_types.h SwerveKeyframeSequenceVtbl.Init): in an
+   error frame, error -1301 (IllegalArgumentException; swv_Throw, which does not return) for fewer than one
+   keyframe, fewer than one component, or an interpolation outside LINEAR (176) .. STEP (180), as the spec
+   says (its last case, an interpolation not valid for numComponents, SLERP or SQUAD without 4 components,
+   is swvKeyframeSequence_Construct's), then swvKeyframeSequence_Construct(the native sequence, the three).
+   Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x01032b70 - 0x01032c08 (`mov
+   r7, #0` the result, `cmp r4, #1` / `bllt 0x0102f7e0`, `cmp r5, #1` / `bllt`, `sub r0, r6, #0xb0` / `cmp
+   r0, #4` / `blhi`, `ldr r0, [sb, #4]` / `subne r0, r0, #4`, `bl 0x01008398`). Verified against the binary
+   under emulation (see swvKeyframeSequence_SetValidRangeValue). */
+int32 swvKeyframeSequence_Init(ISwerveObject *po,int32 keyframeCount,int32 componentCount,
+                               int32 interpolation)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_a4 [136];
-  
-  uVar3 = 0;
-  iVar2 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a4));   /* Ghidra had dropped it */
-  if (iVar2 == 0) {
-    swv_TryArm(auStack_a4);
-    uVar1 = INTEGER_MINUS_1301;
-    if (param_2 < 1) {
+  int32 result = 0;
+  int32 error;
+  SwvKeyframeSequence *sequence;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    if (keyframeCount < 1)
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    if (param_3 < 1) {
-      swv_Throw(uVar1);
-    }
-    if (4 < param_4 - 0xb0U) {
-      swv_Throw(uVar1);
-    }
-    iVar2 = *(int *)(param_1 + 4);
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    swvKeyframeSequence_Construct((SwvKeyframeSequence *)iVar2,param_2,param_3,param_4);
+    if (componentCount < 1)
+      swv_Throw(INTEGER_MINUS_1301);
+    if ((uint32)(interpolation - 0xb0) > 4)
+      swv_Throw(INTEGER_MINUS_1301);
+    sequence = (SwvKeyframeSequence *)po->pNative;
+    if (sequence != NULL)
+      sequence = (SwvKeyframeSequence *)((uint8 *)sequence - 4);
+    swvKeyframeSequence_Construct(sequence,keyframeCount,componentCount,interpolation);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar2);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x01032C10  (file offset 0x32C10)  FUN_01032c10 ================================================ */
-undefined4 FUN_01032c10(int param_1,int param_2)
+/* ==== 0x01032C10  (file offset 0x32C10)  swvKeyframeSequence_SetDuration ============================= */
+/* JSR-184 1.1, KeyframeSequence.setDuration: ISwerveObject slot 20 (+0x50) of KeyframeSequence (kh_types.h
+   SwerveKeyframeSequenceVtbl.SetDuration): in an error frame, error -1301 (IllegalArgumentException;
+   swv_Throw, which does not return) for a duration not above 0, as the spec says, then
+   swvKeyframeSequence_SetDurationValue(the native sequence, duration). Returns 0, or on an error its
+   result code (swv_ErrorToResult). Evidence: 0x01032c10 - 0x01032c78 (`mov r5, #0` the result, `ldr r0,
+   [r6, #4]` / `subne r6, r0, #4`, `cmp r4, #0` / `ldrle r0` -1301 / `blle 0x0102f7e0`, `bl 0x01020c44`).
+   Verified against the binary under emulation (see swvKeyframeSequence_SetValidRangeValue). */
+int32 swvKeyframeSequence_SetDuration(ISwerveObject *po,int32 duration)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_98 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (param_2 < 1) {
+  int32 result = 0;
+  int32 error;
+  SwvKeyframeSequence *sequence;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    sequence = (SwvKeyframeSequence *)po->pNative;
+    if (sequence != NULL)
+      sequence = (SwvKeyframeSequence *)((uint8 *)sequence - 4);
+    if (duration <= 0)
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    FUN_01020c44(iVar1,param_2);
+    swvKeyframeSequence_SetDurationValue(sequence,duration);
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x01032C84  (file offset 0x32C84)  FUN_01032c84 ================================================ */
-undefined4 FUN_01032c84(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5)
+/* ==== 0x01032C84  (file offset 0x32C84)  swvKeyframeSequence_SetKeyframe ============================= */
+/* JSR-184 1.1, KeyframeSequence.setKeyframe(index, time, value): ISwerveObject slot 23 (+0x5c) of
+   KeyframeSequence (kh_types.h SwerveKeyframeSequenceVtbl.SetKeyframe; value comes as its length and its
+   float bits): in an error frame, error -1301 (IllegalArgumentException; swv_Throw, which does not return)
+   for a negative time, -1302 (NullPointerException) for a NULL value, then
+   swvKeyframeSequence_SetKeyframeValue(the native sequence, index, time, valueLength, value), which checks
+   the index and the length. Returns 0, or on an error its result code (swv_ErrorToResult). Evidence:
+   0x01032c84 - 0x01032d14 (`mov r6, #0` the result, `ldr r5, [sp, #0xa8]` value, `ldr r0, [r8, #4]` /
+   `subne r8, r0, #4`, `cmp r4, #0` / `ldrlt r0` -1301 / `bllt 0x0102f7e0`, `cmp r5, #0` / `ldreq r0` -1302
+   / `bleq`, `str r5, [sp]`, `bl 0x01021bac`). Verified against the binary under emulation (see
+   swvKeyframeSequence_SetValidRangeValue). */
+int32 swvKeyframeSequence_SetKeyframe(ISwerveObject *po,int32 index,int32 time,int32 valueLength,
+                                      const uint32 *value)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_a4 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a4));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a4);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (param_3 < 0) {
+  int32 result = 0;
+  int32 error;
+  SwvKeyframeSequence *sequence;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    sequence = (SwvKeyframeSequence *)po->pNative;
+    if (sequence != NULL)
+      sequence = (SwvKeyframeSequence *)((uint8 *)sequence - 4);
+    if (time < 0)
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    if (param_5 == 0) {
+    if (value == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    FUN_01021bac(iVar1,param_2,param_3,param_4,param_5);
+    swvKeyframeSequence_SetKeyframeValue(sequence,index,time,valueLength,value);
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x01032D20  (file offset 0x32D20)  FUN_01032d20 ================================================ */
-undefined4 FUN_01032d20(int param_1,int param_2)
+/* ==== 0x01032D20  (file offset 0x32D20)  swvKeyframeSequence_SetRepeatMode =========================== */
+/* JSR-184 1.1, KeyframeSequence.setRepeatMode: ISwerveObject slot 22 (+0x58) of KeyframeSequence
+   (kh_types.h SwerveKeyframeSequenceVtbl.SetRepeatMode): in an error frame, error -1301
+   (IllegalArgumentException; swv_Throw, which does not return) for a mode other than CONSTANT (192) and
+   LOOP (193), as the spec says, then the mode stored in the native sequence (repeatMode, +0x20). Returns
+   0, or on an error its result code (swv_ErrorToResult). Evidence: 0x01032d20 - 0x01032d88 (`mov r5, #0`
+   the result, `ldr r0, [r6, #4]` / `subne r6, r0, #4`, `sub r0, r4, #0xc0` / `cmp r0, #1` / `ldrhi r0`
+   -1301 / `blhi 0x0102f7e0`, `str r4, [r6, #0x20]`). Verified against the binary under emulation (see
+   swvKeyframeSequence_SetValidRangeValue). */
+int32 swvKeyframeSequence_SetRepeatMode(ISwerveObject *po,int32 mode)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_98 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (1 < param_2 - 0xc0U) {
+  int32 result = 0;
+  int32 error;
+  SwvKeyframeSequence *sequence;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    sequence = (SwvKeyframeSequence *)po->pNative;
+    if (sequence != NULL)
+      sequence = (SwvKeyframeSequence *)((uint8 *)sequence - 4);
+    if ((uint32)(mode - 0xc0) > 1)
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    *(int *)(iVar1 + 0x20) = param_2;
+    sequence->repeatMode = mode;
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x01032D90  (file offset 0x32D90)  FUN_01032d90 ================================================ */
-undefined4 FUN_01032d90(int param_1,undefined4 param_2,undefined4 param_3)
+/* ==== 0x01032D90  (file offset 0x32D90)  swvKeyframeSequence_SetValidRange =========================== */
+/* JSR-184 1.1, KeyframeSequence.setValidRange: ISwerveObject slot 24 (+0x60) of KeyframeSequence
+   (kh_types.h SwerveKeyframeSequenceVtbl.SetValidRange): in an error frame,
+   swvKeyframeSequence_SetValidRangeValue(the native sequence, first, last), which checks them. Returns 0,
+   or on an error its result code (swv_ErrorToResult). Evidence: 0x01032d90 - 0x01032e00 (`mov r4, #0` the
+   result, `ldr r0, [r7, #4]` / `subne r0, r0, #4`, `bl 0x01023af0`, `bl 0x0103976c` / `mov r4, r0`).
+   Verified against the binary under emulation (see swvKeyframeSequence_SetValidRangeValue). */
+int32 swvKeyframeSequence_SetValidRange(ISwerveObject *po,int32 first,int32 last)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_9c [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_9c));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_9c);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    FUN_01023af0(iVar1,param_2,param_3);
+  int32 result = 0;
+  int32 error;
+  SwvKeyframeSequence *sequence;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    sequence = (SwvKeyframeSequence *)po->pNative;
+    if (sequence != NULL)
+      sequence = (SwvKeyframeSequence *)((uint8 *)sequence - 4);
+    swvKeyframeSequence_SetValidRangeValue(sequence,first,last);
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x01032DF8  (file offset 0x32DF8)  swv_Create_Light ============================================ */
