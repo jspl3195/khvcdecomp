@@ -89,6 +89,7 @@ Some routines are known code, recognised from their structure. Their comments na
 | swv21brew's `inflate_flush` (0x01032658) and the table `inflate_mask` (0x010425cc) | zlib 1.1.4's `inflate_flush` and `inflate_mask` (infutil.c, Mark Adler) |
 | swv21brew's `inflate_fast` (0x010322ac) | zlib 1.1.4's `inflate_fast` (inffast.c, Mark Adler) |
 | swv21brew's `inflate` (0x01026d84), `inflateEnd` (0x01031034), `inflateInit2_` (0x01031080), `inflateInit_` (0x010311c4), `inflateReset` (0x010311d4) | zlib 1.1.4's `inflate`, `inflateEnd`, `inflateInit2_`, `inflateInit_`, `inflateReset` (inflate.c, Mark Adler) |
+| swv21brew's `zcalloc` (0x0103d3b8) and `zcfree` (0x0103d3c0) | zlib 1.1.4's default allocator (zutil.c, Jean-loup Gailly), over the BREW helper's `malloc` / `free` |
 | swv21brew's `inflate_blocks` (0x01031224), `inflate_blocks_free` (0x01031ae4), `inflate_blocks_new` (0x01031b30), `inflate_blocks_reset` (0x01031c04) and the table `border` (0x01040e04) | zlib 1.1.4's `inflate_blocks`, `inflate_blocks_free`, `inflate_blocks_new`, `inflate_blocks_reset` and `border` (infblock.c, Mark Adler) |
 | swv21brew's `inflate_codes` (0x01031c90), `inflate_codes_new` (0x01032260) and `inflate_codes_free` (0x0103224c) | zlib 1.1.4's `inflate_codes`, `inflate_codes_new` and `inflate_codes_free` (infcodes.c, Mark Adler) |
 | swv21brew's `crc32` (0x0102e860) and its table (0x01040a04) | zlib 1.1.4's `crc32` and `crc_table` (crc32.c, Mark Adler; the CRC-32 with the reflected polynomial 0xEDB88320) |

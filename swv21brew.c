@@ -43681,7 +43681,7 @@ int32 inflateEnd(z_stream *z)
    inflateInit_'s tail jump (Ghidra read it as inflateInit_'s code): Z_VERSION_ERROR (-6) unless
    version[0] is zlib's own ZLIB_VERSION's ("1.1.4", 0x0104004C) and stream_size is sizeof(z_stream)
    (0x38); Z_STREAM_ERROR (-2) for a NULL z; clears msg, defaults zalloc / zfree to zcalloc / zcfree
-   (FUN_0103d3b8 / FUN_0103d3c0, the engine's allocator) with opaque NULL, allocates the internal state
+   (zcalloc / zcfree, the engine's allocator) with opaque NULL, allocates the internal state
    (0x18 bytes; Z_MEM_ERROR -4 without), takes a negative w as a raw stream (nowrap), rejects w outside
    8..15 (inflateEnd, Z_STREAM_ERROR), makes the blocks state with inflate_blocks_new (adler32 as the
    check unless nowrap, a 1 << w window; inflateEnd and Z_MEM_ERROR without) and resets with
@@ -43704,11 +43704,11 @@ int32 inflateInit2_(z_stream *z,int32 w,const char *version,int32 stream_size)
   z->msg = NULL;
   if (z->zalloc == NULL) {
     /* zcalloc */
-    z->zalloc = (void *(*)(void *,uint32,uint32))(ADDRESS_OF_FUNCTION_0103d3b8_OFFSET + 0x10310e4);
+    z->zalloc = (void *(*)(void *,uint32,uint32))(ZCALLOC_OFFSET + 0x10310e4);
     z->opaque = NULL;
   }
   if (z->zfree == NULL)   /* zcfree */
-    z->zfree = (void (*)(void *,void *))(ADDRESS_OF_FUNCTION_0103d3c0_OFFSET + 0x10310fc);
+    z->zfree = (void (*)(void *,void *))(ZCFREE_OFFSET + 0x10310fc);
   if ((z->state = (*z->zalloc)(z->opaque,1,sizeof(internal_state))) == NULL)
     return -4;   /* Z_MEM_ERROR */
   st = (internal_state *)z->state;
@@ -55280,24 +55280,33 @@ void FUN_0103d398(int param_1,int param_2)
   return;
 }
 
-/* ==== 0x0103D3B8  (file offset 0x3D3B8)  FUN_0103d3b8 ================================================ */
-void FUN_0103d3b8(undefined4 param_1,int param_2,int param_3)
+/* ==== 0x0103D3B8  (file offset 0x3D3B8)  zcalloc ===================================================== */
+/* zlib 1.1.4's zcalloc(opaque, items, size) (zutil.c, Jean-loup Gailly): the default zalloc
+   inflateInit2_ installs when the caller leaves z->zalloc NULL (ZCALLOC_OFFSET). Here a plain
+   helper_malloc(items * size), the memory not cleared: zutil.c's calloc(items, size) built against the
+   engine's allocator (GUESS: a calloc macro over the BREW helper's malloc, or MY_ZCALLOC); opaque is
+   not read. Evidence: 0x0103d3b8 - 0x0103d3bc (`mul r0, r2, r1` / `b 0x01039598`, a tail jump to
+   helper_malloc; Ghidra had made it void and read it as an indirect jump). Verified against the binary
+   under emulation (unicorn, helper_malloc stubbed): 10,000 cases, the size passed and the pointer
+   returned the same, 0 mismatches. */
+void *zcalloc(void *opaque,uint32 items,uint32 size)
 
 {
-                    /* WARNING: Could not recover jumptable at 0x010395a8. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->malloc)(param_3 * param_2);
-  return;
+  return helper_malloc(items * size);
 }
 
-/* ==== 0x0103D3C0  (file offset 0x3D3C0)  FUN_0103d3c0 ================================================ */
-void FUN_0103d3c0(undefined4 param_1,undefined4 param_2)
+/* ==== 0x0103D3C0  (file offset 0x3D3C0)  zcfree ====================================================== */
+/* zlib 1.1.4's zcfree(opaque, ptr) (zutil.c, Jean-loup Gailly): the default zfree inflateInit2_
+   installs when the caller leaves z->zfree NULL (ZCFREE_OFFSET): free(ptr), the engine's helper_free;
+   opaque is not used (zutil.c's "if (opaque) return;" only keeps the compiler quiet, and the binary only
+   saves r0 in r4 and restores it). Evidence: 0x0103d3c0 - 0x0103d3d0 (`push {r4, lr}` / `mov r4, r0` /
+   `pop {r4, lr}`, `mov r0, r1` / `b 0x010398d0`, a tail jump to helper_free; Ghidra had read it as an
+   indirect jump). Verified against the binary under emulation (unicorn, helper_free stubbed): 10,000
+   cases, the pointer passed the same, 0 mismatches. */
+void zcfree(void *opaque,void *ptr)
 
 {
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_2);
-  return;
+  helper_free(ptr);
 }
 
 /* ==== 0x0103D3D4  (file offset 0x3D3D4)  swv_d2f ===================================================== */

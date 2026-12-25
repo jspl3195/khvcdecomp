@@ -1534,8 +1534,8 @@ int FUN_0103d1ec(int param_1,ISwerveObject **param_2);
 int FUN_0103d258(int param_1,ISwerveObject **param_2);
 undefined4 FUN_0103d314(int param_1,int param_2);
 void FUN_0103d398(int param_1,int param_2);
-void FUN_0103d3b8(undefined4 param_1,int param_2,int param_3);
-void FUN_0103d3c0(undefined4 param_1,undefined4 param_2);
+void *zcalloc(void *opaque,uint32 items,uint32 size);   /* 0x0103D3B8 zlib 1.1.4, see swv21brew.c */
+void zcfree(void *opaque,void *ptr);   /* 0x0103D3C0 zlib 1.1.4, see swv21brew.c */
 uint32 swv_d2f(float64 x);   /* 0x0103D3D4 */
 float64 swv_dadd(float64 a,float64 b);   /* 0x0103D58C */
 float64 swv_drsb(float64 a,float64 b);   /* 0x0103D778 */
@@ -2081,8 +2081,8 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define ADDRESS_OF_swvImage2D_IsMutable_OFFSET 0x00000334   /* was DAT_01030c4c (word at 0x01030C4C); PC-relative offset: + 0x1030c14 (the pc) = 0x01030F48 */
 #define ADDRESS_OF_swvImage2D_Set_OFFSET 0x00000340   /* was DAT_01030c50 (word at 0x01030C50); PC-relative offset: + 0x1030c20 (the pc) = 0x01030F60 */
 #define STRING_1_DOT_1_DOT_4_OFFSET 0x0000EFA8   /* was DAT_010311b4 (word at 0x010311B4); PC-relative offset: + 0x10310a4 (the pc) = 0x0104004C */
-#define ADDRESS_OF_FUNCTION_0103d3b8_OFFSET 0x0000C2D4   /* was DAT_010311b8 (word at 0x010311B8); PC-relative offset: + 0x10310e4 (the pc) = 0x0103D3B8 */
-#define ADDRESS_OF_FUNCTION_0103d3c0_OFFSET 0x0000C2C4   /* was DAT_010311bc (word at 0x010311BC); PC-relative offset: + 0x10310fc (the pc) = 0x0103D3C0 */
+#define ZCALLOC_OFFSET 0x0000C2D4   /* was DAT_010311b8 (word at 0x010311B8); PC-relative offset: + 0x10310e4 (the pc) = 0x0103D3B8, zcalloc: inflateInit2_'s default z->zalloc */
+#define ZCFREE_OFFSET 0x0000C2C4   /* was DAT_010311bc (word at 0x010311BC); PC-relative offset: + 0x10310fc (the pc) = 0x0103D3C0, zcfree: inflateInit2_'s default z->zfree */
 #define ADDRESS_OF_adler32_OFFSET 0xFFFFBB10   /* was DAT_010311c0 (word at 0x010311C0); PC-relative offset: + 0x1031184 (the pc) = 0x0102CC94 */
 #define STRING_INVALID_BLOCK_TYPE_OFFSET 0x0000FB14   /* was DAT_01031ac8 (word at 0x01031AC8); PC-relative offset: + 0x103133c (the pc) = 0x01040E50 */
 #define STRING_INVALID_STORED_BLOCK_LENGTHS_OFFSET 0x0000FA50   /* was DAT_01031acc (word at 0x01031ACC); PC-relative offset: + 0x1031414 (the pc) = 0x01040E64 */
