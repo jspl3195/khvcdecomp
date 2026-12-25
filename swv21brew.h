@@ -348,25 +348,25 @@ void FUN_010003cc(int param_1,int param_2,int param_3,uint param_4);
 int * FUN_01000414(int *param_1,int param_2,int param_3,int param_4,uint param_5);
 longlong FUN_01000474(int param_1,uint param_2,uint param_3,uint param_4);
 void swv_longjmp(uint32 *env,int32 val);   /* 0x01000524 GUESS: name, see swv21brew.c */
-undefined4 FUN_01000550(int param_1,uint param_2);
-undefined4 FUN_0100062c(undefined4 param_1,undefined4 param_2,undefined4 param_3,uint param_4);
-undefined4 FUN_01000728(int param_1,uint param_2);
-undefined4 FUN_01000810(uint param_1,uint param_2,undefined4 param_3,undefined4 param_4);
-undefined4 FUN_01000880(int param_1,uint param_2);
-void FUN_01000938(undefined4 param_1);
+float64 math_cos(float64 x);   /* 0x01000550 GUESS: name, see swv21brew.c */
+uint32 double_to_float_checked(float64 x);   /* 0x0100062C GUESS: name, see swv21brew.c */
+float64 math_sin(float64 x);   /* 0x01000728 GUESS: name, see swv21brew.c */
+float64 math_sqrt(float64 x);   /* 0x01000810 GUESS: name, see swv21brew.c */
+float64 math_tan(float64 x);   /* 0x01000880 GUESS: name, see swv21brew.c */
+int32 * set_errno(int32 value);   /* 0x01000938 GUESS: name, see swv21brew.c */
 ulonglong FUN_01000964(uint param_1,uint param_2,uint param_3,uint param_4);
 void rt_stack_postlongjmp(uint32 stackLimit,uint32 stackPointer);   /* 0x01000C24 GUESS: name, see swv21brew.c */
 undefined4 FUN_01000c30(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void * rt_memset(void *destination,uint32 byteCount,uint32 pattern);   /* 0x01000C54 GUESS: name, see swv21brew.c */
 uint64 rt_memcpy(void *destination,void *source,uint32 byteCount);   /* 0x01000C94 GUESS: name, see swv21brew.c */
-undefined4 FUN_01000d48(undefined4 param_1,uint param_2,undefined4 param_3,undefined4 param_4);
-void FUN_01000f1c(int param_1,uint param_2,int *param_3);
-int FUN_01000f94(undefined4 param_1,uint param_2,undefined8 *param_3);
-undefined4 FUN_01001474(undefined4 param_1,uint param_2,undefined4 param_3,undefined4 param_4,int param_5);
-uint FUN_010015ec(uint param_1,uint param_2,undefined4 param_3,uint param_4,int param_5);
-undefined8 FUN_010019e0(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, uint param_5);
+float64 math_kernel_cos(float64 x,float64 y);   /* 0x01000D48 GUESS: name, see swv21brew.c */
+float64 math_frexp(float64 x,int32 *exponent);   /* 0x01000F1C GUESS: name, see swv21brew.c */
+int32 math_rem_pio2(float64 x,float64 *y);   /* 0x01000F94 GUESS: name, see swv21brew.c */
+float64 math_kernel_sin(float64 x,float64 y,int32 tail);   /* 0x01001474 GUESS: name, see swv21brew.c */
+float64 math_kernel_tan(float64 x,float64 y,int32 iy);   /* 0x010015EC GUESS: name, see swv21brew.c */
+float64 float_raise_exception(uint32 aLow,uint32 aHigh,uint32 bLow,uint32 bHigh,uint32 control);   /* 0x010019E0 GUESS: name, see swv21brew.c */
 int32 raise_signal_and_exit(int32 signal,int32 type);   /* 0x01001A40 GUESS: name, see swv21brew.c */
-uint FUN_01001a58(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
+float64 math_polynomial(const float64 *table,int32 count,float64 x);   /* 0x01001A58 GUESS: name, see swv21brew.c */
 int32 raise_signal(int32 signal,int32 type);   /* 0x01001BB4 GUESS: name, see swv21brew.c */
 int32 semihosting_exit(void);   /* 0x01001C18 GUESS: name, see swv21brew.c */
 int32 default_signal_handler(int32 signal,int32 type);   /* 0x01001C30 GUESS: name, see swv21brew.c */
@@ -1111,7 +1111,7 @@ void * swv_NewArray(uint32 size);   /* 0x0102CB54 GUESS: name, see swv21brew.c *
 undefined4 FUN_0102cb6c(undefined4 *param_1,undefined4 *param_2);
 void * swv_New_2(uint32 size);   /* 0x0102CBE0 GUESS: name, see swv21brew.c */
 void FUN_0102cc18(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3);
-int FUN_0102cc60(void);
+int32 *swv_GetErrnoPtr(void);   /* 0x0102CC60 GUESS: name, see swv21brew.c */
 SwvSkinBoneSet *swvSkin_BoneSetAt(const uint8 *list,int32 index);   /* 0x0102CC80 GUESS: name, see swv21brew.c */
 uint32 adler32(uint32 adler,const uint8 *buf,uint32 len);
 void swvAnimationController_GetActiveIntervalEnd(ISwerveObject *po,int32 *pEnd);   /* 0x0102CE5C JSR-184 1.1, see swv21brew.c */
@@ -1536,21 +1536,21 @@ undefined4 FUN_0103d314(int param_1,int param_2);
 void FUN_0103d398(int param_1,int param_2);
 void FUN_0103d3b8(undefined4 param_1,int param_2,int param_3);
 void FUN_0103d3c0(undefined4 param_1,undefined4 param_2);
-uint FUN_0103d3d4(uint param_1,uint param_2);
-uint FUN_0103d58c(uint param_1,uint param_2,uint param_3,uint param_4);
-uint FUN_0103d778(uint param_1,uint param_2,uint param_3,uint param_4);
-uint FUN_0103d7bc(uint param_1,uint param_2,uint param_3,uint param_4);
+uint32 swv_d2f(float64 x);   /* 0x0103D3D4 */
+float64 swv_dadd(float64 a,float64 b);   /* 0x0103D58C */
+float64 swv_drsb(float64 a,float64 b);   /* 0x0103D778 */
+float64 swv_dsub(float64 a,float64 b);   /* 0x0103D7BC */
 float64 swv_drdiv(float64 a,float64 b);   /* 0x0103DB5C */
 float64 swv_ddiv(float64 a,float64 b);   /* 0x0103DB7C */
 uint64 swv_ddiv_mantissas(uint32 dividendLow,uint32 dividendHigh,uint32 divisorLow,uint32 divisorHigh);   /* 0x0103DE24 GUESS: name, see swv21brew.c */
-uint FUN_0103e10c(uint param_1,uint param_2,uint param_3,uint param_4);
-uint FUN_0103e18c(uint param_1,uint param_2);
+uint32 swv_dcmp_a(float64 a,float64 b);   /* 0x0103E10C */
+int32 swv_dfix(float64 x);   /* 0x0103E18C */
 float64 swv_dflt(int32 value);   /* 0x0103E23C */
-uint FUN_0103e26c(uint param_1,uint param_2,uint param_3,uint param_4);
-uint FUN_0103e2ec(uint param_1,uint param_2,uint param_3,uint param_4);
-uint FUN_0103e36c(uint param_1,uint param_2,uint param_3,uint param_4);
-uint FUN_0103e620(uint param_1,uint param_2,uint param_3,uint param_4);
-uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
+uint32 swv_dcmp_b(float64 a,float64 b);   /* 0x0103E26C */
+uint32 swv_dcmp_c(float64 a,float64 b);   /* 0x0103E2EC */
+float64 swv_dmul(float64 a,float64 b);   /* 0x0103E36C */
+float64 swv_drem(float64 a,float64 b);   /* 0x0103E620 */
+float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 
 
 /* ---- Literal-pool words, named automatically from the module bytes ----------------------------
@@ -1559,22 +1559,16 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
    the word's address and how the name was derived. Generated, not reviewed one by one: names say
    what a word IS (its value or target), not necessarily what the code uses it for. */
 #define INTEGER_0 0x00000000   /* was DAT_0100061c, DAT_01004b50, DAT_01018aec, DAT_01018af4, DAT_01019294, DAT_0101929c, DAT_010192a4, DAT_010192ac, DAT_010192b4, DAT_0102f070, DAT_0103ee5c (word at 0x0100061C); integer 0 */
-#define HIGH_WORD_OF_DOUBLE_0_POINT_7853980064 0x3FE921FB   /* was DAT_01000620, DAT_01000804, DAT_0100091c (word at 0x01000620); high word of the double 0.785398006439209, in a function that tests high words */
+#define QUARTER_PI_HIGH_WORD 0x3FE921FB   /* was DAT_01000620, DAT_01000804, DAT_0100091c, DAT_01001368 (word at 0x01000620): the high word of pi/4 (0x3FE921FB_54442D18): the largest |x| the sine, cosine and tangent take without a reduction (math_sin, math_cos, math_tan; math_rem_pio2's word at 0x01001368, the same, was DOUBLE_2_POINT_356194019_LOW_WORD); kh_mod.h's QUARTER_PI_HIGH_WORD, the same */
 #define INTEGER_1 0x00000001   /* was DAT_01000624, DAT_01000808, DAT_01000878, DAT_01000920 (word at 0x01000624); integer 1 */
 #define INTEGER_2056 0x00000808   /* was DAT_010006fc (word at 0x010006FC); integer 2056 */
 #define WORD_HEXADECIMAL_FF800000 0xFF800000   /* was DAT_01000700, DAT_01017eb4 (word at 0x01000700); value 0xFF800000 (-8388608) */
 #define WORD_HEXADECIMAL_7F800000 0x7F800000   /* was DAT_01000704, DAT_0102ed38, DAT_0102f3e0, DAT_0103ee6c (word at 0x01000704); value 0x7F800000 (2139095040) */
-#define DATA_AT_01042864_OFFSET 0x00041AA8   /* was DAT_01000f04 (word at 0x01000F04); PC-relative offset: + 0x1000dbc (the pc) = 0x01042864 */
-#define HIGH_WORD_OF_DOUBLE_0_POINT_2999999523 0x3FD33333   /* was DAT_01000f08 (word at 0x01000F08); high word of the double 0.2999999523162842, in a function that tests high words */
-#define HIGH_WORD_OF_DOUBLE_1_POINT_570796013 0x3FF921FB   /* was DAT_01001378 (word at 0x01001374); high word of the double 1.570796012878418, in a function that tests high words */
-#define HIGH_WORD_OF_DOUBLE_1647099 0x413921FB   /* was DAT_01001394 (word at 0x01001394); high word of the double 1647099.0, in a function that tests high words */
-#define DATA_AT_01042924_OFFSET 0x000417D8   /* was DAT_010013a8 (word at 0x010013A8); PC-relative offset: + 0x100114c (the pc) = 0x01042924 */
-#define INTEGER_1129 0x00000469   /* was DAT_010013ac (word at 0x010013AC); integer 1129 */
-#define DATA_AT_01042894_OFFSET 0x00041654   /* was DAT_010013b0 (word at 0x010013B0); PC-relative offset: + 0x1001240 (the pc) = 0x01042894 */
-#define DATA_AT_01042954_OFFSET 0x00041458   /* was DAT_010015d8 (word at 0x010015D8); PC-relative offset: + 0x10014fc (the pc) = 0x01042954 */
-#define HIGH_WORD_OF_DOUBLE_0_POINT_6743354797 0x3FE59428   /* was DAT_010019ac (word at 0x010019AC); high word of the double 0.6743354797363281, in a function that tests high words */
-#define DATA_AT_0104297C_OFFSET 0x00041224   /* was DAT_010019c8 (word at 0x010019C8); PC-relative offset: + 0x1001758 (the pc) = 0x0104297C */
-#define DATA_AT_010429AC_OFFSET 0x0004123C   /* was DAT_010019cc (word at 0x010019CC); PC-relative offset: + 0x1001770 (the pc) = 0x010429AC */
+#define THREE_TENTHS_HIGH_WORD 0x3FD33333   /* was DAT_01000f08 (word at 0x01000F08): the high word of 0.3: math_kernel_cos's bound for the plain 1 - (z/2 - (z*r - x*y)); kh_mod.h's THREE_TENTHS_HIGH_WORD, the same */
+#define HALF_PI_DOUBLE_HIGH_WORD 0x3FF921FBu   /* was DAT_01001378 (word at 0x01001374): the high word of pi/2: math_rem_pio2 takes the second 33 bits too when |x|'s high word is this; kh_mod.h's HALF_PI_DOUBLE_HIGH_WORD, the same */
+#define MEDIUM_ARGUMENT_LIMIT_HIGH_WORD 0x413921FB   /* was DAT_01001394 (word at 0x01001394): the high word of 2^20 * pi/2: the largest |x| math_rem_pio2 reduces with the pieces of pi/2; kh_mod.h's MEDIUM_ARGUMENT_LIMIT_HIGH_WORD, the same */
+#define LARGE_ARGUMENT_EXPONENT_LIMIT 0x469   /* was DAT_010013ac (word at 0x010013AC): 1129, a biased exponent (2^106): math_rem_pio2 scales an |x| from here up by an entry of LARGE_ARGUMENT_SCALE_TABLE first; kh_mod.h's LARGE_ARGUMENT_EXPONENT_LIMIT, the same */
+#define TAN_KERNEL_REDUCE_HIGH_WORD 0x3FE59428   /* was DAT_010019ac (word at 0x010019AC): the high word of 0.6744: from this |x| up math_kernel_tan works on pi/4 - x (fdlibm's 0x3FE59428) */
 #define WORD_HEXADECIMAL_00020026 0x00020026   /* was DAT_01001c2c (word at 0x01001C2C); value 0x00020026 (131110) */
 #define DATA_AT_010429C5_OFFSET 0x00040D80   /* was DAT_01001d28 (word at 0x01001D28); PC-relative offset: + 0x1001c45 (the pc) = 0x010429C5 */
 #define AEECLSID_SWERVE_VALUE 0x0102BBFC   /* was DAT_010028c4 (word at 0x010028C4); BREW class identifier AEECLSID_SWERVE */
@@ -2424,9 +2418,9 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_FUNCTION_0103d258_OFFSET 0xFFFFFF64   /* was DAT_0103d30c (word at 0x0103D30C); PC-relative offset: + 0x103d2f4 (the pc) = 0x0103D258 */
 #define ADDRESS_OF_FUNCTION_0103d398_OFFSET 0x00000098   /* was DAT_0103d310 (word at 0x0103D310); PC-relative offset: + 0x103d300 (the pc) = 0x0103D398 */
 #define WORD_HEXADECIMAL_04000088 0x04000088   /* was DAT_0103d588 (word at 0x0103D588); value 0x04000088 (67109000) */
-#define WORD_HEXADECIMAL_FFE00000 0xFFE00000   /* was DAT_0103da40 (word at 0x0103DA40); value 0xFFE00000 (-2097152) */
-#define WORD_HEXADECIMAL_10000011 0x10000011   /* was DAT_0103da44 (word at 0x0103DA44); value 0x10000011 (268435473) */
-#define WORD_HEXADECIMAL_04000011 0x04000011   /* was DAT_0103da48 (word at 0x0103DA48); value 0x04000011 (67108881) */
+#define DOUBLE_EXPONENT_MASK_SHIFTED 0xFFE00000u  /* was DAT_0103da40 (word at 0x0103DA40), in the soft-float library's literal pool: a double's exponent mask 0x7FF00000 shifted left by 1, to match a high word shifted left by 1; (MASK & ~(hi << 1)) == 0: the operand is Inf or NaN (kh_mod.h's, the same) */
+#define DOUBLE_ADD_FINITE_OPERANDS_CODE 0x10000011u  /* was DAT_0103da44 (word at 0x0103DA44): the double add's control word for finite operands (0x11 add, double precision; 0x10000000 overflow), kh_mod.h's, the same */
+#define DOUBLE_ADD_NONFINITE_OPERAND_CODE 0x04000011u  /* was DAT_0103da48 (word at 0x0103DA48): the double add's control word for an Inf or NaN operand (0x04000000 invalid), kh_mod.h's, the same */
 #define WORD_HEXADECIMAL_04000012 0x04000012   /* was DAT_0103da4c (word at 0x0103DA4C); value 0x04000012 (67108882) */
 #define WORD_HEXADECIMAL_7FF00000 0x7FF00000   /* was DAT_0103e100, DAT_0103e618 (word at 0x0103E100); value 0x7FF00000 (2146435072) */
 #define WORD_HEXADECIMAL_08000014 0x08000014   /* was DAT_0103e104 (word at 0x0103E104); value 0x08000014 (134217748) */
@@ -2570,44 +2564,43 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ONE_DOUBLE_HIGH_WORD 0x3FF00000   /* was DAT_01000f00, DAT_010019a0 (word at 0x01000F00); with the word at 0x01000EFC: the double 1.0 = 0x3FF0000000000000 */
 #define HALF_DOUBLE_LOW_WORD 0x00000000   /* was DAT_01000f0c, DAT_010013a0, DAT_010015e4 (word at 0x01000F0C); with the word at 0x01000F10: the double 0.5 = 0x3FE0000000000000 */
 #define HALF_DOUBLE_HIGH_WORD 0x3FE00000   /* was DAT_01000f10, DAT_010013a4, DAT_010015e8 (word at 0x01000F10); with the word at 0x01000F0C: the double 0.5 = 0x3FE0000000000000 */
-#define DOUBLE_0_POINT_28125_LOW_WORD 0x00000000   /* was DAT_01000f14 (word at 0x01000F14); with the word at 0x01000F18: the double 0.28125 = 0x3FD2000000000000 */
-#define DOUBLE_0_POINT_28125_HIGH_WORD 0x3FD20000   /* was DAT_01000f18 (word at 0x01000F18); with the word at 0x01000F14: the double 0.28125 = 0x3FD2000000000000 */
-#define DOUBLE_1_POINT_801439851_TIMES_TEN_TO_THE_16_LOW_WORD 0x00000000   /* was DAT_01000f8c (word at 0x01000F8C); with the word at 0x01000F90: the double 1.8014398509481984e+16 = 0x4350000000000000 */
-#define DOUBLE_1_POINT_801439851_TIMES_TEN_TO_THE_16_HIGH_WORD 0x43500000   /* was DAT_01000f90 (word at 0x01000F90); with the word at 0x01000F8C: the double 1.8014398509481984e+16 = 0x4350000000000000 */
-#define DOUBLE_2_POINT_356194019_LOW_WORD 0x3FE921FB   /* was DAT_01001368 (word at 0x01001368); with the word at 0x0100136C: the double 2.356194018652102 = 0x4002D97C3FE921FB */
-#define DOUBLE_2_POINT_356194019_HIGH_WORD 0x4002D97C   /* was DAT_0100136c (word at 0x0100136C); with the word at 0x01001368: the double 2.356194018652102 = 0x4002D97C3FE921FB */
-#define DOUBLE_1_POINT_570796327_LOW_WORD 0x54400000   /* was DAT_01001370 (word at 0x01001370); with the word at 0x01001374: the double 1.5707963267341256 = 0x3FF921FB54400000 */
-#define DOUBLE_1_POINT_570796327_HIGH_WORD 0x3FF921FB   /* was DAT_01001374 (word at 0x01001374); with the word at 0x01001370: the double 1.5707963267341256 = 0x3FF921FB54400000 */
-#define DOUBLE_6_POINT_077100507_TIMES_TEN_TO_THE_MINUS_11_LOW_WORD 0x1A626331   /* was DAT_01001384 (word at 0x01001384); with the word at 0x01001388: the double 6.077100506506192e-11 = 0x3DD0B4611A626331 */
-#define DOUBLE_6_POINT_077100507_TIMES_TEN_TO_THE_MINUS_11_HIGH_WORD 0x3DD0B461   /* was DAT_01001388 (word at 0x01001388); with the word at 0x01001384: the double 6.077100506506192e-11 = 0x3DD0B4611A626331 */
-#define DOUBLE_6_POINT_077100506_TIMES_TEN_TO_THE_MINUS_11_LOW_WORD 0x1A600000   /* was DAT_0100138c (word at 0x0100138C); with the word at 0x01001390: the double 6.077100506303966e-11 = 0x3DD0B4611A600000 */
-#define DOUBLE_6_POINT_077100506_TIMES_TEN_TO_THE_MINUS_11_HIGH_WORD 0x3DD0B461   /* was DAT_01001390 (word at 0x01001390); with the word at 0x0100138C: the double 6.077100506303966e-11 = 0x3DD0B4611A600000 */
-#define TWO_OVER_PI_DOUBLE_LOW_WORD 0x6DC9C883   /* was DAT_01001398 (word at 0x01001398); with the word at 0x0100139C: the double 0.6366197723675814 = 0x3FE45F306DC9C883 */
-#define TWO_OVER_PI_DOUBLE_HIGH_WORD 0x3FE45F30   /* was DAT_0100139c (word at 0x0100139C); with the word at 0x01001398: the double 0.6366197723675814 = 0x3FE45F306DC9C883 */
-#define DOUBLE_0_POINT_4260419011_LOW_WORD 0x40000000   /* was DAT_010013b4 (word at 0x010013B4); with the word at 0x010013B8: the double 0.4260419011116028 = 0x3FDB444540000000 */
-#define DOUBLE_0_POINT_4260419011_HIGH_WORD 0x3FDB4445   /* was DAT_010013b8 (word at 0x010013B8); with the word at 0x010013B4: the double 0.4260419011116028 = 0x3FDB444540000000 */
-#define DOUBLE_MINUS_1_POINT_731608246_TIMES_TEN_TO_THE_MINUS_9_LOW_WORD 0x90000000   /* was DAT_010013bc (word at 0x010013BC); with the word at 0x010013C0: the double -1.7316082456808601e-09 = 0xBE1DBFB190000000 */
-#define DOUBLE_MINUS_1_POINT_731608246_TIMES_TEN_TO_THE_MINUS_9_HIGH_WORD 0xBE1DBFB1   /* was DAT_010013c0 (word at 0x010013C0); with the word at 0x010013BC: the double -1.7316082456808601e-09 = 0xBE1DBFB190000000 */
-#define DOUBLE_2_POINT_676900202_LOW_WORD 0xA740A5A7   /* was DAT_010013c4 (word at 0x010013C4); with the word at 0x010013C8: the double 2.6769002024272655 = 0x40056A4AA740A5A7 */
-#define DOUBLE_2_POINT_676900202_HIGH_WORD 0x40056A4A   /* was DAT_010013c8 (word at 0x010013C8); with the word at 0x010013C4: the double 2.6769002024272655 = 0x40056A4AA740A5A7 */
+#define COS_KERNEL_QX_LOW_WORD 0x00000000u   /* was DAT_01000f14 (word at 0x01000F14): with the word at 0x01000F18: the double 0.28125, math_kernel_cos's qx above |x| = 0.78125; kh_mod.h's COS_KERNEL_QX_LOW_WORD, the same */
+#define COS_KERNEL_QX_HIGH_WORD 0x3FD20000   /* was DAT_01000f18 (word at 0x01000F18): with the word at 0x01000F14: the double 0.28125, math_kernel_cos's qx above |x| = 0.78125; kh_mod.h's COS_KERNEL_QX_HIGH_WORD, the same */
+#define TWO_TO_THE_54_LOW_WORD 0x00000000u   /* was DAT_01000f8c (word at 0x01000F8C): with the word at 0x01000F90: the double 2^54 (fdlibm's two54), math_frexp's scale for a subnormal x */
+#define TWO_TO_THE_54_HIGH_WORD 0x43500000u   /* was DAT_01000f90 (word at 0x01000F90): with the word at 0x01000F8C: the double 2^54 (fdlibm's two54), math_frexp's scale for a subnormal x */
+#define THREE_QUARTER_PI_HIGH_WORD 0x4002D97C   /* was DAT_0100136c (word at 0x0100136C): the high word of 3pi/4: math_rem_pio2's bound for the one-step reduction (Ghidra had paired it with the word before, QUARTER_PI_HIGH_WORD, as one double); kh_mod.h's THREE_QUARTER_PI_HIGH_WORD, the same */
+#define HALF_PI_FIRST_33_BITS_LOW_WORD 0x54400000u   /* was DAT_01001370 (word at 0x01001370): with the word at 0x01001374: fdlibm's pio2_1, the first 33 bits of pi/2 (math_rem_pio2); kh_mod.h's HALF_PI_FIRST_33_BITS_LOW_WORD, the same */
+#define HALF_PI_FIRST_33_BITS_HIGH_WORD 0x3FF921FBu   /* was DAT_01001374 (word at 0x01001374): with the word at 0x01001370: fdlibm's pio2_1, the first 33 bits of pi/2 (math_rem_pio2); kh_mod.h's HALF_PI_FIRST_33_BITS_HIGH_WORD, the same */
+#define HALF_PI_FIRST_33_BITS_TAIL_LOW_WORD 0x1A626331u   /* was DAT_01001384 (word at 0x01001384): with the word at 0x01001388: fdlibm's pio2_1t, pi/2 - pio2_1 (math_rem_pio2); kh_mod.h's HALF_PI_FIRST_33_BITS_TAIL_LOW_WORD, the same */
+#define HALF_PI_FIRST_33_BITS_TAIL_HIGH_WORD 0x3DD0B461u   /* was DAT_01001388 (word at 0x01001388): with the word at 0x01001384: fdlibm's pio2_1t, pi/2 - pio2_1 (math_rem_pio2); kh_mod.h's HALF_PI_FIRST_33_BITS_TAIL_HIGH_WORD, the same */
+#define HALF_PI_SECOND_33_BITS_LOW_WORD 0x1A600000u   /* was DAT_0100138c (word at 0x0100138C): with the word at 0x01001390: fdlibm's pio2_2, the second 33 bits of pi/2 (math_rem_pio2); kh_mod.h's HALF_PI_SECOND_33_BITS_LOW_WORD, the same */
+#define HALF_PI_SECOND_33_BITS_HIGH_WORD 0x3DD0B461u   /* was DAT_01001390 (word at 0x01001390): with the word at 0x0100138C: fdlibm's pio2_2, the second 33 bits of pi/2 (math_rem_pio2); kh_mod.h's HALF_PI_SECOND_33_BITS_HIGH_WORD, the same */
+#define TWO_OVER_PI_LOW_WORD 0x6DC9C883u   /* was DAT_01001398 (word at 0x01001398): with the word at 0x0100139C: the double 2/pi = 0x3FE45F306DC9C883 (math_rem_pio2's invpio2); kh_mod.h's TWO_OVER_PI_LOW_WORD, the same */
+#define TWO_OVER_PI_HIGH_WORD 0x3FE45F30u   /* was DAT_0100139c (word at 0x0100139C): with the word at 0x01001398: the double 2/pi = 0x3FE45F306DC9C883 (math_rem_pio2's invpio2); kh_mod.h's TWO_OVER_PI_HIGH_WORD, the same */
+#define REDUCTION_CONSTANT_HIGH_PART_LOW_WORD 0x40000000u   /* was DAT_010013b4 (word at 0x010013B4): with the word at 0x010013B8: the high part of REDUCTION_CONSTANT (math_rem_pio2's large arguments); kh_mod.h's REDUCTION_CONSTANT_HIGH_PART_LOW_WORD, the same */
+#define REDUCTION_CONSTANT_HIGH_PART_HIGH_WORD 0x3FDB4445u   /* was DAT_010013b8 (word at 0x010013B8): with the word at 0x010013B4: the high part of REDUCTION_CONSTANT (math_rem_pio2's large arguments); kh_mod.h's REDUCTION_CONSTANT_HIGH_PART_HIGH_WORD, the same */
+#define REDUCTION_CONSTANT_LOW_PART_LOW_WORD 0x90000000u   /* was DAT_010013bc (word at 0x010013BC): with the word at 0x010013C0: the low part of REDUCTION_CONSTANT (math_rem_pio2's large arguments); kh_mod.h's REDUCTION_CONSTANT_LOW_PART_LOW_WORD, the same */
+#define REDUCTION_CONSTANT_LOW_PART_HIGH_WORD 0xBE1DBFB1u   /* was DAT_010013c0 (word at 0x010013C0): with the word at 0x010013BC: the low part of REDUCTION_CONSTANT (math_rem_pio2's large arguments); kh_mod.h's REDUCTION_CONSTANT_LOW_PART_HIGH_WORD, the same */
+#define REDUCTION_PERIOD_LOW_WORD 0xA740A5A7u   /* was DAT_010013c4 (word at 0x010013C4): with the word at 0x010013C8: K, math_rem_pio2's period for its large arguments (GUESS: what it stands for); kh_mod.h's REDUCTION_PERIOD_LOW_WORD, the same */
+#define REDUCTION_PERIOD_HIGH_WORD 0x40056A4Au   /* was DAT_010013c8 (word at 0x010013C8): with the word at 0x010013C4: K, math_rem_pio2's period for its large arguments (GUESS: what it stands for); kh_mod.h's REDUCTION_PERIOD_HIGH_WORD, the same */
 #define EIGHT_DOUBLE_LOW_WORD 0x00000000   /* was DAT_01001454 (word at 0x01001454); with the word at 0x01001458: the double 8.0 = 0x4020000000000000 */
 #define EIGHT_DOUBLE_HIGH_WORD 0x40200000   /* was DAT_01001458 (word at 0x01001458); with the word at 0x01001454: the double 8.0 = 0x4020000000000000 */
 #define NINE_DOUBLE_LOW_WORD 0x00000000   /* was DAT_0100145c (word at 0x0100145C); with the word at 0x01001460: the double 9.0 = 0x4022000000000000 */
 #define NINE_DOUBLE_HIGH_WORD 0x40220000   /* was DAT_01001460 (word at 0x01001460); with the word at 0x0100145C: the double 9.0 = 0x4022000000000000 */
-#define DOUBLE_0_POINT_6692250506_LOW_WORD 0xA740A5A7   /* was DAT_01001464 (word at 0x01001464); with the word at 0x01001468: the double 0.6692250506068164 = 0x3FE56A4AA740A5A7 */
-#define DOUBLE_0_POINT_6692250506_HIGH_WORD 0x3FE56A4A   /* was DAT_01001468 (word at 0x01001468); with the word at 0x01001464: the double 0.6692250506068164 = 0x3FE56A4AA740A5A7 */
-#define DOUBLE_0_POINT_4260418994_LOW_WORD 0x3E2404E7   /* was DAT_0100146c (word at 0x0100146C); with the word at 0x01001470: the double 0.42604189937999454 = 0x3FDB44453E2404E7 */
-#define DOUBLE_0_POINT_4260418994_HIGH_WORD 0x3FDB4445   /* was DAT_01001470 (word at 0x01001470); with the word at 0x0100146C: the double 0.42604189937999454 = 0x3FDB44453E2404E7 */
-#define DOUBLE_MINUS_0_POINT_1666666667_LOW_WORD 0x55555549   /* was DAT_010015dc (word at 0x010015DC); with the word at 0x010015E0: the double -0.16666666666666632 = 0xBFC5555555555549 */
-#define DOUBLE_MINUS_0_POINT_1666666667_HIGH_WORD 0xBFC55555   /* was DAT_010015e0 (word at 0x010015E0); with the word at 0x010015DC: the double -0.16666666666666632 = 0xBFC5555555555549 */
+#define REDUCTION_QUARTER_PERIOD_LOW_WORD 0xA740A5A7u   /* was DAT_01001464 (word at 0x01001464): with the word at 0x01001468: K/4 (math_rem_pio2's large arguments); kh_mod.h's REDUCTION_QUARTER_PERIOD_LOW_WORD, the same */
+#define REDUCTION_QUARTER_PERIOD_HIGH_WORD 0x3FE56A4Au   /* was DAT_01001468 (word at 0x01001468): with the word at 0x01001464: K/4 (math_rem_pio2's large arguments); kh_mod.h's REDUCTION_QUARTER_PERIOD_HIGH_WORD, the same */
+#define REDUCTION_CONSTANT_LOW_WORD 0x3E2404E7u   /* was DAT_0100146c (word at 0x0100146C): with the word at 0x01001470: C = K / 2pi, math_rem_pio2's large arguments' scale (GUESS: what it stands for); kh_mod.h's REDUCTION_CONSTANT_LOW_WORD, the same */
+#define REDUCTION_CONSTANT_HIGH_WORD 0x3FDB4445u   /* was DAT_01001470 (word at 0x01001470): with the word at 0x0100146C: C = K / 2pi, math_rem_pio2's large arguments' scale (GUESS: what it stands for); kh_mod.h's REDUCTION_CONSTANT_HIGH_WORD, the same */
+#define SIN_KERNEL_S1_LOW_WORD 0x55555549u   /* was DAT_010015dc (word at 0x010015DC): with the word at 0x010015E0: fdlibm's S1 = -1/6, the sine kernel's first coefficient (math_kernel_sin); kh_mod.h's SIN_KERNEL_S1_LOW_WORD, the same */
+#define SIN_KERNEL_S1_HIGH_WORD 0xBFC55555u   /* was DAT_010015e0 (word at 0x010015E0): with the word at 0x010015DC: fdlibm's S1 = -1/6, the sine kernel's first coefficient (math_kernel_sin); kh_mod.h's SIN_KERNEL_S1_HIGH_WORD, the same */
 #define DOUBLE_MINUS_ONE_LOW_WORD 0x00000000   /* was DAT_010019a4 (word at 0x010019A4); with the word at 0x010019A8: the double -1.0 = 0xBFF0000000000000 */
 #define DOUBLE_MINUS_ONE_HIGH_WORD 0xBFF00000   /* was DAT_010019a8 (word at 0x010019A8); with the word at 0x010019A4: the double -1.0 = 0xBFF0000000000000 */
 #define QUARTER_PI_DOUBLE_LOW_WORD 0x54442D18   /* was DAT_010019b0 (word at 0x010019B0); with the word at 0x010019B4: the double 0.7853981633974483 = 0x3FE921FB54442D18 */
 #define QUARTER_PI_DOUBLE_HIGH_WORD 0x3FE921FB   /* was DAT_010019b4 (word at 0x010019B4); with the word at 0x010019B0: the double 0.7853981633974483 = 0x3FE921FB54442D18 */
-#define DOUBLE_3_POINT_061616998_TIMES_TEN_TO_THE_MINUS_17_LOW_WORD 0x33145C07   /* was DAT_010019b8 (word at 0x010019B8); with the word at 0x010019BC: the double 3.061616997868383e-17 = 0x3C81A62633145C07 */
-#define DOUBLE_3_POINT_061616998_TIMES_TEN_TO_THE_MINUS_17_HIGH_WORD 0x3C81A626   /* was DAT_010019bc (word at 0x010019BC); with the word at 0x010019B8: the double 3.061616997868383e-17 = 0x3C81A62633145C07 */
-#define DOUBLE_0_POINT_3333333333_LOW_WORD 0x55555563   /* was DAT_010019d0 (word at 0x010019D0); with the word at 0x010019D4: the double 0.3333333333333341 = 0x3FD5555555555563 */
-#define DOUBLE_0_POINT_3333333333_HIGH_WORD 0x3FD55555   /* was DAT_010019d4 (word at 0x010019D4); with the word at 0x010019D0: the double 0.3333333333333341 = 0x3FD5555555555563 */
+#define QUARTER_PI_TAIL_LOW_WORD 0x33145C07u   /* was DAT_010019b8 (word at 0x010019B8): with the word at 0x010019BC: fdlibm's pio4lo, pi/4 - QUARTER_PI_DOUBLE (math_kernel_tan) */
+#define QUARTER_PI_TAIL_HIGH_WORD 0x3C81A626u   /* was DAT_010019bc (word at 0x010019BC): with the word at 0x010019B8: fdlibm's pio4lo, pi/4 - QUARTER_PI_DOUBLE (math_kernel_tan) */
+#define TAN_KERNEL_T0_LOW_WORD 0x55555563u   /* was DAT_010019d0 (word at 0x010019D0): with the word at 0x010019D4: fdlibm's T[0], about 1/3, the tangent kernel's first coefficient (math_kernel_tan) */
+#define TAN_KERNEL_T0_HIGH_WORD 0x3FD55555u   /* was DAT_010019d4 (word at 0x010019D4): with the word at 0x010019D0: fdlibm's T[0], about 1/3, the tangent kernel's first coefficient (math_kernel_tan) */
 #define TWO_DOUBLE_LOW_WORD 0x00000000   /* was DAT_010019d8 (word at 0x010019D8); with the word at 0x010019DC: the double 2.0 = 0x4000000000000000 */
 #define TWO_DOUBLE_HIGH_WORD 0x40000000   /* was DAT_010019dc (word at 0x010019DC); with the word at 0x010019D8: the double 2.0 = 0x4000000000000000 */
 #define DOUBLE_MINUS_1_POINT_038205979_TIMES_TEN_TO_THE_34_LOW_WORD 0x46FFFE00   /* was DAT_01005eb0 (word at 0x01005EB0); with the word at 0x01005EB4: the double -1.038205978920834e+34 = 0xC6FFFE0046FFFE00 */
@@ -2627,5 +2620,71 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define DOUBLE_5_POINT_036114712_TIMES_TEN_TO_THE_23_HIGH_WORD 0x44DAA935   /* was DAT_0102f3d0 (word at 0x0102F3D0); with the word at 0x0102F3CC: the double 5.036114711907845e+23 = 0x44DAA93548A005A5 */
 #define DOUBLE_NOT_A_NUMBER_LOW_WORD 0x00000000   /* was DAT_0103ee74 (word at 0x0103EE74); with the word at 0x0103EE78: the double nan = 0x7FF8000000000000 */
 #define DOUBLE_NOT_A_NUMBER_HIGH_WORD 0x7FF80000   /* was DAT_0103ee78 (word at 0x0103EE78); with the word at 0x0103EE74: the double nan = 0x7FF8000000000000 */
+
+/* The C library's math (fdlibm; math_cos, math_sin, math_tan, math_sqrt and their kernels, swv21brew.c):
+   the words Ghidra had not named, the errno values, the coefficient tables and the doubles the code
+   passes to the soft-float routines, as float64. The same values as kh.mod's (kh_mod.h's names). */
+#define HALF_PI_SECOND_33_BITS_TAIL_LOW_WORD  0x2E037073u  /* word at 0x0100137C, with the word at 0x01001380: fdlibm's pio2_2t, pi/2 - pio2_1 - pio2_2 (math_rem_pio2); kh_mod.h's, the same */
+#define HALF_PI_SECOND_33_BITS_TAIL_HIGH_WORD 0x3BA3198Au  /* word at 0x01001380 */
+#define NAN_DOUBLE_LOW_WORD  0x00000001u   /* words at 0x01000624, 0x01000808, 0x01000878 and 0x01000920 (the first was INTEGER_1), with the high words after them: the quiet NaN 0x7FF80000_00000001 math_cos, math_sin, math_sqrt and math_tan return for an argument outside their domain, after errno = EDOM; kh_mod.h's NAN_DOUBLE_LOW_WORD, the same */
+#define NAN_DOUBLE_HIGH_WORD 0x7FF80000u   /* words at 0x01000628, 0x0100080C, 0x0100087C and 0x01000924 */
+#define ERRNO_EDOM   1   /* errno: an argument outside the function's domain (the ARM C library's EDOM); kh_mod.h's, the same */
+#define ERRNO_ERANGE 2   /* errno: a result out of range (the ARM C library's ERANGE; double_to_float_checked) */
+static const uint32 COS_KERNEL_TABLE[12] = {   /* 0x01042864: math_kernel_cos's six coefficients C1 - C6 (fdlibm's), kh_mod.h's, the same */
+  0x5555554C,0x3FA55555,0x16C15177,0xBF56C16C,0x19CB1590,0x3EFA01A0,0x809C52AD,0xBE927E4F,
+  0xBDB4B1C4,0x3E21EE9E,0xBE8838D4,0xBDA8FAE9
+};
+static const uint32 LARGE_ARGUMENT_SCALE_TABLE[36] = {   /* 0x01042894: math_rem_pio2's scales for |x| >= 2^106, kh_mod.h's, the same */
+  0x66C0E65C,0x3CA03923,0x486F5BA8,0x3954C2B1,0xCAF7C76B,0xB6254068,0x84BD9AC5,0x32E39207,
+  0x1EFD4BE4,0x2FA6702F,0x7AC65E97,0xAC491D0B,0xAA3BC92E,0x2903BD1A,0xC9A22250,0xA5DEF596,
+  0x9555FDD5,0x22A2B780,0x046A611E,0x9F638C87,0x916FA3B6,0x1BFEC8DD,0xDC0E352B,0x18D6C252,
+  0xB54C4D89,0x958977F8,0x4C55AC6B,0x91CAAFB6,0x593C7F16,0x8EF7690B,0x41E9C6C7,0x0BE571A3,
+  0x8851AAAD,0x88A3BDD9,0x94F3DE7D,0x0562D533
+};
+static const uint32 HALF_PI_PIECES_TABLE[12] = {   /* 0x01042924: pi/2 in 33-bit pieces, each with its tail (pio2_1, pio2_1t, pio2_2, pio2_2t, pio2_3, pio2_3t), math_rem_pio2's, kh_mod.h's, the same */
+  0x54400000,0x3FF921FB,0x1A626331,0x3DD0B461,0x1A600000,0x3DD0B461,0x2E037073,0x3BA3198A,
+  0x2E000000,0x3BA3198A,0x252049C1,0x397B839A
+};
+static const uint32 SIN_KERNEL_TABLE[10] = {   /* 0x01042954: math_kernel_sin's five coefficients S2 - S6 (fdlibm's), kh_mod.h's, the same */
+  0x1110F8A6,0x3F811111,0x19C161D5,0xBF2A01A0,0x57B1FE7D,0x3EC71DE3,0x8A2B9CEB,0xBE5AE5E6,
+  0x5ACFD57C,0x3DE5D93A
+};
+static const uint32 TAN_KERNEL_ODD_TABLE[12] = {   /* 0x0104297C: math_kernel_tan's T[1], T[3], ... T[11] (fdlibm's), the polynomial in x^4 for r */
+  0x1110FE7A,0x3FC11111,0x8406D637,0x3F9664F4,0xC9560328,0x3F6D6D22,0xF2F26501,0x3F4344D8,
+  0xA03792A6,0x3F147E88,0xDB605373,0xBEF375CB
+};
+static const uint32 TAN_KERNEL_EVEN_TABLE[12] = {   /* 0x010429AC: math_kernel_tan's T[2], T[4], ... T[12] (fdlibm's), the polynomial in x^4 for v */
+  0x1BB341FE,0x3FABA1BA,0xE96E8493,0x3F8226E3,0xFEE08315,0x3F57DBC8,0x1A8D1068,0x3F3026F7,
+  0x32F0A7E9,0x3F12B80F,0x74BF7AD4,0x3EFB2A70
+};
+static const float64 ZERO_DOUBLE = { ZERO_DOUBLE_LOW_WORD, ZERO_DOUBLE_HIGH_WORD };
+static const float64 ONE_DOUBLE = { ONE_DOUBLE_LOW_WORD, ONE_DOUBLE_HIGH_WORD };
+static const float64 DOUBLE_MINUS_ONE = { DOUBLE_MINUS_ONE_LOW_WORD, DOUBLE_MINUS_ONE_HIGH_WORD };
+static const float64 HALF_DOUBLE = { HALF_DOUBLE_LOW_WORD, HALF_DOUBLE_HIGH_WORD };
+static const float64 TWO_DOUBLE = { TWO_DOUBLE_LOW_WORD, TWO_DOUBLE_HIGH_WORD };
+static const float64 EIGHT_DOUBLE = { EIGHT_DOUBLE_LOW_WORD, EIGHT_DOUBLE_HIGH_WORD };
+static const float64 NINE_DOUBLE = { NINE_DOUBLE_LOW_WORD, NINE_DOUBLE_HIGH_WORD };
+static const float64 TWO_TO_THE_54 = { TWO_TO_THE_54_LOW_WORD, TWO_TO_THE_54_HIGH_WORD };
+static const float64 TWO_OVER_PI = { TWO_OVER_PI_LOW_WORD, TWO_OVER_PI_HIGH_WORD };
+static const float64 QUARTER_PI_DOUBLE = { QUARTER_PI_DOUBLE_LOW_WORD, QUARTER_PI_DOUBLE_HIGH_WORD };
+static const float64 QUARTER_PI_TAIL = { QUARTER_PI_TAIL_LOW_WORD, QUARTER_PI_TAIL_HIGH_WORD };
+static const float64 HALF_PI_FIRST_33_BITS =
+  { HALF_PI_FIRST_33_BITS_LOW_WORD, HALF_PI_FIRST_33_BITS_HIGH_WORD };
+static const float64 HALF_PI_FIRST_33_BITS_TAIL =
+  { HALF_PI_FIRST_33_BITS_TAIL_LOW_WORD, HALF_PI_FIRST_33_BITS_TAIL_HIGH_WORD };
+static const float64 HALF_PI_SECOND_33_BITS =
+  { HALF_PI_SECOND_33_BITS_LOW_WORD, HALF_PI_SECOND_33_BITS_HIGH_WORD };
+static const float64 HALF_PI_SECOND_33_BITS_TAIL =
+  { HALF_PI_SECOND_33_BITS_TAIL_LOW_WORD, HALF_PI_SECOND_33_BITS_TAIL_HIGH_WORD };
+static const float64 REDUCTION_CONSTANT = { REDUCTION_CONSTANT_LOW_WORD, REDUCTION_CONSTANT_HIGH_WORD };
+static const float64 REDUCTION_CONSTANT_HIGH_PART =
+  { REDUCTION_CONSTANT_HIGH_PART_LOW_WORD, REDUCTION_CONSTANT_HIGH_PART_HIGH_WORD };
+static const float64 REDUCTION_CONSTANT_LOW_PART =
+  { REDUCTION_CONSTANT_LOW_PART_LOW_WORD, REDUCTION_CONSTANT_LOW_PART_HIGH_WORD };
+static const float64 REDUCTION_PERIOD = { REDUCTION_PERIOD_LOW_WORD, REDUCTION_PERIOD_HIGH_WORD };
+static const float64 REDUCTION_QUARTER_PERIOD =
+  { REDUCTION_QUARTER_PERIOD_LOW_WORD, REDUCTION_QUARTER_PERIOD_HIGH_WORD };
+static const float64 SIN_KERNEL_S1 = { SIN_KERNEL_S1_LOW_WORD, SIN_KERNEL_S1_HIGH_WORD };
+static const float64 TAN_KERNEL_T0 = { TAN_KERNEL_T0_LOW_WORD, TAN_KERNEL_T0_HIGH_WORD };
 
 #endif /* SWV21BREW_H */

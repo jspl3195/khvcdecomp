@@ -17,23 +17,6 @@
 #include "swv_types.h"
 #include "kh_types.h"
 
-/* Comparisons of two float64 on their words, with no C floating type: the comparison a caller's branch
-   makes after double_compare_equal / _greater / _less (which leave the result in the flags), written
-   after the comma. +0 == -0; every comparison is false for a NaN, so the negations stand for the
-   branches a NaN takes. a > b is DOUBLE_LESS(b,a), a >= b DOUBLE_LESS_EQUAL(b,a). Macros, not calls; the
-   arguments are evaluated more than once. */
-#define DOUBLE_IS_NAN(a) (((a).high << 1 | ((a).low != 0)) > 0xFFE00000u)
-#define DOUBLE_IS_ZERO(a) (((a).high << 1 | (a).low) == 0)
-#define DOUBLE_WORDS_LESS(a,b) ((a).high < (b).high || ((a).high == (b).high && (a).low < (b).low))
-#define DOUBLE_EQUAL(a,b) \
-  (!DOUBLE_IS_NAN(a) && !DOUBLE_IS_NAN(b) && \
-   (((a).high == (b).high && (a).low == (b).low) || (DOUBLE_IS_ZERO(a) && DOUBLE_IS_ZERO(b))))
-/* both negative: the larger magnitude is the smaller; signs differ: the negative one; else the words */
-#define DOUBLE_LESS(a,b) \
-  (!DOUBLE_IS_NAN(a) && !DOUBLE_IS_NAN(b) && !(DOUBLE_IS_ZERO(a) && DOUBLE_IS_ZERO(b)) && \
-   ((int32)((a).high & (b).high) < 0 ? DOUBLE_WORDS_LESS(b,a) : \
-    (int32)((a).high ^ (b).high) < 0 ? (int32)(a).high < 0 : DOUBLE_WORDS_LESS(a,b)))
-#define DOUBLE_LESS_EQUAL(a,b) (DOUBLE_LESS(a,b) || DOUBLE_EQUAL(a,b))
 typedef uint64 undefined8;
 /* The carry out of a + b; whether a + b and a - b overflow as signed 32-bit numbers (Ghidra's CARRY4,
    SCARRY4 and SBORROW4). */

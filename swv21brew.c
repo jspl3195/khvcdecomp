@@ -1,21 +1,17 @@
-/*
- * swv21brew.c - full decompilation of dumps/mod/14957/swv21brew.mod
- *
- * Source module : dumps/mod/14957/swv21brew.mod (273188 bytes)
- * SHA-256       : 1e76412e158bc3948bf6ad173b181368e0f0d554d6b0e1488a29402d96b0cdab
- * Ghidra base   : 0x01000000 (= khvcemu load address); file offset = address - 0x1000000
- * Functions     : 1305 from Ghidra + hand-written ones Ghidra has no function for
- * Loaded by khvcemu on kh.mod's first ISHELL_CreateInstance(0x0102bbfc) (khvcemu/runtime.py:267-288).
- * Calls into it: AEEMod_Load, AEEMod_CreateInstance, then the ISwerve / engine-object vtables from kh.mod.
- * This is the original code: khvcemu's speed patches (khvcemu/swerve_patch.py) are not applied or referenced.
- * 112 vtable methods were turned into functions by ghidra_scripts/CreateFunctionsFromList.java.
- * Class names: see SwerveClassId in swv_types.h; per-class vtable slots beyond the shared 3 are not named yet.
- *
- * Ghidra output, lightly post-processed: helper-table calls rewritten to g_pHelperFuncs->name
- * (only where the literal-pool arithmetic provably yields module base - 4), bogus
- * namespaces removed. NOT meant to compile; kept as a readable listing for study.
- * Comments starting "GUESS:" mark names or meanings that are inferred, with the evidence.
- */
+/* * swv21brew.c - full decompilation of dumps/mod/14957/swv21brew.mod * * Source module :
+   dumps/mod/14957/swv21brew.mod (273188 bytes) * SHA-256 :
+   1e76412e158bc3948bf6ad173b181368e0f0d554d6b0e1488a29402d96b0cdab * Ghidra base : 0x01000000 (=
+   khvcemu load address); file offset = address - 0x1000000 * Functions : 1305 from Ghidra +
+   hand-written ones Ghidra has no function for * Loaded by khvcemu on kh.mod's first
+   ISHELL_CreateInstance(0x0102bbfc) (khvcemu/runtime.py:267-288). * Calls into it: AEEMod_Load,
+   AEEMod_CreateInstance, then the ISwerve / engine-object vtables from kh.mod. * This is the original
+   code: khvcemu's speed patches (khvcemu/swerve_patch.py) are not applied or referenced. * 112 vtable
+   methods were turned into functions by ghidra_scripts/CreateFunctionsFromList.java. * Class names: see
+   SwerveClassId in swv_types.h; per-class vtable slots beyond the shared 3 are not named yet. * *
+   Ghidra output, lightly post-processed: helper-table calls rewritten to g_pHelperFuncs->name * (only
+   where the literal-pool arithmetic provably yields module base - 4), bogus * namespaces removed. NOT
+   meant to compile; kept as a readable listing for study. * Comments starting "GUESS:" mark names or
+   meanings that are inferred, with the evidence. */
 
 #include "swv21brew.h"
 
@@ -386,249 +382,211 @@ void swv_longjmp(uint32 *env,int32 val)
   (*(code *)(env[3] & ~3u))(val);
 }
 
-/* ==== 0x01000550  (file offset 0x00550)  FUN_01000550 ================================================ */
-undefined4 FUN_01000550(int param_1,uint param_2)
+/* ==== 0x01000550  (file offset 0x00550)  math_cos ==================================================== */
+/* GUESS: name (the routine is certain: the C library's cos, fdlibm's cos). |x| <= pi/4 (the high word
+   up to QUARTER_PI_HIGH_WORD): the cosine kernel math_kernel_cos of x and 0.0. +-Inf sets errno to EDOM
+   (set_errno) and gives the quiet NaN NAN_DOUBLE_*; a NaN gives x + x. Otherwise rem_pio2
+   (math_rem_pio2) reduces x to y[0] + y[1] and n, and by n mod 4: the cosine kernel (0), minus the sine
+   kernel math_kernel_sin (1), minus the cosine kernel (2), the sine kernel (3), of y. The 0 case and
+   |x| <= pi/4 share the kernel's call (0x01000570). The range tests are the binary's two-step compares,
+   written as single ones (Ghidra had read a fourth argument for rem_pio2, r3, which it does not take).
+   Called by FUN_0100e4e8, FUN_01012908 and FUN_01028344. The same code, word for word apart from the
+   branch and call offsets, as kh.mod's math_cos (0x001007F4; kh_mod.c), from which this rewrite is
+   taken. Verified against the binary under emulation (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and
+   the trap float_raise_exception stubbed): 100,000 cases (special values, the status words, edge and
+   random arguments), the result, the status word, errno and the calls the same, 0 mismatches. */
+float64 math_cos(float64 x)
 
 {
-  undefined4 uVar1;
-  uint uVar2;
-  int iVar3;
-  int iVar4;
-  bool bVar5;
-  bool bVar6;
-  int iStack_14;
-  uint uStack_10;
-  undefined4 uStack_c;
-  undefined4 uStack_8;
-  
-  uVar2 = param_2 & 0x7fffffff;
-  if (HIGH_WORD_OF_DOUBLE_0_POINT_7853980064 < (int)uVar2) {
-    bVar6 = SCARRY4(uVar2,-0x70000000);
-    iVar3 = uVar2 + 0x90000000;
-    bVar5 = iVar3 == 0;
-    iVar4 = iVar3;
-    if (0x6fffffff < uVar2) {
-      bVar6 = SBORROW4(iVar3,0xff00000);
-      iVar4 = uVar2 + 0x80100000;
-      bVar5 = iVar3 == 0xff00000;
+  float64 result;
+  float64 y[2];             /* the argument for the kernels: x and 0.0, or rem_pio2's head and tail */
+  uint32 ix = x.high & 0x7fffffff;
+  uint32 quadrant;
+
+  y[0] = x;
+  MAKE_WORDS(y[1],ZERO_DOUBLE_HIGH_WORD,ZERO_DOUBLE_LOW_WORD);
+  if (ix > QUARTER_PI_HIGH_WORD) {
+    if (ix == 0x7ff00000 && x.low == 0) {   /* +-Inf */
+      set_errno(ERRNO_EDOM);
+      return MAKE_WORDS(result,NAN_DOUBLE_HIGH_WORD,NAN_DOUBLE_LOW_WORD);
     }
-    if (bVar5) {
-      if (param_1 == 0) {
-        FUN_01000938(1);
-        return INTEGER_1;
-      }
+    if (ix >= 0x7ff00000)
+      return swv_dadd(x,x);             /* a NaN */
+    quadrant = (uint32)math_rem_pio2(x,y) & 3;
+    if (quadrant == 1) {
+      result = math_kernel_sin(y[0],y[1],1);
+      result.high ^= 0x80000000;
+      return result;
     }
-    else if (iVar4 < 0 != bVar6) {
-      uVar2 = FUN_01000f94(param_1,param_2,&iStack_14,INTEGER_0);
-      uVar2 = uVar2 & 3;
-      param_1 = iStack_14;
-      param_2 = uStack_10;
-      if (uVar2 != 0) {
-        if (uVar2 == 1) {
-          uVar1 = FUN_01001474(iStack_14,uStack_10,uStack_c,uStack_8,1);
-          return uVar1;
-        }
-        if (uVar2 == 2) {
-          uVar1 = FUN_01000d48(iStack_14,uStack_10,uStack_c,uStack_8);
-          return uVar1;
-        }
-        uVar1 = FUN_01001474(iStack_14,uStack_10,uStack_c,uStack_8,1);
-        return uVar1;
-      }
-      goto LAB_01000570;
+    if (quadrant == 2) {
+      result = math_kernel_cos(y[0],y[1]);
+      result.high ^= 0x80000000;
+      return result;
     }
-    uVar1 = FUN_0103d58c(param_1,param_2,param_1,param_2);
+    if (quadrant == 3)
+      return math_kernel_sin(y[0],y[1],1);
   }
-  else {
-LAB_01000570:
-    uVar1 = FUN_01000d48(param_1,param_2);
-  }
-  return uVar1;
+  return math_kernel_cos(y[0],y[1]);
 }
 
-/* ==== 0x0100062C  (file offset 0x0062C)  FUN_0100062c ================================================ */
-undefined4 FUN_0100062c(undefined4 param_1,undefined4 param_2,undefined4 param_3,uint param_4)
+/* ==== 0x0100062C  (file offset 0x0062C)  double_to_float_checked ===================================== */
+/* GUESS: name. A double -> float conversion with the C library's range checks: swv_d2f(x), and the
+   float exponent x's frexp (math_frexp) gives (+ 0x7e). At 0xff or above (an overflow): errno = ERANGE
+   (set_errno) and the float +-Inf by x's sign (swv_dcmp_b against 0.0; WORD_HEXADECIMAL_FF800000 for x
+   < 0, WORD_HEXADECIMAL_7F800000 otherwise). At 0 or below with x not 0 (an underflow):
+   swv_fp_status(INTEGER_2056, 0) clears the underflow flag and its trap enable (bits 3 and 11) and
+   returns the old word, and swv_fp_status(INTEGER_2056, old) then leaves (old & ~0x808) ^ old's
+   writable bits: of those only the old 0x808 ones (the calls at 0x0100068c and 0x0100069c); errno =
+   ERANGE when the converted float is 0 (swv_fcmp_a), and the result is 0.0f either way. Otherwise the
+   converted float. Ghidra had passed r2:r3 as two more parameters. Its caller is
+   swvCamera_UpdateProjection (the tangent of the field of view). Verified against the binary under
+   emulation (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap float_raise_exception stubbed):
+   100,000 cases (special values, the status words, edge and random arguments), the result, the status
+   word, errno and the calls the same, 0 mismatches. */
+uint32 double_to_float_checked(float64 x)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  uint uVar3;
-  undefined1 uVar4;
-  uint local_20;
-  
-  local_20 = param_4;
-  FUN_01000f1c(param_1,param_2,&local_20);
-  uVar3 = local_20 + 0x7e;
-  local_20 = uVar3;
-  uVar1 = FUN_0103d3d4(param_1,param_2);
-  uVar4 = uVar3 == 0;
-  if ((0 < (int)uVar3) || (FUN_0103e10c(param_1,param_2,ZERO_DOUBLE_LOW_WORD,ZERO_DOUBLE_HIGH_WORD), (bool)uVar4)) {
-    uVar4 = 0xfe < local_20;
-    if (0xfe < (int)local_20) {
-      FUN_01000938(2);
-      FUN_0103e26c(param_1,param_2,ZERO_DOUBLE_LOW_WORD,ZERO_DOUBLE_HIGH_WORD);
-      uVar1 = WORD_HEXADECIMAL_FF800000;
-      if ((bool)uVar4) {
-        uVar1 = WORD_HEXADECIMAL_7F800000;
-      }
-    }
+  int32 exponent;
+  uint32 result;
+  uint32 status;
+
+  math_frexp(x,&exponent);
+  exponent += 0x7e;                     /* the float's biased exponent */
+  result = swv_d2f(x);
+  if (exponent > 0 || (swv_dcmp_a(x,ZERO_DOUBLE), DOUBLE_EQUAL(x,ZERO_DOUBLE))) {
+    if (exponent < 0xff)
+      return result;
+    set_errno(ERRNO_ERANGE);            /* overflow: +-Inf */
+    if ((swv_dcmp_b(x,ZERO_DOUBLE), DOUBLE_LESS(x,ZERO_DOUBLE)))
+      return WORD_HEXADECIMAL_FF800000;
+    return WORD_HEXADECIMAL_7F800000;
   }
-  else {
-    uVar2 = swv_fp_status(INTEGER_2056,0);
-    swv_fp_status(INTEGER_2056,uVar2);
-    swv_fcmp_a(uVar1,0);
-    if ((bool)uVar4) {
-      FUN_01000938(2);
-    }
-    uVar1 = 0;
-  }
-  return uVar1;
+  status = swv_fp_status(INTEGER_2056,0);   /* underflow */
+  swv_fp_status(INTEGER_2056,status);
+  if ((swv_fcmp_a(result,0), FLOAT_EQ(result,0)))
+    set_errno(ERRNO_ERANGE);
+  return 0;
 }
 
-/* ==== 0x01000728  (file offset 0x00728)  FUN_01000728 ================================================ */
-undefined4 FUN_01000728(int param_1,uint param_2)
+/* ==== 0x01000728  (file offset 0x00728)  math_sin ==================================================== */
+/* GUESS: name (the routine is certain: the C library's sin, fdlibm's sin). |x| <= pi/4 (the high word
+   up to QUARTER_PI_HIGH_WORD): the sine kernel math_kernel_sin of x, 0.0 and 0 (no tail). +-Inf sets
+   errno to EDOM (set_errno) and gives the quiet NaN NAN_DOUBLE_*; a NaN gives x + x. Otherwise rem_pio2
+   (math_rem_pio2) reduces x to y[0] + y[1] and n, and by n mod 4: the sine kernel with the tail (0),
+   the cosine kernel math_kernel_cos (1), minus the sine kernel (2), minus the cosine kernel (3), of y.
+   The 0 case and |x| <= pi/4 share the kernel's call (0x010007d8). The range tests are the binary's
+   two-step compares, written as single ones. Called by FUN_0100e4e8, FUN_01024338 and FUN_01028344. The
+   same code, word for word apart from the branch and call offsets, as kh.mod's math_sin (0x001008D0;
+   kh_mod.c), from which this rewrite is taken. Verified against the binary under emulation (unicorn;
+   swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap float_raise_exception stubbed): 100,000 cases
+   (special values, the status words, edge and random arguments), the result, the status word, errno and
+   the calls the same, 0 mismatches. */
+float64 math_sin(float64 x)
 
 {
-  uint uVar1;
-  int iVar2;
-  int iVar3;
-  bool bVar4;
-  bool bVar5;
-  undefined4 uVar6;
-  int iStack_14;
-  uint uStack_10;
-  undefined4 uStack_c;
-  undefined4 uStack_8;
-  
-  uVar1 = param_2 & 0x7fffffff;
-  if (HIGH_WORD_OF_DOUBLE_0_POINT_7853980064 < (int)uVar1) {
-    bVar5 = SCARRY4(uVar1,-0x70000000);
-    iVar2 = uVar1 + 0x90000000;
-    bVar4 = iVar2 == 0;
-    iVar3 = iVar2;
-    if (0x6fffffff < uVar1) {
-      bVar5 = SBORROW4(iVar2,0xff00000);
-      iVar3 = uVar1 + 0x80100000;
-      bVar4 = iVar2 == 0xff00000;
+  float64 result;
+  float64 y[2];             /* the argument for the kernels: x and 0.0, or rem_pio2's head and tail */
+  uint32 ix = x.high & 0x7fffffff;
+  uint32 quadrant;
+  int32 tail = 0;           /* the sine kernel's third argument: y[1] is a tail to use */
+
+  y[0] = x;
+  MAKE_WORDS(y[1],ZERO_DOUBLE_HIGH_WORD,ZERO_DOUBLE_LOW_WORD);
+  if (ix > QUARTER_PI_HIGH_WORD) {
+    if (ix == 0x7ff00000 && x.low == 0) {   /* +-Inf */
+      set_errno(ERRNO_EDOM);
+      return MAKE_WORDS(result,NAN_DOUBLE_HIGH_WORD,NAN_DOUBLE_LOW_WORD);
     }
-    if (bVar4) {
-      if (param_1 == 0) {
-        FUN_01000938(1);
-        return INTEGER_1;
-      }
+    if (ix >= 0x7ff00000)
+      return swv_dadd(x,x);             /* a NaN */
+    quadrant = (uint32)math_rem_pio2(x,y) & 3;
+    if (quadrant == 1)
+      return math_kernel_cos(y[0],y[1]);
+    if (quadrant == 2) {
+      result = math_kernel_sin(y[0],y[1],1);
+      result.high ^= 0x80000000;
+      return result;
     }
-    else if (iVar3 < 0 != bVar5) {
-      uVar1 = FUN_01000f94(param_1,param_2,&iStack_14);
-      uVar1 = uVar1 & 3;
-      if (uVar1 != 0) {
-        if (uVar1 == 1) {
-          uVar6 = FUN_01000d48(iStack_14,uStack_10,uStack_c,uStack_8);
-          return uVar6;
-        }
-        if (uVar1 == 2) {
-          uVar6 = FUN_01001474(iStack_14,uStack_10,uStack_c,uStack_8,1);
-          return uVar6;
-        }
-        uVar6 = FUN_01000d48(iStack_14,uStack_10,uStack_c,uStack_8);
-        return uVar6;
-      }
-      uVar6 = 1;
-      param_1 = iStack_14;
-      param_2 = uStack_10;
-      goto LAB_010007d8;
+    if (quadrant == 3) {
+      result = math_kernel_cos(y[0],y[1]);
+      result.high ^= 0x80000000;
+      return result;
     }
-    uVar6 = FUN_0103d58c(param_1,param_2,param_1,param_2);
+    tail = 1;
   }
-  else {
-    uVar6 = 0;
-    uStack_c = ZERO_DOUBLE_LOW_WORD;
-    uStack_8 = ZERO_DOUBLE_HIGH_WORD;
-LAB_010007d8:
-    uVar6 = FUN_01001474(param_1,param_2,uStack_c,uStack_8,uVar6);
-  }
-  return uVar6;
+  return math_kernel_sin(y[0],y[1],tail);
 }
 
-/* ==== 0x01000810  (file offset 0x00810)  FUN_01000810 ================================================ */
-undefined4 FUN_01000810(uint param_1,uint param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01000810  (file offset 0x00810)  math_sqrt =================================================== */
+/* GUESS: name (the routine is certain: the C library's sqrt). The domain check before the soft-float
+   square root, swv_dsqrt: a NaN (0x7ff00000 - (|high| | low != 0) below zero, 0x01000814 - 0x0100082c)
+   and any x >= 0.0, -0 included (swv_dcmp_c, `bhs` at 0x01000848), go to swv_dsqrt; a negative x sets
+   errno to EDOM (set_errno) and gives the quiet NaN NAN_DOUBLE_HIGH_WORD:NAN_DOUBLE_LOW_WORD
+   (0x01000854), without a floating-point exception. The same as kh.mod's math_sqrt (0x001009B8;
+   kh_mod.c), compiled a little differently (the same calls in the same order), from which this rewrite
+   is taken. Ghidra had read r2:r3 as two more parameters and returned r0 only. Called by FUN_0100a02c,
+   FUN_0100e4e8, FUN_0100f1fc, FUN_01012908, FUN_010146c8, FUN_0101a89c, FUN_01024338, FUN_010246a0 and
+   FUN_01028030. Verified against the binary under emulation (unicorn; swv_GetFpStatusPtr,
+   swv_GetErrnoPtr and the trap float_raise_exception stubbed): 100,000 cases (special values, the
+   status words, edge and random arguments), the result, the status word, errno and the calls the same,
+   0 mismatches. */
+float64 math_sqrt(float64 x)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  bool bVar3;
-  
-  iVar2 = 0x7ff00000 - (param_2 & 0x7fffffff | (param_1 | -param_1) >> 0x1f);
-  bVar3 = (bool)((byte)((uint)iVar2 >> 0x1e) & 1);
-  if ((iVar2 < 0) || (FUN_0103e2ec(param_1,param_2,ZERO_DOUBLE_LOW_WORD,ZERO_DOUBLE_HIGH_WORD,param_4), bVar3)) {
-    uVar1 = FUN_0103e908(param_1,param_2);
-  }
-  else {
-    FUN_01000938(1);
-    uVar1 = INTEGER_1;
-  }
-  return uVar1;
+  float64 result;
+
+  if (DOUBLE_IS_NAN(x) ||
+      (swv_dcmp_c(x,ZERO_DOUBLE), !DOUBLE_LESS(x,ZERO_DOUBLE)))   /* x >= 0.0, -0 too */
+    return swv_dsqrt(x);
+  set_errno(ERRNO_EDOM);
+  return MAKE_WORDS(result,NAN_DOUBLE_HIGH_WORD,NAN_DOUBLE_LOW_WORD);
 }
 
-/* ==== 0x01000880  (file offset 0x00880)  FUN_01000880 ================================================ */
-undefined4 FUN_01000880(int param_1,uint param_2)
+/* ==== 0x01000880  (file offset 0x00880)  math_tan ==================================================== */
+/* GUESS: name (the routine is certain: the C library's tan, fdlibm's tan, in the shape of math_sin and
+   math_cos). |x| <= pi/4 (the high word up to QUARTER_PI_HIGH_WORD): the tangent kernel math_kernel_tan
+   of x, 0.0 and 1. +-Inf sets errno to EDOM (set_errno) and gives the quiet NaN NAN_DOUBLE_*; a NaN
+   gives x + x. Otherwise rem_pio2 (math_rem_pio2) reduces x to y[0] + y[1] and n, and the kernel of y
+   gives tan (n even, 1) or -1/tan (n odd, -1). The range tests are the binary's two-step compares
+   (0x010008b0 - 0x010008dc), written as single ones. Ghidra had lost the kernel's arguments. Its caller
+   is swvCamera_UpdateProjection (the field of view's tangent). Verified against the binary under
+   emulation (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap float_raise_exception stubbed):
+   100,000 cases (special values, the status words, edge and random arguments), the result, the status
+   word, errno and the calls the same, 0 mismatches. */
+float64 math_tan(float64 x)
 
 {
-  undefined4 uVar1;
-  uint uVar2;
-  int iVar3;
-  bool bVar4;
-  bool bVar5;
-  int iVar6;
-  int iStack_14;
-  uint uStack_10;
-  undefined4 uStack_c;
-  undefined4 uStack_8;
-  
-  uVar2 = param_2 & 0x7fffffff;
-  if (HIGH_WORD_OF_DOUBLE_0_POINT_7853980064 < (int)uVar2) {
-    bVar5 = SCARRY4(uVar2,-0x70000000);
-    iVar3 = uVar2 + 0x90000000;
-    bVar4 = iVar3 == 0;
-    iVar6 = iVar3;
-    if (0x6fffffff < uVar2) {
-      bVar5 = SBORROW4(iVar3,0xff00000);
-      iVar6 = uVar2 + 0x80100000;
-      bVar4 = iVar3 == 0xff00000;
-    }
-    if (bVar4) {
-      if (param_1 == 0) {
-        FUN_01000938(1);
-        return INTEGER_1;
-      }
-    }
-    else if (iVar6 < 0 != bVar5) {
-      uVar2 = FUN_01000f94(param_1,param_2,&iStack_14);
-      iVar6 = (uVar2 & 1) * -2 + 1;
-      param_1 = iStack_14;
-      param_2 = uStack_10;
-      goto LAB_0100090c;
-    }
-    uVar1 = FUN_0103d58c(param_1,param_2,param_1,param_2);
+  float64 result;
+  float64 y[2];             /* rem_pio2's head and tail */
+  uint32 ix = x.high & 0x7fffffff;
+  int32 n;
+
+  if ((int32)ix <= QUARTER_PI_HIGH_WORD)   /* no reduction */
+    return math_kernel_tan(x,ZERO_DOUBLE,1);
+  if (ix == 0x7ff00000 && x.low == 0) {   /* +-Inf */
+    set_errno(ERRNO_EDOM);
+    return MAKE_WORDS(result,NAN_DOUBLE_HIGH_WORD,NAN_DOUBLE_LOW_WORD);
   }
-  else {
-    iVar6 = 1;
-    uStack_c = ZERO_DOUBLE_LOW_WORD;
-    uStack_8 = ZERO_DOUBLE_HIGH_WORD;
-LAB_0100090c:
-    uVar1 = FUN_010015ec(param_1,param_2,uStack_c,uStack_8,iVar6);
-  }
-  return uVar1;
+  if (ix >= 0x7ff00000)
+    return swv_dadd(x,x);               /* a NaN */
+  n = math_rem_pio2(x,y);
+  return math_kernel_tan(y[0],y[1],1 - ((n & 1) << 1));
 }
 
-/* ==== 0x01000938  (file offset 0x00938)  FUN_01000938 ================================================ */
-void FUN_01000938(undefined4 param_1)
+/* ==== 0x01000938  (file offset 0x00938)  set_errno =================================================== */
+/* GUESS: name (the routine is certain: it stores `value` into the engine's errno, swv_GetErrnoPtr; ARM's C
+   library has the same routine as __set_errno). Its callers, math_cos, math_sin, math_tan and math_sqrt
+   (ERRNO_EDOM) and double_to_float_checked (ERRNO_ERANGE), set it before returning for an argument outside
+   their domain or a result out of range. Returns r0 as the binary leaves it: the errno pointer. The same
+   code, word for word apart from the branch and call offsets, as kh.mod's set_errno (0x00100A38;
+   kh_mod.c), from which this rewrite is taken. */
+int32 * set_errno(int32 value)
 
 {
-  undefined4 *puVar1;
-  
-  puVar1 = (undefined4 *)FUN_0102cc60();
-  *puVar1 = param_1;
-  return;
+  int32 *pointer = swv_GetErrnoPtr();
+
+  *pointer = value;
+  return pointer;
 }
 
 /* ==== 0x0100094C  (file offset 0x0094C)  ll_mul ====================================================== */
@@ -1090,868 +1048,376 @@ uint64 rt_memcpy(void *destination,void *source,uint32 byteCount)
   return MAKE_WORDS(ends,(uint32)from,(uint32)to);
 }
 
-/* ==== 0x01000D48  (file offset 0x00D48)  FUN_01000d48 ================================================ */
-undefined4 FUN_01000d48(undefined4 param_1,uint param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01000D48  (file offset 0x00D48)  math_kernel_cos ============================================= */
+/* GUESS: name (the routine is certain: fdlibm's __kernel_cos). The cosine of x + y for |x| <= pi/4, y
+   the tail of a reduced argument. |x| < 2^-27 (0x3e400000) with (int)x 0: 1.0. Otherwise z = x * x, r =
+   z * (the 6-term polynomial in COS_KERNEL_TABLE), and with |x| < 0.3 (THREE_TENTHS_HIGH_WORD) 1 - (z /
+   2 - (z * r - x * y)); above, qx = |x| / 4 (the high word less 0x200000, the low word 0), or 0.28125
+   (COS_KERNEL_QX_*) above 0.78125 (0x3fe90000), and (1 - qx) - ((z / 2 - qx) - (z * r - x * y)). Both
+   end in the same subtraction (one call, as in the binary). Its callers are math_cos and math_sin. The
+   same code, word for word apart from the branch and call offsets, as kh.mod's math_kernel_cos
+   (0x00100A58; kh_mod.c), from which this rewrite is taken. Verified against the binary under emulation
+   (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap float_raise_exception stubbed): 100,000
+   cases (special values, the status words, edge and random arguments), the result, the status word,
+   errno and the calls the same, 0 mismatches. */
+float64 math_kernel_cos(float64 x,float64 y)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  uint uVar6;
-  undefined4 uVar7;
-  int iVar8;
-  bool bVar9;
-  bool bVar10;
-  undefined8 uVar11;
-  undefined8 uVar12;
-  undefined8 uVar13;
-  undefined8 uVar14;
-  
-  uVar6 = param_2 & 0x7fffffff;
-  if ((0x3e3fffff < uVar6) ||
-     (iVar1 = FUN_0103e18c(param_1,param_2), uVar2 = ONE_DOUBLE_LOW_WORD, iVar1 != 0)) {
-    uVar11 = FUN_0103e36c(param_1,param_2,param_1,param_2);
-    uVar3 = (undefined4)((ulonglong)uVar11 >> 0x20);
-    uVar2 = (undefined4)uVar11;
-    uVar11 = FUN_01001a58(DATA_AT_01042864_OFFSET + 0x1000dbc,6,uVar2,uVar3);
-    uVar11 = FUN_0103e36c((int)uVar11,(int)((ulonglong)uVar11 >> 0x20),uVar2,uVar3);
-    iVar1 = HIGH_WORD_OF_DOUBLE_0_POINT_2999999523;
-    uVar4 = (undefined4)((ulonglong)uVar11 >> 0x20);
-    uVar12 = FUN_0103e36c(param_1,param_2,param_3,param_4);
-    uVar5 = (undefined4)((ulonglong)uVar12 >> 0x20);
-    if ((int)uVar6 < iVar1) {
-      uVar13 = FUN_0103e36c(uVar2,uVar3,HALF_DOUBLE_LOW_WORD,HALF_DOUBLE_HIGH_WORD);
-      uVar11 = FUN_0103e36c(uVar2,uVar3,(int)uVar11,uVar4);
-      uVar11 = FUN_0103d778((int)uVar12,uVar5,(int)uVar11,(int)((ulonglong)uVar11 >> 0x20));
-      uVar11 = FUN_0103d778((int)uVar11,(int)((ulonglong)uVar11 >> 0x20),(int)uVar13,
-                            (int)((ulonglong)uVar13 >> 0x20));
-      uVar13 = CONCAT44(ONE_DOUBLE_HIGH_WORD,ONE_DOUBLE_LOW_WORD);
-    }
-    else {
-      bVar10 = SCARRY4(uVar6,-0x3f000000);
-      iVar8 = uVar6 + 0xc1000000;
-      bVar9 = iVar8 == 0;
-      iVar1 = iVar8;
-      if (0x3effffff < uVar6) {
-        bVar10 = SBORROW4(iVar8,0xe90000);
-        iVar1 = uVar6 + 0xc0170000;
-        bVar9 = iVar8 == 0xe90000;
-      }
-      uVar7 = DOUBLE_0_POINT_28125_LOW_WORD;
-      iVar8 = DOUBLE_0_POINT_28125_HIGH_WORD;
-      if (bVar9 || iVar1 < 0 != bVar10) {
-        uVar7 = 0;
-        iVar8 = uVar6 - 0x200000;
-      }
-      uVar13 = FUN_0103e36c(uVar2,uVar3,HALF_DOUBLE_LOW_WORD,HALF_DOUBLE_HIGH_WORD);
-      uVar14 = FUN_0103d7bc((int)uVar13,(int)((ulonglong)uVar13 >> 0x20),uVar7,iVar8);
-      uVar13 = FUN_0103d778(uVar7,iVar8,ONE_DOUBLE_LOW_WORD,ONE_DOUBLE_HIGH_WORD);
-      uVar11 = FUN_0103e36c(uVar2,uVar3,(int)uVar11,uVar4);
-      uVar11 = FUN_0103d778((int)uVar12,uVar5,(int)uVar11,(int)((ulonglong)uVar11 >> 0x20));
-      uVar11 = FUN_0103d778((int)uVar11,(int)((ulonglong)uVar11 >> 0x20),(int)uVar14,
-                            (int)((ulonglong)uVar14 >> 0x20));
-    }
-    uVar2 = FUN_0103d778((int)uVar11,(int)((ulonglong)uVar11 >> 0x20),(int)uVar13,
-                         (int)((ulonglong)uVar13 >> 0x20));
-  }
-  return uVar2;
-}
+  float64 result;
+  float64 z;
+  float64 r;
+  float64 xy;
+  float64 hz;
+  float64 qx;
+  float64 a;                /* the term the result is subtracted from: 1, or 1 - qx */
+  float64 w;
+  uint32 ix = x.high & 0x7fffffff;
 
-/* ==== 0x01000F1C  (file offset 0x00F1C)  FUN_01000f1c ================================================ */
-void FUN_01000f1c(int param_1,uint param_2,int *param_3)
-
-{
-  uint extraout_r1;
-  uint uVar1;
-  int iVar2;
-  bool bVar3;
-  
-  uVar1 = param_2 & 0x7fffffff;
-  bVar3 = SCARRY4(uVar1,-0x70000000);
-  iVar2 = uVar1 + 0x90000000;
-  *param_3 = 0;
-  if (0x6fffffff < uVar1) {
-    bVar3 = SBORROW4(iVar2,0xff00000);
-    iVar2 = uVar1 + 0x80100000;
-  }
-  if (iVar2 < 0 == bVar3) {
-    return;
-  }
-  if (uVar1 == 0 && param_1 == 0) {
-    return;
-  }
-  if (uVar1 < 0x100000) {
-    FUN_0103e36c(param_1,param_2,DOUBLE_1_POINT_801439851_TIMES_TEN_TO_THE_16_LOW_WORD,DOUBLE_1_POINT_801439851_TIMES_TEN_TO_THE_16_HIGH_WORD);
-    *param_3 = -0x36;
-    uVar1 = extraout_r1 & 0x7fffffff;
-  }
-  *param_3 = *param_3 + ((int)uVar1 >> 0x14) + -0x3fe;
-  return;
-}
-
-/* ==== 0x01000F94  (file offset 0x00F94)  FUN_01000f94 ================================================ */
-int FUN_01000f94(undefined4 param_1,uint param_2,undefined8 *param_3)
-
-{
-  uint uVar1;
-  int iVar2;
-  int iVar3;
-  uint uVar4;
-  int iVar5;
-  undefined4 uVar6;
-  undefined4 uVar7;
-  undefined4 uVar8;
-  uint uVar9;
-  int iVar10;
-  undefined4 uVar11;
-  undefined4 uVar12;
-  undefined4 uVar13;
-  undefined4 *puVar14;
-  bool bVar15;
-  float64 dividend;   /* the soft-float divides' float64 operands and result, from and to the
-                         listing's undefined8 words */
-  float64 divisor;
-  float64 quotient;
-  float64 converted;  /* swv_dflt's result, to the listing's undefined8 words */
-  undefined8 uVar16;
-  undefined8 uVar17;
-  undefined8 uVar18;
-  undefined8 uVar19;
-  
-  uVar4 = ZERO_DOUBLE_HIGH_WORD;
-  uVar7 = ZERO_DOUBLE_LOW_WORD;
-  uVar16 = CONCAT44(param_2,param_1);
-  *(undefined4 *)(param_3 + 1) = ZERO_DOUBLE_LOW_WORD;
-  *(uint *)((int)param_3 + 0xc) = uVar4;
-  uVar1 = HIGH_WORD_OF_DOUBLE_1_POINT_570796013;
-  uVar9 = param_2 & 0x7fffffff;
-  if (DOUBLE_2_POINT_356194019_LOW_WORD < (int)uVar9) {
-    if ((int)uVar9 < DOUBLE_2_POINT_356194019_HIGH_WORD) {
-      if ((int)param_2 < 1) {
-        uVar16 = FUN_0103d58c(param_1,param_2,DOUBLE_1_POINT_570796327_LOW_WORD,DOUBLE_1_POINT_570796327_HIGH_WORD);
-        if (uVar9 == uVar1) {
-          FUN_0103d58c((int)uVar16,(int)((ulonglong)uVar16 >> 0x20),DOUBLE_6_POINT_077100506_TIMES_TEN_TO_THE_MINUS_11_LOW_WORD,DOUBLE_6_POINT_077100506_TIMES_TEN_TO_THE_MINUS_11_HIGH_WORD);
-        }
-        uVar16 = FUN_0103d58c();
-        *param_3 = uVar16;
-        iVar2 = -1;
-      }
-      else {
-        uVar16 = FUN_0103d7bc();
-        if (uVar9 == uVar1) {
-          FUN_0103d7bc((int)uVar16,(int)((ulonglong)uVar16 >> 0x20),DOUBLE_6_POINT_077100506_TIMES_TEN_TO_THE_MINUS_11_LOW_WORD,DOUBLE_6_POINT_077100506_TIMES_TEN_TO_THE_MINUS_11_HIGH_WORD);
-        }
-        uVar16 = FUN_0103d7bc();
-        *param_3 = uVar16;
-        iVar2 = 1;
-      }
-    }
-    else if (HIGH_WORD_OF_DOUBLE_1647099 < (int)uVar9) {
-      if (INTEGER_1129 <= (param_2 & 0x7fffffff) >> 0x14) {
-        iVar2 = swv_rt_sdiv(0x36,(((int)INTEGER_1129 >> 0xb) - INTEGER_1129) +
-                                 ((param_2 & 0x7fffffff) >> 0x14)).low;
-        puVar14 = (undefined4 *)(DATA_AT_01042894_OFFSET + 0x1001240 + iVar2 * 8);
-        uVar16 = FUN_0103e36c(param_1,param_2,*puVar14,puVar14[1]);
-      }
-      uVar13 = (undefined4)((ulonglong)uVar16 >> 0x20);
-      uVar4 = (uint)uVar16 & 0xfc000000;
-      uVar16 = FUN_0103d7bc((uint)uVar16,uVar13,uVar4,uVar13);
-      uVar7 = (undefined4)((ulonglong)uVar16 >> 0x20);
-      uVar17 = FUN_0103e36c(uVar4,uVar13,DOUBLE_0_POINT_4260419011_LOW_WORD,DOUBLE_0_POINT_4260419011_HIGH_WORD);
-      uVar8 = (undefined4)((ulonglong)uVar17 >> 0x20);
-      uVar18 = FUN_0103e36c(uVar4,uVar13,DOUBLE_MINUS_1_POINT_731608246_TIMES_TEN_TO_THE_MINUS_9_LOW_WORD,DOUBLE_MINUS_1_POINT_731608246_TIMES_TEN_TO_THE_MINUS_9_HIGH_WORD);
-      uVar19 = FUN_0103e36c((int)uVar16,uVar7,DOUBLE_0_POINT_4260419011_LOW_WORD,DOUBLE_0_POINT_4260419011_HIGH_WORD);
-      uVar16 = FUN_0103e36c((int)uVar16,uVar7,DOUBLE_MINUS_1_POINT_731608246_TIMES_TEN_TO_THE_MINUS_9_LOW_WORD,DOUBLE_MINUS_1_POINT_731608246_TIMES_TEN_TO_THE_MINUS_9_HIGH_WORD);
-      uVar18 = FUN_0103d58c((int)uVar18,(int)((ulonglong)uVar18 >> 0x20),(int)uVar19,
-                            (int)((ulonglong)uVar19 >> 0x20));
-      uVar13 = (undefined4)((ulonglong)uVar18 >> 0x20);
-      uVar19 = FUN_0103d58c((int)uVar17,uVar8,(int)uVar18,uVar13);
-      uVar11 = (undefined4)((ulonglong)uVar19 >> 0x20);
-      uVar7 = (undefined4)uVar19;
-      uVar17 = FUN_0103d7bc(uVar7,uVar11,(int)uVar17,uVar8);
-      uVar17 = FUN_0103d778((int)uVar17,(int)((ulonglong)uVar17 >> 0x20),(int)uVar18,uVar13);
-      uVar16 = FUN_0103d58c((int)uVar17,(int)((ulonglong)uVar17 >> 0x20),(int)uVar16,
-                            (int)((ulonglong)uVar16 >> 0x20));
-      uVar17 = FUN_0103e620(uVar7,uVar11,DOUBLE_2_POINT_676900202_LOW_WORD,DOUBLE_2_POINT_676900202_HIGH_WORD);
-      MAKE_WORDS(dividend,(uint32)((ulonglong)uVar17 >> 0x20),(uint32)uVar17);
-      MAKE_WORDS(divisor,DOUBLE_2_POINT_676900202_HIGH_WORD,DOUBLE_2_POINT_676900202_LOW_WORD);
-      quotient = swv_ddiv(dividend,divisor);
-      uVar17 = CONCAT44(quotient.high,quotient.low);
-      uVar17 = FUN_0103e36c((int)uVar17,(int)((ulonglong)uVar17 >> 0x20),EIGHT_DOUBLE_LOW_WORD,EIGHT_DOUBLE_HIGH_WORD);
-      FUN_0103d58c((int)uVar17,(int)((ulonglong)uVar17 >> 0x20),NINE_DOUBLE_LOW_WORD,NINE_DOUBLE_HIGH_WORD);
-      iVar2 = FUN_0103e18c();
-      iVar2 = iVar2 >> 1;
-      uVar17 = FUN_0103e620(uVar7,uVar11,DOUBLE_0_POINT_6692250506_LOW_WORD,DOUBLE_0_POINT_6692250506_HIGH_WORD);
-      uVar16 = FUN_0103d58c((int)uVar17,(int)((ulonglong)uVar17 >> 0x20),(int)uVar16,
-                            (int)((ulonglong)uVar16 >> 0x20));
-      uVar16 = FUN_0103e620((int)uVar16,(int)((ulonglong)uVar16 >> 0x20),DOUBLE_0_POINT_6692250506_LOW_WORD,DOUBLE_0_POINT_6692250506_HIGH_WORD);
-      MAKE_WORDS(dividend,(uint32)((ulonglong)uVar16 >> 0x20),(uint32)uVar16);
-      MAKE_WORDS(divisor,DOUBLE_0_POINT_4260418994_HIGH_WORD,DOUBLE_0_POINT_4260418994_LOW_WORD);
-      quotient = swv_ddiv(dividend,divisor);
-      uVar16 = CONCAT44(quotient.high,quotient.low);
-      *param_3 = uVar16;
-    }
-    else {
-      uVar16 = FUN_0103e36c(param_1,param_2 & 0x7fffffff,TWO_OVER_PI_DOUBLE_LOW_WORD,TWO_OVER_PI_DOUBLE_HIGH_WORD);
-      FUN_0103d58c((int)uVar16,(int)((ulonglong)uVar16 >> 0x20),HALF_DOUBLE_LOW_WORD,HALF_DOUBLE_HIGH_WORD);
-      iVar2 = FUN_0103e18c();
-      converted = swv_dflt(iVar2);   /* Ghidra had dropped it */
-      uVar16 = CONCAT44(converted.high,converted.low);
-      uVar13 = (undefined4)((ulonglong)uVar16 >> 0x20);
-      uVar8 = (undefined4)uVar16;
-      uVar16 = FUN_0103e36c(uVar8,uVar13,DOUBLE_1_POINT_570796327_LOW_WORD,DOUBLE_1_POINT_570796327_HIGH_WORD);
-      uVar16 = FUN_0103d778((int)uVar16,(int)((ulonglong)uVar16 >> 0x20),param_1,
-                            param_2 & 0x7fffffff);
-      uVar17 = FUN_0103e36c(uVar8,uVar13,DOUBLE_6_POINT_077100507_TIMES_TEN_TO_THE_MINUS_11_LOW_WORD,DOUBLE_6_POINT_077100507_TIMES_TEN_TO_THE_MINUS_11_HIGH_WORD);
-      iVar10 = 1;
-      while( true ) {
-        uVar12 = (undefined4)((ulonglong)uVar16 >> 0x20);
-        uVar11 = (undefined4)uVar16;
-        uVar16 = FUN_0103d7bc(uVar11,uVar12,(int)uVar17,(int)((ulonglong)uVar17 >> 0x20));
-        *param_3 = uVar16;
-        bVar15 = SBORROW4(iVar10,3);
-        iVar5 = iVar10 + -3;
-        if (iVar10 != 3) {
-          iVar3 = (uVar9 >> 0x14) - (((uint)((ulonglong)uVar16 >> 0x20) & 0x7fffffff) >> 0x14);
-          iVar5 = iVar10 * 0x21 + -0x11;
-          bVar15 = SBORROW4(iVar5,iVar3);
-          iVar5 = iVar5 - iVar3;
-        }
-        if (iVar5 < 0 == bVar15) break;
-        puVar14 = (undefined4 *)(DATA_AT_01042924_OFFSET + 0x100114c + iVar10 * 0x10);
-        uVar17 = FUN_0103e36c(uVar8,uVar13,*puVar14,puVar14[1]);
-        uVar6 = (undefined4)((ulonglong)uVar17 >> 0x20);
-        uVar16 = FUN_0103d7bc(uVar11,uVar12,(int)uVar17,uVar6);
-        uVar18 = FUN_0103e36c(uVar8,uVar13,puVar14[2],puVar14[3]);
-        uVar19 = FUN_0103d7bc(uVar11,uVar12,(int)uVar16,(int)((ulonglong)uVar16 >> 0x20));
-        uVar17 = FUN_0103d7bc((int)uVar19,(int)((ulonglong)uVar19 >> 0x20),(int)uVar17,uVar6);
-        uVar17 = FUN_0103d778((int)uVar17,(int)((ulonglong)uVar17 >> 0x20),(int)uVar18,
-                              (int)((ulonglong)uVar18 >> 0x20));
-        iVar10 = iVar10 + 1;
-      }
-      if ((int)param_2 < 0) {
-        *(undefined4 *)param_3 = *(undefined4 *)param_3;
-        *(uint *)((int)param_3 + 4) = *(uint *)((int)param_3 + 4) ^ 0x80000000;
-        *(undefined4 *)(param_3 + 1) = uVar7;
-        *(uint *)((int)param_3 + 0xc) = uVar4 ^ 0x80000000;
-        iVar2 = -iVar2;
-      }
-    }
+  if (ix <= 0x3e3fffff && swv_dfix(x) == 0)
+    return MAKE_WORDS(result,ONE_DOUBLE_HIGH_WORD,ONE_DOUBLE_LOW_WORD);
+  z = swv_dmul(x,x);
+  r = math_polynomial((const float64 *)COS_KERNEL_TABLE,6,z);
+  r = swv_dmul(r,z);
+  xy = swv_dmul(x,y);
+  if ((int32)ix < THREE_TENTHS_HIGH_WORD) {
+    hz = swv_dmul(z,HALF_DOUBLE);
+    w = swv_dmul(z,r);
+    w = swv_drsb(xy,w);    /* z * r - x * y */
+    w = swv_drsb(w,hz);    /* z / 2 - (z * r - x * y) */
+    MAKE_WORDS(a,ONE_DOUBLE_HIGH_WORD,ONE_DOUBLE_LOW_WORD);
   }
   else {
-    *(undefined4 *)param_3 = param_1;
-    *(uint *)((int)param_3 + 4) = param_2;
-    iVar2 = 0;
+    if (ix <= 0x3fe90000)
+      MAKE_WORDS(qx,ix - 0x200000,0);
+    else
+      MAKE_WORDS(qx,COS_KERNEL_QX_HIGH_WORD,COS_KERNEL_QX_LOW_WORD);
+    hz = swv_dmul(z,HALF_DOUBLE);
+    hz = swv_dsub(hz,qx);
+    a = swv_drsb(qx,ONE_DOUBLE);   /* 1 - qx */
+    w = swv_dmul(z,r);
+    w = swv_drsb(xy,w);
+    w = swv_drsb(w,hz);
   }
-  return iVar2;
+  return swv_drsb(w,a);
 }
 
-/* ==== 0x01001474  (file offset 0x01474)  FUN_01001474 ================================================ */
-undefined4
-FUN_01001474(undefined4 param_1,uint param_2,undefined4 param_3,undefined4 param_4,int param_5)
+/* ==== 0x01000F1C  (file offset 0x00F1C)  math_frexp ================================================== */
+/* GUESS: name (the routine is certain: the C library's frexp, fdlibm's). x = m * 2^e with 0.5 <= |m| <
+   1: *exponent = e, and the result is m, x's high word with the exponent field set to 0x3fe. 0, +-Inf
+   and NaN are returned unchanged with *exponent = 0; a subnormal x is first multiplied by 2^54
+   (TWO_TO_THE_54, swv_dmul) and e lowered by 54. The range test (0x01000f24 - 0x01000f38, |x| >=
+   0x7ff00000) is the binary's two-step compare, written as a single one. Ghidra had made it void and
+   taken the product's high word from r1 (extraout_r1). Its only caller is double_to_float_checked,
+   which reads the exponent only. Verified against the binary under emulation (unicorn;
+   swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap float_raise_exception stubbed): 100,000 cases
+   (special values, the status words, edge and random arguments), the result, the status word, errno and
+   the calls the same, 0 mismatches. */
+float64 math_frexp(float64 x,int32 *exponent)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  undefined4 uVar6;
-  undefined8 uVar7;
-  undefined8 uVar8;
-  
-  if ((0x3e3fffff < (param_2 & 0x7fffffff)) || (iVar1 = FUN_0103e18c(param_1,param_2), iVar1 != 0))
-  {
-    uVar7 = FUN_0103e36c(param_1,param_2,param_1,param_2);
-    uVar4 = (undefined4)((ulonglong)uVar7 >> 0x20);
-    uVar2 = (undefined4)uVar7;
-    uVar7 = FUN_0103e36c(uVar2,uVar4,param_1,param_2);
-    uVar5 = (undefined4)((ulonglong)uVar7 >> 0x20);
-    uVar3 = (undefined4)uVar7;
-    uVar7 = FUN_01001a58(DATA_AT_01042954_OFFSET + 0x10014fc,5,uVar2,uVar4);
-    uVar6 = (undefined4)((ulonglong)uVar7 >> 0x20);
-    if (param_5 == 0) {
-      uVar7 = FUN_0103e36c(uVar2,uVar4,(int)uVar7,uVar6);
-      uVar7 = FUN_0103d58c((int)uVar7,(int)((ulonglong)uVar7 >> 0x20),DOUBLE_MINUS_0_POINT_1666666667_LOW_WORD,DOUBLE_MINUS_0_POINT_1666666667_HIGH_WORD);
-      uVar7 = FUN_0103e36c((int)uVar7,(int)((ulonglong)uVar7 >> 0x20),uVar3,uVar5);
-      param_1 = FUN_0103d58c((int)uVar7,(int)((ulonglong)uVar7 >> 0x20),param_1,param_2);
-    }
-    else {
-      uVar8 = FUN_0103e36c(param_3,param_4,HALF_DOUBLE_LOW_WORD,HALF_DOUBLE_HIGH_WORD);
-      uVar7 = FUN_0103e36c(uVar3,uVar5,(int)uVar7,uVar6);
-      uVar7 = FUN_0103d778((int)uVar7,(int)((ulonglong)uVar7 >> 0x20),(int)uVar8,
-                           (int)((ulonglong)uVar8 >> 0x20));
-      uVar7 = FUN_0103e36c((int)uVar7,(int)((ulonglong)uVar7 >> 0x20),uVar2,uVar4);
-      uVar7 = FUN_0103d7bc((int)uVar7,(int)((ulonglong)uVar7 >> 0x20),param_3,param_4);
-      uVar8 = FUN_0103e36c(uVar3,uVar5,DOUBLE_MINUS_0_POINT_1666666667_LOW_WORD,DOUBLE_MINUS_0_POINT_1666666667_HIGH_WORD);
-      uVar7 = FUN_0103d778((int)uVar8,(int)((ulonglong)uVar8 >> 0x20),(int)uVar7,
-                           (int)((ulonglong)uVar7 >> 0x20));
-      param_1 = FUN_0103d778((int)uVar7,(int)((ulonglong)uVar7 >> 0x20),param_1,param_2);
-    }
+  uint32 ix = x.high & 0x7fffffff;
+
+  *exponent = 0;
+  if (ix >= 0x7ff00000 || (ix | x.low) == 0)   /* Inf, NaN or zero */
+    return x;
+  if (ix < 0x00100000) {                /* subnormal: x * 2^54 */
+    x = swv_dmul(x,TWO_TO_THE_54);
+    *exponent = -54;
+    ix = x.high & 0x7fffffff;
   }
-  return param_1;
+  *exponent += (int32)(ix >> 20) - 0x3fe;
+  x.high = (x.high & 0x800fffff) | 0x3fe00000;
+  return x;
 }
 
-/* ==== 0x010015EC  (file offset 0x015EC)  FUN_010015ec ================================================ */
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-uint FUN_010015ec(uint param_1,uint param_2,undefined4 param_3,uint param_4,int param_5)
+/* ==== 0x01000F94  (file offset 0x00F94)  math_rem_pio2 =============================================== */
+/* GUESS: name (the routine is the math library's rem_pio2, fdlibm's __ieee754_rem_pio2 but for its
+   largest arguments). Reduces x to y[0] + y[1] (y[1] is always 0.0, -0.0 for a negative medium x; the
+   tail is not computed) and returns n, the quadrant being n mod 4:
+     |x| <= pi/4 (QUARTER_PI_HIGH_WORD): y[0] = x, n = 0;
+     |x| < 3pi/4 (THREE_QUARTER_PI_HIGH_WORD): x -+ pio2_1 -+ pio2_1t (HALF_PI_FIRST_33_BITS and its
+       tail), or, with the high word that of pi/2, -+ pio2_2 -+ pio2_2t; n = -+1;
+     |x| up to 2^20 * pi/2 (MEDIUM_ARGUMENT_LIMIT_HIGH_WORD): n = (int)(|x| * 2/pi + 0.5), fn = n, r =
+       |x| - fn * pio2_1, w = fn * pio2_1t, y[0] = r - w, refined by the next pieces of pi/2
+       (HALF_PI_PIECES_TABLE) while the result lost more than 16, then 49, bits (i * 33 - 17, at most
+       three rounds); y and n negated for a negative x;
+     larger (the ARM library's own reduction): |x| >= 2^106 (LARGE_ARGUMENT_EXPONENT_LIMIT) is first
+       scaled by an entry of LARGE_ARGUMENT_SCALE_TABLE, picked by swv_rt_sdiv; x is split into a high
+       part (its low word & 0xfc000000) and the rest, both multiplied by C =
+       REDUCTION_CONSTANT_HIGH_PART + REDUCTION_CONSTANT_LOW_PART (K / 2pi) and the partial products
+       summed exactly; the sum taken modulo K = REDUCTION_PERIOD gives the quadrant ((int)(rem / K * 8 +
+       9) >> 1) and, modulo K/4 (REDUCTION_QUARTER_PERIOD) with the low part added, divided by
+       REDUCTION_CONSTANT, y[0]. GUESS: what C and K stand for. The sign of x is not used here.
+   Its callers are math_cos, math_sin and math_tan (Ghidra had read a fourth argument at math_cos's
+   call).
+   The same code, word for word apart from the branch and call offsets, as kh.mod's math_rem_pio2
+   (0x00100D88; kh_mod.c), from which this rewrite is taken. Verified against the binary under emulation
+   (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap float_raise_exception stubbed): 100,000
+   cases (special values, the status words, edge and random arguments), the result, the status word,
+   errno and the calls the same, 0 mismatches. */
+int32 math_rem_pio2(float64 x,float64 *y)
 
 {
-  uint uVar1;
-  uint *puVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  uint uVar6;
-  undefined4 uVar7;
-  undefined4 uVar8;
-  uint uVar9;
-  uint uVar10;
-  int iVar11;
-  int iVar12;
-  undefined4 uVar13;
-  uint uVar14;
-  uint uVar15;
-  int iVar16;
-  uint in_lr;
-  bool bVar17;
-  bool bVar18;
-  bool bVar19;
-  undefined8 uVar20;
-  undefined8 uVar21;
-  undefined8 uVar22;
-  undefined8 uVar23;
-  ulonglong uVar24;
-  float64 dividend;   /* the soft-float divides' float64 operands and result, from and to the
-                         listing's undefined8 words */
-  float64 divisor;
-  float64 quotient;
-  float64 converted;  /* swv_dflt's result, to the listing's undefined8 words */
-  uint64 mantissas;   /* swv_ddiv_mantissas' quotient */
-  
-  uVar20 = CONCAT44(param_2,param_1);
-  uVar15 = param_2 & 0x7fffffff;
-  bVar19 = SCARRY4(uVar15,-0x30000000);
-  iVar16 = uVar15 + 0xd0000000;
-  if (0x2fffffff < uVar15) {
-    bVar19 = SBORROW4(iVar16,0xe300000);
-    iVar16 = uVar15 + 0xc1d00000;
+  float64 absolute;         /* |x| */
+  float64 scaled;           /* x, scaled for the largest arguments */
+  float64 head;             /* the large path's high part of x, then its products with C */
+  float64 rest;
+  float64 headHigh;
+  float64 headLow;
+  float64 restHigh;
+  float64 restLow;
+  float64 middle;
+  float64 sum;
+  float64 fn;               /* the medium path's n as a double */
+  float64 r;
+  float64 w;
+  float64 previous;
+  float64 t;
+  float64 u;
+  const float64 *pieces;
+  uint32 ix = x.high & 0x7fffffff;
+  int32 n;
+  int32 round;
+  int32 index;
+
+  MAKE_WORDS(y[1],ZERO_DOUBLE_HIGH_WORD,ZERO_DOUBLE_LOW_WORD);
+  if ((int32)ix <= QUARTER_PI_HIGH_WORD) {   /* no reduction */
+    y[0] = x;
+    return 0;
   }
-  if ((iVar16 < 0 == bVar19) || (iVar16 = FUN_0103e18c(param_1,param_2), iVar16 != 0)) {
-    if (HIGH_WORD_OF_DOUBLE_0_POINT_6743354797 <= (int)uVar15) {
-      uVar6 = param_2;
-      if ((int)param_2 < 0) {
-        uVar6 = param_2 ^ 0x80000000;
-        param_4 = param_4 ^ 0x80000000;
+  if ((int32)ix < THREE_QUARTER_PI_HIGH_WORD) {
+    if ((int32)x.high <= 0) {             /* x <= 0: x + pi/2 */
+      r = swv_dadd(x,HALF_PI_FIRST_33_BITS);
+      if (ix == HALF_PI_DOUBLE_HIGH_WORD) {
+        r = swv_dadd(r,HALF_PI_SECOND_33_BITS);
+        r = swv_dadd(r,HALF_PI_SECOND_33_BITS_TAIL);
       }
-      uVar20 = FUN_0103d778(param_1,uVar6,QUARTER_PI_DOUBLE_LOW_WORD,QUARTER_PI_DOUBLE_HIGH_WORD);
-      uVar21 = FUN_0103d778(param_3,param_4,DOUBLE_3_POINT_061616998_TIMES_TEN_TO_THE_MINUS_17_LOW_WORD,DOUBLE_3_POINT_061616998_TIMES_TEN_TO_THE_MINUS_17_HIGH_WORD);
-      uVar20 = FUN_0103d58c((int)uVar20,(int)((ulonglong)uVar20 >> 0x20),(int)uVar21,
-                            (int)((ulonglong)uVar21 >> 0x20));
-      param_3 = ZERO_DOUBLE_LOW_WORD;
-      param_4 = ZERO_DOUBLE_HIGH_WORD;
+      else
+        r = swv_dadd(r,HALF_PI_FIRST_33_BITS_TAIL);
+      y[0] = r;
+      return -1;
     }
-    uVar8 = (undefined4)((ulonglong)uVar20 >> 0x20);
-    uVar13 = (undefined4)uVar20;
-    uVar20 = FUN_0103e36c(uVar13,uVar8,uVar13,uVar8);
-    uVar7 = (undefined4)((ulonglong)uVar20 >> 0x20);
-    uVar3 = (undefined4)uVar20;
-    uVar20 = FUN_0103e36c(uVar3,uVar7,uVar3,uVar7);
-    uVar4 = (undefined4)((ulonglong)uVar20 >> 0x20);
-    uVar21 = FUN_01001a58(DATA_AT_0104297C_OFFSET + 0x1001758,6,(int)uVar20,uVar4);
-    uVar20 = FUN_01001a58(DATA_AT_010429AC_OFFSET + 0x1001770,6,(int)uVar20,uVar4);
-    uVar20 = FUN_0103e36c((int)uVar20,(int)((ulonglong)uVar20 >> 0x20),uVar3,uVar7);
-    uVar22 = FUN_0103e36c(uVar3,uVar7,uVar13,uVar8);
-    uVar4 = (undefined4)((ulonglong)uVar22 >> 0x20);
-    uVar20 = FUN_0103d58c((int)uVar21,(int)((ulonglong)uVar21 >> 0x20),(int)uVar20,
-                          (int)((ulonglong)uVar20 >> 0x20));
-    uVar20 = FUN_0103e36c((int)uVar20,(int)((ulonglong)uVar20 >> 0x20),(int)uVar22,uVar4);
-    uVar20 = FUN_0103d58c((int)uVar20,(int)((ulonglong)uVar20 >> 0x20),param_3,param_4);
-    uVar20 = FUN_0103e36c((int)uVar20,(int)((ulonglong)uVar20 >> 0x20),uVar3,uVar7);
-    uVar20 = FUN_0103d58c((int)uVar20,(int)((ulonglong)uVar20 >> 0x20),param_3,param_4);
-    uVar21 = FUN_0103e36c((int)uVar22,uVar4,DOUBLE_0_POINT_3333333333_LOW_WORD,DOUBLE_0_POINT_3333333333_HIGH_WORD);
-    uVar20 = FUN_0103d58c((int)uVar21,(int)((ulonglong)uVar21 >> 0x20),(int)uVar20,
-                          (int)((ulonglong)uVar20 >> 0x20));
-    uVar7 = (undefined4)((ulonglong)uVar20 >> 0x20);
-    uVar3 = (undefined4)uVar20;
-    uVar20 = FUN_0103d58c(uVar13,uVar8,uVar3,uVar7);
-    uVar4 = (undefined4)((ulonglong)uVar20 >> 0x20);
-    uVar6 = (uint)uVar20;
-    if ((int)uVar15 < HIGH_WORD_OF_DOUBLE_0_POINT_6743354797) {
-      if (param_5 != 1) {
-        uVar20 = FUN_0103d7bc(0,uVar4,uVar13,uVar8);
-        uVar20 = FUN_0103d778((int)uVar20,(int)((ulonglong)uVar20 >> 0x20),uVar3,uVar7);
-        MAKE_WORDS(divisor,uVar4,uVar6);
-        MAKE_WORDS(dividend,DOUBLE_MINUS_ONE_HIGH_WORD,DOUBLE_MINUS_ONE_LOW_WORD);
-        quotient = swv_drdiv(divisor,dividend);
-        uVar21 = CONCAT44(quotient.high,quotient.low);
-        uVar3 = (undefined4)((ulonglong)uVar21 >> 0x20);
-        uVar22 = FUN_0103e36c(0,uVar3,0,uVar4);
-        uVar22 = FUN_0103d58c((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),ONE_DOUBLE_LOW_WORD,ONE_DOUBLE_HIGH_WORD
-                             );
-        uVar20 = FUN_0103e36c(0,uVar3,(int)uVar20,(int)((ulonglong)uVar20 >> 0x20));
-        uVar20 = FUN_0103d58c((int)uVar20,(int)((ulonglong)uVar20 >> 0x20),(int)uVar22,
-                              (int)((ulonglong)uVar22 >> 0x20));
-        uVar20 = FUN_0103e36c((int)uVar20,(int)((ulonglong)uVar20 >> 0x20),(int)uVar21,uVar3);
-        uVar6 = FUN_0103d58c((int)uVar20,(int)((ulonglong)uVar20 >> 0x20),0,uVar3);
-      }
+    r = swv_dsub(x,HALF_PI_FIRST_33_BITS);   /* x > 0: x - pi/2 */
+    if (ix == HALF_PI_DOUBLE_HIGH_WORD) {
+      r = swv_dsub(r,HALF_PI_SECOND_33_BITS);
+      r = swv_dsub(r,HALF_PI_SECOND_33_BITS_TAIL);
     }
-    else {
-      converted = swv_dflt(param_5);   /* Ghidra had dropped it */
-      uVar20 = CONCAT44(converted.high,converted.low);
-      uVar5 = (undefined4)((ulonglong)uVar20 >> 0x20);
-      converted = swv_dflt(1 - ((int)param_2 >> 0x1e & 2U));
-      uVar21 = CONCAT44(converted.high,converted.low);
-      uVar22 = FUN_0103e36c(uVar6,uVar4,uVar6,uVar4);
-      uVar23 = FUN_0103d58c(uVar6,uVar4,(int)uVar20,uVar5);
-      MAKE_WORDS(divisor,(uint32)((ulonglong)uVar23 >> 0x20),(uint32)uVar23);
-      MAKE_WORDS(dividend,(uint32)((ulonglong)uVar22 >> 0x20),(uint32)uVar22);
-      quotient = swv_drdiv(divisor,dividend);
-      uVar22 = CONCAT44(quotient.high,quotient.low);
-      uVar22 = FUN_0103d7bc((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),uVar3,uVar7);
-      uVar22 = FUN_0103d778((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),uVar13,uVar8);
-      uVar22 = FUN_0103e36c((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),TWO_DOUBLE_LOW_WORD,TWO_DOUBLE_HIGH_WORD);
-      uVar20 = FUN_0103d778((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),(int)uVar20,uVar5);
-      uVar6 = FUN_0103e36c((int)uVar20,(int)((ulonglong)uVar20 >> 0x20),(int)uVar21,
-                           (int)((ulonglong)uVar21 >> 0x20));
-    }
-    return uVar6;
+    else
+      r = swv_dsub(r,HALF_PI_FIRST_33_BITS_TAIL);
+    y[0] = r;
+    return 1;
   }
-  if ((param_1 == 0 && uVar15 == 0) && param_5 == -1) {
-    MAKE_WORDS(divisor,param_2 & 0x7fffffff,param_1);
-    MAKE_WORDS(dividend,ONE_DOUBLE_HIGH_WORD,ONE_DOUBLE_LOW_WORD);
-    quotient = swv_drdiv(divisor,dividend);
-    uVar15 = quotient.low;   /* r1 dropped: this function's prototype returns r0 only */
-    return uVar15;
+  if ((int32)ix > MEDIUM_ARGUMENT_LIMIT_HIGH_WORD) {   /* the largest arguments */
+    scaled = x;
+    if ((ix >> 20) >= LARGE_ARGUMENT_EXPONENT_LIMIT) {
+      index = (int32)swv_rt_sdiv(0x36,(((int32)LARGE_ARGUMENT_EXPONENT_LIMIT >> 11) -
+                                   LARGE_ARGUMENT_EXPONENT_LIMIT) + (int32)(ix >> 20)).low;
+      scaled = swv_dmul(x,((const float64 *)LARGE_ARGUMENT_SCALE_TABLE)[index]);
+    }
+    MAKE_WORDS(head,scaled.high,scaled.low & 0xfc000000);
+    rest = swv_dsub(scaled,head);
+    headHigh = swv_dmul(head,REDUCTION_CONSTANT_HIGH_PART);
+    headLow = swv_dmul(head,REDUCTION_CONSTANT_LOW_PART);
+    restHigh = swv_dmul(rest,REDUCTION_CONSTANT_HIGH_PART);
+    restLow = swv_dmul(rest,REDUCTION_CONSTANT_LOW_PART);
+    middle = swv_dadd(headLow,restHigh);
+    sum = swv_dadd(headHigh,middle);
+    w = swv_dsub(sum,headHigh);
+    w = swv_drsb(w,middle);   /* the bits the sum rounded away */
+    w = swv_dadd(w,restLow);
+    r = swv_drem(sum,REDUCTION_PERIOD);
+    r = swv_ddiv(r,REDUCTION_PERIOD);
+    r = swv_dmul(r,EIGHT_DOUBLE);
+    r = swv_dadd(r,NINE_DOUBLE);
+    n = swv_dfix(r) >> 1;
+    r = swv_drem(sum,REDUCTION_QUARTER_PERIOD);
+    r = swv_dadd(r,w);
+    r = swv_drem(r,REDUCTION_QUARTER_PERIOD);
+    y[0] = swv_ddiv(r,REDUCTION_CONSTANT);
+    return n;
   }
-  if (param_5 == 1) {
-    return param_1;
+  MAKE_WORDS(absolute,ix,x.low);          /* medium arguments */
+  fn = swv_dmul(absolute,TWO_OVER_PI);
+  fn = swv_dadd(fn,HALF_DOUBLE);
+  n = swv_dfix(fn);
+  fn = swv_dflt(n);
+  r = swv_dmul(fn,HALF_PI_FIRST_33_BITS);
+  r = swv_drsb(r,absolute);   /* |x| - fn * pio2_1 */
+  w = swv_dmul(fn,HALF_PI_FIRST_33_BITS_TAIL);
+  for (round = 1; ; round++) {
+    previous = r;
+    y[0] = swv_dsub(previous,w);
+    if (round == 3 ||
+        round * 33 - 17 >= (int32)(ix >> 20) - (int32)((y[0].high & 0x7fffffff) >> 20))
+      break;                              /* not too many bits lost */
+    pieces = (const float64 *)HALF_PI_PIECES_TABLE + round * 2;
+    t = swv_dmul(fn,pieces[0]);
+    r = swv_dsub(previous,t);
+    w = swv_dmul(fn,pieces[1]);
+    u = swv_dsub(previous,r);
+    u = swv_dsub(u,t);
+    w = swv_drsb(u,w);     /* fn * the next tail - ((previous - r) - t) */
   }
-  uVar1 = DOUBLE_MINUS_ONE_LOW_WORD;
-  uVar6 = DOUBLE_MINUS_ONE_HIGH_WORD;
-  uVar15 = WORD_HEXADECIMAL_04000014;
-  if ((ram0x0103e0fc & ~(DOUBLE_MINUS_ONE_HIGH_WORD >> 4)) == 0 || (ram0x0103e0fc & ~(param_2 >> 4)) == 0) {
-    uVar9 = DOUBLE_MINUS_ONE_HIGH_WORD * 2;
-    uVar10 = ram0x0103e0fc * 0x20;
-    bVar17 = uVar9 == uVar10;
-    bVar19 = bVar17 && DOUBLE_MINUS_ONE_LOW_WORD == 0;
-    bVar18 = bVar17 || uVar10 <= uVar9;
-    if (!bVar17 && uVar10 > uVar9 || bVar17 && DOUBLE_MINUS_ONE_LOW_WORD == 0) {
-      bVar18 = ram0x0103e0fc * 0x20 <= param_2 * 2;
-      bVar19 = param_2 * 2 == ram0x0103e0fc * 0x20;
-    }
-    if (bVar19) {
-      bVar18 = true;
-    }
-    if (!bVar18 || bVar19 && param_1 == 0) {
-      if ((ram0x0103e0fc & ~(DOUBLE_MINUS_ONE_HIGH_WORD >> 4)) != 0) {
-        return 0;
-      }
-      uVar1 = 0;
-      if ((ram0x0103e0fc & ~(param_2 >> 4)) != 0) {
-        return 0;
-      }
-      goto LAB_0103ed1c;
-    }
-    uVar10 = DOUBLE_MINUS_ONE_HIGH_WORD * 2 + 0x100000 + (uint)(DOUBLE_MINUS_ONE_LOW_WORD != 0);
-    uVar9 = uVar10;
-    if (uVar10 < 0xfff00001) {
-      uVar9 = param_2 * 2 + 0x100000 + (uint)(param_1 != 0);
-    }
-    if (0xfff00000 < uVar9) goto LAB_0103ed1c;
-    uVar15 = DOUBLE_MINUS_ONE_LOW_WORD;
-    uVar9 = WORD_HEXADECIMAL_04000014;
-    if (0xfffff < uVar10) {
-      uVar15 = param_1;
-      uVar6 = param_2;
-    }
-LAB_0103f924:
-    if ((uVar9 & 0xf) != 9) {
-                    /* WARNING: Could not recover jumptable at 0x0103f938. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      if ((uVar9 & 0xf) != 8) {
-        uVar15 = (*(code *)(in_lr & 0xfffffffc))();
-        return uVar15;
-      }
-      if ((uVar9 & 0x40) == 0) {
-        uVar3 = _UNK_0103f9b4;
-        if ((uVar9 & 0x10) != 0) {
-          uVar3 = 0;
-          uVar6 = _UNK_0103f9b8;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f9b0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar15 = (*(code *)(in_lr & 0xfffffffc))(uVar3,uVar6);
-        return uVar15;
-      }
-      if ((uVar9 & 0x10000) != 0) {
-                    /* WARNING: Could not recover jumptable at 0x0103f984. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar15 = (*(code *)(in_lr & 0xfffffffc))(0,0);
-        return uVar15;
-      }
-      if ((uVar9 & 0x20) == 0) {
-        if ((uVar9 & 0x10) == 0) {
-          uVar9 = 0x7fffffff;
-          uVar1 = uVar6;
-          uVar6 = uVar15;
-        }
-        else {
-          uVar1 = 0x7fffffff;
-          uVar9 = 0xffffffff;
-        }
-        if ((uVar6 & 0x80000000) != 0) {
-          uVar9 = ~uVar9;
-          uVar1 = ~uVar1;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f978. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar15 = (*(code *)(in_lr & 0xfffffffc))(uVar9,uVar1);
-        return uVar15;
-      }
-      uVar3 = 0xffffffff;
-      uVar7 = 0xffffffff;
-      if ((param_1 & 0x80000000) != 0) {
-        uVar3 = 0;
-        uVar7 = 0;
-      }
-                    /* WARNING: Could not recover jumptable at 0x0103f99c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      uVar15 = (*(code *)(in_lr & 0xfffffffc))(uVar3,uVar7);
-      return uVar15;
-    }
-    uVar15 = 8;
-    goto LAB_0103f9e0;
+  if ((int32)x.high < 0) {
+    y[0].high ^= 0x80000000;
+    y[1].high ^= 0x80000000;
+    n = -n;
   }
-  uVar9 = ram0x0103e0fc & DOUBLE_MINUS_ONE_HIGH_WORD >> 4;
-  uVar10 = uVar9 | (DOUBLE_MINUS_ONE_HIGH_WORD ^ param_2) >> 0x1f;
-  uVar14 = ram0x0103e0fc & param_2 >> 4;
-  if (uVar14 == 0 || (DOUBLE_MINUS_ONE_HIGH_WORD & ram0x0103e0fc << 4) == 0) {
-    if (DOUBLE_MINUS_ONE_LOW_WORD == 0 && (DOUBLE_MINUS_ONE_HIGH_WORD & 0x7fffffff) == 0) {
-      if (param_1 != 0 || (param_2 & 0x7fffffff) != 0) {
-        return DOUBLE_MINUS_ONE_LOW_WORD;
-      }
-    }
-    else {
-      uVar15 = WORD_HEXADECIMAL_08000014;
-      if (param_1 != 0 || (param_2 & 0x7fffffff) != 0) {
-        if (uVar14 == 0) {
-          iVar16 = 0x10000;
-          param_2 = param_2 & 0x7fffffff;
-          if (param_2 == 0 && param_1 >> 0xc == 0) {
-            param_1 = param_1 << 0x14;
-            iVar16 = -0x130000;
-          }
-          uVar15 = param_1;
-          if (param_2 == 0) {
-            param_2 = param_1 >> 0xc;
-            uVar15 = param_1 << 0x14;
-            iVar16 = iVar16 + -0x140000;
-          }
-          iVar11 = 0;
-          if (param_2 >> 5 == 0) {
-            param_2 = param_2 << 0x10;
-            iVar11 = 0x10;
-          }
-          if (param_2 >> 0xd == 0) {
-            param_2 = param_2 << 8;
-            iVar11 = iVar11 + 8;
-          }
-          if (param_2 >> 0x11 == 0) {
-            param_2 = param_2 << 4;
-            iVar11 = iVar11 + 4;
-          }
-          if (param_2 >> 0x13 == 0) {
-            param_2 = param_2 << 2;
-            iVar11 = iVar11 + 2;
-          }
-          if (param_2 >> 0x14 == 0) {
-            param_2 = param_2 << 1;
-            iVar11 = iVar11 + 1;
-          }
-          uVar14 = iVar16 + iVar11 * -0x10000;
-          param_1 = uVar15 << iVar11;
-          param_2 = param_2 | uVar15 >> (0x20U - iVar11 & 0xff);
-        }
-        if ((uVar9 & 0xfffffffe) == 0) {
-          iVar16 = uVar10 + 0x10000;
-          uVar6 = DOUBLE_MINUS_ONE_HIGH_WORD & 0x7fffffff;
-          uVar15 = DOUBLE_MINUS_ONE_LOW_WORD;
-          if (uVar6 == 0 && DOUBLE_MINUS_ONE_LOW_WORD >> 0xc == 0) {
-            uVar15 = DOUBLE_MINUS_ONE_LOW_WORD << 0x14;
-            iVar16 = uVar10 - 0x130000;
-          }
-          if (uVar6 == 0) {
-            uVar6 = uVar15 >> 0xc;
-            uVar15 = uVar15 << 0x14;
-            iVar16 = iVar16 + -0x140000;
-          }
-          iVar11 = 0;
-          if (uVar6 >> 5 == 0) {
-            uVar6 = uVar6 << 0x10;
-            iVar11 = 0x10;
-          }
-          if (uVar6 >> 0xd == 0) {
-            uVar6 = uVar6 << 8;
-            iVar11 = iVar11 + 8;
-          }
-          if (uVar6 >> 0x11 == 0) {
-            uVar6 = uVar6 << 4;
-            iVar11 = iVar11 + 4;
-          }
-          if (uVar6 >> 0x13 == 0) {
-            uVar6 = uVar6 << 2;
-            iVar11 = iVar11 + 2;
-          }
-          if (uVar6 >> 0x14 == 0) {
-            uVar6 = uVar6 << 1;
-            iVar11 = iVar11 + 1;
-          }
-          uVar10 = iVar16 + iVar11 * -0x10000;
-          uVar1 = uVar15 << iVar11;
-          uVar6 = uVar6 | uVar15 >> (0x20U - iVar11 & 0xff);
-        }
-        goto LAB_0103dba8;
-      }
-    }
-LAB_0103ed1c:
-    if ((uVar15 & 0x10) == 0) {
-      param_1 = uVar6;
-    }
-    puVar2 = (uint *)swv_GetFpStatusPtr();
-    uVar10 = *puVar2;
-    if ((uVar15 & ~(uVar10 << 0x12) & 0x30000000) != 0) {
-      uVar15 = uVar15 | 0x40000000;
-    }
-    uVar9 = uVar15 | uVar10 & 0x1c00000;
-    *puVar2 = uVar10 | (uVar15 & 0x7fffffff) >> 0x1a;
-    bVar19 = (uVar15 & 0xf) != 8;
-    if (bVar19) {
-      uVar15 = uVar15 & 0x70;
-      uVar9 = uVar9 | uVar15 << 3;
-    }
-    else {
-      uVar15 = 0x20000;
-    }
-    if (!bVar19 && (uVar15 & ~uVar9) == 0) {
-      uVar9 = uVar9 | 0xc00000;
-    }
-    if ((uVar9 & 0x20000000) == 0) {
-      if ((uVar9 & 0x10000000) == 0) {
-        if ((uVar9 & 0x40000000) != 0) {
-          uVar10 = uVar10 & 0x1000;
-          goto joined_r0x0103edcc;
-        }
-        if ((uVar9 & 0x8000000) == 0) {
-          if ((uVar10 & 0x100) == 0) {
-            param_1 = uVar6;
-            if ((uVar9 & 0x80) == 0) {
-              param_1 = uVar1;
-            }
-            param_1 = param_1 & 0x80000000;
-            if ((uVar9 & 0x10) == 0) {
-              uVar15 = WORD_HEXADECIMAL_7FC00000 | param_1;
-            }
-            else {
-              uVar6 = DOUBLE_NOT_A_NUMBER_HIGH_WORD | param_1;
-              uVar15 = DOUBLE_NOT_A_NUMBER_LOW_WORD;
-            }
-            goto LAB_0103f924;
-          }
-        }
-        else if ((uVar10 & 0x200) == 0) {
-          if ((uVar9 & 0x10) == 0) {
-            uVar6 = uVar1 ^ param_1;
-          }
-          else {
-            uVar6 = uVar6 ^ param_2;
-          }
-          goto LAB_0103ee14;
-        }
-      }
-      else if ((uVar10 & 0x400) == 0) {
-        if ((uVar9 & 0x80) == 0) {
-          uVar6 = uVar1 & 0x80000000;
-        }
-        else {
-          uVar6 = uVar6 & 0x80000000;
-        }
-LAB_0103ee14:
-        uVar15 = INTEGER_0;
-        if ((uVar9 & 0x10) == 0) {
-          uVar15 = WORD_HEXADECIMAL_7F800000 | uVar6 & 0x80000000;
-        }
-        return uVar15;
-      }
-    }
-    else {
-      uVar10 = uVar10 & 0x800;
-joined_r0x0103edcc:
-      if (uVar10 == 0) {
-        return uVar1;
-      }
-    }
-  }
-  else {
-LAB_0103dba8:
-    iVar11 = uVar10 - uVar14;
-    iVar12 = iVar11 + 0x3fc0000;
-    param_2 = param_2 << 0xb | param_1 >> 0x15 | 0x80000000;
-    param_1 = param_1 << 0xb;
-    mantissas = swv_ddiv_mantissas(uVar1 << 0xb,uVar6 << 0xb | uVar1 >> 0x15 | 0x80000000,param_1,param_2);
-    uVar24 = CONCAT44(mantissas.high,mantissas.low);
-    param_2 = param_2 + (iVar12 >> 0x10);
-    iVar16 = (int)uVar24 << 0x15;
-    uVar1 = (uint)(uVar24 >> 0xb);
-    uVar6 = (int)((uVar24 >> 0xb) >> 0x20) + param_2 * 0x100000 ^ iVar11 * -0x80000000;
-    uVar9 = 0;
-    if (iVar16 != 0) {
-      if (SUB41((uint)iVar16 >> 0x1f,0)) {
-        if ((uVar24 & 0x3ff) == 0) {
-          param_2 = 0x80000000;
-        }
-        else {
-          param_2 = 0;
-        }
-        uVar15 = uVar1 + 1;
-        uVar6 = uVar6 + (0xfffffffe < uVar1);
-        uVar9 = 0x40000000;
-        uVar1 = uVar15 & ~(param_2 >> 0x1f);
-        if ((uVar15 & param_2 >> 0x1f) != 0) {
-          uVar9 = 0xc0000000;
-        }
-      }
-      else {
-        uVar9 = 0xc0000000;
-      }
-    }
-    if ((-1 < (int)(uVar6 ^ iVar11 * -0x80000000)) &&
-       ((uVar6 & WORD_HEXADECIMAL_7FF00000) != 0 && (WORD_HEXADECIMAL_7FF00000 & ~uVar6) != 0)) {
-      return uVar1;
-    }
-    if (iVar12 < 0x4000001) {
-      uVar6 = uVar6 + 0x60000000;
-    }
-    if (0x3ffffff < iVar12) {
-      uVar6 = uVar6 + 0xa0000000;
-    }
-    uVar15 = uVar9 | 0x14;
-    if (0x3ffffff < iVar12) {
-      uVar15 = uVar9 | 0x10000014;
-    }
-    if (0x4000000 < iVar12) goto LAB_0103ed1c;
-    puVar2 = (uint *)swv_GetFpStatusPtr();
-    param_2 = *puVar2;
-    if ((param_2 & 0x1000000) != 0) {
-      return 0;
-    }
-    if ((param_2 & 0x800) == 0) {
-      if ((int)uVar6 < 0) {
-        uVar15 = uVar15 | 0x10000;
-      }
-      uVar9 = uVar6 & ~((uVar6 >> 0x14) << 0x14);
-      iVar16 = -(uVar6 >> 0x14 & 0xfffff7ff);
-      uVar10 = iVar16 + 0x601;
-      uVar6 = uVar9 | 0x100000;
-      if (uVar10 < 0x36) {
-        if (uVar10 == 0x35) {
-          uVar10 = 0;
-          uVar14 = 0x80000000;
-          if (uVar1 != 0 || (uVar9 & 0xfffff) != 0) {
-            uVar14 = 0x80000001;
-          }
-        }
-        else if (uVar10 < 0x15) {
-          uVar14 = uVar1 << (0x20 - uVar10 & 0xff);
-          uVar10 = uVar6 << (0x20 - uVar10 & 0xff) | uVar1 >> (uVar10 & 0xff);
-        }
-        else {
-          uVar9 = iVar16 + 0x5e1;
-          if (uVar10 < 0x20 || uVar9 == 0) {
-            uVar10 = uVar6 << (-uVar9 & 0xff) | uVar1 >> (uVar10 & 0xff);
-            uVar14 = uVar1 << (-uVar9 & 0xff);
-          }
-          else {
-            uVar10 = uVar6 >> (uVar9 & 0xff);
-            uVar14 = uVar6 << (0x20 - uVar9 & 0xff);
-            if (uVar1 != 0) {
-              uVar14 = uVar14 | 1;
-            }
-          }
-        }
-      }
-      else {
-        uVar14 = 1;
-        uVar10 = 0;
-      }
-      if (uVar14 != 0) {
-        if (SUB41(uVar14 >> 0x1f,0)) {
-          if (((uVar14 & 0x7fffffff) == 0) && (-1 < (int)uVar15 >> 0x1e)) {
-            if ((int)uVar15 >> 0x1e == 0) {
-              uVar10 = uVar10 + 1 & 0xfffffffe;
-            }
-          }
-          else {
-            uVar10 = uVar10 + 1;
-          }
-        }
-        puVar2 = (uint *)swv_GetFpStatusPtr();
-        *puVar2 = *puVar2 | 8;
-        return uVar10;
-      }
-      return uVar10;
-    }
-    uVar9 = uVar15 | 0x20000000;
-  }
-  uVar15 = FUN_010019e0(uVar1,uVar6,param_1,param_2);
-  if ((uVar9 & 0xf) != 9) {
-    return uVar15;
-  }
-LAB_0103f9e0:
-  if ((uVar9 & 0x100000) == 0) {
-    return (uint)((uVar9 & uVar15 << 0x10) != 0);
-  }
-  if ((uVar9 & 0xf0000) != 0) {
-    if ((uVar15 & 8) == 0) {
-      return 2 - uVar15;
-    }
-    return uVar15;
-  }
-  uVar6 = uVar15 << 0x1d;
-  if ((bool)((byte)(uVar15 >> 3) & 1)) {
-    uVar6 = uVar6 | 0x30000000;
-  }
-  puVar2 = (uint *)swv_GetFpStatusPtr();
-  *puVar2 = *puVar2 & 0xfffffff | uVar6;
-  return uVar15;
+  return n;
 }
 
-/* ==== 0x010019E0  (file offset 0x019E0)  FUN_010019e0 ================================================ */
-/* WARNING: Removing unreachable block (ram,0x01001a14) */
-/* WARNING: Removing unreachable block (ram,0x01001a10) */
-/* WARNING: Removing unreachable block (ram,0x01001a18) */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-undefined8
-FUN_010019e0(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
-            uint param_5)
+/* ==== 0x01001474  (file offset 0x01474)  math_kernel_sin ============================================= */
+/* GUESS: name (the routine is certain: fdlibm's __kernel_sin). The sine of x + y for |x| <= pi/4, y the
+   tail of a reduced argument, used when tail is not 0. |x| < 2^-27 (0x3e400000) with (int)x 0: x.
+   Otherwise z = x * x, v = z * x, r = the 5-term polynomial in SIN_KERNEL_TABLE (S2 - S6), and x + v *
+   (S1 + z * r) without the tail, x - ((z * (y / 2 - v * r) - y) - v * S1) with it (S1 is
+   SIN_KERNEL_S1). Its callers are math_cos and math_sin. The same code, word for word apart from the
+   branch and call offsets, as kh.mod's math_kernel_sin (0x00101268; kh_mod.c), from which this rewrite
+   is taken. Verified against the binary under emulation (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr
+   and the trap float_raise_exception stubbed): 100,000 cases (special values, the status words, edge
+   and random arguments), the result, the status word, errno and the calls the same, 0 mismatches. */
+float64 math_kernel_sin(float64 x,float64 y,int32 tail)
 
 {
-  undefined4 uStack_1c;
-  undefined4 uStack_18;
-  undefined4 uStack_14;
-  undefined4 uStack_10;
-  
-  uStack_1c = param_1;
-  uStack_18 = param_2;
-  uStack_14 = param_3;
-  uStack_10 = param_4;
-  raise_signal_and_exit(2,param_5 & 0x7c000000);   /* r2, r3 (&uStack_1c, &uStack_14) are not read */
-  return 0;
+  float64 z;
+  float64 v;
+  float64 r;
+  float64 hy;
+  float64 w;
+  float64 vs;
+  uint32 ix = x.high & 0x7fffffff;
+
+  if (ix <= 0x3e3fffff && swv_dfix(x) == 0)
+    return x;
+  z = swv_dmul(x,x);
+  v = swv_dmul(z,x);
+  r = math_polynomial((const float64 *)SIN_KERNEL_TABLE,5,z);
+  if (tail == 0) {
+    w = swv_dmul(z,r);
+    w = swv_dadd(w,SIN_KERNEL_S1);
+    w = swv_dmul(w,v);
+    return swv_dadd(w,x);
+  }
+  hy = swv_dmul(y,HALF_DOUBLE);
+  w = swv_dmul(v,r);
+  w = swv_drsb(w,hy);      /* y / 2 - v * r */
+  w = swv_dmul(w,z);
+  w = swv_dsub(w,y);
+  vs = swv_dmul(v,SIN_KERNEL_S1);
+  w = swv_drsb(vs,w);      /* (z * (y / 2 - v * r) - y) - v * S1 */
+  return swv_drsb(w,x);    /* x - that */
+}
+
+/* ==== 0x010015EC  (file offset 0x015EC)  math_kernel_tan ============================================= */
+/* GUESS: name (the routine is certain: fdlibm's __kernel_tan, the version with iy). The tangent of x +
+   y for |x| <= pi/4, y the tail of a reduced argument: tan(x + y) for iy = 1, -1/tan(x + y) for iy =
+   -1. |x| < 2^-28 (0x3e300000) with (int)x 0 (swv_dfix): 1/|x| for x, the low word and iy + 1 all 0
+   (swv_drdiv), x for iy = 1, else -1/x (swv_ddiv, the binary's tail jump at 0x01001688). From |x| =
+   0.6744 (TAN_KERNEL_REDUCE_HIGH_WORD) x and y take x's sign off and become (pi/4 - x) + (pio4lo - y)
+   and 0.0 (QUARTER_PI_DOUBLE, QUARTER_PI_TAIL). Then z = x * x, w = z * z, r = the polynomial in w of
+   T[1], T[3] .. T[11] (TAN_KERNEL_ODD_TABLE), v = z * the polynomial in w of T[2] .. T[12]
+   (TAN_KERNEL_EVEN_TABLE; math_polynomial), s = z * x, r = y + z * (s * (r + v) + y) + T[0] * s
+   (TAN_KERNEL_T0) and w = x + r. Above 0.6744 the result is (1 - ((hx >> 30) & 2)) * (iy - 2 * (x -
+   (w * w / (w + iy) - r))) (swv_dflt for both integers); below, w for iy = 1, else -1/(x + r) from w and
+   -1/w with their low words cleared (z and t). The range test at 0x010015f4 - 0x01001604 is the
+   binary's two-step compare, written as a single one. Ghidra had pasted the soft-float divide into it
+   and lost the doubles' words. Its only caller is math_tan. Verified against the binary under emulation
+   (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap float_raise_exception stubbed): 100,000
+   cases (special values, the status words, edge and random arguments), the result, the status word,
+   errno and the calls the same, 0 mismatches. */
+float64 math_kernel_tan(float64 x,float64 y,int32 iy)
+
+{
+  float64 z;
+  float64 w;
+  float64 r;
+  float64 v;
+  float64 s;
+  float64 a;
+  float64 t;
+  float64 sign;
+  int32 hx = (int32)x.high;
+  uint32 ix = x.high & 0x7fffffff;
+
+  if (ix < 0x3e300000 && swv_dfix(x) == 0) {   /* |x| < 2^-28 */
+    if ((ix | x.low | (uint32)(iy + 1)) == 0) {
+      MAKE_WORDS(a,ix,x.low);
+      return swv_drdiv(a,ONE_DOUBLE);   /* 1 / |x| */
+    }
+    if (iy == 1)
+      return x;
+    return swv_ddiv(DOUBLE_MINUS_ONE,x);   /* -1 / x */
+  }
+  if ((int32)ix >= TAN_KERNEL_REDUCE_HIGH_WORD) {   /* pi/4 - |x| */
+    if (hx < 0) {
+      x.high ^= 0x80000000;
+      y.high ^= 0x80000000;
+    }
+    z = swv_drsb(x,QUARTER_PI_DOUBLE);
+    w = swv_drsb(y,QUARTER_PI_TAIL);
+    x = swv_dadd(z,w);
+    MAKE_WORDS(y,ZERO_DOUBLE_HIGH_WORD,ZERO_DOUBLE_LOW_WORD);
+  }
+  z = swv_dmul(x,x);
+  w = swv_dmul(z,z);
+  r = math_polynomial((const float64 *)TAN_KERNEL_ODD_TABLE,6,w);
+  v = math_polynomial((const float64 *)TAN_KERNEL_EVEN_TABLE,6,w);
+  v = swv_dmul(v,z);
+  s = swv_dmul(z,x);
+  r = swv_dadd(r,v);
+  r = swv_dmul(r,s);
+  r = swv_dadd(r,y);
+  r = swv_dmul(r,z);
+  r = swv_dadd(r,y);                    /* y + z * (s * (r + v) + y) */
+  t = swv_dmul(s,TAN_KERNEL_T0);
+  r = swv_dadd(t,r);
+  w = swv_dadd(x,r);
+  if ((int32)ix >= TAN_KERNEL_REDUCE_HIGH_WORD) {
+    v = swv_dflt(iy);
+    sign = swv_dflt(1 - (hx >> 30 & 2));
+    t = swv_dmul(w,w);
+    a = swv_dadd(w,v);
+    t = swv_drdiv(a,t);                 /* w * w / (w + v) */
+    t = swv_dsub(t,r);
+    t = swv_drsb(t,x);                  /* x - (w * w / (w + v) - r) */
+    t = swv_dmul(t,TWO_DOUBLE);
+    t = swv_drsb(t,v);                  /* v - 2 * that */
+    return swv_dmul(t,sign);
+  }
+  if (iy == 1)
+    return w;
+  MAKE_WORDS(z,w.high,0);
+  v = swv_dsub(z,x);
+  v = swv_drsb(v,r);                    /* r - (z - x): z + v = x + r */
+  a = swv_drdiv(w,DOUBLE_MINUS_ONE);    /* -1 / w */
+  MAKE_WORDS(t,a.high,0);
+  s = swv_dmul(t,z);
+  s = swv_dadd(s,ONE_DOUBLE);           /* 1 + t * z */
+  w = swv_dmul(t,v);
+  w = swv_dadd(w,s);
+  w = swv_dmul(w,a);
+  return swv_dadd(w,t);                 /* t + a * (s + t * v) */
+}
+
+/* ==== 0x010019E0  (file offset 0x019E0)  float_raise_exception ======================================= */
+/* GUESS: name. The soft-float library's floating-point exception routine, reached from the special-case
+   handler's shared tail (0x0103f9c4; Ghidra decompiled that tail into each routine that branches to it,
+   hence its many callers) with the operands a (r0:r1) and b (r2:r3) and the control word on the stack:
+   raises SIGFPE with the five IEEE exception bits (control & 0x7c000000; GUESS: their order) and
+   returns 0.0. It first offers the exception to a user trap handler (with 0, &result, &a, &b, control),
+   but that weak function is not linked: its call (0x01001a08) is the word 0xEBFFFFFF, a bl to the next
+   instruction, so r0 stays 0 and the "handled: return its result" path (0x01001a10 - 0x01001a18,
+   Ghidra's unreachable blocks) never runs; it is not written here. a and b are only stored for that
+   handler. Returns the double 0.0 (a float caller takes its low word, 0.0f).
+   The same code, word for word apart from the branch and call offsets, as kh.mod's
+   float_raise_exception (0x001013E0; kh_mod.c), from which this rewrite is taken. */
+float64 float_raise_exception(uint32 aLow,uint32 aHigh,uint32 bLow,uint32 bHigh,uint32 control)
+
+{
+  float64 result;
+
+  raise_signal_and_exit(2,(int32)(control & 0x7c000000));
+  return MAKE_WORDS(result,0,0);
 }
 
 /* ==== 0x01001A40  (file offset 0x01A40)  raise_signal_and_exit ======================================= */
@@ -1969,662 +1435,33 @@ int32 raise_signal_and_exit(int32 signal,int32 type)
   return semihosting_exit();
 }
 
-/* ==== 0x01001A58  (file offset 0x01A58)  FUN_01001a58 ================================================ */
-/* WARNING: Type propagation algorithm not settling */
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-uint FUN_01001a58(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01001A58  (file offset 0x01A58)  math_polynomial ============================================= */
+/* GUESS: name. The math library's polynomial: Horner's rule over a table of count doubles, the
+   highest-order coefficient last: table[count - 1] * x + table[count - 2], * x + ..., + table[0], each
+   step a swv_dmul and a swv_dadd (the last a tail jump, 0x01001bb0). The binary unrolls the loop eight
+   times, entering it through a jump table (0x01001a7c) and looping back while more than eight steps
+   remain; written here as the loop, the calls made the same and in the same order. Its first entry, for
+   count 1, still runs eight steps (0x01001a84 to the loop's end), reading the eight doubles before the
+   table, as does a count below 1; no caller passes those (the cosine kernel 6, the sine kernel 5, the
+   tangent kernel math_kernel_tan 6, twice). The same code, word for word apart from the branch and call
+   offsets, as kh.mod's math_polynomial (0x00100C2C; kh_mod.c), from which this rewrite is taken.
+   Verified against the binary under emulation (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the
+   trap float_raise_exception stubbed): 100,000 cases (special values, the status words, edge and random
+   arguments), the result, the status word, errno and the calls the same, 0 mismatches. */
+float64 math_polynomial(const float64 *table,int32 count,float64 x)
 
 {
-  uint uVar1;
-  uint uVar2;
-  uint uVar3;
-  uint uVar4;
-  uint *puVar5;
-  undefined4 uVar6;
-  undefined8 *puVar7;
-  uint uVar8;
-  undefined4 uVar9;
-  undefined4 *puVar10;
-  ulonglong *puVar11;
-  uint uVar12;
-  int iVar13;
-  uint uVar14;
-  uint uVar15;
-  int iVar16;
-  uint uVar17;
-  uint in_lr;
-  int iVar18;
-  uint uVar19;
-  bool bVar20;
-  bool bVar21;
-  undefined8 uVar22;
-  ulonglong uVar23;
-  
-  param_2 = param_2 + -1;
-  puVar7 = (undefined8 *)(param_1 + param_2 * 8);
-  uVar22 = *puVar7;
-  switch(param_2) {
-  case 0:
-    uVar22 = *puVar7;
-  default:
-    while( true ) {
-      if (param_2 < 9) break;
-      uVar22 = FUN_0103e36c((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),param_3,param_4);
-      param_2 = param_2 + -1;
-      puVar10 = (undefined4 *)(param_1 + param_2 * 8);
-      uVar22 = FUN_0103d58c((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),*puVar10,puVar10[1]);
-    }
-    break;
-  case 1:
-    goto LAB_01001b90;
-  case 2:
-    goto LAB_01001b74;
-  case 3:
-    goto LAB_01001b58;
-  case 4:
-    goto LAB_01001b3c;
-  case 5:
-    goto LAB_01001b20;
-  case 6:
-    goto LAB_01001b04;
-  case 7:
-    goto LAB_01001ae8;
-  case 8:
+  int32 index = count - 1;
+  int32 steps = index > 0 ? index : 8;
+  float64 result = table[index];
+
+  while (steps > 0) {
+    steps--;
+    index--;
+    result = swv_dmul(result,x);
+    result = swv_dadd(result,table[index]);
   }
-  uVar22 = FUN_0103e36c((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),param_3,param_4);
-  param_2 = param_2 + -1;
-  puVar10 = (undefined4 *)(param_1 + param_2 * 8);
-  uVar22 = FUN_0103d58c((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),*puVar10,puVar10[1]);
-LAB_01001ae8:
-  uVar22 = FUN_0103e36c((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),param_3,param_4);
-  param_2 = param_2 + -1;
-  puVar10 = (undefined4 *)(param_1 + param_2 * 8);
-  uVar22 = FUN_0103d58c((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),*puVar10,puVar10[1]);
-LAB_01001b04:
-  uVar22 = FUN_0103e36c((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),param_3,param_4);
-  param_2 = param_2 + -1;
-  puVar10 = (undefined4 *)(param_1 + param_2 * 8);
-  uVar22 = FUN_0103d58c((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),*puVar10,puVar10[1]);
-LAB_01001b20:
-  uVar22 = FUN_0103e36c((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),param_3,param_4);
-  param_2 = param_2 + -1;
-  puVar10 = (undefined4 *)(param_1 + param_2 * 8);
-  uVar22 = FUN_0103d58c((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),*puVar10,puVar10[1]);
-LAB_01001b3c:
-  uVar22 = FUN_0103e36c((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),param_3,param_4);
-  param_2 = param_2 + -1;
-  puVar10 = (undefined4 *)(param_1 + param_2 * 8);
-  uVar22 = FUN_0103d58c((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),*puVar10,puVar10[1]);
-LAB_01001b58:
-  uVar22 = FUN_0103e36c((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),param_3,param_4);
-  param_2 = param_2 + -1;
-  puVar10 = (undefined4 *)(param_1 + param_2 * 8);
-  uVar22 = FUN_0103d58c((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),*puVar10,puVar10[1]);
-LAB_01001b74:
-  uVar22 = FUN_0103e36c((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),param_3,param_4);
-  param_2 = param_2 + -1;
-  puVar10 = (undefined4 *)(param_1 + param_2 * 8);
-  uVar22 = FUN_0103d58c((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),*puVar10,puVar10[1]);
-LAB_01001b90:
-  uVar23 = FUN_0103e36c((int)uVar22,(int)((ulonglong)uVar22 >> 0x20),param_3,param_4);
-  uVar8 = (uint)(uVar23 >> 0x20);
-  uVar3 = (uint)uVar23;
-  puVar11 = (ulonglong *)(param_1 + (param_2 + -1) * 8);
-  uVar12 = (uint)*puVar11;
-  uVar14 = *(uint *)((int)puVar11 + 4);
-  if ((WORD_HEXADECIMAL_FFE00000 & ~(uVar8 << 1)) == 0 || (WORD_HEXADECIMAL_FFE00000 & ~(uVar14 << 1)) == 0) {
-    uVar15 = uVar8 * 2 + (uint)(uVar3 != 0);
-    uVar2 = uVar14 * 2 + (uint)(uVar12 != 0);
-    bVar21 = WORD_HEXADECIMAL_FFE00000 <= uVar15;
-    bVar20 = uVar15 == WORD_HEXADECIMAL_FFE00000;
-    if (!bVar21 || bVar20) {
-      bVar21 = WORD_HEXADECIMAL_FFE00000 <= uVar2;
-      bVar20 = uVar2 == WORD_HEXADECIMAL_FFE00000;
-    }
-    uVar15 = WORD_HEXADECIMAL_04000011;
-    if (bVar21 && !bVar20) {
-      uVar19 = uVar8 * 2 + 0x100000 + (uint)(uVar3 != 0);
-      uVar2 = uVar19;
-      if (uVar19 < 0xfff00001) {
-        uVar2 = uVar14 * 2 + 0x100000 + (uint)(uVar12 != 0);
-      }
-      if (0xfff00000 < uVar2) goto LAB_0103ed1c;
-      uVar2 = WORD_HEXADECIMAL_04000011;
-      if (0xfffff < uVar19) {
-        uVar23 = *puVar11;
-      }
-LAB_0103f924:
-      uVar6 = (undefined4)(uVar23 >> 0x20);
-      if ((uVar2 & 0xf) != 9) {
-                    /* WARNING: Could not recover jumptable at 0x0103f938. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        if ((uVar2 & 0xf) != 8) {
-          uVar12 = (*(code *)(in_lr & 0xfffffffc))();
-          return uVar12;
-        }
-        if ((uVar2 & 0x40) == 0) {
-          uVar9 = _UNK_0103f9b4;
-          if ((uVar2 & 0x10) != 0) {
-            uVar9 = 0;
-            uVar6 = _UNK_0103f9b8;
-          }
-                    /* WARNING: Could not recover jumptable at 0x0103f9b0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-          uVar12 = (*(code *)(in_lr & 0xfffffffc))(uVar9,uVar6);
-          return uVar12;
-        }
-        if ((uVar2 & 0x10000) != 0) {
-                    /* WARNING: Could not recover jumptable at 0x0103f984. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-          uVar12 = (*(code *)(in_lr & 0xfffffffc))(0,0);
-          return uVar12;
-        }
-        if ((uVar2 & 0x20) == 0) {
-          if ((uVar2 & 0x10) == 0) {
-            uVar12 = 0x7fffffff;
-          }
-          else {
-            uVar23 = CONCAT44(0x7fffffff,uVar6);
-            uVar12 = 0xffffffff;
-          }
-          uVar14 = (uint)(uVar23 >> 0x20);
-          if ((uVar23 & 0x80000000) != 0) {
-            uVar12 = ~uVar12;
-            uVar14 = ~uVar14;
-          }
-                    /* WARNING: Could not recover jumptable at 0x0103f978. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-          uVar12 = (*(code *)(in_lr & 0xfffffffc))(uVar12,uVar14);
-          return uVar12;
-        }
-        uVar6 = 0xffffffff;
-        uVar9 = 0xffffffff;
-        if ((uVar12 & 0x80000000) != 0) {
-          uVar6 = 0;
-          uVar9 = 0;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f99c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar12 = (*(code *)(in_lr & 0xfffffffc))(uVar6,uVar9);
-        return uVar12;
-      }
-      uVar12 = 8;
-      goto LAB_0103f9e0;
-    }
-    iVar18 = uVar8 * 2 + (uint)(uVar3 != 0);
-    if (iVar18 != uVar14 * 2 + (uint)(uVar12 != 0)) {
-      if (iVar18 == -0x200000) {
-        return 0;
-      }
-      return 0;
-    }
-    uVar3 = 0;
-    if (-1 < (int)(uVar8 ^ uVar14)) {
-      return 0;
-    }
-    uVar12 = 0;
-LAB_0103ed1c:
-    if ((uVar15 & 0x10) == 0) {
-      uVar12 = uVar8;
-    }
-    puVar5 = (uint *)swv_GetFpStatusPtr();
-    uVar19 = *puVar5;
-    if ((uVar15 & ~(uVar19 << 0x12) & 0x30000000) != 0) {
-      uVar15 = uVar15 | 0x40000000;
-    }
-    uVar2 = uVar15 | uVar19 & 0x1c00000;
-    *puVar5 = uVar19 | (uVar15 & 0x7fffffff) >> 0x1a;
-    bVar20 = (uVar15 & 0xf) != 8;
-    if (bVar20) {
-      uVar15 = uVar15 & 0x70;
-      uVar2 = uVar2 | uVar15 << 3;
-    }
-    else {
-      uVar15 = 0x20000;
-    }
-    if (!bVar20 && (uVar15 & ~uVar2) == 0) {
-      uVar2 = uVar2 | 0xc00000;
-    }
-    if ((uVar2 & 0x20000000) == 0) {
-      if ((uVar2 & 0x10000000) == 0) {
-        if ((uVar2 & 0x40000000) != 0) {
-          uVar19 = uVar19 & 0x1000;
-          goto joined_r0x0103edcc;
-        }
-        if ((uVar2 & 0x8000000) == 0) {
-          if ((uVar19 & 0x100) == 0) {
-            uVar12 = uVar8;
-            if ((uVar2 & 0x80) == 0) {
-              uVar12 = uVar3;
-            }
-            uVar12 = uVar12 & 0x80000000;
-            if ((uVar2 & 0x10) == 0) {
-              uVar23 = CONCAT44(uVar8,WORD_HEXADECIMAL_7FC00000 | uVar12);
-            }
-            else {
-              uVar23 = CONCAT44(DOUBLE_NOT_A_NUMBER_HIGH_WORD | uVar12,DOUBLE_NOT_A_NUMBER_LOW_WORD);
-            }
-            goto LAB_0103f924;
-          }
-        }
-        else if ((uVar19 & 0x200) == 0) {
-          if ((uVar2 & 0x10) == 0) {
-            uVar8 = uVar3 ^ uVar12;
-          }
-          else {
-            uVar8 = uVar8 ^ uVar14;
-          }
-          goto LAB_0103ee14;
-        }
-      }
-      else if ((uVar19 & 0x400) == 0) {
-        if ((uVar2 & 0x80) == 0) {
-          uVar8 = uVar3 & 0x80000000;
-        }
-        else {
-          uVar8 = uVar8 & 0x80000000;
-        }
-LAB_0103ee14:
-        uVar12 = INTEGER_0;
-        if ((uVar2 & 0x10) == 0) {
-          uVar12 = WORD_HEXADECIMAL_7F800000 | uVar8 & 0x80000000;
-        }
-        return uVar12;
-      }
-    }
-    else {
-      uVar19 = uVar19 & 0x800;
-joined_r0x0103edcc:
-      if (uVar19 == 0) {
-        return uVar3;
-      }
-    }
-  }
-  else {
-    if ((int)(uVar8 ^ uVar14) < 0) {
-      uVar14 = uVar14 ^ 0x80000000;
-      uVar15 = uVar3 - uVar12;
-      if (uVar8 <= uVar14 && (uint)(uVar12 <= uVar3) <= uVar8 - uVar14) {
-        uVar2 = uVar8 - (uVar14 + (uVar12 > uVar3)) ^ 0x80000000;
-        bVar20 = CARRY4(uVar12,uVar15);
-        uVar12 = uVar12 + uVar15;
-        uVar14 = uVar14 + uVar2 + (uint)bVar20;
-        uVar23 = CONCAT44(uVar8 - (uVar2 + (uVar3 < uVar15)),uVar3 - uVar15);
-      }
-      uVar15 = (uint)(uVar23 >> 0x20);
-      uVar3 = (uint)uVar23;
-      uVar8 = uVar15 >> 0x14;
-      uVar2 = uVar8 - (uVar14 >> 0x14);
-      if ((WORD_HEXADECIMAL_FFE00000 & uVar14 << 1) == 0) {
-        if (uVar12 == 0 && (uVar14 & 0xfffff) == 0) {
-          if (uVar3 == 0 && (uVar23 & 0x7fffffff00000000) == 0) {
-            return uVar3;
-          }
-        }
-        else {
-          uVar19 = uVar15 & ~(uVar8 << 0x14);
-          if ((uVar8 & 0x7ff) != 0) {
-            uVar2 = uVar2 - 1;
-            iVar18 = -((uVar14 & 0x7fffffff) + (uint)(uVar12 != 0));
-            goto LAB_0103d81c;
-          }
-          uVar23 = CONCAT44(uVar19 - (uVar14 + (uVar3 < uVar12)),uVar3 - uVar12);
-        }
-LAB_0103d9b4:
-        uVar2 = 0x12;
-        goto LAB_0103d9b8;
-      }
-      uVar19 = uVar15 & ~(uVar8 << 0x14);
-      iVar18 = ((int)WORD_HEXADECIMAL_FFE00000 >> 1) -
-               ((uVar14 & ~((int)WORD_HEXADECIMAL_FFE00000 >> 1)) + (uint)(uVar12 != 0));
-LAB_0103d81c:
-      uVar14 = -uVar12;
-      uVar17 = 0x20 - uVar2;
-      if (uVar2 < 0x21) {
-        uVar12 = uVar14 >> (uVar2 & 0xff);
-        uVar4 = uVar3 + uVar12;
-        uVar3 = uVar19 + (iVar18 >> (uVar2 & 0xff)) + (uint)CARRY4(uVar3,uVar12);
-        uVar12 = iVar18 << (uVar17 & 0xff);
-        uVar2 = uVar4 + uVar12;
-        bVar20 = CARRY4(uVar3,(uint)CARRY4(uVar4,uVar12));
-        iVar18 = uVar3 + CARRY4(uVar4,uVar12);
-      }
-      else {
-        uVar14 = (uint)(uVar12 * -2 != 0) | (iVar18 * 2 + (uint)CARRY4(uVar14,uVar14)) * 2;
-        uVar2 = uVar2 - 0x20;
-        uVar17 = 0x1e - uVar2;
-        if (0x1e < uVar2 || uVar17 == 0) {
-          return uVar3;
-        }
-        uVar12 = iVar18 >> (uVar2 & 0xff);
-        uVar2 = uVar3 + uVar12;
-        bVar20 = uVar19 != 0 || uVar19 < CARRY4(uVar3,uVar12);
-        iVar18 = uVar19 - !CARRY4(uVar3,uVar12);
-      }
-      if (-1 < iVar18) {
-        iVar18 = uVar14 << (uVar17 & 0xff);
-        if (-1 < iVar18) {
-          return uVar2;
-        }
-        uVar2 = uVar2 + 1;
-        if (uVar2 != 0 && iVar18 != -0x80000000) {
-          return uVar2;
-        }
-        if (uVar2 == 0) {
-          uVar2 = 0;
-        }
-        else {
-          uVar2 = uVar2 & 0xfffffffe;
-        }
-        return uVar2;
-      }
-      uVar12 = uVar17 + 1 & 0xff;
-      bVar20 = uVar12 == 0 && bVar20 || uVar12 != 0 && (bool)((byte)(uVar14 >> 0x20 - uVar12) & 1);
-      uVar3 = uVar2 * 2 + (uint)bVar20;
-      iVar18 = iVar18 * 2 + (uint)(CARRY4(uVar2,uVar2) || CARRY4(uVar2 * 2,(uint)bVar20));
-      uVar2 = iVar18 + uVar8 * 0x200000;
-      bVar20 = (bool)((byte)(uVar2 >> 0x14) & 1);
-      if (bVar20 && uVar2 >> 0x15 != 0) {
-        uVar8 = -((int)(uVar14 << uVar12) >> 0x1f);
-        uVar15 = uVar3 + uVar8;
-        bVar20 = uVar15 == 0;
-        if (!CARRY4(uVar3,uVar8)) {
-          bVar20 = uVar14 << uVar12 == -0x80000000;
-        }
-        if (!bVar20) {
-          return uVar15;
-        }
-        if (uVar15 == 0) {
-          uVar15 = 0;
-        }
-        else {
-          uVar15 = uVar15 & 0xfffffffe;
-        }
-        return uVar15;
-      }
-      if (bVar20) {
-        uVar23 = CONCAT44((iVar18 >> 1) + uVar8 * 0x100000,
-                          (uint)((byte)iVar18 & 1) << 0x1f | uVar3 >> 1);
-        goto LAB_0103d9b4;
-      }
-      iVar18 = iVar18 + 0x200000;
-      if (iVar18 == 0 && uVar3 == 0) {
-        return uVar3;
-      }
-      iVar13 = LZCOUNT(iVar18);
-      if (iVar13 == 0x20) {
-        iVar13 = LZCOUNT(uVar3) + 0x20;
-      }
-      uVar12 = iVar13 - 0xb;
-      iVar16 = ((uVar8 & 0xfffff7ff) - 2) - uVar12;
-      if (uVar12 < 0x20) {
-        uVar14 = iVar18 << (uVar12 & 0xff) | uVar3 >> (0x20 - uVar12 & 0xff);
-        uVar3 = uVar3 << (uVar12 & 0xff);
-      }
-      else {
-        uVar14 = uVar3 << (iVar13 - 0x2bU & 0xff);
-        uVar3 = 0;
-      }
-                    /* WARNING: Could not recover jumptable at 0x0103d93c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      if (0 < iVar16) {
-        uVar12 = (*(code *)(in_lr & 0xfffffffc))();
-        return uVar12;
-      }
-      uVar8 = uVar14 + (uVar15 & 0x80000000) + iVar16 * 0x100000 + 0x60000000;
-      puVar5 = (uint *)swv_GetFpStatusPtr();
-      uVar2 = 0x12;
-      uVar14 = *puVar5;
-      if ((uVar14 & 0x1000000) != 0) {
-        return 0;
-      }
-      if ((uVar14 & 0x800) == 0) {
-        uVar12 = uVar8 & ~((uVar8 >> 0x14) << 0x14);
-        iVar18 = -(uVar8 >> 0x14 & 0xfffff7ff);
-        uVar8 = iVar18 + 0x601;
-        uVar14 = uVar12 | 0x100000;
-        if (uVar8 < 0x36) {
-          if (uVar8 == 0x35) {
-            uVar8 = 0;
-            uVar15 = 0x80000000;
-            if (uVar3 != 0 || (uVar12 & 0xfffff) != 0) {
-              uVar15 = 0x80000001;
-            }
-          }
-          else if (uVar8 < 0x15) {
-            uVar15 = uVar3 << (0x20 - uVar8 & 0xff);
-            uVar8 = uVar14 << (0x20 - uVar8 & 0xff) | uVar3 >> (uVar8 & 0xff);
-          }
-          else {
-            uVar12 = iVar18 + 0x5e1;
-            if (uVar8 < 0x20 || uVar12 == 0) {
-              uVar8 = uVar14 << (-uVar12 & 0xff) | uVar3 >> (uVar8 & 0xff);
-              uVar15 = uVar3 << (-uVar12 & 0xff);
-            }
-            else {
-              uVar8 = uVar14 >> (uVar12 & 0xff);
-              uVar15 = uVar14 << (0x20 - uVar12 & 0xff);
-              if (uVar3 != 0) {
-                uVar15 = uVar15 | 1;
-              }
-            }
-          }
-        }
-        else {
-          uVar15 = 1;
-          uVar8 = 0;
-        }
-        if (uVar15 == 0) {
-          return uVar8;
-        }
-        if (SUB41(uVar15 >> 0x1f,0)) {
-          if ((uVar15 & 0x7fffffff) == 0) {
-            uVar8 = uVar8 + 1 & 0xfffffffe;
-          }
-          else {
-            uVar8 = uVar8 + 1;
-          }
-        }
-        puVar5 = (uint *)swv_GetFpStatusPtr();
-        *puVar5 = *puVar5 | 8;
-        return uVar8;
-      }
-    }
-    else {
-      uVar15 = uVar3 - uVar12;
-      iVar18 = uVar8 - (uVar14 + (uVar12 > uVar3));
-      if (uVar8 <= uVar14 && (uint)(uVar12 <= uVar3) <= uVar8 - uVar14) {
-        bVar20 = CARRY4(uVar12,uVar15);
-        uVar12 = uVar12 + uVar15;
-        uVar14 = uVar14 + iVar18 + (uint)bVar20;
-        uVar23 = CONCAT44(uVar8 - (iVar18 + (uint)(uVar3 < uVar15)),uVar3 - uVar15);
-      }
-      uVar8 = (uint)(uVar23 >> 0x20);
-      uVar2 = (uint)uVar23;
-      uVar3 = uVar8 >> 0x14;
-      uVar19 = uVar3 - (uVar14 >> 0x14);
-      if ((WORD_HEXADECIMAL_FFE00000 & uVar14 << 1) != 0) {
-        uVar8 = uVar8 & ~(uVar3 << 0x14);
-        uVar14 = uVar14 & ~WORD_HEXADECIMAL_FFE00000 | 0x100000;
-LAB_0103d5e4:
-        uVar17 = 0x20 - uVar19;
-        uVar15 = WORD_HEXADECIMAL_10000011;
-        if (uVar19 < 0x21) {
-          uVar1 = uVar12 >> (uVar19 & 0xff);
-          bVar20 = CARRY4(uVar2,uVar1);
-          uVar1 = uVar2 + uVar1;
-          uVar4 = uVar14 << (uVar17 & 0xff);
-          uVar2 = uVar1 + uVar4;
-          uVar14 = uVar8 + (uVar14 >> (uVar19 & 0xff)) + (uint)bVar20 + (uint)CARRY4(uVar1,uVar4);
-          if (uVar14 < 0x100000) {
-            uVar8 = uVar14 + uVar3 * 0x100000;
-            goto LAB_0103d608;
-          }
-LAB_0103d66c:
-          uVar8 = (uVar14 + 0x100000 >> 1) + uVar3 * 0x100000;
-          uVar3 = (uint)((byte)(uVar14 + 0x100000) & 1) << 0x1f | uVar2 >> 1;
-          if (!(bool)((byte)uVar2 & 1)) {
-LAB_0103d6a4:
-            uVar14 = uVar8 * 2;
-            if (uVar14 < 0xffe00000) {
-              return uVar3;
-            }
-            uVar8 = uVar8 + 0xa0000000;
-            goto LAB_0103ed1c;
-          }
-          bVar20 = uVar3 != 0xffffffff;
-          uVar3 = uVar3 + 1;
-          uVar14 = uVar3;
-          if (bVar20) {
-            uVar14 = uVar12 << (uVar17 & 0xff);
-          }
-          if (uVar14 != 0) goto LAB_0103d6a4;
-        }
-        else {
-          uVar12 = uVar14 * 2 + (uint)(uVar12 != 0);
-          uVar19 = uVar19 - 0x20;
-          bVar20 = uVar19 < 0x20;
-          uVar17 = 0x1f - uVar19;
-          if (bVar20) {
-            uVar14 = uVar14 >> (uVar19 & 0xff);
-            bVar20 = CARRY4(uVar2,uVar14);
-            uVar2 = uVar2 + uVar14;
-          }
-          else {
-            uVar17 = 0;
-          }
-          uVar8 = uVar8 + uVar3 * 0x100000 + (uint)bVar20;
-          if (uVar3 != uVar8 >> 0x14) {
-            uVar14 = uVar8 + uVar3 * -0x100000;
-            goto LAB_0103d66c;
-          }
-LAB_0103d608:
-          uVar12 = uVar12 << (uVar17 & 0xff);
-          if (-1 < (int)uVar12) {
-            return uVar2;
-          }
-          uVar3 = uVar2 + 1;
-          uVar14 = uVar3;
-          if (uVar2 != 0xffffffff) {
-            uVar12 = uVar12 << 1;
-            uVar14 = uVar12;
-          }
-          if (uVar14 != 0) {
-            return uVar3;
-          }
-        }
-        if (uVar3 == 0) {
-          uVar8 = uVar8 + 1;
-          uVar3 = 0;
-        }
-        else {
-          uVar3 = uVar3 & 0xfffffffe;
-        }
-        uVar14 = uVar8 << 1;
-        if (uVar14 < 0xffe00000) {
-          return uVar3;
-        }
-        uVar8 = uVar8 + 0xa0000000;
-        goto LAB_0103ed1c;
-      }
-      if (uVar12 == 0 && (uVar14 & 0x7fffffff) == 0) {
-        if ((uVar3 & 0x7ff) != 0) {
-          return uVar2;
-        }
-        if (uVar2 == 0 && (uVar23 & 0x7fffffff00000000) == 0) {
-          return uVar2;
-        }
-        uVar2 = 0x11;
-      }
-      else {
-        uVar8 = uVar8 & ~(uVar3 << 0x14);
-        if ((uVar3 & 0x7ff) != 0) {
-          uVar14 = uVar14 & 0x7fffffff;
-          uVar19 = uVar19 - 1;
-          goto LAB_0103d5e4;
-        }
-        uVar23 = CONCAT44(uVar8 + uVar14 + (uint)CARRY4(uVar2,uVar12),uVar2 + uVar12);
-        uVar2 = 0x11;
-      }
-LAB_0103d9b8:
-      uVar8 = (uint)(uVar23 >> 0x20);
-      uVar14 = (uint)uVar23;
-      if (uVar8 << 1 == 0 && uVar14 == 0) {
-        return uVar14;
-      }
-      if (0x1fffff < uVar8 << 1) {
-        return uVar14;
-      }
-      puVar5 = (uint *)swv_GetFpStatusPtr();
-      if ((*puVar5 & 0x1000000) != 0) {
-        return 0;
-      }
-      if ((*puVar5 & 0x800) == 0) {
-        return uVar14;
-      }
-      uVar15 = uVar8 >> 0x1f | 0x6000000;
-      uVar8 = uVar8 & 0x7fffffff;
-      if ((uVar23 & 0x7fffffff00000000) == 0 && uVar14 >> 0xc == 0) {
-        uVar14 = uVar14 << 0x14;
-        uVar15 = uVar15 - 0x140000;
-      }
-      if ((uVar23 & 0x7fffffff00000000) == 0) {
-        uVar8 = uVar14 >> 0xc;
-        uVar14 = uVar14 << 0x14;
-        uVar15 = uVar15 - 0x140000;
-      }
-      iVar18 = 0;
-      if (uVar8 >> 5 == 0) {
-        uVar8 = uVar8 << 0x10;
-        iVar18 = 0x10;
-      }
-      if (uVar8 >> 0xd == 0) {
-        uVar8 = uVar8 << 8;
-        iVar18 = iVar18 + 8;
-      }
-      if (uVar8 >> 0x11 == 0) {
-        uVar8 = uVar8 << 4;
-        iVar18 = iVar18 + 4;
-      }
-      if (uVar8 >> 0x13 == 0) {
-        uVar8 = uVar8 << 2;
-        iVar18 = iVar18 + 2;
-      }
-      if (uVar8 >> 0x14 == 0) {
-        uVar8 = uVar8 << 1;
-        iVar18 = iVar18 + 1;
-      }
-      uVar3 = uVar14 << iVar18;
-      uVar12 = 0x20 - iVar18;
-      uVar8 = ((uVar8 | uVar14 >> (uVar12 & 0xff)) ^ uVar15 * -0x80000000) +
-              (uVar15 + iVar18 * -0x10000 & 0xfffffffe) * 0x10;
-      uVar14 = uVar3;
-    }
-    uVar2 = uVar2 | 0x20000000;
-  }
-  uVar12 = FUN_010019e0(uVar3,uVar8,uVar12,uVar14);
-  if ((uVar2 & 0xf) != 9) {
-    return uVar12;
-  }
-LAB_0103f9e0:
-  if ((uVar2 & 0x100000) == 0) {
-    return (uint)((uVar2 & uVar12 << 0x10) != 0);
-  }
-  if ((uVar2 & 0xf0000) != 0) {
-    if ((uVar12 & 8) == 0) {
-      return 2 - uVar12;
-    }
-    return uVar12;
-  }
-  uVar14 = uVar12 << 0x1d;
-  if ((bool)((byte)(uVar12 >> 3) & 1)) {
-    uVar14 = uVar14 | 0x30000000;
-  }
-  puVar5 = (uint *)swv_GetFpStatusPtr();
-  *puVar5 = *puVar5 & 0xfffffff | uVar14;
-  return uVar12;
+  return result;
 }
 
 /* ==== 0x01001BB4  (file offset 0x01BB4)  raise_signal ================================================ */
@@ -10000,9 +8837,7 @@ void FUN_0100a02c(int param_1,int param_2)
     uVar7 = swv_fmul(local_c4);
     uVar6 = swv_fadd(uVar7,uVar6);
     uVar7 = swv_fmul(local_c0);
-    swv_f2d(swv_fadd(uVar7,uVar6));
-    FUN_01000810();
-    uVar6 = FUN_0103d3d4();
+    uVar6 = swv_d2f(math_sqrt(swv_f2d(swv_fadd(uVar7,uVar6))));
     if (iVar1 == 0x90) {
       local_ec[2] = local_c8 ^ 0x80000000;
       local_ec[1] = 0;
@@ -12545,14 +11380,10 @@ void FUN_0100e4e8(undefined4 *param_1)
   uVar2 = swv_fmul(param_1[1],param_1[1]);
   uVar1 = swv_fadd(uVar2,uVar1);
   uVar2 = swv_fmul(param_1[2],param_1[2]);
-  swv_f2d(swv_fadd(uVar2,uVar1));
-  FUN_01000810();
-  uVar1 = FUN_0103d3d4();
+  uVar1 = swv_d2f(math_sqrt(swv_f2d(swv_fadd(uVar2,uVar1))));
   swv_fcmp_b(uVar1,WORD_HEXADECIMAL_377BA882);
   if ((bool)in_CY && !(bool)in_ZR) {
-    swv_f2d(uVar1);
-    FUN_01000728();
-    uVar2 = FUN_0103d3d4();
+    uVar2 = swv_d2f(math_sin(swv_f2d(uVar1)));
     uVar2 = swv_fdiv(uVar2,uVar1);
     uVar3 = swv_fmul(*param_1,uVar2);
     *param_1 = uVar3;
@@ -12561,9 +11392,7 @@ void FUN_0100e4e8(undefined4 *param_1)
     uVar2 = swv_fmul(param_1[2],uVar2);
     param_1[2] = uVar2;
   }
-  swv_f2d(uVar1);
-  FUN_01000550();
-  uVar1 = FUN_0103d3d4();
+  uVar1 = swv_d2f(math_cos(swv_f2d(uVar1)));
   param_1[3] = uVar1;
   return;
 }
@@ -13379,9 +12208,7 @@ void FUN_0100f1fc(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3)
   uVar2 = swv_fmul(param_1[1],param_1[1]);
   uVar1 = swv_fadd(uVar2,uVar1);
   uVar2 = swv_fmul(param_1[2],param_1[2]);
-  swv_f2d(swv_fadd(uVar2,uVar1));
-  FUN_01000810();
-  uVar3 = FUN_0103d3d4();
+  uVar3 = swv_d2f(math_sqrt(swv_f2d(swv_fadd(uVar2,uVar1))));
   uVar1 = WORD_HEXADECIMAL_47800000;
   uVar2 = swv_fmul(param_1[3],WORD_HEXADECIMAL_47800000);
   uVar2 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
@@ -16987,9 +15814,7 @@ int FUN_01012908(int *param_1,int param_2,int param_3)
           param_1[10] = local_3c;
           param_1[0xb] = local_38;
           param_1[0xc] = local_34;
-          swv_f2d(swv_fmul(*(undefined4 *)(param_2 + 0x9c),uVar2));
-          FUN_01000550();
-          uVar3 = FUN_0103d3d4();
+          uVar3 = swv_d2f(math_cos(swv_f2d(swv_fmul(*(undefined4 *)(param_2 + 0x9c),uVar2))));
           uVar2 = WORD_HEXADECIMAL_47800000;
           uVar3 = swv_fmul(uVar3,WORD_HEXADECIMAL_47800000);
           iVar1 = swv_ffix(swv_fadd(uVar3,0x3f000000));   /* Ghidra had dropped it */
@@ -17021,9 +15846,7 @@ int FUN_01012908(int *param_1,int param_2,int param_3)
       param_1[0x1d] = 1;
       swv_fcmp_a(param_1[0x1c],0);
       if (!(bool)uVar10) {
-        swv_f2d(param_1[0x1c]);
-        FUN_01000810();
-        iVar1 = FUN_0103d3d4();
+        iVar1 = swv_d2f(math_sqrt(swv_f2d(param_1[0x1c])));
         param_1[0x1c] = iVar1;
       }
       uVar3 = swv_frdiv(param_1[0x11],0x3f800000);
@@ -18285,7 +17108,7 @@ uint FUN_010146c8(undefined4 *param_1,undefined4 param_2,undefined4 param_3,unde
   uVar1 = swv_fadd(uVar2,uVar1);
   uVar2 = swv_fmul(param_1[2],param_1[2]);
   swv_f2d(swv_fadd(uVar2,uVar1));
-  uVar12 = FUN_01000810();
+  uVar12 = math_sqrt();
   uVar9 = (uint)(uVar12 >> 0x20);
   uVar10 = (uint)uVar12;
   uVar8 = uVar9 & 0x80000000;
@@ -18589,7 +17412,7 @@ joined_r0x0103edcc:
       }
     }
   }
-  uVar10 = FUN_010019e0((int)uVar12,(int)(uVar12 >> 0x20),uVar6,uVar8,uVar9,in_lr,uVar9,in_lr);
+  uVar10 = float_raise_exception((uint32)uVar12,(uint32)(uVar12 >> 0x20),uVar6,uVar8,uVar9).low;
   if ((uVar9 & 0xf) != 9) {
     return uVar10;
   }
@@ -22650,14 +21473,14 @@ void FUN_01019c10(uint param_1,int param_2,undefined4 param_3)
 }
 
 /* ==== 0x01019CC0  (file offset 0x19CC0)  swvCamera_UpdateProjection ================================== */
-/* GUESS: name. Rebuilds the Camera camera's projection matrix (+0x94, 0x44 bytes) when it is stale:
-   only for a projection type (+0x88) other than GENERIC 0x30 with +0x8c set. PARALLEL 0x31: the spec's
-   matrix, 2/w, 2/h, -2/d, -(near+far)/d (h the height +0xdc, w h * the aspect ratio +0xe0, d far -
-   near, +0xe8 - +0xe4), classification +0xd4 3; PERSPECTIVE: h = tan(fovy / 2) (+0xd8 * pi/180 / 2,
-   through swv_f2d, FUN_01000880 and FUN_0100062c), 1/w, 1/h, -(near+far)/d, -2*near*far/d, -1 (as the
-   spec). Then +0x8c cleared. One argument (Ghidra's param_2 is r1, loaded from +0x8c). Evidence:
-   0x01019cc0 - 0x01019cdc (`ldr r0, [r0, #0x88]` / `cmp r0, #0x30` / `ldrne r1, [r4, #0x8c]` / `cmpne
-   r1, #0` / `beq`). */
+/* GUESS: name. Rebuilds the Camera camera's projection matrix (+0x94, 0x44 bytes) when it is stale: only
+   for a projection type (+0x88) other than GENERIC 0x30 with +0x8c set. PARALLEL 0x31: the spec's matrix,
+   2/w, 2/h, -2/d, -(near+far)/d (h the height +0xdc, w h * the aspect ratio +0xe0, d far - near, +0xe8 -
+   +0xe4), classification +0xd4 3; PERSPECTIVE: h = tan(fovy / 2) (+0xd8 * pi/180 / 2, through swv_f2d,
+   math_tan and double_to_float_checked), 1/w, 1/h, -(near+far)/d, -2*near*far/d, -1 (as the spec). Then
+   +0x8c cleared. One argument (Ghidra's param_2 is r1, loaded from +0x8c). Evidence: 0x01019cc0 -
+   0x01019cdc (`ldr r0, [r0, #0x88]` / `cmp r0, #0x30` / `ldrne r1, [r4, #0x8c]` / `cmpne r1, #0` / `beq`).
+   */
 void swvCamera_UpdateProjection(int param_1,int param_2)
 
 {
@@ -22693,9 +21516,7 @@ void swvCamera_UpdateProjection(int param_1,int param_2)
     else {
       uVar2 = swv_fmul(*(undefined4 *)(param_1 + 0xd8),WORD_HEXADECIMAL_3C8EFA35);
       uVar2 = swv_fmul(uVar2,0x4e000000);
-      swv_f2d(swv_fmul(uVar2,0x30800000));
-      FUN_01000880();
-      uVar2 = FUN_0100062c();
+      uVar2 = double_to_float_checked(math_tan(swv_f2d(swv_fmul(uVar2,0x30800000))));
       uVar2 = swv_frdiv(uVar2,0x3f800000);
       local_28 = swv_fdiv(uVar2,*(undefined4 *)(param_1 + 0xe0));
       uVar6 = *(undefined4 *)(param_1 + 0xe8);
@@ -23583,16 +22404,12 @@ void FUN_0101a89c(int param_1,int param_2)
     uVar3 = swv_fmul(puVar22[0xe]);
     uVar14 = swv_fadd(uVar3,uVar14);
     uVar3 = swv_fmul(puVar22[0xf]);
-    swv_f2d(swv_fadd(uVar3,uVar14));
-    FUN_01000810();
-    uVar14 = FUN_0103d3d4();
+    uVar14 = swv_d2f(math_sqrt(swv_f2d(swv_fadd(uVar3,uVar14))));
     uVar3 = swv_fmul(puVar22[10]);
     uVar4 = swv_fmul(puVar22[0xb]);
     uVar3 = swv_fadd(uVar4,uVar3);
     uVar4 = swv_fmul(puVar22[0xc]);
-    swv_f2d(swv_fadd(uVar4,uVar3));
-    FUN_01000810();
-    uVar3 = FUN_0103d3d4();
+    uVar3 = swv_d2f(math_sqrt(swv_f2d(swv_fadd(uVar4,uVar3))));
     puVar22[0xd] = puVar22[0x10];
     puVar22[0xe] = puVar22[0x11];
     puVar22[0xf] = puVar22[0x12];
@@ -23697,8 +22514,8 @@ void FUN_0101a89c(int param_1,int param_2)
       uVar5 = swv_fflt(iVar2);
       uVar5 = swv_fmul(uVar5,uVar5);
       swv_f2d(swv_fadd(uVar5,uVar14));
-      FUN_01000810();
-      iVar2 = swv_ffix(FUN_0103d3d4());   /* Ghidra had dropped it */
+      math_sqrt();
+      iVar2 = swv_ffix(swv_d2f());   /* Ghidra had dropped it */
       *(int *)(param_1 + 0x194) = *(int *)(param_1 + 0x11c) + iVar2;
       *(undefined4 *)(param_1 + 0x198) = *(undefined4 *)(param_1 + 0x120);
     }
@@ -23711,8 +22528,8 @@ void FUN_0101a89c(int param_1,int param_2)
       uVar5 = swv_fflt(iVar2 - iVar7);
       uVar5 = swv_fmul(uVar5,uVar5);
       swv_f2d(swv_fadd(uVar5,uVar14));
-      FUN_01000810();
-      iVar2 = swv_ffix(FUN_0103d3d4());   /* Ghidra had dropped it */
+      math_sqrt();
+      iVar2 = swv_ffix(swv_d2f());   /* Ghidra had dropped it */
       *(undefined4 *)(param_1 + 0x158) = *(undefined4 *)(param_1 + 0x11c);
       *(int *)(param_1 + 0x15c) = *(int *)(param_1 + 0x120) + iVar2;
     }
@@ -32767,9 +31584,7 @@ LAB_0102444c:
   swv_fcmp_c(uVar5,HIGH_WORD_OF_DOUBLE_0_POINT_007806248963);
   if (!(bool)in_CY) {
     uVar3 = swv_fmul(uVar5,uVar5);
-    swv_f2d(swv_frsb(uVar3,0x3f800000));
-    FUN_01000810();
-    uVar6 = FUN_0103d3d4();
+    uVar6 = swv_d2f(math_sqrt(swv_f2d(swv_frsb(uVar3,0x3f800000))));
     swv_fcmp_b(uVar6 & 0x7fffffff,DOUBLE_2_POINT_658456546_TIMES_TEN_TO_THE_36_LOW_WORD);
     if ((bool)in_CY && !(bool)in_ZR) {
       uVar3 = swv_fmul(uVar5,DOUBLE_2_POINT_658456546_TIMES_TEN_TO_THE_36_HIGH_WORD);
@@ -32778,13 +31593,9 @@ LAB_0102444c:
       uVar4 = swv_ffix(swv_fadd(uVar4,0x3f000000));   /* Ghidra had dropped it */
       uVar3 = swv_fflt(FUN_0102edc0(uVar4,uVar3));   /* Ghidra had dropped it */
       uVar3 = swv_fmul(uVar3,0x37800000);
-      swv_f2d(swv_fmul(uVar2,uVar3));
-      FUN_01000728();
-      uVar2 = FUN_0103d3d4();
+      uVar2 = swv_d2f(math_sin(swv_f2d(swv_fmul(uVar2,uVar3))));
       uVar2 = swv_fdiv(uVar2,uVar6);
-      swv_f2d(swv_fmul(param_4,uVar3));
-      FUN_01000728();
-      uVar3 = FUN_0103d3d4();
+      uVar3 = swv_d2f(math_sin(swv_f2d(swv_fmul(param_4,uVar3))));
       param_4 = swv_fdiv(uVar3,uVar6);
     }
   }
@@ -32853,9 +31664,7 @@ void FUN_010246a0(uint *param_1,uint *param_2,undefined4 param_3)
   uVar2 = swv_fmul(param_1[1],param_1[1]);
   uVar1 = swv_fadd(uVar2,uVar1);
   uVar2 = swv_fmul(param_1[2],param_1[2]);
-  swv_f2d(swv_fadd(uVar2,uVar1));
-  FUN_01000810();
-  uVar2 = FUN_0103d3d4();
+  uVar2 = swv_d2f(math_sqrt(swv_f2d(swv_fadd(uVar2,uVar1))));
   swv_fcmp_b(uVar2,DOUBLE_2_POINT_658456541_TIMES_TEN_TO_THE_36_LOW_WORD);
   uVar1 = DOUBLE_2_POINT_658456541_TIMES_TEN_TO_THE_36_HIGH_WORD;
   if ((bool)in_CY && !(bool)in_ZR) {
@@ -36251,9 +35060,7 @@ undefined4 * FUN_01028030(undefined4 *param_1,undefined4 *param_2)
         uVar5 = *param_2;
         uVar2 = swv_fadd(param_2[10],0x3f800000);
         uVar2 = swv_fsub(uVar2,uVar5);
-        swv_f2d(swv_fsub(uVar2,uVar1));
-        FUN_01000810();
-        uVar1 = FUN_0103d3d4();
+        uVar1 = swv_d2f(math_sqrt(swv_f2d(swv_fsub(uVar2,uVar1))));
         uVar1 = swv_fmul(uVar1,0x40000000);
         uVar2 = swv_frdiv(uVar1,0x3f800000);
         uVar5 = swv_fadd(param_2[2],*puVar4);
@@ -36273,9 +35080,7 @@ undefined4 * FUN_01028030(undefined4 *param_1,undefined4 *param_2)
         uVar5 = *param_2;
         uVar2 = swv_fadd(param_2[5],0x3f800000);
         uVar2 = swv_fsub(uVar2,uVar5);
-        swv_f2d(swv_fsub(uVar2,uVar1));
-        FUN_01000810();
-        uVar1 = FUN_0103d3d4();
+        uVar1 = swv_d2f(math_sqrt(swv_f2d(swv_fsub(uVar2,uVar1))));
         uVar1 = swv_fmul(uVar1,0x40000000);
         uVar2 = swv_frdiv(uVar1,0x3f800000);
         uVar5 = swv_fadd(param_2[1],*puVar3);
@@ -36296,9 +35101,7 @@ undefined4 * FUN_01028030(undefined4 *param_1,undefined4 *param_2)
       uVar5 = param_2[5];
       uVar2 = swv_fadd(*param_2,0x3f800000);
       uVar2 = swv_fsub(uVar2,uVar5);
-      swv_f2d(swv_fsub(uVar2,uVar1));
-      FUN_01000810();
-      uVar1 = FUN_0103d3d4();
+      uVar1 = swv_d2f(math_sqrt(swv_f2d(swv_fsub(uVar2,uVar1))));
       uVar1 = swv_fmul(uVar1,0x40000000);
       uVar2 = swv_frdiv(uVar1,0x3f800000);
       uVar1 = swv_fmul(uVar1,0x3e800000);
@@ -36349,10 +35152,8 @@ undefined4 * FUN_01028344(undefined4 *param_1,undefined4 param_2,undefined4 *par
   }
   uVar1 = swv_fmul(param_2,0x4e000000);
   uVar3 = swv_f2d(swv_fmul(uVar1,0x30800000));
-  FUN_01000728();
-  uVar1 = FUN_0103d3d4();
-  FUN_01000550((int)uVar3.low,(int)uVar3.high);
-  uVar2 = FUN_0103d3d4();
+  uVar1 = swv_d2f(math_sin(uVar3));
+  uVar2 = swv_d2f(math_cos(uVar3));
   uStack_24 = *param_3;
   uStack_20 = param_3[1];
   uStack_1c = param_3[2];
@@ -39853,14 +38654,15 @@ void FUN_0102cc18(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3)
   return;
 }
 
-/* ==== 0x0102CC60  (file offset 0x2CC60)  FUN_0102cc60 ================================================ */
-int FUN_0102cc60(void)
+/* ==== 0x0102CC60  (file offset 0x2CC60)  swv_GetErrnoPtr ============================================= */
+/* GUESS: name. Returns the address of the engine's errno (used by set_errno): FUN_0102ecec's engine state
+   + 0x38, next to the soft-float status word (swv_GetFpStatusPtr, + 0x34), as kh.mod keeps its errno in
+   KHApp +0xdc (kh_GetErrnoPtr). Evidence: 0x0102cc60 - 0x0102cc6c (`bl 0x0102ecec` / `add r0, r0,
+   #0x38`). */
+int32 *swv_GetErrnoPtr(void)
 
 {
-  int iVar1;
-  
-  iVar1 = FUN_0102ecec();
-  return iVar1 + 0x38;
+  return (int32 *)(FUN_0102ecec() + 0x38);
 }
 
 /* ==== 0x0102CC70  (file offset 0x2CC70)  swv_GetFpStatusPtr ========================================== */
@@ -43135,7 +41937,7 @@ LAB_0103ed1c:
         return WORD_HEXADECIMAL_7F800000 | uVar5 & 0x80000000;
       }
     }
-    uVar5 = FUN_010019e0(uVar5,uVar4,uVar8,uVar10);
+    uVar5 = float_raise_exception(uVar5,uVar4,uVar8,uVar10);
     if ((uVar12 & 0xf) != 9) {
       return uVar5;
     }
@@ -56498,2090 +55300,1521 @@ void FUN_0103d3c0(undefined4 param_1,undefined4 param_2)
   return;
 }
 
-/* ==== 0x0103D3D4  (file offset 0x3D3D4)  FUN_0103d3d4 ================================================ */
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-
-uint FUN_0103d3d4(uint param_1,uint param_2)
+/* ==== 0x0103D3D4  (file offset 0x3D3D4)  swv_d2f ===================================================== */
+/* The soft-float library's double -> float conversion, ARM's fplib _d2f (__aeabi_d2f in the run-time
+   ABI). Takes the double (a float64, its words in r0 low, r1 high) and returns the float's bits. A
+   finite value is rounded to nearest, ties to even, on the 29 bits it drops, and its exponent rebiased
+   by 896 (1023 - 127); an in-range result raises nothing, not even inexact. Out of range it takes the
+   library's shared exception code, which Ghidra decompiled into every routine that branches to it,
+   written here for this routine's cases (the control word, ip: 0x88 a double operand converted,
+   operation 8; 0x04000000 invalid, 0x10000000 overflow, 0x20000000 underflow, 0x40000000 inexact; bits
+   30-31 also say how the first rounding went: 0 exact, 0x40000000 up, 0xc0000000 down):
+     overflow: the sticky flags, then +-Inf, or the trap (status 0x400) with the exponent wrapped by
+       192;
+     underflow trapped (status 0x800): the trap at once (0x0103f9bc), the exponent wrapped by 192;
+     underflow not trapped: +-0 with flush to zero (bit 24), otherwise the float denormal (0x0103f77c),
+       rounded to nearest even again, with a correction for the first rounding (a tie that the first
+       rounding made is broken the other way); an inexact one sets the underflow flag (bit 3), and the
+       exception code adds inexact (bit 4) and the trap when status 0x1000 is set;
+     a double denormal: with the underflow trap normalized first, so the trap sees it exactly; without,
+       it counts as exponent 1 with its high mantissa bits dropped (it is +-0 as a float anyway);
+     +-Inf: +-Inf (bits 20-22 of the high word cleared); a quiet NaN: WORD_HEXADECIMAL_7FC00000, its
+       sign and payload dropped (0x0103f924 / 0x0103f9a0); a signalling NaN: invalid, the trap (status
+       0x100) or WORD_HEXADECIMAL_7FC00000, the sign the exception code puts in overwritten at
+       0x0103f9a0.
+   The listing's fifth swv_GetFpStatusPtr call, after the trap, is the compare routines' result code
+   (0x0103f9e0, operation 9), which a conversion never reaches; the second underflow-trap test in the
+   denormal code (0x0103f7a4) cannot be true either, the status word being unchanged since the first.
+   Neither is written. The trap gets r0 - r3 as the binary leaves them: the result's words, and in r2
+   the status word or the high word, in r3 the sign or what the denormal code left there.
+   The same code, word for word apart from the branch and call offsets, as kh.mod's double_to_float
+   (0x0012479C; kh_mod.c), from which this rewrite is taken. Verified against the binary under emulation
+   (unicorn; swv_GetFpStatusPtr and the trap float_raise_exception stubbed): 150,000 cases (special values
+   under the status words, the trap and flush-to-zero status words, edge and random operands), the
+   result, the status word, the trap's arguments and the swv_GetFpStatusPtr calls the same, 0
+   mismatches. */
+uint32 swv_d2f(float64 x)
 
 {
-  uint *puVar1;
-  undefined4 uVar2;
-  uint uVar3;
-  int iVar4;
-  uint uVar5;
-  undefined4 uVar6;
-  uint uVar7;
-  uint uVar8;
-  uint uVar9;
-  uint in_lr;
-  bool bVar10;
-  
-  uVar8 = param_2 & 0x80000000;
-  uVar3 = param_2 & 0x7fffffff;
-  uVar7 = uVar3 ^ param_2 << 1;
-  if ((uVar7 & 0x7f000000) == 0 && (uVar7 & 0xe00000) == 0) {
-    if ((param_2 & 0x100000) == 0) {
-      if (param_1 == 0 && (param_2 & 0x7fffffff) == 0) {
-        return uVar8;
+  uint32 low = x.low;       /* the operand's words, r0 and r1 */
+  uint32 high = x.high;
+  uint32 *status;
+  uint32 word;                        /* the status word */
+  uint32 sign = high & 0x80000000;
+  uint32 control;                     /* ip, see above */
+  uint32 adjust;                      /* the denormal's exponent, as it is normalized */
+  uint32 shift;                       /* the denormal result's right shift */
+  uint32 lost;                        /* the bits it shifts out, from bit 31 down */
+  uint32 r2 = 0;
+  uint32 r3 = sign;
+  int32 exponent;                     /* the high word, rebiased: exponent at bit 20 */
+  int32 raises = 0;                   /* to the exception code (0x0103ed1c) rather than the trap */
+
+  high &= 0x7fffffff;
+  if (((high ^ high << 1) & 0x7fe00000) == 0) {   /* the exponent all zeros or all ones */
+    if (high & 0x100000) {                        /* Inf or NaN (0x0103d56c) */
+      high |= sign;
+      if ((low | high << 12) == 0)
+        return high & ~0x700000u;                 /* +-Inf */
+      control = WORD_HEXADECIMAL_04000088;
+      if (high & 0x80000)                         /* quiet (0x0103da90) */
+        return WORD_HEXADECIMAL_7FC00000;
+      raises = 1;                                 /* signalling: invalid */
+    }
+    else {
+      if ((low | high << 1) == 0)
+        return sign;                              /* +-0 */
+      status = swv_GetFpStatusPtr();               /* a denormal (0x0103d4c0) */
+      if ((*status & 0x800) == 0)
+        high = 0x100000;
+      else {
+        adjust = 0;
+        if (high == 0) {
+          high = low >> 11;
+          low <<= 21;
+          adjust = 0xfeb00000;                    /* - 21 */
+        }
+        if ((high >> 5) == 0) {
+          high = high << 16 | low >> 16;
+          low <<= 16;
+          adjust -= 0x1000000;
+        }
+        if ((high >> 13) == 0) {
+          high = high << 8 | low >> 24;
+          low <<= 8;
+          adjust -= 0x800000;
+        }
+        if ((high >> 17) == 0) {
+          high = high << 4 | low >> 28;
+          low <<= 4;
+          adjust -= 0x400000;
+        }
+        if ((high >> 19) == 0) {
+          high = high << 2 | low >> 30;
+          low <<= 2;
+          adjust -= 0x200000;
+        }
+        if ((high >> 20) == 0) {
+          high = high << 1 | low >> 31;
+          low <<= 1;
+          adjust -= 0x100000;
+        }
+        high += adjust;
       }
-      puVar1 = (uint *)swv_GetFpStatusPtr();
-      if ((*puVar1 & 0x800) == 0) {
-        uVar3 = 0x100000;
+    }
+  }
+  if (!raises) {
+    control = 0xc0000000;                         /* round (0x0103d3ec) */
+    if (low & 0x10000000) {
+      if ((low << 4) != 0 || (low & 0x20000000)) {   /* above the tie, or a tie to an odd result */
+        control = 0x40000000;
+        high += low >= 0xe0000000;
+        low += 0x20000000;
+      }
+    }
+    else if ((low << 4) == 0)
+      control = 0;
+    exponent = (int32)(high - 0x38000000);
+    if (exponent >= 0xff00000) {                  /* overflow (0x0103d490) */
+      low &= 0xe0000000;
+      high = (uint32)(exponent + 0x2c000000) | sign;
+      control |= 0x10000088;
+      raises = 1;
+    }
+    else if (exponent >= 0x100000)
+      return sign | (uint32)exponent << 3 | low >> 29;
+    else {                                        /* underflow (0x0103d43c) */
+      exponent += 0xc000000;
+      status = swv_GetFpStatusPtr();
+      word = *status;
+      if (word & 0x800) {
+        control |= 0x20000088;
+        high = (uint32)(exponent + 0x38000000) | sign;
+        low &= 0xe0000000;
+        r2 = word;
       }
       else {
-        iVar4 = 0;
-        if (uVar3 == 0) {
-          uVar3 = param_1 >> 0xb;
-          param_1 = param_1 << 0x15;
-          iVar4 = -0x1500000;
-        }
-        if (uVar3 >> 5 == 0) {
-          uVar3 = uVar3 << 0x10 | param_1 >> 0x10;
-          param_1 = param_1 << 0x10;
-          iVar4 = iVar4 + -0x1000000;
-        }
-        if (uVar3 >> 0xd == 0) {
-          uVar3 = uVar3 << 8 | param_1 >> 0x18;
-          param_1 = param_1 << 8;
-          iVar4 = iVar4 + -0x800000;
-        }
-        if (uVar3 >> 0x11 == 0) {
-          uVar3 = uVar3 << 4 | param_1 >> 0x1c;
-          param_1 = param_1 << 4;
-          iVar4 = iVar4 + -0x400000;
-        }
-        if (uVar3 >> 0x13 == 0) {
-          uVar3 = uVar3 << 2 | param_1 >> 0x1e;
-          param_1 = param_1 << 2;
-          iVar4 = iVar4 + -0x200000;
-        }
-        if (uVar3 >> 0x14 == 0) {
-          uVar3 = uVar3 << 1 | param_1 >> 0x1f;
-          param_1 = param_1 << 1;
-          iVar4 = iVar4 + -0x100000;
-        }
-        uVar3 = uVar3 + iVar4;
-      }
-      goto LAB_0103d3ec;
-    }
-    uVar7 = param_1 | param_2 << 0xc;
-    if (uVar7 == 0) {
-      return param_2 & 0xff8fffff;
-    }
-    uVar3 = WORD_HEXADECIMAL_04000088;
-    if ((param_2 & 0x80000) == 0) goto LAB_0103ed1c;
-    uVar7 = WORD_HEXADECIMAL_04000088 & 0x4f;
-    uVar9 = WORD_HEXADECIMAL_04000088;
-    if (uVar7 == 0x48) {
-      uVar7 = 0x48;
-      goto LAB_0103ed1c;
-    }
-LAB_0103f924:
-    if ((uVar9 & 0xf) != 9) {
-                    /* WARNING: Could not recover jumptable at 0x0103f938. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      if ((uVar9 & 0xf) != 8) {
-        uVar3 = (*(code *)(in_lr & 0xfffffffc))();
-        return uVar3;
-      }
-      if ((uVar9 & 0x40) == 0) {
-        uVar2 = _UNK_0103f9b4;
-        if ((uVar9 & 0x10) != 0) {
-          uVar2 = 0;
-          param_2 = _UNK_0103f9b8;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f9b0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar3 = (*(code *)(in_lr & 0xfffffffc))(uVar2,param_2);
-        return uVar3;
-      }
-      if ((uVar9 & 0x10000) != 0) {
-                    /* WARNING: Could not recover jumptable at 0x0103f984. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar3 = (*(code *)(in_lr & 0xfffffffc))(0,0);
-        return uVar3;
-      }
-      if ((uVar9 & 0x20) == 0) {
-        if ((uVar9 & 0x10) == 0) {
-          uVar8 = 0x7fffffff;
-          uVar3 = param_2;
-          param_2 = param_1;
-        }
-        else {
-          uVar3 = 0x7fffffff;
-          uVar8 = 0xffffffff;
-        }
-        if ((param_2 & 0x80000000) != 0) {
-          uVar8 = ~uVar8;
-          uVar3 = ~uVar3;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f978. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar3 = (*(code *)(in_lr & 0xfffffffc))(uVar8,uVar3);
-        return uVar3;
-      }
-      uVar2 = 0xffffffff;
-      uVar6 = 0xffffffff;
-      if ((uVar7 & 0x80000000) != 0) {
-        uVar2 = 0;
-        uVar6 = 0;
-      }
-                    /* WARNING: Could not recover jumptable at 0x0103f99c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      uVar3 = (*(code *)(in_lr & 0xfffffffc))(uVar2,uVar6);
-      return uVar3;
-    }
-    uVar3 = 8;
-    goto LAB_0103f9e0;
-  }
-LAB_0103d3ec:
-  uVar9 = 0xc0000000;
-  bVar10 = (bool)((byte)(param_1 >> 0x1c) & 1);
-  uVar7 = param_1 << 4;
-  if (bVar10 && uVar7 != 0) {
-LAB_0103d410:
-    uVar9 = 0x40000000;
-    bVar10 = 0xdfffffff < param_1;
-    param_1 = param_1 + 0x20000000;
-    uVar3 = uVar3 + bVar10;
-  }
-  else if (bVar10) {
-    uVar7 = param_1 & 0x20000000;
-    uVar9 = uVar7 * 4 + 0xc0000000;
-    if (-1 < (int)uVar9) goto LAB_0103d410;
-  }
-  else if (uVar7 == 0) {
-    uVar9 = 0;
-  }
-  iVar4 = uVar3 + 0xc8000000;
-  if (iVar4 < 0x100000) {
-    uVar3 = uVar3 + 0xd4000000;
-    uVar7 = uVar9;
-    puVar1 = (uint *)swv_GetFpStatusPtr();
-    if ((*puVar1 & 0x800) == 0) {
-      if ((int)uVar3 < 0x100000) {
-        uVar3 = uVar3 & 0xffffff;
-      }
-      uVar8 = uVar8 | uVar3 << 3;
-      param_1 = uVar8 | param_1 >> 0x1d;
-      puVar1 = (uint *)swv_GetFpStatusPtr();
-      param_2 = *puVar1;
-      if ((param_2 & 0x1000000) != 0) {
-        return param_1 & 0x80000000;
-      }
-      if ((param_2 & 0x800) == 0) {
-        uVar8 = 0xc1 - (param_1 & 0x80000000 | param_1 >> 0x17 & 0xfffffeff);
-        if ((uVar8 & 0x7fffffff) < 0x18) {
-          uVar3 = param_1 << (0x20 - uVar8 & 0xff);
-          uVar9 = 0x20 - (0x20 - uVar8);
-          uVar8 = uVar9 & 0x80000000;
-          param_1 = (param_1 & 0xffffff | 0x800000) >> (uVar9 & 0xff) | uVar8;
-          if (uVar3 == 0) {
-            param_2 = 0;
-            uVar3 = uVar7;
-            if ((uVar7 & 0x40000000) == 0) {
-              return param_1;
-            }
+        if (exponent < 0x100000)
+          exponent &= 0xffffff;
+        low = sign | (uint32)exponent << 3 | low >> 29;   /* the exponent wrapped by 192 */
+        status = swv_GetFpStatusPtr();             /* the denormal result (0x0103f77c) */
+        word = *status;
+        if (word & 0x1000000)
+          return low & 0x80000000;                /* flush to zero */
+        r3 = 0xc1 - ((low & 0x80000000) | (low >> 23 & 0xff));
+        shift = r3 & 0x7fffffff;
+        if (shift <= 0x17) {
+          lost = low << (32 - shift);
+          low = ((low & 0x7fffff) | 0x800000) >> shift | (r3 & 0x80000000);
+          r3 &= 0x80000000;
+          if (lost == 0) {
+            if ((control & 0x40000000) == 0)
+              return low;
+            high = 0;
           }
           else {
-            *puVar1 = *puVar1 | 8;
-            param_2 = uVar3 << 1;
-            if (SUB41(uVar3 >> 0x1f,0)) {
-              if (param_2 == 0) {
-                bVar10 = (bool)((byte)(uVar7 >> 0x1e) & 1);
-                uVar3 = ~((int)uVar7 >> 0x1f);
-                if (!bVar10 || uVar3 == 0) {
-                  param_1 = param_1 + 1;
-                }
-                if (!bVar10) {
-                  param_1 = param_1 & 0xfffffffe;
-                }
-              }
-              else {
-                param_1 = param_1 + 1;
+            *status |= 8;
+            high = lost << 1;
+            r3 = lost;
+            if (lost & 0x80000000) {
+              if (high != 0)
+                low++;
+              else {                              /* a tie: settle it by the first rounding */
+                r3 = ~(uint32)((int32)control >> 31);
+                if ((control & 0x40000000) == 0 || r3 == 0)
+                  low++;
+                if ((control & 0x40000000) == 0)
+                  low &= ~1u;
               }
             }
-            uVar8 = uVar3;
-            uVar3 = uVar7 | 0x40000000;
+            control |= 0x40000000;
           }
         }
-        else {
-          param_2 = *puVar1 | 8;
-          *puVar1 = param_2;
-          if (SBORROW4(uVar8 & 0x7fffffff,-0x7fffffe7)) {
-            param_1 = uVar8 & 0x80000000;
-          }
+        else {                                    /* 0x0103f830 */
+          *status |= 8;
+          high = *status;
+          if (shift >= 0x19)
+            low = r3 & 0x80000000;
           else {
-            uVar3 = param_1 & 0x7fffff;
-            param_1 = (uVar8 & 0x80000000) + 1;
-            if (uVar3 == 0 && (uVar7 & 0x80000000) == 0) {
-              param_1 = uVar8 & 0x80000000;
-            }
+            lost = low << 9;
+            low = (r3 & 0x80000000) + 1;
+            if (lost == 0 && (control & 0x80000000) == 0)
+              low &= ~1u;
           }
-          uVar3 = 0x40000000;
+          control = 0x40000000;
         }
-        goto LAB_0103ed1c;
-      }
-      uVar9 = uVar7 | 0x20000000;
-    }
-    else {
-      uVar9 = uVar7 | 0x20000088;
-      param_2 = uVar3 + 0x38000000 | uVar8;
-      param_1 = param_1 & 0xe0000000;
-      uVar7 = *puVar1;
-    }
-  }
-  else {
-    if (iVar4 < 0xff00000) {
-      return uVar8 | iVar4 * 8 | param_1 >> 0x1d;
-    }
-    param_1 = param_1 & 0xe0000000;
-    param_2 = uVar3 + 0xf4000000 | uVar8;
-    uVar3 = uVar9 | 0x10000088;
-LAB_0103ed1c:
-    if ((uVar3 & 0x10) == 0) {
-      uVar7 = param_2;
-    }
-    puVar1 = (uint *)swv_GetFpStatusPtr();
-    uVar5 = *puVar1;
-    if ((uVar3 & ~(uVar5 << 0x12) & 0x30000000) != 0) {
-      uVar3 = uVar3 | 0x40000000;
-    }
-    uVar9 = uVar3 | uVar5 & 0x1c00000;
-    *puVar1 = uVar5 | (uVar3 & 0x7fffffff) >> 0x1a;
-    bVar10 = (uVar3 & 0xf) != 8;
-    if (bVar10) {
-      uVar3 = uVar3 & 0x70;
-      uVar9 = uVar9 | uVar3 << 3;
-    }
-    else {
-      uVar3 = 0x20000;
-    }
-    if (!bVar10 && (uVar3 & ~uVar9) == 0) {
-      uVar9 = uVar9 | 0xc00000;
-    }
-    if ((uVar9 & 0x20000000) == 0) {
-      if ((uVar9 & 0x10000000) == 0) {
-        if ((uVar9 & 0x40000000) != 0) {
-          uVar5 = uVar5 & 0x1000;
-          goto joined_r0x0103edcc;
-        }
-        if ((uVar9 & 0x8000000) == 0) {
-          if ((uVar5 & 0x100) == 0) {
-            uVar7 = param_2;
-            if ((uVar9 & 0x80) == 0) {
-              uVar7 = param_1;
-            }
-            uVar7 = uVar7 & 0x80000000;
-            if ((uVar9 & 0x10) == 0) {
-              param_1 = WORD_HEXADECIMAL_7FC00000 | uVar7;
-            }
-            else {
-              param_2 = DOUBLE_NOT_A_NUMBER_HIGH_WORD | uVar7;
-              param_1 = DOUBLE_NOT_A_NUMBER_LOW_WORD;
-            }
-            goto LAB_0103f924;
-          }
-        }
-        else if ((uVar5 & 0x200) == 0) {
-          if ((uVar9 & 0x10) == 0) {
-            param_2 = param_1 ^ uVar7;
-          }
-          else {
-            param_2 = param_2 ^ uVar8;
-          }
-          goto LAB_0103ee14;
-        }
-      }
-      else if ((uVar5 & 0x400) == 0) {
-        if ((uVar9 & 0x80) == 0) {
-          param_2 = param_1 & 0x80000000;
-        }
-        else {
-          param_2 = param_2 & 0x80000000;
-        }
-LAB_0103ee14:
-        uVar3 = INTEGER_0;
-        if ((uVar9 & 0x10) == 0) {
-          uVar3 = WORD_HEXADECIMAL_7F800000 | param_2 & 0x80000000;
-        }
-        return uVar3;
-      }
-    }
-    else {
-      uVar5 = uVar5 & 0x800;
-joined_r0x0103edcc:
-      if (uVar5 == 0) {
-        return param_1;
+        raises = 1;
       }
     }
   }
-  uVar3 = FUN_010019e0(param_1,param_2,uVar7,uVar8,uVar9,in_lr,uVar9,in_lr);
-  if ((uVar9 & 0xf) != 9) {
-    return uVar3;
-  }
-LAB_0103f9e0:
-  if ((uVar9 & 0x100000) == 0) {
-    return (uint)((uVar9 & uVar3 << 0x10) != 0);
-  }
-  if ((uVar9 & 0xf0000) != 0) {
-    if ((uVar3 & 8) == 0) {
-      return 2 - uVar3;
+  if (raises) {                                   /* the exception code (0x0103ed1c) */
+    r2 = high;
+    status = swv_GetFpStatusPtr();
+    word = *status;
+    if (control & ~(word << 18) & 0x30000000)
+      control |= 0x40000000;                      /* an untrapped overflow is also inexact */
+    word |= (control << 1) >> 27;                 /* the sticky flags */
+    control |= word & 0x1c00000;
+    *status = word;
+    if (control & 0x10000000) {                   /* overflow */
+      if ((word & 0x400) == 0)
+        return WORD_HEXADECIMAL_7F800000 | (high & 0x80000000);
     }
-    return uVar3;
+    else if (control & 0x40000000) {              /* inexact */
+      if ((word & 0x1000) == 0)
+        return low;
+    }
+    else if ((word & 0x100) == 0)                 /* invalid */
+      return WORD_HEXADECIMAL_7FC00000;
   }
-  uVar8 = uVar3 << 0x1d;
-  if ((bool)((byte)(uVar3 >> 3) & 1)) {
-    uVar8 = uVar8 | 0x30000000;
-  }
-  puVar1 = (uint *)swv_GetFpStatusPtr();
-  *puVar1 = *puVar1 & 0xfffffff | uVar8;
-  return uVar3;
+  return float_raise_exception(low,high,r2,r3,control).low;
 }
 
-/* ==== 0x0103D58C  (file offset 0x3D58C)  FUN_0103d58c ================================================ */
-/* WARNING: Type propagation algorithm not settling */
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-uint FUN_0103d58c(uint param_1,uint param_2,uint param_3,uint param_4)
+/* ==== 0x0103D58C  (file offset 0x3D58C)  swv_dadd ==================================================== */
+/* The soft-float library's double-precision add, ARM's fplib _dadd (__aeabi_dadd in the run-time ABI).
+   Returns a + b, a, b and the result float64 (in r0:r1 and r2:r3, low word first). Same signs add the
+   magnitudes, different signs subtract them (0x0103d7dc, in swv_dsub's code).
+   Like swv_fadd: the operands are swapped so |a| >= |b|, b is aligned to a's exponent and added or
+   subtracted, and the result rounded to nearest, ties to even, on b's dropped bits; rounding never
+   signals inexact. The status word (swv_GetFpStatusPtr) and the exception word ip are swv_fadd's (0x11
+   add, 0x12 subtract, 0x10 double precision; 0x04000000 invalid, 0x10000000 overflow, 0x20000000
+   underflow); the library's shared code is written here for this routine's cases:
+     an overflow (the exponent reaching 0x7ff): +-Inf, or the trap (status 0x400) with the exponent
+       wrapped by 1536;
+     an exact zero from opposite signs: +0;
+     a denormal result, exact (0x0103d9b8, 0x0103ec50): flush to zero (bit 24) gives +-0, an untrapped
+       underflow the denormal and no flag, a trapped one (0x800) the trap with the result normalized and
+       its exponent wrapped by 1536; a cancellation's denormal (0x0103eaec) takes the same flush and
+       trap, or is shifted into place;
+     a NaN: a signalling one is invalid (the trap, status 0x100, or the default NaN with a's sign),
+       otherwise the first NaN as it is; Inf - Inf is invalid the same way.
+   Each of swv_dadd, swv_dsub and swv_drsb holds both cores and these tails, as the binary's three
+   entries share them. The listing's fifth swv_GetFpStatusPtr call, after the trap, is the compare
+   routines' result code (0x0103f9e0), which an add never reaches, and the shared denormal code's
+   rounding (0x0103ebc0 - 0x0103ec4c: a shift of 53 or more, the rounding and the underflow flag with
+   its own status read) cannot run here: a cancellation's result is exact, its lowest bit no smaller
+   than the operands' (at least 2^-1074). Neither is written. The trap gets r0 - r3 as the binary leaves
+   them.
+   The same code, word for word apart from the branch and call offsets, as kh.mod's double_add
+   (0x00124954; kh_mod.c), from which this rewrite is taken. Verified against the binary under emulation
+   (unicorn; swv_GetFpStatusPtr and the trap float_raise_exception stubbed): 150,000 cases (special values
+   under the status words, the trap and flush-to-zero status words, edge and random operands), the
+   result, the status word, the trap's arguments and the swv_GetFpStatusPtr calls the same, 0
+   mismatches. */
+float64 swv_dadd(float64 a,float64 b)
 
 {
-  byte bVar1;
-  uint uVar2;
-  uint uVar3;
-  uint *puVar4;
-  undefined4 uVar5;
-  undefined4 uVar6;
-  int iVar7;
-  uint uVar8;
-  int iVar9;
-  uint uVar10;
-  uint uVar11;
-  uint uVar12;
-  uint in_lr;
-  int iVar13;
-  uint uVar14;
-  bool bVar15;
-  bool bVar16;
-  
-  if ((WORD_HEXADECIMAL_FFE00000 & ~(param_2 << 1)) == 0 || (WORD_HEXADECIMAL_FFE00000 & ~(param_4 << 1)) == 0) {
-    uVar8 = param_2 * 2 + (uint)(param_1 != 0);
-    uVar12 = param_4 * 2 + (uint)(param_3 != 0);
-    bVar16 = WORD_HEXADECIMAL_FFE00000 <= uVar8;
-    bVar15 = uVar8 == WORD_HEXADECIMAL_FFE00000;
-    if (!bVar16 || bVar15) {
-      bVar16 = WORD_HEXADECIMAL_FFE00000 <= uVar12;
-      bVar15 = uVar12 == WORD_HEXADECIMAL_FFE00000;
-    }
-    uVar8 = WORD_HEXADECIMAL_04000011;
-    if (bVar16 && !bVar15) {
-      uVar14 = param_2 * 2 + 0x100000 + (uint)(param_1 != 0);
-      uVar12 = uVar14;
-      if (uVar14 < 0xfff00001) {
-        uVar12 = param_4 * 2 + 0x100000 + (uint)(param_3 != 0);
-      }
-      if (0xfff00000 < uVar12) goto LAB_0103ed1c;
-      uVar12 = WORD_HEXADECIMAL_04000011;
-      if (0xfffff < uVar14) {
-        param_1 = param_3;
-        param_2 = param_4;
-      }
-LAB_0103f924:
-      if ((uVar12 & 0xf) != 9) {
-                    /* WARNING: Could not recover jumptable at 0x0103f938. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        if ((uVar12 & 0xf) != 8) {
-          uVar8 = (*(code *)(in_lr & 0xfffffffc))();
-          return uVar8;
-        }
-        if ((uVar12 & 0x40) == 0) {
-          uVar5 = _UNK_0103f9b4;
-          if ((uVar12 & 0x10) != 0) {
-            uVar5 = 0;
-            param_2 = _UNK_0103f9b8;
-          }
-                    /* WARNING: Could not recover jumptable at 0x0103f9b0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-          uVar8 = (*(code *)(in_lr & 0xfffffffc))(uVar5,param_2);
-          return uVar8;
-        }
-        if ((uVar12 & 0x10000) != 0) {
-                    /* WARNING: Could not recover jumptable at 0x0103f984. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-          uVar8 = (*(code *)(in_lr & 0xfffffffc))(0,0);
-          return uVar8;
-        }
-        if ((uVar12 & 0x20) != 0) {
-          uVar5 = 0xffffffff;
-          uVar6 = 0xffffffff;
-          if ((param_3 & 0x80000000) != 0) {
-            uVar5 = 0;
-            uVar6 = 0;
-          }
-                    /* WARNING: Could not recover jumptable at 0x0103f99c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-          uVar8 = (*(code *)(in_lr & 0xfffffffc))(uVar5,uVar6);
-          return uVar8;
-        }
-        if ((uVar12 & 0x10) == 0) {
-          uVar12 = 0x7fffffff;
-          uVar8 = param_2;
-          param_2 = param_1;
-        }
-        else {
-          uVar8 = 0x7fffffff;
-          uVar12 = 0xffffffff;
-        }
-        if ((param_2 & 0x80000000) != 0) {
-          uVar12 = ~uVar12;
-          uVar8 = ~uVar8;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f978. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar8 = (*(code *)(in_lr & 0xfffffffc))(uVar12,uVar8);
-        return uVar8;
-      }
-      uVar8 = 8;
-      goto LAB_0103f9e0;
-    }
-    iVar13 = param_2 * 2 + (uint)(param_1 != 0);
-    if (iVar13 != param_4 * 2 + (uint)(param_3 != 0)) {
-      if (iVar13 != -0x200000) {
-        return 0;
-      }
-      return 0;
-    }
-    param_1 = 0;
-    if (-1 < (int)(param_2 ^ param_4)) {
-      return 0;
-    }
-    param_3 = 0;
-LAB_0103ed1c:
-    if ((uVar8 & 0x10) == 0) {
-      param_3 = param_2;
-    }
-    puVar4 = (uint *)swv_GetFpStatusPtr();
-    uVar14 = *puVar4;
-    if ((uVar8 & ~(uVar14 << 0x12) & 0x30000000) != 0) {
-      uVar8 = uVar8 | 0x40000000;
-    }
-    uVar12 = uVar8 | uVar14 & 0x1c00000;
-    *puVar4 = uVar14 | (uVar8 & 0x7fffffff) >> 0x1a;
-    bVar15 = (uVar8 & 0xf) != 8;
-    if (bVar15) {
-      uVar8 = uVar8 & 0x70;
-      uVar12 = uVar12 | uVar8 << 3;
-    }
+  uint32 aLow = a.low;      /* the operands' words, worked on as the binary's r0 - r3 */
+  uint32 aHigh = a.high;
+  uint32 bLow = b.low;
+  uint32 bHigh = b.high;
+  float64 result;
+  uint32 *status;
+  uint32 word;        /* the status word */
+  uint32 control;     /* ip: the exception word, see the comment above */
+  uint32 exponent;    /* r4: the larger operand's sign and exponent (bit 11, bits 0-10) */
+  uint32 shift;       /* lr: the exponent difference; in the denormal code, the trap's exponent */
+  uint32 round;       /* r12: the shift that brings b's dropped bits to the top */
+  uint32 lost;        /* b's dropped bits, the first (the round bit) at bit 31 */
+  uint32 sum;
+  uint32 carry;
+  uint32 x;           /* an operand's high word shifted left, the low word's bits as bit 0 */
+  uint32 y;
+  uint32 negative;
+  int32 zeros;
+  int32 tail = 0;     /* where the result goes: 0 returned, 1 the zero and denormal check
+                         (0x0103d9b8), 2 the denormal rounding (0x0103eaec), 3 the exception code
+                         (0x0103ed1c), 4 the NaN choice (0x0103da50), 5 the trap (0x0103f9bc) */
+  int32 subtracts = 0; /* the operands' magnitudes are subtracted (0x0103d7dc), not added */
+  int32 aligned = 0;   /* b is aligned to a and added or subtracted (0x0103d5e4 / 0x0103d81c) */
+  int32 renormalize = 0;  /* the sum carried into a's exponent (0x0103d66c) */
+
+  if ((DOUBLE_EXPONENT_MASK_SHIFTED & ~(aHigh << 1)) == 0 ||
+      (DOUBLE_EXPONENT_MASK_SHIFTED & ~(bHigh << 1)) == 0) {   /* an Inf or NaN operand (0x0103d708) */
+    x = aHigh << 1 | (aLow != 0);
+    y = bHigh << 1 | (bLow != 0);
+    control = DOUBLE_ADD_NONFINITE_OPERAND_CODE;
+    if (x > DOUBLE_EXPONENT_MASK_SHIFTED || y > DOUBLE_EXPONENT_MASK_SHIFTED)
+      tail = 4;
     else {
-      uVar8 = 0x20000;
-    }
-    if (!bVar15 && (uVar8 & ~uVar12) == 0) {
-      uVar12 = uVar12 | 0xc00000;
-    }
-    if ((uVar12 & 0x20000000) == 0) {
-      if ((uVar12 & 0x10000000) == 0) {
-        if ((uVar12 & 0x40000000) != 0) {
-          uVar14 = uVar14 & 0x1000;
-          goto joined_r0x0103edcc;
-        }
-        if ((uVar12 & 0x8000000) == 0) {
-          if ((uVar14 & 0x100) == 0) {
-            param_3 = param_2;
-            if ((uVar12 & 0x80) == 0) {
-              param_3 = param_1;
-            }
-            param_3 = param_3 & 0x80000000;
-            if ((uVar12 & 0x10) == 0) {
-              param_1 = WORD_HEXADECIMAL_7FC00000 | param_3;
-            }
-            else {
-              param_2 = DOUBLE_NOT_A_NUMBER_HIGH_WORD | param_3;
-              param_1 = DOUBLE_NOT_A_NUMBER_LOW_WORD;
-            }
-            goto LAB_0103f924;
-          }
-        }
-        else if ((uVar14 & 0x200) == 0) {
-          if ((uVar12 & 0x10) == 0) {
-            param_2 = param_1 ^ param_3;
-          }
-          else {
-            param_2 = param_2 ^ param_4;
-          }
-          goto LAB_0103ee14;
-        }
+      if (x == y) {                         /* two infinities */
+        if ((int32)(aHigh ^ bHigh) >= 0)
+          return MAKE_WORDS(result,aHigh,0);
+        aLow = 0;                           /* Inf - Inf: invalid */
+        bLow = 0;
+        tail = 3;
       }
-      else if ((uVar14 & 0x400) == 0) {
-        if ((uVar12 & 0x80) == 0) {
-          param_2 = param_1 & 0x80000000;
-        }
-        else {
-          param_2 = param_2 & 0x80000000;
-        }
-LAB_0103ee14:
-        uVar8 = INTEGER_0;
-        if ((uVar12 & 0x10) == 0) {
-          uVar8 = WORD_HEXADECIMAL_7F800000 | param_2 & 0x80000000;
-        }
-        return uVar8;
-      }
-    }
-    else {
-      uVar14 = uVar14 & 0x800;
-joined_r0x0103edcc:
-      if (uVar14 == 0) {
-        return param_1;
-      }
+      else if (x == DOUBLE_EXPONENT_MASK_SHIFTED)
+        return MAKE_WORDS(result,aHigh,0);  /* the infinite operand */
+      else
+        return MAKE_WORDS(result,bHigh,0);
     }
   }
   else {
-    if ((int)(param_2 ^ param_4) < 0) {
-      param_4 = param_4 ^ 0x80000000;
-      uVar8 = param_1 - param_3;
-      if (param_2 <= param_4 && (uint)(param_3 <= param_1) <= param_2 - param_4) {
-        uVar12 = param_2 - (param_4 + (param_3 > param_1)) ^ 0x80000000;
-        bVar15 = CARRY4(param_3,uVar8);
-        param_3 = param_3 + uVar8;
-        param_4 = param_4 + uVar12 + (uint)bVar15;
-        bVar15 = param_1 < uVar8;
-        param_1 = param_1 - uVar8;
-        param_2 = param_2 - (uVar12 + bVar15);
+    if ((int32)(aHigh ^ bHigh) < 0) {
+      bHigh ^= 0x80000000;                  /* a + b = a - (-b) */
+      subtracts = 1;
+    }
+    if (!subtracts) {
+      /* add the magnitudes (0x0103d5ac) */
+      if (aHigh < bHigh || (aHigh == bHigh && aLow < bLow)) {   /* |a| < |b|: swap them */
+        x = aHigh;
+        aHigh = bHigh;
+        bHigh = x;
+        x = aLow;
+        aLow = bLow;
+        bLow = x;
       }
-      uVar8 = param_2 >> 0x14;
-      uVar12 = uVar8 - (param_4 >> 0x14);
-      if ((WORD_HEXADECIMAL_FFE00000 & param_4 << 1) == 0) {
-        if (param_3 == 0 && (param_4 & 0xfffff) == 0) {
-          if (param_1 == 0 && (param_2 & 0x7fffffff) == 0) {
-            return param_1;
-          }
+      exponent = aHigh >> 20;
+      shift = exponent - (bHigh >> 20);
+      if ((bHigh << 1 & DOUBLE_EXPONENT_MASK_SHIFTED) == 0) {   /* b is zero or a denormal */
+        if ((bLow | bHigh << 1) == 0) {     /* b is zero (0x0103d6ec), a is the result */
+          if ((exponent << 21) != 0 || (aLow | aHigh << 1) == 0)
+            return MAKE_WORDS(result,aHigh,aLow);
+          control = 0x11;                   /* a denormal */
+          tail = 1;
         }
         else {
-          uVar14 = param_2 & ~(uVar8 << 0x14);
-          if ((uVar8 & 0x7ff) != 0) {
-            uVar12 = uVar12 - 1;
-            iVar13 = -((param_4 & 0x7fffffff) + (uint)(param_3 != 0));
-            goto LAB_0103d81c;
+          aHigh &= ~(exponent << 20);
+          if ((exponent << 21) == 0) {      /* two denormals: b's high word brings the sign */
+            aLow += bLow;
+            aHigh += bHigh + (aLow < bLow);
+            control = 0x11;
+            tail = 1;
           }
-          bVar15 = param_1 < param_3;
-          param_1 = param_1 - param_3;
-          param_2 = uVar14 - (param_4 + bVar15);
+          else {                            /* a is normal: b counts as exponent 1 */
+            bHigh &= ~0x80000000;
+            shift--;
+            aligned = 1;
+          }
         }
-LAB_0103d9b4:
-        uVar12 = 0x12;
-        goto LAB_0103d9b8;
-      }
-      uVar14 = param_2 & ~(uVar8 << 0x14);
-      iVar13 = ((int)WORD_HEXADECIMAL_FFE00000 >> 1) -
-               ((param_4 & ~((int)WORD_HEXADECIMAL_FFE00000 >> 1)) + (uint)(param_3 != 0));
-LAB_0103d81c:
-      uVar10 = -param_3;
-      uVar11 = 0x20 - uVar12;
-      if (uVar12 < 0x21) {
-        uVar2 = uVar10 >> (uVar12 & 0xff);
-        uVar3 = param_1 + uVar2;
-        uVar14 = uVar14 + (iVar13 >> (uVar12 & 0xff)) + (uint)CARRY4(param_1,uVar2);
-        uVar12 = iVar13 << (uVar11 & 0xff);
-        uVar2 = uVar3 + uVar12;
-        bVar15 = CARRY4(uVar14,(uint)CARRY4(uVar3,uVar12));
-        iVar13 = uVar14 + CARRY4(uVar3,uVar12);
       }
       else {
-        uVar10 = (uint)(param_3 * -2 != 0) | (iVar13 * 2 + (uint)CARRY4(uVar10,uVar10)) * 2;
-        uVar12 = uVar12 - 0x20;
-        uVar11 = 0x1e - uVar12;
-        if (0x1e < uVar12 || uVar11 == 0) {
-          return param_1;
+        aHigh &= ~(exponent << 20);
+        bHigh = (bHigh & 0xfffff) | 0x100000;
+        aligned = 1;
+      }
+      if (aligned) {                        /* 0x0103d5e4: a's mantissa without its hidden bit */
+        if (shift <= 32) {
+          round = 32 - shift;
+          sum = aLow + SHIFT_RIGHT(bLow,shift);
+          aHigh += SHIFT_RIGHT(bHigh,shift) + (sum < aLow);
+          aLow = sum + SHIFT_LEFT(bHigh,round);
+          aHigh += aLow < sum;
+          if (aHigh >= 0x100000)
+            renormalize = 1;                /* the sum carried past the hidden bit */
+          else
+            aHigh += exponent << 20;
         }
-        uVar12 = iVar13 >> (uVar12 & 0xff);
-        uVar2 = param_1 + uVar12;
-        bVar15 = uVar14 != 0 || uVar14 < CARRY4(param_1,uVar12);
-        iVar13 = uVar14 - !CARRY4(param_1,uVar12);
-      }
-      if (-1 < iVar13) {
-        iVar13 = uVar10 << (uVar11 & 0xff);
-        if (-1 < iVar13) {
-          return uVar2;
-        }
-        uVar2 = uVar2 + 1;
-        if (uVar2 == 0 || iVar13 == -0x80000000) {
-          if (uVar2 == 0) {
-            uVar2 = 0;
+        else {                              /* 0x0103d644 */
+          x = bHigh << 1 | (bLow != 0);
+          shift -= 32;
+          carry = 0;
+          round = 0;
+          if (shift <= 31) {
+            round = 31 - shift;
+            sum = aLow + (bHigh >> shift);
+            carry = sum < aLow;
+            aLow = sum;
           }
-          else {
-            uVar2 = uVar2 & 0xfffffffe;
-          }
-          return uVar2;
-        }
-        return uVar2;
-      }
-      uVar12 = uVar11 + 1 & 0xff;
-      bVar15 = uVar12 == 0 && bVar15 || uVar12 != 0 && (bool)((byte)(uVar10 >> 0x20 - uVar12) & 1);
-      param_1 = uVar2 * 2 + (uint)bVar15;
-      iVar13 = iVar13 * 2 + (uint)(CARRY4(uVar2,uVar2) || CARRY4(uVar2 * 2,(uint)bVar15));
-      uVar14 = iVar13 + uVar8 * 0x200000;
-      bVar15 = (bool)((byte)(uVar14 >> 0x14) & 1);
-      if (bVar15 && uVar14 >> 0x15 != 0) {
-        uVar8 = -((int)(uVar10 << uVar12) >> 0x1f);
-        uVar14 = param_1 + uVar8;
-        bVar15 = uVar14 == 0;
-        if (!CARRY4(param_1,uVar8)) {
-          bVar15 = uVar10 << uVar12 == -0x80000000;
-        }
-        if (bVar15) {
-          if (uVar14 == 0) {
-            uVar14 = 0;
-          }
-          else {
-            uVar14 = uVar14 & 0xfffffffe;
-          }
-          return uVar14;
-        }
-        return uVar14;
-      }
-      if (bVar15) {
-        param_1 = (uint)((byte)iVar13 & 1) << 0x1f | param_1 >> 1;
-        param_2 = (iVar13 >> 1) + uVar8 * 0x100000;
-        goto LAB_0103d9b4;
-      }
-      iVar13 = iVar13 + 0x200000;
-      if (iVar13 == 0 && param_1 == 0) {
-        return param_1;
-      }
-      iVar7 = LZCOUNT(iVar13);
-      if (iVar7 == 0x20) {
-        iVar7 = LZCOUNT(param_1) + 0x20;
-      }
-      param_3 = iVar7 - 0xb;
-      iVar9 = ((uVar8 & 0xfffff7ff) - 2) - param_3;
-      if (param_3 < 0x20) {
-        uVar8 = iVar13 << (param_3 & 0xff) | param_1 >> (0x20 - param_3 & 0xff);
-        param_1 = param_1 << (param_3 & 0xff);
-      }
-      else {
-        uVar8 = param_1 << (iVar7 - 0x2bU & 0xff);
-        param_1 = 0;
-      }
-                    /* WARNING: Could not recover jumptable at 0x0103d93c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      if (0 < iVar9) {
-        uVar8 = (*(code *)(in_lr & 0xfffffffc))();
-        return uVar8;
-      }
-      param_2 = uVar8 + (param_2 & 0x80000000) + iVar9 * 0x100000 + 0x60000000;
-      puVar4 = (uint *)swv_GetFpStatusPtr();
-      uVar12 = 0x12;
-      param_4 = *puVar4;
-      if ((param_4 & 0x1000000) != 0) {
-        return 0;
-      }
-      if ((param_4 & 0x800) == 0) {
-        uVar8 = param_2 & ~((param_2 >> 0x14) << 0x14);
-        iVar13 = -(param_2 >> 0x14 & 0xfffff7ff);
-        uVar14 = iVar13 + 0x601;
-        uVar12 = uVar8 | 0x100000;
-        if (uVar14 < 0x36) {
-          if (uVar14 == 0x35) {
-            uVar14 = 0;
-            uVar10 = 0x80000000;
-            if (param_1 != 0 || (uVar8 & 0xfffff) != 0) {
-              uVar10 = 0x80000001;
-            }
-          }
-          else if (uVar14 < 0x15) {
-            uVar10 = param_1 << (0x20 - uVar14 & 0xff);
-            uVar14 = uVar12 << (0x20 - uVar14 & 0xff) | param_1 >> (uVar14 & 0xff);
-          }
-          else {
-            uVar8 = iVar13 + 0x5e1;
-            if (uVar14 < 0x20 || uVar8 == 0) {
-              uVar14 = uVar12 << (-uVar8 & 0xff) | param_1 >> (uVar14 & 0xff);
-              uVar10 = param_1 << (-uVar8 & 0xff);
-            }
-            else {
-              uVar14 = uVar12 >> (uVar8 & 0xff);
-              uVar10 = uVar12 << (0x20 - uVar8 & 0xff);
-              if (param_1 != 0) {
-                uVar10 = uVar10 | 1;
-              }
-            }
+          aHigh += (exponent << 20) + carry;
+          bLow = x;
+          if (exponent != aHigh >> 20) {
+            aHigh -= exponent << 20;
+            renormalize = 1;
           }
         }
-        else {
-          uVar10 = 1;
-          uVar14 = 0;
-        }
-        if (uVar10 == 0) {
-          return uVar14;
-        }
-        if (SUB41(uVar10 >> 0x1f,0)) {
-          if ((uVar10 & 0x7fffffff) == 0) {
-            uVar14 = uVar14 + 1 & 0xfffffffe;
+        if (!renormalize) {                 /* 0x0103d608: round on b's dropped bits */
+          lost = SHIFT_LEFT(bLow,round);
+          if ((lost & 0x80000000) == 0)
+            return MAKE_WORDS(result,aHigh,aLow);
+          aLow++;
+          if (aLow != 0) {
+            if ((lost << 1) != 0)
+              return MAKE_WORDS(result,aHigh,aLow);
+            aLow &= ~1u;                    /* a tie: to even */
+            return MAKE_WORDS(result,aHigh,aLow);
           }
-          else {
-            uVar14 = uVar14 + 1;
+          aHigh++;
+          bLow = lost;
+        }
+        else {                              /* 0x0103d66c: one more bit to drop */
+          aHigh += 0x100000;
+          carry = aHigh & 1;
+          aHigh = (aHigh >> 1) + (exponent << 20);
+          x = aLow & 1;                     /* the round bit */
+          aLow = aLow >> 1 | carry << 31;
+          if (x) {
+            aLow++;
+            if (aLow == 0)
+              aHigh++;
+            else if (SHIFT_LEFT(bLow,round) == 0)
+              aLow &= ~1u;                  /* a tie: to even */
           }
         }
-        puVar4 = (uint *)swv_GetFpStatusPtr();
-        *puVar4 = *puVar4 | 8;
-        return uVar14;
+        if ((aHigh << 1) < DOUBLE_EXPONENT_MASK_SHIFTED)   /* 0x0103d62c / 0x0103d6a4 */
+          return MAKE_WORDS(result,aHigh,aLow);
+        bHigh = aHigh << 1;                 /* overflow: for the trap, the exponent wrapped by 1536 */
+        aHigh -= 0x60000000;
+        control = DOUBLE_ADD_FINITE_OPERANDS_CODE;
+        tail = 3;
       }
     }
     else {
-      uVar8 = param_1 - param_3;
-      iVar13 = param_2 - (param_4 + (param_3 > param_1));
-      if (param_2 <= param_4 && (uint)(param_3 <= param_1) <= param_2 - param_4) {
-        bVar15 = CARRY4(param_3,uVar8);
-        param_3 = param_3 + uVar8;
-        param_4 = param_4 + iVar13 + (uint)bVar15;
-        bVar15 = param_1 < uVar8;
-        param_1 = param_1 - uVar8;
-        param_2 = param_2 - (iVar13 + (uint)bVar15);
+      /* subtract the magnitudes (0x0103d7dc), the signs the same */
+      if (aHigh < bHigh || (aHigh == bHigh && aLow < bLow)) {   /* |a| < |b|: swap them and flip */
+        x = aHigh ^ 0x80000000;                                 /* both signs */
+        aHigh = bHigh ^ 0x80000000;
+        bHigh = x;
+        x = aLow;
+        aLow = bLow;
+        bLow = x;
       }
-      uVar12 = param_2 >> 0x14;
-      uVar14 = uVar12 - (param_4 >> 0x14);
-      if ((WORD_HEXADECIMAL_FFE00000 & param_4 << 1) != 0) {
-        param_2 = param_2 & ~(uVar12 << 0x14);
-        param_4 = param_4 & ~WORD_HEXADECIMAL_FFE00000 | 0x100000;
-LAB_0103d5e4:
-        uVar10 = 0x20 - uVar14;
-        uVar8 = WORD_HEXADECIMAL_10000011;
-        if (uVar14 < 0x21) {
-          uVar2 = param_3 >> (uVar14 & 0xff);
-          bVar15 = CARRY4(param_1,uVar2);
-          uVar2 = param_1 + uVar2;
-          uVar11 = param_4 << (uVar10 & 0xff);
-          param_1 = uVar2 + uVar11;
-          uVar14 = param_2 + (param_4 >> (uVar14 & 0xff)) + (uint)bVar15 +
-                   (uint)CARRY4(uVar2,uVar11);
-          if (0xfffff < uVar14) goto LAB_0103d66c;
-          param_2 = uVar14 + uVar12 * 0x100000;
-LAB_0103d608:
-          param_3 = param_3 << (uVar10 & 0xff);
-          if (-1 < (int)param_3) {
-            return param_1;
-          }
-          bVar15 = param_1 != 0xffffffff;
-          param_1 = param_1 + 1;
-          uVar12 = param_1;
-          if (bVar15) {
-            param_3 = param_3 << 1;
-            uVar12 = param_3;
-          }
-          if (uVar12 != 0) {
-            return param_1;
-          }
-LAB_0103d620:
-          if (param_1 == 0) {
-            param_2 = param_2 + 1;
-            param_1 = 0;
-          }
-          else {
-            param_1 = param_1 & 0xfffffffe;
-          }
-          param_4 = param_2 << 1;
-          if (param_4 < 0xffe00000) {
-            return param_1;
-          }
-          param_2 = param_2 + 0xa0000000;
+      exponent = aHigh >> 20;
+      shift = exponent - (bHigh >> 20);
+      if ((bHigh << 1 & DOUBLE_EXPONENT_MASK_SHIFTED) == 0) {   /* b is zero or a denormal (0x0103d968) */
+        if ((bLow | bHigh << 12) == 0) {    /* b is zero */
+          if ((aLow | aHigh << 1) == 0)
+            return MAKE_WORDS(result,0,0);  /* 0 - 0 = +0 */
+          control = 0x12;
+          tail = 1;
         }
         else {
-          param_3 = param_4 * 2 + (uint)(param_3 != 0);
-          uVar14 = uVar14 - 0x20;
-          bVar15 = uVar14 < 0x20;
-          uVar10 = 0x1f - uVar14;
-          if (bVar15) {
-            param_4 = param_4 >> (uVar14 & 0xff);
-            bVar15 = CARRY4(param_1,param_4);
-            param_1 = param_1 + param_4;
+          aHigh &= ~(exponent << 20);
+          if ((exponent << 21) == 0) {      /* two denormals: b's high word brings the sign */
+            x = aLow;
+            aLow -= bLow;
+            aHigh -= bHigh + (x < bLow);
+            control = 0x12;
+            tail = 1;
           }
-          else {
-            uVar10 = 0;
+          else {                            /* a is normal: b counts as exponent 1, negated */
+            bHigh &= ~0x80000000;
+            shift--;
+            x = bLow;
+            bLow = 0 - x;
+            bHigh = 0 - bHigh - (x != 0);
+            aligned = 1;
           }
-          param_2 = param_2 + uVar12 * 0x100000 + (uint)bVar15;
-          if (uVar12 == param_2 >> 0x14) goto LAB_0103d608;
-          uVar14 = param_2 + uVar12 * -0x100000;
-LAB_0103d66c:
-          param_2 = (uVar14 + 0x100000 >> 1) + uVar12 * 0x100000;
-          bVar1 = (byte)param_1;
-          param_1 = (uint)((byte)(uVar14 + 0x100000) & 1) << 0x1f | param_1 >> 1;
-          if ((bool)(bVar1 & 1)) {
-            bVar15 = param_1 != 0xffffffff;
-            param_1 = param_1 + 1;
-            uVar12 = param_1;
-            if (bVar15) {
-              uVar12 = param_3 << (uVar10 & 0xff);
-            }
-            if (uVar12 == 0) goto LAB_0103d620;
-          }
-          param_4 = param_2 * 2;
-          if (param_4 < 0xffe00000) {
-            return param_1;
-          }
-          param_2 = param_2 + 0xa0000000;
         }
-        goto LAB_0103ed1c;
-      }
-      if (param_3 == 0 && (param_4 & 0x7fffffff) == 0) {
-        if ((uVar12 & 0x7ff) != 0) {
-          return param_1;
-        }
-        if (param_1 == 0 && (param_2 & 0x7fffffff) == 0) {
-          return param_1;
-        }
-        uVar12 = 0x11;
       }
       else {
-        param_2 = param_2 & ~(uVar12 << 0x14);
-        if ((uVar12 & 0x7ff) != 0) {
-          param_4 = param_4 & 0x7fffffff;
-          uVar14 = uVar14 - 1;
-          goto LAB_0103d5e4;
+        aHigh &= ~(exponent << 20);
+        bHigh &= 0xfffff;                   /* b with its hidden bit, negated */
+        x = bLow;
+        bLow = 0 - x;
+        bHigh = 0xfff00000 - bHigh - (x != 0);
+        aligned = 1;
+      }
+      if (aligned) {                        /* 0x0103d81c */
+        if (shift <= 32) {
+          round = 32 - shift;
+          sum = aLow + SHIFT_RIGHT(bLow,shift);
+          aHigh += (uint32)SHIFT_RIGHT_SIGNED(bHigh,shift) + (sum < aLow);
+          aLow = sum + SHIFT_LEFT(bHigh,round);
+          aHigh += aLow < sum;
         }
-        bVar15 = CARRY4(param_1,param_3);
-        param_1 = param_1 + param_3;
-        param_2 = param_2 + param_4 + (uint)bVar15;
-        uVar12 = 0x11;
+        else {                              /* 0x0103d868 */
+          x = bLow << 1;
+          bLow = (bHigh << 1 | bLow >> 31) << 1 | (x != 0);
+          shift -= 32;
+          if (shift >= 30)                  /* b is too small to matter */
+            return MAKE_WORDS(result,aHigh + (exponent << 20),aLow);
+          round = 30 - shift;
+          sum = aLow + (uint32)((int32)bHigh >> shift);
+          aHigh += (sum < aLow) - 1;
+          aLow = sum;
+        }
+        if ((int32)aHigh >= 0) {            /* still normalized (0x0103d838): round */
+          aHigh += exponent << 20;
+          lost = SHIFT_LEFT(bLow,round);
+          if ((lost & 0x80000000) == 0)
+            return MAKE_WORDS(result,aHigh,aLow);
+          aLow++;
+          if (aLow == 0)
+            aHigh++;
+          else if (lost == 0x80000000)
+            aLow &= ~1u;                    /* a tie: to even */
+          return MAKE_WORDS(result,aHigh,aLow);
+        }
+        round++;                            /* the hidden bit is gone (0x0103d890): one bit left, */
+        carry = round <= 32 ? SHIFT_RIGHT(bLow,32 - round) & 1 : 0;   /* the round bit brought in */
+        lost = SHIFT_LEFT(bLow,round);
+        aHigh = aHigh << 1 | aLow >> 31;
+        aLow = aLow << 1 | carry;
+        x = aHigh + (exponent << 21);
+        if ((x >> 21) != 0 && (x >> 20 & 1)) {   /* normalized (0x0103d8ac): round */
+          aHigh += exponent << 20;
+          aLow += lost >> 31;
+          if (aLow == 0 && (lost >> 31))
+            aHigh++;
+          else if (lost == 0x80000000)
+            aLow &= ~1u;                    /* a tie: to even */
+          return MAKE_WORDS(result,aHigh,aLow);
+        }
+        if (x >> 20 & 1) {                  /* exponent 0: a denormal (0x0103d954), shifted back */
+          carry = aHigh & 1;
+          aHigh = (uint32)((int32)aHigh >> 1) + (exponent << 20);
+          aLow = aLow >> 1 | carry << 31;
+          control = 0x12;
+          tail = 1;
+        }
+        else {                              /* more cancellation (0x0103d8d4): normalize, exact */
+          aHigh += 0x200000;
+          if (aHigh == 0 && aLow == 0)
+            return MAKE_WORDS(result,0,0);  /* x - x = +0 */
+          negative = exponent >> 11;
+          exponent = (exponent & ~0x800u) - 2;
+          for (zeros = 0; zeros < 32 && !(aHigh << zeros & 0x80000000); zeros++)
+            ;
+          if (zeros == 32)
+            for (; zeros < 64 && !(aLow << (zeros - 32) & 0x80000000); zeros++)
+              ;
+          zeros -= 11;
+          exponent -= zeros;
+          if ((uint32)zeros >= 32) {
+            aHigh = SHIFT_LEFT(aLow,zeros - 32);
+            aLow = 0;
+          }
+          else {
+            aHigh = SHIFT_LEFT(aHigh,zeros) | SHIFT_RIGHT(aLow,32 - zeros);
+            aLow = SHIFT_LEFT(aLow,zeros);
+          }
+          aHigh += (negative << 31) + (exponent << 20);
+          if ((int32)exponent > 0)
+            return MAKE_WORDS(result,aHigh,aLow);
+          aHigh += 0x60000000;              /* below the smallest exponent: wrapped by 1536 */
+          bLow = (uint32)zeros;
+          control = 0x12;
+          tail = 2;
+        }
       }
-LAB_0103d9b8:
-      if (param_2 << 1 == 0 && param_1 == 0) {
-        return param_1;
-      }
-      if (0x1fffff < param_2 << 1) {
-        return param_1;
-      }
-      puVar4 = (uint *)swv_GetFpStatusPtr();
-      if ((*puVar4 & 0x1000000) != 0) {
-        return 0;
-      }
-      if ((*puVar4 & 0x800) == 0) {
-        return param_1;
-      }
-      uVar8 = param_2 >> 0x1f | 0x6000000;
-      param_2 = param_2 & 0x7fffffff;
-      if (param_2 == 0 && param_1 >> 0xc == 0) {
-        param_1 = param_1 << 0x14;
-        uVar8 = uVar8 - 0x140000;
-      }
-      uVar14 = param_1;
-      if (param_2 == 0) {
-        param_2 = param_1 >> 0xc;
-        uVar14 = param_1 << 0x14;
-        uVar8 = uVar8 - 0x140000;
-      }
-      iVar13 = 0;
-      if (param_2 >> 5 == 0) {
-        param_2 = param_2 << 0x10;
-        iVar13 = 0x10;
-      }
-      if (param_2 >> 0xd == 0) {
-        param_2 = param_2 << 8;
-        iVar13 = iVar13 + 8;
-      }
-      if (param_2 >> 0x11 == 0) {
-        param_2 = param_2 << 4;
-        iVar13 = iVar13 + 4;
-      }
-      if (param_2 >> 0x13 == 0) {
-        param_2 = param_2 << 2;
-        iVar13 = iVar13 + 2;
-      }
-      if (param_2 >> 0x14 == 0) {
-        param_2 = param_2 << 1;
-        iVar13 = iVar13 + 1;
-      }
-      param_1 = uVar14 << iVar13;
-      param_3 = 0x20 - iVar13;
-      param_2 = ((param_2 | uVar14 >> (param_3 & 0xff)) ^ uVar8 * -0x80000000) +
-                (uVar8 + iVar13 * -0x10000 & 0xfffffffe) * 0x10;
-      param_4 = param_1;
     }
-    uVar12 = uVar12 | 0x20000000;
   }
-  uVar8 = FUN_010019e0(param_1,param_2,param_3,param_4);
-  if ((uVar12 & 0xf) != 9) {
-    return uVar8;
-  }
-LAB_0103f9e0:
-  if ((uVar12 & 0x100000) == 0) {
-    return (uint)((uVar12 & uVar8 << 0x10) != 0);
-  }
-  if ((uVar12 & 0xf0000) == 0) {
-    uVar12 = uVar8 << 0x1d;
-    if ((bool)((byte)(uVar8 >> 3) & 1)) {
-      uVar12 = uVar12 | 0x30000000;
+  if (tail == 4) {                          /* a NaN operand (0x0103da50) */
+    x = 0x100000 + (aHigh << 1) + (aLow != 0);   /* above 0xfff00000: a signalling NaN */
+    y = 0x100000 + (bHigh << 1) + (bLow != 0);
+    if (x <= 0xfff00000 && y <= 0xfff00000) {
+      if (x >= 0x100000)
+        return MAKE_WORDS(result,bHigh,bLow);   /* the first quiet NaN, as it is */
+      return MAKE_WORDS(result,aHigh,aLow);
     }
-    puVar4 = (uint *)swv_GetFpStatusPtr();
-    *puVar4 = *puVar4 & 0xfffffff | uVar12;
-    return uVar8;
+    tail = 3;                               /* a signalling NaN: invalid */
   }
-  if ((uVar8 & 8) != 0) {
-    return uVar8;
+  if (tail == 1) {                          /* 0x0103d9b8: a zero or denormal result, exact */
+    if ((aHigh << 1) == 0 && aLow == 0)
+      return MAKE_WORDS(result,0,0);
+    if ((aHigh << 1) >= 0x200000)
+      return MAKE_WORDS(result,aHigh,aLow);
+    status = swv_GetFpStatusPtr();           /* 0x0103ec50 */
+    word = *status;
+    if (word & 0x1000000)
+      return MAKE_WORDS(result,aHigh & 0x80000000,0);   /* flush to zero */
+    if ((word & 0x800) == 0)
+      return MAKE_WORDS(result,aHigh,aLow); /* underflow not trapped: the denormal, no flag */
+    shift = 0x6000000 | aHigh >> 31;        /* for the trap: normalized, the exponent wrapped by 1536 */
+    aHigh &= ~0x80000000;
+    if ((aHigh | aLow >> 12) == 0) {
+      aLow <<= 20;
+      shift -= 0x140000;
+    }
+    if (aHigh == 0) {
+      aHigh = aLow >> 12;
+      aLow <<= 20;
+      shift -= 0x140000;
+    }
+    zeros = 0;
+    if ((aHigh >> 5) == 0) {
+      aHigh <<= 16;
+      zeros += 16;
+    }
+    if ((aHigh >> 13) == 0) {
+      aHigh <<= 8;
+      zeros += 8;
+    }
+    if ((aHigh >> 17) == 0) {
+      aHigh <<= 4;
+      zeros += 4;
+    }
+    if ((aHigh >> 19) == 0) {
+      aHigh <<= 2;
+      zeros += 2;
+    }
+    if ((aHigh >> 20) == 0) {
+      aHigh <<= 1;
+      zeros += 1;
+    }
+    shift -= (uint32)zeros << 16;
+    bHigh = aLow << zeros;
+    bLow = 32 - zeros;
+    aHigh |= SHIFT_RIGHT(aLow,bLow);
+    aLow = bHigh;
+    aHigh ^= shift << 31;
+    aHigh += (shift & ~1u) << 4;
+    control |= 0x20000000;
+    tail = 5;
   }
-  return 2 - uVar8;
+  if (tail == 2) {                          /* 0x0103eaec: a denormal result, rounded */
+    status = swv_GetFpStatusPtr();
+    word = *status;
+    if (word & 0x1000000)
+      return MAKE_WORDS(result,aHigh & 0x80000000,0);   /* flush to zero */
+    if (word & 0x800) {                     /* underflow trapped */
+      bHigh = word;
+      control |= 0x20000000;
+      tail = 5;
+    }
+    else {                                  /* the denormal: exact, the cancellation's lowest bit */
+      negative = aHigh & 0x80000000;        /* being at or above 2^-1074 (0x0103eb50 - 0x0103ebbc) */
+      shift = 0x601 - (aHigh >> 20 & 0x7ff);   /* the right shift into the denormal, 1 - 52 */
+      aHigh = (aHigh & 0xfffff) | 0x100000;
+      if (shift < 21) {
+        aLow = SHIFT_LEFT(aHigh,32 - shift) | SHIFT_RIGHT(aLow,shift);
+        aHigh = SHIFT_RIGHT(aHigh,shift);
+      }
+      else if (shift <= 32) {
+        aLow = SHIFT_LEFT(aHigh,32 - shift) | SHIFT_RIGHT(aLow,shift);
+        aHigh = 0;
+      }
+      else {
+        aLow = SHIFT_RIGHT(aHigh,shift - 32);
+        aHigh = 0;
+      }
+      return MAKE_WORDS(result,aHigh | negative,aLow);
+    }
+  }
+  if (tail == 3) {                          /* the library's exception code (0x0103ed1c) */
+    status = swv_GetFpStatusPtr();
+    word = *status;
+    if (control & ~(word << 18) & 0x30000000)
+      control |= 0x40000000;                /* an untrapped overflow is also inexact */
+    word |= (control << 1) >> 27;           /* the sticky flags */
+    control |= word & 0x1c00000;
+    *status = word;
+    control |= (control & 0x70) << 3;       /* 0x80: the result's sign is the high word's */
+    if (control & 0x10000000) {             /* overflow */
+      if ((word & 0x400) == 0)
+        return MAKE_WORDS(result,WORD_HEXADECIMAL_7FF00000 | (aHigh & 0x80000000),INTEGER_0);
+    }
+    else if ((word & 0x100) == 0)           /* invalid */
+      return MAKE_WORDS(result,DOUBLE_NOT_A_NUMBER_HIGH_WORD | (aHigh & 0x80000000),
+                        DOUBLE_NOT_A_NUMBER_LOW_WORD);
+  }
+  return float_raise_exception(aLow,aHigh,bLow,bHigh,control);
 }
 
-/* ==== 0x0103D778  (file offset 0x3D778)  FUN_0103d778 ================================================ */
-/* WARNING: Type propagation algorithm not settling */
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-uint FUN_0103d778(uint param_1,uint param_2,uint param_3,uint param_4)
+/* ==== 0x0103D778  (file offset 0x3D778)  swv_drsb ==================================================== */
+/* The soft-float library's double-precision reverse subtract, ARM's fplib _drsb (__aeabi_drsub in the
+   run-time ABI). Returns b - a, a, b and the result float64 (in r0:r1 and r2:r3, low word first): -a +
+   b, with an Inf or NaN operand the subtract's special cases with the operands swapped.
+   Like swv_fadd: the operands are swapped so |a| >= |b|, b is aligned to a's exponent and added or
+   subtracted, and the result rounded to nearest, ties to even, on b's dropped bits; rounding never
+   signals inexact. The status word (swv_GetFpStatusPtr) and the exception word ip are swv_fadd's (0x11
+   add, 0x12 subtract, 0x10 double precision; 0x04000000 invalid, 0x10000000 overflow, 0x20000000
+   underflow); the library's shared code is written here for this routine's cases:
+     an overflow (the exponent reaching 0x7ff): +-Inf, or the trap (status 0x400) with the exponent
+       wrapped by 1536;
+     an exact zero from opposite signs: +0;
+     a denormal result, exact (0x0103d9b8, 0x0103ec50): flush to zero (bit 24) gives +-0, an untrapped
+       underflow the denormal and no flag, a trapped one (0x800) the trap with the result normalized and
+       its exponent wrapped by 1536; a cancellation's denormal (0x0103eaec) takes the same flush and
+       trap, or is shifted into place;
+     a NaN: a signalling one is invalid (the trap, status 0x100, or the default NaN with a's sign),
+       otherwise the first NaN as it is; Inf - Inf is invalid the same way.
+   Each of swv_dadd, swv_dsub and swv_drsb holds both cores and these tails, as the binary's three
+   entries share them. The listing's fifth swv_GetFpStatusPtr call, after the trap, is the compare
+   routines' result code (0x0103f9e0), which an add never reaches, and the shared denormal code's
+   rounding (0x0103ebc0 - 0x0103ec4c: a shift of 53 or more, the rounding and the underflow flag with
+   its own status read) cannot run here: a cancellation's result is exact, its lowest bit no smaller
+   than the operands' (at least 2^-1074). Neither is written. The trap gets r0 - r3 as the binary leaves
+   them.
+   The same code, word for word apart from the branch and call offsets, as kh.mod's
+   double_reverse_subtract (0x00124B40; kh_mod.c), from which this rewrite is taken. Verified against
+   the binary under emulation (unicorn; swv_GetFpStatusPtr and the trap float_raise_exception stubbed):
+   150,000 cases (special values under the status words, the trap and flush-to-zero status words, edge and
+   random operands), the result, the status word, the trap's arguments and the swv_GetFpStatusPtr calls
+   the same, 0 mismatches. */
+float64 swv_drsb(float64 a,float64 b)
 
 {
-  uint uVar1;
-  uint uVar2;
-  uint *puVar3;
-  undefined4 uVar4;
-  uint uVar5;
-  uint uVar6;
-  undefined4 uVar7;
-  uint uVar8;
-  int iVar9;
-  int iVar10;
-  uint uVar11;
-  int iVar12;
-  uint uVar13;
-  uint in_lr;
-  uint uVar14;
-  bool bVar15;
-  bool bVar16;
-  
-  if ((WORD_HEXADECIMAL_FFE00000 & ~(param_2 << 1)) == 0 || (WORD_HEXADECIMAL_FFE00000 & ~(param_4 << 1)) == 0) {
-    uVar11 = param_4 * 2 + (uint)(param_3 != 0);
-    uVar14 = param_2 * 2 + (uint)(param_1 != 0);
-    bVar16 = WORD_HEXADECIMAL_FFE00000 <= uVar11;
-    bVar15 = uVar11 == WORD_HEXADECIMAL_FFE00000;
-    if (!bVar16 || bVar15) {
-      bVar16 = WORD_HEXADECIMAL_FFE00000 <= uVar14;
-      bVar15 = uVar14 == WORD_HEXADECIMAL_FFE00000;
-    }
-    uVar11 = WORD_HEXADECIMAL_04000012;
-    if (bVar16 && !bVar15) {
-      uVar5 = param_4 * 2 + 0x100000 + (uint)(param_3 != 0);
-      uVar14 = uVar5;
-      if (uVar5 < 0xfff00001) {
-        uVar14 = param_2 * 2 + 0x100000 + (uint)(param_1 != 0);
-      }
-      if (0xfff00000 < uVar14) goto LAB_0103ed1c;
-      uVar14 = WORD_HEXADECIMAL_04000012;
-      if (0xfffff < uVar5) {
-        param_3 = param_1;
-        param_4 = param_2;
-      }
-LAB_0103f924:
-      if ((uVar14 & 0xf) != 9) {
-                    /* WARNING: Could not recover jumptable at 0x0103f938. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        if ((uVar14 & 0xf) != 8) {
-          uVar11 = (*(code *)(in_lr & 0xfffffffc))();
-          return uVar11;
-        }
-        if ((uVar14 & 0x40) == 0) {
-          uVar4 = _UNK_0103f9b4;
-          if ((uVar14 & 0x10) != 0) {
-            uVar4 = 0;
-            param_4 = _UNK_0103f9b8;
-          }
-                    /* WARNING: Could not recover jumptable at 0x0103f9b0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-          uVar11 = (*(code *)(in_lr & 0xfffffffc))(uVar4,param_4);
-          return uVar11;
-        }
-        if ((uVar14 & 0x10000) != 0) {
-                    /* WARNING: Could not recover jumptable at 0x0103f984. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-          uVar11 = (*(code *)(in_lr & 0xfffffffc))(0,0);
-          return uVar11;
-        }
-        if ((uVar14 & 0x20) != 0) {
-          uVar4 = 0xffffffff;
-          uVar7 = 0xffffffff;
-          if ((param_1 & 0x80000000) != 0) {
-            uVar4 = 0;
-            uVar7 = 0;
-          }
-                    /* WARNING: Could not recover jumptable at 0x0103f99c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-          uVar11 = (*(code *)(in_lr & 0xfffffffc))(uVar4,uVar7);
-          return uVar11;
-        }
-        if ((uVar14 & 0x10) == 0) {
-          uVar14 = 0x7fffffff;
-          uVar11 = param_4;
-          param_4 = param_3;
-        }
-        else {
-          uVar11 = 0x7fffffff;
-          uVar14 = 0xffffffff;
-        }
-        if ((param_4 & 0x80000000) != 0) {
-          uVar14 = ~uVar14;
-          uVar11 = ~uVar11;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f978. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar11 = (*(code *)(in_lr & 0xfffffffc))(uVar14,uVar11);
-        return uVar11;
-      }
-      uVar11 = 8;
-      goto LAB_0103f9e0;
-    }
-    iVar10 = param_4 * 2 + (uint)(param_3 != 0);
-    if (iVar10 != param_2 * 2 + (uint)(param_1 != 0)) {
-      if (iVar10 != -0x200000) {
-        return 0;
-      }
-      return 0;
-    }
-    param_3 = 0;
-    if ((int)(param_4 ^ param_2) < 0) {
-      return 0;
-    }
-    param_1 = 0;
-LAB_0103ed1c:
-    uVar6 = param_1;
-    if ((uVar11 & 0x10) == 0) {
-      uVar6 = param_4;
-    }
-    puVar3 = (uint *)swv_GetFpStatusPtr();
-    uVar5 = *puVar3;
-    if ((uVar11 & ~(uVar5 << 0x12) & 0x30000000) != 0) {
-      uVar11 = uVar11 | 0x40000000;
-    }
-    uVar14 = uVar11 | uVar5 & 0x1c00000;
-    *puVar3 = uVar5 | (uVar11 & 0x7fffffff) >> 0x1a;
-    bVar15 = (uVar11 & 0xf) != 8;
-    if (bVar15) {
-      uVar11 = uVar11 & 0x70;
-      uVar14 = uVar14 | uVar11 << 3;
-    }
+  uint32 aLow = a.low;      /* the operands' words, worked on as the binary's r0 - r3 */
+  uint32 aHigh = a.high;
+  uint32 bLow = b.low;
+  uint32 bHigh = b.high;
+  float64 result;
+  uint32 *status;
+  uint32 word;        /* the status word */
+  uint32 control;     /* ip: the exception word, see the comment above */
+  uint32 exponent;    /* r4: the larger operand's sign and exponent (bit 11, bits 0-10) */
+  uint32 shift;       /* lr: the exponent difference; in the denormal code, the trap's exponent */
+  uint32 round;       /* r12: the shift that brings b's dropped bits to the top */
+  uint32 lost;        /* b's dropped bits, the first (the round bit) at bit 31 */
+  uint32 sum;
+  uint32 carry;
+  uint32 x;           /* an operand's high word shifted left, the low word's bits as bit 0 */
+  uint32 y;
+  uint32 negative;
+  int32 zeros;
+  int32 tail = 0;     /* where the result goes: 0 returned, 1 the zero and denormal check
+                         (0x0103d9b8), 2 the denormal rounding (0x0103eaec), 3 the exception code
+                         (0x0103ed1c), 4 the NaN choice (0x0103da50), 5 the trap (0x0103f9bc) */
+  int32 subtracts = 0; /* the operands' magnitudes are subtracted (0x0103d7dc), not added */
+  int32 aligned = 0;   /* b is aligned to a and added or subtracted (0x0103d5e4 / 0x0103d81c) */
+  int32 renormalize = 0;  /* the sum carried into a's exponent (0x0103d66c) */
+
+  if ((DOUBLE_EXPONENT_MASK_SHIFTED & ~(aHigh << 1)) == 0 ||
+      (DOUBLE_EXPONENT_MASK_SHIFTED & ~(bHigh << 1)) == 0) {   /* an Inf or NaN operand (0x0103d9d0) */
+    x = aHigh;                              /* b - a: the operands swapped (0x0103d7a0) */
+    aHigh = bHigh;
+    bHigh = x;
+    x = aLow;
+    aLow = bLow;
+    bLow = x;
+    x = aHigh << 1 | (aLow != 0);
+    y = bHigh << 1 | (bLow != 0);
+    control = WORD_HEXADECIMAL_04000012;
+    if (x > DOUBLE_EXPONENT_MASK_SHIFTED || y > DOUBLE_EXPONENT_MASK_SHIFTED)
+      tail = 4;
     else {
-      uVar11 = 0x20000;
-    }
-    if (!bVar15 && (uVar11 & ~uVar14) == 0) {
-      uVar14 = uVar14 | 0xc00000;
-    }
-    if ((uVar14 & 0x20000000) == 0) {
-      if ((uVar14 & 0x10000000) == 0) {
-        if ((uVar14 & 0x40000000) != 0) {
-          uVar5 = uVar5 & 0x1000;
-          goto joined_r0x0103edcc;
-        }
-        if ((uVar14 & 0x8000000) == 0) {
-          if ((uVar5 & 0x100) == 0) {
-            param_1 = param_4;
-            if ((uVar14 & 0x80) == 0) {
-              param_1 = param_3;
-            }
-            param_1 = param_1 & 0x80000000;
-            if ((uVar14 & 0x10) == 0) {
-              param_3 = WORD_HEXADECIMAL_7FC00000 | param_1;
-            }
-            else {
-              param_4 = DOUBLE_NOT_A_NUMBER_HIGH_WORD | param_1;
-              param_3 = DOUBLE_NOT_A_NUMBER_LOW_WORD;
-            }
-            goto LAB_0103f924;
-          }
-        }
-        else if ((uVar5 & 0x200) == 0) {
-          if ((uVar14 & 0x10) == 0) {
-            param_4 = param_3 ^ uVar6;
-          }
-          else {
-            param_4 = param_4 ^ param_2;
-          }
-          goto LAB_0103ee14;
-        }
+      if (x == y) {                         /* two infinities */
+        if ((int32)(aHigh ^ bHigh) < 0)
+          return MAKE_WORDS(result,aHigh,0);
+        aLow = 0;                           /* Inf - Inf: invalid */
+        bLow = 0;
+        tail = 3;
       }
-      else if ((uVar5 & 0x400) == 0) {
-        if ((uVar14 & 0x80) == 0) {
-          param_4 = param_3 & 0x80000000;
-        }
-        else {
-          param_4 = param_4 & 0x80000000;
-        }
-LAB_0103ee14:
-        uVar11 = INTEGER_0;
-        if ((uVar14 & 0x10) == 0) {
-          uVar11 = WORD_HEXADECIMAL_7F800000 | param_4 & 0x80000000;
-        }
-        return uVar11;
-      }
-    }
-    else {
-      uVar5 = uVar5 & 0x800;
-joined_r0x0103edcc:
-      if (uVar5 == 0) {
-        return param_3;
-      }
+      else if (x == DOUBLE_EXPONENT_MASK_SHIFTED)
+        return MAKE_WORDS(result,aHigh,0);  /* the infinite operand */
+      else
+        return MAKE_WORDS(result,bHigh ^ 0x80000000,0);
     }
   }
   else {
-    uVar5 = param_2 ^ 0x80000000;
-    if ((int)(param_2 ^ param_4) < 0) {
-      uVar11 = param_1 - param_3;
-      iVar10 = uVar5 - (param_4 + (param_3 > param_1));
-      uVar14 = param_3;
-      if (uVar5 <= param_4 && (uint)(param_3 <= param_1) <= uVar5 - param_4) {
-        uVar14 = param_3 + uVar11;
-        param_4 = param_4 + iVar10 + (uint)CARRY4(param_3,uVar11);
-        bVar15 = param_1 < uVar11;
-        param_1 = param_1 - uVar11;
-        uVar5 = uVar5 - (iVar10 + (uint)bVar15);
+    negative = (aHigh ^ bHigh) & 0x80000000;
+    aHigh ^= 0x80000000;                    /* b - a = -a + b */
+    if (negative == 0) {
+      bHigh ^= 0x80000000;                  /* -a - (-b) */
+      subtracts = 1;
+    }
+    if (!subtracts) {
+      /* add the magnitudes (0x0103d5ac) */
+      if (aHigh < bHigh || (aHigh == bHigh && aLow < bLow)) {   /* |a| < |b|: swap them */
+        x = aHigh;
+        aHigh = bHigh;
+        bHigh = x;
+        x = aLow;
+        aLow = bLow;
+        bLow = x;
       }
-      uVar6 = uVar5 >> 0x14;
-      uVar8 = uVar6 - (param_4 >> 0x14);
-      if ((WORD_HEXADECIMAL_FFE00000 & param_4 << 1) != 0) {
-        uVar5 = uVar5 & ~(uVar6 << 0x14);
-        param_4 = param_4 & ~WORD_HEXADECIMAL_FFE00000 | 0x100000;
-LAB_0103d5e4:
-        uVar13 = 0x20 - uVar8;
-        uVar11 = WORD_HEXADECIMAL_10000011;
-        if (uVar8 < 0x21) {
-          uVar1 = uVar14 >> (uVar8 & 0xff);
-          bVar15 = CARRY4(param_1,uVar1);
-          uVar1 = param_1 + uVar1;
-          uVar2 = param_4 << (uVar13 & 0xff);
-          param_1 = uVar1 + uVar2;
-          uVar5 = uVar5 + (param_4 >> (uVar8 & 0xff)) + (uint)bVar15 + (uint)CARRY4(uVar1,uVar2);
-          if (0xfffff < uVar5) goto LAB_0103d66c;
-          param_4 = uVar5 + uVar6 * 0x100000;
-LAB_0103d608:
-          uVar14 = uVar14 << (uVar13 & 0xff);
-          if (-1 < (int)uVar14) {
-            return param_1;
-          }
-          param_3 = param_1 + 1;
-          uVar5 = param_3;
-          if (param_1 != 0xffffffff) {
-            uVar14 = uVar14 << 1;
-            uVar5 = uVar14;
-          }
-          if (uVar5 != 0) {
-            return param_3;
-          }
-LAB_0103d620:
-          if (param_3 == 0) {
-            param_4 = param_4 + 1;
-            param_3 = 0;
-          }
-          else {
-            param_3 = param_3 & 0xfffffffe;
-          }
-          param_2 = param_4 << 1;
-          if (param_2 < 0xffe00000) {
-            return param_3;
-          }
-          param_4 = param_4 + 0xa0000000;
-          param_1 = uVar14;
+      exponent = aHigh >> 20;
+      shift = exponent - (bHigh >> 20);
+      if ((bHigh << 1 & DOUBLE_EXPONENT_MASK_SHIFTED) == 0) {   /* b is zero or a denormal */
+        if ((bLow | bHigh << 1) == 0) {     /* b is zero (0x0103d6ec), a is the result */
+          if ((exponent << 21) != 0 || (aLow | aHigh << 1) == 0)
+            return MAKE_WORDS(result,aHigh,aLow);
+          control = 0x11;                   /* a denormal */
+          tail = 1;
         }
         else {
-          uVar14 = param_4 * 2 + (uint)(uVar14 != 0);
-          uVar8 = uVar8 - 0x20;
-          bVar15 = uVar8 < 0x20;
-          uVar13 = 0x1f - uVar8;
-          if (bVar15) {
-            param_4 = param_4 >> (uVar8 & 0xff);
-            bVar15 = CARRY4(param_1,param_4);
-            param_1 = param_1 + param_4;
+          aHigh &= ~(exponent << 20);
+          if ((exponent << 21) == 0) {      /* two denormals: b's high word brings the sign */
+            aLow += bLow;
+            aHigh += bHigh + (aLow < bLow);
+            control = 0x11;
+            tail = 1;
           }
-          else {
-            uVar13 = 0;
+          else {                            /* a is normal: b counts as exponent 1 */
+            bHigh &= ~0x80000000;
+            shift--;
+            aligned = 1;
           }
-          param_4 = uVar5 + uVar6 * 0x100000 + (uint)bVar15;
-          if (uVar6 == param_4 >> 0x14) goto LAB_0103d608;
-          uVar5 = param_4 + uVar6 * -0x100000;
-LAB_0103d66c:
-          param_4 = (uVar5 + 0x100000 >> 1) + uVar6 * 0x100000;
-          param_3 = (uint)((byte)(uVar5 + 0x100000) & 1) << 0x1f | param_1 >> 1;
-          if ((bool)((byte)param_1 & 1)) {
-            bVar15 = param_3 != 0xffffffff;
-            param_3 = param_3 + 1;
-            uVar5 = param_3;
-            if (bVar15) {
-              uVar5 = uVar14 << (uVar13 & 0xff);
-            }
-            if (uVar5 == 0) goto LAB_0103d620;
-          }
-          param_2 = param_4 * 2;
-          if (param_2 < 0xffe00000) {
-            return param_3;
-          }
-          param_4 = param_4 + 0xa0000000;
-          param_1 = uVar14;
         }
-        goto LAB_0103ed1c;
-      }
-      if (uVar14 == 0 && (param_4 & 0x7fffffff) == 0) {
-        if ((uVar6 & 0x7ff) != 0) {
-          return param_1;
-        }
-        if (param_1 == 0 && (uVar5 & 0x7fffffff) == 0) {
-          return param_1;
-        }
-        uVar14 = 0x11;
       }
       else {
-        uVar5 = uVar5 & ~(uVar6 << 0x14);
-        if ((uVar6 & 0x7ff) != 0) {
-          param_4 = param_4 & 0x7fffffff;
-          uVar8 = uVar8 - 1;
-          goto LAB_0103d5e4;
+        aHigh &= ~(exponent << 20);
+        bHigh = (bHigh & 0xfffff) | 0x100000;
+        aligned = 1;
+      }
+      if (aligned) {                        /* 0x0103d5e4: a's mantissa without its hidden bit */
+        if (shift <= 32) {
+          round = 32 - shift;
+          sum = aLow + SHIFT_RIGHT(bLow,shift);
+          aHigh += SHIFT_RIGHT(bHigh,shift) + (sum < aLow);
+          aLow = sum + SHIFT_LEFT(bHigh,round);
+          aHigh += aLow < sum;
+          if (aHigh >= 0x100000)
+            renormalize = 1;                /* the sum carried past the hidden bit */
+          else
+            aHigh += exponent << 20;
         }
-        bVar15 = CARRY4(param_1,uVar14);
-        param_1 = param_1 + uVar14;
-        uVar5 = uVar5 + param_4 + (uint)bVar15;
-        uVar14 = 0x11;
+        else {                              /* 0x0103d644 */
+          x = bHigh << 1 | (bLow != 0);
+          shift -= 32;
+          carry = 0;
+          round = 0;
+          if (shift <= 31) {
+            round = 31 - shift;
+            sum = aLow + (bHigh >> shift);
+            carry = sum < aLow;
+            aLow = sum;
+          }
+          aHigh += (exponent << 20) + carry;
+          bLow = x;
+          if (exponent != aHigh >> 20) {
+            aHigh -= exponent << 20;
+            renormalize = 1;
+          }
+        }
+        if (!renormalize) {                 /* 0x0103d608: round on b's dropped bits */
+          lost = SHIFT_LEFT(bLow,round);
+          if ((lost & 0x80000000) == 0)
+            return MAKE_WORDS(result,aHigh,aLow);
+          aLow++;
+          if (aLow != 0) {
+            if ((lost << 1) != 0)
+              return MAKE_WORDS(result,aHigh,aLow);
+            aLow &= ~1u;                    /* a tie: to even */
+            return MAKE_WORDS(result,aHigh,aLow);
+          }
+          aHigh++;
+          bLow = lost;
+        }
+        else {                              /* 0x0103d66c: one more bit to drop */
+          aHigh += 0x100000;
+          carry = aHigh & 1;
+          aHigh = (aHigh >> 1) + (exponent << 20);
+          x = aLow & 1;                     /* the round bit */
+          aLow = aLow >> 1 | carry << 31;
+          if (x) {
+            aLow++;
+            if (aLow == 0)
+              aHigh++;
+            else if (SHIFT_LEFT(bLow,round) == 0)
+              aLow &= ~1u;                  /* a tie: to even */
+          }
+        }
+        if ((aHigh << 1) < DOUBLE_EXPONENT_MASK_SHIFTED)   /* 0x0103d62c / 0x0103d6a4 */
+          return MAKE_WORDS(result,aHigh,aLow);
+        bHigh = aHigh << 1;                 /* overflow: for the trap, the exponent wrapped by 1536 */
+        aHigh -= 0x60000000;
+        control = DOUBLE_ADD_FINITE_OPERANDS_CODE;
+        tail = 3;
       }
-LAB_0103d9b8:
-      if (uVar5 << 1 == 0 && param_1 == 0) {
-        return param_1;
-      }
-      if (0x1fffff < uVar5 << 1) {
-        return param_1;
-      }
-      puVar3 = (uint *)swv_GetFpStatusPtr();
-      if ((*puVar3 & 0x1000000) != 0) {
-        return 0;
-      }
-      if ((*puVar3 & 0x800) == 0) {
-        return param_1;
-      }
-      uVar11 = uVar5 >> 0x1f | 0x6000000;
-      uVar5 = uVar5 & 0x7fffffff;
-      if (uVar5 == 0 && param_1 >> 0xc == 0) {
-        param_1 = param_1 << 0x14;
-        uVar11 = uVar11 - 0x140000;
-      }
-      if (uVar5 == 0) {
-        uVar5 = param_1 >> 0xc;
-        param_1 = param_1 << 0x14;
-        uVar11 = uVar11 - 0x140000;
-      }
-      iVar10 = 0;
-      if (uVar5 >> 5 == 0) {
-        uVar5 = uVar5 << 0x10;
-        iVar10 = 0x10;
-      }
-      if (uVar5 >> 0xd == 0) {
-        uVar5 = uVar5 << 8;
-        iVar10 = iVar10 + 8;
-      }
-      if (uVar5 >> 0x11 == 0) {
-        uVar5 = uVar5 << 4;
-        iVar10 = iVar10 + 4;
-      }
-      if (uVar5 >> 0x13 == 0) {
-        uVar5 = uVar5 << 2;
-        iVar10 = iVar10 + 2;
-      }
-      if (uVar5 >> 0x14 == 0) {
-        uVar5 = uVar5 << 1;
-        iVar10 = iVar10 + 1;
-      }
-      param_3 = param_1 << iVar10;
-      uVar6 = 0x20 - iVar10;
-      param_4 = ((uVar5 | param_1 >> (uVar6 & 0xff)) ^ uVar11 * -0x80000000) +
-                (uVar11 + iVar10 * -0x10000 & 0xfffffffe) * 0x10;
-      param_2 = param_3;
     }
     else {
-      param_4 = param_4 ^ 0x80000000;
-      uVar11 = param_1 - param_3;
-      if (uVar5 <= param_4 && (uint)(param_3 <= param_1) <= uVar5 - param_4) {
-        uVar14 = uVar5 - (param_4 + (param_3 > param_1)) ^ 0x80000000;
-        bVar15 = CARRY4(param_3,uVar11);
-        param_3 = param_3 + uVar11;
-        param_4 = param_4 + uVar14 + (uint)bVar15;
-        bVar15 = param_1 < uVar11;
-        param_1 = param_1 - uVar11;
-        uVar5 = uVar5 - (uVar14 + bVar15);
+      /* subtract the magnitudes (0x0103d7dc), the signs the same */
+      if (aHigh < bHigh || (aHigh == bHigh && aLow < bLow)) {   /* |a| < |b|: swap them and flip */
+        x = aHigh ^ 0x80000000;                                 /* both signs */
+        aHigh = bHigh ^ 0x80000000;
+        bHigh = x;
+        x = aLow;
+        aLow = bLow;
+        bLow = x;
       }
-      uVar11 = uVar5 >> 0x14;
-      uVar14 = uVar11 - (param_4 >> 0x14);
-      if ((WORD_HEXADECIMAL_FFE00000 & param_4 << 1) == 0) {
-        if (param_3 == 0 && (param_4 & 0xfffff) == 0) {
-          if (param_1 == 0 && (uVar5 & 0x7fffffff) == 0) {
-            return param_1;
-          }
+      exponent = aHigh >> 20;
+      shift = exponent - (bHigh >> 20);
+      if ((bHigh << 1 & DOUBLE_EXPONENT_MASK_SHIFTED) == 0) {   /* b is zero or a denormal (0x0103d968) */
+        if ((bLow | bHigh << 12) == 0) {    /* b is zero */
+          if ((aLow | aHigh << 1) == 0)
+            return MAKE_WORDS(result,0,0);  /* 0 - 0 = +0 */
+          control = 0x12;
+          tail = 1;
         }
         else {
-          uVar6 = uVar5 & ~(uVar11 << 0x14);
-          if ((uVar11 & 0x7ff) != 0) {
-            uVar14 = uVar14 - 1;
-            iVar10 = -((param_4 & 0x7fffffff) + (uint)(param_3 != 0));
-            goto LAB_0103d81c;
+          aHigh &= ~(exponent << 20);
+          if ((exponent << 21) == 0) {      /* two denormals: b's high word brings the sign */
+            x = aLow;
+            aLow -= bLow;
+            aHigh -= bHigh + (x < bLow);
+            control = 0x12;
+            tail = 1;
           }
-          bVar15 = param_1 < param_3;
-          param_1 = param_1 - param_3;
-          uVar5 = uVar6 - (param_4 + bVar15);
+          else {                            /* a is normal: b counts as exponent 1, negated */
+            bHigh &= ~0x80000000;
+            shift--;
+            x = bLow;
+            bLow = 0 - x;
+            bHigh = 0 - bHigh - (x != 0);
+            aligned = 1;
+          }
         }
-LAB_0103d9b4:
-        uVar14 = 0x12;
-        goto LAB_0103d9b8;
-      }
-      uVar6 = uVar5 & ~(uVar11 << 0x14);
-      iVar10 = ((int)WORD_HEXADECIMAL_FFE00000 >> 1) -
-               ((param_4 & ~((int)WORD_HEXADECIMAL_FFE00000 >> 1)) + (uint)(param_3 != 0));
-LAB_0103d81c:
-      uVar8 = -param_3;
-      uVar13 = 0x20 - uVar14;
-      if (uVar14 < 0x21) {
-        uVar2 = uVar8 >> (uVar14 & 0xff);
-        uVar1 = param_1 + uVar2;
-        uVar6 = uVar6 + (iVar10 >> (uVar14 & 0xff)) + (uint)CARRY4(param_1,uVar2);
-        uVar14 = iVar10 << (uVar13 & 0xff);
-        uVar2 = uVar1 + uVar14;
-        bVar15 = CARRY4(uVar6,(uint)CARRY4(uVar1,uVar14));
-        iVar10 = uVar6 + CARRY4(uVar1,uVar14);
       }
       else {
-        uVar8 = (uint)(param_3 * -2 != 0) | (iVar10 * 2 + (uint)CARRY4(uVar8,uVar8)) * 2;
-        uVar14 = uVar14 - 0x20;
-        uVar13 = 0x1e - uVar14;
-        if (0x1e < uVar14 || uVar13 == 0) {
-          return param_1;
-        }
-        uVar14 = iVar10 >> (uVar14 & 0xff);
-        uVar2 = param_1 + uVar14;
-        bVar15 = uVar6 != 0 || uVar6 < CARRY4(param_1,uVar14);
-        iVar10 = uVar6 - !CARRY4(param_1,uVar14);
+        aHigh &= ~(exponent << 20);
+        bHigh &= 0xfffff;                   /* b with its hidden bit, negated */
+        x = bLow;
+        bLow = 0 - x;
+        bHigh = 0xfff00000 - bHigh - (x != 0);
+        aligned = 1;
       }
-      if (-1 < iVar10) {
-        iVar10 = uVar8 << (uVar13 & 0xff);
-        if (-1 < iVar10) {
-          return uVar2;
+      if (aligned) {                        /* 0x0103d81c */
+        if (shift <= 32) {
+          round = 32 - shift;
+          sum = aLow + SHIFT_RIGHT(bLow,shift);
+          aHigh += (uint32)SHIFT_RIGHT_SIGNED(bHigh,shift) + (sum < aLow);
+          aLow = sum + SHIFT_LEFT(bHigh,round);
+          aHigh += aLow < sum;
         }
-        uVar2 = uVar2 + 1;
-        if (uVar2 == 0 || iVar10 == -0x80000000) {
-          if (uVar2 == 0) {
-            uVar2 = 0;
+        else {                              /* 0x0103d868 */
+          x = bLow << 1;
+          bLow = (bHigh << 1 | bLow >> 31) << 1 | (x != 0);
+          shift -= 32;
+          if (shift >= 30)                  /* b is too small to matter */
+            return MAKE_WORDS(result,aHigh + (exponent << 20),aLow);
+          round = 30 - shift;
+          sum = aLow + (uint32)((int32)bHigh >> shift);
+          aHigh += (sum < aLow) - 1;
+          aLow = sum;
+        }
+        if ((int32)aHigh >= 0) {            /* still normalized (0x0103d838): round */
+          aHigh += exponent << 20;
+          lost = SHIFT_LEFT(bLow,round);
+          if ((lost & 0x80000000) == 0)
+            return MAKE_WORDS(result,aHigh,aLow);
+          aLow++;
+          if (aLow == 0)
+            aHigh++;
+          else if (lost == 0x80000000)
+            aLow &= ~1u;                    /* a tie: to even */
+          return MAKE_WORDS(result,aHigh,aLow);
+        }
+        round++;                            /* the hidden bit is gone (0x0103d890): one bit left, */
+        carry = round <= 32 ? SHIFT_RIGHT(bLow,32 - round) & 1 : 0;   /* the round bit brought in */
+        lost = SHIFT_LEFT(bLow,round);
+        aHigh = aHigh << 1 | aLow >> 31;
+        aLow = aLow << 1 | carry;
+        x = aHigh + (exponent << 21);
+        if ((x >> 21) != 0 && (x >> 20 & 1)) {   /* normalized (0x0103d8ac): round */
+          aHigh += exponent << 20;
+          aLow += lost >> 31;
+          if (aLow == 0 && (lost >> 31))
+            aHigh++;
+          else if (lost == 0x80000000)
+            aLow &= ~1u;                    /* a tie: to even */
+          return MAKE_WORDS(result,aHigh,aLow);
+        }
+        if (x >> 20 & 1) {                  /* exponent 0: a denormal (0x0103d954), shifted back */
+          carry = aHigh & 1;
+          aHigh = (uint32)((int32)aHigh >> 1) + (exponent << 20);
+          aLow = aLow >> 1 | carry << 31;
+          control = 0x12;
+          tail = 1;
+        }
+        else {                              /* more cancellation (0x0103d8d4): normalize, exact */
+          aHigh += 0x200000;
+          if (aHigh == 0 && aLow == 0)
+            return MAKE_WORDS(result,0,0);  /* x - x = +0 */
+          negative = exponent >> 11;
+          exponent = (exponent & ~0x800u) - 2;
+          for (zeros = 0; zeros < 32 && !(aHigh << zeros & 0x80000000); zeros++)
+            ;
+          if (zeros == 32)
+            for (; zeros < 64 && !(aLow << (zeros - 32) & 0x80000000); zeros++)
+              ;
+          zeros -= 11;
+          exponent -= zeros;
+          if ((uint32)zeros >= 32) {
+            aHigh = SHIFT_LEFT(aLow,zeros - 32);
+            aLow = 0;
           }
           else {
-            uVar2 = uVar2 & 0xfffffffe;
+            aHigh = SHIFT_LEFT(aHigh,zeros) | SHIFT_RIGHT(aLow,32 - zeros);
+            aLow = SHIFT_LEFT(aLow,zeros);
           }
-          return uVar2;
+          aHigh += (negative << 31) + (exponent << 20);
+          if ((int32)exponent > 0)
+            return MAKE_WORDS(result,aHigh,aLow);
+          aHigh += 0x60000000;              /* below the smallest exponent: wrapped by 1536 */
+          bLow = (uint32)zeros;
+          control = 0x12;
+          tail = 2;
         }
-        return uVar2;
       }
-      uVar14 = uVar13 + 1 & 0xff;
-      bVar15 = uVar14 == 0 && bVar15 || uVar14 != 0 && (bool)((byte)(uVar8 >> 0x20 - uVar14) & 1);
-      param_3 = uVar2 * 2 + (uint)bVar15;
-      iVar10 = iVar10 * 2 + (uint)(CARRY4(uVar2,uVar2) || CARRY4(uVar2 * 2,(uint)bVar15));
-      uVar6 = iVar10 + uVar11 * 0x200000;
-      bVar15 = (bool)((byte)(uVar6 >> 0x14) & 1);
-      if (bVar15 && uVar6 >> 0x15 != 0) {
-        uVar11 = -((int)(uVar8 << uVar14) >> 0x1f);
-        uVar5 = param_3 + uVar11;
-        bVar15 = uVar5 == 0;
-        if (!CARRY4(param_3,uVar11)) {
-          bVar15 = uVar8 << uVar14 == -0x80000000;
-        }
-        if (bVar15) {
-          if (uVar5 == 0) {
-            uVar5 = 0;
-          }
-          else {
-            uVar5 = uVar5 & 0xfffffffe;
-          }
-          return uVar5;
-        }
-        return uVar5;
+    }
+  }
+  if (tail == 4) {                          /* a NaN operand (0x0103da50) */
+    x = 0x100000 + (aHigh << 1) + (aLow != 0);   /* above 0xfff00000: a signalling NaN */
+    y = 0x100000 + (bHigh << 1) + (bLow != 0);
+    if (x <= 0xfff00000 && y <= 0xfff00000) {
+      if (x >= 0x100000)
+        return MAKE_WORDS(result,bHigh,bLow);   /* the first quiet NaN, as it is */
+      return MAKE_WORDS(result,aHigh,aLow);
+    }
+    tail = 3;                               /* a signalling NaN: invalid */
+  }
+  if (tail == 1) {                          /* 0x0103d9b8: a zero or denormal result, exact */
+    if ((aHigh << 1) == 0 && aLow == 0)
+      return MAKE_WORDS(result,0,0);
+    if ((aHigh << 1) >= 0x200000)
+      return MAKE_WORDS(result,aHigh,aLow);
+    status = swv_GetFpStatusPtr();           /* 0x0103ec50 */
+    word = *status;
+    if (word & 0x1000000)
+      return MAKE_WORDS(result,aHigh & 0x80000000,0);   /* flush to zero */
+    if ((word & 0x800) == 0)
+      return MAKE_WORDS(result,aHigh,aLow); /* underflow not trapped: the denormal, no flag */
+    shift = 0x6000000 | aHigh >> 31;        /* for the trap: normalized, the exponent wrapped by 1536 */
+    aHigh &= ~0x80000000;
+    if ((aHigh | aLow >> 12) == 0) {
+      aLow <<= 20;
+      shift -= 0x140000;
+    }
+    if (aHigh == 0) {
+      aHigh = aLow >> 12;
+      aLow <<= 20;
+      shift -= 0x140000;
+    }
+    zeros = 0;
+    if ((aHigh >> 5) == 0) {
+      aHigh <<= 16;
+      zeros += 16;
+    }
+    if ((aHigh >> 13) == 0) {
+      aHigh <<= 8;
+      zeros += 8;
+    }
+    if ((aHigh >> 17) == 0) {
+      aHigh <<= 4;
+      zeros += 4;
+    }
+    if ((aHigh >> 19) == 0) {
+      aHigh <<= 2;
+      zeros += 2;
+    }
+    if ((aHigh >> 20) == 0) {
+      aHigh <<= 1;
+      zeros += 1;
+    }
+    shift -= (uint32)zeros << 16;
+    bHigh = aLow << zeros;
+    bLow = 32 - zeros;
+    aHigh |= SHIFT_RIGHT(aLow,bLow);
+    aLow = bHigh;
+    aHigh ^= shift << 31;
+    aHigh += (shift & ~1u) << 4;
+    control |= 0x20000000;
+    tail = 5;
+  }
+  if (tail == 2) {                          /* 0x0103eaec: a denormal result, rounded */
+    status = swv_GetFpStatusPtr();
+    word = *status;
+    if (word & 0x1000000)
+      return MAKE_WORDS(result,aHigh & 0x80000000,0);   /* flush to zero */
+    if (word & 0x800) {                     /* underflow trapped */
+      bHigh = word;
+      control |= 0x20000000;
+      tail = 5;
+    }
+    else {                                  /* the denormal: exact, the cancellation's lowest bit */
+      negative = aHigh & 0x80000000;        /* being at or above 2^-1074 (0x0103eb50 - 0x0103ebbc) */
+      shift = 0x601 - (aHigh >> 20 & 0x7ff);   /* the right shift into the denormal, 1 - 52 */
+      aHigh = (aHigh & 0xfffff) | 0x100000;
+      if (shift < 21) {
+        aLow = SHIFT_LEFT(aHigh,32 - shift) | SHIFT_RIGHT(aLow,shift);
+        aHigh = SHIFT_RIGHT(aHigh,shift);
       }
-      if (bVar15) {
-        param_1 = (uint)((byte)iVar10 & 1) << 0x1f | param_3 >> 1;
-        uVar5 = (iVar10 >> 1) + uVar11 * 0x100000;
-        goto LAB_0103d9b4;
-      }
-      iVar10 = iVar10 + 0x200000;
-      if (iVar10 == 0 && param_3 == 0) {
-        return param_3;
-      }
-      iVar9 = LZCOUNT(iVar10);
-      if (iVar9 == 0x20) {
-        iVar9 = LZCOUNT(param_3) + 0x20;
-      }
-      uVar6 = iVar9 - 0xb;
-      iVar12 = ((uVar11 & 0xfffff7ff) - 2) - uVar6;
-      if (uVar6 < 0x20) {
-        uVar11 = iVar10 << (uVar6 & 0xff) | param_3 >> (0x20 - uVar6 & 0xff);
-        param_3 = param_3 << (uVar6 & 0xff);
+      else if (shift <= 32) {
+        aLow = SHIFT_LEFT(aHigh,32 - shift) | SHIFT_RIGHT(aLow,shift);
+        aHigh = 0;
       }
       else {
-        uVar11 = param_3 << (iVar9 - 0x2bU & 0xff);
-        param_3 = 0;
+        aLow = SHIFT_RIGHT(aHigh,shift - 32);
+        aHigh = 0;
       }
-                    /* WARNING: Could not recover jumptable at 0x0103d93c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      if (0 < iVar12) {
-        uVar11 = (*(code *)(in_lr & 0xfffffffc))();
-        return uVar11;
-      }
-      param_4 = uVar11 + (uVar5 & 0x80000000) + iVar12 * 0x100000 + 0x60000000;
-      puVar3 = (uint *)swv_GetFpStatusPtr();
-      uVar14 = 0x12;
-      param_2 = *puVar3;
-      if ((param_2 & 0x1000000) != 0) {
-        return 0;
-      }
-      if ((param_2 & 0x800) == 0) {
-        uVar11 = param_4 & ~((param_4 >> 0x14) << 0x14);
-        iVar10 = -(param_4 >> 0x14 & 0xfffff7ff);
-        uVar5 = iVar10 + 0x601;
-        uVar14 = uVar11 | 0x100000;
-        if (uVar5 < 0x36) {
-          if (uVar5 == 0x35) {
-            uVar5 = 0;
-            uVar6 = 0x80000000;
-            if (param_3 != 0 || (uVar11 & 0xfffff) != 0) {
-              uVar6 = 0x80000001;
-            }
-          }
-          else if (uVar5 < 0x15) {
-            uVar6 = param_3 << (0x20 - uVar5 & 0xff);
-            uVar5 = uVar14 << (0x20 - uVar5 & 0xff) | param_3 >> (uVar5 & 0xff);
-          }
-          else {
-            uVar11 = iVar10 + 0x5e1;
-            if (uVar5 < 0x20 || uVar11 == 0) {
-              uVar5 = uVar14 << (-uVar11 & 0xff) | param_3 >> (uVar5 & 0xff);
-              uVar6 = param_3 << (-uVar11 & 0xff);
-            }
-            else {
-              uVar5 = uVar14 >> (uVar11 & 0xff);
-              uVar6 = uVar14 << (0x20 - uVar11 & 0xff);
-              if (param_3 != 0) {
-                uVar6 = uVar6 | 1;
-              }
-            }
-          }
-        }
-        else {
-          uVar6 = 1;
-          uVar5 = 0;
-        }
-        if (uVar6 == 0) {
-          return uVar5;
-        }
-        if (SUB41(uVar6 >> 0x1f,0)) {
-          if ((uVar6 & 0x7fffffff) == 0) {
-            uVar5 = uVar5 + 1 & 0xfffffffe;
-          }
-          else {
-            uVar5 = uVar5 + 1;
-          }
-        }
-        puVar3 = (uint *)swv_GetFpStatusPtr();
-        *puVar3 = *puVar3 | 8;
-        return uVar5;
-      }
+      return MAKE_WORDS(result,aHigh | negative,aLow);
     }
-    uVar14 = uVar14 | 0x20000000;
   }
-  uVar11 = FUN_010019e0(param_3,param_4,uVar6,param_2);
-  if ((uVar14 & 0xf) != 9) {
-    return uVar11;
-  }
-LAB_0103f9e0:
-  if ((uVar14 & 0x100000) == 0) {
-    return (uint)((uVar14 & uVar11 << 0x10) != 0);
-  }
-  if ((uVar14 & 0xf0000) == 0) {
-    uVar14 = uVar11 << 0x1d;
-    if ((bool)((byte)(uVar11 >> 3) & 1)) {
-      uVar14 = uVar14 | 0x30000000;
+  if (tail == 3) {                          /* the library's exception code (0x0103ed1c) */
+    status = swv_GetFpStatusPtr();
+    word = *status;
+    if (control & ~(word << 18) & 0x30000000)
+      control |= 0x40000000;                /* an untrapped overflow is also inexact */
+    word |= (control << 1) >> 27;           /* the sticky flags */
+    control |= word & 0x1c00000;
+    *status = word;
+    control |= (control & 0x70) << 3;       /* 0x80: the result's sign is the high word's */
+    if (control & 0x10000000) {             /* overflow */
+      if ((word & 0x400) == 0)
+        return MAKE_WORDS(result,WORD_HEXADECIMAL_7FF00000 | (aHigh & 0x80000000),INTEGER_0);
     }
-    puVar3 = (uint *)swv_GetFpStatusPtr();
-    *puVar3 = *puVar3 & 0xfffffff | uVar14;
-    return uVar11;
+    else if ((word & 0x100) == 0)           /* invalid */
+      return MAKE_WORDS(result,DOUBLE_NOT_A_NUMBER_HIGH_WORD | (aHigh & 0x80000000),
+                        DOUBLE_NOT_A_NUMBER_LOW_WORD);
   }
-  if ((uVar11 & 8) != 0) {
-    return uVar11;
-  }
-  return 2 - uVar11;
+  return float_raise_exception(aLow,aHigh,bLow,bHigh,control);
 }
 
-/* ==== 0x0103D7BC  (file offset 0x3D7BC)  FUN_0103d7bc ================================================ */
-/* WARNING: Type propagation algorithm not settling */
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-uint FUN_0103d7bc(uint param_1,uint param_2,uint param_3,uint param_4)
+/* ==== 0x0103D7BC  (file offset 0x3D7BC)  swv_dsub ==================================================== */
+/* The soft-float library's double-precision subtract, ARM's fplib _dsub (__aeabi_dsub in the run-time
+   ABI). Returns a - b, a, b and the result float64 (in r0:r1 and r2:r3, low word first). Same signs
+   subtract the magnitudes (0x0103d7dc), different signs add them (0x0103d5ac, in swv_dadd's code).
+   Like swv_fadd: the operands are swapped so |a| >= |b|, b is aligned to a's exponent and added or
+   subtracted, and the result rounded to nearest, ties to even, on b's dropped bits; rounding never
+   signals inexact. The status word (swv_GetFpStatusPtr) and the exception word ip are swv_fadd's (0x11
+   add, 0x12 subtract, 0x10 double precision; 0x04000000 invalid, 0x10000000 overflow, 0x20000000
+   underflow); the library's shared code is written here for this routine's cases:
+     an overflow (the exponent reaching 0x7ff): +-Inf, or the trap (status 0x400) with the exponent
+       wrapped by 1536;
+     an exact zero from opposite signs: +0;
+     a denormal result, exact (0x0103d9b8, 0x0103ec50): flush to zero (bit 24) gives +-0, an untrapped
+       underflow the denormal and no flag, a trapped one (0x800) the trap with the result normalized and
+       its exponent wrapped by 1536; a cancellation's denormal (0x0103eaec) takes the same flush and
+       trap, or is shifted into place;
+     a NaN: a signalling one is invalid (the trap, status 0x100, or the default NaN with a's sign),
+       otherwise the first NaN as it is; Inf - Inf is invalid the same way.
+   Each of swv_dadd, swv_dsub and swv_drsb holds both cores and these tails, as the binary's three
+   entries share them. The listing's fifth swv_GetFpStatusPtr call, after the trap, is the compare
+   routines' result code (0x0103f9e0), which an add never reaches, and the shared denormal code's
+   rounding (0x0103ebc0 - 0x0103ec4c: a shift of 53 or more, the rounding and the underflow flag with
+   its own status read) cannot run here: a cancellation's result is exact, its lowest bit no smaller
+   than the operands' (at least 2^-1074). Neither is written. The trap gets r0 - r3 as the binary leaves
+   them.
+   The same code, word for word apart from the branch and call offsets, as kh.mod's double_subtract
+   (0x00124B84; kh_mod.c), from which this rewrite is taken. Verified against the binary under emulation
+   (unicorn; swv_GetFpStatusPtr and the trap float_raise_exception stubbed): 150,000 cases (special values
+   under the status words, the trap and flush-to-zero status words, edge and random operands), the
+   result, the status word, the trap's arguments and the swv_GetFpStatusPtr calls the same, 0
+   mismatches. */
+float64 swv_dsub(float64 a,float64 b)
 
 {
-  byte bVar1;
-  uint uVar2;
-  uint uVar3;
-  uint *puVar4;
-  undefined4 uVar5;
-  uint uVar6;
-  undefined4 uVar7;
-  int iVar8;
-  uint uVar9;
-  int iVar10;
-  uint uVar11;
-  int iVar12;
-  uint uVar13;
-  uint in_lr;
-  uint uVar14;
-  bool bVar15;
-  bool bVar16;
-  
-  if ((WORD_HEXADECIMAL_FFE00000 & ~(param_2 << 1)) == 0 || (WORD_HEXADECIMAL_FFE00000 & ~(param_4 << 1)) == 0) {
-    uVar11 = param_2 * 2 + (uint)(param_1 != 0);
-    uVar14 = param_4 * 2 + (uint)(param_3 != 0);
-    bVar16 = WORD_HEXADECIMAL_FFE00000 <= uVar11;
-    bVar15 = uVar11 == WORD_HEXADECIMAL_FFE00000;
-    if (!bVar16 || bVar15) {
-      bVar16 = WORD_HEXADECIMAL_FFE00000 <= uVar14;
-      bVar15 = uVar14 == WORD_HEXADECIMAL_FFE00000;
-    }
-    uVar11 = WORD_HEXADECIMAL_04000012;
-    if (bVar16 && !bVar15) {
-      uVar6 = param_2 * 2 + 0x100000 + (uint)(param_1 != 0);
-      uVar14 = uVar6;
-      if (uVar6 < 0xfff00001) {
-        uVar14 = param_4 * 2 + 0x100000 + (uint)(param_3 != 0);
-      }
-      if (0xfff00000 < uVar14) goto LAB_0103ed1c;
-      uVar14 = WORD_HEXADECIMAL_04000012;
-      if (0xfffff < uVar6) {
-        param_1 = param_3;
-        param_2 = param_4;
-      }
-LAB_0103f924:
-      if ((uVar14 & 0xf) != 9) {
-                    /* WARNING: Could not recover jumptable at 0x0103f938. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        if ((uVar14 & 0xf) != 8) {
-          uVar11 = (*(code *)(in_lr & 0xfffffffc))();
-          return uVar11;
-        }
-        if ((uVar14 & 0x40) == 0) {
-          uVar5 = _UNK_0103f9b4;
-          if ((uVar14 & 0x10) != 0) {
-            uVar5 = 0;
-            param_2 = _UNK_0103f9b8;
-          }
-                    /* WARNING: Could not recover jumptable at 0x0103f9b0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-          uVar11 = (*(code *)(in_lr & 0xfffffffc))(uVar5,param_2);
-          return uVar11;
-        }
-        if ((uVar14 & 0x10000) != 0) {
-                    /* WARNING: Could not recover jumptable at 0x0103f984. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-          uVar11 = (*(code *)(in_lr & 0xfffffffc))(0,0);
-          return uVar11;
-        }
-        if ((uVar14 & 0x20) != 0) {
-          uVar5 = 0xffffffff;
-          uVar7 = 0xffffffff;
-          if ((param_3 & 0x80000000) != 0) {
-            uVar5 = 0;
-            uVar7 = 0;
-          }
-                    /* WARNING: Could not recover jumptable at 0x0103f99c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-          uVar11 = (*(code *)(in_lr & 0xfffffffc))(uVar5,uVar7);
-          return uVar11;
-        }
-        if ((uVar14 & 0x10) == 0) {
-          uVar14 = 0x7fffffff;
-          uVar11 = param_2;
-          param_2 = param_1;
-        }
-        else {
-          uVar11 = 0x7fffffff;
-          uVar14 = 0xffffffff;
-        }
-        if ((param_2 & 0x80000000) != 0) {
-          uVar14 = ~uVar14;
-          uVar11 = ~uVar11;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f978. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar11 = (*(code *)(in_lr & 0xfffffffc))(uVar14,uVar11);
-        return uVar11;
-      }
-      uVar11 = 8;
-      goto LAB_0103f9e0;
-    }
-    iVar10 = param_2 * 2 + (uint)(param_1 != 0);
-    if (iVar10 != param_4 * 2 + (uint)(param_3 != 0)) {
-      if (iVar10 != -0x200000) {
-        return 0;
-      }
-      return 0;
-    }
-    param_1 = 0;
-    if ((int)(param_2 ^ param_4) < 0) {
-      return 0;
-    }
-    param_3 = 0;
-LAB_0103ed1c:
-    if ((uVar11 & 0x10) == 0) {
-      param_3 = param_2;
-    }
-    puVar4 = (uint *)swv_GetFpStatusPtr();
-    uVar6 = *puVar4;
-    if ((uVar11 & ~(uVar6 << 0x12) & 0x30000000) != 0) {
-      uVar11 = uVar11 | 0x40000000;
-    }
-    uVar14 = uVar11 | uVar6 & 0x1c00000;
-    *puVar4 = uVar6 | (uVar11 & 0x7fffffff) >> 0x1a;
-    bVar15 = (uVar11 & 0xf) != 8;
-    if (bVar15) {
-      uVar11 = uVar11 & 0x70;
-      uVar14 = uVar14 | uVar11 << 3;
-    }
+  uint32 aLow = a.low;      /* the operands' words, worked on as the binary's r0 - r3 */
+  uint32 aHigh = a.high;
+  uint32 bLow = b.low;
+  uint32 bHigh = b.high;
+  float64 result;
+  uint32 *status;
+  uint32 word;        /* the status word */
+  uint32 control;     /* ip: the exception word, see the comment above */
+  uint32 exponent;    /* r4: the larger operand's sign and exponent (bit 11, bits 0-10) */
+  uint32 shift;       /* lr: the exponent difference; in the denormal code, the trap's exponent */
+  uint32 round;       /* r12: the shift that brings b's dropped bits to the top */
+  uint32 lost;        /* b's dropped bits, the first (the round bit) at bit 31 */
+  uint32 sum;
+  uint32 carry;
+  uint32 x;           /* an operand's high word shifted left, the low word's bits as bit 0 */
+  uint32 y;
+  uint32 negative;
+  int32 zeros;
+  int32 tail = 0;     /* where the result goes: 0 returned, 1 the zero and denormal check
+                         (0x0103d9b8), 2 the denormal rounding (0x0103eaec), 3 the exception code
+                         (0x0103ed1c), 4 the NaN choice (0x0103da50), 5 the trap (0x0103f9bc) */
+  int32 subtracts = 0; /* the operands' magnitudes are subtracted (0x0103d7dc), not added */
+  int32 aligned = 0;   /* b is aligned to a and added or subtracted (0x0103d5e4 / 0x0103d81c) */
+  int32 renormalize = 0;  /* the sum carried into a's exponent (0x0103d66c) */
+
+  if ((DOUBLE_EXPONENT_MASK_SHIFTED & ~(aHigh << 1)) == 0 ||
+      (DOUBLE_EXPONENT_MASK_SHIFTED & ~(bHigh << 1)) == 0) {   /* an Inf or NaN operand (0x0103d9d0) */
+    x = aHigh << 1 | (aLow != 0);
+    y = bHigh << 1 | (bLow != 0);
+    control = WORD_HEXADECIMAL_04000012;
+    if (x > DOUBLE_EXPONENT_MASK_SHIFTED || y > DOUBLE_EXPONENT_MASK_SHIFTED)
+      tail = 4;
     else {
-      uVar11 = 0x20000;
-    }
-    if (!bVar15 && (uVar11 & ~uVar14) == 0) {
-      uVar14 = uVar14 | 0xc00000;
-    }
-    if ((uVar14 & 0x20000000) == 0) {
-      if ((uVar14 & 0x10000000) == 0) {
-        if ((uVar14 & 0x40000000) != 0) {
-          uVar6 = uVar6 & 0x1000;
-          goto joined_r0x0103edcc;
-        }
-        if ((uVar14 & 0x8000000) == 0) {
-          if ((uVar6 & 0x100) == 0) {
-            param_3 = param_2;
-            if ((uVar14 & 0x80) == 0) {
-              param_3 = param_1;
-            }
-            param_3 = param_3 & 0x80000000;
-            if ((uVar14 & 0x10) == 0) {
-              param_1 = WORD_HEXADECIMAL_7FC00000 | param_3;
-            }
-            else {
-              param_2 = DOUBLE_NOT_A_NUMBER_HIGH_WORD | param_3;
-              param_1 = DOUBLE_NOT_A_NUMBER_LOW_WORD;
-            }
-            goto LAB_0103f924;
-          }
-        }
-        else if ((uVar6 & 0x200) == 0) {
-          if ((uVar14 & 0x10) == 0) {
-            param_2 = param_1 ^ param_3;
-          }
-          else {
-            param_2 = param_2 ^ param_4;
-          }
-          goto LAB_0103ee14;
-        }
+      if (x == y) {                         /* two infinities */
+        if ((int32)(aHigh ^ bHigh) < 0)
+          return MAKE_WORDS(result,aHigh,0);
+        aLow = 0;                           /* Inf - Inf: invalid */
+        bLow = 0;
+        tail = 3;
       }
-      else if ((uVar6 & 0x400) == 0) {
-        if ((uVar14 & 0x80) == 0) {
-          param_2 = param_1 & 0x80000000;
-        }
-        else {
-          param_2 = param_2 & 0x80000000;
-        }
-LAB_0103ee14:
-        uVar11 = INTEGER_0;
-        if ((uVar14 & 0x10) == 0) {
-          uVar11 = WORD_HEXADECIMAL_7F800000 | param_2 & 0x80000000;
-        }
-        return uVar11;
-      }
-    }
-    else {
-      uVar6 = uVar6 & 0x800;
-joined_r0x0103edcc:
-      if (uVar6 == 0) {
-        return param_1;
-      }
+      else if (x == DOUBLE_EXPONENT_MASK_SHIFTED)
+        return MAKE_WORDS(result,aHigh,0);  /* the infinite operand */
+      else
+        return MAKE_WORDS(result,bHigh ^ 0x80000000,0);
     }
   }
   else {
-    if ((int)(param_2 ^ param_4) < 0) {
-      param_4 = param_4 ^ 0x80000000;
-      uVar11 = param_1 - param_3;
-      iVar10 = param_2 - (param_4 + (param_3 > param_1));
-      if (param_2 <= param_4 && (uint)(param_3 <= param_1) <= param_2 - param_4) {
-        bVar15 = CARRY4(param_3,uVar11);
-        param_3 = param_3 + uVar11;
-        param_4 = param_4 + iVar10 + (uint)bVar15;
-        bVar15 = param_1 < uVar11;
-        param_1 = param_1 - uVar11;
-        param_2 = param_2 - (iVar10 + (uint)bVar15);
+    if ((int32)(aHigh ^ bHigh) < 0)
+      bHigh ^= 0x80000000;                  /* a - b = a + (-b) */
+    else
+      subtracts = 1;
+    if (!subtracts) {
+      /* add the magnitudes (0x0103d5ac) */
+      if (aHigh < bHigh || (aHigh == bHigh && aLow < bLow)) {   /* |a| < |b|: swap them */
+        x = aHigh;
+        aHigh = bHigh;
+        bHigh = x;
+        x = aLow;
+        aLow = bLow;
+        bLow = x;
       }
-      uVar14 = param_2 >> 0x14;
-      uVar6 = uVar14 - (param_4 >> 0x14);
-      if ((WORD_HEXADECIMAL_FFE00000 & param_4 << 1) != 0) {
-        param_2 = param_2 & ~(uVar14 << 0x14);
-        param_4 = param_4 & ~WORD_HEXADECIMAL_FFE00000 | 0x100000;
-LAB_0103d5e4:
-        uVar9 = 0x20 - uVar6;
-        uVar11 = WORD_HEXADECIMAL_10000011;
-        if (uVar6 < 0x21) {
-          uVar3 = param_3 >> (uVar6 & 0xff);
-          bVar15 = CARRY4(param_1,uVar3);
-          uVar3 = param_1 + uVar3;
-          uVar13 = param_4 << (uVar9 & 0xff);
-          param_1 = uVar3 + uVar13;
-          uVar6 = param_2 + (param_4 >> (uVar6 & 0xff)) + (uint)bVar15 + (uint)CARRY4(uVar3,uVar13);
-          if (0xfffff < uVar6) goto LAB_0103d66c;
-          param_2 = uVar6 + uVar14 * 0x100000;
-LAB_0103d608:
-          param_3 = param_3 << (uVar9 & 0xff);
-          if (-1 < (int)param_3) {
-            return param_1;
-          }
-          bVar15 = param_1 != 0xffffffff;
-          param_1 = param_1 + 1;
-          uVar14 = param_1;
-          if (bVar15) {
-            param_3 = param_3 << 1;
-            uVar14 = param_3;
-          }
-          if (uVar14 != 0) {
-            return param_1;
-          }
-LAB_0103d620:
-          if (param_1 == 0) {
-            param_2 = param_2 + 1;
-            param_1 = 0;
-          }
-          else {
-            param_1 = param_1 & 0xfffffffe;
-          }
-          param_4 = param_2 << 1;
-          if (param_4 < 0xffe00000) {
-            return param_1;
-          }
-          param_2 = param_2 + 0xa0000000;
+      exponent = aHigh >> 20;
+      shift = exponent - (bHigh >> 20);
+      if ((bHigh << 1 & DOUBLE_EXPONENT_MASK_SHIFTED) == 0) {   /* b is zero or a denormal */
+        if ((bLow | bHigh << 1) == 0) {     /* b is zero (0x0103d6ec), a is the result */
+          if ((exponent << 21) != 0 || (aLow | aHigh << 1) == 0)
+            return MAKE_WORDS(result,aHigh,aLow);
+          control = 0x11;                   /* a denormal */
+          tail = 1;
         }
         else {
-          param_3 = param_4 * 2 + (uint)(param_3 != 0);
-          uVar6 = uVar6 - 0x20;
-          bVar15 = uVar6 < 0x20;
-          uVar9 = 0x1f - uVar6;
-          if (bVar15) {
-            param_4 = param_4 >> (uVar6 & 0xff);
-            bVar15 = CARRY4(param_1,param_4);
-            param_1 = param_1 + param_4;
+          aHigh &= ~(exponent << 20);
+          if ((exponent << 21) == 0) {      /* two denormals: b's high word brings the sign */
+            aLow += bLow;
+            aHigh += bHigh + (aLow < bLow);
+            control = 0x11;
+            tail = 1;
           }
-          else {
-            uVar9 = 0;
+          else {                            /* a is normal: b counts as exponent 1 */
+            bHigh &= ~0x80000000;
+            shift--;
+            aligned = 1;
           }
-          param_2 = param_2 + uVar14 * 0x100000 + (uint)bVar15;
-          if (uVar14 == param_2 >> 0x14) goto LAB_0103d608;
-          uVar6 = param_2 + uVar14 * -0x100000;
-LAB_0103d66c:
-          param_2 = (uVar6 + 0x100000 >> 1) + uVar14 * 0x100000;
-          bVar1 = (byte)param_1;
-          param_1 = (uint)((byte)(uVar6 + 0x100000) & 1) << 0x1f | param_1 >> 1;
-          if ((bool)(bVar1 & 1)) {
-            bVar15 = param_1 != 0xffffffff;
-            param_1 = param_1 + 1;
-            uVar14 = param_1;
-            if (bVar15) {
-              uVar14 = param_3 << (uVar9 & 0xff);
-            }
-            if (uVar14 == 0) goto LAB_0103d620;
-          }
-          param_4 = param_2 * 2;
-          if (param_4 < 0xffe00000) {
-            return param_1;
-          }
-          param_2 = param_2 + 0xa0000000;
         }
-        goto LAB_0103ed1c;
-      }
-      if (param_3 == 0 && (param_4 & 0x7fffffff) == 0) {
-        if ((uVar14 & 0x7ff) != 0) {
-          return param_1;
-        }
-        if (param_1 == 0 && (param_2 & 0x7fffffff) == 0) {
-          return param_1;
-        }
-        uVar14 = 0x11;
       }
       else {
-        param_2 = param_2 & ~(uVar14 << 0x14);
-        if ((uVar14 & 0x7ff) != 0) {
-          param_4 = param_4 & 0x7fffffff;
-          uVar6 = uVar6 - 1;
-          goto LAB_0103d5e4;
+        aHigh &= ~(exponent << 20);
+        bHigh = (bHigh & 0xfffff) | 0x100000;
+        aligned = 1;
+      }
+      if (aligned) {                        /* 0x0103d5e4: a's mantissa without its hidden bit */
+        if (shift <= 32) {
+          round = 32 - shift;
+          sum = aLow + SHIFT_RIGHT(bLow,shift);
+          aHigh += SHIFT_RIGHT(bHigh,shift) + (sum < aLow);
+          aLow = sum + SHIFT_LEFT(bHigh,round);
+          aHigh += aLow < sum;
+          if (aHigh >= 0x100000)
+            renormalize = 1;                /* the sum carried past the hidden bit */
+          else
+            aHigh += exponent << 20;
         }
-        bVar15 = CARRY4(param_1,param_3);
-        param_1 = param_1 + param_3;
-        param_2 = param_2 + param_4 + (uint)bVar15;
-        uVar14 = 0x11;
+        else {                              /* 0x0103d644 */
+          x = bHigh << 1 | (bLow != 0);
+          shift -= 32;
+          carry = 0;
+          round = 0;
+          if (shift <= 31) {
+            round = 31 - shift;
+            sum = aLow + (bHigh >> shift);
+            carry = sum < aLow;
+            aLow = sum;
+          }
+          aHigh += (exponent << 20) + carry;
+          bLow = x;
+          if (exponent != aHigh >> 20) {
+            aHigh -= exponent << 20;
+            renormalize = 1;
+          }
+        }
+        if (!renormalize) {                 /* 0x0103d608: round on b's dropped bits */
+          lost = SHIFT_LEFT(bLow,round);
+          if ((lost & 0x80000000) == 0)
+            return MAKE_WORDS(result,aHigh,aLow);
+          aLow++;
+          if (aLow != 0) {
+            if ((lost << 1) != 0)
+              return MAKE_WORDS(result,aHigh,aLow);
+            aLow &= ~1u;                    /* a tie: to even */
+            return MAKE_WORDS(result,aHigh,aLow);
+          }
+          aHigh++;
+          bLow = lost;
+        }
+        else {                              /* 0x0103d66c: one more bit to drop */
+          aHigh += 0x100000;
+          carry = aHigh & 1;
+          aHigh = (aHigh >> 1) + (exponent << 20);
+          x = aLow & 1;                     /* the round bit */
+          aLow = aLow >> 1 | carry << 31;
+          if (x) {
+            aLow++;
+            if (aLow == 0)
+              aHigh++;
+            else if (SHIFT_LEFT(bLow,round) == 0)
+              aLow &= ~1u;                  /* a tie: to even */
+          }
+        }
+        if ((aHigh << 1) < DOUBLE_EXPONENT_MASK_SHIFTED)   /* 0x0103d62c / 0x0103d6a4 */
+          return MAKE_WORDS(result,aHigh,aLow);
+        bHigh = aHigh << 1;                 /* overflow: for the trap, the exponent wrapped by 1536 */
+        aHigh -= 0x60000000;
+        control = DOUBLE_ADD_FINITE_OPERANDS_CODE;
+        tail = 3;
       }
-LAB_0103d9b8:
-      if (param_2 << 1 == 0 && param_1 == 0) {
-        return param_1;
-      }
-      if (0x1fffff < param_2 << 1) {
-        return param_1;
-      }
-      puVar4 = (uint *)swv_GetFpStatusPtr();
-      if ((*puVar4 & 0x1000000) != 0) {
-        return 0;
-      }
-      if ((*puVar4 & 0x800) == 0) {
-        return param_1;
-      }
-      uVar11 = param_2 >> 0x1f | 0x6000000;
-      param_2 = param_2 & 0x7fffffff;
-      if (param_2 == 0 && param_1 >> 0xc == 0) {
-        param_1 = param_1 << 0x14;
-        uVar11 = uVar11 - 0x140000;
-      }
-      uVar6 = param_1;
-      if (param_2 == 0) {
-        param_2 = param_1 >> 0xc;
-        uVar6 = param_1 << 0x14;
-        uVar11 = uVar11 - 0x140000;
-      }
-      iVar10 = 0;
-      if (param_2 >> 5 == 0) {
-        param_2 = param_2 << 0x10;
-        iVar10 = 0x10;
-      }
-      if (param_2 >> 0xd == 0) {
-        param_2 = param_2 << 8;
-        iVar10 = iVar10 + 8;
-      }
-      if (param_2 >> 0x11 == 0) {
-        param_2 = param_2 << 4;
-        iVar10 = iVar10 + 4;
-      }
-      if (param_2 >> 0x13 == 0) {
-        param_2 = param_2 << 2;
-        iVar10 = iVar10 + 2;
-      }
-      if (param_2 >> 0x14 == 0) {
-        param_2 = param_2 << 1;
-        iVar10 = iVar10 + 1;
-      }
-      param_1 = uVar6 << iVar10;
-      param_3 = 0x20 - iVar10;
-      param_2 = ((param_2 | uVar6 >> (param_3 & 0xff)) ^ uVar11 * -0x80000000) +
-                (uVar11 + iVar10 * -0x10000 & 0xfffffffe) * 0x10;
-      param_4 = param_1;
     }
     else {
-      uVar11 = param_1 - param_3;
-      if (param_2 <= param_4 && (uint)(param_3 <= param_1) <= param_2 - param_4) {
-        uVar14 = param_2 - (param_4 + (param_3 > param_1)) ^ 0x80000000;
-        bVar15 = CARRY4(param_3,uVar11);
-        param_3 = param_3 + uVar11;
-        param_4 = param_4 + uVar14 + (uint)bVar15;
-        bVar15 = param_1 < uVar11;
-        param_1 = param_1 - uVar11;
-        param_2 = param_2 - (uVar14 + bVar15);
+      /* subtract the magnitudes (0x0103d7dc), the signs the same */
+      if (aHigh < bHigh || (aHigh == bHigh && aLow < bLow)) {   /* |a| < |b|: swap them and flip */
+        x = aHigh ^ 0x80000000;                                 /* both signs */
+        aHigh = bHigh ^ 0x80000000;
+        bHigh = x;
+        x = aLow;
+        aLow = bLow;
+        bLow = x;
       }
-      uVar11 = param_2 >> 0x14;
-      uVar14 = uVar11 - (param_4 >> 0x14);
-      if ((WORD_HEXADECIMAL_FFE00000 & param_4 << 1) == 0) {
-        if (param_3 == 0 && (param_4 & 0xfffff) == 0) {
-          if (param_1 == 0 && (param_2 & 0x7fffffff) == 0) {
-            return param_1;
-          }
+      exponent = aHigh >> 20;
+      shift = exponent - (bHigh >> 20);
+      if ((bHigh << 1 & DOUBLE_EXPONENT_MASK_SHIFTED) == 0) {   /* b is zero or a denormal (0x0103d968) */
+        if ((bLow | bHigh << 12) == 0) {    /* b is zero */
+          if ((aLow | aHigh << 1) == 0)
+            return MAKE_WORDS(result,0,0);  /* 0 - 0 = +0 */
+          control = 0x12;
+          tail = 1;
         }
         else {
-          uVar6 = param_2 & ~(uVar11 << 0x14);
-          if ((uVar11 & 0x7ff) != 0) {
-            uVar14 = uVar14 - 1;
-            iVar10 = -((param_4 & 0x7fffffff) + (uint)(param_3 != 0));
-            goto LAB_0103d81c;
+          aHigh &= ~(exponent << 20);
+          if ((exponent << 21) == 0) {      /* two denormals: b's high word brings the sign */
+            x = aLow;
+            aLow -= bLow;
+            aHigh -= bHigh + (x < bLow);
+            control = 0x12;
+            tail = 1;
           }
-          bVar15 = param_1 < param_3;
-          param_1 = param_1 - param_3;
-          param_2 = uVar6 - (param_4 + bVar15);
+          else {                            /* a is normal: b counts as exponent 1, negated */
+            bHigh &= ~0x80000000;
+            shift--;
+            x = bLow;
+            bLow = 0 - x;
+            bHigh = 0 - bHigh - (x != 0);
+            aligned = 1;
+          }
         }
-LAB_0103d9b4:
-        uVar14 = 0x12;
-        goto LAB_0103d9b8;
-      }
-      uVar6 = param_2 & ~(uVar11 << 0x14);
-      iVar10 = ((int)WORD_HEXADECIMAL_FFE00000 >> 1) -
-               ((param_4 & ~((int)WORD_HEXADECIMAL_FFE00000 >> 1)) + (uint)(param_3 != 0));
-LAB_0103d81c:
-      uVar9 = -param_3;
-      uVar13 = 0x20 - uVar14;
-      if (uVar14 < 0x21) {
-        uVar3 = uVar9 >> (uVar14 & 0xff);
-        uVar2 = param_1 + uVar3;
-        uVar6 = uVar6 + (iVar10 >> (uVar14 & 0xff)) + (uint)CARRY4(param_1,uVar3);
-        uVar14 = iVar10 << (uVar13 & 0xff);
-        uVar3 = uVar2 + uVar14;
-        bVar15 = CARRY4(uVar6,(uint)CARRY4(uVar2,uVar14));
-        iVar10 = uVar6 + CARRY4(uVar2,uVar14);
       }
       else {
-        uVar9 = (uint)(param_3 * -2 != 0) | (iVar10 * 2 + (uint)CARRY4(uVar9,uVar9)) * 2;
-        uVar14 = uVar14 - 0x20;
-        uVar13 = 0x1e - uVar14;
-        if (0x1e < uVar14 || uVar13 == 0) {
-          return param_1;
-        }
-        uVar14 = iVar10 >> (uVar14 & 0xff);
-        uVar3 = param_1 + uVar14;
-        bVar15 = uVar6 != 0 || uVar6 < CARRY4(param_1,uVar14);
-        iVar10 = uVar6 - !CARRY4(param_1,uVar14);
+        aHigh &= ~(exponent << 20);
+        bHigh &= 0xfffff;                   /* b with its hidden bit, negated */
+        x = bLow;
+        bLow = 0 - x;
+        bHigh = 0xfff00000 - bHigh - (x != 0);
+        aligned = 1;
       }
-      if (-1 < iVar10) {
-        iVar10 = uVar9 << (uVar13 & 0xff);
-        if (-1 < iVar10) {
-          return uVar3;
+      if (aligned) {                        /* 0x0103d81c */
+        if (shift <= 32) {
+          round = 32 - shift;
+          sum = aLow + SHIFT_RIGHT(bLow,shift);
+          aHigh += (uint32)SHIFT_RIGHT_SIGNED(bHigh,shift) + (sum < aLow);
+          aLow = sum + SHIFT_LEFT(bHigh,round);
+          aHigh += aLow < sum;
         }
-        uVar3 = uVar3 + 1;
-        if (uVar3 == 0 || iVar10 == -0x80000000) {
-          if (uVar3 == 0) {
-            uVar3 = 0;
+        else {                              /* 0x0103d868 */
+          x = bLow << 1;
+          bLow = (bHigh << 1 | bLow >> 31) << 1 | (x != 0);
+          shift -= 32;
+          if (shift >= 30)                  /* b is too small to matter */
+            return MAKE_WORDS(result,aHigh + (exponent << 20),aLow);
+          round = 30 - shift;
+          sum = aLow + (uint32)((int32)bHigh >> shift);
+          aHigh += (sum < aLow) - 1;
+          aLow = sum;
+        }
+        if ((int32)aHigh >= 0) {            /* still normalized (0x0103d838): round */
+          aHigh += exponent << 20;
+          lost = SHIFT_LEFT(bLow,round);
+          if ((lost & 0x80000000) == 0)
+            return MAKE_WORDS(result,aHigh,aLow);
+          aLow++;
+          if (aLow == 0)
+            aHigh++;
+          else if (lost == 0x80000000)
+            aLow &= ~1u;                    /* a tie: to even */
+          return MAKE_WORDS(result,aHigh,aLow);
+        }
+        round++;                            /* the hidden bit is gone (0x0103d890): one bit left, */
+        carry = round <= 32 ? SHIFT_RIGHT(bLow,32 - round) & 1 : 0;   /* the round bit brought in */
+        lost = SHIFT_LEFT(bLow,round);
+        aHigh = aHigh << 1 | aLow >> 31;
+        aLow = aLow << 1 | carry;
+        x = aHigh + (exponent << 21);
+        if ((x >> 21) != 0 && (x >> 20 & 1)) {   /* normalized (0x0103d8ac): round */
+          aHigh += exponent << 20;
+          aLow += lost >> 31;
+          if (aLow == 0 && (lost >> 31))
+            aHigh++;
+          else if (lost == 0x80000000)
+            aLow &= ~1u;                    /* a tie: to even */
+          return MAKE_WORDS(result,aHigh,aLow);
+        }
+        if (x >> 20 & 1) {                  /* exponent 0: a denormal (0x0103d954), shifted back */
+          carry = aHigh & 1;
+          aHigh = (uint32)((int32)aHigh >> 1) + (exponent << 20);
+          aLow = aLow >> 1 | carry << 31;
+          control = 0x12;
+          tail = 1;
+        }
+        else {                              /* more cancellation (0x0103d8d4): normalize, exact */
+          aHigh += 0x200000;
+          if (aHigh == 0 && aLow == 0)
+            return MAKE_WORDS(result,0,0);  /* x - x = +0 */
+          negative = exponent >> 11;
+          exponent = (exponent & ~0x800u) - 2;
+          for (zeros = 0; zeros < 32 && !(aHigh << zeros & 0x80000000); zeros++)
+            ;
+          if (zeros == 32)
+            for (; zeros < 64 && !(aLow << (zeros - 32) & 0x80000000); zeros++)
+              ;
+          zeros -= 11;
+          exponent -= zeros;
+          if ((uint32)zeros >= 32) {
+            aHigh = SHIFT_LEFT(aLow,zeros - 32);
+            aLow = 0;
           }
           else {
-            uVar3 = uVar3 & 0xfffffffe;
+            aHigh = SHIFT_LEFT(aHigh,zeros) | SHIFT_RIGHT(aLow,32 - zeros);
+            aLow = SHIFT_LEFT(aLow,zeros);
           }
-          return uVar3;
+          aHigh += (negative << 31) + (exponent << 20);
+          if ((int32)exponent > 0)
+            return MAKE_WORDS(result,aHigh,aLow);
+          aHigh += 0x60000000;              /* below the smallest exponent: wrapped by 1536 */
+          bLow = (uint32)zeros;
+          control = 0x12;
+          tail = 2;
         }
-        return uVar3;
       }
-      uVar14 = uVar13 + 1 & 0xff;
-      bVar15 = uVar14 == 0 && bVar15 || uVar14 != 0 && (bool)((byte)(uVar9 >> 0x20 - uVar14) & 1);
-      param_1 = uVar3 * 2 + (uint)bVar15;
-      iVar10 = iVar10 * 2 + (uint)(CARRY4(uVar3,uVar3) || CARRY4(uVar3 * 2,(uint)bVar15));
-      uVar6 = iVar10 + uVar11 * 0x200000;
-      bVar15 = (bool)((byte)(uVar6 >> 0x14) & 1);
-      if (bVar15 && uVar6 >> 0x15 != 0) {
-        uVar11 = -((int)(uVar9 << uVar14) >> 0x1f);
-        uVar6 = param_1 + uVar11;
-        bVar15 = uVar6 == 0;
-        if (!CARRY4(param_1,uVar11)) {
-          bVar15 = uVar9 << uVar14 == -0x80000000;
-        }
-        if (bVar15) {
-          if (uVar6 == 0) {
-            uVar6 = 0;
-          }
-          else {
-            uVar6 = uVar6 & 0xfffffffe;
-          }
-          return uVar6;
-        }
-        return uVar6;
+    }
+  }
+  if (tail == 4) {                          /* a NaN operand (0x0103da50) */
+    x = 0x100000 + (aHigh << 1) + (aLow != 0);   /* above 0xfff00000: a signalling NaN */
+    y = 0x100000 + (bHigh << 1) + (bLow != 0);
+    if (x <= 0xfff00000 && y <= 0xfff00000) {
+      if (x >= 0x100000)
+        return MAKE_WORDS(result,bHigh,bLow);   /* the first quiet NaN, as it is */
+      return MAKE_WORDS(result,aHigh,aLow);
+    }
+    tail = 3;                               /* a signalling NaN: invalid */
+  }
+  if (tail == 1) {                          /* 0x0103d9b8: a zero or denormal result, exact */
+    if ((aHigh << 1) == 0 && aLow == 0)
+      return MAKE_WORDS(result,0,0);
+    if ((aHigh << 1) >= 0x200000)
+      return MAKE_WORDS(result,aHigh,aLow);
+    status = swv_GetFpStatusPtr();           /* 0x0103ec50 */
+    word = *status;
+    if (word & 0x1000000)
+      return MAKE_WORDS(result,aHigh & 0x80000000,0);   /* flush to zero */
+    if ((word & 0x800) == 0)
+      return MAKE_WORDS(result,aHigh,aLow); /* underflow not trapped: the denormal, no flag */
+    shift = 0x6000000 | aHigh >> 31;        /* for the trap: normalized, the exponent wrapped by 1536 */
+    aHigh &= ~0x80000000;
+    if ((aHigh | aLow >> 12) == 0) {
+      aLow <<= 20;
+      shift -= 0x140000;
+    }
+    if (aHigh == 0) {
+      aHigh = aLow >> 12;
+      aLow <<= 20;
+      shift -= 0x140000;
+    }
+    zeros = 0;
+    if ((aHigh >> 5) == 0) {
+      aHigh <<= 16;
+      zeros += 16;
+    }
+    if ((aHigh >> 13) == 0) {
+      aHigh <<= 8;
+      zeros += 8;
+    }
+    if ((aHigh >> 17) == 0) {
+      aHigh <<= 4;
+      zeros += 4;
+    }
+    if ((aHigh >> 19) == 0) {
+      aHigh <<= 2;
+      zeros += 2;
+    }
+    if ((aHigh >> 20) == 0) {
+      aHigh <<= 1;
+      zeros += 1;
+    }
+    shift -= (uint32)zeros << 16;
+    bHigh = aLow << zeros;
+    bLow = 32 - zeros;
+    aHigh |= SHIFT_RIGHT(aLow,bLow);
+    aLow = bHigh;
+    aHigh ^= shift << 31;
+    aHigh += (shift & ~1u) << 4;
+    control |= 0x20000000;
+    tail = 5;
+  }
+  if (tail == 2) {                          /* 0x0103eaec: a denormal result, rounded */
+    status = swv_GetFpStatusPtr();
+    word = *status;
+    if (word & 0x1000000)
+      return MAKE_WORDS(result,aHigh & 0x80000000,0);   /* flush to zero */
+    if (word & 0x800) {                     /* underflow trapped */
+      bHigh = word;
+      control |= 0x20000000;
+      tail = 5;
+    }
+    else {                                  /* the denormal: exact, the cancellation's lowest bit */
+      negative = aHigh & 0x80000000;        /* being at or above 2^-1074 (0x0103eb50 - 0x0103ebbc) */
+      shift = 0x601 - (aHigh >> 20 & 0x7ff);   /* the right shift into the denormal, 1 - 52 */
+      aHigh = (aHigh & 0xfffff) | 0x100000;
+      if (shift < 21) {
+        aLow = SHIFT_LEFT(aHigh,32 - shift) | SHIFT_RIGHT(aLow,shift);
+        aHigh = SHIFT_RIGHT(aHigh,shift);
       }
-      if (bVar15) {
-        param_1 = (uint)((byte)iVar10 & 1) << 0x1f | param_1 >> 1;
-        param_2 = (iVar10 >> 1) + uVar11 * 0x100000;
-        goto LAB_0103d9b4;
-      }
-      iVar10 = iVar10 + 0x200000;
-      if (iVar10 == 0 && param_1 == 0) {
-        return param_1;
-      }
-      iVar8 = LZCOUNT(iVar10);
-      if (iVar8 == 0x20) {
-        iVar8 = LZCOUNT(param_1) + 0x20;
-      }
-      param_3 = iVar8 - 0xb;
-      iVar12 = ((uVar11 & 0xfffff7ff) - 2) - param_3;
-      if (param_3 < 0x20) {
-        uVar11 = iVar10 << (param_3 & 0xff) | param_1 >> (0x20 - param_3 & 0xff);
-        param_1 = param_1 << (param_3 & 0xff);
+      else if (shift <= 32) {
+        aLow = SHIFT_LEFT(aHigh,32 - shift) | SHIFT_RIGHT(aLow,shift);
+        aHigh = 0;
       }
       else {
-        uVar11 = param_1 << (iVar8 - 0x2bU & 0xff);
-        param_1 = 0;
+        aLow = SHIFT_RIGHT(aHigh,shift - 32);
+        aHigh = 0;
       }
-                    /* WARNING: Could not recover jumptable at 0x0103d93c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      if (0 < iVar12) {
-        uVar11 = (*(code *)(in_lr & 0xfffffffc))();
-        return uVar11;
-      }
-      param_2 = uVar11 + (param_2 & 0x80000000) + iVar12 * 0x100000 + 0x60000000;
-      puVar4 = (uint *)swv_GetFpStatusPtr();
-      uVar14 = 0x12;
-      param_4 = *puVar4;
-      if ((param_4 & 0x1000000) != 0) {
-        return 0;
-      }
-      if ((param_4 & 0x800) == 0) {
-        uVar11 = param_2 & ~((param_2 >> 0x14) << 0x14);
-        iVar10 = -(param_2 >> 0x14 & 0xfffff7ff);
-        uVar6 = iVar10 + 0x601;
-        uVar14 = uVar11 | 0x100000;
-        if (uVar6 < 0x36) {
-          if (uVar6 == 0x35) {
-            uVar6 = 0;
-            uVar9 = 0x80000000;
-            if (param_1 != 0 || (uVar11 & 0xfffff) != 0) {
-              uVar9 = 0x80000001;
-            }
-          }
-          else if (uVar6 < 0x15) {
-            uVar9 = param_1 << (0x20 - uVar6 & 0xff);
-            uVar6 = uVar14 << (0x20 - uVar6 & 0xff) | param_1 >> (uVar6 & 0xff);
-          }
-          else {
-            uVar11 = iVar10 + 0x5e1;
-            if (uVar6 < 0x20 || uVar11 == 0) {
-              uVar6 = uVar14 << (-uVar11 & 0xff) | param_1 >> (uVar6 & 0xff);
-              uVar9 = param_1 << (-uVar11 & 0xff);
-            }
-            else {
-              uVar6 = uVar14 >> (uVar11 & 0xff);
-              uVar9 = uVar14 << (0x20 - uVar11 & 0xff);
-              if (param_1 != 0) {
-                uVar9 = uVar9 | 1;
-              }
-            }
-          }
-        }
-        else {
-          uVar9 = 1;
-          uVar6 = 0;
-        }
-        if (uVar9 == 0) {
-          return uVar6;
-        }
-        if (SUB41(uVar9 >> 0x1f,0)) {
-          if ((uVar9 & 0x7fffffff) == 0) {
-            uVar6 = uVar6 + 1 & 0xfffffffe;
-          }
-          else {
-            uVar6 = uVar6 + 1;
-          }
-        }
-        puVar4 = (uint *)swv_GetFpStatusPtr();
-        *puVar4 = *puVar4 | 8;
-        return uVar6;
-      }
+      return MAKE_WORDS(result,aHigh | negative,aLow);
     }
-    uVar14 = uVar14 | 0x20000000;
   }
-  uVar11 = FUN_010019e0(param_1,param_2,param_3,param_4);
-  if ((uVar14 & 0xf) != 9) {
-    return uVar11;
-  }
-LAB_0103f9e0:
-  if ((uVar14 & 0x100000) == 0) {
-    return (uint)((uVar14 & uVar11 << 0x10) != 0);
-  }
-  if ((uVar14 & 0xf0000) == 0) {
-    uVar14 = uVar11 << 0x1d;
-    if ((bool)((byte)(uVar11 >> 3) & 1)) {
-      uVar14 = uVar14 | 0x30000000;
+  if (tail == 3) {                          /* the library's exception code (0x0103ed1c) */
+    status = swv_GetFpStatusPtr();
+    word = *status;
+    if (control & ~(word << 18) & 0x30000000)
+      control |= 0x40000000;                /* an untrapped overflow is also inexact */
+    word |= (control << 1) >> 27;           /* the sticky flags */
+    control |= word & 0x1c00000;
+    *status = word;
+    control |= (control & 0x70) << 3;       /* 0x80: the result's sign is the high word's */
+    if (control & 0x10000000) {             /* overflow */
+      if ((word & 0x400) == 0)
+        return MAKE_WORDS(result,WORD_HEXADECIMAL_7FF00000 | (aHigh & 0x80000000),INTEGER_0);
     }
-    puVar4 = (uint *)swv_GetFpStatusPtr();
-    *puVar4 = *puVar4 & 0xfffffff | uVar14;
-    return uVar11;
+    else if ((word & 0x100) == 0)           /* invalid */
+      return MAKE_WORDS(result,DOUBLE_NOT_A_NUMBER_HIGH_WORD | (aHigh & 0x80000000),
+                        DOUBLE_NOT_A_NUMBER_LOW_WORD);
   }
-  if ((uVar11 & 8) != 0) {
-    return uVar11;
-  }
-  return 2 - uVar11;
+  return float_raise_exception(aLow,aHigh,bLow,bHigh,control);
 }
 
 /* ==== 0x0103DB5C  (file offset 0x3DB5C)  swv_drdiv =================================================== */
@@ -58601,31 +56834,28 @@ LAB_0103f9e0:
    bits saying how: 0 exact, 0x40000000 up, 0xc0000000 down. The binary also handles a tie there
    (0x0103dc04 - 0x0103dc1c: to even, flagged as rounded down), but a quotient is never exactly halfway:
    that would make the dividend's 53-bit mantissa the product of a 54-bit quotient and the divisor; it is
-   not written. Out of range (0x0103dc5c), the exponent wrapped by 1536:
-     overflow: the library's exception code (0x0103ed1c): the sticky flags, then +-Inf or the trap
-       FUN_010019e0 (status 0x400);
-     underflow: the denormal code (0x0103eaec): flush to zero (bit 24) gives +-0, the trap (status 0x800),
-       or the denormal, rounded to nearest even again (a tie settled by the first rounding: up if that went
-       down, kept if it went up), setting the underflow flag (bit 3) when bits are lost; rounding never
-       signals inexact.
-   The default NaN is DOUBLE_NOT_A_NUMBER_HIGH_WORD:DOUBLE_NOT_A_NUMBER_LOW_WORD (the binary's copies at
-   0x0103f97c / 0x0103ee74). The listing's fourth swv_GetFpStatusPtr call, after the trap, is the compare
-   routines' result code (0x0103f9a4), which a divide never reaches; it is not written. Ghidra had read the
-   result as r0 only and repeated the library's exception code; the result is r0:r1, and its returns
-   through lr (`(*(code *)(in_lr & 0xfffffffc))`) are the library's shared exits. The trap gets r0 - r3 as
-   the binary leaves them; on the overflow and underflow paths r2 is what swv_ddiv_mantissas leaves there,
-   which the C function does not model (mantissaR2, never set). Each of swv_ddiv and swv_drdiv holds this
-   code, as the binary's two entries share it.
-   The same code, word for word (the branch and call offsets too: all 712 bytes from 0x0103db5c), as
-   kh.mod's double_reverse_divide (0x00124F24; kh_mod.c), from which this rewrite is taken. Evidence:
-   0x0103db5c - 0x0103de20 (the `eor` swap, `bics r4, ip, r1, lsr #4` / `bicsne r4, ip, r3, lsr #4` the
-   special exponents, `bl 0x0103de24` the mantissas, `add r3, r3, r4, asr #16` the exponent, `b 0x0103ed1c`
-   / `b 0x0103eaec` the exception and denormal code). Verified against the binary under emulation (unicorn;
-   swv_GetFpStatusPtr and the trap FUN_010019e0 stubbed): 300,000 cases (pairs of special doubles under the
-   status words, quotients at the overflow and denormal edges, exact and near-exact mantissas, denormal
-   operands, zeros, the trap status words 0x200, 0x400, 0x800 and flush to zero, then random doubles), the
-   result, the status word, the trap's r0, r1, r3 and control word and the swv_GetFpStatusPtr calls the
-   same, 0 mismatches. */
+   not written. Out of range (0x0103dc5c), the exponent wrapped by 1536: overflow: the library's exception
+   code (0x0103ed1c): the sticky flags, then +-Inf or the trap float_raise_exception (status 0x400);
+   underflow: the denormal code (0x0103eaec): flush to zero (bit 24) gives +-0, the trap (status 0x800), or
+   the denormal, rounded to nearest even again (a tie settled by the first rounding: up if that went down,
+   kept if it went up), setting the underflow flag (bit 3) when bits are lost; rounding never signals
+   inexact. The default NaN is DOUBLE_NOT_A_NUMBER_HIGH_WORD:DOUBLE_NOT_A_NUMBER_LOW_WORD (the binary's
+   copies at 0x0103f9b8 / 0x0103ee74). The listing's fourth swv_GetFpStatusPtr call, after the trap, is the
+   compare routines' result code (0x0103f9e0), which a divide never reaches; it is not written. Ghidra had
+   read the result as r0 only and repeated the library's exception code; the result is r0:r1, and its
+   returns through lr (`(*(code *)(in_lr & 0xfffffffc))`) are the library's shared exits. The trap gets r0
+   - r3 as the binary leaves them; on the overflow and underflow paths r2 is what swv_ddiv_mantissas leaves
+   there, which the C function does not model (mantissaR2, never set). Each of swv_ddiv and swv_drdiv holds
+   this code, as the binary's two entries share it. The same code, word for word (the branch and call
+   offsets too: all 712 bytes from 0x0103db5c), as kh.mod's double_reverse_divide (0x00124F24; kh_mod.c),
+   from which this rewrite is taken. Evidence: 0x0103db5c - 0x0103de20 (the `eor` swap, `bics r4, ip, r1,
+   lsr #4` / `bicsne r4, ip, r3, lsr #4` the special exponents, `bl 0x0103de24` the mantissas, `add r3, r3,
+   r4, asr #16` the exponent, `b 0x0103ed1c` / `b 0x0103eaec` the exception and denormal code). Verified
+   against the binary under emulation (unicorn; swv_GetFpStatusPtr and the trap float_raise_exception
+   stubbed): 300,000 cases (pairs of special doubles under the status words, quotients at the overflow and
+   denormal edges, exact and near-exact mantissas, denormal operands, zeros, the trap status words 0x200,
+   0x400, 0x800 and flush to zero, then random doubles), the result, the status word, the trap's r0, r1, r3
+   and control word and the swv_GetFpStatusPtr calls the same, 0 mismatches. */
 float64 swv_drdiv(float64 a,float64 b)
 
 {
@@ -58642,7 +56872,6 @@ float64 swv_drdiv(float64 a,float64 b)
   uint32 divisorExponent;   /* r5 */
   uint32 normalized;  /* r3 as swv_ddiv_mantissas leaves it, 1 or 2 */
   uint32 mantissaR2;  /* r2 as swv_ddiv_mantissas leaves it (not modelled) */
-  undefined8 trapped; /* the trap's r0:r1, as FUN_010019e0's prototype gives them */
   uint32 shift;
   uint32 lost;        /* the bits rounded away, the first (the round bit) at bit 31 */
   uint32 negative;
@@ -58651,7 +56880,7 @@ float64 swv_drdiv(float64 a,float64 b)
   int32 zeros;
   int32 tail = 0;     /* where the result goes: 0 the quotient, 2 the denormal code (0x0103eaec),
                          3 the exception code (0x0103ed1c), 4 the NaN choice (0x0103da50), 5 the
-                         trap (0x0103f980) */
+                         trap (0x0103f9bc) */
   int32 divides = 0;  /* both operands finite and nonzero: divide (0x0103dba8) */
 
   x = aHigh;                                /* b / a: the operands swapped (0x0103db60) */
@@ -58896,17 +57125,15 @@ float64 swv_drdiv(float64 a,float64 b)
       return MAKE_WORDS(result,DOUBLE_NOT_A_NUMBER_HIGH_WORD | (aHigh & 0x80000000),
                         DOUBLE_NOT_A_NUMBER_LOW_WORD);
   }
-  trapped = FUN_010019e0(aLow,aHigh,bLow,bHigh,control);
-  return MAKE_WORDS(result,(uint32)(trapped >> 32),(uint32)trapped);
+  return float_raise_exception(aLow,aHigh,bLow,bHigh,control);
 }
 
 /* ==== 0x0103DB7C  (file offset 0x3DB7C)  swv_ddiv ==================================================== */
 /* The soft-float library's double-precision divide, ARM's fplib _ddiv (__aeabi_ddiv in the run-time ABI).
    Returns a / b, a, b and the result float64 (r0:r1 and r2:r3, low word first). Also reached by swv_drdiv
-   (0x0103db80) and by FUN_010015ec's tail jump (0x01001688, `bne 0x0103db7c`), which Ghidra pasted into
-   that function.
-   Special operands (0x0103ddb8, 0x0103dc7c): a NaN takes the shared NaN choice (0x0103da50; a signalling
-   one is invalid, otherwise the first NaN as it is); Inf / Inf and 0 / 0 are invalid
+   (0x0103db80) and by math_kernel_tan's tail jump (0x01001688, `bne 0x0103db7c`), which Ghidra pasted into
+   that function. Special operands (0x0103ddb8, 0x0103dc7c): a NaN takes the shared NaN choice (0x0103da50;
+   a signalling one is invalid, otherwise the first NaN as it is); Inf / Inf and 0 / 0 are invalid
    (WORD_HEXADECIMAL_04000014: invalid, double precision, operation 4); x / 0 is a division by zero
    (WORD_HEXADECIMAL_08000014): +-Inf, or the trap (status 0x200); Inf / x is +-Inf, x / Inf and 0 / x are
    +-0, the sign the two signs' exclusive or. A denormal operand is normalized first (0x0103dcc0,
@@ -58918,31 +57145,28 @@ float64 swv_drdiv(float64 a,float64 b)
    bits saying how: 0 exact, 0x40000000 up, 0xc0000000 down. The binary also handles a tie there
    (0x0103dc04 - 0x0103dc1c: to even, flagged as rounded down), but a quotient is never exactly halfway:
    that would make the dividend's 53-bit mantissa the product of a 54-bit quotient and the divisor; it is
-   not written. Out of range (0x0103dc5c), the exponent wrapped by 1536:
-     overflow: the library's exception code (0x0103ed1c): the sticky flags, then +-Inf or the trap
-       FUN_010019e0 (status 0x400);
-     underflow: the denormal code (0x0103eaec): flush to zero (bit 24) gives +-0, the trap (status 0x800),
-       or the denormal, rounded to nearest even again (a tie settled by the first rounding: up if that went
-       down, kept if it went up), setting the underflow flag (bit 3) when bits are lost; rounding never
-       signals inexact.
-   The default NaN is DOUBLE_NOT_A_NUMBER_HIGH_WORD:DOUBLE_NOT_A_NUMBER_LOW_WORD (the binary's copies at
-   0x0103f97c / 0x0103ee74). The listing's fourth swv_GetFpStatusPtr call, after the trap, is the compare
-   routines' result code (0x0103f9a4), which a divide never reaches; it is not written. Ghidra had read the
-   result as r0 only and repeated the library's exception code; the result is r0:r1, and its returns
-   through lr (`(*(code *)(in_lr & 0xfffffffc))`) are the library's shared exits. The trap gets r0 - r3 as
-   the binary leaves them; on the overflow and underflow paths r2 is what swv_ddiv_mantissas leaves there,
-   which the C function does not model (mantissaR2, never set). Each of swv_ddiv and swv_drdiv holds this
-   code, as the binary's two entries share it.
-   The same code, word for word (the branch and call offsets too: all 712 bytes from 0x0103db5c), as
-   kh.mod's double_divide (0x00124F44; kh_mod.c), from which this rewrite is taken. Evidence: 0x0103db7c
-   - 0x0103de20 (`bics r4, ip, r1, lsr #4` / `bicsne r4, ip, r3, lsr #4` the special exponents, `bl
-   0x0103de24` the mantissas, `add r3, r3, r4, asr #16` the exponent, `b 0x0103ed1c` / `b 0x0103eaec`
-   the exception and denormal code). Verified against the binary under emulation (unicorn;
-   swv_GetFpStatusPtr and the trap FUN_010019e0 stubbed): 300,000 cases (pairs of special doubles under
-   the status words, quotients at the overflow and denormal edges, exact and near-exact mantissas,
-   denormal operands, zeros, the trap status words 0x200, 0x400, 0x800 and flush to zero, then random
-   doubles), the result, the status word, the trap's r0, r1, r3 and control word and the
-   swv_GetFpStatusPtr calls the same, 0 mismatches. */
+   not written. Out of range (0x0103dc5c), the exponent wrapped by 1536: overflow: the library's exception
+   code (0x0103ed1c): the sticky flags, then +-Inf or the trap float_raise_exception (status 0x400);
+   underflow: the denormal code (0x0103eaec): flush to zero (bit 24) gives +-0, the trap (status 0x800), or
+   the denormal, rounded to nearest even again (a tie settled by the first rounding: up if that went down,
+   kept if it went up), setting the underflow flag (bit 3) when bits are lost; rounding never signals
+   inexact. The default NaN is DOUBLE_NOT_A_NUMBER_HIGH_WORD:DOUBLE_NOT_A_NUMBER_LOW_WORD (the binary's
+   copies at 0x0103f9b8 / 0x0103ee74). The listing's fourth swv_GetFpStatusPtr call, after the trap, is the
+   compare routines' result code (0x0103f9e0), which a divide never reaches; it is not written. Ghidra had
+   read the result as r0 only and repeated the library's exception code; the result is r0:r1, and its
+   returns through lr (`(*(code *)(in_lr & 0xfffffffc))`) are the library's shared exits. The trap gets r0
+   - r3 as the binary leaves them; on the overflow and underflow paths r2 is what swv_ddiv_mantissas leaves
+   there, which the C function does not model (mantissaR2, never set). Each of swv_ddiv and swv_drdiv holds
+   this code, as the binary's two entries share it. The same code, word for word (the branch and call
+   offsets too: all 712 bytes from 0x0103db5c), as kh.mod's double_divide (0x00124F44; kh_mod.c), from
+   which this rewrite is taken. Evidence: 0x0103db7c - 0x0103de20 (`bics r4, ip, r1, lsr #4` / `bicsne r4,
+   ip, r3, lsr #4` the special exponents, `bl 0x0103de24` the mantissas, `add r3, r3, r4, asr #16` the
+   exponent, `b 0x0103ed1c` / `b 0x0103eaec` the exception and denormal code). Verified against the binary
+   under emulation (unicorn; swv_GetFpStatusPtr and the trap float_raise_exception stubbed): 300,000 cases
+   (pairs of special doubles under the status words, quotients at the overflow and denormal edges, exact
+   and near-exact mantissas, denormal operands, zeros, the trap status words 0x200, 0x400, 0x800 and flush
+   to zero, then random doubles), the result, the status word, the trap's r0, r1, r3 and control word and
+   the swv_GetFpStatusPtr calls the same, 0 mismatches. */
 float64 swv_ddiv(float64 a,float64 b)
 
 {
@@ -58959,7 +57183,6 @@ float64 swv_ddiv(float64 a,float64 b)
   uint32 divisorExponent;   /* r5 */
   uint32 normalized;  /* r3 as swv_ddiv_mantissas leaves it, 1 or 2 */
   uint32 mantissaR2;  /* r2 as swv_ddiv_mantissas leaves it (not modelled) */
-  undefined8 trapped; /* the trap's r0:r1, as FUN_010019e0's prototype gives them */
   uint32 shift;
   uint32 lost;        /* the bits rounded away, the first (the round bit) at bit 31 */
   uint32 negative;
@@ -58968,7 +57191,7 @@ float64 swv_ddiv(float64 a,float64 b)
   int32 zeros;
   int32 tail = 0;     /* where the result goes: 0 the quotient, 2 the denormal code (0x0103eaec),
                          3 the exception code (0x0103ed1c), 4 the NaN choice (0x0103da50), 5 the
-                         trap (0x0103f980) */
+                         trap (0x0103f9bc) */
   int32 divides = 0;  /* both operands finite and nonzero: divide (0x0103dba8) */
 
   if ((WORD_HEXADECIMAL_07FF0000 & ~(aHigh >> 4)) == 0 ||
@@ -59207,28 +57430,26 @@ float64 swv_ddiv(float64 a,float64 b)
       return MAKE_WORDS(result,DOUBLE_NOT_A_NUMBER_HIGH_WORD | (aHigh & 0x80000000),
                         DOUBLE_NOT_A_NUMBER_LOW_WORD);
   }
-  trapped = FUN_010019e0(aLow,aHigh,bLow,bHigh,control);
-  return MAKE_WORDS(result,(uint32)(trapped >> 32),(uint32)trapped);
+  return float_raise_exception(aLow,aHigh,bLow,bHigh,control);
 }
 
 /* ==== 0x0103DE24  (file offset 0x3DE24)  swv_ddiv_mantissas ========================================== */
 /* GUESS: name (the routine is certain: the mantissa division of the soft-float library's double divide,
-   swv_ddiv and swv_drdiv; FUN_010015ec's pasted copy of swv_ddiv calls it too). Both mantissas have their
-   top bit set (the hidden 1 at bit 63). Returns dividend / divisor as a 64-bit quotient normalized to bit
-   63, with bit 0 set when the division was not exact (a sticky bit, for the caller's rounding); it also
-   leaves r3 = 2 when the quotient was already normalized and 1 when it was shifted left by one (0x0103e058
-   / 0x0103e05c), which the caller adds to the exponent (the callers write that as the same comparison).
-   Ghidra had read the divisor's words as unused and the callers' r2:r3 as not passed.
-   How: an 8-bit estimate of 1/divisor (swv_ddiv_reciprocals, the bytes at 0x0103e07c - 0x0103e0fb: `add
-   r7, pc, #0x1b8` / `ldrb r7, [r7, r4, lsr #8]`, the divisor's top byte, at least 128, from 0x0103dffc),
-   refined by two Newton-Raphson steps (32-bit arithmetic, as in the binary); four quotient digits from it,
-   13 bits apart (each subtracted, times the divisor, from the 96-bit remainder; the binary writes the four
-   out); three last bits by shift and subtract.
-   The same code, word for word (all 600 bytes, the table too), as kh.mod's double_divide_mantissas
-   (0x001251EC; kh_mod.c), from which this rewrite is taken. Evidence: 0x0103de24 - 0x0103e078. Verified
-   against the binary under emulation (unicorn): 300,000 pairs of normalized mantissas (edge cases,
-   divisors with trailing zeros, random), the quotient the same and the binary's r3 the normalized
-   comparison, 0 mismatches. */
+   swv_ddiv and swv_drdiv; math_kernel_tan's pasted copy of swv_ddiv calls it too). Both mantissas have
+   their top bit set (the hidden 1 at bit 63). Returns dividend / divisor as a 64-bit quotient normalized
+   to bit 63, with bit 0 set when the division was not exact (a sticky bit, for the caller's rounding); it
+   also leaves r3 = 2 when the quotient was already normalized and 1 when it was shifted left by one
+   (0x0103e058 / 0x0103e05c), which the caller adds to the exponent (the callers write that as the same
+   comparison). Ghidra had read the divisor's words as unused and the callers' r2:r3 as not passed. How: an
+   8-bit estimate of 1/divisor (swv_ddiv_reciprocals, the bytes at 0x0103e07c - 0x0103e0fb: `add r7, pc,
+   #0x1b8` / `ldrb r7, [r7, r4, lsr #8]`, the divisor's top byte, at least 128, from 0x0103dffc), refined
+   by two Newton-Raphson steps (32-bit arithmetic, as in the binary); four quotient digits from it, 13 bits
+   apart (each subtracted, times the divisor, from the 96-bit remainder; the binary writes the four out);
+   three last bits by shift and subtract. The same code, word for word (all 600 bytes, the table too), as
+   kh.mod's double_divide_mantissas (0x001251EC; kh_mod.c), from which this rewrite is taken. Evidence:
+   0x0103de24 - 0x0103e078. Verified against the binary under emulation (unicorn): 300,000 pairs of
+   normalized mantissas (edge cases, divisors with trailing zeros, random), the quotient the same and the
+   binary's r3 the normalized comparison, 0 mismatches. */
 static const uint8 swv_ddiv_reciprocals[128] = {   /* 1/divisor by its top byte (128-255): the bytes at */
   0x80,0x80,0x7f,0x7e,0x7d,0x7c,0x7b,0x7a,0x79,0x78,0x77,0x76,0x76,0x75,0x74,0x73,   /* 0x0103e07c */
   0x72,0x71,0x71,0x70,0x6f,0x6e,0x6e,0x6d,0x6c,0x6c,0x6b,0x6a,0x6a,0x69,0x68,0x68,
@@ -59312,467 +57533,111 @@ uint64 swv_ddiv_mantissas(uint32 dividendLow,uint32 dividendHigh,uint32 divisorL
   return quotient;
 }
 
-/* ==== 0x0103E10C  (file offset 0x3E10C)  FUN_0103e10c ================================================ */
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-
-uint FUN_0103e10c(uint param_1,uint param_2,uint param_3,uint param_4)
+/* ==== 0x0103E10C  (file offset 0x3E10C)  swv_dcmp_a ================================================== */
+/* The soft-float library's quiet double-precision compare (ARM's run-time ABI __aeabi_cdcmpeq; GUESS:
+   ADS _dcmpeq), for == and !=, as swv_fcmp_a is for floats. a and b are float64. Leaves the result in
+   the CPU flags, as an unsigned `cmp a, b` would: Z set when a == b (+0 == -0), C set with Z clear when
+   a > b, C clear when a < b (N and V mean nothing): both operands non-negative compare as their two
+   words, either negative the other way round (0x0103e144), and an exponent of all ones goes through
+   0x0103daf4, where the infinities compare as numbers (0x0103db18, which only fixes V). C cannot
+   express that: the listing writes the call as (swv_dcmp_a(x,y), !DOUBLE_EQUAL(x,y)), the comparison
+   after the comma (common.h's word macros DOUBLE_EQUAL, DOUBLE_LESS and DOUBLE_LESS_EQUAL) the one the
+   caller's branch makes, an unordered compare (a NaN) leaves C and Z clear. No caller reads r0, but it
+   is returned as the binary leaves it: aLow when there is no NaN; 8 after a NaN (the compare exit,
+   0x0103f924 / 0x0103f9e0); after a trap, the handler's result t, or 2 - t when its bit 3 is clear
+   (0x0103f9f0). What C can express is the rest, below: only a signalling NaN raises invalid (status bit
+   0); when that is trapped (bit 0x100), it calls the exception routine float_raise_exception with a and
+   b and the control word (0x04120019: invalid, double precision, operation 9, a compare) with the
+   status word's bits 22-24.
+   The listing's second swv_GetFpStatusPtr call (0x0103fa20) is the compare exit for a control word
+   without bits 16-19, which this one has; it is not written.
+   The same code, word for word apart from the branch and call offsets, as kh.mod's double_compare_equal
+   (0x001254D4; kh_mod.c), from which this rewrite is taken. Verified against the binary under emulation
+   (unicorn; swv_GetFpStatusPtr and the trap float_raise_exception stubbed): 150,000 cases (special values
+   under the status words, the trap and flush-to-zero status words, edge and random operands), the
+   result, the status word, the trap's arguments and the swv_GetFpStatusPtr calls the same, 0
+   mismatches. */
+uint32 swv_dcmp_a(float64 a,float64 b)
 
 {
-  uint uVar1;
-  undefined4 uVar2;
-  uint *puVar3;
-  undefined4 uVar4;
-  uint uVar5;
-  uint uVar6;
-  uint in_lr;
-  bool bVar7;
-  bool bVar8;
-  
-  uVar1 = WORD_HEXADECIMAL_04120019;
-  uVar6 = param_2 | param_4;
-  if ((int)uVar6 < 0) {
-    if ((int)(uVar6 + 0x100000) < 0) {
-      bVar7 = (param_2 & 0x7fffffff) == 0;
-      bVar8 = param_1 == 0 && bVar7;
-      if (param_1 == 0 && bVar7) {
-        bVar8 = param_3 == 0 && (param_4 & 0x7fffffff) == 0;
-      }
-      if (!bVar8) {
-        bVar8 = param_4 == param_2;
-      }
-      if (!bVar8) {
-        return param_1;
-      }
-      return param_1;
-    }
-    if (param_2 << 1 < 0xffe00000 && param_4 << 1 < 0xffe00000) {
-      return param_1;
-    }
-  }
-  else {
-    if (-1 < (int)(uVar6 + 0x100000)) {
-      if (param_2 != param_4) {
-        return param_1;
-      }
-      return param_1;
-    }
-    if (-1 < (int)(param_2 + 0x100000) && -1 < (int)(param_4 + 0x100000)) {
-      return param_1;
-    }
-  }
-  uVar6 = param_2 * 2;
-  bVar7 = uVar6 == 0xffe00000 && param_1 == 0;
-  if (uVar6 < 0xffe00000 || uVar6 == 0xffe00000 && param_1 == 0) {
-    uVar6 = param_4 * 2;
-    bVar7 = uVar6 == 0xffe00000;
-  }
-  if (!bVar7 && uVar6 < 0xffe00000 || bVar7 && param_3 == 0) {
-    if ((int)(param_2 | param_4) < 0) {
-      bVar7 = SBORROW4(param_4,param_2);
-      if (param_4 == param_2) {
-        bVar7 = SBORROW4(param_3,param_1);
-      }
-      if (!bVar7) {
-        return param_1;
-      }
-    }
-    else {
-      bVar7 = SBORROW4(param_2,param_4);
-      if (param_2 == param_4) {
-        bVar7 = SBORROW4(param_1,param_3);
-      }
-      if (!bVar7) {
-        return param_1;
-      }
-    }
-    return param_1;
-  }
-  if ((WORD_HEXADECIMAL_04120019 & 0x50000) == 0) {
-    uVar5 = param_2 * 2 + 0x100000 + (uint)(param_1 != 0);
-    uVar6 = uVar5;
-    if (uVar5 < 0xfff00001) {
-      uVar6 = param_4 * 2 + 0x100000 + (uint)(param_3 != 0);
-    }
-    if (0xfff00000 < uVar6) goto LAB_0103ed1c;
-    uVar6 = WORD_HEXADECIMAL_04120019;
-    if (0xfffff < uVar5) {
-      param_1 = param_3;
-      param_2 = param_4;
-    }
-LAB_0103f924:
-    if ((uVar6 & 0xf) != 9) {
-                    /* WARNING: Could not recover jumptable at 0x0103f938. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      if ((uVar6 & 0xf) != 8) {
-        uVar1 = (*(code *)(in_lr & 0xfffffffc))();
-        return uVar1;
-      }
-      if ((uVar6 & 0x40) == 0) {
-        uVar2 = _UNK_0103f9b4;
-        if ((uVar6 & 0x10) != 0) {
-          uVar2 = 0;
-          param_2 = _UNK_0103f9b8;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f9b0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar1 = (*(code *)(in_lr & 0xfffffffc))(uVar2,param_2);
-        return uVar1;
-      }
-      if ((uVar6 & 0x10000) != 0) {
-                    /* WARNING: Could not recover jumptable at 0x0103f984. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar1 = (*(code *)(in_lr & 0xfffffffc))(0,0);
-        return uVar1;
-      }
-      if ((uVar6 & 0x20) == 0) {
-        if ((uVar6 & 0x10) == 0) {
-          uVar6 = 0x7fffffff;
-          uVar1 = param_2;
-          param_2 = param_1;
-        }
-        else {
-          uVar1 = 0x7fffffff;
-          uVar6 = 0xffffffff;
-        }
-        if ((param_2 & 0x80000000) != 0) {
-          uVar6 = ~uVar6;
-          uVar1 = ~uVar1;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f978. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar1 = (*(code *)(in_lr & 0xfffffffc))(uVar6,uVar1);
-        return uVar1;
-      }
-      uVar2 = 0xffffffff;
-      uVar4 = 0xffffffff;
-      if ((param_3 & 0x80000000) != 0) {
-        uVar2 = 0;
-        uVar4 = 0;
-      }
-                    /* WARNING: Could not recover jumptable at 0x0103f99c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      uVar1 = (*(code *)(in_lr & 0xfffffffc))(uVar2,uVar4);
-      return uVar1;
-    }
-    uVar1 = 8;
-    goto LAB_0103f9e0;
-  }
-LAB_0103ed1c:
-  if ((WORD_HEXADECIMAL_04120019 & 0x10) == 0) {
-    param_3 = param_2;
-  }
-  puVar3 = (uint *)swv_GetFpStatusPtr();
-  uVar5 = *puVar3;
-  if ((uVar1 & ~(uVar5 << 0x12) & 0x30000000) != 0) {
-    uVar1 = uVar1 | 0x40000000;
-  }
-  uVar6 = uVar1 | uVar5 & 0x1c00000;
-  *puVar3 = uVar5 | (uVar1 & 0x7fffffff) >> 0x1a;
-  bVar7 = (uVar1 & 0xf) != 8;
-  if (bVar7) {
-    uVar1 = uVar1 & 0x70;
-    uVar6 = uVar6 | uVar1 << 3;
-  }
-  else {
-    uVar1 = 0x20000;
-  }
-  if (!bVar7 && (uVar1 & ~uVar6) == 0) {
-    uVar6 = uVar6 | 0xc00000;
-  }
-  if ((uVar6 & 0x20000000) == 0) {
-    if ((uVar6 & 0x10000000) == 0) {
-      if ((uVar6 & 0x40000000) != 0) {
-        uVar5 = uVar5 & 0x1000;
-        goto joined_r0x0103edcc;
-      }
-      if ((uVar6 & 0x8000000) == 0) {
-        if ((uVar5 & 0x100) == 0) {
-          param_3 = param_2;
-          if ((uVar6 & 0x80) == 0) {
-            param_3 = param_1;
-          }
-          param_3 = param_3 & 0x80000000;
-          if ((uVar6 & 0x10) == 0) {
-            param_1 = WORD_HEXADECIMAL_7FC00000 | param_3;
-          }
-          else {
-            param_1 = DOUBLE_NOT_A_NUMBER_LOW_WORD;
-            param_2 = DOUBLE_NOT_A_NUMBER_HIGH_WORD | param_3;
-          }
-          goto LAB_0103f924;
-        }
-      }
-      else if ((uVar5 & 0x200) == 0) {
-        if ((uVar6 & 0x10) == 0) {
-          param_2 = param_1 ^ param_3;
-        }
-        else {
-          param_2 = param_2 ^ param_4;
-        }
-        goto LAB_0103ee14;
-      }
-    }
-    else if ((uVar5 & 0x400) == 0) {
-      if ((uVar6 & 0x80) == 0) {
-        param_2 = param_1 & 0x80000000;
-      }
-      else {
-        param_2 = param_2 & 0x80000000;
-      }
-LAB_0103ee14:
-      uVar1 = INTEGER_0;
-      if ((uVar6 & 0x10) == 0) {
-        uVar1 = WORD_HEXADECIMAL_7F800000 | param_2 & 0x80000000;
-      }
-      return uVar1;
-    }
-  }
-  else {
-    uVar5 = uVar5 & 0x800;
-joined_r0x0103edcc:
-    if (uVar5 == 0) {
-      return param_1;
-    }
-  }
-  uVar1 = FUN_010019e0(param_1,param_2,param_3,param_4,uVar6,in_lr,uVar6,in_lr);
-  if ((uVar6 & 0xf) != 9) {
-    return uVar1;
-  }
-LAB_0103f9e0:
-  if ((uVar6 & 0x100000) == 0) {
-    return (uint)((uVar6 & uVar1 << 0x10) != 0);
-  }
-  if ((uVar6 & 0xf0000) != 0) {
-    if ((uVar1 & 8) == 0) {
-      return 2 - uVar1;
-    }
-    return uVar1;
-  }
-  uVar6 = uVar1 << 0x1d;
-  if ((bool)((byte)(uVar1 >> 3) & 1)) {
-    uVar6 = uVar6 | 0x30000000;
-  }
-  puVar3 = (uint *)swv_GetFpStatusPtr();
-  *puVar3 = *puVar3 & 0xfffffff | uVar6;
-  return uVar1;
+  uint32 aLow = a.low;      /* the operands' words, worked on as the binary's r0 - r3 */
+  uint32 aHigh = a.high;
+  uint32 bLow = b.low;
+  uint32 bHigh = b.high;
+  uint32 *status;
+  uint32 word;
+  uint32 result;
+
+  if ((aHigh << 1 | (aLow != 0)) <= DOUBLE_EXPONENT_MASK_SHIFTED &&
+      (bHigh << 1 | (bLow != 0)) <= DOUBLE_EXPONENT_MASK_SHIFTED)
+    return aLow;                              /* no NaN: the flags hold the comparison */
+  if (0x100000 + (aHigh << 1) + (aLow != 0) <= 0xfff00000 &&   /* 0x0103da50: above 0xfff00000 */
+      0x100000 + (bHigh << 1) + (bLow != 0) <= 0xfff00000)     /* a signalling NaN */
+    return 8;                                 /* only quiet NaNs: unordered, no exception */
+  status = swv_GetFpStatusPtr();               /* invalid (the library's exception code, 0x0103ed1c) */
+  word = *status | 1;
+  *status = word;
+  if ((word & 0x100) == 0)
+    return 8;
+  result = float_raise_exception(aLow,aHigh,bLow,bHigh,0x4120099 | (word & 0x1c00000)).low;
+  return result & 8 ? result : 2 - result;
 }
 
-/* ==== 0x0103E18C  (file offset 0x3E18C)  FUN_0103e18c ================================================ */
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-
-uint FUN_0103e18c(uint param_1,uint param_2)
+/* ==== 0x0103E18C  (file offset 0x3E18C)  swv_dfix ==================================================== */
+/* The soft-float library's double -> int conversion, ARM's fplib _dfix (__aeabi_d2iz in the run-time
+   ABI, C's (int)x). Truncates toward zero: the mantissa's top 32 bits (high << 11 | low >> 21, the
+   hidden bit at 31 unless the exponent is 0) shifted right by 1054 - exponent, negated for a negative
+   x; no rounding and no inexact flag, so |x| < 1 and the denormals give 0. Out of range (2^31 or more,
+   below -2^31), Inf or NaN (0x0103e200): invalid, through the library's exception code (0x0103ed1c)
+   with the control word 0x040200C8 (invalid, a double operand 0x80, an integer result 0x40, operation
+   8; 0x10000 more for a NaN, quiet or signalling: 0x0103da90 sends both on): the invalid flag (status
+   bit 0), the control word's status bits 22-24 and 0xC00000 (0x0103ed78, its bit 0x20000); then the
+   trap when status 0x100 is set, with the words, the high word again and high << 1 | (low != 0) as r3,
+   and the trap's r0 is the result; otherwise the integer default (0x0103f924 / 0x0103f954): 0 for a
+   NaN, 0x7FFFFFFF, or 0x80000000 for a negative x. The listing's second swv_GetFpStatusPtr call
+   (0x0103fa20) is the compare exit, which a conversion never reaches; it is not written.
+   The same code, word for word apart from the branch and call offsets, as kh.mod's double_to_int
+   (0x00125554; kh_mod.c), from which this rewrite is taken. Verified against the binary under emulation
+   (unicorn; swv_GetFpStatusPtr and the trap float_raise_exception stubbed): 150,000 cases (special values
+   under the status words, the trap and flush-to-zero status words, edge and random operands), the
+   result, the status word, the trap's arguments and the swv_GetFpStatusPtr calls the same, 0
+   mismatches. */
+int32 swv_dfix(float64 x)
 
 {
-  uint *puVar1;
-  undefined4 uVar2;
-  uint uVar3;
-  undefined4 uVar4;
-  uint uVar5;
-  int iVar6;
-  uint uVar7;
-  uint uVar8;
-  uint uVar9;
-  uint in_lr;
-  bool bVar10;
-  
-  uVar9 = (int)param_2 >> 0x14;
-  uVar7 = param_2 << 0xb | param_1 >> 0x15;
-  if (uVar9 != 0) {
-    uVar7 = uVar7 | 0x80000000;
+  uint32 *status;
+  uint32 word;
+  uint32 control = 0x040200C8;
+  uint32 mantissa = x.high << 11 | x.low >> 21;
+  uint32 exponent = x.high >> 20 & 0x7ff;
+  uint32 shift = 0x41e - exponent;          /* 31 - the unbiased exponent */
+  uint32 magnitude;
+  uint32 words = x.high << 1 | (x.low != 0);
+
+  if ((x.high >> 20) != 0)                  /* the hidden bit: the sign and exponent are not 0 (`asr`) */
+    mantissa |= 0x80000000;
+  if ((int32)x.high >= 0) {
+    if ((int32)shift > 0)
+      return shift > 0xff ? 0 : (int32)SHIFT_RIGHT(mantissa,shift);
   }
-  if ((int)uVar9 < 0) {
-    if ((uVar9 & 0x7ff) == 0) {
-      uVar7 = uVar7 & 0x7fffffff;
-    }
-    uVar8 = 0;
-    iVar6 = (uVar9 & 0x7ff) - 0x380;
-    uVar5 = 0x9e - iVar6;
-    if (iVar6 < 0x9f) {
-      if ((int)uVar5 < 0x100) {
-        uVar8 = -(uVar7 >> (uVar5 & 0xff));
-      }
-      if ((int)uVar8 < 1) {
-        return uVar8;
-      }
+  else {                                    /* negative (0x0103e1c8) */
+    if (exponent == 0)
+      mantissa &= ~0x80000000;
+    if ((int32)shift >= 0) {
+      magnitude = shift > 0xff ? 0 : SHIFT_RIGHT(mantissa,shift);
+      if ((int32)(0 - magnitude) <= 0)
+        return (int32)(0 - magnitude);
     }
   }
-  else {
-    uVar5 = 0x9e - (uVar9 - 0x380);
-    if (uVar5 != 0 && (int)(uVar9 - 0x380) < 0x9f) {
-      if ((int)uVar5 < 0x100) {
-        uVar7 = uVar7 >> (uVar5 & 0xff);
-      }
-      else {
-        uVar7 = 0;
-      }
-      return uVar7;
-    }
-  }
-  uVar7 = param_2 * 2 + (uint)(param_1 != 0);
-  uVar9 = WORD_HEXADECIMAL_040200C8;
-  if ((0xffe00000 < uVar7) &&
-     (uVar8 = WORD_HEXADECIMAL_040200C8 | 0x10000, uVar9 = uVar8, (param_2 & 0x80000) != 0)) {
-    uVar5 = WORD_HEXADECIMAL_040200C8 & 0x4f;
-    if (uVar5 == 0x48) {
-      uVar5 = 0x48;
-      goto LAB_0103ed1c;
-    }
-LAB_0103f924:
-    if ((uVar8 & 0xf) != 9) {
-                    /* WARNING: Could not recover jumptable at 0x0103f938. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      if ((uVar8 & 0xf) != 8) {
-        uVar9 = (*(code *)(in_lr & 0xfffffffc))();
-        return uVar9;
-      }
-      if ((uVar8 & 0x40) == 0) {
-        uVar2 = _UNK_0103f9b4;
-        if ((uVar8 & 0x10) != 0) {
-          uVar2 = 0;
-          param_2 = _UNK_0103f9b8;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f9b0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar9 = (*(code *)(in_lr & 0xfffffffc))(uVar2,param_2);
-        return uVar9;
-      }
-      if ((uVar8 & 0x10000) != 0) {
-                    /* WARNING: Could not recover jumptable at 0x0103f984. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar9 = (*(code *)(in_lr & 0xfffffffc))(0,0);
-        return uVar9;
-      }
-      if ((uVar8 & 0x20) != 0) {
-        uVar2 = 0xffffffff;
-        uVar4 = 0xffffffff;
-        if ((uVar5 & 0x80000000) != 0) {
-          uVar2 = 0;
-          uVar4 = 0;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f99c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar9 = (*(code *)(in_lr & 0xfffffffc))(uVar2,uVar4);
-        return uVar9;
-      }
-      if ((uVar8 & 0x10) == 0) {
-        uVar7 = 0x7fffffff;
-        uVar9 = param_2;
-        param_2 = param_1;
-      }
-      else {
-        uVar9 = 0x7fffffff;
-        uVar7 = 0xffffffff;
-      }
-      if ((param_2 & 0x80000000) != 0) {
-        uVar7 = ~uVar7;
-        uVar9 = ~uVar9;
-      }
-                    /* WARNING: Could not recover jumptable at 0x0103f978. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      uVar9 = (*(code *)(in_lr & 0xfffffffc))(uVar7,uVar9);
-      return uVar9;
-    }
-    uVar9 = 8;
-    goto LAB_0103f9e0;
-  }
-LAB_0103ed1c:
-  if ((uVar9 & 0x10) == 0) {
-    uVar5 = param_2;
-  }
-  puVar1 = (uint *)swv_GetFpStatusPtr();
-  uVar3 = *puVar1;
-  if ((uVar9 & ~(uVar3 << 0x12) & 0x30000000) != 0) {
-    uVar9 = uVar9 | 0x40000000;
-  }
-  uVar8 = uVar9 | uVar3 & 0x1c00000;
-  *puVar1 = uVar3 | (uVar9 & 0x7fffffff) >> 0x1a;
-  bVar10 = (uVar9 & 0xf) != 8;
-  if (bVar10) {
-    uVar9 = uVar9 & 0x70;
-    uVar8 = uVar8 | uVar9 << 3;
-  }
-  else {
-    uVar9 = 0x20000;
-  }
-  if (!bVar10 && (uVar9 & ~uVar8) == 0) {
-    uVar8 = uVar8 | 0xc00000;
-  }
-  if ((uVar8 & 0x20000000) == 0) {
-    if ((uVar8 & 0x10000000) == 0) {
-      if ((uVar8 & 0x40000000) != 0) {
-        uVar3 = uVar3 & 0x1000;
-        goto joined_r0x0103edcc;
-      }
-      if ((uVar8 & 0x8000000) == 0) {
-        if ((uVar3 & 0x100) == 0) {
-          uVar5 = param_2;
-          if ((uVar8 & 0x80) == 0) {
-            uVar5 = param_1;
-          }
-          uVar5 = uVar5 & 0x80000000;
-          if ((uVar8 & 0x10) == 0) {
-            param_1 = WORD_HEXADECIMAL_7FC00000 | uVar5;
-          }
-          else {
-            param_2 = DOUBLE_NOT_A_NUMBER_HIGH_WORD | uVar5;
-            param_1 = DOUBLE_NOT_A_NUMBER_LOW_WORD;
-          }
-          goto LAB_0103f924;
-        }
-      }
-      else if ((uVar3 & 0x200) == 0) {
-        if ((uVar8 & 0x10) == 0) {
-          param_2 = param_1 ^ uVar5;
-        }
-        else {
-          param_2 = param_2 ^ uVar7;
-        }
-        goto LAB_0103ee14;
-      }
-    }
-    else if ((uVar3 & 0x400) == 0) {
-      if ((uVar8 & 0x80) == 0) {
-        param_2 = param_1 & 0x80000000;
-      }
-      else {
-        param_2 = param_2 & 0x80000000;
-      }
-LAB_0103ee14:
-      uVar9 = INTEGER_0;
-      if ((uVar8 & 0x10) == 0) {
-        uVar9 = WORD_HEXADECIMAL_7F800000 | param_2 & 0x80000000;
-      }
-      return uVar9;
-    }
-  }
-  else {
-    uVar3 = uVar3 & 0x800;
-joined_r0x0103edcc:
-    if (uVar3 == 0) {
-      return param_1;
-    }
-  }
-  uVar9 = FUN_010019e0(param_1,param_2,uVar5,uVar7);
-  if ((uVar8 & 0xf) != 9) {
-    return uVar9;
-  }
-LAB_0103f9e0:
-  if ((uVar8 & 0x100000) == 0) {
-    return (uint)((uVar8 & uVar9 << 0x10) != 0);
-  }
-  if ((uVar8 & 0xf0000) == 0) {
-    uVar7 = uVar9 << 0x1d;
-    if ((bool)((byte)(uVar9 >> 3) & 1)) {
-      uVar7 = uVar7 | 0x30000000;
-    }
-    puVar1 = (uint *)swv_GetFpStatusPtr();
-    *puVar1 = *puVar1 & 0xfffffff | uVar7;
-    return uVar9;
-  }
-  if ((uVar9 & 8) != 0) {
-    return uVar9;
-  }
-  return 2 - uVar9;
+  if (words > DOUBLE_EXPONENT_MASK_SHIFTED)
+    control |= 0x10000;                     /* a NaN */
+  status = swv_GetFpStatusPtr();             /* invalid (the library's exception code, 0x0103ed1c) */
+  word = *status | 1;
+  *status = word;
+  control |= (word & 0x1c00000) | 0xc00000;
+  if ((word & 0x100) == 0)
+    return control & 0x10000 ? 0 : (int32)x.high < 0 ? (int32)0x80000000 : 0x7fffffff;
+  return (int32)float_raise_exception(x.low,x.high,x.high,words,control).low;
 }
 
 /* ==== 0x0103E23C  (file offset 0x3E23C)  swv_dflt ==================================================== */
@@ -59807,1749 +57672,935 @@ float64 swv_dflt(int32 value)
                     magnitude << 21);
 }
 
-/* ==== 0x0103E26C  (file offset 0x3E26C)  FUN_0103e26c ================================================ */
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-
-uint FUN_0103e26c(uint param_1,uint param_2,uint param_3,uint param_4)
+/* ==== 0x0103E26C  (file offset 0x3E26C)  swv_dcmp_b ================================================== */
+/* The soft-float library's double-precision compare (ARM's run-time ABI __aeabi_cdcmple; GUESS: ADS
+   _dcmpge), for > and >= (bhi / bhs are false for a NaN), as swv_fcmp_b is for floats. a and b are
+   float64. Leaves the result in the CPU flags, as an unsigned `cmp a, b` would: Z set when a == b (+0
+   == -0), C set with Z clear when a > b, C clear when a < b (N and V mean nothing): both operands
+   non-negative compare as their two words, either negative the other way round (0x0103e2a4), and an
+   exponent of all ones goes through 0x0103daf4, where the infinities compare as numbers (0x0103db18,
+   which only fixes V). C cannot express that: the listing writes the call as (swv_dcmp_b(x,y),
+   DOUBLE_LESS(y,x)), the comparison after the comma (common.h's word macros DOUBLE_EQUAL, DOUBLE_LESS
+   and DOUBLE_LESS_EQUAL) the one the caller's branch makes, an unordered compare (a NaN) leaves C and Z
+   clear, so >, >= are false and !(x > y), !(x >= y) stand for bls and blo. No caller reads r0, but it
+   is returned as the binary leaves it: aLow when there is no NaN; 8 after a NaN (the compare exit,
+   0x0103f924 / 0x0103f9e0); after a trap, the handler's result t, or 2 - t when its bit 3 is clear
+   (0x0103f9f0). What C can express is the rest, below: any NaN raises invalid (status bit 0); when that
+   is trapped (bit 0x100), it calls the exception routine float_raise_exception with a and b and the
+   control word (0x04130019: invalid, double precision, operation 9, a compare) with the status word's
+   bits 22-24. The listing's second swv_GetFpStatusPtr call (0x0103fa20) is the compare exit for a
+   control word without bits 16-19, which this one has; it is not written.
+   The same code, word for word apart from the branch and call offsets, as kh.mod's
+   double_compare_greater (0x00125634; kh_mod.c), from which this rewrite is taken. Verified against the
+   binary under emulation (unicorn; swv_GetFpStatusPtr and the trap float_raise_exception stubbed): 150,000
+   cases (special values under the status words, the trap and flush-to-zero status words, edge and
+   random operands), the result, the status word, the trap's arguments and the swv_GetFpStatusPtr calls
+   the same, 0 mismatches. */
+uint32 swv_dcmp_b(float64 a,float64 b)
 
 {
-  uint uVar1;
-  undefined4 uVar2;
-  uint *puVar3;
-  undefined4 uVar4;
-  uint uVar5;
-  uint uVar6;
-  uint in_lr;
-  bool bVar7;
-  bool bVar8;
-  
-  uVar1 = WORD_HEXADECIMAL_04130019;
-  uVar6 = param_2 | param_4;
-  if ((int)uVar6 < 0) {
-    if ((int)(uVar6 + 0x100000) < 0) {
-      bVar7 = (param_2 & 0x7fffffff) == 0;
-      bVar8 = param_1 == 0 && bVar7;
-      if (param_1 == 0 && bVar7) {
-        bVar8 = param_3 == 0 && (param_4 & 0x7fffffff) == 0;
-      }
-      if (!bVar8) {
-        bVar8 = param_4 == param_2;
-      }
-      if (!bVar8) {
-        return param_1;
-      }
-      return param_1;
-    }
-    if (param_2 << 1 < 0xffe00000 && param_4 << 1 < 0xffe00000) {
-      return param_1;
-    }
-  }
-  else {
-    if (-1 < (int)(uVar6 + 0x100000)) {
-      if (param_2 != param_4) {
-        return param_1;
-      }
-      return param_1;
-    }
-    if (-1 < (int)(param_2 + 0x100000) && -1 < (int)(param_4 + 0x100000)) {
-      return param_1;
-    }
-  }
-  uVar6 = param_2 * 2;
-  bVar7 = uVar6 == 0xffe00000 && param_1 == 0;
-  if (uVar6 < 0xffe00000 || uVar6 == 0xffe00000 && param_1 == 0) {
-    uVar6 = param_4 * 2;
-    bVar7 = uVar6 == 0xffe00000;
-  }
-  if (!bVar7 && uVar6 < 0xffe00000 || bVar7 && param_3 == 0) {
-    if ((int)(param_2 | param_4) < 0) {
-      bVar7 = SBORROW4(param_4,param_2);
-      if (param_4 == param_2) {
-        bVar7 = SBORROW4(param_3,param_1);
-      }
-      if (!bVar7) {
-        return param_1;
-      }
-    }
-    else {
-      bVar7 = SBORROW4(param_2,param_4);
-      if (param_2 == param_4) {
-        bVar7 = SBORROW4(param_1,param_3);
-      }
-      if (!bVar7) {
-        return param_1;
-      }
-    }
-    return param_1;
-  }
-  if ((WORD_HEXADECIMAL_04130019 & 0x50000) == 0) {
-    uVar5 = param_2 * 2 + 0x100000 + (uint)(param_1 != 0);
-    uVar6 = uVar5;
-    if (uVar5 < 0xfff00001) {
-      uVar6 = param_4 * 2 + 0x100000 + (uint)(param_3 != 0);
-    }
-    if (0xfff00000 < uVar6) goto LAB_0103ed1c;
-    uVar6 = WORD_HEXADECIMAL_04130019;
-    if (0xfffff < uVar5) {
-      param_1 = param_3;
-      param_2 = param_4;
-    }
-LAB_0103f924:
-    if ((uVar6 & 0xf) != 9) {
-                    /* WARNING: Could not recover jumptable at 0x0103f938. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      if ((uVar6 & 0xf) != 8) {
-        uVar1 = (*(code *)(in_lr & 0xfffffffc))();
-        return uVar1;
-      }
-      if ((uVar6 & 0x40) == 0) {
-        uVar2 = _UNK_0103f9b4;
-        if ((uVar6 & 0x10) != 0) {
-          uVar2 = 0;
-          param_2 = _UNK_0103f9b8;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f9b0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar1 = (*(code *)(in_lr & 0xfffffffc))(uVar2,param_2);
-        return uVar1;
-      }
-      if ((uVar6 & 0x10000) != 0) {
-                    /* WARNING: Could not recover jumptable at 0x0103f984. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar1 = (*(code *)(in_lr & 0xfffffffc))(0,0);
-        return uVar1;
-      }
-      if ((uVar6 & 0x20) == 0) {
-        if ((uVar6 & 0x10) == 0) {
-          uVar6 = 0x7fffffff;
-          uVar1 = param_2;
-          param_2 = param_1;
-        }
-        else {
-          uVar1 = 0x7fffffff;
-          uVar6 = 0xffffffff;
-        }
-        if ((param_2 & 0x80000000) != 0) {
-          uVar6 = ~uVar6;
-          uVar1 = ~uVar1;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f978. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar1 = (*(code *)(in_lr & 0xfffffffc))(uVar6,uVar1);
-        return uVar1;
-      }
-      uVar2 = 0xffffffff;
-      uVar4 = 0xffffffff;
-      if ((param_3 & 0x80000000) != 0) {
-        uVar2 = 0;
-        uVar4 = 0;
-      }
-                    /* WARNING: Could not recover jumptable at 0x0103f99c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      uVar1 = (*(code *)(in_lr & 0xfffffffc))(uVar2,uVar4);
-      return uVar1;
-    }
-    uVar1 = 8;
-    goto LAB_0103f9e0;
-  }
-LAB_0103ed1c:
-  if ((WORD_HEXADECIMAL_04130019 & 0x10) == 0) {
-    param_3 = param_2;
-  }
-  puVar3 = (uint *)swv_GetFpStatusPtr();
-  uVar5 = *puVar3;
-  if ((uVar1 & ~(uVar5 << 0x12) & 0x30000000) != 0) {
-    uVar1 = uVar1 | 0x40000000;
-  }
-  uVar6 = uVar1 | uVar5 & 0x1c00000;
-  *puVar3 = uVar5 | (uVar1 & 0x7fffffff) >> 0x1a;
-  bVar7 = (uVar1 & 0xf) != 8;
-  if (bVar7) {
-    uVar1 = uVar1 & 0x70;
-    uVar6 = uVar6 | uVar1 << 3;
-  }
-  else {
-    uVar1 = 0x20000;
-  }
-  if (!bVar7 && (uVar1 & ~uVar6) == 0) {
-    uVar6 = uVar6 | 0xc00000;
-  }
-  if ((uVar6 & 0x20000000) == 0) {
-    if ((uVar6 & 0x10000000) == 0) {
-      if ((uVar6 & 0x40000000) != 0) {
-        uVar5 = uVar5 & 0x1000;
-        goto joined_r0x0103edcc;
-      }
-      if ((uVar6 & 0x8000000) == 0) {
-        if ((uVar5 & 0x100) == 0) {
-          param_3 = param_2;
-          if ((uVar6 & 0x80) == 0) {
-            param_3 = param_1;
-          }
-          param_3 = param_3 & 0x80000000;
-          if ((uVar6 & 0x10) == 0) {
-            param_1 = WORD_HEXADECIMAL_7FC00000 | param_3;
-          }
-          else {
-            param_1 = DOUBLE_NOT_A_NUMBER_LOW_WORD;
-            param_2 = DOUBLE_NOT_A_NUMBER_HIGH_WORD | param_3;
-          }
-          goto LAB_0103f924;
-        }
-      }
-      else if ((uVar5 & 0x200) == 0) {
-        if ((uVar6 & 0x10) == 0) {
-          param_2 = param_1 ^ param_3;
-        }
-        else {
-          param_2 = param_2 ^ param_4;
-        }
-        goto LAB_0103ee14;
-      }
-    }
-    else if ((uVar5 & 0x400) == 0) {
-      if ((uVar6 & 0x80) == 0) {
-        param_2 = param_1 & 0x80000000;
-      }
-      else {
-        param_2 = param_2 & 0x80000000;
-      }
-LAB_0103ee14:
-      uVar1 = INTEGER_0;
-      if ((uVar6 & 0x10) == 0) {
-        uVar1 = WORD_HEXADECIMAL_7F800000 | param_2 & 0x80000000;
-      }
-      return uVar1;
-    }
-  }
-  else {
-    uVar5 = uVar5 & 0x800;
-joined_r0x0103edcc:
-    if (uVar5 == 0) {
-      return param_1;
-    }
-  }
-  uVar1 = FUN_010019e0(param_1,param_2,param_3,param_4,uVar6,in_lr,uVar6,in_lr);
-  if ((uVar6 & 0xf) != 9) {
-    return uVar1;
-  }
-LAB_0103f9e0:
-  if ((uVar6 & 0x100000) == 0) {
-    return (uint)((uVar6 & uVar1 << 0x10) != 0);
-  }
-  if ((uVar6 & 0xf0000) != 0) {
-    if ((uVar1 & 8) == 0) {
-      return 2 - uVar1;
-    }
-    return uVar1;
-  }
-  uVar6 = uVar1 << 0x1d;
-  if ((bool)((byte)(uVar1 >> 3) & 1)) {
-    uVar6 = uVar6 | 0x30000000;
-  }
-  puVar3 = (uint *)swv_GetFpStatusPtr();
-  *puVar3 = *puVar3 & 0xfffffff | uVar6;
-  return uVar1;
+  uint32 aLow = a.low;      /* the operands' words, worked on as the binary's r0 - r3 */
+  uint32 aHigh = a.high;
+  uint32 bLow = b.low;
+  uint32 bHigh = b.high;
+  uint32 *status;
+  uint32 word;
+  uint32 result;
+
+  if ((aHigh << 1 | (aLow != 0)) <= DOUBLE_EXPONENT_MASK_SHIFTED &&
+      (bHigh << 1 | (bLow != 0)) <= DOUBLE_EXPONENT_MASK_SHIFTED)
+    return aLow;                              /* no NaN: the flags hold the comparison */
+  status = swv_GetFpStatusPtr();               /* invalid (the library's exception code, 0x0103ed1c) */
+  word = *status | 1;
+  *status = word;
+  if ((word & 0x100) == 0)
+    return 8;
+  result = float_raise_exception(aLow,aHigh,bLow,bHigh,0x4130099 | (word & 0x1c00000)).low;
+  return result & 8 ? result : 2 - result;
 }
 
-/* ==== 0x0103E2EC  (file offset 0x3E2EC)  FUN_0103e2ec ================================================ */
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-
-uint FUN_0103e2ec(uint param_1,uint param_2,uint param_3,uint param_4)
+/* ==== 0x0103E2EC  (file offset 0x3E2EC)  swv_dcmp_c ================================================== */
+/* The soft-float library's double-precision compare with an unordered result of "greater" (GUESS: ADS
+   _dcmple), for < and <= (blo / bls are false for a NaN), as swv_fcmp_c is for floats. a and b are
+   float64. Leaves the result in the CPU flags, as an unsigned `cmp a, b` would: Z set when a == b (+0
+   == -0), C set with Z clear when a > b, C clear when a < b (N and V mean nothing): both operands
+   non-negative compare as their two words, either negative the other way round (0x0103e324), and an
+   exponent of all ones goes through 0x0103daf4, where the infinities compare as numbers (0x0103db18,
+   which only fixes V). C cannot express that: the listing writes the call as (swv_dcmp_c(x,y),
+   DOUBLE_LESS(x,y)), the comparison after the comma (common.h's word macros DOUBLE_EQUAL, DOUBLE_LESS
+   and DOUBLE_LESS_EQUAL) the one the caller's branch makes, an unordered compare (a NaN) leaves C set
+   and Z clear, so <, <= are false and !(x < y), !(x <= y) stand for bhs and bhi. No caller reads r0,
+   but it is returned as the binary leaves it: aLow when there is no NaN; 8 after a NaN (the compare
+   exit, 0x0103f924 / 0x0103f9e0); after a trap, the handler's result t, or 2 - t when its bit 3 is
+   clear (0x0103f9f0). What C can express is the rest, below: any NaN raises invalid (status bit 0);
+   when that is trapped (bit 0x100), it calls the exception routine float_raise_exception with a and b
+   and the control word (0x04160019: invalid, double precision, operation 9, a compare) with the status
+   word's bits 22-24. The listing's second swv_GetFpStatusPtr call (0x0103fa20) is the compare exit for
+   a control word without bits 16-19, which this one has; it is not written.
+   The same code, word for word apart from the branch and call offsets, as kh.mod's double_compare_less
+   (0x001256B4; kh_mod.c), from which this rewrite is taken. Verified against the binary under emulation
+   (unicorn; swv_GetFpStatusPtr and the trap float_raise_exception stubbed): 150,000 cases (special values
+   under the status words, the trap and flush-to-zero status words, edge and random operands), the
+   result, the status word, the trap's arguments and the swv_GetFpStatusPtr calls the same, 0
+   mismatches. */
+uint32 swv_dcmp_c(float64 a,float64 b)
 
 {
-  uint uVar1;
-  undefined4 uVar2;
-  uint *puVar3;
-  undefined4 uVar4;
-  uint uVar5;
-  uint uVar6;
-  uint in_lr;
-  bool bVar7;
-  bool bVar8;
-  
-  uVar1 = WORD_HEXADECIMAL_04160019;
-  uVar6 = param_2 | param_4;
-  if ((int)uVar6 < 0) {
-    if ((int)(uVar6 + 0x100000) < 0) {
-      bVar7 = (param_2 & 0x7fffffff) == 0;
-      bVar8 = param_1 == 0 && bVar7;
-      if (param_1 == 0 && bVar7) {
-        bVar8 = param_3 == 0 && (param_4 & 0x7fffffff) == 0;
-      }
-      if (!bVar8) {
-        bVar8 = param_4 == param_2;
-      }
-      if (!bVar8) {
-        return param_1;
-      }
-      return param_1;
-    }
-    if (param_2 << 1 < 0xffe00000 && param_4 << 1 < 0xffe00000) {
-      return param_1;
-    }
-  }
-  else {
-    if (-1 < (int)(uVar6 + 0x100000)) {
-      if (param_2 != param_4) {
-        return param_1;
-      }
-      return param_1;
-    }
-    if (-1 < (int)(param_2 + 0x100000) && -1 < (int)(param_4 + 0x100000)) {
-      return param_1;
-    }
-  }
-  uVar6 = param_2 * 2;
-  bVar7 = uVar6 == 0xffe00000 && param_1 == 0;
-  if (uVar6 < 0xffe00000 || uVar6 == 0xffe00000 && param_1 == 0) {
-    uVar6 = param_4 * 2;
-    bVar7 = uVar6 == 0xffe00000;
-  }
-  if (!bVar7 && uVar6 < 0xffe00000 || bVar7 && param_3 == 0) {
-    if ((int)(param_2 | param_4) < 0) {
-      bVar7 = SBORROW4(param_4,param_2);
-      if (param_4 == param_2) {
-        bVar7 = SBORROW4(param_3,param_1);
-      }
-      if (!bVar7) {
-        return param_1;
-      }
-    }
-    else {
-      bVar7 = SBORROW4(param_2,param_4);
-      if (param_2 == param_4) {
-        bVar7 = SBORROW4(param_1,param_3);
-      }
-      if (!bVar7) {
-        return param_1;
-      }
-    }
-    return param_1;
-  }
-  if ((WORD_HEXADECIMAL_04160019 & 0x50000) == 0) {
-    uVar5 = param_2 * 2 + 0x100000 + (uint)(param_1 != 0);
-    uVar6 = uVar5;
-    if (uVar5 < 0xfff00001) {
-      uVar6 = param_4 * 2 + 0x100000 + (uint)(param_3 != 0);
-    }
-    if (0xfff00000 < uVar6) goto LAB_0103ed1c;
-    uVar6 = WORD_HEXADECIMAL_04160019;
-    if (0xfffff < uVar5) {
-      param_1 = param_3;
-      param_2 = param_4;
-    }
-LAB_0103f924:
-    if ((uVar6 & 0xf) != 9) {
-                    /* WARNING: Could not recover jumptable at 0x0103f938. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      if ((uVar6 & 0xf) != 8) {
-        uVar1 = (*(code *)(in_lr & 0xfffffffc))();
-        return uVar1;
-      }
-      if ((uVar6 & 0x40) == 0) {
-        uVar2 = _UNK_0103f9b4;
-        if ((uVar6 & 0x10) != 0) {
-          uVar2 = 0;
-          param_2 = _UNK_0103f9b8;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f9b0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar1 = (*(code *)(in_lr & 0xfffffffc))(uVar2,param_2);
-        return uVar1;
-      }
-      if ((uVar6 & 0x10000) != 0) {
-                    /* WARNING: Could not recover jumptable at 0x0103f984. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar1 = (*(code *)(in_lr & 0xfffffffc))(0,0);
-        return uVar1;
-      }
-      if ((uVar6 & 0x20) == 0) {
-        if ((uVar6 & 0x10) == 0) {
-          uVar6 = 0x7fffffff;
-          uVar1 = param_2;
-          param_2 = param_1;
-        }
-        else {
-          uVar1 = 0x7fffffff;
-          uVar6 = 0xffffffff;
-        }
-        if ((param_2 & 0x80000000) != 0) {
-          uVar6 = ~uVar6;
-          uVar1 = ~uVar1;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f978. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar1 = (*(code *)(in_lr & 0xfffffffc))(uVar6,uVar1);
-        return uVar1;
-      }
-      uVar2 = 0xffffffff;
-      uVar4 = 0xffffffff;
-      if ((param_3 & 0x80000000) != 0) {
-        uVar2 = 0;
-        uVar4 = 0;
-      }
-                    /* WARNING: Could not recover jumptable at 0x0103f99c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      uVar1 = (*(code *)(in_lr & 0xfffffffc))(uVar2,uVar4);
-      return uVar1;
-    }
-    uVar1 = 8;
-    goto LAB_0103f9e0;
-  }
-LAB_0103ed1c:
-  if ((WORD_HEXADECIMAL_04160019 & 0x10) == 0) {
-    param_3 = param_2;
-  }
-  puVar3 = (uint *)swv_GetFpStatusPtr();
-  uVar5 = *puVar3;
-  if ((uVar1 & ~(uVar5 << 0x12) & 0x30000000) != 0) {
-    uVar1 = uVar1 | 0x40000000;
-  }
-  uVar6 = uVar1 | uVar5 & 0x1c00000;
-  *puVar3 = uVar5 | (uVar1 & 0x7fffffff) >> 0x1a;
-  bVar7 = (uVar1 & 0xf) != 8;
-  if (bVar7) {
-    uVar1 = uVar1 & 0x70;
-    uVar6 = uVar6 | uVar1 << 3;
-  }
-  else {
-    uVar1 = 0x20000;
-  }
-  if (!bVar7 && (uVar1 & ~uVar6) == 0) {
-    uVar6 = uVar6 | 0xc00000;
-  }
-  if ((uVar6 & 0x20000000) == 0) {
-    if ((uVar6 & 0x10000000) == 0) {
-      if ((uVar6 & 0x40000000) != 0) {
-        uVar5 = uVar5 & 0x1000;
-        goto joined_r0x0103edcc;
-      }
-      if ((uVar6 & 0x8000000) == 0) {
-        if ((uVar5 & 0x100) == 0) {
-          param_3 = param_2;
-          if ((uVar6 & 0x80) == 0) {
-            param_3 = param_1;
-          }
-          param_3 = param_3 & 0x80000000;
-          if ((uVar6 & 0x10) == 0) {
-            param_1 = WORD_HEXADECIMAL_7FC00000 | param_3;
-          }
-          else {
-            param_1 = DOUBLE_NOT_A_NUMBER_LOW_WORD;
-            param_2 = DOUBLE_NOT_A_NUMBER_HIGH_WORD | param_3;
-          }
-          goto LAB_0103f924;
-        }
-      }
-      else if ((uVar5 & 0x200) == 0) {
-        if ((uVar6 & 0x10) == 0) {
-          param_2 = param_1 ^ param_3;
-        }
-        else {
-          param_2 = param_2 ^ param_4;
-        }
-        goto LAB_0103ee14;
-      }
-    }
-    else if ((uVar5 & 0x400) == 0) {
-      if ((uVar6 & 0x80) == 0) {
-        param_2 = param_1 & 0x80000000;
-      }
-      else {
-        param_2 = param_2 & 0x80000000;
-      }
-LAB_0103ee14:
-      uVar1 = INTEGER_0;
-      if ((uVar6 & 0x10) == 0) {
-        uVar1 = WORD_HEXADECIMAL_7F800000 | param_2 & 0x80000000;
-      }
-      return uVar1;
-    }
-  }
-  else {
-    uVar5 = uVar5 & 0x800;
-joined_r0x0103edcc:
-    if (uVar5 == 0) {
-      return param_1;
-    }
-  }
-  uVar1 = FUN_010019e0(param_1,param_2,param_3,param_4,uVar6,in_lr,uVar6,in_lr);
-  if ((uVar6 & 0xf) != 9) {
-    return uVar1;
-  }
-LAB_0103f9e0:
-  if ((uVar6 & 0x100000) == 0) {
-    return (uint)((uVar6 & uVar1 << 0x10) != 0);
-  }
-  if ((uVar6 & 0xf0000) != 0) {
-    if ((uVar1 & 8) == 0) {
-      return 2 - uVar1;
-    }
-    return uVar1;
-  }
-  uVar6 = uVar1 << 0x1d;
-  if ((bool)((byte)(uVar1 >> 3) & 1)) {
-    uVar6 = uVar6 | 0x30000000;
-  }
-  puVar3 = (uint *)swv_GetFpStatusPtr();
-  *puVar3 = *puVar3 & 0xfffffff | uVar6;
-  return uVar1;
+  uint32 aLow = a.low;      /* the operands' words, worked on as the binary's r0 - r3 */
+  uint32 aHigh = a.high;
+  uint32 bLow = b.low;
+  uint32 bHigh = b.high;
+  uint32 *status;
+  uint32 word;
+  uint32 result;
+
+  if ((aHigh << 1 | (aLow != 0)) <= DOUBLE_EXPONENT_MASK_SHIFTED &&
+      (bHigh << 1 | (bLow != 0)) <= DOUBLE_EXPONENT_MASK_SHIFTED)
+    return aLow;                              /* no NaN: the flags hold the comparison */
+  status = swv_GetFpStatusPtr();               /* invalid (the library's exception code, 0x0103ed1c) */
+  word = *status | 1;
+  *status = word;
+  if ((word & 0x100) == 0)
+    return 8;
+  result = float_raise_exception(aLow,aHigh,bLow,bHigh,0x4160099 | (word & 0x1c00000)).low;
+  return result & 8 ? result : 2 - result;
 }
 
-/* ==== 0x0103E36C  (file offset 0x3E36C)  FUN_0103e36c ================================================ */
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-
-uint FUN_0103e36c(uint param_1,uint param_2,uint param_3,uint param_4)
-
-{
-  longlong lVar1;
-  longlong lVar2;
-  longlong lVar3;
-  longlong lVar4;
-  longlong lVar5;
-  uint *puVar6;
-  undefined4 uVar7;
-  undefined4 uVar8;
-  uint uVar9;
-  uint uVar10;
-  uint uVar11;
-  uint uVar12;
-  uint uVar13;
-  int iVar14;
-  uint in_lr;
-  uint uVar15;
-  uint uVar16;
-  int iVar17;
-  int iVar18;
-  bool bVar19;
-  bool bVar20;
-  bool bVar21;
-  
-  if ((WORD_HEXADECIMAL_07FF0000 & ~(param_2 >> 4)) != 0 && (WORD_HEXADECIMAL_07FF0000 & ~(param_4 >> 4)) != 0) {
-    uVar15 = WORD_HEXADECIMAL_07FF0000 & param_2 >> 4;
-    uVar16 = uVar15 | (param_2 ^ param_4) >> 0x1f;
-    uVar9 = WORD_HEXADECIMAL_07FF0000 & param_4 >> 4;
-    if (uVar9 == 0 || (param_2 & WORD_HEXADECIMAL_07FF0000 << 4) == 0) {
-      if (param_1 == 0 && (param_2 & 0x7fffffff) == 0 || param_3 == 0 && (param_4 & 0x7fffffff) == 0
-         ) {
-        return 0;
-      }
-      if (uVar9 == 0) {
-        iVar17 = 0x10000;
-        param_4 = param_4 & 0x7fffffff;
-        if (param_4 == 0 && param_3 >> 0xc == 0) {
-          param_3 = param_3 << 0x14;
-          iVar17 = -0x130000;
-        }
-        uVar10 = param_3;
-        if (param_4 == 0) {
-          param_4 = param_3 >> 0xc;
-          uVar10 = param_3 << 0x14;
-          iVar17 = iVar17 + -0x140000;
-        }
-        iVar18 = 0;
-        if (param_4 >> 5 == 0) {
-          param_4 = param_4 << 0x10;
-          iVar18 = 0x10;
-        }
-        if (param_4 >> 0xd == 0) {
-          param_4 = param_4 << 8;
-          iVar18 = iVar18 + 8;
-        }
-        if (param_4 >> 0x11 == 0) {
-          param_4 = param_4 << 4;
-          iVar18 = iVar18 + 4;
-        }
-        if (param_4 >> 0x13 == 0) {
-          param_4 = param_4 << 2;
-          iVar18 = iVar18 + 2;
-        }
-        if (param_4 >> 0x14 == 0) {
-          param_4 = param_4 << 1;
-          iVar18 = iVar18 + 1;
-        }
-        uVar9 = iVar17 + iVar18 * -0x10000;
-        param_3 = uVar10 << iVar18;
-        param_4 = param_4 | uVar10 >> (0x20U - iVar18 & 0xff);
-      }
-      if ((uVar15 & 0xfffffffe) == 0) {
-        iVar17 = uVar16 + 0x10000;
-        param_2 = param_2 & 0x7fffffff;
-        if (param_2 == 0 && param_1 >> 0xc == 0) {
-          param_1 = param_1 << 0x14;
-          iVar17 = uVar16 - 0x130000;
-        }
-        uVar15 = param_1;
-        if (param_2 == 0) {
-          param_2 = param_1 >> 0xc;
-          uVar15 = param_1 << 0x14;
-          iVar17 = iVar17 + -0x140000;
-        }
-        iVar18 = 0;
-        if (param_2 >> 5 == 0) {
-          param_2 = param_2 << 0x10;
-          iVar18 = 0x10;
-        }
-        if (param_2 >> 0xd == 0) {
-          param_2 = param_2 << 8;
-          iVar18 = iVar18 + 8;
-        }
-        if (param_2 >> 0x11 == 0) {
-          param_2 = param_2 << 4;
-          iVar18 = iVar18 + 4;
-        }
-        if (param_2 >> 0x13 == 0) {
-          param_2 = param_2 << 2;
-          iVar18 = iVar18 + 2;
-        }
-        if (param_2 >> 0x14 == 0) {
-          param_2 = param_2 << 1;
-          iVar18 = iVar18 + 1;
-        }
-        uVar16 = iVar17 + iVar18 * -0x10000;
-        param_1 = uVar15 << iVar18;
-        param_2 = param_2 | uVar15 >> (0x20U - iVar18 & 0xff);
-      }
-    }
-    iVar17 = uVar16 + uVar9;
-    iVar18 = iVar17 + -0x3fc0000;
-    uVar9 = param_2 & ~(WORD_HEXADECIMAL_07FF0000 << 5) | 0x100000;
-    uVar15 = param_4 & ~(WORD_HEXADECIMAL_07FF0000 << 5) | 0x100000;
-    lVar1 = (ulonglong)param_3 * (ulonglong)uVar9;
-    uVar12 = (uint)((ulonglong)lVar1 >> 0x20);
-    lVar2 = (ulonglong)uVar15 * (ulonglong)param_1;
-    uVar16 = (uint)((ulonglong)lVar2 >> 0x20);
-    lVar4 = lVar1 + lVar2;
-    uVar10 = (uint)((ulonglong)lVar4 >> 0x20);
-    lVar3 = (ulonglong)uVar15 * (ulonglong)uVar9;
-    uVar15 = (uint)lVar3;
-    uVar13 = (uint)((ulonglong)param_3 * (ulonglong)param_1 >> 0x20);
-    lVar5 = lVar4 + CONCAT44(uVar15,uVar13);
-    uVar9 = (uint)lVar5;
-    uVar11 = (uint)((ulonglong)lVar5 >> 0x20);
-    param_4 = (int)((ulonglong)lVar3 >> 0x20) +
-              (uint)(CARRY4(uVar16,uVar12) ||
-                    CARRY4(uVar16 + uVar12,(uint)CARRY4((uint)lVar2,(uint)lVar1))) +
-              (uint)(CARRY4(uVar10,uVar15) ||
-                    CARRY4(uVar10 + uVar15,(uint)CARRY4((uint)lVar4,uVar13)));
-    if ((int)((ulonglong)param_3 * (ulonglong)param_1) != 0) {
-      uVar9 = uVar9 | 1;
-    }
-    iVar14 = (0x1ff < param_4) + 0x14;
-    param_3 = (iVar18 >> 0x10) + -4 + (uint)(0x1ff < param_4);
-    uVar15 = 0x20 - iVar14;
-    param_1 = uVar11 << (uVar15 & 0xff) | uVar9 >> iVar14;
-    param_2 = (param_4 << (uVar15 & 0xff) | uVar11 >> iVar14) + param_3 * 0x100000 ^
-              iVar17 * -0x80000000;
-    uVar9 = uVar9 << (uVar15 & 0xff);
-    uVar15 = 0;
-    if (uVar9 != 0) {
-      if (SUB41(uVar9 >> 0x1f,0)) {
-        if ((uVar9 & 0x7fffffff) == 0) {
-          param_4 = param_4 | 0x80000000;
-        }
-        uVar9 = param_1 + 1;
-        param_2 = param_2 + (0xfffffffe < param_1);
-        uVar15 = 0x40000000;
-        param_1 = uVar9 & ~(param_4 >> 0x1f);
-        if ((uVar9 & param_4 >> 0x1f) != 0) {
-          uVar15 = 0xc0000000;
-        }
-      }
-      else {
-        uVar15 = 0xc0000000;
-      }
-    }
-    if ((-1 < (int)(param_2 ^ iVar17 * -0x80000000)) &&
-       ((param_2 & WORD_HEXADECIMAL_7FF00000) != 0 && (WORD_HEXADECIMAL_7FF00000 & ~param_2) != 0)) {
-      return param_1;
-    }
-    if (iVar18 < 0x4000001) {
-      param_2 = param_2 + 0x60000000;
-    }
-    if (0x3ffffff < iVar18) {
-      param_2 = param_2 + 0xa0000000;
-    }
-    uVar9 = uVar15 | 0x13;
-    if (0x3ffffff < iVar18) {
-      uVar9 = uVar15 | 0x10000013;
-    }
-    if (0x4000000 < iVar18) goto LAB_0103ed1c;
-    puVar6 = (uint *)swv_GetFpStatusPtr();
-    param_4 = *puVar6;
-    if ((param_4 & 0x1000000) != 0) {
-      return 0;
-    }
-    if ((param_4 & 0x800) == 0) {
-      if ((int)param_2 < 0) {
-        uVar9 = uVar9 | 0x10000;
-      }
-      uVar15 = param_2 & ~((param_2 >> 0x14) << 0x14);
-      iVar17 = -(param_2 >> 0x14 & 0xfffff7ff);
-      uVar10 = iVar17 + 0x601;
-      uVar16 = uVar15 | 0x100000;
-      if (uVar10 < 0x36) {
-        if (uVar10 == 0x35) {
-          uVar10 = 0;
-          uVar11 = 0x80000000;
-          if (param_1 != 0 || (uVar15 & 0xfffff) != 0) {
-            uVar11 = 0x80000001;
-          }
-        }
-        else if (uVar10 < 0x15) {
-          uVar11 = param_1 << (0x20 - uVar10 & 0xff);
-          uVar10 = uVar16 << (0x20 - uVar10 & 0xff) | param_1 >> (uVar10 & 0xff);
-        }
-        else {
-          uVar15 = iVar17 + 0x5e1;
-          if (uVar10 < 0x20 || uVar15 == 0) {
-            uVar10 = uVar16 << (-uVar15 & 0xff) | param_1 >> (uVar10 & 0xff);
-            uVar11 = param_1 << (-uVar15 & 0xff);
-          }
-          else {
-            uVar10 = uVar16 >> (uVar15 & 0xff);
-            uVar11 = uVar16 << (0x20 - uVar15 & 0xff);
-            if (param_1 != 0) {
-              uVar11 = uVar11 | 1;
-            }
-          }
-        }
-      }
-      else {
-        uVar11 = 1;
-        uVar10 = 0;
-      }
-      if (uVar11 == 0) {
-        return uVar10;
-      }
-      if (SUB41(uVar11 >> 0x1f,0)) {
-        if (((uVar11 & 0x7fffffff) == 0) && (-1 < (int)uVar9 >> 0x1e)) {
-          if ((int)uVar9 >> 0x1e == 0) {
-            uVar10 = uVar10 + 1 & 0xfffffffe;
-          }
-        }
-        else {
-          uVar10 = uVar10 + 1;
-        }
-      }
-      puVar6 = (uint *)swv_GetFpStatusPtr();
-      *puVar6 = *puVar6 | 8;
-      return uVar10;
-    }
-    uVar15 = uVar9 | 0x20000000;
-    goto LAB_0103f9bc;
-  }
-  uVar9 = param_2 * 2;
-  uVar15 = WORD_HEXADECIMAL_07FF0000 * 0x20;
-  bVar19 = uVar9 == uVar15;
-  bVar20 = bVar19 && param_1 == 0;
-  bVar21 = bVar19 || uVar15 <= uVar9;
-  if (!bVar19 && uVar15 > uVar9 || bVar19 && param_1 == 0) {
-    bVar21 = WORD_HEXADECIMAL_07FF0000 * 0x20 <= param_4 * 2;
-    bVar20 = param_4 * 2 == WORD_HEXADECIMAL_07FF0000 * 0x20;
-  }
-  if (bVar20) {
-    bVar21 = true;
-  }
-  uVar9 = WORD_HEXADECIMAL_04000013;
-  if (bVar21 && (!bVar20 || param_3 != 0)) {
-    uVar16 = param_2 * 2 + 0x100000 + (uint)(param_1 != 0);
-    uVar15 = uVar16;
-    if (uVar16 < 0xfff00001) {
-      uVar15 = param_4 * 2 + 0x100000 + (uint)(param_3 != 0);
-    }
-    if (0xfff00000 < uVar15) goto LAB_0103ed1c;
-    uVar15 = WORD_HEXADECIMAL_04000013;
-    if (0xfffff < uVar16) {
-      param_1 = param_3;
-      param_2 = param_4;
-    }
-LAB_0103f924:
-    if ((uVar15 & 0xf) != 9) {
-                    /* WARNING: Could not recover jumptable at 0x0103f938. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      if ((uVar15 & 0xf) != 8) {
-        uVar9 = (*(code *)(in_lr & 0xfffffffc))();
-        return uVar9;
-      }
-      if ((uVar15 & 0x40) == 0) {
-        uVar7 = _UNK_0103f9b4;
-        if ((uVar15 & 0x10) != 0) {
-          uVar7 = 0;
-          param_2 = _UNK_0103f9b8;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f9b0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar9 = (*(code *)(in_lr & 0xfffffffc))(uVar7,param_2);
-        return uVar9;
-      }
-      if ((uVar15 & 0x10000) != 0) {
-                    /* WARNING: Could not recover jumptable at 0x0103f984. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar9 = (*(code *)(in_lr & 0xfffffffc))(0,0);
-        return uVar9;
-      }
-      if ((uVar15 & 0x20) == 0) {
-        if ((uVar15 & 0x10) == 0) {
-          uVar15 = 0x7fffffff;
-          uVar9 = param_2;
-          param_2 = param_1;
-        }
-        else {
-          uVar9 = 0x7fffffff;
-          uVar15 = 0xffffffff;
-        }
-        if ((param_2 & 0x80000000) != 0) {
-          uVar15 = ~uVar15;
-          uVar9 = ~uVar9;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f978. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar9 = (*(code *)(in_lr & 0xfffffffc))(uVar15,uVar9);
-        return uVar9;
-      }
-      uVar7 = 0xffffffff;
-      uVar8 = 0xffffffff;
-      if ((param_3 & 0x80000000) != 0) {
-        uVar7 = 0;
-        uVar8 = 0;
-      }
-                    /* WARNING: Could not recover jumptable at 0x0103f99c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      uVar9 = (*(code *)(in_lr & 0xfffffffc))(uVar7,uVar8);
-      return uVar9;
-    }
-    uVar9 = 8;
-    goto LAB_0103f9e0;
-  }
-  if ((param_1 != 0 || (param_2 & 0x7fffffff) != 0) && (param_3 != 0 || (param_4 & 0x7fffffff) != 0)
-     ) {
-    return 0;
-  }
-LAB_0103ed1c:
-  if ((uVar9 & 0x10) == 0) {
-    param_3 = param_2;
-  }
-  puVar6 = (uint *)swv_GetFpStatusPtr();
-  uVar16 = *puVar6;
-  if ((uVar9 & ~(uVar16 << 0x12) & 0x30000000) != 0) {
-    uVar9 = uVar9 | 0x40000000;
-  }
-  uVar15 = uVar9 | uVar16 & 0x1c00000;
-  *puVar6 = uVar16 | (uVar9 & 0x7fffffff) >> 0x1a;
-  bVar20 = (uVar9 & 0xf) != 8;
-  if (bVar20) {
-    uVar9 = uVar9 & 0x70;
-    uVar15 = uVar15 | uVar9 << 3;
-  }
-  else {
-    uVar9 = 0x20000;
-  }
-  if (!bVar20 && (uVar9 & ~uVar15) == 0) {
-    uVar15 = uVar15 | 0xc00000;
-  }
-  if ((uVar15 & 0x20000000) == 0) {
-    if ((uVar15 & 0x10000000) == 0) {
-      if ((uVar15 & 0x40000000) != 0) {
-        uVar16 = uVar16 & 0x1000;
-        goto joined_r0x0103edcc;
-      }
-      if ((uVar15 & 0x8000000) == 0) {
-        if ((uVar16 & 0x100) == 0) {
-          param_3 = param_2;
-          if ((uVar15 & 0x80) == 0) {
-            param_3 = param_1;
-          }
-          param_3 = param_3 & 0x80000000;
-          if ((uVar15 & 0x10) == 0) {
-            param_1 = WORD_HEXADECIMAL_7FC00000 | param_3;
-          }
-          else {
-            param_2 = DOUBLE_NOT_A_NUMBER_HIGH_WORD | param_3;
-            param_1 = DOUBLE_NOT_A_NUMBER_LOW_WORD;
-          }
-          goto LAB_0103f924;
-        }
-      }
-      else if ((uVar16 & 0x200) == 0) {
-        if ((uVar15 & 0x10) == 0) {
-          param_2 = param_1 ^ param_3;
-        }
-        else {
-          param_2 = param_2 ^ param_4;
-        }
-        goto LAB_0103ee14;
-      }
-    }
-    else if ((uVar16 & 0x400) == 0) {
-      if ((uVar15 & 0x80) == 0) {
-        param_2 = param_1 & 0x80000000;
-      }
-      else {
-        param_2 = param_2 & 0x80000000;
-      }
-LAB_0103ee14:
-      uVar9 = INTEGER_0;
-      if ((uVar15 & 0x10) == 0) {
-        uVar9 = WORD_HEXADECIMAL_7F800000 | param_2 & 0x80000000;
-      }
-      return uVar9;
-    }
-  }
-  else {
-    uVar16 = uVar16 & 0x800;
-joined_r0x0103edcc:
-    if (uVar16 == 0) {
-      return param_1;
-    }
-  }
-LAB_0103f9bc:
-  uVar9 = FUN_010019e0(param_1,param_2,param_3,param_4,uVar15,in_lr,uVar15,in_lr);
-  if ((uVar15 & 0xf) != 9) {
-    return uVar9;
-  }
-LAB_0103f9e0:
-  if ((uVar15 & 0x100000) == 0) {
-    return (uint)((uVar15 & uVar9 << 0x10) != 0);
-  }
-  if ((uVar15 & 0xf0000) != 0) {
-    if ((uVar9 & 8) == 0) {
-      return 2 - uVar9;
-    }
-    return uVar9;
-  }
-  uVar15 = uVar9 << 0x1d;
-  if ((bool)((byte)(uVar9 >> 3) & 1)) {
-    uVar15 = uVar15 | 0x30000000;
-  }
-  puVar6 = (uint *)swv_GetFpStatusPtr();
-  *puVar6 = *puVar6 & 0xfffffff | uVar15;
-  return uVar9;
-}
-
-/* ==== 0x0103E620  (file offset 0x3E620)  FUN_0103e620 ================================================ */
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-
-uint FUN_0103e620(uint param_1,uint param_2,uint param_3,uint param_4)
+/* ==== 0x0103E36C  (file offset 0x3E36C)  swv_dmul ==================================================== */
+/* The soft-float library's double-precision multiply, ARM's fplib _dmul (__aeabi_dmul in the run-time
+   ABI). Returns a * b, a, b and the result float64 (in r0:r1 and r2:r3, low word first). Special
+   operands (0x0103e5c0, 0x0103e49c): a NaN takes the shared NaN choice (0x0103da50; a signalling one is
+   invalid, otherwise the first NaN as it is); Inf * 0 is invalid (WORD_HEXADECIMAL_04000013: invalid,
+   double precision, operation 3); Inf * x is +-Inf and 0 * x +-0, the sign the two signs' exclusive or.
+   A denormal operand is normalized first (0x0103e4c8, 0x0103e544). Otherwise the exponent is ea + eb -
+   1020 (in units of 0x10000, the sign at bit 0), the mantissas, the hidden bit at 20 of the high words,
+   are multiplied in four 32 x 32 products (umull) into 128 bits, the lowest word kept as a sticky bit
+   (0x0103e3d8), and the product's top 53 bits taken by a shift of 20, or 21 when it reached 2 (`cmp r3,
+   #0x200`), which also adds one to the exponent. It is rounded to nearest, ties to even (a tie flagged
+   in r3's bit 31, 0x0103e424), the exception word's top bits saying how: 0 exact, 0x40000000 up,
+   0xc0000000 down (a tie to even counts as rounded down). Out of range (0x0103e47c), the exponent
+   wrapped by 1536:
+     overflow: the library's exception code (0x0103ed1c): the sticky flags, then +-Inf or the trap
+       (status 0x400);
+     underflow: the denormal code (0x0103eaec): flush to zero (bit 24) gives +-0, the trap (status
+       0x800), or the denormal, rounded to nearest even again (a tie settled by the first rounding: up
+       if that went down, kept if it went up), setting the underflow flag (bit 3) when bits are lost;
+       rounding never signals inexact.
+   The listing's fourth swv_GetFpStatusPtr call, after the trap, is the compare routines' result code
+   (0x0103f9e0), which a multiply never reaches; it is not written. The trap gets r0 - r3 as the binary
+   leaves them: the result's words, in r2 the exponent the shift computed (-4 + its own + 0 or 1), in r3
+   the product's top word (or the status word, after an underflow).
+   The same code, word for word apart from the branch and call offsets, as kh.mod's double_multiply
+   (0x00125734; kh_mod.c), from which this rewrite is taken. Verified against the binary under emulation
+   (unicorn; swv_GetFpStatusPtr and the trap float_raise_exception stubbed): 150,000 cases (special values
+   under the status words, the trap and flush-to-zero status words, edge and random operands), the
+   result, the status word, the trap's arguments and the swv_GetFpStatusPtr calls the same, 0
+   mismatches. */
+float64 swv_dmul(float64 a,float64 b)
 
 {
-  uint uVar1;
-  uint *puVar2;
-  undefined4 uVar3;
-  uint uVar4;
-  undefined4 uVar5;
-  uint uVar6;
-  uint uVar7;
-  uint uVar8;
-  uint uVar9;
-  int iVar10;
-  int iVar11;
-  uint in_lr;
-  bool bVar12;
-  bool bVar13;
-  bool bVar14;
-  
-  uVar4 = WORD_HEXADECIMAL_04000015;
-  if ((WORD_HEXADECIMAL_07FF0000 & ~(param_2 >> 4)) == 0 || (WORD_HEXADECIMAL_07FF0000 & ~(param_4 >> 4)) == 0) {
-    uVar7 = param_2 * 2;
-    uVar8 = WORD_HEXADECIMAL_07FF0000 * 0x20;
-    bVar13 = uVar7 == uVar8;
-    bVar12 = bVar13 && param_1 == 0;
-    bVar14 = bVar13 || uVar8 <= uVar7;
-    if (!bVar13 && uVar8 > uVar7 || bVar13 && param_1 == 0) {
-      bVar14 = WORD_HEXADECIMAL_07FF0000 * 0x20 <= param_4 * 2;
-      bVar12 = param_4 * 2 == WORD_HEXADECIMAL_07FF0000 * 0x20;
-    }
-    if (bVar12) {
-      bVar14 = true;
-    }
-    if (bVar14 && (!bVar12 || param_3 != 0)) {
-      uVar8 = param_2 * 2 + 0x100000 + (uint)(param_1 != 0);
-      uVar7 = uVar8;
-      if (uVar8 < 0xfff00001) {
-        uVar7 = param_4 * 2 + 0x100000 + (uint)(param_3 != 0);
-      }
-      if (0xfff00000 < uVar7) goto LAB_0103ed1c;
-      uVar7 = WORD_HEXADECIMAL_04000015;
-      if (0xfffff < uVar8) {
-        param_1 = param_3;
-        param_2 = param_4;
-      }
-LAB_0103f924:
-      if ((uVar7 & 0xf) != 9) {
-                    /* WARNING: Could not recover jumptable at 0x0103f938. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        if ((uVar7 & 0xf) != 8) {
-          uVar4 = (*(code *)(in_lr & 0xfffffffc))();
-          return uVar4;
+  uint32 aLow = a.low;      /* the operands' words, worked on as the binary's r0 - r3 */
+  uint32 aHigh = a.high;
+  uint32 bLow = b.low;
+  uint32 bHigh = b.high;
+  float64 result;
+  uint64 product;
+  uint32 *status;
+  uint32 word;        /* the status word */
+  uint32 control = 0; /* ip: the exception word, see above */
+  uint32 exponent;    /* lr: the result's exponent at bit 16, its sign at bit 0 */
+  uint32 multiplierExponent;   /* r5 */
+  uint32 top;         /* r3: the product's top word (bits 96 - 127) */
+  uint32 middle;      /* r5: bits 64 - 95 */
+  uint32 bottom;      /* r6: bits 32 - 63, a sticky bit for the lowest word */
+  uint32 sum;
+  uint32 carry;
+  uint32 normalize;   /* r12: the product's shift, 20 or 21 */
+  uint32 shift;
+  uint32 lost;        /* the bits rounded away, the first (the round bit) at bit 31 */
+  uint32 negative;
+  uint32 x;
+  uint32 y;
+  int32 zeros;
+  int32 tail = 0;     /* where the result goes: 0 the product, 2 the denormal code (0x0103eaec),
+                         3 the exception code (0x0103ed1c), 4 the NaN choice (0x0103da50), 5 the
+                         trap (0x0103f9bc) */
+  int32 multiplies = 0;   /* both operands finite and nonzero: multiply (0x0103e398) */
+
+  if ((WORD_HEXADECIMAL_07FF0000 & ~(aHigh >> 4)) == 0 ||
+      (WORD_HEXADECIMAL_07FF0000 & ~(bHigh >> 4)) == 0) {   /* an Inf or NaN operand (0x0103e5c0) */
+    control = WORD_HEXADECIMAL_04000013;
+    x = aHigh << 1;
+    y = bHigh << 1;
+    if (x > 0xffe00000 || (x == 0xffe00000 && aLow != 0) ||
+        y > 0xffe00000 || (y == 0xffe00000 && bLow != 0))
+      tail = 4;
+    else if ((aLow | aHigh << 1) == 0 || (bLow | bHigh << 1) == 0)
+      tail = 3;                                                  /* Inf * 0: invalid */
+    else                                                         /* Inf * x */
+      return MAKE_WORDS(result,((aHigh ^ bHigh) & 0x80000000) | 0x7ff00000,0);
+  }
+  else {
+    exponent = (WORD_HEXADECIMAL_07FF0000 & aHigh >> 4) | (aHigh ^ bHigh) >> 31;
+    multiplierExponent = WORD_HEXADECIMAL_07FF0000 & bHigh >> 4;
+    if (multiplierExponent == 0 || (aHigh & 0x7ff00000) == 0) {   /* a zero or denormal (0x0103e49c) */
+      if ((aLow | aHigh << 1) == 0 || (bLow | bHigh << 1) == 0)
+        return MAKE_WORDS(result,exponent << 31,0);              /* 0 * x: +-0 */
+      if (multiplierExponent == 0) {
+        multiplierExponent += 0x10000;   /* a denormal b: normalized (0x0103e544) */
+        bHigh &= ~0x80000000;
+        if ((bHigh | bLow >> 12) == 0) {
+          bLow <<= 20;
+          multiplierExponent -= 0x140000;
         }
-        if ((uVar7 & 0x40) == 0) {
-          uVar3 = _UNK_0103f9b4;
-          if ((uVar7 & 0x10) != 0) {
-            uVar3 = 0;
-            param_2 = _UNK_0103f9b8;
-          }
-                    /* WARNING: Could not recover jumptable at 0x0103f9b0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-          uVar4 = (*(code *)(in_lr & 0xfffffffc))(uVar3,param_2);
-          return uVar4;
+        if (bHigh == 0) {
+          bHigh = bLow >> 12;
+          bLow <<= 20;
+          multiplierExponent -= 0x140000;
         }
-        if ((uVar7 & 0x10000) != 0) {
-                    /* WARNING: Could not recover jumptable at 0x0103f984. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-          uVar4 = (*(code *)(in_lr & 0xfffffffc))(0,0);
-          return uVar4;
+        zeros = 0;
+        if ((bHigh >> 5) == 0) {
+          bHigh <<= 16;
+          zeros += 16;
         }
-        if ((uVar7 & 0x20) == 0) {
-          if ((uVar7 & 0x10) == 0) {
-            uVar7 = 0x7fffffff;
-            uVar4 = param_2;
-            param_2 = param_1;
-          }
-          else {
-            uVar4 = 0x7fffffff;
-            uVar7 = 0xffffffff;
-          }
-          if ((param_2 & 0x80000000) != 0) {
-            uVar7 = ~uVar7;
-            uVar4 = ~uVar4;
-          }
-                    /* WARNING: Could not recover jumptable at 0x0103f978. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-          uVar4 = (*(code *)(in_lr & 0xfffffffc))(uVar7,uVar4);
-          return uVar4;
+        if ((bHigh >> 13) == 0) {
+          bHigh <<= 8;
+          zeros += 8;
         }
-        uVar3 = 0xffffffff;
-        uVar5 = 0xffffffff;
-        if ((param_3 & 0x80000000) != 0) {
-          uVar3 = 0;
-          uVar5 = 0;
+        if ((bHigh >> 17) == 0) {
+          bHigh <<= 4;
+          zeros += 4;
         }
-                    /* WARNING: Could not recover jumptable at 0x0103f99c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar4 = (*(code *)(in_lr & 0xfffffffc))(uVar3,uVar5);
-        return uVar4;
+        if ((bHigh >> 19) == 0) {
+          bHigh <<= 2;
+          zeros += 2;
+        }
+        if ((bHigh >> 20) == 0) {
+          bHigh <<= 1;
+          zeros += 1;
+        }
+        multiplierExponent -= (uint32)zeros << 16;
+        bHigh |= SHIFT_RIGHT(bLow,32 - zeros);
+        bLow <<= zeros;
       }
-      uVar4 = 8;
-      goto LAB_0103f9e0;
+      if ((exponent & ~1u) == 0) {
+        exponent += 0x10000;   /* a denormal a: normalized (0x0103e4c8) */
+        aHigh &= ~0x80000000;
+        if ((aHigh | aLow >> 12) == 0) {
+          aLow <<= 20;
+          exponent -= 0x140000;
+        }
+        if (aHigh == 0) {
+          aHigh = aLow >> 12;
+          aLow <<= 20;
+          exponent -= 0x140000;
+        }
+        zeros = 0;
+        if ((aHigh >> 5) == 0) {
+          aHigh <<= 16;
+          zeros += 16;
+        }
+        if ((aHigh >> 13) == 0) {
+          aHigh <<= 8;
+          zeros += 8;
+        }
+        if ((aHigh >> 17) == 0) {
+          aHigh <<= 4;
+          zeros += 4;
+        }
+        if ((aHigh >> 19) == 0) {
+          aHigh <<= 2;
+          zeros += 2;
+        }
+        if ((aHigh >> 20) == 0) {
+          aHigh <<= 1;
+          zeros += 1;
+        }
+        exponent -= (uint32)zeros << 16;
+        aHigh |= SHIFT_RIGHT(aLow,32 - zeros);
+        aLow <<= zeros;
+      }
     }
-    uVar7 = ~(param_2 >> 0x14) << 0x15;
-    if (uVar7 != 0) {
-      if (uVar7 < 0xffe00000) {
-        return param_1;
+    multiplies = 1;
+  }
+  if (multiplies) {                       /* 0x0103e398 */
+    exponent = exponent + multiplierExponent - 0x3fc0000;
+    aHigh = (aHigh & 0x1fffff) | 0x100000;
+    bHigh = (bHigh & 0x1fffff) | 0x100000;
+    MULTIPLY_WORDS(product,aHigh,bLow);   /* the four products, added as the binary does */
+    bottom = product.low;
+    middle = product.high;
+    MULTIPLY_WORDS(product,aLow,bHigh);
+    bottom += product.low;
+    carry = bottom < product.low;
+    sum = middle + product.high;
+    middle = sum + carry;
+    carry = sum < product.high || middle < sum;
+    MULTIPLY_WORDS(product,aHigh,bHigh);
+    top = product.high + carry;
+    sum = product.low;
+    MULTIPLY_WORDS(product,aLow,bLow);
+    bottom += product.high;
+    carry = bottom < product.high;
+    x = middle + sum;
+    middle = x + carry;
+    top += x < sum || middle < x;
+    if (product.low != 0)
+      bottom |= 1;                        /* the lowest word, as a sticky bit */
+    normalize = 20 + (top >= 0x200);
+    bLow = 0xfffffffc + (uint32)((int32)exponent >> 16) + (top >= 0x200);   /* r2 */
+    shift = 32 - normalize;
+    aHigh = top << shift | middle >> normalize;
+    aLow = middle << shift | bottom >> normalize;
+    aHigh = (aHigh + (bLow << 20)) ^ exponent << 31;
+    lost = bottom << shift;
+    if (lost != 0) {                      /* round */
+      if ((lost & 0x80000000) == 0)
+        control = 0xc0000000;             /* rounded down */
+      else {
+        if ((lost << 1) == 0)
+          top |= 0x80000000;              /* a tie */
+        aLow++;
+        aHigh += aLow == 0;
+        control = 0x40000000;             /* rounded up */
+        if (aLow & top >> 31)
+          control = 0xc0000000;           /* a tie to even: in effect rounded down */
+        aLow &= ~(top >> 31);
       }
-      if (param_1 == 0 && (param_2 & 0x7fffffff) == 0) {
-        return param_1;
-      }
-      uVar7 = 0x15;
-      uVar4 = param_1;
-      puVar2 = (uint *)swv_GetFpStatusPtr();
-      if ((*puVar2 & 0x1000000) != 0) {
-        return 0;
-      }
-      if ((*puVar2 & 0x800) == 0) {
-        return uVar4;
-      }
-      uVar8 = param_2 >> 0x1f | 0x6000000;
-      param_2 = param_2 & 0x7fffffff;
-      if (param_2 == 0 && uVar4 >> 0xc == 0) {
-        uVar4 = uVar4 << 0x14;
-        uVar8 = uVar8 - 0x140000;
-      }
-      if (param_2 == 0) {
-        param_2 = uVar4 >> 0xc;
-        uVar4 = uVar4 << 0x14;
-        uVar8 = uVar8 - 0x140000;
-      }
-      iVar10 = 0;
-      if (param_2 >> 5 == 0) {
-        param_2 = param_2 << 0x10;
-        iVar10 = 0x10;
-      }
-      if (param_2 >> 0xd == 0) {
-        param_2 = param_2 << 8;
-        iVar10 = iVar10 + 8;
-      }
-      if (param_2 >> 0x11 == 0) {
-        param_2 = param_2 << 4;
-        iVar10 = iVar10 + 4;
-      }
-      if (param_2 >> 0x13 == 0) {
-        param_2 = param_2 << 2;
-        iVar10 = iVar10 + 2;
-      }
-      if (param_2 >> 0x14 == 0) {
-        param_2 = param_2 << 1;
-        iVar10 = iVar10 + 1;
-      }
-      param_1 = uVar4 << iVar10;
-      param_3 = 0x20 - iVar10;
-      param_2 = ((param_2 | uVar4 >> (param_3 & 0xff)) ^ uVar8 * -0x80000000) +
-                (uVar8 + iVar10 * -0x10000 & 0xfffffffe) * 0x10;
-      param_4 = param_1;
-      goto LAB_0103ed14;
     }
-LAB_0103ed1c:
-    if ((WORD_HEXADECIMAL_04000015 & 0x10) == 0) {
-      param_3 = param_2;
+    if ((int32)(aHigh ^ exponent << 31) >= 0 && (aHigh & WORD_HEXADECIMAL_7FF00000) != 0 &&
+        (WORD_HEXADECIMAL_7FF00000 & ~aHigh) != 0)
+      return MAKE_WORDS(result,aHigh,aLow);
+    control |= 0x13;                      /* out of range (0x0103e47c): the exponent wrapped by 1536 */
+    if ((int32)exponent <= 0x4000000)
+      aHigh += 0x60000000;
+    if ((int32)exponent >= 0x4000000) {
+      aHigh -= 0x60000000;
+      control |= 0x10000000;              /* overflow */
     }
-    puVar2 = (uint *)swv_GetFpStatusPtr();
-    uVar8 = *puVar2;
-    if ((uVar4 & ~(uVar8 << 0x12) & 0x30000000) != 0) {
-      uVar4 = uVar4 | 0x40000000;
+    bHigh = top;
+    tail = (int32)exponent <= 0x4000000 ? 2 : 3;
+  }
+  if (tail == 4) {                      /* a NaN operand (0x0103da50) */
+    x = 0x100000 + (aHigh << 1) + (aLow != 0);   /* above 0xfff00000: a signalling NaN */
+    y = 0x100000 + (bHigh << 1) + (bLow != 0);
+    if (x <= 0xfff00000 && y <= 0xfff00000) {
+      if (x >= 0x100000)
+        return MAKE_WORDS(result,bHigh,bLow);   /* the first quiet NaN, as it is */
+      return MAKE_WORDS(result,aHigh,aLow);
     }
-    uVar7 = uVar4 | uVar8 & 0x1c00000;
-    *puVar2 = uVar8 | (uVar4 & 0x7fffffff) >> 0x1a;
-    bVar12 = (uVar4 & 0xf) != 8;
-    if (bVar12) {
-      uVar4 = uVar4 & 0x70;
-      uVar7 = uVar7 | uVar4 << 3;
+    tail = 3;                           /* a signalling NaN: invalid */
+  }
+  if (tail == 2) {                      /* 0x0103eaec: a denormal result */
+    status = swv_GetFpStatusPtr();
+    word = *status;
+    if (word & 0x1000000)
+      return MAKE_WORDS(result,aHigh & 0x80000000,0);   /* flush to zero */
+    if (word & 0x800) {                 /* underflow trapped */
+      bHigh = word;
+      control |= 0x20000000;
+      tail = 5;
     }
     else {
-      uVar4 = 0x20000;
-    }
-    if (!bVar12 && (uVar4 & ~uVar7) == 0) {
-      uVar7 = uVar7 | 0xc00000;
-    }
-    if ((uVar7 & 0x20000000) == 0) {
-      if ((uVar7 & 0x10000000) == 0) {
-        if ((uVar7 & 0x40000000) != 0) {
-          uVar8 = uVar8 & 0x1000;
-          goto joined_r0x0103edcc;
-        }
-        if ((uVar7 & 0x8000000) == 0) {
-          if ((uVar8 & 0x100) == 0) {
-            param_3 = param_2;
-            if ((uVar7 & 0x80) == 0) {
-              param_3 = param_1;
-            }
-            param_3 = param_3 & 0x80000000;
-            if ((uVar7 & 0x10) == 0) {
-              param_1 = WORD_HEXADECIMAL_7FC00000 | param_3;
-            }
-            else {
-              param_2 = DOUBLE_NOT_A_NUMBER_HIGH_WORD | param_3;
-              param_1 = DOUBLE_NOT_A_NUMBER_LOW_WORD;
-            }
-            goto LAB_0103f924;
-          }
-        }
-        else if ((uVar8 & 0x200) == 0) {
-          if ((uVar7 & 0x10) == 0) {
-            param_2 = param_1 ^ param_3;
-          }
-          else {
-            param_2 = param_2 ^ param_4;
-          }
-          goto LAB_0103ee14;
-        }
+      negative = aHigh & 0x80000000;
+      shift = 0x601 - (aHigh >> 20 & 0x7ff);   /* the right shift into the denormal */
+      aHigh = (aHigh & 0xfffff) | 0x100000;
+      if (shift > 53) {
+        lost = 1;
+        aHigh = 0;
+        aLow = 0;
       }
-      else if ((uVar8 & 0x400) == 0) {
-        if ((uVar7 & 0x80) == 0) {
-          param_2 = param_1 & 0x80000000;
-        }
-        else {
-          param_2 = param_2 & 0x80000000;
-        }
-LAB_0103ee14:
-        uVar4 = INTEGER_0;
-        if ((uVar7 & 0x10) == 0) {
-          uVar4 = WORD_HEXADECIMAL_7F800000 | param_2 & 0x80000000;
-        }
-        return uVar4;
+      else if (shift == 53) {
+        lost = 0x80000000 + ((aLow | aHigh << 12) != 0);
+        aHigh = 0;
+        aLow = 0;
       }
-    }
-    else {
-      uVar8 = uVar8 & 0x800;
-joined_r0x0103edcc:
-      if (uVar8 == 0) {
-        return param_1;
+      else if (shift < 21) {
+        lost = SHIFT_LEFT(aLow,32 - shift);
+        aLow = SHIFT_LEFT(aHigh,32 - shift) | SHIFT_RIGHT(aLow,shift);
+        aHigh = SHIFT_RIGHT(aHigh,shift);
       }
-    }
-  }
-  else {
-    uVar7 = WORD_HEXADECIMAL_07FF0000 & param_2 >> 4;
-    uVar8 = WORD_HEXADECIMAL_07FF0000 & param_4 >> 4;
-    bVar12 = uVar8 == 0;
-    if (SCARRY4(param_2,-0x80000000)) {
-      uVar8 = uVar8 | 5;
-    }
-    if (bVar12 || (param_2 & WORD_HEXADECIMAL_07FF0000 << 4) == 0) {
-      if (param_3 == 0 && (param_4 & 0x7fffffff) == 0) goto LAB_0103ed1c;
-      if (param_1 == 0 && (param_2 & 0x7fffffff) == 0) {
-        return param_1;
-      }
-      if (uVar8 >> 0x10 == 0) {
-        iVar10 = uVar8 + 0x10000;
-        param_4 = param_4 & 0x7fffffff;
-        if (param_4 == 0 && param_3 >> 0xc == 0) {
-          param_3 = param_3 << 0x14;
-          iVar10 = uVar8 - 0x130000;
-        }
-        uVar4 = param_3;
-        if (param_4 == 0) {
-          param_4 = param_3 >> 0xc;
-          uVar4 = param_3 << 0x14;
-          iVar10 = iVar10 + -0x140000;
-        }
-        iVar11 = 0;
-        if (param_4 >> 5 == 0) {
-          param_4 = param_4 << 0x10;
-          iVar11 = 0x10;
-        }
-        if (param_4 >> 0xd == 0) {
-          param_4 = param_4 << 8;
-          iVar11 = iVar11 + 8;
-        }
-        if (param_4 >> 0x11 == 0) {
-          param_4 = param_4 << 4;
-          iVar11 = iVar11 + 4;
-        }
-        if (param_4 >> 0x13 == 0) {
-          param_4 = param_4 << 2;
-          iVar11 = iVar11 + 2;
-        }
-        if (param_4 >> 0x14 == 0) {
-          param_4 = param_4 << 1;
-          iVar11 = iVar11 + 1;
-        }
-        uVar8 = iVar10 + iVar11 * -0x10000;
-        param_3 = uVar4 << iVar11;
-        param_4 = param_4 | uVar4 >> (0x20U - iVar11 & 0xff);
-      }
-      if (uVar7 >> 0x10 == 0) {
-        iVar10 = uVar7 + 0x10000;
-        param_2 = param_2 & 0x7fffffff;
-        if (param_2 == 0 && param_1 >> 0xc == 0) {
-          param_1 = param_1 << 0x14;
-          iVar10 = uVar7 - 0x130000;
-        }
-        uVar4 = param_1;
-        if (param_2 == 0) {
-          param_2 = param_1 >> 0xc;
-          uVar4 = param_1 << 0x14;
-          iVar10 = iVar10 + -0x140000;
-        }
-        iVar11 = 0;
-        if (param_2 >> 5 == 0) {
-          param_2 = param_2 << 0x10;
-          iVar11 = 0x10;
-        }
-        if (param_2 >> 0xd == 0) {
-          param_2 = param_2 << 8;
-          iVar11 = iVar11 + 8;
-        }
-        if (param_2 >> 0x11 == 0) {
-          param_2 = param_2 << 4;
-          iVar11 = iVar11 + 4;
-        }
-        if (param_2 >> 0x13 == 0) {
-          param_2 = param_2 << 2;
-          iVar11 = iVar11 + 2;
-        }
-        if (param_2 >> 0x14 == 0) {
-          param_2 = param_2 << 1;
-          iVar11 = iVar11 + 1;
-        }
-        uVar7 = iVar10 + iVar11 * -0x10000;
-        param_1 = uVar4 << iVar11;
-        param_2 = param_2 | uVar4 >> (0x20U - iVar11 & 0xff);
-      }
-    }
-    uVar4 = param_2 & ~(WORD_HEXADECIMAL_07FF0000 << 5) | 0x100000;
-    uVar6 = param_4 & ~(WORD_HEXADECIMAL_07FF0000 << 5) | 0x100000;
-    uVar9 = uVar8 - 0x10000;
-LAB_0103e664:
-    if ((int)uVar9 < (int)uVar7) {
-LAB_0103e66c:
-      uVar8 = uVar7 - 0x10000;
-      bVar12 = param_1 < param_3;
-      param_1 = param_1 - param_3;
-      uVar4 = uVar4 - (uVar6 + bVar12);
-      if ((int)uVar4 < 0) {
-        bVar12 = param_1 != 0;
-        param_1 = -param_1;
-        uVar4 = -(uVar4 + bVar12);
-        uVar9 = uVar9 ^ 1;
-      }
-      if ((uVar4 & 0x1e0000) == 0) {
-        uVar4 = uVar4 & 0x7fffffff;
-        if (uVar4 == 0 && param_1 >> 0xc == 0) {
-          param_1 = param_1 << 0x14;
-          uVar7 = uVar7 - 0x140000;
-        }
-        uVar1 = param_1;
-        if (uVar4 == 0) {
-          uVar4 = param_1 >> 0xc;
-          uVar1 = param_1 << 0x14;
-          uVar7 = uVar7 - 0x140000;
-        }
-        iVar10 = 0;
-        if (uVar4 >> 5 == 0) {
-          uVar4 = uVar4 << 0x10;
-          iVar10 = 0x10;
-        }
-        if (uVar4 >> 0xd == 0) {
-          uVar4 = uVar4 << 8;
-          iVar10 = iVar10 + 8;
-        }
-        if (uVar4 >> 0x11 == 0) {
-          uVar4 = uVar4 << 4;
-          iVar10 = iVar10 + 4;
-        }
-        if (uVar4 >> 0x13 == 0) {
-          uVar4 = uVar4 << 2;
-          iVar10 = iVar10 + 2;
-        }
-        if (uVar4 >> 0x14 == 0) {
-          uVar4 = uVar4 << 1;
-          iVar10 = iVar10 + 1;
-        }
-        uVar7 = uVar7 + iVar10 * -0x10000;
-        param_1 = uVar1 << iVar10;
-        uVar8 = 0x20 - iVar10;
-        uVar4 = uVar4 | uVar1 >> (uVar8 & 0xff);
+      else if (shift <= 32) {
+        lost = SHIFT_LEFT(aLow,32 - shift);
+        aLow = SHIFT_LEFT(aHigh,32 - shift) | SHIFT_RIGHT(aLow,shift);
+        aHigh = 0;
       }
       else {
-        for (; (uVar4 & 0x100000) == 0; uVar4 = uVar4 * 2 - iVar10) {
-          iVar10 = (int)param_1 >> 0x1f;
-          param_1 = param_1 << 1;
-          uVar7 = uVar7 - 0x10000;
+        lost = SHIFT_LEFT(aHigh,64 - shift) | (aLow != 0);
+        aLow = SHIFT_RIGHT(aHigh,shift - 32);
+        aHigh = 0;
+      }
+      aHigh |= negative;
+      if (lost == 0)
+        return MAKE_WORDS(result,aHigh,aLow);
+      if (lost & 0x80000000) {
+        x = (uint32)((int32)control >> 30);   /* a tie: by how the first rounding went */
+        if ((lost << 1) != 0 || (int32)x < 0 || x == 0) {
+          aLow++;
+          aHigh += aLow == 0;
+          if ((lost << 1) == 0 && x == 0)
+            aLow &= ~1u;                /* a true tie: to even */
         }
       }
-      goto LAB_0103e664;
+      status = swv_GetFpStatusPtr();
+      *status |= 8;                     /* the underflow flag */
+      return MAKE_WORDS(result,aHigh,aLow);
     }
-    if (param_1 == 0 && (uVar4 & 0x7fffffff) == 0) {
-      return 0;
-    }
-    if ((int)uVar7 >> 0x10 < (int)uVar9 >> 0x10) goto LAB_0103e75c;
-    bVar12 = uVar6 <= uVar4;
-    if (uVar4 == uVar6) {
-      bVar12 = param_3 <= param_1;
-    }
-    if (uVar4 != uVar6 || param_1 != param_3) {
-      if (!bVar12) goto LAB_0103e75c;
-      iVar10 = (int)param_3 >> 0x1f;
-      param_3 = param_3 << 1;
-      uVar6 = uVar6 * 2 - iVar10;
-      goto LAB_0103e66c;
-    }
-    if (uVar8 >> 0x10 == uVar7 >> 0x10) {
-      uVar9 = uVar9 ^ 1;
-    }
-LAB_0103e75c:
-    if (0xffff < (int)uVar7) {
-      return param_1;
-    }
-    param_2 = (uVar4 + (uVar7 - 0x10000) * 0x10 ^ uVar9 << 0x1f) + 0x60000000;
-    uVar7 = 0x15;
-    puVar2 = (uint *)swv_GetFpStatusPtr();
-    param_4 = *puVar2;
-    if ((param_4 & 0x1000000) != 0) {
-      return 0;
-    }
-    if ((param_4 & 0x800) == 0) {
-      if ((int)param_2 < 0) {
-        uVar7 = uVar7 | 0x10000;
-      }
-      uVar4 = param_2 & ~((param_2 >> 0x14) << 0x14);
-      iVar10 = -(param_2 >> 0x14 & 0xfffff7ff);
-      uVar6 = iVar10 + 0x601;
-      uVar8 = uVar4 | 0x100000;
-      if (uVar6 < 0x36) {
-        if (uVar6 == 0x35) {
-          uVar6 = 0;
-          uVar9 = 0x80000000;
-          if (param_1 != 0 || (uVar4 & 0xfffff) != 0) {
-            uVar9 = 0x80000001;
-          }
-        }
-        else if (uVar6 < 0x15) {
-          uVar9 = param_1 << (0x20 - uVar6 & 0xff);
-          uVar6 = uVar8 << (0x20 - uVar6 & 0xff) | param_1 >> (uVar6 & 0xff);
-        }
-        else {
-          uVar4 = iVar10 + 0x5e1;
-          if (uVar6 < 0x20 || uVar4 == 0) {
-            uVar6 = uVar8 << (-uVar4 & 0xff) | param_1 >> (uVar6 & 0xff);
-            uVar9 = param_1 << (-uVar4 & 0xff);
-          }
-          else {
-            uVar6 = uVar8 >> (uVar4 & 0xff);
-            uVar9 = uVar8 << (0x20 - uVar4 & 0xff);
-            if (param_1 != 0) {
-              uVar9 = uVar9 | 1;
-            }
-          }
-        }
-      }
-      else {
-        uVar9 = 1;
-        uVar6 = 0;
-      }
-      if (uVar9 == 0) {
-        return uVar6;
-      }
-      if (SUB41(uVar9 >> 0x1f,0)) {
-        if (((uVar9 & 0x7fffffff) == 0) && (-1 < (int)uVar7 >> 0x1e)) {
-          if ((int)uVar7 >> 0x1e == 0) {
-            uVar6 = uVar6 + 1 & 0xfffffffe;
-          }
-        }
-        else {
-          uVar6 = uVar6 + 1;
-        }
-      }
-      puVar2 = (uint *)swv_GetFpStatusPtr();
-      *puVar2 = *puVar2 | 8;
-      return uVar6;
-    }
-LAB_0103ed14:
-    uVar7 = uVar7 | 0x20000000;
   }
-  uVar4 = FUN_010019e0(param_1,param_2,param_3,param_4,uVar7,in_lr,uVar7,in_lr);
-  if ((uVar7 & 0xf) != 9) {
-    return uVar4;
-  }
-LAB_0103f9e0:
-  if ((uVar7 & 0x100000) == 0) {
-    return (uint)((uVar7 & uVar4 << 0x10) != 0);
-  }
-  if ((uVar7 & 0xf0000) != 0) {
-    if ((uVar4 & 8) == 0) {
-      return 2 - uVar4;
+  if (tail == 3) {                      /* the library's exception code (0x0103ed1c) */
+    status = swv_GetFpStatusPtr();
+    word = *status;
+    if (control & ~(word << 18) & 0x30000000)
+      control |= 0x40000000;            /* an untrapped overflow is also inexact */
+    word |= (control << 1) >> 27;       /* the sticky flags */
+    control |= word & 0x1c00000;
+    *status = word;
+    control |= (control & 0x70) << 3;   /* 0x80: the result's sign is the high word's */
+    if (control & 0x10000000) {         /* overflow */
+      if ((word & 0x400) == 0)
+        return MAKE_WORDS(result,WORD_HEXADECIMAL_7FF00000 | (aHigh & 0x80000000),INTEGER_0);
     }
-    return uVar4;
+    else if ((word & 0x100) == 0)       /* invalid */
+      return MAKE_WORDS(result,DOUBLE_NOT_A_NUMBER_HIGH_WORD | (aHigh & 0x80000000),
+                        DOUBLE_NOT_A_NUMBER_LOW_WORD);
   }
-  uVar7 = uVar4 << 0x1d;
-  if ((bool)((byte)(uVar4 >> 3) & 1)) {
-    uVar7 = uVar7 | 0x30000000;
-  }
-  puVar2 = (uint *)swv_GetFpStatusPtr();
-  *puVar2 = *puVar2 & 0xfffffff | uVar7;
-  return uVar4;
+  return float_raise_exception(aLow,aHigh,bLow,bHigh,control);
 }
 
-/* ==== 0x0103E908  (file offset 0x3E908)  FUN_0103e908 ================================================ */
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-
-uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4)
+/* ==== 0x0103E620  (file offset 0x3E620)  swv_drem ==================================================== */
+/* The soft-float library's IEEE remainder, ARM's fplib _drem (C's remainder(a, b) / drem; the math
+   library's rem_pio2, math_rem_pio2, is its caller). Returns a - n * b, n the integer nearest a / b,
+   ties to the even n, a, b and the result float64; the result is exact. Special operands (0x0103e8a8,
+   0x0103e78c): a NaN takes the shared NaN choice (0x0103da50); Inf rem b and a rem 0 are invalid
+   (WORD_HEXADECIMAL_04000015: invalid, double precision, operation 5); a rem Inf is a (a denormal a
+   through the denormal check, 0x0103ec50: flush to zero, or the underflow trap); 0 rem b is a. Denormal
+   operands are normalized first. Otherwise the mantissas, the hidden bit at 20 of the high words, are
+   reduced by shift and subtract (0x0103e664): while a's exponent is above b's - 1, b is subtracted at
+   a's exponent; a difference below zero is negated and flips the result's sign (r5 bit 0; bit 2 keeps
+   a's sign), and the difference is normalized again (0x0103e690, or by the leading-zero steps,
+   0x0103e6a8). At b's exponent - 1, a remainder above half of b is reduced once more, against b doubled
+   (0x0103e744), and one of exactly half goes to the even quotient by the last step's exponent
+   (0x0103e750). An exact 0 is +-0, a's sign. Below the smallest exponent the result, its exponent
+   wrapped by 1536, goes to the denormal code (0x0103eaec): flush to zero, the underflow trap, or the
+   denormal; it is exact, so the code's rounding and underflow flag (0x0103ebc0 - 0x0103ec4c) cannot run
+   and are not written, nor is the listing's compare-exit status read (0x0103f9e0).
+   The same code, word for word apart from the branch and call offsets, as kh.mod's double_remainder
+   (0x001259E8; kh_mod.c), from which this rewrite is taken. Verified against the binary under emulation
+   (unicorn; swv_GetFpStatusPtr and the trap float_raise_exception stubbed): 150,000 cases (special values
+   under the status words, the trap and flush-to-zero status words, edge and random operands), the
+   result, the status word, the trap's arguments and the swv_GetFpStatusPtr calls the same, 0
+   mismatches. */
+float64 swv_drem(float64 a,float64 b)
 
 {
-  uint *puVar1;
-  undefined4 uVar2;
-  uint uVar3;
-  undefined4 uVar4;
-  uint uVar5;
-  uint uVar6;
-  uint uVar7;
-  uint uVar8;
-  int iVar9;
-  uint uVar10;
-  char cVar11;
-  uint uVar12;
-  uint in_lr;
-  uint uVar13;
-  bool bVar14;
-  
-  uVar12 = WORD_HEXADECIMAL_04000017;
-  if ((param_2 & 0x7ff00000) != 0) {
-    if ((~param_2 & 0x7ff00000) != 0) {
-      if ((param_2 & 0x80000000) == 0) {
-        cVar11 = (char)(param_2 >> 0x14);
-        param_2 = param_2 & ~((param_2 >> 0x14) << 0x14) | 0x100000;
-        goto LAB_0103e938;
-      }
-      goto LAB_0103ed1c;
+  uint32 aLow = a.low;      /* the operands' words, worked on as the binary's r0 - r3 */
+  uint32 aHigh = a.high;
+  uint32 bLow = b.low;
+  uint32 bHigh = b.high;
+  float64 result;
+  uint32 *status;
+  uint32 word;        /* the status word */
+  uint32 control = 0; /* ip: the exception word */
+  uint32 exponent;    /* r4: a's exponent at bit 16 */
+  uint32 divisorExponent;   /* r5: b's exponent at bit 16 (less one while reducing); bit 0 the
+                               result's sign, bit 2 a's */
+  uint32 previous;    /* r6: the exponent before the last step */
+  uint32 shift;
+  uint32 negative;
+  uint32 x;
+  uint32 y;
+  int32 zeros;
+  int32 step = 0;     /* subtract once more, b doubled (0x0103e74c to 0x0103e66c) */
+  int32 tail = 0;     /* where the result goes: 0 the remainder, 1 the denormal check (0x0103ec50), 2
+                         the denormal code (0x0103eaec), 3 the exception code (0x0103ed1c), 4 the NaN
+                         choice (0x0103da50), 5 the trap (0x0103f9bc) */
+  int32 reduces = 0;  /* both operands finite and nonzero: reduce (0x0103e64c) */
+
+  if ((WORD_HEXADECIMAL_07FF0000 & ~(aHigh >> 4)) == 0 ||
+      (WORD_HEXADECIMAL_07FF0000 & ~(bHigh >> 4)) == 0) {   /* an Inf or NaN operand (0x0103e8a8) */
+    control = WORD_HEXADECIMAL_04000015;
+    x = aHigh << 1;
+    y = bHigh << 1;
+    if (x > 0xffe00000 || (x == 0xffe00000 && aLow != 0) ||
+        y > 0xffe00000 || (y == 0xffe00000 && bLow != 0))
+      tail = 4;
+    else if ((~(aHigh >> 20) << 21) == 0)
+      tail = 3;                                                  /* Inf rem b: invalid */
+    else {                                                       /* a rem Inf: a (0x0103e8d0) */
+      if ((~(aHigh >> 20) << 21) < 0xffe00000 || (aLow | aHigh << 1) == 0)
+        return MAKE_WORDS(result,aHigh,aLow);
+      control = 0x15;                                            /* a denormal a */
+      tail = 1;
     }
-    if (param_1 == 0 && (param_2 & 0xfffff) == 0) {
-      if (-1 < (int)param_2) {
-        return param_1;
-      }
-      goto LAB_0103ed1c;
-    }
-    if ((param_2 & 0x80000) == 0) goto LAB_0103ed1c;
-    uVar3 = WORD_HEXADECIMAL_04000017 & 0x4f;
-    uVar13 = WORD_HEXADECIMAL_04000017;
-    if (uVar3 == 0x48) {
-      param_3 = 0x48;
-      goto LAB_0103ed1c;
-    }
-LAB_0103f924:
-    if ((uVar13 & 0xf) != 9) {
-                    /* WARNING: Could not recover jumptable at 0x0103f938. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      if ((uVar13 & 0xf) != 8) {
-        uVar12 = (*(code *)(in_lr & 0xfffffffc))();
-        return uVar12;
-      }
-      if ((uVar13 & 0x40) == 0) {
-        uVar2 = _UNK_0103f9b4;
-        if ((uVar13 & 0x10) != 0) {
-          uVar2 = 0;
-          param_2 = _UNK_0103f9b8;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f9b0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar12 = (*(code *)(in_lr & 0xfffffffc))(uVar2,param_2);
-        return uVar12;
-      }
-      if ((uVar13 & 0x10000) != 0) {
-                    /* WARNING: Could not recover jumptable at 0x0103f984. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar12 = (*(code *)(in_lr & 0xfffffffc))(0,0);
-        return uVar12;
-      }
-      if ((uVar13 & 0x20) != 0) {
-        uVar2 = 0xffffffff;
-        uVar4 = 0xffffffff;
-        if ((uVar3 & 0x80000000) != 0) {
-          uVar2 = 0;
-          uVar4 = 0;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f99c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar12 = (*(code *)(in_lr & 0xfffffffc))(uVar2,uVar4);
-        return uVar12;
-      }
-      if ((uVar13 & 0x10) == 0) {
-        uVar13 = 0x7fffffff;
-        uVar12 = param_2;
-        param_2 = param_1;
-      }
-      else {
-        uVar12 = 0x7fffffff;
-        uVar13 = 0xffffffff;
-      }
-      if ((param_2 & 0x80000000) != 0) {
-        uVar13 = ~uVar13;
-        uVar12 = ~uVar12;
-      }
-                    /* WARNING: Could not recover jumptable at 0x0103f978. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      uVar12 = (*(code *)(in_lr & 0xfffffffc))(uVar13,uVar12);
-      return uVar12;
-    }
-    uVar12 = 8;
-    goto LAB_0103f9e0;
-  }
-  if (param_1 == 0 && (param_2 & 0xfffff) == 0) {
-    return param_1;
-  }
-  if (-1 < (int)param_2) {
-    cVar11 = '\x01';
-    if (param_2 == 0 && param_1 >> 0xc == 0) {
-      param_1 = param_1 << 0x14;
-      cVar11 = -0x13;
-    }
-    uVar12 = param_1;
-    if (param_2 == 0) {
-      param_2 = param_1 >> 0xc;
-      uVar12 = param_1 << 0x14;
-      cVar11 = cVar11 + -0x14;
-    }
-    iVar9 = 0;
-    if (param_2 >> 5 == 0) {
-      param_2 = param_2 << 0x10;
-      iVar9 = 0x10;
-    }
-    if (param_2 >> 0xd == 0) {
-      param_2 = param_2 << 8;
-      iVar9 = iVar9 + 8;
-    }
-    if (param_2 >> 0x11 == 0) {
-      param_2 = param_2 << 4;
-      iVar9 = iVar9 + 4;
-    }
-    if (param_2 >> 0x13 == 0) {
-      param_2 = param_2 << 2;
-      iVar9 = iVar9 + 2;
-    }
-    if (param_2 >> 0x14 == 0) {
-      param_2 = param_2 << 1;
-      iVar9 = iVar9 + 1;
-    }
-    cVar11 = cVar11 - (char)iVar9;
-    param_1 = uVar12 << iVar9;
-    param_2 = param_2 | uVar12 >> (0x20U - iVar9 & 0xff);
-LAB_0103e938:
-    if ((bool)(cVar11 - 3U & 1)) {
-      iVar9 = (int)param_1 >> 0x1f;
-      param_1 = param_1 << 1;
-      param_2 = param_2 * 2 - iVar9;
-    }
-    uVar12 = param_1 << 10;
-    uVar5 = 0x40000000;
-    uVar6 = 0;
-    uVar3 = (param_2 << 10 | param_1 >> 0x16) + 0xc0000000;
-    uVar13 = 0x10000000;
-    do {
-      uVar7 = uVar3 - uVar5;
-      uVar8 = uVar7;
-      if (uVar5 <= uVar3) {
-        uVar8 = uVar7 - uVar13;
-      }
-      if (uVar5 <= uVar3 && uVar13 <= uVar7) {
-        uVar5 = uVar5 + uVar13 * 2;
-        uVar3 = uVar8;
-      }
-      iVar9 = (int)uVar12 >> 0x1f;
-      uVar12 = uVar12 * 2;
-      uVar3 = uVar3 * 2 - iVar9;
-      bVar14 = (bool)((byte)uVar13 & 1);
-      uVar13 = uVar13 >> 1;
-    } while (uVar13 != 0);
-    uVar8 = uVar3 - (uVar5 + !bVar14);
-    uVar13 = uVar12;
-    if (uVar5 < uVar3 || uVar3 - uVar5 < (uint)bVar14) {
-      if (uVar8 != 0 || uVar8 < (0x7fffffff < uVar12)) {
-        uVar5 = uVar5 + 1;
-        uVar13 = uVar12 + 0x80000000;
-        uVar3 = uVar8 - (0x7fffffff >= uVar12);
-      }
-    }
-    uVar12 = uVar13 << 1;
-    uVar3 = uVar3 * 2 - ((int)uVar13 >> 0x1f);
-    uVar13 = 0x40000000;
-    do {
-      uVar10 = uVar12 - uVar6;
-      uVar7 = uVar3 - (uVar5 + (uVar6 > uVar12));
-      uVar8 = uVar12;
-      if (uVar5 < uVar3 || uVar3 - uVar5 < (uint)(uVar6 <= uVar12)) {
-        if (uVar7 != 0 || uVar7 < (uVar13 <= uVar10)) {
-          uVar6 = uVar6 + uVar13 * 2;
-          uVar8 = uVar10 - uVar13;
-          uVar3 = uVar7 - (uVar13 > uVar10);
-        }
-      }
-      uVar12 = uVar8 << 1;
-      uVar3 = uVar3 * 2 - ((int)uVar8 >> 0x1f);
-      uVar13 = uVar13 >> 1;
-    } while (uVar13 != 0x80);
-    uVar5 = uVar6 >> 10 | uVar5 << 0x16;
-    uVar13 = (uint)((byte)(uVar6 >> 9) & 1);
-    if (uVar13 != 0 || (uVar3 != 0 || uVar12 != 0)) {
-      uVar5 = uVar5 + uVar13;
-      if (uVar3 == 0 && uVar12 == 0) {
-        uVar5 = uVar5 & 0xfffffffe;
-      }
-      return uVar5;
-    }
-    return uVar5;
-  }
-LAB_0103ed1c:
-  if ((WORD_HEXADECIMAL_04000017 & 0x10) == 0) {
-    param_3 = param_2;
-  }
-  puVar1 = (uint *)swv_GetFpStatusPtr();
-  uVar3 = *puVar1;
-  if ((uVar12 & ~(uVar3 << 0x12) & 0x30000000) != 0) {
-    uVar12 = uVar12 | 0x40000000;
-  }
-  uVar13 = uVar12 | uVar3 & 0x1c00000;
-  *puVar1 = uVar3 | (uVar12 & 0x7fffffff) >> 0x1a;
-  bVar14 = (uVar12 & 0xf) != 8;
-  if (bVar14) {
-    uVar12 = uVar12 & 0x70;
-    uVar13 = uVar13 | uVar12 << 3;
   }
   else {
-    uVar12 = 0x20000;
-  }
-  if (!bVar14 && (uVar12 & ~uVar13) == 0) {
-    uVar13 = uVar13 | 0xc00000;
-  }
-  if ((uVar13 & 0x20000000) == 0) {
-    if ((uVar13 & 0x10000000) == 0) {
-      if ((uVar13 & 0x40000000) != 0) {
-        uVar3 = uVar3 & 0x1000;
-        goto joined_r0x0103edcc;
+    exponent = WORD_HEXADECIMAL_07FF0000 & aHigh >> 4;
+    divisorExponent = (WORD_HEXADECIMAL_07FF0000 & bHigh >> 4) | ((int32)aHigh < 0 ? 5 : 0);
+    if ((divisorExponent >> 16) == 0 || (aHigh & 0x7ff00000) == 0) {   /* zero or denormal (0x0103e78c) */
+      if ((bLow | bHigh << 1) == 0) {
+        control = WORD_HEXADECIMAL_04000015;                     /* a rem 0: invalid */
+        tail = 3;
       }
-      if ((uVar13 & 0x8000000) == 0) {
-        if ((uVar3 & 0x100) == 0) {
-          uVar3 = param_2;
-          if ((uVar13 & 0x80) == 0) {
-            uVar3 = param_1;
+      else if ((aLow | aHigh << 1) == 0)
+        return MAKE_WORDS(result,aHigh,aLow);                    /* 0 rem b: a */
+      else {
+        if ((divisorExponent >> 16) == 0) {
+          divisorExponent += 0x10000;   /* a denormal b: normalized (0x0103e82c) */
+          bHigh &= ~0x80000000;
+          if ((bHigh | bLow >> 12) == 0) {
+            bLow <<= 20;
+            divisorExponent -= 0x140000;
           }
-          uVar3 = uVar3 & 0x80000000;
-          if ((uVar13 & 0x10) == 0) {
-            param_1 = WORD_HEXADECIMAL_7FC00000 | uVar3;
+          if (bHigh == 0) {
+            bHigh = bLow >> 12;
+            bLow <<= 20;
+            divisorExponent -= 0x140000;
           }
-          else {
-            param_2 = DOUBLE_NOT_A_NUMBER_HIGH_WORD | uVar3;
-            param_1 = DOUBLE_NOT_A_NUMBER_LOW_WORD;
+          zeros = 0;
+          if ((bHigh >> 5) == 0) {
+            bHigh <<= 16;
+            zeros += 16;
           }
-          goto LAB_0103f924;
+          if ((bHigh >> 13) == 0) {
+            bHigh <<= 8;
+            zeros += 8;
+          }
+          if ((bHigh >> 17) == 0) {
+            bHigh <<= 4;
+            zeros += 4;
+          }
+          if ((bHigh >> 19) == 0) {
+            bHigh <<= 2;
+            zeros += 2;
+          }
+          if ((bHigh >> 20) == 0) {
+            bHigh <<= 1;
+            zeros += 1;
+          }
+          divisorExponent -= (uint32)zeros << 16;
+          bHigh |= SHIFT_RIGHT(bLow,32 - zeros);
+          bLow <<= zeros;
         }
+        if ((exponent >> 16) == 0) {
+          exponent += 0x10000;   /* a denormal a: normalized (0x0103e7b0) */
+          aHigh &= ~0x80000000;
+          if ((aHigh | aLow >> 12) == 0) {
+            aLow <<= 20;
+            exponent -= 0x140000;
+          }
+          if (aHigh == 0) {
+            aHigh = aLow >> 12;
+            aLow <<= 20;
+            exponent -= 0x140000;
+          }
+          zeros = 0;
+          if ((aHigh >> 5) == 0) {
+            aHigh <<= 16;
+            zeros += 16;
+          }
+          if ((aHigh >> 13) == 0) {
+            aHigh <<= 8;
+            zeros += 8;
+          }
+          if ((aHigh >> 17) == 0) {
+            aHigh <<= 4;
+            zeros += 4;
+          }
+          if ((aHigh >> 19) == 0) {
+            aHigh <<= 2;
+            zeros += 2;
+          }
+          if ((aHigh >> 20) == 0) {
+            aHigh <<= 1;
+            zeros += 1;
+          }
+          exponent -= (uint32)zeros << 16;
+          aHigh |= SHIFT_RIGHT(aLow,32 - zeros);
+          aLow <<= zeros;
+        }
+        reduces = 1;
       }
-      else if ((uVar3 & 0x200) == 0) {
-        if ((uVar13 & 0x10) == 0) {
-          param_2 = param_1 ^ param_3;
+    }
+    else
+      reduces = 1;
+  }
+  if (reduces) {                          /* 0x0103e64c */
+    aHigh = (aHigh & 0x1fffff) | 0x100000;
+    bHigh = (bHigh & 0x1fffff) | 0x100000;
+    previous = divisorExponent;
+    divisorExponent -= 0x10000;
+    for (;;) {
+      if (step || (int32)exponent > (int32)divisorExponent) {   /* 0x0103e664: subtract b */
+        step = 0;
+        previous = exponent - 0x10000;
+        x = aLow;
+        aLow -= bLow;
+        aHigh -= bHigh + (x < bLow);
+        if ((int32)aHigh < 0) {           /* below zero: negated, the result's sign flipped */
+          x = aLow;
+          aLow = 0 - x;
+          aHigh = 0 - aHigh - (x != 0);
+          divisorExponent ^= 1;
+        }
+        if ((aHigh & 0x1e0000) == 0) {    /* many bits gone: the leading-zero steps (0x0103e6a8) */
+          aHigh &= ~0x80000000;
+          if ((aHigh | aLow >> 12) == 0) {
+            aLow <<= 20;
+            exponent -= 0x140000;
+          }
+          if (aHigh == 0) {
+            aHigh = aLow >> 12;
+            aLow <<= 20;
+            exponent -= 0x140000;
+          }
+          zeros = 0;
+          if ((aHigh >> 5) == 0) {
+            aHigh <<= 16;
+            zeros += 16;
+          }
+          if ((aHigh >> 13) == 0) {
+            aHigh <<= 8;
+            zeros += 8;
+          }
+          if ((aHigh >> 17) == 0) {
+            aHigh <<= 4;
+            zeros += 4;
+          }
+          if ((aHigh >> 19) == 0) {
+            aHigh <<= 2;
+            zeros += 2;
+          }
+          if ((aHigh >> 20) == 0) {
+            aHigh <<= 1;
+            zeros += 1;
+          }
+          exponent -= (uint32)zeros << 16;
+          aHigh |= SHIFT_RIGHT(aLow,32 - zeros);
+          aLow <<= zeros;
         }
         else {
-          param_2 = param_2 ^ param_4;
+          while ((aHigh & 0x100000) == 0) {   /* 0x0103e690 */
+            aHigh = aHigh << 1 | aLow >> 31;
+            aLow <<= 1;
+            exponent -= 0x10000;
+          }
         }
-        goto LAB_0103ee14;
+        continue;
       }
+      if ((aLow | aHigh << 1) == 0)       /* 0x0103e720: exact: +-0, a's sign */
+        return MAKE_WORDS(result,(divisorExponent << 29) & 0x80000000,0);
+      if ((int32)exponent >> 16 < (int32)divisorExponent >> 16)
+        break;
+      if (aHigh == bHigh && aLow == bLow) {   /* exactly half of b: the even quotient */
+        if ((previous >> 16) == (exponent >> 16))
+          divisorExponent ^= 1;
+        break;
+      }
+      if (aHigh < bHigh || (aHigh == bHigh && aLow < bLow))
+        break;
+      bHigh = bHigh << 1 | bLow >> 31;    /* above half of b: once more, against b doubled */
+      bLow <<= 1;
+      step = 1;
     }
-    else if ((uVar3 & 0x400) == 0) {
-      if ((uVar13 & 0x80) == 0) {
-        param_2 = param_1 & 0x80000000;
+    exponent -= 0x10000;                  /* 0x0103e75c */
+    aHigh = (aHigh + (exponent << 4)) ^ divisorExponent << 31;
+    if ((int32)exponent >= 0)
+      return MAKE_WORDS(result,aHigh,aLow);
+    aHigh += 0x60000000;                  /* below the smallest exponent: wrapped by 1536 */
+    control = 0x15;
+    tail = 2;
+  }
+  if (tail == 4) {                          /* a NaN operand (0x0103da50) */
+    x = 0x100000 + (aHigh << 1) + (aLow != 0);   /* above 0xfff00000: a signalling NaN */
+    y = 0x100000 + (bHigh << 1) + (bLow != 0);
+    if (x <= 0xfff00000 && y <= 0xfff00000) {
+      if (x >= 0x100000)
+        return MAKE_WORDS(result,bHigh,bLow);   /* the first quiet NaN, as it is */
+      return MAKE_WORDS(result,aHigh,aLow);
+    }
+    tail = 3;                               /* a signalling NaN: invalid */
+  }
+  if (tail == 1) {                          /* 0x0103ec50: a denormal a, exact */
+    status = swv_GetFpStatusPtr();
+    word = *status;
+    if (word & 0x1000000)
+      return MAKE_WORDS(result,aHigh & 0x80000000,0);   /* flush to zero */
+    if ((word & 0x800) == 0)
+      return MAKE_WORDS(result,aHigh,aLow); /* underflow not trapped: the denormal, no flag */
+    shift = 0x6000000 | aHigh >> 31;        /* for the trap: normalized, the exponent wrapped by 1536 */
+    aHigh &= ~0x80000000;
+    if ((aHigh | aLow >> 12) == 0) {
+      aLow <<= 20;
+      shift -= 0x140000;
+    }
+    if (aHigh == 0) {
+      aHigh = aLow >> 12;
+      aLow <<= 20;
+      shift -= 0x140000;
+    }
+    zeros = 0;
+    if ((aHigh >> 5) == 0) {
+      aHigh <<= 16;
+      zeros += 16;
+    }
+    if ((aHigh >> 13) == 0) {
+      aHigh <<= 8;
+      zeros += 8;
+    }
+    if ((aHigh >> 17) == 0) {
+      aHigh <<= 4;
+      zeros += 4;
+    }
+    if ((aHigh >> 19) == 0) {
+      aHigh <<= 2;
+      zeros += 2;
+    }
+    if ((aHigh >> 20) == 0) {
+      aHigh <<= 1;
+      zeros += 1;
+    }
+    shift -= (uint32)zeros << 16;
+    bHigh = aLow << zeros;
+    bLow = 32 - zeros;
+    aHigh |= SHIFT_RIGHT(aLow,bLow);
+    aLow = bHigh;
+    aHigh ^= shift << 31;
+    aHigh += (shift & ~1u) << 4;
+    control |= 0x20000000;
+    tail = 5;
+  }
+  if (tail == 2) {                          /* 0x0103eaec: a denormal result, rounded */
+    status = swv_GetFpStatusPtr();
+    word = *status;
+    if (word & 0x1000000)
+      return MAKE_WORDS(result,aHigh & 0x80000000,0);   /* flush to zero */
+    if (word & 0x800) {                     /* underflow trapped */
+      bHigh = word;
+      control |= 0x20000000;
+      tail = 5;
+    }
+    else {                                  /* the denormal: exact, the cancellation's lowest bit */
+      negative = aHigh & 0x80000000;        /* being at or above 2^-1074 (0x0103eb50 - 0x0103ebbc) */
+      shift = 0x601 - (aHigh >> 20 & 0x7ff);   /* the right shift into the denormal, 1 - 52 */
+      aHigh = (aHigh & 0xfffff) | 0x100000;
+      if (shift < 21) {
+        aLow = SHIFT_LEFT(aHigh,32 - shift) | SHIFT_RIGHT(aLow,shift);
+        aHigh = SHIFT_RIGHT(aHigh,shift);
+      }
+      else if (shift <= 32) {
+        aLow = SHIFT_LEFT(aHigh,32 - shift) | SHIFT_RIGHT(aLow,shift);
+        aHigh = 0;
       }
       else {
-        param_2 = param_2 & 0x80000000;
+        aLow = SHIFT_RIGHT(aHigh,shift - 32);
+        aHigh = 0;
       }
-LAB_0103ee14:
-      uVar12 = INTEGER_0;
-      if ((uVar13 & 0x10) == 0) {
-        uVar12 = WORD_HEXADECIMAL_7F800000 | param_2 & 0x80000000;
-      }
-      return uVar12;
+      return MAKE_WORDS(result,aHigh | negative,aLow);
     }
   }
+  if (tail == 3) {                          /* the library's exception code (0x0103ed1c) */
+    status = swv_GetFpStatusPtr();
+    word = *status;
+    if (control & ~(word << 18) & 0x30000000)
+      control |= 0x40000000;                /* an untrapped overflow is also inexact */
+    word |= (control << 1) >> 27;           /* the sticky flags */
+    control |= word & 0x1c00000;
+    *status = word;
+    control |= (control & 0x70) << 3;       /* 0x80: the result's sign is the high word's */
+    if ((word & 0x100) == 0)                /* invalid */
+      return MAKE_WORDS(result,DOUBLE_NOT_A_NUMBER_HIGH_WORD | (aHigh & 0x80000000),
+                        DOUBLE_NOT_A_NUMBER_LOW_WORD);
+  }
+  return float_raise_exception(aLow,aHigh,bLow,bHigh,control);
+}
+
+/* ==== 0x0103E908  (file offset 0x3E908)  swv_dsqrt =================================================== */
+/* The soft-float library's IEEE double square root, ARM's fplib _dsqrt (called by the C library's sqrt,
+   math_sqrt, which sets errno first for a negative x). Returns the square root of x, rounded to
+   nearest, ties to even. +-0 is itself, +Inf itself; a negative x (but -0), -Inf and a signalling NaN
+   are invalid (WORD_HEXADECIMAL_04000017: invalid, double precision, operation 7): the invalid flag,
+   then the trap (status 0x100) or the default NaN with x's sign; a quiet NaN is itself.
+   A denormal x is normalized first (0x0103ea40). The root: the exponent halved, (e + 0xfd) >> 1 +
+   0x180, the mantissa doubled for an odd exponent, then two bit-by-bit loops (0x0103e96c, 0x0103e9b4)
+   that build the root's high word (the hidden 1 at 30) and low word (to bit 9) by trial subtraction
+   from the remainder; the remainder's last bits give the round bit and a sticky bit (0x0103e9e8). The
+   binary's NaN choice (0x0103da50) also looks at r2:r3 as the caller leaves them, as a second operand;
+   only x is tested here (for a NaN x, math_sqrt leaves r2 = 1 and r3 = low | -low, a signalling NaN
+   only when low's lowest set bit is bit 20, which would make a quiet x invalid too). The trap gets x
+   and r2:r3 as the caller left them (callerR2, callerR3, never set). The listing's other
+   swv_GetFpStatusPtr calls are the compare exit and code a square root never reaches (an overflow or
+   underflow is impossible); they are not written.
+   The same code, word for word apart from the branch and call offsets, as kh.mod's double_sqrt
+   (0x00125CD0; kh_mod.c), from which this rewrite is taken. Verified against the binary under emulation
+   (unicorn; swv_GetFpStatusPtr and the trap float_raise_exception stubbed): 150,000 cases (special values
+   under the status words, the trap and flush-to-zero status words, edge and random operands), the
+   result, the status word, the trap's arguments and the swv_GetFpStatusPtr calls the same, 0
+   mismatches. */
+float64 swv_dsqrt(float64 x)
+
+{
+  uint32 low = x.low;       /* the operand's words, r0 and r1, then the remainder */
+  uint32 high = x.high;
+  float64 result;
+  uint32 *status;
+  uint32 word;              /* the status word */
+  uint32 control = WORD_HEXADECIMAL_04000017;
+  uint32 exponent;          /* r12 */
+  uint32 rootHigh;          /* r2: the root's high word, the hidden 1 at bit 30 */
+  uint32 rootLow;           /* r3: its low word */
+  uint32 bit;               /* lr: the root bit being tried */
+  uint32 trial;
+  uint32 trialLow;
+  uint32 borrow;
+  uint32 sticky;
+  uint32 round;
+  uint32 callerR2;          /* r2 and r3 as the caller left them: what the binary hands the trap (never */
+  uint32 callerR3;          /* initialized, as in the binary) */
+  int32 zeros;
+  int32 invalid = 0;
+
+  if ((high & 0x7ff00000) == 0) {         /* exponent 0 (0x0103ea30) */
+    if ((low | high << 12) == 0)
+      return x;                           /* +-0 */
+    if ((int32)high < 0)
+      invalid = 1;
+    else {                                /* a denormal: normalized (0x0103ea40) */
+      exponent = 1;
+      if ((high | low >> 12) == 0) {
+        low <<= 20;
+        exponent -= 20;
+      }
+      if (high == 0) {
+        high = low >> 12;
+        low <<= 20;
+        exponent -= 20;
+      }
+      zeros = 0;
+      if ((high >> 5) == 0) {
+        high <<= 16;
+        zeros += 16;
+      }
+      if ((high >> 13) == 0) {
+        high <<= 8;
+        zeros += 8;
+      }
+      if ((high >> 17) == 0) {
+        high <<= 4;
+        zeros += 4;
+      }
+      if ((high >> 19) == 0) {
+        high <<= 2;
+        zeros += 2;
+      }
+      if ((high >> 20) == 0) {
+        high <<= 1;
+        zeros += 1;
+      }
+      exponent -= (uint32)zeros;
+      high |= SHIFT_RIGHT(low,32 - zeros);
+      low <<= zeros;
+    }
+  }
+  else if ((0x7ff00000 & ~high) == 0) {   /* Inf or NaN (0x0103eab8) */
+    if ((low | high << 12) != 0) {        /* a NaN (0x0103da50): a signalling one is invalid */
+      if (0x100000 + (high << 1) + (low != 0) <= 0xfff00000)
+        return x;
+      invalid = 1;
+    }
+    else if ((int32)high >= 0)
+      return x;                           /* +Inf */
+    else
+      invalid = 1;                        /* -Inf */
+  }
+  else if ((int32)high < 0)
+    invalid = 1;                          /* a negative x (0x0103eadc) */
   else {
-    uVar3 = uVar3 & 0x800;
-joined_r0x0103edcc:
-    if (uVar3 == 0) {
-      return param_1;
+    exponent = high >> 20;
+    high = (high & 0xfffff) | 0x100000;
+  }
+  if (!invalid) {                         /* 0x0103e938 */
+    exponent += 0xfd;
+    if (exponent & 1) {                   /* an odd exponent: the mantissa doubled */
+      high = high << 1 | low >> 31;
+      low <<= 1;
     }
-  }
-  uVar12 = FUN_010019e0(param_1,param_2,param_3,param_4,uVar13,in_lr,uVar13,in_lr);
-  if ((uVar13 & 0xf) != 9) {
-    return uVar12;
-  }
-LAB_0103f9e0:
-  if ((uVar13 & 0x100000) == 0) {
-    return (uint)((uVar13 & uVar12 << 0x10) != 0);
-  }
-  if ((uVar13 & 0xf0000) == 0) {
-    uVar13 = uVar12 << 0x1d;
-    if ((bool)((byte)(uVar12 >> 3) & 1)) {
-      uVar13 = uVar13 | 0x30000000;
+    exponent = (exponent >> 1) + 0x180;
+    high = high << 10 | low >> 22;
+    low <<= 10;
+    rootHigh = 0x40000000;
+    rootLow = 0;
+    high -= 0x40000000;
+    for (bit = 0x10000000; bit != 0; bit >>= 1) {   /* the high word's bits (0x0103e96c) */
+      trial = high - rootHigh;
+      if (high >= rootHigh && trial >= bit) {
+        high = trial - bit;
+        rootHigh += bit << 1;
+      }
+      high = high << 1 | low >> 31;
+      low <<= 1;
     }
-    puVar1 = (uint *)swv_GetFpStatusPtr();
-    *puVar1 = *puVar1 & 0xfffffff | uVar13;
-    return uVar12;
+    if (high >= rootHigh) {               /* the bit between the words (0x0103e98c) */
+      trial = high - rootHigh;
+      borrow = low < 0x80000000;
+      if (trial >= borrow) {
+        high = trial - borrow;
+        low -= 0x80000000;
+        rootHigh += 1;
+      }
+    }
+    high = high << 1 | low >> 31;
+    low <<= 1;
+    for (bit = 0x40000000; bit != 0x80; bit >>= 1) {   /* the low word's bits (0x0103e9b4) */
+      trialLow = low - rootLow;
+      borrow = low < rootLow;
+      if (high >= rootHigh + borrow && (high > rootHigh || !borrow)) {
+        trial = high - rootHigh - borrow;
+        borrow = trialLow < bit;
+        if (trial >= borrow) {
+          high = trial - borrow;
+          low = trialLow - bit;
+          rootLow += bit << 1;
+        }
+      }
+      high = high << 1 | low >> 31;
+      low <<= 1;
+    }
+    sticky = (high | low) != 0;           /* 0x0103e9e8: a remainder left */
+    round = rootLow >> 9 & 1;
+    result.low = rootLow >> 10 | rootHigh << 22;
+    result.high = (rootHigh >> 10) + (exponent << 20);
+    if (round == 0 && sticky == 0)
+      return result;
+    if (round) {
+      result.low++;
+      result.high += result.low == 0;
+    }
+    if (sticky == 0)
+      result.low &= ~1u;                  /* a tie: to even */
+    return result;
   }
-  if ((uVar12 & 8) != 0) {
-    return uVar12;
-  }
-  return 2 - uVar12;
+  status = swv_GetFpStatusPtr();           /* invalid (the library's exception code, 0x0103ed1c) */
+  word = *status | 1;
+  *status = word;
+  control |= (word & 0x1c00000) | 0x80;   /* 0x80: the result's sign is the high word's */
+  if ((word & 0x100) == 0)
+    return MAKE_WORDS(result,DOUBLE_NOT_A_NUMBER_HIGH_WORD | (x.high & 0x80000000),
+                      DOUBLE_NOT_A_NUMBER_LOW_WORD);
+  return float_raise_exception(x.low,x.high,callerR2,callerR3,control);
 }
 
 /* ==== 0x0103EE80  (file offset 0x3EE80)  swv_f2d ===================================================== */
 /* The soft-float library's float -> double conversion, ARM's fplib _f2d (__aeabi_f2d in the run-time ABI).
    Returns the float a as a double, exactly: a normal a is rebiased by 896 (1023 - 127; its bits shifted
    right by 3, `asr`, the sign's copies taken back); +-0 is +-0, +-Inf +-Inf (the high word a | 0x700000);
-   a denormal is normalized through swv_dflt's int -> double code (0x0103e24c: the leading zeros of a
-   << 3, the exponent 0x38600000 less them), written inline here. A quiet NaN gives the default NaN,
+   a denormal is normalized through swv_dflt's int -> double code (0x0103e24c: the leading zeros of a << 3,
+   the exponent 0x38600000 less them), written inline here. A quiet NaN gives the default NaN,
    DOUBLE_NOT_A_NUMBER_HIGH_WORD:DOUBLE_NOT_A_NUMBER_LOW_WORD (the binary's copy at 0x0103f9b4 /
    0x0103f9b8), its sign and payload dropped (0x0103f924 / 0x0103f9a0); a signalling NaN is invalid
    (control word WORD_HEXADECIMAL_04000018: invalid, a double result, operation 8): the invalid flag, then
-   the trap FUN_010019e0 (status 0x100), given a, r1 and r3 as the caller left them (callerR1, callerR3,
-   never set) and a << 9, or the default NaN as well. Ghidra had read three more parameters, returned only
-   r0 and repeated the library's exception code: the result is r0:r1. The listing's other
+   the trap float_raise_exception (status 0x100), given a, r1 and r3 as the caller left them (callerR1,
+   callerR3, never set) and a << 9, or the default NaN as well. Ghidra had read three more parameters,
+   returned only r0 and repeated the library's exception code: the result is r0:r1. The listing's other
    swv_GetFpStatusPtr calls are the compare exit and code a conversion never reaches; they are not written.
    Soft-float library (region 0x0103ED00-0x0103F900, tools/profile_state.py). The same code, word for word
    apart from the branch and call offsets, as kh.mod's float_to_double (0x00126248; kh_mod.c), from which
@@ -61568,7 +58619,6 @@ float64 swv_f2d(uint32 a)
   uint32 sign = a & 0x80000000;
   uint32 mantissa;
   uint32 zeros;
-  undefined8 trapped;       /* the trap's r0:r1, as FUN_010019e0's prototype gives them */
   uint32 callerR1;          /* r1 and r3 as the caller left them: what the binary hands the trap (never */
   uint32 callerR3;          /* initialized, as in the binary) */
 
@@ -61590,10 +58640,9 @@ float64 swv_f2d(uint32 a)
     status = (uint32 *)swv_GetFpStatusPtr();
     word = *status | 1;
     *status = word;
-    if (word & 0x100) {
-      trapped = FUN_010019e0(a,callerR1,a << 9,callerR3,WORD_HEXADECIMAL_04000018 | (word & 0x1c00000));
-      return MAKE_WORDS(result,(uint32)(trapped >> 32),(uint32)trapped);
-    }
+    if (word & 0x100)
+      return float_raise_exception(a,callerR1,a << 9,callerR3,
+                                   WORD_HEXADECIMAL_04000018 | (word & 0x1c00000));
   }
   return MAKE_WORDS(result,DOUBLE_NOT_A_NUMBER_HIGH_WORD,DOUBLE_NOT_A_NUMBER_LOW_WORD);
 }
@@ -61605,23 +58654,23 @@ float64 swv_f2d(uint32 a)
    0x0103f080, shared by swv_fadd, swv_fsub and swv_frsb and written inline in each); an Inf or NaN operand
    takes the special cases (0x0103f184). Like the rest of the library it keeps the status word through
    swv_GetFpStatusPtr (sticky flags bits 0-4, trap enables bits 8-12: 0x100 invalid, 0x400 overflow, 0x800
-   underflow; bit 24 flush to zero) and calls the trap FUN_010019e0 for a trapped exception, through the
-   library's exception code (0x0103ed1c, written inline). Only an invalid operation or an overflow raises a
-   flag; rounding does not signal inexact, and an untrapped denormal result raises nothing (0x0103f864).
-   Soft-float library (region 0x0103ED00-0x0103F900, tools/profile_state.py). The same code, word for word
-   apart from the branch and call offsets, as kh.mod's float_add (0x001262B0; kh_mod.c), from which this
-   rewrite is taken. Ghidra had read r3 as a parameter (a work register) and repeated the shared code.
-   Evidence: 0x0103eee8 - 0x0103f02c (`bics r2, r12, r0, lsl #1` / `bicsne r2, r12, r1, lsl #1` / `beq` the
-   special cases, `teq r0, r1` / `bmi` the subtract core (0x0103ef04, `subs r2, r0, r1`), `adc r0, r0, r2,
-   lsl #23` the rounding, `mov r12, #0x10000001` an overflow and `mov r12, #0x4000001` an invalid operation
-   / `b 0x0103ed1c`). Verified against the binary under emulation (unicorn; swv_GetFpStatusPtr and the trap
-   handler stubbed): 1,378,408 cases (all pairs of 99 special values under 4 status words, then random
-   words, nearly equal and few-bit operands, every trap enable, flush to zero), the result, the status word
-   and the trap handler's arguments and the swv_GetFpStatusPtr calls the same, 0 mismatches. Against the
-   host's IEEE single add (numpy, status word 0): no difference but in the bits of some NaN results: for a
-   signalling NaN operand or an invalid operation the fplib gives the default NaN 0x7FC00000 with an
-   operand's sign, where x86 quietens the signalling NaN or gives 0xFFC00000 (quiet NaN operands: the
-   same). */
+   underflow; bit 24 flush to zero) and calls the trap float_raise_exception for a trapped exception,
+   through the library's exception code (0x0103ed1c, written inline). Only an invalid operation or an
+   overflow raises a flag; rounding does not signal inexact, and an untrapped denormal result raises
+   nothing (0x0103f864). Soft-float library (region 0x0103ED00-0x0103F900, tools/profile_state.py). The
+   same code, word for word apart from the branch and call offsets, as kh.mod's float_add (0x001262B0;
+   kh_mod.c), from which this rewrite is taken. Ghidra had read r3 as a parameter (a work register) and
+   repeated the shared code. Evidence: 0x0103eee8 - 0x0103f02c (`bics r2, r12, r0, lsl #1` / `bicsne r2,
+   r12, r1, lsl #1` / `beq` the special cases, `teq r0, r1` / `bmi` the subtract core (0x0103ef04, `subs
+   r2, r0, r1`), `adc r0, r0, r2, lsl #23` the rounding, `mov r12, #0x10000001` an overflow and `mov r12,
+   #0x4000001` an invalid operation / `b 0x0103ed1c`). Verified against the binary under emulation
+   (unicorn; swv_GetFpStatusPtr and the trap handler stubbed): 1,378,408 cases (all pairs of 99 special
+   values under 4 status words, then random words, nearly equal and few-bit operands, every trap enable,
+   flush to zero), the result, the status word and the trap handler's arguments and the swv_GetFpStatusPtr
+   calls the same, 0 mismatches. Against the host's IEEE single add (numpy, status word 0): no difference
+   but in the bits of some NaN results: for a signalling NaN operand or an invalid operation the fplib
+   gives the default NaN 0x7FC00000 with an operand's sign, where x86 quietens the signalling NaN or gives
+   0xFFC00000 (quiet NaN operands: the same). */
 uint32 swv_fadd(uint32 a,uint32 b)
 
 {
@@ -61843,7 +58892,7 @@ uint32 swv_fadd(uint32 a,uint32 b)
     else
       b += 0x800000;
     result = (result & ~0x800000) | b;
-    return (uint32)FUN_010019e0(result,b,exponent,shift,exponent | 0x20000000);
+    return float_raise_exception(result,b,exponent,shift,exponent | 0x20000000).low;
   }
   /* 0x0103ed1c: the library's exception code (only its invalid and overflow cases are reachable here) */
   status = (uint32 *)swv_GetFpStatusPtr();
@@ -61857,7 +58906,7 @@ uint32 swv_fadd(uint32 a,uint32 b)
   }
   else if (!(*status & 0x100))               /* invalid */
     return WORD_HEXADECIMAL_7FC00000 | (result & 0x80000000);
-  return (uint32)FUN_010019e0(result,b,b,shift,control);
+  return float_raise_exception(result,b,b,shift,control).low;
 }
 
 /* ==== 0x0103F030  (file offset 0x3F030)  swv_frsb ==================================================== */
@@ -61870,7 +58919,7 @@ uint32 swv_fadd(uint32 a,uint32 b)
    0x0103ef04 and 0x0103f080, shared by swv_fadd, swv_fsub and swv_frsb and written inline in each); an Inf
    or NaN operand takes the special cases (0x0103f184). Like the rest of the library it keeps the status
    word through swv_GetFpStatusPtr (sticky flags bits 0-4, trap enables bits 8-12: 0x100 invalid, 0x400
-   overflow, 0x800 underflow; bit 24 flush to zero) and calls the trap FUN_010019e0 for a trapped
+   overflow, 0x800 underflow; bit 24 flush to zero) and calls the trap float_raise_exception for a trapped
    exception, through the library's exception code (0x0103ed1c, written inline). Only an invalid operation
    or an overflow raises a flag; rounding does not signal inexact, and an untrapped denormal result raises
    nothing (0x0103f864). Soft-float library (region 0x0103ED00-0x0103F900, tools/profile_state.py). The
@@ -62112,7 +59161,7 @@ uint32 swv_frsb(uint32 a,uint32 b)
     else
       b += 0x800000;
     result = (result & ~0x800000) | b;
-    return (uint32)FUN_010019e0(result,b,exponent,shift,exponent | 0x20000000);
+    return float_raise_exception(result,b,exponent,shift,exponent | 0x20000000).low;
   }
   /* 0x0103ed1c: the library's exception code (only its invalid and overflow cases are reachable here) */
   status = (uint32 *)swv_GetFpStatusPtr();
@@ -62126,7 +59175,7 @@ uint32 swv_frsb(uint32 a,uint32 b)
   }
   else if (!(*status & 0x100))               /* invalid */
     return WORD_HEXADECIMAL_7FC00000 | (result & 0x80000000);
-  return (uint32)FUN_010019e0(result,b,b,shift,control);
+  return float_raise_exception(result,b,b,shift,control).low;
 }
 
 /* ==== 0x0103F064  (file offset 0x3F064)  swv_fsub ==================================================== */
@@ -62137,10 +59186,10 @@ uint32 swv_frsb(uint32 a,uint32 b)
    cores, at 0x0103ef04 and 0x0103f080, shared by swv_fadd, swv_fsub and swv_frsb and written inline in
    each); an Inf or NaN operand takes the special cases (0x0103f184). Like the rest of the library it keeps
    the status word through swv_GetFpStatusPtr (sticky flags bits 0-4, trap enables bits 8-12: 0x100
-   invalid, 0x400 overflow, 0x800 underflow; bit 24 flush to zero) and calls the trap FUN_010019e0 for a
-   trapped exception, through the library's exception code (0x0103ed1c, written inline). Only an invalid
-   operation or an overflow raises a flag; rounding does not signal inexact, and an untrapped denormal
-   result raises nothing (0x0103f864). Soft-float library (region 0x0103ED00-0x0103F900,
+   invalid, 0x400 overflow, 0x800 underflow; bit 24 flush to zero) and calls the trap float_raise_exception
+   for a trapped exception, through the library's exception code (0x0103ed1c, written inline). Only an
+   invalid operation or an overflow raises a flag; rounding does not signal inexact, and an untrapped
+   denormal result raises nothing (0x0103f864). Soft-float library (region 0x0103ED00-0x0103F900,
    tools/profile_state.py). The same code, word for word apart from the branch and call offsets, as
    kh.mod's float_subtract (0x0012642C; kh_mod.c), from which this rewrite is taken. Ghidra had read r3 as
    a parameter (a work register) and repeated the shared code. Evidence: 0x0103f064 - 0x0103f1e4 (`teq r0,
@@ -62375,7 +59424,7 @@ uint32 swv_fsub(uint32 a,uint32 b)
     else
       b += 0x800000;
     result = (result & ~0x800000) | b;
-    return (uint32)FUN_010019e0(result,b,exponent,shift,exponent | 0x20000000);
+    return float_raise_exception(result,b,exponent,shift,exponent | 0x20000000).low;
   }
   /* 0x0103ed1c: the library's exception code (only its invalid and overflow cases are reachable here) */
   status = (uint32 *)swv_GetFpStatusPtr();
@@ -62389,7 +59438,7 @@ uint32 swv_fsub(uint32 a,uint32 b)
   }
   else if (!(*status & 0x100))               /* invalid */
     return WORD_HEXADECIMAL_7FC00000 | (result & 0x80000000);
-  return (uint32)FUN_010019e0(result,b,b,shift,control);
+  return float_raise_exception(result,b,b,shift,control).low;
 }
 
 /* ==== 0x0103F240  (file offset 0x3F240)  swv_frdiv =================================================== */
@@ -62420,12 +59469,12 @@ uint32 swv_frdiv(uint32 a,uint32 b)
    quotient comes from an 8-bit estimate of 1/b (swv_fdiv_reciprocals, the bytes at 0x0103f200 -
    0x0103f23f), refined once, and two quotient digits with their remainders, then a last correction; the
    remainder decides the rounding. x / 0 is a divide by zero (WORD_HEXADECIMAL_08000004, status 0x200), 0 /
-   0 and Inf / Inf are invalid (WORD_HEXADECIMAL_04000004). Status word, trap FUN_010019e0 and results
-   below the normal range: the library's underflow code (0x0103f77c, shared with swv_fmul and written
-   inline: flush to zero, the trapped underflow, or the result rounded to a denormal with the underflow and
-   inexact flags) and its exception code (0x0103ed1c). Where that underflow code goes on to a trapped
-   inexact, the trap gets r3 = the sign (`and r3, r3, #0x80000000`) for an exact denormal and ~(ip asr 31)
-   (`mvns r3, r2, asr #31`) for a tie. Soft-float library (region 0x0103ED00-0x0103F900,
+   0 and Inf / Inf are invalid (WORD_HEXADECIMAL_04000004). Status word, trap float_raise_exception and
+   results below the normal range: the library's underflow code (0x0103f77c, shared with swv_fmul and
+   written inline: flush to zero, the trapped underflow, or the result rounded to a denormal with the
+   underflow and inexact flags) and its exception code (0x0103ed1c). Where that underflow code goes on to a
+   trapped inexact, the trap gets r3 = the sign (`and r3, r3, #0x80000000`) for an exact denormal and ~(ip
+   asr 31) (`mvns r3, r2, asr #31`) for a tie. Soft-float library (region 0x0103ED00-0x0103F900,
    tools/profile_state.py). The same code, word for word apart from the branch and call offsets, as
    kh.mod's float_divide (0x00126618; kh_mod.c), from which this rewrite is taken. Evidence: 0x0103f250 -
    0x0103f41c (`ands r2, r12, r0, lsr #7` / `andsne r3, r12, r1, lsr #7` the special exponents, `ldrb lr,
@@ -62604,7 +59653,7 @@ uint32 swv_fdiv(uint32 a,uint32 b)
     if (*status & 0x1000000)                 /* flush to zero */
       return result & 0x80000000;
     if (*status & 0x800)                     /* underflow trapped: the result, its exponent wrapped */
-      return (uint32)FUN_010019e0(result,*status,control,other,control | 0x20000000);
+      return float_raise_exception(result,*status,control,other,control | 0x20000000).low;
     shift = 0xc1 - (((result & 0x80000000) | result >> 23) & ~0x100);   /* the denormal's shift, sign */
     if ((int32)(shift & 0x7fffffff) <= 0x17) {                         /* in bit 31 */
       count = (0x20 - shift) & 0xff;
@@ -62669,7 +59718,7 @@ uint32 swv_fdiv(uint32 a,uint32 b)
   }
   else if (!(*status & 0x100))               /* invalid */
     return WORD_HEXADECIMAL_7FC00000 | (result & 0x80000000);
-  return (uint32)FUN_010019e0(result,second,second,other,control);
+  return float_raise_exception(result,second,second,other,control).low;
 }
 
 /* ==== 0x0103F428  (file offset 0x3F428)  swv_fcmp_a ================================================== */
@@ -62682,12 +59731,12 @@ uint32 swv_fdiv(uint32 a,uint32 b)
    exit, 0x0103f924 / 0x0103f9e0); after a trap, the trap handler's result t, or 2 - t when its bit 3 is
    clear (0x0103f9f8). What C can express is the rest, below: an unordered compare (a NaN) leaves C and Z
    clear; only a signalling NaN raises invalid (status bit 0) and, when that is trapped (bit 0x100), calls
-   the trap FUN_010019e0 (with r3 = (b << 1) + 0x800000, as the binary leaves it). Soft-float library
-   (region 0x0103ED00-0x0103F900, tools/profile_state.py). The same code, word for word apart from the
-   branch and call offsets, as kh.mod's float_compare_equal (0x001267F0; kh_mod.c), from which this rewrite
-   is taken. Evidence: 0x0103f428 - 0x0103f488 (`orrs r12, r0, r1` / `bmi`, `cmn r12, #0x800000` / `bmi`,
-   `cmp r0, r1`, or `cmp r1, r0` for two negatives, / `mov pc, lr`; a NaN: `ldr r12` the control word
-   WORD_HEXADECIMAL_04120009 / `b 0x0103daa8`). Verified against the binary under emulation (unicorn):
+   the trap float_raise_exception (with r3 = (b << 1) + 0x800000, as the binary leaves it). Soft-float
+   library (region 0x0103ED00-0x0103F900, tools/profile_state.py). The same code, word for word apart from
+   the branch and call offsets, as kh.mod's float_compare_equal (0x001267F0; kh_mod.c), from which this
+   rewrite is taken. Evidence: 0x0103f428 - 0x0103f488 (`orrs r12, r0, r1` / `bmi`, `cmn r12, #0x800000` /
+   `bmi`, `cmp r0, r1`, or `cmp r1, r0` for two negatives, / `mov pc, lr`; a NaN: `ldr r12` the control
+   word WORD_HEXADECIMAL_04120009 / `b 0x0103daa8`). Verified against the binary under emulation (unicorn):
    1,378,408 cases, r0, the status word, the trap handler's arguments and the swv_GetFpStatusPtr calls the
    same, 0 mismatches; the binary's flags against the host's IEEE comparison (Z: a == b, C: a >= b,
    unordered Z and C clear): no difference. */
@@ -62705,8 +59754,8 @@ uint32 swv_fcmp_a(uint32 a,uint32 b)
   *status |= 1;
   if (!(*status & 0x100))
     return 8;
-  result = (uint32)FUN_010019e0(a,b,b,(b << 1) + 0x800000,
-                                WORD_HEXADECIMAL_04120009 | (*status & 0x1c00000));
+  result = float_raise_exception(a,b,b,(b << 1) + 0x800000,
+                                WORD_HEXADECIMAL_04120009 | (*status & 0x1c00000)).low;
   return result & 8 ? result : 2 - result;
 }
 
@@ -62719,8 +59768,8 @@ uint32 swv_fcmp_a(uint32 a,uint32 b)
    library's exception code (0x0103ed1c) with the control word WORD_HEXADECIMAL_04020048 (invalid, an
    integer result 0x40, operation 8; 0x10000 more for a NaN, quiet or signalling: 0x0103f1e8 sends both
    on): the invalid flag (status bit 0), the control word's status bits 22-24 and 0xC00000; then the trap
-   FUN_010019e0 when status 0x100 is set, with a, a << 1 twice and the shifted mantissa as r3, and the
-   trap's r0 is the result; otherwise the integer default: 0 for a NaN, 0x7FFFFFFF, or 0x80000000 for a
+   float_raise_exception when status 0x100 is set, with a, a << 1 twice and the shifted mantissa as r3, and
+   the trap's r0 is the result; otherwise the integer default: 0 for a NaN, 0x7FFFFFFF, or 0x80000000 for a
    negative a. The listing's second swv_GetFpStatusPtr call (0x0103fa20) is the compare exit, which a
    conversion never reaches; it is not written. Returns int32 (Ghidra had uint). Soft-float library (region
    0x0103ED00-0x0103F900, tools/profile_state.py). The same code, word for word apart from the branch and
@@ -62761,7 +59810,7 @@ int32 swv_ffix(uint32 a)
   control |= (word & 0x1c00000) | 0xc00000;
   if ((word & 0x100) == 0)
     return control & 0x10000 ? 0 : (int32)a < 0 ? (int32)0x80000000 : 0x7fffffff;
-  return (int32)(uint32)FUN_010019e0(a,a << 1,a << 1,mantissa,control);
+  return (int32)float_raise_exception(a,a << 1,a << 1,mantissa,control).low;
 }
 
 /* ==== 0x0103F4F8  (file offset 0x3F4F8)  swv_ffltu =================================================== */
@@ -62838,15 +59887,15 @@ uint32 swv_fflt(int32 value)
    exception code's compare exit, 0x0103f924 / 0x0103f9e0); after a trap, the trap handler's result t, or 2
    - t when its bit 3 is clear (0x0103f9f8). What C can express is the rest, below: an unordered compare (a
    NaN) leaves C and Z clear and raises invalid (status bit 0) for any NaN; when that is trapped (bit
-   0x100), it calls the trap FUN_010019e0, given r3 as the caller left it (callerR3, never set). Soft-float
-   library (region 0x0103ED00-0x0103F900, tools/profile_state.py). The same code, word for word apart from
-   the branch and call offsets, as kh.mod's float_compare_greater (0x001268FC; kh_mod.c), from which this
-   rewrite is taken. Evidence: 0x0103f534 - 0x0103f594 (`orrs r12, r0, r1` / `bmi`, `cmn r12, #0x800000` /
-   `bmi`, `cmp r0, r1`, or `cmp r1, r0` for two negatives, / `mov pc, lr`; a NaN: `ldr r12` the control
-   word WORD_HEXADECIMAL_04130009 / `b 0x0103daa8`). Verified against the binary under emulation (unicorn):
-   1,378,408 cases, r0, the status word, the trap handler's arguments and the swv_GetFpStatusPtr calls the
-   same, 0 mismatches; the binary's flags against the host's IEEE comparison (Z: a == b, C: a >= b,
-   unordered Z and C clear): no difference. */
+   0x100), it calls the trap float_raise_exception, given r3 as the caller left it (callerR3, never set).
+   Soft-float library (region 0x0103ED00-0x0103F900, tools/profile_state.py). The same code, word for word
+   apart from the branch and call offsets, as kh.mod's float_compare_greater (0x001268FC; kh_mod.c), from
+   which this rewrite is taken. Evidence: 0x0103f534 - 0x0103f594 (`orrs r12, r0, r1` / `bmi`, `cmn r12,
+   #0x800000` / `bmi`, `cmp r0, r1`, or `cmp r1, r0` for two negatives, / `mov pc, lr`; a NaN: `ldr r12`
+   the control word WORD_HEXADECIMAL_04130009 / `b 0x0103daa8`). Verified against the binary under
+   emulation (unicorn): 1,378,408 cases, r0, the status word, the trap handler's arguments and the
+   swv_GetFpStatusPtr calls the same, 0 mismatches; the binary's flags against the host's IEEE comparison
+   (Z: a == b, C: a >= b, unordered Z and C clear): no difference. */
 uint32 swv_fcmp_b(uint32 a,uint32 b)
 
 {
@@ -62861,7 +59910,7 @@ uint32 swv_fcmp_b(uint32 a,uint32 b)
   *status |= 1;
   if (!(*status & 0x100))
     return 8;
-  result = (uint32)FUN_010019e0(a,b,b,callerR3,WORD_HEXADECIMAL_04130009 | (*status & 0x1c00000));
+  result = float_raise_exception(a,b,b,callerR3,WORD_HEXADECIMAL_04130009 | (*status & 0x1c00000)).low;
   return result & 8 ? result : 2 - result;
 }
 
@@ -62875,15 +59924,15 @@ uint32 swv_fcmp_b(uint32 a,uint32 b)
    exception code's compare exit, 0x0103f924 / 0x0103f9e0); after a trap, the trap handler's result t, or 2
    - t when its bit 3 is clear (0x0103f9f8). What C can express is the rest, below: an unordered compare (a
    NaN) leaves C set and Z clear and raises invalid (status bit 0) for any NaN; when that is trapped (bit
-   0x100), it calls the trap FUN_010019e0, given r3 as the caller left it (callerR3, never set). Soft-float
-   library (region 0x0103ED00-0x0103F900, tools/profile_state.py). The same code, word for word apart from
-   the branch and call offsets, as kh.mod's float_compare_less (0x00126964; kh_mod.c), from which this
-   rewrite is taken. Evidence: 0x0103f59c - 0x0103f5fc (`orrs r12, r0, r1` / `bmi`, `cmn r12, #0x800000` /
-   `bmi`, `cmp r0, r1`, or `cmp r1, r0` for two negatives, / `mov pc, lr`; a NaN: `ldr r12` the control
-   word WORD_HEXADECIMAL_04160009 / `b 0x0103daa8`). Verified against the binary under emulation (unicorn):
-   1,378,408 cases, r0, the status word, the trap handler's arguments and the swv_GetFpStatusPtr calls the
-   same, 0 mismatches; the binary's flags against the host's IEEE comparison (Z: a == b, C: a >= b,
-   unordered Z clear, C set): no difference. */
+   0x100), it calls the trap float_raise_exception, given r3 as the caller left it (callerR3, never set).
+   Soft-float library (region 0x0103ED00-0x0103F900, tools/profile_state.py). The same code, word for word
+   apart from the branch and call offsets, as kh.mod's float_compare_less (0x00126964; kh_mod.c), from
+   which this rewrite is taken. Evidence: 0x0103f59c - 0x0103f5fc (`orrs r12, r0, r1` / `bmi`, `cmn r12,
+   #0x800000` / `bmi`, `cmp r0, r1`, or `cmp r1, r0` for two negatives, / `mov pc, lr`; a NaN: `ldr r12`
+   the control word WORD_HEXADECIMAL_04160009 / `b 0x0103daa8`). Verified against the binary under
+   emulation (unicorn): 1,378,408 cases, r0, the status word, the trap handler's arguments and the
+   swv_GetFpStatusPtr calls the same, 0 mismatches; the binary's flags against the host's IEEE comparison
+   (Z: a == b, C: a >= b, unordered Z clear, C set): no difference. */
 uint32 swv_fcmp_c(uint32 a,uint32 b)
 
 {
@@ -62898,7 +59947,7 @@ uint32 swv_fcmp_c(uint32 a,uint32 b)
   *status |= 1;
   if (!(*status & 0x100))
     return 8;
-  result = (uint32)FUN_010019e0(a,b,b,callerR3,WORD_HEXADECIMAL_04160009 | (*status & 0x1c00000));
+  result = float_raise_exception(a,b,b,callerR3,WORD_HEXADECIMAL_04160009 | (*status & 0x1c00000)).low;
   return result & 8 ? result : 2 - result;
 }
 
@@ -62909,11 +59958,11 @@ uint32 swv_fcmp_c(uint32 a,uint32 b)
    stack pointer for a number (the binary's `adc r12, sp, r0, lsl #1` only keeps the round bit and the
    result's lowest bit, since sp is word-aligned), and it had read r3 as a parameter (a work register). The
    mantissas multiply as a 64-bit product (`umull`), its low word only a sticky bit. Status word, trap
-   FUN_010019e0 and results below the normal range: the library's underflow code (0x0103f77c, shared with
-   swv_fdiv and written inline: flush to zero, the trapped underflow, or the result rounded to a denormal
-   with the underflow and inexact flags) and its exception code (0x0103ed1c). Where that underflow code
-   goes on to a trapped inexact, the trap gets r3 = the sign (`and r3, r3, #0x80000000`) for an exact
-   denormal and ~(ip asr 31) (`mvns r3, r2, asr #31`) for a tie. Soft-float library (region
+   float_raise_exception and results below the normal range: the library's underflow code (0x0103f77c,
+   shared with swv_fdiv and written inline: flush to zero, the trapped underflow, or the result rounded to
+   a denormal with the underflow and inexact flags) and its exception code (0x0103ed1c). Where that
+   underflow code goes on to a trapped inexact, the trap gets r3 = the sign (`and r3, r3, #0x80000000`) for
+   an exact denormal and ~(ip asr 31) (`mvns r3, r2, asr #31`) for a tie. Soft-float library (region
    0x0103ED00-0x0103F900, tools/profile_state.py). The same code, word for word apart from the branch and
    call offsets, as kh.mod's float_multiply (0x001269CC; kh_mod.c), from which this rewrite is taken.
    Evidence: 0x0103f604 - 0x0103f8e4 (`ands r2, r12, r0, lsr #7` / `andsne r3, r12, r1, lsr #7` / `teqne`
@@ -63048,7 +60097,7 @@ uint32 swv_fmul(uint32 a,uint32 b)
     if (*status & 0x1000000)                 /* flush to zero */
       return result & 0x80000000;
     if (*status & 0x800)                     /* underflow trapped: the result, its exponent wrapped */
-      return (uint32)FUN_010019e0(result,*status,control,other,control | 0x20000000);
+      return float_raise_exception(result,*status,control,other,control | 0x20000000).low;
     shift = 0xc1 - (((result & 0x80000000) | result >> 23) & ~0x100);   /* the denormal's shift, sign */
     if ((int32)(shift & 0x7fffffff) <= 0x17) {                         /* in bit 31 */
       count = (0x20 - shift) & 0xff;
@@ -63113,7 +60162,7 @@ uint32 swv_fmul(uint32 a,uint32 b)
   }
   else if (!(*status & 0x100))               /* invalid */
     return WORD_HEXADECIMAL_7FC00000 | (result & 0x80000000);
-  return (uint32)FUN_010019e0(result,second,second,other,control);
+  return float_raise_exception(result,second,second,other,control).low;
 }
 
 /* ==== 0x0103F8E8  (file offset 0x3F8E8)  swv_fp_status =============================================== */
@@ -63121,13 +60170,14 @@ uint32 swv_fmul(uint32 a,uint32 b)
    library). Only the writable bits 0x01C01F1F (~WORD_HEXADECIMAL_FE3FE0E0: the sticky flags, bits 0-4, the
    trap enables, bits 8-12, the rounding mode and flush to zero, bits 22-24) take part: the status word
    (from swv_GetFpStatusPtr) becomes (old & ~mask) ^ flags, and the old word is returned. Ghidra had it
-   void: r0 is the old word (`ldr r0, [r3]`), and FUN_0100062c reads it (swv_fp_status(INTEGER_2056,0): the
-   underflow trap and flag cleared, then the old word given back). Soft-float library (region
-   0x0103ED00-0x0103F900, tools/profile_state.py). Evidence: 0x0103f8e8 - 0x0103f91c (`ldr r2` the word at
-   0x0103f920, `bic r1, r1, r2` / `bic r2, r0, r2`, `bl swv_GetFpStatusPtr`, `ldr r0, [r3]`, `bic r2, r0,
-   r2` / `eor r2, r2, r1` / `str r2, [r3]`, `mov pc, lr` with r0 the old word). Verified against the binary
-   under emulation (unicorn) and against Ghidra's original: 1,300,000 random mask, flags and status words,
-   the result, the status word and the one swv_GetFpStatusPtr call, 0 mismatches. */
+   void: r0 is the old word (`ldr r0, [r3]`), and double_to_float_checked reads it
+   (swv_fp_status(INTEGER_2056,0): the underflow trap and flag cleared, then the old word given back).
+   Soft-float library (region 0x0103ED00-0x0103F900, tools/profile_state.py). Evidence: 0x0103f8e8 -
+   0x0103f91c (`ldr r2` the word at 0x0103f920, `bic r1, r1, r2` / `bic r2, r0, r2`, `bl
+   swv_GetFpStatusPtr`, `ldr r0, [r3]`, `bic r2, r0, r2` / `eor r2, r2, r1` / `str r2, [r3]`, `mov pc, lr`
+   with r0 the old word). Verified against the binary under emulation (unicorn) and against Ghidra's
+   original: 1,300,000 random mask, flags and status words, the result, the status word and the one
+   swv_GetFpStatusPtr call, 0 mismatches. */
 uint32 swv_fp_status(uint32 mask,uint32 flags)
 
 {
