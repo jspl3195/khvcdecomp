@@ -41925,7 +41925,7 @@ void FUN_0102f514(undefined4 param_1)
   FUN_01019f00(param_1,0xd,ADDRESS_OF_FUNCTION_0100e5d4_OFFSET + 0x102f614);
   FUN_01019f00(param_1,0xe,ADDRESS_OF_FUNCTION_0100eb10_OFFSET + 0x102f628);
   FUN_01019f00(param_1,0xf,ADDRESS_OF_FUNCTION_0100e924_OFFSET + 0x102f63c);
-  FUN_01019f00(param_1,0x1a,ADDRESS_OF_FUNCTION_0100e9b4_OFFSET + 0x102f650);
+  FUN_01019f00(param_1,0x1a,ADDRESS_OF_swvRayIntersection_New_OFFSET + 0x102f650);
   FUN_01019f00(param_1,0x10,ADDRESS_OF_FUNCTION_0100e810_OFFSET + 0x102f664);
   FUN_01019f00(param_1,0x12,ADDRESS_OF_FUNCTION_0100ec40_OFFSET + 0x102f678);
   FUN_01019f00(param_1,0x11,ADDRESS_OF_FUNCTION_0100e6b8_OFFSET + 0x102f68c);
@@ -41934,7 +41934,7 @@ void FUN_0102f514(undefined4 param_1)
   FUN_01019f00(param_1,0x14,ADDRESS_OF_FUNCTION_0100e900_OFFSET + 0x102f6c8);
   FUN_01019f00(param_1,0x15,ADDRESS_OF_FUNCTION_0100e948_OFFSET + 0x102f6dc);
   FUN_01019f00(param_1,0x16,ADDRESS_OF_FUNCTION_0100ebf8_OFFSET + 0x102f6f0);
-  iVar2 = ADDRESS_OF_FUNCTION_0100eb34_OFFSET + 0x102f704;
+  iVar2 = ADDRESS_OF_swvExternalReference_New_OFFSET + 0x102f704;
   piVar1 = (int *)FUN_0102ecec(param_1);
   *(int *)(*piVar1 + 0x78) = iVar2;
   return;
@@ -42790,8 +42790,8 @@ void swv_InitVtbl_Group(void **pVtbl)
   pVtbl[0x2c] = (void *)(ADDRESS_OF_swvGroup_GetChild_OFFSET + 0x10303a4);
   pVtbl[0x2d] = (void *)(ADDRESS_OF_swvGroup_AddChild_OFFSET + 0x10303b0);
   pVtbl[0x2e] = (void *)(ADDRESS_OF_swvGroup_RemoveChild_OFFSET + 0x10303bc);
-  pVtbl[0x2f] = (void *)(ADDRESS_OF_FUNCTION_010304c0_OFFSET + 0x10303c8);
-  pVtbl[0x30] = (void *)(ADDRESS_OF_FUNCTION_010303f0_OFFSET + 0x10303d4);
+  pVtbl[0x2f] = (void *)(ADDRESS_OF_swvGroup_PickRay_OFFSET + 0x10303c8);
+  pVtbl[0x30] = (void *)(ADDRESS_OF_swvGroup_PickCamera_OFFSET + 0x10303d4);
   return;
 }
 

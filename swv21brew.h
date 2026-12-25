@@ -2030,7 +2030,7 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define ADDRESS_OF_FUNCTION_0100e5d4_OFFSET 0xFFFDEFC0   /* was DAT_0102f740 (word at 0x0102F740); PC-relative offset: + 0x102f614 (the pc) = 0x0100E5D4 */
 #define ADDRESS_OF_FUNCTION_0100eb10_OFFSET 0xFFFDF4E8   /* was DAT_0102f744 (word at 0x0102F744); PC-relative offset: + 0x102f628 (the pc) = 0x0100EB10 */
 #define ADDRESS_OF_FUNCTION_0100e924_OFFSET 0xFFFDF2E8   /* was DAT_0102f748 (word at 0x0102F748); PC-relative offset: + 0x102f63c (the pc) = 0x0100E924 */
-#define ADDRESS_OF_FUNCTION_0100e9b4_OFFSET 0xFFFDF364   /* was DAT_0102f74c (word at 0x0102F74C); PC-relative offset: + 0x102f650 (the pc) = 0x0100E9B4 */
+#define ADDRESS_OF_swvRayIntersection_New_OFFSET 0xFFFDF364   /* was DAT_0102f74c (word at 0x0102F74C); PC-relative offset: + 0x102f650 (the pc) = 0x0100E9B4 */
 #define ADDRESS_OF_FUNCTION_0100e810_OFFSET 0xFFFDF1AC   /* was DAT_0102f750 (word at 0x0102F750); PC-relative offset: + 0x102f664 (the pc) = 0x0100E810 */
 #define ADDRESS_OF_FUNCTION_0100ec40_OFFSET 0xFFFDF5C8   /* was DAT_0102f754 (word at 0x0102F754); PC-relative offset: + 0x102f678 (the pc) = 0x0100EC40 */
 #define ADDRESS_OF_FUNCTION_0100e6b8_OFFSET 0xFFFDF02C   /* was DAT_0102f758 (word at 0x0102F758); PC-relative offset: + 0x102f68c (the pc) = 0x0100E6B8 */
@@ -2039,7 +2039,7 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define ADDRESS_OF_FUNCTION_0100e900_OFFSET 0xFFFDF238   /* was DAT_0102f764 (word at 0x0102F764); PC-relative offset: + 0x102f6c8 (the pc) = 0x0100E900 */
 #define ADDRESS_OF_FUNCTION_0100e948_OFFSET 0xFFFDF26C   /* was DAT_0102f768 (word at 0x0102F768); PC-relative offset: + 0x102f6dc (the pc) = 0x0100E948 */
 #define ADDRESS_OF_FUNCTION_0100ebf8_OFFSET 0xFFFDF508   /* was DAT_0102f76c (word at 0x0102F76C); PC-relative offset: + 0x102f6f0 (the pc) = 0x0100EBF8 */
-#define ADDRESS_OF_FUNCTION_0100eb34_OFFSET 0xFFFDF430   /* was DAT_0102f770 (word at 0x0102F770); PC-relative offset: + 0x102f704 (the pc) = 0x0100EB34 */
+#define ADDRESS_OF_swvExternalReference_New_OFFSET 0xFFFDF430   /* was DAT_0102f770 (word at 0x0102F770); PC-relative offset: + 0x102f704 (the pc) = 0x0100EB34 */
 #define ADDRESS_OF_FUNCTION_0100e798_OFFSET 0xFFFDF010   /* was DAT_0102f7a4 (word at 0x0102F7A4); PC-relative offset: + 0x102f788 (the pc) = 0x0100E798 */
 #define ADDRESS_OF_FUNCTION_0100e63c_OFFSET 0xFFFDEEA4   /* was DAT_0102f7a8 (word at 0x0102F7A8); PC-relative offset: + 0x102f798 (the pc) = 0x0100E63C */
 #define ADDRESS_OF_swvGraphics3D_GetTargetWidth_OFFSET 0xFFFFFFDC   /* was DAT_0102fb24 (word at 0x0102FB24); PC-relative offset: + 0x102fa3c (the pc) = 0x0102FA18 */
@@ -2066,8 +2066,8 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define ADDRESS_OF_swvGroup_GetChild_OFFSET 0xFFFFFF48   /* was DAT_010303dc (word at 0x010303DC); PC-relative offset: + 0x10303a4 (the pc) = 0x010302EC */
 #define ADDRESS_OF_swvGroup_AddChild_OFFSET 0xFFFFFE70   /* was DAT_010303e0 (word at 0x010303E0); PC-relative offset: + 0x10303b0 (the pc) = 0x01030220 */
 #define ADDRESS_OF_swvGroup_RemoveChild_OFFSET 0x000001FC   /* was DAT_010303e4 (word at 0x010303E4); PC-relative offset: + 0x10303bc (the pc) = 0x010305B8 */
-#define ADDRESS_OF_FUNCTION_010304c0_OFFSET 0x000000F8   /* was DAT_010303e8 (word at 0x010303E8); PC-relative offset: + 0x10303c8 (the pc) = 0x010304C0 (swvGroup_PickRay) */
-#define ADDRESS_OF_FUNCTION_010303f0_OFFSET 0x0000001C   /* was DAT_010303ec (word at 0x010303EC); PC-relative offset: + 0x10303d4 (the pc) = 0x010303F0 (swvGroup_PickCamera) */
+#define ADDRESS_OF_swvGroup_PickRay_OFFSET 0x000000F8   /* was DAT_010303e8 (word at 0x010303E8); PC-relative offset: + 0x10303c8 (the pc) = 0x010304C0 (swvGroup_PickRay) */
+#define ADDRESS_OF_swvGroup_PickCamera_OFFSET 0x0000001C   /* was DAT_010303ec (word at 0x010303EC); PC-relative offset: + 0x10303d4 (the pc) = 0x010303F0 (swvGroup_PickCamera) */
 #define ADDRESS_OF_swvImage2D_InitFromPixels_OFFSET 0x000000B8   /* was DAT_01030c24 (word at 0x01030C24); PC-relative offset: + 0x1030b9c (the pc) = 0x01030C54 */
 #define ADDRESS_OF_swvImage2D_InitFromPalette_OFFSET 0x00000214   /* was DAT_01030c28 (word at 0x01030C28); PC-relative offset: + 0x1030ba8 (the pc) = 0x01030DBC */
 #define ADDRESS_OF_swvImage2D_InitEmpty_OFFSET 0x00000160   /* was DAT_01030c2c (word at 0x01030C2C); PC-relative offset: + 0x1030bb4 (the pc) = 0x01030D14 */
