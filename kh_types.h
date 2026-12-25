@@ -1150,7 +1150,7 @@ typedef struct SwerveTransformVtbl {
     int32 (*slot4)();                                                    /* +0x10 slot 4, 0x0103b6ec */
     int32 (*slot5)();                                                    /* +0x14 slot 5, 0x0103bce8 */
     int32 (*slot6)();                                                    /* +0x18 slot 6, 0x0103bd64 */
-    int32 (*slot7)();                                                    /* +0x1c slot 7, 0x0103bcd8 */
+    void (*SetIdentity)(ISwerveObject *po);                              /* +0x1c slot 7, 0x0103bcd8 */
     int32 (*slot8)();                                                    /* +0x20 slot 8, 0x0103b8cc */
     int32 (*slot9)();                                                    /* +0x24 slot 9, 0x0103b924 */
     int32 (*slot10)();                                                   /* +0x28 slot 10, 0x0103b9a8 */

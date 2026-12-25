@@ -29448,6 +29448,20 @@ void swvRaster_SetDepthBufferEnabled(uint8 *raster,int32 enabled)
   *(int32 *)(raster + 0x2a8) = enabled;
 }
 
+/* ==== 0x01021AB4  (file offset 0x21AB4)  swvTransform_SetIdentityValue =============================== */
+/* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it; it
+   follows swvRaster_SetDepthBufferEnabled's `bx lr`), reached only by swvTransform_SetIdentity's tail
+   jump; written from its disassembly (0x01021ab4 - 0x01021ab8). GUESS: name. JSR-184 1.1,
+   Transform.setIdentity on the native Transform transform: its matrix (+0xc, swv_types.h) made the
+   identity (swv_Matrix4SetIdentity, a tail jump: 1.0 on the diagonal, the classification word 0x3f).
+   Evidence: `add r0, r0, #0xc` / `b 0x01012568`. */
+void swvTransform_SetIdentityValue(uint8 *transform)
+
+{
+  /* the binary: a tail jump */
+  swv_Matrix4SetIdentity((uint32 *)(transform + 0xc));
+}
+
 /* ==== 0x01021ABC  (file offset 0x21ABC)  swvTexture2D_SetImageValue ================================== */
 /* JSR-184 1.1, Texture2D.setImage(image), native: the image swapped in at +0x2c with the counts of
    references kept (FUN_01004848, on the objects' +4 parts); then error -1301 (IllegalArgumentException; a
@@ -54606,13 +54620,14 @@ void swv_InitVtbl_Transform(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the Transform BREW vtable
                        (0x44 bytes = 17 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 27 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot 16: swvTransform_Transpose (JSR-184
-                       1.1, Transform.transpose); the others not yet identified here. */
+                       swvObj_QueryInterface's table. Slot 7: swvTransform_SetIdentity, slot 16:
+                       swvTransform_Transpose (JSR-184 1.1, Transform.setIdentity / transpose); the
+                       others not yet identified here. */
   pVtbl[3] = (void *)(ADDRESS_OF_FUNCTION_0103b84c_OFFSET + 0x103b774);
   pVtbl[4] = (void *)(ADDRESS_OF_FUNCTION_0103b6ec_OFFSET + 0x103b780);
   pVtbl[5] = (void *)(ADDRESS_OF_FUNCTION_0103bce8_OFFSET + 0x103b78c);
   pVtbl[6] = (void *)(ADDRESS_OF_FUNCTION_0103bd64_OFFSET + 0x103b798);
-  pVtbl[7] = (void *)(ADDRESS_OF_FUNCTION_0103bcd8_OFFSET + 0x103b7a4);
+  pVtbl[7] = (void *)(ADDRESS_OF_swvTransform_SetIdentity_OFFSET + 0x103b7a4);
   pVtbl[8] = (void *)(ADDRESS_OF_FUNCTION_0103b8cc_OFFSET + 0x103b7b0);
   pVtbl[9] = (void *)(ADDRESS_OF_FUNCTION_0103b924_OFFSET + 0x103b7bc);
   pVtbl[10] = (void *)(ADDRESS_OF_FUNCTION_0103b9a8_OFFSET + 0x103b7c8);
@@ -54907,34 +54922,23 @@ undefined4 FUN_0103bc40(int param_1,undefined4 *param_2)
   return uVar2;
 }
 
-/* ==== 0x0103BCD8  (file offset 0x3BCD8)  FUN_0103bcd8 ================================================ */
-void FUN_0103bcd8(int param_1)
+/* ==== 0x0103BCD8  (file offset 0x3BCD8)  swvTransform_SetIdentity ==================================== */
+/* JSR-184 1.1, Transform.setIdentity ("Replaces this transformation with the 4x4 identity matrix."):
+   ISwerveObject slot 7 (+0x1c) of Transform (swv_InitVtbl_Transform's pVtbl[7];
+   SwerveTransformVtbl.SetIdentity). The native object (po->pNative, less 4 when not NULL) goes to
+   swvTransform_SetIdentityValue by a tail jump, with no error frame (the spec lists no exception) and
+   nothing returned. Ghidra had followed both tail jumps and pasted in swv_Matrix4SetIdentity's stores.
+   Evidence: 0x0103bcd8 - 0x0103bce4 (`ldr r0, [r0, #4]` / `cmp r0, #0` / `subne r0, r0, #4` / `b
+   0x01021ab4`). */
+void swvTransform_SetIdentity(ISwerveObject *po)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(undefined4 *)(iVar1 + 0x44) = 0;
-  *(undefined4 *)(iVar1 + 0x40) = 0;
-  *(undefined4 *)(iVar1 + 0x3c) = 0;
-  *(undefined4 *)(iVar1 + 0x38) = 0;
-  *(undefined4 *)(iVar1 + 0x30) = 0;
-  *(undefined4 *)(iVar1 + 0x2c) = 0;
-  *(undefined4 *)(iVar1 + 0x28) = 0;
-  *(undefined4 *)(iVar1 + 0x24) = 0;
-  *(undefined4 *)(iVar1 + 0x1c) = 0;
-  *(undefined4 *)(iVar1 + 0x18) = 0;
-  *(undefined4 *)(iVar1 + 0x14) = 0;
-  *(undefined4 *)(iVar1 + 0x10) = 0;
-  *(undefined4 *)(iVar1 + 0x48) = 0x3f800000;
-  *(undefined4 *)(iVar1 + 0x34) = 0x3f800000;
-  *(undefined4 *)(iVar1 + 0x20) = 0x3f800000;
-  *(undefined4 *)(iVar1 + 0xc) = 0x3f800000;
-  *(undefined4 *)(iVar1 + 0x4c) = 0x3f;
-  return;
+  uint8 *transform = (uint8 *)po->pNative;
+
+  if (transform != NULL)
+    transform -= 4;
+  /* the binary: a tail jump */
+  swvTransform_SetIdentityValue(transform);
 }
 
 /* ==== 0x0103BCE8  (file offset 0x3BCE8)  FUN_0103bce8 ================================================ */

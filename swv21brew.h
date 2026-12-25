@@ -844,6 +844,7 @@ void swvCamera_SetGenericValue(uint8 *camera,const uint8 *transform);   /* 0x010
 void FUN_01020dec(int param_1);
 void FUN_01021a78(int param_1,undefined4 param_2,int param_3);
 void swvRaster_SetDepthBufferEnabled(uint8 *raster,int32 enabled);   /* 0x01021AAC GUESS: name, see swv21brew.c */
+void swvTransform_SetIdentityValue(uint8 *transform);   /* 0x01021AB4, no Ghidra function; GUESS: name, see swv21brew.c */
 void swvTexture2D_SetImageValue(uint8 *texture,uint8 *image);   /* 0x01021ABC JSR-184 1.1, see swv21brew.c */
 void swvLight_SetIntensityValue(uint8 *light,uint32 intensity);   /* 0x01021B6C JSR-184 1.1, see swv21brew.c */
 void FUN_01021b7c(int param_1,int param_2);
@@ -1493,7 +1494,7 @@ undefined4 FUN_0103b9a8(int param_1,undefined4 *param_2);
 undefined4 FUN_0103baa8(int param_1,undefined4 *param_2);
 undefined4 FUN_0103bba8(int param_1,undefined4 *param_2);
 undefined4 FUN_0103bc40(int param_1,undefined4 *param_2);
-void FUN_0103bcd8(int param_1);
+void swvTransform_SetIdentity(ISwerveObject *po);   /* 0x0103BCD8 JSR-184 1.1, see swv21brew.c */
 undefined4 FUN_0103bce8(int param_1,undefined4 param_2,int param_3);
 undefined4 FUN_0103bd64(int param_1,int param_2);
 undefined4 FUN_0103bde8(int param_1,int param_2,undefined4 param_3,int param_4,int param_5);
@@ -2378,7 +2379,7 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_FUNCTION_0103b6ec_OFFSET 0xFFFFFF6C   /* was DAT_0103b818 (word at 0x0103B818); PC-relative offset: + 0x103b780 (the pc) = 0x0103B6EC */
 #define ADDRESS_OF_FUNCTION_0103bce8_OFFSET 0x0000055C   /* was DAT_0103b81c (word at 0x0103B81C); PC-relative offset: + 0x103b78c (the pc) = 0x0103BCE8 */
 #define ADDRESS_OF_FUNCTION_0103bd64_OFFSET 0x000005CC   /* was DAT_0103b820 (word at 0x0103B820); PC-relative offset: + 0x103b798 (the pc) = 0x0103BD64 */
-#define ADDRESS_OF_FUNCTION_0103bcd8_OFFSET 0x00000534   /* was DAT_0103b824 (word at 0x0103B824); PC-relative offset: + 0x103b7a4 (the pc) = 0x0103BCD8 */
+#define ADDRESS_OF_swvTransform_SetIdentity_OFFSET 0x00000534   /* was DAT_0103b824 (word at 0x0103B824); PC-relative offset: + 0x103b7a4 (the pc) = 0x0103BCD8 */
 #define ADDRESS_OF_FUNCTION_0103b8cc_OFFSET 0x0000011C   /* was DAT_0103b828 (word at 0x0103B828); PC-relative offset: + 0x103b7b0 (the pc) = 0x0103B8CC */
 #define ADDRESS_OF_FUNCTION_0103b924_OFFSET 0x00000168   /* was DAT_0103b82c (word at 0x0103B82C); PC-relative offset: + 0x103b7bc (the pc) = 0x0103B924 */
 #define ADDRESS_OF_FUNCTION_0103b9a8_OFFSET 0x000001E0   /* was DAT_0103b830 (word at 0x0103B830); PC-relative offset: + 0x103b7c8 (the pc) = 0x0103B9A8 */
