@@ -828,22 +828,23 @@ typedef struct SwerveObject3DVtbl {
     int32 (*Duplicate)(ISwerveObject *po,void *ppo);                     /* +0x44 slot 17, 0x01034e14 */
 } SwerveObject3DVtbl;
 
-/* Transformable: Node and Texture2D (FUN_0103c170) */
+/* Transformable: Node and Texture2D (swv_InitVtbl_Transformable) */
 typedef struct SwerveTransformableVtbl {
     SwerveObject3DVtbl base;                                             /* +0x00 - +0x44 */
-    int32 (*GetTranslation)(ISwerveObject *po,void *xyz);                /* +0x48 slot 18, 0x0103c118 */
+    void (*GetTranslation)(ISwerveObject *po,void *xyz);                 /* +0x48 slot 18, 0x0103c118 */
     int32 (*SetTranslation)(ISwerveObject *po,void *xyz);                /* +0x4c slot 19, 0x0103c6ec */
-    int32 (*GetScale)(ISwerveObject *po,void *xyz);                      /* +0x50 slot 20, 0x0103c03c */
+    void (*GetScale)(ISwerveObject *po,void *xyz);                       /* +0x50 slot 20, 0x0103c03c */
     int32 (*SetScale)(ISwerveObject *po,void *xyz);                      /* +0x54 slot 21, 0x0103c5e8 */
-    int32 (*GetOrientation)(ISwerveObject *po,void *angleAxis);          /* +0x58 slot 22, 0x0103bfac */
+    void (*GetOrientation)(ISwerveObject *po,void *angleAxis);           /* +0x58 slot 22, 0x0103bfac */
     int32 (*SetOrientation)(ISwerveObject *po,void *angleAxis);          /* +0x5c slot 23, 0x0103c4e8 */
-    int32 (*slot24)();                                                   /* +0x60 slot 24, 0x0103c784 */
-    int32 (*slot25)();                                                   /* +0x64 slot 25, 0x0103c450 */
-    int32 (*slot26)();                                                   /* +0x68 slot 26, 0x0103c350 */
-    int32 (*slot27)();                                                   /* +0x6c slot 27, 0x0103c250 */
-    int32 (*slot28)();                                                   /* +0x70 slot 28, 0x0103c094 */
-    int32 (*slot29)();                                                   /* +0x74 slot 29, 0x0103bf28 */
-    int32 (*slot30)();                                                   /* +0x78 slot 30, 0x0103c680 */
+    int32 (*Translate)(ISwerveObject *po,void *xyz);                     /* +0x60 slot 24, 0x0103c784 */
+    int32 (*Scale)(ISwerveObject *po,void *xyz);                         /* +0x64 slot 25, 0x0103c450 */
+    int32 (*PreRotate)(ISwerveObject *po,void *angleAxis);               /* +0x68 slot 26, 0x0103c350 */
+    int32 (*PostRotate)(ISwerveObject *po,void *angleAxis);              /* +0x6c slot 27, 0x0103c250 */
+    int32 (*GetTransform)(ISwerveObject *po,ISwerveObject *transform);   /* +0x70 slot 28, 0x0103c094 */
+    int32 (*GetCompositeTransform)(ISwerveObject *po,ISwerveObject *transform);
+                                                                         /* +0x74 slot 29, 0x0103bf28 */
+    int32 (*SetTransform)(ISwerveObject *po,ISwerveObject *transform);   /* +0x78 slot 30, 0x0103c680 */
 } SwerveTransformableVtbl;
 
 /* Texture2D: its constructor and JSR-184 1.1's methods but getLevelFilter / getImageFilter (M3G 1.1) */

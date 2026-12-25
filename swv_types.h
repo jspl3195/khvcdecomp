@@ -461,10 +461,24 @@ typedef struct SwvKeyframeSequence {
  * FUN_01011c20 .. FUN_01011f4c). The BREW-facing ISwerveObject slots 3 - 17 they implement: kh_types.h
  * SwerveObject3DVtbl, filled by swv_InitVtbl_Object3D. */
 
+/* ---- Transformable, the base of Node and Texture2D (no struct yet) -----------------------------
+ * The native object's +0x1c is a flags byte the setters test (bit 2: FUN_01003604 first; bit 4: the
+ * generic matrix not yet allocated), and +0x20 the component block (JSR-184 1.1, Transformable's
+ * T R S M; GUESS: the names):
+ *   +0x00 .. +0x08    the translation T (x, y, z floats; getTranslation / setTranslation / translate)
+ *   +0x0c .. +0x14    the scale S (getScale / setScale / scale)
+ *   +0x18 .. +0x24    the orientation R, a quaternion x, y, z, w (getOrientation / setOrientation /
+ *                     preRotate / postRotate give and take an angle in degrees and an axis)
+ *   +0x28             the generic matrix M (a float transform matrix, swv_types.h; getTransform /
+ *                     setTransform)
+ * Its BREW slots 18 - 30 (swv_InitVtbl_Transformable, kh_types.h SwerveTransformableVtbl):
+ * swvTransformable_GetTranslation .. swvTransformable_SetTransform. */
+
 /* ---- Node, the base of the scene-graph objects (no struct yet) ---------------------------------
  * The fields the alignment code reads (GUESS: the names; FUN_0100a02c, the Node alignment, JSR-184
  * 1.1 Node.align):
- *   +0x20             the node's transform (swv_Vec3Negate negates its first three words)
+ *   +0x20             the Transformable component block (swv_types.h Transformable; swv_Vec3Negate
+ *                     negates its translation)
  *   +0x24             the alignment block, or NULL (no alignment):
  *                       +0x0 the z target (swvNode_AlignmentTargetZ; NONE without a block)
  *                       +0x4 the y target (swvNode_AlignmentTargetY; NONE without a block)

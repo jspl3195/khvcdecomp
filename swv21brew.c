@@ -13337,7 +13337,7 @@ undefined4 FUN_0100f1c8(int param_1,int param_2)
 }
 
 /* ==== 0x0100F1FC  (file offset 0x0F1FC)  FUN_0100f1fc ================================================ */
-void FUN_0100f1fc(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,undefined4 param_4)
+void FUN_0100f1fc(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3)
 
 {
   undefined4 uVar1;
@@ -25485,7 +25485,7 @@ void swvM3GReader_SetExternalReference(uint8 *reader,uint8 *object)
 }
 
 /* ==== 0x0101D974  (file offset 0x1D974)  FUN_0101d974 ================================================ */
-void FUN_0101d974(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4)
+void FUN_0101d974(int *param_1,undefined4 *param_2)
 
 {
   uint uVar1;
@@ -35718,14 +35718,14 @@ int * FUN_010279ec(int *param_1,int param_2,undefined4 param_3,undefined4 param_
 
 /* ==== 0x01027A30  (file offset 0x27A30)  swv_Vec4Copy ================================================ */
 /* GUESS: name. Copies four 32-bit words from source to destination, the last word first (the binary's
-   order, kept): the four-word twin of swv_Vec3Copy. Its callers copy a node's orientation quaternion
-   (x, y, z, w; 1.0 in w for none), the transform components record's +0x18, after two vectors (+0,
-   +0xc): FUN_01006b38 (that record copied whole), FUN_01022140 (stores it), FUN_0100a02c (the
-   alignment's result), FUN_0103baa8 and FUN_0103bfac (JSR-184 1.1, Transformable.setOrientation /
-   getOrientation, which take and give an angle in degrees and an axis: FUN_0103bfac converts the copy
-   with FUN_0100f1fc and swv_fmul by 57.29578, GUESS). r0 is left destination, unread by the 5 call
-   sites. Evidence: 0x01027a30 - 0x01027a50 (`ldr r2, [r1, #0xc]` / `str r2, [r0, #0xc]` first, then #0,
-   #4, #8, `bx lr`). */
+   order, kept): the four-word twin of swv_Vec3Copy. Its callers copy a node's orientation quaternion (x,
+   y, z, w; 1.0 in w for none), the transform components record's +0x18, after two vectors (+0, +0xc):
+   FUN_01006b38 (that record copied whole), FUN_01022140 (stores it), FUN_0100a02c (the alignment's
+   result), FUN_0103baa8 and swvTransformable_GetOrientation (JSR-184 1.1, Transformable.setOrientation /
+   getOrientation, which take and give an angle in degrees and an axis: swvTransformable_GetOrientation
+   converts the copy with FUN_0100f1fc and swv_fmul by 57.29578, GUESS). r0 is left destination, unread by
+   the 5 call sites. Evidence: 0x01027a30 - 0x01027a50 (`ldr r2, [r1, #0xc]` / `str r2, [r0, #0xc]` first,
+   then #0, #4, #8, `bx lr`). */
 void swv_Vec4Copy(uint32 *destination,const uint32 *source)
 
 {
@@ -48266,15 +48266,15 @@ int32 swvNode_GetTransformTo(ISwerveObject *po,ISwerveObject *target,ISwerveObje
 
 /* ==== 0x01034A6C  (file offset 0x34A6C)  swv_InitVtbl_Node =========================================== */
 /* Fills the Node slots (from +0x7c, slot 31 on) of a BREW Node vtable after the Transformable ones
-   (FUN_0103c170 with pVtbl: Ghidra had dropped it, r0 passed through); called by the InitVtbl functions
-   of Group, Camera, Light, Mesh and Sprite3D with their pVtbl (r0 passed through as well). Slots 31 -
-   42 (pVtbl[0x1f] - [0x2a]): kh_types.h SwerveNodeVtbl. Evidence: 0x01034a6c - 0x01034b08 (`mov r4,
-   r0`, `bl 0x0103c170`, the twelve `ldr r0, [pc, #N]` / `add r0, pc, r0` / `str r0, [r4,
-   #0x7c..0xa8]`). */
+   (swv_InitVtbl_Transformable with pVtbl: Ghidra had dropped it, r0 passed through); called by the
+   InitVtbl functions of Group, Camera, Light, Mesh and Sprite3D with their pVtbl (r0 passed through as
+   well). Slots 31 - 42 (pVtbl[0x1f] - [0x2a]): kh_types.h SwerveNodeVtbl. Evidence: 0x01034a6c -
+   0x01034b08 (`mov r4, r0`, `bl 0x0103c170`, the twelve `ldr r0, [pc, #N]` / `add r0, pc, r0` / `str r0,
+   [r4, #0x7c..0xa8]`). */
 void swv_InitVtbl_Node(void **pVtbl)
 
 {
-  FUN_0103c170((int)pVtbl);
+  swv_InitVtbl_Transformable(pVtbl);
   pVtbl[0x1f] = (void *)(ADDRESS_OF_swvNode_GetParent_OFFSET + 0x1034a84);
   pVtbl[0x20] = (void *)(ADDRESS_OF_swvNode_GetAlphaFactor_OFFSET + 0x1034a90);
   pVtbl[0x21] = (void *)(ADDRESS_OF_swvNode_SetAlphaFactor_OFFSET + 0x1034a9c);
@@ -54340,11 +54340,12 @@ void swv_InitVtbl_Texture2D(void **pVtbl)
 {
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the Texture2D BREW vtable
                        (0xa8 bytes = 42 slots incl. the 3 shared ones): the Transformable slots
-                       (FUN_0103c170), then 31 - 41, kh_types.h SwerveTexture2DVtbl: the constructor's
-                       Init and JSR-184 1.1 Texture2D's methods but its M3G 1.1 getLevelFilter /
-                       getImageFilter. Called once by swv_WrapObject for internal object type 17
-                       (SwerveObjectType); class from swvObj_QueryInterface's table. */
-  FUN_0103c170();
+                       (swv_InitVtbl_Transformable, with pVtbl: Ghidra had dropped it), then 31 -
+                       41, kh_types.h SwerveTexture2DVtbl: the constructor's Init and JSR-184 1.1
+                       Texture2D's methods but its M3G 1.1 getLevelFilter / getImageFilter. Called
+                       once by swv_WrapObject for internal object type 17 (SwerveObjectType); class
+                       from swvObj_QueryInterface's table. */
+  swv_InitVtbl_Transformable(pVtbl);
   pVtbl[0x1f] = (void *)(ADDRESS_OF_swvTexture2D_Init_OFFSET + 0x103b344);
   pVtbl[0x20] = (void *)(ADDRESS_OF_swvTexture2D_GetImage_OFFSET + 0x103b350);
   pVtbl[0x21] = (void *)(ADDRESS_OF_swvTexture2D_SetImage_OFFSET + 0x103b35c);
@@ -55094,507 +55095,539 @@ int32 swvTransform_Transpose(ISwerveObject *po)
   return swvTransform_TransposeValue(transform);
 }
 
-/* ==== 0x0103BF28  (file offset 0x3BF28)  FUN_0103bf28 ================================================ */
-undefined4 FUN_0103bf28(int param_1,int param_2)
+/* ==== 0x0103BF28  (file offset 0x3BF28)  swvTransformable_GetCompositeTransform ====================== */
+/* JSR-184 1.1, Transformable.getCompositeTransform: ISwerveObject slot 29 (+0x74) of every
+   Transformable (Node's and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h
+   SwerveTransformableVtbl.GetCompositeTransform): in an error frame, a NULL transform (its native
+   object, pNative less 4) throws -1302 (NullPointerException, as the spec); then FUN_0100f654 (T R S M
+   into the Transform: the translation, the orientation, the scale and the generic matrix, multiplied in
+   the spec's order)(the native Transformable's (po->pNative, less 4 when not NUL), the native
+   Transform). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103bf28 -
+   0x0103bfa4 (`subne r6, r0, #4`, `movs r0, r5` / `ldrne r0, [r5, #4]` / `subne r5, r0, #4` / `cmp r5,
+   #0` / `bleq 0x0102f7e0`, `bl 0x0100f654`). */
+int32 swvTransformable_GetCompositeTransform(ISwerveObject *po,ISwerveObject *pTransform)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_98 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_2 != 0) {
-      iVar2 = *(int *)(param_2 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    if (iVar2 == 0) {
+  int32 result = 0;
+  int32 error;
+  uint8 *transformable;
+  uint8 *transform;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    transformable = (uint8 *)po->pNative;
+    if (transformable != NULL)
+      transformable -= 4;
+    transform = pTransform != NULL ? (uint8 *)pTransform->pNative : NULL;
+    if (transform != NULL)
+      transform -= 4;
+    if (transform == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    FUN_0100f654(iVar1,iVar2);
+    FUN_0100f654((int)transformable,(int)transform);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0103BFAC  (file offset 0x3BFAC)  FUN_0103bfac ================================================ */
-void FUN_0103bfac(int param_1,undefined4 *param_2)
+/* ==== 0x0103BFAC  (file offset 0x3BFAC)  swvTransformable_GetOrientation ============================= */
+/* JSR-184 1.1, Transformable.getOrientation: ISwerveObject slot 22 (+0x58) of every Transformable
+   (Node's and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h
+   SwerveTransformableVtbl.GetOrientation): angleAxis[0] = the angle in degrees, angleAxis[1 .. 3] = the
+   axis, of the native Transformable's (po->pNative, less 4 when not NULL) orientation (its component
+   block, +0x20, at +0x18: a quaternion x, y, z, w, copied by swv_Vec4Copy over a stack identity (0, 0,
+   0, 1)): FUN_0100f1fc (GUESS: the quaternion to angle and axis, in radians; (0, 0, 1) for no rotation)
+   and the angle times 180 / pi (57.2958, 0x42652ee0). No error frame. Ghidra had given FUN_0100f1fc a
+   fourth parameter it does not take. Evidence: 0x0103bfac - 0x0103c034 (`str r0, [sp, #0x10]` .. `[sp,
+   #8]` with 0, `mov r0, #0x3f800000` / `str r0, [sp, #0xc]`, `add r1, r0, #0x18` / `bl 0x01027a30`,
+   `add r2, sp, #0x1c` / `add r1, sp, #0x10` / `bl 0x0100f1fc`, `bl 0x0103f604` with the constant, the
+   four `str` to [r4]). */
+void swvTransformable_GetOrientation(ISwerveObject *po,uint32 *angleAxis)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 local_28;
-  undefined4 local_24;
-  undefined4 local_20;
-  undefined4 local_1c;
-  undefined4 local_18;
-  undefined4 local_14;
-  undefined4 local_10;
-  undefined4 local_c;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  local_18 = 0;
-  local_14 = 0;
-  local_10 = 0;
-  local_28 = 0;
-  local_24 = 0;
-  local_20 = 0;
-  local_1c = 0x3f800000;
-  swv_Vec4Copy(&local_28,*(int *)(iVar1 + 0x20) + 0x18);
-  FUN_0100f1fc(&local_28,&local_18,&local_c);
-  uVar2 = swv_fmul(local_c,WORD_HEXADECIMAL_42652EE0);
-  *param_2 = uVar2;
-  param_2[1] = local_18;
-  param_2[2] = local_14;
-  param_2[3] = local_10;
-  return;
+  const uint8 *transformable = (const uint8 *)po->pNative;
+  uint32 quaternion[4];
+  uint32 axis[3];
+  uint32 angle;
+
+  if (transformable != NULL)
+    transformable -= 4;
+  axis[0] = 0;
+  axis[1] = 0;
+  axis[2] = 0;
+  quaternion[0] = 0;
+  quaternion[1] = 0;
+  quaternion[2] = 0;
+  quaternion[3] = 0x3f800000;
+  swv_Vec4Copy(quaternion,*(const uint32 *const *)(transformable + 0x20) + 6);
+  FUN_0100f1fc((undefined4 *)quaternion,(undefined4 *)axis,(undefined4 *)&angle);
+  angleAxis[0] = swv_fmul(angle,WORD_HEXADECIMAL_42652EE0);
+  angleAxis[1] = axis[0];
+  angleAxis[2] = axis[1];
+  angleAxis[3] = axis[2];
 }
 
-/* ==== 0x0103C03C  (file offset 0x3C03C)  FUN_0103c03c ================================================ */
-void FUN_0103c03c(int param_1,undefined4 *param_2)
+/* ==== 0x0103C03C  (file offset 0x3C03C)  swvTransformable_GetScale =================================== */
+/* JSR-184 1.1, Transformable.getScale: ISwerveObject slot 20 (+0x50) of every Transformable (Node's and
+   Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.GetScale): xyz[0
+   .. 2] = the native Transformable's (po->pNative, less 4 when not NULL) scale (its component block,
+   +0x20, at +0xc: three floats, copied through a zeroed stack vector as in the binary). No error frame;
+   the spec's NullPointerException and IllegalArgumentException (xyz.length < 3) are not checked here.
+   Evidence: 0x0103c03c - 0x0103c090 (`str r0, [sp]` / `[sp, #4]` / `[sp, #8]` with 0, `ldr r0, [r2,
+   #0x20]`, `ldr r2, [r0, #0xc]!`, the three `str` to [r1]). */
+void swvTransformable_GetScale(ISwerveObject *po,uint32 *xyz)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  iVar1 = *(int *)(iVar1 + 0x20);
-  uVar3 = *(undefined4 *)(iVar1 + 0x10);
-  uVar2 = *(undefined4 *)(iVar1 + 0x14);
-  *param_2 = *(undefined4 *)(iVar1 + 0xc);
-  param_2[1] = uVar3;
-  param_2[2] = uVar2;
-  return;
+  const uint8 *transformable = (const uint8 *)po->pNative;
+  const uint32 *components;
+  uint32 vector[3];
+
+  if (transformable != NULL)
+    transformable -= 4;
+  vector[0] = 0;
+  vector[1] = 0;
+  vector[2] = 0;
+  components = *(const uint32 *const *)(transformable + 0x20) + 3;
+  vector[0] = components[0];
+  vector[1] = components[1];
+  vector[2] = components[2];
+  xyz[0] = vector[0];
+  xyz[1] = vector[1];
+  xyz[2] = vector[2];
 }
 
-/* ==== 0x0103C094  (file offset 0x3C094)  FUN_0103c094 ================================================ */
-undefined4 FUN_0103c094(int param_1,int param_2)
+/* ==== 0x0103C094  (file offset 0x3C094)  swvTransformable_GetTransform =============================== */
+/* JSR-184 1.1, Transformable.getTransform: ISwerveObject slot 28 (+0x70) of every Transformable (Node's
+   and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h
+   SwerveTransformableVtbl.GetTransform): in an error frame, a NULL transform (its native object,
+   pNative less 4) throws -1302 (NullPointerException, as the spec); then FUN_01010924 (the generic
+   matrix, the component block's +0x28, copied into the Transform's +0xc)(the native Transformable's
+   (po->pNative, less 4 when not NUL), the native Transform). Returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x0103c094 - 0x0103c110 (`subne r6, r0, #4`, `movs r0, r5` / `ldrne
+   r0, [r5, #4]` / `subne r5, r0, #4` / `cmp r5, #0` / `bleq 0x0102f7e0`, `bl 0x01010924`). */
+int32 swvTransformable_GetTransform(ISwerveObject *po,ISwerveObject *pTransform)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_98 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_2 != 0) {
-      iVar2 = *(int *)(param_2 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    if (iVar2 == 0) {
+  int32 result = 0;
+  int32 error;
+  uint8 *transformable;
+  uint8 *transform;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    transformable = (uint8 *)po->pNative;
+    if (transformable != NULL)
+      transformable -= 4;
+    transform = pTransform != NULL ? (uint8 *)pTransform->pNative : NULL;
+    if (transform != NULL)
+      transform -= 4;
+    if (transform == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    FUN_01010924(iVar1,iVar2);
+    FUN_01010924((int)transformable,(int)transform);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0103C118  (file offset 0x3C118)  FUN_0103c118 ================================================ */
-void FUN_0103c118(int param_1,undefined4 *param_2)
+/* ==== 0x0103C118  (file offset 0x3C118)  swvTransformable_GetTranslation ============================= */
+/* JSR-184 1.1, Transformable.getTranslation: ISwerveObject slot 18 (+0x48) of every Transformable
+   (Node's and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h
+   SwerveTransformableVtbl.GetTranslation): xyz[0 .. 2] = the native Transformable's (po->pNative, less
+   4 when not NULL) translation (its component block, +0x20, at +0x0: three floats, copied through a
+   zeroed stack vector as in the binary). No error frame; the spec's NullPointerException and
+   IllegalArgumentException (xyz.length < 3) are not checked here. Evidence: 0x0103c118 - 0x0103c16c
+   (`str r0, [sp]` / `[sp, #4]` / `[sp, #8]` with 0, `ldr r0, [r2, #0x20]`, `ldr r2, [r0]`, the three
+   `str` to [r1]). */
+void swvTransformable_GetTranslation(ISwerveObject *po,uint32 *xyz)
 
 {
-  int iVar1;
-  undefined4 *puVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  puVar2 = *(undefined4 **)(iVar1 + 0x20);
-  uVar4 = puVar2[1];
-  uVar3 = puVar2[2];
-  *param_2 = *puVar2;
-  param_2[1] = uVar4;
-  param_2[2] = uVar3;
-  return;
+  const uint8 *transformable = (const uint8 *)po->pNative;
+  const uint32 *components;
+  uint32 vector[3];
+
+  if (transformable != NULL)
+    transformable -= 4;
+  vector[0] = 0;
+  vector[1] = 0;
+  vector[2] = 0;
+  components = *(const uint32 *const *)(transformable + 0x20) + 0;
+  vector[0] = components[0];
+  vector[1] = components[1];
+  vector[2] = components[2];
+  xyz[0] = vector[0];
+  xyz[1] = vector[1];
+  xyz[2] = vector[2];
 }
 
-/* ==== 0x0103C170  (file offset 0x3C170)  FUN_0103c170 ================================================ */
-void FUN_0103c170(int param_1)
+/* ==== 0x0103C170  (file offset 0x3C170)  swv_InitVtbl_Transformable ================================== */
+/* Fills the Transformable slots (from +0x48, slot 18 on) of a BREW vtable after the Object3D ones
+   (swv_InitVtbl_Object3D with pVtbl: Ghidra had dropped it, r0 passed through); called by
+   swv_InitVtbl_Node and swv_InitVtbl_Texture2D with their pVtbl (r0 passed through as well). Slots 18 -
+   30 (pVtbl[0x12] - [0x1e]): kh_types.h SwerveTransformableVtbl, JSR-184 1.1 Transformable's thirteen
+   methods. Evidence: 0x0103c170 - 0x0103c21c (`mov r4, r0`, `bl 0x0103517c`, the thirteen `ldr r0, [pc,
+   #N]` / `add r0, pc, r0` / `str r0, [r4, #0x48..0x78]`). */
+void swv_InitVtbl_Transformable(void **pVtbl)
 
 {
-  swv_InitVtbl_Object3D();
-  *(int *)(param_1 + 0x48) = ADDRESS_OF_FUNCTION_0103c118_OFFSET + 0x103c188;
-  *(int *)(param_1 + 0x4c) = ADDRESS_OF_FUNCTION_0103c6ec_OFFSET + 0x103c194;
-  *(int *)(param_1 + 0x50) = ADDRESS_OF_FUNCTION_0103c03c_OFFSET + 0x103c1a0;
-  *(int *)(param_1 + 0x54) = ADDRESS_OF_FUNCTION_0103c5e8_OFFSET + 0x103c1ac;
-  *(int *)(param_1 + 0x58) = ADDRESS_OF_FUNCTION_0103bfac_OFFSET + 0x103c1b8;
-  *(int *)(param_1 + 0x5c) = ADDRESS_OF_FUNCTION_0103c4e8_OFFSET + 0x103c1c4;
-  *(int *)(param_1 + 0x60) = ADDRESS_OF_FUNCTION_0103c784_OFFSET + 0x103c1d0;
-  *(int *)(param_1 + 100) = ADDRESS_OF_FUNCTION_0103c450_OFFSET + 0x103c1dc;
-  *(int *)(param_1 + 0x68) = ADDRESS_OF_FUNCTION_0103c350_OFFSET + 0x103c1e8;
-  *(int *)(param_1 + 0x6c) = ADDRESS_OF_FUNCTION_0103c250_OFFSET + 0x103c1f4;
-  *(int *)(param_1 + 0x70) = ADDRESS_OF_FUNCTION_0103c094_OFFSET + 0x103c200;
-  *(int *)(param_1 + 0x74) = ADDRESS_OF_FUNCTION_0103bf28_OFFSET + 0x103c20c;
-  *(int *)(param_1 + 0x78) = ADDRESS_OF_FUNCTION_0103c680_OFFSET + 0x103c218;
-  return;
+  swv_InitVtbl_Object3D(pVtbl);
+  pVtbl[0x12] = (void *)(ADDRESS_OF_swvTransformable_GetTranslation_OFFSET + 0x103c188);
+  pVtbl[0x13] = (void *)(ADDRESS_OF_swvTransformable_SetTranslation_OFFSET + 0x103c194);
+  pVtbl[0x14] = (void *)(ADDRESS_OF_swvTransformable_GetScale_OFFSET + 0x103c1a0);
+  pVtbl[0x15] = (void *)(ADDRESS_OF_swvTransformable_SetScale_OFFSET + 0x103c1ac);
+  pVtbl[0x16] = (void *)(ADDRESS_OF_swvTransformable_GetOrientation_OFFSET + 0x103c1b8);
+  pVtbl[0x17] = (void *)(ADDRESS_OF_swvTransformable_SetOrientation_OFFSET + 0x103c1c4);
+  pVtbl[0x18] = (void *)(ADDRESS_OF_swvTransformable_Translate_OFFSET + 0x103c1d0);
+  pVtbl[0x19] = (void *)(ADDRESS_OF_swvTransformable_Scale_OFFSET + 0x103c1dc);
+  pVtbl[0x1a] = (void *)(ADDRESS_OF_swvTransformable_PreRotate_OFFSET + 0x103c1e8);
+  pVtbl[0x1b] = (void *)(ADDRESS_OF_swvTransformable_PostRotate_OFFSET + 0x103c1f4);
+  pVtbl[0x1c] = (void *)(ADDRESS_OF_swvTransformable_GetTransform_OFFSET + 0x103c200);
+  pVtbl[0x1d] = (void *)(ADDRESS_OF_swvTransformable_GetCompositeTransform_OFFSET + 0x103c20c);
+  pVtbl[0x1e] = (void *)(ADDRESS_OF_swvTransformable_SetTransform_OFFSET + 0x103c218);
 }
 
-/* ==== 0x0103C250  (file offset 0x3C250)  FUN_0103c250 ================================================ */
-undefined4 FUN_0103c250(int param_1,undefined4 *param_2)
+/* ==== 0x0103C250  (file offset 0x3C250)  swvTransformable_PostRotate ================================= */
+/* JSR-184 1.1, Transformable.postRotate: ISwerveObject slot 27 (+0x6c) of every Transformable (Node's
+   and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.PostRotate):
+   in an error frame, the angle (angleAxis[0], degrees) checked (swv_CheckFloat: -1001 for NaN, an
+   infinity or a denormal) and made radians (times pi / 180, 0x3c8efa35), then the axis (angleAxis[1 ..
+   3]) checked into a zeroed stack vector; -1301 (IllegalArgumentException, as the spec: a zero axis
+   with a non-zero angle) when the angle is not 0 and the axis is (0, 0, 0); FUN_01028344 makes the
+   rotation a quaternion on the stack (GUESS: from the angle and the normalized axis) and FUN_01017254
+   (the orientation R becomes R Q: FUN_010272f4 multiplies the rotation on the right, then FUN_01015128
+   normalizes)(the native Transformable's (po->pNative, less 4 when not NUL), it). Returns 0, or on an
+   error its result code (swv_ErrorToResult). Evidence: 0x0103c250 - 0x0103c344 (`str r7, [sp,
+   #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604` on [r4], `bl 0x0102ed04` on [r4, #4..0xc],
+   `bl 0x0103f428` / `beq` past the checks, the three `bleq 0x0103f428`, `bleq 0x0102f7e0`, `add r0, sp,
+   #4` / `bl 0x01028344`, `bl 0x01017254`). */
+int32 swvTransformable_PostRotate(ISwerveObject *po,const uint32 *angleAxis)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined1 uVar4;
-  undefined1 auStack_bc [16];
-  undefined4 local_ac;
-  undefined4 local_a8;
-  undefined4 local_a4;
-  undefined1 auStack_a0 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a0));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a0);
-    iVar1 = *(int *)(param_1 + 4);
-    uVar4 = iVar1 == 0;
-    if (!(bool)uVar4) {
-      iVar1 = iVar1 + -4;
-    }
-    local_ac = 0;
-    local_a8 = 0;
-    local_a4 = 0;
-    uVar2 = swv_CheckFloat(*param_2);
-    uVar2 = swv_fmul(uVar2,WORD_HEXADECIMAL_3C8EFA35);
-    local_ac = swv_CheckFloat(param_2[1]);
-    local_a8 = swv_CheckFloat(param_2[2]);
-    local_a4 = swv_CheckFloat(param_2[3]);
-    swv_fcmp_a(uVar2,0);
-    if (!(bool)uVar4) {
-      swv_fcmp_a(local_ac,0);
-      if ((bool)uVar4) {
-        swv_fcmp_a(local_a8,0);
-      }
-      if ((bool)uVar4) {
-        swv_fcmp_a(local_a4,0);
-      }
-      if ((bool)uVar4) {
-        swv_Throw(INTEGER_MINUS_1301);
-      }
-    }
-    FUN_01028344(auStack_bc,uVar2,&local_ac);
-    FUN_01017254(iVar1,auStack_bc);
+  int32 result = 0;
+  int32 error;
+  uint8 *transformable;
+  uint32 quaternion[4];
+  uint32 axis[3];
+  uint32 angle;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    transformable = (uint8 *)po->pNative;
+    if (transformable != NULL)
+      transformable -= 4;
+    axis[0] = 0;
+    axis[1] = 0;
+    axis[2] = 0;
+    angle = swv_fmul(swv_CheckFloat(angleAxis[0]),WORD_HEXADECIMAL_3C8EFA35);
+    axis[0] = swv_CheckFloat(angleAxis[1]);
+    axis[1] = swv_CheckFloat(angleAxis[2]);
+    axis[2] = swv_CheckFloat(angleAxis[3]);
+    if (!(swv_fcmp_a(angle,0), FLOAT_EQ(angle,0)) && (swv_fcmp_a(axis[0],0), FLOAT_EQ(axis[0],0)) &&
+        (swv_fcmp_a(axis[1],0), FLOAT_EQ(axis[1],0)) && (swv_fcmp_a(axis[2],0), FLOAT_EQ(axis[2],0)))
+      swv_Throw(INTEGER_MINUS_1301);
+    FUN_01028344((undefined4 *)quaternion,angle,(undefined4 *)axis);
+    FUN_01017254((int *)transformable,(undefined4)quaternion);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0103C350  (file offset 0x3C350)  FUN_0103c350 ================================================ */
-undefined4 FUN_0103c350(int param_1,undefined4 *param_2)
+/* ==== 0x0103C350  (file offset 0x3C350)  swvTransformable_PreRotate ================================== */
+/* JSR-184 1.1, Transformable.preRotate: ISwerveObject slot 26 (+0x68) of every Transformable (Node's
+   and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.PreRotate):
+   in an error frame, the angle (angleAxis[0], degrees) checked (swv_CheckFloat: -1001 for NaN, an
+   infinity or a denormal) and made radians (times pi / 180, 0x3c8efa35), then the axis (angleAxis[1 ..
+   3]) checked into a zeroed stack vector; -1301 (IllegalArgumentException, as the spec: a zero axis
+   with a non-zero angle) when the angle is not 0 and the axis is (0, 0, 0); FUN_01028344 makes the
+   rotation a quaternion on the stack (GUESS: from the angle and the normalized axis) and FUN_01017840
+   (the orientation R becomes Q R: FUN_010172fc multiplies the rotation on the left, then FUN_01015128
+   normalizes)(the native Transformable's (po->pNative, less 4 when not NUL), it). Returns 0, or on an
+   error its result code (swv_ErrorToResult). Evidence: 0x0103c350 - 0x0103c444 (`str r7, [sp,
+   #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604` on [r4], `bl 0x0102ed04` on [r4, #4..0xc],
+   `bl 0x0103f428` / `beq` past the checks, the three `bleq 0x0103f428`, `bleq 0x0102f7e0`, `add r0, sp,
+   #4` / `bl 0x01028344`, `bl 0x01017840`). */
+int32 swvTransformable_PreRotate(ISwerveObject *po,const uint32 *angleAxis)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined1 uVar4;
-  undefined1 auStack_bc [16];
-  undefined4 local_ac;
-  undefined4 local_a8;
-  undefined4 local_a4;
-  undefined1 auStack_a0 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a0));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a0);
-    iVar1 = *(int *)(param_1 + 4);
-    uVar4 = iVar1 == 0;
-    if (!(bool)uVar4) {
-      iVar1 = iVar1 + -4;
-    }
-    local_ac = 0;
-    local_a8 = 0;
-    local_a4 = 0;
-    uVar2 = swv_CheckFloat(*param_2);
-    uVar2 = swv_fmul(uVar2,WORD_HEXADECIMAL_3C8EFA35);
-    local_ac = swv_CheckFloat(param_2[1]);
-    local_a8 = swv_CheckFloat(param_2[2]);
-    local_a4 = swv_CheckFloat(param_2[3]);
-    swv_fcmp_a(uVar2,0);
-    if (!(bool)uVar4) {
-      swv_fcmp_a(local_ac,0);
-      if ((bool)uVar4) {
-        swv_fcmp_a(local_a8,0);
-      }
-      if ((bool)uVar4) {
-        swv_fcmp_a(local_a4,0);
-      }
-      if ((bool)uVar4) {
-        swv_Throw(INTEGER_MINUS_1301);
-      }
-    }
-    FUN_01028344(auStack_bc,uVar2,&local_ac);
-    FUN_01017840(iVar1,auStack_bc);
+  int32 result = 0;
+  int32 error;
+  uint8 *transformable;
+  uint32 quaternion[4];
+  uint32 axis[3];
+  uint32 angle;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    transformable = (uint8 *)po->pNative;
+    if (transformable != NULL)
+      transformable -= 4;
+    axis[0] = 0;
+    axis[1] = 0;
+    axis[2] = 0;
+    angle = swv_fmul(swv_CheckFloat(angleAxis[0]),WORD_HEXADECIMAL_3C8EFA35);
+    axis[0] = swv_CheckFloat(angleAxis[1]);
+    axis[1] = swv_CheckFloat(angleAxis[2]);
+    axis[2] = swv_CheckFloat(angleAxis[3]);
+    if (!(swv_fcmp_a(angle,0), FLOAT_EQ(angle,0)) && (swv_fcmp_a(axis[0],0), FLOAT_EQ(axis[0],0)) &&
+        (swv_fcmp_a(axis[1],0), FLOAT_EQ(axis[1],0)) && (swv_fcmp_a(axis[2],0), FLOAT_EQ(axis[2],0)))
+      swv_Throw(INTEGER_MINUS_1301);
+    FUN_01028344((undefined4 *)quaternion,angle,(undefined4 *)axis);
+    FUN_01017840((int *)transformable,(undefined4)quaternion);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0103C450  (file offset 0x3C450)  FUN_0103c450 ================================================ */
-undefined4 FUN_0103c450(int param_1,undefined4 *param_2)
+/* ==== 0x0103C450  (file offset 0x3C450)  swvTransformable_Scale ====================================== */
+/* JSR-184 1.1, Transformable.scale: ISwerveObject slot 25 (+0x64) of every Transformable (Node's and
+   Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.Scale): in an
+   error frame, each of xyz[0 .. 2] checked (swv_CheckFloat: -1001 for NaN, an infinity or a denormal)
+   into a zeroed stack vector, then FUN_0101d974 (the scale multiplied by the vector, unless each
+   component is within about 1.5e-5 of 1; Ghidra had given it two parameters it does not take)(the
+   native Transformable's (po->pNative, less 4 when not NUL), the vector). Returns 0, or on an error its
+   result code (swv_ErrorToResult). Evidence: 0x0103c450 - 0x0103c4e4 (the three `str r0, [sp, #4..0xc]`
+   with 0, `bl 0x0102ed04` on [r4], [r4, #4], [r4, #8], `add r1, sp, #4` / `bl 0x0101d974`). */
+int32 swvTransformable_Scale(ISwerveObject *po,const uint32 *xyz)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 local_a4;
-  undefined4 local_a0;
-  undefined4 local_9c;
-  undefined1 auStack_98 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    local_a4 = 0;
-    local_a0 = 0;
-    local_9c = 0;
-    local_a4 = swv_CheckFloat(*param_2);
-    local_a0 = swv_CheckFloat(param_2[1]);
-    local_9c = swv_CheckFloat(param_2[2]);
-    FUN_0101d974(iVar1,&local_a4);
+  int32 result = 0;
+  int32 error;
+  uint8 *transformable;
+  uint32 vector[3];
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    transformable = (uint8 *)po->pNative;
+    if (transformable != NULL)
+      transformable -= 4;
+    vector[0] = 0;
+    vector[1] = 0;
+    vector[2] = 0;
+    vector[0] = swv_CheckFloat(xyz[0]);
+    vector[1] = swv_CheckFloat(xyz[1]);
+    vector[2] = swv_CheckFloat(xyz[2]);
+    FUN_0101d974((int *)transformable,(undefined4 *)vector);
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0103C4E8  (file offset 0x3C4E8)  FUN_0103c4e8 ================================================ */
-undefined4 FUN_0103c4e8(int param_1,undefined4 *param_2)
+/* ==== 0x0103C4E8  (file offset 0x3C4E8)  swvTransformable_SetOrientation ============================= */
+/* JSR-184 1.1, Transformable.setOrientation: ISwerveObject slot 23 (+0x5c) of every Transformable
+   (Node's and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h
+   SwerveTransformableVtbl.SetOrientation): in an error frame, the angle (angleAxis[0], degrees) checked
+   (swv_CheckFloat: -1001 for NaN, an infinity or a denormal) and made radians (times pi / 180,
+   0x3c8efa35), then the axis (angleAxis[1 .. 3]) checked into a zeroed stack vector; -1301
+   (IllegalArgumentException, as the spec: a zero axis with a non-zero angle) when the angle is not 0
+   and the axis is (0, 0, 0); FUN_01028344 makes the rotation a quaternion on the stack (GUESS: from the
+   angle and the normalized axis) and FUN_01022140 (GUESS: the orientation set: the component block
+   +0x18, when it changes)(the native Transformable's (po->pNative, less 4 when not NUL), it). Returns
+   0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103c4e8 - 0x0103c5e4 (`str r7,
+   [sp, #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604` on [r4], `bl 0x0102ed04` on [r4,
+   #4..0xc], `bl 0x0103f428` / `beq` past the checks, the three `bleq 0x0103f428`, `bleq 0x0102f7e0`,
+   `add r0, sp, #4` / `bl 0x01028344`, `bl 0x01022140`). */
+int32 swvTransformable_SetOrientation(ISwerveObject *po,const uint32 *angleAxis)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined1 uVar4;
-  undefined1 auStack_bc [16];
-  undefined4 local_ac;
-  undefined4 local_a8;
-  undefined4 local_a4;
-  undefined1 auStack_a0 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a0));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a0);
-    iVar1 = *(int *)(param_1 + 4);
-    uVar4 = iVar1 == 0;
-    if (!(bool)uVar4) {
-      iVar1 = iVar1 + -4;
-    }
-    local_ac = 0;
-    local_a8 = 0;
-    local_a4 = 0;
-    uVar2 = swv_CheckFloat(*param_2);
-    uVar2 = swv_fmul(uVar2,WORD_HEXADECIMAL_3C8EFA35);
-    local_ac = swv_CheckFloat(param_2[1]);
-    local_a8 = swv_CheckFloat(param_2[2]);
-    local_a4 = swv_CheckFloat(param_2[3]);
-    swv_fcmp_a(uVar2,0);
-    if (!(bool)uVar4) {
-      swv_fcmp_a(local_ac,0);
-      if ((bool)uVar4) {
-        swv_fcmp_a(local_a8,0);
-      }
-      if ((bool)uVar4) {
-        swv_fcmp_a(local_a4,0);
-      }
-      if ((bool)uVar4) {
-        swv_Throw(INTEGER_MINUS_1301);
-      }
-    }
-    FUN_01028344(auStack_bc,uVar2,&local_ac);
-    FUN_01022140(iVar1,auStack_bc);
+  int32 result = 0;
+  int32 error;
+  uint8 *transformable;
+  uint32 quaternion[4];
+  uint32 axis[3];
+  uint32 angle;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    transformable = (uint8 *)po->pNative;
+    if (transformable != NULL)
+      transformable -= 4;
+    axis[0] = 0;
+    axis[1] = 0;
+    axis[2] = 0;
+    angle = swv_fmul(swv_CheckFloat(angleAxis[0]),WORD_HEXADECIMAL_3C8EFA35);
+    axis[0] = swv_CheckFloat(angleAxis[1]);
+    axis[1] = swv_CheckFloat(angleAxis[2]);
+    axis[2] = swv_CheckFloat(angleAxis[3]);
+    if (!(swv_fcmp_a(angle,0), FLOAT_EQ(angle,0)) && (swv_fcmp_a(axis[0],0), FLOAT_EQ(axis[0],0)) &&
+        (swv_fcmp_a(axis[1],0), FLOAT_EQ(axis[1],0)) && (swv_fcmp_a(axis[2],0), FLOAT_EQ(axis[2],0)))
+      swv_Throw(INTEGER_MINUS_1301);
+    FUN_01028344((undefined4 *)quaternion,angle,(undefined4 *)axis);
+    FUN_01022140((int *)transformable,(undefined4)quaternion);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0103C5E8  (file offset 0x3C5E8)  FUN_0103c5e8 ================================================ */
-undefined4 FUN_0103c5e8(int param_1,undefined4 *param_2)
+/* ==== 0x0103C5E8  (file offset 0x3C5E8)  swvTransformable_SetScale =================================== */
+/* JSR-184 1.1, Transformable.setScale: ISwerveObject slot 21 (+0x54) of every Transformable (Node's and
+   Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.SetScale): in an
+   error frame, each of xyz[0 .. 2] checked (swv_CheckFloat: -1001 for NaN, an infinity or a denormal)
+   into a zeroed stack vector, then FUN_01022bfc (GUESS: the scale set: the component block +0x0c, when
+   it changes)(the native Transformable's (po->pNative, less 4 when not NUL), the vector). Returns 0, or
+   on an error its result code (swv_ErrorToResult). Evidence: 0x0103c5e8 - 0x0103c67c (the three `str
+   r0, [sp, #4..0xc]` with 0, `bl 0x0102ed04` on [r4], [r4, #4], [r4, #8], `add r1, sp, #4` / `bl
+   0x01022bfc`). */
+int32 swvTransformable_SetScale(ISwerveObject *po,const uint32 *xyz)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 local_a4;
-  undefined4 local_a0;
-  undefined4 local_9c;
-  undefined1 auStack_98 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    local_a4 = 0;
-    local_a0 = 0;
-    local_9c = 0;
-    local_a4 = swv_CheckFloat(*param_2);
-    local_a0 = swv_CheckFloat(param_2[1]);
-    local_9c = swv_CheckFloat(param_2[2]);
-    FUN_01022bfc(iVar1,&local_a4);
+  int32 result = 0;
+  int32 error;
+  uint8 *transformable;
+  uint32 vector[3];
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    transformable = (uint8 *)po->pNative;
+    if (transformable != NULL)
+      transformable -= 4;
+    vector[0] = 0;
+    vector[1] = 0;
+    vector[2] = 0;
+    vector[0] = swv_CheckFloat(xyz[0]);
+    vector[1] = swv_CheckFloat(xyz[1]);
+    vector[2] = swv_CheckFloat(xyz[2]);
+    FUN_01022bfc((int *)transformable,(undefined4)vector);
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0103C680  (file offset 0x3C680)  FUN_0103c680 ================================================ */
-undefined4 FUN_0103c680(int param_1,int param_2)
+/* ==== 0x0103C680  (file offset 0x3C680)  swvTransformable_SetTransform =============================== */
+/* JSR-184 1.1, Transformable.setTransform: ISwerveObject slot 30 (+0x78) of every Transformable (Node's
+   and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h
+   SwerveTransformableVtbl.SetTransform): in an error frame, FUN_01023944(the native Transformable's
+   (po->pNative, less 4 when not NUL), the native Transform or NULL): NULL sets the identity (the spec:
+   "If transform is null, the identity matrix is set"); a non-affine matrix (its classification without
+   bit 2) is refused with -1301 (IllegalArgumentException) unless the object is a Texture2D (type 17):
+   the spec's Node rule that the bottom row be 0 0 0 1. Returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x0103c680 - 0x0103c6e8 (`subne r0, r0, #4`, `movs r1, r5` / `ldrne
+   r1, [r5, #4]` / `subne r1, r1, #4`, no NULL check, `bl 0x01023944`). */
+int32 swvTransformable_SetTransform(ISwerveObject *po,ISwerveObject *pTransform)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_98 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_2 != 0) {
-      iVar2 = *(int *)(param_2 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    FUN_01023944(iVar1,iVar2);
+  int32 result = 0;
+  int32 error;
+  uint8 *transformable;
+  uint8 *transform;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    transformable = (uint8 *)po->pNative;
+    if (transformable != NULL)
+      transformable -= 4;
+    transform = pTransform != NULL ? (uint8 *)pTransform->pNative : NULL;
+    if (transform != NULL)
+      transform -= 4;
+    FUN_01023944((int *)transformable,(int)transform);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0103C6EC  (file offset 0x3C6EC)  FUN_0103c6ec ================================================ */
-undefined4 FUN_0103c6ec(int param_1,undefined4 *param_2)
+/* ==== 0x0103C6EC  (file offset 0x3C6EC)  swvTransformable_SetTranslation ============================= */
+/* JSR-184 1.1, Transformable.setTranslation: ISwerveObject slot 19 (+0x4c) of every Transformable
+   (Node's and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h
+   SwerveTransformableVtbl.SetTranslation): in an error frame, each of xyz[0 .. 2] checked
+   (swv_CheckFloat: -1001 for NaN, an infinity or a denormal) into a zeroed stack vector, then
+   FUN_010239a4 (GUESS: the translation set: the component block +0x00, when it changes)(the native
+   Transformable's (po->pNative, less 4 when not NUL), the vector). Returns 0, or on an error its result
+   code (swv_ErrorToResult). Evidence: 0x0103c6ec - 0x0103c780 (the three `str r0, [sp, #4..0xc]` with
+   0, `bl 0x0102ed04` on [r4], [r4, #4], [r4, #8], `add r1, sp, #4` / `bl 0x010239a4`). */
+int32 swvTransformable_SetTranslation(ISwerveObject *po,const uint32 *xyz)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 local_a4;
-  undefined4 local_a0;
-  undefined4 local_9c;
-  undefined1 auStack_98 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    local_a4 = 0;
-    local_a0 = 0;
-    local_9c = 0;
-    local_a4 = swv_CheckFloat(*param_2);
-    local_a0 = swv_CheckFloat(param_2[1]);
-    local_9c = swv_CheckFloat(param_2[2]);
-    FUN_010239a4(iVar1,&local_a4);
+  int32 result = 0;
+  int32 error;
+  uint8 *transformable;
+  uint32 vector[3];
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    transformable = (uint8 *)po->pNative;
+    if (transformable != NULL)
+      transformable -= 4;
+    vector[0] = 0;
+    vector[1] = 0;
+    vector[2] = 0;
+    vector[0] = swv_CheckFloat(xyz[0]);
+    vector[1] = swv_CheckFloat(xyz[1]);
+    vector[2] = swv_CheckFloat(xyz[2]);
+    FUN_010239a4((int *)transformable,(undefined4)vector);
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0103C784  (file offset 0x3C784)  FUN_0103c784 ================================================ */
-undefined4 FUN_0103c784(int param_1,undefined4 *param_2)
+/* ==== 0x0103C784  (file offset 0x3C784)  swvTransformable_Translate ================================== */
+/* JSR-184 1.1, Transformable.translate: ISwerveObject slot 24 (+0x60) of every Transformable (Node's
+   and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.Translate):
+   in an error frame, each of xyz[0 .. 2] checked (swv_CheckFloat: -1001 for NaN, an infinity or a
+   denormal) into a zeroed stack vector, then FUN_01025c8c (the vector added to the translation, unless
+   each component is within about 1.5e-5 of 0)(the native Transformable's (po->pNative, less 4 when not
+   NUL), the vector). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence:
+   0x0103c784 - 0x0103c818 (the three `str r0, [sp, #4..0xc]` with 0, `bl 0x0102ed04` on [r4], [r4, #4],
+   [r4, #8], `add r1, sp, #4` / `bl 0x01025c8c`). */
+int32 swvTransformable_Translate(ISwerveObject *po,const uint32 *xyz)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 local_a4;
-  undefined4 local_a0;
-  undefined4 local_9c;
-  undefined1 auStack_98 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    local_a4 = 0;
-    local_a0 = 0;
-    local_9c = 0;
-    local_a4 = swv_CheckFloat(*param_2);
-    local_a0 = swv_CheckFloat(param_2[1]);
-    local_9c = swv_CheckFloat(param_2[2]);
-    FUN_01025c8c(iVar1,&local_a4);
+  int32 result = 0;
+  int32 error;
+  uint8 *transformable;
+  uint32 vector[3];
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    transformable = (uint8 *)po->pNative;
+    if (transformable != NULL)
+      transformable -= 4;
+    vector[0] = 0;
+    vector[1] = 0;
+    vector[2] = 0;
+    vector[0] = swv_CheckFloat(xyz[0]);
+    vector[1] = swv_CheckFloat(xyz[1]);
+    vector[2] = swv_CheckFloat(xyz[2]);
+    FUN_01025c8c((int *)transformable,(uint *)vector);
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0103C81C  (file offset 0x3C81C)  swv_Create_TriangleStripArray =============================== */

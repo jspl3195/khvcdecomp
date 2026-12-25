@@ -551,7 +551,7 @@ int32 swvImage2D_AlphaStride(const uint8 *image);   /* 0x0100F154 GUESS: name, s
 int32 swvObject3D_AnimationTrackCount(const uint8 *object);   /* 0x0100F170 JSR-184 1.1, see swv21brew.c */
 void *swvObject3D_AnimationTrack(const uint8 *object,int32 index);   /* 0x0100F184 JSR-184 1.1, see swv21brew.c */
 undefined4 FUN_0100f1c8(int param_1,int param_2);
-void FUN_0100f1fc(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,undefined4 param_4);
+void FUN_0100f1fc(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3);
 void swvNode_AlignmentVector(uint32 *out,uint8 *node,const uint32 *matrix,int32 target);   /* 0x0100F350 GUESS: name, see swv21brew.c */
 void FUN_0100f3cc(undefined4 param_1,int param_2,undefined4 param_3,undefined4 *param_4);
 void FUN_0100f450(undefined4 param_1,int param_2,undefined4 param_3,undefined4 *param_4);
@@ -784,7 +784,7 @@ void FUN_0101d864(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
 void swvM3GRecord_Reset(uint8 *record,int32 length);   /* 0x0101D8C8 GUESS: name, see swv21brew.c */
 void swvM3GRecord_Begin(uint8 *record,int32 length,uint8 *objects,uint8 *referenced);   /* 0x0101D8E8 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvM3GReader_SetExternalReference(uint8 *reader,uint8 *object);   /* 0x0101D8F4 no Ghidra function; GUESS: name, see swv21brew.c */
-void FUN_0101d974(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
+void FUN_0101d974(int *param_1,undefined4 *param_2);
 void FUN_0101da48(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void FUN_0101da90(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 uint32 swvRandom_Hash(uint8 *image,uint32 seed);   /* 0x0101DBCC GUESS: name, see swv21brew.c */
@@ -1500,20 +1500,20 @@ undefined4 FUN_0103bd64(int param_1,int param_2);
 undefined4 FUN_0103bde8(int param_1,int param_2,undefined4 param_3,int param_4,int param_5);
 undefined4 FUN_0103be9c(int param_1,undefined4 param_2,int param_3);
 int32 swvTransform_Transpose(ISwerveObject *po);   /* 0x0103BF18 JSR-184 1.1, see swv21brew.c */
-undefined4 FUN_0103bf28(int param_1,int param_2);
-void FUN_0103bfac(int param_1,undefined4 *param_2);
-void FUN_0103c03c(int param_1,undefined4 *param_2);
-undefined4 FUN_0103c094(int param_1,int param_2);
-void FUN_0103c118(int param_1,undefined4 *param_2);
-void FUN_0103c170(int param_1);
-undefined4 FUN_0103c250(int param_1,undefined4 *param_2);
-undefined4 FUN_0103c350(int param_1,undefined4 *param_2);
-undefined4 FUN_0103c450(int param_1,undefined4 *param_2);
-undefined4 FUN_0103c4e8(int param_1,undefined4 *param_2);
-undefined4 FUN_0103c5e8(int param_1,undefined4 *param_2);
-undefined4 FUN_0103c680(int param_1,int param_2);
-undefined4 FUN_0103c6ec(int param_1,undefined4 *param_2);
-undefined4 FUN_0103c784(int param_1,undefined4 *param_2);
+int32 swvTransformable_GetCompositeTransform(ISwerveObject *po,ISwerveObject *pTransform);   /* 0x0103BF28 JSR-184 1.1, see swv21brew.c */
+void swvTransformable_GetOrientation(ISwerveObject *po,uint32 *angleAxis);   /* 0x0103BFAC JSR-184 1.1, see swv21brew.c */
+void swvTransformable_GetScale(ISwerveObject *po,uint32 *xyz);   /* 0x0103C03C JSR-184 1.1, see swv21brew.c */
+int32 swvTransformable_GetTransform(ISwerveObject *po,ISwerveObject *pTransform);   /* 0x0103C094 JSR-184 1.1, see swv21brew.c */
+void swvTransformable_GetTranslation(ISwerveObject *po,uint32 *xyz);   /* 0x0103C118 JSR-184 1.1, see swv21brew.c */
+void swv_InitVtbl_Transformable(void **pVtbl);   /* 0x0103C170 GUESS: name, see swv21brew.c */
+int32 swvTransformable_PostRotate(ISwerveObject *po,const uint32 *angleAxis);   /* 0x0103C250 JSR-184 1.1, see swv21brew.c */
+int32 swvTransformable_PreRotate(ISwerveObject *po,const uint32 *angleAxis);   /* 0x0103C350 JSR-184 1.1, see swv21brew.c */
+int32 swvTransformable_Scale(ISwerveObject *po,const uint32 *xyz);   /* 0x0103C450 JSR-184 1.1, see swv21brew.c */
+int32 swvTransformable_SetOrientation(ISwerveObject *po,const uint32 *angleAxis);   /* 0x0103C4E8 JSR-184 1.1, see swv21brew.c */
+int32 swvTransformable_SetScale(ISwerveObject *po,const uint32 *xyz);   /* 0x0103C5E8 JSR-184 1.1, see swv21brew.c */
+int32 swvTransformable_SetTransform(ISwerveObject *po,ISwerveObject *pTransform);   /* 0x0103C680 JSR-184 1.1, see swv21brew.c */
+int32 swvTransformable_SetTranslation(ISwerveObject *po,const uint32 *xyz);   /* 0x0103C6EC JSR-184 1.1, see swv21brew.c */
+int32 swvTransformable_Translate(ISwerveObject *po,const uint32 *xyz);   /* 0x0103C784 JSR-184 1.1, see swv21brew.c */
 undefined4 FUN_0103c8ac(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5);
 undefined4 FUN_0103c944(int param_1,undefined4 param_2,undefined4 param_3,int param_4);
 int32 swvVertexArray_Init(ISwerveObject *po,int32 vertexCount,int32 componentCount,int32 componentSize);   /* 0x0103CA64 GUESS: name, see swv21brew.c */
@@ -2390,19 +2390,19 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_FUNCTION_0103be9c_OFFSET 0x00000698   /* was DAT_0103b844 (word at 0x0103B844); PC-relative offset: + 0x103b804 (the pc) = 0x0103BE9C */
 #define ADDRESS_OF_swvTransform_Transpose_OFFSET 0x00000708   /* was DAT_0103b848 (word at 0x0103B848); PC-relative offset: + 0x103b810 (the pc) = 0x0103BF18 */
 #define WORD_HEXADECIMAL_42652EE0 0x42652EE0   /* was DAT_0103c038 (word at 0x0103C038); value 0x42652EE0 (1113927392) */
-#define ADDRESS_OF_FUNCTION_0103c118_OFFSET 0xFFFFFF90   /* was DAT_0103c21c (word at 0x0103C21C); PC-relative offset: + 0x103c188 (the pc) = 0x0103C118 */
-#define ADDRESS_OF_FUNCTION_0103c6ec_OFFSET 0x00000558   /* was DAT_0103c220 (word at 0x0103C220); PC-relative offset: + 0x103c194 (the pc) = 0x0103C6EC */
-#define ADDRESS_OF_FUNCTION_0103c03c_OFFSET 0xFFFFFE9C   /* was DAT_0103c224 (word at 0x0103C224); PC-relative offset: + 0x103c1a0 (the pc) = 0x0103C03C */
-#define ADDRESS_OF_FUNCTION_0103c5e8_OFFSET 0x0000043C   /* was DAT_0103c228 (word at 0x0103C228); PC-relative offset: + 0x103c1ac (the pc) = 0x0103C5E8 */
-#define ADDRESS_OF_FUNCTION_0103bfac_OFFSET 0xFFFFFDF4   /* was DAT_0103c22c (word at 0x0103C22C); PC-relative offset: + 0x103c1b8 (the pc) = 0x0103BFAC */
-#define ADDRESS_OF_FUNCTION_0103c4e8_OFFSET 0x00000324   /* was DAT_0103c230 (word at 0x0103C230); PC-relative offset: + 0x103c1c4 (the pc) = 0x0103C4E8 */
-#define ADDRESS_OF_FUNCTION_0103c784_OFFSET 0x000005B4   /* was DAT_0103c234 (word at 0x0103C234); PC-relative offset: + 0x103c1d0 (the pc) = 0x0103C784 */
-#define ADDRESS_OF_FUNCTION_0103c450_OFFSET 0x00000274   /* was DAT_0103c238 (word at 0x0103C238); PC-relative offset: + 0x103c1dc (the pc) = 0x0103C450 */
-#define ADDRESS_OF_FUNCTION_0103c350_OFFSET 0x00000168   /* was DAT_0103c23c (word at 0x0103C23C); PC-relative offset: + 0x103c1e8 (the pc) = 0x0103C350 */
-#define ADDRESS_OF_FUNCTION_0103c250_OFFSET 0x0000005C   /* was DAT_0103c240 (word at 0x0103C240); PC-relative offset: + 0x103c1f4 (the pc) = 0x0103C250 */
-#define ADDRESS_OF_FUNCTION_0103c094_OFFSET 0xFFFFFE94   /* was DAT_0103c244 (word at 0x0103C244); PC-relative offset: + 0x103c200 (the pc) = 0x0103C094 */
-#define ADDRESS_OF_FUNCTION_0103bf28_OFFSET 0xFFFFFD1C   /* was DAT_0103c248 (word at 0x0103C248); PC-relative offset: + 0x103c20c (the pc) = 0x0103BF28 */
-#define ADDRESS_OF_FUNCTION_0103c680_OFFSET 0x00000468   /* was DAT_0103c24c (word at 0x0103C24C); PC-relative offset: + 0x103c218 (the pc) = 0x0103C680 */
+#define ADDRESS_OF_swvTransformable_GetTranslation_OFFSET 0xFFFFFF90   /* was DAT_0103c21c (word at 0x0103C21C); PC-relative offset: + 0x103c188 (the pc) = 0x0103C118 */
+#define ADDRESS_OF_swvTransformable_SetTranslation_OFFSET 0x00000558   /* was DAT_0103c220 (word at 0x0103C220); PC-relative offset: + 0x103c194 (the pc) = 0x0103C6EC */
+#define ADDRESS_OF_swvTransformable_GetScale_OFFSET 0xFFFFFE9C   /* was DAT_0103c224 (word at 0x0103C224); PC-relative offset: + 0x103c1a0 (the pc) = 0x0103C03C */
+#define ADDRESS_OF_swvTransformable_SetScale_OFFSET 0x0000043C   /* was DAT_0103c228 (word at 0x0103C228); PC-relative offset: + 0x103c1ac (the pc) = 0x0103C5E8 */
+#define ADDRESS_OF_swvTransformable_GetOrientation_OFFSET 0xFFFFFDF4   /* was DAT_0103c22c (word at 0x0103C22C); PC-relative offset: + 0x103c1b8 (the pc) = 0x0103BFAC */
+#define ADDRESS_OF_swvTransformable_SetOrientation_OFFSET 0x00000324   /* was DAT_0103c230 (word at 0x0103C230); PC-relative offset: + 0x103c1c4 (the pc) = 0x0103C4E8 */
+#define ADDRESS_OF_swvTransformable_Translate_OFFSET 0x000005B4   /* was DAT_0103c234 (word at 0x0103C234); PC-relative offset: + 0x103c1d0 (the pc) = 0x0103C784 */
+#define ADDRESS_OF_swvTransformable_Scale_OFFSET 0x00000274   /* was DAT_0103c238 (word at 0x0103C238); PC-relative offset: + 0x103c1dc (the pc) = 0x0103C450 */
+#define ADDRESS_OF_swvTransformable_PreRotate_OFFSET 0x00000168   /* was DAT_0103c23c (word at 0x0103C23C); PC-relative offset: + 0x103c1e8 (the pc) = 0x0103C350 */
+#define ADDRESS_OF_swvTransformable_PostRotate_OFFSET 0x0000005C   /* was DAT_0103c240 (word at 0x0103C240); PC-relative offset: + 0x103c1f4 (the pc) = 0x0103C250 */
+#define ADDRESS_OF_swvTransformable_GetTransform_OFFSET 0xFFFFFE94   /* was DAT_0103c244 (word at 0x0103C244); PC-relative offset: + 0x103c200 (the pc) = 0x0103C094 */
+#define ADDRESS_OF_swvTransformable_GetCompositeTransform_OFFSET 0xFFFFFD1C   /* was DAT_0103c248 (word at 0x0103C248); PC-relative offset: + 0x103c20c (the pc) = 0x0103BF28 */
+#define ADDRESS_OF_swvTransformable_SetTransform_OFFSET 0x00000468   /* was DAT_0103c24c (word at 0x0103C24C); PC-relative offset: + 0x103c218 (the pc) = 0x0103C680 */
 #define ADDRESS_OF_FUNCTION_0103c944_OFFSET 0x000000B0   /* was DAT_0103c8a4 (word at 0x0103C8A4); PC-relative offset: + 0x103c894 (the pc) = 0x0103C944 */
 #define ADDRESS_OF_FUNCTION_0103c8ac_OFFSET 0x0000000C   /* was DAT_0103c8a8 (word at 0x0103C8A8); PC-relative offset: + 0x103c8a0 (the pc) = 0x0103C8AC */
 #define ADDRESS_OF_swvVertexArray_Init_OFFSET 0x00000028   /* was DAT_0103ca58 (word at 0x0103CA58); PC-relative offset: + 0x103ca3c (the pc) = 0x0103CA64 */
