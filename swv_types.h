@@ -655,9 +655,9 @@ typedef struct SwvKeyframeSequence {
  * Its vtable (offsets from the table, like every engine vtable): +0x24 / +0x28 the width and height
  * (GUESS: getWidth / getHeight, swvProceduralImage_Width / GetHeight), +0x30 the pixels (swvImage2D_Pixels
  * calls it; the BREW-facing slot 25, swvImage2D_GetPixels, returns them). A Texture2D's image (its +0x2c;
- * swvTexture2D_SetImage, JSR-184 1.1 Texture2D.setImage, and the loader's swvM3G_ReadTexture2D) must have
- * a width and height that are powers of two (swv_IsPowerOfTwo) up to 1024 (the engine's maximum; the spec
- * leaves it to the implementation); the texture's +0x24 the blend colour, +0x28 the blending, +0x30 /
+ * swvTexture2D_SetImageValue, JSR-184 1.1 Texture2D.setImage, and the loader's swvM3G_ReadTexture2D) must
+ * have a width and height that are powers of two (swv_IsPowerOfTwo) up to 1024 (the engine's maximum; the
+ * spec leaves it to the implementation); the texture's +0x24 the blend colour, +0x28 the blending, +0x30 /
  * +0x34 the wrapping S / T, +0x38 the level filter, +0x3c the image filter (JSR-184's values). */
 
 /* ---- Background (class 4), the native object (no struct yet) ---------------------------------
@@ -730,6 +730,18 @@ typedef struct SwvKeyframeSequence {
  *   +0xa0             scaled (a word, 0 or 1; isScaled)
  * Its BREW slots 43 - 53 (swv_InitVtbl_Sprite3D, kh_types.h SwerveSprite3DVtbl): swvSprite3D_Init ..
  * swvSprite3D_SetCrop. */
+
+/* ---- Texture2D (class 25), the native object (no struct yet) -----------------------------------
+ * Internal object type 17; the Transformable part first. Its own fields (JSR-184 1.1, Texture2D; M3G
+ * file format section 11.24, swvM3G_ReadTexture2D):
+ *   +0x24             the blend colour (0x00RRGGBB; swvTexture2D_SetBlendColor keeps the high byte)
+ *   +0x28             the blending (FUNC_ADD 0xe0, BLEND, DECAL, MODULATE, REPLACE 0xe4)
+ *   +0x2c             the image (an Image2D or a DepthImage; swvTexture2D_SetImageValue)
+ *   +0x30 / +0x34     the S and T wrapping (WRAP_CLAMP 0xf0, WRAP_REPEAT 0xf1)
+ *   +0x38 / +0x3c     the level filter (FILTER_BASE_LEVEL 0xd0, LINEAR, NEAREST 0xd2) and the image
+ *                     filter (FILTER_LINEAR 0xd1, FILTER_NEAREST 0xd2)
+ * Its BREW slots 31 - 41 (swv_InitVtbl_Texture2D, kh_types.h SwerveTexture2DVtbl): swvTexture2D_Init ..
+ * swvTexture2D_SetFiltering. */
 
 /* ---- the M3G reader, the Loader's stream parser (no struct yet) ------------------------------------
  * 0xe8 bytes (swvM3GReader_New / swvM3GReader_Construct); its engine vtables 0x01002410 at +0 and

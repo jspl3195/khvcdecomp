@@ -846,6 +846,23 @@ typedef struct SwerveTransformableVtbl {
     int32 (*slot30)();                                                   /* +0x78 slot 30, 0x0103c680 */
 } SwerveTransformableVtbl;
 
+/* Texture2D: its constructor and JSR-184 1.1's methods but getLevelFilter / getImageFilter (M3G 1.1) */
+typedef struct SwerveTexture2DVtbl {
+    SwerveTransformableVtbl base;                                        /* +0x00 - +0x78 */
+    int32 (*Init)(ISwerveObject *po,ISwerveObject *image);               /* +0x7c slot 31, 0x0103b3ec */
+    int32 (*GetImage)(ISwerveObject *po,ISwerveObject **ppo);            /* +0x80 slot 32, 0x0103b290 */
+    int32 (*SetImage)(ISwerveObject *po,ISwerveObject *image);           /* +0x84 slot 33, 0x0103b57c */
+    void (*GetBlending)(ISwerveObject *po,int32 *pFunc);                 /* +0x88 slot 34, 0x0103b278 */
+    int32 (*SetBlending)(ISwerveObject *po,int32 func);                  /* +0x8c slot 35, 0x0103b480 */
+    void (*GetBlendColor)(ISwerveObject *po,uint32 *pRGB);               /* +0x90 slot 36, 0x0103b260 */
+    void (*SetBlendColor)(ISwerveObject *po,uint32 RGB);                 /* +0x94 slot 37, 0x0103b46c */
+    void (*GetWrappingS)(ISwerveObject *po,int32 *pWrapS);               /* +0x98 slot 38, 0x0103b2fc */
+    void (*GetWrappingT)(ISwerveObject *po,int32 *pWrapT);               /* +0x9c slot 39, 0x0103b314 */
+    int32 (*SetWrapping)(ISwerveObject *po,int32 wrapS,int32 wrapT);     /* +0xa0 slot 40, 0x0103b600 */
+    int32 (*SetFiltering)(ISwerveObject *po,int32 levelFilter,int32 imageFilter);
+                                                                         /* +0xa4 slot 41, 0x0103b4f0 */
+} SwerveTexture2DVtbl;
+
 /* Node: Group, World, Mesh, Camera, Light, Sprite3D (swv_InitVtbl_Node) */
 typedef struct SwerveNodeVtbl {
     SwerveTransformableVtbl base;                                        /* +0x00 - +0x78 */

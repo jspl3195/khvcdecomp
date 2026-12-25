@@ -467,7 +467,7 @@ void swvImage2D_InitFromPaletteValue(int param_1,undefined4 param_2,uint param_3
 void swvImage2D_InitEmptyValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5);   /* 0x01007F40 GUESS: name, see swv21brew.c */
 uint16 *swvDepthImage_InitValue(uint8 *image,int32 width,int32 height,int32 length,const uint8 *data);   /* 0x01007F8C GUESS: name, see swv21brew.c */
 uint16 *swvDepthImage_InitEmptyValue(uint8 *image,int32 width,int32 height);   /* 0x0100800C GUESS: name, see swv21brew.c */
-void thunk_swvTexture2D_SetImage(uint8 *texture,uint8 *image);   /* 0x01008064 */
+void thunk_swvTexture2D_SetImageValue(uint8 *texture,uint8 *image);   /* 0x01008064 */
 void thunk_FUN_01023f30(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void swvSection_SetSink(uint8 *section,void *sink);
 void FUN_01008074(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
@@ -844,7 +844,7 @@ void swvCamera_SetGenericValue(uint8 *camera,const uint8 *transform);   /* 0x010
 void FUN_01020dec(int param_1);
 void FUN_01021a78(int param_1,undefined4 param_2,int param_3);
 void swvRaster_SetDepthBufferEnabled(uint8 *raster,int32 enabled);   /* 0x01021AAC GUESS: name, see swv21brew.c */
-void swvTexture2D_SetImage(uint8 *texture,uint8 *image);   /* 0x01021ABC JSR-184 1.1, see swv21brew.c */
+void swvTexture2D_SetImageValue(uint8 *texture,uint8 *image);   /* 0x01021ABC JSR-184 1.1, see swv21brew.c */
 void swvLight_SetIntensityValue(uint8 *light,uint32 intensity);   /* 0x01021B6C JSR-184 1.1, see swv21brew.c */
 void FUN_01021b7c(int param_1,int param_2);
 void FUN_01021bac(int param_1,int param_2,undefined4 param_3,int param_4,int param_5);
@@ -1474,17 +1474,17 @@ int32 swv_IsRelativePath(const char *path);   /* 0x0103AFB4 GUESS: name, see swv
 int32 swvLoader_ReadArchiveEntry(ISwerveObject *po,const char *name,int32 size,uint8 *buffer,int32 *pLength);   /* 0x0103AFF8 GUESS: name, see swv21brew.c */
 int32 swvLoader_ReadFile(ISwerveObject *po,const char *name,int32 size,uint8 *buffer,int32 *pLength);   /* 0x0103B0A4 GUESS: name, see swv21brew.c */
 uint32 swv_JoinPath(const char *base,const char *path,char *out);   /* 0x0103B154 GUESS: name, see swv21brew.c */
-void FUN_0103b260(int param_1,undefined4 *param_2);
-void FUN_0103b278(int param_1,undefined4 *param_2);
-int FUN_0103b290(int param_1,ISwerveObject **param_2);
-void FUN_0103b2fc(int param_1,undefined4 *param_2);
-void FUN_0103b314(int param_1,undefined4 *param_2);
-undefined4 FUN_0103b3ec(int param_1,int param_2);
-void FUN_0103b46c(int param_1,undefined4 param_2);
-undefined4 FUN_0103b480(int param_1,int param_2);
-undefined4 FUN_0103b4f0(int param_1,int param_2,int param_3);
-undefined4 FUN_0103b57c(int param_1,int param_2);
-undefined4 FUN_0103b600(int param_1,int param_2,int param_3);
+void swvTexture2D_GetBlendColor(ISwerveObject *po,uint32 *pRGB);   /* 0x0103B260 JSR-184 1.1, see swv21brew.c */
+void swvTexture2D_GetBlending(ISwerveObject *po,int32 *pFunc);   /* 0x0103B278 JSR-184 1.1, see swv21brew.c */
+int32 swvTexture2D_GetImage(ISwerveObject *po,ISwerveObject **ppo);   /* 0x0103B290 JSR-184 1.1, see swv21brew.c */
+void swvTexture2D_GetWrappingS(ISwerveObject *po,int32 *pWrapS);   /* 0x0103B2FC JSR-184 1.1, see swv21brew.c */
+void swvTexture2D_GetWrappingT(ISwerveObject *po,int32 *pWrapT);   /* 0x0103B314 JSR-184 1.1, see swv21brew.c */
+int32 swvTexture2D_Init(ISwerveObject *po,ISwerveObject *pImage);   /* 0x0103B3EC JSR-184 1.1, see swv21brew.c */
+void swvTexture2D_SetBlendColor(ISwerveObject *po,uint32 RGB);   /* 0x0103B46C JSR-184 1.1, see swv21brew.c */
+int32 swvTexture2D_SetBlending(ISwerveObject *po,int32 func);   /* 0x0103B480 JSR-184 1.1, see swv21brew.c */
+int32 swvTexture2D_SetFiltering(ISwerveObject *po,int32 levelFilter,int32 imageFilter);   /* 0x0103B4F0 JSR-184 1.1, see swv21brew.c */
+int32 swvTexture2D_SetImage(ISwerveObject *po,ISwerveObject *pImage);   /* 0x0103B57C JSR-184 1.1, see swv21brew.c */
+int32 swvTexture2D_SetWrapping(ISwerveObject *po,int32 wrapS,int32 wrapT);   /* 0x0103B600 JSR-184 1.1, see swv21brew.c */
 undefined4 FUN_0103b6ec(int param_1,undefined4 param_2,int param_3);
 undefined4 FUN_0103b84c(int param_1,int param_2);
 undefined4 FUN_0103b8cc(int param_1);
@@ -2363,17 +2363,17 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define STRING_1_DOT_2_DOT_0_OFFSET 0x000052D0   /* was DAT_0103ad1c (word at 0x0103AD1C); PC-relative offset: + 0x103a7d4 (the pc) = 0x0103FAA4 */
 #define DATA_AT_0103FA74_OFFSET 0x00005264   /* was DAT_0103ad20 (word at 0x0103AD20); PC-relative offset: + 0x103a810 (the pc) = 0x0103FA74 */
 #define ADDRESS_OF_FUNCTION_010159e4_OFFSET 0xFFFDB188   /* was DAT_0103ad24 (word at 0x0103AD24); PC-relative offset: + 0x103a85c (the pc) = 0x010159E4 */
-#define ADDRESS_OF_FUNCTION_0103b3ec_OFFSET 0x000000A8   /* was DAT_0103b3c0 (word at 0x0103B3C0); PC-relative offset: + 0x103b344 (the pc) = 0x0103B3EC */
-#define ADDRESS_OF_FUNCTION_0103b290_OFFSET 0xFFFFFF40   /* was DAT_0103b3c4 (word at 0x0103B3C4); PC-relative offset: + 0x103b350 (the pc) = 0x0103B290 */
-#define ADDRESS_OF_FUNCTION_0103b57c_OFFSET 0x00000220   /* was DAT_0103b3c8 (word at 0x0103B3C8); PC-relative offset: + 0x103b35c (the pc) = 0x0103B57C */
-#define ADDRESS_OF_FUNCTION_0103b278_OFFSET 0xFFFFFF10   /* was DAT_0103b3cc (word at 0x0103B3CC); PC-relative offset: + 0x103b368 (the pc) = 0x0103B278 */
-#define ADDRESS_OF_FUNCTION_0103b480_OFFSET 0x0000010C   /* was DAT_0103b3d0 (word at 0x0103B3D0); PC-relative offset: + 0x103b374 (the pc) = 0x0103B480 */
-#define ADDRESS_OF_FUNCTION_0103b260_OFFSET 0xFFFFFEE0   /* was DAT_0103b3d4 (word at 0x0103B3D4); PC-relative offset: + 0x103b380 (the pc) = 0x0103B260 */
-#define ADDRESS_OF_FUNCTION_0103b46c_OFFSET 0x000000E0   /* was DAT_0103b3d8 (word at 0x0103B3D8); PC-relative offset: + 0x103b38c (the pc) = 0x0103B46C */
-#define ADDRESS_OF_FUNCTION_0103b2fc_OFFSET 0xFFFFFF64   /* was DAT_0103b3dc (word at 0x0103B3DC); PC-relative offset: + 0x103b398 (the pc) = 0x0103B2FC */
-#define ADDRESS_OF_FUNCTION_0103b314_OFFSET 0xFFFFFF70   /* was DAT_0103b3e0 (word at 0x0103B3E0); PC-relative offset: + 0x103b3a4 (the pc) = 0x0103B314 */
-#define ADDRESS_OF_FUNCTION_0103b600_OFFSET 0x00000250   /* was DAT_0103b3e4 (word at 0x0103B3E4); PC-relative offset: + 0x103b3b0 (the pc) = 0x0103B600 */
-#define ADDRESS_OF_FUNCTION_0103b4f0_OFFSET 0x00000134   /* was DAT_0103b3e8 (word at 0x0103B3E8); PC-relative offset: + 0x103b3bc (the pc) = 0x0103B4F0 */
+#define ADDRESS_OF_swvTexture2D_Init_OFFSET 0x000000A8   /* was DAT_0103b3c0 (word at 0x0103B3C0); PC-relative offset: + 0x103b344 (the pc) = 0x0103B3EC */
+#define ADDRESS_OF_swvTexture2D_GetImage_OFFSET 0xFFFFFF40   /* was DAT_0103b3c4 (word at 0x0103B3C4); PC-relative offset: + 0x103b350 (the pc) = 0x0103B290 */
+#define ADDRESS_OF_swvTexture2D_SetImage_OFFSET 0x00000220   /* was DAT_0103b3c8 (word at 0x0103B3C8); PC-relative offset: + 0x103b35c (the pc) = 0x0103B57C */
+#define ADDRESS_OF_swvTexture2D_GetBlending_OFFSET 0xFFFFFF10   /* was DAT_0103b3cc (word at 0x0103B3CC); PC-relative offset: + 0x103b368 (the pc) = 0x0103B278 */
+#define ADDRESS_OF_swvTexture2D_SetBlending_OFFSET 0x0000010C   /* was DAT_0103b3d0 (word at 0x0103B3D0); PC-relative offset: + 0x103b374 (the pc) = 0x0103B480 */
+#define ADDRESS_OF_swvTexture2D_GetBlendColor_OFFSET 0xFFFFFEE0   /* was DAT_0103b3d4 (word at 0x0103B3D4); PC-relative offset: + 0x103b380 (the pc) = 0x0103B260 */
+#define ADDRESS_OF_swvTexture2D_SetBlendColor_OFFSET 0x000000E0   /* was DAT_0103b3d8 (word at 0x0103B3D8); PC-relative offset: + 0x103b38c (the pc) = 0x0103B46C */
+#define ADDRESS_OF_swvTexture2D_GetWrappingS_OFFSET 0xFFFFFF64   /* was DAT_0103b3dc (word at 0x0103B3DC); PC-relative offset: + 0x103b398 (the pc) = 0x0103B2FC */
+#define ADDRESS_OF_swvTexture2D_GetWrappingT_OFFSET 0xFFFFFF70   /* was DAT_0103b3e0 (word at 0x0103B3E0); PC-relative offset: + 0x103b3a4 (the pc) = 0x0103B314 */
+#define ADDRESS_OF_swvTexture2D_SetWrapping_OFFSET 0x00000250   /* was DAT_0103b3e4 (word at 0x0103B3E4); PC-relative offset: + 0x103b3b0 (the pc) = 0x0103B600 */
+#define ADDRESS_OF_swvTexture2D_SetFiltering_OFFSET 0x00000134   /* was DAT_0103b3e8 (word at 0x0103B3E8); PC-relative offset: + 0x103b3bc (the pc) = 0x0103B4F0 */
 #define ADDRESS_OF_FUNCTION_0103b84c_OFFSET 0x000000D8   /* was DAT_0103b814 (word at 0x0103B814); PC-relative offset: + 0x103b774 (the pc) = 0x0103B84C */
 #define ADDRESS_OF_FUNCTION_0103b6ec_OFFSET 0xFFFFFF6C   /* was DAT_0103b818 (word at 0x0103B818); PC-relative offset: + 0x103b780 (the pc) = 0x0103B6EC */
 #define ADDRESS_OF_FUNCTION_0103bce8_OFFSET 0x0000055C   /* was DAT_0103b81c (word at 0x0103B81C); PC-relative offset: + 0x103b78c (the pc) = 0x0103BCE8 */

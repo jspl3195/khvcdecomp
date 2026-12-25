@@ -7417,14 +7417,14 @@ uint16 *swvDepthImage_InitEmptyValue(uint8 *image,int32 width,int32 height)
   return (uint16 *)thunk_swv_memset(*(uint16 **)(image + 0x4c),0xff,(uint32)(count * 2));
 }
 
-/* ==== 0x01008064  (file offset 0x08064)  thunk_swvTexture2D_SetImage ================================= */
-/* A one-instruction jump to swvTexture2D_SetImage (JSR-184 1.1, Texture2D.setImage), the texture and the
-   image passed through, called by the Texture2D slot 31 FUN_0103b3ec (GUESS: its constructor,
-   Texture2D(image)); Ghidra repeated its code here, see there. Evidence: 0x01008064 (`b 0x01021abc`). */
-void thunk_swvTexture2D_SetImage(uint8 *texture,uint8 *image)
+/* ==== 0x01008064  (file offset 0x08064)  thunk_swvTexture2D_SetImageValue ============================ */
+/* A one-instruction jump to swvTexture2D_SetImageValue (JSR-184 1.1, Texture2D.setImage, native), the
+   texture and the image passed through, called by swvTexture2D_Init (slot 31, the Texture2D(image)
+   constructor); Ghidra repeated its code here, see there. Evidence: 0x01008064 (`b 0x01021abc`). */
+void thunk_swvTexture2D_SetImageValue(uint8 *texture,uint8 *image)
 
 {
-  swvTexture2D_SetImage((int)texture,(int)image);
+  swvTexture2D_SetImageValue(texture,image);
 }
 
 /* ==== 0x01008068  (file offset 0x08068)  thunk_FUN_01023f30 ========================================== */
@@ -13529,10 +13529,11 @@ undefined4 * swvSkinnedMesh_BoneMatrix(int param_1,int param_2,undefined4 param_
    supportDithering and supportMipmapping false; supportPerspectiveCorrection and
    supportLocalCameraLighting true; maxLights 256; maxViewportDimension, maxTextureDimension and
    maxSpriteCropDimension 1024 (the engine's own limits: a viewport 1 .. 1024, swv_Graphics3D_bindTarget
-   and swvGraphics3D_SetViewportValue; a texture up to 1024, swvTexture2D_SetImage); maxTransformsPerVertex
-   and numTextureUnits 2 (the rasteriser has two texture units). kh.mod never asks, so nothing confirms the
-   order. Evidence: 0x0100f530 - 0x0100f590 (`cmp r0, #0xb` / `addls pc, pc, r0, lsl #2`, a table of
-   branches to the five `mov r0` / `bx lr`). Only swvGraphics3D_GetProperty calls it. */
+   and swvGraphics3D_SetViewportValue; a texture up to 1024, swvTexture2D_SetImageValue);
+   maxTransformsPerVertex and numTextureUnits 2 (the rasteriser has two texture units). kh.mod never asks,
+   so nothing confirms the order. Evidence: 0x0100f530 - 0x0100f590 (`cmp r0, #0xb` / `addls pc, pc, r0,
+   lsl #2`, a table of branches to the five `mov r0` / `bx lr`). Only swvGraphics3D_GetProperty calls it.
+   */
 int32 swvGraphics3D_Property(uint32 index)
 
 {
@@ -17636,11 +17637,11 @@ int32 swvNode_HasAncestor(const uint8 *node,const uint8 *ancestor)
 /* ==== 0x01013AF8  (file offset 0x13AF8)  swv_IsPowerOfTwo ============================================ */
 /* GUESS: name. Whether value's magnitude is a power of two (1, 2, 4, ...): 0 for 0; a negative value is
    negated first (0x80000000 stays negative and gives 0); the value halved while it is above 0 and even,
-   then 1 when nothing but bit 0 is left. Callers: swvTexture2D_SetImage (JSR-184 1.1, Texture2D.setImage)
-   and swvM3G_ReadTexture2D (the M3G loader's Texture2D), on the image's width and height (the spec:
-   positive powers of two, up to the implementation's maximum, here 1024). Evidence: 0x01013af8 -
-   0x01013b30 (`cmp r0, #0` / `beq` 0, `bge`, `rsb r0, r0, #0`, `mov r0, r0, asr #1` / `cmp r0, #0` /
-   `ble`, `tst r0, #1` / `beq`, `bics r0, r0, #1` / `moveq r0, #1`). */
+   then 1 when nothing but bit 0 is left. Callers: swvTexture2D_SetImageValue (JSR-184 1.1,
+   Texture2D.setImage) and swvM3G_ReadTexture2D (the M3G loader's Texture2D), on the image's width and
+   height (the spec: positive powers of two, up to the implementation's maximum, here 1024). Evidence:
+   0x01013af8 - 0x01013b30 (`cmp r0, #0` / `beq` 0, `bge`, `rsb r0, r0, #0`, `mov r0, r0, asr #1` / `cmp
+   r0, #0` / `ble`, `tst r0, #1` / `beq`, `bics r0, r0, #1` / `moveq r0, #1`). */
 int32 swv_IsPowerOfTwo(int32 value)
 
 {
@@ -29447,23 +29448,23 @@ void swvRaster_SetDepthBufferEnabled(uint8 *raster,int32 enabled)
   *(int32 *)(raster + 0x2a8) = enabled;
 }
 
-/* ==== 0x01021ABC  (file offset 0x21ABC)  swvTexture2D_SetImage ======================================= */
-/* JSR-184 1.1, Texture2D.setImage(image), on the native texture: the image swapped in at +0x2c with the
-   counts of references kept (FUN_01004848, on the objects' +4 parts); then error -1301
-   (IllegalArgumentException; a tail jump to swv_Throw, which does not return) unless its width and its
-   height (the image's vtable +0x24 / +0x28, each asked twice) are powers of two (swv_IsPowerOfTwo) up to
-   1024 (the implementation's maximum; GUESS: getProperties' maxTextureDimension, swvGraphics3D_Property 7
-   - 9). A NULL image (-1302, NullPointerException) is refused by its callers, the Texture2D slots
-   FUN_0103b57c (33) and FUN_0103b3ec (31, through thunk_swvTexture2D_SetImage), before they call it.
-   GUESS, a latent engine bug: the image is stored before it is checked, so a texture keeps an image it
-   refused. thunk_swvTexture2D_SetImage (0x01008064) is a jump here; Ghidra repeated the code there. The
+/* ==== 0x01021ABC  (file offset 0x21ABC)  swvTexture2D_SetImageValue ================================== */
+/* JSR-184 1.1, Texture2D.setImage(image), native: the image swapped in at +0x2c with the counts of
+   references kept (FUN_01004848, on the objects' +4 parts); then error -1301 (IllegalArgumentException; a
+   tail jump to swv_Throw, which does not return) unless its width and its height (the image's vtable +0x24
+   / +0x28, each asked twice) are powers of two (swv_IsPowerOfTwo) up to 1024 (the implementation's
+   maximum; GUESS: getProperties' maxTextureDimension, swvGraphics3D_Property 7 - 9). A NULL image (-1302,
+   NullPointerException) is refused by its callers, the Texture2D slots swvTexture2D_SetImage (33) and
+   swvTexture2D_Init (31, through thunk_swvTexture2D_SetImageValue), before they call it. GUESS, a latent
+   engine bug: the image is stored before it is checked, so a texture keeps an image it refused.
+   thunk_swvTexture2D_SetImageValue (0x01008064) is a jump here; Ghidra repeated the code there. The
    image's +0x24 / +0x28 are its width and height (the static engine vtables: Image2D's and DepthImage's
    swvImage2D_Width / swvImage2D_Height, ProceduralImage's swvProceduralImage_Width /
    swvProceduralImage_Height). Evidence: 0x01021abc - 0x01021b64 (`addne r1, r1, #4` / `addne r0, r0, #4` /
    `bl 0x01004848` / `subne r0, r0, #4` / `str r0, [r4, #0x2c]`; each `blx r1` with r0 the image, its
    result to `bl 0x01013af8` or `cmp r0, #0x400`; `ldmiale sp!, {r4, pc}`, else `b 0x0102f7e0`; Ghidra had
    dropped the receivers and followed the tail jump into swv_Throw's code). */
-void swvTexture2D_SetImage(uint8 *texture,uint8 *image)
+void swvTexture2D_SetImageValue(uint8 *texture,uint8 *image)
 
 {
   uint8 *previous = *(uint8 **)(texture + 0x2c);
@@ -54221,88 +54222,102 @@ int32 swv_Create_Texture2D(void **ppObj)
   return result;
 }
 
-/* ==== 0x0103B260  (file offset 0x3B260)  FUN_0103b260 ================================================ */
-void FUN_0103b260(int param_1,undefined4 *param_2)
+/* ==== 0x0103B260  (file offset 0x3B260)  swvTexture2D_GetBlendColor ================================== */
+/* JSR-184 1.1, Texture2D.getBlendColor: ISwerveObject slot 36 (+0x90) of Texture2D (kh_types.h
+   SwerveTexture2DVtbl.GetBlendColor): *pRGB = the native Texture2D's (po->pNative, less 4 when not
+   NULL) blend colour, as stored: swvTexture2D_SetBlendColor keeps the high byte, so it comes back too,
+   where the spec has it guaranteed zero (GUESS: an engine deviation; the M3G loader's ColorRGB has
+   none) (+0x24; swvM3G_ReadTexture2D and the setter store it). No error frame. Evidence: 0x0103b260 -
+   0x0103b274 (`subne r0, r0, #4`, `ldr r0, [r0, #0x24]` / `str r0, [r1]` / `bx lr`). */
+void swvTexture2D_GetBlendColor(ISwerveObject *po,uint32 *pRGB)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x24);
-  return;
+  const uint8 *texture = (const uint8 *)po->pNative;
+
+  if (texture != NULL)
+    texture -= 4;
+  *pRGB = *(const uint32 *)(texture + 0x24);
 }
 
-/* ==== 0x0103B278  (file offset 0x3B278)  FUN_0103b278 ================================================ */
-void FUN_0103b278(int param_1,undefined4 *param_2)
+/* ==== 0x0103B278  (file offset 0x3B278)  swvTexture2D_GetBlending ==================================== */
+/* JSR-184 1.1, Texture2D.getBlending: ISwerveObject slot 34 (+0x88) of Texture2D (kh_types.h
+   SwerveTexture2DVtbl.GetBlending): *pFunc = the native Texture2D's (po->pNative, less 4 when not NULL)
+   blending function (FUNC_ADD 0xe0 .. FUNC_REPLACE 0xe4) (+0x28; swvM3G_ReadTexture2D and the setter
+   store it). No error frame. Evidence: 0x0103b278 - 0x0103b28c (`subne r0, r0, #4`, `ldr r0, [r0,
+   #0x28]` / `str r0, [r1]` / `bx lr`). */
+void swvTexture2D_GetBlending(ISwerveObject *po,int32 *pFunc)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x28);
-  return;
+  const uint8 *texture = (const uint8 *)po->pNative;
+
+  if (texture != NULL)
+    texture -= 4;
+  *pFunc = *(const int32 *)(texture + 0x28);
 }
 
-/* ==== 0x0103B290  (file offset 0x3B290)  FUN_0103b290 ================================================ */
-int FUN_0103b290(int param_1,ISwerveObject **param_2)
+/* ==== 0x0103B290  (file offset 0x3B290)  swvTexture2D_GetImage ======================================= */
+/* JSR-184 1.1, Texture2D.getImage: ISwerveObject slot 32 (+0x80) of Texture2D (kh_types.h
+   SwerveTexture2DVtbl.GetImage): in an error frame, the native Texture2D's (po->pNative, less 4 when
+   not NULL) image (+0x2c; its +4 part, NULL kept) wrapped as a BREW object in *ppo (swv_WrapObject).
+   Returns its result, or on an error the error's result code (swv_ErrorToResult). Evidence: 0x0103b290
+   - 0x0103b2f8 (`subne r0, r0, #4`, `ldr r0, [r0, #0x2c]` / `addne r0, r0, #4`, `bl 0x01039fb4` with r1
+   ppo). */
+int32 swvTexture2D_GetImage(ISwerveObject *po,ISwerveObject **ppo)
 
 {
-  int iVar1;
-  void *pNative;
-  undefined1 auStack_94 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_94));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_94);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    pNative = *(void **)(iVar1 + 0x2c);
-    if (pNative != (void *)0x0) {
-      pNative = (void *)((int)pNative + 4);
-    }
-    iVar1 = swv_WrapObject(pNative,param_2);
+  int32 result;
+  int32 error;
+  const uint8 *texture;
+  uint8 *image;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    texture = (const uint8 *)po->pNative;
+    if (texture != NULL)
+      texture -= 4;
+    image = *(uint8 *const *)(texture + 0x2c);
+    if (image != NULL)
+      image += 4;
+    result = swv_WrapObject(image,ppo);
     swv_TryPop();
   }
-  else {
-    iVar1 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return iVar1;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0103B2FC  (file offset 0x3B2FC)  FUN_0103b2fc ================================================ */
-void FUN_0103b2fc(int param_1,undefined4 *param_2)
+/* ==== 0x0103B2FC  (file offset 0x3B2FC)  swvTexture2D_GetWrappingS =================================== */
+/* JSR-184 1.1, Texture2D.getWrappingS: ISwerveObject slot 38 (+0x98) of Texture2D (kh_types.h
+   SwerveTexture2DVtbl.GetWrappingS): *pWrapS = the native Texture2D's (po->pNative, less 4 when not
+   NULL) S wrapping (WRAP_CLAMP 0xf0, WRAP_REPEAT 0xf1) (+0x30; swvM3G_ReadTexture2D and the setter
+   store it). No error frame. Evidence: 0x0103b2fc - 0x0103b310 (`subne r0, r0, #4`, `ldr r0, [r0,
+   #0x30]` / `str r0, [r1]` / `bx lr`). */
+void swvTexture2D_GetWrappingS(ISwerveObject *po,int32 *pWrapS)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x30);
-  return;
+  const uint8 *texture = (const uint8 *)po->pNative;
+
+  if (texture != NULL)
+    texture -= 4;
+  *pWrapS = *(const int32 *)(texture + 0x30);
 }
 
-/* ==== 0x0103B314  (file offset 0x3B314)  FUN_0103b314 ================================================ */
-void FUN_0103b314(int param_1,undefined4 *param_2)
+/* ==== 0x0103B314  (file offset 0x3B314)  swvTexture2D_GetWrappingT =================================== */
+/* JSR-184 1.1, Texture2D.getWrappingT: ISwerveObject slot 39 (+0x9c) of Texture2D (kh_types.h
+   SwerveTexture2DVtbl.GetWrappingT): *pWrapT = the native Texture2D's (po->pNative, less 4 when not
+   NULL) T wrapping (WRAP_CLAMP 0xf0, WRAP_REPEAT 0xf1) (+0x34; swvM3G_ReadTexture2D and the setter
+   store it). No error frame. Evidence: 0x0103b314 - 0x0103b328 (`subne r0, r0, #4`, `ldr r0, [r0,
+   #0x34]` / `str r0, [r1]` / `bx lr`). */
+void swvTexture2D_GetWrappingT(ISwerveObject *po,int32 *pWrapT)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x34);
-  return;
+  const uint8 *texture = (const uint8 *)po->pNative;
+
+  if (texture != NULL)
+    texture -= 4;
+  *pWrapT = *(const int32 *)(texture + 0x34);
 }
 
 /* ==== 0x0103B32C  (file offset 0x3B32C)  swv_InitVtbl_Texture2D ====================================== */
@@ -54310,204 +54325,218 @@ void swv_InitVtbl_Texture2D(void **pVtbl)
 
 {
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the Texture2D BREW vtable
-                       (0xa8 bytes = 42 slots incl. the 3 shared ones). Called once by
-                       swv_WrapObject for internal object type 17 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
+                       (0xa8 bytes = 42 slots incl. the 3 shared ones): the Transformable slots
+                       (FUN_0103c170), then 31 - 41, kh_types.h SwerveTexture2DVtbl: the constructor's
+                       Init and JSR-184 1.1 Texture2D's methods but its M3G 1.1 getLevelFilter /
+                       getImageFilter. Called once by swv_WrapObject for internal object type 17
+                       (SwerveObjectType); class from swvObj_QueryInterface's table. */
   FUN_0103c170();
-  pVtbl[0x1f] = (void *)(ADDRESS_OF_FUNCTION_0103b3ec_OFFSET + 0x103b344);
-  pVtbl[0x20] = (void *)(ADDRESS_OF_FUNCTION_0103b290_OFFSET + 0x103b350);
-  pVtbl[0x21] = (void *)(ADDRESS_OF_FUNCTION_0103b57c_OFFSET + 0x103b35c);
-  pVtbl[0x22] = (void *)(ADDRESS_OF_FUNCTION_0103b278_OFFSET + 0x103b368);
-  pVtbl[0x23] = (void *)(ADDRESS_OF_FUNCTION_0103b480_OFFSET + 0x103b374);
-  pVtbl[0x24] = (void *)(ADDRESS_OF_FUNCTION_0103b260_OFFSET + 0x103b380);
-  pVtbl[0x25] = (void *)(ADDRESS_OF_FUNCTION_0103b46c_OFFSET + 0x103b38c);
-  pVtbl[0x26] = (void *)(ADDRESS_OF_FUNCTION_0103b2fc_OFFSET + 0x103b398);
-  pVtbl[0x27] = (void *)(ADDRESS_OF_FUNCTION_0103b314_OFFSET + 0x103b3a4);
-  pVtbl[0x28] = (void *)(ADDRESS_OF_FUNCTION_0103b600_OFFSET + 0x103b3b0);
-  pVtbl[0x29] = (void *)(ADDRESS_OF_FUNCTION_0103b4f0_OFFSET + 0x103b3bc);
+  pVtbl[0x1f] = (void *)(ADDRESS_OF_swvTexture2D_Init_OFFSET + 0x103b344);
+  pVtbl[0x20] = (void *)(ADDRESS_OF_swvTexture2D_GetImage_OFFSET + 0x103b350);
+  pVtbl[0x21] = (void *)(ADDRESS_OF_swvTexture2D_SetImage_OFFSET + 0x103b35c);
+  pVtbl[0x22] = (void *)(ADDRESS_OF_swvTexture2D_GetBlending_OFFSET + 0x103b368);
+  pVtbl[0x23] = (void *)(ADDRESS_OF_swvTexture2D_SetBlending_OFFSET + 0x103b374);
+  pVtbl[0x24] = (void *)(ADDRESS_OF_swvTexture2D_GetBlendColor_OFFSET + 0x103b380);
+  pVtbl[0x25] = (void *)(ADDRESS_OF_swvTexture2D_SetBlendColor_OFFSET + 0x103b38c);
+  pVtbl[0x26] = (void *)(ADDRESS_OF_swvTexture2D_GetWrappingS_OFFSET + 0x103b398);
+  pVtbl[0x27] = (void *)(ADDRESS_OF_swvTexture2D_GetWrappingT_OFFSET + 0x103b3a4);
+  pVtbl[0x28] = (void *)(ADDRESS_OF_swvTexture2D_SetWrapping_OFFSET + 0x103b3b0);
+  pVtbl[0x29] = (void *)(ADDRESS_OF_swvTexture2D_SetFiltering_OFFSET + 0x103b3bc);
   return;
 }
 
-/* ==== 0x0103B3EC  (file offset 0x3B3EC)  FUN_0103b3ec ================================================ */
-undefined4 FUN_0103b3ec(int param_1,int param_2)
+/* ==== 0x0103B3EC  (file offset 0x3B3EC)  swvTexture2D_Init =========================================== */
+/* JSR-184 1.1, the Texture2D(image) constructor: ISwerveObject slot 31 (+0x7c) of Texture2D (kh_types.h
+   SwerveTexture2DVtbl.Init): in an error frame, a NULL image (its native object, pNative less 4) throws
+   -1302 (NullPointerException, as the spec), then thunk_swvTexture2D_SetImageValue(the native
+   Texture2D's (po->pNative, less 4 when not NUL), image), which refuses an image that is not a power of
+   two up to 1024 (-1301). The other defaults of the spec (wrapping REPEAT, filters BASE_LEVEL /
+   NEAREST, blending MODULATE, blend colour 0) are the native constructor's. Returns 0, or on an error
+   its result code (swv_ErrorToResult). Evidence: 0x0103b3ec - 0x0103b464 (`movs r0, r5` / `ldrne r0,
+   [r5, #4]` / `subne r5, r0, #4` / `cmp r5, #0` / `bleq 0x0102f7e0`, then `ldr r0, [r6, #4]` / `subne
+   r0, r0, #4`, `bl 0x01008064`). */
+int32 swvTexture2D_Init(ISwerveObject *po,ISwerveObject *pImage)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_98 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = 0;
-    if (param_2 != 0) {
-      iVar1 = *(int *)(param_2 + 4);
-    }
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (iVar1 == 0) {
+  int32 result = 0;
+  int32 error;
+  uint8 *texture;
+  uint8 *image;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    image = pImage != NULL ? (uint8 *)pImage->pNative : NULL;
+    if (image != NULL)
+      image -= 4;
+    if (image == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    iVar2 = *(int *)(param_1 + 4);
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    thunk_swvTexture2D_SetImage(iVar2,iVar1);
+    texture = (uint8 *)po->pNative;
+    if (texture != NULL)
+      texture -= 4;
+    thunk_swvTexture2D_SetImageValue(texture,image);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0103B46C  (file offset 0x3B46C)  FUN_0103b46c ================================================ */
-void FUN_0103b46c(int param_1,undefined4 param_2)
+/* ==== 0x0103B46C  (file offset 0x3B46C)  swvTexture2D_SetBlendColor ================================== */
+/* JSR-184 1.1, Texture2D.setBlendColor: ISwerveObject slot 37 (+0x94) of Texture2D (kh_types.h
+   SwerveTexture2DVtbl.SetBlendColor): the native Texture2D's (po->pNative, less 4 when not NULL) blend
+   colour (+0x24) = RGB, the whole word: the spec ignores the high (alpha) byte, the engine keeps it
+   (swvTexture2D_GetBlendColor returns it). No error frame. Evidence: 0x0103b46c - 0x0103b47c (`subne
+   r0, r0, #4`, `str r1, [r0, #0x24]` / `bx lr`). */
+void swvTexture2D_SetBlendColor(ISwerveObject *po,uint32 RGB)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(undefined4 *)(iVar1 + 0x24) = param_2;
-  return;
+  uint8 *texture = (uint8 *)po->pNative;
+
+  if (texture != NULL)
+    texture -= 4;
+  *(uint32 *)(texture + 0x24) = RGB;
 }
 
-/* ==== 0x0103B480  (file offset 0x3B480)  FUN_0103b480 ================================================ */
-undefined4 FUN_0103b480(int param_1,int param_2)
+/* ==== 0x0103B480  (file offset 0x3B480)  swvTexture2D_SetBlending ==================================== */
+/* JSR-184 1.1, Texture2D.setBlending: ISwerveObject slot 35 (+0x8c) of Texture2D (kh_types.h
+   SwerveTexture2DVtbl.SetBlending): in an error frame, -1301 (IllegalArgumentException, as the spec)
+   unless func is one of FUNC_ADD 0xe0, FUNC_BLEND 0xe1, FUNC_DECAL 0xe2, FUNC_MODULATE 0xe3,
+   FUNC_REPLACE 0xe4 (one unsigned compare), then the native Texture2D's (po->pNative, less 4 when not
+   NULL) blending (+0x28) = func. Returns 0, or on an error its result code (swv_ErrorToResult).
+   Evidence: 0x0103b480 - 0x0103b4e8 (`subne r6, r0, #4`, `sub r0, r4, #0xe0` / `cmp r0, #4` / `blhi
+   0x0102f7e0`, `str r4, [r6, #0x28]`). */
+int32 swvTexture2D_SetBlending(ISwerveObject *po,int32 func)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_98 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (4 < param_2 - 0xe0U) {
+  int32 result = 0;
+  int32 error;
+  uint8 *texture;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    texture = (uint8 *)po->pNative;
+    if (texture != NULL)
+      texture -= 4;
+    if ((uint32)(func - 0xe0) > 4)
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    *(int *)(iVar1 + 0x28) = param_2;
+    *(int32 *)(texture + 0x28) = func;
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0103B4F0  (file offset 0x3B4F0)  FUN_0103b4f0 ================================================ */
-undefined4 FUN_0103b4f0(int param_1,int param_2,int param_3)
+/* ==== 0x0103B4F0  (file offset 0x3B4F0)  swvTexture2D_SetFiltering =================================== */
+/* JSR-184 1.1, Texture2D.setFiltering: ISwerveObject slot 41 (+0xa4) of Texture2D (kh_types.h
+   SwerveTexture2DVtbl.SetFiltering): in an error frame, -1301 (IllegalArgumentException, as the spec)
+   unless levelFilter is FILTER_BASE_LEVEL 0xd0, FILTER_LINEAR 0xd1 or FILTER_NEAREST 0xd2 (one unsigned
+   compare) and imageFilter is FILTER_LINEAR or FILTER_NEAREST; then the native Texture2D's
+   (po->pNative, less 4 when not NULL) level filter (+0x38) and image filter (+0x3c). The vtable has no
+   getLevelFilter / getImageFilter (the spec's "Since: M3G 1.1" pair). Returns 0, or on an error its
+   result code (swv_ErrorToResult). Evidence: 0x0103b4f0 - 0x0103b574 (`sub r0, r5, #0xd0` / `cmp r0,
+   #2` / `blhi 0x0102f7e0`, `cmp r4, #0xd1` / `cmpne r4, #0xd2` / `blne 0x0102f7e0`, `str r5, [r6,
+   #0x38]!` / `str r4, [r6, #4]`). */
+int32 swvTexture2D_SetFiltering(ISwerveObject *po,int32 levelFilter,int32 imageFilter)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_a0 [136];
-  
-  uVar3 = 0;
-  iVar2 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a0));   /* Ghidra had dropped it */
-  if (iVar2 == 0) {
-    swv_TryArm(auStack_a0);
-    uVar1 = INTEGER_MINUS_1301;
-    iVar2 = *(int *)(param_1 + 4);
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    if (2 < param_2 - 0xd0U) {
+  int32 result = 0;
+  int32 error;
+  uint8 *texture;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    texture = (uint8 *)po->pNative;
+    if (texture != NULL)
+      texture -= 4;
+    if ((uint32)(levelFilter - 0xd0) > 2)
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    if (param_3 != 0xd1 && param_3 != 0xd2) {
-      swv_Throw(uVar1);
-    }
-    *(int *)(iVar2 + 0x38) = param_2;
-    *(int *)(iVar2 + 0x3c) = param_3;
+    if (imageFilter != 0xd1 && imageFilter != 0xd2)
+      swv_Throw(INTEGER_MINUS_1301);
+    *(int32 *)(texture + 0x38) = levelFilter;
+    *(int32 *)(texture + 0x3c) = imageFilter;
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar2);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0103B57C  (file offset 0x3B57C)  FUN_0103b57c ================================================ */
-undefined4 FUN_0103b57c(int param_1,int param_2)
+/* ==== 0x0103B57C  (file offset 0x3B57C)  swvTexture2D_SetImage ======================================= */
+/* JSR-184 1.1, Texture2D.setImage: ISwerveObject slot 33 (+0x84) of Texture2D (kh_types.h
+   SwerveTexture2DVtbl.SetImage): in an error frame, a NULL image (its native object, pNative less 4)
+   throws -1302 (NullPointerException, as the spec), then swvTexture2D_SetImageValue(the native
+   Texture2D's (po->pNative, less 4 when not NUL), image), which refuses an image that is not a power of
+   two up to 1024 (-1301). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence:
+   0x0103b57c - 0x0103b5f8 (`ldr r0, [r6, #4]` / `subne r6, r0, #4` first, `movs r0, r5` / `ldrne r0,
+   [r5, #4]` / `subne r5, r0, #4` / `cmp r5, #0` / `bleq 0x0102f7e0`, `bl 0x01021abc`). */
+int32 swvTexture2D_SetImage(ISwerveObject *po,ISwerveObject *pImage)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_98 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_2 != 0) {
-      iVar2 = *(int *)(param_2 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    if (iVar2 == 0) {
+  int32 result = 0;
+  int32 error;
+  uint8 *texture;
+  uint8 *image;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    texture = (uint8 *)po->pNative;
+    if (texture != NULL)
+      texture -= 4;
+    image = pImage != NULL ? (uint8 *)pImage->pNative : NULL;
+    if (image != NULL)
+      image -= 4;
+    if (image == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    swvTexture2D_SetImage((uint8 *)iVar1,(uint8 *)iVar2);
+    swvTexture2D_SetImageValue(texture,image);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0103B600  (file offset 0x3B600)  FUN_0103b600 ================================================ */
-undefined4 FUN_0103b600(int param_1,int param_2,int param_3)
+/* ==== 0x0103B600  (file offset 0x3B600)  swvTexture2D_SetWrapping ==================================== */
+/* JSR-184 1.1, Texture2D.setWrapping: ISwerveObject slot 40 (+0xa0) of Texture2D (kh_types.h
+   SwerveTexture2DVtbl.SetWrapping): in an error frame, -1301 (IllegalArgumentException, as the spec)
+   unless wrapS and then wrapT are WRAP_CLAMP 0xf0 or WRAP_REPEAT 0xf1 (an unsigned compare each); then
+   the native Texture2D's (po->pNative, less 4 when not NULL) S and T wrapping (+0x30 / +0x34). Returns
+   0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103b600 - 0x0103b684 (`sub r0,
+   r4, #0xf0` / `cmp r0, #1` / `blhi 0x0102f7e0`, the same on r5, `str r4, [r6, #0x30]` / `str r5, [r6,
+   #0x34]`). */
+int32 swvTexture2D_SetWrapping(ISwerveObject *po,int32 wrapS,int32 wrapT)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_a0 [136];
-  
-  uVar3 = 0;
-  iVar2 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a0));   /* Ghidra had dropped it */
-  if (iVar2 == 0) {
-    swv_TryArm(auStack_a0);
-    uVar1 = INTEGER_MINUS_1301;
-    iVar2 = *(int *)(param_1 + 4);
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    if (1 < param_2 - 0xf0U) {
+  int32 result = 0;
+  int32 error;
+  uint8 *texture;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    texture = (uint8 *)po->pNative;
+    if (texture != NULL)
+      texture -= 4;
+    if ((uint32)(wrapS - 0xf0) > 1)
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    if (1 < param_3 - 0xf0U) {
-      swv_Throw(uVar1);
-    }
-    *(int *)(iVar2 + 0x30) = param_2;
-    *(int *)(iVar2 + 0x34) = param_3;
+    if ((uint32)(wrapT - 0xf0) > 1)
+      swv_Throw(INTEGER_MINUS_1301);
+    *(int32 *)(texture + 0x30) = wrapS;
+    *(int32 *)(texture + 0x34) = wrapT;
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar2);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0103B68C  (file offset 0x3B68C)  swv_Create_Transform ======================================== */
