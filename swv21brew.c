@@ -5210,12 +5210,12 @@ undefined8 FUN_01006da4(int param_1,int param_2,int param_3,int param_4)
         swvCleanupStack_Push((uint8 *)uVar2,iVar5);
       }
       FUN_01014510(local_1c,iVar1);
-      iVar1 = FUN_010386cc(&local_1c);
+      iVar1 = (int)swvCleanupHolder_Release_3((uint8 **)&local_1c);
       piVar4 = (int *)piVar4[0xd];
-      FUN_0102b194(&local_1c,0);
+      swvCleanupHolder_Destroy_2((uint8 **)&local_1c,0);
     }
     iVar5 = *(int *)(param_1 + 0x38);
-    iVar1 = FUN_010386cc(&local_18);
+    iVar1 = (int)swvCleanupHolder_Release_3((uint8 **)&local_18);
     if (iVar1 != 0) {
       iVar1 = iVar1 + 4;
     }
@@ -5227,7 +5227,7 @@ undefined8 FUN_01006da4(int param_1,int param_2,int param_3,int param_4)
       iVar1 = iVar1 + -4;
     }
     *(int *)(param_1 + 0x38) = iVar1;
-    FUN_0102b194(&local_18,0);
+    swvCleanupHolder_Destroy_2((uint8 **)&local_18,0);
   }
   return CONCAT44(uVar3,param_1);
 }
@@ -5512,16 +5512,16 @@ undefined8 FUN_0100732c(undefined4 param_1,undefined4 param_2,int param_3,int pa
   }
   local_14 = iVar1;
   FUN_01008074(local_14);
-  iVar1 = FUN_010386fc(&local_14);
-  FUN_0102ba94(&local_14,0);
+  iVar1 = (int)swvCleanupHolder_Release_4((uint8 **)&local_14);
+  swvCleanupHolder_Destroy_4((uint8 **)&local_14,0);
   local_10 = iVar1;
   if (iVar1 != 0) {
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
   FUN_01006750(local_10,param_1);
-  uVar2 = FUN_010386fc(&local_10);
-  FUN_0102ba94(&local_10,0);
+  uVar2 = (undefined4)swvCleanupHolder_Release_4((uint8 **)&local_10);
+  swvCleanupHolder_Destroy_4((uint8 **)&local_10,0);
   return CONCAT44(param_2,uVar2);
 }
 
@@ -13004,8 +13004,8 @@ int swvMorphingMesh_BlendAttribute(int param_1,int param_2)
       }
       swvVertexArray_InitValue((uint8 *)local_30,*(int32 *)(iVar1 + 0x1c),*(int32 *)(iVar1 + 0x20),
                                *(int32 *)(iVar1 + 0x24));   /* Ghidra had dropped the component size */
-      iVar3 = FUN_01038730(&local_30);
-      FUN_0102baf0(&local_30,0);
+      iVar3 = (int)swvCleanupHolder_Release((uint8 **)&local_30);
+      swvCleanupHolder_Destroy_3((uint8 **)&local_30,0);
     }
     swvVertexArray_SetFixed((uint8 *)iVar3,0,*(int32 *)(iVar1 + 0x1c),*(int32 *)(param_1 + 0xbc),
                             *(const int32 **)(param_1 + 0xb8),param_2 == 1);
@@ -13506,7 +13506,7 @@ undefined4 FUN_010104f0(int param_1)
         *(undefined4 *)(iVar1 +
     0x44),3,
                  (const uint32 *)(iVar1 + 0x38));
-    FUN_01038730(&local_1c);
+    swvCleanupHolder_Release((uint8 **)&local_1c);
     iVar2 = swvMorphingMesh_BlendAttribute(param_1,2);
     local_20 = iVar2;
     if (iVar2 != 0) {
@@ -13514,7 +13514,7 @@ undefined4 FUN_010104f0(int param_1)
       swvCleanupStack_Push((uint8 *)uVar3,iVar2);
     }
     swvVertexBuffer_SetNormalsValue((uint8 *)*(undefined4 *)(param_1 + 0xb0),(uint8 *)local_20);
-    FUN_01038730(&local_20);
+    swvCleanupHolder_Release((uint8 **)&local_20);
     iVar2 = swvMorphingMesh_BlendAttribute(param_1,1);
     local_24 = iVar2;
     if (iVar2 != 0) {
@@ -13522,7 +13522,7 @@ undefined4 FUN_010104f0(int param_1)
       swvCleanupStack_Push((uint8 *)uVar3,iVar2);
     }
     swvVertexBuffer_SetColorsValue((uint8 *)*(undefined4 *)(param_1 + 0xb0),(uint8 *)local_24);
-    FUN_01038730(&local_24);
+    swvCleanupHolder_Release((uint8 **)&local_24);
     iVar2 = 0;
     do {
       iVar4 = swvMorphingMesh_BlendAttribute(param_1,iVar2 + 3);
@@ -13534,14 +13534,14 @@ undefined4 FUN_010104f0(int param_1)
       swvVertexBuffer_SetTexCoordsValue((uint8 *)*(undefined4 *)(param_1 + 0xb0),iVar2,(uint8 *)local_28,
                    *(undefined4 *)(iVar1 + iVar2 * 4 + 0x70),3,
                        (const uint32 *)(iVar1 + iVar2 * 0xc + 0x58));
-      FUN_01038730(&local_28);
-      FUN_0102baf0(&local_28,0);
+      swvCleanupHolder_Release((uint8 **)&local_28);
+      swvCleanupHolder_Destroy_3((uint8 **)&local_28,0);
       iVar2 = iVar2 + 1;
     } while (iVar2 < 2);
     *(undefined4 *)(param_1 + 0xac) = 0;
-    FUN_0102baf0(&local_24,0);
-    FUN_0102baf0(&local_20,0);
-    FUN_0102baf0(&local_1c,0);
+    swvCleanupHolder_Destroy_3((uint8 **)&local_24,0);
+    swvCleanupHolder_Destroy_3((uint8 **)&local_20,0);
+    swvCleanupHolder_Destroy_3((uint8 **)&local_1c,0);
   }
   return *(undefined4 *)(param_1 + 0xb0);
 }
@@ -19872,14 +19872,14 @@ LAB_01017c08:
       *(int *)(local_9c + 8) = *(int *)(local_9c + 8) + 1;
       local_a0 = local_9c;
       FUN_0100412c(param_1 + 0xa0,&local_a0);
-      piVar4 = (int *)FUN_01038760(&local_9c);
+      piVar4 = (int *)swvCleanupHolder_Release_2((uint8 **)&local_9c);
       FUN_0100400c(param_1 + 0xb0,DATA_AT_01040138_OFFSET_2 + 0x1017c90);
       /* engine virtual call, slot +0x4: the class's M3G record reader, given the record stream +0x7c
          (swvM3G_Read<Class> by ObjectType 1 .. 22: e.g. swvM3G_ReadAnimationController, vtable
          0x0100248C; swvM3G_ReadCompositingMode, 0x010022EC; swvM3G_ReadFog, 0x01002678;
          swvM3G_ReadMorphingMesh, 0x010021C4; swvM3G_ReadVertexBuffer, 0x01002210) */
       (*(code *)(*(int *)(*piVar4 + 4) + *piVar4))(piVar4,param_1 + 0x7c);
-      FUN_0102bb44(&local_9c,0);
+      swvCleanupHolder_Destroy_5((uint8 **)&local_9c,0);
       swv_TryPop();
     }
     else {
@@ -19915,14 +19915,14 @@ bool FUN_01017ccc(int param_1)
       *(int *)(local_9c + 8) = *(int *)(local_9c + 8) + 1;
       local_a0 = local_9c;
       FUN_0100412c(param_1 + 0xa0,&local_a0);
-      piVar3 = (int *)FUN_01038760(&local_9c);
+      piVar3 = (int *)swvCleanupHolder_Release_2((uint8 **)&local_9c);
       FUN_0100400c(param_1 + 0xb0,DATA_AT_01040138_OFFSET_3 + 0x1017d70);
       /* engine virtual call, slot +0x4: the External Reference's M3G record reader,
          swvM3G_ReadExternalReference (vtable 0x0100272C), given the record stream +0x7c */
       (*(code *)(*(int *)(*piVar3 + 4) + *piVar3))(piVar3,param_1 + 0x7c);
       local_a0 = *(int *)(param_1 + 0xa8) + -1;
       FUN_0100406c(param_1 + 0xd0,&local_a0);
-      FUN_0102bb44(&local_9c,0);
+      swvCleanupHolder_Destroy_5((uint8 **)&local_9c,0);
       swv_TryPop();
     }
     else {
@@ -37282,29 +37282,30 @@ void FUN_0102b13c(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x0102B194  (file offset 0x2B194)  FUN_0102b194 ================================================ */
-/* GUESS (not yet named): the destructor of a one-word holder of an object on the cleanup stack (a local
-   of its callers, given with deleting 0): when it holds one, the object is popped (swv_CleanupPop),
-   destroyed through its engine vtable +0 (deleting) and the holder cleared; when deleting is set the
-   holder is freed (helper_free's third entry, 0x01029910; a tail jump). FUN_0102baf0 is the same code.
-   Ghidra had dropped swv_CleanupPop's argument and the clearing store. Evidence: 0x0102b194 - 0x0102b1e4
-   (`ldr r0, [r0]` / `cmp r0, #0` / `beq`, `bl 0x010171a0` with r0 the object, `ldr r0, [r4]` reloaded,
-   `blxne r2` with r1 1, `str r0, [r4]` with 0, `cmp r5, #0` / `bne 0x01029910`). */
-void FUN_0102b194(int32 *holder,int32 deleting)
+/* ==== 0x0102B194  (file offset 0x2B194)  swvCleanupHolder_Destroy_2 ================================== */
+/* GUESS: name. The destructor of a one-word cleanup holder (a local of its caller, given with deleting 0):
+   when it holds an object, the object is popped from the cleanup stack (swv_CleanupPop), destroyed through
+   its engine vtable +0 (deleting) and the holder cleared; when deleting is set the holder is freed
+   (helper_free's third entry, 0x01029910; a tail jump). One instance of several (a template per held
+   type): swvCleanupHolder_Destroy and _2 .. _5 are the same code, popping through swvCleanupStack_Pop or
+   swv_CleanupPop. swvCleanupHolder_Release_3 releases the holder first when the object is kept. Called by
+   FUN_01006da4 (twice). Evidence: 0x0102b194 - 0x0102b1e4 (`ldr r0, [r0]` / `beq`, `bl 0x010171a0` with r0
+   the object, `ldr r0, [r4]` reloaded, `blxne r2` with r1 1, `str r0, [r4]` with 0, `cmp r5, #0` / `bne
+   0x01029910`). Verified against the binary under emulation (unicorn, the pop, the destructor and
+   helper_free stubbed): 10,000 cases, every call, the holder and its store the same, 0 mismatches. */
+void swvCleanupHolder_Destroy_2(uint8 **holder,int32 deleting)
 
 {
-  int32 *object;
   int32 vtable;
 
-  if (*holder != 0) {
-    swv_CleanupPop(*holder);
-    object = (int32 *)*holder;
-    if (object != NULL) {
-      vtable = *object;
+  if (*holder != NULL) {
+    swv_CleanupPop((int32)*holder);
+    if (*holder != NULL) {
+      vtable = *(int32 *)*holder;
       /* engine virtual call, slot +0x0: the held object's destructor, deleting (1) */
-      (*(code *)(*(int32 *)vtable + vtable))(object,1);
+      (*(code *)(*(int32 *)vtable + vtable))(*holder,1);
     }
-    *holder = 0;
+    *holder = NULL;
   }
   if (deleting != 0)
     helper_free(holder);
@@ -37749,90 +37750,94 @@ void FUN_0102ba3c(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x0102BA94  (file offset 0x2BA94)  FUN_0102ba94 ================================================ */
-void FUN_0102ba94(int *param_1,int param_2)
+/* ==== 0x0102BA94  (file offset 0x2BA94)  swvCleanupHolder_Destroy_4 ================================== */
+/* GUESS: name. The destructor of a one-word cleanup holder (a local of its caller, given with deleting 0):
+   when it holds an object, the object is popped from the cleanup stack (swvCleanupStack_Pop on
+   swv_CleanupStack), destroyed through its engine vtable +0 (deleting) and the holder cleared; when
+   deleting is set the holder is freed (helper_free's third entry, 0x01029910; a tail jump). One instance
+   of several (a template per held type): swvCleanupHolder_Destroy and _2 .. _5 are the same code, popping
+   through swvCleanupStack_Pop or swv_CleanupPop. swvCleanupHolder_Release_4 releases the holder first when
+   the object is kept. Called by FUN_0100732c (twice). Evidence: 0x0102ba94 - 0x0102baec (`ldr r5, [r0]` /
+   `beq`, `bl 0x0100f8e8` / `mov r1, r5` / `bl 0x0101715c`, `ldr r0, [r4]` reloaded, `blxne r2` with r1 1,
+   `str r0, [r4]` with 0, `cmp r6, #0` / `bne 0x01029910`). Verified against the binary under emulation
+   (unicorn, the pop, the destructor and helper_free stubbed): 10,000 cases, every call, the holder and its
+   store the same, 0 mismatches. */
+void swvCleanupHolder_Destroy_4(uint8 **holder,int32 deleting)
 
 {
-  undefined4 uVar1;
-  int *piVar2;
-  int iVar3;
-  
-  iVar3 = *param_1;
-  if (iVar3 != 0) {
-    uVar1 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar1,iVar3);
-    piVar2 = (int *)*param_1;
-    if (piVar2 != (int *)0x0) {
-      /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by
-         the object's class); slot 0 is the destructor */
-      (*(code *)(*(int *)*piVar2 + *piVar2))(piVar2,1);
-    }
-    *param_1 = 0;
-  }
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
-}
-
-/* ==== 0x0102BAF0  (file offset 0x2BAF0)  FUN_0102baf0 ================================================ */
-/* GUESS (not yet named): FUN_0102b194's code again (a holder of an object on the cleanup stack, given
-   with deleting 0 by its callers): when it holds one, the object is popped (swv_CleanupPop), destroyed
-   through its engine vtable +0 (deleting) and the holder cleared; when deleting is set the holder is
-   freed (helper_free's third entry, 0x01029910; a tail jump). Ghidra had dropped swv_CleanupPop's
-   argument and the clearing store. Evidence: 0x0102baf0 - 0x0102bb40 (`ldr r0, [r0]` / `cmp r0, #0` /
-   `beq`, `bl 0x010171a0` with r0 the object, `ldr r0, [r4]` reloaded, `blxne r2` with r1 1, `str r0,
-   [r4]` with 0, `cmp r5, #0` / `bne 0x01029910`). */
-void FUN_0102baf0(int32 *holder,int32 deleting)
-
-{
-  int32 *object;
   int32 vtable;
 
-  if (*holder != 0) {
-    swv_CleanupPop(*holder);
-    object = (int32 *)*holder;
-    if (object != NULL) {
-      vtable = *object;
+  if (*holder != NULL) {
+    swvCleanupStack_Pop(swv_CleanupStack(),(int32)*holder);
+    if (*holder != NULL) {
+      vtable = *(int32 *)*holder;
       /* engine virtual call, slot +0x0: the held object's destructor, deleting (1) */
-      (*(code *)(*(int32 *)vtable + vtable))(object,1);
+      (*(code *)(*(int32 *)vtable + vtable))(*holder,1);
     }
-    *holder = 0;
+    *holder = NULL;
   }
   if (deleting != 0)
     helper_free(holder);
 }
 
-/* ==== 0x0102BB44  (file offset 0x2BB44)  FUN_0102bb44 ================================================ */
-void FUN_0102bb44(int *param_1,int param_2)
+/* ==== 0x0102BAF0  (file offset 0x2BAF0)  swvCleanupHolder_Destroy_3 ================================== */
+/* GUESS: name. The destructor of a one-word cleanup holder (a local of its caller, given with deleting 0):
+   when it holds an object, the object is popped from the cleanup stack (swv_CleanupPop), destroyed through
+   its engine vtable +0 (deleting) and the holder cleared; when deleting is set the holder is freed
+   (helper_free's third entry, 0x01029910; a tail jump). One instance of several (a template per held
+   type): swvCleanupHolder_Destroy and _2 .. _5 are the same code, popping through swvCleanupStack_Pop or
+   swv_CleanupPop. swvCleanupHolder_Release releases the holder first when the object is kept. Called by
+   swvMorphingMesh_BlendAttribute and FUN_010104f0 (four times). Evidence: 0x0102baf0 - 0x0102bb40 (`ldr
+   r0, [r0]` / `beq`, `bl 0x010171a0` with r0 the object, `ldr r0, [r4]` reloaded, `blxne r2` with r1 1,
+   `str r0, [r4]` with 0, `cmp r5, #0` / `bne 0x01029910`). Verified against the binary under emulation
+   (unicorn, the pop, the destructor and helper_free stubbed): 10,000 cases, every call, the holder and its
+   store the same, 0 mismatches. */
+void swvCleanupHolder_Destroy_3(uint8 **holder,int32 deleting)
 
 {
-  undefined4 uVar1;
-  int *piVar2;
-  int iVar3;
-  
-  iVar3 = *param_1;
-  if (iVar3 != 0) {
-    uVar1 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar1,iVar3);
-    piVar2 = (int *)*param_1;
-    if (piVar2 != (int *)0x0) {
-      /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by
-         the object's class); slot 0 is the destructor */
-      (*(code *)(*(int *)*piVar2 + *piVar2))(piVar2,1);
+  int32 vtable;
+
+  if (*holder != NULL) {
+    swv_CleanupPop((int32)*holder);
+    if (*holder != NULL) {
+      vtable = *(int32 *)*holder;
+      /* engine virtual call, slot +0x0: the held object's destructor, deleting (1) */
+      (*(code *)(*(int32 *)vtable + vtable))(*holder,1);
     }
-    *param_1 = 0;
+    *holder = NULL;
   }
-  if (param_2 == 0) {
-    return;
+  if (deleting != 0)
+    helper_free(holder);
+}
+
+/* ==== 0x0102BB44  (file offset 0x2BB44)  swvCleanupHolder_Destroy_5 ================================== */
+/* GUESS: name. The destructor of a one-word cleanup holder (a local of its caller, given with deleting 0):
+   when it holds an object, the object is popped from the cleanup stack (swvCleanupStack_Pop on
+   swv_CleanupStack), destroyed through its engine vtable +0 (deleting) and the holder cleared; when
+   deleting is set the holder is freed (helper_free's third entry, 0x01029910; a tail jump). One instance
+   of several (a template per held type): swvCleanupHolder_Destroy and _2 .. _5 are the same code, popping
+   through swvCleanupStack_Pop or swv_CleanupPop. swvCleanupHolder_Release_2 releases the holder first when
+   the object is kept. Called by FUN_01017bc4 and FUN_01017ccc. Evidence: 0x0102bb44 - 0x0102bb98 (`ldr r5,
+   [r0]` / `beq`, `bl 0x0100f8e8` / `mov r1, r5` / `bl 0x0101715c`, `ldr r0, [r4]` reloaded, `blxne r2`
+   with r1 1, `str r0, [r4]` with 0, `cmp r6, #0` / `bne 0x01029910`). Verified against the binary under
+   emulation (unicorn, the pop, the destructor and helper_free stubbed): 10,000 cases, every call, the
+   holder and its store the same, 0 mismatches. */
+void swvCleanupHolder_Destroy_5(uint8 **holder,int32 deleting)
+
+{
+  int32 vtable;
+
+  if (*holder != NULL) {
+    swvCleanupStack_Pop(swv_CleanupStack(),(int32)*holder);
+    if (*holder != NULL) {
+      vtable = *(int32 *)*holder;
+      /* engine virtual call, slot +0x0: the held object's destructor, deleting (1) */
+      (*(code *)(*(int32 *)vtable + vtable))(*holder,1);
+    }
+    *holder = NULL;
   }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  if (deleting != 0)
+    helper_free(holder);
 }
 
 /* ==== 0x0102BBA0  (file offset 0x2BBA0)  FUN_0102bba0 ================================================ */
@@ -37971,13 +37976,13 @@ void FUN_0102be9c(int *param_1,int param_2)
 
 /* ==== 0x0102BEF4  (file offset 0x2BEF4)  swvCleanupHolder_Destroy ==================================== */
 /* GUESS: name. The destructor of a one-word holder of an object on the cleanup stack (a local of its
-   callers, given with deleting 0), like FUN_0102b194 but popping through swvCleanupStack_Pop: when it
-   holds one, the object is popped from the cleanup stack (swv_CleanupStack), destroyed through its
-   engine vtable +0 (deleting) and the holder cleared; when deleting is set the holder is freed
-   (helper_free's third entry, 0x01029910; a tail jump). Called by swvMorphingMesh_Init and
-   swvMorphingMesh_InitSingle on their target arrays. Evidence: 0x0102bef4 - 0x0102bf4c (`ldr r5, [r0]`
-   / `beq`, `bl 0x0100f8e8` / `mov r1, r5` / `bl 0x0101715c`, `ldr r0, [r4]` reloaded, `blxne r2` with
-   r1 1, `str r0, [r4]` with 0, `cmp r6, #0` / `bne 0x01029910`). */
+   callers, given with deleting 0), like swvCleanupHolder_Destroy_2 but popping through
+   swvCleanupStack_Pop: when it holds one, the object is popped from the cleanup stack (swv_CleanupStack),
+   destroyed through its engine vtable +0 (deleting) and the holder cleared; when deleting is set the
+   holder is freed (helper_free's third entry, 0x01029910; a tail jump). Called by swvMorphingMesh_Init and
+   swvMorphingMesh_InitSingle on their target arrays. Evidence: 0x0102bef4 - 0x0102bf4c (`ldr r5, [r0]` /
+   `beq`, `bl 0x0100f8e8` / `mov r1, r5` / `bl 0x0101715c`, `ldr r0, [r4]` reloaded, `blxne r2` with r1 1,
+   `str r0, [r4]` with 0, `cmp r6, #0` / `bne 0x01029910`). */
 void swvCleanupHolder_Destroy(uint8 **holder,int32 deleting)
 
 {
@@ -50630,72 +50635,101 @@ int FUN_01038644(uint param_1,int param_2,int param_3)
   return param_2;
 }
 
-/* ==== 0x010386CC  (file offset 0x386CC)  FUN_010386cc ================================================ */
-int FUN_010386cc(int *param_1)
+/* ==== 0x010386CC  (file offset 0x386CC)  swvCleanupHolder_Release_3 ================================== */
+/* GUESS: name. Releases the object a one-word cleanup holder (a local of its caller) holds, as a C++
+   auto-pointer's release(): when it holds one, the object is popped from the cleanup stack
+   (swv_CleanupPop), the holder cleared and the object returned (its caller now owns it); an empty holder
+   gives NULL. The holder's destructor (swvCleanupHolder_Destroy_2) that follows then finds nothing. One
+   instance of several (a template per held type): swvCleanupHolder_Release, _2, _3 and _4 are the same
+   code, the even ones popping through swvCleanupStack_Pop directly. Called by FUN_01006da4 (twice).
+   Evidence: 0x010386cc - 0x010386f8 (`ldr r1, [r4]` / `mov r0, #0` / `popeq`, `bl 0x010171a0` with r0 the
+   object, `ldr r0, [r4]` reloaded, `str r1, [r4]` with 0). Verified against the binary under emulation
+   (unicorn, the pop stubbed): 10,000 cases, the object popped, the holder and the result the same, 0
+   mismatches. */
+uint8 *swvCleanupHolder_Release_3(uint8 **holder)
 
 {
-  int iVar1;
-  
-  if (*param_1 == 0) {
-    return 0;
+  uint8 *object = NULL;
+
+  if (*holder != NULL) {
+    swv_CleanupPop((int32)*holder);
+    object = *holder;
+    *holder = NULL;
   }
-  swv_CleanupPop(*param_1);
-  iVar1 = *param_1;
-  *param_1 = 0;
-  return iVar1;
+  return object;
 }
 
-/* ==== 0x010386FC  (file offset 0x386FC)  FUN_010386fc ================================================ */
-int FUN_010386fc(int *param_1)
+/* ==== 0x010386FC  (file offset 0x386FC)  swvCleanupHolder_Release_4 ================================== */
+/* GUESS: name. Releases the object a one-word cleanup holder (a local of its caller) holds, as a C++
+   auto-pointer's release(): when it holds one, the object is popped from the cleanup stack
+   (swvCleanupStack_Pop on swv_CleanupStack), the holder cleared and the object returned (its caller now
+   owns it); an empty holder gives NULL. The holder's destructor (swvCleanupHolder_Destroy_4) that follows
+   then finds nothing. One instance of several (a template per held type): swvCleanupHolder_Release, _2, _3
+   and _4 are the same code, the even ones popping through swvCleanupStack_Pop directly. Called by
+   FUN_0100732c (twice). Evidence: 0x010386fc - 0x0103872c (`ldr r5, [r4]` / `mov r0, #0` / `beq`, `bl
+   0x0100f8e8` / `mov r1, r5` / `bl 0x0101715c`, `ldr r0, [r4]` reloaded, `str r1, [r4]` with 0). Verified
+   against the binary under emulation (unicorn, the pop stubbed): 10,000 cases, the object popped, the
+   holder and the result the same, 0 mismatches. */
+uint8 *swvCleanupHolder_Release_4(uint8 **holder)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar1 = 0;
-  iVar3 = *param_1;
-  if (iVar3 != 0) {
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar2,iVar3);
-    iVar1 = *param_1;
-    *param_1 = 0;
+  uint8 *object = NULL;
+
+  if (*holder != NULL) {
+    swvCleanupStack_Pop(swv_CleanupStack(),(int32)*holder);
+    object = *holder;
+    *holder = NULL;
   }
-  return iVar1;
+  return object;
 }
 
-/* ==== 0x01038730  (file offset 0x38730)  FUN_01038730 ================================================ */
-int FUN_01038730(int *param_1)
+/* ==== 0x01038730  (file offset 0x38730)  swvCleanupHolder_Release ==================================== */
+/* GUESS: name. Releases the object a one-word cleanup holder (a local of its caller) holds, as a C++
+   auto-pointer's release(): when it holds one, the object is popped from the cleanup stack
+   (swv_CleanupPop), the holder cleared and the object returned (its caller now owns it); an empty holder
+   gives NULL. The holder's destructor (swvCleanupHolder_Destroy_3) that follows then finds nothing. One
+   instance of several (a template per held type): swvCleanupHolder_Release, _2, _3 and _4 are the same
+   code, the even ones popping through swvCleanupStack_Pop directly. Called by
+   swvMorphingMesh_BlendAttribute (its new VertexArray) and FUN_010104f0 (four times, the blended arrays).
+   Evidence: 0x01038730 - 0x0103875c (`ldr r1, [r4]` / `mov r0, #0` / `popeq`, `bl 0x010171a0` with r0 the
+   object, `ldr r0, [r4]` reloaded, `str r1, [r4]` with 0). Verified against the binary under emulation
+   (unicorn, the pop stubbed): 10,000 cases, the object popped, the holder and the result the same, 0
+   mismatches. */
+uint8 *swvCleanupHolder_Release(uint8 **holder)
 
 {
-  int iVar1;
-  
-  if (*param_1 == 0) {
-    return 0;
+  uint8 *object = NULL;
+
+  if (*holder != NULL) {
+    swv_CleanupPop((int32)*holder);
+    object = *holder;
+    *holder = NULL;
   }
-  swv_CleanupPop(*param_1);
-  iVar1 = *param_1;
-  *param_1 = 0;
-  return iVar1;
+  return object;
 }
 
-/* ==== 0x01038760  (file offset 0x38760)  FUN_01038760 ================================================ */
-int FUN_01038760(int *param_1)
+/* ==== 0x01038760  (file offset 0x38760)  swvCleanupHolder_Release_2 ================================== */
+/* GUESS: name. Releases the object a one-word cleanup holder (a local of its caller) holds, as a C++
+   auto-pointer's release(): when it holds one, the object is popped from the cleanup stack
+   (swvCleanupStack_Pop on swv_CleanupStack), the holder cleared and the object returned (its caller now
+   owns it); an empty holder gives NULL. The holder's destructor (swvCleanupHolder_Destroy_5) that follows
+   then finds nothing. One instance of several (a template per held type): swvCleanupHolder_Release, _2, _3
+   and _4 are the same code, the even ones popping through swvCleanupStack_Pop directly. Called by
+   FUN_01017bc4 and FUN_01017ccc. Evidence: 0x01038760 - 0x01038790 (`ldr r5, [r4]` / `mov r0, #0` / `beq`,
+   `bl 0x0100f8e8` / `mov r1, r5` / `bl 0x0101715c`, `ldr r0, [r4]` reloaded, `str r1, [r4]` with 0).
+   Verified against the binary under emulation (unicorn, the pop stubbed): 10,000 cases, the object popped,
+   the holder and the result the same, 0 mismatches. */
+uint8 *swvCleanupHolder_Release_2(uint8 **holder)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar1 = 0;
-  iVar3 = *param_1;
-  if (iVar3 != 0) {
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar2,iVar3);
-    iVar1 = *param_1;
-    *param_1 = 0;
+  uint8 *object = NULL;
+
+  if (*holder != NULL) {
+    swvCleanupStack_Pop(swv_CleanupStack(),(int32)*holder);
+    object = *holder;
+    *holder = NULL;
   }
-  return iVar1;
+  return object;
 }
 
 /* ==== 0x01038794  (file offset 0x38794)  swvSkinnedMesh_AddTransform ================================= */

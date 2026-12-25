@@ -1066,7 +1066,7 @@ void swvByteString_Destroy(uint8 *string,int32 deleting);   /* 0x01029FDC GUESS:
 void swvM3GIdentifier_Destroy(uint8 *identifier,int32 deleting);   /* 0x0102A7C8 GUESS: name, see swv21brew.c */
 void FUN_0102a898(int *param_1,int param_2);
 void FUN_0102a910(int *param_1,int param_2);
-void FUN_0102b194(int32 *holder,int32 deleting);
+void swvCleanupHolder_Destroy_2(uint8 **holder,int32 deleting);   /* 0x0102B194 GUESS: name, see swv21brew.c */
 void FUN_0102b38c(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void FUN_0102b3d0(int *param_1,int param_2);
 void swvCleanupFrame_Destroy(uint8 *frame,int32 deleting);   /* 0x0102B4C4 GUESS: name, see swv21brew.c */
@@ -1081,9 +1081,9 @@ void swvM3GRecord_Destroy(uint8 *record,int32 deleting);   /* 0x0102B83C GUESS: 
 void FUN_0102b8ac(int *param_1,int param_2);
 void FUN_0102b90c(int *param_1,int param_2);
 void FUN_0102b964(int *param_1,int param_2);
-void FUN_0102ba94(int *param_1,int param_2);
-void FUN_0102baf0(int32 *holder,int32 deleting);
-void FUN_0102bb44(int *param_1,int param_2);
+void swvCleanupHolder_Destroy_4(uint8 **holder,int32 deleting);   /* 0x0102BA94 GUESS: name, see swv21brew.c */
+void swvCleanupHolder_Destroy_3(uint8 **holder,int32 deleting);   /* 0x0102BAF0 GUESS: name, see swv21brew.c */
+void swvCleanupHolder_Destroy_5(uint8 **holder,int32 deleting);   /* 0x0102BB44 GUESS: name, see swv21brew.c */
 void FUN_0102bba0(int *param_1,int param_2);
 void FUN_0102bbf8(int *param_1,int param_2);
 void swvCleanupHolder_Destroy(uint8 **holder,int32 deleting);   /* 0x0102BEF4 GUESS: name, see swv21brew.c */
@@ -1427,10 +1427,10 @@ int32 swvRayIntersection_GetTextureS(ISwerveObject *po,uint32 index,uint32 *pCoo
 int32 swvRayIntersection_GetTextureT(ISwerveObject *po,uint32 index,uint32 *pCoord);   /* 0x01038518 JSR-184 1.1, see swv21brew.c */
 uint32 swv_ReadLE32(const uint8 *bytes);   /* 0x01038624 GUESS: name, see swv21brew.c */
 int FUN_01038644(uint param_1,int param_2,int param_3);
-int FUN_010386cc(int *param_1);
-int FUN_010386fc(int *param_1);
-int FUN_01038730(int *param_1);
-int FUN_01038760(int *param_1);
+uint8 *swvCleanupHolder_Release_3(uint8 **holder);   /* 0x010386CC GUESS: name, see swv21brew.c */
+uint8 *swvCleanupHolder_Release_4(uint8 **holder);   /* 0x010386FC GUESS: name, see swv21brew.c */
+uint8 *swvCleanupHolder_Release(uint8 **holder);   /* 0x01038730 GUESS: name, see swv21brew.c */
+uint8 *swvCleanupHolder_Release_2(uint8 **holder);   /* 0x01038760 GUESS: name, see swv21brew.c */
 int32 swvSkinnedMesh_AddTransform(ISwerveObject *po,ISwerveObject *bone,int32 weight,int32 firstVertex,int32 numVertices);   /* 0x01038794 GUESS: name, see swv21brew.c */
 int FUN_01038878(int param_1,ISwerveObject **param_2);
 int32 swvSkinnedMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 submeshCount, ISwerveObject *const *indexBuffers,uint32 appearanceCount,ISwerveObject *const *appearances, ISwerveObject *skeleton);   /* 0x01038934 GUESS: name, see swv21brew.c */
