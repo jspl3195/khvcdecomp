@@ -1158,20 +1158,20 @@ typedef struct SwerveRayIntersectionVtbl {
 /* Transform (not an Object3D) */
 typedef struct SwerveTransformVtbl {
     ISwerveObjectVtbl object;                                              /* +0x00 slots 0-2 */
-    int32 (*slot3)();                                                    /* +0x0c slot 3, 0x0103b84c */
-    int32 (*slot4)();                                                    /* +0x10 slot 4, 0x0103b6ec */
-    int32 (*slot5)();                                                    /* +0x14 slot 5, 0x0103bce8 */
-    int32 (*slot6)();                                                    /* +0x18 slot 6, 0x0103bd64 */
+    int32 (*InitCopy)(ISwerveObject *po,ISwerveObject *source);          /* +0x0c slot 3, 0x0103b84c */
+    int32 (*Get)(ISwerveObject *po,int32 length,uint32 *matrix);         /* +0x10 slot 4, 0x0103b6ec */
+    int32 (*SetMatrix)(ISwerveObject *po,int32 length,const uint32 *matrix); /* +0x14 slot 5, 0x0103bce8 */
+    int32 (*Set)(ISwerveObject *po,ISwerveObject *source);               /* +0x18 slot 6, 0x0103bd64 */
     void (*SetIdentity)(ISwerveObject *po);                              /* +0x1c slot 7, 0x0103bcd8 */
-    int32 (*slot8)();                                                    /* +0x20 slot 8, 0x0103b8cc */
-    int32 (*slot9)();                                                    /* +0x24 slot 9, 0x0103b924 */
-    int32 (*slot10)();                                                   /* +0x28 slot 10, 0x0103b9a8 */
-    int32 (*slot11)();                                                   /* +0x2c slot 11, 0x0103baa8 */
-    int32 (*slot12)();                                                   /* +0x30 slot 12, 0x0103bba8 */
-    int32 (*slot13)();                                                   /* +0x34 slot 13, 0x0103bc40 */
+    int32 (*Invert)(ISwerveObject *po);                                  /* +0x20 slot 8, 0x0103b8cc */
+    int32 (*PostMultiply)(ISwerveObject *po,ISwerveObject *other);       /* +0x24 slot 9, 0x0103b924 */
+    int32 (*PostRotate)(ISwerveObject *po,const uint32 *angleAxis);      /* +0x28 slot 10, 0x0103b9a8 */
+    int32 (*PostRotateQuat)(ISwerveObject *po,const uint32 *quaternion); /* +0x2c slot 11, 0x0103baa8 */
+    int32 (*PostScale)(ISwerveObject *po,const uint32 *scale);           /* +0x30 slot 12, 0x0103bba8 */
+    int32 (*PostTranslate)(ISwerveObject *po,const uint32 *translation); /* +0x34 slot 13, 0x0103bc40 */
     int32 (*TransformArray)(ISwerveObject *po,void *vertexArray,int32 count,void *out);
                                                                          /* +0x38 slot 14, 0x0103bde8 */
-    int32 (*TransformVector)(ISwerveObject *po,int32 size,void *vector); /* +0x3c slot 15, 0x0103be9c */
+    int32 (*TransformVector)(ISwerveObject *po,int32 length,uint32 *vectors); /* +0x3c slot 15, 0x0103be9c */
     int32 (*Transpose)(ISwerveObject *po);                               /* +0x40 slot 16, 0x0103bf18 */
 } SwerveTransformVtbl;
 
