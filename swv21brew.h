@@ -373,7 +373,7 @@ int32 default_signal_handler(int32 signal,int32 type);   /* 0x01001C30 GUESS: na
 int32 debug_write_char(char character);   /* 0x01001D94 GUESS: name, see swv21brew.c */
 void swvObject3D_AddAnimationTrackValue(uint8 *object,uint8 *track);   /* 0x01002A58 JSR-184 1.1, see swv21brew.c */
 int FUN_01002c70(int param_1,int param_2);
-void swvGroup_AddChild(uint8 *group,uint8 *child);   /* 0x01002D60 GUESS: name, see swv21brew.c */
+void swvGroup_AddChildValue(uint8 *group,uint8 *child);   /* 0x01002D60 GUESS: name, see swv21brew.c */
 undefined4 FUN_01002dfc(undefined1 *param_1,int param_2,int param_3);
 void swvMorphingMesh_AddWeighted(int param_1,int param_2,int param_3,undefined4 param_4,int param_5,int param_6);   /* 0x01002EF8 GUESS: name, see swv21brew.c */
 void FUN_0100300c(int param_1,uint param_2,uint param_3,int param_4,int param_5,int *param_6);
@@ -759,7 +759,7 @@ void swvAlignment_Register(uint8 *node);   /* 0x01019EBC GUESS: name, see swv21b
 void FUN_01019f00(undefined4 param_1,int param_2,undefined4 param_3);
 void swvAlignment_Unregister(uint8 *node);   /* 0x01019F54 GUESS: name, see swv21brew.c */
 void swvObject3D_RemoveAnimationTrackValue(uint8 *object,const uint8 *track);   /* 0x0101A010 JSR-184 1.1, see swv21brew.c */
-void FUN_0101a104(int param_1,int param_2);
+void swvGroup_RemoveChildValue(uint8 *group,uint8 *child);   /* 0x0101A104 JSR-184 1.1, see swv21brew.c */
 void swvAlignmentTracker_RemoveNode(uint8 *tracker,uint8 *node);   /* 0x0101A154 GUESS: name, see swv21brew.c */
 void swvAlignment_ReferenceDestroyed(uint8 *node);   /* 0x0101A1B0 GUESS: name, see swv21brew.c */
 void swvObject3D_ClearUserParametersValue(uint8 *object);   /* 0x0101A230 GUESS: name, see swv21brew.c */
@@ -1225,12 +1225,12 @@ undefined4 FUN_010300a4(int param_1,int param_2,undefined4 param_3);
 undefined4 FUN_01030110(int param_1,undefined4 param_2,int param_3,int param_4);
 int32 swvGraphics3D_SetViewport(IGraphics3D *po,int32 x,int32 y,int32 width,int32 height);   /* 0x01030198 JSR-184 1.1, see swv21brew.c */
 void swvGraphics3D_SetTargetPixels(IGraphics3D *po,uint16 *pixels);   /* 0x01030210 GUESS: name, see swv21brew.c */
-undefined4 FUN_01030220(int param_1,int param_2);
+int32 swvGroup_AddChild(ISwerveObject *po,ISwerveObject *pChild);   /* 0x01030220 JSR-184 1.1, see swv21brew.c */
 int32 swvGroup_GetChild(ISwerveObject *po,int32 index,ISwerveObject **ppo);   /* 0x010302EC GUESS: name, see swv21brew.c */
 void swvGroup_GetChildCount(ISwerveObject *po,int32 *pCount);   /* 0x01030360 GUESS: name, see swv21brew.c */
 int32 swvGroup_PickCamera(ISwerveObject *po,int32 scope,uint32 x,uint32 y,ISwerveObject *camera,ISwerveObject *ri,uint8 *pHit);   /* 0x010303F0 JSR-184 1.1, see swv21brew.c */
 int32 swvGroup_PickRay(ISwerveObject *po,int32 scope,const uint32 *origin,const uint32 *direction,ISwerveObject *ri,uint8 *pHit);   /* 0x010304C0 JSR-184 1.1, see swv21brew.c */
-undefined4 FUN_010305b8(int param_1,int param_2);
+int32 swvGroup_RemoveChild(ISwerveObject *po,ISwerveObject *pChild);   /* 0x010305B8 JSR-184 1.1, see swv21brew.c */
 int32 huft_build(uint32 *b,uint32 n,uint32 s,const uint32 *d,const uint32 *e,inflate_huft **t,uint32 *m,inflate_huft *hp,uint32 *hn,uint32 *v);   /* 0x01030624 zlib 1.1.4, see swv21brew.c */
 void swvImage2D_GetAlphaPlane(ISwerveObject *po,uint8 **pAlpha);   /* 0x01030AAC GUESS: name, see swv21brew.c */
 void swvImage2D_GetFormat(ISwerveObject *po,int32 *pFormat);   /* 0x01030ACC JSR-184 1.1, see swv21brew.c */
@@ -2064,8 +2064,8 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define ADDRESS_OF_swvGraphics3D_GetProperty_OFFSET 0xFFFFFE40   /* was DAT_0102fb70 (word at 0x0102FB70); PC-relative offset: + 0x102fb20 (the pc) = 0x0102F960 */
 #define ADDRESS_OF_swvGroup_GetChildCount_OFFSET 0xFFFFFFC8   /* was DAT_010303d8 (word at 0x010303D8); PC-relative offset: + 0x1030398 (the pc) = 0x01030360 */
 #define ADDRESS_OF_swvGroup_GetChild_OFFSET 0xFFFFFF48   /* was DAT_010303dc (word at 0x010303DC); PC-relative offset: + 0x10303a4 (the pc) = 0x010302EC */
-#define ADDRESS_OF_FUNCTION_01030220_OFFSET 0xFFFFFE70   /* was DAT_010303e0 (word at 0x010303E0); PC-relative offset: + 0x10303b0 (the pc) = 0x01030220 */
-#define ADDRESS_OF_FUNCTION_010305b8_OFFSET 0x000001FC   /* was DAT_010303e4 (word at 0x010303E4); PC-relative offset: + 0x10303bc (the pc) = 0x010305B8 */
+#define ADDRESS_OF_swvGroup_AddChild_OFFSET 0xFFFFFE70   /* was DAT_010303e0 (word at 0x010303E0); PC-relative offset: + 0x10303b0 (the pc) = 0x01030220 */
+#define ADDRESS_OF_swvGroup_RemoveChild_OFFSET 0x000001FC   /* was DAT_010303e4 (word at 0x010303E4); PC-relative offset: + 0x10303bc (the pc) = 0x010305B8 */
 #define ADDRESS_OF_FUNCTION_010304c0_OFFSET 0x000000F8   /* was DAT_010303e8 (word at 0x010303E8); PC-relative offset: + 0x10303c8 (the pc) = 0x010304C0 (swvGroup_PickRay) */
 #define ADDRESS_OF_FUNCTION_010303f0_OFFSET 0x0000001C   /* was DAT_010303ec (word at 0x010303EC); PC-relative offset: + 0x10303d4 (the pc) = 0x010303F0 (swvGroup_PickCamera) */
 #define ADDRESS_OF_swvImage2D_InitFromPixels_OFFSET 0x000000B8   /* was DAT_01030c24 (word at 0x01030C24); PC-relative offset: + 0x1030b9c (the pc) = 0x01030C54 */

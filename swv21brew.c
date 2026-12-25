@@ -1857,7 +1857,7 @@ int FUN_01002c70(int param_1,int param_2)
   return iVar2;
 }
 
-/* ==== 0x01002D60  (file offset 0x02D60)  swvGroup_AddChild =========================================== */
+/* ==== 0x01002D60  (file offset 0x02D60)  swvGroup_AddChildValue ====================================== */
 /* GUESS: name. JSR-184 1.1, Group.addChild(child) on the group group: error -1302 (NullPointerException)
    for a NULL child; -1301 (IllegalArgumentException) when the child is the group itself, a World (type
    0x16, the child's engine vtable +4 on its +4 part), already has a parent (+0x30) or is an ancestor of
@@ -1870,7 +1870,7 @@ int FUN_01002c70(int param_1,int param_2)
    [0x1002df4]` -1302, `cmp r4, r5` / `beq`, `blx r1` / `cmp r0, #0x16`, `ldr r0, [r4, #0x30]`, `bl
    0x01013ab0` with r0 the child, `ldr r0, [0x1002df8]` -1301, `moveq r1, r5` / `moveq r0, r4` / `beq
    0x0101456c`, the `ldr r0, [r1, #0x34]` loop, `mov r0, r4` / `bl 0x01014510` with r1 the last child). */
-void swvGroup_AddChild(uint8 *group,uint8 *child)
+void swvGroup_AddChildValue(uint8 *group,uint8 *child)
 
 {
   int32 vtable;
@@ -16451,7 +16451,7 @@ int32 swvAnimationController_IsActive(const uint8 *controller,int32 worldTime)
 /* GUESS: name. Whether ancestor is a proper ancestor of the Node node (its parent, its parent's parent,
    ...): 0 for a NULL node, else swvNode_HasAncestor(node, ancestor). The binary has no loop of its own: it
    tests node, swaps the two arguments and jumps into the next routine (a conditional tail jump, here a
-   call; Ghidra had repeated that routine's loop here). Callers: swvGroup_AddChild (JSR-184 1.1,
+   call; Ghidra had repeated that routine's loop here). Callers: swvGroup_AddChildValue (JSR-184 1.1,
    Group.addChild: the child must not be an ancestor of the group), swvSkinnedMesh_SetSkeleton (GUESS the
    SkinnedMesh skeleton: not an ancestor of the mesh), FUN_010048e4 (Node.getTransformTo), FUN_0100a02c
    (Node.align: a node aligned to its descendant). Evidence: 0x01013ab0 - 0x01013ac4 (`mov r2, r0`, `movs
@@ -21701,24 +21701,33 @@ void swvObject3D_RemoveAnimationTrackValue(uint8 *object,const uint8 *track)
   }
 }
 
-/* ==== 0x0101A104  (file offset 0x1A104)  FUN_0101a104 ================================================ */
-void FUN_0101a104(int param_1,int param_2)
+/* ==== 0x0101A104  (file offset 0x1A104)  swvGroup_RemoveChildValue =================================== */
+/* JSR-184 1.1, Group.removeChild, native: a NULL child is ignored, as the spec says; error -1301
+   (IllegalArgumentException, swv_Throw, which does not return) for a child with the transform-reference
+   flag (+0x3d bit 2, set by FUN_01002c70, SkinnedMesh.addTransform, on a bone and its ancestors up to the
+   skeleton: the spec's "would break a connection between a SkinnedMesh node and one of its transform
+   references"); then, when the child is among the group's children (+0x38 the first, +0x34 the next
+   sibling; anything else silently ignored, as the spec says), FUN_010261f0(child) unlinks it from its
+   parent (Ghidra had dropped that argument). Evidence: 0x0101a104 - 0x0101a14c (`movs r4, r1` / `beq`,
+   `ldrb r0, [r4, #0x3d]` / `tst r1, r0, lsr #2` / `ldrne r0` -1301 / `blne 0x0102f7e0`, `ldr r0, [r5,
+   #0x38]`, the `cmp r0, r4` / `ldrne r0, [r0, #0x34]` loop, `bl 0x010261f0` with r0 the child). Verified
+   with swvGroup_AddChild and swvGroup_RemoveChild against the binary under emulation (unicorn, every
+   callee stubbed, error frames entered and failed): 6,000 cases, every call, its arguments, the stores and
+   the result the same, 0 mismatches. */
+void swvGroup_RemoveChildValue(uint8 *group,uint8 *child)
 
 {
-  int iVar1;
-  
-  if (param_2 != 0) {
-    if ((*(byte *)(param_2 + 0x3d) >> 2 & 1) != 0) {
+  uint8 *node;
+
+  if (child != NULL) {
+    if ((child[0x3d] >> 2 & 1) != 0)
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    for (iVar1 = *(int *)(param_1 + 0x38); iVar1 != 0; iVar1 = *(int *)(iVar1 + 0x34)) {
-      if (iVar1 == param_2) {
-        FUN_010261f0();
-        return;
-      }
-    }
+    node = *(uint8 **)(group + 0x38);
+    while (node != NULL && node != child)
+      node = *(uint8 **)(node + 0x34);
+    if (node != NULL)
+      FUN_010261f0((int)child);
   }
-  return;
 }
 
 /* ==== 0x0101A154  (file offset 0x1A154)  swvAlignmentTracker_RemoveNode ============================== */
@@ -26480,9 +26489,9 @@ void swvM3G_ReadExternalReference(uint8 *reference,uint8 *stream)
 /* ==== 0x0101F9A8  (file offset 0x1F9A8)  swvM3G_ReadGroup ============================================ */
 /* M3G file format section 11.9, Group (ObjectType 9): reads the record into the native Group group: the
    Node part (swvM3G_ReadNode), then the children (ObjectIndex[]: a count, FUN_01019698 with 4 bytes an
-   element, then each a Node, FUN_0101981c with 0), each added by swvGroup_AddChild. swvM3G_ReadWorld reads
-   its Group part with it. Evidence: 0x0101f9a8 - 0x0101f9f4 (r0 and r1 kept for swvM3G_ReadNode: Ghidra
-   had dropped them; the `blt` loop on the count). */
+   element, then each a Node, FUN_0101981c with 0), each added by swvGroup_AddChildValue. swvM3G_ReadWorld
+   reads its Group part with it. Evidence: 0x0101f9a8 - 0x0101f9f4 (r0 and r1 kept for swvM3G_ReadNode:
+   Ghidra had dropped them; the `blt` loop on the count). */
 void swvM3G_ReadGroup(uint8 *group,uint8 *stream)
 
 {
@@ -26492,7 +26501,7 @@ void swvM3G_ReadGroup(uint8 *group,uint8 *stream)
   swvM3G_ReadNode(group,stream);
   count = FUN_01019698((int32)stream,4);
   for (i = 0; i < count; i++)
-    swvGroup_AddChild(group,(uint8 *)FUN_0101981c((int32)stream,0));
+    swvGroup_AddChildValue(group,(uint8 *)FUN_0101981c((int32)stream,0));
 }
 
 /* ==== 0x0101F9F8  (file offset 0x1F9F8)  swvM3G_ReadLight ============================================ */
@@ -42825,37 +42834,39 @@ void swvGraphics3D_SetTargetPixels(IGraphics3D *po,uint16 *pixels)
   swvGraphics3D_SetTargetPixelsValue(graphics,pixels);
 }
 
-/* ==== 0x01030220  (file offset 0x30220)  FUN_01030220 ================================================ */
-undefined4 FUN_01030220(int param_1,int param_2)
+/* ==== 0x01030220  (file offset 0x30220)  swvGroup_AddChild =========================================== */
+/* JSR-184 1.1, Group.addChild: ISwerveObject slot 45 (+0xb4) of Group and World (kh_types.h
+   SwerveGroupVtbl.AddChild): in an error frame, swvGroup_AddChildValue(the native group, the child's
+   native object; NULL for a NULL child or one without a native object), which raises the spec's
+   NullPointerException (-1302) and IllegalArgumentException (-1301) cases. Returns 0, or on an error its
+   result code (swv_ErrorToResult). Evidence: 0x01030220 - 0x01030288 (`mov r4, #0` the result, `ldr r0,
+   [r6, #4]` / `subne r0, r0, #4`, `movs r1, r5` / `ldrne r1, [r5, #4]` / `subne r1, r1, #4`, `bl
+   0x01002d60`, `bl 0x0103976c` / `mov r4, r0`). Verified against the binary under emulation (see
+   swvGroup_RemoveChildValue). */
+int32 swvGroup_AddChild(ISwerveObject *po,ISwerveObject *pChild)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_98 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_2 != 0) {
-      iVar2 = *(int *)(param_2 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    swvGroup_AddChild((uint8 *)iVar1,(uint8 *)iVar2);
+  int32 result = 0;
+  int32 error;
+  uint8 *group;
+  uint8 *child;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    group = (uint8 *)po->pNative;
+    if (group != NULL)
+      group -= 4;
+    child = pChild != NULL ? (uint8 *)pChild->pNative : NULL;
+    if (child != NULL)
+      child -= 4;
+    swvGroup_AddChildValue(group,child);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0103028C  (file offset 0x3028C)  swv_Create_Group ============================================ */
@@ -42947,8 +42958,8 @@ void swv_InitVtbl_Group(void **pVtbl)
   swv_InitVtbl_Node(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x2b] = (void *)(ADDRESS_OF_swvGroup_GetChildCount_OFFSET + 0x1030398);
   pVtbl[0x2c] = (void *)(ADDRESS_OF_swvGroup_GetChild_OFFSET + 0x10303a4);
-  pVtbl[0x2d] = (void *)(ADDRESS_OF_FUNCTION_01030220_OFFSET + 0x10303b0);
-  pVtbl[0x2e] = (void *)(ADDRESS_OF_FUNCTION_010305b8_OFFSET + 0x10303bc);
+  pVtbl[0x2d] = (void *)(ADDRESS_OF_swvGroup_AddChild_OFFSET + 0x10303b0);
+  pVtbl[0x2e] = (void *)(ADDRESS_OF_swvGroup_RemoveChild_OFFSET + 0x10303bc);
   pVtbl[0x2f] = (void *)(ADDRESS_OF_FUNCTION_010304c0_OFFSET + 0x10303c8);
   pVtbl[0x30] = (void *)(ADDRESS_OF_FUNCTION_010303f0_OFFSET + 0x10303d4);
   return;
@@ -43066,37 +43077,38 @@ int32 swvGroup_PickRay(ISwerveObject *po,int32 scope,const uint32 *origin,const 
   return result;
 }
 
-/* ==== 0x010305B8  (file offset 0x305B8)  FUN_010305b8 ================================================ */
-undefined4 FUN_010305b8(int param_1,int param_2)
+/* ==== 0x010305B8  (file offset 0x305B8)  swvGroup_RemoveChild ======================================== */
+/* JSR-184 1.1, Group.removeChild: ISwerveObject slot 46 (+0xb8) of Group and World (kh_types.h
+   SwerveGroupVtbl.RemoveChild): in an error frame, swvGroup_RemoveChildValue(the native group, the child's
+   native object; NULL for a NULL child or one without a native object). Returns 0, or on an error its
+   result code (swv_ErrorToResult). Evidence: 0x010305b8 - 0x01030620 (`mov r4, #0` the result, `ldr r0,
+   [r6, #4]` / `subne r0, r0, #4`, `movs r1, r5` / `ldrne r1, [r5, #4]` / `subne r1, r1, #4`, `bl
+   0x0101a104`, `bl 0x0103976c` / `mov r4, r0`). Verified against the binary under emulation (see
+   swvGroup_RemoveChildValue). */
+int32 swvGroup_RemoveChild(ISwerveObject *po,ISwerveObject *pChild)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_98 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_2 != 0) {
-      iVar2 = *(int *)(param_2 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    FUN_0101a104(iVar1,iVar2);
+  int32 result = 0;
+  int32 error;
+  uint8 *group;
+  uint8 *child;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    group = (uint8 *)po->pNative;
+    if (group != NULL)
+      group -= 4;
+    child = pChild != NULL ? (uint8 *)pChild->pNative : NULL;
+    if (child != NULL)
+      child -= 4;
+    swvGroup_RemoveChildValue(group,child);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x01030624  (file offset 0x30624)  huft_build ================================================== */
