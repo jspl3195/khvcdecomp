@@ -1892,56 +1892,59 @@ void swvGroup_AddChildValue(uint8 *group,uint8 *child)
   }
 }
 
-/* ==== 0x01002DFC  (file offset 0x02DFC)  FUN_01002dfc ================================================ */
-undefined4 FUN_01002dfc(undefined1 *param_1,int param_2,int param_3)
+/* ==== 0x01002DFC  (file offset 0x02DFC)  swvGraphics3D_AddLightValue ================================= */
+/* JSR-184 1.1, Graphics3D.addLight(Light light, Transform transform), native: the light appended to the
+   light array (+0xf4: items +0xf8, count +0xfc, capacity +0x100; when full its vtable +4 grows it to
+   swv_GrowCapacity(count + 1, capacity)) and its count (+8) raised; the transform's matrix (+0xc), or for
+   none an identity one (FUN_01029620 on the stack; the binary also sets r1 to 0x3f, which it does not
+   read), appended to the transform array (+0x104: items +0x108, 0x44 bytes each, count +0x10c, capacity
+   +0x110; grown the same way; swv_Matrix4Assign). Returns the index, the transform count before (the
+   spec's strictly increasing index). The NULL light is refused by swvGraphics3D_AddLight. Evidence:
+   0x01002dfc - 0x01002ef4 (`ldr r7, [r0, #0x10c]`, `cmp r0, r1` / `bl 0x0102df78` / `ldr r2, [r0, #4]` /
+   `blx r3` twice, `str r1, [r0]` the light, `ldr r1, [r0, #4]` / `add r1, r1, #1`, `addne r5, r6, #0xc`,
+   `mov r1, #0x3f` / `bl 0x01029620`, `add r0, r0, r0, lsl #4` / `bl 0x01027acc`, `mov r0, r7`). Verified
+   with swvGraphics3D_BindImageValue, swvGraphics3D_SetTargetHintsValue, swvGraphics3D_ClearValue,
+   swvGraphics3D_RenderNodeValue, swvGraphics3D_RenderSubmeshValue, swvGraphics3D_RenderWorldValue,
+   swvGraphics3D_SetLightValue and swvGraphics3D_ResetLightsValue against the binary under emulation
+   (unicorn, every callee stubbed): 8,000 cases, every call, its arguments, the stores and the result the
+   same, 0 mismatches. */
+int32 swvGraphics3D_AddLightValue(uint8 *graphics,uint8 *light,const uint8 *transform)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  undefined1 *puVar3;
-  undefined4 uVar4;
-  undefined1 auStack_64 [68];
-  undefined1 *puStack_20;
-  int local_1c;
-  int iStack_18;
-  
-  uVar4 = *(undefined4 *)(param_1 + 0x10c);
-  puStack_20 = param_1;
-  local_1c = param_2;
-  iStack_18 = param_3;
-  if (*(int *)(param_1 + 0xfc) == *(int *)(param_1 + 0x100)) {
-    /* Ghidra had dropped the capacity */
-    uVar1 = swv_GrowCapacity(*(int *)(param_1 + 0xfc) + 1,*(int *)(param_1 + 0x100));
-    iVar2 = *(int *)(param_1 + 0xf4);
-    /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-       object's class) */
-    (*(code *)(*(int *)(iVar2 + 4) + iVar2))(param_1 + 0xf4,uVar1,*(undefined4 *)(param_1 + 0xfc));
+  int32 index;
+  int32 count;
+  int32 capacity;
+  int32 vtable;
+  uint8 *lights;
+  uint8 *transforms;
+  const uint32 *source;
+  uint32 identity[17];
+
+  lights = graphics + 0xf4;
+  index = *(int32 *)(graphics + 0x10c);
+  if (*(int32 *)(lights + 8) == *(int32 *)(lights + 0xc)) {
+    capacity = swv_GrowCapacity(*(int32 *)(lights + 8) + 1,*(int32 *)(lights + 0xc));
+    vtable = *(int32 *)lights;
+    (*(code *)(*(int32 *)(vtable + 4) + vtable))(lights,capacity,*(int32 *)(lights + 8));
   }
-  iVar2 = *(int *)(param_1 + 0xfc);
-  *(int *)(param_1 + 0xfc) = iVar2 + 1;
-  puVar3 = param_1;
-  if (param_3 != 0) {
-    puVar3 = (undefined1 *)(param_3 + 0xc);
+  count = (*(int32 *)(lights + 8))++;
+  (*(uint8 ***)(lights + 4))[count] = light;
+  (*(int32 *)(light + 8))++;
+  if (transform != NULL)
+    source = (const uint32 *)(transform + 0xc);
+  else {
+    FUN_01029620(identity);
+    source = identity;
   }
-  *(int *)(*(int *)(param_1 + 0xf8) + iVar2 * 4) = local_1c;
-  *(int *)(local_1c + 8) = *(int *)(local_1c + 8) + 1;
-  if (param_3 == 0) {
-    FUN_01029620(auStack_64,0x3f);
-    puVar3 = auStack_64;
+  transforms = graphics + 0x104;
+  if (*(int32 *)(transforms + 8) == *(int32 *)(transforms + 0xc)) {
+    capacity = swv_GrowCapacity(*(int32 *)(transforms + 8) + 1,*(int32 *)(transforms + 0xc));
+    vtable = *(int32 *)transforms;
+    (*(code *)(*(int32 *)(vtable + 4) + vtable))(transforms,capacity,*(int32 *)(transforms + 8));
   }
-  if (*(int *)(param_1 + 0x10c) == *(int *)(param_1 + 0x110)) {
-    /* Ghidra had dropped the capacity */
-    uVar1 = swv_GrowCapacity(*(int *)(param_1 + 0x10c) + 1,*(int *)(param_1 + 0x110));
-    iVar2 = *(int *)(param_1 + 0x104);
-    /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-       object's class) */
-    (*(code *)(*(int *)(iVar2 + 4) + iVar2))(param_1 + 0x104,uVar1,*(undefined4 *)(param_1 + 0x10c))
-    ;
-  }
-  iVar2 = *(int *)(param_1 + 0x10c);
-  *(int *)(param_1 + 0x10c) = iVar2 + 1;
-  swv_Matrix4Assign((uint32 *)(*(int *)(param_1 + 0x108) + iVar2 * 0x44),(const uint32 *)puVar3);
-  return uVar4;
+  count = (*(int32 *)(transforms + 8))++;
+  swv_Matrix4Assign((uint32 *)(*(uint8 **)(transforms + 4) + count * 0x44),source);
+  return index;
 }
 
 /* ==== 0x01002EF8  (file offset 0x02EF8)  swvMorphingMesh_AddWeighted ================================= */
@@ -4432,49 +4435,43 @@ void FUN_01005f28(int param_1,int param_2,int param_3,int param_4,int param_5)
   return;
 }
 
-/* ==== 0x01005F88  (file offset 0x05F88)  FUN_01005f88 ================================================ */
-void FUN_01005f88(int param_1,int param_2)
+/* ==== 0x01005F88  (file offset 0x05F88)  swvGraphics3D_ClearValue ==================================== */
+/* JSR-184 1.1, Graphics3D.clear(Background background), native: error -1301 (IllegalArgumentException, as
+   the spec says; swv_Throw, which does not return) when the background has an image (+0x20) whose format
+   (+0x40) is not the target's (RGBA, 100, when +0x84 is set, else RGB, 99); then, in an error frame (on an
+   error FUN_01005f0c, GUESS: the renderer's draw abandoned, its vtable +4, and the error thrown again),
+   the renderer's (+0xa8) vtable +0x14 (FUN_01005104, the Background clear)(renderer, background, 0); a
+   NULL background is passed on (the defaults). Differs from 1.1: no -1300 (IllegalStateException) without
+   a target. Evidence: 0x01005f88 - 0x01006018 (`ldr r0, [r0, #0x84]` / `moveq r0, #0x63` / `movne r0,
+   #0x64`, `ldrne r1, [r5, #0x20]` / `ldrne r1, [r1, #0x40]` / `cmpne r1, r0` / `blne 0x0102f7e0`, the
+   error frame, `ldr r2, [r1, #0x14]` / `mov r2, #0` / `blx r3`, `bl 0x01005f0c`). Verified against the
+   binary under emulation (see swvGraphics3D_AddLightValue). */
+void swvGraphics3D_ClearValue(uint8 *graphics,uint8 *background)
 
 {
-  int iVar1;
-  int iVar2;
-  bool bVar3;
-  bool bVar4;
-  undefined1 auStack_98 [136];
-  
-  if (*(int *)(param_1 + 0x84) == 0) {
-    iVar1 = 99;
-  }
-  else {
-    iVar1 = 100;
-  }
-  bVar3 = param_2 != 0;
-  iVar2 = 0;
-  if (bVar3) {
-    iVar2 = *(int *)(param_2 + 0x20);
-  }
-  bVar4 = iVar2 != 0;
-  if (bVar3 && bVar4) {
-    iVar2 = *(int *)(iVar2 + 0x40);
-  }
-  if ((bVar3 && bVar4) && iVar2 != iVar1) {
+  int32 format;
+  int32 error;
+  uint8 *image;
+  uint8 *renderer;
+  int32 vtable;
+  uint8 frame[136];
+
+  format = *(int32 *)(graphics + 0x84) == 0 ? 99 : 100;
+  image = background != NULL ? *(uint8 **)(background + 0x20) : NULL;
+  if (image != NULL && *(int32 *)(image + 0x40) != format)
     swv_Throw(INTEGER_MINUS_1301);
-  }
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = **(int **)(param_1 + 0xa8);
-    /* engine virtual call, slot +0x14: by the object's class, from the static engine vtables:
-       0x01003a1c in most classes, Group's FUN_01003b00, World's FUN_01003be8; the renderer's
-       (0x01002398) FUN_01005104, the M3G reader's (0x01002410) swvM3GReader_State */
-    (*(code *)(*(int *)(iVar1 + 0x14) + iVar1))(*(int **)(param_1 + 0xa8),param_2,0);
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    renderer = *(uint8 **)(graphics + 0xa8);
+    vtable = *(int32 *)renderer;
+    (*(code *)(*(int32 *)(vtable + 0x14) + vtable))(renderer,background,0);
     swv_TryPop();
   }
   else {
-    FUN_01005f0c(param_1);
-    swv_Throw(iVar1);
+    FUN_01005f0c((int)graphics);
+    swv_Throw(error);
   }
-  return;
 }
 
 /* ==== 0x01006020  (file offset 0x06020)  FUN_01006020 ================================================ */
@@ -7744,7 +7741,7 @@ int FUN_01009638(int param_1,int param_2)
     return param_1;
   }
   iVar3 = FUN_01011a84(param_2);
-  FUN_0101d620(param_1);
+  swvGraphics3D_ResetLightsValue((uint8 *)param_1);
   iVar6 = *(int *)(iVar3 + 8);
   if (iVar6 != 0) {
     FUN_01023184(param_1 + 0xf4,iVar6);
@@ -12025,8 +12022,8 @@ void FUN_0100f030(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
 /* GUESS: name. The row stride of an Image2D's alpha plane (one byte a pixel): its row pitch (+0x34, in
    pixels) when its format (+0x40) has alpha, JSR-184 1.1, Image2D: ALPHA 0x60, LUMINANCE_ALPHA 0x62 or
    RGBA 0x64, else 0. Evidence: 0x0100f154 - 0x0100f16c (`cmp #0x64` / `cmpne #0x60` / `cmpne #0x62`,
-   `ldreq` +0x34, `movne` 0; Ghidra tested the three twice). Only FUN_0102035c (Graphics3D.bindTarget of
-   an Image2D) uses it, as the target's alpha stride (+0x88). */
+   `ldreq` +0x34, `movne` 0; Ghidra tested the three twice). Only swvGraphics3D_BindImageValue
+   (Graphics3D.bindTarget of an Image2D) uses it, as the target's alpha stride (+0x88). */
 int32 swvImage2D_AlphaStride(const uint8 *image)
 
 {
@@ -12458,10 +12455,10 @@ int32 swvPolygonMode_Culling(const uint8 *mode)
 /* GUESS: name. The format an Image2D is stored in: its JSR-184 format (+0x40; JSR-184 1.1, Image2D) with
    LUMINANCE_ALPHA (0x62) as RGBA (0x64) and LUMINANCE (0x61) as RGB (0x63) (GUESS: luminance is kept as
    RGB565, its alpha in the alpha plane); ALPHA (0x60), RGB, RGBA unchanged. Evidence: 0x0100f6f8 -
-   0x0100f710 (`cmp #0x62` / `moveq #0x64` / `bxeq lr`, `cmp #0x61` / `moveq #0x63`). FUN_0102035c
-   (Graphics3D.bindTarget of an Image2D) wants RGB or RGBA, so it also takes LUMINANCE and
-   LUMINANCE_ALPHA images, which JSR-184 1.1 refuses (IllegalArgumentException); FUN_010236c4 uses it
-   too. */
+   0x0100f710 (`cmp #0x62` / `moveq #0x64` / `bxeq lr`, `cmp #0x61` / `moveq #0x63`).
+   swvGraphics3D_BindImageValue (Graphics3D.bindTarget of an Image2D) wants RGB or RGBA, so it also takes
+   LUMINANCE and LUMINANCE_ALPHA images, which JSR-184 1.1 refuses (IllegalArgumentException); FUN_010236c4
+   uses it too. */
 int32 swvImage2D_StorageFormat(const uint8 *image)
 
 {
@@ -13046,10 +13043,10 @@ uint16 *swvImage2D_Palette(const uint8 *image)
 }
 
 /* ==== 0x0100FFFC  (file offset 0x0FFFC)  swvImage2D_ColourStride ===================================== */
-/* GUESS: name. The row stride, in bytes, of an Image2D's colour data (RGB565, two bytes a pixel):
-   its row pitch (+0x34, in pixels) * 2. Evidence: 0x0100fffc - 0x01010004 (`ldr r0, [r0, #0x34]` /
-   `mov r0, r0, lsl #1`). Only FUN_0102035c (GUESS: bindTarget) uses it, as the target's stride
-   (+0x1c). */
+/* GUESS: name. The row stride, in bytes, of an Image2D's colour data (RGB565, two bytes a pixel): its row
+   pitch (+0x34, in pixels) * 2. Evidence: 0x0100fffc - 0x01010004 (`ldr r0, [r0, #0x34]` / `mov r0, r0,
+   lsl #1`). Only swvGraphics3D_BindImageValue (GUESS: bindTarget) uses it, as the target's stride (+0x1c).
+   */
 int32 swvImage2D_ColourStride(const uint8 *image)
 
 {
@@ -13088,7 +13085,7 @@ uint32 swv_ColourToRGB565(const int32 *colour)
    r1` / `bx r1`, 0x01010084 - 0x01010090; Ghidra had dropped the receiver and the result). The static
    engine vtables put Image2D's and DepthImage's swvImage2D_Indices and ProceduralImage's
    swvProceduralImage_Indices at +0x30 (the index plane, a byte a pixel: the name Pixels is a GUESS from
-   the callers). Used by FUN_0102035c (GUESS: bindTarget; the target's pixels, +0x20) and
+   the callers). Used by swvGraphics3D_BindImageValue (GUESS: bindTarget; the target's pixels, +0x20) and
    swvImage2D_GetPixels (BREW slot 25); the Background clear FUN_01005104 makes the same call itself. */
 void *swvImage2D_Pixels(uint8 *image)
 
@@ -16279,9 +16276,9 @@ int32 swvNode_IsAncestorOf(const uint8 *ancestor,const uint8 *node)
    own parent to the root, 1 on meeting ancestor, else 0 (the node itself does not count).
    swvNode_IsAncestorOf jumps into it with the arguments swapped. Callers: swvSkinnedMesh_AddTransformValue
    (JSR-184 1.1, SkinnedMesh.addTransform: the bone must be the skeleton or under it), FUN_0100f030 (the
-   alignment references in a copied subtree), FUN_0101d17c, FUN_0101d21c. Evidence: 0x01013ac8 - 0x01013af4
-   (`ldr r0, [r0, #0x30]` / `cmp r0, #0` / `beq` 0, `cmp r0, r1` / `ldrne r0, [r0, #0x30]`, `mov r0, #1`).
-   */
+   alignment references in a copied subtree), swvGraphics3D_RenderWorldValue, FUN_0101d21c. Evidence:
+   0x01013ac8 - 0x01013af4 (`ldr r0, [r0, #0x30]` / `cmp r0, #0` / `beq` 0, `cmp r0, r1` / `ldrne r0, [r0,
+   #0x30]`, `mov r0, #1`). */
 int32 swvNode_HasAncestor(const uint8 *node,const uint8 *ancestor)
 
 {
@@ -21534,43 +21531,47 @@ void swvAlignment_RemoveTracker(uint8 *list,int32 index)
   items[index] = items[count];
 }
 
-/* ==== 0x0101A2C0  (file offset 0x1A2C0)  FUN_0101a2c0 ================================================ */
-void FUN_0101a2c0(int param_1,int param_2,undefined4 param_3)
+/* ==== 0x0101A2C0  (file offset 0x1A2C0)  swvGraphics3D_RenderNodeValue =============================== */
+/* JSR-184 1.1, Graphics3D.render(Node node, Transform transform), native: error -1300
+   (IllegalStateException, as the spec says; swv_Throw, which does not return) without a current camera
+   (+0xac); error -1301 (IllegalArgumentException, as the spec says) unless the node is a Mesh (0xe),
+   MorphingMesh (0xf), SkinnedMesh (0x10), Group (9), Sprite3D (0x12) or World (0x16; its second engine
+   vtable, +4, slot +4); then, in an error frame (on an error FUN_01005f0c, GUESS: the renderer's draw
+   abandoned, its vtable +4, and the error thrown again), FUN_010242a4 (GUESS: the camera handed to the
+   renderer) and the renderer's (+0xa8) vtable +0x24 (FUN_0101a380, GUESS: render a node)(renderer, node,
+   transform; NULL the identity). The NULL node is refused by swvGraphics3D_RenderNode. Evidence:
+   0x0101a2c0 - 0x0101a374 (`ldr r0, [r0, #0xac]` / `bleq 0x0102f7e0`, `add r0, r6, #4` / `ldr r2, [r1,
+   #4]` / `blx r1`, the `cmp` / `cmpne` chain, the error frame, `bl 0x010242a4`, `ldr r2, [r1, #0x24]` /
+   `blx r3`, `bl 0x01005f0c`). Verified against the binary under emulation (see
+   swvGraphics3D_AddLightValue). */
+void swvGraphics3D_RenderNodeValue(uint8 *graphics,uint8 *node,uint8 *transform)
 
 {
-  int iVar1;
-  undefined1 auStack_9c [136];
-  
-  if (*(int *)(param_1 + 0xac) == 0) {
+  int32 type;
+  int32 error;
+  uint8 *renderer;
+  int32 vtable;
+  uint8 frame[136];
+
+  if (*(int32 *)(graphics + 0xac) == 0)
     swv_Throw(INTEGER_MINUS_1300);
-  }
-  /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-     object's class) */
-  iVar1 = (*(code *)(*(int *)(*(int *)(param_2 + 4) + 4) + *(int *)(param_2 + 4)))(param_2 + 4);
-  if (((((iVar1 != 0xe && iVar1 != 0xf) && iVar1 != 0x10) && iVar1 != 9) && iVar1 != 0x12) &&
-      iVar1 != 0x16) {
+  vtable = *(int32 *)(node + 4);
+  type = (*(code *)(*(int32 *)(vtable + 4) + vtable))(node + 4);
+  if (type != 0xe && type != 0xf && type != 0x10 && type != 9 && type != 0x12 && type != 0x16)
     swv_Throw(INTEGER_MINUS_1301);
-  }
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_9c));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_9c);
-    FUN_010242a4(param_1);
-    iVar1 = **(int **)(param_1 + 0xa8);
-    /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-       classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-       Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-       swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-       VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-       AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-       swvM3GReader_HasExternalReferences */
-    (*(code *)(*(int *)(iVar1 + 0x24) + iVar1))(*(int **)(param_1 + 0xa8),param_2,param_3);
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    FUN_010242a4((int)graphics);
+    renderer = *(uint8 **)(graphics + 0xa8);
+    vtable = *(int32 *)renderer;
+    (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(renderer,node,transform);
     swv_TryPop();
   }
   else {
-    FUN_01005f0c(param_1);
-    swv_Throw(iVar1);
+    FUN_01005f0c((int)graphics);
+    swv_Throw(error);
   }
-  return;
 }
 
 /* ==== 0x0101A380  (file offset 0x1A380)  FUN_0101a380 ================================================ */
@@ -21612,34 +21613,42 @@ void FUN_0101a380(int param_1,int param_2,int param_3)
   return;
 }
 
-/* ==== 0x0101A478  (file offset 0x1A478)  FUN_0101a478 ================================================ */
-void FUN_0101a478(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
-                 undefined4 param_5,undefined4 param_6)
+/* ==== 0x0101A478  (file offset 0x1A478)  swvGraphics3D_RenderSubmeshValue ============================ */
+/* JSR-184 1.1, Graphics3D.render(VertexBuffer vertices, IndexBuffer triangles, Appearance appearance,
+   Transform transform, int scope), native: error -1300 (IllegalStateException, as the spec says;
+   swv_Throw, which does not return) without a current camera (+0xac); then, in an error frame (on an error
+   FUN_01005f0c, GUESS: the renderer's draw abandoned, its vtable +4, and the error thrown again),
+   FUN_010242a4 (GUESS: the camera handed to the renderer) and the renderer's (+0xa8) vtable +0x20
+   (FUN_0101d01c, GUESS: render a submesh)(renderer, the five arguments; transform NULL the identity). The
+   NULL checks are swvGraphics3D_RenderSubmesh's. Evidence: 0x0101a478 - 0x0101a50c (`ldr r7, [sp, #0xb4]`
+   / `ldr r6, [sp, #0xb0]`, `ldr r0, [r0, #0xac]` / `bleq 0x0102f7e0`, the error frame, `bl 0x010242a4`,
+   `stm sp, {r6, r7}` / `ldr r2, [r1, #0x20]` / `blx ip`, `bl 0x01005f0c`). Verified against the binary
+   under emulation (see swvGraphics3D_AddLightValue). */
+void swvGraphics3D_RenderSubmeshValue(uint8 *graphics,uint8 *vertices,uint8 *triangles,uint8 *appearance,
+                                      uint8 *transform,int32 scope)
 
 {
-  int iVar1;
-  undefined1 auStack_a8 [136];
-  
-  if (*(int *)(param_1 + 0xac) == 0) {
+  int32 error;
+  uint8 *renderer;
+  int32 vtable;
+  uint8 frame[136];
+
+  if (*(int32 *)(graphics + 0xac) == 0)
     swv_Throw(INTEGER_MINUS_1300);
-  }
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a8));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a8);
-    FUN_010242a4(param_1);
-    iVar1 = **(int **)(param_1 + 0xa8);
-    /* engine virtual call, slot +0x20: by the object's class, from the static engine vtables:
-       IsAnimatable (swvObject3D_IsAnimatable or the class's own, World's FUN_010124ac); the renderer's
-       (0x01002398) FUN_0101d01c, the M3G reader's (0x01002410) swvM3GReader_CollectRoots */
-    (*(code *)(*(int *)(iVar1 + 0x20) + iVar1))
-              (*(int **)(param_1 + 0xa8),param_2,param_3,param_4,param_5,param_6);
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    FUN_010242a4((int)graphics);
+    renderer = *(uint8 **)(graphics + 0xa8);
+    vtable = *(int32 *)renderer;
+    (*(code *)(*(int32 *)(vtable + 0x20) + vtable))
+      (renderer,vertices,triangles,appearance,transform,scope);
     swv_TryPop();
   }
   else {
-    FUN_01005f0c(param_1);
-    swv_Throw(iVar1);
+    FUN_01005f0c((int)graphics);
+    swv_Throw(error);
   }
-  return;
 }
 
 /* ==== 0x0101A514  (file offset 0x1A514)  FUN_0101a514 ================================================ */
@@ -23540,39 +23549,41 @@ void FUN_0101d01c(int param_1,int param_2,int param_3,int param_4,int param_5)
   return;
 }
 
-/* ==== 0x0101D17C  (file offset 0x1D17C)  FUN_0101d17c ================================================ */
-void FUN_0101d17c(int param_1,int param_2)
+/* ==== 0x0101D17C  (file offset 0x1D17C)  swvGraphics3D_RenderWorldValue ============================== */
+/* JSR-184 1.1, Graphics3D.render(World world), native: error -1300 (IllegalStateException, as the spec
+   says; swv_Throw, which does not return) when the World has no active camera (+0x88) or the camera is not
+   in it (swvNode_HasAncestor not 1); then, in an error frame (on an error FUN_01005f0c, GUESS: the
+   renderer's draw abandoned, its vtable +4, and the error thrown again), FUN_01009638 (GUESS: the World's
+   camera and lights made the Graphics3D's, the spec's setCamera / resetLights / addLight) and the
+   renderer's (+0xa8) vtable +0x28 (FUN_0101d21c, GUESS: render a World)(renderer, world). Evidence:
+   0x0101d17c - 0x0101d214 (`ldr r0, [r1, #0x88]` / `bleq 0x0102f7e0`, `bl 0x01013ac8` / `cmp r0, #1` /
+   `blne`, the error frame, `bl 0x01009638`, `ldr r2, [r1, #0x28]` / `blx r2`, `bl 0x01005f0c`). Verified
+   against the binary under emulation (see swvGraphics3D_AddLightValue). */
+void swvGraphics3D_RenderWorldValue(uint8 *graphics,uint8 *world)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  undefined1 auStack_98 [136];
-  
-  uVar1 = INTEGER_MINUS_1300;
-  if (*(int *)(param_2 + 0x88) == 0) {
+  int32 error;
+  uint8 *renderer;
+  int32 vtable;
+  uint8 frame[136];
+
+  if (*(uint8 **)(world + 0x88) == NULL)
     swv_Throw(INTEGER_MINUS_1300);
-  }
-  iVar2 = swvNode_HasAncestor(*(uint8 **)(param_2 + 0x88),(uint8 *)param_2);
-  if (iVar2 != 1) {
-    swv_Throw(uVar1);
-  }
-  iVar2 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar2 == 0) {
-    swv_TryArm(auStack_98);
-    FUN_01009638(param_1,param_2);
-    iVar2 = **(int **)(param_1 + 0xa8);
-    /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
-       classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
-       DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-       swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
-    (*(code *)(*(int *)(iVar2 + 0x28) + iVar2))(*(int **)(param_1 + 0xa8),param_2);
+  if (swvNode_HasAncestor(*(uint8 **)(world + 0x88),world) != 1)
+    swv_Throw(INTEGER_MINUS_1300);
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    FUN_01009638((int)graphics,(int)world);
+    renderer = *(uint8 **)(graphics + 0xa8);
+    vtable = *(int32 *)renderer;
+    (*(code *)(*(int32 *)(vtable + 0x28) + vtable))(renderer,world);
     swv_TryPop();
   }
   else {
-    FUN_01005f0c(param_1);
-    swv_Throw(iVar2);
+    FUN_01005f0c((int)graphics);
+    swv_Throw(error);
   }
-  return;
 }
 
 /* ==== 0x0101D21C  (file offset 0x1D21C)  FUN_0101d21c ================================================ */
@@ -23855,32 +23866,29 @@ void swvSkinnedMesh_MarkMovedBones(uint8 *mesh)
   }
 }
 
-/* ==== 0x0101D620  (file offset 0x1D620)  FUN_0101d620 ================================================ */
-void FUN_0101d620(int param_1)
+/* ==== 0x0101D620  (file offset 0x1D620)  swvGraphics3D_ResetLightsValue ============================== */
+/* JSR-184 1.1, Graphics3D.resetLights, native: each light in the light array (+0xf4: items +0xf8, count
+   +0xfc) released (swv_NativeRelease; NULL slots passed over), then the light and transform arrays (+0xf4,
+   +0x104) emptied (FUN_01023184 with 0, the second a tail jump; Ghidra had pasted that one's code). Also
+   called by FUN_01009638 (render(World)'s lights). Evidence: 0x0101d620 - 0x0101d670 (`ldr r6, [r0,
+   #0xfc]`, `addne r0, r0, #4` / `blne 0x01019f28`, `add r0, r5, #0xf4` / `bl 0x01023184`, `add r0, r5,
+   #0x104` / `b 0x01023184`). Verified against the binary under emulation (see
+   swvGraphics3D_AddLightValue). */
+void swvGraphics3D_ResetLightsValue(uint8 *graphics)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  
-  iVar3 = *(int *)(param_1 + 0xfc);
-  for (iVar2 = 0; iVar2 < iVar3; iVar2 = iVar2 + 1) {
-    iVar1 = *(int *)(*(int *)(param_1 + 0xf8) + iVar2 * 4);
-    if (iVar1 != 0) {
-      swv_NativeRelease(iVar1 + 4);
-    }
+  int32 index;
+  int32 count;
+  uint8 *light;
+
+  count = *(int32 *)(graphics + 0xfc);
+  for (index = 0; index < count; index++) {
+    light = (*(uint8 ***)(graphics + 0xf8))[index];
+    if (light != NULL)
+      swv_NativeRelease(light + 4);
   }
-  FUN_01023184(param_1 + 0xf4,0);
-  if (*(int *)(param_1 + 0x10c) != 0) {
-    if (*(int *)(param_1 + 0x110) < 0) {
-      iVar2 = *(int *)(param_1 + 0x104);
-      /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
-         the object's class) */
-      (*(code *)(*(int *)(iVar2 + 4) + iVar2))((int *)(param_1 + 0x104),0);
-    }
-    *(undefined4 *)(param_1 + 0x10c) = 0;
-  }
-  return;
+  FUN_01023184((int *)(graphics + 0xf4),0);
+  FUN_01023184((int *)(graphics + 0x104),0);
 }
 
 /* ==== 0x0101D674  (file offset 0x1D674)  swv_Matrix4Classify ========================================= */
@@ -23945,7 +23953,7 @@ int32 swv_Matrix4Classify(uint32 *matrix)
 }
 
 /* ==== 0x0101D864  (file offset 0x1D864)  FUN_0101d864 ================================================ */
-void FUN_0101d864(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+void FUN_0101d864(int param_1)
 
 {
   int iVar1;
@@ -23969,7 +23977,7 @@ void FUN_0101d864(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
   else {
     iVar2 = 0x400;
   }
-  FUN_01021a78(param_1,1,0,param_4,param_3,param_4);
+  swvGraphics3D_SetTargetHintsValue((uint8 *)param_1,1,0);
   swvGraphics3D_SetViewportValue
             ((uint8 *)param_1,*(int32 *)(param_1 + 0x24),*(int32 *)(param_1 + 0x28),iVar1,iVar2);
   return;
@@ -26660,16 +26668,16 @@ void swvGraphics3D_BindBitmapValue(uint8 *graphics,int32 width,int32 height,int3
    pitch, pixels and viewport, and by swvGraphics3D_BindBitmapValue (the viewport the whole target). GUESS:
    name from JSR-184 and the arguments. Sets the target's rectangle (+0x0c / +0x10 = 0, +0x14 / +0x18 the
    width and height), +0x1c the pitch, +0x20 the pixels, and +0x84, +0x88, +0x8c, +0x90 = 0 (no alpha
-   plane; FUN_0102035c sets them for an Image2D); then FUN_01020b64(x, y, dx, dy) and FUN_0101d864 (a tail
-   jump; Ghidra had pasted its code in: the viewport's width and height clamped to 1 .. 1024, then
-   FUN_01021a78 and swvGraphics3D_SetViewportValue). Differs from 1.1 (Graphics3D.bindTarget): the target
-   is a raw RGB565 bitmap, not a Graphics; the clip (FUN_01020b64) and the viewport are the x, y, dx, dy
-   given (the spec: the target's clipping rectangle), the viewport's width and height clamped to 1 .. 1024
-   where the spec throws -1301 (IllegalArgumentException) above maxViewportWidth / maxViewportHeight; no
-   -1300 (IllegalStateException) when a target is already bound. Evidence: 0x010202e4 - 0x01020358 (`stmib
-   sp, {r0, r1, r2}` / `ldmia sp, {r1, r2, r3, r12}` / `stmia r9, ...` the rectangle, the `str`s of +0x84
-   .. +0x90, `str r7, [sp]` / `bl 0x01020b64` with r1 x, r2 y, r3 dx and dy on the stack, `mov r0, r4` / `b
-   0x0101d864`). */
+   plane; swvGraphics3D_BindImageValue sets them for an Image2D); then FUN_01020b64(x, y, dx, dy) and
+   FUN_0101d864 (a tail jump; Ghidra had pasted its code in: the viewport's width and height clamped to 1
+   .. 1024, then swvGraphics3D_SetTargetHintsValue and swvGraphics3D_SetViewportValue). Differs from 1.1
+   (Graphics3D.bindTarget): the target is a raw RGB565 bitmap, not a Graphics; the clip (FUN_01020b64) and
+   the viewport are the x, y, dx, dy given (the spec: the target's clipping rectangle), the viewport's
+   width and height clamped to 1 .. 1024 where the spec throws -1301 (IllegalArgumentException) above
+   maxViewportWidth / maxViewportHeight; no -1300 (IllegalStateException) when a target is already bound.
+   Evidence: 0x010202e4 - 0x01020358 (`stmib sp, {r0, r1, r2}` / `ldmia sp, {r1, r2, r3, r12}` / `stmia r9,
+   ...` the rectangle, the `str`s of +0x84 .. +0x90, `str r7, [sp]` / `bl 0x01020b64` with r1 x, r2 y, r3
+   dx and dy on the stack, `mov r0, r4` / `b 0x0101d864`). */
 void swv_Graphics3D_bindTarget(uint8 *graphics,int32 width,int32 height,int32 pitch,void *pixels,int32 x,
                                int32 y,int32 dx,int32 dy)
 
@@ -26690,77 +26698,62 @@ void swv_Graphics3D_bindTarget(uint8 *graphics,int32 width,int32 height,int32 pi
   FUN_0101d864((int)graphics);   /* the binary: a tail jump */
 }
 
-/* ==== 0x0102035C  (file offset 0x2035C)  FUN_0102035c ================================================ */
-/* GUESS (not yet rewritten): binds an Image2D (param_2) as the render target param_1 (JSR-184 1.1,
-   Graphics3D.bindTarget; its BREW-facing caller swvGraphics3D_BindImage): error -1301
-   (IllegalArgumentException) unless the image is mutable (+0x44) and stored as RGB or RGBA
-   (swvImage2D_StorageFormat); then the target's +0x0c / +0x10 = 0, +0x14 / +0x18 the width and height (the
-   image's vtable +0x24 / +0x28), +0x1c the colour stride (swvImage2D_ColourStride), +0x20 the pixels
-   (swvImage2D_Pixels), +0x84 RGBA, +0x88 the alpha stride (swvImage2D_AlphaStride), +0x8c the alpha plane
-   (swvImage2D_AlphaPlane), +0x90 the image's +0x4c when its vtable +0x2c gives 0x18; then FUN_01020b64 and
-   FUN_0101d864 (GUESS: the viewport, the rasteriser's buffers). Differs from 1.1: a NULL image is passed
-   over without an error (the spec: NullPointerException, -1302; swvGraphics3D_BindImage does not check it
-   either); LUMINANCE and LUMINANCE_ALPHA images pass, being stored as RGB / RGBA (the spec refuses any
-   format but RGB and RGBA); no -1300 (IllegalStateException) for a target already bound, nor -1301 for an
-   image above the largest viewport. */
-undefined8 FUN_0102035c(int param_1,int *param_2)
+/* ==== 0x0102035C  (file offset 0x2035C)  swvGraphics3D_BindImageValue ================================ */
+/* JSR-184 1.1, Graphics3D.bindTarget(Object target) for an Image2D, native (its BREW-facing caller
+   swvGraphics3D_BindImage): for a non-NULL image, error -1301 (IllegalArgumentException; swv_Throw, which
+   does not return) unless it is mutable (+0x44) and stored as RGB (99) or RGBA (100;
+   swvImage2D_StorageFormat); then the target's rectangle (+0x0c, an SwvRect: 0, 0, the width and height,
+   the image's engine vtable +0x24 / +0x28, built on the stack and copied), +0x84 1 for RGBA, +0x1c the
+   colour stride (swvImage2D_ColourStride), +0x20 the pixels (swvImage2D_Pixels), +0x88 the alpha stride
+   (swvImage2D_AlphaStride), +0x8c the alpha plane (swvImage2D_AlphaPlane), +0x90 0, or for a DepthImage
+   (its vtable +0x2c gives 0x18) the image's +0x4c, the image's +0x60 then cleared; then FUN_01020b64(0, 0,
+   width, height; GUESS: the clip) and FUN_0101d864 (GUESS: the viewport, the renderer bound again).
+   Returns nothing (the binary's `pop {r0, r1, r2, r3, ...}` only frees its stack; Ghidra had read a 64-bit
+   result in it). Differs from 1.1: a NULL image is passed over without an error (the spec:
+   NullPointerException, -1302; swvGraphics3D_BindImage does not check it either); LUMINANCE and
+   LUMINANCE_ALPHA images pass, being stored as RGB / RGBA (the spec refuses any format but RGB and RGBA);
+   no -1300 (IllegalStateException) for a target already bound, nor -1301 for an image above the largest
+   viewport. Evidence: 0x0102035c - 0x01020478 (`movs r5, r1` / `beq`, `bl 0x0100f6f8`, `ldr r0, [r5,
+   #0x44]`, `cmp r6, #0x63` / `cmpne r6, #0x64`, the two `blx` at +0x24 / +0x28, `stm r0, {r2, r3, r7, ip}`
+   at +0xc, `str r0, [r4, #0x84]`, the four image calls, `cmp r0, #0x18` / `ldreq r0, [r5, #0x4c]` / `streq
+   r8, [r5, #0x60]`, `bl 0x01020b64`, `bl 0x0101d864`). Verified against the binary under emulation (see
+   swvGraphics3D_AddLightValue). */
+void swvGraphics3D_BindImageValue(uint8 *graphics,uint8 *image)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  int local_28;
-  int *local_24;
-  
-  local_28 = param_1;
-  local_24 = param_2;
-  if (param_2 != (int *)0x0) {
-    iVar1 = swvImage2D_StorageFormat((uint8 *)param_2);
-    if ((param_2[0x11] == 0) || (iVar1 != 99 && iVar1 != 100)) {
-      swv_Throw(INTEGER_MINUS_1301);
-    }
-    /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-       classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-       Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-       swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-       VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-       AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-       swvM3GReader_HasExternalReferences */
-    uVar2 = (*(code *)(*(int *)(*param_2 + 0x24) + *param_2))(param_2);
-    /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
-       classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
-       DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-       swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
-    uVar3 = (*(code *)(*(int *)(*param_2 + 0x28) + *param_2))(param_2);
-    local_24 = (int *)0x0;
-    *(undefined4 *)(param_1 + 0xc) = 0;
-    *(undefined4 *)(param_1 + 0x10) = 0;
-    *(undefined4 *)(param_1 + 0x14) = uVar2;
-    *(undefined4 *)(param_1 + 0x18) = uVar3;
-    *(uint *)(param_1 + 0x84) = (uint)(iVar1 == 100);
-    uVar2 = swvImage2D_ColourStride((uint8 *)param_2);
-    *(undefined4 *)(param_1 + 0x1c) = uVar2;
-    uVar2 = (undefined4)swvImage2D_Pixels((uint8 *)param_2);
-    *(undefined4 *)(param_1 + 0x20) = uVar2;
-    uVar2 = swvImage2D_AlphaStride((uint8 *)param_2);
-    *(undefined4 *)(param_1 + 0x88) = uVar2;
-    uVar2 = (int)swvImage2D_AlphaPlane((uint8 *)param_2);
-    *(undefined4 *)(param_1 + 0x8c) = uVar2;
-    *(undefined4 *)(param_1 + 0x90) = 0;
-    /* engine virtual call, slot +0x2c: by the object's class, from the static engine vtables: the
-       meshes' (Mesh, SkinnedMesh, MorphingMesh) swvMesh_VertexBuffer, the getType of Group, World,
-       Light, Camera, Sprite3D, Image2D, DepthImage and ProceduralImage, Texture2D's 0x010181e0; the
-       renderer's (0x01002398) swvRenderer_Kind */
-    iVar1 = (*(code *)(*(int *)(*param_2 + 0x2c) + *param_2))(param_2);
-    if (iVar1 == 0x18) {
-      *(int *)(param_1 + 0x90) = param_2[0x13];
-      param_2[0x18] = 0;
-    }
-    local_28 = *(int *)(param_1 + 0x18);
-    FUN_01020b64(param_1,0,0,*(undefined4 *)(param_1 + 0x14));
-    FUN_0101d864(param_1);
+  int32 format;
+  int32 vtable;
+  int32 width;
+  int32 height;
+  SwvRect rect;
+
+  if (image == NULL)
+    return;
+  format = swvImage2D_StorageFormat(image);
+  if (*(int32 *)(image + 0x44) == 0 || (format != 99 && format != 100))
+    swv_Throw(INTEGER_MINUS_1301);
+  vtable = *(int32 *)image;
+  width = (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(image);
+  vtable = *(int32 *)image;
+  height = (*(code *)(*(int32 *)(vtable + 0x28) + vtable))(image);
+  rect.x = 0;
+  rect.y = 0;
+  rect.width = width;
+  rect.height = height;
+  *(SwvRect *)(graphics + 0xc) = rect;
+  *(int32 *)(graphics + 0x84) = format == 100;
+  *(int32 *)(graphics + 0x1c) = swvImage2D_ColourStride(image);
+  *(void **)(graphics + 0x20) = swvImage2D_Pixels(image);
+  *(int32 *)(graphics + 0x88) = swvImage2D_AlphaStride(image);
+  *(uint8 **)(graphics + 0x8c) = swvImage2D_AlphaPlane(image);
+  *(int32 *)(graphics + 0x90) = 0;
+  vtable = *(int32 *)image;
+  if ((*(code *)(*(int32 *)(vtable + 0x2c) + vtable))(image) == 0x18) {
+    *(int32 *)(graphics + 0x90) = *(int32 *)(image + 0x4c);
+    *(int32 *)(image + 0x60) = 0;
   }
-  return CONCAT44(local_24,local_28);
+  FUN_01020b64((int)graphics,0,0,*(undefined4 *)(graphics + 0x14),*(undefined4 *)(graphics + 0x18));
+  FUN_0101d864((int)graphics);
 }
 
 /* ==== 0x01020480  (file offset 0x20480)  swvGraphics3D_SetCameraValue ================================ */
@@ -27256,8 +27249,8 @@ void swvAnimationTrack_SetControllerValue(uint8 *track,uint8 *controller)
    swvGraphics3D_ClipViewport), the target's rectangle (+0x0c) copied to +0x34 and cut to the clip
    (swv_RectIntersect); +0x44 the address of its first pixel (the pixels +0x20, y * the row stride +0x1c, x
    * 2: RGB565), 0 when it is empty. Callers: swv_Graphics3D_bindTarget (its viewport arguments) and
-   FUN_0102035c (the whole image). The undefined8 result (CONCAT44 of param_3 and param_2) is Ghidra
-   reading registers left as they were: GUESS, no result its callers use. */
+   swvGraphics3D_BindImageValue (the whole image). The undefined8 result (CONCAT44 of param_3 and param_2)
+   is Ghidra reading registers left as they were: GUESS, no result its callers use. */
 undefined8
 FUN_01020b64(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5
             )
@@ -27953,32 +27946,39 @@ void FUN_01020dec(int param_1)
   return;
 }
 
-/* ==== 0x01021A78  (file offset 0x21A78)  FUN_01021a78 ================================================ */
-void FUN_01021a78(int param_1,undefined4 param_2,int param_3)
+/* ==== 0x01021A78  (file offset 0x21A78)  swvGraphics3D_SetTargetHintsValue =========================== */
+/* GUESS: name. JSR-184 1.1, the bindTarget(Object target, boolean depthBuffer, int hints) flags, native
+   (its BREW-facing caller swvGraphics3D_SetTargetHints, and FUN_0101d864 with 1 and 0): +0x9c the depth
+   buffer flag, +0xa0 the ANTIALIAS hint (2) and +0xa4 the DITHER hint (4), each 0 or 1 (TRUE_COLOR and
+   OVERWRITE not kept); then the renderer (+0xa8) bound to the Graphics3D again (its vtable +8,
+   swvRenderer_BindGraphics3D, a tail jump). Ghidra had read three phantom arguments in FUN_0101d864's
+   call. Evidence: 0x01021a78 - 0x01021aa8 (`str r1, [r0, #0x9c]`, `and r1, r3, r2, asr #1` / `str r1, [r0,
+   #0xa0]`, `and r1, r3, r2, asr #2` / `str r1, [r0, #0xa4]`, `ldr r3, [r0, #0xa8]` / `ldr r2, [r1, #8]` /
+   `bx r2`). Verified against the binary under emulation (see swvGraphics3D_AddLightValue). */
+void swvGraphics3D_SetTargetHintsValue(uint8 *graphics,int32 depthBuffer,int32 hints)
 
 {
-  int iVar1;
-  
-  *(undefined4 *)(param_1 + 0x9c) = param_2;
-  *(uint *)(param_1 + 0xa0) = param_3 >> 1 & 1;
-  *(uint *)(param_1 + 0xa4) = param_3 >> 2 & 1;
-  iVar1 = **(int **)(param_1 + 0xa8);
-                    /* WARNING: Could not recover jumptable at 0x01021aa8. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x8: the renderer's (0x01002398) swvRenderer_BindGraphics3D */
-  (*(code *)(*(int *)(iVar1 + 8) + iVar1))(*(int **)(param_1 + 0xa8),param_1);
-  return;
+  uint8 *renderer;
+  int32 vtable;
+
+  *(int32 *)(graphics + 0x9c) = depthBuffer;
+  *(int32 *)(graphics + 0xa0) = hints >> 1 & 1;
+  *(int32 *)(graphics + 0xa4) = hints >> 2 & 1;
+  renderer = *(uint8 **)(graphics + 0xa8);
+  vtable = *(int32 *)renderer;
+  (*(code *)(*(int32 *)(vtable + 8) + vtable))(renderer,graphics);
 }
 
 /* ==== 0x01021AAC  (file offset 0x21AAC)  swvRaster_SetDepthBufferEnabled ============================= */
 /* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it; it
-   follows FUN_01021a78's `bx r2`), reached only by swvRenderer_BindGraphics3D's tail jump; written from
-   its disassembly (0x01021aac - 0x01021ab0). GUESS: name. Sets the raster's depth buffer flag (+0x2a8)
-   to the Graphics3D's +0x9c, which FUN_01021a78 stores with the hint bits 2 (+0xa0) and 4 (+0xa4)
-   (GUESS: the depthBuffer flag of JSR-184 1.1, Graphics3D.bindTarget(target, depthBuffer, hints), with
-   the ANTIALIAS and DITHER hints). FUN_01020a28 reads it: when set, the raster's depth test (flag 0x20)
-   and depth write (0x40) follow the CompositingMode (its +0x24, +0x28) and its depth offset goes to
-   +0x2b0 / +0x2b4; when clear, no depth work. Evidence: `str r1, [r0, #0x2a8]` / `bx lr`. */
+   follows swvGraphics3D_SetTargetHintsValue's `bx r2`), reached only by swvRenderer_BindGraphics3D's tail
+   jump; written from its disassembly (0x01021aac - 0x01021ab0). GUESS: name. Sets the raster's depth
+   buffer flag (+0x2a8) to the Graphics3D's +0x9c, which swvGraphics3D_SetTargetHintsValue stores with the
+   hint bits 2 (+0xa0) and 4 (+0xa4) (GUESS: the depthBuffer flag of JSR-184 1.1,
+   Graphics3D.bindTarget(target, depthBuffer, hints), with the ANTIALIAS and DITHER hints). FUN_01020a28
+   reads it: when set, the raster's depth test (flag 0x20) and depth write (0x40) follow the
+   CompositingMode (its +0x24, +0x28) and its depth offset goes to +0x2b0 / +0x2b4; when clear, no depth
+   work. Evidence: `str r1, [r0, #0x2a8]` / `bx lr`. */
 void swvRaster_SetDepthBufferEnabled(uint8 *raster,int32 enabled)
 
 {
@@ -28112,51 +28112,36 @@ void swvKeyframeSequence_SetKeyframeValue(SwvKeyframeSequence *sequence,int32 in
   }
 }
 
-/* ==== 0x01021C7C  (file offset 0x21C7C)  FUN_01021c7c ================================================ */
-int FUN_01021c7c(int param_1,int param_2,int param_3,int param_4)
+/* ==== 0x01021C7C  (file offset 0x21C7C)  swvGraphics3D_SetLightValue ================================= */
+/* JSR-184 1.1, Graphics3D.setLight(int index, Light light, Transform transform), native: error -1101
+   (IndexOutOfBoundsException, as the spec says; swv_Throw, which does not return) unless 0 <= index < the
+   light count (+0xfc); the light array's (+0xf4, items +0xf8) slot made the light (FUN_01004848, the
+   reference assignment: the new one's count up, the old one released; NULL allowed); then the slot's
+   matrix (the transform array's items +0x108, 0x44 bytes each) the transform's (+0xc; swv_Matrix4Assign, a
+   tail jump) when both the light and the transform are given, else the identity (swv_Matrix4SetIdentity).
+   Returns the matrix (both callees leave it in r0). Ghidra had pasted a thunk_swv_memcpy for the tail
+   jump. Evidence: 0x01021c7c - 0x01021d08 (`cmp r1, #0` / `ldrge r0, [r4, #0xfc]` / `cmpge r0, r5` / `blle
+   0x0102f7e0`, `addne r1, r1, #4` / `addne r0, r0, #4` / `bl 0x01004848` / `subne r0, r0, #4` / `str r0,
+   [r1]`, `cmp r7, #0` / `cmpne r6, #0`, `add r0, r5, r5, lsl #4` / `bne 0x01027acc`, `bl 0x01012568`).
+   Verified against the binary under emulation (see swvGraphics3D_AddLightValue). */
+uint32 *swvGraphics3D_SetLightValue(uint8 *graphics,int32 index,uint8 *light,const uint8 *transform)
 
 {
-  int iVar1;
-  int iVar2;
-  bool bVar3;
-  bool bVar4;
-  
-  bVar3 = -1 < param_2;
-  bVar4 = param_2 == 0;
-  iVar1 = param_1;
-  if (bVar3) {
-    iVar1 = *(int *)(param_1 + 0xfc);
-    bVar4 = iVar1 == param_2;
-  }
-  iVar2 = iVar1;
-  if (bVar4 || (!bVar3 || iVar1 < param_2)) {
-    iVar2 = INTEGER_MINUS_1101;
-  }
-  if (bVar4 || (!bVar3 || iVar1 < param_2)) {
-    swv_Throw(iVar2);
-  }
-  iVar1 = *(int *)(*(int *)(param_1 + 0xf8) + param_2 * 4);
-  if (param_3 == 0) {
-    iVar2 = 0;
-  }
-  else {
-    iVar2 = param_3 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar1 = FUN_01004848(iVar1,iVar2);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(int *)(*(int *)(param_1 + 0xf8) + param_2 * 4) = iVar1;
-  if (param_4 == 0 || param_3 == 0) {
-    iVar1 = swv_Matrix4SetIdentity(*(int *)(param_1 + 0x108) + param_2 * 0x44);
-    return iVar1;
-  }
-  iVar1 = *(int *)(param_1 + 0x108) + param_2 * 0x44;
-  thunk_swv_memcpy(iVar1,param_4 + 0xc,0x44);
-  return iVar1;
+  uint8 *previous;
+  uint8 *assigned;
+  uint32 *matrix;
+
+  if (index < 0 || *(int32 *)(graphics + 0xfc) <= index)
+    swv_Throw(INTEGER_MINUS_1101);
+  previous = (*(uint8 ***)(graphics + 0xf8))[index];
+  assigned = (uint8 *)FUN_01004848(previous != NULL ? (int)(previous + 4) : 0,
+                                   light != NULL ? (int)(light + 4) : 0);
+  (*(uint8 ***)(graphics + 0xf8))[index] = assigned != NULL ? assigned - 4 : NULL;
+  matrix = (uint32 *)(*(uint8 **)(graphics + 0x108) + index * 0x44);
+  if (transform != NULL && light != NULL)
+    return swv_Matrix4Assign(matrix,(const uint32 *)(transform + 0xc));
+  swv_Matrix4SetIdentity(matrix);
+  return matrix;
 }
 
 /* ==== 0x01021D10  (file offset 0x21D10)  swvNode_InvalidateWorld ===================================== */
@@ -30777,19 +30762,20 @@ void swvSprite3D_SetAppearanceValue(uint8 *sprite,uint8 *appearance)
 
 /* ==== 0x01024058  (file offset 0x24058)  swvRenderer_BindGraphics3D ================================== */
 /* GUESS: name. Slot +0x08 of the renderer's engine vtable (0x01002398): binds the renderer to the
-   Graphics3D (called by FUN_01021a78 with the Graphics3D's renderer, +0xa8, and the Graphics3D): renderer
-   +4 = the Graphics3D; the renderer's depth buffer array (+0x9ac; items +0x9b0, count +0x9b4) resized by
-   FUN_01023184 to the clipped target's width * height (+0x3c * +0x40), or to 0 when the Graphics3D has a
-   depth buffer of its own (+0x90; GUESS); then the raster (+8) set up by swvRaster_SetTarget with the
-   clipped target's first pixel (+0x44), its width and height, the row stride (+0x1c), the depth buffer
-   swvRenderer_DepthBuffer picks (the Graphics3D's +0x90, else the renderer's own when not empty, else
-   NULL) and the depth buffer flag (+0x9c); its alpha buffer by swvRaster_SetAlphaTarget (the Graphics3D's
-   +0x8c plane, +0x88 stride); and last the depth buffer flag again by swvRaster_SetDepthBufferEnabled, a
-   tail jump (Ghidra had pasted it in as a store). The Graphics3D is read again from renderer +4 after each
-   call, as the code does. Evidence: 0x01024058 - 0x010240f8 (`str r1, [r0, #4]`, `mul r1, r6, r5` / `bl
-   0x01023184`, `ldr r3, [r0, #0x9c]` / `bl 0x01035388`, `ldr r1, [r0, #0x1c]!` / `ldr ip, [r0, #0x28]` /
-   `stm sp, {r1, r2, r3}` / `bl 0x01024280`, `ldr r2, [r0, #0x88]!` / `ldr r1, [r0, #4]` / `bl 0x01024274`,
-   `ldr r1, [r0, #0x9c]` / `b 0x01021aac`). */
+   Graphics3D (called by swvGraphics3D_SetTargetHintsValue with the Graphics3D's renderer, +0xa8, and the
+   Graphics3D): renderer +4 = the Graphics3D; the renderer's depth buffer array (+0x9ac; items +0x9b0,
+   count +0x9b4) resized by FUN_01023184 to the clipped target's width * height (+0x3c * +0x40), or to 0
+   when the Graphics3D has a depth buffer of its own (+0x90; GUESS); then the raster (+8) set up by
+   swvRaster_SetTarget with the clipped target's first pixel (+0x44), its width and height, the row stride
+   (+0x1c), the depth buffer swvRenderer_DepthBuffer picks (the Graphics3D's +0x90, else the renderer's own
+   when not empty, else NULL) and the depth buffer flag (+0x9c); its alpha buffer by
+   swvRaster_SetAlphaTarget (the Graphics3D's +0x8c plane, +0x88 stride); and last the depth buffer flag
+   again by swvRaster_SetDepthBufferEnabled, a tail jump (Ghidra had pasted it in as a store). The
+   Graphics3D is read again from renderer +4 after each call, as the code does. Evidence: 0x01024058 -
+   0x010240f8 (`str r1, [r0, #4]`, `mul r1, r6, r5` / `bl 0x01023184`, `ldr r3, [r0, #0x9c]` / `bl
+   0x01035388`, `ldr r1, [r0, #0x1c]!` / `ldr ip, [r0, #0x28]` / `stm sp, {r1, r2, r3}` / `bl 0x01024280`,
+   `ldr r2, [r0, #0x88]!` / `ldr r1, [r0, #4]` / `bl 0x01024274`, `ldr r1, [r0, #0x9c]` / `b 0x01021aac`).
+   */
 void swvRenderer_BindGraphics3D(uint8 *renderer,uint8 *graphics)
 
 {
@@ -30929,12 +30915,12 @@ void swvSprite3D_SetImageValue(uint8 *sprite,uint8 *image)
 
 /* ==== 0x01024274  (file offset 0x24274)  swvRaster_SetAlphaTarget ==================================== */
 /* GUESS: name. Sets the rasteriser's 8-bit alpha buffer: the plane at +0x260, its row stride at +0x264.
-   The span routines and swv_FillRect write each pixel's alpha byte to +0x260 + +0x264 * y + x when it
-   is set and flag 0x800 is on. Its one caller, swvRenderer_BindGraphics3D, passes the Graphics3D's
-   alpha plane (+0x8c) and stride (+0x88): an RGBA Image2D target's (FUN_0102035c), NULL for a raw
-   bitmap (swv_Graphics3D_bindTarget). JSR-184 1.1, Graphics3D (the class description): a target's alpha
-   channel is optional ("the alpha channel is missing from Canvas and Image targets in MIDP"). Evidence:
-   `str r1, [r0, #0x260]` / `str r2, [r0, #0x264]` / `bx lr`. */
+   The span routines and swv_FillRect write each pixel's alpha byte to +0x260 + +0x264 * y + x when it is
+   set and flag 0x800 is on. Its one caller, swvRenderer_BindGraphics3D, passes the Graphics3D's alpha
+   plane (+0x8c) and stride (+0x88): an RGBA Image2D target's (swvGraphics3D_BindImageValue), NULL for a
+   raw bitmap (swv_Graphics3D_bindTarget). JSR-184 1.1, Graphics3D (the class description): a target's
+   alpha channel is optional ("the alpha channel is missing from Canvas and Image targets in MIDP").
+   Evidence: `str r1, [r0, #0x260]` / `str r2, [r0, #0x264]` / `bx lr`. */
 void swvRaster_SetAlphaTarget(uint8 *raster,uint8 *alpha,int32 stride)
 
 {
@@ -41597,11 +41583,12 @@ int32 swv_Throw(int32 error)
 /* JSR-184 1.1, Graphics3D.addLight(Light light, Transform transform): ISwerveObject slot 20 (+0x50) of
    Graphics3D (swv_types.h IGraphics3DVtbl.AddLight): in an error frame, error -1302 (NullPointerException,
    as the spec says; swv_Throw, which does not return) for a NULL light (or one without a native object),
-   then FUN_01002dfc(the native Graphics3D, the light, the transform; NULL allowed) and its result, the
-   light's index, stored in *pIndex. Returns 0, or on an error its result code (swv_ErrorToResult).
-   Evidence: 0x0102f7f8 - 0x0102f894 (`ldr r0, [rN, #4]` / `subne` the native Graphics3D, `ldrne r0, [r5,
-   #4]` / `subne` / `bleq 0x0102f7e0`, `ldrne r0, [r6, #4]` / `subne r2, r0, #4`, `bl 0x01002dfc` / `str
-   r0, [r8]`). Verified against the binary under emulation (see swvGraphics3D_SetCameraValue). */
+   then swvGraphics3D_AddLightValue(the native Graphics3D, the light, the transform; NULL allowed) and its
+   result, the light's index, stored in *pIndex. Returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x0102f7f8 - 0x0102f894 (`ldr r0, [rN, #4]` / `subne` the native
+   Graphics3D, `ldrne r0, [r5, #4]` / `subne` / `bleq 0x0102f7e0`, `ldrne r0, [r6, #4]` / `subne r2, r0,
+   #4`, `bl 0x01002dfc` / `str r0, [r8]`). Verified against the binary under emulation (see
+   swvGraphics3D_SetCameraValue). */
 int32 swvGraphics3D_AddLight(ISwerveObject *po,ISwerveObject *pLight,ISwerveObject *pTransform,
                              int32 *pIndex)
 
@@ -41627,7 +41614,7 @@ int32 swvGraphics3D_AddLight(ISwerveObject *po,ISwerveObject *pLight,ISwerveObje
     transform = pTransform != NULL ? (uint8 *)pTransform->pNative : NULL;
     if (transform != NULL)
       transform -= 4;
-    *pIndex = (int32)FUN_01002dfc((undefined1 *)graphics,(int)light,(int)transform);
+    *pIndex = swvGraphics3D_AddLightValue(graphics,light,transform);
     swv_TryPop();
   }
   else
@@ -41637,9 +41624,9 @@ int32 swvGraphics3D_AddLight(ISwerveObject *po,ISwerveObject *pLight,ISwerveObje
 
 /* ==== 0x0102F898  (file offset 0x2F898)  swvGraphics3D_Clear ========================================= */
 /* JSR-184 1.1, Graphics3D.clear(Background background): ISwerveObject slot 14 (+0x38) of Graphics3D
-   (swv_types.h IGraphics3DVtbl.Clear): in an error frame, FUN_01005f88(the native Graphics3D, the
-   background's native object; NULL allowed, as the spec says: the defaults). Returns 0, or on an error its
-   result code (swv_ErrorToResult). Evidence: 0x0102f898 - 0x0102f904 (`ldr r0, [rN, #4]` / `subne` the
+   (swv_types.h IGraphics3DVtbl.Clear): in an error frame, swvGraphics3D_ClearValue(the native Graphics3D,
+   the background's native object; NULL allowed, as the spec says: the defaults). Returns 0, or on an error
+   its result code (swv_ErrorToResult). Evidence: 0x0102f898 - 0x0102f904 (`ldr r0, [rN, #4]` / `subne` the
    native Graphics3D, `movs r1, r5` / `ldrne r1, [r5, #4]` / `subne r1, r1, #4`, `bl 0x01005f88`). Verified
    against the binary under emulation (see swvGraphics3D_SetCameraValue). */
 int32 swvGraphics3D_Clear(ISwerveObject *po,ISwerveObject *pBackground)
@@ -41660,7 +41647,7 @@ int32 swvGraphics3D_Clear(ISwerveObject *po,ISwerveObject *pBackground)
     background = pBackground != NULL ? (uint8 *)pBackground->pNative : NULL;
     if (background != NULL)
       background -= 4;
-    FUN_01005f88((int)graphics,(int)background);
+    swvGraphics3D_ClearValue(graphics,background);
     swv_TryPop();
   }
   else
@@ -41837,11 +41824,11 @@ void swv_InitVtbl_Graphics3D(void **pVtbl)
 /* JSR-184 1.1, Graphics3D.render(Node node, Transform transform): ISwerveObject slot 16 (+0x40) of
    Graphics3D (swv_types.h IGraphics3DVtbl.RenderNode): in an error frame, error -1302
    (NullPointerException, as the spec says; swv_Throw, which does not return) for a NULL node (or one
-   without a native object), then FUN_0101a2c0(the native Graphics3D, the node, the transform; NULL
-   allowed). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0102fb74 -
-   0x0102fc08 (`ldr r0, [rN, #4]` / `subne` the native Graphics3D, `ldrne r0, [r5, #4]` / `subne` / `bleq
-   0x0102f7e0`, `ldrne r0, [r6, #4]` / `subne r2, r0, #4`, `bl 0x0101a2c0`). Verified against the binary
-   under emulation (see swvGraphics3D_SetCameraValue). */
+   without a native object), then swvGraphics3D_RenderNodeValue(the native Graphics3D, the node, the
+   transform; NULL allowed). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence:
+   0x0102fb74 - 0x0102fc08 (`ldr r0, [rN, #4]` / `subne` the native Graphics3D, `ldrne r0, [r5, #4]` /
+   `subne` / `bleq 0x0102f7e0`, `ldrne r0, [r6, #4]` / `subne r2, r0, #4`, `bl 0x0101a2c0`). Verified
+   against the binary under emulation (see swvGraphics3D_SetCameraValue). */
 int32 swvGraphics3D_RenderNode(ISwerveObject *po,ISwerveObject *pNode,ISwerveObject *pTransform)
 
 {
@@ -41866,7 +41853,7 @@ int32 swvGraphics3D_RenderNode(ISwerveObject *po,ISwerveObject *pNode,ISwerveObj
     transform = pTransform != NULL ? (uint8 *)pTransform->pNative : NULL;
     if (transform != NULL)
       transform -= 4;
-    FUN_0101a2c0((int)graphics,(int)node,(undefined4)transform);
+    swvGraphics3D_RenderNodeValue(graphics,node,transform);
     swv_TryPop();
   }
   else
@@ -41879,11 +41866,12 @@ int32 swvGraphics3D_RenderNode(ISwerveObject *po,ISwerveObject *pNode,ISwerveObj
    Transform transform, int scope): ISwerveObject slot 15 (+0x3c) of Graphics3D (swv_types.h
    IGraphics3DVtbl.RenderSubmesh): in an error frame, error -1302 (NullPointerException, as the spec says;
    swv_Throw, which does not return) for a NULL vertex buffer, index buffer or appearance (or one without a
-   native object), each in turn; then FUN_0101a478(the native Graphics3D, the four native objects, the
-   transform's NULL allowed, scope). Returns 0, or on an error its result code (swv_ErrorToResult).
-   Evidence: 0x0102fc0c - 0x0102fcf4 (`ldr r0, [rN, #4]` / `subne` the native Graphics3D, `ldr sl, [sp,
-   #0xbc]` scope / `ldr r4, [sp, #0xb8]` the transform, the three `bleq 0x0102f7e0`, `stm sp, {r2, sl}`,
-   `bl 0x0101a478`). Verified against the binary under emulation (see swvGraphics3D_SetCameraValue). */
+   native object), each in turn; then swvGraphics3D_RenderSubmeshValue(the native Graphics3D, the four
+   native objects, the transform's NULL allowed, scope). Returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x0102fc0c - 0x0102fcf4 (`ldr r0, [rN, #4]` / `subne` the native
+   Graphics3D, `ldr sl, [sp, #0xbc]` scope / `ldr r4, [sp, #0xb8]` the transform, the three `bleq
+   0x0102f7e0`, `stm sp, {r2, sl}`, `bl 0x0101a478`). Verified against the binary under emulation (see
+   swvGraphics3D_SetCameraValue). */
 int32 swvGraphics3D_RenderSubmesh(ISwerveObject *po,ISwerveObject *pVertices,ISwerveObject *pTriangles,
                                   ISwerveObject *pAppearance,ISwerveObject *pTransform,int32 scope)
 
@@ -41921,8 +41909,7 @@ int32 swvGraphics3D_RenderSubmesh(ISwerveObject *po,ISwerveObject *pVertices,ISw
     transform = pTransform != NULL ? (uint8 *)pTransform->pNative : NULL;
     if (transform != NULL)
       transform -= 4;
-    FUN_0101a478((int)graphics,(undefined4)vertices,(undefined4)triangles,(undefined4)appearance,
-                 (undefined4)transform,(undefined4)scope);
+    swvGraphics3D_RenderSubmeshValue(graphics,vertices,triangles,appearance,transform,scope);
     swv_TryPop();
   }
   else
@@ -41934,10 +41921,10 @@ int32 swvGraphics3D_RenderSubmesh(ISwerveObject *po,ISwerveObject *pVertices,ISw
 /* JSR-184 1.1, Graphics3D.render(World world): ISwerveObject slot 17 (+0x44) of Graphics3D (swv_types.h
    IGraphics3DVtbl.Render): in an error frame, error -1302 (NullPointerException, as the spec says;
    swv_Throw, which does not return) for a NULL world (or one without a native object), then
-   FUN_0101d17c(the native Graphics3D, the native World). Returns 0, or on an error its result code
-   (swv_ErrorToResult). Evidence: 0x0102fcf8 - 0x0102fd78 (`ldr r0, [rN, #4]` / `subne` the native
-   Graphics3D, `ldrne r0, [r5, #4]` / `subne` / `bleq 0x0102f7e0`, `bl 0x0101d17c`). Verified against the
-   binary under emulation (see swvGraphics3D_SetCameraValue). */
+   swvGraphics3D_RenderWorldValue(the native Graphics3D, the native World). Returns 0, or on an error its
+   result code (swv_ErrorToResult). Evidence: 0x0102fcf8 - 0x0102fd78 (`ldr r0, [rN, #4]` / `subne` the
+   native Graphics3D, `ldrne r0, [r5, #4]` / `subne` / `bleq 0x0102f7e0`, `bl 0x0101d17c`). Verified
+   against the binary under emulation (see swvGraphics3D_SetCameraValue). */
 int32 swvGraphics3D_RenderWorld(ISwerveObject *po,ISwerveObject *pWorld)
 
 {
@@ -41958,7 +41945,7 @@ int32 swvGraphics3D_RenderWorld(ISwerveObject *po,ISwerveObject *pWorld)
       world -= 4;
     if (world == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    FUN_0101d17c((int)graphics,(int)world);
+    swvGraphics3D_RenderWorldValue(graphics,world);
     swv_TryPop();
   }
   else
@@ -41968,8 +41955,8 @@ int32 swvGraphics3D_RenderWorld(ISwerveObject *po,ISwerveObject *pWorld)
 
 /* ==== 0x0102FD7C  (file offset 0x2FD7C)  swvGraphics3D_ResetLights =================================== */
 /* JSR-184 1.1, Graphics3D.resetLights: ISwerveObject slot 21 (+0x54) of Graphics3D (swv_types.h
-   IGraphics3DVtbl.ResetLights): in an error frame, FUN_0101d620 (each light released, the list
-   emptied)(the native Graphics3D). Returns 0, or on an error its result code (swv_ErrorToResult).
+   IGraphics3DVtbl.ResetLights): in an error frame, swvGraphics3D_ResetLightsValue (each light released,
+   the list emptied)(the native Graphics3D). Returns 0, or on an error its result code (swv_ErrorToResult).
    Evidence: 0x0102fd7c - 0x0102fdd0 (`ldr r0, [rN, #4]` / `subne` the native Graphics3D, `bl 0x0101d620`).
    Verified against the binary under emulation (see swvGraphics3D_SetCameraValue). */
 int32 swvGraphics3D_ResetLights(ISwerveObject *po)
@@ -41986,7 +41973,7 @@ int32 swvGraphics3D_ResetLights(ISwerveObject *po)
     graphics = (uint8 *)po->pNative;
     if (graphics != NULL)
       graphics -= 4;
-    FUN_0101d620((int)graphics);
+    swvGraphics3D_ResetLightsValue(graphics);
     swv_TryPop();
   }
   else
@@ -42026,9 +42013,9 @@ int32 swvGraphics3D_BindBitmap(ISwerveObject *po,int32 width,int32 height,int32 
 
 /* ==== 0x0102FE4C  (file offset 0x2FE4C)  swvGraphics3D_BindImage ===================================== */
 /* JSR-184 1.1, Graphics3D.bindTarget(Object target) for an Image2D: ISwerveObject slot 9 (+0x24) of
-   Graphics3D (swv_types.h IGraphics3DVtbl.BindImage): in an error frame, FUN_0102035c(the native
-   Graphics3D, the image's native object or NULL; it binds a mutable RGB or RGBA image). Differs from the
-   spec: no -1302 for a NULL image here nor there. Returns 0, or on an error its result code
+   Graphics3D (swv_types.h IGraphics3DVtbl.BindImage): in an error frame, swvGraphics3D_BindImageValue(the
+   native Graphics3D, the image's native object or NULL; it binds a mutable RGB or RGBA image). Differs
+   from the spec: no -1302 for a NULL image here nor there. Returns 0, or on an error its result code
    (swv_ErrorToResult). Evidence: 0x0102fe4c - 0x0102feb4 (`ldr r0, [rN, #4]` / `subne` the native
    Graphics3D, `movs r1, r5` / `ldrne r1, [r5, #4]` / `subne r1, r1, #4`, `bl 0x0102035c`). Verified
    against the binary under emulation (see swvGraphics3D_SetCameraValue). */
@@ -42050,7 +42037,7 @@ int32 swvGraphics3D_BindImage(ISwerveObject *po,ISwerveObject *pImage)
     image = pImage != NULL ? (uint8 *)pImage->pNative : NULL;
     if (image != NULL)
       image -= 4;
-    FUN_0102035c((int)graphics,(int *)image);
+    swvGraphics3D_BindImageValue(graphics,image);
     swv_TryPop();
   }
   else
@@ -42177,11 +42164,12 @@ int32 swvGraphics3D_SetDepthRange(ISwerveObject *po,uint32 depthNear,uint32 dept
 /* ==== 0x010300A4  (file offset 0x300A4)  swvGraphics3D_SetTargetHints ================================ */
 /* GUESS: name. ISwerveObject slot 11 (+0x2c) of Graphics3D (swv_types.h IGraphics3DVtbl.SetTargetHints):
    the depthBuffer and hints arguments of JSR-184 1.1, Graphics3D.bindTarget(target, depthBuffer, hints),
-   set apart: in an error frame, FUN_01021a78 (+0x9c the depth buffer flag, +0xa0 / +0xa4 hint bits 1 and
-   2, ANTIALIAS and DITHER, then the renderer told)(the native Graphics3D, depthBuffer as 0 or 1, hints).
-   Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x010300a4 - 0x0103010c (`ldr
-   r0, [rN, #4]` / `subne` the native Graphics3D, `movs r1, r7` / `movne r1, #1`, `bl 0x01021a78`).
-   Verified against the binary under emulation (see swvGraphics3D_SetCameraValue). */
+   set apart: in an error frame, swvGraphics3D_SetTargetHintsValue (+0x9c the depth buffer flag, +0xa0 /
+   +0xa4 hint bits 1 and 2, ANTIALIAS and DITHER, then the renderer told)(the native Graphics3D,
+   depthBuffer as 0 or 1, hints). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence:
+   0x010300a4 - 0x0103010c (`ldr r0, [rN, #4]` / `subne` the native Graphics3D, `movs r1, r7` / `movne r1,
+   #1`, `bl 0x01021a78`). Verified against the binary under emulation (see swvGraphics3D_SetCameraValue).
+   */
 int32 swvGraphics3D_SetTargetHints(ISwerveObject *po,int32 depthBuffer,int32 hints)
 
 {
@@ -42196,7 +42184,7 @@ int32 swvGraphics3D_SetTargetHints(ISwerveObject *po,int32 depthBuffer,int32 hin
     graphics = (uint8 *)po->pNative;
     if (graphics != NULL)
       graphics -= 4;
-    FUN_01021a78((int)graphics,depthBuffer != 0,hints);
+    swvGraphics3D_SetTargetHintsValue(graphics,depthBuffer != 0,hints);
     swv_TryPop();
   }
   else
@@ -42206,12 +42194,12 @@ int32 swvGraphics3D_SetTargetHints(ISwerveObject *po,int32 depthBuffer,int32 hin
 
 /* ==== 0x01030110  (file offset 0x30110)  swvGraphics3D_SetLight ====================================== */
 /* JSR-184 1.1, Graphics3D.setLight(int index, Light light, Transform transform): ISwerveObject slot 19
-   (+0x4c) of Graphics3D (swv_types.h IGraphics3DVtbl.SetLight): in an error frame, FUN_01021c7c(the native
-   Graphics3D, index, the light's and the transform's native objects; both NULL allowed, as the spec says).
-   Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x01030110 - 0x01030194 (`ldr
-   r0, [rN, #4]` / `subne` the native Graphics3D, `mov r1, r7` the index, `ldrne r2, [r5, #4]` / `subne`,
-   `ldrne r3, [r6, #4]` / `subne`, `bl 0x01021c7c`). Verified against the binary under emulation (see
-   swvGraphics3D_SetCameraValue). */
+   (+0x4c) of Graphics3D (swv_types.h IGraphics3DVtbl.SetLight): in an error frame,
+   swvGraphics3D_SetLightValue(the native Graphics3D, index, the light's and the transform's native
+   objects; both NULL allowed, as the spec says). Returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x01030110 - 0x01030194 (`ldr r0, [rN, #4]` / `subne` the native
+   Graphics3D, `mov r1, r7` the index, `ldrne r2, [r5, #4]` / `subne`, `ldrne r3, [r6, #4]` / `subne`, `bl
+   0x01021c7c`). Verified against the binary under emulation (see swvGraphics3D_SetCameraValue). */
 int32 swvGraphics3D_SetLight(ISwerveObject *po,int32 index,ISwerveObject *pLight,ISwerveObject *pTransform)
 
 {
@@ -42234,7 +42222,7 @@ int32 swvGraphics3D_SetLight(ISwerveObject *po,int32 index,ISwerveObject *pLight
     transform = pTransform != NULL ? (uint8 *)pTransform->pNative : NULL;
     if (transform != NULL)
       transform -= 4;
-    FUN_01021c7c((int)graphics,index,(int)light,(int)transform);
+    swvGraphics3D_SetLightValue(graphics,index,light,transform);
     swv_TryPop();
   }
   else

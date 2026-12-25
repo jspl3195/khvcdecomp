@@ -374,7 +374,7 @@ int32 debug_write_char(char character);   /* 0x01001D94 GUESS: name, see swv21br
 void swvObject3D_AddAnimationTrackValue(uint8 *object,uint8 *track);   /* 0x01002A58 JSR-184 1.1, see swv21brew.c */
 int FUN_01002c70(int param_1,int param_2);
 void swvGroup_AddChildValue(uint8 *group,uint8 *child);   /* 0x01002D60 GUESS: name, see swv21brew.c */
-undefined4 FUN_01002dfc(undefined1 *param_1,int param_2,int param_3);
+int32 swvGraphics3D_AddLightValue(uint8 *graphics,uint8 *light,const uint8 *transform);   /* 0x01002DFC JSR-184 1.1, see swv21brew.c */
 void swvMorphingMesh_AddWeighted(int param_1,int param_2,int param_3,undefined4 param_4,int param_5,int param_6);   /* 0x01002EF8 GUESS: name, see swv21brew.c */
 void FUN_0100300c(int param_1,uint param_2,uint param_3,int param_4,int param_5,int *param_6);
 void swvAlignmentTracker_AddNode(uint8 *tracker,uint8 *node);   /* 0x010031A0 GUESS: name, see swv21brew.c */
@@ -421,7 +421,7 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3);   /* GUESS: the Ba
 void FUN_01005eb8(int param_1);
 void FUN_01005f0c(int param_1);
 void FUN_01005f28(int param_1,int param_2,int param_3,int param_4,int param_5);
-void FUN_01005f88(int param_1,int param_2);
+void swvGraphics3D_ClearValue(uint8 *graphics,uint8 *background);   /* 0x01005F88 JSR-184 1.1, see swv21brew.c */
 void FUN_01006020(int param_1);
 void FUN_01006078(int param_1);
 int swvRenderer_ClipPlane(int param_1,int param_2,uint param_3);   /* 0x01006240 GUESS: name, see swv21brew.c */
@@ -764,23 +764,23 @@ void swvAlignmentTracker_RemoveNode(uint8 *tracker,uint8 *node);   /* 0x0101A154
 void swvAlignment_ReferenceDestroyed(uint8 *node);   /* 0x0101A1B0 GUESS: name, see swv21brew.c */
 void swvObject3D_ClearUserParametersValue(uint8 *object);   /* 0x0101A230 GUESS: name, see swv21brew.c */
 void swvAlignment_RemoveTracker(uint8 *list,int32 index);   /* 0x0101A2A4 GUESS: name, see swv21brew.c */
-void FUN_0101a2c0(int param_1,int param_2,undefined4 param_3);
+void swvGraphics3D_RenderNodeValue(uint8 *graphics,uint8 *node,uint8 *transform);   /* 0x0101A2C0 JSR-184 1.1, see swv21brew.c */
 void FUN_0101a380(int param_1,int param_2,int param_3);
-void FUN_0101a478(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,undefined4 param_6);
+void swvGraphics3D_RenderSubmeshValue(uint8 *graphics,uint8 *vertices,uint8 *triangles,uint8 *appearance, uint8 *transform,int32 scope);   /* 0x0101A478 JSR-184 1.1, see swv21brew.c */
 void FUN_0101a514(int param_1,int *param_2);
 void FUN_0101a830(int param_1,int *param_2);
 void FUN_0101a89c(int param_1,int param_2);
 int FUN_0101bb58(int *param_1);
 void FUN_0101bd48(int param_1,int param_2,int param_3,int param_4,undefined4 param_5);
 void FUN_0101d01c(int param_1,int param_2,int param_3,int param_4,int param_5);
-void FUN_0101d17c(int param_1,int param_2);
+void swvGraphics3D_RenderWorldValue(uint8 *graphics,uint8 *world);   /* 0x0101D17C JSR-184 1.1, see swv21brew.c */
 int FUN_0101d21c(int *param_1,int param_2);
 void swvDepthImage_ConvertDepth(uint8 *image,const uint8 *camera);   /* 0x0101D37C GUESS: name, see swv21brew.c */
 void FUN_0101d554(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void swvSkinnedMesh_MarkMovedBones(uint8 *mesh);   /* 0x0101D598 GUESS: name, see swv21brew.c */
-void FUN_0101d620(int param_1);
+void swvGraphics3D_ResetLightsValue(uint8 *graphics);   /* 0x0101D620 JSR-184 1.1, see swv21brew.c */
 int32 swv_Matrix4Classify(uint32 *matrix);   /* 0x0101D674 GUESS: name, see swv21brew.c */
-void FUN_0101d864(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+void FUN_0101d864(int param_1);
 void swvM3GRecord_Reset(uint8 *record,int32 length);   /* 0x0101D8C8 GUESS: name, see swv21brew.c */
 void swvM3GRecord_Begin(uint8 *record,int32 length,uint8 *objects,uint8 *referenced);   /* 0x0101D8E8 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvM3GReader_SetExternalReference(uint8 *reader,uint8 *object);   /* 0x0101D8F4 no Ghidra function; GUESS: name, see swv21brew.c */
@@ -822,7 +822,7 @@ void swvNode_SetAlignmentValue(uint8 *node,uint8 *zReference,int32 zTarget,uint8
 void FUN_010201dc(int param_1,int param_2,int param_3);
 void swvLight_SetAttenuationValue(uint8 *light,uint32 constant,uint32 linear,uint32 quadratic);   /* 0x0102023C JSR-184 1.1, see swv21brew.c */
 void swvGraphics3D_BindBitmapValue(uint8 *graphics,int32 width,int32 height,int32 pitch,void *pixels);   /* 0x01020290 JSR-184 1.1, see swv21brew.c */
-undefined8 FUN_0102035c(int param_1,int *param_2);
+void swvGraphics3D_BindImageValue(uint8 *graphics,uint8 *image);   /* 0x0102035C JSR-184 1.1, see swv21brew.c */
 void swvGraphics3D_SetCameraValue(uint8 *graphics,uint8 *camera,uint8 *transform);   /* 0x01020480 JSR-184 1.1, see swv21brew.c */
 undefined4 * FUN_010204ec(undefined4 *param_1,int param_2,int param_3);
 void FUN_0102060c(int *param_1,int *param_2,int *param_3,int param_4);
@@ -842,14 +842,14 @@ void swvRaster_SetFog(uint8 *raster,const uint8 *fog);   /* 0x01020CC0 GUESS: na
 void FUN_01020d0c(int *param_1,int param_2);
 void swvCamera_SetGenericValue(uint8 *camera,const uint8 *transform);   /* 0x01020DA0 JSR-184 1.1, see swv21brew.c */
 void FUN_01020dec(int param_1);
-void FUN_01021a78(int param_1,undefined4 param_2,int param_3);
+void swvGraphics3D_SetTargetHintsValue(uint8 *graphics,int32 depthBuffer,int32 hints);   /* 0x01021A78 GUESS: name, see swv21brew.c */
 void swvRaster_SetDepthBufferEnabled(uint8 *raster,int32 enabled);   /* 0x01021AAC GUESS: name, see swv21brew.c */
 void swvTransform_SetIdentityValue(uint8 *transform);   /* 0x01021AB4, no Ghidra function; GUESS: name, see swv21brew.c */
 void swvTexture2D_SetImageValue(uint8 *texture,uint8 *image);   /* 0x01021ABC JSR-184 1.1, see swv21brew.c */
 void swvLight_SetIntensityValue(uint8 *light,uint32 intensity);   /* 0x01021B6C JSR-184 1.1, see swv21brew.c */
 void FUN_01021b7c(int param_1,int param_2);
 void swvKeyframeSequence_SetKeyframeValue(SwvKeyframeSequence *sequence,int32 index,int32 time,int32 valueLength,const uint32 *value);   /* 0x01021BAC JSR-184 1.1, see swv21brew.c */
-int FUN_01021c7c(int param_1,int param_2,int param_3,int param_4);
+uint32 *swvGraphics3D_SetLightValue(uint8 *graphics,int32 index,uint8 *light,const uint8 *transform);   /* 0x01021C7C JSR-184 1.1, see swv21brew.c */
 void swvNode_InvalidateWorld(uint8 *node);   /* 0x01021D10 GUESS: name, see swv21brew.c */
 void FUN_01021d50(int param_1,int param_2,undefined4 param_3,int param_4);
 void swvFog_SetLinearValue(uint8 *fog,uint32 nearDistance,uint32 farDistance);   /* 0x01021E58 JSR-184 1.1, see swv21brew.c */

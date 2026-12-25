@@ -643,8 +643,8 @@ typedef struct SwvKeyframeSequence {
  *   +0x40             the JSR-184 format (SwerveImageFormat: ALPHA 0x60, LUMINANCE 0x61, LUMINANCE_ALPHA
  *                     0x62, RGB 0x63, RGBA 0x64; swvImage2D_BytesPerPixel gives the bytes a pixel,
  *                     swvImage2D_ConvertPixel turns one into the RGB565 colour and the alpha)
- *   +0x44             mutable (swvImage2D_InitEmptyValue sets it; swvImage2D_IsMutable; FUN_0102035c,
- *                     Graphics3D.bindTarget of an Image2D, wants it)
+ *   +0x44             mutable (swvImage2D_InitEmptyValue sets it; swvImage2D_IsMutable;
+ *                     swvGraphics3D_BindImageValue, Graphics3D.bindTarget of an Image2D, wants it)
  * The plain Image2D ends there (0x48 bytes: FUN_01006f8c allocates that and copies it with FUN_01006438).
  * From +0x48 the fields depend on the kind of image (subclasses). The DepthImage (class 24, internal
  * type 24; GUESS: the name, Swerve's own class: an RGB image with a depth value a pixel):
@@ -655,7 +655,8 @@ typedef struct SwvKeyframeSequence {
  *                     offset is a value's eye-space depth, 0 the far plane
  *   +0x60             the plane still holds those values: swvDepthImage_ConvertDepth turns them into
  *                     z-buffer values for the camera once and clears it; bound as a rendering target
- *                     (FUN_0102035c) the plane is the Graphics3D's depth buffer (+0x90) and it is cleared
+ *                     (swvGraphics3D_BindImageValue) the plane is the Graphics3D's depth buffer (+0x90)
+ *                     and it is cleared
  * The Background clear (FUN_01005104) copies a DepthImage background's converted plane into the
  * z-buffer, so a pre-rendered picture hides what is drawn behind it.
  * The procedural image (0x198 bytes: FUN_0100732c allocates it, FUN_01028464 its constructor,
@@ -1057,7 +1058,7 @@ typedef struct SwvRect {
  * renderer, made by swv_Graphics3D_New) has the target, clip and viewport fields (an earlier reading gave
  * them to the renderer; GUESS: the names; each rectangle an SwvRect):
  *   +0x0c             the target's rectangle: 0, 0, its width and height (swv_Graphics3D_bindTarget,
- *                     FUN_0102035c)
+ *                     swvGraphics3D_BindImageValue)
  *   +0x1c / +0x20     the target's row stride (bytes) and pixels (RGB565; swvGraphics3D_SetTargetPixels
  *                     sets +0x20 alone, and the raster gets +0x44 as it was: FUN_01020b64 makes +0x44)
  *   +0x24             the clip (FUN_01020b64)
@@ -1071,10 +1072,19 @@ typedef struct SwvRect {
  *                     when not empty
  *   +0x7c             1 when +0x6c must be made again (FUN_01020b64, swvGraphics3D_SetViewportValue
  *                     set it; swvGraphics3D_ClipViewport clears it)
- *   +0x84             an RGBA image target (FUN_0102035c); +0x88 / +0x8c its alpha plane's stride
- *                     and the plane (swvRenderer_BindGraphics3D hands them to the raster,
+ *   +0x84             an RGBA image target (swvGraphics3D_BindImageValue); +0x88 / +0x8c its alpha
+ *                     plane's stride and the plane (swvRenderer_BindGraphics3D hands them to the raster,
  *                     swvRaster_SetAlphaTarget)
- *   +0x90             the image's +0x4c (for the image vtable +0x2c's 0x18)
+ *   +0x90             a DepthImage target's depth plane (its +0x4c; the image vtable +0x2c gives 0x18)
+ *   +0x9c             the depth buffer flag; +0xa0 / +0xa4 the ANTIALIAS and DITHER hints, 0 or 1
+ *                     (swvGraphics3D_SetTargetHintsValue)
+ *   +0xac             the current camera (a native Camera; -1300 without one for the immediate render
+ *                     calls, swvGraphics3D_RenderNodeValue, swvGraphics3D_RenderSubmeshValue)
+ *   +0xf4             the current lights, an engine dynamic array of native Lights (items +0xf8, count
+ *                     +0xfc, capacity +0x100; swvGraphics3D_AddLightValue, swvGraphics3D_SetLightValue,
+ *                     swvGraphics3D_ResetLightsValue)
+ *   +0x104            their transforms, an engine dynamic array of float matrices (0x44 bytes each:
+ *                     items +0x108, count +0x10c, capacity +0x110), in step with +0xf4
  * The M3G reader's 0x01002410 (10 slots) is the other long one.
  * 0x010027D8, the World's second table, is its two thunks only (an earlier reading took it for a long
  * one: its later words are the World's first table's, 0x010027D0, from +0x10). */
