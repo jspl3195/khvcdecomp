@@ -32975,12 +32975,12 @@ int ISwerve_CreateObject(ISwerve *po,SwerveClassId cls,void **ppObj)
 }
 
 /* ==== 0x01024978  (file offset 0x24978)  ISwerve_Release ============================================= */
-/* ISwerve vtbl[1]: on the last reference tears the engine down (FUN_01026380, FUN_0103ae48), restores the
-   applet's pFreeAppData (+0x1c) from SwerveGlobals->pfnSavedFreeAppData (+0xc), frees the 29 cached
-   vtables, the cache and the globals (helper_free, the one at 0x010398d0), releases IShell and IModule,
-   frees itself; returns the new count (0 then). Evidence: 0x01024978 - 0x01024a14 (`subs r0, r0, #1` /
-   `str r0, [r5, #4]` / `ldmiane`, the GetAppInstance `blx r0` through the helper table, `ldr r1, [r0,
-   #0x20]` / `ldr r1, [r1, #0xc]` / `str r1, [r0, #0x1c]`, `add r6, r0, #0x74` and the `bcc` loop, the
+/* ISwerve vtbl[1]: on the last reference tears the engine down (FUN_01026380, swv_RestoreSectionCaching),
+   restores the applet's pFreeAppData (+0x1c) from SwerveGlobals->pfnSavedFreeAppData (+0xc), frees the 29
+   cached vtables, the cache and the globals (helper_free, the one at 0x010398d0), releases IShell and
+   IModule, frees itself; returns the new count (0 then). Evidence: 0x01024978 - 0x01024a14 (`subs r0, r0,
+   #1` / `str r0, [r5, #4]` / `ldmiane`, the GetAppInstance `blx r0` through the helper table, `ldr r1,
+   [r0, #0x20]` / `ldr r1, [r1, #0xc]` / `str r1, [r0, #0x1c]`, `add r6, r0, #0x74` and the `bcc` loop, the
    Release slot +4 `blx` on +8 and +0xc, `mov r0, #0`). */
 uint32 ISwerve_Release(ISwerve *po)
 
@@ -32993,7 +32993,7 @@ uint32 ISwerve_Release(ISwerve *po)
     void **end;
 
     FUN_01026380();
-    FUN_0103ae48();
+    swv_RestoreSectionCaching();
     applet = (uint8 *)(*g_pHelperFuncs->GetAppInstance)();
     *(void **)(applet + 0x1c) = (*(SwerveGlobals **)(applet + 0x20))->pfnSavedFreeAppData;
     vtbl = swv_GetVtblCache();
@@ -53039,21 +53039,22 @@ void helper_free(void *p)
   return;
 }
 
-/* ==== 0x010398E8  (file offset 0x398E8)  FUN_010398e8 ================================================ */
-void FUN_010398e8(int param_1)
+/* ==== 0x010398E8  (file offset 0x398E8)  swv_FreeAppData ============================================= */
+/* GUESS: name. The engine's replacement for the host applet's pFreeAppData (AEEApplet +0x1c, set by
+   swv_NewSwerve): restores the MMU sections' caching (swv_RestoreSectionCaching), then calls the
+   applet's own pFreeAppData (SwerveGlobals->pfnSavedFreeAppData) with the applet when it had one.
+   Evidence: 0x010398e8 - 0x0103990c (`bl 0x0103ae48`, `ldr r0, [r4, #0x20]` / `ldr r1, [r0, #0xc]` /
+   `cmp r1, #0`, `movne r0, r4` / `popne {r4, lr}` / `bxne r1`). */
+void swv_FreeAppData(AEEApplet *applet)
 
 {
-  code *UNRECOVERED_JUMPTABLE;
-  
-  FUN_0103ae48();
-  UNRECOVERED_JUMPTABLE = *(code **)(*(int *)(param_1 + 0x20) + 0xc);
-  if (UNRECOVERED_JUMPTABLE == (code *)0x0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x01039908. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*UNRECOVERED_JUMPTABLE)(param_1);
-  return;
+  SwerveGlobals *globals;
+
+  swv_RestoreSectionCaching();
+  globals = *(SwerveGlobals **)((uint8 *)applet + 0x20);
+  if (globals->pfnSavedFreeAppData != NULL)
+    /* the binary: a tail jump */
+    (**(void (**)(AEEApplet *))&globals->pfnSavedFreeAppData)(applet);
 }
 
 /* ==== 0x01039910  (file offset 0x39910)  swv_GetGlobal00 ============================================= */
@@ -53360,15 +53361,15 @@ void *thunk_swv_memset(void *destination,uint32 value,uint32 byteCount)
    engine globals (SwerveGlobals, 0x24 bytes, zeroed) and stores them in the HOST APPLET at
    GetAppInstance()+0x20 with pSwerve, then a zeroed 0x74-byte vtable cache at globals+8, and runs the
    engine's start-up FUN_010130ac (1: success). On success AddRefs IShell and IModule, *ppObj = it, passes
-   the globals, the object and the address of the stack word holding ppObj to FUN_0103aed8 (which returns
-   its argument; GUESS: a leftover of a debug build), and replaces the applet's pFreeAppData (+0x1C) with
-   its own clean-up (0x010398e8), saving the old one at globals+0xC; returns 0. Otherwise frees the object,
-   the globals and the cache (helper_free of NULL included; the applet keeps the freed globals) and returns
-   1 (no globals) or 2 (ENOMEMORY: no object, no cache, or the start-up failed). GUESS: name (swv_ = engine
-   code). Evidence: 0x01039df4 - 0x01039f94 (the `blx r0` first, `cmp r11, #0` / `cmpne r9` / `cmpne r10` /
-   `moveq r0, #1`, `mov r8, #1`, `cmp r6, #0x10` / `addcc`, the five PC-relative `str`, `stmib r4, {r0, r9,
-   r10}`, `bl 0x0100010c` twice, `cmp r0, #1` / `movne r8, #2` / `moveq r8, #0`, the three `bl 0x0103aed8`
-   with r6, r4, sp, the `bl 0x010398d0` frees of r4, r6, r7). */
+   the globals, the object and the address of the stack word holding ppObj to swv_SetSectionWriteBack (the
+   heap and stack sections made write-back cacheable; nothing in User mode), and replaces the applet's
+   pFreeAppData (+0x1C) with its own clean-up (swv_FreeAppData), saving the old one at globals+0xC; returns
+   0. Otherwise frees the object, the globals and the cache (helper_free of NULL included; the applet keeps
+   the freed globals) and returns 1 (no globals) or 2 (ENOMEMORY: no object, no cache, or the start-up
+   failed). GUESS: name (swv_ = engine code). Evidence: 0x01039df4 - 0x01039f94 (the `blx r0` first, `cmp
+   r11, #0` / `cmpne r9` / `cmpne r10` / `moveq r0, #1`, `mov r8, #1`, `cmp r6, #0x10` / `addcc`, the five
+   PC-relative `str`, `stmib r4, {r0, r9, r10}`, `bl 0x0100010c` twice, `cmp r0, #1` / `movne r8, #2` /
+   `moveq r8, #0`, the three `bl 0x0103aed8` with r6, r4, sp, the `bl 0x010398d0` frees of r4, r6, r7). */
 int swv_NewSwerve(int16 nSize,IShell *pIShell,IModule *pIModule,ISwerve **ppObj)
 
 {
@@ -53419,11 +53420,11 @@ int swv_NewSwerve(int16 nSize,IShell *pIShell,IModule *pIModule,ISwerve **ppObj)
         (*pIShell->pvt->AddRef)(pIShell);
         (*pIModule->pvt->AddRef)(pIModule);
         *ppObj = po;
-        FUN_0103aed8((undefined4)globals);
-        FUN_0103aed8((undefined4)po);
-        FUN_0103aed8((undefined4)&savedPpObj);
+        swv_SetSectionWriteBack(globals);
+        swv_SetSectionWriteBack(po);
+        swv_SetSectionWriteBack(&savedPpObj);
         (*(SwerveGlobals **)(applet + 0x20))->pfnSavedFreeAppData = *(void **)(applet + 0x1c);
-        *(uint32 *)(applet + 0x1c) = ADDRESS_OF_FUNCTION_010398e8_OFFSET + 0x1039f74;
+        *(uint32 *)(applet + 0x1c) = ADDRESS_OF_swv_FreeAppData_OFFSET + 0x1039f74;
       }
       else {
         helper_free(po);
@@ -53436,28 +53437,28 @@ int swv_NewSwerve(int16 nSize,IShell *pIShell,IModule *pIModule,ISwerve **ppObj)
 }
 
 /* ==== 0x01039FB4  (file offset 0x39FB4)  swv_WrapObject ============================================== */
-/* swv_WrapObject(pNative, ppOut) - wraps an engine object as a BREW interface {vtbl, native, refs}:
-   asks the native object for its type (virtual at vtbl+4, SwerveObjectType), builds that type's vtable
-   once (0x1c..0xe4 bytes, swv_InitVtbl_<Class>) and caches it in SwerveGlobals->pVtblCache, then sets the
-   3 shared slots (AddRef 0x01011f8c, Release 0x01012294, QueryInterface 0x01011fc4). GUESS: name. In
-   detail: error -1302 (NullPointerException; swv_Throw, which does not return) for a NULL ppOut;
-   *ppOut = NULL; a NULL pNative returns 0. Then, in an error frame: the type (the engine virtual call,
-   slot +4) picks the cache entry (the table of swv_GetVtblCache) and the vtable's size; a missing vtable
-   is allocated (swv_New), cleared (rt_memclr_w) and filled by the class's swv_InitVtbl_*. Type 0, 23 and
-   those above 28 return 0x1000d (GUESS: unsupported class) at once, the error frame left pushed as in the
-   binary (no swv_TryPop). The type is asked again for the interface: a Loader (28) gets 0x20 bytes
-   (cleared twice: rt_memclr_w, swv_memset), any other 0xc (zeroed when not NULL); {vtable, pNative, 0},
-   swvObj_AddRef, FUN_0103aed8 (GUESS: registers it), *ppOut, swv_TryPop; returns 0. On an error the
-   native object's count (+4) goes up and swv_NativeRelease drops it, helper_free is given r4 as setjmp
-   saved it (0: no vtable is freed) and 2 is returned. The binary has one block per type (a jump
+/* swv_WrapObject(pNative, ppOut) - wraps an engine object as a BREW interface {vtbl, native, refs}: asks
+   the native object for its type (virtual at vtbl+4, SwerveObjectType), builds that type's vtable once
+   (0x1c..0xe4 bytes, swv_InitVtbl_<Class>) and caches it in SwerveGlobals->pVtblCache, then sets the 3
+   shared slots (AddRef 0x01011f8c, Release 0x01012294, QueryInterface 0x01011fc4). GUESS: name. In detail:
+   error -1302 (NullPointerException; swv_Throw, which does not return) for a NULL ppOut; *ppOut = NULL; a
+   NULL pNative returns 0. Then, in an error frame: the type (the engine virtual call, slot +4) picks the
+   cache entry (the table of swv_GetVtblCache) and the vtable's size; a missing vtable is allocated
+   (swv_New), cleared (rt_memclr_w) and filled by the class's swv_InitVtbl_*. Type 0, 23 and those above 28
+   return 0x1000d (GUESS: unsupported class) at once, the error frame left pushed as in the binary (no
+   swv_TryPop). The type is asked again for the interface: a Loader (28) gets 0x20 bytes (cleared twice:
+   rt_memclr_w, swv_memset), any other 0xc (zeroed when not NULL); {vtable, pNative, 0}, swvObj_AddRef,
+   swv_SetSectionWriteBack on the wrapper (nothing in User mode), *ppOut, swv_TryPop; returns 0. On an
+   error the native object's count (+4) goes up and swv_NativeRelease drops it, helper_free is given r4 as
+   setjmp saved it (0: no vtable is freed) and 2 is returned. The binary has one block per type (a jump
    table); written here as one switch for the entry and size and one for the swv_InitVtbl_* call, the same
-   calls in the same order. Evidence: 0x01039fb4 - 0x0103a764 (`movs r8, r1` / `bleq 0x0102f7e0`, `str
-   sb, [r8]`, `mov r4, #0` / `bl 0x01025e98` / `bl 0x01000500`, `bl 0x0100500c`, `bl 0x0103999c`, `ldr
-   r2, [r1, #4]` / `blx r1`, `cmp r1, #0x1c` / `addls pc, pc, r1, lsl #2` with r0 = 0x1000d, the 26 blocks
-   (`ldr r4, [r5, #n]`, `bl 0x0102cc00`, `blne 0x01000130`, `bl` the init, `str r4, [r5, #n]`), the three
-   `str` at 0x0103a690 - 0x0103a6a8, the second `blx r1` / `cmp r0, #0x1c`, `bl 0x0100010c`, `stmne r0!,
-   {r1, r2}`, `stm r5, {r4, r6, sb}`, `bl 0x01011f8c`, `bl 0x0103aed8`, `str r5, [r8]`, `bl 0x01026298`,
-   and at 0x0103a73c the error path, `mov r0, r4` / `bl 0x01029910`, `mov r7, #2`). */
+   calls in the same order. Evidence: 0x01039fb4 - 0x0103a764 (`movs r8, r1` / `bleq 0x0102f7e0`, `str sb,
+   [r8]`, `mov r4, #0` / `bl 0x01025e98` / `bl 0x01000500`, `bl 0x0100500c`, `bl 0x0103999c`, `ldr r2, [r1,
+   #4]` / `blx r1`, `cmp r1, #0x1c` / `addls pc, pc, r1, lsl #2` with r0 = 0x1000d, the 26 blocks (`ldr r4,
+   [r5, #n]`, `bl 0x0102cc00`, `blne 0x01000130`, `bl` the init, `str r4, [r5, #n]`), the three `str` at
+   0x0103a690 - 0x0103a6a8, the second `blx r1` / `cmp r0, #0x1c`, `bl 0x0100010c`, `stmne r0!, {r1, r2}`,
+   `stm r5, {r4, r6, sb}`, `bl 0x01011f8c`, `bl 0x0103aed8`, `str r5, [r8]`, `bl 0x01026298`, and at
+   0x0103a73c the error path, `mov r0, r4` / `bl 0x01029910`, `mov r7, #2`). */
 int32 swv_WrapObject(void *pNative,ISwerveObject **ppOut)
 
 {
@@ -53576,7 +53577,7 @@ int32 swv_WrapObject(void *pNative,ISwerveObject **ppOut)
         po->pNative = pNative;
         po->m_nRefs = 0;
         swvObj_AddRef(po);
-        FUN_0103aed8((undefined4)po);
+        swv_SetSectionWriteBack(po);
         *ppOut = po;
         swv_TryPop();
       }
@@ -53916,37 +53917,140 @@ int32 swvLoader_ReadImageStream(ISwerveObject *po,const char *name,void **ppImag
   return result;
 }
 
-/* ==== 0x0103AE48  (file offset 0x3AE48)  FUN_0103ae48 ================================================ */
-/* WARNING: Removing unreachable block (ram,0x0103ae58) */
-/* WARNING: Removing unreachable block (ram,0x0103ae94) */
-/* WARNING: Removing unreachable block (ram,0x0103ae9c) */
-/* WARNING: Removing unreachable block (ram,0x0103aea4) */
-/* WARNING: Removing unreachable block (ram,0x0103aeb0) */
-/* WARNING: Removing unreachable block (ram,0x0103aec8) */
-
-void FUN_0103ae48(void)
+/* ==== 0x0103AE48  (file offset 0x3AE48)  swv_RestoreSectionCaching =================================== */
+/* GUESS: name. Undoes swv_SetSectionWriteBack: in a privileged mode, in System mode with every domain
+   manager and the data cache cleaned, writes each descriptor saved in
+   SwerveGlobals->savedSectionDescriptors (up to the first empty of the 5 slots) back into the MMU
+   first-level table at its own section (descriptor >> 20: an identity mapping), invalidates the data
+   TLB and clears the slot. Called on the engine's teardown, by ISwerve_Release and swv_FreeAppData. In
+   User mode, as khvcemu runs, it does nothing. Evidence: 0x0103ae48 - 0x0103aed4 (`mrs r4, apsr` / `tst
+   r4, #0xf`, `ldr r0, [r0, #0xc0]` / `blx r0` / `ldr r0, [r0, #0x20]` / `add r0, r0, #0x10`, `mrc p15,
+   #0, r1, c2, c0, #0`, `orr r2, r4, #0xc` / `msr cpsr_c, r2`, `mvn r3, #0` / `mcr p15, #0, r3, c3, c0,
+   #0`, `mrc p15, #0, apsr_nzcv, c7, c14, #3`, `mov r3, #5`, `lsr ip, lr, #0x14` / `str lr, [r1, ip, lsl
+   #2]`, `mcr p15, #0, r0, c8, c6, #0`, `str r5, [r0], #4`). */
+/* ---- The code behind the "unreachable block" warnings ---------------------------------------------
+ *
+ * The decompiler reduced this function to nothing, but the blocks it removed are real code: privileged
+ * MMU / cache maintenance behind a check of the processor mode (`mrs r4, cpsr; tst r4, #0xf; beq exit`).
+ * It took the low four CPSR bits to be 0, User mode (0x10), which is how khvcemu runs the game: there
+ * the function does nothing, and the C body below is that. In a privileged mode on the phone the whole
+ * function runs; it is reconstructed by hand here (from 0x0103ae48 - 0x0103aed4) so the removed code
+ * is not lost.
+ *
+ * The coprocessor and status-register accesses have no C equivalent. They are written as the calls of
+ * kh_mod.c engine_memory_set_caching (the same kind of code in kh.mod), each one instruction:
+ *   cpsr_read()                           mrs   rX, cpsr
+ *   cpsr_write_control(v)                 msr   cpsr_c, rX
+ *   cp15_read_translation_base()          mrc   p15, 0, rX, c2, c0, 0
+ *   cp15_read_domain_access()             mrc   p15, 0, rX, c3, c0, 0
+ *   cp15_write_domain_access(v)           mcr   p15, 0, rX, c3, c0, 0
+ *   cp15_dcache_test_clean_invalidate()   mrc   p15, 0, pc, c7, c14, 3  (ARM926; loops until clean)
+ *   cp15_invalidate_data_tlb(mva)         mcr   p15, 0, rX, c8, c6, 0
+ * GetAppInstance is the helper table's (+0xc0), as in swv_SetGlobal00.
+ *
+ * void swv_RestoreSectionCaching(void)
+ * {
+ *   uint32  mode = cpsr_read();
+ *   uint32 *slot;
+ *   uint32 *translationTable;
+ *   uint32  savedDomainAccess;
+ *   uint32  descriptor;
+ *   int32   remaining;
+ *
+ *   if ((mode & 0xf) == 0)                       // User mode: nothing to do
+ *     return;
+ *   slot = (*(SwerveGlobals **)((uint8 *)GetAppInstance() + 0x20))->savedSectionDescriptors;
+ *   translationTable = (uint32 *)(cp15_read_translation_base() & 0xffffc000);
+ *   cpsr_write_control(mode | 0xc);              // System mode
+ *   savedDomainAccess = cp15_read_domain_access();
+ *   cp15_write_domain_access(0xffffffff);        // every domain = manager
+ *   cp15_dcache_test_clean_invalidate();
+ *   for (remaining = 5; remaining != 0; remaining--) {
+ *     descriptor = *slot;
+ *     if (descriptor == 0)                       // the first free slot ends the list
+ *       break;
+ *     translationTable[descriptor >> 20] = descriptor;  // the saved one back (identity mapping)
+ *     cp15_invalidate_data_tlb((uint32)slot);    // the slot's address, not the section's (as written)
+ *     *slot++ = 0;
+ *   }
+ *   cp15_write_domain_access(savedDomainAccess);
+ *   cpsr_write_control(mode);
+ * }
+ */
+void swv_RestoreSectionCaching(void)
 
 {
-  return;
+  /* User mode: nothing (see above) */
 }
 
-/* ==== 0x0103AED8  (file offset 0x3AED8)  FUN_0103aed8 ================================================ */
-/* WARNING: Removing unreachable block (ram,0x0103aee8) */
-/* WARNING: Removing unreachable block (ram,0x0103af08) */
-/* WARNING: Removing unreachable block (ram,0x0103af28) */
-/* WARNING: Removing unreachable block (ram,0x0103af30) */
-/* WARNING: Removing unreachable block (ram,0x0103af34) */
-/* WARNING: Removing unreachable block (ram,0x0103af38) */
-/* WARNING: Removing unreachable block (ram,0x0103af3c) */
-/* WARNING: Removing unreachable block (ram,0x0103af54) */
-/* WARNING: Removing unreachable block (ram,0x0103af5c) */
-/* WARNING: Removing unreachable block (ram,0x0103af78) */
-/* WARNING: Removing unreachable block (ram,0x0103af80) */
-
-undefined4 FUN_0103aed8(undefined4 param_1)
+/* ==== 0x0103AED8  (file offset 0x3AED8)  swv_SetSectionWriteBack ===================================== */
+/* GUESS: name. Makes the 1 MB MMU section holding address write-back cacheable, keeping its old
+   descriptor for swv_RestoreSectionCaching: only in a privileged mode, only when the section's
+   first-level descriptor is a write-through section (C=1, B=0), and only while one of the 5 slots at
+   SwerveGlobals->savedSectionDescriptors is free; the descriptor is saved there and rewritten with C=1,
+   B=1, in System mode with every domain manager and the data cache cleaned. swv_NewSwerve calls it for
+   the globals, the ISwerve object and its own stack, and swv_WrapObject for every BREW wrapper: the
+   engine's heap and stack sections. Nothing is returned (r0 is left as the code used it). In User mode,
+   as khvcemu runs, it does nothing. Evidence: 0x0103aed8 - 0x0103af84 (`mrs r4, apsr` / `tst r4, #0xf`,
+   `mrc p15, #0, r1, c2, c0, #0` / `lsr r6, r0, #0x14` / `ldr r5, [r7, r6, lsl #2]`, `and r0, r5, #0xf`
+   / `cmp r0, #0xa`, `ldr r0, [r0, #0xc0]` / `blx r0` / `ldr r0, [r0, #0x20]` / `add r0, r0, #0x10` with
+   5, `orr r0, r4, #0xc` / `msr cpsr_c, r0`, `mvn r1, #0` / `mcr p15, #0, r1, c3, c0, #0`, `mrc p15, #0,
+   apsr_nzcv, c7, c14, #3`, `bic r1, r5, #0xf` / `orr r1, r1, #0xe` / `str`, `mcr p15, #0, r2, c8, c6,
+   #0`). */
+/* ---- The code behind the "unreachable block" warnings ---------------------------------------------
+ *
+ * The decompiler reduced this function to nothing, but the blocks it removed are real code: privileged
+ * MMU / cache maintenance behind a check of the processor mode (`mrs r4, cpsr; tst r4, #0xf; beq exit`).
+ * It took the low four CPSR bits to be 0, User mode (0x10), which is how khvcemu runs the game: there
+ * the function does nothing, and the C body below is that. In a privileged mode on the phone the whole
+ * function runs; it is reconstructed by hand here (from 0x0103aed8 - 0x0103af84) so the removed code
+ * is not lost.
+ *
+ * The coprocessor and status-register accesses have no C equivalent. They are written as the calls of
+ * kh_mod.c engine_memory_set_caching (the same kind of code in kh.mod), each one instruction:
+ *   cpsr_read()                           mrs   rX, cpsr
+ *   cpsr_write_control(v)                 msr   cpsr_c, rX
+ *   cp15_read_translation_base()          mrc   p15, 0, rX, c2, c0, 0
+ *   cp15_read_domain_access()             mrc   p15, 0, rX, c3, c0, 0
+ *   cp15_write_domain_access(v)           mcr   p15, 0, rX, c3, c0, 0
+ *   cp15_dcache_test_clean_invalidate()   mrc   p15, 0, pc, c7, c14, 3  (ARM926; loops until clean)
+ *   cp15_invalidate_data_tlb(mva)         mcr   p15, 0, rX, c8, c6, 0
+ * GetAppInstance is the helper table's (+0xc0), as in swv_SetGlobal00.
+ *
+ * void swv_SetSectionWriteBack(const void *address)
+ * {
+ *   uint32  mode = cpsr_read();
+ *   uint32 *translationTable;
+ *   uint32  descriptor;
+ *   uint32 *slot;
+ *   int32   remaining;
+ *   uint32  savedDomainAccess;
+ *
+ *   if ((mode & 0xf) == 0)                       // User mode: nothing to do
+ *     return;
+ *   translationTable = (uint32 *)(cp15_read_translation_base() & 0xffffc000);
+ *   descriptor = translationTable[(uint32)address >> 20];
+ *   if ((descriptor & 0xf) != 0xa)               // only a write-through section (C=1, B=0)
+ *     return;
+ *   slot = (*(SwerveGlobals **)((uint8 *)GetAppInstance() + 0x20))->savedSectionDescriptors;
+ *   for (remaining = 5; *slot != 0; slot++)      // the first free one of the 5 slots
+ *     if (--remaining == 0)
+ *       return;                                  // all 5 in use: nothing changed
+ *   *slot = descriptor;
+ *   cpsr_write_control(mode | 0xc);              // System mode (from SVC, IRQ, ...)
+ *   savedDomainAccess = cp15_read_domain_access();
+ *   cp15_write_domain_access(0xffffffff);        // every domain = manager (no permission checks)
+ *   cp15_dcache_test_clean_invalidate();
+ *   translationTable[(uint32)address >> 20] = (descriptor & ~0xfu) | 0xe;  // write-back (C=1, B=1)
+ *   cp15_invalidate_data_tlb(0);                 // r2, 0 here: not the section's address (as written)
+ *   cp15_write_domain_access(savedDomainAccess);
+ *   cpsr_write_control(mode);
+ * }
+ */
+void swv_SetSectionWriteBack(const void *address)
 
 {
-  return param_1;
+  /* User mode: nothing (see above); address is only read in a privileged mode */
 }
 
 /* ==== 0x0103AF88  (file offset 0x3AF88)  swv_SetGlobal00 ============================================= */

@@ -1459,7 +1459,7 @@ bool thunk_FUN_01039670(undefined4 *param_1);
 undefined4 FUN_010395b4(undefined4 param_1,undefined4 param_2,int *param_3);
 bool FUN_01039670(undefined4 *param_1);
 undefined4 FUN_010396cc(int param_1,int param_2,undefined4 *param_3);
-void FUN_010398e8(int param_1);
+void swv_FreeAppData(AEEApplet *applet);   /* 0x010398E8 GUESS: name, see swv21brew.c */
 int32 swvLoader_GetObject(ISwerveObject *po,int32 index,ISwerveObject **ppo);   /* 0x010399C4 GUESS: name, see swv21brew.c */
 int32 swvLoader_GetObjectCount(ISwerveObject *po,int32 *pCount);   /* 0x01039A10 GUESS: name, see swv21brew.c */
 int32 swvLoader_LoadBuffer(ISwerveObject *po,int32 length,const uint8 *data);   /* 0x01039A28 GUESS: name, see swv21brew.c */
@@ -1468,8 +1468,8 @@ int32 swvLoader_FetchExternalReferences(ISwerveObject *po,const char *name);   /
 void * thunk_swv_memcpy(void *destination,const void *source,uint32 byteCount);   /* 0x01039DEC */
 int FUN_0103a77c(int param_1,int param_2,void **param_3);
 int32 swvLoader_ReadImageStream(ISwerveObject *po,const char *name,void **ppImage);   /* 0x0103AD28 GUESS: name, see swv21brew.c */
-void FUN_0103ae48(void);
-undefined4 FUN_0103aed8(undefined4 param_1);
+void swv_RestoreSectionCaching(void);   /* 0x0103AE48 GUESS: name, see swv21brew.c */
+void swv_SetSectionWriteBack(const void *address);   /* 0x0103AED8 GUESS: name, see swv21brew.c */
 int32 swv_IsRelativePath(const char *path);   /* 0x0103AFB4 GUESS: name, see swv21brew.c */
 int32 swvLoader_ReadArchiveEntry(ISwerveObject *po,const char *name,int32 size,uint8 *buffer,int32 *pLength);   /* 0x0103AFF8 GUESS: name, see swv21brew.c */
 int32 swvLoader_ReadFile(ISwerveObject *po,const char *name,int32 size,uint8 *buffer,int32 *pLength);   /* 0x0103B0A4 GUESS: name, see swv21brew.c */
@@ -2356,7 +2356,7 @@ uint FUN_0103e908(uint param_1,uint param_2,uint param_3,uint param_4);
 #define ADDRESS_OF_ISwerve_GetVersion_OFFSET 0xFFFEABD8   /* was DAT_01039fa4 (word at 0x01039FA4); PC-relative offset: + 0x1039e90 (the pc) = 0x01024A68 */
 #define ADDRESS_OF_ISwerve_GetPixelFormat_OFFSET 0xFFFEAB80   /* was DAT_01039fa8 (word at 0x01039FA8); PC-relative offset: + 0x1039e9c (the pc) = 0x01024A1C */
 #define ADDRESS_OF_ISwerve_CreateObject_OFFSET 0xFFFEA8F4   /* was DAT_01039fac (word at 0x01039FAC); PC-relative offset: + 0x1039ea8 (the pc) = 0x0102479C */
-#define ADDRESS_OF_FUNCTION_010398e8_OFFSET 0xFFFFF974   /* was DAT_01039fb0 (word at 0x01039FB0); PC-relative offset: + 0x1039f74 (the pc) = 0x010398E8 */
+#define ADDRESS_OF_swv_FreeAppData_OFFSET 0xFFFFF974   /* was DAT_01039fb0 (word at 0x01039FB0); PC-relative offset: + 0x1039f74 (the pc) = 0x010398E8 */
 #define ADDRESS_OF_swvObj_AddRef_OFFSET 0xFFFD78F8   /* was DAT_0103a770 (word at 0x0103A770); PC-relative offset: + 0x103a694 (the pc) = 0x01011F8C */
 #define ADDRESS_OF_swvObj_Release_OFFSET 0xFFFD7BF4   /* was DAT_0103a774 (word at 0x0103A774); PC-relative offset: + 0x103a6a0 (the pc) = 0x01012294 */
 #define ADDRESS_OF_swvObj_QueryInterface_OFFSET 0xFFFD7918   /* was DAT_0103a778 (word at 0x0103A778); PC-relative offset: + 0x103a6ac (the pc) = 0x01011FC4 */

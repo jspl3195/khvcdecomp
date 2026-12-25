@@ -1106,8 +1106,8 @@ typedef struct SwvRect {
 /* ---- engine globals ------------------------------------------------------------------------
  * Swerve has no writable statics either: swv_NewSwerve allocates this 0x24-byte block and
  * stores it in the *host applet* at GetAppInstance()+0x20 (KHApp.pSwerveGlobals). It also
- * replaces the applet's pFreeAppData (+0x1c) with its own clean-up, keeping the old value here
- * and restoring it in ISwerve_Release. */
+ * replaces the applet's pFreeAppData (+0x1c) with its own clean-up (swv_FreeAppData), keeping
+ * the old value here and restoring it in ISwerve_Release. */
 typedef struct SwerveGlobals {
     uint32   field_00;        /* +0x00 read/written by swv_GetGlobal00 / swv_SetGlobal00 (0x01039910 /
                                  0x0103af88); meaning not identified */
@@ -1115,7 +1115,10 @@ typedef struct SwerveGlobals {
     void   **pVtblCache;      /* +0x08 0x74-byte array (29 entries): BREW vtables built per object type
                                  (swv_GetVtblCache 0x0103999c); freed in ISwerve_Release */
     void    *pfnSavedFreeAppData; /* +0x0c the applet's previous pFreeAppData */
-    uint32   field_10[5];     /* +0x10 .. +0x23 */
+    uint32   savedSectionDescriptors[5];
+                              /* +0x10 .. +0x23 MMU first-level section descriptors as they were
+                                 before swv_SetSectionWriteBack made them write-back (privileged mode
+                                 only), 0 = free; put back by swv_RestoreSectionCaching */
 } SwerveGlobals;
 
 #endif /* SWV_TYPES_H */
