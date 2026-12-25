@@ -915,10 +915,10 @@ undefined8 FUN_01023e44(int param_1,int param_2,int param_3,int param_4,int para
 void FUN_01023f30(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void FUN_01023f50(int param_1,int param_2,undefined4 *param_3);
 void swvPolygonMode_SetTwoSidedLightingValue(uint8 *mode,int32 enable);   /* 0x01023FB4 GUESS: name, see swv21brew.c */
-void FUN_01023fc4(int param_1,int param_2);
+void swvWorld_SetActiveCameraValue(uint8 *world,uint8 *camera);   /* 0x01023FC4 JSR-184 1.1, see swv21brew.c */
 void swvSprite3D_SetAppearanceValue(uint8 *sprite,uint8 *appearance);   /* 0x01023FF4 JSR-184 1.1, see swv21brew.c */
 void swvRenderer_BindGraphics3D(uint8 *renderer,uint8 *graphics);   /* 0x01024058 GUESS: name, see swv21brew.c */
-void FUN_010240fc(int param_1,int param_2);
+void swvWorld_SetBackgroundValue(uint8 *world,uint8 *background);   /* 0x010240FC JSR-184 1.1, see swv21brew.c */
 void swvBackground_SetImageValue(uint8 *background,uint8 *image);   /* 0x0102412C GUESS: name, see swv21brew.c */
 void swvSprite3D_SetImageValue(uint8 *sprite,uint8 *image);   /* 0x010241F4 JSR-184 1.1, see swv21brew.c */
 void swvRaster_SetAlphaTarget(uint8 *raster,uint8 *alpha,int32 stride);   /* 0x01024274 GUESS: name, see swv21brew.c */
@@ -1530,10 +1530,10 @@ void swvVertexBuffer_SetDefaultColor(ISwerveObject *po,uint32 argb);   /* 0x0103
 int32 swvVertexBuffer_SetNormals(ISwerveObject *po,ISwerveObject *normals);   /* 0x0103CFF0 JSR-184 1.1, see swv21brew.c */
 int32 swvVertexBuffer_SetPositions(ISwerveObject *po,ISwerveObject *positions,uint32 scale,int32 length,const uint32 *bias);   /* 0x0103D05C JSR-184 1.1, see swv21brew.c */
 int32 swvVertexBuffer_SetTexCoords(ISwerveObject *po,uint32 index,ISwerveObject *texCoords,uint32 scale,int32 length,const uint32 *bias);   /* 0x0103D0F0 JSR-184 1.1, see swv21brew.c */
-int FUN_0103d1ec(int param_1,ISwerveObject **param_2);
-int FUN_0103d258(int param_1,ISwerveObject **param_2);
-undefined4 FUN_0103d314(int param_1,int param_2);
-void FUN_0103d398(int param_1,int param_2);
+int32 swvWorld_GetActiveCamera(ISwerveObject *po,ISwerveObject **ppo);   /* 0x0103D1EC JSR-184 1.1, see swv21brew.c */
+int32 swvWorld_GetBackground(ISwerveObject *po,ISwerveObject **ppo);   /* 0x0103D258 JSR-184 1.1, see swv21brew.c */
+int32 swvWorld_SetActiveCamera(ISwerveObject *po,ISwerveObject *pCamera);   /* 0x0103D314 JSR-184 1.1, see swv21brew.c */
+void swvWorld_SetBackground(ISwerveObject *po,ISwerveObject *pBackground);   /* 0x0103D398 JSR-184 1.1, see swv21brew.c */
 void *zcalloc(void *opaque,uint32 items,uint32 size);   /* 0x0103D3B8 zlib 1.1.4, see swv21brew.c */
 void zcfree(void *opaque,void *ptr);   /* 0x0103D3C0 zlib 1.1.4, see swv21brew.c */
 uint32 swv_d2f(float64 x);   /* 0x0103D3D4 */
@@ -2413,10 +2413,10 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define ADDRESS_OF_swvVertexBuffer_SetPositions_OFFSET 0x00000134   /* was DAT_0103cf64 (word at 0x0103CF64); PC-relative offset: + 0x103cf28 (the pc) = 0x0103D05C */
 #define ADDRESS_OF_swvVertexBuffer_GetTexCoords_OFFSET 0xFFFFFEE0   /* was DAT_0103cf68 (word at 0x0103CF68); PC-relative offset: + 0x103cf34 (the pc) = 0x0103CE14 */
 #define ADDRESS_OF_swvVertexBuffer_SetTexCoords_OFFSET 0x000001B0   /* was DAT_0103cf6c (word at 0x0103CF6C); PC-relative offset: + 0x103cf40 (the pc) = 0x0103D0F0 */
-#define ADDRESS_OF_FUNCTION_0103d1ec_OFFSET 0xFFFFFF10   /* was DAT_0103d304 (word at 0x0103D304); PC-relative offset: + 0x103d2dc (the pc) = 0x0103D1EC */
-#define ADDRESS_OF_FUNCTION_0103d314_OFFSET 0x0000002C   /* was DAT_0103d308 (word at 0x0103D308); PC-relative offset: + 0x103d2e8 (the pc) = 0x0103D314 */
-#define ADDRESS_OF_FUNCTION_0103d258_OFFSET 0xFFFFFF64   /* was DAT_0103d30c (word at 0x0103D30C); PC-relative offset: + 0x103d2f4 (the pc) = 0x0103D258 */
-#define ADDRESS_OF_FUNCTION_0103d398_OFFSET 0x00000098   /* was DAT_0103d310 (word at 0x0103D310); PC-relative offset: + 0x103d300 (the pc) = 0x0103D398 */
+#define ADDRESS_OF_swvWorld_GetActiveCamera_OFFSET 0xFFFFFF10   /* was DAT_0103d304 (word at 0x0103D304); PC-relative offset: + 0x103d2dc (the pc) = 0x0103D1EC */
+#define ADDRESS_OF_swvWorld_SetActiveCamera_OFFSET 0x0000002C   /* was DAT_0103d308 (word at 0x0103D308); PC-relative offset: + 0x103d2e8 (the pc) = 0x0103D314 */
+#define ADDRESS_OF_swvWorld_GetBackground_OFFSET 0xFFFFFF64   /* was DAT_0103d30c (word at 0x0103D30C); PC-relative offset: + 0x103d2f4 (the pc) = 0x0103D258 */
+#define ADDRESS_OF_swvWorld_SetBackground_OFFSET 0x00000098   /* was DAT_0103d310 (word at 0x0103D310); PC-relative offset: + 0x103d300 (the pc) = 0x0103D398 */
 #define WORD_HEXADECIMAL_04000088 0x04000088   /* was DAT_0103d588 (word at 0x0103D588); value 0x04000088 (67109000) */
 #define DOUBLE_EXPONENT_MASK_SHIFTED 0xFFE00000u  /* was DAT_0103da40 (word at 0x0103DA40), in the soft-float library's literal pool: a double's exponent mask 0x7FF00000 shifted left by 1, to match a high word shifted left by 1; (MASK & ~(hi << 1)) == 0: the operand is Inf or NaN (kh_mod.h's, the same) */
 #define DOUBLE_ADD_FINITE_OPERANDS_CODE 0x10000011u  /* was DAT_0103da44 (word at 0x0103DA44): the double add's control word for finite operands (0x11 add, double precision; 0x10000000 overflow), kh_mod.h's, the same */

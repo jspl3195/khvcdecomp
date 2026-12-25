@@ -5972,7 +5972,7 @@ int FUN_01007b94(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
   FUN_01006da4(iVar1,param_1);
   if (*(int *)(param_1 + 0x88) != 0) {
     uVar2 = FUN_0100ed84(*(int *)(param_1 + 0x88),param_1,iVar1);
-    FUN_01023fc4(iVar1,uVar2);
+    swvWorld_SetActiveCameraValue((uint8 *)iVar1,(uint8 *)uVar2);
   }
   iVar3 = *(int *)(iVar1 + 0x8c);
   iVar4 = *(int *)(param_1 + 0x8c);
@@ -31243,25 +31243,22 @@ void swvPolygonMode_SetTwoSidedLightingValue(uint8 *mode,int32 enable)
   swvPolygonMode_SetFlags(mode,value);
 }
 
-/* ==== 0x01023FC4  (file offset 0x23FC4)  FUN_01023fc4 ================================================ */
-void FUN_01023fc4(int param_1,int param_2)
+/* ==== 0x01023FC4  (file offset 0x23FC4)  swvWorld_SetActiveCameraValue =============================== */
+/* JSR-184 1.1, World.setActiveCamera, native: the World world's active camera (+0x88) becomes camera, kept
+   by reference on the +4 parts through FUN_01004848 (the new one's count taken, the old one released).
+   Called by swvWorld_SetActiveCamera (slot 50), which refuses NULL, and by FUN_01007b94 (the World's copy,
+   with the copied camera). Evidence: 0x01023fc4 - 0x01023ff0 (`ldr r0, [r0, #0x88]`, `addne r1, r1, #4`,
+   `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` / `str r0, [r4, #0x88]`). Verified with
+   swvWorld_SetBackground (see there). */
+void swvWorld_SetActiveCameraValue(uint8 *world,uint8 *camera)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 0x88);
-  if (param_2 != 0) {
-    param_2 = param_2 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar1 = FUN_01004848(iVar1,param_2);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(int *)(param_1 + 0x88) = iVar1;
-  return;
+  uint8 *old = *(uint8 **)(world + 0x88);
+  uint8 *kept;
+
+  kept = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
+                               camera != NULL ? (int32)(camera + 4) : 0);
+  *(uint8 **)(world + 0x88) = kept != NULL ? kept - 4 : NULL;
 }
 
 /* ==== 0x01023FF4  (file offset 0x23FF4)  swvSprite3D_SetAppearanceValue ============================== */
@@ -31333,25 +31330,21 @@ void swvRenderer_BindGraphics3D(uint8 *renderer,uint8 *graphics)
   swvRaster_SetDepthBufferEnabled(*(uint8 **)(renderer + 8),*(int32 *)(graphics + 0x9c));
 }
 
-/* ==== 0x010240FC  (file offset 0x240FC)  FUN_010240fc ================================================ */
-void FUN_010240fc(int param_1,int param_2)
+/* ==== 0x010240FC  (file offset 0x240FC)  swvWorld_SetBackgroundValue ================================= */
+/* JSR-184 1.1, World.setBackground, native: the World world's background (+0x8c) becomes background (NULL
+   allowed), kept by reference on the +4 parts through FUN_01004848 (the new one's count taken, the old one
+   released). Called by swvWorld_SetBackground (slot 52, a tail jump). Evidence: 0x010240fc - 0x01024128
+   (`ldr r0, [r0, #0x8c]`, `addne r1, r1, #4`, `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` /
+   `str r0, [r4, #0x8c]`). Verified with swvWorld_SetBackground (see there). */
+void swvWorld_SetBackgroundValue(uint8 *world,uint8 *background)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 0x8c);
-  if (param_2 != 0) {
-    param_2 = param_2 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar1 = FUN_01004848(iVar1,param_2);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(int *)(param_1 + 0x8c) = iVar1;
-  return;
+  uint8 *old = *(uint8 **)(world + 0x8c);
+  uint8 *kept;
+
+  kept = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
+                               background != NULL ? (int32)(background + 4) : 0);
+  *(uint8 **)(world + 0x8c) = kept != NULL ? kept - 4 : NULL;
 }
 
 /* ==== 0x0102412C  (file offset 0x2412C)  swvBackground_SetImageValue ================================= */
@@ -55128,60 +55121,70 @@ int32 swv_Create_World(void **ppObj)
   return result;
 }
 
-/* ==== 0x0103D1EC  (file offset 0x3D1EC)  FUN_0103d1ec ================================================ */
-int FUN_0103d1ec(int param_1,ISwerveObject **param_2)
+/* ==== 0x0103D1EC  (file offset 0x3D1EC)  swvWorld_GetActiveCamera ==================================== */
+/* JSR-184 1.1, World.getActiveCamera: ISwerveObject slot 49 (+0xc4) of World (kh_types.h
+   SwerveWorldVtbl.GetActiveCamera): in an error frame, the native World's active camera (+0x88; NULL kept)
+   wrapped (swv_WrapObject, the camera's +4 part) into *ppo. Returns swv_WrapObject's result, or on an
+   error its result code (swv_ErrorToResult). Evidence: 0x0103d1ec - 0x0103d254 (`ldr r0, [r4, #4]` /
+   `subne r0, r0, #4`, `ldr r0, [r0, #0x88]` / `addne r0, r0, #4`, `bl 0x01039fb4`, `bl 0x0103976c`).
+   Verified against the binary under emulation (see swvWorld_SetBackground). */
+int32 swvWorld_GetActiveCamera(ISwerveObject *po,ISwerveObject **ppo)
 
 {
-  int iVar1;
-  void *pNative;
-  undefined1 auStack_94 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_94));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_94);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    pNative = *(void **)(iVar1 + 0x88);
-    if (pNative != (void *)0x0) {
-      pNative = (void *)((int)pNative + 4);
-    }
-    iVar1 = swv_WrapObject(pNative,param_2);
+  int32 result;
+  int32 error;
+  uint8 *world;
+  uint8 *camera;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    world = (uint8 *)po->pNative;
+    if (world != NULL)
+      world -= 4;
+    camera = *(uint8 **)(world + 0x88);
+    if (camera != NULL)
+      camera += 4;
+    result = swv_WrapObject(camera,ppo);
     swv_TryPop();
   }
-  else {
-    iVar1 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return iVar1;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0103D258  (file offset 0x3D258)  FUN_0103d258 ================================================ */
-int FUN_0103d258(int param_1,ISwerveObject **param_2)
+/* ==== 0x0103D258  (file offset 0x3D258)  swvWorld_GetBackground ====================================== */
+/* JSR-184 1.1, World.getBackground: ISwerveObject slot 51 (+0xcc) of World (kh_types.h
+   SwerveWorldVtbl.GetBackground): in an error frame, the native World's background (+0x8c; NULL kept, the
+   spec's default) wrapped (swv_WrapObject, the background's +4 part) into *ppo. Returns swv_WrapObject's
+   result, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103d258 - 0x0103d2c0 (`ldr r0,
+   [r0, #0x8c]` / `addne r0, r0, #4`, `bl 0x01039fb4`, `bl 0x0103976c`). Verified against the binary under
+   emulation (see swvWorld_SetBackground). */
+int32 swvWorld_GetBackground(ISwerveObject *po,ISwerveObject **ppo)
 
 {
-  int iVar1;
-  void *pNative;
-  undefined1 auStack_94 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_94));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_94);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    pNative = *(void **)(iVar1 + 0x8c);
-    if (pNative != (void *)0x0) {
-      pNative = (void *)((int)pNative + 4);
-    }
-    iVar1 = swv_WrapObject(pNative,param_2);
+  int32 result;
+  int32 error;
+  uint8 *world;
+  uint8 *background;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    world = (uint8 *)po->pNative;
+    if (world != NULL)
+      world -= 4;
+    background = *(uint8 **)(world + 0x8c);
+    if (background != NULL)
+      background += 4;
+    result = swv_WrapObject(background,ppo);
     swv_TryPop();
   }
-  else {
-    iVar1 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return iVar1;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0103D2C4  (file offset 0x3D2C4)  swv_InitVtbl_World ========================================== */
@@ -55193,81 +55196,72 @@ void swv_InitVtbl_World(void **pVtbl)
                        swv_WrapObject for internal object type 22 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names not yet identified. */
   swv_InitVtbl_Group(pVtbl);
-  pVtbl[0x31] = (void *)(ADDRESS_OF_FUNCTION_0103d1ec_OFFSET + 0x103d2dc);
-  pVtbl[0x32] = (void *)(ADDRESS_OF_FUNCTION_0103d314_OFFSET + 0x103d2e8);
-  pVtbl[0x33] = (void *)(ADDRESS_OF_FUNCTION_0103d258_OFFSET + 0x103d2f4);
-  pVtbl[0x34] = (void *)(ADDRESS_OF_FUNCTION_0103d398_OFFSET + 0x103d300);
+  pVtbl[0x31] = (void *)(ADDRESS_OF_swvWorld_GetActiveCamera_OFFSET + 0x103d2dc);
+  pVtbl[0x32] = (void *)(ADDRESS_OF_swvWorld_SetActiveCamera_OFFSET + 0x103d2e8);
+  pVtbl[0x33] = (void *)(ADDRESS_OF_swvWorld_GetBackground_OFFSET + 0x103d2f4);
+  pVtbl[0x34] = (void *)(ADDRESS_OF_swvWorld_SetBackground_OFFSET + 0x103d300);
   return;
 }
 
-/* ==== 0x0103D314  (file offset 0x3D314)  FUN_0103d314 ================================================ */
-undefined4 FUN_0103d314(int param_1,int param_2)
+/* ==== 0x0103D314  (file offset 0x3D314)  swvWorld_SetActiveCamera ==================================== */
+/* JSR-184 1.1, World.setActiveCamera: ISwerveObject slot 50 (+0xc8) of World (kh_types.h
+   SwerveWorldVtbl.SetActiveCamera): in an error frame, error -1302 (NullPointerException, as the spec
+   says; swv_Throw, which does not return) without a camera (or one without a native object), then
+   swvWorld_SetActiveCameraValue(the native World, the camera's native object). The spec's other condition,
+   the camera a descendant of the World, is checked at render time, not here. Returns 0, or on an error its
+   result code (swv_ErrorToResult). Evidence: 0x0103d314 - 0x0103d390 (`movs r6, r0` / `subne r6, r0, #4`,
+   `movs r0, r5` / `ldrne r0, [r5, #4]` / `subne r5, r0, #4`, `cmp r5, #0` / `ldreq r0` -1302 / `bleq
+   0x0102f7e0`, `bl 0x01023fc4`, `mov r4, #0`). Verified against the binary under emulation (see
+   swvWorld_SetBackground). */
+int32 swvWorld_SetActiveCamera(ISwerveObject *po,ISwerveObject *pCamera)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_98 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_2 != 0) {
-      iVar2 = *(int *)(param_2 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    if (iVar2 == 0) {
+  int32 result = 0;
+  int32 error;
+  uint8 *world;
+  uint8 *camera;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    world = (uint8 *)po->pNative;
+    if (world != NULL)
+      world -= 4;
+    camera = pCamera != NULL ? (uint8 *)pCamera->pNative : NULL;
+    if (camera != NULL)
+      camera -= 4;
+    if (camera == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    FUN_01023fc4(iVar1,iVar2);
+    swvWorld_SetActiveCameraValue(world,camera);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0103D398  (file offset 0x3D398)  FUN_0103d398 ================================================ */
-void FUN_0103d398(int param_1,int param_2)
+/* ==== 0x0103D398  (file offset 0x3D398)  swvWorld_SetBackground ====================================== */
+/* JSR-184 1.1, World.setBackground: ISwerveObject slot 52 (+0xd0) of World (kh_types.h
+   SwerveWorldVtbl.SetBackground): swvWorld_SetBackgroundValue(the native World, the background's native
+   object; NULL allowed, as the spec says: the defaults clear the frame buffer); no error frame, a tail
+   jump (Ghidra had pasted the native's code here). Evidence: 0x0103d398 - 0x0103d3b4 (`ldr r0, [r0, #4]` /
+   `subne r0, r0, #4`, `cmp r1, #0` / `ldrne r1, [r1, #4]` / `subne r1, r1, #4`, `b 0x010240fc`). Verified
+   with swvWorld_GetActiveCamera, swvWorld_GetBackground, swvWorld_SetActiveCamera and the two natives
+   against the binary under emulation (unicorn, every callee stubbed, error frames entered and failed):
+   6,000 cases, every call, its arguments, the stores and the result the same, 0 mismatches. */
+void swvWorld_SetBackground(ISwerveObject *po,ISwerveObject *pBackground)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  
-  iVar2 = *(int *)(param_1 + 4);
-  if (iVar2 != 0) {
-    iVar2 = iVar2 + -4;
-  }
-  iVar3 = 0;
-  if (param_2 != 0) {
-    iVar3 = *(int *)(param_2 + 4);
-  }
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  iVar1 = *(int *)(iVar2 + 0x8c);
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar3 = FUN_01004848(iVar1,iVar3);
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  *(int *)(iVar2 + 0x8c) = iVar3;
-  return;
+  uint8 *world = (uint8 *)po->pNative;
+  uint8 *background;
+
+  if (world != NULL)
+    world -= 4;
+  background = pBackground != NULL ? (uint8 *)pBackground->pNative : NULL;
+  if (background != NULL)
+    background -= 4;
+  swvWorld_SetBackgroundValue(world,background);
 }
 
 /* ==== 0x0103D3B8  (file offset 0x3D3B8)  zcalloc ===================================================== */
