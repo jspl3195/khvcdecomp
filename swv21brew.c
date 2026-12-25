@@ -383,18 +383,18 @@ void swv_longjmp(uint32 *env,int32 val)
 }
 
 /* ==== 0x01000550  (file offset 0x00550)  math_cos ==================================================== */
-/* GUESS: name (the routine is certain: the C library's cos, fdlibm's cos). |x| <= pi/4 (the high word
-   up to QUARTER_PI_HIGH_WORD): the cosine kernel math_kernel_cos of x and 0.0. +-Inf sets errno to EDOM
-   (set_errno) and gives the quiet NaN NAN_DOUBLE_*; a NaN gives x + x. Otherwise rem_pio2
-   (math_rem_pio2) reduces x to y[0] + y[1] and n, and by n mod 4: the cosine kernel (0), minus the sine
-   kernel math_kernel_sin (1), minus the cosine kernel (2), the sine kernel (3), of y. The 0 case and
-   |x| <= pi/4 share the kernel's call (0x01000570). The range tests are the binary's two-step compares,
-   written as single ones (Ghidra had read a fourth argument for rem_pio2, r3, which it does not take).
-   Called by FUN_0100e4e8, FUN_01012908 and FUN_01028344. The same code, word for word apart from the
-   branch and call offsets, as kh.mod's math_cos (0x001007F4; kh_mod.c), from which this rewrite is
-   taken. Verified against the binary under emulation (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and
-   the trap float_raise_exception stubbed): 100,000 cases (special values, the status words, edge and
-   random arguments), the result, the status word, errno and the calls the same, 0 mismatches. */
+/* GUESS: name (the routine is certain: the C library's cos, fdlibm's cos). |x| <= pi/4 (the high word up
+   to QUARTER_PI_HIGH_WORD): the cosine kernel math_kernel_cos of x and 0.0. +-Inf sets errno to EDOM
+   (set_errno) and gives the quiet NaN NAN_DOUBLE_*; a NaN gives x + x. Otherwise rem_pio2 (math_rem_pio2)
+   reduces x to y[0] + y[1] and n, and by n mod 4: the cosine kernel (0), minus the sine kernel
+   math_kernel_sin (1), minus the cosine kernel (2), the sine kernel (3), of y. The 0 case and |x| <= pi/4
+   share the kernel's call (0x01000570). The range tests are the binary's two-step compares, written as
+   single ones (Ghidra had read a fourth argument for rem_pio2, r3, which it does not take). Called by
+   FUN_0100e4e8, FUN_01012908 and swvQuaternion_SetAngleAxis. The same code, word for word apart from the
+   branch and call offsets, as kh.mod's math_cos (0x001007F4; kh_mod.c), from which this rewrite is taken.
+   Verified against the binary under emulation (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap
+   float_raise_exception stubbed): 100,000 cases (special values, the status words, edge and random
+   arguments), the result, the status word, errno and the calls the same, 0 mismatches. */
 float64 math_cos(float64 x)
 
 {
@@ -469,18 +469,18 @@ uint32 double_to_float_checked(float64 x)
 }
 
 /* ==== 0x01000728  (file offset 0x00728)  math_sin ==================================================== */
-/* GUESS: name (the routine is certain: the C library's sin, fdlibm's sin). |x| <= pi/4 (the high word
-   up to QUARTER_PI_HIGH_WORD): the sine kernel math_kernel_sin of x, 0.0 and 0 (no tail). +-Inf sets
-   errno to EDOM (set_errno) and gives the quiet NaN NAN_DOUBLE_*; a NaN gives x + x. Otherwise rem_pio2
-   (math_rem_pio2) reduces x to y[0] + y[1] and n, and by n mod 4: the sine kernel with the tail (0),
-   the cosine kernel math_kernel_cos (1), minus the sine kernel (2), minus the cosine kernel (3), of y.
-   The 0 case and |x| <= pi/4 share the kernel's call (0x010007d8). The range tests are the binary's
-   two-step compares, written as single ones. Called by FUN_0100e4e8, FUN_01024338 and FUN_01028344. The
-   same code, word for word apart from the branch and call offsets, as kh.mod's math_sin (0x001008D0;
+/* GUESS: name (the routine is certain: the C library's sin, fdlibm's sin). |x| <= pi/4 (the high word up
+   to QUARTER_PI_HIGH_WORD): the sine kernel math_kernel_sin of x, 0.0 and 0 (no tail). +-Inf sets errno to
+   EDOM (set_errno) and gives the quiet NaN NAN_DOUBLE_*; a NaN gives x + x. Otherwise rem_pio2
+   (math_rem_pio2) reduces x to y[0] + y[1] and n, and by n mod 4: the sine kernel with the tail (0), the
+   cosine kernel math_kernel_cos (1), minus the sine kernel (2), minus the cosine kernel (3), of y. The 0
+   case and |x| <= pi/4 share the kernel's call (0x010007d8). The range tests are the binary's two-step
+   compares, written as single ones. Called by FUN_0100e4e8, FUN_01024338 and swvQuaternion_SetAngleAxis.
+   The same code, word for word apart from the branch and call offsets, as kh.mod's math_sin (0x001008D0;
    kh_mod.c), from which this rewrite is taken. Verified against the binary under emulation (unicorn;
-   swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap float_raise_exception stubbed): 100,000 cases
-   (special values, the status words, edge and random arguments), the result, the status word, errno and
-   the calls the same, 0 mismatches. */
+   swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap float_raise_exception stubbed): 100,000 cases (special
+   values, the status words, edge and random arguments), the result, the status word, errno and the calls
+   the same, 0 mismatches. */
 float64 math_sin(float64 x)
 
 {
@@ -6293,15 +6293,15 @@ void thunk_swvTexture2D_SetImageValue(uint8 *texture,uint8 *image)
   swvTexture2D_SetImageValue(texture,image);
 }
 
-/* ==== 0x01008068  (file offset 0x08068)  thunk_FUN_01023f30 ========================================== */
-/* A one-instruction jump to FUN_01023f30 (JSR-184 1.1, Transform.set(Transform), native: the matrix
-   copied), the transform and the source passed through, called by swvTransform_InitCopy (slot 3, the
-   Transform(Transform) constructor); Ghidra repeated its code here. Evidence: 0x01008068 (`b 0x01023f30`).
-   */
-void thunk_FUN_01023f30(int param_1,int param_2)
+/* ==== 0x01008068  (file offset 0x08068)  thunk_swvTransform_SetValue ================================= */
+/* A one-instruction jump to swvTransform_SetValue (JSR-184 1.1, Transform.set(Transform), native: the
+   matrix copied; its classification word returned), the transform and the source passed through, called by
+   swvTransform_InitCopy (slot 3, the Transform(Transform) constructor); Ghidra repeated its code here.
+   Evidence: 0x01008068 (`b 0x01023f30`). */
+int32 thunk_swvTransform_SetValue(uint8 *transform,const uint8 *source)
 
 {
-  FUN_01023f30(param_1,param_2);
+  return swvTransform_SetValue(transform,source);
 }
 
 /* ==== 0x0100806C  (file offset 0x0806C)  swvSection_SetSink ========================================== */
@@ -16111,105 +16111,19 @@ undefined4 FUN_010134ec(undefined4 *param_1)
   return 0;
 }
 
-/* ==== 0x01013744  (file offset 0x13744)  FUN_01013744 ================================================ */
-void FUN_01013744(int param_1)
+/* ==== 0x01013744  (file offset 0x13744)  swvTransform_InvertValue ==================================== */
+/* JSR-184 1.1, Transform.invert, native: the matrix (+0xc) inverted in place (swv_Matrix4Invert); error
+   -41 (GUESS: the spec's ArithmeticException; swv_Throw, which does not return) when it cannot be; then
+   classified again (swv_Matrix4Classify, a tail jump, whose word is returned). Ghidra had pasted
+   swv_Matrix4Invert's code here. Evidence: 0x01013744 - 0x01013768 (`add r0, r0, #0xc` / `bl 0x0101376c`,
+   `cmp r0, #0` / `mvneq r0, #0x28` / `bleq 0x0102f7e0`, `mov r0, r4` / `b 0x0101d674`). Verified against
+   the binary under emulation (see swvQuaternion_SetAngleAxis). */
+int32 swvTransform_InvertValue(uint8 *transform)
 
 {
-  bool bVar1;
-  bool bVar2;
-  bool bVar3;
-  int iVar4;
-  uint uVar5;
-  undefined4 uVar6;
-  undefined1 uVar7;
-  undefined1 uVar8;
-  
-  iVar4 = swv_Matrix4Invert((uint32 *)(param_1 + 0xc));   /* Ghidra had dropped it (r0) */
-  uVar8 = iVar4 == 0;
-  uVar7 = 1;
-  if ((bool)uVar8) {
-    swv_Throw(0xffffffd7);
-  }
-  uVar6 = WORD_HEXADECIMAL_377BA882;
-  swv_fcmp_c(*(uint *)(param_1 + 0x18) & 0x7fffffff,WORD_HEXADECIMAL_377BA882);
-  if ((((bool)uVar7 && !(bool)uVar8) ||
-      (swv_fcmp_c(*(uint *)(param_1 + 0x28) & 0x7fffffff,uVar6),
-      (bool)uVar7 && !(bool)uVar8)) ||
-     (swv_fcmp_c(*(uint *)(param_1 + 0x38) & 0x7fffffff,uVar6),
-     (bool)uVar7 && !(bool)uVar8)) {
-LAB_0101d6e0:
-    bVar1 = false;
-  }
-  else {
-    uVar5 = swv_fsub(*(undefined4 *)(param_1 + 0x48),0x3f800000);
-    swv_fcmp_c(uVar5 & 0x7fffffff,uVar6);
-    if ((bool)uVar7 && !(bool)uVar8) goto LAB_0101d6e0;
-    bVar1 = true;
-  }
-  uVar8 = !bVar1;
-  uVar7 = true;
-  if ((bool)uVar8) {
-    *(undefined4 *)(param_1 + 0x4c) = 1;
-    return;
-  }
-  swv_fcmp_b(*(uint *)(param_1 + 0x3c) & 0x7fffffff,uVar6);
-  if ((((bool)uVar7 && !(bool)uVar8) ||
-      (swv_fcmp_b(*(uint *)(param_1 + 0x40) & 0x7fffffff,uVar6), (bool)uVar7 && !(bool)uVar8)) ||
-     (swv_fcmp_b(*(uint *)(param_1 + 0x44) & 0x7fffffff,uVar6), (bool)uVar7 && !(bool)uVar8)) {
-    bVar1 = true;
-  }
-  else {
-    bVar1 = false;
-  }
-  swv_fcmp_c(*(uint *)(param_1 + 0x10) & 0x7fffffff,uVar6);
-  if ((((bool)uVar7 && !(bool)uVar8) ||
-      (swv_fcmp_c(*(uint *)(param_1 + 0x14) & 0x7fffffff,uVar6), (bool)uVar7 && !(bool)uVar8)) ||
-     ((swv_fcmp_c(*(uint *)(param_1 + 0x1c) & 0x7fffffff,uVar6), (bool)uVar7 && !(bool)uVar8 ||
-      (((swv_fcmp_c(*(uint *)(param_1 + 0x24) & 0x7fffffff,uVar6), (bool)uVar7 && !(bool)uVar8 ||
-        (swv_fcmp_c(*(uint *)(param_1 + 0x2c) & 0x7fffffff,uVar6), (bool)uVar7 && !(bool)uVar8)) ||
-       (swv_fcmp_c(*(uint *)(param_1 + 0x30) & 0x7fffffff,uVar6), (bool)uVar7 && !(bool)uVar8))))))
-  {
-    bVar2 = false;
-  }
-  else {
-    bVar2 = true;
-  }
-  uVar5 = swv_fsub(*(undefined4 *)(param_1 + 0xc),0x3f800000);
-  swv_fcmp_c(uVar5 & 0x7fffffff,uVar6);
-  if (!(bool)uVar7 || (bool)uVar8) {
-    uVar5 = swv_fsub(*(undefined4 *)(param_1 + 0x20),0x3f800000);
-    swv_fcmp_c(uVar5 & 0x7fffffff,uVar6);
-    if (!(bool)uVar7 || (bool)uVar8) {
-      uVar5 = swv_fsub(*(undefined4 *)(param_1 + 0x34),0x3f800000);
-      swv_fcmp_c(uVar5 & 0x7fffffff,uVar6);
-      if (!(bool)uVar7 || (bool)uVar8) {
-        bVar3 = true;
-        goto LAB_0101d814;
-      }
-    }
-  }
-  bVar3 = false;
-LAB_0101d814:
-  if (!bVar1) {
-    if (bVar2) {
-      if (bVar3) {
-        uVar6 = 0x3f;
-      }
-      else {
-        uVar6 = 0xf;
-      }
-      *(undefined4 *)(param_1 + 0x4c) = uVar6;
-      return;
-    }
-    *(undefined4 *)(param_1 + 0x4c) = 7;
-    return;
-  }
-  if (!bVar2 || !bVar3) {
-    *(undefined4 *)(param_1 + 0x4c) = 3;
-    return;
-  }
-  *(undefined4 *)(param_1 + 0x4c) = 0x13;
-  return;
+  if (swv_Matrix4Invert((uint32 *)(transform + 0xc)) == 0)
+    swv_Throw((int32)0xffffffd7);
+  return swv_Matrix4Classify((uint32 *)(transform + 0xc));
 }
 
 /* ==== 0x0101376C  (file offset 0x1376C)  swv_Matrix4Invert =========================================== */
@@ -19141,144 +19055,15 @@ void swvCleanupFrame_Pop(uint8 *frame,int32 object)
   (*(uint32 **)(frame + 8))[*(int32 *)(frame + 0xc) - 1] = 0;
 }
 
-/* ==== 0x010171EC  (file offset 0x171EC)  FUN_010171ec ================================================ */
-undefined4 * FUN_010171ec(int param_1,int param_2)
+/* ==== 0x010171EC  (file offset 0x171EC)  swvTransform_PostMultiplyValue ============================== */
+/* JSR-184 1.1, Transform.postMultiply, native: the transform's matrix (+0xc) post-multiplied by the
+   other's (+0xc) through FUN_010275fc, a tail jump whose result (its first argument) is returned. Ghidra
+   had pasted FUN_010275fc's code here. Evidence: 0x010171ec - 0x010171f4 (`add r1, r1, #0xc`, `add r0, r0,
+   #0xc`, `b 0x010275fc`). Verified against the binary under emulation (see swvQuaternion_SetAngleAxis). */
+uint32 *swvTransform_PostMultiplyValue(uint8 *transform,const uint8 *other)
 
 {
-  undefined4 *puVar1;
-  uint uVar2;
-  int iVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  undefined4 *puVar6;
-  uint uVar7;
-  uint uVar8;
-  undefined4 uVar9;
-  undefined4 *puVar10;
-  undefined4 *puVar11;
-  undefined4 *puVar12;
-  int iVar13;
-  undefined4 uVar14;
-  undefined4 uVar15;
-  undefined1 auStack_68 [68];
-  
-  puVar6 = (undefined4 *)(param_2 + 0xc);
-  puVar1 = (undefined4 *)(param_1 + 0xc);
-  uVar7 = *(uint *)(param_1 + 0x4c);
-  uVar8 = *(uint *)(param_2 + 0x4c);
-  uVar2 = uVar7 | uVar8;
-  if ((uVar2 & 0x20) == 0) {
-    uVar8 = uVar7 & uVar8;
-    *(uint *)(param_1 + 0x4c) = uVar8;
-    if ((uVar8 & 0xfffffffe) == 0) {
-      thunk_swv_memcpy(auStack_68,puVar1,0x44);
-      if ((*(uint *)(param_2 + 0x4c) & 2) == 0) {
-        FUN_01014f98(puVar1,puVar1,auStack_68,puVar6);
-      }
-      else {
-        FUN_01014d10();
-      }
-    }
-    else if ((uVar2 & 0x10) == 0) {
-      if ((uVar2 & 8) == 0) {
-        thunk_swv_memcpy(auStack_68,puVar1,0x44);
-        FUN_01014b3c(puVar1,puVar1,auStack_68,puVar6,(int)uVar8 >> 2 & 1);
-      }
-      else if ((uVar8 & 8) == 0) {
-        if ((*(uint *)(param_2 + 0x4c) & 8) == 0) {
-          uVar4 = *puVar1;
-          uVar5 = *(undefined4 *)(param_1 + 0x20);
-          uVar9 = *(undefined4 *)(param_1 + 0x34);
-          iVar13 = 0;
-          do {
-            uVar14 = swv_fmul(puVar6[iVar13 * 4],uVar4);
-            puVar1[iVar13 * 4] = uVar14;
-            uVar14 = swv_fmul(puVar6[iVar13 * 4 + 1],uVar5);
-            puVar1[iVar13 * 4 + 1] = uVar14;
-            uVar14 = swv_fmul(puVar6[iVar13 * 4 + 2],uVar9);
-            iVar3 = iVar13 + 1;
-            puVar1[iVar13 * 4 + 2] = uVar14;
-            iVar13 = iVar3;
-          } while (iVar3 < 4);
-        }
-        else {
-          uVar4 = *puVar6;
-          uVar5 = *(undefined4 *)(param_2 + 0x20);
-          uVar9 = *(undefined4 *)(param_2 + 0x34);
-          iVar13 = 0;
-          do {
-            puVar6 = puVar1 + iVar13;
-            uVar14 = swv_fmul(*puVar6,uVar4);
-            *puVar6 = uVar14;
-            uVar14 = swv_fmul(puVar6[4],uVar5);
-            puVar6[4] = uVar14;
-            uVar14 = swv_fmul(puVar6[8],uVar9);
-            iVar13 = iVar13 + 1;
-            puVar6[8] = uVar14;
-          } while (iVar13 < 3);
-        }
-      }
-      else {
-        uVar4 = swv_fmul(*puVar1,*puVar6);
-        *puVar1 = uVar4;
-        uVar4 = swv_fmul(*(undefined4 *)(param_1 + 0x20),*(undefined4 *)(param_2 + 0x20));
-        *(undefined4 *)(param_1 + 0x20) = uVar4;
-        uVar4 = swv_fmul(*(undefined4 *)(param_1 + 0x34),*(undefined4 *)(param_2 + 0x34));
-        *(undefined4 *)(param_1 + 0x34) = uVar4;
-      }
-    }
-    else {
-      puVar10 = (undefined4 *)(param_1 + 0x44);
-      puVar11 = (undefined4 *)(param_1 + 0x40);
-      puVar12 = (undefined4 *)(param_1 + 0x3c);
-      if ((uVar7 & 0x10) == 0) {
-        uVar14 = *(undefined4 *)(param_2 + 0x3c);
-        uVar15 = *(undefined4 *)(param_2 + 0x40);
-        uVar9 = *(undefined4 *)(param_2 + 0x44);
-        uVar4 = swv_fmul(*puVar1,uVar14);
-        uVar5 = swv_fmul(*(undefined4 *)(param_1 + 0x1c),uVar15);
-        uVar4 = swv_fadd(uVar5,uVar4);
-        uVar5 = swv_fmul(*(undefined4 *)(param_1 + 0x2c),uVar9);
-        uVar4 = swv_fadd(uVar5,uVar4);
-        uVar4 = swv_fadd(uVar4,*puVar12);
-        *puVar12 = uVar4;
-        uVar4 = swv_fmul(*(undefined4 *)(param_1 + 0x10),uVar14);
-        uVar5 = swv_fmul(*(undefined4 *)(param_1 + 0x20),uVar15);
-        uVar4 = swv_fadd(uVar5,uVar4);
-        uVar5 = swv_fmul(*(undefined4 *)(param_1 + 0x30),uVar9);
-        uVar4 = swv_fadd(uVar5,uVar4);
-        uVar4 = swv_fadd(uVar4,*puVar11);
-        *puVar11 = uVar4;
-        uVar4 = swv_fmul(*(undefined4 *)(param_1 + 0x14),uVar14);
-        uVar5 = swv_fmul(*(undefined4 *)(param_1 + 0x24),uVar15);
-        uVar4 = swv_fadd(uVar5,uVar4);
-        uVar5 = swv_fmul(*(undefined4 *)(param_1 + 0x34),uVar9);
-        uVar4 = swv_fadd(uVar5,uVar4);
-        uVar4 = swv_fadd(uVar4,*puVar10);
-        *puVar10 = uVar4;
-      }
-      else {
-        iVar13 = 0;
-        do {
-          puVar1[iVar13 * 4] = puVar6[iVar13 * 4];
-          puVar1[iVar13 * 4 + 1] = puVar6[iVar13 * 4 + 1];
-          iVar3 = iVar13 + 1;
-          puVar1[iVar13 * 4 + 2] = puVar6[iVar13 * 4 + 2];
-          iVar13 = iVar3;
-        } while (iVar3 < 3);
-        uVar4 = swv_fadd(*puVar12,*(undefined4 *)(param_2 + 0x3c));
-        *puVar12 = uVar4;
-        uVar4 = swv_fadd(*puVar11,*(undefined4 *)(param_2 + 0x40));
-        *puVar11 = uVar4;
-        uVar4 = swv_fadd(*puVar10,*(undefined4 *)(param_2 + 0x44));
-        *puVar10 = uVar4;
-      }
-    }
-  }
-  else if ((uVar8 & 0x20) == 0) {
-    thunk_swv_memcpy(puVar1,puVar6,0x44);
-  }
-  return puVar1;
+  return (uint32 *)FUN_010275fc((undefined4 *)(transform + 0xc),(undefined4 *)(other + 0xc));
 }
 
 /* ==== 0x010171F8  (file offset 0x171F8)  swvTransform_PostRotateQuatValue ============================ */
@@ -25866,19 +25651,19 @@ void swvM3G_ReadVertexBuffer(uint8 *buffer,uint8 *stream)
 
 /* ==== 0x0101EE08  (file offset 0x1EE08)  swvM3G_ReadTransformable ==================================== */
 /* M3G file format section 11.26, Transformable (no ObjectType of its own): reads the Transformable part of
-   a record into the native object: the Object3D part (swvM3G_ReadObject3D); with hasComponentTransform
-   (a Boolean, FUN_01019618) the translation (FUN_010239a4) and the scale (FUN_01022bfc) (Vector3Ds,
+   a record into the native object: the Object3D part (swvM3G_ReadObject3D); with hasComponentTransform (a
+   Boolean, FUN_01019618) the translation (FUN_010239a4) and the scale (FUN_01022bfc) (Vector3Ds,
    FUN_01019ba4, into one zeroed stack vector), the orientation angle (Float32, FUN_01019a0c, times
    0x3C8EFA35, pi / 180: degrees to radians) and axis (a zeroed Vector3D), error -1301
    (IllegalArgumentException, as Transformable.setOrientation) for a non-zero angle about a zero axis,
-   turned into a quaternion (FUN_01028344) and set (FUN_01022140); with hasGeneralTransform the transform
-   (a Matrix, FUN_0101977c, which also classifies it in its word 16; set by FUN_01020d0c). Last the
-   object's virtual slot +0x24 (a tail jump; what it returns, if anything, is left in r0, which the
-   callers do not read). Called for their Transformable part by swvM3G_ReadNode and swvM3G_ReadTexture2D.
-   Evidence: 0x0101ee08 - 0x0101ef38 (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra had dropped them;
-   the 0x44-byte frame: the matrix at sp, the quaternion at sp + 0x1c, the axis at sp + 0x2c, the vector
-   at sp + 0x38, the matrix's word 16 being the vector's last; `bl 0x0103f428` (swv_fcmp_a) / `beq` past
-   the axis tests, `moveq` / `bleq` for each; `bx r1` the slot). */
+   turned into a quaternion (swvQuaternion_SetAngleAxis) and set (FUN_01022140); with hasGeneralTransform
+   the transform (a Matrix, FUN_0101977c, which also classifies it in its word 16; set by FUN_01020d0c).
+   Last the object's virtual slot +0x24 (a tail jump; what it returns, if anything, is left in r0, which
+   the callers do not read). Called for their Transformable part by swvM3G_ReadNode and
+   swvM3G_ReadTexture2D. Evidence: 0x0101ee08 - 0x0101ef38 (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra
+   had dropped them; the 0x44-byte frame: the matrix at sp, the quaternion at sp + 0x1c, the axis at sp +
+   0x2c, the vector at sp + 0x38, the matrix's word 16 being the vector's last; `bl 0x0103f428`
+   (swv_fcmp_a) / `beq` past the axis tests, `moveq` / `bleq` for each; `bx r1` the slot). */
 void swvM3G_ReadTransformable(uint8 *object,uint8 *stream)
 
 {
@@ -25907,7 +25692,7 @@ void swvM3G_ReadTransformable(uint8 *object,uint8 *stream)
         (swv_fcmp_a(axis[1],0), *(float *)&axis[1] == 0.0f) &&
         (swv_fcmp_a(axis[2],0), *(float *)&axis[2] == 0.0f))
       swv_Throw(INTEGER_MINUS_1301);
-    FUN_01028344(orientation,angle,axis);
+    swvQuaternion_SetAngleAxis(orientation,angle,axis);
     FUN_01022140((int *)object,(uint32)orientation);
   }
   if (FUN_01019618((int32)stream) != 0) {
@@ -30886,216 +30671,44 @@ FUN_01023e44(int param_1,int param_2,int param_3,int param_4,int param_5,int par
   return CONCAT44(param_5,param_4);
 }
 
-/* ==== 0x01023F30  (file offset 0x23F30)  FUN_01023f30 ================================================ */
-void FUN_01023f30(int param_1,int param_2)
+/* ==== 0x01023F30  (file offset 0x23F30)  swvTransform_SetValue ======================================= */
+/* JSR-184 1.1, Transform.set(Transform transform), native: the source's matrix (+0xc) copied into the
+   transform's (swv_Matrix4Assign) and classified again (swv_Matrix4Classify, a tail jump, whose
+   classification word is returned; no caller reads it). Ghidra had pasted swv_Matrix4Classify's code here.
+   Called by swvTransform_Set (slot 6) and, through thunk_swvTransform_SetValue, swvTransform_InitCopy
+   (slot 3). Evidence: 0x01023f30 - 0x01023f4c (`add r0, r0, #0xc` / `add r1, r1, #0xc` / `bl 0x01027acc`,
+   `mov r0, r4` / `b 0x0101d674`). Verified against the binary under emulation (see
+   swvQuaternion_SetAngleAxis). */
+int32 swvTransform_SetValue(uint8 *transform,const uint8 *source)
 
 {
-  bool bVar1;
-  bool bVar2;
-  bool bVar3;
-  uint uVar4;
-  undefined4 uVar5;
-  undefined1 uVar6;
-  undefined1 in_ZR;
-  undefined1 uVar7;
-  undefined1 in_CY;
-  
-  swv_Matrix4Assign((uint32 *)(param_1 + 0xc),(const uint32 *)(param_2 + 0xc));
-  uVar5 = WORD_HEXADECIMAL_377BA882;
-  swv_fcmp_c(*(uint *)(param_1 + 0x18) & 0x7fffffff,WORD_HEXADECIMAL_377BA882);
-  if ((((bool)in_CY && !(bool)in_ZR) ||
-      (swv_fcmp_c(*(uint *)(param_1 + 0x28) & 0x7fffffff,uVar5),
-      (bool)in_CY && !(bool)in_ZR)) ||
-     (swv_fcmp_c(*(uint *)(param_1 + 0x38) & 0x7fffffff,uVar5),
-     (bool)in_CY && !(bool)in_ZR)) {
-LAB_0101d6e0:
-    bVar1 = false;
-  }
-  else {
-    uVar4 = swv_fsub(*(undefined4 *)(param_1 + 0x48),0x3f800000);
-    swv_fcmp_c(uVar4 & 0x7fffffff,uVar5);
-    if ((bool)in_CY && !(bool)in_ZR) goto LAB_0101d6e0;
-    bVar1 = true;
-  }
-  uVar6 = !bVar1;
-  uVar7 = true;
-  if ((bool)uVar6) {
-    *(undefined4 *)(param_1 + 0x4c) = 1;
-    return;
-  }
-  swv_fcmp_b(*(uint *)(param_1 + 0x3c) & 0x7fffffff,uVar5);
-  if ((((bool)uVar7 && !(bool)uVar6) ||
-      (swv_fcmp_b(*(uint *)(param_1 + 0x40) & 0x7fffffff,uVar5), (bool)uVar7 && !(bool)uVar6)) ||
-     (swv_fcmp_b(*(uint *)(param_1 + 0x44) & 0x7fffffff,uVar5), (bool)uVar7 && !(bool)uVar6)) {
-    bVar1 = true;
-  }
-  else {
-    bVar1 = false;
-  }
-  swv_fcmp_c(*(uint *)(param_1 + 0x10) & 0x7fffffff,uVar5);
-  if ((((bool)uVar7 && !(bool)uVar6) ||
-      (swv_fcmp_c(*(uint *)(param_1 + 0x14) & 0x7fffffff,uVar5), (bool)uVar7 && !(bool)uVar6)) ||
-     ((swv_fcmp_c(*(uint *)(param_1 + 0x1c) & 0x7fffffff,uVar5), (bool)uVar7 && !(bool)uVar6 ||
-      (((swv_fcmp_c(*(uint *)(param_1 + 0x24) & 0x7fffffff,uVar5), (bool)uVar7 && !(bool)uVar6 ||
-        (swv_fcmp_c(*(uint *)(param_1 + 0x2c) & 0x7fffffff,uVar5), (bool)uVar7 && !(bool)uVar6)) ||
-       (swv_fcmp_c(*(uint *)(param_1 + 0x30) & 0x7fffffff,uVar5), (bool)uVar7 && !(bool)uVar6))))))
-  {
-    bVar2 = false;
-  }
-  else {
-    bVar2 = true;
-  }
-  uVar4 = swv_fsub(*(undefined4 *)(param_1 + 0xc),0x3f800000);
-  swv_fcmp_c(uVar4 & 0x7fffffff,uVar5);
-  if (!(bool)uVar7 || (bool)uVar6) {
-    uVar4 = swv_fsub(*(undefined4 *)(param_1 + 0x20),0x3f800000);
-    swv_fcmp_c(uVar4 & 0x7fffffff,uVar5);
-    if (!(bool)uVar7 || (bool)uVar6) {
-      uVar4 = swv_fsub(*(undefined4 *)(param_1 + 0x34),0x3f800000);
-      swv_fcmp_c(uVar4 & 0x7fffffff,uVar5);
-      if (!(bool)uVar7 || (bool)uVar6) {
-        bVar3 = true;
-        goto LAB_0101d814;
-      }
-    }
-  }
-  bVar3 = false;
-LAB_0101d814:
-  if (!bVar1) {
-    if (bVar2) {
-      if (bVar3) {
-        uVar5 = 0x3f;
-      }
-      else {
-        uVar5 = 0xf;
-      }
-      *(undefined4 *)(param_1 + 0x4c) = uVar5;
-      return;
-    }
-    *(undefined4 *)(param_1 + 0x4c) = 7;
-    return;
-  }
-  if (!bVar2 || !bVar3) {
-    *(undefined4 *)(param_1 + 0x4c) = 3;
-    return;
-  }
-  *(undefined4 *)(param_1 + 0x4c) = 0x13;
-  return;
+  swv_Matrix4Assign((uint32 *)(transform + 0xc),(const uint32 *)(source + 0xc));
+  return swv_Matrix4Classify((uint32 *)(transform + 0xc));
 }
 
-/* ==== 0x01023F50  (file offset 0x23F50)  FUN_01023f50 ================================================ */
-void FUN_01023f50(int param_1,int param_2,undefined4 *param_3)
+/* ==== 0x01023F50  (file offset 0x23F50)  swvTransform_SetMatrixValue ================================= */
+/* JSR-184 1.1, Transform.set(float[] matrix), native: error -1301 (IllegalArgumentException; swv_Throw,
+   which does not return) for a length under 16, as the spec says; the classification word (+0x4c) set to 1
+   (general), then the 16 floats, each checked by swv_CheckFloat (error -1001 for a denormal, infinite or
+   NaN float), read row by row (the spec's row-major order) into the matrix (+0xc, a column at a time, 16
+   bytes a column), which is classified again (swv_Matrix4Classify, a tail jump, whose word is returned).
+   Ghidra had pasted swv_Matrix4Classify's code here. Evidence: 0x01023f50 - 0x01023fac (`cmp r1, #0x10` /
+   `bllt 0x0102f7e0`, `mov r0, #1` / `str r0, [r4, #0x4c]`, `ldr r0, [r6], #4` / `bl 0x0102ed04`, `add r1,
+   r7, r4, lsl #4` / `str r0, [r1, r5, lsl #2]` with r4 the inner index, `b 0x0101d674`). Verified against
+   the binary under emulation (see swvQuaternion_SetAngleAxis). */
+int32 swvTransform_SetMatrixValue(uint8 *transform,int32 length,const uint32 *matrix)
 
 {
-  bool bVar1;
-  bool bVar2;
-  bool bVar3;
-  undefined4 uVar4;
-  int iVar5;
-  int iVar6;
-  uint uVar7;
-  undefined4 *puVar8;
-  undefined1 uVar9;
-  undefined1 uVar10;
-  
-  if (param_2 < 0x10) {
+  int32 row;
+  int32 column;
+
+  if (length < 16)
     swv_Throw(INTEGER_MINUS_1301);
-  }
-  *(undefined4 *)(param_1 + 0x4c) = 1;
-  uVar7 = 0;
-  do {
-    iVar5 = 0;
-    puVar8 = param_3;
-    do {
-      param_3 = puVar8 + 1;
-      uVar4 = swv_CheckFloat(*puVar8);
-      iVar6 = iVar5 + 1;
-      ((undefined4 *)(param_1 + 0xc))[iVar5 * 4 + uVar7] = uVar4;
-      uVar4 = WORD_HEXADECIMAL_377BA882;
-      iVar5 = iVar6;
-      puVar8 = param_3;
-    } while (iVar6 < 4);
-    uVar7 = uVar7 + 1;
-    uVar10 = 3 < uVar7;
-    uVar9 = uVar7 == 4;
-  } while ((int)uVar7 < 4);
-  swv_fcmp_c(*(uint *)(param_1 + 0x18) & 0x7fffffff,WORD_HEXADECIMAL_377BA882);
-  if ((((bool)uVar10 && !(bool)uVar9) ||
-      (swv_fcmp_c(*(uint *)(param_1 + 0x28) & 0x7fffffff,uVar4), (bool)uVar10 && !(bool)uVar9)) ||
-     (swv_fcmp_c(*(uint *)(param_1 + 0x38) & 0x7fffffff,uVar4), (bool)uVar10 && !(bool)uVar9)) {
-LAB_0101d6e0:
-    bVar1 = false;
-  }
-  else {
-    uVar7 = swv_fsub(*(undefined4 *)(param_1 + 0x48),0x3f800000);
-    swv_fcmp_c(uVar7 & 0x7fffffff,uVar4);
-    if ((bool)uVar10 && !(bool)uVar9) goto LAB_0101d6e0;
-    bVar1 = true;
-  }
-  uVar9 = !bVar1;
-  uVar10 = true;
-  if ((bool)uVar9) {
-    *(undefined4 *)(param_1 + 0x4c) = 1;
-    return;
-  }
-  swv_fcmp_b(*(uint *)(param_1 + 0x3c) & 0x7fffffff,uVar4);
-  if ((((bool)uVar10 && !(bool)uVar9) ||
-      (swv_fcmp_b(*(uint *)(param_1 + 0x40) & 0x7fffffff,uVar4), (bool)uVar10 && !(bool)uVar9)) ||
-     (swv_fcmp_b(*(uint *)(param_1 + 0x44) & 0x7fffffff,uVar4), (bool)uVar10 && !(bool)uVar9)) {
-    bVar1 = true;
-  }
-  else {
-    bVar1 = false;
-  }
-  swv_fcmp_c(*(uint *)(param_1 + 0x10) & 0x7fffffff,uVar4);
-  if ((((bool)uVar10 && !(bool)uVar9) ||
-      (swv_fcmp_c(*(uint *)(param_1 + 0x14) & 0x7fffffff,uVar4), (bool)uVar10 && !(bool)uVar9)) ||
-     ((swv_fcmp_c(*(uint *)(param_1 + 0x1c) & 0x7fffffff,uVar4), (bool)uVar10 && !(bool)uVar9 ||
-      (((swv_fcmp_c(*(uint *)(param_1 + 0x24) & 0x7fffffff,uVar4), (bool)uVar10 && !(bool)uVar9 ||
-        (swv_fcmp_c(*(uint *)(param_1 + 0x2c) & 0x7fffffff,uVar4), (bool)uVar10 && !(bool)uVar9)) ||
-       (swv_fcmp_c(*(uint *)(param_1 + 0x30) & 0x7fffffff,uVar4), (bool)uVar10 && !(bool)uVar9))))))
-  {
-    bVar2 = false;
-  }
-  else {
-    bVar2 = true;
-  }
-  uVar7 = swv_fsub(*(undefined4 *)(param_1 + 0xc),0x3f800000);
-  swv_fcmp_c(uVar7 & 0x7fffffff,uVar4);
-  if (!(bool)uVar10 || (bool)uVar9) {
-    uVar7 = swv_fsub(*(undefined4 *)(param_1 + 0x20),0x3f800000);
-    swv_fcmp_c(uVar7 & 0x7fffffff,uVar4);
-    if (!(bool)uVar10 || (bool)uVar9) {
-      uVar7 = swv_fsub(*(undefined4 *)(param_1 + 0x34),0x3f800000);
-      swv_fcmp_c(uVar7 & 0x7fffffff,uVar4);
-      if (!(bool)uVar10 || (bool)uVar9) {
-        bVar3 = true;
-        goto LAB_0101d814;
-      }
-    }
-  }
-  bVar3 = false;
-LAB_0101d814:
-  if (!bVar1) {
-    if (bVar2) {
-      if (bVar3) {
-        uVar4 = 0x3f;
-      }
-      else {
-        uVar4 = 0xf;
-      }
-      *(undefined4 *)(param_1 + 0x4c) = uVar4;
-      return;
-    }
-    *(undefined4 *)(param_1 + 0x4c) = 7;
-    return;
-  }
-  if (!bVar2 || !bVar3) {
-    *(undefined4 *)(param_1 + 0x4c) = 3;
-    return;
-  }
-  *(undefined4 *)(param_1 + 0x4c) = 0x13;
-  return;
+  *(int32 *)(transform + 0x4c) = 1;
+  for (row = 0; row < 4; row++)
+    for (column = 0; column < 4; column++)
+      *(uint32 *)(transform + 0xc + column * 16 + row * 4) = swv_CheckFloat(*matrix++);
+  return swv_Matrix4Classify((uint32 *)(transform + 0xc));
 }
 
 /* ==== 0x01023FB4  (file offset 0x23FB4)  swvPolygonMode_SetTwoSidedLightingValue ===================== */
@@ -33430,7 +33043,7 @@ void FUN_01026380(void)
 }
 
 /* ==== 0x010263E8  (file offset 0x263E8)  FUN_010263e8 ================================================ */
-void FUN_010263e8(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+void FUN_010263e8(undefined4 *param_1)
 
 {
   undefined4 uVar1;
@@ -34993,37 +34606,48 @@ undefined4 * FUN_01028030(undefined4 *param_1,undefined4 *param_2)
   return param_1;
 }
 
-/* ==== 0x01028344  (file offset 0x28344)  FUN_01028344 ================================================ */
-undefined4 * FUN_01028344(undefined4 *param_1,undefined4 param_2,undefined4 *param_3)
+/* ==== 0x01028344  (file offset 0x28344)  swvQuaternion_SetAngleAxis ================================== */
+/* GUESS: name. The quaternion of a rotation by angle (radians, float bits) about axis (3 floats): for a
+   NULL quaternion a new one of 16 bytes (helper_malloc; NULL returned when that fails); the half angle
+   (angle times 2^28 times 2^-29, two swv_fmul) made a double (swv_f2d), w its cosine and the axis, copied
+   and normalized (FUN_010263e8), times its sine (math_sin / math_cos, each made a float by swv_d2f);
+   returns the quaternion (x, y, z, w). Used by JSR-184 1.1, Transform.postRotate
+   (swvTransform_PostRotate), the Transformable orientation setters and the M3G reader's orientation.
+   Evidence: 0x01028344 - 0x0102842c (`movs r4, r0` / `bne`, `mov r0, #0x10` / `bl 0x0102cbf8`, `mov r1,
+   #0x4e000000` / `bl 0x0103f604`, `mov r1, #0x30800000` / `bl 0x0103f604`, `bl 0x0103ee80`, `bl
+   0x01000728` / `bl 0x0103d3d4`, `bl 0x01000550` / `bl 0x0103d3d4`, the axis copied to `[sp, #4]` / `bl
+   0x010263e8`, three `bl 0x0103f604`, `str r7, [r4, #0xc]` then x, y, z). Verified with
+   swvTransform_SetValue, swvTransform_SetMatrixValue, swvTransform_InvertValue and
+   swvTransform_PostMultiplyValue against the binary under emulation (unicorn, every callee stubbed): 6,000
+   cases, every call, its arguments, the stores and the result the same, 0 mismatches. */
+uint32 *swvQuaternion_SetAngleAxis(uint32 *quaternion,uint32 angle,const uint32 *axis)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  float64 uVar3;
-  undefined4 uStack_24;
-  undefined4 uStack_20;
-  undefined4 uStack_1c;
-  
-  if ((param_1 == (undefined4 *)0x0) &&
-     (param_1 = helper_malloc(0x10), param_1 == (undefined4 *)0x0)) {
-    return (undefined4 *)0x0;
+  float64 half;
+  uint32 sine;
+  uint32 cosine;
+  uint32 direction[3];
+
+  if (quaternion == NULL) {
+    quaternion = (uint32 *)helper_malloc(16);
+    if (quaternion == NULL)
+      return NULL;
   }
-  uVar1 = swv_fmul(param_2,0x4e000000);
-  uVar3 = swv_f2d(swv_fmul(uVar1,0x30800000));
-  uVar1 = swv_d2f(math_sin(uVar3));
-  uVar2 = swv_d2f(math_cos(uVar3));
-  uStack_24 = *param_3;
-  uStack_20 = param_3[1];
-  uStack_1c = param_3[2];
-  FUN_010263e8(&uStack_24);
-  uStack_24 = swv_fmul(uStack_24,uVar1);
-  uStack_20 = swv_fmul(uStack_20,uVar1);
-  uVar1 = swv_fmul(uStack_1c,uVar1);
-  param_1[3] = uVar2;
-  *param_1 = uStack_24;
-  param_1[1] = uStack_20;
-  param_1[2] = uVar1;
-  return param_1;
+  half = swv_f2d(swv_fmul(swv_fmul(angle,0x4e000000),0x30800000));
+  sine = swv_d2f(math_sin(half));
+  cosine = swv_d2f(math_cos(half));
+  direction[0] = axis[0];
+  direction[1] = axis[1];
+  direction[2] = axis[2];
+  FUN_010263e8((undefined4 *)direction);
+  direction[0] = swv_fmul(direction[0],sine);
+  direction[1] = swv_fmul(direction[1],sine);
+  direction[2] = swv_fmul(direction[2],sine);
+  quaternion[3] = cosine;
+  quaternion[0] = direction[0];
+  quaternion[1] = direction[1];
+  quaternion[2] = direction[2];
+  return quaternion;
 }
 
 /* ==== 0x01028430  (file offset 0x28430)  FUN_01028430 ================================================ */
@@ -53335,10 +52959,10 @@ void swv_InitVtbl_Transform(void **pVtbl)
 /* JSR-184 1.1, Transform(Transform transform), the copy constructor: ISwerveObject slot 3 (+0x0c) of
    Transform (kh_types.h SwerveTransformVtbl.InitCopy): in an error frame, error -1302
    (NullPointerException, as the spec says; swv_Throw, which does not return) for a NULL source or one
-   without a native object, then thunk_FUN_01023f30 (the matrix copied, as by set(Transform), slot 6)(the
-   native Transform, the source's). Ghidra had given that thunk two phantom parameters. Returns 0, or on an
-   error its result code (swv_ErrorToResult). Evidence: 0x0103b84c - 0x0103b8c4 (the source's `ldrne r0,
-   [r5, #4]` / `subne` / `bleq 0x0102f7e0` before `ldr r0, [r6, #4]` / `subne r0, r0, #4`, `bl
+   without a native object, then thunk_swvTransform_SetValue (the matrix copied, as by set(Transform), slot
+   6)(the native Transform, the source's). Ghidra had given that thunk two phantom parameters. Returns 0,
+   or on an error its result code (swv_ErrorToResult). Evidence: 0x0103b84c - 0x0103b8c4 (the source's
+   `ldrne r0, [r5, #4]` / `subne` / `bleq 0x0102f7e0` before `ldr r0, [r6, #4]` / `subne r0, r0, #4`, `bl
    0x01008068`). Verified against the binary under emulation (see swvTransform_TransformVectorValue). */
 int32 swvTransform_InitCopy(ISwerveObject *po,ISwerveObject *pSource)
 
@@ -53360,7 +52984,7 @@ int32 swvTransform_InitCopy(ISwerveObject *po,ISwerveObject *pSource)
     transform = (uint8 *)po->pNative;
     if (transform != NULL)
       transform -= 4;
-    thunk_FUN_01023f30((int)transform,(int)source);
+    thunk_swvTransform_SetValue(transform,source);
     swv_TryPop();
   }
   else
@@ -53370,8 +52994,8 @@ int32 swvTransform_InitCopy(ISwerveObject *po,ISwerveObject *pSource)
 
 /* ==== 0x0103B8CC  (file offset 0x3B8CC)  swvTransform_Invert ========================================= */
 /* JSR-184 1.1, Transform.invert: ISwerveObject slot 8 (+0x20) of Transform (kh_types.h
-   SwerveTransformVtbl.Invert): in an error frame, FUN_01013744 (the matrix inverted, the spec's
-   ArithmeticException for a singular one; Ghidra had given it three phantom parameters)(the native
+   SwerveTransformVtbl.Invert): in an error frame, swvTransform_InvertValue (the matrix inverted, the
+   spec's ArithmeticException for a singular one; Ghidra had given it three phantom parameters)(the native
    Transform). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103b8cc -
    0x0103b920 (`ldr r0, [r5, #4]` / `subne`, `bl 0x01013744`). Verified against the binary under emulation
    (see swvTransform_TransformVectorValue). */
@@ -53389,7 +53013,7 @@ int32 swvTransform_Invert(ISwerveObject *po)
     transform = (uint8 *)po->pNative;
     if (transform != NULL)
       transform -= 4;
-    FUN_01013744((int)transform);
+    swvTransform_InvertValue(transform);
     swv_TryPop();
   }
   else
@@ -53401,10 +53025,10 @@ int32 swvTransform_Invert(ISwerveObject *po)
 /* JSR-184 1.1, Transform.postMultiply(Transform transform): ISwerveObject slot 9 (+0x24) of Transform
    (kh_types.h SwerveTransformVtbl.PostMultiply): in an error frame, error -1302 (NullPointerException, as
    the spec says; swv_Throw, which does not return) for a NULL other or one without a native object, then
-   FUN_010171ec (this = this * other)(the native Transform, the other's). Returns 0, or on an error its
-   result code (swv_ErrorToResult). Evidence: 0x0103b924 - 0x0103b9a4 (`ldr r0, [r6, #4]` / `subne`, `ldrne
-   r0, [r5, #4]` / `subne` / `bleq 0x0102f7e0`, `bl 0x010171ec`). Verified against the binary under
-   emulation (see swvTransform_TransformVectorValue). */
+   swvTransform_PostMultiplyValue (this = this * other)(the native Transform, the other's). Returns 0, or
+   on an error its result code (swv_ErrorToResult). Evidence: 0x0103b924 - 0x0103b9a4 (`ldr r0, [r6, #4]` /
+   `subne`, `ldrne r0, [r5, #4]` / `subne` / `bleq 0x0102f7e0`, `bl 0x010171ec`). Verified against the
+   binary under emulation (see swvTransform_TransformVectorValue). */
 int32 swvTransform_PostMultiply(ISwerveObject *po,ISwerveObject *pOther)
 
 {
@@ -53425,7 +53049,7 @@ int32 swvTransform_PostMultiply(ISwerveObject *po,ISwerveObject *pOther)
       other -= 4;
     if (other == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    FUN_010171ec((int)transform,(int)other);
+    swvTransform_PostMultiplyValue(transform,other);
     swv_TryPop();
   }
   else
@@ -53439,13 +53063,14 @@ int32 swvTransform_PostMultiply(ISwerveObject *po,ISwerveObject *pOther)
    frame, each float checked by swv_CheckFloat (error -1001 for a denormal, infinite or NaN float), the
    angle turned to radians (swv_fmul by pi / 180, WORD_HEXADECIMAL_3C8EFA35), error -1301
    (IllegalArgumentException; swv_Throw, which does not return) for a zero axis with a nonzero angle, as
-   the spec says (the comparisons swv_fcmp_a's); then FUN_01028344 (the axis-angle as a quaternion) and
-   swvTransform_PostRotateQuatValue(the native Transform, that quaternion). The same test as
-   swvM3G_ReadTransformable's orientation. Returns 0, or on an error its result code (swv_ErrorToResult).
-   Evidence: 0x0103b9a8 - 0x0103ba9c (`str r7, [sp, #0x14]` .. `[sp, #0x1c]` the zeroed axis, `bl
-   0x0102ed04` / `ldr r1` pi / 180 / `bl 0x0103f604`, three `bl 0x0102ed04`, `bl 0x0103f428` / `beq`, the
-   `bleq 0x0103f428` chain / `bleq 0x0102f7e0`, `add r0, sp, #4` / `bl 0x01028344`, `bl 0x010171f8`).
-   Verified against the binary under emulation (see swvTransform_TransformVectorValue). */
+   the spec says (the comparisons swv_fcmp_a's); then swvQuaternion_SetAngleAxis (the axis-angle as a
+   quaternion) and swvTransform_PostRotateQuatValue(the native Transform, that quaternion). The same test
+   as swvM3G_ReadTransformable's orientation. Returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x0103b9a8 - 0x0103ba9c (`str r7, [sp, #0x14]` .. `[sp, #0x1c]` the
+   zeroed axis, `bl 0x0102ed04` / `ldr r1` pi / 180 / `bl 0x0103f604`, three `bl 0x0102ed04`, `bl
+   0x0103f428` / `beq`, the `bleq 0x0103f428` chain / `bleq 0x0102f7e0`, `add r0, sp, #4` / `bl
+   0x01028344`, `bl 0x010171f8`). Verified against the binary under emulation (see
+   swvTransform_TransformVectorValue). */
 int32 swvTransform_PostRotate(ISwerveObject *po,const uint32 *angleAxis)
 
 {
@@ -53475,7 +53100,7 @@ int32 swvTransform_PostRotate(ISwerveObject *po,const uint32 *angleAxis)
         (swv_fcmp_a(axis[1],0), FLOAT_EQ(axis[1],0)) &&
         (swv_fcmp_a(axis[2],0), FLOAT_EQ(axis[2],0)))
       swv_Throw(INTEGER_MINUS_1301);
-    FUN_01028344((undefined4 *)orientation,angle,(undefined4 *)axis);
+    swvQuaternion_SetAngleAxis(orientation,angle,axis);
     swvTransform_PostRotateQuatValue(transform,orientation);
     swv_TryPop();
   }
@@ -53624,10 +53249,10 @@ void swvTransform_SetIdentity(ISwerveObject *po)
 /* JSR-184 1.1, Transform.set(float[] matrix): ISwerveObject slot 5 (+0x14) of Transform (kh_types.h
    SwerveTransformVtbl.SetMatrix; the array as its length and its float bits): in an error frame, error
    -1302 (NullPointerException, as the spec says; swv_Throw, which does not return) for a NULL matrix, then
-   FUN_01023f50 (the 16 floats stored, -1301 for fewer)(the native Transform, length, matrix). Returns 0,
-   or on an error its result code (swv_ErrorToResult). Evidence: 0x0103bce8 - 0x0103bd60 (`ldr r0, [r6,
-   #4]` / `subne`, `cmp r4, #0` / `bleq 0x0102f7e0`, `bl 0x01023f50`). Verified against the binary under
-   emulation (see swvTransform_TransformVectorValue). */
+   swvTransform_SetMatrixValue (the 16 floats stored, -1301 for fewer)(the native Transform, length,
+   matrix). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103bce8 -
+   0x0103bd60 (`ldr r0, [r6, #4]` / `subne`, `cmp r4, #0` / `bleq 0x0102f7e0`, `bl 0x01023f50`). Verified
+   against the binary under emulation (see swvTransform_TransformVectorValue). */
 int32 swvTransform_SetMatrix(ISwerveObject *po,int32 length,const uint32 *matrix)
 
 {
@@ -53644,7 +53269,7 @@ int32 swvTransform_SetMatrix(ISwerveObject *po,int32 length,const uint32 *matrix
       transform -= 4;
     if (matrix == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    FUN_01023f50((int)transform,length,(undefined4 *)matrix);
+    swvTransform_SetMatrixValue(transform,length,matrix);
     swv_TryPop();
   }
   else
@@ -53655,11 +53280,12 @@ int32 swvTransform_SetMatrix(ISwerveObject *po,int32 length,const uint32 *matrix
 /* ==== 0x0103BD64  (file offset 0x3BD64)  swvTransform_Set ============================================ */
 /* JSR-184 1.1, Transform.set(Transform transform): ISwerveObject slot 6 (+0x18) of Transform (kh_types.h
    SwerveTransformVtbl.Set): in an error frame, error -1302 (NullPointerException, as the spec says;
-   swv_Throw, which does not return) for a NULL source or one without a native object, then FUN_01023f30
-   (the matrix copied; Ghidra had given it two phantom parameters)(the native Transform, the source's).
-   Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103bd64 - 0x0103bde4 (`ldr
-   r0, [r6, #4]` / `subne`, `ldrne r0, [r5, #4]` / `subne` / `bleq 0x0102f7e0`, `bl 0x01023f30`). Verified
-   against the binary under emulation (see swvTransform_TransformVectorValue). */
+   swv_Throw, which does not return) for a NULL source or one without a native object, then
+   swvTransform_SetValue (the matrix copied; Ghidra had given it two phantom parameters)(the native
+   Transform, the source's). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence:
+   0x0103bd64 - 0x0103bde4 (`ldr r0, [r6, #4]` / `subne`, `ldrne r0, [r5, #4]` / `subne` / `bleq
+   0x0102f7e0`, `bl 0x01023f30`). Verified against the binary under emulation (see
+   swvTransform_TransformVectorValue). */
 int32 swvTransform_Set(ISwerveObject *po,ISwerveObject *pSource)
 
 {
@@ -53680,7 +53306,7 @@ int32 swvTransform_Set(ISwerveObject *po,ISwerveObject *pSource)
       source -= 4;
     if (source == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    FUN_01023f30((int)transform,(int)source);
+    swvTransform_SetValue(transform,source);
     swv_TryPop();
   }
   else
@@ -53979,19 +53605,19 @@ void swv_InitVtbl_Transformable(void **pVtbl)
 }
 
 /* ==== 0x0103C250  (file offset 0x3C250)  swvTransformable_PostRotate ================================= */
-/* JSR-184 1.1, Transformable.postRotate: ISwerveObject slot 27 (+0x6c) of every Transformable (Node's
-   and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.PostRotate):
-   in an error frame, the angle (angleAxis[0], degrees) checked (swv_CheckFloat: -1001 for NaN, an
-   infinity or a denormal) and made radians (times pi / 180, 0x3c8efa35), then the axis (angleAxis[1 ..
-   3]) checked into a zeroed stack vector; -1301 (IllegalArgumentException, as the spec: a zero axis
-   with a non-zero angle) when the angle is not 0 and the axis is (0, 0, 0); FUN_01028344 makes the
-   rotation a quaternion on the stack (GUESS: from the angle and the normalized axis) and FUN_01017254
-   (the orientation R becomes R Q: FUN_010272f4 multiplies the rotation on the right, then FUN_01015128
+/* JSR-184 1.1, Transformable.postRotate: ISwerveObject slot 27 (+0x6c) of every Transformable (Node's and
+   Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.PostRotate): in an
+   error frame, the angle (angleAxis[0], degrees) checked (swv_CheckFloat: -1001 for NaN, an infinity or a
+   denormal) and made radians (times pi / 180, 0x3c8efa35), then the axis (angleAxis[1 .. 3]) checked into
+   a zeroed stack vector; -1301 (IllegalArgumentException, as the spec: a zero axis with a non-zero angle)
+   when the angle is not 0 and the axis is (0, 0, 0); swvQuaternion_SetAngleAxis makes the rotation a
+   quaternion on the stack (GUESS: from the angle and the normalized axis) and FUN_01017254 (the
+   orientation R becomes R Q: FUN_010272f4 multiplies the rotation on the right, then FUN_01015128
    normalizes)(the native Transformable's (po->pNative, less 4 when not NUL), it). Returns 0, or on an
    error its result code (swv_ErrorToResult). Evidence: 0x0103c250 - 0x0103c344 (`str r7, [sp,
-   #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604` on [r4], `bl 0x0102ed04` on [r4, #4..0xc],
-   `bl 0x0103f428` / `beq` past the checks, the three `bleq 0x0103f428`, `bleq 0x0102f7e0`, `add r0, sp,
-   #4` / `bl 0x01028344`, `bl 0x01017254`). */
+   #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604` on [r4], `bl 0x0102ed04` on [r4, #4..0xc], `bl
+   0x0103f428` / `beq` past the checks, the three `bleq 0x0103f428`, `bleq 0x0102f7e0`, `add r0, sp, #4` /
+   `bl 0x01028344`, `bl 0x01017254`). */
 int32 swvTransformable_PostRotate(ISwerveObject *po,const uint32 *angleAxis)
 
 {
@@ -54019,7 +53645,7 @@ int32 swvTransformable_PostRotate(ISwerveObject *po,const uint32 *angleAxis)
     if (!(swv_fcmp_a(angle,0), FLOAT_EQ(angle,0)) && (swv_fcmp_a(axis[0],0), FLOAT_EQ(axis[0],0)) &&
         (swv_fcmp_a(axis[1],0), FLOAT_EQ(axis[1],0)) && (swv_fcmp_a(axis[2],0), FLOAT_EQ(axis[2],0)))
       swv_Throw(INTEGER_MINUS_1301);
-    FUN_01028344((undefined4 *)quaternion,angle,(undefined4 *)axis);
+    swvQuaternion_SetAngleAxis(quaternion,angle,axis);
     FUN_01017254((int *)transformable,(undefined4)quaternion);
     swv_TryPop();
   }
@@ -54029,19 +53655,19 @@ int32 swvTransformable_PostRotate(ISwerveObject *po,const uint32 *angleAxis)
 }
 
 /* ==== 0x0103C350  (file offset 0x3C350)  swvTransformable_PreRotate ================================== */
-/* JSR-184 1.1, Transformable.preRotate: ISwerveObject slot 26 (+0x68) of every Transformable (Node's
-   and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.PreRotate):
-   in an error frame, the angle (angleAxis[0], degrees) checked (swv_CheckFloat: -1001 for NaN, an
-   infinity or a denormal) and made radians (times pi / 180, 0x3c8efa35), then the axis (angleAxis[1 ..
-   3]) checked into a zeroed stack vector; -1301 (IllegalArgumentException, as the spec: a zero axis
-   with a non-zero angle) when the angle is not 0 and the axis is (0, 0, 0); FUN_01028344 makes the
-   rotation a quaternion on the stack (GUESS: from the angle and the normalized axis) and FUN_01017840
-   (the orientation R becomes Q R: FUN_010172fc multiplies the rotation on the left, then FUN_01015128
+/* JSR-184 1.1, Transformable.preRotate: ISwerveObject slot 26 (+0x68) of every Transformable (Node's and
+   Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.PreRotate): in an
+   error frame, the angle (angleAxis[0], degrees) checked (swv_CheckFloat: -1001 for NaN, an infinity or a
+   denormal) and made radians (times pi / 180, 0x3c8efa35), then the axis (angleAxis[1 .. 3]) checked into
+   a zeroed stack vector; -1301 (IllegalArgumentException, as the spec: a zero axis with a non-zero angle)
+   when the angle is not 0 and the axis is (0, 0, 0); swvQuaternion_SetAngleAxis makes the rotation a
+   quaternion on the stack (GUESS: from the angle and the normalized axis) and FUN_01017840 (the
+   orientation R becomes Q R: FUN_010172fc multiplies the rotation on the left, then FUN_01015128
    normalizes)(the native Transformable's (po->pNative, less 4 when not NUL), it). Returns 0, or on an
    error its result code (swv_ErrorToResult). Evidence: 0x0103c350 - 0x0103c444 (`str r7, [sp,
-   #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604` on [r4], `bl 0x0102ed04` on [r4, #4..0xc],
-   `bl 0x0103f428` / `beq` past the checks, the three `bleq 0x0103f428`, `bleq 0x0102f7e0`, `add r0, sp,
-   #4` / `bl 0x01028344`, `bl 0x01017840`). */
+   #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604` on [r4], `bl 0x0102ed04` on [r4, #4..0xc], `bl
+   0x0103f428` / `beq` past the checks, the three `bleq 0x0103f428`, `bleq 0x0102f7e0`, `add r0, sp, #4` /
+   `bl 0x01028344`, `bl 0x01017840`). */
 int32 swvTransformable_PreRotate(ISwerveObject *po,const uint32 *angleAxis)
 
 {
@@ -54069,7 +53695,7 @@ int32 swvTransformable_PreRotate(ISwerveObject *po,const uint32 *angleAxis)
     if (!(swv_fcmp_a(angle,0), FLOAT_EQ(angle,0)) && (swv_fcmp_a(axis[0],0), FLOAT_EQ(axis[0],0)) &&
         (swv_fcmp_a(axis[1],0), FLOAT_EQ(axis[1],0)) && (swv_fcmp_a(axis[2],0), FLOAT_EQ(axis[2],0)))
       swv_Throw(INTEGER_MINUS_1301);
-    FUN_01028344((undefined4 *)quaternion,angle,(undefined4 *)axis);
+    swvQuaternion_SetAngleAxis(quaternion,angle,axis);
     FUN_01017840((int *)transformable,(undefined4)quaternion);
     swv_TryPop();
   }
@@ -54117,19 +53743,18 @@ int32 swvTransformable_Scale(ISwerveObject *po,const uint32 *xyz)
 }
 
 /* ==== 0x0103C4E8  (file offset 0x3C4E8)  swvTransformable_SetOrientation ============================= */
-/* JSR-184 1.1, Transformable.setOrientation: ISwerveObject slot 23 (+0x5c) of every Transformable
-   (Node's and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h
-   SwerveTransformableVtbl.SetOrientation): in an error frame, the angle (angleAxis[0], degrees) checked
-   (swv_CheckFloat: -1001 for NaN, an infinity or a denormal) and made radians (times pi / 180,
-   0x3c8efa35), then the axis (angleAxis[1 .. 3]) checked into a zeroed stack vector; -1301
-   (IllegalArgumentException, as the spec: a zero axis with a non-zero angle) when the angle is not 0
-   and the axis is (0, 0, 0); FUN_01028344 makes the rotation a quaternion on the stack (GUESS: from the
-   angle and the normalized axis) and FUN_01022140 (GUESS: the orientation set: the component block
-   +0x18, when it changes)(the native Transformable's (po->pNative, less 4 when not NUL), it). Returns
-   0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103c4e8 - 0x0103c5e4 (`str r7,
-   [sp, #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604` on [r4], `bl 0x0102ed04` on [r4,
-   #4..0xc], `bl 0x0103f428` / `beq` past the checks, the three `bleq 0x0103f428`, `bleq 0x0102f7e0`,
-   `add r0, sp, #4` / `bl 0x01028344`, `bl 0x01022140`). */
+/* JSR-184 1.1, Transformable.setOrientation: ISwerveObject slot 23 (+0x5c) of every Transformable (Node's
+   and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.SetOrientation):
+   in an error frame, the angle (angleAxis[0], degrees) checked (swv_CheckFloat: -1001 for NaN, an infinity
+   or a denormal) and made radians (times pi / 180, 0x3c8efa35), then the axis (angleAxis[1 .. 3]) checked
+   into a zeroed stack vector; -1301 (IllegalArgumentException, as the spec: a zero axis with a non-zero
+   angle) when the angle is not 0 and the axis is (0, 0, 0); swvQuaternion_SetAngleAxis makes the rotation
+   a quaternion on the stack (GUESS: from the angle and the normalized axis) and FUN_01022140 (GUESS: the
+   orientation set: the component block +0x18, when it changes)(the native Transformable's (po->pNative,
+   less 4 when not NUL), it). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence:
+   0x0103c4e8 - 0x0103c5e4 (`str r7, [sp, #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604` on [r4],
+   `bl 0x0102ed04` on [r4, #4..0xc], `bl 0x0103f428` / `beq` past the checks, the three `bleq 0x0103f428`,
+   `bleq 0x0102f7e0`, `add r0, sp, #4` / `bl 0x01028344`, `bl 0x01022140`). */
 int32 swvTransformable_SetOrientation(ISwerveObject *po,const uint32 *angleAxis)
 
 {
@@ -54157,7 +53782,7 @@ int32 swvTransformable_SetOrientation(ISwerveObject *po,const uint32 *angleAxis)
     if (!(swv_fcmp_a(angle,0), FLOAT_EQ(angle,0)) && (swv_fcmp_a(axis[0],0), FLOAT_EQ(axis[0],0)) &&
         (swv_fcmp_a(axis[1],0), FLOAT_EQ(axis[1],0)) && (swv_fcmp_a(axis[2],0), FLOAT_EQ(axis[2],0)))
       swv_Throw(INTEGER_MINUS_1301);
-    FUN_01028344((undefined4 *)quaternion,angle,(undefined4 *)axis);
+    swvQuaternion_SetAngleAxis(quaternion,angle,axis);
     FUN_01022140((int *)transformable,(undefined4)quaternion);
     swv_TryPop();
   }

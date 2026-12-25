@@ -468,7 +468,7 @@ void swvImage2D_InitEmptyValue(int param_1,undefined4 param_2,uint param_3,uint 
 uint16 *swvDepthImage_InitValue(uint8 *image,int32 width,int32 height,int32 length,const uint8 *data);   /* 0x01007F8C GUESS: name, see swv21brew.c */
 uint16 *swvDepthImage_InitEmptyValue(uint8 *image,int32 width,int32 height);   /* 0x0100800C GUESS: name, see swv21brew.c */
 void thunk_swvTexture2D_SetImageValue(uint8 *texture,uint8 *image);   /* 0x01008064 */
-void thunk_FUN_01023f30(int param_1,int param_2);   /* 0x01008068 */
+int32 thunk_swvTransform_SetValue(uint8 *transform,const uint8 *source);   /* 0x01008068 */
 void swvSection_SetSink(uint8 *section,void *sink);
 void FUN_01008074(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void swvSkinnedMesh_InitSingleValue(uint8 *mesh,uint8 *vertexBuffer,uint8 *indexBuffer,uint8 *appearance, uint8 *skeleton);   /* 0x010080E4 GUESS: name, see swv21brew.c */
@@ -672,7 +672,7 @@ void FUN_01013290(int *param_1,int param_2,undefined4 *param_3);
 void FUN_01013368(int *param_1,int param_2,undefined4 *param_3);
 int32 swv_RectIntersect(SwvRect *rect,const SwvRect *clip);   /* 0x01013440 GUESS: name, see swv21brew.c */
 undefined4 FUN_010134ec(undefined4 *param_1);
-void FUN_01013744(int param_1);
+int32 swvTransform_InvertValue(uint8 *transform);   /* 0x01013744 JSR-184 1.1, see swv21brew.c */
 int32 swvAnimationController_IsActive(const uint8 *controller,int32 worldTime);   /* 0x01013A80 GUESS: name, see swv21brew.c */
 int32 swvNode_IsAncestorOf(const uint8 *ancestor,const uint8 *node);   /* 0x01013AB0 GUESS: name, see swv21brew.c */
 int32 swvNode_HasAncestor(const uint8 *node,const uint8 *ancestor);   /* 0x01013AC8 GUESS: name, see swv21brew.c */
@@ -708,7 +708,7 @@ void swvCleanupStack_Pop(uint8 *stack,int32 object);   /* 0x0101715C GUESS: name
 void swvCleanupStack_Leave(uint8 *stack);   /* 0x01017174 GUESS: name, see swv21brew.c */
 void swvErrorFrames_Pop(uint8 *frames);   /* 0x01017190 GUESS: name, see swv21brew.c */
 void swv_CleanupPop(int32 object);   /* 0x010171A0 GUESS: name, see swv21brew.c */
-undefined4 * FUN_010171ec(int param_1,int param_2);
+uint32 *swvTransform_PostMultiplyValue(uint8 *transform,const uint8 *other);   /* 0x010171EC JSR-184 1.1, see swv21brew.c */
 void swvTransform_PostRotateQuatValue(uint8 *transform,const uint32 *quaternion);   /* 0x010171F8 JSR-184 1.1, see swv21brew.c */
 void FUN_01017254(int *param_1,undefined4 param_2);
 void swvTransform_PostScaleValue(uint8 *transform,const uint32 *scale);   /* 0x010172A8 JSR-184 1.1, see swv21brew.c */
@@ -912,8 +912,8 @@ void swvPolygonMode_SetWindingValue(uint8 *mode,int32 winding);   /* 0x01023CE4 
 void FUN_01023d00(int param_1);
 void swvImage2D_SetValue(uint8 *image,int32 x,int32 y,int32 width,int32 height,int32 size, const uint8 *pixels);   /* 0x01023D30 JSR-184 1.1, see swv21brew.c */
 undefined8 FUN_01023e44(int param_1,int param_2,int param_3,int param_4,int param_5,int param_6,int param_7);
-void FUN_01023f30(int param_1,int param_2);
-void FUN_01023f50(int param_1,int param_2,undefined4 *param_3);
+int32 swvTransform_SetValue(uint8 *transform,const uint8 *source);   /* 0x01023F30 JSR-184 1.1, see swv21brew.c */
+int32 swvTransform_SetMatrixValue(uint8 *transform,int32 length,const uint32 *matrix);   /* 0x01023F50 JSR-184 1.1, see swv21brew.c */
 void swvPolygonMode_SetTwoSidedLightingValue(uint8 *mode,int32 enable);   /* 0x01023FB4 GUESS: name, see swv21brew.c */
 void swvWorld_SetActiveCameraValue(uint8 *world,uint8 *camera);   /* 0x01023FC4 JSR-184 1.1, see swv21brew.c */
 void swvSprite3D_SetAppearanceValue(uint8 *sprite,uint8 *appearance);   /* 0x01023FF4 JSR-184 1.1, see swv21brew.c */
@@ -956,7 +956,7 @@ void FUN_010262e8(void);
 void FUN_01026310(void);
 void FUN_01026348(void);
 void FUN_01026380(void);
-void FUN_010263e8(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+void FUN_010263e8(undefined4 *param_1);
 void swv_Vec3Normalize(int32 *vector);   /* 0x01026468 GUESS: name, see swv21brew.c */
 void swvGraphics3D_ClipViewport(uint8 *graphics);   /* 0x01026548 GUESS: name, see swv21brew.c */
 void FUN_010265fc(int param_1);
@@ -1000,7 +1000,7 @@ void swvSection_Construct(uint8 *section);   /* 0x01027EC0 GUESS: name, see swv2
 void swvByteString_Construct(uint8 *string,const uint8 *bytes,int32 length);   /* 0x01027ED4 GUESS: name, see swv21brew.c */
 int * FUN_01027eec(int *param_1);
 undefined4 * FUN_01028030(undefined4 *param_1,undefined4 *param_2);
-undefined4 * FUN_01028344(undefined4 *param_1,undefined4 param_2,undefined4 *param_3);
+uint32 *swvQuaternion_SetAngleAxis(uint32 *quaternion,uint32 angle,const uint32 *axis);   /* 0x01028344 GUESS: name, see swv21brew.c */
 int * FUN_01028430(int *param_1);
 undefined8 FUN_01028464(int *param_1,int param_2,int param_3,int param_4);
 int * FUN_010285fc(int *param_1);
