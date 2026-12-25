@@ -78,6 +78,7 @@ Some routines are known code, recognised from their structure. Their comments na
 | `rt_div0`, the word `memcpy` / `memclr`; swv21brew's `swv_memcpy_word_aligned` (0x01000188), `rt_memcpy` (0x01000c94), `rt_memclr_w` (0x01000130) and `rt_memset` (0x01000c54) | the ARM C library: `__rt_div0`, `__rt_memcpy_w`, `__rt_memclr_w`; `__rt_memcpy_w`, `__rt_memcpy` (certain from its shape), `__rt_memclr_w`, GUESS: `__rt_memset` |
 | swv21brew's `ll_mul` (0x0100094c) and `ll_mul_int` (0x01000028) | the ARM C library's 64-bit multiply, `_ll_mul` (`__aeabi_lmul` in later ABIs) |
 | swv21brew's `swv_rt_sdiv` (0x010001f4), `swv_rt_udiv` (0x010002c8) and `swv_rt_div0` (0x01000c44) | the ARM C library's integer division `__rt_sdiv`, `__rt_udiv` (quotient and remainder) and its divide-by-zero path (`__rt_div0`, SIGFPE) |
+| swv21brew's `swv_ddiv` (0x0103DB7C), `swv_drdiv` (0x0103DB5C) and `swv_ddiv_mantissas` (0x0103DE24) | the ARM C library's soft-float double divide: fplib `_ddiv` and `_drdiv` (`__aeabi_ddiv`, `__aeabi_ddrdiv` in the run-time ABI) and their mantissa division (GUESS: name), byte for byte kh.mod's `double_divide`, `double_reverse_divide` and `double_divide_mantissas` |
 | swv21brew's `swv_memcmp` (0x01000080) | `memcmp` (GUESS: the ARM C library's, from its shape) |
 | swv21brew's `swv_abs` (0x0102EDB4) | `abs` (GUESS: the ARM C library's, from its shape) |
 | swv21brew's `adler32` (0x0102cc94) | zlib's `adler32` (Mark Adler's checksum: BASE 65521, NMAX 5552) |

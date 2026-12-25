@@ -35,12 +35,6 @@
     (int32)((a).high ^ (b).high) < 0 ? (int32)(a).high < 0 : DOUBLE_WORDS_LESS(a,b)))
 #define DOUBLE_LESS_EQUAL(a,b) (DOUBLE_LESS(a,b) || DOUBLE_EQUAL(a,b))
 typedef uint64 undefined8;
-/* Shifts by a variable count, as the binary does them: the count is its low byte, and a count of 32
-   or more gives 0 (SHIFT_LEFT, SHIFT_RIGHT) or the sign in every bit (SHIFT_RIGHT_SIGNED), where C
-   leaves a shift by the width or more undefined. Macros, not calls. */
-#define SHIFT_LEFT(x,n) (((n) & 0xff) < 32 ? (uint)(x) << ((n) & 0xff) : 0)
-#define SHIFT_RIGHT(x,n) (((n) & 0xff) < 32 ? (uint)(x) >> ((n) & 0xff) : 0)
-#define SHIFT_RIGHT_SIGNED(x,n) ((int)(x) >> (((n) & 0xff) < 32 ? ((n) & 0xff) : 31))
 /* The carry out of a + b; whether a + b and a - b overflow as signed 32-bit numbers (Ghidra's CARRY4,
    SCARRY4 and SBORROW4). */
 #define ADD_CARRIES(a,b) ((uint)(a) + (uint)(b) < (uint)(a))

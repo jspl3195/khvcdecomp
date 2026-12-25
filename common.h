@@ -84,6 +84,12 @@ typedef struct float64 {
   ((result).high = (result).high - ((result).low < (w)), (result).low = (result).low - (w))
 #define SHIFT_LEFT_WORDS(result,a,n) \
   ((result).high = (a).high << (n) | (a).low >> (32 - (n)), (result).low = (a).low << (n))
+/* Shifts by a variable count, as the ARM code does them: the count is its low byte, and a count of
+   32 or more gives 0 (SHIFT_LEFT, SHIFT_RIGHT) or the sign in every bit (SHIFT_RIGHT_SIGNED), where C
+   leaves a shift by the width or more undefined. Macros, not calls. */
+#define SHIFT_LEFT(x,n) (((n) & 0xff) < 32 ? (uint32)(x) << ((n) & 0xff) : 0)
+#define SHIFT_RIGHT(x,n) (((n) & 0xff) < 32 ? (uint32)(x) >> ((n) & 0xff) : 0)
+#define SHIFT_RIGHT_SIGNED(x,n) ((int32)(x) >> (((n) & 0xff) < 32 ? ((n) & 0xff) : 31))
 /* Float compares on the bit patterns (a float is its uint32 bits; no C float), as the integer tests the
    soft-float compares' flag results amount to (swv21brew's swv_fcmp_a / swv_fcmp_b / swv_fcmp_c, kh.mod's
    float_compare_*: Z when a == b, +0 == -0; C with Z clear when a > b; a NaN unordered). A caller writes
