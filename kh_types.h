@@ -1081,6 +1081,15 @@ typedef struct SwerveVertexBufferVtbl {
     int32 (*SetTexCoords)();                                             /* +0x70 slot 28, 0x0103d0f0 */
 } SwerveVertexBufferVtbl;
 
+/* TriangleStripArray (IndexBuffer adds no slots) */
+typedef struct SwerveTriangleStripArrayVtbl {
+    SwerveObject3DVtbl base;                                             /* +0x00 - +0x44 */
+    int32 (*InitImplicit)(ISwerveObject *po,int32 firstIndex,int32 stripCount,const int32 *stripLengths);
+                                                                         /* +0x48 slot 18, 0x0103c944 */
+    int32 (*InitExplicit)(ISwerveObject *po,int32 indexCount,const int32 *indices,int32 stripCount,
+                          const int32 *stripLengths);                    /* +0x4c slot 19, 0x0103c8ac */
+} SwerveTriangleStripArrayVtbl;
+
 /* AnimationTrack: JSR-184 1.1's constructor checks (Init) and four methods */
 typedef struct SwerveAnimationTrackVtbl {
     SwerveObject3DVtbl base;                                             /* +0x00 - +0x44 */

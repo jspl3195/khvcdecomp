@@ -6630,98 +6630,88 @@ void swvKeyframeSequence_Construct(SwvKeyframeSequence *sequence,int32 keyframeC
   sequence->prepared = 0;
 }
 
-/* ==== 0x0100844C  (file offset 0x0844C)  FUN_0100844c ================================================ */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-void FUN_0100844c(int param_1,int param_2,int param_3,int param_4,int param_5)
+/* ==== 0x0100844C  (file offset 0x0844C)  swvTriangleStripArray_InitExplicitValue ===================== */
+/* JSR-184 1.1, TriangleStripArray(int[] indices, int[] stripLengths), native: error -1301
+   (IllegalArgumentException; swv_Throw, which does not return) for no strips; the array marked explicit
+   (+0x20 = 0); the index array (+0x28, an engine dynamic array: items +0x2c) sized to indexCount
+   (FUN_01023184) and each index stored as 16 bits, error -1101 (IndexOutOfBoundsException) for one above
+   65535 (unsigned, so a negative one too), the largest kept at +0x1c (from 0); the strip-length array
+   (+0x38, items +0x3c) sized to stripCount and each length stored as 16 bits, error -1301 for one under 3;
+   last error -1301 when the lengths add up to more than indexCount (a tail jump in the binary, here a
+   call). All as the spec says. Evidence: 0x0100844c - 0x01008534 (`cmp r3, #0` / `blle 0x0102f7e0`, `str
+   r4, [r5, #0x20]`, `add r0, r5, #0x28` / `bl 0x01023184`, `subs ip, r0, #0xff00` / `subshs ip, ip, #0xff`
+   / `blhi 0x0102f7e0`, `strhi r0, [r5, #0x1c]`, `strh r1, [r0]`, `add r0, r5, #0x38` / `bl 0x01023184`,
+   `cmp r0, #3` / `bllt`, `cmp r7, r8` / `bgt 0x0102f7e0`). Verified against the binary under emulation
+   (see swvTriangleStripArray_InitImplicitValue). */
+void swvTriangleStripArray_InitExplicitValue(uint8 *array,int32 indexCount,const int32 *indices,
+                                             int32 stripCount,const int32 *stripLengths)
 
 {
-  undefined4 uVar1;
-  uint uVar2;
-  int iVar4;
-  undefined4 uVar5;
-  int iVar6;
-  bool bVar7;
-  
-  uVar5 = INTEGER_MINUS_1301;
-  if (param_4 < 1) {
+  int32 i;
+  int32 total;
+
+  if (stripCount <= 0)
     swv_Throw(INTEGER_MINUS_1301);
+  *(int32 *)(array + 0x20) = 0;
+  FUN_01023184((int *)(array + 0x28),indexCount);
+  *(uint32 *)(array + 0x1c) = 0;
+  for (i = 0; i < indexCount; i++) {
+    if ((uint32)indices[i] > 0xffff)
+      swv_Throw(INTEGER_MINUS_1101);
+    if ((uint32)indices[i] > *(uint32 *)(array + 0x1c))
+      *(uint32 *)(array + 0x1c) = (uint32)indices[i];
+    (*(int16 **)(array + 0x2c))[i] = (int16)indices[i];
   }
-  *(undefined4 *)(param_1 + 0x20) = 0;
-  FUN_01023184(param_1 + 0x28,param_2);
-  *(undefined4 *)(param_1 + 0x1c) = 0;
-  uVar1 = INTEGER_MINUS_1101;
-  for (iVar4 = 0; iVar4 < param_2; iVar4 = iVar4 + 1) {
-    uVar2 = *(uint *)(param_3 + iVar4 * 4);
-    bVar7 = uVar2 == 0xff00;
-    if (0xfeff < uVar2) {
-      bVar7 = uVar2 - 0xff00 == 0xff;
-    }
-    if ((0xfeff < uVar2 && 0xfe < uVar2 - 0xff00) && !bVar7) {
-      swv_Throw(uVar1);
-    }
-    uVar2 = *(uint *)(param_3 + iVar4 * 4);
-    if (*(uint *)(param_1 + 0x1c) < uVar2) {
-      *(uint *)(param_1 + 0x1c) = uVar2;
-    }
-    *(short *)(*(int *)(param_1 + 0x2c) + iVar4 * 2) = (short)*(undefined4 *)(param_3 + iVar4 * 4);
+  FUN_01023184((int *)(array + 0x38),stripCount);
+  total = 0;
+  for (i = 0; i < stripCount; i++) {
+    if (stripLengths[i] < 3)
+      swv_Throw(INTEGER_MINUS_1301);
+    (*(int16 **)(array + 0x3c))[i] = (int16)stripLengths[i];
+    total += stripLengths[i];
   }
-  FUN_01023184(param_1 + 0x38,param_4);
-  iVar6 = 0;
-  for (iVar4 = 0; iVar4 < param_4; iVar4 = iVar4 + 1) {
-    if (*(int *)(param_5 + iVar4 * 4) < 3) {
-      swv_Throw(uVar5);
-    }
-    *(short *)(*(int *)(param_1 + 0x3c) + iVar4 * 2) = (short)*(undefined4 *)(param_5 + iVar4 * 4);
-    iVar6 = *(int *)(param_5 + iVar4 * 4) + iVar6;
-  }
-  if (iVar6 <= param_2) {
-    return;
-  }
-  swv_Throw(uVar5);   /* a tail jump; Ghidra had pasted swv_Throw's code here */
-  return;
+  if (total > indexCount)
+    swv_Throw(INTEGER_MINUS_1301);
 }
 
-/* ==== 0x01008540  (file offset 0x08540)  FUN_01008540 ================================================ */
-void FUN_01008540(int param_1,int param_2,int param_3,int param_4)
+/* ==== 0x01008540  (file offset 0x08540)  swvTriangleStripArray_InitImplicitValue ===================== */
+/* JSR-184 1.1, TriangleStripArray(int firstIndex, int[] stripLengths), native: error -1101
+   (IndexOutOfBoundsException; swv_Throw, which does not return) for a negative firstIndex, -1301
+   (IllegalArgumentException) for no strips; the array marked implicit (+0x20 = 1), firstIndex kept as 16
+   bits (+0x24); the strip-length array (+0x38, an engine dynamic array: items +0x3c) sized to stripCount
+   (FUN_01023184) and each length stored as 16 bits, error -1301 for one under 3; then the last index
+   (firstIndex plus the lengths, less 1) error -1101 above 65535 (unsigned), else kept at +0x1c. Differs
+   from the spec by one: it throws for firstIndex + sum(stripLengths) > 65535, here only above 65536.
+   Evidence: 0x01008540 - 0x010085dc (`cmp r1, #0` / `bllt 0x0102f7e0`, `cmp r7, #0` / `blle`, `mov r0, #1`
+   / `str r0, [r5, #0x20]`, `strh r6, [r5, #0x24]`, `add r0, r5, #0x38` / `bl 0x01023184`, `add r6, r0, r6`
+   / `cmp r0, #3` / `bllt`, `strh r1, [r0]`, `sub r4, r6, #1`, `subs ip, r4, #0xff00` / `subshs ip, ip,
+   #0xff` / `blhi`, `str r4, [r5, #0x1c]`). Verified with swvSkinnedMesh_GetSkeleton, the
+   TriangleStripArray slots and swvTriangleStripArray_InitExplicitValue against the binary under emulation
+   (unicorn, every callee stubbed, error frames entered and failed): 8,000 cases, every call, its
+   arguments, the stores and the result the same, 0 mismatches. */
+void swvTriangleStripArray_InitImplicitValue(uint8 *array,int32 firstIndex,int32 stripCount,
+                                             const int32 *stripLengths)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  int iVar3;
-  int iVar4;
-  uint uVar5;
-  bool bVar6;
-  
-  uVar1 = INTEGER_MINUS_1101;
-  if (param_2 < 0) {
+  int32 i;
+  int32 end = firstIndex;
+
+  if (firstIndex < 0)
     swv_Throw(INTEGER_MINUS_1101);
-  }
-  uVar2 = INTEGER_MINUS_1301;
-  if (param_3 < 1) {
+  if (stripCount <= 0)
     swv_Throw(INTEGER_MINUS_1301);
+  *(int32 *)(array + 0x20) = 1;
+  *(int16 *)(array + 0x24) = (int16)firstIndex;
+  FUN_01023184((int *)(array + 0x38),stripCount);
+  for (i = 0; i < stripCount; i++) {
+    end += stripLengths[i];
+    if (stripLengths[i] < 3)
+      swv_Throw(INTEGER_MINUS_1301);
+    (*(int16 **)(array + 0x3c))[i] = (int16)stripLengths[i];
   }
-  *(undefined4 *)(param_1 + 0x20) = 1;
-  *(short *)(param_1 + 0x24) = (short)param_2;
-  FUN_01023184(param_1 + 0x38,param_3);
-  for (iVar4 = 0; iVar4 < param_3; iVar4 = iVar4 + 1) {
-    iVar3 = *(int *)(param_4 + iVar4 * 4);
-    param_2 = iVar3 + param_2;
-    if (iVar3 < 3) {
-      swv_Throw(uVar2);
-    }
-    *(short *)(*(int *)(param_1 + 0x3c) + iVar4 * 2) = (short)*(undefined4 *)(param_4 + iVar4 * 4);
-  }
-  uVar5 = param_2 - 1;
-  bVar6 = param_2 == 0xff01;
-  if (0xfeff < uVar5) {
-    bVar6 = param_2 - 0xff01U == 0xff;
-  }
-  if ((0xfeff < uVar5 && 0xfe < param_2 - 0xff01U) && !bVar6) {
-    swv_Throw(uVar1);
-  }
-  *(uint *)(param_1 + 0x1c) = uVar5;
-  return;
+  if ((uint32)(end - 1) > 0xffff)
+    swv_Throw(INTEGER_MINUS_1101);
+  *(uint32 *)(array + 0x1c) = (uint32)(end - 1);
 }
 
 /* ==== 0x010085E8  (file offset 0x085E8)  swvMesh_InitSingleValue ===================================== */
@@ -50806,32 +50796,38 @@ int32 swv_Create_SkinnedMesh(void **ppObj)
   return result;
 }
 
-/* ==== 0x01038878  (file offset 0x38878)  FUN_01038878 ================================================ */
-int FUN_01038878(int param_1,ISwerveObject **param_2)
+/* ==== 0x01038878  (file offset 0x38878)  swvSkinnedMesh_GetSkeleton ================================== */
+/* JSR-184 1.1, SkinnedMesh.getSkeleton: ISwerveObject slot 52 (+0xd0) of SkinnedMesh (kh_types.h
+   SwerveSkinnedMeshVtbl.GetSkeleton): in an error frame, the native mesh's skeleton Group (+0x38, set by
+   swvSkinnedMesh_SetSkeleton) wrapped (swv_WrapObject, the group's +4 part; NULL kept) into *ppo. Returns
+   swv_WrapObject's result, or on an error its result code (swv_ErrorToResult). Evidence: 0x01038878 -
+   0x010388e0 (`ldr r0, [r4, #4]` / `subne r0, r0, #4`, `ldr r0, [r0, #0x38]` / `addne r0, r0, #4`, `bl
+   0x01039fb4`, `bl 0x0103976c`). Verified against the binary under emulation (see
+   swvTriangleStripArray_InitImplicitValue). */
+int32 swvSkinnedMesh_GetSkeleton(ISwerveObject *po,ISwerveObject **ppo)
 
 {
-  int iVar1;
-  void *pNative;
-  undefined1 auStack_94 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_94));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_94);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    pNative = *(void **)(iVar1 + 0x38);
-    if (pNative != (void *)0x0) {
-      pNative = (void *)((int)pNative + 4);
-    }
-    iVar1 = swv_WrapObject(pNative,param_2);
+  int32 result;
+  int32 error;
+  uint8 *mesh;
+  uint8 *skeleton;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    mesh = (uint8 *)po->pNative;
+    if (mesh != NULL)
+      mesh -= 4;
+    skeleton = *(uint8 **)(mesh + 0x38);
+    if (skeleton != NULL)
+      skeleton += 4;
+    result = swv_WrapObject(skeleton,ppo);
     swv_TryPop();
   }
-  else {
-    iVar1 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return iVar1;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x010388E4  (file offset 0x388E4)  swv_InitVtbl_SkinnedMesh ==================================== */
@@ -50845,7 +50841,7 @@ void swv_InitVtbl_SkinnedMesh(void **pVtbl)
   swv_InitVtbl_Mesh(pVtbl);
   pVtbl[0x32] = (void *)(ADDRESS_OF_swvSkinnedMesh_Init_OFFSET + 0x10388fc);
   pVtbl[0x33] = (void *)(ADDRESS_OF_swvSkinnedMesh_InitSingle_OFFSET + 0x1038908);
-  pVtbl[0x34] = (void *)(ADDRESS_OF_FUNCTION_01038878_OFFSET + 0x1038914);
+  pVtbl[0x34] = (void *)(ADDRESS_OF_swvSkinnedMesh_GetSkeleton_OFFSET + 0x1038914);
   pVtbl[0x35] = (void *)(ADDRESS_OF_swvSkinnedMesh_AddTransformOFFSET + 0x1038920);
   return;
 }
@@ -54495,72 +54491,83 @@ void swv_InitVtbl_TriangleStripArray(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the TriangleStripArray
                        BREW vtable (0x50 bytes = 20 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 11 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
+                       swvObj_QueryInterface's table. Slots 18 and 19 are the two constructors
+                       (kh_types.h SwerveTriangleStripArrayVtbl). */
   thunk_swv_InitVtbl_Object3D();
-  pVtbl[0x12] = (void *)(ADDRESS_OF_FUNCTION_0103c944_OFFSET + 0x103c894);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_FUNCTION_0103c8ac_OFFSET + 0x103c8a0);
+  pVtbl[0x12] = (void *)(ADDRESS_OF_swvTriangleStripArray_InitImplicit_OFFSET + 0x103c894);
+  pVtbl[0x13] = (void *)(ADDRESS_OF_swvTriangleStripArray_InitExplicit_OFFSET + 0x103c8a0);
   return;
 }
 
-/* ==== 0x0103C8AC  (file offset 0x3C8AC)  FUN_0103c8ac ================================================ */
-undefined4 FUN_0103c8ac(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5)
+/* ==== 0x0103C8AC  (file offset 0x3C8AC)  swvTriangleStripArray_InitExplicit ========================== */
+/* JSR-184 1.1, TriangleStripArray(int[] indices, int[] stripLengths), the explicit-index constructor:
+   ISwerveObject slot 19 (+0x4c) of TriangleStripArray (kh_types.h SwerveTriangleStripArrayVtbl): in an
+   error frame, error -1302 (NullPointerException, as the spec says; swv_Throw, which does not return) for
+   NULL indices, then for NULL stripLengths, then swvTriangleStripArray_InitExplicitValue(the native array,
+   indexCount, indices, stripCount, stripLengths). Returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x0103c8ac - 0x0103c93c (`mov r6, #0` the result, `ldr r5, [sp, #0xb0]`
+   stripLengths, `cmp r4, #0` / `bleq 0x0102f7e0`, `cmp r5, #0` / `bleq 0x0102f7e0`, `str r5, [sp]`, `bl
+   0x0100844c`, `bl 0x0103976c` / `mov r6, r0`). Verified against the binary under emulation (see
+   swvTriangleStripArray_InitImplicitValue). */
+int32 swvTriangleStripArray_InitExplicit(ISwerveObject *po,int32 indexCount,const int32 *indices,
+                                         int32 stripCount,const int32 *stripLengths)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_a8 [136];
-  
-  uVar3 = 0;
-  iVar2 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a8));   /* Ghidra had dropped it */
-  if (iVar2 == 0) {
-    swv_TryArm(auStack_a8);
-    uVar1 = INTEGER_MINUS_1302;
-    if (param_3 == 0) {
+  int32 result = 0;
+  int32 error;
+  uint8 *array;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    if (indices == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    if (param_5 == 0) {
-      swv_Throw(uVar1);
-    }
-    iVar2 = *(int *)(param_1 + 4);
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    FUN_0100844c(iVar2,param_2,param_3,param_4,param_5);
+    if (stripLengths == NULL)
+      swv_Throw(INTEGER_MINUS_1302);
+    array = (uint8 *)po->pNative;
+    if (array != NULL)
+      array -= 4;
+    swvTriangleStripArray_InitExplicitValue(array,indexCount,indices,stripCount,stripLengths);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar2);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
-/* ==== 0x0103C944  (file offset 0x3C944)  FUN_0103c944 ================================================ */
-undefined4 FUN_0103c944(int param_1,undefined4 param_2,undefined4 param_3,int param_4)
+/* ==== 0x0103C944  (file offset 0x3C944)  swvTriangleStripArray_InitImplicit ========================== */
+/* JSR-184 1.1, TriangleStripArray(int firstIndex, int[] stripLengths), the implicit-index constructor:
+   ISwerveObject slot 18 (+0x48) of TriangleStripArray (kh_types.h SwerveTriangleStripArrayVtbl): in an
+   error frame, error -1302 (NullPointerException, as the spec says; swv_Throw, which does not return) for
+   NULL stripLengths, then swvTriangleStripArray_InitImplicitValue(the native array, firstIndex,
+   stripCount, stripLengths). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence:
+   0x0103c944 - 0x0103c9bc (`mov r5, #0` the result, `cmp r4, #0` / `ldreq r0` -1302 / `bleq 0x0102f7e0`,
+   `ldr r0, [r7, #4]` / `subne r0, r0, #4`, `bl 0x01008540`, `bl 0x0103976c` / `mov r5, r0`). Verified
+   against the binary under emulation (see swvTriangleStripArray_InitImplicitValue). */
+int32 swvTriangleStripArray_InitImplicit(ISwerveObject *po,int32 firstIndex,int32 stripCount,
+                                         const int32 *stripLengths)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_a0 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a0));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a0);
-    if (param_4 == 0) {
+  int32 result = 0;
+  int32 error;
+  uint8 *array;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    if (stripLengths == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    FUN_01008540(iVar1,param_2,param_3,param_4);
+    array = (uint8 *)po->pNative;
+    if (array != NULL)
+      array -= 4;
+    swvTriangleStripArray_InitImplicitValue(array,firstIndex,stripCount,stripLengths);
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0103C9C4  (file offset 0x3C9C4)  swv_Create_VertexArray ====================================== */
