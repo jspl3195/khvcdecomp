@@ -1096,7 +1096,8 @@ void FUN_0102c338(int *param_1,int param_2,undefined4 param_3,undefined4 param_4
 void FUN_0102c46c(int *param_1,int param_2);
 void FUN_0102c4d0(int *param_1,int param_2);
 void FUN_0102c584(undefined4 param_1,int param_2);
-void FUN_0102c590(undefined4 param_1,int param_2);
+void swvSkinBoneEntry_Destroy(uint8 *entry,int32 deleting);   /* 0x0102C590 GUESS: name, see swv21brew.c */
+void swvSkinBoneSet_Destroy(SwvSkinBoneSet *set,int32 deleting);   /* 0x0102C59C GUESS: name, see swv21brew.c */
 void swvAlignmentTracker_Destroy(uint8 *tracker,int32 deleting);   /* 0x0102C5A8 GUESS: name, see swv21brew.c */
 int32 swv_Vec4Equal(const uint32 *vector,const uint32 *other);   /* 0x0102C620 GUESS: name, see swv21brew.c */
 int32 swv_Matrix4Equal(const uint32 *matrix,const uint32 *other);   /* 0x0102C670 GUESS: name, see swv21brew.c */

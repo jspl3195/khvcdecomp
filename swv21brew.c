@@ -1847,7 +1847,7 @@ int FUN_01002c70(int param_1,int param_2)
       iVar2 = *(int *)(param_1 + 0xb8);
       *(int *)(param_1 + 0xb8) = iVar2 + 1;
       FUN_01027b08(*(int *)(param_1 + 0xb4) + iVar2 * 0x90,local_9c);
-      FUN_0102c590(local_9c,0);
+      swvSkinBoneEntry_Destroy((uint8 *)local_9c,0);
       return iVar4;
     }
     if (*(int *)(*(int *)(param_1 + 0xb4) + iVar2 * 0x90) == param_2) break;
@@ -36658,10 +36658,10 @@ void FUN_0102bdd0(int *param_1,int param_2)
 }
 
 /* ==== 0x0102BE24  (file offset 0x2BE24)  FUN_0102be24 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002614 +0x0;
-   written from its disassembly (0x0102be24 - 0x0102be90). Destructor (GUESS): its class's vtable; its
-   0x90-byte elements destroyed (FUN_01000474 with FUN_0102c590, on the buffer at +4, and on +0xc when
-   +8 is -1); then swvArray_Destroy and, when param_2 is set, frees the object (helper_free's second entry,
+/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002614 +0x0; written
+   from its disassembly (0x0102be24 - 0x0102be90). Destructor (GUESS): its class's vtable; its 0x90-byte
+   elements destroyed (FUN_01000474 with swvSkinBoneEntry_Destroy, on the buffer at +4, and on +0xc when +8
+   is -1); then swvArray_Destroy and, when param_2 is set, frees the object (helper_free's second entry,
    0x0102990c; a tail jump). */
 void FUN_0102be24(int *param_1,int param_2)
 
@@ -36977,17 +36977,37 @@ void FUN_0102c584(undefined4 param_1,int param_2)
   return;
 }
 
-/* ==== 0x0102C590  (file offset 0x2C590)  FUN_0102c590 ================================================ */
-void FUN_0102c590(undefined4 param_1,int param_2)
+/* ==== 0x0102C590  (file offset 0x2C590)  swvSkinBoneEntry_Destroy ==================================== */
+/* GUESS: name. The destructor of a SkinnedMesh's bone entries (0x90 bytes: the bone node, its at-rest and
+   current matrices; the array at +0xb0, engine vtable 0x01002614; swv_types.h, SkinnedMesh skinning data):
+   the class has nothing to clean up, so it only frees the entry when deleting is set (helper_free's third
+   entry, 0x01029910, a tail jump at 0x0102c594). r0 at the end is the entry, which nobody reads. Reached
+   by address through FUN_01000474 (GUESS: the array destructor helper, the element size and this routine
+   given) from that array's element destructors, FUN_01009e04 (vtable +0x10) and FUN_0102be24 (vtable
+   +0x0); called once directly, with deleting 0, on the temporary entry FUN_01002c70 builds on the stack
+   and copies into the array (a no-op the compiler kept). Ghidra read the jump to helper_free as a jump
+   table and lost the argument. Its twin, swvSkinBoneSet_Destroy (0x0102c59c), follows. Evidence:
+   0x0102c590 - 0x0102c598 (`cmp r1, #0` / `bne 0x01029910` / `bx lr`). Verified against the binary under
+   emulation (unicorn, helper_free stubbed; both routines): 1,000 cases, the same. */
+void swvSkinBoneEntry_Destroy(uint8 *entry,int32 deleting)
 
 {
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)();
-  return;
+  if (deleting != 0)
+    helper_free(entry);
+}
+
+/* ==== 0x0102C59C  (file offset 0x2C59C)  swvSkinBoneSet_Destroy ====================================== */
+/* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
+   only by address: the element destructor FUN_01009e28 hands FUN_01000474 for a SkinnedMesh's bone-set
+   list (+0xd0, engine vtable 0x0100263C; SwvSkinBoneSet, 0x4c bytes). The same three instructions as
+   swvSkinBoneEntry_Destroy: nothing to clean up, the set freed when deleting is set (helper_free's third
+   entry, 0x01029910, a tail jump at 0x0102c5a0). Evidence: 0x0102c59c - 0x0102c5a4 (`cmp r1, #0` / `bne
+   0x01029910` / `bx lr`). Verified with swvSkinBoneEntry_Destroy (see there). */
+void swvSkinBoneSet_Destroy(SwvSkinBoneSet *set,int32 deleting)
+
+{
+  if (deleting != 0)
+    helper_free(set);
 }
 
 /* ==== 0x0102C5A8  (file offset 0x2C5A8)  swvAlignmentTracker_Destroy ================================= */
