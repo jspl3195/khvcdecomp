@@ -420,7 +420,7 @@ void swvCleanupFrame_DestroyAll(uint8 *frame);   /* 0x010050AC GUESS: name, see 
 void swvRenderer_ClearBackground(uint8 *renderer,uint8 *background,uint8 *camera);   /* 0x01005104 GUESS: name, see swv21brew.c */
 void FUN_01005eb8(int param_1);
 void FUN_01005f0c(int param_1);
-void FUN_01005f28(int param_1,int param_2,int param_3,int param_4,int param_5);
+void swvRenderer_ClearDepthRect(uint8 *renderer,int32 x,int32 y,int32 width,int32 height);   /* 0x01005F28 GUESS: name, see swv21brew.c */
 void swvGraphics3D_ClearValue(uint8 *graphics,uint8 *background);   /* 0x01005F88 JSR-184 1.1, see swv21brew.c */
 void FUN_01006020(int param_1);
 void FUN_01006078(int param_1);
@@ -486,7 +486,7 @@ void swvMesh_InitValue(uint8 *mesh,uint8 *vertexBuffer,int32 submeshCount,uint8 
 void swvAlignmentTracker_SetReference(uint8 *tracker,uint8 *reference);   /* 0x01008744 GUESS: name, see swv21brew.c */
 uint FUN_01008c54(undefined4 param_1,uint param_2,uint param_3,int param_4);
 int FUN_01009638(int param_1,int param_2);
-void FUN_0100973c(int param_1,int param_2,int param_3,int param_4,int param_5,int param_6, int param_7,int param_8,int param_9,int param_10,int param_11,int param_12);
+void swvRenderer_CopyDepthImage(uint8 *renderer,int32 x,int32 y,int32 width,int32 height,int32 u,int32 v,int32 du,int32 dv,int32 stride,int32 imageWidth,int32 imageHeight);   /* 0x0100973C GUESS: name, see swv21brew.c */
 void FUN_01009860(int param_1);
 int * FUN_010098fc(void);
 uint8 *swvSection_CreateStored(void *sink);

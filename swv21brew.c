@@ -3856,27 +3856,27 @@ void swvCleanupFrame_DestroyAll(uint8 *frame)
    into the image (its width and height << 16, the vtable read again for each step). The colour clear fills
    the four strips around the image's rectangle (swv_FillRect on the raster, +8: above, below, left, right)
    and draws it (swvRaster_SetImageTexture, swvRaster_DrawBackgroundImage), or fills the whole area when
-   the rectangle misses it; a DepthImage fills the strips' depth (FUN_01005f28, GUESS: 0xffff) and copies
-   its plane scaled into the rectangle (FUN_0100973c, with the target width and the image's size), or, when
-   the rectangle misses, sets the depth buffer to 0xffff (thunk_swv_memset) and then does the depth clear
-   too. The depth clear sets the whole buffer, the clipped target's width times height, to 0xffff (a tail
-   jump to thunk_swv_memset at 0x01005ea8). Returns nothing: the binary's r0 is what the last call or test
-   left (0, the buffer, FUN_0100973c's r0; its callers do not read it; Ghidra had read a word). The two
-   clamp values are one literal pair (0x01005eb0, 0x01005eb4; an earlier reading took them for a double).
-   Differs from 1.1 (GUESS: left to its callers): no error -1301 (IllegalArgumentException) here for a
-   background image in another format than the target, nor -1300 (IllegalStateException) when no target is
-   bound. Evidence: 0x01005104 - 0x01005ea8 (`push {r0, r1, r2, ...}`, `ldr r0, [r5, #0x80]` / `popeq`, the
-   three `blne 0x01026548`, `ldr r1, [r5, #0x44]` / `ldr r7, [r5, #0x1c]` / `ldr sb, [r5, #0x40]` / `ldr
-   sl, [r5, #0x8c]`, `cmp fp, #0` / `beq 0x01005db8`, `ldr r0, [fp, #0x40]` / `ldr r0, [fp, #0x3c]`, `cmp
-   r0, #0x18`, the fast path's compares 0x01005288 - 0x010053a0 and `bl 0x01039dec`, `b 0x01039dec`, `bl
-   0x0103f500` / `bl 0x010001f4` twice, `cmp r0, #0x20` and the soft-float compares 0x010054e8 -
-   0x01005700, the clamps 0x01005704 - 0x01005754, `ldr r0, [r0, #0x68]`, the wrap loops 0x01005830 -
-   0x01005924, the five `bl 0x0100eca0`, `bl 0x0102329c` / `bl 0x01024a8c`, the four `bl 0x01005f28`, `bl
-   0x0101d37c` / `str r0, [r4, #0x9bc]`, `bl 0x0100973c`, `strh r0, [ip]`, the `bl 0x01039dec` and `bl
-   0x01039df0` row loops, `mov r1, #0xff` / `b 0x01039df0`). Verified against the binary under emulation
-   (unicorn, every callee stubbed but the soft-float routines and swv_rt_sdiv, run as compiled): 7,000
-   cases (1,000 of them set up for the whole-image copy), every call, its arguments and the stores the
-   same, 0 mismatches. */
+   the rectangle misses it; a DepthImage fills the strips' depth (swvRenderer_ClearDepthRect, GUESS:
+   0xffff) and copies its plane scaled into the rectangle (swvRenderer_CopyDepthImage, with the target
+   width and the image's size), or, when the rectangle misses, sets the depth buffer to 0xffff
+   (thunk_swv_memset) and then does the depth clear too. The depth clear sets the whole buffer, the clipped
+   target's width times height, to 0xffff (a tail jump to thunk_swv_memset at 0x01005ea8). Returns nothing:
+   the binary's r0 is what the last call or test left (0, the buffer, swvRenderer_CopyDepthImage's r0; its
+   callers do not read it; Ghidra had read a word). The two clamp values are one literal pair (0x01005eb0,
+   0x01005eb4; an earlier reading took them for a double). Differs from 1.1 (GUESS: left to its callers):
+   no error -1301 (IllegalArgumentException) here for a background image in another format than the target,
+   nor -1300 (IllegalStateException) when no target is bound. Evidence: 0x01005104 - 0x01005ea8 (`push {r0,
+   r1, r2, ...}`, `ldr r0, [r5, #0x80]` / `popeq`, the three `blne 0x01026548`, `ldr r1, [r5, #0x44]` /
+   `ldr r7, [r5, #0x1c]` / `ldr sb, [r5, #0x40]` / `ldr sl, [r5, #0x8c]`, `cmp fp, #0` / `beq 0x01005db8`,
+   `ldr r0, [fp, #0x40]` / `ldr r0, [fp, #0x3c]`, `cmp r0, #0x18`, the fast path's compares 0x01005288 -
+   0x010053a0 and `bl 0x01039dec`, `b 0x01039dec`, `bl 0x0103f500` / `bl 0x010001f4` twice, `cmp r0, #0x20`
+   and the soft-float compares 0x010054e8 - 0x01005700, the clamps 0x01005704 - 0x01005754, `ldr r0, [r0,
+   #0x68]`, the wrap loops 0x01005830 - 0x01005924, the five `bl 0x0100eca0`, `bl 0x0102329c` / `bl
+   0x01024a8c`, the four `bl 0x01005f28`, `bl 0x0101d37c` / `str r0, [r4, #0x9bc]`, `bl 0x0100973c`, `strh
+   r0, [ip]`, the `bl 0x01039dec` and `bl 0x01039df0` row loops, `mov r1, #0xff` / `b 0x01039df0`).
+   Verified against the binary under emulation (unicorn, every callee stubbed but the soft-float routines
+   and swv_rt_sdiv, run as compiled): 7,000 cases (1,000 of them set up for the whole-image copy), every
+   call, its arguments and the stores the same, 0 mismatches. */
 void swvRenderer_ClearBackground(uint8 *renderer,uint8 *background,uint8 *camera)
 
 {
@@ -4180,20 +4180,21 @@ void swvRenderer_ClearBackground(uint8 *renderer,uint8 *background,uint8 *camera
           source = *(uint8 **)(background + 0x20);
           if (x < right && (xEnd = x + width) > left && y < bottom && (yEnd = y + height) > top) {
             if (y > top)
-              FUN_01005f28((int)renderer,left,top,right - left,y - top);
+              swvRenderer_ClearDepthRect(renderer,left,top,right - left,y - top);
             if (yEnd < bottom)
-              FUN_01005f28((int)renderer,left,yEnd,right - left,bottom - yEnd);
+              swvRenderer_ClearDepthRect(renderer,left,yEnd,right - left,bottom - yEnd);
             if (x > left)
-              FUN_01005f28((int)renderer,left,y,x - left,height);
+              swvRenderer_ClearDepthRect(renderer,left,y,x - left,height);
             if (xEnd < right)
-              FUN_01005f28((int)renderer,xEnd,y,right - xEnd,height);
+              swvRenderer_ClearDepthRect(renderer,xEnd,y,right - xEnd,height);
             swvDepthImage_ConvertDepth(source,camera);
             *(int32 *)(renderer + 0x9bc) = *(int32 *)(source + 0x4c);
             vtable = *(int32 *)image;
             imageHeight = (*(code *)(*(int32 *)(vtable + 0x28) + vtable))(image);
             vtable = *(int32 *)image;
             imageWidth = (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(image);
-            FUN_0100973c((int)renderer,x,y,width,height,u,v,du,dv,targetWidth,imageWidth,imageHeight);
+            swvRenderer_CopyDepthImage(renderer,x,y,width,height,u,v,du,dv,targetWidth,imageWidth,
+                                       imageHeight);
             return;
           }
           graphics = *(uint8 **)(renderer + 4);
@@ -4246,25 +4247,29 @@ void FUN_01005f0c(int param_1)
   return;
 }
 
-/* ==== 0x01005F28  (file offset 0x05F28)  FUN_01005f28 ================================================ */
-void FUN_01005f28(int param_1,int param_2,int param_3,int param_4,int param_5)
+/* ==== 0x01005F28  (file offset 0x05F28)  swvRenderer_ClearDepthRect ================================== */
+/* GUESS: name. The depth buffer's (swvRenderer_DepthBuffer) rectangle x, y, width, height set to 0xffff
+   (the far plane), row by row (thunk_swv_memset with 0xff, width * 2 bytes); the row stride is the bound
+   Graphics3D's (+4) clipped target width (+0x3c), read again after each row. Nothing for a height under 1.
+   swvRenderer_ClearBackground fills the four strips around a DepthImage's rectangle with it. Returns
+   nothing: the binary's r0 is a leftover (the buffer, or the stride read last; the caller does not read
+   it). Evidence: 0x01005f28 - 0x01005f84 (`bl 0x01035388`, `ldr r1, [r6, #4]` / `ldr r1, [r1, #0x3c]` /
+   `mla r2, r1, r2, r4` / `add r5, r0, r2, lsl #1`, `pople`, `mov r1, #0xff` / `bl 0x01039df0`, the stride
+   read again, `blt 0x01005f5c`). Verified against the binary under emulation (unicorn, every callee
+   stubbed): 6,000 cases (both functions), every call, its arguments and the stores the same, 0 mismatches.
+   */
+void swvRenderer_ClearDepthRect(uint8 *renderer,int32 x,int32 y,int32 width,int32 height)
 
 {
-  int iVar1;
-  int iVar2;
-  
-  iVar1 = swvRenderer_DepthBuffer();
-  iVar2 = 0;
-  iVar1 = iVar1 + (*(int *)(*(int *)(param_1 + 4) + 0x3c) * param_3 + param_2) * 2;
-  if (param_5 < 1) {
-    return;
+  uint16 *depth;
+  int32 row;
+
+  depth = (uint16 *)swvRenderer_DepthBuffer((int)renderer);
+  depth = depth + *(int32 *)(*(uint8 **)(renderer + 4) + 0x3c) * y + x;
+  for (row = 0; row < height; row++) {
+    thunk_swv_memset(depth,0xff,(uint32)width << 1);
+    depth = depth + *(int32 *)(*(uint8 **)(renderer + 4) + 0x3c);
   }
-  do {
-    thunk_swv_memset(iVar1,0xff,param_4 << 1);
-    iVar2 = iVar2 + 1;
-    iVar1 = iVar1 + *(int *)(*(int *)(param_1 + 4) + 0x3c) * 2;
-  } while (iVar2 < param_5);
-  return;
 }
 
 /* ==== 0x01005F88  (file offset 0x05F88)  swvGraphics3D_ClearValue ==================================== */
@@ -7661,56 +7666,58 @@ int FUN_01009638(int param_1,int param_2)
   return 0;
 }
 
-/* ==== 0x0100973C  (file offset 0x0973C)  FUN_0100973c ================================================ */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-void FUN_0100973c(int param_1,int param_2,int param_3,int param_4,int param_5,int param_6,
-                 int param_7,int param_8,int param_9,int param_10,int param_11,int param_12)
+/* ==== 0x0100973C  (file offset 0x0973C)  swvRenderer_CopyDepthImage ================================== */
+/* GUESS: name. A DepthImage's converted depth plane (renderer +0x9bc, set by swvRenderer_ClearBackground
+   from swvDepthImage_ConvertDepth; imageWidth by imageHeight 16-bit values) copied scaled into the depth
+   buffer's (swvRenderer_DepthBuffer) rectangle x, y, width, height, the buffer's row stride the target
+   width. u and v are the plane's start in 16.16, du and dv the steps per pixel and per row; v wraps into
+   the plane after each row (v >= imageHeight << 16 takes it off once), u along a row the same with the
+   width. A row's source is the plane's row v >> 16 (its stride imageWidth's low 16 bits, sign-extended);
+   with du 1.0 (0x10000) it is copied whole from u >> 16 (thunk_swv_memcpy, width * 2 bytes), otherwise
+   pixel by pixel. Nothing for a height under 1. Returns nothing: the binary's r0 is the height it tested
+   last (the caller does not read it). Evidence: 0x0100973c - 0x0100985c (`bl 0x01035388`, `ldr r1, [sp,
+   #0x4c]` / `mul r2, r1, r2` / `add r4, r0, r4, lsl #1`, `lsl fp, r7, #0x10` / `lsl r6, r6, #0x10` / `asr
+   sl, r6, #0x10`, `cmp r8, #0x10000` / `bl 0x01039dec`, the pixel loop 0x0100980c - 0x0100982c with `cmp
+   r0, r6` / `subge r0, r0, r6`, `cmp r5, fp` / `subge r5, r5, fp`). Verified against the binary under
+   emulation (unicorn, every callee stubbed): 6,000 cases (both functions), every call, its arguments and
+   the stores the same, 0 mismatches. */
+void swvRenderer_CopyDepthImage(uint8 *renderer,int32 x,int32 y,int32 width,int32 height,int32 u,int32 v,
+                                int32 du,int32 dv,int32 stride,int32 imageWidth,int32 imageHeight)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  undefined2 *puVar6;
-  int iVar7;
-  
-  iVar3 = swvRenderer_DepthBuffer();
-  iVar7 = 0;
-  puVar6 = (undefined2 *)(iVar3 + param_10 * param_3 * 2 + param_2 * 2);
-  if (param_5 < 1) {
-    return;
-  }
-  iVar3 = param_11 * 0x10000 >> 0x10;
-  do {
-    if (param_8 == 0x10000) {
-      thunk_swv_memcpy(puVar6,*(int *)(param_1 + 0x9bc) + iVar3 * (param_7 >> 0x10) * 2 +
-                                (param_6 >> 0x10) * 2,param_4 << 1);
-      puVar6 = puVar6 + param_10;
+  uint16 *depth;
+  const uint16 *source;
+  int32 row;
+  int32 column;
+  int32 s;
+  int32 wrapU;
+  int32 wrapV;
+  uint16 value;
+
+  depth = (uint16 *)swvRenderer_DepthBuffer((int)renderer) + stride * y + x;
+  wrapU = (int32)((uint32)imageWidth << 16);
+  wrapV = (int32)((uint32)imageHeight << 16);
+  for (row = 0; row < height; row++) {
+    source = (const uint16 *)*(uint8 **)(renderer + 0x9bc) + (int16)imageWidth * (v >> 16);
+    if (du == 0x10000) {
+      thunk_swv_memcpy(depth,source + (u >> 16),(uint32)width << 1);
+      depth = depth + stride;
     }
     else {
-      iVar5 = *(int *)(param_1 + 0x9bc);
-      iVar4 = param_6;
-      iVar2 = param_4;
-      while (iVar2 = iVar2 + -1, -1 < iVar2) {
-        iVar1 = iVar4 >> 0x10;
-        iVar4 = iVar4 + param_8;
-        if (param_11 * 0x10000 <= iVar4) {
-          iVar4 = iVar4 + param_11 * -0x10000;
-        }
-        *puVar6 = *(undefined2 *)(iVar5 + iVar3 * (param_7 >> 0x10) * 2 + iVar1 * 2);
-        puVar6 = puVar6 + 1;
+      s = u;
+      for (column = width - 1; column >= 0; column--) {
+        value = source[s >> 16];
+        s = s + du;
+        if (s >= wrapU)
+          s = s - wrapU;
+        *depth++ = value;
       }
-      puVar6 = puVar6 + (param_10 - param_4);
+      depth = depth + (stride - width);
     }
-    iVar7 = iVar7 + 1;
-    param_7 = param_7 + param_9;
-    if (param_12 * 0x10000 <= param_7) {
-      param_7 = param_7 + param_12 * -0x10000;
-    }
-  } while (iVar7 < param_5);
-  return;
+    v = v + dv;
+    if (v >= wrapV)
+      v = v - wrapV;
+  }
 }
 
 /* ==== 0x01009860  (file offset 0x09860)  FUN_01009860 ================================================ */
@@ -46992,10 +46999,10 @@ int32 swvObject3D_SetUserParameter(ISwerveObject *po,int32 id,int32 length,const
    the target image's +0x4c when the image's vtable +0x2c gives 0x18, DepthImage; GUESS) when there is one,
    else the renderer's depth buffer array's items (+0x9b0) when its count (+0x9b4) is not 0, else NULL.
    Callers: swvRenderer_BindGraphics3D (for swvRaster_SetTarget), the Background clear
-   swvRenderer_ClearBackground (it sets the buffer to 0xffff), FUN_01005f28 and FUN_0100973c (Ghidra gives
-   some calls phantom arguments: it takes r0 only). Evidence: 0x01035388 - 0x010353b0 (`ldr r1, [r0, #4]` /
-   `ldrne r1, [r1, #0x90]` / `cmpne r1, #0` / `movne r0, r1` / `bxne lr`, `ldr r1, [r0, #0x9b4]` / `ldrne
-   r0, [r0, #0x9b0]` / `moveq r0, #0`). */
+   swvRenderer_ClearBackground (it sets the buffer to 0xffff), swvRenderer_ClearDepthRect and
+   swvRenderer_CopyDepthImage (Ghidra gives some calls phantom arguments: it takes r0 only). Evidence:
+   0x01035388 - 0x010353b0 (`ldr r1, [r0, #4]` / `ldrne r1, [r1, #0x90]` / `cmpne r1, #0` / `movne r0, r1`
+   / `bxne lr`, `ldr r1, [r0, #0x9b4]` / `ldrne r0, [r0, #0x9b0]` / `moveq r0, #0`). */
 int swvRenderer_DepthBuffer(int param_1)
 
 {
