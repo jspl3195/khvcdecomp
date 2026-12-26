@@ -3483,15 +3483,15 @@ void FUN_01004a68(int param_1,int *param_2,int *param_3,int *param_4,int *param_
   /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
      classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
      DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-     swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
+     swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
   iVar1 = (*(code *)(*(int *)(**(int **)(param_1 + 0x98) + 0x28) + **(int **)(param_1 + 0x98)))();
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
      classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
      Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     swvM3GReader_HasExternalReferences */
+     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
+     (0x01002410) swvM3GReader_HasExternalReferences */
   iVar2 = (*(code *)(*(int *)(**(int **)(param_1 + 0x98) + 0x24) + **(int **)(param_1 + 0x98)))();
   iVar3 = *(int *)(param_1 + 0x8c);
   iVar7 = *(int *)(param_1 + 0x90);
@@ -3994,14 +3994,14 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
       /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
          Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
          and DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-         swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
+         swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
       /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
          classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
          Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
          swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
          VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-         swvM3GReader_HasExternalReferences */
+         AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
+         (0x01002410) swvM3GReader_HasExternalReferences */
       if ((((piVar7[0xb] == -1) || (piVar7[8] + piVar7[0xb] == 0)) &&
           ((iVar12 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7), iVar12 == iVar11 &&
            ((iVar12 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7), iVar12 == iStack_9c
@@ -4010,20 +4010,20 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
          (iVar12 = FUN_01038644(*(undefined4 *)(param_2 + 0x30),0x80000000,0x7fffffff), iVar12 == 0)
          ) {
         iVar12 = FUN_01038644(*(undefined4 *)(param_2 + 0x34),0,0x7fffffff);
-        /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
-           Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
-           0x01021ea8, Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width,
-           ProceduralImage's swvProceduralImage_Width, the getType of Material, Appearance, Background,
-           PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
-           TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the
-           M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
+        /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+           classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+           Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
+           swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
+           VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
+           TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398)
+           swvRenderer_RenderNode, the M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
         iVar9 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
         if (iVar12 == iVar9) {
           iVar9 = FUN_01038644(*(undefined4 *)(param_2 + 0x38),0,0x7fffffff);
           /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
              Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue),
              Image2D's and DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height,
-             Texture2D's swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
+             Texture2D's swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
           iVar12 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
           bVar13 = iVar9 == iVar12;
           if (bVar13) {
@@ -4075,14 +4075,14 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
          Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
          swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
          VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-         swvM3GReader_HasExternalReferences */
+         AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
+         (0x01002410) swvM3GReader_HasExternalReferences */
       /* Ghidra had dropped it */
       uStack_b4 = swv_fflt((*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7));
       /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
          Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
          and DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-         swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
+         swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
       /* Ghidra had dropped it */
       uStack_b8 = swv_fflt((*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7));
       iVar11 = iStack_74;
@@ -4206,13 +4206,13 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
         }
       }
       for (; iStack_c4 < 0; iStack_c4 = iStack_c4 + iVar9 * 0x10000) {
-        /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
-           Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
-           0x01021ea8, Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width,
-           ProceduralImage's swvProceduralImage_Width, the getType of Material, Appearance, Background,
-           PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
-           TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the
-           M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
+        /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+           classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+           Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
+           swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
+           VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
+           TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398)
+           swvRenderer_RenderNode, the M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
         iVar9 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
       }
       /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
@@ -4220,17 +4220,17 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
          Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
          swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
          VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-         swvM3GReader_HasExternalReferences */
+         AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
+         (0x01002410) swvM3GReader_HasExternalReferences */
       while (iVar9 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7),
             iVar9 * 0x10000 <= iStack_c4) {
-        /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
-           Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
-           0x01021ea8, Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width,
-           ProceduralImage's swvProceduralImage_Width, the getType of Material, Appearance, Background,
-           PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
-           TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the
-           M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
+        /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
+           classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
+           Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
+           swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
+           VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
+           TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398)
+           swvRenderer_RenderNode, the M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
         iVar9 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
         iStack_c4 = iStack_c4 + iVar9 * -0x10000;
       }
@@ -4238,19 +4238,19 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
         /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
            Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
            and DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-           swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
+           swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
         iVar9 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
       }
       /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
          Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
          and DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-         swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
+         swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
       while (iVar9 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7),
             iVar9 * 0x10000 <= iStack_c8) {
         /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
            Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
            and DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-           swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
+           swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
         iVar9 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
         iStack_c8 = iStack_c8 + iVar9 * -0x10000;
       }
@@ -4314,15 +4314,15 @@ undefined4 FUN_01005104(int param_1,int param_2,int param_3)
           /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
              Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue),
              Image2D's and DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height,
-             Texture2D's swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
+             Texture2D's swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
           uVar2 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
           /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
              Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
              0x01021ea8, Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width,
              ProceduralImage's swvProceduralImage_Width, the getType of Material, Appearance, Background,
              PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
-             TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the
-             M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
+             TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398)
+             swvRenderer_RenderNode, the M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
           uStack_d8 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
           iStack_dc = iStack_9c;
           uStack_d4 = uVar2;
@@ -16276,9 +16276,9 @@ int32 swvNode_IsAncestorOf(const uint8 *ancestor,const uint8 *node)
    own parent to the root, 1 on meeting ancestor, else 0 (the node itself does not count).
    swvNode_IsAncestorOf jumps into it with the arguments swapped. Callers: swvSkinnedMesh_AddTransformValue
    (JSR-184 1.1, SkinnedMesh.addTransform: the bone must be the skeleton or under it), FUN_0100f030 (the
-   alignment references in a copied subtree), swvGraphics3D_RenderWorldValue, FUN_0101d21c. Evidence:
-   0x01013ac8 - 0x01013af4 (`ldr r0, [r0, #0x30]` / `cmp r0, #0` / `beq` 0, `cmp r0, r1` / `ldrne r0, [r0,
-   #0x30]`, `mov r0, #1`). */
+   alignment references in a copied subtree), swvGraphics3D_RenderWorldValue, swvRenderer_RenderWorld.
+   Evidence: 0x01013ac8 - 0x01013af4 (`ldr r0, [r0, #0x30]` / `cmp r0, #0` / `beq` 0, `cmp r0, r1` / `ldrne
+   r0, [r0, #0x30]`, `mov r0, #1`). */
 int32 swvNode_HasAncestor(const uint8 *node,const uint8 *ancestor)
 
 {
@@ -17892,8 +17892,8 @@ int32 swvM3GReader_Feed(uint8 *reader,int32 array,const uint8 *data,int32 offset
          Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
          swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
          VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-         swvM3GReader_HasExternalReferences */
+         AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
+         (0x01002410) swvM3GReader_HasExternalReferences */
       else if ((*(code *)(*(int32 *)(*(int32 *)reader + 0x24) + *(int32 *)reader))(reader) != 0)
         done = 1;
       next = 2;
@@ -18758,13 +18758,13 @@ LAB_01016740:
                0x01021ea8, Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width,
                ProceduralImage's swvProceduralImage_Width, the getType of Material, Appearance, Background,
                PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
-               TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the
-               M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
+               TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398)
+               swvRenderer_RenderNode, the M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
             iVar7 = (*(code *)(*(int *)(*piVar10 + 0x24) + *piVar10))(piVar10);
             /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables:
                the Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue),
                Image2D's and DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height,
-               Texture2D's swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
+               Texture2D's swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
             iVar8 = (*(code *)(*(int *)(*piVar10 + 0x28) + *piVar10))(piVar10);
             uVar5 = (iVar8 * iVar4 >> 0x10) * iVar7 + (iVar7 * iVar3 >> 0x10);
             if ((piVar10[0xb] != -1) && (piVar10[8] + piVar10[0xb] != 0)) {
@@ -19104,8 +19104,8 @@ void FUN_01017254(int *param_1,undefined4 param_2)
      Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     swvM3GReader_HasExternalReferences */
+     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
+     (0x01002410) swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -19351,8 +19351,8 @@ void FUN_01017840(int *param_1,undefined4 param_2)
      Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     swvM3GReader_HasExternalReferences */
+     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
+     (0x01002410) swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -21538,12 +21538,12 @@ void swvAlignment_RemoveTracker(uint8 *list,int32 index)
    MorphingMesh (0xf), SkinnedMesh (0x10), Group (9), Sprite3D (0x12) or World (0x16; its second engine
    vtable, +4, slot +4); then, in an error frame (on an error FUN_01005f0c, GUESS: the renderer's draw
    abandoned, its vtable +4, and the error thrown again), FUN_010242a4 (GUESS: the camera handed to the
-   renderer) and the renderer's (+0xa8) vtable +0x24 (FUN_0101a380, GUESS: render a node)(renderer, node,
-   transform; NULL the identity). The NULL node is refused by swvGraphics3D_RenderNode. Evidence:
-   0x0101a2c0 - 0x0101a374 (`ldr r0, [r0, #0xac]` / `bleq 0x0102f7e0`, `add r0, r6, #4` / `ldr r2, [r1,
-   #4]` / `blx r1`, the `cmp` / `cmpne` chain, the error frame, `bl 0x010242a4`, `ldr r2, [r1, #0x24]` /
-   `blx r3`, `bl 0x01005f0c`). Verified against the binary under emulation (see
-   swvGraphics3D_AddLightValue). */
+   renderer) and the renderer's (+0xa8) vtable +0x24 (swvRenderer_RenderNode, GUESS: render a
+   node)(renderer, node, transform; NULL the identity). The NULL node is refused by
+   swvGraphics3D_RenderNode. Evidence: 0x0101a2c0 - 0x0101a374 (`ldr r0, [r0, #0xac]` / `bleq 0x0102f7e0`,
+   `add r0, r6, #4` / `ldr r2, [r1, #4]` / `blx r1`, the `cmp` / `cmpne` chain, the error frame, `bl
+   0x010242a4`, `ldr r2, [r1, #0x24]` / `blx r3`, `bl 0x01005f0c`). Verified against the binary under
+   emulation (see swvGraphics3D_AddLightValue). */
 void swvGraphics3D_RenderNodeValue(uint8 *graphics,uint8 *node,uint8 *transform)
 
 {
@@ -21574,43 +21574,54 @@ void swvGraphics3D_RenderNodeValue(uint8 *graphics,uint8 *node,uint8 *transform)
   }
 }
 
-/* ==== 0x0101A380  (file offset 0x1A380)  FUN_0101a380 ================================================ */
-/* GUESS (not yet rewritten): the renderer's slot +0x24, rendering one node (param_2) with the
-   transform param_3 (or none): the camera's matrices (+0x24, +0x68) multiplied by it for the time of
-   the draw (FUN_0101a830, FUN_0101bb58), then restored. */
-void FUN_0101a380(int param_1,int param_2,int param_3)
+/* ==== 0x0101A380  (file offset 0x1A380)  swvRenderer_RenderNode ====================================== */
+/* GUESS: name. The renderer's (0x01002398) vtable +0x24, swvGraphics3D_RenderNodeValue's (JSR-184 1.1,
+   Graphics3D.render(Node node, Transform transform)) draw: nothing when the camera's projection is
+   degenerate (+0x104, set by FUN_010204ec, the renderer's vtable +0x18, GUESS: the camera bound, for a
+   PARALLEL or PERSPECTIVE camera whose near and far are equal) or the viewport cut to the target is empty
+   (the Graphics3D's +0x80, made again first by swvGraphics3D_ClipViewport when +0x7c asks); else the view
+   matrix (+0x24, the camera's inverse, FUN_010204ec) and the projection times the view (+0x68) saved on
+   the stack (swv_Matrix4Copy), both post-multiplied by the transform's matrix (+0xc; FUN_010275fc) when
+   there is one, the alpha factor (GUESS: +0xc; 1.0) reset, the node subtree marked (FUN_01023d00 sets bit
+   8 of +0x3d down the children, GUESS: its transforms to be made again) and the node's bit 0x10 of +0x3d
+   set (GUESS: the render root) for the time of the render list's build (FUN_0101a830) and its draw
+   (FUN_0101bb58), then cleared, the subtree marked again and the two matrices put back
+   (swv_Matrix4Assign). Returns nothing (the binary leaves the last swv_Matrix4Assign's or a field's value
+   in r0; its caller does not read it). Evidence: 0x0101a380 - 0x0101a474 (`ldr r0, [r0, #0x104]` /
+   `popne`, `blne 0x01026548` / `ldr r0, [r7, #0x80]` / `popeq`, `add r1, r4, #0x24` / `bl 0x010296e8`,
+   `add r1, r4, #0x68` / `bl 0x010296e8`, `cmp r6, #0` / `beq`, the two `bl 0x010275fc`, `mov r0,
+   #0x3f800000` / `str r0, [r4, #0xc]`, `bl 0x01023d00`, `orr r0, r0, #0x10` / `strb`, `bl 0x0101a830`, `bl
+   0x0101bb58`, `bic r0, r0, #0x10`, the two `bl 0x01027acc`). Verified against the binary under emulation
+   (see swvRenderer_RenderWorld). */
+void swvRenderer_RenderNode(uint8 *renderer,uint8 *node,const uint8 *transform)
 
 {
-  int iVar1;
-  undefined1 auStack_a8 [68];
-  undefined1 auStack_64 [68];
-  
-  if (*(int *)(param_1 + 0x104) != 0) {
+  uint8 *graphics;
+  uint32 view[17];
+  uint32 projectionView[17];
+
+  if (*(int32 *)(renderer + 0x104) != 0)
     return;
-  }
-  iVar1 = *(int *)(param_1 + 4);
-  if (*(int *)(iVar1 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport((uint8 *)iVar1);
-  }
-  if (*(int *)(iVar1 + 0x80) != 0) {
-    swv_Matrix4Copy(auStack_64);
-    swv_Matrix4Copy(auStack_a8);
-    if (param_3 != 0) {
-      FUN_010275fc(param_1 + 0x24,param_3 + 0xc);
-      FUN_010275fc(param_1 + 0x68,param_3 + 0xc);
-    }
-    *(undefined4 *)(param_1 + 0xc) = 0x3f800000;
-    FUN_01023d00(param_2);
-    *(byte *)(param_2 + 0x3d) = *(byte *)(param_2 + 0x3d) | 0x10;
-    FUN_0101a830(param_1,param_2);
-    FUN_0101bb58(param_1);
-    *(byte *)(param_2 + 0x3d) = *(byte *)(param_2 + 0x3d) & 0xef;
-    FUN_01023d00(param_2);
-    swv_Matrix4Assign((uint32 *)(param_1 + 0x24),(const uint32 *)auStack_64);
-    swv_Matrix4Assign((uint32 *)(param_1 + 0x68),(const uint32 *)auStack_a8);
+  graphics = *(uint8 **)(renderer + 4);
+  if (*(int32 *)(graphics + 0x7c) != 0)
+    swvGraphics3D_ClipViewport(graphics);
+  if (*(int32 *)(graphics + 0x80) == 0)
     return;
+  swv_Matrix4Copy(view,renderer + 0x24);
+  swv_Matrix4Copy(projectionView,renderer + 0x68);
+  if (transform != NULL) {
+    FUN_010275fc((undefined4 *)(renderer + 0x24),(undefined4 *)(transform + 0xc));
+    FUN_010275fc((undefined4 *)(renderer + 0x68),(undefined4 *)(transform + 0xc));
   }
-  return;
+  *(uint32 *)(renderer + 0xc) = 0x3f800000;
+  FUN_01023d00((int)node);
+  node[0x3d] |= 0x10;
+  FUN_0101a830((int)renderer,(int *)node);
+  FUN_0101bb58((int *)renderer);
+  node[0x3d] &= ~0x10;
+  FUN_01023d00((int)node);
+  swv_Matrix4Assign((uint32 *)(renderer + 0x24),view);
+  swv_Matrix4Assign((uint32 *)(renderer + 0x68),projectionView);
 }
 
 /* ==== 0x0101A478  (file offset 0x1A478)  swvGraphics3D_RenderSubmeshValue ============================ */
@@ -21619,11 +21630,11 @@ void FUN_0101a380(int param_1,int param_2,int param_3)
    swv_Throw, which does not return) without a current camera (+0xac); then, in an error frame (on an error
    FUN_01005f0c, GUESS: the renderer's draw abandoned, its vtable +4, and the error thrown again),
    FUN_010242a4 (GUESS: the camera handed to the renderer) and the renderer's (+0xa8) vtable +0x20
-   (FUN_0101d01c, GUESS: render a submesh)(renderer, the five arguments; transform NULL the identity). The
-   NULL checks are swvGraphics3D_RenderSubmesh's. Evidence: 0x0101a478 - 0x0101a50c (`ldr r7, [sp, #0xb4]`
-   / `ldr r6, [sp, #0xb0]`, `ldr r0, [r0, #0xac]` / `bleq 0x0102f7e0`, the error frame, `bl 0x010242a4`,
-   `stm sp, {r6, r7}` / `ldr r2, [r1, #0x20]` / `blx ip`, `bl 0x01005f0c`). Verified against the binary
-   under emulation (see swvGraphics3D_AddLightValue). */
+   (swvRenderer_RenderSubmesh, GUESS: render a submesh)(renderer, the five arguments; transform NULL the
+   identity). The NULL checks are swvGraphics3D_RenderSubmesh's. Evidence: 0x0101a478 - 0x0101a50c (`ldr
+   r7, [sp, #0xb4]` / `ldr r6, [sp, #0xb0]`, `ldr r0, [r0, #0xac]` / `bleq 0x0102f7e0`, the error frame,
+   `bl 0x010242a4`, `stm sp, {r6, r7}` / `ldr r2, [r1, #0x20]` / `blx ip`, `bl 0x01005f0c`). Verified
+   against the binary under emulation (see swvGraphics3D_AddLightValue). */
 void swvGraphics3D_RenderSubmeshValue(uint8 *graphics,uint8 *vertices,uint8 *triangles,uint8 *appearance,
                                       uint8 *transform,int32 scope)
 
@@ -23496,57 +23507,67 @@ LAB_0101c710:
   } while( true );
 }
 
-/* ==== 0x0101D01C  (file offset 0x1D01C)  FUN_0101d01c ================================================ */
-void FUN_0101d01c(int param_1,int param_2,int param_3,int param_4,int param_5)
+/* ==== 0x0101D01C  (file offset 0x1D01C)  swvRenderer_RenderSubmesh =================================== */
+/* GUESS: name. The renderer's (0x01002398) vtable +0x20, swvGraphics3D_RenderSubmeshValue's (JSR-184 1.1,
+   Graphics3D.render(VertexBuffer vertices, IndexBuffer triangles, Appearance appearance, Transform
+   transform, int scope)) draw: nothing when the camera's projection is degenerate (+0x104, set by
+   FUN_010204ec, the renderer's vtable +0x18, GUESS: the camera bound, for a PARALLEL or PERSPECTIVE camera
+   whose near and far are equal) or the viewport cut to the target is empty (the Graphics3D's +0x80, made
+   again first by swvGraphics3D_ClipViewport when +0x7c asks), or when vertices or appearance is NULL (the
+   spec: NullPointerException; the BREW-facing caller swvGraphics3D_RenderSubmesh refuses them first);
+   error -1300 (IllegalStateException, as the spec says for a VertexBuffer or IndexBuffer out of its
+   constraints; swv_Throw, which does not return) when the VertexBuffer has no positions (+0x24) or its
+   vertex count (+0x1c) is not above the IndexBuffer's +0x1c (GUESS: its largest index); then the
+   VertexBuffer kept (+0x36c), the two vertex caches emptied (FUN_01006020 on +0x408 and +0x51c), the depth
+   range (the Graphics3D's +0x94 / +0x98, near and far, JSR-184 1.1, Graphics3D.setDepthRange) made the z
+   scale (+0xfc: (far - near) * 65536 + 0.5, swv_ffix) and offset (+0x100: near * 268369920, 65535 * 4096),
+   the alpha factor (GUESS: +0xc) 1.0, the model matrix an identity (FUN_01029620 on the stack; the binary
+   also sets r1 to 0x3f, which it does not read) or the transform's (+0xc, swv_Matrix4Assign), handed to
+   FUN_010255dc (GUESS: the model-view made) with FUN_0100fac0's value for it (GUESS: its scale; 1.0 for a
+   classified identity; FUN_010255dc does not read it), and the submesh drawn (FUN_0101bd48, with the
+   scope) unless +0x338 is set. Evidence: 0x0101d01c - 0x0101d16c (`ldr sl, [sp, #0x6c]` / `ldr r7, [sp,
+   #0x68]`, `ldr r0, [r0, #0x104]` / `popne`, `cmp r5, #0` / `cmpne sb, #0` / `popeq`, `ldr r0, [r6,
+   #0x80]` / `popeq`, `ldr r0, [r5, #0x24]` / `bleq 0x0102f7e0`, `cmp r0, r1` / `blls 0x0102f7e0`, `str r5,
+   [r4, #0x36c]`, the two `bl 0x01006020`, `bl 0x0103f030` / `bl 0x0103f604` / `bl 0x0103eee8` / `bl
+   0x0103f490`, `str r0, [r4, #0xfc]`, `str r0, [r4, #0x100]`, `mov r1, #0x3f` / `bl 0x01029620`, `blne
+   0x01027acc`, `bl 0x0100fac0` / `mov r2, r0` / `bl 0x010255dc`, `ldr r0, [r4, #0x338]`, `str sl, [sp]` /
+   `bl 0x0101bd48`). Verified against the binary under emulation (see swvRenderer_RenderWorld). */
+void swvRenderer_RenderSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,uint8 *appearance,
+                               const uint8 *transform,int32 scope)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  undefined1 auStack_64 [68];
-  
-  if (*(int *)(param_1 + 0x104) != 0) {
+  uint8 *graphics;
+  uint32 model[17];
+
+  if (*(int32 *)(renderer + 0x104) != 0)
     return;
-  }
-  if (param_2 == 0 || param_4 == 0) {
+  if (vertices == NULL || appearance == NULL)
     return;
-  }
-  iVar2 = *(int *)(param_1 + 4);
-  if (*(int *)(iVar2 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport((uint8 *)iVar2);
-  }
-  uVar1 = INTEGER_MINUS_1300;
-  if (*(int *)(iVar2 + 0x80) == 0) {
+  graphics = *(uint8 **)(renderer + 4);
+  if (*(int32 *)(graphics + 0x7c) != 0)
+    swvGraphics3D_ClipViewport(graphics);
+  if (*(int32 *)(graphics + 0x80) == 0)
     return;
-  }
-  if (*(int *)(param_2 + 0x24) == 0) {
+  if (*(int32 *)(vertices + 0x24) == 0)
     swv_Throw(INTEGER_MINUS_1300);
-  }
-  if (*(uint *)(param_2 + 0x1c) <= *(uint *)(param_3 + 0x1c)) {
-    swv_Throw(uVar1);
-  }
-  *(int *)(param_1 + 0x36c) = param_2;
-  FUN_01006020(param_1 + 0x408);
-  FUN_01006020(param_1 + 0x51c);
-  iVar2 = *(int *)(param_1 + 4);
-  uVar1 = swv_frsb(*(undefined4 *)(iVar2 + 0x94),*(undefined4 *)(iVar2 + 0x98));
-  uVar1 = swv_fmul(uVar1,WORD_HEXADECIMAL_47800000);
-  uVar1 = swv_ffix(swv_fadd(uVar1,0x3f000000));   /* Ghidra had dropped it */
-  *(undefined4 *)(param_1 + 0xfc) = uVar1;
-  /* Ghidra had dropped it */
-  uVar1 = swv_ffix(swv_fmul(*(undefined4 *)(iVar2 + 0x94),WORD_HEXADECIMAL_4D7FF000));
-  *(undefined4 *)(param_1 + 0x100) = uVar1;
-  *(undefined4 *)(param_1 + 0xc) = 0x3f800000;
-  FUN_01029620(auStack_64,0x3f);
-  if (param_5 != 0) {
-    swv_Matrix4Assign((uint32 *)auStack_64,(const uint32 *)(param_5 + 0xc));
-  }
-  uVar1 = FUN_0100fac0(auStack_64);
-  FUN_010255dc(param_1,auStack_64,uVar1);
-  if (*(int *)(param_1 + 0x338) == 0) {
-    FUN_0101bd48(param_1,param_2,param_3,param_4);
-    return;
-  }
-  return;
+  if (*(uint32 *)(vertices + 0x1c) <= *(uint32 *)(triangles + 0x1c))
+    swv_Throw(INTEGER_MINUS_1300);
+  *(uint8 **)(renderer + 0x36c) = vertices;
+  FUN_01006020((int)(renderer + 0x408));
+  FUN_01006020((int)(renderer + 0x51c));
+  graphics = *(uint8 **)(renderer + 4);
+  *(int32 *)(renderer + 0xfc) =
+    swv_ffix(swv_fadd(swv_fmul(swv_frsb(*(uint32 *)(graphics + 0x94),*(uint32 *)(graphics + 0x98)),
+                               WORD_HEXADECIMAL_47800000),0x3f000000));
+  *(int32 *)(renderer + 0x100) =
+    swv_ffix(swv_fmul(*(uint32 *)(graphics + 0x94),WORD_HEXADECIMAL_4D7FF000));
+  *(uint32 *)(renderer + 0xc) = 0x3f800000;
+  FUN_01029620(model);
+  if (transform != NULL)
+    swv_Matrix4Assign(model,(const uint32 *)(transform + 0xc));
+  FUN_010255dc((int)renderer,(undefined4)model,FUN_0100fac0((int)model));
+  if (*(int32 *)(renderer + 0x338) == 0)
+    FUN_0101bd48((int)renderer,(int)vertices,(int)triangles,(int)appearance,(undefined4)scope);
 }
 
 /* ==== 0x0101D17C  (file offset 0x1D17C)  swvGraphics3D_RenderWorldValue ============================== */
@@ -23555,10 +23576,10 @@ void FUN_0101d01c(int param_1,int param_2,int param_3,int param_4,int param_5)
    in it (swvNode_HasAncestor not 1); then, in an error frame (on an error FUN_01005f0c, GUESS: the
    renderer's draw abandoned, its vtable +4, and the error thrown again), FUN_01009638 (GUESS: the World's
    camera and lights made the Graphics3D's, the spec's setCamera / resetLights / addLight) and the
-   renderer's (+0xa8) vtable +0x28 (FUN_0101d21c, GUESS: render a World)(renderer, world). Evidence:
-   0x0101d17c - 0x0101d214 (`ldr r0, [r1, #0x88]` / `bleq 0x0102f7e0`, `bl 0x01013ac8` / `cmp r0, #1` /
-   `blne`, the error frame, `bl 0x01009638`, `ldr r2, [r1, #0x28]` / `blx r2`, `bl 0x01005f0c`). Verified
-   against the binary under emulation (see swvGraphics3D_AddLightValue). */
+   renderer's (+0xa8) vtable +0x28 (swvRenderer_RenderWorld, GUESS: render a World)(renderer, world).
+   Evidence: 0x0101d17c - 0x0101d214 (`ldr r0, [r1, #0x88]` / `bleq 0x0102f7e0`, `bl 0x01013ac8` / `cmp r0,
+   #1` / `blne`, the error frame, `bl 0x01009638`, `ldr r2, [r1, #0x28]` / `blx r2`, `bl 0x01005f0c`).
+   Verified against the binary under emulation (see swvGraphics3D_AddLightValue). */
 void swvGraphics3D_RenderWorldValue(uint8 *graphics,uint8 *world)
 
 {
@@ -23586,159 +23607,80 @@ void swvGraphics3D_RenderWorldValue(uint8 *graphics,uint8 *world)
   }
 }
 
-/* ==== 0x0101D21C  (file offset 0x1D21C)  FUN_0101d21c ================================================ */
-/* GUESS (not yet rewritten): the renderer's slot +0x28, rendering a World (param_2): it needs the
-   active camera (+0x88; its slot +0x2c must give 5, SWVT_CAMERA) and a target of the matching format,
-   clears through its slots +0x18 / +0x14 (the Background clear FUN_01005104), sets the lights
-   (FUN_0101a830), then draws the render list: meshes (types 14 - 16) with FUN_0101bd48, sprites (18)
-   through its slot +0x30. */
-int FUN_0101d21c(int *param_1,int param_2)
+/* ==== 0x0101D21C  (file offset 0x1D21C)  swvRenderer_RenderWorld ===================================== */
+/* GUESS: name. The renderer's (0x01002398) vtable +0x28, swvGraphics3D_RenderWorldValue's (JSR-184 1.1,
+   Graphics3D.render(World world)) draw: nothing (0) when the viewport cut to the target is empty (the
+   Graphics3D's +0x80, made again first by swvGraphics3D_ClipViewport when +0x7c asks); error -1300
+   (IllegalStateException, as the spec says; swv_Throw, which does not return) unless the World has an
+   active camera (+0x88) whose engine vtable +0x2c gives 5 (a Camera) and which is in the World
+   (swvNode_HasAncestor not 0), and when the World's Background (+0x8c) has an image (+0x20) whose format
+   (+0x40) is not the target's (RGBA 100 with an alpha plane, the Graphics3D's +0x8c, else RGB 99; the
+   spec's same-format rule); then nothing more when the camera's projection (+0x88) is not GENERIC (0x30)
+   and its near and far (+0xe4 / +0xe8) are equal (swv_fcmp_a, whose value is returned); else the World
+   kept (+0x9c0), the renderer's own vtable +0x18 (FUN_010204ec, GUESS: the camera bound; no transform,
+   NULL: the camera's own place in the World) and +0x14 (FUN_01005104, the Background clear, with the
+   camera), +0x1c (FUN_01021d50, GUESS: the lights bound) with the World's light list (FUN_01011a84, the
+   World's +0x90 array made on demand: its count +8 and items +4; no transforms, NULL), the render list
+   built (FUN_0101a830) and drawn by FUN_0101bb58 (a tail jump at 0x0101d374), whose value is returned. The
+   second camera test after the throws (`cmp r4, #0` / `popeq` at 0x0101d2cc, returning r0) is only met
+   when swv_Throw returns (no active error frame: the applet closed), and then gives back swv_Throw's value
+   or the target format: kept as the binary has it. Evidence: 0x0101d21c - 0x0101d374 (`blne 0x01026548`,
+   `ldr r0, [r4, #0x80]` / `popeq`, `ldr r4, [r6, #0x88]`, `ldr r2, [r1, #0x2c]` / `blx r1` / `cmp r0, #5`,
+   `bl 0x01013ac8` / `bleq 0x0102f7e0`, `moveq r0, #0x63` / `movne r0, #0x64`, `ldrne r1, [r1, #0x20]` /
+   `ldrne r1, [r1, #0x40]` / `cmpne r1, r0`, `cmp r4, #0` / `popeq`, `cmp r0, #0x30`, `bl 0x0103f428` /
+   `popeq`, `str r6, [r5, #0x9c0]`, the `blx` at +0x18, +0x14 and +0x1c, the two `bl 0x01011a84`, `bl
+   0x0101a830`, `b 0x0101bb58`). Verified with swvRenderer_RenderNode and swvRenderer_RenderSubmesh against
+   the binary under emulation (unicorn, every callee stubbed): 6,000 cases, every call, its arguments, the
+   stores and the result the same, 0 mismatches. */
+int32 swvRenderer_RenderWorld(uint8 *renderer,uint8 *world)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  int iVar5;
-  int iVar6;
-  int *piVar7;
-  undefined4 uVar8;
-  int *piVar9;
-  int iVar10;
-  bool bVar11;
-  bool bVar12;
-  
-  iVar6 = param_1[1];
-  if (*(int *)(iVar6 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport((uint8 *)iVar6);
-  }
-  uVar8 = INTEGER_MINUS_1300;
-  if (*(int *)(iVar6 + 0x80) == 0) {
+  uint8 *graphics;
+  uint8 *camera;
+  uint8 *background;
+  uint8 *image;
+  uint8 *lights;
+  uint8 *items;
+  int32 count;
+  int32 result;
+  int32 vtable;
+  uint32 equal;
+
+  graphics = *(uint8 **)(renderer + 4);
+  if (*(int32 *)(graphics + 0x7c) != 0)
+    swvGraphics3D_ClipViewport(graphics);
+  if (*(int32 *)(graphics + 0x80) == 0)
     return 0;
-  }
-  piVar7 = *(int **)(param_2 + 0x88);
-  /* engine virtual call, slot +0x2c: by the object's class, from the static engine vtables: the meshes'
-     (Mesh, SkinnedMesh, MorphingMesh) swvMesh_VertexBuffer, the getType of Group, World, Light, Camera,
-     Sprite3D, Image2D, DepthImage and ProceduralImage, Texture2D's 0x010181e0; the renderer's (0x01002398)
-     swvRenderer_Kind */
-  if ((piVar7 == (int *)0x0) ||
-     (iVar6 = (*(code *)(*(int *)(*piVar7 + 0x2c) + *piVar7))(piVar7), iVar6 != 5)) {
-    swv_Throw(uVar8);
-  }
-  iVar6 = swvNode_HasAncestor((uint8 *)piVar7,(uint8 *)param_2);
-  if (iVar6 == 0) {
-    swv_Throw(uVar8);
-  }
-  if (*(int *)(param_1[1] + 0x8c) == 0) {
-    iVar6 = 99;
-  }
-  else {
-    iVar6 = 100;
-  }
-  bVar11 = *(int *)(param_2 + 0x8c) != 0;
-  iVar5 = 0;
-  if (bVar11) {
-    iVar5 = *(int *)(*(int *)(param_2 + 0x8c) + 0x20);
-  }
-  bVar12 = iVar5 != 0;
-  if (bVar11 && bVar12) {
-    iVar5 = *(int *)(iVar5 + 0x40);
-  }
-  if ((bVar11 && bVar12) && iVar5 != iVar6) {
-    iVar6 = swv_Throw(uVar8);
-  }
-  if (piVar7 != (int *)0x0) {
-    bVar11 = piVar7[0x22] == 0x30;
-    if ((!bVar11) && (iVar6 = swv_fcmp_a(piVar7[0x39],piVar7[0x3a]), bVar11)) {
-      return iVar6;
-    }
-    param_1[0x270] = param_2;
-    /* engine virtual call, slot +0x18: by the object's class, from the static engine vtables:
-       swvObject3D_Reference in most classes, AnimationTrack's swvAnimationTrack_Reference, Group's
-       swvGroup_Reference, Texture2D's FUN_01011c20, Appearance's FUN_01011c4c, Background's
-       FUN_01011cbc, SkinnedMesh's FUN_01011ce8, MorphingMesh's FUN_01011d54, VertexBuffer's
-       FUN_01011de0, Mesh's FUN_01011e84, World's FUN_01011f0c, Sprite3D's FUN_01011f4c; the renderer's
-       (0x01002398) FUN_010204ec, the M3G reader's (0x01002410) FUN_010157e8 */
-    (*(code *)(*(int *)(*param_1 + 0x18) + *param_1))(param_1,piVar7,0);
-    /* engine virtual call, slot +0x14: by the object's class, from the static engine vtables:
-       0x01003a1c in most classes, Group's FUN_01003b00, World's FUN_01003be8; the renderer's
-       (0x01002398) FUN_01005104, the M3G reader's (0x01002410) swvM3GReader_State */
-    (*(code *)(*(int *)(*param_1 + 0x14) + *param_1))
-              (param_1,*(undefined4 *)(param_2 + 0x8c),piVar7);
-    iVar6 = FUN_01011a84(param_2);
-    uVar8 = *(undefined4 *)(iVar6 + 4);
-    iVar6 = FUN_01011a84(param_2);
-    /* engine virtual call, slot +0x1c: by the object's class, from the static engine vtables:
-       SetAnimatedValue (swv_types.h lists each class's); the renderer's (0x01002398) FUN_01021d50, the
-       M3G reader's (0x01002410) FUN_0100486c */
-    (*(code *)(*(int *)(*param_1 + 0x1c) + *param_1))(param_1,*(undefined4 *)(iVar6 + 8),uVar8,0);
-    FUN_0101a830(param_1,param_2);
-    FUN_01006020(param_1 + 0x102);
-    FUN_01006020(param_1 + 0x147);
-    iVar5 = param_1[1];
-    piVar7 = (int *)0x0;
-    uVar8 = swv_frsb(*(undefined4 *)(iVar5 + 0x94),*(undefined4 *)(iVar5 + 0x98));
-    uVar8 = swv_fmul(uVar8,WORD_HEXADECIMAL_47800000);
-    iVar6 = swv_ffix(swv_fadd(uVar8,0x3f000000));   /* Ghidra had dropped it */
-    param_1[0x3f] = iVar6;
-    /* Ghidra had dropped it */
-    iVar6 = swv_ffix(swv_fmul(*(undefined4 *)(iVar5 + 0x94),WORD_HEXADECIMAL_4D7FF000));
-    param_1[0x40] = iVar6;
-    uVar8 = INTEGER_MINUS_1300;
-    iVar6 = *(int *)(param_1[5] + 4);
-    if (iVar6 != 0) {
-      do {
-        iVar10 = param_1[5] + iVar6 * 0x14;
-        param_1[3] = *(int *)(iVar10 + 0xc);
-        piVar9 = *(int **)(iVar10 + 0x10);
-        /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
-           the object's class) */
-        iVar5 = (*(code *)(*(int *)(piVar9[1] + 4) + piVar9[1]))(piVar9 + 1);
-        if ((iVar5 == 0xe || iVar5 == 0xf) || iVar5 == 0x10) {
-          /* engine virtual call, slot +0x34: no static engine vtable has it (GUESS: a scene object's, its
-             vtable not static) */
-          iVar1 = (*(code *)(*(int *)(*piVar9 + 0x34) + *piVar9))(piVar9);
-          param_1[0xdb] = iVar1;
-          iVar1 = FUN_0100f734(piVar9,*(undefined4 *)(iVar10 + 8));
-          if (*(uint *)(param_1[0xdb] + 0x1c) <= *(uint *)(iVar1 + 0x1c)) {
-            swv_Throw(uVar8);
-          }
-          uVar2 = FUN_0100f1c8(piVar9,*(undefined4 *)(iVar10 + 8));
-          if (iVar5 == 0x10) {
-            if (*(uint *)(param_1[0xdb] + 0x1c) <= (piVar9[0x2b] & 0xffffU)) {
-              swv_Throw(uVar8);
-            }
-            param_1[0x13e] = (int)piVar9;
-            param_1[0x183] = (int)piVar9;
-            param_1[0x1c8] = (int)piVar9;
-          }
-          if (piVar9 != piVar7) {
-            uVar3 = FUN_01011994(piVar9);
-            uVar4 = FUN_0100f950(piVar9);
-            FUN_010255dc(param_1,uVar4,uVar3);
-            piVar7 = piVar9;
-          }
-          if (param_1[0xce] == 0) {
-            FUN_0101bd48(param_1,param_1[0xdb],iVar1,uVar2,piVar9[0xb]);
-          }
-          param_1[0x13e] = 0;
-          param_1[0x183] = 0;
-          param_1[0x1c8] = 0;
-        }
-        else if (iVar5 == 0x12) {
-          /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables:
-             Image2D's and DepthImage's swvImage2D_Indices, ProceduralImage's swvProceduralImage_Indices,
-             the getType of Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
-          (*(code *)(*(int *)(*param_1 + 0x30) + *param_1))(param_1,piVar9);
-        }
-        iVar5 = param_1[5] + iVar6 * 0x14;
-        iVar6 = *(int *)(iVar5 + 4);
-      } while (iVar6 != 0);
-      return iVar5;
-    }
-    return 0;
-  }
-  return iVar6;
+  camera = *(uint8 **)(world + 0x88);
+  if (camera == NULL ||
+      (vtable = *(int32 *)camera,(*(code *)(*(int32 *)(vtable + 0x2c) + vtable))(camera) != 5))
+    swv_Throw(INTEGER_MINUS_1300);
+  if (swvNode_HasAncestor(camera,world) == 0)
+    swv_Throw(INTEGER_MINUS_1300);
+  result = *(int32 *)(*(uint8 **)(renderer + 4) + 0x8c) == 0 ? 99 : 100;
+  background = *(uint8 **)(world + 0x8c);
+  if (background != NULL && (image = *(uint8 **)(background + 0x20)) != NULL &&
+      *(int32 *)(image + 0x40) != result)
+    result = swv_Throw(INTEGER_MINUS_1300);
+  if (camera == NULL)
+    return result;
+  if (*(int32 *)(camera + 0x88) != 0x30 &&
+      (equal = swv_fcmp_a(*(uint32 *)(camera + 0xe4),*(uint32 *)(camera + 0xe8)),
+       FLOAT_EQ(*(uint32 *)(camera + 0xe4),*(uint32 *)(camera + 0xe8))))
+    return (int32)equal;
+  *(uint8 **)(renderer + 0x9c0) = world;
+  vtable = *(int32 *)renderer;
+  (*(code *)(*(int32 *)(vtable + 0x18) + vtable))(renderer,camera,NULL);
+  vtable = *(int32 *)renderer;
+  (*(code *)(*(int32 *)(vtable + 0x14) + vtable))(renderer,*(uint8 **)(world + 0x8c),camera);
+  lights = (uint8 *)FUN_01011a84((int)world);
+  items = *(uint8 **)(lights + 4);
+  lights = (uint8 *)FUN_01011a84((int)world);
+  count = *(int32 *)(lights + 8);
+  vtable = *(int32 *)renderer;
+  (*(code *)(*(int32 *)(vtable + 0x1c) + vtable))(renderer,count,items,NULL);
+  FUN_0101a830((int)renderer,(int *)world);
+  return FUN_0101bb58((int *)renderer);
 }
 
 /* ==== 0x0101D37C  (file offset 0x1D37C)  swvDepthImage_ConvertDepth ================================== */
@@ -24082,8 +24024,8 @@ void FUN_0101d974(int *param_1,undefined4 *param_2)
      Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     swvM3GReader_HasExternalReferences */
+     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
+     (0x01002410) swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -27441,8 +27383,8 @@ void FUN_01020d0c(int *param_1,int param_2)
      Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     swvM3GReader_HasExternalReferences */
+     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
+     (0x01002410) swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -28443,8 +28385,8 @@ void FUN_01022140(int *param_1,undefined4 param_2)
      Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     swvM3GReader_HasExternalReferences */
+     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
+     (0x01002410) swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -29130,7 +29072,7 @@ void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4)
                      swvImage2D_Width, ProceduralImage's swvProceduralImage_Width, the getType of Material,
                      Appearance, Background, PolygonMode, VertexArray, VertexBuffer, AnimationTrack,
                      CompositingMode, KeyframeSequence, TriangleStripArray, AnimationController, Fog;
-                     the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+                     the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's (0x01002410)
                      swvM3GReader_HasExternalReferences */
                   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
                   return;
@@ -29158,7 +29100,7 @@ void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4)
                    swvImage2D_Width, ProceduralImage's swvProceduralImage_Width, the getType of Material,
                    Appearance, Background, PolygonMode, VertexArray, VertexBuffer, AnimationTrack,
                    CompositingMode, KeyframeSequence, TriangleStripArray, AnimationController, Fog; the
-                   renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
+                   renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's (0x01002410)
                    swvM3GReader_HasExternalReferences */
                 (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
                 return;
@@ -29403,8 +29345,8 @@ void FUN_01022bfc(int *param_1,undefined4 param_2)
      Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     swvM3GReader_HasExternalReferences */
+     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
+     (0x01002410) swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -29868,13 +29810,13 @@ void swvRaster_SetImageTexture(int param_1,int *param_2)
      Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     swvM3GReader_HasExternalReferences */
+     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
+     (0x01002410) swvM3GReader_HasExternalReferences */
   iVar1 = (*(code *)(*(int *)(*param_2 + 0x24) + *param_2))(param_2);
   /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
      classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
      DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-     swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
+     swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
   iVar2 = (*(code *)(*(int *)(*param_2 + 0x28) + *param_2))(param_2);
   *(int *)(param_1 + 0x174) = iVar1;
   *(undefined4 *)(param_1 + 0x16c) = 0;
@@ -30111,13 +30053,13 @@ void FUN_010236c4(int param_1,int param_2,int param_3,int param_4)
          Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
          swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
          VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-         AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-         swvM3GReader_HasExternalReferences */
+         AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
+         (0x01002410) swvM3GReader_HasExternalReferences */
       iVar2 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
       /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
          Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
          and DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-         swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
+         swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
       iVar3 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
       *(int *)(iVar1 + 0x174) = iVar2;
       *(undefined4 *)(iVar1 + 0x16c) = 0;
@@ -30267,8 +30209,8 @@ void FUN_01023944(int *param_1,int param_2)
      Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     swvM3GReader_HasExternalReferences */
+     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
+     (0x01002410) swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -30294,8 +30236,8 @@ void FUN_010239a4(int *param_1,undefined4 param_2)
      Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     swvM3GReader_HasExternalReferences */
+     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
+     (0x01002410) swvM3GReader_HasExternalReferences */
   (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
   return;
 }
@@ -30858,15 +30800,15 @@ void swvBackground_SetImageValue(uint8 *background,uint8 *image)
        Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
        swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
        VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-       AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-       swvM3GReader_HasExternalReferences */
+       AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
+       (0x01002410) swvM3GReader_HasExternalReferences */
     *(uint32 *)(background + 0x34) =
         swv_fflt((*(code *)(*(int32 *)(*(int32 *)image + 0x24) + *(int32 *)image))(image));
     image = *(uint8 **)(background + 0x20);
     /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
        classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
        DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-       swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
+       swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
     *(uint32 *)(background + 0x38) =
         swv_fflt((*(code *)(*(int32 *)(*(int32 *)image + 0x28) + *(int32 *)image))(image));
   }
@@ -30897,14 +30839,14 @@ void swvSprite3D_SetImageValue(uint8 *sprite,uint8 *image)
      Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
      swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
      VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-     swvM3GReader_HasExternalReferences */
+     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
+     (0x01002410) swvM3GReader_HasExternalReferences */
   width = (int32)(*(code *)(*(int32 *)(*(int32 *)image + 0x24) + *(int32 *)image))(image);
   image = *(uint8 **)(sprite + 0x98);
   /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
      classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
      DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-     swvTexture2D_GetType; the renderer's (0x01002398) FUN_0101d21c */
+     swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
   height = (int32)(*(code *)(*(int32 *)(*(int32 *)image + 0x28) + *(int32 *)image))(image);
   if (width > 0x400)
     width = 0x400;
@@ -31833,7 +31775,7 @@ void FUN_010254f0(int param_1)
 }
 
 /* ==== 0x010255DC  (file offset 0x255DC)  FUN_010255dc ================================================ */
-void FUN_010255dc(int param_1,undefined4 param_2)
+void FUN_010255dc(int param_1,undefined4 param_2,undefined4 param_3)
 
 {
   int iVar1;
@@ -32203,8 +32145,8 @@ void FUN_01025c8c(int *param_1,uint *param_2)
        Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
        swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
        VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-       AnimationController, Fog; the renderer's (0x01002398) FUN_0101a380, the M3G reader's (0x01002410)
-       swvM3GReader_HasExternalReferences */
+       AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
+       (0x01002410) swvM3GReader_HasExternalReferences */
     (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
     return;
   }
@@ -41569,9 +41511,9 @@ void FUN_0102f774(undefined4 param_1)
 /* ==== 0x0102F7E0  (file offset 0x2F7E0)  swv_Throw =================================================== */
 /* GUESS: name. The engine's error throw: error (an engine error code, swv_types.h SwerveError) is thrown
    to the error frame list (swvErrorFrames_Throw on swv_ErrorFrames; a tail jump, which Ghidra took in):
-   swv_longjmp back to the last active frame's swv_setjmp, so it does not return while an API entry's
-   frame is active; with none, the applet is closed (swv_CloseApplet) and that result returned (Ghidra
-   had made it void; FUN_0101d21c reads it). Evidence: 0x0102f7e0 - 0x0102f7f4 (`mov r4, r0` / `bl
+   swv_longjmp back to the last active frame's swv_setjmp, so it does not return while an API entry's frame
+   is active; with none, the applet is closed (swv_CloseApplet) and that result returned (Ghidra had made
+   it void; swvRenderer_RenderWorld reads it). Evidence: 0x0102f7e0 - 0x0102f7f4 (`mov r4, r0` / `bl
    0x0100f7d0`, `mov r1, r4`, `pop {r4, lr}` / `b 0x01013c1c`). */
 int32 swv_Throw(int32 error)
 

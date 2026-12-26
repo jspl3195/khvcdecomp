@@ -765,16 +765,16 @@ void swvAlignment_ReferenceDestroyed(uint8 *node);   /* 0x0101A1B0 GUESS: name, 
 void swvObject3D_ClearUserParametersValue(uint8 *object);   /* 0x0101A230 GUESS: name, see swv21brew.c */
 void swvAlignment_RemoveTracker(uint8 *list,int32 index);   /* 0x0101A2A4 GUESS: name, see swv21brew.c */
 void swvGraphics3D_RenderNodeValue(uint8 *graphics,uint8 *node,uint8 *transform);   /* 0x0101A2C0 JSR-184 1.1, see swv21brew.c */
-void FUN_0101a380(int param_1,int param_2,int param_3);
+void swvRenderer_RenderNode(uint8 *renderer,uint8 *node,const uint8 *transform);   /* 0x0101A380 GUESS: name, see swv21brew.c */
 void swvGraphics3D_RenderSubmeshValue(uint8 *graphics,uint8 *vertices,uint8 *triangles,uint8 *appearance, uint8 *transform,int32 scope);   /* 0x0101A478 JSR-184 1.1, see swv21brew.c */
 void FUN_0101a514(int param_1,int *param_2);
 void FUN_0101a830(int param_1,int *param_2);
 void FUN_0101a89c(int param_1,int param_2);
 int FUN_0101bb58(int *param_1);
 void FUN_0101bd48(int param_1,int param_2,int param_3,int param_4,undefined4 param_5);
-void FUN_0101d01c(int param_1,int param_2,int param_3,int param_4,int param_5);
+void swvRenderer_RenderSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,uint8 *appearance,const uint8 *transform,int32 scope);   /* 0x0101D01C GUESS: name, see swv21brew.c */
 void swvGraphics3D_RenderWorldValue(uint8 *graphics,uint8 *world);   /* 0x0101D17C JSR-184 1.1, see swv21brew.c */
-int FUN_0101d21c(int *param_1,int param_2);
+int32 swvRenderer_RenderWorld(uint8 *renderer,uint8 *world);   /* 0x0101D21C GUESS: name, see swv21brew.c */
 void swvDepthImage_ConvertDepth(uint8 *image,const uint8 *camera);   /* 0x0101D37C GUESS: name, see swv21brew.c */
 void FUN_0101d554(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void swvSkinnedMesh_MarkMovedBones(uint8 *mesh);   /* 0x0101D598 GUESS: name, see swv21brew.c */
@@ -937,7 +937,7 @@ void swvFixedMatrix_TransformByte3(const int32 *matrix,const int8 *vertex,int32 
 void swvFixedMatrix_TransformShort3(const int32 *matrix,const int16 *vertex,int32 *out);   /* 0x01025270 GUESS: name, see swv21brew.c */
 void FUN_010252f4(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,undefined4 param_4);
 void FUN_010254f0(int param_1);
-void FUN_010255dc(int param_1,undefined4 param_2);
+void FUN_010255dc(int param_1,undefined4 param_2,undefined4 param_3);
 undefined8 FUN_010257a8(undefined4 param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void swvVertexArray_TransformVertex(const uint8 *array,int32 index,const int32 *matrix,int32 *out,int32 *w);   /* 0x010257FC GUESS: name, see swv21brew.c */
 void FUN_010258d0(int param_1,int param_2,int param_3,undefined4 param_4,int param_5,int param_6);
