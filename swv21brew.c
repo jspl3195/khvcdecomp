@@ -2923,9 +2923,9 @@ int32 swvObject3D_AnimateValue(uint8 *object,int32 worldTime,int32 pass)
       }
       if (started) {
         vtable = *(int32 *)object;
-        /* engine virtual call, slot +0x1c: the property set (this, the property, the component count,
-           the values): by the object's class, from the static engine vtables: SetAnimatedValue
-           (swv_types.h lists each class's); the renderer's (0x01002398) FUN_01021d50, the M3G reader's
+        /* engine virtual call, slot +0x1c: the property set (this, the property, the component count, the
+           values): by the object's class, from the static engine vtables: SetAnimatedValue (swv_types.h
+           lists each class's); the renderer's (0x01002398) swvRenderer_BindLights, the M3G reader's
            (0x01002410) FUN_0100486c */
         (*(code *)(*(int32 *)(vtable + 0x1c) + vtable))(object,property,components,buffer);
       }
@@ -3386,8 +3386,8 @@ int FUN_0100486c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
   }
   if ((iVar1 != 0) && (*(int *)(param_1 + 0xa8) == 0)) {
     local_14 = param_4;
-    FUN_0101d554(param_1 + 0xa0,0x20,param_3,param_4,param_3);
-    FUN_0101d554(param_1 + 0xb0,0x20);
+    FUN_0101d554((int *)(param_1 + 0xa0),0x20);
+    FUN_0101d554((int *)(param_1 + 0xb0),0x20);
     local_14 = 0;
     FUN_0100412c(param_1 + 0xa0,&local_14);
     FUN_0100400c(param_1 + 0xb0,DATA_AT_01040138_OFFSET + 0x10048d4);
@@ -17626,8 +17626,8 @@ int32 swvM3GReader_Feed(uint8 *reader,int32 array,const uint8 *data,int32 offset
       break;
     case 2:
       /* engine virtual call, slot +0x1c: by the object's class, from the static engine vtables:
-         SetAnimatedValue (swv_types.h lists each class's); the renderer's (0x01002398) FUN_01021d50,
-         the M3G reader's (0x01002410) FUN_0100486c */
+         SetAnimatedValue (swv_types.h lists each class's); the renderer's (0x01002398)
+         swvRenderer_BindLights, the M3G reader's (0x01002410) FUN_0100486c */
       if ((*(code *)(*(int32 *)(*(int32 *)reader + 0x1c) + *(int32 *)reader))(reader) == 0)
         status = -10;
       else {
@@ -21417,22 +21417,22 @@ void swvGraphics3D_RenderNodeValue(uint8 *graphics,uint8 *node,uint8 *transform)
 /* ==== 0x0101A380  (file offset 0x1A380)  swvRenderer_RenderNode ====================================== */
 /* GUESS: name. The renderer's (0x01002398) vtable +0x24, swvGraphics3D_RenderNodeValue's (JSR-184 1.1,
    Graphics3D.render(Node node, Transform transform)) draw: nothing when the camera's projection is
-   degenerate (+0x104, set by FUN_010204ec, the renderer's vtable +0x18, GUESS: the camera bound, for a
-   PARALLEL or PERSPECTIVE camera whose near and far are equal) or the viewport cut to the target is empty
-   (the Graphics3D's +0x80, made again first by swvGraphics3D_ClipViewport when +0x7c asks); else the view
-   matrix (+0x24, the camera's inverse, FUN_010204ec) and the projection times the view (+0x68) saved on
-   the stack (swv_Matrix4Copy), both post-multiplied by the transform's matrix (+0xc; FUN_010275fc) when
-   there is one, the alpha factor (GUESS: +0xc; 1.0) reset, the node subtree marked (FUN_01023d00 sets bit
-   8 of +0x3d down the children, GUESS: its transforms to be made again) and the node's bit 0x10 of +0x3d
-   set (GUESS: the render root) for the time of the render list's build (FUN_0101a830) and its draw
-   (FUN_0101bb58), then cleared, the subtree marked again and the two matrices put back
-   (swv_Matrix4Assign). Returns nothing (the binary leaves the last swv_Matrix4Assign's or a field's value
-   in r0; its caller does not read it). Evidence: 0x0101a380 - 0x0101a474 (`ldr r0, [r0, #0x104]` /
-   `popne`, `blne 0x01026548` / `ldr r0, [r7, #0x80]` / `popeq`, `add r1, r4, #0x24` / `bl 0x010296e8`,
-   `add r1, r4, #0x68` / `bl 0x010296e8`, `cmp r6, #0` / `beq`, the two `bl 0x010275fc`, `mov r0,
-   #0x3f800000` / `str r0, [r4, #0xc]`, `bl 0x01023d00`, `orr r0, r0, #0x10` / `strb`, `bl 0x0101a830`, `bl
-   0x0101bb58`, `bic r0, r0, #0x10`, the two `bl 0x01027acc`). Verified against the binary under emulation
-   (see swvRenderer_RenderWorld). */
+   degenerate (+0x104, set by swvRenderer_BindCamera, the renderer's vtable +0x18, GUESS: the camera bound,
+   for a PARALLEL or PERSPECTIVE camera whose near and far are equal) or the viewport cut to the target is
+   empty (the Graphics3D's +0x80, made again first by swvGraphics3D_ClipViewport when +0x7c asks); else the
+   view matrix (+0x24, the camera's inverse, swvRenderer_BindCamera) and the projection times the view
+   (+0x68) saved on the stack (swv_Matrix4Copy), both post-multiplied by the transform's matrix (+0xc;
+   FUN_010275fc) when there is one, the alpha factor (GUESS: +0xc; 1.0) reset, the node subtree marked
+   (FUN_01023d00 sets bit 8 of +0x3d down the children, GUESS: its transforms to be made again) and the
+   node's bit 0x10 of +0x3d set (GUESS: the render root) for the time of the render list's build
+   (swvRenderer_BuildRenderList) and its draw (swvRenderer_DrawRenderList), then cleared, the subtree
+   marked again and the two matrices put back (swv_Matrix4Assign). Returns nothing (the binary leaves the
+   last swv_Matrix4Assign's or a field's value in r0; its caller does not read it). Evidence: 0x0101a380 -
+   0x0101a474 (`ldr r0, [r0, #0x104]` / `popne`, `blne 0x01026548` / `ldr r0, [r7, #0x80]` / `popeq`, `add
+   r1, r4, #0x24` / `bl 0x010296e8`, `add r1, r4, #0x68` / `bl 0x010296e8`, `cmp r6, #0` / `beq`, the two
+   `bl 0x010275fc`, `mov r0, #0x3f800000` / `str r0, [r4, #0xc]`, `bl 0x01023d00`, `orr r0, r0, #0x10` /
+   `strb`, `bl 0x0101a830`, `bl 0x0101bb58`, `bic r0, r0, #0x10`, the two `bl 0x01027acc`). Verified
+   against the binary under emulation (see swvRenderer_RenderWorld). */
 void swvRenderer_RenderNode(uint8 *renderer,uint8 *node,const uint8 *transform)
 
 {
@@ -21456,8 +21456,8 @@ void swvRenderer_RenderNode(uint8 *renderer,uint8 *node,const uint8 *transform)
   *(uint32 *)(renderer + 0xc) = 0x3f800000;
   FUN_01023d00((int)node);
   node[0x3d] |= 0x10;
-  FUN_0101a830((int)renderer,(int *)node);
-  FUN_0101bb58((int *)renderer);
+  swvRenderer_BuildRenderList(renderer,node);
+  swvRenderer_DrawRenderList(renderer);
   node[0x3d] &= ~0x10;
   FUN_01023d00((int)node);
   swv_Matrix4Assign((uint32 *)(renderer + 0x24),view);
@@ -21645,23 +21645,32 @@ LAB_0101a81c:
   return;
 }
 
-/* ==== 0x0101A830  (file offset 0x1A830)  FUN_0101a830 ================================================ */
-void FUN_0101a830(int param_1,int *param_2)
+/* ==== 0x0101A830  (file offset 0x1A830)  swvRenderer_BuildRenderList ================================= */
+/* GUESS: name. Starts a draw's render list (renderer +0x10, an engine dynamic array of 0x14-byte items: +0
+   GUESS a sort key, +4 the next item's index, 0 for none, +8 the submesh index, +0xc the alpha factor,
+   +0x10 the node): the renderer's alpha factor (+0xc) set to 1.0, the list resized to one item
+   (FUN_01023184), the head item (index 0) cleared with alpha 1.0, and +0x20 cleared (GUESS: the items
+   used). Then, unless the camera's projection is degenerate (+0x104), the node's subtree is added
+   (FUN_0101a514, a tail jump at 0x0101a894). Returns nothing (FUN_0101a514 gives nothing either). Called
+   by swvRenderer_RenderNode and swvRenderer_RenderWorld before swvRenderer_DrawRenderList. Evidence:
+   0x0101a830 - 0x0101a898 (`mov r5, #0x3f800000` / `str r5, [r0, #0xc]!` / `mov r1, #1` / `add r0, r0, #4`
+   / `bl 0x01023184`, the five `ldr r1, [r4, #0x14]` stores, `str r0, [r4, #0x20]`, `ldr r0, [r4, #0x104]`
+   / `beq 0x0101a514`). Verified against the binary under emulation (unicorn, every callee stubbed): 7,800
+   cases (both functions, in three runs, one with its items set up for Sprite3D nodes), every call, its
+   arguments, the stores and the result the same, 0 mismatches. */
+void swvRenderer_BuildRenderList(uint8 *renderer,uint8 *node)
 
 {
-  *(undefined4 *)(param_1 + 0xc) = 0x3f800000;
-  FUN_01023184(param_1 + 0x10,1);
-  *(undefined4 *)(*(int *)(param_1 + 0x14) + 4) = 0;
-  **(undefined4 **)(param_1 + 0x14) = 0;
-  *(undefined4 *)(*(int *)(param_1 + 0x14) + 0x10) = 0;
-  *(undefined4 *)(*(int *)(param_1 + 0x14) + 0xc) = 0x3f800000;
-  *(undefined4 *)(*(int *)(param_1 + 0x14) + 8) = 0;
-  *(undefined4 *)(param_1 + 0x20) = 0;
-  if (*(int *)(param_1 + 0x104) != 0) {
-    return;
-  }
-  FUN_0101a514(param_1,param_2);   /* a tail jump; Ghidra had pasted FUN_0101a514's code here */
-  return;
+  *(uint32 *)(renderer + 0xc) = 0x3f800000;
+  FUN_01023184((int *)(renderer + 0x10),1);
+  *(int32 *)(*(uint8 **)(renderer + 0x14) + 4) = 0;
+  *(int32 *)*(uint8 **)(renderer + 0x14) = 0;
+  *(int32 *)(*(uint8 **)(renderer + 0x14) + 0x10) = 0;
+  *(uint32 *)(*(uint8 **)(renderer + 0x14) + 0xc) = 0x3f800000;
+  *(int32 *)(*(uint8 **)(renderer + 0x14) + 8) = 0;
+  *(int32 *)(renderer + 0x20) = 0;
+  if (*(int32 *)(renderer + 0x104) == 0)
+    FUN_0101a514((int)renderer,(int *)node);
 }
 
 /* ==== 0x0101A89C  (file offset 0x1A89C)  FUN_0101a89c ================================================ */
@@ -22446,85 +22455,100 @@ void FUN_0101a89c(int param_1,int param_2)
   return;
 }
 
-/* ==== 0x0101BB58  (file offset 0x1BB58)  FUN_0101bb58 ================================================ */
-int FUN_0101bb58(int *param_1)
+/* ==== 0x0101BB58  (file offset 0x1BB58)  swvRenderer_DrawRenderList ================================== */
+/* GUESS: name. Draws a draw's render list (swvRenderer_BuildRenderList): the three draw stages' state
+   (+0x408 and +0x51c, 0x114 bytes each, FUN_01006020) reset; the z scale (+0xfc) set to ffix((far - near)
+   * 65536.0 + 0.5) and the z offset (+0x100) to ffix(near * 268369920.0), near and far the bound
+   Graphics3D's (+4) depth range (+0x94 / +0x98; JSR-184 1.1, Graphics3D.setDepthRange). Then the items are
+   walked from the head's next (+4) to an index 0, the list's items (+0x14) read again for each: the
+   renderer's alpha factor (+0xc) set to the item's, and the node's type asked (its +4 object's engine
+   vtable +4). A Mesh, SkinnedMesh or MorphingMesh (14, 15, 16): its VertexBuffer (its vtable +0x34) kept
+   at +0x36c, the item's submesh's IndexBuffer (FUN_0100f734) and Appearance (FUN_0100f1c8) taken; error
+   -1300 (swv_Throw, which can return; JSR-184 1.1, Graphics3D.render: an index past the vertices) when the
+   VertexBuffer's vertex count (+0x1c) is not above the IndexBuffer's largest index (+0x1c), unsigned; for
+   a MorphingMesh also when it is not above its morph target's (+0xac, its low 16 bits), and the mesh kept
+   in the three stages' +0xf0 (+0x4f8, +0x60c, +0x720) for the draw. A node other than the last one gets
+   its model-view made (swvRenderer_PrepareVertices with its world matrix, FUN_0100f950, and FUN_01011994's
+   value, asked first). The submesh is drawn (FUN_0101bd48 with the node's scope, +0x2c) unless +0x338 is
+   set (GUESS: the draw abandoned), and the stage fields cleared. A Sprite3D (18) goes to the renderer's
+   own vtable +0x30 (FUN_0101a89c). Returns the last item's address (the list's items read again), NULL for
+   an empty list; swvRenderer_RenderWorld returns it. Evidence: 0x0101bb58 - 0x0101bd38 (`add r0, r0,
+   #0x408` / `bl 0x01006020`, `add r0, r4, #0x51c`, `bl 0x0103f030` / `bl 0x0103f604` / `mov r1,
+   #0x3f000000` / `bl 0x0103eee8` / `bl 0x0103f490` / `str r0, [r4, #0xfc]`, `str r0, [r4, #0x100]`, `ldr
+   r1, [r1, #4]` / `popeq`, `add sl, r1, r1, lsl #2` / `ldr r0, [r6, #0xc]` / `str r0, [r4, #0xc]`, `add
+   r0, r5, #4` / `ldr r2, [r1, #4]` / `blx r1`, `cmp r0, #0xe` / `cmpne r0, #0xf` / `cmpne r0, #0x10`, `cmp
+   r0, #0x12` / `ldr r3, [r2, #0x30]`, `ldr r2, [r1, #0x34]` / `str r0, [r4, #0x36c]`, `bl 0x0100f734`,
+   `movls r0, fp` / `blls 0x0102f7e0` twice, `bl 0x0100f1c8`, `lsl r1, r1, #0x10` / `lsr r1, r1, #0x10`,
+   the three `str r7`, `cmp r5, sb`, `bl 0x01011994` / `bl 0x0100f950` / `bl 0x010255dc`, `ldr r0, [r4,
+   #0x338]`, `str r3, [sp]` / `bl 0x0101bd48`, the three clears, `ldr r0, [r4, #0x14]` / `add r0, r0, sl,
+   lsl #2` / `ldr r1, [r0, #4]`). Verified against the binary under emulation (unicorn, every callee
+   stubbed): 7,800 cases (with swvRenderer_BuildRenderList, in three runs, one with its items set up for
+   Sprite3D nodes), every call, its arguments, the stores and the result the same, 0 mismatches. */
+uint8 *swvRenderer_DrawRenderList(uint8 *renderer)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  int iVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  undefined4 uVar6;
-  int iVar7;
-  int *piVar8;
-  int iVar9;
-  int *piVar10;
-  
-  FUN_01006020(param_1 + 0x102);
-  FUN_01006020(param_1 + 0x147);
-  iVar7 = param_1[1];
-  piVar10 = (int *)0x0;
-  uVar1 = swv_frsb(*(undefined4 *)(iVar7 + 0x94),*(undefined4 *)(iVar7 + 0x98));
-  uVar1 = swv_fmul(uVar1,WORD_HEXADECIMAL_47800000);
-  iVar2 = swv_ffix(swv_fadd(uVar1,0x3f000000));   /* Ghidra had dropped it */
-  param_1[0x3f] = iVar2;
-  /* Ghidra had dropped it */
-  iVar2 = swv_ffix(swv_fmul(*(undefined4 *)(iVar7 + 0x94),WORD_HEXADECIMAL_4D7FF000));
-  param_1[0x40] = iVar2;
-  uVar1 = INTEGER_MINUS_1300;
-  iVar2 = *(int *)(param_1[5] + 4);
-  if (iVar2 != 0) {
-    do {
-      iVar9 = param_1[5] + iVar2 * 0x14;
-      param_1[3] = *(int *)(iVar9 + 0xc);
-      piVar8 = *(int **)(iVar9 + 0x10);
-      /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
-         the object's class) */
-      iVar7 = (*(code *)(*(int *)(piVar8[1] + 4) + piVar8[1]))(piVar8 + 1);
-      if ((iVar7 == 0xe || iVar7 == 0xf) || iVar7 == 0x10) {
-        /* engine virtual call, slot +0x34: no static engine vtable has it (GUESS: a scene object's, its
-           vtable not static) */
-        iVar3 = (*(code *)(*(int *)(*piVar8 + 0x34) + *piVar8))(piVar8);
-        param_1[0xdb] = iVar3;
-        iVar3 = FUN_0100f734(piVar8,*(undefined4 *)(iVar9 + 8));
-        if (*(uint *)(param_1[0xdb] + 0x1c) <= *(uint *)(iVar3 + 0x1c)) {
-          swv_Throw(uVar1);
-        }
-        uVar4 = FUN_0100f1c8(piVar8,*(undefined4 *)(iVar9 + 8));
-        if (iVar7 == 0x10) {
-          if (*(uint *)(param_1[0xdb] + 0x1c) <= (piVar8[0x2b] & 0xffffU)) {
-            swv_Throw(uVar1);
-          }
-          param_1[0x13e] = (int)piVar8;
-          param_1[0x183] = (int)piVar8;
-          param_1[0x1c8] = (int)piVar8;
-        }
-        if (piVar8 != piVar10) {
-          uVar5 = FUN_01011994(piVar8);
-          uVar6 = FUN_0100f950(piVar8);
-          FUN_010255dc(param_1,uVar6,uVar5);
-          piVar10 = piVar8;
-        }
-        if (param_1[0xce] == 0) {
-          FUN_0101bd48(param_1,param_1[0xdb],iVar3,uVar4,piVar8[0xb]);
-        }
-        param_1[0x13e] = 0;
-        param_1[0x183] = 0;
-        param_1[0x1c8] = 0;
+  uint8 *graphics;
+  uint8 *item;
+  uint8 *node;
+  uint8 *last = NULL;
+  int32 triangles;
+  int32 appearance;
+  int32 scale;
+  int32 index;
+  int32 kind;
+  int32 vtable;
+
+  FUN_01006020((int)(renderer + 0x408));
+  FUN_01006020((int)(renderer + 0x51c));
+  graphics = *(uint8 **)(renderer + 4);
+  *(int32 *)(renderer + 0xfc) =
+       swv_ffix(swv_fadd(swv_fmul(swv_frsb(*(uint32 *)(graphics + 0x94),*(uint32 *)(graphics + 0x98)),
+                                  WORD_HEXADECIMAL_47800000),0x3f000000));
+  *(int32 *)(renderer + 0x100) =
+       swv_ffix(swv_fmul(*(uint32 *)(graphics + 0x94),WORD_HEXADECIMAL_4D7FF000));
+  index = *(int32 *)(*(uint8 **)(renderer + 0x14) + 4);
+  if (index == 0)
+    return NULL;
+  do {
+    item = *(uint8 **)(renderer + 0x14) + index * 0x14;
+    *(uint32 *)(renderer + 0xc) = *(uint32 *)(item + 0xc);
+    node = *(uint8 **)(item + 0x10);
+    vtable = *(int32 *)(node + 4);
+    kind = (*(code *)(*(int32 *)(vtable + 4) + vtable))(node + 4);
+    if (kind == 0xe || kind == 0xf || kind == 0x10) {
+      vtable = *(int32 *)node;
+      *(int32 *)(renderer + 0x36c) = (*(code *)(*(int32 *)(vtable + 0x34) + vtable))(node);
+      triangles = (int32)FUN_0100f734((int)node,*(int32 *)(item + 8));
+      if (*(uint32 *)(*(uint8 **)(renderer + 0x36c) + 0x1c) <= *(uint32 *)(triangles + 0x1c))
+        swv_Throw(INTEGER_MINUS_1300);
+      appearance = (int32)FUN_0100f1c8((int)node,*(int32 *)(item + 8));
+      if (kind == 0x10) {
+        if (*(uint32 *)(*(uint8 **)(renderer + 0x36c) + 0x1c) <= (*(uint32 *)(node + 0xac) & 0xffff))
+          swv_Throw(INTEGER_MINUS_1300);
+        *(uint8 **)(renderer + 0x4f8) = node;
+        *(uint8 **)(renderer + 0x60c) = node;
+        *(uint8 **)(renderer + 0x720) = node;
       }
-      else if (iVar7 == 0x12) {
-        /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables:
-           Image2D's and DepthImage's swvImage2D_Indices, ProceduralImage's swvProceduralImage_Indices, the
-           getType of Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
-        (*(code *)(*(int *)(*param_1 + 0x30) + *param_1))(param_1,piVar8);
+      if (node != last) {
+        scale = (int32)FUN_01011994((int)node);
+        swvRenderer_PrepareVertices(renderer,(const uint32 *)FUN_0100f950((int)node),(uint32)scale);
+        last = node;
       }
-      iVar7 = param_1[5] + iVar2 * 0x14;
-      iVar2 = *(int *)(iVar7 + 4);
-    } while (iVar2 != 0);
-    return iVar7;
-  }
-  return 0;
+      if (*(int32 *)(renderer + 0x338) == 0)
+        FUN_0101bd48((int)renderer,*(int32 *)(renderer + 0x36c),triangles,appearance,
+                     *(undefined4 *)(node + 0x2c));
+      *(uint8 **)(renderer + 0x4f8) = NULL;
+      *(uint8 **)(renderer + 0x60c) = NULL;
+      *(uint8 **)(renderer + 0x720) = NULL;
+    }
+    else if (kind == 0x12) {
+      vtable = *(int32 *)renderer;
+      (*(code *)(*(int32 *)(vtable + 0x30) + vtable))(renderer,node);
+    }
+    item = *(uint8 **)(renderer + 0x14) + index * 0x14;
+    index = *(int32 *)(item + 4);
+  } while (index != 0);
+  return item;
 }
 
 /* ==== 0x0101BD48  (file offset 0x1BD48)  FUN_0101bd48 ================================================ */
@@ -23351,24 +23375,25 @@ LAB_0101c710:
 /* GUESS: name. The renderer's (0x01002398) vtable +0x20, swvGraphics3D_RenderSubmeshValue's (JSR-184 1.1,
    Graphics3D.render(VertexBuffer vertices, IndexBuffer triangles, Appearance appearance, Transform
    transform, int scope)) draw: nothing when the camera's projection is degenerate (+0x104, set by
-   FUN_010204ec, the renderer's vtable +0x18, GUESS: the camera bound, for a PARALLEL or PERSPECTIVE camera
-   whose near and far are equal) or the viewport cut to the target is empty (the Graphics3D's +0x80, made
-   again first by swvGraphics3D_ClipViewport when +0x7c asks), or when vertices or appearance is NULL (the
-   spec: NullPointerException; the BREW-facing caller swvGraphics3D_RenderSubmesh refuses them first);
-   error -1300 (IllegalStateException, as the spec says for a VertexBuffer or IndexBuffer out of its
-   constraints; swv_Throw, which does not return) when the VertexBuffer has no positions (+0x24) or its
-   vertex count (+0x1c) is not above the IndexBuffer's +0x1c (GUESS: its largest index); then the
-   VertexBuffer kept (+0x36c), the two vertex caches emptied (FUN_01006020 on +0x408 and +0x51c), the depth
-   range (the Graphics3D's +0x94 / +0x98, near and far, JSR-184 1.1, Graphics3D.setDepthRange) made the z
-   scale (+0xfc: (far - near) * 65536 + 0.5, swv_ffix) and offset (+0x100: near * 268369920, 65535 * 4096),
-   the alpha factor (GUESS: +0xc) 1.0, the model matrix an identity (FUN_01029620 on the stack; the binary
-   also sets r1 to 0x3f, which it does not read) or the transform's (+0xc, swv_Matrix4Assign), handed to
-   FUN_010255dc (GUESS: the model-view made) with FUN_0100fac0's value for it (GUESS: its scale; 1.0 for a
-   classified identity; FUN_010255dc does not read it), and the submesh drawn (FUN_0101bd48, with the
-   scope) unless +0x338 is set. Evidence: 0x0101d01c - 0x0101d16c (`ldr sl, [sp, #0x6c]` / `ldr r7, [sp,
-   #0x68]`, `ldr r0, [r0, #0x104]` / `popne`, `cmp r5, #0` / `cmpne sb, #0` / `popeq`, `ldr r0, [r6,
-   #0x80]` / `popeq`, `ldr r0, [r5, #0x24]` / `bleq 0x0102f7e0`, `cmp r0, r1` / `blls 0x0102f7e0`, `str r5,
-   [r4, #0x36c]`, the two `bl 0x01006020`, `bl 0x0103f030` / `bl 0x0103f604` / `bl 0x0103eee8` / `bl
+   swvRenderer_BindCamera, the renderer's vtable +0x18, GUESS: the camera bound, for a PARALLEL or
+   PERSPECTIVE camera whose near and far are equal) or the viewport cut to the target is empty (the
+   Graphics3D's +0x80, made again first by swvGraphics3D_ClipViewport when +0x7c asks), or when vertices or
+   appearance is NULL (the spec: NullPointerException; the BREW-facing caller swvGraphics3D_RenderSubmesh
+   refuses them first); error -1300 (IllegalStateException, as the spec says for a VertexBuffer or
+   IndexBuffer out of its constraints; swv_Throw, which does not return) when the VertexBuffer has no
+   positions (+0x24) or its vertex count (+0x1c) is not above the IndexBuffer's +0x1c (GUESS: its largest
+   index); then the VertexBuffer kept (+0x36c), the two vertex caches emptied (FUN_01006020 on +0x408 and
+   +0x51c), the depth range (the Graphics3D's +0x94 / +0x98, near and far, JSR-184 1.1,
+   Graphics3D.setDepthRange) made the z scale (+0xfc: (far - near) * 65536 + 0.5, swv_ffix) and offset
+   (+0x100: near * 268369920, 65535 * 4096), the alpha factor (GUESS: +0xc) 1.0, the model matrix an
+   identity (FUN_01029620 on the stack; the binary also sets r1 to 0x3f, which it does not read) or the
+   transform's (+0xc, swv_Matrix4Assign), handed to swvRenderer_PrepareVertices (GUESS: the model-view
+   made) with FUN_0100fac0's value for it (GUESS: its scale; 1.0 for a classified identity;
+   swvRenderer_PrepareVertices does not read it), and the submesh drawn (FUN_0101bd48, with the scope)
+   unless +0x338 is set. Evidence: 0x0101d01c - 0x0101d16c (`ldr sl, [sp, #0x6c]` / `ldr r7, [sp, #0x68]`,
+   `ldr r0, [r0, #0x104]` / `popne`, `cmp r5, #0` / `cmpne sb, #0` / `popeq`, `ldr r0, [r6, #0x80]` /
+   `popeq`, `ldr r0, [r5, #0x24]` / `bleq 0x0102f7e0`, `cmp r0, r1` / `blls 0x0102f7e0`, `str r5, [r4,
+   #0x36c]`, the two `bl 0x01006020`, `bl 0x0103f030` / `bl 0x0103f604` / `bl 0x0103eee8` / `bl
    0x0103f490`, `str r0, [r4, #0xfc]`, `str r0, [r4, #0x100]`, `mov r1, #0x3f` / `bl 0x01029620`, `blne
    0x01027acc`, `bl 0x0100fac0` / `mov r2, r0` / `bl 0x010255dc`, `ldr r0, [r4, #0x338]`, `str sl, [sp]` /
    `bl 0x0101bd48`). Verified against the binary under emulation (see swvRenderer_RenderWorld). */
@@ -23405,7 +23430,7 @@ void swvRenderer_RenderSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,
   FUN_01029620(model);
   if (transform != NULL)
     swv_Matrix4Assign(model,(const uint32 *)(transform + 0xc));
-  FUN_010255dc((int)renderer,(undefined4)model,FUN_0100fac0((int)model));
+  swvRenderer_PrepareVertices(renderer,(const uint32 *)model,(uint32)FUN_0100fac0((int)model));
   if (*(int32 *)(renderer + 0x338) == 0)
     FUN_0101bd48((int)renderer,(int)vertices,(int)triangles,(int)appearance,(undefined4)scope);
 }
@@ -23457,21 +23482,22 @@ void swvGraphics3D_RenderWorldValue(uint8 *graphics,uint8 *world)
    (+0x40) is not the target's (RGBA 100 with an alpha plane, the Graphics3D's +0x8c, else RGB 99; the
    spec's same-format rule); then nothing more when the camera's projection (+0x88) is not GENERIC (0x30)
    and its near and far (+0xe4 / +0xe8) are equal (swv_fcmp_a, whose value is returned); else the World
-   kept (+0x9c0), the renderer's own vtable +0x18 (FUN_010204ec, GUESS: the camera bound; no transform,
-   NULL: the camera's own place in the World) and +0x14 (swvRenderer_ClearBackground, the Background clear,
-   with the camera), +0x1c (FUN_01021d50, GUESS: the lights bound) with the World's light list
-   (FUN_01011a84, the World's +0x90 array made on demand: its count +8 and items +4; no transforms, NULL),
-   the render list built (FUN_0101a830) and drawn by FUN_0101bb58 (a tail jump at 0x0101d374), whose value
-   is returned. The second camera test after the throws (`cmp r4, #0` / `popeq` at 0x0101d2cc, returning
-   r0) is only met when swv_Throw returns (no active error frame: the applet closed), and then gives back
-   swv_Throw's value or the target format: kept as the binary has it. Evidence: 0x0101d21c - 0x0101d374
-   (`blne 0x01026548`, `ldr r0, [r4, #0x80]` / `popeq`, `ldr r4, [r6, #0x88]`, `ldr r2, [r1, #0x2c]` / `blx
-   r1` / `cmp r0, #5`, `bl 0x01013ac8` / `bleq 0x0102f7e0`, `moveq r0, #0x63` / `movne r0, #0x64`, `ldrne
-   r1, [r1, #0x20]` / `ldrne r1, [r1, #0x40]` / `cmpne r1, r0`, `cmp r4, #0` / `popeq`, `cmp r0, #0x30`,
-   `bl 0x0103f428` / `popeq`, `str r6, [r5, #0x9c0]`, the `blx` at +0x18, +0x14 and +0x1c, the two `bl
-   0x01011a84`, `bl 0x0101a830`, `b 0x0101bb58`). Verified with swvRenderer_RenderNode and
-   swvRenderer_RenderSubmesh against the binary under emulation (unicorn, every callee stubbed): 6,000
-   cases, every call, its arguments, the stores and the result the same, 0 mismatches. */
+   kept (+0x9c0), the renderer's own vtable +0x18 (swvRenderer_BindCamera, GUESS: the camera bound; no
+   transform, NULL: the camera's own place in the World) and +0x14 (swvRenderer_ClearBackground, the
+   Background clear, with the camera), +0x1c (swvRenderer_BindLights, GUESS: the lights bound) with the
+   World's light list (FUN_01011a84, the World's +0x90 array made on demand: its count +8 and items +4; no
+   transforms, NULL), the render list built (swvRenderer_BuildRenderList) and drawn by
+   swvRenderer_DrawRenderList (a tail jump at 0x0101d374), whose value is returned. The second camera test
+   after the throws (`cmp r4, #0` / `popeq` at 0x0101d2cc, returning r0) is only met when swv_Throw returns
+   (no active error frame: the applet closed), and then gives back swv_Throw's value or the target format:
+   kept as the binary has it. Evidence: 0x0101d21c - 0x0101d374 (`blne 0x01026548`, `ldr r0, [r4, #0x80]` /
+   `popeq`, `ldr r4, [r6, #0x88]`, `ldr r2, [r1, #0x2c]` / `blx r1` / `cmp r0, #5`, `bl 0x01013ac8` / `bleq
+   0x0102f7e0`, `moveq r0, #0x63` / `movne r0, #0x64`, `ldrne r1, [r1, #0x20]` / `ldrne r1, [r1, #0x40]` /
+   `cmpne r1, r0`, `cmp r4, #0` / `popeq`, `cmp r0, #0x30`, `bl 0x0103f428` / `popeq`, `str r6, [r5,
+   #0x9c0]`, the `blx` at +0x18, +0x14 and +0x1c, the two `bl 0x01011a84`, `bl 0x0101a830`, `b
+   0x0101bb58`). Verified with swvRenderer_RenderNode and swvRenderer_RenderSubmesh against the binary
+   under emulation (unicorn, every callee stubbed): 6,000 cases, every call, its arguments, the stores and
+   the result the same, 0 mismatches. */
 int32 swvRenderer_RenderWorld(uint8 *renderer,uint8 *world)
 
 {
@@ -23519,8 +23545,8 @@ int32 swvRenderer_RenderWorld(uint8 *renderer,uint8 *world)
   count = *(int32 *)(lights + 8);
   vtable = *(int32 *)renderer;
   (*(code *)(*(int32 *)(vtable + 0x1c) + vtable))(renderer,count,items,NULL);
-  FUN_0101a830((int)renderer,(int *)world);
-  return FUN_0101bb58((int *)renderer);
+  swvRenderer_BuildRenderList(renderer,world);
+  return (int32)swvRenderer_DrawRenderList(renderer);
 }
 
 /* ==== 0x0101D37C  (file offset 0x1D37C)  swvDepthImage_ConvertDepth ================================== */
@@ -23598,7 +23624,7 @@ void swvDepthImage_ConvertDepth(uint8 *image,const uint8 *camera)
 }
 
 /* ==== 0x0101D554  (file offset 0x1D554)  FUN_0101d554 ================================================ */
-void FUN_0101d554(int *param_1,int param_2,undefined4 param_3,undefined4 param_4)
+void FUN_0101d554(int *param_1,int param_2)
 
 {
   int iVar1;
@@ -23612,7 +23638,8 @@ void FUN_0101d554(int *param_1,int param_2,undefined4 param_3,undefined4 param_4
     pcVar2 = (code *)(*(int *)(*param_1 + 4) + *param_1);
     /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
        object's class) */
-    (*pcVar2)(param_1,param_2,iVar1,pcVar2,param_4);
+    /* Ghidra had passed two more (r3 the slot's address, a leftover) */
+    (*pcVar2)(param_1,param_2,iVar1);
     param_1[2] = iVar1;
   }
   return;
@@ -26569,188 +26596,63 @@ void swvGraphics3D_SetCameraValue(uint8 *graphics,uint8 *camera,uint8 *transform
   }
 }
 
-/* ==== 0x010204EC  (file offset 0x204EC)  FUN_010204ec ================================================ */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-undefined4 * FUN_010204ec(undefined4 *param_1,int param_2,int param_3)
+/* ==== 0x010204EC  (file offset 0x204EC)  swvRenderer_BindCamera ====================================== */
+/* GUESS: name. The renderer's (0x01002398) vtable +0x18, the camera bound for a draw (JSR-184 1.1,
+   Graphics3D.render(World) uses the World's active camera; swvRenderer_RenderWorld passes no matrix).
+   Nothing for a NULL camera (the renderer is returned). The view matrix (+0x24) is set to the given
+   camera-to-world matrix, or for none to the camera's own (FUN_0100f950, GUESS: its node-to-world matrix,
+   +0x40); the camera's world position (that matrix times the origin, FUN_0102c8bc) kept at +0xad8 ..
+   +0xae0; then the view inverted (swv_Matrix4Invert), error -1000 (ArithmeticException; swv_Throw, which
+   can return, and the bind goes on) when it cannot be. The camera's scope (+0x2c) goes to +0x108; +0x104
+   is set for a PARALLEL (0x31) or PERSPECTIVE (0x32) camera whose far (+0xe8) equals its near (+0xe4;
+   swv_fcmp_a, written with common.h's FLOAT_EQ: a degenerate projection, nothing drawn), else cleared.
+   When it is clear the projection (+0xac) is set to the camera's (FUN_0100f9e4, which brings it up to
+   date, +0x94); +0x68 is set to the projection and post-multiplied by the view (FUN_010275fc, a tail jump
+   at 0x01020608), whose result (+0x68) is returned. Ghidra had pasted FUN_010275fc's code here and dropped
+   FUN_0102c8bc's fourth argument (r3, the origin's address too). Evidence: 0x010204ec - 0x01020608 (`movs
+   r5, r1` / `popeq`, `mov r1, r2` / `cmp r1, #0`, `bl 0x0100f950` / `bl 0x01027acc`, `add r3, sp, #0x10` /
+   `stm r3, {r0, r1, r2}` / `add r2, sp, #0x10` / `bl 0x0102c8bc`, `add r7, r4, #0xad8` and the three
+   stores, `bl 0x0101376c` / `subeq r0, r7, #0x3e8` / `bleq 0x0102f7e0`, `str r0, [r4, #0x108]`, `cmp r0,
+   #0x31` / `cmpne r0, #0x32`, `ldr r0, [r5, #0xe8]` / `ldr r1, [r5, #0xe4]` / `bl 0x0103f428` / `moveq r0,
+   #1`, `bl 0x0100f9e4` / `bl 0x01027acc`, `add r0, r4, #0x68` / `bl 0x01027acc`, `b 0x010275fc`). Verified
+   against the binary under emulation (unicorn, every callee stubbed but FUN_0102c8bc, run as compiled):
+   7,500 cases in two runs, every call, its arguments, the stores and the result the same, 0 mismatches
+   (one case's log differed only where the host's log took a random word for a stack address). */
+uint32 *swvRenderer_BindCamera(uint8 *renderer,uint8 *camera,const uint32 *cameraToWorld)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  undefined4 *puVar3;
-  uint uVar4;
-  int iVar5;
-  undefined4 uVar6;
-  uint uVar7;
-  uint uVar8;
-  undefined4 uVar9;
-  undefined4 *puVar10;
-  undefined4 *puVar11;
-  undefined4 *puVar12;
-  undefined4 *puVar13;
-  undefined4 uVar14;
-  undefined4 uVar15;
-  byte bVar16;
-  undefined1 auStack_68 [60];
-  undefined4 uStack_2c;
-  undefined4 uStack_28;
-  undefined4 uStack_24;
-  undefined4 uStack_20;
-  undefined4 uStack_1c;
-  undefined4 uStack_18;
-  
-  if (param_2 != 0) {
-    puVar10 = param_1 + 9;
-    if (param_3 == 0) {
-      uVar1 = FUN_0100f950(param_2);
-      swv_Matrix4Assign((uint32 *)puVar10,(const uint32 *)uVar1);
-    }
-    else {
-      /* Ghidra had dropped the second argument (r1 = r2 = param_3 at 0x010204fc) */
-      swv_Matrix4Assign((uint32 *)puVar10,(const uint32 *)param_3);
-    }
-    uStack_20 = 0;
-    uStack_1c = 0;
-    uStack_18 = 0;
-    FUN_0102c8bc(&uStack_2c,puVar10,&uStack_20);
-    param_1[0x2b6] = uStack_2c;
-    param_1[0x2b7] = uStack_28;
-    param_1[0x2b8] = uStack_24;
-    iVar2 = swv_Matrix4Invert(puVar10);
-    if (iVar2 == 0) {
-      swv_Throw(0xfffffc18);
-    }
-    param_1[0x42] = *(undefined4 *)(param_2 + 0x2c);
-    iVar2 = *(int *)(param_2 + 0x88);
-    param_1[0x41] = 0;
-    bVar16 = iVar2 == 0x31 || iVar2 == 0x32;
-    if (iVar2 == 0x31 || iVar2 == 0x32) {
-      swv_fcmp_a(*(undefined4 *)(param_2 + 0xe8),*(undefined4 *)(param_2 + 0xe4));
-      param_1[0x41] = (uint)bVar16;
-    }
-    if (param_1[0x41] == 0) {
-      uVar1 = FUN_0100f9e4(param_2);
-      swv_Matrix4Assign((uint32 *)(param_1 + 0x2b),(const uint32 *)uVar1);
-    }
-    puVar3 = param_1 + 0x1a;
-    swv_Matrix4Assign((uint32 *)puVar3,(const uint32 *)(param_1 + 0x2b));
-    uVar7 = param_1[0x2a];
-    uVar8 = param_1[0x19];
-    uVar4 = uVar7 | uVar8;
-    if ((uVar4 & 0x20) == 0) {
-      uVar8 = uVar7 & uVar8;
-      param_1[0x2a] = uVar8;
-      if ((uVar8 & 0xfffffffe) == 0) {
-        thunk_swv_memcpy(auStack_68,puVar3,0x44);
-        if ((param_1[0x19] & 2) == 0) {
-          FUN_01014f98(puVar3,puVar3,auStack_68,puVar10);
-        }
-        else {
-          FUN_01014d10();
-        }
-      }
-      else if ((uVar4 & 0x10) == 0) {
-        if ((uVar4 & 8) == 0) {
-          thunk_swv_memcpy(auStack_68,puVar3,0x44);
-          FUN_01014b3c(puVar3,puVar3,auStack_68,puVar10);
-        }
-        else if ((uVar8 & 8) == 0) {
-          if ((param_1[0x19] & 8) == 0) {
-            uVar1 = *puVar3;
-            uVar6 = param_1[0x1f];
-            uVar9 = param_1[0x24];
-            iVar2 = 0;
-            do {
-              uVar14 = swv_fmul(puVar10[iVar2 * 4],uVar1);
-              puVar3[iVar2 * 4] = uVar14;
-              uVar14 = swv_fmul(puVar10[iVar2 * 4 + 1],uVar6);
-              puVar3[iVar2 * 4 + 1] = uVar14;
-              uVar14 = swv_fmul(puVar10[iVar2 * 4 + 2],uVar9);
-              iVar5 = iVar2 + 1;
-              puVar3[iVar2 * 4 + 2] = uVar14;
-              iVar2 = iVar5;
-            } while (iVar5 < 4);
-          }
-          else {
-            uVar1 = *puVar10;
-            uVar6 = param_1[0xe];
-            uVar9 = param_1[0x13];
-            iVar2 = 0;
-            do {
-              puVar10 = puVar3 + iVar2;
-              uVar14 = swv_fmul(*puVar10,uVar1);
-              *puVar10 = uVar14;
-              uVar14 = swv_fmul(puVar10[4],uVar6);
-              puVar10[4] = uVar14;
-              uVar14 = swv_fmul(puVar10[8],uVar9);
-              iVar2 = iVar2 + 1;
-              puVar10[8] = uVar14;
-            } while (iVar2 < 3);
-          }
-        }
-        else {
-          uVar1 = swv_fmul(*puVar3,*puVar10);
-          *puVar3 = uVar1;
-          uVar1 = swv_fmul(param_1[0x1f],param_1[0xe]);
-          param_1[0x1f] = uVar1;
-          uVar1 = swv_fmul(param_1[0x24],param_1[0x13]);
-          param_1[0x24] = uVar1;
-        }
-      }
-      else {
-        puVar11 = param_1 + 0x28;
-        puVar12 = param_1 + 0x27;
-        puVar13 = param_1 + 0x26;
-        if ((uVar7 & 0x10) == 0) {
-          uVar14 = param_1[0x15];
-          uVar15 = param_1[0x16];
-          uVar9 = param_1[0x17];
-          uVar1 = swv_fmul(*puVar3,uVar14);
-          uVar6 = swv_fmul(param_1[0x1e],uVar15);
-          uVar1 = swv_fadd(uVar6,uVar1);
-          uVar6 = swv_fmul(param_1[0x22],uVar9);
-          uVar1 = swv_fadd(uVar6,uVar1);
-          uVar1 = swv_fadd(uVar1,*puVar13);
-          *puVar13 = uVar1;
-          uVar1 = swv_fmul(param_1[0x1b],uVar14);
-          uVar6 = swv_fmul(param_1[0x1f],uVar15);
-          uVar1 = swv_fadd(uVar6,uVar1);
-          uVar6 = swv_fmul(param_1[0x23],uVar9);
-          uVar1 = swv_fadd(uVar6,uVar1);
-          uVar1 = swv_fadd(uVar1,*puVar12);
-          *puVar12 = uVar1;
-          uVar1 = swv_fmul(param_1[0x1c],uVar14);
-          uVar6 = swv_fmul(param_1[0x20],uVar15);
-          uVar1 = swv_fadd(uVar6,uVar1);
-          uVar6 = swv_fmul(param_1[0x24],uVar9);
-          uVar1 = swv_fadd(uVar6,uVar1);
-          uVar1 = swv_fadd(uVar1,*puVar11);
-          *puVar11 = uVar1;
-        }
-        else {
-          iVar2 = 0;
-          do {
-            puVar3[iVar2 * 4] = puVar10[iVar2 * 4];
-            puVar3[iVar2 * 4 + 1] = puVar10[iVar2 * 4 + 1];
-            iVar5 = iVar2 + 1;
-            puVar3[iVar2 * 4 + 2] = puVar10[iVar2 * 4 + 2];
-            iVar2 = iVar5;
-          } while (iVar5 < 3);
-          uVar1 = swv_fadd(*puVar13,param_1[0x15]);
-          *puVar13 = uVar1;
-          uVar1 = swv_fadd(*puVar12,param_1[0x16]);
-          *puVar12 = uVar1;
-          uVar1 = swv_fadd(*puVar11,param_1[0x17]);
-          *puVar11 = uVar1;
-        }
-      }
-    }
-    else if ((uVar8 & 0x20) == 0) {
-      thunk_swv_memcpy(puVar3,puVar10,0x44);
-    }
-    return puVar3;
-  }
-  return param_1;
+  uint32 *view;
+  uint32 *projection;
+  uint32 position[3];
+  uint32 origin[3];
+
+  if (camera == NULL)
+    return (uint32 *)renderer;
+  view = (uint32 *)(renderer + 0x24);
+  if (cameraToWorld == NULL)
+    swv_Matrix4Assign(view,(const uint32 *)FUN_0100f950((int)camera));
+  else
+    swv_Matrix4Assign(view,cameraToWorld);
+  origin[0] = 0;
+  origin[1] = 0;
+  origin[2] = 0;
+  FUN_0102c8bc((undefined4 *)position,(undefined4 *)view,(undefined4 *)origin,(undefined4)origin);
+  *(uint32 *)(renderer + 0xad8) = position[0];
+  *(uint32 *)(renderer + 0xadc) = position[1];
+  *(uint32 *)(renderer + 0xae0) = position[2];
+  if (swv_Matrix4Invert(view) == 0)
+    swv_Throw(-1000);
+  *(int32 *)(renderer + 0x108) = *(int32 *)(camera + 0x2c);
+  *(int32 *)(renderer + 0x104) = 0;
+  if (*(int32 *)(camera + 0x88) == 0x31 || *(int32 *)(camera + 0x88) == 0x32)
+    *(int32 *)(renderer + 0x104) =
+         (swv_fcmp_a(*(uint32 *)(camera + 0xe8),*(uint32 *)(camera + 0xe4)),
+          FLOAT_EQ(*(uint32 *)(camera + 0xe8),*(uint32 *)(camera + 0xe4)));
+  projection = (uint32 *)(renderer + 0xac);
+  if (*(int32 *)(renderer + 0x104) == 0)
+    swv_Matrix4Assign(projection,(const uint32 *)FUN_0100f9e4((int)camera));
+  swv_Matrix4Assign((uint32 *)(renderer + 0x68),projection);
+  return (uint32 *)FUN_010275fc((undefined4 *)(renderer + 0x68),(undefined4 *)view);
 }
 
 /* ==== 0x0102060C  (file offset 0x2060C)  FUN_0102060c ================================================ */
@@ -27953,64 +27855,53 @@ void swvNode_InvalidateWorld(uint8 *node)
     FUN_01023184((int *)(root + 0x90),0);
 }
 
-/* ==== 0x01021D50  (file offset 0x21D50)  FUN_01021d50 ================================================ */
-void FUN_01021d50(int param_1,int param_2,undefined4 param_3,int param_4)
+/* ==== 0x01021D50  (file offset 0x21D50)  swvRenderer_BindLights ====================================== */
+/* GUESS: name. The renderer's (0x01002398) vtable +0x1c, the lights bound for a draw (JSR-184 1.1,
+   Graphics3D.render(World) takes the World's lights; swvRenderer_RenderWorld passes the World's light
+   list, FUN_01011a84, and no matrices). The renderer's light list (+0x98c, an engine dynamic array of
+   0x90-byte entries: items +0x990, count +0x994) has its entries zeroed (thunk_swv_memset, when there are
+   any), its count set to 0 (FUN_01023184) and its capacity to count (FUN_0101d554). Then for each non-NULL
+   light of lights[0 .. count - 1] its model-view matrix is made on the stack: the view (+0x24) copied
+   (swv_Matrix4Copy) and post-multiplied (FUN_010275fc) by transforms[index] (0x44-byte matrices) when
+   given, else by the light's own (FUN_0100f950, GUESS: its node-to-world matrix); an entry is added (the
+   count one more, FUN_01023184) and set from the light and that matrix (FUN_01012908, GUESS: the light in
+   eye space), and taken off again when that gives 0 (GUESS: a light that adds nothing). Returns nothing:
+   the binary's r0 is a leftover. FUN_0101d554 takes two arguments (Ghidra had given it two more).
+   Evidence: 0x01021d50 - 0x01021e54 (`ldr r0, [r0, #0x994]` / `ble` / `add r2, r0, r0, lsl #3` / `lsl r2,
+   r2, #4` / `bl 0x01039df0`, `add r0, r5, #0x98c` / `mov r1, #0` / `bl 0x01023184`, `mov r1, sl` / `bl
+   0x0101d554`, `ldr r0, [sp, #0x54]` / `ldr r7, [r0, r4, lsl #2]`, `bl 0x010296e8`, `cmp fp, #0` / `add
+   r0, r4, r4, lsl #4` / `bl 0x010275fc`, `bl 0x0100f950`, `add r1, r6, #1` / `bl 0x01023184`, `bl
+   0x01012908` / `moveq r1, r6` / `bleq 0x01023184`). Verified against the binary under emulation (unicorn,
+   every callee stubbed): 6,000 cases in two runs, every call, its arguments and the stores the same, 0
+   mismatches. */
+void swvRenderer_BindLights(uint8 *renderer,int32 count,uint8 **lights,const uint8 *transforms)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  undefined1 *puVar6;
-  undefined1 *puVar7;
-  undefined1 auStack_80 [76];
-  int iStack_34;
-  int iStack_30;
-  undefined4 uStack_2c;
-  int iStack_28;
-  
-  puVar7 = auStack_80;
-  iStack_34 = param_1;
-  iStack_30 = param_2;
-  uStack_2c = param_3;
-  iStack_28 = param_4;
-  if (0 < *(int *)(param_1 + 0x994)) {
-    thunk_swv_memset(*(undefined4 *)(param_1 + 0x990),0,*(int *)(param_1 + 0x994) * 0x90);
+  int *list = (int *)(renderer + 0x98c);
+  uint8 *light;
+  uint32 modelView[17];
+  int32 index;
+  int32 used;
+
+  if (*(int32 *)(renderer + 0x994) > 0)
+    thunk_swv_memset(*(void **)(renderer + 0x990),0,(uint32)(*(int32 *)(renderer + 0x994) * 0x90));
+  FUN_01023184(list,0);
+  FUN_0101d554(list,count);
+  for (index = 0; index < count; index++) {
+    light = lights[index];
+    if (light != NULL) {
+      swv_Matrix4Copy(modelView,renderer + 0x24);
+      if (transforms != NULL)
+        FUN_010275fc((undefined4 *)modelView,(undefined4 *)(transforms + index * 0x44));
+      else
+        FUN_010275fc((undefined4 *)modelView,(undefined4 *)FUN_0100f950((int)light));
+      used = *(int32 *)(renderer + 0x994);
+      FUN_01023184(list,used + 1);
+      if (FUN_01012908((int *)(*(uint8 **)(renderer + 0x990) + used * 0x90),(int)light,
+                       (int)modelView) == 0)
+        FUN_01023184(list,used);
+    }
   }
-  iVar1 = param_1 + 0x98c;
-  FUN_01023184(iVar1,0);
-  FUN_0101d554(iVar1,param_2);
-  if (param_2 < 1) {
-    puVar7 = &stack0xffffffdc;
-  }
-  iVar3 = 0;
-  if (0 < param_2) {
-    puVar6 = puVar7 + 4;
-    *(int *)(puVar7 + 0x48) = param_1 + 0x24;
-    do {
-      iVar5 = *(int *)(*(int *)(puVar7 + 0x54) + iVar3 * 4);
-      if (iVar5 != 0) {
-        swv_Matrix4Copy(puVar6,*(undefined4 *)(puVar7 + 0x48));
-        if (param_4 == 0) {
-          uVar2 = FUN_0100f950(iVar5);
-          FUN_010275fc(puVar6,uVar2);
-        }
-        else {
-          FUN_010275fc(puVar6,param_4 + iVar3 * 0x44);
-        }
-        iVar4 = *(int *)(param_1 + 0x994);
-        FUN_01023184(iVar1,iVar4 + 1);
-        iVar5 = FUN_01012908(*(int *)(param_1 + 0x990) + iVar4 * 0x90,iVar5,puVar6);
-        if (iVar5 == 0) {
-          FUN_01023184(iVar1,iVar4);
-        }
-      }
-      iVar3 = iVar3 + 1;
-    } while (iVar3 < param_2);
-    return;
-  }
-  return;
 }
 
 /* ==== 0x01021E58  (file offset 0x21E58)  swvFog_SetLinearValue ======================================= */
@@ -30753,7 +30644,7 @@ void FUN_010242a4(int param_1)
        swvGroup_Reference, Texture2D's FUN_01011c20, Appearance's FUN_01011c4c, Background's
        FUN_01011cbc, SkinnedMesh's FUN_01011ce8, MorphingMesh's FUN_01011d54, VertexBuffer's
        FUN_01011de0, Mesh's FUN_01011e84, World's FUN_01011f0c, Sprite3D's FUN_01011f4c; the renderer's
-       (0x01002398) FUN_010204ec, the M3G reader's (0x01002410) FUN_010157e8 */
+       (0x01002398) swvRenderer_BindCamera, the M3G reader's (0x01002410) FUN_010157e8 */
     (*(code *)(*(int *)(iVar1 + 0x18) + iVar1))(*(int **)(param_1 + 0xa8),iVar2,param_1 + 0xb0);
   }
   iVar1 = 0;
@@ -30773,8 +30664,8 @@ void FUN_010242a4(int param_1)
                     /* WARNING: Could not recover jumptable at 0x01024334. Too many branches */
                     /* WARNING: Treating indirect jump as call */
   /* engine virtual call, slot +0x1c: by the object's class, from the static engine vtables:
-     SetAnimatedValue (swv_types.h lists each class's); the renderer's (0x01002398) FUN_01021d50, the
-     M3G reader's (0x01002410) FUN_0100486c */
+     SetAnimatedValue (swv_types.h lists each class's); the renderer's (0x01002398) swvRenderer_BindLights,
+     the M3G reader's (0x01002410) FUN_0100486c */
   (*(code *)(*(int *)(iVar1 + 0x1c) + iVar1))
             (*(int **)(param_1 + 0xa8),*(int *)(param_1 + 0xfc),*(undefined4 *)(param_1 + 0xf8),
              *(undefined4 *)(param_1 + 0x108));
@@ -31614,92 +31505,89 @@ void FUN_010254f0(int param_1)
   return;
 }
 
-/* ==== 0x010255DC  (file offset 0x255DC)  FUN_010255dc ================================================ */
-void FUN_010255dc(int param_1,undefined4 param_2,undefined4 param_3)
+/* ==== 0x010255DC  (file offset 0x255DC)  swvRenderer_PrepareVertices ================================= */
+/* GUESS: name. Readies the current VertexBuffer's (renderer +0x36c) positions for a node's draw, the
+   node's world matrix given (its scale, the third argument, is passed by both callers and not read). The
+   projection times view (+0x68) is copied (swv_Matrix4Copy) and post-multiplied by the world matrix
+   (FUN_010275fc); the first draw stage (+0x408) takes the positions (the VertexBuffer's +0x24, read first)
+   with it, their scale (+0x44) and bias (+0x38; JSR-184 1.1, VertexBuffer.setPositions) and a flag on the
+   stack (FUN_010127fc). A flag left 0 sets +0x33c and +0x338 to 1 (nothing drawn). Otherwise FUN_010254f0
+   runs on the stage, the outcode array (+0x96c, an engine dynamic array, bytes +0x970) is sized to the
+   vertex count (+0x1c, FUN_01023184), and +0x338 / +0x33c start at 0xff / 0. Each vertex's clip
+   coordinates and w (FUN_01010e84) give its outcode: 1 / 2 x above w / below -w, 4 / 8 the same for y,
+   0x10 / 0x20 for z (Cohen and Sutherland's outcodes, W. M. Newman and R. F. Sproull, Principles of
+   Interactive Computer Graphics, 1973, in clip coordinates); +0x33c gathers them (or), +0x338 keeps what
+   all share (and: the submesh is outside one plane, culled, when it is not 0). For a submesh not culled
+   the model-view (the view, +0x24, times the world matrix, on the stack) is kept at +0x37c, +0x404
+   cleared, and the second stage (+0x51c) takes the positions with it (FUN_010125e4, GUESS: for the
+   lighting). Returns nothing: the binary's r0 is a leftover (1, 0xff, +0x338's value or FUN_010125e4's).
+   Evidence: 0x010255dc - 0x010257a4 (`ldr sb, [r0, #0x24]`, `str r0, [sp, #0x90]`, `add r1, r5, #0x68` /
+   `bl 0x010296e8` / `bl 0x010275fc`, `add r2, r0, #0x38` / `ldr r0, [r0, #0x44]` / `stm sp, {r2, r3}` /
+   `add r0, r5, #0x408` / `bl 0x010127fc`, `moveq r0, #1` / `streq r0, [r5, #0x33c]` / `streq r0, [r5,
+   #0x338]`, `bl 0x010254f0`, `ldr r7, [r0, #0x1c]` / `add r0, r5, #0x96c` / `bl 0x01023184`, `mov r0,
+   #0xff`, `bl 0x01010e84`, the six compares 0x010256c8 - 0x0102570c, `strb r4, [r0, r6]!`, `orr` / `and`,
+   `add r1, r5, #0x24` / `bl 0x010296e8` / `bl 0x010275fc`, `add r0, r5, #0x37c` / `bl 0x01027acc`, `str
+   r0, [r5, #0x404]`, `add r0, r0, #0x51c` / `bl 0x010125e4`). Verified against the binary under emulation
+   (unicorn, every callee stubbed but FUN_01010e84, run as compiled): 6,000 cases in two runs (one with no
+   visible vertices), every call, its arguments and the stores the same, 0 mismatches (two cases' logs
+   differed only where the emulator's log took a word holding outcode bytes for an address). */
+void swvRenderer_PrepareVertices(uint8 *renderer,const uint32 *world,uint32 scale)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  undefined4 uVar4;
-  int *piVar5;
-  uint uVar6;
-  int iVar7;
-  int iVar8;
-  undefined4 uVar9;
-  int *piVar10;
-  int local_b8;
-  int *piStack_b4;
-  undefined1 auStack_6c [68];
-  int local_28;
-  
-  piVar10 = &local_b8;
-  uVar9 = *(undefined4 *)(*(int *)(param_1 + 0x36c) + 0x24);
-  local_28 = 0;
-  swv_Matrix4Copy(auStack_6c,param_1 + 0x68);
-  FUN_010275fc(auStack_6c,param_2);
-  piStack_b4 = &local_28;
-  local_b8 = *(int *)(param_1 + 0x36c) + 0x38;
-  iVar2 = param_1 + 0x408;
-  FUN_010127fc(iVar2,uVar9,auStack_6c,*(undefined4 *)(*(int *)(param_1 + 0x36c) + 0x44));
-  if (local_28 == 0) {
-    *(undefined4 *)(param_1 + 0x33c) = 1;
-    *(undefined4 *)(param_1 + 0x338) = 1;
+  int32 positions = *(int32 *)(*(uint8 **)(renderer + 0x36c) + 0x24);
+  uint8 *stage = renderer + 0x408;
+  uint32 clip[17];
+  uint32 modelView[17];
+  int32 visible = 0;
+  int32 *vertex;
+  int32 w;
+  int32 count;
+  int32 index;
+  uint32 code;
+
+  swv_Matrix4Copy(clip,renderer + 0x68);
+  FUN_010275fc((undefined4 *)clip,(undefined4 *)world);
+  FUN_010127fc((int)stage,(uint)positions,(undefined4)clip,
+               *(undefined4 *)(*(uint8 **)(renderer + 0x36c) + 0x44),
+               (undefined4 *)(*(uint8 **)(renderer + 0x36c) + 0x38),(undefined4 *)&visible);
+  if (visible == 0) {
+    *(uint32 *)(renderer + 0x33c) = 1;
+    *(uint32 *)(renderer + 0x338) = 1;
     return;
   }
-  FUN_010254f0(iVar2);
-  iVar8 = *(int *)(*(int *)(param_1 + 0x36c) + 0x1c);
-  FUN_01023184(param_1 + 0x96c,iVar8);
-  *(undefined4 *)(param_1 + 0x338) = 0xff;
-  *(undefined4 *)(param_1 + 0x33c) = 0;
-  if (iVar8 < 1) {
-    piVar10 = (int *)&stack0xffffffdc;
+  FUN_010254f0((int)stage);
+  count = *(int32 *)(*(uint8 **)(renderer + 0x36c) + 0x1c);
+  FUN_01023184((int *)(renderer + 0x96c),count);
+  *(uint32 *)(renderer + 0x338) = 0xff;
+  *(uint32 *)(renderer + 0x33c) = 0;
+  for (index = 0; index < count; index++) {
+    code = 0;
+    FUN_01010e84((int)stage,index,(int *)&vertex,(undefined4 *)&w);
+    if (vertex[2] > w)
+      code = 0x10;
+    if (vertex[2] < -w)
+      code |= 0x20;
+    if (vertex[0] > w)
+      code |= 1;
+    if (vertex[0] < -w)
+      code |= 2;
+    if (vertex[1] > w)
+      code |= 4;
+    if (vertex[1] < -w)
+      code |= 8;
+    (*(uint8 **)(renderer + 0x970))[index] = (uint8)code;
+    *(uint32 *)(renderer + 0x33c) |= code;
+    *(uint32 *)(renderer + 0x338) &= code;
   }
-  iVar7 = 0;
-  if (0 < iVar8) {
-    do {
-      uVar6 = 0;
-      FUN_01010e84(iVar2,iVar7,piVar10 + 0x12,piVar10 + 0x11);
-      piVar5 = (int *)piVar10[0x12];
-      iVar3 = piVar10[0x11];
-      if (iVar3 < piVar5[2]) {
-        uVar6 = 0x10;
-      }
-      iVar1 = -iVar3;
-      if (piVar5[2] < iVar1) {
-        uVar6 = uVar6 | 0x20;
-      }
-      if (iVar3 < *piVar5) {
-        uVar6 = uVar6 | 1;
-      }
-      if (*piVar5 < iVar1) {
-        uVar6 = uVar6 | 2;
-      }
-      if (iVar3 < piVar5[1]) {
-        uVar6 = uVar6 | 4;
-      }
-      if (piVar5[1] < iVar1) {
-        uVar6 = uVar6 | 8;
-      }
-      *(char *)(*(int *)(param_1 + 0x970) + iVar7) = (char)uVar6;
-      iVar7 = iVar7 + 1;
-      *(uint *)(param_1 + 0x33c) = *(uint *)(param_1 + 0x33c) | uVar6;
-      *(uint *)(param_1 + 0x338) = *(uint *)(param_1 + 0x338) & uVar6;
-    } while (iVar7 < iVar8);
-    if (*(int *)(param_1 + 0x338) == 0) {
-      piVar5 = piVar10 + 2;
-      swv_Matrix4Copy(piVar5,param_1 + 0x24);
-      FUN_010275fc(piVar5,param_2);
-      swv_Matrix4Assign((uint32 *)(param_1 + 0x37c),(const uint32 *)piVar5);
-      *(undefined4 *)(param_1 + 0x404) = 0;
-      uVar4 = *(undefined4 *)(*(int *)(param_1 + 0x36c) + 0x44);
-      *piVar10 = *(int *)(param_1 + 0x36c) + 0x38;
-      FUN_010125e4(param_1 + 0x51c,uVar9,piVar5,uVar4);
-      return;
-    }
+  if (*(uint32 *)(renderer + 0x338) != 0)
     return;
-  }
-  return;
+  swv_Matrix4Copy(modelView,renderer + 0x24);
+  FUN_010275fc((undefined4 *)modelView,(undefined4 *)world);
+  swv_Matrix4Assign((uint32 *)(renderer + 0x37c),modelView);
+  *(int32 *)(renderer + 0x404) = 0;
+  FUN_010125e4((int)(renderer + 0x51c),(uint)positions,(undefined4)modelView,
+               *(undefined4 *)(*(uint8 **)(renderer + 0x36c) + 0x44),
+               (undefined4 *)(*(uint8 **)(renderer + 0x36c) + 0x38));
 }
 
 /* ==== 0x010257A8  (file offset 0x257A8)  FUN_010257a8 ================================================ */
@@ -40080,7 +39968,7 @@ bool FUN_0102e968(int *param_1,undefined4 param_2,undefined4 param_3)
        swvGroup_Reference, Texture2D's FUN_01011c20, Appearance's FUN_01011c4c, Background's
        FUN_01011cbc, SkinnedMesh's FUN_01011ce8, MorphingMesh's FUN_01011d54, VertexBuffer's
        FUN_01011de0, Mesh's FUN_01011e84, World's FUN_01011f0c, Sprite3D's FUN_01011f4c; the renderer's
-       (0x01002398) FUN_010204ec, the M3G reader's (0x01002410) FUN_010157e8 */
+       (0x01002398) swvRenderer_BindCamera, the M3G reader's (0x01002410) FUN_010157e8 */
     iVar1 = (*(code *)(*(int *)(*param_1 + 0x18) + *param_1))(param_1,param_3,param_2);
     bVar3 = iVar1 != 0;
     swv_TryPop();

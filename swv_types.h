@@ -496,8 +496,8 @@ typedef struct SwvKeyframeSequence {
  *   +0x2c             the scope (JSR-184 1.1, Node.setScope; -1 from the constructor FUN_01029370, as
  *                     the spec): swvNode_GetScope / swvNode_SetScope, the engine vtable +0x28 sets it;
  *                     a node is drawn when it shares a bit with the renderer's +0x108 (FUN_0101a514;
- *                     -1 from the constructor, FUN_010204ec stores an object's +0x2c there: GUESS the
- *                     camera's) and picked when with the pick state's +0x38 (FUN_010166a4,
+ *                     -1 from the constructor, swvRenderer_BindCamera stores the camera's +0x2c
+ *                     there) and picked when with the pick state's +0x38 (FUN_010166a4,
  *                     FUN_01015ce8; swvGroup_PickRayValue stores the pick's scope there)
  *   +0x30             the parent (NULL for a root; swvNode_Depth walks it, FUN_010048e4 too,
  *                     swvNode_SameSceneGraph to the root, swvNode_HasAncestor / IsAncestorOf for an
@@ -1043,24 +1043,28 @@ typedef struct SwvRect {
  * reading had cut the tables at the wrong starts (0x0100235C, one slot, run into the KeyframeSequence's
  * 0x01002360).
  * The renderer's (0x01002398; constructor FUN_01028d2c, GUESS JSR-184 Graphics3D's implementation):
- *   +0x00 0x0102ad0c the destructor          +0x1c FUN_01021d50
+ *   +0x00 0x0102ad0c the destructor          +0x1c swvRenderer_BindLights
  *   +0x04 FUN_01005eb8                       +0x20 swvRenderer_RenderSubmesh
  *   +0x08 swvRenderer_BindGraphics3D         +0x24 swvRenderer_RenderNode
  *   +0x0c swvRenderer_SetTargetPixels        +0x28 swvRenderer_RenderWorld
  *   +0x10 swvRenderer_SetViewport            +0x2c swvRenderer_Kind (returns 2)
  *   +0x14 swvRenderer_ClearBackground        +0x30 FUN_0101a89c
- *   +0x18 FUN_010204ec
+ *   +0x18 swvRenderer_BindCamera
  * Its +0x04 is its Graphics3D native object (swvRenderer_BindGraphics3D); +0x08 its raster; +0x9ac
  * its depth buffer array (16-bit items +0x9b0, count +0x9b4; GUESS: unused when the Graphics3D has its
  * own, +0x90; swvRenderer_DepthBuffer picks one); +0xf0 / +0xf4 the viewport's width and height << 19
  * (swvRenderer_SetViewport; FUN_01017dc4 / FUN_01017eb8 scale by them to window coordinates, 28.4).
  * For a draw (swvRenderer_RenderNode, swvRenderer_RenderSubmesh, swvRenderer_RenderWorld; GUESS: the
- * names): +0x0c the alpha factor (1.0 to start; FUN_0101bb58 sets each render list item's); +0x10 the
- * render list (an engine dynamic array, items +0x14, 0x14 bytes each); +0x24 the view matrix (the camera's
- * inverse) and +0x68 the projection times it (0x44-byte float matrices; FUN_010204ec, the vtable +0x18,
- * sets them and +0xac the projection); +0xfc / +0x100 the z scale and offset from the depth range; +0x104
- * 1 when the camera's projection is degenerate (PARALLEL or PERSPECTIVE, near equal to far: nothing is
- * drawn); +0x108 the camera's scope; +0x36c the VertexBuffer drawn; +0x9c0 the World drawn.
+ * names): +0x0c the alpha factor (1.0 to start; swvRenderer_DrawRenderList sets each render list item's);
+ * +0x10 the render list (swvRenderer_BuildRenderList; an engine dynamic array, items +0x14, 0x14 bytes
+ * each: +4 the next item's index, +8 the submesh, +0xc the alpha factor, +0x10 the node); +0x24 the view
+ * matrix (the camera's inverse) and +0x68 the projection times it (0x44-byte float matrices;
+ * swvRenderer_BindCamera, the vtable +0x18, sets them, +0xac the projection and +0xad8 .. +0xae0 the
+ * camera's world position); +0xfc / +0x100 the z scale and offset from the depth range; +0x104 1 when the
+ * camera's projection is degenerate (PARALLEL or PERSPECTIVE, near equal to far: nothing is drawn); +0x108
+ * the camera's scope; +0x36c the VertexBuffer drawn; +0x98c the light list (swvRenderer_BindLights: an
+ * engine dynamic array of 0x90-byte entries, items +0x990, count +0x994, one per light that adds to the
+ * draw); +0x9c0 the World drawn.
  * The Graphics3D native object (class 25, first table 0x0100201C, constructor FUN_01027eec; +0xa8 its
  * renderer, made by swv_Graphics3D_New) has the target, clip and viewport fields (an earlier reading gave
  * them to the renderer; GUESS: the names; each rectangle an SwvRect):
