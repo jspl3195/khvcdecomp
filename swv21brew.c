@@ -8149,7 +8149,7 @@ void FUN_01009cf4(int param_1,void *param_2)
 longlong FUN_01009cfc(int param_1,int param_2)
 
 {
-  return FUN_01000474(param_2,0x44,ADDRESS_OF_FUNCTION_0102c460_OFFSET + 0x1009d10,0);
+  return FUN_01000474(param_2,0x44,ADDRESS_OF_swv_Matrix4Destroy_OFFSET + 0x1009d10,0);
 }
 
 /* ==== 0x01009D18  (file offset 0x09D18)  FUN_01009d18 ================================================ */
@@ -35517,9 +35517,9 @@ void FUN_01029ff8(int *param_1,int param_2)
       swv_NativeRelease((int *)(*(int *)(param_1[0x3e] + iVar2 * 4) + 4));
   }
   param_1[0x41] = DATA_AT_010023E4_OFFSET_2 + 0x102a08c;
-  FUN_01000474(param_1[0x42],0x44,ADDRESS_OF_FUNCTION_0102c460_OFFSET_2 + 0x102a09c,0);
+  FUN_01000474(param_1[0x42],0x44,ADDRESS_OF_swv_Matrix4Destroy_OFFSET_2 + 0x102a09c,0);
   if (param_1[0x43] == -1)
-    FUN_01000474(param_1[0x44],0x44,ADDRESS_OF_FUNCTION_0102c460_OFFSET_2 + 0x102a09c,0);
+    FUN_01000474(param_1[0x44],0x44,ADDRESS_OF_swv_Matrix4Destroy_OFFSET_2 + 0x102a09c,0);
   param_1[0x41] = DATA_AT_0100203C_OFFSET_46 + 0x102a0d0;
   param_1[0x3d] = DATA_AT_010023F8_OFFSET_2 + 0x102a0e0;
   helper_free((void *)param_1[0x3e]);
@@ -35965,41 +35965,58 @@ void FUN_0102b004(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x0102B0C0  (file offset 0x2B0C0)  FUN_0102b0c0 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010023E4 +0x0;
-   written from its disassembly (0x0102b0c0 - 0x0102b12c). Destructor (GUESS): its class's vtable; its
-   0x44-byte elements destroyed (FUN_01000474 on the buffer at +4, and on +0xc when +8 is -1); then the
-   base class's vtable and, when param_2 is set, frees the object (helper_free's second entry,
-   0x0102990c; a tail jump). */
-void FUN_0102b0c0(int *param_1,int param_2)
+/* ==== 0x0102B0C0  (file offset 0x2B0C0)  swvGraphics3DLightTransformArray_Destroy ==================== */
+/* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
+   only through slot +0x0 of the engine vtable 0x010023E4: the destructor of the Graphics3D's light
+   transform array (+0x104: engine float matrices, 0x44 bytes each, in step with the light array; items
+   +0x108, count +0x10c, capacity +0x110; swv_types.h, Graphics3D; made by its constructor FUN_01027eec;
+   the other slots: +0x8 FUN_01008a74 moves, +0xc FUN_01003700 allocates and constructs, +0x10 FUN_01009cfc
+   destroys and frees). Its vtable stored again; the matrices destroyed and their buffer freed
+   (FUN_01000474 with the element size and swv_Matrix4Destroy, deleting 0) and, when the count (+8) is -1
+   (swvArray_Reserve's move under way), the new buffer at +0xc the same way; then the root table 0x0100203C
+   and, when deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail jump at
+   0x0102b128). Not called directly: the Graphics3D destructor FUN_01029ff8 tears the array down inline.
+   Evidence: 0x0102b0c0 - 0x0102b12c (`str r0, [r4]`, `mov r3, #0` / `mov r2, r5` / `mov r1, #0x44` / `ldr
+   r0, [r4, #4]` / `bl 0x01000474`, `cmn r0, #1` and the same call under eq on +0xc, `str r0, [r4]`, `cmp
+   r6, #0` / `movne r0, r4` / `bne 0x0102990c`). Verified against the binary under emulation (unicorn,
+   FUN_01000474 and helper_free stubbed): 1,500 cases with the other two, the same. */
+void swvGraphics3DLightTransformArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_010023E4_OFFSET_3 + 0x102b0d8;
-  FUN_01000474(param_1[1],0x44,ADDRESS_OF_FUNCTION_0102c460_OFFSET_3 + 0x102b0e8,0);
-  if (param_1[2] == -1)
-    FUN_01000474(param_1[3],0x44,ADDRESS_OF_FUNCTION_0102c460_OFFSET_3 + 0x102b0e8,0);
-  *param_1 = DATA_AT_0100203C_OFFSET_55 + 0x102b11c;
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  uint32 destroy = ADDRESS_OF_swv_Matrix4Destroy_OFFSET_3 + 0x102b0e8;
+
+  *(uint32 *)array = DATA_AT_010023E4_OFFSET_3 + 0x102b0d8;
+  FUN_01000474(*(int *)(array + 4),0x44,destroy,0);
+  if (*(int32 *)(array + 8) == -1)
+    FUN_01000474(*(int *)(array + 0xc),0x44,destroy,0);
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_55 + 0x102b11c;
+  if (deleting != 0)
+    helper_free(array);
 }
 
-/* ==== 0x0102B13C  (file offset 0x2B13C)  FUN_0102b13c ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010023F8 +0x0;
-   written from its disassembly (0x0102b13c - 0x0102b188). Destructor (GUESS): its class's vtable, frees
-   the buffer at +4 and, when +8 is -1, the one at +0xc; then the base class's vtable and, when param_2
-   is set, frees the object (through helper_free's second entry, 0x0102990c; a tail jump). */
-void FUN_0102b13c(int *param_1,int param_2)
+/* ==== 0x0102B13C  (file offset 0x2B13C)  swvGraphics3DLightArray_Destroy ============================= */
+/* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
+   only through slot +0x0 of the engine vtable 0x010023F8: the destructor of the Graphics3D's light array
+   (+0xf4: a word each, the native Lights; items +0xf8, count +0xfc, capacity +0x100; swv_types.h,
+   Graphics3D; made by its constructor FUN_01027eec; the other slots: +0x8 FUN_01008afc moves, +0xc
+   FUN_01003740 allocates, +0x10 FUN_01009d18 frees). The same body as swvWordArray_Destroy: its vtable
+   stored again, the items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under way),
+   the new buffer at +0xc; then the root table 0x0100203C and, when deleting is set, the array freed
+   (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b184). Not called directly: the Graphics3D
+   destructor FUN_01029ff8 tears the array down inline. Evidence: 0x0102b13c - 0x0102b188 (`str r0, [r4]`,
+   `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str
+   r0, [r4]`, `cmp r5, #0` / `movne r0, r4` / `bne 0x0102990c`). Verified against the binary under
+   emulation (unicorn, helper_free stubbed): 1,500 cases with the other two, the same. */
+void swvGraphics3DLightArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_010023F8_OFFSET_3 + 0x102b154;
-  helper_free((void *)param_1[1]);
-  if (param_1[2] == -1)
-    helper_free((void *)param_1[3]);
-  *param_1 = DATA_AT_0100203C_OFFSET_56 + 0x102b178;
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  *(uint32 *)array = DATA_AT_010023F8_OFFSET_3 + 0x102b154;
+  helper_free(*(void **)(array + 4));
+  if (*(int32 *)(array + 8) == -1)
+    helper_free(*(void **)(array + 0xc));
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_56 + 0x102b178;
+  if (deleting != 0)
+    helper_free(array);
 }
 
 /* ==== 0x0102B194  (file offset 0x2B194)  swvCleanupHolder_Destroy_2 ================================== */
@@ -36939,6 +36956,23 @@ void FUN_0102c37c(int *param_1,int param_2)
   if (param_2 != 0)
     helper_free(param_1);
   return;
+}
+
+/* ==== 0x0102C460  (file offset 0x2C460)  swv_Matrix4Destroy ========================================== */
+/* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
+   only by address: the element destructor FUN_01000474 is handed for arrays of engine float matrices (0x44
+   bytes: 16 float bits and the classification word; swv_Matrix4Assign copies one), the Graphics3D's light
+   transforms (vtable 0x010023E4: FUN_01009cfc, swvGraphics3DLightTransformArray_Destroy, and inline in the
+   Graphics3D destructor FUN_01029ff8). A matrix has nothing to clean up: it is freed when deleting is set
+   (helper_free's third entry, 0x01029910, a tail jump at 0x0102c464). The same three instructions as
+   swvRaySegment_Destroy and swvSkinBoneEntry_Destroy. Evidence: 0x0102c460 - 0x0102c468 (`cmp r1, #0` /
+   `bne 0x01029910` / `bx lr`). Verified against the binary under emulation (unicorn, helper_free stubbed):
+   1,500 cases with the other two, the same. */
+void swv_Matrix4Destroy(uint32 *matrix,int32 deleting)
+
+{
+  if (deleting != 0)
+    helper_free(matrix);
 }
 
 /* ==== 0x0102C46C  (file offset 0x2C46C)  FUN_0102c46c ================================================ */

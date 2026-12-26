@@ -1096,11 +1096,14 @@ typedef struct SwvRect {
  *                     (swvGraphics3D_SetTargetHintsValue)
  *   +0xac             the current camera (a native Camera; -1300 without one for the immediate render
  *                     calls, swvGraphics3D_RenderNodeValue, swvGraphics3D_RenderSubmeshValue)
- *   +0xf4             the current lights, an engine dynamic array of native Lights (items +0xf8, count
- *                     +0xfc, capacity +0x100; swvGraphics3D_AddLightValue, swvGraphics3D_SetLightValue,
+ *   +0xf4             the current lights, an engine dynamic array of native Lights (vtable 0x010023F8,
+ *                     slot +0 swvGraphics3DLightArray_Destroy; items +0xf8, count +0xfc, capacity
+ *                     +0x100; swvGraphics3D_AddLightValue, swvGraphics3D_SetLightValue,
  *                     swvGraphics3D_ResetLightsValue)
- *   +0x104            their transforms, an engine dynamic array of float matrices (0x44 bytes each:
- *                     items +0x108, count +0x10c, capacity +0x110), in step with +0xf4
+ *   +0x104            their transforms, an engine dynamic array of float matrices (vtable 0x010023E4,
+ *                     slot +0 swvGraphics3DLightTransformArray_Destroy, the element destructor
+ *                     swv_Matrix4Destroy; 0x44 bytes each: items +0x108, count +0x10c, capacity
+ *                     +0x110), in step with +0xf4; both made by the constructor FUN_01027eec
  * The M3G reader's 0x01002410 (10 slots) is the other long one.
  * 0x010027D8, the World's second table, is its two thunks only (an earlier reading took it for a long
  * one: its later words are the World's first table's, 0x010027D0, from +0x10). */
