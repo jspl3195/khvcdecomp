@@ -36763,22 +36763,29 @@ void FUN_0102bfc8(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x0102C020  (file offset 0x2C020)  FUN_0102c020 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002664 +0x0;
-   written from its disassembly (0x0102c020 - 0x0102c06c). Destructor (GUESS): its class's vtable, frees
-   the buffer at +4 and, when +8 is -1, the one at +0xc; then the base class's vtable and, when param_2
-   is set, frees the object (through helper_free's second entry, 0x0102990c; a tail jump). */
-void FUN_0102c020(int *param_1,int param_2)
+/* ==== 0x0102C020  (file offset 0x2C020)  swvAlignmentTrackerArray_Destroy ============================ */
+/* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
+   only through slot +0x0 of the engine vtable 0x01002664: the destructor of the engine pointer array
+   inside the alignment tracker list (swvAlignment_Trackers, list +4; swv_types.h, the alignment reference
+   trackers; the other slots: +0x8 FUN_010095e0 moves, +0xc FUN_01003a10 allocates, +0x10 FUN_01009e4c
+   frees, the elements being plain pointers). The same body as swvWordArray_Destroy: its vtable stored
+   again, the items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under way), the new
+   buffer at +0xc; then the root table 0x0100203C and, when deleting is set, the array freed (helper_free's
+   second entry, 0x0102990c; a tail jump at 0x0102c068). Not called directly: FUN_0102b004, the list's
+   destructor, tears the array down inline. Evidence: 0x0102c020 - 0x0102c06c (`str r0, [r4]`, `ldr r0,
+   [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]`,
+   `cmp r5, #0` / `movne r0, r4` / `bne 0x0102990c`). Verified against the binary under emulation (unicorn,
+   helper_free stubbed): 1,000 cases, the same. */
+void swvAlignmentTrackerArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_01002664_OFFSET_3 + 0x102c038;
-  helper_free((void *)param_1[1]);
-  if (param_1[2] == -1)
-    helper_free((void *)param_1[3]);
-  *param_1 = DATA_AT_0100203C_OFFSET_65 + 0x102c05c;
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  *(uint32 *)array = DATA_AT_01002664_OFFSET_3 + 0x102c038;
+  helper_free(*(void **)(array + 4));
+  if (*(int32 *)(array + 8) == -1)
+    helper_free(*(void **)(array + 0xc));
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_65 + 0x102c05c;
+  if (deleting != 0)
+    helper_free(array);
 }
 
 /* ==== 0x0102C1DC  (file offset 0x2C1DC)  FUN_0102c1dc ================================================ */

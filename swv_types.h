@@ -518,9 +518,9 @@ typedef struct SwvKeyframeSequence {
  * For each node used as an alignment reference the engine keeps a tracker of the nodes aligned to it,
  * so that the reference's destruction can be marked in their alignment blocks (GUESS: the names). The
  * tracker list, made on first use (swvAlignment_Trackers; the engine globals, FUN_0102ecec, +0x28):
- * 0x14 bytes, engine vtable 0x010023E0, at +4 an engine dynamic array (vtable 0x01002664; +8 the
- * trackers, +0xc their count, +0x10 the capacity). A tracker: 0x18 bytes, engine vtable 0x01002890
- * (slot +0 swvAlignmentTracker_Destroy):
+ * 0x14 bytes, engine vtable 0x010023E0, at +4 an engine dynamic array (vtable 0x01002664, slot +0
+ * swvAlignmentTrackerArray_Destroy; +8 the trackers, +0xc their count, +0x10 the capacity). A
+ * tracker: 0x18 bytes, engine vtable 0x01002890 (slot +0 swvAlignmentTracker_Destroy):
  *   +0x04             the reference node (a plain pointer: no reference count is taken)
  *   +0x08             an engine dynamic array (vtable 0x010023CC) of the aligned nodes: +0xc the
  *                     items, +0x10 the count, +0x14 the capacity
