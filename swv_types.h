@@ -408,9 +408,11 @@ typedef struct SwvKeyframeSequence {
     int32    validLast;      /* +0x30 */
     int32    componentCount; /* +0x34 */
     int32    keyframeCount;  /* +0x38 */
-    uint32   field_3c;       /* +0x3c not identified */
+    uint32   field_3c;       /* +0x3c the keyframes' engine word array: its vtable (0x01001ED4), +0x40
+                                its items, +0x44 / +0x48 its count and capacity (FUN_01023184 sizes it;
+                                swvKeyframeSequence_Destroy tears it down) */
     int32   *keyframes;      /* +0x40 keyframeCount keyframes of swvKeyframeSequence_KeyframeWords words */
-    uint32   field_44[2];    /* +0x44 .. +0x4b not identified */
+    uint32   field_44[2];    /* +0x44 / +0x48 the keyframe array's count and capacity (+0x3c) */
     int32    prepared;       /* +0x4c set by swvKeyframeSequence_Prepare */
 } SwvKeyframeSequence;
 
