@@ -36676,22 +36676,31 @@ void FUN_0102be24(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x0102BE9C  (file offset 0x2BE9C)  FUN_0102be9c ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002628 +0x0;
-   written from its disassembly (0x0102be9c - 0x0102bee8). Destructor (GUESS): its class's vtable, frees
-   the buffer at +4 and, when +8 is -1, the one at +0xc; then the base class's vtable and, when param_2
-   is set, frees the object (through helper_free's second entry, 0x0102990c; a tail jump). */
-void FUN_0102be9c(int *param_1,int param_2)
+/* ==== 0x0102BE9C  (file offset 0x2BE9C)  swvUserParameterArray_Destroy =============================== */
+/* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
+   only through slot +0x0 of the engine vtable 0x01002628: the destructor of an Object3D's user parameter
+   array (+0x14; swv_types.h, Object3D; 12-byte entries: parameterID +0, the bytes +4, their length +8, M3G
+   file format section 11.19; made by swvM3G_ReadObject3D, swvObject3D_SetUserParameterValue and the
+   duplicate FUN_01006518; the other slots: +0x8 FUN_01009438 moves, +0xc FUN_010039ac allocates, +0x10
+   FUN_01009e20 frees). The same body as swvWordArray_Destroy: its vtable stored again, the items (+4)
+   freed and, when the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at +0xc; then
+   the root table 0x0100203C and, when deleting is set, the array freed (helper_free's second entry,
+   0x0102990c; a tail jump at 0x0102bee4). The entries' bytes are not freed here:
+   swvObject3D_ClearUserParametersValue frees them first, then reaches this routine through its virtual
+   call (deleting 1). Evidence: 0x0102be9c - 0x0102bee8 (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl
+   0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` /
+   `movne r0, r4` / `bne 0x0102990c`). Verified against the binary under emulation (unicorn, helper_free
+   stubbed): 1,000 cases, the same. */
+void swvUserParameterArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_01002628_OFFSET_4 + 0x102beb4;
-  helper_free((void *)param_1[1]);
-  if (param_1[2] == -1)
-    helper_free((void *)param_1[3]);
-  *param_1 = DATA_AT_0100203C_OFFSET_64 + 0x102bed8;
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  *(uint32 *)array = DATA_AT_01002628_OFFSET_4 + 0x102beb4;
+  helper_free(*(void **)(array + 4));
+  if (*(int32 *)(array + 8) == -1)
+    helper_free(*(void **)(array + 0xc));
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_64 + 0x102bed8;
+  if (deleting != 0)
+    helper_free(array);
 }
 
 /* ==== 0x0102BEF4  (file offset 0x2BEF4)  swvCleanupHolder_Destroy ==================================== */

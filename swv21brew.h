@@ -196,7 +196,7 @@ void FUN_0102bcd0(int *param_1,int param_2);   /* 0x0102BCD0, no Ghidra function
 void FUN_0102bd4c(int *param_1,int param_2);   /* 0x0102BD4C, no Ghidra function */
 void FUN_0102bdd0(int *param_1,int param_2);   /* 0x0102BDD0, no Ghidra function */
 void FUN_0102be24(int *param_1,int param_2);   /* 0x0102BE24, no Ghidra function */
-void FUN_0102be9c(int *param_1,int param_2);   /* 0x0102BE9C, no Ghidra function */
+void swvUserParameterArray_Destroy(uint8 *array,int32 deleting);   /* 0x0102BE9C GUESS: name, see swv21brew.c */
 void swvAlignmentTrackerArray_Destroy(uint8 *array,int32 deleting);   /* 0x0102C020 GUESS: name, see swv21brew.c */
 void FUN_0102c37c(int *param_1,int param_2);   /* 0x0102C37C, no Ghidra function */
 int32 swvM3GReader_HasExternalReferences(const uint8 *reader);   /* 0x0102DA68 GUESS: name, see swv21brew.c */
