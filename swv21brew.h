@@ -502,7 +502,7 @@ void swvAlignmentTracker_Clear(uint8 *tracker);   /* 0x01009E54 GUESS: name, see
 uint * FUN_01009eac(int param_1,int param_2,int *param_3);
 void FUN_0100a02c(int param_1,int param_2);
 uint FUN_0100a470(int param_1,undefined4 param_2,undefined4 param_3);
-void swvRenderer_ClipTriangle(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);   /* 0x0100A624 GUESS: name, see swv21brew.c */
+void swvRenderer_ClipTriangle(int param_1);   /* 0x0100A624 GUESS: name, see swv21brew.c */
 void swv_SpanFillFlatDithered(uint8 *raster);   /* 0x0100A820 GUESS: name, see swv21brew.c */
 void FUN_0100ac0c(int param_1);
 undefined4 FUN_0100b280(int param_1,int param_2);
@@ -583,7 +583,7 @@ undefined4 FUN_0100f9f8(int param_1);
 undefined4 FUN_0100fac0(int param_1);
 int swvMorphingMesh_BlendAttribute(int param_1,int param_2);   /* 0x0100FB34 GUESS: name, see swv21brew.c */
 int32 swvExternalReference_CopyURI(const uint8 *reference,int32 size,uint8 *buffer);   /* 0x0100FDB8 no Ghidra function; GUESS: name, see swv21brew.c */
-int FUN_0100fdec(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
+int FUN_0100fdec(int param_1,int param_2);
 int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2);   /* 0x0100FE8C GUESS: name, see swv21brew.c */
 uint16 *swvImage2D_Palette(const uint8 *image);   /* 0x0100FFE4 GUESS: name, see swv21brew.c */
 int32 swvImage2D_ColourStride(const uint8 *image);   /* 0x0100FFFC GUESS: name, see swv21brew.c */
@@ -591,7 +591,7 @@ uint32 swv_ColourToRGB565(const int32 *colour);   /* 0x01010008 GUESS: name, see
 void *swvImage2D_Pixels(uint8 *image);   /* 0x01010084 GUESS: name, see swv21brew.c */
 uint32 swvAnimationController_Position(const uint8 *controller,int32 worldTime);   /* 0x01010094 JSR-184 1.1, see swv21brew.c */
 uint8 *swvVertexBuffer_GetPositionsValue(const uint8 *buffer,int32 length,uint32 *scaleBias);   /* 0x010100F0 JSR-184 1.1, see swv21brew.c */
-undefined8 FUN_01010148(int param_1,uint param_2);
+uint32 *FUN_01010148(int param_1,uint param_2);
 undefined4 swvCamera_GetProjectionTransformValue(int param_1,int param_2,undefined4 param_3,undefined4 param_4);   /* 0x010102C8 JSR-184 1.1, see swv21brew.c */
 undefined4 swvCamera_GetProjectionParamsValue(int param_1,int param_2,undefined4 *param_3);   /* 0x01010320 JSR-184 1.1, see swv21brew.c */
 void swvRayIntersection_GetRayValue(const uint8 *ray,int32 length,uint32 *out);   /* 0x01010384 JSR-184 1.1, see swv21brew.c */
@@ -771,7 +771,7 @@ void swvRenderer_CollectNode(uint8 *renderer,uint8 *node);   /* 0x0101A514 GUESS
 void swvRenderer_BuildRenderList(uint8 *renderer,uint8 *node);   /* 0x0101A830 GUESS: name, see swv21brew.c */
 void FUN_0101a89c(int param_1,int param_2);
 uint8 *swvRenderer_DrawRenderList(uint8 *renderer);   /* 0x0101BB58 GUESS: name, see swv21brew.c */
-void FUN_0101bd48(int param_1,int param_2,int param_3,int param_4,undefined4 param_5);
+void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,uint8 *appearance,int32 scope);   /* 0x0101BD48 GUESS: name, see swv21brew.c */
 void swvRenderer_RenderSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,uint8 *appearance,const uint8 *transform,int32 scope);   /* 0x0101D01C GUESS: name, see swv21brew.c */
 void swvGraphics3D_RenderWorldValue(uint8 *graphics,uint8 *world);   /* 0x0101D17C JSR-184 1.1, see swv21brew.c */
 int32 swvRenderer_RenderWorld(uint8 *renderer,uint8 *world);   /* 0x0101D21C GUESS: name, see swv21brew.c */
@@ -785,7 +785,7 @@ void swvM3GRecord_Reset(uint8 *record,int32 length);   /* 0x0101D8C8 GUESS: name
 void swvM3GRecord_Begin(uint8 *record,int32 length,uint8 *objects,uint8 *referenced);   /* 0x0101D8E8 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvM3GReader_SetExternalReference(uint8 *reader,uint8 *object);   /* 0x0101D8F4 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_0101d974(int *param_1,undefined4 *param_2);
-void FUN_0101da48(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+void FUN_0101da48(undefined4 *param_1,undefined4 param_2);
 void FUN_0101da90(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 uint32 swvRandom_Hash(uint8 *image,uint32 seed);   /* 0x0101DBCC GUESS: name, see swv21brew.c */
 void swvM3G_ReadImage2D(uint8 *image,uint8 *stream);   /* 0x0101DBF8 GUESS: name, see swv21brew.c */
@@ -1679,7 +1679,7 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define ADDRESS_OF_FUNCTION_01027c84_OFFSET_4 0x000117F8   /* was DAT_01016698 (word at 0x01016698); PC-relative offset: + 0x101648c (the pc) = 0x01027C84 */
 #define ADDRESS_OF_FUNCTION_01029bf4_OFFSET_2 0x0001365C   /* was DAT_0101669c (word at 0x0101669C); PC-relative offset: + 0x1016598 (the pc) = 0x01029BF4 */
 #define ADDRESS_OF_FUNCTION_01029bf4_OFFSET_3 0x000135C8   /* was DAT_010166a0 (word at 0x010166A0); PC-relative offset: + 0x101662c (the pc) = 0x01029BF4 */
-#define FLOAT_255 0x437F0000   /* was DAT_01016d88, DAT_0101b80c, DAT_0101f994, DAT_010224f8, DAT_01022690, DAT_01022bb4 (word at 0x01016D88); the float 255.0 */
+#define FLOAT_255 0x437F0000   /* was DAT_01016d88, DAT_0101cd58, DAT_0101b80c, DAT_0101f994, DAT_010224f8, DAT_01022690, DAT_01022bb4 (word at 0x01016D88); the float 255.0 */
 #define DATA_AT_01040134_OFFSET 0x000285AC   /* was DAT_01017bc0 (word at 0x01017BC0); PC-relative offset: + 0x1017b88 (the pc) = 0x01040134 */
 #define DATA_AT_01040138_OFFSET_2 0x000284A8   /* was DAT_01017cc8 (word at 0x01017CC8); PC-relative offset: + 0x1017c90 (the pc) = 0x01040138 */
 #define DATA_AT_01040138_OFFSET_3 0x000283C8   /* was DAT_01017dc0 (word at 0x01017DC0); PC-relative offset: + 0x1017d70 (the pc) = 0x01040138 */
@@ -1698,10 +1698,9 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define INTEGER_MINUS_1202 0xFFFFFB4E   /* was DAT_01019700, DAT_01019818, DAT_01019884, DAT_010198c4, DAT_0101991c, DAT_01019a94, DAT_0101de28, DAT_0101df60, DAT_0101e280, DAT_0101e3f0, DAT_0101e52c, DAT_0101e770, DAT_0101ea90, DAT_0101eaf8, DAT_0101f020, DAT_0101f3d4, DAT_0101f638, DAT_0101f8a8, DAT_0101f990, DAT_0101fb20, DAT_0101fcc0, DAT_0101fdc0 (word at 0x01019700); integer -1202 */
 #define WORD_HEXADECIMAL_3C8EFA35 0x3C8EFA35   /* was DAT_01013028, DAT_01019eb4, DAT_0101ef3c, DAT_0103baa0, DAT_0103c348, DAT_0103c448, DAT_0103c5e0 (word at 0x01019EB4); value 0x3C8EFA35 (1016003125) */
 #define WORD_HEXADECIMAL_4D7FF000 0x4D7FF000   /* was DAT_0101bd40, DAT_0101d178 (word at 0x0101BD40); value 0x4D7FF000 (1300230144) */
-#define HIGH_WORD_OF_DOUBLE_1_POINT_396115884_TIMES_TEN_TO_THE_17 0x437F0000   /* was DAT_0101cd58 (word at 0x0101CD58); high word of the double 1.3961158844848538e+17, in a function that tests high words */
-#define HIGH_WORD_OF_DOUBLE_5_POINT_277655813_TIMES_TEN_TO_THE_13 0x42C80000   /* was DAT_0101cd64 (word at 0x0101CD64); high word of the double 52776558133248.0, in a function that tests high words */
-#define HIGH_WORD_OF_DOUBLE_MINUS_5_POINT_277655813_TIMES_TEN_TO_THE_13 0xC2C80000   /* was DAT_0101cd68 (word at 0x0101CD68); high word of the double -52776558133248.0, in a function that tests high words */
-#define WORD_HEXADECIMAL_000262B0 0x000262B0   /* was DAT_0101cd70 (word at 0x0101CD70); value 0x000262B0 (156336) */
+#define FLOAT_100 0x42C80000   /* was DAT_0101cd64 (word at 0x0101CD64); the float 100.0 (swvRenderer_DrawSubmesh) */
+#define FLOAT_MINUS_100 0xC2C80000   /* was DAT_0101cd68 (word at 0x0101CD68); the float -100.0 (swvRenderer_DrawSubmesh) */
+static const int32 TRIANGLE_NEXT_VERTEX_TABLE[3] = { 1, 2, 0 };   /* 0x01042828: swvRenderer_DrawSubmesh's next corner of a triangle (its edges); was WORD_HEXADECIMAL_000262B0, the PC-relative offset at 0x0101CD70 (+ 0x101c578) */
 #define FLOAT_4095 0x457FF000   /* was DAT_0101d54c (word at 0x0101D54C); the float 4095.0 */
 #define DATA_AT_01002628_OFFSET_2 0xFFFE4634   /* was DAT_0101e0ac (word at 0x0101E0AC); PC-relative offset: + 0x101dff4 (the pc) = 0x01002628 */
 #define FLOAT_90 0x42B40000   /* was DAT_0101fb24, DAT_010228fc, DAT_0103328c (word at 0x0101FB24); the float 90.0 */
