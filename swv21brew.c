@@ -12220,7 +12220,7 @@ uint8 *swvGroup_Child(const uint8 *group,int32 index)
    (the -1301, IllegalArgumentException, the spec lists for it is swvMaterial_GetColor's). Evidence:
    0x0100f620 - 0x0100f650 (`cmp r1, #0x400` / `ldreq r0, [r0, #0x1c]` / `bxeq lr`, and so on). Used by
    swvMaterial_GetColor (kh_types.h SwerveMaterialVtbl slot 22), the light setup FUN_010234bc, the
-   lighting FUN_0101bd48 and FUN_0101a514. */
+   lighting FUN_0101bd48 and swvRenderer_CollectNode. */
 uint32 swvMaterial_Color(const uint8 *material,int32 target)
 
 {
@@ -13704,39 +13704,39 @@ FUN_01010de0(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_
   return 0x7fffffff;
 }
 
-/* ==== 0x01010E84  (file offset 0x10E84)  FUN_01010e84 ================================================ */
-void FUN_01010e84(int param_1,int param_2,int *param_3,undefined4 *param_4)
+/* ==== 0x01010E84  (file offset 0x10E84)  swvVertexStage_Vertex ======================================= */
+/* GUESS: name. One vertex of a vertex stage, transformed when it is not done yet (bit 0 of its done byte,
+   +0xd4): by the stage's fixed-point matrix (+0xe4), or with a SkinnedMesh (+0xf0; swvSkin_BuildBoneSets
+   first) by its bone set's (the set index from the skin's +0xe4 halfwords, 0x50 bytes a matrix), with
+   swvVertexArray_TransformVertex into the stage's vector (+0x94, 12 bytes a vertex) and word (+0xb4); its
+   done byte then set to 1. *vector gets the vector's address and, when w is not NULL, *w the word.
+   Evidence: 0x01010e84 - 0x01010f5c (`ldr r0, [r0, #0xd4]` / `ldrb r0, [r0]` / `tst r0, #1`, `add r7, r1,
+   r1, lsl #1` / `add r0, r0, r7, lsl #2` / `str r0, [sb]`, `cmp r6, #0` / `popeq`, `ldr r0, [r4, #0xb4]` /
+   `str r0, [r6]`, `bl 0x0101790c`, `ldrh r0, [r0]` / `add r2, r1, r0, lsl #4`, `bl 0x010257fc`, `strb r1,
+   [r0, r5]!`). Verified against the binary under emulation (unicorn, every callee stubbed): 8,000 cases
+   (with swvVertexStage_SetClipTransform), every call, its arguments and the stores the same, 0 mismatches.
+   */
+void swvVertexStage_Vertex(uint8 *stage,int32 index,int32 **vector,int32 *w)
 
 {
-  int iVar1;
-  int iVar2;
-  
-  if ((*(byte *)(*(int *)(param_1 + 0xd4) + param_2) & 1) != 0) {
-    *param_3 = *(int *)(param_1 + 0x94) + param_2 * 0xc;
-    if (param_4 == (undefined4 *)0x0) {
-      return;
+  uint8 *skin;
+  const uint8 *matrix;
+
+  if (((*(uint8 **)(stage + 0xd4))[index] & 1) == 0) {
+    skin = *(uint8 **)(stage + 0xf0);
+    matrix = *(const uint8 **)(stage + 0xe4);
+    if (skin != NULL) {
+      swvSkin_BuildBoneSets(skin);
+      matrix = *(const uint8 **)(stage + 0xe4) + (*(uint16 **)(skin + 0xe4))[index] * 0x50;
     }
-    *param_4 = *(undefined4 *)(*(int *)(param_1 + 0xb4) + param_2 * 4);
-    return;
+    swvVertexArray_TransformVertex(*(const uint8 **)(stage + 4),index,(const int32 *)matrix,
+                                   *(int32 **)(stage + 0x94) + index * 3,
+                                   *(int32 **)(stage + 0xb4) + index);
+    (*(uint8 **)(stage + 0xd4))[index] = 1;
   }
-  iVar2 = *(int *)(param_1 + 0xf0);
-  iVar1 = *(int *)(param_1 + 0xe4);
-  if (iVar2 != 0) {
-    swvSkin_BuildBoneSets((uint8 *)iVar2);
-    iVar1 = *(int *)(param_1 + 0xe4) +
-            (uint)*(ushort *)(*(int *)(iVar2 + 0xe4) + param_2 * 2) * 0x50;
-  }
-  swvVertexArray_TransformVertex
-            (*(const uint8 **)(param_1 + 4),param_2,(const int32 *)iVar1,
-             (int32 *)(*(int *)(param_1 + 0x94) + param_2 * 0xc),
-             (int32 *)(*(int *)(param_1 + 0xb4) + param_2 * 4));
-  *(undefined1 *)(*(int *)(param_1 + 0xd4) + param_2) = 1;
-  *param_3 = *(int *)(param_1 + 0x94) + param_2 * 0xc;
-  if (param_4 == (undefined4 *)0x0) {
-    return;
-  }
-  *param_4 = *(undefined4 *)(*(int *)(param_1 + 0xb4) + param_2 * 4);
-  return;
+  *vector = *(int32 **)(stage + 0x94) + index * 3;
+  if (w != NULL)
+    *w = (*(int32 **)(stage + 0xb4))[index];
 }
 
 /* ==== 0x01010F60  (file offset 0x10F60)  swvVertexBuffer_Array ======================================= */
@@ -15142,60 +15142,48 @@ void swvCleanupFrame_Open(uint8 *frame)
   *(uint32 *)(frame + 0x14) = 1;
 }
 
-/* ==== 0x010125E4  (file offset 0x125E4)  FUN_010125e4 ================================================ */
-void FUN_010125e4(int param_1,uint param_2,undefined4 param_3,undefined4 param_4,undefined4 *param_5
-                 )
+/* ==== 0x010125E4  (file offset 0x125E4)  swvVertexStage_SetEyeTransform ============================== */
+/* GUESS: name. Binds positions and an eye-space (model-view) matrix to a vertex stage
+   (swvRenderer_PrepareVertices' second stage, GUESS: for the lighting). A vertex stage (0x114 bytes; the
+   renderer has them at +0x408, +0x51c and +0x630, reset by FUN_01006020): +4 the VertexArray of positions,
+   +8 the float matrix, +0x94 / +0xb4 / +0xd4 the items of its dynamic arrays +0x90 (12-byte transformed
+   vectors), +0xb0 (words, GUESS: w) and +0xd0 (a done byte per vertex), +0xe4 the fixed-point matrices
+   (0x50 bytes each, one per bone set), +0xf0 the SkinnedMesh or NULL, +0xf4 the positions' scale and +0xf8
+   .. +0x100 their bias. The bind is skipped when nothing changed: the same VertexArray (its +0x38 0,
+   GUESS: not edited since), each bias component within 1.5e-5 of the kept one (swv_frsb, the absolute
+   value, swv_fcmp_c, written with common.h's FLOAT_LE), the same scale (swv_fcmp_a, FLOAT_EQ) and the same
+   matrix (swv_Matrix4Equal). Otherwise the array, the matrix (swv_Matrix4Assign), the bias and the scale
+   are kept, and +0x110 cleared (GUESS: the stage's vertices out of date). Returns nothing: the binary's r0
+   is a leftover (swv_Matrix4Equal's value or 0). Evidence: 0x010125e4 - 0x010126c8 (`ldr r0, [r0, #4]` /
+   `cmp r0, #0`, `cmp r0, r6` / `ldreq r0, [r6, #0x38]` / `cmpeq r0, #0`, three `bl 0x0103f030` / `bic` /
+   `bl 0x0103f59c` / `bhi`, `blls 0x0103f428` / `bne`, `bl 0x0102c670` / `popne`, `str r6, [r4, #4]` / `bl
+   0x01027acc`, `str r8, [r4, #0xf4]!` / `str r1, [r4, #0xc]` / `str r0, [r4, #0x1c]`). Verified against
+   the binary under emulation (unicorn, every callee stubbed): 8,000 cases (with
+   swvVertexStage_SetClipTransform), every call, its arguments and the stores the same, 0 mismatches. */
+void swvVertexStage_SetEyeTransform(uint8 *stage,const uint8 *positions,const uint32 *matrix,uint32 scale,
+                                    const uint32 *bias)
 
 {
-  uint uVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined4 unaff_r10;
-  undefined1 uVar4;
-  undefined1 uVar5;
-  bool bVar6;
-  bool bVar7;
-  
-  uVar1 = *(uint *)(param_1 + 4);
-  if (uVar1 != 0) {
-    bVar7 = param_2 <= uVar1;
-    bVar6 = uVar1 == param_2;
-    if (bVar6) {
-      uVar1 = *(uint *)(param_2 + 0x38);
-      unaff_r10 = WORD_HEXADECIMAL_377BA882;
-    }
-    uVar4 = bVar6 && uVar1 == 0;
-    uVar5 = bVar6 || bVar7;
-    if (bVar6 && uVar1 == 0) {
-      uVar1 = swv_frsb(*param_5,*(undefined4 *)(param_1 + 0xf8));
-      swv_fcmp_c(uVar1 & 0x7fffffff,unaff_r10);
-      if (!(bool)uVar5 || (bool)uVar4) {
-        uVar1 = swv_frsb(param_5[1],*(undefined4 *)(param_1 + 0xfc));
-        swv_fcmp_c(uVar1 & 0x7fffffff,unaff_r10);
-        if (!(bool)uVar5 || (bool)uVar4) {
-          uVar1 = swv_frsb(param_5[2],*(undefined4 *)(param_1 + 0x100));
-          swv_fcmp_c(uVar1 & 0x7fffffff,unaff_r10);
-          if (!(bool)uVar5 || (bool)uVar4) {
-            swv_fcmp_a(*(undefined4 *)(param_1 + 0xf4),param_4);
-          }
-          if (((bool)uVar4) &&
-              (iVar2 = swv_Matrix4Equal((const uint32 *)(param_1 + 8),(const uint32 *)param_3),
-               iVar2 != 0)) {
-            return;
-          }
-        }
-      }
-    }
-  }
-  *(uint *)(param_1 + 4) = param_2;
-  swv_Matrix4Assign((uint32 *)(param_1 + 8),(const uint32 *)param_3);
-  *(undefined4 *)(param_1 + 0xf8) = *param_5;
-  *(undefined4 *)(param_1 + 0xfc) = param_5[1];
-  uVar3 = param_5[2];
-  *(undefined4 *)(param_1 + 0xf4) = param_4;
-  *(undefined4 *)(param_1 + 0x100) = uVar3;
-  *(undefined4 *)(param_1 + 0x110) = 0;
-  return;
+  uint32 difference;
+
+  if (*(const uint8 **)(stage + 4) != NULL && *(const uint8 **)(stage + 4) == positions &&
+      *(int32 *)(positions + 0x38) == 0 &&
+      (difference = swv_frsb(bias[0],*(uint32 *)(stage + 0xf8)) & 0x7fffffff,
+       swv_fcmp_c(difference,WORD_HEXADECIMAL_377BA882), FLOAT_LE(difference,WORD_HEXADECIMAL_377BA882)) &&
+      (difference = swv_frsb(bias[1],*(uint32 *)(stage + 0xfc)) & 0x7fffffff,
+       swv_fcmp_c(difference,WORD_HEXADECIMAL_377BA882), FLOAT_LE(difference,WORD_HEXADECIMAL_377BA882)) &&
+      (difference = swv_frsb(bias[2],*(uint32 *)(stage + 0x100)) & 0x7fffffff,
+       swv_fcmp_c(difference,WORD_HEXADECIMAL_377BA882), FLOAT_LE(difference,WORD_HEXADECIMAL_377BA882)) &&
+      (swv_fcmp_a(*(uint32 *)(stage + 0xf4),scale), FLOAT_EQ(*(uint32 *)(stage + 0xf4),scale)) &&
+      swv_Matrix4Equal((const uint32 *)(stage + 8),matrix) != 0)
+    return;
+  *(const uint8 **)(stage + 4) = positions;
+  swv_Matrix4Assign((uint32 *)(stage + 8),matrix);
+  *(uint32 *)(stage + 0xf8) = bias[0];
+  *(uint32 *)(stage + 0xfc) = bias[1];
+  *(uint32 *)(stage + 0xf4) = scale;
+  *(uint32 *)(stage + 0x100) = bias[2];
+  *(int32 *)(stage + 0x110) = 0;
 }
 
 /* ==== 0x010126D0  (file offset 0x126D0)  FUN_010126d0 ================================================ */
@@ -15271,61 +15259,55 @@ void * FUN_010127a4(void)
   return pvVar3;
 }
 
-/* ==== 0x010127FC  (file offset 0x127FC)  FUN_010127fc ================================================ */
-void FUN_010127fc(int param_1,uint param_2,undefined4 param_3,undefined4 param_4,undefined4 *param_5
-                 ,undefined4 *param_6)
+/* ==== 0x010127FC  (file offset 0x127FC)  swvVertexStage_SetClipTransform ============================= */
+/* GUESS: name. Binds positions and a clip-space matrix to a vertex stage (swvRenderer_PrepareVertices'
+   first stage, and FUN_0101a89c's). A vertex stage (0x114 bytes; the renderer has them at +0x408, +0x51c
+   and +0x630, reset by FUN_01006020): +4 the VertexArray of positions, +8 the float matrix, +0x94 / +0xb4
+   / +0xd4 the items of its dynamic arrays +0x90 (12-byte transformed vectors), +0xb0 (words, GUESS: w) and
+   +0xd0 (a done byte per vertex), +0xe4 the fixed-point matrices (0x50 bytes each, one per bone set),
+   +0xf0 the SkinnedMesh or NULL, +0xf4 the positions' scale and +0xf8 .. +0x100 their bias. The bind is
+   skipped when nothing changed: the same VertexArray (its +0x38 0, GUESS: not edited since), each bias
+   component within 1.5e-5 of the kept one (swv_frsb, the absolute value, swv_fcmp_c, written with
+   common.h's FLOAT_LE), the same scale (swv_fcmp_a, FLOAT_EQ) and the same matrix (swv_Matrix4Equal).
+   Otherwise the array, the matrix (swv_Matrix4Assign), the bias and the scale are kept (only when no
+   visible flag is asked for; with one the bind always happens) and FUN_0100a470 makes the stage's
+   fixed-point matrices (its third argument whether the flag is asked for); its value goes to *visible.
+   Returns nothing: the binary's r0 is a leftover (swv_Matrix4Equal's or FUN_0100a470's value). Evidence:
+   0x010127fc - 0x01012900 (`ldr r6, [sp, #0x2c]` / `cmp r6, #0` / `bne`, `ldr r0, [r4, #4]` / `cmp r0, r7`
+   / `ldreq r0, [r7, #0x38]` / `cmpeq r0, #0`, three `bl 0x0103f030` / `bic r0, r0, #0x80000000` / `bl
+   0x0103f59c` / `bhi`, `blls 0x0103f428` / `bne`, `bl 0x0102c670` / `popne`, `str r7, [r4, #4]` / `bl
+   0x01027acc`, the four stores, `movs r2, r6` / `movne r2, #1` / `bl 0x0100a470` / `strne r0, [r6]`).
+   Verified against the binary under emulation (unicorn, every callee stubbed): 8,000 cases (the four stage
+   functions, in three runs, one set up to reach the skipped bind), every call, its arguments and the
+   stores the same, 0 mismatches. */
+void swvVertexStage_SetClipTransform(uint8 *stage,const uint8 *positions,const uint32 *matrix,uint32 scale,
+                                     const uint32 *bias,uint32 *visible)
 
 {
-  uint uVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined4 unaff_r11;
-  undefined1 uVar4;
-  undefined1 uVar5;
-  bool bVar6;
-  bool bVar7;
-  
-  if ((param_6 == (undefined4 *)0x0) && (uVar1 = *(uint *)(param_1 + 4), uVar1 != 0)) {
-    bVar7 = param_2 <= uVar1;
-    bVar6 = uVar1 == param_2;
-    if (bVar6) {
-      uVar1 = *(uint *)(param_2 + 0x38);
-      unaff_r11 = WORD_HEXADECIMAL_377BA882;
-    }
-    uVar4 = bVar6 && uVar1 == 0;
-    uVar5 = bVar6 || bVar7;
-    if (bVar6 && uVar1 == 0) {
-      uVar1 = swv_frsb(*param_5,*(undefined4 *)(param_1 + 0xf8));
-      swv_fcmp_c(uVar1 & 0x7fffffff,unaff_r11);
-      if (!(bool)uVar5 || (bool)uVar4) {
-        uVar1 = swv_frsb(param_5[1],*(undefined4 *)(param_1 + 0xfc));
-        swv_fcmp_c(uVar1 & 0x7fffffff,unaff_r11);
-        if (!(bool)uVar5 || (bool)uVar4) {
-          uVar1 = swv_frsb(param_5[2],*(undefined4 *)(param_1 + 0x100));
-          swv_fcmp_c(uVar1 & 0x7fffffff,unaff_r11);
-          if (!(bool)uVar5 || (bool)uVar4) {
-            swv_fcmp_a(*(undefined4 *)(param_1 + 0xf4),param_4);
-          }
-          if (((bool)uVar4) &&
-              (iVar2 = swv_Matrix4Equal((const uint32 *)(param_1 + 8),(const uint32 *)param_3),
-               iVar2 != 0)) {
-            return;
-          }
-        }
-      }
-    }
-  }
-  *(uint *)(param_1 + 4) = param_2;
-  swv_Matrix4Assign((uint32 *)(param_1 + 8),(const uint32 *)param_3);
-  *(undefined4 *)(param_1 + 0xf8) = *param_5;
-  *(undefined4 *)(param_1 + 0xfc) = param_5[1];
-  *(undefined4 *)(param_1 + 0x100) = param_5[2];
-  *(undefined4 *)(param_1 + 0xf4) = param_4;
-  uVar3 = FUN_0100a470(param_1,param_3,param_6 != (undefined4 *)0x0);
-  if (param_6 != (undefined4 *)0x0) {
-    *param_6 = uVar3;
-  }
-  return;
+  uint32 difference;
+  uint32 result;
+
+  if (visible == NULL && *(const uint8 **)(stage + 4) != NULL &&
+      *(const uint8 **)(stage + 4) == positions &&
+      *(int32 *)(positions + 0x38) == 0 &&
+      (difference = swv_frsb(bias[0],*(uint32 *)(stage + 0xf8)) & 0x7fffffff,
+       swv_fcmp_c(difference,WORD_HEXADECIMAL_377BA882), FLOAT_LE(difference,WORD_HEXADECIMAL_377BA882)) &&
+      (difference = swv_frsb(bias[1],*(uint32 *)(stage + 0xfc)) & 0x7fffffff,
+       swv_fcmp_c(difference,WORD_HEXADECIMAL_377BA882), FLOAT_LE(difference,WORD_HEXADECIMAL_377BA882)) &&
+      (difference = swv_frsb(bias[2],*(uint32 *)(stage + 0x100)) & 0x7fffffff,
+       swv_fcmp_c(difference,WORD_HEXADECIMAL_377BA882), FLOAT_LE(difference,WORD_HEXADECIMAL_377BA882)) &&
+      (swv_fcmp_a(*(uint32 *)(stage + 0xf4),scale), FLOAT_EQ(*(uint32 *)(stage + 0xf4),scale)) &&
+      swv_Matrix4Equal((const uint32 *)(stage + 8),matrix) != 0)
+    return;
+  *(const uint8 **)(stage + 4) = positions;
+  swv_Matrix4Assign((uint32 *)(stage + 8),matrix);
+  *(uint32 *)(stage + 0xf8) = bias[0];
+  *(uint32 *)(stage + 0xfc) = bias[1];
+  *(uint32 *)(stage + 0x100) = bias[2];
+  *(uint32 *)(stage + 0xf4) = scale;
+  result = FUN_0100a470((int)stage,(undefined4)matrix,visible != NULL);
+  if (visible != NULL)
+    *visible = result;
 }
 
 /* ==== 0x01012908  (file offset 0x12908)  FUN_01012908 ================================================ */
@@ -21502,147 +21484,144 @@ void swvGraphics3D_RenderSubmeshValue(uint8 *graphics,uint8 *vertices,uint8 *tri
   }
 }
 
-/* ==== 0x0101A514  (file offset 0x1A514)  FUN_0101a514 ================================================ */
-/* GUESS (not yet rewritten): sorts a mesh (param_2) for the draw: with ALPHA blending (0x40) it
-   checks the alpha factor and the Material's diffuse alpha (swvMaterial_Color: 0xff or no Material is
-   opaque), GUESS to put the mesh in the opaque or the blended pass. */
-void FUN_0101a514(int param_1,int *param_2)
+/* ==== 0x0101A514  (file offset 0x1A514)  swvRenderer_CollectNode ===================================== */
+/* GUESS: name. Adds a node and its subtree to the render list (swvRenderer_BuildRenderList's tail jump).
+   Nothing for a node whose rendering is disabled (+0x3d bit 0; JSR-184 1.1, Node.setRenderingEnable). The
+   renderer's alpha factor (+0xc) is kept and multiplied by the node's (+0x28, when not 1.0: swv_fcmp_a,
+   written with common.h's FLOAT_EQ; JSR-184 1.1, Node.setAlphaFactor, the product along the path), and put
+   back at the end. By the node's type (its +4 object's engine vtable +4): a Group (9) or World (22) adds
+   its children (+0x38, then each one's +0x34); a SkinnedMesh (16) first marks its moved bones
+   (swvSkinnedMesh_MarkMovedBones) and adds its skeleton (+0x38) when it has one, then goes on as a Mesh
+   (14) or MorphingMesh (15): when its scope (+0x2c) shares a bit with the camera's (renderer +0x108) and
+   it has a VertexBuffer (its vtable +0x2c), each submesh (+0x94 of them) with an Appearance (FUN_0100f1c8)
+   and an IndexBuffer (FUN_0100f734) is added by FUN_0100300c (renderer, node, submesh, blended, the
+   Appearance's layer +0x1c, and a counter on the stack starting at 0). A submesh is blended unless its
+   CompositingMode (the Appearance's +0x20, else the renderer's default +0x9a8) is REPLACE (0x44), or ALPHA
+   (0x40) with everything opaque: the alpha factor not below 1.0 (swv_fcmp_c, FLOAT_LT), the Material's
+   (+0x2c) diffuse colour (swvMaterial_Color, 0x800) alpha 0xff, no per-vertex RGBA colours (the
+   VertexBuffer's colour array +0x2c with vertices, +0x1c, and 4 components, +0x20) and else its default
+   colour's (+0x20) alpha 0xff, and neither texture unit's (+0x30, +0x34) image (+0x2c) in ALPHA,
+   LUMINANCE_ALPHA or RGBA format (0x60, 0x62, 0x64). The texture loop keeps an index check that cannot
+   fail (error -1101 for an index past 1; swv_Throw). A Sprite3D (18) in scope with an image (+0x98) and an
+   Appearance (+0x9c) is added as submesh 0, blended unless REPLACE. Cameras, Lights and other types add
+   nothing. Returns nothing. Ghidra had read the two float compares the wrong way round and dropped
+   FUN_0100300c's last two arguments. Evidence: 0x0101a514 - 0x0101a828 (`ldrb r0, [r1, #0x3d]` / `tst r0,
+   #1` / `popeq`, `str r0, [sp, #0x10]`, `ldr r5, [sb, #0x28]` / `bl 0x0103f428` / `beq` / `bl 0x0103f604`,
+   `blx r1` and the type compares 0x0101a578 - 0x0101a5bc, `bl 0x0101d598` / `blne 0x0101a514`, `ldr r0,
+   [sb, #0x2c]` / `ldr r1, [r6, #0x108]` / `tst`, `ldr r2, [r1, #0x2c]` / `blx r1`, `ldr r0, [sb, #0x94]`,
+   `bl 0x0100f1c8` / `bl 0x0100f734`, `ldreq r0, [r6, #0x9a8]`, `cmp r0, #0x44` / `cmp r0, #0x40`, `bl
+   0x0103f59c` / `movlo r5, #0`, `mov r1, #0x800` / `bl 0x0100f620` / `bics r0, r1, r0`, `ldr r1, [r0,
+   #0x2c]` / `ldrne r2, [r1, #0x1c]` / `cmpne r2, #0` / `ble` / `cmp r1, #4`, `ldr r0, [r0, #0x20]`, `cmp
+   r4, #2` / `blhs 0x0102f7e0`, `cmp r0, #0x60` / `cmpne r0, #0x62` / `cmpne r0, #0x64`, `str fp, [sp]` /
+   `bl 0x0100300c`, the Sprite3D's 0x0101a798 - 0x0101a7fc, the children 0x0101a804 - 0x0101a818, `str r0,
+   [r6, #0xc]`). Verified against the binary under emulation (unicorn, every callee stubbed, the recursion
+   too): 7,800 cases in twelve runs (the scripted node types, Appearances and VertexBuffers rotated between
+   runs), every call, its arguments and the stores the same, 0 mismatches. */
+void swvRenderer_CollectNode(uint8 *renderer,uint8 *node)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  int iVar3;
-  int iVar4;
-  uint uVar5;
-  int iVar6;
-  int iVar7;
-  int iVar8;
-  int iVar9;
-  int iVar10;
-  bool bVar11;
-  char cVar12;
-  
-  bVar11 = (*(byte *)((int)param_2 + 0x3d) & 1) == 0;
-  if (bVar11) {
+  uint32 alpha;
+  uint32 factor;
+  uint8 *child;
+  uint8 *appearance;
+  uint8 *compositing;
+  uint8 *material;
+  uint8 *vertices;
+  uint8 *colours;
+  uint8 *texture;
+  int32 vtable;
+  int32 kind;
+  int32 count;
+  int32 index;
+  int32 unit;
+  int32 format;
+  int32 blended;
+  int32 opaque;
+  int32 added;
+
+  if ((node[0x3d] & 1) == 0)
     return;
+  alpha = *(uint32 *)(renderer + 0xc);
+  factor = *(uint32 *)(node + 0x28);
+  if (!(swv_fcmp_a(factor,0x3f800000), FLOAT_EQ(factor,0x3f800000)))
+    *(uint32 *)(renderer + 0xc) = swv_fmul(*(uint32 *)(renderer + 0xc),factor);
+  vtable = *(int32 *)(node + 4);
+  kind = (*(code *)(*(int32 *)(vtable + 4) + vtable))(node + 4);
+  if (kind == 9 || kind == 0x16) {
+    for (child = *(uint8 **)(node + 0x38); child != NULL; child = *(uint8 **)(child + 0x34))
+      swvRenderer_CollectNode(renderer,child);
   }
-  uVar1 = *(undefined4 *)(param_1 + 0xc);
-  iVar9 = param_2[10];
-  swv_fcmp_a(iVar9,0x3f800000);
-  if (!bVar11) {
-    uVar2 = swv_fmul(*(undefined4 *)(param_1 + 0xc),iVar9);
-    *(undefined4 *)(param_1 + 0xc) = uVar2;
-  }
-  /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-     object's class) */
-  iVar9 = (*(code *)(*(int *)(param_2[1] + 4) + param_2[1]))(param_2 + 1);
-  if (iVar9 != 0xf) {
-    if (iVar9 < 0x10) {
-      if (iVar9 == 5) goto LAB_0101a81c;
-      if (iVar9 == 9) goto LAB_0101a5c0;
-      if ((iVar9 == 0xc) || (iVar9 != 0xe)) goto LAB_0101a81c;
+  else if (kind == 0x12) {
+    appearance = *(uint8 **)(node + 0x9c);
+    if ((*(uint32 *)(node + 0x2c) & *(uint32 *)(renderer + 0x108)) != 0 && appearance != NULL &&
+        *(int32 *)(node + 0x98) != 0) {
+      added = 0;
+      compositing = *(uint8 **)(appearance + 0x20);
+      if (compositing == NULL)
+        compositing = *(uint8 **)(renderer + 0x9a8);
+      FUN_0100300c((int)renderer,(uint)node,0,*(int32 *)(compositing + 0x2c) != 0x44,
+                   *(int32 *)(appearance + 0x1c),(int *)&added);
     }
-    else {
-      if (iVar9 != 0x10) {
-        if (iVar9 == 0x12) {
-          if (((param_2[0xb] & *(uint *)(param_1 + 0x108)) != 0) &&
-             (param_2[0x27] != 0 && param_2[0x26] != 0)) {
-            iVar9 = *(int *)(param_2[0x27] + 0x20);
-            if (iVar9 == 0) {
-              iVar9 = *(int *)(param_1 + 0x9a8);
-            }
-            FUN_0100300c(param_1,param_2,0,*(int *)(iVar9 + 0x2c) != 0x44);
+  }
+  else if (kind == 0xe || kind == 0xf || kind == 0x10) {
+    if (kind == 0x10) {
+      swvSkinnedMesh_MarkMovedBones(node);
+      if (*(uint8 **)(node + 0x38) != NULL)
+        swvRenderer_CollectNode(renderer,*(uint8 **)(node + 0x38));
+    }
+    vtable = *(int32 *)node;
+    if ((*(uint32 *)(node + 0x2c) & *(uint32 *)(renderer + 0x108)) != 0 &&
+        (*(code *)(*(int32 *)(vtable + 0x2c) + vtable))(node) != 0) {
+      added = 0;
+      count = *(int32 *)(node + 0x94);
+      for (index = 0; index < count; index++) {
+        appearance = (uint8 *)FUN_0100f1c8((int)node,index);
+        if (appearance == NULL || FUN_0100f734((int)node,index) == 0)
+          continue;
+        compositing = *(uint8 **)(appearance + 0x20);
+        if (compositing == NULL)
+          compositing = *(uint8 **)(renderer + 0x9a8);
+        blended = 1;
+        if (*(int32 *)(compositing + 0x2c) == 0x44)
+          blended = 0;
+        else if (*(int32 *)(compositing + 0x2c) == 0x40) {
+          material = *(uint8 **)(appearance + 0x2c);
+          opaque = 1;
+          if ((swv_fcmp_c(*(uint32 *)(renderer + 0xc),0x3f800000),
+               FLOAT_LT(*(uint32 *)(renderer + 0xc),0x3f800000)))
+            opaque = 0;
+          else if (material != NULL && (~swvMaterial_Color(material,0x800) & 0xff000000) != 0)
+            opaque = 0;
+          else {
+            vtable = *(int32 *)node;
+            vertices = (uint8 *)(*(code *)(*(int32 *)(vtable + 0x2c) + vtable))(node);
+            colours = *(uint8 **)(vertices + 0x2c);
+            if (colours != NULL && *(int32 *)(colours + 0x1c) > 0 && *(int32 *)(colours + 0x20) == 4)
+              opaque = 0;
+            else if ((~*(uint32 *)(vertices + 0x20) & 0xff000000) != 0)
+              opaque = 0;
           }
-          goto LAB_0101a81c;
+          if (opaque != 0) {
+            for (unit = 0; unit < 2; unit++) {
+              if (unit >= 2)
+                swv_Throw(INTEGER_MINUS_1101);
+              texture = *(uint8 **)(appearance + 0x30 + unit * 4);
+              if (texture != NULL && *(uint8 **)(texture + 0x2c) != NULL) {
+                format = *(int32 *)(*(uint8 **)(texture + 0x2c) + 0x40);
+                if (format == 0x60 || format == 0x62 || format == 0x64)
+                  opaque = 0;
+              }
+            }
+            if (opaque != 0)
+              blended = 0;
+          }
         }
-        if (iVar9 != 0x16) goto LAB_0101a81c;
-LAB_0101a5c0:
-        for (iVar9 = param_2[0xe]; iVar9 != 0; iVar9 = *(int *)(iVar9 + 0x34)) {
-          FUN_0101a514(param_1,iVar9);
-        }
-        goto LAB_0101a81c;
+        FUN_0100300c((int)renderer,(uint)node,(uint)index,blended,*(int32 *)(appearance + 0x1c),
+                     (int *)&added);
       }
-      swvSkinnedMesh_MarkMovedBones((uint8 *)param_2);
-      if (param_2[0xe] != 0) {
-        FUN_0101a514(param_1,(int *)param_2[0xe]);   /* the skeleton: Ghidra had dropped it */
-      }
     }
   }
-  /* engine virtual call, slot +0x2c: by the object's class, from the static engine vtables: the meshes'
-     (Mesh, SkinnedMesh, MorphingMesh) swvMesh_VertexBuffer, the getType of Group, World, Light, Camera,
-     Sprite3D, Image2D, DepthImage and ProceduralImage, Texture2D's 0x010181e0; the renderer's (0x01002398)
-     swvRenderer_Kind */
-  if (((param_2[0xb] & *(uint *)(param_1 + 0x108)) != 0) &&
-     (iVar9 = (*(code *)(*(int *)(*param_2 + 0x2c) + *param_2))(param_2), iVar9 != 0)) {
-    iVar9 = param_2[0x25];
-    iVar10 = 0;
-    if (0 < iVar9) {
-      do {
-        iVar3 = FUN_0100f1c8(param_2,iVar10);
-        if ((iVar3 != 0) && (iVar4 = FUN_0100f734(param_2,iVar10), iVar4 != 0)) {
-          iVar4 = *(int *)(iVar3 + 0x20);
-          if (iVar4 == 0) {
-            iVar4 = *(int *)(param_1 + 0x9a8);
-          }
-          uVar5 = *(uint *)(iVar4 + 0x2c);
-          bVar11 = uVar5 != 0x44;
-          if ((bVar11) && (cVar12 = 0x3f < uVar5, uVar5 == 0x40)) {
-            iVar4 = *(int *)(iVar3 + 0x2c);
-            swv_fcmp_c(*(undefined4 *)(param_1 + 0xc),0x3f800000);
-            if ((bool)cVar12) {
-              if ((iVar4 == 0) ||
-                  (uVar5 = swvMaterial_Color((uint8 *)iVar4,0x800), (~uVar5 & 0xff000000) == 0)) {
-                iVar8 = *(int *)(*param_2 + 0x2c);
-                iVar6 = (*(code *)(iVar8 + *param_2))(param_2);
-                iVar7 = *(int *)(iVar6 + 0x2c);
-                iVar4 = 0;
-                if (iVar7 != 0) {
-                  iVar4 = *(int *)(iVar7 + 0x1c);
-                  iVar8 = iVar4;
-                }
-                if (((iVar7 != 0 && iVar8 != 0) && -1 < iVar4) && (*(int *)(iVar7 + 0x20) == 4)) {
-                  cVar12 = '\0';
-                }
-                else if ((~*(uint *)(iVar6 + 0x20) & 0xff000000) != 0) {
-                  cVar12 = '\0';
-                }
-              }
-              else {
-                cVar12 = '\0';
-              }
-            }
-            if (cVar12 != '\0') {
-              uVar5 = 0;
-              do {
-                if (1 < uVar5) {
-                  swv_Throw(INTEGER_MINUS_1101);
-                }
-                iVar8 = *(int *)(iVar3 + uVar5 * 4 + 0x30);
-                iVar4 = 0;
-                if (iVar8 != 0) {
-                  iVar4 = *(int *)(iVar8 + 0x2c);
-                }
-                if ((iVar8 != 0 && iVar4 != 0) &&
-                   (iVar4 = *(int *)(iVar4 + 0x40), (iVar4 == 0x60 || iVar4 == 0x62) || iVar4 == 100
-                   )) {
-                  cVar12 = '\0';
-                }
-                uVar5 = uVar5 + 1;
-              } while ((int)uVar5 < 2);
-              if (cVar12 != '\0') {
-                bVar11 = false;
-              }
-            }
-          }
-          FUN_0100300c(param_1,param_2,iVar10,bVar11);
-        }
-        iVar10 = iVar10 + 1;
-      } while (iVar10 < iVar9);
-    }
-  }
-LAB_0101a81c:
-  *(undefined4 *)(param_1 + 0xc) = uVar1;
-  return;
+  *(uint32 *)(renderer + 0xc) = alpha;
 }
 
 /* ==== 0x0101A830  (file offset 0x1A830)  swvRenderer_BuildRenderList ================================= */
@@ -21651,13 +21630,14 @@ LAB_0101a81c:
    +0x10 the node): the renderer's alpha factor (+0xc) set to 1.0, the list resized to one item
    (FUN_01023184), the head item (index 0) cleared with alpha 1.0, and +0x20 cleared (GUESS: the items
    used). Then, unless the camera's projection is degenerate (+0x104), the node's subtree is added
-   (FUN_0101a514, a tail jump at 0x0101a894). Returns nothing (FUN_0101a514 gives nothing either). Called
-   by swvRenderer_RenderNode and swvRenderer_RenderWorld before swvRenderer_DrawRenderList. Evidence:
-   0x0101a830 - 0x0101a898 (`mov r5, #0x3f800000` / `str r5, [r0, #0xc]!` / `mov r1, #1` / `add r0, r0, #4`
-   / `bl 0x01023184`, the five `ldr r1, [r4, #0x14]` stores, `str r0, [r4, #0x20]`, `ldr r0, [r4, #0x104]`
-   / `beq 0x0101a514`). Verified against the binary under emulation (unicorn, every callee stubbed): 7,800
-   cases (both functions, in three runs, one with its items set up for Sprite3D nodes), every call, its
-   arguments, the stores and the result the same, 0 mismatches. */
+   (swvRenderer_CollectNode, a tail jump at 0x0101a894). Returns nothing (swvRenderer_CollectNode gives
+   nothing either). Called by swvRenderer_RenderNode and swvRenderer_RenderWorld before
+   swvRenderer_DrawRenderList. Evidence: 0x0101a830 - 0x0101a898 (`mov r5, #0x3f800000` / `str r5, [r0,
+   #0xc]!` / `mov r1, #1` / `add r0, r0, #4` / `bl 0x01023184`, the five `ldr r1, [r4, #0x14]` stores, `str
+   r0, [r4, #0x20]`, `ldr r0, [r4, #0x104]` / `beq 0x0101a514`). Verified against the binary under
+   emulation (unicorn, every callee stubbed): 7,800 cases (both functions, in three runs, one with its
+   items set up for Sprite3D nodes), every call, its arguments, the stores and the result the same, 0
+   mismatches. */
 void swvRenderer_BuildRenderList(uint8 *renderer,uint8 *node)
 
 {
@@ -21670,7 +21650,7 @@ void swvRenderer_BuildRenderList(uint8 *renderer,uint8 *node)
   *(int32 *)(*(uint8 **)(renderer + 0x14) + 8) = 0;
   *(int32 *)(renderer + 0x20) = 0;
   if (*(int32 *)(renderer + 0x104) == 0)
-    FUN_0101a514((int)renderer,(int *)node);
+    swvRenderer_CollectNode(renderer,node);
 }
 
 /* ==== 0x0101A89C  (file offset 0x1A89C)  FUN_0101a89c ================================================ */
@@ -22462,28 +22442,29 @@ void FUN_0101a89c(int param_1,int param_2)
    Graphics3D's (+4) depth range (+0x94 / +0x98; JSR-184 1.1, Graphics3D.setDepthRange). Then the items are
    walked from the head's next (+4) to an index 0, the list's items (+0x14) read again for each: the
    renderer's alpha factor (+0xc) set to the item's, and the node's type asked (its +4 object's engine
-   vtable +4). A Mesh, SkinnedMesh or MorphingMesh (14, 15, 16): its VertexBuffer (its vtable +0x34) kept
+   vtable +4). A Mesh, MorphingMesh or SkinnedMesh (14, 15, 16): its VertexBuffer (its vtable +0x34) kept
    at +0x36c, the item's submesh's IndexBuffer (FUN_0100f734) and Appearance (FUN_0100f1c8) taken; error
    -1300 (swv_Throw, which can return; JSR-184 1.1, Graphics3D.render: an index past the vertices) when the
    VertexBuffer's vertex count (+0x1c) is not above the IndexBuffer's largest index (+0x1c), unsigned; for
-   a MorphingMesh also when it is not above its morph target's (+0xac, its low 16 bits), and the mesh kept
-   in the three stages' +0xf0 (+0x4f8, +0x60c, +0x720) for the draw. A node other than the last one gets
-   its model-view made (swvRenderer_PrepareVertices with its world matrix, FUN_0100f950, and FUN_01011994's
-   value, asked first). The submesh is drawn (FUN_0101bd48 with the node's scope, +0x2c) unless +0x338 is
-   set (GUESS: the draw abandoned), and the stage fields cleared. A Sprite3D (18) goes to the renderer's
-   own vtable +0x30 (FUN_0101a89c). Returns the last item's address (the list's items read again), NULL for
-   an empty list; swvRenderer_RenderWorld returns it. Evidence: 0x0101bb58 - 0x0101bd38 (`add r0, r0,
-   #0x408` / `bl 0x01006020`, `add r0, r4, #0x51c`, `bl 0x0103f030` / `bl 0x0103f604` / `mov r1,
-   #0x3f000000` / `bl 0x0103eee8` / `bl 0x0103f490` / `str r0, [r4, #0xfc]`, `str r0, [r4, #0x100]`, `ldr
-   r1, [r1, #4]` / `popeq`, `add sl, r1, r1, lsl #2` / `ldr r0, [r6, #0xc]` / `str r0, [r4, #0xc]`, `add
-   r0, r5, #4` / `ldr r2, [r1, #4]` / `blx r1`, `cmp r0, #0xe` / `cmpne r0, #0xf` / `cmpne r0, #0x10`, `cmp
-   r0, #0x12` / `ldr r3, [r2, #0x30]`, `ldr r2, [r1, #0x34]` / `str r0, [r4, #0x36c]`, `bl 0x0100f734`,
-   `movls r0, fp` / `blls 0x0102f7e0` twice, `bl 0x0100f1c8`, `lsl r1, r1, #0x10` / `lsr r1, r1, #0x10`,
-   the three `str r7`, `cmp r5, sb`, `bl 0x01011994` / `bl 0x0100f950` / `bl 0x010255dc`, `ldr r0, [r4,
-   #0x338]`, `str r3, [sp]` / `bl 0x0101bd48`, the three clears, `ldr r0, [r4, #0x14]` / `add r0, r0, sl,
-   lsl #2` / `ldr r1, [r0, #4]`). Verified against the binary under emulation (unicorn, every callee
-   stubbed): 7,800 cases (with swvRenderer_BuildRenderList, in three runs, one with its items set up for
-   Sprite3D nodes), every call, its arguments, the stores and the result the same, 0 mismatches. */
+   a SkinnedMesh also when it is not above its +0xac (its low 16 bits; GUESS: the largest vertex its bones
+   use), and the mesh kept in the three stages' +0xf0 (their SkinnedMesh, swvVertexStage_TransformAll)
+   (+0x4f8, +0x60c, +0x720) for the draw. A node other than the last one gets its model-view made
+   (swvRenderer_PrepareVertices with its world matrix, FUN_0100f950, and FUN_01011994's value, asked
+   first). The submesh is drawn (FUN_0101bd48 with the node's scope, +0x2c) unless +0x338 is set (GUESS:
+   the draw abandoned), and the stage fields cleared. A Sprite3D (18) goes to the renderer's own vtable
+   +0x30 (FUN_0101a89c). Returns the last item's address (the list's items read again), NULL for an empty
+   list; swvRenderer_RenderWorld returns it. Evidence: 0x0101bb58 - 0x0101bd38 (`add r0, r0, #0x408` / `bl
+   0x01006020`, `add r0, r4, #0x51c`, `bl 0x0103f030` / `bl 0x0103f604` / `mov r1, #0x3f000000` / `bl
+   0x0103eee8` / `bl 0x0103f490` / `str r0, [r4, #0xfc]`, `str r0, [r4, #0x100]`, `ldr r1, [r1, #4]` /
+   `popeq`, `add sl, r1, r1, lsl #2` / `ldr r0, [r6, #0xc]` / `str r0, [r4, #0xc]`, `add r0, r5, #4` / `ldr
+   r2, [r1, #4]` / `blx r1`, `cmp r0, #0xe` / `cmpne r0, #0xf` / `cmpne r0, #0x10`, `cmp r0, #0x12` / `ldr
+   r3, [r2, #0x30]`, `ldr r2, [r1, #0x34]` / `str r0, [r4, #0x36c]`, `bl 0x0100f734`, `movls r0, fp` /
+   `blls 0x0102f7e0` twice, `bl 0x0100f1c8`, `lsl r1, r1, #0x10` / `lsr r1, r1, #0x10`, the three `str r7`,
+   `cmp r5, sb`, `bl 0x01011994` / `bl 0x0100f950` / `bl 0x010255dc`, `ldr r0, [r4, #0x338]`, `str r3,
+   [sp]` / `bl 0x0101bd48`, the three clears, `ldr r0, [r4, #0x14]` / `add r0, r0, sl, lsl #2` / `ldr r1,
+   [r0, #4]`). Verified against the binary under emulation (unicorn, every callee stubbed): 7,800 cases
+   (with swvRenderer_BuildRenderList, in three runs, one with its items set up for Sprite3D nodes), every
+   call, its arguments, the stores and the result the same, 0 mismatches. */
 uint8 *swvRenderer_DrawRenderList(uint8 *renderer)
 
 {
@@ -22753,7 +22734,8 @@ void FUN_0101bd48(int param_1,int param_2,int param_3,int param_4,undefined4 par
         uVar23 = uVar14 == 3;
       } while ((int)uVar14 < 3);
       uStack_1f4 = 0;
-      FUN_010127fc(param_1 + uVar4 * 0x114 + 0x744,local_98,local_9c,iVar18);
+      swvVertexStage_SetClipTransform((uint8 *)(param_1 + uVar4 * 0x114 + 0x744),(const uint8 *)local_98,
+                                      (const uint32 *)local_9c,(uint32)iVar18);
       *(uint *)(param_1 + 0x358) = uVar4 + 1;
       *(undefined4 *)(local_3c + 0x35c) = 1;
     }
@@ -22820,8 +22802,8 @@ void FUN_0101bd48(int param_1,int param_2,int param_3,int param_4,undefined4 par
       *(undefined4 *)(param_1 + 0x404) = 1;
     }
     uStack_1f4 = 0;
-    FUN_010127fc(local_40,*(undefined4 *)(*(int *)(param_1 + 0x36c) + 0x28),iVar2,
-                 *(undefined4 *)(*(int *)(param_1 + 0x36c) + 0x54));
+    swvVertexStage_SetClipTransform((uint8 *)local_40,*(const uint8 **)(*(int *)(param_1 + 0x36c) + 0x28),
+                                    (const uint32 *)iVar2,*(uint32 *)(*(int *)(param_1 + 0x36c) + 0x54));
   }
   else {
     *(undefined4 *)(param_1 + 0x350) = 0;
@@ -22872,14 +22854,14 @@ void FUN_0101bd48(int param_1,int param_2,int param_3,int param_4,undefined4 par
     *(undefined4 *)(param_1 + 0xa1c) = 0;
     *(undefined4 *)(param_1 + 0xa18) = 0;
     *(undefined1 *)(param_1 + 0xa0e) = *(undefined1 *)(*(int *)(param_1 + 0x970) + auStack_c8[0]);
-    FUN_01010e84(iStack_70,auStack_c8[0],iStack_4c,iStack_50);
+    swvVertexStage_Vertex((uint8 *)iStack_70,auStack_c8[0],(int32 **)iStack_4c,(int32 *)iStack_50);
     *(undefined4 *)(param_1 + 0xa14) = 1;
     *(undefined4 *)(param_1 + 0xa6c) = 0;
     *(undefined4 *)(param_1 + 0xa70) = 0;
     *(undefined4 *)(param_1 + 0xa78) = 0;
     *(undefined4 *)(param_1 + 0xa74) = 0;
     *(undefined1 *)(param_1 + 0xa6a) = *(undefined1 *)(*(int *)(param_1 + 0x970) + auStack_c8[1]);
-    FUN_01010e84(iStack_70,auStack_c8[1],iStack_44,iStack_48);
+    swvVertexStage_Vertex((uint8 *)iStack_70,auStack_c8[1],(int32 **)iStack_44,(int32 *)iStack_48);
     *(undefined4 *)(param_1 + 0xa70) = 1;
     uStack_180 = 0;
     uStack_184 = ~(*(int *)(param_1 + 0x354) >> 4) & 1;
@@ -22913,7 +22895,8 @@ LAB_0101c464:
             do {
               iVar18 = param_1 + iVar17 * 0x5c;
               if (*(int *)(iVar18 + 0xa14) == 0) {
-                FUN_01010e84(iStack_70,auStack_c8[iVar17],iVar18 + 0x9fc,iVar18 + 0xa04);
+                swvVertexStage_Vertex((uint8 *)iStack_70,auStack_c8[iVar17],(int32 **)(iVar18 + 0x9fc),
+                                      (int32 *)(iVar18 + 0xa04));
                 *(undefined4 *)(iVar18 + 0xa14) = 1;
               }
               iVar17 = iVar17 + 1;
@@ -23647,17 +23630,17 @@ void FUN_0101d554(int *param_1,int param_2)
 
 /* ==== 0x0101D598  (file offset 0x1D598)  swvSkinnedMesh_MarkMovedBones =============================== */
 /* GUESS: name. Marks what of the SkinnedMesh mesh its moved bones make out of date, before the draw
-   (FUN_0101a514, for a SkinnedMesh, then the skeleton): for each bone entry (+0xb4, 0x90 bytes each, +0xb8
-   their count; swv_types.h, SkinnedMesh) its out-of-date flag (+0x8c) is set when its bone node (+0) has
-   its transform-changed bit (node +0x3d bit 3, which FUN_01023d00 sets on a node and its descendants) and
-   stays set until swvSkinnedMesh_BoneMatrix makes the bone's matrix again; then the bone sets' flag (mesh
-   +0xf4, swvSkinnedMesh_BoneSetMatrix) and the skinned buffer's (+0xf8, swvSkinnedMesh_SkinnedBuffer) are
-   set with it. The matrix it keeps current is M B of JSR-184 1.1, SkinnedMesh (v' = sum w M B v: B the
-   at-rest transformation from the mesh to the bone, M the bone's to a reference system, here the mesh's
-   own); the out-of-date flags are engine behaviour. Evidence: 0x0101d598 - 0x0101d61c (`ldr r1, [r0,
-   #0xb4]`, `add r3, r2, r2, lsl #3` / `add r3, r1, r3, lsl #4`, `ldr lr, [r3, #0x8c]`, `ldrb r1, [r1,
-   #0x3d]` / `tst ip, r1, lsr #3`, `str r1, [r3, #0x8c]`, `str r1, [r0, #0xf4]`, `str r1, [r0, #0xf8]`,
-   `ldr r1, [r0, #0xb8]` / `cmp r1, r2` / `bgt`). */
+   (swvRenderer_CollectNode, for a SkinnedMesh, then the skeleton): for each bone entry (+0xb4, 0x90 bytes
+   each, +0xb8 their count; swv_types.h, SkinnedMesh) its out-of-date flag (+0x8c) is set when its bone
+   node (+0) has its transform-changed bit (node +0x3d bit 3, which FUN_01023d00 sets on a node and its
+   descendants) and stays set until swvSkinnedMesh_BoneMatrix makes the bone's matrix again; then the bone
+   sets' flag (mesh +0xf4, swvSkinnedMesh_BoneSetMatrix) and the skinned buffer's (+0xf8,
+   swvSkinnedMesh_SkinnedBuffer) are set with it. The matrix it keeps current is M B of JSR-184 1.1,
+   SkinnedMesh (v' = sum w M B v: B the at-rest transformation from the mesh to the bone, M the bone's to a
+   reference system, here the mesh's own); the out-of-date flags are engine behaviour. Evidence: 0x0101d598
+   - 0x0101d61c (`ldr r1, [r0, #0xb4]`, `add r3, r2, r2, lsl #3` / `add r3, r1, r3, lsl #4`, `ldr lr, [r3,
+   #0x8c]`, `ldrb r1, [r1, #0x3d]` / `tst ip, r1, lsr #3`, `str r1, [r3, #0x8c]`, `str r1, [r0, #0xf4]`,
+   `str r1, [r0, #0xf8]`, `ldr r1, [r0, #0xb8]` / `cmp r1, r2` / `bgt`). */
 void swvSkinnedMesh_MarkMovedBones(uint8 *mesh)
 
 {
@@ -28236,19 +28219,19 @@ void swvAppearance_SetPolygonModeValue(uint8 *appearance,uint8 *mode)
 
 /* ==== 0x010222A8  (file offset 0x222A8)  swvRenderer_MakeClipVertex ================================== */
 /* GUESS: name. Makes the clip vertex clip (0x44 bytes; swv_types.h, the renderer's clipping) of the
-   renderer vertex vertex (one of the three 0x5c-byte vertices at the renderer's +0x9c4): the
-   transformed position x, y, z (the three words at vertex +0x38, a pointer FUN_01010e84 sets) and w
-   (vertex +0x40) into +0x00 .. +0x0c; the red, green and blue (vertex +0x00 .. +0x08, 8.8,
-   swv_ColourFromRGB) << 8 into +0x14 .. +0x1c (16.16, as the raster vertex); the alpha and fog bytes
-   (vertex +0x48, +0x49) into +0x20, +0x21; count (a byte) into +0x22 and count texture coordinate sets
-   of four words each from texCoords into +0x24 on, the last first (count is the renderer's +0x358, the
-   texture units: two fit). +0x10 is left for swvRenderer_ClipTriangle. Its only caller, FUN_0101bd48,
-   makes the three of a triangle that needs clipping (into the renderer's clip vertex array, +0x10c,
-   sized to 3), then calls swvRenderer_ClipTriangle; a triangle that needs none gets the same done
-   inline into the raster vertices. Evidence: 0x010222a8 - 0x0102233c (`ldr r2, [r1, #0x38]` / three
-   `ldr` / `str`, `ldr r2, [r1, #0x40]` / `str r2, [r0, #0xc]`, three `lsl r2, r2, #8` / `str` to +0x14
-   .. +0x1c, `ldrb` / `strb` +0x48, +0x49 to +0x20, +0x21, `strb r3, [r0, #0x22]`, `pople`, `ldm r1,
-   {r1, r2, r3, ip}` / `stm r4, ...` with `bgt` back). */
+   renderer vertex vertex (one of the three 0x5c-byte vertices at the renderer's +0x9c4): the transformed
+   position x, y, z (the three words at vertex +0x38, a pointer swvVertexStage_Vertex sets) and w (vertex
+   +0x40) into +0x00 .. +0x0c; the red, green and blue (vertex +0x00 .. +0x08, 8.8, swv_ColourFromRGB) << 8
+   into +0x14 .. +0x1c (16.16, as the raster vertex); the alpha and fog bytes (vertex +0x48, +0x49) into
+   +0x20, +0x21; count (a byte) into +0x22 and count texture coordinate sets of four words each from
+   texCoords into +0x24 on, the last first (count is the renderer's +0x358, the texture units: two fit).
+   +0x10 is left for swvRenderer_ClipTriangle. Its only caller, FUN_0101bd48, makes the three of a triangle
+   that needs clipping (into the renderer's clip vertex array, +0x10c, sized to 3), then calls
+   swvRenderer_ClipTriangle; a triangle that needs none gets the same done inline into the raster vertices.
+   Evidence: 0x010222a8 - 0x0102233c (`ldr r2, [r1, #0x38]` / three `ldr` / `str`, `ldr r2, [r1, #0x40]` /
+   `str r2, [r0, #0xc]`, three `lsl r2, r2, #8` / `str` to +0x14 .. +0x1c, `ldrb` / `strb` +0x48, +0x49 to
+   +0x20, +0x21, `strb r3, [r0, #0x22]`, `pople`, `ldm r1, {r1, r2, r3, ip}` / `stm r4, ...` with `bgt`
+   back). */
 void swvRenderer_MakeClipVertex(uint8 *clip,const uint8 *vertex,const int32 *texCoords,int32 count)
 
 {
@@ -31464,45 +31447,38 @@ void FUN_010252f4(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,un
   return;
 }
 
-/* ==== 0x010254F0  (file offset 0x254F0)  FUN_010254f0 ================================================ */
-void FUN_010254f0(int param_1)
+/* ==== 0x010254F0  (file offset 0x254F0)  swvVertexStage_TransformAll ================================= */
+/* GUESS: name. Transforms all of a vertex stage's positions (its VertexArray, +4; count its +0x1c) at once
+   (FUN_010258d0, into the vectors +0x94 and words +0xb4) and marks each vertex done (+0xd4). One
+   fixed-point matrix (+0xe4) for all, unless the stage has a SkinnedMesh (+0xf0) whose bone sets
+   (swvSkin_BuildBoneSets brings them up to date; their count +0xd8) are more than one: then it is asked
+   again and each vertex is done alone with its set's matrix (the set index from its +0xe4 halfwords, 0x50
+   bytes a matrix). Returns nothing: the binary's r0 is a leftover (0, or the loop index). Evidence:
+   0x010254f0 - 0x010255d8 (`ldr r0, [r0, #4]` / `ldr r5, [r0, #0x1c]`, `ldr r6, [r4, #0xf0]`, `bl
+   0x0101790c` / `ldr r0, [r6, #0xd8]` / `cmp r0, #1` / `ble`, the second `bl 0x0101790c`, `ldrh r0, [r0]`
+   / `add r0, r0, r0, lsl #2` / `add ip, ip, r0, lsl #4`, the two `bl 0x010258d0`, `strb r2, [r1, r0]!`).
+   Verified against the binary under emulation (unicorn, every callee stubbed): 8,000 cases (with
+   swvVertexStage_SetClipTransform), every call, its arguments and the stores the same, 0 mismatches. */
+void swvVertexStage_TransformAll(uint8 *stage)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  
-  iVar2 = *(int *)(*(int *)(param_1 + 4) + 0x1c);
-  iVar3 = *(int *)(param_1 + 0xf0);
-  if ((iVar3 == 0) || (swvSkin_BuildBoneSets(iVar3), *(int *)(iVar3 + 0xd8) < 2)) {
-    FUN_010258d0(*(undefined4 *)(param_1 + 4),0,iVar2,*(undefined4 *)(param_1 + 0xe4),
-                 *(undefined4 *)(param_1 + 0x94),*(undefined4 *)(param_1 + 0xb4));
+  int32 count = *(int32 *)(*(uint8 **)(stage + 4) + 0x1c);
+  uint8 *skin = *(uint8 **)(stage + 0xf0);
+  int32 index;
+
+  if (skin != NULL && (swvSkin_BuildBoneSets(skin), *(int32 *)(skin + 0xd8) > 1)) {
+    skin = *(uint8 **)(stage + 0xf0);
+    swvSkin_BuildBoneSets(skin);
+    for (index = 0; index < count; index++)
+      FUN_010258d0(*(int *)(stage + 4),index,index + 1,
+                   (undefined4)(*(uint8 **)(stage + 0xe4) + (*(uint16 **)(skin + 0xe4))[index] * 0x50),
+                   *(int *)(stage + 0x94),*(int *)(stage + 0xb4));
   }
-  else {
-    iVar4 = *(int *)(param_1 + 0xf0);
-    swvSkin_BuildBoneSets(iVar4);
-    iVar3 = 0;
-    if (0 < iVar2) {
-      do {
-        iVar1 = iVar3 + 1;
-        FUN_010258d0(*(undefined4 *)(param_1 + 4),iVar3,iVar1,
-                     *(int *)(param_1 + 0xe4) +
-                     (uint)*(ushort *)(*(int *)(iVar4 + 0xe4) + iVar3 * 2) * 0x50,
-                     *(undefined4 *)(param_1 + 0x94),*(undefined4 *)(param_1 + 0xb4));
-        iVar3 = iVar1;
-      } while (iVar1 < iVar2);
-    }
-  }
-  iVar3 = 0;
-  if (iVar2 < 1) {
-    return;
-  }
-  do {
-    *(undefined1 *)(*(int *)(param_1 + 0xd4) + iVar3) = 1;
-    iVar3 = iVar3 + 1;
-  } while (iVar3 < iVar2);
-  return;
+  else
+    FUN_010258d0(*(int *)(stage + 4),0,count,*(undefined4 *)(stage + 0xe4),*(int *)(stage + 0x94),
+                 *(int *)(stage + 0xb4));
+  for (index = 0; index < count; index++)
+    (*(uint8 **)(stage + 0xd4))[index] = 1;
 }
 
 /* ==== 0x010255DC  (file offset 0x255DC)  swvRenderer_PrepareVertices ================================= */
@@ -31511,34 +31487,35 @@ void FUN_010254f0(int param_1)
    projection times view (+0x68) is copied (swv_Matrix4Copy) and post-multiplied by the world matrix
    (FUN_010275fc); the first draw stage (+0x408) takes the positions (the VertexBuffer's +0x24, read first)
    with it, their scale (+0x44) and bias (+0x38; JSR-184 1.1, VertexBuffer.setPositions) and a flag on the
-   stack (FUN_010127fc). A flag left 0 sets +0x33c and +0x338 to 1 (nothing drawn). Otherwise FUN_010254f0
-   runs on the stage, the outcode array (+0x96c, an engine dynamic array, bytes +0x970) is sized to the
-   vertex count (+0x1c, FUN_01023184), and +0x338 / +0x33c start at 0xff / 0. Each vertex's clip
-   coordinates and w (FUN_01010e84) give its outcode: 1 / 2 x above w / below -w, 4 / 8 the same for y,
-   0x10 / 0x20 for z (Cohen and Sutherland's outcodes, W. M. Newman and R. F. Sproull, Principles of
-   Interactive Computer Graphics, 1973, in clip coordinates); +0x33c gathers them (or), +0x338 keeps what
-   all share (and: the submesh is outside one plane, culled, when it is not 0). For a submesh not culled
-   the model-view (the view, +0x24, times the world matrix, on the stack) is kept at +0x37c, +0x404
-   cleared, and the second stage (+0x51c) takes the positions with it (FUN_010125e4, GUESS: for the
-   lighting). Returns nothing: the binary's r0 is a leftover (1, 0xff, +0x338's value or FUN_010125e4's).
-   Evidence: 0x010255dc - 0x010257a4 (`ldr sb, [r0, #0x24]`, `str r0, [sp, #0x90]`, `add r1, r5, #0x68` /
-   `bl 0x010296e8` / `bl 0x010275fc`, `add r2, r0, #0x38` / `ldr r0, [r0, #0x44]` / `stm sp, {r2, r3}` /
-   `add r0, r5, #0x408` / `bl 0x010127fc`, `moveq r0, #1` / `streq r0, [r5, #0x33c]` / `streq r0, [r5,
-   #0x338]`, `bl 0x010254f0`, `ldr r7, [r0, #0x1c]` / `add r0, r5, #0x96c` / `bl 0x01023184`, `mov r0,
-   #0xff`, `bl 0x01010e84`, the six compares 0x010256c8 - 0x0102570c, `strb r4, [r0, r6]!`, `orr` / `and`,
-   `add r1, r5, #0x24` / `bl 0x010296e8` / `bl 0x010275fc`, `add r0, r5, #0x37c` / `bl 0x01027acc`, `str
-   r0, [r5, #0x404]`, `add r0, r0, #0x51c` / `bl 0x010125e4`). Verified against the binary under emulation
-   (unicorn, every callee stubbed but FUN_01010e84, run as compiled): 6,000 cases in two runs (one with no
-   visible vertices), every call, its arguments and the stores the same, 0 mismatches (two cases' logs
-   differed only where the emulator's log took a word holding outcode bytes for an address). */
+   stack (swvVertexStage_SetClipTransform). A flag left 0 sets +0x33c and +0x338 to 1 (nothing drawn).
+   Otherwise swvVertexStage_TransformAll runs on the stage, the outcode array (+0x96c, an engine dynamic
+   array, bytes +0x970) is sized to the vertex count (+0x1c, FUN_01023184), and +0x338 / +0x33c start at
+   0xff / 0. Each vertex's clip coordinates and w (swvVertexStage_Vertex) give its outcode: 1 / 2 x above w
+   / below -w, 4 / 8 the same for y, 0x10 / 0x20 for z (Cohen and Sutherland's outcodes, W. M. Newman and
+   R. F. Sproull, Principles of Interactive Computer Graphics, 1973, in clip coordinates); +0x33c gathers
+   them (or), +0x338 keeps what all share (and: the submesh is outside one plane, culled, when it is not
+   0). For a submesh not culled the model-view (the view, +0x24, times the world matrix, on the stack) is
+   kept at +0x37c, +0x404 cleared, and the second stage (+0x51c) takes the positions with it
+   (swvVertexStage_SetEyeTransform, GUESS: for the lighting). Returns nothing: the binary's r0 is a
+   leftover (1, 0xff, +0x338's value or swvVertexStage_SetEyeTransform's). Evidence: 0x010255dc -
+   0x010257a4 (`ldr sb, [r0, #0x24]`, `str r0, [sp, #0x90]`, `add r1, r5, #0x68` / `bl 0x010296e8` / `bl
+   0x010275fc`, `add r2, r0, #0x38` / `ldr r0, [r0, #0x44]` / `stm sp, {r2, r3}` / `add r0, r5, #0x408` /
+   `bl 0x010127fc`, `moveq r0, #1` / `streq r0, [r5, #0x33c]` / `streq r0, [r5, #0x338]`, `bl 0x010254f0`,
+   `ldr r7, [r0, #0x1c]` / `add r0, r5, #0x96c` / `bl 0x01023184`, `mov r0, #0xff`, `bl 0x01010e84`, the
+   six compares 0x010256c8 - 0x0102570c, `strb r4, [r0, r6]!`, `orr` / `and`, `add r1, r5, #0x24` / `bl
+   0x010296e8` / `bl 0x010275fc`, `add r0, r5, #0x37c` / `bl 0x01027acc`, `str r0, [r5, #0x404]`, `add r0,
+   r0, #0x51c` / `bl 0x010125e4`). Verified against the binary under emulation (unicorn, every callee
+   stubbed but swvVertexStage_Vertex, run as compiled): 6,000 cases in two runs (one with no visible
+   vertices), every call, its arguments and the stores the same, 0 mismatches (two cases' logs differed
+   only where the emulator's log took a word holding outcode bytes for an address). */
 void swvRenderer_PrepareVertices(uint8 *renderer,const uint32 *world,uint32 scale)
 
 {
-  int32 positions = *(int32 *)(*(uint8 **)(renderer + 0x36c) + 0x24);
+  const uint8 *positions = *(const uint8 **)(*(uint8 **)(renderer + 0x36c) + 0x24);
   uint8 *stage = renderer + 0x408;
   uint32 clip[17];
   uint32 modelView[17];
-  int32 visible = 0;
+  uint32 visible = 0;
   int32 *vertex;
   int32 w;
   int32 count;
@@ -31547,22 +31524,21 @@ void swvRenderer_PrepareVertices(uint8 *renderer,const uint32 *world,uint32 scal
 
   swv_Matrix4Copy(clip,renderer + 0x68);
   FUN_010275fc((undefined4 *)clip,(undefined4 *)world);
-  FUN_010127fc((int)stage,(uint)positions,(undefined4)clip,
-               *(undefined4 *)(*(uint8 **)(renderer + 0x36c) + 0x44),
-               (undefined4 *)(*(uint8 **)(renderer + 0x36c) + 0x38),(undefined4 *)&visible);
+  swvVertexStage_SetClipTransform(stage,positions,clip,*(uint32 *)(*(uint8 **)(renderer + 0x36c) + 0x44),
+                                  (const uint32 *)(*(uint8 **)(renderer + 0x36c) + 0x38),&visible);
   if (visible == 0) {
     *(uint32 *)(renderer + 0x33c) = 1;
     *(uint32 *)(renderer + 0x338) = 1;
     return;
   }
-  FUN_010254f0((int)stage);
+  swvVertexStage_TransformAll(stage);
   count = *(int32 *)(*(uint8 **)(renderer + 0x36c) + 0x1c);
   FUN_01023184((int *)(renderer + 0x96c),count);
   *(uint32 *)(renderer + 0x338) = 0xff;
   *(uint32 *)(renderer + 0x33c) = 0;
   for (index = 0; index < count; index++) {
     code = 0;
-    FUN_01010e84((int)stage,index,(int *)&vertex,(undefined4 *)&w);
+    swvVertexStage_Vertex(stage,index,&vertex,&w);
     if (vertex[2] > w)
       code = 0x10;
     if (vertex[2] < -w)
@@ -31585,9 +31561,9 @@ void swvRenderer_PrepareVertices(uint8 *renderer,const uint32 *world,uint32 scal
   FUN_010275fc((undefined4 *)modelView,(undefined4 *)world);
   swv_Matrix4Assign((uint32 *)(renderer + 0x37c),modelView);
   *(int32 *)(renderer + 0x404) = 0;
-  FUN_010125e4((int)(renderer + 0x51c),(uint)positions,(undefined4)modelView,
-               *(undefined4 *)(*(uint8 **)(renderer + 0x36c) + 0x44),
-               (undefined4 *)(*(uint8 **)(renderer + 0x36c) + 0x38));
+  swvVertexStage_SetEyeTransform(renderer + 0x51c,positions,modelView,
+                                 *(uint32 *)(*(uint8 **)(renderer + 0x36c) + 0x44),
+                                 (const uint32 *)(*(uint8 **)(renderer + 0x36c) + 0x38));
 }
 
 /* ==== 0x010257A8  (file offset 0x257A8)  FUN_010257a8 ================================================ */
@@ -31609,19 +31585,19 @@ undefined8 FUN_010257a8(undefined4 param_1,int param_2,undefined4 param_3,undefi
 }
 
 /* ==== 0x010257FC  (file offset 0x257FC)  swvVertexArray_TransformVertex ============================== */
-/* GUESS: name. Transforms vertex index of the VertexArray array (+0x20 its components, 2 or 3; +0x24
-   the bytes per component, 1 or 2; +0x2c the values) by the engine fixed-point matrix (swv_types.h)
-   into out (x, y, z) and, when w is not NULL, *w. Without w and with 3 components:
-   swvFixedMatrix_TransformByte3 / swvFixedMatrix_TransformShort3 (tail jumps). Otherwise 2 components:
-   out[2] = 0 and swvFixedMatrix_TransformByte2 / swvFixedMatrix_TransformShort2 (tail jumps; they write
-   *w, so a NULL w with 2 components would write at address 0: no caller does it, GUESS); 3 components:
+/* GUESS: name. Transforms vertex index of the VertexArray array (+0x20 its components, 2 or 3; +0x24 the
+   bytes per component, 1 or 2; +0x2c the values) by the engine fixed-point matrix (swv_types.h) into out
+   (x, y, z) and, when w is not NULL, *w. Without w and with 3 components: swvFixedMatrix_TransformByte3 /
+   swvFixedMatrix_TransformShort3 (tail jumps). Otherwise 2 components: out[2] = 0 and
+   swvFixedMatrix_TransformByte2 / swvFixedMatrix_TransformShort2 (tail jumps; they write *w, so a NULL w
+   with 2 components would write at address 0: no caller does it, GUESS); 3 components:
    swvFixedMatrix_TransformBytes3 / swvFixedMatrix_TransformShorts3 with a count of 1. Ghidra had pasted
-   the four tail-jumped routines in and dropped the count. Callers: the mesh vertex routines
-   FUN_0100fdec, FUN_01010148, FUN_0101070c and FUN_01010e84 (each with the mesh's VertexArray, +4; out
-   +0x94 + index * 12; w +0xb4 + index * 4 or NULL). Evidence: 0x010257fc - 0x010258cc (`cmp lr, #0` /
-   `cmpeq r4, #3` / `bne`, `cmp ip, #1` / `addne r1, r1, r2, lsl #1` / `addeq r1, r1, r2`, `bne
-   0x01025270` / `beq 0x010251ec`; `add r6, r3, #8` / `streq r5, [r6]` / `beq 0x01024d84`, `beq
-   0x01024e18`; `mov r3, #1` / `str r3, [sp]` / `bl 0x0102501c`, `bl 0x01025104`). */
+   the four tail-jumped routines in and dropped the count. Callers: the mesh vertex routines FUN_0100fdec,
+   FUN_01010148, FUN_0101070c and swvVertexStage_Vertex (each with the mesh's VertexArray, +4; out +0x94 +
+   index * 12; w +0xb4 + index * 4 or NULL). Evidence: 0x010257fc - 0x010258cc (`cmp lr, #0` / `cmpeq r4,
+   #3` / `bne`, `cmp ip, #1` / `addne r1, r1, r2, lsl #1` / `addeq r1, r1, r2`, `bne 0x01025270` / `beq
+   0x010251ec`; `add r6, r3, #8` / `streq r5, [r6]` / `beq 0x01024d84`, `beq 0x01024e18`; `mov r3, #1` /
+   `str r3, [sp]` / `bl 0x0102501c`, `bl 0x01025104`). */
 void swvVertexArray_TransformVertex(const uint8 *array,int32 index,const int32 *matrix,int32 *out,int32 *w)
 
 {
@@ -37455,14 +37431,14 @@ FUN_0102c620(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefine
 /* ==== 0x0102C670  (file offset 0x2C670)  swv_Matrix4Equal ============================================ */
 /* GUESS: name. Tests two engine float matrices (0x44 bytes: 16 float bits and the classification word,
    swv_types.h) for equality, bit by bit: the classification words (+0x40) first, then the 16 words in
-   order, 0 at the first difference, 1 when all match. Bits, not floats: +0.0 and -0.0 differ, a NaN
-   equals itself; what the callers want is "the same matrix as last time". Callers: FUN_010125e4 and
-   FUN_010127fc, two caches that skip their work when the object (+4), three position floats (within
-   about 1.5e-5, as swv_Matrix4Classify's "near"), +0xf4 and the matrix (+8) are unchanged, and
-   otherwise store them (the matrix with swv_Matrix4Assign). Evidence: 0x0102c670 - 0x0102c6b0 (`ldr r2,
-   [r0, #0x40]` / `ldr r3, [r1, #0x40]` / `cmp` / `movne r0, #0` / `bxne lr`, `add r2, r0, #0x40`, `ldr
-   r3, [r0], #4` / `ldr ip, [r1], #4` / `cmp` / `movne r0, #0` / `bxne lr` while r0 is below r2, `mov
-   r0, #1`). */
+   order, 0 at the first difference, 1 when all match. Bits, not floats: +0.0 and -0.0 differ, a NaN equals
+   itself; what the callers want is "the same matrix as last time". Callers: swvVertexStage_SetEyeTransform
+   and swvVertexStage_SetClipTransform, two caches that skip their work when the object (+4), three
+   position floats (within about 1.5e-5, as swv_Matrix4Classify's "near"), +0xf4 and the matrix (+8) are
+   unchanged, and otherwise store them (the matrix with swv_Matrix4Assign). Evidence: 0x0102c670 -
+   0x0102c6b0 (`ldr r2, [r0, #0x40]` / `ldr r3, [r1, #0x40]` / `cmp` / `movne r0, #0` / `bxne lr`, `add r2,
+   r0, #0x40`, `ldr r3, [r0], #4` / `ldr ip, [r1], #4` / `cmp` / `movne r0, #0` / `bxne lr` while r0 is
+   below r2, `mov r0, #1`). */
 int32 swv_Matrix4Equal(const uint32 *matrix,const uint32 *other)
 
 {

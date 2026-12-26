@@ -609,7 +609,7 @@ int32 swvObject3D_GetUserParameterAtValue(const uint8 *object,int32 index,int32 
 int32 swvObject3D_GetUserParameterValue(const uint8 *object,int32 id,int32 size,uint8 *buffer);   /* 0x01010D40 GUESS: name, see swv21brew.c */
 undefined4 FUN_01010dac(undefined4 param_1,int param_2);
 undefined4 FUN_01010de0(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5 );
-void FUN_01010e84(int param_1,int param_2,int *param_3,undefined4 *param_4);
+void swvVertexStage_Vertex(uint8 *stage,int32 index,int32 **vector,int32 *w);   /* 0x01010E84 GUESS: name, see swv21brew.c */
 uint8 *swvVertexBuffer_Array(const uint8 *buffer,int32 attribute);   /* 0x01010F60 GUESS: name, see swv21brew.c */
 uint8 *swvMesh_VertexBuffer(const uint8 *mesh);   /* 0x01010F90 GUESS: name, see swv21brew.c */
 uint32 swvKeyframeSequence_Sample(SwvKeyframeSequence *sequence,uint32 time,int32 count,uint32 *value,uint32 weight);   /* 0x01010F98 GUESS: name, see swv21brew.c */
@@ -659,11 +659,11 @@ int32 swvCamera_IsAnimatable(const uint8 *object,int32 property);   /* 0x010124B
 int32 swvSprite3D_IsAnimatable(const uint8 *object,int32 property);   /* 0x010124DC GUESS: name, see swv21brew.c */
 int32 swvNode_SameSceneGraph(const uint8 *node,const uint8 *other);   /* 0x01012508 GUESS: name, see swv21brew.c */
 void swv_Matrix4SetIdentity(uint32 *matrix);   /* 0x01012568 GUESS: name, see swv21brew.c */
-void FUN_010125e4(int param_1,uint param_2,undefined4 param_3,undefined4 param_4,undefined4 *param_5 );
+void swvVertexStage_SetEyeTransform(uint8 *stage,const uint8 *positions,const uint32 *matrix,uint32 scale,const uint32 *bias);   /* 0x010125E4 GUESS: name, see swv21brew.c */
 void FUN_010126d0(void);
 void FUN_01012758(void);
 void * FUN_010127a4(void);
-void FUN_010127fc(int param_1,uint param_2,undefined4 param_3,undefined4 param_4,undefined4 *param_5 ,undefined4 *param_6);
+void swvVertexStage_SetClipTransform(uint8 *stage,const uint8 *positions,const uint32 *matrix,uint32 scale,const uint32 *bias,uint32 *visible);   /* 0x010127FC GUESS: name, see swv21brew.c */
 int FUN_01012908(int *param_1,int param_2,int param_3);
 uint8 *swvCleanupStack_Create(void);   /* 0x0101303C GUESS: name, see swv21brew.c */
 undefined4 FUN_010130ac(void);
@@ -767,7 +767,7 @@ void swvAlignment_RemoveTracker(uint8 *list,int32 index);   /* 0x0101A2A4 GUESS:
 void swvGraphics3D_RenderNodeValue(uint8 *graphics,uint8 *node,uint8 *transform);   /* 0x0101A2C0 JSR-184 1.1, see swv21brew.c */
 void swvRenderer_RenderNode(uint8 *renderer,uint8 *node,const uint8 *transform);   /* 0x0101A380 GUESS: name, see swv21brew.c */
 void swvGraphics3D_RenderSubmeshValue(uint8 *graphics,uint8 *vertices,uint8 *triangles,uint8 *appearance, uint8 *transform,int32 scope);   /* 0x0101A478 JSR-184 1.1, see swv21brew.c */
-void FUN_0101a514(int param_1,int *param_2);
+void swvRenderer_CollectNode(uint8 *renderer,uint8 *node);   /* 0x0101A514 GUESS: name, see swv21brew.c */
 void swvRenderer_BuildRenderList(uint8 *renderer,uint8 *node);   /* 0x0101A830 GUESS: name, see swv21brew.c */
 void FUN_0101a89c(int param_1,int param_2);
 uint8 *swvRenderer_DrawRenderList(uint8 *renderer);   /* 0x0101BB58 GUESS: name, see swv21brew.c */
@@ -936,7 +936,7 @@ void swvFixedMatrix_TransformShorts3(const int32 *matrix,const int16 *vertex,int
 void swvFixedMatrix_TransformByte3(const int32 *matrix,const int8 *vertex,int32 *out);   /* 0x010251EC GUESS: name, see swv21brew.c */
 void swvFixedMatrix_TransformShort3(const int32 *matrix,const int16 *vertex,int32 *out);   /* 0x01025270 GUESS: name, see swv21brew.c */
 void FUN_010252f4(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,undefined4 param_4);
-void FUN_010254f0(int param_1);
+void swvVertexStage_TransformAll(uint8 *stage);   /* 0x010254F0 GUESS: name, see swv21brew.c */
 void swvRenderer_PrepareVertices(uint8 *renderer,const uint32 *world,uint32 scale);   /* 0x010255DC GUESS: name, see swv21brew.c */
 undefined8 FUN_010257a8(undefined4 param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void swvVertexArray_TransformVertex(const uint8 *array,int32 index,const int32 *matrix,int32 *out,int32 *w);   /* 0x010257FC GUESS: name, see swv21brew.c */

@@ -495,9 +495,9 @@ typedef struct SwvKeyframeSequence {
  *                     raises -1300 (GUESS: engine behaviour; 1.1 has no such case)
  *   +0x2c             the scope (JSR-184 1.1, Node.setScope; -1 from the constructor FUN_01029370, as
  *                     the spec): swvNode_GetScope / swvNode_SetScope, the engine vtable +0x28 sets it;
- *                     a node is drawn when it shares a bit with the renderer's +0x108 (FUN_0101a514;
- *                     -1 from the constructor, swvRenderer_BindCamera stores the camera's +0x2c
- *                     there) and picked when with the pick state's +0x38 (FUN_010166a4,
+ *                     a node is drawn when it shares a bit with the renderer's +0x108
+ *                     (swvRenderer_CollectNode; -1 from the constructor, swvRenderer_BindCamera stores
+ *                     the camera's +0x2c there) and picked when with the pick state's +0x38 (FUN_010166a4,
  *                     FUN_01015ce8; swvGroup_PickRayValue stores the pick's scope there)
  *   +0x30             the parent (NULL for a root; swvNode_Depth walks it, FUN_010048e4 too,
  *                     swvNode_SameSceneGraph to the root, swvNode_HasAncestor / IsAncestorOf for an
@@ -1121,8 +1121,8 @@ typedef struct SwvRect {
  * swv_Matrix4Classify, FUN_0102c8bc (a point by it, by the word). */
 
 /* ---- the engine's fixed-point matrix (no struct yet) --------------------------------------------
- * 0x50 bytes, 20 words (GUESS: the names; FUN_010254f0 steps an array of them, one per bone set,
- * +0xe4 + set * 0x50):
+ * 0x50 bytes, 20 words (GUESS: the names; swvVertexStage_TransformAll steps an array of them, one per
+ * bone set, +0xe4 + set * 0x50):
  *   [0x00] .. [0x0f]  a 4x4 matrix by columns: x' = [0] x + [4] y + [8] z, y' from [1] / [5] / [9],
  *                     z' from [2] / [6] / [10], w' from [3] / [7] / [11]; [0xc] .. [0xf] the
  *                     translation column
