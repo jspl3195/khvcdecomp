@@ -1110,7 +1110,7 @@ void FUN_0102c8bc(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,un
 void * swv_NewArray(uint32 size);   /* 0x0102CB54 GUESS: name, see swv21brew.c */
 undefined4 FUN_0102cb6c(undefined4 *param_1,undefined4 *param_2);
 void * swv_New_2(uint32 size);   /* 0x0102CBE0 GUESS: name, see swv21brew.c */
-void FUN_0102cc18(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3);
+void swv_Vec3Add(uint32 *destination,const uint32 *left,const uint32 *right);   /* 0x0102CC18 GUESS: name, see swv21brew.c */
 int32 *swv_GetErrnoPtr(void);   /* 0x0102CC60 GUESS: name, see swv21brew.c */
 SwvSkinBoneSet *swvSkin_BoneSetAt(const uint8 *list,int32 index);   /* 0x0102CC80 GUESS: name, see swv21brew.c */
 uint32 adler32(uint32 adler,const uint8 *buf,uint32 len);
