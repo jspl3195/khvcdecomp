@@ -191,7 +191,7 @@ void FUN_0102b1e8(int *param_1,int param_2);   /* 0x0102B1E8, no Ghidra function
 void FUN_0102b204(int *param_1,int param_2);   /* 0x0102B204, no Ghidra function */
 void swvCleanupStack_Destroy(uint8 *stack,int32 deleting);   /* 0x0102B428, no Ghidra function */
 void FUN_0102b9e4(int *param_1,int param_2);   /* 0x0102B9E4, no Ghidra function */
-void FUN_0102ba3c(int *param_1,int param_2);   /* 0x0102BA3C, no Ghidra function */
+void swvM3GObjectTable_Destroy(uint8 *array,int32 deleting);   /* 0x0102BA3C GUESS: name, see swv21brew.c */
 void FUN_0102bcd0(int *param_1,int param_2);   /* 0x0102BCD0, no Ghidra function */
 void FUN_0102bd4c(int *param_1,int param_2);   /* 0x0102BD4C, no Ghidra function */
 void FUN_0102bdd0(int *param_1,int param_2);   /* 0x0102BDD0, no Ghidra function */

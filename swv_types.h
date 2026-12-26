@@ -793,8 +793,9 @@ typedef struct SwvKeyframeSequence {
  *   +0x64             the read's state: 0 new, 1 begun, 2 reading, 3 ended, 4 failed
  *   +0x70 .. +0x78    the record reader's state, ObjectType byte and Length (section 7)
  *   +0x7c             the record stream (0x24 bytes), below
- *   +0xa0             the object table (an engine word array: one entry for each object, the Header's
- *                     0, from index 1 on; section 10.1)
+ *   +0xa0             the object table (an engine word array, vtable 0x01002598, slot +0
+ *                     swvM3GObjectTable_Destroy: one entry for each object, the Header's 0, from
+ *                     index 1 on; section 10.1)
  *   +0xb0             the referenced flags beside it (an engine word array: 1 for the Header, 0 for an
  *                     object until an ObjectIndex names it, FUN_010198c8; JSR-184 1.1, Loader: the root
  *                     level objects are "those objects that are not referenced by any other objects")
