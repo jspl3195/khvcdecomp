@@ -36031,18 +36031,22 @@ void swvCleanupHolder_Destroy_2(uint8 **holder,int32 deleting)
     helper_free(holder);
 }
 
-/* ==== 0x0102B1E8  (file offset 0x2B1E8)  FUN_0102b1e8 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x0100240C +0x0;
-   written from its disassembly (0x0102b1e8 - 0x0102b1fc). Destructor (GUESS): puts the base class's
-   vtable back and, when param_2 is set, frees the object (through helper_free's second entry,
-   0x0102990c; a tail jump). */
-void FUN_0102b1e8(int *param_1,int param_2)
+/* ==== 0x0102B1E8  (file offset 0x2B1E8)  swvRaster_Destroy =========================================== */
+/* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
+   only through slot +0x0 of the raster's engine vtable 0x0100240C: the destructor of the software
+   rasteriser's context (700 bytes; swv_types.h, the software rasteriser's context; constructor
+   FUN_01028f54, made by the renderer factory FUN_01009ad0 and kept at the renderer's +8). The class has
+   nothing to clean up: the root table 0x0100203C stored and, when deleting is set, the raster freed
+   (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b1f8). A leaf: no frame, no store of its
+   own vtable first. Evidence: 0x0102b1e8 - 0x0102b1fc (`ldr r2, [pc, #0x10]` / `add r2, pc, r2`, `cmp r1,
+   #0`, `str r2, [r0]`, `bne 0x0102990c`, `bx lr`). Verified against the binary under emulation (unicorn,
+   helper_free stubbed): 1,000 cases, the same. */
+void swvRaster_Destroy(uint8 *raster,int32 deleting)
 
 {
-  *param_1 = DATA_AT_0100203C_OFFSET_57 + 0x102b1f4;
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  *(uint32 *)raster = DATA_AT_0100203C_OFFSET_57 + 0x102b1f4;
+  if (deleting != 0)
+    helper_free(raster);
 }
 
 /* ==== 0x0102B204  (file offset 0x2B204)  FUN_0102b204 ================================================ */

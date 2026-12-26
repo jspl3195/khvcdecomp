@@ -187,7 +187,7 @@ void FUN_0102afac(int *param_1,int param_2);   /* 0x0102AFAC, no Ghidra function
 void FUN_0102b004(int *param_1,int param_2);   /* 0x0102B004, no Ghidra function */
 void FUN_0102b0c0(int *param_1,int param_2);   /* 0x0102B0C0, no Ghidra function */
 void FUN_0102b13c(int *param_1,int param_2);   /* 0x0102B13C, no Ghidra function */
-void FUN_0102b1e8(int *param_1,int param_2);   /* 0x0102B1E8, no Ghidra function */
+void swvRaster_Destroy(uint8 *raster,int32 deleting);   /* 0x0102B1E8 GUESS: name, see swv21brew.c */
 void FUN_0102b204(int *param_1,int param_2);   /* 0x0102B204, no Ghidra function */
 void swvCleanupStack_Destroy(uint8 *stack,int32 deleting);   /* 0x0102B428, no Ghidra function */
 void swvMorphTargetArray_Destroy(uint8 *array,int32 deleting);   /* 0x0102B9E4 GUESS: name, see swv21brew.c */
