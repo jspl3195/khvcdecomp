@@ -436,8 +436,8 @@ typedef struct SwvKeyframeSequence {
  * The byte array (1-byte elements; no constructor of its own, always built inline), vtable 0x01001FAC: +0
  * swvByteArray_Destroy, +8 swvByteArray_Move, +0xc swvByteArray_Allocate, +0x10 swvByteArray_Free; the
  * M3G Header's AuthoringField (+0x18), the M3G record stream's bytes (+4), and inside the objects of
- * FUN_01029914 (+0x1c), FUN_0102a4cc (+0x28), swvVertexStage_Destroy (+0xd0), FUN_0102ad0c (+0x96c) and
- * the External Reference's URI (+0xc). */
+ * FUN_01029914 (+0x1c), FUN_0102a4cc (+0x28), swvVertexStage_Destroy (+0xd0), swvRenderer_Destroy
+ * (+0x96c) and the External Reference's URI (+0xc). */
 
 /* ---- Object3D, the base of every native object (no struct yet) --------------------------------
  * The fields every class shares (GUESS: the names; swvObject3D_AnimationTrackCount,
@@ -1054,7 +1054,7 @@ typedef struct SwvRect {
  * reading had cut the tables at the wrong starts (0x0100235C, one slot, run into the KeyframeSequence's
  * 0x01002360).
  * The renderer's (0x01002398; constructor FUN_01028d2c, GUESS JSR-184 Graphics3D's implementation):
- *   +0x00 0x0102ad0c the destructor          +0x1c swvRenderer_BindLights
+ *   +0x00 swvRenderer_Destroy                +0x1c swvRenderer_BindLights
  *   +0x04 FUN_01005eb8                       +0x20 swvRenderer_RenderSubmesh
  *   +0x08 swvRenderer_BindGraphics3D         +0x24 swvRenderer_RenderNode
  *   +0x0c swvRenderer_SetTargetPixels        +0x28 swvRenderer_RenderWorld

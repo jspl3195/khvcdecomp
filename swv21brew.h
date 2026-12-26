@@ -169,6 +169,7 @@ void swvWordArray_Destroy(uint8 *array,int32 deleting);   /* 0x01029C6C no Ghidr
 void swvIntArray_Destroy(uint8 *array,int32 deleting);   /* 0x01029CC4 GUESS: name, see swv21brew.c */
 void swvHalfwordArray_Destroy(uint8 *array,int32 deleting);   /* 0x01029F10 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvBackground_Destroy(uint8 *background,int32 deleting);   /* 0x01029F68 no Ghidra function; GUESS: name, see swv21brew.c */
+void swvClipVertex_Destroy(uint8 *vertex,int32 deleting);   /* 0x01029FBC no Ghidra function; GUESS: name, see swv21brew.c */
 void swvSection_Destroy(uint8 *section,int32 freeIt);   /* 0x01029FC8 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvGraphics3D_Destroy(uint8 *g3d,int32 deleting);   /* 0x01029FF8 GUESS: name, see swv21brew.c */
 void FUN_0102a138(int *param_1,int param_2);   /* 0x0102A138, no Ghidra function */
@@ -185,7 +186,7 @@ void swvVertexBuffer_Destroy(uint8 *buffer,int32 deleting);   /* 0x0102A6F4 no G
 void swvRayIntersectionBase_Destroy(uint8 *object,int32 deleting);   /* 0x0102A7A8 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvSwerveIdentifier_Destroy(uint8 *identifier,int32 deleting);   /* 0x0102A804 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvVertexStageVector_Destroy(int32 *vector,int32 deleting);   /* 0x0102A840 no Ghidra function; GUESS: name, see swv21brew.c */
-void FUN_0102a84c(int *param_1,int param_2);   /* 0x0102A84C, no Ghidra function */
+void swvFactoryTable_Destroy(uint8 *table,int32 deleting);   /* 0x0102A84C no Ghidra function; GUESS: name, see swv21brew.c */
 void swvSectionStored_Destroy(uint8 *section,int32 freeIt);   /* 0x0102A974, no Ghidra function */
 void swvSectionZlib_Destroy(uint8 *section,int32 freeIt);   /* 0x0102A9B0, no Ghidra function */
 void swvCompositingMode_Destroy(uint8 *mode,int32 deleting);   /* 0x0102AA04 no Ghidra function; GUESS: name, see swv21brew.c */
@@ -193,7 +194,7 @@ void swvRayIntersection_Destroy(uint8 *intersection,int32 deleting);   /* 0x0102
 void swvDoublewordArray_Destroy(uint8 *array,int32 deleting);   /* 0x0102AAAC no Ghidra function; GUESS: name, see swv21brew.c */
 void swvVertexStage_Destroy(uint8 *stage,int32 deleting);   /* 0x0102AB04 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvKeyframeSequence_Destroy(uint8 *sequence,int32 deleting);   /* 0x0102AC8C no Ghidra function; GUESS: name, see swv21brew.c */
-void FUN_0102ad0c(int *param_1,int param_2);   /* 0x0102AD0C, no Ghidra function */
+void swvRenderer_Destroy(uint8 *renderer,int32 deleting);   /* 0x0102AD0C no Ghidra function; GUESS: name, see swv21brew.c */
 void swvAlignmentNodeArray_Destroy(uint8 *array,int32 deleting);   /* 0x0102AFAC GUESS: name, see swv21brew.c */
 void swvAlignmentTrackerList_Destroy(uint8 *list,int32 deleting);   /* 0x0102B004 GUESS: name, see swv21brew.c */
 void swvGraphics3DLightTransformArray_Destroy(uint8 *array,int32 deleting);   /* 0x0102B0C0 GUESS: name, see swv21brew.c */
@@ -201,6 +202,7 @@ void swvGraphics3DLightArray_Destroy(uint8 *array,int32 deleting);   /* 0x0102B1
 void swvRaster_Destroy(uint8 *raster,int32 deleting);   /* 0x0102B1E8 GUESS: name, see swv21brew.c */
 void swvM3GReader_Destroy(uint8 *reader,int32 deleting);   /* 0x0102B204 GUESS: name, see swv21brew.c */
 void swvTriangleStripArray_Destroy(uint8 *strips,int32 deleting);   /* 0x0102B324 no Ghidra function; GUESS: name, see swv21brew.c */
+void swvRendererLight_Destroy(uint8 *light,int32 deleting);   /* 0x0102B380 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvCleanupStack_Destroy(uint8 *stack,int32 deleting);   /* 0x0102B428, no Ghidra function */
 void swvMorphTargetArray_Destroy(uint8 *array,int32 deleting);   /* 0x0102B9E4 GUESS: name, see swv21brew.c */
 void swvM3GObjectTable_Destroy(uint8 *array,int32 deleting);   /* 0x0102BA3C GUESS: name, see swv21brew.c */
@@ -210,7 +212,7 @@ void FUN_0102bdd0(int *param_1,int param_2);   /* 0x0102BDD0, no Ghidra function
 void FUN_0102be24(int *param_1,int param_2);   /* 0x0102BE24, no Ghidra function */
 void swvUserParameterArray_Destroy(uint8 *array,int32 deleting);   /* 0x0102BE9C GUESS: name, see swv21brew.c */
 void swvAlignmentTrackerArray_Destroy(uint8 *array,int32 deleting);   /* 0x0102C020 GUESS: name, see swv21brew.c */
-void FUN_0102c37c(int *param_1,int param_2);   /* 0x0102C37C, no Ghidra function */
+void swvWorld_Destroy(uint8 *world,int32 deleting);   /* 0x0102C37C no Ghidra function; GUESS: name, see swv21brew.c */
 void swvCamera_Destroy(uint8 *camera,int32 deleting);   /* 0x0102C41C no Ghidra function; GUESS: name, see swv21brew.c */
 int32 swvM3GReader_HasExternalReferences(const uint8 *reader);   /* 0x0102DA68 GUESS: name, see swv21brew.c */
 
@@ -1071,9 +1073,10 @@ void swvPickState_Destroy(uint8 *pick,int32 deleting);   /* 0x01029AC0 GUESS: na
 void FUN_01029bf4(undefined4 param_1,int param_2);
 void swvArray_Destroy(uint8 *array,int32 deleting);   /* 0x01029C00 GUESS: name, see swv21brew.c */
 void FUN_01029c14(int *param_1,int param_2);
-void FUN_01029d1c(int *param_1,int param_2);
+void swvFixedArray_Destroy(uint8 *array,int32 deleting);   /* 0x01029D1C GUESS: name, see swv21brew.c */
 void swvTexture2D_Destroy(uint8 *texture,int32 deleting);   /* 0x01029D74 GUESS: name, see swv21brew.c */
 void swvTransform_Destroy(uint8 *transform,int32 deleting);   /* 0x01029DC8 no Ghidra function; GUESS: name, see swv21brew.c */
+void swvRendererVertex_Destroy(uint8 *vertex,int32 deleting);   /* 0x01029E04 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01029e10(int *param_1,int param_2);
 void swvByteArray_Destroy(uint8 *array,int32 deleting);   /* 0x01029EB8 GUESS: name, see swv21brew.c */
 void swvByteString_Destroy(uint8 *string,int32 deleting);   /* 0x01029FDC GUESS: name, see swv21brew.c */
@@ -2484,9 +2487,9 @@ static const int32 TRIANGLE_NEXT_VERTEX_TABLE[3] = { 1, 2, 0 };   /* 0x01042828:
 #define ADDRESS_OF_FUNCTION_010298e0_OFFSET 0x00025EF8   /* was DAT_010039fc (word at 0x010039FC); PC-relative offset: + 0x10039e8 (the pc) = 0x010298E0 */
 #define ADDRESS_OF_swv_Matrix4Destroy_OFFSET 0x00022750   /* was DAT_01009d14 (word at 0x01009D14); PC-relative offset: + 0x1009d10 (the pc) = 0x0102C460 */
 #define ADDRESS_OF_FUNCTION_01029bf4_OFFSET_4 0x0001FEB8   /* was DAT_01009d40 (word at 0x01009D40); PC-relative offset: + 0x1009d3c (the pc) = 0x01029BF4 */
-#define ADDRESS_OF_FUNCTION_01029fbc_OFFSET 0x00020254   /* was DAT_01009d6c (word at 0x01009D6C); PC-relative offset: + 0x1009d68 (the pc) = 0x01029FBC */
+#define ADDRESS_OF_swvClipVertex_Destroy_OFFSET 0x00020254   /* was DAT_01009d6c (word at 0x01009D6C); PC-relative offset: + 0x1009d68 (the pc) = 0x01029FBC */
 #define ADDRESS_OF_swvVertexStageVector_Destroy_OFFSET 0x00020AA4   /* was DAT_01009da0 (word at 0x01009DA0); PC-relative offset: + 0x1009d9c (the pc) = 0x0102A840 */
-#define ADDRESS_OF_FUNCTION_0102b380_OFFSET 0x000215B0   /* was DAT_01009dd4 (word at 0x01009DD4); PC-relative offset: + 0x1009dd0 (the pc) = 0x0102B380 */
+#define ADDRESS_OF_swvRendererLight_Destroy_OFFSET 0x000215B0   /* was DAT_01009dd4 (word at 0x01009DD4); PC-relative offset: + 0x1009dd0 (the pc) = 0x0102B380 */
 #define ADDRESS_OF_swvRaySegment_Destroy_OFFSET 0x00022790   /* was DAT_01009df8 (word at 0x01009DF8); PC-relative offset: + 0x1009df4 (the pc) = 0x0102C584 */
 #define ADDRESS_OF_FUNCTION_0102c590_OFFSET 0x00022778   /* was DAT_01009e1c (word at 0x01009E1C); PC-relative offset: + 0x1009e18 (the pc) = 0x0102C590 */
 #define ADDRESS_OF_FUNCTION_0102c59c_OFFSET 0x00022760   /* was DAT_01009e40 (word at 0x01009E40); PC-relative offset: + 0x1009e3c (the pc) = 0x0102C59C */
@@ -2560,17 +2563,17 @@ static const int32 TRIANGLE_NEXT_VERTEX_TABLE[3] = { 1, 2, 0 };   /* 0x01042828:
 #define DATA_AT_01001ED4_OFFSET_5 0xFFFD7218   /* word at 0x0102AD04 (no Ghidra function); PC-relative offset: + 0x102acbc (the pc) = 0x01001ED4 */
 #define DATA_AT_0100203C_OFFSET_74 0xFFFD735C   /* word at 0x0102AD08 (no Ghidra function); PC-relative offset: + 0x102ace0 (the pc) = 0x0100203C */
 #define DATA_AT_01002398_OFFSET_2 0xFFFD7674   /* was DAT_0102af74 (word at 0x0102AF74); PC-relative offset: + 0x102ad24 (the pc) = 0x01002398 */
-#define ADDRESS_OF_FUNCTION_01029e04_OFFSET 0xFFFFF094   /* was DAT_0102af78 (word at 0x0102AF78); PC-relative offset: + 0x102ad70 (the pc) = 0x01029E04 */
+#define ADDRESS_OF_swvRendererVertex_Destroy_OFFSET 0xFFFFF094   /* was DAT_0102af78 (word at 0x0102AF78); PC-relative offset: + 0x102ad70 (the pc) = 0x01029E04 */
 #define DATA_AT_01001FC0_OFFSET_5 0xFFFD7228   /* was DAT_0102af7c (word at 0x0102AF7C); PC-relative offset: + 0x102ad98 (the pc) = 0x01001FC0 */
 #define DATA_AT_0100203C_OFFSET_52 0xFFFD7280   /* was DAT_0102af80 (word at 0x0102AF80); PC-relative offset: + 0x102adbc (the pc) = 0x0100203C */
 #define DATA_AT_010025C0_OFFSET_2 0xFFFD77F0   /* was DAT_0102af84 (word at 0x0102AF84); PC-relative offset: + 0x102add0 (the pc) = 0x010025C0 */
-#define ADDRESS_OF_FUNCTION_0102b380_OFFSET_2 0x000005A0   /* was DAT_0102af88 (word at 0x0102AF88); PC-relative offset: + 0x102ade0 (the pc) = 0x0102B380 */
+#define ADDRESS_OF_swvRendererLight_Destroy_OFFSET_2 0x000005A0   /* was DAT_0102af88 (word at 0x0102AF88); PC-relative offset: + 0x102ade0 (the pc) = 0x0102B380 */
 #define DATA_AT_010024DC_OFFSET_3 0xFFFD76B8   /* was DAT_0102af8c (word at 0x0102AF8C); PC-relative offset: + 0x102ae24 (the pc) = 0x010024DC */
 #define ADDRESS_OF_FUNCTION_01029bf4_OFFSET_5 0xFFFFEDC0   /* was DAT_0102af90 (word at 0x0102AF90); PC-relative offset: + 0x102ae34 (the pc) = 0x01029BF4 */
 #define DATA_AT_01001FAC_OFFSET_8 0xFFFD7134   /* was DAT_0102af94 (word at 0x0102AF94); PC-relative offset: + 0x102ae78 (the pc) = 0x01001FAC */
 #define ADDRESS_OF_swvVertexStage_Destroy_OFFSET 0xFFFFFC68   /* was DAT_0102af98 (word at 0x0102AF98); PC-relative offset: + 0x102ae9c (the pc) = 0x0102AB04 */
 #define DATA_AT_01002518_OFFSET_2 0xFFFD7628   /* was DAT_0102afa0 (word at 0x0102AFA0); PC-relative offset: + 0x102aef0 (the pc) = 0x01002518 */
-#define ADDRESS_OF_FUNCTION_01029fbc_OFFSET_2 0xFFFFF0BC   /* was DAT_0102afa4 (word at 0x0102AFA4); PC-relative offset: + 0x102af00 (the pc) = 0x01029FBC */
+#define ADDRESS_OF_swvClipVertex_Destroy_OFFSET_2 0xFFFFF0BC   /* was DAT_0102afa4 (word at 0x0102AFA4); PC-relative offset: + 0x102af00 (the pc) = 0x01029FBC */
 #define DATA_AT_01002650_OFFSET_2 0xFFFD7710   /* was DAT_0102afa8 (word at 0x0102AFA8); PC-relative offset: + 0x102af40 (the pc) = 0x01002650 */
 #define DATA_AT_010023CC_OFFSET_3 0xFFFD7408   /* was DAT_0102affc (word at 0x0102AFFC); PC-relative offset: + 0x102afc4 (the pc) = 0x010023CC */
 #define DATA_AT_0100203C_OFFSET_53 0xFFFD7054   /* was DAT_0102b000 (word at 0x0102B000); PC-relative offset: + 0x102afe8 (the pc) = 0x0100203C */
