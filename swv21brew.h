@@ -169,8 +169,9 @@ void swvWordArray_Destroy(uint8 *array,int32 deleting);   /* 0x01029C6C no Ghidr
 void FUN_01029cc4(int *param_1,int param_2);   /* 0x01029CC4, no Ghidra function */
 void swvHalfwordArray_Destroy(uint8 *array,int32 deleting);   /* 0x01029F10 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvSection_Destroy(uint8 *section,int32 freeIt);   /* 0x01029FC8 no Ghidra function; GUESS: name, see swv21brew.c */
-void FUN_01029ff8(int *param_1,int param_2);   /* 0x01029FF8, no Ghidra function */
+void swvGraphics3D_Destroy(uint8 *g3d,int32 deleting);   /* 0x01029FF8 GUESS: name, see swv21brew.c */
 void FUN_0102a138(int *param_1,int param_2);   /* 0x0102A138, no Ghidra function */
+void swvM3GParser_Destroy(uint8 *parser,int32 deleting);   /* 0x0102A280 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_0102a4cc(int *param_1,int param_2);   /* 0x0102A4CC, no Ghidra function */
 void swvM3GHeader_Destroy(uint8 *header,int32 deleting);   /* 0x0102A534 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_0102a6d8(int *param_1,int param_2);   /* 0x0102A6D8, no Ghidra function */
@@ -183,12 +184,12 @@ void swvRayIntersection_Destroy(uint8 *intersection,int32 deleting);   /* 0x0102
 void FUN_0102aaac(int *param_1,int param_2);   /* 0x0102AAAC, no Ghidra function */
 void FUN_0102ab04(int *param_1,int param_2);   /* 0x0102AB04, no Ghidra function */
 void FUN_0102ad0c(int *param_1,int param_2);   /* 0x0102AD0C, no Ghidra function */
-void FUN_0102afac(int *param_1,int param_2);   /* 0x0102AFAC, no Ghidra function */
-void FUN_0102b004(int *param_1,int param_2);   /* 0x0102B004, no Ghidra function */
+void swvAlignmentNodeArray_Destroy(uint8 *array,int32 deleting);   /* 0x0102AFAC GUESS: name, see swv21brew.c */
+void swvAlignmentTrackerList_Destroy(uint8 *list,int32 deleting);   /* 0x0102B004 GUESS: name, see swv21brew.c */
 void swvGraphics3DLightTransformArray_Destroy(uint8 *array,int32 deleting);   /* 0x0102B0C0 GUESS: name, see swv21brew.c */
 void swvGraphics3DLightArray_Destroy(uint8 *array,int32 deleting);   /* 0x0102B13C GUESS: name, see swv21brew.c */
 void swvRaster_Destroy(uint8 *raster,int32 deleting);   /* 0x0102B1E8 GUESS: name, see swv21brew.c */
-void FUN_0102b204(int *param_1,int param_2);   /* 0x0102B204, no Ghidra function */
+void swvM3GReader_Destroy(uint8 *reader,int32 deleting);   /* 0x0102B204 GUESS: name, see swv21brew.c */
 void swvCleanupStack_Destroy(uint8 *stack,int32 deleting);   /* 0x0102B428, no Ghidra function */
 void swvMorphTargetArray_Destroy(uint8 *array,int32 deleting);   /* 0x0102B9E4 GUESS: name, see swv21brew.c */
 void swvM3GObjectTable_Destroy(uint8 *array,int32 deleting);   /* 0x0102BA3C GUESS: name, see swv21brew.c */
@@ -1054,7 +1055,7 @@ void FUN_01029994(undefined4 param_1,int param_2);
 void swvProceduralImage_DestroyArray(uint8 *holder,int32 deleting);   /* 0x010299A0 GUESS: name, see swv21brew.c */
 void FUN_01029a10(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void swvObject3D_Destroy(uint8 *object,int32 deleting);   /* 0x01029A54 GUESS: name, see swv21brew.c */
-void FUN_01029ac0(int *param_1,int param_2);
+void swvPickState_Destroy(uint8 *pick,int32 deleting);   /* 0x01029AC0 GUESS: name, see swv21brew.c */
 void FUN_01029bf4(undefined4 param_1,int param_2);
 void swvArray_Destroy(uint8 *array,int32 deleting);   /* 0x01029C00 GUESS: name, see swv21brew.c */
 void FUN_01029c14(int *param_1,int param_2);
@@ -1847,7 +1848,7 @@ static const int32 TRIANGLE_NEXT_VERTEX_TABLE[3] = { 1, 2, 0 };   /* 0x01042828:
 #define DATA_AT_01001E5C_OFFSET_9 0xFFFD83C4   /* was DAT_01029ab8 (word at 0x01029AB8); PC-relative offset: + 0x1029a98 (the pc) = 0x01001E5C */
 #define DATA_AT_0100203C_OFFSET_16 0xFFFD859C   /* was DAT_01029abc (word at 0x01029ABC); PC-relative offset: + 0x1029aa0 (the pc) = 0x0100203C */
 #define DATA_AT_010025E8_OFFSET_2 0xFFFD8AFC   /* was DAT_01029b4c (word at 0x01029B4C); PC-relative offset: + 0x1029aec (the pc) = 0x010025E8 */
-#define INTEGER_10888 0x00002A88   /* was DAT_01029b50 (word at 0x01029B50); integer 10888 */
+#define ADDRESS_OF_swvRaySegment_Destroy_OFFSET_4 0x00002A88   /* was DAT_01029b50 (word at 0x01029B50); PC-relative offset: + 0x1029afc (the pc) = 0x0102C584 */
 #define DATA_AT_0100203C_OFFSET_17 0xFFFD850C   /* was DAT_01029b54 (word at 0x01029B54); PC-relative offset: + 0x1029b30 (the pc) = 0x0100203C */
 #define DATA_AT_0100203C_OFFSET_18 0xFFFD8430   /* was DAT_01029c10 (word at 0x01029C10); PC-relative offset: + 0x1029c0c (the pc) = 0x0100203C */
 #define DATA_AT_01001EC0_OFFSET_2 0xFFFD8294   /* was DAT_01029c64 (word at 0x01029C64); PC-relative offset: + 0x1029c2c (the pc) = 0x01001EC0 */
@@ -2482,6 +2483,9 @@ static const int32 TRIANGLE_NEXT_VERTEX_TABLE[3] = { 1, 2, 0 };   /* 0x01042828:
 #define DATA_AT_010023F8_OFFSET_2 0xFFFD8318   /* was DAT_0102a130 (word at 0x0102A130); PC-relative offset: + 0x102a0e0 (the pc) = 0x010023F8 */
 #define DATA_AT_01001E5C_OFFSET_12 0xFFFD7D58   /* was DAT_0102a134 (word at 0x0102A134); PC-relative offset: + 0x102a104 (the pc) = 0x01001E5C */
 #define DATA_AT_0100203C_OFFSET_47 0xFFFD7EF8   /* was DAT_0102a150 (word at 0x0102A150); PC-relative offset: + 0x102a144 (the pc) = 0x0100203C */
+#define DATA_AT_010020F4_OFFSET 0xFFFD7E60   /* word at 0x0102A2E8 (no Ghidra function); PC-relative offset: + 0x102a294 (the pc) = 0x010020F4 */
+#define DATA_AT_01001E5C_OFFSET_15 0xFFFD7B80   /* word at 0x0102A2EC (no Ghidra function); PC-relative offset: + 0x102a2dc (the pc) = 0x01001E5C */
+#define DATA_AT_0100203C_OFFSET_69 0xFFFD7D58   /* word at 0x0102A2F0 (no Ghidra function); PC-relative offset: + 0x102a2e4 (the pc) = 0x0100203C */
 #define DATA_AT_01001FAC_OFFSET_6 0xFFFD7AC4   /* was DAT_0102a52c (word at 0x0102A52C); PC-relative offset: + 0x102a4e8 (the pc) = 0x01001FAC */
 #define DATA_AT_0100203C_OFFSET_48 0xFFFD7B30   /* was DAT_0102a530 (word at 0x0102A530); PC-relative offset: + 0x102a50c (the pc) = 0x0100203C */
 #define DATA_AT_010021AC_OFFSET_2 0xFFFD7C60   /* word at 0x0102A5A8 (no Ghidra function); PC-relative offset: + 0x102a54c (the pc) = 0x010021AC */

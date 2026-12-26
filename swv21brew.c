@@ -35198,30 +35198,41 @@ void swvObject3D_Destroy(uint8 *object,int32 deleting)
     helper_free(object);
 }
 
-/* ==== 0x01029AC0  (file offset 0x29AC0)  FUN_01029ac0 ================================================ */
-void FUN_01029ac0(int *param_1,int param_2)
+/* ==== 0x01029AC0  (file offset 0x29AC0)  swvPickState_Destroy ======================================== */
+/* GUESS: name. The pick state's destructor (slot +0x0 of its engine vtable 0x01001E58; Ghidra has the
+   function). The pick state: 0x3c bytes, made once by FUN_010126d0 and kept in the engine globals
+   (FUN_0102ecec) +0x2c; FUN_0100f7b0 hands it to the pick calls (+0x30 the camera, +0x38 the scope). At +4
+   an embedded segment stack (vtable 0x010025FC, slot +0 FUN_0102bd4c) whose own +4 is an engine dynamic
+   array of 0x18-byte ray segments (pick +8: vtable 0x010025E8, slot +0 FUN_0102bcd0; items +0xc, count
+   +0x10, capacity +0x14); at +0x18 the current ray segment (FUN_01029878 zeroes it). Destroys the segment
+   at +0x18 (swvRaySegment_Destroy, deleting 0); tears the stack's array down inline (its vtable stored,
+   FUN_01000474 with the element size 0x18 and swvRaySegment_Destroy on the items and, when the count is
+   -1, swvArray_Reserve's move under way, on the new buffer at +0x14); then the root table 0x0100203C at
+   +8, +4 and +0 (its own vtable is not stored first) and, when deleting is set, the pick state freed
+   (helper_free's second entry, 0x0102990c; a tail jump at 0x01029b44, which Ghidra took in). Evidence:
+   0x01029ac0 - 0x01029b48 (`add r0, r0, #0x18` / `mov r1, #0` / `bl 0x0102c584`, `str r0, [r5, #8]`, `mov
+   r1, #0x18` / `ldr r0, [r5, #0xc]` / `bl 0x01000474`, `cmn r0, #1` and the same call under eq on +0x14,
+   `str r0, [r4]` / `str r0, [r6]` / `str r0, [r5]`, `cmp r8, #0` / `bne 0x0102990c`; the literal
+   0x01029b50 is swvRaySegment_Destroy's PC-relative offset, not an integer). Verified against the binary
+   under emulation (unicorn, callees stubbed): 2,500 cases with the other five, the same. */
+void swvPickState_Destroy(uint8 *pick,int32 deleting)
 
 {
-  int iVar1;
-  
-  swvRaySegment_Destroy((uint32 *)(param_1 + 6),0);
-  iVar1 = INTEGER_10888;
-  param_1[2] = DATA_AT_010025E8_OFFSET_2 + 0x1029aec;
-  FUN_01000474(param_1[3],0x18,iVar1 + 0x1029afc,0);
-  if (param_1[4] == -1) {
-    FUN_01000474(param_1[5],0x18);
-  }
-  iVar1 = DATA_AT_0100203C_OFFSET_17 + 0x1029b30;
-  param_1[2] = iVar1;
-  param_1[1] = iVar1;
-  *param_1 = iVar1;
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  uint32 destroy;
+  uint32 base;
+
+  swvRaySegment_Destroy((uint32 *)(pick + 0x18),0);
+  destroy = ADDRESS_OF_swvRaySegment_Destroy_OFFSET_4 + 0x1029afc;
+  *(uint32 *)(pick + 8) = DATA_AT_010025E8_OFFSET_2 + 0x1029aec;
+  FUN_01000474(*(int *)(pick + 0xc),0x18,destroy,0);
+  if (*(int32 *)(pick + 0x10) == -1)
+    FUN_01000474(*(int *)(pick + 0x14),0x18,destroy,0);
+  base = DATA_AT_0100203C_OFFSET_17 + 0x1029b30;
+  *(uint32 *)(pick + 8) = base;
+  *(uint32 *)(pick + 4) = base;
+  *(uint32 *)pick = base;
+  if (deleting != 0)
+    helper_free(pick);
 }
 
 /* ==== 0x01029B58  (file offset 0x29B58)  FUN_01029b58 ================================================ */
@@ -35489,48 +35500,69 @@ void swvByteString_Destroy(uint8 *string,int32 deleting)
     helper_free(string);
 }
 
-/* ==== 0x01029FF8  (file offset 0x29FF8)  FUN_01029ff8 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x0100201C +0x0;
-   written from its disassembly (0x01029ff8 - 0x0102a11c). Destructor (GUESS): its class's vtables (+0,
-   and at +4 the second one, 8 bytes on); the object at +0xa8 deleted and cleared; the native objects at
-   +0xac and in the array at +0xf8 (count +0xfc) released (swv_NativeRelease); the containers at +0x104
-   (0x44-byte elements, FUN_01000474) and +0xf4; then the base class's vtables and, when param_2 is set,
-   frees the object (helper_free's second entry, 0x0102990c; a tail jump). */
-void FUN_01029ff8(int *param_1,int param_2)
+/* ==== 0x01029FF8  (file offset 0x29FF8)  swvGraphics3D_Destroy ======================================= */
+/* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
+   only through slot +0x0 of the engine vtable 0x0100201C: the Graphics3D native object's destructor
+   (swv_types.h, Graphics3D; constructor FUN_01027eec). Its two tables stored again (0x0100201C at +0, 8
+   bytes on at +4); the renderer (+0xa8) deleted (its slot +0 with deleting 1) and cleared; the current
+   camera (+0xac) released (swv_NativeRelease on its +4) when set, then each light of the light array
+   (+0xf4: items +0xf8, count +0xfc, reloaded each time) the same way; the light transform array (+0x104)
+   torn down inline (swvGraphics3DLightTransformArray_Destroy's body: FUN_01000474 with 0x44 and
+   swv_Matrix4Destroy on the items +0x108 and, when +0x10c is -1, on +0x110), then the light array's
+   (swvGraphics3DLightArray_Destroy's body: helper_free on +0xf8 and, when +0xfc is -1, on +0x100), each
+   ending with the root table 0x0100203C; then the base class's second table 0x01001E5C at +4, the root
+   table at +0 and, when deleting is set, the object freed (helper_free's second entry, 0x0102990c; a tail
+   jump at 0x0102a118). Evidence: 0x01029ff8 - 0x0102a11c (`str r0, [r4]` / `add r0, r0, #8` / `str r0,
+   [r4, #4]`, `ldr r0, [r4, #0xa8]` / `blxne r2` with r1 1, `str r0, [r4, #0xa8]` with 0, `addne r0, r0,
+   #4` / `blne 0x01019f28` on +0xac and in the loop on +0xf8 (count `ldr r0, [r4, #0xfc]` at the test), `bl
+   0x01000474` / `bleq 0x01000474`, `bl 0x01029908` / `bleq 0x01029908`, `str r1, [r4, #4]`, `str r6,
+   [r4]`, `cmp r7, #0` / `bne 0x0102990c`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 2,500 cases with the other five, the same. */
+void swvGraphics3D_Destroy(uint8 *g3d,int32 deleting)
 
 {
-  int *piVar1;
-  int iVar2;
+  uint32 table = DATA_AT_0100201C_OFFSET_2 + 0x102a010;
+  uint8 *renderer;
+  uint8 *camera;
+  uint8 *light;
+  uint32 destroy;
+  uint32 base;
+  int32 vtable;
+  int32 i;
 
-  *param_1 = DATA_AT_0100201C_OFFSET_2 + 0x102a010;
-  param_1[1] = DATA_AT_0100201C_OFFSET_2 + 0x102a010 + 8;
-  piVar1 = (int *)param_1[0x2a];
-  if (piVar1 != (int *)0x0)
-    /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by the
-       object's class); slot 0 is the destructor */
-    (*(code *)(*(int *)*piVar1 + *piVar1))(piVar1,1);
-  param_1[0x2a] = 0;
-  if (param_1[0x2b] != 0)
-    swv_NativeRelease((int *)(param_1[0x2b] + 4));
-  for (iVar2 = 0; iVar2 < param_1[0x3f]; iVar2 = iVar2 + 1) {
-    if (*(int *)(param_1[0x3e] + iVar2 * 4) != 0)
-      swv_NativeRelease((int *)(*(int *)(param_1[0x3e] + iVar2 * 4) + 4));
+  *(uint32 *)g3d = table;
+  *(uint32 *)(g3d + 4) = table + 8;
+  renderer = *(uint8 **)(g3d + 0xa8);
+  if (renderer != NULL) {
+    vtable = *(int32 *)renderer;
+    /* engine virtual call, slot +0x0: the renderer's destructor, deleting (1) */
+    (*(code *)(*(int32 *)vtable + vtable))(renderer,1);
   }
-  param_1[0x41] = DATA_AT_010023E4_OFFSET_2 + 0x102a08c;
-  FUN_01000474(param_1[0x42],0x44,ADDRESS_OF_swv_Matrix4Destroy_OFFSET_2 + 0x102a09c,0);
-  if (param_1[0x43] == -1)
-    FUN_01000474(param_1[0x44],0x44,ADDRESS_OF_swv_Matrix4Destroy_OFFSET_2 + 0x102a09c,0);
-  param_1[0x41] = DATA_AT_0100203C_OFFSET_46 + 0x102a0d0;
-  param_1[0x3d] = DATA_AT_010023F8_OFFSET_2 + 0x102a0e0;
-  helper_free((void *)param_1[0x3e]);
-  if (param_1[0x3f] == -1)
-    helper_free((void *)param_1[0x40]);
-  param_1[0x3d] = DATA_AT_0100203C_OFFSET_46 + 0x102a0d0;
-  param_1[1] = DATA_AT_01001E5C_OFFSET_12 + 0x102a104;
-  *param_1 = DATA_AT_0100203C_OFFSET_46 + 0x102a0d0;
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  *(uint8 **)(g3d + 0xa8) = NULL;
+  camera = *(uint8 **)(g3d + 0xac);
+  if (camera != NULL)
+    swv_NativeRelease(camera + 4);
+  for (i = 0; i < *(int32 *)(g3d + 0xfc); i++) {
+    light = (*(uint8 ***)(g3d + 0xf8))[i];
+    if (light != NULL)
+      swv_NativeRelease(light + 4);
+  }
+  destroy = ADDRESS_OF_swv_Matrix4Destroy_OFFSET_2 + 0x102a09c;
+  *(uint32 *)(g3d + 0x104) = DATA_AT_010023E4_OFFSET_2 + 0x102a08c;
+  FUN_01000474(*(int *)(g3d + 0x108),0x44,destroy,0);
+  if (*(int32 *)(g3d + 0x10c) == -1)
+    FUN_01000474(*(int *)(g3d + 0x110),0x44,destroy,0);
+  base = DATA_AT_0100203C_OFFSET_46 + 0x102a0d0;
+  *(uint32 *)(g3d + 0x104) = base;
+  *(uint32 *)(g3d + 0xf4) = DATA_AT_010023F8_OFFSET_2 + 0x102a0e0;
+  helper_free(*(void **)(g3d + 0xf8));
+  if (*(int32 *)(g3d + 0xfc) == -1)
+    helper_free(*(void **)(g3d + 0x100));
+  *(uint32 *)(g3d + 0xf4) = base;
+  *(uint32 *)(g3d + 4) = DATA_AT_01001E5C_OFFSET_12 + 0x102a104;
+  *(uint32 *)g3d = base;
+  if (deleting != 0)
+    helper_free(g3d);
 }
 
 /* ==== 0x0102A138  (file offset 0x2A138)  FUN_0102a138 ================================================ */
@@ -35545,6 +35577,42 @@ void FUN_0102a138(int *param_1,int param_2)
   if (param_2 != 0)
     helper_free(param_1);
   return;
+}
+
+/* ==== 0x0102A280  (file offset 0x2A280)  swvM3GParser_Destroy ======================================== */
+/* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
+   (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x010020F4: the destructor of
+   the M3G reader's base class (the M3G parser: FUN_01028630 constructs it, tables 0x010020F4 at +0 and
+   0x0100211C at +4; swv_types.h, the M3G reader, fields +0x0c .. +0x6c). Its two tables stored again; the
+   current section reader (+0x10) deleted (its slot +0, swvSection_Destroy and the subclasses', deleting 1)
+   when set; the two file identifiers destroyed, Swerve's (+0x54, swvSwerveIdentifier_Destroy) then the M3G
+   one (+0x48, swvM3GIdentifier_Destroy), both deleting 0; then the root table 0x0100203C at +0 and the
+   base second table 0x01001E5C at +4 (one `stm`). deleting is not read: this slot never frees the object
+   (its only caller, swvM3GReader_Destroy, passes 0 and frees the reader itself). Evidence: 0x0102a280 -
+   0x0102a2e4 (`str r0, [r4]` / `add r0, r0, #0x28` / `str r0, [r4, #4]`, `ldr r0, [r4, #0x10]` / `blxne
+   r2` with r1 1, `add r0, r4, #0x54` / `bl 0x0102a804`, `add r0, r4, #0x48` / `bl 0x0102a7c8`, `stm r4,
+   {r0, r1}`, `pop {r4, pc}`; the literals 0x0102a2e8 - 0x0102a2f0). Verified against the binary under
+   emulation (unicorn, callees stubbed): 2,500 cases with the other five, the same. */
+void swvM3GParser_Destroy(uint8 *parser,int32 deleting)
+
+{
+  uint32 table = DATA_AT_010020F4_OFFSET + 0x102a294;
+  uint8 *section;
+  int32 vtable;
+
+  *(uint32 *)parser = table;
+  *(uint32 *)(parser + 4) = table + 0x28;
+  section = *(uint8 **)(parser + 0x10);
+  if (section != NULL) {
+    vtable = *(int32 *)section;
+    /* engine virtual call, slot +0x0: the section reader's destructor (swvSection_Destroy,
+       swvSectionStored_Destroy or swvSectionZlib_Destroy), deleting (1) */
+    (*(code *)(*(int32 *)vtable + vtable))(section,1);
+  }
+  swvSwerveIdentifier_Destroy(parser + 0x54,0);
+  swvM3GIdentifier_Destroy(parser + 0x48,0);
+  *(uint32 *)parser = DATA_AT_0100203C_OFFSET_69 + 0x102a2e4;
+  *(uint32 *)(parser + 4) = DATA_AT_01001E5C_OFFSET_15 + 0x102a2dc;
 }
 
 /* ==== 0x0102A4CC  (file offset 0x2A4CC)  FUN_0102a4cc ================================================ */
@@ -35915,54 +35983,74 @@ void FUN_0102ad0c(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x0102AFAC  (file offset 0x2AFAC)  FUN_0102afac ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010023CC +0x0;
-   written from its disassembly (0x0102afac - 0x0102aff8). Destructor (GUESS): its class's vtable, frees
-   the buffer at +4 and, when +8 is -1, the one at +0xc; then the base class's vtable and, when param_2
-   is set, frees the object (through helper_free's second entry, 0x0102990c; a tail jump). */
-void FUN_0102afac(int *param_1,int param_2)
+/* ==== 0x0102AFAC  (file offset 0x2AFAC)  swvAlignmentNodeArray_Destroy =============================== */
+/* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
+   only through slot +0x0 of the engine vtable 0x010023CC: the destructor of an alignment tracker's array
+   of aligned nodes (tracker +8; swv_types.h, the alignment reference trackers; made by
+   swvAlignment_RegisterReference, swvArray_Construct then the vtable; the other slots: +0x8 FUN_01008a1c
+   moves, +0xc FUN_010036f4 allocates, +0x10 FUN_01009cf4 frees, the elements being plain node pointers).
+   The same body as swvWordArray_Destroy: its vtable stored again, the items (+4) freed and, when the count
+   (+8) is -1 (swvArray_Reserve's move under way), the new buffer at +0xc; then the root table 0x0100203C
+   and, when deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail jump at
+   0x0102aff4). Not called directly: swvAlignmentTracker_Destroy tears the array down inline. Evidence:
+   0x0102afac - 0x0102aff8 (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0,
+   [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` / `movne r0, r4` / `bne 0x0102990c`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 2,500 cases with the other five,
+   the same. */
+void swvAlignmentNodeArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_010023CC_OFFSET_3 + 0x102afc4;
-  helper_free((void *)param_1[1]);
-  if (param_1[2] == -1)
-    helper_free((void *)param_1[3]);
-  *param_1 = DATA_AT_0100203C_OFFSET_53 + 0x102afe8;
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  *(uint32 *)array = DATA_AT_010023CC_OFFSET_3 + 0x102afc4;
+  helper_free(*(void **)(array + 4));
+  if (*(int32 *)(array + 8) == -1)
+    helper_free(*(void **)(array + 0xc));
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_53 + 0x102afe8;
+  if (deleting != 0)
+    helper_free(array);
 }
 
-/* ==== 0x0102B004  (file offset 0x2B004)  FUN_0102b004 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010023E0 +0x0;
-   written from its disassembly (0x0102b004 - 0x0102b0b0). Destructor (GUESS): its class's vtable; each
-   object of the array at +8 (count +0xc) deleted (its virtual slot 0 with 1) and its entry cleared; the
-   member container at +4; then the base class's vtable and, when param_2 is set, frees the object
-   (helper_free's second entry, 0x0102990c; a tail jump). */
-void FUN_0102b004(int *param_1,int param_2)
+/* ==== 0x0102B004  (file offset 0x2B004)  swvAlignmentTrackerList_Destroy ============================= */
+/* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
+   only through slot +0x0 of the engine vtable 0x010023E0: the alignment tracker list's destructor
+   (swv_types.h, the alignment reference trackers; 0x14 bytes, swvAlignment_Trackers makes it). Its vtable
+   stored again; each tracker of its array (+4: items +8, count +0xc, both reloaded each time) deleted (its
+   slot +0, swvAlignmentTracker_Destroy, with deleting 1) when set, and its entry cleared; the array torn
+   down inline (swvAlignmentTrackerArray_Destroy's body: its vtable 0x01002664, helper_free on the items
+   and, when the count is -1, on +0x10); then the root table 0x0100203C at +4 and +0 and, when deleting is
+   set, the list freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b0ac). Evidence:
+   0x0102b004 - 0x0102b0b0 (`str r0, [r5]`, `ldr r0, [r5, #8]` / `add r0, r0, r4, lsl #2` / `ldr r0, [r0]`,
+   `movne r1, #1` / `blxne r2`, `str r6, [r0]` with 0, `ldr r0, [r5, #0xc]` / `cmp r0, r4` / `bgt`, `str
+   r0, [r5, #4]`, `bl 0x01029908` / `bleq 0x01029908`, `str r0, [r4]` / `str r0, [r5]`, `cmp r7, #0` / `bne
+   0x0102990c`). Verified against the binary under emulation (unicorn, callees stubbed): 2,500 cases with
+   the other five, the same. */
+void swvAlignmentTrackerList_Destroy(uint8 *list,int32 deleting)
 
 {
-  int iVar1;
-  int *piVar2;
+  uint8 *tracker;
+  uint32 base;
+  int32 vtable;
+  int32 i;
 
-  *param_1 = DATA_AT_010023E0_OFFSET_2 + 0x102b01c;
-  for (iVar1 = 0; iVar1 < param_1[3]; iVar1 = iVar1 + 1) {
-    piVar2 = *(int **)(param_1[2] + iVar1 * 4);
-    if (piVar2 != (int *)0x0)
-      /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by
-         the object's class); slot 0 is the destructor */
-      (*(code *)(*(int *)*piVar2 + *piVar2))(piVar2,1);
-    *(int *)(param_1[2] + iVar1 * 4) = 0;
+  *(uint32 *)list = DATA_AT_010023E0_OFFSET_2 + 0x102b01c;
+  for (i = 0; i < *(int32 *)(list + 0xc); i++) {
+    tracker = (*(uint8 ***)(list + 8))[i];
+    if (tracker != NULL) {
+      vtable = *(int32 *)tracker;
+      /* engine virtual call, slot +0x0: the tracker's destructor (swvAlignmentTracker_Destroy),
+         deleting (1) */
+      (*(code *)(*(int32 *)vtable + vtable))(tracker,1);
+    }
+    (*(uint8 ***)(list + 8))[i] = NULL;
   }
-  param_1[0x1] = DATA_AT_01002664_OFFSET_2 + 0x102b078;
-  helper_free((void *)param_1[0x2]);
-  if (param_1[0x3] == -1)
-    helper_free((void *)param_1[0x4]);
-  param_1[0x1] = DATA_AT_0100203C_OFFSET_54 + 0x102b09c;
-  *param_1 = DATA_AT_0100203C_OFFSET_54 + 0x102b09c;
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  *(uint32 *)(list + 4) = DATA_AT_01002664_OFFSET_2 + 0x102b078;
+  helper_free(*(void **)(list + 8));
+  if (*(int32 *)(list + 0xc) == -1)
+    helper_free(*(void **)(list + 0x10));
+  base = DATA_AT_0100203C_OFFSET_54 + 0x102b09c;
+  *(uint32 *)(list + 4) = base;
+  *(uint32 *)list = base;
+  if (deleting != 0)
+    helper_free(list);
 }
 
 /* ==== 0x0102B0C0  (file offset 0x2B0C0)  swvGraphics3DLightTransformArray_Destroy ==================== */
@@ -35975,10 +36063,10 @@ void FUN_0102b004(int *param_1,int param_2)
    (FUN_01000474 with the element size and swv_Matrix4Destroy, deleting 0) and, when the count (+8) is -1
    (swvArray_Reserve's move under way), the new buffer at +0xc the same way; then the root table 0x0100203C
    and, when deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail jump at
-   0x0102b128). Not called directly: the Graphics3D destructor FUN_01029ff8 tears the array down inline.
-   Evidence: 0x0102b0c0 - 0x0102b12c (`str r0, [r4]`, `mov r3, #0` / `mov r2, r5` / `mov r1, #0x44` / `ldr
-   r0, [r4, #4]` / `bl 0x01000474`, `cmn r0, #1` and the same call under eq on +0xc, `str r0, [r4]`, `cmp
-   r6, #0` / `movne r0, r4` / `bne 0x0102990c`). Verified against the binary under emulation (unicorn,
+   0x0102b128). Not called directly: the Graphics3D destructor swvGraphics3D_Destroy tears the array down
+   inline. Evidence: 0x0102b0c0 - 0x0102b12c (`str r0, [r4]`, `mov r3, #0` / `mov r2, r5` / `mov r1, #0x44`
+   / `ldr r0, [r4, #4]` / `bl 0x01000474`, `cmn r0, #1` and the same call under eq on +0xc, `str r0, [r4]`,
+   `cmp r6, #0` / `movne r0, r4` / `bne 0x0102990c`). Verified against the binary under emulation (unicorn,
    FUN_01000474 and helper_free stubbed): 1,500 cases with the other two, the same. */
 void swvGraphics3DLightTransformArray_Destroy(uint8 *array,int32 deleting)
 
@@ -36003,10 +36091,10 @@ void swvGraphics3DLightTransformArray_Destroy(uint8 *array,int32 deleting)
    stored again, the items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under way),
    the new buffer at +0xc; then the root table 0x0100203C and, when deleting is set, the array freed
    (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b184). Not called directly: the Graphics3D
-   destructor FUN_01029ff8 tears the array down inline. Evidence: 0x0102b13c - 0x0102b188 (`str r0, [r4]`,
-   `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str
-   r0, [r4]`, `cmp r5, #0` / `movne r0, r4` / `bne 0x0102990c`). Verified against the binary under
-   emulation (unicorn, helper_free stubbed): 1,500 cases with the other two, the same. */
+   destructor swvGraphics3D_Destroy tears the array down inline. Evidence: 0x0102b13c - 0x0102b188 (`str
+   r0, [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq
+   0x01029908`, `str r0, [r4]`, `cmp r5, #0` / `movne r0, r4` / `bne 0x0102990c`). Verified against the
+   binary under emulation (unicorn, helper_free stubbed): 1,500 cases with the other two, the same. */
 void swvGraphics3DLightArray_Destroy(uint8 *array,int32 deleting)
 
 {
@@ -36066,47 +36154,66 @@ void swvRaster_Destroy(uint8 *raster,int32 deleting)
     helper_free(raster);
 }
 
-/* ==== 0x0102B204  (file offset 0x2B204)  FUN_0102b204 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002410 +0x0;
-   written from its disassembly (0x0102b204 - 0x0102b310). Destructor (GUESS): its class's vtables (+0,
-   and at +4 the second one, 0x28 bytes on); the object at +0xe0 deleted; each native object of the
-   array at +0xa4 (count +0xa8) released (swv_NativeRelease); FUN_01029cc4 on +0xd0 and +0xc0; the
-   containers at +0xb0 and +0xa0; swvM3GRecord_Destroy on +0x7c and FUN_0102a280 on the object; then, when
-   param_2 is set, frees the object (helper_free's second entry, 0x0102990c; a tail jump). */
-void FUN_0102b204(int *param_1,int param_2)
+/* ==== 0x0102B204  (file offset 0x2B204)  swvM3GReader_Destroy ======================================== */
+/* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
+   only through slot +0x0 of the engine vtable 0x01002410: the M3G reader's destructor (swv_types.h, the
+   M3G reader; swvM3GReader_Construct builds what it tears down). Its two tables stored again (0x01002410
+   at +0, 0x28 bytes on, 0x01002438, at +4); the native Header object (+0xe0) deleted (its slot +0,
+   swvM3GHeader_Destroy, deleting 1) when set; each loaded object of the object table (+0xa0: items +0xa4,
+   count +0xa8, reloaded each time) released (swv_NativeRelease on its +4) when set; the External
+   References' and root-level indices (+0xd0, +0xc0: vtable 0x01001EE8, its slot +0 FUN_01029cc4 called
+   directly, deleting 0); the referenced flags (+0xb0, vtable 0x01001EC0) and the object table (vtable
+   0x01002598, swvM3GObjectTable_Destroy's body) torn down inline (helper_free on the items and, when the
+   count is -1, on the new buffer), each ending with the root table 0x0100203C; the record stream (+0x7c,
+   swvM3GRecord_Destroy, deleting 0) and the base class's part (swvM3GParser_Destroy, deleting 0;
+   swvM3GReader_Construct's FUN_01028630 builds it); then, when deleting is set, the reader freed
+   (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b30c). Evidence: 0x0102b204 - 0x0102b310
+   (`str r0, [r4]` / `add r0, r0, #0x28` / `str r0, [r4, #4]`, `ldr r0, [r4, #0xe0]` / `blxne r2` with r1
+   1, `addne r0, r0, #4` / `blne 0x01019f28` in the loop (count `ldr r0, [r4, #0xa8]` at the test), `bl
+   0x01029cc4` on +0xd0 then +0xc0, `str r0, [r4, #0xb0]`, `str r0, [r4, #0xa0]`, each with `bl 0x01029908`
+   / `bleq 0x01029908`, `bl 0x0102b83c` on +0x7c, `bl 0x0102a280` on r4, `cmp r7, #0` / `bne 0x0102990c`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 2,500 cases with the other five,
+   the same. */
+void swvM3GReader_Destroy(uint8 *reader,int32 deleting)
 
 {
-  int *piVar1;
-  int iVar2;
+  uint32 table = DATA_AT_01002410_OFFSET_2 + 0x102b21c;
+  uint8 *header;
+  uint8 *object;
+  uint32 base;
+  int32 vtable;
+  int32 i;
 
-  *param_1 = DATA_AT_01002410_OFFSET_2 + 0x102b21c;
-  param_1[1] = DATA_AT_01002410_OFFSET_2 + 0x102b21c + 0x28;
-  piVar1 = (int *)param_1[0x38];
-  if (piVar1 != (int *)0x0)
-    /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by the
-       object's class); slot 0 is the destructor */
-    (*(code *)(*(int *)*piVar1 + *piVar1))(piVar1,1);
-  for (iVar2 = 0; iVar2 < param_1[0x2a]; iVar2 = iVar2 + 1) {
-    if (*(int *)(param_1[0x29] + iVar2 * 4) != 0)
-      swv_NativeRelease((int *)(*(int *)(param_1[0x29] + iVar2 * 4) + 4));
+  *(uint32 *)reader = table;
+  *(uint32 *)(reader + 4) = table + 0x28;
+  header = *(uint8 **)(reader + 0xe0);
+  if (header != NULL) {
+    vtable = *(int32 *)header;
+    /* engine virtual call, slot +0x0: the Header's destructor (swvM3GHeader_Destroy), deleting (1) */
+    (*(code *)(*(int32 *)vtable + vtable))(header,1);
   }
-  FUN_01029cc4(param_1 + 0x34,0);
-  FUN_01029cc4(param_1 + 0x30,0);
-  param_1[0x2c] = DATA_AT_01001EC0_OFFSET_3 + 0x102b298;
-  helper_free((void *)param_1[0x2d]);
-  if (param_1[0x2e] == -1)
-    helper_free((void *)param_1[0x2f]);
-  param_1[0x2c] = DATA_AT_0100203C_OFFSET_58 + 0x102b2bc;
-  param_1[0x28] = DATA_AT_01002598_OFFSET_2 + 0x102b2cc;
-  helper_free((void *)param_1[0x29]);
-  if (param_1[0x2a] == -1)
-    helper_free((void *)param_1[0x2b]);
-  param_1[0x28] = DATA_AT_0100203C_OFFSET_58 + 0x102b2bc;
-  swvM3GRecord_Destroy((uint8 *)(param_1 + 0x1f),0);
-  FUN_0102a280(param_1,0);
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  for (i = 0; i < *(int32 *)(reader + 0xa8); i++) {
+    object = (*(uint8 ***)(reader + 0xa4))[i];
+    if (object != NULL)
+      swv_NativeRelease(object + 4);
+  }
+  FUN_01029cc4((int *)(reader + 0xd0),0);
+  FUN_01029cc4((int *)(reader + 0xc0),0);
+  *(uint32 *)(reader + 0xb0) = DATA_AT_01001EC0_OFFSET_3 + 0x102b298;
+  helper_free(*(void **)(reader + 0xb4));
+  if (*(int32 *)(reader + 0xb8) == -1)
+    helper_free(*(void **)(reader + 0xbc));
+  base = DATA_AT_0100203C_OFFSET_58 + 0x102b2bc;
+  *(uint32 *)(reader + 0xb0) = base;
+  *(uint32 *)(reader + 0xa0) = DATA_AT_01002598_OFFSET_2 + 0x102b2cc;
+  helper_free(*(void **)(reader + 0xa4));
+  if (*(int32 *)(reader + 0xa8) == -1)
+    helper_free(*(void **)(reader + 0xac));
+  *(uint32 *)(reader + 0xa0) = base;
+  swvM3GRecord_Destroy(reader + 0x7c,0);
+  swvM3GParser_Destroy(reader,0);
+  if (deleting != 0)
+    helper_free(reader);
 }
 
 /* ==== 0x0102B38C  (file offset 0x2B38C)  FUN_0102b38c ================================================ */
@@ -36365,16 +36472,16 @@ void FUN_0102b7e0(int *param_1,int param_2)
 }
 
 /* ==== 0x0102B83C  (file offset 0x2B83C)  swvM3GRecord_Destroy ======================================== */
-/* GUESS: name. The M3G record stream's destructor (slot +0 of its vtable 0x01002554), everything
-   inline: its vtable stored again; the byte array at +4 torn down as swvByteArray_Destroy does (its
-   vtable 0x01001FAC, the items +8 freed and, when the count +0xc is -1, the new buffer +0x10; then the
-   root table 0x0100203C); the root table stored at +0 too and, when deleting is set, the stream freed
-   (helper_free's second entry, 0x0102990c; a tail jump, which Ghidra had read as a jump through
-   g_pHelperFuncs). The objects +0x1c / +0x20 point to are the reader's, not freed. Called directly by
-   the M3G reader's destructor FUN_0102b204 (deleting 0). Evidence: 0x0102b83c - 0x0102b89c (`str r0,
-   [r5]`, `add r4, r5, #4` / `str r0, [r5, #4]`, `ldr r0, [r5, #8]` / `bl 0x01029908`, `ldr r0, [r4,
-   #8]` / `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]` / `str r0, [r5]`,
-   `cmp r6, #0` / `movne r0, r5` / `bne 0x0102990c`). */
+/* GUESS: name. The M3G record stream's destructor (slot +0 of its vtable 0x01002554), everything inline:
+   its vtable stored again; the byte array at +4 torn down as swvByteArray_Destroy does (its vtable
+   0x01001FAC, the items +8 freed and, when the count +0xc is -1, the new buffer +0x10; then the root table
+   0x0100203C); the root table stored at +0 too and, when deleting is set, the stream freed (helper_free's
+   second entry, 0x0102990c; a tail jump, which Ghidra had read as a jump through g_pHelperFuncs). The
+   objects +0x1c / +0x20 point to are the reader's, not freed. Called directly by the M3G reader's
+   destructor swvM3GReader_Destroy (deleting 0). Evidence: 0x0102b83c - 0x0102b89c (`str r0, [r5]`, `add
+   r4, r5, #4` / `str r0, [r5, #4]`, `ldr r0, [r5, #8]` / `bl 0x01029908`, `ldr r0, [r4, #8]` / `cmn r0,
+   #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]` / `str r0, [r5]`, `cmp r6, #0` / `movne
+   r0, r5` / `bne 0x0102990c`). */
 void swvM3GRecord_Destroy(uint8 *record,int32 deleting)
 
 {
@@ -36489,11 +36596,11 @@ void swvMorphTargetArray_Destroy(uint8 *array,int32 deleting)
    allocates, +0x10 FUN_01009dac frees). The same body as swvWordArray_Destroy: its vtable stored again,
    the items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer
    at +0xc; then the root table 0x0100203C and, when deleting is set, the array freed (helper_free's second
-   entry, 0x0102990c; a tail jump at 0x0102ba84). Not called directly: the reader's destructor FUN_0102b204
-   releases the objects and tears the table down inline. Evidence: 0x0102ba3c - 0x0102ba88 (`str r0, [r4]`,
-   `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str
-   r0, [r4]`, `cmp r5, #0` / `movne r0, r4` / `bne 0x0102990c`). Verified against the binary under
-   emulation (unicorn, helper_free stubbed): 1,000 cases, the same. */
+   entry, 0x0102990c; a tail jump at 0x0102ba84). Not called directly: the reader's destructor
+   swvM3GReader_Destroy releases the objects and tears the table down inline. Evidence: 0x0102ba3c -
+   0x0102ba88 (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]`
+   / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` / `movne r0, r4` / `bne 0x0102990c`). Verified against
+   the binary under emulation (unicorn, helper_free stubbed): 1,000 cases, the same. */
 void swvM3GObjectTable_Destroy(uint8 *array,int32 deleting)
 
 {
@@ -36816,11 +36923,11 @@ void FUN_0102bfc8(int *param_1,int param_2)
    frees, the elements being plain pointers). The same body as swvWordArray_Destroy: its vtable stored
    again, the items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under way), the new
    buffer at +0xc; then the root table 0x0100203C and, when deleting is set, the array freed (helper_free's
-   second entry, 0x0102990c; a tail jump at 0x0102c068). Not called directly: FUN_0102b004, the list's
-   destructor, tears the array down inline. Evidence: 0x0102c020 - 0x0102c06c (`str r0, [r4]`, `ldr r0,
-   [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]`,
-   `cmp r5, #0` / `movne r0, r4` / `bne 0x0102990c`). Verified against the binary under emulation (unicorn,
-   helper_free stubbed): 1,000 cases, the same. */
+   second entry, 0x0102990c; a tail jump at 0x0102c068). Not called directly:
+   swvAlignmentTrackerList_Destroy, the list's destructor, tears the array down inline. Evidence:
+   0x0102c020 - 0x0102c06c (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0,
+   [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` / `movne r0, r4` / `bne 0x0102990c`).
+   Verified against the binary under emulation (unicorn, helper_free stubbed): 1,000 cases, the same. */
 void swvAlignmentTrackerArray_Destroy(uint8 *array,int32 deleting)
 
 {
@@ -36963,11 +37070,11 @@ void FUN_0102c37c(int *param_1,int param_2)
    only by address: the element destructor FUN_01000474 is handed for arrays of engine float matrices (0x44
    bytes: 16 float bits and the classification word; swv_Matrix4Assign copies one), the Graphics3D's light
    transforms (vtable 0x010023E4: FUN_01009cfc, swvGraphics3DLightTransformArray_Destroy, and inline in the
-   Graphics3D destructor FUN_01029ff8). A matrix has nothing to clean up: it is freed when deleting is set
-   (helper_free's third entry, 0x01029910, a tail jump at 0x0102c464). The same three instructions as
-   swvRaySegment_Destroy and swvSkinBoneEntry_Destroy. Evidence: 0x0102c460 - 0x0102c468 (`cmp r1, #0` /
-   `bne 0x01029910` / `bx lr`). Verified against the binary under emulation (unicorn, helper_free stubbed):
-   1,500 cases with the other two, the same. */
+   Graphics3D destructor swvGraphics3D_Destroy). A matrix has nothing to clean up: it is freed when
+   deleting is set (helper_free's third entry, 0x01029910, a tail jump at 0x0102c464). The same three
+   instructions as swvRaySegment_Destroy and swvSkinBoneEntry_Destroy. Evidence: 0x0102c460 - 0x0102c468
+   (`cmp r1, #0` / `bne 0x01029910` / `bx lr`). Verified against the binary under emulation (unicorn,
+   helper_free stubbed): 1,500 cases with the other two, the same. */
 void swv_Matrix4Destroy(uint32 *matrix,int32 deleting)
 
 {
@@ -37041,8 +37148,8 @@ void FUN_0102c4d0(int *param_1,int param_2)
    only frees the segment when deleting is set (helper_free's third entry, 0x01029910, a tail jump at
    0x0102c588). r0 at the end is the segment, which nobody reads. Reached by address through FUN_01000474
    from FUN_01009de0 (vtable 0x010025E8 +0x10), FUN_0102bcd0 (0x010025E8 +0x0) and FUN_0102bd4c (0x010025FC
-   +0x0); called once directly, with deleting 0, by FUN_01029ac0 (the pick state's destructor) on the
-   current segment (a no-op the compiler kept). Ghidra read the jump to helper_free as a jump table and
+   +0x0); called once directly, with deleting 0, by swvPickState_Destroy (the pick state's destructor) on
+   the current segment (a no-op the compiler kept). Ghidra read the jump to helper_free as a jump table and
    lost the argument. The same three instructions as swvSkinBoneEntry_Destroy, which follows. Evidence:
    0x0102c584 - 0x0102c58c (`cmp r1, #0` / `bne 0x01029910` / `bx lr`). Verified against the binary under
    emulation (unicorn, helper_free stubbed): 1,000 cases, the same. */

@@ -519,12 +519,14 @@ typedef struct SwvKeyframeSequence {
  * For each node used as an alignment reference the engine keeps a tracker of the nodes aligned to it,
  * so that the reference's destruction can be marked in their alignment blocks (GUESS: the names). The
  * tracker list, made on first use (swvAlignment_Trackers; the engine globals, FUN_0102ecec, +0x28):
- * 0x14 bytes, engine vtable 0x010023E0, at +4 an engine dynamic array (vtable 0x01002664, slot +0
- * swvAlignmentTrackerArray_Destroy; +8 the trackers, +0xc their count, +0x10 the capacity). A
- * tracker: 0x18 bytes, engine vtable 0x01002890 (slot +0 swvAlignmentTracker_Destroy):
+ * 0x14 bytes, engine vtable 0x010023E0 (slot +0 swvAlignmentTrackerList_Destroy), at +4 an engine
+ * dynamic array (vtable 0x01002664, slot +0 swvAlignmentTrackerArray_Destroy; +8 the trackers, +0xc
+ * their count, +0x10 the capacity). A tracker: 0x18 bytes, engine vtable 0x01002890 (slot +0
+ * swvAlignmentTracker_Destroy):
  *   +0x04             the reference node (a plain pointer: no reference count is taken)
- *   +0x08             an engine dynamic array (vtable 0x010023CC) of the aligned nodes: +0xc the
- *                     items, +0x10 the count, +0x14 the capacity
+ *   +0x08             an engine dynamic array (vtable 0x010023CC, slot +0
+ *                     swvAlignmentNodeArray_Destroy) of the aligned nodes: +0xc the items, +0x10 the
+ *                     count, +0x14 the capacity
  * swvNode_SetAlignmentValue unregisters the node (swvAlignment_Unregister: out of the trackers of its old
  * references, an emptied tracker destroyed), then registers it with the tracker of each new non-NULL
  * reference (swvAlignment_Register, swvAlignment_RegisterReference: found or made). The Node destructor
@@ -767,11 +769,11 @@ typedef struct SwvKeyframeSequence {
 
 /* ---- the M3G reader, the Loader's stream parser (no struct yet) ------------------------------------
  * 0xe8 bytes (swvM3GReader_New / swvM3GReader_Construct); its engine vtables 0x01002410 at +0 and
- * 0x01002438 at +4. Its slots: +0x04 swvM3GReader_Begin, +0x08 swvM3GReader_Feed, +0x0c
- * swvM3GReader_End, +0x10 swvM3GReader_Fail, +0x14 swvM3GReader_State, +0x18 the record reader
- * (FUN_010157e8), +0x20 swvM3GReader_CollectRoots, +0x24 swvM3GReader_HasExternalReferences. Its fields
- * (GUESS: the names; the file format's parts, M3G file format sections 5 - 7, from swvM3GReader_Feed and
- * FUN_010157e8):
+ * 0x01002438 at +4. Its slots: +0x00 swvM3GReader_Destroy, +0x04 swvM3GReader_Begin, +0x08
+ * swvM3GReader_Feed, +0x0c swvM3GReader_End, +0x10 swvM3GReader_Fail, +0x14 swvM3GReader_State, +0x18
+ * the record reader (FUN_010157e8), +0x20 swvM3GReader_CollectRoots, +0x24
+ * swvM3GReader_HasExternalReferences. Its fields (GUESS: the names; the file format's parts, M3G file
+ * format sections 5 - 7, from swvM3GReader_Feed and FUN_010157e8):
  *   +0x0c             the first error code (-1 while there is none; swvM3GReader_Fail)
  *   +0x10             the current section's reader (swvSection_CreateStored / swvSection_CreateZlib)
  *   +0x14             0 for an M3G file identifier, 1 for Swerve's own ("\xbbSWERVE\xab\r\n\x1a\n");
@@ -1070,9 +1072,9 @@ typedef struct SwvRect {
  * the camera's scope; +0x36c the VertexBuffer drawn; +0x98c the light list (swvRenderer_BindLights: an
  * engine dynamic array of 0x90-byte entries, items +0x990, count +0x994, one per light that adds to the
  * draw); +0x9c0 the World drawn.
- * The Graphics3D native object (class 25, first table 0x0100201C, constructor FUN_01027eec; +0xa8 its
- * renderer, made by swv_Graphics3D_New) has the target, clip and viewport fields (an earlier reading gave
- * them to the renderer; GUESS: the names; each rectangle an SwvRect):
+ * The Graphics3D native object (class 25, first table 0x0100201C: +0 swvGraphics3D_Destroy; constructor
+ * FUN_01027eec; +0xa8 its renderer, made by swv_Graphics3D_New) has the target, clip and viewport fields
+ * (an earlier reading gave them to the renderer; GUESS: the names; each rectangle an SwvRect):
  *   +0x0c             the target's rectangle: 0, 0, its width and height (swv_Graphics3D_bindTarget,
  *                     swvGraphics3D_BindImageValue)
  *   +0x1c / +0x20     the target's row stride (bytes) and pixels (RGB565; swvGraphics3D_SetTargetPixels
