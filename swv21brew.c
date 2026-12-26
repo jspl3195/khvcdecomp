@@ -2933,7 +2933,7 @@ int32 swvObject3D_AnimateValue(uint8 *object,int32 worldTime,int32 pass)
   vtable = *(int32 *)object;
   /* engine virtual call, slot +0x14 (a tail call): by the object's class, from the static engine
      vtables: 0x01003a1c in most classes, Group's FUN_01003b00, World's FUN_01003be8; the renderer's
-     (0x01002398) FUN_01005104, the M3G reader's (0x01002410) swvM3GReader_State */
+     (0x01002398) swvRenderer_ClearBackground, the M3G reader's (0x01002410) swvM3GReader_State */
   result = (*(code *)(*(int32 *)(vtable + 0x14) + vtable))(object,worldTime,validity,pass);
   return result;
 }
@@ -3827,556 +3827,388 @@ void swvCleanupFrame_DestroyAll(uint8 *frame)
   }
 }
 
-/* ==== 0x01005104  (file offset 0x05104)  FUN_01005104 ================================================ */
-/* GUESS (not yet rewritten): the Background clear (JSR-184 1.1, Graphics3D.clear) of the viewport in
-   param_1 (+4 the target, +8 the rasteriser) with the Background param_2 (NULL: the colour and alpha are
-   cleared to 0 and the depth cleared too, the spec's defaults of transparent black and the maximum depth):
-   +0x1c the ARGB colour, +0x20 the image, +0x24 / +0x28 the x / y image modes (JSR-184 1.1, Background:
-   0x20 BORDER, 0x21 REPEAT), +0x2c .. +0x38 the crop rectangle, +0x3c / +0x40 the colour and depth clear
-   enables (+0x40 gates the depth clear at the end). With a BORDER image it fills the strips around it with
-   the colour (swv_FillRect: above, below, left, right) and draws the image (swvRaster_SetImageTexture,
-   swvRaster_DrawBackgroundImage); without one, swv_FillRect over the whole viewport. With the depth clear
-   on it ends by setting the z-buffer (swvRenderer_DepthBuffer) to 0xffff. Differs from 1.1 (GUESS: left to
-   its callers): no error -1301 (IllegalArgumentException) here for a background image in another format
-   than the target, nor -1300 (IllegalStateException) when no target is bound. */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-undefined4 FUN_01005104(int param_1,int param_2,int param_3)
+/* ==== 0x01005104  (file offset 0x05104)  swvRenderer_ClearBackground ================================= */
+/* GUESS: name. The renderer's (0x01002398) vtable +0x14, the Background clear (JSR-184 1.1,
+   Graphics3D.clear(Background background) and the World's background in render(World):
+   swvGraphics3D_ClearValue passes camera NULL, swvRenderer_RenderWorld the active camera) of the viewport
+   cut to the target, in the bound Graphics3D (+4; rectangles swv_types.h): nothing when that is empty
+   (+0x80, made again first by swvGraphics3D_ClipViewport when +0x7c asks; the binary checks +0x7c three
+   times). The area: left / top the clipped viewport's (+0x6c / +0x70) less the clipped target's (+0x34 /
+   +0x38), right / bottom those plus its width and height; the target's first pixel +0x44 (RGB565), row
+   stride +0x1c, alpha plane +0x8c (stride +0x88). With no Background (the spec's defaults) the colour and
+   alpha are cleared to 0 and the depth cleared. With one (swv_types.h): the colour clear (+0x3c) and the
+   depth clear (+0x40) enables, and for a camera, a drawable projection (renderer +0x104 0) and a
+   DepthImage image (its vtable +0x2c gives 0x18) the image's depth plane to copy too. Neither enable:
+   nothing; no colour clear and no DepthImage: the depth clear alone. Without an image the area is filled
+   with the colour (its RGB565, swv_ColourFromRGB / swv_ColourToRGB565, along the first row, then that row
+   copied down) and the alpha plane with its alpha byte (+0x1c >> 24). With an image that covers the target
+   1:1 (its +0x2c -1 or its +0x20 + +0x2c 0, GUESS; its height and width, vtable +0x28 / +0x24, the clipped
+   target's; the crop rectangle, +0x2c .. +0x38, rounded and clamped by FUN_01038644, GUESS, 0, 0 and the
+   image's size; the viewport, +0x58 .. +0x64, all of the target; an RGB image, +0x40 99; the stride two
+   bytes a pixel) its pixels (vtable +0x30) are copied whole and a DepthImage's converted plane
+   (swvDepthImage_ConvertDepth for the camera, kept at +0x9bc) whole into the depth buffer
+   (swvRenderer_DepthBuffer; swv_memcpy through its thunk, a tail jump at 0x01005428). Otherwise the crop
+   is mapped onto the viewport: du and dv the crop's width and height in 16.16 over the viewport's
+   (swv_rt_sdiv); for a BORDER mode (0x20; REPEAT 0x21 wraps) the crop cut to the image, the viewport cut
+   the same (all of it when the crop is outside, x + width < 0 or x >= the image width; a negative x moves
+   the start, an end past the image shortens it), x and y clamped to -32767 .. 32767, u and v their 16.16
+   (+ 0.5), the start moved inside the target when the viewport is cut by it (+0x68), then u and v wrapped
+   into the image (its width and height << 16, the vtable read again for each step). The colour clear fills
+   the four strips around the image's rectangle (swv_FillRect on the raster, +8: above, below, left, right)
+   and draws it (swvRaster_SetImageTexture, swvRaster_DrawBackgroundImage), or fills the whole area when
+   the rectangle misses it; a DepthImage fills the strips' depth (FUN_01005f28, GUESS: 0xffff) and copies
+   its plane scaled into the rectangle (FUN_0100973c, with the target width and the image's size), or, when
+   the rectangle misses, sets the depth buffer to 0xffff (thunk_swv_memset) and then does the depth clear
+   too. The depth clear sets the whole buffer, the clipped target's width times height, to 0xffff (a tail
+   jump to thunk_swv_memset at 0x01005ea8). Returns nothing: the binary's r0 is what the last call or test
+   left (0, the buffer, FUN_0100973c's r0; its callers do not read it; Ghidra had read a word). The two
+   clamp values are one literal pair (0x01005eb0, 0x01005eb4; an earlier reading took them for a double).
+   Differs from 1.1 (GUESS: left to its callers): no error -1301 (IllegalArgumentException) here for a
+   background image in another format than the target, nor -1300 (IllegalStateException) when no target is
+   bound. Evidence: 0x01005104 - 0x01005ea8 (`push {r0, r1, r2, ...}`, `ldr r0, [r5, #0x80]` / `popeq`, the
+   three `blne 0x01026548`, `ldr r1, [r5, #0x44]` / `ldr r7, [r5, #0x1c]` / `ldr sb, [r5, #0x40]` / `ldr
+   sl, [r5, #0x8c]`, `cmp fp, #0` / `beq 0x01005db8`, `ldr r0, [fp, #0x40]` / `ldr r0, [fp, #0x3c]`, `cmp
+   r0, #0x18`, the fast path's compares 0x01005288 - 0x010053a0 and `bl 0x01039dec`, `b 0x01039dec`, `bl
+   0x0103f500` / `bl 0x010001f4` twice, `cmp r0, #0x20` and the soft-float compares 0x010054e8 -
+   0x01005700, the clamps 0x01005704 - 0x01005754, `ldr r0, [r0, #0x68]`, the wrap loops 0x01005830 -
+   0x01005924, the five `bl 0x0100eca0`, `bl 0x0102329c` / `bl 0x01024a8c`, the four `bl 0x01005f28`, `bl
+   0x0101d37c` / `str r0, [r4, #0x9bc]`, `bl 0x0100973c`, `strh r0, [ip]`, the `bl 0x01039dec` and `bl
+   0x01039df0` row loops, `mov r1, #0xff` / `b 0x01039df0`). Verified against the binary under emulation
+   (unicorn, every callee stubbed but the soft-float routines and swv_rt_sdiv, run as compiled): 7,000
+   cases (1,000 of them set up for the whole-image copy), every call, its arguments and the stores the
+   same, 0 mismatches. */
+void swvRenderer_ClearBackground(uint8 *renderer,uint8 *background,uint8 *camera)
 
 {
-  undefined2 uVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  uint uVar4;
-  int iVar5;
-  int iVar6;
-  int *piVar7;
-  int iVar8;
-  int iVar9;
-  int iVar10;
-  int iVar11;
-  int iVar12;
-  bool bVar13;
-  bool bVar14;
-  undefined1 uVar15;
-  undefined1 uVar16;
-  int iStack_dc;
-  undefined4 uStack_d8;
-  undefined4 uStack_d4;
-  uint uStack_d0;
-  int iStack_cc;
-  int iStack_c8;
-  int iStack_c4;
-  int iStack_c0;
-  int iStack_bc;
-  uint uStack_b8;
-  uint uStack_b4;
-  undefined4 uStack_b0;
-  undefined4 uStack_ac;
-  uint uStack_a8;
-  uint uStack_a4;
-  int iStack_a0;
-  int iStack_9c;
-  uint uStack_98;
-  uint uStack_94;
-  int iStack_90;
-  int iStack_8c;
-  int iStack_88;
-  int iStack_84;
-  int iStack_80;
-  int iStack_7c;
-  int iStack_78;
-  int iStack_74;
-  int iStack_70;
-  int iStack_6c;
-  int iStack_68;
-  int iStack_64;
-  int iStack_60;
-  int iStack_5c;
-  int iStack_58;
-  int iStack_54;
-  int iStack_50;
-  undefined4 uStack_4c;
-  uint uStack_48;
-  undefined4 uStack_44;
-  undefined4 uStack_40;
-  undefined4 uStack_3c;
-  uint uStack_38;
-  undefined4 uStack_34;
-  int iStack_30;
-  int iStack_2c;
-  int iStack_28;
-  
-  iStack_28 = param_3;
-  iStack_2c = param_2;
-  iStack_30 = param_1;
-  iVar6 = *(int *)(param_1 + 4);
-  if (*(int *)(iVar6 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport((uint8 *)iVar6);
-  }
-  if (*(int *)(iVar6 + 0x80) == 0) {
-    return 0;
-  }
-  iVar6 = *(int *)(param_1 + 4);
-  iStack_6c = *(int *)(iVar6 + 0x44);
-  iVar8 = *(int *)(iVar6 + 0x1c);
-  iVar11 = *(int *)(iVar6 + 0x40);
-  iVar12 = *(int *)(iVar6 + 0x8c);
-  iStack_70 = 1;
-  if (*(int *)(iVar6 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport((uint8 *)iVar6);
-  }
-  iVar9 = *(int *)(param_1 + 4);
-  if (*(int *)(iVar9 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport((uint8 *)iVar9);
-  }
-  iStack_74 = *(int *)(iVar6 + 0x58);
-  iStack_78 = *(int *)(iVar6 + 0x5c);
-  iStack_7c = *(int *)(iVar6 + 0x60);
-  iStack_80 = *(int *)(iVar6 + 100);
-  iVar6 = *(int *)(iVar9 + 0x6c) - *(int *)(iVar9 + 0x34);
-  iVar10 = *(int *)(iVar9 + 0x70) - *(int *)(iVar9 + 0x38);
-  iStack_84 = *(int *)(iVar9 + 0x74) + iVar6;
-  iStack_88 = *(int *)(iVar9 + 0x78) + iVar10;
-  if (param_2 == 0) {
-    iVar11 = 0;
-    iVar9 = iVar10 * iVar8 + iStack_6c + iVar6 * 2;
-    if (0 < iStack_88 - iVar10) {
-      iStack_68 = iStack_88 - iVar10;
-      iVar5 = iStack_84 - iVar6;
-      do {
-        thunk_swv_memset(iVar9,0,iVar5 * 2);
-        iVar11 = iVar11 + 1;
-        iVar9 = iVar9 + iVar8;
-      } while (iVar11 < iStack_68);
+  uint8 *graphics;
+  uint8 *pixels;
+  uint8 *alpha;
+  uint8 *image;
+  uint8 *row;
+  uint8 *source;
+  void *buffer;
+  int32 stride;
+  int32 height;
+  int32 targetWidth;
+  int32 depthClear;
+  int32 colourClear;
+  int32 depthImage;
+  int32 modeX;
+  int32 modeY;
+  int32 viewX;
+  int32 viewY;
+  int32 viewWidth;
+  int32 viewHeight;
+  int32 left;
+  int32 top;
+  int32 right;
+  int32 bottom;
+  int32 x;
+  int32 y;
+  int32 width;
+  int32 rows;
+  int32 u;
+  int32 v;
+  int32 du;
+  int32 dv;
+  int32 cut;
+  int32 xEnd;
+  int32 yEnd;
+  int32 imageHeight;
+  int32 imageWidth;
+  int32 i;
+  int32 vtable;
+  uint32 rgb;
+  uint32 alphaByte;
+  uint32 cropX;
+  uint32 cropY;
+  uint32 cropWidth;
+  uint32 cropHeight;
+  uint32 floatWidth;
+  uint32 floatHeight;
+  uint32 negative;
+  uint32 sum;
+  uint32 scale;
+  int32 colour[3];
+
+  graphics = *(uint8 **)(renderer + 4);
+  if (*(int32 *)(graphics + 0x7c) != 0)
+    swvGraphics3D_ClipViewport(graphics);
+  if (*(int32 *)(graphics + 0x80) == 0)
+    return;
+  graphics = *(uint8 **)(renderer + 4);
+  pixels = *(uint8 **)(graphics + 0x44);
+  stride = *(int32 *)(graphics + 0x1c);
+  height = *(int32 *)(graphics + 0x40);
+  alpha = *(uint8 **)(graphics + 0x8c);
+  depthClear = 1;
+  if (*(int32 *)(graphics + 0x7c) != 0)
+    swvGraphics3D_ClipViewport(graphics);
+  if (*(int32 *)(graphics + 0x7c) != 0)
+    swvGraphics3D_ClipViewport(graphics);
+  viewX = *(int32 *)(graphics + 0x58);
+  viewY = *(int32 *)(graphics + 0x5c);
+  viewWidth = *(int32 *)(graphics + 0x60);
+  viewHeight = *(int32 *)(graphics + 0x64);
+  left = *(int32 *)(graphics + 0x6c) - *(int32 *)(graphics + 0x34);
+  top = *(int32 *)(graphics + 0x70) - *(int32 *)(graphics + 0x38);
+  right = *(int32 *)(graphics + 0x74) + left;
+  bottom = *(int32 *)(graphics + 0x78) + top;
+  if (background == NULL) {
+    row = pixels + left * 2 + top * stride;
+    for (i = 0; i < bottom - top; i++) {
+      thunk_swv_memset(row,0,(uint32)((right - left) * 2));
+      row += stride;
     }
-    if (iVar12 != 0) {
-      iVar8 = 0;
-      iVar12 = iVar10 * *(int *)(*(int *)(param_1 + 4) + 0x88) + iVar12 + iVar6;
-      iVar10 = iStack_88 - iVar10;
-      if (0 < iVar10) {
-        iVar6 = iStack_84 - iVar6;
-        do {
-          thunk_swv_memset(iVar12,0,iVar6);
-          iVar8 = iVar8 + 1;
-          iVar12 = *(int *)(*(int *)(param_1 + 4) + 0x88) + iVar12;
-        } while (iVar8 < iVar10);
+    if (alpha != NULL) {
+      row = alpha + left + top * *(int32 *)(*(uint8 **)(renderer + 4) + 0x88);
+      for (i = 0; i < bottom - top; i++) {
+        thunk_swv_memset(row,0,(uint32)(right - left));
+        row += *(int32 *)(*(uint8 **)(renderer + 4) + 0x88);
       }
     }
   }
   else {
-    iStack_70 = *(int *)(param_2 + 0x40);
-    iStack_8c = *(int *)(param_2 + 0x3c);
-    /* engine virtual call, slot +0x2c: by the object's class, from the static engine vtables: the
-       meshes' (Mesh, SkinnedMesh, MorphingMesh) swvMesh_VertexBuffer, the getType of Group, World,
-       Light, Camera, Sprite3D, Image2D, DepthImage and ProceduralImage, Texture2D's 0x010181e0; the
-       renderer's (0x01002398) swvRenderer_Kind */
-    if ((((iStack_28 == 0) || (*(int *)(param_1 + 0x104) != 0)) ||
-        (*(int **)(param_2 + 0x20) == (int *)0x0)) ||
-       (iVar9 = **(int **)(param_2 + 0x20), iVar9 = (*(code *)(*(int *)(iVar9 + 0x2c) + iVar9))(),
-       iVar9 != 0x18)) {
-      iStack_90 = 0;
+    depthClear = *(int32 *)(background + 0x40);
+    colourClear = *(int32 *)(background + 0x3c);
+    image = *(uint8 **)(background + 0x20);
+    depthImage = camera != NULL && *(int32 *)(renderer + 0x104) == 0 && image != NULL &&
+                 (vtable = *(int32 *)image,(*(code *)(*(int32 *)(vtable + 0x2c) + vtable))(image) == 0x18);
+    modeX = *(int32 *)(background + 0x24);
+    modeY = *(int32 *)(background + 0x28);
+    if (colourClear == 0 && (depthClear == 0 || depthImage == 0)) {
+      if (depthClear == 0)
+        return;
     }
     else {
-      iStack_90 = 1;
-    }
-    uStack_94 = *(uint *)(param_2 + 0x24);
-    uStack_98 = *(uint *)(param_2 + 0x28);
-    if (iStack_8c == 0) {
-      if (iStack_70 == 0) {
-        return 0;
-      }
-      if (iStack_90 == 0) goto swv_memset;
-    }
-    iStack_9c = *(int *)(*(int *)(param_1 + 4) + 0x3c);
-    piVar7 = *(int **)(param_2 + 0x20);
-    if (piVar7 != (int *)0x0) {
-      /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
-         Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
-         and DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-         swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
-      /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-         classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-         Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-         swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
-         VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-         AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
-         (0x01002410) swvM3GReader_HasExternalReferences */
-      if ((((piVar7[0xb] == -1) || (piVar7[8] + piVar7[0xb] == 0)) &&
-          ((iVar12 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7), iVar12 == iVar11 &&
-           ((iVar12 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7), iVar12 == iStack_9c
-            && (iVar12 = FUN_01038644(*(undefined4 *)(param_2 + 0x2c),0x80000000,0x7fffffff),
-               iVar12 == 0)))))) &&
-         (iVar12 = FUN_01038644(*(undefined4 *)(param_2 + 0x30),0x80000000,0x7fffffff), iVar12 == 0)
-         ) {
-        iVar12 = FUN_01038644(*(undefined4 *)(param_2 + 0x34),0,0x7fffffff);
-        /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-           classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-           Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-           swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
-           VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
-           TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398)
-           swvRenderer_RenderNode, the M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
-        iVar9 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
-        if (iVar12 == iVar9) {
-          iVar9 = FUN_01038644(*(undefined4 *)(param_2 + 0x38),0,0x7fffffff);
-          /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
-             Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue),
-             Image2D's and DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height,
-             Texture2D's swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
-          iVar12 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
-          bVar13 = iVar9 == iVar12;
-          if (bVar13) {
-            iVar12 = iStack_74;
-          }
-          bVar14 = bVar13 && iVar12 == 0;
-          if (bVar13 && iVar12 == 0) {
-            bVar14 = iStack_78 == 0;
-          }
-          if (bVar14) {
-            bVar13 = iStack_7c == iStack_9c;
-            if (bVar13) {
-              iVar9 = iStack_80;
-            }
-            bVar14 = bVar13 && iVar9 == iVar11;
-            if (bVar13 && iVar9 == iVar11) {
-              bVar14 = piVar7[0x10] == 99;
-            }
-            if (bVar14 && iVar8 == iStack_9c * 2) {
-              if (iStack_8c != 0) {
-                /* engine virtual call, slot +0x30: piVar7 is the Background's Image2D, so its pixels
-                   (as swvImage2D_Pixels gets them; the Image2D's vtable is not a static one) */
-                uVar2 = (*(code *)(*(int *)(*piVar7 + 0x30) + *piVar7))(piVar7);
-                thunk_swv_memcpy(iStack_6c,uVar2,iVar11 * iVar8);
-              }
-              if (iStack_70 == 0) {
-                return 0;
-              }
-              if (iStack_90 != 0) {
-                iVar6 = *(int *)(param_2 + 0x20);
-                swvDepthImage_ConvertDepth((uint8 *)iVar6,(const uint8 *)iStack_28);
-                *(undefined4 *)(param_1 + 0x9bc) = *(undefined4 *)(iVar6 + 0x4c);
-                uVar2 = swvRenderer_DepthBuffer(param_1,iStack_9c,iVar11 * iStack_9c * 2);
-                /* the binary: a tail jump to the thunk (Ghidra had merged it, swv_memcpy and rt_memcpy) */
-                thunk_swv_memcpy(uVar2,*(undefined4 *)(param_1 + 0x9bc),iVar11 * iStack_9c * 2);
-                return uVar2;
-              }
-              goto swv_memset;
+      targetWidth = *(int32 *)(*(uint8 **)(renderer + 4) + 0x3c);
+      image = *(uint8 **)(background + 0x20);
+      if (image == NULL) {
+        if (colourClear != 0) {
+          swv_ColourFromRGB(colour,*(uint32 *)(background + 0x1c));
+          rgb = swv_ColourToRGB565(colour);
+          row = pixels + top * stride;
+          for (i = left; i < right; i++)
+            ((uint16 *)row)[i] = (uint16)rgb;
+          rows = bottom - top;
+          for (i = 1; i < rows; i++)
+            thunk_swv_memcpy(row + stride * i + left * 2,row + left * 2,(uint32)((right - left) * 2));
+          if (alpha != NULL) {
+            alphaByte = *(uint32 *)(background + 0x1c) >> 24;
+            row = alpha + top * *(int32 *)(*(uint8 **)(renderer + 4) + 0x88);
+            for (i = top; i < bottom; i++) {
+              thunk_swv_memset(row + left,alphaByte,(uint32)(right - left));
+              row += *(int32 *)(*(uint8 **)(renderer + 4) + 0x88);
             }
           }
         }
       }
-      uStack_a4 = *(uint *)(param_2 + 0x2c);
-      uStack_a8 = *(uint *)(param_2 + 0x30);
-      uStack_ac = *(undefined4 *)(param_2 + 0x34);
-      uStack_b0 = *(undefined4 *)(param_2 + 0x38);
-      /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-         classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-         Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-         swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
-         VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-         AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
-         (0x01002410) swvM3GReader_HasExternalReferences */
-      /* Ghidra had dropped it */
-      uStack_b4 = swv_fflt((*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7));
-      /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
-         Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
-         and DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-         swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
-      /* Ghidra had dropped it */
-      uStack_b8 = swv_fflt((*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7));
-      iVar11 = iStack_74;
-      iVar12 = iStack_78;
-      iVar8 = iStack_80;
-      iStack_a0 = iStack_7c;
-      uVar2 = swv_fmul(uStack_ac,WORD_HEXADECIMAL_47800000);
-      uVar2 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
-      iStack_bc = swv_rt_sdiv(iStack_a0,uVar2).low;
-      uVar2 = swv_fmul(uStack_b0,WORD_HEXADECIMAL_47800000);
-      uVar2 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
-      iStack_c0 = swv_rt_sdiv(iVar8,uVar2).low;
-      uVar16 = 0x1f < uStack_94;
-      uVar15 = uStack_94 == 0x20;
-      if ((bool)uVar15) {
-        uVar2 = swv_fadd(uStack_a4,uStack_ac);
-        swv_fcmp_c(uVar2,0);
-        if ((!(bool)uVar16) || (swv_fcmp_b(uStack_a4,uStack_b4), (bool)uVar16)) {
-          uStack_a4 = uStack_b4;
-          iVar11 = iVar11 + iStack_a0;
-          iStack_a0 = 0;
+      else if ((*(int32 *)(image + 0x2c) == -1 ||
+                *(int32 *)(image + 0x20) + *(int32 *)(image + 0x2c) == 0) &&
+               (vtable = *(int32 *)image,
+                (*(code *)(*(int32 *)(vtable + 0x28) + vtable))(image) == height) &&
+               (vtable = *(int32 *)image,
+                (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(image) == targetWidth) &&
+               FUN_01038644(*(uint32 *)(background + 0x2c),(int)0x80000000,0x7fffffff) == 0 &&
+               FUN_01038644(*(uint32 *)(background + 0x30),(int)0x80000000,0x7fffffff) == 0 &&
+               (cut = FUN_01038644(*(uint32 *)(background + 0x34),0,0x7fffffff),vtable = *(int32 *)image,
+                cut == (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(image)) &&
+               (cut = FUN_01038644(*(uint32 *)(background + 0x38),0,0x7fffffff),vtable = *(int32 *)image,
+                cut == (*(code *)(*(int32 *)(vtable + 0x28) + vtable))(image)) &&
+               viewX == 0 && viewY == 0 && viewWidth == targetWidth && viewHeight == height &&
+               *(int32 *)(image + 0x40) == 99 && stride == targetWidth * 2) {
+        if (colourClear != 0) {
+          vtable = *(int32 *)image;
+          thunk_swv_memcpy(pixels,(void *)(*(code *)(*(int32 *)(vtable + 0x30) + vtable))(image),
+                           (uint32)(height * stride));
         }
-        else {
-          swv_fcmp_c(uStack_a4,0);
-          if (!(bool)uVar16) {
-            uStack_34 = swv_fflt(iStack_a0);
-            uStack_38 = uStack_a4 ^ 0x80000000;
-            uVar2 = swv_fdiv(uStack_38,uStack_ac);
-            iStack_c4 = swv_ffix(swv_fmul(uVar2,uStack_34));   /* Ghidra had dropped it */
-            uStack_ac = swv_frsb(uStack_38,uStack_ac);
-            uStack_a4 = 0;
-            iVar11 = iVar11 + iStack_c4;
-            iStack_a0 = iStack_a0 - iStack_c4;
-          }
-          uStack_3c = swv_fadd(uStack_a4,uStack_ac);
-          swv_fcmp_b(uStack_3c,uStack_b4);
-          if ((bool)uVar16 && !(bool)uVar15) {
-            iStack_c4 = swv_fsub(uStack_3c,uStack_b4);
-            uStack_40 = swv_fflt(iStack_a0);
-            uVar2 = swv_fdiv(iStack_c4,uStack_ac);
-            uVar2 = swv_fmul(uVar2,uStack_40);
-            iStack_a0 = swv_ffix(swv_frsb(uVar2,uStack_40));   /* Ghidra had dropped it */
-          }
+        if (depthClear == 0)
+          return;
+        if (depthImage != 0) {
+          source = *(uint8 **)(background + 0x20);
+          swvDepthImage_ConvertDepth(source,camera);
+          *(int32 *)(renderer + 0x9bc) = *(int32 *)(source + 0x4c);
+          buffer = (void *)swvRenderer_DepthBuffer((int)renderer);
+          thunk_swv_memcpy(buffer,*(void **)(renderer + 0x9bc),(uint32)(height * targetWidth * 2));
+          return;
         }
       }
-      uVar16 = 0x1f < uStack_98;
-      uVar15 = uStack_98 == 0x20;
-      if ((bool)uVar15) {
-        uVar2 = swv_fadd(uStack_a8,uStack_b0);
-        swv_fcmp_c(uVar2,0);
-        if ((!(bool)uVar16) || (swv_fcmp_b(uStack_a8,uStack_b8), (bool)uVar16)) {
-          iVar12 = iVar12 + iVar8;
-          iVar8 = 0;
-          uStack_a8 = uStack_b8;
+      else {
+        cropX = *(uint32 *)(background + 0x2c);
+        cropY = *(uint32 *)(background + 0x30);
+        cropWidth = *(uint32 *)(background + 0x34);
+        cropHeight = *(uint32 *)(background + 0x38);
+        vtable = *(int32 *)image;
+        floatWidth = swv_fflt((*(code *)(*(int32 *)(vtable + 0x24) + vtable))(image));
+        vtable = *(int32 *)image;
+        floatHeight = swv_fflt((*(code *)(*(int32 *)(vtable + 0x28) + vtable))(image));
+        width = viewWidth;
+        y = viewY;
+        x = viewX;
+        height = viewHeight;
+        du = swv_rt_sdiv(width,
+                         swv_ffix(swv_fadd(swv_fmul(cropWidth,WORD_HEXADECIMAL_47800000),0x3f000000))).low;
+        dv = swv_rt_sdiv(height,
+                         swv_ffix(swv_fadd(swv_fmul(cropHeight,WORD_HEXADECIMAL_47800000),
+                                           0x3f000000))).low;
+        if (modeX == 0x20) {
+          sum = swv_fadd(cropX,cropWidth);
+          if ((swv_fcmp_c(sum,0), FLOAT_LT(sum,0)) ||
+              (swv_fcmp_b(cropX,floatWidth), FLOAT_GE(cropX,floatWidth))) {
+            cropX = floatWidth;
+            x += width;
+            width = 0;
+          }
+          else {
+            if ((swv_fcmp_c(cropX,0), FLOAT_LT(cropX,0))) {
+              scale = swv_fflt(width);
+              negative = cropX ^ 0x80000000;
+              cut = swv_ffix(swv_fmul(swv_fdiv(negative,cropWidth),scale));
+              cropWidth = swv_frsb(negative,cropWidth);
+              cropX = 0;
+              x += cut;
+              width -= cut;
+            }
+            sum = swv_fadd(cropX,cropWidth);
+            if ((swv_fcmp_b(sum,floatWidth), FLOAT_GT(sum,floatWidth))) {
+              sum = swv_fsub(sum,floatWidth);
+              scale = swv_fflt(width);
+              width = swv_ffix(swv_frsb(swv_fmul(swv_fdiv(sum,cropWidth),scale),scale));
+            }
+          }
         }
-        else {
-          swv_fcmp_c(uStack_a8,0);
-          if (!(bool)uVar16) {
-            uStack_44 = swv_fflt(iVar8);
-            uStack_48 = uStack_a8 ^ 0x80000000;
-            uVar2 = swv_fdiv(uStack_48,uStack_b0);
-            iStack_c4 = swv_ffix(swv_fmul(uVar2,uStack_44));   /* Ghidra had dropped it */
-            uStack_b0 = swv_frsb(uStack_48,uStack_b0);
-            uStack_a8 = 0;
-            iVar8 = iVar8 - iStack_c4;
-            iVar12 = iVar12 + iStack_c4;
+        if (modeY == 0x20) {
+          sum = swv_fadd(cropY,cropHeight);
+          if ((swv_fcmp_c(sum,0), FLOAT_LT(sum,0)) ||
+              (swv_fcmp_b(cropY,floatHeight), FLOAT_GE(cropY,floatHeight))) {
+            y += height;
+            height = 0;
+            cropY = floatHeight;
           }
-          uStack_4c = swv_fadd(uStack_a8,uStack_b0);
-          swv_fcmp_b(uStack_4c,uStack_b8);
-          if ((bool)uVar16 && !(bool)uVar15) {
-            iStack_c4 = swv_fsub(uStack_4c,uStack_b8);
-            uVar2 = swv_fflt(iVar8);
-            uVar3 = swv_fdiv(iStack_c4,uStack_b0);
-            uVar3 = swv_fmul(uVar3,uVar2);
-            iVar8 = swv_ffix(swv_frsb(uVar3,uVar2));   /* Ghidra had dropped it */
+          else {
+            if ((swv_fcmp_c(cropY,0), FLOAT_LT(cropY,0))) {
+              scale = swv_fflt(height);
+              negative = cropY ^ 0x80000000;
+              cut = swv_ffix(swv_fmul(swv_fdiv(negative,cropHeight),scale));
+              cropHeight = swv_frsb(negative,cropHeight);
+              cropY = 0;
+              height -= cut;
+              y += cut;
+            }
+            sum = swv_fadd(cropY,cropHeight);
+            if ((swv_fcmp_b(sum,floatHeight), FLOAT_GT(sum,floatHeight))) {
+              sum = swv_fsub(sum,floatHeight);
+              scale = swv_fflt(height);
+              height = swv_ffix(swv_frsb(swv_fmul(swv_fdiv(sum,cropHeight),scale),scale));
+            }
           }
         }
-      }
-      swv_fcmp_b(uStack_a4,DOUBLE_MINUS_1_POINT_038205979_TIMES_TEN_TO_THE_34_LOW_WORD);
-      if ((bool)uVar16 && !(bool)uVar15) {
-        uStack_a4 = DOUBLE_MINUS_1_POINT_038205979_TIMES_TEN_TO_THE_34_LOW_WORD;
-      }
-      swv_fcmp_c(uStack_a4,DOUBLE_MINUS_1_POINT_038205979_TIMES_TEN_TO_THE_34_HIGH_WORD);
-      if (!(bool)uVar16) {
-        uStack_a4 = DOUBLE_MINUS_1_POINT_038205979_TIMES_TEN_TO_THE_34_HIGH_WORD;
-      }
-      swv_fcmp_b(uStack_a8,DOUBLE_MINUS_1_POINT_038205979_TIMES_TEN_TO_THE_34_LOW_WORD);
-      if ((bool)uVar16 && !(bool)uVar15) {
-        uStack_a8 = DOUBLE_MINUS_1_POINT_038205979_TIMES_TEN_TO_THE_34_LOW_WORD;
-      }
-      swv_fcmp_c(uStack_a8,DOUBLE_MINUS_1_POINT_038205979_TIMES_TEN_TO_THE_34_HIGH_WORD);
-      if (!(bool)uVar16) {
-        uStack_a8 = DOUBLE_MINUS_1_POINT_038205979_TIMES_TEN_TO_THE_34_HIGH_WORD;
-      }
-      uVar2 = swv_fmul(uStack_a4,WORD_HEXADECIMAL_47800000);
-      iStack_c4 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
-      uVar2 = swv_fmul(uStack_a8,WORD_HEXADECIMAL_47800000);
-      iStack_c8 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
-      iStack_cc = *(int *)(param_1 + 4);
-      if (*(int *)(iStack_cc + 0x7c) != 0) {
-        swvGraphics3D_ClipViewport((uint8 *)iStack_cc);
-      }
-      if (*(int *)(iStack_cc + 0x68) != 0) {
-        if (iVar11 < 0) {
-          iStack_c4 = -iVar11 * iStack_bc + iStack_c4;
-          iStack_a0 = iStack_a0 + iVar11;
-          iVar11 = 0;
+        if ((swv_fcmp_b(cropX,WORD_HEXADECIMAL_46FFFE00), FLOAT_GT(cropX,WORD_HEXADECIMAL_46FFFE00)))
+          cropX = WORD_HEXADECIMAL_46FFFE00;
+        if ((swv_fcmp_c(cropX,WORD_HEXADECIMAL_C6FFFE00), FLOAT_LT(cropX,WORD_HEXADECIMAL_C6FFFE00)))
+          cropX = WORD_HEXADECIMAL_C6FFFE00;
+        if ((swv_fcmp_b(cropY,WORD_HEXADECIMAL_46FFFE00), FLOAT_GT(cropY,WORD_HEXADECIMAL_46FFFE00)))
+          cropY = WORD_HEXADECIMAL_46FFFE00;
+        if ((swv_fcmp_c(cropY,WORD_HEXADECIMAL_C6FFFE00), FLOAT_LT(cropY,WORD_HEXADECIMAL_C6FFFE00)))
+          cropY = WORD_HEXADECIMAL_C6FFFE00;
+        u = swv_ffix(swv_fadd(swv_fmul(cropX,WORD_HEXADECIMAL_47800000),0x3f000000));
+        v = swv_ffix(swv_fadd(swv_fmul(cropY,WORD_HEXADECIMAL_47800000),0x3f000000));
+        graphics = *(uint8 **)(renderer + 4);
+        if (*(int32 *)(graphics + 0x7c) != 0)
+          swvGraphics3D_ClipViewport(graphics);
+        if (*(int32 *)(graphics + 0x68) != 0) {
+          if (x < 0) {
+            u += -x * du;
+            width += x;
+            x = 0;
+          }
+          if (y < 0) {
+            v += -y * dv;
+            height += y;
+            y = 0;
+          }
+          graphics = *(uint8 **)(renderer + 4);
+          if (*(int32 *)(graphics + 0x3c) <= x + width)
+            width = *(int32 *)(graphics + 0x3c) - x;
+          if (*(int32 *)(graphics + 0x40) <= y + height)
+            height = *(int32 *)(graphics + 0x40) - y;
         }
-        if (iVar12 < 0) {
-          iStack_c8 = -iVar12 * iStack_c0 + iStack_c8;
-          iVar8 = iVar8 + iVar12;
-          iVar12 = 0;
+        while (u < 0) {
+          vtable = *(int32 *)image;
+          u += (int32)((uint32)(*(code *)(*(int32 *)(vtable + 0x24) + vtable))(image) << 16);
         }
-        iVar9 = *(int *)(*(int *)(param_1 + 4) + 0x3c);
-        if (iVar9 <= iVar11 + iStack_a0) {
-          iStack_a0 = iVar9 - iVar11;
+        while (vtable = *(int32 *)image,
+               (int32)((uint32)(*(code *)(*(int32 *)(vtable + 0x24) + vtable))(image) << 16) <= u) {
+          vtable = *(int32 *)image;
+          u -= (int32)((uint32)(*(code *)(*(int32 *)(vtable + 0x24) + vtable))(image) << 16);
         }
-        iVar9 = *(int *)(*(int *)(param_1 + 4) + 0x40);
-        if (iVar9 <= iVar12 + iVar8) {
-          iVar8 = iVar9 - iVar12;
+        while (v < 0) {
+          vtable = *(int32 *)image;
+          v += (int32)((uint32)(*(code *)(*(int32 *)(vtable + 0x28) + vtable))(image) << 16);
         }
-      }
-      for (; iStack_c4 < 0; iStack_c4 = iStack_c4 + iVar9 * 0x10000) {
-        /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-           classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-           Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-           swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
-           VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
-           TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398)
-           swvRenderer_RenderNode, the M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
-        iVar9 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
-      }
-      /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-         classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-         Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-         swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
-         VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-         AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
-         (0x01002410) swvM3GReader_HasExternalReferences */
-      while (iVar9 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7),
-            iVar9 * 0x10000 <= iStack_c4) {
-        /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-           classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-           Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-           swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
-           VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
-           TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398)
-           swvRenderer_RenderNode, the M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
-        iVar9 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
-        iStack_c4 = iStack_c4 + iVar9 * -0x10000;
-      }
-      for (; iStack_c8 < 0; iStack_c8 = iStack_c8 + iVar9 * 0x10000) {
-        /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
-           Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
-           and DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-           swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
-        iVar9 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
-      }
-      /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
-         Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
-         and DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-         swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
-      while (iVar9 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7),
-            iVar9 * 0x10000 <= iStack_c8) {
-        /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
-           Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
-           and DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-           swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
-        iVar9 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
-        iStack_c8 = iStack_c8 + iVar9 * -0x10000;
-      }
-      if (iStack_8c != 0) {
-        uStack_d0 = *(uint *)(param_2 + 0x1c) >> 0x18;
-        /* Ghidra had dropped the colour (r1, ldr r1, [r11, #0x1c] at 0x01005934) */
-        swv_ColourFromRGB((int32 *)&iStack_dc,*(uint *)(param_2 + 0x1c));
-        iStack_cc = swv_ColourToRGB565((int32 *)&iStack_dc);
-        if ((((iVar11 < iStack_84) && (iStack_50 = iVar11 + iStack_a0, iVar6 < iStack_50)) &&
-            (iVar12 < iStack_88)) && (iStack_54 = iVar12 + iVar8, iVar10 < iStack_54)) {
-          /* height, colour and alpha: Ghidra had dropped the stack arguments */
-          if (iVar10 < iVar12) {
-            swv_FillRect(*(uint8 **)(param_1 + 8),iVar6,iVar10,iStack_84 - iVar6,iVar12 - iVar10,
-                         (uint16)iStack_cc,(uint8)uStack_d0);
-          }
-          if (iStack_54 < iStack_88) {
-            swv_FillRect(*(uint8 **)(param_1 + 8),iVar6,iStack_54,iStack_84 - iVar6,iStack_88 - iStack_54,
-                         (uint16)iStack_cc,(uint8)uStack_d0);
-          }
-          if (iVar6 < iVar11) {
-            swv_FillRect(*(uint8 **)(param_1 + 8),iVar6,iVar12,iVar11 - iVar6,iVar8,(uint16)iStack_cc,
-                         (uint8)uStack_d0);
-          }
-          if (iStack_50 < iStack_84) {
-            swv_FillRect(*(uint8 **)(param_1 + 8),iStack_50,iVar12,iStack_84 - iStack_50,iVar8,
-                         (uint16)iStack_cc,(uint8)uStack_d0);
-          }
-          swvRaster_SetImageTexture(*(undefined4 *)(param_1 + 8),piVar7);
-          /* height, u, v, du, dv: Ghidra had dropped the stack arguments (0x01005acc - 0x01005af4) */
-          swvRaster_DrawBackgroundImage
-                    (*(uint8 **)(param_1 + 8),iVar11,iVar12,iStack_a0,iVar8,iStack_c4,iStack_c8,iStack_bc,
-                     iStack_c0);
+        while (vtable = *(int32 *)image,
+               (int32)((uint32)(*(code *)(*(int32 *)(vtable + 0x28) + vtable))(image) << 16) <= v) {
+          vtable = *(int32 *)image;
+          v -= (int32)((uint32)(*(code *)(*(int32 *)(vtable + 0x28) + vtable))(image) << 16);
         }
-        else {
-          /* height, colour and alpha: Ghidra had dropped the stack arguments */
-          swv_FillRect(*(uint8 **)(param_1 + 8),iVar6,iVar10,iStack_84 - iVar6,iStack_88 - iVar10,
-                       (uint16)iStack_cc,(uint8)uStack_d0);
+        if (colourClear != 0) {
+          alphaByte = *(uint32 *)(background + 0x1c) >> 24;
+          swv_ColourFromRGB(colour,*(uint32 *)(background + 0x1c));
+          rgb = swv_ColourToRGB565(colour);
+          if (x < right && (xEnd = x + width) > left && y < bottom && (yEnd = y + height) > top) {
+            if (y > top)
+              swv_FillRect(*(uint8 **)(renderer + 8),left,top,right - left,y - top,(uint16)rgb,
+                           (uint8)alphaByte);
+            if (yEnd < bottom)
+              swv_FillRect(*(uint8 **)(renderer + 8),left,yEnd,right - left,bottom - yEnd,(uint16)rgb,
+                           (uint8)alphaByte);
+            if (x > left)
+              swv_FillRect(*(uint8 **)(renderer + 8),left,y,x - left,height,(uint16)rgb,(uint8)alphaByte);
+            if (xEnd < right)
+              swv_FillRect(*(uint8 **)(renderer + 8),xEnd,y,right - xEnd,height,(uint16)rgb,
+                           (uint8)alphaByte);
+            swvRaster_SetImageTexture(*(int *)(renderer + 8),(int *)image);
+            swvRaster_DrawBackgroundImage(*(uint8 **)(renderer + 8),x,y,width,height,u,v,du,dv);
+          }
+          else
+            swv_FillRect(*(uint8 **)(renderer + 8),left,top,right - left,bottom - top,(uint16)rgb,
+                         (uint8)alphaByte);
         }
-      }
-      if (iStack_70 == 0) {
-        return 0;
-      }
-      if (iStack_90 != 0) {
-        iStack_cc = *(int *)(param_2 + 0x20);
-        if (((iVar11 < iStack_84) && (iStack_58 = iVar11 + iStack_a0, iVar6 < iStack_58)) &&
-           ((iVar12 < iStack_88 && (iVar8 = iVar12 + iVar8, iVar10 < iVar8)))) {
-          if (iVar10 < iVar12) {
-            FUN_01005f28(param_1,iVar6,iVar10,iStack_84 - iVar6);
+        if (depthClear == 0)
+          return;
+        if (depthImage != 0) {
+          source = *(uint8 **)(background + 0x20);
+          if (x < right && (xEnd = x + width) > left && y < bottom && (yEnd = y + height) > top) {
+            if (y > top)
+              FUN_01005f28((int)renderer,left,top,right - left,y - top);
+            if (yEnd < bottom)
+              FUN_01005f28((int)renderer,left,yEnd,right - left,bottom - yEnd);
+            if (x > left)
+              FUN_01005f28((int)renderer,left,y,x - left,height);
+            if (xEnd < right)
+              FUN_01005f28((int)renderer,xEnd,y,right - xEnd,height);
+            swvDepthImage_ConvertDepth(source,camera);
+            *(int32 *)(renderer + 0x9bc) = *(int32 *)(source + 0x4c);
+            vtable = *(int32 *)image;
+            imageHeight = (*(code *)(*(int32 *)(vtable + 0x28) + vtable))(image);
+            vtable = *(int32 *)image;
+            imageWidth = (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(image);
+            FUN_0100973c((int)renderer,x,y,width,height,u,v,du,dv,targetWidth,imageWidth,imageHeight);
+            return;
           }
-          if (iVar8 < iStack_88) {
-            FUN_01005f28(param_1,iVar6,iVar8,iStack_84 - iVar6);
-          }
-          if (iVar6 < iVar11) {
-            FUN_01005f28(param_1,iVar6,iVar12,iVar11 - iVar6);
-          }
-          if (iStack_58 < iStack_84) {
-            FUN_01005f28(param_1,iStack_58,iVar12,iStack_84 - iStack_58);
-          }
-          swvDepthImage_ConvertDepth((uint8 *)iStack_cc,(const uint8 *)iStack_28);
-          *(undefined4 *)(param_1 + 0x9bc) = *(undefined4 *)(iStack_cc + 0x4c);
-          /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
-             Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue),
-             Image2D's and DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height,
-             Texture2D's swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
-          uVar2 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
-          /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
-             Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
-             0x01021ea8, Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width,
-             ProceduralImage's swvProceduralImage_Width, the getType of Material, Appearance, Background,
-             PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
-             TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398)
-             swvRenderer_RenderNode, the M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
-          uStack_d8 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
-          iStack_dc = iStack_9c;
-          uStack_d4 = uVar2;
-          uVar2 = FUN_0100973c(param_1,iVar11,iVar12,iStack_a0);
-          return uVar2;
-        }
-        iVar6 = *(int *)(*(int *)(param_1 + 4) + 0x40) * *(int *)(*(int *)(param_1 + 4) + 0x3c);
-        uVar2 = swvRenderer_DepthBuffer(param_1,iVar6,iVar6 * 2);
-        thunk_swv_memset(uVar2,0xff);
-      }
-      goto swv_memset;
-    }
-    if (iStack_8c != 0) {
-      swv_ColourFromRGB((int32 *)&uStack_a8,*(undefined4 *)(param_2 + 0x1c));
-      uVar1 = swv_ColourToRGB565((int32 *)&uStack_a8);
-      iVar11 = iVar10 * iVar8 + iStack_6c;
-      for (iVar9 = iVar6; iVar9 < iStack_84; iVar9 = iVar9 + 1) {
-        *(undefined2 *)(iVar11 + iVar9 * 2) = uVar1;
-      }
-      iStack_5c = iStack_88 - iVar10;
-      iVar9 = 1;
-      if (1 < iStack_5c) {
-        iStack_60 = iVar11 + iVar6 * 2;
-        iStack_64 = (iStack_84 - iVar6) * 2;
-        do {
-          iVar11 = iVar11 + iVar8;
-          thunk_swv_memcpy(iVar11 + iVar6 * 2,iStack_60,iStack_64);
-          iVar9 = iVar9 + 1;
-        } while (iVar9 < iStack_5c);
-      }
-      if (iVar12 != 0) {
-        uVar4 = *(uint *)(param_2 + 0x1c);
-        iVar12 = *(int *)(*(int *)(param_1 + 4) + 0x88) * iVar10 + iVar12;
-        if (iVar10 < iStack_88) {
-          iVar8 = iStack_84 - iVar6;
-          do {
-            thunk_swv_memset(iVar12 + iVar6,uVar4 >> 0x18,iVar8);
-            iVar10 = iVar10 + 1;
-            iVar12 = *(int *)(*(int *)(param_1 + 4) + 0x88) + iVar12;
-          } while (iVar10 < iStack_88);
+          graphics = *(uint8 **)(renderer + 4);
+          buffer = (void *)swvRenderer_DepthBuffer((int)renderer);
+          thunk_swv_memset(buffer,0xff,
+                           (uint32)(*(int32 *)(graphics + 0x3c) * *(int32 *)(graphics + 0x40) * 2));
         }
       }
     }
   }
-  if (iStack_70 == 0) {
-    return 0;
-  }
-swv_memset:
-  iVar8 = *(int *)(*(int *)(param_1 + 4) + 0x40) * *(int *)(*(int *)(param_1 + 4) + 0x3c);
-  iVar6 = iVar8 * 2;
-  uVar2 = swvRenderer_DepthBuffer(param_1,iVar8,iVar6);
-  /* the binary: a tail jump to the thunk (Ghidra had merged it and swv_memset) */
-  thunk_swv_memset(uVar2,0xff,iVar6);
-  return uVar2;
+  if (depthClear == 0)
+    return;
+  graphics = *(uint8 **)(renderer + 4);
+  buffer = (void *)swvRenderer_DepthBuffer((int)renderer);
+  thunk_swv_memset(buffer,0xff,(uint32)(*(int32 *)(graphics + 0x3c) * *(int32 *)(graphics + 0x40) * 2));
 }
 
 /* ==== 0x01005EB8  (file offset 0x05EB8)  FUN_01005eb8 ================================================ */
@@ -4440,12 +4272,12 @@ void FUN_01005f28(int param_1,int param_2,int param_3,int param_4,int param_5)
    the spec says; swv_Throw, which does not return) when the background has an image (+0x20) whose format
    (+0x40) is not the target's (RGBA, 100, when +0x84 is set, else RGB, 99); then, in an error frame (on an
    error FUN_01005f0c, GUESS: the renderer's draw abandoned, its vtable +4, and the error thrown again),
-   the renderer's (+0xa8) vtable +0x14 (FUN_01005104, the Background clear)(renderer, background, 0); a
-   NULL background is passed on (the defaults). Differs from 1.1: no -1300 (IllegalStateException) without
-   a target. Evidence: 0x01005f88 - 0x01006018 (`ldr r0, [r0, #0x84]` / `moveq r0, #0x63` / `movne r0,
-   #0x64`, `ldrne r1, [r5, #0x20]` / `ldrne r1, [r1, #0x40]` / `cmpne r1, r0` / `blne 0x0102f7e0`, the
-   error frame, `ldr r2, [r1, #0x14]` / `mov r2, #0` / `blx r3`, `bl 0x01005f0c`). Verified against the
-   binary under emulation (see swvGraphics3D_AddLightValue). */
+   the renderer's (+0xa8) vtable +0x14 (swvRenderer_ClearBackground, the Background clear)(renderer,
+   background, 0); a NULL background is passed on (the defaults). Differs from 1.1: no -1300
+   (IllegalStateException) without a target. Evidence: 0x01005f88 - 0x01006018 (`ldr r0, [r0, #0x84]` /
+   `moveq r0, #0x63` / `movne r0, #0x64`, `ldrne r1, [r5, #0x20]` / `ldrne r1, [r1, #0x40]` / `cmpne r1,
+   r0` / `blne 0x0102f7e0`, the error frame, `ldr r2, [r1, #0x14]` / `mov r2, #0` / `blx r3`, `bl
+   0x01005f0c`). Verified against the binary under emulation (see swvGraphics3D_AddLightValue). */
 void swvGraphics3D_ClearValue(uint8 *graphics,uint8 *background)
 
 {
@@ -11785,7 +11617,7 @@ int * FUN_0100ec40(void)
    colour buffer +0x27c (row stride +0x288, in bytes), the alpha buffer +0x260 (row stride +0x264, a
    byte a pixel). Evidence: 0x0100eca0 - 0x0100ed80 (the three stack arguments ldmia'd from sp +
    0x18; Ghidra's flag tangle is the cmpgt chain at 0x0100ece4). Only caller: the Background clear
-   FUN_01005104, for the strips around the background image or the whole viewport. */
+   swvRenderer_ClearBackground, for the strips around the background image or the whole viewport. */
 void swv_FillRect(uint8 *raster,int32 x,int32 y,int32 width,int32 height,uint16 colour,uint8 alpha)
 
 {
@@ -13060,7 +12892,7 @@ int32 swvImage2D_ColourStride(const uint8 *image)
    comes out as 0xff, not 0; the callers pass colours in range), then (r >> 3) << 11 | (g >> 2) << 5 |
    b >> 3. Evidence: 0x01010008 - 0x01010080 (`add #0x80` / `sub rN, rN, rM, asr #8` for each, `orr` /
    `cmp #0xff` / `bls` past the clamp, `cmp #0x100` / `movcs #0xff`). The inverse of swv_ColourFromRGB.
-   Used by the Background clear FUN_01005104 and FUN_01018460. */
+   Used by the Background clear swvRenderer_ClearBackground and FUN_01018460. */
 uint32 swv_ColourToRGB565(const int32 *colour)
 
 {
@@ -13086,7 +12918,8 @@ uint32 swv_ColourToRGB565(const int32 *colour)
    engine vtables put Image2D's and DepthImage's swvImage2D_Indices and ProceduralImage's
    swvProceduralImage_Indices at +0x30 (the index plane, a byte a pixel: the name Pixels is a GUESS from
    the callers). Used by swvGraphics3D_BindImageValue (GUESS: bindTarget; the target's pixels, +0x20) and
-   swvImage2D_GetPixels (BREW slot 25); the Background clear FUN_01005104 makes the same call itself. */
+   swvImage2D_GetPixels (BREW slot 25); the Background clear swvRenderer_ClearBackground makes the same
+   call itself. */
 void *swvImage2D_Pixels(uint8 *image)
 
 {
@@ -23618,20 +23451,20 @@ void swvGraphics3D_RenderWorldValue(uint8 *graphics,uint8 *world)
    spec's same-format rule); then nothing more when the camera's projection (+0x88) is not GENERIC (0x30)
    and its near and far (+0xe4 / +0xe8) are equal (swv_fcmp_a, whose value is returned); else the World
    kept (+0x9c0), the renderer's own vtable +0x18 (FUN_010204ec, GUESS: the camera bound; no transform,
-   NULL: the camera's own place in the World) and +0x14 (FUN_01005104, the Background clear, with the
-   camera), +0x1c (FUN_01021d50, GUESS: the lights bound) with the World's light list (FUN_01011a84, the
-   World's +0x90 array made on demand: its count +8 and items +4; no transforms, NULL), the render list
-   built (FUN_0101a830) and drawn by FUN_0101bb58 (a tail jump at 0x0101d374), whose value is returned. The
-   second camera test after the throws (`cmp r4, #0` / `popeq` at 0x0101d2cc, returning r0) is only met
-   when swv_Throw returns (no active error frame: the applet closed), and then gives back swv_Throw's value
-   or the target format: kept as the binary has it. Evidence: 0x0101d21c - 0x0101d374 (`blne 0x01026548`,
-   `ldr r0, [r4, #0x80]` / `popeq`, `ldr r4, [r6, #0x88]`, `ldr r2, [r1, #0x2c]` / `blx r1` / `cmp r0, #5`,
-   `bl 0x01013ac8` / `bleq 0x0102f7e0`, `moveq r0, #0x63` / `movne r0, #0x64`, `ldrne r1, [r1, #0x20]` /
-   `ldrne r1, [r1, #0x40]` / `cmpne r1, r0`, `cmp r4, #0` / `popeq`, `cmp r0, #0x30`, `bl 0x0103f428` /
-   `popeq`, `str r6, [r5, #0x9c0]`, the `blx` at +0x18, +0x14 and +0x1c, the two `bl 0x01011a84`, `bl
-   0x0101a830`, `b 0x0101bb58`). Verified with swvRenderer_RenderNode and swvRenderer_RenderSubmesh against
-   the binary under emulation (unicorn, every callee stubbed): 6,000 cases, every call, its arguments, the
-   stores and the result the same, 0 mismatches. */
+   NULL: the camera's own place in the World) and +0x14 (swvRenderer_ClearBackground, the Background clear,
+   with the camera), +0x1c (FUN_01021d50, GUESS: the lights bound) with the World's light list
+   (FUN_01011a84, the World's +0x90 array made on demand: its count +8 and items +4; no transforms, NULL),
+   the render list built (FUN_0101a830) and drawn by FUN_0101bb58 (a tail jump at 0x0101d374), whose value
+   is returned. The second camera test after the throws (`cmp r4, #0` / `popeq` at 0x0101d2cc, returning
+   r0) is only met when swv_Throw returns (no active error frame: the applet closed), and then gives back
+   swv_Throw's value or the target format: kept as the binary has it. Evidence: 0x0101d21c - 0x0101d374
+   (`blne 0x01026548`, `ldr r0, [r4, #0x80]` / `popeq`, `ldr r4, [r6, #0x88]`, `ldr r2, [r1, #0x2c]` / `blx
+   r1` / `cmp r0, #5`, `bl 0x01013ac8` / `bleq 0x0102f7e0`, `moveq r0, #0x63` / `movne r0, #0x64`, `ldrne
+   r1, [r1, #0x20]` / `ldrne r1, [r1, #0x40]` / `cmpne r1, r0`, `cmp r4, #0` / `popeq`, `cmp r0, #0x30`,
+   `bl 0x0103f428` / `popeq`, `str r6, [r5, #0x9c0]`, the `blx` at +0x18, +0x14 and +0x1c, the two `bl
+   0x01011a84`, `bl 0x0101a830`, `b 0x0101bb58`). Verified with swvRenderer_RenderNode and
+   swvRenderer_RenderSubmesh against the binary under emulation (unicorn, every callee stubbed): 6,000
+   cases, every call, its arguments, the stores and the result the same, 0 mismatches. */
 int32 swvRenderer_RenderWorld(uint8 *renderer,uint8 *world)
 
 {
@@ -23685,19 +23518,19 @@ int32 swvRenderer_RenderWorld(uint8 *renderer,uint8 *world)
 
 /* ==== 0x0101D37C  (file offset 0x1D37C)  swvDepthImage_ConvertDepth ================================== */
 /* GUESS: name. Turns the depth plane of a DepthImage (class 24, GUESS: the name; Swerve's own, not
-   JSR-184: an RGB Image2D with a 16-bit depth plane) image (+0x4c, +0x50 values) into z-buffer values
-   for camera, in place and once: only while +0x60 is set (the plane still holds the image's own values)
-   and camera is not NULL, and +0x60 is then cleared (also for a GENERIC camera, whose plane is left
+   JSR-184: an RGB Image2D with a 16-bit depth plane) image (+0x4c, +0x50 values) into z-buffer values for
+   camera, in place and once: only while +0x60 is set (the plane still holds the image's own values) and
+   camera is not NULL, and +0x60 is then cleared (also for a GENERIC camera, whose plane is left
    unchanged). Each value d becomes an eye-space depth: far (camera +0xe8) for 0, else d * the scale
    (+0x58) + the offset (+0x5c; swvDepthImage_SetDepthScale / SetDepthOffset), clamped to far above and
-   near (+0xe4) below; then, by the projection (+0x88): PARALLEL (0x31) (z - near) * 4095 / (far -
-   near), PERSPECTIVE (0x32) (1 - near / z) * far * 4095 / (far - near), times 65536, made an integer
-   (swv_ffix) >> 12 (16 bits: 0 the near plane, 0xffff the far one). The Background clear FUN_01005104
+   near (+0xe4) below; then, by the projection (+0x88): PARALLEL (0x31) (z - near) * 4095 / (far - near),
+   PERSPECTIVE (0x32) (1 - near / z) * far * 4095 / (far - near), times 65536, made an integer (swv_ffix)
+   >> 12 (16 bits: 0 the near plane, 0xffff the far one). The Background clear swvRenderer_ClearBackground
    calls it before copying the plane into the z-buffer. Evidence: 0x0101d37c - 0x0101d548 (`ldr r0, [r0,
-   #0x60]` / `cmpne r1, #0` / `beq`, `ldr r5, [r1, #0xe8]` / `ldr r6, [r1, #0xe4]` / `ldr r8, [r1,
-   #0x88]`, `bl 0x0103f064`, `cmp r8, #0x31` / `cmp r8, #0x32`, `ldrh` / `moveq r0, r5`, `bl 0x0103f500`
-   / `bl 0x0103f604` +0x58 / `bl 0x0103eee8` +0x5c, `bl 0x0103f534` / `movhi`, `bl 0x0103f59c` /
-   `movlo`, `bl 0x0103f490` / `asr r0, r0, #0xc` / `strh`, `str r0, [r4, #0x60]` with 0). */
+   #0x60]` / `cmpne r1, #0` / `beq`, `ldr r5, [r1, #0xe8]` / `ldr r6, [r1, #0xe4]` / `ldr r8, [r1, #0x88]`,
+   `bl 0x0103f064`, `cmp r8, #0x31` / `cmp r8, #0x32`, `ldrh` / `moveq r0, r5`, `bl 0x0103f500` / `bl
+   0x0103f604` +0x58 / `bl 0x0103eee8` +0x5c, `bl 0x0103f534` / `movhi`, `bl 0x0103f59c` / `movlo`, `bl
+   0x0103f490` / `asr r0, r0, #0xc` / `strh`, `str r0, [r4, #0x60]` with 0). */
 void swvDepthImage_ConvertDepth(uint8 *image,const uint8 *camera)
 
 {
@@ -24554,17 +24387,17 @@ void swvM3G_ReadAppearance(uint8 *appearance,uint8 *stream)
 /* ==== 0x0101E3F4  (file offset 0x1E3F4)  swvM3G_ReadBackground ======================================= */
 /* M3G file format section 11.4, Background (ObjectType 4): reads the record into the native Background
    background: the Object3D part (swvM3G_ReadObject3D), the colour (+0x1c, ColorRGBA, FUN_01019650), the
-   image (+0x20, FUN_010197c4 with 1: an Image2D, Swerve's type 23 or 24, or null; the
-   reference assignment done in place: the new interface's count (+4 +4) up, the old one's down and,
-   at 0, its slot 0 (the destructor) called with 1), the image modes X and Y (+0x24 / +0x28: BORDER 0x20,
-   REPEAT 0x21, FUN_010196cc), the crop rectangle (cropX, cropY, cropWidth, cropHeight: Int32s,
-   thunk_FUN_01019abc, kept as floats, swv_fflt, at +0x2c .. +0x38), error -1202 (the file is bad) for
-   a negative width or height; then depthClearEnabled (+0x3c) and colorClearEnabled (+0x40) (Booleans,
-   FUN_01019618; GUESS a latent engine bug: the clear, FUN_01005104, takes +0x3c as the colour clear
-   and +0x40 as the depth clear, see swv_types.h). Evidence: 0x0101e3f4 - 0x0101e528
-   (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra had dropped them; `subs r0, r0, #1` / `str` / `bne`
-   before the `blx`; `bl 0x0103f534` (swv_fcmp_b) / `blcs` / `blcc` the error; GUESS: an unordered
-   compare sets the carry, as __aeabi_cfcmple). */
+   image (+0x20, FUN_010197c4 with 1: an Image2D, Swerve's type 23 or 24, or null; the reference assignment
+   done in place: the new interface's count (+4 +4) up, the old one's down and, at 0, its slot 0 (the
+   destructor) called with 1), the image modes X and Y (+0x24 / +0x28: BORDER 0x20, REPEAT 0x21,
+   FUN_010196cc), the crop rectangle (cropX, cropY, cropWidth, cropHeight: Int32s, thunk_FUN_01019abc, kept
+   as floats, swv_fflt, at +0x2c .. +0x38), error -1202 (the file is bad) for a negative width or height;
+   then depthClearEnabled (+0x3c) and colorClearEnabled (+0x40) (Booleans, FUN_01019618; GUESS a latent
+   engine bug: the clear, swvRenderer_ClearBackground, takes +0x3c as the colour clear and +0x40 as the
+   depth clear, see swv_types.h). Evidence: 0x0101e3f4 - 0x0101e528 (r0 and r1 kept for
+   swvM3G_ReadObject3D: Ghidra had dropped them; `subs r0, r0, #1` / `str` / `bne` before the `blx`; `bl
+   0x0103f534` (swv_fcmp_b) / `blcs` / `blcc` the error; GUESS: an unordered compare sets the carry, as
+   __aeabi_cfcmple). */
 void swvM3G_ReadBackground(uint8 *background,uint8 *stream)
 
 {
@@ -29777,15 +29610,15 @@ void swvLight_SetSpotExponentValue(uint8 *light,uint32 exponent)
 }
 
 /* ==== 0x0102329C  (file offset 0x2329C)  swvRaster_SetImageTexture =================================== */
-/* GUESS: name (not yet rewritten). Loads the image param_2 into the raster's texture unit 0 (+0x158)
-   and turns unit 1 off (+0x18c 0x5f, its +0x1b4 .. +0x1bc 0): +0x26c 1 (textured; 0 and flag 4 cleared
-   for a NULL image, though the image's vtable is called anyway), +0x174 / +0x178 the width and height
-   (the image's vtable +0x24 / +0x28), +0x16c / +0x170 their log2 (both -1 unless both are powers of
-   two), then without a palette (+0x2c -1, or the data +0x20 + +0x2c 0) +0x188 0 and +0x180 the pixels
-   (vtable +0x30), with one +0x188 the indices (vtable +0x30) and +0x180 the palette (+0x20 + +0x2c);
-   +0x184 the alpha plane (swvImage2D_AlphaPlane), +0x15c REPLACE (0xe4), +0x158 the format (+0x40),
-   +0x17c 0, and the template flags +0x28c | 0xc (4 textured, 8). Callers: the Background clear
-   FUN_01005104 (for swvRaster_DrawBackgroundImage) and the renderer's vtable +0x30 FUN_0101a89c. */
+/* GUESS: name (not yet rewritten). Loads the image param_2 into the raster's texture unit 0 (+0x158) and
+   turns unit 1 off (+0x18c 0x5f, its +0x1b4 .. +0x1bc 0): +0x26c 1 (textured; 0 and flag 4 cleared for a
+   NULL image, though the image's vtable is called anyway), +0x174 / +0x178 the width and height (the
+   image's vtable +0x24 / +0x28), +0x16c / +0x170 their log2 (both -1 unless both are powers of two), then
+   without a palette (+0x2c -1, or the data +0x20 + +0x2c 0) +0x188 0 and +0x180 the pixels (vtable +0x30),
+   with one +0x188 the indices (vtable +0x30) and +0x180 the palette (+0x20 + +0x2c); +0x184 the alpha
+   plane (swvImage2D_AlphaPlane), +0x15c REPLACE (0xe4), +0x158 the format (+0x40), +0x17c 0, and the
+   template flags +0x28c | 0xc (4 textured, 8). Callers: the Background clear swvRenderer_ClearBackground
+   (for swvRaster_DrawBackgroundImage) and the renderer's vtable +0x30 FUN_0101a89c. */
 void swvRaster_SetImageTexture(int param_1,int *param_2)
 
 {
@@ -31315,22 +31148,22 @@ void ISwerve_GetVersion(ISwerve *po,SwerveVersion *pVer)
    viewport; REPEAT tiles it) from texture unit 0 (raster +0x158, swvRaster_SetImageTexture: +0x174 /
    +0x178 the image's width and height, +0x180 its RGB565 pixels or its palette, +0x184 its alpha plane,
    +0x188 its palette indices, 0 when it has none) into the rectangle x, y, width, height of the target
-   (the colour buffer +0x27c, row stride +0x288 in bytes; the alpha buffer +0x260, row stride +0x264,
-   when there is one). The rectangle is first cut to the target (+0x280 / +0x284), and nothing drawn
-   when nothing is left. Each row reads the texel row v >> 16, each pixel the texel u >> 16; u steps by
-   du, v by dv (16.16), each wrapped once at the image's width / height << 16 (one subtract, the REPEAT
-   tiling; the caller starts u, v inside the image). A palettised image looks its index byte up in the
-   palette. The alpha row is 0xff without an alpha plane; with one, two engine bugs (GUESS): every alpha
-   byte is read at the start column u >> 16 (the binary also steps an accumulator from u << 16 it never
-   reads), and a palettised image takes its index from the alpha plane (+0x184) instead of the indices
-   (+0x188), then looks it up in the alpha plane. Called by the Background clear FUN_01005104 after
-   swvRaster_SetImageTexture. Evidence: 0x01024a8c - 0x01024d80 (the clip: `addlt r3, r3, r1` / `movlt
-   r1, #0`, `subgt r3, ip, r1`, `cmp ip, r1` / `cmpgt r3, #0` / `cmpgt lr, r8` / `cmpgt r7, #0` /
-   `pople`; `mla ip, sb, r8, ip` / `add lr, ip, r1, lsl #1`; `rsb r1, r3, sb, lsr #1`; `ldr sb, [r4,
-   #0x30]` / `bne` the palettised loop; `asr sb, r1, #0x10` / `ldrh` / `add r1, r1, r5` / `cmp r1, r0` /
-   `subge r1, r1, r0` / `strh sb, [lr], #2`; `ldrb sb, [fp, r6, asr #16]` the alpha column; `ldrb sb,
-   [sb, r6, asr #16]` / `ldr fp, [sp, #0xc]` / `ldrb sb, [fp, sb]` the palettised alpha; `mov r3, #0xff`
-   / `strb r3, [ip], #1`; `add r2, r2, r1` / `cmp r2, r8` / `subge r2, r2, r8`). */
+   (the colour buffer +0x27c, row stride +0x288 in bytes; the alpha buffer +0x260, row stride +0x264, when
+   there is one). The rectangle is first cut to the target (+0x280 / +0x284), and nothing drawn when
+   nothing is left. Each row reads the texel row v >> 16, each pixel the texel u >> 16; u steps by du, v by
+   dv (16.16), each wrapped once at the image's width / height << 16 (one subtract, the REPEAT tiling; the
+   caller starts u, v inside the image). A palettised image looks its index byte up in the palette. The
+   alpha row is 0xff without an alpha plane; with one, two engine bugs (GUESS): every alpha byte is read at
+   the start column u >> 16 (the binary also steps an accumulator from u << 16 it never reads), and a
+   palettised image takes its index from the alpha plane (+0x184) instead of the indices (+0x188), then
+   looks it up in the alpha plane. Called by the Background clear swvRenderer_ClearBackground after
+   swvRaster_SetImageTexture. Evidence: 0x01024a8c - 0x01024d80 (the clip: `addlt r3, r3, r1` / `movlt r1,
+   #0`, `subgt r3, ip, r1`, `cmp ip, r1` / `cmpgt r3, #0` / `cmpgt lr, r8` / `cmpgt r7, #0` / `pople`; `mla
+   ip, sb, r8, ip` / `add lr, ip, r1, lsl #1`; `rsb r1, r3, sb, lsr #1`; `ldr sb, [r4, #0x30]` / `bne` the
+   palettised loop; `asr sb, r1, #0x10` / `ldrh` / `add r1, r1, r5` / `cmp r1, r0` / `subge r1, r1, r0` /
+   `strh sb, [lr], #2`; `ldrb sb, [fp, r6, asr #16]` the alpha column; `ldrb sb, [sb, r6, asr #16]` / `ldr
+   fp, [sp, #0xc]` / `ldrb sb, [fp, sb]` the palettised alpha; `mov r3, #0xff` / `strb r3, [ip], #1`; `add
+   r2, r2, r1` / `cmp r2, r8` / `subge r2, r2, r8`). */
 void swvRaster_DrawBackgroundImage(uint8 *raster,int32 x,int32 y,int32 width,int32 height,int32 u,int32 v,
                                    int32 du,int32 dv)
 
@@ -33069,17 +32902,17 @@ void swvRaster_SetPixels(uint8 *raster,uint16 *pixels)
 
 /* ==== 0x01026548  (file offset 0x26548)  swvGraphics3D_ClipViewport ================================== */
 /* GUESS: name. Clips the Graphics3D's viewport (+0x48) to the clipped target (+0x34): +0x7c = 0 (done),
-   +0x6c a copy of the clipped target cut to the viewport (swv_RectIntersect), +0x80 its result (1 when
-   not empty); when not empty, +0x58 / +0x5c the viewport's x, y less the clipped target's (the viewport
-   in the target's coordinates), +0x60 / +0x64 its width and height, +0x68 1 when the intersection is
-   not the whole viewport (the viewport is cut). Callers (each when +0x7c is set): the Background clear
-   FUN_01005104, the renderer's vtable +0x20 .. +0x30 methods, FUN_01017dc4 and FUN_01017eb8, each with
-   the renderer's +4, its Graphics3D; swvGraphics3D_SetViewportValue. No result: r0 is popped from the
-   four words pushed as scratch space (the offsets stored through them; Ghidra's undefined8 and its
-   param_2), which no caller reads. Evidence: 0x01026548 - 0x010265f8 (`push {r0 - r4, lr}`, `ldm r1,
-   {r2, r3, ip, lr}` / `stm r0, ...` +0x34 to +0x6c, `bl 0x01013440` / `str r0, [r4, #0x80]` / `beq`,
-   the `sub`s, `stm sp, {r2, r3}` / `ldm r1, ...` / `stm r0, ...` at +0x58, the `cmpeq` chain / `moveq
-   r0, #0` / `mov r0, #1` / `str r0, [r4, #0x68]`, `pop {r0 - r4, pc}`). */
+   +0x6c a copy of the clipped target cut to the viewport (swv_RectIntersect), +0x80 its result (1 when not
+   empty); when not empty, +0x58 / +0x5c the viewport's x, y less the clipped target's (the viewport in the
+   target's coordinates), +0x60 / +0x64 its width and height, +0x68 1 when the intersection is not the
+   whole viewport (the viewport is cut). Callers (each when +0x7c is set): the Background clear
+   swvRenderer_ClearBackground, the renderer's vtable +0x20 .. +0x30 methods, FUN_01017dc4 and
+   FUN_01017eb8, each with the renderer's +4, its Graphics3D; swvGraphics3D_SetViewportValue. No result: r0
+   is popped from the four words pushed as scratch space (the offsets stored through them; Ghidra's
+   undefined8 and its param_2), which no caller reads. Evidence: 0x01026548 - 0x010265f8 (`push {r0 - r4,
+   lr}`, `ldm r1, {r2, r3, ip, lr}` / `stm r0, ...` +0x34 to +0x6c, `bl 0x01013440` / `str r0, [r4, #0x80]`
+   / `beq`, the `sub`s, `stm sp, {r2, r3}` / `ldm r1, ...` / `stm r0, ...` at +0x58, the `cmpeq` chain /
+   `moveq r0, #0` / `mov r0, #1` / `str r0, [r4, #0x68]`, `pop {r0 - r4, pc}`). */
 void swvGraphics3D_ClipViewport(uint8 *graphics)
 
 {
@@ -47158,11 +46991,11 @@ int32 swvObject3D_SetUserParameter(ISwerveObject *po,int32 id,int32 length,const
 /* GUESS: name (not yet rewritten). The renderer's depth buffer: the bound Graphics3D's (+4) own (+0x90,
    the target image's +0x4c when the image's vtable +0x2c gives 0x18, DepthImage; GUESS) when there is one,
    else the renderer's depth buffer array's items (+0x9b0) when its count (+0x9b4) is not 0, else NULL.
-   Callers: swvRenderer_BindGraphics3D (for swvRaster_SetTarget), the Background clear FUN_01005104 (it
-   sets the buffer to 0xffff), FUN_01005f28 and FUN_0100973c (Ghidra gives some calls phantom arguments:
-   it takes r0 only). Evidence: 0x01035388 - 0x010353b0 (`ldr r1, [r0, #4]` / `ldrne r1, [r1, #0x90]` /
-   `cmpne r1, #0` / `movne r0, r1` / `bxne lr`, `ldr r1, [r0, #0x9b4]` / `ldrne r0, [r0, #0x9b0]` /
-   `moveq r0, #0`). */
+   Callers: swvRenderer_BindGraphics3D (for swvRaster_SetTarget), the Background clear
+   swvRenderer_ClearBackground (it sets the buffer to 0xffff), FUN_01005f28 and FUN_0100973c (Ghidra gives
+   some calls phantom arguments: it takes r0 only). Evidence: 0x01035388 - 0x010353b0 (`ldr r1, [r0, #4]` /
+   `ldrne r1, [r1, #0x90]` / `cmpne r1, #0` / `movne r0, r1` / `bxne lr`, `ldr r1, [r0, #0x9b4]` / `ldrne
+   r0, [r0, #0x9b0]` / `moveq r0, #0`). */
 int swvRenderer_DepthBuffer(int param_1)
 
 {

@@ -417,7 +417,7 @@ void swvKeyframeSequence_BuildTangents(SwvKeyframeSequence *sequence,int32 quate
 void swv_ColourClamp(int32 *colour);   /* 0x01004FB8 GUESS: name, see swv21brew.c */
 void swvCleanupStack_Unwind(uint8 *stack);   /* 0x01005028 GUESS: name, see swv21brew.c */
 void swvCleanupFrame_DestroyAll(uint8 *frame);   /* 0x010050AC GUESS: name, see swv21brew.c */
-undefined4 FUN_01005104(int param_1,int param_2,int param_3);   /* GUESS: the Background clear, see swv21brew.c */
+void swvRenderer_ClearBackground(uint8 *renderer,uint8 *background,uint8 *camera);   /* 0x01005104 GUESS: name, see swv21brew.c */
 void FUN_01005eb8(int param_1);
 void FUN_01005f0c(int param_1);
 void FUN_01005f28(int param_1,int param_2,int param_3,int param_4,int param_5);
@@ -1597,7 +1597,7 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define INTEGER_MINUS_1000 0xFFFFFC18   /* was DAT_01004a64, DAT_0100f94c, DAT_0101031c, DAT_010167fc, DAT_010204e8 (word at 0x01004A64); integer -1000 */
 #define WORD_HEXADECIMAL_00010000 0x00010000   /* was DAT_01004b4c (word at 0x01004B4C); value 0x00010000 (65536) */
 #define WORD_HEXADECIMAL_47800000 0x47800000   /* was DAT_01005eac, DAT_0100a620, DAT_0100f348, DAT_0101302c, DAT_0101328c, DAT_01016d84, DAT_0101b808, DAT_0101bd3c, DAT_0101cd74, DAT_0101d174, DAT_0101d550, DAT_0101e774, DAT_01020b30, DAT_01023588, DAT_01028a38, DAT_010294d8 (word at 0x01005EAC); value 0x47800000 (1199570944) */
-#define WORD_HEXADECIMAL_46FFFE00 0x46FFFE00   /* was DAT_01010cc4, DAT_01013038 (word at 0x01005EB0); value 0x46FFFE00 (1191181824) */
+#define WORD_HEXADECIMAL_46FFFE00 0x46FFFE00   /* was DAT_01005eb0, DAT_01010cc4, DAT_01013038 (word at 0x01005EB0); value 0x46FFFE00 (1191181824) */
 #define DATA_AT_01002628_OFFSET 0xFFFFC05C   /* was DAT_0100664c (word at 0x0100664C); PC-relative offset: + 0x10065cc (the pc) = 0x01002628 */
 #define FOUR_CHARACTER_TAG_ZLIB 0x5A4C4942   /* was DAT_01008394, DAT_0103966c, DAT_010396c8, DAT_01039760 (word at 0x01008394); the four characters 'ZLIB' (read as a big-endian word) */
 #define DATA_AT_0100203C_OFFSET 0xFFFF8718   /* was DAT_0100993c (word at 0x0100993C); PC-relative offset: + 0x1009924 (the pc) = 0x0100203C */
@@ -2603,8 +2603,7 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define TAN_KERNEL_T0_HIGH_WORD 0x3FD55555u   /* was DAT_010019d4 (word at 0x010019D4): with the word at 0x010019D0: fdlibm's T[0], about 1/3, the tangent kernel's first coefficient (math_kernel_tan) */
 #define TWO_DOUBLE_LOW_WORD 0x00000000   /* was DAT_010019d8 (word at 0x010019D8); with the word at 0x010019DC: the double 2.0 = 0x4000000000000000 */
 #define TWO_DOUBLE_HIGH_WORD 0x40000000   /* was DAT_010019dc (word at 0x010019DC); with the word at 0x010019D8: the double 2.0 = 0x4000000000000000 */
-#define DOUBLE_MINUS_1_POINT_038205979_TIMES_TEN_TO_THE_34_LOW_WORD 0x46FFFE00   /* was DAT_01005eb0 (word at 0x01005EB0); with the word at 0x01005EB4: the double -1.038205978920834e+34 = 0xC6FFFE0046FFFE00 */
-#define DOUBLE_MINUS_1_POINT_038205979_TIMES_TEN_TO_THE_34_HIGH_WORD 0xC6FFFE00   /* was DAT_01005eb4 (word at 0x01005EB4); with the word at 0x01005EB0: the double -1.038205978920834e+34 = 0xC6FFFE0046FFFE00 */
+#define WORD_HEXADECIMAL_C6FFFE00 0xC6FFFE00   /* was DAT_01005eb4 (word at 0x01005EB4); value 0xC6FFFE00, the float -32767.0 */
 #define DOUBLE_2_POINT_658456541_TIMES_TEN_TO_THE_36_LOW_WORD 0x377BA882   /* was DAT_010146c0 (word at 0x010146C0); with the word at 0x010146C4: the double 2.658456541047245e+36 = 0x47800000377BA882 */
 #define DOUBLE_2_POINT_658456541_TIMES_TEN_TO_THE_36_HIGH_WORD 0x47800000   /* was DAT_010146c4 (word at 0x010146C4); with the word at 0x010146C0: the double 2.658456541047245e+36 = 0x47800000377BA882 */
 #define DOUBLE_1_POINT_03820598_TIMES_TEN_TO_THE_34_LOW_WORD 0x47800000   /* was DAT_010183a8 (word at 0x010183A8); with the word at 0x010183AC: the double 1.0382059798880336e+34 = 0x46FFFE0047800000 */

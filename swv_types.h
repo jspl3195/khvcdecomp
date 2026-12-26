@@ -657,8 +657,8 @@ typedef struct SwvKeyframeSequence {
  *                     z-buffer values for the camera once and clears it; bound as a rendering target
  *                     (swvGraphics3D_BindImageValue) the plane is the Graphics3D's depth buffer (+0x90)
  *                     and it is cleared
- * The Background clear (FUN_01005104) copies a DepthImage background's converted plane into the
- * z-buffer, so a pre-rendered picture hides what is drawn behind it.
+ * The Background clear (swvRenderer_ClearBackground) copies a DepthImage background's converted plane
+ * into the z-buffer, so a pre-rendered picture hides what is drawn behind it.
  * The procedural image (0x198 bytes: FUN_0100732c allocates it, FUN_01028464 its constructor,
  * FUN_01006750 its copy; FUN_01018460 fills it, from swvProceduralImage_Width / GetHeight):
  *   +0x48             its random generator (FUN_0102885c, 0xc bytes: +0 a vtable, set again to
@@ -681,9 +681,9 @@ typedef struct SwvKeyframeSequence {
  * +0x34 the wrapping S / T, +0x38 the level filter, +0x3c the image filter (JSR-184's values). */
 
 /* ---- Background (class 4), the native object (no struct yet) ---------------------------------
- * The fields the Background clear (FUN_01005104, GUESS) reads (GUESS: the names, from JSR-184; the
- * BREW slots 18 - 33, kh_types.h SwerveBackgroundVtbl, swvBackground_GetColor .. swvBackground_SetCrop,
- * read and write them as JSR-184 1.1, Background says):
+ * The fields the Background clear (swvRenderer_ClearBackground) reads (GUESS: the names, from JSR-184;
+ * the BREW slots 18 - 33, kh_types.h SwerveBackgroundVtbl, swvBackground_GetColor ..
+ * swvBackground_SetCrop, read and write them as JSR-184 1.1, Background says):
  *   +0x1c             the colour, ARGB (alpha >> 24 into the alpha buffer, the rest as RGB565)
  *   +0x20             the image (an Image2D, RGB or RGBA, or NULL; swvBackground_SetImageValue)
  *   +0x24 / +0x28     the x and y image modes: BORDER 0x20, REPEAT 0x21
@@ -1048,7 +1048,7 @@ typedef struct SwvRect {
  *   +0x08 swvRenderer_BindGraphics3D         +0x24 swvRenderer_RenderNode
  *   +0x0c swvRenderer_SetTargetPixels        +0x28 swvRenderer_RenderWorld
  *   +0x10 swvRenderer_SetViewport            +0x2c swvRenderer_Kind (returns 2)
- *   +0x14 FUN_01005104 (the Background clear) +0x30 FUN_0101a89c
+ *   +0x14 swvRenderer_ClearBackground        +0x30 FUN_0101a89c
  *   +0x18 FUN_010204ec
  * Its +0x04 is its Graphics3D native object (swvRenderer_BindGraphics3D); +0x08 its raster; +0x9ac
  * its depth buffer array (16-bit items +0x9b0, count +0x9b4; GUESS: unused when the Graphics3D has its
