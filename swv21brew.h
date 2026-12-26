@@ -1095,7 +1095,7 @@ void FUN_0102c2f4(int *param_1,int param_2,undefined4 param_3,undefined4 param_4
 void FUN_0102c338(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void FUN_0102c46c(int *param_1,int param_2);
 void FUN_0102c4d0(int *param_1,int param_2);
-void FUN_0102c584(undefined4 param_1,int param_2);
+void swvRaySegment_Destroy(uint32 *segment,int32 deleting);   /* 0x0102C584 GUESS: name, see swv21brew.c */
 void swvSkinBoneEntry_Destroy(uint8 *entry,int32 deleting);   /* 0x0102C590 GUESS: name, see swv21brew.c */
 void swvSkinBoneSet_Destroy(SwvSkinBoneSet *set,int32 deleting);   /* 0x0102C59C GUESS: name, see swv21brew.c */
 void swvAlignmentTracker_Destroy(uint8 *tracker,int32 deleting);   /* 0x0102C5A8 GUESS: name, see swv21brew.c */
@@ -2460,7 +2460,7 @@ static const int32 TRIANGLE_NEXT_VERTEX_TABLE[3] = { 1, 2, 0 };   /* 0x01042828:
 #define ADDRESS_OF_FUNCTION_01029fbc_OFFSET 0x00020254   /* was DAT_01009d6c (word at 0x01009D6C); PC-relative offset: + 0x1009d68 (the pc) = 0x01029FBC */
 #define ADDRESS_OF_FUNCTION_0102a840_OFFSET 0x00020AA4   /* was DAT_01009da0 (word at 0x01009DA0); PC-relative offset: + 0x1009d9c (the pc) = 0x0102A840 */
 #define ADDRESS_OF_FUNCTION_0102b380_OFFSET 0x000215B0   /* was DAT_01009dd4 (word at 0x01009DD4); PC-relative offset: + 0x1009dd0 (the pc) = 0x0102B380 */
-#define ADDRESS_OF_FUNCTION_0102c584_OFFSET 0x00022790   /* was DAT_01009df8 (word at 0x01009DF8); PC-relative offset: + 0x1009df4 (the pc) = 0x0102C584 */
+#define ADDRESS_OF_swvRaySegment_Destroy_OFFSET 0x00022790   /* was DAT_01009df8 (word at 0x01009DF8); PC-relative offset: + 0x1009df4 (the pc) = 0x0102C584 */
 #define ADDRESS_OF_FUNCTION_0102c590_OFFSET 0x00022778   /* was DAT_01009e1c (word at 0x01009E1C); PC-relative offset: + 0x1009e18 (the pc) = 0x0102C590 */
 #define ADDRESS_OF_FUNCTION_0102c59c_OFFSET 0x00022760   /* was DAT_01009e40 (word at 0x01009E40); PC-relative offset: + 0x1009e3c (the pc) = 0x0102C59C */
 #define DATA_AT_01001E5C_OFFSET_11 0xFFFD82F8   /* was DAT_01029b70 (word at 0x01029B70); PC-relative offset: + 0x1029b64 (the pc) = 0x01001E5C */
@@ -2539,10 +2539,10 @@ static const int32 TRIANGLE_NEXT_VERTEX_TABLE[3] = { 1, 2, 0 };   /* 0x01042828:
 #define DATA_AT_01002598_OFFSET_3 0xFFFD6B44   /* was DAT_0102ba8c (word at 0x0102BA8C); PC-relative offset: + 0x102ba54 (the pc) = 0x01002598 */
 #define DATA_AT_0100203C_OFFSET_61 0xFFFD65C4   /* was DAT_0102ba90 (word at 0x0102BA90); PC-relative offset: + 0x102ba78 (the pc) = 0x0100203C */
 #define DATA_AT_010025E8_OFFSET_3 0xFFFD6900   /* was DAT_0102bd40 (word at 0x0102BD40); PC-relative offset: + 0x102bce8 (the pc) = 0x010025E8 */
-#define ADDRESS_OF_FUNCTION_0102c584_OFFSET_2 0x0000088C   /* was DAT_0102bd44 (word at 0x0102BD44); PC-relative offset: + 0x102bcf8 (the pc) = 0x0102C584 */
+#define ADDRESS_OF_swvRaySegment_Destroy_OFFSET_2 0x0000088C   /* was DAT_0102bd44 (word at 0x0102BD44); PC-relative offset: + 0x102bcf8 (the pc) = 0x0102C584 */
 #define DATA_AT_0100203C_OFFSET_62 0xFFFD6310   /* was DAT_0102bd48 (word at 0x0102BD48); PC-relative offset: + 0x102bd2c (the pc) = 0x0100203C */
 #define DATA_AT_010025E8_OFFSET_4 0xFFFD6880   /* was DAT_0102bdc4 (word at 0x0102BDC4); PC-relative offset: + 0x102bd68 (the pc) = 0x010025E8 */
-#define ADDRESS_OF_FUNCTION_0102c584_OFFSET_3 0x0000080C   /* was DAT_0102bdc8 (word at 0x0102BDC8); PC-relative offset: + 0x102bd78 (the pc) = 0x0102C584 */
+#define ADDRESS_OF_swvRaySegment_Destroy_OFFSET_3 0x0000080C   /* was DAT_0102bdc8 (word at 0x0102BDC8); PC-relative offset: + 0x102bd78 (the pc) = 0x0102C584 */
 #define DATA_AT_0100203C_OFFSET_63 0xFFFD6290   /* was DAT_0102bdcc (word at 0x0102BDCC); PC-relative offset: + 0x102bdac (the pc) = 0x0100203C */
 #define DATA_AT_01002600_OFFSET_2 0xFFFD6818   /* was DAT_0102be20 (word at 0x0102BE20); PC-relative offset: + 0x102bde8 (the pc) = 0x01002600 */
 #define DATA_AT_01002614_OFFSET_2 0xFFFD67D8   /* was DAT_0102be94 (word at 0x0102BE94); PC-relative offset: + 0x102be3c (the pc) = 0x01002614 */

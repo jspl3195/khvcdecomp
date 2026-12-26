@@ -8303,7 +8303,7 @@ longlong FUN_01009dbc(int param_1,int param_2)
 longlong FUN_01009de0(int param_1,int param_2)
 
 {
-  return FUN_01000474(param_2,0x18,ADDRESS_OF_FUNCTION_0102c584_OFFSET + 0x1009df4,0);
+  return FUN_01000474(param_2,0x18,ADDRESS_OF_swvRaySegment_Destroy_OFFSET + 0x1009df4,0);
 }
 
 /* ==== 0x01009DFC  (file offset 0x09DFC)  FUN_01009dfc ================================================ */
@@ -35204,7 +35204,7 @@ void FUN_01029ac0(int *param_1,int param_2)
 {
   int iVar1;
   
-  FUN_0102c584(param_1 + 6,0);
+  swvRaySegment_Destroy((uint32 *)(param_1 + 6),0);
   iVar1 = INTEGER_10888;
   param_1[2] = DATA_AT_010025E8_OFFSET_2 + 0x1029aec;
   FUN_01000474(param_1[3],0x18,iVar1 + 0x1029afc,0);
@@ -36602,18 +36602,18 @@ void FUN_0102bbf8(int *param_1,int param_2)
 }
 
 /* ==== 0x0102BCD0  (file offset 0x2BCD0)  FUN_0102bcd0 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010025E8 +0x0;
-   written from its disassembly (0x0102bcd0 - 0x0102bd3c). Destructor (GUESS): its class's vtable; its
-   0x18-byte elements destroyed (FUN_01000474 with FUN_0102c584, on the buffer at +4, and on +0xc when
-   +8 is -1); then the base class's vtable and, when param_2 is set, frees the object (helper_free's
-   second entry, 0x0102990c; a tail jump). */
+/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010025E8 +0x0; written
+   from its disassembly (0x0102bcd0 - 0x0102bd3c). Destructor (GUESS): its class's vtable; its 0x18-byte
+   elements destroyed (FUN_01000474 with swvRaySegment_Destroy, on the buffer at +4, and on +0xc when +8 is
+   -1); then the base class's vtable and, when param_2 is set, frees the object (helper_free's second
+   entry, 0x0102990c; a tail jump). */
 void FUN_0102bcd0(int *param_1,int param_2)
 
 {
   *param_1 = DATA_AT_010025E8_OFFSET_3 + 0x102bce8;
-  FUN_01000474(param_1[1],0x18,ADDRESS_OF_FUNCTION_0102c584_OFFSET_2 + 0x102bcf8,0);
+  FUN_01000474(param_1[1],0x18,ADDRESS_OF_swvRaySegment_Destroy_OFFSET_2 + 0x102bcf8,0);
   if (param_1[2] == -1)
-    FUN_01000474(param_1[3],0x18,ADDRESS_OF_FUNCTION_0102c584_OFFSET_2 + 0x102bcf8,0);
+    FUN_01000474(param_1[3],0x18,ADDRESS_OF_swvRaySegment_Destroy_OFFSET_2 + 0x102bcf8,0);
   *param_1 = DATA_AT_0100203C_OFFSET_62 + 0x102bd2c;
   if (param_2 != 0)
     helper_free(param_1);
@@ -36621,17 +36621,17 @@ void FUN_0102bcd0(int *param_1,int param_2)
 }
 
 /* ==== 0x0102BD4C  (file offset 0x2BD4C)  FUN_0102bd4c ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010025FC +0x0;
-   written from its disassembly (0x0102bd4c - 0x0102bdc0). Destructor (GUESS): the member container at
-   +4 (0x18-byte elements, FUN_01000474 with FUN_0102c584), then the base class's vtable at +4 and +0
+/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010025FC +0x0; written
+   from its disassembly (0x0102bd4c - 0x0102bdc0). Destructor (GUESS): the member container at +4
+   (0x18-byte elements, FUN_01000474 with swvRaySegment_Destroy), then the base class's vtable at +4 and +0
    and, when param_2 is set, frees the object (helper_free's second entry, 0x0102990c; a tail jump). */
 void FUN_0102bd4c(int *param_1,int param_2)
 
 {
   param_1[1] = DATA_AT_010025E8_OFFSET_4 + 0x102bd68;
-  FUN_01000474(param_1[2],0x18,ADDRESS_OF_FUNCTION_0102c584_OFFSET_3 + 0x102bd78,0);
+  FUN_01000474(param_1[2],0x18,ADDRESS_OF_swvRaySegment_Destroy_OFFSET_3 + 0x102bd78,0);
   if (param_1[3] == -1)
-    FUN_01000474(param_1[4],0x18,ADDRESS_OF_FUNCTION_0102c584_OFFSET_3 + 0x102bd78,0);
+    FUN_01000474(param_1[4],0x18,ADDRESS_OF_swvRaySegment_Destroy_OFFSET_3 + 0x102bd78,0);
   param_1[1] = DATA_AT_0100203C_OFFSET_63 + 0x102bdac;
   *param_1 = DATA_AT_0100203C_OFFSET_63 + 0x102bdac;
   if (param_2 != 0)
@@ -36964,17 +36964,24 @@ void FUN_0102c4d0(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x0102C584  (file offset 0x2C584)  FUN_0102c584 ================================================ */
-void FUN_0102c584(undefined4 param_1,int param_2)
+/* ==== 0x0102C584  (file offset 0x2C584)  swvRaySegment_Destroy ======================================= */
+/* GUESS: name. The destructor of a ray segment (24 bytes: two points, six words; the constructor
+   FUN_01029878 zeroes them, swv_Vec3PairCopy copies one, FUN_010092a4 moves an array of them), the element
+   of the pick state's segment stack (+8, engine vtable 0x010025E8: items +0xc, count +0x10, capacity
+   +0x14; FUN_01018018 pushes, FUN_01017120 pops) and its current segment (+0x18): nothing to clean up, it
+   only frees the segment when deleting is set (helper_free's third entry, 0x01029910, a tail jump at
+   0x0102c588). r0 at the end is the segment, which nobody reads. Reached by address through FUN_01000474
+   from FUN_01009de0 (vtable 0x010025E8 +0x10), FUN_0102bcd0 (0x010025E8 +0x0) and FUN_0102bd4c (0x010025FC
+   +0x0); called once directly, with deleting 0, by FUN_01029ac0 (the pick state's destructor) on the
+   current segment (a no-op the compiler kept). Ghidra read the jump to helper_free as a jump table and
+   lost the argument. The same three instructions as swvSkinBoneEntry_Destroy, which follows. Evidence:
+   0x0102c584 - 0x0102c58c (`cmp r1, #0` / `bne 0x01029910` / `bx lr`). Verified against the binary under
+   emulation (unicorn, helper_free stubbed): 1,000 cases, the same. */
+void swvRaySegment_Destroy(uint32 *segment,int32 deleting)
 
 {
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)();
-  return;
+  if (deleting != 0)
+    helper_free(segment);
 }
 
 /* ==== 0x0102C590  (file offset 0x2C590)  swvSkinBoneEntry_Destroy ==================================== */
