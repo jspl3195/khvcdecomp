@@ -390,10 +390,10 @@ void swv_longjmp(uint32 *env,int32 val)
    math_kernel_sin (1), minus the cosine kernel (2), the sine kernel (3), of y. The 0 case and |x| <= pi/4
    share the kernel's call (0x01000570). The range tests are the binary's two-step compares, written as
    single ones (Ghidra had read a fourth argument for rem_pio2, r3, which it does not take). Called by
-   FUN_0100e4e8, FUN_01012908 and swvQuaternion_SetAngleAxis. The same code, word for word apart from the
-   branch and call offsets, as kh.mod's math_cos (0x001007F4; kh_mod.c), from which this rewrite is taken.
-   Verified against the binary under emulation (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap
-   float_raise_exception stubbed): 100,000 cases (special values, the status words, edge and random
+   FUN_0100e4e8, swvLightEntry_Set and swvQuaternion_SetAngleAxis. The same code, word for word apart from
+   the branch and call offsets, as kh.mod's math_cos (0x001007F4; kh_mod.c), from which this rewrite is
+   taken. Verified against the binary under emulation (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the
+   trap float_raise_exception stubbed): 100,000 cases (special values, the status words, edge and random
    arguments), the result, the status word, errno and the calls the same, 0 mismatches. */
 float64 math_cos(float64 x)
 
@@ -519,17 +519,16 @@ float64 math_sin(float64 x)
 
 /* ==== 0x01000810  (file offset 0x00810)  math_sqrt =================================================== */
 /* GUESS: name (the routine is certain: the C library's sqrt). The domain check before the soft-float
-   square root, swv_dsqrt: a NaN (0x7ff00000 - (|high| | low != 0) below zero, 0x01000814 - 0x0100082c)
-   and any x >= 0.0, -0 included (swv_dcmp_c, `bhs` at 0x01000848), go to swv_dsqrt; a negative x sets
-   errno to EDOM (set_errno) and gives the quiet NaN NAN_DOUBLE_HIGH_WORD:NAN_DOUBLE_LOW_WORD
-   (0x01000854), without a floating-point exception. The same as kh.mod's math_sqrt (0x001009B8;
-   kh_mod.c), compiled a little differently (the same calls in the same order), from which this rewrite
-   is taken. Ghidra had read r2:r3 as two more parameters and returned r0 only. Called by FUN_0100a02c,
-   FUN_0100e4e8, FUN_0100f1fc, FUN_01012908, FUN_010146c8, FUN_0101a89c, FUN_01024338, FUN_010246a0 and
-   FUN_01028030. Verified against the binary under emulation (unicorn; swv_GetFpStatusPtr,
-   swv_GetErrnoPtr and the trap float_raise_exception stubbed): 100,000 cases (special values, the
-   status words, edge and random arguments), the result, the status word, errno and the calls the same,
-   0 mismatches. */
+   square root, swv_dsqrt: a NaN (0x7ff00000 - (|high| | low != 0) below zero, 0x01000814 - 0x0100082c) and
+   any x >= 0.0, -0 included (swv_dcmp_c, `bhs` at 0x01000848), go to swv_dsqrt; a negative x sets errno to
+   EDOM (set_errno) and gives the quiet NaN NAN_DOUBLE_HIGH_WORD:NAN_DOUBLE_LOW_WORD (0x01000854), without
+   a floating-point exception. The same as kh.mod's math_sqrt (0x001009B8; kh_mod.c), compiled a little
+   differently (the same calls in the same order), from which this rewrite is taken. Ghidra had read r2:r3
+   as two more parameters and returned r0 only. Called by FUN_0100a02c, FUN_0100e4e8, FUN_0100f1fc,
+   swvLightEntry_Set, FUN_010146c8, FUN_0101a89c, FUN_01024338, FUN_010246a0 and FUN_01028030. Verified
+   against the binary under emulation (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap
+   float_raise_exception stubbed): 100,000 cases (special values, the status words, edge and random
+   arguments), the result, the status word, errno and the calls the same, 0 mismatches. */
 float64 math_sqrt(float64 x)
 
 {
@@ -15310,286 +15309,174 @@ void swvVertexStage_SetClipTransform(uint8 *stage,const uint8 *positions,const u
     *visible = result;
 }
 
-/* ==== 0x01012908  (file offset 0x12908)  FUN_01012908 ================================================ */
-int FUN_01012908(int *param_1,int param_2,int param_3)
+/* ==== 0x01012908  (file offset 0x12908)  swvLightEntry_Set =========================================== */
+/* GUESS: name. Sets a light list entry (0x90 bytes; swvRenderer_BindLights) from a Light and its
+   model-view matrix, and returns whether the light adds anything (also kept at +0x78): it does unless its
+   intensity (+0x98) is below the smallest normal float (absolute value, 2^-126; swv_fcmp_b, written with
+   common.h's FLOAT_GE) or, for a mode (+0xa4) other than AMBIENT (0x80), all three attenuation terms
+   (+0x88 .. +0x90; JSR-184 1.1, Light.setAttenuation) are. A light that adds: +4 set for a mode other than
+   AMBIENT, +8 cleared; the colour (+0x48, the Light's RGB +0x94, swv_ColourFromRGB) scaled by the
+   intensity (swv_ColourScaleFloat); +0x7c the light's scope (+0x2c); +0, +0x84 and the exponent +0x40
+   cleared, the scale +0x44 1.0. DIRECTIONAL (0x81): the direction, the matrix's z axis (words 8 to 10)
+   negated (JSR-184 1.1, Light: it shines along -z), normalised (FUN_010263e8) and made 16.16
+   (FUN_010289b0) into +0x1c .. +0x24; the term routine +0 FUN_0101411c, +0xc cleared. OMNI (0x82) and SPOT
+   (0x83; its direction made first, the same way): the position (words 12 to 14, divided by word 15 unless
+   the matrix's classification, word 16, has bit 1; swv_frdiv) at +0x34 .. +0x3c, scaled into range by
+   powers of two: while its largest absolute component is above 127.0 it is halved (the exponent +0x40 up,
+   the scale +0x44 halved), while below 0.25 and above 0 it is doubled (swv_fcmp_c, FLOAT_LT), and the
+   position multiplied by the scale when the exponent is not 0. A SPOT's direction is then made 16.16 into
+   +0x1c, the position into +0x28 .. +0x30 for both; a SPOT keeps its cone, the cosine of its angle (+0x9c
+   times pi / 180, swv_f2d / math_cos / swv_d2f) and its exponent (+0xa0) in 16.16 (+0x54, +0x58; JSR-184
+   1.1, Light.setSpotAngle / setSpotExponent), the term routine FUN_0101420c, an OMNI's FUN_01013e88; +0xc
+   cleared. Other modes (AMBIENT): +0xc set. Then the attenuation (+0x68 .. +0x70, the Light's) unless it
+   is 1, 0, 0 (swv_fcmp_a, FLOAT_EQ): +0x74 set, the quadratic term replaced by its square root when not 0
+   (math_sqrt), the constant term in 16.16 at +0x5c, the linear and quadratic ones divided by the
+   position's scale (swv_frdiv), clamped to 32767.0 (swv_fcmp_b, FLOAT_GT) and in 16.16 at +0x60 / +0x64.
+   The two float literals at 0x01013024 and 0x01013028 (127.0, pi / 180) are not a double, as an earlier
+   reading had it. Evidence: 0x01012908 - 0x0101301c (`ldr r0, [r1, #0x98]!` / `ldr r6, [r1, #0xc]`, `mov
+   r7, #0x800000` / `bic r0, r0, #0x80000000` / `bl 0x0103f534` four times, `str r0, [r4, #0x78]` /
+   `popeq`, `subs r0, r6, #0x80` / `stmib r4, {r0, r8}`, `bic r1, r0, #0xff000000` / `bl 0x010221a0` / `bl
+   0x01027578`, the mode compares 0x010129f4 - 0x01012a1c, `eor r0, r0, #0x80000000` / `bl 0x010263e8`,
+   `ldr r0, [sb, #0x40]` / `tst r0, #2` / `bl 0x0103f240`, the largest-component loops 0x01012b3c -
+   0x01012b78 and 0x01012d90 - 0x01012dcc, the scaling loops 0x01012b7c - 0x01012c24 and 0x01012dd0 -
+   0x01012e78, `bl 0x010289b0`, `bl 0x0103ee80` / `bl 0x01000550` / `bl 0x0103d3d4`, the three `add r0, pc,
+   r0` / `str r0, [r4]`, the attenuation 0x01012ef0 - 0x01013010 with `bl 0x01000810`, `ldr r0, [r4,
+   #0x78]`). Verified against the binary under emulation (unicorn, every callee stubbed but FUN_010289b0,
+   run as compiled): 10000 cases, the same. */
+int32 swvLightEntry_Set(uint8 *entry,const uint8 *light,const uint32 *modelView)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  uint uVar5;
-  uint *puVar6;
-  int iVar7;
-  uint uVar8;
-  uint *puVar9;
-  undefined1 in_CY;
-  undefined1 uVar10;
-  bool bVar11;
-  undefined1 uVar12;
-  uint local_3c;
-  uint local_38;
-  uint local_34;
-  uint local_30;
-  uint local_2c;
-  uint local_28;
-  
-  uVar5 = *(uint *)(param_2 + 0xa4);
-  swv_fcmp_b(*(uint *)(param_2 + 0x98) & 0x7fffffff,0x800000);
-  if (((bool)in_CY) &&
-     ((((bVar11 = 0x7f < uVar5, uVar5 == 0x80 ||
-        (swv_fcmp_b(*(uint *)(param_2 + 0x88) & 0x7fffffff,0x800000), bVar11)) ||
-       (swv_fcmp_b(*(uint *)(param_2 + 0x8c) & 0x7fffffff,0x800000), bVar11)) ||
-      (swv_fcmp_b(*(uint *)(param_2 + 0x90) & 0x7fffffff,0x800000), bVar11)))) {
-    iVar1 = 1;
+  int32 mode = *(const int32 *)(light + 0xa4);
+  uint32 *position = (uint32 *)(entry + 0x34);
+  uint32 direction[3];
+  uint32 vector[3];
+  uint32 value;
+  uint32 largest;
+  uint32 factor;
+  int32 index;
+
+  *(int32 *)(entry + 0x78) =
+       (value = *(const uint32 *)(light + 0x98) & 0x7fffffff,
+        swv_fcmp_b(value,0x800000), FLOAT_GE(value,0x800000)) &&
+       (mode == 0x80 ||
+        (value = *(const uint32 *)(light + 0x88) & 0x7fffffff,
+         swv_fcmp_b(value,0x800000), FLOAT_GE(value,0x800000)) ||
+        (value = *(const uint32 *)(light + 0x8c) & 0x7fffffff,
+         swv_fcmp_b(value,0x800000), FLOAT_GE(value,0x800000)) ||
+        (value = *(const uint32 *)(light + 0x90) & 0x7fffffff,
+         swv_fcmp_b(value,0x800000), FLOAT_GE(value,0x800000)));
+  if (*(int32 *)(entry + 0x78) == 0)
+    return 0;
+  *(int32 *)(entry + 4) = mode != 0x80;
+  *(int32 *)(entry + 8) = 0;
+  swv_ColourFromRGB((int32 *)(entry + 0x48),*(const uint32 *)(light + 0x94) & 0xffffff);
+  swv_ColourScaleFloat((int32 *)(entry + 0x48),*(const uint32 *)(light + 0x98));
+  *(int32 *)(entry + 0x7c) = *(const int32 *)(light + 0x2c);
+  *(uint32 *)entry = 0;
+  *(int32 *)(entry + 0x84) = 0;
+  *(int32 *)(entry + 0x40) = 0;
+  *(uint32 *)(entry + 0x44) = 0x3f800000;
+  if (mode == 0x81) {
+    direction[0] = modelView[8] ^ 0x80000000;
+    direction[1] = modelView[9] ^ 0x80000000;
+    direction[2] = modelView[10] ^ 0x80000000;
+    FUN_010263e8((undefined4 *)direction);
+    FUN_010289b0((undefined4 *)vector,(undefined4 *)direction);
+    *(uint32 *)(entry + 0x1c) = vector[0];
+    *(uint32 *)(entry + 0x20) = vector[1];
+    *(uint32 *)(entry + 0x24) = vector[2];
+    *(uint32 *)entry = (uint32)FUN_0101411c;
+    *(int32 *)(entry + 0xc) = 0;
   }
-  else {
-    iVar1 = 0;
+  else if (mode == 0x82 || mode == 0x83) {
+    if (mode == 0x83) {
+      direction[0] = modelView[8] ^ 0x80000000;
+      direction[1] = modelView[9] ^ 0x80000000;
+      direction[2] = modelView[10] ^ 0x80000000;
+      FUN_010263e8((undefined4 *)direction);
+    }
+    position[0] = modelView[12];
+    position[1] = modelView[13];
+    position[2] = modelView[14];
+    if ((modelView[16] & 2) == 0) {
+      factor = swv_frdiv(modelView[15],0x3f800000);
+      position[0] = swv_fmul(position[0],factor);
+      position[1] = swv_fmul(position[1],factor);
+      position[2] = swv_fmul(position[2],factor);
+    }
+    largest = 0;
+    for (index = 0; index < 3; index++) {
+      if ((swv_fcmp_b(position[index],largest), FLOAT_GT(position[index],largest)))
+        largest = position[index];
+      else if ((swv_fcmp_b(position[index] ^ 0x80000000,largest),
+                FLOAT_GT(position[index] ^ 0x80000000,largest)))
+        largest = position[index] ^ 0x80000000;
+    }
+    while ((swv_fcmp_b(largest,WORD_HEXADECIMAL_42FE0000), FLOAT_GT(largest,WORD_HEXADECIMAL_42FE0000))) {
+      *(int32 *)(entry + 0x40) = *(int32 *)(entry + 0x40) + 1;
+      largest = swv_fmul(largest,0x3f000000);
+      *(uint32 *)(entry + 0x44) = swv_fmul(*(uint32 *)(entry + 0x44),0x3f000000);
+    }
+    while ((swv_fcmp_c(largest,0x3e800000), FLOAT_LT(largest,0x3e800000)) &&
+           (swv_fcmp_b(largest,0), FLOAT_GT(largest,0))) {
+      *(int32 *)(entry + 0x40) = *(int32 *)(entry + 0x40) - 1;
+      largest = swv_fmul(largest,0x40000000);
+      *(uint32 *)(entry + 0x44) = swv_fmul(*(uint32 *)(entry + 0x44),0x40000000);
+    }
+    if (*(int32 *)(entry + 0x40) != 0) {
+      factor = *(uint32 *)(entry + 0x44);
+      position[0] = swv_fmul(position[0],factor);
+      position[1] = swv_fmul(position[1],factor);
+      position[2] = swv_fmul(position[2],factor);
+    }
+    if (mode == 0x83) {
+      FUN_010289b0((undefined4 *)vector,(undefined4 *)direction);
+      *(uint32 *)(entry + 0x1c) = vector[0];
+      *(uint32 *)(entry + 0x20) = vector[1];
+      *(uint32 *)(entry + 0x24) = vector[2];
+    }
+    FUN_010289b0((undefined4 *)vector,(undefined4 *)position);
+    *(uint32 *)(entry + 0x28) = vector[0];
+    *(uint32 *)(entry + 0x2c) = vector[1];
+    *(uint32 *)(entry + 0x30) = vector[2];
+    if (mode == 0x83) {
+      value = swv_fmul(*(const uint32 *)(light + 0x9c),WORD_HEXADECIMAL_3C8EFA35);
+      value = swv_d2f(math_cos(swv_f2d(value)));
+      *(int32 *)(entry + 0x54) = swv_ffix(swv_fadd(swv_fmul(value,WORD_HEXADECIMAL_47800000),0x3f000000));
+      value = swv_fmul(*(const uint32 *)(light + 0xa0),WORD_HEXADECIMAL_47800000);
+      *(int32 *)(entry + 0x58) = swv_ffix(swv_fadd(value,0x3f000000));
+      *(uint32 *)entry = (uint32)FUN_0101420c;
+    }
+    else
+      *(uint32 *)entry = (uint32)FUN_01013e88;
+    *(int32 *)(entry + 0xc) = 0;
   }
-  param_1[0x1e] = iVar1;
-  if (iVar1 != 0) {
-    param_1[1] = (uint)(uVar5 != 0x80);
-    param_1[2] = 0;
-    swv_ColourFromRGB((int32 *)param_1 + 0x12,*(uint *)(param_2 + 0x94) & 0xffffff);
-    swv_ColourScaleFloat((int32 *)param_1 + 0x12,*(uint32 *)(param_2 + 0x98));
-    param_1[0x1f] = *(int *)(param_2 + 0x2c);
-    *param_1 = 0;
-    param_1[0x21] = 0;
-    param_1[0x10] = 0;
-    param_1[0x11] = 0x3f800000;
-    uVar12 = 0x80 < uVar5;
-    uVar10 = uVar5 == 0x81;
-    if ((bool)uVar10) {
-      local_30 = *(uint *)(param_3 + 0x20) ^ 0x80000000;
-      local_2c = *(uint *)(param_3 + 0x24) ^ 0x80000000;
-      local_28 = *(uint *)(param_3 + 0x28) ^ 0x80000000;
-      FUN_010263e8(&local_30);
-      FUN_010289b0(&local_3c,&local_30);
-      param_1[7] = local_3c;
-      param_1[8] = local_38;
-      param_1[9] = local_34;
-      *param_1 = ADDRESS_OF_FUNCTION_0101411c_OFFSET + 0x1012b34;
-      param_1[3] = 0;
-    }
-    else {
-      puVar6 = (uint *)(param_1 + 0xd);
-      uVar10 = 0x81 < uVar5;
-      if (uVar5 == 0x82) {
-        local_30 = *(uint *)(param_3 + 0x30);
-        local_2c = *(uint *)(param_3 + 0x34);
-        local_28 = *(uint *)(param_3 + 0x38);
-        *puVar6 = local_30;
-        param_1[0xe] = local_2c;
-        param_1[0xf] = local_28;
-        uVar12 = (*(uint *)(param_3 + 0x40) & 2) == 0;
-        if ((bool)uVar12) {
-          uVar2 = swv_frdiv(*(undefined4 *)(param_3 + 0x3c),0x3f800000);
-          uVar5 = swv_fmul(*puVar6,uVar2);
-          *puVar6 = uVar5;
-          iVar1 = swv_fmul(param_1[0xe],uVar2);
-          param_1[0xe] = iVar1;
-          iVar1 = swv_fmul(param_1[0xf],uVar2);
-          param_1[0xf] = iVar1;
-        }
-        uVar5 = 0;
-        uVar8 = 0;
-        do {
-          puVar9 = puVar6 + uVar8;
-          swv_fcmp_b(*puVar9,uVar5);
-          if ((bool)uVar10 && !(bool)uVar12) {
-            uVar5 = *puVar9;
-          }
-          else {
-            swv_fcmp_b(*puVar9 ^ 0x80000000,uVar5);
-            if ((bool)uVar10 && !(bool)uVar12) {
-              uVar5 = *puVar9 ^ 0x80000000;
-            }
-          }
-          uVar2 = HIGH_WORD_OF_DOUBLE_5_POINT_277655813_TIMES_TEN_TO_THE_14;
-          uVar8 = uVar8 + 1;
-          uVar10 = 2 < uVar8;
-          uVar12 = uVar8 == 3;
-        } while ((int)uVar8 < 3);
-        swv_fcmp_b(uVar5,HIGH_WORD_OF_DOUBLE_5_POINT_277655813_TIMES_TEN_TO_THE_14);
-        if ((bool)uVar10 && !(bool)uVar12) {
-          do {
-            param_1[0x10] = param_1[0x10] + 1;
-            uVar5 = swv_fmul(uVar5,0x3f000000);
-            iVar1 = swv_fmul(param_1[0x11],0x3f000000);
-            param_1[0x11] = iVar1;
-            swv_fcmp_b(uVar5,uVar2);
-          } while ((bool)uVar10 && !(bool)uVar12);
-        }
-        while ((swv_fcmp_c(uVar5,0x3e800000), !(bool)uVar10 &&
-               (swv_fcmp_b(uVar5,0), (bool)uVar10 && !(bool)uVar12))) {
-          param_1[0x10] = param_1[0x10] + -1;
-          uVar5 = swv_fmul(uVar5,0x40000000);
-          iVar1 = swv_fmul(param_1[0x11],0x40000000);
-          param_1[0x11] = iVar1;
-        }
-        uVar10 = param_1[0x10] == 0;
-        uVar12 = 1;
-        if (!(bool)uVar10) {
-          iVar7 = param_1[0x11];
-          uVar5 = swv_fmul(*puVar6,iVar7);
-          *puVar6 = uVar5;
-          iVar1 = swv_fmul(param_1[0xe],iVar7);
-          param_1[0xe] = iVar1;
-          iVar1 = swv_fmul(param_1[0xf],iVar7);
-          param_1[0xf] = iVar1;
-        }
-        FUN_010289b0(&local_30,puVar6);
-        param_1[10] = local_30;
-        param_1[0xb] = local_2c;
-        param_1[0xc] = local_28;
-        *param_1 = ADDRESS_OF_FUNCTION_01013e88_OFFSET + 0x1012eec;
-        param_1[3] = 0;
-      }
-      else {
-        uVar12 = 0x82 < uVar5;
-        uVar10 = uVar5 == 0x83;
-        if ((bool)uVar10) {
-          local_38 = *(uint *)(param_3 + 0x20) ^ 0x80000000;
-          local_34 = *(uint *)(param_3 + 0x24) ^ 0x80000000;
-          local_28 = *(uint *)(param_3 + 0x28) ^ 0x80000000;
-          local_30 = local_38;
-          local_2c = local_34;
-          FUN_010263e8(&local_30);
-          local_3c = *(uint *)(param_3 + 0x30);
-          local_38 = *(int *)(param_3 + 0x34);
-          local_34 = *(int *)(param_3 + 0x38);
-          *puVar6 = local_3c;
-          param_1[0xe] = local_38;
-          param_1[0xf] = local_34;
-          uVar10 = (*(uint *)(param_3 + 0x40) & 2) == 0;
-          if ((bool)uVar10) {
-            uVar2 = swv_frdiv(*(undefined4 *)(param_3 + 0x3c),0x3f800000);
-            uVar5 = swv_fmul(*puVar6,uVar2);
-            *puVar6 = uVar5;
-            iVar1 = swv_fmul(param_1[0xe],uVar2);
-            param_1[0xe] = iVar1;
-            iVar1 = swv_fmul(param_1[0xf],uVar2);
-            param_1[0xf] = iVar1;
-          }
-          uVar5 = 0;
-          uVar8 = 0;
-          do {
-            puVar9 = puVar6 + uVar8;
-            swv_fcmp_b(*puVar9,uVar5);
-            if ((bool)uVar12 && !(bool)uVar10) {
-              uVar5 = *puVar9;
-            }
-            else {
-              swv_fcmp_b(*puVar9 ^ 0x80000000,uVar5);
-              if ((bool)uVar12 && !(bool)uVar10) {
-                uVar5 = *puVar9 ^ 0x80000000;
-              }
-            }
-            uVar2 = HIGH_WORD_OF_DOUBLE_5_POINT_277655813_TIMES_TEN_TO_THE_14;
-            uVar8 = uVar8 + 1;
-            uVar12 = 2 < uVar8;
-            uVar10 = uVar8 == 3;
-          } while ((int)uVar8 < 3);
-          swv_fcmp_b(uVar5,HIGH_WORD_OF_DOUBLE_5_POINT_277655813_TIMES_TEN_TO_THE_14);
-          if ((bool)uVar12 && !(bool)uVar10) {
-            do {
-              param_1[0x10] = param_1[0x10] + 1;
-              uVar5 = swv_fmul(uVar5,0x3f000000);
-              iVar1 = swv_fmul(param_1[0x11],0x3f000000);
-              param_1[0x11] = iVar1;
-              swv_fcmp_b(uVar5,uVar2);
-            } while ((bool)uVar12 && !(bool)uVar10);
-          }
-          while ((swv_fcmp_c(uVar5,0x3e800000), !(bool)uVar12 &&
-                 (swv_fcmp_b(uVar5,0), (bool)uVar12 && !(bool)uVar10))) {
-            param_1[0x10] = param_1[0x10] + -1;
-            uVar5 = swv_fmul(uVar5,0x40000000);
-            iVar1 = swv_fmul(param_1[0x11],0x40000000);
-            param_1[0x11] = iVar1;
-          }
-          uVar10 = param_1[0x10] == 0;
-          uVar12 = 1;
-          if (!(bool)uVar10) {
-            iVar7 = param_1[0x11];
-            uVar5 = swv_fmul(*puVar6,iVar7);
-            *puVar6 = uVar5;
-            iVar1 = swv_fmul(param_1[0xe],iVar7);
-            param_1[0xe] = iVar1;
-            iVar1 = swv_fmul(param_1[0xf],iVar7);
-            param_1[0xf] = iVar1;
-          }
-          FUN_010289b0(&local_3c,&local_30);
-          param_1[7] = local_3c;
-          param_1[8] = local_38;
-          param_1[9] = local_34;
-          FUN_010289b0(&local_3c,puVar6);
-          uVar2 = HIGH_WORD_OF_DOUBLE_5_POINT_373717307_TIMES_TEN_TO_THE_MINUS_17;
-          param_1[10] = local_3c;
-          param_1[0xb] = local_38;
-          param_1[0xc] = local_34;
-          uVar3 = swv_d2f(math_cos(swv_f2d(swv_fmul(*(undefined4 *)(param_2 + 0x9c),uVar2))));
-          uVar2 = WORD_HEXADECIMAL_47800000;
-          uVar3 = swv_fmul(uVar3,WORD_HEXADECIMAL_47800000);
-          iVar1 = swv_ffix(swv_fadd(uVar3,0x3f000000));   /* Ghidra had dropped it */
-          param_1[0x15] = iVar1;
-          uVar2 = swv_fmul(*(undefined4 *)(param_2 + 0xa0),uVar2);
-          iVar1 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
-          param_1[0x16] = iVar1;
-          *param_1 = ADDRESS_OF_FUNCTION_0101420c_OFFSET + 0x1012d10;
-          param_1[3] = 0;
-        }
-        else {
-          param_1[3] = 1;
-        }
-      }
-    }
-    param_1[0x1d] = 0;
-    iVar1 = *(int *)(param_2 + 0x88);
-    param_1[0x1a] = iVar1;
-    param_1[0x1b] = *(int *)(param_2 + 0x8c);
-    param_1[0x1c] = *(int *)(param_2 + 0x90);
-    swv_fcmp_a(iVar1,0x3f800000);
-    if ((bool)uVar10) {
-      swv_fcmp_a(param_1[0x1b],0);
-    }
-    if ((bool)uVar10) {
-      swv_fcmp_a(param_1[0x1c],0);
-    }
-    if (!(bool)uVar10) {
-      param_1[0x1d] = 1;
-      swv_fcmp_a(param_1[0x1c],0);
-      if (!(bool)uVar10) {
-        iVar1 = swv_d2f(math_sqrt(swv_f2d(param_1[0x1c])));
-        param_1[0x1c] = iVar1;
-      }
-      uVar3 = swv_frdiv(param_1[0x11],0x3f800000);
-      uVar2 = WORD_HEXADECIMAL_47800000;
-      uVar4 = swv_fmul(*(undefined4 *)(param_2 + 0x88),WORD_HEXADECIMAL_47800000);
-      iVar1 = swv_ffix(swv_fadd(uVar4,0x3f000000));   /* Ghidra had dropped it */
-      param_1[0x17] = iVar1;
-      iVar7 = swv_fmul(param_1[0x1b],uVar3);
-      iVar1 = WORD_HEXADECIMAL_46FFFE00;
-      param_1[0x1b] = iVar7;
-      swv_fcmp_b(iVar7,iVar1);
-      if ((bool)uVar12 && !(bool)uVar10) {
-        iVar7 = iVar1;
-      }
-      uVar4 = swv_fmul(iVar7,uVar2);
-      iVar7 = swv_ffix(swv_fadd(uVar4,0x3f000000));   /* Ghidra had dropped it */
-      param_1[0x18] = iVar7;
-      iVar7 = swv_fmul(param_1[0x1c],uVar3);
-      param_1[0x1c] = iVar7;
-      swv_fcmp_b(iVar7,iVar1);
-      if ((bool)uVar12 && !(bool)uVar10) {
-        iVar7 = iVar1;
-      }
-      uVar2 = swv_fmul(iVar7,uVar2);
-      iVar1 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
-      param_1[0x19] = iVar1;
-    }
-    return param_1[0x1e];
+  else
+    *(int32 *)(entry + 0xc) = 1;
+  *(int32 *)(entry + 0x74) = 0;
+  *(uint32 *)(entry + 0x68) = *(const uint32 *)(light + 0x88);
+  *(uint32 *)(entry + 0x6c) = *(const uint32 *)(light + 0x8c);
+  *(uint32 *)(entry + 0x70) = *(const uint32 *)(light + 0x90);
+  if (!((swv_fcmp_a(*(uint32 *)(entry + 0x68),0x3f800000),
+         FLOAT_EQ(*(uint32 *)(entry + 0x68),0x3f800000)) &&
+        (swv_fcmp_a(*(uint32 *)(entry + 0x6c),0), FLOAT_EQ(*(uint32 *)(entry + 0x6c),0)) &&
+        (swv_fcmp_a(*(uint32 *)(entry + 0x70),0), FLOAT_EQ(*(uint32 *)(entry + 0x70),0)))) {
+    *(int32 *)(entry + 0x74) = 1;
+    if (!(swv_fcmp_a(*(uint32 *)(entry + 0x70),0), FLOAT_EQ(*(uint32 *)(entry + 0x70),0)))
+      *(uint32 *)(entry + 0x70) = swv_d2f(math_sqrt(swv_f2d(*(uint32 *)(entry + 0x70))));
+    factor = swv_frdiv(*(uint32 *)(entry + 0x44),0x3f800000);
+    value = swv_fmul(*(const uint32 *)(light + 0x88),WORD_HEXADECIMAL_47800000);
+    *(int32 *)(entry + 0x5c) = swv_ffix(swv_fadd(value,0x3f000000));
+    value = *(uint32 *)(entry + 0x6c) = swv_fmul(*(uint32 *)(entry + 0x6c),factor);
+    if ((swv_fcmp_b(value,WORD_HEXADECIMAL_46FFFE00), FLOAT_GT(value,WORD_HEXADECIMAL_46FFFE00)))
+      value = WORD_HEXADECIMAL_46FFFE00;
+    *(int32 *)(entry + 0x60) = swv_ffix(swv_fadd(swv_fmul(value,WORD_HEXADECIMAL_47800000),0x3f000000));
+    value = *(uint32 *)(entry + 0x70) = swv_fmul(*(uint32 *)(entry + 0x70),factor);
+    if ((swv_fcmp_b(value,WORD_HEXADECIMAL_46FFFE00), FLOAT_GT(value,WORD_HEXADECIMAL_46FFFE00)))
+      value = WORD_HEXADECIMAL_46FFFE00;
+    *(int32 *)(entry + 0x64) = swv_ffix(swv_fadd(swv_fmul(value,WORD_HEXADECIMAL_47800000),0x3f000000));
   }
-  return 0;
+  return *(int32 *)(entry + 0x78);
 }
 
 /* ==== 0x0101303C  (file offset 0x1303C)  swvCleanupStack_Create ====================================== */
@@ -16317,13 +16204,13 @@ void FUN_01013c58(int param_1,int param_2,int *param_3,int param_4)
 
 /* ==== 0x01013E88  (file offset 0x13E88)  FUN_01013e88 ================================================ */
 /* GUESS (not yet rewritten): the OMNI light term (mode 0x82, JSR-184 1.1 Light.OMNI): adds the light
-   (param_1, 0x90 bytes; swvLight_Shade's own routine at +0, set by FUN_01012908 from the JSR-184 mode)
-   to the vertex colour param_2: like FUN_0101411c, with the distance attenuation (+0x5c .. +0x64:
+   (param_1, 0x90 bytes; swvLight_Shade's own routine at +0, set by swvLightEntry_Set from the JSR-184
+   mode) to the vertex colour param_2: like FUN_0101411c, with the distance attenuation (+0x5c .. +0x64:
    constant, linear, quadratic, Light.setAttenuation's order; swv_FixedReciprocal) in the factor
    (swv_ColourScale); the specular term, FUN_01013c58, when +8 is set. The distance is the d of JSR-184
-   1.1, Light.setAttenuation (1 / (c + l d + q d^2), d the distance between the light and the vertex):
-   the vertex-to-light vector scaled down (swv_Vec3ScaleDown), its length (swv_FixedSqrt of the sum of
-   squares) shifted back; no light for a distance below 6. */
+   1.1, Light.setAttenuation (1 / (c + l d + q d^2), d the distance between the light and the vertex): the
+   vertex-to-light vector scaled down (swv_Vec3ScaleDown), its length (swv_FixedSqrt of the sum of squares)
+   shifted back; no light for a distance below 6. */
 void FUN_01013e88(int param_1,int param_2)
 
 {
@@ -16433,7 +16320,7 @@ void FUN_01013e88(int param_1,int param_2)
 
 /* ==== 0x0101411C  (file offset 0x1411C)  FUN_0101411c ================================================ */
 /* GUESS (not yet rewritten): the DIRECTIONAL light term (mode 0x81, JSR-184 1.1 Light.DIRECTIONAL): adds
-   the light (param_1, 0x90 bytes; swvLight_Shade's own routine at +0, set by FUN_01012908 from the
+   the light (param_1, 0x90 bytes; swvLight_Shade's own routine at +0, set by swvLightEntry_Set from the
    JSR-184 mode) to the vertex colour param_2: the light colour (+0x48 .. +0x50) scaled by the diffuse
    factor (swv_ColourScale), modulated by the material colour (swv_ColourModulate) and subtracted
    (swv_ColourSubtract: the factor, swv_Vec3DotFixed's dot product, is below 0 when the vertex is lit, so
@@ -16477,10 +16364,10 @@ void FUN_0101411c(int param_1,int param_2)
 
 /* ==== 0x0101420C  (file offset 0x1420C)  FUN_0101420c ================================================ */
 /* GUESS (not yet rewritten): the SPOT light term (mode 0x83, JSR-184 1.1 Light.SPOT): adds the light
-   (param_1, 0x90 bytes; swvLight_Shade's own routine at +0, set by FUN_01012908 from the JSR-184 mode)
-   to the vertex colour param_2: like FUN_01013e88, with the spot cone (+0x54 its angle's cosine, +0x58
-   its exponent; set from the Light's +0x9c / +0xa0, spotAngle and spotExponent in the order of M3G file
-   format 11.13) in the factor (swv_ColourScale); the specular term, FUN_01013c58, when +8 is set. The
+   (param_1, 0x90 bytes; swvLight_Shade's own routine at +0, set by swvLightEntry_Set from the JSR-184
+   mode) to the vertex colour param_2: like FUN_01013e88, with the spot cone (+0x54 its angle's cosine,
+   +0x58 its exponent; set from the Light's +0x9c / +0xa0, spotAngle and spotExponent in the order of M3G
+   file format 11.13) in the factor (swv_ColourScale); the specular term, FUN_01013c58, when +8 is set. The
    distance is the d of JSR-184 1.1, Light.setAttenuation (1 / (c + l d + q d^2), d the distance between
    the light and the vertex): the vector between them scaled down (swv_Vec3ScaleDown), its length
    (swv_FixedSqrt of the sum of squares) shifted back; no light when the scaled length is below 2. */
@@ -16608,12 +16495,12 @@ void FUN_0101420c(int param_1,int param_2)
 /* ==== 0x010144F8  (file offset 0x144F8)  swvLight_Shade ============================================== */
 /* GUESS: name. Adds one light's term to a vertex's colour: when the light (light, 0x90 bytes) is on
    (+0x10), stores backSide at +0x80 and calls the light's own routine (+0, an absolute address, by its
-   type; set by FUN_01012908) with the light and the colour (a tail jump in the binary, r0 and r1 passed
-   through; Ghidra had dropped them and taken the jump for a jump table). FUN_0101bd48 calls it for each of
-   its lights (+0x990, +0x994 of them) with backSide 1 when the PolygonMode's two-sided lighting (+0x354
-   bit 0x100) is on and its r8 (GUESS: the face's side) is not negative, else 0 (0x0101c9c0 - 0x0101c9d8;
-   Ghidra's call there lacks it). Evidence: 0x010144f8 - 0x0101450c (`ldr r3, [r0, #0x10]` / `cmp r3,
-   #0x0`, `strne r2, [r0, #0x80]`, `ldrne r2, [r0, #0x0]` / `bxne r2`). */
+   type; set by swvLightEntry_Set) with the light and the colour (a tail jump in the binary, r0 and r1
+   passed through; Ghidra had dropped them and taken the jump for a jump table). FUN_0101bd48 calls it for
+   each of its lights (+0x990, +0x994 of them) with backSide 1 when the PolygonMode's two-sided lighting
+   (+0x354 bit 0x100) is on and its r8 (GUESS: the face's side) is not negative, else 0 (0x0101c9c0 -
+   0x0101c9d8; Ghidra's call there lacks it). Evidence: 0x010144f8 - 0x0101450c (`ldr r3, [r0, #0x10]` /
+   `cmp r3, #0x0`, `strne r2, [r0, #0x80]`, `ldrne r2, [r0, #0x0]` / `bxne r2`). */
 void swvLight_Shade(uint8 *light,int32 *colour,uint32 backSide)
 
 {
@@ -27847,9 +27734,9 @@ void swvNode_InvalidateWorld(uint8 *node)
    light of lights[0 .. count - 1] its model-view matrix is made on the stack: the view (+0x24) copied
    (swv_Matrix4Copy) and post-multiplied (FUN_010275fc) by transforms[index] (0x44-byte matrices) when
    given, else by the light's own (FUN_0100f950, GUESS: its node-to-world matrix); an entry is added (the
-   count one more, FUN_01023184) and set from the light and that matrix (FUN_01012908, GUESS: the light in
-   eye space), and taken off again when that gives 0 (GUESS: a light that adds nothing). Returns nothing:
-   the binary's r0 is a leftover. FUN_0101d554 takes two arguments (Ghidra had given it two more).
+   count one more, FUN_01023184) and set from the light and that matrix (swvLightEntry_Set, GUESS: the
+   light in eye space), and taken off again when that gives 0 (GUESS: a light that adds nothing). Returns
+   nothing: the binary's r0 is a leftover. FUN_0101d554 takes two arguments (Ghidra had given it two more).
    Evidence: 0x01021d50 - 0x01021e54 (`ldr r0, [r0, #0x994]` / `ble` / `add r2, r0, r0, lsl #3` / `lsl r2,
    r2, #4` / `bl 0x01039df0`, `add r0, r5, #0x98c` / `mov r1, #0` / `bl 0x01023184`, `mov r1, sl` / `bl
    0x0101d554`, `ldr r0, [sp, #0x54]` / `ldr r7, [r0, r4, lsl #2]`, `bl 0x010296e8`, `cmp fp, #0` / `add
@@ -27880,8 +27767,7 @@ void swvRenderer_BindLights(uint8 *renderer,int32 count,uint8 **lights,const uin
         FUN_010275fc((undefined4 *)modelView,(undefined4 *)FUN_0100f950((int)light));
       used = *(int32 *)(renderer + 0x994);
       FUN_01023184(list,used + 1);
-      if (FUN_01012908((int *)(*(uint8 **)(renderer + 0x990) + used * 0x90),(int)light,
-                       (int)modelView) == 0)
+      if (swvLightEntry_Set(*(uint8 **)(renderer + 0x990) + used * 0x90,light,modelView) == 0)
         FUN_01023184(list,used);
     }
   }
@@ -33429,15 +33315,15 @@ void swv_ColourModulate(int32 *colour,const int32 *by)
 /* ==== 0x01027578  (file offset 0x27578)  swv_ColourScaleFloat ======================================== */
 /* GUESS: name. Scales colour (three int32, 8.8 fixed point, as swv_ColourScale) by the float factor, in
    place, and returns colour: the factor clamped to 1024.0 above (swv_fcmp_b `hi`; FLOAT_1024) and to
-   -1024.0 below (swv_fcmp_c `lo`; the binary makes -1024.0 as FLOAT_1024 | FLOAT_1024 << 8,
-   0xc4800000), a NaN kept; then to 8.8 (swv_ffix(swv_fmul(factor, 256.0))) and colour = scale * colour
-   >> 8 (arithmetic). The float twin of swv_ColourScale (16.16, clamped the same). Callers: FUN_01012908
-   (a light's colour by its intensity, +0x98: JSR-184 1.1, Light.setIntensity, "The RGB color of this
-   Light is multiplied component-wise with the intensity"; the clamp is the engine's) and FUN_0101bd48
-   (a lerp weight). Ghidra had given it two phantom parameters. Evidence: 0x01027578 - 0x010275f0 (`ldr
-   r6, [pc, #0x64]` FLOAT_1024 / `orr r7, r6, r6, lsl #8`, `bl 0x0103f534` / `movhi r5, r6`, `bl
-   0x0103f59c` / `movlo r5, r7`, `bl 0x0103f604` with FLOAT_256 / `bl 0x0103f490`, a `mul` / `asr #8` /
-   `str` for each word, `mov r0, r4`). */
+   -1024.0 below (swv_fcmp_c `lo`; the binary makes -1024.0 as FLOAT_1024 | FLOAT_1024 << 8, 0xc4800000), a
+   NaN kept; then to 8.8 (swv_ffix(swv_fmul(factor, 256.0))) and colour = scale * colour >> 8 (arithmetic).
+   The float twin of swv_ColourScale (16.16, clamped the same). Callers: swvLightEntry_Set (a light's
+   colour by its intensity, +0x98: JSR-184 1.1, Light.setIntensity, "The RGB color of this Light is
+   multiplied component-wise with the intensity"; the clamp is the engine's) and FUN_0101bd48 (a lerp
+   weight). Ghidra had given it two phantom parameters. Evidence: 0x01027578 - 0x010275f0 (`ldr r6, [pc,
+   #0x64]` FLOAT_1024 / `orr r7, r6, r6, lsl #8`, `bl 0x0103f534` / `movhi r5, r6`, `bl 0x0103f59c` /
+   `movlo r5, r7`, `bl 0x0103f604` with FLOAT_256 / `bl 0x0103f490`, a `mul` / `asr #8` / `str` for each
+   word, `mov r0, r4`). */
 int32 *swv_ColourScaleFloat(int32 *colour,uint32 factor)
 
 {

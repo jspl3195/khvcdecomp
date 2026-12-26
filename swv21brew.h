@@ -664,7 +664,7 @@ void FUN_010126d0(void);
 void FUN_01012758(void);
 void * FUN_010127a4(void);
 void swvVertexStage_SetClipTransform(uint8 *stage,const uint8 *positions,const uint32 *matrix,uint32 scale,const uint32 *bias,uint32 *visible);   /* 0x010127FC GUESS: name, see swv21brew.c */
-int FUN_01012908(int *param_1,int param_2,int param_3);
+int32 swvLightEntry_Set(uint8 *entry,const uint8 *light,const uint32 *modelView);   /* 0x01012908 GUESS: name, see swv21brew.c */
 uint8 *swvCleanupStack_Create(void);   /* 0x0101303C GUESS: name, see swv21brew.c */
 undefined4 FUN_010130ac(void);
 void FUN_01013214(int param_1,int param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5);
@@ -1664,8 +1664,7 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define DATA_AT_01001EAC_OFFSET 0xFFFEF798   /* was DAT_01012750 (word at 0x01012750); PC-relative offset: + 0x1012714 (the pc) = 0x01001EAC */
 #define DATA_AT_010025E8_OFFSET 0xFFFEFEB8   /* was DAT_01012754 (word at 0x01012754); PC-relative offset: + 0x1012730 (the pc) = 0x010025E8 */
 #define ADDRESS_OF_FUNCTION_0101411c_OFFSET 0x000015E8   /* was DAT_01013020 (word at 0x01013020); PC-relative offset: + 0x1012b34 (the pc) = 0x0101411C */
-#define HIGH_WORD_OF_DOUBLE_5_POINT_277655813_TIMES_TEN_TO_THE_14 0x42FE0000   /* was DAT_01013024 (word at 0x01013024); high word of the double 527765581332480.0, in a function that tests high words */
-#define HIGH_WORD_OF_DOUBLE_5_POINT_373717307_TIMES_TEN_TO_THE_MINUS_17 0x3C8EFA35   /* was DAT_01013028 (word at 0x01013028); high word of the double 5.3737173072131703e-17, in a function that tests high words */
+#define WORD_HEXADECIMAL_42FE0000 0x42FE0000   /* was DAT_01013024 (word at 0x01013024); value 0x42FE0000, the float 127.0 */
 #define ADDRESS_OF_FUNCTION_0101420c_OFFSET 0x000014FC   /* was DAT_01013030 (word at 0x01013030); PC-relative offset: + 0x1012d10 (the pc) = 0x0101420C */
 #define ADDRESS_OF_FUNCTION_01013e88_OFFSET 0x00000F9C   /* was DAT_01013034 (word at 0x01013034); PC-relative offset: + 0x1012eec (the pc) = 0x01013E88 */
 #define DATA_AT_010024D8_OFFSET 0xFFFEF468   /* was DAT_010130a0 (word at 0x010130A0); PC-relative offset: + 0x1013070 (the pc) = 0x010024D8 */
@@ -1697,7 +1696,7 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define INTEGER_10430 0x000028BE   /* was DAT_010192b0 (word at 0x010192B0); integer 10430 */
 #define INTEGER_MINUS_1200 0xFFFFFB50   /* was DAT_010196c8, DAT_01019c0c, DAT_01026d80 (word at 0x010196C8); integer -1200 */
 #define INTEGER_MINUS_1202 0xFFFFFB4E   /* was DAT_01019700, DAT_01019818, DAT_01019884, DAT_010198c4, DAT_0101991c, DAT_01019a94, DAT_0101de28, DAT_0101df60, DAT_0101e280, DAT_0101e3f0, DAT_0101e52c, DAT_0101e770, DAT_0101ea90, DAT_0101eaf8, DAT_0101f020, DAT_0101f3d4, DAT_0101f638, DAT_0101f8a8, DAT_0101f990, DAT_0101fb20, DAT_0101fcc0, DAT_0101fdc0 (word at 0x01019700); integer -1202 */
-#define WORD_HEXADECIMAL_3C8EFA35 0x3C8EFA35   /* was DAT_01019eb4, DAT_0101ef3c, DAT_0103baa0, DAT_0103c348, DAT_0103c448, DAT_0103c5e0 (word at 0x01019EB4); value 0x3C8EFA35 (1016003125) */
+#define WORD_HEXADECIMAL_3C8EFA35 0x3C8EFA35   /* was DAT_01013028, DAT_01019eb4, DAT_0101ef3c, DAT_0103baa0, DAT_0103c348, DAT_0103c448, DAT_0103c5e0 (word at 0x01019EB4); value 0x3C8EFA35 (1016003125) */
 #define WORD_HEXADECIMAL_4D7FF000 0x4D7FF000   /* was DAT_0101bd40, DAT_0101d178 (word at 0x0101BD40); value 0x4D7FF000 (1300230144) */
 #define HIGH_WORD_OF_DOUBLE_1_POINT_396115884_TIMES_TEN_TO_THE_17 0x437F0000   /* was DAT_0101cd58 (word at 0x0101CD58); high word of the double 1.3961158844848538e+17, in a function that tests high words */
 #define HIGH_WORD_OF_DOUBLE_5_POINT_277655813_TIMES_TEN_TO_THE_13 0x42C80000   /* was DAT_0101cd64 (word at 0x0101CD64); high word of the double 52776558133248.0, in a function that tests high words */
