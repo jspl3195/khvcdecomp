@@ -582,7 +582,8 @@ typedef struct SwvKeyframeSequence {
  * VertexBuffer(); corrected, was 0xff000000, the value it stores first). */
 
 /* ---- Mesh, the native object (no struct yet) ----------------------------------------------------
- * Its fields (GUESS: the names):
+ * Destroyed by swvMesh_Destroy (slot +0 of 0x010026B0; a SkinnedMesh by swvSkinnedMesh_Destroy, which
+ * calls it). Its fields (GUESS: the names):
  *   +0x88             its own VertexBuffer (swvMesh_VertexBuffer)
  * Its engine vtable +0x2c gives the VertexBuffer to draw with (GUESS; swvMesh_GetVertexBuffer asks it).
  * A MorphingMesh's (FUN_010104f0, swvMorphingMesh_BlendAttribute): +0xac set when the morphed buffer must
@@ -664,7 +665,8 @@ typedef struct SwvKeyframeSequence {
  * The Background clear (swvRenderer_ClearBackground) copies a DepthImage background's converted plane
  * into the z-buffer, so a pre-rendered picture hides what is drawn behind it.
  * The procedural image (0x198 bytes: FUN_0100732c allocates it, FUN_01028464 its constructor,
- * FUN_01006750 its copy; FUN_01018460 fills it, from swvProceduralImage_Width / GetHeight):
+ * swvProceduralImage_Destroy its destructor, FUN_01006750 its copy; FUN_01018460 fills it, from
+ * swvProceduralImage_Width / GetHeight):
  *   +0x48             its random generator (FUN_0102885c, 0xc bytes: +0 a vtable, set again to
  *                     0x010020a0 by the constructor; swvRandom_Next): +0x4c the seed (0x31417926),
  *                     +0x50 the state, reset from the seed before each fill (the same image every time)

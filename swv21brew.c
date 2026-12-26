@@ -31840,8 +31840,8 @@ int32 swvGraphics3D_GetType(const uint8 *object)
 /* ==== 0x01026148  (file offset 0x26148)  swvProceduralImage_GetType ================================== */
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x010020AC (`sub
    r0, r0, #4` / `b`), slot +0x4 of the ProceduralImage's second engine vtable 0x01002074 (the object's +4;
-   its first, 0x0100206C: the destructor 0x0102A198, slot +0x4 FUN_0101e534; the tables stored by
-   FUN_01028464); written from its disassembly (0x01026148 - 0x0102614c). GUESS: name. The
+   its first, 0x0100206C: the destructor swvProceduralImage_Destroy, slot +0x4 FUN_0101e534; the tables
+   stored by FUN_01028464); written from its disassembly (0x01026148 - 0x0102614c). GUESS: name. The
    ProceduralImage's getType: returns 23 (SWVT_UNUSED23, SwerveObjectType; one of Swerve's own types). The
    procedural image (swv_types.h, Image2D; its constructor FUN_01028464) has this type, not SWVT_DEPTHIMAGE
    (24 is the type of the tables FUN_0100e63c stores). object is not read. Evidence: `mov r0, #0x17` / `bx
@@ -31855,10 +31855,10 @@ int32 swvProceduralImage_GetType(const uint8 *object)
 /* ==== 0x01026150  (file offset 0x26150)  swvPolygonMode_GetType ====================================== */
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x010020EC (`sub
    r0, r0, #4` / `b`), slot +0x4 of the PolygonMode's second engine vtable 0x010020C4 (the object's +4; its
-   first, 0x010020BC: the destructor 0x0102A23C, slot +0x4 swvM3G_ReadPolygonMode; the tables stored by
-   FUN_010285fc); written from its disassembly (0x01026150 - 0x01026154). GUESS: name. The PolygonMode's
-   getType: returns 8 (SWVT_POLYGONMODE, SwerveObjectType; the M3G ObjectType of the class, M3G file format
-   section 12). object is not read. Evidence: `mov r0, #0x8` / `bx lr`. */
+   first, 0x010020BC: the destructor swvPolygonMode_Destroy, slot +0x4 swvM3G_ReadPolygonMode; the tables
+   stored by FUN_010285fc); written from its disassembly (0x01026150 - 0x01026154). GUESS: name. The
+   PolygonMode's getType: returns 8 (SWVT_POLYGONMODE, SwerveObjectType; the M3G ObjectType of the class,
+   M3G file format section 12). object is not read. Evidence: `mov r0, #0x8` / `bx lr`. */
 int32 swvPolygonMode_GetType(const uint8 *object)
 
 {
@@ -31868,10 +31868,10 @@ int32 swvPolygonMode_GetType(const uint8 *object)
 /* ==== 0x01026158  (file offset 0x26158)  swvSkinnedMesh_GetType ====================================== */
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x0100216C (`sub
    r0, r0, #4` / `b`), slot +0x4 of the SkinnedMesh's second engine vtable 0x01002134 (the object's +4; its
-   first, 0x0100212C: the destructor 0x0102A2F4, slot +0x4 swvM3G_ReadSkinnedMesh; the tables stored by
-   FUN_0100e810); written from its disassembly (0x01026158 - 0x0102615c). GUESS: name. The SkinnedMesh's
-   getType: returns 16 (SWVT_SKINNEDMESH, SwerveObjectType; the M3G ObjectType of the class, M3G file
-   format section 12). object is not read. Evidence: `mov r0, #0x10` / `bx lr`. */
+   first, 0x0100212C: the destructor swvSkinnedMesh_Destroy, slot +0x4 swvM3G_ReadSkinnedMesh; the tables
+   stored by FUN_0100e810); written from its disassembly (0x01026158 - 0x0102615c). GUESS: name. The
+   SkinnedMesh's getType: returns 16 (SWVT_SKINNEDMESH, SwerveObjectType; the M3G ObjectType of the class,
+   M3G file format section 12). object is not read. Evidence: `mov r0, #0x10` / `bx lr`. */
 int32 swvSkinnedMesh_GetType(const uint8 *object)
 
 {
@@ -32012,7 +32012,7 @@ int32 swvAnimationController_GetType(const uint8 *object)
 /* ==== 0x010261B0  (file offset 0x261B0)  swvFog_GetType ============================================== */
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x010026A8 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the Fog's second engine vtable 0x01002680 (the object's +4; its first,
-   0x01002678: the destructor 0x0102C078, slot +0x4 swvM3G_ReadFog; the tables stored by FUN_010292b8);
+   0x01002678: the destructor swvFog_Destroy, slot +0x4 swvM3G_ReadFog; the tables stored by FUN_010292b8);
    written from its disassembly (0x010261b0 - 0x010261b4). GUESS: name. The Fog's getType: returns 7
    (SWVT_FOG, SwerveObjectType; the M3G ObjectType of the class, M3G file format section 12). object is not
    read. Evidence: `mov r0, #0x7` / `bx lr`. */
@@ -32025,10 +32025,10 @@ int32 swvFog_GetType(const uint8 *object)
 /* ==== 0x010261B8  (file offset 0x261B8)  swvMesh_GetType ============================================= */
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x010026F0 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the Mesh's second engine vtable 0x010026B8 (the object's +4; its first,
-   0x010026B0: the destructor 0x0102C0BC, slot +0x4 swvM3G_ReadMesh; the tables stored by FUN_01029304);
-   written from its disassembly (0x010261b8 - 0x010261bc). GUESS: name. The Mesh's getType: returns 14
-   (SWVT_MESH, SwerveObjectType; the M3G ObjectType of the class, M3G file format section 12). object is
-   not read. Evidence: `mov r0, #0xe` / `bx lr`. */
+   0x010026B0: the destructor swvMesh_Destroy, slot +0x4 swvM3G_ReadMesh; the tables stored by
+   FUN_01029304); written from its disassembly (0x010261b8 - 0x010261bc). GUESS: name. The Mesh's getType:
+   returns 14 (SWVT_MESH, SwerveObjectType; the M3G ObjectType of the class, M3G file format section 12).
+   object is not read. Evidence: `mov r0, #0xe` / `bx lr`. */
 int32 swvMesh_GetType(const uint8 *object)
 
 {
@@ -35202,19 +35202,20 @@ void swvObject3D_Destroy(uint8 *object,int32 deleting)
 /* GUESS: name. The pick state's destructor (slot +0x0 of its engine vtable 0x01001E58; Ghidra has the
    function). The pick state: 0x3c bytes, made once by FUN_010126d0 and kept in the engine globals
    (FUN_0102ecec) +0x2c; FUN_0100f7b0 hands it to the pick calls (+0x30 the camera, +0x38 the scope). At +4
-   an embedded segment stack (vtable 0x010025FC, slot +0 FUN_0102bd4c) whose own +4 is an engine dynamic
-   array of 0x18-byte ray segments (pick +8: vtable 0x010025E8, slot +0 FUN_0102bcd0; items +0xc, count
-   +0x10, capacity +0x14); at +0x18 the current ray segment (FUN_01029878 zeroes it). Destroys the segment
-   at +0x18 (swvRaySegment_Destroy, deleting 0); tears the stack's array down inline (its vtable stored,
-   FUN_01000474 with the element size 0x18 and swvRaySegment_Destroy on the items and, when the count is
-   -1, swvArray_Reserve's move under way, on the new buffer at +0x14); then the root table 0x0100203C at
-   +8, +4 and +0 (its own vtable is not stored first) and, when deleting is set, the pick state freed
-   (helper_free's second entry, 0x0102990c; a tail jump at 0x01029b44, which Ghidra took in). Evidence:
-   0x01029ac0 - 0x01029b48 (`add r0, r0, #0x18` / `mov r1, #0` / `bl 0x0102c584`, `str r0, [r5, #8]`, `mov
-   r1, #0x18` / `ldr r0, [r5, #0xc]` / `bl 0x01000474`, `cmn r0, #1` and the same call under eq on +0x14,
-   `str r0, [r4]` / `str r0, [r6]` / `str r0, [r5]`, `cmp r8, #0` / `bne 0x0102990c`; the literal
-   0x01029b50 is swvRaySegment_Destroy's PC-relative offset, not an integer). Verified against the binary
-   under emulation (unicorn, callees stubbed): 2,500 cases with the other five, the same. */
+   an embedded segment stack (vtable 0x010025FC, slot +0 swvRaySegmentStack_Destroy) whose own +4 is an
+   engine dynamic array of 0x18-byte ray segments (pick +8: vtable 0x010025E8, slot +0
+   swvRaySegmentArray_Destroy; items +0xc, count +0x10, capacity +0x14); at +0x18 the current ray segment
+   (FUN_01029878 zeroes it). Destroys the segment at +0x18 (swvRaySegment_Destroy, deleting 0); tears the
+   stack's array down inline (its vtable stored, FUN_01000474 with the element size 0x18 and
+   swvRaySegment_Destroy on the items and, when the count is -1, swvArray_Reserve's move under way, on the
+   new buffer at +0x14); then the root table 0x0100203C at +8, +4 and +0 (its own vtable is not stored
+   first) and, when deleting is set, the pick state freed (helper_free's second entry, 0x0102990c; a tail
+   jump at 0x01029b44, which Ghidra took in). Evidence: 0x01029ac0 - 0x01029b48 (`add r0, r0, #0x18` / `mov
+   r1, #0` / `bl 0x0102c584`, `str r0, [r5, #8]`, `mov r1, #0x18` / `ldr r0, [r5, #0xc]` / `bl 0x01000474`,
+   `cmn r0, #1` and the same call under eq on +0x14, `str r0, [r4]` / `str r0, [r6]` / `str r0, [r5]`, `cmp
+   r8, #0` / `bne 0x0102990c`; the literal 0x01029b50 is swvRaySegment_Destroy's PC-relative offset, not an
+   integer). Verified against the binary under emulation (unicorn, callees stubbed): 2,500 cases with the
+   other five, the same. */
 void swvPickState_Destroy(uint8 *pick,int32 deleting)
 
 {
@@ -35335,22 +35336,30 @@ void swvWordArray_Destroy(uint8 *array,int32 deleting)
     helper_free(array);
 }
 
-/* ==== 0x01029CC4  (file offset 0x29CC4)  FUN_01029cc4 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01001EE8 +0x0;
-   written from its disassembly (0x01029cc4 - 0x01029d10). Destructor (GUESS): its class's vtable, frees
-   the buffer at +4 and, when +8 is -1, the one at +0xc; then the base class's vtable and, when param_2
-   is set, frees the object (through helper_free's second entry, 0x0102990c; a tail jump). */
-void FUN_01029cc4(int *param_1,int param_2)
+/* ==== 0x01029CC4  (file offset 0x29CC4)  swvIntArray_Destroy ========================================= */
+/* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
+   only through slot +0x0 of the engine vtable 0x01001EE8: the destructor of an engine array of 32-bit
+   integers (the other slots: +0x8 FUN_01008804 moves, +0xc FUN_010036b8 allocates, +0x10 FUN_01009c90
+   frees). Its users: the animation track list (+0x10; swvObject3D_AddAnimationTrackValue), the
+   MorphingMesh's work buffer (+0xb4, FUN_010287cc), the M3G reader's root-level and External Reference
+   indices (+0xc0, +0xd0; swvM3GReader_Destroy calls this directly, deleting 0) and FUN_0102c4d0's list.
+   The same body as swvWordArray_Destroy: its vtable stored again, the items (+4) freed and, when the count
+   (+8) is -1 (swvArray_Reserve's move under way), the new buffer at +0xc; then the root table 0x0100203C
+   and, when deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail jump at
+   0x01029d0c). Evidence: 0x01029cc4 - 0x01029d10 (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`,
+   `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` / `movne r0, r4`
+   / `bne 0x0102990c`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases
+   with the other nine, the same. */
+void swvIntArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_01001EE8_OFFSET_5 + 0x1029cdc;
-  helper_free((void *)param_1[1]);
-  if (param_1[2] == -1)
-    helper_free((void *)param_1[3]);
-  *param_1 = DATA_AT_0100203C_OFFSET_43 + 0x1029d00;
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  *(uint32 *)array = DATA_AT_01001EE8_OFFSET_5 + 0x1029cdc;
+  helper_free(*(void **)(array + 4));
+  if (*(int32 *)(array + 8) == -1)
+    helper_free(*(void **)(array + 0xc));
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_43 + 0x1029d00;
+  if (deleting != 0)
+    helper_free(array);
 }
 
 /* ==== 0x01029D1C  (file offset 0x29D1C)  FUN_01029d1c ================================================ */
@@ -35579,6 +35588,88 @@ void FUN_0102a138(int *param_1,int param_2)
   return;
 }
 
+/* ==== 0x0102A154  (file offset 0x2A154)  swvIndexBuffer_Destroy ====================================== */
+/* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
+   (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x01002040: the index
+   buffer's destructor (GUESS: JSR-184 1.1's abstract IndexBuffer, TriangleStripArray's base class: its
+   constructor FUN_01028430, Object3D's then these tables and +0x1c = 0, is the base FUN_010290c4,
+   TriangleStripArray's constructor, builds on; no object of this class is made by itself). Its two tables
+   stored again (0x01002040 at +0, 8 bytes on at +4), then the Object3D destructor (swvObject3D_Destroy,
+   deleting 0: the user parameters, the animation tracks, the root tables) and, when deleting is set, the
+   object freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102a18c). Evidence: 0x0102a154 -
+   0x0102a190 (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `mov r1, #0` / `bl 0x01029a54`, `cmp
+   r5, #0` / `movne r0, r4` / `bne 0x0102990c`; the literal 0x0102a194). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the other nine, the same. */
+void swvIndexBuffer_Destroy(uint8 *buffer,int32 deleting)
+
+{
+  uint32 table = DATA_AT_01002040_OFFSET + 0x102a16c;
+
+  *(uint32 *)buffer = table;
+  *(uint32 *)(buffer + 4) = table + 8;
+  swvObject3D_Destroy(buffer,0);
+  if (deleting != 0)
+    helper_free(buffer);
+}
+
+/* ==== 0x0102A198  (file offset 0x2A198)  swvProceduralImage_Destroy ================================== */
+/* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
+   (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x0100206C: the procedural
+   image's destructor (swv_types.h, the procedural image; constructor FUN_01028464). Its tables stored
+   again (0x0100206C at +0, 8 bytes on at +4, 0x34 bytes on, 0x010020A0, at the random generator +0x48);
+   its four 12-byte entries at +0x160 .. +0x184 destroyed from the last (FUN_010003cc from +0x184 down to
+   +0x154, step -12, with swvProceduralImageEntry_Destroy; FUN_01000388 constructs them, FUN_010294dc
+   each); the four array holders destroyed, the last first (swvProceduralImage_DestroyArray on +0xb8,
+   +0xa0, +0x88, +0x70, deleting 0); the random generator (FUN_0102a6d8, 0); the Image2D part
+   (FUN_01029914, the Image2D destructor, 0) and, when deleting is set, the image freed (helper_free's
+   second entry, 0x0102990c; a tail jump at 0x0102a22c). Evidence: 0x0102a198 - 0x0102a230 (`str r0, [r4]`,
+   `add r1, r0, #8`, `add r0, r0, #0x34` / `str r0, [r4, #0x48]`, `str r1, [r4, #4]`, `add r1, r4, #0x154`
+   / `add r0, r4, #0x184` / `mvn r2, #0xb` / `bl 0x010003cc` with r3 the entry destructor, four `bl
+   0x010299a0`, `bl 0x0102a6d8` on +0x48, `bl 0x01029914`, `cmp r5, #0` / `bne 0x0102990c`; the literals
+   0x0102a234 / 0x0102a238). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases with the other nine, the same. */
+void swvProceduralImage_Destroy(uint8 *image,int32 deleting)
+
+{
+  uint32 table = DATA_AT_0100206C_OFFSET + 0x102a1b0;
+  uint32 destroy = ADDRESS_OF_swvProceduralImageEntry_Destroy_OFFSET + 0x102a1c4;
+
+  *(uint32 *)image = table;
+  *(uint32 *)(image + 0x48) = table + 0x34;
+  *(uint32 *)(image + 4) = table + 8;
+  FUN_010003cc((int)(image + 0x184),(int)(image + 0x154),-12,destroy);
+  swvProceduralImage_DestroyArray(image + 0xb8,0);
+  swvProceduralImage_DestroyArray(image + 0xa0,0);
+  swvProceduralImage_DestroyArray(image + 0x88,0);
+  swvProceduralImage_DestroyArray(image + 0x70,0);
+  FUN_0102a6d8((int *)(image + 0x48),0);
+  FUN_01029914((int *)image,0);
+  if (deleting != 0)
+    helper_free(image);
+}
+
+/* ==== 0x0102A23C  (file offset 0x2A23C)  swvPolygonMode_Destroy ====================================== */
+/* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
+   (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x010020BC: the PolygonMode's
+   destructor (JSR-184 1.1, PolygonMode; its tables stored by FUN_010285fc). Its two tables stored again
+   (0x010020BC at +0, 8 bytes on at +4), then the Object3D destructor (swvObject3D_Destroy, deleting 0: the
+   user parameters, the animation tracks, the root tables) and, when deleting is set, the object freed
+   (helper_free's second entry, 0x0102990c; a tail jump at 0x0102a274). Evidence: 0x0102a23c - 0x0102a278
+   (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `mov r1, #0` / `bl 0x01029a54`, `cmp r5, #0` /
+   `movne r0, r4` / `bne 0x0102990c`; the literal 0x0102a27c). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the other nine, the same. */
+void swvPolygonMode_Destroy(uint8 *mode,int32 deleting)
+
+{
+  uint32 table = DATA_AT_010020BC_OFFSET + 0x102a254;
+
+  *(uint32 *)mode = table;
+  *(uint32 *)(mode + 4) = table + 8;
+  swvObject3D_Destroy(mode,0);
+  if (deleting != 0)
+    helper_free(mode);
+}
+
 /* ==== 0x0102A280  (file offset 0x2A280)  swvM3GParser_Destroy ======================================== */
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x010020F4: the destructor of
@@ -35613,6 +35704,71 @@ void swvM3GParser_Destroy(uint8 *parser,int32 deleting)
   swvM3GIdentifier_Destroy(parser + 0x48,0);
   *(uint32 *)parser = DATA_AT_0100203C_OFFSET_69 + 0x102a2e4;
   *(uint32 *)(parser + 4) = DATA_AT_01001E5C_OFFSET_15 + 0x102a2dc;
+}
+
+/* ==== 0x0102A2F4  (file offset 0x2A2F4)  swvSkinnedMesh_Destroy ====================================== */
+/* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
+   (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x0100212C: the SkinnedMesh's
+   destructor (swv_types.h, Mesh and the SkinnedMesh skinning data; its tables stored by FUN_0100e810). Its
+   two tables stored again; the skinned VertexBuffer (+0x100) released (swv_NativeRelease on its +4) when
+   set; then its five engine arrays torn down inline, each with its vtable stored, its items destroyed
+   (FUN_01000474 with the element size and destructor, deleting 0) or freed, the new buffer too when the
+   count is -1 (swvArray_Reserve's move under way), and the base array destructor (swvArray_Destroy, 0):
+   the work buffer (+0x104, vtable 0x010024DC, 12-byte x, y, z entries, FUN_01029bf4), the vertices'
+   bone-set indices (+0xe0, vtable 0x01001FC0, halfwords, freed), the bone sets (+0xd0, vtable 0x0100263C,
+   0x4c bytes, swvSkinBoneSet_Destroy), the bone table (+0xc0, vtable 0x01002600, SwvSkinBone, freed) and
+   the bone entries (+0xb0, vtable 0x01002614, 0x90 bytes, swvSkinBoneEntry_Destroy); then the Mesh part
+   (swvMesh_Destroy, 0) and, when deleting is set, the mesh freed (helper_free's second entry, 0x0102990c;
+   a tail jump at 0x0102a4a0). Evidence: 0x0102a2f4 - 0x0102a4a4 (`str r0, [r4]` / `add r0, r0, #8` / `str
+   r0, [r4, #4]`, `ldr r0, [r4, #0x100]` / `addne r0, r0, #4` / `blne 0x01019f28`, `str r0, [r4, #0x104]` /
+   `mov r1, #0xc` / `bl 0x01000474`, `str r0, [r4, #0xe0]` / `bl 0x01029908`, `str r0, [r4, #0xd0]` / `mov
+   r1, #0x4c`, `str r0, [r4, #0xc0]`, `str r0, [r4, #0xb0]` / `mov r1, #0x90`, each with its eq pair on
+   +0xc and `bl 0x01029c00`, `bl 0x0102c0bc`, `cmp r7, #0` / `bne 0x0102990c`; the literals 0x0102a4a8 -
+   0x0102a4c8). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
+   the other nine, the same. */
+void swvSkinnedMesh_Destroy(uint8 *mesh,int32 deleting)
+
+{
+  uint32 table = DATA_AT_0100212C_OFFSET + 0x102a30c;
+  uint8 *skinned;
+  uint32 destroy;
+
+  *(uint32 *)mesh = table;
+  *(uint32 *)(mesh + 4) = table + 8;
+  skinned = *(uint8 **)(mesh + 0x100);
+  if (skinned != NULL)
+    swv_NativeRelease(skinned + 4);
+  destroy = ADDRESS_OF_FUNCTION_01029bf4_OFFSET_6 + 0x102a344;
+  *(uint32 *)(mesh + 0x104) = DATA_AT_010024DC_OFFSET_4 + 0x102a334;
+  FUN_01000474(*(int *)(mesh + 0x108),0xc,destroy,0);
+  if (*(int32 *)(mesh + 0x10c) == -1)
+    FUN_01000474(*(int *)(mesh + 0x110),0xc,destroy,0);
+  swvArray_Destroy(mesh + 0x104,0);
+  *(uint32 *)(mesh + 0xe0) = DATA_AT_01001FC0_OFFSET_6 + 0x102a388;
+  helper_free(*(void **)(mesh + 0xe4));
+  if (*(int32 *)(mesh + 0xe8) == -1)
+    helper_free(*(void **)(mesh + 0xec));
+  swvArray_Destroy(mesh + 0xe0,0);
+  destroy = ADDRESS_OF_swvSkinBoneSet_Destroy_OFFSET + 0x102a3cc;
+  *(uint32 *)(mesh + 0xd0) = DATA_AT_0100263C_OFFSET_3 + 0x102a3bc;
+  FUN_01000474(*(int *)(mesh + 0xd4),0x4c,destroy,0);
+  if (*(int32 *)(mesh + 0xd8) == -1)
+    FUN_01000474(*(int *)(mesh + 0xdc),0x4c,destroy,0);
+  swvArray_Destroy(mesh + 0xd0,0);
+  *(uint32 *)(mesh + 0xc0) = DATA_AT_01002600_OFFSET_3 + 0x102a410;
+  helper_free(*(void **)(mesh + 0xc4));
+  if (*(int32 *)(mesh + 0xc8) == -1)
+    helper_free(*(void **)(mesh + 0xcc));
+  swvArray_Destroy(mesh + 0xc0,0);
+  destroy = ADDRESS_OF_swvSkinBoneEntry_Destroy_OFFSET + 0x102a454;
+  *(uint32 *)(mesh + 0xb0) = DATA_AT_01002614_OFFSET_3 + 0x102a444;
+  FUN_01000474(*(int *)(mesh + 0xb4),0x90,destroy,0);
+  if (*(int32 *)(mesh + 0xb8) == -1)
+    FUN_01000474(*(int *)(mesh + 0xbc),0x90,destroy,0);
+  swvArray_Destroy(mesh + 0xb0,0);
+  swvMesh_Destroy(mesh,0);
+  if (deleting != 0)
+    helper_free(mesh);
 }
 
 /* ==== 0x0102A4CC  (file offset 0x2A4CC)  FUN_0102a4cc ================================================ */
@@ -36161,11 +36317,11 @@ void swvRaster_Destroy(uint8 *raster,int32 deleting)
    at +0, 0x28 bytes on, 0x01002438, at +4); the native Header object (+0xe0) deleted (its slot +0,
    swvM3GHeader_Destroy, deleting 1) when set; each loaded object of the object table (+0xa0: items +0xa4,
    count +0xa8, reloaded each time) released (swv_NativeRelease on its +4) when set; the External
-   References' and root-level indices (+0xd0, +0xc0: vtable 0x01001EE8, its slot +0 FUN_01029cc4 called
-   directly, deleting 0); the referenced flags (+0xb0, vtable 0x01001EC0) and the object table (vtable
-   0x01002598, swvM3GObjectTable_Destroy's body) torn down inline (helper_free on the items and, when the
-   count is -1, on the new buffer), each ending with the root table 0x0100203C; the record stream (+0x7c,
-   swvM3GRecord_Destroy, deleting 0) and the base class's part (swvM3GParser_Destroy, deleting 0;
+   References' and root-level indices (+0xd0, +0xc0: vtable 0x01001EE8, its slot +0 swvIntArray_Destroy
+   called directly, deleting 0); the referenced flags (+0xb0, vtable 0x01001EC0) and the object table
+   (vtable 0x01002598, swvM3GObjectTable_Destroy's body) torn down inline (helper_free on the items and,
+   when the count is -1, on the new buffer), each ending with the root table 0x0100203C; the record stream
+   (+0x7c, swvM3GRecord_Destroy, deleting 0) and the base class's part (swvM3GParser_Destroy, deleting 0;
    swvM3GReader_Construct's FUN_01028630 builds it); then, when deleting is set, the reader freed
    (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b30c). Evidence: 0x0102b204 - 0x0102b310
    (`str r0, [r4]` / `add r0, r0, #0x28` / `str r0, [r4, #4]`, `ldr r0, [r4, #0xe0]` / `blxne r2` with r1
@@ -36197,8 +36353,8 @@ void swvM3GReader_Destroy(uint8 *reader,int32 deleting)
     if (object != NULL)
       swv_NativeRelease(object + 4);
   }
-  FUN_01029cc4((int *)(reader + 0xd0),0);
-  FUN_01029cc4((int *)(reader + 0xc0),0);
+  swvIntArray_Destroy(reader + 0xd0,0);
+  swvIntArray_Destroy(reader + 0xc0,0);
   *(uint32 *)(reader + 0xb0) = DATA_AT_01001EC0_OFFSET_3 + 0x102b298;
   helper_free(*(void **)(reader + 0xb4));
   if (*(int32 *)(reader + 0xb8) == -1)
@@ -36744,42 +36900,61 @@ void FUN_0102bbf8(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x0102BCD0  (file offset 0x2BCD0)  FUN_0102bcd0 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010025E8 +0x0; written
-   from its disassembly (0x0102bcd0 - 0x0102bd3c). Destructor (GUESS): its class's vtable; its 0x18-byte
-   elements destroyed (FUN_01000474 with swvRaySegment_Destroy, on the buffer at +4, and on +0xc when +8 is
-   -1); then the base class's vtable and, when param_2 is set, frees the object (helper_free's second
-   entry, 0x0102990c; a tail jump). */
-void FUN_0102bcd0(int *param_1,int param_2)
+/* ==== 0x0102BCD0  (file offset 0x2BCD0)  swvRaySegmentArray_Destroy ================================== */
+/* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
+   only through slot +0x0 of the engine vtable 0x010025E8: the destructor of the pick state's array of
+   0x18-byte ray segments (the segment stack's +4, pick state +8; swvPickState_Destroy and
+   swvRaySegmentStack_Destroy tear it down inline; the other slots: +0x8 FUN_010092a4 moves, +0xc
+   FUN_0100391c allocates, +0x10 FUN_01009de0 destroys and frees). Its vtable stored again; the segments
+   destroyed and their buffer freed (FUN_01000474 with 0x18 and swvRaySegment_Destroy, deleting 0) and,
+   when the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at +0xc the same way; then
+   the root table 0x0100203C and, when deleting is set, the array freed (helper_free's second entry,
+   0x0102990c; a tail jump at 0x0102bd38). Evidence: 0x0102bcd0 - 0x0102bd3c (`str r0, [r4]`, `mov r2, r5`
+   / `mov r1, #0x18` / `ldr r0, [r4, #4]` / `bl 0x01000474`, `cmn r0, #1` and the same call under eq on
+   +0xc, `str r0, [r4]`, `cmp r6, #0` / `bne 0x0102990c`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the other nine, the same. */
+void swvRaySegmentArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_010025E8_OFFSET_3 + 0x102bce8;
-  FUN_01000474(param_1[1],0x18,ADDRESS_OF_swvRaySegment_Destroy_OFFSET_2 + 0x102bcf8,0);
-  if (param_1[2] == -1)
-    FUN_01000474(param_1[3],0x18,ADDRESS_OF_swvRaySegment_Destroy_OFFSET_2 + 0x102bcf8,0);
-  *param_1 = DATA_AT_0100203C_OFFSET_62 + 0x102bd2c;
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  uint32 destroy = ADDRESS_OF_swvRaySegment_Destroy_OFFSET_2 + 0x102bcf8;
+
+  *(uint32 *)array = DATA_AT_010025E8_OFFSET_3 + 0x102bce8;
+  FUN_01000474(*(int *)(array + 4),0x18,destroy,0);
+  if (*(int32 *)(array + 8) == -1)
+    FUN_01000474(*(int *)(array + 0xc),0x18,destroy,0);
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_62 + 0x102bd2c;
+  if (deleting != 0)
+    helper_free(array);
 }
 
-/* ==== 0x0102BD4C  (file offset 0x2BD4C)  FUN_0102bd4c ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010025FC +0x0; written
-   from its disassembly (0x0102bd4c - 0x0102bdc0). Destructor (GUESS): the member container at +4
-   (0x18-byte elements, FUN_01000474 with swvRaySegment_Destroy), then the base class's vtable at +4 and +0
-   and, when param_2 is set, frees the object (helper_free's second entry, 0x0102990c; a tail jump). */
-void FUN_0102bd4c(int *param_1,int param_2)
+/* ==== 0x0102BD4C  (file offset 0x2BD4C)  swvRaySegmentStack_Destroy ================================== */
+/* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
+   only through slot +0x0 of the engine vtable 0x010025FC (its only slot): the destructor of the pick
+   state's stack of ray segments (pick state +4; made by FUN_010126d0; swvPickState_Destroy tears it down
+   inline). Its own vtable is not stored again; its array (+4: vtable 0x010025E8,
+   swvRaySegmentArray_Destroy's body) torn down inline: its vtable, the segments destroyed (FUN_01000474
+   with 0x18 and swvRaySegment_Destroy, deleting 0) on the items (+8) and, when the count (+0xc) is -1, on
+   the new buffer (+0x10); then the root table 0x0100203C at +4 and +0 and, when deleting is set, the stack
+   freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102bdbc). Evidence: 0x0102bd4c -
+   0x0102bdc0 (`add r4, r0, #4`, `str r0, [r4]`, `mov r1, #0x18` / `ldr r0, [r4, #4]` / `bl 0x01000474`,
+   `cmn r0, #1` and the same call under eq, `str r0, [r4]` / `str r0, [r5]`, `cmp r7, #0` / `bne
+   0x0102990c`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
+   the other nine, the same. */
+void swvRaySegmentStack_Destroy(uint8 *stack,int32 deleting)
 
 {
-  param_1[1] = DATA_AT_010025E8_OFFSET_4 + 0x102bd68;
-  FUN_01000474(param_1[2],0x18,ADDRESS_OF_swvRaySegment_Destroy_OFFSET_3 + 0x102bd78,0);
-  if (param_1[3] == -1)
-    FUN_01000474(param_1[4],0x18,ADDRESS_OF_swvRaySegment_Destroy_OFFSET_3 + 0x102bd78,0);
-  param_1[1] = DATA_AT_0100203C_OFFSET_63 + 0x102bdac;
-  *param_1 = DATA_AT_0100203C_OFFSET_63 + 0x102bdac;
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  uint32 destroy = ADDRESS_OF_swvRaySegment_Destroy_OFFSET_3 + 0x102bd78;
+  uint32 base;
+
+  *(uint32 *)(stack + 4) = DATA_AT_010025E8_OFFSET_4 + 0x102bd68;
+  FUN_01000474(*(int *)(stack + 8),0x18,destroy,0);
+  if (*(int32 *)(stack + 0xc) == -1)
+    FUN_01000474(*(int *)(stack + 0x10),0x18,destroy,0);
+  base = DATA_AT_0100203C_OFFSET_63 + 0x102bdac;
+  *(uint32 *)(stack + 4) = base;
+  *(uint32 *)stack = base;
+  if (deleting != 0)
+    helper_free(stack);
 }
 
 /* ==== 0x0102BDD0  (file offset 0x2BDD0)  FUN_0102bdd0 ================================================ */
@@ -36940,6 +37115,84 @@ void swvAlignmentTrackerArray_Destroy(uint8 *array,int32 deleting)
     helper_free(array);
 }
 
+/* ==== 0x0102C078  (file offset 0x2C078)  swvFog_Destroy ============================================== */
+/* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
+   (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x01002678: the Fog's
+   destructor (JSR-184 1.1, Fog; its tables stored by FUN_010292b8). Its two tables stored again
+   (0x01002678 at +0, 8 bytes on at +4), then the Object3D destructor (swvObject3D_Destroy, deleting 0: the
+   user parameters, the animation tracks, the root tables) and, when deleting is set, the object freed
+   (helper_free's second entry, 0x0102990c; a tail jump at 0x0102c0b0). Evidence: 0x0102c078 - 0x0102c0b4
+   (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `mov r1, #0` / `bl 0x01029a54`, `cmp r5, #0` /
+   `movne r0, r4` / `bne 0x0102990c`; the literal 0x0102c0b8). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the other nine, the same. */
+void swvFog_Destroy(uint8 *fog,int32 deleting)
+
+{
+  uint32 table = DATA_AT_01002678_OFFSET + 0x102c090;
+
+  *(uint32 *)fog = table;
+  *(uint32 *)(fog + 4) = table + 8;
+  swvObject3D_Destroy(fog,0);
+  if (deleting != 0)
+    helper_free(fog);
+}
+
+/* ==== 0x0102C0BC  (file offset 0x2C0BC)  swvMesh_Destroy ============================================= */
+/* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
+   (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x010026B0: the Mesh's
+   destructor (swv_types.h, Mesh; its tables stored by FUN_01029304; swvSkinnedMesh_Destroy calls it for
+   its Mesh part). Its two tables stored again; its VertexBuffer (+0x88) released (swv_NativeRelease on its
+   +4) when set, then each submesh's index buffer (the array +0x8c: items +0x90, count +0x94) and each
+   appearance (the array +0x9c: items +0xa0, count +0xa4), the counts reloaded each time; the appearance
+   array (vtable 0x0100252C) and the index buffer array (vtable 0x0100255C) torn down inline (helper_free
+   on the items and, when the count is -1, on the new buffer), each ending with the root table 0x0100203C;
+   then the Node part (FUN_0102c1dc, the Node destructor, deleting 0) and, when deleting is set, the mesh
+   freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102c1c4). Evidence: 0x0102c0bc -
+   0x0102c1c8 (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `ldr r0, [r4, #0x88]` / `addne r0,
+   r0, #4` / `blne 0x01019f28`, the two loops on +0x90 / +0x94 and +0xa0 / +0xa4, `str r0, [r4, #0x9c]`,
+   `str r6, [r5]`, `str r0, [r4, #0x8c]`, each with `bl 0x01029908` / `bleq 0x01029908`, `bl 0x0102c1dc`,
+   `cmp r7, #0` / `bne 0x0102990c`; the literals 0x0102c1cc - 0x0102c1d8). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases with the other nine, the same. */
+void swvMesh_Destroy(uint8 *mesh,int32 deleting)
+
+{
+  uint32 table = DATA_AT_010026B0_OFFSET + 0x102c0d4;
+  uint8 *buffer;
+  uint8 *item;
+  uint32 base;
+  int32 i;
+
+  *(uint32 *)mesh = table;
+  *(uint32 *)(mesh + 4) = table + 8;
+  buffer = *(uint8 **)(mesh + 0x88);
+  if (buffer != NULL)
+    swv_NativeRelease(buffer + 4);
+  for (i = 0; i < *(int32 *)(mesh + 0x94); i++) {
+    item = (*(uint8 ***)(mesh + 0x90))[i];
+    if (item != NULL)
+      swv_NativeRelease(item + 4);
+  }
+  for (i = 0; i < *(int32 *)(mesh + 0xa4); i++) {
+    item = (*(uint8 ***)(mesh + 0xa0))[i];
+    if (item != NULL)
+      swv_NativeRelease(item + 4);
+  }
+  *(uint32 *)(mesh + 0x9c) = DATA_AT_0100252C_OFFSET_6 + 0x102c15c;
+  helper_free(*(void **)(mesh + 0xa0));
+  if (*(int32 *)(mesh + 0xa4) == -1)
+    helper_free(*(void **)(mesh + 0xa8));
+  base = DATA_AT_0100203C_OFFSET_70 + 0x102c180;
+  *(uint32 *)(mesh + 0x9c) = base;
+  *(uint32 *)(mesh + 0x8c) = DATA_AT_0100255C_OFFSET_6 + 0x102c190;
+  helper_free(*(void **)(mesh + 0x90));
+  if (*(int32 *)(mesh + 0x94) == -1)
+    helper_free(*(void **)(mesh + 0x98));
+  *(uint32 *)(mesh + 0x8c) = base;
+  FUN_0102c1dc((int *)mesh,0);
+  if (deleting != 0)
+    helper_free(mesh);
+}
+
 /* ==== 0x0102C1DC  (file offset 0x2C1DC)  FUN_0102c1dc ================================================ */
 void FUN_0102c1dc(int *param_1,int param_2)
 
@@ -36999,6 +37252,21 @@ void swvExternalReference_Destroy(uint8 *reference,int32 deleting)
   *(uint32 *)(reference + 4) = DATA_AT_01001E5C_OFFSET_10 + 0x102c2c0;
   if (deleting != 0)
     helper_free(reference);
+}
+
+/* ==== 0x0102C2E8  (file offset 0x2C2E8)  swvProceduralImageEntry_Destroy ============================= */
+/* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
+   (CreateHandWrittenFunctions.java makes it), reached only by address: the element destructor
+   swvProceduralImage_Destroy hands FUN_010003cc for the procedural image's four 12-byte entries (+0x160 ..
+   +0x184; FUN_010294dc zeroes one). An entry has nothing to clean up: it is freed when deleting is set
+   (helper_free's third entry, 0x01029910; a tail jump at 0x0102c2ec), as swv_Matrix4Destroy. Evidence:
+   0x0102c2e8 - 0x0102c2f0 (`cmp r1, #0` / `bne 0x01029910` / `bx lr`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the other nine, the same. */
+void swvProceduralImageEntry_Destroy(uint32 *entry,int32 deleting)
+
+{
+  if (deleting != 0)
+    helper_free(entry);
 }
 
 /* ==== 0x0102C2F4  (file offset 0x2C2F4)  FUN_0102c2f4 ================================================ */
@@ -37147,12 +37415,13 @@ void FUN_0102c4d0(int *param_1,int param_2)
    +0x14; FUN_01018018 pushes, FUN_01017120 pops) and its current segment (+0x18): nothing to clean up, it
    only frees the segment when deleting is set (helper_free's third entry, 0x01029910, a tail jump at
    0x0102c588). r0 at the end is the segment, which nobody reads. Reached by address through FUN_01000474
-   from FUN_01009de0 (vtable 0x010025E8 +0x10), FUN_0102bcd0 (0x010025E8 +0x0) and FUN_0102bd4c (0x010025FC
-   +0x0); called once directly, with deleting 0, by swvPickState_Destroy (the pick state's destructor) on
-   the current segment (a no-op the compiler kept). Ghidra read the jump to helper_free as a jump table and
-   lost the argument. The same three instructions as swvSkinBoneEntry_Destroy, which follows. Evidence:
-   0x0102c584 - 0x0102c58c (`cmp r1, #0` / `bne 0x01029910` / `bx lr`). Verified against the binary under
-   emulation (unicorn, helper_free stubbed): 1,000 cases, the same. */
+   from FUN_01009de0 (vtable 0x010025E8 +0x10), swvRaySegmentArray_Destroy (0x010025E8 +0x0) and
+   swvRaySegmentStack_Destroy (0x010025FC +0x0); called once directly, with deleting 0, by
+   swvPickState_Destroy (the pick state's destructor) on the current segment (a no-op the compiler kept).
+   Ghidra read the jump to helper_free as a jump table and lost the argument. The same three instructions
+   as swvSkinBoneEntry_Destroy, which follows. Evidence: 0x0102c584 - 0x0102c58c (`cmp r1, #0` / `bne
+   0x01029910` / `bx lr`). Verified against the binary under emulation (unicorn, helper_free stubbed):
+   1,000 cases, the same. */
 void swvRaySegment_Destroy(uint32 *segment,int32 deleting)
 
 {
