@@ -436,7 +436,7 @@ typedef struct SwvKeyframeSequence {
  * The byte array (1-byte elements; no constructor of its own, always built inline), vtable 0x01001FAC: +0
  * swvByteArray_Destroy, +8 swvByteArray_Move, +0xc swvByteArray_Allocate, +0x10 swvByteArray_Free; the
  * M3G Header's AuthoringField (+0x18), the M3G record stream's bytes (+4), and inside the objects of
- * FUN_01029914 (+0x1c), FUN_0102a4cc (+0x28), FUN_0102ab04 (+0xd0), FUN_0102ad0c (+0x96c) and
+ * FUN_01029914 (+0x1c), FUN_0102a4cc (+0x28), swvVertexStage_Destroy (+0xd0), FUN_0102ad0c (+0x96c) and
  * the External Reference's URI (+0xc). */
 
 /* ---- Object3D, the base of every native object (no struct yet) --------------------------------
@@ -532,7 +532,7 @@ typedef struct SwvKeyframeSequence {
  * swvNode_SetAlignmentValue unregisters the node (swvAlignment_Unregister: out of the trackers of its old
  * references, an emptied tracker destroyed), then registers it with the tracker of each new non-NULL
  * reference (swvAlignment_Register, swvAlignment_RegisterReference: found or made). The Node destructor
- * (FUN_0102c1dc) unregisters the node and destroys the tracker of which it is the reference
+ * (swvNode_Destroy) unregisters the node and destroys the tracker of which it is the reference
  * (swvAlignment_ReferenceDestroyed): swvAlignmentTracker_Clear sets that reference to -1 in every node
  * aligned to it (swvNode_ForgetAlignmentReference), so Node.align refuses it later (-1300) instead of
  * reading a freed node. */
