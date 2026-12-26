@@ -1191,7 +1191,7 @@ undefined4 swvFog_SetLinear(int param_1,undefined4 param_2,undefined4 param_3); 
 undefined4 swvFog_SetMode(int param_1,int param_2);   /* 0x0102EC78 JSR-184 1.1, see swv21brew.c */
 uint32 FUN_0102ecec(void);
 uint32 swv_CheckFloat(uint32 value);   /* 0x0102ED04 GUESS: name, see swv21brew.c */
-ulonglong FUN_0102ed3c(uint param_1,uint param_2);
+int32 swv_SafeDivide(int32 dividend,int32 divisor);   /* 0x0102ED3C GUESS: name, see swv21brew.c */
 undefined8 FUN_0102ed54(int param_1,int param_2,int param_3,uint param_4);
 int32 swv_abs(int32 value);   /* 0x0102EDB4 GUESS: name, see swv21brew.c */
 int FUN_0102edc0(uint param_1,uint param_2,undefined4 param_3,undefined4 param_4);

@@ -9546,8 +9546,8 @@ undefined4 FUN_0100b280(int param_1,int param_2)
       }
     }
     else {
-      iVar4 = FUN_0102ed3c(iVar7 * iVar4,iVar16);
-      iVar3 = FUN_0102ed3c(iVar3 * *(int *)(iVar6 + 0x178),iVar2);
+      iVar4 = swv_SafeDivide(iVar7 * iVar4,iVar16);
+      iVar3 = swv_SafeDivide(iVar3 * *(int *)(iVar6 + 0x178),iVar2);
       uVar21 = *(uint *)(param_1 + 0x28c) & 0x60;
       if (*(int *)(iVar6 + 0x158) == 100) {
         iVar7 = *(int *)(param_1 + 0x288);
@@ -22254,8 +22254,9 @@ void FUN_0101a89c(int param_1,int param_2)
     }
     iVar6 = *(int *)(param_1 + 0x15c) - *(int *)(param_1 + 0x120) >> 4;
     if (*(int *)(param_1 + 0x194) - *(int *)(param_1 + 0x11c) >> 4 != 0 && iVar6 != 0) {
-      iVar19 = FUN_0102ed3c(puVar22[0x10] - puVar22[0x12]);
-      iVar6 = FUN_0102ed3c(puVar22[0xf] - puVar22[0x11],iVar6);
+      iVar19 = swv_SafeDivide(puVar22[0x10] - puVar22[0x12],   /* r1 restored: Ghidra had dropped it */
+                              *(int *)(param_1 + 0x194) - *(int *)(param_1 + 0x11c) >> 4);
+      iVar6 = swv_SafeDivide(puVar22[0xf] - puVar22[0x11],iVar6);
       puVar22[0x12] = puVar22[0x12] + (iVar19 >> 1);
       puVar22[0x10] = puVar22[0x10] + (iVar19 >> 1);
       iVar19 = puVar22[0x12];
@@ -22274,7 +22275,7 @@ void FUN_0101a89c(int param_1,int param_2)
       *(int *)(param_1 + 0x178) = iVar6;
       iVar6 = *(int *)(param_1 + 0x11c);
       if (iVar6 < iVar11) {
-        iVar8 = FUN_0102ed3c((iVar6 + iVar8 * -0x10) * (iVar10 - iVar19),
+        iVar8 = swv_SafeDivide((iVar6 + iVar8 * -0x10) * (iVar10 - iVar19),
                              *(int *)(param_1 + 0x194) - iVar6);
         *(int *)(param_1 + 0x138) = *(int *)(param_1 + 0x138) - iVar8;
         *(int *)(param_1 + 0x11c) = iVar11;
@@ -22283,7 +22284,7 @@ void FUN_0101a89c(int param_1,int param_2)
       }
       iVar11 = *(int *)(param_1 + 0x120);
       if (iVar11 < iVar2) {
-        iVar11 = FUN_0102ed3c((iVar11 + iVar9 * -0x10) *
+        iVar11 = swv_SafeDivide((iVar11 + iVar9 * -0x10) *
                               (*(int *)(param_1 + 0x178) - *(int *)(param_1 + 0x13c)),
                               *(int *)(param_1 + 0x15c) - iVar11);
         *(int *)(param_1 + 0x13c) = *(int *)(param_1 + 0x13c) - iVar11;
@@ -22293,7 +22294,7 @@ void FUN_0101a89c(int param_1,int param_2)
       }
       iVar2 = *(int *)(param_1 + 0x194);
       if (iVar17 < iVar2) {
-        iVar2 = FUN_0102ed3c((iVar17 - iVar2) *
+        iVar2 = swv_SafeDivide((iVar17 - iVar2) *
                              (*(int *)(param_1 + 0x1b0) - *(int *)(param_1 + 0x138)),
                              iVar2 - *(int *)(param_1 + 0x11c));
         *(int *)(param_1 + 0x1b0) = *(int *)(param_1 + 0x1b0) + iVar2;
@@ -22303,7 +22304,7 @@ void FUN_0101a89c(int param_1,int param_2)
       }
       iVar2 = *(int *)(param_1 + 0x15c);
       if (iVar7 < iVar2) {
-        iVar2 = FUN_0102ed3c((iVar7 - iVar2) *
+        iVar2 = swv_SafeDivide((iVar7 - iVar2) *
                              (*(int *)(param_1 + 0x178) - *(int *)(param_1 + 0x13c)),
                              iVar2 - *(int *)(param_1 + 0x120));
         *(int *)(param_1 + 0x178) = *(int *)(param_1 + 0x178) + iVar2;
@@ -39872,108 +39873,22 @@ uint32 swv_CheckFloat(uint32 value)
   return value;
 }
 
-/* ==== 0x0102ED3C  (file offset 0x2ED3C)  FUN_0102ed3c ================================================ */
-ulonglong FUN_0102ed3c(uint param_1,uint param_2)
+/* ==== 0x0102ED3C  (file offset 0x2ED3C)  swv_SafeDivide ============================================== */
+/* GUESS: name. Signed division that cannot trap: dividend / divisor by the ARM C library's __rt_sdiv
+   (swv_rt_sdiv, divisor first; a tail jump at 0x0102ed48, its quotient returned; the remainder it leaves
+   in r1 is not read by the callers), and 0x7fffffff (INT_MAX) for a divisor of 0 instead of __rt_div0.
+   Ghidra had taken the jump for part of the function and inlined __rt_sdiv's body (its labels at
+   0x01000254 on), returning both words. Callers: FUN_0100b280 (twice) and FUN_0101a89c, the Sprite3D draw
+   (six times: the screen rectangle's texture coordinates interpolated at the clip edges, (x * dt) / dx).
+   Evidence: 0x0102ed3c - 0x0102ed50 (`mov r2, r0` / `movs r0, r1` / `movne r1, r2` / `bne 0x010001f4`,
+   `mvneq r0, #0x80000000` / `bx lr`). Verified against the binary under emulation (unicorn, swv_rt_sdiv
+   stubbed): CASES. */
+int32 swv_SafeDivide(int32 dividend,int32 divisor)
 
 {
-  uint uVar1;
-  uint uVar2;
-  uint uVar3;
-  uint uVar4;
-  uint in_lr;
-  bool bVar5;
-  bool bVar6;
-  bool bVar7;
-  bool bVar8;
-  ulonglong uVar9;
-  
-  if (param_2 == 0) {
-    return 0x7fffffff;
-  }
-  uVar2 = param_2 & 0x80000000;
-  if ((int)uVar2 < 0) {
-    param_2 = -param_2;
-  }
-  uVar4 = uVar2 ^ (int)param_1 >> 0x20;
-  if (SUB41(param_1 >> 0x1f,0)) {
-    param_1 = -param_1;
-  }
-  uVar1 = param_2;
-  if (param_1 >> 3 < param_2) goto LAB_01000290;
-  if (param_1 >> 8 < param_2) goto LAB_01000254;
-  uVar1 = param_2 << 8;
-  uVar2 = 0xff000000;
-  if (param_1 >> 4 < uVar1) goto LAB_01000284;
-  if (param_1 >> 8 < uVar1) goto LAB_01000254;
-  uVar1 = param_2 << 0x10;
-  uVar2 = 0xffff0000;
-  if (uVar1 <= param_1 >> 8) {
-    uVar1 = param_2 << 0x18;
-    uVar2 = 0xffffff00;
-  }
-  if (param_1 >> 4 < uVar1) goto LAB_01000284;
-  bVar5 = false;
-  if (uVar1 != 0) {
-    do {
-      if (bVar5) {
-        uVar1 = uVar1 >> 8;
-      }
-LAB_01000254:
-      bVar5 = uVar1 <= param_1 >> 7;
-      if (bVar5) {
-        param_1 = param_1 + uVar1 * -0x80;
-      }
-      bVar6 = uVar1 <= param_1 >> 6;
-      if (bVar6) {
-        param_1 = param_1 + uVar1 * -0x40;
-      }
-      bVar7 = uVar1 <= param_1 >> 5;
-      if (bVar7) {
-        param_1 = param_1 + uVar1 * -0x20;
-      }
-      bVar8 = uVar1 <= param_1 >> 4;
-      if (bVar8) {
-        param_1 = param_1 + uVar1 * -0x10;
-      }
-      uVar2 = (((uVar2 * 2 + (uint)bVar5) * 2 + (uint)bVar6) * 2 + (uint)bVar7) * 2 + (uint)bVar8;
-LAB_01000284:
-      bVar5 = uVar1 <= param_1 >> 3;
-      if (bVar5) {
-        param_1 = param_1 + uVar1 * -8;
-      }
-      uVar2 = uVar2 * 2 + (uint)bVar5;
-LAB_01000290:
-      bVar5 = uVar1 <= param_1 >> 2;
-      if (bVar5) {
-        param_1 = param_1 + uVar1 * -4;
-      }
-      bVar6 = uVar1 <= param_1 >> 1;
-      if (bVar6) {
-        param_1 = param_1 + uVar1 * -2;
-      }
-      uVar3 = (uVar2 * 2 + (uint)bVar5) * 2 + (uint)bVar6;
-      bVar6 = uVar1 <= param_1;
-      if (bVar6) {
-        param_1 = param_1 - uVar1;
-      }
-      uVar2 = uVar3 * 2 + (uint)bVar6;
-      bVar5 = true;
-    } while (CARRY4(uVar3,uVar3) || CARRY4(uVar3 * 2,(uint)bVar6));
-    uVar1 = (int)uVar4 >> 0x1f;
-    if ((bool)((byte)(uVar4 >> 0x1e) & 1)) {
-      param_1 = -param_1;
-    }
-    return CONCAT44(param_1,(uVar2 ^ uVar1) - uVar1);
-  }
-  uVar9 = raise_signal(2,2);
-  if ((int)uVar9 == 0) {
-    return uVar9 & 0xffffffff00000000;
-  }
-  software_interrupt(0x123456);
-                    /* WARNING: Could not recover jumptable at 0x01001c24. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  uVar9 = (*(code *)(in_lr & 0xfffffffc))(0x18,WORD_HEXADECIMAL_00020026);
-  return uVar9;
+  if (divisor != 0)
+    return (int32)swv_rt_sdiv(divisor,dividend).low;
+  return 0x7fffffff;
 }
 
 /* ==== 0x0102ED54  (file offset 0x2ED54)  FUN_0102ed54 ================================================ */
