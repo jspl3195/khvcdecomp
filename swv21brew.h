@@ -1098,7 +1098,7 @@ void FUN_0102c4d0(int *param_1,int param_2);
 void FUN_0102c584(undefined4 param_1,int param_2);
 void FUN_0102c590(undefined4 param_1,int param_2);
 void swvAlignmentTracker_Destroy(uint8 *tracker,int32 deleting);   /* 0x0102C5A8 GUESS: name, see swv21brew.c */
-undefined4 FUN_0102c620(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
+int32 swv_Vec4Equal(const uint32 *vector,const uint32 *other);   /* 0x0102C620 GUESS: name, see swv21brew.c */
 int32 swv_Matrix4Equal(const uint32 *matrix,const uint32 *other);   /* 0x0102C670 GUESS: name, see swv21brew.c */
 void swv_Vec3Cross(uint32 *destination,const uint32 *left,const uint32 *right);   /* 0x0102C6B4 GUESS: name, see swv21brew.c */
 void swv_Vec3Subtract(uint32 *destination,const uint32 *left,const uint32 *right);   /* 0x0102C760 GUESS: name, see swv21brew.c */

@@ -27695,7 +27695,7 @@ void FUN_01022140(int *param_1,undefined4 param_2)
 {
   int iVar1;
   
-  iVar1 = FUN_0102c620(param_1[8] + 0x18);
+  iVar1 = swv_Vec4Equal((const uint32 *)(param_1[8] + 0x18),(const uint32 *)param_2);   /* r1 restored */
   if (iVar1 == 1) {
     return;
   }
@@ -37019,23 +37019,25 @@ void swvAlignmentTracker_Destroy(uint8 *tracker,int32 deleting)
     helper_free(tracker);
 }
 
-/* ==== 0x0102C620  (file offset 0x2C620)  FUN_0102c620 ================================================ */
-undefined4
-FUN_0102c620(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x0102C620  (file offset 0x2C620)  swv_Vec4Equal =============================================== */
+/* GUESS: name. Tests two four-float vectors for equality as floats (swv_fcmp_a, common.h's FLOAT_EQ): word
+   3 first, then words 0, 1 and 2, 0 at the first difference, 1 when all four are equal. Floats, not bits
+   (unlike swv_Matrix4Equal): +0.0 equals -0.0 and a NaN equals nothing, so a vector holding a NaN always
+   counts as changed. Its only caller is FUN_01022140, the orientation setter (JSR-184 1.1,
+   Transformable.setOrientation, the quaternion from swvQuaternion_SetAngleAxis), which does nothing when
+   the new quaternion equals the transform's (+0x20, +0x18). Two arguments (Ghidra's others are not read;
+   the caller's second had been dropped). Evidence: 0x0102c620 - 0x0102c66c (`ldr r1, [r1, #0xc]` / `ldr
+   r0, [r0, #0xc]` / `bl 0x0103f428`, `bleq 0x0103f428` at #0 and #4, `bne`, the last at #8, `moveq r0,
+   #1`, `mov r0, #0`). Verified against the binary under emulation (unicorn, swv_fcmp_a stubbed with its
+   flags): CASES. */
+int32 swv_Vec4Equal(const uint32 *vector,const uint32 *other)
 
 {
-  undefined1 in_ZR;
-  
-  swv_fcmp_a(param_1[3],param_2[3]);
-  if ((bool)in_ZR) {
-    swv_fcmp_a(*param_1,*param_2);
-  }
-  if ((bool)in_ZR) {
-    swv_fcmp_a(param_1[1],param_2[1]);
-  }
-  if (((bool)in_ZR) && (swv_fcmp_a(param_1[2],param_2[2]), (bool)in_ZR)) {
+  if ((swv_fcmp_a(vector[3],other[3]), FLOAT_EQ(vector[3],other[3])) &&
+      (swv_fcmp_a(vector[0],other[0]), FLOAT_EQ(vector[0],other[0])) &&
+      (swv_fcmp_a(vector[1],other[1]), FLOAT_EQ(vector[1],other[1])) &&
+      (swv_fcmp_a(vector[2],other[2]), FLOAT_EQ(vector[2],other[2])))
     return 1;
-  }
   return 0;
 }
 
