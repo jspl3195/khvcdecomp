@@ -2186,13 +2186,13 @@ int32 swvSkin_FindOrAddBoneSet(uint8 *mesh,const SwvSkinBoneSet *boneSet)
 
 /* ==== 0x01003408  (file offset 0x03408)  swvM3GReader_CollectRoots =================================== */
 /* GUESS: name. The M3G reader's engine vtable 0x01002410 slot +0x20: when the record reader is between
-   records (+0x70 0; 1 or more: 0), appends to the list at +0xc0 the object-table index of each object
-   from 1 on (0 is the Header) whose referenced flag (+0xb4) is 0, the root-level objects (JSR-184 1.1,
-   Loader: "those objects that are not referenced by any other objects"; the flags are set by
-   FUN_010198c8, the ObjectIndex read). The count (+0xa8) is read once, the flags at each step. Returns
-   1 when it collected, else 0. Evidence: 0x01003408 - 0x01003470 (`rsbs r6, r0, #1` / `movlo r6, #0`,
-   `ldr r5, [r4, #0xa8]`, the index at sp from 1, `ldr r1, [r4, #0xb4]` / `ldr r0, [r0]` / `cmp r0, #0`
-   / `bleq 0x0100406c` with r7 = +0xc0 and sp, `cmp r0, r5` / `blt`). */
+   records (+0x70 0; 1 or more: 0), appends to the list at +0xc0 the object-table index of each object from
+   1 on (0 is the Header) whose referenced flag (+0xb4) is 0, the root-level objects (JSR-184 1.1, Loader:
+   "those objects that are not referenced by any other objects"; the flags are set by
+   swvM3G_ReadObjectIndex, the ObjectIndex read). The count (+0xa8) is read once, the flags at each step.
+   Returns 1 when it collected, else 0. Evidence: 0x01003408 - 0x01003470 (`rsbs r6, r0, #1` / `movlo r6,
+   #0`, `ldr r5, [r4, #0xa8]`, the index at sp from 1, `ldr r1, [r4, #0xb4]` / `ldr r0, [r0]` / `cmp r0,
+   #0` / `bleq 0x0100406c` with r7 = +0xc0 and sp, `cmp r0, r5` / `blt`). */
 int32 swvM3GReader_CollectRoots(uint8 *reader)
 
 {
@@ -3079,26 +3079,30 @@ void FUN_0100406c(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4
   return;
 }
 
-/* ==== 0x010040CC  (file offset 0x040CC)  FUN_010040cc ================================================ */
-void FUN_010040cc(int *param_1,undefined1 *param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x010040CC  (file offset 0x040CC)  swvByteArray_Append ========================================= */
+/* GUESS: name. Appends the byte *value to the engine byte array array (+0 its engine vtable, +4 the bytes,
+   +8 the count, +0xc the capacity): when it is full, the capacity swv_GrowCapacity gives for count + 1 is
+   asked of its vtable slot +4 (the grow: r0 the array, r1 the new capacity, r2 the count; Ghidra had
+   passed two more, phantom); then the byte stored at the count, which is incremented. Its own r2 / r3 are
+   not read: Ghidra had added them. No result (r0 is the byte address): void. Only swvM3G_ReadString calls
+   it. Evidence: 0x010040cc - 0x01004128 (`ldr r0, [r0, #8]` / `ldr r1, [r4, #0xc]` / `cmp` / `bne`, `add
+   r0, r0, #1` / `bl 0x0102df78`, `ldr r2, [r0, #4]` / `add r3, r2, r0` / `blx r3`, `add r1, r0, #1` / `str
+   r1, [r4, #8]`, `ldrb r1, [r5]` / `strb r1, [r0]`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 7,000 cases with the others of its round, the same. */
+void swvByteArray_Append(uint8 *array,const uint8 *value)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  code *pcVar3;
-  
-  if (param_1[2] == param_1[3]) {
-    /* Ghidra had dropped the capacity */
-    uVar1 = swv_GrowCapacity(param_1[2] + 1,param_1[3]);
-    pcVar3 = (code *)(*(int *)(*param_1 + 4) + *param_1);
-    /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-       object's class) */
-    (*pcVar3)(param_1,uVar1,param_1[2],pcVar3,param_4);
+  int32 vtable;
+  int32 count;
+
+  if (*(int32 *)(array + 8) == *(int32 *)(array + 0xc)) {
+    vtable = *(int32 *)array;
+    (*(code *)(*(int32 *)(vtable + 4) + vtable))
+        (array,swv_GrowCapacity(*(int32 *)(array + 8) + 1,*(int32 *)(array + 0xc)),*(int32 *)(array + 8));
   }
-  iVar2 = param_1[2];
-  param_1[2] = iVar2 + 1;
-  *(undefined1 *)(param_1[1] + iVar2) = *param_2;
-  return;
+  count = *(int32 *)(array + 8);
+  *(int32 *)(array + 8) = count + 1;
+  (*(uint8 **)(array + 4))[count] = *value;
 }
 
 /* ==== 0x0100412C  (file offset 0x0412C)  FUN_0100412c ================================================ */
@@ -19607,15 +19611,15 @@ void swvSkin_BuildBoneSets(uint8 *mesh)
    thrown returns 0): makes the native header (swv_New_2(0x28), swvM3GHeader_Construct), keeps it at +0xe0,
    appends 0 to the object table +0xa0 (the Header is no Object3D, yet it holds the first index, 1: section
    10.1) and the word at 0x01040134 (1) to the list +0xb0 of referenced flags (FUN_01017bc4 and
-   FUN_01017ccc append the 0 at 0x01040138; FUN_010198c8 sets an object's to 1 when an ObjectIndex names
-   it; JSR-184 1.1, Loader: the root level objects returned are "those objects that are not referenced by
-   any other objects", so the Header is never one), reads the record with the header's virtual slot +4
-   (swvM3G_ReadHeader) from the record stream +0x7c and keeps the TotalFileSize (the header's +0x10) at
-   +0x1c. Returns 1 when the header was read. r1 is set to 0 for swv_New_2, which reads only r0. Evidence:
-   0x01017b00 - 0x01017bbc (`ldr r0, [r0, #0x78]` / `cmp r0, #0` / `ldreq r0, [r4, #0xe0]` / `cmpeq r0, #0`
-   / `moveq r6, #1`, `add r0, sp, #8` / `bl 0x01025e98` / `bl 0x01000500` / `movne r6, #0`, `mov r0, #0x28`
-   / `bl 0x0102cbe0` / `blne 0x01028758`, `str r5, [r4, #0xe0]`, `ldr r2, [r1, #4]` / `blx r2`, `ldr r0,
-   [r0, #0x10]` / `str r0, [r4, #0x1c]`, `bl 0x01026298`). */
+   FUN_01017ccc append the 0 at 0x01040138; swvM3G_ReadObjectIndex sets an object's to 1 when an
+   ObjectIndex names it; JSR-184 1.1, Loader: the root level objects returned are "those objects that are
+   not referenced by any other objects", so the Header is never one), reads the record with the header's
+   virtual slot +4 (swvM3G_ReadHeader) from the record stream +0x7c and keeps the TotalFileSize (the
+   header's +0x10) at +0x1c. Returns 1 when the header was read. r1 is set to 0 for swv_New_2, which reads
+   only r0. Evidence: 0x01017b00 - 0x01017bbc (`ldr r0, [r0, #0x78]` / `cmp r0, #0` / `ldreq r0, [r4,
+   #0xe0]` / `cmpeq r0, #0` / `moveq r6, #1`, `add r0, sp, #8` / `bl 0x01025e98` / `bl 0x01000500` / `movne
+   r6, #0`, `mov r0, #0x28` / `bl 0x0102cbe0` / `blne 0x01028758`, `str r5, [r4, #0xe0]`, `ldr r2, [r1,
+   #4]` / `blx r2`, `ldr r0, [r0, #0x10]` / `str r0, [r4, #0x1c]`, `bl 0x01026298`). */
 int32 swvM3GReader_ReadHeaderObject(uint8 *reader)
 
 {
@@ -20778,313 +20782,238 @@ void swv_Vec3Rescale(int32 *vector)
   }
 }
 
-/* ==== 0x01019618  (file offset 0x19618)  FUN_01019618 ================================================ */
-bool FUN_01019618(int param_1)
+/* ==== 0x01019618  (file offset 0x19618)  swvM3G_ReadBoolean ========================================== */
+/* GUESS: name. M3G file format section 2.2: a Boolean, one byte that must be 0 or 1 (else error -1101,
+   SWVE_INDEX_OUT_OF_BOUNDS as the binary has it); returns 0 or 1. Evidence: 0x01019618 - 0x01019638 (`and
+   r4, r0, #0xff` / `bics r0, r4, #1` / `ldrne r0, =-1101` / `blne 0x0102f7e0`, `movs r0, r4` / `movne r0,
+   #1`). Verified against the binary under emulation (unicorn, callees stubbed): 7,000 cases with the
+   others of its round, the same. */
+int32 swvM3G_ReadBoolean(uint8 *stream)
 
 {
-  byte bVar1;
-  
-  bVar1 = FUN_01019bd4();
-  if ((bVar1 & 0xfe) != 0) {
-    swv_Throw(INTEGER_MINUS_1101);
-  }
-  return bVar1 != 0;
+  uint32 value = swvM3GRecord_ReadByte(stream) & 0xff;
+
+  if ((value & ~1u) != 0)
+    swv_Throw(SWVE_INDEX_OUT_OF_BOUNDS);
+  return value != 0;
 }
 
-/* ==== 0x01019640  (file offset 0x19640)  FUN_01019640 ================================================ */
-undefined1 FUN_01019640(int param_1)
+/* ==== 0x01019640  (file offset 0x19640)  swvM3G_ReadByte ============================================= */
+/* GUESS: name. M3G file format section 2.2: a Byte, swvM3GRecord_ReadByte's, masked to 8 bits (`and r0,
+   r0, #0xff`). Evidence: 0x01019640 - 0x0101964c. Verified against the binary under emulation (unicorn,
+   callees stubbed): 7,000 cases with the others of its round, the same. */
+uint8 swvM3G_ReadByte(uint8 *stream)
 
 {
-  undefined1 uVar1;
-  
-  uVar1 = FUN_01019bd4();
-  return uVar1;
+  return (uint8)(swvM3GRecord_ReadByte(stream) & 0xff);
 }
 
-/* ==== 0x01019650  (file offset 0x19650)  FUN_01019650 ================================================ */
-void FUN_01019650(undefined4 param_1,undefined1 *param_2,int param_3)
+/* ==== 0x01019650  (file offset 0x19650)  swvM3G_ReadColor ============================================ */
+/* GUESS: name. M3G file format section 2.2: a ColorRGB (withAlpha 0) or ColorRGBA, the bytes red, green,
+   blue (and alpha) stored at colour[2], [1], [0] (and [3]): the engine's 0xAARRGGBB word in memory. No
+   result (r0 is the last byte): void. Evidence: 0x01019650 - 0x01019694 (`strb r0, [r4, #2]`, `[r4, #1]`,
+   `[r4]`, `cmp r6, #0` / `popeq`, `strb r0, [r4, #3]`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 7,000 cases with the others of its round, the same. */
+void swvM3G_ReadColor(uint8 *stream,uint8 *colour,int32 withAlpha)
 
 {
-  undefined1 uVar1;
-  
-  uVar1 = FUN_01019bd4();
-  param_2[2] = uVar1;
-  uVar1 = FUN_01019bd4(param_1);
-  param_2[1] = uVar1;
-  uVar1 = FUN_01019bd4(param_1);
-  *param_2 = uVar1;
-  if (param_3 == 0) {
+  colour[2] = swvM3GRecord_ReadByte(stream);
+  colour[1] = swvM3GRecord_ReadByte(stream);
+  colour[0] = swvM3GRecord_ReadByte(stream);
+  if (withAlpha == 0)
     return;
-  }
-  uVar1 = FUN_01019bd4(param_1);
-  param_2[3] = uVar1;
-  return;
+  colour[3] = swvM3GRecord_ReadByte(stream);
 }
 
-/* ==== 0x01019698  (file offset 0x19698)  FUN_01019698 ================================================ */
-int FUN_01019698(int param_1,int param_2)
+/* ==== 0x01019698  (file offset 0x19698)  swvM3G_ReadCount ============================================ */
+/* GUESS: name. An array's element count (a UInt32, swvM3G_ReadUInt32), checked against the record: error
+   -1200 (SWVE_END_OF_DATA) when count * elementSize (32-bit) is at least the record's Length (+0xc).
+   Returns the count. Ghidra had shown three more arguments at its callers. Evidence: 0x01019698 -
+   0x010196c4 (`bl 0x01019abc`, `mul r0, r6, r0`, `ldr r1, [r5, #0xc]` / `cmp r1, r0` / `ldrls r0, =-1200`
+   / `blls 0x0102f7e0`). Verified against the binary under emulation (unicorn, callees stubbed): 7,000
+   cases with the others of its round, the same. */
+uint32 swvM3G_ReadCount(uint8 *stream,int32 elementSize)
 
 {
-  int iVar1;
-  
-  iVar1 = FUN_01019abc();
-  if (*(uint *)(param_1 + 0xc) <= (uint)(param_2 * iVar1)) {
-    swv_Throw(INTEGER_MINUS_1200);
-  }
-  return iVar1;
+  uint32 count = swvM3G_ReadUInt32(stream);
+
+  if (*(uint32 *)(stream + 0xc) <= (uint32)elementSize * count)
+    swv_Throw(SWVE_END_OF_DATA);
+  return count;
 }
 
-/* ==== 0x010196CC  (file offset 0x196CC)  FUN_010196cc ================================================ */
-uint FUN_010196cc(undefined4 param_1,uint param_2,uint param_3)
+/* ==== 0x010196CC  (file offset 0x196CC)  swvM3G_ReadByteInRange ====================================== */
+/* GUESS: name. A Byte that must lie strictly between above and below (an enumeration's values: error
+   -1202, SWVE_BAD_FILE, otherwise). Returns it. Evidence: 0x010196cc - 0x010196fc (`and r4, r0, #0xff` /
+   `cmp r4, r5` / `bls`, `cmp r4, r6` / `blo`, `ldr r0, =-1202` / `bl 0x0102f7e0`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 7,000 cases with the others of its round, the
+   same. */
+uint8 swvM3G_ReadByteInRange(uint8 *stream,uint32 above,uint32 below)
 
 {
-  uint uVar1;
-  
-  uVar1 = FUN_01019bd4();
-  uVar1 = uVar1 & 0xff;
-  if ((uVar1 <= param_2) || (param_3 <= uVar1)) {
-    swv_Throw(INTEGER_MINUS_1202);
-  }
-  return uVar1;
+  uint32 value = swvM3GRecord_ReadByte(stream) & 0xff;
+
+  if (value <= above || value >= below)
+    swv_Throw(SWVE_BAD_FILE);
+  return (uint8)value;
 }
 
-/* ==== 0x01019704  (file offset 0x19704)  FUN_01019704 ================================================ */
-void FUN_01019704(undefined4 param_1,int param_2,int param_3,undefined4 param_4)
+/* ==== 0x01019704  (file offset 0x19704)  swvM3G_ReadUInt32ArrayAsHalfwords =========================== */
+/* GUESS: name. Reads count UInt32 (a count below 0: swvM3G_ReadCount's, 4 bytes each, first) into the
+   engine halfword array array (FUN_01023184 sizes it; +4 its items), each kept as its low 16 bits: the
+   TriangleStripArray's stripLengths (M3G file format section 11.21). No result: void. Evidence: 0x01019704
+   - 0x01019760 (`cmp r2, #0` / `bge`, `mov r1, #4` / `bl 0x01019698`, `bl 0x01023184`, `bl 0x01019abc` /
+   `ldr r1, [r6, #4]` / `add r1, r1, r4, lsl #1` / `strh r0, [r1]`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 7,000 cases with the others of its round, the same. */
+void swvM3G_ReadUInt32ArrayAsHalfwords(uint8 *stream,uint8 *array,int32 count)
 
 {
-  undefined2 uVar1;
-  int iVar2;
-  
-  if (param_3 < 0) {
-    param_3 = FUN_01019698(param_1,4,param_3,param_4,param_4);
-  }
-  FUN_01023184(param_2,param_3);
-  for (iVar2 = 0; iVar2 < param_3; iVar2 = iVar2 + 1) {
-    uVar1 = FUN_01019abc(param_1);
-    *(undefined2 *)(*(int *)(param_2 + 4) + iVar2 * 2) = uVar1;
-  }
-  return;
+  int32 i;
+
+  if (count < 0)
+    count = (int32)swvM3G_ReadCount(stream,4);
+  FUN_01023184((int *)array,count);
+  for (i = 0; i < count; i++)
+    (*(uint16 **)(array + 4))[i] = (uint16)swvM3G_ReadUInt32(stream);
 }
 
-/* ==== 0x01019764  (file offset 0x19764)  FUN_01019764 ================================================ */
-int FUN_01019764(void)
+/* ==== 0x01019764  (file offset 0x19764)  swvM3G_ReadInt16 ============================================ */
+/* GUESS: name. M3G file format section 2.2: an Int16, swvM3G_ReadUInt16's sign-extended (`lsl` / `asr`
+   16). Evidence: 0x01019764 - 0x01019774. Verified against the binary under emulation (unicorn, callees
+   stubbed): 7,000 cases with the others of its round, the same. */
+int16 swvM3G_ReadInt16(uint8 *stream)
 
 {
-  short sVar1;
-  
-  sVar1 = FUN_01019a98();
-  return (int)sVar1;
+  return (int16)swvM3G_ReadUInt16(stream);
 }
 
-/* ==== 0x01019778  (file offset 0x19778)  thunk_FUN_01019abc ========================================== */
-uint thunk_FUN_01019abc(undefined4 param_1)
+/* ==== 0x01019778  (file offset 0x19778)  swvM3G_ReadInt32 ============================================ */
+/* GUESS: name. M3G file format section 2.2: an Int32, the same four bytes as a UInt32: a tail jump to
+   swvM3G_ReadUInt32. Evidence: 0x01019778 (`b 0x01019abc`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 7,000 cases with the others of its round, the same. */
+int32 swvM3G_ReadInt32(uint8 *stream)
 
 {
-  uint uVar1;
-  uint uVar2;
-  uint uVar3;
-  int iVar4;
-  
-  uVar1 = FUN_01019bd4();
-  uVar2 = FUN_01019bd4(param_1);
-  uVar3 = FUN_01019bd4(param_1);
-  iVar4 = FUN_01019bd4(param_1);
-  return uVar1 & 0xff | (uVar2 & 0xff) << 8 | (uVar3 & 0xff) << 0x10 | iVar4 << 0x18;
+  /* a tail jump */
+  return (int32)swvM3G_ReadUInt32(stream);
 }
 
-/* ==== 0x0101977C  (file offset 0x1977C)  FUN_0101977c ================================================ */
-void FUN_0101977c(int param_1,uint *param_2)
+/* ==== 0x0101977C  (file offset 0x1977C)  swvM3G_ReadMatrix =========================================== */
+/* GUESS: name. M3G file format section 2.2: a Matrix, 16 Float32 in row-major order, stored column-major
+   (element (row i, column j) at [4j + i]: the file's j-th word of row i to matrix[4 * i + j], i the inner
+   loop), then classified: returns swv_Matrix4Classify(matrix) (a tail jump). Evidence: 0x0101977c -
+   0x010197c0 (`bl 0x01019a0c` / `add r1, r6, r4, lsl #4` / `str r0, [r1, r5, lsl #2]`, the two `cmp #4` /
+   `blt`, `b 0x0101d674`). Verified against the binary under emulation (unicorn, callees stubbed):
+   7,000 cases with the others of its round, the same. */
+int32 swvM3G_ReadMatrix(uint8 *stream,uint32 *matrix)
 
 {
-  bool bVar1;
-  bool bVar2;
-  bool bVar3;
-  undefined4 uVar4;
-  int iVar5;
-  int iVar6;
-  uint uVar7;
-  undefined1 uVar8;
-  undefined1 uVar9;
-  
-  uVar7 = 0;
-  do {
-    iVar5 = 0;
-    do {
-      uVar4 = FUN_01019a0c(param_1);
-      iVar6 = iVar5 + 1;
-      param_2[iVar5 * 4 + uVar7] = uVar4;
-      uVar4 = WORD_HEXADECIMAL_377BA882;
-      iVar5 = iVar6;
-    } while (iVar6 < 4);
-    uVar7 = uVar7 + 1;
-    uVar9 = 3 < uVar7;
-    uVar8 = uVar7 == 4;
-  } while ((int)uVar7 < 4);
-  swv_fcmp_c(param_2[3] & 0x7fffffff,WORD_HEXADECIMAL_377BA882);
-  if ((((bool)uVar9 && !(bool)uVar8) ||
-      (swv_fcmp_c(param_2[7] & 0x7fffffff,uVar4), (bool)uVar9 && !(bool)uVar8)) ||
-     (swv_fcmp_c(param_2[0xb] & 0x7fffffff,uVar4), (bool)uVar9 && !(bool)uVar8)) {
-LAB_0101d6e0:
-    bVar1 = false;
-  }
-  else {
-    uVar7 = swv_fsub(param_2[0xf],0x3f800000);
-    swv_fcmp_c(uVar7 & 0x7fffffff,uVar4);
-    if ((bool)uVar9 && !(bool)uVar8) goto LAB_0101d6e0;
-    bVar1 = true;
-  }
-  uVar8 = !bVar1;
-  uVar9 = true;
-  if ((bool)uVar8) {
-    param_2[0x10] = 1;
-    return;
-  }
-  swv_fcmp_b(param_2[0xc] & 0x7fffffff,uVar4);
-  if ((((bool)uVar9 && !(bool)uVar8) ||
-      (swv_fcmp_b(param_2[0xd] & 0x7fffffff,uVar4), (bool)uVar9 && !(bool)uVar8)) ||
-     (swv_fcmp_b(param_2[0xe] & 0x7fffffff,uVar4), (bool)uVar9 && !(bool)uVar8)) {
-    bVar1 = true;
-  }
-  else {
-    bVar1 = false;
-  }
-  swv_fcmp_c(param_2[1] & 0x7fffffff,uVar4);
-  if ((((bool)uVar9 && !(bool)uVar8) ||
-      (swv_fcmp_c(param_2[2] & 0x7fffffff,uVar4), (bool)uVar9 && !(bool)uVar8)) ||
-     ((swv_fcmp_c(param_2[4] & 0x7fffffff,uVar4), (bool)uVar9 && !(bool)uVar8 ||
-      (((swv_fcmp_c(param_2[6] & 0x7fffffff,uVar4), (bool)uVar9 && !(bool)uVar8 ||
-        (swv_fcmp_c(param_2[8] & 0x7fffffff,uVar4), (bool)uVar9 && !(bool)uVar8)) ||
-       (swv_fcmp_c(param_2[9] & 0x7fffffff,uVar4), (bool)uVar9 && !(bool)uVar8)))))) {
-    bVar2 = false;
-  }
-  else {
-    bVar2 = true;
-  }
-  uVar7 = swv_fsub(*param_2,0x3f800000);
-  swv_fcmp_c(uVar7 & 0x7fffffff,uVar4);
-  if (!(bool)uVar9 || (bool)uVar8) {
-    uVar7 = swv_fsub(param_2[5],0x3f800000);
-    swv_fcmp_c(uVar7 & 0x7fffffff,uVar4);
-    if (!(bool)uVar9 || (bool)uVar8) {
-      uVar7 = swv_fsub(param_2[10],0x3f800000);
-      swv_fcmp_c(uVar7 & 0x7fffffff,uVar4);
-      if (!(bool)uVar9 || (bool)uVar8) {
-        bVar3 = true;
-        goto LAB_0101d814;
-      }
-    }
-  }
-  bVar3 = false;
-LAB_0101d814:
-  if (!bVar1) {
-    if (bVar2) {
-      if (bVar3) {
-        uVar4 = 0x3f;
-      }
-      else {
-        uVar4 = 0xf;
-      }
-      param_2[0x10] = uVar4;
-      return;
-    }
-    param_2[0x10] = 7;
-    return;
-  }
-  if (!bVar2 || !bVar3) {
-    param_2[0x10] = 3;
-    return;
-  }
-  param_2[0x10] = 0x13;
-  return;
+  int32 i;
+  int32 j;
+
+  for (j = 0; j < 4; j++)
+    for (i = 0; i < 4; i++)
+      matrix[4 * i + j] = swvM3G_ReadFloat32(stream);
+  /* a tail jump */
+  return swv_Matrix4Classify(matrix);
 }
 
-/* ==== 0x010197C4  (file offset 0x197C4)  FUN_010197c4 ================================================ */
-int FUN_010197c4(undefined4 param_1,int param_2)
+/* ==== 0x010197C4  (file offset 0x197C4)  swvM3G_ReadImageReference =================================== */
+/* GUESS: name. An ObjectIndex (swvM3G_ReadObjectIndex) that must name an image: its engine type (its +4
+   part's vtable slot +4) Image2D (SWVT_IMAGE2D) or the procedural image (SWVT_UNUSED23), or with
+   allowDepth the depth image (SWVT_DEPTHIMAGE); else error -1202 (SWVE_BAD_FILE). NULL passes. Returns the
+   object. Evidence: 0x010197c4 - 0x01019814 (`bl 0x010198c8` / `movs r4, r0` / `beq`, `ldr r1, [r4, #4]` /
+   `ldr r2, [r1, #4]` / `blx r1`, `cmp r0, #0xa` / `cmpne r0, #0x17`, `cmp r5, #0` / `cmp r0, #0x18`, `ldr
+   r0, =-1202` / `bl 0x0102f7e0`). Verified against the binary under emulation (unicorn, callees stubbed):
+   7,000 cases with the others of its round, the same. */
+uint8 *swvM3G_ReadImageReference(uint8 *stream,int32 allowDepth)
 
 {
-  int iVar1;
-  int iVar2;
-  
-  iVar1 = FUN_010198c8();
-  /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-     object's class) */
-  if (((iVar1 != 0) &&
-      (iVar2 = (*(code *)(*(int *)(*(int *)(iVar1 + 4) + 4) + *(int *)(iVar1 + 4)))(iVar1 + 4),
-      iVar2 != 10 && iVar2 != 0x17)) && ((param_2 == 0 || (iVar2 != 0x18)))) {
-    swv_Throw(INTEGER_MINUS_1202);
+  uint8 *object = swvM3G_ReadObjectIndex(stream);
+  int32 vtable;
+  int32 type;
+
+  if (object != NULL) {
+    vtable = *(int32 *)(object + 4);
+    type = (*(code *)(*(int32 *)(vtable + 4) + vtable))(object + 4);
+    if (type != SWVT_IMAGE2D && type != SWVT_UNUSED23 && (allowDepth == 0 || type != SWVT_DEPTHIMAGE))
+      swv_Throw(SWVE_BAD_FILE);
   }
-  return iVar1;
+  return object;
 }
 
-/* ==== 0x0101981C  (file offset 0x1981C)  FUN_0101981c ================================================ */
-int FUN_0101981c(undefined4 param_1,int param_2)
+/* ==== 0x0101981C  (file offset 0x1981C)  swvM3G_ReadNodeReference ==================================== */
+/* GUESS: name. An ObjectIndex (swvM3G_ReadObjectIndex) that must name a node: its engine type Camera,
+   Group, Light, Mesh, MorphingMesh, SkinnedMesh or Sprite3D, or with allowWorld World; else error -1202
+   (SWVE_BAD_FILE). NULL passes. Returns the object. Evidence: 0x0101981c - 0x01019880 (`bl 0x010198c8`,
+   the slot +4 call, `cmp r0, #5` / `cmpne r0, #9`, `cmp r5, #0` / `cmp r0, #0x16`, `cmp r0, #0xc` /
+   `cmpne` 0xe, 0xf, 0x10, 0x12 / `ldrne r0, =-1202` / `blne 0x0102f7e0`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 7,000 cases with the others of its round, the same. */
+uint8 *swvM3G_ReadNodeReference(uint8 *stream,int32 allowWorld)
 
 {
-  int iVar1;
-  int iVar2;
-  
-  iVar1 = FUN_010198c8();
-  /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-     object's class) */
-  if ((((iVar1 != 0) &&
-       (iVar2 = (*(code *)(*(int *)(*(int *)(iVar1 + 4) + 4) + *(int *)(iVar1 + 4)))(iVar1 + 4),
-       iVar2 != 5 && iVar2 != 9)) && ((param_2 == 0 || (iVar2 != 0x16)))) &&
-     ((((iVar2 != 0xc && iVar2 != 0xe) && iVar2 != 0xf) && iVar2 != 0x10) && iVar2 != 0x12)) {
-    swv_Throw(INTEGER_MINUS_1202);
+  uint8 *object = swvM3G_ReadObjectIndex(stream);
+  int32 vtable;
+  int32 type;
+
+  if (object != NULL) {
+    vtable = *(int32 *)(object + 4);
+    type = (*(code *)(*(int32 *)(vtable + 4) + vtable))(object + 4);
+    if (type != SWVT_CAMERA && type != SWVT_GROUP && (allowWorld == 0 || type != SWVT_WORLD) &&
+        type != SWVT_LIGHT && type != SWVT_MESH && type != SWVT_MORPHINGMESH && type != SWVT_SKINNEDMESH &&
+        type != SWVT_SPRITE3D)
+      swv_Throw(SWVE_BAD_FILE);
   }
-  return iVar1;
+  return object;
 }
 
-/* ==== 0x01019888  (file offset 0x19888)  FUN_01019888 ================================================ */
-int FUN_01019888(undefined4 param_1,int param_2)
+/* ==== 0x01019888  (file offset 0x19888)  swvM3G_ReadObjectReference ================================== */
+/* GUESS: name. An ObjectIndex (swvM3G_ReadObjectIndex) that must name an object of the engine type type
+   (swv_types.h, SWVT_*; its +4 part's vtable slot +4); else error -1202 (SWVE_BAD_FILE). NULL passes.
+   Returns the object. Evidence: 0x01019888 - 0x010198c0 (`bl 0x010198c8` / `movs r4, r0` / `beq`, `blx
+   r1`, `cmp r0, r5` / `ldrne r0, =-1202` / `blne 0x0102f7e0`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 7,000 cases with the others of its round, the same. */
+uint8 *swvM3G_ReadObjectReference(uint8 *stream,int32 type)
 
 {
-  int iVar1;
-  int iVar2;
-  
-  iVar1 = FUN_010198c8();
-  /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-     object's class) */
-  if ((iVar1 != 0) &&
-     (iVar2 = (*(code *)(*(int *)(*(int *)(iVar1 + 4) + 4) + *(int *)(iVar1 + 4)))(iVar1 + 4),
-     iVar2 != param_2)) {
-    swv_Throw(INTEGER_MINUS_1202);
+  uint8 *object = swvM3G_ReadObjectIndex(stream);
+  int32 vtable;
+
+  if (object != NULL) {
+    vtable = *(int32 *)(object + 4);
+    if ((*(code *)(*(int32 *)(vtable + 4) + vtable))(object + 4) != type)
+      swv_Throw(SWVE_BAD_FILE);
   }
-  return iVar1;
+  return object;
 }
 
-/* ==== 0x010198C8  (file offset 0x198C8)  FUN_010198c8 ================================================ */
-undefined4 FUN_010198c8(int param_1)
+/* ==== 0x010198C8  (file offset 0x198C8)  swvM3G_ReadObjectIndex ====================================== */
+/* GUESS: name. M3G file format section 2.2: an ObjectIndex (a UInt32): 0 is null, 1 (the Header) and the
+   indices not yet loaded (at least the object table's count) error -1202 (SWVE_BAD_FILE). The object is
+   the reader's object table entry (the record stream's +0x1c: +4 the items, +8 the count) and its
+   referenced flag (+0x20: +4 the items) is set to 1 (the null index's entry 0, the Header's, too). Returns
+   the object (NULL for 0). Evidence: 0x010198c8 - 0x01019918 (`bl 0x01019abc` / `movs r4, r0` / `beq`,
+   `cmp r4, #1` / `ldrhi r0, [r5, #0x1c]` / `ldrhi r0, [r0, #8]` / `cmphi r0, r4` / `ldrls r0, =-1202` /
+   `blls 0x0102f7e0`, `ldr r0, [r0, #4]` / `add r0, r0, r4, lsl #2` / `ldr r0, [r0]`, `mov r2, #1` / `str
+   r2, [r1]`). Verified against the binary under emulation (unicorn, callees stubbed): 7,000 cases with
+   the others of its round, the same. */
+uint8 *swvM3G_ReadObjectIndex(uint8 *stream)
 
 {
-  uint uVar1;
-  uint uVar2;
-  undefined4 uVar3;
-  bool bVar4;
-  bool bVar5;
-  
-  uVar1 = FUN_01019abc();
-  if (uVar1 != 0) {
-    bVar5 = uVar1 != 0;
-    bVar4 = uVar1 == 1;
-    if (1 < uVar1) {
-      uVar2 = *(uint *)(*(int *)(param_1 + 0x1c) + 8);
-      bVar5 = uVar1 <= uVar2;
-      bVar4 = uVar2 == uVar1;
-    }
-    if (!bVar5 || bVar4) {
-      swv_Throw(INTEGER_MINUS_1202);
-    }
-  }
-  uVar3 = *(undefined4 *)(*(int *)(*(int *)(param_1 + 0x1c) + 4) + uVar1 * 4);
-  *(undefined4 *)(*(int *)(*(int *)(param_1 + 0x20) + 4) + uVar1 * 4) = 1;
-  return uVar3;
+  uint32 index = swvM3G_ReadUInt32(stream);
+  uint8 *object;
+
+  if (index != 0 && (index <= 1 || *(uint32 *)(*(uint8 **)(stream + 0x1c) + 8) <= index))
+    swv_Throw(SWVE_BAD_FILE);
+  object = (*(uint8 ***)(*(uint8 **)(stream + 0x1c) + 4))[index];
+  (*(uint32 **)(*(uint8 **)(stream + 0x20) + 4))[index] = 1;
+  return object;
 }
 
 /* ==== 0x01019920  (file offset 0x19920)  swvM3G_ReadPixel ============================================ */
 /* GUESS: name. M3G file format section 11.10: reads one pixel specifier of the format format from the
    M3G stream: swvImage2D_BytesPerPixel bytes (1 ALPHA / LUMINANCE, 2 LUMINANCE_ALPHA, 3 RGB, 4 RGBA;
-   FUN_01019640, one byte each, in the file's order) into a 4-byte buffer on the stack, which
+   swvM3G_ReadByte, one byte each, in the file's order) into a 4-byte buffer on the stack, which
    swvImage2D_ConvertPixel converts into the RGB565 colour *colour and the alpha *alpha. The buffer is
    the slot of the r3 it saved on entry: the bytes not read keep that, and swvImage2D_ConvertPixel never
    reads them. Its one caller, swvM3G_ReadImage2D, calls it for each pixel and each palette colour.
@@ -21100,163 +21029,156 @@ void swvM3G_ReadPixel(uint8 *stream,int32 format,uint16 *colour,uint8 *alpha)
 
   switch (swvImage2D_BytesPerPixel(format)) {
   case 4:
-    pixel[i++] = (uint8)FUN_01019640((int)stream);
+    pixel[i++] = (uint8)swvM3G_ReadByte(stream);
     /* falls through */
   case 3:
-    pixel[i++] = (uint8)FUN_01019640((int)stream);
+    pixel[i++] = (uint8)swvM3G_ReadByte(stream);
     /* falls through */
   case 2:
-    pixel[i++] = (uint8)FUN_01019640((int)stream);
+    pixel[i++] = (uint8)swvM3G_ReadByte(stream);
     /* falls through */
   case 1:
-    pixel[i] = (uint8)FUN_01019640((int)stream);
+    pixel[i] = (uint8)swvM3G_ReadByte(stream);
     break;
   }
   swvImage2D_ConvertPixel(pixel,format,colour,alpha);
 }
 
-/* ==== 0x010199AC  (file offset 0x199AC)  FUN_010199ac ================================================ */
-void FUN_010199ac(undefined4 param_1,int param_2,int param_3,undefined4 param_4)
+/* ==== 0x010199AC  (file offset 0x199AC)  swvM3G_ReadFloat32Array ===================================== */
+/* GUESS: name. Reads count Float32 (a count below 0: swvM3G_ReadCount's, 4 bytes each, first) into the
+   engine word array array (FUN_01023184 sizes it; +4 its items). No result: void. Callers: the
+   VertexArray's and KeyframeSequence's bias / scale. Evidence: 0x010199ac - 0x01019a08 (`cmp r2, #0` /
+   `bge`, `mov r1, #4` / `bl 0x01019698`, `bl 0x01023184`, `bl 0x01019a0c` / `ldr r1, [r6, #4]` / `add r1,
+   r1, r4, lsl #2` / `str r0, [r1]`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 7,000 cases with the others of its round, the same. */
+void swvM3G_ReadFloat32Array(uint8 *stream,uint8 *array,int32 count)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  
-  if (param_3 < 0) {
-    param_3 = FUN_01019698(param_1,4,param_3,param_4,param_4);
-  }
-  FUN_01023184(param_2,param_3);
-  for (iVar2 = 0; iVar2 < param_3; iVar2 = iVar2 + 1) {
-    uVar1 = FUN_01019a0c(param_1);
-    *(undefined4 *)(*(int *)(param_2 + 4) + iVar2 * 4) = uVar1;
-  }
-  return;
+  int32 i;
+
+  if (count < 0)
+    count = (int32)swvM3G_ReadCount(stream,4);
+  FUN_01023184((int *)array,count);
+  for (i = 0; i < count; i++)
+    (*(uint32 **)(array + 4))[i] = swvM3G_ReadFloat32(stream);
 }
 
-/* ==== 0x01019A0C  (file offset 0x19A0C)  FUN_01019a0c ================================================ */
-uint FUN_01019a0c(int param_1)
+/* ==== 0x01019A0C  (file offset 0x19A0C)  swvM3G_ReadFloat32 ========================================== */
+/* GUESS: name. M3G file format section 2.2: a Float32 (IEEE single, little-endian; its bits returned), the
+   four bytes read into a stack buffer first. An exponent of all zeros or all ones (the bits of byte 3's
+   low 7 and byte 2's top 1, as (b3 & 0x7f) | (b2 & 0x80), 0 or 0xff) passes only for the word 0 (+0.0):
+   -0.0, denormals, infinities and NaNs are error -1202 (SWVE_BAD_FILE; the format forbids the last two).
+   Evidence: 0x01019a0c - 0x01019a90 (`bl 0x01019bd4` / `strb r0, [sp, r4]` four times, `and r0, r0, #0x7f`
+   / `and r1, r1, #0x80` / `orrs` / `cmpne r0, #0xff` / `bne`, the four `orr` / `ldrne r0, =-1202` / `blne
+   0x0102f7e0`, the little-endian word). Verified against the binary under emulation (unicorn, callees
+   stubbed): 7,000 cases with the others of its round, the same. */
+uint32 swvM3G_ReadFloat32(uint8 *stream)
 
 {
-  undefined1 uVar1;
-  byte bVar2;
-  int iVar3;
-  undefined4 local_10;
-  
-  iVar3 = 0;
-  do {   /* the four bytes fill local_10 (Ghidra's param_2 - param_4 were saved registers) */
-    uVar1 = FUN_01019bd4(param_1);
-    *(undefined1 *)((int)&local_10 + iVar3) = uVar1;
-    iVar3 = iVar3 + 1;
-  } while (iVar3 < 4);
-  bVar2 = local_10._3_1_ & 0x7f | local_10._2_1_ & 0x80;
-  if (bVar2 == 0 || bVar2 == 0xff) {
-    if (((local_10._3_1_ != 0 || local_10._2_1_ != 0) || local_10._1_1_ != '\0') ||
-        (char)local_10 != '\0') {
-      swv_Throw(INTEGER_MINUS_1202);
-    }
-  }
-  return local_10 & 0xff000000 | (local_10 >> 0x10 & 0xff) << 0x10 | (local_10 >> 8 & 0xff) << 8 |
-         local_10 & 0xff;
+  uint8 bytes[4];
+  uint32 exponent;
+  int32 i;
+
+  for (i = 0; i < 4; i++)
+    bytes[i] = swvM3GRecord_ReadByte(stream);
+  exponent = (uint32)(bytes[3] & 0x7f) | (uint32)(bytes[2] & 0x80);
+  if ((exponent == 0 || exponent == 0xff) && (bytes[3] | bytes[2] | bytes[1] | bytes[0]) != 0)
+    swv_Throw(SWVE_BAD_FILE);
+  return (uint32)bytes[3] << 24 | (uint32)bytes[2] << 16 | (uint32)bytes[1] << 8 | bytes[0];
 }
 
-/* ==== 0x01019A98  (file offset 0x19A98)  FUN_01019a98 ================================================ */
-uint FUN_01019a98(undefined4 param_1)
+/* ==== 0x01019A98  (file offset 0x19A98)  swvM3G_ReadUInt16 =========================================== */
+/* GUESS: name. M3G file format section 2.2: a UInt16, little-endian. Evidence: 0x01019a98 - 0x01019ab8
+   (`and r5, r0, #0xff`, `and r0, r0, #0xff` / `orr r0, r5, r0, lsl #8`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 7,000 cases with the others of its round, the same. */
+uint16 swvM3G_ReadUInt16(uint8 *stream)
 
 {
-  uint uVar1;
-  uint uVar2;
-  
-  uVar1 = FUN_01019bd4();
-  uVar2 = FUN_01019bd4(param_1);
-  return uVar1 & 0xff | (uVar2 & 0xff) << 8;
+  uint32 low = swvM3GRecord_ReadByte(stream) & 0xff;
+
+  return (uint16)(low | (swvM3GRecord_ReadByte(stream) & 0xff) << 8);
 }
 
-/* ==== 0x01019ABC  (file offset 0x19ABC)  FUN_01019abc ================================================ */
-uint FUN_01019abc(undefined4 param_1)
+/* ==== 0x01019ABC  (file offset 0x19ABC)  swvM3G_ReadUInt32 =========================================== */
+/* GUESS: name. M3G file format section 2.2: a UInt32, little-endian. Evidence: 0x01019abc - 0x01019af8
+   (the four `bl 0x01019bd4`, `orr r5, r5, r0, lsl #8` / `#16`, `orr r0, r5, r0, lsl #24`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 7,000 cases with the others of its
+   round, the same. */
+uint32 swvM3G_ReadUInt32(uint8 *stream)
 
 {
-  uint uVar1;
-  uint uVar2;
-  uint uVar3;
-  int iVar4;
-  
-  uVar1 = FUN_01019bd4();
-  uVar2 = FUN_01019bd4(param_1);
-  uVar3 = FUN_01019bd4(param_1);
-  iVar4 = FUN_01019bd4(param_1);
-  return uVar1 & 0xff | (uVar2 & 0xff) << 8 | (uVar3 & 0xff) << 0x10 | iVar4 << 0x18;
+  uint32 value = swvM3GRecord_ReadByte(stream) & 0xff;
+
+  value |= (swvM3GRecord_ReadByte(stream) & 0xff) << 8;
+  value |= (swvM3GRecord_ReadByte(stream) & 0xff) << 16;
+  return value | (uint32)swvM3GRecord_ReadByte(stream) << 24;
 }
 
-/* ==== 0x01019AFC  (file offset 0x19AFC)  FUN_01019afc ================================================ */
-void FUN_01019afc(int param_1,int param_2)
+/* ==== 0x01019AFC  (file offset 0x19AFC)  swvM3G_ReadString =========================================== */
+/* GUESS: name. M3G file format section 2.2: a String, UTF-8 bytes up to a 0 byte, appended to the engine
+   byte array string (swvByteArray_Append; the 0 not kept). Each sequence is checked: a byte 10xxxxxx as a
+   lead is error -1101 (SWVE_INDEX_OUT_OF_BOUNDS, as the binary has it) and dropped; a lead 11xxxxxx is
+   followed by as many continuation bytes as it has leading ones after the first (the lead shifted left
+   until bit 7 clears), each 10xxxxxx (else the same error, the byte kept). The lead and the continuation
+   are stack bytes (the slots of the r2 / r1 it saved). No result: void. Callers: the Header's
+   AuthoringField, the External Reference's URI, the user parameters. Evidence: 0x01019afc - 0x01019b9c
+   (`ldr r6, =-1101`, `bl 0x01019bd4` / `ands r0, r0, #0xff` / `strb r0, [sp, #8]` / `bne`, `tst r0, #0x80`
+   / `beq`, `bics r0, r7, r0` with r7 0xc0, `and r0, r0, #0xc0` / `cmp r0, #0x80`, `bl 0x010040cc`, `lsl
+   r0, r0, #1` / `strb r0, [sp, #8]` / `tst r0, #0x80`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 7,000 cases with the others of its round, the same. */
+void swvM3G_ReadString(uint8 *stream,uint8 *string)
 
 {
-  uint uVar1;
-  undefined4 uVar2;
-  byte bVar3;
-  uint *puVar4;
-  uint local_1c;
-  uint local_18;
-  
-  uVar2 = INTEGER_MINUS_1101;
-  /* local_1c / local_18: stack words whose upper bytes are never set (Ghidra's param_3 / param_4 were
-     the pushed r2 / r3) */
-  while( true ) {
-    bVar3 = FUN_01019bd4(param_1);
-    local_18 = CONCAT31(local_18._1_3_,bVar3);
-    if (bVar3 == 0) break;
-    if ((bVar3 & 0x80) == 0) {
-      FUN_010040cc(param_2,&local_18);
-    }
-    else if ((~bVar3 & 0xc0) == 0) {
-      puVar4 = &local_18;
-      while( true ) {
-        FUN_010040cc(param_2,puVar4);
-        uVar1 = (local_18 & 0xff) << 1;
-        local_18 = CONCAT31(local_18._1_3_,(char)uVar1);
-        if ((uVar1 & 0x80) == 0) break;
-        bVar3 = FUN_01019bd4(param_1);
-        local_1c = CONCAT31(local_1c._1_3_,bVar3);
-        if ((bVar3 & 0xc0) != 0x80) {
-          swv_Throw(uVar2);
-        }
-        puVar4 = &local_1c;
+  uint8 lead;
+  uint8 next;
+
+  while ((lead = (uint8)(swvM3GRecord_ReadByte(stream) & 0xff)) != 0) {
+    if ((lead & 0x80) == 0)
+      swvByteArray_Append(string,&lead);
+    else if ((0xc0 & ~(uint32)lead) != 0)
+      swv_Throw(SWVE_INDEX_OUT_OF_BOUNDS);
+    else {
+      swvByteArray_Append(string,&lead);
+      for (lead = (uint8)(lead << 1); (lead & 0x80) != 0; lead = (uint8)(lead << 1)) {
+        next = swvM3GRecord_ReadByte(stream);
+        if ((next & 0xc0) != 0x80)
+          swv_Throw(SWVE_INDEX_OUT_OF_BOUNDS);
+        swvByteArray_Append(string,&next);
       }
     }
-    else {
-      swv_Throw(uVar2);
-    }
   }
-  return;
 }
 
-/* ==== 0x01019BA4  (file offset 0x19BA4)  FUN_01019ba4 ================================================ */
-void FUN_01019ba4(undefined4 param_1,undefined4 *param_2)
+/* ==== 0x01019BA4  (file offset 0x19BA4)  swvM3G_ReadVector3D ========================================= */
+/* GUESS: name. M3G file format section 2.2: a Vector3D, three Float32 (swvM3G_ReadFloat32) into vector[0
+   .. 2]. No result: void. Evidence: 0x01019ba4 - 0x01019bd0. Verified against the binary under emulation
+   (unicorn, callees stubbed): 7,000 cases with the others of its round, the same. */
+void swvM3G_ReadVector3D(uint8 *stream,uint32 *vector)
 
 {
-  undefined4 uVar1;
-  
-  uVar1 = FUN_01019a0c();
-  *param_2 = uVar1;
-  uVar1 = FUN_01019a0c(param_1);
-  param_2[1] = uVar1;
-  uVar1 = FUN_01019a0c(param_1);
-  param_2[2] = uVar1;
-  return;
+  vector[0] = swvM3G_ReadFloat32(stream);
+  vector[1] = swvM3G_ReadFloat32(stream);
+  vector[2] = swvM3G_ReadFloat32(stream);
 }
 
-/* ==== 0x01019BD4  (file offset 0x19BD4)  FUN_01019bd4 ================================================ */
-undefined1 FUN_01019bd4(int param_1)
+/* ==== 0x01019BD4  (file offset 0x19BD4)  swvM3GRecord_ReadByte ======================================= */
+/* GUESS: name. The next byte of the M3G record stream (swv_types.h, the M3G reader: +8 the record's bytes,
+   +0xc its Length, +0x14 the read position): error -1200 (SWVE_END_OF_DATA, swv_Throw) when the position
+   has reached the Length; the position then incremented. The primitive every M3G reader below is built on
+   (M3G file format section 2.2, Byte). Evidence: 0x01019bd4 - 0x01019c08 (`ldr r0, [r0, #0xc]` / `ldr r1,
+   [r4, #0x14]` / `cmp r0, r1` / `ldrls r0, =-1200` / `blls 0x0102f7e0`, `add r1, r0, #1` / `str r1, [r4,
+   #0x14]`, `ldr r1, [r4, #8]` / `ldrb r0, [r0]`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 7,000 cases with the others of its round, the same. */
+uint8 swvM3GRecord_ReadByte(uint8 *stream)
 
 {
-  int iVar1;
-  
-  if (*(uint *)(param_1 + 0xc) <= *(uint *)(param_1 + 0x14)) {
-    swv_Throw(INTEGER_MINUS_1200);
-  }
-  iVar1 = *(int *)(param_1 + 0x14);
-  *(int *)(param_1 + 0x14) = iVar1 + 1;
-  return *(undefined1 *)(*(int *)(param_1 + 8) + iVar1);
+  uint32 position;
+
+  if (*(uint32 *)(stream + 0xc) <= *(uint32 *)(stream + 0x14))
+    swv_Throw(SWVE_END_OF_DATA);
+  position = *(uint32 *)(stream + 0x14);
+  *(uint32 *)(stream + 0x14) = position + 1;
+  return (*(uint8 **)(stream + 8))[position];
 }
 
 /* ==== 0x01019C10  (file offset 0x19C10)  swvWorld_CollectLights ====================================== */
@@ -23832,11 +23754,11 @@ void swvM3GRecord_Reset(uint8 *record,int32 length)
 
 /* ==== 0x0101D8E8  (file offset 0x1D8E8)  swvM3GRecord_Begin ========================================== */
 /* A routine Ghidra has no function for (it read it as the end of swvM3GRecord_Reset's), reached only by a
-   call from the M3G reader's record reader FUN_010157e8; written from its disassembly. GUESS: name.
-   Starts a record (M3G file format section 7) once its Length is read: the reader's object table
-   (objects, its +0xa0) and referenced flags (referenced, its +0xb0) kept at +0x1c / +0x20 for the
-   ObjectIndex reads (FUN_010198c8), then swvM3GRecord_Reset(record, length), a tail jump. Evidence:
-   0x0101d8e8 - 0x0101d8f0 (`str r2, [r0, #0x1c]` / `str r3, [r0, #0x20]` / `b 0x0101d8c8`). */
+   call from the M3G reader's record reader FUN_010157e8; written from its disassembly. GUESS: name. Starts
+   a record (M3G file format section 7) once its Length is read: the reader's object table (objects, its
+   +0xa0) and referenced flags (referenced, its +0xb0) kept at +0x1c / +0x20 for the ObjectIndex reads
+   (swvM3G_ReadObjectIndex), then swvM3GRecord_Reset(record, length), a tail jump. Evidence: 0x0101d8e8 -
+   0x0101d8f0 (`str r2, [r0, #0x1c]` / `str r3, [r0, #0x20]` / `b 0x0101d8c8`). */
 void swvM3GRecord_Begin(uint8 *record,int32 length,uint8 *objects,uint8 *referenced)
 
 {
@@ -24023,14 +23945,14 @@ uint32 swvRandom_Hash(uint8 *image,uint32 seed)
    isMutable (+0x44), the width (+0x34) and height (+0x38) (error -1202, the file is bad, for 0, -4 for
    0x8000 or more). A mutable image has no pixel data: FUN_0100350c(image, 0) lays its planes out and sets
    them to 0xff (JSR-184 1.1, Image2D(format, width, height): opaque white; a tail jump, whose code Ghidra
-   had pasted here). Otherwise the palette (Byte[], FUN_01019698): none, then the pixels themselves (a
+   had pasted here). Otherwise the palette (Byte[], swvM3G_ReadCount): none, then the pixels themselves (a
    Byte[] of at least width * height pixel specifiers, swvImage2D_BytesPerPixel bytes each, else -1202;
    swvM3G_ReadPixel each, the colour into the plane at +0x20 + +0x30 and the alpha into the alpha plane,
    swvImage2D_AlphaPlane, when there is one; any beyond width * height read and dropped); else its colours
    (error -1202 for a size not a multiple of the pixel's below 256 entries; differs from section 11.10: a
    longer palette is not refused, its first 256 entries are kept), each written to the palette
    (swvImage2D_Palette) and its alpha to the alpha plane, then the indices (a Byte[] of at least width *
-   height, else -1202, FUN_01019640, into +0x20 + +0x30). For ALPHA (0x60) swvM3G_ReadPixel writes no
+   height, else -1202, swvM3G_ReadByte, into +0x20 + +0x30). For ALPHA (0x60) swvM3G_ReadPixel writes no
    colour (swvImage2D_ConvertPixel), so the colour stored is whatever the local held (a stack slot the code
    never sets: the r1 .. r3 it saved on entry). The size tests use swv_rt_udiv (ARM's __rt_udiv): its
    remainder (r1) is the size less quotient * bytes per pixel here, its prototype giving the quotient only.
@@ -24059,10 +23981,10 @@ void swvM3G_ReadImage2D(uint8 *image,uint8 *stream)
   uint8 alpha;
 
   swvM3G_ReadObject3D(image,stream);
-  format = FUN_010196cc((int32)stream,0x5f,0x65);
-  *(int32 *)(image + 0x44) = FUN_01019618((int32)stream);
-  width = FUN_01019abc((int32)stream);
-  height = FUN_01019abc((int32)stream);
+  format = swvM3G_ReadByteInRange(stream,0x5f,0x65);
+  *(int32 *)(image + 0x44) = swvM3G_ReadBoolean(stream);
+  width = swvM3G_ReadUInt32(stream);
+  height = swvM3G_ReadUInt32(stream);
   if (width == 0 || height == 0)
     swv_Throw(INTEGER_MINUS_1202);
   if ((width | height) >> 15 != 0)
@@ -24075,7 +23997,7 @@ void swvM3G_ReadImage2D(uint8 *image,uint8 *stream)
   else {
     pixels = width * height;
     bytesPerPixel = swvImage2D_BytesPerPixel(format);
-    size = FUN_01019698((int32)stream,1);
+    size = swvM3G_ReadCount(stream,1);
     if (size != 0) {
       if (size < (uint32)bytesPerPixel << 8 &&
           size - swv_rt_udiv(bytesPerPixel,size).low * (uint32)bytesPerPixel != 0)
@@ -24096,12 +24018,12 @@ void swvM3G_ReadImage2D(uint8 *image,uint8 *stream)
         }
         size -= bytesPerPixel;
       } while (size != 0);
-      size = FUN_01019698((int32)stream,1);
+      size = swvM3G_ReadCount(stream,1);
       if (size < pixels)
         swv_Throw(INTEGER_MINUS_1202);
       indices = *(uint8 **)(image + 0x20) + *(int32 *)(image + 0x30);
       for (; size != 0; size--) {
-        index = FUN_01019640((int32)stream);
+        index = swvM3G_ReadByte(stream);
         if (pixels != 0) {
           *indices++ = index;
           pixels--;
@@ -24109,7 +24031,7 @@ void swvM3G_ReadImage2D(uint8 *image,uint8 *stream)
       }
     }
     else {
-      size = FUN_01019698((int32)stream,1);
+      size = swvM3G_ReadCount(stream,1);
       if (bytesPerPixel * pixels > size)
         swv_Throw(INTEGER_MINUS_1202);
       FUN_0100350c((int32)image,0);
@@ -24136,16 +24058,16 @@ void FUN_0101de2c(int param_1,undefined4 param_2)
   int iVar2;
   int iVar3;
   
-  uVar1 = FUN_01019618(param_2);
+  uVar1 = swvM3G_ReadBoolean((uint8 *)param_2);
   *(undefined4 *)(param_1 + 4) = uVar1;
-  iVar2 = FUN_01019698(param_2,8);
+  iVar2 = swvM3G_ReadCount((uint8 *)param_2,8);
   FUN_01023184(param_1 + 8,iVar2);
   for (iVar3 = 0; iVar3 < iVar2; iVar3 = iVar3 + 1) {
-    uVar1 = FUN_01019a0c(param_2);
+    uVar1 = swvM3G_ReadFloat32((uint8 *)param_2);
     uVar1 = swv_fmul(uVar1,0x47800000);
     uVar1 = swv_ffix(swv_fadd(uVar1,0x3f000000));   /* Ghidra had dropped it */
     *(undefined4 *)(*(int *)(param_1 + 0xc) + iVar3 * 8) = uVar1;
-    uVar1 = FUN_01019a0c(param_2);
+    uVar1 = swvM3G_ReadFloat32((uint8 *)param_2);
     uVar1 = swv_fmul(uVar1,0x47800000);
     uVar1 = swv_ffix(swv_fadd(uVar1,0x3f000000));   /* Ghidra had dropped it */
     *(undefined4 *)(*(int *)(param_1 + 0xc) + iVar3 * 8 + 4) = uVar1;
@@ -24156,40 +24078,41 @@ void FUN_0101de2c(int param_1,undefined4 param_2)
 /* ==== 0x0101DED0  (file offset 0x1DED0)  swvM3G_ReadMaterial ========================================= */
 /* M3G file format section 11.15, Material (ObjectType 13): reads the record into the native Material
    material: the Object3D part (swvM3G_ReadObject3D), the ambient (+0x1c), diffuse (+0x20, ColorRGBA: the
-   only one with its alpha), emissive (+0x24) and specular (+0x28) colours (FUN_01019650), the shininess
-   (+0x30, Float32, FUN_01019a0c), error -1202 (the file is bad) unless 0 <= shininess <= 128
-   (Material.setShininess's range), and vertexColorTrackingEnabled (+0x2c, a Boolean, FUN_01019618).
-   Evidence: 0x0101ded0 - 0x0101df5c (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra had dropped them; `bl
-   0x0103f534` (swv_fcmp_b, flags as a compare; GUESS: unordered sets the carry, as __aeabi_cfcmple) /
-   `bcc` the error, `mov r1, #0x43000000` / `bl 0x0103f59c` (swv_fcmp_c) / `bls` past it). */
+   only one with its alpha), emissive (+0x24) and specular (+0x28) colours (swvM3G_ReadColor), the
+   shininess (+0x30, Float32, swvM3G_ReadFloat32), error -1202 (the file is bad) unless 0 <= shininess <=
+   128 (Material.setShininess's range), and vertexColorTrackingEnabled (+0x2c, a Boolean,
+   swvM3G_ReadBoolean). Evidence: 0x0101ded0 - 0x0101df5c (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra
+   had dropped them; `bl 0x0103f534` (swv_fcmp_b, flags as a compare; GUESS: unordered sets the carry, as
+   __aeabi_cfcmple) / `bcc` the error, `mov r1, #0x43000000` / `bl 0x0103f59c` (swv_fcmp_c) / `bls` past
+   it). */
 void swvM3G_ReadMaterial(uint8 *material,uint8 *stream)
 
 {
   swvM3G_ReadObject3D(material,stream);
-  FUN_01019650((int32)stream,material + 0x1c,0);
-  FUN_01019650((int32)stream,material + 0x20,1);
-  FUN_01019650((int32)stream,material + 0x24,0);
-  FUN_01019650((int32)stream,material + 0x28,0);
-  *(uint32 *)(material + 0x30) = FUN_01019a0c((int32)stream);
+  swvM3G_ReadColor(stream,material + 0x1c,0);
+  swvM3G_ReadColor(stream,material + 0x20,1);
+  swvM3G_ReadColor(stream,material + 0x24,0);
+  swvM3G_ReadColor(stream,material + 0x28,0);
+  *(uint32 *)(material + 0x30) = swvM3G_ReadFloat32(stream);
   if ((swv_fcmp_b(*(uint32 *)(material + 0x30),0), *(float *)(material + 0x30) < 0.0f) ||
       (swv_fcmp_c(*(uint32 *)(material + 0x30),0x43000000), !(*(float *)(material + 0x30) <= 128.0f)))
     swv_Throw(INTEGER_MINUS_1202);
-  *(int32 *)(material + 0x2c) = FUN_01019618((int32)stream);
+  *(int32 *)(material + 0x2c) = swvM3G_ReadBoolean(stream);
 }
 
 /* ==== 0x0101DF64  (file offset 0x1DF64)  swvM3G_ReadObject3D ========================================= */
 /* M3G file format section 11.19, Object3D (no ObjectType of its own): reads the part every record starts
-   with into the native object: userID (+0xc, UInt32, thunk_FUN_01019abc), the animation tracks
-   (ObjectIndex[] of AnimationTrack, type 2: a count, FUN_01019698 with 4 bytes an element, each
-   FUN_01019888; added by swvObject3D_AddAnimationTrackValue), then the user parameters (a count, 8 bytes
-   an element): when there are any, an engine array of 0xc-byte entries (swv_New_2(0x10), its base
-   swvArray_Construct and vtable 0x01002628) at +0x14, sized by FUN_01023184, its byte pointers (+4 of each
-   entry) cleared first; each entry then gets parameterID (+0, UInt32), the value's length (+8, a count
-   of bytes) and, for a length above 0, the bytes themselves (swv_NewArray, at +4; FUN_01019640 each).
-   Called first by every record reader of a class, directly or through the Transformable / Node part;
-   thunk_swvM3G_ReadObject3D (0x0101e530) branches here. Evidence: 0x0101df64 - 0x0101e0a8 (the `bcc` loops
-   on unsigned counts, the `ble` before swv_NewArray, the `bgt` loop on the bytes reloading +8; r1 = 0
-   for swv_New_2 and swv_NewArray, not read). */
+   with into the native object: userID (+0xc, UInt32, swvM3G_ReadInt32), the animation tracks
+   (ObjectIndex[] of AnimationTrack, type 2: a count, swvM3G_ReadCount with 4 bytes an element, each
+   swvM3G_ReadObjectReference; added by swvObject3D_AddAnimationTrackValue), then the user parameters (a
+   count, 8 bytes an element): when there are any, an engine array of 0xc-byte entries (swv_New_2(0x10),
+   its base swvArray_Construct and vtable 0x01002628) at +0x14, sized by FUN_01023184, its byte pointers
+   (+4 of each entry) cleared first; each entry then gets parameterID (+0, UInt32), the value's length (+8,
+   a count of bytes) and, for a length above 0, the bytes themselves (swv_NewArray, at +4; swvM3G_ReadByte
+   each). Called first by every record reader of a class, directly or through the Transformable / Node
+   part; thunk_swvM3G_ReadObject3D (0x0101e530) branches here. Evidence: 0x0101df64 - 0x0101e0a8 (the `bcc`
+   loops on unsigned counts, the `ble` before swv_NewArray, the `bgt` loop on the bytes reloading +8; r1 =
+   0 for swv_New_2 and swv_NewArray, not read). */
 void swvM3G_ReadObject3D(uint8 *object,uint8 *stream)
 
 {
@@ -24200,11 +24123,11 @@ void swvM3G_ReadObject3D(uint8 *object,uint8 *stream)
   uint8 *parameters;
   uint8 *entry;
 
-  *(uint32 *)(object + 0xc) = thunk_FUN_01019abc((int32)stream);
-  count = FUN_01019698((int32)stream,4);
+  *(uint32 *)(object + 0xc) = swvM3G_ReadInt32(stream);
+  count = swvM3G_ReadCount(stream,4);
   for (i = 0; i < count; i++)
-    swvObject3D_AddAnimationTrackValue(object,(uint8 *)FUN_01019888((int32)stream,2));
-  count = FUN_01019698((int32)stream,8);
+    swvObject3D_AddAnimationTrackValue(object,swvM3G_ReadObjectReference(stream,2));
+  count = swvM3G_ReadCount(stream,8);
   if (count != 0) {
     parameters = (uint8 *)swv_New_2(0x10);
     if (parameters != NULL) {
@@ -24217,13 +24140,13 @@ void swvM3G_ReadObject3D(uint8 *object,uint8 *stream)
       *(uint8 **)(*(uint8 **)(*(uint8 **)(object + 0x14) + 4) + i * 0xc + 4) = NULL;
     for (i = 0; i < count; i++) {
       entry = *(uint8 **)(*(uint8 **)(object + 0x14) + 4) + i * 0xc;
-      *(uint32 *)entry = thunk_FUN_01019abc((int32)stream);
-      length = FUN_01019698((int32)stream,1);
+      *(uint32 *)entry = swvM3G_ReadInt32(stream);
+      length = swvM3G_ReadCount(stream,1);
       *(int32 *)(entry + 8) = length;
       if (length > 0) {
         *(uint8 **)(entry + 4) = (uint8 *)swv_NewArray(length);
         for (j = 0; j < *(int32 *)(entry + 8); j++)
-          (*(uint8 **)(entry + 4))[j] = FUN_01019640((int32)stream);
+          (*(uint8 **)(entry + 4))[j] = swvM3G_ReadByte(stream);
       }
     }
   }
@@ -24241,9 +24164,9 @@ undefined4 FUN_0101e0b0(int param_1,undefined4 param_2)
   
   /* r0 and r1 passed on (`mov r4, r0` / `mov r6, r1` / `bl 0x0101dbf8`): Ghidra had dropped them */
   swvM3G_ReadImage2D((uint8 *)param_1,(uint8 *)param_2);
-  uVar1 = FUN_01019a0c(param_2);
+  uVar1 = swvM3G_ReadFloat32((uint8 *)param_2);
   *(undefined4 *)(param_1 + 0x5c) = uVar1;
-  uVar1 = FUN_01019a0c(param_2);
+  uVar1 = swvM3G_ReadFloat32((uint8 *)param_2);
   *(undefined4 *)(param_1 + 0x58) = uVar1;
   iVar2 = swvImage2D_Width((uint8 *)param_1);
   iVar3 = swvImage2D_Height((uint8 *)param_1);
@@ -24252,7 +24175,7 @@ undefined4 FUN_0101e0b0(int param_1,undefined4 param_2)
   if (*(int *)(param_1 + 0x44) == 0) {
     uVar1 = 0;
     for (iVar2 = 0; iVar2 < iVar3; iVar2 = iVar2 + 1) {
-      uVar1 = FUN_01019a98(param_2);
+      uVar1 = swvM3G_ReadUInt16((uint8 *)param_2);
       *(short *)(*(int *)(param_1 + 0x4c) + iVar2 * 2) = (short)uVar1;
     }
     return uVar1;
@@ -24266,18 +24189,18 @@ undefined4 FUN_0101e0b0(int param_1,undefined4 param_2)
 /* ==== 0x0101E144  (file offset 0x1E144)  swvM3G_ReadTexture2D ======================================== */
 /* M3G file format section 11.24, Texture2D (ObjectType 17): the record, on the texture texture and the
    reader stream: the Transformable part (swvM3G_ReadTransformable), the image (an ObjectIndex,
-   FUN_010197c4 with 0: an Image2D or Swerve's type 23) at +0x2c as in Texture2D.setImage
+   swvM3G_ReadImageReference with 0: an Image2D or Swerve's type 23) at +0x2c as in Texture2D.setImage
    (swv_AssignReference, a reference assignment on the interface pointers, +4); error -1202 (the file is
    bad) for none, or a width or height (the image's virtual slots +0x24 / +0x28) that is not a power of two
    (swv_IsPowerOfTwo) up to 1024 (JSR-184 1.1, Texture2D(image): NullPointerException /
-   IllegalArgumentException); then, in the file's order, the blend colour (+0x24, ColorRGB, FUN_01019650),
-   the blending (+0x28: FUNC_ADD 0xe0 .. FUNC_REPLACE 0xe4), the wrapping S and T (+0x30 / +0x34:
-   WRAP_CLAMP 0xf0, WRAP_REPEAT 0xf1), the level filter (+0x38: FILTER_BASE_LEVEL 0xd0, FILTER_LINEAR,
-   FILTER_NEAREST) and the image filter (+0x3c: FILTER_LINEAR 0xd1, FILTER_NEAREST 0xd2, as
-   Texture2D.setFiltering), each a byte FUN_010196cc checks to lie strictly between its two bounds.
-   Evidence: 0x0101e144 - 0x0101e27c (r0 and r1 kept for swvM3G_ReadTransformable: Ghidra had dropped them;
-   each `blx r1` with r0 = the image reloaded from +0x2c, the width / height in r0 for `bl 0x01013af8`,
-   `cmp r0, #0x400` / `bgt` the error). */
+   IllegalArgumentException); then, in the file's order, the blend colour (+0x24, ColorRGB,
+   swvM3G_ReadColor), the blending (+0x28: FUNC_ADD 0xe0 .. FUNC_REPLACE 0xe4), the wrapping S and T (+0x30
+   / +0x34: WRAP_CLAMP 0xf0, WRAP_REPEAT 0xf1), the level filter (+0x38: FILTER_BASE_LEVEL 0xd0,
+   FILTER_LINEAR, FILTER_NEAREST) and the image filter (+0x3c: FILTER_LINEAR 0xd1, FILTER_NEAREST 0xd2, as
+   Texture2D.setFiltering), each a byte swvM3G_ReadByteInRange checks to lie strictly between its two
+   bounds. Evidence: 0x0101e144 - 0x0101e27c (r0 and r1 kept for swvM3G_ReadTransformable: Ghidra had
+   dropped them; each `blx r1` with r0 = the image reloaded from +0x2c, the width / height in r0 for `bl
+   0x01013af8`, `cmp r0, #0x400` / `bgt` the error). */
 void swvM3G_ReadTexture2D(uint8 *texture,uint8 *stream)
 
 {
@@ -24286,7 +24209,7 @@ void swvM3G_ReadTexture2D(uint8 *texture,uint8 *stream)
 
   swvM3G_ReadTransformable(texture,stream);
   old = *(uint8 **)(texture + 0x2c);
-  image = (uint8 *)FUN_010197c4((int32)stream,0);
+  image = swvM3G_ReadImageReference(stream,0);
   image = swv_AssignReference(old != NULL ? old + 4 : NULL,
                               image != NULL ? image + 4 : NULL);
   if (image != NULL)
@@ -24299,26 +24222,26 @@ void swvM3G_ReadTexture2D(uint8 *texture,uint8 *stream)
       swv_IsPowerOfTwo((*(code *)(*(int32 *)(*(int32 *)image + 0x28) + *(int32 *)image))(image)) == 0 ||
       (*(code *)(*(int32 *)(*(int32 *)image + 0x28) + *(int32 *)image))(image) > 0x400)
     swv_Throw(INTEGER_MINUS_1202);
-  FUN_01019650((int32)stream,texture + 0x24,0);
-  *(int32 *)(texture + 0x28) = FUN_010196cc((int32)stream,0xdf,0xe5);
-  *(int32 *)(texture + 0x30) = FUN_010196cc((int32)stream,0xef,0xf2);
-  *(int32 *)(texture + 0x34) = FUN_010196cc((int32)stream,0xef,0xf2);
-  *(int32 *)(texture + 0x38) = FUN_010196cc((int32)stream,0xcf,0xd3);
-  *(int32 *)(texture + 0x3c) = FUN_010196cc((int32)stream,0xd0,0xd3);
+  swvM3G_ReadColor(stream,texture + 0x24,0);
+  *(int32 *)(texture + 0x28) = swvM3G_ReadByteInRange(stream,0xdf,0xe5);
+  *(int32 *)(texture + 0x30) = swvM3G_ReadByteInRange(stream,0xef,0xf2);
+  *(int32 *)(texture + 0x34) = swvM3G_ReadByteInRange(stream,0xef,0xf2);
+  *(int32 *)(texture + 0x38) = swvM3G_ReadByteInRange(stream,0xcf,0xd3);
+  *(int32 *)(texture + 0x3c) = swvM3G_ReadByteInRange(stream,0xd0,0xd3);
 }
 
 /* ==== 0x0101E288  (file offset 0x1E288)  swvM3G_ReadAppearance ======================================= */
 /* GUESS: name. M3G file format section 11.3, Appearance (ObjectType 3): reads the record into the native
-   Appearance appearance: the Object3D part (swvM3G_ReadObject3D), the layer (+0x1c, a Byte, FUN_01019640,
-   which gives it unsigned: -1202, the file is bad, above 63, so the negative layers the spec allows, -63
-   .. -1, are refused), the compositing mode (+0x20, type 6), fog (+0x24, type 7), polygon mode (+0x28,
-   type 8) and material (+0x2c, type 13) (FUN_01019888; null allowed), each kept by swv_AssignReference (a
-   reference assignment on the interface pointers, +4); then the textures (ObjectIndex[] of Texture2D,
-   type 17, FUN_01019698 with 4 bytes an element): -1202 for a null one, the first two kept at +0x30 /
-   +0x34 (two texture units) and any further ones read and dropped (the spec has more than the
-   implementation supports as an error). Evidence: 0x0101e288 - 0x0101e3ec (r0 and r1 kept for
-   swvM3G_ReadObject3D: Ghidra had dropped them; `cmn r0, #0x3f` / `blt`, `cmp r0, #0x3f` / `ble`; `movs
-   r7, r0` / `bleq` the error, `cmp r5, #2` / `bge` past the unit). */
+   Appearance appearance: the Object3D part (swvM3G_ReadObject3D), the layer (+0x1c, a Byte,
+   swvM3G_ReadByte, which gives it unsigned: -1202, the file is bad, above 63, so the negative layers the
+   spec allows, -63 .. -1, are refused), the compositing mode (+0x20, type 6), fog (+0x24, type 7), polygon
+   mode (+0x28, type 8) and material (+0x2c, type 13) (swvM3G_ReadObjectReference; null allowed), each kept
+   by swv_AssignReference (a reference assignment on the interface pointers, +4); then the textures
+   (ObjectIndex[] of Texture2D, type 17, swvM3G_ReadCount with 4 bytes an element): -1202 for a null one,
+   the first two kept at +0x30 / +0x34 (two texture units) and any further ones read and dropped (the spec
+   has more than the implementation supports as an error). Evidence: 0x0101e288 - 0x0101e3ec (r0 and r1
+   kept for swvM3G_ReadObject3D: Ghidra had dropped them; `cmn r0, #0x3f` / `blt`, `cmp r0, #0x3f` / `ble`;
+   `movs r7, r0` / `bleq` the error, `cmp r5, #2` / `bge` past the unit). */
 void swvM3G_ReadAppearance(uint8 *appearance,uint8 *stream)
 
 {
@@ -24329,41 +24252,41 @@ void swvM3G_ReadAppearance(uint8 *appearance,uint8 *stream)
   int32 i;
 
   swvM3G_ReadObject3D(appearance,stream);
-  layer = FUN_01019640((int32)stream);
+  layer = swvM3G_ReadByte(stream);
   *(int32 *)(appearance + 0x1c) = layer;
   if (layer < -0x3f || layer > 0x3f)
     swv_Throw(INTEGER_MINUS_1202);
   old = *(uint8 **)(appearance + 0x20);
-  object = (uint8 *)FUN_01019888((int32)stream,6);
+  object = swvM3G_ReadObjectReference(stream,6);
   object = swv_AssignReference(old != NULL ? old + 4 : NULL,
                                object != NULL ? object + 4 : NULL);
   if (object != NULL)
     object -= 4;
   *(uint8 **)(appearance + 0x20) = object;
   old = *(uint8 **)(appearance + 0x24);
-  object = (uint8 *)FUN_01019888((int32)stream,7);
+  object = swvM3G_ReadObjectReference(stream,7);
   object = swv_AssignReference(old != NULL ? old + 4 : NULL,
                                object != NULL ? object + 4 : NULL);
   if (object != NULL)
     object -= 4;
   *(uint8 **)(appearance + 0x24) = object;
   old = *(uint8 **)(appearance + 0x28);
-  object = (uint8 *)FUN_01019888((int32)stream,8);
+  object = swvM3G_ReadObjectReference(stream,8);
   object = swv_AssignReference(old != NULL ? old + 4 : NULL,
                                object != NULL ? object + 4 : NULL);
   if (object != NULL)
     object -= 4;
   *(uint8 **)(appearance + 0x28) = object;
   old = *(uint8 **)(appearance + 0x2c);
-  object = (uint8 *)FUN_01019888((int32)stream,0xd);
+  object = swvM3G_ReadObjectReference(stream,0xd);
   object = swv_AssignReference(old != NULL ? old + 4 : NULL,
                                object != NULL ? object + 4 : NULL);
   if (object != NULL)
     object -= 4;
   *(uint8 **)(appearance + 0x2c) = object;
-  count = FUN_01019698((int32)stream,4);
+  count = swvM3G_ReadCount(stream,4);
   for (i = 0; i < count; i++) {
-    object = (uint8 *)FUN_01019888((int32)stream,0x11);
+    object = swvM3G_ReadObjectReference(stream,0x11);
     if (object == NULL)
       swv_Throw(INTEGER_MINUS_1202);
     if (i < 2) {
@@ -24379,18 +24302,18 @@ void swvM3G_ReadAppearance(uint8 *appearance,uint8 *stream)
 
 /* ==== 0x0101E3F4  (file offset 0x1E3F4)  swvM3G_ReadBackground ======================================= */
 /* M3G file format section 11.4, Background (ObjectType 4): reads the record into the native Background
-   background: the Object3D part (swvM3G_ReadObject3D), the colour (+0x1c, ColorRGBA, FUN_01019650), the
-   image (+0x20, FUN_010197c4 with 1: an Image2D, Swerve's type 23 or 24, or null; the reference assignment
-   done in place: the new interface's count (+4 +4) up, the old one's down and, at 0, its slot 0 (the
-   destructor) called with 1), the image modes X and Y (+0x24 / +0x28: BORDER 0x20, REPEAT 0x21,
-   FUN_010196cc), the crop rectangle (cropX, cropY, cropWidth, cropHeight: Int32s, thunk_FUN_01019abc, kept
-   as floats, swv_fflt, at +0x2c .. +0x38), error -1202 (the file is bad) for a negative width or height;
-   then depthClearEnabled (+0x3c) and colorClearEnabled (+0x40) (Booleans, FUN_01019618; GUESS a latent
-   engine bug: the clear, swvRenderer_ClearBackground, takes +0x3c as the colour clear and +0x40 as the
-   depth clear, see swv_types.h). Evidence: 0x0101e3f4 - 0x0101e528 (r0 and r1 kept for
-   swvM3G_ReadObject3D: Ghidra had dropped them; `subs r0, r0, #1` / `str` / `bne` before the `blx`; `bl
-   0x0103f534` (swv_fcmp_b) / `blcs` / `blcc` the error; GUESS: an unordered compare sets the carry, as
-   __aeabi_cfcmple). */
+   background: the Object3D part (swvM3G_ReadObject3D), the colour (+0x1c, ColorRGBA, swvM3G_ReadColor),
+   the image (+0x20, swvM3G_ReadImageReference with 1: an Image2D, Swerve's type 23 or 24, or null; the
+   reference assignment done in place: the new interface's count (+4 +4) up, the old one's down and, at 0,
+   its slot 0 (the destructor) called with 1), the image modes X and Y (+0x24 / +0x28: BORDER 0x20, REPEAT
+   0x21, swvM3G_ReadByteInRange), the crop rectangle (cropX, cropY, cropWidth, cropHeight: Int32s,
+   swvM3G_ReadInt32, kept as floats, swv_fflt, at +0x2c .. +0x38), error -1202 (the file is bad) for a
+   negative width or height; then depthClearEnabled (+0x3c) and colorClearEnabled (+0x40) (Booleans,
+   swvM3G_ReadBoolean; GUESS a latent engine bug: the clear, swvRenderer_ClearBackground, takes +0x3c as
+   the colour clear and +0x40 as the depth clear, see swv_types.h). Evidence: 0x0101e3f4 - 0x0101e528 (r0
+   and r1 kept for swvM3G_ReadObject3D: Ghidra had dropped them; `subs r0, r0, #1` / `str` / `bne` before
+   the `blx`; `bl 0x0103f534` (swv_fcmp_b) / `blcs` / `blcc` the error; GUESS: an unordered compare sets
+   the carry, as __aeabi_cfcmple). */
 void swvM3G_ReadBackground(uint8 *background,uint8 *stream)
 
 {
@@ -24398,11 +24321,11 @@ void swvM3G_ReadBackground(uint8 *background,uint8 *stream)
   uint8 *image;
 
   swvM3G_ReadObject3D(background,stream);
-  FUN_01019650((int32)stream,background + 0x1c,1);
+  swvM3G_ReadColor(stream,background + 0x1c,1);
   old = *(uint8 **)(background + 0x20);
   if (old != NULL)
     old += 4;
-  image = (uint8 *)FUN_010197c4((int32)stream,1);
+  image = swvM3G_ReadImageReference(stream,1);
   if (image != NULL)
     image += 4;
   if (image != NULL)
@@ -24416,17 +24339,17 @@ void swvM3G_ReadBackground(uint8 *background,uint8 *stream)
   if (image != NULL)
     image -= 4;
   *(uint8 **)(background + 0x20) = image;
-  *(int32 *)(background + 0x24) = FUN_010196cc((int32)stream,0x1f,0x22);
-  *(int32 *)(background + 0x28) = FUN_010196cc((int32)stream,0x1f,0x22);
-  *(uint32 *)(background + 0x2c) = swv_fflt(thunk_FUN_01019abc((int32)stream));
-  *(uint32 *)(background + 0x30) = swv_fflt(thunk_FUN_01019abc((int32)stream));
-  *(uint32 *)(background + 0x34) = swv_fflt(thunk_FUN_01019abc((int32)stream));
-  *(uint32 *)(background + 0x38) = swv_fflt(thunk_FUN_01019abc((int32)stream));
+  *(int32 *)(background + 0x24) = swvM3G_ReadByteInRange(stream,0x1f,0x22);
+  *(int32 *)(background + 0x28) = swvM3G_ReadByteInRange(stream,0x1f,0x22);
+  *(uint32 *)(background + 0x2c) = swv_fflt(swvM3G_ReadInt32(stream));
+  *(uint32 *)(background + 0x30) = swv_fflt(swvM3G_ReadInt32(stream));
+  *(uint32 *)(background + 0x34) = swv_fflt(swvM3G_ReadInt32(stream));
+  *(uint32 *)(background + 0x38) = swv_fflt(swvM3G_ReadInt32(stream));
   if ((swv_fcmp_b(*(uint32 *)(background + 0x34),0), *(float *)(background + 0x34) < 0.0f) ||
       (swv_fcmp_b(*(uint32 *)(background + 0x38),0), *(float *)(background + 0x38) < 0.0f))
     swv_Throw(INTEGER_MINUS_1202);
-  *(int32 *)(background + 0x3c) = FUN_01019618((int32)stream);
-  *(int32 *)(background + 0x40) = FUN_01019618((int32)stream);
+  *(int32 *)(background + 0x3c) = swvM3G_ReadBoolean(stream);
+  *(int32 *)(background + 0x40) = swvM3G_ReadBoolean(stream);
 }
 
 /* ==== 0x0101E530  (file offset 0x1E530)  thunk_swvM3G_ReadObject3D =================================== */
@@ -24539,50 +24462,50 @@ void FUN_0101e534(int param_1,undefined4 param_2)
   
   /* r0 and r1 passed on (`mov r5, r1` / `mov r4, r0` / `bl 0x0101df64`): Ghidra had dropped them */
   swvM3G_ReadObject3D((uint8 *)param_1,(uint8 *)param_2);
-  uVar8 = FUN_01019abc(param_2);
+  uVar8 = swvM3G_ReadUInt32((uint8 *)param_2);
   *(undefined4 *)(param_1 + 0x4c) = uVar8;
-  iVar9 = FUN_01019640(param_2);
+  iVar9 = swvM3G_ReadByte((uint8 *)param_2);
   *(int *)(param_1 + 0x54) = iVar9;
   uVar8 = INTEGER_MINUS_1202;
   if ((iVar9 < 0) || (0xf < iVar9)) {
     swv_Throw(INTEGER_MINUS_1202);
   }
-  iVar9 = FUN_01019640(param_2);
+  iVar9 = swvM3G_ReadByte((uint8 *)param_2);
   *(int *)(param_1 + 0x58) = iVar9;
   if ((iVar9 < 0) || (0xf < iVar9)) {
     swv_Throw(uVar8);
   }
-  iVar9 = thunk_FUN_01019abc(param_2);
+  iVar9 = swvM3G_ReadInt32((uint8 *)param_2);
   *(int *)(param_1 + 0x5c) = iVar9;
   if ((iVar9 < 0) || (0xf < iVar9)) {
     swv_Throw(uVar8);
   }
-  uVar10 = FUN_01019a0c(param_2);
+  uVar10 = swvM3G_ReadFloat32((uint8 *)param_2);
   uVar2 = WORD_HEXADECIMAL_47800000;
   uVar10 = swv_fmul(uVar10,WORD_HEXADECIMAL_47800000);
   uVar10 = swv_ffix(swv_fadd(uVar10,0x3f000000));   /* Ghidra had dropped it */
   *(undefined4 *)(param_1 + 0x60) = uVar10;
-  uVar10 = FUN_010196cc(param_2,0);
+  uVar10 = swvM3G_ReadByteInRange((uint8 *)param_2,0,6);   /* Ghidra had dropped it */
   *(undefined4 *)(param_1 + 100) = uVar10;
-  iVar9 = FUN_01019640(param_2);
+  iVar9 = swvM3G_ReadByte((uint8 *)param_2);
   *(int *)(param_1 + 0x68) = iVar9;
   if ((iVar9 < 0) || (0xf < iVar9)) {
     swv_Throw(uVar8);
   }
-  iVar9 = FUN_01019640(param_2);
+  iVar9 = swvM3G_ReadByte((uint8 *)param_2);
   *(int *)(param_1 + 0x6c) = iVar9;
   if ((iVar9 < 0) || (0xf < iVar9)) {
     swv_Throw(uVar8);
   }
-  uVar8 = FUN_01019abc(param_2);
+  uVar8 = swvM3G_ReadUInt32((uint8 *)param_2);
   swv_ColourFromRGB((int32 *)param_1 + 0x160,uVar8);
-  uVar8 = FUN_01019abc(param_2);
+  uVar8 = swvM3G_ReadUInt32((uint8 *)param_2);
   swv_ColourFromRGB((int32 *)param_1 + 0x16c,uVar8);
-  uVar8 = FUN_01019abc(param_2);
+  uVar8 = swvM3G_ReadUInt32((uint8 *)param_2);
   swv_ColourFromRGB((int32 *)param_1 + 0x178,uVar8);
-  uVar8 = FUN_01019abc(param_2);
+  uVar8 = swvM3G_ReadUInt32((uint8 *)param_2);
   swv_ColourFromRGB((int32 *)param_1 + 0x184,uVar8);
-  uVar11 = FUN_01019abc(param_2);
+  uVar11 = swvM3G_ReadUInt32((uint8 *)param_2);
   uVar16 = 1;
   iVar9 = 0;
   do {
@@ -24590,7 +24513,7 @@ void FUN_0101e534(int param_1,undefined4 param_2)
       uVar8 = 0;
     }
     else {
-      uVar8 = FUN_01019a0c(param_2);
+      uVar8 = swvM3G_ReadFloat32((uint8 *)param_2);
       uVar8 = swv_fmul(uVar8,uVar2);
       uVar8 = swv_ffix(swv_fadd(uVar8,0x3f000000));   /* Ghidra had dropped it */
     }
@@ -24605,7 +24528,7 @@ void FUN_0101e534(int param_1,undefined4 param_2)
       uVar8 = 0;
     }
     else {
-      uVar8 = FUN_01019a0c(param_2);
+      uVar8 = swvM3G_ReadFloat32((uint8 *)param_2);
       uVar8 = swv_fmul(uVar8,uVar2);
       uVar8 = swv_ffix(swv_fadd(uVar8,0x3f000000));   /* Ghidra had dropped it */
     }
@@ -25141,73 +25064,74 @@ LAB_010190c8:
 /* M3G file format section 11.20, PolygonMode (ObjectType 8): reads the record into the native PolygonMode
    mode, in the file format's order: the Object3D part (swvM3G_ReadObject3D), the culling (CULL_BACK 0xa0
    .. CULL_NONE 0xa2), shading (SHADE_FLAT 0xa4, SHADE_SMOOTH 0xa5) and winding (WINDING_CCW 0xa8,
-   WINDING_CW 0xa9), each read as one of its constants (FUN_010196cc: a byte strictly between its bounds,
-   else -1202), then three Booleans (FUN_01019618): twoSidedLightingEnabled
+   WINDING_CW 0xa9), each read as one of its constants (swvM3G_ReadByteInRange: a byte strictly between its
+   bounds, else -1202), then three Booleans (swvM3G_ReadBoolean): twoSidedLightingEnabled
    (swvPolygonMode_SetTwoSidedLightingValue), localCameraLightingEnabled (flag 0x200) and
-   perspectiveCorrectionEnabled (flag 0x400) in the flags word +0x1c. Evidence: 0x0101e778 - 0x0101e81c
-   (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra had dropped them). */
+   perspectiveCorrectionEnabled (flag 0x400) in the flags word +0x1c. Evidence: 0x0101e778 - 0x0101e81c (r0
+   and r1 kept for swvM3G_ReadObject3D: Ghidra had dropped them). */
 void swvM3G_ReadPolygonMode(uint8 *mode,uint8 *stream)
 
 {
   swvM3G_ReadObject3D(mode,stream);
-  swvPolygonMode_SetCullingValue(mode,FUN_010196cc((int32)stream,0x9f,0xa3));
-  swvPolygonMode_SetShadingValue(mode,FUN_010196cc((int32)stream,0xa3,0xa6));
-  swvPolygonMode_SetWindingValue(mode,FUN_010196cc((int32)stream,0xa7,0xaa));
-  swvPolygonMode_SetTwoSidedLightingValue(mode,FUN_01019618((int32)stream));
-  if (FUN_01019618((int32)stream) != 0)
+  swvPolygonMode_SetCullingValue(mode,swvM3G_ReadByteInRange(stream,0x9f,0xa3));
+  swvPolygonMode_SetShadingValue(mode,swvM3G_ReadByteInRange(stream,0xa3,0xa6));
+  swvPolygonMode_SetWindingValue(mode,swvM3G_ReadByteInRange(stream,0xa7,0xaa));
+  swvPolygonMode_SetTwoSidedLightingValue(mode,swvM3G_ReadBoolean(stream));
+  if (swvM3G_ReadBoolean(stream) != 0)
     *(uint32 *)(mode + 0x1c) |= 0x200;
-  if (FUN_01019618((int32)stream) != 0)
+  if (swvM3G_ReadBoolean(stream) != 0)
     *(uint32 *)(mode + 0x1c) |= 0x400;
 }
 
 /* ==== 0x0101E824  (file offset 0x1E824)  swvM3G_ReadSkinnedMesh ====================================== */
 /* M3G file format section 11.22, SkinnedMesh (ObjectType 16): reads the record into the native SkinnedMesh
-   mesh: the Mesh part (swvM3G_ReadMesh), the skeleton (a Group, FUN_01019888 with 9; set by
-   swvSkinnedMesh_SetSkeleton), then transformReferenceCount bone references (FUN_01019698 with 16 bytes an
-   element; FUN_0101d554 makes room in the bone array +0xc0), each a transformNode (a Node, FUN_0101981c
-   with 0), firstVertex and vertexCount (UInt32s, FUN_01019abc; each at most 0x80000000) and the weight
-   (Int32, thunk_FUN_01019abc), added by swvSkinnedMesh_AddTransformValue (SkinnedMesh.addTransform(node,
-   weight, firstVertex, numVertices)); +0xac keeps the highest firstVertex + vertexCount - 1 (unsigned).
-   Evidence: 0x0101e824 - 0x0101e8e8 (r0 and r1 kept for swvM3G_ReadMesh: Ghidra had dropped them; `cmp r6,
-   #0x80000000` / `movhi`, `cmp r1, r0` / `strcc r0, [r7, #0xac]`, `str r5, [sp]` the fifth argument). */
+   mesh: the Mesh part (swvM3G_ReadMesh), the skeleton (a Group, swvM3G_ReadObjectReference with 9; set by
+   swvSkinnedMesh_SetSkeleton), then transformReferenceCount bone references (swvM3G_ReadCount with 16
+   bytes an element; FUN_0101d554 makes room in the bone array +0xc0), each a transformNode (a Node,
+   swvM3G_ReadNodeReference with 0), firstVertex and vertexCount (UInt32s, swvM3G_ReadUInt32; each at most
+   0x80000000) and the weight (Int32, swvM3G_ReadInt32), added by swvSkinnedMesh_AddTransformValue
+   (SkinnedMesh.addTransform(node, weight, firstVertex, numVertices)); +0xac keeps the highest firstVertex
+   + vertexCount - 1 (unsigned). Evidence: 0x0101e824 - 0x0101e8e8 (r0 and r1 kept for swvM3G_ReadMesh:
+   Ghidra had dropped them; `cmp r6, #0x80000000` / `movhi`, `cmp r1, r0` / `strcc r0, [r7, #0xac]`, `str
+   r5, [sp]` the fifth argument). */
 void swvM3G_ReadSkinnedMesh(uint8 *mesh,uint8 *stream)
 
 {
   int32 count;
   int32 i;
-  int32 bone;
+  uint8 *bone;
   uint32 firstVertex;
   uint32 vertexCount;
 
   swvM3G_ReadMesh(mesh,stream);
-  swvSkinnedMesh_SetSkeleton(mesh,(uint8 *)FUN_01019888((int32)stream,9));
-  count = FUN_01019698((int32)stream,0x10);
+  swvSkinnedMesh_SetSkeleton(mesh,swvM3G_ReadObjectReference(stream,9));
+  count = swvM3G_ReadCount(stream,0x10);
   FUN_0101d554((int *)(mesh + 0xc0),count);
   for (i = 0; i < count; i++) {
-    bone = FUN_0101981c((int32)stream,0);
-    firstVertex = FUN_01019abc((int32)stream);
-    vertexCount = FUN_01019abc((int32)stream);
+    bone = swvM3G_ReadNodeReference(stream,0);
+    firstVertex = swvM3G_ReadUInt32(stream);
+    vertexCount = swvM3G_ReadUInt32(stream);
     if (firstVertex > 0x80000000)
       firstVertex = 0x80000000;
     if (vertexCount > 0x80000000)
       vertexCount = 0x80000000;
     if (*(uint32 *)(mesh + 0xac) < firstVertex + vertexCount - 1)
       *(uint32 *)(mesh + 0xac) = firstVertex + vertexCount - 1;
-    swvSkinnedMesh_AddTransformValue((int32)mesh,bone,thunk_FUN_01019abc((int32)stream),firstVertex,
-                                vertexCount);
+    swvSkinnedMesh_AddTransformValue(mesh,bone,swvM3G_ReadInt32(stream),firstVertex,
+                                     vertexCount);
   }
 }
 
 /* ==== 0x0101E8EC  (file offset 0x1E8EC)  swvM3G_ReadVertexArray ====================================== */
 /* M3G file format section 11.28, VertexArray (ObjectType 20): reads the record into the native VertexArray
    array: the Object3D part (swvM3G_ReadObject3D), componentSize (+0x24, 1 or 2) and componentCount (+0x20,
-   2 .. 4) (Bytes, FUN_01019640; else -1202, the file is bad), the encoding (0 raw, 1 deltas; above 1
-   -1202) and vertexCount (+0x1c, UInt16, FUN_01019a98); the data array (+0x28, its bytes +0x2c) sized
+   2 .. 4) (Bytes, swvM3G_ReadByte; else -1202, the file is bad), the encoding (0 raw, 1 deltas; above 1
+   -1202) and vertexCount (+0x1c, UInt16, swvM3G_ReadUInt16); the data array (+0x28, its bytes +0x2c) sized
    (FUN_01023184) to vertexCount * componentCount components of componentSize bytes, then each component
-   read (Bytes, FUN_01019640, or Int16s, FUN_01019764); with encoding 1 each is the previous one plus the
-   value read (the sums kept to 8 / 16 bits). Last +0x38 = 1. Evidence: 0x0101e8ec - 0x0101ea8c (r0 and
-   r1 kept for swvM3G_ReadObject3D: Ghidra had dropped them; `cmp r0, #1` / `movhi` the encoding; the
-   `bgt` loops recomputing [+0x20] * [+0x1c], `strb r7, [r0, r6]!`, `strh r7`; the 16-bit data pointer
+   read (Bytes, swvM3G_ReadByte, or Int16s, swvM3G_ReadInt16); with encoding 1 each is the previous one
+   plus the value read (the sums kept to 8 / 16 bits). Last +0x38 = 1. Evidence: 0x0101e8ec - 0x0101ea8c
+   (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra had dropped them; `cmp r0, #1` / `movhi` the encoding;
+   the `bgt` loops recomputing [+0x20] * [+0x1c], `strb r7, [r0, r6]!`, `strh r7`; the 16-bit data pointer
    loaded once, r8). */
 void swvM3G_ReadVertexArray(uint8 *array,uint8 *stream)
 
@@ -25218,26 +25142,26 @@ void swvM3G_ReadVertexArray(uint8 *array,uint8 *stream)
   int16 *values;
 
   swvM3G_ReadObject3D(array,stream);
-  *(int32 *)(array + 0x24) = FUN_01019640((int32)stream);
+  *(int32 *)(array + 0x24) = swvM3G_ReadByte(stream);
   if (*(int32 *)(array + 0x24) < 1 || *(int32 *)(array + 0x24) > 2)
     swv_Throw(INTEGER_MINUS_1202);
-  *(int32 *)(array + 0x20) = FUN_01019640((int32)stream);
+  *(int32 *)(array + 0x20) = swvM3G_ReadByte(stream);
   if (*(int32 *)(array + 0x20) < 2 || *(int32 *)(array + 0x20) > 4)
     swv_Throw(INTEGER_MINUS_1202);
-  encoding = FUN_01019640((int32)stream);
+  encoding = swvM3G_ReadByte(stream);
   if (encoding > 1)
     swv_Throw(INTEGER_MINUS_1202);
-  *(int32 *)(array + 0x1c) = FUN_01019a98((int32)stream);
+  *(int32 *)(array + 0x1c) = swvM3G_ReadUInt16(stream);
   if (*(int32 *)(array + 0x24) == 1) {
     FUN_01023184((int *)(array + 0x28),*(int32 *)(array + 0x1c) * *(int32 *)(array + 0x20));
     sum = 0;
     for (i = 0; i < *(int32 *)(array + 0x20) * *(int32 *)(array + 0x1c); i++) {
       if (encoding == 1) {
-        sum += FUN_01019640((int32)stream);
+        sum += swvM3G_ReadByte(stream);
         (*(uint8 **)(array + 0x2c))[i] = (uint8)sum;
       }
       else
-        (*(uint8 **)(array + 0x2c))[i] = FUN_01019640((int32)stream);
+        (*(uint8 **)(array + 0x2c))[i] = swvM3G_ReadByte(stream);
     }
   }
   else {
@@ -25246,11 +25170,11 @@ void swvM3G_ReadVertexArray(uint8 *array,uint8 *stream)
     sum = 0;
     for (i = 0; i < *(int32 *)(array + 0x20) * *(int32 *)(array + 0x1c); i++) {
       if (encoding == 1) {
-        sum += FUN_01019764((int32)stream);
+        sum += swvM3G_ReadInt16(stream);
         values[i] = (int16)sum;
       }
       else
-        values[i] = (int16)FUN_01019764((int32)stream);
+        values[i] = (int16)swvM3G_ReadInt16(stream);
     }
   }
   *(int32 *)(array + 0x38) = 1;
@@ -25259,43 +25183,43 @@ void swvM3G_ReadVertexArray(uint8 *array,uint8 *stream)
 /* ==== 0x0101EA94  (file offset 0x1EA94)  swvM3G_ReadHeader =========================================== */
 /* M3G file format section 10.1, the Header object (ObjectType 0): reads the record into the native header
    (swvM3GHeader_Construct; slot +4 of its vtable 0x010021AC, called by swvM3GReader_ReadHeaderObject):
-   VersionNumber (two Bytes, FUN_01019640), error -1202 (the file is bad) unless it is 1.0 (both bytes are
-   read first), hasExternalReferences (+0xc, a Boolean, FUN_01019618), TotalFileSize (+0x10) and
-   ApproximateContentSize (+0x14) (UInt32s, FUN_01019abc), then the AuthoringField (a String: FUN_01019afc
-   reads the UTF-8 bytes into the engine string at +0x18; a tail jump). Evidence: 0x0101ea94 - 0x0101eaf4
-   (`cmp r6, #1` / `cmpeq r0, #0` / `blne`, `add r1, r5, #0x18` / `ldmia` / `b 0x01019afc`: Ghidra had
-   pasted FUN_01019afc's code here and read its stack slots as the parameters param_3 and param_4, which
-   the code never reads). */
+   VersionNumber (two Bytes, swvM3G_ReadByte), error -1202 (the file is bad) unless it is 1.0 (both bytes
+   are read first), hasExternalReferences (+0xc, a Boolean, swvM3G_ReadBoolean), TotalFileSize (+0x10) and
+   ApproximateContentSize (+0x14) (UInt32s, swvM3G_ReadUInt32), then the AuthoringField (a String:
+   swvM3G_ReadString reads the UTF-8 bytes into the engine string at +0x18; a tail jump). Evidence:
+   0x0101ea94 - 0x0101eaf4 (`cmp r6, #1` / `cmpeq r0, #0` / `blne`, `add r1, r5, #0x18` / `ldmia` / `b
+   0x01019afc`: Ghidra had pasted swvM3G_ReadString's code here and read its stack slots as the parameters
+   param_3 and param_4, which the code never reads). */
 void swvM3G_ReadHeader(uint8 *header,uint8 *stream)
 
 {
   int32 major;
   int32 minor;
 
-  major = FUN_01019640((int32)stream);
-  minor = FUN_01019640((int32)stream);
+  major = swvM3G_ReadByte(stream);
+  minor = swvM3G_ReadByte(stream);
   if (major != 1 || minor != 0)
     swv_Throw(INTEGER_MINUS_1202);
-  *(int32 *)(header + 0xc) = FUN_01019618((int32)stream);
-  *(uint32 *)(header + 0x10) = FUN_01019abc((int32)stream);
-  *(uint32 *)(header + 0x14) = FUN_01019abc((int32)stream);
-  FUN_01019afc((int32)stream,(uint32)(header + 0x18));
+  *(int32 *)(header + 0xc) = swvM3G_ReadBoolean(stream);
+  *(uint32 *)(header + 0x10) = swvM3G_ReadUInt32(stream);
+  *(uint32 *)(header + 0x14) = swvM3G_ReadUInt32(stream);
+  swvM3G_ReadString(stream,header + 0x18);
 }
 
 /* ==== 0x0101EAFC  (file offset 0x1EAFC)  swvM3G_ReadMorphingMesh ===================================== */
 /* GUESS: name. M3G file format section 11.17, MorphingMesh (ObjectType 15): reads the record into the
-   native MorphingMesh mesh: the Mesh part (swvM3G_ReadMesh), morphTargetCount (FUN_01019698 with 8 bytes
-   an element), the morph-target array (+0xc4, its data +0xc8) sized (FUN_01023184) and, for a count above
-   0, zeroed (thunk_swv_memset), the weight array (+0xd4, its data +0xd8; swvMorphingMesh_Weights) sized;
-   then each target's morphTarget (a VertexBuffer, FUN_01019888 with 21; error -1202, the file is bad, for
-   none), kept by swv_AssignReference (a reference assignment on the interface pointers, +4), and its
-   initialWeight (Float32, FUN_01019a0c). The class's M3G reader: slot +0x4 of its engine vtable 0x010021C4
-   (constructor swvMorphingMesh_Construct on the Mesh constructor swvMesh_Construct, made by
-   swvMorphingMesh_New through the factory swvFactory_New), called by FUN_01017bc4 for each record of the
-   type. A routine Ghidra has no function for, reached only through that vtable, written from its
-   disassembly (0x0101eafc - 0x0101ebc0). Evidence: `cmp r6, #0` / `lslgt r2, r6, #2` / `blgt 0x01039df0`
-   (the weight array sized either way); the `blt` loop loading the target before FUN_01019888 and reloading
-   +0xc8 / +0xd8 after the calls. */
+   native MorphingMesh mesh: the Mesh part (swvM3G_ReadMesh), morphTargetCount (swvM3G_ReadCount with 8
+   bytes an element), the morph-target array (+0xc4, its data +0xc8) sized (FUN_01023184) and, for a count
+   above 0, zeroed (thunk_swv_memset), the weight array (+0xd4, its data +0xd8; swvMorphingMesh_Weights)
+   sized; then each target's morphTarget (a VertexBuffer, swvM3G_ReadObjectReference with 21; error -1202,
+   the file is bad, for none), kept by swv_AssignReference (a reference assignment on the interface
+   pointers, +4), and its initialWeight (Float32, swvM3G_ReadFloat32). The class's M3G reader: slot +0x4 of
+   its engine vtable 0x010021C4 (constructor swvMorphingMesh_Construct on the Mesh constructor
+   swvMesh_Construct, made by swvMorphingMesh_New through the factory swvFactory_New), called by
+   FUN_01017bc4 for each record of the type. A routine Ghidra has no function for, reached only through
+   that vtable, written from its disassembly (0x0101eafc - 0x0101ebc0). Evidence: `cmp r6, #0` / `lslgt r2,
+   r6, #2` / `blgt 0x01039df0` (the weight array sized either way); the `blt` loop loading the target
+   before swvM3G_ReadObjectReference and reloading +0xc8 / +0xd8 after the calls. */
 void swvM3G_ReadMorphingMesh(uint8 *mesh,uint8 *stream)
 
 {
@@ -25305,14 +25229,14 @@ void swvM3G_ReadMorphingMesh(uint8 *mesh,uint8 *stream)
   int32 i;
 
   swvM3G_ReadMesh(mesh,stream);
-  count = FUN_01019698((int32)stream,8);
+  count = swvM3G_ReadCount(stream,8);
   FUN_01023184((int *)(mesh + 0xc4),count);
   if (count > 0)
     thunk_swv_memset(*(void **)(mesh + 0xc8),0,(uint32)count << 2);
   FUN_01023184((int *)(mesh + 0xd4),count);
   for (i = 0; i < count; i++) {
     old = (*(uint8 ***)(mesh + 0xc8))[i];
-    target = (uint8 *)FUN_01019888((int32)stream,0x15);
+    target = swvM3G_ReadObjectReference(stream,0x15);
     target = swv_AssignReference(old != NULL ? old + 4 : NULL,
                                  target != NULL ? target + 4 : NULL);
     if (target != NULL)
@@ -25320,30 +25244,31 @@ void swvM3G_ReadMorphingMesh(uint8 *mesh,uint8 *stream)
     (*(uint8 ***)(mesh + 0xc8))[i] = target;
     if (target == NULL)
       swv_Throw(INTEGER_MINUS_1202);
-    (*(uint32 **)(mesh + 0xd8))[i] = FUN_01019a0c((int32)stream);
+    (*(uint32 **)(mesh + 0xd8))[i] = swvM3G_ReadFloat32(stream);
   }
 }
 
 /* ==== 0x0101EBC8  (file offset 0x1EBC8)  swvM3G_ReadVertexBuffer ===================================== */
 /* GUESS: name. M3G file format section 11.29, VertexBuffer (ObjectType 21): reads the record into the
    native VertexBuffer buffer: the Object3D part (swvM3G_ReadObject3D), the defaultColor (+0x20, ColorRGBA,
-   FUN_01019650), the positions (+0x24, a VertexArray, FUN_01019888 with 20, or null; kept by
-   swv_AssignReference, a reference assignment on the interface pointers, +4) giving the vertex count
-   (+0x1c, the array's +0x1c), positionBias (+0x38 .. +0x40) and positionScale (+0x44) (Float32s,
-   FUN_01019a0c), the normals (or null; swvVertexBuffer_SetNormalsValue, which checks the component count),
-   the colors (+0x2c, or null; kept by swv_AssignReference), then texcoordArrayCount (thunk_FUN_01019abc)
-   arrays: each texCoords (error -1202, the file is bad, for none: the spec never serialises a null one),
-   its texCoordBias (Float32[3], into a stack buffer zeroed before the loop) and texCoordScale; only the
-   first two (the engine's texturing units) are kept: +0x30 + 4i (swv_AssignReference), the bias +0x58 +
-   12i (swv_Vec3Copy) and the scale +0x70 + 4i; the others are read and dropped (the spec asks for an
-   error). Each array after the first one set must have the same vertex count, else -1202. Positions,
-   colours and texture coordinates are stored directly, without the swvVertexBuffer_Set*Value checks. The
-   class's M3G reader: slot +0x4 of its engine vtable 0x01002210 (constructor swvVertexBuffer_Construct,
-   made by swvVertexBuffer_New through the factory swvFactory_New), called by FUN_01017bc4 for each record
-   of the type. A routine Ghidra had no function for, reached only through that vtable, written from its
-   disassembly (0x0101ebc8 - 0x0101ee00). Evidence: `push {r1-r3, ...}` the bias buffer at sp (`str r0,
-   [sp]`, `[sp, #4]`, `[sp, #8]` with 0 before the loop), `mov r1, sp` / `bl 0x010279d0`; `cmp r7, #1` /
-   `bne` before each count check (r7: the vertex count set); `cmp r6, #2` / `bge` past the kept part. */
+   swvM3G_ReadColor), the positions (+0x24, a VertexArray, swvM3G_ReadObjectReference with 20, or null;
+   kept by swv_AssignReference, a reference assignment on the interface pointers, +4) giving the vertex
+   count (+0x1c, the array's +0x1c), positionBias (+0x38 .. +0x40) and positionScale (+0x44) (Float32s,
+   swvM3G_ReadFloat32), the normals (or null; swvVertexBuffer_SetNormalsValue, which checks the component
+   count), the colors (+0x2c, or null; kept by swv_AssignReference), then texcoordArrayCount
+   (swvM3G_ReadInt32) arrays: each texCoords (error -1202, the file is bad, for none: the spec never
+   serialises a null one), its texCoordBias (Float32[3], into a stack buffer zeroed before the loop) and
+   texCoordScale; only the first two (the engine's texturing units) are kept: +0x30 + 4i
+   (swv_AssignReference), the bias +0x58 + 12i (swv_Vec3Copy) and the scale +0x70 + 4i; the others are read
+   and dropped (the spec asks for an error). Each array after the first one set must have the same vertex
+   count, else -1202. Positions, colours and texture coordinates are stored directly, without the
+   swvVertexBuffer_Set*Value checks. The class's M3G reader: slot +0x4 of its engine vtable 0x01002210
+   (constructor swvVertexBuffer_Construct, made by swvVertexBuffer_New through the factory swvFactory_New),
+   called by FUN_01017bc4 for each record of the type. A routine Ghidra had no function for, reached only
+   through that vtable, written from its disassembly (0x0101ebc8 - 0x0101ee00). Evidence: `push {r1-r3,
+   ...}` the bias buffer at sp (`str r0, [sp]`, `[sp, #4]`, `[sp, #8]` with 0 before the loop), `mov r1,
+   sp` / `bl 0x010279d0`; `cmp r7, #1` / `bne` before each count check (r7: the vertex count set); `cmp r6,
+   #2` / `bge` past the kept part. */
 void swvM3G_ReadVertexBuffer(uint8 *buffer,uint8 *stream)
 
 {
@@ -25357,9 +25282,9 @@ void swvM3G_ReadVertexBuffer(uint8 *buffer,uint8 *stream)
 
   swvM3G_ReadObject3D(buffer,stream);
   counted = 0;
-  FUN_01019650((int32)stream,buffer + 0x20,1);
+  swvM3G_ReadColor(stream,buffer + 0x20,1);
   old = *(uint8 **)(buffer + 0x24);
-  array = (uint8 *)FUN_01019888((int32)stream,0x14);
+  array = swvM3G_ReadObjectReference(stream,0x14);
   array = swv_AssignReference(old != NULL ? old + 4 : NULL,
                               array != NULL ? array + 4 : NULL);
   if (array != NULL)
@@ -25369,11 +25294,11 @@ void swvM3G_ReadVertexBuffer(uint8 *buffer,uint8 *stream)
     counted = 1;
     *(int32 *)(buffer + 0x1c) = *(int32 *)(array + 0x1c);
   }
-  *(uint32 *)(buffer + 0x38) = FUN_01019a0c((int32)stream);
-  *(uint32 *)(buffer + 0x3c) = FUN_01019a0c((int32)stream);
-  *(uint32 *)(buffer + 0x40) = FUN_01019a0c((int32)stream);
-  *(uint32 *)(buffer + 0x44) = FUN_01019a0c((int32)stream);
-  array = (uint8 *)FUN_01019888((int32)stream,0x14);
+  *(uint32 *)(buffer + 0x38) = swvM3G_ReadFloat32(stream);
+  *(uint32 *)(buffer + 0x3c) = swvM3G_ReadFloat32(stream);
+  *(uint32 *)(buffer + 0x40) = swvM3G_ReadFloat32(stream);
+  *(uint32 *)(buffer + 0x44) = swvM3G_ReadFloat32(stream);
+  array = swvM3G_ReadObjectReference(stream,0x14);
   if (array != NULL) {
     if (counted == 1 && *(int32 *)(array + 0x1c) != *(int32 *)(buffer + 0x1c))
       swv_Throw(INTEGER_MINUS_1202);
@@ -25382,7 +25307,7 @@ void swvM3G_ReadVertexBuffer(uint8 *buffer,uint8 *stream)
     swvVertexBuffer_SetNormalsValue(buffer,array);
   }
   old = *(uint8 **)(buffer + 0x2c);
-  array = (uint8 *)FUN_01019888((int32)stream,0x14);
+  array = swvM3G_ReadObjectReference(stream,0x14);
   array = swv_AssignReference(old != NULL ? old + 4 : NULL,
                               array != NULL ? array + 4 : NULL);
   if (array != NULL)
@@ -25394,18 +25319,18 @@ void swvM3G_ReadVertexBuffer(uint8 *buffer,uint8 *stream)
     counted = 1;
     *(int32 *)(buffer + 0x1c) = *(int32 *)(array + 0x1c);
   }
-  count = (int32)thunk_FUN_01019abc((int32)stream);
+  count = (int32)swvM3G_ReadInt32(stream);
   bias[0] = 0;
   bias[1] = 0;
   bias[2] = 0;
   for (i = 0; i < count; i++) {
-    array = (uint8 *)FUN_01019888((int32)stream,0x14);
+    array = swvM3G_ReadObjectReference(stream,0x14);
     if (array == NULL)
       swv_Throw(INTEGER_MINUS_1202);
-    bias[0] = FUN_01019a0c((int32)stream);
-    bias[1] = FUN_01019a0c((int32)stream);
-    bias[2] = FUN_01019a0c((int32)stream);
-    scale = FUN_01019a0c((int32)stream);
+    bias[0] = swvM3G_ReadFloat32(stream);
+    bias[1] = swvM3G_ReadFloat32(stream);
+    bias[2] = swvM3G_ReadFloat32(stream);
+    scale = swvM3G_ReadFloat32(stream);
     if (i < 2) {
       old = *(uint8 **)(buffer + 0x30 + i * 4);
       array = swv_AssignReference(old != NULL ? old + 4 : NULL,
@@ -25428,14 +25353,14 @@ void swvM3G_ReadVertexBuffer(uint8 *buffer,uint8 *stream)
 /* ==== 0x0101EE08  (file offset 0x1EE08)  swvM3G_ReadTransformable ==================================== */
 /* M3G file format section 11.26, Transformable (no ObjectType of its own): reads the Transformable part of
    a record into the native object: the Object3D part (swvM3G_ReadObject3D); with hasComponentTransform (a
-   Boolean, FUN_01019618) the translation (FUN_010239a4) and the scale (FUN_01022bfc) (Vector3Ds,
-   FUN_01019ba4, into one zeroed stack vector), the orientation angle (Float32, FUN_01019a0c, times
-   0x3C8EFA35, pi / 180: degrees to radians) and axis (a zeroed Vector3D), error -1301
+   Boolean, swvM3G_ReadBoolean) the translation (FUN_010239a4) and the scale (FUN_01022bfc) (Vector3Ds,
+   swvM3G_ReadVector3D, into one zeroed stack vector), the orientation angle (Float32, swvM3G_ReadFloat32,
+   times 0x3C8EFA35, pi / 180: degrees to radians) and axis (a zeroed Vector3D), error -1301
    (IllegalArgumentException, as Transformable.setOrientation) for a non-zero angle about a zero axis,
    turned into a quaternion (swvQuaternion_SetAngleAxis) and set (FUN_01022140); with hasGeneralTransform
-   the transform (a Matrix, FUN_0101977c, which also classifies it in its word 16; set by FUN_01020d0c).
-   Last the object's virtual slot +0x24 (a tail jump; what it returns, if anything, is left in r0, which
-   the callers do not read). Called for their Transformable part by swvM3G_ReadNode and
+   the transform (a Matrix, swvM3G_ReadMatrix, which also classifies it in its word 16; set by
+   FUN_01020d0c). Last the object's virtual slot +0x24 (a tail jump; what it returns, if anything, is left
+   in r0, which the callers do not read). Called for their Transformable part by swvM3G_ReadNode and
    swvM3G_ReadTexture2D. Evidence: 0x0101ee08 - 0x0101ef38 (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra
    had dropped them; the 0x44-byte frame: the matrix at sp, the quaternion at sp + 0x1c, the axis at sp +
    0x2c, the vector at sp + 0x38, the matrix's word 16 being the vector's last; `bl 0x0103f428`
@@ -25450,19 +25375,19 @@ void swvM3G_ReadTransformable(uint8 *object,uint8 *stream)
   uint32 angle;
 
   swvM3G_ReadObject3D(object,stream);
-  if (FUN_01019618((int32)stream) != 0) {
+  if (swvM3G_ReadBoolean(stream) != 0) {
     vector[0] = 0;
     vector[1] = 0;
     vector[2] = 0;
-    FUN_01019ba4((int32)stream,vector);
+    swvM3G_ReadVector3D(stream,vector);
     FUN_010239a4((int *)object,(uint32)vector);
-    FUN_01019ba4((int32)stream,vector);
+    swvM3G_ReadVector3D(stream,vector);
     FUN_01022bfc((int *)object,(uint32)vector);
-    angle = swv_fmul(FUN_01019a0c((int32)stream),WORD_HEXADECIMAL_3C8EFA35);
+    angle = swv_fmul(swvM3G_ReadFloat32(stream),WORD_HEXADECIMAL_3C8EFA35);
     axis[0] = 0;
     axis[1] = 0;
     axis[2] = 0;
-    FUN_01019ba4((int32)stream,axis);
+    swvM3G_ReadVector3D(stream,axis);
     if ((swv_fcmp_a(angle,0), *(float *)&angle != 0.0f) &&
         (swv_fcmp_a(axis[0],0), *(float *)&axis[0] == 0.0f) &&
         (swv_fcmp_a(axis[1],0), *(float *)&axis[1] == 0.0f) &&
@@ -25471,9 +25396,9 @@ void swvM3G_ReadTransformable(uint8 *object,uint8 *stream)
     swvQuaternion_SetAngleAxis(orientation,angle,axis);
     FUN_01022140((int *)object,(uint32)orientation);
   }
-  if (FUN_01019618((int32)stream) != 0) {
+  if (swvM3G_ReadBoolean(stream) != 0) {
     matrix[16] = 0x20;
-    FUN_0101977c((int32)stream,matrix);
+    swvM3G_ReadMatrix(stream,matrix);
     FUN_01020d0c((int *)object,(int32)matrix);
   }
   /* engine virtual call, slot +0x24 (a tail jump) */
@@ -25483,15 +25408,15 @@ void swvM3G_ReadTransformable(uint8 *object,uint8 *stream)
 /* ==== 0x0101EF44  (file offset 0x1EF44)  swvM3G_ReadAnimationTrack =================================== */
 /* M3G file format section 11.2, AnimationTrack (ObjectType 2): reads the record into the native
    AnimationTrack track: the Object3D part (swvM3G_ReadObject3D), the keyframe sequence (+0x1c, a
-   KeyframeSequence, FUN_01019888 with 19; error -1202, the file is bad, for none) and the animation
-   controller (+0x20, type 1, or null), each kept by swv_AssignReference (a reference assignment on the
-   interface pointers, +4); the property (+0x24, UInt32, FUN_01019abc): -1202 unless ALPHA 0x100 ..
-   VISIBILITY 0x114; then FUN_01010dac gives the property's mask of allowed component counts (-1: any)
-   and -1202 when the sequence's componentCount is not among them (AnimationTrack(sequence, property):
+   KeyframeSequence, swvM3G_ReadObjectReference with 19; error -1202, the file is bad, for none) and the
+   animation controller (+0x20, type 1, or null), each kept by swv_AssignReference (a reference assignment
+   on the interface pointers, +4); the property (+0x24, UInt32, swvM3G_ReadUInt32): -1202 unless ALPHA
+   0x100 .. VISIBILITY 0x114; then FUN_01010dac gives the property's mask of allowed component counts (-1:
+   any) and -1202 when the sequence's componentCount is not among them (AnimationTrack(sequence, property):
    IllegalArgumentException; a tail jump to swv_Throw, whose code Ghidra had pasted here). Evidence:
    0x0101ef44 - 0x0101f01c (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra had dropped them; `cmp r0,
-   #0xff` / `ble`, `subs r12, r0, #0x100` / `subges r12, r12, #0x15` / `blt` past the error; `cmn r0, #1`
-   / `beq`, `tst r0, r2, lsl r1` with r1 the componentCount (a register shift: its low byte, 32 or more
+   #0xff` / `ble`, `subs r12, r0, #0x100` / `subges r12, r12, #0x15` / `blt` past the error; `cmn r0, #1` /
+   `beq`, `tst r0, r2, lsl r1` with r1 the componentCount (a register shift: its low byte, 32 or more
    giving 0) / `beq 0x0102f7e0`). */
 void swvM3G_ReadAnimationTrack(uint8 *track,uint8 *stream)
 
@@ -25504,7 +25429,7 @@ void swvM3G_ReadAnimationTrack(uint8 *track,uint8 *stream)
 
   swvM3G_ReadObject3D(track,stream);
   old = *(uint8 **)(track + 0x1c);
-  object = (uint8 *)FUN_01019888((int32)stream,0x13);
+  object = swvM3G_ReadObjectReference(stream,0x13);
   object = swv_AssignReference(old != NULL ? old + 4 : NULL,
                                object != NULL ? object + 4 : NULL);
   if (object != NULL)
@@ -25513,13 +25438,13 @@ void swvM3G_ReadAnimationTrack(uint8 *track,uint8 *stream)
   if (object == NULL)
     swv_Throw(INTEGER_MINUS_1202);
   old = *(uint8 **)(track + 0x20);
-  object = (uint8 *)FUN_01019888((int32)stream,1);
+  object = swvM3G_ReadObjectReference(stream,1);
   object = swv_AssignReference(old != NULL ? old + 4 : NULL,
                                object != NULL ? object + 4 : NULL);
   if (object != NULL)
     object -= 4;
   *(uint8 **)(track + 0x20) = object;
-  property = FUN_01019abc((int32)stream);
+  property = swvM3G_ReadUInt32(stream);
   *(int32 *)(track + 0x24) = property;
   if (property < 0x100 || property >= 0x115)
     swv_Throw(INTEGER_MINUS_1202);
@@ -25534,28 +25459,29 @@ void swvM3G_ReadAnimationTrack(uint8 *track,uint8 *stream)
 /* ==== 0x0101F024  (file offset 0x1F024)  swvM3G_ReadCompositingMode ================================== */
 /* GUESS: name. M3G file format section 11.6, CompositingMode (ObjectType 6): reads the record into the
    native CompositingMode mode, in the spec's order: the Object3D part (swvM3G_ReadObject3D), the Booleans
-   (FUN_01019618) depthTestEnabled (+0x24), depthWriteEnabled (+0x28), colorWriteEnabled (+0x1c) and
-   alphaWriteEnabled (+0x20), the blending (+0x2c: ALPHA 0x40 .. REPLACE 0x44, FUN_010196cc: a byte
-   strictly between its bounds, else -1202, the file is bad), the alphaThreshold (+0x30: the Byte,
-   FUN_01019640, as a float divided by 255, so 0xff is 1.0; swv_fflt, swv_fdiv), depthOffsetFactor (+0x34)
-   and depthOffsetUnits (+0x38) (Float32s, FUN_01019a0c). The class's M3G reader: slot +0x4 of its engine
-   vtable 0x010022EC (constructor swvCompositingMode_Construct, made by swvCompositingMode_New through the
-   factory swvFactory_New), called by FUN_01017bc4 for each record of the type. A routine Ghidra has no
-   function for, reached only through that vtable, written from its disassembly (0x0101f024 - 0x0101f0a8).
-   Evidence: `mov r2, #0x45` / `mov r1, #0x3f` / `bl 0x010196cc`; `bl 0x01019640` / `bl 0x0103f500` / `ldr
-   r1, [pc, #0x20]` (0x437f0000, 255.0, at 0x0101f0ac) / `bl 0x0103f250`. */
+   (swvM3G_ReadBoolean) depthTestEnabled (+0x24), depthWriteEnabled (+0x28), colorWriteEnabled (+0x1c) and
+   alphaWriteEnabled (+0x20), the blending (+0x2c: ALPHA 0x40 .. REPLACE 0x44, swvM3G_ReadByteInRange: a
+   byte strictly between its bounds, else -1202, the file is bad), the alphaThreshold (+0x30: the Byte,
+   swvM3G_ReadByte, as a float divided by 255, so 0xff is 1.0; swv_fflt, swv_fdiv), depthOffsetFactor
+   (+0x34) and depthOffsetUnits (+0x38) (Float32s, swvM3G_ReadFloat32). The class's M3G reader: slot +0x4
+   of its engine vtable 0x010022EC (constructor swvCompositingMode_Construct, made by
+   swvCompositingMode_New through the factory swvFactory_New), called by FUN_01017bc4 for each record of
+   the type. A routine Ghidra has no function for, reached only through that vtable, written from its
+   disassembly (0x0101f024 - 0x0101f0a8). Evidence: `mov r2, #0x45` / `mov r1, #0x3f` / `bl 0x010196cc`;
+   `bl 0x01019640` / `bl 0x0103f500` / `ldr r1, [pc, #0x20]` (0x437f0000, 255.0, at 0x0101f0ac) / `bl
+   0x0103f250`. */
 void swvM3G_ReadCompositingMode(uint8 *mode,uint8 *stream)
 
 {
   swvM3G_ReadObject3D(mode,stream);
-  *(int32 *)(mode + 0x24) = FUN_01019618((int32)stream);
-  *(int32 *)(mode + 0x28) = FUN_01019618((int32)stream);
-  *(int32 *)(mode + 0x1c) = FUN_01019618((int32)stream);
-  *(int32 *)(mode + 0x20) = FUN_01019618((int32)stream);
-  *(uint32 *)(mode + 0x2c) = FUN_010196cc((int32)stream,0x3f,0x45);
-  *(uint32 *)(mode + 0x30) = swv_fdiv(swv_fflt(FUN_01019640((int32)stream)),FLOAT_255);
-  *(uint32 *)(mode + 0x34) = FUN_01019a0c((int32)stream);
-  *(uint32 *)(mode + 0x38) = FUN_01019a0c((int32)stream);
+  *(int32 *)(mode + 0x24) = swvM3G_ReadBoolean(stream);
+  *(int32 *)(mode + 0x28) = swvM3G_ReadBoolean(stream);
+  *(int32 *)(mode + 0x1c) = swvM3G_ReadBoolean(stream);
+  *(int32 *)(mode + 0x20) = swvM3G_ReadBoolean(stream);
+  *(uint32 *)(mode + 0x2c) = swvM3G_ReadByteInRange(stream,0x3f,0x45);
+  *(uint32 *)(mode + 0x30) = swv_fdiv(swv_fflt(swvM3G_ReadByte(stream)),FLOAT_255);
+  *(uint32 *)(mode + 0x34) = swvM3G_ReadFloat32(stream);
+  *(uint32 *)(mode + 0x38) = swvM3G_ReadFloat32(stream);
 }
 
 /* ==== 0x0101F0B0  (file offset 0x1F0B0)  swvM3G_ReadRayIntersection ================================== */
@@ -25575,24 +25501,25 @@ void swvM3G_ReadRayIntersection(uint8 *intersection,uint8 *stream)
 /* ==== 0x0101F0B4  (file offset 0x1F0B4)  swvM3G_ReadKeyframeSequence ================================= */
 /* M3G file format section 11.12, KeyframeSequence (ObjectType 19): reads the record into the native
    KeyframeSequence sequence: the Object3D part (swvM3G_ReadObject3D), the interpolation (+0x1c: LINEAR
-   0xb0 .. STEP 0xb4) and repeat mode (+0x20: CONSTANT 0xc0, LOOP 0xc1) (FUN_010196cc), the encoding (a
-   Byte, above 2 -1202, the file is bad), the duration (+0x28, UInt32, below 1 -1202; +0x24 the same as a
-   float, swv_fflt), validRangeFirst and validRangeLast (kept for the end), componentCount (+0x34: below 1
-   -1202, and SLERP 0xb1 / SQUAD 0xb3 need 4) and keyframeCount (+0x38, below 1 -1202); error -4 when the
-   keyframes' words (swvKeyframeSequence_KeyframeWords each) pass 0x7fffffff, then the keyframe array
-   (+0x3c, its data +0x40) sized (FUN_01023184). Each keyframe: its time (UInt32, thunk_FUN_01019abc; -1202
-   when negative) and componentCount values: encoding 0 Float32s (FUN_01019a0c); encodings 1 and 2 the
-   vectorBias and vectorScale first (two engine float arrays, swv_New_2(0x10) / swvWordArray_Construct,
-   kept on the engine's cleanup stack, swvCleanupStack_Push, and read by FUN_010199ac), then Bytes
-   (FUN_01019640) or UInt16s (FUN_01019a98), each bias + scale * (value / 255 or 65535); the two arrays
-   released at the end (FUN_0102b784). Last the valid range set (swvKeyframeSequence_SetValidRangeValue:
-   KeyframeSequence.setValidRange, error -1101 out of range; a tail jump, whose code Ghidra had pasted
-   here). Evidence: 0x0101f0b4 - 0x0101f3d0 (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra had dropped
-   them; `cmp r0, #1` / `blt` and `cmp r1, #0xb1` / `cmpne r1, #0xb3` / `bne` / `cmp r0, #4` / `beq` past
-   the error (Ghidra had 0xb1 alone as an error); `smull` / `subs` / `sbc` / `subs` / `sbcs` from the
-   double 0.0 (0x0101f3d8) / `mvnlt r0, #3`; the bias at sp + 4 read first, the scale at sp; `bl
-   0x0103f240` (swv_frdiv: the value / the range), `bl 0x0103f604` (swv_fmul, the scale first), `bl
-   0x0103eee8` (swv_fadd, the bias second); `b 0x01023af0` with the range from sp + 0xc / sp + 8). */
+   0xb0 .. STEP 0xb4) and repeat mode (+0x20: CONSTANT 0xc0, LOOP 0xc1) (swvM3G_ReadByteInRange), the
+   encoding (a Byte, above 2 -1202, the file is bad), the duration (+0x28, UInt32, below 1 -1202; +0x24 the
+   same as a float, swv_fflt), validRangeFirst and validRangeLast (kept for the end), componentCount
+   (+0x34: below 1 -1202, and SLERP 0xb1 / SQUAD 0xb3 need 4) and keyframeCount (+0x38, below 1 -1202);
+   error -4 when the keyframes' words (swvKeyframeSequence_KeyframeWords each) pass 0x7fffffff, then the
+   keyframe array (+0x3c, its data +0x40) sized (FUN_01023184). Each keyframe: its time (UInt32,
+   swvM3G_ReadInt32; -1202 when negative) and componentCount values: encoding 0 Float32s
+   (swvM3G_ReadFloat32); encodings 1 and 2 the vectorBias and vectorScale first (two engine float arrays,
+   swv_New_2(0x10) / swvWordArray_Construct, kept on the engine's cleanup stack, swvCleanupStack_Push, and
+   read by swvM3G_ReadFloat32Array), then Bytes (swvM3G_ReadByte) or UInt16s (swvM3G_ReadUInt16), each bias
+   + scale * (value / 255 or 65535); the two arrays released at the end (FUN_0102b784). Last the valid
+   range set (swvKeyframeSequence_SetValidRangeValue: KeyframeSequence.setValidRange, error -1101 out of
+   range; a tail jump, whose code Ghidra had pasted here). Evidence: 0x0101f0b4 - 0x0101f3d0 (r0 and r1
+   kept for swvM3G_ReadObject3D: Ghidra had dropped them; `cmp r0, #1` / `blt` and `cmp r1, #0xb1` / `cmpne
+   r1, #0xb3` / `bne` / `cmp r0, #4` / `beq` past the error (Ghidra had 0xb1 alone as an error); `smull` /
+   `subs` / `sbc` / `subs` / `sbcs` from the double 0.0 (0x0101f3d8) / `mvnlt r0, #3`; the bias at sp + 4
+   read first, the scale at sp; `bl 0x0103f240` (swv_frdiv: the value / the range), `bl 0x0103f604`
+   (swv_fmul, the scale first), `bl 0x0103eee8` (swv_fadd, the bias second); `b 0x01023af0` with the range
+   from sp + 0xc / sp + 8). */
 void swvM3G_ReadKeyframeSequence(SwvKeyframeSequence *sequence,uint8 *stream)
 
 {
@@ -25612,23 +25539,23 @@ void swvM3G_ReadKeyframeSequence(SwvKeyframeSequence *sequence,uint8 *stream)
   uint32 quantised;
 
   swvM3G_ReadObject3D((uint8 *)sequence,stream);
-  sequence->interpolation = FUN_010196cc((int32)stream,0xaf,0xb5);
-  sequence->repeatMode = FUN_010196cc((int32)stream,0xbf,0xc2);
-  encoding = FUN_01019640((int32)stream);
+  sequence->interpolation = swvM3G_ReadByteInRange(stream,0xaf,0xb5);
+  sequence->repeatMode = swvM3G_ReadByteInRange(stream,0xbf,0xc2);
+  encoding = swvM3G_ReadByte(stream);
   if (encoding > 2)
     swv_Throw(INTEGER_MINUS_1202);
-  sequence->durationInt = FUN_01019abc((int32)stream);
+  sequence->durationInt = swvM3G_ReadUInt32(stream);
   if (sequence->durationInt <= 0)
     swv_Throw(INTEGER_MINUS_1202);
   sequence->duration = swv_fflt(sequence->durationInt);
-  validFirst = FUN_01019abc((int32)stream);
-  validLast = FUN_01019abc((int32)stream);
-  sequence->componentCount = FUN_01019abc((int32)stream);
+  validFirst = swvM3G_ReadUInt32(stream);
+  validLast = swvM3G_ReadUInt32(stream);
+  sequence->componentCount = swvM3G_ReadUInt32(stream);
   if (sequence->componentCount < 1 ||
       ((sequence->interpolation == 0xb1 || sequence->interpolation == 0xb3) &&
        sequence->componentCount != 4))
     swv_Throw(INTEGER_MINUS_1202);
-  sequence->keyframeCount = FUN_01019abc((int32)stream);
+  sequence->keyframeCount = swvM3G_ReadUInt32(stream);
   if (sequence->keyframeCount < 1)
     swv_Throw(INTEGER_MINUS_1202);
   words = swvKeyframeSequence_KeyframeWords(sequence);
@@ -25642,11 +25569,11 @@ void swvM3G_ReadKeyframeSequence(SwvKeyframeSequence *sequence,uint8 *stream)
   if (encoding == 0) {
     for (frame = 0; frame < sequence->keyframeCount; frame++) {
       keyframe = sequence->keyframes + words * frame;
-      *keyframe = thunk_FUN_01019abc((int32)stream);
+      *keyframe = swvM3G_ReadInt32(stream);
       if (*keyframe < 0)
         swv_Throw(INTEGER_MINUS_1202);
       for (component = 0; component < sequence->componentCount; component++)
-        keyframe[component + 1] = FUN_01019a0c((int32)stream);
+        keyframe[component + 1] = swvM3G_ReadFloat32(stream);
     }
   }
   else if (encoding == 1 || encoding == 2) {
@@ -25660,19 +25587,19 @@ void swvM3G_ReadKeyframeSequence(SwvKeyframeSequence *sequence,uint8 *stream)
       swvWordArray_Construct(scale);
       swvCleanupStack_Push(swv_CleanupStack(),(int32)scale);
     }
-    FUN_010199ac((int32)stream,(int32)bias,sequence->componentCount);
-    FUN_010199ac((int32)stream,(int32)scale,sequence->componentCount);
+    swvM3G_ReadFloat32Array(stream,bias,sequence->componentCount);
+    swvM3G_ReadFloat32Array(stream,scale,sequence->componentCount);
     range = swv_fflt(encoding == 1 ? 0xff : INTEGER_65535);
     for (frame = 0; frame < sequence->keyframeCount; frame++) {
       keyframe = sequence->keyframes + words * frame;
-      *keyframe = thunk_FUN_01019abc((int32)stream);
+      *keyframe = swvM3G_ReadInt32(stream);
       if (*keyframe < 0)
         swv_Throw(INTEGER_MINUS_1202);
       for (component = 0; component < sequence->componentCount; component++) {
         if (encoding == 1)
-          quantised = FUN_01019640((int32)stream);
+          quantised = swvM3G_ReadByte(stream);
         else
-          quantised = FUN_01019a98((int32)stream);
+          quantised = swvM3G_ReadUInt16(stream);
         keyframe[component + 1] =
             swv_fadd(swv_fmul((*(uint32 **)(scale + 4))[component],swv_frdiv(range,swv_fflt(quantised))),
                      (*(uint32 **)(bias + 4))[component]);
@@ -25691,16 +25618,16 @@ void swvM3G_ReadKeyframeSequence(SwvKeyframeSequence *sequence,uint8 *stream)
    TriangleStripArray strips: the Object3D part (the IndexBuffer's superclass data;
    thunk_swvM3G_ReadObject3D), the encoding (a Byte: 0 .. 2 or 0x80 .. 0x82, else -1202, the file is bad;
    +0x20 = 1 for the implicit ones, bit 7 clear), the highest index +0x1c (0 first); implicit: startIndex
-   (+0x24, 16 bits) as a UInt32 (error -1101 above 0xffff), a Byte or a UInt16; explicit: the indices
-   array (+0x28, its data +0x2c, 16-bit entries; FUN_01019698 with 4, 1 or 2 bytes an element, sized by
+   (+0x24, 16 bits) as a UInt32 (error -1101 above 0xffff), a Byte or a UInt16; explicit: the indices array
+   (+0x28, its data +0x2c, 16-bit entries; swvM3G_ReadCount with 4, 1 or 2 bytes an element, sized by
    FUN_01023184), each a UInt32 (-1101 above 0xffff), a Byte or a UInt16, +0x1c the highest. Then the
-   stripLengths (UInt32[] into the 16-bit array +0x38, its data +0x3c and count +0x40; FUN_01019704 with
-   -1: the count read first): -1202 for a strip shorter than 3, or when the lengths add up to fewer than
-   the explicit indices (+0x30, the indices' count); for implicit indices the highest is startIndex +
-   the sum - 1. Evidence: 0x0101f3e4 - 0x0101f634 (r0 and r1 kept for the thunk: Ghidra had dropped
-   them; `subhi r0, r6, #0x80` / `cmphi r0, #2` / `blhi`, `bic r0, r0, r6, lsr #7`; `subs r12, r0,
-   #0xff00` / `subcss r12, r12, #0xff` / `blhi` the -1101; `strcc` / `strhi` the highest; `cmp r0, #3` /
-   `blcc`, `cmp r0, r6` / `blgt`). */
+   stripLengths (UInt32[] into the 16-bit array +0x38, its data +0x3c and count +0x40;
+   swvM3G_ReadUInt32ArrayAsHalfwords with -1: the count read first): -1202 for a strip shorter than 3, or
+   when the lengths add up to fewer than the explicit indices (+0x30, the indices' count); for implicit
+   indices the highest is startIndex + the sum - 1. Evidence: 0x0101f3e4 - 0x0101f634 (r0 and r1 kept for
+   the thunk: Ghidra had dropped them; `subhi r0, r6, #0x80` / `cmphi r0, #2` / `blhi`, `bic r0, r0, r6,
+   lsr #7`; `subs r12, r0, #0xff00` / `subcss r12, r12, #0xff` / `blhi` the -1101; `strcc` / `strhi` the
+   highest; `cmp r0, #3` / `blcc`, `cmp r0, r6` / `blgt`). */
 void swvM3G_ReadTriangleStripArray(uint8 *strips,uint8 *stream)
 
 {
@@ -25711,16 +25638,16 @@ void swvM3G_ReadTriangleStripArray(uint8 *strips,uint8 *stream)
   int32 sum;
 
   thunk_swvM3G_ReadObject3D(strips,stream);
-  encoding = FUN_01019640((int32)stream);
+  encoding = swvM3G_ReadByte(stream);
   if (encoding > 2 && encoding - 0x80 > 2)
     swv_Throw(INTEGER_MINUS_1202);
   *(uint32 *)(strips + 0x20) = ~(encoding >> 7) & 1;
   *(uint32 *)(strips + 0x1c) = 0;
   if (encoding == 0x80) {
-    count = FUN_01019698((int32)stream,4);
+    count = swvM3G_ReadCount(stream,4);
     FUN_01023184((int *)(strips + 0x28),count);
     for (i = 0; i < count; i++) {
-      index = FUN_01019abc((int32)stream);
+      index = swvM3G_ReadUInt32(stream);
       if (index > 0xffff)
         swv_Throw(INTEGER_MINUS_1101);
       if (*(uint32 *)(strips + 0x1c) < index)
@@ -25729,36 +25656,36 @@ void swvM3G_ReadTriangleStripArray(uint8 *strips,uint8 *stream)
     }
   }
   else if (encoding == 0x81) {
-    count = FUN_01019698((int32)stream,1);
+    count = swvM3G_ReadCount(stream,1);
     FUN_01023184((int *)(strips + 0x28),count);
     for (i = 0; i < count; i++) {
-      index = FUN_01019640((int32)stream);
+      index = swvM3G_ReadByte(stream);
       (*(uint16 **)(strips + 0x2c))[i] = (uint16)index;
       if (index > *(uint32 *)(strips + 0x1c))
         *(uint32 *)(strips + 0x1c) = index;
     }
   }
   else if (encoding == 0x82) {
-    count = FUN_01019698((int32)stream,2);
+    count = swvM3G_ReadCount(stream,2);
     FUN_01023184((int *)(strips + 0x28),count);
     for (i = 0; i < count; i++) {
-      index = FUN_01019a98((int32)stream);
+      index = swvM3G_ReadUInt16(stream);
       (*(uint16 **)(strips + 0x2c))[i] = (uint16)index;
       if (index > *(uint32 *)(strips + 0x1c))
         *(uint32 *)(strips + 0x1c) = index;
     }
   }
   else if (encoding == 0) {
-    index = FUN_01019abc((int32)stream);
+    index = swvM3G_ReadUInt32(stream);
     if (index > 0xffff)
       swv_Throw(INTEGER_MINUS_1101);
     *(uint16 *)(strips + 0x24) = (uint16)index;
   }
   else if (encoding == 1)
-    *(uint16 *)(strips + 0x24) = FUN_01019640((int32)stream);
+    *(uint16 *)(strips + 0x24) = swvM3G_ReadByte(stream);
   else if (encoding == 2)
-    *(uint16 *)(strips + 0x24) = (uint16)FUN_01019a98((int32)stream);
-  FUN_01019704((int32)stream,(int32)(strips + 0x38),-1);
+    *(uint16 *)(strips + 0x24) = (uint16)swvM3G_ReadUInt16(stream);
+  swvM3G_ReadUInt32ArrayAsHalfwords(stream,strips + 0x38,-1);
   sum = 0;
   count = *(int32 *)(strips + 0x40);
   for (i = 0; i < count; i++) {
@@ -25775,9 +25702,9 @@ void swvM3G_ReadTriangleStripArray(uint8 *strips,uint8 *stream)
 /* ==== 0x0101F640  (file offset 0x1F640)  swvM3G_ReadAnimationController ============================== */
 /* GUESS: name. M3G file format section 11.1, AnimationController (ObjectType 1): reads the record into the
    native AnimationController controller: the Object3D part (swvM3G_ReadObject3D), the speed (+0x2c) and
-   weight (+0x30) (Float32s, FUN_01019a0c), error -1202 (the file is bad; swv_Throw, which does not return)
-   for a weight below 0 or a NaN (AnimationController.setWeight's IllegalArgumentException),
-   activeIntervalStart (+0x1c) and activeIntervalEnd (+0x20) (Int32s, thunk_FUN_01019abc), -1202 when the
+   weight (+0x30) (Float32s, swvM3G_ReadFloat32), error -1202 (the file is bad; swv_Throw, which does not
+   return) for a weight below 0 or a NaN (AnimationController.setWeight's IllegalArgumentException),
+   activeIntervalStart (+0x1c) and activeIntervalEnd (+0x20) (Int32s, swvM3G_ReadInt32), -1202 when the
    start is after the end (signed; setActiveInterval's check), then referenceSequenceTime (+0x24, Float32)
    and referenceWorldTime (+0x28, Int32): the spec's fields in its order, at the offsets
    swvAnimationController_SetSpeedValue, _SetWeightValue, _SetActiveIntervalValue and _SetPositionValue
@@ -25793,33 +25720,34 @@ void swvM3G_ReadAnimationController(uint8 *controller,uint8 *stream)
   uint32 weight;
 
   swvM3G_ReadObject3D(controller,stream);
-  *(uint32 *)(controller + 0x2c) = FUN_01019a0c((int32)stream);
-  weight = FUN_01019a0c((int32)stream);
+  *(uint32 *)(controller + 0x2c) = swvM3G_ReadFloat32(stream);
+  weight = swvM3G_ReadFloat32(stream);
   *(uint32 *)(controller + 0x30) = weight;
   if ((swv_fcmp_b(weight,0), !FLOAT_GE(weight,0)))
     swv_Throw(INTEGER_MINUS_1202);
-  *(int32 *)(controller + 0x1c) = thunk_FUN_01019abc((int32)stream);
-  *(int32 *)(controller + 0x20) = thunk_FUN_01019abc((int32)stream);
+  *(int32 *)(controller + 0x1c) = swvM3G_ReadInt32(stream);
+  *(int32 *)(controller + 0x20) = swvM3G_ReadInt32(stream);
   if (*(int32 *)(controller + 0x1c) > *(int32 *)(controller + 0x20))
     swv_Throw(INTEGER_MINUS_1202);
-  *(uint32 *)(controller + 0x24) = FUN_01019a0c((int32)stream);
-  *(int32 *)(controller + 0x28) = thunk_FUN_01019abc((int32)stream);
+  *(uint32 *)(controller + 0x24) = swvM3G_ReadFloat32(stream);
+  *(int32 *)(controller + 0x28) = swvM3G_ReadInt32(stream);
 }
 
 /* ==== 0x0101F6C4  (file offset 0x1F6C4)  swvM3G_ReadFog ============================================== */
 /* GUESS: name. M3G file format section 11.7, Fog (ObjectType 7): reads the record into the native Fog fog:
-   the Object3D part (swvM3G_ReadObject3D), the colour (+0x1c, ColorRGB, FUN_01019650), the mode (+0x2c:
-   EXPONENTIAL 0x50 or LINEAR 0x51, FUN_010196cc: a byte strictly between its bounds, else -1202, the file
-   is bad); EXPONENTIAL: the density (+0x20, Float32, FUN_01019a0c; no check that it is not negative);
-   LINEAR: near (+0x24) and far (+0x28), then -1202 (swv_Throw, a tail jump) when |near - far| (swv_fsub,
-   the sign bit cleared) is at most 0x377ba882 (about 1.5e-5) or a NaN: the engine's near == far. The
-   class's M3G reader: slot +0x4 of its engine vtable 0x01002678 (constructor swvFog_Construct, made by
-   swvFog_New through the factory swvFactory_New), called by FUN_01017bc4 for each record of the type. A
-   routine Ghidra had no function for, reached only through that vtable, written from its disassembly
-   (0x0101f6c4 - 0x0101f754). Evidence: `mov r2, #0x52` / `mov r1, #0x4f` / `bl 0x010196cc`; `cmp r0,
-   #0x50` / `beq 0x0101f748` (the EXPONENTIAL read laid out after the return), `cmp r0, #0x51` / `bne`; `bl
-   0x0103f064` / `bic r0, r0, #0x80000000` / `ldr r1` (0x0101f758) / `bl 0x0103f534` (swv_fcmp_b: unordered
-   leaves C and Z clear) / `ldrls r0` (-1202, 0x0101f75c) / `popls` / `bls 0x0102f7e0`. */
+   the Object3D part (swvM3G_ReadObject3D), the colour (+0x1c, ColorRGB, swvM3G_ReadColor), the mode
+   (+0x2c: EXPONENTIAL 0x50 or LINEAR 0x51, swvM3G_ReadByteInRange: a byte strictly between its bounds,
+   else -1202, the file is bad); EXPONENTIAL: the density (+0x20, Float32, swvM3G_ReadFloat32; no check
+   that it is not negative); LINEAR: near (+0x24) and far (+0x28), then -1202 (swv_Throw, a tail jump) when
+   |near - far| (swv_fsub, the sign bit cleared) is at most 0x377ba882 (about 1.5e-5) or a NaN: the
+   engine's near == far. The class's M3G reader: slot +0x4 of its engine vtable 0x01002678 (constructor
+   swvFog_Construct, made by swvFog_New through the factory swvFactory_New), called by FUN_01017bc4 for
+   each record of the type. A routine Ghidra had no function for, reached only through that vtable, written
+   from its disassembly (0x0101f6c4 - 0x0101f754). Evidence: `mov r2, #0x52` / `mov r1, #0x4f` / `bl
+   0x010196cc`; `cmp r0, #0x50` / `beq 0x0101f748` (the EXPONENTIAL read laid out after the return), `cmp
+   r0, #0x51` / `bne`; `bl 0x0103f064` / `bic r0, r0, #0x80000000` / `ldr r1` (0x0101f758) / `bl
+   0x0103f534` (swv_fcmp_b: unordered leaves C and Z clear) / `ldrls r0` (-1202, 0x0101f75c) / `popls` /
+   `bls 0x0102f7e0`. */
 void swvM3G_ReadFog(uint8 *fog,uint8 *stream)
 
 {
@@ -25828,14 +25756,14 @@ void swvM3G_ReadFog(uint8 *fog,uint8 *stream)
   uint32 distance;
 
   swvM3G_ReadObject3D(fog,stream);
-  FUN_01019650((int32)stream,fog + 0x1c,0);
-  mode = FUN_010196cc((int32)stream,0x4f,0x52);
+  swvM3G_ReadColor(stream,fog + 0x1c,0);
+  mode = swvM3G_ReadByteInRange(stream,0x4f,0x52);
   *(uint32 *)(fog + 0x2c) = mode;
   if (mode == 0x50)
-    *(uint32 *)(fog + 0x20) = FUN_01019a0c((int32)stream);
+    *(uint32 *)(fog + 0x20) = swvM3G_ReadFloat32(stream);
   else if (mode == 0x51) {
-    *(uint32 *)(fog + 0x24) = FUN_01019a0c((int32)stream);
-    farPlane = FUN_01019a0c((int32)stream);
+    *(uint32 *)(fog + 0x24) = swvM3G_ReadFloat32(stream);
+    farPlane = swvM3G_ReadFloat32(stream);
     *(uint32 *)(fog + 0x28) = farPlane;
     distance = swv_fsub(*(uint32 *)(fog + 0x24),farPlane) & 0x7fffffff;
     if ((swv_fcmp_b(distance,WORD_HEXADECIMAL_377BA882),
@@ -25846,11 +25774,11 @@ void swvM3G_ReadFog(uint8 *fog,uint8 *stream)
 
 /* ==== 0x0101F760  (file offset 0x1F760)  swvM3G_ReadMesh ============================================= */
 /* M3G file format section 11.16, Mesh (ObjectType 14): reads the record into the native Mesh mesh: the
-   Node part (swvM3G_ReadNode), the vertex buffer (+0x88, a VertexBuffer, FUN_01019888 with 21; error
-   -1202, the file is bad, for none), then submeshCount submeshes (FUN_01019698 with 8 bytes an element):
-   for a count above 0 the index-buffer array (+0x8c, its data +0x90) and the appearance array (+0x9c, its
-   data +0xa0) sized (FUN_01023184) and zeroed (thunk_swv_memset); each submesh's index buffer (a
-   TriangleStripArray, type 11; -1202 for none) and appearance (type 3, or null), each kept by
+   Node part (swvM3G_ReadNode), the vertex buffer (+0x88, a VertexBuffer, swvM3G_ReadObjectReference with
+   21; error -1202, the file is bad, for none), then submeshCount submeshes (swvM3G_ReadCount with 8 bytes
+   an element): for a count above 0 the index-buffer array (+0x8c, its data +0x90) and the appearance array
+   (+0x9c, its data +0xa0) sized (FUN_01023184) and zeroed (thunk_swv_memset); each submesh's index buffer
+   (a TriangleStripArray, type 11; -1202 for none) and appearance (type 3, or null), each kept by
    swv_AssignReference (a reference assignment on the interface pointers, +4). swvM3G_ReadSkinnedMesh reads
    its Mesh part with it. Evidence: 0x0101f760 - 0x0101f8a4 (r0 and r1 kept for swvM3G_ReadNode: Ghidra had
    dropped them; `ble` past the sizing, `mov r5, r7, lsl #2` the bytes zeroed, the `blt` loop reloading
@@ -25865,7 +25793,7 @@ void swvM3G_ReadMesh(uint8 *mesh,uint8 *stream)
 
   swvM3G_ReadNode(mesh,stream);
   old = *(uint8 **)(mesh + 0x88);
-  object = (uint8 *)FUN_01019888((int32)stream,0x15);
+  object = swvM3G_ReadObjectReference(stream,0x15);
   object = swv_AssignReference(old != NULL ? old + 4 : NULL,
                                object != NULL ? object + 4 : NULL);
   if (object != NULL)
@@ -25873,7 +25801,7 @@ void swvM3G_ReadMesh(uint8 *mesh,uint8 *stream)
   *(uint8 **)(mesh + 0x88) = object;
   if (object == NULL)
     swv_Throw(INTEGER_MINUS_1202);
-  count = FUN_01019698((int32)stream,8);
+  count = swvM3G_ReadCount(stream,8);
   if (count > 0) {
     FUN_01023184((int *)(mesh + 0x8c),count);
     thunk_swv_memset(*(uint32 *)(mesh + 0x90),0,count << 2);
@@ -25882,7 +25810,7 @@ void swvM3G_ReadMesh(uint8 *mesh,uint8 *stream)
   }
   for (i = 0; i < count; i++) {
     old = *(uint8 **)(*(uint8 **)(mesh + 0x90) + i * 4);
-    object = (uint8 *)FUN_01019888((int32)stream,0xb);
+    object = swvM3G_ReadObjectReference(stream,0xb);
     object = swv_AssignReference(old != NULL ? old + 4 : NULL,
                                  object != NULL ? object + 4 : NULL);
     if (object != NULL)
@@ -25891,7 +25819,7 @@ void swvM3G_ReadMesh(uint8 *mesh,uint8 *stream)
     if (object == NULL)
       swv_Throw(INTEGER_MINUS_1202);
     old = *(uint8 **)(*(uint8 **)(mesh + 0xa0) + i * 4);
-    object = (uint8 *)FUN_01019888((int32)stream,3);
+    object = swvM3G_ReadObjectReference(stream,3);
     object = swv_AssignReference(old != NULL ? old + 4 : NULL,
                                  object != NULL ? object + 4 : NULL);
     if (object != NULL)
@@ -25905,14 +25833,14 @@ void swvM3G_ReadMesh(uint8 *mesh,uint8 *stream)
    native node: the Transformable part (swvM3G_ReadTransformable); error -1202 (the file is bad) unless bit
    1 of the word at +0x40 of the object the node's +0x20 +0x28 points to is set (GUESS: the record's class
    must be a Node class); then, in the file's order, enableRendering (swvNode_SetRenderingEnableValue) and
-   enablePicking (swvNode_SetPickingEnableValue) (Booleans, FUN_01019618), alphaFactor (a Byte,
-   FUN_01019640: byte / 255, a float at +0x28), scope (+0x2c, FUN_01019abc) and hasAlignment; with an
-   alignment, zTarget and yTarget (NONE 0x90 .. Z_AXIS 0x94, FUN_010196cc) and zReference and yReference
-   (Nodes or null, FUN_0101981c with 1), set by swvNode_SetAlignmentValue (Node.setAlignment(zRef, zTarget,
-   yRef, yTarget)). Called for their Node part by swvM3G_ReadGroup, swvM3G_ReadLight, swvM3G_ReadMesh,
-   swvM3G_ReadCamera and swvM3G_ReadSprite3D. Evidence: 0x0101f8ac - 0x0101f98c (r0 and r1 kept for
-   swvM3G_ReadTransformable: Ghidra had dropped them; `tst r0, #2` / `bleq` the error; r6, r7 the targets,
-   r8 the first reference, `str r7, [sp]` the fifth argument). */
+   enablePicking (swvNode_SetPickingEnableValue) (Booleans, swvM3G_ReadBoolean), alphaFactor (a Byte,
+   swvM3G_ReadByte: byte / 255, a float at +0x28), scope (+0x2c, swvM3G_ReadUInt32) and hasAlignment; with
+   an alignment, zTarget and yTarget (NONE 0x90 .. Z_AXIS 0x94, swvM3G_ReadByteInRange) and zReference and
+   yReference (Nodes or null, swvM3G_ReadNodeReference with 1), set by swvNode_SetAlignmentValue
+   (Node.setAlignment(zRef, zTarget, yRef, yTarget)). Called for their Node part by swvM3G_ReadGroup,
+   swvM3G_ReadLight, swvM3G_ReadMesh, swvM3G_ReadCamera and swvM3G_ReadSprite3D. Evidence: 0x0101f8ac -
+   0x0101f98c (r0 and r1 kept for swvM3G_ReadTransformable: Ghidra had dropped them; `tst r0, #2` / `bleq`
+   the error; r6, r7 the targets, r8 the first reference, `str r7, [sp]` the fifth argument). */
 void swvM3G_ReadNode(uint8 *node,uint8 *stream)
 
 {
@@ -25923,22 +25851,22 @@ void swvM3G_ReadNode(uint8 *node,uint8 *stream)
   swvM3G_ReadTransformable(node,stream);
   if ((*(uint32 *)(*(uint8 **)(*(uint8 **)(node + 0x20) + 0x28) + 0x40) & 2) == 0)
     swv_Throw(INTEGER_MINUS_1202);
-  swvNode_SetRenderingEnableValue(node,(int32)FUN_01019618((int32)stream));
-  swvNode_SetPickingEnableValue(node,(int32)FUN_01019618((int32)stream));
-  *(uint32 *)(node + 0x28) = swv_fdiv(swv_fflt(FUN_01019640((int32)stream)),FLOAT_255);
-  *(uint32 *)(node + 0x2c) = FUN_01019abc((int32)stream);
-  if (FUN_01019618((int32)stream) != 0) {
-    zTarget = FUN_010196cc((int32)stream,0x8f,0x95);
-    yTarget = FUN_010196cc((int32)stream,0x8f,0x95);
-    zReference = (uint8 *)FUN_0101981c((int32)stream,1);
-    swvNode_SetAlignmentValue(node,zReference,zTarget,(uint8 *)FUN_0101981c((int32)stream,1),yTarget);
+  swvNode_SetRenderingEnableValue(node,(int32)swvM3G_ReadBoolean(stream));
+  swvNode_SetPickingEnableValue(node,(int32)swvM3G_ReadBoolean(stream));
+  *(uint32 *)(node + 0x28) = swv_fdiv(swv_fflt(swvM3G_ReadByte(stream)),FLOAT_255);
+  *(uint32 *)(node + 0x2c) = swvM3G_ReadUInt32(stream);
+  if (swvM3G_ReadBoolean(stream) != 0) {
+    zTarget = swvM3G_ReadByteInRange(stream,0x8f,0x95);
+    yTarget = swvM3G_ReadByteInRange(stream,0x8f,0x95);
+    zReference = swvM3G_ReadNodeReference(stream,1);
+    swvNode_SetAlignmentValue(node,zReference,zTarget,swvM3G_ReadNodeReference(stream,1),yTarget);
   }
 }
 
 /* ==== 0x0101F998  (file offset 0x1F998)  swvM3G_ReadExternalReference ================================ */
 /* GUESS: name. M3G file format section 10.2, External Reference (ObjectType 255): reads the record into
    the native external reference reference: no superclass data (no Object3D part, as the spec says), only
-   the URI (a String: FUN_01019afc reads the UTF-8 bytes into the engine string at +0xc, which the
+   the URI (a String: swvM3G_ReadString reads the UTF-8 bytes into the engine string at +0xc, which the
    constructor swvExternalReference_Construct makes; a tail jump). The class's M3G reader: slot +0x4 of its
    engine vtable 0x0100272C (made by swvExternalReference_New, the factory swvFactory_New's type 255
    entry), called by FUN_01017ccc for each record of the external-reference section. A routine Ghidra had
@@ -25947,15 +25875,15 @@ void swvM3G_ReadNode(uint8 *node,uint8 *stream)
 void swvM3G_ReadExternalReference(uint8 *reference,uint8 *stream)
 
 {
-  FUN_01019afc((int32)stream,(uint32)(reference + 0xc));
+  swvM3G_ReadString(stream,reference + 0xc);
 }
 
 /* ==== 0x0101F9A8  (file offset 0x1F9A8)  swvM3G_ReadGroup ============================================ */
 /* M3G file format section 11.9, Group (ObjectType 9): reads the record into the native Group group: the
-   Node part (swvM3G_ReadNode), then the children (ObjectIndex[]: a count, FUN_01019698 with 4 bytes an
-   element, then each a Node, FUN_0101981c with 0), each added by swvGroup_AddChildValue. swvM3G_ReadWorld
-   reads its Group part with it. Evidence: 0x0101f9a8 - 0x0101f9f4 (r0 and r1 kept for swvM3G_ReadNode:
-   Ghidra had dropped them; the `blt` loop on the count). */
+   Node part (swvM3G_ReadNode), then the children (ObjectIndex[]: a count, swvM3G_ReadCount with 4 bytes an
+   element, then each a Node, swvM3G_ReadNodeReference with 0), each added by swvGroup_AddChildValue.
+   swvM3G_ReadWorld reads its Group part with it. Evidence: 0x0101f9a8 - 0x0101f9f4 (r0 and r1 kept for
+   swvM3G_ReadNode: Ghidra had dropped them; the `blt` loop on the count). */
 void swvM3G_ReadGroup(uint8 *group,uint8 *stream)
 
 {
@@ -25963,29 +25891,29 @@ void swvM3G_ReadGroup(uint8 *group,uint8 *stream)
   int32 i;
 
   swvM3G_ReadNode(group,stream);
-  count = FUN_01019698((int32)stream,4);
+  count = swvM3G_ReadCount(stream,4);
   for (i = 0; i < count; i++)
-    swvGroup_AddChildValue(group,(uint8 *)FUN_0101981c((int32)stream,0));
+    swvGroup_AddChildValue(group,swvM3G_ReadNodeReference(stream,0));
 }
 
 /* ==== 0x0101F9F8  (file offset 0x1F9F8)  swvM3G_ReadLight ============================================ */
 /* M3G file format section 11.13, Light (ObjectType 12): reads the record into the native Light light: the
    Node part (swvM3G_ReadNode), the attenuations constant, linear and quadratic (+0x88, +0x8c, +0x90,
-   Float32s, FUN_01019a0c), error -1202 (the file is bad) when one is negative or all three are 0 (as
-   Light.setAttenuation); the colour (+0x94, ColorRGB, FUN_01019650), the mode (+0xa4: AMBIENT 0x80 ..
-   SPOT 0x83, FUN_010196cc), the intensity (+0x98), the spot angle (+0x9c, 0 .. 90, else -1202) and the
-   spot exponent (+0xa0, 0 .. 128, else -1202), as Light.setSpotAngle / setSpotExponent. Evidence:
+   Float32s, swvM3G_ReadFloat32), error -1202 (the file is bad) when one is negative or all three are 0 (as
+   Light.setAttenuation); the colour (+0x94, ColorRGB, swvM3G_ReadColor), the mode (+0xa4: AMBIENT 0x80 ..
+   SPOT 0x83, swvM3G_ReadByteInRange), the intensity (+0x98), the spot angle (+0x9c, 0 .. 90, else -1202)
+   and the spot exponent (+0xa0, 0 .. 128, else -1202), as Light.setSpotAngle / setSpotExponent. Evidence:
    0x0101f9f8 - 0x0101fb1c (r0 and r1 kept for swvM3G_ReadNode: Ghidra had dropped them; `bl 0x0103f534`
    (swv_fcmp_b) / `movcs` / `blcs` the chain, `blcc` the error; `bl 0x0103f428` (swv_fcmp_a, equality) /
    `moveq` / `bleq`; for the spot values `bcc` and, after swv_fcmp_c, `bls` past the error; GUESS: an
-   unordered compare sets the carry, as __aeabi_cfcmple; FUN_01019a0c refuses NaNs anyway). */
+   unordered compare sets the carry, as __aeabi_cfcmple; swvM3G_ReadFloat32 refuses NaNs anyway). */
 void swvM3G_ReadLight(uint8 *light,uint8 *stream)
 
 {
   swvM3G_ReadNode(light,stream);
-  *(uint32 *)(light + 0x88) = FUN_01019a0c((int32)stream);
-  *(uint32 *)(light + 0x8c) = FUN_01019a0c((int32)stream);
-  *(uint32 *)(light + 0x90) = FUN_01019a0c((int32)stream);
+  *(uint32 *)(light + 0x88) = swvM3G_ReadFloat32(stream);
+  *(uint32 *)(light + 0x8c) = swvM3G_ReadFloat32(stream);
+  *(uint32 *)(light + 0x90) = swvM3G_ReadFloat32(stream);
   if ((swv_fcmp_b(*(uint32 *)(light + 0x88),0), *(float *)(light + 0x88) < 0.0f) ||
       (swv_fcmp_b(*(uint32 *)(light + 0x8c),0), *(float *)(light + 0x8c) < 0.0f) ||
       (swv_fcmp_b(*(uint32 *)(light + 0x90),0), *(float *)(light + 0x90) < 0.0f))
@@ -25994,14 +25922,14 @@ void swvM3G_ReadLight(uint8 *light,uint8 *stream)
       (swv_fcmp_a(*(uint32 *)(light + 0x8c),0), *(float *)(light + 0x8c) == 0.0f) &&
       (swv_fcmp_a(*(uint32 *)(light + 0x90),0), *(float *)(light + 0x90) == 0.0f))
     swv_Throw(INTEGER_MINUS_1202);
-  FUN_01019650((int32)stream,light + 0x94,0);
-  *(int32 *)(light + 0xa4) = FUN_010196cc((int32)stream,0x7f,0x84);
-  *(uint32 *)(light + 0x98) = FUN_01019a0c((int32)stream);
-  *(uint32 *)(light + 0x9c) = FUN_01019a0c((int32)stream);
+  swvM3G_ReadColor(stream,light + 0x94,0);
+  *(int32 *)(light + 0xa4) = swvM3G_ReadByteInRange(stream,0x7f,0x84);
+  *(uint32 *)(light + 0x98) = swvM3G_ReadFloat32(stream);
+  *(uint32 *)(light + 0x9c) = swvM3G_ReadFloat32(stream);
   if ((swv_fcmp_b(*(uint32 *)(light + 0x9c),0), *(float *)(light + 0x9c) < 0.0f) ||
       (swv_fcmp_c(*(uint32 *)(light + 0x9c),FLOAT_90), !(*(float *)(light + 0x9c) <= 90.0f)))
     swv_Throw(INTEGER_MINUS_1202);
-  *(uint32 *)(light + 0xa0) = FUN_01019a0c((int32)stream);
+  *(uint32 *)(light + 0xa0) = swvM3G_ReadFloat32(stream);
   if ((swv_fcmp_b(*(uint32 *)(light + 0xa0),0), *(float *)(light + 0xa0) < 0.0f) ||
       (swv_fcmp_c(*(uint32 *)(light + 0xa0),0x43000000), !(*(float *)(light + 0xa0) <= 128.0f)))
     swv_Throw(INTEGER_MINUS_1202);
@@ -26009,13 +25937,14 @@ void swvM3G_ReadLight(uint8 *light,uint8 *stream)
 
 /* ==== 0x0101FB28  (file offset 0x1FB28)  swvM3G_ReadWorld ============================================ */
 /* M3G file format section 11.30, World (ObjectType 22): reads the record into the native World world: the
-   Group part (swvM3G_ReadGroup), the active camera (+0x88, a Camera or null, FUN_01019888 with 5) and the
-   background (+0x8c, a Background or null, FUN_01019888 with 4), each kept by swv_AssignReference (a
-   reference assignment on the objects' interface pointers, +4: the new one's count up, the old one
-   released); then the depths of the World's subtree are cached anew (swvNode_SetDepth(world, -1): the
-   World 0, its children 1, ...; a tail jump). Evidence: 0x0101fb28 - 0x0101fba4 (r0 and r1 kept for
-   swvM3G_ReadGroup: Ghidra had dropped them; `movs r1, r0` / `addne r1, r0, #4`, `subne r0, r0, #4`; `mvn
-   r1, #0` / `b 0x01026614`: Ghidra had pasted swvNode_SetDepth's code here). */
+   Group part (swvM3G_ReadGroup), the active camera (+0x88, a Camera or null, swvM3G_ReadObjectReference
+   with 5) and the background (+0x8c, a Background or null, swvM3G_ReadObjectReference with 4), each kept
+   by swv_AssignReference (a reference assignment on the objects' interface pointers, +4: the new one's
+   count up, the old one released); then the depths of the World's subtree are cached anew
+   (swvNode_SetDepth(world, -1): the World 0, its children 1, ...; a tail jump). Evidence: 0x0101fb28 -
+   0x0101fba4 (r0 and r1 kept for swvM3G_ReadGroup: Ghidra had dropped them; `movs r1, r0` / `addne r1, r0,
+   #4`, `subne r0, r0, #4`; `mvn r1, #0` / `b 0x01026614`: Ghidra had pasted swvNode_SetDepth's code here).
+   */
 void swvM3G_ReadWorld(uint8 *world,uint8 *stream)
 
 {
@@ -26024,14 +25953,14 @@ void swvM3G_ReadWorld(uint8 *world,uint8 *stream)
 
   swvM3G_ReadGroup(world,stream);
   old = *(uint8 **)(world + 0x88);
-  object = (uint8 *)FUN_01019888((int32)stream,5);
+  object = swvM3G_ReadObjectReference(stream,5);
   object = swv_AssignReference(old != NULL ? old + 4 : NULL,
                                object != NULL ? object + 4 : NULL);
   if (object != NULL)
     object -= 4;
   *(uint8 **)(world + 0x88) = object;
   old = *(uint8 **)(world + 0x8c);
-  object = (uint8 *)FUN_01019888((int32)stream,4);
+  object = swvM3G_ReadObjectReference(stream,4);
   object = swv_AssignReference(old != NULL ? old + 4 : NULL,
                                object != NULL ? object + 4 : NULL);
   if (object != NULL)
@@ -26043,18 +25972,18 @@ void swvM3G_ReadWorld(uint8 *world,uint8 *stream)
 /* ==== 0x0101FBA8  (file offset 0x1FBA8)  swvM3G_ReadCamera =========================================== */
 /* M3G file format section 11.5, Camera (ObjectType 5): reads the record into the native Camera camera: the
    Node part (swvM3G_ReadNode), the projection type (+0x88: GENERIC 0x30, PARALLEL 0x31, PERSPECTIVE 0x32,
-   FUN_010196cc). GENERIC: the projection matrix (+0x94, FUN_0101977c, which also classifies it in its word
-   16, +0xd4; a tail jump, whose code Ghidra had pasted here). Otherwise (Float32s, FUN_01019a0c) the
-   height for PARALLEL (+0xdc, above 0) or fovy for PERSPECTIVE (+0xd8, above 0 and below 180), then the
-   aspect ratio (+0xe0, above 0), near (+0xe4) and far (+0xe8), whose difference must pass 0x377BA882
-   (about 1.5e-5) either way; for PERSPECTIVE both near and far above 0 (Camera.setPerspective /
-   setParallel: IllegalArgumentException); else -1202 (the file is bad; the last a tail jump to
-   swv_Throw, whose code Ghidra had pasted here). Evidence: 0x0101fba8 - 0x0101fcb8 (r0 and r1 kept for
-   swvM3G_ReadNode: Ghidra had dropped them; `addeq r1, r4, #0x94` / `beq 0x0101977c`; `bl 0x0103f534`
-   (swv_fcmp_b) / `bhi` past the error and `bls` / `blls` to it, `bl 0x0103f59c` (swv_fcmp_c) with the
-   float 180.0 (HIGH_WORD_OF_DOUBLE_5_POINT_629499534_TIMES_TEN_TO_THE_15, 0x43340000) / `bcc` past it;
-   `bl 0x0103f064` (swv_fsub) / `bic r0, r0, #0x80000000`; GUESS: an unordered compare sets the carry, as
-   __aeabi_cfcmple; FUN_01019a0c refuses NaNs anyway). */
+   swvM3G_ReadByteInRange). GENERIC: the projection matrix (+0x94, swvM3G_ReadMatrix, which also classifies
+   it in its word 16, +0xd4; a tail jump, whose code Ghidra had pasted here). Otherwise (Float32s,
+   swvM3G_ReadFloat32) the height for PARALLEL (+0xdc, above 0) or fovy for PERSPECTIVE (+0xd8, above 0 and
+   below 180), then the aspect ratio (+0xe0, above 0), near (+0xe4) and far (+0xe8), whose difference must
+   pass 0x377BA882 (about 1.5e-5) either way; for PERSPECTIVE both near and far above 0
+   (Camera.setPerspective / setParallel: IllegalArgumentException); else -1202 (the file is bad; the last a
+   tail jump to swv_Throw, whose code Ghidra had pasted here). Evidence: 0x0101fba8 - 0x0101fcb8 (r0 and r1
+   kept for swvM3G_ReadNode: Ghidra had dropped them; `addeq r1, r4, #0x94` / `beq 0x0101977c`; `bl
+   0x0103f534` (swv_fcmp_b) / `bhi` past the error and `bls` / `blls` to it, `bl 0x0103f59c` (swv_fcmp_c)
+   with the float 180.0 (HIGH_WORD_OF_DOUBLE_5_POINT_629499534_TIMES_TEN_TO_THE_15, 0x43340000) / `bcc`
+   past it; `bl 0x0103f064` (swv_fsub) / `bic r0, r0, #0x80000000`; GUESS: an unordered compare sets the
+   carry, as __aeabi_cfcmple; swvM3G_ReadFloat32 refuses NaNs anyway). */
 void swvM3G_ReadCamera(uint8 *camera,uint8 *stream)
 
 {
@@ -26063,29 +25992,29 @@ void swvM3G_ReadCamera(uint8 *camera,uint8 *stream)
   uint32 epsilon = WORD_HEXADECIMAL_377BA882;
 
   swvM3G_ReadNode(camera,stream);
-  projection = FUN_010196cc((int32)stream,0x2f,0x33);
+  projection = swvM3G_ReadByteInRange(stream,0x2f,0x33);
   *(int32 *)(camera + 0x88) = projection;
   if (projection == 0x30)
-    FUN_0101977c((int32)stream,(uint32 *)(camera + 0x94));
+    swvM3G_ReadMatrix(stream,(uint32 *)(camera + 0x94));
   else {
     if (projection == 0x31) {
-      *(uint32 *)(camera + 0xdc) = FUN_01019a0c((int32)stream);
+      *(uint32 *)(camera + 0xdc) = swvM3G_ReadFloat32(stream);
       if (swv_fcmp_b(*(uint32 *)(camera + 0xdc),0), *(float *)(camera + 0xdc) <= 0.0f)
         swv_Throw(INTEGER_MINUS_1202);
     }
     else {
-      *(uint32 *)(camera + 0xd8) = FUN_01019a0c((int32)stream);
+      *(uint32 *)(camera + 0xd8) = swvM3G_ReadFloat32(stream);
       if ((swv_fcmp_b(*(uint32 *)(camera + 0xd8),0), *(float *)(camera + 0xd8) <= 0.0f) ||
           (swv_fcmp_c(*(uint32 *)(camera + 0xd8),
                       HIGH_WORD_OF_DOUBLE_5_POINT_629499534_TIMES_TEN_TO_THE_15),
            !(*(float *)(camera + 0xd8) < 180.0f)))
         swv_Throw(INTEGER_MINUS_1202);
     }
-    *(uint32 *)(camera + 0xe0) = FUN_01019a0c((int32)stream);
+    *(uint32 *)(camera + 0xe0) = swvM3G_ReadFloat32(stream);
     if (swv_fcmp_b(*(uint32 *)(camera + 0xe0),0), *(float *)(camera + 0xe0) <= 0.0f)
       swv_Throw(INTEGER_MINUS_1202);
-    *(uint32 *)(camera + 0xe4) = FUN_01019a0c((int32)stream);
-    *(uint32 *)(camera + 0xe8) = FUN_01019a0c((int32)stream);
+    *(uint32 *)(camera + 0xe4) = swvM3G_ReadFloat32(stream);
+    *(uint32 *)(camera + 0xe8) = swvM3G_ReadFloat32(stream);
     difference = swv_fsub(*(uint32 *)(camera + 0xe4),*(uint32 *)(camera + 0xe8)) & 0x7fffffff;
     if (swv_fcmp_b(difference,epsilon), *(float *)&difference <= *(float *)&epsilon)
       swv_Throw(INTEGER_MINUS_1202);
@@ -26098,15 +26027,15 @@ void swvM3G_ReadCamera(uint8 *camera,uint8 *stream)
 
 /* ==== 0x0101FCCC  (file offset 0x1FCCC)  swvM3G_ReadSprite3D ========================================= */
 /* GUESS: name. M3G file format section 11.23, Sprite (ObjectType 18; JSR-184 1.1's Sprite3D): reads the
-   record into the native Sprite3D sprite: the Node part (swvM3G_ReadNode), the image (+0x98, FUN_010197c4
-   with 0: an Image2D or Swerve's type 23) and the appearance (+0x9c, FUN_01019888 with 3), each kept by
-   swv_AssignReference (a reference assignment on the interface pointers, +4), error -1202 (the file is
-   bad) for none (Sprite3D(scaled, image, appearance): NullPointerException); isScaled (+0xa0, a Boolean),
-   then the crop rectangle cropX (+0x90), cropY (+0x94), cropWidth (+0x8c) and cropHeight (+0x88) (Int32s,
-   thunk_FUN_01019abc), error -1202 when the width or height is more than 1024 either way (swv_Abs, the
-   magnitude; Sprite3D.setCrop: IllegalArgumentException). Evidence: 0x0101fccc - 0x0101fdbc (r0 and r1
-   kept for swvM3G_ReadNode: Ghidra had dropped them; the `str` order of the four words, `cmp r0, #0x400` /
-   `bgt`, `ble` past the error). */
+   record into the native Sprite3D sprite: the Node part (swvM3G_ReadNode), the image (+0x98,
+   swvM3G_ReadImageReference with 0: an Image2D or Swerve's type 23) and the appearance (+0x9c,
+   swvM3G_ReadObjectReference with 3), each kept by swv_AssignReference (a reference assignment on the
+   interface pointers, +4), error -1202 (the file is bad) for none (Sprite3D(scaled, image, appearance):
+   NullPointerException); isScaled (+0xa0, a Boolean), then the crop rectangle cropX (+0x90), cropY
+   (+0x94), cropWidth (+0x8c) and cropHeight (+0x88) (Int32s, swvM3G_ReadInt32), error -1202 when the width
+   or height is more than 1024 either way (swv_Abs, the magnitude; Sprite3D.setCrop:
+   IllegalArgumentException). Evidence: 0x0101fccc - 0x0101fdbc (r0 and r1 kept for swvM3G_ReadNode: Ghidra
+   had dropped them; the `str` order of the four words, `cmp r0, #0x400` / `bgt`, `ble` past the error). */
 void swvM3G_ReadSprite3D(uint8 *sprite,uint8 *stream)
 
 {
@@ -26115,7 +26044,7 @@ void swvM3G_ReadSprite3D(uint8 *sprite,uint8 *stream)
 
   swvM3G_ReadNode(sprite,stream);
   old = *(uint8 **)(sprite + 0x98);
-  object = (uint8 *)FUN_010197c4((int32)stream,0);
+  object = swvM3G_ReadImageReference(stream,0);
   object = swv_AssignReference(old != NULL ? old + 4 : NULL,
                                object != NULL ? object + 4 : NULL);
   if (object != NULL)
@@ -26124,7 +26053,7 @@ void swvM3G_ReadSprite3D(uint8 *sprite,uint8 *stream)
   if (object == NULL)
     swv_Throw(INTEGER_MINUS_1202);
   old = *(uint8 **)(sprite + 0x9c);
-  object = (uint8 *)FUN_01019888((int32)stream,3);
+  object = swvM3G_ReadObjectReference(stream,3);
   object = swv_AssignReference(old != NULL ? old + 4 : NULL,
                                object != NULL ? object + 4 : NULL);
   if (object != NULL)
@@ -26132,11 +26061,11 @@ void swvM3G_ReadSprite3D(uint8 *sprite,uint8 *stream)
   *(uint8 **)(sprite + 0x9c) = object;
   if (object == NULL)
     swv_Throw(INTEGER_MINUS_1202);
-  *(int32 *)(sprite + 0xa0) = FUN_01019618((int32)stream);
-  *(int32 *)(sprite + 0x90) = thunk_FUN_01019abc((int32)stream);
-  *(int32 *)(sprite + 0x94) = thunk_FUN_01019abc((int32)stream);
-  *(int32 *)(sprite + 0x8c) = thunk_FUN_01019abc((int32)stream);
-  *(int32 *)(sprite + 0x88) = thunk_FUN_01019abc((int32)stream);
+  *(int32 *)(sprite + 0xa0) = swvM3G_ReadBoolean(stream);
+  *(int32 *)(sprite + 0x90) = swvM3G_ReadInt32(stream);
+  *(int32 *)(sprite + 0x94) = swvM3G_ReadInt32(stream);
+  *(int32 *)(sprite + 0x8c) = swvM3G_ReadInt32(stream);
+  *(int32 *)(sprite + 0x88) = swvM3G_ReadInt32(stream);
   if (swv_Abs(*(int32 *)(sprite + 0x8c)) > 0x400 || swv_Abs(*(int32 *)(sprite + 0x88)) > 0x400)
     swv_Throw(INTEGER_MINUS_1202);
 }
@@ -35059,16 +34988,16 @@ uint8 *swvCleanupFrame_Construct(uint8 *frame)
 }
 
 /* ==== 0x01029268  (file offset 0x29268)  swvM3GRecord_Construct ====================================== */
-/* GUESS: name. Constructs the M3G reader's record stream (its +0x7c; 0x24 bytes, swv_types.h),
-   everything inline: its vtable 0x01002554 (+0 swvM3GRecord_Destroy), at +4 an engine byte array for
-   the record's bytes (swvArray_Construct's work: the base vtable 0x01001EAC, items, count and capacity
-   0; then the byte array's vtable 0x01001FAC), and the read position (+0x14), the write position
-   (+0x18) and the pointers to the reader's object table (+0x1c) and referenced flags (+0x20) 0. The
-   record is M3G file format section 7's Data: swvM3GRecord_Begin sizes it to the record's Length,
-   swvM3GRecord_Append fills it, the readers (FUN_01019bd4 a Byte, FUN_010198c8 an ObjectIndex, ...)
-   take it in order. Its one caller is swvM3GReader_Construct. r0 is left the record, unread, hence
-   void. Evidence: 0x01029268 - 0x010292a8 (`stm r0, {r1, r2}`, `str r2` at #8, #0xc, #0x10, `str r3,
-   [r0, #4]`, `str r2` at #0x14, #0x18, #0x1c, #0x20, `bx lr`). */
+/* GUESS: name. Constructs the M3G reader's record stream (its +0x7c; 0x24 bytes, swv_types.h), everything
+   inline: its vtable 0x01002554 (+0 swvM3GRecord_Destroy), at +4 an engine byte array for the record's
+   bytes (swvArray_Construct's work: the base vtable 0x01001EAC, items, count and capacity 0; then the byte
+   array's vtable 0x01001FAC), and the read position (+0x14), the write position (+0x18) and the pointers
+   to the reader's object table (+0x1c) and referenced flags (+0x20) 0. The record is M3G file format
+   section 7's Data: swvM3GRecord_Begin sizes it to the record's Length, swvM3GRecord_Append fills it, the
+   readers (swvM3GRecord_ReadByte a Byte, swvM3G_ReadObjectIndex an ObjectIndex, ...) take it in order. Its
+   one caller is swvM3GReader_Construct. r0 is left the record, unread, hence void. Evidence: 0x01029268 -
+   0x010292a8 (`stm r0, {r1, r2}`, `str r2` at #8, #0xc, #0x10, `str r3, [r0, #4]`, `str r2` at #0x14,
+   #0x18, #0x1c, #0x20, `bx lr`). */
 void swvM3GRecord_Construct(uint8 *record)
 
 {

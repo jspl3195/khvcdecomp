@@ -414,7 +414,7 @@ int FUN_01003be8(int param_1,undefined4 param_2,int param_3,undefined4 param_4);
 int32 swvObject3D_AnimateValue(uint8 *object,int32 worldTime,int32 pass);   /* 0x01003C38 JSR-184 1.1, see swv21brew.c */
 void FUN_0100400c(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
 void FUN_0100406c(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
-void FUN_010040cc(int *param_1,undefined1 *param_2,undefined4 param_3,undefined4 param_4);
+void swvByteArray_Append(uint8 *array,const uint8 *value);   /* 0x010040CC GUESS: name, see swv21brew.c */
 void FUN_0100412c(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
 SwvSkinBoneSet * swvSkin_AppendBoneSet(uint8 *list,const SwvSkinBoneSet *boneSet);   /* 0x0100418C GUESS: name, see swv21brew.c */
 uint32 swvExt_AddRef(SwvExtObject *object);   /* 0x010041EC GUESS: name, see swv21brew.c */
@@ -753,27 +753,27 @@ void FUN_010181e4(int param_1,int param_2);
 void swvTransformable_UpdateComposite(uint8 *transformable);   /* 0x010183B0 GUESS: name, see swv21brew.c */
 void FUN_01018460(int param_1);
 void swv_Vec3Rescale(int32 *vector);   /* 0x0101956C GUESS: name, see swv21brew.c */
-bool FUN_01019618(int param_1);
-undefined1 FUN_01019640(int param_1);
-void FUN_01019650(undefined4 param_1,undefined1 *param_2,int param_3);
-int FUN_01019698(int param_1,int param_2);
-uint FUN_010196cc(undefined4 param_1,uint param_2,uint param_3);
-void FUN_01019704(undefined4 param_1,int param_2,int param_3,undefined4 param_4);
-int FUN_01019764(void);
-uint thunk_FUN_01019abc(undefined4 param_1);
-void FUN_0101977c(int param_1,uint *param_2);
-int FUN_010197c4(undefined4 param_1,int param_2);
-int FUN_0101981c(undefined4 param_1,int param_2);
-int FUN_01019888(undefined4 param_1,int param_2);
-undefined4 FUN_010198c8(int param_1);
+int32 swvM3G_ReadBoolean(uint8 *stream);   /* 0x01019618 GUESS: name, see swv21brew.c */
+uint8 swvM3G_ReadByte(uint8 *stream);   /* 0x01019640 GUESS: name, see swv21brew.c */
+void swvM3G_ReadColor(uint8 *stream,uint8 *colour,int32 withAlpha);   /* 0x01019650 GUESS: name, see swv21brew.c */
+uint32 swvM3G_ReadCount(uint8 *stream,int32 elementSize);   /* 0x01019698 GUESS: name, see swv21brew.c */
+uint8 swvM3G_ReadByteInRange(uint8 *stream,uint32 above,uint32 below);   /* 0x010196CC GUESS: name, see swv21brew.c */
+void swvM3G_ReadUInt32ArrayAsHalfwords(uint8 *stream,uint8 *array,int32 count);   /* 0x01019704 GUESS: name, see swv21brew.c */
+int16 swvM3G_ReadInt16(uint8 *stream);   /* 0x01019764 GUESS: name, see swv21brew.c */
+int32 swvM3G_ReadInt32(uint8 *stream);   /* 0x01019778 GUESS: name, see swv21brew.c */
+int32 swvM3G_ReadMatrix(uint8 *stream,uint32 *matrix);   /* 0x0101977C GUESS: name, see swv21brew.c */
+uint8 *swvM3G_ReadImageReference(uint8 *stream,int32 allowDepth);   /* 0x010197C4 GUESS: name, see swv21brew.c */
+uint8 *swvM3G_ReadNodeReference(uint8 *stream,int32 allowWorld);   /* 0x0101981C GUESS: name, see swv21brew.c */
+uint8 *swvM3G_ReadObjectReference(uint8 *stream,int32 type);   /* 0x01019888 GUESS: name, see swv21brew.c */
+uint8 *swvM3G_ReadObjectIndex(uint8 *stream);   /* 0x010198C8 GUESS: name, see swv21brew.c */
 void swvM3G_ReadPixel(uint8 *stream,int32 format,uint16 *colour,uint8 *alpha);   /* 0x01019920 GUESS: name, see swv21brew.c */
-void FUN_010199ac(undefined4 param_1,int param_2,int param_3,undefined4 param_4);
-uint FUN_01019a0c(int param_1);
-uint FUN_01019a98(undefined4 param_1);
-uint FUN_01019abc(undefined4 param_1);
-void FUN_01019afc(int param_1,int param_2);
-void FUN_01019ba4(undefined4 param_1,undefined4 *param_2);
-undefined1 FUN_01019bd4(int param_1);
+void swvM3G_ReadFloat32Array(uint8 *stream,uint8 *array,int32 count);   /* 0x010199AC GUESS: name, see swv21brew.c */
+uint32 swvM3G_ReadFloat32(uint8 *stream);   /* 0x01019A0C GUESS: name, see swv21brew.c */
+uint16 swvM3G_ReadUInt16(uint8 *stream);   /* 0x01019A98 GUESS: name, see swv21brew.c */
+uint32 swvM3G_ReadUInt32(uint8 *stream);   /* 0x01019ABC GUESS: name, see swv21brew.c */
+void swvM3G_ReadString(uint8 *stream,uint8 *string);   /* 0x01019AFC GUESS: name, see swv21brew.c */
+void swvM3G_ReadVector3D(uint8 *stream,uint32 *vector);   /* 0x01019BA4 GUESS: name, see swv21brew.c */
+uint8 swvM3GRecord_ReadByte(uint8 *stream);   /* 0x01019BD4 GUESS: name, see swv21brew.c */
 void swvWorld_CollectLights(uint8 *world,uint8 *node);   /* 0x01019C10 GUESS: name, see swv21brew.c */
 void swvCamera_UpdateProjection(int param_1,int param_2);   /* 0x01019CC0 GUESS: name, see swv21brew.c */
 void swvAlignment_Register(uint8 *node);   /* 0x01019EBC GUESS: name, see swv21brew.c */

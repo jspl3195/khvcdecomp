@@ -98,7 +98,7 @@ typedef enum SwerveError {
     SWVE_READER_STATE         = -1103,   /* GUESS: the M3G reader used out of order (swvM3GReader_End /
                                             _Begin); no spec method maps to it */
     SWVE_END_OF_DATA          = -1200,   /* GUESS: a read past the end of the loader's buffer
-                                            (FUN_01019698, swvM3GRecord_Append); an IOException to the
+                                            (swvM3G_ReadCount, swvM3GRecord_Append); an IOException to the
                                             application */
     SWVE_BAD_LENGTH           = -1201,   /* GUESS: name; an M3G section's lengths are not consistent
                                             (swvM3GReader_Feed); an IOException to the application */
@@ -536,7 +536,7 @@ typedef struct SwvKeyframeSequence {
  * The alignment targets (JSR-184 1.1, Node constants): NONE 0x90, ORIGIN 0x91, X_AXIS 0x92, Y_AXIS 0x93,
  * Z_AXIS 0x94; swvNode_SetAlignmentValue (Node.setAlignment) stores them, the range 0x90 - 0x94 is checked
  * by its callers (-1301 in the BREW wrapper swvNode_SetAlignment, -1202 in the M3G Node reader,
- * FUN_010196cc). */
+ * swvM3G_ReadByteInRange). */
 
 /* ---- Node alignment reference trackers (no struct yet) -----------------------------------------
  * For each node used as an alignment reference the engine keeps a tracker of the nodes aligned to it,
@@ -840,7 +840,7 @@ typedef struct SwvKeyframeSequence {
  *                     swvM3GObjectTable_Destroy: one entry for each object, the Header's 0, from
  *                     index 1 on; section 10.1)
  *   +0xb0             the referenced flags beside it (an engine word array: 1 for the Header, 0 for an
- *                     object until an ObjectIndex names it, FUN_010198c8; JSR-184 1.1, Loader: the root
+ *                     object until an ObjectIndex names it, swvM3G_ReadObjectIndex; JSR-184 1.1, Loader: the root
  *                     level objects are "those objects that are not referenced by any other objects")
  *   +0xc0             the root-level objects' indices (an engine word array, swvM3GReader_CollectRoots)
  *   +0xd0             the External References' indices (an engine word array, count +0xd8; section
@@ -863,10 +863,10 @@ typedef struct SwvKeyframeSequence {
  * record's Data (section 7) for the record readers:
  *   +0x04             an engine byte array of the record's bytes (its count +0xc is the record's Length;
  *                     swvM3GRecord_Begin / swvM3GRecord_Reset size it)
- *   +0x14             the read position (FUN_01019bd4 takes a Byte; error -1200 past the Length)
+ *   +0x14             the read position (swvM3GRecord_ReadByte takes a Byte; error -1200 past the Length)
  *   +0x18             the write position (swvM3GRecord_Append; error -1200 past the Length)
  *   +0x1c / +0x20     the reader's object table (+0xa0) and referenced flags (+0xb0), for the
- *                     ObjectIndex reads (FUN_010198c8: 0 null, 1 the Header and indices not yet loaded
+ *                     ObjectIndex reads (swvM3G_ReadObjectIndex: 0 null, 1 the Header and indices not yet loaded
  *                     error -1202)
  * The native External Reference (section 10.2, ObjectType 255; 0x24 bytes, swvExternalReference_New /
  * swvExternalReference_Construct, vtables 0x0100272C: +0 swvExternalReference_Destroy, +4
