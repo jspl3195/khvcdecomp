@@ -412,10 +412,10 @@ uint32 *swvCleanupFrameArray_Allocate(uint8 *array,int32 capacity);   /* 0x01003
 int FUN_01003b00(int param_1,undefined4 param_2,int param_3,undefined4 param_4);
 int FUN_01003be8(int param_1,undefined4 param_2,int param_3,undefined4 param_4);
 int32 swvObject3D_AnimateValue(uint8 *object,int32 worldTime,int32 pass);   /* 0x01003C38 JSR-184 1.1, see swv21brew.c */
-void FUN_0100400c(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
-void FUN_0100406c(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
+void swvReferencedFlagArray_Append(uint8 *array,const uint32 *value);   /* 0x0100400C GUESS: name, see swv21brew.c */
+void swvIntArray_Append(uint8 *array,const uint32 *value);   /* 0x0100406C GUESS: name, see swv21brew.c */
 void swvByteArray_Append(uint8 *array,const uint8 *value);   /* 0x010040CC GUESS: name, see swv21brew.c */
-void FUN_0100412c(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
+void swvM3GObjectTable_Append(uint8 *array,const uint32 *value);   /* 0x0100412C GUESS: name, see swv21brew.c */
 SwvSkinBoneSet * swvSkin_AppendBoneSet(uint8 *list,const SwvSkinBoneSet *boneSet);   /* 0x0100418C GUESS: name, see swv21brew.c */
 uint32 swvExt_AddRef(SwvExtObject *object);   /* 0x010041EC GUESS: name, see swv21brew.c */
 uint32 swvExt_Release(SwvExtObject *object);   /* 0x01004200 GUESS: name, see swv21brew.c */

@@ -2205,7 +2205,7 @@ int32 swvM3GReader_CollectRoots(uint8 *reader)
     count = *(int32 *)(reader + 0xa8);
     for (index = 1; index < count; index++)
       if ((*(int32 **)(reader + 0xb4))[index] == 0)
-        FUN_0100406c((int *)(reader + 0xc0),(undefined4 *)&index);
+        swvIntArray_Append(reader + 0xc0,(const uint32 *)&index);
   }
   return idle;
 }
@@ -3035,48 +3035,62 @@ int32 swvObject3D_AnimateValue(uint8 *object,int32 worldTime,int32 pass)
   return result;
 }
 
-/* ==== 0x0100400C  (file offset 0x0400C)  FUN_0100400c ================================================ */
-void FUN_0100400c(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x0100400C  (file offset 0x0400C)  swvReferencedFlagArray_Append =============================== */
+/* GUESS: name. Appends the word *value to the M3G reader's referenced-flags array (the reader +0xb0, the
+   stream's +0x20; swvReferencedFlagArray_*) (+0 its engine vtable, +4 the items, +8 the count, +0xc the
+   capacity): when it is full, the capacity swv_GrowCapacity gives for count + 1 is asked of its vtable
+   slot +4 (the grow: r0 the array, r1 the new capacity, r2 the count; Ghidra had passed two more,
+   phantom); then the word stored at the count, which is incremented. The same code as swvByteArray_Append
+   with a word store, one copy per array class. Its own r2 / r3 are not read: Ghidra had added them. No
+   result (r0 is the item address): void. Its callers add one flag per object table entry: 1 (the word at
+   0x01040134) for the header object, 0 (the word at 0x01040138) for the null entry and every object read
+   (FUN_0100486c, swvM3GReader_ReadHeaderObject, FUN_01017bc4, FUN_01017ccc). Evidence: 0x0100400c -
+   0x01004068 (`ldr r0, [r0, #8]` / `ldr r1, [r4, #0xc]` / `cmp` / `bne`, `add r0, r0, #1` / `bl
+   0x0102df78`, `ldr r2, [r0, #4]` / `add r3, r2, r0` / `blx r3`, `add r1, r0, #1` / `str r1, [r4, #8]`,
+   `add r0, r1, r0, lsl #2` / `ldr r1, [r5]` / `str r1, [r0]`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void swvReferencedFlagArray_Append(uint8 *array,const uint32 *value)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  code *pcVar3;
-  
-  if (param_1[2] == param_1[3]) {
-    /* Ghidra had dropped the capacity */
-    uVar1 = swv_GrowCapacity(param_1[2] + 1,param_1[3]);
-    pcVar3 = (code *)(*(int *)(*param_1 + 4) + *param_1);
-    /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-       object's class) */
-    (*pcVar3)(param_1,uVar1,param_1[2],pcVar3,param_4);
+  int32 vtable;
+  int32 count;
+
+  if (*(int32 *)(array + 8) == *(int32 *)(array + 0xc)) {
+    vtable = *(int32 *)array;
+    (*(code *)(*(int32 *)(vtable + 4) + vtable))
+        (array,swv_GrowCapacity(*(int32 *)(array + 8) + 1,*(int32 *)(array + 0xc)),*(int32 *)(array + 8));
   }
-  iVar2 = param_1[2];
-  param_1[2] = iVar2 + 1;
-  *(undefined4 *)(param_1[1] + iVar2 * 4) = *param_2;
-  return;
+  count = *(int32 *)(array + 8);
+  *(int32 *)(array + 8) = count + 1;
+  (*(uint32 **)(array + 4))[count] = *value;
 }
 
-/* ==== 0x0100406C  (file offset 0x0406C)  FUN_0100406c ================================================ */
-void FUN_0100406c(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x0100406C  (file offset 0x0406C)  swvIntArray_Append ========================================== */
+/* GUESS: name. Appends the word *value to an engine int array (swvIntArray_*) (+0 its engine vtable, +4
+   the items, +8 the count, +0xc the capacity): when it is full, the capacity swv_GrowCapacity gives for
+   count + 1 is asked of its vtable slot +4 (the grow: r0 the array, r1 the new capacity, r2 the count;
+   Ghidra had passed two more, phantom); then the word stored at the count, which is incremented. The same
+   code as swvByteArray_Append with a word store, one copy per array class. Its own r2 / r3 are not read:
+   Ghidra had added them. No result (r0 is the item address): void. Callers: swvM3GReader_CollectRoots (the
+   reader +0xc0, the unreferenced object indices) and FUN_01017ccc (+0xd0, the external reference's index).
+   Evidence: 0x0100406c - 0x010040c8 (`ldr r0, [r0, #8]` / `ldr r1, [r4, #0xc]` / `cmp` / `bne`, `add r0,
+   r0, #1` / `bl 0x0102df78`, `ldr r2, [r0, #4]` / `add r3, r2, r0` / `blx r3`, `add r1, r0, #1` / `str r1,
+   [r4, #8]`, `add r0, r1, r0, lsl #2` / `ldr r1, [r5]` / `str r1, [r0]`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void swvIntArray_Append(uint8 *array,const uint32 *value)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  code *pcVar3;
-  
-  if (param_1[2] == param_1[3]) {
-    /* Ghidra had dropped the capacity */
-    uVar1 = swv_GrowCapacity(param_1[2] + 1,param_1[3]);
-    pcVar3 = (code *)(*(int *)(*param_1 + 4) + *param_1);
-    /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-       object's class) */
-    (*pcVar3)(param_1,uVar1,param_1[2],pcVar3,param_4);
+  int32 vtable;
+  int32 count;
+
+  if (*(int32 *)(array + 8) == *(int32 *)(array + 0xc)) {
+    vtable = *(int32 *)array;
+    (*(code *)(*(int32 *)(vtable + 4) + vtable))
+        (array,swv_GrowCapacity(*(int32 *)(array + 8) + 1,*(int32 *)(array + 0xc)),*(int32 *)(array + 8));
   }
-  iVar2 = param_1[2];
-  param_1[2] = iVar2 + 1;
-  *(undefined4 *)(param_1[1] + iVar2 * 4) = *param_2;
-  return;
+  count = *(int32 *)(array + 8);
+  *(int32 *)(array + 8) = count + 1;
+  (*(uint32 **)(array + 4))[count] = *value;
 }
 
 /* ==== 0x010040CC  (file offset 0x040CC)  swvByteArray_Append ========================================= */
@@ -3105,26 +3119,33 @@ void swvByteArray_Append(uint8 *array,const uint8 *value)
   (*(uint8 **)(array + 4))[count] = *value;
 }
 
-/* ==== 0x0100412C  (file offset 0x0412C)  FUN_0100412c ================================================ */
-void FUN_0100412c(int *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x0100412C  (file offset 0x0412C)  swvM3GObjectTable_Append ==================================== */
+/* GUESS: name. Appends the word *value to the M3G reader's object table (the reader +0xa0, the stream's
+   +0x1c; swvM3GObjectTable_*) (+0 its engine vtable, +4 the items, +8 the count, +0xc the capacity): when
+   it is full, the capacity swv_GrowCapacity gives for count + 1 is asked of its vtable slot +4 (the grow:
+   r0 the array, r1 the new capacity, r2 the count; Ghidra had passed two more, phantom); then the word
+   stored at the count, which is incremented. The same code as swvByteArray_Append with a word store, one
+   copy per array class. Its own r2 / r3 are not read: Ghidra had added them. No result (r0 is the item
+   address): void. Its callers add the null entry (0) and every object read (FUN_0100486c,
+   swvM3GReader_ReadHeaderObject, FUN_01017bc4, FUN_01017ccc). Evidence: 0x0100412c - 0x01004188 (`ldr r0,
+   [r0, #8]` / `ldr r1, [r4, #0xc]` / `cmp` / `bne`, `add r0, r0, #1` / `bl 0x0102df78`, `ldr r2, [r0, #4]`
+   / `add r3, r2, r0` / `blx r3`, `add r1, r0, #1` / `str r1, [r4, #8]`, `add r0, r1, r0, lsl #2` / `ldr
+   r1, [r5]` / `str r1, [r0]`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases with the others of its round, the same. */
+void swvM3GObjectTable_Append(uint8 *array,const uint32 *value)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  code *pcVar3;
-  
-  if (param_1[2] == param_1[3]) {
-    /* Ghidra had dropped the capacity */
-    uVar1 = swv_GrowCapacity(param_1[2] + 1,param_1[3]);
-    pcVar3 = (code *)(*(int *)(*param_1 + 4) + *param_1);
-    /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-       object's class) */
-    (*pcVar3)(param_1,uVar1,param_1[2],pcVar3,param_4);
+  int32 vtable;
+  int32 count;
+
+  if (*(int32 *)(array + 8) == *(int32 *)(array + 0xc)) {
+    vtable = *(int32 *)array;
+    (*(code *)(*(int32 *)(vtable + 4) + vtable))
+        (array,swv_GrowCapacity(*(int32 *)(array + 8) + 1,*(int32 *)(array + 0xc)),*(int32 *)(array + 8));
   }
-  iVar2 = param_1[2];
-  param_1[2] = iVar2 + 1;
-  *(undefined4 *)(param_1[1] + iVar2 * 4) = *param_2;
-  return;
+  count = *(int32 *)(array + 8);
+  *(int32 *)(array + 8) = count + 1;
+  (*(uint32 **)(array + 4))[count] = *value;
 }
 
 /* ==== 0x0100418C  (file offset 0x0418C)  swvSkin_AppendBoneSet ======================================= */
@@ -3497,8 +3518,9 @@ int FUN_0100486c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
     FUN_0101d554((int *)(param_1 + 0xa0),0x20);
     FUN_0101d554((int *)(param_1 + 0xb0),0x20);
     local_14 = 0;
-    FUN_0100412c(param_1 + 0xa0,&local_14);
-    FUN_0100400c(param_1 + 0xb0,DATA_AT_01040138_OFFSET + 0x10048d4);
+    swvM3GObjectTable_Append((uint8 *)(param_1 + 0xa0),(uint32 *)&local_14);
+    swvReferencedFlagArray_Append((uint8 *)(param_1 + 0xb0),
+                                  (const uint32 *)(DATA_AT_01040138_OFFSET + 0x10048d4));
   }
   return iVar1;
 }
@@ -19637,8 +19659,8 @@ int32 swvM3GReader_ReadHeaderObject(uint8 *reader)
         swvM3GHeader_Construct(header);
       *(uint8 **)(reader + 0xe0) = header;
       entry = 0;
-      FUN_0100412c((int *)(reader + 0xa0),&entry);
-      FUN_0100400c((int *)(reader + 0xb0),(uint32 *)(DATA_AT_01040134_OFFSET + 0x1017b88));
+      swvM3GObjectTable_Append(reader + 0xa0,&entry);
+      swvReferencedFlagArray_Append(reader + 0xb0,(const uint32 *)(DATA_AT_01040134_OFFSET + 0x1017b88));
       vtable = **(int32 **)(reader + 0xe0);
       /* engine virtual call, slot +0x4: the Header's M3G record reader, swvM3G_ReadHeader (vtable
          0x010021AC), given the record stream +0x7c */
@@ -19690,9 +19712,10 @@ LAB_01017c08:
       }
       *(int *)(local_9c + 8) = *(int *)(local_9c + 8) + 1;
       local_a0 = local_9c;
-      FUN_0100412c(param_1 + 0xa0,&local_a0);
+      swvM3GObjectTable_Append((uint8 *)(param_1 + 0xa0),(uint32 *)&local_a0);
       piVar4 = (int *)swvCleanupHolder_Release_2((uint8 **)&local_9c);
-      FUN_0100400c(param_1 + 0xb0,DATA_AT_01040138_OFFSET_2 + 0x1017c90);
+      swvReferencedFlagArray_Append((uint8 *)(param_1 + 0xb0),
+                                    (const uint32 *)(DATA_AT_01040138_OFFSET_2 + 0x1017c90));
       /* engine virtual call, slot +0x4: the class's M3G record reader, given the record stream +0x7c
          (swvM3G_Read<Class> by ObjectType 1 .. 22: e.g. swvM3G_ReadAnimationController, vtable
          0x0100248C; swvM3G_ReadCompositingMode, 0x010022EC; swvM3G_ReadFog, 0x01002678;
@@ -19733,14 +19756,15 @@ bool FUN_01017ccc(int param_1)
       }
       *(int *)(local_9c + 8) = *(int *)(local_9c + 8) + 1;
       local_a0 = local_9c;
-      FUN_0100412c(param_1 + 0xa0,&local_a0);
+      swvM3GObjectTable_Append((uint8 *)(param_1 + 0xa0),(uint32 *)&local_a0);
       piVar3 = (int *)swvCleanupHolder_Release_2((uint8 **)&local_9c);
-      FUN_0100400c(param_1 + 0xb0,DATA_AT_01040138_OFFSET_3 + 0x1017d70);
+      swvReferencedFlagArray_Append((uint8 *)(param_1 + 0xb0),
+                                    (const uint32 *)(DATA_AT_01040138_OFFSET_3 + 0x1017d70));
       /* engine virtual call, slot +0x4: the External Reference's M3G record reader,
          swvM3G_ReadExternalReference (vtable 0x0100272C), given the record stream +0x7c */
       (*(code *)(*(int *)(*piVar3 + 4) + *piVar3))(piVar3,param_1 + 0x7c);
       local_a0 = *(int *)(param_1 + 0xa8) + -1;
-      FUN_0100406c(param_1 + 0xd0,&local_a0);
+      swvIntArray_Append((uint8 *)(param_1 + 0xd0),(uint32 *)&local_a0);
       swvCleanupHolder_Destroy_5((uint8 **)&local_9c,0);
       swv_TryPop();
     }
