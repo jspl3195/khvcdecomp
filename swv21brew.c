@@ -4458,7 +4458,7 @@ int swvRenderer_ClipPlane(int param_1,int param_2,uint param_3)
    +0x38), the data (the engine byte array at +0x1c: items +0x20, count +0x24; resized by
    swvArray_SetCount, source's bytes put in by the array's Move, engine vtable slot +8) and the palette,
    index plane and alpha plane offsets (+0x2c, +0x30, +0x3c). Returns image. Called by the Image2D
-   duplicate (swvImage2D_Clone), the DepthImage's (FUN_010070c4) and swvProceduralImage_CopyFrom.
+   duplicate (swvImage2D_Clone), the DepthImage's (swvDepthImage_Clone) and swvProceduralImage_CopyFrom.
    Ghidra had given it two phantom parameters, and the Move a phantom fifth argument. Evidence: 0x01006438
    - 0x010064c0 (`bl 0x01006518`, the +0x40 / +0x44 / +0x34 / +0x38 copies, `add r6, r4, #0x1c` / `add r7,
    r5, #0x1c`, `ldr r1, [r5, #0x24]` / `bl 0x01023184`, `ldr r3, [r7, #8]` / `ble`, `ldr r2, [r1, #8]` /
@@ -4589,10 +4589,10 @@ uint8 *swvObject3D_CopyFrom(uint8 *object,uint8 *source)
    the CompositingMode (+0x20), Fog (+0x24), PolygonMode (+0x28), Material (+0x2c) and the Texture2D of the
    two texture units (+0x30, +0x34, a loop). The components are shared with source, not duplicated (the
    spec's duplicate copies the references). Returns appearance. Called by the Appearance duplicate
-   (FUN_01007210). Evidence: 0x01006650 - 0x0100674c (`bl 0x01006518`, `ldr r0, [r6, #0x1c]` / `str r0,
-   [r4, #0x1c]`, four `addne #4` / `bl 0x01004848` / `subne r0, r0, #4` / `str` blocks for +0x20 .. +0x2c,
-   the loop `add r7, r4, r5, lsl #2` / `ldr r0, [r7, #0x30]` / ... / `cmp r5, #2` / `blt`, `mov r0, r4`).
-   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+   (swvAppearance_Clone). Evidence: 0x01006650 - 0x0100674c (`bl 0x01006518`, `ldr r0, [r6, #0x1c]` / `str
+   r0, [r4, #0x1c]`, four `addne #4` / `bl 0x01004848` / `subne r0, r0, #4` / `str` blocks for +0x20 ..
+   +0x2c, the loop `add r7, r4, r5, lsl #2` / `ldr r0, [r7, #0x30]` / ... / `cmp r5, #2` / `blt`, `mov r0,
+   r4`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 uint8 *swvAppearance_CopyFrom(uint8 *appearance,uint8 *source)
 
 {
@@ -4843,11 +4843,11 @@ uint8 *swvVertexBuffer_CopyFrom(uint8 *buffer,uint8 *source)
    helper_free) and then either shared with source (source's 0x4 set) or copied into a new one
    (swv_New(0x44), swv_Matrix4Copy). The flags byte is copied last. Returns transformable. Ghidra had
    dropped the arguments of the first call (restored). Called by swvNode_CopyFrom and the Texture2D
-   duplicate (FUN_01007164). Evidence: 0x01006b38 - 0x01006c18 (`bl 0x01006518`, `ldrb r0, [r5, #0x1c]` /
-   `tst r0, #2` / `bne`, `blne 0x01003604`, `bl 0x010279d0` twice, `bl 0x01027a30`, `bl 0x01027acc` on
-   +0x2c, `tst r0, #4` / `blne 0x01029910`, `ldrne` / `strne` +0x28, `mov r0, #0x44` / `bl 0x0102cc00` /
-   `blne 0x010296e8`, `strb r0, [r4, #0x1c]`, `mov r0, r4`; r1 = 0 for swv_New, not read). Verified against
-   the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+   duplicate (swvTexture2D_Clone). Evidence: 0x01006b38 - 0x01006c18 (`bl 0x01006518`, `ldrb r0, [r5,
+   #0x1c]` / `tst r0, #2` / `bne`, `blne 0x01003604`, `bl 0x010279d0` twice, `bl 0x01027a30`, `bl
+   0x01027acc` on +0x2c, `tst r0, #4` / `blne 0x01029910`, `ldrne` / `strne` +0x28, `mov r0, #0x44` / `bl
+   0x0102cc00` / `blne 0x010296e8`, `strb r0, [r4, #0x1c]`, `mov r0, r4`; r1 = 0 for swv_New, not read).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 uint8 *swvTransformable_CopyFrom(uint8 *transformable,uint8 *source)
 
 {
@@ -5137,145 +5137,145 @@ uint8 *swvObject3D_Clone(uint8 *object)
   return copy;
 }
 
-/* ==== 0x010070C4  (file offset 0x070C4)  FUN_010070c4 ================================================ */
-int FUN_010070c4(int param_1)
+/* ==== 0x010070C4  (file offset 0x070C4)  swvDepthImage_Clone ========================================= */
+/* GUESS: name. The DepthImage's duplicate (JSR-184 1.1, Object3D.duplicate; the class is Swerve's own),
+   slot +0x10 of its engine vtable 0x01001E64: a new DepthImage (swvDepthImage_New) held on the cleanup
+   stack while the Image2D part is copied (swvImage2D_CopyFrom), then the depth plane (the halfword array
+   at +0x48: items +0x4c, count +0x50; resized by swvArray_SetCount and filled by its Move, engine vtable
+   slot +8), the depth scale and offset (+0x58, +0x5c, floats as uint32 bits) and the not-yet-converted
+   flag (+0x60); then taken off (swv_CleanupPop) and returned. Ghidra had dropped the Move's count.
+   Evidence: 0x010070c4 - 0x01007160 (`bl 0x0100e63c`, `movs r8, r0` / `beq`, `bl 0x0100f8e8` / `bl
+   0x0101807c`, `bl 0x01006438`, `add r6, r4, #0x48` / `ldr r1, [r5, #0x50]` / `bl 0x01023184`, `ldr r3,
+   [r7, #8]` / `blx ip`, the +0x58 / +0x5c / +0x60 copies, `mov r0, #0` / `popeq`, `bl 0x010171a0`, `mov
+   r0, r8`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
+   same. */
+uint8 *swvDepthImage_Clone(uint8 *image)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int *piVar3;
-  
-  iVar1 = swvDepthImage_New();
-  if (iVar1 != 0) {
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
+  uint8 *copy = swvDepthImage_New();
+  uint8 *plane;
+  const uint8 *sourcePlane;
+  int32 vtable;
+
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvImage2D_CopyFrom(copy,image);
+  plane = copy + 0x48;
+  sourcePlane = image + 0x48;
+  swvArray_SetCount(plane,*(int32 *)(image + 0x50));
+  if (*(const int32 *)(sourcePlane + 8) > 0) {
+    vtable = *(int32 *)plane;
+    /* engine virtual call, slot +0x8: the array's Move (source items, destination items, count) */
+    (*(code *)(*(int32 *)(vtable + 8) + vtable))(plane,*(uint8 *const *)(sourcePlane + 4),
+                                                 *(uint8 **)(plane + 4),*(const int32 *)(sourcePlane + 8));
   }
-  swvImage2D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  piVar3 = (int *)(iVar1 + 0x48);
-  swvArray_SetCount((uint8 *)piVar3,*(undefined4 *)(param_1 + 0x50));
-  if (0 < *(int *)(param_1 + 0x50)) {
-    /* engine virtual call, slot +0x8: one of the 40 functions the static engine vtables put there (by the
-       object's class) */
-    (*(code *)(*(int *)(*piVar3 + 8) + *piVar3))
-              (piVar3,*(undefined4 *)(param_1 + 0x4c),*(undefined4 *)(iVar1 + 0x4c));
-  }
-  *(undefined4 *)(iVar1 + 0x58) = *(undefined4 *)(param_1 + 0x58);
-  *(undefined4 *)(iVar1 + 0x5c) = *(undefined4 *)(param_1 + 0x5c);
-  *(undefined4 *)(iVar1 + 0x60) = *(undefined4 *)(param_1 + 0x60);
-  if (iVar1 == 0) {
-    return 0;
-  }
-  swv_CleanupPop(iVar1);
-  return iVar1;
+  *(uint32 *)(copy + 0x58) = *(uint32 *)(image + 0x58);
+  *(uint32 *)(copy + 0x5c) = *(uint32 *)(image + 0x5c);
+  *(int32 *)(copy + 0x60) = *(int32 *)(image + 0x60);
+  if (copy != NULL)
+    swv_CleanupPop((int32)copy);
+  return copy;
 }
 
-/* ==== 0x01007164  (file offset 0x07164)  FUN_01007164 ================================================ */
-int FUN_01007164(int param_1)
+/* ==== 0x01007164  (file offset 0x07164)  swvTexture2D_Clone ========================================== */
+/* GUESS: name. The Texture2D's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its engine
+   vtable 0x01001F10: a new Texture2D (swv_New_2(0x40), swvTexture2D_Construct) held on the cleanup stack
+   while the Transformable part is copied (swvTransformable_CopyFrom), the image (+0x2c) taken by reference
+   (swv_AssignReference, shared), the wrapping S and T (+0x30, +0x34), the blend colour (+0x24) and the
+   blending (+0x28) copied; then taken off (swvCleanupStack_Pop) and returned. GUESS, a latent engine bug:
+   the level and image filters (+0x38, +0x3c) are not copied, so the copy keeps the constructor's (JSR-184
+   1.1, Object3D.duplicate copies all the attributes). Evidence: 0x01007164 - 0x0100720c (`mov r0, #0x40` /
+   `bl 0x0102cbe0`, `blne 0x01027d0c`, `bl 0x0100f8e8` / `bl 0x0101807c`, `bl 0x01006b38`, the `bl
+   0x01004848` block for +0x2c, the copies of +0x30, +0x34, +0x24, +0x28 and nothing past +0x34, `popeq`,
+   `bl 0x0101715c`, `mov r0, r6`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
+uint8 *swvTexture2D_Clone(uint8 *texture)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  int iVar4;
-  
-  iVar1 = swv_New_2(0x40);
-  if (iVar1 != 0) {
-    swvTexture2D_Construct((uint8 *)iVar1);
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-  }
-  swvTransformable_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  iVar3 = *(int *)(iVar1 + 0x2c);
-  iVar4 = *(int *)(param_1 + 0x2c);
-  if (iVar4 != 0) {
-    iVar4 = iVar4 + 4;
-  }
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + 4;
-  }
-  iVar3 = (int)swv_AssignReference((uint8 *)iVar3,(uint8 *)iVar4);
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  *(int *)(iVar1 + 0x2c) = iVar3;
-  *(undefined4 *)(iVar1 + 0x30) = *(undefined4 *)(param_1 + 0x30);
-  *(undefined4 *)(iVar1 + 0x34) = *(undefined4 *)(param_1 + 0x34);
-  *(undefined4 *)(iVar1 + 0x24) = *(undefined4 *)(param_1 + 0x24);
-  *(undefined4 *)(iVar1 + 0x28) = *(undefined4 *)(param_1 + 0x28);
-  if (iVar1 != 0) {
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar2,iVar1);
-    return iVar1;
-  }
-  return 0;
+  uint8 *copy = (uint8 *)swv_New_2(0x40);
+  uint8 *old;
+  uint8 *object;
+  uint8 *kept;
+
+  if (copy != NULL)
+    swvTexture2D_Construct(copy);
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvTransformable_CopyFrom(copy,texture);
+  /* the image */
+  old = *(uint8 **)(copy + 0x2c);
+  object = *(uint8 **)(texture + 0x2c);
+  kept = swv_AssignReference(old != NULL ? old + 4 : NULL,object != NULL ? object + 4 : NULL);
+  *(uint8 **)(copy + 0x2c) = kept != NULL ? kept - 4 : NULL;
+  *(int32 *)(copy + 0x30) = *(int32 *)(texture + 0x30);
+  *(int32 *)(copy + 0x34) = *(int32 *)(texture + 0x34);
+  *(uint32 *)(copy + 0x24) = *(uint32 *)(texture + 0x24);
+  *(int32 *)(copy + 0x28) = *(int32 *)(texture + 0x28);
+  if (copy != NULL)
+    swvCleanupStack_Pop(swv_CleanupStack(),(int32)copy);
+  return copy;
 }
 
-/* ==== 0x01007210  (file offset 0x07210)  FUN_01007210 ================================================ */
-int FUN_01007210(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01007210  (file offset 0x07210)  swvAppearance_Clone ========================================= */
+/* GUESS: name. The Appearance's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its engine
+   vtable 0x01001F74: a new Appearance (swv_New_2(0x38), swvAppearance_Construct) held on the cleanup stack
+   while swvAppearance_CopyFrom fills it, then taken off and returned. Ghidra had given it three phantom
+   parameters. Evidence: 0x01007210 - 0x0100726c (`mov r0, #0x38` / `bl 0x0102cbe0`, `blne 0x01027e10`, `bl
+   0x0100f8e8` / `bl 0x0101807c`, `bl 0x01006650`, `bl 0x0100f8e8` / `bl 0x0101715c`, `mov r0, r4`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvAppearance_Clone(uint8 *appearance)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar1 = swv_New_2(0x38);
-  if (iVar1 != 0) {
-    swvAppearance_Construct((uint8 *)iVar1);
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-  }
-  swvAppearance_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  iVar3 = 0;
-  if (iVar1 != 0) {
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar2,iVar1);
-    iVar3 = iVar1;
-  }
-  return iVar3;
+  uint8 *copy = (uint8 *)swv_New_2(0x38);
+
+  if (copy != NULL)
+    swvAppearance_Construct(copy);
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvAppearance_CopyFrom(copy,appearance);
+  if (copy != NULL)
+    swvCleanupStack_Pop(swv_CleanupStack(),(int32)copy);
+  return copy;
 }
 
-/* ==== 0x01007270  (file offset 0x07270)  FUN_01007270 ================================================ */
-int FUN_01007270(int param_1)
+/* ==== 0x01007270  (file offset 0x07270)  swvBackground_Clone ========================================= */
+/* GUESS: name. The Background's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its engine
+   vtable 0x01001FD4: a new Background (swvBackground_New) held on the cleanup stack while the Object3D
+   part is copied (swvObject3D_CopyFrom), then the colour (+0x1c), the image (+0x20, by reference through
+   swv_AssignReference, shared), the x and y image modes (+0x24, +0x28), the crop rectangle (+0x2c ..
+   +0x38, floats as uint32 bits) and the two clear enables (+0x3c, +0x40); then taken off (swv_CleanupPop)
+   and returned. Evidence: 0x01007270 - 0x01007328 (`bl 0x0100e724`, `movs r6, r0` / `beq`, `bl 0x0100f8e8`
+   / `bl 0x0101807c`, `bl 0x01006518`, the +0x1c copy, the `bl 0x01004848` block for +0x20, the copies
+   +0x24 .. +0x40, `popeq`, `bl 0x010171a0`, `mov r0, r6`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvBackground_Clone(uint8 *background)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  int iVar4;
-  
-  iVar1 = swvBackground_New();
-  if (iVar1 != 0) {
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-  }
-  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  *(undefined4 *)(iVar1 + 0x1c) = *(undefined4 *)(param_1 + 0x1c);
-  iVar3 = *(int *)(iVar1 + 0x20);
-  iVar4 = *(int *)(param_1 + 0x20);
-  if (iVar4 != 0) {
-    iVar4 = iVar4 + 4;
-  }
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + 4;
-  }
-  iVar3 = (int)swv_AssignReference((uint8 *)iVar3,(uint8 *)iVar4);
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  *(int *)(iVar1 + 0x20) = iVar3;
-  *(undefined4 *)(iVar1 + 0x24) = *(undefined4 *)(param_1 + 0x24);
-  *(undefined4 *)(iVar1 + 0x28) = *(undefined4 *)(param_1 + 0x28);
-  *(undefined4 *)(iVar1 + 0x2c) = *(undefined4 *)(param_1 + 0x2c);
-  *(undefined4 *)(iVar1 + 0x30) = *(undefined4 *)(param_1 + 0x30);
-  *(undefined4 *)(iVar1 + 0x34) = *(undefined4 *)(param_1 + 0x34);
-  *(undefined4 *)(iVar1 + 0x38) = *(undefined4 *)(param_1 + 0x38);
-  *(undefined4 *)(iVar1 + 0x3c) = *(undefined4 *)(param_1 + 0x3c);
-  *(undefined4 *)(iVar1 + 0x40) = *(undefined4 *)(param_1 + 0x40);
-  if (iVar1 == 0) {
-    return 0;
-  }
-  swv_CleanupPop(iVar1);
-  return iVar1;
+  uint8 *copy = swvBackground_New();
+  uint8 *old;
+  uint8 *object;
+  uint8 *kept;
+
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvObject3D_CopyFrom(copy,background);
+  *(uint32 *)(copy + 0x1c) = *(uint32 *)(background + 0x1c);
+  /* the image */
+  old = *(uint8 **)(copy + 0x20);
+  object = *(uint8 **)(background + 0x20);
+  kept = swv_AssignReference(old != NULL ? old + 4 : NULL,object != NULL ? object + 4 : NULL);
+  *(uint8 **)(copy + 0x20) = kept != NULL ? kept - 4 : NULL;
+  *(int32 *)(copy + 0x24) = *(int32 *)(background + 0x24);
+  *(int32 *)(copy + 0x28) = *(int32 *)(background + 0x28);
+  *(uint32 *)(copy + 0x2c) = *(uint32 *)(background + 0x2c);
+  *(uint32 *)(copy + 0x30) = *(uint32 *)(background + 0x30);
+  *(uint32 *)(copy + 0x34) = *(uint32 *)(background + 0x34);
+  *(uint32 *)(copy + 0x38) = *(uint32 *)(background + 0x38);
+  *(int32 *)(copy + 0x3c) = *(int32 *)(background + 0x3c);
+  *(int32 *)(copy + 0x40) = *(int32 *)(background + 0x40);
+  if (copy != NULL)
+    swv_CleanupPop((int32)copy);
+  return copy;
 }
 
 /* ==== 0x0100732C  (file offset 0x0732C)  FUN_0100732c ================================================ */

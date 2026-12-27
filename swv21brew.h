@@ -460,10 +460,10 @@ uint8 *swvSprite3D_CopyFrom(uint8 *sprite,uint8 *source);   /* 0x01006EFC GUESS:
 uint8 *swvImage2D_Clone(uint8 *image);   /* 0x01006F8C GUESS: name, see swv21brew.c */
 uint8 *swvMaterial_Clone(uint8 *material);   /* 0x01006FEC GUESS: name, see swv21brew.c */
 uint8 *swvObject3D_Clone(uint8 *object);   /* 0x01007064 GUESS: name, see swv21brew.c */
-int FUN_010070c4(int param_1);
-int FUN_01007164(int param_1);
-int FUN_01007210(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-int FUN_01007270(int param_1);
+uint8 *swvDepthImage_Clone(uint8 *image);   /* 0x010070C4 GUESS: name, see swv21brew.c */
+uint8 *swvTexture2D_Clone(uint8 *texture);   /* 0x01007164 GUESS: name, see swv21brew.c */
+uint8 *swvAppearance_Clone(uint8 *appearance);   /* 0x01007210 GUESS: name, see swv21brew.c */
+uint8 *swvBackground_Clone(uint8 *background);   /* 0x01007270 GUESS: name, see swv21brew.c */
 undefined8 FUN_0100732c(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 int FUN_010073c8(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 int FUN_01007430(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
