@@ -4452,48 +4452,68 @@ int swvRenderer_ClipPlane(int param_1,int param_2,uint param_3)
   return iVar1;
 }
 
-/* ==== 0x01006438  (file offset 0x06438)  FUN_01006438 ================================================ */
-int FUN_01006438(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01006438  (file offset 0x06438)  swvImage2D_CopyFrom ========================================= */
+/* GUESS: name. Makes an Image2D a copy of source (JSR-184 1.1, Object3D.duplicate, the Image2D part): the
+   Object3D part (swvObject3D_CopyFrom), the format (+0x40), mutable (+0x44), the width and height (+0x34,
+   +0x38), the data (the engine byte array at +0x1c: items +0x20, count +0x24; resized by
+   swvArray_SetCount, source's bytes put in by the array's Move, engine vtable slot +8) and the palette,
+   index plane and alpha plane offsets (+0x2c, +0x30, +0x3c). Returns image. Called by the Image2D
+   duplicate (FUN_01006f8c), the DepthImage's (FUN_010070c4) and swvProceduralImage_CopyFrom. Ghidra had
+   given it two phantom parameters, and the Move a phantom fifth argument. Evidence: 0x01006438 -
+   0x010064c0 (`bl 0x01006518`, the +0x40 / +0x44 / +0x34 / +0x38 copies, `add r6, r4, #0x1c` / `add r7,
+   r5, #0x1c`, `ldr r1, [r5, #0x24]` / `bl 0x01023184`, `ldr r3, [r7, #8]` / `ble`, `ldr r2, [r1, #8]` /
+   `ldr r2, [r6, #4]` / `ldr r1, [r7, #4]` / `blx ip`, the +0x2c / +0x30 / +0x3c copies, `mov r0, r4`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvImage2D_CopyFrom(uint8 *image,uint8 *source)
 
 {
-  int *piVar1;
-  
-  swvObject3D_CopyFrom((uint8 *)param_1,(uint8 *)param_2);   /* Ghidra had dropped them */
-  piVar1 = (int *)(param_1 + 0x1c);
-  *(undefined4 *)(param_1 + 0x40) = *(undefined4 *)(param_2 + 0x40);
-  *(undefined4 *)(param_1 + 0x44) = *(undefined4 *)(param_2 + 0x44);
-  *(undefined4 *)(param_1 + 0x34) = *(undefined4 *)(param_2 + 0x34);
-  *(undefined4 *)(param_1 + 0x38) = *(undefined4 *)(param_2 + 0x38);
-  swvArray_SetCount((uint8 *)piVar1,*(undefined4 *)(param_2 + 0x24));
-  if (0 < *(int *)(param_2 + 0x24)) {
-    /* engine virtual call, slot +0x8: one of the 40 functions the static engine vtables put there (by the
-       object's class) */
-    (*(code *)(*(int *)(*piVar1 + 8) + *piVar1))
-              (piVar1,*(undefined4 *)(param_2 + 0x20),*(undefined4 *)(param_1 + 0x20),
-               *(int *)(param_2 + 0x24),param_4);
+  uint8 *data = image + 0x1c;
+  const uint8 *sourceData = source + 0x1c;
+  int32 vtable;
+
+  swvObject3D_CopyFrom(image,source);
+  *(int32 *)(image + 0x40) = *(int32 *)(source + 0x40);
+  *(int32 *)(image + 0x44) = *(int32 *)(source + 0x44);
+  *(int32 *)(image + 0x34) = *(int32 *)(source + 0x34);
+  *(int32 *)(image + 0x38) = *(int32 *)(source + 0x38);
+  swvArray_SetCount(data,*(int32 *)(source + 0x24));
+  if (*(int32 *)(sourceData + 8) > 0) {
+    vtable = *(int32 *)data;
+    /* engine virtual call, slot +0x8: the array's Move (source items, destination items, count) */
+    (*(code *)(*(int32 *)(vtable + 8) + vtable))(data,*(uint8 *const *)(sourceData + 4),
+                                                 *(uint8 **)(data + 4),*(int32 *)(sourceData + 8));
   }
-  *(undefined4 *)(param_1 + 0x2c) = *(undefined4 *)(param_2 + 0x2c);
-  *(undefined4 *)(param_1 + 0x30) = *(undefined4 *)(param_2 + 0x30);
-  *(undefined4 *)(param_1 + 0x3c) = *(undefined4 *)(param_2 + 0x3c);
-  return param_1;
+  *(int32 *)(image + 0x2c) = *(int32 *)(source + 0x2c);
+  *(int32 *)(image + 0x30) = *(int32 *)(source + 0x30);
+  *(int32 *)(image + 0x3c) = *(int32 *)(source + 0x3c);
+  return image;
 }
 
-/* ==== 0x010064C4  (file offset 0x064C4)  FUN_010064c4 ================================================ */
-int FUN_010064c4(int param_1,int param_2)
+/* ==== 0x010064C4  (file offset 0x064C4)  swvProceduralImageArray_CopyFrom ============================ */
+/* GUESS: name. Copies one of a procedural image's four array holders (0x18 bytes,
+   swvProceduralImage_ConstructArray) from source's: the word at +4, then the engine array at +8 (8-byte
+   elements: items +0xc, count +0x10) resized (swvArray_SetCount) and filled by its Move (engine vtable
+   slot +8). Returns holder. Called by swvProceduralImage_CopyFrom for +0x70, +0x88, +0xa0 and +0xb8.
+   Ghidra had dropped the Move's count. Evidence: 0x010064c4 - 0x01006514 (`ldr r0, [r1, #4]` / `str r0,
+   [r6, #4]`, `ldr r1, [r1, #0x10]` / `bl 0x01023184`, `ldr r3, [r5, #8]` / `ble`, `ldr r2, [r1, #8]` /
+   `ldr r2, [r4, #4]` / `ldr r1, [r5, #4]` / `blx ip`, `mov r0, r6`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvProceduralImageArray_CopyFrom(uint8 *holder,const uint8 *source)
 
 {
-  int *piVar1;
-  
-  piVar1 = (int *)(param_1 + 8);
-  *(undefined4 *)(param_1 + 4) = *(undefined4 *)(param_2 + 4);
-  swvArray_SetCount((uint8 *)piVar1,*(undefined4 *)(param_2 + 0x10));
-  if (0 < *(int *)(param_2 + 0x10)) {
-    /* engine virtual call, slot +0x8: one of the 40 functions the static engine vtables put there (by the
-       object's class) */
-    (*(code *)(*(int *)(*piVar1 + 8) + *piVar1))
-              (piVar1,*(undefined4 *)(param_2 + 0xc),*(undefined4 *)(param_1 + 0xc));
+  uint8 *array = holder + 8;
+  const uint8 *sourceArray = source + 8;
+  int32 vtable;
+
+  *(uint32 *)(holder + 4) = *(const uint32 *)(source + 4);
+  swvArray_SetCount(array,*(const int32 *)(source + 0x10));
+  if (*(const int32 *)(sourceArray + 8) > 0) {
+    vtable = *(int32 *)array;
+    /* engine virtual call, slot +0x8: the array's Move (source items, destination items, count) */
+    (*(code *)(*(int32 *)(vtable + 8) + vtable))(array,*(uint8 *const *)(sourceArray + 4),
+                                                 *(uint8 **)(array + 4),*(const int32 *)(sourceArray + 8));
   }
-  return param_1;
+  return holder;
 }
 
 /* ==== 0x01006518  (file offset 0x06518)  swvObject3D_CopyFrom ======================================== */
@@ -4646,28 +4666,38 @@ int FUN_01006650(int param_1,int param_2)
   return param_1;
 }
 
-/* ==== 0x01006750  (file offset 0x06750)  FUN_01006750 ================================================ */
-int FUN_01006750(int param_1,int param_2)
+/* ==== 0x01006750  (file offset 0x06750)  swvProceduralImage_CopyFrom ================================= */
+/* GUESS: name. Makes a procedural image a copy of source (the duplicate's copy, JSR-184 1.1
+   Object3D.duplicate; the class is Swerve's own): the Image2D part (swvImage2D_CopyFrom), the words +0x54
+   .. +0x6c (the log2 width and height, then the other parameters; the random generator at +0x48 is not
+   copied), the four array holders (swvProceduralImageArray_CopyFrom), the blocks at +0xe0 (0x40 bytes),
+   +0x120 (0x40) and +0x160 (0x30) by thunk_swv_memcpy; then +0x190 cleared and the fill due (+0x194 = 1),
+   so the copy fills itself again. Returns image. Called by the procedural image's duplicate
+   (FUN_0100732c). Ghidra had dropped the arguments of the first call (restored). Evidence: 0x01006750 -
+   0x0100680c (`bl 0x01006438`, the seven word copies, four `bl 0x010064c4`, three `bl 0x01039dec` with
+   0x40, 0x40, 0x30, `str r0, [r4, #0x190]` with 0, `str r0, [r4, #0x194]` with 1, `mov r0, r4`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvProceduralImage_CopyFrom(uint8 *image,uint8 *source)
 
 {
-  FUN_01006438();
-  *(undefined4 *)(param_1 + 0x54) = *(undefined4 *)(param_2 + 0x54);
-  *(undefined4 *)(param_1 + 0x58) = *(undefined4 *)(param_2 + 0x58);
-  *(undefined4 *)(param_1 + 0x5c) = *(undefined4 *)(param_2 + 0x5c);
-  *(undefined4 *)(param_1 + 0x60) = *(undefined4 *)(param_2 + 0x60);
-  *(undefined4 *)(param_1 + 100) = *(undefined4 *)(param_2 + 100);
-  *(undefined4 *)(param_1 + 0x68) = *(undefined4 *)(param_2 + 0x68);
-  *(undefined4 *)(param_1 + 0x6c) = *(undefined4 *)(param_2 + 0x6c);
-  FUN_010064c4(param_1 + 0x70,param_2 + 0x70);
-  FUN_010064c4(param_1 + 0x88,param_2 + 0x88);
-  FUN_010064c4(param_1 + 0xa0,param_2 + 0xa0);
-  FUN_010064c4(param_1 + 0xb8,param_2 + 0xb8);
-  thunk_swv_memcpy(param_1 + 0xe0,param_2 + 0xe0,0x40);
-  thunk_swv_memcpy(param_1 + 0x120,param_2 + 0x120,0x40);
-  thunk_swv_memcpy(param_1 + 0x160,param_2 + 0x160,0x30);
-  *(undefined4 *)(param_1 + 400) = 0;
-  *(undefined4 *)(param_1 + 0x194) = 1;
-  return param_1;
+  swvImage2D_CopyFrom(image,source);
+  *(uint32 *)(image + 0x54) = *(uint32 *)(source + 0x54);
+  *(uint32 *)(image + 0x58) = *(uint32 *)(source + 0x58);
+  *(uint32 *)(image + 0x5c) = *(uint32 *)(source + 0x5c);
+  *(uint32 *)(image + 0x60) = *(uint32 *)(source + 0x60);
+  *(uint32 *)(image + 0x64) = *(uint32 *)(source + 0x64);
+  *(uint32 *)(image + 0x68) = *(uint32 *)(source + 0x68);
+  *(uint32 *)(image + 0x6c) = *(uint32 *)(source + 0x6c);
+  swvProceduralImageArray_CopyFrom(image + 0x70,source + 0x70);
+  swvProceduralImageArray_CopyFrom(image + 0x88,source + 0x88);
+  swvProceduralImageArray_CopyFrom(image + 0xa0,source + 0xa0);
+  swvProceduralImageArray_CopyFrom(image + 0xb8,source + 0xb8);
+  thunk_swv_memcpy(image + 0xe0,source + 0xe0,0x40);
+  thunk_swv_memcpy(image + 0x120,source + 0x120,0x40);
+  thunk_swv_memcpy(image + 0x160,source + 0x160,0x30);
+  *(int32 *)(image + 0x190) = 0;
+  *(int32 *)(image + 0x194) = 1;
+  return image;
 }
 
 /* ==== 0x01006810  (file offset 0x06810)  swvSkinnedMesh_CopyFrom ===================================== */
@@ -5100,7 +5130,7 @@ int FUN_01006f8c(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefi
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006438(iVar1,param_1);
+  swvImage2D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   iVar3 = 0;
   if (iVar1 != 0) {
     uVar2 = (undefined4)swv_CleanupStack();
@@ -5175,7 +5205,7 @@ int FUN_010070c4(int param_1)
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006438(iVar1,param_1);
+  swvImage2D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   piVar3 = (int *)(iVar1 + 0x48);
   swvArray_SetCount((uint8 *)piVar3,*(undefined4 *)(param_1 + 0x50));
   if (0 < *(int *)(param_1 + 0x50)) {
@@ -5331,7 +5361,7 @@ undefined8 FUN_0100732c(undefined4 param_1,undefined4 param_2,int param_3,int pa
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006750(local_10,param_1);
+  swvProceduralImage_CopyFrom((uint8 *)local_10,(uint8 *)param_1);
   uVar2 = (undefined4)swvCleanupHolder_Release_4((uint8 **)&local_10);
   swvCleanupHolder_Destroy_4((uint8 **)&local_10,0);
   return CONCAT44(param_2,uVar2);
