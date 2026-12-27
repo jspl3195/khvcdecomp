@@ -707,6 +707,7 @@ void FUN_0101420c(int param_1,int param_2);
 void swvLight_Shade(uint8 *light,int32 *colour,uint32 backSide);   /* 0x010144F8 GUESS: name, see swv21brew.c */
 void FUN_01014510(int param_1,int param_2);
 void FUN_0101456c(int param_1,int param_2);
+void swv_QuaternionLog(uint32 *quaternion);   /* 0x010145C8 no Ghidra function; GUESS: name, see swv21brew.c */
 uint FUN_010146c8(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void FUN_0101471c(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,undefined4 *param_6);
 void swv_QuaternionToMatrix(const uint32 *quaternion,uint32 *matrix);   /* 0x010148C8 GUESS: name, see swv21brew.c */
@@ -945,7 +946,7 @@ void swvRaster_SetAlphaTarget(uint8 *raster,uint8 *alpha,int32 stride);   /* 0x0
 void swvRaster_SetTarget(uint8 *raster,uint16 *pixels,int32 width,int32 height,int32 stride,uint16 *depthBuffer,int32 depthBufferFlag);   /* 0x01024280 GUESS: name, see swv21brew.c */
 void FUN_010242a4(int param_1);
 void FUN_01024338(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,uint param_4, int param_5);
-void FUN_010246a0(uint *param_1,uint *param_2,undefined4 param_3);
+void swv_QuaternionLogDifference(uint32 *result,const uint32 *from,const uint32 *to);   /* 0x010246A0 GUESS: name, see swv21brew.c */
 void FUN_010246f4(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,undefined4 param_6);
 void swvRaster_DrawBackgroundImage(uint8 *raster,int32 x,int32 y,int32 width,int32 height,int32 u,int32 v,int32 du,int32 dv);   /* 0x01024A8C GUESS: name, see swv21brew.c */
 void swvFixedMatrix_TransformByte2(const int32 *matrix,const int8 *vertex,int32 *out,int32 *w);   /* 0x01024D84 GUESS: name, see swv21brew.c */
@@ -1223,7 +1224,7 @@ uint32 swv_CheckFloat(uint32 value);   /* 0x0102ED04 GUESS: name, see swv21brew.
 int32 swv_SafeDivide(int32 dividend,int32 divisor);   /* 0x0102ED3C GUESS: name, see swv21brew.c */
 undefined8 FUN_0102ed54(int param_1,int param_2,int param_3,uint param_4);
 int32 swv_abs(int32 value);   /* 0x0102EDB4 GUESS: name, see swv21brew.c */
-int FUN_0102edc0(uint param_1,uint param_2,undefined4 param_3,undefined4 param_4);
+int FUN_0102edc0(uint param_1,uint param_2);
 int FUN_0102ee88(uint param_1);
 int32 swv_FixedReciprocal(int32 value);   /* 0x0102F080 GUESS: name, see swv21brew.c */
 ulonglong swv_FixedInvSqrt(uint param_1);   /* 0x0102F088 GUESS: name, see swv21brew.c */
