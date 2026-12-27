@@ -425,9 +425,9 @@ int32 swvArchive_EnumNext(SwvExtObject *archive,uint32 *size,char **name);   /* 
 int32 swvArchive_Open(SwvExtObject *archive,const char *path);   /* 0x01004380 GUESS: name, see swv21brew.c */
 int32 swvArchive_OpenEntry(SwvExtObject *archive,const char *name,uint32 *size,SwvExtObject **ppEntry);   /* 0x01004638 GUESS: name, see swv21brew.c */
 int32 swvSkin_BoneSetsEqual(uint8 *mesh,const uint16 *a,const uint16 *b);   /* 0x010047B0 GUESS: name, see swv21brew.c */
-int FUN_01004848(int param_1,int param_2);
+uint8 *swv_AssignReference(uint8 *old,uint8 *object);   /* 0x01004848 GUESS: name, see swv21brew.c */
 int FUN_0100486c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-int FUN_010048e4(int param_1,int param_2,undefined4 param_3);
+uint8 *swvNode_TransformTo(uint8 *node,uint8 *target,uint32 *matrix);   /* 0x010048E4 GUESS: name, see swv21brew.c */
 void FUN_01004a68(int param_1,int *param_2,int *param_3,int *param_4,int *param_5);
 void swv_SetupFlatDither(uint8 *raster);   /* 0x01004B54 GUESS: name, see swv21brew.c */
 int32 swvKeyframeSequence_ValidCount(const SwvKeyframeSequence *sequence);   /* 0x01004C0C GUESS: name, see swv21brew.c */
@@ -505,7 +505,7 @@ void swvMesh_InitSingleValue(uint8 *mesh,uint8 *vertexBuffer,uint8 *indexBuffer,
 void swvMesh_InitValue(uint8 *mesh,uint8 *vertexBuffer,int32 submeshCount,uint8 **indexBuffers, int32 appearanceCount,uint8 **appearances);   /* 0x01008624 GUESS: name, see swv21brew.c */
 void swvAlignmentTracker_SetReference(uint8 *tracker,uint8 *reference);   /* 0x01008744 GUESS: name, see swv21brew.c */
 void swvVertexStageEntryArray_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count);   /* 0x01008C54 GUESS: name, see swv21brew.c */
-int FUN_01009638(int param_1,int param_2);
+uint8 *swvGraphics3D_BindWorld(uint8 *graphics,uint8 *world);   /* 0x01009638 GUESS: name, see swv21brew.c */
 void swvRenderer_CopyDepthImage(uint8 *renderer,int32 x,int32 y,int32 width,int32 height,int32 u,int32 v,int32 du,int32 dv,int32 stride,int32 imageWidth,int32 imageHeight);   /* 0x0100973C GUESS: name, see swv21brew.c */
 uint8 *swvFactory_New(int32 type);   /* 0x01009860 GUESS: name, see swv21brew.c */
 void swvFactoryTable_Create(void);   /* 0x010098FC GUESS: name, see swv21brew.c */

@@ -2095,7 +2095,7 @@ void swvAlignmentTracker_AddNode(uint8 *tracker,uint8 *node)
    vertex numbers, the bone's 16-bit index from FUN_01002c70; 12 bytes zeroed on the stack) appended to the
    engine dynamic array at +0xc0 (+0xc4 the items, 12 bytes each, +0xc8 the count, +0xcc the capacity; when
    full, its vtable +4 called with the new capacity from swv_GrowCapacity(count + 1, capacity) and the
-   count), the bone's at-rest matrix (+4 in its 0x90-byte entry of +0xb4) set by FUN_010048e4
+   count), the bone's at-rest matrix (+4 in its 0x90-byte entry of +0xb4) set by swvNode_TransformTo
    (this.getTransformTo(bone); -1000 ArithmeticException when it cannot be inverted, its result not read
    here) with its +0xc, +0x1c, +0x2c cleared and +0x3c 1.0, +0xac raised to the last vertex, +0xf0 cleared
    (to be rebuilt). No result: Ghidra's 64-bit one was the saved r0 (the mesh) and a stack word, restored
@@ -2148,7 +2148,7 @@ void swvSkinnedMesh_AddTransformValue(uint8 *mesh,uint8 *bone,int32 weight,int32
   *(int32 *)(list + 8) = count + 1;
   swv_memcpy_word_aligned(*(uint8 **)(list + 4) + count * 0xc,record,10);
   restMatrix = *(uint8 **)(mesh + 0xb4) + boneIndex * 0x90 + 4;
-  FUN_010048e4((int)mesh,(int)bone,(undefined4)restMatrix);
+  swvNode_TransformTo(mesh,bone,(uint32 *)restMatrix);
   *(uint32 *)(restMatrix + 0x2c) = 0;
   *(uint32 *)(restMatrix + 0x1c) = 0;
   *(uint32 *)(restMatrix + 0xc) = 0;
@@ -3449,17 +3449,24 @@ int32 swvSkin_BoneSetsEqual(uint8 *mesh,const uint16 *a,const uint16 *b)
   return equal;
 }
 
-/* ==== 0x01004848  (file offset 0x04848)  FUN_01004848 ================================================ */
-int FUN_01004848(int param_1,int param_2)
+/* ==== 0x01004848  (file offset 0x04848)  swv_AssignReference ========================================= */
+/* GUESS: name. The engine's reference assignment, on the objects' interface parts (a native object + 4,
+   whose +4, the native's +8, is the reference count): the new object's count taken (+1) when it is not
+   NULL, the old one released (swv_NativeRelease, which Ghidra had given no argument) when it is not NULL;
+   returns the new one. Every reference field of the engine is set through it (the setters such as
+   swvGraphics3D_SetCameraValue and swvAppearance_SetCompositingModeValue, the M3G readers,
+   swvGraphics3D_BindWorld), its callers turning the result back into the native object (- 4). Evidence:
+   0x01004848 - 0x01004868 (`movs r4, r1` / `ldrne r1, [r4, #4]` / `addne` / `strne`, `cmp r0, #0` / `blne
+   0x01019f28`, `mov r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed):
+   5,000 cases with the others of its round, the same. */
+uint8 *swv_AssignReference(uint8 *old,uint8 *object)
 
 {
-  if (param_2 != 0) {
-    *(int *)(param_2 + 4) = *(int *)(param_2 + 4) + 1;
-  }
-  if (param_1 != 0) {
-    swv_NativeRelease();
-  }
-  return param_2;
+  if (object != NULL)
+    *(int32 *)(object + 4) += 1;
+  if (old != NULL)
+    swv_NativeRelease(old);
+  return object;
 }
 
 /* ==== 0x0100486C  (file offset 0x0486C)  FUN_0100486c ================================================ */
@@ -3484,73 +3491,77 @@ int FUN_0100486c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
   return iVar1;
 }
 
-/* ==== 0x010048E4  (file offset 0x048E4)  FUN_010048e4 ================================================ */
-/* (not yet rewritten) the transform from node param_1 to node param_2 (JSR-184 1.1, Node.getTransformTo:
-   param_1's coordinates into param_2's) into the matrix param_3 (identity when they are the same node):
-   the deeper one walked up (swvNode_Depth, the parent at +0x30) until the depths match, then both together
-   to their common ancestor, each node's transform (FUN_0100f8f8) multiplied in on the way (FUN_0101749c);
-   param_2's side inverted (swv_Matrix4Invert, error -1000 (ArithmeticException) when it cannot be);
-   returns the common ancestor, or 0 when there is no path (getTransformTo's false) or a node is NULL (the
-   -1302 NullPointerException checks are in the BREW wrapper swvNode_GetTransformTo, slot 40).
-   swvNode_GetTransformToValue is the boolean getTransformTo on it. A World target (type 0x16) is handled
-   apart. */
-int FUN_010048e4(int param_1,int param_2,undefined4 param_3)
+/* ==== 0x010048E4  (file offset 0x048E4)  swvNode_TransformTo ========================================= */
+/* GUESS: name. The transform from the node node to the node target (JSR-184 1.1, Node.getTransformTo:
+   node's coordinates into target's) into the matrix matrix, returning their common ancestor, or NULL when
+   there is no path or either node is NULL (the matrix then untouched; the -1302 NullPointerException
+   checks are in the BREW wrapper swvNode_GetTransformTo, slot 40). The matrix is made the identity
+   (swv_Matrix4SetIdentity) first; the same node: that, and the node returned. A World target (getType, its
+   engine vtable +4, 0x16): the node's world matrix (FUN_0100f950; Ghidra had dropped its argument) copied
+   in (swv_Matrix4Assign), the World returned when it is an ancestor of the node (swvNode_IsAncestorOf),
+   else NULL. Otherwise both depths (swvNode_Depth): the deeper side walked up its parents (+0x30) to the
+   other's depth, then both together until they meet, each node's transform (FUN_0100f8f8) multiplied in
+   (FUN_0101749c), the node's side into a stack matrix (made identity with swv_Matrix4ConstructIdentity),
+   the target's into matrix; matrix inverted (swv_Matrix4Invert, error -1000 ArithmeticException when it is
+   singular, as the spec) and multiplied by the stack one (FUN_010275fc). swvNode_GetTransformToValue is
+   the boolean getTransformTo on it; the others: the alignment (FUN_0100a02c), the bone matrices
+   (swvSkinnedMesh_BoneMatrix, FUN_01002cc8), the pick (FUN_010166a4, FUN_01018c58) and
+   swvGraphics3D_BindWorld (the camera and the lights). Evidence: 0x010048e4 - 0x01004a60 (`movs r7, r0` /
+   `cmpne r5, #0` / `beq`, `bl 0x01012568`, `cmp r7, r5` / `moveq r0, r7`, `ldr r1, [r5, #4]` / `ldr r2,
+   [r1, #4]` / `blx r1` / `cmp r0, #0x16`, `mov r0, r7` / `bl 0x0100f950` / `bl 0x01027acc`, `mov r1, r7` /
+   `mov r0, r5` / `bl 0x01013ab0`, two `bl 0x01010cc8`, `mov r1, #0x3f` (not read) / `bl 0x01029620`, the
+   three loops (`cmp r6, r8` / `ble`, `cmp r8, r6` / `ble`, `cmp r6, #0` / `ble`, each with `cmp r4, r5` or
+   `cmp r5, r7`), `movne r4, #0`, `bl 0x0101376c` / `bleq 0x0102f7e0`, `mov r1, sp` / `bl 0x010275fc`, `mov
+   r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed): 5,000 cases with
+   the others of its round, the same. */
+uint8 *swvNode_TransformTo(uint8 *node,uint8 *target,uint32 *matrix)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  int iVar4;
-  undefined1 auStack_60 [68];
-  
-  if (param_1 != 0 && param_2 != 0) {
-    swv_Matrix4SetIdentity(param_3);
-    if (param_1 == param_2) {
-      return param_1;
-    }
-    /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-       object's class) */
-    iVar1 = (*(code *)(*(int *)(*(int *)(param_2 + 4) + 4) + *(int *)(param_2 + 4)))(param_2 + 4);
-    if (iVar1 != 0x16) {
-      iVar3 = swvNode_Depth((uint8 *)param_1);
-      iVar4 = swvNode_Depth((uint8 *)param_2);
-      swv_Matrix4ConstructIdentity((uint32 *)auStack_60);   /* Ghidra had added 0x3f (r1, not read) */
-      for (iVar1 = param_1; (iVar4 < iVar3 && (iVar1 != param_2)); iVar1 = *(int *)(iVar1 + 0x30)) {
-        uVar2 = FUN_0100f8f8(iVar1);
-        FUN_0101749c(auStack_60,uVar2);
-        iVar3 = iVar3 + -1;
-      }
-      for (; (iVar3 < iVar4 && (param_2 != param_1)); param_2 = *(int *)(param_2 + 0x30)) {
-        uVar2 = FUN_0100f8f8(param_2);
-        FUN_0101749c(param_3,uVar2);
-        iVar4 = iVar4 + -1;
-      }
-      for (; (0 < iVar3 && (iVar1 != param_2)); param_2 = *(int *)(param_2 + 0x30)) {
-        uVar2 = FUN_0100f8f8(iVar1);
-        FUN_0101749c(auStack_60,uVar2);
-        iVar1 = *(int *)(iVar1 + 0x30);
-        uVar2 = FUN_0100f8f8(param_2);
-        FUN_0101749c(param_3,uVar2);
-        iVar3 = iVar3 + -1;
-      }
-      if (iVar1 != param_2) {
-        iVar1 = 0;
-      }
-      iVar3 = swv_Matrix4Invert((uint32 *)param_3);
-      if (iVar3 == 0) {
-        swv_Throw(INTEGER_MINUS_1000);
-      }
-      FUN_010275fc(param_3,auStack_60);
-      return iVar1;
-    }
-    uVar2 = FUN_0100f950();
-    swv_Matrix4Assign((uint32 *)param_3,(const uint32 *)uVar2);
-    iVar1 = swvNode_IsAncestorOf((uint8 *)param_2,(uint8 *)param_1);
-    if (iVar1 != 0) {
-      return param_2;
-    }
+  uint32 path[17];
+  uint8 *from;
+  int32 nodeDepth;
+  int32 targetDepth;
+  int32 vtable;
+
+  if (node == NULL || target == NULL)
+    return NULL;
+  swv_Matrix4SetIdentity(matrix);
+  if (node == target)
+    return node;
+  vtable = *(int32 *)(target + 4);
+  if ((*(code *)(*(int32 *)(vtable + 4) + vtable))(target + 4) == 0x16) {
+    swv_Matrix4Assign(matrix,(const uint32 *)FUN_0100f950((int)node));
+    if (swvNode_IsAncestorOf(target,node) != 0)
+      return target;
+    return NULL;
   }
-  return 0;
+  nodeDepth = swvNode_Depth(node);
+  targetDepth = swvNode_Depth(target);
+  swv_Matrix4ConstructIdentity(path);
+  from = node;
+  while (nodeDepth > targetDepth && from != target) {
+    FUN_0101749c((undefined4 *)path,(undefined4 *)FUN_0100f8f8((int)from));
+    from = *(uint8 **)(from + 0x30);
+    nodeDepth--;
+  }
+  while (targetDepth > nodeDepth && target != node) {
+    FUN_0101749c((undefined4 *)matrix,(undefined4 *)FUN_0100f8f8((int)target));
+    target = *(uint8 **)(target + 0x30);
+    targetDepth--;
+  }
+  while (nodeDepth > 0 && from != target) {
+    FUN_0101749c((undefined4 *)path,(undefined4 *)FUN_0100f8f8((int)from));
+    from = *(uint8 **)(from + 0x30);
+    FUN_0101749c((undefined4 *)matrix,(undefined4 *)FUN_0100f8f8((int)target));
+    target = *(uint8 **)(target + 0x30);
+    nodeDepth--;
+  }
+  if (from != target)
+    from = NULL;
+  if (swv_Matrix4Invert(matrix) == 0)
+    swv_Throw(INTEGER_MINUS_1000);
+  FUN_010275fc((undefined4 *)matrix,(undefined4 *)path);
+  return from;
 }
 
 /* ==== 0x01004A68  (file offset 0x04A68)  FUN_01004a68 ================================================ */
@@ -4716,7 +4727,7 @@ int FUN_01006650(int param_1,int param_2)
   if (iVar1 != 0) {
     iVar1 = iVar1 + 4;
   }
-  iVar1 = FUN_01004848(iVar1,iVar2);
+  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar2);
   if (iVar1 != 0) {
     iVar1 = iVar1 + -4;
   }
@@ -4729,7 +4740,7 @@ int FUN_01006650(int param_1,int param_2)
   if (iVar1 != 0) {
     iVar1 = iVar1 + 4;
   }
-  iVar1 = FUN_01004848(iVar1,iVar2);
+  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar2);
   if (iVar1 != 0) {
     iVar1 = iVar1 + -4;
   }
@@ -4742,7 +4753,7 @@ int FUN_01006650(int param_1,int param_2)
   if (iVar1 != 0) {
     iVar1 = iVar1 + 4;
   }
-  iVar1 = FUN_01004848(iVar1,iVar2);
+  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar2);
   if (iVar1 != 0) {
     iVar1 = iVar1 + -4;
   }
@@ -4755,7 +4766,7 @@ int FUN_01006650(int param_1,int param_2)
   if (iVar1 != 0) {
     iVar1 = iVar1 + 4;
   }
-  iVar1 = FUN_01004848(iVar1,iVar2);
+  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar2);
   if (iVar1 != 0) {
     iVar1 = iVar1 + -4;
   }
@@ -4771,7 +4782,7 @@ int FUN_01006650(int param_1,int param_2)
     if (iVar2 != 0) {
       iVar2 = iVar2 + 4;
     }
-    iVar2 = FUN_01004848(iVar2,iVar3);
+    iVar2 = (int)swv_AssignReference((uint8 *)iVar2,(uint8 *)iVar3);
     if (iVar2 != 0) {
       iVar2 = iVar2 + -4;
     }
@@ -4911,7 +4922,7 @@ int FUN_01006a10(int param_1,int param_2)
   if (iVar1 != 0) {
     iVar1 = iVar1 + 4;
   }
-  iVar1 = FUN_01004848(iVar1,iVar2);
+  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar2);
   if (iVar1 != 0) {
     iVar1 = iVar1 + -4;
   }
@@ -4924,7 +4935,7 @@ int FUN_01006a10(int param_1,int param_2)
   if (iVar1 != 0) {
     iVar1 = iVar1 + 4;
   }
-  iVar1 = FUN_01004848(iVar1,iVar2);
+  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar2);
   if (iVar1 != 0) {
     iVar1 = iVar1 + -4;
   }
@@ -4937,7 +4948,7 @@ int FUN_01006a10(int param_1,int param_2)
   if (iVar1 != 0) {
     iVar1 = iVar1 + 4;
   }
-  iVar1 = FUN_01004848(iVar1,iVar2);
+  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar2);
   if (iVar1 != 0) {
     iVar1 = iVar1 + -4;
   }
@@ -4954,7 +4965,7 @@ int FUN_01006a10(int param_1,int param_2)
     if (iVar2 != 0) {
       iVar2 = iVar2 + 4;
     }
-    iVar2 = FUN_01004848(iVar2,iVar3);
+    iVar2 = (int)swv_AssignReference((uint8 *)iVar2,(uint8 *)iVar3);
     if (iVar2 != 0) {
       iVar2 = iVar2 + -4;
     }
@@ -5025,7 +5036,7 @@ int FUN_01006c1c(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
   if (iVar1 != 0) {
     iVar1 = iVar1 + 4;
   }
-  iVar1 = FUN_01004848(iVar1,iVar2);
+  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar2);
   if (iVar1 != 0) {
     iVar1 = iVar1 + -4;
   }
@@ -5146,7 +5157,7 @@ undefined8 FUN_01006da4(int param_1,int param_2,int param_3,int param_4)
     if (iVar5 != 0) {
       iVar5 = iVar5 + 4;
     }
-    iVar1 = FUN_01004848(iVar5,iVar1);
+    iVar1 = (int)swv_AssignReference((uint8 *)iVar5,(uint8 *)iVar1);
     if (iVar1 != 0) {
       iVar1 = iVar1 + -4;
     }
@@ -5176,7 +5187,7 @@ int FUN_01006efc(int param_1,int param_2)
   if (iVar1 != 0) {
     iVar1 = iVar1 + 4;
   }
-  iVar1 = FUN_01004848(iVar1,iVar2);
+  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar2);
   if (iVar1 != 0) {
     iVar1 = iVar1 + -4;
   }
@@ -5189,7 +5200,7 @@ int FUN_01006efc(int param_1,int param_2)
   if (iVar1 != 0) {
     iVar1 = iVar1 + 4;
   }
-  iVar1 = FUN_01004848(iVar1,iVar2);
+  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar2);
   if (iVar1 != 0) {
     iVar1 = iVar1 + -4;
   }
@@ -5330,7 +5341,7 @@ int FUN_01007164(int param_1)
   if (iVar3 != 0) {
     iVar3 = iVar3 + 4;
   }
-  iVar3 = FUN_01004848(iVar3,iVar4);
+  iVar3 = (int)swv_AssignReference((uint8 *)iVar3,(uint8 *)iVar4);
   if (iVar3 != 0) {
     iVar3 = iVar3 + -4;
   }
@@ -5395,7 +5406,7 @@ int FUN_01007270(int param_1)
   if (iVar3 != 0) {
     iVar3 = iVar3 + 4;
   }
-  iVar3 = FUN_01004848(iVar3,iVar4);
+  iVar3 = (int)swv_AssignReference((uint8 *)iVar3,(uint8 *)iVar4);
   if (iVar3 != 0) {
     iVar3 = iVar3 + -4;
   }
@@ -5605,7 +5616,7 @@ int FUN_01007624(int param_1)
   if (iVar3 != 0) {
     iVar3 = iVar3 + 4;
   }
-  iVar3 = FUN_01004848(iVar3,iVar4);
+  iVar3 = (int)swv_AssignReference((uint8 *)iVar3,(uint8 *)iVar4);
   if (iVar3 != 0) {
     iVar3 = iVar3 + -4;
   }
@@ -5618,7 +5629,7 @@ int FUN_01007624(int param_1)
   if (iVar3 != 0) {
     iVar3 = iVar3 + 4;
   }
-  iVar3 = FUN_01004848(iVar3,iVar4);
+  iVar3 = (int)swv_AssignReference((uint8 *)iVar3,(uint8 *)iVar4);
   if (iVar3 != 0) {
     iVar3 = iVar3 + -4;
   }
@@ -5906,7 +5917,7 @@ int FUN_01007b94(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
   if (iVar3 != 0) {
     iVar3 = iVar3 + 4;
   }
-  iVar3 = FUN_01004848(iVar3,iVar4);
+  iVar3 = (int)swv_AssignReference((uint8 *)iVar3,(uint8 *)iVar4);
   if (iVar3 != 0) {
     iVar3 = iVar3 + -4;
   }
@@ -6408,7 +6419,7 @@ void FUN_010082f0(int param_1,int param_2,undefined4 param_3)
   if (iVar1 != 0) {
     iVar1 = iVar1 + 4;
   }
-  iVar1 = FUN_01004848(iVar1,iVar4);
+  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar4);
   if (iVar1 != 0) {
     iVar1 = iVar1 + -4;
   }
@@ -7826,108 +7837,58 @@ void swvAlignmentTrackerArray_Move(uint8 *array,uint32 *source,uint32 *destinati
   }
 }
 
-/* ==== 0x01009638  (file offset 0x09638)  FUN_01009638 ================================================ */
-int FUN_01009638(int param_1,int param_2)
+/* ==== 0x01009638  (file offset 0x09638)  swvGraphics3D_BindWorld ===================================== */
+/* GUESS: name. Makes a World's lights and active camera the Graphics3D's before render(World) draws it
+   (swvGraphics3D_RenderWorldValue, JSR-184 1.1, Graphics3D.render(World): the World's own camera and
+   lights are used): nothing for a NULL World (graphics returned, r0 as it came); else the World's light
+   list (swvWorld_Lights) and the Graphics3D's lights reset (swvGraphics3D_ResetLightsValue); for a
+   non-empty list, the light array (+0xf4, its items +0xf8) sized to it (FUN_01023184) and zeroed
+   (thunk_swv_memset), the light transforms (+0x104, 0x44-byte matrices at +0x108) sized too; each light
+   kept by reference (swv_AssignReference on the +4 parts) and its transform to the World
+   (swvNode_TransformTo) made; then the World's active camera (+0x88) kept as the current camera (+0xac)
+   and its transform to the World made into +0xb0 (a tail jump at 0x01009738, its result returned: the
+   common ancestor, the World). Ghidra had taken the jump for an inline copy of swvNode_TransformTo.
+   Evidence: 0x01009638 - 0x01009738 (`movs r7, r1` / `popeq`, `bl 0x01011a84`, `bl 0x0101d620`, `ldr r6,
+   [r8, #8]` / `beq`, `add r0, r5, #0xf4` / `bl 0x01023184`, `lsl r2, r6, #2` / `bl 0x01039df0`, `add r0,
+   r5, #0x104` / `bl 0x01023184`, the loop (`addne r1, r1, #4`, `addne r0, r0, #4` / `bl 0x01004848` /
+   `subne r0, r0, #4` / `str`, `add r1, r4, r4, lsl #4` / `add r2, r0, r1, lsl #2` / `bl 0x010048e4`), `ldr
+   r0, [r5, #0xac]` / `ldr r1, [r7, #0x88]`, `bl 0x01004848` / `str r0, [r5, #0xac]`, `add r2, r5, #0xb0` /
+   `mov r1, r7` / `b 0x010048e4`). Verified against the binary under emulation (unicorn, callees stubbed):
+   5,000 cases with the others of its round, the same. */
+uint8 *swvGraphics3D_BindWorld(uint8 *graphics,uint8 *world)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  int iVar6;
-  undefined1 auStack_60 [72];
-  
-  if (param_2 == 0) {
-    return param_1;
-  }
-  iVar3 = (int)swvWorld_Lights((uint8 *)param_2);
-  swvGraphics3D_ResetLightsValue((uint8 *)param_1);
-  iVar6 = *(int *)(iVar3 + 8);
-  if (iVar6 != 0) {
-    FUN_01023184(param_1 + 0xf4,iVar6);
-    thunk_swv_memset(*(undefined4 *)(param_1 + 0xf8),0,iVar6 << 2);
-    FUN_01023184(param_1 + 0x104,iVar6);
-    for (iVar5 = 0; iVar5 < iVar6; iVar5 = iVar5 + 1) {
-      iVar2 = *(int *)(*(int *)(param_1 + 0xf8) + iVar5 * 4);
-      iVar4 = *(int *)(*(int *)(iVar3 + 4) + iVar5 * 4);
-      if (iVar4 != 0) {
-        iVar4 = iVar4 + 4;
-      }
-      if (iVar2 != 0) {
-        iVar2 = iVar2 + 4;
-      }
-      iVar2 = FUN_01004848(iVar2,iVar4);
-      if (iVar2 != 0) {
-        iVar2 = iVar2 + -4;
-      }
-      *(int *)(*(int *)(param_1 + 0xf8) + iVar5 * 4) = iVar2;
-      FUN_010048e4(*(undefined4 *)(*(int *)(iVar3 + 4) + iVar5 * 4),param_2,
-                   *(int *)(param_1 + 0x108) + iVar5 * 0x44);
+  uint8 *lights;
+  uint8 *old;
+  uint8 *light;
+  uint8 *kept;
+  int32 count;
+  int32 i;
+
+  if (world == NULL)
+    return graphics;
+  lights = swvWorld_Lights(world);
+  swvGraphics3D_ResetLightsValue(graphics);
+  count = *(int32 *)(lights + 8);
+  if (count != 0) {
+    FUN_01023184((int *)(graphics + 0xf4),count);
+    thunk_swv_memset(*(void **)(graphics + 0xf8),0,(uint32)(count << 2));
+    FUN_01023184((int *)(graphics + 0x104),count);
+    for (i = 0; i < count; i++) {
+      old = (*(uint8 ***)(graphics + 0xf8))[i];
+      light = (*(uint8 ***)(lights + 4))[i];
+      kept = swv_AssignReference(old != NULL ? old + 4 : NULL,light != NULL ? light + 4 : NULL);
+      (*(uint8 ***)(graphics + 0xf8))[i] = kept != NULL ? kept - 4 : NULL;
+      swvNode_TransformTo((*(uint8 ***)(lights + 4))[i],world,
+                          (uint32 *)(*(uint8 **)(graphics + 0x108) + i * 0x44));
     }
   }
-  iVar3 = *(int *)(param_1 + 0xac);
-  iVar6 = *(int *)(param_2 + 0x88);
-  if (iVar6 != 0) {
-    iVar6 = iVar6 + 4;
-  }
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + 4;
-  }
-  iVar3 = FUN_01004848(iVar3,iVar6);
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  *(int *)(param_1 + 0xac) = iVar3;
-  param_1 = param_1 + 0xb0;
-  if (iVar3 != 0 && param_2 != 0) {
-    swv_Matrix4SetIdentity(param_1);
-    if (iVar3 == param_2) {
-      return iVar3;
-    }
-    /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-       object's class) */
-    iVar6 = (*(code *)(*(int *)(*(int *)(param_2 + 4) + 4) + *(int *)(param_2 + 4)))(param_2 + 4);
-    if (iVar6 != 0x16) {
-      iVar5 = swvNode_Depth((uint8 *)iVar3);
-      iVar2 = swvNode_Depth((uint8 *)param_2);
-      swv_Matrix4ConstructIdentity((uint32 *)auStack_60);   /* Ghidra had added 0x3f (r1, not read) */
-      for (iVar6 = iVar3; (iVar2 < iVar5 && (iVar6 != param_2)); iVar6 = *(int *)(iVar6 + 0x30)) {
-        uVar1 = FUN_0100f8f8(iVar6);
-        FUN_0101749c(auStack_60,uVar1);
-        iVar5 = iVar5 + -1;
-      }
-      for (; (iVar5 < iVar2 && (param_2 != iVar3)); param_2 = *(int *)(param_2 + 0x30)) {
-        uVar1 = FUN_0100f8f8(param_2);
-        FUN_0101749c(param_1,uVar1);
-        iVar2 = iVar2 + -1;
-      }
-      for (; (0 < iVar5 && (iVar6 != param_2)); param_2 = *(int *)(param_2 + 0x30)) {
-        uVar1 = FUN_0100f8f8(iVar6);
-        FUN_0101749c(auStack_60,uVar1);
-        iVar6 = *(int *)(iVar6 + 0x30);
-        uVar1 = FUN_0100f8f8(param_2);
-        FUN_0101749c(param_1,uVar1);
-        iVar5 = iVar5 + -1;
-      }
-      if (iVar6 != param_2) {
-        iVar6 = 0;
-      }
-      iVar3 = swv_Matrix4Invert((uint32 *)param_1);
-      if (iVar3 == 0) {
-        swv_Throw(INTEGER_MINUS_1000);
-      }
-      FUN_010275fc(param_1,auStack_60);
-      return iVar6;
-    }
-    uVar1 = FUN_0100f950();
-    swv_Matrix4Assign((uint32 *)param_1,(const uint32 *)uVar1);
-    iVar3 = swvNode_IsAncestorOf((uint8 *)param_2,(uint8 *)iVar3);
-    if (iVar3 != 0) {
-      return param_2;
-    }
-  }
-  return 0;
+  old = *(uint8 **)(graphics + 0xac);
+  light = *(uint8 **)(world + 0x88);
+  kept = swv_AssignReference(old != NULL ? old + 4 : NULL,light != NULL ? light + 4 : NULL);
+  kept = kept != NULL ? kept - 4 : NULL;
+  *(uint8 **)(graphics + 0xac) = kept;
+  return swvNode_TransformTo(kept,world,(uint32 *)(graphics + 0xb0));
 }
 
 /* ==== 0x0100973C  (file offset 0x0973C)  swvRenderer_CopyDepthImage ================================== */
@@ -8802,22 +8763,22 @@ uint * FUN_01009eac(int param_1,int param_2,int *param_3)
 }
 
 /* ==== 0x0100A02C  (file offset 0x0A02C)  FUN_0100a02c ================================================ */
-/* (not yet rewritten) the alignment of one aligned node param_1 (JSR-184 1.1, Node.align); param_2 is
-   the reference given to Node.align (the node align was called on when that was NULL), used where an
-   alignment reference is NULL (JSR-184 1.1, Node.setAlignment). The targets come from
-   swvNode_AlignmentTargetZ (z) and swvNode_AlignmentTargetY (y), the references from
-   swvNode_AlignmentReferenceZ / Y; error -1300 (IllegalStateException) for a reference of -1 (a
-   destroyed reference node: swvNode_ForgetAlignmentReference; GUESS: engine behaviour, 1.1 has no such
-   case), the node itself, a reference with no path to the node's parent (FUN_010048e4 gives 0: another
-   scene graph, and so also any aligned node without a parent) or a descendant of the node
-   (swvNode_IsAncestorOf), the 1.1 IllegalStateExceptions for a node aligned to itself or its descendant
-   and for a reference in another scene graph. The reference's transform is taken to the node's parent
-   and then by the node's +0x20 (swv_Vec3Negate, FUN_01029650; GUESS: the T component alone, as the spec's
-   frame A). With one target NONE (0x90) the shortest rotation taking the other axis (z, or y) to its
-   target vector (GUESS: a quaternion from the cross product with that axis, as the spec's single-axis
-   case); with both, the z vector (swvNode_AlignmentVector of the z reference's matrix relative to the
-   node, normalised by FUN_010263e8) is kept and y is made perpendicular to it (cross products,
-   swv_Vec3Cross), z first as 1.1 says. Before: param_2 had been read as the parent. */
+/* (not yet rewritten) the alignment of one aligned node param_1 (JSR-184 1.1, Node.align); param_2 is the
+   reference given to Node.align (the node align was called on when that was NULL), used where an alignment
+   reference is NULL (JSR-184 1.1, Node.setAlignment). The targets come from swvNode_AlignmentTargetZ (z)
+   and swvNode_AlignmentTargetY (y), the references from swvNode_AlignmentReferenceZ / Y; error -1300
+   (IllegalStateException) for a reference of -1 (a destroyed reference node:
+   swvNode_ForgetAlignmentReference; GUESS: engine behaviour, 1.1 has no such case), the node itself, a
+   reference with no path to the node's parent (swvNode_TransformTo gives 0: another scene graph, and so
+   also any aligned node without a parent) or a descendant of the node (swvNode_IsAncestorOf), the 1.1
+   IllegalStateExceptions for a node aligned to itself or its descendant and for a reference in another
+   scene graph. The reference's transform is taken to the node's parent and then by the node's +0x20
+   (swv_Vec3Negate, FUN_01029650; GUESS: the T component alone, as the spec's frame A). With one target
+   NONE (0x90) the shortest rotation taking the other axis (z, or y) to its target vector (GUESS: a
+   quaternion from the cross product with that axis, as the spec's single-axis case); with both, the z
+   vector (swvNode_AlignmentVector of the z reference's matrix relative to the node, normalised by
+   FUN_010263e8) is kept and y is made perpendicular to it (cross products, swv_Vec3Cross), z first as 1.1
+   says. Before: param_2 had been read as the parent. */
 void FUN_0100a02c(int param_1,int param_2)
 
 {
@@ -8903,7 +8864,7 @@ void FUN_0100a02c(int param_1,int param_2)
       iVar4 = param_2;
     }
     swv_Matrix4ConstructIdentity((uint32 *)auStack_bc);   /* Ghidra had added 0x3f (r1, not read) */
-    iVar3 = FUN_010048e4(iVar4,*(undefined4 *)(param_1 + 0x30),auStack_bc);
+    iVar3 = (int)swvNode_TransformTo((uint8 *)iVar4,*(uint8 **)(param_1 + 0x30),(uint32 *)auStack_bc);
     if ((iVar3 == 0 || iVar4 == param_1) ||
        ((*(int *)(param_1 + 0x30) == iVar3 &&
         (iVar4 = swvNode_IsAncestorOf((uint8 *)param_1,(uint8 *)iVar4), iVar4 != 0)))) {
@@ -8953,7 +8914,7 @@ void FUN_0100a02c(int param_1,int param_2)
       iVar4 = param_2;
     }
     swv_Matrix4ConstructIdentity((uint32 *)auStack_bc);   /* Ghidra had added 0x3f (r1, not read) */
-    iVar5 = FUN_010048e4(iVar3,*(undefined4 *)(param_1 + 0x30),auStack_bc);
+    iVar5 = (int)swvNode_TransformTo((uint8 *)iVar3,*(uint8 **)(param_1 + 0x30),(uint32 *)auStack_bc);
     if ((iVar5 == 0 || iVar3 == param_1) ||
        ((*(int *)(param_1 + 0x30) == iVar5 &&
         (iVar5 = swvNode_IsAncestorOf((uint8 *)param_1,(uint8 *)iVar3), iVar5 != 0)))) {
@@ -8965,7 +8926,7 @@ void FUN_0100a02c(int param_1,int param_2)
       swv_Matrix4Assign((uint32 *)auStack_100,(const uint32 *)auStack_bc);
     }
     else {
-      iVar3 = FUN_010048e4(iVar4,*(undefined4 *)(param_1 + 0x30),auStack_100);
+      iVar3 = (int)swvNode_TransformTo((uint8 *)iVar4,*(uint8 **)(param_1 + 0x30),(uint32 *)auStack_100);
       if ((iVar3 == 0 || iVar4 == param_1) ||
          ((*(int *)(param_1 + 0x30) == iVar3 &&
           (iVar4 = swvNode_IsAncestorOf((uint8 *)param_1,(uint8 *)iVar4), iVar4 != 0))))
@@ -12582,14 +12543,14 @@ int32 swvRenderer_Kind(const uint8 *renderer)
 /* ==== 0x0100F4DC  (file offset 0x0F4DC)  swvSkinnedMesh_BoneMatrix =================================== */
 /* GUESS (not yet rewritten): name. The current matrix of a bone of the SkinnedMesh param_1, for the
    SwvSkinBone record param_2 (its +8 the bone's index in the entries at +0xb4, 0x90 bytes each;
-   swv_types.h, SkinnedMesh): when the entry is out of date (+0x8c, swvSkinnedMesh_MarkMovedBones) it
-   is made again, the transform from the bone (+0) to the mesh (FUN_010048e4, Node.getTransformTo) into
+   swv_types.h, SkinnedMesh): when the entry is out of date (+0x8c, swvSkinnedMesh_MarkMovedBones) it is
+   made again, the transform from the bone (+0) to the mesh (swvNode_TransformTo, Node.getTransformTo) into
    +0x48, times the at-rest matrix +4 (FUN_010275fc), and the flag cleared; returns entry +0x48 (M B of
-   JSR-184 1.1, SkinnedMesh). Two arguments: Ghidra's param_3 / param_4 are phantoms (r3 is FUN_010048e4's
-   fourth word, the bone again). Called by swvSkinnedMesh_BoneSetMatrix. Evidence: 0x0100f4dc - 0x0100f52c
-   (`ldrh r1, [r1, #8]`, `ldr r1, [r4, #0x8c]` / `beq`, `add r2, r4, #0x48` / `mov r1, r0` / `mov r0, r3`
-   / `bl 0x010048e4`, `add r1, r4, #4` / `bl 0x010275fc`, `str r0, [r4, #0x8c]` with 0, `add r0, r4,
-   #0x48`). */
+   JSR-184 1.1, SkinnedMesh). Two arguments: Ghidra's param_3 / param_4 are phantoms (r3 is
+   swvNode_TransformTo's fourth word, the bone again). Called by swvSkinnedMesh_BoneSetMatrix. Evidence:
+   0x0100f4dc - 0x0100f52c (`ldrh r1, [r1, #8]`, `ldr r1, [r4, #0x8c]` / `beq`, `add r2, r4, #0x48` / `mov
+   r1, r0` / `mov r0, r3` / `bl 0x010048e4`, `add r1, r4, #4` / `bl 0x010275fc`, `str r0, [r4, #0x8c]` with
+   0, `add r0, r4, #0x48`). */
 undefined4 * swvSkinnedMesh_BoneMatrix(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
 
 {
@@ -12597,7 +12558,7 @@ undefined4 * swvSkinnedMesh_BoneMatrix(int param_1,int param_2,undefined4 param_
   
   puVar1 = (undefined4 *)(*(int *)(param_1 + 0xb4) + (uint)*(ushort *)(param_2 + 8) * 0x90);
   if (puVar1[0x23] != 0) {
-    FUN_010048e4(*puVar1,param_1,puVar1 + 0x12,*puVar1,param_4);
+    swvNode_TransformTo((uint8 *)*puVar1,(uint8 *)param_1,(uint32 *)(puVar1 + 0x12));
     FUN_010275fc(puVar1 + 0x12,puVar1 + 1);
     puVar1[0x23] = 0;
   }
@@ -13882,11 +13843,11 @@ uint8 *swvVertexBuffer_GetTexCoordsValue(const uint8 *buffer,uint32 index,int32 
 
 /* ==== 0x010108D4  (file offset 0x108D4)  swvNode_GetTransformToValue ================================= */
 /* JSR-184 1.1, Node.getTransformTo(target, transform) on the node node: a matrix on the stack (0x44 bytes:
-   16 floats and the flags word) made identity (swv_Matrix4ConstructIdentity), FUN_010048e4(node, target,
-   matrix) (the node-to-target matrix; 0 when there is no path), and when there is one the matrix copied
-   (swv_Matrix4Assign) into the Transform transform (its matrix at +0xc); 1 then, else 0. The binary also
-   sets r1 = 0x3f for swv_Matrix4ConstructIdentity, which neither it nor swv_Matrix4SetIdentity reads (not
-   an argument). Only the BREW wrapper swvNode_GetTransformTo (slot 40, the -1302 NullPointerException
+   16 floats and the flags word) made identity (swv_Matrix4ConstructIdentity), swvNode_TransformTo(node,
+   target, matrix) (the node-to-target matrix; 0 when there is no path), and when there is one the matrix
+   copied (swv_Matrix4Assign) into the Transform transform (its matrix at +0xc); 1 then, else 0. The binary
+   also sets r1 = 0x3f for swv_Matrix4ConstructIdentity, which neither it nor swv_Matrix4SetIdentity reads
+   (not an argument). Only the BREW wrapper swvNode_GetTransformTo (slot 40, the -1302 NullPointerException
    checks) calls it. Evidence: 0x010108d4 - 0x01010920 (`add r0, sp, #0x4` / `bl 0x01029620`, `bl
    0x010048e4` with r0 - r2, `beq` with r0 0, `add r0, r4, #0xc` / `bl 0x01027acc`, `mov r0, #0x1`). */
 int32 swvNode_GetTransformToValue(uint8 *node,uint8 *target,uint8 *transform)
@@ -13896,7 +13857,7 @@ int32 swvNode_GetTransformToValue(uint8 *node,uint8 *target,uint8 *transform)
   int32 found = 0;
 
   swv_Matrix4ConstructIdentity(matrix);
-  if (FUN_010048e4((int)node,(int)target,(undefined4)matrix) != 0) {
+  if (swvNode_TransformTo(node,target,matrix) != NULL) {
     swv_Matrix4Assign((uint32 *)(transform + 0xc),(const uint32 *)matrix);
     found = 1;
   }
@@ -14058,7 +14019,7 @@ undefined4 swvSkinnedMesh_SkinnedBuffer(int param_1)
    0xff (not cached, or deeper than 254), the number of its ancestors, counted up the parent links
    (+0x30). Evidence: 0x01010cc8 - 0x01010cf0 (`ldrb r0, [r0, #0x3c]`, `cmp r0, #0xff` / `bxne lr`, then
    `ldr r1, [r1, #0x30]` / `cmp r1, #0` / `addne`). swvNode_SetDepth keeps the cache. Used by
-   FUN_010048e4 (GUESS: the transform between two nodes) and the child inserts FUN_01014510 /
+   swvNode_TransformTo (GUESS: the transform between two nodes) and the child inserts FUN_01014510 /
    FUN_0101456c. */
 int32 swvNode_Depth(const uint8 *node)
 
@@ -14697,10 +14658,10 @@ void swvTransform_GetValue(uint8 *transform,int32 length,uint32 *matrix)
 /* GUESS: name. The World world's light list (+0x90, an engine light array: items +0x94, count +0x98),
    filled on demand: when its count is 0 the lights are collected first (swvWorld_CollectLights from the
    World itself; GUESS: a World with no Lights collects again on every call). Returns the array. Used by
-   swvRenderer_RenderWorld and FUN_01009638. Evidence: 0x01011a84 - 0x01011aa4 (`ldr r0, [r0, #0x98]` /
-   `cmp r0, #0`, `moveq r1, r4` / `moveq r0, r4` / `bleq 0x01019c10`, `add r0, r4, #0x90`). Verified
-   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the other eight, the
-   same. */
+   swvRenderer_RenderWorld and swvGraphics3D_BindWorld. Evidence: 0x01011a84 - 0x01011aa4 (`ldr r0, [r0,
+   #0x98]` / `cmp r0, #0`, `moveq r1, r4` / `moveq r0, r4` / `bleq 0x01019c10`, `add r0, r4, #0x90`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the other
+   eight, the same. */
 uint8 *swvWorld_Lights(uint8 *world)
 
 {
@@ -16490,9 +16451,9 @@ int32 swvAnimationController_IsActive(const uint8 *controller,int32 worldTime)
    tests node, swaps the two arguments and jumps into the next routine (a conditional tail jump, here a
    call; Ghidra had repeated that routine's loop here). Callers: swvGroup_AddChildValue (JSR-184 1.1,
    Group.addChild: the child must not be an ancestor of the group), swvSkinnedMesh_SetSkeleton (GUESS the
-   SkinnedMesh skeleton: not an ancestor of the mesh), FUN_010048e4 (Node.getTransformTo), FUN_0100a02c
-   (Node.align: a node aligned to its descendant). Evidence: 0x01013ab0 - 0x01013ac4 (`mov r2, r0`, `movs
-   r0, r1`, `movne r1, r2` / `bne 0x01013ac8`, `moveq r0, #0` / `bx lr`). */
+   SkinnedMesh skeleton: not an ancestor of the mesh), swvNode_TransformTo (Node.getTransformTo),
+   FUN_0100a02c (Node.align: a node aligned to its descendant). Evidence: 0x01013ab0 - 0x01013ac4 (`mov r2,
+   r0`, `movs r0, r1`, `movne r1, r2` / `bne 0x01013ac8`, `moveq r0, #0` / `bx lr`). */
 int32 swvNode_IsAncestorOf(const uint8 *ancestor,const uint8 *node)
 
 {
@@ -18891,7 +18852,8 @@ LAB_01016740:
           return;
         }
         local_28 = 0x20;
-        iVar3 = FUN_010048e4(param_3,*(undefined4 *)(param_2 + 0x30),auStack_68);
+        iVar3 = (int)swvNode_TransformTo((uint8 *)param_3,*(uint8 **)(param_2 + 0x30),
+                                         (uint32 *)auStack_68);
         uVar19 = iVar3 == 0;
         uVar13 = 1;
         if ((bool)uVar19) {
@@ -19130,8 +19092,8 @@ int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const 
    swv_Matrix4Invert; GUESS: its projection, the spec's P inverse; FUN_010252f4 with w 1.0), error -1300
    too when it cannot be inverted: differs from 1.1 (GUESS: 1.0 behaviour), whose ArithmeticException is
    -1000 (the same r6, 0x01016f40); the group's picker (+0x88: FUN_01018018 before and after); the ray then
-   taken to the group (FUN_010048e4, camera to group, into a matrix whose flags word, +0x40, is first set
-   to 0x20: the binary keeps the point's three words in that matrix's last three, as here;
+   taken to the group (swvNode_TransformTo, camera to group, into a matrix whose flags word, +0x40, is
+   first set to 0x20: the binary keeps the point's three words in that matrix's last three, as here;
    swv_Matrix4Classify, FUN_010257a8); the result record (swvPick_Record, +0x34; FUN_01021b7c with 0, +0x14
    the distance FLT_MAX 0x7f7fffff) given the ray's start and far - near (swv_frsb; FUN_01022a94; the
    spec's origin p and direction p' - p); FUN_010166a4 the pick through the group, FUN_01017120 twice; the
@@ -19187,7 +19149,7 @@ int32 swvGroup_PickCameraValue(uint8 *group,int32 scope,uint32 x,uint32 y,uint8 
   swv_Vec3Copy(farPoint,point);
   FUN_01018018((undefined4)picker,(int)state);
   transform[16] = 0x20;
-  FUN_010048e4((int)camera,(int)group,(undefined4)transform);
+  swvNode_TransformTo(camera,group,transform);
   swv_Matrix4Classify(transform);
   FUN_010257a8((undefined4)picker,(int)state,(undefined4)transform);
   *(uint32 *)(state + 0x34) = swvPick_Record();
@@ -23563,9 +23525,9 @@ void swvRenderer_RenderSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,
 /* JSR-184 1.1, Graphics3D.render(World world), native: error -1300 (IllegalStateException, as the spec
    says; swv_Throw, which does not return) when the World has no active camera (+0x88) or the camera is not
    in it (swvNode_HasAncestor not 1); then, in an error frame (on an error FUN_01005f0c, GUESS: the
-   renderer's draw abandoned, its vtable +4, and the error thrown again), FUN_01009638 (GUESS: the World's
-   camera and lights made the Graphics3D's, the spec's setCamera / resetLights / addLight) and the
-   renderer's (+0xa8) vtable +0x28 (swvRenderer_RenderWorld, GUESS: render a World)(renderer, world).
+   renderer's draw abandoned, its vtable +4, and the error thrown again), swvGraphics3D_BindWorld (GUESS:
+   the World's camera and lights made the Graphics3D's, the spec's setCamera / resetLights / addLight) and
+   the renderer's (+0xa8) vtable +0x28 (swvRenderer_RenderWorld, GUESS: render a World)(renderer, world).
    Evidence: 0x0101d17c - 0x0101d214 (`ldr r0, [r1, #0x88]` / `bleq 0x0102f7e0`, `bl 0x01013ac8` / `cmp r0,
    #1` / `blne`, the error frame, `bl 0x01009638`, `ldr r2, [r1, #0x28]` / `blx r2`, `bl 0x01005f0c`).
    Verified against the binary under emulation (see swvGraphics3D_AddLightValue). */
@@ -23584,7 +23546,7 @@ void swvGraphics3D_RenderWorldValue(uint8 *graphics,uint8 *world)
   error = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (error == 0) {
     swv_TryArm(frame);
-    FUN_01009638((int)graphics,(int)world);
+    swvGraphics3D_BindWorld(graphics,world);
     renderer = *(uint8 **)(graphics + 0xa8);
     vtable = *(int32 *)renderer;
     (*(code *)(*(int32 *)(vtable + 0x28) + vtable))(renderer,world);
@@ -23803,9 +23765,9 @@ void swvSkinnedMesh_MarkMovedBones(uint8 *mesh)
 /* JSR-184 1.1, Graphics3D.resetLights, native: each light in the light array (+0xf4: items +0xf8, count
    +0xfc) released (swv_NativeRelease; NULL slots passed over), then the light and transform arrays (+0xf4,
    +0x104) emptied (FUN_01023184 with 0, the second a tail jump; Ghidra had pasted that one's code). Also
-   called by FUN_01009638 (render(World)'s lights). Evidence: 0x0101d620 - 0x0101d670 (`ldr r6, [r0,
-   #0xfc]`, `addne r0, r0, #4` / `blne 0x01019f28`, `add r0, r5, #0xf4` / `bl 0x01023184`, `add r0, r5,
-   #0x104` / `b 0x01023184`). Verified against the binary under emulation (see
+   called by swvGraphics3D_BindWorld (render(World)'s lights). Evidence: 0x0101d620 - 0x0101d670 (`ldr r6,
+   [r0, #0xfc]`, `addne r0, r0, #4` / `blne 0x01019f28`, `add r0, r5, #0xf4` / `bl 0x01023184`, `add r0,
+   r5, #0x104` / `b 0x01023184`). Verified against the binary under emulation (see
    swvGraphics3D_AddLightValue). */
 void swvGraphics3D_ResetLightsValue(uint8 *graphics)
 
@@ -24432,17 +24394,17 @@ undefined4 FUN_0101e0b0(int param_1,undefined4 param_2)
 /* M3G file format section 11.24, Texture2D (ObjectType 17): the record, on the texture texture and the
    reader stream: the Transformable part (swvM3G_ReadTransformable), the image (an ObjectIndex,
    FUN_010197c4 with 0: an Image2D or Swerve's type 23) at +0x2c as in Texture2D.setImage
-   (FUN_01004848, a reference assignment on the interface pointers, +4); error -1202 (the file is bad)
-   for none, or a width or height (the image's virtual slots +0x24 / +0x28) that is not a power of two
+   (swv_AssignReference, a reference assignment on the interface pointers, +4); error -1202 (the file is
+   bad) for none, or a width or height (the image's virtual slots +0x24 / +0x28) that is not a power of two
    (swv_IsPowerOfTwo) up to 1024 (JSR-184 1.1, Texture2D(image): NullPointerException /
-   IllegalArgumentException); then, in the file's order, the blend colour (+0x24, ColorRGB,
-   FUN_01019650), the blending (+0x28: FUNC_ADD 0xe0 .. FUNC_REPLACE 0xe4), the wrapping S and T (+0x30 /
-   +0x34: WRAP_CLAMP 0xf0, WRAP_REPEAT 0xf1), the level filter (+0x38: FILTER_BASE_LEVEL 0xd0,
-   FILTER_LINEAR, FILTER_NEAREST) and the image filter (+0x3c: FILTER_LINEAR 0xd1, FILTER_NEAREST 0xd2,
-   as Texture2D.setFiltering), each a byte FUN_010196cc checks to lie strictly between its two bounds.
-   Evidence: 0x0101e144 - 0x0101e27c (r0 and r1 kept for swvM3G_ReadTransformable: Ghidra had dropped
-   them; each `blx r1` with r0 = the image reloaded from +0x2c, the width / height in r0 for `bl
-   0x01013af8`, `cmp r0, #0x400` / `bgt` the error). */
+   IllegalArgumentException); then, in the file's order, the blend colour (+0x24, ColorRGB, FUN_01019650),
+   the blending (+0x28: FUNC_ADD 0xe0 .. FUNC_REPLACE 0xe4), the wrapping S and T (+0x30 / +0x34:
+   WRAP_CLAMP 0xf0, WRAP_REPEAT 0xf1), the level filter (+0x38: FILTER_BASE_LEVEL 0xd0, FILTER_LINEAR,
+   FILTER_NEAREST) and the image filter (+0x3c: FILTER_LINEAR 0xd1, FILTER_NEAREST 0xd2, as
+   Texture2D.setFiltering), each a byte FUN_010196cc checks to lie strictly between its two bounds.
+   Evidence: 0x0101e144 - 0x0101e27c (r0 and r1 kept for swvM3G_ReadTransformable: Ghidra had dropped them;
+   each `blx r1` with r0 = the image reloaded from +0x2c, the width / height in r0 for `bl 0x01013af8`,
+   `cmp r0, #0x400` / `bgt` the error). */
 void swvM3G_ReadTexture2D(uint8 *texture,uint8 *stream)
 
 {
@@ -24452,8 +24414,8 @@ void swvM3G_ReadTexture2D(uint8 *texture,uint8 *stream)
   swvM3G_ReadTransformable(texture,stream);
   old = *(uint8 **)(texture + 0x2c);
   image = (uint8 *)FUN_010197c4((int32)stream,0);
-  image = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                                image != NULL ? (int32)(image + 4) : 0);
+  image = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                              image != NULL ? image + 4 : NULL);
   if (image != NULL)
     image -= 4;
   *(uint8 **)(texture + 0x2c) = image;
@@ -24477,7 +24439,7 @@ void swvM3G_ReadTexture2D(uint8 *texture,uint8 *stream)
    Appearance appearance: the Object3D part (swvM3G_ReadObject3D), the layer (+0x1c, a Byte, FUN_01019640,
    which gives it unsigned: -1202, the file is bad, above 63, so the negative layers the spec allows, -63
    .. -1, are refused), the compositing mode (+0x20, type 6), fog (+0x24, type 7), polygon mode (+0x28,
-   type 8) and material (+0x2c, type 13) (FUN_01019888; null allowed), each kept by FUN_01004848 (a
+   type 8) and material (+0x2c, type 13) (FUN_01019888; null allowed), each kept by swv_AssignReference (a
    reference assignment on the interface pointers, +4); then the textures (ObjectIndex[] of Texture2D,
    type 17, FUN_01019698 with 4 bytes an element): -1202 for a null one, the first two kept at +0x30 /
    +0x34 (two texture units) and any further ones read and dropped (the spec has more than the
@@ -24500,29 +24462,29 @@ void swvM3G_ReadAppearance(uint8 *appearance,uint8 *stream)
     swv_Throw(INTEGER_MINUS_1202);
   old = *(uint8 **)(appearance + 0x20);
   object = (uint8 *)FUN_01019888((int32)stream,6);
-  object = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                                 object != NULL ? (int32)(object + 4) : 0);
+  object = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                               object != NULL ? object + 4 : NULL);
   if (object != NULL)
     object -= 4;
   *(uint8 **)(appearance + 0x20) = object;
   old = *(uint8 **)(appearance + 0x24);
   object = (uint8 *)FUN_01019888((int32)stream,7);
-  object = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                                 object != NULL ? (int32)(object + 4) : 0);
+  object = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                               object != NULL ? object + 4 : NULL);
   if (object != NULL)
     object -= 4;
   *(uint8 **)(appearance + 0x24) = object;
   old = *(uint8 **)(appearance + 0x28);
   object = (uint8 *)FUN_01019888((int32)stream,8);
-  object = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                                 object != NULL ? (int32)(object + 4) : 0);
+  object = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                               object != NULL ? object + 4 : NULL);
   if (object != NULL)
     object -= 4;
   *(uint8 **)(appearance + 0x28) = object;
   old = *(uint8 **)(appearance + 0x2c);
   object = (uint8 *)FUN_01019888((int32)stream,0xd);
-  object = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                                 object != NULL ? (int32)(object + 4) : 0);
+  object = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                               object != NULL ? object + 4 : NULL);
   if (object != NULL)
     object -= 4;
   *(uint8 **)(appearance + 0x2c) = object;
@@ -24533,8 +24495,8 @@ void swvM3G_ReadAppearance(uint8 *appearance,uint8 *stream)
       swv_Throw(INTEGER_MINUS_1202);
     if (i < 2) {
       old = *(uint8 **)(appearance + 0x30 + i * 4);
-      object = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                                     object != NULL ? (int32)(object + 4) : 0);
+      object = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                                   object != NULL ? object + 4 : NULL);
       if (object != NULL)
         object -= 4;
       *(uint8 **)(appearance + 0x30 + i * 4) = object;
@@ -25453,7 +25415,7 @@ void swvM3G_ReadHeader(uint8 *header,uint8 *stream)
    an element), the morph-target array (+0xc4, its data +0xc8) sized (FUN_01023184) and, for a count above
    0, zeroed (thunk_swv_memset), the weight array (+0xd4, its data +0xd8; swvMorphingMesh_Weights) sized;
    then each target's morphTarget (a VertexBuffer, FUN_01019888 with 21; error -1202, the file is bad, for
-   none), kept by FUN_01004848 (a reference assignment on the interface pointers, +4), and its
+   none), kept by swv_AssignReference (a reference assignment on the interface pointers, +4), and its
    initialWeight (Float32, FUN_01019a0c). The class's M3G reader: slot +0x4 of its engine vtable 0x010021C4
    (constructor swvMorphingMesh_Construct on the Mesh constructor swvMesh_Construct, made by
    swvMorphingMesh_New through the factory swvFactory_New), called by FUN_01017bc4 for each record of the
@@ -25478,8 +25440,8 @@ void swvM3G_ReadMorphingMesh(uint8 *mesh,uint8 *stream)
   for (i = 0; i < count; i++) {
     old = (*(uint8 ***)(mesh + 0xc8))[i];
     target = (uint8 *)FUN_01019888((int32)stream,0x15);
-    target = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                                   target != NULL ? (int32)(target + 4) : 0);
+    target = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                                 target != NULL ? target + 4 : NULL);
     if (target != NULL)
       target -= 4;
     (*(uint8 ***)(mesh + 0xc8))[i] = target;
@@ -25492,23 +25454,23 @@ void swvM3G_ReadMorphingMesh(uint8 *mesh,uint8 *stream)
 /* ==== 0x0101EBC8  (file offset 0x1EBC8)  swvM3G_ReadVertexBuffer ===================================== */
 /* GUESS: name. M3G file format section 11.29, VertexBuffer (ObjectType 21): reads the record into the
    native VertexBuffer buffer: the Object3D part (swvM3G_ReadObject3D), the defaultColor (+0x20, ColorRGBA,
-   FUN_01019650), the positions (+0x24, a VertexArray, FUN_01019888 with 20, or null; kept by FUN_01004848,
-   a reference assignment on the interface pointers, +4) giving the vertex count (+0x1c, the array's
-   +0x1c), positionBias (+0x38 .. +0x40) and positionScale (+0x44) (Float32s, FUN_01019a0c), the normals
-   (or null; swvVertexBuffer_SetNormalsValue, which checks the component count), the colors (+0x2c, or
-   null; kept by FUN_01004848), then texcoordArrayCount (thunk_FUN_01019abc) arrays: each texCoords (error
-   -1202, the file is bad, for none: the spec never serialises a null one), its texCoordBias (Float32[3],
-   into a stack buffer zeroed before the loop) and texCoordScale; only the first two (the engine's
-   texturing units) are kept: +0x30 + 4i (FUN_01004848), the bias +0x58 + 12i (swv_Vec3Copy) and the scale
-   +0x70 + 4i; the others are read and dropped (the spec asks for an error). Each array after the first one
-   set must have the same vertex count, else -1202. Positions, colours and texture coordinates are stored
-   directly, without the swvVertexBuffer_Set*Value checks. The class's M3G reader: slot +0x4 of its engine
-   vtable 0x01002210 (constructor swvVertexBuffer_Construct, made by swvVertexBuffer_New through the
-   factory swvFactory_New), called by FUN_01017bc4 for each record of the type. A routine Ghidra had no
-   function for, reached only through that vtable, written from its disassembly (0x0101ebc8 - 0x0101ee00).
-   Evidence: `push {r1-r3, ...}` the bias buffer at sp (`str r0, [sp]`, `[sp, #4]`, `[sp, #8]` with 0
-   before the loop), `mov r1, sp` / `bl 0x010279d0`; `cmp r7, #1` / `bne` before each count check (r7: the
-   vertex count set); `cmp r6, #2` / `bge` past the kept part. */
+   FUN_01019650), the positions (+0x24, a VertexArray, FUN_01019888 with 20, or null; kept by
+   swv_AssignReference, a reference assignment on the interface pointers, +4) giving the vertex count
+   (+0x1c, the array's +0x1c), positionBias (+0x38 .. +0x40) and positionScale (+0x44) (Float32s,
+   FUN_01019a0c), the normals (or null; swvVertexBuffer_SetNormalsValue, which checks the component count),
+   the colors (+0x2c, or null; kept by swv_AssignReference), then texcoordArrayCount (thunk_FUN_01019abc)
+   arrays: each texCoords (error -1202, the file is bad, for none: the spec never serialises a null one),
+   its texCoordBias (Float32[3], into a stack buffer zeroed before the loop) and texCoordScale; only the
+   first two (the engine's texturing units) are kept: +0x30 + 4i (swv_AssignReference), the bias +0x58 +
+   12i (swv_Vec3Copy) and the scale +0x70 + 4i; the others are read and dropped (the spec asks for an
+   error). Each array after the first one set must have the same vertex count, else -1202. Positions,
+   colours and texture coordinates are stored directly, without the swvVertexBuffer_Set*Value checks. The
+   class's M3G reader: slot +0x4 of its engine vtable 0x01002210 (constructor swvVertexBuffer_Construct,
+   made by swvVertexBuffer_New through the factory swvFactory_New), called by FUN_01017bc4 for each record
+   of the type. A routine Ghidra had no function for, reached only through that vtable, written from its
+   disassembly (0x0101ebc8 - 0x0101ee00). Evidence: `push {r1-r3, ...}` the bias buffer at sp (`str r0,
+   [sp]`, `[sp, #4]`, `[sp, #8]` with 0 before the loop), `mov r1, sp` / `bl 0x010279d0`; `cmp r7, #1` /
+   `bne` before each count check (r7: the vertex count set); `cmp r6, #2` / `bge` past the kept part. */
 void swvM3G_ReadVertexBuffer(uint8 *buffer,uint8 *stream)
 
 {
@@ -25525,8 +25487,8 @@ void swvM3G_ReadVertexBuffer(uint8 *buffer,uint8 *stream)
   FUN_01019650((int32)stream,buffer + 0x20,1);
   old = *(uint8 **)(buffer + 0x24);
   array = (uint8 *)FUN_01019888((int32)stream,0x14);
-  array = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                                array != NULL ? (int32)(array + 4) : 0);
+  array = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                              array != NULL ? array + 4 : NULL);
   if (array != NULL)
     array -= 4;
   *(uint8 **)(buffer + 0x24) = array;
@@ -25548,8 +25510,8 @@ void swvM3G_ReadVertexBuffer(uint8 *buffer,uint8 *stream)
   }
   old = *(uint8 **)(buffer + 0x2c);
   array = (uint8 *)FUN_01019888((int32)stream,0x14);
-  array = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                                array != NULL ? (int32)(array + 4) : 0);
+  array = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                              array != NULL ? array + 4 : NULL);
   if (array != NULL)
     array -= 4;
   *(uint8 **)(buffer + 0x2c) = array;
@@ -25573,8 +25535,8 @@ void swvM3G_ReadVertexBuffer(uint8 *buffer,uint8 *stream)
     scale = FUN_01019a0c((int32)stream);
     if (i < 2) {
       old = *(uint8 **)(buffer + 0x30 + i * 4);
-      array = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                                    array != NULL ? (int32)(array + 4) : 0);
+      array = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                                  array != NULL ? array + 4 : NULL);
       if (array != NULL)
         array -= 4;
       *(uint8 **)(buffer + 0x30 + i * 4) = array;
@@ -25649,7 +25611,7 @@ void swvM3G_ReadTransformable(uint8 *object,uint8 *stream)
 /* M3G file format section 11.2, AnimationTrack (ObjectType 2): reads the record into the native
    AnimationTrack track: the Object3D part (swvM3G_ReadObject3D), the keyframe sequence (+0x1c, a
    KeyframeSequence, FUN_01019888 with 19; error -1202, the file is bad, for none) and the animation
-   controller (+0x20, type 1, or null), each kept by FUN_01004848 (a reference assignment on the
+   controller (+0x20, type 1, or null), each kept by swv_AssignReference (a reference assignment on the
    interface pointers, +4); the property (+0x24, UInt32, FUN_01019abc): -1202 unless ALPHA 0x100 ..
    VISIBILITY 0x114; then FUN_01010dac gives the property's mask of allowed component counts (-1: any)
    and -1202 when the sequence's componentCount is not among them (AnimationTrack(sequence, property):
@@ -25670,8 +25632,8 @@ void swvM3G_ReadAnimationTrack(uint8 *track,uint8 *stream)
   swvM3G_ReadObject3D(track,stream);
   old = *(uint8 **)(track + 0x1c);
   object = (uint8 *)FUN_01019888((int32)stream,0x13);
-  object = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                                 object != NULL ? (int32)(object + 4) : 0);
+  object = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                               object != NULL ? object + 4 : NULL);
   if (object != NULL)
     object -= 4;
   *(uint8 **)(track + 0x1c) = object;
@@ -25679,8 +25641,8 @@ void swvM3G_ReadAnimationTrack(uint8 *track,uint8 *stream)
     swv_Throw(INTEGER_MINUS_1202);
   old = *(uint8 **)(track + 0x20);
   object = (uint8 *)FUN_01019888((int32)stream,1);
-  object = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                                 object != NULL ? (int32)(object + 4) : 0);
+  object = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                               object != NULL ? object + 4 : NULL);
   if (object != NULL)
     object -= 4;
   *(uint8 **)(track + 0x20) = object;
@@ -26016,10 +25978,10 @@ void swvM3G_ReadFog(uint8 *fog,uint8 *stream)
    for a count above 0 the index-buffer array (+0x8c, its data +0x90) and the appearance array (+0x9c, its
    data +0xa0) sized (FUN_01023184) and zeroed (thunk_swv_memset); each submesh's index buffer (a
    TriangleStripArray, type 11; -1202 for none) and appearance (type 3, or null), each kept by
-   FUN_01004848 (a reference assignment on the interface pointers, +4). swvM3G_ReadSkinnedMesh reads its
-   Mesh part with it. Evidence: 0x0101f760 - 0x0101f8a4 (r0 and r1 kept for swvM3G_ReadNode: Ghidra had
+   swv_AssignReference (a reference assignment on the interface pointers, +4). swvM3G_ReadSkinnedMesh reads
+   its Mesh part with it. Evidence: 0x0101f760 - 0x0101f8a4 (r0 and r1 kept for swvM3G_ReadNode: Ghidra had
    dropped them; `ble` past the sizing, `mov r5, r7, lsl #2` the bytes zeroed, the `blt` loop reloading
-   +0x90 / +0xa0 after each FUN_01004848). */
+   +0x90 / +0xa0 after each swv_AssignReference). */
 void swvM3G_ReadMesh(uint8 *mesh,uint8 *stream)
 
 {
@@ -26031,8 +25993,8 @@ void swvM3G_ReadMesh(uint8 *mesh,uint8 *stream)
   swvM3G_ReadNode(mesh,stream);
   old = *(uint8 **)(mesh + 0x88);
   object = (uint8 *)FUN_01019888((int32)stream,0x15);
-  object = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                                 object != NULL ? (int32)(object + 4) : 0);
+  object = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                               object != NULL ? object + 4 : NULL);
   if (object != NULL)
     object -= 4;
   *(uint8 **)(mesh + 0x88) = object;
@@ -26048,8 +26010,8 @@ void swvM3G_ReadMesh(uint8 *mesh,uint8 *stream)
   for (i = 0; i < count; i++) {
     old = *(uint8 **)(*(uint8 **)(mesh + 0x90) + i * 4);
     object = (uint8 *)FUN_01019888((int32)stream,0xb);
-    object = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                                   object != NULL ? (int32)(object + 4) : 0);
+    object = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                                 object != NULL ? object + 4 : NULL);
     if (object != NULL)
       object -= 4;
     *(uint8 **)(*(uint8 **)(mesh + 0x90) + i * 4) = object;
@@ -26057,8 +26019,8 @@ void swvM3G_ReadMesh(uint8 *mesh,uint8 *stream)
       swv_Throw(INTEGER_MINUS_1202);
     old = *(uint8 **)(*(uint8 **)(mesh + 0xa0) + i * 4);
     object = (uint8 *)FUN_01019888((int32)stream,3);
-    object = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                                   object != NULL ? (int32)(object + 4) : 0);
+    object = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                                 object != NULL ? object + 4 : NULL);
     if (object != NULL)
       object -= 4;
     *(uint8 **)(*(uint8 **)(mesh + 0xa0) + i * 4) = object;
@@ -26175,12 +26137,12 @@ void swvM3G_ReadLight(uint8 *light,uint8 *stream)
 /* ==== 0x0101FB28  (file offset 0x1FB28)  swvM3G_ReadWorld ============================================ */
 /* M3G file format section 11.30, World (ObjectType 22): reads the record into the native World world: the
    Group part (swvM3G_ReadGroup), the active camera (+0x88, a Camera or null, FUN_01019888 with 5) and the
-   background (+0x8c, a Background or null, FUN_01019888 with 4), each kept by FUN_01004848 (a reference
-   assignment on the objects' interface pointers, +4: the new one's count up, the old one released); then
-   the depths of the World's subtree are cached anew (swvNode_SetDepth(world, -1): the World 0, its
-   children 1, ...; a tail jump). Evidence: 0x0101fb28 - 0x0101fba4 (r0 and r1 kept for swvM3G_ReadGroup:
-   Ghidra had dropped them; `movs r1, r0` / `addne r1, r0, #4`, `subne r0, r0, #4`; `mvn r1, #0` / `b
-   0x01026614`: Ghidra had pasted swvNode_SetDepth's code here). */
+   background (+0x8c, a Background or null, FUN_01019888 with 4), each kept by swv_AssignReference (a
+   reference assignment on the objects' interface pointers, +4: the new one's count up, the old one
+   released); then the depths of the World's subtree are cached anew (swvNode_SetDepth(world, -1): the
+   World 0, its children 1, ...; a tail jump). Evidence: 0x0101fb28 - 0x0101fba4 (r0 and r1 kept for
+   swvM3G_ReadGroup: Ghidra had dropped them; `movs r1, r0` / `addne r1, r0, #4`, `subne r0, r0, #4`; `mvn
+   r1, #0` / `b 0x01026614`: Ghidra had pasted swvNode_SetDepth's code here). */
 void swvM3G_ReadWorld(uint8 *world,uint8 *stream)
 
 {
@@ -26190,15 +26152,15 @@ void swvM3G_ReadWorld(uint8 *world,uint8 *stream)
   swvM3G_ReadGroup(world,stream);
   old = *(uint8 **)(world + 0x88);
   object = (uint8 *)FUN_01019888((int32)stream,5);
-  object = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                                 object != NULL ? (int32)(object + 4) : 0);
+  object = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                               object != NULL ? object + 4 : NULL);
   if (object != NULL)
     object -= 4;
   *(uint8 **)(world + 0x88) = object;
   old = *(uint8 **)(world + 0x8c);
   object = (uint8 *)FUN_01019888((int32)stream,4);
-  object = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                                 object != NULL ? (int32)(object + 4) : 0);
+  object = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                               object != NULL ? object + 4 : NULL);
   if (object != NULL)
     object -= 4;
   *(uint8 **)(world + 0x8c) = object;
@@ -26264,14 +26226,14 @@ void swvM3G_ReadCamera(uint8 *camera,uint8 *stream)
 /* ==== 0x0101FCCC  (file offset 0x1FCCC)  swvM3G_ReadSprite3D ========================================= */
 /* GUESS: name. M3G file format section 11.23, Sprite (ObjectType 18; JSR-184 1.1's Sprite3D): reads the
    record into the native Sprite3D sprite: the Node part (swvM3G_ReadNode), the image (+0x98, FUN_010197c4
-   with 0: an Image2D or Swerve's type 23) and the appearance (+0x9c, FUN_01019888 with 3),
-   each kept by FUN_01004848 (a reference assignment on the interface pointers, +4), error -1202 (the
-   file is bad) for none (Sprite3D(scaled, image, appearance): NullPointerException); isScaled (+0xa0, a
-   Boolean), then the crop rectangle cropX (+0x90), cropY (+0x94), cropWidth (+0x8c) and cropHeight
-   (+0x88) (Int32s, thunk_FUN_01019abc), error -1202 when the width or height is more than 1024 either
-   way (swv_Abs, the magnitude; Sprite3D.setCrop: IllegalArgumentException). Evidence: 0x0101fccc -
-   0x0101fdbc (r0 and r1 kept for swvM3G_ReadNode: Ghidra had dropped them; the `str` order of the four
-   words, `cmp r0, #0x400` / `bgt`, `ble` past the error). */
+   with 0: an Image2D or Swerve's type 23) and the appearance (+0x9c, FUN_01019888 with 3), each kept by
+   swv_AssignReference (a reference assignment on the interface pointers, +4), error -1202 (the file is
+   bad) for none (Sprite3D(scaled, image, appearance): NullPointerException); isScaled (+0xa0, a Boolean),
+   then the crop rectangle cropX (+0x90), cropY (+0x94), cropWidth (+0x8c) and cropHeight (+0x88) (Int32s,
+   thunk_FUN_01019abc), error -1202 when the width or height is more than 1024 either way (swv_Abs, the
+   magnitude; Sprite3D.setCrop: IllegalArgumentException). Evidence: 0x0101fccc - 0x0101fdbc (r0 and r1
+   kept for swvM3G_ReadNode: Ghidra had dropped them; the `str` order of the four words, `cmp r0, #0x400` /
+   `bgt`, `ble` past the error). */
 void swvM3G_ReadSprite3D(uint8 *sprite,uint8 *stream)
 
 {
@@ -26281,8 +26243,8 @@ void swvM3G_ReadSprite3D(uint8 *sprite,uint8 *stream)
   swvM3G_ReadNode(sprite,stream);
   old = *(uint8 **)(sprite + 0x98);
   object = (uint8 *)FUN_010197c4((int32)stream,0);
-  object = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                                 object != NULL ? (int32)(object + 4) : 0);
+  object = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                               object != NULL ? object + 4 : NULL);
   if (object != NULL)
     object -= 4;
   *(uint8 **)(sprite + 0x98) = object;
@@ -26290,8 +26252,8 @@ void swvM3G_ReadSprite3D(uint8 *sprite,uint8 *stream)
     swv_Throw(INTEGER_MINUS_1202);
   old = *(uint8 **)(sprite + 0x9c);
   object = (uint8 *)FUN_01019888((int32)stream,3);
-  object = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                                 object != NULL ? (int32)(object + 4) : 0);
+  object = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                               object != NULL ? object + 4 : NULL);
   if (object != NULL)
     object -= 4;
   *(uint8 **)(sprite + 0x9c) = object;
@@ -26558,7 +26520,7 @@ void FUN_010201dc(int param_1,int param_2,int param_3)
   if (iVar1 != 0) {
     iVar1 = iVar1 + 4;
   }
-  iVar1 = FUN_01004848(iVar1,param_3);
+  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)param_3);
   if (iVar1 != 0) {
     iVar1 = iVar1 + -4;
   }
@@ -26690,25 +26652,25 @@ void swvGraphics3D_BindImageValue(uint8 *graphics,uint8 *image)
 
 /* ==== 0x01020480  (file offset 0x20480)  swvGraphics3D_SetCameraValue ================================ */
 /* JSR-184 1.1, Graphics3D.setCamera, native: the camera (+0xac, NULL allowed) kept by reference on the +4
-   parts through FUN_01004848 (the new one's count taken, the old one released); then for no transform the
-   camera-to-world matrix (+0xb0) set to identity (swv_Matrix4SetIdentity, a tail jump), else error -1000
-   (ArithmeticException, as the spec says; swv_Throw, which does not return) for a transform that cannot be
-   inverted (swvTransform_IsInvertible) and its matrix copied there (swv_Matrix4Assign). Ghidra had pasted
-   swv_Matrix4SetIdentity's code here and given FUN_01004848 three more arguments. Evidence: 0x01020480 -
-   0x010204e4 (`addne r1, r1, #4`, `ldr r0, [r0, #0xac]` / `addne r0, r0, #4`, `bl 0x01004848`, `subne r0,
-   r0, #4` / `str r0, [r4, #0xac]!`, `add r4, r4, #4`, `cmp r5, #0` / `beq 0x01012568`, `bl 0x0102da44` /
-   `bleq 0x0102f7e0`, `add r1, r5, #0xc` / `bl 0x01027acc`). Verified with the twelve Graphics3D slots and
-   swvGraphics3D_BindBitmapValue against the binary under emulation (unicorn, every callee stubbed but
-   swv_fcmp_b and swv_fcmp_c, error frames entered and failed): 10,000 cases, every call, its arguments,
-   the stores and the result the same, 0 mismatches. */
+   parts through swv_AssignReference (the new one's count taken, the old one released); then for no
+   transform the camera-to-world matrix (+0xb0) set to identity (swv_Matrix4SetIdentity, a tail jump), else
+   error -1000 (ArithmeticException, as the spec says; swv_Throw, which does not return) for a transform
+   that cannot be inverted (swvTransform_IsInvertible) and its matrix copied there (swv_Matrix4Assign).
+   Ghidra had pasted swv_Matrix4SetIdentity's code here and given swv_AssignReference three more arguments.
+   Evidence: 0x01020480 - 0x010204e4 (`addne r1, r1, #4`, `ldr r0, [r0, #0xac]` / `addne r0, r0, #4`, `bl
+   0x01004848`, `subne r0, r0, #4` / `str r0, [r4, #0xac]!`, `add r4, r4, #4`, `cmp r5, #0` / `beq
+   0x01012568`, `bl 0x0102da44` / `bleq 0x0102f7e0`, `add r1, r5, #0xc` / `bl 0x01027acc`). Verified with
+   the twelve Graphics3D slots and swvGraphics3D_BindBitmapValue against the binary under emulation
+   (unicorn, every callee stubbed but swv_fcmp_b and swv_fcmp_c, error frames entered and failed): 10,000
+   cases, every call, its arguments, the stores and the result the same, 0 mismatches. */
 void swvGraphics3D_SetCameraValue(uint8 *graphics,uint8 *camera,uint8 *transform)
 
 {
   uint8 *old = *(uint8 **)(graphics + 0xac);
   uint8 *kept;
 
-  kept = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                               camera != NULL ? (int32)(camera + 4) : 0);
+  kept = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                             camera != NULL ? camera + 4 : NULL);
   *(uint8 **)(graphics + 0xac) = kept != NULL ? kept - 4 : NULL;
   if (transform == NULL)
     swv_Matrix4SetIdentity((uint32 *)(graphics + 0xb0));
@@ -26952,13 +26914,13 @@ void swvVertexBuffer_SetColorsValue(uint8 *buffer,uint8 *colors)
 
 /* ==== 0x010209F8  (file offset 0x209F8)  swvAppearance_SetCompositingModeValue ======================= */
 /* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it; it
-   follows swvVertexBuffer_SetColorsValue), reached only by swvAppearance_SetCompositingMode's tail
-   jump; written from its disassembly. GUESS: name. Sets the native Appearance appearance's compositing
-   mode (+0x20, M3G file format section 11.3, ObjectType 6) to mode (NULL for none) through
-   FUN_01004848, the reference assignment on the objects' +4 parts (the new one's reference count taken,
-   the old one released by swv_NativeRelease), the result kept less 4. r0 is left the kept object, which
-   no caller reads, hence void. Evidence: 0x010209f8 - 0x01020a24 (`ldr r0, [r0, #0x20]`, `addne r1, r1,
-   #4`, `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` / `str r0, [r4, #0x20]`). */
+   follows swvVertexBuffer_SetColorsValue), reached only by swvAppearance_SetCompositingMode's tail jump;
+   written from its disassembly. GUESS: name. Sets the native Appearance appearance's compositing mode
+   (+0x20, M3G file format section 11.3, ObjectType 6) to mode (NULL for none) through swv_AssignReference,
+   the reference assignment on the objects' +4 parts (the new one's reference count taken, the old one
+   released by swv_NativeRelease), the result kept less 4. r0 is left the kept object, which no caller
+   reads, hence void. Evidence: 0x010209f8 - 0x01020a24 (`ldr r0, [r0, #0x20]`, `addne r1, r1, #4`, `addne
+   r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` / `str r0, [r4, #0x20]`). */
 void swvAppearance_SetCompositingModeValue(uint8 *appearance,uint8 *mode)
 
 {
@@ -26969,7 +26931,7 @@ void swvAppearance_SetCompositingModeValue(uint8 *appearance,uint8 *mode)
     mode += 4;
   if (old != NULL)
     old += 4;
-  kept = (uint8 *)FUN_01004848((int)old,(int)mode);
+  kept = swv_AssignReference(old,mode);
   if (kept != NULL)
     kept -= 4;
   *(uint8 **)(appearance + 0x20) = kept;
@@ -27028,7 +26990,7 @@ void FUN_01020a28(int param_1,int param_2)
 /* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it; it
    follows FUN_01020a28), reached only by swvAnimationTrack_SetController's tail jump; written from its
    disassembly. GUESS: name. Sets the native AnimationTrack track's controller (+0x20) to controller
-   (NULL for none) through FUN_01004848, the reference assignment on the objects' +4 parts (the new
+   (NULL for none) through swv_AssignReference, the reference assignment on the objects' +4 parts (the new
    one's reference count taken, the old one released by swv_NativeRelease), the result kept less 4. r0
    is left the kept controller, which no caller reads, hence void. Evidence: 0x01020b34 - 0x01020b60
    (`ldr r0, [r0, #0x20]`, `addne r1, r1, #4`, `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` /
@@ -27043,7 +27005,7 @@ void swvAnimationTrack_SetControllerValue(uint8 *track,uint8 *controller)
     controller += 4;
   if (old != NULL)
     old += 4;
-  kept = (uint8 *)FUN_01004848((int)old,(int)controller);
+  kept = swv_AssignReference(old,controller);
   if (kept != NULL)
     kept -= 4;
   *(uint8 **)(track + 0x20) = kept;
@@ -27164,12 +27126,12 @@ void swvVertexArray_SetComponent(uint8 *array,int32 vertex,int32 component,int32
 }
 
 /* ==== 0x01020C90  (file offset 0x20C90)  swvAppearance_SetFogValue =================================== */
-/* Reached only by swvAppearance_SetFog's tail jump. GUESS: name. Sets the native Appearance
-   appearance's fog (+0x24, M3G file format section 11.3, ObjectType 7) to fog (NULL for none) through
-   FUN_01004848, the reference assignment on the objects' +4 parts (the new one's reference count taken,
-   the old one released by swv_NativeRelease), the result kept less 4. r0 is left the kept object, which
-   no caller reads, hence void. Evidence: 0x01020c90 - 0x01020cbc (`ldr r0, [r0, #0x24]`, `addne r1, r1,
-   #4`, `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` / `str r0, [r4, #0x24]`). */
+/* Reached only by swvAppearance_SetFog's tail jump. GUESS: name. Sets the native Appearance appearance's
+   fog (+0x24, M3G file format section 11.3, ObjectType 7) to fog (NULL for none) through
+   swv_AssignReference, the reference assignment on the objects' +4 parts (the new one's reference count
+   taken, the old one released by swv_NativeRelease), the result kept less 4. r0 is left the kept object,
+   which no caller reads, hence void. Evidence: 0x01020c90 - 0x01020cbc (`ldr r0, [r0, #0x24]`, `addne r1,
+   r1, #4`, `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` / `str r0, [r4, #0x24]`). */
 void swvAppearance_SetFogValue(uint8 *appearance,uint8 *fog)
 
 {
@@ -27180,7 +27142,7 @@ void swvAppearance_SetFogValue(uint8 *appearance,uint8 *fog)
     fog += 4;
   if (old != NULL)
     old += 4;
-  kept = (uint8 *)FUN_01004848((int)old,(int)fog);
+  kept = swv_AssignReference(old,fog);
   if (kept != NULL)
     kept -= 4;
   *(uint8 **)(appearance + 0x24) = kept;
@@ -27808,16 +27770,16 @@ void swvTransform_SetIdentityValue(uint8 *transform)
 
 /* ==== 0x01021ABC  (file offset 0x21ABC)  swvTexture2D_SetImageValue ================================== */
 /* JSR-184 1.1, Texture2D.setImage(image), native: the image swapped in at +0x2c with the counts of
-   references kept (FUN_01004848, on the objects' +4 parts); then error -1301 (IllegalArgumentException; a
-   tail jump to swv_Throw, which does not return) unless its width and its height (the image's vtable +0x24
-   / +0x28, each asked twice) are powers of two (swv_IsPowerOfTwo) up to 1024 (the implementation's
-   maximum; GUESS: getProperties' maxTextureDimension, swvGraphics3D_Property 7 - 9). A NULL image (-1302,
-   NullPointerException) is refused by its callers, the Texture2D slots swvTexture2D_SetImage (33) and
-   swvTexture2D_Init (31, through thunk_swvTexture2D_SetImageValue), before they call it. GUESS, a latent
-   engine bug: the image is stored before it is checked, so a texture keeps an image it refused.
-   thunk_swvTexture2D_SetImageValue (0x01008064) is a jump here; Ghidra repeated the code there. The
-   image's +0x24 / +0x28 are its width and height (the static engine vtables: Image2D's and DepthImage's
-   swvImage2D_Width / swvImage2D_Height, ProceduralImage's swvProceduralImage_Width /
+   references kept (swv_AssignReference, on the objects' +4 parts); then error -1301
+   (IllegalArgumentException; a tail jump to swv_Throw, which does not return) unless its width and its
+   height (the image's vtable +0x24 / +0x28, each asked twice) are powers of two (swv_IsPowerOfTwo) up to
+   1024 (the implementation's maximum; GUESS: getProperties' maxTextureDimension, swvGraphics3D_Property 7
+   - 9). A NULL image (-1302, NullPointerException) is refused by its callers, the Texture2D slots
+   swvTexture2D_SetImage (33) and swvTexture2D_Init (31, through thunk_swvTexture2D_SetImageValue), before
+   they call it. GUESS, a latent engine bug: the image is stored before it is checked, so a texture keeps
+   an image it refused. thunk_swvTexture2D_SetImageValue (0x01008064) is a jump here; Ghidra repeated the
+   code there. The image's +0x24 / +0x28 are its width and height (the static engine vtables: Image2D's and
+   DepthImage's swvImage2D_Width / swvImage2D_Height, ProceduralImage's swvProceduralImage_Width /
    swvProceduralImage_Height). Evidence: 0x01021abc - 0x01021b64 (`addne r1, r1, #4` / `addne r0, r0, #4` /
    `bl 0x01004848` / `subne r0, r0, #4` / `str r0, [r4, #0x2c]`; each `blx r1` with r0 the image, its
    result to `bl 0x01013af8` or `cmp r0, #0x400`; `ldmiale sp!, {r4, pc}`, else `b 0x0102f7e0`; Ghidra had
@@ -27833,7 +27795,7 @@ void swvTexture2D_SetImageValue(uint8 *texture,uint8 *image)
     image += 4;
   if (previous != NULL)
     previous += 4;
-  held = (uint8 *)FUN_01004848((int)previous,(int)image);
+  held = swv_AssignReference(previous,image);
   if (held != NULL)
     held -= 4;
   *(uint8 **)(texture + 0x2c) = held;
@@ -27874,7 +27836,7 @@ void FUN_01021b7c(int param_1,int param_2)
   if (iVar1 != 0) {
     iVar1 = iVar1 + 4;
   }
-  iVar1 = FUN_01004848(iVar1,param_2);
+  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)param_2);
   if (iVar1 != 0) {
     iVar1 = iVar1 + -4;
   }
@@ -27922,8 +27884,8 @@ void swvKeyframeSequence_SetKeyframeValue(SwvKeyframeSequence *sequence,int32 in
 /* ==== 0x01021C7C  (file offset 0x21C7C)  swvGraphics3D_SetLightValue ================================= */
 /* JSR-184 1.1, Graphics3D.setLight(int index, Light light, Transform transform), native: error -1101
    (IndexOutOfBoundsException, as the spec says; swv_Throw, which does not return) unless 0 <= index < the
-   light count (+0xfc); the light array's (+0xf4, items +0xf8) slot made the light (FUN_01004848, the
-   reference assignment: the new one's count up, the old one released; NULL allowed); then the slot's
+   light count (+0xfc); the light array's (+0xf4, items +0xf8) slot made the light (swv_AssignReference,
+   the reference assignment: the new one's count up, the old one released; NULL allowed); then the slot's
    matrix (the transform array's items +0x108, 0x44 bytes each) the transform's (+0xc; swv_Matrix4Assign, a
    tail jump) when both the light and the transform are given, else the identity (swv_Matrix4SetIdentity).
    Returns the matrix (both callees leave it in r0). Ghidra had pasted a thunk_swv_memcpy for the tail
@@ -27941,8 +27903,8 @@ uint32 *swvGraphics3D_SetLightValue(uint8 *graphics,int32 index,uint8 *light,con
   if (index < 0 || *(int32 *)(graphics + 0xfc) <= index)
     swv_Throw(INTEGER_MINUS_1101);
   previous = (*(uint8 ***)(graphics + 0xf8))[index];
-  assigned = (uint8 *)FUN_01004848(previous != NULL ? (int)(previous + 4) : 0,
-                                   light != NULL ? (int)(light + 4) : 0);
+  assigned = swv_AssignReference(previous != NULL ? previous + 4 : NULL,
+                                 light != NULL ? light + 4 : NULL);
   (*(uint8 ***)(graphics + 0xf8))[index] = assigned != NULL ? assigned - 4 : NULL;
   matrix = (uint32 *)(*(uint8 **)(graphics + 0x108) + index * 0x44);
   if (transform != NULL && light != NULL)
@@ -28043,7 +28005,7 @@ void swvFog_SetLinearValue(uint8 *fog,uint32 nearDistance,uint32 farDistance)
 /* ==== 0x01021E64  (file offset 0x21E64)  swvAppearance_SetMaterialValue ============================== */
 /* Reached only by swvAppearance_SetMaterial's tail jump. GUESS: name. Sets the native Appearance
    appearance's material (+0x2c, M3G file format section 11.3, ObjectType 13) to material (NULL for
-   none) through FUN_01004848, the reference assignment on the objects' +4 parts (the new one's
+   none) through swv_AssignReference, the reference assignment on the objects' +4 parts (the new one's
    reference count taken, the old one released by swv_NativeRelease), the result kept less 4. r0 is left
    the kept object, which no caller reads, hence void. Evidence: 0x01021e64 - 0x01021e90 (`ldr r0, [r0,
    #0x2c]`, `addne r1, r1, #4`, `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` / `str r0, [r4,
@@ -28058,7 +28020,7 @@ void swvAppearance_SetMaterialValue(uint8 *appearance,uint8 *material)
     material += 4;
   if (old != NULL)
     old += 4;
-  kept = (uint8 *)FUN_01004848((int)old,(int)material);
+  kept = swv_AssignReference(old,material);
   if (kept != NULL)
     kept -= 4;
   *(uint8 **)(appearance + 0x2c) = kept;
@@ -28336,7 +28298,7 @@ void swvNode_SetPickingEnableValue(uint8 *node,int32 enable)
 /* ==== 0x01022278  (file offset 0x22278)  swvAppearance_SetPolygonModeValue =========================== */
 /* Reached only by swvAppearance_SetPolygonMode's tail jump. GUESS: name. Sets the native Appearance
    appearance's polygon mode (+0x28, M3G file format section 11.3, ObjectType 8) to mode (NULL for none)
-   through FUN_01004848, the reference assignment on the objects' +4 parts (the new one's reference
+   through swv_AssignReference, the reference assignment on the objects' +4 parts (the new one's reference
    count taken, the old one released by swv_NativeRelease), the result kept less 4. r0 is left the kept
    object, which no caller reads, hence void. Evidence: 0x01022278 - 0x010222a4 (`ldr r0, [r0, #0x28]`,
    `addne r1, r1, #4`, `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` / `str r0, [r4, #0x28]`). */
@@ -28350,7 +28312,7 @@ void swvAppearance_SetPolygonModeValue(uint8 *appearance,uint8 *mode)
     mode += 4;
   if (old != NULL)
     old += 4;
-  kept = (uint8 *)FUN_01004848((int)old,(int)mode);
+  kept = swv_AssignReference(old,mode);
   if (kept != NULL)
     kept -= 4;
   *(uint8 **)(appearance + 0x28) = kept;
@@ -29850,13 +29812,13 @@ void swvVertexBuffer_SetTexCoordsValue(uint8 *buffer,uint32 index,uint8 *texCoor
 }
 
 /* ==== 0x01023678  (file offset 0x23678)  swvAppearance_SetTextureValue =============================== */
-/* GUESS: name. Sets the native Appearance appearance's texture for unit index (+0x30 + index * 4, M3G
-   file format section 11.3, ObjectType 17) to texture (NULL for none): error -1101
-   (IndexOutOfBoundsException) unless index is 0 or 1 (the engine's two texture units, unsigned test),
-   then FUN_01004848, the reference assignment on the objects' +4 parts, the result kept less 4. Called
-   by swvAppearance_SetTexture only. r0 is left the kept texture, which no caller reads, hence void.
-   Evidence: 0x01023678 - 0x010236bc (`cmp r1, #2` / `ldrhs` / `blhs 0x0102f7e0`, `add r4, r6, r4, lsl
-   #2` / `ldr r0, [r4, #0x30]`, `bl 0x01004848`, `str r0, [r4, #0x30]`). */
+/* GUESS: name. Sets the native Appearance appearance's texture for unit index (+0x30 + index * 4, M3G file
+   format section 11.3, ObjectType 17) to texture (NULL for none): error -1101 (IndexOutOfBoundsException)
+   unless index is 0 or 1 (the engine's two texture units, unsigned test), then swv_AssignReference, the
+   reference assignment on the objects' +4 parts, the result kept less 4. Called by
+   swvAppearance_SetTexture only. r0 is left the kept texture, which no caller reads, hence void. Evidence:
+   0x01023678 - 0x010236bc (`cmp r1, #2` / `ldrhs` / `blhs 0x0102f7e0`, `add r4, r6, r4, lsl #2` / `ldr r0,
+   [r4, #0x30]`, `bl 0x01004848`, `str r0, [r4, #0x30]`). */
 void swvAppearance_SetTextureValue(uint8 *appearance,uint32 index,uint8 *texture)
 
 {
@@ -29872,7 +29834,7 @@ void swvAppearance_SetTextureValue(uint8 *appearance,uint32 index,uint8 *texture
     texture += 4;
   if (old != NULL)
     old += 4;
-  kept = (uint8 *)FUN_01004848((int)old,(int)texture);
+  kept = swv_AssignReference(old,texture);
   if (kept != NULL)
     kept -= 4;
   *unit = kept;
@@ -30174,8 +30136,8 @@ void swvKeyframeSequence_SetValidRangeValue(SwvKeyframeSequence *sequence,int32 
    one (swvVertexBuffer_HasOnlyArray gives 0) and a vertex count (+0x1c), the new array must have that
    count (its +0x1c), else -1301 (IllegalArgumentException; JSR-184 1.1, VertexBuffer setPositions ..
    setColors: getVertexCount differs while at least one other VertexArray is set); the array swapped in
-   with the counts of references kept (FUN_01004848, on the objects' +4 parts); the buffer's vertex count
-   then the new array's, or 0 once it has no array left (as getVertexCount).
+   with the counts of references kept (swv_AssignReference, on the objects' +4 parts); the buffer's vertex
+   count then the new array's, or 0 once it has no array left (as getVertexCount).
    swvVertexBuffer_SetPositionsValue, swvVertexBuffer_SetColorsValue and swvVertexBuffer_SetTexCoordsValue
    end in a tail jump to it (Ghidra repeated its code in each); swvVertexBuffer_SetNormalsValue calls it.
    */
@@ -30210,7 +30172,7 @@ void FUN_01023b3c(int param_1,int *param_2,int param_3)
   if (iVar2 != 0) {
     iVar2 = iVar2 + 4;
   }
-  iVar2 = FUN_01004848(iVar2,param_3);
+  iVar2 = (int)swv_AssignReference((uint8 *)iVar2,(uint8 *)param_3);
   if (iVar2 != 0) {
     iVar2 = iVar2 + -4;
   }
@@ -30512,19 +30474,19 @@ void swvPolygonMode_SetTwoSidedLightingValue(uint8 *mode,int32 enable)
 
 /* ==== 0x01023FC4  (file offset 0x23FC4)  swvWorld_SetActiveCameraValue =============================== */
 /* JSR-184 1.1, World.setActiveCamera, native: the World world's active camera (+0x88) becomes camera, kept
-   by reference on the +4 parts through FUN_01004848 (the new one's count taken, the old one released).
-   Called by swvWorld_SetActiveCamera (slot 50), which refuses NULL, and by FUN_01007b94 (the World's copy,
-   with the copied camera). Evidence: 0x01023fc4 - 0x01023ff0 (`ldr r0, [r0, #0x88]`, `addne r1, r1, #4`,
-   `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` / `str r0, [r4, #0x88]`). Verified with
-   swvWorld_SetBackground (see there). */
+   by reference on the +4 parts through swv_AssignReference (the new one's count taken, the old one
+   released). Called by swvWorld_SetActiveCamera (slot 50), which refuses NULL, and by FUN_01007b94 (the
+   World's copy, with the copied camera). Evidence: 0x01023fc4 - 0x01023ff0 (`ldr r0, [r0, #0x88]`, `addne
+   r1, r1, #4`, `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` / `str r0, [r4, #0x88]`). Verified
+   with swvWorld_SetBackground (see there). */
 void swvWorld_SetActiveCameraValue(uint8 *world,uint8 *camera)
 
 {
   uint8 *old = *(uint8 **)(world + 0x88);
   uint8 *kept;
 
-  kept = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                               camera != NULL ? (int32)(camera + 4) : 0);
+  kept = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                             camera != NULL ? camera + 4 : NULL);
   *(uint8 **)(world + 0x88) = kept != NULL ? kept - 4 : NULL;
 }
 
@@ -30600,18 +30562,18 @@ void swvRenderer_BindGraphics3D(uint8 *renderer,uint8 *graphics)
 
 /* ==== 0x010240FC  (file offset 0x240FC)  swvWorld_SetBackgroundValue ================================= */
 /* JSR-184 1.1, World.setBackground, native: the World world's background (+0x8c) becomes background (NULL
-   allowed), kept by reference on the +4 parts through FUN_01004848 (the new one's count taken, the old one
-   released). Called by swvWorld_SetBackground (slot 52, a tail jump). Evidence: 0x010240fc - 0x01024128
-   (`ldr r0, [r0, #0x8c]`, `addne r1, r1, #4`, `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` /
-   `str r0, [r4, #0x8c]`). Verified with swvWorld_SetBackground (see there). */
+   allowed), kept by reference on the +4 parts through swv_AssignReference (the new one's count taken, the
+   old one released). Called by swvWorld_SetBackground (slot 52, a tail jump). Evidence: 0x010240fc -
+   0x01024128 (`ldr r0, [r0, #0x8c]`, `addne r1, r1, #4`, `addne r0, r0, #4`, `bl 0x01004848`, `subne r0,
+   r0, #4` / `str r0, [r4, #0x8c]`). Verified with swvWorld_SetBackground (see there). */
 void swvWorld_SetBackgroundValue(uint8 *world,uint8 *background)
 
 {
   uint8 *old = *(uint8 **)(world + 0x8c);
   uint8 *kept;
 
-  kept = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,
-                               background != NULL ? (int32)(background + 4) : 0);
+  kept = swv_AssignReference(old != NULL ? old + 4 : NULL,
+                             background != NULL ? background + 4 : NULL);
   *(uint8 **)(world + 0x8c) = kept != NULL ? kept - 4 : NULL;
 }
 
@@ -30669,13 +30631,13 @@ void swvBackground_SetImageValue(uint8 *background,uint8 *image)
 
 /* ==== 0x010241F4  (file offset 0x241F4)  swvSprite3D_SetImageValue =================================== */
 /* JSR-184 1.1, Sprite3D.setImage, native: the Sprite3D sprite's image (+0x98) becomes image, kept by
-   FUN_01004848 (a reference assignment on the +4 parts), then the crop rectangle is reset, as the spec
-   says, to (0, 0, width, height) of the image (its engine slots +0x24 and +0x28), each capped at 1024
+   swv_AssignReference (a reference assignment on the +4 parts), then the crop rectangle is reset, as the
+   spec says, to (0, 0, width, height) of the image (its engine slots +0x24 and +0x28), each capped at 1024
    (swvSprite3D_SetCropValue). The image is not checked for NULL here: the callers (swvSprite3D_Init,
-   swvSprite3D_SetImage) throw first. Evidence: 0x010241f4 - 0x01024270 (`ldr r0, [r0, #0x98]` / `addne
-   r1, r1, #4` / `addne r0, r0, #4` / `bl 0x01004848`, `subne r0, r0, #4` / `str r0, [r4, #0x98]`, `ldr
-   r2, [r1, #0x24]` / `blx r1`, `ldr r0, [r4, #0x98]` / `ldr r2, [r1, #0x28]` / `blx r1`, `cmp r5,
-   #0x400` / `movgt`, `str r0, [sp]` / `mov r2, #0` / `mov r1, #0` / `bl 0x01020bcc`). */
+   swvSprite3D_SetImage) throw first. Evidence: 0x010241f4 - 0x01024270 (`ldr r0, [r0, #0x98]` / `addne r1,
+   r1, #4` / `addne r0, r0, #4` / `bl 0x01004848`, `subne r0, r0, #4` / `str r0, [r4, #0x98]`, `ldr r2,
+   [r1, #0x24]` / `blx r1`, `ldr r0, [r4, #0x98]` / `ldr r2, [r1, #0x28]` / `blx r1`, `cmp r5, #0x400` /
+   `movgt`, `str r0, [sp]` / `mov r2, #0` / `mov r1, #0` / `bl 0x01020bcc`). */
 void swvSprite3D_SetImageValue(uint8 *sprite,uint8 *image)
 
 {
@@ -30683,7 +30645,7 @@ void swvSprite3D_SetImageValue(uint8 *sprite,uint8 *image)
   int32 width;
   int32 height;
 
-  image = (uint8 *)FUN_01004848(old != NULL ? (int32)(old + 4) : 0,image != NULL ? (int32)(image + 4) : 0);
+  image = swv_AssignReference(old != NULL ? old + 4 : NULL,image != NULL ? image + 4 : NULL);
   if (image != NULL)
     image -= 4;
   *(uint8 **)(sprite + 0x98) = image;

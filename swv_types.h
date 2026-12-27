@@ -366,7 +366,7 @@ typedef struct SwvSkinBoneSet {
 /* ---- Appearance (class 3), the native object (no struct yet) ----------------------------------
  * Its fields (M3G file format section 11.3, swvM3G_ReadAppearance; JSR-184 1.1, Appearance, the BREW
  * slots 18 - 29, kh_types.h SwerveAppearanceVtbl, swvAppearance_GetLayer .. swvAppearance_SetTexture);
- * the objects are kept by reference (FUN_01004848), NULL for none:
+ * the objects are kept by reference (swv_AssignReference), NULL for none:
  *   +0x1c             the rendering layer, -63 .. 63
  *   +0x20             the CompositingMode
  *   +0x24             the Fog
@@ -519,7 +519,7 @@ typedef struct SwvKeyframeSequence {
  *                     (swvRenderer_CollectNode; -1 from the constructor, swvRenderer_BindCamera stores
  *                     the camera's +0x2c there) and picked when with the pick state's +0x38 (FUN_010166a4,
  *                     FUN_01015ce8; swvGroup_PickRayValue stores the pick's scope there)
- *   +0x30             the parent (NULL for a root; swvNode_Depth walks it, FUN_010048e4 too,
+ *   +0x30             the parent (NULL for a root; swvNode_Depth walks it, swvNode_TransformTo too,
  *                     swvNode_SameSceneGraph to the root, swvNode_HasAncestor / IsAncestorOf for an
  *                     ancestor)
  *   +0x34             the next sibling in its parent's child list (NULL: the last)
@@ -1159,8 +1159,8 @@ typedef struct SwvRect {
  *   0x13  a translation only (the rest the identity's)
  *   0x3f  the identity (swv_Matrix4SetIdentity sets it too)
  *   0x20  set by swv_Matrix4Invert (overwritten by its identity's) and swvGroup_PickCameraValue before
- *         FUN_010048e4 fills the matrix; swv_Matrix4Transpose, swv_Matrix4Invert and FUN_0102c8bc treat
- *         it as 0x3f (GUESS: the identity bit alone)
+ *         swvNode_TransformTo fills the matrix; swv_Matrix4Transpose, swv_Matrix4Invert and
+ *         FUN_0102c8bc treat it as 0x3f (GUESS: the identity bit alone)
  * GUESS: the bits mean 1 classified, 2 affine, 4 no translation, 8 diagonal, 0x10 unit, 0x20 identity.
  * Users: swv_Matrix4SetIdentity, swv_Matrix4Copy (allocating), swv_Matrix4Assign (the plain copy),
  * swv_Matrix4Equal (bit for bit, the word first), swv_Matrix4Invert, swv_Matrix4Transpose,
