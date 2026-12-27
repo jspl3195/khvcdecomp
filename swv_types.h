@@ -645,7 +645,11 @@ typedef struct SwvKeyframeSequence {
  *   +0x24             the bytes per component: 1 (signed bytes) or 2 (signed 16-bit words)
  *   +0x2c             the values, vertex after vertex
  *   +0x38             set by the setters (swvVertexArray_SetShortsValue, swvVertexArray_SetBytesValue,
- *                     swvVertexArray_SetFixed, swvVertexArray_SetComponent; GUESS: changed) */
+ *                     swvVertexArray_SetFixed, swvVertexArray_SetComponent; GUESS: changed;
+ *                     swvVertexArray_UpdateBounds clears it)
+ *   +0x3c             the largest magnitude of the values (swvVertexArray_UpdateBounds)
+ *   +0x40 .. +0x48    each component's maximum, +0x4c .. +0x54 its minimum (3 components only;
+ *                     swvVertexArray_ScaledMax / swvVertexArray_ScaledMin) */
 
 /* ---- PolygonMode (class 20), the native object (no struct yet) --------------------------------
  * +0x1c, its flags word (GUESS: the names, JSR-184 PolygonMode; swvPolygonMode_SetFlags and the
