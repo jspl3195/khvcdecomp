@@ -4668,43 +4668,59 @@ int FUN_01006750(int param_1,int param_2)
   return param_1;
 }
 
-/* ==== 0x01006810  (file offset 0x06810)  FUN_01006810 ================================================ */
-int FUN_01006810(int param_1,int param_2)
+/* ==== 0x01006810  (file offset 0x06810)  swvSkinnedMesh_CopyFrom ===================================== */
+/* GUESS: name. Makes a SkinnedMesh a copy of source (JSR-184 1.1, Object3D.duplicate, the SkinnedMesh
+   part): the Mesh part (swvMesh_CopyFrom), then source's skeleton (its first child, +0x38) duplicated by
+   its engine vtable slot +0x10 and unlinked (swvNode_Detach), and set as the skeleton
+   (swvSkinnedMesh_SetSkeleton; NULL without one); the four bone arrays (+0xb0, +0xc0, +0xd0, +0xe0)
+   emptied (swvSkinBoneArray, swvSkinBoneEntryArray, swvSkinBoneSetArray and +0xe0), and each of source's
+   bone transforms (+0xc0: 12-byte entries, the weight, the first vertex and vertex count halfwords, the
+   bone index into +0xb0's 0x90-byte records, whose first word is the bone node) added again
+   (swvSkinnedMesh_AddTransformValue) with the copy's bone, found in the mesh's own subtree
+   (swvNode_FindCopy from source's +0x38 to the copy's); then +0xf0 cleared, +0xf4 and +0xf8 set (GUESS:
+   stale), +0xac copied. Returns mesh. Ghidra had dropped the arguments of the first call. Called by
+   FUN_01007430. Evidence: 0x01006810 - 0x01006914 (`bl 0x01006c1c`, `ldr r0, [r6, #0x38]` / `movs r1, r0`
+   / `beq`, `ldr r2, [r1, #0x10]` / `blx r1` / `bl 0x010261f0`, `bl 0x010231c4`, four `bl 0x01023184` with
+   0, the loop on `[r7, #8]` (+0xc8): `ldrh r0, [r0, #8]` / `add r0, r0, r0, lsl #3` / `add r0, r3, r0, lsl
+   #4`, `bl 0x0100ed84`, `ldr r2, [r3]` / `ldrh r0, [r3, #4]` / `ldrh r3, [r3, #6]` / `bl 0x01003234`, the
+   stores to +0xf0 .. +0xf8 and +0xac). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
+uint8 *swvSkinnedMesh_CopyFrom(uint8 *mesh,uint8 *source)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  undefined4 *puVar3;
-  
-  FUN_01006c1c();
-  uVar1 = 0;
-  if (*(int **)(param_2 + 0x38) != (int *)0x0) {
-    iVar2 = **(int **)(param_2 + 0x38);
-    /* engine virtual call, slot +0x10: one of the 35 functions the static engine vtables put there (by the
-       object's class) */
-    uVar1 = (*(code *)(*(int *)(iVar2 + 0x10) + iVar2))(*(int **)(param_2 + 0x38));   /* r0 restored */
-    swvNode_Detach((uint8 *)uVar1);   /* r0 restored: the call's result */
+  int32 *skeleton;
+  uint8 *copy = NULL;
+  uint8 *entry;
+  uint8 *bone;
+  int32 vtable;
+  int32 i;
+
+  swvMesh_CopyFrom(mesh,source);
+  skeleton = *(int32 **)(source + 0x38);
+  if (skeleton != NULL) {
+    vtable = *skeleton;
+    /* engine virtual call, slot +0x10: the skeleton's duplicate (GUESS) */
+    copy = (uint8 *)(*(code *)(*(int32 *)(vtable + 0x10) + vtable))(skeleton);
+    swvNode_Detach(copy);
   }
-  swvSkinnedMesh_SetSkeleton((uint8 *)param_1,(uint8 *)uVar1);
-  swvArray_SetCount((uint8 *)(param_1 + 0xc0),0);
-  swvArray_SetCount((uint8 *)(param_1 + 0xb0),0);
-  swvArray_SetCount((uint8 *)(param_1 + 0xd0),0);
-  swvArray_SetCount((uint8 *)(param_1 + 0xe0),0);
-  for (iVar2 = 0; iVar2 < *(int *)(param_2 + 200); iVar2 = iVar2 + 1) {
-    uVar1 = FUN_0100ed84(*(undefined4 *)
-                          (*(int *)(param_2 + 0xb4) +
-                          (uint)*(ushort *)(*(int *)(param_2 + 0xc4) + iVar2 * 0xc + 8) * 0x90),
-                         *(undefined4 *)(param_2 + 0x38),*(undefined4 *)(param_1 + 0x38));
-    puVar3 = (undefined4 *)(*(int *)(param_2 + 0xc4) + iVar2 * 0xc);
-    swvSkinnedMesh_AddTransformValue((uint8 *)param_1,(uint8 *)uVar1,*puVar3,*(undefined2 *)(puVar3 + 1),
-        *(undefined2
-    *)((int)puVar3 + 6)) ;
+  swvSkinnedMesh_SetSkeleton(mesh,copy);
+  swvArray_SetCount(mesh + 0xc0,0);
+  swvArray_SetCount(mesh + 0xb0,0);
+  swvArray_SetCount(mesh + 0xd0,0);
+  swvArray_SetCount(mesh + 0xe0,0);
+  for (i = 0; i < *(int32 *)(source + 0xc8); i++) {
+    entry = *(uint8 **)(source + 0xc4) + i * 0xc;
+    bone = swvNode_FindCopy(*(uint8 **)(*(uint8 **)(source + 0xb4) + *(uint16 *)(entry + 8) * 0x90),
+                            *(uint8 **)(source + 0x38),*(uint8 **)(mesh + 0x38));
+    entry = *(uint8 **)(source + 0xc4) + i * 0xc;
+    swvSkinnedMesh_AddTransformValue(mesh,bone,*(int32 *)entry,*(uint16 *)(entry + 4),
+                                     *(uint16 *)(entry + 6));
   }
-  *(undefined4 *)(param_1 + 0xf0) = 0;
-  *(undefined4 *)(param_1 + 0xf4) = 1;
-  *(undefined4 *)(param_1 + 0xf8) = 1;
-  *(undefined4 *)(param_1 + 0xac) = *(undefined4 *)(param_2 + 0xac);
-  return param_1;
+  *(int32 *)(mesh + 0xf0) = 0;
+  *(int32 *)(mesh + 0xf4) = 1;
+  *(int32 *)(mesh + 0xf8) = 1;
+  *(uint32 *)(mesh + 0xac) = *(uint32 *)(source + 0xac);
+  return mesh;
 }
 
 /* ==== 0x01006918  (file offset 0x06918)  FUN_01006918 ================================================ */
@@ -4716,7 +4732,7 @@ int FUN_01006918(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
   int *piVar3;
   int iVar4;
   
-  FUN_01006c1c();
+  swvMesh_CopyFrom((uint8 *)param_1,(uint8 *)param_2);   /* Ghidra had dropped them */
   iVar4 = *(int *)(param_1 + 0xcc);
   for (iVar2 = 0; iVar2 < iVar4; iVar2 = iVar2 + 1) {
     iVar1 = *(int *)(*(int *)(param_1 + 200) + iVar2 * 4);
@@ -4870,82 +4886,79 @@ int FUN_01006b38(int param_1,int param_2)
   return param_1;
 }
 
-/* ==== 0x01006C1C  (file offset 0x06C1C)  FUN_01006c1c ================================================ */
-int FUN_01006c1c(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01006C1C  (file offset 0x06C1C)  swvMesh_CopyFrom ============================================ */
+/* GUESS: name. Makes a Mesh a copy of source (JSR-184 1.1, Object3D.duplicate, the Mesh part): the Node
+   part by FUN_01006da4, then the VertexBuffer reference (+0x88, the object's +4 part handed to
+   swv_AssignReference, which releases the old one and takes the new), and the two reference arrays (+0x8c
+   the IndexBuffers, swvIndexBufferArray; +0x9c the Appearances, swvAppearanceArray; items +4, count +8):
+   each old item released (swv_NativeRelease on its +4 part), the array resized to source's count
+   (swvArray_SetCount), source's items copied in by the array's Move (engine vtable slot +8), and each new
+   item's count of references (+8) up. The arrays are written out one after the other, as the binary has
+   them. Returns mesh. Called by swvSkinnedMesh_CopyFrom, FUN_01006918 and FUN_01007a0c. Evidence:
+   0x01006c1c - 0x01006da0 (`bl 0x01006da4`, `ldr r0, [r4, #0x88]` / `ldr r1, [r5, #0x88]` / `addne #4` /
+   `bl 0x01004848` / `subne r0, r0, #4` / `str r0, [r4, #0x88]`, `ldr r7, [r4, #0x94]` / `blne 0x01019f28`,
+   `add r6, r4, #0x8c` / `bl 0x01023184`, `ldr r2, [r1, #8]` / `blx ip`, `ldrne r2, [r1, #4]` / `addne` /
+   `strne` the counts, the same for +0x9c, `mov r0, r4`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvMesh_CopyFrom(uint8 *mesh,uint8 *source)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int *piVar4;
-  
-  FUN_01006da4();
-  iVar1 = *(int *)(param_1 + 0x88);
-  iVar2 = *(int *)(param_2 + 0x88);
-  if (iVar2 != 0) {
-    iVar2 = iVar2 + 4;
+  uint8 *buffer;
+  uint8 *object;
+  uint8 *array;
+  int32 vtable;
+  int32 count;
+  int32 i;
+
+  FUN_01006da4((int)mesh,(int)source);
+  buffer = swv_AssignReference(*(uint8 **)(mesh + 0x88) != NULL ? *(uint8 **)(mesh + 0x88) + 4 : NULL,
+                               *(uint8 **)(source + 0x88) != NULL ? *(uint8 **)(source + 0x88) + 4 : NULL);
+  *(uint8 **)(mesh + 0x88) = buffer != NULL ? buffer - 4 : NULL;
+  count = *(int32 *)(mesh + 0x94);
+  for (i = 0; i < count; i++) {
+    object = (*(uint8 ***)(mesh + 0x90))[i];
+    if (object != NULL)
+      swv_NativeRelease(object + 4);
   }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
+  array = mesh + 0x8c;
+  swvArray_SetCount(array,*(int32 *)(source + 0x94));
+  if (*(int32 *)(source + 0x94) > 0) {
+    vtable = *(int32 *)array;
+    /* engine virtual call, slot +0x8: the array's Move (source items, destination items, count) */
+    (*(code *)(*(int32 *)(vtable + 8) + vtable))(array,*(uint8 **)(source + 0x90),*(uint8 **)(mesh + 0x90),
+                                                 *(int32 *)(source + 0x94));
   }
-  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar2);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
+  count = *(int32 *)(mesh + 0x94);
+  for (i = 0; i < count; i++) {
+    object = (*(uint8 ***)(mesh + 0x90))[i];
+    if (object != NULL)
+      *(int32 *)(object + 8) = *(int32 *)(object + 8) + 1;
   }
-  *(int *)(param_1 + 0x88) = iVar1;
-  iVar2 = *(int *)(param_1 + 0x94);
-  for (iVar1 = 0; iVar1 < iVar2; iVar1 = iVar1 + 1) {
-    iVar3 = *(int *)(*(int *)(param_1 + 0x90) + iVar1 * 4);
-    if (iVar3 != 0) {
-      swv_NativeRelease(iVar3 + 4);
-    }
+  count = *(int32 *)(mesh + 0xa4);
+  for (i = 0; i < count; i++) {
+    object = (*(uint8 ***)(mesh + 0xa0))[i];
+    if (object != NULL)
+      swv_NativeRelease(object + 4);
   }
-  piVar4 = (int *)(param_1 + 0x8c);
-  swvArray_SetCount((uint8 *)piVar4,*(undefined4 *)(param_2 + 0x94));
-  if (0 < *(int *)(param_2 + 0x94)) {
-    /* engine virtual call, slot +0x8: one of the 40 functions the static engine vtables put there (by the
-       object's class) */
-    (*(code *)(*(int *)(*piVar4 + 8) + *piVar4))
-              (piVar4,*(undefined4 *)(param_2 + 0x90),*(undefined4 *)(param_1 + 0x90),
-               *(int *)(param_2 + 0x94),param_4);
+  array = mesh + 0x9c;
+  swvArray_SetCount(array,*(int32 *)(source + 0xa4));
+  if (*(int32 *)(source + 0xa4) > 0) {
+    vtable = *(int32 *)array;
+    /* engine virtual call, slot +0x8: the array's Move (source items, destination items, count) */
+    (*(code *)(*(int32 *)(vtable + 8) + vtable))(array,*(uint8 **)(source + 0xa0),*(uint8 **)(mesh + 0xa0),
+                                                 *(int32 *)(source + 0xa4));
   }
-  iVar1 = 0;
-  iVar2 = *(int *)(param_1 + 0x94);
-  while (iVar1 < iVar2) {
-    iVar3 = *(int *)(*(int *)(param_1 + 0x90) + iVar1 * 4);
-    iVar1 = iVar1 + 1;
-    if (iVar3 != 0) {
-      *(int *)(iVar3 + 8) = *(int *)(iVar3 + 8) + 1;
-    }
+  count = *(int32 *)(mesh + 0xa4);
+  for (i = 0; i < count; i++) {
+    object = (*(uint8 ***)(mesh + 0xa0))[i];
+    if (object != NULL)
+      *(int32 *)(object + 8) = *(int32 *)(object + 8) + 1;
   }
-  iVar2 = *(int *)(param_1 + 0xa4);
-  for (iVar1 = 0; iVar1 < iVar2; iVar1 = iVar1 + 1) {
-    iVar3 = *(int *)(*(int *)(param_1 + 0xa0) + iVar1 * 4);
-    if (iVar3 != 0) {
-      swv_NativeRelease(iVar3 + 4);
-    }
-  }
-  piVar4 = (int *)(param_1 + 0x9c);
-  swvArray_SetCount((uint8 *)piVar4,*(undefined4 *)(param_2 + 0xa4));
-  if (0 < *(int *)(param_2 + 0xa4)) {
-    /* engine virtual call, slot +0x8: one of the 40 functions the static engine vtables put there (by the
-       object's class) */
-    (*(code *)(*(int *)(*piVar4 + 8) + *piVar4))(piVar4,*(undefined4 *)(param_2 + 0xa0));
-  }
-  iVar1 = 0;
-  iVar2 = *(int *)(param_1 + 0xa4);
-  while (iVar1 < iVar2) {
-    iVar3 = *(int *)(*(int *)(param_1 + 0xa0) + iVar1 * 4);
-    iVar1 = iVar1 + 1;
-    if (iVar3 != 0) {
-      *(int *)(iVar3 + 8) = *(int *)(iVar3 + 8) + 1;
-    }
-  }
-  return param_1;
+  return mesh;
 }
 
 /* ==== 0x01006DA4  (file offset 0x06DA4)  FUN_01006da4 ================================================ */
-undefined8 FUN_01006da4(int param_1,int param_2,int param_3,int param_4)
+undefined8 FUN_01006da4(int param_1,int param_2)
 
 {
   int iVar1;
@@ -4956,8 +4969,6 @@ undefined8 FUN_01006da4(int param_1,int param_2,int param_3,int param_4)
   int local_1c;
   int local_18;
   
-  local_1c = param_3;
-  local_18 = param_4;
   FUN_01006b38();
   *(byte *)(param_1 + 0x3d) = *(byte *)(param_2 + 0x3d) & 3 | 8;
   *(undefined4 *)(param_1 + 0x28) = *(undefined4 *)(param_2 + 0x28);
@@ -5026,7 +5037,7 @@ int FUN_01006efc(int param_1,int param_2)
   int iVar1;
   int iVar2;
   
-  FUN_01006da4();
+  FUN_01006da4(param_1,param_2);   /* Ghidra had dropped them */
   *(undefined4 *)(param_1 + 0x88) = *(undefined4 *)(param_2 + 0x88);
   *(undefined4 *)(param_1 + 0x8c) = *(undefined4 *)(param_2 + 0x8c);
   *(undefined4 *)(param_1 + 0x90) = *(undefined4 *)(param_2 + 0x90);
@@ -5350,7 +5361,7 @@ int FUN_01007430(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefi
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006810(iVar1,param_1);
+  swvSkinnedMesh_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   FUN_0100f030(iVar1,param_1,param_1,iVar1,param_4);
   iVar3 = 0;
   if (iVar1 != 0) {
@@ -5671,7 +5682,7 @@ int FUN_01007a0c(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefi
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006c1c(iVar1,param_1);
+  swvMesh_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   FUN_0100f030(iVar1,param_1,param_1,iVar1);
   iVar3 = 0;
   if (iVar1 != 0) {
@@ -5758,7 +5769,7 @@ int FUN_01007b94(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
   }
   FUN_01006da4(iVar1,param_1);
   if (*(int *)(param_1 + 0x88) != 0) {
-    uVar2 = FUN_0100ed84(*(int *)(param_1 + 0x88),param_1,iVar1);
+    uVar2 = (undefined4)swvNode_FindCopy(*(uint8 **)(param_1 + 0x88),(uint8 *)param_1,(uint8 *)iVar1);
     swvWorld_SetActiveCameraValue((uint8 *)iVar1,(uint8 *)uVar2);
   }
   iVar3 = *(int *)(iVar1 + 0x8c);
@@ -11931,30 +11942,34 @@ void swv_FillRect(uint8 *raster,int32 x,int32 y,int32 width,int32 height,uint16 
   }
 }
 
-/* ==== 0x0100ED84  (file offset 0x0ED84)  FUN_0100ed84 ================================================ */
-void FUN_0100ed84(int param_1,int param_2,int param_3)
+/* ==== 0x0100ED84  (file offset 0x0ED84)  swvNode_FindCopy ============================================ */
+/* GUESS: name. In a duplicated scene subtree, the copy of node: original is the subtree's root and copy
+   its duplicate (made child for child, so both trees have the same shape); walks the two in step (+0x38
+   the first child, +0x34 the next sibling), depth first, and returns the copy's node at node's place, or
+   NULL when node is not in original's subtree. Used after a duplicate (JSR-184 1.1, Object3D.duplicate) to
+   point the copy's references at its own nodes: a SkinnedMesh's bones (swvSkinnedMesh_CopyFrom), a World's
+   active camera (FUN_01007b94), the alignment references (FUN_0100f030). Evidence: 0x0100ed84 - 0x0100edd0
+   (`cmp r6, r1` / `mov r0, r2` / `popeq`, `ldr r4, [r1, #0x38]` / `ldr r5, [r0, #0x38]` / `mov r0, #0`,
+   `bl 0x0100ed84`, `ldr r4, [r4, #0x34]` / `ldr r5, [r5, #0x34]`, `cmp r4, #0` / `popeq`, `cmp r0, #0` /
+   `beq`). Verified against the binary under emulation (unicorn, the recursion run): 3,000 cases, the
+   same. */
+uint8 *swvNode_FindCopy(const uint8 *node,const uint8 *original,uint8 *copy)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  
-  if (param_1 == param_2) {
-    return;
+  const uint8 *child;
+  uint8 *copyChild;
+  uint8 *found = NULL;
+
+  if (node == original)
+    return copy;
+  child = *(uint8 *const *)(original + 0x38);
+  copyChild = *(uint8 **)(copy + 0x38);
+  while (child != NULL && found == NULL) {
+    found = swvNode_FindCopy(node,child,copyChild);
+    child = *(uint8 *const *)(child + 0x34);
+    copyChild = *(uint8 **)(copyChild + 0x34);
   }
-  iVar2 = *(int *)(param_2 + 0x38);
-  iVar3 = *(int *)(param_3 + 0x38);
-  iVar1 = 0;
-  while( true ) {
-    if (iVar2 == 0) {
-      return;
-    }
-    if (iVar1 != 0) break;
-    iVar1 = FUN_0100ed84(param_1,iVar2,iVar3);
-    iVar2 = *(int *)(iVar2 + 0x34);
-    iVar3 = *(int *)(iVar3 + 0x34);
-  }
-  return;
+  return found;
 }
 
 /* ==== 0x0100EDD4  (file offset 0x0EDD4)  swvSkin_VertexBones ========================================= */
@@ -12078,8 +12093,9 @@ void swv_ColourScale(int32 *colour,int32 factor)
 
 /* ==== 0x0100F030  (file offset 0x0F030)  FUN_0100f030 ================================================ */
 /* GUESS (not yet rewritten): copies node param_2's alignment into param_1 (a duplicate): the references
-   (mapped through swvNode_HasAncestor / FUN_0100ed84 when they are in the copied subtree) and the targets
-   go to swvNode_SetAlignmentValue (JSR-184 1.1, Node.setAlignment(zRef, zTarget, yRef, yTarget)). */
+   (mapped through swvNode_HasAncestor / swvNode_FindCopy when they are in the copied subtree) and the
+   targets go to swvNode_SetAlignmentValue (JSR-184 1.1, Node.setAlignment(zRef, zTarget, yRef, yTarget)).
+   */
 void FUN_0100f030(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
 
 {
@@ -12099,11 +12115,11 @@ void FUN_0100f030(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
     uVar4 = (int)swvNode_AlignmentReferenceY((uint8 *)param_1);
     if ((iVar1 != 0 && iVar1 != -1) &&
         (iVar5 = swvNode_HasAncestor((uint8 *)iVar1,(uint8 *)param_3), iVar5 != 0)) {
-      uVar3 = FUN_0100ed84(iVar1,param_3,param_4);
+      uVar3 = (int)swvNode_FindCopy((uint8 *)iVar1,(uint8 *)param_3,(uint8 *)param_4);
     }
     if ((iVar2 != 0 && iVar2 != -1) &&
         (iVar1 = swvNode_HasAncestor((uint8 *)iVar2,(uint8 *)param_3), iVar1 != 0)) {
-      uVar4 = FUN_0100ed84(iVar2,param_3,param_4);
+      uVar4 = (int)swvNode_FindCopy((uint8 *)iVar2,(uint8 *)param_3,(uint8 *)param_4);
     }
     uVar6 = swvNode_AlignmentTargetY((uint8 *)param_2);
     uVar7 = swvNode_AlignmentTargetZ((uint8 *)param_2);
@@ -28852,9 +28868,9 @@ void swvArray_SetCount(uint8 *array,int32 count)
    of the mesh (swvNode_IsAncestorOf); then swvNode_InsertFirstChild (GUESS: attached as the mesh's child,
    the spec's getSkeleton().getParent() == this) and +0xf0 cleared. Reached by tail jumps from
    swvSkinnedMesh_InitSingleValue and swvSkinnedMesh_InitValue, called by swvM3G_ReadSkinnedMesh and
-   FUN_01006810. Evidence: 0x010231c4 - 0x01023238 (`movs r4, r1` / `bleq swv_Throw`, `ldr r2, [r1, #0x2c]`
-   / `blx r1`, `cmp r0, #9` / `blne`, `ldr r0, [r4, #0x30]` / `blne`, `bl 0x01013ab0` / `blne`, `bl
-   0x0101456c`, `str r0, [r5, #0xf0]` with 0). */
+   swvSkinnedMesh_CopyFrom. Evidence: 0x010231c4 - 0x01023238 (`movs r4, r1` / `bleq swv_Throw`, `ldr r2,
+   [r1, #0x2c]` / `blx r1`, `cmp r0, #9` / `blne`, `ldr r0, [r4, #0x30]` / `blne`, `bl 0x01013ab0` /
+   `blne`, `bl 0x0101456c`, `str r0, [r5, #0xf0]` with 0). */
 void swvSkinnedMesh_SetSkeleton(uint8 *mesh,uint8 *skeleton)
 
 {

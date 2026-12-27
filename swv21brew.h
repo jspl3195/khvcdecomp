@@ -450,12 +450,12 @@ int FUN_010064c4(int param_1,int param_2);
 int FUN_01006518(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 int FUN_01006650(int param_1,int param_2);
 int FUN_01006750(int param_1,int param_2);
-int FUN_01006810(int param_1,int param_2);
+uint8 *swvSkinnedMesh_CopyFrom(uint8 *mesh,uint8 *source);   /* 0x01006810 GUESS: name, see swv21brew.c */
 int FUN_01006918(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 int FUN_01006a10(int param_1,int param_2);
 int FUN_01006b38(int param_1,int param_2);
-int FUN_01006c1c(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
-undefined8 FUN_01006da4(int param_1,int param_2,int param_3,int param_4);
+uint8 *swvMesh_CopyFrom(uint8 *mesh,uint8 *source);   /* 0x01006C1C GUESS: name, see swv21brew.c */
+undefined8 FUN_01006da4(int param_1,int param_2);   /* Ghidra had two more (r2, r3: stack slots, pushed) */
 int FUN_01006efc(int param_1,int param_2);
 int FUN_01006f8c(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 int FUN_01006fec(int param_1);
@@ -563,7 +563,7 @@ uint8 *swvWorld_New(void);   /* 0x0100EBF8 GUESS: name, see swv21brew.c */
 uint8 *swvCamera_New(void);   /* 0x0100EC1C GUESS: name, see swv21brew.c */
 uint8 *swvSprite3D_New(void);   /* 0x0100EC40 GUESS: name, see swv21brew.c */
 void swv_FillRect(uint8 *raster,int32 x,int32 y,int32 width,int32 height,uint16 colour,uint8 alpha);   /* 0x0100ECA0 GUESS: name, see swv21brew.c */
-void FUN_0100ed84(int param_1,int param_2,int param_3);
+uint8 *swvNode_FindCopy(const uint8 *node,const uint8 *original,uint8 *copy);   /* 0x0100ED84 GUESS: name, see swv21brew.c */
 int32 swvSkin_VertexBones(const uint8 *mesh,uint32 vertex,int32 *bones);   /* 0x0100EDD4 GUESS: name, see swv21brew.c */
 uint8 *swvObject3D_FindValue(uint8 *object,int32 userId);   /* 0x0100EEF0 JSR-184 1.1, see swv21brew.c */
 void swv_ColourScale(int32 *colour,int32 factor);   /* 0x0100EFE4 GUESS: name, see swv21brew.c */
