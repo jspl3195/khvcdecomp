@@ -1021,7 +1021,7 @@ void swvHalfwordArray_Construct(uint8 *array);   /* 0x01027E6C GUESS: name, see 
 uint32 *swvClipVertex_Construct(uint32 *vertex);   /* 0x01027E90 GUESS: name, see swv21brew.c */
 void swvSection_Construct(uint8 *section);   /* 0x01027EC0 GUESS: name, see swv21brew.c */
 void swvByteString_Construct(uint8 *string,const uint8 *bytes,int32 length);   /* 0x01027ED4 GUESS: name, see swv21brew.c */
-int * FUN_01027eec(int *param_1);
+uint8 *swvGraphics3D_Construct(uint8 *graphics);   /* 0x01027EEC GUESS: name, see swv21brew.c */
 uint32 *swv_QuaternionFromMatrix(uint32 *quaternion,const uint32 *matrix);   /* 0x01028030 GUESS: name, see swv21brew.c */
 uint32 *swvQuaternion_SetAngleAxis(uint32 *quaternion,uint32 angle,const uint32 *axis);   /* 0x01028344 GUESS: name, see swv21brew.c */
 uint8 *swvIndexBuffer_Construct(uint8 *buffer);   /* 0x01028430 GUESS: name, see swv21brew.c */
@@ -1043,7 +1043,7 @@ uint8 *swvAnimationTrack_Construct(uint8 *track);   /* 0x01028ABC GUESS: name, s
 uint8 *swvSectionStored_Construct(uint8 *section);
 uint8 *swvSectionZlib_Construct(uint8 *section);
 uint8 *swvCompositingMode_Construct(uint8 *mode);   /* 0x01028B58 GUESS: name, see swv21brew.c */
-void FUN_01028bb0(int *param_1);
+uint8 *swvVertexStage_Construct(uint8 *stage);   /* 0x01028BB0 GUESS: name, see swv21brew.c */
 uint8 *swvKeyframeSequence_ConstructEmpty(uint8 *object);   /* 0x01028CC8 GUESS: name, see swv21brew.c */
 int * FUN_01028d2c(int *param_1);
 uint8 *swvRaster_Construct(uint8 *raster);   /* 0x01028F54 GUESS: name, see swv21brew.c */
@@ -1822,10 +1822,10 @@ static const int32 TRIANGLE_NEXT_VERTEX_TABLE[3] = { 1, 2, 0 };   /* 0x01042828:
 #define DATA_AT_010022EC_OFFSET_2 0xFFFD977C   /* was DAT_01028bac (word at 0x01028BAC); PC-relative offset: + 0x1028b70 (the pc) = 0x010022EC */
 #define DATA_AT_0100235C_OFFSET 0xFFFD9784   /* was DAT_01028cb0 (word at 0x01028CB0); PC-relative offset: + 0x1028bd8 (the pc) = 0x0100235C */
 #define DATA_AT_01001EAC_OFFSET_7 0xFFFD92B4   /* was DAT_01028cb4 (word at 0x01028CB4); PC-relative offset: + 0x1028bf8 (the pc) = 0x01001EAC */
-#define WORD_HEXADECIMAL_FFFD9964 0xFFFD9964   /* was DAT_01028cb8 (word at 0x01028CB8); value 0xFFFD9964 (-157340) */
-#define WORD_HEXADECIMAL_FFFD92C0 0xFFFD92C0   /* was DAT_01028cbc (word at 0x01028CBC); value 0xFFFD92C0 (-159040) */
-#define WORD_HEXADECIMAL_FFFD9340 0xFFFD9340   /* was DAT_01028cc0 (word at 0x01028CC0); value 0xFFFD9340 (-158912) */
-#define WORD_HEXADECIMAL_FFFD9868 0xFFFD9868   /* was DAT_01028cc4 (word at 0x01028CC4); value 0xFFFD9868 (-157592) */
+#define DATA_AT_01002570_OFFSET_3 0xFFFD9964   /* was DAT_01028cb8 (word at 0x01028CB8); PC-relative offset: + 0x1028c0c (the pc) = 0x01002570 */
+#define DATA_AT_01001EFC_OFFSET_3 0xFFFD92C0   /* was DAT_01028cbc (word at 0x01028CBC); PC-relative offset: + 0x1028c3c (the pc) = 0x01001EFC */
+#define DATA_AT_01001FAC_OFFSET_14 0xFFFD9340   /* was DAT_01028cc0 (word at 0x01028CC0); PC-relative offset: + 0x1028c6c (the pc) = 0x01001FAC */
+#define DATA_AT_010024F0_OFFSET_3 0xFFFD9868   /* was DAT_01028cc4 (word at 0x01028CC4); PC-relative offset: + 0x1028c88 (the pc) = 0x010024F0 */
 #define DATA_AT_01002360_OFFSET_2 0xFFFD9680   /* was DAT_01028d28 (word at 0x01028D28); PC-relative offset: + 0x1028ce0 (the pc) = 0x01002360 */
 #define DATA_AT_01002398_OFFSET 0xFFFD9658   /* was DAT_01028f2c (word at 0x01028F2C); PC-relative offset: + 0x1028d40 (the pc) = 0x01002398 */
 #define DATA_AT_01001EAC_OFFSET_8 0xFFFD915C   /* was DAT_01028f30 (word at 0x01028F30); PC-relative offset: + 0x1028d50 (the pc) = 0x01001EAC */

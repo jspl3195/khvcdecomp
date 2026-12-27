@@ -7848,13 +7848,13 @@ uint8 *swvFactory_New(int32 type)
 
 /* ==== 0x010098A4  (file offset 0x098A4)  swv_Graphics3D_New ========================================== */
 /* GUESS: name. Creates the native Graphics3D object (0x114 bytes, swv_New_2, which cannot fail);
-   swv_Create_Graphics3D wraps it (+4 is the interface sub-object). Constructed by FUN_01027eec and, while
-   its renderer is made, pushed on the engine's cleanup stack (swvCleanupStack_Push on swv_CleanupStack, so
-   that an error thrown meanwhile destroys it; swvCleanupStack_Pop takes it off again); its +0xa8 the
-   renderer thunk_swvRenderer_New creates (GUESS). The store to +0xa8 is made whether or not the object
-   was allocated, as in the binary. Evidence: 0x010098a4 - 0x010098f8 (`mov r0, #0x114` / `bl
-   0x0102cbe0`, `movs r4, r0` / `blne 0x01027eec`, `bl 0x0100f8e8` / `mov r1, r4` / `bl 0x0101807c`, `bl
-   0x0102f510` / `str r0, [r4, #0xa8]`, `bl 0x0100f8e8` / `bl 0x0101715c` (r1, the object, not read
+   swv_Create_Graphics3D wraps it (+4 is the interface sub-object). Constructed by swvGraphics3D_Construct
+   and, while its renderer is made, pushed on the engine's cleanup stack (swvCleanupStack_Push on
+   swv_CleanupStack, so that an error thrown meanwhile destroys it; swvCleanupStack_Pop takes it off
+   again); its +0xa8 the renderer thunk_swvRenderer_New creates (GUESS). The store to +0xa8 is made whether
+   or not the object was allocated, as in the binary. Evidence: 0x010098a4 - 0x010098f8 (`mov r0, #0x114` /
+   `bl 0x0102cbe0`, `movs r4, r0` / `blne 0x01027eec`, `bl 0x0100f8e8` / `mov r1, r4` / `bl 0x0101807c`,
+   `bl 0x0102f510` / `str r0, [r4, #0xa8]`, `bl 0x0100f8e8` / `bl 0x0101715c` (r1, the object, not read
    there), r0 the object or 0; Ghidra had given the second swv_CleanupStack an argument). */
 uint8 *swv_Graphics3D_New(void)
 
@@ -7862,7 +7862,7 @@ uint8 *swv_Graphics3D_New(void)
   uint8 *graphics = (uint8 *)swv_New_2(0x114);
 
   if (graphics != NULL) {
-    FUN_01027eec((int *)graphics);
+    swvGraphics3D_Construct(graphics);
     swvCleanupStack_Push(swv_CleanupStack(),(int32)graphics);
   }
   *(uint8 **)(graphics + 0xa8) = thunk_swvRenderer_New();
@@ -31155,13 +31155,13 @@ int32 swvBackground_GetType(const uint8 *object)
 }
 
 /* ==== 0x01026140  (file offset 0x26140)  swvGraphics3D_GetType ======================================= */
-/* A routine Ghidra has no function for, reached only through the Graphics3D's engine vtables: slot +0x4
-   of its first, 0x0100201C, directly (where the other classes have their M3G record reader: the
-   Graphics3D has none; slot +0x0 the destructor 0x01029FF8), and the this-adjusting thunk at 0x01002034
-   (`sub r0, r0, #4` / `b`), slot +0x4 of its second, 0x01002024 (the object's +4; the tables stored by
-   FUN_01027eec); written from its disassembly (0x01026140 - 0x01026144). GUESS: name. The Graphics3D's
-   getType: returns 25 (SWVT_GRAPHICS3D, SwerveObjectType; one of Swerve's own types). object is not read.
-   Evidence: `mov r0, #0x19` / `bx lr`. */
+/* A routine Ghidra has no function for, reached only through the Graphics3D's engine vtables: slot +0x4 of
+   its first, 0x0100201C, directly (where the other classes have their M3G record reader: the Graphics3D
+   has none; slot +0x0 the destructor 0x01029FF8), and the this-adjusting thunk at 0x01002034 (`sub r0, r0,
+   #4` / `b`), slot +0x4 of its second, 0x01002024 (the object's +4; the tables stored by
+   swvGraphics3D_Construct); written from its disassembly (0x01026140 - 0x01026144). GUESS: name. The
+   Graphics3D's getType: returns 25 (SWVT_GRAPHICS3D, SwerveObjectType; one of Swerve's own types). object
+   is not read. Evidence: `mov r0, #0x19` / `bx lr`. */
 int32 swvGraphics3D_GetType(const uint8 *object)
 
 {
@@ -33058,65 +33058,40 @@ void swvByteString_Construct(uint8 *string,const uint8 *bytes,int32 length)
   *(uint32 *)string = vtable;
 }
 
-/* ==== 0x01027EEC  (file offset 0x27EEC)  FUN_01027eec ================================================ */
-int * FUN_01027eec(int *param_1)
+/* ==== 0x01027EEC  (file offset 0x27EEC)  swvGraphics3D_Construct ===================================== */
+/* GUESS: name. Constructs the Graphics3D native object (swv_types.h, Graphics3D; made by
+   swv_Graphics3D_New in 0x114 bytes): its two tables stored twice, the base class's first (0x0100203C /
+   0x01001E5C, the base constructor written inline) then its own (0x0100201C / 0x01002024,
+   swvGraphics3D_Destroy at slot +0); the words +0x8 .. +0xac set to 0, except +0x7c (the viewport to be
+   clipped, swvGraphics3D_ClipViewport) 1, +0x98 1.0 and +0x9c 1 (GUESS: the depth range far and the depth
+   buffer enabled); +0xf0 (a matrix's classification word) 0x20; the light array (+0xf4, vtable 0x010023F8)
+   and light transform array (+0x104, vtable 0x010023E4) constructed (swvArray_Construct, then their own
+   vtables). +0xb0 .. +0xec are left. Returns graphics. Evidence: 0x01027eec - 0x01028014 (the four table
+   stores, the `str r0` of 0 at +0x8 .. +0xac, `mov r1, #1` / `str r1, [r4, #0x7c]`, `mov r2, #0x3f800000`
+   / `str r2, [r4, #0x98]` / `str r1, [r4, #0x9c]`, `mov r1, #0x20` / `str r1, [r4, #0xf0]`, `bl
+   0x01027cb4` twice, each followed by its vtable store, `mov r0, r4`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvGraphics3D_Construct(uint8 *graphics)
 
 {
-  int iVar1;
-  
-  *param_1 = DATA_AT_0100203C_OFFSET_10 + 0x1027f00;
-  param_1[1] = DATA_AT_01001E5C_OFFSET_5 + 0x1027f0c;
-  *param_1 = DATA_AT_0100201C_OFFSET + 0x1027f1c;
-  iVar1 = DATA_AT_01002024_OFFSET + 0x1027f28;
-  param_1[2] = 0;
-  param_1[1] = iVar1;
-  param_1[3] = 0;
-  param_1[4] = 0;
-  param_1[5] = 0;
-  param_1[6] = 0;
-  param_1[7] = 0;
-  param_1[8] = 0;
-  param_1[9] = 0;
-  param_1[10] = 0;
-  param_1[0xb] = 0;
-  param_1[0xc] = 0;
-  param_1[0xd] = 0;
-  param_1[0xe] = 0;
-  param_1[0xf] = 0;
-  param_1[0x10] = 0;
-  param_1[0x11] = 0;
-  param_1[0x12] = 0;
-  param_1[0x13] = 0;
-  param_1[0x14] = 0;
-  param_1[0x15] = 0;
-  param_1[0x16] = 0;
-  param_1[0x17] = 0;
-  param_1[0x18] = 0;
-  param_1[0x19] = 0;
-  param_1[0x1a] = 0;
-  param_1[0x1b] = 0;
-  param_1[0x1c] = 0;
-  param_1[0x1d] = 0;
-  param_1[0x1e] = 0;
-  param_1[0x1f] = 1;
-  param_1[0x20] = 0;
-  param_1[0x21] = 0;
-  param_1[0x22] = 0;
-  param_1[0x23] = 0;
-  param_1[0x24] = 0;
-  param_1[0x25] = 0;
-  param_1[0x26] = 0x3f800000;
-  param_1[0x27] = 1;
-  param_1[0x28] = 0;
-  param_1[0x29] = 0;
-  param_1[0x2a] = 0;
-  param_1[0x2b] = 0;
-  param_1[0x3c] = 0x20;
-  swvArray_Construct((uint8 *)(param_1 + 0x3d));
-  param_1[0x3d] = DATA_AT_010023F8_OFFSET + 0x1027ff8;
-  swvArray_Construct((uint8 *)(param_1 + 0x41));
-  param_1[0x41] = DATA_AT_010023E4_OFFSET + 0x1028010;
-  return param_1;
+  uint32 *words = (uint32 *)graphics;
+  int32 i;
+
+  words[0] = DATA_AT_0100203C_OFFSET_10 + 0x1027f00;
+  words[1] = DATA_AT_01001E5C_OFFSET_5 + 0x1027f0c;
+  words[0] = DATA_AT_0100201C_OFFSET + 0x1027f1c;
+  words[1] = DATA_AT_01002024_OFFSET + 0x1027f28;
+  for (i = 2; i < 0x2c; i++)
+    words[i] = 0;
+  words[0x1f] = 1;
+  words[0x26] = 0x3f800000;
+  words[0x27] = 1;
+  words[0x3c] = 0x20;
+  swvArray_Construct(graphics + 0xf4);
+  *(uint32 *)(graphics + 0xf4) = DATA_AT_010023F8_OFFSET + 0x1027ff8;
+  swvArray_Construct(graphics + 0x104);
+  *(uint32 *)(graphics + 0x104) = DATA_AT_010023E4_OFFSET + 0x1028010;
+  return graphics;
 }
 
 /* ==== 0x01028030  (file offset 0x28030)  swv_QuaternionFromMatrix ==================================== */
@@ -33752,64 +33727,52 @@ uint8 *swvCompositingMode_Construct(uint8 *mode)
   return mode;
 }
 
-/* ==== 0x01028BB0  (file offset 0x28BB0)  FUN_01028bb0 ================================================ */
-void FUN_01028bb0(int *param_1)
+/* ==== 0x01028BB0  (file offset 0x28BB0)  swvVertexStage_Construct ==================================== */
+/* GUESS: name. Constructs a renderer vertex stage (0x114 bytes; allocated, helper_malloc, when stage is
+   NULL, and NULL returned when that fails; the renderer constructor builds its +0x408, +0x51c and +0x630
+   with it and swv_vec_ctor its array of two at +0x744): its vtable 0x0100235C (swvVertexStage_Destroy), +4
+   (the positions) 0, the classification words of its two float matrices (+0x48 and +0x8c) 0x20; six engine
+   dynamic arrays built inline (swvArray_Construct's stores: the base vtable 0x01001EAC, items, count and
+   capacity 0, then the class's vtable): the transformed vectors +0x90 and projected vectors +0xa0
+   (VertexStageVectorArray, 0x01002570), the w words +0xb0 and reciprocals +0xc0 (FixedArray, 0x01001EFC),
+   the done bytes +0xd0 (the byte array, 0x01001FAC) and the fixed-point matrices +0xe0
+   (VertexStageEntryArray, 0x010024F0); +0xf0 (the SkinnedMesh) and +0xf8 .. +0x110 0 (+0xf4, the scale, is
+   left). Returns the stage. Evidence: 0x01028bb0 - 0x01028cac (`mov r0, #0x114` / `bl 0x0102cbf8` /
+   `popeq`, the vtable store, `mov r3, #0x20` / `str r3, [r0, #0x48]` / `str r3, [r0, #0x8c]`, the
+   interleaved base and class vtable stores with the literals 0x01028cb0 - 0x01028cc4, the `str r1` of 0).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvVertexStage_Construct(uint8 *stage)
 
 {
-  int iVar1;
-  int iVar2;
-  
-  if ((param_1 == (int *)0x0) && (param_1 = helper_malloc(0x114), param_1 == (int *)0x0)) {
-    return;
+  uint32 *array;
+  int32 i;
+
+  if (stage == NULL) {
+    stage = (uint8 *)helper_malloc(0x114);
+    if (stage == NULL)
+      return NULL;
   }
-  *param_1 = DATA_AT_0100235C_OFFSET + 0x1028bd8;
-  param_1[1] = 0;
-  param_1[0x12] = 0x20;
-  param_1[0x23] = 0x20;
-  iVar2 = DATA_AT_01001EAC_OFFSET_7 + 0x1028bf8;
-  param_1[0x25] = 0;
-  param_1[0x24] = iVar2;
-  iVar1 = WORD_HEXADECIMAL_FFFD9964;
-  param_1[0x26] = 0;
-  param_1[0x27] = 0;
-  param_1[0x28] = iVar2;
-  param_1[0x24] = iVar1 + 0x1028c0c;
-  param_1[0x29] = 0;
-  param_1[0x2a] = 0;
-  param_1[0x2b] = 0;
-  param_1[0x2c] = iVar2;
-  param_1[0x28] = iVar1 + 0x1028c0c;
-  param_1[0x2d] = 0;
-  iVar1 = WORD_HEXADECIMAL_FFFD92C0;
-  param_1[0x2e] = 0;
-  param_1[0x2f] = 0;
-  param_1[0x30] = iVar2;
-  param_1[0x2c] = iVar1 + 0x1028c3c;
-  param_1[0x31] = 0;
-  param_1[0x32] = 0;
-  param_1[0x33] = 0;
-  param_1[0x34] = iVar2;
-  param_1[0x30] = iVar1 + 0x1028c3c;
-  param_1[0x35] = 0;
-  iVar1 = WORD_HEXADECIMAL_FFFD9340;
-  param_1[0x36] = 0;
-  param_1[0x37] = 0;
-  param_1[0x38] = iVar2;
-  param_1[0x34] = iVar1 + 0x1028c6c;
-  param_1[0x39] = 0;
-  iVar1 = WORD_HEXADECIMAL_FFFD9868;
-  param_1[0x3a] = 0;
-  param_1[0x3b] = 0;
-  param_1[0x38] = iVar1 + 0x1028c88;
-  param_1[0x3c] = 0;
-  param_1[0x3e] = 0;
-  param_1[0x3f] = 0;
-  param_1[0x40] = 0;
-  param_1[0x41] = 0;
-  param_1[0x42] = 0;
-  param_1[0x43] = 0;
-  param_1[0x44] = 0;
-  return;
+  *(uint32 *)stage = DATA_AT_0100235C_OFFSET + 0x1028bd8;
+  *(uint32 *)(stage + 4) = 0;
+  *(uint32 *)(stage + 0x48) = 0x20;
+  *(uint32 *)(stage + 0x8c) = 0x20;
+  for (i = 0; i < 6; i++) {
+    array = (uint32 *)(stage + 0x90 + i * 0x10);
+    array[0] = DATA_AT_01001EAC_OFFSET_7 + 0x1028bf8;
+    array[1] = 0;
+    array[2] = 0;
+    array[3] = 0;
+  }
+  *(uint32 *)(stage + 0x90) = DATA_AT_01002570_OFFSET_3 + 0x1028c0c;
+  *(uint32 *)(stage + 0xa0) = DATA_AT_01002570_OFFSET_3 + 0x1028c0c;
+  *(uint32 *)(stage + 0xb0) = DATA_AT_01001EFC_OFFSET_3 + 0x1028c3c;
+  *(uint32 *)(stage + 0xc0) = DATA_AT_01001EFC_OFFSET_3 + 0x1028c3c;
+  *(uint32 *)(stage + 0xd0) = DATA_AT_01001FAC_OFFSET_14 + 0x1028c6c;
+  *(uint32 *)(stage + 0xe0) = DATA_AT_010024F0_OFFSET_3 + 0x1028c88;
+  *(uint32 *)(stage + 0xf0) = 0;
+  for (i = 0xf8; i <= 0x110; i += 4)
+    *(uint32 *)(stage + i) = 0;
+  return stage;
 }
 
 /* ==== 0x01028CC8  (file offset 0x28CC8)  swvKeyframeSequence_ConstructEmpty ========================== */
@@ -33897,9 +33860,9 @@ int * FUN_01028d2c(int *param_1)
   param_1[0xde] = 0;
   param_1[0x100] = 0x20;
   param_1[0x101] = 0;
-  FUN_01028bb0(param_1 + 0x102);
-  FUN_01028bb0(param_1 + 0x147);
-  FUN_01028bb0(param_1 + 0x18c);
+  swvVertexStage_Construct((uint8 *)(param_1 + 0x102));
+  swvVertexStage_Construct((uint8 *)(param_1 + 0x147));
+  swvVertexStage_Construct((uint8 *)(param_1 + 0x18c));
   piVar2 = param_1 + 0x25b;
   swv_vec_ctor((uint8 *)(param_1 + 0x1d1),(uint8 *)piVar2,0x114,
                ADDRESS_OF_FUNCTION_01028bb0_OFFSET + 0x1028e28);
@@ -35226,11 +35189,11 @@ void swvByteString_Destroy(uint8 *string,int32 deleting)
 /* ==== 0x01029FF8  (file offset 0x29FF8)  swvGraphics3D_Destroy ======================================= */
 /* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
    only through slot +0x0 of the engine vtable 0x0100201C: the Graphics3D native object's destructor
-   (swv_types.h, Graphics3D; constructor FUN_01027eec). Its two tables stored again (0x0100201C at +0, 8
-   bytes on at +4); the renderer (+0xa8) deleted (its slot +0 with deleting 1) and cleared; the current
-   camera (+0xac) released (swv_NativeRelease on its +4) when set, then each light of the light array
-   (+0xf4: items +0xf8, count +0xfc, reloaded each time) the same way; the light transform array (+0x104)
-   torn down inline (swvGraphics3DLightTransformArray_Destroy's body: swv_vec_delete with 0x44 and
+   (swv_types.h, Graphics3D; constructor swvGraphics3D_Construct). Its two tables stored again (0x0100201C
+   at +0, 8 bytes on at +4); the renderer (+0xa8) deleted (its slot +0 with deleting 1) and cleared; the
+   current camera (+0xac) released (swv_NativeRelease on its +4) when set, then each light of the light
+   array (+0xf4: items +0xf8, count +0xfc, reloaded each time) the same way; the light transform array
+   (+0x104) torn down inline (swvGraphics3DLightTransformArray_Destroy's body: swv_vec_delete with 0x44 and
    swv_Matrix4Destroy on the items +0x108 and, when +0x10c is -1, on +0x110), then the light array's
    (swvGraphics3DLightArray_Destroy's body: helper_free on +0xf8 and, when +0xfc is -1, on +0x100), each
    ending with the root table 0x0100203C; then the base class's second table 0x01001E5C at +4, the root
@@ -35921,21 +35884,21 @@ void swvDoublewordArray_Destroy(uint8 *array,int32 deleting)
 /* ==== 0x0102AB04  (file offset 0x2AB04)  swvVertexStage_Destroy ====================================== */
 /* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), slot +0x0
    of the engine vtable 0x0100235C (one slot): the destructor of a renderer vertex stage (0x114 bytes;
-   constructor FUN_01028bb0; the renderer keeps five, +0x408, +0x51c, +0x630 and an array of two at +0x744,
-   and swvRenderer_Destroy destroys them; swvVertexStage_SetClipTransform, swvVertexStage_SetEyeTransform,
-   swvVertexStage_Vertex). Its table stored again, then its six arrays torn down inline, last first, each
-   ending with the root table 0x0100203C: the 0x50-byte matrices (+0xe0, vtable 0x010024F0,
-   swvVertexStageEntryArray_Destroy's body), the done bytes (+0xd0, a byte array, 0x01001FAC), two word
-   arrays (+0xc0 and +0xb0, the w words, vtable 0x01001EFC: helper_free on the items and, when the count is
-   -1, on the new buffer) and the two arrays of 12-byte vectors (+0xa0, and +0x90 the transformed vertices,
-   vtable 0x01002570, swvVertexStageVectorArray_Destroy's body: swv_vec_delete with 12 and
-   swvVertexStageVector_Destroy on the items and, when the count is -1, on the new buffer). The stage's own
-   table is not replaced by the root's. When deleting is set the stage is freed (helper_free's third entry,
-   0x01029910; a tail jump at 0x0102ac68). Evidence: 0x0102ab04 - 0x0102ac6c (`str r0, [r4]`, `str r0, [r4,
-   #0xe0]` / `#0xd0` / `#0xc0` / `#0xb0` / `#0xa0` / `#0x90`, `bl 0x01029908` / `bleq 0x01029908`, `mov r1,
-   #0xc` / `bl 0x01000474`, `str r7, [r5]`, `cmp sb, #0` / `bne 0x01029910`; the literals 0x0102ac70 -
-   0x0102ac88). Verified against the binary under emulation (unicorn, callees stubbed): 4,000 cases with
-   the other eleven, the same. */
+   constructor swvVertexStage_Construct; the renderer keeps five, +0x408, +0x51c, +0x630 and an array of
+   two at +0x744, and swvRenderer_Destroy destroys them; swvVertexStage_SetClipTransform,
+   swvVertexStage_SetEyeTransform, swvVertexStage_Vertex). Its table stored again, then its six arrays torn
+   down inline, last first, each ending with the root table 0x0100203C: the 0x50-byte matrices (+0xe0,
+   vtable 0x010024F0, swvVertexStageEntryArray_Destroy's body), the done bytes (+0xd0, a byte array,
+   0x01001FAC), two word arrays (+0xc0 and +0xb0, the w words, vtable 0x01001EFC: helper_free on the items
+   and, when the count is -1, on the new buffer) and the two arrays of 12-byte vectors (+0xa0, and +0x90
+   the transformed vertices, vtable 0x01002570, swvVertexStageVectorArray_Destroy's body: swv_vec_delete
+   with 12 and swvVertexStageVector_Destroy on the items and, when the count is -1, on the new buffer). The
+   stage's own table is not replaced by the root's. When deleting is set the stage is freed (helper_free's
+   third entry, 0x01029910; a tail jump at 0x0102ac68). Evidence: 0x0102ab04 - 0x0102ac6c (`str r0, [r4]`,
+   `str r0, [r4, #0xe0]` / `#0xd0` / `#0xc0` / `#0xb0` / `#0xa0` / `#0x90`, `bl 0x01029908` / `bleq
+   0x01029908`, `mov r1, #0xc` / `bl 0x01000474`, `str r7, [r5]`, `cmp sb, #0` / `bne 0x01029910`; the
+   literals 0x0102ac70 - 0x0102ac88). Verified against the binary under emulation (unicorn, callees
+   stubbed): 4,000 cases with the other eleven, the same. */
 void swvVertexStage_Destroy(uint8 *stage,int32 deleting)
 
 {
@@ -36174,8 +36137,8 @@ void swvAlignmentTrackerList_Destroy(uint8 *list,int32 deleting)
 /* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
    only through slot +0x0 of the engine vtable 0x010023E4: the destructor of the Graphics3D's light
    transform array (+0x104: engine float matrices, 0x44 bytes each, in step with the light array; items
-   +0x108, count +0x10c, capacity +0x110; swv_types.h, Graphics3D; made by its constructor FUN_01027eec;
-   the other slots: +0x8 swvGraphics3DLightTransformArray_Move moves, +0xc
+   +0x108, count +0x10c, capacity +0x110; swv_types.h, Graphics3D; made by its constructor
+   swvGraphics3D_Construct; the other slots: +0x8 swvGraphics3DLightTransformArray_Move moves, +0xc
    swvGraphics3DLightTransformArray_Allocate allocates and constructs, +0x10
    swvGraphics3DLightTransformArray_Free destroys and frees). Its vtable stored again; the matrices
    destroyed and their buffer freed (swv_vec_delete with the element size and swv_Matrix4Destroy, deleting
@@ -36205,16 +36168,16 @@ void swvGraphics3DLightTransformArray_Destroy(uint8 *array,int32 deleting)
 /* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
    only through slot +0x0 of the engine vtable 0x010023F8: the destructor of the Graphics3D's light array
    (+0xf4: a word each, the native Lights; items +0xf8, count +0xfc, capacity +0x100; swv_types.h,
-   Graphics3D; made by its constructor FUN_01027eec; the other slots: +0x8 swvGraphics3DLightArray_Move
-   moves, +0xc swvGraphics3DLightArray_Allocate allocates, +0x10 swvGraphics3DLightArray_Free frees). The
-   same body as swvWordArray_Destroy: its vtable stored again, the items (+4) freed and, when the count
-   (+8) is -1 (swvArray_Reserve's move under way), the new buffer at +0xc; then the root table 0x0100203C
-   and, when deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail jump at
-   0x0102b184). Not called directly: the Graphics3D destructor swvGraphics3D_Destroy tears the array down
-   inline. Evidence: 0x0102b13c - 0x0102b188 (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn
-   r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` / `movne r0, r4` /
-   `bne 0x0102990c`). Verified against the binary under emulation (unicorn, helper_free stubbed): 1,500
-   cases with the other two, the same. */
+   Graphics3D; made by its constructor swvGraphics3D_Construct; the other slots: +0x8
+   swvGraphics3DLightArray_Move moves, +0xc swvGraphics3DLightArray_Allocate allocates, +0x10
+   swvGraphics3DLightArray_Free frees). The same body as swvWordArray_Destroy: its vtable stored again, the
+   items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at
+   +0xc; then the root table 0x0100203C and, when deleting is set, the array freed (helper_free's second
+   entry, 0x0102990c; a tail jump at 0x0102b184). Not called directly: the Graphics3D destructor
+   swvGraphics3D_Destroy tears the array down inline. Evidence: 0x0102b13c - 0x0102b188 (`str r0, [r4]`,
+   `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str
+   r0, [r4]`, `cmp r5, #0` / `movne r0, r4` / `bne 0x0102990c`). Verified against the binary under
+   emulation (unicorn, helper_free stubbed): 1,500 cases with the other two, the same. */
 void swvGraphics3DLightArray_Destroy(uint8 *array,int32 deleting)
 
 {
@@ -36511,8 +36474,8 @@ void swvVec3Array_Destroy(uint8 *array,int32 deleting)
 /* ==== 0x0102B5A4  (file offset 0x2B5A4)  swvVertexStageEntryArray_Destroy ============================ */
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x010024F0: the destructor of
-   a renderer vertex stage's array of 0x50-byte entries (the stage's +0xe0; FUN_01028bb0 builds it,
-   swvVertexStage_Destroy, the stage's destructor, tears it down inline; slot +0xc
+   a renderer vertex stage's array of 0x50-byte entries (the stage's +0xe0; swvVertexStage_Construct builds
+   it, swvVertexStage_Destroy, the stage's destructor, tears it down inline; slot +0xc
    swvVertexStageEntryArray_Allocate allocates and constructs them with swvVertexStageEntry_Construct;
    nothing is destroyed per entry). The same body as swvWordArray_Destroy: its vtable stored again, the
    items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at
@@ -36772,15 +36735,15 @@ void swvIndexBufferArray_Destroy(uint8 *array,int32 deleting)
 /* GUESS: name. The destructor of the vertex stage's arrays of 12-byte vectors (slot +0x0 of their engine
    vtable 0x01002570; +8 swvVertexStageVectorArray_Move moves them, +0xc swvVertexStageVectorArray_Allocate
    allocates, +0x10 swvVertexStageVectorArray_Free frees; the stage's +0x90 and +0xa0, built by
-   FUN_01028bb0, torn down inline by swvVertexStage_Destroy). Its vtable stored again; the items (+4)
-   destroyed and freed (swv_vec_delete with the element size 12 and swvVertexStageVector_Destroy, deleting
-   0) and, when the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at +0xc the same
-   way; then the root table 0x0100203C and, when deleting is set, the array freed (helper_free's second
-   entry, 0x0102990c; a tail jump at 0x0102b9d0). Evidence: 0x0102b964 - 0x0102b9d4 (`str r0, [r4]`, `mov
-   r1, #0xc` / `ldr r0, [r4, #4]` / `bl 0x01000474`, `cmn r0, #1` / `bne`, the same on `[r4, #0xc]`, `str
-   r0, [r4]`, `cmp r6, #0` / `bne 0x0102990c`; the literal 0x0102b9dc is swvVertexStageVector_Destroy's
-   PC-relative offset, not an integer). Verified against the binary under emulation (unicorn, callees
-   stubbed): 4,000 cases with the other eleven, the same. */
+   swvVertexStage_Construct, torn down inline by swvVertexStage_Destroy). Its vtable stored again; the
+   items (+4) destroyed and freed (swv_vec_delete with the element size 12 and
+   swvVertexStageVector_Destroy, deleting 0) and, when the count (+8) is -1 (swvArray_Reserve's move under
+   way), the new buffer at +0xc the same way; then the root table 0x0100203C and, when deleting is set, the
+   array freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b9d0). Evidence: 0x0102b964 -
+   0x0102b9d4 (`str r0, [r4]`, `mov r1, #0xc` / `ldr r0, [r4, #4]` / `bl 0x01000474`, `cmn r0, #1` / `bne`,
+   the same on `[r4, #0xc]`, `str r0, [r4]`, `cmp r6, #0` / `bne 0x0102990c`; the literal 0x0102b9dc is
+   swvVertexStageVector_Destroy's PC-relative offset, not an integer). Verified against the binary under
+   emulation (unicorn, callees stubbed): 4,000 cases with the other eleven, the same. */
 void swvVertexStageVectorArray_Destroy(uint8 *array,int32 deleting)
 
 {

@@ -1121,8 +1121,9 @@ typedef struct SwvRect {
  * engine dynamic array of 0x90-byte entries, items +0x990, count +0x994, one per light that adds to the
  * draw); +0x9c0 the World drawn.
  * The Graphics3D native object (class 25, first table 0x0100201C: +0 swvGraphics3D_Destroy; constructor
- * FUN_01027eec; +0xa8 its renderer, made by swv_Graphics3D_New) has the target, clip and viewport fields
- * (an earlier reading gave them to the renderer; GUESS: the names; each rectangle an SwvRect):
+ * swvGraphics3D_Construct; +0xa8 its renderer, made by swv_Graphics3D_New) has the target, clip and
+ * viewport fields (an earlier reading gave them to the renderer; GUESS: the names; each rectangle an
+ * SwvRect):
  *   +0x0c             the target's rectangle: 0, 0, its width and height (swv_Graphics3D_bindTarget,
  *                     swvGraphics3D_BindImageValue)
  *   +0x1c / +0x20     the target's row stride (bytes) and pixels (RGB565; swvGraphics3D_SetTargetPixels
@@ -1154,7 +1155,7 @@ typedef struct SwvRect {
  *   +0x104            their transforms, an engine dynamic array of float matrices (vtable 0x010023E4,
  *                     slot +0 swvGraphics3DLightTransformArray_Destroy, the element destructor
  *                     swv_Matrix4Destroy; 0x44 bytes each: items +0x108, count +0x10c, capacity
- *                     +0x110), in step with +0xf4; both made by the constructor FUN_01027eec
+ *                     +0x110), in step with +0xf4; both made by the constructor swvGraphics3D_Construct
  * The M3G reader's 0x01002410 (10 slots) is the other long one.
  * 0x010027D8, the World's second table, is its two thunks only (an earlier reading took it for a long
  * one: its later words are the World's first table's, 0x010027D0, from +0x10). */
