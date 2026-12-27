@@ -438,7 +438,7 @@ typedef struct SwvKeyframeSequence {
  * The byte array (1-byte elements; no constructor of its own, always built inline), vtable 0x01001FAC: +0
  * swvByteArray_Destroy, +8 swvByteArray_Move, +0xc swvByteArray_Allocate, +0x10 swvByteArray_Free; the
  * M3G Header's AuthoringField (+0x18), the M3G record stream's bytes (+4), and inside the objects of
- * FUN_01029914 (+0x1c), FUN_0102a4cc (+0x28), swvVertexStage_Destroy (+0xd0), swvRenderer_Destroy
+ * swvImage2D_Destroy (+0x1c), swvVertexArray_Destroy (+0x28), swvVertexStage_Destroy (+0xd0), swvRenderer_Destroy
  * (+0x96c) and the External Reference's URI (+0xc).
  * The light array (4-byte elements), vtable 0x010024C4: +0 swvLightArray_Destroy, +8 swvLightArray_Move,
  * +0xc swvLightArray_Allocate, +0x10 swvLightArray_Free; the World's +0x90 (GUESS: its enabled Lights,
@@ -710,7 +710,7 @@ typedef struct SwvKeyframeSequence {
  * swvProceduralImage_Construct its constructor, swvProceduralImage_Destroy its destructor, swvProceduralImage_CopyFrom
  * its copy; FUN_01018460 fills it, from
  * swvProceduralImage_Width / GetHeight):
- *   +0x48             its random generator (FUN_0102885c, 0xc bytes: +0 a vtable, set again to
+ *   +0x48             its random generator (swvRandom_Construct, 0xc bytes: +0 a vtable, set again to
  *                     0x010020a0 by the constructor; swvRandom_Next): +0x4c the seed (0x31417926),
  *                     +0x50 the state, reset from the seed before each fill (the same image every time)
  *   +0x54 / +0x58     the log2 of the width and the height (7 and 7, 128 x 128, from the constructor;
@@ -816,9 +816,9 @@ typedef struct SwvKeyframeSequence {
  * 0xe8 bytes (swvM3GReader_New / swvM3GReader_Construct); its engine vtables 0x01002410 at +0 and
  * 0x01002438 at +4. Its slots: +0x00 swvM3GReader_Destroy, +0x04 swvM3GReader_Begin, +0x08
  * swvM3GReader_Feed, +0x0c swvM3GReader_End, +0x10 swvM3GReader_Fail, +0x14 swvM3GReader_State, +0x18
- * the record reader (FUN_010157e8), +0x20 swvM3GReader_CollectRoots, +0x24
+ * the record reader (swvM3GReader_ReadRecords), +0x20 swvM3GReader_CollectRoots, +0x24
  * swvM3GReader_HasExternalReferences. Its fields (GUESS: the names; the file format's parts, M3G file
- * format sections 5 - 7, from swvM3GReader_Feed and FUN_010157e8):
+ * format sections 5 - 7, from swvM3GReader_Feed and swvM3GReader_ReadRecords):
  *   +0x0c             the first error code (-1 while there is none; swvM3GReader_Fail)
  *   +0x10             the current section's reader (swvSection_CreateStored / swvSection_CreateZlib)
  *   +0x14             0 for an M3G file identifier, 1 for Swerve's own ("\xbbSWERVE\xab\r\n\x1a\n");
@@ -858,7 +858,7 @@ typedef struct SwvKeyframeSequence {
  * The native Header object (M3G file format section 10.1; 0x28 bytes, swvM3GHeader_Construct, vtables
  * 0x010021AC: +0 swvM3GHeader_Destroy, +4 swvM3G_ReadHeader; and 0x010021B4 at +4):
  *   +0x08             the reference count, 0 (as the Object3D's +8)
- *   +0x0c             hasExternalReferences (Boolean): FUN_010157e8 then reads section 1 as the
+ *   +0x0c             hasExternalReferences (Boolean): swvM3GReader_ReadRecords then reads section 1 as the
  *                     external references (section 10.2)
  *   +0x10             TotalFileSize, copied to the reader's +0x1c
  *   +0x14             ApproximateContentSize

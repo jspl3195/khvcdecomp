@@ -3302,17 +3302,18 @@ uint8 *swv_AssignReference(uint8 *old,uint8 *object)
 }
 
 /* ==== 0x0100486C  (file offset 0x0486C)  swvM3GReader_InitObjectTable ================================ */
-/* GUESS: name. The M3G reader's slot +0x1c (vtable 0x01002410; FUN_010157e8 calls it in step 2 of a load):
-   while the reader is idle (its state +0x70 is 0 or 1; the result, 1 - the state, else 0) and the object
-   table +0xa0 is still empty (its count +0xa8 is 0), sizes the object table and the referenced flags +0xb0
-   for 32 entries each (swvArray_SetCapacity) and appends the null entry, index 0 (M3G file format section
-   10.1: ObjectIndex 0 is the null reference): 0 to the table (swvM3GObjectTable_Append) and the 0 at
-   0x01040138 to the flags (swvReferencedFlagArray_Append). Its r1 .. r3 are not read: Ghidra had added
-   them (the 0 it stores went into the stack slot of r3, pushed for alignment). Evidence: 0x0100486c -
-   0x010048dc (`ldr r0, [r0, #0x70]` / `rsbs r5, r0, #1` / `movlo r5, #0`, `ldr r0, [r4, #0xa8]` / `cmp r0,
-   #0` / `bne`, `mov r1, #0x20` / `bl 0x0101d554` twice, `mov r0, #0` / `str r0, [sp, #4]` / `bl
-   0x0100412c`, `add r1, pc, r1` / `bl 0x0100400c`, `mov r0, r5`). Verified against the binary under
-   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+/* GUESS: name. The M3G reader's slot +0x1c (vtable 0x01002410; swvM3GReader_Feed calls it in state 2, a
+   section's CompressionScheme): while the reader is idle (its state +0x70 is 0 or 1; the result, 1 - the
+   state, else 0) and the object table +0xa0 is still empty (its count +0xa8 is 0), sizes the object table
+   and the referenced flags +0xb0 for 32 entries each (swvArray_SetCapacity) and appends the null entry,
+   index 0 (M3G file format section 10.1: ObjectIndex 0 is the null reference): 0 to the table
+   (swvM3GObjectTable_Append) and the 0 at 0x01040138 to the flags (swvReferencedFlagArray_Append). Its r1
+   .. r3 are not read: Ghidra had added them (the 0 it stores went into the stack slot of r3, pushed for
+   alignment). Evidence: 0x0100486c - 0x010048dc (`ldr r0, [r0, #0x70]` / `rsbs r5, r0, #1` / `movlo r5,
+   #0`, `ldr r0, [r4, #0xa8]` / `cmp r0, #0` / `bne`, `mov r1, #0x20` / `bl 0x0101d554` twice, `mov r0, #0`
+   / `str r0, [sp, #4]` / `bl 0x0100412c`, `add r1, pc, r1` / `bl 0x0100400c`, `mov r0, r5`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
+   the same. */
 int32 swvM3GReader_InitObjectTable(uint8 *reader)
 
 {
@@ -5849,12 +5850,13 @@ uint8 *swvSprite3D_Clone(uint8 *sprite)
 }
 
 /* ==== 0x01007D60  (file offset 0x07D60)  swvSectionStored_Get08 ====================================== */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010022D4 +0x8;
-   written from its disassembly (0x01007d60 - 0x01007d64: `ldr r0, [r0, #8]` / `bx lr`). GUESS: name
-   (what the word means is not known). Slot 2 of the M3G loader's stored-section reader (compression
-   byte 0; swvSection_CreateStored, 0xc bytes: vtable, the sink at +4, this word at +8): returns its +8,
-   which only its constructor writes (0), so it is 0 for every stored section. Its zlib twin,
-   swvSectionZlib_Get0c (0x01007d68), returns +0xc. No direct reader of slot 2 has been found. */
+/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010022D4 +0x8; written
+   from its disassembly (0x01007d60 - 0x01007d64: `ldr r0, [r0, #8]` / `bx lr`). GUESS: name (what the word
+   means is not known). Slot 2 of the M3G loader's stored-section reader (compression byte 0;
+   swvSection_CreateStored, 0xc bytes: vtable, the sink at +4, this word at +8): returns its +8, which only
+   its constructor writes (0), so it is 0 for every stored section. Its zlib twin, swvSectionZlib_Get0c
+   (0x01007d68), returns +0xc. The record reader swvM3GReader_ReadRecords calls slot 2 at each record's
+   start and keeps the result at the reader's +0xe4. */
 int32 swvSectionStored_Get08(const uint8 *section)
 
 {
@@ -8047,8 +8049,8 @@ uint8 *swvM3GReader_New(void)
    (0x01009ba4 - 0x01009bb4: `ldr r0, [r0, #4]`, `ldr r12, [r3, #0x18]` / `add r3, r12, r3` / `bx r3`).
    Passes the section's bytes on unchanged: a tail jump to its sink's (+4, the M3G reader, see
    swvSection_SetSink) virtual slot +0x18 with data and length as they came (r1, r2), the result returned.
-   Of the static engine vtables 0x01002410, the M3G reader's, has FUN_010157e8 (the record reader) there.
-   swvM3GReader_Feed calls it through the section reader's slot +4. */
+   Of the static engine vtables 0x01002410, the M3G reader's, has swvM3GReader_ReadRecords (the record
+   reader) there. swvM3GReader_Feed calls it through the section reader's slot +4. */
 int32 swvSectionStored_Feed(uint8 *section,const uint8 *data,int32 length)
 
 {
@@ -17386,95 +17388,98 @@ int32 swvM3GReader_Feed(uint8 *reader,int32 array,const uint8 *data,int32 offset
   return status;
 }
 
-/* ==== 0x010157E8  (file offset 0x157E8)  FUN_010157e8 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002410 +0x18;
-   written from its disassembly (0x010157e8 - 0x010159c8). Feeds param_3 bytes to a record reader (GUESS):
-   state +0x70 is 0 for the type byte (+0x78; the object at +0x10 is asked for its virtual slot +8, kept at
-   +0xe4), 1 to 4 for the 32-bit length (+0x74, least significant byte first; when it is below +0x34,
-   swvM3GRecord_Begin prepares +0x7c), and 5 for the record itself (copied to +0x7c with
-   swvM3GRecord_Append; a whole record is handled by swvM3GReader_ReadHeaderObject,
-   swvM3GReader_ReadExternalReferenceObject or swvM3GReader_ReadObject by mode +0x28, then the state starts
-   over). Returns 0 when a step fails (and stops), else 1, and then adds the bytes to +0x44. */
-int FUN_010157e8(int param_1,uint8 *param_2,uint32 param_3)
+/* ==== 0x010157E8  (file offset 0x157E8)  swvM3GReader_ReadRecords ==================================== */
+/* GUESS: name. The M3G reader's slot +0x18 (engine vtable 0x01002410): the sink a section reader (+0x10)
+   hands a section's Objects to (swvSectionStored_Feed passes them on unchanged, swvSectionZlib_Feed
+   inflated), length bytes at data, cut into records (M3G file format section 7: ObjectType, a byte;
+   Length, 32 bits least significant byte first; then Length bytes of data) however they arrive. The state
+   +0x70: 0 the ObjectType (kept at +0x78; first the section reader's virtual slot +8,
+   swvSectionStored_Get08 / swvSectionZlib_Get0c, is asked for its word, kept at +0xe4), 1 to 4 the Length
+   (+0x74; it must be below the section's UncompressedLength +0x34, and the record +0x7c is started with
+   it, swvM3GRecord_Begin with the object table +0xa0 and the referenced flags +0xb0), 5 the data
+   (swvM3GRecord_Append, +0x74 counting what is still missing). A whole record goes to
+   swvM3GReader_ReadHeaderObject in the first section (+0x28, the section count, 0), to
+   swvM3GReader_ReadExternalReferenceObject in the second (1) when the header's +0xc (the reader's +0xe0,
+   GUESS: hasExternalReferences) is set, else to swvM3GReader_ReadObject; the handler must have read the
+   whole record (the record's position +0x14, reader +0x90, not below its Length +0xc, reader +0x88); then
+   the state starts over. Returns 1, the bytes taken added to +0x44 (which swvM3GReader_Feed checks against
+   +0x34 at the section's end), or 0 when a step fails (the Length too big, a handler failed or left bytes
+   unread), without adding. Evidence: 0x010157e8 - 0x010159c8 (`cmp r0, #5` / `addls pc, pc, r0, lsl #2`,
+   `ldr r0, [r4, #0x10]` / `ldr r2, [r1, #8]` / `blx r1` / `str r0, [r4, #0xe4]`, `ldr r0, [r4, #0x34]` /
+   `cmp r0, r1` / `movls r7, #0` / `blne 0x0101d8e8`, `cmp r2, r6` / `bhi`, `bl 0x01026d30`, `bl
+   0x01017b00` / `bl 0x01017ccc` / `bl 0x01017bc4`, `ldr r0, [r4, #0x88]` / `ldr r1, [r4, #0x90]` / `movhi
+   r7, #0`, `subne r0, fp, r6` / `strne r0, [r4, #0x44]`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 swvM3GReader_ReadRecords(uint8 *reader,const uint8 *data,uint32 length)
 
 {
-  int ok;
-  uint32 left;
-  int state;
-  int iVar1;
+  uint8 *section;
+  uint32 left = length;
+  uint32 size;
+  int32 ok = 1;
 
-  ok = 1;
-  left = param_3;
-  while (left != 0) {
-    switch (*(int *)(param_1 + 0x70)) {
+  while (left != 0 && ok != 0) {
+    switch (*(int32 *)(reader + 0x70)) {
     case 0:
-      iVar1 = *(int *)(param_1 + 0x10);
-      /* engine virtual call, slot +0x8: one of the 40 functions the static engine vtables put there (by
-         the object's class) */
-      *(int *)(param_1 + 0xe4) = (*(code *)(*(int *)(*(int *)iVar1 + 8) + *(int *)iVar1))(iVar1);
-      *(uint *)(param_1 + 0x78) = *param_2;
-      state = 1;
-      param_2 = param_2 + 1;
-      left = left - 1;
-      *(int *)(param_1 + 0x70) = state;
+      section = *(uint8 **)(reader + 0x10);
+      *(int32 *)(reader + 0xe4) =
+        (*(code *)(*(int32 *)(*(int32 *)section + 8) + *(int32 *)section))(section);
+      *(uint32 *)(reader + 0x78) = *data++;
+      left--;
+      *(int32 *)(reader + 0x70) = 1;
       break;
     case 1:
-      *(uint *)(param_1 + 0x74) = *param_2;
-      param_2 = param_2 + 1;
-      left = left - 1;
-      *(int *)(param_1 + 0x70) = 2;
+      *(uint32 *)(reader + 0x74) = *data++;
+      left--;
+      *(int32 *)(reader + 0x70) = 2;
       break;
     case 2:
-      *(uint *)(param_1 + 0x74) = *(uint *)(param_1 + 0x74) | (uint)*param_2 << 8;
-      param_2 = param_2 + 1;
-      left = left - 1;
-      *(int *)(param_1 + 0x70) = 3;
+      *(uint32 *)(reader + 0x74) |= (uint32)*data++ << 8;
+      left--;
+      *(int32 *)(reader + 0x70) = 3;
       break;
     case 3:
-      *(uint *)(param_1 + 0x74) = *(uint *)(param_1 + 0x74) | (uint)*param_2 << 0x10;
-      param_2 = param_2 + 1;
-      left = left - 1;
-      *(int *)(param_1 + 0x70) = 4;
+      *(uint32 *)(reader + 0x74) |= (uint32)*data++ << 16;
+      left--;
+      *(int32 *)(reader + 0x70) = 4;
       break;
     case 4:
-      *(uint *)(param_1 + 0x74) = *(uint *)(param_1 + 0x74) | (uint)*param_2 << 0x18;
-      ok = *(uint *)(param_1 + 0x74) < *(uint *)(param_1 + 0x34);
+      *(uint32 *)(reader + 0x74) |= (uint32)*data++ << 24;
+      left--;
+      ok = *(uint32 *)(reader + 0x74) < *(uint32 *)(reader + 0x34);
       if (ok != 0)
-        swvM3GRecord_Begin((uint8 *)(param_1 + 0x7c),*(int32 *)(param_1 + 0x74),(uint8 *)(param_1 + 0xa0),
-                           (uint8 *)(param_1 + 0xb0));
-      param_2 = param_2 + 1;
-      left = left - 1;
-      *(int *)(param_1 + 0x70) = 5;
+        swvM3GRecord_Begin(reader + 0x7c,*(int32 *)(reader + 0x74),reader + 0xa0,reader + 0xb0);
+      *(int32 *)(reader + 0x70) = 5;
       break;
     case 5:
-      if (*(uint *)(param_1 + 0x74) > left) {
-        swvM3GRecord_Append((uint8 *)(param_1 + 0x7c),param_2,left);
-        *(uint *)(param_1 + 0x74) = *(uint *)(param_1 + 0x74) - left;
+      size = *(uint32 *)(reader + 0x74);
+      if (size > left) {
+        swvM3GRecord_Append(reader + 0x7c,data,left);
+        *(uint32 *)(reader + 0x74) -= left;
         left = 0;
         break;
       }
-      swvM3GRecord_Append((uint8 *)(param_1 + 0x7c),param_2,*(uint32 *)(param_1 + 0x74));
-      if (*(int *)(param_1 + 0x28) == 0)
-        ok = swvM3GReader_ReadHeaderObject((uint8 *)param_1);
-      else if (*(int *)(*(int *)(param_1 + 0xe0) + 0xc) != 0 && *(int *)(param_1 + 0x28) == 1)
-        ok = swvM3GReader_ReadExternalReferenceObject((uint8 *)param_1);
+      swvM3GRecord_Append(reader + 0x7c,data,size);
+      if (*(int32 *)(reader + 0x28) == 0)
+        ok = swvM3GReader_ReadHeaderObject(reader);
+      else if (*(int32 *)(*(uint8 **)(reader + 0xe0) + 0xc) != 0 && *(int32 *)(reader + 0x28) == 1)
+        ok = swvM3GReader_ReadExternalReferenceObject(reader);
       else
-        ok = swvM3GReader_ReadObject((uint8 *)param_1);
-      if (ok == 0)
-        return 0;
-      if (*(uint *)(param_1 + 0x90) < *(uint *)(param_1 + 0x88))
-        return 0;
-      *(int *)(param_1 + 0x70) = 0;
-      iVar1 = *(int *)(param_1 + 0x74);
-      *(int *)(param_1 + 0x74) = 0;
-      left = left - iVar1;
-      param_2 = param_2 + iVar1;
+        ok = swvM3GReader_ReadObject(reader);
+      if (ok != 0 && *(uint32 *)(reader + 0x90) < *(uint32 *)(reader + 0x88))
+        ok = 0;
+      if (ok != 0) {
+        *(int32 *)(reader + 0x70) = 0;
+        size = *(uint32 *)(reader + 0x74);
+        *(uint32 *)(reader + 0x74) = 0;
+        left -= size;
+        data += size;
+      }
       break;
     }
-    if (ok == 0)
-      return 0;
   }
-  *(int *)(param_1 + 0x44) = *(int *)(param_1 + 0x44) + (param_3 - left);
+  if (ok != 0)
+    *(uint32 *)(reader + 0x44) += length - left;
   return ok;
 }
 
@@ -18905,24 +18910,24 @@ void swvSkin_BuildBoneSets(uint8 *mesh)
 }
 
 /* ==== 0x01017B00  (file offset 0x17B00)  swvM3GReader_ReadHeaderObject =============================== */
-/* GUESS: name. The M3G reader's record handler for section 0 (the reader's +0x28 is 0; FUN_010157e8 calls
-   it once a whole record is in the record buffer +0x7c): M3G file format section 10.1, "There must be
-   exactly one Header object in a file, and it must be the only object in the first section". It takes the
-   record only when its ObjectType (+0x78) is 0 and no header was read yet (+0xe0 NULL); otherwise it
-   returns 0, which fails the load. Inside a try frame (swv_TryPush / swv_setjmp / swv_TryArm; an error
-   thrown returns 0): makes the native header (swv_New_2(0x28), swvM3GHeader_Construct), keeps it at +0xe0,
-   appends 0 to the object table +0xa0 (the Header is no Object3D, yet it holds the first index, 1: section
-   10.1) and the word at 0x01040134 (1) to the list +0xb0 of referenced flags (swvM3GReader_ReadObject and
-   swvM3GReader_ReadExternalReferenceObject append the 0 at 0x01040138; swvM3G_ReadObjectIndex sets an
-   object's to 1 when an ObjectIndex names it; JSR-184 1.1, Loader: the root level objects returned are
-   "those objects that are not referenced by any other objects", so the Header is never one), reads the
-   record with the header's virtual slot +4 (swvM3G_ReadHeader) from the record stream +0x7c and keeps the
-   TotalFileSize (the header's +0x10) at +0x1c. Returns 1 when the header was read. r1 is set to 0 for
-   swv_New_2, which reads only r0. Evidence: 0x01017b00 - 0x01017bbc (`ldr r0, [r0, #0x78]` / `cmp r0, #0`
-   / `ldreq r0, [r4, #0xe0]` / `cmpeq r0, #0` / `moveq r6, #1`, `add r0, sp, #8` / `bl 0x01025e98` / `bl
-   0x01000500` / `movne r6, #0`, `mov r0, #0x28` / `bl 0x0102cbe0` / `blne 0x01028758`, `str r5, [r4,
-   #0xe0]`, `ldr r2, [r1, #4]` / `blx r2`, `ldr r0, [r0, #0x10]` / `str r0, [r4, #0x1c]`, `bl 0x01026298`).
-   */
+/* GUESS: name. The M3G reader's record handler for section 0 (the reader's +0x28 is 0;
+   swvM3GReader_ReadRecords calls it once a whole record is in the record buffer +0x7c): M3G file format
+   section 10.1, "There must be exactly one Header object in a file, and it must be the only object in the
+   first section". It takes the record only when its ObjectType (+0x78) is 0 and no header was read yet
+   (+0xe0 NULL); otherwise it returns 0, which fails the load. Inside a try frame (swv_TryPush / swv_setjmp
+   / swv_TryArm; an error thrown returns 0): makes the native header (swv_New_2(0x28),
+   swvM3GHeader_Construct), keeps it at +0xe0, appends 0 to the object table +0xa0 (the Header is no
+   Object3D, yet it holds the first index, 1: section 10.1) and the word at 0x01040134 (1) to the list
+   +0xb0 of referenced flags (swvM3GReader_ReadObject and swvM3GReader_ReadExternalReferenceObject append
+   the 0 at 0x01040138; swvM3G_ReadObjectIndex sets an object's to 1 when an ObjectIndex names it; JSR-184
+   1.1, Loader: the root level objects returned are "those objects that are not referenced by any other
+   objects", so the Header is never one), reads the record with the header's virtual slot +4
+   (swvM3G_ReadHeader) from the record stream +0x7c and keeps the TotalFileSize (the header's +0x10) at
+   +0x1c. Returns 1 when the header was read. r1 is set to 0 for swv_New_2, which reads only r0. Evidence:
+   0x01017b00 - 0x01017bbc (`ldr r0, [r0, #0x78]` / `cmp r0, #0` / `ldreq r0, [r4, #0xe0]` / `cmpeq r0, #0`
+   / `moveq r6, #1`, `add r0, sp, #8` / `bl 0x01025e98` / `bl 0x01000500` / `movne r6, #0`, `mov r0, #0x28`
+   / `bl 0x0102cbe0` / `blne 0x01028758`, `str r5, [r4, #0xe0]`, `ldr r2, [r1, #4]` / `blx r2`, `ldr r0,
+   [r0, #0x10]` / `str r0, [r4, #0x1c]`, `bl 0x01026298`). */
 int32 swvM3GReader_ReadHeaderObject(uint8 *reader)
 
 {
@@ -18956,16 +18961,16 @@ int32 swvM3GReader_ReadHeaderObject(uint8 *reader)
 }
 
 /* ==== 0x01017BC4  (file offset 0x17BC4)  swvM3GReader_ReadObject ===================================== */
-/* GUESS: name. The M3G reader's record handler for an object record (FUN_010157e8 calls it once a whole
-   record is in the record buffer +0x7c, after the header's section and the external references'). It takes
-   the record only when its ObjectType (+0x78) is 1 .. 22, or 1 .. 24 with Swerve's types allowed (+0x18,
-   swvM3GReader_Begin), and no External Reference was read (+0xd8, the count of the list +0xd0, is 0);
-   otherwise it returns 0, which fails the load. Inside a try frame (swv_TryPush / swv_setjmp / swv_TryArm;
-   an error thrown returns 0): the native object of that type made (swvFactory_New), kept in a cleanup
-   holder and pushed on the engine's cleanup stack when not NULL (swv_CleanupStack, swvCleanupStack_Push);
-   the word at +8 incremented (the reference count of its BREW interface +4, released by swv_NativeRelease
-   in swvM3GReader_Destroy; not checked for NULL); appended to the object table +0xa0
-   (swvM3GObjectTable_Append) and the 0 at 0x01040138 to the referenced flags +0xb0
+/* GUESS: name. The M3G reader's record handler for an object record (swvM3GReader_ReadRecords calls it
+   once a whole record is in the record buffer +0x7c, after the header's section and the external
+   references'). It takes the record only when its ObjectType (+0x78) is 1 .. 22, or 1 .. 24 with Swerve's
+   types allowed (+0x18, swvM3GReader_Begin), and no External Reference was read (+0xd8, the count of the
+   list +0xd0, is 0); otherwise it returns 0, which fails the load. Inside a try frame (swv_TryPush /
+   swv_setjmp / swv_TryArm; an error thrown returns 0): the native object of that type made
+   (swvFactory_New), kept in a cleanup holder and pushed on the engine's cleanup stack when not NULL
+   (swv_CleanupStack, swvCleanupStack_Push); the word at +8 incremented (the reference count of its BREW
+   interface +4, released by swv_NativeRelease in swvM3GReader_Destroy; not checked for NULL); appended to
+   the object table +0xa0 (swvM3GObjectTable_Append) and the 0 at 0x01040138 to the referenced flags +0xb0
    (swvReferencedFlagArray_Append, after the holder lets it go, swvCleanupHolder_Release_2); the record
    read with its virtual slot +4 from the record stream +0x7c; the holder destroyed
    (swvCleanupHolder_Destroy_5) and the frame popped (swv_TryPop). Returns 1 when the object was read.
@@ -18974,8 +18979,8 @@ int32 swvM3GReader_ReadHeaderObject(uint8 *reader)
    `add r0, sp, #8` / `bl 0x01025e98` / `bl 0x01000500` / `movne r5, #0`, `ldr r0, [r4, #0x78]` / `bl
    0x01009860`, `add r0, r0, #4` / `ldr r1, [r0, #4]` / `add r1, r1, #1`, `bl 0x0100412c`, `bl 0x01038760`,
    `bl 0x0100400c`, `ldr r2, [r1, #4]` / `blx r2`, `bl 0x0102bb44` / `bl 0x01026298`). Verified against the
-   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the
-   same. */
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
+   */
 int32 swvM3GReader_ReadObject(uint8 *reader)
 
 {
@@ -19310,14 +19315,14 @@ void swvCleanupFrame_Push(uint8 *frame,int32 object)
 
 /* ==== 0x010181B4  (file offset 0x181B4)  swvRandom_Next ============================================== */
 /* GUESS: name. The next 16-bit random number of the generator generator (a 0xc-byte engine object,
-   FUN_0102885c: +0 its vtable, +4 the seed, +8 the state): state = state * 1664525 + 1013904223 (mod
-   2^32), stored back; returns its low 16 bits. The multiplier and increment are the quick generator of
-   Numerical Recipes in C, 2nd ed., ch. 7.1 (ranqd1). The procedural Image2D (swv_types.h, Image2D) has one
-   at +0x48, seeded 0x31417926 by its constructor swvProceduralImage_Construct; FUN_01018460 and
-   FUN_0101e534 reset the state from the seed (+0x4c to +0x50) before each fill, so an image always gets
-   the same noise, and take three numbers a point (less their mean) as the colour jitter. Evidence:
-   0x010181b4 - 0x010181d4 (`ldr r1, [r0, #8]`, `mul r1, r2, r1` / `add r1, r1, r2` with the words at
-   0x010181d8 / 0x010181dc, `str r1, [r0, #8]`, `lsl r0, r1, #0x10` / `lsr r0, r0, #0x10`). */
+   swvRandom_Construct: +0 its vtable, +4 the seed, +8 the state): state = state * 1664525 +
+   1013904223 (mod 2^32), stored back; returns its low 16 bits. The multiplier and increment are the quick
+   generator of Numerical Recipes in C, 2nd ed., ch. 7.1 (ranqd1). The procedural Image2D (swv_types.h,
+   Image2D) has one at +0x48, seeded 0x31417926 by its constructor swvProceduralImage_Construct;
+   FUN_01018460 and FUN_0101e534 reset the state from the seed (+0x4c to +0x50) before each fill, so an
+   image always gets the same noise, and take three numbers a point (less their mean) as the colour jitter.
+   Evidence: 0x010181b4 - 0x010181d4 (`ldr r1, [r0, #8]`, `mul r1, r2, r1` / `add r1, r1, r2` with the
+   words at 0x010181d8 / 0x010181dc, `str r1, [r0, #8]`, `lsl r0, r1, #0x10` / `lsr r0, r0, #0x10`). */
 uint32 swvRandom_Next(uint8 *generator)
 
 {
@@ -23082,11 +23087,11 @@ void swvM3GRecord_Reset(uint8 *record,int32 length)
 
 /* ==== 0x0101D8E8  (file offset 0x1D8E8)  swvM3GRecord_Begin ========================================== */
 /* A routine Ghidra has no function for (it read it as the end of swvM3GRecord_Reset's), reached only by a
-   call from the M3G reader's record reader FUN_010157e8; written from its disassembly. GUESS: name. Starts
-   a record (M3G file format section 7) once its Length is read: the reader's object table (objects, its
-   +0xa0) and referenced flags (referenced, its +0xb0) kept at +0x1c / +0x20 for the ObjectIndex reads
-   (swvM3G_ReadObjectIndex), then swvM3GRecord_Reset(record, length), a tail jump. Evidence: 0x0101d8e8 -
-   0x0101d8f0 (`str r2, [r0, #0x1c]` / `str r3, [r0, #0x20]` / `b 0x0101d8c8`). */
+   call from the M3G reader's record reader swvM3GReader_ReadRecords; written from its disassembly. GUESS:
+   name. Starts a record (M3G file format section 7) once its Length is read: the reader's object table
+   (objects, its +0xa0) and referenced flags (referenced, its +0xb0) kept at +0x1c / +0x20 for the
+   ObjectIndex reads (swvM3G_ReadObjectIndex), then swvM3GRecord_Reset(record, length), a tail jump.
+   Evidence: 0x0101d8e8 - 0x0101d8f0 (`str r2, [r0, #0x1c]` / `str r3, [r0, #0x20]` / `b 0x0101d8c8`). */
 void swvM3GRecord_Begin(uint8 *record,int32 length,uint8 *objects,uint8 *referenced)
 
 {
@@ -29596,7 +29601,7 @@ void FUN_010242a4(int param_1)
        swvGroup_Reference, Texture2D's FUN_01011c20, Appearance's FUN_01011c4c, Background's
        FUN_01011cbc, SkinnedMesh's FUN_01011ce8, MorphingMesh's FUN_01011d54, VertexBuffer's
        FUN_01011de0, Mesh's FUN_01011e84, World's FUN_01011f0c, Sprite3D's FUN_01011f4c; the renderer's
-       (0x01002398) swvRenderer_BindCamera, the M3G reader's (0x01002410) FUN_010157e8 */
+       (0x01002398) swvRenderer_BindCamera, the M3G reader's (0x01002410) swvM3GReader_ReadRecords */
     (*(code *)(*(int *)(iVar1 + 0x18) + iVar1))(*(int **)(param_1 + 0xa8),iVar2,param_1 + 0xb0);
   }
   iVar1 = 0;
@@ -32028,11 +32033,11 @@ LAB_01026970:
 /* ==== 0x01026D30  (file offset 0x26D30)  swvM3GRecord_Append ========================================= */
 /* GUESS: name. Appends count bytes from bytes to the M3G record stream's record at its write position
    (+0x18), which then moves on: error -1200 (SWVE_END_OF_DATA) when they would pass the record's Length
-   (the byte array's count, +0xc, set by swvM3GRecord_Begin), the comparison unsigned. Called twice by
-   the record reader FUN_010157e8: a part of a record and the record's last bytes. r0 is left the new
-   write position, which neither call site reads, hence void. Evidence: 0x01026d30 - 0x01026d7c (`ldr
-   r0, [r0, #0xc]` / `ldr r1, [r4, #0x18]` / `add r1, r1, r2` / `cmp r0, r1` / `bllo 0x0102f7e0`, `ldr
-   r0, [r4, #8]` / `add r0, r0, r1` / `bl 0x01039dec`, `add r0, r0, r5` / `str r0, [r4, #0x18]`). */
+   (the byte array's count, +0xc, set by swvM3GRecord_Begin), the comparison unsigned. Called twice by the
+   record reader swvM3GReader_ReadRecords: a part of a record and the record's last bytes. r0 is left the
+   new write position, which neither call site reads, hence void. Evidence: 0x01026d30 - 0x01026d7c (`ldr
+   r0, [r0, #0xc]` / `ldr r1, [r4, #0x18]` / `add r1, r1, r2` / `cmp r0, r1` / `bllo 0x0102f7e0`, `ldr r0,
+   [r4, #8]` / `add r0, r0, r1` / `bl 0x01039dec`, `add r0, r0, r5` / `str r0, [r4, #0x18]`). */
 void swvM3GRecord_Append(uint8 *record,const uint8 *bytes,uint32 count)
 
 {
@@ -33198,21 +33203,21 @@ uint8 *swvIndexBuffer_Construct(uint8 *buffer)
 /* ==== 0x01028464  (file offset 0x28464)  swvProceduralImage_Construct ================================ */
 /* GUESS: name. The procedural image's constructor (swv_types.h, the procedural image; 0x198 bytes;
    swvProceduralImage_New and swvProceduralImage_Clone call it): the Image2D part (swvImage2D_Construct;
-   Ghidra had dropped its argument), its random generator at +0x48 (FUN_0102885c, which stores its vtable
-   0x0100220C), then the image's three engine vtables from one PC-relative literal: 0x0100206C at +0, 8
-   past it at +4, 0x34 past it at +0x48. +0x54 / +0x58 7 (the log2 of the width and height: 128 x 128),
-   +0x5c / +0x60 0, +0x64 1, +0x68 / +0x6c 4; the four entry arrays at +0x70, +0x88, +0xa0 and +0xb8
-   (swvProceduralImage_ConstructArray) and their pointers at +0xd0 .. +0xdc; four colours of three words at
-   +0x160 .. +0x18f (swv_vec_ctor with FUN_010294dc, which zeroes one), set from floats by FUN_01029450
-   (each component * 256, rounded) through a stack temporary: +0x160 black, +0x16c white, +0x178 0.8 grey,
-   +0x184 (0.3, 0.698, 1.0); +0x190 0, +0x194 1 (FUN_01013214 sets it), +0x4c the generator's seed
-   0x31417926; the two 16-word tables at +0xe0 and +0x120 zeroed and then +0x110 and +0x134 0x10000 (1.0 in
-   16.16). Returns image (Ghidra had read r1 too, undefined8, and three parameters it does not read).
-   Evidence: 0x01028464 - 0x010285e0 (`mov r4, r0` / `bl 0x01027b6c`, `add r0, r4, #0x48` / `bl
-   0x0102885c`, the literal 0x010285e4 / `add r1, r0, #8` / `add r0, r0, #0x34`, the stores, four `bl
-   0x01027bf4`, `add r0, r4, #0x160` / `add r1, r4, #0x190` / `mov r2, #0xc` / `bl 0x01000388`, the loop
-   with `cmp r0, #0x10`, `mov r0, #0x10000`, four `mov r0, sp` / `bl 0x01029450` / `ldm r1, {..}` / `stm`,
-   `stm r0, {r6, r7, r8, sb}` at +0xd0, `mov r0, r4`). Verified against the binary under emulation
+   Ghidra had dropped its argument), its random generator at +0x48 (swvRandom_Construct, which
+   stores its vtable 0x0100220C), then the image's three engine vtables from one PC-relative literal:
+   0x0100206C at +0, 8 past it at +4, 0x34 past it at +0x48. +0x54 / +0x58 7 (the log2 of the width and
+   height: 128 x 128), +0x5c / +0x60 0, +0x64 1, +0x68 / +0x6c 4; the four entry arrays at +0x70, +0x88,
+   +0xa0 and +0xb8 (swvProceduralImage_ConstructArray) and their pointers at +0xd0 .. +0xdc; four colours
+   of three words at +0x160 .. +0x18f (swv_vec_ctor with FUN_010294dc, which zeroes one), set from floats
+   by FUN_01029450 (each component * 256, rounded) through a stack temporary: +0x160 black, +0x16c white,
+   +0x178 0.8 grey, +0x184 (0.3, 0.698, 1.0); +0x190 0, +0x194 1 (FUN_01013214 sets it), +0x4c the
+   generator's seed 0x31417926; the two 16-word tables at +0xe0 and +0x120 zeroed and then +0x110 and
+   +0x134 0x10000 (1.0 in 16.16). Returns image (Ghidra had read r1 too, undefined8, and three parameters
+   it does not read). Evidence: 0x01028464 - 0x010285e0 (`mov r4, r0` / `bl 0x01027b6c`, `add r0, r4,
+   #0x48` / `bl 0x0102885c`, the literal 0x010285e4 / `add r1, r0, #8` / `add r0, r0, #0x34`, the stores,
+   four `bl 0x01027bf4`, `add r0, r4, #0x160` / `add r1, r4, #0x190` / `mov r2, #0xc` / `bl 0x01000388`,
+   the loop with `cmp r0, #0x10`, `mov r0, #0x10000`, four `mov r0, sp` / `bl 0x01029450` / `ldm r1, {..}`
+   / `stm`, `stm r0, {r6, r7, r8, sb}` at +0xd0, `mov r0, r4`). Verified against the binary under emulation
    (unicorn, callees stubbed): 1,500 cases with the others of its round, the same. */
 uint8 *swvProceduralImage_Construct(uint8 *image)
 
@@ -33223,7 +33228,7 @@ uint8 *swvProceduralImage_Construct(uint8 *image)
   int32 i;
 
   swvImage2D_Construct(image);   /* Ghidra had dropped it */
-  FUN_0102885c((int *)(image + 0x48));
+  swvRandom_Construct(image + 0x48);
   vtable = DATA_AT_0100206C_OFFSET_2 + 0x1028484;
   words[0] = vtable;
   words[0x12] = vtable + 0x34;
@@ -33425,16 +33430,26 @@ uint8 *swvMorphingMesh_Construct(uint8 *mesh)
   return mesh;
 }
 
-/* ==== 0x0102885C  (file offset 0x2885C)  FUN_0102885c ================================================ */
-void FUN_0102885c(int *param_1)
+/* ==== 0x0102885C  (file offset 0x2885C)  swvRandom_Construct ================================ */
+/* GUESS: name. The procedural image's random generator constructor (swvProceduralImage_Construct calls it
+   on the image's +0x48; destructor swvRandom_Destroy): when generator is NULL a new 0xc-byte one is
+   allocated (helper_malloc); then its table 0x0100220C at +0, +4 (the seed, which
+   swvProceduralImage_Construct then sets) and +8 (the state, swvRandom_Next) 0. Returns the generator,
+   NULL when the allocation failed (r0; the caller does not read it). Evidence: 0x0102885c - 0x01028890
+   (`cmp r0, #0` / `bne`, `mov r0, #0xc` / `bl 0x0102cbf8` / `cmp r0, #0` / `beq`, `str r1, [r0]`, `str r1,
+   [r0, #4]` / `str r1, [r0, #8]`, `pop {r3, pc}` with r0). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvRandom_Construct(uint8 *generator)
 
 {
-  if ((param_1 != (int *)0x0) || (param_1 = helper_malloc(0xc), param_1 != (int *)0x0)) {
-    *param_1 = DATA_AT_0100220C_OFFSET + 0x1028884;
-    param_1[1] = 0;
-    param_1[2] = 0;
+  if (generator == NULL)
+    generator = (uint8 *)helper_malloc(0xc);
+  if (generator != NULL) {
+    *(uint32 *)generator = DATA_AT_0100220C_OFFSET + 0x1028884;
+    *(uint32 *)(generator + 4) = 0;
+    *(uint32 *)(generator + 8) = 0;
   }
-  return;
+  return generator;
 }
 
 /* ==== 0x01028898  (file offset 0x28898)  swvVertexBuffer_Construct =================================== */
@@ -34606,29 +34621,33 @@ void helper_free(void *p)
   return;
 }
 
-/* ==== 0x01029914  (file offset 0x29914)  FUN_01029914 ================================================ */
-void FUN_01029914(int *param_1,int param_2)
+/* ==== 0x01029914  (file offset 0x29914)  swvImage2D_Destroy ========================================== */
+/* GUESS: name. The Image2D's destructor (slot +0 of its table 0x01001DAC; swv_types.h, Image2D): its two
+   tables stored again (0x01001DAC at +0, 8 bytes on at +4); the data (+0x1c, a byte array, its items +0x20
+   the pixels) torn down inline as swvByteArray_Destroy does (its vtable 0x01001FAC, the items freed and,
+   when the count +0x24 is -1, the new buffer +0x28; then the root table 0x0100203C); then the Object3D
+   part (swvObject3D_Destroy, 0) and, when deleting is set, the image freed (helper_free's second entry,
+   0x0102990c; a tail jump at 0x01029980). swvDepthImage_Destroy and swvProceduralImage_Destroy call it for
+   their Image2D part. Evidence: 0x01029914 - 0x01029984 (`str r0, [r5]` / `add r0, r0, #8` / `str r0, [r5,
+   #4]`, `str r0, [r5, #0x1c]` / `ldr r0, [r5, #0x20]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4,
+   #0xc]` / `bleq 0x01029908`, `str r0, [r4]`, `bl 0x01029a54`, `cmp r6, #0` / `bne 0x0102990c`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvImage2D_Destroy(uint8 *image,int32 deleting)
 
 {
-  int iVar1;
-  
-  iVar1 = WORD_HEXADECIMAL_FFFD8480;
-  *param_1 = WORD_HEXADECIMAL_FFFD8480 + 0x102992c;
-  param_1[1] = iVar1 + 0x1029934;
-  param_1[7] = DATA_AT_01001FAC_OFFSET_2 + 0x1029944;
-  helper_free((void *)param_1[8]);
-  if (param_1[9] == -1) {
-    helper_free((void *)param_1[10]);
-  }
-  param_1[7] = DATA_AT_0100203C_OFFSET_14 + 0x1029968;
-  swvObject3D_Destroy((uint8 *)param_1,0);
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  uint32 table = DATA_AT_01001DAC_OFFSET_2 + 0x102992c;
+  uint8 *pixels = image + 0x1c;
+
+  *(uint32 *)image = table;
+  *(uint32 *)(image + 4) = table + 8;
+  *(uint32 *)pixels = DATA_AT_01001FAC_OFFSET_2 + 0x1029944;
+  helper_free(*(void **)(pixels + 4));
+  if (*(int32 *)(pixels + 8) == -1)
+    helper_free(*(void **)(pixels + 0xc));
+  *(uint32 *)pixels = DATA_AT_0100203C_OFFSET_14 + 0x1029968;
+  swvObject3D_Destroy(image,0);
+  if (deleting != 0)
+    helper_free(image);
 }
 
 /* ==== 0x01029994  (file offset 0x29994)  swvEngineState_Destroy ====================================== */
@@ -34757,40 +34776,49 @@ void swvPickState_Destroy(uint8 *pick,int32 deleting)
     helper_free(pick);
 }
 
-/* ==== 0x01029B58  (file offset 0x29B58)  FUN_01029b58 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01001E5C +0x0;
-   written from its disassembly (0x01029b58 - 0x01029b6c). Destructor (GUESS): puts the base class's
-   vtable back and, when param_2 is set, frees the object (through helper_free's third entry,
-   0x01029910; a tail jump). */
-void FUN_01029b58(int *param_1,int param_2)
+/* ==== 0x01029B58  (file offset 0x29B58)  swvRootInterface_Destroy ==================================== */
+/* GUESS: name. Slot +0 of the second root table 0x01001E5C (the one every constructor stores at +4 first;
+   its slot +4 is swvObject3D_GetType): the base destructor of that table's class. Stores the table back at
+   +0 and, when deleting is set, frees the object (helper_free's third entry, 0x01029910; a tail jump at
+   0x01029b68). No direct caller: the class destructors store the table inline. Evidence: 0x01029b58 -
+   0x01029b6c (`ldr r2, [pc, #0x10]` / `add r2, pc, r2` / `str r2, [r0]`, `cmp r1, #0` / `bne 0x01029910` /
+   `bx lr`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
+   same. */
+void swvRootInterface_Destroy(uint8 *object,int32 deleting)
 
 {
-  *param_1 = DATA_AT_01001E5C_OFFSET_11 + 0x1029b64;
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  *(uint32 *)object = DATA_AT_01001E5C_OFFSET_11 + 0x1029b64;
+  if (deleting != 0)
+    helper_free(object);
 }
 
-/* ==== 0x01029B74  (file offset 0x29B74)  FUN_01029b74 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01001E64 +0x0;
-   written from its disassembly (0x01029b74 - 0x01029be4). Destructor (GUESS): its class's vtables (+0,
-   and at +4 the second one, 8 bytes on), the member container at +0x48 (its buffers freed), then
-   FUN_01029914 and, when param_2 is set, frees the object (helper_free's second entry, 0x0102990c; a
-   tail jump). */
-void FUN_01029b74(int *param_1,int param_2)
+/* ==== 0x01029B74  (file offset 0x29B74)  swvDepthImage_Destroy ======================================= */
+/* GUESS: name. The DepthImage's destructor (slot +0 of its table 0x01001E64; swv_types.h, DepthImage,
+   class 24): its two tables stored again (0x01001E64 at +0, 8 bytes on at +4); the depth plane (+0x48, a
+   halfword array) torn down inline as swvHalfwordArray_Destroy does (its vtable 0x01001FC0, the items
+   +0x4c freed and, when the count +0x50 is -1, the new buffer +0x54; then the root table 0x0100203C); then
+   the Image2D part (swvImage2D_Destroy, 0) and, when deleting is set, the image freed (helper_free's
+   second entry, 0x0102990c; a tail jump at 0x01029be0). Evidence: 0x01029b74 - 0x01029be4 (`str r0, [r5]`
+   / `add r0, r0, #8` / `str r0, [r5, #4]`, `str r0, [r5, #0x48]` / `ldr r0, [r5, #0x4c]` / `bl
+   0x01029908`, `cmn r0, #1` / `bleq 0x01029908`, `str r0, [r4]`, `bl 0x01029914`, `cmp r6, #0` / `bne
+   0x0102990c`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases,
+   the same. */
+void swvDepthImage_Destroy(uint8 *image,int32 deleting)
 
 {
-  *param_1 = DATA_AT_01001E64_OFFSET_2 + 0x1029b8c;
-  param_1[1] = DATA_AT_01001E64_OFFSET_2 + 0x1029b8c + 8;
-  param_1[0x12] = DATA_AT_01001FC0_OFFSET_3 + 0x1029ba4;
-  helper_free((void *)param_1[0x13]);
-  if (param_1[0x14] == -1)
-    helper_free((void *)param_1[0x15]);
-  param_1[0x12] = DATA_AT_0100203C_OFFSET_41 + 0x1029bc8;
-  FUN_01029914(param_1,0);
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  uint32 table = DATA_AT_01001E64_OFFSET_2 + 0x1029b8c;
+  uint8 *depth = image + 0x48;
+
+  *(uint32 *)image = table;
+  *(uint32 *)(image + 4) = table + 8;
+  *(uint32 *)depth = DATA_AT_01001FC0_OFFSET_3 + 0x1029ba4;
+  helper_free(*(void **)(depth + 4));
+  if (*(int32 *)(depth + 8) == -1)
+    helper_free(*(void **)(depth + 0xc));
+  *(uint32 *)depth = DATA_AT_0100203C_OFFSET_41 + 0x1029bc8;
+  swvImage2D_Destroy(image,0);
+  if (deleting != 0)
+    helper_free(image);
 }
 
 /* ==== 0x01029BF4  (file offset 0x29BF4)  swvVec3_Destroy ============================================= */
@@ -35019,13 +35047,13 @@ void FUN_01029e10(int *param_1,int param_2)
 
 /* ==== 0x01029EB8  (file offset 0x29EB8)  swvByteArray_Destroy ======================================== */
 /* GUESS: name. The engine byte array's destructor (slot +0 of its vtable 0x01001FAC): its vtable stored
-   again, the items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under way), the
-   new buffer at +0xc; then the root table 0x0100203C (swvArray_Destroy's work, inline) and, when
-   deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail jump, which Ghidra
-   had read as a jump through g_pHelperFuncs). Not called directly: the classes with a byte array inside
-   tear it down inline (swvM3GHeader_Destroy, FUN_0102a4cc). Evidence: 0x01029eb8 - 0x01029f04 (`str r0,
-   [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq
-   0x01029908`, `str r0, [r4]`, `cmp r5, #0` / `movne r0, r4` / `bne 0x0102990c`). */
+   again, the items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under way), the new
+   buffer at +0xc; then the root table 0x0100203C (swvArray_Destroy's work, inline) and, when deleting is
+   set, the array freed (helper_free's second entry, 0x0102990c; a tail jump, which Ghidra had read as a
+   jump through g_pHelperFuncs). Not called directly: the classes with a byte array inside tear it down
+   inline (swvM3GHeader_Destroy, swvVertexArray_Destroy). Evidence: 0x01029eb8 - 0x01029f04 (`str r0,
+   [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`,
+   `str r0, [r4]`, `cmp r5, #0` / `movne r0, r4` / `bne 0x0102990c`). */
 void swvByteArray_Destroy(uint8 *array,int32 deleting)
 
 {
@@ -35192,18 +35220,20 @@ void swvGraphics3D_Destroy(uint8 *g3d,int32 deleting)
     helper_free(g3d);
 }
 
-/* ==== 0x0102A138  (file offset 0x2A138)  FUN_0102a138 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x0100203C +0x0;
-   written from its disassembly (0x0102a138 - 0x0102a14c). Destructor (GUESS): puts the base class's
-   vtable back and, when param_2 is set, frees the object (through helper_free's second entry,
-   0x0102990c; a tail jump). */
-void FUN_0102a138(int *param_1,int param_2)
+/* ==== 0x0102A138  (file offset 0x2A138)  swvRootTable_Destroy ======================================== */
+/* GUESS: name. Slot +0 of the root table 0x0100203C (the base table every class's destructor ends with,
+   and every engine dynamic array's, swvArray_Destroy): the root class's destructor. Stores the table back
+   at +0 and, when deleting is set, frees the object (helper_free's second entry, 0x0102990c; a tail jump
+   at 0x0102a148). No direct caller: the destructors store the table inline. Evidence: 0x0102a138 -
+   0x0102a14c (`ldr r2, [pc, #0x10]` / `add r2, pc, r2` / `str r2, [r0]`, `cmp r1, #0` / `bne 0x0102990c` /
+   `bx lr`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
+   same. */
+void swvRootTable_Destroy(uint8 *object,int32 deleting)
 
 {
-  *param_1 = DATA_AT_0100203C_OFFSET_47 + 0x102a144;
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  *(uint32 *)object = DATA_AT_0100203C_OFFSET_47 + 0x102a144;
+  if (deleting != 0)
+    helper_free(object);
 }
 
 /* ==== 0x0102A154  (file offset 0x2A154)  swvIndexBuffer_Destroy ====================================== */
@@ -35240,13 +35270,13 @@ void swvIndexBuffer_Destroy(uint8 *buffer,int32 deleting)
    from +0x184 down to +0x154, step -12, with swvProceduralImageEntry_Destroy; swv_vec_ctor constructs
    them, FUN_010294dc each); the four array holders destroyed, the last first
    (swvProceduralImage_DestroyArray on +0xb8, +0xa0, +0x88, +0x70, deleting 0); the random generator
-   (FUN_0102a6d8, 0); the Image2D part (FUN_01029914, the Image2D destructor, 0) and, when deleting is set,
-   the image freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102a22c). Evidence:
-   0x0102a198 - 0x0102a230 (`str r0, [r4]`, `add r1, r0, #8`, `add r0, r0, #0x34` / `str r0, [r4, #0x48]`,
-   `str r1, [r4, #4]`, `add r1, r4, #0x154` / `add r0, r4, #0x184` / `mvn r2, #0xb` / `bl 0x010003cc` with
-   r3 the entry destructor, four `bl 0x010299a0`, `bl 0x0102a6d8` on +0x48, `bl 0x01029914`, `cmp r5, #0` /
-   `bne 0x0102990c`; the literals 0x0102a234 / 0x0102a238). Verified against the binary under emulation
-   (unicorn, callees stubbed): 3,000 cases with the other nine, the same. */
+   (swvRandom_Destroy, 0); the Image2D part (swvImage2D_Destroy, the Image2D destructor, 0) and,
+   when deleting is set, the image freed (helper_free's second entry, 0x0102990c; a tail jump at
+   0x0102a22c). Evidence: 0x0102a198 - 0x0102a230 (`str r0, [r4]`, `add r1, r0, #8`, `add r0, r0, #0x34` /
+   `str r0, [r4, #0x48]`, `str r1, [r4, #4]`, `add r1, r4, #0x154` / `add r0, r4, #0x184` / `mvn r2, #0xb`
+   / `bl 0x010003cc` with r3 the entry destructor, four `bl 0x010299a0`, `bl 0x0102a6d8` on +0x48, `bl
+   0x01029914`, `cmp r5, #0` / `bne 0x0102990c`; the literals 0x0102a234 / 0x0102a238). Verified against
+   the binary under emulation (unicorn, callees stubbed): 3,000 cases with the other nine, the same. */
 void swvProceduralImage_Destroy(uint8 *image,int32 deleting)
 
 {
@@ -35261,8 +35291,8 @@ void swvProceduralImage_Destroy(uint8 *image,int32 deleting)
   swvProceduralImage_DestroyArray(image + 0xa0,0);
   swvProceduralImage_DestroyArray(image + 0x88,0);
   swvProceduralImage_DestroyArray(image + 0x70,0);
-  FUN_0102a6d8((int *)(image + 0x48),0);
-  FUN_01029914((int *)image,0);
+  swvRandom_Destroy(image + 0x48,0);
+  swvImage2D_Destroy(image,0);
   if (deleting != 0)
     helper_free(image);
 }
@@ -35390,23 +35420,29 @@ void swvSkinnedMesh_Destroy(uint8 *mesh,int32 deleting)
     helper_free(mesh);
 }
 
-/* ==== 0x0102A4CC  (file offset 0x2A4CC)  FUN_0102a4cc ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002174 +0x0;
-   written from its disassembly (0x0102a4cc - 0x0102a528). Destructor (GUESS): the member container at
-   +0x28 (its buffers freed), then swvObject3D_Destroy and, when param_2 is set, frees the object
-   (helper_free's second entry, 0x0102990c; a tail jump). */
-void FUN_0102a4cc(int *param_1,int param_2)
+/* ==== 0x0102A4CC  (file offset 0x2A4CC)  swvVertexArray_Destroy ====================================== */
+/* GUESS: name. The VertexArray's destructor (slot +0 of its table 0x01002174; swv_types.h, VertexArray,
+   class 29). Unlike the other class destructors it does not store its own tables first. The values (+0x28,
+   a byte array, its items +0x2c) torn down inline as swvByteArray_Destroy does (its vtable 0x01001FAC, the
+   items freed and, when the count +0x30 is -1, the new buffer +0x34; then the root table 0x0100203C); then
+   the Object3D part (swvObject3D_Destroy, 0) and, when deleting is set, the array freed (helper_free's
+   second entry, 0x0102990c; a tail jump at 0x0102a524). Evidence: 0x0102a4cc - 0x0102a528 (`add r4, r0,
+   #0x28` / `str r0, [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `bleq 0x01029908`, `str
+   r0, [r4]`, `bl 0x01029a54`, `cmp r6, #0` / `bne 0x0102990c`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvVertexArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  param_1[0xa] = DATA_AT_01001FAC_OFFSET_6 + 0x102a4e8;
-  helper_free((void *)param_1[0xb]);
-  if (param_1[0xc] == -1)
-    helper_free((void *)param_1[0xd]);
-  param_1[0xa] = DATA_AT_0100203C_OFFSET_48 + 0x102a50c;
-  swvObject3D_Destroy((uint8 *)param_1,0);
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  uint8 *values = array + 0x28;
+
+  *(uint32 *)values = DATA_AT_01001FAC_OFFSET_6 + 0x102a4e8;
+  helper_free(*(void **)(values + 4));
+  if (*(int32 *)(values + 8) == -1)
+    helper_free(*(void **)(values + 0xc));
+  *(uint32 *)values = DATA_AT_0100203C_OFFSET_48 + 0x102a50c;
+  swvObject3D_Destroy(array,0);
+  if (deleting != 0)
+    helper_free(array);
 }
 
 /* ==== 0x0102A534  (file offset 0x2A534)  swvM3GHeader_Destroy ======================================== */
@@ -35494,18 +35530,20 @@ void swvMorphingMesh_Destroy(uint8 *mesh,int32 deleting)
     helper_free(mesh);
 }
 
-/* ==== 0x0102A6D8  (file offset 0x2A6D8)  FUN_0102a6d8 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x0100220C +0x0;
-   written from its disassembly (0x0102a6d8 - 0x0102a6ec). Destructor (GUESS): puts the base class's
-   vtable back and, when param_2 is set, frees the object (through helper_free's third entry,
-   0x01029910; a tail jump). */
-void FUN_0102a6d8(int *param_1,int param_2)
+/* ==== 0x0102A6D8  (file offset 0x2A6D8)  swvRandom_Destroy ================================== */
+/* GUESS: name. The destructor of the procedural image's random generator (slot +0 of its table 0x0100220C;
+   the ProceduralImage's +0x48, its seed at +4, its state at +8; swvRandom_Construct makes it): nothing to
+   clean up, the table stored back and, when deleting is set, the generator freed (helper_free's third
+   entry, 0x01029910; a tail jump at 0x0102a6e8). swvProceduralImage_Destroy calls it with 0. Evidence:
+   0x0102a6d8 - 0x0102a6ec (`ldr r2, [pc, #0x10]` / `add r2, pc, r2` / `str r2, [r0]`, `cmp r1, #0` / `bne
+   0x01029910` / `bx lr`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases, the same. */
+void swvRandom_Destroy(uint8 *generator,int32 deleting)
 
 {
-  *param_1 = DATA_AT_0100220C_OFFSET_2 + 0x102a6e4;
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  *(uint32 *)generator = DATA_AT_0100220C_OFFSET_2 + 0x102a6e4;
+  if (deleting != 0)
+    helper_free(generator);
 }
 
 /* ==== 0x0102A6F4  (file offset 0x2A6F4)  swvVertexBuffer_Destroy ===================================== */
@@ -40124,7 +40162,7 @@ bool FUN_0102e968(int *param_1,undefined4 param_2,undefined4 param_3)
        swvGroup_Reference, Texture2D's FUN_01011c20, Appearance's FUN_01011c4c, Background's
        FUN_01011cbc, SkinnedMesh's FUN_01011ce8, MorphingMesh's FUN_01011d54, VertexBuffer's
        FUN_01011de0, Mesh's FUN_01011e84, World's FUN_01011f0c, Sprite3D's FUN_01011f4c; the renderer's
-       (0x01002398) swvRenderer_BindCamera, the M3G reader's (0x01002410) FUN_010157e8 */
+       (0x01002398) swvRenderer_BindCamera, the M3G reader's (0x01002410) swvM3GReader_ReadRecords */
     iVar1 = (*(code *)(*(int *)(*param_1 + 0x18) + *param_1))(param_1,param_3,param_2);
     bVar3 = iVar1 != 0;
     swv_TryPop();
