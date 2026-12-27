@@ -99,25 +99,25 @@ void swvByteArray_Free(uint8 *array,uint8 *items);   /* 0x01009CA0 no Ghidra fun
 void swvHalfwordArray_Free(uint8 *array,uint16 *items);   /* 0x01009CA8 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01009cec(int param_1,void *param_2);   /* 0x01009CEC, no Ghidra function */
 void FUN_01009cf4(int param_1,void *param_2);   /* 0x01009CF4, no Ghidra function */
-longlong FUN_01009cfc(int param_1,int param_2);   /* 0x01009CFC, no Ghidra function */
+void FUN_01009cfc(int param_1,int param_2);   /* 0x01009CFC, no Ghidra function */
 void FUN_01009d18(int param_1,void *param_2);   /* 0x01009D18, no Ghidra function */
 void swvLightArray_Free(uint8 *array,uint32 *items);   /* 0x01009D20 no Ghidra function; GUESS: name, see swv21brew.c */
-longlong swvVec3Array_Free(uint8 *array,uint8 *items);   /* 0x01009D28 no Ghidra function; GUESS: name, see swv21brew.c */
+void swvVec3Array_Free(uint8 *array,uint8 *items);   /* 0x01009D28 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01009d4c(int param_1,void *param_2);   /* 0x01009D4C, no Ghidra function */
-longlong FUN_01009d54(int param_1,int param_2);   /* 0x01009D54, no Ghidra function */
+void FUN_01009d54(int param_1,int param_2);   /* 0x01009D54, no Ghidra function */
 void FUN_01009d70(int param_1,void *param_2);   /* 0x01009D70, no Ghidra function */
 void FUN_01009d78(int param_1,void *param_2);   /* 0x01009D78, no Ghidra function */
 void FUN_01009d80(int param_1,void *param_2);   /* 0x01009D80, no Ghidra function */
-longlong FUN_01009d88(int param_1,int param_2);   /* 0x01009D88, no Ghidra function */
+void FUN_01009d88(int param_1,int param_2);   /* 0x01009D88, no Ghidra function */
 void FUN_01009da4(int param_1,void *param_2);   /* 0x01009DA4, no Ghidra function */
 void FUN_01009dac(int param_1,void *param_2);   /* 0x01009DAC, no Ghidra function */
 void FUN_01009db4(int param_1,void *param_2);   /* 0x01009DB4, no Ghidra function */
-longlong FUN_01009dbc(int param_1,int param_2);   /* 0x01009DBC, no Ghidra function */
-longlong FUN_01009de0(int param_1,int param_2);   /* 0x01009DE0, no Ghidra function */
+void FUN_01009dbc(int param_1,int param_2);   /* 0x01009DBC, no Ghidra function */
+void FUN_01009de0(int param_1,int param_2);   /* 0x01009DE0, no Ghidra function */
 void FUN_01009dfc(int param_1,void *param_2);   /* 0x01009DFC, no Ghidra function */
-longlong FUN_01009e04(int param_1,int param_2);   /* 0x01009E04, no Ghidra function */
+void FUN_01009e04(int param_1,int param_2);   /* 0x01009E04, no Ghidra function */
 void FUN_01009e20(int param_1,void *param_2);   /* 0x01009E20, no Ghidra function */
-longlong FUN_01009e28(int param_1,int param_2);   /* 0x01009E28, no Ghidra function */
+void FUN_01009e28(int param_1,int param_2);   /* 0x01009E28, no Ghidra function */
 void FUN_01009e44(int param_1,void *param_2);   /* 0x01009E44, no Ghidra function */
 void FUN_01009e4c(int param_1,void *param_2);   /* 0x01009E4C, no Ghidra function */
 int32 swvRenderer_Kind(const uint8 *renderer);   /* 0x0100F4D4 GUESS: name, see swv21brew.c */
@@ -358,10 +358,10 @@ void * swv_memcpy(void *destination,void *source,uint32 byteCount);   /* 0x01000
 uint64 swv_memcpy_word_aligned(void *destination,void *source,uint32 byteCount);   /* 0x01000188 GUESS: name, see swv21brew.c */
 int64 swv_rt_sdiv(int32 divisor,int32 dividend);   /* 0x010001F4 GUESS: name (ARM's __rt_sdiv: .low the quotient, .high the remainder), see swv21brew.c */
 uint64 swv_rt_udiv(uint32 divisor,uint32 dividend);   /* 0x010002C8 GUESS: name (ARM's __rt_udiv: .low the quotient, .high the remainder), see swv21brew.c */
-void FUN_01000388(int param_1,int param_2,int param_3,uint param_4);
-void FUN_010003cc(int param_1,int param_2,int param_3,uint param_4);
-int * FUN_01000414(int *param_1,int param_2,int param_3,int param_4,uint param_5);
-longlong FUN_01000474(int param_1,uint param_2,uint param_3,uint param_4);
+void swv_vec_ctor(uint8 *begin,uint8 *end,int32 step,uint32 ctor);   /* 0x01000388 GUESS: name, see swv21brew.c */
+void swv_vec_dtor(uint8 *begin,uint8 *end,int32 step,uint32 dtor);   /* 0x010003CC GUESS: name, see swv21brew.c */
+uint8 *swv_vec_new(uint8 *memory,uint32 count,uint32 size,int32 cookie,uint32 ctor);   /* 0x01000414 GUESS: name, see swv21brew.c */
+void swv_vec_delete(uint8 *items,uint32 size,uint32 dtor,uint32 dealloc);   /* 0x01000474 GUESS: name, see swv21brew.c */
 void swv_longjmp(uint32 *env,int32 val);   /* 0x01000524 GUESS: name, see swv21brew.c */
 float64 math_cos(float64 x);   /* 0x01000550 GUESS: name, see swv21brew.c */
 uint32 double_to_float_checked(float64 x);   /* 0x0100062C GUESS: name, see swv21brew.c */

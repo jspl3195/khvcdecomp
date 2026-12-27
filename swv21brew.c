@@ -227,120 +227,104 @@ uint64 swv_rt_udiv(uint32 divisor,uint32 dividend)
   return MAKE_WORDS(result,dividend,quotient);
 }
 
-/* ==== 0x01000388  (file offset 0x00388)  FUN_01000388 ================================================ */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-void FUN_01000388(int param_1,int param_2,int param_3,uint param_4)
+/* ==== 0x01000388  (file offset 0x00388)  swv_vec_ctor ================================================ */
+/* GUESS: name (GUESS: a C++ run-time array helper of the ARM compiler that built the engine, as EDG's
+   __vec_ctor; the ARM name is not proven). Constructs the elements from begin up to end (exclusive), step
+   bytes apart: ctor (an element constructor's address, called through the ARM `mov lr, pc` / `mov pc, r7`)
+   with each one. Its users build arrays of objects in place: the renderer's vertex stages and vertices,
+   the ProceduralImage's entries, FUN_01015ce8's work vectors. r0 is left as the last constructor leaves
+   it, hence void. Ghidra had added a fifth argument at two call sites. Evidence: 0x01000388 - 0x010003c8
+   (`cmp r0, r1` / `popeq`, `mov r0, r4` / `mov lr, pc` / `mov pc, r7`, `add r4, r4, r6` / `cmp r4, r5` /
+   `bne`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the
+   other three, the same. */
+void swv_vec_ctor(uint8 *begin,uint8 *end,int32 step,uint32 ctor)
 
 {
-  code *UNRECOVERED_JUMPTABLE;
-  
-  if (param_1 != param_2) {
-    do {
-      /* the function passed in (its address with the low bits cleared): the element constructor or
-         destructor */
-      (*(code *)(param_4 & 0xfffffffc))(param_1);
-      param_1 = param_1 + param_3;
-    } while (param_1 != param_2);
-                    /* WARNING: Could not recover jumptable at 0x010003c8. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-    (*UNRECOVERED_JUMPTABLE)();
+  for (; begin != end; begin = begin + step)
+    (*(code *)ctor)(begin);
+}
+
+/* ==== 0x010003CC  (file offset 0x003CC)  swv_vec_dtor ================================================ */
+/* GUESS: name (GUESS: a C++ run-time array helper of the ARM compiler that built the engine, as EDG's
+   __vec_dtor; the ARM name is not proven). Destroys the elements from begin to end (exclusive), step bytes
+   apart (the callers go from the last element down, step negative): dtor (an element destructor's address)
+   with each one and 0 (not deleting). r0 is left as the last destructor leaves it, hence void. Evidence:
+   0x010003cc - 0x01000410 (`cmp r0, r1` / `popeq`, `mov r1, #0` / `mov r0, r4` / `mov lr, pc` / `mov pc,
+   r7`, `add r4, r4, r6` / `cmp r4, r5` / `bne`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases with the other three, the same. */
+void swv_vec_dtor(uint8 *begin,uint8 *end,int32 step,uint32 dtor)
+
+{
+  for (; begin != end; begin = begin + step)
+    (*(code *)dtor)(begin,0);
+}
+
+/* ==== 0x01000414  (file offset 0x00414)  swv_vec_new ================================================= */
+/* GUESS: name (GUESS: a C++ run-time array helper of the ARM compiler that built the engine, as EDG's
+   __vec_new; the ARM name is not proven). Sets up a new array in memory (the engine arrays' allocate slots
+   pass swv_NewArray's block): nothing for NULL; with cookie set the count is stored in the first word and
+   the elements start 4 bytes on (swv_vec_delete reads it back); with ctor set (an element constructor's
+   address) each of the count elements, size bytes apart, is constructed. Returns the first element (NULL
+   for NULL). Evidence: 0x01000414 - 0x01000470 (`movs r5, r0` / `beq`, `cmp r3, #0` / `strne r1, [r5],
+   #4`, `cmp r7, #0` / `cmpne r1, #0` / `bls`, `mov lr, pc` / `mov pc, r7`, `subs`-style count `cmp r0, #0`
+   / `sub r6, r6, #1` / `bhi`, `mov r0, r5`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the other three, the same. */
+uint8 *swv_vec_new(uint8 *memory,uint32 count,uint32 size,int32 cookie,uint32 ctor)
+
+{
+  uint8 *element;
+  uint32 left;
+
+  if (memory != NULL) {
+    if (cookie != 0) {
+      *(uint32 *)memory = count;
+      memory = memory + 4;
+    }
+    if (ctor != 0) {
+      element = memory;
+      for (left = count; left != 0; left--) {
+        (*(code *)ctor)(element);
+        element = element + size;
+      }
+    }
+  }
+  return memory;
+}
+
+/* ==== 0x01000474  (file offset 0x00474)  swv_vec_delete ============================================== */
+/* GUESS: name (GUESS: a C++ run-time array helper of the ARM compiler that built the engine, as EDG's
+   __vec_delete; the ARM name is not proven). Tears down an array swv_vec_new made with a count word:
+   nothing for NULL; with dtor set (an element destructor's address) the count (the word before items)
+   elements, size bytes apart, destroyed from the last down (dtor with each and 0, not deleting); then the
+   block, from that word, freed: by dealloc when set (a tail jump through ip; every caller passes 0) or by
+   helper_free (a tail jump). Its users are the engine arrays' destructors and free slots. r0 is left as
+   the free leaves it, hence void (Ghidra had read a 64-bit value and dropped the block from the dealloc
+   call). Evidence: 0x01000474 - 0x010004fc (`cmp r0, #0` / `popeq`, `sub r6, r0, #4`, `ldr r1, [r6]` /
+   `mla r4, r7, r1, r0`, `sub r4, r4, r7` / `mov r1, #0` / `mov pc, r8`, `cmp r0, #0` / `sub r5, r5, #1` /
+   `bhi`, `cmp sl, #0` / `mov r0, r6` / `beq 0x01029908`, `movne pc, ip`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases with the other three, the same. */
+void swv_vec_delete(uint8 *items,uint32 size,uint32 dtor,uint32 dealloc)
+
+{
+  uint8 *header;
+  uint8 *element;
+  uint32 left;
+
+  if (items == NULL)
     return;
-  }
-  return;
-}
-
-/* ==== 0x010003CC  (file offset 0x003CC)  FUN_010003cc ================================================ */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-void FUN_010003cc(int param_1,int param_2,int param_3,uint param_4)
-
-{
-  code *UNRECOVERED_JUMPTABLE;
-  
-  if (param_1 != param_2) {
-    do {
-      /* the function passed in (its address with the low bits cleared): the element constructor or
-         destructor */
-      (*(code *)(param_4 & 0xfffffffc))(param_1,0);
-      param_1 = param_1 + param_3;
-    } while (param_1 != param_2);
-                    /* WARNING: Could not recover jumptable at 0x01000410. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-    (*UNRECOVERED_JUMPTABLE)();
-    return;
-  }
-  return;
-}
-
-/* ==== 0x01000414  (file offset 0x00414)  FUN_01000414 ================================================ */
-int * FUN_01000414(int *param_1,int param_2,int param_3,int param_4,uint param_5)
-
-{
-  int *unaff_r4;
-  int *piVar1;
-  int unaff_r6;
-  bool bVar2;
-  
-  piVar1 = param_1;
-  if (param_1 != (int *)0x0) {
-    if (param_4 != 0) {
-      piVar1 = param_1 + 1;
-      *param_1 = param_2;
-    }
-    if (param_5 != 0) {
-      unaff_r6 = param_2 + -1;
-      unaff_r4 = piVar1;
-    }
-    if (param_5 != 0 && param_2 != 0) {
-      do {
-        /* the function passed in (its address with the low bits cleared): the element constructor or
-           destructor */
-        (*(code *)(param_5 & 0xfffffffc))(unaff_r4);
-        bVar2 = unaff_r6 != 0;
-        unaff_r6 = unaff_r6 + -1;
-        unaff_r4 = (int *)((int)unaff_r4 + param_3);
-      } while (bVar2);
+  header = items - 4;
+  if (dtor != 0) {
+    left = *(uint32 *)header;
+    element = items + size * left;
+    for (; left != 0; left--) {
+      element = element - size;
+      (*(code *)dtor)(element,0);
     }
   }
-  return piVar1;
-}
-
-/* ==== 0x01000474  (file offset 0x00474)  FUN_01000474 ================================================ */
-/* WARNING: Removing unreachable block (ram,0x01000500) */
-
-longlong FUN_01000474(int param_1,uint param_2,uint param_3,uint param_4)
-
-{
-  bool bVar1;
-  int iVar2;
-  longlong lVar3;
-  
-  if (param_1 == 0) {
-    return (ulonglong)param_2 << 0x20;
-  }
-  if (param_3 != 0) {
-    iVar2 = *(int *)(param_1 + -4);
-    param_1 = param_2 * iVar2 + param_1;
-    while (bVar1 = iVar2 != 0, iVar2 = iVar2 + -1, bVar1) {
-      param_1 = param_1 - param_2;
-      /* the function passed in (its address with the low bits cleared): the element constructor or
-         destructor */
-      (*(code *)(param_3 & 0xfffffffc))(param_1,0);
-    }
-  }
-  if (param_4 != 0) {
-                    /* WARNING: Could not recover jumptable at 0x010004fc. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-    /* the function passed in (its address with the low bits cleared): the element constructor or
-       destructor */
-    lVar3 = (*(code *)(param_4 & 0xfffffffc))();
-    return lVar3;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  lVar3 = (*g_pHelperFuncs->free)();
-  return lVar3;
+  if (dealloc == 0)
+    helper_free(header);
+  else
+    (*(code *)dealloc)(header);
 }
 
 /* ==== 0x01000500  (file offset 0x00500)  swv_setjmp ================================================== */
@@ -2446,7 +2430,7 @@ void * FUN_010036f4(int param_1,int param_2)
 /* ==== 0x01003700  (file offset 0x03700)  FUN_01003700 ================================================ */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x010023E4 +0xc;
    written from its disassembly (0x01003700 - 0x01003738). Allocates an array of param_2 0x44-byte
-   elements and constructs them (FUN_01000414 with the element constructor), as swvVec3Array_Allocate does.
+   elements and constructs them (swv_vec_new with the element constructor), as swvVec3Array_Allocate does.
    param_1 (the object) is not read. */
 void FUN_01003700(undefined4 param_1,int param_2)
 
@@ -2454,7 +2438,7 @@ void FUN_01003700(undefined4 param_1,int param_2)
   undefined4 uVar1;
 
   uVar1 = swv_NewArray(param_2 * 0x44 + 4);
-  FUN_01000414(uVar1,param_2,0x44,1,ADDRESS_OF_FUNCTION_01029850_OFFSET + 0x1003728);
+  swv_vec_new((uint8 *)uVar1,param_2,0x44,1,ADDRESS_OF_FUNCTION_01029850_OFFSET + 0x1003728);
   return;
 }
 
@@ -2484,7 +2468,7 @@ uint32 *swvLightArray_Allocate(uint8 *array,int32 capacity)
 /* ==== 0x01003758  (file offset 0x03758)  swvVec3Array_Allocate ======================================= */
 /* GUESS: name. Slot +0xc of the engine Vec3 array's vtable 0x010024DC: allocates the items for capacity
    12-byte x, y, z vectors, with a 4-byte header (swv_NewArray of capacity * 12 + 4; r1 is set to 0, which
-   swv_NewArray does not read), and constructs them (FUN_01000414 with the count, 12, 1 and
+   swv_NewArray does not read), and constructs them (swv_vec_new with the count, 12, 1 and
    swvVec3_Construct), whose value is returned (GUESS: the first vector). array is not read. Ghidra had
    made it void. Evidence: 0x01003758 - 0x01003798 (`add r0, r1, r1, lsl #1` / `add r0, r1, r0, lsl #2`
    with r1 4, `bl 0x0102cb54`, `str r3, [sp]` the constructor, `mov r3, #1` / `mov r2, #0xc` / `mov r1, r4`
@@ -2493,7 +2477,7 @@ uint32 *swvLightArray_Allocate(uint8 *array,int32 capacity)
 uint8 *swvVec3Array_Allocate(uint8 *array,int32 capacity)
 
 {
-  return (uint8 *)FUN_01000414((int *)swv_NewArray(capacity * 12 + 4),capacity,0xc,1,
+  return swv_vec_new((uint8 *)swv_NewArray(capacity * 12 + 4),capacity,0xc,1,
                                ADDRESS_OF_swvVec3_Construct_OFFSET + 0x1003784);
 }
 
@@ -2504,7 +2488,7 @@ void FUN_010037a0(undefined4 param_1,int param_2)
   undefined4 uVar1;
   
   uVar1 = swv_NewArray(param_2 * 0x50);
-  FUN_01000414(uVar1,param_2,0x50,0,ADDRESS_OF_FUNCTION_01027cfc_OFFSET + 0x10037c8);
+  swv_vec_new((uint8 *)uVar1,param_2,0x50,0,ADDRESS_OF_FUNCTION_01027cfc_OFFSET + 0x10037c8);
   return;
 }
 
@@ -2525,7 +2509,7 @@ void FUN_010037f0(undefined4 param_1,int param_2)
   undefined4 uVar1;
   
   uVar1 = swv_NewArray(param_2 * 0x44 + 4);
-  FUN_01000414(uVar1,param_2,0x44,1,ADDRESS_OF_FUNCTION_01027e90_OFFSET + 0x100381c);
+  swv_vec_new((uint8 *)uVar1,param_2,0x44,1,ADDRESS_OF_FUNCTION_01027e90_OFFSET + 0x100381c);
   return;
 }
 
@@ -2566,7 +2550,7 @@ void FUN_0100385c(undefined4 param_1,int param_2)
   undefined4 uVar1;
   
   uVar1 = swv_NewArray(param_2 * 0xc + 4);
-  FUN_01000414(uVar1,param_2,0xc,1,ADDRESS_OF_FUNCTION_01028a3c_OFFSET + 0x1003888);
+  swv_vec_new((uint8 *)uVar1,param_2,0xc,1,ADDRESS_OF_FUNCTION_01028a3c_OFFSET + 0x1003888);
   return;
 }
 
@@ -2607,14 +2591,14 @@ void FUN_010038c8(undefined4 param_1,int param_2)
   undefined4 uVar1;
   
   uVar1 = swv_NewArray(param_2 * 0x90 + 4);
-  FUN_01000414(uVar1,param_2,0x90,1,ADDRESS_OF_FUNCTION_01029110_OFFSET + 0x10038f4);
+  swv_vec_new((uint8 *)uVar1,param_2,0x90,1,ADDRESS_OF_FUNCTION_01029110_OFFSET + 0x10038f4);
   return;
 }
 
 /* ==== 0x0100391C  (file offset 0x0391C)  FUN_0100391c ================================================ */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x010025E8 +0xc;
    written from its disassembly (0x0100391c - 0x01003954). Allocates an array of param_2 0x18-byte
-   elements and constructs them (FUN_01000414 with the element constructor), as swvVec3Array_Allocate does.
+   elements and constructs them (swv_vec_new with the element constructor), as swvVec3Array_Allocate does.
    param_1 (the object) is not read. */
 void FUN_0100391c(undefined4 param_1,int param_2)
 
@@ -2622,7 +2606,7 @@ void FUN_0100391c(undefined4 param_1,int param_2)
   undefined4 uVar1;
 
   uVar1 = swv_NewArray(param_2 * 0x18 + 4);
-  FUN_01000414(uVar1,param_2,0x18,1,ADDRESS_OF_FUNCTION_01029878_OFFSET + 0x1003944);
+  swv_vec_new((uint8 *)uVar1,param_2,0x18,1,ADDRESS_OF_FUNCTION_01029878_OFFSET + 0x1003944);
   return;
 }
 
@@ -2639,7 +2623,7 @@ void * FUN_0100395c(int param_1,int param_2)
 /* ==== 0x0100396C  (file offset 0x0396C)  FUN_0100396c ================================================ */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002614 +0xc;
    written from its disassembly (0x0100396c - 0x010039a4). Allocates an array of param_2 0x90-byte
-   elements and constructs them (FUN_01000414 with the element constructor), as swvVec3Array_Allocate does.
+   elements and constructs them (swv_vec_new with the element constructor), as swvVec3Array_Allocate does.
    param_1 (the object) is not read. */
 void FUN_0100396c(undefined4 param_1,int param_2)
 
@@ -2647,7 +2631,7 @@ void FUN_0100396c(undefined4 param_1,int param_2)
   undefined4 uVar1;
 
   uVar1 = swv_NewArray(param_2 * 0x90 + 4);
-  FUN_01000414(uVar1,param_2,0x90,1,ADDRESS_OF_FUNCTION_010298b4_OFFSET + 0x1003994);
+  swv_vec_new((uint8 *)uVar1,param_2,0x90,1,ADDRESS_OF_FUNCTION_010298b4_OFFSET + 0x1003994);
   return;
 }
 
@@ -2664,7 +2648,7 @@ void * FUN_010039ac(int param_1,int param_2)
 /* ==== 0x010039BC  (file offset 0x039BC)  FUN_010039bc ================================================ */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x0100263C +0xc;
    written from its disassembly (0x010039bc - 0x010039f8). Allocates an array of param_2 0x4c-byte
-   elements and constructs them (FUN_01000414 with the element constructor), as swvVec3Array_Allocate does.
+   elements and constructs them (swv_vec_new with the element constructor), as swvVec3Array_Allocate does.
    param_1 (the object) is not read. */
 void FUN_010039bc(undefined4 param_1,int param_2)
 
@@ -2672,7 +2656,7 @@ void FUN_010039bc(undefined4 param_1,int param_2)
   undefined4 uVar1;
 
   uVar1 = swv_NewArray(param_2 * 0x4c + 4);
-  FUN_01000414(uVar1,param_2,0x4c,1,ADDRESS_OF_FUNCTION_010298e0_OFFSET + 0x10039e8);
+  swv_vec_new((uint8 *)uVar1,param_2,0x4c,1,ADDRESS_OF_FUNCTION_010298e0_OFFSET + 0x10039e8);
   return;
 }
 
@@ -8162,12 +8146,12 @@ void FUN_01009cf4(int param_1,void *param_2)
 /* ==== 0x01009CFC  (file offset 0x09CFC)  FUN_01009cfc ================================================ */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x010023E4 +0x10;
    written from its disassembly (0x01009cfc - 0x01009d10). Destroys the array param_2 of 0x44-byte
-   elements and frees it (FUN_01000474 with the element destructor, a tail jump). param_1 (the object)
+   elements and frees it (swv_vec_delete with the element destructor, a tail jump). param_1 (the object)
    is not read. */
-longlong FUN_01009cfc(int param_1,int param_2)
+void FUN_01009cfc(int param_1,int param_2)
 
 {
-  return FUN_01000474(param_2,0x44,ADDRESS_OF_swv_Matrix4Destroy_OFFSET + 0x1009d10,0);
+  swv_vec_delete((uint8 *)param_2,0x44,ADDRESS_OF_swv_Matrix4Destroy_OFFSET + 0x1009d10,0);
 }
 
 /* ==== 0x01009D18  (file offset 0x09D18)  FUN_01009d18 ================================================ */
@@ -8196,14 +8180,14 @@ void swvLightArray_Free(uint8 *array,uint32 *items)
 /* ==== 0x01009D28  (file offset 0x09D28)  swvVec3Array_Free =========================================== */
 /* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
    slot +0x10 of the engine Vec3 array's vtable 0x010024DC. GUESS: name. Destroys the items and frees them
-   (FUN_01000474 with 12 and swvVec3_Destroy, a tail jump, whose value is returned); array is not read.
-   Evidence: 0x01009d28 - 0x01009d3c (`mov r0, r1`, `mov r3, #0`, `mov r1, #0xc`, `b 0x01000474`; the
-   literal 0x01009d40). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
-   cases with the other eight, the same. */
-longlong swvVec3Array_Free(uint8 *array,uint8 *items)
+   (swv_vec_delete with 12 and swvVec3_Destroy, a tail jump); array is not read. Ghidra had read a 64-bit
+   value from it. Evidence: 0x01009d28 - 0x01009d3c (`mov r0, r1`, `mov r3, #0`, `mov r1, #0xc`, `b
+   0x01000474`; the literal 0x01009d40). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the other eight, the same. */
+void swvVec3Array_Free(uint8 *array,uint8 *items)
 
 {
-  return FUN_01000474((int)items,0xc,ADDRESS_OF_swvVec3_Destroy_OFFSET_4 + 0x1009d3c,0);
+  swv_vec_delete(items,0xc,ADDRESS_OF_swvVec3_Destroy_OFFSET_4 + 0x1009d3c,0);
 }
 
 /* ==== 0x01009D4C  (file offset 0x09D4C)  FUN_01009d4c ================================================ */
@@ -8220,12 +8204,12 @@ void FUN_01009d4c(int param_1,void *param_2)
 /* ==== 0x01009D54  (file offset 0x09D54)  FUN_01009d54 ================================================ */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002518 +0x10;
    written from its disassembly (0x01009d54 - 0x01009d68). Destroys the array param_2 of 0x44-byte
-   elements and frees it (FUN_01000474 with the element destructor, a tail jump). param_1 (the object)
+   elements and frees it (swv_vec_delete with the element destructor, a tail jump). param_1 (the object)
    is not read. */
-longlong FUN_01009d54(int param_1,int param_2)
+void FUN_01009d54(int param_1,int param_2)
 
 {
-  return FUN_01000474(param_2,0x44,ADDRESS_OF_swvClipVertex_Destroy_OFFSET + 0x1009d68,0);
+  swv_vec_delete((uint8 *)param_2,0x44,ADDRESS_OF_swvClipVertex_Destroy_OFFSET + 0x1009d68,0);
 }
 
 /* ==== 0x01009D70  (file offset 0x09D70)  FUN_01009d70 ================================================ */
@@ -8264,12 +8248,12 @@ void FUN_01009d80(int param_1,void *param_2)
 /* ==== 0x01009D88  (file offset 0x09D88)  FUN_01009d88 ================================================ */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002570 +0x10;
    written from its disassembly (0x01009d88 - 0x01009d9c). Destroys the array param_2 of 0xc-byte
-   elements and frees it (FUN_01000474 with the element destructor, a tail jump). param_1 (the object)
+   elements and frees it (swv_vec_delete with the element destructor, a tail jump). param_1 (the object)
    is not read. */
-longlong FUN_01009d88(int param_1,int param_2)
+void FUN_01009d88(int param_1,int param_2)
 
 {
-  return FUN_01000474(param_2,0xc,ADDRESS_OF_swvVertexStageVector_Destroy_OFFSET + 0x1009d9c,0);
+  swv_vec_delete((uint8 *)param_2,0xc,ADDRESS_OF_swvVertexStageVector_Destroy_OFFSET + 0x1009d9c,0);
 }
 
 /* ==== 0x01009DA4  (file offset 0x09DA4)  FUN_01009da4 ================================================ */
@@ -8308,23 +8292,23 @@ void FUN_01009db4(int param_1,void *param_2)
 /* ==== 0x01009DBC  (file offset 0x09DBC)  FUN_01009dbc ================================================ */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x010025C0 +0x10;
    written from its disassembly (0x01009dbc - 0x01009dd0). Destroys the array param_2 of 0x90-byte
-   elements and frees it (FUN_01000474 with the element destructor, a tail jump). param_1 (the object)
+   elements and frees it (swv_vec_delete with the element destructor, a tail jump). param_1 (the object)
    is not read. */
-longlong FUN_01009dbc(int param_1,int param_2)
+void FUN_01009dbc(int param_1,int param_2)
 
 {
-  return FUN_01000474(param_2,0x90,ADDRESS_OF_swvRendererLight_Destroy_OFFSET + 0x1009dd0,0);
+  swv_vec_delete((uint8 *)param_2,0x90,ADDRESS_OF_swvRendererLight_Destroy_OFFSET + 0x1009dd0,0);
 }
 
 /* ==== 0x01009DE0  (file offset 0x09DE0)  FUN_01009de0 ================================================ */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x010025E8 +0x10;
    written from its disassembly (0x01009de0 - 0x01009df4). Destroys the array param_2 of 0x18-byte
-   elements and frees it (FUN_01000474 with the element destructor, a tail jump). param_1 (the object)
+   elements and frees it (swv_vec_delete with the element destructor, a tail jump). param_1 (the object)
    is not read. */
-longlong FUN_01009de0(int param_1,int param_2)
+void FUN_01009de0(int param_1,int param_2)
 
 {
-  return FUN_01000474(param_2,0x18,ADDRESS_OF_swvRaySegment_Destroy_OFFSET + 0x1009df4,0);
+  swv_vec_delete((uint8 *)param_2,0x18,ADDRESS_OF_swvRaySegment_Destroy_OFFSET + 0x1009df4,0);
 }
 
 /* ==== 0x01009DFC  (file offset 0x09DFC)  FUN_01009dfc ================================================ */
@@ -8341,12 +8325,12 @@ void FUN_01009dfc(int param_1,void *param_2)
 /* ==== 0x01009E04  (file offset 0x09E04)  FUN_01009e04 ================================================ */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002614 +0x10;
    written from its disassembly (0x01009e04 - 0x01009e18). Destroys the array param_2 of 0x90-byte
-   elements and frees it (FUN_01000474 with the element destructor, a tail jump). param_1 (the object)
+   elements and frees it (swv_vec_delete with the element destructor, a tail jump). param_1 (the object)
    is not read. */
-longlong FUN_01009e04(int param_1,int param_2)
+void FUN_01009e04(int param_1,int param_2)
 
 {
-  return FUN_01000474(param_2,0x90,ADDRESS_OF_FUNCTION_0102c590_OFFSET + 0x1009e18,0);
+  swv_vec_delete((uint8 *)param_2,0x90,ADDRESS_OF_FUNCTION_0102c590_OFFSET + 0x1009e18,0);
 }
 
 /* ==== 0x01009E20  (file offset 0x09E20)  FUN_01009e20 ================================================ */
@@ -8363,12 +8347,12 @@ void FUN_01009e20(int param_1,void *param_2)
 /* ==== 0x01009E28  (file offset 0x09E28)  FUN_01009e28 ================================================ */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x0100263C +0x10;
    written from its disassembly (0x01009e28 - 0x01009e3c). Destroys the array param_2 of 0x4c-byte
-   elements and frees it (FUN_01000474 with the element destructor, a tail jump). param_1 (the object)
+   elements and frees it (swv_vec_delete with the element destructor, a tail jump). param_1 (the object)
    is not read. */
-longlong FUN_01009e28(int param_1,int param_2)
+void FUN_01009e28(int param_1,int param_2)
 
 {
-  return FUN_01000474(param_2,0x4c,ADDRESS_OF_FUNCTION_0102c59c_OFFSET + 0x1009e3c,0);
+  swv_vec_delete((uint8 *)param_2,0x4c,ADDRESS_OF_FUNCTION_0102c59c_OFFSET + 0x1009e3c,0);
 }
 
 /* ==== 0x01009E44  (file offset 0x09E44)  FUN_01009e44 ================================================ */
@@ -18063,7 +18047,8 @@ void FUN_01015ce8(undefined4 param_1,int param_2,int *param_3)
                 local_104[local_104[3]] = (uint)*(ushort *)(local_ec + local_104[local_104[3]] * 2);
                 local_104[2] = (uint)*(ushort *)(local_ec + (local_f0 + 1) * 2);
               }
-              FUN_01000388(auStack_128,local_38,0xc,ADDRESS_OF_swvVec3_Construct_OFFSET_2 + 0x1015fd4);
+              swv_vec_ctor(auStack_128,(uint8 *)local_38,0xc,
+                           ADDRESS_OF_swvVec3_Construct_OFFSET_2 + 0x1015fd4);
               iVar2 = 2 - local_104[3];
               for (uVar4 = local_104[3]; (int)uVar4 < 3; uVar4 = iVar2 + uVar4) {
                 uVar9 = local_104[uVar4];
@@ -18130,7 +18115,8 @@ LAB_0101610c:
                         FUN_01025d30(auStack_180,local_64 + uVar4 * 0xc + 0x58);
                         uVar8 = (undefined4)swvTransformable_GetCompositeMatrix((uint8 *)iVar10);
                         FUN_0101749c(auStack_180,uVar8);
-                        FUN_01000388(auStack_1a4,local_3c,0xc,ADDRESS_OF_swvVec3_Construct_OFFSET_3 + 0x10162ac);
+                        swv_vec_ctor(auStack_1a4,(uint8 *)local_3c,0xc,
+                                     ADDRESS_OF_swvVec3_Construct_OFFSET_3 + 0x10162ac);
                         iVar2 = 0;
                         do {
                           uVar12 = local_104[iVar2];
@@ -18179,7 +18165,7 @@ LAB_0101610c:
                         uVar8 = swv_fdiv(local_1b8,uVar8);
                         iVar2 = ADDRESS_OF_swvVec3_Destroy_OFFSET + 0x1016444;
                         *(undefined4 *)(iVar10 + uVar4 * 4 + 0x20) = uVar8;
-                        FUN_010003cc(auStack_18c,local_44,0xfffffff4,iVar2);
+                        swv_vec_dtor(auStack_18c,(uint8 *)local_44,-12,iVar2);
                       }
                       uVar4 = uVar4 + 1;
                     } while ((int)uVar4 < 2);
@@ -18200,7 +18186,8 @@ LAB_0101610c:
                       swv_Vec3Copy(&local_148,auStack_16c);
                     }
                     else {
-                      FUN_01000388(auStack_16c,local_48,0xc,ADDRESS_OF_swvVec3_Construct_OFFSET_4 + 0x101648c);
+                      swv_vec_ctor(auStack_16c,(uint8 *)local_48,0xc,
+                                   ADDRESS_OF_swvVec3_Construct_OFFSET_4 + 0x101648c);
                       iVar10 = 0;
                       do {
                         uVar4 = local_104[iVar10];
@@ -18229,7 +18216,8 @@ LAB_0101610c:
                                          (uint32)local_13c);
                       swv_Vec3Add(&local_1b4,auStack_190,local_1b0 + 2);
                       swv_Vec3Copy(&local_148,&local_1b4);
-                      FUN_010003cc(local_5c,local_50,0xfffffff4,ADDRESS_OF_swvVec3_Destroy_OFFSET_2 + 0x1016598);
+                      swv_vec_dtor((uint8 *)local_5c,(uint8 *)local_50,-12,
+                                   ADDRESS_OF_swvVec3_Destroy_OFFSET_2 + 0x1016598);
                     }
                     FUN_010263e8(&local_148);
                     swv_Vec3Copy(*(int *)(param_2 + 0x34) + 0x28,&local_148);
@@ -18252,7 +18240,8 @@ LAB_0101610c:
                 }
               }
               local_f0 = local_f0 + local_12c;
-              FUN_010003cc(local_60,local_58,0xfffffff4,ADDRESS_OF_swvVec3_Destroy_OFFSET_3 + 0x101662c);
+              swv_vec_dtor((uint8 *)local_60,(uint8 *)local_58,-12,
+                           ADDRESS_OF_swvVec3_Destroy_OFFSET_3 + 0x101662c);
             }
           }
         }
@@ -33488,8 +33477,8 @@ void swvObject3D_Construct(uint8 *object)
 
 /* ==== 0x01027C84  (file offset 0x27C84)  swvVec3_Construct =========================================== */
 /* GUESS: name. The constructor of the engine's 12-byte x, y, z vectors (swvVec3_Destroy is the
-   destructor), reached only by address: swvVec3Array_Allocate hands it to FUN_01000414 and FUN_01015ce8 to
-   FUN_01000388 for its work vectors. With vector NULL a new one is allocated (helper_malloc(12); NULL
+   destructor), reached only by address: swvVec3Array_Allocate hands it to swv_vec_new and FUN_01015ce8 to
+   swv_vec_ctor for its work vectors. With vector NULL a new one is allocated (helper_malloc(12); NULL
    returned when that fails); its three words are zeroed and the vector returned. Ghidra had made it void.
    Evidence: 0x01027c84 - 0x01027cb0 (`cmp r0, #0` / `bne`, `mov r0, #0xc` / `bl 0x0102cbf8` / `cmp r0, #0`
    / `popeq`, `str r1, [r0]` / `[r0, #4]` / `[r0, #8]` with r1 0, r0 kept). Verified against the binary
@@ -33974,7 +33963,8 @@ undefined8 FUN_01028464(int *param_1,int param_2,int param_3,int param_4)
   swvProceduralImage_ConstructArray((uint8 *)(param_1 + 0x22));
   swvProceduralImage_ConstructArray((uint8 *)(param_1 + 0x28));
   swvProceduralImage_ConstructArray((uint8 *)(param_1 + 0x2e));
-  FUN_01000388(param_1 + 0x58,param_1 + 100,0xc,ADDRESS_OF_FUNCTION_010294dc_OFFSET + 0x10284fc);
+  swv_vec_ctor((uint8 *)(param_1 + 0x58),(uint8 *)(param_1 + 100),0xc,
+               ADDRESS_OF_FUNCTION_010294dc_OFFSET + 0x10284fc);
   param_1[100] = 0;
   iVar1 = WORD_HEXADECIMAL_31417926;
   param_1[0x65] = 1;
@@ -34175,7 +34165,7 @@ int * FUN_01028898(int *param_1,undefined4 param_2,undefined4 param_3,undefined4
   iVar1 = INTEGER_MINUS_3168;
   param_1[0x13] = 0;
   param_1[0x14] = 0;
-  FUN_01000388(param_1 + 0x16,param_1 + 0x1c,0xc,iVar1 + 0x10288e4,param_4);
+  swv_vec_ctor((uint8 *)(param_1 + 0x16),(uint8 *)(param_1 + 0x1c),0xc,iVar1 + 0x10288e4);
   param_1[7] = 0;
   param_1[8] = -1;
   param_1[9] = 0;
@@ -34493,7 +34483,8 @@ int * FUN_01028d2c(int *param_1,undefined4 param_2,undefined4 param_3,undefined4
   FUN_01028bb0(param_1 + 0x147);
   FUN_01028bb0(param_1 + 0x18c);
   piVar2 = param_1 + 0x25b;
-  FUN_01000388(param_1 + 0x1d1,piVar2,0x114,ADDRESS_OF_FUNCTION_01028bb0_OFFSET + 0x1028e28,param_4);
+  swv_vec_ctor((uint8 *)(param_1 + 0x1d1),(uint8 *)piVar2,0x114,
+               ADDRESS_OF_FUNCTION_01028bb0_OFFSET + 0x1028e28);
   param_1[0x25c] = 0;
   iVar1 = WORD_HEXADECIMAL_FFFD9154;
   *piVar2 = iVar3;
@@ -34523,7 +34514,7 @@ int * FUN_01028d2c(int *param_1,undefined4 param_2,undefined4 param_3,undefined4
   iVar1 = INTEGER_MINUS_4376;
   param_1[0x26f] = 0;
   param_1[0x270] = 0;
-  FUN_01000388(param_1 + 0x271,param_1 + 0x2b6,0x5c,iVar1 + 0x1028ed4);
+  swv_vec_ctor((uint8 *)(param_1 + 0x271),(uint8 *)(param_1 + 0x2b6),0x5c,iVar1 + 0x1028ed4);
   param_1[0x2b6] = 0;
   param_1[0x2b7] = 0;
   param_1[0x2b8] = 0;
@@ -35243,7 +35234,7 @@ void swvObject3D_Destroy(uint8 *object,int32 deleting)
    engine dynamic array of 0x18-byte ray segments (pick +8: vtable 0x010025E8, slot +0
    swvRaySegmentArray_Destroy; items +0xc, count +0x10, capacity +0x14); at +0x18 the current ray segment
    (FUN_01029878 zeroes it). Destroys the segment at +0x18 (swvRaySegment_Destroy, deleting 0); tears the
-   stack's array down inline (its vtable stored, FUN_01000474 with the element size 0x18 and
+   stack's array down inline (its vtable stored, swv_vec_delete with the element size 0x18 and
    swvRaySegment_Destroy on the items and, when the count is -1, swvArray_Reserve's move under way, on the
    new buffer at +0x14); then the root table 0x0100203C at +8, +4 and +0 (its own vtable is not stored
    first) and, when deleting is set, the pick state freed (helper_free's second entry, 0x0102990c; a tail
@@ -35262,9 +35253,9 @@ void swvPickState_Destroy(uint8 *pick,int32 deleting)
   swvRaySegment_Destroy((uint32 *)(pick + 0x18),0);
   destroy = ADDRESS_OF_swvRaySegment_Destroy_OFFSET_4 + 0x1029afc;
   *(uint32 *)(pick + 8) = DATA_AT_010025E8_OFFSET_2 + 0x1029aec;
-  FUN_01000474(*(int *)(pick + 0xc),0x18,destroy,0);
+  swv_vec_delete(*(uint8 **)(pick + 0xc),0x18,destroy,0);
   if (*(int32 *)(pick + 0x10) == -1)
-    FUN_01000474(*(int *)(pick + 0x14),0x18,destroy,0);
+    swv_vec_delete(*(uint8 **)(pick + 0x14),0x18,destroy,0);
   base = DATA_AT_0100203C_OFFSET_17 + 0x1029b30;
   *(uint32 *)(pick + 8) = base;
   *(uint32 *)(pick + 4) = base;
@@ -35311,9 +35302,9 @@ void FUN_01029b74(int *param_1,int param_2)
 
 /* ==== 0x01029BF4  (file offset 0x29BF4)  swvVec3_Destroy ============================================= */
 /* GUESS: name. The element destructor of the engine's 12-byte x, y, z vectors (constructor
-   swvVec3_Construct, which zeroes the three words): reached only by address, through FUN_01000474
+   swvVec3_Construct, which zeroes the three words): reached only by address, through swv_vec_delete
    (swvVec3Array_Destroy, its slot +0x10 swvVec3Array_Free, swvRenderer_Destroy's +0x97c,
-   swvSkinnedMesh_Destroy's work buffer) and FUN_010003cc (the VertexBuffer's texture coordinate biases,
+   swvSkinnedMesh_Destroy's work buffer) and swv_vec_dtor (the VertexBuffer's texture coordinate biases,
    swvVertexBuffer_Destroy; FUN_01015ce8's work vectors). A vector has nothing to clean up: it is freed
    when deleting is set (helper_free's third entry, 0x01029910; a tail jump at 0x01029bf8), as
    swv_Matrix4Destroy. Evidence: 0x01029bf4 - 0x01029bfc (`cmp r1, #0` / `bne 0x01029910` / `bx lr`).
@@ -35475,7 +35466,7 @@ void swvTransform_Destroy(uint8 *transform,int32 deleting)
 /* ==== 0x01029E04  (file offset 0x29E04)  swvRendererVertex_Destroy =================================== */
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), reached only by address: the element destructor
-   swvRenderer_Destroy hands FUN_010003cc for the renderer's three 0x5c-byte renderer vertices (+0x9c4,
+   swvRenderer_Destroy hands swv_vec_dtor for the renderer's three 0x5c-byte renderer vertices (+0x9c4,
    +0xa20, +0xa7c; swv_types.h, the renderer's clipping). A vertex has nothing to clean up: it is freed
    when deleting is set (helper_free's third entry, 0x01029910; a tail jump at 0x01029e08), as
    swv_Matrix4Destroy. Evidence: 0x01029e04 - 0x01029e0c (`cmp r1, #0` / `bne 0x01029910` / `bx lr`).
@@ -35598,11 +35589,11 @@ void swvBackground_Destroy(uint8 *background,int32 deleting)
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), reached only by address: the element destructor of the
    renderer's clip vertex array (+0x10c, vtable 0x01002518; 0x44-byte clip vertices, swv_types.h;
-   swvRenderer_Destroy and the array's slot +0x10 FUN_01009d54 hand it to FUN_01000474). A clip vertex has
-   nothing to clean up: it is freed when deleting is set (helper_free's third entry, 0x01029910; a tail
+   swvRenderer_Destroy and the array's slot +0x10 FUN_01009d54 hand it to swv_vec_delete). A clip vertex
+   has nothing to clean up: it is freed when deleting is set (helper_free's third entry, 0x01029910; a tail
    jump at 0x01029fc0), as swv_Matrix4Destroy. Evidence: 0x01029fbc - 0x01029fc4 (`cmp r1, #0` / `bne
-   0x01029910` / `bx lr`). Verified against the binary under emulation (unicorn, callees stubbed):
-   4,000 cases with the other six, the same. */
+   0x01029910` / `bx lr`). Verified against the binary under emulation (unicorn, callees stubbed): 4,000
+   cases with the other six, the same. */
 void swvClipVertex_Destroy(uint8 *vertex,int32 deleting)
 
 {
@@ -35643,7 +35634,7 @@ void swvByteString_Destroy(uint8 *string,int32 deleting)
    bytes on at +4); the renderer (+0xa8) deleted (its slot +0 with deleting 1) and cleared; the current
    camera (+0xac) released (swv_NativeRelease on its +4) when set, then each light of the light array
    (+0xf4: items +0xf8, count +0xfc, reloaded each time) the same way; the light transform array (+0x104)
-   torn down inline (swvGraphics3DLightTransformArray_Destroy's body: FUN_01000474 with 0x44 and
+   torn down inline (swvGraphics3DLightTransformArray_Destroy's body: swv_vec_delete with 0x44 and
    swv_Matrix4Destroy on the items +0x108 and, when +0x10c is -1, on +0x110), then the light array's
    (swvGraphics3DLightArray_Destroy's body: helper_free on +0xf8 and, when +0xfc is -1, on +0x100), each
    ending with the root table 0x0100203C; then the base class's second table 0x01001E5C at +4, the root
@@ -35685,9 +35676,9 @@ void swvGraphics3D_Destroy(uint8 *g3d,int32 deleting)
   }
   destroy = ADDRESS_OF_swv_Matrix4Destroy_OFFSET_2 + 0x102a09c;
   *(uint32 *)(g3d + 0x104) = DATA_AT_010023E4_OFFSET_2 + 0x102a08c;
-  FUN_01000474(*(int *)(g3d + 0x108),0x44,destroy,0);
+  swv_vec_delete(*(uint8 **)(g3d + 0x108),0x44,destroy,0);
   if (*(int32 *)(g3d + 0x10c) == -1)
-    FUN_01000474(*(int *)(g3d + 0x110),0x44,destroy,0);
+    swv_vec_delete(*(uint8 **)(g3d + 0x110),0x44,destroy,0);
   base = DATA_AT_0100203C_OFFSET_46 + 0x102a0d0;
   *(uint32 *)(g3d + 0x104) = base;
   *(uint32 *)(g3d + 0xf4) = DATA_AT_010023F8_OFFSET_2 + 0x102a0e0;
@@ -35744,8 +35735,8 @@ void swvIndexBuffer_Destroy(uint8 *buffer,int32 deleting)
    (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x0100206C: the procedural
    image's destructor (swv_types.h, the procedural image; constructor FUN_01028464). Its tables stored
    again (0x0100206C at +0, 8 bytes on at +4, 0x34 bytes on, 0x010020A0, at the random generator +0x48);
-   its four 12-byte entries at +0x160 .. +0x184 destroyed from the last (FUN_010003cc from +0x184 down to
-   +0x154, step -12, with swvProceduralImageEntry_Destroy; FUN_01000388 constructs them, FUN_010294dc
+   its four 12-byte entries at +0x160 .. +0x184 destroyed from the last (swv_vec_dtor from +0x184 down to
+   +0x154, step -12, with swvProceduralImageEntry_Destroy; swv_vec_ctor constructs them, FUN_010294dc
    each); the four array holders destroyed, the last first (swvProceduralImage_DestroyArray on +0xb8,
    +0xa0, +0x88, +0x70, deleting 0); the random generator (FUN_0102a6d8, 0); the Image2D part
    (FUN_01029914, the Image2D destructor, 0) and, when deleting is set, the image freed (helper_free's
@@ -35764,7 +35755,7 @@ void swvProceduralImage_Destroy(uint8 *image,int32 deleting)
   *(uint32 *)image = table;
   *(uint32 *)(image + 0x48) = table + 0x34;
   *(uint32 *)(image + 4) = table + 8;
-  FUN_010003cc((int)(image + 0x184),(int)(image + 0x154),-12,destroy);
+  swv_vec_dtor(image + 0x184,image + 0x154,-12,destroy);
   swvProceduralImage_DestroyArray(image + 0xb8,0);
   swvProceduralImage_DestroyArray(image + 0xa0,0);
   swvProceduralImage_DestroyArray(image + 0x88,0);
@@ -35839,7 +35830,7 @@ void swvM3GParser_Destroy(uint8 *parser,int32 deleting)
    destructor (swv_types.h, Mesh and the SkinnedMesh skinning data; its tables stored by FUN_0100e810). Its
    two tables stored again; the skinned VertexBuffer (+0x100) released (swv_NativeRelease on its +4) when
    set; then its five engine arrays torn down inline, each with its vtable stored, its items destroyed
-   (FUN_01000474 with the element size and destructor, deleting 0) or freed, the new buffer too when the
+   (swv_vec_delete with the element size and destructor, deleting 0) or freed, the new buffer too when the
    count is -1 (swvArray_Reserve's move under way), and the base array destructor (swvArray_Destroy, 0):
    the work buffer (+0x104, vtable 0x010024DC, 12-byte x, y, z entries, swvVec3_Destroy), the vertices'
    bone-set indices (+0xe0, vtable 0x01001FC0, halfwords, freed), the bone sets (+0xd0, vtable 0x0100263C,
@@ -35867,9 +35858,9 @@ void swvSkinnedMesh_Destroy(uint8 *mesh,int32 deleting)
     swv_NativeRelease(skinned + 4);
   destroy = ADDRESS_OF_swvVec3_Destroy_OFFSET_6 + 0x102a344;
   *(uint32 *)(mesh + 0x104) = DATA_AT_010024DC_OFFSET_4 + 0x102a334;
-  FUN_01000474(*(int *)(mesh + 0x108),0xc,destroy,0);
+  swv_vec_delete(*(uint8 **)(mesh + 0x108),0xc,destroy,0);
   if (*(int32 *)(mesh + 0x10c) == -1)
-    FUN_01000474(*(int *)(mesh + 0x110),0xc,destroy,0);
+    swv_vec_delete(*(uint8 **)(mesh + 0x110),0xc,destroy,0);
   swvArray_Destroy(mesh + 0x104,0);
   *(uint32 *)(mesh + 0xe0) = DATA_AT_01001FC0_OFFSET_6 + 0x102a388;
   helper_free(*(void **)(mesh + 0xe4));
@@ -35878,9 +35869,9 @@ void swvSkinnedMesh_Destroy(uint8 *mesh,int32 deleting)
   swvArray_Destroy(mesh + 0xe0,0);
   destroy = ADDRESS_OF_swvSkinBoneSet_Destroy_OFFSET + 0x102a3cc;
   *(uint32 *)(mesh + 0xd0) = DATA_AT_0100263C_OFFSET_3 + 0x102a3bc;
-  FUN_01000474(*(int *)(mesh + 0xd4),0x4c,destroy,0);
+  swv_vec_delete(*(uint8 **)(mesh + 0xd4),0x4c,destroy,0);
   if (*(int32 *)(mesh + 0xd8) == -1)
-    FUN_01000474(*(int *)(mesh + 0xdc),0x4c,destroy,0);
+    swv_vec_delete(*(uint8 **)(mesh + 0xdc),0x4c,destroy,0);
   swvArray_Destroy(mesh + 0xd0,0);
   *(uint32 *)(mesh + 0xc0) = DATA_AT_01002600_OFFSET_3 + 0x102a410;
   helper_free(*(void **)(mesh + 0xc4));
@@ -35889,9 +35880,9 @@ void swvSkinnedMesh_Destroy(uint8 *mesh,int32 deleting)
   swvArray_Destroy(mesh + 0xc0,0);
   destroy = ADDRESS_OF_swvSkinBoneEntry_Destroy_OFFSET + 0x102a454;
   *(uint32 *)(mesh + 0xb0) = DATA_AT_01002614_OFFSET_3 + 0x102a444;
-  FUN_01000474(*(int *)(mesh + 0xb4),0x90,destroy,0);
+  swv_vec_delete(*(uint8 **)(mesh + 0xb4),0x90,destroy,0);
   if (*(int32 *)(mesh + 0xb8) == -1)
-    FUN_01000474(*(int *)(mesh + 0xbc),0x90,destroy,0);
+    swv_vec_delete(*(uint8 **)(mesh + 0xbc),0x90,destroy,0);
   swvArray_Destroy(mesh + 0xb0,0);
   swvMesh_Destroy(mesh,0);
   if (deleting != 0)
@@ -36023,7 +36014,7 @@ void FUN_0102a6d8(int *param_1,int param_2)
    again; its VertexArrays released (swv_NativeRelease on their +4) when set: the positions (+0x24), the
    normals (+0x28), the colours (+0x2c) and the two texture coordinate units (+0x30, +0x34, a loop of two);
    the texture coordinates' two biases (3 floats each, +0x58 and +0x64) destroyed from the last
-   (FUN_010003cc from +0x64 down to +0x4c, step -12, with swvVec3_Destroy); the Object3D part
+   (swv_vec_dtor from +0x64 down to +0x4c, step -12, with swvVec3_Destroy); the Object3D part
    (swvObject3D_Destroy, 0) and, when deleting is set, the buffer freed (helper_free's second entry,
    0x0102990c; a tail jump at 0x0102a798). Evidence: 0x0102a6f4 - 0x0102a79c (`str r0, [r4]` / `str r0,
    [r4, #4]`, `ldr r0, [r4, #0x24]` / `#0x28` / `#0x2c` each with `addne r0, r0, #4` / `blne 0x01019f28`,
@@ -36054,7 +36045,7 @@ void swvVertexBuffer_Destroy(uint8 *buffer,int32 deleting)
     if (array != NULL)
       swv_NativeRelease(array + 4);
   }
-  FUN_010003cc((int)(buffer + 0x64),(int)(buffer + 0x4c),-12,
+  swv_vec_dtor(buffer + 0x64,buffer + 0x4c,-12,
                ADDRESS_OF_swvVec3_Destroy_OFFSET_7 + 0x102a774);
   swvObject3D_Destroy(buffer,0);
   if (deleting != 0)
@@ -36112,7 +36103,7 @@ void swvSwerveIdentifier_Destroy(uint8 *identifier,int32 deleting)
    (CreateHandWrittenFunctions.java makes it), reached only by address: the element destructor of the
    vertex stage's two arrays of 12-byte vectors (its +0x90 and +0xa0, vtable 0x01002570;
    swvVertexStageVectorArray_Destroy, swvVertexStage_Destroy and the array's slot +0x10 FUN_01009d88 hand
-   it to FUN_01000474). A vector (three 32-bit fixed-point words, x, y, z; swvVertexStage_Vertex) has
+   it to swv_vec_delete). A vector (three 32-bit fixed-point words, x, y, z; swvVertexStage_Vertex) has
    nothing to clean up: it is freed when deleting is set (helper_free's third entry, 0x01029910; a tail
    jump at 0x0102a844), as swv_Matrix4Destroy. Evidence: 0x0102a840 - 0x0102a848 (`cmp r1, #0` / `bne
    0x01029910` / `bx lr`). Verified against the binary under emulation (unicorn, callees stubbed):
@@ -36329,7 +36320,7 @@ void swvDoublewordArray_Destroy(uint8 *array,int32 deleting)
    swvVertexStageEntryArray_Destroy's body), the done bytes (+0xd0, a byte array, 0x01001FAC), two word
    arrays (+0xc0 and +0xb0, the w words, vtable 0x01001EFC: helper_free on the items and, when the count is
    -1, on the new buffer) and the two arrays of 12-byte vectors (+0xa0, and +0x90 the transformed vertices,
-   vtable 0x01002570, swvVertexStageVectorArray_Destroy's body: FUN_01000474 with 12 and
+   vtable 0x01002570, swvVertexStageVectorArray_Destroy's body: swv_vec_delete with 12 and
    swvVertexStageVector_Destroy on the items and, when the count is -1, on the new buffer). The stage's own
    table is not replaced by the root's. When deleting is set the stage is freed (helper_free's third entry,
    0x01029910; a tail jump at 0x0102ac68). Evidence: 0x0102ab04 - 0x0102ac6c (`str r0, [r4]`, `str r0, [r4,
@@ -36370,14 +36361,14 @@ void swvVertexStage_Destroy(uint8 *stage,int32 deleting)
   table = DATA_AT_01002570_OFFSET_2 + 0x102abdc;
   *(uint32 *)(stage + 0xa0) = table;
   destroy = ADDRESS_OF_swvVertexStageVector_Destroy_OFFSET_2 + 0x102abec;
-  FUN_01000474(*(int *)(stage + 0xa4),0xc,destroy,0);
+  swv_vec_delete(*(uint8 **)(stage + 0xa4),0xc,destroy,0);
   if (*(int32 *)(stage + 0xa8) == -1)
-    FUN_01000474(*(int *)(stage + 0xac),0xc,destroy,0);
+    swv_vec_delete(*(uint8 **)(stage + 0xac),0xc,destroy,0);
   *(uint32 *)(stage + 0xa0) = base;
   *(uint32 *)(stage + 0x90) = table;
-  FUN_01000474(*(int *)(stage + 0x94),0xc,destroy,0);
+  swv_vec_delete(*(uint8 **)(stage + 0x94),0xc,destroy,0);
   if (*(int32 *)(stage + 0x98) == -1)
-    FUN_01000474(*(int *)(stage + 0x9c),0xc,destroy,0);
+    swv_vec_delete(*(uint8 **)(stage + 0x9c),0xc,destroy,0);
   *(uint32 *)(stage + 0x90) = base;
   if (deleting != 0)
     helper_free(stage);
@@ -36417,13 +36408,13 @@ void swvKeyframeSequence_Destroy(uint8 *sequence,int32 deleting)
    of the engine vtable 0x01002398: the renderer's destructor (constructor FUN_01028d2c; swv_types.h, the
    renderer; swvGraphics3D_Destroy deletes it). Its table stored again; the objects at +8 (the raster) and
    +0x9a8 deleted (their slot +0 with 1) when set; the three renderer vertices (+0xa7c down to +0x9c4, 0x5c
-   bytes) destroyed (FUN_010003cc with swvRendererVertex_Destroy); then its arrays torn down inline, each
+   bytes) destroyed (swv_vec_dtor with swvRendererVertex_Destroy); then its arrays torn down inline, each
    ending with the root table 0x0100203C: +0x9ac (a halfword array, vtable 0x01001FC0), the light list
-   (+0x98c, vtable 0x010025C0: FUN_01000474 with 0x90 and swvRendererLight_Destroy on the items and, when
+   (+0x98c, vtable 0x010025C0: swv_vec_delete with 0x90 and swvRendererLight_Destroy on the items and, when
    the count is -1, on the new buffer), +0x97c (vtable 0x010024DC, 12-byte elements, swvVec3_Destroy) and
    +0x96c (a byte array, 0x01001FAC); its five vertex stages destroyed (swvVertexStage_Destroy, deleting
-   0): the array of two at +0x744 (FUN_010003cc from +0x858 down) and the three at +0x630, +0x51c and
-   +0x408; the clip vertex array (+0x10c, vtable 0x01002518: FUN_01000474 with 0x44 and
+   0): the array of two at +0x744 (swv_vec_dtor from +0x858 down) and the three at +0x630, +0x51c and
+   +0x408; the clip vertex array (+0x10c, vtable 0x01002518: swv_vec_delete with 0x44 and
    swvClipVertex_Destroy) and the render list (+0x10, vtable 0x01002650: helper_free on the items and the
    new buffer) torn down the same way; then the root table at +0 and, when deleting is set, the renderer
    freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102af6c). Evidence: 0x0102ad0c -
@@ -36454,7 +36445,7 @@ void swvRenderer_Destroy(uint8 *renderer,int32 deleting)
     /* engine virtual call, slot +0x0: the object's destructor, deleting (1) */
     (*(code *)(*(int32 *)vtable + vtable))(object,1);
   }
-  FUN_010003cc((int)(renderer + 0xa7c),(int)(renderer + 0x968),-0x5c,
+  swv_vec_dtor(renderer + 0xa7c,renderer + 0x968,-0x5c,
                ADDRESS_OF_swvRendererVertex_Destroy_OFFSET + 0x102ad70);
   *(uint32 *)(renderer + 0x9ac) = DATA_AT_01001FC0_OFFSET_5 + 0x102ad98;
   helper_free(*(void **)(renderer + 0x9b0));
@@ -36464,31 +36455,31 @@ void swvRenderer_Destroy(uint8 *renderer,int32 deleting)
   *(uint32 *)(renderer + 0x9ac) = base;
   *(uint32 *)(renderer + 0x98c) = DATA_AT_010025C0_OFFSET_2 + 0x102add0;
   destroy = ADDRESS_OF_swvRendererLight_Destroy_OFFSET_2 + 0x102ade0;
-  FUN_01000474(*(int *)(renderer + 0x990),0x90,destroy,0);
+  swv_vec_delete(*(uint8 **)(renderer + 0x990),0x90,destroy,0);
   if (*(int32 *)(renderer + 0x994) == -1)
-    FUN_01000474(*(int *)(renderer + 0x998),0x90,destroy,0);
+    swv_vec_delete(*(uint8 **)(renderer + 0x998),0x90,destroy,0);
   *(uint32 *)(renderer + 0x98c) = base;
   *(uint32 *)(renderer + 0x97c) = DATA_AT_010024DC_OFFSET_3 + 0x102ae24;
   destroy = ADDRESS_OF_swvVec3_Destroy_OFFSET_5 + 0x102ae34;
-  FUN_01000474(*(int *)(renderer + 0x980),0xc,destroy,0);
+  swv_vec_delete(*(uint8 **)(renderer + 0x980),0xc,destroy,0);
   if (*(int32 *)(renderer + 0x984) == -1)
-    FUN_01000474(*(int *)(renderer + 0x988),0xc,destroy,0);
+    swv_vec_delete(*(uint8 **)(renderer + 0x988),0xc,destroy,0);
   *(uint32 *)(renderer + 0x97c) = base;
   *(uint32 *)(renderer + 0x96c) = DATA_AT_01001FAC_OFFSET_8 + 0x102ae78;
   helper_free(*(void **)(renderer + 0x970));
   if (*(int32 *)(renderer + 0x974) == -1)
     helper_free(*(void **)(renderer + 0x978));
   *(uint32 *)(renderer + 0x96c) = base;
-  FUN_010003cc((int)(renderer + 0x858),(int)(renderer + 0x630),-0x114,
+  swv_vec_dtor(renderer + 0x858,renderer + 0x630,-0x114,
                ADDRESS_OF_swvVertexStage_Destroy_OFFSET + 0x102ae9c);
   swvVertexStage_Destroy(renderer + 0x630,0);
   swvVertexStage_Destroy(renderer + 0x51c,0);
   swvVertexStage_Destroy(renderer + 0x408,0);
   *(uint32 *)(renderer + 0x10c) = DATA_AT_01002518_OFFSET_2 + 0x102aef0;
   destroy = ADDRESS_OF_swvClipVertex_Destroy_OFFSET_2 + 0x102af00;
-  FUN_01000474(*(int *)(renderer + 0x110),0x44,destroy,0);
+  swv_vec_delete(*(uint8 **)(renderer + 0x110),0x44,destroy,0);
   if (*(int32 *)(renderer + 0x114) == -1)
-    FUN_01000474(*(int *)(renderer + 0x118),0x44,destroy,0);
+    swv_vec_delete(*(uint8 **)(renderer + 0x118),0x44,destroy,0);
   *(uint32 *)(renderer + 0x10c) = base;
   *(uint32 *)(renderer + 0x10) = DATA_AT_01002650_OFFSET_2 + 0x102af40;
   helper_free(*(void **)(renderer + 0x14));
@@ -36577,23 +36568,23 @@ void swvAlignmentTrackerList_Destroy(uint8 *list,int32 deleting)
    +0x108, count +0x10c, capacity +0x110; swv_types.h, Graphics3D; made by its constructor FUN_01027eec;
    the other slots: +0x8 FUN_01008a74 moves, +0xc FUN_01003700 allocates and constructs, +0x10 FUN_01009cfc
    destroys and frees). Its vtable stored again; the matrices destroyed and their buffer freed
-   (FUN_01000474 with the element size and swv_Matrix4Destroy, deleting 0) and, when the count (+8) is -1
+   (swv_vec_delete with the element size and swv_Matrix4Destroy, deleting 0) and, when the count (+8) is -1
    (swvArray_Reserve's move under way), the new buffer at +0xc the same way; then the root table 0x0100203C
    and, when deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail jump at
    0x0102b128). Not called directly: the Graphics3D destructor swvGraphics3D_Destroy tears the array down
    inline. Evidence: 0x0102b0c0 - 0x0102b12c (`str r0, [r4]`, `mov r3, #0` / `mov r2, r5` / `mov r1, #0x44`
    / `ldr r0, [r4, #4]` / `bl 0x01000474`, `cmn r0, #1` and the same call under eq on +0xc, `str r0, [r4]`,
    `cmp r6, #0` / `movne r0, r4` / `bne 0x0102990c`). Verified against the binary under emulation (unicorn,
-   FUN_01000474 and helper_free stubbed): 1,500 cases with the other two, the same. */
+   swv_vec_delete and helper_free stubbed): 1,500 cases with the other two, the same. */
 void swvGraphics3DLightTransformArray_Destroy(uint8 *array,int32 deleting)
 
 {
   uint32 destroy = ADDRESS_OF_swv_Matrix4Destroy_OFFSET_3 + 0x102b0e8;
 
   *(uint32 *)array = DATA_AT_010023E4_OFFSET_3 + 0x102b0d8;
-  FUN_01000474(*(int *)(array + 4),0x44,destroy,0);
+  swv_vec_delete(*(uint8 **)(array + 4),0x44,destroy,0);
   if (*(int32 *)(array + 8) == -1)
-    FUN_01000474(*(int *)(array + 0xc),0x44,destroy,0);
+    swv_vec_delete(*(uint8 **)(array + 0xc),0x44,destroy,0);
   *(uint32 *)array = DATA_AT_0100203C_OFFSET_55 + 0x102b11c;
   if (deleting != 0)
     helper_free(array);
@@ -36763,7 +36754,7 @@ void swvTriangleStripArray_Destroy(uint8 *strips,int32 deleting)
    (CreateHandWrittenFunctions.java makes it), reached only by address: the element destructor of the
    renderer's light list (+0x98c, vtable 0x010025C0; 0x90-byte entries, one per light that adds to the
    draw, swvRenderer_BindLights; swvRenderer_Destroy and the array's slot +0x10 FUN_01009dbc hand it to
-   FUN_01000474). An entry has nothing to clean up: it is freed when deleting is set (helper_free's third
+   swv_vec_delete). An entry has nothing to clean up: it is freed when deleting is set (helper_free's third
    entry, 0x01029910; a tail jump at 0x0102b384), as swv_Matrix4Destroy. Evidence: 0x0102b380 - 0x0102b388
    (`cmp r1, #0` / `bne 0x01029910` / `bx lr`). Verified against the binary under emulation (unicorn,
    callees stubbed): 4,000 cases with the other six, the same. */
@@ -36882,7 +36873,7 @@ void swvCleanupFrame_Destroy(uint8 *frame,int32 deleting)
    engine vtable 0x010024DC; +8 swvVec3Array_Move moves them, +0xc swvVec3Array_Allocate allocates and
    constructs them with swvVec3_Construct, +0x10 swvVec3Array_Free destroys and frees them). Its users: the
    renderer's +0x97c and the SkinnedMesh's work buffer (+0x104, FUN_0100e810 builds it), both torn down
-   inline by their destructors. Its vtable stored again; the items (+4) destroyed and freed (FUN_01000474
+   inline by their destructors. Its vtable stored again; the items (+4) destroyed and freed (swv_vec_delete
    with 0xc and swvVec3_Destroy) and, when the count (+8) is -1 (swvArray_Reserve's move under way), the
    new buffer at +0xc the same way; then the root table 0x0100203C and, when deleting is set, the array
    freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b590). Evidence: 0x0102b524 -
@@ -36896,9 +36887,9 @@ void swvVec3Array_Destroy(uint8 *array,int32 deleting)
   uint32 destroy = ADDRESS_OF_swvVec3_Destroy_OFFSET_8 + 0x102b54c;
 
   *(uint32 *)array = DATA_AT_010024DC_OFFSET_2 + 0x102b53c;
-  FUN_01000474(*(int *)(array + 4),0xc,destroy,0);
+  swv_vec_delete(*(uint8 **)(array + 4),0xc,destroy,0);
   if (*(int32 *)(array + 8) == -1)
-    FUN_01000474(*(int *)(array + 0xc),0xc,destroy,0);
+    swv_vec_delete(*(uint8 **)(array + 0xc),0xc,destroy,0);
   *(uint32 *)array = DATA_AT_0100203C_OFFSET_25 + 0x102b584;
   if (deleting != 0)
     helper_free(array);
@@ -36956,9 +36947,9 @@ void FUN_0102b654(int *param_1,int param_2)
   
   iVar1 = INTEGER_MINUS_5824;
   *param_1 = DATA_AT_01002518_OFFSET + 0x102b66c;
-  FUN_01000474(param_1[1],0x44,iVar1 + 0x102b67c,0);
+  swv_vec_delete((uint8 *)param_1[1],0x44,iVar1 + 0x102b67c,0);
   if (param_1[2] == -1) {
-    FUN_01000474(param_1[3],0x44,iVar1 + 0x102b67c,0);
+    swv_vec_delete((uint8 *)param_1[3],0x44,iVar1 + 0x102b67c,0);
   }
   *param_1 = DATA_AT_0100203C_OFFSET_27 + 0x102b6b4;
   if (param_2 == 0) {
@@ -37139,7 +37130,7 @@ void FUN_0102b90c(int *param_1,int param_2)
 /* GUESS: name. The destructor of the vertex stage's arrays of 12-byte vectors (slot +0x0 of their engine
    vtable 0x01002570; +8 FUN_01008f4c moves them, +0xc FUN_0100385c allocates, +0x10 FUN_01009d88 frees;
    the stage's +0x90 and +0xa0, built by FUN_01028bb0, torn down inline by swvVertexStage_Destroy). Its
-   vtable stored again; the items (+4) destroyed and freed (FUN_01000474 with the element size 12 and
+   vtable stored again; the items (+4) destroyed and freed (swv_vec_delete with the element size 12 and
    swvVertexStageVector_Destroy, deleting 0) and, when the count (+8) is -1 (swvArray_Reserve's move under
    way), the new buffer at +0xc the same way; then the root table 0x0100203C and, when deleting is set, the
    array freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b9d0). Evidence: 0x0102b964 -
@@ -37154,9 +37145,9 @@ void swvVertexStageVectorArray_Destroy(uint8 *array,int32 deleting)
 
   *(uint32 *)array = DATA_AT_01002570_OFFSET + 0x102b97c;
   destroy = ADDRESS_OF_swvVertexStageVector_Destroy_OFFSET_3 + 0x102b98c;
-  FUN_01000474(*(int *)(array + 4),0xc,destroy,0);
+  swv_vec_delete(*(uint8 **)(array + 4),0xc,destroy,0);
   if (*(int32 *)(array + 8) == -1)
-    FUN_01000474(*(int *)(array + 0xc),0xc,destroy,0);
+    swv_vec_delete(*(uint8 **)(array + 0xc),0xc,destroy,0);
   *(uint32 *)array = DATA_AT_0100203C_OFFSET_33 + 0x102b9c4;
   if (deleting != 0)
     helper_free(array);
@@ -37330,9 +37321,9 @@ void FUN_0102bbf8(int *param_1,int param_2)
   
   iVar1 = INTEGER_MINUS_2208;
   *param_1 = DATA_AT_010025C0_OFFSET + 0x102bc10;
-  FUN_01000474(param_1[1],0x90,iVar1 + 0x102bc20,0);
+  swv_vec_delete((uint8 *)param_1[1],0x90,iVar1 + 0x102bc20,0);
   if (param_1[2] == -1) {
-    FUN_01000474(param_1[3],0x90,iVar1 + 0x102bc20,0);
+    swv_vec_delete((uint8 *)param_1[3],0x90,iVar1 + 0x102bc20,0);
   }
   *param_1 = DATA_AT_0100203C_OFFSET_35 + 0x102bc58;
   if (param_2 == 0) {
@@ -37374,7 +37365,7 @@ void swvCleanupFrameArray_Destroy(uint8 *array,int32 deleting)
    0x18-byte ray segments (the segment stack's +4, pick state +8; swvPickState_Destroy and
    swvRaySegmentStack_Destroy tear it down inline; the other slots: +0x8 FUN_010092a4 moves, +0xc
    FUN_0100391c allocates, +0x10 FUN_01009de0 destroys and frees). Its vtable stored again; the segments
-   destroyed and their buffer freed (FUN_01000474 with 0x18 and swvRaySegment_Destroy, deleting 0) and,
+   destroyed and their buffer freed (swv_vec_delete with 0x18 and swvRaySegment_Destroy, deleting 0) and,
    when the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at +0xc the same way; then
    the root table 0x0100203C and, when deleting is set, the array freed (helper_free's second entry,
    0x0102990c; a tail jump at 0x0102bd38). Evidence: 0x0102bcd0 - 0x0102bd3c (`str r0, [r4]`, `mov r2, r5`
@@ -37387,9 +37378,9 @@ void swvRaySegmentArray_Destroy(uint8 *array,int32 deleting)
   uint32 destroy = ADDRESS_OF_swvRaySegment_Destroy_OFFSET_2 + 0x102bcf8;
 
   *(uint32 *)array = DATA_AT_010025E8_OFFSET_3 + 0x102bce8;
-  FUN_01000474(*(int *)(array + 4),0x18,destroy,0);
+  swv_vec_delete(*(uint8 **)(array + 4),0x18,destroy,0);
   if (*(int32 *)(array + 8) == -1)
-    FUN_01000474(*(int *)(array + 0xc),0x18,destroy,0);
+    swv_vec_delete(*(uint8 **)(array + 0xc),0x18,destroy,0);
   *(uint32 *)array = DATA_AT_0100203C_OFFSET_62 + 0x102bd2c;
   if (deleting != 0)
     helper_free(array);
@@ -37400,7 +37391,7 @@ void swvRaySegmentArray_Destroy(uint8 *array,int32 deleting)
    only through slot +0x0 of the engine vtable 0x010025FC (its only slot): the destructor of the pick
    state's stack of ray segments (pick state +4; made by FUN_010126d0; swvPickState_Destroy tears it down
    inline). Its own vtable is not stored again; its array (+4: vtable 0x010025E8,
-   swvRaySegmentArray_Destroy's body) torn down inline: its vtable, the segments destroyed (FUN_01000474
+   swvRaySegmentArray_Destroy's body) torn down inline: its vtable, the segments destroyed (swv_vec_delete
    with 0x18 and swvRaySegment_Destroy, deleting 0) on the items (+8) and, when the count (+0xc) is -1, on
    the new buffer (+0x10); then the root table 0x0100203C at +4 and +0 and, when deleting is set, the stack
    freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102bdbc). Evidence: 0x0102bd4c -
@@ -37415,9 +37406,9 @@ void swvRaySegmentStack_Destroy(uint8 *stack,int32 deleting)
   uint32 base;
 
   *(uint32 *)(stack + 4) = DATA_AT_010025E8_OFFSET_4 + 0x102bd68;
-  FUN_01000474(*(int *)(stack + 8),0x18,destroy,0);
+  swv_vec_delete(*(uint8 **)(stack + 8),0x18,destroy,0);
   if (*(int32 *)(stack + 0xc) == -1)
-    FUN_01000474(*(int *)(stack + 0x10),0x18,destroy,0);
+    swv_vec_delete(*(uint8 **)(stack + 0x10),0x18,destroy,0);
   base = DATA_AT_0100203C_OFFSET_63 + 0x102bdac;
   *(uint32 *)(stack + 4) = base;
   *(uint32 *)stack = base;
@@ -37446,16 +37437,16 @@ void FUN_0102bdd0(int *param_1,int param_2)
 /* ==== 0x0102BE24  (file offset 0x2BE24)  FUN_0102be24 ================================================ */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002614 +0x0; written
    from its disassembly (0x0102be24 - 0x0102be90). Destructor (GUESS): its class's vtable; its 0x90-byte
-   elements destroyed (FUN_01000474 with swvSkinBoneEntry_Destroy, on the buffer at +4, and on +0xc when +8
-   is -1); then swvArray_Destroy and, when param_2 is set, frees the object (helper_free's second entry,
+   elements destroyed (swv_vec_delete with swvSkinBoneEntry_Destroy, on the buffer at +4, and on +0xc when
+   +8 is -1); then swvArray_Destroy and, when param_2 is set, frees the object (helper_free's second entry,
    0x0102990c; a tail jump). */
 void FUN_0102be24(int *param_1,int param_2)
 
 {
   *param_1 = DATA_AT_01002614_OFFSET_2 + 0x102be3c;
-  FUN_01000474(param_1[1],0x90,ADDRESS_OF_FUNCTION_0102c590_OFFSET_2 + 0x102be4c,0);
+  swv_vec_delete((uint8 *)param_1[1],0x90,ADDRESS_OF_FUNCTION_0102c590_OFFSET_2 + 0x102be4c,0);
   if (param_1[2] == -1)
-    FUN_01000474(param_1[3],0x90,ADDRESS_OF_FUNCTION_0102c590_OFFSET_2 + 0x102be4c,0);
+    swv_vec_delete((uint8 *)param_1[3],0x90,ADDRESS_OF_FUNCTION_0102c590_OFFSET_2 + 0x102be4c,0);
   swvArray_Destroy((uint8 *)param_1,0);
   if (param_2 != 0)
     helper_free(param_1);
@@ -37525,9 +37516,9 @@ void FUN_0102bf50(int *param_1,int param_2)
   
   iVar1 = INTEGER_1572;
   *param_1 = DATA_AT_0100263C_OFFSET_2 + 0x102bf68;
-  FUN_01000474(param_1[1],0x4c,iVar1 + 0x102bf78,0);
+  swv_vec_delete((uint8 *)param_1[1],0x4c,iVar1 + 0x102bf78,0);
   if (param_1[2] == -1) {
-    FUN_01000474(param_1[3],0x4c);
+    swv_vec_delete((uint8 *)param_1[3],0x4c,iVar1 + 0x102bf78,0);   /* Ghidra had dropped two */
   }
   swvArray_Destroy((uint8 *)param_1,0);
   if (param_2 == 0) {
@@ -37731,7 +37722,7 @@ void swvExternalReference_Destroy(uint8 *reference,int32 deleting)
 /* ==== 0x0102C2E8  (file offset 0x2C2E8)  swvProceduralImageEntry_Destroy ============================= */
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), reached only by address: the element destructor
-   swvProceduralImage_Destroy hands FUN_010003cc for the procedural image's four 12-byte entries (+0x160 ..
+   swvProceduralImage_Destroy hands swv_vec_dtor for the procedural image's four 12-byte entries (+0x160 ..
    +0x184; FUN_010294dc zeroes one). An entry has nothing to clean up: it is freed when deleting is set
    (helper_free's third entry, 0x01029910; a tail jump at 0x0102c2ec), as swv_Matrix4Destroy. Evidence:
    0x0102c2e8 - 0x0102c2f0 (`cmp r1, #0` / `bne 0x01029910` / `bx lr`). Verified against the binary under
@@ -37848,10 +37839,10 @@ void swvCamera_Destroy(uint8 *camera,int32 deleting)
 
 /* ==== 0x0102C460  (file offset 0x2C460)  swv_Matrix4Destroy ========================================== */
 /* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
-   only by address: the element destructor FUN_01000474 is handed for arrays of engine float matrices (0x44
-   bytes: 16 float bits and the classification word; swv_Matrix4Assign copies one), the Graphics3D's light
-   transforms (vtable 0x010023E4: FUN_01009cfc, swvGraphics3DLightTransformArray_Destroy, and inline in the
-   Graphics3D destructor swvGraphics3D_Destroy). A matrix has nothing to clean up: it is freed when
+   only by address: the element destructor swv_vec_delete is handed for arrays of engine float matrices
+   (0x44 bytes: 16 float bits and the classification word; swv_Matrix4Assign copies one), the Graphics3D's
+   light transforms (vtable 0x010023E4: FUN_01009cfc, swvGraphics3DLightTransformArray_Destroy, and inline
+   in the Graphics3D destructor swvGraphics3D_Destroy). A matrix has nothing to clean up: it is freed when
    deleting is set (helper_free's third entry, 0x01029910, a tail jump at 0x0102c464). The same three
    instructions as swvRaySegment_Destroy and swvSkinBoneEntry_Destroy. Evidence: 0x0102c460 - 0x0102c468
    (`cmp r1, #0` / `bne 0x01029910` / `bx lr`). Verified against the binary under emulation (unicorn,
@@ -37932,7 +37923,7 @@ void FUN_0102c4d0(int *param_1,int param_2)
    of the pick state's segment stack (+8, engine vtable 0x010025E8: items +0xc, count +0x10, capacity
    +0x14; FUN_01018018 pushes, FUN_01017120 pops) and its current segment (+0x18): nothing to clean up, it
    only frees the segment when deleting is set (helper_free's third entry, 0x01029910, a tail jump at
-   0x0102c588). r0 at the end is the segment, which nobody reads. Reached by address through FUN_01000474
+   0x0102c588). r0 at the end is the segment, which nobody reads. Reached by address through swv_vec_delete
    from FUN_01009de0 (vtable 0x010025E8 +0x10), swvRaySegmentArray_Destroy (0x010025E8 +0x0) and
    swvRaySegmentStack_Destroy (0x010025FC +0x0); called once directly, with deleting 0, by
    swvPickState_Destroy (the pick state's destructor) on the current segment (a no-op the compiler kept).
@@ -37952,7 +37943,7 @@ void swvRaySegment_Destroy(uint32 *segment,int32 deleting)
    current matrices; the array at +0xb0, engine vtable 0x01002614; swv_types.h, SkinnedMesh skinning data):
    the class has nothing to clean up, so it only frees the entry when deleting is set (helper_free's third
    entry, 0x01029910, a tail jump at 0x0102c594). r0 at the end is the entry, which nobody reads. Reached
-   by address through FUN_01000474 (GUESS: the array destructor helper, the element size and this routine
+   by address through swv_vec_delete (GUESS: the array destructor helper, the element size and this routine
    given) from that array's element destructors, FUN_01009e04 (vtable +0x10) and FUN_0102be24 (vtable
    +0x0); called once directly, with deleting 0, on the temporary entry FUN_01002c70 builds on the stack
    and copies into the array (a no-op the compiler kept). Ghidra read the jump to helper_free as a jump
@@ -37968,7 +37959,7 @@ void swvSkinBoneEntry_Destroy(uint8 *entry,int32 deleting)
 
 /* ==== 0x0102C59C  (file offset 0x2C59C)  swvSkinBoneSet_Destroy ====================================== */
 /* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
-   only by address: the element destructor FUN_01009e28 hands FUN_01000474 for a SkinnedMesh's bone-set
+   only by address: the element destructor FUN_01009e28 hands swv_vec_delete for a SkinnedMesh's bone-set
    list (+0xd0, engine vtable 0x0100263C; SwvSkinBoneSet, 0x4c bytes). The same three instructions as
    swvSkinBoneEntry_Destroy: nothing to clean up, the set freed when deleting is set (helper_free's third
    entry, 0x01029910, a tail jump at 0x0102c5a0). Evidence: 0x0102c59c - 0x0102c5a4 (`cmp r1, #0` / `bne
