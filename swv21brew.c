@@ -6260,43 +6260,35 @@ void swvFactoryTable_Init(uint8 *table)
   swvFactoryTable_RegisterAll(table);
 }
 
-/* ==== 0x010082F0  (file offset 0x082F0)  FUN_010082f0 ================================================ */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-void FUN_010082f0(int param_1,int param_2,undefined4 param_3)
+/* ==== 0x010082F0  (file offset 0x082F0)  swvAnimationTrack_InitValue ================================= */
+/* GUESS: name. The engine half of JSR-184 1.1, AnimationTrack(KeyframeSequence sequence, int property),
+   called by swvAnimationTrack_Init after its checks: keeps the sequence (+0x1c, by reference through
+   swv_AssignReference) and the property (+0x24), then raises -1301 (IllegalArgumentException, swv_Throw)
+   when the sequence's component count (+0x34, swv_types.h SwvKeyframeSequence) is not one the property
+   accepts (swvAnimationTrack_ComponentCounts; the register shift takes its low byte, 32 or more giving 0).
+   No return value (r0 is the mask, or what swv_Throw leaves). The throw is a tail jump (`beq 0x0102f7e0`
+   at 0x01008350). Evidence: 0x010082f0 - 0x01008354 (`movs r5, r1` / `addne r1, r1, #4`, `bl 0x01004848` /
+   `subne r0, r0, #4`, `str r6, [r4, #0x24]` / `str r0, [r4, #0x1c]`, `bl 0x01010dac`, `cmn r0, #1` /
+   `popeq`, `mov r2, #1` / `ldr r1, [r5, #0x34]` / `tst r0, r2, lsl r1`, `ldreq r0` -1301 / `beq
+   0x0102f7e0`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases,
+   the same. */
+void swvAnimationTrack_InitValue(uint8 *track,uint8 *sequence,int32 property)
 
 {
-  int iVar1;
-  uint uVar2;
-  int iVar4;
-  undefined4 uVar5;
-  
-  iVar1 = *(int *)(param_1 + 0x1c);
-  if (param_2 == 0) {
-    iVar4 = 0;
+  uint8 *old = *(uint8 **)(track + 0x1c);
+  uint8 *kept;
+  uint32 counts;
+  uint32 shift;
+
+  kept = swv_AssignReference(old != NULL ? old + 4 : NULL,sequence != NULL ? sequence + 4 : NULL);
+  *(int32 *)(track + 0x24) = property;
+  *(uint8 **)(track + 0x1c) = kept != NULL ? kept - 4 : NULL;
+  counts = swvAnimationTrack_ComponentCounts(track,property);
+  if (counts != 0xffffffff) {
+    shift = *(uint32 *)(sequence + 0x34) & 0xff;
+    if ((counts & (shift < 32 ? (uint32)1 << shift : 0)) == 0)
+      swv_Throw(INTEGER_MINUS_1301);
   }
-  else {
-    iVar4 = param_2 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(undefined4 *)(param_1 + 0x24) = param_3;
-  *(int *)(param_1 + 0x1c) = iVar1;
-  uVar2 = FUN_01010dac(param_1,param_3);
-  uVar5 = INTEGER_MINUS_1301;
-  if (uVar2 != 0xffffffff) {
-    if ((uVar2 & 1 << (*(uint *)(param_2 + 0x34) & 0xff)) != 0) {
-      return;
-    }
-    swv_Throw(uVar5);   /* a tail jump; Ghidra had pasted swv_Throw's code here */
-    return;
-  }
-  return;
 }
 
 /* ==== 0x0100835C  (file offset 0x0835C)  swvSectionZlib_Init ========================================= */
@@ -13952,15 +13944,26 @@ int32 swvObject3D_GetUserParameterValue(const uint8 *object,int32 id,int32 size,
   return -1;
 }
 
-/* ==== 0x01010DAC  (file offset 0x10DAC)  FUN_01010dac ================================================ */
-undefined4 FUN_01010dac(undefined4 param_1,int param_2)
+/* ==== 0x01010DAC  (file offset 0x10DAC)  swvAnimationTrack_ComponentCounts =========================== */
+/* GUESS: name. The keyframe component counts an AnimationTrack target property accepts (JSR-184 1.1,
+   AnimationTrack(KeyframeSequence, int): 'sequence is not compatible with property'), a mask with bit n
+   set for n components, or 0xffffffff for any: the 22-word table at 0x0104013C (copied to the stack first,
+   swv_memcpy_word_aligned), indexed by property - 0xff (0xff .. 0x114: 0; ALPHA 2, i.e. 1 component;
+   AMBIENT_COLOR 8 (3); COLOR 8; CROP 0x14 (2 or 4); DENSITY 2; DIFFUSE_COLOR 8; EMISSIVE_COLOR 8;
+   FAR_DISTANCE 2; FIELD_OF_VIEW 2; INTENSITY 2; MORPH_WEIGHTS any; NEAR_DISTANCE 2; ORIENTATION 0x10 (4);
+   PICKABILITY 2; SCALE 0xa (1 or 3); SHININESS 2; SPECULAR_COLOR 8; SPOT_ANGLE 2; SPOT_EXPONENT 2;
+   TRANSLATION 8; VISIBILITY 2: the spec's table). track is passed but not read. Called by
+   swvAnimationTrack_InitValue and swvM3G_ReadAnimationTrack. Evidence: 0x01010dac - 0x01010dd8 (`sub sp,
+   sp, #0x58` / `mov r2, #0x58` / `add r1, pc, r1` / `bl 0x01000188`, `add r0, sp, r4, lsl #2` / `ldr r0,
+   [r0, #-0x3fc]`). Verified against the binary under emulation (unicorn, the real copy): every property
+   0xff .. 0x114 returns the table word. */
+uint32 swvAnimationTrack_ComponentCounts(const uint8 *track,int32 property)
 
 {
-  undefined4 auStack_45c [255];
-  undefined1 auStack_60 [88];
-  
-  swv_memcpy_word_aligned(auStack_60,DATA_AT_0104013C_OFFSET + 0x1010dc8,0x58);
-  return auStack_45c[param_2];
+  uint32 counts[22];
+
+  swv_memcpy_word_aligned(counts,(void *)(DATA_AT_0104013C_OFFSET + 0x1010dc8),0x58);
+  return counts[property - 0xff];
 }
 
 /* ==== 0x01010DE0  (file offset 0x10DE0)  FUN_01010de0 ================================================ */
@@ -25232,13 +25235,13 @@ void swvM3G_ReadTransformable(uint8 *object,uint8 *stream)
    KeyframeSequence, swvM3G_ReadObjectReference with 19; error -1202, the file is bad, for none) and the
    animation controller (+0x20, type 1, or null), each kept by swv_AssignReference (a reference assignment
    on the interface pointers, +4); the property (+0x24, UInt32, swvM3G_ReadUInt32): -1202 unless ALPHA
-   0x100 .. VISIBILITY 0x114; then FUN_01010dac gives the property's mask of allowed component counts (-1:
-   any) and -1202 when the sequence's componentCount is not among them (AnimationTrack(sequence, property):
-   IllegalArgumentException; a tail jump to swv_Throw, whose code Ghidra had pasted here). Evidence:
-   0x0101ef44 - 0x0101f01c (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra had dropped them; `cmp r0,
-   #0xff` / `ble`, `subs r12, r0, #0x100` / `subges r12, r12, #0x15` / `blt` past the error; `cmn r0, #1` /
-   `beq`, `tst r0, r2, lsl r1` with r1 the componentCount (a register shift: its low byte, 32 or more
-   giving 0) / `beq 0x0102f7e0`). */
+   0x100 .. VISIBILITY 0x114; then swvAnimationTrack_ComponentCounts gives the property's mask of allowed
+   component counts (-1: any) and -1202 when the sequence's componentCount is not among them
+   (AnimationTrack(sequence, property): IllegalArgumentException; a tail jump to swv_Throw, whose code
+   Ghidra had pasted here). Evidence: 0x0101ef44 - 0x0101f01c (r0 and r1 kept for swvM3G_ReadObject3D:
+   Ghidra had dropped them; `cmp r0, #0xff` / `ble`, `subs r12, r0, #0x100` / `subges r12, r12, #0x15` /
+   `blt` past the error; `cmn r0, #1` / `beq`, `tst r0, r2, lsl r1` with r1 the componentCount (a register
+   shift: its low byte, 32 or more giving 0) / `beq 0x0102f7e0`). */
 void swvM3G_ReadAnimationTrack(uint8 *track,uint8 *stream)
 
 {
@@ -25269,7 +25272,7 @@ void swvM3G_ReadAnimationTrack(uint8 *track,uint8 *stream)
   *(int32 *)(track + 0x24) = property;
   if (property < 0x100 || property >= 0x115)
     swv_Throw(INTEGER_MINUS_1202);
-  counts = FUN_01010dac((uint32)track,*(int32 *)(track + 0x24));
+  counts = swvAnimationTrack_ComponentCounts(track,*(int32 *)(track + 0x24));
   if (counts != 0xffffffff) {
     shift = (uint32)(*(SwvKeyframeSequence **)(track + 0x1c))->componentCount & 0xff;
     if ((counts & (shift < 32 ? (uint32)1 << shift : 0)) == 0)
@@ -38908,14 +38911,14 @@ void swv_InitVtbl_AnimationTrack(void **pVtbl)
    set-up on a track swv_Create_AnimationTrack has made: ISwerveObject slot 18 (+0x48) of AnimationTrack
    (kh_types.h SwerveAnimationTrackVtbl; GUESS: the name Init). In an error frame: error -1302
    (NullPointerException) when the sequence is NULL (pSequence or its native object), error -1301
-   (IllegalArgumentException) when property is not one of the spec's 0x100 .. 0x114 (ALPHA ..
-   VISIBILITY, SwerveAnimTarget), then FUN_010082f0 on the native track (po->pNative, less 4 when not
+   (IllegalArgumentException) when property is not one of the spec's 0x100 .. 0x114 (ALPHA .. VISIBILITY,
+   SwerveAnimTarget), then swvAnimationTrack_InitValue on the native track (po->pNative, less 4 when not
    NULL): keeps the sequence (+0x1c, its reference count taken), the property (+0x24), and raises -1301
    when the sequence is not compatible with the property (the spec's third IllegalArgumentException;
-   FUN_01010dac's mask against the sequence's +0x34). Returns 0, or on an error its result code
-   (swv_ErrorToResult). Evidence: 0x0102d310 - 0x0102d3a0 (`movs r0, r6` / `ldrne r0, [r6, #4]` / `movs
-   r6, r0` / `subne r6, r0, #4`, `ldreq` / `bleq 0x0102f7e0`, `sub r0, r4, #0x100` / `cmp r0, #0x14` /
-   `ldrhi` / `blhi`, `bl 0x010082f0`; Ghidra had dropped the swv_TryPush and swv_ErrorToResult
+   swvAnimationTrack_ComponentCounts's mask against the sequence's +0x34). Returns 0, or on an error its
+   result code (swv_ErrorToResult). Evidence: 0x0102d310 - 0x0102d3a0 (`movs r0, r6` / `ldrne r0, [r6, #4]`
+   / `movs r6, r0` / `subne r6, r0, #4`, `ldreq` / `bleq 0x0102f7e0`, `sub r0, r4, #0x100` / `cmp r0,
+   #0x14` / `ldrhi` / `blhi`, `bl 0x010082f0`; Ghidra had dropped the swv_TryPush and swv_ErrorToResult
    arguments). */
 int32 swvAnimationTrack_Init(ISwerveObject *po,ISwerveObject *pSequence,int32 property)
 
@@ -38941,7 +38944,7 @@ int32 swvAnimationTrack_Init(ISwerveObject *po,ISwerveObject *pSequence,int32 pr
     track = (uint8 *)po->pNative;
     if (track != NULL)
       track -= 4;
-    FUN_010082f0((int)track,(int)sequence,property);
+    swvAnimationTrack_InitValue(track,sequence,property);
     swv_TryPop();
   }
   else

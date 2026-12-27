@@ -497,7 +497,7 @@ void swvVertexArray_InitValue(uint8 *array,int32 vertexCount,int32 componentCoun
 void swvMorphingMesh_InitSingleValue(uint8 *mesh,uint8 *vertexBuffer,uint32 targetCount,uint8 **targets,uint8 *indexBuffer,uint8 *appearance);   /* 0x01008184 GUESS: name, see swv21brew.c */
 void swvMorphingMesh_InitValue(uint8 *mesh,uint8 *vertexBuffer,int32 targetCount,uint8 **targets, int32 submeshCount,uint8 **indexBuffers,int32 appearanceCount,uint8 **appearances);   /* 0x010081EC GUESS: name, see swv21brew.c */
 void swvFactoryTable_Init(uint8 *table);   /* 0x010082CC no Ghidra function; GUESS: name, see swv21brew.c */
-void FUN_010082f0(int param_1,int param_2,undefined4 param_3);
+void swvAnimationTrack_InitValue(uint8 *track,uint8 *sequence,int32 property);   /* 0x010082F0 GUESS: name, see swv21brew.c */
 uint32 swvSectionZlib_Init(uint8 *section,void *sink);
 void swvKeyframeSequence_Construct(SwvKeyframeSequence *sequence,int32 keyframeCount,int32 componentCount,int32 interpolation);   /* 0x01008398 GUESS: name, see swv21brew.c */
 void swvTriangleStripArray_InitExplicitValue(uint8 *array,int32 indexCount,const int32 *indices,int32 stripCount,const int32 *stripLengths);   /* 0x0100844C JSR-184 1.1, see swv21brew.c */
@@ -628,7 +628,7 @@ undefined4 swvSkinnedMesh_SkinnedBuffer(int param_1);   /* 0x01010938 GUESS: nam
 int32 swvNode_Depth(const uint8 *node);   /* 0x01010CC8 GUESS: name, see swv21brew.c */
 int32 swvObject3D_GetUserParameterAtValue(const uint8 *object,int32 index,int32 size,uint8 *buffer);   /* 0x01010CF4 GUESS: name, see swv21brew.c */
 int32 swvObject3D_GetUserParameterValue(const uint8 *object,int32 id,int32 size,uint8 *buffer);   /* 0x01010D40 GUESS: name, see swv21brew.c */
-undefined4 FUN_01010dac(undefined4 param_1,int param_2);
+uint32 swvAnimationTrack_ComponentCounts(const uint8 *track,int32 property);   /* 0x01010DAC GUESS: name, see swv21brew.c */
 undefined4 FUN_01010de0(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5 );
 void swvVertexStage_Vertex(uint8 *stage,int32 index,int32 **vector,int32 *w);   /* 0x01010E84 GUESS: name, see swv21brew.c */
 uint8 *swvVertexBuffer_Array(const uint8 *buffer,int32 attribute);   /* 0x01010F60 GUESS: name, see swv21brew.c */
