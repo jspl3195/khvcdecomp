@@ -438,7 +438,7 @@ void swvCleanupStack_Unwind(uint8 *stack);   /* 0x01005028 GUESS: name, see swv2
 void swvCleanupFrame_DestroyAll(uint8 *frame);   /* 0x010050AC GUESS: name, see swv21brew.c */
 void swvRenderer_ClearBackground(uint8 *renderer,uint8 *background,uint8 *camera);   /* 0x01005104 GUESS: name, see swv21brew.c */
 void swvRenderer_ResetVertexStages(uint8 *renderer);   /* 0x01005EB8 GUESS: name, see swv21brew.c */
-void FUN_01005f0c(int param_1);
+void swvGraphics3D_ResetRenderer(uint8 *graphics);   /* 0x01005F0C GUESS: name, see swv21brew.c */
 void swvRenderer_ClearDepthRect(uint8 *renderer,int32 x,int32 y,int32 width,int32 height);   /* 0x01005F28 GUESS: name, see swv21brew.c */
 void swvGraphics3D_ClearValue(uint8 *graphics,uint8 *background);   /* 0x01005F88 JSR-184 1.1, see swv21brew.c */
 void swvVertexStage_Reset(uint8 *stage);   /* 0x01006020 GUESS: name, see swv21brew.c */

@@ -4375,22 +4375,25 @@ void swvRenderer_ResetVertexStages(uint8 *renderer)
     swvVertexStage_Reset(renderer + 0x744 + i * 0x114);
 }
 
-/* ==== 0x01005F0C  (file offset 0x05F0C)  FUN_01005f0c ================================================ */
-void FUN_01005f0c(int param_1)
+/* ==== 0x01005F0C  (file offset 0x05F0C)  swvGraphics3D_ResetRenderer ================================= */
+/* GUESS: name. The error path of the Graphics3D native graphics's render and clear calls: when it has a
+   renderer (+0xa8, not NULL), the renderer's vtable slot +4 (swvRenderer_ResetVertexStages, the renderer
+   0x01002398's) given the renderer, a tail jump (0x01005f20 `bxne r1`; Ghidra took it for a jump table).
+   Called by swvGraphics3D_Clear and the render forms before the error is thrown again. No result: void (r0
+   is the renderer or NULL). Evidence: 0x01005f0c - 0x01005f24 (`ldr r0, [r0, #0xa8]` / `cmp r0, #0`,
+   `ldrne r1, [r0]` / `ldrne r2, [r1, #4]` / `addne r1, r2, r1` / `bxne r1`, `bx lr`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 1,000 cases, the same. */
+void swvGraphics3D_ResetRenderer(uint8 *graphics)
 
 {
-  int iVar1;
-  
-  if (*(int **)(param_1 + 0xa8) == (int *)0x0) {
+  uint8 *renderer = *(uint8 **)(graphics + 0xa8);
+  int32 vtable;
+
+  if (renderer == NULL)
     return;
-  }
-  iVar1 = **(int **)(param_1 + 0xa8);
-                    /* WARNING: Could not recover jumptable at 0x01005f20. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-     object's class) */
-  (*(code *)(*(int *)(iVar1 + 4) + iVar1))();
-  return;
+  vtable = *(int32 *)renderer;
+  /* engine virtual call, slot +0x4, a tail jump: the renderer's swvRenderer_ResetVertexStages */
+  (*(code *)(*(int32 *)(vtable + 4) + vtable))(renderer);
 }
 
 /* ==== 0x01005F28  (file offset 0x05F28)  swvRenderer_ClearDepthRect ================================== */
@@ -4422,11 +4425,11 @@ void swvRenderer_ClearDepthRect(uint8 *renderer,int32 x,int32 y,int32 width,int3
 /* JSR-184 1.1, Graphics3D.clear(Background background), native: error -1301 (IllegalArgumentException, as
    the spec says; swv_Throw, which does not return) when the background has an image (+0x20) whose format
    (+0x40) is not the target's (RGBA, 100, when +0x84 is set, else RGB, 99); then, in an error frame (on an
-   error FUN_01005f0c, GUESS: the renderer's draw abandoned, its vtable +4, and the error thrown again),
-   the renderer's (+0xa8) vtable +0x14 (swvRenderer_ClearBackground, the Background clear)(renderer,
-   background, 0); a NULL background is passed on (the defaults). Differs from 1.1: no -1300
-   (IllegalStateException) without a target. Evidence: 0x01005f88 - 0x01006018 (`ldr r0, [r0, #0x84]` /
-   `moveq r0, #0x63` / `movne r0, #0x64`, `ldrne r1, [r5, #0x20]` / `ldrne r1, [r1, #0x40]` / `cmpne r1,
+   error swvGraphics3D_ResetRenderer, the renderer's vtable +4, swvRenderer_ResetVertexStages, and the
+   error thrown again), the renderer's (+0xa8) vtable +0x14 (swvRenderer_ClearBackground, the Background
+   clear)(renderer, background, 0); a NULL background is passed on (the defaults). Differs from 1.1: no
+   -1300 (IllegalStateException) without a target. Evidence: 0x01005f88 - 0x01006018 (`ldr r0, [r0, #0x84]`
+   / `moveq r0, #0x63` / `movne r0, #0x64`, `ldrne r1, [r5, #0x20]` / `ldrne r1, [r1, #0x40]` / `cmpne r1,
    r0` / `blne 0x0102f7e0`, the error frame, `ldr r2, [r1, #0x14]` / `mov r2, #0` / `blx r3`, `bl
    0x01005f0c`). Verified against the binary under emulation (see swvGraphics3D_AddLightValue). */
 void swvGraphics3D_ClearValue(uint8 *graphics,uint8 *background)
@@ -4452,7 +4455,7 @@ void swvGraphics3D_ClearValue(uint8 *graphics,uint8 *background)
     swv_TryPop();
   }
   else {
-    FUN_01005f0c((int)graphics);
+    swvGraphics3D_ResetRenderer(graphics);
     swv_Throw(error);
   }
 }
@@ -21654,9 +21657,9 @@ void swvAlignment_RemoveTracker(uint8 *list,int32 index)
    (IllegalStateException, as the spec says; swv_Throw, which does not return) without a current camera
    (+0xac); error -1301 (IllegalArgumentException, as the spec says) unless the node is a Mesh (0xe),
    MorphingMesh (0xf), SkinnedMesh (0x10), Group (9), Sprite3D (0x12) or World (0x16; its second engine
-   vtable, +4, slot +4); then, in an error frame (on an error FUN_01005f0c, GUESS: the renderer's draw
-   abandoned, its vtable +4, and the error thrown again), FUN_010242a4 (GUESS: the camera handed to the
-   renderer) and the renderer's (+0xa8) vtable +0x24 (swvRenderer_RenderNode, GUESS: render a
+   vtable, +4, slot +4); then, in an error frame (on an error swvGraphics3D_ResetRenderer, the renderer's
+   vtable +4, swvRenderer_ResetVertexStages, and the error thrown again), FUN_010242a4 (GUESS: the camera
+   handed to the renderer) and the renderer's (+0xa8) vtable +0x24 (swvRenderer_RenderNode, GUESS: render a
    node)(renderer, node, transform; NULL the identity). The NULL node is refused by
    swvGraphics3D_RenderNode. Evidence: 0x0101a2c0 - 0x0101a374 (`ldr r0, [r0, #0xac]` / `bleq 0x0102f7e0`,
    `add r0, r6, #4` / `ldr r2, [r1, #4]` / `blx r1`, the `cmp` / `cmpne` chain, the error frame, `bl
@@ -21687,7 +21690,7 @@ void swvGraphics3D_RenderNodeValue(uint8 *graphics,uint8 *node,uint8 *transform)
     swv_TryPop();
   }
   else {
-    FUN_01005f0c((int)graphics);
+    swvGraphics3D_ResetRenderer(graphics);
     swv_Throw(error);
   }
 }
@@ -21746,13 +21749,13 @@ void swvRenderer_RenderNode(uint8 *renderer,uint8 *node,const uint8 *transform)
 /* JSR-184 1.1, Graphics3D.render(VertexBuffer vertices, IndexBuffer triangles, Appearance appearance,
    Transform transform, int scope), native: error -1300 (IllegalStateException, as the spec says;
    swv_Throw, which does not return) without a current camera (+0xac); then, in an error frame (on an error
-   FUN_01005f0c, GUESS: the renderer's draw abandoned, its vtable +4, and the error thrown again),
-   FUN_010242a4 (GUESS: the camera handed to the renderer) and the renderer's (+0xa8) vtable +0x20
-   (swvRenderer_RenderSubmesh, GUESS: render a submesh)(renderer, the five arguments; transform NULL the
-   identity). The NULL checks are swvGraphics3D_RenderSubmesh's. Evidence: 0x0101a478 - 0x0101a50c (`ldr
-   r7, [sp, #0xb4]` / `ldr r6, [sp, #0xb0]`, `ldr r0, [r0, #0xac]` / `bleq 0x0102f7e0`, the error frame,
-   `bl 0x010242a4`, `stm sp, {r6, r7}` / `ldr r2, [r1, #0x20]` / `blx ip`, `bl 0x01005f0c`). Verified
-   against the binary under emulation (see swvGraphics3D_AddLightValue). */
+   swvGraphics3D_ResetRenderer, the renderer's vtable +4, swvRenderer_ResetVertexStages, and the error
+   thrown again), FUN_010242a4 (GUESS: the camera handed to the renderer) and the renderer's (+0xa8) vtable
+   +0x20 (swvRenderer_RenderSubmesh, GUESS: render a submesh)(renderer, the five arguments; transform NULL
+   the identity). The NULL checks are swvGraphics3D_RenderSubmesh's. Evidence: 0x0101a478 - 0x0101a50c
+   (`ldr r7, [sp, #0xb4]` / `ldr r6, [sp, #0xb0]`, `ldr r0, [r0, #0xac]` / `bleq 0x0102f7e0`, the error
+   frame, `bl 0x010242a4`, `stm sp, {r6, r7}` / `ldr r2, [r1, #0x20]` / `blx ip`, `bl 0x01005f0c`).
+   Verified against the binary under emulation (see swvGraphics3D_AddLightValue). */
 void swvGraphics3D_RenderSubmeshValue(uint8 *graphics,uint8 *vertices,uint8 *triangles,uint8 *appearance,
                                       uint8 *transform,int32 scope)
 
@@ -21775,7 +21778,7 @@ void swvGraphics3D_RenderSubmeshValue(uint8 *graphics,uint8 *vertices,uint8 *tri
     swv_TryPop();
   }
   else {
-    FUN_01005f0c((int)graphics);
+    swvGraphics3D_ResetRenderer(graphics);
     swv_Throw(error);
   }
 }
@@ -23444,13 +23447,14 @@ void swvRenderer_RenderSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,
 /* ==== 0x0101D17C  (file offset 0x1D17C)  swvGraphics3D_RenderWorldValue ============================== */
 /* JSR-184 1.1, Graphics3D.render(World world), native: error -1300 (IllegalStateException, as the spec
    says; swv_Throw, which does not return) when the World has no active camera (+0x88) or the camera is not
-   in it (swvNode_HasAncestor not 1); then, in an error frame (on an error FUN_01005f0c, GUESS: the
-   renderer's draw abandoned, its vtable +4, and the error thrown again), swvGraphics3D_BindWorld (GUESS:
-   the World's camera and lights made the Graphics3D's, the spec's setCamera / resetLights / addLight) and
-   the renderer's (+0xa8) vtable +0x28 (swvRenderer_RenderWorld, GUESS: render a World)(renderer, world).
-   Evidence: 0x0101d17c - 0x0101d214 (`ldr r0, [r1, #0x88]` / `bleq 0x0102f7e0`, `bl 0x01013ac8` / `cmp r0,
-   #1` / `blne`, the error frame, `bl 0x01009638`, `ldr r2, [r1, #0x28]` / `blx r2`, `bl 0x01005f0c`).
-   Verified against the binary under emulation (see swvGraphics3D_AddLightValue). */
+   in it (swvNode_HasAncestor not 1); then, in an error frame (on an error swvGraphics3D_ResetRenderer,
+   the renderer's vtable +4, swvRenderer_ResetVertexStages, and the error thrown again),
+   swvGraphics3D_BindWorld (GUESS: the World's camera and lights made the Graphics3D's, the spec's
+   setCamera / resetLights / addLight) and the renderer's (+0xa8) vtable +0x28 (swvRenderer_RenderWorld,
+   GUESS: render a World)(renderer, world). Evidence: 0x0101d17c - 0x0101d214 (`ldr r0, [r1, #0x88]` /
+   `bleq 0x0102f7e0`, `bl 0x01013ac8` / `cmp r0, #1` / `blne`, the error frame, `bl 0x01009638`, `ldr r2,
+   [r1, #0x28]` / `blx r2`, `bl 0x01005f0c`). Verified against the binary under emulation (see
+   swvGraphics3D_AddLightValue). */
 void swvGraphics3D_RenderWorldValue(uint8 *graphics,uint8 *world)
 
 {
@@ -23473,7 +23477,7 @@ void swvGraphics3D_RenderWorldValue(uint8 *graphics,uint8 *world)
     swv_TryPop();
   }
   else {
-    FUN_01005f0c((int)graphics);
+    swvGraphics3D_ResetRenderer(graphics);
     swv_Throw(error);
   }
 }
