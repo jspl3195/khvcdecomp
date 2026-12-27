@@ -1481,7 +1481,7 @@ void swvSprite3D_SetAppearance(ISwerveObject *po,ISwerveObject *pAppearance);   
 int32 swvSprite3D_SetCrop(ISwerveObject *po,int32 x,int32 y,int32 width,int32 height);   /* 0x01038F70 JSR-184 1.1, see swv21brew.c */
 int32 swvSprite3D_SetImage(ISwerveObject *po,ISwerveObject *pImage);   /* 0x01038FE8 JSR-184 1.1, see swv21brew.c */
 int32 swv_CountLeadingZeros(int32 value);   /* 0x0103906C GUESS: name, see swv21brew.c */
-uint FUN_010390ac(int param_1,int param_2);
+int32 swv_FixedPower(int32 x,int32 n);   /* 0x010390AC GUESS: name, see swv21brew.c */
 int32 swv_Abs(int32 value);   /* 0x01039270 GUESS: name, see swv21brew.c */
 void swvDepthImage_GetDepthOffset(ISwerveObject *po,uint32 *pOffset);   /* 0x010392DC GUESS: name, see swv21brew.c */
 void swvDepthImage_GetDepthScale(ISwerveObject *po,uint32 *pScale);   /* 0x010392F4 GUESS: name, see swv21brew.c */

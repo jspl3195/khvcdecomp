@@ -16101,7 +16101,7 @@ void FUN_01013c58(int param_1,int param_2,int *param_3,int param_4)
   }
   uVar4 = swv_SafeDivide64(uVar5 << 0x10,((int)uVar9 >> 0x1f) << 0x10 | uVar6 & 0xffff,uVar7,
                        (int)uVar7 >> 0x1f).low;
-  uVar5 = FUN_010390ac(uVar4,*(undefined4 *)(param_1 + 0x14));
+  uVar5 = swv_FixedPower(uVar4,*(undefined4 *)(param_1 + 0x14));
   if (param_4 != 0x10000) {
     uVar5 = (uint)((longlong)param_4 * (longlong)(int)uVar5) >> 0x10 |
             (int)((ulonglong)((longlong)param_4 * (longlong)(int)uVar5) >> 0x20) << 0x10;
@@ -16384,7 +16384,7 @@ void FUN_0101420c(int param_1,int param_2)
     uVar7 = swv_FixedReciprocal(iVar3);
   }
   if (0 < *(int *)(param_1 + 0x58)) {
-    iVar3 = FUN_010390ac(uVar5);
+    iVar3 = swv_FixedPower(uVar5,*(int *)(param_1 + 0x58));
     uVar7 = (uint)((longlong)iVar3 * (longlong)(int)uVar7) >> 0x10 |
             (int)((ulonglong)((longlong)iVar3 * (longlong)(int)uVar7) >> 0x20) << 0x10;
   }
@@ -50317,71 +50317,67 @@ int32 swv_CountLeadingZeros(int32 value)
   return n - bitLength[value];
 }
 
-/* ==== 0x010390AC  (file offset 0x390AC)  FUN_010390ac ================================================ */
-uint FUN_010390ac(int param_1,int param_2)
+/* ==== 0x010390AC  (file offset 0x390AC)  swv_FixedPower ============================================== */
+/* GUESS: name. An approximation of x^n in 16.16 fixed point, x in 0 .. 1.0 (a cosine) and n the exponent:
+   the lighting's specular power (FUN_01013c58, its +0x14; GUESS: the shininess, JSR-184 1.1,
+   Material.setShininess) and spot power (FUN_0101420c, its +0x58; GUESS: the spot exponent, JSR-184 1.1,
+   Light.setSpotExponent). x = 0 gives 1.0 when n is 0, else 0. For n up to 0.5 the rational form (x n + x)
+   / (x + n); from 1.5 the polynomial form x g^2, g = 1 + (x - 1) n / 4 (0 when g is not positive, or when
+   x n is at most n - 4); between them the two blended linearly, (1.5 - n) times the rational plus (n -
+   0.5) times the polynomial. Products by smull (bits 16..47), the division by swv_SafeDivide64 (dividend
+   << 16). Returns r0 (Ghidra read it as uint). Ghidra had dropped the exponent at the spot light's call
+   (r1 its +0x58). Evidence: 0x010390ac - 0x0103926c (`movs r5, r0` / `bne`, `moveq r0, #0x10000`, `smull
+   r6, r1, r5, r4`, `add r0, r5, r4`, `cmp r4, #0x8000` / `bgt`, `asr r1, r4, #2` / `smull sb, r1, r0, r1`
+   with r0 x - 0x10000, `sub fp, r4, #0x8000` / `cmp fp, #0x10000` / `bhs`, `rsb r2, r4, #0x18000`, `sub
+   r1, r4, #0x40000` / `cmp r0, r1` / `movle r0, #0`, `add r4, r0, #0x10000` / `cmp r4, #0` / `movle r0,
+   #0`, two `bl 0x0102ed54`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
+int32 swv_FixedPower(int32 x,int32 n)
 
 {
-  longlong lVar1;
-  longlong lVar2;
-  uint uVar3;
-  int iVar4;
-  int iVar5;
-  int iVar6;
-  uint uVar7;
-  
-  if (param_1 == 0) {
-    if (param_2 == 0) {
-      uVar3 = 0x10000;
-    }
+  int64 product;
+  int32 xn;
+  int32 sum;
+  int32 g;
+  int32 q;
+  int32 rational;
+  int32 polynomial;
+
+  if (x == 0)
+    return n == 0 ? 0x10000 : 0;
+  MULTIPLY_SIGNED_WORDS(product,x,n);
+  xn = (int32)(product.low >> 16 | (uint32)product.high << 16);
+  sum = x + n;
+  if (n <= 0x8000) {
+    q = xn + x;
+    return (int32)swv_SafeDivide64((uint32)q << 16,(int32)((uint32)(q >> 31) << 16 | (uint32)q >> 16),
+                                   (uint32)sum,sum >> 31).low;
+  }
+  MULTIPLY_SIGNED_WORDS(product,x - 0x10000,n >> 2);
+  g = (int32)(product.low >> 16 | (uint32)product.high << 16) + 0x10000;
+  if ((uint32)(n - 0x8000) < 0x10000) {
+    q = xn + x;
+    rational = (int32)swv_SafeDivide64((uint32)q << 16,(int32)((uint32)(q >> 31) << 16 | (uint32)q >> 16),
+                                       (uint32)sum,sum >> 31).low;
+    MULTIPLY_SIGNED_WORDS(product,0x18000 - n,rational);
+    rational = (int32)(product.low >> 16 | (uint32)product.high << 16);
+    if (g <= 0)
+      polynomial = 0;
     else {
-      uVar3 = 0;
+      MULTIPLY_SIGNED_WORDS(product,g,x);
+      polynomial = (int32)(product.low >> 16 | (uint32)product.high << 16);
+      MULTIPLY_SIGNED_WORDS(product,g,polynomial);
+      polynomial = (int32)(product.low >> 16 | (uint32)product.high << 16);
     }
-    return uVar3;
+    MULTIPLY_SIGNED_WORDS(product,n - 0x8000,polynomial);
+    return rational + (int32)(product.low >> 16 | (uint32)product.high << 16);
   }
-  uVar3 = (uint)((longlong)param_1 * (longlong)param_2);
-  iVar5 = (int)((ulonglong)((longlong)param_1 * (longlong)param_2) >> 0x20);
-  iVar4 = param_1 + param_2;
-  if (param_2 < 0x8001) {
-    uVar3 = (uVar3 >> 0x10 | iVar5 << 0x10) + param_1;
-    uVar3 = swv_SafeDivide64(uVar3 * 0x10000,((int)uVar3 >> 0x1f) << 0x10 | uVar3 >> 0x10,iVar4,
-                         iVar4 >> 0x1f).low;
-    return uVar3;
-  }
-  lVar1 = (longlong)(param_1 + -0x10000) * (longlong)(param_2 >> 2);
-  uVar7 = (uint)lVar1;
-  iVar6 = (int)((ulonglong)lVar1 >> 0x20);
-  if (param_2 - 0x8000U < 0x10000) {
-    uVar3 = (uVar3 >> 0x10 | iVar5 << 0x10) + param_1;
-    iVar4 = swv_SafeDivide64(uVar3 * 0x10000,((int)uVar3 >> 0x1f) << 0x10 | uVar3 >> 0x10,iVar4,
-                         iVar4 >> 0x1f).low;
-    lVar1 = (longlong)(0x18000 - param_2) * (longlong)iVar4;
-    iVar4 = (uVar7 >> 0x10 | iVar6 << 0x10) + 0x10000;
-    if (iVar4 < 1) {
-      uVar3 = 0;
-    }
-    else {
-      lVar2 = (longlong)iVar4 *
-              (longlong)
-              (int)((uint)((longlong)iVar4 * (longlong)param_1) >> 0x10 |
-                   (int)((ulonglong)((longlong)iVar4 * (longlong)param_1) >> 0x20) << 0x10);
-      uVar3 = (uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10;
-    }
-    lVar2 = (longlong)(int)(param_2 - 0x8000U) * (longlong)(int)uVar3;
-    return ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) +
-           ((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10);
-  }
-  if (param_2 + -0x40000 < (int)(uVar3 >> 0x10 | iVar5 << 0x10)) {
-    iVar4 = (uVar7 >> 0x10 | iVar6 << 0x10) + 0x10000;
-    if (0 < iVar4) {
-      lVar1 = (longlong)iVar4 *
-              (longlong)
-              (int)((uint)((longlong)iVar4 * (longlong)param_1) >> 0x10 |
-                   (int)((ulonglong)((longlong)iVar4 * (longlong)param_1) >> 0x20) << 0x10);
-      return (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-    }
+  if (xn <= n - 0x40000 || g <= 0)
     return 0;
-  }
-  return 0;
+  MULTIPLY_SIGNED_WORDS(product,g,x);
+  polynomial = (int32)(product.low >> 16 | (uint32)product.high << 16);
+  MULTIPLY_SIGNED_WORDS(product,g,polynomial);
+  return (int32)(product.low >> 16 | (uint32)product.high << 16);
 }
 
 /* ==== 0x01039270  (file offset 0x39270)  swv_Abs ===================================================== */
