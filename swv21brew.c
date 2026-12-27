@@ -14397,7 +14397,7 @@ int32 swvMorphingMesh_Reference(const uint8 *mesh,int32 index)
    VertexArrays (+0x24 .. +0x34; JSR-184 1.1, VertexBuffer) in a zeroed stack array (rt_memclr_w) for
    indices 0 - 4, then swvObject3D_Reference(index - 5). Evidence: 0x01011de0 - 0x01011e40 (`mov r1, #0x14`
    / `bl 0x01000130`, the five `ldr` / `str`, `cmp r5, #5` / `ldrlt r0, [sp, r5, lsl #2]`, `sub r1, r5, #5`
-   / `bl 0x01011bfc`). Verified against the binary under emulation (unicorn, callees stubbed): @@CASES@@
+   / `bl 0x01011bfc`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
    cases, the same. */
 int32 swvVertexBuffer_Reference(const uint8 *buffer,int32 index)
 
@@ -20962,13 +20962,13 @@ void swvAlignment_RemoveTracker(uint8 *list,int32 index)
    (+0xac); error -1301 (IllegalArgumentException, as the spec says) unless the node is a Mesh (0xe),
    MorphingMesh (0xf), SkinnedMesh (0x10), Group (9), Sprite3D (0x12) or World (0x16; its second engine
    vtable, +4, slot +4); then, in an error frame (on an error swvGraphics3D_ResetRenderer, the renderer's
-   vtable +4, swvRenderer_ResetVertexStages, and the error thrown again), FUN_010242a4 (GUESS: the camera
-   handed to the renderer) and the renderer's (+0xa8) vtable +0x24 (swvRenderer_RenderNode, GUESS: render a
-   node)(renderer, node, transform; NULL the identity). The NULL node is refused by
-   swvGraphics3D_RenderNode. Evidence: 0x0101a2c0 - 0x0101a374 (`ldr r0, [r0, #0xac]` / `bleq 0x0102f7e0`,
-   `add r0, r6, #4` / `ldr r2, [r1, #4]` / `blx r1`, the `cmp` / `cmpne` chain, the error frame, `bl
-   0x010242a4`, `ldr r2, [r1, #0x24]` / `blx r3`, `bl 0x01005f0c`). Verified against the binary under
-   emulation (see swvGraphics3D_AddLightValue). */
+   vtable +4, swvRenderer_ResetVertexStages, and the error thrown again), swvGraphics3D_BindCameraAndLights
+   (GUESS: the camera handed to the renderer) and the renderer's (+0xa8) vtable +0x24
+   (swvRenderer_RenderNode, GUESS: render a node)(renderer, node, transform; NULL the identity). The NULL
+   node is refused by swvGraphics3D_RenderNode. Evidence: 0x0101a2c0 - 0x0101a374 (`ldr r0, [r0, #0xac]` /
+   `bleq 0x0102f7e0`, `add r0, r6, #4` / `ldr r2, [r1, #4]` / `blx r1`, the `cmp` / `cmpne` chain, the
+   error frame, `bl 0x010242a4`, `ldr r2, [r1, #0x24]` / `blx r3`, `bl 0x01005f0c`). Verified against the
+   binary under emulation (see swvGraphics3D_AddLightValue). */
 void swvGraphics3D_RenderNodeValue(uint8 *graphics,uint8 *node,uint8 *transform)
 
 {
@@ -20987,7 +20987,7 @@ void swvGraphics3D_RenderNodeValue(uint8 *graphics,uint8 *node,uint8 *transform)
   error = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (error == 0) {
     swv_TryArm(frame);
-    FUN_010242a4((int)graphics);
+    swvGraphics3D_BindCameraAndLights(graphics);
     renderer = *(uint8 **)(graphics + 0xa8);
     vtable = *(int32 *)renderer;
     (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(renderer,node,transform);
@@ -21054,12 +21054,12 @@ void swvRenderer_RenderNode(uint8 *renderer,uint8 *node,const uint8 *transform)
    Transform transform, int scope), native: error -1300 (IllegalStateException, as the spec says;
    swv_Throw, which does not return) without a current camera (+0xac); then, in an error frame (on an error
    swvGraphics3D_ResetRenderer, the renderer's vtable +4, swvRenderer_ResetVertexStages, and the error
-   thrown again), FUN_010242a4 (GUESS: the camera handed to the renderer) and the renderer's (+0xa8) vtable
-   +0x20 (swvRenderer_RenderSubmesh, GUESS: render a submesh)(renderer, the five arguments; transform NULL
-   the identity). The NULL checks are swvGraphics3D_RenderSubmesh's. Evidence: 0x0101a478 - 0x0101a50c
-   (`ldr r7, [sp, #0xb4]` / `ldr r6, [sp, #0xb0]`, `ldr r0, [r0, #0xac]` / `bleq 0x0102f7e0`, the error
-   frame, `bl 0x010242a4`, `stm sp, {r6, r7}` / `ldr r2, [r1, #0x20]` / `blx ip`, `bl 0x01005f0c`).
-   Verified against the binary under emulation (see swvGraphics3D_AddLightValue). */
+   thrown again), swvGraphics3D_BindCameraAndLights (GUESS: the camera handed to the renderer) and the
+   renderer's (+0xa8) vtable +0x20 (swvRenderer_RenderSubmesh, GUESS: render a submesh)(renderer, the five
+   arguments; transform NULL the identity). The NULL checks are swvGraphics3D_RenderSubmesh's. Evidence:
+   0x0101a478 - 0x0101a50c (`ldr r7, [sp, #0xb4]` / `ldr r6, [sp, #0xb0]`, `ldr r0, [r0, #0xac]` / `bleq
+   0x0102f7e0`, the error frame, `bl 0x010242a4`, `stm sp, {r6, r7}` / `ldr r2, [r1, #0x20]` / `blx ip`,
+   `bl 0x01005f0c`). Verified against the binary under emulation (see swvGraphics3D_AddLightValue). */
 void swvGraphics3D_RenderSubmeshValue(uint8 *graphics,uint8 *vertices,uint8 *triangles,uint8 *appearance,
                                       uint8 *transform,int32 scope)
 
@@ -21074,7 +21074,7 @@ void swvGraphics3D_RenderSubmeshValue(uint8 *graphics,uint8 *vertices,uint8 *tri
   error = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (error == 0) {
     swv_TryArm(frame);
-    FUN_010242a4((int)graphics);
+    swvGraphics3D_BindCameraAndLights(graphics);
     renderer = *(uint8 **)(graphics + 0xa8);
     vtable = *(int32 *)renderer;
     (*(code *)(*(int32 *)(vtable + 0x20) + vtable))
@@ -29630,53 +29630,45 @@ void swvRaster_SetTarget(uint8 *raster,uint16 *pixels,int32 width,int32 height,i
   *(int32 *)(raster + 0x2a8) = depthBufferFlag;
 }
 
-/* ==== 0x010242A4  (file offset 0x242A4)  FUN_010242a4 ================================================ */
-void FUN_010242a4(int param_1)
+/* ==== 0x010242A4  (file offset 0x242A4)  swvGraphics3D_BindCameraAndLights =========================== */
+/* GUESS: name. Hands a Graphics3D's camera and lights to its renderer (+0xa8) before a render: the camera
+   (+0xac), when set and its +0x90 is set (every projection setter sets it), with its transform (+0xb0;
+   JSR-184 1.1, Graphics3D.setCamera) through the renderer's engine vtable +0x18 (swvRenderer_BindCamera);
+   then, when any light of the light array (+0xf4: items +0xf8, count +0xfc) is set and its +0xa8 is set,
+   the whole array (count, items, and the light transform array's items +0x108) through the renderer's
+   vtable +0x1c (swvRenderer_BindLights; a tail jump in the binary). Callers: swvGraphics3D_RenderNodeValue
+   and swvGraphics3D_RenderSubmeshValue. Returns nothing: the binary's r0 is a leftover. Evidence:
+   0x010242a4 - 0x01024334 (`ldr r1, [r0, #0xac]` / `ldrne r0, [r1, #0x90]` / `cmpne r0, #0`, `ldr r3, [r2,
+   #0x18]` / `add r2, r4, #0xb0` / `blx r3`, the loop `ldr r2, [r4, #0xf8]` / `ldrne r2, [r2, #0xa8]` /
+   `cmpne` / `bne`, `ldr r0, [r4, #0xa8]!` / `ldr r2, [r4, #0x50]!` / `ldr r3, [r4, #0x10]` / `ldr lr, [ip,
+   #0x1c]` / `bx ip`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases, the same. */
+void swvGraphics3D_BindCameraAndLights(uint8 *graphics)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  
-  iVar2 = *(int *)(param_1 + 0xac);
-  iVar1 = param_1;
-  if (iVar2 != 0) {
-    iVar1 = *(int *)(iVar2 + 0x90);
+  uint8 *camera = *(uint8 **)(graphics + 0xac);
+  uint8 *renderer;
+  const uint8 *light;
+  int32 count;
+  int32 vtable;
+  int32 i;
+
+  if (camera != NULL && *(int32 *)(camera + 0x90) != 0) {
+    renderer = *(uint8 **)(graphics + 0xa8);
+    vtable = *(int32 *)renderer;
+    (*(code *)(*(int32 *)(vtable + 0x18) + vtable))(renderer,camera,graphics + 0xb0);
   }
-  if (iVar2 != 0 && iVar1 != 0) {
-    iVar1 = **(int **)(param_1 + 0xa8);
-    /* engine virtual call, slot +0x18: by the object's class, from the static engine vtables:
-       swvObject3D_Reference in most classes, AnimationTrack's swvAnimationTrack_Reference, Group's
-       swvGroup_Reference, Texture2D's swvTexture2D_Reference, Appearance's swvAppearance_Reference,
-       Background's swvBackground_Reference, SkinnedMesh's swvSkinnedMesh_Reference, MorphingMesh's
-       swvMorphingMesh_Reference, VertexBuffer's swvVertexBuffer_Reference, Mesh's swvMesh_Reference,
-       World's swvWorld_Reference, Sprite3D's swvSprite3D_Reference; the renderer's (0x01002398)
-       swvRenderer_BindCamera, the M3G reader's (0x01002410) swvM3GReader_ReadRecords */
-    (*(code *)(*(int *)(iVar1 + 0x18) + iVar1))(*(int **)(param_1 + 0xa8),iVar2,param_1 + 0xb0);
-  }
-  iVar1 = 0;
-  while( true ) {
-    if (*(int *)(param_1 + 0xfc) <= iVar1) {
+  count = *(int32 *)(graphics + 0xfc);
+  for (i = 0; i < count; i++) {
+    light = (*(uint8 ***)(graphics + 0xf8))[i];
+    if (light != NULL && *(const int32 *)(light + 0xa8) != 0) {
+      renderer = *(uint8 **)(graphics + 0xa8);
+      vtable = *(int32 *)renderer;
+      (*(code *)(*(int32 *)(vtable + 0x1c) + vtable))(renderer,count,*(uint8 ***)(graphics + 0xf8),
+                                                      *(uint8 **)(graphics + 0x108));
       return;
     }
-    iVar3 = *(int *)(*(int *)(param_1 + 0xf8) + iVar1 * 4);
-    iVar2 = 0;
-    if (iVar3 != 0) {
-      iVar2 = *(int *)(iVar3 + 0xa8);
-    }
-    if (iVar3 != 0 && iVar2 != 0) break;
-    iVar1 = iVar1 + 1;
   }
-  iVar1 = **(int **)(param_1 + 0xa8);
-                    /* WARNING: Could not recover jumptable at 0x01024334. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x1c: by the object's class, from the static engine vtables:
-     SetAnimatedValue (swv_types.h lists each class's); the renderer's (0x01002398) swvRenderer_BindLights,
-     the M3G reader's (0x01002410) swvM3GReader_InitObjectTable */
-  (*(code *)(*(int *)(iVar1 + 0x1c) + iVar1))
-            (*(int **)(param_1 + 0xa8),*(int *)(param_1 + 0xfc),*(undefined4 *)(param_1 + 0xf8),
-             *(undefined4 *)(param_1 + 0x108));
-  return;
 }
 
 /* ==== 0x01024338  (file offset 0x24338)  swv_QuaternionSlerp ========================================= */

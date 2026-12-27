@@ -946,7 +946,7 @@ void swvBackground_SetImageValue(uint8 *background,uint8 *image);   /* 0x0102412
 void swvSprite3D_SetImageValue(uint8 *sprite,uint8 *image);   /* 0x010241F4 JSR-184 1.1, see swv21brew.c */
 void swvRaster_SetAlphaTarget(uint8 *raster,uint8 *alpha,int32 stride);   /* 0x01024274 GUESS: name, see swv21brew.c */
 void swvRaster_SetTarget(uint8 *raster,uint16 *pixels,int32 width,int32 height,int32 stride,uint16 *depthBuffer,int32 depthBufferFlag);   /* 0x01024280 GUESS: name, see swv21brew.c */
-void FUN_010242a4(int param_1);
+void swvGraphics3D_BindCameraAndLights(uint8 *graphics);   /* 0x010242A4 GUESS: name, see swv21brew.c */
 void swv_QuaternionSlerp(uint32 *result,const uint32 *from,const uint32 *to,uint32 t,int32 shortest);   /* 0x01024338 GUESS: name, see swv21brew.c */
 void swv_QuaternionLogDifference(uint32 *result,const uint32 *from,const uint32 *to);   /* 0x010246A0 GUESS: name, see swv21brew.c */
 void swv_QuaternionSquad(uint32 *result,const uint32 *q0,const uint32 *a,const uint32 *b,const uint32 *q1,uint32 t);   /* 0x010246F4 GUESS: name, see swv21brew.c */

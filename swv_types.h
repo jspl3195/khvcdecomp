@@ -750,7 +750,8 @@ typedef struct SwvKeyframeSequence {
  *   +0x88             the projection type: GENERIC 0x30, PARALLEL 0x31 (orthographic), PERSPECTIVE 0x32
  *   +0x8c             the matrix stale: set by setParallel / setPerspective, cleared by
  *                     swvCamera_UpdateProjection (which rebuilds +0x94) and setGeneric
- *   +0x90             set by every projection setter (GUESS: changed; no reader found)
+ *   +0x90             set by every projection setter (GUESS: a projection set;
+ *                     swvGraphics3D_BindCameraAndLights binds the camera only when it is set)
  *   +0x94 .. +0xd7    the projection matrix (16 floats) and its classification word (+0xd4)
  *   +0xd8             fovy (PERSPECTIVE, degrees)
  *   +0xdc             the height (PARALLEL)
