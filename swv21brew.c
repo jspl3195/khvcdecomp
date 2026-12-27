@@ -5230,7 +5230,7 @@ int FUN_01006fec(int param_1)
   undefined4 uVar2;
   int iVar3;
   
-  iVar1 = FUN_0100e5d4();
+  iVar1 = swvMaterial_New();
   if (iVar1 != 0) {
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
@@ -5282,7 +5282,7 @@ int FUN_010070c4(int param_1)
   undefined4 uVar2;
   int *piVar3;
   
-  iVar1 = FUN_0100e63c();
+  iVar1 = swvDepthImage_New();
   if (iVar1 != 0) {
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
@@ -5380,7 +5380,7 @@ int FUN_01007270(int param_1)
   int iVar3;
   int iVar4;
   
-  iVar1 = FUN_0100e724();
+  iVar1 = swvBackground_New();
   if (iVar1 != 0) {
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
@@ -5482,7 +5482,7 @@ int FUN_01007430(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefi
   undefined4 uVar2;
   int iVar3;
   
-  iVar1 = FUN_0100e810();
+  iVar1 = swvSkinnedMesh_New();
   if (iVar1 != 0) {
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
@@ -5852,7 +5852,7 @@ int FUN_01007aec(int param_1)
   undefined4 uVar4;
   int iVar5;
   
-  iVar3 = FUN_0100eb7c();
+  iVar3 = swvLight_New();
   if (iVar3 != 0) {
     uVar4 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar4,iVar3);
@@ -5960,7 +5960,7 @@ int FUN_01007d04(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefi
   undefined4 uVar2;
   int iVar3;
   
-  iVar1 = FUN_0100ec40();
+  iVar1 = swvSprite3D_New();
   if (iVar1 != 0) {
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
@@ -11486,53 +11486,68 @@ uint8 *swvImage2D_New(void)
   return object;
 }
 
-/* ==== 0x0100E5D4  (file offset 0x0E5D4)  FUN_0100e5d4 ================================================ */
-int * FUN_0100e5d4(void)
+/* ==== 0x0100E5D4  (file offset 0x0E5D4)  swvMaterial_New ============================================= */
+/* GUESS: name. The type factory's routine for type 13, the Material (swvFactory_New(13) jumps to it):
+   swv_New_2(0x34) (r1 set to 0, which swv_New_2 does not read) and, when that gives an object, its
+   constructor written inline: the Object3D part (swvObject3D_Construct), its two engine vtables stored,
+   the second 8 bytes past the first (the object's +4, the interface sub-object's) (0x01001DF4,
+   0x01001DFC), then JSR-184 1.1, Material()'s defaults: the ambient colour 0x00333333 (+0x1c), the diffuse
+   0xFFCCCCCC (+0x20, the literal inverted), the emissive and specular 0 (+0x24, +0x28), and +0x2c / +0x30
+   0 (GUESS: the shininess and the vertex colour tracking). The object (NULL too) is returned. Ghidra had
+   typed it int *. Evidence: 0x0100e5d4 - 0x0100e630 (`mov r0, #0x34` / `bl 0x0102cbe0` / `movs r4, r0` /
+   `beq`, `bl 0x01027c34`, `str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, the literal 0x00333333
+   at 0x0100e638 / `mvn r1, r1`, the stores). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
+uint8 *swvMaterial_New(void)
 
 {
-  int iVar1;
-  uint uVar2;
-  int *piVar3;
-  
-  piVar3 = (int *)swv_New_2(0x34);
-  if (piVar3 != (int *)0x0) {
-    swvObject3D_Construct((uint8 *)piVar3);
-    iVar1 = INTEGER_MINUS_51212;
-    *piVar3 = INTEGER_MINUS_51212 + 0x100e600;
-    piVar3[1] = iVar1 + 0x100e608;
-    uVar2 = WORD_HEXADECIMAL_00333333;
-    piVar3[7] = WORD_HEXADECIMAL_00333333;
-    piVar3[9] = 0;
-    piVar3[8] = ~uVar2;
-    piVar3[10] = 0;
-    piVar3[0xb] = 0;
-    piVar3[0xc] = 0;
+  uint32 *material = (uint32 *)swv_New_2(0x34);
+  uint32 vtable;
+
+  if (material != NULL) {
+    swvObject3D_Construct((uint8 *)material);
+    vtable = DATA_AT_01001DF4_OFFSET + 0x100e600;
+    material[0] = vtable;
+    material[1] = vtable + 8;
+    material[7] = WORD_HEXADECIMAL_00333333;
+    material[9] = 0;
+    material[8] = ~WORD_HEXADECIMAL_00333333;
+    material[10] = 0;
+    material[11] = 0;
+    material[12] = 0;
   }
-  return piVar3;
+  return (uint8 *)material;
 }
 
-/* ==== 0x0100E63C  (file offset 0x0E63C)  FUN_0100e63c ================================================ */
-int * FUN_0100e63c(void)
+/* ==== 0x0100E63C  (file offset 0x0E63C)  swvDepthImage_New =========================================== */
+/* GUESS: name. The type factory's routine for type 24, the DepthImage (swvFactory_New(24) jumps to it):
+   swv_New_2(0x64) (r1 set to 0, which swv_New_2 does not read) and, when that gives an object, its
+   constructor written inline: the Image2D part (FUN_01027b6c), its two engine vtables 0x01001E64 and
+   0x01001E6C; the depth plane at +0x48, a halfword array built inline (vtable 0x01001FC0; the items, count
+   and capacity 0), the depth scale 1.0 (+0x58) and offset 0 (+0x5c), and +0x60 1 (swv_types.h DepthImage).
+   The object (NULL too) is returned. Ghidra had typed it int *. Evidence: 0x0100e63c - 0x0100e6a8 (`mov
+   r0, #0x64` / `bl 0x0102cbe0` / `movs r4, r0` / `beq`, `bl 0x01027b6c`, the two vtable stores, `str r1,
+   [r4, #0x4c]` .. `str r2, [r4, #0x48]`, `mov r0, #1` / `str r0, [r4, #0x60]`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the
+   same. */
+uint8 *swvDepthImage_New(void)
 
 {
-  int iVar1;
-  int *piVar2;
-  
-  piVar2 = (int *)swv_New_2(100);
-  if (piVar2 != (int *)0x0) {
-    FUN_01027b6c(piVar2);
-    *piVar2 = DATA_AT_01001E64_OFFSET + 0x100e668;
-    piVar2[1] = DATA_AT_01001E6C_OFFSET + 0x100e674;
-    piVar2[0x13] = 0;
-    iVar1 = INTEGER_MINUS_50892;
-    piVar2[0x14] = 0;
-    piVar2[0x16] = 0x3f800000;
-    piVar2[0x15] = 0;
-    piVar2[0x12] = iVar1 + 0x100e68c;
-    piVar2[0x18] = 1;
-    piVar2[0x17] = 0;
+  uint32 *image = (uint32 *)swv_New_2(100);
+
+  if (image != NULL) {
+    FUN_01027b6c((int *)image);
+    image[0] = DATA_AT_01001E64_OFFSET + 0x100e668;
+    image[1] = DATA_AT_01001E6C_OFFSET + 0x100e674;
+    image[0x13] = 0;
+    image[0x14] = 0;
+    image[0x16] = 0x3f800000;
+    image[0x15] = 0;
+    image[0x12] = DATA_AT_01001FC0_OFFSET_7 + 0x100e68c;
+    image[0x18] = 1;
+    image[0x17] = 0;
   }
-  return piVar2;
+  return (uint8 *)image;
 }
 
 /* ==== 0x0100E6B8  (file offset 0x0E6B8)  swvTexture2D_New ============================================ */
@@ -11586,31 +11601,41 @@ uint8 *swvAppearance_New(void)
   return object;
 }
 
-/* ==== 0x0100E724  (file offset 0x0E724)  FUN_0100e724 ================================================ */
-int * FUN_0100e724(void)
+/* ==== 0x0100E724  (file offset 0x0E724)  swvBackground_New =========================================== */
+/* GUESS: name. The type factory's routine for type 4, the Background (swvFactory_New(4) jumps to it):
+   swv_New_2(0x44) (r1 set to 0, which swv_New_2 does not read) and, when that gives an object, its
+   constructor written inline: the Object3D part (swvObject3D_Construct), its two engine vtables stored,
+   the second 8 bytes past the first (the object's +4, the interface sub-object's) (0x01001FD4,
+   0x01001FDC), then JSR-184 1.1, Background()'s defaults (swv_types.h Background): the colour 0 (+0x1c),
+   no image (+0x20), both image modes BORDER 0x20 (+0x24, +0x28), the crop 0, 0, 0, 0 (+0x2c .. +0x38) and
+   both clears enabled (+0x3c, +0x40). The object (NULL too) is returned. Ghidra had typed it int *.
+   Evidence: 0x0100e724 - 0x0100e790 (`mov r0, #0x44` / `bl 0x0102cbe0` / `movs r4, r0` / `beq`, `bl
+   0x01027c34`, `str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, the stores, `mov r0, #1` / `str r0,
+   [r4, #0x3c]` / `str r0, [r4, #0x40]`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
+uint8 *swvBackground_New(void)
 
 {
-  int iVar1;
-  int *piVar2;
-  
-  piVar2 = (int *)swv_New_2(0x44);
-  if (piVar2 != (int *)0x0) {
-    swvObject3D_Construct((uint8 *)piVar2);
-    iVar1 = INTEGER_MINUS_51068;
-    *piVar2 = INTEGER_MINUS_51068 + 0x100e750;
-    piVar2[1] = iVar1 + 0x100e758;
-    piVar2[7] = 0;
-    piVar2[8] = 0;
-    piVar2[9] = 0x20;
-    piVar2[0xb] = 0;
-    piVar2[10] = 0x20;
-    piVar2[0xc] = 0;
-    piVar2[0xd] = 0;
-    piVar2[0xe] = 0;
-    piVar2[0xf] = 1;
-    piVar2[0x10] = 1;
+  uint32 *background = (uint32 *)swv_New_2(0x44);
+  uint32 vtable;
+
+  if (background != NULL) {
+    swvObject3D_Construct((uint8 *)background);
+    vtable = DATA_AT_01001FD4_OFFSET_2 + 0x100e750;
+    background[0] = vtable;
+    background[1] = vtable + 8;
+    background[7] = 0;
+    background[8] = 0;
+    background[9] = 0x20;
+    background[11] = 0;
+    background[10] = 0x20;
+    background[12] = 0;
+    background[13] = 0;
+    background[14] = 0;
+    background[15] = 1;
+    background[16] = 1;
   }
-  return piVar2;
+  return (uint8 *)background;
 }
 
 /* ==== 0x0100E798  (file offset 0x0E798)  FUN_0100e798 ================================================ */
@@ -11651,36 +11676,49 @@ uint8 *swvPolygonMode_New(void)
   return object;
 }
 
-/* ==== 0x0100E810  (file offset 0x0E810)  FUN_0100e810 ================================================ */
-int * FUN_0100e810(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x0100E810  (file offset 0x0E810)  swvSkinnedMesh_New ========================================== */
+/* GUESS: name. The type factory's routine for type 16, the SkinnedMesh (swvFactory_New(16) jumps to it):
+   swv_New_2(0x114) (r1 set to 0, which swv_New_2 does not read) and, when that gives an object, its
+   constructor written inline: the Mesh part (FUN_01029304, as swvMesh_New), its two engine vtables stored,
+   the second 8 bytes past the first (the object's +4, the interface sub-object's) (0x0100212C,
+   0x01002134), +0xac 0 (GUESS: the skeleton), then its engine arrays, each constructed
+   (swvArray_Construct) and given its vtable: +0xb0 the bone entries (swvSkinBoneEntryArray, 0x01002614),
+   +0xc0 the bones (swvSkinBoneArray, 0x01002600), +0xd0 the bone sets (swvSkinBoneSetArray, 0x0100263C),
+   +0xe0 a halfword array (0x01001FC0); +0xf0 0, +0xf4 and +0xf8 1, +0x100 0, and +0x104 a Vec3 array
+   (0x010024DC). The three extra parameters Ghidra had given it are not read. The object (NULL too) is
+   returned. Ghidra had typed it int *. Evidence: 0x0100e810 - 0x0100e8e4 (`mov r0, #0x114` / `bl
+   0x0102cbe0` / `movs r4, r0` / `beq`, `bl 0x01029304`, the two vtable stores, `str r0, [r4, #0xac]`, for
+   each array `add r5, r4, #..` / `bl 0x01027cb4` / the vtable `str r0, [r5]`, the stores at +0xf0 ..
+   +0x100). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
+   the others of its round, the same. */
+uint8 *swvSkinnedMesh_New(void)
 
 {
-  int iVar1;
-  int *piVar2;
-  
-  piVar2 = (int *)swv_New_2(0x114);
-  if (piVar2 != (int *)0x0) {
-    FUN_01029304(piVar2);
-    iVar1 = INTEGER_MINUS_50960;
-    *piVar2 = INTEGER_MINUS_50960 + 0x100e83c;
-    piVar2[1] = iVar1 + 0x100e844;
-    piVar2[0x2b] = 0;
-    swvArray_Construct((uint8 *)(piVar2 + 0x2c));
-    piVar2[0x2c] = DATA_AT_01002614_OFFSET + 0x100e864;
-    swvArray_Construct((uint8 *)(piVar2 + 0x30));
-    piVar2[0x30] = DATA_AT_01002600_OFFSET + 0x100e87c;
-    swvArray_Construct((uint8 *)(piVar2 + 0x34));
-    piVar2[0x34] = DATA_AT_0100263C_OFFSET + 0x100e894;
-    swvArray_Construct((uint8 *)(piVar2 + 0x38));
-    piVar2[0x38] = DATA_AT_01001FC0_OFFSET + 0x100e8ac;
-    piVar2[0x3c] = 0;
-    piVar2[0x3d] = 1;
-    piVar2[0x3e] = 1;
-    piVar2[0x40] = 0;
-    swvArray_Construct((uint8 *)(piVar2 + 0x41));
-    piVar2[0x41] = DATA_AT_010024DC_OFFSET + 0x100e8e0;
+  uint32 *mesh = (uint32 *)swv_New_2(0x114);
+  uint32 vtable;
+
+  if (mesh != NULL) {
+    FUN_01029304((int *)mesh);
+    vtable = DATA_AT_0100212C_OFFSET_2 + 0x100e83c;
+    mesh[0] = vtable;
+    mesh[1] = vtable + 8;
+    mesh[0x2b] = 0;
+    swvArray_Construct((uint8 *)(mesh + 0x2c));
+    mesh[0x2c] = DATA_AT_01002614_OFFSET + 0x100e864;
+    swvArray_Construct((uint8 *)(mesh + 0x30));
+    mesh[0x30] = DATA_AT_01002600_OFFSET + 0x100e87c;
+    swvArray_Construct((uint8 *)(mesh + 0x34));
+    mesh[0x34] = DATA_AT_0100263C_OFFSET + 0x100e894;
+    swvArray_Construct((uint8 *)(mesh + 0x38));
+    mesh[0x38] = DATA_AT_01001FC0_OFFSET + 0x100e8ac;
+    mesh[0x3c] = 0;
+    mesh[0x3d] = 1;
+    mesh[0x3e] = 1;
+    mesh[0x40] = 0;
+    swvArray_Construct((uint8 *)(mesh + 0x41));
+    mesh[0x41] = DATA_AT_010024DC_OFFSET + 0x100e8e0;
   }
-  return piVar2;
+  return (uint8 *)mesh;
 }
 
 /* ==== 0x0100E900  (file offset 0x0E900)  swvVertexArray_New ========================================== */
@@ -11943,30 +11981,40 @@ uint8 *swvGroup_New(void)
   return object;
 }
 
-/* ==== 0x0100EB7C  (file offset 0x0EB7C)  FUN_0100eb7c ================================================ */
-int * FUN_0100eb7c(void)
+/* ==== 0x0100EB7C  (file offset 0x0EB7C)  swvLight_New ================================================ */
+/* GUESS: name. The type factory's routine for type 12, the Light (swvFactory_New(12) jumps to it):
+   swv_New_2(0xac) (r1 set to 0, which swv_New_2 does not read) and, when that gives an object, its
+   constructor written inline: the Node part (FUN_01029370), its two engine vtables stored, the second 8
+   bytes past the first (the object's +4, the interface sub-object's) (0x01002790, 0x01002798), then
+   JSR-184 1.1, Light()'s defaults (swv_types.h Light): white 0xffffff (+0x94), the intensity 1.0 (+0x98),
+   the spot angle 45.0 (+0x9c, 0x42340000) and exponent 0 (+0xa0), DIRECTIONAL 0x81 (+0xa4), +0xa8 1, and
+   the attenuation 1, 0, 0 (+0x88 .. +0x90). The object (NULL too) is returned. Ghidra had typed it int *.
+   Evidence: 0x0100eb7c - 0x0100ebf0 (`mov r0, #0xac` / `bl 0x0102cbe0` / `movs r4, r0` / `beq`, `bl
+   0x01029370`, `str r0, [r4]`, `mvn r1, #0xff000000` / `str r1, [r4, #0x94]`, `add r0, r0, #8` / `str r0,
+   [r4, #4]`, `add r0, r1, #0x2b40000` / `str r0, [r4, #0x9c]`, the stores). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+uint8 *swvLight_New(void)
 
 {
-  int iVar1;
-  int *piVar2;
-  
-  piVar2 = (int *)swv_New_2(0xac);
-  if (piVar2 != (int *)0x0) {
-    FUN_01029370(piVar2);
-    iVar1 = INTEGER_MINUS_50200;
-    *piVar2 = INTEGER_MINUS_50200 + 0x100eba8;
-    piVar2[0x25] = 0xffffff;
-    piVar2[1] = iVar1 + 0x100ebb0;
-    piVar2[0x27] = 0x42340000;
-    piVar2[0x28] = 0;
-    piVar2[0x29] = 0x81;
-    piVar2[0x26] = 0x3f800000;
-    piVar2[0x2a] = 1;
-    piVar2[0x23] = 0;
-    piVar2[0x22] = 0x3f800000;
-    piVar2[0x24] = 0;
+  uint32 *light = (uint32 *)swv_New_2(0xac);
+  uint32 vtable;
+
+  if (light != NULL) {
+    FUN_01029370((int *)light);
+    vtable = DATA_AT_01002790_OFFSET_2 + 0x100eba8;
+    light[0] = vtable;
+    light[0x25] = 0xffffff;
+    light[1] = vtable + 8;
+    light[0x27] = 0x42340000;
+    light[0x28] = 0;
+    light[0x29] = 0x81;
+    light[0x26] = 0x3f800000;
+    light[0x2a] = 1;
+    light[0x23] = 0;
+    light[0x22] = 0x3f800000;
+    light[0x24] = 0;
   }
-  return piVar2;
+  return (uint8 *)light;
 }
 
 /* ==== 0x0100EBF8  (file offset 0x0EBF8)  swvWorld_New ================================================ */
@@ -12003,28 +12051,36 @@ uint8 *swvCamera_New(void)
   return object;
 }
 
-/* ==== 0x0100EC40  (file offset 0x0EC40)  FUN_0100ec40 ================================================ */
-int * FUN_0100ec40(void)
+/* ==== 0x0100EC40  (file offset 0x0EC40)  swvSprite3D_New ============================================= */
+/* GUESS: name. The type factory's routine for type 18, the Sprite3D (swvFactory_New(18) jumps to it):
+   swv_New_2(0xa4) (r1 set to 0, which swv_New_2 does not read) and, when that gives an object, its
+   constructor written inline: the Node part (FUN_01029370), its two engine vtables stored, the second 8
+   bytes past the first (the object's +4, the interface sub-object's) (0x01002850, 0x01002858), then its
+   own fields 0 (swv_types.h Sprite3D: the crop, the image, the appearance, scaled; +0x88 .. +0xa0). The
+   object (NULL too) is returned. Ghidra had typed it int *. Evidence: 0x0100ec40 - 0x0100ec98 (`mov r0,
+   #0xa4` / `bl 0x0102cbe0` / `movs r4, r0` / `beq`, `bl 0x01029370`, `str r0, [r4]` / `add r0, r0, #8` /
+   `str r0, [r4, #4]`, the seven zero stores). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases with the others of its round, the same. */
+uint8 *swvSprite3D_New(void)
 
 {
-  int iVar1;
-  int *piVar2;
-  
-  piVar2 = (int *)swv_New_2(0xa4);
-  if (piVar2 != (int *)0x0) {
-    FUN_01029370(piVar2);
-    iVar1 = INTEGER_MINUS_50204;
-    *piVar2 = INTEGER_MINUS_50204 + 0x100ec6c;
-    piVar2[1] = iVar1 + 0x100ec74;
-    piVar2[0x22] = 0;
-    piVar2[0x23] = 0;
-    piVar2[0x24] = 0;
-    piVar2[0x25] = 0;
-    piVar2[0x26] = 0;
-    piVar2[0x27] = 0;
-    piVar2[0x28] = 0;
+  uint32 *sprite = (uint32 *)swv_New_2(0xa4);
+  uint32 vtable;
+
+  if (sprite != NULL) {
+    FUN_01029370((int *)sprite);
+    vtable = DATA_AT_01002850_OFFSET_2 + 0x100ec6c;
+    sprite[0] = vtable;
+    sprite[1] = vtable + 8;
+    sprite[0x22] = 0;
+    sprite[0x23] = 0;
+    sprite[0x24] = 0;
+    sprite[0x25] = 0;
+    sprite[0x26] = 0;
+    sprite[0x27] = 0;
+    sprite[0x28] = 0;
   }
-  return piVar2;
+  return (uint8 *)sprite;
 }
 
 /* ==== 0x0100ECA0  (file offset 0x0ECA0)  swv_FillRect ================================================ */
@@ -32190,7 +32246,7 @@ int32 swvImage2D_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x01001E24 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the Material's second engine vtable 0x01001DFC (the object's +4; its
    first, 0x01001DF4: the destructor 0x01029A10, slot +0x4 swvM3G_ReadMaterial; the tables stored by
-   FUN_0100e5d4); written from its disassembly (0x01026108 - 0x0102610c). GUESS: name. The Material's
+   swvMaterial_New); written from its disassembly (0x01026108 - 0x0102610c). GUESS: name. The Material's
    getType: returns 13 (SWVT_MATERIAL, SwerveObjectType; the M3G ObjectType of the class, M3G file format
    section 12). object is not read. Evidence: `mov r0, #0xd` / `bx lr`. */
 int32 swvMaterial_GetType(const uint8 *object)
@@ -32215,9 +32271,9 @@ int32 swvObject3D_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x01001EA4 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the DepthImage's second engine vtable 0x01001E6C (the object's +4; its
    first, 0x01001E64: the destructor 0x01029B74, slot +0x4 FUN_0101e0b0; the tables stored by
-   FUN_0100e63c); written from its disassembly (0x01026118 - 0x0102611c). GUESS: name. The DepthImage's
-   getType: returns 24 (SWVT_DEPTHIMAGE, SwerveObjectType; one of Swerve's own types). object is not read.
-   Evidence: `mov r0, #0x18` / `bx lr`. */
+   swvDepthImage_New); written from its disassembly (0x01026118 - 0x0102611c). GUESS: name. The
+   DepthImage's getType: returns 24 (SWVT_DEPTHIMAGE, SwerveObjectType; one of Swerve's own types). object
+   is not read. Evidence: `mov r0, #0x18` / `bx lr`. */
 int32 swvDepthImage_GetType(const uint8 *object)
 
 {
@@ -32267,7 +32323,7 @@ int32 swvAppearance_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x01002004 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the Background's second engine vtable 0x01001FDC (the object's +4; its
    first, 0x01001FD4: the destructor swvBackground_Destroy, slot +0x4 swvM3G_ReadBackground; the tables
-   stored by FUN_0100e724); written from its disassembly (0x01026138 - 0x0102613c). GUESS: name. The
+   stored by swvBackground_New); written from its disassembly (0x01026138 - 0x0102613c). GUESS: name. The
    Background's getType: returns 4 (SWVT_BACKGROUND, SwerveObjectType; the M3G ObjectType of the class, M3G
    file format section 12). object is not read. Evidence: `mov r0, #0x4` / `bx lr`. */
 int32 swvBackground_GetType(const uint8 *object)
@@ -32297,8 +32353,8 @@ int32 swvGraphics3D_GetType(const uint8 *object)
    stored by FUN_01028464); written from its disassembly (0x01026148 - 0x0102614c). GUESS: name. The
    ProceduralImage's getType: returns 23 (SWVT_UNUSED23, SwerveObjectType; one of Swerve's own types). The
    procedural image (swv_types.h, Image2D; its constructor FUN_01028464) has this type, not SWVT_DEPTHIMAGE
-   (24 is the type of the tables FUN_0100e63c stores). object is not read. Evidence: `mov r0, #0x17` / `bx
-   lr`. */
+   (24 is the type of the tables swvDepthImage_New stores). object is not read. Evidence: `mov r0, #0x17` /
+   `bx lr`. */
 int32 swvProceduralImage_GetType(const uint8 *object)
 
 {
@@ -32322,7 +32378,7 @@ int32 swvPolygonMode_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x0100216C (`sub
    r0, r0, #4` / `b`), slot +0x4 of the SkinnedMesh's second engine vtable 0x01002134 (the object's +4; its
    first, 0x0100212C: the destructor swvSkinnedMesh_Destroy, slot +0x4 swvM3G_ReadSkinnedMesh; the tables
-   stored by FUN_0100e810); written from its disassembly (0x01026158 - 0x0102615c). GUESS: name. The
+   stored by swvSkinnedMesh_New); written from its disassembly (0x01026158 - 0x0102615c). GUESS: name. The
    SkinnedMesh's getType: returns 16 (SWVT_SKINNEDMESH, SwerveObjectType; the M3G ObjectType of the class,
    M3G file format section 12). object is not read. Evidence: `mov r0, #0x10` / `bx lr`. */
 int32 swvSkinnedMesh_GetType(const uint8 *object)
@@ -32521,7 +32577,7 @@ int32 swvGroup_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x010027C8 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the Light's second engine vtable 0x01002798 (the object's +4; its
    first, 0x01002790: the destructor swvLight_Destroy, slot +0x4 swvM3G_ReadLight; the tables stored by
-   FUN_0100eb7c); written from its disassembly (0x010261d0 - 0x010261d4). GUESS: name. The Light's getType:
+   swvLight_New); written from its disassembly (0x010261d0 - 0x010261d4). GUESS: name. The Light's getType:
    returns 12 (SWVT_LIGHT, SwerveObjectType; the M3G ObjectType of the class, M3G file format section 12).
    object is not read. Evidence: `mov r0, #0xc` / `bx lr`. */
 int32 swvLight_GetType(const uint8 *object)
@@ -32560,7 +32616,7 @@ int32 swvCamera_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x01002888 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the Sprite3D's second engine vtable 0x01002858 (the object's +4; its
    first, 0x01002850: the destructor swvSprite3D_Destroy, slot +0x4 swvM3G_ReadSprite3D; the tables stored
-   by FUN_0100ec40); written from its disassembly (0x010261e8 - 0x010261ec). GUESS: name. The Sprite3D's
+   by swvSprite3D_New); written from its disassembly (0x010261e8 - 0x010261ec). GUESS: name. The Sprite3D's
    getType: returns 18 (SWVT_SPRITE3D, SwerveObjectType; the M3G ObjectType of the class, M3G file format
    section 12). object is not read. Evidence: `mov r0, #0x12` / `bx lr`. */
 int32 swvSprite3D_GetType(const uint8 *object)
@@ -33906,19 +33962,19 @@ void swvProceduralImage_ConstructArray(uint8 *holder)
 }
 
 /* ==== 0x01027C34  (file offset 0x27C34)  swvObject3D_Construct ======================================= */
-/* GUESS: name. The Object3D constructor, the base of every native object (swv_types.h, Object3D): the
-   root base tables first (0x0100203C at +0, 0x01001E5C at +4, the pair every constructor starts from),
-   then the Object3D's own, 0x01001E2C (slot +0 swvObject3D_Destroy, +4 swvM3G_ReadObject3D) and 8 bytes
-   on, 0x01001E34 (+4 swvObject3D_GetType); then +0x8 0, the user id (+0xc) 0, the animation track list
-   (+0x10) NULL, the user parameters (+0x14) NULL and +0x18 -1 (stored before +0x14, as the binary
-   does). These are JSR-184 1.1, Object3D's instantiation defaults: "user ID : 0, user object : null,
-   animation tracks : none"; +0x8 and +0x18 are the engine's own. A bare Object3D is 0x1c bytes
-   (FUN_01007064 allocates that). Every class's constructor calls it first (FUN_01027b6c, FUN_01027e10,
-   FUN_01028430 .. FUN_010292b8; Ghidra had dropped the argument at those 12), the allocators
-   FUN_01007064, FUN_0100e5d4 (Material) and FUN_0100e724 after swv_New_2. r0 is left the object; none
-   of the 15 call sites reads it, hence void. Evidence: 0x01027c34 - 0x01027c74 (`stm r0, {r1, r2}` with
-   the two root tables, `str r1, [r0]` / `add r1, r1, #8` / `stmib r0, {r1, r2}` with r2 0, `mvn r1,
-   #0`, the stores at #0xc, #0x10, #0x18, #0x14, `bx lr`). */
+/* GUESS: name. The Object3D constructor, the base of every native object (swv_types.h, Object3D): the root
+   base tables first (0x0100203C at +0, 0x01001E5C at +4, the pair every constructor starts from), then the
+   Object3D's own, 0x01001E2C (slot +0 swvObject3D_Destroy, +4 swvM3G_ReadObject3D) and 8 bytes on,
+   0x01001E34 (+4 swvObject3D_GetType); then +0x8 0, the user id (+0xc) 0, the animation track list (+0x10)
+   NULL, the user parameters (+0x14) NULL and +0x18 -1 (stored before +0x14, as the binary does). These are
+   JSR-184 1.1, Object3D's instantiation defaults: "user ID : 0, user object : null, animation tracks :
+   none"; +0x8 and +0x18 are the engine's own. A bare Object3D is 0x1c bytes (FUN_01007064 allocates that).
+   Every class's constructor calls it first (FUN_01027b6c, FUN_01027e10, FUN_01028430 .. FUN_010292b8;
+   Ghidra had dropped the argument at those 12), the allocators FUN_01007064, swvMaterial_New (Material)
+   and swvBackground_New after swv_New_2. r0 is left the object; none of the 15 call sites reads it, hence
+   void. Evidence: 0x01027c34 - 0x01027c74 (`stm r0, {r1, r2}` with the two root tables, `str r1, [r0]` /
+   `add r1, r1, #8` / `stmib r0, {r1, r2}` with r2 0, `mvn r1, #0`, the stores at #0xc, #0x10, #0x18,
+   #0x14, `bx lr`). */
 void swvObject3D_Construct(uint8 *object)
 
 {
@@ -34105,7 +34161,7 @@ int * FUN_01027e10(int *param_1)
    count (+8) and capacity (+0xc) 0 first, then the vtable: the base part folded in, as
    swvWordArray_Construct. Its one caller is the TriangleStripArray constructor FUN_010290c4 (its two
    arrays, +0x28 and +0x38; GUESS: the indices and the strip lengths, JSR-184 1.1, TriangleStripArray).
-   FUN_0100e724 (+0xe0), the DepthImage (+0x48) and the renderer (+0x9ac) hold one too, made by
+   swvBackground_New (+0xe0), the DepthImage (+0x48) and the renderer (+0x9ac) hold one too, made by
    swvArray_Construct and then this class's vtable. r0 is left the array; neither call site reads it,
    hence void. Evidence: 0x01027e6c - 0x01027e88 (`mov r1, #0` / `str r1` at #4, #8, #0xc, `ldr r1, [pc,
    #8]` / `add r1, pc, r1` / `str r1, [r0]`, `bx lr`). */
@@ -36100,8 +36156,8 @@ void swvHalfwordArray_Destroy(uint8 *array,int32 deleting)
 /* ==== 0x01029F68  (file offset 0x29F68)  swvBackground_Destroy ======================================= */
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x01001FD4: the Background's
-   destructor (its tables stored by FUN_0100e724). Its two tables stored again (0x01001FD4 at +0, 8 bytes
-   on at +4); its image (+0x20) released (swv_NativeRelease on its +4) when set; the Object3D part
+   destructor (its tables stored by swvBackground_New). Its two tables stored again (0x01001FD4 at +0, 8
+   bytes on at +4); its image (+0x20) released (swv_NativeRelease on its +4) when set; the Object3D part
    (swvObject3D_Destroy, deleting 0); then, when deleting is set, the object freed (helper_free's second
    entry, 0x0102990c; a tail jump at 0x01029fb0). Evidence: 0x01029f68 - 0x01029fb4 (`str r0, [r4]` / `add
    r0, r0, #8` / `str r0, [r4, #4]`, `ldr r0, [r4, #0x20]` / `addne r0, r0, #4` / `blne 0x01019f28`, `bl
@@ -36365,23 +36421,23 @@ void swvM3GParser_Destroy(uint8 *parser,int32 deleting)
 /* ==== 0x0102A2F4  (file offset 0x2A2F4)  swvSkinnedMesh_Destroy ====================================== */
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x0100212C: the SkinnedMesh's
-   destructor (swv_types.h, Mesh and the SkinnedMesh skinning data; its tables stored by FUN_0100e810). Its
-   two tables stored again; the skinned VertexBuffer (+0x100) released (swv_NativeRelease on its +4) when
-   set; then its five engine arrays torn down inline, each with its vtable stored, its items destroyed
-   (swv_vec_delete with the element size and destructor, deleting 0) or freed, the new buffer too when the
-   count is -1 (swvArray_Reserve's move under way), and the base array destructor (swvArray_Destroy, 0):
-   the work buffer (+0x104, vtable 0x010024DC, 12-byte x, y, z entries, swvVec3_Destroy), the vertices'
-   bone-set indices (+0xe0, vtable 0x01001FC0, halfwords, freed), the bone sets (+0xd0, vtable 0x0100263C,
-   0x4c bytes, swvSkinBoneSet_Destroy), the bone table (+0xc0, vtable 0x01002600, SwvSkinBone, freed) and
-   the bone entries (+0xb0, vtable 0x01002614, 0x90 bytes, swvSkinBoneEntry_Destroy); then the Mesh part
-   (swvMesh_Destroy, 0) and, when deleting is set, the mesh freed (helper_free's second entry, 0x0102990c;
-   a tail jump at 0x0102a4a0). Evidence: 0x0102a2f4 - 0x0102a4a4 (`str r0, [r4]` / `add r0, r0, #8` / `str
-   r0, [r4, #4]`, `ldr r0, [r4, #0x100]` / `addne r0, r0, #4` / `blne 0x01019f28`, `str r0, [r4, #0x104]` /
-   `mov r1, #0xc` / `bl 0x01000474`, `str r0, [r4, #0xe0]` / `bl 0x01029908`, `str r0, [r4, #0xd0]` / `mov
-   r1, #0x4c`, `str r0, [r4, #0xc0]`, `str r0, [r4, #0xb0]` / `mov r1, #0x90`, each with its eq pair on
-   +0xc and `bl 0x01029c00`, `bl 0x0102c0bc`, `cmp r7, #0` / `bne 0x0102990c`; the literals 0x0102a4a8 -
-   0x0102a4c8). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
-   the other nine, the same. */
+   destructor (swv_types.h, Mesh and the SkinnedMesh skinning data; its tables stored by
+   swvSkinnedMesh_New). Its two tables stored again; the skinned VertexBuffer (+0x100) released
+   (swv_NativeRelease on its +4) when set; then its five engine arrays torn down inline, each with its
+   vtable stored, its items destroyed (swv_vec_delete with the element size and destructor, deleting 0) or
+   freed, the new buffer too when the count is -1 (swvArray_Reserve's move under way), and the base array
+   destructor (swvArray_Destroy, 0): the work buffer (+0x104, vtable 0x010024DC, 12-byte x, y, z entries,
+   swvVec3_Destroy), the vertices' bone-set indices (+0xe0, vtable 0x01001FC0, halfwords, freed), the bone
+   sets (+0xd0, vtable 0x0100263C, 0x4c bytes, swvSkinBoneSet_Destroy), the bone table (+0xc0, vtable
+   0x01002600, SwvSkinBone, freed) and the bone entries (+0xb0, vtable 0x01002614, 0x90 bytes,
+   swvSkinBoneEntry_Destroy); then the Mesh part (swvMesh_Destroy, 0) and, when deleting is set, the mesh
+   freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102a4a0). Evidence: 0x0102a2f4 -
+   0x0102a4a4 (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `ldr r0, [r4, #0x100]` / `addne r0,
+   r0, #4` / `blne 0x01019f28`, `str r0, [r4, #0x104]` / `mov r1, #0xc` / `bl 0x01000474`, `str r0, [r4,
+   #0xe0]` / `bl 0x01029908`, `str r0, [r4, #0xd0]` / `mov r1, #0x4c`, `str r0, [r4, #0xc0]`, `str r0, [r4,
+   #0xb0]` / `mov r1, #0x90`, each with its eq pair on +0xc and `bl 0x01029c00`, `bl 0x0102c0bc`, `cmp r7,
+   #0` / `bne 0x0102990c`; the literals 0x0102a4a8 - 0x0102a4c8). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the other nine, the same. */
 void swvSkinnedMesh_Destroy(uint8 *mesh,int32 deleting)
 
 {
@@ -37414,15 +37470,15 @@ void swvCleanupFrame_Destroy(uint8 *frame,int32 deleting)
 /* GUESS: name. The destructor of an engine dynamic array of 12-byte x, y, z vectors (slot +0x0 of its
    engine vtable 0x010024DC; +8 swvVec3Array_Move moves them, +0xc swvVec3Array_Allocate allocates and
    constructs them with swvVec3_Construct, +0x10 swvVec3Array_Free destroys and frees them). Its users: the
-   renderer's +0x97c and the SkinnedMesh's work buffer (+0x104, FUN_0100e810 builds it), both torn down
-   inline by their destructors. Its vtable stored again; the items (+4) destroyed and freed (swv_vec_delete
-   with 0xc and swvVec3_Destroy) and, when the count (+8) is -1 (swvArray_Reserve's move under way), the
-   new buffer at +0xc the same way; then the root table 0x0100203C and, when deleting is set, the array
-   freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b590). Evidence: 0x0102b524 -
-   0x0102b594 (`str r0, [r4]`, `mov r1, #0xc` / `ldr r0, [r4, #4]` / `bl 0x01000474`, `cmn r0, #1` / `ldr
-   r0, [r4, #0xc]` / `bl 0x01000474`, `str r0, [r4]`, `cmp r6, #0` / `bne 0x0102990c`; the literals
-   0x0102b598 - 0x0102b5a0). Verified against the binary under emulation (unicorn, callees stubbed): 1,000
-   cases with the other two, the same. */
+   renderer's +0x97c and the SkinnedMesh's work buffer (+0x104, swvSkinnedMesh_New builds it), both torn
+   down inline by their destructors. Its vtable stored again; the items (+4) destroyed and freed
+   (swv_vec_delete with 0xc and swvVec3_Destroy) and, when the count (+8) is -1 (swvArray_Reserve's move
+   under way), the new buffer at +0xc the same way; then the root table 0x0100203C and, when deleting is
+   set, the array freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b590). Evidence:
+   0x0102b524 - 0x0102b594 (`str r0, [r4]`, `mov r1, #0xc` / `ldr r0, [r4, #4]` / `bl 0x01000474`, `cmn r0,
+   #1` / `ldr r0, [r4, #0xc]` / `bl 0x01000474`, `str r0, [r4]`, `cmp r6, #0` / `bne 0x0102990c`; the
+   literals 0x0102b598 - 0x0102b5a0). Verified against the binary under emulation (unicorn, callees
+   stubbed): 1,000 cases with the other two, the same. */
 void swvVec3Array_Destroy(uint8 *array,int32 deleting)
 
 {
@@ -38003,8 +38059,8 @@ void swvRaySegmentStack_Destroy(uint8 *stack,int32 deleting)
 /* ==== 0x0102BDD0  (file offset 0x2BDD0)  swvSkinBoneArray_Destroy ==================================== */
 /* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
    only through slot +0x0 of the engine vtable 0x01002600: the destructor of the SkinnedMesh's bone table
-   (+0xc0: 12-byte SwvSkinBone; FUN_0100e810 builds it, swvSkinnedMesh_Destroy tears it down inline) (the
-   other slots: +0x8 swvSkinBoneArray_Move moves, +0xc swvSkinBoneArray_Allocate allocates, +0x10
+   (+0xc0: 12-byte SwvSkinBone; swvSkinnedMesh_New builds it, swvSkinnedMesh_Destroy tears it down inline)
+   (the other slots: +0x8 swvSkinBoneArray_Move moves, +0xc swvSkinBoneArray_Allocate allocates, +0x10
    swvSkinBoneArray_Free frees). Its vtable stored again; the items (+4) freed and, when the count (+8) is
    -1 (swvArray_Reserve's move under way), the new buffer at +0xc; then the base array destructor
    (swvArray_Destroy, deleting 0) and, when deleting is set, the array freed (helper_free's second entry,
@@ -38028,16 +38084,17 @@ void swvSkinBoneArray_Destroy(uint8 *array,int32 deleting)
 /* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
    only through slot +0x0 of the engine vtable 0x01002614: the destructor of the SkinnedMesh's bone entries
    (+0xb0: 0x90 bytes, swvSkinBoneEntry_Construct constructs them, swvSkinBoneEntry_Copy copies them,
-   swvSkinBoneEntry_Destroy destroys them; FUN_0100e810 builds it, swvSkinnedMesh_Destroy tears it down
-   inline) (the other slots: +0x8 swvSkinBoneEntryArray_Move moves, +0xc swvSkinBoneEntryArray_Allocate
-   allocates, +0x10 swvSkinBoneEntryArray_Free frees). Its vtable stored again; the elements destroyed and
-   their buffer freed (swv_vec_delete with the element size and swvSkinBoneEntry_Destroy, deleting 0) and,
-   when the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at +0xc the same way; then
-   the base array destructor (swvArray_Destroy, deleting 0) and, when deleting is set, the array freed
-   (helper_free's second entry, 0x0102990c; a tail jump at 0x0102be8c). Evidence: 0x0102be24 - 0x0102be90
-   (`str r0, [r4]`, `mov r1, #0x90` / `bl 0x01000474` on +4, `cmn r0, #1` and the same call under eq on
-   +0xc, `bl 0x01029c00`, `cmp r6, #0` / `bne 0x0102990c`). Verified against the binary under emulation
-   (unicorn, callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+   swvSkinBoneEntry_Destroy destroys them; swvSkinnedMesh_New builds it, swvSkinnedMesh_Destroy tears it
+   down inline) (the other slots: +0x8 swvSkinBoneEntryArray_Move moves, +0xc
+   swvSkinBoneEntryArray_Allocate allocates, +0x10 swvSkinBoneEntryArray_Free frees). Its vtable stored
+   again; the elements destroyed and their buffer freed (swv_vec_delete with the element size and
+   swvSkinBoneEntry_Destroy, deleting 0) and, when the count (+8) is -1 (swvArray_Reserve's move under
+   way), the new buffer at +0xc the same way; then the base array destructor (swvArray_Destroy, deleting 0)
+   and, when deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail jump at
+   0x0102be8c). Evidence: 0x0102be24 - 0x0102be90 (`str r0, [r4]`, `mov r1, #0x90` / `bl 0x01000474` on +4,
+   `cmn r0, #1` and the same call under eq on +0xc, `bl 0x01029c00`, `cmp r6, #0` / `bne 0x0102990c`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 5,500 cases with the other 54
+   functions of its round, the same. */
 void swvSkinBoneEntryArray_Destroy(uint8 *array,int32 deleting)
 
 {
@@ -38110,7 +38167,7 @@ void swvCleanupHolder_Destroy(uint8 **holder,int32 deleting)
 /* ==== 0x0102BF50  (file offset 0x2BF50)  swvSkinBoneSetArray_Destroy ================================= */
 /* GUESS: name. Reached only through slot +0x0 of the engine vtable 0x0100263C: the destructor of the
    SkinnedMesh's bone sets (+0xd0: 0x4c-byte SwvSkinBoneSet, swvSkinBoneSet_Construct constructs them,
-   swvSkin_CopyBoneSet copies them, swvSkinBoneSet_Destroy destroys them; FUN_0100e810 builds it,
+   swvSkin_CopyBoneSet copies them, swvSkinBoneSet_Destroy destroys them; swvSkinnedMesh_New builds it,
    swvSkinnedMesh_Destroy tears it down inline) (the other slots: +0x8 swvSkinBoneSetArray_Move moves, +0xc
    swvSkinBoneSetArray_Allocate allocates, +0x10 swvSkinBoneSetArray_Free frees). Its vtable stored again;
    the elements destroyed and their buffer freed (swv_vec_delete with the element size and
@@ -38367,7 +38424,7 @@ void swvGroup_Destroy(uint8 *group,int32 deleting)
 
 /* ==== 0x0102C338  (file offset 0x2C338)  swvLight_Destroy ============================================ */
 /* GUESS: name. The Light's destructor (slot +0x0 of its engine vtable 0x01002790; its tables stored by
-   FUN_0100eb7c). Its two tables stored again (0x01002790 at +0, 8 bytes on at +4); it holds no objects of
+   swvLight_New). Its two tables stored again (0x01002790 at +0, 8 bytes on at +4); it holds no objects of
    its own (its scope and attributes are plain values); then the Node part (swvNode_Destroy, deleting 0)
    and, when deleting is set, the object freed (helper_free's second entry, 0x0102990c; a tail jump at
    0x0102c370). Evidence: 0x0102c338 - 0x0102c374 (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`,
@@ -38467,14 +38524,14 @@ void swv_Matrix4Destroy(uint32 *matrix,int32 deleting)
 
 /* ==== 0x0102C46C  (file offset 0x2C46C)  swvSprite3D_Destroy ========================================= */
 /* GUESS: name. The Sprite3D's destructor (slot +0x0 of its engine vtable 0x01002850; its tables stored by
-   FUN_0100ec40). Its two tables stored again (0x01002850 at +0, 8 bytes on at +4); its image (+0x98) and
-   appearance (+0x9c) released (swv_NativeRelease on their +4) when set; then the Node part
+   swvSprite3D_New). Its two tables stored again (0x01002850 at +0, 8 bytes on at +4); its image (+0x98)
+   and appearance (+0x9c) released (swv_NativeRelease on their +4) when set; then the Node part
    (swvNode_Destroy, deleting 0) and, when deleting is set, the object freed (helper_free's second entry,
    0x0102990c; a tail jump at 0x0102c4c4). Evidence: 0x0102c46c - 0x0102c4c8 (`str r0, [r4]` / `add r0, r0,
    #8` / `str r0, [r4, #4]`, `ldr r0, [r4, #0x98]` and `ldr r0, [r4, #0x9c]`, each `addne r0, r0, #4` /
    `blne 0x01019f28`, `bl 0x0102c1dc`, `cmp r5, #0` / `bne 0x0102990c`; the literal 0x0102c4cc). Verified
-   against the binary under emulation (unicorn, callees stubbed): 4,000 cases with the other eleven,
-   the same. */
+   against the binary under emulation (unicorn, callees stubbed): 4,000 cases with the other eleven, the
+   same. */
 void swvSprite3D_Destroy(uint8 *sprite,int32 deleting)
 
 {
@@ -42332,8 +42389,8 @@ void swvFactoryTable_RegisterTypes(uint8 *table)
 
 /* ==== 0x0102F774  (file offset 0x2F774)  swvFactoryTable_RegisterExtraTypes ========================== */
 /* GUESS: name. Registers the "new" routines of the M3G object types 0x17 (FUN_0100e798, the procedural
-   image) and 0x18 (FUN_0100e63c, the DepthImage) past the file format's (swvFactoryTable_Register, the
-   second a tail jump; Ghidra had written it inline). Evidence: 0x0102f774 - 0x0102f7a0 (`ldr r2, [pc,
+   image) and 0x18 (swvDepthImage_New, the DepthImage) past the file format's (swvFactoryTable_Register,
+   the second a tail jump; Ghidra had written it inline). Evidence: 0x0102f774 - 0x0102f7a0 (`ldr r2, [pc,
    #0x20]` / `add r2, pc, r2` / `mov r1, #0x17` / `bl 0x01019f00`, `ldr r2, [pc, #0x14]` / `add r2, pc, r2`
    / `mov r1, #0x18` / `b 0x01019f00`; the literals 0x0102f7a4 / 0x0102f7a8). Verified against the binary
    under emulation (unicorn, callees stubbed): 4,000 cases with the others of its round, the same. */

@@ -432,7 +432,8 @@ typedef struct SwvKeyframeSequence {
  * The halfword array (2-byte elements; swvHalfwordArray_Construct), vtable 0x01001FC0: +0
  * swvHalfwordArray_Destroy, +8 swvHalfwordArray_Move, +0xc swvHalfwordArray_Allocate, +0x10
  * swvHalfwordArray_Free; the TriangleStripArray's two (+0x28, +0x38; its constructor FUN_010290c4; GUESS:
- * the indices and the strip lengths), FUN_0100e724's +0xe0, the DepthImage's +0x48, the renderer's +0x9ac.
+ * the indices and the strip lengths), the SkinnedMesh's +0xe0 (swvSkinnedMesh_New), the DepthImage's
+ * +0x48, the renderer's +0x9ac.
  * The byte array (1-byte elements; no constructor of its own, always built inline), vtable 0x01001FAC: +0
  * swvByteArray_Destroy, +8 swvByteArray_Move, +0xc swvByteArray_Allocate, +0x10 swvByteArray_Free; the
  * M3G Header's AuthoringField (+0x18), the M3G record stream's bytes (+4), and inside the objects of
@@ -761,7 +762,7 @@ typedef struct SwvKeyframeSequence {
  * setLinear (swvFog_SetLinearValue); setMode takes only 0x50 / 0x51, so 0x4f is never set there. */
 
 /* ---- Light (class 13), the native object (no struct yet) ----------------------------------------
- * 0xac bytes (FUN_0100eb7c); its fields (GUESS: the names; swvM3G_ReadLight, M3G file format section
+ * 0xac bytes (swvLight_New); its fields (GUESS: the names; swvM3G_ReadLight, M3G file format section
  * 11.13):
  *   +0x88 .. +0x90    the attenuation: constant, linear, quadratic (floats)
  *   +0x94             the colour (0x00RRGGBB)
