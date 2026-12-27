@@ -686,7 +686,7 @@ uint8 *swvEngineState_InitErrorHandling(void);   /* 0x010127A4 GUESS: name, see 
 void swvVertexStage_SetClipTransform(uint8 *stage,const uint8 *positions,const uint32 *matrix,uint32 scale,const uint32 *bias,uint32 *visible);   /* 0x010127FC GUESS: name, see swv21brew.c */
 int32 swvLightEntry_Set(uint8 *entry,const uint8 *light,const uint32 *modelView);   /* 0x01012908 GUESS: name, see swv21brew.c */
 uint8 *swvCleanupStack_Create(void);   /* 0x0101303C GUESS: name, see swv21brew.c */
-undefined4 FUN_010130ac(void);
+int32 swv_EngineStartup(void);   /* 0x010130AC GUESS: name, see swv21brew.c */
 void FUN_01013214(int param_1,int param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5);
 void FUN_01013290(int *param_1,int param_2,undefined4 *param_3);
 void FUN_01013368(int *param_1,int param_2,undefined4 *param_3);
