@@ -7995,9 +7995,8 @@ uint8 *swvFactory_New(int32 type)
   uint8 *table = *(uint8 **)swv_EngineState();
 
   if (type < 0x1d)
-    /* a jump through the type factory table: the type's "new" routine (e.g. FUN_0100eac8, the
-       AnimationController), whose object's engine vtable slot +0x4 is its M3G reader
-       (swvM3G_Read<Class>) */
+    /* a jump through the type factory table: the type's "new" routine (e.g. swvAnimationController_New),
+       whose object's engine vtable slot +0x4 is its M3G reader (swvM3G_Read<Class>) */
     return (uint8 *)(**(code **)(table + type * 4 + 4))();
   if (type == 0xff)
     /* the type 0xff entry: swvExternalReference_New (its reader swvM3G_ReadExternalReference) */
@@ -11470,17 +11469,21 @@ void FUN_0100e4e8(undefined4 *param_1)
   return;
 }
 
-/* ==== 0x0100E5B0  (file offset 0x0E5B0)  FUN_0100e5b0 ================================================ */
-int FUN_0100e5b0(void)
+/* ==== 0x0100E5B0  (file offset 0x0E5B0)  swvImage2D_New ============================================== */
+/* GUESS: name. The type factory's routine for type 10, the Image2D (swvFactoryTable_RegisterTypes
+   registers it; swvFactory_New(10) jumps to it): a native Image2D, swv_New_2(0x48) (r1 set to 0, which
+   swv_New_2 does not read) and, when that is not NULL, its constructor FUN_01027b6c; returns it. Ghidra
+   had typed it int. Evidence: 0x0100e5b0 - 0x0100e5d0 (`mov r1, #0` / `mov r0, #0x48` / `bl 0x0102cbe0`,
+   `movs r4, r0` / `movne r0, r4` / `blne 0x01027b6c`, `mov r0, r4`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same. */
+uint8 *swvImage2D_New(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_New_2(0x48);
-  if (iVar1 != 0) {
-    FUN_01027b6c(iVar1);
-  }
-  return iVar1;
+  uint8 *object = (uint8 *)swv_New_2(0x48);
+
+  if (object != NULL)
+    FUN_01027b6c((int *)object);
+  return object;
 }
 
 /* ==== 0x0100E5D4  (file offset 0x0E5D4)  FUN_0100e5d4 ================================================ */
@@ -11532,43 +11535,55 @@ int * FUN_0100e63c(void)
   return piVar2;
 }
 
-/* ==== 0x0100E6B8  (file offset 0x0E6B8)  FUN_0100e6b8 ================================================ */
-int FUN_0100e6b8(void)
+/* ==== 0x0100E6B8  (file offset 0x0E6B8)  swvTexture2D_New ============================================ */
+/* GUESS: name. The type factory's routine for type 17, the Texture2D (swvFactoryTable_RegisterTypes
+   registers it; swvFactory_New(17) jumps to it): a native Texture2D, swv_New_2(0x40) (r1 set to 0, which
+   swv_New_2 does not read) and, when that is not NULL, its constructor FUN_01027d0c; returns it. Ghidra
+   had typed it int. Evidence: 0x0100e6b8 - 0x0100e6d8 (`mov r1, #0` / `mov r0, #0x40` / `bl 0x0102cbe0`,
+   `movs r4, r0` / `movne r0, r4` / `blne 0x01027d0c`, `mov r0, r4`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same. */
+uint8 *swvTexture2D_New(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_New_2(0x40);
-  if (iVar1 != 0) {
-    FUN_01027d0c(iVar1);
-  }
-  return iVar1;
+  uint8 *object = (uint8 *)swv_New_2(0x40);
+
+  if (object != NULL)
+    FUN_01027d0c((int *)object);
+  return object;
 }
 
-/* ==== 0x0100E6DC  (file offset 0x0E6DC)  FUN_0100e6dc ================================================ */
-int FUN_0100e6dc(void)
+/* ==== 0x0100E6DC  (file offset 0x0E6DC)  swvTransform_New ============================================ */
+/* GUESS: name. The type factory's routine for type 27, the Transform (swvFactoryTable_RegisterTypes
+   registers it; swvFactory_New(27) jumps to it): a native Transform, swv_New_2(0x50) (r1 set to 0, which
+   swv_New_2 does not read) and, when that is not NULL, its constructor FUN_01027d68; returns it. Ghidra
+   had typed it int. Evidence: 0x0100e6dc - 0x0100e6fc (`mov r1, #0` / `mov r0, #0x50` / `bl 0x0102cbe0`,
+   `movs r4, r0` / `movne r0, r4` / `blne 0x01027d68`, `mov r0, r4`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same. */
+uint8 *swvTransform_New(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_New_2(0x50);
-  if (iVar1 != 0) {
-    FUN_01027d68(iVar1);
-  }
-  return iVar1;
+  uint8 *object = (uint8 *)swv_New_2(0x50);
+
+  if (object != NULL)
+    FUN_01027d68((int *)object);
+  return object;
 }
 
-/* ==== 0x0100E700  (file offset 0x0E700)  FUN_0100e700 ================================================ */
-int FUN_0100e700(void)
+/* ==== 0x0100E700  (file offset 0x0E700)  swvAppearance_New =========================================== */
+/* GUESS: name. The type factory's routine for type 3, the Appearance (swvFactoryTable_RegisterTypes
+   registers it; swvFactory_New(3) jumps to it): a native Appearance, swv_New_2(0x38) (r1 set to 0, which
+   swv_New_2 does not read) and, when that is not NULL, its constructor FUN_01027e10; returns it. Ghidra
+   had typed it int. Evidence: 0x0100e700 - 0x0100e720 (`mov r1, #0` / `mov r0, #0x38` / `bl 0x0102cbe0`,
+   `movs r4, r0` / `movne r0, r4` / `blne 0x01027e10`, `mov r0, r4`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same. */
+uint8 *swvAppearance_New(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_New_2(0x38);
-  if (iVar1 != 0) {
-    FUN_01027e10(iVar1);
-  }
-  return iVar1;
+  uint8 *object = (uint8 *)swv_New_2(0x38);
+
+  if (object != NULL)
+    FUN_01027e10((int *)object);
+  return object;
 }
 
 /* ==== 0x0100E724  (file offset 0x0E724)  FUN_0100e724 ================================================ */
@@ -11619,17 +11634,21 @@ int FUN_0100e798(void)
   return 0;
 }
 
-/* ==== 0x0100E7EC  (file offset 0x0E7EC)  FUN_0100e7ec ================================================ */
-int FUN_0100e7ec(void)
+/* ==== 0x0100E7EC  (file offset 0x0E7EC)  swvPolygonMode_New ========================================== */
+/* GUESS: name. The type factory's routine for type 8, the PolygonMode (swvFactoryTable_RegisterTypes
+   registers it; swvFactory_New(8) jumps to it): a native PolygonMode, swv_New_2(0x20) (r1 set to 0, which
+   swv_New_2 does not read) and, when that is not NULL, its constructor FUN_010285fc; returns it. Ghidra
+   had typed it int. Evidence: 0x0100e7ec - 0x0100e80c (`mov r1, #0` / `mov r0, #0x20` / `bl 0x0102cbe0`,
+   `movs r4, r0` / `movne r0, r4` / `blne 0x010285fc`, `mov r0, r4`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same. */
+uint8 *swvPolygonMode_New(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_New_2(0x20);
-  if (iVar1 != 0) {
-    FUN_010285fc(iVar1);
-  }
-  return iVar1;
+  uint8 *object = (uint8 *)swv_New_2(0x20);
+
+  if (object != NULL)
+    FUN_010285fc((int *)object);
+  return object;
 }
 
 /* ==== 0x0100E810  (file offset 0x0E810)  FUN_0100e810 ================================================ */
@@ -11664,69 +11683,93 @@ int * FUN_0100e810(undefined4 param_1,undefined4 param_2,undefined4 param_3,unde
   return piVar2;
 }
 
-/* ==== 0x0100E900  (file offset 0x0E900)  FUN_0100e900 ================================================ */
-int FUN_0100e900(void)
+/* ==== 0x0100E900  (file offset 0x0E900)  swvVertexArray_New ========================================== */
+/* GUESS: name. The type factory's routine for type 20, the VertexArray (swvFactoryTable_RegisterTypes
+   registers it; swvFactory_New(20) jumps to it): a native VertexArray, swv_New_2(0x58) (r1 set to 0, which
+   swv_New_2 does not read) and, when that is not NULL, its constructor FUN_010286dc; returns it. Ghidra
+   had typed it int. Evidence: 0x0100e900 - 0x0100e920 (`mov r1, #0` / `mov r0, #0x58` / `bl 0x0102cbe0`,
+   `movs r4, r0` / `movne r0, r4` / `blne 0x010286dc`, `mov r0, r4`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same. */
+uint8 *swvVertexArray_New(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_New_2(0x58);
-  if (iVar1 != 0) {
-    FUN_010286dc(iVar1);
-  }
-  return iVar1;
+  uint8 *object = (uint8 *)swv_New_2(0x58);
+
+  if (object != NULL)
+    FUN_010286dc((int *)object);
+  return object;
 }
 
-/* ==== 0x0100E924  (file offset 0x0E924)  FUN_0100e924 ================================================ */
-int FUN_0100e924(void)
+/* ==== 0x0100E924  (file offset 0x0E924)  swvMorphingMesh_New ========================================= */
+/* GUESS: name. The type factory's routine for type 15, the MorphingMesh (swvFactoryTable_RegisterTypes
+   registers it; swvFactory_New(15) jumps to it): a native MorphingMesh, swv_New_2(0xe4) (r1 set to 0,
+   which swv_New_2 does not read) and, when that is not NULL, its constructor FUN_010287cc; returns it.
+   Ghidra had typed it int. Evidence: 0x0100e924 - 0x0100e944 (`mov r1, #0` / `mov r0, #0xe4` / `bl
+   0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x010287cc`, `mov r0, r4`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the
+   same. */
+uint8 *swvMorphingMesh_New(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_New_2(0xe4);
-  if (iVar1 != 0) {
-    FUN_010287cc(iVar1);
-  }
-  return iVar1;
+  uint8 *object = (uint8 *)swv_New_2(0xe4);
+
+  if (object != NULL)
+    FUN_010287cc((int *)object);
+  return object;
 }
 
-/* ==== 0x0100E948  (file offset 0x0E948)  FUN_0100e948 ================================================ */
-int FUN_0100e948(void)
+/* ==== 0x0100E948  (file offset 0x0E948)  swvVertexBuffer_New ========================================= */
+/* GUESS: name. The type factory's routine for type 21, the VertexBuffer (swvFactoryTable_RegisterTypes
+   registers it; swvFactory_New(21) jumps to it): a native VertexBuffer, swv_New_2(0x78) (r1 set to 0,
+   which swv_New_2 does not read) and, when that is not NULL, its constructor FUN_01028898; returns it.
+   Ghidra had typed it int. Evidence: 0x0100e948 - 0x0100e968 (`mov r1, #0` / `mov r0, #0x78` / `bl
+   0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x01028898`, `mov r0, r4`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the
+   same. */
+uint8 *swvVertexBuffer_New(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_New_2(0x78);
-  if (iVar1 != 0) {
-    FUN_01028898(iVar1);
-  }
-  return iVar1;
+  uint8 *object = (uint8 *)swv_New_2(0x78);
+
+  if (object != NULL)
+    FUN_01028898((int *)object);
+  return object;
 }
 
-/* ==== 0x0100E96C  (file offset 0x0E96C)  FUN_0100e96c ================================================ */
-int FUN_0100e96c(void)
+/* ==== 0x0100E96C  (file offset 0x0E96C)  swvAnimationTrack_New ======================================= */
+/* GUESS: name. The type factory's routine for type 2, the AnimationTrack (swvFactoryTable_RegisterTypes
+   registers it; swvFactory_New(2) jumps to it): a native AnimationTrack, swv_New_2(0x28) (r1 set to 0,
+   which swv_New_2 does not read) and, when that is not NULL, its constructor FUN_01028abc; returns it.
+   Ghidra had typed it int. Evidence: 0x0100e96c - 0x0100e98c (`mov r1, #0` / `mov r0, #0x28` / `bl
+   0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x01028abc`, `mov r0, r4`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the
+   same. */
+uint8 *swvAnimationTrack_New(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_New_2(0x28);
-  if (iVar1 != 0) {
-    FUN_01028abc(iVar1);
-  }
-  return iVar1;
+  uint8 *object = (uint8 *)swv_New_2(0x28);
+
+  if (object != NULL)
+    FUN_01028abc((int *)object);
+  return object;
 }
 
-/* ==== 0x0100E990  (file offset 0x0E990)  FUN_0100e990 ================================================ */
-int FUN_0100e990(void)
+/* ==== 0x0100E990  (file offset 0x0E990)  swvCompositingMode_New ====================================== */
+/* GUESS: name. The type factory's routine for type 6, the CompositingMode (swvFactoryTable_RegisterTypes
+   registers it; swvFactory_New(6) jumps to it): a native CompositingMode, swv_New_2(0x3c) (r1 set to 0,
+   which swv_New_2 does not read) and, when that is not NULL, its constructor FUN_01028b58; returns it.
+   Ghidra had typed it int. Evidence: 0x0100e990 - 0x0100e9b0 (`mov r1, #0` / `mov r0, #0x3c` / `bl
+   0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x01028b58`, `mov r0, r4`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the
+   same. */
+uint8 *swvCompositingMode_New(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_New_2(0x3c);
-  if (iVar1 != 0) {
-    FUN_01028b58(iVar1);
-  }
-  return iVar1;
+  uint8 *object = (uint8 *)swv_New_2(0x3c);
+
+  if (object != NULL)
+    FUN_01028b58((int *)object);
+  return object;
 }
 
 /* ==== 0x0100E9B4  (file offset 0x0E9B4)  swvRayIntersection_New ====================================== */
@@ -11778,69 +11821,93 @@ void swvRayIntersection_New(undefined4 param_1,undefined4 param_2,undefined4 par
   return;
 }
 
-/* ==== 0x0100EA80  (file offset 0x0EA80)  FUN_0100ea80 ================================================ */
-int FUN_0100ea80(void)
+/* ==== 0x0100EA80  (file offset 0x0EA80)  swvKeyframeSequence_New ===================================== */
+/* GUESS: name. The type factory's routine for type 19, the KeyframeSequence (swvFactoryTable_RegisterTypes
+   registers it; swvFactory_New(19) jumps to it): a native KeyframeSequence, swv_New_2(0x50) (r1 set to 0,
+   which swv_New_2 does not read) and, when that is not NULL, its constructor FUN_01028cc8; returns it.
+   Ghidra had typed it int. Evidence: 0x0100ea80 - 0x0100eaa0 (`mov r1, #0` / `mov r0, #0x50` / `bl
+   0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x01028cc8`, `mov r0, r4`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the
+   same. */
+uint8 *swvKeyframeSequence_New(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_New_2(0x50);
-  if (iVar1 != 0) {
-    FUN_01028cc8(iVar1);
-  }
-  return iVar1;
+  uint8 *object = (uint8 *)swv_New_2(0x50);
+
+  if (object != NULL)
+    FUN_01028cc8((int *)object);
+  return object;
 }
 
-/* ==== 0x0100EAA4  (file offset 0x0EAA4)  FUN_0100eaa4 ================================================ */
-int FUN_0100eaa4(void)
+/* ==== 0x0100EAA4  (file offset 0x0EAA4)  swvTriangleStripArray_New =================================== */
+/* GUESS: name. The type factory's routine for type 11, the TriangleStripArray
+   (swvFactoryTable_RegisterTypes registers it; swvFactory_New(11) jumps to it): a native
+   TriangleStripArray, swv_New_2(0x48) (r1 set to 0, which swv_New_2 does not read) and, when that is not
+   NULL, its constructor FUN_010290c4; returns it. Ghidra had typed it int. Evidence: 0x0100eaa4 -
+   0x0100eac4 (`mov r1, #0` / `mov r0, #0x48` / `bl 0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne
+   0x010290c4`, `mov r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,600 cases with the others of its round, the same. */
+uint8 *swvTriangleStripArray_New(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_New_2(0x48);
-  if (iVar1 != 0) {
-    FUN_010290c4(iVar1);
-  }
-  return iVar1;
+  uint8 *object = (uint8 *)swv_New_2(0x48);
+
+  if (object != NULL)
+    FUN_010290c4((int *)object);
+  return object;
 }
 
-/* ==== 0x0100EAC8  (file offset 0x0EAC8)  FUN_0100eac8 ================================================ */
-int FUN_0100eac8(void)
+/* ==== 0x0100EAC8  (file offset 0x0EAC8)  swvAnimationController_New ================================== */
+/* GUESS: name. The type factory's routine for type 1, the AnimationController
+   (swvFactoryTable_RegisterTypes registers it; swvFactory_New(1) jumps to it): a native
+   AnimationController, swv_New_2(0x34) (r1 set to 0, which swv_New_2 does not read) and, when that is not
+   NULL, its constructor FUN_010291bc; returns it. Ghidra had typed it int. Evidence: 0x0100eac8 -
+   0x0100eae8 (`mov r1, #0` / `mov r0, #0x34` / `bl 0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne
+   0x010291bc`, `mov r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,600 cases with the others of its round, the same. */
+uint8 *swvAnimationController_New(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_New_2(0x34);
-  if (iVar1 != 0) {
-    FUN_010291bc(iVar1);
-  }
-  return iVar1;
+  uint8 *object = (uint8 *)swv_New_2(0x34);
+
+  if (object != NULL)
+    FUN_010291bc((int *)object);
+  return object;
 }
 
-/* ==== 0x0100EAEC  (file offset 0x0EAEC)  FUN_0100eaec ================================================ */
-int FUN_0100eaec(void)
+/* ==== 0x0100EAEC  (file offset 0x0EAEC)  swvFog_New ================================================== */
+/* GUESS: name. The type factory's routine for type 7, the Fog (swvFactoryTable_RegisterTypes registers it;
+   swvFactory_New(7) jumps to it): a native Fog, swv_New_2(0x30) (r1 set to 0, which swv_New_2 does not
+   read) and, when that is not NULL, its constructor FUN_010292b8; returns it. Ghidra had typed it int.
+   Evidence: 0x0100eaec - 0x0100eb0c (`mov r1, #0` / `mov r0, #0x30` / `bl 0x0102cbe0`, `movs r4, r0` /
+   `movne r0, r4` / `blne 0x010292b8`, `mov r0, r4`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,600 cases with the others of its round, the same. */
+uint8 *swvFog_New(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_New_2(0x30);
-  if (iVar1 != 0) {
-    FUN_010292b8(iVar1);
-  }
-  return iVar1;
+  uint8 *object = (uint8 *)swv_New_2(0x30);
+
+  if (object != NULL)
+    FUN_010292b8((int *)object);
+  return object;
 }
 
-/* ==== 0x0100EB10  (file offset 0x0EB10)  FUN_0100eb10 ================================================ */
-int FUN_0100eb10(void)
+/* ==== 0x0100EB10  (file offset 0x0EB10)  swvMesh_New ================================================= */
+/* GUESS: name. The type factory's routine for type 14, the Mesh (swvFactoryTable_RegisterTypes registers
+   it; swvFactory_New(14) jumps to it): a native Mesh, swv_New_2(0xac) (r1 set to 0, which swv_New_2 does
+   not read) and, when that is not NULL, its constructor FUN_01029304 (the SkinnedMesh's swvSkinnedMesh_New
+   builds on the same constructor); returns it. Ghidra had typed it int. Evidence: 0x0100eb10 - 0x0100eb30
+   (`mov r1, #0` / `mov r0, #0xac` / `bl 0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x01029304`,
+   `mov r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed): 3,600 cases
+   with the others of its round, the same. */
+uint8 *swvMesh_New(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_New_2(0xac);
-  if (iVar1 != 0) {
-    FUN_01029304(iVar1);
-  }
-  return iVar1;
+  uint8 *object = (uint8 *)swv_New_2(0xac);
+
+  if (object != NULL)
+    FUN_01029304((int *)object);
+  return object;
 }
 
 /* ==== 0x0100EB34  (file offset 0x0EB34)  swvExternalReference_New ==================================== */
@@ -11859,17 +11926,21 @@ uint8 *swvExternalReference_New(void)
   return reference;
 }
 
-/* ==== 0x0100EB58  (file offset 0x0EB58)  FUN_0100eb58 ================================================ */
-int FUN_0100eb58(void)
+/* ==== 0x0100EB58  (file offset 0x0EB58)  swvGroup_New ================================================ */
+/* GUESS: name. The type factory's routine for type 9, the Group (swvFactoryTable_RegisterTypes registers
+   it; swvFactory_New(9) jumps to it): a native Group, swv_New_2(0x88) (r1 set to 0, which swv_New_2 does
+   not read) and, when that is not NULL, its constructor FUN_0102950c; returns it. Ghidra had typed it int.
+   Evidence: 0x0100eb58 - 0x0100eb78 (`mov r1, #0` / `mov r0, #0x88` / `bl 0x0102cbe0`, `movs r4, r0` /
+   `movne r0, r4` / `blne 0x0102950c`, `mov r0, r4`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,600 cases with the others of its round, the same. */
+uint8 *swvGroup_New(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_New_2(0x88);
-  if (iVar1 != 0) {
-    FUN_0102950c(iVar1);
-  }
-  return iVar1;
+  uint8 *object = (uint8 *)swv_New_2(0x88);
+
+  if (object != NULL)
+    FUN_0102950c((int *)object);
+  return object;
 }
 
 /* ==== 0x0100EB7C  (file offset 0x0EB7C)  FUN_0100eb7c ================================================ */
@@ -11898,30 +11969,38 @@ int * FUN_0100eb7c(void)
   return piVar2;
 }
 
-/* ==== 0x0100EBF8  (file offset 0x0EBF8)  FUN_0100ebf8 ================================================ */
-int FUN_0100ebf8(void)
+/* ==== 0x0100EBF8  (file offset 0x0EBF8)  swvWorld_New ================================================ */
+/* GUESS: name. The type factory's routine for type 22, the World (swvFactoryTable_RegisterTypes registers
+   it; swvFactory_New(22) jumps to it): a native World, swv_New_2(0xa0) (r1 set to 0, which swv_New_2 does
+   not read) and, when that is not NULL, its constructor FUN_01029540; returns it. Ghidra had typed it int.
+   Evidence: 0x0100ebf8 - 0x0100ec18 (`mov r1, #0` / `mov r0, #0xa0` / `bl 0x0102cbe0`, `movs r4, r0` /
+   `movne r0, r4` / `blne 0x01029540`, `mov r0, r4`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,600 cases with the others of its round, the same. */
+uint8 *swvWorld_New(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_New_2(0xa0);
-  if (iVar1 != 0) {
-    FUN_01029540(iVar1);
-  }
-  return iVar1;
+  uint8 *object = (uint8 *)swv_New_2(0xa0);
+
+  if (object != NULL)
+    FUN_01029540((int *)object);
+  return object;
 }
 
-/* ==== 0x0100EC1C  (file offset 0x0EC1C)  FUN_0100ec1c ================================================ */
-int FUN_0100ec1c(void)
+/* ==== 0x0100EC1C  (file offset 0x0EC1C)  swvCamera_New =============================================== */
+/* GUESS: name. The type factory's routine for type 5, the Camera (swvFactoryTable_RegisterTypes registers
+   it; swvFactory_New(5) jumps to it): a native Camera, swv_New_2(0xec) (r1 set to 0, which swv_New_2 does
+   not read) and, when that is not NULL, its constructor FUN_010295ac; returns it. Ghidra had typed it int.
+   Evidence: 0x0100ec1c - 0x0100ec3c (`mov r1, #0` / `mov r0, #0xec` / `bl 0x0102cbe0`, `movs r4, r0` /
+   `movne r0, r4` / `blne 0x010295ac`, `mov r0, r4`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,600 cases with the others of its round, the same. */
+uint8 *swvCamera_New(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_New_2(0xec);
-  if (iVar1 != 0) {
-    FUN_010295ac(iVar1);
-  }
-  return iVar1;
+  uint8 *object = (uint8 *)swv_New_2(0xec);
+
+  if (object != NULL)
+    FUN_010295ac((int *)object);
+  return object;
 }
 
 /* ==== 0x0100EC40  (file offset 0x0EC40)  FUN_0100ec40 ================================================ */
@@ -25299,7 +25378,7 @@ void swvM3G_ReadHeader(uint8 *header,uint8 *stream)
    sized; then each target's morphTarget (a VertexBuffer, FUN_01019888 with 21; error -1202, the file is
    bad, for none), kept by FUN_01004848 (a reference assignment on the interface pointers, +4), and its
    initialWeight (Float32, FUN_01019a0c). The class's M3G reader: slot +0x4 of its engine vtable
-   0x010021C4 (constructor FUN_010287cc on the Mesh constructor FUN_01029304, made by FUN_0100e924
+   0x010021C4 (constructor FUN_010287cc on the Mesh constructor FUN_01029304, made by swvMorphingMesh_New
    through the factory swvFactory_New), called by FUN_01017bc4 for each record of the type. A routine
    Ghidra has no function for, reached only through that vtable, written from its disassembly
    (0x0101eafc - 0x0101ebc0). Evidence: `cmp r6, #0` / `lslgt r2, r6, #2` / `blgt 0x01039df0` (the
@@ -25335,24 +25414,24 @@ void swvM3G_ReadMorphingMesh(uint8 *mesh,uint8 *stream)
 
 /* ==== 0x0101EBC8  (file offset 0x1EBC8)  swvM3G_ReadVertexBuffer ===================================== */
 /* GUESS: name. M3G file format section 11.29, VertexBuffer (ObjectType 21): reads the record into the
-   native VertexBuffer buffer: the Object3D part (swvM3G_ReadObject3D), the defaultColor (+0x20,
-   ColorRGBA, FUN_01019650), the positions (+0x24, a VertexArray, FUN_01019888 with 20, or null; kept by
-   FUN_01004848, a reference assignment on the interface pointers, +4) giving the vertex count (+0x1c,
-   the array's +0x1c), positionBias (+0x38 .. +0x40) and positionScale (+0x44) (Float32s, FUN_01019a0c),
-   the normals (or null; swvVertexBuffer_SetNormalsValue, which checks the component count), the colors
-   (+0x2c, or null; kept by FUN_01004848), then texcoordArrayCount (thunk_FUN_01019abc) arrays: each
-   texCoords (error -1202, the file is bad, for none: the spec never serialises a null one), its
-   texCoordBias (Float32[3], into a stack buffer zeroed before the loop) and texCoordScale; only the
-   first two (the engine's texturing units) are kept: +0x30 + 4i (FUN_01004848), the bias +0x58 + 12i
-   (swv_Vec3Copy) and the scale +0x70 + 4i; the others are read and dropped (the spec asks for an
-   error). Each array after the first one set must have the same vertex count, else -1202. Positions,
-   colours and texture coordinates are stored directly, without the swvVertexBuffer_Set*Value checks.
-   The class's M3G reader: slot +0x4 of its engine vtable 0x01002210 (constructor FUN_01028898, made by
-   FUN_0100e948 through the factory swvFactory_New), called by FUN_01017bc4 for each record of the type.
-   A routine Ghidra had no function for, reached only through that vtable, written from its disassembly
-   (0x0101ebc8 - 0x0101ee00). Evidence: `push {r1-r3, ...}` the bias buffer at sp (`str r0, [sp]`,
-   `[sp, #4]`, `[sp, #8]` with 0 before the loop), `mov r1, sp` / `bl 0x010279d0`; `cmp r7, #1` / `bne`
-   before each count check (r7: the vertex count set); `cmp r6, #2` / `bge` past the kept part. */
+   native VertexBuffer buffer: the Object3D part (swvM3G_ReadObject3D), the defaultColor (+0x20, ColorRGBA,
+   FUN_01019650), the positions (+0x24, a VertexArray, FUN_01019888 with 20, or null; kept by FUN_01004848,
+   a reference assignment on the interface pointers, +4) giving the vertex count (+0x1c, the array's
+   +0x1c), positionBias (+0x38 .. +0x40) and positionScale (+0x44) (Float32s, FUN_01019a0c), the normals
+   (or null; swvVertexBuffer_SetNormalsValue, which checks the component count), the colors (+0x2c, or
+   null; kept by FUN_01004848), then texcoordArrayCount (thunk_FUN_01019abc) arrays: each texCoords (error
+   -1202, the file is bad, for none: the spec never serialises a null one), its texCoordBias (Float32[3],
+   into a stack buffer zeroed before the loop) and texCoordScale; only the first two (the engine's
+   texturing units) are kept: +0x30 + 4i (FUN_01004848), the bias +0x58 + 12i (swv_Vec3Copy) and the scale
+   +0x70 + 4i; the others are read and dropped (the spec asks for an error). Each array after the first one
+   set must have the same vertex count, else -1202. Positions, colours and texture coordinates are stored
+   directly, without the swvVertexBuffer_Set*Value checks. The class's M3G reader: slot +0x4 of its engine
+   vtable 0x01002210 (constructor FUN_01028898, made by swvVertexBuffer_New through the factory
+   swvFactory_New), called by FUN_01017bc4 for each record of the type. A routine Ghidra had no function
+   for, reached only through that vtable, written from its disassembly (0x0101ebc8 - 0x0101ee00). Evidence:
+   `push {r1-r3, ...}` the bias buffer at sp (`str r0, [sp]`, `[sp, #4]`, `[sp, #8]` with 0 before the
+   loop), `mov r1, sp` / `bl 0x010279d0`; `cmp r7, #1` / `bne` before each count check (r7: the vertex
+   count set); `cmp r6, #2` / `bge` past the kept part. */
 void swvM3G_ReadVertexBuffer(uint8 *buffer,uint8 *stream)
 
 {
@@ -25542,17 +25621,17 @@ void swvM3G_ReadAnimationTrack(uint8 *track,uint8 *stream)
 
 /* ==== 0x0101F024  (file offset 0x1F024)  swvM3G_ReadCompositingMode ================================== */
 /* GUESS: name. M3G file format section 11.6, CompositingMode (ObjectType 6): reads the record into the
-   native CompositingMode mode, in the spec's order: the Object3D part (swvM3G_ReadObject3D), the
-   Booleans (FUN_01019618) depthTestEnabled (+0x24), depthWriteEnabled (+0x28), colorWriteEnabled (+0x1c)
-   and alphaWriteEnabled (+0x20), the blending (+0x2c: ALPHA 0x40 .. REPLACE 0x44, FUN_010196cc: a byte
+   native CompositingMode mode, in the spec's order: the Object3D part (swvM3G_ReadObject3D), the Booleans
+   (FUN_01019618) depthTestEnabled (+0x24), depthWriteEnabled (+0x28), colorWriteEnabled (+0x1c) and
+   alphaWriteEnabled (+0x20), the blending (+0x2c: ALPHA 0x40 .. REPLACE 0x44, FUN_010196cc: a byte
    strictly between its bounds, else -1202, the file is bad), the alphaThreshold (+0x30: the Byte,
-   FUN_01019640, as a float divided by 255, so 0xff is 1.0; swv_fflt, swv_fdiv), depthOffsetFactor
-   (+0x34) and depthOffsetUnits (+0x38) (Float32s, FUN_01019a0c). The class's M3G reader: slot +0x4 of
-   its engine vtable 0x010022EC (constructor FUN_01028b58, made by FUN_0100e990 through the factory
+   FUN_01019640, as a float divided by 255, so 0xff is 1.0; swv_fflt, swv_fdiv), depthOffsetFactor (+0x34)
+   and depthOffsetUnits (+0x38) (Float32s, FUN_01019a0c). The class's M3G reader: slot +0x4 of its engine
+   vtable 0x010022EC (constructor FUN_01028b58, made by swvCompositingMode_New through the factory
    swvFactory_New), called by FUN_01017bc4 for each record of the type. A routine Ghidra has no function
-   for, reached only through that vtable, written from its disassembly (0x0101f024 - 0x0101f0a8).
-   Evidence: `mov r2, #0x45` / `mov r1, #0x3f` / `bl 0x010196cc`; `bl 0x01019640` / `bl 0x0103f500` /
-   `ldr r1, [pc, #0x20]` (0x437f0000, 255.0, at 0x0101f0ac) / `bl 0x0103f250`. */
+   for, reached only through that vtable, written from its disassembly (0x0101f024 - 0x0101f0a8). Evidence:
+   `mov r2, #0x45` / `mov r1, #0x3f` / `bl 0x010196cc`; `bl 0x01019640` / `bl 0x0103f500` / `ldr r1, [pc,
+   #0x20]` (0x437f0000, 255.0, at 0x0101f0ac) / `bl 0x0103f250`. */
 void swvM3G_ReadCompositingMode(uint8 *mode,uint8 *stream)
 
 {
@@ -25784,18 +25863,18 @@ void swvM3G_ReadTriangleStripArray(uint8 *strips,uint8 *stream)
 /* ==== 0x0101F640  (file offset 0x1F640)  swvM3G_ReadAnimationController ============================== */
 /* GUESS: name. M3G file format section 11.1, AnimationController (ObjectType 1): reads the record into the
    native AnimationController controller: the Object3D part (swvM3G_ReadObject3D), the speed (+0x2c) and
-   weight (+0x30) (Float32s, FUN_01019a0c), error -1202 (the file is bad; swv_Throw, which does not
-   return) for a weight below 0 or a NaN (AnimationController.setWeight's IllegalArgumentException),
+   weight (+0x30) (Float32s, FUN_01019a0c), error -1202 (the file is bad; swv_Throw, which does not return)
+   for a weight below 0 or a NaN (AnimationController.setWeight's IllegalArgumentException),
    activeIntervalStart (+0x1c) and activeIntervalEnd (+0x20) (Int32s, thunk_FUN_01019abc), -1202 when the
-   start is after the end (signed; setActiveInterval's check), then referenceSequenceTime (+0x24,
-   Float32) and referenceWorldTime (+0x28, Int32): the spec's fields in its order, at the offsets
+   start is after the end (signed; setActiveInterval's check), then referenceSequenceTime (+0x24, Float32)
+   and referenceWorldTime (+0x28, Int32): the spec's fields in its order, at the offsets
    swvAnimationController_SetSpeedValue, _SetWeightValue, _SetActiveIntervalValue and _SetPositionValue
-   use. The class's M3G reader: slot +0x4 of its engine vtable 0x0100248C (constructor FUN_010291bc,
-   made by FUN_0100eac8 through the factory swvFactory_New), called by FUN_01017bc4 for each record of
-   the type. A routine Ghidra had no function for, reached only through that vtable, written from its
-   disassembly (0x0101f640 - 0x0101f6bc). Evidence: `ldr r6, [pc, #0x6c]` (-1202, 0x0101f6c0), `mov r1,
-   #0` / `bl 0x0103f534` (swv_fcmp_b: unordered leaves C clear) / `bllo` the error; `ldr r1, [r4,
-   #0x1c]` / `cmp r1, r0` / `blgt`. */
+   use. The class's M3G reader: slot +0x4 of its engine vtable 0x0100248C (constructor FUN_010291bc, made
+   by swvAnimationController_New through the factory swvFactory_New), called by FUN_01017bc4 for each
+   record of the type. A routine Ghidra had no function for, reached only through that vtable, written from
+   its disassembly (0x0101f640 - 0x0101f6bc). Evidence: `ldr r6, [pc, #0x6c]` (-1202, 0x0101f6c0), `mov r1,
+   #0` / `bl 0x0103f534` (swv_fcmp_b: unordered leaves C clear) / `bllo` the error; `ldr r1, [r4, #0x1c]` /
+   `cmp r1, r0` / `blgt`. */
 void swvM3G_ReadAnimationController(uint8 *controller,uint8 *stream)
 
 {
@@ -25823,7 +25902,7 @@ void swvM3G_ReadAnimationController(uint8 *controller,uint8 *stream)
    negative); LINEAR: near (+0x24) and far (+0x28), then -1202 (swv_Throw, a tail jump) when |near -
    far| (swv_fsub, the sign bit cleared) is at most 0x377ba882 (about 1.5e-5) or a NaN: the engine's
    near == far. The class's M3G reader: slot +0x4 of its engine vtable 0x01002678 (constructor
-   FUN_010292b8, made by FUN_0100eaec through the factory swvFactory_New), called by FUN_01017bc4 for each
+   FUN_010292b8, made by swvFog_New through the factory swvFactory_New), called by FUN_01017bc4 for each
    record of the type. A routine Ghidra had no function for, reached only through that vtable, written
    from its disassembly (0x0101f6c4 - 0x0101f754). Evidence: `mov r2, #0x52` / `mov r1, #0x4f` / `bl
    0x010196cc`; `cmp r0, #0x50` / `beq 0x0101f748` (the EXPONENTIAL read laid out after the return),
@@ -34542,7 +34621,7 @@ void FUN_0102885c(int *param_1)
    (+0x20) 0xffffffff (opaque white, as JSR-184 1.1 VertexBuffer(); 0xff000000 is stored first, then
    overwritten: 0x010288b8 / 0x010288fc, `mov r1, #0xff000000` ... `mvn r0, #0` / `str r0, [r4, #0x20]`),
    no arrays, the scales 1.0. */
-int * FUN_01028898(int *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+int * FUN_01028898(int *param_1)
 
 {
   int iVar1;
@@ -42213,13 +42292,14 @@ int thunk_FUN_01009ad0(void)
 
 /* ==== 0x0102F514  (file offset 0x2F514)  swvFactoryTable_RegisterTypes =============================== */
 /* GUESS: name. Registers the "new" routines of the M3G object types (swvFactoryTable_Register): those of
-   the M3G file format's types 1 .. 0x16 (AnimationController .. World), 0x1a (swvRayIntersection_New) and
-   0x1b (GUESS: engine types past the file format's), and last 0xff, the external reference
-   (swvExternalReference_New, a tail jump; Ghidra had written that last call inline). Each routine's
-   address is PC-relative. Evidence: 0x0102f514 - 0x0102f70c (`mov r4, r0`, for each type `ldr r2, [pc,
-   #..]` / `add r2, pc, r2` / `mov r1, #type` / `bl 0x01019f00`, the last `mov r1, #0xff` / `b 0x01019f00`;
-   the literals from 0x0102f710). Verified against the binary under emulation (unicorn, callees stubbed):
-   4,000 cases with the others of its round, the same. */
+   the M3G file format's types 1 .. 0x16 (AnimationController .. World, the same numbers in
+   SwerveObjectType), 0x1a (the RayIntersection, swvRayIntersection_New) and 0x1b (the Transform,
+   swvTransform_New), and last 0xff, the external reference (swvExternalReference_New, a tail jump; Ghidra
+   had written that last call inline). Each routine's address is PC-relative. Evidence: 0x0102f514 -
+   0x0102f70c (`mov r4, r0`, for each type `ldr r2, [pc, #..]` / `add r2, pc, r2` / `mov r1, #type` / `bl
+   0x01019f00`, the last `mov r1, #0xff` / `b 0x01019f00`; the literals from 0x0102f710). Verified against
+   the binary under emulation (unicorn, callees stubbed): 4,000 cases with the others of its round, the
+   same. */
 void swvFactoryTable_RegisterTypes(uint8 *table)
 
 {
@@ -42251,12 +42331,12 @@ void swvFactoryTable_RegisterTypes(uint8 *table)
 }
 
 /* ==== 0x0102F774  (file offset 0x2F774)  swvFactoryTable_RegisterExtraTypes ========================== */
-/* GUESS: name. Registers the "new" routines of the M3G object types 0x17 (FUN_0100e798) and 0x18
-   (FUN_0100e63c, the DepthImage) past the file format's (swvFactoryTable_Register, the second a tail jump;
-   Ghidra had written it inline). Evidence: 0x0102f774 - 0x0102f7a0 (`ldr r2, [pc, #0x20]` / `add r2, pc,
-   r2` / `mov r1, #0x17` / `bl 0x01019f00`, `ldr r2, [pc, #0x14]` / `add r2, pc, r2` / `mov r1, #0x18` / `b
-   0x01019f00`; the literals 0x0102f7a4 / 0x0102f7a8). Verified against the binary under emulation
-   (unicorn, callees stubbed): 4,000 cases with the others of its round, the same. */
+/* GUESS: name. Registers the "new" routines of the M3G object types 0x17 (FUN_0100e798, the procedural
+   image) and 0x18 (FUN_0100e63c, the DepthImage) past the file format's (swvFactoryTable_Register, the
+   second a tail jump; Ghidra had written it inline). Evidence: 0x0102f774 - 0x0102f7a0 (`ldr r2, [pc,
+   #0x20]` / `add r2, pc, r2` / `mov r1, #0x17` / `bl 0x01019f00`, `ldr r2, [pc, #0x14]` / `add r2, pc, r2`
+   / `mov r1, #0x18` / `b 0x01019f00`; the literals 0x0102f7a4 / 0x0102f7a8). Verified against the binary
+   under emulation (unicorn, callees stubbed): 4,000 cases with the others of its round, the same. */
 void swvFactoryTable_RegisterExtraTypes(uint8 *table)
 
 {

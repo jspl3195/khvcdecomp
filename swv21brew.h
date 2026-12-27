@@ -534,32 +534,32 @@ void swv_RasterTriangle(uint8 *raster,uint8 *vertex0,uint8 *vertex1,uint8 *verte
 void swv_RasterTriangleSetup(uint8 *raster);   /* 0x0100CF00 GUESS: name, see swv21brew.c */
 int32 swvVertexArray_GetComponent(uint8 *array,int32 vertex,int32 component);   /* 0x0100E490 GUESS: name, see swv21brew.c */
 void FUN_0100e4e8(undefined4 *param_1);
-int FUN_0100e5b0(void);
+uint8 *swvImage2D_New(void);   /* 0x0100E5B0 GUESS: name, see swv21brew.c */
 int * FUN_0100e5d4(void);
 int * FUN_0100e63c(void);
-int FUN_0100e6b8(void);
-int FUN_0100e6dc(void);
-int FUN_0100e700(void);
+uint8 *swvTexture2D_New(void);   /* 0x0100E6B8 GUESS: name, see swv21brew.c */
+uint8 *swvTransform_New(void);   /* 0x0100E6DC GUESS: name, see swv21brew.c */
+uint8 *swvAppearance_New(void);   /* 0x0100E700 GUESS: name, see swv21brew.c */
 int * FUN_0100e724(void);
 int FUN_0100e798(void);
-int FUN_0100e7ec(void);
+uint8 *swvPolygonMode_New(void);   /* 0x0100E7EC GUESS: name, see swv21brew.c */
 int * FUN_0100e810(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-int FUN_0100e900(void);
-int FUN_0100e924(void);
-int FUN_0100e948(void);
-int FUN_0100e96c(void);
-int FUN_0100e990(void);
+uint8 *swvVertexArray_New(void);   /* 0x0100E900 GUESS: name, see swv21brew.c */
+uint8 *swvMorphingMesh_New(void);   /* 0x0100E924 GUESS: name, see swv21brew.c */
+uint8 *swvVertexBuffer_New(void);   /* 0x0100E948 GUESS: name, see swv21brew.c */
+uint8 *swvAnimationTrack_New(void);   /* 0x0100E96C GUESS: name, see swv21brew.c */
+uint8 *swvCompositingMode_New(void);   /* 0x0100E990 GUESS: name, see swv21brew.c */
 void swvRayIntersection_New(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);   /* 0x0100E9B4 GUESS: name, see swv21brew.c */
-int FUN_0100ea80(void);
-int FUN_0100eaa4(void);
-int FUN_0100eac8(void);
-int FUN_0100eaec(void);
-int FUN_0100eb10(void);
+uint8 *swvKeyframeSequence_New(void);   /* 0x0100EA80 GUESS: name, see swv21brew.c */
+uint8 *swvTriangleStripArray_New(void);   /* 0x0100EAA4 GUESS: name, see swv21brew.c */
+uint8 *swvAnimationController_New(void);   /* 0x0100EAC8 GUESS: name, see swv21brew.c */
+uint8 *swvFog_New(void);   /* 0x0100EAEC GUESS: name, see swv21brew.c */
+uint8 *swvMesh_New(void);   /* 0x0100EB10 GUESS: name, see swv21brew.c */
 uint8 *swvExternalReference_New(void);   /* 0x0100EB34 GUESS: name, see swv21brew.c */
-int FUN_0100eb58(void);
+uint8 *swvGroup_New(void);   /* 0x0100EB58 GUESS: name, see swv21brew.c */
 int * FUN_0100eb7c(void);
-int FUN_0100ebf8(void);
-int FUN_0100ec1c(void);
+uint8 *swvWorld_New(void);   /* 0x0100EBF8 GUESS: name, see swv21brew.c */
+uint8 *swvCamera_New(void);   /* 0x0100EC1C GUESS: name, see swv21brew.c */
 int * FUN_0100ec40(void);
 void swv_FillRect(uint8 *raster,int32 x,int32 y,int32 width,int32 height,uint16 colour,uint8 alpha);   /* 0x0100ECA0 GUESS: name, see swv21brew.c */
 void FUN_0100ed84(int param_1,int param_2,int param_3);
@@ -1029,7 +1029,7 @@ int * FUN_010286dc(int *param_1);
 void swvM3GHeader_Construct(uint8 *header);   /* 0x01028758 GUESS: name, see swv21brew.c */
 int * FUN_010287cc(int *param_1);
 void FUN_0102885c(int *param_1);
-int * FUN_01028898(int *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+int * FUN_01028898(int *param_1);
 uint8 *swvM3GIdentifier_Construct(uint8 *identifier);   /* 0x01028948 GUESS: name, see swv21brew.c */
 uint8 *swvSwerveIdentifier_Construct(uint8 *identifier);   /* 0x0102897C GUESS: name, see swv21brew.c */
 undefined4 * FUN_010289b0(undefined4 *param_1,undefined4 *param_2);
