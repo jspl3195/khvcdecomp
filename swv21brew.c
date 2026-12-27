@@ -12635,9 +12635,9 @@ int32 *swvVertexStage_Normal(uint8 *stage,int32 index)
    (+0xf4, swvSkinnedMesh_MarkMovedBones) and param_2 is above 0 (set 0 is the no-bone template), each set
    from 1 gets the weighted sum of its (at most 2) bones' matrices (swvSkinnedMesh_BoneMatrix, each times
    its weight, swv_fflt, times the set's weight scale +0x48: swv_Matrix4ScaleUniform; the second added,
-   FUN_01027970), its elements 3, 7 and 11 set to 0 and 15 to 1.0 (the projective part) and its flags made
-   again (swv_Matrix4Classify); a set whose first bone is 0xffff ends the walk; then +0xf4 cleared. Returns
-   the set's matrix (+4). Called by swvSkinnedMesh_SkinnedBuffer (the skinned positions) and
+   swv_Matrix4Add), its elements 3, 7 and 11 set to 0 and 15 to 1.0 (the projective part) and its flags
+   made again (swv_Matrix4Classify); a set whose first bone is 0xffff ends the walk; then +0xf4 cleared.
+   Returns the set's matrix (+4). Called by swvSkinnedMesh_SkinnedBuffer (the skinned positions) and
    swvVertexStage_BuildMatrices. */
 int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2)
 
@@ -12672,7 +12672,7 @@ int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2)
         uVar1 = swv_fflt(*puVar4);
         uVar1 = swv_fmul(uVar1,*(undefined4 *)(puVar3 + 0x24));
         swv_Matrix4ScaleUniform((uint32 *)auStack_68,uVar1);
-        FUN_01027970(puVar2,auStack_68);
+        swv_Matrix4Add((uint32 *)puVar2,(const uint32 *)auStack_68);
         iVar5 = iVar5 + 1;
       } while (iVar5 < 2);
       puVar3[0x18] = 0;
@@ -20639,7 +20639,8 @@ void swvCamera_UpdateProjection(int param_1)
       uVar5 = swv_fsub(uVar5,uVar6);
       uVar6 = swv_frdiv(uVar5,uVar4 ^ 0x80000000);
       uVar5 = swv_frdiv(uVar5,0xc0000000);
-      FUN_010297d4(auStack_6c,uVar3,0,0,0,0,uVar2,0,0,0,0,uVar5,0,0,0,uVar6,0x3f800000);
+      swv_Matrix4ConstructElements((uint32 *)auStack_6c,uVar3,0,0,0,0,uVar2,0,0,0,0,uVar5,0,0,0,uVar6,
+                                   0x3f800000);
       swv_Matrix4Assign((uint32 *)(param_1 + 0x94),(const uint32 *)auStack_6c);
       *(undefined4 *)(param_1 + 0xd4) = 3;
     }
@@ -20657,7 +20658,8 @@ void swvCamera_UpdateProjection(int param_1)
       uVar3 = swv_frdiv(uVar5,uVar3);
       uVar4 = swv_fadd(uVar7,uVar6);
       uVar5 = swv_frdiv(uVar5,uVar4 ^ 0x80000000);
-      FUN_010297d4(auStack_6c,local_28,0,0,0,0,uVar2,0,0,0,0,uVar5,FLOAT_MINUS_1,0,0,uVar3,0);
+      swv_Matrix4ConstructElements((uint32 *)auStack_6c,local_28,0,0,0,0,uVar2,0,0,0,0,uVar5,
+                                   FLOAT_MINUS_1,0,0,uVar3,0);
       swv_Matrix4Assign((uint32 *)(param_1 + 0x94),(const uint32 *)auStack_6c);
     }
     *(undefined4 *)(param_1 + 0x8c) = 0;
@@ -31082,8 +31084,8 @@ int32 swvImage2D_GetType(const uint8 *object)
 /* ==== 0x01026108  (file offset 0x26108)  swvMaterial_GetType ========================================= */
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x01001E24 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the Material's second engine vtable 0x01001DFC (the object's +4; its
-   first, 0x01001DF4: the destructor 0x01029A10, slot +0x4 swvM3G_ReadMaterial; the tables stored by
-   swvMaterial_New); written from its disassembly (0x01026108 - 0x0102610c). GUESS: name. The Material's
+   first, 0x01001DF4: the destructor swvMaterial_Destroy, slot +0x4 swvM3G_ReadMaterial; the tables stored
+   by swvMaterial_New); written from its disassembly (0x01026108 - 0x0102610c). GUESS: name. The Material's
    getType: returns 13 (SWVT_MATERIAL, SwerveObjectType; the M3G ObjectType of the class, M3G file format
    section 12). object is not read. Evidence: `mov r0, #0xd` / `bx lr`. */
 int32 swvMaterial_GetType(const uint8 *object)
@@ -31351,11 +31353,11 @@ int32 swvTriangleStripArray_GetType(const uint8 *object)
 /* ==== 0x010261A8  (file offset 0x261A8)  swvAnimationController_GetType ============================== */
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x010024BC (`sub
    r0, r0, #4` / `b`), slot +0x4 of the AnimationController's second engine vtable 0x01002494 (the object's
-   +4; its first, 0x0100248C: the destructor 0x0102B38C, slot +0x4 swvM3G_ReadAnimationController; the
-   tables stored by swvAnimationController_Construct); written from its disassembly (0x010261a8 -
-   0x010261ac). GUESS: name. The AnimationController's getType: returns 1 (SWVT_ANIMATIONCONTROLLER,
-   SwerveObjectType; the M3G ObjectType of the class, M3G file format section 12). object is not read.
-   Evidence: `mov r0, #0x1` / `bx lr`. */
+   +4; its first, 0x0100248C: the destructor swvAnimationController_Destroy, slot +0x4
+   swvM3G_ReadAnimationController; the tables stored by swvAnimationController_Construct); written from its
+   disassembly (0x010261a8 - 0x010261ac). GUESS: name. The AnimationController's getType: returns 1
+   (SWVT_ANIMATIONCONTROLLER, SwerveObjectType; the M3G ObjectType of the class, M3G file format section
+   12). object is not read. Evidence: `mov r0, #0x1` / `bx lr`. */
 int32 swvAnimationController_GetType(const uint8 *object)
 
 {
@@ -32550,28 +32552,24 @@ void swv_ColourAdd(int32 *colour,const int32 *add)
   colour[2] += add[2];
 }
 
-/* ==== 0x01027970  (file offset 0x27970)  FUN_01027970 ================================================ */
-int FUN_01027970(int param_1,int param_2)
+/* ==== 0x01027970  (file offset 0x27970)  swv_Matrix4Add ============================================== */
+/* GUESS: name. matrix += other, element by element over the 4x4 floats (swv_fadd, by columns of four), and
+   the classification words (+0x40) and-ed (a sum keeps only the properties both have); returns matrix.
+   Caller: swvSkin_BuildBoneSets (a vertex's weighted bone matrices summed). Evidence: 0x01027970 -
+   0x010279cc (the two loops of four, `ldr r1, [r7, r4, lsl #2]` / `ldr r0, [r5]` / `bl 0x0103eee8` / `str
+   r0, [r5]`, `ldr r0, [sb, #0x40]` / `ldr r1, [sl, #0x40]` / `and` / `str`, `mov r0, sb`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint32 *swv_Matrix4Add(uint32 *matrix,const uint32 *other)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  undefined4 *puVar3;
-  int iVar4;
-  
-  iVar4 = 0;
-  do {
-    iVar2 = 0;
-    do {
-      puVar3 = (undefined4 *)(param_1 + iVar4 * 0x10 + iVar2 * 4);
-      uVar1 = swv_fadd(*puVar3,*(undefined4 *)(param_2 + iVar4 * 0x10 + iVar2 * 4));
-      iVar2 = iVar2 + 1;
-      *puVar3 = uVar1;
-    } while (iVar2 < 4);
-    iVar4 = iVar4 + 1;
-  } while (iVar4 < 4);
-  *(uint *)(param_1 + 0x40) = *(uint *)(param_1 + 0x40) & *(uint *)(param_2 + 0x40);
-  return param_1;
+  int32 column;
+  int32 row;
+
+  for (column = 0; column < 4; column++)
+    for (row = 0; row < 4; row++)
+      matrix[column * 4 + row] = swv_fadd(matrix[column * 4 + row],other[column * 4 + row]);
+  matrix[16] &= other[16];
+  return matrix;
 }
 
 /* ==== 0x010279D0  (file offset 0x279D0)  swv_Vec3Copy ================================================ */
@@ -32949,27 +32947,26 @@ uint8 *swvTransform_Construct(uint8 *transform)
   return transform;
 }
 
-/* ==== 0x01027DBC  (file offset 0x27DBC)  FUN_01027dbc ================================================ */
-void FUN_01027dbc(undefined4 *param_1)
+/* ==== 0x01027DBC  (file offset 0x27DBC)  swvBlock5C_Construct ======================================== */
+/* GUESS: name (the class not identified). Constructs a 0x5c-byte object: allocated (helper_malloc) when
+   block is NULL, and nothing done when that fails (NULL returned); its first twelve words (+0 .. +0x2c)
+   set to 0, the rest left. No caller found (no branch to it nor its address in the binary): dead code,
+   kept. Returns the object (r0). Evidence: 0x01027dbc - 0x01027e0c (`cmp r0, #0` / `bne`, `mov r0, #0x5c`
+   / `bl 0x0102cbf8` / `popeq`, the twelve `str r2` of 0, `pop {r3, pc}`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint32 *swvBlock5C_Construct(uint32 *block)
 
 {
-  if ((param_1 == (undefined4 *)0x0) &&
-     (param_1 = helper_malloc(0x5c), param_1 == (undefined4 *)0x0)) {
-    return;
+  int32 i;
+
+  if (block == NULL) {
+    block = (uint32 *)helper_malloc(0x5c);
+    if (block == NULL)
+      return NULL;
   }
-  param_1[2] = 0;
-  param_1[1] = 0;
-  *param_1 = 0;
-  param_1[5] = 0;
-  param_1[4] = 0;
-  param_1[3] = 0;
-  param_1[8] = 0;
-  param_1[7] = 0;
-  param_1[6] = 0;
-  param_1[0xb] = 0;
-  param_1[10] = 0;
-  param_1[9] = 0;
-  return;
+  for (i = 0; i < 12; i++)
+    block[i] = 0;
+  return block;
 }
 
 /* ==== 0x01027E10  (file offset 0x27E10)  swvAppearance_Construct ===================================== */
@@ -33276,13 +33273,13 @@ uint8 *swvIndexBuffer_Construct(uint8 *buffer)
 /* ==== 0x01028464  (file offset 0x28464)  swvProceduralImage_Construct ================================ */
 /* GUESS: name. The procedural image's constructor (swv_types.h, the procedural image; 0x198 bytes;
    swvProceduralImage_New and swvProceduralImage_Clone call it): the Image2D part (swvImage2D_Construct;
-   Ghidra had dropped its argument), its random generator at +0x48 (swvRandom_Construct, which
-   stores its vtable 0x0100220C), then the image's three engine vtables from one PC-relative literal:
-   0x0100206C at +0, 8 past it at +4, 0x34 past it at +0x48. +0x54 / +0x58 7 (the log2 of the width and
-   height: 128 x 128), +0x5c / +0x60 0, +0x64 1, +0x68 / +0x6c 4; the four entry arrays at +0x70, +0x88,
-   +0xa0 and +0xb8 (swvProceduralImage_ConstructArray) and their pointers at +0xd0 .. +0xdc; four colours
-   of three words at +0x160 .. +0x18f (swv_vec_ctor with FUN_010294dc, which zeroes one), set from floats
-   by FUN_01029450 (each component * 256, rounded) through a stack temporary: +0x160 black, +0x16c white,
+   Ghidra had dropped its argument), its random generator at +0x48 (swvRandom_Construct, which stores its
+   vtable 0x0100220C), then the image's three engine vtables from one PC-relative literal: 0x0100206C at
+   +0, 8 past it at +4, 0x34 past it at +0x48. +0x54 / +0x58 7 (the log2 of the width and height: 128 x
+   128), +0x5c / +0x60 0, +0x64 1, +0x68 / +0x6c 4; the four entry arrays at +0x70, +0x88, +0xa0 and +0xb8
+   (swvProceduralImage_ConstructArray) and their pointers at +0xd0 .. +0xdc; four colours of three words at
+   +0x160 .. +0x18f (swv_vec_ctor with swv_Vec3ConstructZero, which zeroes one), set from floats by
+   FUN_01029450 (each component * 256, rounded) through a stack temporary: +0x160 black, +0x16c white,
    +0x178 0.8 grey, +0x184 (0.3, 0.698, 1.0); +0x190 0, +0x194 1 (FUN_01013214 sets it), +0x4c the
    generator's seed 0x31417926; the two 16-word tables at +0xe0 and +0x120 zeroed and then +0x110 and
    +0x134 0x10000 (1.0 in 16.16). Returns image (Ghidra had read r1 too, undefined8, and three parameters
@@ -34343,17 +34340,23 @@ int * FUN_01029450(int *param_1,undefined4 param_2,undefined4 param_3,undefined4
   return param_1;
 }
 
-/* ==== 0x010294DC  (file offset 0x294DC)  FUN_010294dc ================================================ */
-void FUN_010294dc(undefined4 *param_1)
+/* ==== 0x010294DC  (file offset 0x294DC)  swv_Vec3ConstructZero ======================================= */
+/* GUESS: name. Constructs a vector of three words set to 0, allocated (helper_malloc(0xc)) when vector is
+   NULL; NULL when that fails. Returns the vector (r0). The element constructor swv_vec_ctor gets for the
+   ProceduralImage's arrays of three-word entries (+0x160 .. +0x18f). Evidence: 0x010294dc - 0x01029508
+   (`cmp r0, #0` / `bne`, `mov r0, #0xc` / `bl 0x0102cbf8` / `beq`, the three `str r1` of 0). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint32 *swv_Vec3ConstructZero(uint32 *vector)
 
 {
-  if ((param_1 != (undefined4 *)0x0) || (param_1 = helper_malloc(0xc), param_1 != (undefined4 *)0x0)
-     ) {
-    param_1[2] = 0;
-    param_1[1] = 0;
-    *param_1 = 0;
+  if (vector == NULL)
+    vector = (uint32 *)helper_malloc(0xc);
+  if (vector != NULL) {
+    vector[2] = 0;
+    vector[1] = 0;
+    vector[0] = 0;
   }
-  return;
+  return vector;
 }
 
 /* ==== 0x0102950C  (file offset 0x2950C)  swvGroup_Construct ========================================== */
@@ -34552,35 +34555,42 @@ uint32 *swv_Matrix4ConstructScale(uint32 *matrix,uint32 sx,uint32 sy,uint32 sz)
   return matrix;
 }
 
-/* ==== 0x010297D4  (file offset 0x297D4)  FUN_010297d4 ================================================ */
-void FUN_010297d4(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
-                 undefined4 param_5,undefined4 param_6,undefined4 param_7,undefined4 param_8,
-                 undefined4 param_9,undefined4 param_10,undefined4 param_11,undefined4 param_12,
-                 undefined4 param_13,undefined4 param_14,undefined4 param_15,undefined4 param_16,
-                 undefined4 param_17)
+/* ==== 0x010297D4  (file offset 0x297D4)  swv_Matrix4ConstructElements ================================ */
+/* GUESS: name. Constructs a 4x4 float matrix from its sixteen elements e0 .. e15 (in storage order, by
+   columns: e12 .. e14 the translation), allocated (helper_malloc(0x44)) when matrix is NULL, NULL when
+   that fails; its classification word ([16], +0x40) set to 1 (GUESS: general). Returns the matrix (r0).
+   Caller: swvCamera_ProjectionMatrix (the parallel and perspective projections, JSR-184 1.1,
+   Camera.setParallel / setPerspective). Evidence: 0x010297d4 - 0x0102984c (`push {r0, r1, r2, r3, ...}`,
+   `ldm fp, {r4 .. fp}` e8 .. e15 from the stack, `mov r0, #0x44` / `bl 0x0102cbf8` / `beq`, the stores of
+   e0 .. e7, `stm r2, {r1, r4 .. fp}` at +0x1c, `mov r1, #1` / `str r1, [r0, #0x40]`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint32 *swv_Matrix4ConstructElements(uint32 *matrix,uint32 e0,uint32 e1,uint32 e2,uint32 e3,uint32 e4,
+                                     uint32 e5,uint32 e6,uint32 e7,uint32 e8,uint32 e9,uint32 e10,
+                                     uint32 e11,uint32 e12,uint32 e13,uint32 e14,uint32 e15)
 
 {
-  if ((param_1 != (undefined4 *)0x0) ||
-     (param_1 = helper_malloc(0x44), param_1 != (undefined4 *)0x0)) {
-    *param_1 = param_2;
-    param_1[1] = param_3;
-    param_1[2] = param_4;
-    param_1[3] = param_5;
-    param_1[4] = param_6;
-    param_1[5] = param_7;
-    param_1[6] = param_8;
-    param_1[7] = param_9;
-    param_1[8] = param_10;
-    param_1[9] = param_11;
-    param_1[10] = param_12;
-    param_1[0xb] = param_13;
-    param_1[0xc] = param_14;
-    param_1[0xd] = param_15;
-    param_1[0xe] = param_16;
-    param_1[0xf] = param_17;
-    param_1[0x10] = 1;
+  if (matrix == NULL)
+    matrix = (uint32 *)helper_malloc(0x44);
+  if (matrix != NULL) {
+    matrix[0] = e0;
+    matrix[1] = e1;
+    matrix[2] = e2;
+    matrix[3] = e3;
+    matrix[4] = e4;
+    matrix[5] = e5;
+    matrix[6] = e6;
+    matrix[7] = e7;
+    matrix[8] = e8;
+    matrix[9] = e9;
+    matrix[10] = e10;
+    matrix[11] = e11;
+    matrix[12] = e12;
+    matrix[13] = e13;
+    matrix[14] = e14;
+    matrix[15] = e15;
+    matrix[16] = 1;
   }
-  return;
+  return matrix;
 }
 
 /* ==== 0x01029850  (file offset 0x29850)  swv_Matrix4Construct ======================================== */
@@ -34763,23 +34773,24 @@ void swvProceduralImage_DestroyArray(uint8 *holder,int32 deleting)
     helper_free(holder);
 }
 
-/* ==== 0x01029A10  (file offset 0x29A10)  FUN_01029a10 ================================================ */
-void FUN_01029a10(int *param_1,int param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01029A10  (file offset 0x29A10)  swvMaterial_Destroy ========================================= */
+/* GUESS: name. Slot +0x0 of the engine vtable 0x01001DF4: the Material's destructor (its tables stored by
+   its constructor). Its two tables stored again (0x01001DF4 at +0, 8 bytes on at +4); the Object3D part
+   (swvObject3D_Destroy, deleting 0; Ghidra had added three arguments); then, when deleting is set, the
+   object freed (helper_free's second entry, 0x0102990c; a tail jump at 0x01029a48). Returns nothing.
+   Evidence: 0x01029a10 - 0x01029a48 (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `mov r1, #0`
+   / `bl 0x01029a54`, `cmp r5, #0` / `bne 0x0102990c`; the literal 0x01029a50). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvMaterial_Destroy(uint8 *material,int32 deleting)
 
 {
-  int iVar1;
-  
-  iVar1 = WORD_HEXADECIMAL_FFFD83CC;
-  *param_1 = WORD_HEXADECIMAL_FFFD83CC + 0x1029a28;
-  param_1[1] = iVar1 + 0x1029a30;
-  swvObject3D_Destroy((uint8 *)param_1,0);   /* Ghidra had added three */
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  uint32 table = DATA_AT_01001DF4_OFFSET_2 + 0x1029a28;
+
+  *(uint32 *)material = table;
+  *(uint32 *)(material + 4) = table + 8;
+  swvObject3D_Destroy(material,0);
+  if (deleting != 0)
+    helper_free(material);
 }
 
 /* ==== 0x01029A54  (file offset 0x29A54)  swvObject3D_Destroy ========================================= */
@@ -34789,10 +34800,11 @@ void FUN_01029a10(int *param_1,int param_2,undefined4 param_3,undefined4 param_4
    animation track list (+0x10) destroyed when set (swvAnimationTrackList_Destroy with 1: each track
    released, swv_NativeRelease, and the list freed), the root base tables 0x0100203C / 0x01001E5C stored
    back; when deleting is set the object is freed (helper_free's second entry, 0x0102990c; a tail jump).
-   Two callers had phantom arguments in Ghidra's listing (FUN_01029a10 and FUN_0102b38c: `mov r1, #0` /
-   `mov r0, r4` only). Evidence: 0x01029a54 - 0x01029aac (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4,
-   #4]`, `mov r0, r4` / `bl 0x0101a230`, `ldr r0, [r4, #0x10]` / `cmp r0, #0` / `movne r1, #1` / `blne
-   0x0102c4d0`, `stm r4, {r0, r1}`, `cmp r5, #0` / `movne r0, r4` / `bne 0x0102990c`). */
+   Two callers had phantom arguments in Ghidra's listing (swvMaterial_Destroy and
+   swvAnimationController_Destroy: `mov r1, #0` / `mov r0, r4` only). Evidence: 0x01029a54 - 0x01029aac
+   (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `mov r0, r4` / `bl 0x0101a230`, `ldr r0, [r4,
+   #0x10]` / `cmp r0, #0` / `movne r1, #1` / `blne 0x0102c4d0`, `stm r4, {r0, r1}`, `cmp r5, #0` / `movne
+   r0, r4` / `bne 0x0102990c`). */
 void swvObject3D_Destroy(uint8 *object,int32 deleting)
 
 {
@@ -35341,7 +35353,7 @@ void swvIndexBuffer_Destroy(uint8 *buffer,int32 deleting)
    tables stored again (0x0100206C at +0, 8 bytes on at +4, 0x34 bytes on, 0x010020A0, at the random
    generator +0x48); its four 12-byte entries at +0x160 .. +0x184 destroyed from the last (swv_vec_dtor
    from +0x184 down to +0x154, step -12, with swvProceduralImageEntry_Destroy; swv_vec_ctor constructs
-   them, FUN_010294dc each); the four array holders destroyed, the last first
+   them, swv_Vec3ConstructZero each); the four array holders destroyed, the last first
    (swvProceduralImage_DestroyArray on +0xb8, +0xa0, +0x88, +0x70, deleting 0); the random generator
    (swvRandom_Destroy, 0); the Image2D part (swvImage2D_Destroy, the Image2D destructor, 0) and,
    when deleting is set, the image freed (helper_free's second entry, 0x0102990c; a tail jump at
@@ -36382,23 +36394,24 @@ void swvRendererLight_Destroy(uint8 *light,int32 deleting)
     helper_free(light);
 }
 
-/* ==== 0x0102B38C  (file offset 0x2B38C)  FUN_0102b38c ================================================ */
-void FUN_0102b38c(int *param_1,int param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x0102B38C  (file offset 0x2B38C)  swvAnimationController_Destroy ============================== */
+/* GUESS: name. Slot +0x0 of the engine vtable 0x0100248C: the AnimationController's destructor (its tables
+   stored by its constructor). Its two tables stored again (0x0100248C at +0, 8 bytes on at +4); the
+   Object3D part (swvObject3D_Destroy, deleting 0; Ghidra had added three arguments); then, when deleting
+   is set, the object freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b3c4). Returns
+   nothing. Evidence: 0x0102b38c - 0x0102b3c4 (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `mov
+   r1, #0` / `bl 0x01029a54`, `cmp r5, #0` / `bne 0x0102990c`; the literal 0x0102b3cc). Verified against
+   the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvAnimationController_Destroy(uint8 *controller,int32 deleting)
 
 {
-  int iVar1;
-  
-  iVar1 = WORD_HEXADECIMAL_FFFD70E8;
-  *param_1 = WORD_HEXADECIMAL_FFFD70E8 + 0x102b3a4;
-  param_1[1] = iVar1 + 0x102b3ac;
-  swvObject3D_Destroy((uint8 *)param_1,0);   /* Ghidra had added three */
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  uint32 table = DATA_AT_0100248C_OFFSET_2 + 0x102b3a4;
+
+  *(uint32 *)controller = table;
+  *(uint32 *)(controller + 4) = table + 8;
+  swvObject3D_Destroy(controller,0);
+  if (deleting != 0)
+    helper_free(controller);
 }
 
 /* ==== 0x0102B3D0  (file offset 0x2B3D0)  swvLightArray_Destroy ======================================= */
@@ -37409,10 +37422,10 @@ void swvExternalReference_Destroy(uint8 *reference,int32 deleting)
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), reached only by address: the element destructor
    swvProceduralImage_Destroy hands swv_vec_dtor for the procedural image's four 12-byte entries (+0x160 ..
-   +0x184; FUN_010294dc zeroes one). An entry has nothing to clean up: it is freed when deleting is set
-   (helper_free's third entry, 0x01029910; a tail jump at 0x0102c2ec), as swv_Matrix4Destroy. Evidence:
-   0x0102c2e8 - 0x0102c2f0 (`cmp r1, #0` / `bne 0x01029910` / `bx lr`). Verified against the binary under
-   emulation (unicorn, callees stubbed): 3,000 cases with the other nine, the same. */
+   +0x184; swv_Vec3ConstructZero zeroes one). An entry has nothing to clean up: it is freed when deleting
+   is set (helper_free's third entry, 0x01029910; a tail jump at 0x0102c2ec), as swv_Matrix4Destroy.
+   Evidence: 0x0102c2e8 - 0x0102c2f0 (`cmp r1, #0` / `bne 0x01029910` / `bx lr`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the other nine, the same. */
 void swvProceduralImageEntry_Destroy(uint32 *entry,int32 deleting)
 
 {

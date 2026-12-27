@@ -998,7 +998,7 @@ void swv_ColourModulate(int32 *colour,const int32 *by);   /* 0x01027538 GUESS: n
 int32 *swv_ColourScaleFloat(int32 *colour,uint32 factor);   /* 0x01027578 GUESS: name, see swv21brew.c */
 uint32 *swv_Matrix4PostMultiply(uint32 *matrix,const uint32 *other);   /* 0x010275FC GUESS: name, see swv21brew.c */
 void swv_ColourAdd(int32 *colour,const int32 *add);   /* 0x0102793C GUESS: name, see swv21brew.c */
-int FUN_01027970(int param_1,int param_2);
+uint32 *swv_Matrix4Add(uint32 *matrix,const uint32 *other);   /* 0x01027970 GUESS: name, see swv21brew.c */
 void swv_Vec3Copy(uint32 *destination,const uint32 *source);   /* 0x010279D0 GUESS: name, see swv21brew.c */
 uint8 *swvArray_Assign(uint8 *array,const uint8 *source);   /* 0x010279EC GUESS: name, see swv21brew.c */
 void swv_Vec4Copy(uint32 *destination,const uint32 *source);   /* 0x01027A30 GUESS: name, see swv21brew.c */
@@ -1015,7 +1015,7 @@ void swvWordArray_Construct(uint8 *array);   /* 0x01027CD8 GUESS: name, see swv2
 uint8 *swvVertexStageEntry_Construct(uint8 *entry);   /* 0x01027CFC GUESS: name, see swv21brew.c */
 uint8 *swvTexture2D_Construct(uint8 *texture);   /* 0x01027D0C GUESS: name, see swv21brew.c */
 uint8 *swvTransform_Construct(uint8 *transform);   /* 0x01027D68 GUESS: name, see swv21brew.c */
-void FUN_01027dbc(undefined4 *param_1);
+uint32 *swvBlock5C_Construct(uint32 *block);   /* 0x01027DBC GUESS: name, see swv21brew.c */
 uint8 *swvAppearance_Construct(uint8 *appearance);   /* 0x01027E10 GUESS: name, see swv21brew.c */
 void swvHalfwordArray_Construct(uint8 *array);   /* 0x01027E6C GUESS: name, see swv21brew.c */
 uint32 *swvClipVertex_Construct(uint32 *vertex);   /* 0x01027E90 GUESS: name, see swv21brew.c */
@@ -1059,7 +1059,7 @@ uint8 *swvNode_Construct(uint8 *node);   /* 0x01029370 GUESS: name, see swv21bre
 uint8 *swvEmptyObject_Construct(uint8 *object);   /* 0x010293D4 GUESS: name, see swv21brew.c */
 void swvExternalReference_Construct(uint8 *reference);   /* 0x010293E4 GUESS: name, see swv21brew.c */
 int * FUN_01029450(int *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-void FUN_010294dc(undefined4 *param_1);
+uint32 *swv_Vec3ConstructZero(uint32 *vector);   /* 0x010294DC GUESS: name, see swv21brew.c */
 uint8 *swvGroup_Construct(uint8 *group);   /* 0x0102950C GUESS: name, see swv21brew.c */
 uint8 *swvWorld_Construct(uint8 *world);   /* 0x01029540 GUESS: name, see swv21brew.c */
 uint8 *swvCamera_Construct(uint8 *camera);   /* 0x010295AC GUESS: name, see swv21brew.c */
@@ -1067,7 +1067,7 @@ uint32 *swv_Matrix4ConstructIdentity(uint32 *matrix);   /* 0x01029620 GUESS: nam
 uint32 *swv_Matrix4ConstructTranslation(uint32 *matrix,const uint32 *translation);   /* 0x01029650 GUESS: name, see swv21brew.c */
 void * swv_Matrix4Copy(void *destination,const void *source);   /* 0x010296E8 GUESS: name, see swv21brew.c */
 uint32 *swv_Matrix4ConstructScale(uint32 *matrix,uint32 sx,uint32 sy,uint32 sz);   /* 0x01029724 GUESS: name, see swv21brew.c */
-void FUN_010297d4(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,undefined4 param_6,undefined4 param_7,undefined4 param_8, undefined4 param_9,undefined4 param_10,undefined4 param_11,undefined4 param_12, undefined4 param_13,undefined4 param_14,undefined4 param_15,undefined4 param_16, undefined4 param_17);
+uint32 *swv_Matrix4ConstructElements(uint32 *matrix,uint32 e0,uint32 e1,uint32 e2,uint32 e3,uint32 e4,uint32 e5,uint32 e6,uint32 e7,uint32 e8,uint32 e9,uint32 e10,uint32 e11,uint32 e12,uint32 e13,uint32 e14,uint32 e15);   /* 0x010297D4 GUESS: name, see swv21brew.c */
 uint32 *swv_Matrix4Construct(uint32 *matrix);   /* 0x01029850 GUESS: name, see swv21brew.c */
 uint32 *swvRaySegment_Construct(uint32 *segment);   /* 0x01029878 GUESS: name, see swv21brew.c */
 uint8 *swvSkinBoneEntry_Construct(uint8 *entry);   /* 0x010298B4 GUESS: name, see swv21brew.c */
@@ -1075,7 +1075,7 @@ SwvSkinBoneSet *swvSkinBoneSet_Construct(SwvSkinBoneSet *set);   /* 0x010298E0 G
 void swvImage2D_Destroy(uint8 *image,int32 deleting);   /* 0x01029914 GUESS: name, see swv21brew.c */
 void swvEngineState_Destroy(uint8 *state,int32 deleting);   /* 0x01029994 GUESS: name, see swv21brew.c */
 void swvProceduralImage_DestroyArray(uint8 *holder,int32 deleting);   /* 0x010299A0 GUESS: name, see swv21brew.c */
-void FUN_01029a10(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
+void swvMaterial_Destroy(uint8 *material,int32 deleting);   /* 0x01029A10 GUESS: name, see swv21brew.c */
 void swvObject3D_Destroy(uint8 *object,int32 deleting);   /* 0x01029A54 GUESS: name, see swv21brew.c */
 void swvPickState_Destroy(uint8 *pick,int32 deleting);   /* 0x01029AC0 GUESS: name, see swv21brew.c */
 void swvVec3_Destroy(uint8 *vector,int32 deleting);   /* 0x01029BF4 GUESS: name, see swv21brew.c */
@@ -1092,7 +1092,7 @@ void swvM3GIdentifier_Destroy(uint8 *identifier,int32 deleting);   /* 0x0102A7C8
 void swvTransformable_Destroy(uint8 *transformable,int32 deleting);   /* 0x0102A898 GUESS: name, see swv21brew.c */
 void swvAnimationTrack_Destroy(uint8 *track,int32 deleting);   /* 0x0102A910 GUESS: name, see swv21brew.c */
 void swvCleanupHolder_Destroy_2(uint8 **holder,int32 deleting);   /* 0x0102B194 GUESS: name, see swv21brew.c */
-void FUN_0102b38c(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
+void swvAnimationController_Destroy(uint8 *controller,int32 deleting);   /* 0x0102B38C GUESS: name, see swv21brew.c */
 void swvLightArray_Destroy(uint8 *array,int32 deleting);   /* 0x0102B3D0 GUESS: name, see swv21brew.c */
 void swvCleanupFrame_Destroy(uint8 *frame,int32 deleting);   /* 0x0102B4C4 GUESS: name, see swv21brew.c */
 void swvVec3Array_Destroy(uint8 *array,int32 deleting);   /* 0x0102B524 GUESS: name, see swv21brew.c */
@@ -1874,7 +1874,7 @@ static const int32 TRIANGLE_NEXT_VERTEX_TABLE[3] = { 1, 2, 0 };   /* 0x01042828:
 #define DATA_AT_01001DF0_OFFSET_2 0xFFFD8438   /* was DAT_01029a04 (word at 0x01029A04); PC-relative offset: + 0x10299b8 (the pc) = 0x01001DF0 */
 #define DATA_AT_01002348_OFFSET_2 0xFFFD8980   /* was DAT_01029a08 (word at 0x01029A08); PC-relative offset: + 0x10299c8 (the pc) = 0x01002348 */
 #define DATA_AT_0100203C_OFFSET_15 0xFFFD8650   /* was DAT_01029a0c (word at 0x01029A0C); PC-relative offset: + 0x10299ec (the pc) = 0x0100203C */
-#define WORD_HEXADECIMAL_FFFD83CC 0xFFFD83CC   /* was DAT_01029a50 (word at 0x01029A50); value 0xFFFD83CC (-162868) */
+#define DATA_AT_01001DF4_OFFSET_2 0xFFFD83CC   /* was DAT_01029a50 (word at 0x01029A50); PC-relative offset: + 0x1029a28 (the pc) = 0x01001DF4 */
 #define WORD_HEXADECIMAL_FFFD83C0 0xFFFD83C0   /* was DAT_01029ab4 (word at 0x01029AB4); value 0xFFFD83C0 (-162880) */
 #define DATA_AT_01001E5C_OFFSET_9 0xFFFD83C4   /* was DAT_01029ab8 (word at 0x01029AB8); PC-relative offset: + 0x1029a98 (the pc) = 0x01001E5C */
 #define DATA_AT_0100203C_OFFSET_16 0xFFFD859C   /* was DAT_01029abc (word at 0x01029ABC); PC-relative offset: + 0x1029aa0 (the pc) = 0x0100203C */
@@ -1897,7 +1897,7 @@ static const int32 TRIANGLE_NEXT_VERTEX_TABLE[3] = { 1, 2, 0 };   /* 0x01042828:
 #define DATA_AT_01002260_OFFSET_2 0xFFFD7A80   /* was DAT_0102a800 (word at 0x0102A800); PC-relative offset: + 0x102a7e0 (the pc) = 0x01002260 */
 #define DATA_AT_0100226C_OFFSET 0xFFFD79BC   /* was DAT_0102a90c (word at 0x0102A90C); PC-relative offset: + 0x102a8b0 (the pc) = 0x0100226C */
 #define DATA_AT_0100229C_OFFSET 0xFFFD7974   /* was DAT_0102a970 (word at 0x0102A970); PC-relative offset: + 0x102a928 (the pc) = 0x0100229C */
-#define WORD_HEXADECIMAL_FFFD70E8 0xFFFD70E8   /* was DAT_0102b3cc (word at 0x0102B3CC); value 0xFFFD70E8 (-167704) */
+#define DATA_AT_0100248C_OFFSET_2 0xFFFD70E8   /* was DAT_0102b3cc (word at 0x0102B3CC); PC-relative offset: + 0x102b3a4 (the pc) = 0x0100248C */
 #define DATA_AT_010024C4_OFFSET_2 0xFFFD70DC   /* was DAT_0102b420 (word at 0x0102B420); PC-relative offset: + 0x102b3e8 (the pc) = 0x010024C4 */
 #define DATA_AT_0100203C_OFFSET_23 0xFFFD6C30   /* was DAT_0102b424 (word at 0x0102B424); PC-relative offset: + 0x102b40c (the pc) = 0x0100203C */
 #define DATA_AT_01002540_OFFSET 0xFFFD7060   /* was DAT_0102b51c (word at 0x0102B51C); PC-relative offset: + 0x102b4e0 (the pc) = 0x01002540 */
