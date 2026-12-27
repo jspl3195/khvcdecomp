@@ -470,9 +470,9 @@ uint8 *swvSkinnedMesh_Clone(uint8 *mesh);   /* 0x01007430 GUESS: name, see swv21
 uint8 *swvVertexArray_Clone(uint8 *array);   /* 0x0100748C GUESS: name, see swv21brew.c */
 uint8 *swvMorphingMesh_Clone(uint8 *mesh);   /* 0x01007554 GUESS: name, see swv21brew.c */
 uint8 *swvVertexBuffer_Clone(uint8 *buffer);   /* 0x010075C4 GUESS: name, see swv21brew.c */
-int FUN_01007624(int param_1);
-int FUN_010076e0(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-int FUN_01007780(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+uint8 *swvAnimationTrack_Clone(uint8 *track);   /* 0x01007624 GUESS: name, see swv21brew.c */
+uint8 *swvCompositingMode_Clone(uint8 *mode);   /* 0x010076E0 GUESS: name, see swv21brew.c */
+uint8 *swvKeyframeSequence_Clone(uint8 *sequence);   /* 0x01007780 GUESS: name, see swv21brew.c */
 int FUN_01007864(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 int FUN_010078f4(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 int FUN_01007984(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);

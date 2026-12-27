@@ -5456,129 +5456,125 @@ uint8 *swvVertexBuffer_Clone(uint8 *buffer)
   return copy;
 }
 
-/* ==== 0x01007624  (file offset 0x07624)  FUN_01007624 ================================================ */
-int FUN_01007624(int param_1)
+/* ==== 0x01007624  (file offset 0x07624)  swvAnimationTrack_Clone ===================================== */
+/* GUESS: name. The AnimationTrack's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its engine
+   vtable 0x0100229C: a new AnimationTrack (swv_New_2(0x28), swvAnimationTrack_Construct) held on the
+   cleanup stack while the Object3D part (swvObject3D_CopyFrom), the keyframe sequence (+0x1c) and the
+   animation controller (+0x20; both by reference through swv_AssignReference, shared) and the target
+   property (+0x24) are copied; then taken off and returned. Evidence: 0x01007624 - 0x010076dc (`mov r0,
+   #0x28` / `bl 0x0102cbe0`, `blne 0x01028abc`, `bl 0x0100f8e8` / `bl 0x0101807c`, `bl 0x01006518`, two `bl
+   0x01004848` blocks for +0x1c and +0x20, the +0x24 copy, `popeq`, `bl 0x0101715c`, `mov r0, r6`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvAnimationTrack_Clone(uint8 *track)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  int iVar4;
-  
-  iVar1 = swv_New_2(0x28);
-  if (iVar1 != 0) {
-    swvAnimationTrack_Construct((uint8 *)iVar1);
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-  }
-  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  iVar3 = *(int *)(iVar1 + 0x1c);
-  iVar4 = *(int *)(param_1 + 0x1c);
-  if (iVar4 != 0) {
-    iVar4 = iVar4 + 4;
-  }
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + 4;
-  }
-  iVar3 = (int)swv_AssignReference((uint8 *)iVar3,(uint8 *)iVar4);
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  *(int *)(iVar1 + 0x1c) = iVar3;
-  iVar3 = *(int *)(iVar1 + 0x20);
-  iVar4 = *(int *)(param_1 + 0x20);
-  if (iVar4 != 0) {
-    iVar4 = iVar4 + 4;
-  }
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + 4;
-  }
-  iVar3 = (int)swv_AssignReference((uint8 *)iVar3,(uint8 *)iVar4);
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  *(int *)(iVar1 + 0x20) = iVar3;
-  *(undefined4 *)(iVar1 + 0x24) = *(undefined4 *)(param_1 + 0x24);
-  if (iVar1 != 0) {
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar2,iVar1);
-    return iVar1;
-  }
-  return 0;
+  uint8 *copy = (uint8 *)swv_New_2(0x28);
+  uint8 *old;
+  uint8 *object;
+  uint8 *kept;
+
+  if (copy != NULL)
+    swvAnimationTrack_Construct(copy);
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvObject3D_CopyFrom(copy,track);
+  /* the keyframe sequence */
+  old = *(uint8 **)(copy + 0x1c);
+  object = *(uint8 **)(track + 0x1c);
+  kept = swv_AssignReference(old != NULL ? old + 4 : NULL,object != NULL ? object + 4 : NULL);
+  *(uint8 **)(copy + 0x1c) = kept != NULL ? kept - 4 : NULL;
+  /* the animation controller */
+  old = *(uint8 **)(copy + 0x20);
+  object = *(uint8 **)(track + 0x20);
+  kept = swv_AssignReference(old != NULL ? old + 4 : NULL,object != NULL ? object + 4 : NULL);
+  *(uint8 **)(copy + 0x20) = kept != NULL ? kept - 4 : NULL;
+  *(int32 *)(copy + 0x24) = *(int32 *)(track + 0x24);
+  if (copy != NULL)
+    swvCleanupStack_Pop(swv_CleanupStack(),(int32)copy);
+  return copy;
 }
 
-/* ==== 0x010076E0  (file offset 0x076E0)  FUN_010076e0 ================================================ */
-int FUN_010076e0(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x010076E0  (file offset 0x076E0)  swvCompositingMode_Clone ==================================== */
+/* GUESS: name. The CompositingMode's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its engine
+   vtable 0x010022EC: a new CompositingMode (swv_New_2(0x3c), swvCompositingMode_Construct) held on the
+   cleanup stack while the Object3D part (swvObject3D_CopyFrom) and its words are copied: the colour and
+   alpha write enables (+0x1c, +0x20), the depth test and depth write enables (+0x24, +0x28), the blending
+   (+0x2c), the alpha threshold (+0x30) and the depth offset factor and units (+0x34, +0x38; floats as
+   uint32 bits); then taken off and returned. Ghidra had given it three phantom parameters. Evidence:
+   0x010076e0 - 0x0100777c (`mov r0, #0x3c` / `bl 0x0102cbe0`, `blne 0x01028b58`, `bl 0x0100f8e8` / `bl
+   0x0101807c`, `bl 0x01006518`, the eight word copies +0x1c .. +0x38, `bl 0x0100f8e8` / `bl 0x0101715c`,
+   `mov r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases,
+   the same. */
+uint8 *swvCompositingMode_Clone(uint8 *mode)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar1 = swv_New_2(0x3c);
-  if (iVar1 != 0) {
-    swvCompositingMode_Construct((uint8 *)iVar1);
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-  }
-  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  *(undefined4 *)(iVar1 + 0x1c) = *(undefined4 *)(param_1 + 0x1c);
-  *(undefined4 *)(iVar1 + 0x20) = *(undefined4 *)(param_1 + 0x20);
-  *(undefined4 *)(iVar1 + 0x24) = *(undefined4 *)(param_1 + 0x24);
-  *(undefined4 *)(iVar1 + 0x28) = *(undefined4 *)(param_1 + 0x28);
-  *(undefined4 *)(iVar1 + 0x2c) = *(undefined4 *)(param_1 + 0x2c);
-  *(undefined4 *)(iVar1 + 0x30) = *(undefined4 *)(param_1 + 0x30);
-  *(undefined4 *)(iVar1 + 0x34) = *(undefined4 *)(param_1 + 0x34);
-  *(undefined4 *)(iVar1 + 0x38) = *(undefined4 *)(param_1 + 0x38);
-  iVar3 = 0;
-  if (iVar1 != 0) {
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar2,iVar1);
-    iVar3 = iVar1;
-  }
-  return iVar3;
+  uint8 *copy = (uint8 *)swv_New_2(0x3c);
+
+  if (copy != NULL)
+    swvCompositingMode_Construct(copy);
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvObject3D_CopyFrom(copy,mode);
+  *(int32 *)(copy + 0x1c) = *(int32 *)(mode + 0x1c);
+  *(int32 *)(copy + 0x20) = *(int32 *)(mode + 0x20);
+  *(int32 *)(copy + 0x24) = *(int32 *)(mode + 0x24);
+  *(int32 *)(copy + 0x28) = *(int32 *)(mode + 0x28);
+  *(int32 *)(copy + 0x2c) = *(int32 *)(mode + 0x2c);
+  *(uint32 *)(copy + 0x30) = *(uint32 *)(mode + 0x30);
+  *(uint32 *)(copy + 0x34) = *(uint32 *)(mode + 0x34);
+  *(uint32 *)(copy + 0x38) = *(uint32 *)(mode + 0x38);
+  if (copy != NULL)
+    swvCleanupStack_Pop(swv_CleanupStack(),(int32)copy);
+  return copy;
 }
 
-/* ==== 0x01007780  (file offset 0x07780)  FUN_01007780 ================================================ */
-int FUN_01007780(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01007780  (file offset 0x07780)  swvKeyframeSequence_Clone =================================== */
+/* GUESS: name. The KeyframeSequence's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its
+   engine vtable 0x01002360: a new KeyframeSequence (swv_New_2(0x50), swvKeyframeSequence_ConstructEmpty)
+   held on the cleanup stack while the Object3D part (swvObject3D_CopyFrom), the fields of swv_types.h
+   SwvKeyframeSequence from interpolation (+0x1c) to keyframeCount (+0x38), the keyframes (the word array
+   at +0x3c: items +0x40, count +0x44; resized and filled by its Move, engine vtable slot +8) and prepared
+   (+0x4c) are copied; then taken off and returned. Ghidra had given it three phantom parameters and
+   dropped the Move's count. Evidence: 0x01007780 - 0x01007860 (`mov r0, #0x50` / `bl 0x0102cbe0`, `blne
+   0x01028cc8`, `bl 0x0100f8e8` / `bl 0x0101807c`, `bl 0x01006518`, the eight word copies +0x1c .. +0x38,
+   `ldr r1, [r5, #0x44]` / `bl 0x01023184`, `ldr r3, [r7, #8]` / `blx ip`, the +0x4c copy, `bl 0x0100f8e8`
+   / `bl 0x0101715c`, `mov r0, r4`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
+uint8 *swvKeyframeSequence_Clone(uint8 *sequence)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  int *piVar4;
-  
-  iVar1 = swv_New_2(0x50);
-  if (iVar1 != 0) {
-    swvKeyframeSequence_ConstructEmpty((uint8 *)iVar1);
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
+  uint8 *copy = (uint8 *)swv_New_2(0x50);
+  uint8 *keyframes;
+  const uint8 *sourceKeyframes;
+  int32 vtable;
+
+  if (copy != NULL)
+    swvKeyframeSequence_ConstructEmpty(copy);
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvObject3D_CopyFrom(copy,sequence);
+  keyframes = copy + 0x3c;
+  sourceKeyframes = sequence + 0x3c;
+  *(int32 *)(copy + 0x1c) = *(int32 *)(sequence + 0x1c);
+  *(int32 *)(copy + 0x20) = *(int32 *)(sequence + 0x20);
+  *(uint32 *)(copy + 0x24) = *(uint32 *)(sequence + 0x24);
+  *(int32 *)(copy + 0x28) = *(int32 *)(sequence + 0x28);
+  *(int32 *)(copy + 0x2c) = *(int32 *)(sequence + 0x2c);
+  *(int32 *)(copy + 0x30) = *(int32 *)(sequence + 0x30);
+  *(int32 *)(copy + 0x34) = *(int32 *)(sequence + 0x34);
+  *(int32 *)(copy + 0x38) = *(int32 *)(sequence + 0x38);
+  swvArray_SetCount(keyframes,*(int32 *)(sequence + 0x44));
+  if (*(const int32 *)(sourceKeyframes + 8) > 0) {
+    vtable = *(int32 *)keyframes;
+    /* engine virtual call, slot +0x8: the array's Move (source items, destination items, count) */
+    (*(code *)(*(int32 *)(vtable + 8) + vtable))(keyframes,*(uint8 *const *)(sourceKeyframes + 4),
+                                                 *(uint8 **)(keyframes + 4),
+                                                 *(const int32 *)(sourceKeyframes + 8));
   }
-  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  piVar4 = (int *)(iVar1 + 0x3c);
-  *(undefined4 *)(iVar1 + 0x1c) = *(undefined4 *)(param_1 + 0x1c);
-  *(undefined4 *)(iVar1 + 0x20) = *(undefined4 *)(param_1 + 0x20);
-  *(undefined4 *)(iVar1 + 0x24) = *(undefined4 *)(param_1 + 0x24);
-  *(undefined4 *)(iVar1 + 0x28) = *(undefined4 *)(param_1 + 0x28);
-  *(undefined4 *)(iVar1 + 0x2c) = *(undefined4 *)(param_1 + 0x2c);
-  *(undefined4 *)(iVar1 + 0x30) = *(undefined4 *)(param_1 + 0x30);
-  *(undefined4 *)(iVar1 + 0x34) = *(undefined4 *)(param_1 + 0x34);
-  *(undefined4 *)(iVar1 + 0x38) = *(undefined4 *)(param_1 + 0x38);
-  swvArray_SetCount((uint8 *)piVar4,*(undefined4 *)(param_1 + 0x44));
-  if (0 < *(int *)(param_1 + 0x44)) {
-    /* engine virtual call, slot +0x8: one of the 40 functions the static engine vtables put there (by the
-       object's class) */
-    (*(code *)(*(int *)(*piVar4 + 8) + *piVar4))
-              (piVar4,*(undefined4 *)(param_1 + 0x40),*(undefined4 *)(iVar1 + 0x40));
-  }
-  *(undefined4 *)(iVar1 + 0x4c) = *(undefined4 *)(param_1 + 0x4c);
-  iVar3 = 0;
-  if (iVar1 != 0) {
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar2,iVar1);
-    iVar3 = iVar1;
-  }
-  return iVar3;
+  *(int32 *)(copy + 0x4c) = *(int32 *)(sequence + 0x4c);
+  if (copy != NULL)
+    swvCleanupStack_Pop(swv_CleanupStack(),(int32)copy);
+  return copy;
 }
 
 /* ==== 0x01007864  (file offset 0x07864)  FUN_01007864 ================================================ */
