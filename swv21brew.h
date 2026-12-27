@@ -520,7 +520,7 @@ void swvEngineState_FreeErrorFrames(void);   /* 0x01009C20 GUESS: name, see swv2
 void swvEngineState_DestroyCleanupStack(void);   /* 0x01009C48 GUESS: name, see swv21brew.c */
 void swvEngineState_DestroyFactoryTable(void);   /* 0x01009CB0 GUESS: name, see swv21brew.c */
 void swvAlignmentTracker_Clear(uint8 *tracker);   /* 0x01009E54 GUESS: name, see swv21brew.c */
-uint * FUN_01009eac(int param_1,int param_2,int *param_3);
+int32 *swvVertexStage_ProjectedVertex(uint8 *stage,int32 index,int32 *reciprocal);   /* 0x01009EAC GUESS: name, see swv21brew.c */
 void swvNode_AlignOne(uint8 *node,uint8 *reference);   /* 0x0100A02C GUESS: name, see swv21brew.c */
 uint32 swvVertexStage_BuildMatrices(uint8 *stage,const uint32 *matrix,int32 wantVisible);   /* 0x0100A470 GUESS: name, see swv21brew.c */
 void swvRenderer_ClipTriangle(int param_1);   /* 0x0100A624 GUESS: name, see swv21brew.c */

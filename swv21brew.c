@@ -8553,74 +8553,72 @@ void swvAlignmentTracker_Clear(uint8 *tracker)
   }
 }
 
-/* ==== 0x01009EAC  (file offset 0x09EAC)  FUN_01009eac ================================================ */
-uint * FUN_01009eac(int param_1,int param_2,int *param_3)
+/* ==== 0x01009EAC  (file offset 0x09EAC)  swvVertexStage_ProjectedVertex ============================== */
+/* GUESS: name. One vertex of a vertex stage divided by its w (16.16 fixed point; the stage's vector +0x94
+   and word +0xb4, swvVertexStage_Vertex's, 12 bytes and one word a vertex): the projected vectors (array
+   +0xa0, data +0xa4) and the reciprocals (array +0xc0, data +0xc4) are first sized to the stage's vertex
+   count (+0x98, swvArray_SetCount) when they are empty. A vertex already done (bit 1 of its done byte,
+   +0xd4) gives its stored reciprocal; otherwise the bit is set and the vector copied; w 1.0 (0x10000) is
+   left at that, *reciprocal 1.0 (and none stored at +0xc4). Else w is halved to 1.0 or below, the halvings
+   counted (+0x10c), and its reciprocal taken (swv_FixedReciprocal, +0x108), both kept for the next vertex
+   with the same w (+0x104); the vector is shifted right by the count, each coordinate multiplied by the
+   reciprocal (signed 32 x 32 -> 64, MULTIPLY_SIGNED_WORDS, bits 16..47 kept), and 1/w (the reciprocal >>
+   the count) stored and given. Returns the projected vector. Called by swvRenderer_DrawSubmesh for the
+   raster vertices. Evidence: 0x01009eac - 0x0100a028 (`ldr r0, [r4, #0xa8]` / `bleq 0x01023184`, `ldr r0,
+   [r4, #0xc8]` / `bleq 0x01023184`, `ldrb r2, [r1, r6]!` / `tst r2, #2`, `orr r2, r2, #2` / `strb`, the
+   three copies, `cmp r0, #0x10000` / `streq r0, [r8]`, `ldr r1, [r4, #0x104]`, the halving loop 0x01009f78
+   - 0x01009f8c, `bl 0x0102f080` / `str r0, [r4, #0x108]`, `asr r1, r1, r0` three times, `smull` / `lsr
+   #0x10` / `orr lsl #16` three times, `asr r1, r1, r2` / `str r1, [r0]` / `str r1, [r8]`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 *swvVertexStage_ProjectedVertex(uint8 *stage,int32 index,int32 *reciprocal)
 
 {
-  uint uVar1;
-  uint uVar2;
-  byte bVar3;
-  longlong lVar4;
-  int iVar5;
-  undefined4 uVar6;
-  uint uVar7;
-  byte *pbVar8;
-  uint *puVar9;
-  uint *puVar10;
-  
-  puVar10 = (uint *)(*(int *)(param_1 + 0x94) + param_2 * 0xc);
-  if (*(int *)(param_1 + 0xa8) == 0) {
-    swvArray_SetCount((uint8 *)(param_1 + 0xa0),*(undefined4 *)(param_1 + 0x98));
+  const int32 *vector = *(int32 **)(stage + 0x94) + index * 3;
+  int32 *projected;
+  uint8 *done;
+  int32 w;
+  int32 shift;
+  int32 scale;
+  int64 product;
+  int32 k;
+
+  if (*(int32 *)(stage + 0xa8) == 0)
+    swvArray_SetCount(stage + 0xa0,*(int32 *)(stage + 0x98));
+  if (*(int32 *)(stage + 0xc8) == 0)
+    swvArray_SetCount(stage + 0xc0,*(int32 *)(stage + 0x98));
+  projected = *(int32 **)(stage + 0xa4) + index * 3;
+  done = *(uint8 **)(stage + 0xd4) + index;
+  if ((*done & 2) != 0) {
+    *reciprocal = (*(int32 **)(stage + 0xc4))[index];
+    return projected;
   }
-  if (*(int *)(param_1 + 200) == 0) {
-    swvArray_SetCount((uint8 *)(param_1 + 0xc0),*(undefined4 *)(param_1 + 0x98));
+  *done |= 2;
+  for (k = 0; k < 3; k++)
+    projected[k] = vector[k];
+  w = (*(int32 **)(stage + 0xb4))[index];
+  if (w == 0x10000) {
+    *reciprocal = 0x10000;
+    return projected;
   }
-  puVar9 = (uint *)(*(int *)(param_1 + 0xa4) + param_2 * 0xc);
-  iVar5 = *(int *)(param_1 + 0xb4);
-  pbVar8 = (byte *)(*(int *)(param_1 + 0xd4) + param_2);
-  bVar3 = *pbVar8;
-  if ((bVar3 & 2) != 0) {
-    *param_3 = *(int *)(*(int *)(param_1 + 0xc4) + param_2 * 4);
-    return puVar9;
+  if (w != *(int32 *)(stage + 0x104)) {
+    *(int32 *)(stage + 0x104) = w;
+    *(int32 *)(stage + 0x10c) = 0;
+    for (; w > 0x10000; w >>= 1)
+      *(int32 *)(stage + 0x10c) += 1;
+    *(int32 *)(stage + 0x108) = swv_FixedReciprocal(w);
   }
-  *pbVar8 = bVar3 | 2;
-  *puVar9 = *puVar10;
-  puVar9[1] = puVar10[1];
-  puVar9[2] = puVar10[2];
-  iVar5 = *(int *)(iVar5 + param_2 * 4);
-  if (iVar5 == 0x10000) {
-    *param_3 = 0x10000;
+  shift = *(int32 *)(stage + 0x10c);
+  for (k = 0; k < 3; k++)
+    projected[k] >>= shift;
+  scale = *(int32 *)(stage + 0x108);
+  for (k = 0; k < 3; k++) {
+    MULTIPLY_SIGNED_WORDS(product,scale,projected[k]);
+    projected[k] = (int32)(product.low >> 16 | (uint32)product.high << 16);
   }
-  else {
-    if (iVar5 != *(int *)(param_1 + 0x104)) {
-      *(int *)(param_1 + 0x104) = iVar5;
-      *(undefined4 *)(param_1 + 0x10c) = 0;
-      for (; 0x10000 < iVar5; iVar5 = iVar5 >> 1) {
-        *(int *)(param_1 + 0x10c) = *(int *)(param_1 + 0x10c) + 1;
-      }
-      /* Ghidra had dropped the value */
-      uVar6 = swv_FixedReciprocal(iVar5);
-      *(undefined4 *)(param_1 + 0x108) = uVar6;
-    }
-    uVar7 = *(uint *)(param_1 + 0x10c);
-    uVar1 = (int)*puVar9 >> (uVar7 & 0xff);
-    *puVar9 = uVar1;
-    uVar2 = (int)puVar9[1] >> (uVar7 & 0xff);
-    puVar9[1] = uVar2;
-    uVar7 = (int)puVar9[2] >> (uVar7 & 0xff);
-    puVar9[2] = uVar7;
-    iVar5 = *(int *)(param_1 + 0x108);
-    lVar4 = (longlong)iVar5 * (longlong)(int)uVar1;
-    *puVar9 = (uint)lVar4 >> 0x10 | (int)((ulonglong)lVar4 >> 0x20) << 0x10;
-    lVar4 = (longlong)iVar5 * (longlong)(int)uVar2;
-    puVar9[1] = (uint)lVar4 >> 0x10 | (int)((ulonglong)lVar4 >> 0x20) << 0x10;
-    lVar4 = (longlong)iVar5 * (longlong)(int)uVar7;
-    puVar9[2] = (uint)lVar4 >> 0x10 | (int)((ulonglong)lVar4 >> 0x20) << 0x10;
-    iVar5 = *(int *)(param_1 + 0x108) >> (*(uint *)(param_1 + 0x10c) & 0xff);
-    *(int *)(*(int *)(param_1 + 0xc4) + param_2 * 4) = iVar5;
-    *param_3 = iVar5;
-  }
-  return puVar9;
+  w = *(int32 *)(stage + 0x108) >> *(int32 *)(stage + 0x10c);
+  (*(int32 **)(stage + 0xc4))[index] = w;
+  *reciprocal = w;
+  return projected;
 }
 
 /* ==== 0x0100A02C  (file offset 0x0A02C)  swvNode_AlignOne ============================================ */
@@ -22645,26 +22643,26 @@ uint8 *swvRenderer_DrawRenderList(uint8 *renderer)
    The texture coordinates of the three (FUN_01010148 per unit, the last first) go with them; the vertices
    are ordered by the area's sign. A triangle that needs clipping goes to the clip vertex array (+0x10c
    resized to 3, swvArray_SetCount; swvRenderer_MakeClipVertex, the third slot last) and
-   swvRenderer_ClipTriangle, any other to three raster vertices on the stack (0x3c bytes: FUN_01009eac /
-   FUN_01017eb8, the colour << 8 at +0xc, alpha +0x18, fog +0x19, coordinates +0x1c on) and
-   swv_RasterTriangle. Literals: 0x0101cd58 255.0 (FLOAT_255), 0x0101cd64 / 0x0101cd68 100.0 and -100.0
-   (not doubles, as an earlier reading had them), the pc-relative TRIANGLE_NEXT_VERTEX_TABLE. Evidence:
-   0x0101bd48 - 0x0101d018 (`ldrne r1, [r0, #0x1c]` / `movgt r1, #1` / `str r1, [r4, #0x344]`, the two `bl
-   0x0103f490` with 255.0 and `add r1, r7, #0x4800000`, `bl 0x01020cc0` twice, `mov r1, #0x800` / `mov r1,
-   #0x400` / `bl 0x0100f620`, `bl 0x01020a28` twice, `moveq r0, #0xc9` / `str r0, [r4, #0x354]`, `cmp r5,
-   #2` / `blhs 0x0102f7e0`, `bl 0x010339a4` / `tst r0, #2`, the clamps with 0x0101cd64 / 0x0101cd68, `stm
-   sp, {r2, r3}` / `bl 0x010127fc` twice, `bl 0x010236c4`, `str r6, [sp]` / `bl 0x010234bc`, `bl
-   0x01027538`, `bl 0x01027acc` / `bl 0x010134ec` / `bl 0x0101da48`, the strip loops 0x0101c2a0 -
-   0x0101d010, `bl 0x01010e84` five times, the degenerate test 0x0101c424 - 0x0101c448, the outcodes
-   0x0101c464 - 0x0101c4a4, `bl 0x0103906c` four times, the table at `add r2, pc, r2`, the area 0x0101c5f0
-   - 0x0101c6d0, the cull 0x0101c6d4 - 0x0101c720, `teq r8, r0`, the lighting 0x0101c750 - 0x0101c9f0 (`bl
-   0x0100fdec`, `bl 0x01022a6c`, `bl 0x0102793c`, `bl 0x0101070c`, `tst r1, #0x100` / `bl 0x010144f8`, `bl
-   0x01004fb8`), the fog 0x0101c9f4 - 0x0101cc84 (`cmpne r0, #0x4f`, `cmp r0, #0x50`, `cmp r0, #0x51`, `bl
-   0x0102f264`, `bl 0x010272c0` twice), `tst r0, #0x20`, `bl 0x01010148` three times, `bl 0x01023184` / `bl
-   0x010222a8` three times / `bl 0x0100a624`, `bl 0x01009eac` / `bl 0x01017eb8`, `bl 0x0100cef4`). Verified
-   against the binary under emulation (unicorn, every callee stubbed, the raster and clip vertices
-   compared): 8,000 cases in three runs, every call, its arguments, the stack data passed and the stores
-   the same. */
+   swvRenderer_ClipTriangle, any other to three raster vertices on the stack (0x3c bytes:
+   swvVertexStage_ProjectedVertex / FUN_01017eb8, the colour << 8 at +0xc, alpha +0x18, fog +0x19,
+   coordinates +0x1c on) and swv_RasterTriangle. Literals: 0x0101cd58 255.0 (FLOAT_255), 0x0101cd64 /
+   0x0101cd68 100.0 and -100.0 (not doubles, as an earlier reading had them), the pc-relative
+   TRIANGLE_NEXT_VERTEX_TABLE. Evidence: 0x0101bd48 - 0x0101d018 (`ldrne r1, [r0, #0x1c]` / `movgt r1, #1`
+   / `str r1, [r4, #0x344]`, the two `bl 0x0103f490` with 255.0 and `add r1, r7, #0x4800000`, `bl
+   0x01020cc0` twice, `mov r1, #0x800` / `mov r1, #0x400` / `bl 0x0100f620`, `bl 0x01020a28` twice, `moveq
+   r0, #0xc9` / `str r0, [r4, #0x354]`, `cmp r5, #2` / `blhs 0x0102f7e0`, `bl 0x010339a4` / `tst r0, #2`,
+   the clamps with 0x0101cd64 / 0x0101cd68, `stm sp, {r2, r3}` / `bl 0x010127fc` twice, `bl 0x010236c4`,
+   `str r6, [sp]` / `bl 0x010234bc`, `bl 0x01027538`, `bl 0x01027acc` / `bl 0x010134ec` / `bl 0x0101da48`,
+   the strip loops 0x0101c2a0 - 0x0101d010, `bl 0x01010e84` five times, the degenerate test 0x0101c424 -
+   0x0101c448, the outcodes 0x0101c464 - 0x0101c4a4, `bl 0x0103906c` four times, the table at `add r2, pc,
+   r2`, the area 0x0101c5f0 - 0x0101c6d0, the cull 0x0101c6d4 - 0x0101c720, `teq r8, r0`, the lighting
+   0x0101c750 - 0x0101c9f0 (`bl 0x0100fdec`, `bl 0x01022a6c`, `bl 0x0102793c`, `bl 0x0101070c`, `tst r1,
+   #0x100` / `bl 0x010144f8`, `bl 0x01004fb8`), the fog 0x0101c9f4 - 0x0101cc84 (`cmpne r0, #0x4f`, `cmp
+   r0, #0x50`, `cmp r0, #0x51`, `bl 0x0102f264`, `bl 0x010272c0` twice), `tst r0, #0x20`, `bl 0x01010148`
+   three times, `bl 0x01023184` / `bl 0x010222a8` three times / `bl 0x0100a624`, `bl 0x01009eac` / `bl
+   0x01017eb8`, `bl 0x0100cef4`). Verified against the binary under emulation (unicorn, every callee
+   stubbed, the raster and clip vertices compared): 8,000 cases in three runs, every call, its arguments,
+   the stack data passed and the stores the same. */
 void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,uint8 *appearance,
                              int32 scope)
 
@@ -23122,7 +23120,7 @@ void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,ui
           for (stage = 0; stage < *(int32 *)(renderer + 0x358); stage++)
             for (k = 0; k < 4; k++)
               vertex[v][7 + stage * 4 + k] = clip[v][stage][k];
-          result = FUN_01009eac((int)(renderer + 0x408),index[v],(int *)&out);
+          result = (uint32 *)swvVertexStage_ProjectedVertex(renderer + 0x408,index[v],(int32 *)&out);
           *(uint32 **)(slot + 0xa00) = result;
           FUN_01017eb8((int)renderer,(int *)vertex[v],(int *)result,(int)out);
           vertex[v][3] = *(uint32 *)(slot + 0x9c4) << 8;
