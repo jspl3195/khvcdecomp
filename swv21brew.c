@@ -40,6 +40,43 @@ int64 ll_mul_int(uint32 aLow,int32 aHigh,int32 b)
   return ll_mul(aLow,aHigh,(uint32)b,b < 0 ? -1 : 0);
 }
 
+/* ==== 0x01000030  (file offset 0x00030)  ll_sdiv ===================================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only by
+   swv_SafeDivide64's tail jump; Ghidra had pasted it into that function. GUESS: name (the routine is
+   certain: the ARM C library's signed 64-bit division, _ll_sdiv, __aeabi_ldivmod in later ABIs). The
+   quotient of a (aLow, aHigh) by b (bLow, bHigh), rounded toward zero: the magnitudes divided by ll_udiv,
+   the quotient negated when the signs differ. The binary then negates ll_udiv's remainder (r2:r3) when a
+   is negative, giving C's %; no caller reads it: not modelled. Evidence: 0x01000030 - 0x0100007c (`asrs
+   r4, r1, #1` / `eor r4, r4, r3, lsr #1` / `bpl` and `rsbs r0, r0, #0` / `rsc r1, r1, #0`, `tst r3, r3` /
+   `rsbs r2, r2, #0` / `rsc r3, r3, #0`, `bl 0x01000964`, `tst r4, #0x40000000` the quotient's sign, `tst
+   r4, #0x80000000` the remainder's). Verified against the binary under emulation (unicorn, the three run
+   as they are, swv_rt_div0 hooked): 1,000,000 cases, the same; the binary's quotients all exact. */
+int64 ll_sdiv(uint32 aLow,int32 aHigh,uint32 bLow,int32 bHigh)
+
+{
+  int64 result;
+  uint64 quotient;
+  uint32 high = (uint32)aHigh;
+  uint32 divisorHigh = (uint32)bHigh;
+
+  if (aHigh < 0) {
+    high = 0 - high - (aLow != 0 ? 1 : 0);
+    aLow = 0 - aLow;
+  }
+  if (bHigh < 0) {
+    divisorHigh = 0 - divisorHigh - (bLow != 0 ? 1 : 0);
+    bLow = 0 - bLow;
+  }
+  quotient = ll_udiv(aLow,high,bLow,divisorHigh);
+  if ((aHigh < 0) != (bHigh < 0)) {
+    quotient.high = 0 - quotient.high - (quotient.low != 0 ? 1 : 0);
+    quotient.low = 0 - quotient.low;
+  }
+  result.low = quotient.low;
+  result.high = (int32)quotient.high;
+  return result;
+}
+
 /* ==== 0x01000080  (file offset 0x00080)  swv_memcmp ================================================== */
 /* GUESS: name (the routine is certain: memcmp; GUESS: the ARM C library's, from its shape). Compares
    the n bytes at a and b: a word at a time while n >= 4 when both are word-aligned (at the first word
@@ -591,291 +628,49 @@ int64 ll_mul(uint32 aLow,int32 aHigh,uint32 bLow,int32 bHigh)
   return result;
 }
 
-/* ==== 0x01000964  (file offset 0x00964)  FUN_01000964 ================================================ */
-ulonglong FUN_01000964(uint param_1,uint param_2,uint param_3,uint param_4)
+/* ==== 0x01000964  (file offset 0x00964)  ll_udiv ===================================================== */
+/* GUESS: name (the routine is certain: the ARM C library's unsigned 64-bit division, _ll_udiv,
+   __aeabi_uldivmod in later ABIs). The quotient of a (aLow, aHigh in r0:r1) by b (r2:r3), rounded down.
+   The binary also leaves the remainder in r2:r3, which ll_sdiv makes signed and no caller of
+   swv_SafeDivide64 (its only user) reads: not modelled. The binary normalises the divisor (clz), takes the
+   quotient's top bits by up to three trial subtractions, then shift-and-subtract steps, eight (32-bit
+   divisor) or four (64-bit) per pass entered by a computed jump, with a divisor of 2^63 or more done by
+   one subtraction; the rewrite takes one bit per step (as swv_rt_sdiv's rewrite). A zero divisor
+   tail-jumps to swv_rt_div0 (SIGFPE), whose r0 is returned (the high word is left by the signal routines:
+   not modelled, 0 here; swv_SafeDivide64 never divides by zero). Evidence: 0x01000964 - 0x01000c20 (`orrs
+   ip, r3, r2, lsr #31` / `bne`, `tst r2, r2` / `beq 0x01000c1c` / `b 0x01000c44`, `clz r6, r2` / `clz r6,
+   r3`, `cmp r4, ip, lsl #1` / `subhs` / `addhs r3, r3, #2`, `add pc, pc, r0, lsl #2` into eight `adcs r5,
+   r5, r5` / `adcs r4, ip, r4, lsl #1` / `rsblo r4, ip, r4`, `add pc, pc, r0, lsl #3` into four `adcs` /
+   `movhs` runs, `subs r2, r5, lr` / `sbcs r3, r4, ip` / `adc r0, r1, r1`). Verified against the binary
+   under emulation (unicorn, the three run as they are, swv_rt_div0 hooked): 1,000,000 cases, the same; the
+   binary's quotients all exact. */
+uint64 ll_udiv(uint32 aLow,uint32 aHigh,uint32 bLow,uint32 bHigh)
 
 {
-  uint uVar1;
-  uint uVar2;
-  uint uVar3;
-  int iVar4;
-  uint uVar5;
-  uint uVar6;
-  int iVar7;
-  uint uVar8;
-  uint uVar9;
-  uint in_lr;
-  bool bVar10;
-  bool bVar11;
-  bool bVar12;
-  bool bVar13;
-  ulonglong uVar14;
-  
-  if (param_4 != 0 || (int)param_3 < 0) {
-    if ((param_4 & 0x80000000) != 0) {
-      return (ulonglong)(param_4 < param_2 || param_2 - param_4 < (uint)(param_3 <= param_1));
-    }
-    uVar8 = LZCOUNT(param_4) - 1;
-    uVar9 = param_4 << (uVar8 & 0xff) | param_3 >> (0x20 - uVar8 & 0xff);
-    param_3 = param_3 << (uVar8 & 0xff);
-    bVar10 = param_2 - uVar9 < (uint)(param_3 <= param_1);
-    uVar6 = param_2;
-    if (uVar9 < param_2 || bVar10) {
-      uVar6 = param_2 - (uVar9 + (param_3 > param_1));
-      param_1 = param_1 - param_3;
-    }
-    bVar11 = uVar6 - uVar9 < (uint)(param_3 <= param_1);
-    uVar2 = uVar6;
-    if (uVar9 < uVar6 || bVar11) {
-      uVar2 = uVar6 - (uVar9 + (param_3 > param_1));
-      param_1 = param_1 - param_3;
-    }
-    bVar13 = uVar2 - uVar9 < (uint)(param_3 <= param_1);
-    uVar1 = uVar2;
-    if (uVar9 < uVar2 || bVar13) {
-      uVar1 = uVar2 - (uVar9 + (param_3 > param_1));
-      param_1 = param_1 - param_3;
-    }
-    uVar5 = (uint)(uVar9 < param_2 || bVar10) + (uint)(uVar9 < uVar6 || bVar11) +
-            (uint)(uVar9 < uVar2 || bVar13);
-    uVar6 = -param_3;
-    uVar9 = -(uVar9 + (param_3 != 0));
-    uVar2 = LZCOUNT(uVar1) - 2;
-    if ((int)uVar2 < 0) {
-      uVar2 = 0;
-    }
-    if (uVar8 < uVar2) {
-      uVar2 = uVar8;
-    }
-    uVar1 = uVar1 << (uVar2 & 0xff) | param_1 >> (0x20 - uVar2 & 0xff);
-    param_1 = param_1 << (uVar2 & 0xff);
-    bVar10 = false;
-    if (uVar8 - uVar2 != 0) {
-      uVar3 = (uVar8 - uVar2) - 1;
-      uVar2 = 3 - (uVar3 & 3);
-      bVar10 = CARRY4(uVar2,uVar2 * 2);
-      switch(uVar3 & 3) {
-      case 0:
-        while( true ) {
-          bVar11 = CARRY4(param_1,param_1) || CARRY4(param_1 * 2,(uint)bVar10);
-          param_1 = param_1 * 2 + (uint)bVar10;
-          bVar13 = CARRY4(uVar1,uVar1) || CARRY4(uVar1 * 2,(uint)bVar11);
-          uVar1 = uVar1 * 2 + (uint)bVar11;
-          bVar12 = CARRY4(uVar6,param_1) || CARRY4(uVar6 + param_1,(uint)bVar13);
-          bVar11 = CARRY4(uVar9 + uVar1,(uint)bVar12);
-          bVar10 = CARRY4(uVar9,uVar1) || bVar11;
-          if (CARRY4(uVar9,uVar1) || bVar11) {
-            uVar1 = uVar9 + uVar1 + (uint)bVar12;
-            param_1 = uVar6 + param_1 + (uint)bVar13;
-          }
-          uVar3 = uVar3 - 4;
-          if ((int)uVar3 < 0) break;
-switchD_01000b58_caseD_3:
-          bVar11 = CARRY4(param_1,param_1) || CARRY4(param_1 * 2,(uint)bVar10);
-          param_1 = param_1 * 2 + (uint)bVar10;
-          bVar13 = CARRY4(uVar1,uVar1) || CARRY4(uVar1 * 2,(uint)bVar11);
-          uVar1 = uVar1 * 2 + (uint)bVar11;
-          bVar12 = CARRY4(uVar6,param_1) || CARRY4(uVar6 + param_1,(uint)bVar13);
-          bVar11 = CARRY4(uVar9 + uVar1,(uint)bVar12);
-          bVar10 = CARRY4(uVar9,uVar1) || bVar11;
-          if (CARRY4(uVar9,uVar1) || bVar11) {
-            uVar1 = uVar9 + uVar1 + (uint)bVar12;
-            param_1 = uVar6 + param_1 + (uint)bVar13;
-          }
-switchD_01000b58_caseD_2:
-          bVar11 = CARRY4(param_1,param_1) || CARRY4(param_1 * 2,(uint)bVar10);
-          param_1 = param_1 * 2 + (uint)bVar10;
-          bVar13 = CARRY4(uVar1,uVar1) || CARRY4(uVar1 * 2,(uint)bVar11);
-          uVar1 = uVar1 * 2 + (uint)bVar11;
-          bVar12 = CARRY4(uVar6,param_1) || CARRY4(uVar6 + param_1,(uint)bVar13);
-          bVar11 = CARRY4(uVar9 + uVar1,(uint)bVar12);
-          bVar10 = CARRY4(uVar9,uVar1) || bVar11;
-          if (CARRY4(uVar9,uVar1) || bVar11) {
-            uVar1 = uVar9 + uVar1 + (uint)bVar12;
-            param_1 = uVar6 + param_1 + (uint)bVar13;
-          }
-switchD_01000b58_caseD_1:
-          bVar11 = CARRY4(param_1,param_1) || CARRY4(param_1 * 2,(uint)bVar10);
-          param_1 = param_1 * 2 + (uint)bVar10;
-          bVar13 = CARRY4(uVar1,uVar1) || CARRY4(uVar1 * 2,(uint)bVar11);
-          uVar1 = uVar1 * 2 + (uint)bVar11;
-          bVar12 = CARRY4(uVar6,param_1) || CARRY4(uVar6 + param_1,(uint)bVar13);
-          bVar11 = CARRY4(uVar9 + uVar1,(uint)bVar12);
-          bVar10 = CARRY4(uVar9,uVar1) || bVar11;
-          if (CARRY4(uVar9,uVar1) || bVar11) {
-            uVar1 = uVar9 + uVar1 + (uint)bVar12;
-            param_1 = uVar6 + param_1 + (uint)bVar13;
-          }
-        }
-        break;
-      case 1:
-        goto switchD_01000b58_caseD_1;
-      case 2:
-        goto switchD_01000b58_caseD_2;
-      case 3:
-        goto switchD_01000b58_caseD_3;
-      }
-    }
-    param_1 = param_1 & ~((param_1 >> (uVar8 & 0xff)) << (uVar8 & 0xff));
-    bVar11 = CARRY4(param_1,param_1) || CARRY4(param_1 * 2,(uint)bVar10);
-    uVar9 = param_1 * 2 + (uint)bVar10;
-    uVar8 = uVar8 & 0xff;
-    uVar6 = uVar5 << uVar8;
-    return CONCAT44((uint)bVar11 +
-                    (uint)(uVar8 == 0 && bVar11 ||
-                          uVar8 != 0 && (bool)((byte)(uVar5 >> 0x20 - uVar8) & 1)) +
-                    (uint)CARRY4(uVar9,uVar6),uVar9 + uVar6);
-  }
-  if (param_3 == 0) {
-    uVar14 = raise_signal(2,2);
-    if ((int)uVar14 != 0) {
-      software_interrupt(0x123456);
-                    /* WARNING: Could not recover jumptable at 0x01001c24. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      uVar14 = (*(code *)(in_lr & 0xfffffffc))(0x18,WORD_HEXADECIMAL_00020026);
-      return uVar14;
-    }
-    return uVar14 & 0xffffffff00000000;
-  }
-  iVar7 = LZCOUNT(param_3);
-  uVar8 = iVar7 - 1;
-  param_3 = param_3 << (uVar8 & 0xff);
-  iVar4 = 0;
-  if (param_3 << 1 <= param_2) {
-    param_2 = param_2 + param_3 * -2;
-    iVar4 = 2;
-  }
-  bVar10 = param_3 <= param_2;
-  if (bVar10) {
-    param_2 = param_2 - param_3;
-  }
-  uVar9 = -param_3;
-  uVar2 = iVar7 + 0x1f;
-  uVar6 = param_1;
-  if ((0x1f < uVar2) && (param_2 == 0 && param_1 >> 0x1e == 0)) {
-    uVar6 = 0;
-    uVar2 = iVar7 - 1;
-    param_2 = param_1;
-  }
-  uVar1 = LZCOUNT(param_2) - 2;
-  if ((int)uVar1 < 0) {
-    uVar1 = 0;
-  }
-  if (uVar2 < uVar1) {
-    uVar1 = uVar2;
-  }
-  uVar5 = param_2 << (uVar1 & 0xff) | uVar6 >> (0x20 - uVar1 & 0xff);
-  uVar6 = uVar6 << (uVar1 & 0xff);
-  bVar11 = false;
-  if (uVar2 - uVar1 != 0) {
-    uVar1 = (uVar2 - uVar1) - 1;
-    uVar2 = uVar1 & 7 ^ 7;
-    bVar11 = CARRY4(uVar2,uVar2 * 2);
-    switch(uVar1 & 7) {
-    case 0:
-      while( true ) {
-        bVar12 = CARRY4(uVar6,uVar6) || CARRY4(uVar6 * 2,(uint)bVar11);
-        uVar6 = uVar6 * 2 + (uint)bVar11;
-        uVar2 = uVar5 * 2;
-        bVar13 = CARRY4(uVar9 + uVar2,(uint)bVar12);
-        bVar11 = CARRY4(uVar9,uVar2) || bVar13;
-        uVar5 = uVar9 + uVar2 + (uint)bVar12;
-        if (!CARRY4(uVar9,uVar2) && !bVar13) {
-          uVar5 = uVar5 + param_3;
-        }
-        uVar1 = uVar1 - 8;
-        if ((int)uVar1 < 0) break;
-switchD_01000a40_caseD_7:
-        bVar12 = CARRY4(uVar6,uVar6) || CARRY4(uVar6 * 2,(uint)bVar11);
-        uVar6 = uVar6 * 2 + (uint)bVar11;
-        uVar2 = uVar5 * 2;
-        bVar13 = CARRY4(uVar9 + uVar2,(uint)bVar12);
-        bVar11 = CARRY4(uVar9,uVar2) || bVar13;
-        uVar5 = uVar9 + uVar2 + (uint)bVar12;
-        if (!CARRY4(uVar9,uVar2) && !bVar13) {
-          uVar5 = uVar5 + param_3;
-        }
-switchD_01000a40_caseD_6:
-        bVar12 = CARRY4(uVar6,uVar6) || CARRY4(uVar6 * 2,(uint)bVar11);
-        uVar6 = uVar6 * 2 + (uint)bVar11;
-        uVar2 = uVar5 * 2;
-        bVar13 = CARRY4(uVar9 + uVar2,(uint)bVar12);
-        bVar11 = CARRY4(uVar9,uVar2) || bVar13;
-        uVar5 = uVar9 + uVar2 + (uint)bVar12;
-        if (!CARRY4(uVar9,uVar2) && !bVar13) {
-          uVar5 = uVar5 + param_3;
-        }
-switchD_01000a40_caseD_5:
-        bVar12 = CARRY4(uVar6,uVar6) || CARRY4(uVar6 * 2,(uint)bVar11);
-        uVar6 = uVar6 * 2 + (uint)bVar11;
-        uVar2 = uVar5 * 2;
-        bVar13 = CARRY4(uVar9 + uVar2,(uint)bVar12);
-        bVar11 = CARRY4(uVar9,uVar2) || bVar13;
-        uVar5 = uVar9 + uVar2 + (uint)bVar12;
-        if (!CARRY4(uVar9,uVar2) && !bVar13) {
-          uVar5 = uVar5 + param_3;
-        }
-switchD_01000a40_caseD_4:
-        bVar12 = CARRY4(uVar6,uVar6) || CARRY4(uVar6 * 2,(uint)bVar11);
-        uVar6 = uVar6 * 2 + (uint)bVar11;
-        uVar2 = uVar5 * 2;
-        bVar13 = CARRY4(uVar9 + uVar2,(uint)bVar12);
-        bVar11 = CARRY4(uVar9,uVar2) || bVar13;
-        uVar5 = uVar9 + uVar2 + (uint)bVar12;
-        if (!CARRY4(uVar9,uVar2) && !bVar13) {
-          uVar5 = uVar5 + param_3;
-        }
-switchD_01000a40_caseD_3:
-        bVar12 = CARRY4(uVar6,uVar6) || CARRY4(uVar6 * 2,(uint)bVar11);
-        uVar6 = uVar6 * 2 + (uint)bVar11;
-        uVar2 = uVar5 * 2;
-        bVar13 = CARRY4(uVar9 + uVar2,(uint)bVar12);
-        bVar11 = CARRY4(uVar9,uVar2) || bVar13;
-        uVar5 = uVar9 + uVar2 + (uint)bVar12;
-        if (!CARRY4(uVar9,uVar2) && !bVar13) {
-          uVar5 = uVar5 + param_3;
-        }
-switchD_01000a40_caseD_2:
-        bVar12 = CARRY4(uVar6,uVar6) || CARRY4(uVar6 * 2,(uint)bVar11);
-        uVar6 = uVar6 * 2 + (uint)bVar11;
-        uVar2 = uVar5 * 2;
-        bVar13 = CARRY4(uVar9 + uVar2,(uint)bVar12);
-        bVar11 = CARRY4(uVar9,uVar2) || bVar13;
-        uVar5 = uVar9 + uVar2 + (uint)bVar12;
-        if (!CARRY4(uVar9,uVar2) && !bVar13) {
-          uVar5 = uVar5 + param_3;
-        }
-switchD_01000a40_caseD_1:
-        bVar12 = CARRY4(uVar6,uVar6) || CARRY4(uVar6 * 2,(uint)bVar11);
-        uVar6 = uVar6 * 2 + (uint)bVar11;
-        uVar2 = uVar5 * 2;
-        bVar13 = CARRY4(uVar9 + uVar2,(uint)bVar12);
-        bVar11 = CARRY4(uVar9,uVar2) || bVar13;
-        uVar5 = uVar9 + uVar2 + (uint)bVar12;
-        if (!CARRY4(uVar9,uVar2) && !bVar13) {
-          uVar5 = uVar5 + param_3;
-        }
-      }
-      break;
-    case 1:
-      goto switchD_01000a40_caseD_1;
-    case 2:
-      goto switchD_01000a40_caseD_2;
-    case 3:
-      goto switchD_01000a40_caseD_3;
-    case 4:
-      goto switchD_01000a40_caseD_4;
-    case 5:
-      goto switchD_01000a40_caseD_5;
-    case 6:
-      goto switchD_01000a40_caseD_6;
-    case 7:
-      goto switchD_01000a40_caseD_7;
+  uint64 quotient;
+  uint32 remainderLow = 0;
+  uint32 remainderHigh = 0;
+  uint32 carry;
+  int32 bit;
+
+  if (bHigh == 0 && bLow == 0)
+    return MAKE_WORDS(quotient,0,(uint32)swv_rt_div0());   /* the binary's tail jump (0x01000c20) */
+  quotient.low = 0;
+  quotient.high = 0;
+  for (bit = 63; bit >= 0; bit--) {
+    carry = remainderHigh >> 31;
+    remainderHigh = remainderHigh << 1 | remainderLow >> 31;
+    remainderLow = remainderLow << 1 | ((bit >= 32 ? aHigh >> (bit - 32) : aLow >> bit) & 1);
+    if (carry != 0 || remainderHigh > bHigh || (remainderHigh == bHigh && remainderLow >= bLow)) {
+      remainderHigh = remainderHigh - bHigh - (remainderLow < bLow ? 1 : 0);
+      remainderLow -= bLow;
+      if (bit >= 32)
+        quotient.high |= (uint32)1 << (bit - 32);
+      else
+        quotient.low |= (uint32)1 << bit;
     }
   }
-  return CONCAT44((uVar5 & ~((uVar5 >> (uVar8 & 0xff)) << (uVar8 & 0xff))) * 2 +
-                  (uint)(CARRY4(uVar6,uVar6) || CARRY4(uVar6 * 2,(uint)bVar11)) +
-                  (iVar4 + (uint)bVar10 << (uVar8 & 0xff)),uVar6 * 2 + (uint)bVar11);
+  return quotient;
 }
 
 /* ==== 0x01000C24  (file offset 0x00C24)  rt_stack_postlongjmp ======================================== */
@@ -3649,9 +3444,8 @@ void FUN_01004a68(int param_1,int *param_2,int *param_3,int *param_4,int *param_
     iVar4 = -iVar4;
   }
   iVar4 = iVar8 + iVar4;
-  iVar2 = FUN_0102ed54(WORD_HEXADECIMAL_00010000,INTEGER_0,iVar2,iVar2 >> 0x1f,iVar1,iVar6,param_2,param_3,
-                       piVar9);
-  iVar1 = FUN_0102ed54(WORD_HEXADECIMAL_00010000,INTEGER_0,iVar1,iVar1 >> 0x1f);
+  iVar2 = swv_SafeDivide64(WORD_HEXADECIMAL_00010000,INTEGER_0,iVar2,iVar2 >> 0x1f).low;
+  iVar1 = swv_SafeDivide64(WORD_HEXADECIMAL_00010000,INTEGER_0,iVar1,iVar1 >> 0x1f).low;
   iVar5 = *(int *)(param_1 + 0x8c);
   iVar6 = iVar3;
   if (0 < iVar5) {
@@ -4552,7 +4346,7 @@ void FUN_01006078(int param_1)
    plane 0 .. 5, x, y, z (plane >> 1) against w, +coordinate for an odd plane, -coordinate for an even
    one: a vertex is inside when w + that >= 0. Going round the edges (from the last vertex), it appends
    to the array (FUN_01023124 grows it) the crossing point of an edge that crosses (FUN_0102060c, the
-   vertices interpolated at the 16.16 fraction FUN_0102ed54 divides out, from the inside one) and each
+   vertices interpolated at the 16.16 fraction swv_SafeDivide64 divides out, from the inside one) and each
    vertex inside (all 0x44 bytes copied). Returns the old count: where the clipped polygon starts.
    Evidence: 0x01006240 - 0x01006434 (`asr r3, r3, #1` / `ldr` of the coordinate at it * 4, `and r2, r2,
    #1` / `subeq r6, r0, r1` / `addne r6, r1, r0` with w (+0xc), `teq r6, r5` / `bpl` for no crossing,
@@ -4601,14 +4395,14 @@ int swvRenderer_ClipPlane(int param_1,int param_2,uint param_3)
           iVar3 = *(int *)(param_1 + 0x114);
           FUN_01023124(param_1 + 0x10c,iVar3 + 1);
           if ((int)uVar10 < 0) {
-            uVar4 = FUN_0102ed54(uVar9 * 0x10000,((int)uVar9 >> 0x1f) << 0x10 | uVar9 >> 0x10,
-                                 uVar9 - uVar10,(int)(uVar9 - uVar10) >> 0x1f);
+            uVar4 = swv_SafeDivide64(uVar9 * 0x10000,((int)uVar9 >> 0x1f) << 0x10 | uVar9 >> 0x10,
+                                 uVar9 - uVar10,(int)(uVar9 - uVar10) >> 0x1f).low;
             iVar2 = *(int *)(param_1 + 0x110);
             FUN_0102060c(iVar2 + iVar3 * 0x44,iVar2 + iVar16 * 0x44,iVar2 + iVar6 * 0x44,uVar4);
           }
           else {
-            uVar4 = FUN_0102ed54(uVar10 << 0x10,((int)uVar10 >> 0x1f) << 0x10 | uVar10 >> 0x10,
-                                 uVar10 - uVar9,(int)(uVar10 - uVar9) >> 0x1f);
+            uVar4 = swv_SafeDivide64(uVar10 << 0x10,((int)uVar10 >> 0x1f) << 0x10 | uVar10 >> 0x10,
+                                 uVar10 - uVar9,(int)(uVar10 - uVar9) >> 0x1f).low;
             iVar2 = *(int *)(param_1 + 0x110);
             FUN_0102060c(iVar2 + iVar3 * 0x44,iVar2 + iVar6 * 0x44,iVar2 + iVar16 * 0x44,uVar4);
           }
@@ -16717,8 +16511,8 @@ void FUN_01013c58(int param_1,int param_2,int *param_3,int param_4)
       (int)((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10)) {
     return;
   }
-  uVar4 = FUN_0102ed54(uVar5 << 0x10,((int)uVar9 >> 0x1f) << 0x10 | uVar6 & 0xffff,uVar7,
-                       (int)uVar7 >> 0x1f);
+  uVar4 = swv_SafeDivide64(uVar5 << 0x10,((int)uVar9 >> 0x1f) << 0x10 | uVar6 & 0xffff,uVar7,
+                       (int)uVar7 >> 0x1f).low;
   uVar5 = FUN_010390ac(uVar4,*(undefined4 *)(param_1 + 0x14));
   if (param_4 != 0x10000) {
     uVar5 = (uint)((longlong)param_4 * (longlong)(int)uVar5) >> 0x10 |
@@ -17136,8 +16930,8 @@ void FUN_0101456c(int param_1,int param_2)
    |v| > the epsilon 0x377BA882 (about 1.5e-5; swv_fcmp_b) the vector part scaled by angle / |v|, the angle
    atan2(|v|, w) from the 16.16 fixed-point swv_FixedAtan2 (both arguments rounded to 16.16: times 65536.0,
    plus 0.5, swv_ffix; the result times 2^-16, 0x37800000); w = 0 always. swv_FixedAtan2 reads only r0 /
-   r1: its prototype lost the two arguments Ghidra had added (and its own call to FUN_0102ed54 the fifth).
-   Its r0 at exit is that 0 (the stored w), which the only caller (the tail jump at 0x010246f0,
+   r1: its prototype lost the two arguments Ghidra had added (and its own call to swv_SafeDivide64 the
+   fifth). Its r0 at exit is that 0 (the stored w), which the only caller (the tail jump at 0x010246f0,
    swv_QuaternionLogDifference) passes on but whose callers do not read: void. Ghidra had not made it a
    function (reached only by that tail jump; its decompile was folded into the caller). The two literals
    after it (0x010146c0 / 0x010146c4) are the epsilon and 65536.0, not a double. Evidence: 0x010145c8 -
@@ -20386,7 +20180,7 @@ void FUN_01018460(int param_1)
           }
         }
       }
-      local_9c = FUN_0102ed54(WORD_HEXADECIMAL_7D710000,INTEGER_0,iVar3,iVar3 >> 0x1f);
+      local_9c = swv_SafeDivide64(WORD_HEXADECIMAL_7D710000,INTEGER_0,iVar3,iVar3 >> 0x1f).low;
       local_a8 = *(int *)(param_1 + 0x160);
       local_a4 = *(int *)(param_1 + 0x164);
       local_a0 = *(uint *)(param_1 + 0x168);
@@ -22537,8 +22331,8 @@ void FUN_0101a89c(int param_1,int param_2)
       iVar19 = puVar22[0x10] - iVar6;
       uVar12 = (*(int *)(param_1 + 0x194) - *(int *)(param_1 + 0x11c)) * -iVar6;
       puVar22[0xe] = iVar19 >> 0x1f;
-      iVar6 = FUN_0102ed54(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,iVar19,
-                           puVar22[0xe]);
+      iVar6 = swv_SafeDivide64(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,iVar19,
+                           puVar22[0xe]).low;
       iVar6 = *(int *)(param_1 + 0x11c) + (iVar6 + 0x8000 >> 0x10);
       *(int *)(param_1 + 0x11c) = iVar6;
       *(int *)(param_1 + 0x158) = iVar6;
@@ -22551,8 +22345,8 @@ void FUN_0101a89c(int param_1,int param_2)
       iVar19 = puVar22[0x10] - iVar6;
       uVar12 = (*(int *)(param_1 + 0x194) - *(int *)(param_1 + 0x11c)) * (0x10000 - iVar6);
       puVar22[0xe] = iVar19 >> 0x1f;
-      iVar6 = FUN_0102ed54(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,iVar19,
-                           puVar22[0xe]);
+      iVar6 = swv_SafeDivide64(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,iVar19,
+                           puVar22[0xe]).low;
       iVar6 = *(int *)(param_1 + 0x11c) + (iVar6 + 0x8000 >> 0x10);
       *(int *)(param_1 + 0x11c) = iVar6;
       *(int *)(param_1 + 0x158) = iVar6;
@@ -22562,8 +22356,8 @@ void FUN_0101a89c(int param_1,int param_2)
     if (iVar6 < 0) {
       uVar12 = (*(int *)(param_1 + 0x194) - *(int *)(param_1 + 0x11c)) * -iVar6;
       puVar22[0xe] = puVar22[0x12] - iVar6 >> 0x1f;
-      iVar6 = FUN_0102ed54(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,
-                           puVar22[0x12] - iVar6,puVar22[0xe]);
+      iVar6 = swv_SafeDivide64(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,
+                           puVar22[0x12] - iVar6,puVar22[0xe]).low;
       iVar6 = *(int *)(param_1 + 0x194) - (iVar6 + 0x8000 >> 0x10);
       *(int *)(param_1 + 0x194) = iVar6;
       *(int *)(param_1 + 0x1d0) = iVar6;
@@ -22572,8 +22366,8 @@ void FUN_0101a89c(int param_1,int param_2)
     else if (0x10000 < iVar6) {
       uVar12 = (*(int *)(param_1 + 0x194) - *(int *)(param_1 + 0x11c)) * (0x10000 - iVar6);
       puVar22[0xe] = iVar6 - puVar22[0x12] >> 0x1f;
-      iVar6 = FUN_0102ed54(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,
-                           iVar6 - puVar22[0x12],puVar22[0xe]);
+      iVar6 = swv_SafeDivide64(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,
+                           iVar6 - puVar22[0x12],puVar22[0xe]).low;
       iVar6 = *(int *)(param_1 + 0x194) + (iVar6 + 0x8000 >> 0x10);
       *(int *)(param_1 + 0x194) = iVar6;
       *(int *)(param_1 + 0x1d0) = iVar6;
@@ -22587,8 +22381,8 @@ void FUN_0101a89c(int param_1,int param_2)
       iVar19 = puVar22[0xf] - iVar6;
       uVar12 = (*(int *)(param_1 + 0x15c) - *(int *)(param_1 + 0x120)) * -iVar6;
       puVar22[0xe] = iVar19 >> 0x1f;
-      iVar6 = FUN_0102ed54(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,iVar19,
-                           puVar22[0xe]);
+      iVar6 = swv_SafeDivide64(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,iVar19,
+                           puVar22[0xe]).low;
       iVar6 = *(int *)(param_1 + 0x120) + (iVar6 + 0x8000 >> 0x10);
       *(int *)(param_1 + 0x120) = iVar6;
       *(int *)(param_1 + 0x198) = iVar6;
@@ -22601,8 +22395,8 @@ void FUN_0101a89c(int param_1,int param_2)
       iVar19 = puVar22[0xf] - iVar6;
       uVar12 = (*(int *)(param_1 + 0x15c) - *(int *)(param_1 + 0x120)) * (0x10000 - iVar6);
       puVar22[0xe] = iVar19 >> 0x1f;
-      iVar6 = FUN_0102ed54(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,iVar19,
-                           puVar22[0xe]);
+      iVar6 = swv_SafeDivide64(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,iVar19,
+                           puVar22[0xe]).low;
       iVar6 = *(int *)(param_1 + 0x120) + (iVar6 + 0x8000 >> 0x10);
       *(int *)(param_1 + 0x120) = iVar6;
       *(int *)(param_1 + 0x198) = iVar6;
@@ -22612,8 +22406,8 @@ void FUN_0101a89c(int param_1,int param_2)
     if (iVar6 < 0) {
       uVar12 = (*(int *)(param_1 + 0x15c) - *(int *)(param_1 + 0x120)) * -iVar6;
       puVar22[0xe] = puVar22[0x11] - iVar6 >> 0x1f;
-      iVar6 = FUN_0102ed54(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,
-                           puVar22[0x11] - iVar6,puVar22[0xe]);
+      iVar6 = swv_SafeDivide64(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,
+                           puVar22[0x11] - iVar6,puVar22[0xe]).low;
       iVar6 = *(int *)(param_1 + 0x15c) - (iVar6 + 0x8000 >> 0x10);
       *(int *)(param_1 + 0x15c) = iVar6;
       *(int *)(param_1 + 0x1d4) = iVar6;
@@ -22622,8 +22416,8 @@ void FUN_0101a89c(int param_1,int param_2)
     else if (0x10000 < iVar6) {
       uVar12 = (*(int *)(param_1 + 0x15c) - *(int *)(param_1 + 0x120)) * (0x10000 - iVar6);
       puVar22[0xe] = iVar6 - puVar22[0x11] >> 0x1f;
-      iVar6 = FUN_0102ed54(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,
-                           iVar6 - puVar22[0x11],puVar22[0xe]);
+      iVar6 = swv_SafeDivide64(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,
+                           iVar6 - puVar22[0x11],puVar22[0xe]).low;
       iVar6 = *(int *)(param_1 + 0x15c) + (iVar6 + 0x8000 >> 0x10);
       *(int *)(param_1 + 0x15c) = iVar6;
       *(int *)(param_1 + 0x1d4) = iVar6;
@@ -24709,7 +24503,7 @@ void FUN_0101e534(int param_1,undefined4 param_2)
           }
         }
       }
-      iStack_9c = FUN_0102ed54(WORD_HEXADECIMAL_7D710000,INTEGER_0,iVar9,iVar9 >> 0x1f);
+      iStack_9c = swv_SafeDivide64(WORD_HEXADECIMAL_7D710000,INTEGER_0,iVar9,iVar9 >> 0x1f).low;
       iStack_a8 = *(int *)(param_1 + 0x160);
       iStack_a4 = *(int *)(param_1 + 0x164);
       uStack_a0 = *(uint *)(param_1 + 0x168);
@@ -32591,9 +32385,9 @@ undefined8 FUN_010268d4(int param_1,int param_2,undefined4 param_3,undefined4 pa
         lVar1 = (longlong)(piVar6[3] - iVar5) * (longlong)(iVar15 - param_2);
         uVar10 = (uint)((ulonglong)lVar1 >> 0x20);
         uVar8 = (uint)lVar1 >> 0x10;
-        iVar18 = FUN_0102ed54(uVar8 << 0x10,
+        iVar18 = swv_SafeDivide64(uVar8 << 0x10,
                               ((int)(uVar8 | uVar10 << 0x10) >> 0x1f) << 0x10 | uVar10 & 0xffff,
-                              iVar18,iVar18 >> 0x1f,param_2,param_3,param_4);
+                              iVar18,iVar18 >> 0x1f).low;
         iVar5 = iVar5 - iVar18;
       }
       else {
@@ -32608,9 +32402,9 @@ undefined8 FUN_010268d4(int param_1,int param_2,undefined4 param_3,undefined4 pa
           ;
           uVar10 = (uint)((ulonglong)lVar1 >> 0x20);
           uVar8 = (uint)lVar1 >> 0x10;
-          iVar18 = FUN_0102ed54(uVar8 << 0x10,
+          iVar18 = swv_SafeDivide64(uVar8 << 0x10,
                                 ((int)(uVar8 | uVar10 << 0x10) >> 0x1f) << 0x10 | uVar10 & 0xffff,
-                                iVar7,iVar7 >> 0x1f,param_2,param_3,param_4);
+                                iVar7,iVar7 >> 0x1f).low;
           iVar5 = iVar5 + iVar18;
         }
         else {
@@ -32622,8 +32416,8 @@ undefined8 FUN_010268d4(int param_1,int param_2,undefined4 param_3,undefined4 pa
                 iVar7 = iVar7 - piVar6[iVar5 * 2];
                 uVar8 = param_2 - iVar15;
                 iVar15 = iVar7;
-                iVar9 = FUN_0102ed54(uVar8 * 0x10000,((int)uVar8 >> 0x1f) << 0x10 | uVar8 >> 0x10,
-                                     iVar7,iVar7 >> 0x1f,param_2,iVar7);
+                iVar9 = swv_SafeDivide64(uVar8 * 0x10000,((int)uVar8 >> 0x1f) << 0x10 | uVar8 >> 0x10,
+                                     iVar7,iVar7 >> 0x1f).low;
                 iVar11 = *(int *)(param_1 + 0xc);
                 piVar6 = (int *)(iVar11 + iVar5 * 8);
                 piVar12 = (int *)(iVar11 + (iVar5 + 1) * 8);
@@ -32656,21 +32450,21 @@ undefined8 FUN_010268d4(int param_1,int param_2,undefined4 param_3,undefined4 pa
                 if (iVar5 < 0x42) {
                   iVar5 = 0x42;
                 }
-                iVar11 = FUN_0102ed54(uVar8 << 0x10,
+                iVar11 = swv_SafeDivide64(uVar8 << 0x10,
                                       ((int)(uVar8 | uVar10 << 0x10) >> 0x1f) << 0x10 |
-                                      uVar10 & 0xffff,param_2,param_2 >> 0x1f);
+                                      uVar10 & 0xffff,param_2,param_2 >> 0x1f).low;
                 lVar1 = (longlong)iVar7 * (longlong)(iVar16 - iVar14);
                 uVar10 = (uint)((ulonglong)lVar1 >> 0x20);
                 uVar8 = (uint)lVar1 >> 0x10;
-                iVar15 = FUN_0102ed54(uVar8 << 0x10,
+                iVar15 = swv_SafeDivide64(uVar8 << 0x10,
                                       ((int)(uVar8 | uVar10 << 0x10) >> 0x1f) << 0x10 |
-                                      uVar10 & 0xffff,iVar15,iVar7 >> 0x1f);
+                                      uVar10 & 0xffff,iVar15,iVar7 >> 0x1f).low;
                 lVar1 = (longlong)iVar7 * (longlong)(iVar18 - iVar16);
                 uVar10 = (uint)((ulonglong)lVar1 >> 0x20);
                 uVar8 = (uint)lVar1 >> 0x10;
-                iVar18 = FUN_0102ed54(uVar8 << 0x10,
+                iVar18 = swv_SafeDivide64(uVar8 << 0x10,
                                       ((int)(uVar8 | uVar10 << 0x10) >> 0x1f) << 0x10 |
-                                      uVar10 & 0xffff,iVar5,iVar5 >> 0x1f);
+                                      uVar10 & 0xffff,iVar5,iVar5 >> 0x1f).low;
                 uVar8 = (uint)((longlong)iVar9 * (longlong)iVar9) >> 0x10 |
                         (int)((ulonglong)((longlong)iVar9 * (longlong)iVar9) >> 0x20) << 0x10;
                 uVar10 = (uint)((longlong)(int)uVar8 * (longlong)iVar9) >> 0x10 |
@@ -32701,9 +32495,8 @@ undefined8 FUN_010268d4(int param_1,int param_2,undefined4 param_3,undefined4 pa
             iVar7 = piVar6[(iVar15 + 1) * 2];
             if ((param_2 <= iVar7) && (iVar5 != iVar7)) {
               uVar8 = param_2 - iVar5;
-              iVar18 = FUN_0102ed54(uVar8 * 0x10000,((int)uVar8 >> 0x1f) << 0x10 | uVar8 >> 0x10,
-                                    iVar7 - piVar6[iVar15 * 2],iVar7 - piVar6[iVar15 * 2] >> 0x1f,
-                                    param_2,param_3,param_4);
+              iVar18 = swv_SafeDivide64(uVar8 * 0x10000,((int)uVar8 >> 0x1f) << 0x10 | uVar8 >> 0x10,
+                                    iVar7 - piVar6[iVar15 * 2],iVar7 - piVar6[iVar15 * 2] >> 0x1f).low;
               iVar5 = *(int *)(*(int *)(param_1 + 0xc) + iVar15 * 8 + 4);
               lVar1 = (longlong)(*(int *)(*(int *)(param_1 + 0xc) + (iVar15 + 1) * 8 + 4) - iVar5) *
                       (longlong)iVar18;
@@ -41141,35 +40934,26 @@ int32 swv_SafeDivide(int32 dividend,int32 divisor)
   return 0x7fffffff;
 }
 
-/* ==== 0x0102ED54  (file offset 0x2ED54)  FUN_0102ed54 ================================================ */
-undefined8 FUN_0102ed54(int param_1,int param_2,int param_3,uint param_4)
+/* ==== 0x0102ED54  (file offset 0x2ED54)  swv_SafeDivide64 =============================================
+   */
+/* GUESS: name. The signed 64-bit quotient a / b (ll_sdiv, a tail jump; the 64-bit form of swv_SafeDivide),
+   or for b = 0 the largest int64 0x7FFFFFFF:FFFFFFFF in place of the division by zero. The callers divide
+   16.16 fixed-point values, a the dividend shifted left 16 (sign-extended to 64 bits) and b sign-extended,
+   and read the low word (the binary's r0): swv_FixedAtan2, swv_FixedAtan, swvRenderer_ClipPlane and
+   others. Ghidra had pasted ll_sdiv into it (CreateHandWrittenFunctions.java makes ll_sdiv and marks the
+   jump, 0x0102eda0, a tail call) and added arguments at some calls (dropped). Evidence: 0x0102ed54 -
+   0x0102eda0 (`add r0, pc, #0x3c` / `ldm r0, {r2, r3}` the zero pair at 0x0102eda4, `cmp r5, r3` / `cmpeq
+   r0, r2`, `addeq r1, pc, #0x28` / `ldmeq r1, {r0, r1}` the pair at 0x0102edac (-1, 0x7FFFFFFF), `b
+   0x01000030`). Verified against the binary under emulation (unicorn, the three run as they are,
+   swv_rt_div0 hooked): 1,000,000 cases, the same; the binary's quotients all exact. */
+int64 swv_SafeDivide64(uint32 aLow,int32 aHigh,uint32 bLow,int32 bHigh)
 
 {
-  uint uVar1;
-  uint uVar2;
-  bool bVar3;
-  undefined8 uVar4;
-  
-  if (param_4 != ZERO_DOUBLE_HIGH_WORD || param_3 != ZERO_DOUBLE_LOW_WORD) {
-    uVar2 = param_2 >> 1;
-    uVar1 = param_4 >> 1;
-    if ((int)uVar2 < 0) {
-      bVar3 = param_1 != 0;
-      param_1 = -param_1;
-      param_2 = -(param_2 + (uint)bVar3);
-    }
-    if ((int)param_4 < 0) {
-      bVar3 = param_3 != 0;
-      param_3 = -param_3;
-      param_4 = -(param_4 + bVar3);
-    }
-    uVar4 = FUN_01000964(param_1,param_2,param_3,param_4);
-    if (((uVar2 ^ uVar1) & 0x40000000) != 0) {
-      uVar4 = CONCAT44(-((int)((ulonglong)uVar4 >> 0x20) + (uint)((int)uVar4 != 0)),-(int)uVar4);
-    }
-    return uVar4;
-  }
-  return CONCAT44(WORD_HEXADECIMAL_7FFFFFFF,INTEGER_MINUS_1);
+  int64 result;
+
+  if ((uint32)bHigh == ZERO_DOUBLE_HIGH_WORD && bLow == ZERO_DOUBLE_LOW_WORD)
+    return MAKE_WORDS(result,(int32)WORD_HEXADECIMAL_7FFFFFFF,INTEGER_MINUS_1);
+  return ll_sdiv(aLow,aHigh,bLow,bHigh);
 }
 
 /* ==== 0x0102EDB4  (file offset 0x2EDB4)  swv_abs ===================================================== */
@@ -41191,10 +40975,10 @@ int32 swv_abs(int32 value)
 /* GUESS: name. The 16.16 fixed-point atan2(y, x), in radians (-pi .. pi): 0 for y = x = 0; +-pi/2
    (0x1921f, the sign of y) when |x| 2^15 < |y| (|y| / |x| beyond 16.16's range; |x| = 0 included); 0 when
    |y| 2^15 < |x| (the quotient below 2^-16: x's sign still applied below); otherwise swv_FixedAtan of the
-   16.16 quotient y / x (y shifted left 16 as a 64-bit value, FUN_0102ed54's divide, its low word); then,
-   for x <= 0, pi (0x3243f) added (y >= 0) or taken off (y < 0). The two comparisons are 64-bit signed
-   (subs / sbcs), written on the words. Only r0 / r1 are read: Ghidra had added two arguments (r2, r3) and
-   passed the fourth on to FUN_0102ed54. Callers: swv_QuaternionLog, the quaternion slerp
+   16.16 quotient y / x (y shifted left 16 as a 64-bit value, swv_SafeDivide64's divide, its low word);
+   then, for x <= 0, pi (0x3243f) added (y >= 0) or taken off (y < 0). The two comparisons are 64-bit
+   signed (subs / sbcs), written on the words. Only r0 / r1 are read: Ghidra had added two arguments (r2,
+   r3) and passed the fourth on to swv_SafeDivide64. Callers: swv_QuaternionLog, the quaternion slerp
    (swv_QuaternionSlerp) and swv_QuaternionToAngleAxis (twice the angle of a quaternion: GUESS,
    getOrientation's), each with float arguments rounded to 16.16, and FUN_01018460 / FUN_0101e534 (on 16.16
    values; the result times 10430, 0x28be: 65536 / (2 pi), the angle as a 16.16 fraction of a turn).
@@ -41224,9 +41008,9 @@ int32 swv_FixedAtan2(int32 y,int32 x)
       ((int32)absY >> 17 == (int32)absX >> 31 && absY << 15 < absX))
     angle = 0;
   else
-    angle = swv_FixedAtan((int32)FUN_0102ed54((int)((uint32)y << 16),
-                                              (int)((uint32)(y >> 31) << 16 | (uint32)y >> 16),x,
-                                              (uint)(x >> 31)));
+    angle = swv_FixedAtan((int32)swv_SafeDivide64((uint32)y << 16,
+                                                  (int32)((uint32)(y >> 31) << 16 | (uint32)y >> 16),
+                                                  (uint32)x,x >> 31).low);
   if (x > 0)
     return angle;
   if (y >= 0)
@@ -41239,19 +41023,19 @@ int32 swv_FixedAtan2(int32 y,int32 x)
    and W. Waite's ATAN (Software Manual for the Elementary Functions, 1980) in fixed point. The sign is
    taken off (a negative x gives -atan(|x|)); f = |x| > 1.0 is replaced by 1 / f (swv_ReciprocalShifted
    with shift 0x20; N = 2), then f > 2 - sqrt(3) (0x4498) by (sqrt(3) f - 1) / (f + sqrt(3)) (N + 1;
-   sqrt(3) f as f * 0xbb68 >> 16 plus f, the divide FUN_0102ed54's 64-bit one); then, with g = f f, result
-   = f + f g P(g) / Q(g), P and Q Cody and Waite's p0 .. p3 and q0 .. q3 (ATAN_P_TABLE, ATAN_Q_TABLE,
-   Horner's rule from the top coefficient; Q's leading 1.0 the table's last word), negated when N > 1, plus
-   ATAN_OFFSET_TABLE[N] (0, pi/6, pi/2, pi/3). Each product is the 64-bit signed product shifted right 16
-   (smull), its low word. The 64-bit divisions are of a numerator shifted left 16, whose result
-   FUN_0102ed54 returns in r0 (its high word not read). Called only by swv_FixedAtan2. Evidence: 0x0102ee88
-   - 0x0102f068 (`lsrs r7, r0, #0x1f` / `rsbne r4, r4, #0`, `cmp r4, #0x10000` / `mov r1, #0x20` / `bl
-   0x0102f468` / `mov r6, #2`, `subs ip, r4, #0x4400` / `subsge ip, ip, #0x98` / `ble`, `add r0, r4,
+   sqrt(3) f as f * 0xbb68 >> 16 plus f, the divide swv_SafeDivide64's 64-bit one); then, with g = f f,
+   result = f + f g P(g) / Q(g), P and Q Cody and Waite's p0 .. p3 and q0 .. q3 (ATAN_P_TABLE,
+   ATAN_Q_TABLE, Horner's rule from the top coefficient; Q's leading 1.0 the table's last word), negated
+   when N > 1, plus ATAN_OFFSET_TABLE[N] (0, pi/6, pi/2, pi/3). Each product is the 64-bit signed product
+   shifted right 16 (smull), its low word. The 64-bit divisions are of a numerator shifted left 16, whose
+   result swv_SafeDivide64 returns in r0 (its high word not read). Called only by swv_FixedAtan2. Evidence:
+   0x0102ee88 - 0x0102f068 (`lsrs r7, r0, #0x1f` / `rsbne r4, r4, #0`, `cmp r4, #0x10000` / `mov r1, #0x20`
+   / `bl 0x0102f468` / `mov r6, #2`, `subs ip, r4, #0x4400` / `subsge ip, ip, #0x98` / `ble`, `add r0, r4,
    #0x1bb68`, the `umull` / `mla` by the 64-bit 0xbb68 at 0x0102f06c, `sub r0, r0, #0x10000`, `bl
    0x0102ed54`, the `smull` chains through 0x010409e0 (+0x10 down to +0) and 0x010409d0 (+0xc down to +0),
    `bl 0x0102ed54` / `add r0, r0, r4`, `cmp r6, #1` / `rsbgt`, `ldr r1, [r1, r6, lsl #2]` from 0x010409f4,
-   `cmp r7, #0` / `rsbne`). Verified against the binary under emulation (unicorn, callees stubbed):
-   4,000 cases with the others of its round, the same. */
+   `cmp r7, #0` / `rsbne`). Verified against the binary under emulation (unicorn, callees stubbed): 4,000
+   cases with the others of its round, the same. */
 int32 swv_FixedAtan(int32 x)
 
 {
@@ -41277,8 +41061,8 @@ int32 swv_FixedAtan(int32 x)
     MULTIPLY_SIGNED_WORDS(product,f,INTEGER_47976);
     n++;
     sum = (int32)(product.low >> 16 | (uint32)product.high << 16) + f - 0x10000;
-    f = (int32)FUN_0102ed54((int)((uint32)sum << 16),(int)((uint32)(sum >> 31) << 16 | (uint32)sum >> 16),
-                            f + 0x1bb68,(uint)((f + 0x1bb68) >> 31));
+    f = (int32)swv_SafeDivide64((uint32)sum << 16,(int32)((uint32)(sum >> 31) << 16 | (uint32)sum >> 16),
+                                (uint32)(f + 0x1bb68),(f + 0x1bb68) >> 31).low;
   }
   MULTIPLY_SIGNED_WORDS(product,f,f);
   g = (int32)(product.low >> 16 | (uint32)product.high << 16);
@@ -41296,8 +41080,8 @@ int32 swv_FixedAtan(int32 x)
   p = (int32)(product.low >> 16 | (uint32)product.high << 16);
   MULTIPLY_SIGNED_WORDS(product,p,f);
   p = (int32)(product.low >> 16 | (uint32)product.high << 16);
-  sum = (int32)FUN_0102ed54((int)((uint32)p << 16),(int)((uint32)(p >> 31) << 16 | (uint32)p >> 16),q,
-                            (uint)(q >> 31)) + f;
+  sum = (int32)swv_SafeDivide64((uint32)p << 16,(int32)((uint32)(p >> 31) << 16 | (uint32)p >> 16),
+                                (uint32)q,q >> 31).low + f;
   if (n > 1)
     sum = -sum;
   sum = ATAN_OFFSET_TABLE[n] + sum;
@@ -51018,8 +50802,8 @@ uint FUN_010390ac(int param_1,int param_2)
   iVar4 = param_1 + param_2;
   if (param_2 < 0x8001) {
     uVar3 = (uVar3 >> 0x10 | iVar5 << 0x10) + param_1;
-    uVar3 = FUN_0102ed54(uVar3 * 0x10000,((int)uVar3 >> 0x1f) << 0x10 | uVar3 >> 0x10,iVar4,
-                         iVar4 >> 0x1f);
+    uVar3 = swv_SafeDivide64(uVar3 * 0x10000,((int)uVar3 >> 0x1f) << 0x10 | uVar3 >> 0x10,iVar4,
+                         iVar4 >> 0x1f).low;
     return uVar3;
   }
   lVar1 = (longlong)(param_1 + -0x10000) * (longlong)(param_2 >> 2);
@@ -51027,8 +50811,8 @@ uint FUN_010390ac(int param_1,int param_2)
   iVar6 = (int)((ulonglong)lVar1 >> 0x20);
   if (param_2 - 0x8000U < 0x10000) {
     uVar3 = (uVar3 >> 0x10 | iVar5 << 0x10) + param_1;
-    iVar4 = FUN_0102ed54(uVar3 * 0x10000,((int)uVar3 >> 0x1f) << 0x10 | uVar3 >> 0x10,iVar4,
-                         iVar4 >> 0x1f);
+    iVar4 = swv_SafeDivide64(uVar3 * 0x10000,((int)uVar3 >> 0x1f) << 0x10 | uVar3 >> 0x10,iVar4,
+                         iVar4 >> 0x1f).low;
     lVar1 = (longlong)(0x18000 - param_2) * (longlong)iVar4;
     iVar4 = (uVar7 >> 0x10 | iVar6 << 0x10) + 0x10000;
     if (iVar4 < 1) {

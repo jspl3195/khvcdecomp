@@ -355,6 +355,7 @@ void swvM3G_ReadExternalReference(uint8 *reference,uint8 *stream);   /* 0x0101F9
 
 /* Not yet identified (auto-named by Ghidra). */
 int64 ll_mul_int(uint32 aLow,int32 aHigh,int32 b);   /* 0x01000028 GUESS: name, see swv21brew.c */
+int64 ll_sdiv(uint32 aLow,int32 aHigh,uint32 bLow,int32 bHigh);   /* 0x01000030 no Ghidra function; GUESS: name (ARM's _ll_sdiv), see swv21brew.c */
 int64 ll_mul(uint32 aLow,int32 aHigh,uint32 bLow,int32 bHigh);   /* 0x0100094C, no Ghidra function; ARM's _ll_mul */
 int32 swv_memcmp(const uint8 *a,const uint8 *b,uint32 n);   /* 0x01000080 GUESS: name, see swv21brew.c */
 void * swv_memcpy(void *destination,void *source,uint32 byteCount);   /* 0x01000100 GUESS: name, see swv21brew.c */
@@ -372,7 +373,7 @@ float64 math_sin(float64 x);   /* 0x01000728 GUESS: name, see swv21brew.c */
 float64 math_sqrt(float64 x);   /* 0x01000810 GUESS: name, see swv21brew.c */
 float64 math_tan(float64 x);   /* 0x01000880 GUESS: name, see swv21brew.c */
 int32 * set_errno(int32 value);   /* 0x01000938 GUESS: name, see swv21brew.c */
-ulonglong FUN_01000964(uint param_1,uint param_2,uint param_3,uint param_4);
+uint64 ll_udiv(uint32 aLow,uint32 aHigh,uint32 bLow,uint32 bHigh);   /* 0x01000964 GUESS: name (ARM's _ll_udiv), see swv21brew.c */
 void rt_stack_postlongjmp(uint32 stackLimit,uint32 stackPointer);   /* 0x01000C24 GUESS: name, see swv21brew.c */
 undefined4 FUN_01000c30(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void * rt_memset(void *destination,uint32 byteCount,uint32 pattern);   /* 0x01000C54 GUESS: name, see swv21brew.c */
@@ -1222,7 +1223,7 @@ undefined4 swvFog_SetMode(int param_1,int param_2);   /* 0x0102EC78 JSR-184 1.1,
 uint32 swv_EngineState(void);   /* 0x0102ECEC GUESS: name, see swv21brew.c */
 uint32 swv_CheckFloat(uint32 value);   /* 0x0102ED04 GUESS: name, see swv21brew.c */
 int32 swv_SafeDivide(int32 dividend,int32 divisor);   /* 0x0102ED3C GUESS: name, see swv21brew.c */
-undefined8 FUN_0102ed54(int param_1,int param_2,int param_3,uint param_4);
+int64 swv_SafeDivide64(uint32 aLow,int32 aHigh,uint32 bLow,int32 bHigh);   /* 0x0102ED54 GUESS: name, see swv21brew.c */
 int32 swv_abs(int32 value);   /* 0x0102EDB4 GUESS: name, see swv21brew.c */
 int32 swv_FixedAtan2(int32 y,int32 x);   /* 0x0102EDC0 GUESS: name, see swv21brew.c */
 int32 swv_FixedAtan(int32 x);   /* 0x0102EE88 GUESS: name, see swv21brew.c (Cody and Waite's ATAN) */
