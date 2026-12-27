@@ -706,8 +706,8 @@ void FUN_01013e88(int param_1,int param_2);
 void FUN_0101411c(int param_1,int param_2);
 void FUN_0101420c(int param_1,int param_2);
 void swvLight_Shade(uint8 *light,int32 *colour,uint32 backSide);   /* 0x010144F8 GUESS: name, see swv21brew.c */
-void FUN_01014510(int param_1,int param_2);
-void FUN_0101456c(int param_1,int param_2);
+void swvNode_InsertAfter(uint8 *node,uint8 *sibling);   /* 0x01014510 GUESS: name, see swv21brew.c */
+void swvNode_InsertFirstChild(uint8 *node,uint8 *parent);   /* 0x0101456C GUESS: name, see swv21brew.c */
 void swv_QuaternionLog(uint32 *quaternion);   /* 0x010145C8 no Ghidra function; GUESS: name, see swv21brew.c */
 uint FUN_010146c8(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void FUN_0101471c(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,undefined4 *param_6);

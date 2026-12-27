@@ -1642,13 +1642,14 @@ int FUN_01002c70(int param_1,int param_2)
    0x16, the child's engine vtable +4 on its +4 part), already has a parent (+0x30) or is an ancestor of
    the group (swvNode_IsAncestorOf). Differs from 1.1 (GUESS: 1.0 behaviour): 1.1 throws only for a parent
    other than this Group, here a child already in this group is refused too. Then the child linked in, a
-   tail jump in the binary: as the first child (FUN_0101456c, with the group) when the group has none
-   (+0x38), else after the last one (FUN_01014510, with the last child, +0x34 the next sibling; Ghidra had
-   dropped that argument and repeated FUN_0101456c's code here): its count of references (+8) up, its
-   parent set, its depth, and the root World's cache cleared. Evidence: 0x01002d60 - 0x01002df0 (`ldreq r0,
-   [0x1002df4]` -1302, `cmp r4, r5` / `beq`, `blx r1` / `cmp r0, #0x16`, `ldr r0, [r4, #0x30]`, `bl
-   0x01013ab0` with r0 the child, `ldr r0, [0x1002df8]` -1301, `moveq r1, r5` / `moveq r0, r4` / `beq
-   0x0101456c`, the `ldr r0, [r1, #0x34]` loop, `mov r0, r4` / `bl 0x01014510` with r1 the last child). */
+   tail jump in the binary: as the first child (swvNode_InsertFirstChild, with the group) when the group
+   has none (+0x38), else after the last one (swvNode_InsertAfter, with the last child, +0x34 the next
+   sibling; Ghidra had dropped that argument and repeated swvNode_InsertFirstChild's code here): its count
+   of references (+8) up, its parent set, its depth, and the root World's cache cleared. Evidence:
+   0x01002d60 - 0x01002df0 (`ldreq r0, [0x1002df4]` -1302, `cmp r4, r5` / `beq`, `blx r1` / `cmp r0,
+   #0x16`, `ldr r0, [r4, #0x30]`, `bl 0x01013ab0` with r0 the child, `ldr r0, [0x1002df8]` -1301, `moveq
+   r1, r5` / `moveq r0, r4` / `beq 0x0101456c`, the `ldr r0, [r1, #0x34]` loop, `mov r0, r4` / `bl
+   0x01014510` with r1 the last child). */
 void swvGroup_AddChildValue(uint8 *group,uint8 *child)
 
 {
@@ -1663,11 +1664,11 @@ void swvGroup_AddChildValue(uint8 *group,uint8 *child)
     swv_Throw(INTEGER_MINUS_1301);
   last = *(uint8 **)(group + 0x38);
   if (last == NULL)
-    FUN_0101456c((int)child,(int)group);
+    swvNode_InsertFirstChild(child,group);
   else {
     while (*(uint8 **)(last + 0x34) != NULL)
       last = *(uint8 **)(last + 0x34);
-    FUN_01014510((int)child,(int)last);
+    swvNode_InsertAfter(child,last);
   }
 }
 
@@ -4995,7 +4996,7 @@ undefined8 FUN_01006da4(int param_1,int param_2,int param_3,int param_4)
         uVar2 = (undefined4)swv_CleanupStack();
         swvCleanupStack_Push((uint8 *)uVar2,iVar5);
       }
-      FUN_01014510(local_1c,iVar1);
+      swvNode_InsertAfter((uint8 *)local_1c,(uint8 *)iVar1);
       iVar1 = (int)swvCleanupHolder_Release_3((uint8 **)&local_1c);
       piVar4 = (int *)piVar4[0xd];
       swvCleanupHolder_Destroy_2((uint8 **)&local_1c,0);
@@ -13860,8 +13861,8 @@ undefined4 swvSkinnedMesh_SkinnedBuffer(int param_1)
    0xff (not cached, or deeper than 254), the number of its ancestors, counted up the parent links
    (+0x30). Evidence: 0x01010cc8 - 0x01010cf0 (`ldrb r0, [r0, #0x3c]`, `cmp r0, #0xff` / `bxne lr`, then
    `ldr r1, [r1, #0x30]` / `cmp r1, #0` / `addne`). swvNode_SetDepth keeps the cache. Used by
-   swvNode_TransformTo (GUESS: the transform between two nodes) and the child inserts FUN_01014510 /
-   FUN_0101456c. */
+   swvNode_TransformTo (GUESS: the transform between two nodes) and the child inserts swvNode_InsertAfter /
+   swvNode_InsertFirstChild. */
 int32 swvNode_Depth(const uint8 *node)
 
 {
@@ -16838,90 +16839,57 @@ void swvLight_Shade(uint8 *light,int32 *colour,uint32 backSide)
   }
 }
 
-/* ==== 0x01014510  (file offset 0x14510)  FUN_01014510 ================================================ */
-/* GUESS (not yet rewritten): inserts the node param_1 into param_2's parent's child list, right after
-   param_2 (+0x34 the next sibling): its count of references (+8) up, FUN_010261f0, its parent (+0x30)
-   set, its subtree's depths (swvNode_SetDepth from the parent's swvNode_Depth), FUN_01023d00; then,
-   when the tree's root is a World (type 0x16), the World's cache at +0x98 dropped. */
-void FUN_01014510(int param_1,int param_2)
+/* ==== 0x01014510  (file offset 0x14510)  swvNode_InsertAfter ========================================= */
+/* GUESS: name. Links the Node node into its sibling's parent's child list right after sibling (+0x34 the
+   next sibling; JSR-184 1.1, Group.addChild after the last child): its count of references (+8) up,
+   FUN_010261f0, then linked in; its parent (+0x30) set, its subtree's depths (swvNode_SetDepth from the
+   parent's swvNode_Depth), FUN_01023d00, and swvNode_InvalidateWorld (a tail jump: Ghidra had pasted that
+   code in; CreateHandWrittenFunctions.java marks the jump a tail call). The old next sibling is kept only
+   when not NULL (`strne`): a node's own +0x34 is left as it was otherwise (callers pass a node without
+   siblings). Called by swvGroup_AddChildValue (after the last child) and FUN_01006da4 (for each child of a
+   list, its engine +0x10 result). Evidence: 0x01014510 - 0x01014568 (`ldr r0, [r0, #8]` / `add r0, r0, #1`
+   / `str`, `bl 0x010261f0`, `ldr r0, [r5, #0x34]` / `strne r0, [r4, #0x34]` / `str r4, [r5, #0x34]`, `ldr
+   r0, [r5, #0x30]` / `str r0, [r4, #0x30]` / `bl 0x01010cc8` / `bl 0x01026614`, `bl 0x01023d00`, `b
+   0x01021d10`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases,
+   the same. */
+void swvNode_InsertAfter(uint8 *node,uint8 *sibling)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  int iVar3;
-  
-  *(int *)(param_1 + 8) = *(int *)(param_1 + 8) + 1;
-  FUN_010261f0(param_1);
-  if (*(int *)(param_2 + 0x34) != 0) {
-    *(int *)(param_1 + 0x34) = *(int *)(param_2 + 0x34);
-  }
-  *(int *)(param_2 + 0x34) = param_1;
-  *(undefined4 *)(param_1 + 0x30) = *(undefined4 *)(param_2 + 0x30);
-  uVar1 = swvNode_Depth(*(uint8 **)(param_2 + 0x30));   /* Ghidra had dropped it (the parent) */
-  swvNode_SetDepth((uint8 *)param_1,uVar1);
-  FUN_01023d00(param_1);
-  do {
-    iVar2 = param_1;
-    param_1 = *(int *)(iVar2 + 0x30);
-  } while (*(int *)(iVar2 + 0x30) != 0);
-  /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-     object's class) */
-  iVar3 = (*(code *)(*(int *)(*(int *)(iVar2 + 4) + 4) + *(int *)(iVar2 + 4)))(iVar2 + 4);
-  if (iVar3 != 0x16) {
-    return;
-  }
-  if (*(int *)(iVar2 + 0x98) != 0) {
-    if (*(int *)(iVar2 + 0x9c) < 0) {
-      iVar3 = *(int *)(iVar2 + 0x90);
-      /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
-         the object's class) */
-      (*(code *)(*(int *)(iVar3 + 4) + iVar3))((int *)(iVar2 + 0x90),0);
-    }
-    *(undefined4 *)(iVar2 + 0x98) = 0;
-  }
-  return;
+  *(int32 *)(node + 8) = *(int32 *)(node + 8) + 1;
+  FUN_010261f0((int)node);
+  if (*(uint8 **)(sibling + 0x34) != NULL)
+    *(uint8 **)(node + 0x34) = *(uint8 **)(sibling + 0x34);
+  *(uint8 **)(sibling + 0x34) = node;
+  *(uint8 **)(node + 0x30) = *(uint8 **)(sibling + 0x30);
+  swvNode_SetDepth(node,swvNode_Depth(*(uint8 **)(sibling + 0x30)));
+  FUN_01023d00((int)node);
+  swvNode_InvalidateWorld(node);
 }
 
-/* ==== 0x0101456C  (file offset 0x1456C)  FUN_0101456c ================================================ */
-/* GUESS (not yet rewritten): adds the node param_1 as param_2's first child (JSR-184 Group.addChild):
-   as FUN_01014510, but put at the head of param_2's child list (+0x38) with param_2 as its parent. */
-void FUN_0101456c(int param_1,int param_2)
+/* ==== 0x0101456C  (file offset 0x1456C)  swvNode_InsertFirstChild ==================================== */
+/* GUESS: name. Links the Node node in as parent's first child (+0x38 the first child, the old one its next
+   sibling +0x34; JSR-184 1.1, Group.addChild into an empty Group, and a SkinnedMesh's skeleton): its count
+   of references (+8) up, FUN_010261f0, then linked in; its parent (+0x30) set, its subtree's depths
+   (swvNode_SetDepth from the parent's swvNode_Depth), FUN_01023d00, and swvNode_InvalidateWorld (a tail
+   jump: Ghidra had pasted that code in; CreateHandWrittenFunctions.java marks the jump a tail call). The
+   old next sibling is kept only when not NULL (`strne`): a node's own +0x34 is left as it was otherwise
+   (callers pass a node without siblings). Called by swvGroup_AddChildValue (a group without children) and
+   swvSkinnedMesh_SetSkeleton. Evidence: 0x0101456c - 0x010145c4 (`ldr r0, [r0, #8]` / `add` / `str`, `bl
+   0x010261f0`, `ldr r0, [r5, #0x38]` / `strne r0, [r4, #0x34]` / `str r4, [r5, #0x38]` / `str r5, [r4,
+   #0x30]`, `bl 0x01010cc8` / `bl 0x01026614`, `bl 0x01023d00`, `b 0x01021d10`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvNode_InsertFirstChild(uint8 *node,uint8 *parent)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  int iVar3;
-  
-  *(int *)(param_1 + 8) = *(int *)(param_1 + 8) + 1;
-  FUN_010261f0(param_1);
-  if (*(int *)(param_2 + 0x38) != 0) {
-    *(int *)(param_1 + 0x34) = *(int *)(param_2 + 0x38);
-  }
-  *(int *)(param_2 + 0x38) = param_1;
-  *(int *)(param_1 + 0x30) = param_2;
-  uVar1 = swvNode_Depth((uint8 *)param_2);
-  swvNode_SetDepth((uint8 *)param_1,uVar1);
-  FUN_01023d00(param_1);
-  do {
-    iVar2 = param_1;
-    param_1 = *(int *)(iVar2 + 0x30);
-  } while (*(int *)(iVar2 + 0x30) != 0);
-  /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-     object's class) */
-  iVar3 = (*(code *)(*(int *)(*(int *)(iVar2 + 4) + 4) + *(int *)(iVar2 + 4)))(iVar2 + 4);
-  if (iVar3 != 0x16) {
-    return;
-  }
-  if (*(int *)(iVar2 + 0x98) != 0) {
-    if (*(int *)(iVar2 + 0x9c) < 0) {
-      iVar3 = *(int *)(iVar2 + 0x90);
-      /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
-         the object's class) */
-      (*(code *)(*(int *)(iVar3 + 4) + iVar3))((int *)(iVar2 + 0x90),0);
-    }
-    *(undefined4 *)(iVar2 + 0x98) = 0;
-  }
-  return;
+  *(int32 *)(node + 8) = *(int32 *)(node + 8) + 1;
+  FUN_010261f0((int)node);
+  if (*(uint8 **)(parent + 0x38) != NULL)
+    *(uint8 **)(node + 0x34) = *(uint8 **)(parent + 0x38);
+  *(uint8 **)(parent + 0x38) = node;
+  *(uint8 **)(node + 0x30) = parent;
+  swvNode_SetDepth(node,swvNode_Depth(parent));
+  FUN_01023d00((int)node);
+  swvNode_InvalidateWorld(node);
 }
 
 /* ==== 0x010145C8  (file offset 0x145C8)  swv_QuaternionLog =========================================== */
@@ -28876,15 +28844,15 @@ void swvArray_SetCount(uint8 *array,int32 count)
 }
 
 /* ==== 0x010231C4  (file offset 0x231C4)  swvSkinnedMesh_SetSkeleton ================================== */
-/* GUESS: name. Sets the skeleton of a SkinnedMesh (JSR-184 1.1, the SkinnedMesh constructors): error
-   -1302 (NullPointerException) for a NULL skeleton; error -1301 (IllegalArgumentException) unless it is
-   a Group (its engine vtable +0x2c gives 9, so not a World) without a parent (+0x30), and when it is an
-   ancestor of the mesh (swvNode_IsAncestorOf); then FUN_0101456c (GUESS: attached as the mesh's child,
+/* GUESS: name. Sets the skeleton of a SkinnedMesh (JSR-184 1.1, the SkinnedMesh constructors): error -1302
+   (NullPointerException) for a NULL skeleton; error -1301 (IllegalArgumentException) unless it is a Group
+   (its engine vtable +0x2c gives 9, so not a World) without a parent (+0x30), and when it is an ancestor
+   of the mesh (swvNode_IsAncestorOf); then swvNode_InsertFirstChild (GUESS: attached as the mesh's child,
    the spec's getSkeleton().getParent() == this) and +0xf0 cleared. Reached by tail jumps from
    swvSkinnedMesh_InitSingleValue and swvSkinnedMesh_InitValue, called by swvM3G_ReadSkinnedMesh and
-   FUN_01006810. Evidence: 0x010231c4 - 0x01023238 (`movs r4, r1` / `bleq swv_Throw`, `ldr r2, [r1,
-   #0x2c]` / `blx r1`, `cmp r0, #9` / `blne`, `ldr r0, [r4, #0x30]` / `blne`, `bl 0x01013ab0` / `blne`,
-   `bl 0x0101456c`, `str r0, [r5, #0xf0]` with 0). */
+   FUN_01006810. Evidence: 0x010231c4 - 0x01023238 (`movs r4, r1` / `bleq swv_Throw`, `ldr r2, [r1, #0x2c]`
+   / `blx r1`, `cmp r0, #9` / `blne`, `ldr r0, [r4, #0x30]` / `blne`, `bl 0x01013ab0` / `blne`, `bl
+   0x0101456c`, `str r0, [r5, #0xf0]` with 0). */
 void swvSkinnedMesh_SetSkeleton(uint8 *mesh,uint8 *skeleton)
 
 {
@@ -28902,7 +28870,7 @@ void swvSkinnedMesh_SetSkeleton(uint8 *mesh,uint8 *skeleton)
     swv_Throw(INTEGER_MINUS_1301);
   if (swvNode_IsAncestorOf(skeleton,mesh) != 0)
     swv_Throw(INTEGER_MINUS_1301);
-  FUN_0101456c((int)skeleton,(int)mesh);
+  swvNode_InsertFirstChild(skeleton,mesh);
   *(int32 *)(mesh + 0xf0) = 0;
 }
 
