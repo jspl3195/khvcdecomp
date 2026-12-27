@@ -76,7 +76,7 @@ typedef enum SwerveObjectType {
     SWVT_SKINNEDMESH = 16,         SWVT_TEXTURE2D = 17,      SWVT_SPRITE3D = 18,
     SWVT_KEYFRAMESEQUENCE = 19,    SWVT_VERTEXARRAY = 20,    SWVT_VERTEXBUFFER = 21,
     SWVT_WORLD = 22,
-    SWVT_UNUSED23 = 23,            /* refused by QueryInterface; the procedural image (FUN_01028464) */
+    SWVT_UNUSED23 = 23,            /* refused by QueryInterface; the procedural image */
     SWVT_DEPTHIMAGE = 24,          SWVT_GRAPHICS3D = 25,     SWVT_RAYINTERSECTION = 26,
     SWVT_TRANSFORM = 27,           SWVT_LOADER = 28
 } SwerveObjectType;
@@ -696,8 +696,9 @@ typedef struct SwvKeyframeSequence {
  *                     and it is cleared
  * The Background clear (swvRenderer_ClearBackground) copies a DepthImage background's converted plane
  * into the z-buffer, so a pre-rendered picture hides what is drawn behind it.
- * The procedural image (0x198 bytes: FUN_0100732c allocates it, FUN_01028464 its constructor,
- * swvProceduralImage_Destroy its destructor, FUN_01006750 its copy; FUN_01018460 fills it, from
+ * The procedural image (0x198 bytes: swvProceduralImage_New and FUN_0100732c allocate it,
+ * swvProceduralImage_Construct its constructor, swvProceduralImage_Destroy its destructor, FUN_01006750
+ * its copy; FUN_01018460 fills it, from
  * swvProceduralImage_Width / GetHeight):
  *   +0x48             its random generator (FUN_0102885c, 0xc bytes: +0 a vtable, set again to
  *                     0x010020a0 by the constructor; swvRandom_Next): +0x4c the seed (0x31417926),

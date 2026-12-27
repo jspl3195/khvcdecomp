@@ -489,7 +489,7 @@ uint16 *swvDepthImage_InitEmptyValue(uint8 *image,int32 width,int32 height);   /
 void thunk_swvTexture2D_SetImageValue(uint8 *texture,uint8 *image);   /* 0x01008064 */
 int32 thunk_swvTransform_SetValue(uint8 *transform,const uint8 *source);   /* 0x01008068 */
 void swvSection_SetSink(uint8 *section,void *sink);
-void FUN_01008074(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+void swvProceduralImage_SetDefaultCurves(uint8 *image);   /* 0x01008074 GUESS: name, see swv21brew.c */
 void swvSkinnedMesh_InitSingleValue(uint8 *mesh,uint8 *vertexBuffer,uint8 *indexBuffer,uint8 *appearance, uint8 *skeleton);   /* 0x010080E4 GUESS: name, see swv21brew.c */
 void swvSkinnedMesh_InitValue(uint8 *mesh,uint8 *vertexBuffer,int32 submeshCount,uint8 **indexBuffers, int32 appearanceCount,uint8 **appearances,uint8 *skeleton);   /* 0x01008104 GUESS: name, see swv21brew.c */
 void swvVertexArray_InitValue(uint8 *array,int32 vertexCount,int32 componentCount,int32 componentSize);   /* 0x01008144 GUESS: name, see swv21brew.c */
@@ -541,7 +541,7 @@ uint8 *swvTexture2D_New(void);   /* 0x0100E6B8 GUESS: name, see swv21brew.c */
 uint8 *swvTransform_New(void);   /* 0x0100E6DC GUESS: name, see swv21brew.c */
 uint8 *swvAppearance_New(void);   /* 0x0100E700 GUESS: name, see swv21brew.c */
 uint8 *swvBackground_New(void);   /* 0x0100E724 GUESS: name, see swv21brew.c */
-int FUN_0100e798(void);
+uint8 *swvProceduralImage_New(void);   /* 0x0100E798 GUESS: name, see swv21brew.c */
 uint8 *swvPolygonMode_New(void);   /* 0x0100E7EC GUESS: name, see swv21brew.c */
 uint8 *swvSkinnedMesh_New(void);   /* 0x0100E810 GUESS: name, see swv21brew.c */
 uint8 *swvVertexArray_New(void);   /* 0x0100E900 GUESS: name, see swv21brew.c */
@@ -1022,7 +1022,7 @@ int * FUN_01027eec(int *param_1);
 undefined4 * FUN_01028030(undefined4 *param_1,undefined4 *param_2);
 uint32 *swvQuaternion_SetAngleAxis(uint32 *quaternion,uint32 angle,const uint32 *axis);   /* 0x01028344 GUESS: name, see swv21brew.c */
 int * FUN_01028430(int *param_1);
-undefined8 FUN_01028464(int *param_1,int param_2,int param_3,int param_4);
+uint8 *swvProceduralImage_Construct(uint8 *image);   /* 0x01028464 GUESS: name, see swv21brew.c */
 int * FUN_010285fc(int *param_1);
 int * FUN_01028630(int *param_1);
 int * FUN_010286dc(int *param_1);
@@ -1782,7 +1782,7 @@ static const int32 TRIANGLE_NEXT_VERTEX_TABLE[3] = { 1, 2, 0 };   /* 0x01042828:
 #define DATA_AT_010023F8_OFFSET 0xFFFDA400   /* was DAT_01028028 (word at 0x01028028); PC-relative offset: + 0x1027ff8 (the pc) = 0x010023F8 */
 #define DATA_AT_010023E4_OFFSET 0xFFFDA3D4   /* was DAT_0102802c (word at 0x0102802C); PC-relative offset: + 0x1028010 (the pc) = 0x010023E4 */
 #define WORD_HEXADECIMAL_FFFD9BF8 0xFFFD9BF8   /* was DAT_01028460 (word at 0x01028460); value 0xFFFD9BF8 (-156680) */
-#define WORD_HEXADECIMAL_FFFD9BE8 0xFFFD9BE8   /* was DAT_010285e4 (word at 0x010285E4); value 0xFFFD9BE8 (-156696) */
+#define DATA_AT_0100206C_OFFSET_2 0xFFFD9BE8   /* was DAT_010285e4 (word at 0x010285E4); PC-relative offset: + 0x1028484 (the pc) = 0x0100206C */
 #define ADDRESS_OF_FUNCTION_010294dc_OFFSET 0x00000FE0   /* was DAT_010285e8 (word at 0x010285E8); PC-relative offset: + 0x10284fc (the pc) = 0x010294DC */
 #define WORD_HEXADECIMAL_31417926 0x31417926   /* was DAT_010285ec (word at 0x010285EC); value 0x31417926 (826374438) */
 #define FLOAT_0_POINT_698 0x3F32B021   /* was DAT_010285f0 (word at 0x010285F0); the float 0.6980000138282776 */

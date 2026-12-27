@@ -5428,14 +5428,14 @@ undefined8 FUN_0100732c(undefined4 param_1,undefined4 param_2,int param_3,int pa
   local_10 = param_4;
   iVar1 = swv_New_2(0x198);
   if (iVar1 != 0) {
-    FUN_01028464(iVar1);
+    swvProceduralImage_Construct((uint8 *)iVar1);
     local_14 = iVar1;
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
     iVar1 = local_14;
   }
   local_14 = iVar1;
-  FUN_01008074(local_14);
+  swvProceduralImage_SetDefaultCurves((uint8 *)local_14);
   iVar1 = (int)swvCleanupHolder_Release_4((uint8 **)&local_14);
   swvCleanupHolder_Destroy_4((uint8 **)&local_14,0);
   local_10 = iVar1;
@@ -6238,15 +6238,21 @@ void swvSection_SetSink(uint8 *section,void *sink)
   *(void **)(section + 4) = sink;
 }
 
-/* ==== 0x01008074  (file offset 0x08074)  FUN_01008074 ================================================ */
-void FUN_01008074(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01008074  (file offset 0x08074)  swvProceduralImage_SetDefaultCurves ========================= */
+/* GUESS: name. Gives the procedural image's entry arrays 2 and 3 (+0xd8 / +0xdc: the arrays at +0xa0 and
+   +0xb8) their default two points through FUN_01013214 (image, array, index, two floats, which it turns
+   into 16.16 and stores, marking the image changed at +0x194): index 0 (0.0, 0.0) and index 1 (1.0, 1.0)
+   each (GUESS: identity ramps). Ghidra had given it three parameters it does not read, and its first call
+   a sixth argument. Evidence: 0x01008074 - 0x010080e0 (four `mov r1, #2` / `#3`, `mov r2, #0` / `#1`, `mov
+   r3` and `str [sp]` 0 or 0x3f800000, `mov r0, r4` / `bl 0x01013214`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 1,500 cases with the others of its round, the same. */
+void swvProceduralImage_SetDefaultCurves(uint8 *image)
 
 {
-  FUN_01013214(param_1,2,0,0,0,param_4);
-  FUN_01013214(param_1,2,1,0x3f800000,0x3f800000);
-  FUN_01013214(param_1,3,0,0,0);
-  FUN_01013214(param_1,3,1,0x3f800000,0x3f800000);
-  return;
+  FUN_01013214((int)image,2,0,0,0);
+  FUN_01013214((int)image,2,1,0x3f800000,0x3f800000);
+  FUN_01013214((int)image,3,0,0,0);
+  FUN_01013214((int)image,3,1,0x3f800000,0x3f800000);
 }
 
 /* ==== 0x010080E4  (file offset 0x080E4)  swvSkinnedMesh_InitSingleValue ============================== */
@@ -11638,25 +11644,32 @@ uint8 *swvBackground_New(void)
   return (uint8 *)background;
 }
 
-/* ==== 0x0100E798  (file offset 0x0E798)  FUN_0100e798 ================================================ */
-int FUN_0100e798(void)
+/* ==== 0x0100E798  (file offset 0x0E798)  swvProceduralImage_New ====================================== */
+/* GUESS: name. The type factory's routine for type 23, the procedural image
+   (swvFactoryTable_RegisterExtraTypes registers it; swvFactory_New(23) jumps to it): swv_New_2(0x198) (r1
+   set to 0, which swv_New_2 does not read); when that gives one, its constructor
+   (swvProceduralImage_Construct) and a push on the engine's cleanup stack (swvCleanupStack_Push on
+   swv_CleanupStack) while it is set up; then its default curves (swvProceduralImage_SetDefaultCurves, NULL
+   too) and, with an image, the cleanup stack popped again (swv_CleanupPop); returns it (NULL without
+   memory). Ghidra had typed it int. Evidence: 0x0100e798 - 0x0100e7e8 (`mov r0, #0x198` / `bl 0x0102cbe0`,
+   `movs r4, r0` / `blne 0x01028464`, `cmp r4, #0` / `beq`, `bl 0x0100f8e8` / `mov r1, r4` / `bl
+   0x0101807c`, `mov r0, r4` / `bl 0x01008074`, `mov r0, #0` / `cmp r4, #0` / `popeq`, `bl 0x010171a0`,
+   `mov r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed): 1,500 cases
+   with the others of its round, the same. */
+uint8 *swvProceduralImage_New(void)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  
-  iVar1 = swv_New_2(0x198);
-  if (iVar1 != 0) {
-    FUN_01028464(iVar1);
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
+  uint8 *image = (uint8 *)swv_New_2(0x198);
+
+  if (image != NULL) {
+    swvProceduralImage_Construct(image);
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)image);
   }
-  FUN_01008074(iVar1);
-  if (iVar1 != 0) {
-    swv_CleanupPop(iVar1);
-    return iVar1;
-  }
-  return 0;
+  swvProceduralImage_SetDefaultCurves(image);
+  if (image == NULL)
+    return NULL;
+  swv_CleanupPop((int32)image);
+  return image;
 }
 
 /* ==== 0x0100E7EC  (file offset 0x0E7EC)  swvPolygonMode_New ========================================== */
@@ -20073,12 +20086,12 @@ void swvCleanupFrame_Push(uint8 *frame,int32 object)
 /* GUESS: name. The next 16-bit random number of the generator generator (a 0xc-byte engine object,
    FUN_0102885c: +0 its vtable, +4 the seed, +8 the state): state = state * 1664525 + 1013904223 (mod
    2^32), stored back; returns its low 16 bits. The multiplier and increment are the quick generator of
-   Numerical Recipes in C, 2nd ed., ch. 7.1 (ranqd1). The procedural Image2D (swv_types.h, Image2D) has
-   one at +0x48, seeded 0x31417926 by its constructor FUN_01028464; FUN_01018460 and FUN_0101e534 reset
-   the state from the seed (+0x4c to +0x50) before each fill, so an image always gets the same noise,
-   and take three numbers a point (less their mean) as the colour jitter. Evidence: 0x010181b4 -
-   0x010181d4 (`ldr r1, [r0, #8]`, `mul r1, r2, r1` / `add r1, r1, r2` with the words at 0x010181d8 /
-   0x010181dc, `str r1, [r0, #8]`, `lsl r0, r1, #0x10` / `lsr r0, r0, #0x10`). */
+   Numerical Recipes in C, 2nd ed., ch. 7.1 (ranqd1). The procedural Image2D (swv_types.h, Image2D) has one
+   at +0x48, seeded 0x31417926 by its constructor swvProceduralImage_Construct; FUN_01018460 and
+   FUN_0101e534 reset the state from the seed (+0x4c to +0x50) before each fill, so an image always gets
+   the same noise, and take three numbers a point (less their mean) as the colour jitter. Evidence:
+   0x010181b4 - 0x010181d4 (`ldr r1, [r0, #8]`, `mul r1, r2, r1` / `add r1, r1, r2` with the words at
+   0x010181d8 / 0x010181dc, `str r1, [r0, #8]`, `lsl r0, r1, #0x10` / `lsr r0, r0, #0x10`). */
 uint32 swvRandom_Next(uint8 *generator)
 
 {
@@ -32350,11 +32363,11 @@ int32 swvGraphics3D_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x010020AC (`sub
    r0, r0, #4` / `b`), slot +0x4 of the ProceduralImage's second engine vtable 0x01002074 (the object's +4;
    its first, 0x0100206C: the destructor swvProceduralImage_Destroy, slot +0x4 FUN_0101e534; the tables
-   stored by FUN_01028464); written from its disassembly (0x01026148 - 0x0102614c). GUESS: name. The
-   ProceduralImage's getType: returns 23 (SWVT_UNUSED23, SwerveObjectType; one of Swerve's own types). The
-   procedural image (swv_types.h, Image2D; its constructor FUN_01028464) has this type, not SWVT_DEPTHIMAGE
-   (24 is the type of the tables swvDepthImage_New stores). object is not read. Evidence: `mov r0, #0x17` /
-   `bx lr`. */
+   stored by swvProceduralImage_Construct); written from its disassembly (0x01026148 - 0x0102614c). GUESS:
+   name. The ProceduralImage's getType: returns 23 (SWVT_UNUSED23, SwerveObjectType; one of Swerve's own
+   types). The procedural image (swv_types.h, Image2D; its constructor swvProceduralImage_Construct) has
+   this type, not SWVT_DEPTHIMAGE (24 is the type of the tables swvDepthImage_New stores). object is not
+   read. Evidence: `mov r0, #0x17` / `bx lr`. */
 int32 swvProceduralImage_GetType(const uint8 *object)
 
 {
@@ -33936,17 +33949,17 @@ int * FUN_01027b6c(int *param_1)
 
 /* ==== 0x01027BF4  (file offset 0x27BF4)  swvProceduralImage_ConstructArray =========================== */
 /* GUESS: name. Constructs one of the procedural image's four 0x18-byte array holders (its +0x70, +0x88,
-   +0xa0 and +0xb8; swv_types.h, Image2D; its only caller is the constructor FUN_01028464; GUESS: what they
-   hold): +0 the engine vtable 0x01001DF0 (slot +0 swvProceduralImage_DestroyArray), +4 0, at +8 an engine
-   dynamic array of 8-byte elements: its base vtable 0x01001EAC stored first, then its own, 0x01002348
-   (slot +0 its destructor swvDoublewordArray_Destroy, +8 swvDoublewordArray_Move moving 8-byte elements,
-   +0xc swvDoublewordArray_Allocate allocating, +0x10 swvDoublewordArray_Free freeing), +0xc the items,
-   +0x10 / +0x14 (the destructors free +0x14 when +0x10 is -1), all 0. Neither swv_types.h nor JSR-184
-   names the class (ProceduralImage is the engine's). r0 is left the holder; the constructor reloads r0
-   straight after each call, hence void. Ghidra had dropped the argument at all four calls. Evidence:
-   0x01027bf4 - 0x01027c24 (`ldr r1, [pc, #0x2c]` / `add r1, pc, r1`, `ldr r3, [pc, #0x28]` / `add r3, pc,
-   r3`, `stm r0, {r1, r2, r3}` with r2 0, `str r2` at #0xc / #0x10 / #0x14, `ldr r2, [pc, #0x10]` / `add
-   r2, pc, r2` / `str r2, [r0, #8]`, `bx lr`). */
+   +0xa0 and +0xb8; swv_types.h, Image2D; its only caller is the constructor swvProceduralImage_Construct;
+   GUESS: what they hold): +0 the engine vtable 0x01001DF0 (slot +0 swvProceduralImage_DestroyArray), +4 0,
+   at +8 an engine dynamic array of 8-byte elements: its base vtable 0x01001EAC stored first, then its own,
+   0x01002348 (slot +0 its destructor swvDoublewordArray_Destroy, +8 swvDoublewordArray_Move moving 8-byte
+   elements, +0xc swvDoublewordArray_Allocate allocating, +0x10 swvDoublewordArray_Free freeing), +0xc the
+   items, +0x10 / +0x14 (the destructors free +0x14 when +0x10 is -1), all 0. Neither swv_types.h nor
+   JSR-184 names the class (ProceduralImage is the engine's). r0 is left the holder; the constructor
+   reloads r0 straight after each call, hence void. Ghidra had dropped the argument at all four calls.
+   Evidence: 0x01027bf4 - 0x01027c24 (`ldr r1, [pc, #0x2c]` / `add r1, pc, r1`, `ldr r3, [pc, #0x28]` /
+   `add r3, pc, r3`, `stm r0, {r1, r2, r3}` with r2 0, `str r2` at #0xc / #0x10 / #0x14, `ldr r2, [pc,
+   #0x10]` / `add r2, pc, r2` / `str r2, [r0, #8]`, `bx lr`). */
 void swvProceduralImage_ConstructArray(uint8 *holder)
 
 {
@@ -34463,72 +34476,81 @@ int * FUN_01028430(int *param_1)
   return param_1;
 }
 
-/* ==== 0x01028464  (file offset 0x28464)  FUN_01028464 ================================================ */
-undefined8 FUN_01028464(int *param_1,int param_2,int param_3,int param_4)
+/* ==== 0x01028464  (file offset 0x28464)  swvProceduralImage_Construct ================================ */
+/* GUESS: name. The procedural image's constructor (swv_types.h, the procedural image; 0x198 bytes;
+   swvProceduralImage_New and FUN_0100732c call it): the Image2D part (FUN_01027b6c; Ghidra had dropped its
+   argument), its random generator at +0x48 (FUN_0102885c, which stores its vtable 0x0100220C), then the
+   image's three engine vtables from one PC-relative literal: 0x0100206C at +0, 8 past it at +4, 0x34 past
+   it at +0x48. +0x54 / +0x58 7 (the log2 of the width and height: 128 x 128), +0x5c / +0x60 0, +0x64 1,
+   +0x68 / +0x6c 4; the four entry arrays at +0x70, +0x88, +0xa0 and +0xb8
+   (swvProceduralImage_ConstructArray) and their pointers at +0xd0 .. +0xdc; four colours of three words at
+   +0x160 .. +0x18f (swv_vec_ctor with FUN_010294dc, which zeroes one), set from floats by FUN_01029450
+   (each component * 256, rounded) through a stack temporary: +0x160 black, +0x16c white, +0x178 0.8 grey,
+   +0x184 (0.3, 0.698, 1.0); +0x190 0, +0x194 1 (FUN_01013214 sets it), +0x4c the generator's seed
+   0x31417926; the two 16-word tables at +0xe0 and +0x120 zeroed and then +0x110 and +0x134 0x10000 (1.0 in
+   16.16). Returns image (Ghidra had read r1 too, undefined8, and three parameters it does not read).
+   Evidence: 0x01028464 - 0x010285e0 (`mov r4, r0` / `bl 0x01027b6c`, `add r0, r4, #0x48` / `bl
+   0x0102885c`, the literal 0x010285e4 / `add r1, r0, #8` / `add r0, r0, #0x34`, the stores, four `bl
+   0x01027bf4`, `add r0, r4, #0x160` / `add r1, r4, #0x190` / `mov r2, #0xc` / `bl 0x01000388`, the loop
+   with `cmp r0, #0x10`, `mov r0, #0x10000`, four `mov r0, sp` / `bl 0x01029450` / `ldm r1, {..}` / `stm`,
+   `stm r0, {r6, r7, r8, sb}` at +0xd0, `mov r0, r4`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 1,500 cases with the others of its round, the same. */
+uint8 *swvProceduralImage_Construct(uint8 *image)
 
 {
-  int iVar1;
-  int iVar2;
-  int local_30;
-  int iStack_2c;
-  int iStack_28;
-  
-  local_30 = param_2;
-  iStack_2c = param_3;
-  iStack_28 = param_4;
-  FUN_01027b6c();
-  FUN_0102885c(param_1 + 0x12);
-  iVar1 = WORD_HEXADECIMAL_FFFD9BE8;
-  *param_1 = WORD_HEXADECIMAL_FFFD9BE8 + 0x1028484;
-  param_1[0x12] = iVar1 + 0x10284b8;
-  param_1[0x15] = 7;
-  param_1[1] = iVar1 + 0x102848c;
-  param_1[0x16] = 7;
-  param_1[0x17] = 0;
-  param_1[0x1a] = 4;
-  param_1[0x18] = 0;
-  param_1[0x19] = 1;
-  param_1[0x1b] = 4;
-  swvProceduralImage_ConstructArray((uint8 *)(param_1 + 0x1c));   /* Ghidra had dropped all four */
-  swvProceduralImage_ConstructArray((uint8 *)(param_1 + 0x22));
-  swvProceduralImage_ConstructArray((uint8 *)(param_1 + 0x28));
-  swvProceduralImage_ConstructArray((uint8 *)(param_1 + 0x2e));
-  swv_vec_ctor((uint8 *)(param_1 + 0x58),(uint8 *)(param_1 + 100),0xc,
-               ADDRESS_OF_FUNCTION_010294dc_OFFSET + 0x10284fc);
-  param_1[100] = 0;
-  iVar1 = WORD_HEXADECIMAL_31417926;
-  param_1[0x65] = 1;
-  param_1[0x13] = iVar1;
-  iVar1 = 0;
-  do {
-    param_1[iVar1 + 0x38] = 0;
-    iVar2 = iVar1 + 1;
-    param_1[iVar1 + 0x48] = 0;
-    iVar1 = iVar2;
-  } while (iVar2 < 0x10);
-  param_1[0x44] = 0x10000;
-  param_1[0x4d] = 0x10000;
-  FUN_01029450(&local_30,FLOAT_0_POINT_3,FLOAT_0_POINT_698,0x3f800000);
-  param_1[0x61] = local_30;
-  param_1[0x62] = iStack_2c;
-  param_1[99] = iStack_28;
-  FUN_01029450(&local_30,FLOAT_0_POINT_8,FLOAT_0_POINT_8,FLOAT_0_POINT_8);
-  param_1[0x5e] = local_30;
-  param_1[0x5f] = iStack_2c;
-  param_1[0x60] = iStack_28;
-  FUN_01029450(&local_30,0x3f800000,0x3f800000,0x3f800000);
-  param_1[0x5b] = local_30;
-  param_1[0x5c] = iStack_2c;
-  param_1[0x5d] = iStack_28;
-  FUN_01029450(&local_30,0,0,0);
-  param_1[0x58] = local_30;
-  param_1[0x59] = iStack_2c;
-  param_1[0x5a] = iStack_28;
-  param_1[0x34] = (int)(param_1 + 0x1c);
-  param_1[0x35] = (int)(param_1 + 0x22);
-  param_1[0x36] = (int)(param_1 + 0x28);
-  param_1[0x37] = (int)(param_1 + 0x2e);
-  return CONCAT44(local_30,param_1);
+  uint32 *words = (uint32 *)image;
+  uint32 colour[3];
+  uint32 vtable;
+  int32 i;
+
+  FUN_01027b6c((int *)image);   /* Ghidra had dropped it */
+  FUN_0102885c((int *)(image + 0x48));
+  vtable = DATA_AT_0100206C_OFFSET_2 + 0x1028484;
+  words[0] = vtable;
+  words[0x12] = vtable + 0x34;
+  words[0x15] = 7;
+  words[1] = vtable + 8;
+  words[0x16] = 7;
+  words[0x17] = 0;
+  words[0x1a] = 4;
+  words[0x18] = 0;
+  words[0x19] = 1;
+  words[0x1b] = 4;
+  swvProceduralImage_ConstructArray(image + 0x70);
+  swvProceduralImage_ConstructArray(image + 0x88);
+  swvProceduralImage_ConstructArray(image + 0xa0);
+  swvProceduralImage_ConstructArray(image + 0xb8);
+  swv_vec_ctor(image + 0x160,image + 0x190,0xc,ADDRESS_OF_FUNCTION_010294dc_OFFSET + 0x10284fc);
+  words[100] = 0;
+  words[0x65] = 1;
+  words[0x13] = WORD_HEXADECIMAL_31417926;
+  for (i = 0; i < 0x10; i++) {
+    words[i + 0x38] = 0;
+    words[i + 0x48] = 0;
+  }
+  words[0x44] = 0x10000;
+  words[0x4d] = 0x10000;
+  FUN_01029450((int *)colour,FLOAT_0_POINT_3,FLOAT_0_POINT_698,0x3f800000);
+  words[0x61] = colour[0];
+  words[0x62] = colour[1];
+  words[99] = colour[2];
+  FUN_01029450((int *)colour,FLOAT_0_POINT_8,FLOAT_0_POINT_8,FLOAT_0_POINT_8);
+  words[0x5e] = colour[0];
+  words[0x5f] = colour[1];
+  words[0x60] = colour[2];
+  FUN_01029450((int *)colour,0x3f800000,0x3f800000,0x3f800000);
+  words[0x5b] = colour[0];
+  words[0x5c] = colour[1];
+  words[0x5d] = colour[2];
+  FUN_01029450((int *)colour,0,0,0);
+  words[0x58] = colour[0];
+  words[0x59] = colour[1];
+  words[0x5a] = colour[2];
+  words[0x34] = (uint32)(image + 0x70);
+  words[0x35] = (uint32)(image + 0x88);
+  words[0x36] = (uint32)(image + 0xa0);
+  words[0x37] = (uint32)(image + 0xb8);
+  return image;
 }
 
 /* ==== 0x010285FC  (file offset 0x285FC)  FUN_010285fc ================================================ */
@@ -36327,19 +36349,19 @@ void swvIndexBuffer_Destroy(uint8 *buffer,int32 deleting)
 /* ==== 0x0102A198  (file offset 0x2A198)  swvProceduralImage_Destroy ================================== */
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x0100206C: the procedural
-   image's destructor (swv_types.h, the procedural image; constructor FUN_01028464). Its tables stored
-   again (0x0100206C at +0, 8 bytes on at +4, 0x34 bytes on, 0x010020A0, at the random generator +0x48);
-   its four 12-byte entries at +0x160 .. +0x184 destroyed from the last (swv_vec_dtor from +0x184 down to
-   +0x154, step -12, with swvProceduralImageEntry_Destroy; swv_vec_ctor constructs them, FUN_010294dc
-   each); the four array holders destroyed, the last first (swvProceduralImage_DestroyArray on +0xb8,
-   +0xa0, +0x88, +0x70, deleting 0); the random generator (FUN_0102a6d8, 0); the Image2D part
-   (FUN_01029914, the Image2D destructor, 0) and, when deleting is set, the image freed (helper_free's
-   second entry, 0x0102990c; a tail jump at 0x0102a22c). Evidence: 0x0102a198 - 0x0102a230 (`str r0, [r4]`,
-   `add r1, r0, #8`, `add r0, r0, #0x34` / `str r0, [r4, #0x48]`, `str r1, [r4, #4]`, `add r1, r4, #0x154`
-   / `add r0, r4, #0x184` / `mvn r2, #0xb` / `bl 0x010003cc` with r3 the entry destructor, four `bl
-   0x010299a0`, `bl 0x0102a6d8` on +0x48, `bl 0x01029914`, `cmp r5, #0` / `bne 0x0102990c`; the literals
-   0x0102a234 / 0x0102a238). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
-   cases with the other nine, the same. */
+   image's destructor (swv_types.h, the procedural image; constructor swvProceduralImage_Construct). Its
+   tables stored again (0x0100206C at +0, 8 bytes on at +4, 0x34 bytes on, 0x010020A0, at the random
+   generator +0x48); its four 12-byte entries at +0x160 .. +0x184 destroyed from the last (swv_vec_dtor
+   from +0x184 down to +0x154, step -12, with swvProceduralImageEntry_Destroy; swv_vec_ctor constructs
+   them, FUN_010294dc each); the four array holders destroyed, the last first
+   (swvProceduralImage_DestroyArray on +0xb8, +0xa0, +0x88, +0x70, deleting 0); the random generator
+   (FUN_0102a6d8, 0); the Image2D part (FUN_01029914, the Image2D destructor, 0) and, when deleting is set,
+   the image freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102a22c). Evidence:
+   0x0102a198 - 0x0102a230 (`str r0, [r4]`, `add r1, r0, #8`, `add r0, r0, #0x34` / `str r0, [r4, #0x48]`,
+   `str r1, [r4, #4]`, `add r1, r4, #0x154` / `add r0, r4, #0x184` / `mvn r2, #0xb` / `bl 0x010003cc` with
+   r3 the entry destructor, four `bl 0x010299a0`, `bl 0x0102a6d8` on +0x48, `bl 0x01029914`, `cmp r5, #0` /
+   `bne 0x0102990c`; the literals 0x0102a234 / 0x0102a238). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the other nine, the same. */
 void swvProceduralImage_Destroy(uint8 *image,int32 deleting)
 
 {
@@ -42388,12 +42410,13 @@ void swvFactoryTable_RegisterTypes(uint8 *table)
 }
 
 /* ==== 0x0102F774  (file offset 0x2F774)  swvFactoryTable_RegisterExtraTypes ========================== */
-/* GUESS: name. Registers the "new" routines of the M3G object types 0x17 (FUN_0100e798, the procedural
-   image) and 0x18 (swvDepthImage_New, the DepthImage) past the file format's (swvFactoryTable_Register,
-   the second a tail jump; Ghidra had written it inline). Evidence: 0x0102f774 - 0x0102f7a0 (`ldr r2, [pc,
-   #0x20]` / `add r2, pc, r2` / `mov r1, #0x17` / `bl 0x01019f00`, `ldr r2, [pc, #0x14]` / `add r2, pc, r2`
-   / `mov r1, #0x18` / `b 0x01019f00`; the literals 0x0102f7a4 / 0x0102f7a8). Verified against the binary
-   under emulation (unicorn, callees stubbed): 4,000 cases with the others of its round, the same. */
+/* GUESS: name. Registers the "new" routines of the M3G object types 0x17 (swvProceduralImage_New, the
+   procedural image) and 0x18 (swvDepthImage_New, the DepthImage) past the file format's
+   (swvFactoryTable_Register, the second a tail jump; Ghidra had written it inline). Evidence: 0x0102f774 -
+   0x0102f7a0 (`ldr r2, [pc, #0x20]` / `add r2, pc, r2` / `mov r1, #0x17` / `bl 0x01019f00`, `ldr r2, [pc,
+   #0x14]` / `add r2, pc, r2` / `mov r1, #0x18` / `b 0x01019f00`; the literals 0x0102f7a4 / 0x0102f7a8).
+   Verified against the binary under emulation (unicorn, callees stubbed): 4,000 cases with the others of
+   its round, the same. */
 void swvFactoryTable_RegisterExtraTypes(uint8 *table)
 
 {
