@@ -5208,7 +5208,7 @@ int FUN_01006f8c(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefi
   
   iVar1 = swv_New_2(0x48);
   if (iVar1 != 0) {
-    FUN_01027b6c(iVar1);
+    swvImage2D_Construct((uint8 *)iVar1);
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
@@ -5317,7 +5317,7 @@ int FUN_01007164(int param_1)
   
   iVar1 = swv_New_2(0x40);
   if (iVar1 != 0) {
-    FUN_01027d0c(iVar1);
+    swvTexture2D_Construct((uint8 *)iVar1);
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
@@ -5357,7 +5357,7 @@ int FUN_01007210(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefi
   
   iVar1 = swv_New_2(0x38);
   if (iVar1 != 0) {
-    FUN_01027e10(iVar1);
+    swvAppearance_Construct((uint8 *)iVar1);
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
@@ -5459,7 +5459,7 @@ int FUN_010073c8(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
   
   iVar1 = swv_New_2(0x20);
   if (iVar1 != 0) {
-    FUN_010285fc(iVar1);
+    swvPolygonMode_Construct((uint8 *)iVar1);
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
@@ -5507,7 +5507,7 @@ int FUN_0100748c(int param_1)
   
   iVar1 = swv_New_2(0x58);
   if (iVar1 != 0) {
-    FUN_010286dc(iVar1);
+    swvVertexArray_Construct((uint8 *)iVar1);
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
@@ -5543,7 +5543,7 @@ int FUN_01007554(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefi
   
   iVar1 = swv_New_2(0xe4);
   if (iVar1 != 0) {
-    FUN_010287cc(iVar1);
+    swvMorphingMesh_Construct((uint8 *)iVar1);
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
@@ -5567,7 +5567,7 @@ int FUN_010075c4(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefi
   
   iVar1 = swv_New_2(0x78);
   if (iVar1 != 0) {
-    FUN_01028898(iVar1);
+    swvVertexBuffer_Construct((uint8 *)iVar1);
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
@@ -5592,7 +5592,7 @@ int FUN_01007624(int param_1)
   
   iVar1 = swv_New_2(0x28);
   if (iVar1 != 0) {
-    FUN_01028abc(iVar1);
+    swvAnimationTrack_Construct((uint8 *)iVar1);
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
@@ -5642,7 +5642,7 @@ int FUN_010076e0(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
   
   iVar1 = swv_New_2(0x3c);
   if (iVar1 != 0) {
-    FUN_01028b58(iVar1);
+    swvCompositingMode_Construct((uint8 *)iVar1);
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
@@ -5675,7 +5675,7 @@ int FUN_01007780(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
   
   iVar1 = swv_New_2(0x50);
   if (iVar1 != 0) {
-    FUN_01028cc8(iVar1);
+    swvKeyframeSequence_ConstructEmpty((uint8 *)iVar1);
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
@@ -5716,7 +5716,7 @@ int FUN_01007864(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
   
   iVar1 = swv_New_2(0x48);
   if (iVar1 != 0) {
-    FUN_010290c4(iVar1);
+    swvTriangleStripArray_Construct((uint8 *)iVar1);
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
@@ -5745,7 +5745,7 @@ int FUN_010078f4(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
   
   iVar1 = swv_New_2(0x34);
   if (iVar1 != 0) {
-    FUN_010291bc(iVar1);
+    swvAnimationController_Construct((uint8 *)iVar1);
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
@@ -5775,7 +5775,7 @@ int FUN_01007984(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
   
   iVar1 = swv_New_2(0x30);
   if (iVar1 != 0) {
-    FUN_010292b8(iVar1);
+    swvFog_Construct((uint8 *)iVar1);
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
@@ -5804,7 +5804,7 @@ int FUN_01007a0c(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefi
   
   iVar1 = swv_New_2(0xac);
   if (iVar1 != 0) {
-    FUN_01029304(iVar1);
+    swvMesh_Construct((uint8 *)iVar1);
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
@@ -5828,7 +5828,7 @@ int FUN_01007a7c(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefi
   
   iVar1 = swv_New_2(0x88);
   if (iVar1 != 0) {
-    FUN_0102950c(iVar1);
+    swvGroup_Construct((uint8 *)iVar1);
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
@@ -5889,7 +5889,7 @@ int FUN_01007b94(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
   
   iVar1 = swv_New_2(0xa0);
   if (iVar1 != 0) {
-    FUN_01029540(iVar1);
+    swvWorld_Construct((uint8 *)iVar1);
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
@@ -5930,7 +5930,7 @@ int FUN_01007c50(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
   
   iVar1 = swv_New_2(0xec);
   if (iVar1 != 0) {
-    FUN_010295ac(iVar1);
+    swvCamera_Construct((uint8 *)iVar1);
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
@@ -8189,7 +8189,7 @@ int FUN_01009ad0(void)
   *(int *)(iVar1 + 8) = iVar3;
   iVar3 = swv_New_2(0x3c);
   if (iVar3 != 0) {
-    FUN_01028b58(iVar3);
+    swvCompositingMode_Construct((uint8 *)iVar3);
   }
   *(int *)(iVar1 + 0x9a8) = iVar3;
   swv_Matrix4SetIdentity(iVar1 + 0xac);
@@ -11478,17 +11478,18 @@ void FUN_0100e4e8(undefined4 *param_1)
 /* ==== 0x0100E5B0  (file offset 0x0E5B0)  swvImage2D_New ============================================== */
 /* GUESS: name. The type factory's routine for type 10, the Image2D (swvFactoryTable_RegisterTypes
    registers it; swvFactory_New(10) jumps to it): a native Image2D, swv_New_2(0x48) (r1 set to 0, which
-   swv_New_2 does not read) and, when that is not NULL, its constructor FUN_01027b6c; returns it. Ghidra
-   had typed it int. Evidence: 0x0100e5b0 - 0x0100e5d0 (`mov r1, #0` / `mov r0, #0x48` / `bl 0x0102cbe0`,
-   `movs r4, r0` / `movne r0, r4` / `blne 0x01027b6c`, `mov r0, r4`). Verified against the binary under
-   emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same. */
+   swv_New_2 does not read) and, when that is not NULL, its constructor swvImage2D_Construct; returns it.
+   Ghidra had typed it int. Evidence: 0x0100e5b0 - 0x0100e5d0 (`mov r1, #0` / `mov r0, #0x48` / `bl
+   0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x01027b6c`, `mov r0, r4`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same.
+   */
 uint8 *swvImage2D_New(void)
 
 {
   uint8 *object = (uint8 *)swv_New_2(0x48);
 
   if (object != NULL)
-    FUN_01027b6c((int *)object);
+    swvImage2D_Construct(object);
   return object;
 }
 
@@ -11528,21 +11529,21 @@ uint8 *swvMaterial_New(void)
 /* ==== 0x0100E63C  (file offset 0x0E63C)  swvDepthImage_New =========================================== */
 /* GUESS: name. The type factory's routine for type 24, the DepthImage (swvFactory_New(24) jumps to it):
    swv_New_2(0x64) (r1 set to 0, which swv_New_2 does not read) and, when that gives an object, its
-   constructor written inline: the Image2D part (FUN_01027b6c), its two engine vtables 0x01001E64 and
-   0x01001E6C; the depth plane at +0x48, a halfword array built inline (vtable 0x01001FC0; the items, count
-   and capacity 0), the depth scale 1.0 (+0x58) and offset 0 (+0x5c), and +0x60 1 (swv_types.h DepthImage).
-   The object (NULL too) is returned. Ghidra had typed it int *. Evidence: 0x0100e63c - 0x0100e6a8 (`mov
-   r0, #0x64` / `bl 0x0102cbe0` / `movs r4, r0` / `beq`, `bl 0x01027b6c`, the two vtable stores, `str r1,
-   [r4, #0x4c]` .. `str r2, [r4, #0x48]`, `mov r0, #1` / `str r0, [r4, #0x60]`). Verified against the
-   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the
-   same. */
+   constructor written inline: the Image2D part (swvImage2D_Construct), its two engine vtables 0x01001E64
+   and 0x01001E6C; the depth plane at +0x48, a halfword array built inline (vtable 0x01001FC0; the items,
+   count and capacity 0), the depth scale 1.0 (+0x58) and offset 0 (+0x5c), and +0x60 1 (swv_types.h
+   DepthImage). The object (NULL too) is returned. Ghidra had typed it int *. Evidence: 0x0100e63c -
+   0x0100e6a8 (`mov r0, #0x64` / `bl 0x0102cbe0` / `movs r4, r0` / `beq`, `bl 0x01027b6c`, the two vtable
+   stores, `str r1, [r4, #0x4c]` .. `str r2, [r4, #0x48]`, `mov r0, #1` / `str r0, [r4, #0x60]`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
+   the same. */
 uint8 *swvDepthImage_New(void)
 
 {
   uint32 *image = (uint32 *)swv_New_2(100);
 
   if (image != NULL) {
-    FUN_01027b6c((int *)image);
+    swvImage2D_Construct(image);
     image[0] = DATA_AT_01001E64_OFFSET + 0x100e668;
     image[1] = DATA_AT_01001E6C_OFFSET + 0x100e674;
     image[0x13] = 0;
@@ -11559,51 +11560,54 @@ uint8 *swvDepthImage_New(void)
 /* ==== 0x0100E6B8  (file offset 0x0E6B8)  swvTexture2D_New ============================================ */
 /* GUESS: name. The type factory's routine for type 17, the Texture2D (swvFactoryTable_RegisterTypes
    registers it; swvFactory_New(17) jumps to it): a native Texture2D, swv_New_2(0x40) (r1 set to 0, which
-   swv_New_2 does not read) and, when that is not NULL, its constructor FUN_01027d0c; returns it. Ghidra
-   had typed it int. Evidence: 0x0100e6b8 - 0x0100e6d8 (`mov r1, #0` / `mov r0, #0x40` / `bl 0x0102cbe0`,
-   `movs r4, r0` / `movne r0, r4` / `blne 0x01027d0c`, `mov r0, r4`). Verified against the binary under
-   emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same. */
+   swv_New_2 does not read) and, when that is not NULL, its constructor swvTexture2D_Construct; returns it.
+   Ghidra had typed it int. Evidence: 0x0100e6b8 - 0x0100e6d8 (`mov r1, #0` / `mov r0, #0x40` / `bl
+   0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x01027d0c`, `mov r0, r4`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same.
+   */
 uint8 *swvTexture2D_New(void)
 
 {
   uint8 *object = (uint8 *)swv_New_2(0x40);
 
   if (object != NULL)
-    FUN_01027d0c((int *)object);
+    swvTexture2D_Construct(object);
   return object;
 }
 
 /* ==== 0x0100E6DC  (file offset 0x0E6DC)  swvTransform_New ============================================ */
 /* GUESS: name. The type factory's routine for type 27, the Transform (swvFactoryTable_RegisterTypes
    registers it; swvFactory_New(27) jumps to it): a native Transform, swv_New_2(0x50) (r1 set to 0, which
-   swv_New_2 does not read) and, when that is not NULL, its constructor FUN_01027d68; returns it. Ghidra
-   had typed it int. Evidence: 0x0100e6dc - 0x0100e6fc (`mov r1, #0` / `mov r0, #0x50` / `bl 0x0102cbe0`,
-   `movs r4, r0` / `movne r0, r4` / `blne 0x01027d68`, `mov r0, r4`). Verified against the binary under
-   emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same. */
+   swv_New_2 does not read) and, when that is not NULL, its constructor swvTransform_Construct; returns it.
+   Ghidra had typed it int. Evidence: 0x0100e6dc - 0x0100e6fc (`mov r1, #0` / `mov r0, #0x50` / `bl
+   0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x01027d68`, `mov r0, r4`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same.
+   */
 uint8 *swvTransform_New(void)
 
 {
   uint8 *object = (uint8 *)swv_New_2(0x50);
 
   if (object != NULL)
-    FUN_01027d68((int *)object);
+    swvTransform_Construct(object);
   return object;
 }
 
 /* ==== 0x0100E700  (file offset 0x0E700)  swvAppearance_New =========================================== */
 /* GUESS: name. The type factory's routine for type 3, the Appearance (swvFactoryTable_RegisterTypes
    registers it; swvFactory_New(3) jumps to it): a native Appearance, swv_New_2(0x38) (r1 set to 0, which
-   swv_New_2 does not read) and, when that is not NULL, its constructor FUN_01027e10; returns it. Ghidra
-   had typed it int. Evidence: 0x0100e700 - 0x0100e720 (`mov r1, #0` / `mov r0, #0x38` / `bl 0x0102cbe0`,
-   `movs r4, r0` / `movne r0, r4` / `blne 0x01027e10`, `mov r0, r4`). Verified against the binary under
-   emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same. */
+   swv_New_2 does not read) and, when that is not NULL, its constructor swvAppearance_Construct; returns
+   it. Ghidra had typed it int. Evidence: 0x0100e700 - 0x0100e720 (`mov r1, #0` / `mov r0, #0x38` / `bl
+   0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x01027e10`, `mov r0, r4`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same.
+   */
 uint8 *swvAppearance_New(void)
 
 {
   uint8 *object = (uint8 *)swv_New_2(0x38);
 
   if (object != NULL)
-    FUN_01027e10((int *)object);
+    swvAppearance_Construct(object);
   return object;
 }
 
@@ -11675,25 +11679,26 @@ uint8 *swvProceduralImage_New(void)
 /* ==== 0x0100E7EC  (file offset 0x0E7EC)  swvPolygonMode_New ========================================== */
 /* GUESS: name. The type factory's routine for type 8, the PolygonMode (swvFactoryTable_RegisterTypes
    registers it; swvFactory_New(8) jumps to it): a native PolygonMode, swv_New_2(0x20) (r1 set to 0, which
-   swv_New_2 does not read) and, when that is not NULL, its constructor FUN_010285fc; returns it. Ghidra
-   had typed it int. Evidence: 0x0100e7ec - 0x0100e80c (`mov r1, #0` / `mov r0, #0x20` / `bl 0x0102cbe0`,
-   `movs r4, r0` / `movne r0, r4` / `blne 0x010285fc`, `mov r0, r4`). Verified against the binary under
-   emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same. */
+   swv_New_2 does not read) and, when that is not NULL, its constructor swvPolygonMode_Construct; returns
+   it. Ghidra had typed it int. Evidence: 0x0100e7ec - 0x0100e80c (`mov r1, #0` / `mov r0, #0x20` / `bl
+   0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x010285fc`, `mov r0, r4`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same.
+   */
 uint8 *swvPolygonMode_New(void)
 
 {
   uint8 *object = (uint8 *)swv_New_2(0x20);
 
   if (object != NULL)
-    FUN_010285fc((int *)object);
+    swvPolygonMode_Construct(object);
   return object;
 }
 
 /* ==== 0x0100E810  (file offset 0x0E810)  swvSkinnedMesh_New ========================================== */
 /* GUESS: name. The type factory's routine for type 16, the SkinnedMesh (swvFactory_New(16) jumps to it):
    swv_New_2(0x114) (r1 set to 0, which swv_New_2 does not read) and, when that gives an object, its
-   constructor written inline: the Mesh part (FUN_01029304, as swvMesh_New), its two engine vtables stored,
-   the second 8 bytes past the first (the object's +4, the interface sub-object's) (0x0100212C,
+   constructor written inline: the Mesh part (swvMesh_Construct, as swvMesh_New), its two engine vtables
+   stored, the second 8 bytes past the first (the object's +4, the interface sub-object's) (0x0100212C,
    0x01002134), +0xac 0 (GUESS: the skeleton), then its engine arrays, each constructed
    (swvArray_Construct) and given its vtable: +0xb0 the bone entries (swvSkinBoneEntryArray, 0x01002614),
    +0xc0 the bones (swvSkinBoneArray, 0x01002600), +0xd0 the bone sets (swvSkinBoneSetArray, 0x0100263C),
@@ -11702,8 +11707,8 @@ uint8 *swvPolygonMode_New(void)
    returned. Ghidra had typed it int *. Evidence: 0x0100e810 - 0x0100e8e4 (`mov r0, #0x114` / `bl
    0x0102cbe0` / `movs r4, r0` / `beq`, `bl 0x01029304`, the two vtable stores, `str r0, [r4, #0xac]`, for
    each array `add r5, r4, #..` / `bl 0x01027cb4` / the vtable `str r0, [r5]`, the stores at +0xf0 ..
-   +0x100). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
-   the others of its round, the same. */
+   +0x100). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the
+   others of its round, the same. */
 uint8 *swvSkinnedMesh_New(void)
 
 {
@@ -11711,7 +11716,7 @@ uint8 *swvSkinnedMesh_New(void)
   uint32 vtable;
 
   if (mesh != NULL) {
-    FUN_01029304((int *)mesh);
+    swvMesh_Construct(mesh);
     vtable = DATA_AT_0100212C_OFFSET_2 + 0x100e83c;
     mesh[0] = vtable;
     mesh[1] = vtable + 8;
@@ -11737,89 +11742,90 @@ uint8 *swvSkinnedMesh_New(void)
 /* ==== 0x0100E900  (file offset 0x0E900)  swvVertexArray_New ========================================== */
 /* GUESS: name. The type factory's routine for type 20, the VertexArray (swvFactoryTable_RegisterTypes
    registers it; swvFactory_New(20) jumps to it): a native VertexArray, swv_New_2(0x58) (r1 set to 0, which
-   swv_New_2 does not read) and, when that is not NULL, its constructor FUN_010286dc; returns it. Ghidra
-   had typed it int. Evidence: 0x0100e900 - 0x0100e920 (`mov r1, #0` / `mov r0, #0x58` / `bl 0x0102cbe0`,
-   `movs r4, r0` / `movne r0, r4` / `blne 0x010286dc`, `mov r0, r4`). Verified against the binary under
-   emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same. */
+   swv_New_2 does not read) and, when that is not NULL, its constructor swvVertexArray_Construct; returns
+   it. Ghidra had typed it int. Evidence: 0x0100e900 - 0x0100e920 (`mov r1, #0` / `mov r0, #0x58` / `bl
+   0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x010286dc`, `mov r0, r4`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same.
+   */
 uint8 *swvVertexArray_New(void)
 
 {
   uint8 *object = (uint8 *)swv_New_2(0x58);
 
   if (object != NULL)
-    FUN_010286dc((int *)object);
+    swvVertexArray_Construct(object);
   return object;
 }
 
 /* ==== 0x0100E924  (file offset 0x0E924)  swvMorphingMesh_New ========================================= */
 /* GUESS: name. The type factory's routine for type 15, the MorphingMesh (swvFactoryTable_RegisterTypes
    registers it; swvFactory_New(15) jumps to it): a native MorphingMesh, swv_New_2(0xe4) (r1 set to 0,
-   which swv_New_2 does not read) and, when that is not NULL, its constructor FUN_010287cc; returns it.
-   Ghidra had typed it int. Evidence: 0x0100e924 - 0x0100e944 (`mov r1, #0` / `mov r0, #0xe4` / `bl
-   0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x010287cc`, `mov r0, r4`). Verified against the
-   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the
-   same. */
+   which swv_New_2 does not read) and, when that is not NULL, its constructor swvMorphingMesh_Construct;
+   returns it. Ghidra had typed it int. Evidence: 0x0100e924 - 0x0100e944 (`mov r1, #0` / `mov r0, #0xe4` /
+   `bl 0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x010287cc`, `mov r0, r4`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same.
+   */
 uint8 *swvMorphingMesh_New(void)
 
 {
   uint8 *object = (uint8 *)swv_New_2(0xe4);
 
   if (object != NULL)
-    FUN_010287cc((int *)object);
+    swvMorphingMesh_Construct(object);
   return object;
 }
 
 /* ==== 0x0100E948  (file offset 0x0E948)  swvVertexBuffer_New ========================================= */
 /* GUESS: name. The type factory's routine for type 21, the VertexBuffer (swvFactoryTable_RegisterTypes
    registers it; swvFactory_New(21) jumps to it): a native VertexBuffer, swv_New_2(0x78) (r1 set to 0,
-   which swv_New_2 does not read) and, when that is not NULL, its constructor FUN_01028898; returns it.
-   Ghidra had typed it int. Evidence: 0x0100e948 - 0x0100e968 (`mov r1, #0` / `mov r0, #0x78` / `bl
-   0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x01028898`, `mov r0, r4`). Verified against the
-   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the
-   same. */
+   which swv_New_2 does not read) and, when that is not NULL, its constructor swvVertexBuffer_Construct;
+   returns it. Ghidra had typed it int. Evidence: 0x0100e948 - 0x0100e968 (`mov r1, #0` / `mov r0, #0x78` /
+   `bl 0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x01028898`, `mov r0, r4`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same.
+   */
 uint8 *swvVertexBuffer_New(void)
 
 {
   uint8 *object = (uint8 *)swv_New_2(0x78);
 
   if (object != NULL)
-    FUN_01028898((int *)object);
+    swvVertexBuffer_Construct(object);
   return object;
 }
 
 /* ==== 0x0100E96C  (file offset 0x0E96C)  swvAnimationTrack_New ======================================= */
 /* GUESS: name. The type factory's routine for type 2, the AnimationTrack (swvFactoryTable_RegisterTypes
    registers it; swvFactory_New(2) jumps to it): a native AnimationTrack, swv_New_2(0x28) (r1 set to 0,
-   which swv_New_2 does not read) and, when that is not NULL, its constructor FUN_01028abc; returns it.
-   Ghidra had typed it int. Evidence: 0x0100e96c - 0x0100e98c (`mov r1, #0` / `mov r0, #0x28` / `bl
-   0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x01028abc`, `mov r0, r4`). Verified against the
-   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the
-   same. */
+   which swv_New_2 does not read) and, when that is not NULL, its constructor swvAnimationTrack_Construct;
+   returns it. Ghidra had typed it int. Evidence: 0x0100e96c - 0x0100e98c (`mov r1, #0` / `mov r0, #0x28` /
+   `bl 0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x01028abc`, `mov r0, r4`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same.
+   */
 uint8 *swvAnimationTrack_New(void)
 
 {
   uint8 *object = (uint8 *)swv_New_2(0x28);
 
   if (object != NULL)
-    FUN_01028abc((int *)object);
+    swvAnimationTrack_Construct(object);
   return object;
 }
 
 /* ==== 0x0100E990  (file offset 0x0E990)  swvCompositingMode_New ====================================== */
 /* GUESS: name. The type factory's routine for type 6, the CompositingMode (swvFactoryTable_RegisterTypes
    registers it; swvFactory_New(6) jumps to it): a native CompositingMode, swv_New_2(0x3c) (r1 set to 0,
-   which swv_New_2 does not read) and, when that is not NULL, its constructor FUN_01028b58; returns it.
-   Ghidra had typed it int. Evidence: 0x0100e990 - 0x0100e9b0 (`mov r1, #0` / `mov r0, #0x3c` / `bl
-   0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x01028b58`, `mov r0, r4`). Verified against the
-   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the
-   same. */
+   which swv_New_2 does not read) and, when that is not NULL, its constructor swvCompositingMode_Construct;
+   returns it. Ghidra had typed it int. Evidence: 0x0100e990 - 0x0100e9b0 (`mov r1, #0` / `mov r0, #0x3c` /
+   `bl 0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x01028b58`, `mov r0, r4`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the same.
+   */
 uint8 *swvCompositingMode_New(void)
 
 {
   uint8 *object = (uint8 *)swv_New_2(0x3c);
 
   if (object != NULL)
-    FUN_01028b58((int *)object);
+    swvCompositingMode_Construct(object);
   return object;
 }
 
@@ -11875,18 +11881,18 @@ void swvRayIntersection_New(undefined4 param_1,undefined4 param_2,undefined4 par
 /* ==== 0x0100EA80  (file offset 0x0EA80)  swvKeyframeSequence_New ===================================== */
 /* GUESS: name. The type factory's routine for type 19, the KeyframeSequence (swvFactoryTable_RegisterTypes
    registers it; swvFactory_New(19) jumps to it): a native KeyframeSequence, swv_New_2(0x50) (r1 set to 0,
-   which swv_New_2 does not read) and, when that is not NULL, its constructor FUN_01028cc8; returns it.
-   Ghidra had typed it int. Evidence: 0x0100ea80 - 0x0100eaa0 (`mov r1, #0` / `mov r0, #0x50` / `bl
-   0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x01028cc8`, `mov r0, r4`). Verified against the
-   binary under emulation (unicorn, callees stubbed): 3,600 cases with the others of its round, the
-   same. */
+   which swv_New_2 does not read) and, when that is not NULL, its constructor
+   swvKeyframeSequence_ConstructEmpty; returns it. Ghidra had typed it int. Evidence: 0x0100ea80 -
+   0x0100eaa0 (`mov r1, #0` / `mov r0, #0x50` / `bl 0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne
+   0x01028cc8`, `mov r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,600 cases with the others of its round, the same. */
 uint8 *swvKeyframeSequence_New(void)
 
 {
   uint8 *object = (uint8 *)swv_New_2(0x50);
 
   if (object != NULL)
-    FUN_01028cc8((int *)object);
+    swvKeyframeSequence_ConstructEmpty(object);
   return object;
 }
 
@@ -11894,17 +11900,17 @@ uint8 *swvKeyframeSequence_New(void)
 /* GUESS: name. The type factory's routine for type 11, the TriangleStripArray
    (swvFactoryTable_RegisterTypes registers it; swvFactory_New(11) jumps to it): a native
    TriangleStripArray, swv_New_2(0x48) (r1 set to 0, which swv_New_2 does not read) and, when that is not
-   NULL, its constructor FUN_010290c4; returns it. Ghidra had typed it int. Evidence: 0x0100eaa4 -
-   0x0100eac4 (`mov r1, #0` / `mov r0, #0x48` / `bl 0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne
-   0x010290c4`, `mov r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed):
-   3,600 cases with the others of its round, the same. */
+   NULL, its constructor swvTriangleStripArray_Construct; returns it. Ghidra had typed it int. Evidence:
+   0x0100eaa4 - 0x0100eac4 (`mov r1, #0` / `mov r0, #0x48` / `bl 0x0102cbe0`, `movs r4, r0` / `movne r0,
+   r4` / `blne 0x010290c4`, `mov r0, r4`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,600 cases with the others of its round, the same. */
 uint8 *swvTriangleStripArray_New(void)
 
 {
   uint8 *object = (uint8 *)swv_New_2(0x48);
 
   if (object != NULL)
-    FUN_010290c4((int *)object);
+    swvTriangleStripArray_Construct(object);
   return object;
 }
 
@@ -11912,24 +11918,24 @@ uint8 *swvTriangleStripArray_New(void)
 /* GUESS: name. The type factory's routine for type 1, the AnimationController
    (swvFactoryTable_RegisterTypes registers it; swvFactory_New(1) jumps to it): a native
    AnimationController, swv_New_2(0x34) (r1 set to 0, which swv_New_2 does not read) and, when that is not
-   NULL, its constructor FUN_010291bc; returns it. Ghidra had typed it int. Evidence: 0x0100eac8 -
-   0x0100eae8 (`mov r1, #0` / `mov r0, #0x34` / `bl 0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne
-   0x010291bc`, `mov r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed):
-   3,600 cases with the others of its round, the same. */
+   NULL, its constructor swvAnimationController_Construct; returns it. Ghidra had typed it int. Evidence:
+   0x0100eac8 - 0x0100eae8 (`mov r1, #0` / `mov r0, #0x34` / `bl 0x0102cbe0`, `movs r4, r0` / `movne r0,
+   r4` / `blne 0x010291bc`, `mov r0, r4`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,600 cases with the others of its round, the same. */
 uint8 *swvAnimationController_New(void)
 
 {
   uint8 *object = (uint8 *)swv_New_2(0x34);
 
   if (object != NULL)
-    FUN_010291bc((int *)object);
+    swvAnimationController_Construct(object);
   return object;
 }
 
 /* ==== 0x0100EAEC  (file offset 0x0EAEC)  swvFog_New ================================================== */
 /* GUESS: name. The type factory's routine for type 7, the Fog (swvFactoryTable_RegisterTypes registers it;
    swvFactory_New(7) jumps to it): a native Fog, swv_New_2(0x30) (r1 set to 0, which swv_New_2 does not
-   read) and, when that is not NULL, its constructor FUN_010292b8; returns it. Ghidra had typed it int.
+   read) and, when that is not NULL, its constructor swvFog_Construct; returns it. Ghidra had typed it int.
    Evidence: 0x0100eaec - 0x0100eb0c (`mov r1, #0` / `mov r0, #0x30` / `bl 0x0102cbe0`, `movs r4, r0` /
    `movne r0, r4` / `blne 0x010292b8`, `mov r0, r4`). Verified against the binary under emulation (unicorn,
    callees stubbed): 3,600 cases with the others of its round, the same. */
@@ -11939,25 +11945,25 @@ uint8 *swvFog_New(void)
   uint8 *object = (uint8 *)swv_New_2(0x30);
 
   if (object != NULL)
-    FUN_010292b8((int *)object);
+    swvFog_Construct(object);
   return object;
 }
 
 /* ==== 0x0100EB10  (file offset 0x0EB10)  swvMesh_New ================================================= */
 /* GUESS: name. The type factory's routine for type 14, the Mesh (swvFactoryTable_RegisterTypes registers
    it; swvFactory_New(14) jumps to it): a native Mesh, swv_New_2(0xac) (r1 set to 0, which swv_New_2 does
-   not read) and, when that is not NULL, its constructor FUN_01029304 (the SkinnedMesh's swvSkinnedMesh_New
-   builds on the same constructor); returns it. Ghidra had typed it int. Evidence: 0x0100eb10 - 0x0100eb30
-   (`mov r1, #0` / `mov r0, #0xac` / `bl 0x0102cbe0`, `movs r4, r0` / `movne r0, r4` / `blne 0x01029304`,
-   `mov r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed): 3,600 cases
-   with the others of its round, the same. */
+   not read) and, when that is not NULL, its constructor swvMesh_Construct (the SkinnedMesh's
+   swvSkinnedMesh_New builds on the same constructor); returns it. Ghidra had typed it int. Evidence:
+   0x0100eb10 - 0x0100eb30 (`mov r1, #0` / `mov r0, #0xac` / `bl 0x0102cbe0`, `movs r4, r0` / `movne r0,
+   r4` / `blne 0x01029304`, `mov r0, r4`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,600 cases with the others of its round, the same. */
 uint8 *swvMesh_New(void)
 
 {
   uint8 *object = (uint8 *)swv_New_2(0xac);
 
   if (object != NULL)
-    FUN_01029304((int *)object);
+    swvMesh_Construct(object);
   return object;
 }
 
@@ -11980,25 +11986,25 @@ uint8 *swvExternalReference_New(void)
 /* ==== 0x0100EB58  (file offset 0x0EB58)  swvGroup_New ================================================ */
 /* GUESS: name. The type factory's routine for type 9, the Group (swvFactoryTable_RegisterTypes registers
    it; swvFactory_New(9) jumps to it): a native Group, swv_New_2(0x88) (r1 set to 0, which swv_New_2 does
-   not read) and, when that is not NULL, its constructor FUN_0102950c; returns it. Ghidra had typed it int.
-   Evidence: 0x0100eb58 - 0x0100eb78 (`mov r1, #0` / `mov r0, #0x88` / `bl 0x0102cbe0`, `movs r4, r0` /
-   `movne r0, r4` / `blne 0x0102950c`, `mov r0, r4`). Verified against the binary under emulation (unicorn,
-   callees stubbed): 3,600 cases with the others of its round, the same. */
+   not read) and, when that is not NULL, its constructor swvGroup_Construct; returns it. Ghidra had typed
+   it int. Evidence: 0x0100eb58 - 0x0100eb78 (`mov r1, #0` / `mov r0, #0x88` / `bl 0x0102cbe0`, `movs r4,
+   r0` / `movne r0, r4` / `blne 0x0102950c`, `mov r0, r4`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,600 cases with the others of its round, the same. */
 uint8 *swvGroup_New(void)
 
 {
   uint8 *object = (uint8 *)swv_New_2(0x88);
 
   if (object != NULL)
-    FUN_0102950c((int *)object);
+    swvGroup_Construct(object);
   return object;
 }
 
 /* ==== 0x0100EB7C  (file offset 0x0EB7C)  swvLight_New ================================================ */
 /* GUESS: name. The type factory's routine for type 12, the Light (swvFactory_New(12) jumps to it):
    swv_New_2(0xac) (r1 set to 0, which swv_New_2 does not read) and, when that gives an object, its
-   constructor written inline: the Node part (FUN_01029370), its two engine vtables stored, the second 8
-   bytes past the first (the object's +4, the interface sub-object's) (0x01002790, 0x01002798), then
+   constructor written inline: the Node part (swvNode_Construct), its two engine vtables stored, the second
+   8 bytes past the first (the object's +4, the interface sub-object's) (0x01002790, 0x01002798), then
    JSR-184 1.1, Light()'s defaults (swv_types.h Light): white 0xffffff (+0x94), the intensity 1.0 (+0x98),
    the spot angle 45.0 (+0x9c, 0x42340000) and exponent 0 (+0xa0), DIRECTIONAL 0x81 (+0xa4), +0xa8 1, and
    the attenuation 1, 0, 0 (+0x88 .. +0x90). The object (NULL too) is returned. Ghidra had typed it int *.
@@ -12013,7 +12019,7 @@ uint8 *swvLight_New(void)
   uint32 vtable;
 
   if (light != NULL) {
-    FUN_01029370((int *)light);
+    swvNode_Construct(light);
     vtable = DATA_AT_01002790_OFFSET_2 + 0x100eba8;
     light[0] = vtable;
     light[0x25] = 0xffffff;
@@ -12033,42 +12039,42 @@ uint8 *swvLight_New(void)
 /* ==== 0x0100EBF8  (file offset 0x0EBF8)  swvWorld_New ================================================ */
 /* GUESS: name. The type factory's routine for type 22, the World (swvFactoryTable_RegisterTypes registers
    it; swvFactory_New(22) jumps to it): a native World, swv_New_2(0xa0) (r1 set to 0, which swv_New_2 does
-   not read) and, when that is not NULL, its constructor FUN_01029540; returns it. Ghidra had typed it int.
-   Evidence: 0x0100ebf8 - 0x0100ec18 (`mov r1, #0` / `mov r0, #0xa0` / `bl 0x0102cbe0`, `movs r4, r0` /
-   `movne r0, r4` / `blne 0x01029540`, `mov r0, r4`). Verified against the binary under emulation (unicorn,
-   callees stubbed): 3,600 cases with the others of its round, the same. */
+   not read) and, when that is not NULL, its constructor swvWorld_Construct; returns it. Ghidra had typed
+   it int. Evidence: 0x0100ebf8 - 0x0100ec18 (`mov r1, #0` / `mov r0, #0xa0` / `bl 0x0102cbe0`, `movs r4,
+   r0` / `movne r0, r4` / `blne 0x01029540`, `mov r0, r4`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,600 cases with the others of its round, the same. */
 uint8 *swvWorld_New(void)
 
 {
   uint8 *object = (uint8 *)swv_New_2(0xa0);
 
   if (object != NULL)
-    FUN_01029540((int *)object);
+    swvWorld_Construct(object);
   return object;
 }
 
 /* ==== 0x0100EC1C  (file offset 0x0EC1C)  swvCamera_New =============================================== */
 /* GUESS: name. The type factory's routine for type 5, the Camera (swvFactoryTable_RegisterTypes registers
    it; swvFactory_New(5) jumps to it): a native Camera, swv_New_2(0xec) (r1 set to 0, which swv_New_2 does
-   not read) and, when that is not NULL, its constructor FUN_010295ac; returns it. Ghidra had typed it int.
-   Evidence: 0x0100ec1c - 0x0100ec3c (`mov r1, #0` / `mov r0, #0xec` / `bl 0x0102cbe0`, `movs r4, r0` /
-   `movne r0, r4` / `blne 0x010295ac`, `mov r0, r4`). Verified against the binary under emulation (unicorn,
-   callees stubbed): 3,600 cases with the others of its round, the same. */
+   not read) and, when that is not NULL, its constructor swvCamera_Construct; returns it. Ghidra had typed
+   it int. Evidence: 0x0100ec1c - 0x0100ec3c (`mov r1, #0` / `mov r0, #0xec` / `bl 0x0102cbe0`, `movs r4,
+   r0` / `movne r0, r4` / `blne 0x010295ac`, `mov r0, r4`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,600 cases with the others of its round, the same. */
 uint8 *swvCamera_New(void)
 
 {
   uint8 *object = (uint8 *)swv_New_2(0xec);
 
   if (object != NULL)
-    FUN_010295ac((int *)object);
+    swvCamera_Construct(object);
   return object;
 }
 
 /* ==== 0x0100EC40  (file offset 0x0EC40)  swvSprite3D_New ============================================= */
 /* GUESS: name. The type factory's routine for type 18, the Sprite3D (swvFactory_New(18) jumps to it):
    swv_New_2(0xa4) (r1 set to 0, which swv_New_2 does not read) and, when that gives an object, its
-   constructor written inline: the Node part (FUN_01029370), its two engine vtables stored, the second 8
-   bytes past the first (the object's +4, the interface sub-object's) (0x01002850, 0x01002858), then its
+   constructor written inline: the Node part (swvNode_Construct), its two engine vtables stored, the second
+   8 bytes past the first (the object's +4, the interface sub-object's) (0x01002850, 0x01002858), then its
    own fields 0 (swv_types.h Sprite3D: the crop, the image, the appearance, scaled; +0x88 .. +0xa0). The
    object (NULL too) is returned. Ghidra had typed it int *. Evidence: 0x0100ec40 - 0x0100ec98 (`mov r0,
    #0xa4` / `bl 0x0102cbe0` / `movs r4, r0` / `beq`, `bl 0x01029370`, `str r0, [r4]` / `add r0, r0, #8` /
@@ -12081,7 +12087,7 @@ uint8 *swvSprite3D_New(void)
   uint32 vtable;
 
   if (sprite != NULL) {
-    FUN_01029370((int *)sprite);
+    swvNode_Construct(sprite);
     vtable = DATA_AT_01002850_OFFSET_2 + 0x100ec6c;
     sprite[0] = vtable;
     sprite[1] = vtable + 8;
@@ -13137,8 +13143,8 @@ undefined4 FUN_0100fac0(int param_1)
    swvMorphingMesh_AddWeighted, the base last with weight 1 - their sum (JSR-184 1.1, MorphingMesh: R = B +
    sum wi (Ti - B), the same; its targets' rules, the same arrays, vertex counts, components and component
    sizes, are the -1300 checks); the sums (x.8) rounded into the morphed VertexBuffer's array for the
-   attribute (+0xb0; a new VertexArray, FUN_010286dc, when it has none) by swvVertexArray_SetFixed,
-   saturated for the colours (attribute 1). Returns that array. */
+   attribute (+0xb0; a new VertexArray, swvVertexArray_Construct, when it has none) by
+   swvVertexArray_SetFixed, saturated for the colours (attribute 1). Returns that array. */
 int swvMorphingMesh_BlendAttribute(int param_1,int param_2)
 
 {
@@ -13213,7 +13219,7 @@ int swvMorphingMesh_BlendAttribute(int param_1,int param_2)
       iVar3 = swv_New_2(0x58);
       local_30 = iVar3;
       if (iVar3 != 0) {
-        FUN_010286dc(iVar3);
+        swvVertexArray_Construct((uint8 *)iVar3);
         uVar6 = (undefined4)swv_CleanupStack();
         swvCleanupStack_Push((uint8 *)uVar6,iVar3);
       }
@@ -13683,10 +13689,10 @@ int32 swvObject3D_References(uint8 *object,int32 max,uint8 **out)
 /* ==== 0x010104F0  (file offset 0x104F0)  FUN_010104f0 ================================================ */
 /* GUESS (not yet rewritten): a MorphingMesh's morphed VertexBuffer, made again when +0xac is set: error
    -1300 when its own buffer (swvMesh_VertexBuffer) has no positions; a new VertexBuffer at +0xb0 the first
-   time (0x78 bytes, FUN_01028898); then each attribute blended (swvMorphingMesh_BlendAttribute) and set
-   into it: the positions (swvVertexBuffer_SetPositionsValue), the normals (attribute 2,
-   swvVertexBuffer_SetNormalsValue), the colours (attribute 1, swvVertexBuffer_SetColorsValue) and the
-   texture coordinates (swvVertexBuffer_SetTexCoordsValue). */
+   time (0x78 bytes, swvVertexBuffer_Construct); then each attribute blended
+   (swvMorphingMesh_BlendAttribute) and set into it: the positions (swvVertexBuffer_SetPositionsValue), the
+   normals (attribute 2, swvVertexBuffer_SetNormalsValue), the colours (attribute 1,
+   swvVertexBuffer_SetColorsValue) and the texture coordinates (swvVertexBuffer_SetTexCoordsValue). */
 undefined4 FUN_010104f0(int param_1)
 
 {
@@ -13707,7 +13713,7 @@ undefined4 FUN_010104f0(int param_1)
     if (*(int *)(param_1 + 0xb0) == 0) {
       iVar2 = swv_New_2(0x78);
       if (iVar2 != 0) {
-        FUN_01028898(iVar2);
+        swvVertexBuffer_Construct((uint8 *)iVar2);
       }
       *(int *)(param_1 + 0xb0) = iVar2;
       *(int *)(iVar2 + 8) = *(int *)(iVar2 + 8) + 1;
@@ -13908,15 +13914,16 @@ int FUN_01010924(int param_1,int param_2)
 /* ==== 0x01010938  (file offset 0x10938)  swvSkinnedMesh_SkinnedBuffer ================================ */
 /* GUESS (not yet rewritten): name. A SkinnedMesh's skinned VertexBuffer (+0x100, returned), its positions
    made again when +0xf8 is set: error -1300 when its own buffer (swvMesh_VertexBuffer) has no positions;
-   the first time a new VertexBuffer (FUN_01028898) with a new 16-bit positions array (FUN_010286dc,
-   swvVertexArray_InitValue with component size 2, swvVertexBuffer_SetPositionsValue); its default colour
-   copied from the mesh's buffer; the bone sets (swvSkin_BuildBoneSets), and each vertex's position read as
-   floats (swvVertexArray_GetComponent, swv_fflt), transformed by its bone set's matrix
-   (swvSkinnedMesh_BoneSetMatrix, with the mesh buffer's position scale and bias) into the work buffer
-   (+0x104, x, y, z floats a vertex; JSR-184 1.1, SkinnedMesh: v' = sum w M B v). Then made 16-bit again:
-   the scale the largest magnitude over 32767.0 (0x46FFFE00), each value times its inverse made an integer
-   (swv_ffix) and stored (swvVertexArray_SetComponent), the buffer's position scale (+0x44) set to it and
-   its bias (+0x38) to 0, 0, 0 (the engine's choice: the spec leaves the result's form open). */
+   the first time a new VertexBuffer (swvVertexBuffer_Construct) with a new 16-bit positions array
+   (swvVertexArray_Construct, swvVertexArray_InitValue with component size 2,
+   swvVertexBuffer_SetPositionsValue); its default colour copied from the mesh's buffer; the bone sets
+   (swvSkin_BuildBoneSets), and each vertex's position read as floats (swvVertexArray_GetComponent,
+   swv_fflt), transformed by its bone set's matrix (swvSkinnedMesh_BoneSetMatrix, with the mesh buffer's
+   position scale and bias) into the work buffer (+0x104, x, y, z floats a vertex; JSR-184 1.1,
+   SkinnedMesh: v' = sum w M B v). Then made 16-bit again: the scale the largest magnitude over 32767.0
+   (0x46FFFE00), each value times its inverse made an integer (swv_ffix) and stored
+   (swvVertexArray_SetComponent), the buffer's position scale (+0x44) set to it and its bias (+0x38) to 0,
+   0, 0 (the engine's choice: the spec leaves the result's form open). */
 /* WARNING: Removing unreachable block (ram,0x01010a24) */
 /* WARNING: Removing unreachable block (ram,0x01010a30) */
 
@@ -13956,13 +13963,13 @@ undefined4 swvSkinnedMesh_SkinnedBuffer(int param_1)
     if (*(int *)(param_1 + 0x100) == 0) {
       iVar3 = swv_New_2(0x78);
       if (iVar3 != 0) {
-        FUN_01028898(iVar3);
+        swvVertexBuffer_Construct((uint8 *)iVar3);
       }
       *(int *)(param_1 + 0x100) = iVar3;
       *(int *)(iVar3 + 8) = *(int *)(iVar3 + 8) + 1;
       iVar3 = swv_New_2(0x58);
       if (iVar3 != 0) {
-        FUN_010286dc(iVar3);
+        swvVertexArray_Construct((uint8 *)iVar3);
         uVar4 = (undefined4)swv_CleanupStack();
         swvCleanupStack_Push((uint8 *)uVar4,iVar3);
       }
@@ -16016,18 +16023,19 @@ uint8 *swvCleanupStack_Create(void)
    components at +0x1c (swv_New(0x70): the translation 0, the scale 1, 1, 1 at +0xc, the orientation
    quaternion (0, 0, 0, 1) at +0x18, at +0x28 the identity matrix, at +0x2c its composite matrix set to the
    identity with the classification word +0x6c 0x20; an object starts pointing to them and copies them on
-   its first change, FUN_01028a7c / FUN_01023944); then the type factory table (swvFactoryTable_Create).
-   The scale and the matrix pointer are stored whether or not swv_New gave the object (the binary does not
-   test it there; swv_New throws instead of returning NULL). When the frame catches an error, its code goes
-   to the engine state's +0x24 and the engine is torn down (swv_EngineShutdown), 0; it is torn down too, 0,
-   without memory or error handling. Ghidra had made it undefined4. Evidence: 0x010130ac - 0x01013210 (`sub
-   sp, sp, #0x88`, `mov r0, #0x3c` / `bl 0x0102cbfc`, the zero stores and `mvn r2, #0` / `str r2, [r0,
-   #0x14]`, `bl 0x0102ece8` / `bl 0x010127a4` / `cmp r0, #0` / `bne`, `bl 0x01026380` / `mov r0, #0`, `mov
-   r0, sp` / `bl 0x01025e98` / `bl 0x01000500` / `movs r4, r0` / `bne`, `bl 0x0100500c`, `mov r0, #0x44` /
-   `bl 0x0102cc00` / `movne r1, #0x3f` / `blne 0x01029620`, `str r4, [r0, #0x20]`, `mov r0, #0x70` / `bl
-   0x0102cc00` / `beq 0x010131c4`, the stores, `add r0, r4, #0x2c` / `bl 0x01012568`, `str r4, [r0,
-   #0x1c]`, `bl 0x010098fc`, `bl 0x01026298`, the catch `str r4, [r0, #0x24]` / `bl 0x01026380` / `mov r5,
-   #0`). Verified against the binary under emulation (unicorn, callees stubbed): 1,500 cases, the same. */
+   its first change, swvTransformable_Construct / FUN_01023944); then the type factory table
+   (swvFactoryTable_Create). The scale and the matrix pointer are stored whether or not swv_New gave the
+   object (the binary does not test it there; swv_New throws instead of returning NULL). When the frame
+   catches an error, its code goes to the engine state's +0x24 and the engine is torn down
+   (swv_EngineShutdown), 0; it is torn down too, 0, without memory or error handling. Ghidra had made it
+   undefined4. Evidence: 0x010130ac - 0x01013210 (`sub sp, sp, #0x88`, `mov r0, #0x3c` / `bl 0x0102cbfc`,
+   the zero stores and `mvn r2, #0` / `str r2, [r0, #0x14]`, `bl 0x0102ece8` / `bl 0x010127a4` / `cmp r0,
+   #0` / `bne`, `bl 0x01026380` / `mov r0, #0`, `mov r0, sp` / `bl 0x01025e98` / `bl 0x01000500` / `movs
+   r4, r0` / `bne`, `bl 0x0100500c`, `mov r0, #0x44` / `bl 0x0102cc00` / `movne r1, #0x3f` / `blne
+   0x01029620`, `str r4, [r0, #0x20]`, `mov r0, #0x70` / `bl 0x0102cc00` / `beq 0x010131c4`, the stores,
+   `add r0, r4, #0x2c` / `bl 0x01012568`, `str r4, [r0, #0x1c]`, `bl 0x010098fc`, `bl 0x01026298`, the
+   catch `str r4, [r0, #0x24]` / `bl 0x01026380` / `mov r5, #0`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 1,500 cases, the same. */
 int32 swv_EngineStartup(void)
 
 {
@@ -18908,7 +18916,7 @@ LAB_01016740:
         }
         iVar3 = swv_New_2(0x50);
         if (iVar3 != 0) {
-          FUN_01027d68(iVar3);
+          swvTransform_Construct((uint8 *)iVar3);
         }
         uVar19 = 1;
         local_78[0] = iVar3;
@@ -25442,16 +25450,16 @@ void swvM3G_ReadHeader(uint8 *header,uint8 *stream)
 /* ==== 0x0101EAFC  (file offset 0x1EAFC)  swvM3G_ReadMorphingMesh ===================================== */
 /* GUESS: name. M3G file format section 11.17, MorphingMesh (ObjectType 15): reads the record into the
    native MorphingMesh mesh: the Mesh part (swvM3G_ReadMesh), morphTargetCount (FUN_01019698 with 8 bytes
-   an element), the morph-target array (+0xc4, its data +0xc8) sized (FUN_01023184) and, for a count
-   above 0, zeroed (thunk_swv_memset), the weight array (+0xd4, its data +0xd8; swvMorphingMesh_Weights)
-   sized; then each target's morphTarget (a VertexBuffer, FUN_01019888 with 21; error -1202, the file is
-   bad, for none), kept by FUN_01004848 (a reference assignment on the interface pointers, +4), and its
-   initialWeight (Float32, FUN_01019a0c). The class's M3G reader: slot +0x4 of its engine vtable
-   0x010021C4 (constructor FUN_010287cc on the Mesh constructor FUN_01029304, made by swvMorphingMesh_New
-   through the factory swvFactory_New), called by FUN_01017bc4 for each record of the type. A routine
-   Ghidra has no function for, reached only through that vtable, written from its disassembly
-   (0x0101eafc - 0x0101ebc0). Evidence: `cmp r6, #0` / `lslgt r2, r6, #2` / `blgt 0x01039df0` (the
-   weight array sized either way); the `blt` loop loading the target before FUN_01019888 and reloading
+   an element), the morph-target array (+0xc4, its data +0xc8) sized (FUN_01023184) and, for a count above
+   0, zeroed (thunk_swv_memset), the weight array (+0xd4, its data +0xd8; swvMorphingMesh_Weights) sized;
+   then each target's morphTarget (a VertexBuffer, FUN_01019888 with 21; error -1202, the file is bad, for
+   none), kept by FUN_01004848 (a reference assignment on the interface pointers, +4), and its
+   initialWeight (Float32, FUN_01019a0c). The class's M3G reader: slot +0x4 of its engine vtable 0x010021C4
+   (constructor swvMorphingMesh_Construct on the Mesh constructor swvMesh_Construct, made by
+   swvMorphingMesh_New through the factory swvFactory_New), called by FUN_01017bc4 for each record of the
+   type. A routine Ghidra has no function for, reached only through that vtable, written from its
+   disassembly (0x0101eafc - 0x0101ebc0). Evidence: `cmp r6, #0` / `lslgt r2, r6, #2` / `blgt 0x01039df0`
+   (the weight array sized either way); the `blt` loop loading the target before FUN_01019888 and reloading
    +0xc8 / +0xd8 after the calls. */
 void swvM3G_ReadMorphingMesh(uint8 *mesh,uint8 *stream)
 
@@ -25495,12 +25503,12 @@ void swvM3G_ReadMorphingMesh(uint8 *mesh,uint8 *stream)
    +0x70 + 4i; the others are read and dropped (the spec asks for an error). Each array after the first one
    set must have the same vertex count, else -1202. Positions, colours and texture coordinates are stored
    directly, without the swvVertexBuffer_Set*Value checks. The class's M3G reader: slot +0x4 of its engine
-   vtable 0x01002210 (constructor FUN_01028898, made by swvVertexBuffer_New through the factory
-   swvFactory_New), called by FUN_01017bc4 for each record of the type. A routine Ghidra had no function
-   for, reached only through that vtable, written from its disassembly (0x0101ebc8 - 0x0101ee00). Evidence:
-   `push {r1-r3, ...}` the bias buffer at sp (`str r0, [sp]`, `[sp, #4]`, `[sp, #8]` with 0 before the
-   loop), `mov r1, sp` / `bl 0x010279d0`; `cmp r7, #1` / `bne` before each count check (r7: the vertex
-   count set); `cmp r6, #2` / `bge` past the kept part. */
+   vtable 0x01002210 (constructor swvVertexBuffer_Construct, made by swvVertexBuffer_New through the
+   factory swvFactory_New), called by FUN_01017bc4 for each record of the type. A routine Ghidra had no
+   function for, reached only through that vtable, written from its disassembly (0x0101ebc8 - 0x0101ee00).
+   Evidence: `push {r1-r3, ...}` the bias buffer at sp (`str r0, [sp]`, `[sp, #4]`, `[sp, #8]` with 0
+   before the loop), `mov r1, sp` / `bl 0x010279d0`; `cmp r7, #1` / `bne` before each count check (r7: the
+   vertex count set); `cmp r6, #2` / `bge` past the kept part. */
 void swvM3G_ReadVertexBuffer(uint8 *buffer,uint8 *stream)
 
 {
@@ -25696,11 +25704,11 @@ void swvM3G_ReadAnimationTrack(uint8 *track,uint8 *stream)
    strictly between its bounds, else -1202, the file is bad), the alphaThreshold (+0x30: the Byte,
    FUN_01019640, as a float divided by 255, so 0xff is 1.0; swv_fflt, swv_fdiv), depthOffsetFactor (+0x34)
    and depthOffsetUnits (+0x38) (Float32s, FUN_01019a0c). The class's M3G reader: slot +0x4 of its engine
-   vtable 0x010022EC (constructor FUN_01028b58, made by swvCompositingMode_New through the factory
-   swvFactory_New), called by FUN_01017bc4 for each record of the type. A routine Ghidra has no function
-   for, reached only through that vtable, written from its disassembly (0x0101f024 - 0x0101f0a8). Evidence:
-   `mov r2, #0x45` / `mov r1, #0x3f` / `bl 0x010196cc`; `bl 0x01019640` / `bl 0x0103f500` / `ldr r1, [pc,
-   #0x20]` (0x437f0000, 255.0, at 0x0101f0ac) / `bl 0x0103f250`. */
+   vtable 0x010022EC (constructor swvCompositingMode_Construct, made by swvCompositingMode_New through the
+   factory swvFactory_New), called by FUN_01017bc4 for each record of the type. A routine Ghidra has no
+   function for, reached only through that vtable, written from its disassembly (0x0101f024 - 0x0101f0a8).
+   Evidence: `mov r2, #0x45` / `mov r1, #0x3f` / `bl 0x010196cc`; `bl 0x01019640` / `bl 0x0103f500` / `ldr
+   r1, [pc, #0x20]` (0x437f0000, 255.0, at 0x0101f0ac) / `bl 0x0103f250`. */
 void swvM3G_ReadCompositingMode(uint8 *mode,uint8 *stream)
 
 {
@@ -25938,12 +25946,12 @@ void swvM3G_ReadTriangleStripArray(uint8 *strips,uint8 *stream)
    start is after the end (signed; setActiveInterval's check), then referenceSequenceTime (+0x24, Float32)
    and referenceWorldTime (+0x28, Int32): the spec's fields in its order, at the offsets
    swvAnimationController_SetSpeedValue, _SetWeightValue, _SetActiveIntervalValue and _SetPositionValue
-   use. The class's M3G reader: slot +0x4 of its engine vtable 0x0100248C (constructor FUN_010291bc, made
-   by swvAnimationController_New through the factory swvFactory_New), called by FUN_01017bc4 for each
-   record of the type. A routine Ghidra had no function for, reached only through that vtable, written from
-   its disassembly (0x0101f640 - 0x0101f6bc). Evidence: `ldr r6, [pc, #0x6c]` (-1202, 0x0101f6c0), `mov r1,
-   #0` / `bl 0x0103f534` (swv_fcmp_b: unordered leaves C clear) / `bllo` the error; `ldr r1, [r4, #0x1c]` /
-   `cmp r1, r0` / `blgt`. */
+   use. The class's M3G reader: slot +0x4 of its engine vtable 0x0100248C (constructor
+   swvAnimationController_Construct, made by swvAnimationController_New through the factory
+   swvFactory_New), called by FUN_01017bc4 for each record of the type. A routine Ghidra had no function
+   for, reached only through that vtable, written from its disassembly (0x0101f640 - 0x0101f6bc). Evidence:
+   `ldr r6, [pc, #0x6c]` (-1202, 0x0101f6c0), `mov r1, #0` / `bl 0x0103f534` (swv_fcmp_b: unordered leaves
+   C clear) / `bllo` the error; `ldr r1, [r4, #0x1c]` / `cmp r1, r0` / `blgt`. */
 void swvM3G_ReadAnimationController(uint8 *controller,uint8 *stream)
 
 {
@@ -25966,18 +25974,17 @@ void swvM3G_ReadAnimationController(uint8 *controller,uint8 *stream)
 /* ==== 0x0101F6C4  (file offset 0x1F6C4)  swvM3G_ReadFog ============================================== */
 /* GUESS: name. M3G file format section 11.7, Fog (ObjectType 7): reads the record into the native Fog fog:
    the Object3D part (swvM3G_ReadObject3D), the colour (+0x1c, ColorRGB, FUN_01019650), the mode (+0x2c:
-   EXPONENTIAL 0x50 or LINEAR 0x51, FUN_010196cc: a byte strictly between its bounds, else -1202, the
-   file is bad); EXPONENTIAL: the density (+0x20, Float32, FUN_01019a0c; no check that it is not
-   negative); LINEAR: near (+0x24) and far (+0x28), then -1202 (swv_Throw, a tail jump) when |near -
-   far| (swv_fsub, the sign bit cleared) is at most 0x377ba882 (about 1.5e-5) or a NaN: the engine's
-   near == far. The class's M3G reader: slot +0x4 of its engine vtable 0x01002678 (constructor
-   FUN_010292b8, made by swvFog_New through the factory swvFactory_New), called by FUN_01017bc4 for each
-   record of the type. A routine Ghidra had no function for, reached only through that vtable, written
-   from its disassembly (0x0101f6c4 - 0x0101f754). Evidence: `mov r2, #0x52` / `mov r1, #0x4f` / `bl
-   0x010196cc`; `cmp r0, #0x50` / `beq 0x0101f748` (the EXPONENTIAL read laid out after the return),
-   `cmp r0, #0x51` / `bne`; `bl 0x0103f064` / `bic r0, r0, #0x80000000` / `ldr r1` (0x0101f758) / `bl
-   0x0103f534` (swv_fcmp_b: unordered leaves C and Z clear) / `ldrls r0` (-1202, 0x0101f75c) / `popls` /
-   `bls 0x0102f7e0`. */
+   EXPONENTIAL 0x50 or LINEAR 0x51, FUN_010196cc: a byte strictly between its bounds, else -1202, the file
+   is bad); EXPONENTIAL: the density (+0x20, Float32, FUN_01019a0c; no check that it is not negative);
+   LINEAR: near (+0x24) and far (+0x28), then -1202 (swv_Throw, a tail jump) when |near - far| (swv_fsub,
+   the sign bit cleared) is at most 0x377ba882 (about 1.5e-5) or a NaN: the engine's near == far. The
+   class's M3G reader: slot +0x4 of its engine vtable 0x01002678 (constructor swvFog_Construct, made by
+   swvFog_New through the factory swvFactory_New), called by FUN_01017bc4 for each record of the type. A
+   routine Ghidra had no function for, reached only through that vtable, written from its disassembly
+   (0x0101f6c4 - 0x0101f754). Evidence: `mov r2, #0x52` / `mov r1, #0x4f` / `bl 0x010196cc`; `cmp r0,
+   #0x50` / `beq 0x0101f748` (the EXPONENTIAL read laid out after the return), `cmp r0, #0x51` / `bne`; `bl
+   0x0103f064` / `bic r0, r0, #0x80000000` / `ldr r1` (0x0101f758) / `bl 0x0103f534` (swv_fcmp_b: unordered
+   leaves C and Z clear) / `ldrls r0` (-1202, 0x0101f75c) / `popls` / `bls 0x0102f7e0`. */
 void swvM3G_ReadFog(uint8 *fog,uint8 *stream)
 
 {
@@ -29410,7 +29417,7 @@ LAB_01022d6c:
    first tables of Group, World, Mesh, SkinnedMesh, MorphingMesh, Camera and Sprite3D; the Light has
    swvLight_SetScopeValue): stores the scope at the node's +0x2c (JSR-184 1.1, Node.setScope: the scope
    "is used to limit the set of nodes that are taken into account in rendering, lighting and picking";
-   the Node constructor FUN_01029370 sets -1, as the spec's default). swvNode_SetScope (BREW slot 39)
+   the Node constructor swvNode_Construct sets -1, as the spec's default). swvNode_SetScope (BREW slot 39)
    calls it. Evidence: `str r1, [r0, #0x2c]` / `bx lr`; the word at +0x28 of those tables (each an
    offset from its table's start) leads here. */
 void swvNode_SetScopeValue(uint8 *node,int32 scope)
@@ -32246,9 +32253,9 @@ FUN_01025ec8(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x01001DE8 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the Image2D's second engine vtable 0x01001DB4 (the object's +4; its
    first, 0x01001DAC: the destructor 0x01029914, slot +0x4 swvM3G_ReadImage2D; the tables stored by
-   FUN_01027b6c); written from its disassembly (0x01026100 - 0x01026104). GUESS: name. The Image2D's
-   getType: returns 10 (SWVT_IMAGE2D, SwerveObjectType; the M3G ObjectType of the class, M3G file format
-   section 12). object is not read. Evidence: `mov r0, #0xa` / `bx lr`. */
+   swvImage2D_Construct); written from its disassembly (0x01026100 - 0x01026104). GUESS: name. The
+   Image2D's getType: returns 10 (SWVT_IMAGE2D, SwerveObjectType; the M3G ObjectType of the class, M3G file
+   format section 12). object is not read. Evidence: `mov r0, #0xa` / `bx lr`. */
 int32 swvImage2D_GetType(const uint8 *object)
 
 {
@@ -32297,9 +32304,9 @@ int32 swvDepthImage_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x01001F48 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the Texture2D's second engine vtable 0x01001F18 (the object's +4; its
    first, 0x01001F10: the destructor swvTexture2D_Destroy, slot +0x4 swvM3G_ReadTexture2D; the tables
-   stored by FUN_01027d0c); written from its disassembly (0x01026120 - 0x01026124). GUESS: name. The
-   Texture2D's getType: returns 17 (SWVT_TEXTURE2D, SwerveObjectType; the M3G ObjectType of the class, M3G
-   file format section 12). object is not read. Evidence: `mov r0, #0x11` / `bx lr`. */
+   stored by swvTexture2D_Construct); written from its disassembly (0x01026120 - 0x01026124). GUESS: name.
+   The Texture2D's getType: returns 17 (SWVT_TEXTURE2D, SwerveObjectType; the M3G ObjectType of the class,
+   M3G file format section 12). object is not read. Evidence: `mov r0, #0x11` / `bx lr`. */
 int32 swvTexture2D_GetType(const uint8 *object)
 
 {
@@ -32310,9 +32317,9 @@ int32 swvTexture2D_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x01001F6C (`sub
    r0, r0, #4` / `b`), slot +0x4 of the Transform's second engine vtable 0x01001F58 (the object's +4; its
    first, 0x01001F50: the destructor swvTransform_Destroy, slot +0x4 0x0101E284; the tables stored by
-   FUN_01027d68); written from its disassembly (0x01026128 - 0x0102612c). GUESS: name. The Transform's
-   getType: returns 27 (SWVT_TRANSFORM, SwerveObjectType; one of Swerve's own types). object is not read.
-   Evidence: `mov r0, #0x1b` / `bx lr`. */
+   swvTransform_Construct); written from its disassembly (0x01026128 - 0x0102612c). GUESS: name. The
+   Transform's getType: returns 27 (SWVT_TRANSFORM, SwerveObjectType; one of Swerve's own types). object is
+   not read. Evidence: `mov r0, #0x1b` / `bx lr`. */
 int32 swvTransform_GetType(const uint8 *object)
 
 {
@@ -32323,9 +32330,9 @@ int32 swvTransform_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x01001FA4 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the Appearance's second engine vtable 0x01001F7C (the object's +4; its
    first, 0x01001F74: the destructor 0x01029E10, slot +0x4 swvM3G_ReadAppearance; the tables stored by
-   FUN_01027e10); written from its disassembly (0x01026130 - 0x01026134). GUESS: name. The Appearance's
-   getType: returns 3 (SWVT_APPEARANCE, SwerveObjectType; the M3G ObjectType of the class, M3G file format
-   section 12). object is not read. Evidence: `mov r0, #0x3` / `bx lr`. */
+   swvAppearance_Construct); written from its disassembly (0x01026130 - 0x01026134). GUESS: name. The
+   Appearance's getType: returns 3 (SWVT_APPEARANCE, SwerveObjectType; the M3G ObjectType of the class, M3G
+   file format section 12). object is not read. Evidence: `mov r0, #0x3` / `bx lr`. */
 int32 swvAppearance_GetType(const uint8 *object)
 
 {
@@ -32378,9 +32385,9 @@ int32 swvProceduralImage_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x010020EC (`sub
    r0, r0, #4` / `b`), slot +0x4 of the PolygonMode's second engine vtable 0x010020C4 (the object's +4; its
    first, 0x010020BC: the destructor swvPolygonMode_Destroy, slot +0x4 swvM3G_ReadPolygonMode; the tables
-   stored by FUN_010285fc); written from its disassembly (0x01026150 - 0x01026154). GUESS: name. The
-   PolygonMode's getType: returns 8 (SWVT_POLYGONMODE, SwerveObjectType; the M3G ObjectType of the class,
-   M3G file format section 12). object is not read. Evidence: `mov r0, #0x8` / `bx lr`. */
+   stored by swvPolygonMode_Construct); written from its disassembly (0x01026150 - 0x01026154). GUESS:
+   name. The PolygonMode's getType: returns 8 (SWVT_POLYGONMODE, SwerveObjectType; the M3G ObjectType of
+   the class, M3G file format section 12). object is not read. Evidence: `mov r0, #0x8` / `bx lr`. */
 int32 swvPolygonMode_GetType(const uint8 *object)
 
 {
@@ -32404,9 +32411,9 @@ int32 swvSkinnedMesh_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x010021A4 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the VertexArray's second engine vtable 0x0100217C (the object's +4; its
    first, 0x01002174: the destructor 0x0102A4CC, slot +0x4 swvM3G_ReadVertexArray; the tables stored by
-   FUN_010286dc); written from its disassembly (0x01026160 - 0x01026164). GUESS: name. The VertexArray's
-   getType: returns 20 (SWVT_VERTEXARRAY, SwerveObjectType; the M3G ObjectType of the class, M3G file
-   format section 12). object is not read. Evidence: `mov r0, #0x14` / `bx lr`. */
+   swvVertexArray_Construct); written from its disassembly (0x01026160 - 0x01026164). GUESS: name. The
+   VertexArray's getType: returns 20 (SWVT_VERTEXARRAY, SwerveObjectType; the M3G ObjectType of the class,
+   M3G file format section 12). object is not read. Evidence: `mov r0, #0x14` / `bx lr`. */
 int32 swvVertexArray_GetType(const uint8 *object)
 
 {
@@ -32417,9 +32424,10 @@ int32 swvVertexArray_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x01002204 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the MorphingMesh's second engine vtable 0x010021CC (the object's +4;
    its first, 0x010021C4: the destructor swvMorphingMesh_Destroy, slot +0x4 swvM3G_ReadMorphingMesh; the
-   tables stored by FUN_010287cc); written from its disassembly (0x01026168 - 0x0102616c). GUESS: name. The
-   MorphingMesh's getType: returns 15 (SWVT_MORPHINGMESH, SwerveObjectType; the M3G ObjectType of the
-   class, M3G file format section 12). object is not read. Evidence: `mov r0, #0xf` / `bx lr`. */
+   tables stored by swvMorphingMesh_Construct); written from its disassembly (0x01026168 - 0x0102616c).
+   GUESS: name. The MorphingMesh's getType: returns 15 (SWVT_MORPHINGMESH, SwerveObjectType; the M3G
+   ObjectType of the class, M3G file format section 12). object is not read. Evidence: `mov r0, #0xf` / `bx
+   lr`. */
 int32 swvMorphingMesh_GetType(const uint8 *object)
 
 {
@@ -32430,9 +32438,10 @@ int32 swvMorphingMesh_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x01002240 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the VertexBuffer's second engine vtable 0x01002218 (the object's +4;
    its first, 0x01002210: the destructor swvVertexBuffer_Destroy, slot +0x4 swvM3G_ReadVertexBuffer; the
-   tables stored by FUN_01028898); written from its disassembly (0x01026170 - 0x01026174). GUESS: name. The
-   VertexBuffer's getType: returns 21 (SWVT_VERTEXBUFFER, SwerveObjectType; the M3G ObjectType of the
-   class, M3G file format section 12). object is not read. Evidence: `mov r0, #0x15` / `bx lr`. */
+   tables stored by swvVertexBuffer_Construct); written from its disassembly (0x01026170 - 0x01026174).
+   GUESS: name. The VertexBuffer's getType: returns 21 (SWVT_VERTEXBUFFER, SwerveObjectType; the M3G
+   ObjectType of the class, M3G file format section 12). object is not read. Evidence: `mov r0, #0x15` /
+   `bx lr`. */
 int32 swvVertexBuffer_GetType(const uint8 *object)
 
 {
@@ -32443,9 +32452,10 @@ int32 swvVertexBuffer_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x010022CC (`sub
    r0, r0, #4` / `b`), slot +0x4 of the AnimationTrack's second engine vtable 0x010022A4 (the object's +4;
    its first, 0x0100229C: the destructor swvAnimationTrack_Destroy, slot +0x4 swvM3G_ReadAnimationTrack;
-   the tables stored by FUN_01028abc); written from its disassembly (0x01026178 - 0x0102617c). GUESS: name.
-   The AnimationTrack's getType: returns 2 (SWVT_ANIMATIONTRACK, SwerveObjectType; the M3G ObjectType of
-   the class, M3G file format section 12). object is not read. Evidence: `mov r0, #0x2` / `bx lr`. */
+   the tables stored by swvAnimationTrack_Construct); written from its disassembly (0x01026178 -
+   0x0102617c). GUESS: name. The AnimationTrack's getType: returns 2 (SWVT_ANIMATIONTRACK,
+   SwerveObjectType; the M3G ObjectType of the class, M3G file format section 12). object is not read.
+   Evidence: `mov r0, #0x2` / `bx lr`. */
 int32 swvAnimationTrack_GetType(const uint8 *object)
 
 {
@@ -32456,9 +32466,10 @@ int32 swvAnimationTrack_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x0100231C (`sub
    r0, r0, #4` / `b`), slot +0x4 of the CompositingMode's second engine vtable 0x010022F4 (the object's +4;
    its first, 0x010022EC: the destructor swvCompositingMode_Destroy, slot +0x4 swvM3G_ReadCompositingMode;
-   the tables stored by FUN_01028b58); written from its disassembly (0x01026180 - 0x01026184). GUESS: name.
-   The CompositingMode's getType: returns 6 (SWVT_COMPOSITINGMODE, SwerveObjectType; the M3G ObjectType of
-   the class, M3G file format section 12). object is not read. Evidence: `mov r0, #0x6` / `bx lr`. */
+   the tables stored by swvCompositingMode_Construct); written from its disassembly (0x01026180 -
+   0x01026184). GUESS: name. The CompositingMode's getType: returns 6 (SWVT_COMPOSITINGMODE,
+   SwerveObjectType; the M3G ObjectType of the class, M3G file format section 12). object is not read.
+   Evidence: `mov r0, #0x6` / `bx lr`. */
 int32 swvCompositingMode_GetType(const uint8 *object)
 
 {
@@ -32483,8 +32494,8 @@ int32 swvRayIntersection_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x01002390 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the KeyframeSequence's second engine vtable 0x01002368 (the object's
    +4; its first, 0x01002360: the destructor swvKeyframeSequence_Destroy, slot +0x4
-   swvM3G_ReadKeyframeSequence; the tables stored by FUN_01028cc8); written from its disassembly
-   (0x01026190 - 0x01026194). GUESS: name. The KeyframeSequence's getType: returns 19
+   swvM3G_ReadKeyframeSequence; the tables stored by swvKeyframeSequence_ConstructEmpty); written from its
+   disassembly (0x01026190 - 0x01026194). GUESS: name. The KeyframeSequence's getType: returns 19
    (SWVT_KEYFRAMESEQUENCE, SwerveObjectType; the M3G ObjectType of the class, M3G file format section 12).
    object is not read. Evidence: `mov r0, #0x13` / `bx lr`. */
 int32 swvKeyframeSequence_GetType(const uint8 *object)
@@ -32510,8 +32521,8 @@ int32 swvLoader_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x01002484 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the TriangleStripArray's second engine vtable 0x0100245C (the object's
    +4; its first, 0x01002454: the destructor swvTriangleStripArray_Destroy, slot +0x4
-   swvM3G_ReadTriangleStripArray; the tables stored by FUN_010290c4); written from its disassembly
-   (0x010261a0 - 0x010261a4). GUESS: name. The TriangleStripArray's getType: returns 11
+   swvM3G_ReadTriangleStripArray; the tables stored by swvTriangleStripArray_Construct); written from its
+   disassembly (0x010261a0 - 0x010261a4). GUESS: name. The TriangleStripArray's getType: returns 11
    (SWVT_TRIANGLESTRIPARRAY, SwerveObjectType; the M3G ObjectType of the class, M3G file format section
    12). object is not read. Evidence: `mov r0, #0xb` / `bx lr`. */
 int32 swvTriangleStripArray_GetType(const uint8 *object)
@@ -32524,9 +32535,10 @@ int32 swvTriangleStripArray_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x010024BC (`sub
    r0, r0, #4` / `b`), slot +0x4 of the AnimationController's second engine vtable 0x01002494 (the object's
    +4; its first, 0x0100248C: the destructor 0x0102B38C, slot +0x4 swvM3G_ReadAnimationController; the
-   tables stored by FUN_010291bc); written from its disassembly (0x010261a8 - 0x010261ac). GUESS: name. The
-   AnimationController's getType: returns 1 (SWVT_ANIMATIONCONTROLLER, SwerveObjectType; the M3G ObjectType
-   of the class, M3G file format section 12). object is not read. Evidence: `mov r0, #0x1` / `bx lr`. */
+   tables stored by swvAnimationController_Construct); written from its disassembly (0x010261a8 -
+   0x010261ac). GUESS: name. The AnimationController's getType: returns 1 (SWVT_ANIMATIONCONTROLLER,
+   SwerveObjectType; the M3G ObjectType of the class, M3G file format section 12). object is not read.
+   Evidence: `mov r0, #0x1` / `bx lr`. */
 int32 swvAnimationController_GetType(const uint8 *object)
 
 {
@@ -32536,10 +32548,10 @@ int32 swvAnimationController_GetType(const uint8 *object)
 /* ==== 0x010261B0  (file offset 0x261B0)  swvFog_GetType ============================================== */
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x010026A8 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the Fog's second engine vtable 0x01002680 (the object's +4; its first,
-   0x01002678: the destructor swvFog_Destroy, slot +0x4 swvM3G_ReadFog; the tables stored by FUN_010292b8);
-   written from its disassembly (0x010261b0 - 0x010261b4). GUESS: name. The Fog's getType: returns 7
-   (SWVT_FOG, SwerveObjectType; the M3G ObjectType of the class, M3G file format section 12). object is not
-   read. Evidence: `mov r0, #0x7` / `bx lr`. */
+   0x01002678: the destructor swvFog_Destroy, slot +0x4 swvM3G_ReadFog; the tables stored by
+   swvFog_Construct); written from its disassembly (0x010261b0 - 0x010261b4). GUESS: name. The Fog's
+   getType: returns 7 (SWVT_FOG, SwerveObjectType; the M3G ObjectType of the class, M3G file format section
+   12). object is not read. Evidence: `mov r0, #0x7` / `bx lr`. */
 int32 swvFog_GetType(const uint8 *object)
 
 {
@@ -32550,9 +32562,9 @@ int32 swvFog_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x010026F0 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the Mesh's second engine vtable 0x010026B8 (the object's +4; its first,
    0x010026B0: the destructor swvMesh_Destroy, slot +0x4 swvM3G_ReadMesh; the tables stored by
-   FUN_01029304); written from its disassembly (0x010261b8 - 0x010261bc). GUESS: name. The Mesh's getType:
-   returns 14 (SWVT_MESH, SwerveObjectType; the M3G ObjectType of the class, M3G file format section 12).
-   object is not read. Evidence: `mov r0, #0xe` / `bx lr`. */
+   swvMesh_Construct); written from its disassembly (0x010261b8 - 0x010261bc). GUESS: name. The Mesh's
+   getType: returns 14 (SWVT_MESH, SwerveObjectType; the M3G ObjectType of the class, M3G file format
+   section 12). object is not read. Evidence: `mov r0, #0xe` / `bx lr`. */
 int32 swvMesh_GetType(const uint8 *object)
 
 {
@@ -32577,9 +32589,9 @@ int32 swvExternalReference_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x01002788 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the Group's second engine vtable 0x01002758 (the object's +4; its
    first, 0x01002750: the destructor swvGroup_Destroy, slot +0x4 swvM3G_ReadGroup; the tables stored by
-   FUN_0102950c); written from its disassembly (0x010261c8 - 0x010261cc). GUESS: name. The Group's getType:
-   returns 9 (SWVT_GROUP, SwerveObjectType; the M3G ObjectType of the class, M3G file format section 12).
-   object is not read. Evidence: `mov r0, #0x9` / `bx lr`. */
+   swvGroup_Construct); written from its disassembly (0x010261c8 - 0x010261cc). GUESS: name. The Group's
+   getType: returns 9 (SWVT_GROUP, SwerveObjectType; the M3G ObjectType of the class, M3G file format
+   section 12). object is not read. Evidence: `mov r0, #0x9` / `bx lr`. */
 int32 swvGroup_GetType(const uint8 *object)
 
 {
@@ -32603,9 +32615,9 @@ int32 swvLight_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x01002808 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the World's second engine vtable 0x010027D8 (the object's +4; its
    first, 0x010027D0: the destructor swvWorld_Destroy, slot +0x4 swvM3G_ReadWorld; the tables stored by
-   FUN_01029540); written from its disassembly (0x010261d8 - 0x010261dc). GUESS: name. The World's getType:
-   returns 22 (SWVT_WORLD, SwerveObjectType; the M3G ObjectType of the class, M3G file format section 12).
-   object is not read. Evidence: `mov r0, #0x16` / `bx lr`. */
+   swvWorld_Construct); written from its disassembly (0x010261d8 - 0x010261dc). GUESS: name. The World's
+   getType: returns 22 (SWVT_WORLD, SwerveObjectType; the M3G ObjectType of the class, M3G file format
+   section 12). object is not read. Evidence: `mov r0, #0x16` / `bx lr`. */
 int32 swvWorld_GetType(const uint8 *object)
 
 {
@@ -32616,7 +32628,7 @@ int32 swvWorld_GetType(const uint8 *object)
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x01002848 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the Camera's second engine vtable 0x01002818 (the object's +4; its
    first, 0x01002810: the destructor swvCamera_Destroy, slot +0x4 swvM3G_ReadCamera; the tables stored by
-   FUN_010295ac); written from its disassembly (0x010261e0 - 0x010261e4). GUESS: name. The Camera's
+   swvCamera_Construct); written from its disassembly (0x010261e0 - 0x010261e4). GUESS: name. The Camera's
    getType: returns 5 (SWVT_CAMERA, SwerveObjectType; the M3G ObjectType of the class, M3G file format
    section 12). object is not read. Evidence: `mov r0, #0x5` / `bx lr`. */
 int32 swvCamera_GetType(const uint8 *object)
@@ -33921,30 +33933,38 @@ SwvSkinBoneSet *swvSkin_CopyBoneSet(SwvSkinBoneSet *destination,const SwvSkinBon
   return destination;
 }
 
-/* ==== 0x01027B6C  (file offset 0x27B6C)  FUN_01027b6c ================================================ */
-int * FUN_01027b6c(int *param_1)
+/* ==== 0x01027B6C  (file offset 0x27B6C)  swvImage2D_Construct ======================================== */
+/* GUESS: name. The Image2D constructor (swv_types.h, Image2D; 0x48 bytes), also the base of the DepthImage
+   (swvDepthImage_New) and the procedural image (swvProceduralImage_Construct): the Object3D part
+   (swvObject3D_Construct), the tables 0x01001DAC at +0 and 0x01001DB4 at +4; the data (+0x1c, an embedded
+   engine array: its base table 0x01001EAC, then 0x01001FAC; +0x20 .. +0x28 0); the palette, index plane
+   and alpha plane offsets (+0x2c, +0x30, +0x3c) -1 (none), the width and height (+0x34, +0x38) 0, the
+   format (+0x40) RGB 0x63 (99) and not mutable (+0x44 0). Evidence: 0x01027b6c - 0x01027be0 (`mov r4, r0`
+   / `bl 0x01027c34`, the literals 0x01027be4 / 0x01027be8 / 0x01027bec / 0x01027bf0, the stores in this
+   order, `mov r0, #0x63` / `str r0, [r4, #0x40]`, `mvn r0, #0` at #0x2c, #0x30, #0x3c, `mov r0, r4`).
+   Returns the object (r0; the callers do not read it). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+uint8 *swvImage2D_Construct(uint8 *image)
 
 {
-  int iVar1;
-  
-  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
-  *param_1 = DATA_AT_01001DAC_OFFSET + 0x1027b84;
-  iVar1 = DATA_AT_01001DB4_OFFSET + 0x1027b90;
-  param_1[7] = DATA_AT_01001EAC_OFFSET_4 + 0x1027b98;
-  param_1[1] = iVar1;
-  param_1[8] = 0;
-  iVar1 = WORD_HEXADECIMAL_FFFDA3F8;
-  param_1[9] = 0;
-  param_1[10] = 0;
-  param_1[7] = iVar1 + 0x1027bb4;
-  param_1[0x10] = 99;
-  param_1[0x11] = 0;
-  param_1[0xd] = 0;
-  param_1[0xb] = -1;
-  param_1[0xe] = 0;
-  param_1[0xc] = -1;
-  param_1[0xf] = -1;
-  return param_1;
+  uint32 *words = (uint32 *)image;
+
+  swvObject3D_Construct(image);
+  words[0] = DATA_AT_01001DAC_OFFSET + 0x1027b84;
+  words[7] = DATA_AT_01001EAC_OFFSET_4 + 0x1027b98;
+  words[1] = DATA_AT_01001DB4_OFFSET + 0x1027b90;
+  words[8] = 0;
+  words[9] = 0;
+  words[10] = 0;
+  words[7] = DATA_AT_01001FAC_OFFSET_12 + 0x1027bb4;
+  words[0x10] = 99;
+  words[0x11] = 0;
+  words[0xd] = 0;
+  words[0xb] = 0xffffffff;
+  words[0xe] = 0;
+  words[0xc] = 0xffffffff;
+  words[0xf] = 0xffffffff;
+  return image;
 }
 
 /* ==== 0x01027BF4  (file offset 0x27BF4)  swvProceduralImage_ConstructArray =========================== */
@@ -33982,12 +34002,12 @@ void swvProceduralImage_ConstructArray(uint8 *holder)
    NULL, the user parameters (+0x14) NULL and +0x18 -1 (stored before +0x14, as the binary does). These are
    JSR-184 1.1, Object3D's instantiation defaults: "user ID : 0, user object : null, animation tracks :
    none"; +0x8 and +0x18 are the engine's own. A bare Object3D is 0x1c bytes (FUN_01007064 allocates that).
-   Every class's constructor calls it first (FUN_01027b6c, FUN_01027e10, FUN_01028430 .. FUN_010292b8;
-   Ghidra had dropped the argument at those 12), the allocators FUN_01007064, swvMaterial_New (Material)
-   and swvBackground_New after swv_New_2. r0 is left the object; none of the 15 call sites reads it, hence
-   void. Evidence: 0x01027c34 - 0x01027c74 (`stm r0, {r1, r2}` with the two root tables, `str r1, [r0]` /
-   `add r1, r1, #8` / `stmib r0, {r1, r2}` with r2 0, `mvn r1, #0`, the stores at #0xc, #0x10, #0x18,
-   #0x14, `bx lr`). */
+   Every class's constructor calls it first (swvImage2D_Construct, swvAppearance_Construct,
+   swvIndexBuffer_Construct .. swvFog_Construct; Ghidra had dropped the argument at those 12), the
+   allocators FUN_01007064, swvMaterial_New (Material) and swvBackground_New after swv_New_2. r0 is left
+   the object; none of the 15 call sites reads it, hence void. Evidence: 0x01027c34 - 0x01027c74 (`stm r0,
+   {r1, r2}` with the two root tables, `str r1, [r0]` / `add r1, r1, #8` / `stmib r0, {r1, r2}` with r2 0,
+   `mvn r1, #0`, the stores at #0xc, #0x10, #0x18, #0x14, `bx lr`). */
 void swvObject3D_Construct(uint8 *object)
 
 {
@@ -34047,16 +34067,16 @@ void swvArray_Construct(uint8 *array)
 }
 
 /* ==== 0x01027CD8  (file offset 0x27CD8)  swvWordArray_Construct ====================================== */
-/* GUESS: name. Constructs an engine word array (swv_types.h, the engine dynamic array): an array of
-   4-byte elements, class vtable 0x01001ED4 (+0 swvWordArray_Destroy, +4 swvArray_Reserve, +8
-   swvWordArray_Move, +0xc swvWordArray_Allocate, +0x10 swvWordArray_Free); the items (+4), count (+8)
-   and capacity (+0xc) 0 first, then the vtable: the base part folded in (no swvArray_Construct call,
-   the base vtable never stored). Callers: swvM3G_ReadKeyframeSequence (the vectorBias and vectorScale
-   arrays of encodings 1 and 2, 0x10 bytes each from swv_New_2) and the KeyframeSequence constructor
-   FUN_01028cc8 (its keyframe array, +0x3c). FUN_01028898 makes one too, at its +0xd4
-   (swvArray_Construct, then this class's vtable). r0 is left the array; none of the 3 call sites reads
-   it, hence void. Evidence: 0x01027cd8 - 0x01027cf4 (`mov r1, #0` / `str r1` at #4, #8, #0xc, `ldr r1,
-   [pc, #8]` / `add r1, pc, r1` / `str r1, [r0]`, `bx lr`). */
+/* GUESS: name. Constructs an engine word array (swv_types.h, the engine dynamic array): an array of 4-byte
+   elements, class vtable 0x01001ED4 (+0 swvWordArray_Destroy, +4 swvArray_Reserve, +8 swvWordArray_Move,
+   +0xc swvWordArray_Allocate, +0x10 swvWordArray_Free); the items (+4), count (+8) and capacity (+0xc) 0
+   first, then the vtable: the base part folded in (no swvArray_Construct call, the base vtable never
+   stored). Callers: swvM3G_ReadKeyframeSequence (the vectorBias and vectorScale arrays of encodings 1 and
+   2, 0x10 bytes each from swv_New_2) and the KeyframeSequence constructor
+   swvKeyframeSequence_ConstructEmpty (its keyframe array, +0x3c). swvMorphingMesh_Construct makes one too,
+   at its +0xd4 (the morph weights; swvArray_Construct, then this class's vtable). r0 is left the array;
+   none of the 3 call sites reads it, hence void. Evidence: 0x01027cd8 - 0x01027cf4 (`mov r1, #0` / `str
+   r1` at #4, #8, #0xc, `ldr r1, [pc, #8]` / `add r1, pc, r1` / `str r1, [r0]`, `bx lr`). */
 void swvWordArray_Construct(uint8 *array)
 
 {
@@ -34082,41 +34102,58 @@ uint8 *swvVertexStageEntry_Construct(uint8 *entry)
   return entry;
 }
 
-/* ==== 0x01027D0C  (file offset 0x27D0C)  FUN_01027d0c ================================================ */
-int * FUN_01027d0c(int *param_1)
+/* ==== 0x01027D0C  (file offset 0x27D0C)  swvTexture2D_Construct ====================================== */
+/* GUESS: name. The Texture2D constructor (swv_types.h, Texture2D): the Transformable part
+   (swvTransformable_Construct; Ghidra had dropped its argument), the tables 0x01001F10 at +0 and 8 bytes
+   on at +4; then JSR-184 1.1, Texture2D's defaults: the blending (+0x28) FUNC_MODULATE 0xe3, the level
+   filter (+0x38) FILTER_BASE_LEVEL 0xd0, the image filter (+0x3c) FILTER_NEAREST 0xd2, the S and T
+   wrapping (+0x30, +0x34) WRAP_REPEAT 0xf1, the blend colour (+0x24) 0 and no image (+0x2c). Evidence:
+   0x01027d0c - 0x01027d60 (`mov r4, r0` / `bl 0x01028a7c`, the literal 0x01027d64, the stores in this
+   order, `mov r0, r4`). Returns the object (r0; the callers do not read it). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+uint8 *swvTexture2D_Construct(uint8 *texture)
 
 {
-  int iVar1;
-  
-  FUN_01028a7c();
-  iVar1 = WORD_HEXADECIMAL_FFFDA1EC;
-  *param_1 = WORD_HEXADECIMAL_FFFDA1EC + 0x1027d24;
-  param_1[1] = iVar1 + 0x1027d2c;
-  param_1[10] = 0xe3;
-  param_1[0xe] = 0xd0;
-  param_1[0xf] = 0xd2;
-  param_1[9] = 0;
-  param_1[0xc] = 0xf1;
-  param_1[0xb] = 0;
-  param_1[0xd] = 0xf1;
-  return param_1;
+  uint32 *words = (uint32 *)texture;
+  uint32 vtable;
+
+  swvTransformable_Construct(texture);
+  vtable = DATA_AT_01001F10_OFFSET_2 + 0x1027d24;
+  words[0] = vtable;
+  words[1] = vtable + 8;
+  words[10] = 0xe3;
+  words[0xe] = 0xd0;
+  words[0xf] = 0xd2;
+  words[9] = 0;
+  words[0xc] = 0xf1;
+  words[0xb] = 0;
+  words[0xd] = 0xf1;
+  return texture;
 }
 
-/* ==== 0x01027D68  (file offset 0x27D68)  FUN_01027d68 ================================================ */
-int * FUN_01027d68(int *param_1)
+/* ==== 0x01027D68  (file offset 0x27D68)  swvTransform_Construct ====================================== */
+/* GUESS: name. The Transform constructor (JSR-184 1.1, Transform, which is not an Object3D): the root
+   tables first (0x0100203C at +0, 0x01001E5C at +4, as swvObject3D_Construct starts), then the Transform's
+   own, 0x01001F50 and 8 bytes on; +8 0 and the matrix (+0xc) the identity (swv_Matrix4ConstructIdentity;
+   Transform()'s default). Evidence: 0x01027d68 - 0x01027dac (`mov r4, r0`, the literals 0x01027db0 /
+   0x01027db4 / `stm r4, {r0, r1}`, the literal 0x01027db8 / `str r0, [r4]` / `add r0, r0, #8` / `stmib r4,
+   {r0, r1}` with r1 0, `mov r1, #0x3f` (not read) / `add r0, r4, #0xc` / `bl 0x01029620`, `mov r0, r4`).
+   Returns the object (r0; the callers do not read it). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+uint8 *swvTransform_Construct(uint8 *transform)
 
 {
-  int iVar1;
-  
-  iVar1 = DATA_AT_01001E5C_OFFSET_4 + 0x1027d84;
-  *param_1 = DATA_AT_0100203C_OFFSET_9 + 0x1027d7c;
-  param_1[1] = iVar1;
-  iVar1 = WORD_HEXADECIMAL_FFFDA1BC;
-  *param_1 = WORD_HEXADECIMAL_FFFDA1BC + 0x1027d94;
-  param_1[1] = iVar1 + 0x1027d9c;
-  param_1[2] = 0;
-  swv_Matrix4ConstructIdentity((uint32 *)(param_1 + 3));   /* Ghidra had added 0x3f (r1, not read) */
-  return param_1;
+  uint32 *words = (uint32 *)transform;
+  uint32 vtable;
+
+  words[0] = DATA_AT_0100203C_OFFSET_9 + 0x1027d7c;
+  words[1] = DATA_AT_01001E5C_OFFSET_4 + 0x1027d84;
+  vtable = DATA_AT_01001F50_OFFSET_2 + 0x1027d94;
+  words[0] = vtable;
+  words[1] = vtable + 8;
+  words[2] = 0;
+  swv_Matrix4ConstructIdentity(words + 3);
+  return transform;
 }
 
 /* ==== 0x01027DBC  (file offset 0x27DBC)  FUN_01027dbc ================================================ */
@@ -34142,29 +34179,34 @@ void FUN_01027dbc(undefined4 *param_1)
   return;
 }
 
-/* ==== 0x01027E10  (file offset 0x27E10)  FUN_01027e10 ================================================ */
-int * FUN_01027e10(int *param_1)
+/* ==== 0x01027E10  (file offset 0x27E10)  swvAppearance_Construct ===================================== */
+/* GUESS: name. The Appearance constructor (swv_types.h, Appearance): the Object3D part
+   (swvObject3D_Construct), the tables 0x01001F74 at +0 and 8 bytes on at +4; then JSR-184 1.1,
+   Appearance()'s defaults: the layer (+0x1c) 0, no CompositingMode, Fog, PolygonMode or Material (+0x20 ..
+   +0x2c NULL) and no texture on either unit (+0x30, +0x34, a loop of two). Evidence: 0x01027e10 -
+   0x01027e64 (`mov r4, r0` / `bl 0x01027c34`, the literal 0x01027e68, the five stores of r1 0, the loop
+   `str r1, [r2, #0x30]` / `cmp r0, #2` / `blt`, `mov r0, r4`). Returns the object (r0; the callers do not
+   read it). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
+   the others of its round, the same. */
+uint8 *swvAppearance_Construct(uint8 *appearance)
 
 {
-  int iVar1;
-  int iVar2;
-  
-  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
-  iVar1 = WORD_HEXADECIMAL_FFFDA14C;
-  *param_1 = WORD_HEXADECIMAL_FFFDA14C + 0x1027e28;
-  param_1[1] = iVar1 + 0x1027e30;
-  param_1[7] = 0;
-  param_1[8] = 0;
-  param_1[9] = 0;
-  param_1[10] = 0;
-  param_1[0xb] = 0;
-  iVar1 = 0;
-  do {
-    iVar2 = iVar1 + 1;
-    param_1[iVar1 + 0xc] = 0;
-    iVar1 = iVar2;
-  } while (iVar2 < 2);
-  return param_1;
+  uint32 *words = (uint32 *)appearance;
+  uint32 vtable;
+  int32 i;
+
+  swvObject3D_Construct(appearance);
+  vtable = DATA_AT_01001F74_OFFSET + 0x1027e28;
+  words[0] = vtable;
+  words[1] = vtable + 8;
+  words[7] = 0;
+  words[8] = 0;
+  words[9] = 0;
+  words[10] = 0;
+  words[0xb] = 0;
+  for (i = 0; i < 2; i++)
+    words[i + 0xc] = 0;
+  return appearance;
 }
 
 /* ==== 0x01027E6C  (file offset 0x27E6C)  swvHalfwordArray_Construct ================================== */
@@ -34172,12 +34214,12 @@ int * FUN_01027e10(int *param_1)
    2-byte elements, class vtable 0x01001FC0 (+0 swvHalfwordArray_Destroy, +4 swvArray_Reserve, +8
    swvHalfwordArray_Move, +0xc swvHalfwordArray_Allocate, +0x10 swvHalfwordArray_Free); the items (+4),
    count (+8) and capacity (+0xc) 0 first, then the vtable: the base part folded in, as
-   swvWordArray_Construct. Its one caller is the TriangleStripArray constructor FUN_010290c4 (its two
-   arrays, +0x28 and +0x38; GUESS: the indices and the strip lengths, JSR-184 1.1, TriangleStripArray).
-   swvBackground_New (+0xe0), the DepthImage (+0x48) and the renderer (+0x9ac) hold one too, made by
-   swvArray_Construct and then this class's vtable. r0 is left the array; neither call site reads it,
-   hence void. Evidence: 0x01027e6c - 0x01027e88 (`mov r1, #0` / `str r1` at #4, #8, #0xc, `ldr r1, [pc,
-   #8]` / `add r1, pc, r1` / `str r1, [r0]`, `bx lr`). */
+   swvWordArray_Construct. Its one caller is the TriangleStripArray constructor
+   swvTriangleStripArray_Construct (its two arrays, +0x28 and +0x38; GUESS: the indices and the strip
+   lengths, JSR-184 1.1, TriangleStripArray). swvBackground_New (+0xe0), the DepthImage (+0x48) and the
+   renderer (+0x9ac) hold one too, made by swvArray_Construct and then this class's vtable. r0 is left the
+   array; neither call site reads it, hence void. Evidence: 0x01027e6c - 0x01027e88 (`mov r1, #0` / `str
+   r1` at #4, #8, #0xc, `ldr r1, [pc, #8]` / `add r1, pc, r1` / `str r1, [r0]`, `bx lr`). */
 void swvHalfwordArray_Construct(uint8 *array)
 
 {
@@ -34462,27 +34504,34 @@ uint32 *swvQuaternion_SetAngleAxis(uint32 *quaternion,uint32 angle,const uint32 
   return quaternion;
 }
 
-/* ==== 0x01028430  (file offset 0x28430)  FUN_01028430 ================================================ */
-int * FUN_01028430(int *param_1)
+/* ==== 0x01028430  (file offset 0x28430)  swvIndexBuffer_Construct ==================================== */
+/* GUESS: name. The IndexBuffer constructor (JSR-184 1.1, IndexBuffer, the base of TriangleStripArray;
+   swvTriangleStripArray_Construct calls it): the Object3D part (swvObject3D_Construct), the tables
+   0x01002040 at +0 and 8 bytes on at +4, +0x1c 0. Evidence: 0x01028430 - 0x0102845c (`mov r4, r0` / `bl
+   0x01027c34`, the literal 0x01028460, `mov r0, #0` / `str r0, [r4, #0x1c]`, `mov r0, r4`). Returns the
+   object (r0; the callers do not read it). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
+uint8 *swvIndexBuffer_Construct(uint8 *buffer)
 
 {
-  int iVar1;
-  
-  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
-  iVar1 = WORD_HEXADECIMAL_FFFD9BF8;
-  *param_1 = WORD_HEXADECIMAL_FFFD9BF8 + 0x1028448;
-  param_1[1] = iVar1 + 0x1028450;
-  param_1[7] = 0;
-  return param_1;
+  uint32 *words = (uint32 *)buffer;
+  uint32 vtable;
+
+  swvObject3D_Construct(buffer);
+  vtable = DATA_AT_01002040_OFFSET_2 + 0x1028448;
+  words[0] = vtable;
+  words[1] = vtable + 8;
+  words[7] = 0;
+  return buffer;
 }
 
 /* ==== 0x01028464  (file offset 0x28464)  swvProceduralImage_Construct ================================ */
 /* GUESS: name. The procedural image's constructor (swv_types.h, the procedural image; 0x198 bytes;
-   swvProceduralImage_New and FUN_0100732c call it): the Image2D part (FUN_01027b6c; Ghidra had dropped its
-   argument), its random generator at +0x48 (FUN_0102885c, which stores its vtable 0x0100220C), then the
-   image's three engine vtables from one PC-relative literal: 0x0100206C at +0, 8 past it at +4, 0x34 past
-   it at +0x48. +0x54 / +0x58 7 (the log2 of the width and height: 128 x 128), +0x5c / +0x60 0, +0x64 1,
-   +0x68 / +0x6c 4; the four entry arrays at +0x70, +0x88, +0xa0 and +0xb8
+   swvProceduralImage_New and FUN_0100732c call it): the Image2D part (swvImage2D_Construct; Ghidra had
+   dropped its argument), its random generator at +0x48 (FUN_0102885c, which stores its vtable 0x0100220C),
+   then the image's three engine vtables from one PC-relative literal: 0x0100206C at +0, 8 past it at +4,
+   0x34 past it at +0x48. +0x54 / +0x58 7 (the log2 of the width and height: 128 x 128), +0x5c / +0x60 0,
+   +0x64 1, +0x68 / +0x6c 4; the four entry arrays at +0x70, +0x88, +0xa0 and +0xb8
    (swvProceduralImage_ConstructArray) and their pointers at +0xd0 .. +0xdc; four colours of three words at
    +0x160 .. +0x18f (swv_vec_ctor with FUN_010294dc, which zeroes one), set from floats by FUN_01029450
    (each component * 256, rounded) through a stack temporary: +0x160 black, +0x16c white, +0x178 0.8 grey,
@@ -34503,7 +34552,7 @@ uint8 *swvProceduralImage_Construct(uint8 *image)
   uint32 vtable;
   int32 i;
 
-  FUN_01027b6c((int *)image);   /* Ghidra had dropped it */
+  swvImage2D_Construct(image);   /* Ghidra had dropped it */
   FUN_0102885c((int *)(image + 0x48));
   vtable = DATA_AT_0100206C_OFFSET_2 + 0x1028484;
   words[0] = vtable;
@@ -34553,18 +34602,26 @@ uint8 *swvProceduralImage_Construct(uint8 *image)
   return image;
 }
 
-/* ==== 0x010285FC  (file offset 0x285FC)  FUN_010285fc ================================================ */
-int * FUN_010285fc(int *param_1)
+/* ==== 0x010285FC  (file offset 0x285FC)  swvPolygonMode_Construct ==================================== */
+/* GUESS: name. The PolygonMode constructor (swv_types.h, PolygonMode): the Object3D part
+   (swvObject3D_Construct), the tables 0x010020BC at +0 and 8 bytes on at +4, the flags word (+0x1c) 0xc9:
+   CULL_BACK 1, WINDING_CCW 8, SHADE_SMOOTH 0x40, two-sided lighting off 0x80, local camera lighting and
+   perspective correction off: JSR-184 1.1, PolygonMode()'s defaults. Evidence: 0x010285fc - 0x01028628
+   (`mov r4, r0` / `bl 0x01027c34`, the literal 0x0102862c, `mov r0, #0xc9` / `str r0, [r4, #0x1c]`, `mov
+   r0, r4`). Returns the object (r0; the callers do not read it). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+uint8 *swvPolygonMode_Construct(uint8 *mode)
 
 {
-  int iVar1;
-  
-  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
-  iVar1 = WORD_HEXADECIMAL_FFFD9AA8;
-  *param_1 = WORD_HEXADECIMAL_FFFD9AA8 + 0x1028614;
-  param_1[1] = iVar1 + 0x102861c;
-  param_1[7] = 0xc9;
-  return param_1;
+  uint32 *words = (uint32 *)mode;
+  uint32 vtable;
+
+  swvObject3D_Construct(mode);
+  vtable = DATA_AT_010020BC_OFFSET_2 + 0x1028614;
+  words[0] = vtable;
+  words[1] = vtable + 8;
+  words[7] = 0xc9;
+  return mode;
 }
 
 /* ==== 0x01028630  (file offset 0x28630)  FUN_01028630 ================================================ */
@@ -34604,28 +34661,34 @@ int * FUN_01028630(int *param_1)
   return param_1;
 }
 
-/* ==== 0x010286DC  (file offset 0x286DC)  FUN_010286dc ================================================ */
-int * FUN_010286dc(int *param_1)
+/* ==== 0x010286DC  (file offset 0x286DC)  swvVertexArray_Construct ==================================== */
+/* GUESS: name. The VertexArray constructor (swv_types.h, VertexArray): the Object3D part
+   (swvObject3D_Construct), the tables 0x01002174 at +0 and 0x0100217C at +4; the vertex count, components
+   and bytes per component (+0x1c .. +0x24) 0; the values (+0x28, an embedded engine array: its base table
+   0x01001EAC, then 0x01001FAC; +0x2c .. +0x34 0); +0x38 1 (changed) and +0x3c 0. Evidence: 0x010286dc -
+   0x01028744 (`mov r4, r0` / `bl 0x01027c34`, the literals 0x01028748 / 0x0102874c / 0x01028750 /
+   0x01028754, the stores in this order, `mov r0, #1` / `str r0, [r4, #0x38]`, `mov r0, r4`). Returns the
+   object (r0; the callers do not read it). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
+uint8 *swvVertexArray_Construct(uint8 *array)
 
 {
-  int iVar1;
-  
-  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
-  *param_1 = DATA_AT_01002174_OFFSET + 0x10286f4;
-  param_1[1] = DATA_AT_0100217C_OFFSET + 0x1028700;
-  param_1[7] = 0;
-  iVar1 = WORD_HEXADECIMAL_FFFD9794;
-  param_1[8] = 0;
-  param_1[9] = 0;
-  param_1[10] = iVar1 + 0x1028718;
-  param_1[0xb] = 0;
-  iVar1 = WORD_HEXADECIMAL_FFFD987C;
-  param_1[0xc] = 0;
-  param_1[0xe] = 1;
-  param_1[0xd] = 0;
-  param_1[10] = iVar1 + 0x1028730;
-  param_1[0xf] = 0;
-  return param_1;
+  uint32 *words = (uint32 *)array;
+
+  swvObject3D_Construct(array);
+  words[0] = DATA_AT_01002174_OFFSET + 0x10286f4;
+  words[1] = DATA_AT_0100217C_OFFSET + 0x1028700;
+  words[7] = 0;
+  words[8] = 0;
+  words[9] = 0;
+  words[10] = DATA_AT_01001EAC_OFFSET_14 + 0x1028718;
+  words[0xb] = 0;
+  words[0xc] = 0;
+  words[0xe] = 1;
+  words[0xd] = 0;
+  words[10] = DATA_AT_01001FAC_OFFSET_13 + 0x1028730;
+  words[0xf] = 0;
+  return array;
 }
 
 /* ==== 0x01028758  (file offset 0x28758)  swvM3GHeader_Construct ====================================== */
@@ -34661,25 +34724,35 @@ void swvM3GHeader_Construct(uint8 *header)
   words[6] = DATA_AT_01001FAC_OFFSET + 0x10287b4;
 }
 
-/* ==== 0x010287CC  (file offset 0x287CC)  FUN_010287cc ================================================ */
-int * FUN_010287cc(int *param_1)
+/* ==== 0x010287CC  (file offset 0x287CC)  swvMorphingMesh_Construct =================================== */
+/* GUESS: name. The MorphingMesh constructor (swv_types.h, Mesh): the Mesh part (swvMesh_Construct; Ghidra
+   had dropped its argument), the tables 0x010021C4 at +0 and 8 bytes on at +4; the morphed buffer due
+   (+0xac 1), no morphed VertexBuffer (+0xb0 NULL); three engine arrays (swvArray_Construct, then each its
+   own table): the work buffer (+0xb4, 0x01001EE8), the morph targets (+0xc4, 0x01002584) and their weights
+   (+0xd4, 0x01001ED4). Evidence: 0x010287cc - 0x01028848 (`mov r4, r0` / `bl 0x01029304`, the literal
+   0x0102884c, `mov r0, #1` / `str r0, [r4, #0xac]`, `str r0, [r4, #0xb0]`, three `mov r0, r5` / `bl
+   0x01027cb4` / the literal / `str r0, [r5]`, `mov r0, r4`). Returns the object (r0; the callers do not
+   read it). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
+   the others of its round, the same. */
+uint8 *swvMorphingMesh_Construct(uint8 *mesh)
 
 {
-  int iVar1;
-  
-  FUN_01029304();
-  iVar1 = WORD_HEXADECIMAL_FFFD99E0;
-  *param_1 = WORD_HEXADECIMAL_FFFD99E0 + 0x10287e4;
-  param_1[1] = iVar1 + 0x10287ec;
-  param_1[0x2b] = 1;
-  param_1[0x2c] = 0;
-  swvArray_Construct((uint8 *)(param_1 + 0x2d));
-  param_1[0x2d] = DATA_AT_01001EE8_OFFSET_2 + 0x1028814;
-  swvArray_Construct((uint8 *)(param_1 + 0x31));
-  param_1[0x31] = DATA_AT_01002584_OFFSET + 0x102882c;
-  swvArray_Construct((uint8 *)(param_1 + 0x35));
-  param_1[0x35] = DATA_AT_01001ED4_OFFSET_2 + 0x1028844;
-  return param_1;
+  uint32 *words = (uint32 *)mesh;
+  uint32 vtable;
+
+  swvMesh_Construct(mesh);
+  vtable = DATA_AT_010021C4_OFFSET_2 + 0x10287e4;
+  words[0] = vtable;
+  words[1] = vtable + 8;
+  words[0x2b] = 1;
+  words[0x2c] = 0;
+  swvArray_Construct(mesh + 0xb4);
+  words[0x2d] = DATA_AT_01001EE8_OFFSET_2 + 0x1028814;
+  swvArray_Construct(mesh + 0xc4);
+  words[0x31] = DATA_AT_01002584_OFFSET + 0x102882c;
+  swvArray_Construct(mesh + 0xd4);
+  words[0x35] = DATA_AT_01001ED4_OFFSET_2 + 0x1028844;
+  return mesh;
 }
 
 /* ==== 0x0102885C  (file offset 0x2885C)  FUN_0102885c ================================================ */
@@ -34694,45 +34767,50 @@ void FUN_0102885c(int *param_1)
   return;
 }
 
-/* ==== 0x01028898  (file offset 0x28898)  FUN_01028898 ================================================ */
-/* GUESS (not yet rewritten): a VertexBuffer's constructor (0x78 bytes): its vtables, the default colour
-   (+0x20) 0xffffffff (opaque white, as JSR-184 1.1 VertexBuffer(); 0xff000000 is stored first, then
-   overwritten: 0x010288b8 / 0x010288fc, `mov r1, #0xff000000` ... `mvn r0, #0` / `str r0, [r4, #0x20]`),
-   no arrays, the scales 1.0. */
-int * FUN_01028898(int *param_1)
+/* ==== 0x01028898  (file offset 0x28898)  swvVertexBuffer_Construct =================================== */
+/* GUESS: name. The VertexBuffer constructor (swv_types.h, VertexBuffer; 0x78 bytes): the Object3D part
+   (swvObject3D_Construct), the tables 0x01002210 at +0 and 8 bytes on at +4; the default colour (+0x20)
+   0xff000000 first, then 0xffffffff (opaque white, as JSR-184 1.1 VertexBuffer()); the biases (+0x38 ..
+   +0x40, +0x48 .. +0x50) 0; the texture coordinates' biases (+0x58 .. +0x6f), two 12-byte vectors made by
+   swv_vec_ctor with swvVec3_Construct; no vertices or arrays (+0x1c .. +0x34 0, the two texture units in a
+   loop); the scales (+0x44, +0x54, +0x70, +0x74) 1.0. Evidence: 0x01028898 - 0x0102893c (`mov r4, r0` /
+   `bl 0x01027c34`, the literal 0x01028940, `mov r1, #0xff000000` / `str r1, [r4, #0x20]`, the stores of r5
+   0, the literal 0x01028944 / `mov r2, #0xc` / `add r1, r4, #0x70` / `add r0, r4, #0x58` / `bl
+   0x01000388`, `mvn r0, #0` / `str r0, [r4, #0x20]`, `mov r3, #0x3f800000`, the loop `str r2, [r1,
+   #0x30]!` / `str r3, [r1, #0x40]` / `cmp r0, #2`, `mov r0, r4`). Returns the object (r0; the callers do
+   not read it). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases
+   with the others of its round, the same. */
+uint8 *swvVertexBuffer_Construct(uint8 *buffer)
 
 {
-  int iVar1;
-  int iVar2;
-  
-  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
-  iVar1 = WORD_HEXADECIMAL_FFFD9960;
-  *param_1 = WORD_HEXADECIMAL_FFFD9960 + 0x10288b0;
-  param_1[1] = iVar1 + 0x10288b8;
-  param_1[8] = -0x1000000;
-  param_1[0xe] = 0;
-  param_1[0xf] = 0;
-  param_1[0x10] = 0;
-  param_1[0x12] = 0;
-  iVar1 = INTEGER_MINUS_3168;
-  param_1[0x13] = 0;
-  param_1[0x14] = 0;
-  swv_vec_ctor((uint8 *)(param_1 + 0x16),(uint8 *)(param_1 + 0x1c),0xc,iVar1 + 0x10288e4);
-  param_1[7] = 0;
-  param_1[8] = -1;
-  param_1[9] = 0;
-  param_1[10] = 0;
-  param_1[0x11] = 0x3f800000;
-  param_1[0xb] = 0;
-  param_1[0x15] = 0x3f800000;
-  iVar1 = 0;
-  do {
-    param_1[iVar1 + 0xc] = 0;
-    iVar2 = iVar1 + 1;
-    param_1[iVar1 + 0x1c] = 0x3f800000;
-    iVar1 = iVar2;
-  } while (iVar2 < 2);
-  return param_1;
+  uint32 *words = (uint32 *)buffer;
+  uint32 vtable;
+  int32 i;
+
+  swvObject3D_Construct(buffer);
+  vtable = DATA_AT_01002210_OFFSET_2 + 0x10288b0;
+  words[0] = vtable;
+  words[1] = vtable + 8;
+  words[8] = 0xff000000;
+  words[0xe] = 0;
+  words[0xf] = 0;
+  words[0x10] = 0;
+  words[0x12] = 0;
+  words[0x13] = 0;
+  words[0x14] = 0;
+  swv_vec_ctor(buffer + 0x58,buffer + 0x70,0xc,ADDRESS_OF_swvVec3_Construct_OFFSET_5 + 0x10288e4);
+  words[7] = 0;
+  words[8] = 0xffffffff;
+  words[9] = 0;
+  words[10] = 0;
+  words[0x11] = 0x3f800000;
+  words[0xb] = 0;
+  words[0x15] = 0x3f800000;
+  for (i = 0; i < 2; i++) {
+    words[i + 0xc] = 0;
+    words[i + 0x1c] = 0x3f800000;
+  }
+  return buffer;
 }
 
 /* ==== 0x01028948  (file offset 0x28948)  swvM3GIdentifier_Construct ================================== */
@@ -34826,36 +34904,55 @@ uint8 *swvEngineMarker_Construct(uint8 *marker)
   return marker;
 }
 
-/* ==== 0x01028A7C  (file offset 0x28A7C)  FUN_01028a7c ================================================ */
-int * FUN_01028a7c(int *param_1)
+/* ==== 0x01028A7C  (file offset 0x28A7C)  swvTransformable_Construct ================================== */
+/* GUESS: name. The Transformable constructor (swv_types.h, Transformable), the base of the Node
+   (swvNode_Construct) and Texture2D (swvTexture2D_Construct) constructors: the Object3D part
+   (swvObject3D_Construct), the tables 0x0100226C at +0 and 8 bytes on at +4, the component block (+0x20)
+   the engine state's shared default one (swv_EngineState + 0x1c: the identity T R S M of JSR-184 1.1,
+   Transformable's defaults, until its first change) and the flags byte (+0x1c) 6. Ghidra had dropped the
+   argument at its two call sites. Evidence: 0x01028a7c - 0x01028ab4 (`mov r4, r0` / `bl 0x01027c34`, the
+   literal 0x01028ab8, `bl 0x0102ecec` / `ldr r0, [r0, #0x1c]` / `str r0, [r4, #0x20]`, `mov r0, #6` /
+   `strb r0, [r4, #0x1c]`, `mov r0, r4`). Returns the object (r0; the callers do not read it). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its
+   round, the same. */
+uint8 *swvTransformable_Construct(uint8 *transformable)
 
 {
-  int iVar1;
-  
-  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
-  iVar1 = WORD_HEXADECIMAL_FFFD97D8;
-  *param_1 = WORD_HEXADECIMAL_FFFD97D8 + 0x1028a94;
-  param_1[1] = iVar1 + 0x1028a9c;
-  iVar1 = swv_EngineState();
-  param_1[8] = *(int *)(iVar1 + 0x1c);
-  *(undefined1 *)(param_1 + 7) = 6;
-  return param_1;
+  uint32 *words = (uint32 *)transformable;
+  uint32 vtable;
+
+  swvObject3D_Construct(transformable);
+  vtable = DATA_AT_0100226C_OFFSET_2 + 0x1028a94;
+  words[0] = vtable;
+  words[1] = vtable + 8;
+  words[8] = *(uint32 *)(swv_EngineState() + 0x1c);
+  transformable[0x1c] = 6;
+  return transformable;
 }
 
-/* ==== 0x01028ABC  (file offset 0x28ABC)  FUN_01028abc ================================================ */
-int * FUN_01028abc(int *param_1)
+/* ==== 0x01028ABC  (file offset 0x28ABC)  swvAnimationTrack_Construct ================================= */
+/* GUESS: name. The AnimationTrack constructor (swv_types.h, AnimationTrack): the Object3D part
+   (swvObject3D_Construct), the tables 0x0100229C at +0 and 8 bytes on at +4; no keyframe sequence or
+   controller (+0x1c, +0x20 NULL) and the target property (+0x24) 0xff (none yet: JSR-184 1.1,
+   AnimationTrack's constructor takes both, the M3G reader and the BREW Init set them). Evidence:
+   0x01028abc - 0x01028af4 (`mov r4, r0` / `bl 0x01027c34`, the literal 0x01028af8, `str r0, [r4, #0x1c]` /
+   `str r0, [r4, #0x20]` with 0, `mov r0, #0xff` / `str r0, [r4, #0x24]`, `mov r0, r4`). Returns the object
+   (r0; the callers do not read it). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
+uint8 *swvAnimationTrack_Construct(uint8 *track)
 
 {
-  int iVar1;
-  
-  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
-  iVar1 = WORD_HEXADECIMAL_FFFD97C8;
-  *param_1 = WORD_HEXADECIMAL_FFFD97C8 + 0x1028ad4;
-  param_1[1] = iVar1 + 0x1028adc;
-  param_1[7] = 0;
-  param_1[8] = 0;
-  param_1[9] = 0xff;
-  return param_1;
+  uint32 *words = (uint32 *)track;
+  uint32 vtable;
+
+  swvObject3D_Construct(track);
+  vtable = DATA_AT_0100229C_OFFSET_2 + 0x1028ad4;
+  words[0] = vtable;
+  words[1] = vtable + 8;
+  words[7] = 0;
+  words[8] = 0;
+  words[9] = 0xff;
+  return track;
 }
 
 /* ==== 0x01028AFC  (file offset 0x28AFC)  swvSectionStored_Construct ================================== */
@@ -34887,25 +34984,34 @@ uint8 *swvSectionZlib_Construct(uint8 *section)
   return section;
 }
 
-/* ==== 0x01028B58  (file offset 0x28B58)  FUN_01028b58 ================================================ */
-int * FUN_01028b58(int *param_1)
+/* ==== 0x01028B58  (file offset 0x28B58)  swvCompositingMode_Construct ================================ */
+/* GUESS: name. The CompositingMode constructor (swv_types.h, CompositingMode): the Object3D part
+   (swvObject3D_Construct), the tables 0x010022EC at +0 and 8 bytes on at +4; then JSR-184 1.1,
+   CompositingMode()'s defaults: colour and alpha write, depth test and depth write enabled (+0x1c .. +0x28
+   1), the blending (+0x2c) REPLACE 0x44, the alpha threshold and the depth offset factor and units (+0x30
+   .. +0x38) 0.0. Evidence: 0x01028b58 - 0x01028ba8 (`mov r4, r0` / `bl 0x01027c34`, the literal
+   0x01028bac, four stores of 1, `mov r0, #0x44` / `str r0, [r4, #0x2c]`, three stores of 0, `mov r0, r4`).
+   Returns the object (r0; the callers do not read it). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+uint8 *swvCompositingMode_Construct(uint8 *mode)
 
 {
-  int iVar1;
-  
-  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
-  iVar1 = WORD_HEXADECIMAL_FFFD977C;
-  *param_1 = WORD_HEXADECIMAL_FFFD977C + 0x1028b70;
-  param_1[1] = iVar1 + 0x1028b78;
-  param_1[7] = 1;
-  param_1[8] = 1;
-  param_1[9] = 1;
-  param_1[10] = 1;
-  param_1[0xb] = 0x44;
-  param_1[0xc] = 0;
-  param_1[0xd] = 0;
-  param_1[0xe] = 0;
-  return param_1;
+  uint32 *words = (uint32 *)mode;
+  uint32 vtable;
+
+  swvObject3D_Construct(mode);
+  vtable = DATA_AT_010022EC_OFFSET_2 + 0x1028b70;
+  words[0] = vtable;
+  words[1] = vtable + 8;
+  words[7] = 1;
+  words[8] = 1;
+  words[9] = 1;
+  words[10] = 1;
+  words[0xb] = 0x44;
+  words[0xc] = 0;
+  words[0xd] = 0;
+  words[0xe] = 0;
+  return mode;
 }
 
 /* ==== 0x01028BB0  (file offset 0x28BB0)  FUN_01028bb0 ================================================ */
@@ -34968,27 +35074,38 @@ void FUN_01028bb0(int *param_1)
   return;
 }
 
-/* ==== 0x01028CC8  (file offset 0x28CC8)  FUN_01028cc8 ================================================ */
-int * FUN_01028cc8(int *param_1)
+/* ==== 0x01028CC8  (file offset 0x28CC8)  swvKeyframeSequence_ConstructEmpty ========================== */
+/* GUESS: name. The KeyframeSequence object constructor (SwvKeyframeSequence, swv_types.h;
+   swvKeyframeSequence_Construct is the JSR-184 1.1 KeyframeSequence(int, int, int) native, which sizes it
+   later): the Object3D part (swvObject3D_Construct), the tables 0x01002360 at +0 and 8 bytes on at +4; the
+   interpolation LINEAR 0xb0, the repeat mode CONSTANT 0xc0 (the spec's default), the duration, valid range
+   and counts (+0x24 .. +0x38) 0; the keyframe array (+0x3c, swvWordArray_Construct) empty and not prepared
+   (+0x4c 0). Evidence: 0x01028cc8 - 0x01028d24 (`mov r4, r0` / `bl 0x01027c34`, the literal 0x01028d28,
+   `mov r0, #0xb0` / `str r0, [r4, #0x1c]`, `mov r0, #0xc0` / `str r0, [r4, #0x20]`, six stores of r5 0,
+   `add r0, r4, #0x3c` / `bl 0x01027cd8`, `str r5, [r4, #0x4c]`, `mov r0, r4`). Returns the object (r0; the
+   callers do not read it). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases with the others of its round, the same. */
+uint8 *swvKeyframeSequence_ConstructEmpty(uint8 *object)
 
 {
-  int iVar1;
-  
-  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
-  iVar1 = WORD_HEXADECIMAL_FFFD9680;
-  *param_1 = WORD_HEXADECIMAL_FFFD9680 + 0x1028ce0;
-  param_1[1] = iVar1 + 0x1028ce8;
-  param_1[7] = 0xb0;
-  param_1[8] = 0xc0;
-  param_1[9] = 0;
-  param_1[10] = 0;
-  param_1[0xb] = 0;
-  param_1[0xc] = 0;
-  param_1[0xd] = 0;
-  param_1[0xe] = 0;
-  swvWordArray_Construct((uint8 *)(param_1 + 0xf));
-  param_1[0x13] = 0;
-  return param_1;
+  SwvKeyframeSequence *sequence = (SwvKeyframeSequence *)object;
+  uint32 vtable;
+
+  swvObject3D_Construct(object);
+  vtable = DATA_AT_01002360_OFFSET_2 + 0x1028ce0;
+  sequence->field_00[0] = vtable;
+  sequence->field_00[1] = vtable + 8;
+  sequence->interpolation = 0xb0;
+  sequence->repeatMode = 0xc0;
+  sequence->duration = 0;
+  sequence->durationInt = 0;
+  sequence->validFirst = 0;
+  sequence->validLast = 0;
+  sequence->componentCount = 0;
+  sequence->keyframeCount = 0;
+  swvWordArray_Construct((uint8 *)&sequence->field_3c);
+  sequence->prepared = 0;
+  return object;
 }
 
 /* ==== 0x01028D2C  (file offset 0x28D2C)  FUN_01028d2c ================================================ */
@@ -35159,21 +35276,30 @@ uint8 *swvM3GReader_Construct(uint8 *reader)
   return reader;
 }
 
-/* ==== 0x010290C4  (file offset 0x290C4)  FUN_010290c4 ================================================ */
-int * FUN_010290c4(int *param_1)
+/* ==== 0x010290C4  (file offset 0x290C4)  swvTriangleStripArray_Construct ============================= */
+/* GUESS: name. The TriangleStripArray constructor: the IndexBuffer part (swvIndexBuffer_Construct), the
+   tables 0x01002454 at +0 and 8 bytes on at +4; +0x20 1 (implicit: swvTriangleStripArray_InitExplicitValue
+   sets 0), the halfword +0x24 0, and the two halfword arrays +0x28 (the indices) and +0x38 (the strip
+   lengths; swvHalfwordArray_Construct). Evidence: 0x010290c4 - 0x01029108 (`mov r4, r0` / `bl 0x01028430`,
+   the literal 0x0102910c, `mov r0, #1` / `str r0, [r4, #0x20]`, `strh r0, [r4, #0x24]`, `add r0, r4,
+   #0x28` / `bl 0x01027e6c`, `add r0, r4, #0x38` / `bl 0x01027e6c`, `mov r0, r4`). Returns the object (r0;
+   the callers do not read it). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases with the others of its round, the same. */
+uint8 *swvTriangleStripArray_Construct(uint8 *strips)
 
 {
-  int iVar1;
-  
-  FUN_01028430(param_1);   /* Ghidra had dropped it */
-  iVar1 = WORD_HEXADECIMAL_FFFD9378;
-  *param_1 = WORD_HEXADECIMAL_FFFD9378 + 0x10290dc;
-  param_1[1] = iVar1 + 0x10290e4;
-  param_1[8] = 1;
-  *(undefined2 *)(param_1 + 9) = 0;
-  swvHalfwordArray_Construct((uint8 *)(param_1 + 10));
-  swvHalfwordArray_Construct((uint8 *)(param_1 + 0xe));
-  return param_1;
+  uint32 *words = (uint32 *)strips;
+  uint32 vtable;
+
+  swvIndexBuffer_Construct(strips);
+  vtable = DATA_AT_01002454_OFFSET_2 + 0x10290dc;
+  words[0] = vtable;
+  words[1] = vtable + 8;
+  words[8] = 1;
+  *(uint16 *)(strips + 0x24) = 0;
+  swvHalfwordArray_Construct(strips + 0x28);
+  swvHalfwordArray_Construct(strips + 0x38);
+  return strips;
 }
 
 /* ==== 0x01029110  (file offset 0x29110)  swvRendererLight_Construct ================================== */
@@ -35211,23 +35337,32 @@ uint32 *swvRendererLight_Construct(uint32 *light)
   return light;
 }
 
-/* ==== 0x010291BC  (file offset 0x291BC)  FUN_010291bc ================================================ */
-int * FUN_010291bc(int *param_1)
+/* ==== 0x010291BC  (file offset 0x291BC)  swvAnimationController_Construct ============================ */
+/* GUESS: name. The AnimationController constructor (swv_types.h, AnimationController): the Object3D part
+   (swvObject3D_Construct), the tables 0x0100248C at +0 and 8 bytes on at +4; then JSR-184 1.1,
+   AnimationController()'s defaults: the active interval (+0x1c, +0x20) 0, 0 (always active), the reference
+   sequence and world times (+0x24, +0x28) 0, the speed and the weight (+0x2c, +0x30) 1.0. Evidence:
+   0x010291bc - 0x01029200 (`mov r4, r0` / `bl 0x01027c34`, the literal 0x01029204, four stores of 0, `mov
+   r0, #0x3f800000` / two stores, `mov r0, r4`). Returns the object (r0; the callers do not read it).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others
+   of its round, the same. */
+uint8 *swvAnimationController_Construct(uint8 *controller)
 
 {
-  int iVar1;
-  
-  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
-  iVar1 = WORD_HEXADECIMAL_FFFD92B8;
-  *param_1 = WORD_HEXADECIMAL_FFFD92B8 + 0x10291d4;
-  param_1[1] = iVar1 + 0x10291dc;
-  param_1[7] = 0;
-  param_1[8] = 0;
-  param_1[9] = 0;
-  param_1[10] = 0;
-  param_1[0xb] = 0x3f800000;
-  param_1[0xc] = 0x3f800000;
-  return param_1;
+  uint32 *words = (uint32 *)controller;
+  uint32 vtable;
+
+  swvObject3D_Construct(controller);
+  vtable = DATA_AT_0100248C_OFFSET + 0x10291d4;
+  words[0] = vtable;
+  words[1] = vtable + 8;
+  words[7] = 0;
+  words[8] = 0;
+  words[9] = 0;
+  words[10] = 0;
+  words[0xb] = 0x3f800000;
+  words[0xc] = 0x3f800000;
+  return controller;
 }
 
 /* ==== 0x01029208  (file offset 0x29208)  swvCleanupFrame_Construct =================================== */
@@ -35286,75 +35421,108 @@ void swvM3GRecord_Construct(uint8 *record)
   words[8] = 0;
 }
 
-/* ==== 0x010292B8  (file offset 0x292B8)  FUN_010292b8 ================================================ */
-int * FUN_010292b8(int *param_1)
+/* ==== 0x010292B8  (file offset 0x292B8)  swvFog_Construct ============================================ */
+/* GUESS: name. The Fog constructor (swv_types.h, Fog): the Object3D part (swvObject3D_Construct), the
+   tables 0x01002678 at +0 and 8 bytes on at +4; then JSR-184 1.1, Fog()'s defaults: the density (+0x20)
+   1.0, the colour (+0x1c) 0, far (+0x28) 1.0, the mode (+0x2c) LINEAR 0x51, near (+0x24) 0.0. Evidence:
+   0x010292b8 - 0x010292fc (`mov r4, r0` / `bl 0x01027c34`, the literal 0x01029300, the stores in this
+   order, `mov r0, #0x51`, `mov r0, r4`). Returns the object (r0; the callers do not read it). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its
+   round, the same. */
+uint8 *swvFog_Construct(uint8 *fog)
 
 {
-  int iVar1;
-  
-  swvObject3D_Construct((uint8 *)param_1);   /* Ghidra had dropped it */
-  iVar1 = WORD_HEXADECIMAL_FFFD93A8;
-  *param_1 = WORD_HEXADECIMAL_FFFD93A8 + 0x10292d0;
-  param_1[1] = iVar1 + 0x10292d8;
-  param_1[8] = 0x3f800000;
-  param_1[7] = 0;
-  param_1[10] = 0x3f800000;
-  param_1[0xb] = 0x51;
-  param_1[9] = 0;
-  return param_1;
+  uint32 *words = (uint32 *)fog;
+  uint32 vtable;
+
+  swvObject3D_Construct(fog);
+  vtable = DATA_AT_01002678_OFFSET_2 + 0x10292d0;
+  words[0] = vtable;
+  words[1] = vtable + 8;
+  words[8] = 0x3f800000;
+  words[7] = 0;
+  words[10] = 0x3f800000;
+  words[0xb] = 0x51;
+  words[9] = 0;
+  return fog;
 }
 
-/* ==== 0x01029304  (file offset 0x29304)  FUN_01029304 ================================================ */
-int * FUN_01029304(int *param_1)
+/* ==== 0x01029304  (file offset 0x29304)  swvMesh_Construct =========================================== */
+/* GUESS: name. The Mesh constructor (swv_types.h, Mesh), also the base of the MorphingMesh
+   (swvMorphingMesh_Construct) and SkinnedMesh (swvSkinnedMesh_New): the Node part (swvNode_Construct;
+   Ghidra had dropped its argument), the tables 0x010026B0 at +0 and 8 bytes on at +4; no VertexBuffer
+   (+0x88 NULL); the index buffers (+0x8c) and the appearances (+0x9c), two engine arrays
+   (swvArray_Construct, then their tables 0x0100255C and 0x0100252C). Evidence: 0x01029304 - 0x01029360
+   (`mov r4, r0` / `bl 0x01029370`, the literal 0x01029364, `str r0, [r4, #0x88]`, `add r5, r4, #0x8c` /
+   `bl 0x01027cb4` / the literal 0x01029368 / `str r0, [r5]`, the same at #0x9c with 0x0102936c, `mov r0,
+   r4`). Returns the object (r0; the callers do not read it). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+uint8 *swvMesh_Construct(uint8 *mesh)
 
 {
-  int iVar1;
-  
-  FUN_01029370();
-  iVar1 = WORD_HEXADECIMAL_FFFD9394;
-  *param_1 = WORD_HEXADECIMAL_FFFD9394 + 0x102931c;
-  param_1[1] = iVar1 + 0x1029324;
-  param_1[0x22] = 0;
-  swvArray_Construct((uint8 *)(param_1 + 0x23));
-  param_1[0x23] = DATA_AT_0100255C_OFFSET + 0x1029344;
-  swvArray_Construct((uint8 *)(param_1 + 0x27));
-  param_1[0x27] = DATA_AT_0100252C_OFFSET + 0x102935c;
-  return param_1;
+  uint32 *words = (uint32 *)mesh;
+  uint32 vtable;
+
+  swvNode_Construct(mesh);
+  vtable = DATA_AT_010026B0_OFFSET_2 + 0x102931c;
+  words[0] = vtable;
+  words[1] = vtable + 8;
+  words[0x22] = 0;
+  swvArray_Construct(mesh + 0x8c);
+  words[0x23] = DATA_AT_0100255C_OFFSET + 0x1029344;
+  swvArray_Construct(mesh + 0x9c);
+  words[0x27] = DATA_AT_0100252C_OFFSET + 0x102935c;
+  return mesh;
 }
 
-/* ==== 0x01029370  (file offset 0x29370)  FUN_01029370 ================================================ */
-int * FUN_01029370(int *param_1)
+/* ==== 0x01029370  (file offset 0x29370)  swvNode_Construct =========================================== */
+/* GUESS: name. The Node constructor (swv_types.h, Node), the base of the Mesh, Group, Camera, Light and
+   Sprite3D constructors: the Transformable part (swvTransformable_Construct), the tables 0x010026F8 at +0
+   and 8 bytes on at +4; no alignment (+0x24 NULL), +0x28 1.0 (GUESS: the alpha factor, JSR-184 1.1, Node's
+   default 1.0), the scope (+0x2c) -1 (the spec's default), no parent, sibling or first child (+0x30,
+   +0x34, +0x38), the depth byte (+0x3c) 0, the flags byte (+0x3d) 0xb (bit 3: the transform changed;
+   GUESS: bits 0 and 1 rendering and picking enabled, the spec's defaults), +0x80 0x20. Ghidra had dropped
+   the argument at its five call sites. Evidence: 0x01029370 - 0x010293cc (`mov r4, r0` / `bl 0x01028a7c`,
+   the literal 0x010293d0, the stores at #0x24, #0x28 (`mov r1, #0x3f800000`), #0x30, #0x2c (`mvn r1, #0`),
+   #0x34, #0x38, `strb` at #0x3c and #0x3d (`mov r0, #0xb`), `mov r1, #0x20` / `str r1, [r4, #0x80]`, `mov
+   r0, r4`). Returns the object (r0; the callers do not read it). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+uint8 *swvNode_Construct(uint8 *node)
 
 {
-  int iVar1;
-  
-  FUN_01028a7c();
-  iVar1 = WORD_HEXADECIMAL_FFFD9370;
-  *param_1 = WORD_HEXADECIMAL_FFFD9370 + 0x1029388;
-  param_1[1] = iVar1 + 0x1029390;
-  param_1[9] = 0;
-  param_1[10] = 0x3f800000;
-  param_1[0xc] = 0;
-  param_1[0xb] = -1;
-  param_1[0xd] = 0;
-  param_1[0xe] = 0;
-  *(undefined1 *)(param_1 + 0xf) = 0;
-  *(undefined1 *)((int)param_1 + 0x3d) = 0xb;
-  param_1[0x20] = 0x20;
-  return param_1;
+  uint32 *words = (uint32 *)node;
+  uint32 vtable;
+
+  swvTransformable_Construct(node);
+  vtable = DATA_AT_010026F8_OFFSET_2 + 0x1029388;
+  words[0] = vtable;
+  words[1] = vtable + 8;
+  words[9] = 0;
+  words[10] = 0x3f800000;
+  words[0xc] = 0;
+  words[0xb] = 0xffffffff;
+  words[0xd] = 0;
+  words[0xe] = 0;
+  node[0x3c] = 0;
+  node[0x3d] = 0xb;
+  words[0x20] = 0x20;
+  return node;
 }
 
-/* ==== 0x010293D4  (file offset 0x293D4)  FUN_010293d4 ================================================ */
-void FUN_010293d4(int param_1)
+/* ==== 0x010293D4  (file offset 0x293D4)  swvEmptyObject_Construct ==================================== */
+/* GUESS: name. The constructor of an empty object (no fields: the Group's member at +0x88, which
+   swvGroup_Construct constructs and the World's fields then overlay), as the ARM C++ compiler makes one:
+   given NULL it allocates the object itself, helper_malloc(1) (a tail jump at 0x010293dc; an empty object
+   still takes a byte), otherwise it returns its argument. Ghidra had typed it void, taken the tail jump
+   for an inline call through g_pHelperFuncs and dropped the return. Evidence: 0x010293d4 - 0x010293e0
+   (`cmp r0, #0` / `moveq r0, #1` / `beq 0x0102cbf8`, `bx lr`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+uint8 *swvEmptyObject_Construct(uint8 *object)
 
 {
-  if (param_1 != 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010395a8. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->malloc)(1);
-  return;
+  if (object == NULL)
+    return (uint8 *)helper_malloc(1);
+  return object;
 }
 
 /* ==== 0x010293E4  (file offset 0x293E4)  swvExternalReference_Construct ============================== */
@@ -35420,60 +35588,89 @@ void FUN_010294dc(undefined4 *param_1)
   return;
 }
 
-/* ==== 0x0102950C  (file offset 0x2950C)  FUN_0102950c ================================================ */
-int * FUN_0102950c(int *param_1)
+/* ==== 0x0102950C  (file offset 0x2950C)  swvGroup_Construct ========================================== */
+/* GUESS: name. The Group constructor, also the base of the World's (swvWorld_Construct): the Node part
+   (swvNode_Construct; Ghidra had dropped its argument), its empty member at +0x88
+   (swvEmptyObject_Construct; its result not read), the tables 0x01002750 at +0 and 8 bytes on at +4. Its
+   children are the Node's first-child list (+0x38). Evidence: 0x0102950c - 0x01029538 (`mov r4, r0` / `bl
+   0x01029370`, `add r0, r4, #0x88` / `bl 0x010293d4`, the literal 0x0102953c, `mov r0, r4`). Returns the
+   object (r0; the callers do not read it). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
+uint8 *swvGroup_Construct(uint8 *group)
 
 {
-  int iVar1;
-  
-  FUN_01029370();
-  FUN_010293d4(param_1 + 0x22);
-  iVar1 = WORD_HEXADECIMAL_FFFD9224;
-  *param_1 = WORD_HEXADECIMAL_FFFD9224 + 0x102952c;
-  param_1[1] = iVar1 + 0x1029534;
-  return param_1;
+  uint32 *words = (uint32 *)group;
+  uint32 vtable;
+
+  swvNode_Construct(group);
+  swvEmptyObject_Construct(group + 0x88);
+  vtable = DATA_AT_01002750_OFFSET_2 + 0x102952c;
+  words[0] = vtable;
+  words[1] = vtable + 8;
+  return group;
 }
 
-/* ==== 0x01029540  (file offset 0x29540)  FUN_01029540 ================================================ */
-int * FUN_01029540(int *param_1)
+/* ==== 0x01029540  (file offset 0x29540)  swvWorld_Construct ========================================== */
+/* GUESS: name. The World constructor: the Group part (swvGroup_Construct; Ghidra had dropped its
+   argument), the tables 0x010027D0 at +0 and 0x010027D8 at +4; no active camera or background (+0x88,
+   +0x8c NULL; JSR-184 1.1, World()'s defaults) and the light list at +0x90 (an embedded object: its base
+   table 0x01001EAC, then 0x010024C4; +0x94 .. +0x9c 0; swvWorld_CollectLights fills it). Evidence:
+   0x01029540 - 0x01029598 (`mov r4, r0` / `bl 0x0102950c`, the literals 0x0102959c / 0x010295a0 /
+   0x010295a4 / 0x010295a8, the stores in this order, `mov r0, r4`). Returns the object (r0; the callers do
+   not read it). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases
+   with the others of its round, the same. */
+uint8 *swvWorld_Construct(uint8 *world)
 
 {
-  int iVar1;
-  
-  FUN_0102950c();
-  *param_1 = DATA_AT_010027D0_OFFSET + 0x1029558;
-  param_1[1] = DATA_AT_010027D8_OFFSET + 0x1029564;
-  iVar1 = WORD_HEXADECIMAL_FFFD8934;
-  param_1[0x22] = 0;
-  param_1[0x23] = 0;
-  param_1[0x24] = iVar1 + 0x1029578;
-  param_1[0x25] = 0;
-  param_1[0x26] = 0;
-  param_1[0x27] = 0;
-  param_1[0x24] = DATA_AT_010024C4_OFFSET + 0x1029594;
-  return param_1;
+  uint32 *words = (uint32 *)world;
+
+  swvGroup_Construct(world);
+  words[0] = DATA_AT_010027D0_OFFSET + 0x1029558;
+  words[1] = DATA_AT_010027D8_OFFSET + 0x1029564;
+  words[0x22] = 0;
+  words[0x23] = 0;
+  words[0x24] = DATA_AT_01001EAC_OFFSET_15 + 0x1029578;
+  words[0x25] = 0;
+  words[0x26] = 0;
+  words[0x27] = 0;
+  words[0x24] = DATA_AT_010024C4_OFFSET + 0x1029594;
+  return world;
 }
 
-/* ==== 0x010295AC  (file offset 0x295AC)  FUN_010295ac ================================================ */
-int * FUN_010295ac(int *param_1)
+/* ==== 0x010295AC  (file offset 0x295AC)  swvCamera_Construct ========================================= */
+/* GUESS: name. The Camera constructor (swv_types.h, Camera): the Node part (swvNode_Construct; Ghidra had
+   dropped its argument), the tables 0x01002810 at +0 and 8 bytes on at +4; the projection type (+0x88)
+   PARALLEL 0x31 with the matrix stale (+0x8c 1) and +0x90 1, the projection matrix (+0x94) the identity
+   (swv_Matrix4ConstructIdentity), fovy (+0xd8) 57.29578 (one radian in degrees), the height (+0xdc) 2.0,
+   the aspect ratio (+0xe0) 1.0, near 1.0 and far -1.0 (+0xe4, +0xe8). JSR-184 1.1, Camera() wants GENERIC
+   with the identity; a parallel projection of height 2, aspect 1, near 1 and far -1 is that identity (the
+   z scale -2 / (far - near) = 1, the offset 0), so the two agree. Evidence: 0x010295ac - 0x01029614 (`mov
+   r4, r0` / `bl 0x01029370`, the literal 0x01029618, `mov r0, #0x31` / `str r0, [r4, #0x88]`, `mov r0, #1`
+   at #0x8c and #0x90, `add r0, r4, #0x94` / `mov r1, #0x3f` (not read) / `bl 0x01029620`, the literal
+   0x0102961c 0x42652EE1 at #0xd8, `mov r0, #64, #8` (0x40000000) at #0xdc, 0x3f800000 at #0xe0 and #0xe4,
+   `orr r0, r0, r0, lsl #8` (0xbf800000) at #0xe8, `mov r0, r4`). Returns the object (r0; the callers do
+   not read it). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases
+   with the others of its round, the same. */
+uint8 *swvCamera_Construct(uint8 *camera)
 
 {
-  int iVar1;
-  
-  FUN_01029370();
-  iVar1 = WORD_HEXADECIMAL_FFFD924C;
-  *param_1 = WORD_HEXADECIMAL_FFFD924C + 0x10295c4;
-  param_1[1] = iVar1 + 0x10295cc;
-  param_1[0x22] = 0x31;
-  param_1[0x23] = 1;
-  param_1[0x24] = 1;
-  swv_Matrix4ConstructIdentity((uint32 *)(param_1 + 0x25));   /* Ghidra had added 0x3f (r1, not read) */
-  param_1[0x36] = WORD_HEXADECIMAL_42652EE1;
-  param_1[0x37] = 0x40000000;
-  param_1[0x38] = 0x3f800000;
-  param_1[0x39] = 0x3f800000;
-  param_1[0x3a] = -0x40800000;
-  return param_1;
+  uint32 *words = (uint32 *)camera;
+  uint32 vtable;
+
+  swvNode_Construct(camera);
+  vtable = DATA_AT_01002810_OFFSET_2 + 0x10295c4;
+  words[0] = vtable;
+  words[1] = vtable + 8;
+  words[0x22] = 0x31;
+  words[0x23] = 1;
+  words[0x24] = 1;
+  swv_Matrix4ConstructIdentity(words + 0x25);
+  words[0x36] = WORD_HEXADECIMAL_42652EE1;
+  words[0x37] = 0x40000000;
+  words[0x38] = 0x3f800000;
+  words[0x39] = 0x3f800000;
+  words[0x3a] = 0xbf800000;
+  return camera;
 }
 
 /* ==== 0x01029620  (file offset 0x29620)  swv_Matrix4ConstructIdentity ================================ */
@@ -35988,15 +36185,16 @@ void swvWordArray_Destroy(uint8 *array,int32 deleting)
    only through slot +0x0 of the engine vtable 0x01001EE8: the destructor of an engine array of 32-bit
    integers (the other slots: +0x8 swvIntArray_Move moves, +0xc swvIntArray_Allocate allocates, +0x10
    swvIntArray_Free frees). Its users: the animation track list (+0x10;
-   swvObject3D_AddAnimationTrackValue), the MorphingMesh's work buffer (+0xb4, FUN_010287cc), the M3G
-   reader's root-level and External Reference indices (+0xc0, +0xd0; swvM3GReader_Destroy calls this
-   directly, deleting 0) and swvAnimationTrackList_Destroy's list. The same body as swvWordArray_Destroy:
-   its vtable stored again, the items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move
-   under way), the new buffer at +0xc; then the root table 0x0100203C and, when deleting is set, the array
-   freed (helper_free's second entry, 0x0102990c; a tail jump at 0x01029d0c). Evidence: 0x01029cc4 -
-   0x01029d10 (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]`
-   / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` / `movne r0, r4` / `bne 0x0102990c`). Verified against
-   the binary under emulation (unicorn, callees stubbed): 3,000 cases with the other nine, the same. */
+   swvObject3D_AddAnimationTrackValue), the MorphingMesh's work buffer (+0xb4, swvMorphingMesh_Construct),
+   the M3G reader's root-level and External Reference indices (+0xc0, +0xd0; swvM3GReader_Destroy calls
+   this directly, deleting 0) and swvAnimationTrackList_Destroy's list. The same body as
+   swvWordArray_Destroy: its vtable stored again, the items (+4) freed and, when the count (+8) is -1
+   (swvArray_Reserve's move under way), the new buffer at +0xc; then the root table 0x0100203C and, when
+   deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail jump at 0x01029d0c).
+   Evidence: 0x01029cc4 - 0x01029d10 (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` /
+   `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` / `movne r0, r4` / `bne
+   0x0102990c`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
+   the other nine, the same. */
 void swvIntArray_Destroy(uint8 *array,int32 deleting)
 
 {
@@ -36036,13 +36234,13 @@ void swvFixedArray_Destroy(uint8 *array,int32 deleting)
 
 /* ==== 0x01029D74  (file offset 0x29D74)  swvTexture2D_Destroy ======================================== */
 /* GUESS: name. The Texture2D's destructor (slot +0x0 of its engine vtable 0x01001F10; its tables stored by
-   FUN_01027d0c). Its two tables stored again (0x01001F10 at +0, 8 bytes on at +4); its image (+0x2c)
-   released (swv_NativeRelease on its +4) when set; then the Transformable part (swvTransformable_Destroy,
-   deleting 0) and, when deleting is set, the object freed (helper_free's second entry, 0x0102990c; a tail
-   jump at 0x01029dbc). Evidence: 0x01029d74 - 0x01029dc0 (`str r0, [r4]` / `add r0, r0, #8` / `str r0,
-   [r4, #4]`, `ldr r0, [r4, #0x2c]` / `addne r0, r0, #4` / `blne 0x01019f28`, `bl 0x0102a898`, `cmp r5, #0`
-   / `bne 0x0102990c`; the literal 0x01029dc4). Verified against the binary under emulation (unicorn,
-   callees stubbed): 4,000 cases with the other eleven, the same. */
+   swvTexture2D_Construct). Its two tables stored again (0x01001F10 at +0, 8 bytes on at +4); its image
+   (+0x2c) released (swv_NativeRelease on its +4) when set; then the Transformable part
+   (swvTransformable_Destroy, deleting 0) and, when deleting is set, the object freed (helper_free's second
+   entry, 0x0102990c; a tail jump at 0x01029dbc). Evidence: 0x01029d74 - 0x01029dc0 (`str r0, [r4]` / `add
+   r0, r0, #8` / `str r0, [r4, #4]`, `ldr r0, [r4, #0x2c]` / `addne r0, r0, #4` / `blne 0x01019f28`, `bl
+   0x0102a898`, `cmp r5, #0` / `bne 0x0102990c`; the literal 0x01029dc4). Verified against the binary under
+   emulation (unicorn, callees stubbed): 4,000 cases with the other eleven, the same. */
 void swvTexture2D_Destroy(uint8 *texture,int32 deleting)
 
 {
@@ -36062,12 +36260,12 @@ void swvTexture2D_Destroy(uint8 *texture,int32 deleting)
 /* ==== 0x01029DC8  (file offset 0x29DC8)  swvTransform_Destroy ======================================== */
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x01001F50: the Transform's
-   destructor (its tables stored by FUN_01027d68). A leaf: its own table stored at +0 (the second table's
-   address, 8 bytes on, is formed but never stored), then the base tables, 0x0100203C at +0 and 0x01001E5C
-   at +4 (one `stm`; a Transform is not an Object3D, so no swvObject3D_Destroy) and, when deleting is set,
-   the object freed (helper_free's second entry, 0x0102990c; a tail jump at 0x01029df0). Evidence:
-   0x01029dc8 - 0x01029df4 (`str r2, [r0]`, `add r2, r2, #8`, `stm r0, {r2, r3}`, `cmp r1, #0` / `bne
-   0x0102990c` / `bx lr`; the literals 0x01029df8 - 0x01029e00). Verified against the binary under
+   destructor (its tables stored by swvTransform_Construct). A leaf: its own table stored at +0 (the second
+   table's address, 8 bytes on, is formed but never stored), then the base tables, 0x0100203C at +0 and
+   0x01001E5C at +4 (one `stm`; a Transform is not an Object3D, so no swvObject3D_Destroy) and, when
+   deleting is set, the object freed (helper_free's second entry, 0x0102990c; a tail jump at 0x01029df0).
+   Evidence: 0x01029dc8 - 0x01029df4 (`str r2, [r0]`, `add r2, r2, #8`, `stm r0, {r2, r3}`, `cmp r1, #0` /
+   `bne 0x0102990c` / `bx lr`; the literals 0x01029df8 - 0x01029e00). Verified against the binary under
    emulation (unicorn, callees stubbed): 3,000 cases with the other nine, the same. */
 void swvTransform_Destroy(uint8 *transform,int32 deleting)
 
@@ -36326,14 +36524,15 @@ void FUN_0102a138(int *param_1,int param_2)
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x01002040: the index
    buffer's destructor (GUESS: JSR-184 1.1's abstract IndexBuffer, TriangleStripArray's base class: its
-   constructor FUN_01028430, Object3D's then these tables and +0x1c = 0, is the base FUN_010290c4,
-   TriangleStripArray's constructor, builds on; no object of this class is made by itself). Its two tables
-   stored again (0x01002040 at +0, 8 bytes on at +4), then the Object3D destructor (swvObject3D_Destroy,
-   deleting 0: the user parameters, the animation tracks, the root tables) and, when deleting is set, the
-   object freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102a18c). Evidence: 0x0102a154 -
-   0x0102a190 (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `mov r1, #0` / `bl 0x01029a54`, `cmp
-   r5, #0` / `movne r0, r4` / `bne 0x0102990c`; the literal 0x0102a194). Verified against the binary under
-   emulation (unicorn, callees stubbed): 3,000 cases with the other nine, the same. */
+   constructor swvIndexBuffer_Construct, Object3D's then these tables and +0x1c = 0, is the base
+   swvTriangleStripArray_Construct, TriangleStripArray's constructor, builds on; no object of this class is
+   made by itself). Its two tables stored again (0x01002040 at +0, 8 bytes on at +4), then the Object3D
+   destructor (swvObject3D_Destroy, deleting 0: the user parameters, the animation tracks, the root tables)
+   and, when deleting is set, the object freed (helper_free's second entry, 0x0102990c; a tail jump at
+   0x0102a18c). Evidence: 0x0102a154 - 0x0102a190 (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`,
+   `mov r1, #0` / `bl 0x01029a54`, `cmp r5, #0` / `movne r0, r4` / `bne 0x0102990c`; the literal
+   0x0102a194). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
+   the other nine, the same. */
 void swvIndexBuffer_Destroy(uint8 *buffer,int32 deleting)
 
 {
@@ -36385,13 +36584,13 @@ void swvProceduralImage_Destroy(uint8 *image,int32 deleting)
 /* ==== 0x0102A23C  (file offset 0x2A23C)  swvPolygonMode_Destroy ====================================== */
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x010020BC: the PolygonMode's
-   destructor (JSR-184 1.1, PolygonMode; its tables stored by FUN_010285fc). Its two tables stored again
-   (0x010020BC at +0, 8 bytes on at +4), then the Object3D destructor (swvObject3D_Destroy, deleting 0: the
-   user parameters, the animation tracks, the root tables) and, when deleting is set, the object freed
-   (helper_free's second entry, 0x0102990c; a tail jump at 0x0102a274). Evidence: 0x0102a23c - 0x0102a278
-   (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `mov r1, #0` / `bl 0x01029a54`, `cmp r5, #0` /
-   `movne r0, r4` / `bne 0x0102990c`; the literal 0x0102a27c). Verified against the binary under emulation
-   (unicorn, callees stubbed): 3,000 cases with the other nine, the same. */
+   destructor (JSR-184 1.1, PolygonMode; its tables stored by swvPolygonMode_Construct). Its two tables
+   stored again (0x010020BC at +0, 8 bytes on at +4), then the Object3D destructor (swvObject3D_Destroy,
+   deleting 0: the user parameters, the animation tracks, the root tables) and, when deleting is set, the
+   object freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102a274). Evidence: 0x0102a23c -
+   0x0102a278 (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `mov r1, #0` / `bl 0x01029a54`, `cmp
+   r5, #0` / `movne r0, r4` / `bne 0x0102990c`; the literal 0x0102a27c). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the other nine, the same. */
 void swvPolygonMode_Destroy(uint8 *mode,int32 deleting)
 
 {
@@ -36556,11 +36755,11 @@ void swvM3GHeader_Destroy(uint8 *header,int32 deleting)
 /* ==== 0x0102A5B8  (file offset 0x2A5B8)  swvMorphingMesh_Destroy ===================================== */
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x010021C4: the
-   MorphingMesh's destructor (swv_types.h, Mesh; constructor FUN_010287cc). Its two tables stored again;
-   the morphed VertexBuffer (+0xb0) released (swv_NativeRelease on its +4) when set, then each morph target
-   (+0xc8, count +0xcc, reloaded each time); its three arrays torn down inline (helper_free on the items
-   and, when the count is -1, on the new buffer), each ending with the root table 0x0100203C: the weights
-   (+0xd4, a word array, vtable 0x01001ED4), the targets (+0xc4, vtable 0x01002584,
+   MorphingMesh's destructor (swv_types.h, Mesh; constructor swvMorphingMesh_Construct). Its two tables
+   stored again; the morphed VertexBuffer (+0xb0) released (swv_NativeRelease on its +4) when set, then
+   each morph target (+0xc8, count +0xcc, reloaded each time); its three arrays torn down inline
+   (helper_free on the items and, when the count is -1, on the new buffer), each ending with the root table
+   0x0100203C: the weights (+0xd4, a word array, vtable 0x01001ED4), the targets (+0xc4, vtable 0x01002584,
    swvMorphTargetArray_Destroy's body) and the work buffer (+0xb4, vtable 0x01001EE8, swvIntArray_Destroy's
    body); then the Mesh part (swvMesh_Destroy, 0) and, when deleting is set, the mesh freed (helper_free's
    second entry, 0x0102990c; a tail jump at 0x0102a6bc). Evidence: 0x0102a5b8 - 0x0102a6c0 (`str r0, [r4]`
@@ -36626,11 +36825,11 @@ void FUN_0102a6d8(int *param_1,int param_2)
 /* ==== 0x0102A6F4  (file offset 0x2A6F4)  swvVertexBuffer_Destroy ===================================== */
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x01002210: the
-   VertexBuffer's destructor (swv_types.h, VertexBuffer; constructor FUN_01028898). Its two tables stored
-   again; its VertexArrays released (swv_NativeRelease on their +4) when set: the positions (+0x24), the
-   normals (+0x28), the colours (+0x2c) and the two texture coordinate units (+0x30, +0x34, a loop of two);
-   the texture coordinates' two biases (3 floats each, +0x58 and +0x64) destroyed from the last
-   (swv_vec_dtor from +0x64 down to +0x4c, step -12, with swvVec3_Destroy); the Object3D part
+   VertexBuffer's destructor (swv_types.h, VertexBuffer; constructor swvVertexBuffer_Construct). Its two
+   tables stored again; its VertexArrays released (swv_NativeRelease on their +4) when set: the positions
+   (+0x24), the normals (+0x28), the colours (+0x2c) and the two texture coordinate units (+0x30, +0x34, a
+   loop of two); the texture coordinates' two biases (3 floats each, +0x58 and +0x64) destroyed from the
+   last (swv_vec_dtor from +0x64 down to +0x4c, step -12, with swvVec3_Destroy); the Object3D part
    (swvObject3D_Destroy, 0) and, when deleting is set, the buffer freed (helper_free's second entry,
    0x0102990c; a tail jump at 0x0102a798). Evidence: 0x0102a6f4 - 0x0102a79c (`str r0, [r4]` / `str r0,
    [r4, #4]`, `ldr r0, [r4, #0x24]` / `#0x28` / `#0x2c` each with `addne r0, r0, #4` / `blne 0x01019f28`,
@@ -36759,18 +36958,18 @@ void swvFactoryTable_Destroy(uint8 *table,int32 deleting)
 
 /* ==== 0x0102A898  (file offset 0x2A898)  swvTransformable_Destroy ==================================== */
 /* GUESS: name. The Transformable's destructor (slot +0x0 of its engine vtable 0x0100226C; swv_types.h,
-   Transformable; its tables stored by FUN_01028a7c), the base part of the Node and Texture2D destructors
-   (swvNode_Destroy, swvTexture2D_Destroy). Its two tables stored again (0x0100226C at +0, 8 bytes on at
-   +4); the component block's generic matrix (+0x20, its +0x28) freed when set, unless bit 4 of the flags
-   byte (+0x1c; the matrix not yet allocated) is set; the component block itself freed when set, unless bit
-   2 is (GUESS: a block the object does not own; the block is read without a NULL test for the first); then
-   the Object3D part (swvObject3D_Destroy, deleting 0) and, when deleting is set, the object freed
-   (helper_free's second entry, 0x0102990c; a tail jump at 0x0102a904). Both frees go through helper_free's
-   third entry, 0x01029910. Evidence: 0x0102a898 - 0x0102a908 (`str r0, [r4]` / `add r0, r0, #8` / `str r0,
-   [r4, #4]`, `ldrb r0, [r4, #0x1c]` / `tst r0, #4`, `ldr r0, [r4, #0x20]` / `ldr r0, [r0, #0x28]` / `blne
-   0x01029910`, `tst r0, #2`, `ldr r0, [r4, #0x20]` / `blne 0x01029910`, `bl 0x01029a54`, `cmp r5, #0` /
-   `bne 0x0102990c`; the literal 0x0102a90c). Verified against the binary under emulation (unicorn, callees
-   stubbed): 4,000 cases with the other eleven, the same. */
+   Transformable; its tables stored by swvTransformable_Construct), the base part of the Node and Texture2D
+   destructors (swvNode_Destroy, swvTexture2D_Destroy). Its two tables stored again (0x0100226C at +0, 8
+   bytes on at +4); the component block's generic matrix (+0x20, its +0x28) freed when set, unless bit 4 of
+   the flags byte (+0x1c; the matrix not yet allocated) is set; the component block itself freed when set,
+   unless bit 2 is (GUESS: a block the object does not own; the block is read without a NULL test for the
+   first); then the Object3D part (swvObject3D_Destroy, deleting 0) and, when deleting is set, the object
+   freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102a904). Both frees go through
+   helper_free's third entry, 0x01029910. Evidence: 0x0102a898 - 0x0102a908 (`str r0, [r4]` / `add r0, r0,
+   #8` / `str r0, [r4, #4]`, `ldrb r0, [r4, #0x1c]` / `tst r0, #4`, `ldr r0, [r4, #0x20]` / `ldr r0, [r0,
+   #0x28]` / `blne 0x01029910`, `tst r0, #2`, `ldr r0, [r4, #0x20]` / `blne 0x01029910`, `bl 0x01029a54`,
+   `cmp r5, #0` / `bne 0x0102990c`; the literal 0x0102a90c). Verified against the binary under emulation
+   (unicorn, callees stubbed): 4,000 cases with the other eleven, the same. */
 void swvTransformable_Destroy(uint8 *transformable,int32 deleting)
 
 {
@@ -36793,14 +36992,14 @@ void swvTransformable_Destroy(uint8 *transformable,int32 deleting)
 
 /* ==== 0x0102A910  (file offset 0x2A910)  swvAnimationTrack_Destroy =================================== */
 /* GUESS: name. The AnimationTrack's destructor (slot +0x0 of its engine vtable 0x0100229C; its tables
-   stored by FUN_01028abc). Its two tables stored again (0x0100229C at +0, 8 bytes on at +4); its keyframe
-   sequence (+0x1c) and its animation controller (+0x20) released (swv_NativeRelease on their +4) when set;
-   then the Object3D part (swvObject3D_Destroy, deleting 0) and, when deleting is set, the object freed
-   (helper_free's second entry, 0x0102990c; a tail jump at 0x0102a968). Evidence: 0x0102a910 - 0x0102a96c
-   (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `ldr r0, [r4, #0x1c]` and `ldr r0, [r4,
-   #0x20]`, each `addne r0, r0, #4` / `blne 0x01019f28`, `bl 0x01029a54`, `cmp r5, #0` / `bne 0x0102990c`;
-   the literal 0x0102a970). Verified against the binary under emulation (unicorn, callees stubbed):
-   4,000 cases with the other eleven, the same. */
+   stored by swvAnimationTrack_Construct). Its two tables stored again (0x0100229C at +0, 8 bytes on at
+   +4); its keyframe sequence (+0x1c) and its animation controller (+0x20) released (swv_NativeRelease on
+   their +4) when set; then the Object3D part (swvObject3D_Destroy, deleting 0) and, when deleting is set,
+   the object freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102a968). Evidence:
+   0x0102a910 - 0x0102a96c (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `ldr r0, [r4, #0x1c]`
+   and `ldr r0, [r4, #0x20]`, each `addne r0, r0, #4` / `blne 0x01019f28`, `bl 0x01029a54`, `cmp r5, #0` /
+   `bne 0x0102990c`; the literal 0x0102a970). Verified against the binary under emulation (unicorn, callees
+   stubbed): 4,000 cases with the other eleven, the same. */
 void swvAnimationTrack_Destroy(uint8 *track,int32 deleting)
 
 {
@@ -36858,13 +37057,13 @@ void swvSectionZlib_Destroy(uint8 *section,int32 freeIt)
 /* ==== 0x0102AA04  (file offset 0x2AA04)  swvCompositingMode_Destroy ================================== */
 /* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), slot +0x0
    of the CompositingMode's first engine vtable, 0x010022EC (and, through the thunk at 0x01002314, of its
-   second, 0x010022F4): the CompositingMode's destructor (its tables stored by FUN_01028b58). Its two
-   tables stored again (0x010022EC at +0, 8 bytes on at +4); it holds no objects, so then the Object3D part
-   (swvObject3D_Destroy, deleting 0) and, when deleting is set, the mode freed (helper_free's second entry,
-   0x0102990c; a tail jump at 0x0102aa3c). Evidence: 0x0102aa04 - 0x0102aa40 (`str r0, [r4]` / `add r0, r0,
-   #8` / `str r0, [r4, #4]`, `bl 0x01029a54` with r1 0, `cmp r5, #0` / `bne 0x0102990c`; the literal
-   0x0102aa44). Verified against the binary under emulation (unicorn, callees stubbed): 4,000 cases
-   with the other eleven, the same. */
+   second, 0x010022F4): the CompositingMode's destructor (its tables stored by
+   swvCompositingMode_Construct). Its two tables stored again (0x010022EC at +0, 8 bytes on at +4); it
+   holds no objects, so then the Object3D part (swvObject3D_Destroy, deleting 0) and, when deleting is set,
+   the mode freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102aa3c). Evidence: 0x0102aa04
+   - 0x0102aa40 (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `bl 0x01029a54` with r1 0, `cmp
+   r5, #0` / `bne 0x0102990c`; the literal 0x0102aa44). Verified against the binary under emulation
+   (unicorn, callees stubbed): 4,000 cases with the other eleven, the same. */
 void swvCompositingMode_Destroy(uint8 *mode,int32 deleting)
 
 {
@@ -36994,15 +37193,16 @@ void swvVertexStage_Destroy(uint8 *stage,int32 deleting)
 /* ==== 0x0102AC8C  (file offset 0x2AC8C)  swvKeyframeSequence_Destroy ================================= */
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x01002360: the
-   KeyframeSequence's destructor (swv_types.h, SwvKeyframeSequence; its tables stored by FUN_01028cc8). Its
-   two tables stored again; its keyframes' word array (+0x3c, vtable 0x01001ED4: the keyframes +0x40) torn
-   down inline (swvWordArray_Destroy's body: helper_free on +0x40 and, when +0x44 is -1, on +0x48; then the
-   root table 0x0100203C); the Object3D part (swvObject3D_Destroy, 0) and, when deleting is set, the
-   sequence freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102acf8). Evidence: 0x0102ac8c
-   - 0x0102acfc (`str r0, [r5]` / `str r0, [r5, #4]`, `str r0, [r5, #0x3c]`, `ldr r0, [r5, #0x40]` / `bl
-   0x01029908`, `cmn r0, #1` / `bleq 0x01029908`, `str r0, [r4]`, `bl 0x01029a54`, `cmp r6, #0` / `bne
-   0x0102990c`; the literals 0x0102ad00 - 0x0102ad08). Verified against the binary under emulation
-   (unicorn, callees stubbed): 3,000 cases with the other nine, the same. */
+   KeyframeSequence's destructor (swv_types.h, SwvKeyframeSequence; its tables stored by
+   swvKeyframeSequence_ConstructEmpty). Its two tables stored again; its keyframes' word array (+0x3c,
+   vtable 0x01001ED4: the keyframes +0x40) torn down inline (swvWordArray_Destroy's body: helper_free on
+   +0x40 and, when +0x44 is -1, on +0x48; then the root table 0x0100203C); the Object3D part
+   (swvObject3D_Destroy, 0) and, when deleting is set, the sequence freed (helper_free's second entry,
+   0x0102990c; a tail jump at 0x0102acf8). Evidence: 0x0102ac8c - 0x0102acfc (`str r0, [r5]` / `str r0,
+   [r5, #4]`, `str r0, [r5, #0x3c]`, `ldr r0, [r5, #0x40]` / `bl 0x01029908`, `cmn r0, #1` / `bleq
+   0x01029908`, `str r0, [r4]`, `bl 0x01029a54`, `cmp r6, #0` / `bne 0x0102990c`; the literals 0x0102ad00 -
+   0x0102ad08). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
+   the other nine, the same. */
 void swvKeyframeSequence_Destroy(uint8 *sequence,int32 deleting)
 
 {
@@ -37347,14 +37547,14 @@ void swvM3GReader_Destroy(uint8 *reader,int32 deleting)
 /* ==== 0x0102B324  (file offset 0x2B324)  swvTriangleStripArray_Destroy =============================== */
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x01002454: the
-   TriangleStripArray's destructor (constructor FUN_010290c4). Its two tables stored again; its two
-   halfword arrays destroyed, the strip lengths (+0x38) then the indices (+0x28; swvHalfwordArray_Destroy,
-   deleting 0); the index buffer part (swvIndexBuffer_Destroy, 0) and, when deleting is set, the array
-   freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b374). Evidence: 0x0102b324 -
-   0x0102b378 (`str r0, [r4]` / `str r0, [r4, #4]`, `add r0, r4, #0x38` / `bl 0x01029f10`, `add r0, r4,
-   #0x28` / `bl 0x01029f10`, `bl 0x0102a154`, `cmp r5, #0` / `bne 0x0102990c`; the literal 0x0102b37c).
-   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the other nine,
-   the same. */
+   TriangleStripArray's destructor (constructor swvTriangleStripArray_Construct). Its two tables stored
+   again; its two halfword arrays destroyed, the strip lengths (+0x38) then the indices (+0x28;
+   swvHalfwordArray_Destroy, deleting 0); the index buffer part (swvIndexBuffer_Destroy, 0) and, when
+   deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b374).
+   Evidence: 0x0102b324 - 0x0102b378 (`str r0, [r4]` / `str r0, [r4, #4]`, `add r0, r4, #0x38` / `bl
+   0x01029f10`, `add r0, r4, #0x28` / `bl 0x01029f10`, `bl 0x0102a154`, `cmp r5, #0` / `bne 0x0102990c`;
+   the literal 0x0102b37c). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases with the other nine, the same. */
 void swvTriangleStripArray_Destroy(uint8 *strips,int32 deleting)
 
 {
@@ -37408,7 +37608,7 @@ void FUN_0102b38c(int *param_1,int param_2,undefined4 param_3,undefined4 param_4
 /* GUESS: name. The destructor of an engine dynamic array of 4-byte elements (slot +0x0 of its engine
    vtable 0x010024C4; +8 swvLightArray_Move moves them, +0xc swvLightArray_Allocate allocates, +0x10
    swvLightArray_Free frees; nothing is destroyed per element). Its one user is the World's +0x90
-   (FUN_01029540 builds it, swvWorld_Destroy tears it down inline): swvWorld_CollectLights walks the
+   (swvWorld_Construct builds it, swvWorld_Destroy tears it down inline): swvWorld_CollectLights walks the
    World's scene graph and appends each enabled node (+0x3d bit 0) whose engine type (its slot +4) is 12, a
    Light (JSR-184 1.1, the file format's section 11.13 Light, ObjectType 12); GUESS: the World's light
    list. The same body as swvWordArray_Destroy: its vtable stored again, the items (+4) freed and, when the
@@ -37593,16 +37793,16 @@ void swvClipVertexArray_Destroy(uint8 *array,int32 deleting)
 
 /* ==== 0x0102B6D4  (file offset 0x2B6D4)  swvAppearanceArray_Destroy ================================== */
 /* GUESS: name. Reached only through slot +0x0 of the engine vtable 0x0100252C: the destructor of the
-   Mesh's appearances (+0x9c: an Appearance pointer per submesh; FUN_01029304 and the Init functions of
-   Mesh, MorphingMesh and SkinnedMesh build it, swvMesh_Destroy releases the appearances and tears it down
-   inline) (the other slots: +0x8 swvAppearanceArray_Move moves, +0xc swvAppearanceArray_Allocate
+   Mesh's appearances (+0x9c: an Appearance pointer per submesh; swvMesh_Construct and the Init functions
+   of Mesh, MorphingMesh and SkinnedMesh build it, swvMesh_Destroy releases the appearances and tears it
+   down inline) (the other slots: +0x8 swvAppearanceArray_Move moves, +0xc swvAppearanceArray_Allocate
    allocates, +0x10 swvAppearanceArray_Free frees). Its vtable stored again; the items (+4) freed and, when
    the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at +0xc; then the root table
    0x0100203C and, when deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail
    jump at 0x0102b71c). Evidence: 0x0102b6d4 - 0x0102b720 (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl
    0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` /
-   `bne 0x0102990c`). Verified against the binary under emulation (unicorn, callees stubbed): 5,500
-   cases with the other 54 functions of its round, the same. */
+   `bne 0x0102990c`). Verified against the binary under emulation (unicorn, callees stubbed): 5,500 cases
+   with the other 54 functions of its round, the same. */
 void swvAppearanceArray_Destroy(uint8 *array,int32 deleting)
 
 {
@@ -37753,16 +37953,16 @@ void swvCleanupFrame_Destroy_2(uint8 *frame,int32 deleting)
 
 /* ==== 0x0102B90C  (file offset 0x2B90C)  swvIndexBufferArray_Destroy ================================= */
 /* GUESS: name. Reached only through slot +0x0 of the engine vtable 0x0100255C: the destructor of the
-   Mesh's index buffers (+0x8c: an IndexBuffer pointer per submesh; FUN_01029304 and the Init functions of
-   Mesh, MorphingMesh and SkinnedMesh build it, swvMesh_Destroy releases the buffers and tears it down
-   inline) (the other slots: +0x8 swvIndexBufferArray_Move moves, +0xc swvIndexBufferArray_Allocate
+   Mesh's index buffers (+0x8c: an IndexBuffer pointer per submesh; swvMesh_Construct and the Init
+   functions of Mesh, MorphingMesh and SkinnedMesh build it, swvMesh_Destroy releases the buffers and tears
+   it down inline) (the other slots: +0x8 swvIndexBufferArray_Move moves, +0xc swvIndexBufferArray_Allocate
    allocates, +0x10 swvIndexBufferArray_Free frees). Its vtable stored again; the items (+4) freed and,
    when the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at +0xc; then the root
    table 0x0100203C and, when deleting is set, the array freed (helper_free's second entry, 0x0102990c; a
    tail jump at 0x0102b954). Evidence: 0x0102b90c - 0x0102b958 (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl
    0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` /
-   `bne 0x0102990c`). Verified against the binary under emulation (unicorn, callees stubbed): 5,500
-   cases with the other 54 functions of its round, the same. */
+   `bne 0x0102990c`). Verified against the binary under emulation (unicorn, callees stubbed): 5,500 cases
+   with the other 54 functions of its round, the same. */
 void swvIndexBufferArray_Destroy(uint8 *array,int32 deleting)
 
 {
@@ -37807,9 +38007,9 @@ void swvVertexStageVectorArray_Destroy(uint8 *array,int32 deleting)
 /* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
    only through slot +0x0 of the engine vtable 0x01002584: the destructor of a morph target array (a word
    each, the targets' native VertexBuffers): a MorphingMesh's own (+0xc4, items +0xc8, count +0xcc;
-   swv_types.h, Mesh; made by its constructor FUN_010287cc) and the temporary ones swvMorphingMesh_Init and
-   swvMorphingMesh_InitSingle build and release through swvCleanupHolder_Destroy; the other slots: +0x8
-   swvMorphTargetArray_Move moves, +0xc swvMorphTargetArray_Allocate allocates, +0x10
+   swv_types.h, Mesh; made by its constructor swvMorphingMesh_Construct) and the temporary ones
+   swvMorphingMesh_Init and swvMorphingMesh_InitSingle build and release through swvCleanupHolder_Destroy;
+   the other slots: +0x8 swvMorphTargetArray_Move moves, +0xc swvMorphTargetArray_Allocate allocates, +0x10
    swvMorphTargetArray_Free frees. The same body as swvWordArray_Destroy: its vtable stored again, the
    items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at
    +0xc; then the root table 0x0100203C and, when deleting is set, the array freed (helper_free's second
@@ -38266,7 +38466,7 @@ void swvAlignmentTrackerArray_Destroy(uint8 *array,int32 deleting)
 /* ==== 0x0102C078  (file offset 0x2C078)  swvFog_Destroy ============================================== */
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x01002678: the Fog's
-   destructor (JSR-184 1.1, Fog; its tables stored by FUN_010292b8). Its two tables stored again
+   destructor (JSR-184 1.1, Fog; its tables stored by swvFog_Construct). Its two tables stored again
    (0x01002678 at +0, 8 bytes on at +4), then the Object3D destructor (swvObject3D_Destroy, deleting 0: the
    user parameters, the animation tracks, the root tables) and, when deleting is set, the object freed
    (helper_free's second entry, 0x0102990c; a tail jump at 0x0102c0b0). Evidence: 0x0102c078 - 0x0102c0b4
@@ -38288,9 +38488,9 @@ void swvFog_Destroy(uint8 *fog,int32 deleting)
 /* ==== 0x0102C0BC  (file offset 0x2C0BC)  swvMesh_Destroy ============================================= */
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x010026B0: the Mesh's
-   destructor (swv_types.h, Mesh; its tables stored by FUN_01029304; swvSkinnedMesh_Destroy calls it for
-   its Mesh part). Its two tables stored again; its VertexBuffer (+0x88) released (swv_NativeRelease on its
-   +4) when set, then each submesh's index buffer (the array +0x8c: items +0x90, count +0x94) and each
+   destructor (swv_types.h, Mesh; its tables stored by swvMesh_Construct; swvSkinnedMesh_Destroy calls it
+   for its Mesh part). Its two tables stored again; its VertexBuffer (+0x88) released (swv_NativeRelease on
+   its +4) when set, then each submesh's index buffer (the array +0x8c: items +0x90, count +0x94) and each
    appearance (the array +0x9c: items +0xa0, count +0xa4), the counts reloaded each time; the appearance
    array (vtable 0x0100252C) and the index buffer array (vtable 0x0100255C) torn down inline (helper_free
    on the items and, when the count is -1, on the new buffer), each ending with the root table 0x0100203C;
@@ -38425,13 +38625,13 @@ void swvProceduralImageEntry_Destroy(uint32 *entry,int32 deleting)
 
 /* ==== 0x0102C2F4  (file offset 0x2C2F4)  swvGroup_Destroy ============================================ */
 /* GUESS: name. The Group's destructor (slot +0x0 of its engine vtable 0x01002750; its tables stored by
-   FUN_0102950c). Its two tables stored again (0x01002750 at +0, 8 bytes on at +4); it holds no objects of
-   its own (its children are taken off by the Node part); then the Node part (swvNode_Destroy, deleting 0)
-   and, when deleting is set, the object freed (helper_free's second entry, 0x0102990c; a tail jump at
-   0x0102c32c). Evidence: 0x0102c2f4 - 0x0102c330 (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`,
-   `bl 0x0102c1dc` with r1 0, `cmp r5, #0` / `bne 0x0102990c`; the literal 0x0102c334). Verified against
-   the binary under emulation (unicorn, callees stubbed): 4,000 cases with the other eleven, the same.
-   Ghidra had given it, and the Node call, two more arguments. */
+   swvGroup_Construct). Its two tables stored again (0x01002750 at +0, 8 bytes on at +4); it holds no
+   objects of its own (its children are taken off by the Node part); then the Node part (swvNode_Destroy,
+   deleting 0) and, when deleting is set, the object freed (helper_free's second entry, 0x0102990c; a tail
+   jump at 0x0102c32c). Evidence: 0x0102c2f4 - 0x0102c330 (`str r0, [r4]` / `add r0, r0, #8` / `str r0,
+   [r4, #4]`, `bl 0x0102c1dc` with r1 0, `cmp r5, #0` / `bne 0x0102990c`; the literal 0x0102c334). Verified
+   against the binary under emulation (unicorn, callees stubbed): 4,000 cases with the other eleven, the
+   same. Ghidra had given it, and the Node call, two more arguments. */
 void swvGroup_Destroy(uint8 *group,int32 deleting)
 
 {
@@ -38468,7 +38668,7 @@ void swvLight_Destroy(uint8 *light,int32 deleting)
 /* ==== 0x0102C37C  (file offset 0x2C37C)  swvWorld_Destroy ============================================ */
 /* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), slot +0x0
    of the World's first engine vtable, 0x010027D0: the World's destructor (its tables stored by
-   FUN_01029540). Its two tables stored again (0x010027D0 at +0, 8 bytes on at +4); the active camera
+   swvWorld_Construct). Its two tables stored again (0x010027D0 at +0, 8 bytes on at +4); the active camera
    (+0x88) and the background (+0x8c) released (swv_NativeRelease on their +4) when set; its array at +0x90
    (4-byte elements, vtable 0x010024C4, slot +0 swvLightArray_Destroy; GUESS: the World's light list,
    swvWorld_CollectLights fills it) torn down inline (helper_free on the items +0x94 and, when the count
@@ -38508,7 +38708,7 @@ void swvWorld_Destroy(uint8 *world,int32 deleting)
 /* ==== 0x0102C41C  (file offset 0x2C41C)  swvCamera_Destroy =========================================== */
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x01002810: the Camera's
-   destructor (its tables stored by FUN_010295ac). Its two tables stored again, then the Node part
+   destructor (its tables stored by swvCamera_Construct). Its two tables stored again, then the Node part
    (swvNode_Destroy, the Node destructor, deleting 0) and, when deleting is set, the camera freed
    (helper_free's second entry, 0x0102990c; a tail jump at 0x0102c454). Evidence: 0x0102c41c - 0x0102c458
    (`str r0, [r4]` / `str r0, [r4, #4]`, `bl 0x0102c1dc`, `cmp r5, #0` / `bne 0x0102990c`; the literal
@@ -42354,7 +42554,7 @@ int thunk_FUN_01009ad0(void)
   *(int *)(iVar1 + 8) = iVar3;
   iVar3 = swv_New_2(0x3c);
   if (iVar3 != 0) {
-    FUN_01028b58(iVar3);
+    swvCompositingMode_Construct((uint8 *)iVar3);
   }
   *(int *)(iVar1 + 0x9a8) = iVar3;
   swv_Matrix4SetIdentity(iVar1 + 0xac);

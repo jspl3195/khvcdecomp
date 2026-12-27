@@ -428,12 +428,13 @@ typedef struct SwvKeyframeSequence {
  * Most array classes keep +4 swvArray_Reserve (callers pass the new capacity and the current count).
  * The word array (4-byte elements; swvWordArray_Construct), vtable 0x01001ED4: +0 swvWordArray_Destroy,
  * +8 swvWordArray_Move, +0xc swvWordArray_Allocate, +0x10 swvWordArray_Free; the KeyframeSequence's
- * keyframes (+0x3c), the M3G loader's vectorBias / vectorScale, FUN_01028898's +0xd4.
+ * keyframes (+0x3c), the M3G loader's vectorBias / vectorScale, the MorphingMesh's weights (+0xd4,
+ * swvMorphingMesh_Construct).
  * The halfword array (2-byte elements; swvHalfwordArray_Construct), vtable 0x01001FC0: +0
  * swvHalfwordArray_Destroy, +8 swvHalfwordArray_Move, +0xc swvHalfwordArray_Allocate, +0x10
- * swvHalfwordArray_Free; the TriangleStripArray's two (+0x28, +0x38; its constructor FUN_010290c4; GUESS:
- * the indices and the strip lengths), the SkinnedMesh's +0xe0 (swvSkinnedMesh_New), the DepthImage's
- * +0x48, the renderer's +0x9ac.
+ * swvHalfwordArray_Free; the TriangleStripArray's two (+0x28, +0x38; its constructor
+ * swvTriangleStripArray_Construct; GUESS: the indices and the strip lengths), the SkinnedMesh's +0xe0
+ * (swvSkinnedMesh_New), the DepthImage's +0x48, the renderer's +0x9ac.
  * The byte array (1-byte elements; no constructor of its own, always built inline), vtable 0x01001FAC: +0
  * swvByteArray_Destroy, +8 swvByteArray_Move, +0xc swvByteArray_Allocate, +0x10 swvByteArray_Free; the
  * M3G Header's AuthoringField (+0x18), the M3G record stream's bytes (+4), and inside the objects of
@@ -512,7 +513,7 @@ typedef struct SwvKeyframeSequence {
  *                     A reference of -1: its node was destroyed (swvNode_ForgetAlignmentReference,
  *                     through the alignment reference trackers below); Node.align (FUN_0100a02c) then
  *                     raises -1300 (GUESS: engine behaviour; 1.1 has no such case)
- *   +0x2c             the scope (JSR-184 1.1, Node.setScope; -1 from the constructor FUN_01029370, as
+ *   +0x2c             the scope (JSR-184 1.1, Node.setScope; -1 from the constructor swvNode_Construct, as
  *                     the spec): swvNode_GetScope / swvNode_SetScope, the engine vtable +0x28 sets it;
  *                     a node is drawn when it shares a bit with the renderer's +0x108
  *                     (swvRenderer_CollectNode; -1 from the constructor, swvRenderer_BindCamera stores
@@ -610,8 +611,8 @@ typedef struct SwvKeyframeSequence {
  *   +0x38 .. +0x44    the positions' bias (3 floats) and scale (swvVertexBuffer_SetPositionsValue)
  *   +0x48 .. +0x54    the normals' bias and scale (swvVertexBuffer_SetNormalsValue: to -1 .. 1)
  *   +0x58 .. +0x6c    the texture coordinates' bias, 3 floats a unit; +0x70 / +0x74 their scales
- * Made by FUN_01028898 (0x78 bytes; the default colour 0xffffffff, opaque white, as JSR-184 1.1
- * VertexBuffer(); corrected, was 0xff000000, the value it stores first). */
+ * Made by swvVertexBuffer_Construct (0x78 bytes; the default colour 0xffffffff, opaque white, as JSR-184
+ * 1.1 VertexBuffer(); corrected, was 0xff000000, the value it stores first). */
 
 /* ---- Mesh, the native object (no struct yet) ----------------------------------------------------
  * Destroyed by swvMesh_Destroy (slot +0 of 0x010026B0; a SkinnedMesh by swvSkinnedMesh_Destroy, which
@@ -622,9 +623,9 @@ typedef struct SwvKeyframeSequence {
  * be made again, +0xb0 the morphed VertexBuffer, +0xb4 the work buffer (an engine dynamic array: +0xb8 its
  * items, 32-bit x.8 sums, swvMorphingMesh_AddWeighted; +0xbc their count; swvVertexArray_SetFixed stores
  * them), +0xc4 the morph targets (an engine word array, vtable 0x01002584, slot +0
- * swvMorphTargetArray_Destroy; made by the constructor FUN_010287cc): +0xc8 the targets, +0xcc their
- * count; +0xd4 their weights: an engine dynamic array (FUN_01023184), +0xd8 the floats (as uint32
- * bits), +0xdc their count (swvMorphingMesh_Weights; FUN_01006918 copies them).
+ * swvMorphTargetArray_Destroy; made by the constructor swvMorphingMesh_Construct): +0xc8 the targets,
+ * +0xcc their count; +0xd4 their weights: an engine dynamic array (FUN_01023184), +0xd8 the floats (as
+ * uint32 bits), +0xdc their count (swvMorphingMesh_Weights; FUN_01006918 copies them).
  * A SkinnedMesh's (swvSkinnedMesh_SkinnedBuffer): +0xf8 set when the skinned buffer must be made again,
  * +0x100 the skinned VertexBuffer (its positions always 16-bit, the scale fitted to the largest skinned
  * magnitude, the bias 0), +0x104 the work buffer (an engine dynamic array: +0x108 its items, x, y, z
@@ -757,8 +758,8 @@ typedef struct SwvKeyframeSequence {
  *   +0x24 / +0x28     near and far (floats, LINEAR)
  *   +0x2c             the mode: EXPONENTIAL 0x50, LINEAR 0x51; 0x4f GUESS no fog (the renderer and
  *                     swvRaster_SetFog skip it; no spec value)
- * The constructor (FUN_010292b8) sets JSR-184 1.1, Fog()'s defaults: LINEAR, density 1.0, near 0.0, far
- * 1.0, colour 0. No setter marks the Fog changed (no such field; compare the Light's +0xa8). Its BREW
+ * The constructor (swvFog_Construct) sets JSR-184 1.1, Fog()'s defaults: LINEAR, density 1.0, near 0.0,
+ * far 1.0, colour 0. No setter marks the Fog changed (no such field; compare the Light's +0xa8). Its BREW
  * slots 18 - 26 (swv_InitVtbl_Fog): get / set of the colour, density and mode, get of near and far,
  * setLinear (swvFog_SetLinearValue); setMode takes only 0x50 / 0x51, so 0x4f is never set there. */
 
