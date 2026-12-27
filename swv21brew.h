@@ -455,7 +455,7 @@ int FUN_01006918(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 int FUN_01006a10(int param_1,int param_2);
 int FUN_01006b38(int param_1,int param_2);
 uint8 *swvMesh_CopyFrom(uint8 *mesh,uint8 *source);   /* 0x01006C1C GUESS: name, see swv21brew.c */
-undefined8 FUN_01006da4(int param_1,int param_2);   /* Ghidra had two more (r2, r3: stack slots, pushed) */
+uint8 *swvNode_CopyFrom(uint8 *node,uint8 *source);   /* 0x01006DA4 GUESS: name, see swv21brew.c */
 int FUN_01006efc(int param_1,int param_2);
 int FUN_01006f8c(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 int FUN_01006fec(int param_1);

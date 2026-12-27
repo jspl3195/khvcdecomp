@@ -4888,7 +4888,7 @@ int FUN_01006b38(int param_1,int param_2)
 
 /* ==== 0x01006C1C  (file offset 0x06C1C)  swvMesh_CopyFrom ============================================ */
 /* GUESS: name. Makes a Mesh a copy of source (JSR-184 1.1, Object3D.duplicate, the Mesh part): the Node
-   part by FUN_01006da4, then the VertexBuffer reference (+0x88, the object's +4 part handed to
+   part by swvNode_CopyFrom, then the VertexBuffer reference (+0x88, the object's +4 part handed to
    swv_AssignReference, which releases the old one and takes the new), and the two reference arrays (+0x8c
    the IndexBuffers, swvIndexBufferArray; +0x9c the Appearances, swvAppearanceArray; items +4, count +8):
    each old item released (swv_NativeRelease on its +4 part), the array resized to source's count
@@ -4910,7 +4910,7 @@ uint8 *swvMesh_CopyFrom(uint8 *mesh,uint8 *source)
   int32 count;
   int32 i;
 
-  FUN_01006da4((int)mesh,(int)source);
+  swvNode_CopyFrom(mesh,source);
   buffer = swv_AssignReference(*(uint8 **)(mesh + 0x88) != NULL ? *(uint8 **)(mesh + 0x88) + 4 : NULL,
                                *(uint8 **)(source + 0x88) != NULL ? *(uint8 **)(source + 0x88) + 4 : NULL);
   *(uint8 **)(mesh + 0x88) = buffer != NULL ? buffer - 4 : NULL;
@@ -4957,77 +4957,83 @@ uint8 *swvMesh_CopyFrom(uint8 *mesh,uint8 *source)
   return mesh;
 }
 
-/* ==== 0x01006DA4  (file offset 0x06DA4)  FUN_01006da4 ================================================ */
-undefined8 FUN_01006da4(int param_1,int param_2)
+/* ==== 0x01006DA4  (file offset 0x06DA4)  swvNode_CopyFrom ============================================ */
+/* GUESS: name. Makes a Node a copy of source (JSR-184 1.1, Object3D.duplicate, the Node part): the
+   Transformable part by FUN_01006b38, the flags byte +0x3d (bits 0 - 1 kept from source, bit 3, the
+   transform changed, set), +0x28 and the scope +0x2c copied, the alignment (+0x24: z reference, z target,
+   y reference, y target; NONE 0x90 and NULL without a block) set again by swvNode_SetAlignmentValue
+   (JSR-184 1.1, Node.setAlignment), the parent and next sibling (+0x30, +0x34) cleared; then, for a node
+   with children (a Group's +0x38), each child duplicated by its engine vtable slot +0x10, held on the
+   cleanup stack while it is linked: the first given the new node as parent, the others put after the one
+   before (swvNode_InsertAfter) and released (swvCleanupHolder_Release_3, swvCleanupHolder_Destroy_2 for
+   the holder); last the first copy taken from its holder and stored as the first child through
+   swv_AssignReference (the +4 parts). Returns node (Ghidra had it return r0:r1 and take r2, r3: the two
+   words of stack it reserves for the holders). Called by the scene-graph classes' copies
+   (swvMesh_CopyFrom, FUN_01006efc, FUN_01007b94 and the others). Evidence: 0x01006da4 - 0x01006ef8 (`push
+   {r1, r2, r3, ...}`, `bl 0x01006b38`, `and r0, r0, #3` / `orr r0, r0, #8` / `strb r0, [r4, #0x3d]`,
+   `ldrne r3, [r1, #4]` / `ldrne r0, [r1, #0xc]` / `ldrne r2, [r1]` / `ldrne r1, [r1, #8]` / `moveq #0x90`,
+   `bl 0x01020104`, `str r0, [r4, #0x30]` / `[r4, #0x34]`, `ldr r2, [r1, #0x10]` / `blx r1` / `str r0, [sp,
+   #8]` / `bl 0x0100f8e8` / `bl 0x0101807c`, `str r4, [r7, #0x30]`, the loop on `[r5, #0x34]` with `bl
+   0x01014510` / `add r0, sp, #4` / `bl 0x010386cc` / `bl 0x0102b194`, `bl 0x01004848` / `str r0, [r4,
+   #0x38]`, `mov r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
+uint8 *swvNode_CopyFrom(uint8 *node,uint8 *source)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  int *piVar4;
-  int iVar5;
-  int local_1c;
-  int local_18;
-  
-  FUN_01006b38();
-  *(byte *)(param_1 + 0x3d) = *(byte *)(param_2 + 0x3d) & 3 | 8;
-  *(undefined4 *)(param_1 + 0x28) = *(undefined4 *)(param_2 + 0x28);
-  *(undefined4 *)(param_1 + 0x2c) = *(undefined4 *)(param_2 + 0x2c);
-  iVar1 = *(int *)(param_2 + 0x24);
-  if (iVar1 == 0) {
-    uVar3 = 0x90;
-    uVar2 = 0;
+  const uint8 *alignment = *(const uint8 **)(source + 0x24);
+  uint8 *zReference = NULL;
+  int32 zTarget = 0x90;
+  uint8 *yReference = NULL;
+  int32 yTarget = 0x90;
+  int32 *child;
+  uint8 *first;
+  uint8 *copy;
+  uint8 *previous;
+  uint8 *old;
+  uint8 *taken;
+  int32 vtable;
+
+  FUN_01006b38((int)node,(int)source);
+  node[0x3d] = (uint8)((source[0x3d] & 3) | 8);
+  *(uint32 *)(node + 0x28) = *(uint32 *)(source + 0x28);
+  *(int32 *)(node + 0x2c) = *(int32 *)(source + 0x2c);
+  if (alignment != NULL) {
+    zReference = *(uint8 **)(alignment + 8);
+    zTarget = *(int32 *)alignment;
+    yReference = *(uint8 **)(alignment + 0xc);
+    yTarget = *(int32 *)(alignment + 4);
   }
-  else {
-    uVar3 = *(undefined4 *)(iVar1 + 4);
-    uVar2 = *(undefined4 *)(iVar1 + 8);
+  swvNode_SetAlignmentValue(node,zReference,zTarget,yReference,yTarget);
+  *(uint8 **)(node + 0x30) = NULL;
+  *(uint8 **)(node + 0x34) = NULL;
+  child = *(int32 **)(source + 0x38);
+  if (child != NULL) {
+    vtable = *child;
+    /* engine virtual call, slot +0x10: the child's duplicate */
+    first = (uint8 *)(*(code *)(*(int32 *)(vtable + 0x10) + vtable))(child);
+    if (first != NULL)
+      swvCleanupStack_Push(swv_CleanupStack(),(int32)first);
+    *(uint8 **)(first + 0x30) = node;
+    previous = first;
+    child = *(int32 **)((uint8 *)child + 0x34);
+    while (child != NULL) {
+      vtable = *child;
+      /* engine virtual call, slot +0x10: the child's duplicate */
+      copy = (uint8 *)(*(code *)(*(int32 *)(vtable + 0x10) + vtable))(child);
+      if (copy != NULL)
+        swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+      swvNode_InsertAfter(copy,previous);
+      previous = swvCleanupHolder_Release_3(&copy);
+      child = *(int32 **)((uint8 *)child + 0x34);
+      swvCleanupHolder_Destroy_2(&copy,0);
+    }
+    old = *(uint8 **)(node + 0x38);
+    taken = swvCleanupHolder_Release_3(&first);
+    taken = swv_AssignReference(old != NULL ? old + 4 : NULL,taken != NULL ? taken + 4 : NULL);
+    *(uint8 **)(node + 0x38) = taken != NULL ? taken - 4 : NULL;
+    swvCleanupHolder_Destroy_2(&first,0);
   }
-  swvNode_SetAlignmentValue((uint8 *)param_1,(uint8 *)uVar2);
-  *(undefined4 *)(param_1 + 0x30) = 0;
-  *(undefined4 *)(param_1 + 0x34) = 0;
-  piVar4 = *(int **)(param_2 + 0x38);
-  if (piVar4 != (int *)0x0) {
-    /* engine virtual call, slot +0x10: one of the 35 functions the static engine vtables put there (by the
-       object's class) */
-    iVar1 = (*(code *)(*(int *)(*piVar4 + 0x10) + *piVar4))(piVar4);
-    local_18 = iVar1;
-    if (iVar1 != 0) {
-      uVar2 = (undefined4)swv_CleanupStack();
-      swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-    }
-    *(int *)(local_18 + 0x30) = param_1;
-    piVar4 = (int *)piVar4[0xd];
-    iVar1 = local_18;
-    while (piVar4 != (int *)0x0) {
-      /* engine virtual call, slot +0x10: one of the 35 functions the static engine vtables put there (by
-         the object's class) */
-      iVar5 = (*(code *)(*(int *)(*piVar4 + 0x10) + *piVar4))(piVar4);
-      local_1c = iVar5;
-      if (iVar5 != 0) {
-        uVar2 = (undefined4)swv_CleanupStack();
-        swvCleanupStack_Push((uint8 *)uVar2,iVar5);
-      }
-      swvNode_InsertAfter((uint8 *)local_1c,(uint8 *)iVar1);
-      iVar1 = (int)swvCleanupHolder_Release_3((uint8 **)&local_1c);
-      piVar4 = (int *)piVar4[0xd];
-      swvCleanupHolder_Destroy_2((uint8 **)&local_1c,0);
-    }
-    iVar5 = *(int *)(param_1 + 0x38);
-    iVar1 = (int)swvCleanupHolder_Release_3((uint8 **)&local_18);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + 4;
-    }
-    if (iVar5 != 0) {
-      iVar5 = iVar5 + 4;
-    }
-    iVar1 = (int)swv_AssignReference((uint8 *)iVar5,(uint8 *)iVar1);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    *(int *)(param_1 + 0x38) = iVar1;
-    swvCleanupHolder_Destroy_2((uint8 **)&local_18,0);
-  }
-  return CONCAT44(uVar3,param_1);
+  return node;
 }
 
 /* ==== 0x01006EFC  (file offset 0x06EFC)  FUN_01006efc ================================================ */
@@ -5037,7 +5043,7 @@ int FUN_01006efc(int param_1,int param_2)
   int iVar1;
   int iVar2;
   
-  FUN_01006da4(param_1,param_2);   /* Ghidra had dropped them */
+  swvNode_CopyFrom((uint8 *)param_1,(uint8 *)param_2);   /* Ghidra had dropped them */
   *(undefined4 *)(param_1 + 0x88) = *(undefined4 *)(param_2 + 0x88);
   *(undefined4 *)(param_1 + 0x8c) = *(undefined4 *)(param_2 + 0x8c);
   *(undefined4 *)(param_1 + 0x90) = *(undefined4 *)(param_2 + 0x90);
@@ -5706,7 +5712,7 @@ int FUN_01007a7c(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefi
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006da4(iVar1,param_1);
+  swvNode_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   FUN_0100f030(iVar1,param_1,param_1,iVar1);
   iVar3 = 0;
   if (iVar1 != 0) {
@@ -5731,7 +5737,7 @@ int FUN_01007aec(int param_1)
     uVar4 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar4,iVar3);
   }
-  FUN_01006da4(iVar3,param_1);
+  swvNode_CopyFrom((uint8 *)iVar3,(uint8 *)param_1);
   iVar5 = 0;
   do {
     iVar1 = iVar5 * 4;
@@ -5767,7 +5773,7 @@ int FUN_01007b94(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006da4(iVar1,param_1);
+  swvNode_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   if (*(int *)(param_1 + 0x88) != 0) {
     uVar2 = (undefined4)swvNode_FindCopy(*(uint8 **)(param_1 + 0x88),(uint8 *)param_1,(uint8 *)iVar1);
     swvWorld_SetActiveCameraValue((uint8 *)iVar1,(uint8 *)uVar2);
@@ -5808,7 +5814,7 @@ int FUN_01007c50(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006da4(iVar1,param_1);
+  swvNode_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   *(undefined4 *)(iVar1 + 0x88) = *(undefined4 *)(param_1 + 0x88);
   *(undefined4 *)(iVar1 + 0x8c) = *(undefined4 *)(param_1 + 0x8c);
   swv_Matrix4Assign((uint32 *)(iVar1 + 0x94),(const uint32 *)(param_1 + 0x94));
@@ -16862,12 +16868,12 @@ void swvLight_Shade(uint8 *light,int32 *colour,uint32 backSide)
    parent's swvNode_Depth), swvNode_MarkTransformChanged, and swvNode_InvalidateWorld (a tail jump: Ghidra
    had pasted that code in; CreateHandWrittenFunctions.java marks the jump a tail call). The old next
    sibling is kept only when not NULL (`strne`): a node's own +0x34 is left as it was otherwise (callers
-   pass a node without siblings). Called by swvGroup_AddChildValue (after the last child) and FUN_01006da4
-   (for each child of a list, its engine +0x10 result). Evidence: 0x01014510 - 0x01014568 (`ldr r0, [r0,
-   #8]` / `add r0, r0, #1` / `str`, `bl 0x010261f0`, `ldr r0, [r5, #0x34]` / `strne r0, [r4, #0x34]` / `str
-   r4, [r5, #0x34]`, `ldr r0, [r5, #0x30]` / `str r0, [r4, #0x30]` / `bl 0x01010cc8` / `bl 0x01026614`, `bl
-   0x01023d00`, `b 0x01021d10`). Verified against the binary under emulation (unicorn, callees stubbed):
-   3,000 cases, the same. */
+   pass a node without siblings). Called by swvGroup_AddChildValue (after the last child) and
+   swvNode_CopyFrom (for each child of a list, its engine +0x10 result). Evidence: 0x01014510 - 0x01014568
+   (`ldr r0, [r0, #8]` / `add r0, r0, #1` / `str`, `bl 0x010261f0`, `ldr r0, [r5, #0x34]` / `strne r0, [r4,
+   #0x34]` / `str r4, [r5, #0x34]`, `ldr r0, [r5, #0x30]` / `str r0, [r4, #0x30]` / `bl 0x01010cc8` / `bl
+   0x01026614`, `bl 0x01023d00`, `b 0x01021d10`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
 void swvNode_InsertAfter(uint8 *node,uint8 *sibling)
 
 {
@@ -36592,9 +36598,9 @@ void swvGraphics3DLightArray_Destroy(uint8 *array,int32 deleting)
    (helper_free's third entry, 0x01029910; a tail jump). One instance of several (a template per held
    type): swvCleanupHolder_Destroy and _2 .. _5 are the same code, popping through swvCleanupStack_Pop or
    swv_CleanupPop. swvCleanupHolder_Release_3 releases the holder first when the object is kept. Called by
-   FUN_01006da4 (twice). Evidence: 0x0102b194 - 0x0102b1e4 (`ldr r0, [r0]` / `beq`, `bl 0x010171a0` with r0
-   the object, `ldr r0, [r4]` reloaded, `blxne r2` with r1 1, `str r0, [r4]` with 0, `cmp r5, #0` / `bne
-   0x01029910`). Verified against the binary under emulation (unicorn, the pop, the destructor and
+   swvNode_CopyFrom (twice). Evidence: 0x0102b194 - 0x0102b1e4 (`ldr r0, [r0]` / `beq`, `bl 0x010171a0`
+   with r0 the object, `ldr r0, [r4]` reloaded, `blxne r2` with r1 1, `str r0, [r4]` with 0, `cmp r5, #0` /
+   `bne 0x01029910`). Verified against the binary under emulation (unicorn, the pop, the destructor and
    helper_free stubbed): 10,000 cases, every call, the holder and its store the same, 0 mismatches. */
 void swvCleanupHolder_Destroy_2(uint8 **holder,int32 deleting)
 
@@ -50024,7 +50030,7 @@ int FUN_01038644(uint param_1,int param_2,int param_3)
    (swv_CleanupPop), the holder cleared and the object returned (its caller now owns it); an empty holder
    gives NULL. The holder's destructor (swvCleanupHolder_Destroy_2) that follows then finds nothing. One
    instance of several (a template per held type): swvCleanupHolder_Release, _2, _3 and _4 are the same
-   code, the even ones popping through swvCleanupStack_Pop directly. Called by FUN_01006da4 (twice).
+   code, the even ones popping through swvCleanupStack_Pop directly. Called by swvNode_CopyFrom (twice).
    Evidence: 0x010386cc - 0x010386f8 (`ldr r1, [r4]` / `mov r0, #0` / `popeq`, `bl 0x010171a0` with r0 the
    object, `ldr r0, [r4]` reloaded, `str r1, [r4]` with 0). Verified against the binary under emulation
    (unicorn, the pop stubbed): 10,000 cases, the object popped, the holder and the result the same, 0
