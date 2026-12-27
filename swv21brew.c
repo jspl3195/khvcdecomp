@@ -508,12 +508,12 @@ float64 math_sin(float64 x)
    EDOM (set_errno) and gives the quiet NaN NAN_DOUBLE_HIGH_WORD:NAN_DOUBLE_LOW_WORD (0x01000854), without
    a floating-point exception. The same as kh.mod's math_sqrt (0x001009B8; kh_mod.c), compiled a little
    differently (the same calls in the same order), from which this rewrite is taken. Ghidra had read r2:r3
-   as two more parameters and returned r0 only. Called by FUN_0100a02c, FUN_0100e4e8, FUN_0100f1fc,
-   swvLightEntry_Set, FUN_010146c8, FUN_0101a89c, FUN_01024338, swv_QuaternionLogDifference and
-   swv_QuaternionFromMatrix. Verified against the binary under emulation (unicorn; swv_GetFpStatusPtr,
-   swv_GetErrnoPtr and the trap float_raise_exception stubbed): 100,000 cases (special values, the status
-   words, edge and random arguments), the result, the status word, errno and the calls the same, 0
-   mismatches. */
+   as two more parameters and returned r0 only. Called by FUN_0100a02c, FUN_0100e4e8,
+   swv_QuaternionToAngleAxis, swvLightEntry_Set, FUN_010146c8, FUN_0101a89c, FUN_01024338,
+   swv_QuaternionLogDifference and swv_QuaternionFromMatrix. Verified against the binary under emulation
+   (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap float_raise_exception stubbed): 100,000 cases
+   (special values, the status words, edge and random arguments), the result, the status word, errno and
+   the calls the same, 0 mismatches. */
 float64 math_sqrt(float64 x)
 
 {
@@ -12392,49 +12392,50 @@ undefined4 FUN_0100f1c8(int param_1,int param_2)
   return *(undefined4 *)(*(int *)(param_1 + 0xa0) + param_2 * 4);
 }
 
-/* ==== 0x0100F1FC  (file offset 0x0F1FC)  FUN_0100f1fc ================================================ */
-void FUN_0100f1fc(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3)
+/* ==== 0x0100F1FC  (file offset 0x0F1FC)  swv_QuaternionToAngleAxis =================================== */
+/* GUESS: name. A unit quaternion (x, y, z, w: float bits) as an angle and an axis (JSR-184 1.1,
+   Transformable.getOrientation, which turns the angle into degrees): |v| = sqrt(x x + y y + z z)
+   (math_sqrt through double), *angle = 2 atan2(|v|, w) in radians (swv_FixedAtan2 on the two rounded to
+   16.16: times 65536.0, plus 0.5, swv_ffix; the result times 2^-16, then 2.0), stored first; then the
+   axis: (0, 0, 1) when |v| <= the epsilon 0x377BA882 (swv_fcmp_c; a NaN takes the `bhi`: no rotation),
+   else v / |v| (v copied, then each word times 1 / |v|, swv_frdiv). No result (r0 is the last product or
+   0x3f800000): void. Only swvTransformable_GetOrientation calls it. Evidence: 0x0100f1fc - 0x0100f344 (the
+   three `bl 0x0103f604` / two `bl 0x0103eee8`, `bl 0x0103ee80` / `bl 0x01000810` / `bl 0x0103d3d4`, w then
+   |v| times 0x47800000 plus 0x3f000000 / `bl 0x0103f490`, `bl 0x0102edc0` / `bl 0x0103f500`, `mov r1,
+   #0x37800000` and `mov r1, #0x40000000` / `bl 0x0103f604`, `ldr r1, [sp, #8]` / `str r0, [r1]`, `bic r0,
+   r6, #0x80000000` / `bl 0x0103f59c` / `bhi`, the 0, 0, 1.0 stores, the three copies, `mov r1,
+   #0x3f800000` / `bl 0x0103f240`, the three scaled stores). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+void swv_QuaternionToAngleAxis(const uint32 *quaternion,uint32 *axis,uint32 *angle)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  uint uVar3;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  
-  uVar1 = swv_fmul(*param_1,*param_1);
-  uVar2 = swv_fmul(param_1[1],param_1[1]);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_1[2],param_1[2]);
-  uVar3 = swv_d2f(math_sqrt(swv_f2d(swv_fadd(uVar2,uVar1))));
-  uVar1 = WORD_HEXADECIMAL_47800000;
-  uVar2 = swv_fmul(param_1[3],WORD_HEXADECIMAL_47800000);
-  uVar2 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
-  uVar1 = swv_fmul(uVar3,uVar1);
-  uVar1 = swv_ffix(swv_fadd(uVar1,0x3f000000));   /* Ghidra had dropped it */
-  uVar1 = swv_fflt(swv_FixedAtan2(uVar1,uVar2));   /* Ghidra had dropped it */
-  uVar1 = swv_fmul(uVar1,0x37800000);
-  uVar1 = swv_fmul(uVar1,0x40000000);
-  *param_3 = uVar1;
-  swv_fcmp_c(uVar3 & 0x7fffffff,WORD_HEXADECIMAL_377BA882);
-  if (!(bool)in_CY || (bool)in_ZR) {
-    *param_2 = 0;
-    param_2[1] = 0;
-    param_2[2] = 0x3f800000;
+  uint32 sum;
+  uint32 length;
+  uint32 scale;
+  int32 w;
+
+  sum = swv_fmul(quaternion[0],quaternion[0]);
+  sum = swv_fadd(swv_fmul(quaternion[1],quaternion[1]),sum);
+  sum = swv_fadd(swv_fmul(quaternion[2],quaternion[2]),sum);
+  length = swv_d2f(math_sqrt(swv_f2d(sum)));
+  w = swv_ffix(swv_fadd(swv_fmul(quaternion[3],WORD_HEXADECIMAL_47800000),0x3f000000));
+  sum = swv_fflt(swv_FixedAtan2(swv_ffix(swv_fadd(swv_fmul(length,WORD_HEXADECIMAL_47800000),0x3f000000)),
+                                w));
+  *angle = swv_fmul(swv_fmul(sum,0x37800000),0x40000000);
+  if ((swv_fcmp_c(length & 0x7fffffff,WORD_HEXADECIMAL_377BA882),
+       FLOAT_LE(length & 0x7fffffff,WORD_HEXADECIMAL_377BA882))) {
+    axis[0] = 0;
+    axis[1] = 0;
+    axis[2] = 0x3f800000;
     return;
   }
-  uVar2 = *param_1;
-  *param_2 = uVar2;
-  param_2[1] = param_1[1];
-  param_2[2] = param_1[2];
-  uVar1 = swv_frdiv(uVar3,0x3f800000);
-  uVar2 = swv_fmul(uVar2,uVar1);
-  *param_2 = uVar2;
-  uVar2 = swv_fmul(param_2[1],uVar1);
-  param_2[1] = uVar2;
-  uVar1 = swv_fmul(param_2[2],uVar1);
-  param_2[2] = uVar1;
-  return;
+  axis[0] = quaternion[0];
+  axis[1] = quaternion[1];
+  axis[2] = quaternion[2];
+  scale = swv_frdiv(length,0x3f800000);
+  axis[0] = swv_fmul(axis[0],scale);
+  axis[1] = swv_fmul(axis[1],scale);
+  axis[2] = swv_fmul(axis[2],scale);
 }
 
 /* ==== 0x0100F350  (file offset 0x0F350)  swvNode_AlignmentVector ===================================== */
@@ -33552,9 +33553,9 @@ int * FUN_010279ec(int *param_1,int param_2,undefined4 param_3,undefined4 param_
    FUN_01006b38 (that record copied whole), FUN_01022140 (stores it), FUN_0100a02c (the alignment's
    result), swvTransform_PostRotateQuat and swvTransformable_GetOrientation (JSR-184 1.1,
    Transformable.setOrientation / getOrientation, which take and give an angle in degrees and an axis:
-   swvTransformable_GetOrientation converts the copy with FUN_0100f1fc and swv_fmul by 57.29578, GUESS). r0
-   is left destination, unread by the 5 call sites. Evidence: 0x01027a30 - 0x01027a50 (`ldr r2, [r1, #0xc]`
-   / `str r2, [r0, #0xc]` first, then #0, #4, #8, `bx lr`). */
+   swvTransformable_GetOrientation converts the copy with swv_QuaternionToAngleAxis and swv_fmul by
+   57.29578, GUESS). r0 is left destination, unread by the 5 call sites. Evidence: 0x01027a30 - 0x01027a50
+   (`ldr r2, [r1, #0xc]` / `str r2, [r0, #0xc]` first, then #0, #4, #8, `bx lr`). */
 void swv_Vec4Copy(uint32 *destination,const uint32 *source)
 
 {
@@ -41516,14 +41517,14 @@ int32 swv_abs(int32 value)
    for x <= 0, pi (0x3243f) added (y >= 0) or taken off (y < 0). The two comparisons are 64-bit signed
    (subs / sbcs), written on the words. Only r0 / r1 are read: Ghidra had added two arguments (r2, r3) and
    passed the fourth on to FUN_0102ed54. Callers: swv_QuaternionLog, the quaternion slerp (FUN_01024338)
-   and FUN_0100f1fc (twice the angle of a quaternion: GUESS, getOrientation's), each with float arguments
-   rounded to 16.16, and FUN_01018460 / FUN_0101e534 (on 16.16 values; the result times 10430, 0x28be:
-   65536 / (2 pi), the angle as a 16.16 fraction of a turn). Evidence: 0x0102edc0 - 0x0102ee7c (`orrs r0,
-   r1, r0` / `moveq r0, #0` / `popeq`, `movge` / `rsblt` twice, `lsl r0, r6, #0xf` / `subs` / `sbcs` /
-   `bge`, `ldrge` / `ldrlt` of 0x0102ee80 / 0x0102ee84, the second `subs` / `sbcs` / `movlt r0, #0`, `lsl
-   r0, r4, #0x10` / `bl 0x0102ed54` / `bl 0x0102ee88`, `cmp r5, #0` / `popgt`, `addge` / `sublt` 0x3243f).
-   Verified against the binary under emulation (unicorn, callees stubbed): 4,000 cases with the others
-   of its round, the same. */
+   and swv_QuaternionToAngleAxis (twice the angle of a quaternion: GUESS, getOrientation's), each with
+   float arguments rounded to 16.16, and FUN_01018460 / FUN_0101e534 (on 16.16 values; the result times
+   10430, 0x28be: 65536 / (2 pi), the angle as a 16.16 fraction of a turn). Evidence: 0x0102edc0 -
+   0x0102ee7c (`orrs r0, r1, r0` / `moveq r0, #0` / `popeq`, `movge` / `rsblt` twice, `lsl r0, r6, #0xf` /
+   `subs` / `sbcs` / `bge`, `ldrge` / `ldrlt` of 0x0102ee80 / 0x0102ee84, the second `subs` / `sbcs` /
+   `movlt r0, #0`, `lsl r0, r4, #0x10` / `bl 0x0102ed54` / `bl 0x0102ee88`, `cmp r5, #0` / `popgt`, `addge`
+   / `sublt` 0x3243f). Verified against the binary under emulation (unicorn, callees stubbed): 4,000 cases
+   with the others of its round, the same. */
 int32 swv_FixedAtan2(int32 y,int32 x)
 
 {
@@ -53890,17 +53891,16 @@ int32 swvTransformable_GetCompositeTransform(ISwerveObject *po,ISwerveObject *pT
 }
 
 /* ==== 0x0103BFAC  (file offset 0x3BFAC)  swvTransformable_GetOrientation ============================= */
-/* JSR-184 1.1, Transformable.getOrientation: ISwerveObject slot 22 (+0x58) of every Transformable
-   (Node's and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h
-   SwerveTransformableVtbl.GetOrientation): angleAxis[0] = the angle in degrees, angleAxis[1 .. 3] = the
-   axis, of the native Transformable's (po->pNative, less 4 when not NULL) orientation (its component
-   block, +0x20, at +0x18: a quaternion x, y, z, w, copied by swv_Vec4Copy over a stack identity (0, 0,
-   0, 1)): FUN_0100f1fc (GUESS: the quaternion to angle and axis, in radians; (0, 0, 1) for no rotation)
-   and the angle times 180 / pi (57.2958, 0x42652ee0). No error frame. Ghidra had given FUN_0100f1fc a
-   fourth parameter it does not take. Evidence: 0x0103bfac - 0x0103c034 (`str r0, [sp, #0x10]` .. `[sp,
-   #8]` with 0, `mov r0, #0x3f800000` / `str r0, [sp, #0xc]`, `add r1, r0, #0x18` / `bl 0x01027a30`,
-   `add r2, sp, #0x1c` / `add r1, sp, #0x10` / `bl 0x0100f1fc`, `bl 0x0103f604` with the constant, the
-   four `str` to [r4]). */
+/* JSR-184 1.1, Transformable.getOrientation: ISwerveObject slot 22 (+0x58) of every Transformable (Node's
+   and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.GetOrientation):
+   angleAxis[0] = the angle in degrees, angleAxis[1 .. 3] = the axis, of the native Transformable's
+   (po->pNative, less 4 when not NULL) orientation (its component block, +0x20, at +0x18: a quaternion x,
+   y, z, w, copied by swv_Vec4Copy over a stack identity (0, 0, 0, 1)): swv_QuaternionToAngleAxis (GUESS:
+   the quaternion to angle and axis, in radians; (0, 0, 1) for no rotation) and the angle times 180 / pi
+   (57.2958, 0x42652ee0). No error frame. Ghidra had given swv_QuaternionToAngleAxis a fourth parameter it
+   does not take. Evidence: 0x0103bfac - 0x0103c034 (`str r0, [sp, #0x10]` .. `[sp, #8]` with 0, `mov r0,
+   #0x3f800000` / `str r0, [sp, #0xc]`, `add r1, r0, #0x18` / `bl 0x01027a30`, `add r2, sp, #0x1c` / `add
+   r1, sp, #0x10` / `bl 0x0100f1fc`, `bl 0x0103f604` with the constant, the four `str` to [r4]). */
 void swvTransformable_GetOrientation(ISwerveObject *po,uint32 *angleAxis)
 
 {
@@ -53919,7 +53919,7 @@ void swvTransformable_GetOrientation(ISwerveObject *po,uint32 *angleAxis)
   quaternion[2] = 0;
   quaternion[3] = 0x3f800000;
   swv_Vec4Copy(quaternion,*(const uint32 *const *)(transformable + 0x20) + 6);
-  FUN_0100f1fc((undefined4 *)quaternion,(undefined4 *)axis,(undefined4 *)&angle);
+  swv_QuaternionToAngleAxis(quaternion,axis,&angle);
   angleAxis[0] = swv_fmul(angle,WORD_HEXADECIMAL_42652EE0);
   angleAxis[1] = axis[0];
   angleAxis[2] = axis[1];

@@ -571,7 +571,7 @@ int32 swvImage2D_AlphaStride(const uint8 *image);   /* 0x0100F154 GUESS: name, s
 int32 swvObject3D_AnimationTrackCount(const uint8 *object);   /* 0x0100F170 JSR-184 1.1, see swv21brew.c */
 void *swvObject3D_AnimationTrack(const uint8 *object,int32 index);   /* 0x0100F184 JSR-184 1.1, see swv21brew.c */
 undefined4 FUN_0100f1c8(int param_1,int param_2);
-void FUN_0100f1fc(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3);
+void swv_QuaternionToAngleAxis(const uint32 *quaternion,uint32 *axis,uint32 *angle);   /* 0x0100F1FC GUESS: name, see swv21brew.c */
 void swvNode_AlignmentVector(uint32 *out,uint8 *node,const uint32 *matrix,int32 target);   /* 0x0100F350 GUESS: name, see swv21brew.c */
 void FUN_0100f3cc(undefined4 param_1,int param_2,undefined4 param_3,undefined4 *param_4);
 void FUN_0100f450(undefined4 param_1,int param_2,undefined4 param_3,undefined4 *param_4);
