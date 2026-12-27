@@ -4582,88 +4582,54 @@ uint8 *swvObject3D_CopyFrom(uint8 *object,uint8 *source)
   return object;
 }
 
-/* ==== 0x01006650  (file offset 0x06650)  FUN_01006650 ================================================ */
-int FUN_01006650(int param_1,int param_2)
+/* ==== 0x01006650  (file offset 0x06650)  swvAppearance_CopyFrom ====================================== */
+/* GUESS: name. Makes an Appearance a copy of source (JSR-184 1.1, Object3D.duplicate, the Appearance
+   part): the Object3D part (swvObject3D_CopyFrom), the rendering layer (+0x1c), then each component object
+   taken by reference, source's +4 part handed to swv_AssignReference (which releases the copy's old one):
+   the CompositingMode (+0x20), Fog (+0x24), PolygonMode (+0x28), Material (+0x2c) and the Texture2D of the
+   two texture units (+0x30, +0x34, a loop). The components are shared with source, not duplicated (the
+   spec's duplicate copies the references). Returns appearance. Called by the Appearance duplicate
+   (FUN_01007210). Evidence: 0x01006650 - 0x0100674c (`bl 0x01006518`, `ldr r0, [r6, #0x1c]` / `str r0,
+   [r4, #0x1c]`, four `addne #4` / `bl 0x01004848` / `subne r0, r0, #4` / `str` blocks for +0x20 .. +0x2c,
+   the loop `add r7, r4, r5, lsl #2` / `ldr r0, [r7, #0x30]` / ... / `cmp r5, #2` / `blt`, `mov r0, r4`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvAppearance_CopyFrom(uint8 *appearance,uint8 *source)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  
-  swvObject3D_CopyFrom((uint8 *)param_1,(uint8 *)param_2);   /* Ghidra had dropped them */
-  *(undefined4 *)(param_1 + 0x1c) = *(undefined4 *)(param_2 + 0x1c);
-  iVar1 = *(int *)(param_1 + 0x20);
-  iVar2 = *(int *)(param_2 + 0x20);
-  if (iVar2 != 0) {
-    iVar2 = iVar2 + 4;
+  uint8 *old;
+  uint8 *object;
+  uint8 *kept;
+  int32 unit;
+
+  swvObject3D_CopyFrom(appearance,source);
+  *(int32 *)(appearance + 0x1c) = *(int32 *)(source + 0x1c);
+  /* the CompositingMode */
+  old = *(uint8 **)(appearance + 0x20);
+  object = *(uint8 **)(source + 0x20);
+  kept = swv_AssignReference(old != NULL ? old + 4 : NULL,object != NULL ? object + 4 : NULL);
+  *(uint8 **)(appearance + 0x20) = kept != NULL ? kept - 4 : NULL;
+  /* the Fog */
+  old = *(uint8 **)(appearance + 0x24);
+  object = *(uint8 **)(source + 0x24);
+  kept = swv_AssignReference(old != NULL ? old + 4 : NULL,object != NULL ? object + 4 : NULL);
+  *(uint8 **)(appearance + 0x24) = kept != NULL ? kept - 4 : NULL;
+  /* the PolygonMode */
+  old = *(uint8 **)(appearance + 0x28);
+  object = *(uint8 **)(source + 0x28);
+  kept = swv_AssignReference(old != NULL ? old + 4 : NULL,object != NULL ? object + 4 : NULL);
+  *(uint8 **)(appearance + 0x28) = kept != NULL ? kept - 4 : NULL;
+  /* the Material */
+  old = *(uint8 **)(appearance + 0x2c);
+  object = *(uint8 **)(source + 0x2c);
+  kept = swv_AssignReference(old != NULL ? old + 4 : NULL,object != NULL ? object + 4 : NULL);
+  *(uint8 **)(appearance + 0x2c) = kept != NULL ? kept - 4 : NULL;
+  for (unit = 0; unit < 2; unit++) {
+    old = ((uint8 **)(appearance + 0x30))[unit];
+    object = ((uint8 **)(source + 0x30))[unit];
+    kept = swv_AssignReference(old != NULL ? old + 4 : NULL,object != NULL ? object + 4 : NULL);
+    ((uint8 **)(appearance + 0x30))[unit] = kept != NULL ? kept - 4 : NULL;
   }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar2);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(int *)(param_1 + 0x20) = iVar1;
-  iVar1 = *(int *)(param_1 + 0x24);
-  iVar2 = *(int *)(param_2 + 0x24);
-  if (iVar2 != 0) {
-    iVar2 = iVar2 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar2);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(int *)(param_1 + 0x24) = iVar1;
-  iVar1 = *(int *)(param_1 + 0x28);
-  iVar2 = *(int *)(param_2 + 0x28);
-  if (iVar2 != 0) {
-    iVar2 = iVar2 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar2);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(int *)(param_1 + 0x28) = iVar1;
-  iVar1 = *(int *)(param_1 + 0x2c);
-  iVar2 = *(int *)(param_2 + 0x2c);
-  if (iVar2 != 0) {
-    iVar2 = iVar2 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar2);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(int *)(param_1 + 0x2c) = iVar1;
-  iVar1 = 0;
-  do {
-    iVar4 = param_1 + iVar1 * 4;
-    iVar2 = *(int *)(iVar4 + 0x30);
-    iVar3 = *(int *)(param_2 + iVar1 * 4 + 0x30);
-    if (iVar3 != 0) {
-      iVar3 = iVar3 + 4;
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + 4;
-    }
-    iVar2 = (int)swv_AssignReference((uint8 *)iVar2,(uint8 *)iVar3);
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    iVar1 = iVar1 + 1;
-    *(int *)(iVar4 + 0x30) = iVar2;
-  } while (iVar1 < 2);
-  return param_1;
+  return appearance;
 }
 
 /* ==== 0x01006750  (file offset 0x06750)  swvProceduralImage_CopyFrom ================================= */
@@ -4801,84 +4767,59 @@ int FUN_01006918(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
   return param_1;
 }
 
-/* ==== 0x01006A10  (file offset 0x06A10)  FUN_01006a10 ================================================ */
-int FUN_01006a10(int param_1,int param_2)
+/* ==== 0x01006A10  (file offset 0x06A10)  swvVertexBuffer_CopyFrom ==================================== */
+/* GUESS: name. Makes a VertexBuffer a copy of source (JSR-184 1.1, Object3D.duplicate, the VertexBuffer
+   part): the Object3D part (swvObject3D_CopyFrom), the vertex count (+0x1c) and default colour (+0x20),
+   the vertex arrays taken by reference (swv_AssignReference on the +4 parts, which releases the copy's old
+   ones; shared with source as the spec's duplicate has them): positions (+0x24), normals (+0x28), colours
+   (+0x2c); then for the two texture units, in one loop, the texture coordinates (+0x30, +0x34), their bias
+   (3 floats, swv_Vec3Copy at +0x58 + unit * 0xc) and scale (+0x70, +0x74); last the positions' bias and
+   scale (+0x38 .. +0x44) and the normals' (+0x48 .. +0x54). Returns buffer. Called by the VertexBuffer
+   duplicate (FUN_010075c4). Evidence: 0x01006a10 - 0x01006b34 (`bl 0x01006518`, the +0x1c / +0x20 copies,
+   three `bl 0x01004848` blocks for +0x24 .. +0x2c, the loop: `bl 0x01004848` / `str r0, [r7, #0x30]`, `add
+   r0, r6, r6, lsl #1` / `add #0x58` / `bl 0x010279d0`, `ldr r0, [r8, #0x70]` / `str r0, [r7, #0x70]`, `cmp
+   r6, #2`; `bl 0x010279d0` on +0x38 and +0x48 with the +0x44 and +0x54 copies, `mov r0, r4`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvVertexBuffer_CopyFrom(uint8 *buffer,uint8 *source)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  
-  swvObject3D_CopyFrom((uint8 *)param_1,(uint8 *)param_2);   /* Ghidra had dropped them */
-  *(undefined4 *)(param_1 + 0x1c) = *(undefined4 *)(param_2 + 0x1c);
-  *(undefined4 *)(param_1 + 0x20) = *(undefined4 *)(param_2 + 0x20);
-  iVar1 = *(int *)(param_1 + 0x24);
-  iVar2 = *(int *)(param_2 + 0x24);
-  if (iVar2 != 0) {
-    iVar2 = iVar2 + 4;
+  uint8 *old;
+  uint8 *object;
+  uint8 *kept;
+  int32 unit;
+
+  swvObject3D_CopyFrom(buffer,source);
+  *(int32 *)(buffer + 0x1c) = *(int32 *)(source + 0x1c);
+  *(uint32 *)(buffer + 0x20) = *(uint32 *)(source + 0x20);
+  /* the positions */
+  old = *(uint8 **)(buffer + 0x24);
+  object = *(uint8 **)(source + 0x24);
+  kept = swv_AssignReference(old != NULL ? old + 4 : NULL,object != NULL ? object + 4 : NULL);
+  *(uint8 **)(buffer + 0x24) = kept != NULL ? kept - 4 : NULL;
+  /* the normals */
+  old = *(uint8 **)(buffer + 0x28);
+  object = *(uint8 **)(source + 0x28);
+  kept = swv_AssignReference(old != NULL ? old + 4 : NULL,object != NULL ? object + 4 : NULL);
+  *(uint8 **)(buffer + 0x28) = kept != NULL ? kept - 4 : NULL;
+  /* the colours */
+  old = *(uint8 **)(buffer + 0x2c);
+  object = *(uint8 **)(source + 0x2c);
+  kept = swv_AssignReference(old != NULL ? old + 4 : NULL,object != NULL ? object + 4 : NULL);
+  *(uint8 **)(buffer + 0x2c) = kept != NULL ? kept - 4 : NULL;
+  for (unit = 0; unit < 2; unit++) {
+    /* the texture coordinates of the unit, their bias and scale */
+    old = ((uint8 **)(buffer + 0x30))[unit];
+    object = ((uint8 **)(source + 0x30))[unit];
+    kept = swv_AssignReference(old != NULL ? old + 4 : NULL,object != NULL ? object + 4 : NULL);
+    ((uint8 **)(buffer + 0x30))[unit] = kept != NULL ? kept - 4 : NULL;
+    swv_Vec3Copy((uint32 *)(buffer + 0x58) + unit * 3,(const uint32 *)(source + 0x58) + unit * 3);
+    ((uint32 *)(buffer + 0x70))[unit] = ((const uint32 *)(source + 0x70))[unit];
   }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar2);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(int *)(param_1 + 0x24) = iVar1;
-  iVar1 = *(int *)(param_1 + 0x28);
-  iVar2 = *(int *)(param_2 + 0x28);
-  if (iVar2 != 0) {
-    iVar2 = iVar2 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar2);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(int *)(param_1 + 0x28) = iVar1;
-  iVar1 = *(int *)(param_1 + 0x2c);
-  iVar2 = *(int *)(param_2 + 0x2c);
-  if (iVar2 != 0) {
-    iVar2 = iVar2 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)iVar2);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(int *)(param_1 + 0x2c) = iVar1;
-  iVar1 = 0;
-  do {
-    iVar4 = param_1 + iVar1 * 4;
-    iVar2 = *(int *)(iVar4 + 0x30);
-    iVar5 = param_2 + iVar1 * 4;
-    iVar3 = *(int *)(iVar5 + 0x30);
-    if (iVar3 != 0) {
-      iVar3 = iVar3 + 4;
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + 4;
-    }
-    iVar2 = (int)swv_AssignReference((uint8 *)iVar2,(uint8 *)iVar3);
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    *(int *)(iVar4 + 0x30) = iVar2;
-    swv_Vec3Copy(param_1 + iVar1 * 0xc + 0x58,param_2 + iVar1 * 0xc + 0x58);
-    iVar1 = iVar1 + 1;
-    *(undefined4 *)(iVar4 + 0x70) = *(undefined4 *)(iVar5 + 0x70);
-  } while (iVar1 < 2);
-  swv_Vec3Copy(param_1 + 0x38,param_2 + 0x38);
-  *(undefined4 *)(param_1 + 0x44) = *(undefined4 *)(param_2 + 0x44);
-  swv_Vec3Copy(param_1 + 0x48,param_2 + 0x48);
-  *(undefined4 *)(param_1 + 0x54) = *(undefined4 *)(param_2 + 0x54);
-  return param_1;
+  swv_Vec3Copy((uint32 *)(buffer + 0x38),(const uint32 *)(source + 0x38));
+  *(uint32 *)(buffer + 0x44) = *(uint32 *)(source + 0x44);
+  swv_Vec3Copy((uint32 *)(buffer + 0x48),(const uint32 *)(source + 0x48));
+  *(uint32 *)(buffer + 0x54) = *(uint32 *)(source + 0x54);
+  return buffer;
 }
 
 /* ==== 0x01006B38  (file offset 0x06B38)  swvTransformable_CopyFrom =================================== */
@@ -5279,7 +5220,7 @@ int FUN_01007210(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefi
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006650(iVar1,param_1);
+  swvAppearance_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   iVar3 = 0;
   if (iVar1 != 0) {
     uVar2 = (undefined4)swv_CleanupStack();
@@ -5489,7 +5430,7 @@ int FUN_010075c4(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefi
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006a10(iVar1,param_1);
+  swvVertexBuffer_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   iVar3 = 0;
   if (iVar1 != 0) {
     uVar2 = (undefined4)swv_CleanupStack();
