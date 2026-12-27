@@ -375,7 +375,7 @@ float64 math_tan(float64 x);   /* 0x01000880 GUESS: name, see swv21brew.c */
 int32 * set_errno(int32 value);   /* 0x01000938 GUESS: name, see swv21brew.c */
 uint64 ll_udiv(uint32 aLow,uint32 aHigh,uint32 bLow,uint32 bHigh);   /* 0x01000964 GUESS: name (ARM's _ll_udiv), see swv21brew.c */
 void rt_stack_postlongjmp(uint32 stackLimit,uint32 stackPointer);   /* 0x01000C24 GUESS: name, see swv21brew.c */
-undefined4 FUN_01000c30(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+int32 c_raise(int32 signal);   /* 0x01000C30 GUESS: name, see swv21brew.c */
 void * rt_memset(void *destination,uint32 byteCount,uint32 pattern);   /* 0x01000C54 GUESS: name, see swv21brew.c */
 uint64 rt_memcpy(void *destination,void *source,uint32 byteCount);   /* 0x01000C94 GUESS: name, see swv21brew.c */
 float64 math_kernel_cos(float64 x,float64 y);   /* 0x01000D48 GUESS: name, see swv21brew.c */
@@ -391,7 +391,7 @@ int32 semihosting_exit(void);   /* 0x01001C18 GUESS: name, see swv21brew.c */
 int32 default_signal_handler(int32 signal,int32 type);   /* 0x01001C30 GUESS: name, see swv21brew.c */
 int32 debug_write_char(char character);   /* 0x01001D94 GUESS: name, see swv21brew.c */
 void swvObject3D_AddAnimationTrackValue(uint8 *object,uint8 *track);   /* 0x01002A58 JSR-184 1.1, see swv21brew.c */
-int FUN_01002c70(int param_1,int param_2);
+int32 swvSkinnedMesh_FindOrAddBone(uint8 *mesh,uint8 *bone);   /* 0x01002C70 GUESS: name, see swv21brew.c */
 void swvGroup_AddChildValue(uint8 *group,uint8 *child);   /* 0x01002D60 GUESS: name, see swv21brew.c */
 int32 swvGraphics3D_AddLightValue(uint8 *graphics,uint8 *light,const uint8 *transform);   /* 0x01002DFC JSR-184 1.1, see swv21brew.c */
 void swvMorphingMesh_AddWeighted(int param_1,int param_2,int param_3,undefined4 param_4,int param_5,int param_6);   /* 0x01002EF8 GUESS: name, see swv21brew.c */

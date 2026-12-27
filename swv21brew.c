@@ -685,11 +685,18 @@ void rt_stack_postlongjmp(uint32 stackLimit,uint32 stackPointer)
   /* r10 = stackLimit; sp = stackPointer */
 }
 
-/* ==== 0x01000C30  (file offset 0x00C30)  FUN_01000c30 ================================================ */
-undefined4 FUN_01000c30(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01000C30  (file offset 0x00C30)  c_raise ===================================================== */
+/* GUESS: name. The C library's raise(sig) (ISO C 7.14.2.1; GUESS: the ARM C library's, built on its
+   __rt_raise, here raise_signal_and_exit): raise_signal_and_exit(signal, 0), its result not read, then 0,
+   raise's success. Nothing in swv21brew calls it (no direct call, no table holds its address): dead code
+   the library brought in, kept. Ghidra had given it four parameters (r1 is set to 0 before the call, r2
+   and r3 are not read). Not in kh.mod. Evidence: 0x01000c30 - 0x01000c40 (`mov r1, #0` / `bl 0x01001a40`,
+   `mov r0, #0` / `pop {r3, pc}`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
+int32 c_raise(int32 signal)
 
 {
-  raise_signal_and_exit(param_1,0);   /* r2, r3 are not read: Ghidra's extra arguments */
+  raise_signal_and_exit(signal,0);
   return 0;
 }
 
@@ -699,7 +706,7 @@ undefined4 FUN_01000c30(undefined4 param_1,undefined4 param_2,undefined4 param_3
    0x01000314): raise_signal_and_exit(2, 2), SIGFPE with type 2, divide by zero (the default handler
    prints "Arithmetic exception: Divide By Zero"), the binary's tail jump, so its result r0 is the
    divide's. The engine's own copy of kh.mod's rt_div0_raise (0x00100a4c). A routine Ghidra has no
-   function for (it starts after FUN_01000c30's `pop {r3, pc}`, and Ghidra took it into the two divides'
+   function for (it starts after c_raise's `pop {r3, pc}`, and Ghidra took it into the two divides'
    bodies), written from its disassembly (0x01000c44 - 0x01000c4c: `mov r0, #2`, `mov r1, #2`, `b
    0x01001a40`). */
 int32 swv_rt_div0(void)
@@ -1204,7 +1211,7 @@ float64 float_raise_exception(uint32 aLow,uint32 aHigh,uint32 bLow,uint32 bHigh,
    type) (r0, r1 passed through: Ghidra dropped them) and, when nothing handled it (raise_signal returns
    1), a tail jump to semihosting_exit (0x01001a54; Ghidra had pasted it in and taken its `mov pc, lr`,
    the return, for a call through lr). Called by the floating-point exception routine as (2, control &
-   0x7c000000), SIGFPE with the IEEE exception bits, and by FUN_01000c30 as (signal, 0). Returns r0 as
+   0x7c000000), SIGFPE with the IEEE exception bits, and by c_raise as (signal, 0). Returns r0 as
    the binary leaves it: 0, or semihosting_exit's result. */
 int32 raise_signal_and_exit(int32 signal,int32 type)
 
@@ -1587,53 +1594,56 @@ void swvObject3D_InsertAnimationTrack(uint8 *tracks,uint8 *track)
   }
 }
 
-/* ==== 0x01002C70  (file offset 0x02C70)  FUN_01002c70 ================================================ */
-int FUN_01002c70(int param_1,int param_2)
+/* ==== 0x01002C70  (file offset 0x02C70)  swvSkinnedMesh_FindOrAddBone ================================ */
+/* GUESS: name. Returns the index of bone's entry in the SkinnedMesh's bone entries (the engine dynamic
+   array at +0xb0, vtable 0x01002614: items +0xb4, 0x90 bytes each, the bone node at +0, count +0xb8,
+   capacity +0xbc; the count read once), or adds one and returns the old count, its index: bone and each of
+   its ancestors up to the skeleton (+0x38; the parent at +0x30) get the transform-reference flag (+0x3d
+   bit 2, which swvGroup_RemoveChildValue refuses to break); a new entry is built on the stack (the bone;
+   the two matrices, at-rest +4 and current +0x48, only their classification words +0x44 and +0x88 set,
+   0x20; +0x8c 1), the array grown when full (its vtable +4 with swv_GrowCapacity(count + 1, capacity) and
+   the count), the entry copied to the end (swvSkinBoneEntry_Copy) and the stack one destroyed
+   (swvSkinBoneEntry_Destroy, 0). Only swvSkinnedMesh_AddTransformValue calls it (SkinnedMesh.addTransform;
+   its at-rest matrix is filled there). As swvSkin_FindOrAddBoneSet does for the bone sets. Evidence:
+   0x01002c70 - 0x01002d5c (`ldr r5, [r0, #0xb8]`, `add ip, r2, r2, lsl #3` / `add r3, r3, ip, lsl #4` /
+   `ldr r3, [r3]` / `cmp r3, r1`, `str r2, [sp, #0x48]` / `str r2, [sp, #0x8c]` / `str r2, [sp, #0x90]` /
+   `str r1, [sp, #4]`, `orr r2, r2, #4` / `strb r2, [r1, #0x3d]`, `ldr r3, [r0, #0x38]` / `ldrne r1, [r1,
+   #0x30]`, `bl 0x0102df78` / `blx r3`, `bl 0x01027b08`, `bl 0x0102c590`, `mov r0, r5`). Verified against
+   the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 swvSkinnedMesh_FindOrAddBone(uint8 *mesh,uint8 *bone)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  int local_9c [17];
-  undefined4 local_58;
-  undefined4 local_14;
-  undefined4 local_10;
-  
-  iVar2 = 0;
-  iVar4 = *(int *)(param_1 + 0xb8);
-  while( true ) {
-    if (iVar4 <= iVar2) {
-      local_58 = 0x20;
-      local_14 = 0x20;
-      local_10 = 1;
-      *(byte *)(param_2 + 0x3d) = *(byte *)(param_2 + 0x3d) | 4;
-      iVar3 = *(int *)(param_1 + 0x38);
-      iVar2 = param_2;
-      while (iVar2 != iVar3) {
-        iVar2 = *(int *)(iVar2 + 0x30);
-        *(byte *)(iVar2 + 0x3d) = *(byte *)(iVar2 + 0x3d) | 4;
-      }
-      local_9c[0] = param_2;
-      if (*(int *)(param_1 + 0xb8) == *(int *)(param_1 + 0xbc)) {
-        /* Ghidra had dropped the capacity */
-        uVar1 = swv_GrowCapacity(*(int *)(param_1 + 0xb8) + 1,*(int *)(param_1 + 0xbc));
-        iVar2 = *(int *)(param_1 + 0xb0);
-        /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
-           the object's class) */
-        (*(code *)(*(int *)(iVar2 + 4) + iVar2))
-                  ((int *)(param_1 + 0xb0),uVar1,*(undefined4 *)(param_1 + 0xb8));
-      }
-      iVar2 = *(int *)(param_1 + 0xb8);
-      *(int *)(param_1 + 0xb8) = iVar2 + 1;
-      swvSkinBoneEntry_Copy((uint8 *)(*(int *)(param_1 + 0xb4) + iVar2 * 0x90),(uint8 *)local_9c);
-      swvSkinBoneEntry_Destroy((uint8 *)local_9c,0);
-      return iVar4;
-    }
-    if (*(int *)(*(int *)(param_1 + 0xb4) + iVar2 * 0x90) == param_2) break;
-    iVar2 = iVar2 + 1;
+  uint32 entry[0x24];
+  uint8 *list = mesh + 0xb0;
+  uint8 *node = bone;
+  int32 count = *(int32 *)(mesh + 0xb8);
+  int32 capacity;
+  int32 vtable;
+  int32 i;
+
+  for (i = 0; i < count; i++) {
+    if (*(uint8 **)(*(uint8 **)(mesh + 0xb4) + i * 0x90) == bone)
+      return i;
   }
-  return iVar2;
+  entry[0x11] = 0x20;
+  entry[0x22] = 0x20;
+  entry[0x23] = 1;
+  *(uint8 **)entry = bone;
+  node[0x3d] |= 4;
+  while (node != *(uint8 **)(mesh + 0x38)) {
+    node = *(uint8 **)(node + 0x30);
+    node[0x3d] |= 4;
+  }
+  if (*(int32 *)(list + 8) == *(int32 *)(list + 0xc)) {
+    capacity = swv_GrowCapacity(*(int32 *)(list + 8) + 1,*(int32 *)(list + 0xc));
+    vtable = *(int32 *)list;
+    (*(code *)(*(int32 *)(vtable + 4) + vtable))(list,capacity,*(int32 *)(list + 8));
+  }
+  i = *(int32 *)(list + 8);
+  *(int32 *)(list + 8) = i + 1;
+  swvSkinBoneEntry_Copy(*(uint8 **)(list + 4) + i * 0x90,(const uint8 *)entry);
+  swvSkinBoneEntry_Destroy((uint8 *)entry,0);
+  return count;
 }
 
 /* ==== 0x01002D60  (file offset 0x02D60)  swvGroup_AddChildValue ====================================== */
@@ -1889,19 +1899,19 @@ void swvAlignmentTracker_AddNode(uint8 *tracker,uint8 *node)
    below 1, a bone that is neither the skeleton (+0x38) nor under it (swvNode_HasAncestor), or numVertices
    below 1; -1101 (IndexOutOfBoundsException) for a negative firstVertex or firstVertex + numVertices above
    0xffff (65535; a signed compare of the wrapped sum); then a 10-byte record (the weight, the two 16-bit
-   vertex numbers, the bone's 16-bit index from FUN_01002c70; 12 bytes zeroed on the stack) appended to the
-   engine dynamic array at +0xc0 (+0xc4 the items, 12 bytes each, +0xc8 the count, +0xcc the capacity; when
-   full, its vtable +4 called with the new capacity from swv_GrowCapacity(count + 1, capacity) and the
-   count), the bone's at-rest matrix (+4 in its 0x90-byte entry of +0xb4) set by swvNode_TransformTo
-   (this.getTransformTo(bone); -1000 ArithmeticException when it cannot be inverted, its result not read
-   here) with its +0xc, +0x1c, +0x2c cleared and +0x3c 1.0, +0xac raised to the last vertex, +0xf0 cleared
-   (to be rebuilt). No result: Ghidra's 64-bit one was the saved r0 (the mesh) and a stack word, restored
-   by the `ldmia` (r0 - r3 pushed as the record's room). Evidence: 0x01003234 - 0x01003394 (`movs r5, r1` /
-   `bleq`, `cmp r10, #0x0` / `blle`, `ldr r1, [r4, #0x38]` / `cmp r1, r5` / `bl 0x01013ac8` with r1 the
-   skeleton, `cmp r6, #0x0` / `blle`, `add r9, r7, r6`, `cmp r7, #0x0` / `blt`, `subs r12, r9, #0xff00` /
-   `subges r12, r12, #0xff` / `ble`, `stmia r0!, {r1, r2}` / `str r1`, the three `strh`, `ldr r1, [r4,
-   #0xcc]` kept as swv_GrowCapacity's r1 (Ghidra had dropped it), `blx r3`, `mov r2, #0xa` / `bl
-   0x01000188`, `str r2, [r6, #0xc]!` / `str r1, [r6, #0x30]`, `strcc r0, [r4, #0xac]`). */
+   vertex numbers, the bone's 16-bit index from swvSkinnedMesh_FindOrAddBone; 12 bytes zeroed on the stack)
+   appended to the engine dynamic array at +0xc0 (+0xc4 the items, 12 bytes each, +0xc8 the count, +0xcc
+   the capacity; when full, its vtable +4 called with the new capacity from swv_GrowCapacity(count + 1,
+   capacity) and the count), the bone's at-rest matrix (+4 in its 0x90-byte entry of +0xb4) set by
+   swvNode_TransformTo (this.getTransformTo(bone); -1000 ArithmeticException when it cannot be inverted,
+   its result not read here) with its +0xc, +0x1c, +0x2c cleared and +0x3c 1.0, +0xac raised to the last
+   vertex, +0xf0 cleared (to be rebuilt). No result: Ghidra's 64-bit one was the saved r0 (the mesh) and a
+   stack word, restored by the `ldmia` (r0 - r3 pushed as the record's room). Evidence: 0x01003234 -
+   0x01003394 (`movs r5, r1` / `bleq`, `cmp r10, #0x0` / `blle`, `ldr r1, [r4, #0x38]` / `cmp r1, r5` / `bl
+   0x01013ac8` with r1 the skeleton, `cmp r6, #0x0` / `blle`, `add r9, r7, r6`, `cmp r7, #0x0` / `blt`,
+   `subs r12, r9, #0xff00` / `subges r12, r12, #0xff` / `ble`, `stmia r0!, {r1, r2}` / `str r1`, the three
+   `strh`, `ldr r1, [r4, #0xcc]` kept as swv_GrowCapacity's r1 (Ghidra had dropped it), `blx r3`, `mov r2,
+   #0xa` / `bl 0x01000188`, `str r2, [r6, #0xc]!` / `str r1, [r6, #0x30]`, `strcc r0, [r4, #0xac]`). */
 void swvSkinnedMesh_AddTransformValue(uint8 *mesh,uint8 *bone,int32 weight,int32 firstVertex,
                                       int32 numVertices)
 
@@ -1928,7 +1938,7 @@ void swvSkinnedMesh_AddTransformValue(uint8 *mesh,uint8 *bone,int32 weight,int32
   last = (int32)((uint32)firstVertex + (uint32)numVertices);
   if (firstVertex < 0 || last > 0xffff)
     swv_Throw(INTEGER_MINUS_1101);
-  boneIndex = (uint32)FUN_01002c70((int)mesh,(int)bone);
+  boneIndex = (uint32)swvSkinnedMesh_FindOrAddBone(mesh,bone);
   record[0] = 0;
   record[1] = 0;
   record[2] = 0;
@@ -20776,16 +20786,16 @@ void swvObject3D_RemoveAnimationTrackValue(uint8 *object,const uint8 *track)
 /* ==== 0x0101A104  (file offset 0x1A104)  swvGroup_RemoveChildValue =================================== */
 /* JSR-184 1.1, Group.removeChild, native: a NULL child is ignored, as the spec says; error -1301
    (IllegalArgumentException, swv_Throw, which does not return) for a child with the transform-reference
-   flag (+0x3d bit 2, set by FUN_01002c70, SkinnedMesh.addTransform, on a bone and its ancestors up to the
-   skeleton: the spec's "would break a connection between a SkinnedMesh node and one of its transform
-   references"); then, when the child is among the group's children (+0x38 the first, +0x34 the next
-   sibling; anything else silently ignored, as the spec says), swvNode_Detach(child) unlinks it from its
-   parent (Ghidra had dropped that argument). Evidence: 0x0101a104 - 0x0101a14c (`movs r4, r1` / `beq`,
-   `ldrb r0, [r4, #0x3d]` / `tst r1, r0, lsr #2` / `ldrne r0` -1301 / `blne 0x0102f7e0`, `ldr r0, [r5,
-   #0x38]`, the `cmp r0, r4` / `ldrne r0, [r0, #0x34]` loop, `bl 0x010261f0` with r0 the child). Verified
-   with swvGroup_AddChild and swvGroup_RemoveChild against the binary under emulation (unicorn, every
-   callee stubbed, error frames entered and failed): 6,000 cases, every call, its arguments, the stores and
-   the result the same, 0 mismatches. */
+   flag (+0x3d bit 2, set by swvSkinnedMesh_FindOrAddBone, SkinnedMesh.addTransform, on a bone and its
+   ancestors up to the skeleton: the spec's "would break a connection between a SkinnedMesh node and one of
+   its transform references"); then, when the child is among the group's children (+0x38 the first, +0x34
+   the next sibling; anything else silently ignored, as the spec says), swvNode_Detach(child) unlinks it
+   from its parent (Ghidra had dropped that argument). Evidence: 0x0101a104 - 0x0101a14c (`movs r4, r1` /
+   `beq`, `ldrb r0, [r4, #0x3d]` / `tst r1, r0, lsr #2` / `ldrne r0` -1301 / `blne 0x0102f7e0`, `ldr r0,
+   [r5, #0x38]`, the `cmp r0, r4` / `ldrne r0, [r0, #0x34]` loop, `bl 0x010261f0` with r0 the child).
+   Verified with swvGroup_AddChild and swvGroup_RemoveChild against the binary under emulation (unicorn,
+   every callee stubbed, error frames entered and failed): 6,000 cases, every call, its arguments, the
+   stores and the result the same, 0 mismatches. */
 void swvGroup_RemoveChildValue(uint8 *group,uint8 *child)
 
 {
@@ -32622,10 +32632,11 @@ uint32 *swv_Vec3PairCopy(uint32 *destination,const uint32 *source)
 /* GUESS: name. Copies the skin bone entry source (0x90 bytes: SwvSkinBone-like word at +0, two engine
    float matrices at +4 and +0x48, a word at +0x8c) into destination, the matrices through
    swv_Matrix4Assign; returns destination. The element copy of the bone entry array
-   (swvSkinBoneEntryArray_Move) and of FUN_01002c70. Ghidra had given it two phantom parameters. Evidence:
-   0x01027b08 - 0x01027b3c (`ldr r0, [r1], #4` / `str r0, [r4]`, `bl 0x01027acc` on +4 and +0x48, `ldr r0,
-   [r5, #0x8c]` / `str r0, [r4, #0x8c]`, `mov r0, r4`). Verified against the binary under emulation
-   (unicorn, callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+   (swvSkinBoneEntryArray_Move) and of swvSkinnedMesh_FindOrAddBone. Ghidra had given it two phantom
+   parameters. Evidence: 0x01027b08 - 0x01027b3c (`ldr r0, [r1], #4` / `str r0, [r4]`, `bl 0x01027acc` on
+   +4 and +0x48, `ldr r0, [r5, #0x8c]` / `str r0, [r4, #0x8c]`, `mov r0, r4`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 5,500 cases with the other 54 functions of its round, the
+   same. */
 uint8 *swvSkinBoneEntry_Copy(uint8 *destination,const uint8 *source)
 
 {
@@ -37565,11 +37576,11 @@ void swvRaySegment_Destroy(uint32 *segment,int32 deleting)
    by address through swv_vec_delete (GUESS: the array destructor helper, the element size and this routine
    given) from that array's element destructors, swvSkinBoneEntryArray_Free (vtable +0x10) and
    swvSkinBoneEntryArray_Destroy (vtable +0x0); called once directly, with deleting 0, on the temporary
-   entry FUN_01002c70 builds on the stack and copies into the array (a no-op the compiler kept). Ghidra
-   read the jump to helper_free as a jump table and lost the argument. Its twin, swvSkinBoneSet_Destroy
-   (0x0102c59c), follows. Evidence: 0x0102c590 - 0x0102c598 (`cmp r1, #0` / `bne 0x01029910` / `bx lr`).
-   Verified against the binary under emulation (unicorn, helper_free stubbed; both routines): 1,000 cases,
-   the same. */
+   entry swvSkinnedMesh_FindOrAddBone builds on the stack and copies into the array (a no-op the compiler
+   kept). Ghidra read the jump to helper_free as a jump table and lost the argument. Its twin,
+   swvSkinBoneSet_Destroy (0x0102c59c), follows. Evidence: 0x0102c590 - 0x0102c598 (`cmp r1, #0` / `bne
+   0x01029910` / `bx lr`). Verified against the binary under emulation (unicorn, helper_free stubbed; both
+   routines): 1,000 cases, the same. */
 void swvSkinBoneEntry_Destroy(uint8 *entry,int32 deleting)
 
 {

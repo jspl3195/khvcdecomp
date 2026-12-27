@@ -311,7 +311,7 @@ typedef struct SwvExtObject {
  * heaviest bones of its vertices, index 0 the no-bone template (an entry's address: swvSkin_BoneSetAt);
  * and at +0xe0 a list (array +0xe4, count +0xe8) of uint16, each vertex's bone-set index. +0xf0
  * becomes 1 once built.
- * Its bone entries: at +0xb4 (count +0xb8), 0x90 bytes each, one a bone node (FUN_01002c70 finds or adds
+ * Its bone entries: at +0xb4 (count +0xb8), 0x90 bytes each, one a bone node (swvSkinnedMesh_FindOrAddBone finds or adds
  * the bone's, its index the SwvSkinBone bone):
  *   +0x00             the bone node
  *   +0x04             the at-rest matrix (B of JSR-184 1.1, SkinnedMesh: this.getTransformTo(bone) at
