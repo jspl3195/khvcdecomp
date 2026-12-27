@@ -1879,10 +1879,10 @@ void swvGroup_AddChildValue(uint8 *group,uint8 *child)
 /* JSR-184 1.1, Graphics3D.addLight(Light light, Transform transform), native: the light appended to the
    light array (+0xf4: items +0xf8, count +0xfc, capacity +0x100; when full its vtable +4 grows it to
    swv_GrowCapacity(count + 1, capacity)) and its count (+8) raised; the transform's matrix (+0xc), or for
-   none an identity one (FUN_01029620 on the stack; the binary also sets r1 to 0x3f, which it does not
-   read), appended to the transform array (+0x104: items +0x108, 0x44 bytes each, count +0x10c, capacity
-   +0x110; grown the same way; swv_Matrix4Assign). Returns the index, the transform count before (the
-   spec's strictly increasing index). The NULL light is refused by swvGraphics3D_AddLight. Evidence:
+   none an identity one (swv_Matrix4ConstructIdentity on the stack; the binary also sets r1 to 0x3f, which
+   it does not read), appended to the transform array (+0x104: items +0x108, 0x44 bytes each, count +0x10c,
+   capacity +0x110; grown the same way; swv_Matrix4Assign). Returns the index, the transform count before
+   (the spec's strictly increasing index). The NULL light is refused by swvGraphics3D_AddLight. Evidence:
    0x01002dfc - 0x01002ef4 (`ldr r7, [r0, #0x10c]`, `cmp r0, r1` / `bl 0x0102df78` / `ldr r2, [r0, #4]` /
    `blx r3` twice, `str r1, [r0]` the light, `ldr r1, [r0, #4]` / `add r1, r1, #1`, `addne r5, r6, #0xc`,
    `mov r1, #0x3f` / `bl 0x01029620`, `add r0, r0, r0, lsl #4` / `bl 0x01027acc`, `mov r0, r7`). Verified
@@ -1916,7 +1916,7 @@ int32 swvGraphics3D_AddLightValue(uint8 *graphics,uint8 *light,const uint8 *tran
   if (transform != NULL)
     source = (const uint32 *)(transform + 0xc);
   else {
-    FUN_01029620(identity);
+    swv_Matrix4ConstructIdentity(identity);
     source = identity;
   }
   transforms = graphics + 0x104;
@@ -3514,7 +3514,7 @@ int FUN_010048e4(int param_1,int param_2,undefined4 param_3)
     if (iVar1 != 0x16) {
       iVar3 = swvNode_Depth((uint8 *)param_1);
       iVar4 = swvNode_Depth((uint8 *)param_2);
-      FUN_01029620(auStack_60,0x3f);
+      swv_Matrix4ConstructIdentity((uint32 *)auStack_60);   /* Ghidra had added 0x3f (r1, not read) */
       for (iVar1 = param_1; (iVar4 < iVar3 && (iVar1 != param_2)); iVar1 = *(int *)(iVar1 + 0x30)) {
         uVar2 = FUN_0100f8f8(iVar1);
         FUN_0101749c(auStack_60,uVar2);
@@ -7885,7 +7885,7 @@ int FUN_01009638(int param_1,int param_2)
     if (iVar6 != 0x16) {
       iVar5 = swvNode_Depth((uint8 *)iVar3);
       iVar2 = swvNode_Depth((uint8 *)param_2);
-      FUN_01029620(auStack_60,0x3f);
+      swv_Matrix4ConstructIdentity((uint32 *)auStack_60);   /* Ghidra had added 0x3f (r1, not read) */
       for (iVar6 = iVar3; (iVar2 < iVar5 && (iVar6 != param_2)); iVar6 = *(int *)(iVar6 + 0x30)) {
         uVar1 = FUN_0100f8f8(iVar6);
         FUN_0101749c(auStack_60,uVar1);
@@ -8897,7 +8897,7 @@ void FUN_0100a02c(int param_1,int param_2)
     if (iVar4 == 0) {
       iVar4 = param_2;
     }
-    FUN_01029620(auStack_bc,0x3f);
+    swv_Matrix4ConstructIdentity((uint32 *)auStack_bc);   /* Ghidra had added 0x3f (r1, not read) */
     iVar3 = FUN_010048e4(iVar4,*(undefined4 *)(param_1 + 0x30),auStack_bc);
     if ((iVar3 == 0 || iVar4 == param_1) ||
        ((*(int *)(param_1 + 0x30) == iVar3 &&
@@ -8947,7 +8947,7 @@ void FUN_0100a02c(int param_1,int param_2)
     if (iVar4 == 0) {
       iVar4 = param_2;
     }
-    FUN_01029620(auStack_bc,0x3f);
+    swv_Matrix4ConstructIdentity((uint32 *)auStack_bc);   /* Ghidra had added 0x3f (r1, not read) */
     iVar5 = FUN_010048e4(iVar3,*(undefined4 *)(param_1 + 0x30),auStack_bc);
     if ((iVar5 == 0 || iVar3 == param_1) ||
        ((*(int *)(param_1 + 0x30) == iVar5 &&
@@ -8955,7 +8955,7 @@ void FUN_0100a02c(int param_1,int param_2)
       swv_Throw(uVar6);
     }
     FUN_0101749c(auStack_bc,auStack_78);
-    FUN_01029620(auStack_100,0x3f);
+    swv_Matrix4ConstructIdentity((uint32 *)auStack_100);   /* Ghidra had added 0x3f (r1, not read) */
     if (iVar4 == iVar3) {
       swv_Matrix4Assign((uint32 *)auStack_100,(const uint32 *)auStack_bc);
     }
@@ -13728,20 +13728,20 @@ uint8 *swvVertexBuffer_GetTexCoordsValue(const uint8 *buffer,uint32 index,int32 
 
 /* ==== 0x010108D4  (file offset 0x108D4)  swvNode_GetTransformToValue ================================= */
 /* JSR-184 1.1, Node.getTransformTo(target, transform) on the node node: a matrix on the stack (0x44 bytes:
-   16 floats and the flags word) made identity (FUN_01029620), FUN_010048e4(node, target, matrix) (the
-   node-to-target matrix; 0 when there is no path), and when there is one the matrix copied
+   16 floats and the flags word) made identity (swv_Matrix4ConstructIdentity), FUN_010048e4(node, target,
+   matrix) (the node-to-target matrix; 0 when there is no path), and when there is one the matrix copied
    (swv_Matrix4Assign) into the Transform transform (its matrix at +0xc); 1 then, else 0. The binary also
-   sets r1 = 0x3f for FUN_01029620, which neither it nor swv_Matrix4SetIdentity reads (not an argument).
-   Only the BREW wrapper swvNode_GetTransformTo (slot 40, the -1302 NullPointerException checks) calls it.
-   Evidence: 0x010108d4 - 0x01010920 (`add r0, sp, #0x4` / `bl 0x01029620`, `bl 0x010048e4` with r0 - r2,
-   `beq` with r0 0, `add r0, r4, #0xc` / `bl 0x01027acc`, `mov r0, #0x1`). */
+   sets r1 = 0x3f for swv_Matrix4ConstructIdentity, which neither it nor swv_Matrix4SetIdentity reads (not
+   an argument). Only the BREW wrapper swvNode_GetTransformTo (slot 40, the -1302 NullPointerException
+   checks) calls it. Evidence: 0x010108d4 - 0x01010920 (`add r0, sp, #0x4` / `bl 0x01029620`, `bl
+   0x010048e4` with r0 - r2, `beq` with r0 0, `add r0, r4, #0xc` / `bl 0x01027acc`, `mov r0, #0x1`). */
 int32 swvNode_GetTransformToValue(uint8 *node,uint8 *target,uint8 *transform)
 
 {
   uint32 matrix[17];
   int32 found = 0;
 
-  FUN_01029620(matrix);
+  swv_Matrix4ConstructIdentity(matrix);
   if (FUN_010048e4((int)node,(int)target,(undefined4)matrix) != 0) {
     swv_Matrix4Assign((uint32 *)(transform + 0xc),(const uint32 *)matrix);
     found = 1;
@@ -15863,24 +15863,23 @@ uint8 *swvCleanupStack_Create(void)
    engine state (swv_types.h, the engine state): 0x3c bytes (helper_malloc), all zero but +0x14, -1; when
    it is given, stored as the global (swv_SetGlobal00) and its error handling made
    (swvEngineState_InitErrorHandling). Then, inside an error frame (swv_TryPush / swv_setjmp / swv_TryArm
-   ... swv_TryPop): the shared identity matrix at the engine state's +0x20 (swv_New(0x44), FUN_01029620
-   with 0x3f in r1, which it does not read); the shared default transform components at +0x1c
-   (swv_New(0x70): the translation 0, the scale 1, 1, 1 at +0xc, the orientation quaternion (0, 0, 0, 1) at
-   +0x18, at +0x28 the identity matrix, at +0x2c its composite matrix set to the identity with the
-   classification word +0x6c 0x20; an object starts pointing to them and copies them on its first change,
-   FUN_01028a7c / FUN_01023944); then the type factory table (swvFactoryTable_Create). The scale and the
-   matrix pointer are stored whether or not swv_New gave the object (the binary does not test it there;
-   swv_New throws instead of returning NULL). When the frame catches an error, its code goes to the engine
-   state's +0x24 and the engine is torn down (swv_EngineShutdown), 0; it is torn down too, 0, without
-   memory or error handling. Ghidra had made it undefined4. Evidence: 0x010130ac - 0x01013210 (`sub sp, sp,
-   #0x88`, `mov r0, #0x3c` / `bl 0x0102cbfc`, the zero stores and `mvn r2, #0` / `str r2, [r0, #0x14]`, `bl
-   0x0102ece8` / `bl 0x010127a4` / `cmp r0, #0` / `bne`, `bl 0x01026380` / `mov r0, #0`, `mov r0, sp` / `bl
-   0x01025e98` / `bl 0x01000500` / `movs r4, r0` / `bne`, `bl 0x0100500c`, `mov r0, #0x44` / `bl
-   0x0102cc00` / `movne r1, #0x3f` / `blne 0x01029620`, `str r4, [r0, #0x20]`, `mov r0, #0x70` / `bl
+   ... swv_TryPop): the shared identity matrix at the engine state's +0x20 (swv_New(0x44),
+   swv_Matrix4ConstructIdentity with 0x3f in r1, which it does not read); the shared default transform
+   components at +0x1c (swv_New(0x70): the translation 0, the scale 1, 1, 1 at +0xc, the orientation
+   quaternion (0, 0, 0, 1) at +0x18, at +0x28 the identity matrix, at +0x2c its composite matrix set to the
+   identity with the classification word +0x6c 0x20; an object starts pointing to them and copies them on
+   its first change, FUN_01028a7c / FUN_01023944); then the type factory table (swvFactoryTable_Create).
+   The scale and the matrix pointer are stored whether or not swv_New gave the object (the binary does not
+   test it there; swv_New throws instead of returning NULL). When the frame catches an error, its code goes
+   to the engine state's +0x24 and the engine is torn down (swv_EngineShutdown), 0; it is torn down too, 0,
+   without memory or error handling. Ghidra had made it undefined4. Evidence: 0x010130ac - 0x01013210 (`sub
+   sp, sp, #0x88`, `mov r0, #0x3c` / `bl 0x0102cbfc`, the zero stores and `mvn r2, #0` / `str r2, [r0,
+   #0x14]`, `bl 0x0102ece8` / `bl 0x010127a4` / `cmp r0, #0` / `bne`, `bl 0x01026380` / `mov r0, #0`, `mov
+   r0, sp` / `bl 0x01025e98` / `bl 0x01000500` / `movs r4, r0` / `bne`, `bl 0x0100500c`, `mov r0, #0x44` /
+   `bl 0x0102cc00` / `movne r1, #0x3f` / `blne 0x01029620`, `str r4, [r0, #0x20]`, `mov r0, #0x70` / `bl
    0x0102cc00` / `beq 0x010131c4`, the stores, `add r0, r4, #0x2c` / `bl 0x01012568`, `str r4, [r0,
    #0x1c]`, `bl 0x010098fc`, `bl 0x01026298`, the catch `str r4, [r0, #0x24]` / `bl 0x01026380` / `mov r5,
-   #0`). Verified against the binary under emulation (unicorn, callees stubbed): 1,500 cases, the same.
-   */
+   #0`). Verified against the binary under emulation (unicorn, callees stubbed): 1,500 cases, the same. */
 int32 swv_EngineStartup(void)
 
 {
@@ -15920,7 +15919,7 @@ int32 swv_EngineStartup(void)
     swv_TryArm(frame);
     matrix = (uint32 *)swv_New(0x44);
     if (matrix != NULL)
-      FUN_01029620(matrix);
+      swv_Matrix4ConstructIdentity(matrix);
     *(uint32 **)(swv_EngineState() + 0x20) = matrix;
     transform = (uint32 *)swv_New(0x70);
     if (transform != NULL) {
@@ -18342,7 +18341,7 @@ void FUN_01015ce8(undefined4 param_1,int param_2,int *param_3)
       iVar2 = FUN_01015a40(local_30,param_2,auStack_84,auStack_78);
       if (iVar2 != 0) {
         FUN_01018018(local_30,param_2);
-        FUN_01029620(auStack_c8,0x3f);
+        swv_Matrix4ConstructIdentity((uint32 *)auStack_c8);   /* Ghidra had added 0x3f (r1, not read) */
         swv_Vec3Negate((uint32 *)auStack_d4,(const uint32 *)iVar10);
         FUN_01025d30(auStack_c8,auStack_d4);
         uVar8 = swv_frdiv(uVar8,0x3f800000);
@@ -18467,7 +18466,8 @@ LAB_0101610c:
                         iVar2 = *(int *)(iVar10 + 0x2c);
                       }
                       if ((iVar10 != 0 && iVar2 != 0) && iVar7 != 0) {
-                        FUN_01029620(auStack_180,0x3f);
+                        /* Ghidra had added 0x3f (r1, not read) */
+                        swv_Matrix4ConstructIdentity((uint32 *)auStack_180);
                         FUN_0101da48(auStack_180,*(undefined4 *)(iVar11 + 0x70));
                         FUN_01025d30(auStack_180,local_64 + uVar4 * 0xc + 0x58);
                         uVar8 = (undefined4)swvTransformable_GetCompositeMatrix((uint8 *)iVar10);
@@ -23354,9 +23354,9 @@ void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,ui
    +0x51c), the depth range (the Graphics3D's +0x94 / +0x98, near and far, JSR-184 1.1,
    Graphics3D.setDepthRange) made the z scale (+0xfc: (far - near) * 65536 + 0.5, swv_ffix) and offset
    (+0x100: near * 268369920, 65535 * 4096), the alpha factor (GUESS: +0xc) 1.0, the model matrix an
-   identity (FUN_01029620 on the stack; the binary also sets r1 to 0x3f, which it does not read) or the
-   transform's (+0xc, swv_Matrix4Assign), handed to swvRenderer_PrepareVertices (GUESS: the model-view
-   made) with FUN_0100fac0's value for it (GUESS: its scale; 1.0 for a classified identity;
+   identity (swv_Matrix4ConstructIdentity on the stack; the binary also sets r1 to 0x3f, which it does not
+   read) or the transform's (+0xc, swv_Matrix4Assign), handed to swvRenderer_PrepareVertices (GUESS: the
+   model-view made) with FUN_0100fac0's value for it (GUESS: its scale; 1.0 for a classified identity;
    swvRenderer_PrepareVertices does not read it), and the submesh drawn (swvRenderer_DrawSubmesh, with the
    scope) unless +0x338 is set. Evidence: 0x0101d01c - 0x0101d16c (`ldr sl, [sp, #0x6c]` / `ldr r7, [sp,
    #0x68]`, `ldr r0, [r0, #0x104]` / `popne`, `cmp r5, #0` / `cmpne sb, #0` / `popeq`, `ldr r0, [r6,
@@ -23395,7 +23395,7 @@ void swvRenderer_RenderSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,
   *(int32 *)(renderer + 0x100) =
     swv_ffix(swv_fmul(*(uint32 *)(graphics + 0x94),WORD_HEXADECIMAL_4D7FF000));
   *(uint32 *)(renderer + 0xc) = 0x3f800000;
-  FUN_01029620(model);
+  swv_Matrix4ConstructIdentity(model);
   if (transform != NULL)
     swv_Matrix4Assign(model,(const uint32 *)(transform + 0xc));
   swvRenderer_PrepareVertices(renderer,(const uint32 *)model,(uint32)FUN_0100fac0((int)model));
@@ -33967,7 +33967,7 @@ int * FUN_01027d68(int *param_1)
   *param_1 = WORD_HEXADECIMAL_FFFDA1BC + 0x1027d94;
   param_1[1] = iVar1 + 0x1027d9c;
   param_1[2] = 0;
-  FUN_01029620(param_1 + 3,0x3f);
+  swv_Matrix4ConstructIdentity((uint32 *)(param_1 + 3));   /* Ghidra had added 0x3f (r1, not read) */
   return param_1;
 }
 
@@ -35310,7 +35310,7 @@ int * FUN_010295ac(int *param_1)
   param_1[0x22] = 0x31;
   param_1[0x23] = 1;
   param_1[0x24] = 1;
-  FUN_01029620(param_1 + 0x25,0x3f);
+  swv_Matrix4ConstructIdentity((uint32 *)(param_1 + 0x25));   /* Ghidra had added 0x3f (r1, not read) */
   param_1[0x36] = WORD_HEXADECIMAL_42652EE1;
   param_1[0x37] = 0x40000000;
   param_1[0x38] = 0x3f800000;
@@ -35319,15 +35319,25 @@ int * FUN_010295ac(int *param_1)
   return param_1;
 }
 
-/* ==== 0x01029620  (file offset 0x29620)  FUN_01029620 ================================================ */
-void * FUN_01029620(void *param_1)
+/* ==== 0x01029620  (file offset 0x29620)  swv_Matrix4ConstructIdentity ================================ */
+/* GUESS: name. Constructs an engine float matrix (0x44 bytes: 16 float bits and the classification word,
+   swv_types.h) as the identity: with matrix NULL a new one is allocated (helper_malloc(0x44); NULL
+   returned when that fails), then swv_Matrix4SetIdentity (the classification word 0x3f) and matrix
+   returned. Its callers (14, stack and member matrices) also set r1 to 0x3f, which neither it nor
+   swv_Matrix4SetIdentity reads: not an argument, so Ghidra's second argument is dropped. Ghidra had typed
+   it void *. Evidence: 0x01029620 - 0x0102964c (`movs r2, r0` / `bne`, `mov r0, #0x44` / `bl 0x0102cbf8` /
+   `movs r2, r0` / `moveq r0, r2` / `popeq`, `mov r0, r2` / `bl 0x01012568`, `mov r0, r2`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 1,000 cases, the same. */
+uint32 *swv_Matrix4ConstructIdentity(uint32 *matrix)
 
 {
-  if ((param_1 == (void *)0x0) && (param_1 = helper_malloc(0x44), param_1 == (void *)0x0)) {
-    return (void *)0x0;
+  if (matrix == NULL) {
+    matrix = (uint32 *)helper_malloc(0x44);
+    if (matrix == NULL)
+      return NULL;
   }
-  swv_Matrix4SetIdentity(param_1);
-  return param_1;
+  swv_Matrix4SetIdentity(matrix);
+  return matrix;
 }
 
 /* ==== 0x01029650  (file offset 0x29650)  FUN_01029650 ================================================ */

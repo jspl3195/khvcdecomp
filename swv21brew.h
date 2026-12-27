@@ -1060,7 +1060,7 @@ void FUN_010294dc(undefined4 *param_1);
 int * FUN_0102950c(int *param_1);
 int * FUN_01029540(int *param_1);
 int * FUN_010295ac(int *param_1);
-void * FUN_01029620(void *param_1);
+uint32 *swv_Matrix4ConstructIdentity(uint32 *matrix);   /* 0x01029620 GUESS: name, see swv21brew.c */
 void * FUN_01029650(void *param_1,uint *param_2);
 void * swv_Matrix4Copy(void *destination,const void *source);   /* 0x010296E8 GUESS: name, see swv21brew.c */
 undefined4 * FUN_01029724(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
