@@ -430,7 +430,7 @@ int32 swvSkin_BoneSetsEqual(uint8 *mesh,const uint16 *a,const uint16 *b);   /* 0
 uint8 *swv_AssignReference(uint8 *old,uint8 *object);   /* 0x01004848 GUESS: name, see swv21brew.c */
 int32 swvM3GReader_InitObjectTable(uint8 *reader);   /* 0x0100486C GUESS: name, see swv21brew.c */
 uint8 *swvNode_TransformTo(uint8 *node,uint8 *target,uint32 *matrix);   /* 0x010048E4 GUESS: name, see swv21brew.c */
-void FUN_01004a68(int param_1,int *param_2,int *param_3,int *param_4,int *param_5);
+void swvSprite3D_CropTexCoords(const uint8 *sprite,int32 *s0,int32 *t0,int32 *s1,int32 *t1);   /* 0x01004A68 GUESS: name, see swv21brew.c */
 void swv_SetupFlatDither(uint8 *raster);   /* 0x01004B54 GUESS: name, see swv21brew.c */
 int32 swvKeyframeSequence_ValidCount(const SwvKeyframeSequence *sequence);   /* 0x01004C0C GUESS: name, see swv21brew.c */
 int32 swvKeyframeSequence_KeyframeWords(const SwvKeyframeSequence *sequence);   /* 0x01004C30 GUESS: name, see swv21brew.c */
@@ -444,7 +444,7 @@ void swvGraphics3D_ResetRenderer(uint8 *graphics);   /* 0x01005F0C GUESS: name, 
 void swvRenderer_ClearDepthRect(uint8 *renderer,int32 x,int32 y,int32 width,int32 height);   /* 0x01005F28 GUESS: name, see swv21brew.c */
 void swvGraphics3D_ClearValue(uint8 *graphics,uint8 *background);   /* 0x01005F88 JSR-184 1.1, see swv21brew.c */
 void swvVertexStage_Reset(uint8 *stage);   /* 0x01006020 GUESS: name, see swv21brew.c */
-void FUN_01006078(int param_1);
+void swv_RasterClippedSpan(uint8 *raster);   /* 0x01006078 GUESS: name, see swv21brew.c */
 int swvRenderer_ClipPlane(int param_1,int param_2,uint param_3);   /* 0x01006240 GUESS: name, see swv21brew.c */
 uint8 *swvImage2D_CopyFrom(uint8 *image,uint8 *source);   /* 0x01006438 GUESS: name, see swv21brew.c */
 uint8 *swvProceduralImageArray_CopyFrom(uint8 *holder,const uint8 *source);   /* 0x010064C4 GUESS: name, see swv21brew.c */

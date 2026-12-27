@@ -3443,71 +3443,65 @@ uint8 *swvNode_TransformTo(uint8 *node,uint8 *target,uint32 *matrix)
   return from;
 }
 
-/* ==== 0x01004A68  (file offset 0x04A68)  FUN_01004a68 ================================================ */
-void FUN_01004a68(int param_1,int *param_2,int *param_3,int *param_4,int *param_5)
+/* ==== 0x01004A68  (file offset 0x04A68)  swvSprite3D_CropTexCoords =================================== */
+/* GUESS: name. A Sprite3D's texture coordinates (16.16 fractions of its image) for its crop rectangle
+   (swv_types.h, Sprite3D: +0x90 / +0x94 x and y, +0x8c / +0x88 width and height; JSR-184 1.1,
+   Sprite3D.setCrop: a negative width or height flips the image on that axis): the image's (+0x98) height
+   and width from its engine vtable +0x28 / +0x24 (swvImage2D_Height / swvImage2D_Width), the far edges x +
+   |width| and y + |height|, the scales 1.0 / width and 1.0 / height (swv_SafeDivide64 of the 64-bit
+   0x10000, the literal at 0x01004b4c); *s0 / *s1 the left and right edge times the x scale, swapped when
+   the width is not positive, *t0 / *t1 the top and bottom times the y scale, swapped when the height is
+   not positive. FUN_010166a4 (the Sprite3D's pick) and FUN_0101a89c (its draw) call it. Both callers had
+   lost the fifth argument in Ghidra's listing (`str r3, [sp]`, the stack word: sp + 0x10, local_d0, and sp
+   + 0x3c, puVar22 + 0xf). Evidence: 0x01004a68 - 0x01004b48 (`ldr r0, [r0, #0x98]` / `ldr r2, [r1, #0x28]`
+   / `blx r1`, `ldr r2, [r1, #0x24]` / `blx r1`, `ldm r6, {r1, r5, r6}` / `suble r8, r5, r1` / `addgt r8,
+   r1, r5`, `suble sb, r6, r1` / `addgt sb, r1, r6`, `add r0, pc, #0x70` / `ldm r0, {r0, r1}` / `bl
+   0x0102ed54` twice, `mulle` / `mulgt` and the four stores, the last `str r0, [sl]`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvSprite3D_CropTexCoords(const uint8 *sprite,int32 *s0,int32 *t0,int32 *s1,int32 *t1)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  int iVar6;
-  int iVar7;
-  int iVar8;
-  int *piVar9;
-  
-  iVar6 = param_1;
-  piVar9 = param_4;
-  /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
-     classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
-     DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-     swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
-  iVar1 = (*(code *)(*(int *)(**(int **)(param_1 + 0x98) + 0x28) + **(int **)(param_1 + 0x98)))();
-  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-     Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
-     (0x01002410) swvM3GReader_HasExternalReferences */
-  iVar2 = (*(code *)(*(int *)(**(int **)(param_1 + 0x98) + 0x24) + **(int **)(param_1 + 0x98)))();
-  iVar3 = *(int *)(param_1 + 0x8c);
-  iVar7 = *(int *)(param_1 + 0x90);
-  iVar8 = *(int *)(param_1 + 0x94);
-  if (iVar3 < 1) {
-    iVar3 = -iVar3;
+  uint8 *image;
+  int32 vtable;
+  int32 height;
+  int32 width;
+  int32 x;
+  int32 y;
+  int32 right;
+  int32 bottom;
+  int32 sScale;
+  int32 tScale;
+
+  image = *(uint8 *const *)(sprite + 0x98);
+  vtable = *(int32 *)image;
+  height = (*(code *)(*(int32 *)(vtable + 0x28) + vtable))(image);
+  image = *(uint8 *const *)(sprite + 0x98);
+  vtable = *(int32 *)image;
+  width = (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(image);
+  x = *(const int32 *)(sprite + 0x90);
+  y = *(const int32 *)(sprite + 0x94);
+  right = *(const int32 *)(sprite + 0x8c) > 0 ? x + *(const int32 *)(sprite + 0x8c)
+                                             : x - *(const int32 *)(sprite + 0x8c);
+  bottom = *(const int32 *)(sprite + 0x88) > 0 ? y + *(const int32 *)(sprite + 0x88)
+                                              : y - *(const int32 *)(sprite + 0x88);
+  sScale = (int32)swv_SafeDivide64(WORD_HEXADECIMAL_00010000,INTEGER_0,(uint32)width,width >> 31).low;
+  tScale = (int32)swv_SafeDivide64(WORD_HEXADECIMAL_00010000,INTEGER_0,(uint32)height,height >> 31).low;
+  if (*(const int32 *)(sprite + 0x8c) > 0) {
+    *s0 = x * sScale;
+    *s1 = right * sScale;
   }
-  iVar3 = iVar7 + iVar3;
-  iVar4 = *(int *)(param_1 + 0x88);
-  if (iVar4 < 1) {
-    iVar4 = -iVar4;
+  else {
+    *s0 = right * sScale;
+    *s1 = x * sScale;
   }
-  iVar4 = iVar8 + iVar4;
-  iVar2 = swv_SafeDivide64(WORD_HEXADECIMAL_00010000,INTEGER_0,iVar2,iVar2 >> 0x1f).low;
-  iVar1 = swv_SafeDivide64(WORD_HEXADECIMAL_00010000,INTEGER_0,iVar1,iVar1 >> 0x1f).low;
-  iVar5 = *(int *)(param_1 + 0x8c);
-  iVar6 = iVar3;
-  if (0 < iVar5) {
-    iVar6 = iVar7;
+  if (*(const int32 *)(sprite + 0x88) > 0) {
+    *t0 = y * tScale;
+    *t1 = bottom * tScale;
   }
-  *param_2 = iVar6 * iVar2;
-  if (iVar5 < 1) {
-    iVar3 = iVar7;
+  else {
+    *t0 = bottom * tScale;
+    *t1 = y * tScale;
   }
-  *param_4 = iVar3 * iVar2;
-  iVar6 = *(int *)(param_1 + 0x88);
-  iVar3 = iVar1;
-  if (iVar6 < 1) {
-    iVar3 = iVar8 * iVar1;
-    iVar8 = iVar4;
-  }
-  *param_3 = iVar8 * iVar1;
-  if (0 < iVar6) {
-    iVar3 = iVar4 * iVar3;
-  }
-  *param_5 = iVar3;
-  return;
 }
 
 /* ==== 0x01004B54  (file offset 0x04B54)  swv_SetupFlatDither ========================================= */
@@ -4317,66 +4311,57 @@ void swvVertexStage_Reset(uint8 *stage)
   *(int32 *)(stage + 0x110) = 0;
 }
 
-/* ==== 0x01006078  (file offset 0x06078)  FUN_01006078 ================================================ */
-void FUN_01006078(int param_1)
+/* ==== 0x01006078  (file offset 0x06078)  swv_RasterClippedSpan ======================================= */
+/* GUESS: name. Draws a span that leaves the target (swv_RasterTriangleSetup calls it for a span whose
+   start +0x10 is below 0 or whose end +0xdc is past the width +0x280): the raster's span state (0x154
+   bytes from +4) saved on the stack (swv_memcpy_word_aligned), then, unless the span is wholly to the
+   right (start not below the width) or the end is not above 0, the start clipped to 0: each interpolant
+   moved on by -start pixels (its value plus the step times the count: the depth +0x1c by +0x1c0, the
+   colours +0x38 .. +0x40 by +0x1c8 / +0x1d0 / +0x1d8, the alpha +0x44 by +0x1e8, +0x48 by +0x1e0, and each
+   texture unit's (+0x26c of them; the values a word apart from +0x20 / +0x28 / +0x30, the steps 0x34 bytes
+   apart from +0x200 / +0x20c / +0x218)), and the end clipped to the width: the units' end values (+0xe8 /
+   +0xf0 / +0xf8) moved back by the cut; then the span routine (+0x2b8) on the raster and the saved state
+   copied back. No result: void. Evidence: 0x01006078 - 0x0100623c (`add r1, r0, #4` / `mov r2, #0x154` /
+   `bl 0x01000188`, `cmp r0, r1` / `popge`, `cmp r1, #0` / `pople`, `rsb r0, r0, #0` and the six `mla`, the
+   unit loop 0x0100613c - 0x01006188, `str r0, [r4, #0x10]` 0, `sub r2, r0, r1` and the loop 0x010061b8 -
+   0x01006210 (`mul` / `sub`), `str r0, [r4, #0xdc]`, `ldr r1, [r4, #0x2b8]` / `blx r1`, the copy back).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swv_RasterClippedSpan(uint8 *raster)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  undefined1 auStack_164 [340];
-  
-  swv_memcpy_word_aligned(auStack_164,param_1 + 4,0x154);
-  iVar1 = *(int *)(param_1 + 0x10);
-  if (*(int *)(param_1 + 0x280) <= iVar1) {
+  uint32 saved[0x55];
+  int32 count;
+  int32 i;
+
+  swv_memcpy_word_aligned(saved,raster + 4,0x154);
+  if (*(int32 *)(raster + 0x10) >= *(int32 *)(raster + 0x280) || *(int32 *)(raster + 0xdc) <= 0)
     return;
-  }
-  if (0 < *(int *)(param_1 + 0xdc)) {
-    if (iVar1 < 0) {
-      iVar1 = -iVar1;
-      *(int *)(param_1 + 0x44) = *(int *)(param_1 + 0x1e8) * iVar1 + *(int *)(param_1 + 0x44);
-      *(int *)(param_1 + 0x38) = *(int *)(param_1 + 0x1c8) * iVar1 + *(int *)(param_1 + 0x38);
-      *(int *)(param_1 + 0x3c) = *(int *)(param_1 + 0x1d0) * iVar1 + *(int *)(param_1 + 0x3c);
-      *(int *)(param_1 + 0x40) = *(int *)(param_1 + 0x1d8) * iVar1 + *(int *)(param_1 + 0x40);
-      *(int *)(param_1 + 0x48) = *(int *)(param_1 + 0x1e0) * iVar1 + *(int *)(param_1 + 0x48);
-      iVar3 = 0;
-      *(int *)(param_1 + 0x1c) = *(int *)(param_1 + 0x1c0) * iVar1 + *(int *)(param_1 + 0x1c);
-      if (0 < *(int *)(param_1 + 0x26c)) {
-        do {
-          iVar4 = param_1 + iVar3 * 0x34;
-          iVar2 = param_1 + iVar3 * 4;
-          iVar3 = iVar3 + 1;
-          *(int *)(iVar2 + 0x20) = iVar1 * *(int *)(iVar4 + 0x200) + *(int *)(iVar2 + 0x20);
-          *(int *)(iVar2 + 0x28) = iVar1 * *(int *)(iVar4 + 0x20c) + *(int *)(iVar2 + 0x28);
-          *(int *)(iVar2 + 0x30) = iVar1 * *(int *)(iVar4 + 0x218) + *(int *)(iVar2 + 0x30);
-        } while (iVar3 < *(int *)(param_1 + 0x26c));
-      }
-      *(undefined4 *)(param_1 + 0x10) = 0;
+  if (*(int32 *)(raster + 0x10) < 0) {
+    count = -*(int32 *)(raster + 0x10);
+    *(int32 *)(raster + 0x44) += *(int32 *)(raster + 0x1e8) * count;
+    *(int32 *)(raster + 0x38) += *(int32 *)(raster + 0x1c8) * count;
+    *(int32 *)(raster + 0x3c) += *(int32 *)(raster + 0x1d0) * count;
+    *(int32 *)(raster + 0x40) += *(int32 *)(raster + 0x1d8) * count;
+    *(int32 *)(raster + 0x48) += *(int32 *)(raster + 0x1e0) * count;
+    *(int32 *)(raster + 0x1c) += *(int32 *)(raster + 0x1c0) * count;
+    for (i = 0; i < *(int32 *)(raster + 0x26c); i++) {
+      *(int32 *)(raster + i * 4 + 0x20) += count * *(int32 *)(raster + i * 0x34 + 0x200);
+      *(int32 *)(raster + i * 4 + 0x28) += count * *(int32 *)(raster + i * 0x34 + 0x20c);
+      *(int32 *)(raster + i * 4 + 0x30) += count * *(int32 *)(raster + i * 0x34 + 0x218);
     }
-    if (*(int *)(param_1 + 0x280) < *(int *)(param_1 + 0xdc)) {
-      iVar3 = *(int *)(param_1 + 0xdc) - *(int *)(param_1 + 0x280);
-      iVar1 = 0;
-      if (0 < *(int *)(param_1 + 0x26c)) {
-        do {
-          iVar4 = param_1 + iVar1 * 0x34;
-          iVar2 = param_1 + iVar1 * 4;
-          iVar1 = iVar1 + 1;
-          *(int *)(iVar2 + 0xe8) = *(int *)(iVar2 + 0xe8) - iVar3 * *(int *)(iVar4 + 0x200);
-          *(int *)(iVar2 + 0xf0) = *(int *)(iVar2 + 0xf0) - iVar3 * *(int *)(iVar4 + 0x20c);
-          *(int *)(iVar2 + 0xf8) = *(int *)(iVar2 + 0xf8) - iVar3 * *(int *)(iVar4 + 0x218);
-        } while (iVar1 < *(int *)(param_1 + 0x26c));
-      }
-      *(undefined4 *)(param_1 + 0xdc) = *(undefined4 *)(param_1 + 0x280);
-    }
-    /* the span routine swv_RasterTriangleSetup picked (+0x2b8): swv_SpanFillGeneric,
-       swv_SpanFillFlatDithered, swv_SpanFillGouraud, swv_SpanFillGouraudAlpha, swv_SpanFillTextured,
-       swv_SpanFillTexturedGeneric, swv_SpanFillTexturedModulated or swv_SpanFillTexturedBlended */
-    (**(code **)(param_1 + 0x2b8))(param_1);
-    swv_memcpy_word_aligned(param_1 + 4,auStack_164,0x154);
-    return;
+    *(int32 *)(raster + 0x10) = 0;
   }
-  return;
+  if (*(int32 *)(raster + 0xdc) > *(int32 *)(raster + 0x280)) {
+    count = *(int32 *)(raster + 0xdc) - *(int32 *)(raster + 0x280);
+    for (i = 0; i < *(int32 *)(raster + 0x26c); i++) {
+      *(int32 *)(raster + i * 4 + 0xe8) -= count * *(int32 *)(raster + i * 0x34 + 0x200);
+      *(int32 *)(raster + i * 4 + 0xf0) -= count * *(int32 *)(raster + i * 0x34 + 0x20c);
+      *(int32 *)(raster + i * 4 + 0xf8) -= count * *(int32 *)(raster + i * 0x34 + 0x218);
+    }
+    *(int32 *)(raster + 0xdc) = *(int32 *)(raster + 0x280);
+  }
+  (**(code **)(raster + 0x2b8))(raster);
+  swv_memcpy_word_aligned(raster + 4,saved,0x154);
 }
 
 /* ==== 0x01006240  (file offset 0x06240)  swvRenderer_ClipPlane ======================================= */
@@ -10200,7 +10185,7 @@ void swv_RasterTriangle(uint8 *raster,uint8 *vertex0,uint8 *vertex1,uint8 *verte
    gradient times the sub-pixel offset >> 4) and two steps per row, picked by the carry out of the x
    fraction. Each row (+4) inside the target (+0x284 rows, +0x280 columns) runs the span routine on the
    colour row +8 (+0x27c + +0x288 * row) and the depth row +0xc (+0x2a0 + +0x280 * row * 2), or
-   FUN_01006078 (GUESS: the clipped span) when the span leaves the target; a span whose start is past its
+   swv_RasterClippedSpan when the span leaves the target; a span whose start is past its
    end ends the triangle. The texture products are signed 32 x 32 -> 64, summed (`smull` / `adds` / `adc`,
    MULTIPLY_SIGNED_WORDS / ADD_WORDS) and the bits 16..47 kept. Evidence: 0x0100cf00 - 0x0100dfc0 (the min
    / max loop with `strlt r5, [sp, #0x38]`, `subs r0, r1, r0, asr #4` / `cmpne r1, #0` / `popeq`, `bics r0,
@@ -10526,7 +10511,7 @@ void swv_RasterTriangleSetup(uint8 *raster)
         if (endX < startX)
           return;
         if (startX < endX)
-          FUN_01006078((int)raster);
+          swv_RasterClippedSpan(raster);
       }
       else
         /* the span routine swv_RasterTriangleSetup picked (+0x2b8): swv_SpanFillGeneric,
@@ -18244,7 +18229,8 @@ LAB_01016740:
           swv_fcmp_c(uVar12,local_b0[0]);
         }
         if (((bool)uVar19) || (swv_fcmp_b(uVar12,local_8c), !(bool)uVar19)) goto LAB_01016d6c;
-        FUN_01004a68(param_3,&local_c4,&local_c8,&local_cc);
+        swvSprite3D_CropTexCoords((const uint8 *)param_3,&local_c4,(int32 *)&local_c8,(int32 *)&local_cc,
+                                  &local_d0);
         uVar11 = swv_fsub(uVar9,local_bc[2]);
         uVar9 = swv_fsub(local_88,local_bc[2]);
         uVar11 = swv_frdiv(uVar9,uVar11);
@@ -21868,7 +21854,8 @@ void FUN_0101a89c(int param_1,int param_2)
       *(undefined4 *)(iVar10 + 0x130) = 0xff0000;
     } while (iVar6 < 4);
     *puVar22 = puVar22 + 0xf;
-    FUN_01004a68(param_2,puVar22 + 0x12,puVar22 + 0x11,puVar22 + 0x10);
+    swvSprite3D_CropTexCoords((const uint8 *)param_2,(int32 *)(puVar22 + 0x12),(int32 *)(puVar22 + 0x11),
+                              (int32 *)(puVar22 + 0x10),(int32 *)(puVar22 + 0xf));
     iVar6 = puVar22[0x12];
     if (iVar6 < 0) {
       if ((int)puVar22[0x10] < 0) {
