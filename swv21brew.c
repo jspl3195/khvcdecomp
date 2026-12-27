@@ -5577,92 +5577,94 @@ uint8 *swvKeyframeSequence_Clone(uint8 *sequence)
   return copy;
 }
 
-/* ==== 0x01007864  (file offset 0x07864)  FUN_01007864 ================================================ */
-int FUN_01007864(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01007864  (file offset 0x07864)  swvTriangleStripArray_Clone ================================= */
+/* GUESS: name. The TriangleStripArray's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its
+   engine vtable 0x01002454: a new TriangleStripArray (swv_New_2(0x48), swvTriangleStripArray_Construct)
+   held on the cleanup stack while the Object3D part (swvObject3D_CopyFrom), the words +0x1c and +0x20, the
+   halfword +0x24 and the two halfword arrays (+0x28, +0x38; GUESS: the indices and the strip lengths) are
+   copied (swvArray_Assign); then taken off and returned. Ghidra had given it three phantom parameters.
+   Evidence: 0x01007864 - 0x010078f0 (`mov r0, #0x48` / `bl 0x0102cbe0`, `blne 0x010290c4`, `bl 0x0100f8e8`
+   / `bl 0x0101807c`, `bl 0x01006518`, the +0x1c / +0x20 copies, `ldrh r0, [r5, #0x24]` / `strh r0, [r4,
+   #0x24]`, two `bl 0x010279ec` on +0x28 and +0x38, `bl 0x0100f8e8` / `bl 0x0101715c`, `mov r0, r4`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvTriangleStripArray_Clone(uint8 *strips)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar1 = swv_New_2(0x48);
-  if (iVar1 != 0) {
-    swvTriangleStripArray_Construct((uint8 *)iVar1);
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-  }
-  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  *(undefined4 *)(iVar1 + 0x1c) = *(undefined4 *)(param_1 + 0x1c);
-  *(undefined4 *)(iVar1 + 0x20) = *(undefined4 *)(param_1 + 0x20);
-  *(undefined2 *)(iVar1 + 0x24) = *(undefined2 *)(param_1 + 0x24);
-  FUN_010279ec(iVar1 + 0x28,param_1 + 0x28);
-  FUN_010279ec(iVar1 + 0x38,param_1 + 0x38);
-  iVar3 = 0;
-  if (iVar1 != 0) {
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar2,iVar1);
-    iVar3 = iVar1;
-  }
-  return iVar3;
+  uint8 *copy = (uint8 *)swv_New_2(0x48);
+
+  if (copy != NULL)
+    swvTriangleStripArray_Construct(copy);
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvObject3D_CopyFrom(copy,strips);
+  *(int32 *)(copy + 0x1c) = *(int32 *)(strips + 0x1c);
+  *(int32 *)(copy + 0x20) = *(int32 *)(strips + 0x20);
+  *(uint16 *)(copy + 0x24) = *(uint16 *)(strips + 0x24);
+  swvArray_Assign(copy + 0x28,strips + 0x28);
+  swvArray_Assign(copy + 0x38,strips + 0x38);
+  if (copy != NULL)
+    swvCleanupStack_Pop(swv_CleanupStack(),(int32)copy);
+  return copy;
 }
 
-/* ==== 0x010078F4  (file offset 0x078F4)  FUN_010078f4 ================================================ */
-int FUN_010078f4(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x010078F4  (file offset 0x078F4)  swvAnimationController_Clone ================================ */
+/* GUESS: name. The AnimationController's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its
+   engine vtable 0x0100248C: a new AnimationController (swv_New_2(0x34), swvAnimationController_Construct)
+   held on the cleanup stack while the Object3D part (swvObject3D_CopyFrom), the active interval (+0x1c,
+   +0x20), the reference sequence and world times (+0x24, +0x28), the speed (+0x2c) and the weight (+0x30;
+   the floats as uint32 bits) are copied; then taken off and returned. Ghidra had given it three phantom
+   parameters. Evidence: 0x010078f4 - 0x01007980 (`mov r0, #0x34` / `bl 0x0102cbe0`, `blne 0x010291bc`, `bl
+   0x0100f8e8` / `bl 0x0101807c`, `bl 0x01006518`, the six word copies +0x1c .. +0x30, `bl 0x0100f8e8` /
+   `bl 0x0101715c`, `mov r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
+uint8 *swvAnimationController_Clone(uint8 *controller)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar1 = swv_New_2(0x34);
-  if (iVar1 != 0) {
-    swvAnimationController_Construct((uint8 *)iVar1);
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-  }
-  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  *(undefined4 *)(iVar1 + 0x1c) = *(undefined4 *)(param_1 + 0x1c);
-  *(undefined4 *)(iVar1 + 0x20) = *(undefined4 *)(param_1 + 0x20);
-  *(undefined4 *)(iVar1 + 0x24) = *(undefined4 *)(param_1 + 0x24);
-  *(undefined4 *)(iVar1 + 0x28) = *(undefined4 *)(param_1 + 0x28);
-  *(undefined4 *)(iVar1 + 0x2c) = *(undefined4 *)(param_1 + 0x2c);
-  *(undefined4 *)(iVar1 + 0x30) = *(undefined4 *)(param_1 + 0x30);
-  iVar3 = 0;
-  if (iVar1 != 0) {
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar2,iVar1);
-    iVar3 = iVar1;
-  }
-  return iVar3;
+  uint8 *copy = (uint8 *)swv_New_2(0x34);
+
+  if (copy != NULL)
+    swvAnimationController_Construct(copy);
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvObject3D_CopyFrom(copy,controller);
+  *(int32 *)(copy + 0x1c) = *(int32 *)(controller + 0x1c);
+  *(int32 *)(copy + 0x20) = *(int32 *)(controller + 0x20);
+  *(uint32 *)(copy + 0x24) = *(uint32 *)(controller + 0x24);
+  *(int32 *)(copy + 0x28) = *(int32 *)(controller + 0x28);
+  *(uint32 *)(copy + 0x2c) = *(uint32 *)(controller + 0x2c);
+  *(uint32 *)(copy + 0x30) = *(uint32 *)(controller + 0x30);
+  if (copy != NULL)
+    swvCleanupStack_Pop(swv_CleanupStack(),(int32)copy);
+  return copy;
 }
 
-/* ==== 0x01007984  (file offset 0x07984)  FUN_01007984 ================================================ */
-int FUN_01007984(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01007984  (file offset 0x07984)  swvFog_Clone ================================================ */
+/* GUESS: name. The Fog's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its engine vtable
+   0x01002678: a new Fog (swv_New_2(0x30), swvFog_Construct) held on the cleanup stack while the Object3D
+   part (swvObject3D_CopyFrom), the colour (+0x1c), density (+0x20), near and far (+0x24, +0x28; floats as
+   uint32 bits) and the mode (+0x2c) are copied; then taken off and returned. Ghidra had given it three
+   phantom parameters. Evidence: 0x01007984 - 0x01007a08 (`mov r0, #0x30` / `bl 0x0102cbe0`, `blne
+   0x010292b8`, `bl 0x0100f8e8` / `bl 0x0101807c`, `bl 0x01006518`, the five word copies +0x1c .. +0x2c,
+   `bl 0x0100f8e8` / `bl 0x0101715c`, `mov r0, r4`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
+uint8 *swvFog_Clone(uint8 *fog)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar1 = swv_New_2(0x30);
-  if (iVar1 != 0) {
-    swvFog_Construct((uint8 *)iVar1);
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-  }
-  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  *(undefined4 *)(iVar1 + 0x1c) = *(undefined4 *)(param_1 + 0x1c);
-  *(undefined4 *)(iVar1 + 0x20) = *(undefined4 *)(param_1 + 0x20);
-  *(undefined4 *)(iVar1 + 0x24) = *(undefined4 *)(param_1 + 0x24);
-  *(undefined4 *)(iVar1 + 0x28) = *(undefined4 *)(param_1 + 0x28);
-  *(undefined4 *)(iVar1 + 0x2c) = *(undefined4 *)(param_1 + 0x2c);
-  iVar3 = 0;
-  if (iVar1 != 0) {
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar2,iVar1);
-    iVar3 = iVar1;
-  }
-  return iVar3;
+  uint8 *copy = (uint8 *)swv_New_2(0x30);
+
+  if (copy != NULL)
+    swvFog_Construct(copy);
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvObject3D_CopyFrom(copy,fog);
+  *(uint32 *)(copy + 0x1c) = *(uint32 *)(fog + 0x1c);
+  *(uint32 *)(copy + 0x20) = *(uint32 *)(fog + 0x20);
+  *(uint32 *)(copy + 0x24) = *(uint32 *)(fog + 0x24);
+  *(uint32 *)(copy + 0x28) = *(uint32 *)(fog + 0x28);
+  *(int32 *)(copy + 0x2c) = *(int32 *)(fog + 0x2c);
+  if (copy != NULL)
+    swvCleanupStack_Pop(swv_CleanupStack(),(int32)copy);
+  return copy;
 }
 
 /* ==== 0x01007A0C  (file offset 0x07A0C)  swvMesh_Clone =============================================== */
@@ -33004,17 +33006,28 @@ void swv_Vec3Copy(uint32 *destination,const uint32 *source)
   destination[2] = source[2];
 }
 
-/* ==== 0x010279EC  (file offset 0x279EC)  FUN_010279ec ================================================ */
-int * FUN_010279ec(int *param_1,int param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x010279EC  (file offset 0x279EC)  swvArray_Assign ============================================= */
+/* GUESS: name. Makes an engine dynamic array (swv_types.h, +4 the items, +8 the count) a copy of source:
+   resized to source's count (swvArray_SetCount), then source's items put in by the array's Move (engine
+   vtable slot +8: array, source items, destination items, count). Returns array. The copies of the other
+   classes write the same steps out inline; only swvTriangleStripArray_Clone calls it. Ghidra had given it
+   two phantom parameters and dropped the Move's count. Evidence: 0x010279ec - 0x01027a2c (`ldr r1, [r1,
+   #8]` / `bl 0x01023184`, `ldr r3, [r5, #8]` / `ble`, `ldr r2, [r1, #8]` / `ldr r2, [r4, #4]` / `ldr r1,
+   [r5, #4]` / `blx ip`, `mov r0, r4`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
+uint8 *swvArray_Assign(uint8 *array,const uint8 *source)
 
 {
-  swvArray_SetCount((uint8 *)param_1,*(undefined4 *)(param_2 + 8));
-  if (0 < *(int *)(param_2 + 8)) {
-    /* engine virtual call, slot +0x8: one of the 40 functions the static engine vtables put there (by the
-       object's class) */
-    (*(code *)(*(int *)(*param_1 + 8) + *param_1))(param_1,*(undefined4 *)(param_2 + 4),param_1[1]);
+  int32 vtable;
+
+  swvArray_SetCount(array,*(const int32 *)(source + 8));
+  if (*(const int32 *)(source + 8) > 0) {
+    vtable = *(int32 *)array;
+    /* engine virtual call, slot +0x8: the array's Move (source items, destination items, count) */
+    (*(code *)(*(int32 *)(vtable + 8) + vtable))(array,*(uint8 *const *)(source + 4),
+                                                 *(uint8 **)(array + 4),*(const int32 *)(source + 8));
   }
-  return param_1;
+  return array;
 }
 
 /* ==== 0x01027A30  (file offset 0x27A30)  swv_Vec4Copy ================================================ */

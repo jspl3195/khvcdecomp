@@ -473,9 +473,9 @@ uint8 *swvVertexBuffer_Clone(uint8 *buffer);   /* 0x010075C4 GUESS: name, see sw
 uint8 *swvAnimationTrack_Clone(uint8 *track);   /* 0x01007624 GUESS: name, see swv21brew.c */
 uint8 *swvCompositingMode_Clone(uint8 *mode);   /* 0x010076E0 GUESS: name, see swv21brew.c */
 uint8 *swvKeyframeSequence_Clone(uint8 *sequence);   /* 0x01007780 GUESS: name, see swv21brew.c */
-int FUN_01007864(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-int FUN_010078f4(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-int FUN_01007984(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+uint8 *swvTriangleStripArray_Clone(uint8 *strips);   /* 0x01007864 GUESS: name, see swv21brew.c */
+uint8 *swvAnimationController_Clone(uint8 *controller);   /* 0x010078F4 GUESS: name, see swv21brew.c */
+uint8 *swvFog_Clone(uint8 *fog);   /* 0x01007984 GUESS: name, see swv21brew.c */
 uint8 *swvMesh_Clone(uint8 *mesh);   /* 0x01007A0C GUESS: name, see swv21brew.c */
 uint8 *swvGroup_Clone(uint8 *group);   /* 0x01007A7C GUESS: name, see swv21brew.c */
 int FUN_01007aec(int param_1);
@@ -999,7 +999,7 @@ uint32 *swv_Matrix4PostMultiply(uint32 *matrix,const uint32 *other);   /* 0x0102
 void swv_ColourAdd(int32 *colour,const int32 *add);   /* 0x0102793C GUESS: name, see swv21brew.c */
 int FUN_01027970(int param_1,int param_2);
 void swv_Vec3Copy(uint32 *destination,const uint32 *source);   /* 0x010279D0 GUESS: name, see swv21brew.c */
-int * FUN_010279ec(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
+uint8 *swvArray_Assign(uint8 *array,const uint8 *source);   /* 0x010279EC GUESS: name, see swv21brew.c */
 void swv_Vec4Copy(uint32 *destination,const uint32 *source);   /* 0x01027A30 GUESS: name, see swv21brew.c */
 int FUN_01027a54(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 uint32 *swv_Matrix4Assign(uint32 *destination,const uint32 *source);   /* 0x01027ACC GUESS: name, see swv21brew.c */
