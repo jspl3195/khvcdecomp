@@ -8182,7 +8182,7 @@ void FUN_01009d20(int param_1,void *param_2)
 longlong FUN_01009d28(int param_1,int param_2)
 
 {
-  return FUN_01000474(param_2,0xc,ADDRESS_OF_FUNCTION_01029bf4_OFFSET_4 + 0x1009d3c,0);
+  return FUN_01000474(param_2,0xc,ADDRESS_OF_swvVec3_Destroy_OFFSET_4 + 0x1009d3c,0);
 }
 
 /* ==== 0x01009D4C  (file offset 0x09D4C)  FUN_01009d4c ================================================ */
@@ -18150,7 +18150,7 @@ LAB_0101610c:
                         *(undefined4 *)(iVar2 + uVar4 * 4 + 0x18) = uVar5;
                         iVar10 = *(int *)(param_2 + 0x34);
                         uVar8 = swv_fdiv(local_1b8,uVar8);
-                        iVar2 = ADDRESS_OF_FUNCTION_01029bf4_OFFSET + 0x1016444;
+                        iVar2 = ADDRESS_OF_swvVec3_Destroy_OFFSET + 0x1016444;
                         *(undefined4 *)(iVar10 + uVar4 * 4 + 0x20) = uVar8;
                         FUN_010003cc(auStack_18c,local_44,0xfffffff4,iVar2);
                       }
@@ -18202,7 +18202,7 @@ LAB_0101610c:
                                          (uint32)local_13c);
                       swv_Vec3Add(&local_1b4,auStack_190,local_1b0 + 2);
                       swv_Vec3Copy(&local_148,&local_1b4);
-                      FUN_010003cc(local_5c,local_50,0xfffffff4,ADDRESS_OF_FUNCTION_01029bf4_OFFSET_2 + 0x1016598);
+                      FUN_010003cc(local_5c,local_50,0xfffffff4,ADDRESS_OF_swvVec3_Destroy_OFFSET_2 + 0x1016598);
                     }
                     FUN_010263e8(&local_148);
                     swv_Vec3Copy(*(int *)(param_2 + 0x34) + 0x28,&local_148);
@@ -18225,7 +18225,7 @@ LAB_0101610c:
                 }
               }
               local_f0 = local_f0 + local_12c;
-              FUN_010003cc(local_60,local_58,0xfffffff4,ADDRESS_OF_FUNCTION_01029bf4_OFFSET_3 + 0x101662c);
+              FUN_010003cc(local_60,local_58,0xfffffff4,ADDRESS_OF_swvVec3_Destroy_OFFSET_3 + 0x101662c);
             }
           }
         }
@@ -35274,17 +35274,20 @@ void FUN_01029b74(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x01029BF4  (file offset 0x29BF4)  FUN_01029bf4 ================================================ */
-void FUN_01029bf4(undefined4 param_1,int param_2)
+/* ==== 0x01029BF4  (file offset 0x29BF4)  swvVec3_Destroy ============================================= */
+/* GUESS: name. The element destructor of the engine's 12-byte x, y, z vectors (constructor FUN_01027c84,
+   which zeroes the three words): reached only by address, through FUN_01000474 (swvVec3Array_Destroy, its
+   slot +0x10 FUN_01009d28, swvRenderer_Destroy's +0x97c, swvSkinnedMesh_Destroy's work buffer) and
+   FUN_010003cc (the VertexBuffer's texture coordinate biases, swvVertexBuffer_Destroy; FUN_01015ce8's work
+   vectors). A vector has nothing to clean up: it is freed when deleting is set (helper_free's third entry,
+   0x01029910; a tail jump at 0x01029bf8), as swv_Matrix4Destroy. Evidence: 0x01029bf4 - 0x01029bfc (`cmp
+   r1, #0` / `bne 0x01029910` / `bx lr`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 1,000 cases with the other two, the same. */
+void swvVec3_Destroy(uint8 *vector,int32 deleting)
 
 {
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)();
-  return;
+  if (deleting != 0)
+    helper_free(vector);
 }
 
 /* ==== 0x01029C00  (file offset 0x29C00)  swvArray_Destroy ============================================ */
@@ -35802,7 +35805,7 @@ void swvM3GParser_Destroy(uint8 *parser,int32 deleting)
    set; then its five engine arrays torn down inline, each with its vtable stored, its items destroyed
    (FUN_01000474 with the element size and destructor, deleting 0) or freed, the new buffer too when the
    count is -1 (swvArray_Reserve's move under way), and the base array destructor (swvArray_Destroy, 0):
-   the work buffer (+0x104, vtable 0x010024DC, 12-byte x, y, z entries, FUN_01029bf4), the vertices'
+   the work buffer (+0x104, vtable 0x010024DC, 12-byte x, y, z entries, swvVec3_Destroy), the vertices'
    bone-set indices (+0xe0, vtable 0x01001FC0, halfwords, freed), the bone sets (+0xd0, vtable 0x0100263C,
    0x4c bytes, swvSkinBoneSet_Destroy), the bone table (+0xc0, vtable 0x01002600, SwvSkinBone, freed) and
    the bone entries (+0xb0, vtable 0x01002614, 0x90 bytes, swvSkinBoneEntry_Destroy); then the Mesh part
@@ -35826,7 +35829,7 @@ void swvSkinnedMesh_Destroy(uint8 *mesh,int32 deleting)
   skinned = *(uint8 **)(mesh + 0x100);
   if (skinned != NULL)
     swv_NativeRelease(skinned + 4);
-  destroy = ADDRESS_OF_FUNCTION_01029bf4_OFFSET_6 + 0x102a344;
+  destroy = ADDRESS_OF_swvVec3_Destroy_OFFSET_6 + 0x102a344;
   *(uint32 *)(mesh + 0x104) = DATA_AT_010024DC_OFFSET_4 + 0x102a334;
   FUN_01000474(*(int *)(mesh + 0x108),0xc,destroy,0);
   if (*(int32 *)(mesh + 0x10c) == -1)
@@ -35984,7 +35987,7 @@ void FUN_0102a6d8(int *param_1,int param_2)
    again; its VertexArrays released (swv_NativeRelease on their +4) when set: the positions (+0x24), the
    normals (+0x28), the colours (+0x2c) and the two texture coordinate units (+0x30, +0x34, a loop of two);
    the texture coordinates' two biases (3 floats each, +0x58 and +0x64) destroyed from the last
-   (FUN_010003cc from +0x64 down to +0x4c, step -12, with FUN_01029bf4); the Object3D part
+   (FUN_010003cc from +0x64 down to +0x4c, step -12, with swvVec3_Destroy); the Object3D part
    (swvObject3D_Destroy, 0) and, when deleting is set, the buffer freed (helper_free's second entry,
    0x0102990c; a tail jump at 0x0102a798). Evidence: 0x0102a6f4 - 0x0102a79c (`str r0, [r4]` / `str r0,
    [r4, #4]`, `ldr r0, [r4, #0x24]` / `#0x28` / `#0x2c` each with `addne r0, r0, #4` / `blne 0x01019f28`,
@@ -36016,7 +36019,7 @@ void swvVertexBuffer_Destroy(uint8 *buffer,int32 deleting)
       swv_NativeRelease(array + 4);
   }
   FUN_010003cc((int)(buffer + 0x64),(int)(buffer + 0x4c),-12,
-               ADDRESS_OF_FUNCTION_01029bf4_OFFSET_7 + 0x102a774);
+               ADDRESS_OF_swvVec3_Destroy_OFFSET_7 + 0x102a774);
   swvObject3D_Destroy(buffer,0);
   if (deleting != 0)
     helper_free(buffer);
@@ -36381,7 +36384,7 @@ void swvKeyframeSequence_Destroy(uint8 *sequence,int32 deleting)
    bytes) destroyed (FUN_010003cc with swvRendererVertex_Destroy); then its arrays torn down inline, each
    ending with the root table 0x0100203C: +0x9ac (a halfword array, vtable 0x01001FC0), the light list
    (+0x98c, vtable 0x010025C0: FUN_01000474 with 0x90 and swvRendererLight_Destroy on the items and, when
-   the count is -1, on the new buffer), +0x97c (vtable 0x010024DC, 12-byte elements, FUN_01029bf4) and
+   the count is -1, on the new buffer), +0x97c (vtable 0x010024DC, 12-byte elements, swvVec3_Destroy) and
    +0x96c (a byte array, 0x01001FAC); its five vertex stages destroyed (swvVertexStage_Destroy, deleting
    0): the array of two at +0x744 (FUN_010003cc from +0x858 down) and the three at +0x630, +0x51c and
    +0x408; the clip vertex array (+0x10c, vtable 0x01002518: FUN_01000474 with 0x44 and
@@ -36430,7 +36433,7 @@ void swvRenderer_Destroy(uint8 *renderer,int32 deleting)
     FUN_01000474(*(int *)(renderer + 0x998),0x90,destroy,0);
   *(uint32 *)(renderer + 0x98c) = base;
   *(uint32 *)(renderer + 0x97c) = DATA_AT_010024DC_OFFSET_3 + 0x102ae24;
-  destroy = ADDRESS_OF_FUNCTION_01029bf4_OFFSET_5 + 0x102ae34;
+  destroy = ADDRESS_OF_swvVec3_Destroy_OFFSET_5 + 0x102ae34;
   FUN_01000474(*(int *)(renderer + 0x980),0xc,destroy,0);
   if (*(int32 *)(renderer + 0x984) == -1)
     FUN_01000474(*(int *)(renderer + 0x988),0xc,destroy,0);
@@ -36754,23 +36757,30 @@ void FUN_0102b38c(int *param_1,int param_2,undefined4 param_3,undefined4 param_4
   return;
 }
 
-/* ==== 0x0102B3D0  (file offset 0x2B3D0)  FUN_0102b3d0 ================================================ */
-void FUN_0102b3d0(int *param_1,int param_2)
+/* ==== 0x0102B3D0  (file offset 0x2B3D0)  swvLightArray_Destroy ======================================= */
+/* GUESS: name. The destructor of an engine dynamic array of 4-byte elements (slot +0x0 of its engine
+   vtable 0x010024C4; +8 FUN_01008b54 moves them, +0xc FUN_0100374c allocates, +0x10 FUN_01009d20 frees;
+   nothing is destroyed per element). Its one user is the World's +0x90 (FUN_01029540 builds it,
+   swvWorld_Destroy tears it down inline): FUN_01019c10 walks the World's scene graph and appends each
+   enabled node (+0x3d bit 0) whose engine type (its slot +4) is 12, a Light (JSR-184 1.1, the file
+   format's section 11.13 Light, ObjectType 12); GUESS: the World's light list. The same body as
+   swvWordArray_Destroy: its vtable stored again, the items (+4) freed and, when the count (+8) is -1
+   (swvArray_Reserve's move under way), the new buffer at +0xc; then the root table 0x0100203C and, when
+   deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b418).
+   Evidence: 0x0102b3d0 - 0x0102b41c (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` /
+   `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` / `bne 0x0102990c`; the
+   literals 0x0102b420 / 0x0102b424). Verified against the binary under emulation (unicorn, callees
+   stubbed): 1,000 cases with the other two, the same. */
+void swvLightArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_010024C4_OFFSET_2 + 0x102b3e8;
-  helper_free((void *)param_1[1]);
-  if (param_1[2] == -1) {
-    helper_free((void *)param_1[3]);
-  }
-  *param_1 = DATA_AT_0100203C_OFFSET_23 + 0x102b40c;
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  *(uint32 *)array = DATA_AT_010024C4_OFFSET_2 + 0x102b3e8;
+  helper_free(*(void **)(array + 4));
+  if (*(int32 *)(array + 8) == -1)
+    helper_free(*(void **)(array + 0xc));
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_23 + 0x102b40c;
+  if (deleting != 0)
+    helper_free(array);
 }
 
 /* ==== 0x0102B428  (file offset 0x2B428)  swvCleanupStack_Destroy ===================================== */
@@ -36831,26 +36841,30 @@ void swvCleanupFrame_Destroy(uint8 *frame,int32 deleting)
     helper_free(frame);
 }
 
-/* ==== 0x0102B524  (file offset 0x2B524)  FUN_0102b524 ================================================ */
-void FUN_0102b524(int *param_1,int param_2)
+/* ==== 0x0102B524  (file offset 0x2B524)  swvVec3Array_Destroy ======================================== */
+/* GUESS: name. The destructor of an engine dynamic array of 12-byte x, y, z vectors (slot +0x0 of its
+   engine vtable 0x010024DC; +8 FUN_01008bac moves them, +0xc FUN_01003758 allocates and constructs them
+   with FUN_01027c84, +0x10 FUN_01009d28 destroys and frees them). Its users: the renderer's +0x97c and the
+   SkinnedMesh's work buffer (+0x104, FUN_0100e810 builds it), both torn down inline by their destructors.
+   Its vtable stored again; the items (+4) destroyed and freed (FUN_01000474 with 0xc and swvVec3_Destroy)
+   and, when the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at +0xc the same way;
+   then the root table 0x0100203C and, when deleting is set, the array freed (helper_free's second entry,
+   0x0102990c; a tail jump at 0x0102b590). Evidence: 0x0102b524 - 0x0102b594 (`str r0, [r4]`, `mov r1,
+   #0xc` / `ldr r0, [r4, #4]` / `bl 0x01000474`, `cmn r0, #1` / `ldr r0, [r4, #0xc]` / `bl 0x01000474`,
+   `str r0, [r4]`, `cmp r6, #0` / `bne 0x0102990c`; the literals 0x0102b598 - 0x0102b5a0). Verified against
+   the binary under emulation (unicorn, callees stubbed): 1,000 cases with the other two, the same. */
+void swvVec3Array_Destroy(uint8 *array,int32 deleting)
 
 {
-  int iVar1;
-  
-  iVar1 = INTEGER_MINUS_6488;
-  *param_1 = DATA_AT_010024DC_OFFSET_2 + 0x102b53c;
-  FUN_01000474(param_1[1],0xc,iVar1 + 0x102b54c,0);
-  if (param_1[2] == -1) {
-    FUN_01000474(param_1[3],0xc,iVar1 + 0x102b54c,0);
-  }
-  *param_1 = DATA_AT_0100203C_OFFSET_25 + 0x102b584;
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  uint32 destroy = ADDRESS_OF_swvVec3_Destroy_OFFSET_8 + 0x102b54c;
+
+  *(uint32 *)array = DATA_AT_010024DC_OFFSET_2 + 0x102b53c;
+  FUN_01000474(*(int *)(array + 4),0xc,destroy,0);
+  if (*(int32 *)(array + 8) == -1)
+    FUN_01000474(*(int *)(array + 0xc),0xc,destroy,0);
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_25 + 0x102b584;
+  if (deleting != 0)
+    helper_free(array);
 }
 
 /* ==== 0x0102B5A4  (file offset 0x2B5A4)  swvVertexStageEntryArray_Destroy ============================ */
@@ -37739,15 +37753,15 @@ void swvLight_Destroy(uint8 *light,int32 deleting)
    of the World's first engine vtable, 0x010027D0: the World's destructor (its tables stored by
    FUN_01029540). Its two tables stored again (0x010027D0 at +0, 8 bytes on at +4); the active camera
    (+0x88) and the background (+0x8c) released (swv_NativeRelease on their +4) when set; its array at +0x90
-   (4-byte elements, vtable 0x010024C4, slot +0 FUN_0102b3d0; GUESS: what it holds) torn down inline
-   (helper_free on the items +0x94 and, when the count +0x98 is -1, on the new buffer +0x9c; then the root
-   table 0x0100203C); then the Group part (swvGroup_Destroy, deleting 0) and, when deleting is set, the
-   world freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102c408). Evidence: 0x0102c37c -
-   0x0102c40c (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `ldr r0, [r4, #0x88]` and `ldr r0,
-   [r4, #0x8c]`, each `addne r0, r0, #4` / `blne 0x01019f28`, `str r0, [r4, #0x90]`, `bl 0x01029908` /
-   `bleq 0x01029908`, `str r0, [r5]`, `bl 0x0102c2f4` with r1 0, `cmp r6, #0` / `bne 0x0102990c`; the
-   literals 0x0102c410 - 0x0102c418). Verified against the binary under emulation (unicorn, callees
-   stubbed): 4,000 cases with the other six, the same. */
+   (4-byte elements, vtable 0x010024C4, slot +0 swvLightArray_Destroy; GUESS: the World's light list,
+   FUN_01019c10 fills it) torn down inline (helper_free on the items +0x94 and, when the count +0x98 is -1,
+   on the new buffer +0x9c; then the root table 0x0100203C); then the Group part (swvGroup_Destroy,
+   deleting 0) and, when deleting is set, the world freed (helper_free's second entry, 0x0102990c; a tail
+   jump at 0x0102c408). Evidence: 0x0102c37c - 0x0102c40c (`str r0, [r4]` / `add r0, r0, #8` / `str r0,
+   [r4, #4]`, `ldr r0, [r4, #0x88]` and `ldr r0, [r4, #0x8c]`, each `addne r0, r0, #4` / `blne 0x01019f28`,
+   `str r0, [r4, #0x90]`, `bl 0x01029908` / `bleq 0x01029908`, `str r0, [r5]`, `bl 0x0102c2f4` with r1 0,
+   `cmp r6, #0` / `bne 0x0102990c`; the literals 0x0102c410 - 0x0102c418). Verified against the binary
+   under emulation (unicorn, callees stubbed): 4,000 cases with the other six, the same. */
 void swvWorld_Destroy(uint8 *world,int32 deleting)
 
 {
