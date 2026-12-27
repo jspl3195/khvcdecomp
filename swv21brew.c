@@ -3726,16 +3726,17 @@ int32 swvKeyframeSequence_KeyframeWords(const SwvKeyframeSequence *sequence)
    stepOut (Tn times 2), ai's exponent (factorOut * sum - stepOut) / 2 and bi's (stepIn - factorIn * sum) /
    2, the halving as two multiplies (0x4e000000 = 2^29, then 0x30800000 = 2^-30, as the binary does), each
    through FUN_0100e4e8 (GUESS: the quaternion exp), the two tangents set to the keyframe's quaternion and
-   multiplied by them (FUN_010272f4, GUESS: q = q * r): ai = qi exp((T0i - log(qi^-1 qi+1)) / 2), bi = qi
-   exp((log(qi-1^-1 qi) - T1i) / 2). Only swvKeyframeSequence_Prepare calls it. No result. Evidence:
-   0x01004c4c - 0x01004fb4 (`bl 0x01004c30`, `bl 0x01004c0c`, `mov r1, #0x3f000000` / `bl 0x0103eee8` / `bl
-   0x0103f490`, `add r0, r7, r5` / `sub r0, r0, #1`; `bl 0x010001f4` / `mul r0, sb, r1` the remainder
-   (Ghidra's extraout_r1, the arguments dropped); `cmp r0, #0xc0` / `cmpne r7, r0` / `moveq r5, #1`; `strgt
-   r1, [r8], #4` / `strgt r1, [r6], #4`; `bl 0x01011ae0`, `bl 0x01011b4c`, `subeq sl, sl, r0` / `addeq r5,
-   r5, r0`, `bl 0x0103f500` three times and `bl 0x0103f240` twice into sp + 0x54 / sp + 0x50; `bl
-   0x010246a0` with sp + 0x38 and sp + 0x28, the 4-word loop of 0x0103eee8 / 0x0103f604 / 0x0103f064 /
-   0x0103f030, `bl 0x0100e4e8` twice, the copy `str r1, [r8, r0, lsl #2]` / `str r1, [r6, r0, lsl #2]`, `bl
-   0x010272f4` twice; the SPLINE loop `ldr r1, [r5], #4` / `ldr r0, [sl], #4` / `bl 0x0103f064`). */
+   multiplied by them (swv_QuaternionMultiply, GUESS: q = q * r): ai = qi exp((T0i - log(qi^-1 qi+1)) / 2),
+   bi = qi exp((log(qi-1^-1 qi) - T1i) / 2). Only swvKeyframeSequence_Prepare calls it. No result.
+   Evidence: 0x01004c4c - 0x01004fb4 (`bl 0x01004c30`, `bl 0x01004c0c`, `mov r1, #0x3f000000` / `bl
+   0x0103eee8` / `bl 0x0103f490`, `add r0, r7, r5` / `sub r0, r0, #1`; `bl 0x010001f4` / `mul r0, sb, r1`
+   the remainder (Ghidra's extraout_r1, the arguments dropped); `cmp r0, #0xc0` / `cmpne r7, r0` / `moveq
+   r5, #1`; `strgt r1, [r8], #4` / `strgt r1, [r6], #4`; `bl 0x01011ae0`, `bl 0x01011b4c`, `subeq sl, sl,
+   r0` / `addeq r5, r5, r0`, `bl 0x0103f500` three times and `bl 0x0103f240` twice into sp + 0x54 / sp +
+   0x50; `bl 0x010246a0` with sp + 0x38 and sp + 0x28, the 4-word loop of 0x0103eee8 / 0x0103f604 /
+   0x0103f064 / 0x0103f030, `bl 0x0100e4e8` twice, the copy `str r1, [r8, r0, lsl #2]` / `str r1, [r6, r0,
+   lsl #2]`, `bl 0x010272f4` twice; the SPLINE loop `ldr r1, [r5], #4` / `ldr r0, [sl], #4` / `bl
+   0x0103f064`). */
 void swvKeyframeSequence_BuildTangents(SwvKeyframeSequence *sequence,int32 quaternions)
 
 {
@@ -3830,8 +3831,8 @@ void swvKeyframeSequence_BuildTangents(SwvKeyframeSequence *sequence,int32 quate
           tangentB[i] = components[i];
           tangentA[i] = components[i];
         }
-        FUN_010272f4((uint *)tangentA,(undefined4 *)exponentA);
-        FUN_010272f4((uint *)tangentB,(undefined4 *)exponentB);
+        swv_QuaternionMultiply(tangentA,exponentA);
+        swv_QuaternionMultiply(tangentB,exponentB);
       }
     }
   }
@@ -19212,7 +19213,7 @@ void FUN_01017254(int *param_1,undefined4 param_2)
   if ((*(byte *)(param_1 + 7) & 2) != 0) {
     FUN_01003604(param_1);
   }
-  FUN_010272f4(param_1[8] + 0x18,param_2);
+  swv_QuaternionMultiply((uint32 *)(param_1[8] + 0x18),(const uint32 *)param_2);
   swv_QuaternionNormalize((uint32 *)(param_1[8] + 0x18));
                     /* WARNING: Could not recover jumptable at 0x010172a4. Too many branches */
                     /* WARNING: Treating indirect jump as call */
@@ -19257,54 +19258,41 @@ void swvTransform_PostTranslateValue(uint8 *transform,const uint32 *translation)
   swv_Matrix4PostMultiply((uint32 *)(transform + 0xc),translating);
 }
 
-/* ==== 0x010172FC  (file offset 0x172FC)  FUN_010172fc ================================================ */
-void FUN_010172fc(undefined4 *param_1,uint *param_2)
+/* ==== 0x010172FC  (file offset 0x172FC)  swv_QuaternionPreMultiply =================================== */
+/* GUESS: name. quaternion = other quaternion, the Hamilton product with other on the left (the mirror of
+   swv_QuaternionMultiply): w = w' w - x' x - y' y - z' z, x = w' x + x' w + y' z - z' y, y = w' y + y' w +
+   z' x - x' z, z = w' z + z' w + x' y - y' x (swv_fmul / swv_fadd in that order, a minus as the sign bit
+   flipped), stored w first; quaternion's components read once, other's afresh. Its r0 at the end is the
+   last swv_fadd's result: no result, so void. Only the orientation pre-rotate (FUN_01017840) calls it.
+   Evidence: 0x010172fc - 0x01017498 (`ldr r1, [r0]` / `ldr r1, [r0, #4]` / `ldr r6, [r0, #8]!` / `ldr r1,
+   [r0, #4]`, `ldr r0, [r4]` / `eor r0, r0, #0x80000000` and the others, the sixteen `bl 0x0103f604` /
+   twelve `bl 0x0103eee8`, `str r0, [r5, #8]` / `pop`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 2,000 cases with the others of its round, the same. */
+void swv_QuaternionPreMultiply(uint32 *quaternion,const uint32 *other)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  undefined4 uVar6;
-  
-  uVar3 = *param_1;
-  uVar4 = param_1[1];
-  uVar6 = param_1[2];
-  uVar5 = param_1[3];
-  uVar1 = swv_fmul(param_2[3],uVar5);
-  uVar2 = swv_fmul(*param_2 ^ 0x80000000,uVar3);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_2[1] ^ 0x80000000,uVar4);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_2[2] ^ 0x80000000,uVar6);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  param_1[3] = uVar1;
-  uVar1 = swv_fmul(param_2[3],uVar3);
-  uVar2 = swv_fmul(*param_2,uVar5);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_2[1],uVar6);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_2[2] ^ 0x80000000,uVar4);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  *param_1 = uVar1;
-  uVar1 = swv_fmul(param_2[3],uVar4);
-  uVar2 = swv_fmul(param_2[1],uVar5);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_2[2],uVar3);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(*param_2 ^ 0x80000000,uVar6);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  param_1[1] = uVar1;
-  uVar1 = swv_fmul(param_2[3],uVar6);
-  uVar2 = swv_fmul(param_2[2],uVar5);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(*param_2,uVar4);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_2[1] ^ 0x80000000,uVar3);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  param_1[2] = uVar1;
-  return;
+  uint32 x = quaternion[0];
+  uint32 y = quaternion[1];
+  uint32 z = quaternion[2];
+  uint32 w = quaternion[3];
+  uint32 sum;
+
+  sum = swv_fmul(other[3],w);
+  sum = swv_fadd(swv_fmul(other[0] ^ 0x80000000,x),sum);
+  sum = swv_fadd(swv_fmul(other[1] ^ 0x80000000,y),sum);
+  quaternion[3] = swv_fadd(swv_fmul(other[2] ^ 0x80000000,z),sum);
+  sum = swv_fmul(other[3],x);
+  sum = swv_fadd(swv_fmul(other[0],w),sum);
+  sum = swv_fadd(swv_fmul(other[1],z),sum);
+  quaternion[0] = swv_fadd(swv_fmul(other[2] ^ 0x80000000,y),sum);
+  sum = swv_fmul(other[3],y);
+  sum = swv_fadd(swv_fmul(other[1],w),sum);
+  sum = swv_fadd(swv_fmul(other[2],x),sum);
+  quaternion[1] = swv_fadd(swv_fmul(other[0] ^ 0x80000000,z),sum);
+  sum = swv_fmul(other[3],z);
+  sum = swv_fadd(swv_fmul(other[2],w),sum);
+  sum = swv_fadd(swv_fmul(other[0],y),sum);
+  quaternion[2] = swv_fadd(swv_fmul(other[1] ^ 0x80000000,x),sum);
 }
 
 /* ==== 0x0101749C  (file offset 0x1749C)  swv_Matrix4PreMultiply ====================================== */
@@ -19424,7 +19412,7 @@ void FUN_01017840(int *param_1,undefined4 param_2)
   if ((*(byte *)(param_1 + 7) & 2) != 0) {
     FUN_01003604(param_1);
   }
-  FUN_010172fc(param_1[8] + 0x18,param_2);
+  swv_QuaternionPreMultiply((uint32 *)(param_1[8] + 0x18),(const uint32 *)param_2);
   swv_QuaternionNormalize((uint32 *)(param_1[8] + 0x18));
                     /* WARNING: Could not recover jumptable at 0x01017890. Too many branches */
                     /* WARNING: Treating indirect jump as call */
@@ -30713,7 +30701,7 @@ void FUN_010246a0(uint *param_1,uint *param_2,undefined4 param_3)
   param_1[3] = uVar6;
   *param_1 = uVar4 ^ 0x80000000;
   param_1[1] = uVar5 ^ 0x80000000;
-  FUN_010272f4(param_1,param_3);
+  swv_QuaternionMultiply((uint32 *)param_1,(const uint32 *)param_3);
   swv_QuaternionNormalize((uint32 *)param_1);
   uVar1 = swv_fmul(*param_1,*param_1);
   uVar2 = swv_fmul(param_1[1],param_1[1]);
@@ -33229,55 +33217,43 @@ void swv_ColourSubtract(int32 *colour,const int32 *subtract)
   colour[2] -= subtract[2];
 }
 
-/* ==== 0x010272F4  (file offset 0x272F4)  FUN_010272f4 ================================================ */
-uint * FUN_010272f4(uint *param_1,undefined4 *param_2)
+/* ==== 0x010272F4  (file offset 0x272F4)  swv_QuaternionMultiply ====================================== */
+/* GUESS: name. quaternion = quaternion other, the Hamilton product of two quaternions (x, y, z, w: float
+   bits): w = w w' - x x' - y y' - z z', x = w x' + x w' + y z' - z y', y = w y' + y w' + z x' - x z', z =
+   w z' + z w' + x y' - y x' (swv_fmul / swv_fadd in that order, a minus as the sign bit flipped), stored w
+   first. quaternion's own components are read once at the start; other's afresh for each product (as the
+   binary, which matters only when the two are the same). Returns quaternion. Callers:
+   swvKeyframeSequence_BuildTangents (twice), the orientation post-rotate (FUN_01017254) and FUN_010246a0.
+   Evidence: 0x010272f4 - 0x01027488 (`ldr r0, [r0]` / `ldmib r5, {r6, r7}` / `ldr r0, [r5, #0xc]`, `eor
+   r0, sb, #0x80000000` and the other two, the sixteen `bl 0x0103f604` / twelve `bl 0x0103eee8`, the `str`
+   at +0xc, +0, +4, +8, `mov r0, r5`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 2,000 cases with the others of its round, the same. */
+uint32 *swv_QuaternionMultiply(uint32 *quaternion,const uint32 *other)
 
 {
-  uint uVar1;
-  uint uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  uint uVar5;
-  uint uVar6;
-  uint uVar7;
-  
-  uVar1 = *param_1;
-  uVar6 = param_1[1];
-  uVar7 = param_1[2];
-  uVar2 = param_1[3];
-  uVar3 = swv_fmul(uVar2,param_2[3]);
-  uVar4 = swv_fmul(uVar1 ^ 0x80000000,*param_2);
-  uVar3 = swv_fadd(uVar4,uVar3);
-  uVar4 = swv_fmul(uVar6 ^ 0x80000000,param_2[1]);
-  uVar3 = swv_fadd(uVar4,uVar3);
-  uVar4 = swv_fmul(uVar7 ^ 0x80000000,param_2[2]);
-  uVar5 = swv_fadd(uVar4,uVar3);
-  param_1[3] = uVar5;
-  uVar3 = swv_fmul(uVar2,*param_2);
-  uVar4 = swv_fmul(uVar1,param_2[3]);
-  uVar3 = swv_fadd(uVar4,uVar3);
-  uVar4 = swv_fmul(uVar6,param_2[2]);
-  uVar3 = swv_fadd(uVar4,uVar3);
-  uVar4 = swv_fmul(uVar7 ^ 0x80000000,param_2[1]);
-  uVar5 = swv_fadd(uVar4,uVar3);
-  *param_1 = uVar5;
-  uVar3 = swv_fmul(uVar2,param_2[1]);
-  uVar4 = swv_fmul(uVar6,param_2[3]);
-  uVar3 = swv_fadd(uVar4,uVar3);
-  uVar4 = swv_fmul(uVar7,*param_2);
-  uVar3 = swv_fadd(uVar4,uVar3);
-  uVar4 = swv_fmul(uVar1 ^ 0x80000000,param_2[2]);
-  uVar5 = swv_fadd(uVar4,uVar3);
-  param_1[1] = uVar5;
-  uVar3 = swv_fmul(uVar2,param_2[2]);
-  uVar4 = swv_fmul(uVar7,param_2[3]);
-  uVar3 = swv_fadd(uVar4,uVar3);
-  uVar4 = swv_fmul(uVar1,param_2[1]);
-  uVar3 = swv_fadd(uVar4,uVar3);
-  uVar4 = swv_fmul(uVar6 ^ 0x80000000,*param_2);
-  uVar1 = swv_fadd(uVar4,uVar3);
-  param_1[2] = uVar1;
-  return param_1;
+  uint32 x = quaternion[0];
+  uint32 y = quaternion[1];
+  uint32 z = quaternion[2];
+  uint32 w = quaternion[3];
+  uint32 sum;
+
+  sum = swv_fmul(w,other[3]);
+  sum = swv_fadd(swv_fmul(x ^ 0x80000000,other[0]),sum);
+  sum = swv_fadd(swv_fmul(y ^ 0x80000000,other[1]),sum);
+  quaternion[3] = swv_fadd(swv_fmul(z ^ 0x80000000,other[2]),sum);
+  sum = swv_fmul(w,other[0]);
+  sum = swv_fadd(swv_fmul(x,other[3]),sum);
+  sum = swv_fadd(swv_fmul(y,other[2]),sum);
+  quaternion[0] = swv_fadd(swv_fmul(z ^ 0x80000000,other[1]),sum);
+  sum = swv_fmul(w,other[1]);
+  sum = swv_fadd(swv_fmul(y,other[3]),sum);
+  sum = swv_fadd(swv_fmul(z,other[0]),sum);
+  quaternion[1] = swv_fadd(swv_fmul(x ^ 0x80000000,other[2]),sum);
+  sum = swv_fmul(w,other[2]);
+  sum = swv_fadd(swv_fmul(z,other[3]),sum);
+  sum = swv_fadd(swv_fmul(x,other[1]),sum);
+  quaternion[2] = swv_fadd(swv_fmul(y ^ 0x80000000,other[0]),sum);
+  return quaternion;
 }
 
 /* ==== 0x0102748C  (file offset 0x2748C)  FUN_0102748c ================================================ */
@@ -54069,7 +54045,7 @@ void swv_InitVtbl_Transformable(void **pVtbl)
    a zeroed stack vector; -1301 (IllegalArgumentException, as the spec: a zero axis with a non-zero angle)
    when the angle is not 0 and the axis is (0, 0, 0); swvQuaternion_SetAngleAxis makes the rotation a
    quaternion on the stack (GUESS: from the angle and the normalized axis) and FUN_01017254 (the
-   orientation R becomes R Q: FUN_010272f4 multiplies the rotation on the right, then
+   orientation R becomes R Q: swv_QuaternionMultiply multiplies the rotation on the right, then
    swv_QuaternionNormalize normalizes)(the native Transformable's (po->pNative, less 4 when not NUL), it).
    Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103c250 - 0x0103c344 (`str
    r7, [sp, #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604` on [r4], `bl 0x0102ed04` on [r4,
@@ -54119,7 +54095,7 @@ int32 swvTransformable_PostRotate(ISwerveObject *po,const uint32 *angleAxis)
    a zeroed stack vector; -1301 (IllegalArgumentException, as the spec: a zero axis with a non-zero angle)
    when the angle is not 0 and the axis is (0, 0, 0); swvQuaternion_SetAngleAxis makes the rotation a
    quaternion on the stack (GUESS: from the angle and the normalized axis) and FUN_01017840 (the
-   orientation R becomes Q R: FUN_010172fc multiplies the rotation on the left, then
+   orientation R becomes Q R: swv_QuaternionPreMultiply multiplies the rotation on the left, then
    swv_QuaternionNormalize normalizes)(the native Transformable's (po->pNative, less 4 when not NUL), it).
    Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103c350 - 0x0103c444 (`str
    r7, [sp, #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604` on [r4], `bl 0x0102ed04` on [r4,

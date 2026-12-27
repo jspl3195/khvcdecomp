@@ -733,7 +733,7 @@ void swvTransform_PostRotateQuatValue(uint8 *transform,const uint32 *quaternion)
 void FUN_01017254(int *param_1,undefined4 param_2);
 void swvTransform_PostScaleValue(uint8 *transform,const uint32 *scale);   /* 0x010172A8 JSR-184 1.1, see swv21brew.c */
 void swvTransform_PostTranslateValue(uint8 *transform,const uint32 *translation);   /* 0x010172D4 JSR-184 1.1, see swv21brew.c */
-void FUN_010172fc(undefined4 *param_1,uint *param_2);
+void swv_QuaternionPreMultiply(uint32 *quaternion,const uint32 *other);   /* 0x010172FC GUESS: name, see swv21brew.c */
 void swv_Matrix4PreMultiply(uint32 *matrix,const uint32 *other);   /* 0x0101749C GUESS: name, see swv21brew.c */
 void FUN_01017840(int *param_1,undefined4 param_2);
 int32 swv_Vec3ScaleDown(int32 *vector);   /* 0x01017894 GUESS: name, see swv21brew.c */
@@ -988,7 +988,7 @@ void swvM3GRecord_Append(uint8 *record,const uint8 *bytes,uint32 count);   /* 0x
 int32 inflate(z_stream *z,int32 f);   /* 0x01026D84 zlib 1.1.4, see swv21brew.c */
 undefined4 * FUN_0102727c(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
 void swv_ColourSubtract(int32 *colour,const int32 *subtract);   /* 0x010272C0 GUESS: name, see swv21brew.c */
-uint * FUN_010272f4(uint *param_1,undefined4 *param_2);
+uint32 *swv_QuaternionMultiply(uint32 *quaternion,const uint32 *other);   /* 0x010272F4 GUESS: name, see swv21brew.c */
 undefined4 * FUN_0102748c(undefined4 *param_1,undefined4 param_2);
 int32 *swv_Vec3Scale(int32 *vector,int32 factor);   /* 0x010274DC GUESS: name, see swv21brew.c */
 void swv_ColourModulate(int32 *colour,const int32 *by);   /* 0x01027538 GUESS: name, see swv21brew.c */
