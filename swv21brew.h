@@ -437,11 +437,11 @@ void swv_ColourClamp(int32 *colour);   /* 0x01004FB8 GUESS: name, see swv21brew.
 void swvCleanupStack_Unwind(uint8 *stack);   /* 0x01005028 GUESS: name, see swv21brew.c */
 void swvCleanupFrame_DestroyAll(uint8 *frame);   /* 0x010050AC GUESS: name, see swv21brew.c */
 void swvRenderer_ClearBackground(uint8 *renderer,uint8 *background,uint8 *camera);   /* 0x01005104 GUESS: name, see swv21brew.c */
-void FUN_01005eb8(int param_1);
+void swvRenderer_ResetVertexStages(uint8 *renderer);   /* 0x01005EB8 GUESS: name, see swv21brew.c */
 void FUN_01005f0c(int param_1);
 void swvRenderer_ClearDepthRect(uint8 *renderer,int32 x,int32 y,int32 width,int32 height);   /* 0x01005F28 GUESS: name, see swv21brew.c */
 void swvGraphics3D_ClearValue(uint8 *graphics,uint8 *background);   /* 0x01005F88 JSR-184 1.1, see swv21brew.c */
-void FUN_01006020(int param_1);
+void swvVertexStage_Reset(uint8 *stage);   /* 0x01006020 GUESS: name, see swv21brew.c */
 void FUN_01006078(int param_1);
 int swvRenderer_ClipPlane(int param_1,int param_2,uint param_3);   /* 0x01006240 GUESS: name, see swv21brew.c */
 int FUN_01006438(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
@@ -902,7 +902,7 @@ void swvWorld_SetAnimatedValue(uint8 *object,int32 property,int32 components,uin
 void swvCamera_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x01022904 GUESS: name, see swv21brew.c */
 void swvSprite3D_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x010229F0 GUESS: name, see swv21brew.c */
 void swv_ColourFromBytes(int32 *colour,uint32 red,uint32 green,uint32 blue);   /* 0x01022A6C GUESS: name, see swv21brew.c */
-void FUN_01022a94(int param_1,undefined4 param_2,undefined4 *param_3);
+void swvRayIntersection_SetRay(uint8 *intersection,const uint32 *origin,const uint32 *direction);   /* 0x01022A94 GUESS: name, see swv21brew.c */
 void FUN_01022acc(undefined1 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void swvNode_SetRenderingEnableValue(uint8 *node,int32 enable);   /* 0x01022BB8 GUESS: name, see swv21brew.c */
 void FUN_01022bfc(int *param_1,undefined4 param_2);
@@ -910,7 +910,7 @@ undefined4 FUN_01022c5c(int param_1,int param_2,undefined4 param_3,int param_4,i
 void swvPolygonMode_SetShadingValue(uint8 *mode,int32 shading);   /* 0x01023108 GUESS: name, see swv21brew.c */
 void FUN_01023124(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void FUN_01023174(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-void FUN_01023184(int *param_1,int param_2);
+void swvArray_SetCount(uint8 *array,int32 count);   /* 0x01023184 GUESS: name, see swv21brew.c */
 void swvSkinnedMesh_SetSkeleton(uint8 *mesh,uint8 *skeleton);   /* 0x010231C4 GUESS: name, see swv21brew.c */
 void swvAnimationController_SetSpeedValue(uint8 *controller,uint32 speed,int32 worldTime);   /* 0x01023244 JSR-184 1.1, see swv21brew.c */
 void swvLight_SetSpotAngleValue(uint8 *light,uint32 angle);   /* 0x0102327C JSR-184 1.1, see swv21brew.c */

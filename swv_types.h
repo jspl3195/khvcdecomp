@@ -409,8 +409,8 @@ typedef struct SwvKeyframeSequence {
     int32    componentCount; /* +0x34 */
     int32    keyframeCount;  /* +0x38 */
     uint32   field_3c;       /* +0x3c the keyframes' engine word array: its vtable (0x01001ED4), +0x40
-                                its items, +0x44 / +0x48 its count and capacity (FUN_01023184 sizes it;
-                                swvKeyframeSequence_Destroy tears it down) */
+                                its items, +0x44 / +0x48 its count and capacity (swvArray_SetCount
+                                sizes it; swvKeyframeSequence_Destroy tears it down) */
     int32   *keyframes;      /* +0x40 keyframeCount keyframes of swvKeyframeSequence_KeyframeWords words */
     uint32   field_44[2];    /* +0x44 / +0x48 the keyframe array's count and capacity (+0x3c) */
     int32    prepared;       /* +0x4c set by swvKeyframeSequence_Prepare */
@@ -629,8 +629,8 @@ typedef struct SwvKeyframeSequence {
  * items, 32-bit x.8 sums, swvMorphingMesh_AddWeighted; +0xbc their count; swvVertexArray_SetFixed stores
  * them), +0xc4 the morph targets (an engine word array, vtable 0x01002584, slot +0
  * swvMorphTargetArray_Destroy; made by the constructor swvMorphingMesh_Construct): +0xc8 the targets,
- * +0xcc their count; +0xd4 their weights: an engine dynamic array (FUN_01023184), +0xd8 the floats (as
- * uint32 bits), +0xdc their count (swvMorphingMesh_Weights; FUN_01006918 copies them).
+ * +0xcc their count; +0xd4 their weights: an engine dynamic array (swvArray_SetCount), +0xd8 the floats
+ * (as uint32 bits), +0xdc their count (swvMorphingMesh_Weights; FUN_01006918 copies them).
  * A SkinnedMesh's (swvSkinnedMesh_SkinnedBuffer): +0xf8 set when the skinned buffer must be made again,
  * +0x100 the skinned VertexBuffer (its positions always 16-bit, the scale fitted to the largest skinned
  * magnitude, the bias 0), +0x104 the work buffer (an engine dynamic array: +0x108 its items, x, y, z
@@ -1092,7 +1092,7 @@ typedef struct SwvRect {
  * 0x01002360).
  * The renderer's (0x01002398; constructor FUN_01028d2c, GUESS JSR-184 Graphics3D's implementation):
  *   +0x00 swvRenderer_Destroy                +0x1c swvRenderer_BindLights
- *   +0x04 FUN_01005eb8                       +0x20 swvRenderer_RenderSubmesh
+ *   +0x04 swvRenderer_ResetVertexStages      +0x20 swvRenderer_RenderSubmesh
  *   +0x08 swvRenderer_BindGraphics3D         +0x24 swvRenderer_RenderNode
  *   +0x0c swvRenderer_SetTargetPixels        +0x28 swvRenderer_RenderWorld
  *   +0x10 swvRenderer_SetViewport            +0x2c swvRenderer_Kind (returns 2)
@@ -1220,7 +1220,7 @@ typedef struct SwvRect {
  *   +0x14             the distance (FLT_MAX before a pick; getDistance)
  *   +0x18 / +0x20     texture S and T, two units each (getTextureS / getTextureT, index 0 or 1)
  *   +0x28 .. +0x30    the surface normal's X, Y, Z (getNormalX / Y / Z)
- *   +0x34 / +0x40     the ray's origin and direction (FUN_01022a94; RayIntersection.getRay)
+ *   +0x34 / +0x40     the ray's origin and direction (swvRayIntersection_SetRay; RayIntersection.getRay)
  * The getters are the BREW slots 3 - 11 (swvRayIntersection_*, kh_types.h SwerveRayIntersectionVtbl).
  * The constructor clears the others and sets +0x30 and +0x48 to 1.0: the normal's and the direction's
  * Z, the spec's defaults (0 0 1). */
