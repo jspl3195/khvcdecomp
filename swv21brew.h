@@ -464,10 +464,10 @@ uint8 *swvDepthImage_Clone(uint8 *image);   /* 0x010070C4 GUESS: name, see swv21
 uint8 *swvTexture2D_Clone(uint8 *texture);   /* 0x01007164 GUESS: name, see swv21brew.c */
 uint8 *swvAppearance_Clone(uint8 *appearance);   /* 0x01007210 GUESS: name, see swv21brew.c */
 uint8 *swvBackground_Clone(uint8 *background);   /* 0x01007270 GUESS: name, see swv21brew.c */
-undefined8 FUN_0100732c(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
-int FUN_010073c8(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-int FUN_01007430(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-int FUN_0100748c(int param_1);
+uint8 *swvProceduralImage_Clone(uint8 *image);   /* 0x0100732C GUESS: name, see swv21brew.c */
+uint8 *swvPolygonMode_Clone(uint8 *mode);   /* 0x010073C8 GUESS: name, see swv21brew.c */
+uint8 *swvSkinnedMesh_Clone(uint8 *mesh);   /* 0x01007430 GUESS: name, see swv21brew.c */
+uint8 *swvVertexArray_Clone(uint8 *array);   /* 0x0100748C GUESS: name, see swv21brew.c */
 int FUN_01007554(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 int FUN_010075c4(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 int FUN_01007624(int param_1);
@@ -567,7 +567,7 @@ uint8 *swvNode_FindCopy(const uint8 *node,const uint8 *original,uint8 *copy);   
 int32 swvSkin_VertexBones(const uint8 *mesh,uint32 vertex,int32 *bones);   /* 0x0100EDD4 GUESS: name, see swv21brew.c */
 uint8 *swvObject3D_FindValue(uint8 *object,int32 userId);   /* 0x0100EEF0 JSR-184 1.1, see swv21brew.c */
 void swv_ColourScale(int32 *colour,int32 factor);   /* 0x0100EFE4 GUESS: name, see swv21brew.c */
-void FUN_0100f030(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
+void swvNode_RemapAlignment(uint8 *copy,uint8 *node,const uint8 *original,uint8 *copyRoot);   /* 0x0100F030 GUESS: name, see swv21brew.c */
 int32 swvImage2D_AlphaStride(const uint8 *image);   /* 0x0100F154 GUESS: name, see swv21brew.c */
 int32 swvObject3D_AnimationTrackCount(const uint8 *object);   /* 0x0100F170 JSR-184 1.1, see swv21brew.c */
 void *swvObject3D_AnimationTrack(const uint8 *object,int32 index);   /* 0x0100F184 JSR-184 1.1, see swv21brew.c */

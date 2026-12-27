@@ -706,7 +706,7 @@ typedef struct SwvKeyframeSequence {
  *                     and it is cleared
  * The Background clear (swvRenderer_ClearBackground) copies a DepthImage background's converted plane
  * into the z-buffer, so a pre-rendered picture hides what is drawn behind it.
- * The procedural image (0x198 bytes: swvProceduralImage_New and FUN_0100732c allocate it,
+ * The procedural image (0x198 bytes: swvProceduralImage_New and swvProceduralImage_Clone allocate it,
  * swvProceduralImage_Construct its constructor, swvProceduralImage_Destroy its destructor, swvProceduralImage_CopyFrom
  * its copy; FUN_01018460 fills it, from
  * swvProceduralImage_Width / GetHeight):
