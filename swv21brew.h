@@ -620,17 +620,17 @@ void swvRayIntersection_GetRayValue(const uint8 *ray,int32 length,uint32 *out); 
 int32 swvObject3D_References(uint8 *object,int32 max,uint8 **out);   /* 0x010103D4 JSR-184 1.1, see swv21brew.c */
 uint8 *swvMorphingMesh_MorphedBuffer(uint8 *mesh);   /* 0x010104F0 GUESS: name, see swv21brew.c */
 int32 swvPolygonMode_Shading(const uint8 *mode);   /* 0x010106F8 GUESS: name, see swv21brew.c */
-void FUN_0101070c(int param_1,int param_2,int *param_3,undefined4 *param_4,undefined4 *param_5);
+void swvVertexStage_EyeVertex(uint8 *stage,int32 index,int32 **vector,int32 *w,int32 *shift);   /* 0x0101070C GUESS: name, see swv21brew.c */
 uint32 swvAnimationController_Speed(const uint8 *controller);   /* 0x01010818 JSR-184 1.1, see swv21brew.c */
 uint8 *swvVertexBuffer_GetTexCoordsValue(const uint8 *buffer,uint32 index,int32 length,uint32 *scaleBias);   /* 0x01010828 JSR-184 1.1, see swv21brew.c */
 int32 swvNode_GetTransformToValue(uint8 *node,uint8 *target,uint8 *transform);   /* 0x010108D4 JSR-184 1.1, see swv21brew.c */
-int FUN_01010924(int param_1,int param_2);
+uint32 *swvTransformable_GetMatrix(const uint8 *transformable,uint8 *transform);   /* 0x01010924 GUESS: name, see swv21brew.c */
 undefined4 swvSkinnedMesh_SkinnedBuffer(int param_1);   /* 0x01010938 GUESS: name, see swv21brew.c */
 int32 swvNode_Depth(const uint8 *node);   /* 0x01010CC8 GUESS: name, see swv21brew.c */
 int32 swvObject3D_GetUserParameterAtValue(const uint8 *object,int32 index,int32 size,uint8 *buffer);   /* 0x01010CF4 GUESS: name, see swv21brew.c */
 int32 swvObject3D_GetUserParameterValue(const uint8 *object,int32 id,int32 size,uint8 *buffer);   /* 0x01010D40 GUESS: name, see swv21brew.c */
 uint32 swvAnimationTrack_ComponentCounts(const uint8 *track,int32 property);   /* 0x01010DAC GUESS: name, see swv21brew.c */
-undefined4 FUN_01010de0(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5 );
+int32 swvAnimationTrack_Sample(const uint8 *track,int32 worldTime,int32 count,uint32 *value,uint32 weight);   /* 0x01010DE0 GUESS: name, see swv21brew.c */
 void swvVertexStage_Vertex(uint8 *stage,int32 index,int32 **vector,int32 *w);   /* 0x01010E84 GUESS: name, see swv21brew.c */
 uint8 *swvVertexBuffer_Array(const uint8 *buffer,int32 attribute);   /* 0x01010F60 GUESS: name, see swv21brew.c */
 uint8 *swvMesh_VertexBuffer(const uint8 *mesh);   /* 0x01010F90 GUESS: name, see swv21brew.c */

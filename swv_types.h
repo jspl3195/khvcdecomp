@@ -352,7 +352,7 @@ typedef struct SwvSkinBoneSet {
  *   +0x30             the weight (a float)
  * The position at a world time is +0x24 + (worldTime - +0x28) * +0x2c (swvAnimationController_Position,
  * the spec's ts = tsref + s (tw - twref)); an AnimationTrack's sample gives its validity as 0x7fffffff
- * (for ever) when the controller is not active (FUN_01010de0). */
+ * (for ever) when the controller is not active (swvAnimationTrack_Sample). */
 
 /* ---- AnimationTrack (class 2), the native object (no struct yet) -----------------------------
  * Its fields (JSR-184 1.1, AnimationTrack; the BREW slots 18 - 22, kh_types.h

@@ -2728,23 +2728,23 @@ int32 swvWorld_AnimateReferences(uint8 *world,int32 worldTime,int32 validity,int
    own weights and their count, swvMorphingMesh_Weights) cleared (thunk_swv_memset) before the first track
    that applies: one whose controller (track +0x20) has a weight above 0 (+0x30; the spec: weight 0
    disables it) and is active at the time (swvAnimationController_IsActive). Each such track is sampled
-   into the buffer (FUN_01010de0, the AnimationTrack's sample: the spec's sum of weight * value) and the
-   smallest validity kept; for CROP (0x103) with 2 components (X, Y) the current size is weighted in first
-   (a Sprite3D's, class 0x12, +0x8c / +0x88; else FUN_01038644 of +0x34 / +0x38, GUESS: rounded to an int
-   and clamped to 0 .. 0x7fffffff) and 4 components set; for SCALE (0x10e) with 1 component the X change is
-   added to Y and Z (uniform), 3 set. Then the property set through the object's vtable +0x1c (this, the
-   property, the component count, the buffer). Returns its vtable +0x14 (a tail call; the class's
-   references animated, swvGroup_AnimateReferences for a Group) given the time, the smallest validity
-   (0x7fffffff, the spec's recommended maximum, when nothing is active) and the pass. The properties:
-   SwerveAnimTarget, swv_types.h. The flag results of swv_fcmp_b / swv_fcmp_a written with common.h's
-   FLOAT_GT / FLOAT_EQ. Ghidra had read the saved r0 - r2 as a 64-bit local and pasted stale flags into the
-   weight tests. Evidence: 0x01003c38 - 0x01004008 (`cmn r1, #1` / `bl 0x0102ecec` twice, `cmn r1, #1` /
-   `moveq r1, #0`; `ldr r0, [r7, #0x18]` / `cmp r0, r1` / `beq` the early return; `ldr r0, [r7, #0x10]`
-   re-read at each group and each track; `subs ip, ip, #0xa` / `bleq 0x01011900`; `movs r4, r0` / `ldrne
-   r4, [r0, #0x30]`, `bl 0x0103f534` / `bls`, `bl 0x01013a80`; `ldreq r0, [sp, #0x10]` / `lsleq r2, r0, #2`
-   / `bleq 0x01039df0`; the CROP `blx r1` on object + 4 / `cmp r0, #0x12`, `bl 0x01038644` twice, `bl
-   0x0103f428` / `bne`; `bl 0x01010de0` with `str r4, [sp]` the weight; `cmp r4, r0` / `strlt`; `blx ip`
-   the +0x1c; `ldr r2, [r1, #0x14]` / `bx ip` the tail call). */
+   into the buffer (swvAnimationTrack_Sample, the AnimationTrack's sample: the spec's sum of weight *
+   value) and the smallest validity kept; for CROP (0x103) with 2 components (X, Y) the current size is
+   weighted in first (a Sprite3D's, class 0x12, +0x8c / +0x88; else FUN_01038644 of +0x34 / +0x38, GUESS:
+   rounded to an int and clamped to 0 .. 0x7fffffff) and 4 components set; for SCALE (0x10e) with 1
+   component the X change is added to Y and Z (uniform), 3 set. Then the property set through the object's
+   vtable +0x1c (this, the property, the component count, the buffer). Returns its vtable +0x14 (a tail
+   call; the class's references animated, swvGroup_AnimateReferences for a Group) given the time, the
+   smallest validity (0x7fffffff, the spec's recommended maximum, when nothing is active) and the pass. The
+   properties: SwerveAnimTarget, swv_types.h. The flag results of swv_fcmp_b / swv_fcmp_a written with
+   common.h's FLOAT_GT / FLOAT_EQ. Ghidra had read the saved r0 - r2 as a 64-bit local and pasted stale
+   flags into the weight tests. Evidence: 0x01003c38 - 0x01004008 (`cmn r1, #1` / `bl 0x0102ecec` twice,
+   `cmn r1, #1` / `moveq r1, #0`; `ldr r0, [r7, #0x18]` / `cmp r0, r1` / `beq` the early return; `ldr r0,
+   [r7, #0x10]` re-read at each group and each track; `subs ip, ip, #0xa` / `bleq 0x01011900`; `movs r4,
+   r0` / `ldrne r4, [r0, #0x30]`, `bl 0x0103f534` / `bls`, `bl 0x01013a80`; `ldreq r0, [sp, #0x10]` /
+   `lsleq r2, r0, #2` / `bleq 0x01039df0`; the CROP `blx r1` on object + 4 / `cmp r0, #0x12`, `bl
+   0x01038644` twice, `bl 0x0103f428` / `bne`; `bl 0x01010de0` with `str r4, [sp]` the weight; `cmp r4, r0`
+   / `strlt`; `blx ip` the +0x1c; `ldr r2, [r1, #0x14]` / `bx ip` the tail call). */
 int32 swvObject3D_AnimateValue(uint8 *object,int32 worldTime,int32 pass)
 
 {
@@ -2822,32 +2822,27 @@ int32 swvObject3D_AnimateValue(uint8 *object,int32 worldTime,int32 pass)
                 buffer[3] = swv_fadd(swv_fmul(swv_fflt(cropHeight),weight),buffer[3]);
               }
             }
-            trackValidity = (int32)FUN_01010de0((int)track,(undefined4)worldTime,(undefined4)count,
-                                                (undefined4)buffer,weight);
+            trackValidity = swvAnimationTrack_Sample(track,worldTime,count,buffer,weight);
             components = 4;
           }
           else if (property == 0x10a) {
-            trackValidity = (int32)FUN_01010de0((int)track,(undefined4)worldTime,(undefined4)count,
-                                                (undefined4)buffer,weight);
+            trackValidity = swvAnimationTrack_Sample(track,worldTime,count,buffer,weight);
             components = count;
           }
           else if (property == 0x10e) {   /* SWV_ANIM_SCALE */
             if (components == 1) {
               previous = buffer[0];
-              trackValidity = (int32)FUN_01010de0((int)track,(undefined4)worldTime,(undefined4)count,
-                                                  (undefined4)buffer,weight);
+              trackValidity = swvAnimationTrack_Sample(track,worldTime,count,buffer,weight);
               difference = swv_fsub(buffer[0],previous);
               buffer[1] = swv_fadd(buffer[1],difference);
               buffer[2] = swv_fadd(buffer[2],difference);
             }
             else
-              trackValidity = (int32)FUN_01010de0((int)track,(undefined4)worldTime,(undefined4)count,
-                                                  (undefined4)buffer,weight);
+              trackValidity = swvAnimationTrack_Sample(track,worldTime,count,buffer,weight);
             components = 3;
           }
           else
-            trackValidity = (int32)FUN_01010de0((int)track,(undefined4)worldTime,(undefined4)count,
-                                                (undefined4)buffer,weight);
+            trackValidity = swvAnimationTrack_Sample(track,worldTime,count,buffer,weight);
           if (trackValidity < validity)
             validity = trackValidity;
         }
@@ -8823,15 +8818,15 @@ void swvNode_AlignOne(uint8 *node,uint8 *reference)
    (swvSkinnedMesh_BoneSetMatrix) and matrix applied, and swvFixedMatrix_FromFloat on the set's 0x50-byte
    entry (+0xe4 + set * 0x50) with 0; the values OR-ed. wantVisible is swvFixedMatrix_FromFloat's
    testVisible (the clip volume test). +0x110 set to 1 (the matrices made). Returns the value (the caller's
-   *visible). Called by swvVertexStage_SetClipTransform and FUN_0101070c (with 0, when +0x110 is 0).
-   Evidence: 0x0100a470 - 0x0100a61c (`ldr r0, [r0, #4]` / `ldr r5, [r0, #0x1c]`, five `bl 0x01023184`, `bl
-   0x01039df0`, `mov r0, #0x20` / `str r0, [sp, #0x88]`, `ldr r1, =0x47800000` / `bl 0x0103f604` / `bl
-   0x0101da48`, `add r1, r4, #0xf8` / `bl 0x01025d30`, `bl 0x0100f9f8`, `ldr r7, [r4, #0xf0]` / `beq`, `bl
-   0x0101790c` / `ldr r7, [r7, #0xd8]`, `bl 0x010296e8` / `bl 0x0100fe8c` / `bl 0x0101749c` twice / `bl
-   0x01022c5c` / `orr r6, r0, r6`; `ldr r0, [sp, #0x88]` / `cmp r0, #0x20` / `bleq 0x01012568`, `add r2,
-   fp, #1` / `str r3, [sp]` 1, `str r0, [r4, #0x110]`). Its r3 is not read: Ghidra had added it at
-   FUN_0101070c. Verified against the binary under emulation (unicorn, callees stubbed): 4,000 cases, the
-   same. */
+   *visible). Called by swvVertexStage_SetClipTransform and swvVertexStage_EyeVertex (with 0, when +0x110
+   is 0). Evidence: 0x0100a470 - 0x0100a61c (`ldr r0, [r0, #4]` / `ldr r5, [r0, #0x1c]`, five `bl
+   0x01023184`, `bl 0x01039df0`, `mov r0, #0x20` / `str r0, [sp, #0x88]`, `ldr r1, =0x47800000` / `bl
+   0x0103f604` / `bl 0x0101da48`, `add r1, r4, #0xf8` / `bl 0x01025d30`, `bl 0x0100f9f8`, `ldr r7, [r4,
+   #0xf0]` / `beq`, `bl 0x0101790c` / `ldr r7, [r7, #0xd8]`, `bl 0x010296e8` / `bl 0x0100fe8c` / `bl
+   0x0101749c` twice / `bl 0x01022c5c` / `orr r6, r0, r6`; `ldr r0, [sp, #0x88]` / `cmp r0, #0x20` / `bleq
+   0x01012568`, `add r2, fp, #1` / `str r3, [sp]` 1, `str r0, [r4, #0x110]`). Its r3 is not read: Ghidra
+   had added it at swvVertexStage_EyeVertex. Verified against the binary under emulation (unicorn, callees
+   stubbed): 4,000 cases, the same. */
 uint32 swvVertexStage_BuildMatrices(uint8 *stage,const uint32 *matrix,int32 wantVisible)
 
 {
@@ -12778,10 +12773,11 @@ void *swvImage2D_Pixels(uint8 *image)
    swv_fcmp_c result is in the flags (`bls`): written as the bit test it amounts to, for two non-negative
    finite floats swv_fcmp_c does `cmp r0, r1` (an infinite or NaN difference, from a speed setSpeed's
    swv_CheckFloat would have refused, takes fplib's exception path, 0x0103daa8, instead). Callers:
-   swvAnimationController_GetPosition (slot 24) and FUN_01010de0 (an AnimationTrack's sample). Evidence:
-   0x01010094 - 0x010100e8 (`sub r0, r1, r0` / `bl` 0x0103f500, `mov r1, #0x3f800000` / `bl` 0x0103f064,
-   `bic r0, r0, #0x80000000` / `bl` 0x0103f59c, `movls r1, r6` / `ldrls r0, [r4, #0x24]`, else `bl`
-   0x0103f604 / `ldr r1, [r4, #0x24]`, `b` 0x0103eee8; Ghidra had read r2 / r3 as two more parameters). */
+   swvAnimationController_GetPosition (slot 24) and swvAnimationTrack_Sample (an AnimationTrack's sample).
+   Evidence: 0x01010094 - 0x010100e8 (`sub r0, r1, r0` / `bl` 0x0103f500, `mov r1, #0x3f800000` / `bl`
+   0x0103f064, `bic r0, r0, #0x80000000` / `bl` 0x0103f59c, `movls r1, r6` / `ldrls r0, [r4, #0x24]`, else
+   `bl` 0x0103f604 / `ldr r1, [r4, #0x24]`, `b` 0x0103eee8; Ghidra had read r2 / r3 as two more
+   parameters). */
 uint32 swvAnimationController_Position(const uint8 *controller,int32 worldTime)
 
 {
@@ -13136,49 +13132,59 @@ int32 swvPolygonMode_Shading(const uint8 *mode)
   return shading;
 }
 
-/* ==== 0x0101070C  (file offset 0x1070C)  FUN_0101070c ================================================ */
-void FUN_0101070c(int param_1,int param_2,int *param_3,undefined4 *param_4,undefined4 *param_5)
+/* ==== 0x0101070C  (file offset 0x1070C)  swvVertexStage_EyeVertex ==================================== */
+/* GUESS: name. One vertex of the eye (model-view) stage (the renderer's +0x51c; layout as
+   swvVertexStage_Vertex's), for the lighting and the fog: the stage's fixed-point matrices made first when
+   they are not (+0x110 0: swvVertexStage_BuildMatrices with the stage's float matrix +8, no visible test);
+   the matrix the stage's (+0xe4) or, with a SkinnedMesh (+0xf0; swvSkin_BuildBoneSets), its bone set's
+   (the skin's +0xe4 halfwords, 0x50 bytes a matrix). When the vertex is not done (bit 0 of its done byte,
+   +0xd4) it is transformed (swvVertexArray_TransformVertex into the vector +0x94 and word +0xb4) with the
+   matrix's w shift (its +0x44, swvFixedMatrix_FromFloat's shiftA) cleared for the transform and put back
+   after, and the done byte set to 1. *vector gets the vector's address, *w the word and *shift the w shift
+   (swvRenderer_DrawSubmesh scales the eye position back by them). Returns nothing: the binary's r0 is a
+   leftover (the shift). Evidence: 0x0101070c - 0x01010814 (`ldr r0, [r0, #0x110]` / `bne`, `add r1, r4,
+   #8` / `bl 0x0100a470`, `bl 0x0101790c`, `ldrh r0, [r0]` / `add r6, r1, r0, lsl #4`, `tst r0, #1` /
+   `beq`, `ldr r0, [r6, #0x44]` / `str r0, [sb]`, `ldr r8, [r6, #0x44]` / `str r0, [r6, #0x44]` / `bl
+   0x010257fc` / `str r8, [r6, #0x44]`, `strb r1, [r0, r5]!`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvVertexStage_EyeVertex(uint8 *stage,int32 index,int32 **vector,int32 *w,int32 *shift)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  
-  if (*(int *)(param_1 + 0x110) == 0) {
-    swvVertexStage_BuildMatrices((uint8 *)param_1,(const uint32 *)(param_1 + 8),0);
+  uint8 *skin;
+  uint8 *matrix;
+  int32 saved;
+
+  if (*(int32 *)(stage + 0x110) == 0)
+    swvVertexStage_BuildMatrices(stage,(const uint32 *)(stage + 8),0);
+  skin = *(uint8 **)(stage + 0xf0);
+  matrix = *(uint8 **)(stage + 0xe4);
+  if (skin != NULL) {
+    swvSkin_BuildBoneSets(skin);
+    matrix = *(uint8 **)(stage + 0xe4) + (*(uint16 **)(skin + 0xe4))[index] * 0x50;
   }
-  iVar1 = *(int *)(param_1 + 0xf0);
-  iVar2 = *(int *)(param_1 + 0xe4);
-  if (iVar1 != 0) {
-    swvSkin_BuildBoneSets();
-    iVar2 = *(int *)(param_1 + 0xe4) +
-            (uint)*(ushort *)(*(int *)(iVar1 + 0xe4) + param_2 * 2) * 0x50;
-  }
-  if ((*(byte *)(*(int *)(param_1 + 0xd4) + param_2) & 1) != 0) {
-    *param_3 = *(int *)(param_1 + 0x94) + param_2 * 0xc;
-    *param_4 = *(undefined4 *)(*(int *)(param_1 + 0xb4) + param_2 * 4);
-    *param_5 = *(undefined4 *)(iVar2 + 0x44);
+  if (((*(uint8 **)(stage + 0xd4))[index] & 1) != 0) {
+    *vector = *(int32 **)(stage + 0x94) + index * 3;
+    *w = (*(int32 **)(stage + 0xb4))[index];
+    *shift = *(int32 *)(matrix + 0x44);
     return;
   }
-  uVar3 = *(undefined4 *)(iVar2 + 0x44);
-  *(undefined4 *)(iVar2 + 0x44) = 0;
-  swvVertexArray_TransformVertex
-            (*(const uint8 **)(param_1 + 4),param_2,(const int32 *)iVar2,
-             (int32 *)(*(int *)(param_1 + 0x94) + param_2 * 0xc),
-             (int32 *)(*(int *)(param_1 + 0xb4) + param_2 * 4));
-  *(undefined4 *)(iVar2 + 0x44) = uVar3;
-  *(undefined1 *)(*(int *)(param_1 + 0xd4) + param_2) = 1;
-  *param_3 = *(int *)(param_1 + 0x94) + param_2 * 0xc;
-  *param_4 = *(undefined4 *)(*(int *)(param_1 + 0xb4) + param_2 * 4);
-  *param_5 = uVar3;
-  return;
+  saved = *(int32 *)(matrix + 0x44);
+  *(int32 *)(matrix + 0x44) = 0;
+  swvVertexArray_TransformVertex(*(const uint8 **)(stage + 4),index,(const int32 *)matrix,
+                                 *(int32 **)(stage + 0x94) + index * 3,*(int32 **)(stage + 0xb4) + index);
+  *(int32 *)(matrix + 0x44) = saved;
+  (*(uint8 **)(stage + 0xd4))[index] = 1;
+  *vector = *(int32 **)(stage + 0x94) + index * 3;
+  *w = (*(int32 **)(stage + 0xb4))[index];
+  *shift = saved;
 }
 
 /* ==== 0x01010818  (file offset 0x10818)  swvAnimationController_Speed ================================ */
 /* JSR-184 1.1, AnimationController.getSpeed, native: the speed, a float (its bits; 1.0 is 0x3f800000) at
    +0x2c. Evidence: 0x01010818 - 0x0101081c (`ldr r0, [r0, #0x2c]` / `bx lr`);
-   swvAnimationController_Position multiplies the world time since +0x28 by it, FUN_01010de0 divides a
-   sequence time by it. Used by swvAnimationController_GetSpeed (slot 22) and FUN_01010de0. */
+   swvAnimationController_Position multiplies the world time since +0x28 by it, swvAnimationTrack_Sample
+   divides a sequence time by it. Used by swvAnimationController_GetSpeed (slot 22) and
+   swvAnimationTrack_Sample. */
 uint32 swvAnimationController_Speed(const uint8 *controller)
 
 {
@@ -13254,12 +13260,19 @@ int32 swvNode_GetTransformToValue(uint8 *node,uint8 *target,uint8 *transform)
   return found;
 }
 
-/* ==== 0x01010924  (file offset 0x10924)  FUN_01010924 ================================================ */
-int FUN_01010924(int param_1,int param_2)
+/* ==== 0x01010924  (file offset 0x10924)  swvTransformable_GetMatrix ================================== */
+/* GUESS: name. A Transformable's generic matrix (JSR-184 1.1, Transformable.getTransform: M, the matrix
+   setTransform gives) copied into a native Transform: the component block's (+0x20) matrix pointer (+0x28)
+   copied into the Transform's matrix (+0xc) by swv_Matrix4Assign (a tail jump in the binary). Returns the
+   Transform's matrix (swv_Matrix4Assign's value). Called by swvTransformable_GetTransform. Evidence:
+   0x01010924 - 0x01010934 (`ldr r0, [r0, #0x20]`, `ldr r1, [r0, #0x28]`, `add r0, r2, #0xc`, `b
+   0x01027acc`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases,
+   the same. */
+uint32 *swvTransformable_GetMatrix(const uint8 *transformable,uint8 *transform)
 
 {
-  thunk_swv_memcpy(param_2 + 0xc,*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x28),0x44);
-  return param_2 + 0xc;
+  return swv_Matrix4Assign((uint32 *)(transform + 0xc),
+                           *(const uint32 *const *)(*(const uint8 *const *)(transformable + 0x20) + 0x28));
 }
 
 /* ==== 0x01010938  (file offset 0x10938)  swvSkinnedMesh_SkinnedBuffer ================================ */
@@ -13500,51 +13513,46 @@ uint32 swvAnimationTrack_ComponentCounts(const uint8 *track,int32 property)
   return counts[property - 0xff];
 }
 
-/* ==== 0x01010DE0  (file offset 0x10DE0)  FUN_01010de0 ================================================ */
-/* GUESS (not yet rewritten): an AnimationTrack's sample (param_1: +0x1c its KeyframeSequence, +0x20 its
-   AnimationController) at the world time param_2: 0x7fffffff (valid for ever, the maximum JSR-184 1.1,
-   Object3D.animate recommends) when the controller is not active (swvAnimationController_IsActive); else
-   the sequence sampled (swvKeyframeSequence_Sample) at the controller's position
-   (swvAnimationController_Position, AnimationController.getPosition), and the time that returns (GUESS:
-   until the next keyframe, in sequence time) divided by the controller's speed
-   (swvAnimationController_Speed, unless 1.0) and made an integer: the validity interval, in world time,
-   that Object3D.animate returns (swvObject3D_AnimateValue keeps the smallest).
-   */
-undefined4
-FUN_01010de0(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5
-            )
+/* ==== 0x01010DE0  (file offset 0x10DE0)  swvAnimationTrack_Sample ==================================== */
+/* GUESS: name. An AnimationTrack's sample (track: +0x1c its KeyframeSequence, +0x20 its
+   AnimationController) at the world time worldTime, its count components added into value with weight:
+   0x7fffffff (valid for ever, the maximum JSR-184 1.1, Object3D.animate recommends) when the controller is
+   not active (swvAnimationController_IsActive); else the sequence sampled (swvKeyframeSequence_Sample) at
+   the controller's position (swvAnimationController_Position, AnimationController.getPosition; with no
+   controller r0's 0, the NULL, is the position), and the time that returns (GUESS: until the next
+   keyframe, in sequence time) 0x7fffffff when it is the largest float (0x7f7fffff, swv_fcmp_a), else
+   divided by the controller's speed (swvAnimationController_Speed, unless 1.0; swv_fdiv) and made an
+   integer (swv_ffix): the validity interval, in world time, that Object3D.animate returns
+   (swvObject3D_AnimateValue keeps the smallest). The controller is not checked before
+   swvAnimationController_IsActive nor swvAnimationController_Speed, though it is between them: GUESS a
+   latent engine bug (a track without a controller would read from 0x1c / 0x20, which on BREW does not
+   fault). Evidence: 0x01010de0 - 0x01010e7c (`ldr r0, [r0, #0x20]` / `bl 0x01013a80` / `beq`, `cmp r0, #0`
+   / `beq` / `bl 0x01010094`, `str r6, [sp]` / `bl 0x01010f98`, `ldr r1, =0x7f7fffff` / `bl 0x0103f428` /
+   `beq`, `bl 0x01010818`, `mov r1, #0x3f800000` / `bl 0x0103f428` / `beq`, `bl 0x0103f250`, `bl
+   0x0103f490`, `mvn r0, #0x80000000`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
+int32 swvAnimationTrack_Sample(const uint8 *track,int32 worldTime,int32 count,uint32 *value,uint32 weight)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined1 uVar4;
-  
-  uVar3 = param_4;
-  /* the world time restored: Ghidra had dropped it (r1, param_2, at 0x01010dfc). The controller is
-     not checked first, though it is just below: GUESS a latent engine bug (a track without a
-     controller would read its interval from 0x1c / 0x20, which on BREW does not fault) */
-  iVar1 = swvAnimationController_IsActive(*(uint8 **)(param_1 + 0x20),param_2);
-  if (iVar1 != 0) {
-    uVar4 = *(int *)(param_1 + 0x20) == 0;
-    uVar2 = 0;
-    if (!(bool)uVar4) {
-      uVar2 = swvAnimationController_Position(*(const uint8 **)(param_1 + 0x20),(int32)param_2);
-    }
-    uVar3 = swvKeyframeSequence_Sample(*(SwvKeyframeSequence **)(param_1 + 0x1c),uVar2,(int32)param_3,
-                                       (uint32 *)param_4,param_5);
-    swv_fcmp_a(uVar3,WORD_HEXADECIMAL_7F7FFFFF);
-    if (!(bool)uVar4) {
-      uVar2 = swvAnimationController_Speed(*(uint8 **)(param_1 + 0x20));
-      swv_fcmp_a(uVar2,0x3f800000);
-      if (!(bool)uVar4) {
-        uVar3 = swv_fdiv(uVar3,uVar2);
-      }
-      uVar3 = swv_ffix(uVar3);
-      return uVar3;
-    }
-  }
-  return 0x7fffffff;
+  const uint8 *controller;
+  uint32 position;
+  uint32 time;
+  uint32 speed;
+
+  if (swvAnimationController_IsActive(*(const uint8 *const *)(track + 0x20),worldTime) == 0)
+    return 0x7fffffff;
+  controller = *(const uint8 *const *)(track + 0x20);
+  position = 0;
+  if (controller != NULL)
+    position = swvAnimationController_Position(controller,worldTime);
+  time = swvKeyframeSequence_Sample(*(SwvKeyframeSequence *const *)(track + 0x1c),position,count,value,
+                                    weight);
+  if ((swv_fcmp_a(time,WORD_HEXADECIMAL_7F7FFFFF), FLOAT_EQ(time,WORD_HEXADECIMAL_7F7FFFFF)))
+    return 0x7fffffff;
+  speed = swvAnimationController_Speed(*(const uint8 *const *)(track + 0x20));
+  if ((swv_fcmp_a(speed,0x3f800000), !FLOAT_EQ(speed,0x3f800000)))
+    time = swv_fdiv(time,speed);
+  return swv_ffix(time);
 }
 
 /* ==== 0x01010E84  (file offset 0x10E84)  swvVertexStage_Vertex ======================================= */
@@ -13623,15 +13631,15 @@ uint8 *swvMesh_VertexBuffer(const uint8 *mesh)
 /* GUESS: name. Samples the KeyframeSequence sequence at the sequence time time (float bits) into value,
    adding weight * the sampled value to each of the first count words (or the component count, if fewer;
    always 4 for SLERP / SQUAD), the weighted sum JSR-184 1.1, Object3D.animate defines; returns the time
-   (float bits) the sample stays valid for, or 0 (the caller, FUN_01010de0, turns it into the validity
-   interval). Error -1300 (SWVE_ILLEGAL_STATE; swv_Throw, which does not return) for a duration (+0x24) not
-   above 0; prepared first while +0x4c is 0 (swvKeyframeSequence_Prepare). The keyframe range: the valid
-   keyframes validFirst .. validFirst + the valid count - 1, keyframe k at k % keyframeCount (the remainder
-   of swv_rt_sdiv), firstTime and lastTime their times. In LOOP mode (0xc1) the time wraps by the duration
-   (time - (float)(int)(time / duration) * duration, plus the duration when below 0); otherwise before
-   firstTime it is clamped there (valid for firstTime - time), at or after the duration it becomes +0x28 -
-   1 (+0x28 the int duration), and after lastTime it is clamped there (valid for ever, 0x7f7fffff, the
-   largest float). With a single valid keyframe its value is taken (valid for ever). Inside [firstTime,
+   (float bits) the sample stays valid for, or 0 (the caller, swvAnimationTrack_Sample, turns it into the
+   validity interval). Error -1300 (SWVE_ILLEGAL_STATE; swv_Throw, which does not return) for a duration
+   (+0x24) not above 0; prepared first while +0x4c is 0 (swvKeyframeSequence_Prepare). The keyframe range:
+   the valid keyframes validFirst .. validFirst + the valid count - 1, keyframe k at k % keyframeCount (the
+   remainder of swv_rt_sdiv), firstTime and lastTime their times. In LOOP mode (0xc1) the time wraps by the
+   duration (time - (float)(int)(time / duration) * duration, plus the duration when below 0); otherwise
+   before firstTime it is clamped there (valid for firstTime - time), at or after the duration it becomes
+   +0x28 - 1 (+0x28 the int duration), and after lastTime it is clamped there (valid for ever, 0x7f7fffff,
+   the largest float). With a single valid keyframe its value is taken (valid for ever). Inside [firstTime,
    lastTime) the keyframe before the time is searched for and s = (time - its time) / (the next one's -
    its); outside it, in LOOP mode, the segment from the last to the first keyframe across the wrap (s =
    (time - lastTime, or duration - lastTime + time before firstTime) / (duration - lastTime + firstTime)),
@@ -13645,18 +13653,18 @@ uint8 *swvMesh_VertexBuffer(const uint8 *mesh)
    SLERP / SQUAD). The validity, when no clamp set it (it starts at -1.0): 0, except for LINEAR, SLERP and
    STEP when value (the sum so far) equals the next keyframe's components: then that keyframe's time - time
    (plus the duration when below 0). The flag results of swv_fcmp_a / _b / _c written with common.h's
-   FLOAT_LT / FLOAT_GE / FLOAT_GT / FLOAT_EQ. Callers: FUN_01010de0 (an AnimationTrack's sample). Evidence:
-   0x01010f98 - 0x010118ec (`ldr sl, [sp, #0xa8]` the weight, the fifth argument; `bl 0x0103f534` / `blls`;
-   `bleq 0x010266c0`; `bl 0x010001f4` / `mul r0, r8, r1` each remainder (Ghidra's extraout_r1, the
-   arguments dropped); `cmp r0, #0xc1`; `bl 0x0103f250` / `bl 0x0103f490` / `bl 0x0103f500` / `bl
-   0x0103f604` / `bl 0x0103f030`, `bl 0x0103f59c` / `bhs`; `bl 0x0103f534` / `blo` and `ldrhi` / `movhi`;
-   `cmp r0, #0x1` / `ldreq` 0x7f7fffff; the search loop `cmp r0, r1` / `bge`, `bl 0x0103f534` / `bhs`; `bl
-   0x0103f428` / `moveq r0, #0x1` the exact flag; `bl 0x0103f240`; `cmp r0, r1` / `ldrgt` the count; `addls
-   pc, pc, r1, lsl #2` the interpolation switch, its four loops `mov r0, r6` / `cmp r0, #0x0` / `sub r6,
-   r6, #1` / `bgt`; `bl 0x01024338` with `mov r3, #1` / `str r3, [sp]`, `bl 0x010246f4` with `stm sp, {r2,
-   fp}`, `bl 0x0102748c`; `bl 0x0103f59c` / `bhs` on the validity, the second switch, `bl 0x0103f428` /
-   `bne` per word, `bl 0x0103f500` / `bl 0x0103f064` / `bl 0x0103eee8`). The binary's constant flag (`mov
-   fp, #1` / `cmp fp, #0x0` / `beq`, always taken) is left out. */
+   FLOAT_LT / FLOAT_GE / FLOAT_GT / FLOAT_EQ. Callers: swvAnimationTrack_Sample (an AnimationTrack's
+   sample). Evidence: 0x01010f98 - 0x010118ec (`ldr sl, [sp, #0xa8]` the weight, the fifth argument; `bl
+   0x0103f534` / `blls`; `bleq 0x010266c0`; `bl 0x010001f4` / `mul r0, r8, r1` each remainder (Ghidra's
+   extraout_r1, the arguments dropped); `cmp r0, #0xc1`; `bl 0x0103f250` / `bl 0x0103f490` / `bl
+   0x0103f500` / `bl 0x0103f604` / `bl 0x0103f030`, `bl 0x0103f59c` / `bhs`; `bl 0x0103f534` / `blo` and
+   `ldrhi` / `movhi`; `cmp r0, #0x1` / `ldreq` 0x7f7fffff; the search loop `cmp r0, r1` / `bge`, `bl
+   0x0103f534` / `bhs`; `bl 0x0103f428` / `moveq r0, #0x1` the exact flag; `bl 0x0103f240`; `cmp r0, r1` /
+   `ldrgt` the count; `addls pc, pc, r1, lsl #2` the interpolation switch, its four loops `mov r0, r6` /
+   `cmp r0, #0x0` / `sub r6, r6, #1` / `bgt`; `bl 0x01024338` with `mov r3, #1` / `str r3, [sp]`, `bl
+   0x010246f4` with `stm sp, {r2, fp}`, `bl 0x0102748c`; `bl 0x0103f59c` / `bhs` on the validity, the
+   second switch, `bl 0x0103f428` / `bne` per word, `bl 0x0103f500` / `bl 0x0103f064` / `bl 0x0103eee8`).
+   The binary's constant flag (`mov fp, #1` / `cmp fp, #0x0` / `beq`, always taken) is left out. */
 uint32 swvKeyframeSequence_Sample(SwvKeyframeSequence *sequence,uint32 time,int32 count,uint32 *value,
                                   uint32 weight)
 
@@ -15832,7 +15840,7 @@ int32 swv_Matrix4Invert(uint32 *matrix)
 /* GUESS: name. Whether an AnimationController is active at the world time worldTime (JSR-184 1.1,
    AnimationController.setActiveInterval): always when its active interval's start (+0x1c) and end (+0x20)
    are equal, else when start <= worldTime < end (signed). Callers: swvObject3D_AnimateValue (the native
-   Object3D.animate, which skips a track whose controller is not active) and FUN_01010de0 (an
+   Object3D.animate, which skips a track whose controller is not active) and swvAnimationTrack_Sample (an
    AnimationTrack's sample). Evidence: 0x01013a80 - 0x01013aac (`ldr r2, [r0, #0x1c]` / `ldr r0, [r0,
    #0x20]`, `cmp r2, r0` / `beq` 1, `cmp r2, r1` / `bgt` 0, `cmp r0, r1` / `bgt` 1, else 0). */
 int32 swvAnimationController_IsActive(const uint8 *controller,int32 worldTime)
@@ -22169,18 +22177,18 @@ uint8 *swvRenderer_DrawRenderList(uint8 *renderer)
    plus, tracking, the vertex colour (into +0x9d0) times the lights' ambient, else the DIFFUSE into +0x9d0
    and the ambient term (swv_ColourAdd), SPECULAR (0x2000) at +0x9dc, then every light from the last
    (swvLight_Shade; its third argument set for a non-negative area when mode bit 8 is set, GUESS: two-sided
-   lighting) with the eye position (FUN_0101070c, the eye stage +0x51c), clamped (swv_ColourClamp). Fog
-   (mode +0x2c: none for 79, GUESS: off): the eye depth (-z / 65536, scaled up by its exponent) gives
-   EXPONENTIAL (80) 1 - e^(-density * z) (density +0x20, FUN_0102f264) or LINEAR (81) (z - near) / (far -
-   near) clamped to [0, 1] (+0x24, +0x28; JSR-184 1.1, Fog: the blending factor f is 1 minus this), other
-   modes 0; without textures the colour is moved toward the fog colour by it (swv_ColourSubtract /
-   swv_ColourScaleFloat), with textures it goes to the raster as a byte (* 255.0, clamped). Flat shading
-   (mode bit 5): the newest slot's colour and fog copied to the others (and their raster vertices if made).
-   The texture coordinates of the three (swvVertexStage_TexCoord per unit, the last first) go with them;
-   the vertices are ordered by the area's sign. A triangle that needs clipping goes to the clip vertex
-   array (+0x10c resized to 3, swvArray_SetCount; swvRenderer_MakeClipVertex, the third slot last) and
-   swvRenderer_ClipTriangle, any other to three raster vertices on the stack (0x3c bytes:
-   swvVertexStage_ProjectedVertex / FUN_01017eb8, the colour << 8 at +0xc, alpha +0x18, fog +0x19,
+   lighting) with the eye position (swvVertexStage_EyeVertex, the eye stage +0x51c), clamped
+   (swv_ColourClamp). Fog (mode +0x2c: none for 79, GUESS: off): the eye depth (-z / 65536, scaled up by
+   its exponent) gives EXPONENTIAL (80) 1 - e^(-density * z) (density +0x20, FUN_0102f264) or LINEAR (81)
+   (z - near) / (far - near) clamped to [0, 1] (+0x24, +0x28; JSR-184 1.1, Fog: the blending factor f is 1
+   minus this), other modes 0; without textures the colour is moved toward the fog colour by it
+   (swv_ColourSubtract / swv_ColourScaleFloat), with textures it goes to the raster as a byte (* 255.0,
+   clamped). Flat shading (mode bit 5): the newest slot's colour and fog copied to the others (and their
+   raster vertices if made). The texture coordinates of the three (swvVertexStage_TexCoord per unit, the
+   last first) go with them; the vertices are ordered by the area's sign. A triangle that needs clipping
+   goes to the clip vertex array (+0x10c resized to 3, swvArray_SetCount; swvRenderer_MakeClipVertex, the
+   third slot last) and swvRenderer_ClipTriangle, any other to three raster vertices on the stack (0x3c
+   bytes: swvVertexStage_ProjectedVertex / FUN_01017eb8, the colour << 8 at +0xc, alpha +0x18, fog +0x19,
    coordinates +0x1c on) and swv_RasterTriangle. Literals: 0x0101cd58 255.0 (FLOAT_255), 0x0101cd64 /
    0x0101cd68 100.0 and -100.0 (not doubles, as an earlier reading had them), the pc-relative
    TRIANGLE_NEXT_VERTEX_TABLE. Evidence: 0x0101bd48 - 0x0101d018 (`ldrne r1, [r0, #0x1c]` / `movgt r1, #1`
@@ -22215,7 +22223,7 @@ void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,ui
   const uint16 *indices;
   uint32 *matrix;
   uint32 *normalMatrix = (uint32 *)(renderer + 0x3c0);
-  uint32 *eye;
+  int32 *eye;
   uint32 *result;
   uint32 colour = *(const uint32 *)(vertices + 0x20);
   uint32 alphaByte = 0;
@@ -22529,8 +22537,8 @@ void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,ui
           }
           if (lit != 0) {
             if (*(int32 *)(slot + 0xa18) == 0) {
-              FUN_0101070c((int)(renderer + 0x51c),index[v],(int *)&eye,(undefined4 *)(slot + 0x9f4),
-                           (undefined4 *)(slot + 0x9f8));
+              swvVertexStage_EyeVertex(renderer + 0x51c,index[v],&eye,(int32 *)(slot + 0x9f4),
+                           (int32 *)(slot + 0x9f8));
               *(uint32 *)(slot + 0x9e8) = eye[0];
               *(uint32 *)(slot + 0x9ec) = eye[1];
               *(uint32 *)(slot + 0x9f0) = eye[2];
@@ -22546,8 +22554,8 @@ void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,ui
           slot[0xa0d] = 0;
         else {
           if (*(int32 *)(slot + 0xa18) == 0) {
-            FUN_0101070c((int)(renderer + 0x51c),index[v],(int *)&eye,(undefined4 *)(slot + 0x9f4),
-                         (undefined4 *)(slot + 0x9f8));
+            swvVertexStage_EyeVertex(renderer + 0x51c,index[v],&eye,(int32 *)(slot + 0x9f4),
+                         (int32 *)(slot + 0x9f8));
             *(uint32 *)(slot + 0x9e8) = eye[0];
             *(uint32 *)(slot + 0x9ec) = eye[1];
             *(uint32 *)(slot + 0x9f0) = eye[2];
@@ -30572,11 +30580,12 @@ undefined8 FUN_010257a8(undefined4 param_1,int param_2,undefined4 param_3,undefi
    with 2 components would write at address 0: no caller does it, GUESS); 3 components:
    swvFixedMatrix_TransformBytes3 / swvFixedMatrix_TransformShorts3 with a count of 1. Ghidra had pasted
    the four tail-jumped routines in and dropped the count. Callers: the mesh vertex routines
-   swvVertexStage_Normal, swvVertexStage_TexCoord, FUN_0101070c and swvVertexStage_Vertex (each with the
-   mesh's VertexArray, +4; out +0x94 + index * 12; w +0xb4 + index * 4 or NULL). Evidence: 0x010257fc -
-   0x010258cc (`cmp lr, #0` / `cmpeq r4, #3` / `bne`, `cmp ip, #1` / `addne r1, r1, r2, lsl #1` / `addeq
-   r1, r1, r2`, `bne 0x01025270` / `beq 0x010251ec`; `add r6, r3, #8` / `streq r5, [r6]` / `beq
-   0x01024d84`, `beq 0x01024e18`; `mov r3, #1` / `str r3, [sp]` / `bl 0x0102501c`, `bl 0x01025104`). */
+   swvVertexStage_Normal, swvVertexStage_TexCoord, swvVertexStage_EyeVertex and swvVertexStage_Vertex (each
+   with the mesh's VertexArray, +4; out +0x94 + index * 12; w +0xb4 + index * 4 or NULL). Evidence:
+   0x010257fc - 0x010258cc (`cmp lr, #0` / `cmpeq r4, #3` / `bne`, `cmp ip, #1` / `addne r1, r1, r2, lsl
+   #1` / `addeq r1, r1, r2`, `bne 0x01025270` / `beq 0x010251ec`; `add r6, r3, #8` / `streq r5, [r6]` /
+   `beq 0x01024d84`, `beq 0x01024e18`; `mov r3, #1` / `str r3, [sp]` / `bl 0x0102501c`, `bl 0x01025104`).
+   */
 void swvVertexArray_TransformVertex(const uint8 *array,int32 index,const int32 *matrix,int32 *out,int32 *w)
 
 {
@@ -52997,13 +53006,13 @@ void swvTransformable_GetScale(ISwerveObject *po,uint32 *xyz)
 
 /* ==== 0x0103C094  (file offset 0x3C094)  swvTransformable_GetTransform =============================== */
 /* JSR-184 1.1, Transformable.getTransform: ISwerveObject slot 28 (+0x70) of every Transformable (Node's
-   and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h
-   SwerveTransformableVtbl.GetTransform): in an error frame, a NULL transform (its native object,
-   pNative less 4) throws -1302 (NullPointerException, as the spec); then FUN_01010924 (the generic
-   matrix, the component block's +0x28, copied into the Transform's +0xc)(the native Transformable's
-   (po->pNative, less 4 when not NUL), the native Transform). Returns 0, or on an error its result code
-   (swv_ErrorToResult). Evidence: 0x0103c094 - 0x0103c110 (`subne r6, r0, #4`, `movs r0, r5` / `ldrne
-   r0, [r5, #4]` / `subne r5, r0, #4` / `cmp r5, #0` / `bleq 0x0102f7e0`, `bl 0x01010924`). */
+   and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.GetTransform):
+   in an error frame, a NULL transform (its native object, pNative less 4) throws -1302
+   (NullPointerException, as the spec); then swvTransformable_GetMatrix (the generic matrix, the component
+   block's +0x28, copied into the Transform's +0xc)(the native Transformable's (po->pNative, less 4 when
+   not NUL), the native Transform). Returns 0, or on an error its result code (swv_ErrorToResult).
+   Evidence: 0x0103c094 - 0x0103c110 (`subne r6, r0, #4`, `movs r0, r5` / `ldrne r0, [r5, #4]` / `subne r5,
+   r0, #4` / `cmp r5, #0` / `bleq 0x0102f7e0`, `bl 0x01010924`). */
 int32 swvTransformable_GetTransform(ISwerveObject *po,ISwerveObject *pTransform)
 
 {
@@ -53024,7 +53033,7 @@ int32 swvTransformable_GetTransform(ISwerveObject *po,ISwerveObject *pTransform)
       transform -= 4;
     if (transform == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    FUN_01010924((int)transformable,(int)transform);
+    swvTransformable_GetMatrix(transformable,transform);
     swv_TryPop();
   }
   else
