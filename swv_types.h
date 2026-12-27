@@ -1052,7 +1052,7 @@ typedef struct SwvRect {
  *                     FUN_01020a28 does the depth test and write only when it is set)
  *   +0x2b8            the span routine swv_RasterTriangleSetup picked (swv_SpanFillGeneric,
  *                     swv_SpanFillFlatDithered, swv_SpanFillGouraud, swv_SpanFillGouraudAlpha,
- *                     swv_SpanFillTextured, FUN_0100bb68, swv_SpanFillTexturedModulated, FUN_0100c92c) */
+ *                     swv_SpanFillTextured, FUN_0100bb68, swv_SpanFillTexturedModulated, swv_SpanFillTexturedBlended) */
 
 /* ---- the engine's static vtables ---------------------------------------------------------------
  * At 0x01001dac - 0x01002890 (the constructors store them; each word an offset from the table's start to

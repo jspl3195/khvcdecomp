@@ -4332,7 +4332,7 @@ void FUN_01006078(int param_1)
     }
     /* the span routine swv_RasterTriangleSetup picked (+0x2b8): swv_SpanFillGeneric,
        swv_SpanFillFlatDithered, swv_SpanFillGouraud, swv_SpanFillGouraudAlpha, swv_SpanFillTextured,
-       FUN_0100bb68, swv_SpanFillTexturedModulated or FUN_0100c92c */
+       FUN_0100bb68, swv_SpanFillTexturedModulated or swv_SpanFillTexturedBlended */
     (**(code **)(param_1 + 0x2b8))(param_1);
     swv_memcpy_word_aligned(param_1 + 4,auStack_164,0x154);
     return;
@@ -10091,232 +10091,181 @@ void swv_SpanFillGouraudAlpha(uint8 *raster)
   }
 }
 
-/* ==== 0x0100C92C  (file offset 0x0C92C)  FUN_0100c92c ================================================ */
-void FUN_0100c92c(int param_1)
+/* ==== 0x0100C92C  (file offset 0x0C92C)  swv_SpanFillTexturedBlended ================================= */
+/* GUESS: name. The rasteriser's span routine for textured triangles (unit 0 alone, an RGB or RGBA image)
+   blended into the colour buffer (swv_RasterTriangleSetup picks it; the fields in swv_types.h):
+   swv_SpanFillTexturedModulated's z-buffer scan, segments, texel lookup and colour modulation, with the
+   alpha (+0x44 >> 8, step +0x74) times the texel's coverage ((alpha * 0x101 + (alpha >> 7)) with an alpha
+   map, 0x10000 until the first one is read, and kept from pixel to pixel), >> 8: a pixel that passes the
+   z-buffer (no depth write here) and the threshold (+0x25c <= that >> 8) gets the modulated colour, or
+   under 0xff00 the destination pixel moved toward it by that much (each channel dst + (a * ((src - dst) >>
+   8) >> 8); JSR-184 1.1, CompositingMode ALPHA), clamped to 0 .. 0xffff on the span's last pixel or with
+   flag 0x400. Evidence: 0x0100c92c - 0x0100ceec (`mov r1, #0x10000` / `str r1, [sp, #0x20]`, the segments
+   as swv_SpanFillTextured's, `ldrh r3, [r0], #2` scan, `ldrb r1, [r1, r0]` / `lsl r2, r1, #8` / `add r2,
+   r2, r1, asr #7` / `str r1, [sp, #0x20]`, `mul r0, ip, r0` / `asr r0, r0, #8` / `cmp ip, r0, asr #8` /
+   `bgt`, `cmp r0, #0xff00` / `bge`, `ldrh ip, [fp]` / `lsr lr, ip, #0xb` / `and lr, #0xfc00, ip, lsl #5` /
+   `lsl ip, ip, #0x1b`, `cmp r5, #1` / `tst r0, #0x400`, `strh r0, [fp]`, no store to the z-buffer).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swv_SpanFillTexturedBlended(uint8 *raster)
 
 {
-  ushort uVar1;
-  longlong lVar2;
-  uint uVar3;
-  ushort *puVar4;
-  uint uVar6;
-  int iVar7;
-  uint uVar8;
-  ushort *puVar9;
-  uint uVar10;
-  int iVar11;
-  uint uVar12;
-  uint uVar13;
-  uint uVar14;
-  uint uVar15;
-  uint uVar16;
-  ushort *puVar17;
-  int *piVar18;
-  undefined1 auStack_78 [16];
-  int local_68;
-  ushort *local_60;
-  int local_5c;
-  undefined4 local_58;
-  undefined4 local_54;
-  undefined4 local_50;
-  int local_4c;
-  int local_48;
-  uint local_3c;
-  uint local_38;
-  int local_34;
-  int local_30;
-  int local_2c;
-  ushort *puVar5;
-  
-  iVar11 = *(int *)(param_1 + 0xdc) - *(int *)(param_1 + 0x10);
-  local_58 = 0x10000;
-  local_48 = 0;
-  local_4c = 0;
-  local_50 = 0;
-  local_54 = 0;
-  local_5c = *(int *)(param_1 + 0x1f0);
-  if ((*(uint *)(param_1 + 600) & 8) == 0) {
-    local_2c = *(int *)(param_1 + 0x208) + *(int *)(param_1 + 0x20);
-    iVar7 = swv_ReciprocalShifted(*(int *)(param_1 + 0x20),0x2e);
-    local_30 = *(int *)(param_1 + 0x214) + *(int *)(param_1 + 0x28);
-    local_34 = *(int *)(param_1 + 0x220) + *(int *)(param_1 + 0x30);
-    lVar2 = (longlong)(*(int *)(param_1 + 0x28) >> 7) * (longlong)iVar7;
-    uVar12 = (uint)lVar2 >> 0x17 | (int)((ulonglong)lVar2 >> 0x20) << 9;
-    local_38 = uVar12;
-    lVar2 = (longlong)(*(int *)(param_1 + 0x30) >> 7) * (longlong)iVar7;
-    uVar13 = (uint)lVar2 >> 0x17 | (int)((ulonglong)lVar2 >> 0x20) << 9;
-    local_3c = uVar13;
+  int32 x = *(int32 *)(raster + 0x10);
+  int32 count = *(int32 *)(raster + 0xdc) - x;
+  int32 z = *(int32 *)(raster + 0x1c);
+  uint16 *depth = *(uint16 **)(raster + 0x0c) + x;
+  uint16 *end = depth + count;
+  const uint16 *scan = depth;
+  int32 nearest = z;
+  uint8 *unit = raster + 0x158;
+  uint16 *pixel = *(uint16 **)(raster + 0x08) + x;
+  int64 product;
+  int32 segment = *(int32 *)(raster + 0x1f0);
+  int32 n, reciprocal, scale;
+  int32 w = 0, uw = 0, vw = 0;
+  int32 uLast = 0, vLast = 0, uNext = 0, vNext = 0, uEnd, vEnd;
+  int32 uStep = 0, vStep = 0;
+  int32 red, green, blue, alpha;
+  int32 r, g, b, a;
+  int32 dr, dg, db;
+  uint32 u, v, index, texel, destination;
+  uint32 coverage = 0x10000;
+
+  if ((*(uint32 *)(raster + 0x258) & 8) != 0) {
+    segment = count;
+    v = (uint32)(*(int32 *)(raster + 0x30) >> 7);
+    u = (uint32)(*(int32 *)(raster + 0x28) >> 7);
+    uStep = *(int32 *)(raster + 0x20c) >> 7;
+    vStep = *(int32 *)(raster + 0x218) >> 7;
   }
   else {
-    local_5c = iVar11;
-    uVar13 = *(int *)(param_1 + 0x30) >> 7;
-    uVar12 = *(int *)(param_1 + 0x28) >> 7;
-    local_48 = *(int *)(param_1 + 0x20c) >> 7;
-    local_4c = *(int *)(param_1 + 0x218) >> 7;
+    w = *(int32 *)(raster + 0x208) + *(int32 *)(raster + 0x20);
+    reciprocal = swv_ReciprocalShifted(*(int32 *)(raster + 0x20),0x2e);
+    uw = *(int32 *)(raster + 0x214) + *(int32 *)(raster + 0x28);
+    vw = *(int32 *)(raster + 0x220) + *(int32 *)(raster + 0x30);
+    MULTIPLY_SIGNED_WORDS(product,*(int32 *)(raster + 0x28) >> 7,reciprocal);
+    uLast = (int32)(product.low >> 23 | (uint32)product.high << 9);
+    MULTIPLY_SIGNED_WORDS(product,*(int32 *)(raster + 0x30) >> 7,reciprocal);
+    vLast = (int32)(product.low >> 23 | (uint32)product.high << 9);
+    u = (uint32)uLast;
+    v = (uint32)vLast;
   }
-  puVar17 = (ushort *)(*(int *)(param_1 + 8) + *(int *)(param_1 + 0x10) * 2);
-  local_60 = (ushort *)(*(int *)(param_1 + 0xc) + *(int *)(param_1 + 0x10) * 2);
-  iVar7 = *(int *)(param_1 + 0x1c);
-  puVar9 = local_60 + iVar11;
-  local_68 = iVar7;
-  if (*(int *)(param_1 + 0x4c) < 0) {
-    iVar7 = iVar11 * *(int *)(param_1 + 0x4c) + iVar7;
-  }
-  piVar18 = (int *)auStack_78;
-  if (puVar9 <= local_60) {
-    piVar18 = (int *)&stack0xffffffdc;
-  }
-  puVar4 = local_60;
-  if (puVar9 <= local_60) {
+  if (*(int32 *)(raster + 0x4c) < 0)
+    nearest = count * *(int32 *)(raster + 0x4c) + z;
+  nearest >>= 12;
+  if (scan >= end)
     return;
-  }
-  while (puVar5 = puVar4 + 1, (int)(uint)*puVar4 < iVar7 >> 0xc) {
-    puVar4 = puVar5;
-    if (puVar9 <= puVar5) {
+  while ((int32)*scan++ < nearest)
+    if (scan >= end)
       return;
-    }
+  red = *(int32 *)(raster + 0x38);
+  alpha = *(int32 *)(raster + 0x44);
+  green = *(int32 *)(raster + 0x3c);
+  blue = *(int32 *)(raster + 0x40);
+  if (count > 1 && (*(uint32 *)(raster + 0x258) & 0x400) == 0 &&
+      ((uint32)red | (uint32)green | (uint32)blue) >= 0x10000) {
+    if ((uint32)red >= 0x10000)
+      red = (int32)(INTEGER_65535 & ~(uint32)(red >> 31));
+    if ((uint32)green >= 0x10000)
+      green = (int32)(INTEGER_65535 & ~(uint32)(green >> 31));
+    if ((uint32)blue >= 0x10000)
+      blue = (int32)(INTEGER_65535 & ~(uint32)(blue >> 31));
   }
-  uVar14 = *(uint *)(param_1 + 0x38);
-  uVar15 = *(uint *)(param_1 + 0x3c);
-  uVar16 = *(uint *)(param_1 + 0x40);
-  piVar18[3] = *(int *)(param_1 + 0x44);
-  if (((1 < iVar11) && ((*(uint *)(param_1 + 600) & 0x400) == 0)) &&
-     (0xffff < (uVar14 | uVar15 | uVar16))) {
-    if (0xffff < uVar14) {
-      uVar14 = INTEGER_65535 & ~((int)uVar14 >> 0x1f);
-    }
-    if (0xffff < uVar15) {
-      uVar15 = INTEGER_65535 & ~((int)uVar15 >> 0x1f);
-    }
-    if (0xffff < uVar16) {
-      uVar16 = INTEGER_65535 & ~((int)uVar16 >> 0x1f);
-    }
-  }
-  if (0 < iVar11) {
-    piVar18[0x14] = param_1 + 0x158;
-    do {
-      piVar18[2] = piVar18[7];
-      if ((*(uint *)(param_1 + 600) & 8) == 0) {
-        if (piVar18[2] < iVar11) {
-          iVar7 = swv_ReciprocalShifted(piVar18[0x13] >> 6,0x28);
-          piVar18[5] = iVar7;
-          iVar7 = swv_ReciprocalShifted(piVar18[7],0x1e);
-          piVar18[1] = iVar7 + 0x4000;
-          piVar18[0x10] =
-               (uint)((longlong)(piVar18[0x12] >> 7) * (longlong)piVar18[5]) >> 0x17 |
-               (int)((ulonglong)((longlong)(piVar18[0x12] >> 7) * (longlong)piVar18[5]) >> 0x20) <<
-               9;
-          piVar18[0xf] = (uint)((longlong)(piVar18[0x11] >> 7) * (longlong)piVar18[5]) >> 0x17 |
-                         (int)((ulonglong)((longlong)(piVar18[0x11] >> 7) * (longlong)piVar18[5]) >>
-                              0x20) << 9;
-          piVar18[10] = piVar18[0x10];
-          piVar18[9] = piVar18[0xf];
-          piVar18[0xc] = (int)((uint)((longlong)(int)(piVar18[10] - uVar12) * (longlong)piVar18[1])
-                               >> 0x10 |
-                              (int)((ulonglong)
-                                    ((longlong)(int)(piVar18[10] - uVar12) * (longlong)piVar18[1])
-                                   >> 0x20) << 0x10) >> 0xe;
-          piVar18[0xb] = (int)((uint)((longlong)(int)(piVar18[9] - uVar13) * (longlong)piVar18[1])
-                               >> 0x10 |
-                              (int)((ulonglong)
-                                    ((longlong)(int)(piVar18[9] - uVar13) * (longlong)piVar18[1]) >>
-                                   0x20) << 0x10) >> 0xe;
-        }
-        else {
-          piVar18[7] = iVar11;
-          piVar18[2] = iVar11;
-          if (1 < iVar11) {
-            iVar7 = swv_ReciprocalShifted(*(int *)(param_1 + 0xe8) - *(int *)(param_1 + 0x200) >> 6,0x28);
-            piVar18[5] = iVar7;
-            iVar7 = swv_ReciprocalShifted(iVar11 + -1,0x1e);
-            piVar18[1] = iVar7 + 0x4000;
-            lVar2 = (longlong)(*(int *)(param_1 + 0xf0) - *(int *)(param_1 + 0x20c) >> 7) *
-                    (longlong)piVar18[5];
-            piVar18[0xe] = (uint)lVar2 >> 0x17 | (int)((ulonglong)lVar2 >> 0x20) << 9;
-            lVar2 = (longlong)(*(int *)(param_1 + 0xf8) - *(int *)(param_1 + 0x218) >> 7) *
-                    (longlong)piVar18[5];
-            piVar18[0xd] = (uint)lVar2 >> 0x17 | (int)((ulonglong)lVar2 >> 0x20) << 9;
-            piVar18[0xc] = (int)((uint)((longlong)piVar18[1] *
-                                       (longlong)(piVar18[0xe] - piVar18[0x10])) >> 0x10 |
-                                (int)((ulonglong)
-                                      ((longlong)piVar18[1] *
-                                      (longlong)(piVar18[0xe] - piVar18[0x10])) >> 0x20) << 0x10) >>
-                           0xe;
-            piVar18[0xb] = (int)((uint)((longlong)piVar18[1] *
-                                       (longlong)(piVar18[0xd] - piVar18[0xf])) >> 0x10 |
-                                (int)((ulonglong)
-                                      ((longlong)piVar18[1] *
-                                      (longlong)(piVar18[0xd] - piVar18[0xf])) >> 0x20) << 0x10) >>
-                           0xe;
-          }
+  if (count <= 0)
+    return;
+  do {
+    n = segment;
+    if ((*(uint32 *)(raster + 0x258) & 8) == 0) {
+      if (segment < count) {
+        reciprocal = swv_ReciprocalShifted(w >> 6,0x28);
+        scale = swv_ReciprocalShifted(segment,0x1e) + 0x4000;
+        MULTIPLY_SIGNED_WORDS(product,uw >> 7,reciprocal);
+        uLast = (int32)(product.low >> 23 | (uint32)product.high << 9);
+        MULTIPLY_SIGNED_WORDS(product,vw >> 7,reciprocal);
+        vLast = (int32)(product.low >> 23 | (uint32)product.high << 9);
+        uNext = uLast;
+        vNext = vLast;
+        MULTIPLY_SIGNED_WORDS(product,uNext - (int32)u,scale);
+        uStep = (int32)(product.low >> 16 | (uint32)product.high << 16) >> 14;
+        MULTIPLY_SIGNED_WORDS(product,vNext - (int32)v,scale);
+        vStep = (int32)(product.low >> 16 | (uint32)product.high << 16) >> 14;
+      }
+      else {
+        segment = count;
+        n = count;
+        if (count > 1) {
+          reciprocal = swv_ReciprocalShifted((*(int32 *)(raster + 0xe8) - *(int32 *)(raster + 0x200)) >> 6,
+                                             0x28);
+          scale = swv_ReciprocalShifted(count - 1,0x1e) + 0x4000;
+          MULTIPLY_SIGNED_WORDS(product,(*(int32 *)(raster + 0xf0) - *(int32 *)(raster + 0x20c)) >> 7,
+                                reciprocal);
+          uEnd = (int32)(product.low >> 23 | (uint32)product.high << 9);
+          MULTIPLY_SIGNED_WORDS(product,(*(int32 *)(raster + 0xf8) - *(int32 *)(raster + 0x218)) >> 7,
+                                reciprocal);
+          vEnd = (int32)(product.low >> 23 | (uint32)product.high << 9);
+          MULTIPLY_SIGNED_WORDS(product,scale,uEnd - uLast);
+          uStep = (int32)(product.low >> 16 | (uint32)product.high << 16) >> 14;
+          MULTIPLY_SIGNED_WORDS(product,scale,vEnd - vLast);
+          vStep = (int32)(product.low >> 16 | (uint32)product.high << 16) >> 14;
         }
       }
-      do {
-        if (piVar18[4] >> 0xc <= (int)(uint)*(ushort *)piVar18[6]) {
-          iVar7 = piVar18[0x14];
-          uVar6 = ((uVar12 & 0xffff) >> (0x10 - *(uint *)(iVar7 + 0x14) & 0xff)) +
-                  (((uVar13 & 0xffff) >> (0x10U - *(int *)(iVar7 + 0x18) & 0xff)) <<
-                  (*(uint *)(iVar7 + 0x14) & 0xff));
-          if (*(int *)(iVar7 + 0x30) != 0) {
-            uVar6 = (uint)*(byte *)(*(int *)(iVar7 + 0x30) + uVar6);
-          }
-          if (*(int *)(iVar7 + 0x2c) != 0) {
-            uVar8 = (uint)*(byte *)(*(int *)(iVar7 + 0x2c) + uVar6);
-            piVar18[8] = uVar8 * 0x101 + ((int)uVar8 >> 7);
-          }
-          uVar6 = (uint)*(ushort *)(*(int *)(iVar7 + 0x28) + uVar6 * 2);
-          iVar7 = piVar18[8] * (piVar18[3] >> 8) >> 8;
-          if (*(int *)(param_1 + 0x25c) <= piVar18[8] * (piVar18[3] >> 8) >> 0x10) {
-            uVar8 = (int)((uVar6 & 0xf800) * ((int)uVar14 >> 8)) >> 8;
-            uVar10 = (int)((uVar6 & 0x7e0) * 0x20 * ((int)uVar15 >> 8)) >> 8;
-            uVar6 = (int)((uVar6 & 0x1f) * 0x800 * ((int)uVar16 >> 8)) >> 8;
-            if (iVar7 < 0xff00) {
-              uVar1 = *puVar17;
-              piVar18[1] = (uint)(uVar1 >> 0xb) << 0xb;
-              *piVar18 = (uVar1 & 0x7e0) << 5;
-              uVar3 = uVar1 & 0x1f;
-              uVar8 = piVar18[1] + (iVar7 * ((int)(uVar8 - piVar18[1]) >> 8) >> 8);
-              uVar6 = uVar3 * 0x800 + (iVar7 * ((int)(uVar6 + uVar3 * -0x800) >> 8) >> 8);
-              uVar10 = *piVar18 + (iVar7 * ((int)(uVar10 - *piVar18) >> 8) >> 8);
-            }
-            if (((iVar11 == 1) || ((*(uint *)(param_1 + 600) & 0x400) != 0)) &&
-               (0xffff < (uVar8 | uVar10 | uVar6))) {
-              if (0xffff < uVar8) {
-                uVar8 = INTEGER_65535 & ~((int)uVar8 >> 0x1f);
-              }
-              if (0xffff < uVar10) {
-                uVar10 = INTEGER_65535 & ~((int)uVar10 >> 0x1f);
-              }
-              if (0xffff < uVar6) {
-                uVar6 = INTEGER_65535 & ~((int)uVar6 >> 0x1f);
-              }
-            }
-            *puVar17 = (ushort)(((int)uVar8 >> 0xb) << 0xb) | (ushort)(((int)uVar10 >> 10) << 5) |
-                       (ushort)((int)uVar6 >> 0xb);
-          }
+    }
+    do {
+      if ((int32)*depth >= z >> 12) {
+        index = ((u & 0xffff) >> (16 - *(uint32 *)(unit + 0x14))) +
+                (((v & 0xffff) >> (16 - *(uint32 *)(unit + 0x18))) << *(uint32 *)(unit + 0x14));
+        if (*(uint8 **)(unit + 0x30) != NULL)
+          index = (*(uint8 **)(unit + 0x30))[index];
+        if (*(uint8 **)(unit + 0x2c) != NULL) {
+          coverage = (*(uint8 **)(unit + 0x2c))[index];
+          coverage = coverage * 0x101 + (coverage >> 7);
         }
-        puVar17 = puVar17 + 1;
-        piVar18[6] = piVar18[6] + 2;
-        iVar11 = iVar11 + -1;
-        piVar18[4] = *(int *)(param_1 + 0x4c) + piVar18[4];
-        uVar14 = *(int *)(param_1 + 0x68) + uVar14;
-        uVar15 = *(int *)(param_1 + 0x6c) + uVar15;
-        uVar16 = *(int *)(param_1 + 0x70) + uVar16;
-        piVar18[3] = *(int *)(param_1 + 0x74) + piVar18[3];
-        uVar12 = uVar12 + piVar18[0xc];
-        uVar13 = uVar13 + piVar18[0xb];
-        iVar7 = piVar18[2];
-        piVar18[2] = iVar7 + -1;
-      } while (iVar7 + -1 != 0);
-      uVar12 = piVar18[10];
-      piVar18[0x13] = *(int *)(param_1 + 0x208) + piVar18[0x13];
-      uVar13 = piVar18[9];
-      piVar18[0x12] = *(int *)(param_1 + 0x214) + piVar18[0x12];
-      piVar18[0x11] = *(int *)(param_1 + 0x220) + piVar18[0x11];
-    } while (0 < iVar11);
-    return;
-  }
-  return;
+        texel = (*(uint16 **)(unit + 0x28))[index];
+        a = (int32)(coverage * (uint32)(alpha >> 8)) >> 8;
+        if (*(int32 *)(raster + 0x25c) <= a >> 8) {
+          r = (int32)(texel & 0xf800) * (red >> 8);
+          g = (int32)((texel & 0x7e0) << 5) * (green >> 8);
+          b = (int32)((texel & 0x1f) << 11) * (blue >> 8);
+          r >>= 8;
+          g >>= 8;
+          b >>= 8;
+          if (a < 0xff00) {
+            destination = *pixel;
+            dr = (int32)(destination >> 11 << 11);
+            dg = (int32)(destination << 5 & 0xfc00);
+            db = (int32)((destination & 0x1f) << 11);
+            r = dr + (a * ((r - dr) >> 8) >> 8);
+            g = dg + (a * ((g - dg) >> 8) >> 8);
+            b = db + (a * ((b - db) >> 8) >> 8);
+          }
+          if ((count == 1 || (*(uint32 *)(raster + 0x258) & 0x400) != 0) &&
+              ((uint32)r | (uint32)g | (uint32)b) >= 0x10000) {
+            if ((uint32)r >= 0x10000)
+              r = (int32)(INTEGER_65535 & ~(uint32)(r >> 31));
+            if ((uint32)g >= 0x10000)
+              g = (int32)(INTEGER_65535 & ~(uint32)(g >> 31));
+            if ((uint32)b >= 0x10000)
+              b = (int32)(INTEGER_65535 & ~(uint32)(b >> 31));
+          }
+          *pixel = (uint16)((r >> 11) << 11 | (g >> 10) << 5 | b >> 11);
+        }
+      }
+      depth++;
+      z += *(int32 *)(raster + 0x4c);
+      count--;
+      red += *(int32 *)(raster + 0x68);
+      green += *(int32 *)(raster + 0x6c);
+      blue += *(int32 *)(raster + 0x70);
+      alpha += *(int32 *)(raster + 0x74);
+      u += (uint32)uStep;
+      v += (uint32)vStep;
+      pixel++;
+    } while (--n != 0);
+    w += *(int32 *)(raster + 0x208);
+    u = (uint32)uNext;
+    v = (uint32)vNext;
+    uw += *(int32 *)(raster + 0x214);
+    vw += *(int32 *)(raster + 0x220);
+  } while (count > 0);
 }
 
 /* ==== 0x0100CEF4  (file offset 0x0CEF4)  swv_RasterTriangle ========================================== */
@@ -10344,20 +10293,20 @@ void swv_RasterTriangle(uint8 *raster,uint8 *vertex0,uint8 *vertex1,uint8 *verte
    blending ALPHA (0x40) with depth write off gives swv_SpanFillGouraudAlpha; REPLACE (0x44) with depth
    write on calls swv_SetupFlatDither and gives swv_SpanFillFlatDithered with flag 2 clear (flat shading),
    swv_SpanFillGouraud with it set (smooth shading); all of them dither. The textured fast paths
-   (swv_SpanFillTextured, swv_SpanFillTexturedModulated, FUN_0100c92c) need unit 0 alone (unit 1's +0x18c =
-   0x5f) with an RGB or RGBA image (+0x158 = 99 / 100, JSR-184 1.1 Image2D.RGB / RGBA). Called by
-   swv_RasterTriangle (its tail jump) and twice by swv_RasterQuad. In detail: a vertex is x, y (+0 / +4,
-   28.4 fixed point: rows and columns are (v + 0xf) >> 4), z (+8), red, green, blue (+0xc .. +0x14, 16.16),
-   alpha (+0x18) and the fog byte (+0x19, 0xff all fog; swvRaster_SetFog), and per texture unit two
-   coordinates from +0x1c (0x10 bytes a unit). The flags (+0x258) start as +0x28c; with flags 0x204 (fog,
-   textured) and all three fog bytes 0xff (all fog), 0x204 is cleared and the colours set to the fog
-   colour, +0x270 .. +0x278. Flag 0x400 (GUESS: colour clamping needed) is cleared, set for blending
-   ALPHA_ADD (0x41) or MODULATE_X2 (0x43), a unit blending FUNC_ADD (0xe0), or (shading or texturing) a
-   colour component that is 0 in all nine words' common bits or one of them 0x10000 or above; flag 2 is
-   cleared when the vertices' colours agree (red and blue but the low 9 bits, green but the low 8, alpha
-   exactly), and a flat white opaque first vertex (three 0x10000, alpha 0xff) lets REPLACE / MODULATE
-   (0xe3) texturing use swv_SpanFillTextured rather than swv_SpanFillTexturedModulated. Nothing is drawn
-   when the triangle covers no column or no row. From the top vertex the back edge walks the vertices
+   (swv_SpanFillTextured, swv_SpanFillTexturedModulated, swv_SpanFillTexturedBlended) need unit 0 alone
+   (unit 1's +0x18c = 0x5f) with an RGB or RGBA image (+0x158 = 99 / 100, JSR-184 1.1 Image2D.RGB / RGBA).
+   Called by swv_RasterTriangle (its tail jump) and twice by swv_RasterQuad. In detail: a vertex is x, y
+   (+0 / +4, 28.4 fixed point: rows and columns are (v + 0xf) >> 4), z (+8), red, green, blue (+0xc ..
+   +0x14, 16.16), alpha (+0x18) and the fog byte (+0x19, 0xff all fog; swvRaster_SetFog), and per texture
+   unit two coordinates from +0x1c (0x10 bytes a unit). The flags (+0x258) start as +0x28c; with flags
+   0x204 (fog, textured) and all three fog bytes 0xff (all fog), 0x204 is cleared and the colours set to
+   the fog colour, +0x270 .. +0x278. Flag 0x400 (GUESS: colour clamping needed) is cleared, set for
+   blending ALPHA_ADD (0x41) or MODULATE_X2 (0x43), a unit blending FUNC_ADD (0xe0), or (shading or
+   texturing) a colour component that is 0 in all nine words' common bits or one of them 0x10000 or above;
+   flag 2 is cleared when the vertices' colours agree (red and blue but the low 9 bits, green but the low
+   8, alpha exactly), and a flat white opaque first vertex (three 0x10000, alpha 0xff) lets REPLACE /
+   MODULATE (0xe3) texturing use swv_SpanFillTextured rather than swv_SpanFillTexturedModulated. Nothing is
+   drawn when the triangle covers no column or no row. From the top vertex the back edge walks the vertices
    backwards (the span's end, +0xdc) and the front edge forwards (its start, +0x10); an edge's x steps
    (16.12 fixed point, + 0xfff) are dx times swv_ReciprocalShifted (dy, 0x14: 2^20 / dy) >> 8, both edges
    sharing one count of 3 vertex changes. The back edge also sets up the per-unit texture values (+0xe8 ..
@@ -10497,7 +10446,7 @@ void swv_RasterTriangleSetup(uint8 *raster)
       }
       else if (format == 100 && blend == 0x40 && (*flags & 0x40) == 0 &&
                *(int32 *)(raster + 0x15c) == 0xe3)
-        *(int32 *)(raster + 0x2b8) = ADDRESS_OF_FUNCTION_0100c92c_OFFSET + 0x100d2fc;
+        *(int32 *)(raster + 0x2b8) = ADDRESS_OF_swv_SpanFillTexturedBlended_OFFSET + 0x100d2fc;
     }
   }
   *(int32 *)(raster + 8) = *(int32 *)(raster + 0x288) * *row + *(int32 *)(raster + 0x27c);
@@ -10698,7 +10647,7 @@ void swv_RasterTriangleSetup(uint8 *raster)
       else
         /* the span routine swv_RasterTriangleSetup picked (+0x2b8): swv_SpanFillGeneric,
            swv_SpanFillFlatDithered, swv_SpanFillGouraud, swv_SpanFillGouraudAlpha, swv_SpanFillTextured,
-           FUN_0100bb68, swv_SpanFillTexturedModulated or FUN_0100c92c */
+           FUN_0100bb68, swv_SpanFillTexturedModulated or swv_SpanFillTexturedBlended */
         (*(void (**)(uint8 *))(raster + 0x2b8))(raster);
     }
     *(int32 *)(raster + 8) += *(int32 *)(raster + 0x288);

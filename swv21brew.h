@@ -530,7 +530,7 @@ int32 swv_RasterQuadBlit(uint8 *raster,int32 scaled);   /* 0x0100B280 GUESS: nam
 void swv_RasterQuad(uint8 *raster,int32 scaled,uint8 *vertex0,uint8 *vertex1,uint8 *vertex2,uint8 *vertex3);   /* 0x0100BAE0 GUESS: name, see swv21brew.c */
 void FUN_0100bb68(int param_1);
 void swv_SpanFillGouraudAlpha(uint8 *raster);   /* 0x0100C7A0 GUESS: name, see swv21brew.c */
-void FUN_0100c92c(int param_1);
+void swv_SpanFillTexturedBlended(uint8 *raster);   /* 0x0100C92C GUESS: name, see swv21brew.c */
 void swv_RasterTriangle(uint8 *raster,uint8 *vertex0,uint8 *vertex1,uint8 *vertex2);   /* 0x0100CEF4 GUESS: name, see swv21brew.c */
 void swv_RasterTriangleSetup(uint8 *raster);   /* 0x0100CF00 GUESS: name, see swv21brew.c */
 int32 swvVertexArray_GetComponent(uint8 *array,int32 vertex,int32 component);   /* 0x0100E490 GUESS: name, see swv21brew.c */
@@ -1648,7 +1648,7 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define ADDRESS_OF_FUNCTION_0100bb68_OFFSET 0xFFFFE93C   /* was DAT_0100dfc4 (word at 0x0100DFC4); PC-relative offset: + 0x100d22c (the pc) = 0x0100BB68 */
 #define ADDRESS_OF_swv_SpanFillTextured_OFFSET 0x00000D40   /* was DAT_0100dfc8 (word at 0x0100DFC8); PC-relative offset: + 0x100d2ac (the pc) = 0x0100DFEC */
 #define ADDRESS_OF_swv_SpanFillTexturedModulated_OFFSET 0xFFFFD938   /* was DAT_0100dfcc (word at 0x0100DFCC); PC-relative offset: + 0x100d2d4 (the pc) = 0x0100AC0C */
-#define ADDRESS_OF_FUNCTION_0100c92c_OFFSET 0xFFFFF630   /* was DAT_0100dfd0 (word at 0x0100DFD0); PC-relative offset: + 0x100d2fc (the pc) = 0x0100C92C */
+#define ADDRESS_OF_swv_SpanFillTexturedBlended_OFFSET 0xFFFFF630   /* was DAT_0100dfd0 (word at 0x0100DFD0); PC-relative offset: + 0x100d2fc (the pc) = 0x0100C92C */
 #define ADDRESS_OF_swv_SpanFillGeneric_OFFSET 0xFFFFD5A4   /* was DAT_0100dfd4 (word at 0x0100DFD4); PC-relative offset: + 0x100d310 (the pc) = 0x0100A8B4 */
 #define ADDRESS_OF_swv_SpanFillFlatDithered_OFFSET 0xFFFFD4C4   /* was DAT_0100dfd8 (word at 0x0100DFD8); PC-relative offset: + 0x100d35c (the pc) = 0x0100A820 */
 #define ADDRESS_OF_swv_SpanFillGouraud_OFFSET 0xFFFFDE28   /* was DAT_0100dfdc (word at 0x0100DFDC); PC-relative offset: + 0x100d364 (the pc) = 0x0100B18C */
