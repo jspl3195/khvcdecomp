@@ -630,7 +630,7 @@ typedef struct SwvKeyframeSequence {
  * them), +0xc4 the morph targets (an engine word array, vtable 0x01002584, slot +0
  * swvMorphTargetArray_Destroy; made by the constructor swvMorphingMesh_Construct): +0xc8 the targets,
  * +0xcc their count; +0xd4 their weights: an engine dynamic array (swvArray_SetCount), +0xd8 the floats
- * (as uint32 bits), +0xdc their count (swvMorphingMesh_Weights; FUN_01006918 copies them).
+ * (as uint32 bits), +0xdc their count (swvMorphingMesh_Weights; swvMorphingMesh_CopyFrom copies them).
  * A SkinnedMesh's (swvSkinnedMesh_SkinnedBuffer): +0xf8 set when the skinned buffer must be made again,
  * +0x100 the skinned VertexBuffer (its positions always 16-bit, the scale fitted to the largest skinned
  * magnitude, the bias 0), +0x104 the work buffer (an engine dynamic array: +0x108 its items, x, y, z
