@@ -4332,7 +4332,7 @@ void FUN_01006078(int param_1)
     }
     /* the span routine swv_RasterTriangleSetup picked (+0x2b8): swv_SpanFillGeneric,
        swv_SpanFillFlatDithered, swv_SpanFillGouraud, swv_SpanFillGouraudAlpha, swv_SpanFillTextured,
-       FUN_0100bb68, swv_SpanFillTexturedModulated or swv_SpanFillTexturedBlended */
+       swv_SpanFillTexturedGeneric, swv_SpanFillTexturedModulated or swv_SpanFillTexturedBlended */
     (**(code **)(param_1 + 0x2b8))(param_1);
     swv_memcpy_word_aligned(param_1 + 4,auStack_164,0x154);
     return;
@@ -9527,497 +9527,340 @@ void swv_RasterQuad(uint8 *raster,int32 scaled,uint8 *vertex0,uint8 *vertex1,uin
   swv_RasterTriangleSetup(raster);
 }
 
-/* ==== 0x0100BB68  (file offset 0x0BB68)  FUN_0100bb68 ================================================ */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-void FUN_0100bb68(int param_1)
+/* ==== 0x0100BB68  (file offset 0x0BB68)  swv_SpanFillTexturedGeneric ================================= */
+/* GUESS: name. The rasteriser's general span routine for textured triangles (swv_RasterTriangleSetup's
+   default with flag 4; the fields in swv_types.h): every texture unit in use (+0x26c units, 0x34 bytes
+   apart from +0x158; format 0x5f unused), each with its own perspective segments (+0x1f0 pixels a segment,
+   the shortest unit's ending the run; u / w, v / w and w at +0x28 / +0x30 / +0x20 + 4 a unit, steps +0x214
+   / +0x220 / +0x208, the far end +0xf0 / +0xf8 / +0xe8 less +0x20c / +0x218 / +0x200;
+   swv_ReciprocalShifted 0x2e / 0x28 / 0x1e, a zero w >> 6 taken as 1) or flag 8 (GUESS: affine) one
+   segment with steps +0x20c / +0x218 >> 7. Per pixel, where the depth test passes (flag 0x20: the
+   z-buffer's word >= depth >> 12): each unit's texel (clamped to the edge, unit +0x24 0x80 / 0x100, else
+   wrapped; width +0x1c, height +0x20; palette indices +0x30, colours +0x28, else the colour so far, alphas
+   +0x2c as alpha * 0x101 + (alpha >> 7), else 0x10000) is combined into the interpolated colour (+0x38 ..
+   +0x40) and alpha (+0x44) by its blending (unit +4; JSR-184 1.1, Texture2D: FUNC_ADD 0xe0 saturating,
+   BLEND 0xe1 toward the blend colour unit +8 .. +0x10, DECAL 0xe2 by the texel alpha, MODULATE 0xe3,
+   REPLACE 0xe4), the colour where the format has one (the table at 0x0104284C, by format - 0x5f:
+   LUMINANCE, LUMINANCE_ALPHA, RGB, RGBA) and the alpha where it has one (0x01042834: ALPHA,
+   LUMINANCE_ALPHA, RGBA), DECAL leaving it, REPLACE setting it, the rest multiplying. A pixel whose alpha
+   >> 8 reaches the threshold (+0x25c) writes its depth (flag 0x40), takes the fog (flag 0x200: toward
+   +0x270 .. +0x278 by fog +0x48 >> 3, 0 .. 0x1fff, / 0x2000), the compositing (+0x268, JSR-184 1.1
+   CompositingMode: ALPHA 0x40 and ALPHA_ADD 0x41 with full alpha (0xff00) or not, MODULATE 0x42,
+   MODULATE_X2 0x43, REPLACE 0x44 none) with the colour buffer and the alpha buffer byte (+0x260 row +0x264
+   * y with flag 0x800, else a byte on the stack that each pixel writes and the next reads), the clamps to
+   0 .. 0xffff on the last pixel or with flag 0x400, and writes the colour (flag 1) and the alpha byte. The
+   two 6-word tables are copied to the stack first (`ldm` / `stm`). Evidence: 0x0100bb68 - 0x0100c78c (`add
+   r0, pc, r0` = 0x01042834 / 0x0104284c and the `ldm` / `stm` pairs, the zeroed counts at sp + 0x30, `tst
+   r0, #8`, `bl 0x0102f468` with 0x2e / 0x28 / 0x1e and `asrs` / `moveq r0, #1`, the minimum loop
+   0x0100c144 - 0x0100c160, `tst ip, #0x20` / `ldrh` / `cmp r0, ip, asr #12`, the unit loop 0x0100c1f0 -
+   0x0100c41c with `mvnhi r7, r7, asr #31`, `ldr sl, [sl, #-0x17c]` and the jump table `addls pc, pc, sl,
+   lsl #2` on blend - 0xe0, `cmp ip, r3, asr #8`, `strh ip, [lr]`, `tst sb, #0x200` / `bichs ip, lr, ip,
+   asr #31` with 8191, `cmp r8, #0x44` .. `#0x43`, `cmp r3, #0xff00`, the four clamps, `tst sb, #1` / `strh
+   r0, [ip]`, `strb r0, [r7]`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
+void swv_SpanFillTexturedGeneric(uint8 *raster)
 
 {
-  int *piVar1;
-  ushort uVar2;
-  longlong lVar3;
-  int iVar4;
-  int iVar5;
-  int iVar6;
-  uint uVar7;
-  uint uVar8;
-  uint uVar9;
-  int iVar10;
-  uint uVar11;
-  uint uVar12;
-  uint uVar13;
-  uint uVar14;
-  int iVar15;
-  int iVar16;
-  uint uVar17;
-  uint uVar18;
-  uint uVar19;
-  int iVar20;
-  bool bVar21;
-  int aiStack_258 [6];
-  int aiStack_240 [74];
-  int iStack_118;
-  int local_114;
-  int local_110;
-  uint local_10c;
-  uint local_108;
-  uint local_104;
-  uint local_100;
-  int local_fc;
-  byte *local_f8;
-  byte local_f4 [4];
-  ushort *local_f0;
-  ushort *local_ec;
-  int local_e8 [4];
-  undefined4 uStack_d8;
-  undefined4 uStack_d4;
-  undefined4 uStack_d0;
-  undefined4 uStack_cc;
-  undefined4 uStack_c8;
-  undefined4 local_c4;
-  undefined4 uStack_c0;
-  undefined4 uStack_bc;
-  undefined4 uStack_b8;
-  undefined4 uStack_b4;
-  undefined4 uStack_b0;
-  uint auStack_ac [32];
-  uint uStack_2c;
-  int iStack_28;
-  
-  iVar10 = *(int *)(param_1 + 0xdc) - *(int *)(param_1 + 0x10);
-  local_c4 = *(undefined4 *)(WORD_HEXADECIMAL_00036CA8 + 0x100bb8c);
-  uStack_c0 = *(undefined4 *)(WORD_HEXADECIMAL_00036CA8 + 0x100bb90);
-  uStack_bc = *(undefined4 *)(WORD_HEXADECIMAL_00036CA8 + 0x100bb94);
-  uStack_b8 = *(undefined4 *)(WORD_HEXADECIMAL_00036CA8 + 0x100bb98);
-  uStack_b4 = *(undefined4 *)(WORD_HEXADECIMAL_00036CA8 + 0x100bb9c);
-  uStack_b0 = *(undefined4 *)(WORD_HEXADECIMAL_00036CA8 + 0x100bba0);
-  iVar4 = 0;
-  local_e8[3] = *(undefined4 *)(WORD_HEXADECIMAL_00036CAC + 0x100bba0);
-  uStack_d8 = *(undefined4 *)(WORD_HEXADECIMAL_00036CAC + 0x100bba4);
-  uStack_d4 = *(undefined4 *)(WORD_HEXADECIMAL_00036CAC + 0x100bba8);
-  uStack_d0 = *(undefined4 *)(WORD_HEXADECIMAL_00036CAC + 0x100bbac);
-  uStack_cc = *(undefined4 *)(WORD_HEXADECIMAL_00036CAC + 0x100bbb0);
-  uStack_c8 = *(undefined4 *)(WORD_HEXADECIMAL_00036CAC + 0x100bbb4);
-  local_e8[2] = iVar10;
-  if (0 < *(int *)(param_1 + 0x26c)) {
+  int32 count = *(int32 *)(raster + 0xdc) - *(int32 *)(raster + 0x10);
+  int32 alphaUse[6], colourUse[6];
+  int32 remaining[2], segment = count, n, first = 1;
+  int32 u[2], v[2], w[2], uw[2], vw[2], uLast[2], vLast[2], uNext[2], vNext[2], uStep[2], vStep[2];
+  int32 uEnd, vEnd, reciprocal, scale, units, i;
+  int64 product;
+  uint16 *pixel, *depth;
+  uint8 noAlpha;
+  uint8 *alphaOut;
+  uint8 *unit;
+  int32 z, red, green, blue, alpha, fog;
+  int32 r, g, b, a, tr, tg, tb, ta, s, t, f, dr, dg, db, da;
+  uint32 flags, destination, index;
+
+  for (i = 0; i < 6; i++) {
+    alphaUse[i] = ((const int32 *)(DATA_AT_01042834_OFFSET + 0x100bb8c))[i];
+    colourUse[i] = ((const int32 *)(DATA_AT_0104284C_OFFSET + 0x100bba0))[i];
+  }
+  for (i = 0; i < *(int32 *)(raster + 0x26c); i++) {
+    remaining[i] = 0;
+    uNext[i] = vNext[i] = 0;
+    uLast[i] = vLast[i] = uw[i] = vw[i] = w[i] = u[i] = v[i] = uStep[i] = vStep[i] = 0;
+  }
+  if ((*(uint32 *)(raster + 0x258) & 8) != 0) {
+    for (i = 0; i < *(int32 *)(raster + 0x26c); i++) {
+      unit = raster + i * 0x34;
+      if (*(int32 *)(unit + 0x158) != 0x5f) {
+        u[i] = *(int32 *)(raster + 0x28 + i * 4) >> 7;
+        v[i] = *(int32 *)(raster + 0x30 + i * 4) >> 7;
+        uStep[i] = *(int32 *)(unit + 0x20c) >> 7;
+        vStep[i] = *(int32 *)(unit + 0x218) >> 7;
+      }
+    }
+  }
+  else
+    for (i = 0; i < *(int32 *)(raster + 0x26c); i++) {
+      unit = raster + i * 0x34;
+      if (*(int32 *)(unit + 0x1f0) < segment)
+        segment = *(int32 *)(unit + 0x1f0);
+      w[i] = *(int32 *)(unit + 0x208) + *(int32 *)(raster + 0x20 + i * 4);
+      if (*(int32 *)(unit + 0x158) != 0x5f) {
+        reciprocal = swv_ReciprocalShifted(*(int32 *)(raster + 0x20 + i * 4),0x2e);
+        uw[i] = *(int32 *)(raster + 0x28 + i * 4) + *(int32 *)(unit + 0x214);
+        vw[i] = *(int32 *)(raster + 0x30 + i * 4) + *(int32 *)(unit + 0x220);
+        MULTIPLY_SIGNED_WORDS(product,*(int32 *)(raster + 0x28 + i * 4) >> 7,reciprocal);
+        uLast[i] = (int32)(product.low >> 23 | (uint32)product.high << 9);
+        MULTIPLY_SIGNED_WORDS(product,*(int32 *)(raster + 0x30 + i * 4) >> 7,reciprocal);
+        vLast[i] = (int32)(product.low >> 23 | (uint32)product.high << 9);
+        u[i] = uLast[i];
+        v[i] = vLast[i];
+      }
+    }
+  pixel = *(uint16 **)(raster + 0x08) + *(int32 *)(raster + 0x10);
+  noAlpha = 0;
+  alphaOut = &noAlpha;
+  if (*(uint8 **)(raster + 0x260) != NULL && (*(uint32 *)(raster + 0x258) & 0x800) != 0)
+    alphaOut = *(uint8 **)(raster + 0x260) + *(int32 *)(raster + 0x264) * *(int32 *)(raster + 4) +
+               *(int32 *)(raster + 0x10);
+  depth = *(uint16 **)(raster + 0x0c) + *(int32 *)(raster + 0x10);
+  z = *(int32 *)(raster + 0x1c);
+  red = *(int32 *)(raster + 0x38);
+  green = *(int32 *)(raster + 0x3c);
+  blue = *(int32 *)(raster + 0x40);
+  alpha = *(int32 *)(raster + 0x44);
+  fog = *(int32 *)(raster + 0x48);
+  if (count > 1 && (*(uint32 *)(raster + 0x258) & 0x400) == 0 &&
+      ((uint32)red | (uint32)green | (uint32)blue) >= 0x10000) {
+    if ((uint32)red >= 0x10000)
+      red = (int32)(INTEGER_65535 & ~(uint32)(red >> 31));
+    if ((uint32)green >= 0x10000)
+      green = (int32)(INTEGER_65535 & ~(uint32)(green >> 31));
+    if ((uint32)blue >= 0x10000)
+      blue = (int32)(INTEGER_65535 & ~(uint32)(blue >> 31));
+  }
+  if (count <= 0)
+    return;
+  do {
+    n = segment;
+    if ((*(uint32 *)(raster + 0x258) & 8) == 0) {
+      for (i = 0; i < *(int32 *)(raster + 0x26c); i++) {
+        if (remaining[i] != 0)
+          continue;
+        unit = raster + i * 0x34;
+        if (first == 0) {
+          w[i] += *(int32 *)(unit + 0x208);
+          u[i] = uNext[i];
+          v[i] = vNext[i];
+          uw[i] += *(int32 *)(unit + 0x214);
+          vw[i] += *(int32 *)(unit + 0x220);
+        }
+        remaining[i] = *(int32 *)(unit + 0x1f0);
+        if (remaining[i] < count) {
+          reciprocal = swv_ReciprocalShifted(w[i] >> 6 != 0 ? w[i] >> 6 : 1,0x28);
+          scale = swv_ReciprocalShifted(remaining[i],0x1e) + 0x4000;
+          MULTIPLY_SIGNED_WORDS(product,uw[i] >> 7,reciprocal);
+          uLast[i] = (int32)(product.low >> 23 | (uint32)product.high << 9);
+          MULTIPLY_SIGNED_WORDS(product,vw[i] >> 7,reciprocal);
+          vLast[i] = (int32)(product.low >> 23 | (uint32)product.high << 9);
+          uNext[i] = uLast[i];
+          vNext[i] = vLast[i];
+          MULTIPLY_SIGNED_WORDS(product,uNext[i] - u[i],scale);
+          uStep[i] = (int32)(product.low >> 16 | (uint32)product.high << 16) >> 14;
+          MULTIPLY_SIGNED_WORDS(product,vNext[i] - v[i],scale);
+          vStep[i] = (int32)(product.low >> 16 | (uint32)product.high << 16) >> 14;
+        }
+        else {
+          remaining[i] = count;
+          if (count > 1) {
+            reciprocal = (*(int32 *)(raster + 0xe8 + i * 4) - *(int32 *)(unit + 0x200)) >> 6;
+            reciprocal = swv_ReciprocalShifted(reciprocal != 0 ? reciprocal : 1,0x28);
+            scale = swv_ReciprocalShifted(count - 1,0x1e) + 0x4000;
+            MULTIPLY_SIGNED_WORDS(product,
+                                  (*(int32 *)(raster + 0xf0 + i * 4) - *(int32 *)(unit + 0x20c)) >> 7,
+                                  reciprocal);
+            uEnd = (int32)(product.low >> 23 | (uint32)product.high << 9);
+            MULTIPLY_SIGNED_WORDS(product,
+                                  (*(int32 *)(raster + 0xf8 + i * 4) - *(int32 *)(unit + 0x218)) >> 7,
+                                  reciprocal);
+            vEnd = (int32)(product.low >> 23 | (uint32)product.high << 9);
+            MULTIPLY_SIGNED_WORDS(product,scale,uEnd - uLast[i]);
+            uStep[i] = (int32)(product.low >> 16 | (uint32)product.high << 16) >> 14;
+            MULTIPLY_SIGNED_WORDS(product,scale,vEnd - vLast[i]);
+            vStep[i] = (int32)(product.low >> 16 | (uint32)product.high << 16) >> 14;
+          }
+        }
+      }
+      n = count;
+      for (i = 0; i < *(int32 *)(raster + 0x26c); i++)
+        if (remaining[i] < n)
+          n = remaining[i];
+      for (i = 0; i < *(int32 *)(raster + 0x26c); i++)
+        remaining[i] -= n;
+      segment = n;
+      first = 0;
+    }
     do {
-      local_e8[iVar4] = 0;
-      iVar4 = iVar4 + 1;
-    } while (iVar4 < *(int *)(param_1 + 0x26c));
-  }
-  if ((*(uint *)(param_1 + 600) & 8) == 0) {
-    iVar4 = 0;
-    if (0 < *(int *)(param_1 + 0x26c)) {
-      do {
-        iVar6 = param_1 + iVar4 * 0x34;
-        iVar16 = param_1 + iVar4 * 4;
-        if (*(int *)(iVar6 + 0x1f0) < local_e8[2]) {
-          local_e8[2] = *(int *)(iVar6 + 0x1f0);
+      flags = *(uint32 *)(raster + 0x258);
+      if ((flags & 0x20) == 0 || (int32)*depth >= z >> 12) {
+        r = red;
+        g = green;
+        b = blue;
+        a = alpha;
+        units = *(int32 *)(raster + 0x26c);
+        for (i = 0; i < units; i++) {
+          unit = raster + i * 0x34 + 0x158;
+          if (*(int32 *)unit == 0x5f)
+            continue;
+          s = u[i];
+          t = v[i];
+          if ((*(uint32 *)(unit + 0x24) & 0x80) != 0 && (uint32)s > INTEGER_65535)
+            s = ~(s >> 31);
+          if ((*(uint32 *)(unit + 0x24) & 0x100) != 0 && (uint32)t > INTEGER_65535)
+            t = ~(t >> 31);
+          index = (uint32)(*(int32 *)(unit + 0x1c) * ((*(int32 *)(unit + 0x20) * (t & 0xffff)) >> 16) +
+                           ((*(int32 *)(unit + 0x1c) * (s & 0xffff)) >> 16));
+          if (*(uint8 **)(unit + 0x30) != NULL)
+            index = (*(uint8 **)(unit + 0x30))[index];
+          if (*(uint16 **)(unit + 0x28) == NULL) {
+            tr = r;
+            tg = g;
+            tb = b;
+          }
+          else {
+            destination = (*(uint16 **)(unit + 0x28))[index];
+            tr = (int32)(destination & 0xf800);
+            tg = (int32)((destination & 0x7e0) << 5);
+            tb = (int32)((destination & 0x1f) << 11);
+          }
+          if (*(uint8 **)(unit + 0x2c) == NULL)
+            ta = 0x10000;
+          else {
+            ta = (*(uint8 **)(unit + 0x2c))[index];
+            ta = ta * 0x101 + (ta >> 7);
+          }
+          if (colourUse[*(int32 *)unit - 0x5f] != 0)
+            switch (*(int32 *)(unit + 4)) {
+            case 0xe0:
+              r += tr;
+              if (r >= 0x10000)
+                r = INTEGER_65535;
+              g += tg;
+              if (g >= 0x10000)
+                g = INTEGER_65535;
+              b += tb;
+              if (b >= 0x10000)
+                b = INTEGER_65535;
+              break;
+            case 0xe1:
+              r += (tr >> 8) * (*(int32 *)(unit + 8) - r) >> 8;
+              g += (tg >> 8) * (*(int32 *)(unit + 0xc) - g) >> 8;
+              b += (tb >> 8) * (*(int32 *)(unit + 0x10) - b) >> 8;
+              break;
+            case 0xe2:
+              r += (ta >> 8) * (tr - r) >> 8;
+              g += (ta >> 8) * (tg - g) >> 8;
+              b += (ta >> 8) * (tb - b) >> 8;
+              break;
+            case 0xe3:
+              r = tr * (r >> 8) >> 8;
+              g = tg * (g >> 8) >> 8;
+              b = tb * (b >> 8) >> 8;
+              break;
+            case 0xe4:
+              r = tr;
+              g = tg;
+              b = tb;
+              break;
+            }
+          if (alphaUse[*(int32 *)unit - 0x5f] != 0 && *(int32 *)(unit + 4) != 0xe2)
+            a = *(int32 *)(unit + 4) == 0xe4 ? ta : ta * (a >> 8) >> 8;
         }
-        iVar15 = *(int *)(iVar16 + 0x20);
-        auStack_ac[iVar4 + 0x10] = *(int *)(iVar6 + 0x208) + iVar15;
-        if (*(int *)(iVar6 + 0x158) != 0x5f) {
-          iVar15 = swv_ReciprocalShifted(iVar15,0x2e);
-          uVar8 = *(uint *)(iVar16 + 0x28);
-          auStack_ac[iVar4 + 0x1c] = uVar8;
-          uVar17 = *(uint *)(iVar16 + 0x30);
-          auStack_ac[iVar4 + 0x1a] = uVar17;
-          auStack_ac[iVar4 + 0x18] = uVar8 + *(int *)(iVar6 + 0x214);
-          auStack_ac[iVar4 + 0x16] = uVar17 + *(int *)(iVar6 + 0x220);
-          lVar3 = (longlong)((int)uVar8 >> 7) * (longlong)iVar15;
-          uVar8 = (uint)lVar3 >> 0x17 | (int)((ulonglong)lVar3 >> 0x20) << 9;
-          auStack_ac[iVar4 + 0x14] = uVar8;
-          lVar3 = (longlong)((int)uVar17 >> 7) * (longlong)iVar15;
-          uVar17 = (uint)lVar3 >> 0x17 | (int)((ulonglong)lVar3 >> 0x20) << 9;
-          auStack_ac[iVar4 + 0x12] = uVar17;
-          auStack_ac[iVar4 + 0xe] = uVar8;
-          auStack_ac[iVar4 + 0xc] = uVar17;
-        }
-        iVar4 = iVar4 + 1;
-      } while (iVar4 < *(int *)(param_1 + 0x26c));
-    }
-  }
-  else {
-    iVar4 = 0;
-    if (0 < *(int *)(param_1 + 0x26c)) {
-      do {
-        iVar6 = param_1 + iVar4 * 0x34;
-        if (*(int *)(iVar6 + 0x158) != 0x5f) {
-          iVar16 = param_1 + iVar4 * 4;
-          uVar8 = *(uint *)(iVar16 + 0x28);
-          auStack_ac[iVar4 + 10] = uVar8;
-          uVar17 = *(uint *)(iVar16 + 0x30);
-          auStack_ac[iVar4 + 8] = uVar17;
-          auStack_ac[iVar4 + 0xe] = (int)uVar8 >> 7;
-          auStack_ac[iVar4 + 0xc] = (int)uVar17 >> 7;
-          auStack_ac[iVar4 + 6] = *(int *)(iVar6 + 0x20c) >> 7;
-          auStack_ac[iVar4 + 4] = *(int *)(iVar6 + 0x218) >> 7;
-        }
-        iVar4 = iVar4 + 1;
-      } while (iVar4 < *(int *)(param_1 + 0x26c));
-    }
-  }
-  uVar8 = *(uint *)(param_1 + 0x10);
-  local_ec = (ushort *)(*(int *)(param_1 + 8) + uVar8 * 2);
-  local_f4[0] = 0;
-  local_f8 = local_f4;
-  iVar4 = *(int *)(param_1 + 0x260);
-  if (iVar4 != 0) {
-    uVar8 = *(uint *)(param_1 + 600);
-  }
-  if (iVar4 != 0 && (uVar8 & 0x800) != 0) {
-    local_f8 = (byte *)(*(int *)(param_1 + 0x264) * *(int *)(param_1 + 4) + iVar4 +
-                       *(int *)(param_1 + 0x10));
-  }
-  local_f0 = (ushort *)(*(int *)(param_1 + 0xc) + *(int *)(param_1 + 0x10) * 2);
-  local_fc = *(int *)(param_1 + 0x1c);
-  local_100 = *(uint *)(param_1 + 0x38);
-  local_104 = *(uint *)(param_1 + 0x3c);
-  local_108 = *(uint *)(param_1 + 0x40);
-  local_10c = *(uint *)(param_1 + 0x44);
-  local_110 = *(int *)(param_1 + 0x48);
-  if (((1 < iVar10) && ((*(uint *)(param_1 + 600) & 0x400) == 0)) &&
-     (0xffff < (local_100 | local_104 | local_108))) {
-    if (0xffff < local_100) {
-      local_100 = INTEGER_65535 & ~((int)local_100 >> 0x1f);
-    }
-    if (0xffff < local_104) {
-      local_104 = INTEGER_65535 & ~((int)local_104 >> 0x1f);
-    }
-    if (0xffff < local_108) {
-      local_108 = INTEGER_65535 & ~((int)local_108 >> 0x1f);
-    }
-  }
-  local_114 = 1;
-  if (0 < iVar10) {
-    do {
-      iStack_118 = local_e8[2];
-      if ((*(uint *)(param_1 + 600) & 8) == 0) {
-        iVar4 = 0;
-        if (0 < *(int *)(param_1 + 0x26c)) {
-          iStack_28 = iVar10 + -1;
-          do {
-            if (local_e8[iVar4] == 0) {
-              if (local_114 == 0) {
-                iVar6 = param_1 + iVar4 * 0x34;
-                auStack_ac[iVar4 + 0x10] = auStack_ac[iVar4 + 0x10] + *(int *)(iVar6 + 0x208);
-                auStack_ac[iVar4 + 0xe] = auStack_ac[iVar4 + 2];
-                auStack_ac[iVar4 + 0xc] = auStack_ac[iVar4];
-                auStack_ac[iVar4 + 0x18] = auStack_ac[iVar4 + 0x18] + *(int *)(iVar6 + 0x214);
-                auStack_ac[iVar4 + 0x16] = auStack_ac[iVar4 + 0x16] + *(int *)(iVar6 + 0x220);
+        if (*(int32 *)(raster + 0x25c) <= a >> 8) {
+          if ((flags & 0x40) != 0)
+            *depth = (uint16)(z >> 12);
+          flags = *(uint32 *)(raster + 0x258);
+          if ((flags & 0x200) != 0) {
+            f = fog >> 3;
+            if ((uint32)f >= 0x2000)
+              f = (int32)(INTEGER_8191 & ~(uint32)(f >> 31));
+            r += f * (*(int32 *)(raster + 0x270) - r) >> 13;
+            g += f * (*(int32 *)(raster + 0x274) - g) >> 13;
+            b += f * (*(int32 *)(raster + 0x278) - b) >> 13;
+          }
+          if (*(int32 *)(raster + 0x268) != 0x44) {
+            destination = *pixel;
+            dr = (int32)(destination >> 11 << 11);
+            dg = (int32)(destination << 5 & 0xfc00);
+            db = (int32)((destination & 0x1f) << 11);
+            da = *alphaOut << 8;
+            switch (*(int32 *)(raster + 0x268)) {
+            case 0x40:
+              if (a < 0xff00) {
+                r = dr + (a * ((r - dr) >> 8) >> 8);
+                g = dg + (a * ((g - dg) >> 8) >> 8);
+                b = db + (a * ((b - db) >> 8) >> 8);
+                a = da + (a * ((a - da) >> 8) >> 8);
               }
-              iVar16 = param_1 + iVar4 * 0x34;
-              iVar6 = *(int *)(iVar16 + 0x1f0);
-              local_e8[iVar4] = iVar6;
-              if (iVar6 < iVar10) {
-                iVar6 = (int)auStack_ac[iVar4 + 0x10] >> 6;
-                if (iVar6 == 0) {
-                  iVar6 = 1;
-                }
-                iVar6 = swv_ReciprocalShifted(iVar6,0x28);
-                iVar16 = swv_ReciprocalShifted(local_e8[iVar4],0x1e);
-                lVar3 = (longlong)((int)auStack_ac[iVar4 + 0x18] >> 7) * (longlong)iVar6;
-                uVar8 = (uint)lVar3 >> 0x17 | (int)((ulonglong)lVar3 >> 0x20) << 9;
-                auStack_ac[iVar4 + 0x14] = uVar8;
-                lVar3 = (longlong)((int)auStack_ac[iVar4 + 0x16] >> 7) * (longlong)iVar6;
-                uVar17 = (uint)lVar3 >> 0x17 | (int)((ulonglong)lVar3 >> 0x20) << 9;
-                auStack_ac[iVar4 + 0x12] = uVar17;
-                auStack_ac[iVar4 + 2] = uVar8;
-                auStack_ac[iVar4] = uVar17;
-                lVar3 = (longlong)(int)(uVar8 - auStack_ac[iVar4 + 0xe]) *
-                        (longlong)(iVar16 + 0x4000);
-                auStack_ac[iVar4 + 6] =
-                     (int)((uint)lVar3 >> 0x10 | (int)((ulonglong)lVar3 >> 0x20) << 0x10) >> 0xe;
-                lVar3 = (longlong)(int)(uVar17 - auStack_ac[iVar4 + 0xc]) *
-                        (longlong)(iVar16 + 0x4000);
-                auStack_ac[iVar4 + 4] =
-                     (int)((uint)lVar3 >> 0x10 | (int)((ulonglong)lVar3 >> 0x20) << 0x10) >> 0xe;
+              break;
+            case 0x41:
+              if (a < 0xff00) {
+                f = a >> 8;
+                r = dr + (r * f >> 8);
+                g = dg + (g * f >> 8);
+                b = db + (b * f >> 8);
+                a = da + (a * f >> 8);
               }
               else {
-                local_e8[iVar4] = iVar10;
-                if (1 < iVar10) {
-                  iVar15 = param_1 + iVar4 * 4;
-                  iVar6 = *(int *)(iVar15 + 0xe8) - *(int *)(iVar16 + 0x200) >> 6;
-                  if (iVar6 == 0) {
-                    iVar6 = 1;
-                  }
-                  iVar6 = swv_ReciprocalShifted(iVar6,0x28);
-                  iVar5 = swv_ReciprocalShifted(iStack_28,0x1e);
-                  lVar3 = (longlong)(*(int *)(iVar15 + 0xf0) - *(int *)(iVar16 + 0x20c) >> 7) *
-                          (longlong)iVar6;
-                  uVar8 = (uint)lVar3 >> 0x17 | (int)((ulonglong)lVar3 >> 0x20) << 9;
-                  auStack_ac[iVar4 + 10] = uVar8;
-                  lVar3 = (longlong)(*(int *)(iVar15 + 0xf8) - *(int *)(iVar16 + 0x218) >> 7) *
-                          (longlong)iVar6;
-                  uVar17 = (uint)lVar3 >> 0x17 | (int)((ulonglong)lVar3 >> 0x20) << 9;
-                  auStack_ac[iVar4 + 8] = uVar17;
-                  lVar3 = (longlong)(iVar5 + 0x4000) *
-                          (longlong)(int)(uVar8 - auStack_ac[iVar4 + 0x14]);
-                  auStack_ac[iVar4 + 6] =
-                       (int)((uint)lVar3 >> 0x10 | (int)((ulonglong)lVar3 >> 0x20) << 0x10) >> 0xe;
-                  lVar3 = (longlong)(iVar5 + 0x4000) *
-                          (longlong)(int)(uVar17 - auStack_ac[iVar4 + 0x12]);
-                  auStack_ac[iVar4 + 4] =
-                       (int)((uint)lVar3 >> 0x10 | (int)((ulonglong)lVar3 >> 0x20) << 0x10) >> 0xe;
-                }
+                r += dr;
+                g += dg;
+                b += db;
+                a += da;
               }
+              break;
+            case 0x42:
+              r = (r + 1) * (dr >> 8) >> 8;
+              g = (g + 1) * (dg >> 8) >> 8;
+              b = (b + 1) * (db >> 8) >> 8;
+              a = (a + 1) * (da >> 8) >> 8;
+              break;
+            case 0x43:
+              r = r * (dr >> 7) >> 8;
+              g = g * (dg >> 7) >> 8;
+              b = b * (db >> 7) >> 8;
+              a = a * (da >> 7) >> 8;
+              break;
             }
-            iVar4 = iVar4 + 1;
-          } while (iVar4 < *(int *)(param_1 + 0x26c));
+          }
+          if ((count == 1 || (flags & 0x400) != 0) &&
+              ((uint32)r | (uint32)g | (uint32)b | (uint32)a) >= 0x10000) {
+            if ((uint32)r >= 0x10000)
+              r = (int32)(INTEGER_65535 & ~(uint32)(r >> 31));
+            if ((uint32)g >= 0x10000)
+              g = (int32)(INTEGER_65535 & ~(uint32)(g >> 31));
+            if ((uint32)b >= 0x10000)
+              b = (int32)(INTEGER_65535 & ~(uint32)(b >> 31));
+            if ((uint32)a >= 0x10000)
+              a = (int32)(INTEGER_65535 & ~(uint32)(a >> 31));
+          }
+          if ((flags & 1) != 0)
+            *pixel = (uint16)((r >> 11) << 11 | (g >> 10) << 5 | b >> 11);
+          *alphaOut = (uint8)(a >> 8);
         }
-        iStack_118 = iVar10;
-        iVar6 = *(int *)(param_1 + 0x26c);
-        iVar4 = 0;
-        if (0 < iVar6) {
-          do {
-            piVar1 = local_e8 + iVar4;
-            iVar4 = iVar4 + 1;
-            if (*piVar1 < iStack_118) {
-              iStack_118 = *piVar1;
-            }
-          } while (iVar4 < iVar6);
-        }
-        iVar4 = 0;
-        if (0 < iVar6) {
-          do {
-            local_e8[iVar4] = local_e8[iVar4] - iStack_118;
-            iVar4 = iVar4 + 1;
-          } while (iVar4 < *(int *)(param_1 + 0x26c));
-        }
-        local_e8[2] = iStack_118;
-        local_114 = 0;
       }
-      do {
-        uStack_2c = *(uint *)(param_1 + 600);
-        if (((uStack_2c & 0x20) == 0) || (local_fc >> 0xc <= (int)(uint)*local_f0)) {
-          auStack_ac[0x1f] = *(int *)(param_1 + 0x26c);
-          iVar4 = 0;
-          uVar8 = local_100;
-          uVar17 = local_104;
-          uVar7 = local_108;
-          uVar9 = local_10c;
-          uVar14 = local_10c;
-          if (0 < (int)auStack_ac[0x1f]) {
-            do {
-              iVar6 = param_1 + iVar4 * 0x34;
-              uVar9 = uVar14;
-              if (*(int *)(iVar6 + 0x158) != 0x5f) {
-                uVar11 = auStack_ac[iVar4 + 0xe];
-                uVar13 = auStack_ac[iVar4 + 0xc];
-                bVar21 = (*(uint *)(iVar6 + 0x17c) & 0x80) != 0;
-                uVar12 = 0;
-                if (bVar21) {
-                  uVar12 = INTEGER_65535;
-                }
-                if (bVar21 && uVar12 < uVar11) {
-                  uVar11 = ~((int)uVar11 >> 0x1f);
-                }
-                bVar21 = (*(uint *)(iVar6 + 0x17c) & 0x100) != 0;
-                uVar12 = 0;
-                if (bVar21) {
-                  uVar12 = INTEGER_65535;
-                }
-                if (bVar21 && uVar12 < uVar13) {
-                  uVar13 = ~((int)uVar13 >> 0x1f);
-                }
-                uVar13 = (int)(*(int *)(iVar6 + 0x178) * (uVar13 & 0xffff)) >> 0x10;
-                uVar11 = *(int *)(iVar6 + 0x174) * uVar13 +
-                         ((int)(*(int *)(iVar6 + 0x174) * (uVar11 & 0xffff)) >> 0x10);
-                uVar12 = *(uint *)(iVar6 + 0x188);
-                uVar18 = *(uint *)(iVar6 + 0x180);
-                if (uVar12 != 0) {
-                  uVar11 = (uint)*(byte *)(uVar12 + uVar11);
-                }
-                uVar19 = uVar18;
-                if (uVar18 == 0) {
-                  uVar13 = uVar7;
-                  uVar12 = uVar17;
-                  uVar19 = uVar8;
-                }
-                if (uVar18 != 0) {
-                  uVar12 = (uint)*(ushort *)(uVar19 + uVar11 * 2);
-                  uVar19 = uVar12 & 0xf800;
-                  uVar13 = (uVar12 & 0x1f) << 0xb;
-                  uVar12 = (uVar12 & 0x7e0) << 5;
-                }
-                if (*(int *)(iVar6 + 0x184) == 0) {
-                  uVar11 = 0x10000;
-                }
-                else {
-                  uVar11 = (uint)*(byte *)(*(int *)(iVar6 + 0x184) + uVar11);
-                  uVar11 = uVar11 * 0x101 + ((int)uVar11 >> 7);
-                }
-                auStack_ac[0x1e] = *(int *)(iVar6 + 0x158);
-                if (aiStack_258[auStack_ac[0x1e]] != 0) {
-                  switch(*(undefined4 *)(iVar6 + 0x15c)) {
-                  case 0xe0:
-                    uVar8 = uVar8 + uVar19;
-                    if (0xffff < (int)uVar8) {
-                      uVar8 = INTEGER_65535;
-                    }
-                    uVar17 = uVar17 + uVar12;
-                    if (0xffff < (int)uVar17) {
-                      uVar17 = INTEGER_65535;
-                    }
-                    uVar7 = uVar7 + uVar13;
-                    if (0xffff < (int)uVar7) {
-                      uVar7 = INTEGER_65535;
-                    }
-                    break;
-                  case 0xe1:
-                    uVar17 = uVar17 + ((int)(((int)uVar12 >> 8) * (*(int *)(iVar6 + 0x164) - uVar17)
-                                            ) >> 8);
-                    uVar8 = uVar8 + ((int)(((int)uVar19 >> 8) * (*(int *)(iVar6 + 0x160) - uVar8))
-                                    >> 8);
-                    uVar7 = uVar7 + ((int)(((int)uVar13 >> 8) * (*(int *)(iVar6 + 0x168) - uVar7))
-                                    >> 8);
-                    break;
-                  case 0xe2:
-                    iVar16 = (int)uVar11 >> 8;
-                    uVar8 = uVar8 + ((int)(iVar16 * (uVar19 - uVar8)) >> 8);
-                    uVar17 = uVar17 + ((int)(iVar16 * (uVar12 - uVar17)) >> 8);
-                    uVar7 = uVar7 + ((int)(iVar16 * (uVar13 - uVar7)) >> 8);
-                    break;
-                  case 0xe3:
-                    uVar17 = (int)(uVar12 * ((int)uVar17 >> 8)) >> 8;
-                    uVar8 = (int)(uVar19 * ((int)uVar8 >> 8)) >> 8;
-                    uVar7 = (int)(uVar13 * ((int)uVar7 >> 8)) >> 8;
-                    break;
-                  case 0xe4:
-                    uVar8 = uVar19;
-                    uVar17 = uVar12;
-                    uVar7 = uVar13;
-                  }
-                }
-                iVar16 = 0;
-                if (aiStack_240[auStack_ac[0x1e]] != 0) {
-                  iVar16 = *(int *)(iVar6 + 0x15c);
-                }
-                if ((aiStack_240[auStack_ac[0x1e]] != 0 && iVar16 != 0xe2) &&
-                   (uVar9 = uVar11, iVar16 != 0xe4)) {
-                  uVar9 = (int)(uVar11 * ((int)uVar14 >> 8)) >> 8;
-                }
-              }
-              iVar4 = iVar4 + 1;
-              uVar14 = uVar9;
-            } while (iVar4 < (int)auStack_ac[0x1f]);
-          }
-          iVar4 = (int)uVar9 >> 8;
-          if (*(int *)(param_1 + 0x25c) <= iVar4) {
-            if ((uStack_2c & 0x40) != 0) {
-              *local_f0 = (ushort)(local_fc >> 0xc);
-            }
-            uVar14 = *(uint *)(param_1 + 600);
-            if ((uVar14 & 0x200) != 0) {
-              uVar12 = local_110 >> 3;
-              if (0x1fff < uVar12) {
-                uVar12 = INTEGER_8191 & ~(local_110 >> 0x1f);
-              }
-              uVar8 = uVar8 + ((int)(uVar12 * (*(int *)(param_1 + 0x270) - uVar8)) >> 0xd);
-              uVar17 = uVar17 + ((int)(uVar12 * (*(int *)(param_1 + 0x274) - uVar17)) >> 0xd);
-              uVar7 = uVar7 + ((int)(uVar12 * (*(int *)(param_1 + 0x278) - uVar7)) >> 0xd);
-            }
-            iVar6 = *(int *)(param_1 + 0x268);
-            if (iVar6 != 0x44) {
-              uVar2 = *local_ec;
-              uVar12 = uVar2 & 0x7e0;
-              iVar20 = uVar12 * 0x20;
-              uVar11 = uVar2 & 0x1f;
-              iVar5 = uVar11 * 0x800;
-              iVar16 = (uint)(uVar2 >> 0xb) * 0x800;
-              iVar15 = (uint)*local_f8 * 0x100;
-              if (iVar6 == 0x40) {
-                if ((int)uVar9 < 0xff00) {
-                  uVar8 = iVar16 + ((int)(uVar9 * ((int)(uVar8 + (uint)(uVar2 >> 0xb) * -0x800) >> 8
-                                                  )) >> 8);
-                  iVar4 = uVar9 * ((int)(uVar17 + uVar12 * -0x20) >> 8);
-                  iVar6 = uVar9 * ((int)(uVar7 + uVar11 * -0x800) >> 8);
-                  uVar9 = iVar15 + ((int)(uVar9 * ((int)(uVar9 + (uint)*local_f8 * -0x100) >> 8)) >>
-                                   8);
-                  uVar17 = iVar20 + (iVar4 >> 8);
-                  uVar7 = iVar5 + (iVar6 >> 8);
-                }
-              }
-              else if (iVar6 == 0x41) {
-                if ((int)uVar9 < 0xff00) {
-                  uVar8 = iVar16 + ((int)(uVar8 * iVar4) >> 8);
-                  uVar17 = iVar20 + ((int)(uVar17 * iVar4) >> 8);
-                  uVar7 = iVar5 + ((int)(uVar7 * iVar4) >> 8);
-                  uVar9 = iVar15 + ((int)(uVar9 * iVar4) >> 8);
-                }
-                else {
-                  uVar8 = uVar8 + iVar16;
-                  uVar17 = uVar17 + iVar20;
-                  uVar7 = uVar7 + iVar5;
-                  uVar9 = uVar9 + iVar15;
-                }
-              }
-              else if (iVar6 == 0x42) {
-                uVar8 = (int)((uVar8 + 1) * (iVar16 >> 8)) >> 8;
-                uVar17 = (int)((uVar17 + 1) * (iVar20 >> 8)) >> 8;
-                uVar7 = (int)((uVar7 + 1) * (iVar5 >> 8)) >> 8;
-                uVar9 = (int)((uVar9 + 1) * (iVar15 >> 8)) >> 8;
-              }
-              else if (iVar6 == 0x43) {
-                uVar8 = (int)(uVar8 * (iVar16 >> 7)) >> 8;
-                uVar17 = (int)(uVar17 * (iVar20 >> 7)) >> 8;
-                uVar7 = (int)(uVar7 * (iVar5 >> 7)) >> 8;
-                uVar9 = (int)(uVar9 * (iVar15 >> 7)) >> 8;
-              }
-            }
-            if (((iVar10 == 1) || ((uVar14 & 0x400) != 0)) &&
-               (0xffff < (uVar8 | uVar17 | uVar7 | uVar9))) {
-              if (0xffff < uVar8) {
-                uVar8 = INTEGER_65535 & ~((int)uVar8 >> 0x1f);
-              }
-              if (0xffff < uVar17) {
-                uVar17 = INTEGER_65535 & ~((int)uVar17 >> 0x1f);
-              }
-              if (0xffff < uVar7) {
-                uVar7 = INTEGER_65535 & ~((int)uVar7 >> 0x1f);
-              }
-              if (0xffff < uVar9) {
-                uVar9 = INTEGER_65535 & ~((int)uVar9 >> 0x1f);
-              }
-            }
-            if ((uVar14 & 1) != 0) {
-              *local_ec = (ushort)(((int)uVar8 >> 0xb) << 0xb) | (ushort)(((int)uVar17 >> 10) << 5)
-                          | (ushort)((int)uVar7 >> 0xb);
-            }
-            *local_f8 = (byte)(uVar9 >> 8);
-          }
-        }
-        local_f0 = local_f0 + 1;
-        local_fc = *(int *)(param_1 + 0x4c) + local_fc;
-        local_100 = *(int *)(param_1 + 0x68) + local_100;
-        local_104 = *(int *)(param_1 + 0x6c) + local_104;
-        local_108 = *(int *)(param_1 + 0x70) + local_108;
-        local_10c = *(int *)(param_1 + 0x74) + local_10c;
-        local_110 = *(int *)(param_1 + 0x78) + local_110;
-        local_ec = local_ec + 1;
-        bVar21 = *(int *)(param_1 + 0x260) != 0;
-        uVar8 = 0;
-        if (bVar21) {
-          uVar8 = *(uint *)(param_1 + 600);
-        }
-        if (bVar21 && (uVar8 & 0x800) != 0) {
-          local_f8 = local_f8 + 1;
-        }
-        iVar4 = 0;
-        if (0 < *(int *)(param_1 + 0x26c)) {
-          do {
-            auStack_ac[iVar4 + 0xe] = auStack_ac[iVar4 + 0xe] + auStack_ac[iVar4 + 6];
-            auStack_ac[iVar4 + 0xc] = auStack_ac[iVar4 + 0xc] + auStack_ac[iVar4 + 4];
-            iVar4 = iVar4 + 1;
-          } while (iVar4 < *(int *)(param_1 + 0x26c));
-        }
-        iVar10 = iVar10 + -1;
-        iStack_118 = iStack_118 + -1;
-      } while (iStack_118 != 0);
-    } while (0 < iVar10);
-    return;
-  }
-  return;
+      depth++;
+      z += *(int32 *)(raster + 0x4c);
+      red += *(int32 *)(raster + 0x68);
+      green += *(int32 *)(raster + 0x6c);
+      blue += *(int32 *)(raster + 0x70);
+      alpha += *(int32 *)(raster + 0x74);
+      fog += *(int32 *)(raster + 0x78);
+      pixel++;
+      if (*(uint8 **)(raster + 0x260) != NULL && (*(uint32 *)(raster + 0x258) & 0x800) != 0)
+        alphaOut++;
+      for (i = 0; i < *(int32 *)(raster + 0x26c); i++) {
+        u[i] += uStep[i];
+        v[i] += vStep[i];
+      }
+      count--;
+    } while (--n != 0);
+  } while (count > 0);
 }
 
 /* ==== 0x0100C7A0  (file offset 0x0C7A0)  swv_SpanFillGouraudAlpha ==================================== */
@@ -10288,11 +10131,11 @@ void swv_RasterTriangle(uint8 *raster,uint8 *vertex0,uint8 *vertex1,uint8 *verte
 /* ==== 0x0100CF00  (file offset 0x0CF00)  swv_RasterTriangleSetup ===================================== */
 /* GUESS: name. Sets up the triangle whose vertices swv_RasterTriangle stored (+0x290 .. +0x298) and picks
    its span routine (+0x2b8) from the compositing state (JSR-184 1.1, CompositingMode; the fields in
-   swv_types.h): swv_SpanFillGeneric by default, FUN_0100bb68 for textured triangles (flag 4). The
-   untextured fast paths need no alpha threshold (+0x25c), no alpha write, colour write and depth test:
-   blending ALPHA (0x40) with depth write off gives swv_SpanFillGouraudAlpha; REPLACE (0x44) with depth
-   write on calls swv_SetupFlatDither and gives swv_SpanFillFlatDithered with flag 2 clear (flat shading),
-   swv_SpanFillGouraud with it set (smooth shading); all of them dither. The textured fast paths
+   swv_types.h): swv_SpanFillGeneric by default, swv_SpanFillTexturedGeneric for textured triangles (flag
+   4). The untextured fast paths need no alpha threshold (+0x25c), no alpha write, colour write and depth
+   test: blending ALPHA (0x40) with depth write off gives swv_SpanFillGouraudAlpha; REPLACE (0x44) with
+   depth write on calls swv_SetupFlatDither and gives swv_SpanFillFlatDithered with flag 2 clear (flat
+   shading), swv_SpanFillGouraud with it set (smooth shading); all of them dither. The textured fast paths
    (swv_SpanFillTextured, swv_SpanFillTexturedModulated, swv_SpanFillTexturedBlended) need unit 0 alone
    (unit 1's +0x18c = 0x5f) with an RGB or RGBA image (+0x158 = 99 / 100, JSR-184 1.1 Image2D.RGB / RGBA).
    Called by swv_RasterTriangle (its tail jump) and twice by swv_RasterQuad. In detail: a vertex is x, y
@@ -10426,7 +10269,7 @@ void swv_RasterTriangleSetup(uint8 *raster)
     }
   }
   else {
-    *(int32 *)(raster + 0x2b8) = ADDRESS_OF_FUNCTION_0100bb68_OFFSET + 0x100d22c;
+    *(int32 *)(raster + 0x2b8) = ADDRESS_OF_swv_SpanFillTexturedGeneric_OFFSET + 0x100d22c;
     format = *(int32 *)(raster + 0x158);
     if (format != 0x5f && *(int32 *)(raster + 0x18c) == 0x5f && *(int32 *)(raster + 0x16c) >= 0 &&
         *(int32 *)(raster + 0x170) >= 0 && (*(int32 *)(raster + 0x260) == 0 || (*flags & 0x800) == 0) &&
@@ -10647,7 +10490,7 @@ void swv_RasterTriangleSetup(uint8 *raster)
       else
         /* the span routine swv_RasterTriangleSetup picked (+0x2b8): swv_SpanFillGeneric,
            swv_SpanFillFlatDithered, swv_SpanFillGouraud, swv_SpanFillGouraudAlpha, swv_SpanFillTextured,
-           FUN_0100bb68, swv_SpanFillTexturedModulated or swv_SpanFillTexturedBlended */
+           swv_SpanFillTexturedGeneric, swv_SpanFillTexturedModulated or swv_SpanFillTexturedBlended */
         (*(void (**)(uint8 *))(raster + 0x2b8))(raster);
     }
     *(int32 *)(raster + 8) += *(int32 *)(raster + 0x288);

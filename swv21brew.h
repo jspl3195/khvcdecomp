@@ -528,7 +528,7 @@ void swv_SpanFillFlatDithered(uint8 *raster);   /* 0x0100A820 GUESS: name, see s
 void swv_SpanFillTexturedModulated(uint8 *raster);   /* 0x0100AC0C GUESS: name, see swv21brew.c */
 int32 swv_RasterQuadBlit(uint8 *raster,int32 scaled);   /* 0x0100B280 GUESS: name, see swv21brew.c */
 void swv_RasterQuad(uint8 *raster,int32 scaled,uint8 *vertex0,uint8 *vertex1,uint8 *vertex2,uint8 *vertex3);   /* 0x0100BAE0 GUESS: name, see swv21brew.c */
-void FUN_0100bb68(int param_1);
+void swv_SpanFillTexturedGeneric(uint8 *raster);   /* 0x0100BB68 GUESS: name, see swv21brew.c */
 void swv_SpanFillGouraudAlpha(uint8 *raster);   /* 0x0100C7A0 GUESS: name, see swv21brew.c */
 void swv_SpanFillTexturedBlended(uint8 *raster);   /* 0x0100C92C GUESS: name, see swv21brew.c */
 void swv_RasterTriangle(uint8 *raster,uint8 *vertex0,uint8 *vertex1,uint8 *vertex2);   /* 0x0100CEF4 GUESS: name, see swv21brew.c */
@@ -1642,10 +1642,10 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define INTEGER_2788 0x00000AE4   /* was DAT_01009b7c (word at 0x01009B7C); integer 2788 */
 #define INTEGER_MINUS_1300 0xFFFFFAEC   /* was DAT_0100a46c, DAT_0100eeec, DAT_0100fdb4, DAT_010106cc, DAT_01010cc0, DAT_010118f0, DAT_01016684, DAT_01016d80, DAT_0101711c, DAT_01017afc, DAT_0101a378, DAT_0101a510, DAT_0101bd44, DAT_0101cd60, DAT_0101d170, DAT_0101d218, DAT_0101d378, DAT_0101fe50, DAT_0101ff84, DAT_01023e40, DAT_010268b0 (word at 0x0100A46C); integer -1300 */
 #define INTEGER_65535 0x0000FFFF   /* was DAT_0100b188, DAT_0100c798, DAT_0100cef0, DAT_0100dfe8, DAT_01017af8, DAT_0101f3e0, DAT_01021a6c (word at 0x0100B188); integer 65535 */
-#define WORD_HEXADECIMAL_00036CA8 0x00036CA8   /* was DAT_0100c790 (word at 0x0100C790); value 0x00036CA8 (224424) */
-#define WORD_HEXADECIMAL_00036CAC 0x00036CAC   /* was DAT_0100c794 (word at 0x0100C794); value 0x00036CAC (224428) */
+#define DATA_AT_01042834_OFFSET 0x00036CA8   /* was DAT_0100c790 (word at 0x0100C790); PC-relative offset: + 0x100bb8c (the pc) = 0x01042834 */
+#define DATA_AT_0104284C_OFFSET 0x00036CAC   /* was DAT_0100c794 (word at 0x0100C794); PC-relative offset: + 0x100bba0 (the pc) = 0x0104284C */
 #define INTEGER_8191 0x00001FFF   /* was DAT_0100c79c (word at 0x0100C79C); integer 8191 */
-#define ADDRESS_OF_FUNCTION_0100bb68_OFFSET 0xFFFFE93C   /* was DAT_0100dfc4 (word at 0x0100DFC4); PC-relative offset: + 0x100d22c (the pc) = 0x0100BB68 */
+#define ADDRESS_OF_swv_SpanFillTexturedGeneric_OFFSET 0xFFFFE93C   /* was DAT_0100dfc4 (word at 0x0100DFC4); PC-relative offset: + 0x100d22c (the pc) = 0x0100BB68 */
 #define ADDRESS_OF_swv_SpanFillTextured_OFFSET 0x00000D40   /* was DAT_0100dfc8 (word at 0x0100DFC8); PC-relative offset: + 0x100d2ac (the pc) = 0x0100DFEC */
 #define ADDRESS_OF_swv_SpanFillTexturedModulated_OFFSET 0xFFFFD938   /* was DAT_0100dfcc (word at 0x0100DFCC); PC-relative offset: + 0x100d2d4 (the pc) = 0x0100AC0C */
 #define ADDRESS_OF_swv_SpanFillTexturedBlended_OFFSET 0xFFFFF630   /* was DAT_0100dfd0 (word at 0x0100DFD0); PC-relative offset: + 0x100d2fc (the pc) = 0x0100C92C */
