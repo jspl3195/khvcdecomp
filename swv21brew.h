@@ -54,6 +54,7 @@ uint8 *swvUserParameterArray_Allocate(uint8 *array,int32 capacity);   /* 0x01003
 uint8 *swvSkinBoneSetArray_Allocate(uint8 *array,int32 capacity);   /* 0x010039BC no Ghidra function; GUESS: name, see swv21brew.c */
 uint8 *swvRenderList_Allocate(uint8 *array,int32 capacity);   /* 0x01003A00 no Ghidra function; GUESS: name, see swv21brew.c */
 uint32 *swvAlignmentTrackerArray_Allocate(uint8 *array,int32 capacity);   /* 0x01003A10 no Ghidra function; GUESS: name, see swv21brew.c */
+int32 swvObject3D_AnimateReferences(uint8 *object,int32 worldTime,int32 validity,int32 pass);   /* 0x01003A1C no Ghidra function; GUESS: name, see swv21brew.c */
 int32 swvSectionStored_Get08(const uint8 *section);   /* 0x01007D60, no Ghidra function; GUESS: name */
 int32 swvSectionZlib_Get0c(const uint8 *section);   /* 0x01007D68, no Ghidra function */
 void swvReferencedFlagArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count);   /* 0x01008754 no Ghidra function; GUESS: name, see swv21brew.c */
@@ -410,8 +411,8 @@ uint8 *swvClipVertexArray_Allocate(uint8 *array,int32 capacity);   /* 0x010037F0
 uint8 *swvVertexStageVectorArray_Allocate(uint8 *array,int32 capacity);   /* 0x0100385C GUESS: name, see swv21brew.c */
 uint8 *swvRendererLightArray_Allocate(uint8 *array,int32 capacity);   /* 0x010038C8 GUESS: name, see swv21brew.c */
 uint32 *swvCleanupFrameArray_Allocate(uint8 *array,int32 capacity);   /* 0x01003910 no Ghidra function; GUESS: name, see swv21brew.c */
-int FUN_01003b00(int param_1,undefined4 param_2,int param_3,undefined4 param_4);
-int FUN_01003be8(int param_1,undefined4 param_2,int param_3,undefined4 param_4);
+int32 swvGroup_AnimateReferences(uint8 *group,int32 worldTime,int32 validity,int32 pass);   /* 0x01003B00 GUESS: name, see swv21brew.c */
+int32 swvWorld_AnimateReferences(uint8 *world,int32 worldTime,int32 validity,int32 pass);   /* 0x01003BE8 GUESS: name, see swv21brew.c */
 int32 swvObject3D_AnimateValue(uint8 *object,int32 worldTime,int32 pass);   /* 0x01003C38 JSR-184 1.1, see swv21brew.c */
 void swvReferencedFlagArray_Append(uint8 *array,const uint32 *value);   /* 0x0100400C GUESS: name, see swv21brew.c */
 void swvIntArray_Append(uint8 *array,const uint32 *value);   /* 0x0100406C GUESS: name, see swv21brew.c */

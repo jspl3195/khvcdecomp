@@ -2596,102 +2596,126 @@ uint32 *swvAlignmentTrackerArray_Allocate(uint8 *array,int32 capacity)
   return (uint32 *)swv_NewArray(capacity << 2);
 }
 
-/* ==== 0x01003B00  (file offset 0x03B00)  FUN_01003b00 ================================================ */
-/* GUESS (not yet rewritten): animates a Group: swvObject3D_AnimateValue (the native JSR-184 1.1,
-   Object3D.animate) with param_2 (the world time) / param_4 (the animate pass) on each child (+0x38, +0x34
-   the next) and on each object of its base references (swvObject3D_Reference, walked like
-   swvObject3D_References: -2 a list, -1 the end); returns the smallest validity, from param_3 (the spec's
-   reachable objects: the minimum of their validity intervals). */
-int FUN_01003b00(int param_1,undefined4 param_2,int param_3,undefined4 param_4)
+/* ==== 0x01003A1C  (file offset 0x03A1C)  swvObject3D_AnimateReferences =============================== */
+/* A routine Ghidra has no function for, and which swv21brew.c lacked until now
+   (CreateHandWrittenFunctions.java makes it), slot +0x14 of most classes' engine vtables (every class but
+   Group, World, the renderer and the M3G reader). GUESS: name. The second half of an animate
+   (swvObject3D_AnimateValue, JSR-184 1.1 Object3D.animate, tail-calls it), animating every object the
+   object references (the spec: the objects reachable from it) at worldTime in the same pass, each through
+   swvObject3D_AnimateValue, and returning the smallest validity, validity itself to start with. The
+   references come from the object's vtable +0x18 (reference(index), from 0; see swvObject3D_Reference): a
+   reference that is -2 is followed by an engine pointer array (+4 the items, +8 the count) whose non-NULL
+   items are each animated, -1 ends the walk, 0 is skipped (the walk swvObject3D_References makes too).
+   Evidence: 0x01003a1c - 0x01003afc (`ldr r3, [r2, #0x18]` / `mov r1, #0` / `blx r2`, `cmn r0, #2` /
+   `bne`, `mov r1, r7` / `add r7, r7, #1` / `blx r2` at 0x01003a6c and 0x01003aec, `ldr r0, [r6, #8]` /
+   `cmp r0, r4` / `bgt`, `bl 0x01003c38` / `cmp r0, r5` / `movlt r5, r0`, `cmn r0, #1` / `bne`, `mov r0,
+   r5`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same.
+   */
+int32 swvObject3D_AnimateReferences(uint8 *object,int32 worldTime,int32 validity,int32 pass)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  
-  iVar3 = *(int *)(param_1 + 0x38);
-  while (iVar3 != 0) {
-    iVar4 = swvObject3D_AnimateValue((uint8 *)iVar3,param_2,param_4);
-    iVar3 = *(int *)(iVar3 + 0x34);
-    if (iVar4 < param_3) {
-      param_3 = iVar4;
-    }
-  }
-  iVar3 = 0;
-  iVar4 = 1;
-  while (iVar2 = swvObject3D_Reference((uint8 *)param_1,iVar3), iVar2 != -1) {
-    if (iVar2 == -2) {
-      iVar3 = iVar4 + 1;
-      iVar4 = swvObject3D_Reference((uint8 *)param_1,iVar4);
-      for (iVar2 = 0; iVar2 < *(int *)(iVar4 + 8); iVar2 = iVar2 + 1) {
-        iVar1 = *(int *)(*(int *)(iVar4 + 4) + iVar2 * 4);
-        if ((iVar1 != 0) &&
-           (iVar1 = swvObject3D_AnimateValue((uint8 *)iVar1,param_2,param_4), iVar1 < param_3)) {
-          param_3 = iVar1;
+  uint8 *list;
+  uint8 *item;
+  int32 reference;
+  int32 next = 1;
+  int32 result;
+  int32 vtable;
+  int32 i;
+
+  vtable = *(int32 *)object;
+  for (reference = (*(code *)(*(int32 *)(vtable + 0x18) + vtable))(object,0); reference != -1;
+       reference = (*(code *)(*(int32 *)(vtable + 0x18) + vtable))(object,next++)) {
+    if (reference == -2) {
+      vtable = *(int32 *)object;
+      list = (uint8 *)(*(code *)(*(int32 *)(vtable + 0x18) + vtable))(object,next++);
+      for (i = 0; i < *(int32 *)(list + 8); i++) {
+        item = (*(uint8 ***)(list + 4))[i];
+        if (item != NULL) {
+          result = swvObject3D_AnimateValue(item,worldTime,pass);
+          if (result < validity)
+            validity = result;
         }
       }
     }
-    else {
-      iVar3 = iVar4;
-      if ((iVar2 != 0) &&
-         (iVar4 = swvObject3D_AnimateValue((uint8 *)iVar2,param_2,param_4), iVar4 < param_3)) {
-        param_3 = iVar4;
-      }
+    else if (reference != 0) {
+      result = swvObject3D_AnimateValue((uint8 *)reference,worldTime,pass);
+      if (result < validity)
+        validity = result;
     }
-    iVar4 = iVar3 + 1;
+    vtable = *(int32 *)object;
   }
-  return param_3;
+  return validity;
 }
 
-/* ==== 0x01003BE8  (file offset 0x03BE8)  FUN_01003be8 ================================================ */
-/* GUESS (not yet rewritten): as FUN_01003b00, for a World (GUESS): first the object at +0x8c (GUESS:
-   its background, not in the tree), then the children and the base references. */
-int FUN_01003be8(int param_1,undefined4 param_2,int param_3,undefined4 param_4)
+/* ==== 0x01003B00  (file offset 0x03B00)  swvGroup_AnimateReferences ================================== */
+/* GUESS: name. Slot +0x14 of the Group's engine vtable (swvObject3D_AnimateValue tail-calls it;
+   swvWorld_AnimateReferences after the background): as swvObject3D_AnimateReferences, but first each child
+   (+0x38, then each one's +0x34; JSR-184 1.1, Group: its children are reachable) is animated, then only
+   the Object3D references, through swvObject3D_Reference directly (the animation tracks), not the class's
+   vtable +0x18 (which lists the children too); a reference that is -2 is followed by an engine pointer
+   array (+4 the items, +8 the count) whose non-NULL items are each animated, -1 ends the walk, 0 is
+   skipped (the walk swvObject3D_References makes too). Returns the smallest validity, validity to start
+   with. Evidence: 0x01003b00 - 0x01003be4 (`ldr r4, [r0, #0x38]`, `bl 0x01003c38` / `cmp r0, r5` / `ldr
+   r4, [r4, #0x34]` / `movlt r5, r0`, `mov r1, #0` / `mov r7, #1` / `b 0x01003bd0`, `cmn r0, #2`, `mov r1,
+   r7` / `add r7, r7, #1` / `bl 0x01011bfc` at 0x01003b60 and 0x01003bd4, `cmn r0, #1` / `bne`, `mov r0,
+   r5`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same.
+   */
+int32 swvGroup_AnimateReferences(uint8 *group,int32 worldTime,int32 validity,int32 pass)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  
-  if ((*(int *)(param_1 + 0x8c) != 0) &&
-     (iVar3 = swvObject3D_AnimateValue(*(uint8 **)(param_1 + 0x8c),param_2,param_4),
-     iVar3 < param_3)) {
-    param_3 = iVar3;
+  uint8 *child;
+  uint8 *list;
+  uint8 *item;
+  int32 reference;
+  int32 next = 0;
+  int32 result;
+  int32 i;
+
+  for (child = *(uint8 **)(group + 0x38); child != NULL; child = *(uint8 **)(child + 0x34)) {
+    result = swvObject3D_AnimateValue(child,worldTime,pass);
+    if (result < validity)
+      validity = result;
   }
-  iVar3 = *(int *)(param_1 + 0x38);
-  while (iVar3 != 0) {
-    iVar4 = swvObject3D_AnimateValue((uint8 *)iVar3,param_2,param_4);
-    iVar3 = *(int *)(iVar3 + 0x34);
-    if (iVar4 < param_3) {
-      param_3 = iVar4;
-    }
-  }
-  iVar3 = 0;
-  iVar4 = 1;
-  while (iVar2 = swvObject3D_Reference((uint8 *)param_1,iVar3), iVar2 != -1) {
-    if (iVar2 == -2) {
-      iVar3 = iVar4 + 1;
-      iVar4 = swvObject3D_Reference((uint8 *)param_1,iVar4);
-      for (iVar2 = 0; iVar2 < *(int *)(iVar4 + 8); iVar2 = iVar2 + 1) {
-        iVar1 = *(int *)(*(int *)(iVar4 + 4) + iVar2 * 4);
-        if ((iVar1 != 0) &&
-           (iVar1 = swvObject3D_AnimateValue((uint8 *)iVar1,param_2,param_4), iVar1 < param_3)) {
-          param_3 = iVar1;
+  while ((reference = swvObject3D_Reference(group,next++)) != -1) {
+    if (reference == -2) {
+      list = (uint8 *)swvObject3D_Reference(group,next++);
+      for (i = 0; i < *(int32 *)(list + 8); i++) {
+        item = (*(uint8 ***)(list + 4))[i];
+        if (item != NULL) {
+          result = swvObject3D_AnimateValue(item,worldTime,pass);
+          if (result < validity)
+            validity = result;
         }
       }
     }
-    else {
-      iVar3 = iVar4;
-      if ((iVar2 != 0) &&
-         (iVar4 = swvObject3D_AnimateValue((uint8 *)iVar2,param_2,param_4), iVar4 < param_3)) {
-        param_3 = iVar4;
-      }
+    else if (reference != 0) {
+      result = swvObject3D_AnimateValue((uint8 *)reference,worldTime,pass);
+      if (result < validity)
+        validity = result;
     }
-    iVar4 = iVar3 + 1;
   }
-  return param_3;
+  return validity;
+}
+
+/* ==== 0x01003BE8  (file offset 0x03BE8)  swvWorld_AnimateReferences ================================== */
+/* GUESS: name. Slot +0x14 of the World's engine vtable (swvObject3D_AnimateValue tail-calls it): the
+   background (+0x8c, when set; JSR-184 1.1, World.setBackground: not a child, so animated here) through
+   swvObject3D_AnimateValue, then the Group part, swvGroup_AnimateReferences, with the smaller validity (a
+   tail jump at 0x01003c34; Ghidra had pasted its body in). Its result returned. Evidence: 0x01003be8 -
+   0x01003c34 (`ldr r0, [r0, #0x8c]` / `cmp r0, #0` / `beq`, `bl 0x01003c38` / `cmp r0, r4` / `movlt r4,
+   r0`, `mov r2, r4` / `b 0x01003b00`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
+int32 swvWorld_AnimateReferences(uint8 *world,int32 worldTime,int32 validity,int32 pass)
+
+{
+  int32 result;
+
+  if (*(uint8 **)(world + 0x8c) != NULL) {
+    result = swvObject3D_AnimateValue(*(uint8 **)(world + 0x8c),worldTime,pass);
+    if (result < validity)
+      validity = result;
+  }
+  return swvGroup_AnimateReferences(world,worldTime,validity,pass);
 }
 
 /* ==== 0x01003C38  (file offset 0x03C38)  swvObject3D_AnimateValue ==================================== */
@@ -2710,17 +2734,17 @@ int FUN_01003be8(int param_1,undefined4 param_2,int param_3,undefined4 param_4)
    and clamped to 0 .. 0x7fffffff) and 4 components set; for SCALE (0x10e) with 1 component the X change is
    added to Y and Z (uniform), 3 set. Then the property set through the object's vtable +0x1c (this, the
    property, the component count, the buffer). Returns its vtable +0x14 (a tail call; the class's
-   references animated, FUN_01003b00 for a Group) given the time, the smallest validity (0x7fffffff, the
-   spec's recommended maximum, when nothing is active) and the pass. The properties: SwerveAnimTarget,
-   swv_types.h. The flag results of swv_fcmp_b / swv_fcmp_a written with common.h's FLOAT_GT / FLOAT_EQ.
-   Ghidra had read the saved r0 - r2 as a 64-bit local and pasted stale flags into the weight tests.
-   Evidence: 0x01003c38 - 0x01004008 (`cmn r1, #1` / `bl 0x0102ecec` twice, `cmn r1, #1` / `moveq r1, #0`;
-   `ldr r0, [r7, #0x18]` / `cmp r0, r1` / `beq` the early return; `ldr r0, [r7, #0x10]` re-read at each
-   group and each track; `subs ip, ip, #0xa` / `bleq 0x01011900`; `movs r4, r0` / `ldrne r4, [r0, #0x30]`,
-   `bl 0x0103f534` / `bls`, `bl 0x01013a80`; `ldreq r0, [sp, #0x10]` / `lsleq r2, r0, #2` / `bleq
-   0x01039df0`; the CROP `blx r1` on object + 4 / `cmp r0, #0x12`, `bl 0x01038644` twice, `bl 0x0103f428` /
-   `bne`; `bl 0x01010de0` with `str r4, [sp]` the weight; `cmp r4, r0` / `strlt`; `blx ip` the +0x1c; `ldr
-   r2, [r1, #0x14]` / `bx ip` the tail call). */
+   references animated, swvGroup_AnimateReferences for a Group) given the time, the smallest validity
+   (0x7fffffff, the spec's recommended maximum, when nothing is active) and the pass. The properties:
+   SwerveAnimTarget, swv_types.h. The flag results of swv_fcmp_b / swv_fcmp_a written with common.h's
+   FLOAT_GT / FLOAT_EQ. Ghidra had read the saved r0 - r2 as a 64-bit local and pasted stale flags into the
+   weight tests. Evidence: 0x01003c38 - 0x01004008 (`cmn r1, #1` / `bl 0x0102ecec` twice, `cmn r1, #1` /
+   `moveq r1, #0`; `ldr r0, [r7, #0x18]` / `cmp r0, r1` / `beq` the early return; `ldr r0, [r7, #0x10]`
+   re-read at each group and each track; `subs ip, ip, #0xa` / `bleq 0x01011900`; `movs r4, r0` / `ldrne
+   r4, [r0, #0x30]`, `bl 0x0103f534` / `bls`, `bl 0x01013a80`; `ldreq r0, [sp, #0x10]` / `lsleq r2, r0, #2`
+   / `bleq 0x01039df0`; the CROP `blx r1` on object + 4 / `cmp r0, #0x12`, `bl 0x01038644` twice, `bl
+   0x0103f428` / `bne`; `bl 0x01010de0` with `str r4, [sp]` the weight; `cmp r4, r0` / `strlt`; `blx ip`
+   the +0x1c; `ldr r2, [r1, #0x14]` / `bx ip` the tail call). */
 int32 swvObject3D_AnimateValue(uint8 *object,int32 worldTime,int32 pass)
 
 {
@@ -2838,9 +2862,10 @@ int32 swvObject3D_AnimateValue(uint8 *object,int32 worldTime,int32 pass)
       }
     }
   vtable = *(int32 *)object;
-  /* engine virtual call, slot +0x14 (a tail call): by the object's class, from the static engine
-     vtables: 0x01003a1c in most classes, Group's FUN_01003b00, World's FUN_01003be8; the renderer's
-     (0x01002398) swvRenderer_ClearBackground, the M3G reader's (0x01002410) swvM3GReader_State */
+  /* engine virtual call, slot +0x14 (a tail call): by the object's class, from the static engine vtables:
+     swvObject3D_AnimateReferences in most classes, Group's swvGroup_AnimateReferences, World's
+     swvWorld_AnimateReferences; the renderer's (0x01002398) swvRenderer_ClearBackground, the M3G reader's
+     (0x01002410) swvM3GReader_State */
   result = (*(code *)(*(int32 *)(vtable + 0x14) + vtable))(object,worldTime,validity,pass);
   return result;
 }
@@ -14444,11 +14469,11 @@ int32 swvGroup_Reference(const uint8 *group,int32 index)
 }
 
 /* ==== 0x01011F0C  (file offset 0x11F0C)  FUN_01011f0c ================================================ */
-/* GUESS: name (the class: GUESS World, FUN_01003be8 animating its +0x8c). The reference(index) of a
-   Group subclass. Its own references (+0x88, +0x8c) for indices 0 and 1, then swvGroup_Reference(index
-   - 2). Evidence: 0x01011f0c - 0x01011f48 (both words stored on the stack, `cmp r1, #2` / `ldrlt r0,
-   [r0, r1, lsl #2]`, else `sub r1, r1, #2` / `bl`, r0 returned by `ldmia ..., pc`; Ghidra had made it
-   void and had read the saved registers as three more arguments). */
+/* GUESS: name (the class: GUESS World, swvWorld_AnimateReferences animating its +0x8c). The
+   reference(index) of a Group subclass. Its own references (+0x88, +0x8c) for indices 0 and 1, then
+   swvGroup_Reference(index - 2). Evidence: 0x01011f0c - 0x01011f48 (both words stored on the stack, `cmp
+   r1, #2` / `ldrlt r0, [r0, r1, lsl #2]`, else `sub r1, r1, #2` / `bl`, r0 returned by `ldmia ..., pc`;
+   Ghidra had made it void and had read the saved registers as three more arguments). */
 int32 FUN_01011f0c(const uint8 *object,int32 index)
 
 {
