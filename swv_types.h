@@ -487,7 +487,7 @@ typedef struct SwvKeyframeSequence {
  * SwerveObject3DVtbl, filled by swv_InitVtbl_Object3D. */
 
 /* ---- Transformable, the base of Node and Texture2D (no struct yet) -----------------------------
- * The native object's +0x1c is a flags byte the setters test (bit 2: FUN_01003604 first; bit 4: the
+ * The native object's +0x1c is a flags byte the setters test (bit 2: swvTransformable_UnshareComponents first; bit 4: the
  * generic matrix not yet allocated), and +0x20 the component block (JSR-184 1.1, Transformable's
  * T R S M; GUESS: the names):
  *   +0x00 .. +0x08    the translation T (x, y, z floats; getTranslation / setTranslation / translate)

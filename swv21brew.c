@@ -2310,36 +2310,43 @@ void FUN_0100350c(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
   return;
 }
 
-/* ==== 0x01003604  (file offset 0x03604)  FUN_01003604 ================================================ */
-void FUN_01003604(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01003604  (file offset 0x03604)  swvTransformable_UnshareComponents ========================== */
+/* GUESS: name. Gives a Transformable (its flags byte +0x1c bit 1 set: GUESS: its component block, +0x20,
+   still a shared default) a component block of its own (swv_types.h, Transformable): a new 0x70-byte block
+   (swv_New) with the translation 0, the orientation the identity quaternion (+0x24 1.0), the scale 1.0
+   (+0xc .. +0x14), the old block's generic matrix pointer (+0x28) and the composite matrix (+0x2c) the
+   identity (swv_Matrix4SetIdentity; its classification word +0x6c already 0x20), then the flags byte set
+   to 4. A NULL block (no memory) is stored and written through all the same (as the binary). The new block
+   is read once: the binary reloads it from +0x20 before each store, and nothing between changes it. Ghidra
+   had added three arguments (r1 .. r3, not read). Callers: the Transformable setters
+   (swvTransformable_PostRotateQuaternion, swvTransformable_PreRotateQuaternion, FUN_01006b38,
+   FUN_0101d974, FUN_01020d0c, FUN_01022140, FUN_0102282c (twice), FUN_01022bfc, FUN_01023944,
+   FUN_010239a4, FUN_01025c8c). Evidence: 0x01003604 - 0x0100369c (`ldr r0, [r0, #0x20]` / `ldr r5, [r0,
+   #0x28]`, `mov r0, #0x70` / `bl 0x0102cc00` / `movs r3, r0` / `beq`, the nine `str r1, [r3, #N]` of 0,
+   `str r1, [r3, #0x24]` (1.0), `str r1, [r0, #0x6c]` (0x20), `str r3, [r4, #0x20]`, the three 1.0 at +0xc
+   .. +0x14, `str r5, [r0, #0x28]`, `add r0, r0, #0x2c` / `bl 0x01012568`, `mov r0, #4` / `strb r0, [r4,
+   #0x1c]`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
+   the others of its round, the same. */
+void swvTransformable_UnshareComponents(uint8 *transformable)
 
 {
-  undefined4 *puVar1;
-  undefined4 uVar2;
-  
-  uVar2 = *(undefined4 *)(*(int *)(param_1 + 0x20) + 0x28);
-  puVar1 = (undefined4 *)swv_New(0x70);
-  if (puVar1 != (undefined4 *)0x0) {
-    *puVar1 = 0;
-    puVar1[1] = 0;
-    puVar1[2] = 0;
-    puVar1[3] = 0;
-    puVar1[4] = 0;
-    puVar1[5] = 0;
-    puVar1[6] = 0;
-    puVar1[7] = 0;
-    puVar1[8] = 0;
-    puVar1[9] = 0x3f800000;
-    puVar1[0x1b] = 0x20;
+  uint32 generic = *(uint32 *)(*(uint8 **)(transformable + 0x20) + 0x28);
+  uint32 *block = (uint32 *)swv_New(0x70);
+  int32 i;
+
+  if (block != NULL) {
+    for (i = 0; i < 9; i++)
+      block[i] = 0;
+    block[9] = 0x3f800000;
+    block[27] = 0x20;
   }
-  *(undefined4 **)(param_1 + 0x20) = puVar1;
-  puVar1[3] = 0x3f800000;
-  *(undefined4 *)(*(int *)(param_1 + 0x20) + 0x10) = 0x3f800000;
-  *(undefined4 *)(*(int *)(param_1 + 0x20) + 0x14) = 0x3f800000;
-  *(undefined4 *)(*(int *)(param_1 + 0x20) + 0x28) = uVar2;
-  swv_Matrix4SetIdentity(*(int *)(param_1 + 0x20) + 0x2c);
-  *(undefined1 *)(param_1 + 0x1c) = 4;
-  return;
+  *(uint32 **)(transformable + 0x20) = block;
+  block[3] = 0x3f800000;
+  block[4] = 0x3f800000;
+  block[5] = 0x3f800000;
+  block[10] = generic;
+  swv_Matrix4SetIdentity(block + 11);
+  transformable[0x1c] = 4;
 }
 
 /* ==== 0x010036A0  (file offset 0x036A0)  swvReferencedFlagArray_Allocate ============================= */
@@ -4993,7 +5000,7 @@ int FUN_01006b38(int param_1,int param_2)
   FUN_01006518();
   if ((*(byte *)(param_2 + 0x1c) & 2) == 0) {
     if ((*(byte *)(param_1 + 0x1c) & 2) != 0) {
-      FUN_01003604(param_1);
+      swvTransformable_UnshareComponents((uint8 *)param_1);
     }
     swv_Vec3Copy(*(undefined4 *)(param_1 + 0x20),*(undefined4 *)(param_2 + 0x20));
     swv_Vec3Copy(*(int *)(param_1 + 0x20) + 0xc,*(int *)(param_2 + 0x20) + 0xc);
@@ -17704,13 +17711,14 @@ void swv_Matrix4MultiplyFull(uint32 *result,const uint32 *left,const uint32 *rig
 /* GUESS: name. Normalizes a quaternion (x, y, z, w: float bits) in place: its squared norm n = w w + x x +
    y y + z z (summed in that order); nothing when n is 1.0 (swv_fcmp_a, common.h's FLOAT_EQ) or not above
    0x00800000 (the smallest normal float; swv_fcmp_b, FLOAT_GT), else w, x, y, z (in that order) multiplied
-   by swv_InvSqrt(n). Callers: swvTransform_PostRotateQuatValue, the orientation setters (FUN_01017254,
-   FUN_01017840), swvTransformable_SetAnimatedValue (ORIENTATION), the keyframe sequence's quaternion keys
-   and others. Evidence: 0x01015128 - 0x010151ec (`ldr r0, [r0, #0xc]` / `mov r1, r0` / `bl 0x0103f604`,
-   the three `bl 0x0103f604` / `bl 0x0103eee8`, `mov r1, #0x3f800000` / `bl 0x0103f428` / `movne r1,
-   #0x800000` / `blne 0x0103f534` / `popls`, `bl 0x0102f3e4`, the four `bl 0x0103f604` / `str` at +0xc, +0,
-   +4, +8). Verified against the binary under emulation (unicorn, callees stubbed): 2,000 cases with
-   the others of its round, the same. */
+   by swv_InvSqrt(n). Callers: swvTransform_PostRotateQuatValue, the orientation setters
+   (swvTransformable_PostRotateQuaternion, swvTransformable_PreRotateQuaternion),
+   swvTransformable_SetAnimatedValue (ORIENTATION), the keyframe sequence's quaternion keys and others.
+   Evidence: 0x01015128 - 0x010151ec (`ldr r0, [r0, #0xc]` / `mov r1, r0` / `bl 0x0103f604`, the three `bl
+   0x0103f604` / `bl 0x0103eee8`, `mov r1, #0x3f800000` / `bl 0x0103f428` / `movne r1, #0x800000` / `blne
+   0x0103f534` / `popls`, `bl 0x0102f3e4`, the four `bl 0x0103f604` / `str` at +0xc, +0, +4, +8). Verified
+   against the binary under emulation (unicorn, callees stubbed): 2,000 cases with the others of its round,
+   the same. */
 void swv_QuaternionNormalize(uint32 *quaternion)
 
 {
@@ -19206,26 +19214,30 @@ void swvTransform_PostRotateQuatValue(uint8 *transform,const uint32 *quaternion)
   swv_Matrix4PostMultiply((uint32 *)(transform + 0xc),rotation);
 }
 
-/* ==== 0x01017254  (file offset 0x17254)  FUN_01017254 ================================================ */
-void FUN_01017254(int *param_1,undefined4 param_2)
+/* ==== 0x01017254  (file offset 0x17254)  swvTransformable_PostRotateQuaternion ======================= */
+/* GUESS: name. A Transformable's orientation R (its component block's quaternion, +0x18; swv_types.h,
+   Transformable) made R Q (JSR-184 1.1, Transformable.postRotate, the quaternion Q made from the angle and
+   axis by its caller): a shared block made its own first (swvTransformable_UnshareComponents, when the
+   flags byte +0x1c has bit 1), the product (swv_QuaternionMultiply) normalized (swv_QuaternionNormalize),
+   then the object's engine virtual call slot +0x24 (for the Node classes 0x01021ea8: GUESS: the
+   transform-changed notice, which sets the dirty bit, +0x1c bit 0, and goes on to FUN_01023d00 unless the
+   node's +0x3d bit 3 is set) as a tail jump. Its r0 is whatever that slot leaves, which the callers do not
+   read: void. The block pointer is read again after each call. Only swvTransformable_PostRotate calls it.
+   Evidence: 0x01017254 - 0x010172a4 (`ldrb r0, [r0, #0x1c]` / `tst r0, #2` / `blne 0x01003604`, `ldr r0,
+   [r4, #0x20]` / `add r0, r0, #0x18` / `bl 0x010272f4`, `bl 0x01015128`, `ldr r1, [r4]` / `ldr r2, [r1,
+   #0x24]` / `add r1, r2, r1` / `bx r1`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
+void swvTransformable_PostRotateQuaternion(uint8 *transformable,const uint32 *quaternion)
 
 {
-  if ((*(byte *)(param_1 + 7) & 2) != 0) {
-    FUN_01003604(param_1);
-  }
-  swv_QuaternionMultiply((uint32 *)(param_1[8] + 0x18),(const uint32 *)param_2);
-  swv_QuaternionNormalize((uint32 *)(param_1[8] + 0x18));
-                    /* WARNING: Could not recover jumptable at 0x010172a4. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-     Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
-     (0x01002410) swvM3GReader_HasExternalReferences */
-  (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
-  return;
+  int32 vtable;
+
+  if ((transformable[0x1c] & 2) != 0)
+    swvTransformable_UnshareComponents(transformable);
+  swv_QuaternionMultiply((uint32 *)(*(uint8 **)(transformable + 0x20) + 0x18),quaternion);
+  swv_QuaternionNormalize((uint32 *)(*(uint8 **)(transformable + 0x20) + 0x18));
+  vtable = *(int32 *)transformable;
+  (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(transformable);
 }
 
 /* ==== 0x010172A8  (file offset 0x172A8)  swvTransform_PostScaleValue ================================= */
@@ -19263,11 +19275,12 @@ void swvTransform_PostTranslateValue(uint8 *transform,const uint32 *translation)
    swv_QuaternionMultiply): w = w' w - x' x - y' y - z' z, x = w' x + x' w + y' z - z' y, y = w' y + y' w +
    z' x - x' z, z = w' z + z' w + x' y - y' x (swv_fmul / swv_fadd in that order, a minus as the sign bit
    flipped), stored w first; quaternion's components read once, other's afresh. Its r0 at the end is the
-   last swv_fadd's result: no result, so void. Only the orientation pre-rotate (FUN_01017840) calls it.
-   Evidence: 0x010172fc - 0x01017498 (`ldr r1, [r0]` / `ldr r1, [r0, #4]` / `ldr r6, [r0, #8]!` / `ldr r1,
-   [r0, #4]`, `ldr r0, [r4]` / `eor r0, r0, #0x80000000` and the others, the sixteen `bl 0x0103f604` /
-   twelve `bl 0x0103eee8`, `str r0, [r5, #8]` / `pop`). Verified against the binary under emulation
-   (unicorn, callees stubbed): 2,000 cases with the others of its round, the same. */
+   last swv_fadd's result: no result, so void. Only the orientation pre-rotate
+   (swvTransformable_PreRotateQuaternion) calls it. Evidence: 0x010172fc - 0x01017498 (`ldr r1, [r0]` /
+   `ldr r1, [r0, #4]` / `ldr r6, [r0, #8]!` / `ldr r1, [r0, #4]`, `ldr r0, [r4]` / `eor r0, r0,
+   #0x80000000` and the others, the sixteen `bl 0x0103f604` / twelve `bl 0x0103eee8`, `str r0, [r5, #8]` /
+   `pop`). Verified against the binary under emulation (unicorn, callees stubbed): 2,000 cases with the
+   others of its round, the same. */
 void swv_QuaternionPreMultiply(uint32 *quaternion,const uint32 *other)
 
 {
@@ -19405,26 +19418,31 @@ void swv_Matrix4PreMultiply(uint32 *matrix,const uint32 *other)
   }
 }
 
-/* ==== 0x01017840  (file offset 0x17840)  FUN_01017840 ================================================ */
-void FUN_01017840(int *param_1,undefined4 param_2)
+/* ==== 0x01017840  (file offset 0x17840)  swvTransformable_PreRotateQuaternion ======================== */
+/* GUESS: name. A Transformable's orientation R (its component block's quaternion, +0x18; swv_types.h,
+   Transformable) made Q R (JSR-184 1.1, Transformable.preRotate, the quaternion Q made from the angle and
+   axis by its caller): a shared block made its own first (swvTransformable_UnshareComponents, when the
+   flags byte +0x1c has bit 1), the product (swv_QuaternionPreMultiply) normalized
+   (swv_QuaternionNormalize), then the object's engine virtual call slot +0x24 (for the Node classes
+   0x01021ea8: GUESS: the transform-changed notice, which sets the dirty bit, +0x1c bit 0, and goes on to
+   FUN_01023d00 unless the node's +0x3d bit 3 is set) as a tail jump. Its r0 is whatever that slot leaves,
+   which the callers do not read: void. The block pointer is read again after each call. Only
+   swvTransformable_PreRotate calls it. Evidence: 0x01017840 - 0x01017890 (`ldrb r0, [r0, #0x1c]` / `tst
+   r0, #2` / `blne 0x01003604`, `ldr r0, [r4, #0x20]` / `add r0, r0, #0x18` / `bl 0x010172fc`, `bl
+   0x01015128`, `ldr r1, [r4]` / `ldr r2, [r1, #0x24]` / `add r1, r2, r1` / `bx r1`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the
+   same. */
+void swvTransformable_PreRotateQuaternion(uint8 *transformable,const uint32 *quaternion)
 
 {
-  if ((*(byte *)(param_1 + 7) & 2) != 0) {
-    FUN_01003604(param_1);
-  }
-  swv_QuaternionPreMultiply((uint32 *)(param_1[8] + 0x18),(const uint32 *)param_2);
-  swv_QuaternionNormalize((uint32 *)(param_1[8] + 0x18));
-                    /* WARNING: Could not recover jumptable at 0x01017890. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-     Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
-     (0x01002410) swvM3GReader_HasExternalReferences */
-  (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
-  return;
+  int32 vtable;
+
+  if ((transformable[0x1c] & 2) != 0)
+    swvTransformable_UnshareComponents(transformable);
+  swv_QuaternionPreMultiply((uint32 *)(*(uint8 **)(transformable + 0x20) + 0x18),quaternion);
+  swv_QuaternionNormalize((uint32 *)(*(uint8 **)(transformable + 0x20) + 0x18));
+  vtable = *(int32 *)transformable;
+  (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(transformable);
 }
 
 /* ==== 0x01017894  (file offset 0x17894)  swv_Vec3ScaleDown =========================================== */
@@ -23840,7 +23858,7 @@ void FUN_0101d974(int *param_1,undefined4 *param_2)
     }
   }
   if ((*(byte *)(param_1 + 7) & 2) != 0) {
-    FUN_01003604(param_1);
+    swvTransformable_UnshareComponents((uint8 *)param_1);
   }
   iVar2 = param_1[8];
   uVar3 = swv_fmul(*param_2,*(undefined4 *)(iVar2 + 0xc));
@@ -27005,7 +27023,7 @@ void FUN_01020d0c(int *param_1,int param_2)
     if ((*(uint *)(param_2 + 0x40) & 0x20) != 0) {
       return;
     }
-    FUN_01003604(param_1);
+    swvTransformable_UnshareComponents((uint8 *)param_1);
   }
   if ((*(byte *)(param_1 + 7) & 4) == 0) {
     swv_Matrix4Assign((uint32 *)(*(undefined4 *)(param_1[8] + 0x28)),(const uint32 *)param_2);
@@ -28005,7 +28023,7 @@ void FUN_01022140(int *param_1,undefined4 param_2)
     return;
   }
   if ((*(byte *)(param_1 + 7) & 2) != 0) {
-    FUN_01003604(param_1);
+    swvTransformable_UnshareComponents((uint8 *)param_1);
   }
   swv_Vec4Copy(param_1[8] + 0x18,param_2);
                     /* WARNING: Could not recover jumptable at 0x01022198. Too many branches */
@@ -28691,7 +28709,7 @@ void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4)
                 iVar1 = FUN_0102cb6c(param_1[8] + 0xc);
                 if (iVar1 != 0) {
                   if ((*(byte *)(param_1 + 7) & 2) != 0) {
-                    FUN_01003604(param_1);
+                    swvTransformable_UnshareComponents((uint8 *)param_1);
                   }
                   swv_Vec3Copy(param_1[8] + 0xc,param_4);
                     /* WARNING: Could not recover jumptable at 0x01022c54. Too many branches */
@@ -28719,7 +28737,7 @@ void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4)
               iVar1 = FUN_0102cb6c(param_1[8]);
               if (iVar1 != 0) {
                 if ((*(byte *)(param_1 + 7) & 2) != 0) {
-                  FUN_01003604(param_1);
+                  swvTransformable_UnshareComponents((uint8 *)param_1);
                 }
                 swv_Vec3Copy(param_1[8],param_4);
                     /* WARNING: Could not recover jumptable at 0x010239f4. Too many branches */
@@ -28965,7 +28983,7 @@ void FUN_01022bfc(int *param_1,undefined4 param_2)
     return;
   }
   if ((*(byte *)(param_1 + 7) & 2) != 0) {
-    FUN_01003604(param_1);
+    swvTransformable_UnshareComponents((uint8 *)param_1);
   }
   swv_Vec3Copy(param_1[8] + 0xc,param_2);
                     /* WARNING: Could not recover jumptable at 0x01022c54. Too many branches */
@@ -29819,7 +29837,7 @@ void FUN_01023944(int *param_1,int param_2)
     if ((*(uint *)(iVar2 + 0x40) & 0x20) != 0) {
       return;
     }
-    FUN_01003604(param_1);
+    swvTransformable_UnshareComponents((uint8 *)param_1);
   }
   if ((*(byte *)(param_1 + 7) & 4) == 0) {
     swv_Matrix4Assign((uint32 *)(*(undefined4 *)(param_1[8] + 0x28)),(const uint32 *)iVar2);
@@ -29856,7 +29874,7 @@ void FUN_010239a4(int *param_1,undefined4 param_2)
     return;
   }
   if ((*(byte *)(param_1 + 7) & 2) != 0) {
-    FUN_01003604(param_1);
+    swvTransformable_UnshareComponents((uint8 *)param_1);
   }
   swv_Vec3Copy(param_1[8],param_2);
                     /* WARNING: Could not recover jumptable at 0x010239f4. Too many branches */
@@ -31750,7 +31768,7 @@ void FUN_01025c8c(int *param_1,uint *param_2)
   }
   if ((bool)in_CY && !(bool)in_ZR) {
     if ((*(byte *)(param_1 + 7) & 2) != 0) {
-      FUN_01003604(param_1);
+      swvTransformable_UnshareComponents((uint8 *)param_1);
     }
     puVar2 = (undefined4 *)param_1[8];
     uVar1 = swv_fadd(*param_2,*puVar2);
@@ -33223,11 +33241,12 @@ void swv_ColourSubtract(int32 *colour,const int32 *subtract)
    w z' + z w' + x y' - y x' (swv_fmul / swv_fadd in that order, a minus as the sign bit flipped), stored w
    first. quaternion's own components are read once at the start; other's afresh for each product (as the
    binary, which matters only when the two are the same). Returns quaternion. Callers:
-   swvKeyframeSequence_BuildTangents (twice), the orientation post-rotate (FUN_01017254) and FUN_010246a0.
-   Evidence: 0x010272f4 - 0x01027488 (`ldr r0, [r0]` / `ldmib r5, {r6, r7}` / `ldr r0, [r5, #0xc]`, `eor
-   r0, sb, #0x80000000` and the other two, the sixteen `bl 0x0103f604` / twelve `bl 0x0103eee8`, the `str`
-   at +0xc, +0, +4, +8, `mov r0, r5`). Verified against the binary under emulation (unicorn, callees
-   stubbed): 2,000 cases with the others of its round, the same. */
+   swvKeyframeSequence_BuildTangents (twice), the orientation post-rotate
+   (swvTransformable_PostRotateQuaternion) and FUN_010246a0. Evidence: 0x010272f4 - 0x01027488 (`ldr r0,
+   [r0]` / `ldmib r5, {r6, r7}` / `ldr r0, [r5, #0xc]`, `eor r0, sb, #0x80000000` and the other two, the
+   sixteen `bl 0x0103f604` / twelve `bl 0x0103eee8`, the `str` at +0xc, +0, +4, +8, `mov r0, r5`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 2,000 cases with the others of its round,
+   the same. */
 uint32 *swv_QuaternionMultiply(uint32 *quaternion,const uint32 *other)
 
 {
@@ -54044,13 +54063,13 @@ void swv_InitVtbl_Transformable(void **pVtbl)
    denormal) and made radians (times pi / 180, 0x3c8efa35), then the axis (angleAxis[1 .. 3]) checked into
    a zeroed stack vector; -1301 (IllegalArgumentException, as the spec: a zero axis with a non-zero angle)
    when the angle is not 0 and the axis is (0, 0, 0); swvQuaternion_SetAngleAxis makes the rotation a
-   quaternion on the stack (GUESS: from the angle and the normalized axis) and FUN_01017254 (the
-   orientation R becomes R Q: swv_QuaternionMultiply multiplies the rotation on the right, then
-   swv_QuaternionNormalize normalizes)(the native Transformable's (po->pNative, less 4 when not NUL), it).
-   Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103c250 - 0x0103c344 (`str
-   r7, [sp, #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604` on [r4], `bl 0x0102ed04` on [r4,
-   #4..0xc], `bl 0x0103f428` / `beq` past the checks, the three `bleq 0x0103f428`, `bleq 0x0102f7e0`, `add
-   r0, sp, #4` / `bl 0x01028344`, `bl 0x01017254`). */
+   quaternion on the stack (GUESS: from the angle and the normalized axis) and
+   swvTransformable_PostRotateQuaternion (the orientation R becomes R Q: swv_QuaternionMultiply multiplies
+   the rotation on the right, then swv_QuaternionNormalize normalizes)(the native Transformable's
+   (po->pNative, less 4 when not NUL), it). Returns 0, or on an error its result code (swv_ErrorToResult).
+   Evidence: 0x0103c250 - 0x0103c344 (`str r7, [sp, #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604`
+   on [r4], `bl 0x0102ed04` on [r4, #4..0xc], `bl 0x0103f428` / `beq` past the checks, the three `bleq
+   0x0103f428`, `bleq 0x0102f7e0`, `add r0, sp, #4` / `bl 0x01028344`, `bl 0x01017254`). */
 int32 swvTransformable_PostRotate(ISwerveObject *po,const uint32 *angleAxis)
 
 {
@@ -54079,7 +54098,7 @@ int32 swvTransformable_PostRotate(ISwerveObject *po,const uint32 *angleAxis)
         (swv_fcmp_a(axis[1],0), FLOAT_EQ(axis[1],0)) && (swv_fcmp_a(axis[2],0), FLOAT_EQ(axis[2],0)))
       swv_Throw(INTEGER_MINUS_1301);
     swvQuaternion_SetAngleAxis(quaternion,angle,axis);
-    FUN_01017254((int *)transformable,(undefined4)quaternion);
+    swvTransformable_PostRotateQuaternion(transformable,quaternion);
     swv_TryPop();
   }
   else
@@ -54094,13 +54113,13 @@ int32 swvTransformable_PostRotate(ISwerveObject *po,const uint32 *angleAxis)
    denormal) and made radians (times pi / 180, 0x3c8efa35), then the axis (angleAxis[1 .. 3]) checked into
    a zeroed stack vector; -1301 (IllegalArgumentException, as the spec: a zero axis with a non-zero angle)
    when the angle is not 0 and the axis is (0, 0, 0); swvQuaternion_SetAngleAxis makes the rotation a
-   quaternion on the stack (GUESS: from the angle and the normalized axis) and FUN_01017840 (the
-   orientation R becomes Q R: swv_QuaternionPreMultiply multiplies the rotation on the left, then
-   swv_QuaternionNormalize normalizes)(the native Transformable's (po->pNative, less 4 when not NUL), it).
-   Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103c350 - 0x0103c444 (`str
-   r7, [sp, #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604` on [r4], `bl 0x0102ed04` on [r4,
-   #4..0xc], `bl 0x0103f428` / `beq` past the checks, the three `bleq 0x0103f428`, `bleq 0x0102f7e0`, `add
-   r0, sp, #4` / `bl 0x01028344`, `bl 0x01017840`). */
+   quaternion on the stack (GUESS: from the angle and the normalized axis) and
+   swvTransformable_PreRotateQuaternion (the orientation R becomes Q R: swv_QuaternionPreMultiply
+   multiplies the rotation on the left, then swv_QuaternionNormalize normalizes)(the native Transformable's
+   (po->pNative, less 4 when not NUL), it). Returns 0, or on an error its result code (swv_ErrorToResult).
+   Evidence: 0x0103c350 - 0x0103c444 (`str r7, [sp, #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604`
+   on [r4], `bl 0x0102ed04` on [r4, #4..0xc], `bl 0x0103f428` / `beq` past the checks, the three `bleq
+   0x0103f428`, `bleq 0x0102f7e0`, `add r0, sp, #4` / `bl 0x01028344`, `bl 0x01017840`). */
 int32 swvTransformable_PreRotate(ISwerveObject *po,const uint32 *angleAxis)
 
 {
@@ -54129,7 +54148,7 @@ int32 swvTransformable_PreRotate(ISwerveObject *po,const uint32 *angleAxis)
         (swv_fcmp_a(axis[1],0), FLOAT_EQ(axis[1],0)) && (swv_fcmp_a(axis[2],0), FLOAT_EQ(axis[2],0)))
       swv_Throw(INTEGER_MINUS_1301);
     swvQuaternion_SetAngleAxis(quaternion,angle,axis);
-    FUN_01017840((int *)transformable,(undefined4)quaternion);
+    swvTransformable_PreRotateQuaternion(transformable,quaternion);
     swv_TryPop();
   }
   else

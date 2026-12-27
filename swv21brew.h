@@ -402,7 +402,7 @@ int32 swvM3GReader_CollectRoots(uint8 *reader);   /* 0x01003408 GUESS: name, see
 void FUN_01003474(int param_1,undefined4 param_2);
 void swvNode_AlignValue(uint8 *node,uint8 *reference);   /* 0x010034CC JSR-184 1.1, see swv21brew.c */
 void FUN_0100350c(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
-void FUN_01003604(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+void swvTransformable_UnshareComponents(uint8 *transformable);   /* 0x01003604 GUESS: name, see swv21brew.c */
 uint8 *swvVec3Array_Allocate(uint8 *array,int32 capacity);   /* 0x01003758 GUESS: name, see swv21brew.c */
 uint8 *swvVertexStageEntryArray_Allocate(uint8 *array,int32 capacity);   /* 0x010037A0 GUESS: name, see swv21brew.c */
 uint8 *swvClipVertexArray_Allocate(uint8 *array,int32 capacity);   /* 0x010037F0 GUESS: name, see swv21brew.c */
@@ -730,12 +730,12 @@ void swvErrorFrames_Pop(uint8 *frames);   /* 0x01017190 GUESS: name, see swv21br
 void swv_CleanupPop(int32 object);   /* 0x010171A0 GUESS: name, see swv21brew.c */
 uint32 *swvTransform_PostMultiplyValue(uint8 *transform,const uint8 *other);   /* 0x010171EC JSR-184 1.1, see swv21brew.c */
 void swvTransform_PostRotateQuatValue(uint8 *transform,const uint32 *quaternion);   /* 0x010171F8 JSR-184 1.1, see swv21brew.c */
-void FUN_01017254(int *param_1,undefined4 param_2);
+void swvTransformable_PostRotateQuaternion(uint8 *transformable,const uint32 *quaternion);   /* 0x01017254 GUESS: name, see swv21brew.c */
 void swvTransform_PostScaleValue(uint8 *transform,const uint32 *scale);   /* 0x010172A8 JSR-184 1.1, see swv21brew.c */
 void swvTransform_PostTranslateValue(uint8 *transform,const uint32 *translation);   /* 0x010172D4 JSR-184 1.1, see swv21brew.c */
 void swv_QuaternionPreMultiply(uint32 *quaternion,const uint32 *other);   /* 0x010172FC GUESS: name, see swv21brew.c */
 void swv_Matrix4PreMultiply(uint32 *matrix,const uint32 *other);   /* 0x0101749C GUESS: name, see swv21brew.c */
-void FUN_01017840(int *param_1,undefined4 param_2);
+void swvTransformable_PreRotateQuaternion(uint8 *transformable,const uint32 *quaternion);   /* 0x01017840 GUESS: name, see swv21brew.c */
 int32 swv_Vec3ScaleDown(int32 *vector);   /* 0x01017894 GUESS: name, see swv21brew.c */
 void swvSkin_BuildBoneSets(uint8 *mesh);   /* 0x0101790C GUESS: name, see swv21brew.c */
 int32 swvM3GReader_ReadHeaderObject(uint8 *reader);   /* 0x01017B00 GUESS: name, see swv21brew.c */
