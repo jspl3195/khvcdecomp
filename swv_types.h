@@ -443,7 +443,16 @@ typedef struct SwvKeyframeSequence {
  * swvWorld_CollectLights fills it, swvWorld_Lights returns it).
  * The Vec3 array (12-byte x, y, z vectors: swvVec3_Construct, swvVec3_Destroy), vtable 0x010024DC: +0
  * swvVec3Array_Destroy, +8 swvVec3Array_Move, +0xc swvVec3Array_Allocate, +0x10 swvVec3Array_Free; the
- * SkinnedMesh's work buffer (+0x104) and the renderer's +0x97c. */
+ * SkinnedMesh's work buffer (+0x104) and the renderer's +0x97c
+ * The other array classes, each with +0 <Class>_Destroy, +8 _Move, +0xc _Allocate, +0x10 _Free (GUESS: the
+ * names): swvReferencedFlagArray 0x01001EC0 (the M3G reader's +0xb0), swvVertexStageEntryArray 0x010024F0
+ * (0x50-byte entries, a vertex stage's +0xe0), swvReferenceArray 0x01002504 (swvObject3D_GetReferences),
+ * swvClipVertexArray 0x01002518 (0x44 bytes, the renderer's +0x10c), swvAppearanceArray 0x0100252C and
+ * swvIndexBufferArray 0x0100255C (the Mesh's +0x9c and +0x8c), swvCleanupObjectArray 0x01002540 (a cleanup
+ * frame's +4), swvAnimationTrackArray 0x010025AC, swvRendererLightArray 0x010025C0 (0x90 bytes, the
+ * renderer's +0x98c), swvCleanupFrameArray 0x010025D4 (the cleanup stack's +4), swvSkinBoneArray
+ * 0x01002600, swvSkinBoneEntryArray 0x01002614 and swvSkinBoneSetArray 0x0100263C (the SkinnedMesh's
+ * +0xc0, +0xb0 and +0xd0) and swvRenderList 0x01002650 (0x14-byte items, the renderer's +0x10). */
 
 /* ---- Object3D, the base of every native object (no struct yet) --------------------------------
  * The fields every class shares (GUESS: the names; swvObject3D_AnimationTrackCount,

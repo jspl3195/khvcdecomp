@@ -133,16 +133,16 @@ void *rt_memclr_w(void *destination,uint32 byteCount)
 }
 
 /* ==== 0x01000188  (file offset 0x00188)  swv_memcpy_word_aligned ===================================== */
-/* GUESS: name. memcpy(destination, source, byteCount) for word-aligned destination and source: the ARM
-   C library's __rt_memcpy_w (ADS / RVCT; __aeabi_memcpy4 in later ABIs), the engine's own copy of kh.mod's
-   memcpy_word_aligned (0x0010021c). Evidence (0x01000188-0x010001f0): while at least 32 bytes remain,
-   two `ldmcs r1!, {r3, r4, r12, lr}` / `stmcs r0!, {...}` pairs copy 32 bytes; the rest of the count is
-   copied by its bits (16, 8, 4 bytes with ldm/stm and ldr/str, then 1 and 2 single bytes); alignment is
-   never checked; rt_memcpy (0x01000c94) also ends with a tail jump here once both pointers are
-   aligned, and branches to its byte tail (0x010001d4). Ghidra's 4th parameter is r3, only a scratch
-   register. Returns the end pointers, as the
-   binary leaves them: r0 the destination's, r1 the source's (FUN_01008c54, moving 0x50-byte elements,
-   returns r0). Callers copy constant tables and structures (0x14-0x154 bytes, multiples of 4). */
+/* GUESS: name. memcpy(destination, source, byteCount) for word-aligned destination and source: the ARM C
+   library's __rt_memcpy_w (ADS / RVCT; __aeabi_memcpy4 in later ABIs), the engine's own copy of kh.mod's
+   memcpy_word_aligned (0x0010021c). Evidence (0x01000188-0x010001f0): while at least 32 bytes remain, two
+   `ldmcs r1!, {r3, r4, r12, lr}` / `stmcs r0!, {...}` pairs copy 32 bytes; the rest of the count is copied
+   by its bits (16, 8, 4 bytes with ldm/stm and ldr/str, then 1 and 2 single bytes); alignment is never
+   checked; rt_memcpy (0x01000c94) also ends with a tail jump here once both pointers are aligned, and
+   branches to its byte tail (0x010001d4). Ghidra's 4th parameter is r3, only a scratch register. Returns
+   the end pointers, as the binary leaves them: r0 the destination's, r1 the source's
+   (swvVertexStageEntryArray_Move, moving 0x50-byte elements, returns r0). Callers copy constant tables and
+   structures (0x14-0x154 bytes, multiples of 4). */
 uint64 swv_memcpy_word_aligned(void *destination,void *source,uint32 byteCount)
 
 {
@@ -1830,7 +1830,7 @@ int FUN_01002c70(int param_1,int param_2)
       }
       iVar2 = *(int *)(param_1 + 0xb8);
       *(int *)(param_1 + 0xb8) = iVar2 + 1;
-      FUN_01027b08(*(int *)(param_1 + 0xb4) + iVar2 * 0x90,local_9c);
+      swvSkinBoneEntry_Copy((uint8 *)(*(int *)(param_1 + 0xb4) + iVar2 * 0x90),(uint8 *)local_9c);
       swvSkinBoneEntry_Destroy((uint8 *)local_9c,0);
       return iVar4;
     }
@@ -2342,14 +2342,17 @@ void FUN_01003604(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
   return;
 }
 
-/* ==== 0x010036A0  (file offset 0x036A0)  FUN_010036a0 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01001EC0 +0xc;
-   written from its disassembly (0x010036a0 - 0x010036a8). Allocates an array of param_2 elements
-   (swv_NewArray, a tail jump; r1 is 0). param_1 (the object) is not read. */
-void * FUN_010036a0(int param_1,int param_2)
+/* ==== 0x010036A0  (file offset 0x036A0)  swvReferencedFlagArray_Allocate ============================= */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0xc of the engine ReferencedFlagArray's vtable 0x01001EC0 (swvReferencedFlagArray_Destroy). GUESS:
+   name. Allocates the items for capacity 4-byte elements (swv_NewArray of capacity * 4, a tail jump; r1 is
+   set to 0, which swv_NewArray does not read); array is not read. Evidence: 0x010036a0 - 0x010036a8 (the
+   size, `mov r1, #0` / `b 0x0102cb54`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+uint32 *swvReferencedFlagArray_Allocate(uint8 *array,int32 capacity)
 
 {
-  return swv_NewArray(param_2 << 2);
+  return (uint32 *)swv_NewArray(capacity << 2);
 }
 
 /* ==== 0x010036AC  (file offset 0x036AC)  swvWordArray_Allocate ======================================= */
@@ -2499,66 +2502,89 @@ uint8 *swvVec3Array_Allocate(uint8 *array,int32 capacity)
                                ADDRESS_OF_swvVec3_Construct_OFFSET + 0x1003784);
 }
 
-/* ==== 0x010037A0  (file offset 0x037A0)  FUN_010037a0 ================================================ */
-void FUN_010037a0(undefined4 param_1,int param_2)
+/* ==== 0x010037A0  (file offset 0x037A0)  swvVertexStageEntryArray_Allocate =========================== */
+/* GUESS: name. Reached only through slot +0xc of the engine VertexStageEntryArray's vtable 0x010024F0.
+   Allocates the items for capacity 0x50-byte entries, with no count word (swv_NewArray of capacity * 0x50;
+   r1 is set to 0, which swv_NewArray does not read) and constructs them (swv_vec_new with the count, 0x50,
+   0 and the entry constructor FUN_01027cfc), whose value, the first entry, is returned (Ghidra and
+   swv21brew.c had made it void). array is not read. Evidence: 0x010037a0 - 0x010037dc (`add r0, r1, r1,
+   lsl #2` / `lsl r0, r0, #4` / `bl 0x0102cb54`, `str r3, [sp]` the constructor, `mov r3, #0` / `mov r2,
+   #0x50` / `bl 0x01000414`, r0 kept; the literal 0x010037e0). Verified against the binary under emulation
+   (unicorn, callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+uint8 *swvVertexStageEntryArray_Allocate(uint8 *array,int32 capacity)
 
 {
-  undefined4 uVar1;
-  
-  uVar1 = swv_NewArray(param_2 * 0x50);
-  swv_vec_new((uint8 *)uVar1,param_2,0x50,0,ADDRESS_OF_FUNCTION_01027cfc_OFFSET + 0x10037c8);
-  return;
+  return swv_vec_new((uint8 *)swv_NewArray(capacity * 0x50),capacity,0x50,0,
+                     ADDRESS_OF_FUNCTION_01027cfc_OFFSET + 0x10037c8);
 }
 
-/* ==== 0x010037E4  (file offset 0x037E4)  FUN_010037e4 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002504 +0xc;
-   written from its disassembly (0x010037e4 - 0x010037ec). Allocates an array of param_2 elements
-   (swv_NewArray, a tail jump; r1 is 0). param_1 (the object) is not read. */
-void * FUN_010037e4(int param_1,int param_2)
+/* ==== 0x010037E4  (file offset 0x037E4)  swvReferenceArray_Allocate ================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0xc of the engine ReferenceArray's vtable 0x01002504 (swvReferenceArray_Destroy). GUESS: name.
+   Allocates the items for capacity 4-byte elements (swv_NewArray of capacity * 4, a tail jump; r1 is set
+   to 0, which swv_NewArray does not read); array is not read. Evidence: 0x010037e4 - 0x010037ec (the size,
+   `mov r1, #0` / `b 0x0102cb54`). Verified against the binary under emulation (unicorn, callees stubbed):
+   5,500 cases with the other 54 functions of its round, the same. */
+uint32 *swvReferenceArray_Allocate(uint8 *array,int32 capacity)
 
 {
-  return swv_NewArray(param_2 << 2);
+  return (uint32 *)swv_NewArray(capacity << 2);
 }
 
-/* ==== 0x010037F0  (file offset 0x037F0)  FUN_010037f0 ================================================ */
-void FUN_010037f0(undefined4 param_1,int param_2)
+/* ==== 0x010037F0  (file offset 0x037F0)  swvClipVertexArray_Allocate ================================= */
+/* GUESS: name. Reached only through slot +0xc of the engine ClipVertexArray's vtable 0x01002518
+   (swvClipVertexArray_Destroy). Allocates the items for capacity 68-byte elements with a 4-byte count word
+   (swv_NewArray of capacity * 68 + 4; r1 is set to 0, which swv_NewArray does not read) and constructs
+   them (swv_vec_new with the count, 68, 1 and the element constructor FUN_01027e90), whose value, the
+   first element, is returned (Ghidra and swv21brew.c had made it void). array is not read. Evidence:
+   0x010037f0 - 0x01003830 (`bl 0x0102cb54`, `str r3, [sp]` the constructor, `mov r3, #1` / `mov r2, #0x44`
+   / `mov r1, r4` / `bl 0x01000414`, r0 kept; the literal 0x01003834). Verified against the binary under
+   emulation (unicorn, callees stubbed): 5,500 cases with the other 54 functions of its round, the
+   same. */
+uint8 *swvClipVertexArray_Allocate(uint8 *array,int32 capacity)
 
 {
-  undefined4 uVar1;
-  
-  uVar1 = swv_NewArray(param_2 * 0x44 + 4);
-  swv_vec_new((uint8 *)uVar1,param_2,0x44,1,ADDRESS_OF_FUNCTION_01027e90_OFFSET + 0x100381c);
-  return;
+  return swv_vec_new((uint8 *)swv_NewArray(capacity * 68 + 4),capacity,0x44,1,
+                     ADDRESS_OF_FUNCTION_01027e90_OFFSET + 0x100381c);
 }
 
-/* ==== 0x01003838  (file offset 0x03838)  FUN_01003838 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x0100252C +0xc;
-   written from its disassembly (0x01003838 - 0x01003840). Allocates an array of param_2 elements
-   (swv_NewArray, a tail jump; r1 is 0). param_1 (the object) is not read. */
-void * FUN_01003838(int param_1,int param_2)
+/* ==== 0x01003838  (file offset 0x03838)  swvAppearanceArray_Allocate ================================= */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0xc of the engine AppearanceArray's vtable 0x0100252C (swvAppearanceArray_Destroy). GUESS: name.
+   Allocates the items for capacity 4-byte elements (swv_NewArray of capacity * 4, a tail jump; r1 is set
+   to 0, which swv_NewArray does not read); array is not read. Evidence: 0x01003838 - 0x01003840 (the size,
+   `mov r1, #0` / `b 0x0102cb54`). Verified against the binary under emulation (unicorn, callees stubbed):
+   5,500 cases with the other 54 functions of its round, the same. */
+uint32 *swvAppearanceArray_Allocate(uint8 *array,int32 capacity)
 
 {
-  return swv_NewArray(param_2 << 2);
+  return (uint32 *)swv_NewArray(capacity << 2);
 }
 
-/* ==== 0x01003844  (file offset 0x03844)  FUN_01003844 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002540 +0xc;
-   written from its disassembly (0x01003844 - 0x0100384c). Allocates an array of param_2 elements
-   (swv_NewArray, a tail jump; r1 is 0). param_1 (the object) is not read. */
-void * FUN_01003844(int param_1,int param_2)
+/* ==== 0x01003844  (file offset 0x03844)  swvCleanupObjectArray_Allocate ============================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0xc of the engine CleanupObjectArray's vtable 0x01002540 (swvCleanupObjectArray_Destroy). GUESS:
+   name. Allocates the items for capacity 4-byte elements (swv_NewArray of capacity * 4, a tail jump; r1 is
+   set to 0, which swv_NewArray does not read); array is not read. Evidence: 0x01003844 - 0x0100384c (the
+   size, `mov r1, #0` / `b 0x0102cb54`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+uint32 *swvCleanupObjectArray_Allocate(uint8 *array,int32 capacity)
 
 {
-  return swv_NewArray(param_2 << 2);
+  return (uint32 *)swv_NewArray(capacity << 2);
 }
 
-/* ==== 0x01003850  (file offset 0x03850)  FUN_01003850 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x0100255C +0xc;
-   written from its disassembly (0x01003850 - 0x01003858). Allocates an array of param_2 elements
-   (swv_NewArray, a tail jump; r1 is 0). param_1 (the object) is not read. */
-void * FUN_01003850(int param_1,int param_2)
+/* ==== 0x01003850  (file offset 0x03850)  swvIndexBufferArray_Allocate ================================ */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0xc of the engine IndexBufferArray's vtable 0x0100255C (swvIndexBufferArray_Destroy). GUESS: name.
+   Allocates the items for capacity 4-byte elements (swv_NewArray of capacity * 4, a tail jump; r1 is set
+   to 0, which swv_NewArray does not read); array is not read. Evidence: 0x01003850 - 0x01003858 (the size,
+   `mov r1, #0` / `b 0x0102cb54`). Verified against the binary under emulation (unicorn, callees stubbed):
+   5,500 cases with the other 54 functions of its round, the same. */
+uint32 *swvIndexBufferArray_Allocate(uint8 *array,int32 capacity)
 
 {
-  return swv_NewArray(param_2 << 2);
+  return (uint32 *)swv_NewArray(capacity << 2);
 }
 
 /* ==== 0x0100385C  (file offset 0x0385C)  swvVertexStageVectorArray_Allocate ========================== */
@@ -2604,25 +2630,48 @@ uint32 *swvM3GObjectTable_Allocate(uint8 *array,int32 capacity)
   return (uint32 *)swv_NewArray(capacity << 2);
 }
 
-/* ==== 0x010038BC  (file offset 0x038BC)  FUN_010038bc ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010025AC +0xc;
-   written from its disassembly (0x010038bc - 0x010038c4). Allocates an array of param_2 elements
-   (swv_NewArray, a tail jump; r1 is 0). param_1 (the object) is not read. */
-void * FUN_010038bc(int param_1,int param_2)
+/* ==== 0x010038BC  (file offset 0x038BC)  swvAnimationTrackArray_Allocate ============================= */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0xc of the engine AnimationTrackArray's vtable 0x010025AC (swvAnimationTrackArray_Destroy). GUESS:
+   name. Allocates the items for capacity 4-byte elements (swv_NewArray of capacity * 4, a tail jump; r1 is
+   set to 0, which swv_NewArray does not read); array is not read. Evidence: 0x010038bc - 0x010038c4 (the
+   size, `mov r1, #0` / `b 0x0102cb54`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+uint32 *swvAnimationTrackArray_Allocate(uint8 *array,int32 capacity)
 
 {
-  return swv_NewArray(param_2 << 2);
+  return (uint32 *)swv_NewArray(capacity << 2);
 }
 
-/* ==== 0x010038C8  (file offset 0x038C8)  FUN_010038c8 ================================================ */
-void FUN_010038c8(undefined4 param_1,int param_2)
+/* ==== 0x010038C8  (file offset 0x038C8)  swvRendererLightArray_Allocate ============================== */
+/* GUESS: name. Reached only through slot +0xc of the engine RendererLightArray's vtable 0x010025C0
+   (swvRendererLightArray_Destroy). Allocates the items for capacity 144-byte elements with a 4-byte count
+   word (swv_NewArray of capacity * 144 + 4; r1 is set to 0, which swv_NewArray does not read) and
+   constructs them (swv_vec_new with the count, 144, 1 and the element constructor FUN_01029110), whose
+   value, the first element, is returned (Ghidra and swv21brew.c had made it void). array is not read.
+   Evidence: 0x010038c8 - 0x01003908 (`bl 0x0102cb54`, `str r3, [sp]` the constructor, `mov r3, #1` / `mov
+   r2, #0x90` / `mov r1, r4` / `bl 0x01000414`, r0 kept; the literal 0x0100390c). Verified against the
+   binary under emulation (unicorn, callees stubbed): 5,500 cases with the other 54 functions of its
+   round, the same. */
+uint8 *swvRendererLightArray_Allocate(uint8 *array,int32 capacity)
 
 {
-  undefined4 uVar1;
-  
-  uVar1 = swv_NewArray(param_2 * 0x90 + 4);
-  swv_vec_new((uint8 *)uVar1,param_2,0x90,1,ADDRESS_OF_FUNCTION_01029110_OFFSET + 0x10038f4);
-  return;
+  return swv_vec_new((uint8 *)swv_NewArray(capacity * 144 + 4),capacity,0x90,1,
+                     ADDRESS_OF_FUNCTION_01029110_OFFSET + 0x10038f4);
+}
+
+/* ==== 0x01003910  (file offset 0x03910)  swvCleanupFrameArray_Allocate =============================== */
+/* A routine Ghidra has no function for, and which swv21brew.c lacked until now
+   (CreateHandWrittenFunctions.java makes it), reached only through slot +0xc of the engine
+   CleanupFrameArray's vtable 0x010025D4 (swvCleanupFrameArray_Destroy). GUESS: name. Allocates the items
+   for capacity frame pointers (swv_NewArray of capacity * 4, a tail jump; r1 is set to 0, which
+   swv_NewArray does not read); array is not read. Evidence: 0x01003910 - 0x01003918 (`lsl r0, r1, #2`,
+   `mov r1, #0` / `b 0x0102cb54`). Verified against the binary under emulation (unicorn, callees stubbed):
+   5,500 cases with the other 54 functions of its round, the same. */
+uint32 *swvCleanupFrameArray_Allocate(uint8 *array,int32 capacity)
+
+{
+  return (uint32 *)swv_NewArray(capacity << 2);
 }
 
 /* ==== 0x0100391C  (file offset 0x0391C)  swvRaySegmentArray_Allocate ================================= */
@@ -2642,29 +2691,34 @@ uint8 *swvRaySegmentArray_Allocate(uint8 *array,int32 capacity)
                      ADDRESS_OF_FUNCTION_01029878_OFFSET + 0x1003944);
 }
 
-/* ==== 0x0100395C  (file offset 0x0395C)  FUN_0100395c ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002600 +0xc;
-   written from its disassembly (0x0100395c - 0x01003968). Allocates an array of param_2 elements
-   (swv_NewArray, a tail jump; r1 is 0). param_1 (the object) is not read. */
-void * FUN_0100395c(int param_1,int param_2)
+/* ==== 0x0100395C  (file offset 0x0395C)  swvSkinBoneArray_Allocate =================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0xc of the engine SkinBoneArray's vtable 0x01002600 (swvSkinBoneArray_Destroy). GUESS: name.
+   Allocates the items for capacity 12-byte elements (swv_NewArray of capacity * 12, a tail jump; r1 is set
+   to 0, which swv_NewArray does not read); array is not read. Evidence: 0x0100395c - 0x01003968 (the size,
+   `mov r1, #0` / `b 0x0102cb54`). Verified against the binary under emulation (unicorn, callees stubbed):
+   5,500 cases with the other 54 functions of its round, the same. */
+uint8 *swvSkinBoneArray_Allocate(uint8 *array,int32 capacity)
 
 {
-  return swv_NewArray(param_2 * 0xc);
+  return (uint8 *)swv_NewArray(capacity * 0xc);
 }
 
-/* ==== 0x0100396C  (file offset 0x0396C)  FUN_0100396c ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002614 +0xc;
-   written from its disassembly (0x0100396c - 0x010039a4). Allocates an array of param_2 0x90-byte
-   elements and constructs them (swv_vec_new with the element constructor), as swvVec3Array_Allocate does.
-   param_1 (the object) is not read. */
-void FUN_0100396c(undefined4 param_1,int param_2)
+/* ==== 0x0100396C  (file offset 0x0396C)  swvSkinBoneEntryArray_Allocate ============================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0xc of the engine SkinBoneEntryArray's vtable 0x01002614 (swvSkinBoneEntryArray_Destroy). GUESS:
+   name. Allocates the items for capacity 144-byte elements with a 4-byte count word (swv_NewArray of
+   capacity * 144 + 4; r1 is set to 0, which swv_NewArray does not read) and constructs them (swv_vec_new
+   with the count, 144, 1 and the element constructor FUN_010298b4), whose value, the first element, is
+   returned (Ghidra and swv21brew.c had made it void). array is not read. Evidence: 0x0100396c - 0x010039a4
+   (`bl 0x0102cb54`, `str r3, [sp]` the constructor, `mov r3, #1` / `mov r2, #0x90` / `mov r1, r4` / `bl
+   0x01000414`, r0 kept; the literal 0x010039a8). Verified against the binary under emulation (unicorn,
+   callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+uint8 *swvSkinBoneEntryArray_Allocate(uint8 *array,int32 capacity)
 
 {
-  undefined4 uVar1;
-
-  uVar1 = swv_NewArray(param_2 * 0x90 + 4);
-  swv_vec_new((uint8 *)uVar1,param_2,0x90,1,ADDRESS_OF_FUNCTION_010298b4_OFFSET + 0x1003994);
-  return;
+  return swv_vec_new((uint8 *)swv_NewArray(capacity * 144 + 4),capacity,0x90,1,
+                     ADDRESS_OF_FUNCTION_010298b4_OFFSET + 0x1003994);
 }
 
 /* ==== 0x010039AC  (file offset 0x039AC)  swvUserParameterArray_Allocate ============================== */
@@ -2680,29 +2734,35 @@ uint8 *swvUserParameterArray_Allocate(uint8 *array,int32 capacity)
   return (uint8 *)swv_NewArray(capacity * 0xc);
 }
 
-/* ==== 0x010039BC  (file offset 0x039BC)  FUN_010039bc ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x0100263C +0xc;
-   written from its disassembly (0x010039bc - 0x010039f8). Allocates an array of param_2 0x4c-byte
-   elements and constructs them (swv_vec_new with the element constructor), as swvVec3Array_Allocate does.
-   param_1 (the object) is not read. */
-void FUN_010039bc(undefined4 param_1,int param_2)
+/* ==== 0x010039BC  (file offset 0x039BC)  swvSkinBoneSetArray_Allocate ================================ */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0xc of the engine SkinBoneSetArray's vtable 0x0100263C (swvSkinBoneSetArray_Destroy). GUESS: name.
+   Allocates the items for capacity 76-byte elements with a 4-byte count word (swv_NewArray of capacity *
+   76 + 4; r1 is set to 0, which swv_NewArray does not read) and constructs them (swv_vec_new with the
+   count, 76, 1 and the element constructor FUN_010298e0), whose value, the first element, is returned
+   (Ghidra and swv21brew.c had made it void). array is not read. Evidence: 0x010039bc - 0x010039f8 (`bl
+   0x0102cb54`, `str r3, [sp]` the constructor, `mov r3, #1` / `mov r2, #0x4c` / `mov r1, r4` / `bl
+   0x01000414`, r0 kept; the literal 0x010039fc). Verified against the binary under emulation (unicorn,
+   callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+uint8 *swvSkinBoneSetArray_Allocate(uint8 *array,int32 capacity)
 
 {
-  undefined4 uVar1;
-
-  uVar1 = swv_NewArray(param_2 * 0x4c + 4);
-  swv_vec_new((uint8 *)uVar1,param_2,0x4c,1,ADDRESS_OF_FUNCTION_010298e0_OFFSET + 0x10039e8);
-  return;
+  return swv_vec_new((uint8 *)swv_NewArray(capacity * 76 + 4),capacity,0x4c,1,
+                     ADDRESS_OF_FUNCTION_010298e0_OFFSET + 0x10039e8);
 }
 
-/* ==== 0x01003A00  (file offset 0x03A00)  FUN_01003a00 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtables at 0x01002438 +0x30,
-   0x01002650 +0xc; written from its disassembly (0x01003a00 - 0x01003a0c). Allocates an array of
-   param_2 elements (swv_NewArray, a tail jump; r1 is 0). param_1 (the object) is not read. */
-void * FUN_01003a00(int param_1,int param_2)
+/* ==== 0x01003A00  (file offset 0x03A00)  swvRenderList_Allocate ====================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0xc of the engine RenderList's vtable 0x01002650 (swvRenderList_Destroy) (and slot +0x30 of the
+   vtable 0x01002438, the M3G reader's second table). GUESS: name. Allocates the items for capacity 20-byte
+   elements (swv_NewArray of capacity * 20, a tail jump; r1 is set to 0, which swv_NewArray does not read);
+   array is not read. Evidence: 0x01003a00 - 0x01003a0c (the size, `mov r1, #0` / `b 0x0102cb54`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 5,500 cases with the other 54
+   functions of its round, the same. */
+uint8 *swvRenderList_Allocate(uint8 *array,int32 capacity)
 
 {
-  return swv_NewArray(param_2 * 0x14);
+  return (uint8 *)swv_NewArray(capacity * 0x14);
 }
 
 /* ==== 0x01003A10  (file offset 0x03A10)  swvAlignmentTrackerArray_Allocate =========================== */
@@ -6576,34 +6636,37 @@ void swvAlignmentTracker_SetReference(uint8 *tracker,uint8 *reference)
   FUN_01023184((int *)(tracker + 8),0);
 }
 
-/* ==== 0x01008754  (file offset 0x08754)  FUN_01008754 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01001EC0 +0x8;
-   written from its disassembly (0x01008754 - 0x010087a8). Moves `count` elements of 4 bytes from src to
-   dst (GUESS: an array traits method): when the two ranges do not overlap with one memory copy
-   (thunk_swv_memcpy, a tail jump), otherwise element by element, back to front when dst is above src.
-   param_1 (the object) is not read. */
-void FUN_01008754(int param_1,uint32 *src,uint32 *dst,int32 count)
+/* ==== 0x01008754  (file offset 0x08754)  swvReferencedFlagArray_Move ================================= */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x8 of the engine ReferencedFlagArray's vtable 0x01001EC0 (swvReferencedFlagArray_Destroy). GUESS:
+   name. Moves count 4-byte elements from source to destination (array is not read): when the two ranges do
+   not overlap with one memory copy (thunk_swv_memcpy, a tail jump at 0x01008774), otherwise element by
+   element, back to front when destination is above source. r0 is left as the copy or the loop leaves it,
+   hence void. Evidence: 0x01008754 - 0x010087a8 (`bls` / `b 0x01039dec`, the two loops). Verified against
+   the binary under emulation (unicorn, callees stubbed): 5,500 cases with the other 54 functions of
+   its round, the same. */
+void swvReferencedFlagArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count)
 
 {
-  uint32 *srcEnd = src + count;
-  uint32 *dstEnd = dst + count;
+  uint32 *sourceEnd = source + count;
+  uint32 *destinationEnd = destination + count;
 
-  if (dstEnd <= src || srcEnd <= dst) {
-    thunk_swv_memcpy(dst,src,count * 4);
+  if (destinationEnd <= source || sourceEnd <= destination) {
+    thunk_swv_memcpy(destination,source,count * 4);
     return;
   }
-  if (src < dst) {
-    while (srcEnd != src) {
-      srcEnd = srcEnd - 1;
-      dstEnd = dstEnd - 1;
-      *dstEnd = *srcEnd;
+  if (source < destination) {
+    while (sourceEnd != source) {
+      sourceEnd = sourceEnd - 1;
+      destinationEnd = destinationEnd - 1;
+      *destinationEnd = *sourceEnd;
     }
   }
-  else if (src != dst) {
-    while (src != srcEnd) {
-      *dst = *src;
-      dst = dst + 1;
-      src = src + 1;
+  else if (source != destination) {
+    while (source != sourceEnd) {
+      *destination = *source;
+      destination = destination + 1;
+      source = source + 1;
     }
   }
 }
@@ -7008,216 +7071,230 @@ void swvVec3Array_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count
   }
 }
 
-/* ==== 0x01008C54  (file offset 0x08C54)  FUN_01008c54 ================================================ */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-uint FUN_01008c54(undefined4 param_1,uint param_2,uint param_3,int param_4)
-
-{
-  uint uVar1;
-  uint unaff_r4;
-  uint uVar2;
-  bool bVar3;
-  bool bVar4;
-  
-  uVar2 = param_3 + param_4 * 0x50;
-  bVar4 = param_2 <= uVar2;
-  bVar3 = uVar2 == param_2;
-  if (bVar4 && !bVar3) {
-    unaff_r4 = param_2 + param_4 * 0x50;
-    bVar4 = param_3 <= unaff_r4;
-    bVar3 = unaff_r4 == param_3;
-  }
-  if (!bVar4 || bVar3) {
-    /* the binary: a tail jump to the thunk (Ghidra had merged it, swv_memcpy and rt_memcpy) */
-    thunk_swv_memcpy(param_3,param_2,param_4 * 0x50);
-    return param_3;
-  }
-  if (param_2 < param_3) {
-    if (unaff_r4 != param_2) {
-      do {
-        unaff_r4 = unaff_r4 - 0x50;
-        uVar2 = uVar2 - 0x50;
-        uVar1 = swv_memcpy_word_aligned(uVar2,unaff_r4,0x50).low;   /* r0: the destination's end */
-      } while (unaff_r4 != param_2);
-      return uVar1;
-    }
-    return param_3;
-  }
-  if (param_3 < param_2) {
-    if (param_2 != unaff_r4) {
-      do {
-        uVar1 = param_2 + 0x50;
-        uVar2 = swv_memcpy_word_aligned(param_3,param_2,0x50).low;   /* r0: the destination's end */
-        param_2 = uVar1;
-        param_3 = param_3 + 0x50;
-      } while (uVar1 != unaff_r4);
-      return uVar2;
-    }
-    return param_3;
-  }
-  return param_3;
-}
-
-/* ==== 0x01008CEC  (file offset 0x08CEC)  FUN_01008cec ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002504 +0x8;
-   written from its disassembly (0x01008cec - 0x01008d40). Moves `count` elements of 4 bytes from src to
-   dst (GUESS: an array traits method): when the two ranges do not overlap with one memory copy
-   (thunk_swv_memcpy, a tail jump), otherwise element by element, back to front when dst is above src.
-   param_1 (the object) is not read. */
-void FUN_01008cec(int param_1,uint32 *src,uint32 *dst,int32 count)
+/* ==== 0x01008C54  (file offset 0x08C54)  swvVertexStageEntryArray_Move =============================== */
+/* GUESS: name. Reached only through slot +0x8 of the engine VertexStageEntryArray's vtable 0x010024F0
+   (swvVertexStageEntryArray_Destroy). Moves count 0x50-byte entries from source to destination (array is
+   not read): when the two ranges do not overlap with one memory copy (thunk_swv_memcpy, a tail jump at
+   0x01008c84), otherwise an entry at a time with swv_memcpy_word_aligned, back to front when destination
+   is above source. r0 is left as the copy or the last swv_memcpy_word_aligned leaves it, hence void
+   (Ghidra and swv21brew.c had returned it). Evidence: 0x01008c54 - 0x01008ce8 (`bls 0x01039dec`, the two
+   loops with `mov r2, #0x50` / `bl 0x01000188`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+void swvVertexStageEntryArray_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count)
 
 {
-  uint32 *srcEnd = src + count;
-  uint32 *dstEnd = dst + count;
+  uint8 *sourceEnd = source + count * 0x50;
+  uint8 *destinationEnd = destination + count * 0x50;
 
-  if (dstEnd <= src || srcEnd <= dst) {
-    thunk_swv_memcpy(dst,src,count * 4);
+  if (destinationEnd <= source || sourceEnd <= destination) {
+    thunk_swv_memcpy(destination,source,count * 0x50);
     return;
   }
-  if (src < dst) {
-    while (srcEnd != src) {
-      srcEnd = srcEnd - 1;
-      dstEnd = dstEnd - 1;
-      *dstEnd = *srcEnd;
+  if (source < destination) {
+    while (sourceEnd != source) {
+      sourceEnd = sourceEnd - 0x50;
+      destinationEnd = destinationEnd - 0x50;
+      swv_memcpy_word_aligned(destinationEnd,sourceEnd,0x50);
     }
   }
-  else if (src != dst) {
-    while (src != srcEnd) {
-      *dst = *src;
-      dst = dst + 1;
-      src = src + 1;
+  else if (source != destination) {
+    while (source != sourceEnd) {
+      swv_memcpy_word_aligned(destination,source,0x50);
+      destination = destination + 0x50;
+      source = source + 0x50;
     }
   }
 }
 
-/* ==== 0x01008D44  (file offset 0x08D44)  FUN_01008d44 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002518 +0x8;
-   written from its disassembly (0x01008d44 - 0x01008e40). Moves `count` elements of 68 bytes from src
-   to dst (GUESS: an array traits method): when the two ranges do not overlap with one memory copy
-   (thunk_swv_memcpy, a tail jump), otherwise a word at a time, back to front when dst is above src.
-   param_1 (the object) is not read. */
-void FUN_01008d44(int param_1,uint8 *src,uint8 *dst,int32 count)
+/* ==== 0x01008CEC  (file offset 0x08CEC)  swvReferenceArray_Move ====================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x8 of the engine ReferenceArray's vtable 0x01002504 (swvReferenceArray_Destroy). GUESS: name.
+   Moves count 4-byte elements from source to destination (array is not read): when the two ranges do not
+   overlap with one memory copy (thunk_swv_memcpy, a tail jump at 0x01008d0c), otherwise element by
+   element, back to front when destination is above source. r0 is left as the copy or the loop leaves it,
+   hence void. Evidence: 0x01008cec - 0x01008d40 (`bls` / `b 0x01039dec`, the two loops). Verified against
+   the binary under emulation (unicorn, callees stubbed): 5,500 cases with the other 54 functions of
+   its round, the same. */
+void swvReferenceArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count)
 
 {
-  uint8 *srcEnd = src + count * 68;
-  uint8 *dstEnd = dst + count * 68;
+  uint32 *sourceEnd = source + count;
+  uint32 *destinationEnd = destination + count;
+
+  if (destinationEnd <= source || sourceEnd <= destination) {
+    thunk_swv_memcpy(destination,source,count * 4);
+    return;
+  }
+  if (source < destination) {
+    while (sourceEnd != source) {
+      sourceEnd = sourceEnd - 1;
+      destinationEnd = destinationEnd - 1;
+      *destinationEnd = *sourceEnd;
+    }
+  }
+  else if (source != destination) {
+    while (source != sourceEnd) {
+      *destination = *source;
+      destination = destination + 1;
+      source = source + 1;
+    }
+  }
+}
+
+/* ==== 0x01008D44  (file offset 0x08D44)  swvClipVertexArray_Move ===================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x8 of the engine ClipVertexArray's vtable 0x01002518 (swvClipVertexArray_Destroy). GUESS: name.
+   Moves count 68-byte elements from source to destination (array is not read): when the two ranges do not
+   overlap with one memory copy (thunk_swv_memcpy, a tail jump at 0x01008d74), otherwise the 17 words of
+   each element in groups, each read before it is written (the binary's single words for the first three,
+   then ldm / stm of 4, 4, 4 and 2 registers: an overlap smaller than an element gives what the binary
+   gives), back to front when destination is above source. r0 is left as the copy or the loop leaves it,
+   hence void. Evidence: 0x01008d44 - 0x01008e40 (`bls` / `b 0x01039dec`, the two loops). Verified against
+   the binary under emulation (unicorn, callees stubbed): 5,500 cases with the other 54 functions of
+   its round, the same. */
+void swvClipVertexArray_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count)
+
+{
+  uint8 *sourceEnd = source + count * 68;
+  uint8 *destinationEnd = destination + count * 68;
+  uint32 element[4];
   int32 k;
+  int32 j;
+  int32 n;
 
-  if (dstEnd <= src || srcEnd <= dst) {
-    thunk_swv_memcpy(dst,src,count * 68);
+  if (destinationEnd <= source || sourceEnd <= destination) {
+    thunk_swv_memcpy(destination,source,count * 68);
     return;
   }
-  if (src < dst) {
-    while (srcEnd != src) {
-      srcEnd = srcEnd - 68;
-      dstEnd = dstEnd - 68;
-      for (k = 0; k < 17; k++)
-        ((uint32 *)dstEnd)[k] = ((uint32 *)srcEnd)[k];
+  if (source < destination) {
+    while (sourceEnd != source) {
+      sourceEnd = sourceEnd - 68;
+      destinationEnd = destinationEnd - 68;
+      for (k = 0; k < 17; k += n) {
+        n = k < 3 ? 1 : (k < 15 ? 4 : 2);
+        for (j = 0; j < n; j++)
+          element[j] = ((uint32 *)sourceEnd)[k + j];
+        for (j = 0; j < n; j++)
+          ((uint32 *)destinationEnd)[k + j] = element[j];
+      }
     }
   }
-  else if (src != dst) {
-    while (src != srcEnd) {
-      for (k = 0; k < 17; k++)
-        ((uint32 *)dst)[k] = ((uint32 *)src)[k];
-      dst = dst + 68;
-      src = src + 68;
+  else if (source != destination) {
+    while (source != sourceEnd) {
+      for (k = 0; k < 17; k += n) {
+        n = k < 3 ? 1 : (k < 15 ? 4 : 2);
+        for (j = 0; j < n; j++)
+          element[j] = ((uint32 *)source)[k + j];
+        for (j = 0; j < n; j++)
+          ((uint32 *)destination)[k + j] = element[j];
+      }
+      destination = destination + 68;
+      source = source + 68;
     }
   }
 }
 
-/* ==== 0x01008E44  (file offset 0x08E44)  FUN_01008e44 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x0100252C +0x8;
-   written from its disassembly (0x01008e44 - 0x01008e98). Moves `count` elements of 4 bytes from src to
-   dst (GUESS: an array traits method): when the two ranges do not overlap with one memory copy
-   (thunk_swv_memcpy, a tail jump), otherwise element by element, back to front when dst is above src.
-   param_1 (the object) is not read. */
-void FUN_01008e44(int param_1,uint32 *src,uint32 *dst,int32 count)
+/* ==== 0x01008E44  (file offset 0x08E44)  swvAppearanceArray_Move ===================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x8 of the engine AppearanceArray's vtable 0x0100252C (swvAppearanceArray_Destroy). GUESS: name.
+   Moves count 4-byte elements from source to destination (array is not read): when the two ranges do not
+   overlap with one memory copy (thunk_swv_memcpy, a tail jump at 0x01008e64), otherwise element by
+   element, back to front when destination is above source. r0 is left as the copy or the loop leaves it,
+   hence void. Evidence: 0x01008e44 - 0x01008e98 (`bls` / `b 0x01039dec`, the two loops). Verified against
+   the binary under emulation (unicorn, callees stubbed): 5,500 cases with the other 54 functions of
+   its round, the same. */
+void swvAppearanceArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count)
 
 {
-  uint32 *srcEnd = src + count;
-  uint32 *dstEnd = dst + count;
+  uint32 *sourceEnd = source + count;
+  uint32 *destinationEnd = destination + count;
 
-  if (dstEnd <= src || srcEnd <= dst) {
-    thunk_swv_memcpy(dst,src,count * 4);
+  if (destinationEnd <= source || sourceEnd <= destination) {
+    thunk_swv_memcpy(destination,source,count * 4);
     return;
   }
-  if (src < dst) {
-    while (srcEnd != src) {
-      srcEnd = srcEnd - 1;
-      dstEnd = dstEnd - 1;
-      *dstEnd = *srcEnd;
+  if (source < destination) {
+    while (sourceEnd != source) {
+      sourceEnd = sourceEnd - 1;
+      destinationEnd = destinationEnd - 1;
+      *destinationEnd = *sourceEnd;
     }
   }
-  else if (src != dst) {
-    while (src != srcEnd) {
-      *dst = *src;
-      dst = dst + 1;
-      src = src + 1;
+  else if (source != destination) {
+    while (source != sourceEnd) {
+      *destination = *source;
+      destination = destination + 1;
+      source = source + 1;
     }
   }
 }
 
-/* ==== 0x01008E9C  (file offset 0x08E9C)  FUN_01008e9c ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002540 +0x8;
-   written from its disassembly (0x01008e9c - 0x01008ef0). Moves `count` elements of 4 bytes from src to
-   dst (GUESS: an array traits method): when the two ranges do not overlap with one memory copy
-   (thunk_swv_memcpy, a tail jump), otherwise element by element, back to front when dst is above src.
-   param_1 (the object) is not read. */
-void FUN_01008e9c(int param_1,uint32 *src,uint32 *dst,int32 count)
+/* ==== 0x01008E9C  (file offset 0x08E9C)  swvCleanupObjectArray_Move ================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x8 of the engine CleanupObjectArray's vtable 0x01002540 (swvCleanupObjectArray_Destroy). GUESS:
+   name. Moves count 4-byte elements from source to destination (array is not read): when the two ranges do
+   not overlap with one memory copy (thunk_swv_memcpy, a tail jump at 0x01008ebc), otherwise element by
+   element, back to front when destination is above source. r0 is left as the copy or the loop leaves it,
+   hence void. Evidence: 0x01008e9c - 0x01008ef0 (`bls` / `b 0x01039dec`, the two loops). Verified against
+   the binary under emulation (unicorn, callees stubbed): 5,500 cases with the other 54 functions of
+   its round, the same. */
+void swvCleanupObjectArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count)
 
 {
-  uint32 *srcEnd = src + count;
-  uint32 *dstEnd = dst + count;
+  uint32 *sourceEnd = source + count;
+  uint32 *destinationEnd = destination + count;
 
-  if (dstEnd <= src || srcEnd <= dst) {
-    thunk_swv_memcpy(dst,src,count * 4);
+  if (destinationEnd <= source || sourceEnd <= destination) {
+    thunk_swv_memcpy(destination,source,count * 4);
     return;
   }
-  if (src < dst) {
-    while (srcEnd != src) {
-      srcEnd = srcEnd - 1;
-      dstEnd = dstEnd - 1;
-      *dstEnd = *srcEnd;
+  if (source < destination) {
+    while (sourceEnd != source) {
+      sourceEnd = sourceEnd - 1;
+      destinationEnd = destinationEnd - 1;
+      *destinationEnd = *sourceEnd;
     }
   }
-  else if (src != dst) {
-    while (src != srcEnd) {
-      *dst = *src;
-      dst = dst + 1;
-      src = src + 1;
+  else if (source != destination) {
+    while (source != sourceEnd) {
+      *destination = *source;
+      destination = destination + 1;
+      source = source + 1;
     }
   }
 }
 
-/* ==== 0x01008EF4  (file offset 0x08EF4)  FUN_01008ef4 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x0100255C +0x8;
-   written from its disassembly (0x01008ef4 - 0x01008f48). Moves `count` elements of 4 bytes from src to
-   dst (GUESS: an array traits method): when the two ranges do not overlap with one memory copy
-   (thunk_swv_memcpy, a tail jump), otherwise element by element, back to front when dst is above src.
-   param_1 (the object) is not read. */
-void FUN_01008ef4(int param_1,uint32 *src,uint32 *dst,int32 count)
+/* ==== 0x01008EF4  (file offset 0x08EF4)  swvIndexBufferArray_Move ==================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x8 of the engine IndexBufferArray's vtable 0x0100255C (swvIndexBufferArray_Destroy). GUESS: name.
+   Moves count 4-byte elements from source to destination (array is not read): when the two ranges do not
+   overlap with one memory copy (thunk_swv_memcpy, a tail jump at 0x01008f14), otherwise element by
+   element, back to front when destination is above source. r0 is left as the copy or the loop leaves it,
+   hence void. Evidence: 0x01008ef4 - 0x01008f48 (`bls` / `b 0x01039dec`, the two loops). Verified against
+   the binary under emulation (unicorn, callees stubbed): 5,500 cases with the other 54 functions of
+   its round, the same. */
+void swvIndexBufferArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count)
 
 {
-  uint32 *srcEnd = src + count;
-  uint32 *dstEnd = dst + count;
+  uint32 *sourceEnd = source + count;
+  uint32 *destinationEnd = destination + count;
 
-  if (dstEnd <= src || srcEnd <= dst) {
-    thunk_swv_memcpy(dst,src,count * 4);
+  if (destinationEnd <= source || sourceEnd <= destination) {
+    thunk_swv_memcpy(destination,source,count * 4);
     return;
   }
-  if (src < dst) {
-    while (srcEnd != src) {
-      srcEnd = srcEnd - 1;
-      dstEnd = dstEnd - 1;
-      *dstEnd = *srcEnd;
+  if (source < destination) {
+    while (sourceEnd != source) {
+      sourceEnd = sourceEnd - 1;
+      destinationEnd = destinationEnd - 1;
+      *destinationEnd = *sourceEnd;
     }
   }
-  else if (src != dst) {
-    while (src != srcEnd) {
-      *dst = *src;
-      dst = dst + 1;
-      src = src + 1;
+  else if (source != destination) {
+    while (source != sourceEnd) {
+      *destination = *source;
+      destination = destination + 1;
+      source = source + 1;
     }
   }
 }
@@ -7330,72 +7407,122 @@ void swvM3GObjectTable_Move(uint8 *array,uint32 *source,uint32 *destination,int3
   }
 }
 
-/* ==== 0x010090A4  (file offset 0x090A4)  FUN_010090a4 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010025AC +0x8;
-   written from its disassembly (0x010090a4 - 0x010090f8). Moves `count` elements of 4 bytes from src to
-   dst (GUESS: an array traits method): when the two ranges do not overlap with one memory copy
-   (thunk_swv_memcpy, a tail jump), otherwise element by element, back to front when dst is above src.
-   param_1 (the object) is not read. */
-void FUN_010090a4(int param_1,uint32 *src,uint32 *dst,int32 count)
+/* ==== 0x010090A4  (file offset 0x090A4)  swvAnimationTrackArray_Move ================================= */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x8 of the engine AnimationTrackArray's vtable 0x010025AC (swvAnimationTrackArray_Destroy). GUESS:
+   name. Moves count 4-byte elements from source to destination (array is not read): when the two ranges do
+   not overlap with one memory copy (thunk_swv_memcpy, a tail jump at 0x010090c4), otherwise element by
+   element, back to front when destination is above source. r0 is left as the copy or the loop leaves it,
+   hence void. Evidence: 0x010090a4 - 0x010090f8 (`bls` / `b 0x01039dec`, the two loops). Verified against
+   the binary under emulation (unicorn, callees stubbed): 5,500 cases with the other 54 functions of
+   its round, the same. */
+void swvAnimationTrackArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count)
 
 {
-  uint32 *srcEnd = src + count;
-  uint32 *dstEnd = dst + count;
+  uint32 *sourceEnd = source + count;
+  uint32 *destinationEnd = destination + count;
 
-  if (dstEnd <= src || srcEnd <= dst) {
-    thunk_swv_memcpy(dst,src,count * 4);
+  if (destinationEnd <= source || sourceEnd <= destination) {
+    thunk_swv_memcpy(destination,source,count * 4);
     return;
   }
-  if (src < dst) {
-    while (srcEnd != src) {
-      srcEnd = srcEnd - 1;
-      dstEnd = dstEnd - 1;
-      *dstEnd = *srcEnd;
+  if (source < destination) {
+    while (sourceEnd != source) {
+      sourceEnd = sourceEnd - 1;
+      destinationEnd = destinationEnd - 1;
+      *destinationEnd = *sourceEnd;
     }
   }
-  else if (src != dst) {
-    while (src != srcEnd) {
-      *dst = *src;
-      dst = dst + 1;
-      src = src + 1;
+  else if (source != destination) {
+    while (source != sourceEnd) {
+      *destination = *source;
+      destination = destination + 1;
+      source = source + 1;
     }
   }
 }
 
-/* ==== 0x010090FC  (file offset 0x090FC)  FUN_010090fc ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010025C0 +0x8;
-   written from its disassembly (0x010090fc - 0x01009248). Moves `count` elements of 0x90 bytes from src
-   to dst (GUESS: an array traits method): when the two ranges do not overlap with one memory copy
-   (thunk_swv_memcpy, a tail jump), otherwise element by element, back to front when dst is above src:
-   the first 0x40 bytes a word at a time, the other 0x50 with swv_memcpy_word_aligned. param_1 (the
-   object) is not read. */
-void FUN_010090fc(int param_1,uint8 *src,uint8 *dst,int32 count)
+/* ==== 0x010090FC  (file offset 0x090FC)  swvRendererLightArray_Move ================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x8 of the engine RendererLightArray's vtable 0x010025C0 (swvRendererLightArray_Destroy). GUESS:
+   name. Moves count 144-byte elements from source to destination (array is not read): when the two ranges
+   do not overlap with one memory copy (thunk_swv_memcpy, a tail jump at 0x0100912c), otherwise element by
+   element (the first 7 words read together before they are written, the binary's ldm / stm, then the next
+   9 a word at a time, the other 0x50 with swv_memcpy_word_aligned), back to front when destination is
+   above source. r0 is left as the copy or the loop leaves it, hence void. Evidence: 0x010090fc -
+   0x01009248 (`bls` / `b 0x01039dec`, the two loops). Verified against the binary under emulation
+   (unicorn, callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+void swvRendererLightArray_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count)
 
 {
-  uint8 *srcEnd = src + count * 0x90;
-  uint8 *dstEnd = dst + count * 0x90;
+  uint8 *sourceEnd = source + count * 0x90;
+  uint8 *destinationEnd = destination + count * 0x90;
+  uint32 element[7];
   int32 k;
 
-  if (dstEnd <= src || srcEnd <= dst) {
-    thunk_swv_memcpy(dst,src,count * 0x90);
+  if (destinationEnd <= source || sourceEnd <= destination) {
+    thunk_swv_memcpy(destination,source,count * 0x90);
     return;
   }
-  if (src < dst) {
-    while (srcEnd != src) {
-      srcEnd = srcEnd - 0x90;
-      dstEnd = dstEnd - 0x90;
-      for (k = 0; k < 0x10; k++)
-        ((uint32 *)dstEnd)[k] = ((uint32 *)srcEnd)[k];
-      swv_memcpy_word_aligned(dstEnd + 0x40,srcEnd + 0x40,0x50);
+  if (source < destination) {
+    while (sourceEnd != source) {
+      sourceEnd = sourceEnd - 0x90;
+      destinationEnd = destinationEnd - 0x90;
+      for (k = 0; k < 7; k++)
+        element[k] = ((uint32 *)sourceEnd)[k];
+      for (k = 0; k < 7; k++)
+        ((uint32 *)destinationEnd)[k] = element[k];
+      for (k = 7; k < 0x10; k++)
+        ((uint32 *)destinationEnd)[k] = ((uint32 *)sourceEnd)[k];
+      swv_memcpy_word_aligned(destinationEnd + 0x40,sourceEnd + 0x40,0x50);
     }
   }
-  else if (src != dst) {
-    while (src != srcEnd) {
-      for (k = 0; k < 0x10; k++)
-        ((uint32 *)dst)[k] = ((uint32 *)src)[k];
-      swv_memcpy_word_aligned(dst + 0x40,src + 0x40,0x50);
-      dst = dst + 0x90;
-      src = src + 0x90;
+  else if (source != destination) {
+    while (source != sourceEnd) {
+      for (k = 0; k < 7; k++)
+        element[k] = ((uint32 *)source)[k];
+      for (k = 0; k < 7; k++)
+        ((uint32 *)destination)[k] = element[k];
+      for (k = 7; k < 0x10; k++)
+        ((uint32 *)destination)[k] = ((uint32 *)source)[k];
+      swv_memcpy_word_aligned(destination + 0x40,source + 0x40,0x50);
+      destination = destination + 0x90;
+      source = source + 0x90;
+    }
+  }
+}
+
+/* ==== 0x0100924C  (file offset 0x0924C)  swvCleanupFrameArray_Move =================================== */
+/* A routine Ghidra has no function for, and which swv21brew.c lacked until now
+   (CreateHandWrittenFunctions.java makes it), reached only through slot +0x8 of the engine
+   CleanupFrameArray's vtable 0x010025D4 (swvCleanupFrameArray_Destroy). GUESS: name. Moves count frame
+   pointers from source to destination (array is not read): when the two ranges do not overlap with one
+   memory copy (thunk_swv_memcpy, a tail jump at 0x0100926c), otherwise element by element, back to front
+   when destination is above source. r0 is left as the copy or the loop leaves it, hence void. Evidence:
+   0x0100924c - 0x010092a0 (`bls 0x01039dec`, the two loops). Verified against the binary under emulation
+   (unicorn, callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+void swvCleanupFrameArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count)
+
+{
+  uint32 *sourceEnd = source + count;
+  uint32 *destinationEnd = destination + count;
+
+  if (destinationEnd <= source || sourceEnd <= destination) {
+    thunk_swv_memcpy(destination,source,count * 4);
+    return;
+  }
+  if (source < destination) {
+    while (sourceEnd != source) {
+      sourceEnd = sourceEnd - 1;
+      destinationEnd = destinationEnd - 1;
+      *destinationEnd = *sourceEnd;
+    }
+  }
+  else if (source != destination) {
+    while (source != sourceEnd) {
+      *destination = *source;
+      destination = destination + 1;
+      source = source + 1;
     }
   }
 }
@@ -7435,69 +7562,81 @@ void swvRaySegmentArray_Move(uint8 *array,uint8 *source,uint8 *destination,int32
   }
 }
 
-/* ==== 0x0100932C  (file offset 0x0932C)  FUN_0100932c ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002600 +0x8;
-   written from its disassembly (0x0100932c - 0x010093ac). Moves `count` elements of 12 bytes from src
-   to dst (GUESS: an array traits method): when the two ranges do not overlap with one memory copy
-   (thunk_swv_memcpy, a tail jump), otherwise a word at a time, back to front when dst is above src.
-   param_1 (the object) is not read. */
-void FUN_0100932c(int param_1,uint8 *src,uint8 *dst,int32 count)
+/* ==== 0x0100932C  (file offset 0x0932C)  swvSkinBoneArray_Move ======================================= */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x8 of the engine SkinBoneArray's vtable 0x01002600 (swvSkinBoneArray_Destroy). GUESS: name. Moves
+   count 12-byte elements from source to destination (array is not read): when the two ranges do not
+   overlap with one memory copy (thunk_swv_memcpy, a tail jump at 0x01009354), otherwise a whole element at
+   a time (read before it is written, the binary's ldm / stm of 3 registers: an overlap smaller than an
+   element gives what the binary gives), back to front when destination is above source. r0 is left as the
+   copy or the loop leaves it, hence void. Evidence: 0x0100932c - 0x010093ac (`bls` / `b 0x01039dec`, the
+   two loops). Verified against the binary under emulation (unicorn, callees stubbed): 5,500 cases with
+   the other 54 functions of its round, the same. */
+void swvSkinBoneArray_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count)
 
 {
-  uint8 *srcEnd = src + count * 12;
-  uint8 *dstEnd = dst + count * 12;
+  uint8 *sourceEnd = source + count * 12;
+  uint8 *destinationEnd = destination + count * 12;
+  uint32 element[3];
   int32 k;
 
-  if (dstEnd <= src || srcEnd <= dst) {
-    thunk_swv_memcpy(dst,src,count * 12);
+  if (destinationEnd <= source || sourceEnd <= destination) {
+    thunk_swv_memcpy(destination,source,count * 12);
     return;
   }
-  if (src < dst) {
-    while (srcEnd != src) {
-      srcEnd = srcEnd - 12;
-      dstEnd = dstEnd - 12;
+  if (source < destination) {
+    while (sourceEnd != source) {
+      sourceEnd = sourceEnd - 12;
+      destinationEnd = destinationEnd - 12;
       for (k = 0; k < 3; k++)
-        ((uint32 *)dstEnd)[k] = ((uint32 *)srcEnd)[k];
+        element[k] = ((uint32 *)sourceEnd)[k];
+      for (k = 0; k < 3; k++)
+        ((uint32 *)destinationEnd)[k] = element[k];
     }
   }
-  else if (src != dst) {
-    while (src != srcEnd) {
+  else if (source != destination) {
+    while (source != sourceEnd) {
       for (k = 0; k < 3; k++)
-        ((uint32 *)dst)[k] = ((uint32 *)src)[k];
-      dst = dst + 12;
-      src = src + 12;
+        element[k] = ((uint32 *)source)[k];
+      for (k = 0; k < 3; k++)
+        ((uint32 *)destination)[k] = element[k];
+      destination = destination + 12;
+      source = source + 12;
     }
   }
 }
 
-/* ==== 0x010093B0  (file offset 0x093B0)  FUN_010093b0 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002614 +0x8;
-   written from its disassembly (0x010093b0 - 0x01009434). Moves `count` elements of 144 bytes from src
-   to dst (GUESS: an array traits method): when the two ranges do not overlap with one memory copy
-   (thunk_swv_memcpy, a tail jump), otherwise through FUN_01027b08 (dst, src) per element, back to
-   front when dst is above src. param_1 (the object) is not read. */
-void FUN_010093b0(int param_1,uint8 *src,uint8 *dst,int32 count)
+/* ==== 0x010093B0  (file offset 0x093B0)  swvSkinBoneEntryArray_Move ================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x8 of the engine SkinBoneEntryArray's vtable 0x01002614 (swvSkinBoneEntryArray_Destroy). GUESS:
+   name. Moves count 144-byte elements from source to destination (array is not read): when the two ranges
+   do not overlap with one memory copy (thunk_swv_memcpy, a tail jump at 0x010093e0), otherwise through
+   swvSkinBoneEntry_Copy (destination, source) per element, back to front when destination is above source.
+   r0 is left as the copy or the loop leaves it, hence void. Evidence: 0x010093b0 - 0x01009434 (`bls` / `b
+   0x01039dec`, the two loops). Verified against the binary under emulation (unicorn, callees stubbed):
+   5,500 cases with the other 54 functions of its round, the same. */
+void swvSkinBoneEntryArray_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count)
 
 {
-  uint8 *srcEnd = src + count * 144;
-  uint8 *dstEnd = dst + count * 144;
+  uint8 *sourceEnd = source + count * 144;
+  uint8 *destinationEnd = destination + count * 144;
 
-  if (dstEnd <= src || srcEnd <= dst) {
-    thunk_swv_memcpy(dst,src,count * 144);
+  if (destinationEnd <= source || sourceEnd <= destination) {
+    thunk_swv_memcpy(destination,source,count * 144);
     return;
   }
-  if (src < dst) {
-    while (srcEnd != src) {
-      srcEnd = srcEnd - 144;
-      dstEnd = dstEnd - 144;
-      FUN_01027b08(dstEnd,srcEnd);
+  if (source < destination) {
+    while (sourceEnd != source) {
+      sourceEnd = sourceEnd - 144;
+      destinationEnd = destinationEnd - 144;
+      swvSkinBoneEntry_Copy(destinationEnd,sourceEnd);
     }
   }
-  else if (src != dst) {
-    while (src != srcEnd) {
-      FUN_01027b08(dst,src);
-      dst = dst + 144;
-      src = src + 144;
+  else if (source != destination) {
+    while (source != sourceEnd) {
+      swvSkinBoneEntry_Copy(destination,source);
+      destination = destination + 144;
+      source = source + 144;
     }
   }
 }
@@ -7547,69 +7686,81 @@ void swvUserParameterArray_Move(uint8 *array,uint8 *source,uint8 *destination,in
   }
 }
 
-/* ==== 0x010094BC  (file offset 0x094BC)  FUN_010094bc ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x0100263C +0x8;
-   written from its disassembly (0x010094bc - 0x01009544). Moves `count` elements of 76 bytes from src
-   to dst (GUESS: an array traits method): when the two ranges do not overlap with one memory copy
-   (thunk_swv_memcpy, a tail jump), otherwise through FUN_01027b40 (dst, src) per element, back to
-   front when dst is above src. param_1 (the object) is not read. */
-void FUN_010094bc(int param_1,uint8 *src,uint8 *dst,int32 count)
+/* ==== 0x010094BC  (file offset 0x094BC)  swvSkinBoneSetArray_Move ==================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x8 of the engine SkinBoneSetArray's vtable 0x0100263C (swvSkinBoneSetArray_Destroy). GUESS: name.
+   Moves count 76-byte elements from source to destination (array is not read): when the two ranges do not
+   overlap with one memory copy (thunk_swv_memcpy, a tail jump at 0x010094f0), otherwise through
+   swvSkin_CopyBoneSet (destination, source) per element, back to front when destination is above source.
+   r0 is left as the copy or the loop leaves it, hence void. Evidence: 0x010094bc - 0x01009544 (`bls` / `b
+   0x01039dec`, the two loops). Verified against the binary under emulation (unicorn, callees stubbed):
+   5,500 cases with the other 54 functions of its round, the same. */
+void swvSkinBoneSetArray_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count)
 
 {
-  uint8 *srcEnd = src + count * 76;
-  uint8 *dstEnd = dst + count * 76;
+  uint8 *sourceEnd = source + count * 76;
+  uint8 *destinationEnd = destination + count * 76;
 
-  if (dstEnd <= src || srcEnd <= dst) {
-    thunk_swv_memcpy(dst,src,count * 76);
+  if (destinationEnd <= source || sourceEnd <= destination) {
+    thunk_swv_memcpy(destination,source,count * 76);
     return;
   }
-  if (src < dst) {
-    while (srcEnd != src) {
-      srcEnd = srcEnd - 76;
-      dstEnd = dstEnd - 76;
-      FUN_01027b40(dstEnd,srcEnd);
+  if (source < destination) {
+    while (sourceEnd != source) {
+      sourceEnd = sourceEnd - 76;
+      destinationEnd = destinationEnd - 76;
+      swvSkin_CopyBoneSet((SwvSkinBoneSet *)destinationEnd,(const SwvSkinBoneSet *)sourceEnd);
     }
   }
-  else if (src != dst) {
-    while (src != srcEnd) {
-      FUN_01027b40(dst,src);
-      dst = dst + 76;
-      src = src + 76;
+  else if (source != destination) {
+    while (source != sourceEnd) {
+      swvSkin_CopyBoneSet((SwvSkinBoneSet *)destination,(const SwvSkinBoneSet *)source);
+      destination = destination + 76;
+      source = source + 76;
     }
   }
 }
 
-/* ==== 0x01009548  (file offset 0x09548)  FUN_01009548 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002650 +0x8;
-   written from its disassembly (0x01009548 - 0x010095dc). Moves `count` elements of 20 bytes from src
-   to dst (GUESS: an array traits method): when the two ranges do not overlap with one memory copy
-   (thunk_swv_memcpy, a tail jump), otherwise a word at a time, back to front when dst is above src.
-   param_1 (the object) is not read. */
-void FUN_01009548(int param_1,uint8 *src,uint8 *dst,int32 count)
+/* ==== 0x01009548  (file offset 0x09548)  swvRenderList_Move ========================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x8 of the engine RenderList's vtable 0x01002650 (swvRenderList_Destroy). GUESS: name. Moves count
+   20-byte elements from source to destination (array is not read): when the two ranges do not overlap with
+   one memory copy (thunk_swv_memcpy, a tail jump at 0x0100957c), otherwise a whole element at a time (read
+   before it is written, the binary's ldm / stm of 5 registers: an overlap smaller than an element gives
+   what the binary gives), back to front when destination is above source. r0 is left as the copy or the
+   loop leaves it, hence void. Evidence: 0x01009548 - 0x010095dc (`bls` / `b 0x01039dec`, the two loops).
+   Verified against the binary under emulation (unicorn, callees stubbed): 5,500 cases with the other
+   54 functions of its round, the same. */
+void swvRenderList_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count)
 
 {
-  uint8 *srcEnd = src + count * 20;
-  uint8 *dstEnd = dst + count * 20;
+  uint8 *sourceEnd = source + count * 20;
+  uint8 *destinationEnd = destination + count * 20;
+  uint32 element[5];
   int32 k;
 
-  if (dstEnd <= src || srcEnd <= dst) {
-    thunk_swv_memcpy(dst,src,count * 20);
+  if (destinationEnd <= source || sourceEnd <= destination) {
+    thunk_swv_memcpy(destination,source,count * 20);
     return;
   }
-  if (src < dst) {
-    while (srcEnd != src) {
-      srcEnd = srcEnd - 20;
-      dstEnd = dstEnd - 20;
+  if (source < destination) {
+    while (sourceEnd != source) {
+      sourceEnd = sourceEnd - 20;
+      destinationEnd = destinationEnd - 20;
       for (k = 0; k < 5; k++)
-        ((uint32 *)dstEnd)[k] = ((uint32 *)srcEnd)[k];
+        element[k] = ((uint32 *)sourceEnd)[k];
+      for (k = 0; k < 5; k++)
+        ((uint32 *)destinationEnd)[k] = element[k];
     }
   }
-  else if (src != dst) {
-    while (src != srcEnd) {
+  else if (source != destination) {
+    while (source != sourceEnd) {
       for (k = 0; k < 5; k++)
-        ((uint32 *)dst)[k] = ((uint32 *)src)[k];
-      dst = dst + 20;
-      src = src + 20;
+        element[k] = ((uint32 *)source)[k];
+      for (k = 0; k < 5; k++)
+        ((uint32 *)destination)[k] = element[k];
+      destination = destination + 20;
+      source = source + 20;
     }
   }
 }
@@ -8123,15 +8274,16 @@ void FUN_01009c48(void)
   return;
 }
 
-/* ==== 0x01009C80  (file offset 0x09C80)  FUN_01009c80 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01001EC0 +0x10;
-   written from its disassembly (0x01009c80 - 0x01009c84). Frees the array param_2 (helper_free, a tail
-   jump). param_1 (the object) is not read. */
-void FUN_01009c80(int param_1,void *param_2)
+/* ==== 0x01009C80  (file offset 0x09C80)  swvReferencedFlagArray_Free ================================= */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x10 of the engine ReferencedFlagArray's vtable 0x01001EC0 (swvReferencedFlagArray_Destroy).
+   GUESS: name. Frees the items (helper_free, a tail jump); array is not read. Evidence: 0x01009c80 -
+   0x01009c84 (`mov r0, r1` / `b 0x01029908`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+void swvReferencedFlagArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(param_2);
-  return;
+  helper_free(items);
 }
 
 /* ==== 0x01009C88  (file offset 0x09C88)  swvWordArray_Free =========================================== */
@@ -8284,59 +8436,78 @@ void swvVec3Array_Free(uint8 *array,uint8 *items)
   swv_vec_delete(items,0xc,ADDRESS_OF_swvVec3_Destroy_OFFSET_4 + 0x1009d3c,0);
 }
 
-/* ==== 0x01009D4C  (file offset 0x09D4C)  FUN_01009d4c ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002504 +0x10;
-   written from its disassembly (0x01009d4c - 0x01009d50). Frees the array param_2 (helper_free, a tail
-   jump). param_1 (the object) is not read. */
-void FUN_01009d4c(int param_1,void *param_2)
+/* ==== 0x01009D44  (file offset 0x09D44)  swvVertexStageEntryArray_Free =============================== */
+/* A routine Ghidra has no function for, and which swv21brew.c lacked until now
+   (CreateHandWrittenFunctions.java makes it), reached only through slot +0x10 of the engine
+   VertexStageEntryArray's vtable 0x010024F0. GUESS: name. Frees the entries (helper_free, a tail jump;
+   nothing is destroyed per entry); array is not read. Evidence: 0x01009d44 - 0x01009d48 (`mov r0, r1` / `b
+   0x01029908`). Verified against the binary under emulation (unicorn, callees stubbed): 5,500 cases
+   with the other 54 functions of its round, the same. */
+void swvVertexStageEntryArray_Free(uint8 *array,uint8 *items)
 
 {
-  helper_free(param_2);
-  return;
+  helper_free(items);
 }
 
-/* ==== 0x01009D54  (file offset 0x09D54)  FUN_01009d54 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002518 +0x10;
-   written from its disassembly (0x01009d54 - 0x01009d68). Destroys the array param_2 of 0x44-byte
-   elements and frees it (swv_vec_delete with the element destructor, a tail jump). param_1 (the object)
-   is not read. */
-void FUN_01009d54(int param_1,int param_2)
+/* ==== 0x01009D4C  (file offset 0x09D4C)  swvReferenceArray_Free ====================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x10 of the engine ReferenceArray's vtable 0x01002504 (swvReferenceArray_Destroy). GUESS: name.
+   Frees the items (helper_free, a tail jump); array is not read. Evidence: 0x01009d4c - 0x01009d50 (`mov
+   r0, r1` / `b 0x01029908`). Verified against the binary under emulation (unicorn, callees stubbed):
+   5,500 cases with the other 54 functions of its round, the same. */
+void swvReferenceArray_Free(uint8 *array,uint32 *items)
 
 {
-  swv_vec_delete((uint8 *)param_2,0x44,ADDRESS_OF_swvClipVertex_Destroy_OFFSET + 0x1009d68,0);
+  helper_free(items);
 }
 
-/* ==== 0x01009D70  (file offset 0x09D70)  FUN_01009d70 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x0100252C +0x10;
-   written from its disassembly (0x01009d70 - 0x01009d74). Frees the array param_2 (helper_free, a tail
-   jump). param_1 (the object) is not read. */
-void FUN_01009d70(int param_1,void *param_2)
+/* ==== 0x01009D54  (file offset 0x09D54)  swvClipVertexArray_Free ===================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x10 of the engine ClipVertexArray's vtable 0x01002518 (swvClipVertexArray_Destroy). GUESS: name.
+   Destroys the items and frees them (swv_vec_delete with 0x44 and swvClipVertex_Destroy, a tail jump);
+   array is not read. Evidence: 0x01009d54 - 0x01009d68 (`mov r0, r1`, `mov r3, #0`, `mov r1, #0x44`, `b
+   0x01000474`; the literal 0x01009d6c). Verified against the binary under emulation (unicorn, callees
+   stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+void swvClipVertexArray_Free(uint8 *array,uint8 *items)
 
 {
-  helper_free(param_2);
-  return;
+  swv_vec_delete(items,0x44,ADDRESS_OF_swvClipVertex_Destroy_OFFSET + 0x1009d68,0);
 }
 
-/* ==== 0x01009D78  (file offset 0x09D78)  FUN_01009d78 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002540 +0x10;
-   written from its disassembly (0x01009d78 - 0x01009d7c). Frees the array param_2 (helper_free, a tail
-   jump). param_1 (the object) is not read. */
-void FUN_01009d78(int param_1,void *param_2)
+/* ==== 0x01009D70  (file offset 0x09D70)  swvAppearanceArray_Free ===================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x10 of the engine AppearanceArray's vtable 0x0100252C (swvAppearanceArray_Destroy). GUESS: name.
+   Frees the items (helper_free, a tail jump); array is not read. Evidence: 0x01009d70 - 0x01009d74 (`mov
+   r0, r1` / `b 0x01029908`). Verified against the binary under emulation (unicorn, callees stubbed):
+   5,500 cases with the other 54 functions of its round, the same. */
+void swvAppearanceArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(param_2);
-  return;
+  helper_free(items);
 }
 
-/* ==== 0x01009D80  (file offset 0x09D80)  FUN_01009d80 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x0100255C +0x10;
-   written from its disassembly (0x01009d80 - 0x01009d84). Frees the array param_2 (helper_free, a tail
-   jump). param_1 (the object) is not read. */
-void FUN_01009d80(int param_1,void *param_2)
+/* ==== 0x01009D78  (file offset 0x09D78)  swvCleanupObjectArray_Free ================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x10 of the engine CleanupObjectArray's vtable 0x01002540 (swvCleanupObjectArray_Destroy). GUESS:
+   name. Frees the items (helper_free, a tail jump); array is not read. Evidence: 0x01009d78 - 0x01009d7c
+   (`mov r0, r1` / `b 0x01029908`). Verified against the binary under emulation (unicorn, callees stubbed):
+   5,500 cases with the other 54 functions of its round, the same. */
+void swvCleanupObjectArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(param_2);
-  return;
+  helper_free(items);
+}
+
+/* ==== 0x01009D80  (file offset 0x09D80)  swvIndexBufferArray_Free ==================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x10 of the engine IndexBufferArray's vtable 0x0100255C (swvIndexBufferArray_Destroy). GUESS:
+   name. Frees the items (helper_free, a tail jump); array is not read. Evidence: 0x01009d80 - 0x01009d84
+   (`mov r0, r1` / `b 0x01029908`). Verified against the binary under emulation (unicorn, callees stubbed):
+   5,500 cases with the other 54 functions of its round, the same. */
+void swvIndexBufferArray_Free(uint8 *array,uint32 *items)
+
+{
+  helper_free(items);
 }
 
 /* ==== 0x01009D88  (file offset 0x09D88)  swvVertexStageVectorArray_Free ============================== */
@@ -8377,26 +8548,43 @@ void swvM3GObjectTable_Free(uint8 *array,uint32 *items)
   helper_free(items);
 }
 
-/* ==== 0x01009DB4  (file offset 0x09DB4)  FUN_01009db4 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010025AC +0x10;
-   written from its disassembly (0x01009db4 - 0x01009db8). Frees the array param_2 (helper_free, a tail
-   jump). param_1 (the object) is not read. */
-void FUN_01009db4(int param_1,void *param_2)
+/* ==== 0x01009DB4  (file offset 0x09DB4)  swvAnimationTrackArray_Free ================================= */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x10 of the engine AnimationTrackArray's vtable 0x010025AC (swvAnimationTrackArray_Destroy).
+   GUESS: name. Frees the items (helper_free, a tail jump); array is not read. Evidence: 0x01009db4 -
+   0x01009db8 (`mov r0, r1` / `b 0x01029908`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+void swvAnimationTrackArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(param_2);
-  return;
+  helper_free(items);
 }
 
-/* ==== 0x01009DBC  (file offset 0x09DBC)  FUN_01009dbc ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010025C0 +0x10;
-   written from its disassembly (0x01009dbc - 0x01009dd0). Destroys the array param_2 of 0x90-byte
-   elements and frees it (swv_vec_delete with the element destructor, a tail jump). param_1 (the object)
-   is not read. */
-void FUN_01009dbc(int param_1,int param_2)
+/* ==== 0x01009DBC  (file offset 0x09DBC)  swvRendererLightArray_Free ================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x10 of the engine RendererLightArray's vtable 0x010025C0 (swvRendererLightArray_Destroy). GUESS:
+   name. Destroys the items and frees them (swv_vec_delete with 0x90 and swvRendererLight_Destroy, a tail
+   jump); array is not read. Evidence: 0x01009dbc - 0x01009dd0 (`mov r0, r1`, `mov r3, #0`, `mov r1,
+   #0x90`, `b 0x01000474`; the literal 0x01009dd4). Verified against the binary under emulation (unicorn,
+   callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+void swvRendererLightArray_Free(uint8 *array,uint8 *items)
 
 {
-  swv_vec_delete((uint8 *)param_2,0x90,ADDRESS_OF_swvRendererLight_Destroy_OFFSET + 0x1009dd0,0);
+  swv_vec_delete(items,0x90,ADDRESS_OF_swvRendererLight_Destroy_OFFSET + 0x1009dd0,0);
+}
+
+/* ==== 0x01009DD8  (file offset 0x09DD8)  swvCleanupFrameArray_Free =================================== */
+/* A routine Ghidra has no function for, and which swv21brew.c lacked until now
+   (CreateHandWrittenFunctions.java makes it), reached only through slot +0x10 of the engine
+   CleanupFrameArray's vtable 0x010025D4 (swvCleanupFrameArray_Destroy). GUESS: name. Frees the items
+   (helper_free, a tail jump; the frames are deleted by swvCleanupStack_Destroy); array is not read.
+   Evidence: 0x01009dd8 - 0x01009ddc (`mov r0, r1` / `b 0x01029908`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 5,500 cases with the other 54 functions of its round, the
+   same. */
+void swvCleanupFrameArray_Free(uint8 *array,uint32 *items)
+
+{
+  helper_free(items);
 }
 
 /* ==== 0x01009DE0  (file offset 0x09DE0)  swvRaySegmentArray_Free ===================================== */
@@ -8412,26 +8600,29 @@ void swvRaySegmentArray_Free(uint8 *array,uint8 *items)
   swv_vec_delete(items,0x18,ADDRESS_OF_swvRaySegment_Destroy_OFFSET + 0x1009df4,0);
 }
 
-/* ==== 0x01009DFC  (file offset 0x09DFC)  FUN_01009dfc ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002600 +0x10;
-   written from its disassembly (0x01009dfc - 0x01009e00). Frees the array param_2 (helper_free, a tail
-   jump). param_1 (the object) is not read. */
-void FUN_01009dfc(int param_1,void *param_2)
+/* ==== 0x01009DFC  (file offset 0x09DFC)  swvSkinBoneArray_Free ======================================= */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x10 of the engine SkinBoneArray's vtable 0x01002600 (swvSkinBoneArray_Destroy). GUESS: name.
+   Frees the items (helper_free, a tail jump); array is not read. Evidence: 0x01009dfc - 0x01009e00 (`mov
+   r0, r1` / `b 0x01029908`). Verified against the binary under emulation (unicorn, callees stubbed):
+   5,500 cases with the other 54 functions of its round, the same. */
+void swvSkinBoneArray_Free(uint8 *array,uint8 *items)
 
 {
-  helper_free(param_2);
-  return;
+  helper_free(items);
 }
 
-/* ==== 0x01009E04  (file offset 0x09E04)  FUN_01009e04 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002614 +0x10;
-   written from its disassembly (0x01009e04 - 0x01009e18). Destroys the array param_2 of 0x90-byte
-   elements and frees it (swv_vec_delete with the element destructor, a tail jump). param_1 (the object)
-   is not read. */
-void FUN_01009e04(int param_1,int param_2)
+/* ==== 0x01009E04  (file offset 0x09E04)  swvSkinBoneEntryArray_Free ================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x10 of the engine SkinBoneEntryArray's vtable 0x01002614 (swvSkinBoneEntryArray_Destroy). GUESS:
+   name. Destroys the items and frees them (swv_vec_delete with 0x90 and swvSkinBoneEntry_Destroy, a tail
+   jump); array is not read. Evidence: 0x01009e04 - 0x01009e18 (`mov r0, r1`, `mov r3, #0`, `mov r1,
+   #0x90`, `b 0x01000474`; the literal 0x01009e1c). Verified against the binary under emulation (unicorn,
+   callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+void swvSkinBoneEntryArray_Free(uint8 *array,uint8 *items)
 
 {
-  swv_vec_delete((uint8 *)param_2,0x90,ADDRESS_OF_FUNCTION_0102c590_OFFSET + 0x1009e18,0);
+  swv_vec_delete(items,0x90,ADDRESS_OF_swvSkinBoneEntry_Destroy_OFFSET_2 + 0x1009e18,0);
 }
 
 /* ==== 0x01009E20  (file offset 0x09E20)  swvUserParameterArray_Free ================================== */
@@ -8446,26 +8637,29 @@ void swvUserParameterArray_Free(uint8 *array,uint8 *items)
   helper_free(items);
 }
 
-/* ==== 0x01009E28  (file offset 0x09E28)  FUN_01009e28 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x0100263C +0x10;
-   written from its disassembly (0x01009e28 - 0x01009e3c). Destroys the array param_2 of 0x4c-byte
-   elements and frees it (swv_vec_delete with the element destructor, a tail jump). param_1 (the object)
-   is not read. */
-void FUN_01009e28(int param_1,int param_2)
+/* ==== 0x01009E28  (file offset 0x09E28)  swvSkinBoneSetArray_Free ==================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x10 of the engine SkinBoneSetArray's vtable 0x0100263C (swvSkinBoneSetArray_Destroy). GUESS:
+   name. Destroys the items and frees them (swv_vec_delete with 0x4c and swvSkinBoneSet_Destroy, a tail
+   jump); array is not read. Evidence: 0x01009e28 - 0x01009e3c (`mov r0, r1`, `mov r3, #0`, `mov r1,
+   #0x4c`, `b 0x01000474`; the literal 0x01009e40). Verified against the binary under emulation (unicorn,
+   callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+void swvSkinBoneSetArray_Free(uint8 *array,uint8 *items)
 
 {
-  swv_vec_delete((uint8 *)param_2,0x4c,ADDRESS_OF_FUNCTION_0102c59c_OFFSET + 0x1009e3c,0);
+  swv_vec_delete(items,0x4c,ADDRESS_OF_swvSkinBoneSet_Destroy_OFFSET_2 + 0x1009e3c,0);
 }
 
-/* ==== 0x01009E44  (file offset 0x09E44)  FUN_01009e44 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002650 +0x10;
-   written from its disassembly (0x01009e44 - 0x01009e48). Frees the array param_2 (helper_free, a tail
-   jump). param_1 (the object) is not read. */
-void FUN_01009e44(int param_1,void *param_2)
+/* ==== 0x01009E44  (file offset 0x09E44)  swvRenderList_Free ========================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x10 of the engine RenderList's vtable 0x01002650 (swvRenderList_Destroy). GUESS: name. Frees the
+   items (helper_free, a tail jump); array is not read. Evidence: 0x01009e44 - 0x01009e48 (`mov r0, r1` /
+   `b 0x01029908`). Verified against the binary under emulation (unicorn, callees stubbed): 5,500 cases
+   with the other 54 functions of its round, the same. */
+void swvRenderList_Free(uint8 *array,uint8 *items)
 
 {
-  helper_free(param_2);
-  return;
+  helper_free(items);
 }
 
 /* ==== 0x01009E4C  (file offset 0x09E4C)  swvAlignmentTrackerArray_Free =============================== */
@@ -33464,17 +33658,22 @@ uint32 *swv_Vec3PairCopy(uint32 *destination,const uint32 *source)
   return destination;
 }
 
-/* ==== 0x01027B08  (file offset 0x27B08)  FUN_01027b08 ================================================ */
-undefined4 *
-FUN_01027b08(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01027B08  (file offset 0x27B08)  swvSkinBoneEntry_Copy ======================================= */
+/* GUESS: name. Copies the skin bone entry source (0x90 bytes: SwvSkinBone-like word at +0, two engine
+   float matrices at +4 and +0x48, a word at +0x8c) into destination, the matrices through
+   swv_Matrix4Assign; returns destination. The element copy of the bone entry array
+   (swvSkinBoneEntryArray_Move) and of FUN_01002c70. Ghidra had given it two phantom parameters. Evidence:
+   0x01027b08 - 0x01027b3c (`ldr r0, [r1], #4` / `str r0, [r4]`, `bl 0x01027acc` on +4 and +0x48, `ldr r0,
+   [r5, #0x8c]` / `str r0, [r4, #0x8c]`, `mov r0, r4`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+uint8 *swvSkinBoneEntry_Copy(uint8 *destination,const uint8 *source)
 
 {
-  *param_1 = *param_2;
-  /* Ghidra had given this call three phantom arguments */
-  swv_Matrix4Assign((uint32 *)(param_1 + 1),(const uint32 *)(param_2 + 1));
-  swv_Matrix4Assign((uint32 *)(param_1 + 0x12),(const uint32 *)(param_2 + 0x12));
-  param_1[0x23] = param_2[0x23];
-  return param_1;
+  *(uint32 *)destination = *(const uint32 *)source;
+  swv_Matrix4Assign((uint32 *)(destination + 4),(const uint32 *)(source + 4));
+  swv_Matrix4Assign((uint32 *)(destination + 0x48),(const uint32 *)(source + 0x48));
+  *(uint32 *)(destination + 0x8c) = *(const uint32 *)(source + 0x8c);
+  return destination;
 }
 
 /* ==== 0x01027B40  (file offset 0x27B40)  swvSkin_CopyBoneSet ========================================= */
@@ -35432,23 +35631,28 @@ void swvArray_Destroy(uint8 *array,int32 deleting)
   *(uint32 *)array = DATA_AT_0100203C_OFFSET_18 + 0x1029c0c;
 }
 
-/* ==== 0x01029C14  (file offset 0x29C14)  FUN_01029c14 ================================================ */
-void FUN_01029c14(int *param_1,int param_2)
+/* ==== 0x01029C14  (file offset 0x29C14)  swvReferencedFlagArray_Destroy ============================== */
+/* GUESS: name. Reached only through slot +0x0 of the engine vtable 0x01001EC0: the destructor of the M3G
+   reader's referenced flags (+0xb0: a word per loaded object, 1 for the Header; swvM3GReader_Construct
+   builds it, swvM3GReader_Destroy tears it down inline) (the other slots: +0x8 swvReferencedFlagArray_Move
+   moves, +0xc swvReferencedFlagArray_Allocate allocates, +0x10 swvReferencedFlagArray_Free frees). Its
+   vtable stored again; the items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under
+   way), the new buffer at +0xc; then the root table 0x0100203C and, when deleting is set, the array freed
+   (helper_free's second entry, 0x0102990c; a tail jump at 0x01029c5c). Evidence: 0x01029c14 - 0x01029c60
+   (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq
+   0x01029908`, `str r0, [r4]`, `cmp r5, #0` / `bne 0x0102990c`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 5,500 cases with the other 54 functions of its round, the
+   same. */
+void swvReferencedFlagArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_01001EC0_OFFSET_2 + 0x1029c2c;
-  helper_free((void *)param_1[1]);
-  if (param_1[2] == -1) {
-    helper_free((void *)param_1[3]);
-  }
-  *param_1 = DATA_AT_0100203C_OFFSET_19 + 0x1029c50;
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  *(uint32 *)array = DATA_AT_01001EC0_OFFSET_2 + 0x1029c2c;
+  helper_free(*(void **)(array + 4));
+  if (*(int32 *)(array + 8) == -1)
+    helper_free(*(void **)(array + 0xc));
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_19 + 0x1029c50;
+  if (deleting != 0)
+    helper_free(array);
 }
 
 /* ==== 0x01029C6C  (file offset 0x29C6C)  swvWordArray_Destroy ======================================== */
@@ -35694,11 +35898,11 @@ void swvBackground_Destroy(uint8 *background,int32 deleting)
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), reached only by address: the element destructor of the
    renderer's clip vertex array (+0x10c, vtable 0x01002518; 0x44-byte clip vertices, swv_types.h;
-   swvRenderer_Destroy and the array's slot +0x10 FUN_01009d54 hand it to swv_vec_delete). A clip vertex
-   has nothing to clean up: it is freed when deleting is set (helper_free's third entry, 0x01029910; a tail
-   jump at 0x01029fc0), as swv_Matrix4Destroy. Evidence: 0x01029fbc - 0x01029fc4 (`cmp r1, #0` / `bne
-   0x01029910` / `bx lr`). Verified against the binary under emulation (unicorn, callees stubbed): 4,000
-   cases with the other six, the same. */
+   swvRenderer_Destroy and the array's slot +0x10 swvClipVertexArray_Free hand it to swv_vec_delete). A
+   clip vertex has nothing to clean up: it is freed when deleting is set (helper_free's third entry,
+   0x01029910; a tail jump at 0x01029fc0), as swv_Matrix4Destroy. Evidence: 0x01029fbc - 0x01029fc4 (`cmp
+   r1, #0` / `bne 0x01029910` / `bx lr`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 4,000 cases with the other six, the same. */
 void swvClipVertex_Destroy(uint8 *vertex,int32 deleting)
 
 {
@@ -36861,11 +37065,11 @@ void swvTriangleStripArray_Destroy(uint8 *strips,int32 deleting)
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), reached only by address: the element destructor of the
    renderer's light list (+0x98c, vtable 0x010025C0; 0x90-byte entries, one per light that adds to the
-   draw, swvRenderer_BindLights; swvRenderer_Destroy and the array's slot +0x10 FUN_01009dbc hand it to
-   swv_vec_delete). An entry has nothing to clean up: it is freed when deleting is set (helper_free's third
-   entry, 0x01029910; a tail jump at 0x0102b384), as swv_Matrix4Destroy. Evidence: 0x0102b380 - 0x0102b388
-   (`cmp r1, #0` / `bne 0x01029910` / `bx lr`). Verified against the binary under emulation (unicorn,
-   callees stubbed): 4,000 cases with the other six, the same. */
+   draw, swvRenderer_BindLights; swvRenderer_Destroy and the array's slot +0x10 swvRendererLightArray_Free
+   hand it to swv_vec_delete). An entry has nothing to clean up: it is freed when deleting is set
+   (helper_free's third entry, 0x01029910; a tail jump at 0x0102b384), as swv_Matrix4Destroy. Evidence:
+   0x0102b380 - 0x0102b388 (`cmp r1, #0` / `bne 0x01029910` / `bx lr`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 4,000 cases with the other six, the same. */
 void swvRendererLight_Destroy(uint8 *light,int32 deleting)
 
 {
@@ -37007,15 +37211,15 @@ void swvVec3Array_Destroy(uint8 *array,int32 deleting)
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x010024F0: the destructor of
    a renderer vertex stage's array of 0x50-byte entries (the stage's +0xe0; FUN_01028bb0 builds it,
-   swvVertexStage_Destroy, the stage's destructor, tears it down inline; slot +0xc FUN_010037a0 allocates
-   and constructs them with FUN_01027cfc; nothing is destroyed per entry). The same body as
-   swvWordArray_Destroy: its vtable stored again, the items (+4) freed and, when the count (+8) is -1
-   (swvArray_Reserve's move under way), the new buffer at +0xc; then the root table 0x0100203C and, when
-   deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b5ec).
-   Evidence: 0x0102b5a4 - 0x0102b5f0 (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` /
-   `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` / `bne 0x0102990c`; the
-   literals 0x0102b5f4 / 0x0102b5f8). Verified against the binary under emulation (unicorn, callees
-   stubbed): 3,000 cases with the other nine, the same. */
+   swvVertexStage_Destroy, the stage's destructor, tears it down inline; slot +0xc
+   swvVertexStageEntryArray_Allocate allocates and constructs them with FUN_01027cfc; nothing is destroyed
+   per entry). The same body as swvWordArray_Destroy: its vtable stored again, the items (+4) freed and,
+   when the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at +0xc; then the root
+   table 0x0100203C and, when deleting is set, the array freed (helper_free's second entry, 0x0102990c; a
+   tail jump at 0x0102b5ec). Evidence: 0x0102b5a4 - 0x0102b5f0 (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl
+   0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` /
+   `bne 0x0102990c`; the literals 0x0102b5f4 / 0x0102b5f8). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the other nine, the same. */
 void swvVertexStageEntryArray_Destroy(uint8 *array,int32 deleting)
 
 {
@@ -37028,83 +37232,102 @@ void swvVertexStageEntryArray_Destroy(uint8 *array,int32 deleting)
     helper_free(array);
 }
 
-/* ==== 0x0102B5FC  (file offset 0x2B5FC)  FUN_0102b5fc ================================================ */
-void FUN_0102b5fc(int *param_1,int param_2)
+/* ==== 0x0102B5FC  (file offset 0x2B5FC)  swvReferenceArray_Destroy =================================== */
+/* GUESS: name. Reached only through slot +0x0 of the engine vtable 0x01002504: the destructor of the
+   temporary array of native object pointers that swvObject3D_GetReferences builds (swv_New_2(0x10)) for
+   swvObject3D_References and deletes through this slot (the other slots: +0x8 swvReferenceArray_Move
+   moves, +0xc swvReferenceArray_Allocate allocates, +0x10 swvReferenceArray_Free frees). Its vtable stored
+   again; the items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under way), the new
+   buffer at +0xc; then the root table 0x0100203C and, when deleting is set, the array freed (helper_free's
+   second entry, 0x0102990c; a tail jump at 0x0102b644). Evidence: 0x0102b5fc - 0x0102b648 (`str r0, [r4]`,
+   `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str
+   r0, [r4]`, `cmp r5, #0` / `bne 0x0102990c`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+void swvReferenceArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_01002504_OFFSET + 0x102b614;
-  helper_free((void *)param_1[1]);
-  if (param_1[2] == -1) {
-    helper_free((void *)param_1[3]);
-  }
-  *param_1 = DATA_AT_0100203C_OFFSET_26 + 0x102b638;
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  *(uint32 *)array = DATA_AT_01002504_OFFSET + 0x102b614;
+  helper_free(*(void **)(array + 4));
+  if (*(int32 *)(array + 8) == -1)
+    helper_free(*(void **)(array + 0xc));
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_26 + 0x102b638;
+  if (deleting != 0)
+    helper_free(array);
 }
 
-/* ==== 0x0102B654  (file offset 0x2B654)  FUN_0102b654 ================================================ */
-void FUN_0102b654(int *param_1,int param_2)
+/* ==== 0x0102B654  (file offset 0x2B654)  swvClipVertexArray_Destroy ================================== */
+/* GUESS: name. Reached only through slot +0x0 of the engine vtable 0x01002518: the destructor of the
+   renderer's clip vertices (+0x10c: 0x44-byte vertices, FUN_01027e90 constructs them,
+   swvClipVertex_Destroy destroys them; the renderer's constructor FUN_01028d2c builds it,
+   swvRenderer_Destroy tears it down inline) (the other slots: +0x8 swvClipVertexArray_Move moves, +0xc
+   swvClipVertexArray_Allocate allocates, +0x10 swvClipVertexArray_Free frees). Its vtable stored again;
+   the elements destroyed and their buffer freed (swv_vec_delete with the element size and
+   swvClipVertex_Destroy, deleting 0) and, when the count (+8) is -1 (swvArray_Reserve's move under way),
+   the new buffer at +0xc the same way; then the root table 0x0100203C and, when deleting is set, the array
+   freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b6c0). Evidence: 0x0102b654 -
+   0x0102b6c4 (`str r0, [r4]`, `mov r1, #0x44` / `bl 0x01000474` on +4, `cmn r0, #1` and the same call
+   under eq on +0xc, `str r0, [r4]`, `cmp r6, #0` / `bne 0x0102990c`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 5,500 cases with the other 54 functions of its round, the
+   same. */
+void swvClipVertexArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  int iVar1;
-  
-  iVar1 = INTEGER_MINUS_5824;
-  *param_1 = DATA_AT_01002518_OFFSET + 0x102b66c;
-  swv_vec_delete((uint8 *)param_1[1],0x44,iVar1 + 0x102b67c,0);
-  if (param_1[2] == -1) {
-    swv_vec_delete((uint8 *)param_1[3],0x44,iVar1 + 0x102b67c,0);
-  }
-  *param_1 = DATA_AT_0100203C_OFFSET_27 + 0x102b6b4;
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  uint32 destroy = ADDRESS_OF_swvClipVertex_Destroy_OFFSET_3 + 0x102b67c;
+
+  *(uint32 *)array = DATA_AT_01002518_OFFSET + 0x102b66c;
+  swv_vec_delete(*(uint8 **)(array + 4),0x44,destroy,0);
+  if (*(int32 *)(array + 8) == -1)
+    swv_vec_delete(*(uint8 **)(array + 0xc),0x44,destroy,0);
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_27 + 0x102b6b4;
+  if (deleting != 0)
+    helper_free(array);
 }
 
-/* ==== 0x0102B6D4  (file offset 0x2B6D4)  FUN_0102b6d4 ================================================ */
-void FUN_0102b6d4(int *param_1,int param_2)
+/* ==== 0x0102B6D4  (file offset 0x2B6D4)  swvAppearanceArray_Destroy ================================== */
+/* GUESS: name. Reached only through slot +0x0 of the engine vtable 0x0100252C: the destructor of the
+   Mesh's appearances (+0x9c: an Appearance pointer per submesh; FUN_01029304 and the Init functions of
+   Mesh, MorphingMesh and SkinnedMesh build it, swvMesh_Destroy releases the appearances and tears it down
+   inline) (the other slots: +0x8 swvAppearanceArray_Move moves, +0xc swvAppearanceArray_Allocate
+   allocates, +0x10 swvAppearanceArray_Free frees). Its vtable stored again; the items (+4) freed and, when
+   the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at +0xc; then the root table
+   0x0100203C and, when deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail
+   jump at 0x0102b71c). Evidence: 0x0102b6d4 - 0x0102b720 (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl
+   0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` /
+   `bne 0x0102990c`). Verified against the binary under emulation (unicorn, callees stubbed): 5,500
+   cases with the other 54 functions of its round, the same. */
+void swvAppearanceArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_0100252C_OFFSET_2 + 0x102b6ec;
-  helper_free((void *)param_1[1]);
-  if (param_1[2] == -1) {
-    helper_free((void *)param_1[3]);
-  }
-  *param_1 = DATA_AT_0100203C_OFFSET_28 + 0x102b710;
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  *(uint32 *)array = DATA_AT_0100252C_OFFSET_2 + 0x102b6ec;
+  helper_free(*(void **)(array + 4));
+  if (*(int32 *)(array + 8) == -1)
+    helper_free(*(void **)(array + 0xc));
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_28 + 0x102b710;
+  if (deleting != 0)
+    helper_free(array);
 }
 
-/* ==== 0x0102B72C  (file offset 0x2B72C)  FUN_0102b72c ================================================ */
-void FUN_0102b72c(int *param_1,int param_2)
+/* ==== 0x0102B72C  (file offset 0x2B72C)  swvCleanupObjectArray_Destroy =============================== */
+/* GUESS: name. Reached only through slot +0x0 of the engine vtable 0x01002540: the destructor of a cleanup
+   frame's objects (the frame's +4; swvCleanupFrame_Construct builds it, swvCleanupFrame_Destroy and
+   FUN_0102b8ac tear it down inline) (the other slots: +0x8 swvCleanupObjectArray_Move moves, +0xc
+   swvCleanupObjectArray_Allocate allocates, +0x10 swvCleanupObjectArray_Free frees). Its vtable stored
+   again; the items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under way), the new
+   buffer at +0xc; then the root table 0x0100203C and, when deleting is set, the array freed (helper_free's
+   second entry, 0x0102990c; a tail jump at 0x0102b774). Evidence: 0x0102b72c - 0x0102b778 (`str r0, [r4]`,
+   `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str
+   r0, [r4]`, `cmp r5, #0` / `bne 0x0102990c`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+void swvCleanupObjectArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_01002540_OFFSET_2 + 0x102b744;
-  helper_free((void *)param_1[1]);
-  if (param_1[2] == -1) {
-    helper_free((void *)param_1[3]);
-  }
-  *param_1 = DATA_AT_0100203C_OFFSET_29 + 0x102b768;
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  *(uint32 *)array = DATA_AT_01002540_OFFSET_2 + 0x102b744;
+  helper_free(*(void **)(array + 4));
+  if (*(int32 *)(array + 8) == -1)
+    helper_free(*(void **)(array + 0xc));
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_29 + 0x102b768;
+  if (deleting != 0)
+    helper_free(array);
 }
 
 /* ==== 0x0102B784  (file offset 0x2B784)  FUN_0102b784 ================================================ */
@@ -37215,23 +37438,28 @@ void FUN_0102b8ac(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x0102B90C  (file offset 0x2B90C)  FUN_0102b90c ================================================ */
-void FUN_0102b90c(int *param_1,int param_2)
+/* ==== 0x0102B90C  (file offset 0x2B90C)  swvIndexBufferArray_Destroy ================================= */
+/* GUESS: name. Reached only through slot +0x0 of the engine vtable 0x0100255C: the destructor of the
+   Mesh's index buffers (+0x8c: an IndexBuffer pointer per submesh; FUN_01029304 and the Init functions of
+   Mesh, MorphingMesh and SkinnedMesh build it, swvMesh_Destroy releases the buffers and tears it down
+   inline) (the other slots: +0x8 swvIndexBufferArray_Move moves, +0xc swvIndexBufferArray_Allocate
+   allocates, +0x10 swvIndexBufferArray_Free frees). Its vtable stored again; the items (+4) freed and,
+   when the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at +0xc; then the root
+   table 0x0100203C and, when deleting is set, the array freed (helper_free's second entry, 0x0102990c; a
+   tail jump at 0x0102b954). Evidence: 0x0102b90c - 0x0102b958 (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl
+   0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` /
+   `bne 0x0102990c`). Verified against the binary under emulation (unicorn, callees stubbed): 5,500
+   cases with the other 54 functions of its round, the same. */
+void swvIndexBufferArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_0100255C_OFFSET_2 + 0x102b924;
-  helper_free((void *)param_1[1]);
-  if (param_1[2] == -1) {
-    helper_free((void *)param_1[3]);
-  }
-  *param_1 = DATA_AT_0100203C_OFFSET_32 + 0x102b948;
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  *(uint32 *)array = DATA_AT_0100255C_OFFSET_2 + 0x102b924;
+  helper_free(*(void **)(array + 4));
+  if (*(int32 *)(array + 8) == -1)
+    helper_free(*(void **)(array + 0xc));
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_32 + 0x102b948;
+  if (deleting != 0)
+    helper_free(array);
 }
 
 /* ==== 0x0102B964  (file offset 0x2B964)  swvVertexStageVectorArray_Destroy =========================== */
@@ -37404,45 +37632,54 @@ void swvCleanupHolder_Destroy_5(uint8 **holder,int32 deleting)
     helper_free(holder);
 }
 
-/* ==== 0x0102BBA0  (file offset 0x2BBA0)  FUN_0102bba0 ================================================ */
-void FUN_0102bba0(int *param_1,int param_2)
+/* ==== 0x0102BBA0  (file offset 0x2BBA0)  swvAnimationTrackArray_Destroy ============================== */
+/* GUESS: name. Reached only through slot +0x0 of the engine vtable 0x010025AC: the destructor of GUESS: an
+   object's animation tracks (pointers; swvObject3D_AddAnimationTrackValue builds it, FUN_0102c4d0 releases
+   the tracks and tears it down inline) (the other slots: +0x8 swvAnimationTrackArray_Move moves, +0xc
+   swvAnimationTrackArray_Allocate allocates, +0x10 swvAnimationTrackArray_Free frees). Its vtable stored
+   again; the items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under way), the new
+   buffer at +0xc; then the root table 0x0100203C and, when deleting is set, the array freed (helper_free's
+   second entry, 0x0102990c; a tail jump at 0x0102bbe8). Evidence: 0x0102bba0 - 0x0102bbec (`str r0, [r4]`,
+   `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str
+   r0, [r4]`, `cmp r5, #0` / `bne 0x0102990c`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+void swvAnimationTrackArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_010025AC_OFFSET_2 + 0x102bbb8;
-  helper_free((void *)param_1[1]);
-  if (param_1[2] == -1) {
-    helper_free((void *)param_1[3]);
-  }
-  *param_1 = DATA_AT_0100203C_OFFSET_34 + 0x102bbdc;
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  *(uint32 *)array = DATA_AT_010025AC_OFFSET_2 + 0x102bbb8;
+  helper_free(*(void **)(array + 4));
+  if (*(int32 *)(array + 8) == -1)
+    helper_free(*(void **)(array + 0xc));
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_34 + 0x102bbdc;
+  if (deleting != 0)
+    helper_free(array);
 }
 
-/* ==== 0x0102BBF8  (file offset 0x2BBF8)  FUN_0102bbf8 ================================================ */
-void FUN_0102bbf8(int *param_1,int param_2)
+/* ==== 0x0102BBF8  (file offset 0x2BBF8)  swvRendererLightArray_Destroy =============================== */
+/* GUESS: name. Reached only through slot +0x0 of the engine vtable 0x010025C0: the destructor of the
+   renderer's light list (+0x98c: 0x90-byte lights, FUN_01029110 constructs them, swvRendererLight_Destroy
+   destroys them; FUN_01028d2c builds it, swvRenderer_Destroy tears it down inline) (the other slots: +0x8
+   swvRendererLightArray_Move moves, +0xc swvRendererLightArray_Allocate allocates, +0x10
+   swvRendererLightArray_Free frees). Its vtable stored again; the elements destroyed and their buffer
+   freed (swv_vec_delete with the element size and swvRendererLight_Destroy, deleting 0) and, when the
+   count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at +0xc the same way; then the root
+   table 0x0100203C and, when deleting is set, the array freed (helper_free's second entry, 0x0102990c; a
+   tail jump at 0x0102bc64). Evidence: 0x0102bbf8 - 0x0102bc68 (`str r0, [r4]`, `mov r1, #0x90` / `bl
+   0x01000474` on +4, `cmn r0, #1` and the same call under eq on +0xc, `str r0, [r4]`, `cmp r6, #0` / `bne
+   0x0102990c`). Verified against the binary under emulation (unicorn, callees stubbed): 5,500 cases
+   with the other 54 functions of its round, the same. */
+void swvRendererLightArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  int iVar1;
-  
-  iVar1 = INTEGER_MINUS_2208;
-  *param_1 = DATA_AT_010025C0_OFFSET + 0x102bc10;
-  swv_vec_delete((uint8 *)param_1[1],0x90,iVar1 + 0x102bc20,0);
-  if (param_1[2] == -1) {
-    swv_vec_delete((uint8 *)param_1[3],0x90,iVar1 + 0x102bc20,0);
-  }
-  *param_1 = DATA_AT_0100203C_OFFSET_35 + 0x102bc58;
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  uint32 destroy = ADDRESS_OF_swvRendererLight_Destroy_OFFSET_3 + 0x102bc20;
+
+  *(uint32 *)array = DATA_AT_010025C0_OFFSET + 0x102bc10;
+  swv_vec_delete(*(uint8 **)(array + 4),0x90,destroy,0);
+  if (*(int32 *)(array + 8) == -1)
+    swv_vec_delete(*(uint8 **)(array + 0xc),0x90,destroy,0);
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_35 + 0x102bc58;
+  if (deleting != 0)
+    helper_free(array);
 }
 
 /* ==== 0x0102BC78  (file offset 0x2BC78)  swvCleanupFrameArray_Destroy ================================ */
@@ -37527,41 +37764,56 @@ void swvRaySegmentStack_Destroy(uint8 *stack,int32 deleting)
     helper_free(stack);
 }
 
-/* ==== 0x0102BDD0  (file offset 0x2BDD0)  FUN_0102bdd0 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002600 +0x0;
-   written from its disassembly (0x0102bdd0 - 0x0102be1c). Destructor (GUESS): its class's vtable; its
-   buffers freed (+4, and +0xc when +8 is -1); then swvArray_Destroy and, when param_2 is set, frees the
-   object (helper_free's second entry, 0x0102990c; a tail jump). */
-void FUN_0102bdd0(int *param_1,int param_2)
+/* ==== 0x0102BDD0  (file offset 0x2BDD0)  swvSkinBoneArray_Destroy ==================================== */
+/* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
+   only through slot +0x0 of the engine vtable 0x01002600: the destructor of the SkinnedMesh's bone table
+   (+0xc0: 12-byte SwvSkinBone; FUN_0100e810 builds it, swvSkinnedMesh_Destroy tears it down inline) (the
+   other slots: +0x8 swvSkinBoneArray_Move moves, +0xc swvSkinBoneArray_Allocate allocates, +0x10
+   swvSkinBoneArray_Free frees). Its vtable stored again; the items (+4) freed and, when the count (+8) is
+   -1 (swvArray_Reserve's move under way), the new buffer at +0xc; then the base array destructor
+   (swvArray_Destroy, deleting 0) and, when deleting is set, the array freed (helper_free's second entry,
+   0x0102990c; a tail jump at 0x0102be18). Evidence: 0x0102bdd0 - 0x0102be1c (`str r0, [r4]`, `ldr r0, [r4,
+   #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `bl 0x01029c00`, `cmp
+   r5, #0` / `bne 0x0102990c`). Verified against the binary under emulation (unicorn, callees stubbed):
+   5,500 cases with the other 54 functions of its round, the same. */
+void swvSkinBoneArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_01002600_OFFSET_2 + 0x102bde8;
-  helper_free((void *)param_1[1]);
-  if (param_1[2] == -1)
-    helper_free((void *)param_1[3]);
-  swvArray_Destroy((uint8 *)param_1,0);
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  *(uint32 *)array = DATA_AT_01002600_OFFSET_2 + 0x102bde8;
+  helper_free(*(void **)(array + 4));
+  if (*(int32 *)(array + 8) == -1)
+    helper_free(*(void **)(array + 0xc));
+  swvArray_Destroy(array,0);
+  if (deleting != 0)
+    helper_free(array);
 }
 
-/* ==== 0x0102BE24  (file offset 0x2BE24)  FUN_0102be24 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002614 +0x0; written
-   from its disassembly (0x0102be24 - 0x0102be90). Destructor (GUESS): its class's vtable; its 0x90-byte
-   elements destroyed (swv_vec_delete with swvSkinBoneEntry_Destroy, on the buffer at +4, and on +0xc when
-   +8 is -1); then swvArray_Destroy and, when param_2 is set, frees the object (helper_free's second entry,
-   0x0102990c; a tail jump). */
-void FUN_0102be24(int *param_1,int param_2)
+/* ==== 0x0102BE24  (file offset 0x2BE24)  swvSkinBoneEntryArray_Destroy =============================== */
+/* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
+   only through slot +0x0 of the engine vtable 0x01002614: the destructor of the SkinnedMesh's bone entries
+   (+0xb0: 0x90 bytes, FUN_010298b4 constructs them, swvSkinBoneEntry_Copy copies them,
+   swvSkinBoneEntry_Destroy destroys them; FUN_0100e810 builds it, swvSkinnedMesh_Destroy tears it down
+   inline) (the other slots: +0x8 swvSkinBoneEntryArray_Move moves, +0xc swvSkinBoneEntryArray_Allocate
+   allocates, +0x10 swvSkinBoneEntryArray_Free frees). Its vtable stored again; the elements destroyed and
+   their buffer freed (swv_vec_delete with the element size and swvSkinBoneEntry_Destroy, deleting 0) and,
+   when the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at +0xc the same way; then
+   the base array destructor (swvArray_Destroy, deleting 0) and, when deleting is set, the array freed
+   (helper_free's second entry, 0x0102990c; a tail jump at 0x0102be8c). Evidence: 0x0102be24 - 0x0102be90
+   (`str r0, [r4]`, `mov r1, #0x90` / `bl 0x01000474` on +4, `cmn r0, #1` and the same call under eq on
+   +0xc, `bl 0x01029c00`, `cmp r6, #0` / `bne 0x0102990c`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+void swvSkinBoneEntryArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_01002614_OFFSET_2 + 0x102be3c;
-  swv_vec_delete((uint8 *)param_1[1],0x90,ADDRESS_OF_FUNCTION_0102c590_OFFSET_2 + 0x102be4c,0);
-  if (param_1[2] == -1)
-    swv_vec_delete((uint8 *)param_1[3],0x90,ADDRESS_OF_FUNCTION_0102c590_OFFSET_2 + 0x102be4c,0);
-  swvArray_Destroy((uint8 *)param_1,0);
-  if (param_2 != 0)
-    helper_free(param_1);
-  return;
+  uint32 destroy = ADDRESS_OF_swvSkinBoneEntry_Destroy_OFFSET_3 + 0x102be4c;
+
+  *(uint32 *)array = DATA_AT_01002614_OFFSET_2 + 0x102be3c;
+  swv_vec_delete(*(uint8 **)(array + 4),0x90,destroy,0);
+  if (*(int32 *)(array + 8) == -1)
+    swv_vec_delete(*(uint8 **)(array + 0xc),0x90,destroy,0);
+  swvArray_Destroy(array,0);
+  if (deleting != 0)
+    helper_free(array);
 }
 
 /* ==== 0x0102BE9C  (file offset 0x2BE9C)  swvUserParameterArray_Destroy =============================== */
@@ -37619,45 +37871,55 @@ void swvCleanupHolder_Destroy(uint8 **holder,int32 deleting)
     helper_free(holder);
 }
 
-/* ==== 0x0102BF50  (file offset 0x2BF50)  FUN_0102bf50 ================================================ */
-void FUN_0102bf50(int *param_1,int param_2)
+/* ==== 0x0102BF50  (file offset 0x2BF50)  swvSkinBoneSetArray_Destroy ================================= */
+/* GUESS: name. Reached only through slot +0x0 of the engine vtable 0x0100263C: the destructor of the
+   SkinnedMesh's bone sets (+0xd0: 0x4c-byte SwvSkinBoneSet, FUN_010298e0 constructs them,
+   swvSkin_CopyBoneSet copies them, swvSkinBoneSet_Destroy destroys them; FUN_0100e810 builds it,
+   swvSkinnedMesh_Destroy tears it down inline) (the other slots: +0x8 swvSkinBoneSetArray_Move moves, +0xc
+   swvSkinBoneSetArray_Allocate allocates, +0x10 swvSkinBoneSetArray_Free frees). Its vtable stored again;
+   the elements destroyed and their buffer freed (swv_vec_delete with the element size and
+   swvSkinBoneSet_Destroy, deleting 0) and, when the count (+8) is -1 (swvArray_Reserve's move under way),
+   the new buffer at +0xc the same way; then the base array destructor (swvArray_Destroy, deleting 0) and,
+   when deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail jump at
+   0x0102bfb8). Evidence: 0x0102bf50 - 0x0102bfbc (`str r0, [r4]`, `mov r1, #0x4c` / `bl 0x01000474` on +4,
+   `cmn r0, #1` and the same call under eq on +0xc, `bl 0x01029c00`, `cmp r6, #0` / `bne 0x0102990c`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 5,500 cases with the other
+   54 functions of its round, the same. */
+void swvSkinBoneSetArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  int iVar1;
-  
-  iVar1 = INTEGER_1572;
-  *param_1 = DATA_AT_0100263C_OFFSET_2 + 0x102bf68;
-  swv_vec_delete((uint8 *)param_1[1],0x4c,iVar1 + 0x102bf78,0);
-  if (param_1[2] == -1) {
-    swv_vec_delete((uint8 *)param_1[3],0x4c,iVar1 + 0x102bf78,0);   /* Ghidra had dropped two */
-  }
-  swvArray_Destroy((uint8 *)param_1,0);
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  uint32 destroy = ADDRESS_OF_swvSkinBoneSet_Destroy_OFFSET_3 + 0x102bf78;
+
+  *(uint32 *)array = DATA_AT_0100263C_OFFSET_2 + 0x102bf68;
+  swv_vec_delete(*(uint8 **)(array + 4),0x4c,destroy,0);
+  if (*(int32 *)(array + 8) == -1)
+    swv_vec_delete(*(uint8 **)(array + 0xc),0x4c,destroy,0);
+  swvArray_Destroy(array,0);
+  if (deleting != 0)
+    helper_free(array);
 }
 
-/* ==== 0x0102BFC8  (file offset 0x2BFC8)  FUN_0102bfc8 ================================================ */
-void FUN_0102bfc8(int *param_1,int param_2)
+/* ==== 0x0102BFC8  (file offset 0x2BFC8)  swvRenderList_Destroy ======================================= */
+/* GUESS: name. Reached only through slot +0x0 of the engine vtable 0x01002650: the destructor of the
+   renderer's render list (+0x10: 0x14-byte items, swvRenderer_BuildRenderList fills it; FUN_01028d2c
+   builds it, swvRenderer_Destroy tears it down inline) (the other slots: +0x8 swvRenderList_Move moves,
+   +0xc swvRenderList_Allocate allocates, +0x10 swvRenderList_Free frees). Its vtable stored again; the
+   items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at
+   +0xc; then the root table 0x0100203C and, when deleting is set, the array freed (helper_free's second
+   entry, 0x0102990c; a tail jump at 0x0102c010). Evidence: 0x0102bfc8 - 0x0102c014 (`str r0, [r4]`, `ldr
+   r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0,
+   [r4]`, `cmp r5, #0` / `bne 0x0102990c`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+void swvRenderList_Destroy(uint8 *array,int32 deleting)
 
 {
-  *param_1 = DATA_AT_01002650_OFFSET + 0x102bfe0;
-  helper_free((void *)param_1[1]);
-  if (param_1[2] == -1) {
-    helper_free((void *)param_1[3]);
-  }
-  *param_1 = DATA_AT_0100203C_OFFSET_36 + 0x102c004;
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  *(uint32 *)array = DATA_AT_01002650_OFFSET + 0x102bfe0;
+  helper_free(*(void **)(array + 4));
+  if (*(int32 *)(array + 8) == -1)
+    helper_free(*(void **)(array + 0xc));
+  *(uint32 *)array = DATA_AT_0100203C_OFFSET_36 + 0x102c004;
+  if (deleting != 0)
+    helper_free(array);
 }
 
 /* ==== 0x0102C020  (file offset 0x2C020)  swvAlignmentTrackerArray_Destroy ============================ */
@@ -38057,12 +38319,13 @@ void swvRaySegment_Destroy(uint32 *segment,int32 deleting)
    the class has nothing to clean up, so it only frees the entry when deleting is set (helper_free's third
    entry, 0x01029910, a tail jump at 0x0102c594). r0 at the end is the entry, which nobody reads. Reached
    by address through swv_vec_delete (GUESS: the array destructor helper, the element size and this routine
-   given) from that array's element destructors, FUN_01009e04 (vtable +0x10) and FUN_0102be24 (vtable
-   +0x0); called once directly, with deleting 0, on the temporary entry FUN_01002c70 builds on the stack
-   and copies into the array (a no-op the compiler kept). Ghidra read the jump to helper_free as a jump
-   table and lost the argument. Its twin, swvSkinBoneSet_Destroy (0x0102c59c), follows. Evidence:
-   0x0102c590 - 0x0102c598 (`cmp r1, #0` / `bne 0x01029910` / `bx lr`). Verified against the binary under
-   emulation (unicorn, helper_free stubbed; both routines): 1,000 cases, the same. */
+   given) from that array's element destructors, swvSkinBoneEntryArray_Free (vtable +0x10) and
+   swvSkinBoneEntryArray_Destroy (vtable +0x0); called once directly, with deleting 0, on the temporary
+   entry FUN_01002c70 builds on the stack and copies into the array (a no-op the compiler kept). Ghidra
+   read the jump to helper_free as a jump table and lost the argument. Its twin, swvSkinBoneSet_Destroy
+   (0x0102c59c), follows. Evidence: 0x0102c590 - 0x0102c598 (`cmp r1, #0` / `bne 0x01029910` / `bx lr`).
+   Verified against the binary under emulation (unicorn, helper_free stubbed; both routines): 1,000 cases,
+   the same. */
 void swvSkinBoneEntry_Destroy(uint8 *entry,int32 deleting)
 
 {
@@ -38072,11 +38335,11 @@ void swvSkinBoneEntry_Destroy(uint8 *entry,int32 deleting)
 
 /* ==== 0x0102C59C  (file offset 0x2C59C)  swvSkinBoneSet_Destroy ====================================== */
 /* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
-   only by address: the element destructor FUN_01009e28 hands swv_vec_delete for a SkinnedMesh's bone-set
-   list (+0xd0, engine vtable 0x0100263C; SwvSkinBoneSet, 0x4c bytes). The same three instructions as
-   swvSkinBoneEntry_Destroy: nothing to clean up, the set freed when deleting is set (helper_free's third
-   entry, 0x01029910, a tail jump at 0x0102c5a0). Evidence: 0x0102c59c - 0x0102c5a4 (`cmp r1, #0` / `bne
-   0x01029910` / `bx lr`). Verified with swvSkinBoneEntry_Destroy (see there). */
+   only by address: the element destructor swvSkinBoneSetArray_Free hands swv_vec_delete for a
+   SkinnedMesh's bone-set list (+0xd0, engine vtable 0x0100263C; SwvSkinBoneSet, 0x4c bytes). The same
+   three instructions as swvSkinBoneEntry_Destroy: nothing to clean up, the set freed when deleting is set
+   (helper_free's third entry, 0x01029910, a tail jump at 0x0102c5a0). Evidence: 0x0102c59c - 0x0102c5a4
+   (`cmp r1, #0` / `bne 0x01029910` / `bx lr`). Verified with swvSkinBoneEntry_Destroy (see there). */
 void swvSkinBoneSet_Destroy(SwvSkinBoneSet *set,int32 deleting)
 
 {
