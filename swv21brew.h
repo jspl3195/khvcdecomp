@@ -595,12 +595,12 @@ uint8 *swv_ErrorFrames(void);   /* 0x0100F7D0 GUESS: name, see swv21brew.c */
 undefined4 swvPick_Record(void);   /* 0x0100F7E0 GUESS: name, see swv21brew.c */
 uint8 *swvAlignment_Trackers(void);   /* 0x0100F810 GUESS: name, see swv21brew.c */
 uint8 *swv_CleanupStack(void);   /* 0x0100F8E8 GUESS: name, see swv21brew.c */
-int FUN_0100f8f8(int param_1);
+uint32 *swvTransformable_CompositeMatrix(uint8 *transformable);   /* 0x0100F8F8 GUESS: name, see swv21brew.c */
 int FUN_0100f910(int param_1);
-int FUN_0100f950(int param_1);
+uint32 *swvNode_WorldMatrix(uint8 *node);   /* 0x0100F950 GUESS: name, see swv21brew.c */
 int FUN_0100f9e4(int param_1);
 undefined4 FUN_0100f9f8(int param_1);
-undefined4 FUN_0100fac0(int param_1);
+uint32 swv_Matrix4ScaleBound(const uint32 *matrix);   /* 0x0100FAC0 GUESS: name, see swv21brew.c */
 int swvMorphingMesh_BlendAttribute(int param_1,int param_2);   /* 0x0100FB34 GUESS: name, see swv21brew.c */
 int32 swvExternalReference_CopyURI(const uint8 *reference,int32 size,uint8 *buffer);   /* 0x0100FDB8 no Ghidra function; GUESS: name, see swv21brew.c */
 int FUN_0100fdec(int param_1,int param_2);
@@ -638,7 +638,7 @@ void swvMorphingMesh_GetWeightsValue(uint8 *mesh,int32 count,uint32 *weights);  
 int32 swvImage2D_Width(const uint8 *image);   /* 0x01011960 GUESS: name, see swv21brew.c */
 int32 swvProceduralImage_Width(uint8 *image);   /* 0x01011968 GUESS: name, see swv21brew.c */
 int32 swvPolygonMode_Winding(const uint8 *mode);   /* 0x01011980 GUESS: name, see swv21brew.c */
-undefined4 FUN_01011994(int param_1);
+uint32 swvNode_WorldScale(uint8 *node);   /* 0x01011994 GUESS: name, see swv21brew.c */
 int32 swvM3GReader_LastExternalReferenceURI(const uint8 *reader,int32 size,uint8 *buffer);   /* 0x010119A8 GUESS: name, see swv21brew.c */
 uint8 *swvNode_AlignmentReferenceY(const uint8 *node);   /* 0x010119D8 JSR-184 1.1, see swv21brew.c */
 int32 swvNode_AlignmentTargetY(const uint8 *node);   /* 0x010119E8 JSR-184 1.1, see swv21brew.c */
@@ -749,7 +749,7 @@ void swvCleanupStack_Enter(uint8 *stack);   /* 0x01018094 GUESS: name, see swv21
 void swvErrorFrames_Push(uint8 *frames,uint8 *frame);   /* 0x01018170 GUESS: name, see swv21brew.c */
 uint32 swvRandom_Next(uint8 *generator);   /* 0x010181B4 GUESS: name, see swv21brew.c */
 void FUN_010181e4(int param_1,int param_2);
-void FUN_010183b0(int param_1);
+void swvTransformable_UpdateComposite(uint8 *transformable);   /* 0x010183B0 GUESS: name, see swv21brew.c */
 void FUN_01018460(int param_1);
 void swv_Vec3Rescale(int32 *vector);   /* 0x0101956C GUESS: name, see swv21brew.c */
 bool FUN_01019618(int param_1);

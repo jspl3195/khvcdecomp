@@ -1997,7 +1997,7 @@ void FUN_0100300c(int param_1,uint param_2,uint param_3,int param_4,int param_5,
   uVar7 = 0;
   if (param_4 != 0) {
     if (*param_6 == 0) {
-      iVar1 = FUN_0100f950(param_2);
+      iVar1 = (int)swvNode_WorldMatrix((uint8 *)param_2);
       uVar9 = *(undefined4 *)(iVar1 + 0x34);
       uVar2 = *(undefined4 *)(iVar1 + 0x38);
       uVar8 = *(undefined4 *)(param_1 + 0x5c);
@@ -3497,23 +3497,23 @@ int FUN_0100486c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
    there is no path or either node is NULL (the matrix then untouched; the -1302 NullPointerException
    checks are in the BREW wrapper swvNode_GetTransformTo, slot 40). The matrix is made the identity
    (swv_Matrix4SetIdentity) first; the same node: that, and the node returned. A World target (getType, its
-   engine vtable +4, 0x16): the node's world matrix (FUN_0100f950; Ghidra had dropped its argument) copied
-   in (swv_Matrix4Assign), the World returned when it is an ancestor of the node (swvNode_IsAncestorOf),
-   else NULL. Otherwise both depths (swvNode_Depth): the deeper side walked up its parents (+0x30) to the
-   other's depth, then both together until they meet, each node's transform (FUN_0100f8f8) multiplied in
-   (FUN_0101749c), the node's side into a stack matrix (made identity with swv_Matrix4ConstructIdentity),
-   the target's into matrix; matrix inverted (swv_Matrix4Invert, error -1000 ArithmeticException when it is
-   singular, as the spec) and multiplied by the stack one (FUN_010275fc). swvNode_GetTransformToValue is
-   the boolean getTransformTo on it; the others: the alignment (FUN_0100a02c), the bone matrices
-   (swvSkinnedMesh_BoneMatrix, FUN_01002cc8), the pick (FUN_010166a4, FUN_01018c58) and
-   swvGraphics3D_BindWorld (the camera and the lights). Evidence: 0x010048e4 - 0x01004a60 (`movs r7, r0` /
-   `cmpne r5, #0` / `beq`, `bl 0x01012568`, `cmp r7, r5` / `moveq r0, r7`, `ldr r1, [r5, #4]` / `ldr r2,
-   [r1, #4]` / `blx r1` / `cmp r0, #0x16`, `mov r0, r7` / `bl 0x0100f950` / `bl 0x01027acc`, `mov r1, r7` /
-   `mov r0, r5` / `bl 0x01013ab0`, two `bl 0x01010cc8`, `mov r1, #0x3f` (not read) / `bl 0x01029620`, the
-   three loops (`cmp r6, r8` / `ble`, `cmp r8, r6` / `ble`, `cmp r6, #0` / `ble`, each with `cmp r4, r5` or
-   `cmp r5, r7`), `movne r4, #0`, `bl 0x0101376c` / `bleq 0x0102f7e0`, `mov r1, sp` / `bl 0x010275fc`, `mov
-   r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed): 5,000 cases with
-   the others of its round, the same. */
+   engine vtable +4, 0x16): the node's world matrix (swvNode_WorldMatrix; Ghidra had dropped its argument)
+   copied in (swv_Matrix4Assign), the World returned when it is an ancestor of the node
+   (swvNode_IsAncestorOf), else NULL. Otherwise both depths (swvNode_Depth): the deeper side walked up its
+   parents (+0x30) to the other's depth, then both together until they meet, each node's transform
+   (swvTransformable_CompositeMatrix) multiplied in (FUN_0101749c), the node's side into a stack matrix
+   (made identity with swv_Matrix4ConstructIdentity), the target's into matrix; matrix inverted
+   (swv_Matrix4Invert, error -1000 ArithmeticException when it is singular, as the spec) and multiplied by
+   the stack one (FUN_010275fc). swvNode_GetTransformToValue is the boolean getTransformTo on it; the
+   others: the alignment (FUN_0100a02c), the bone matrices (swvSkinnedMesh_BoneMatrix, FUN_01002cc8), the
+   pick (FUN_010166a4, FUN_01018c58) and swvGraphics3D_BindWorld (the camera and the lights). Evidence:
+   0x010048e4 - 0x01004a60 (`movs r7, r0` / `cmpne r5, #0` / `beq`, `bl 0x01012568`, `cmp r7, r5` / `moveq
+   r0, r7`, `ldr r1, [r5, #4]` / `ldr r2, [r1, #4]` / `blx r1` / `cmp r0, #0x16`, `mov r0, r7` / `bl
+   0x0100f950` / `bl 0x01027acc`, `mov r1, r7` / `mov r0, r5` / `bl 0x01013ab0`, two `bl 0x01010cc8`, `mov
+   r1, #0x3f` (not read) / `bl 0x01029620`, the three loops (`cmp r6, r8` / `ble`, `cmp r8, r6` / `ble`,
+   `cmp r6, #0` / `ble`, each with `cmp r4, r5` or `cmp r5, r7`), `movne r4, #0`, `bl 0x0101376c` / `bleq
+   0x0102f7e0`, `mov r1, sp` / `bl 0x010275fc`, `mov r0, r4`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 5,000 cases with the others of its round, the same. */
 uint8 *swvNode_TransformTo(uint8 *node,uint8 *target,uint32 *matrix)
 
 {
@@ -3530,7 +3530,7 @@ uint8 *swvNode_TransformTo(uint8 *node,uint8 *target,uint32 *matrix)
     return node;
   vtable = *(int32 *)(target + 4);
   if ((*(code *)(*(int32 *)(vtable + 4) + vtable))(target + 4) == 0x16) {
-    swv_Matrix4Assign(matrix,(const uint32 *)FUN_0100f950((int)node));
+    swv_Matrix4Assign(matrix,swvNode_WorldMatrix(node));
     if (swvNode_IsAncestorOf(target,node) != 0)
       return target;
     return NULL;
@@ -3540,19 +3540,19 @@ uint8 *swvNode_TransformTo(uint8 *node,uint8 *target,uint32 *matrix)
   swv_Matrix4ConstructIdentity(path);
   from = node;
   while (nodeDepth > targetDepth && from != target) {
-    FUN_0101749c((undefined4 *)path,(undefined4 *)FUN_0100f8f8((int)from));
+    FUN_0101749c((undefined4 *)path,(undefined4 *)swvTransformable_CompositeMatrix(from));
     from = *(uint8 **)(from + 0x30);
     nodeDepth--;
   }
   while (targetDepth > nodeDepth && target != node) {
-    FUN_0101749c((undefined4 *)matrix,(undefined4 *)FUN_0100f8f8((int)target));
+    FUN_0101749c((undefined4 *)matrix,(undefined4 *)swvTransformable_CompositeMatrix(target));
     target = *(uint8 **)(target + 0x30);
     targetDepth--;
   }
   while (nodeDepth > 0 && from != target) {
-    FUN_0101749c((undefined4 *)path,(undefined4 *)FUN_0100f8f8((int)from));
+    FUN_0101749c((undefined4 *)path,(undefined4 *)swvTransformable_CompositeMatrix(from));
     from = *(uint8 **)(from + 0x30);
-    FUN_0101749c((undefined4 *)matrix,(undefined4 *)FUN_0100f8f8((int)target));
+    FUN_0101749c((undefined4 *)matrix,(undefined4 *)swvTransformable_CompositeMatrix(target));
     target = *(uint8 **)(target + 0x30);
     nodeDepth--;
   }
@@ -12952,12 +12952,19 @@ uint8 *swv_CleanupStack(void)
   return *(uint8 **)(swv_EngineState() + 0x10);
 }
 
-/* ==== 0x0100F8F8  (file offset 0x0F8F8)  FUN_0100f8f8 ================================================ */
-int FUN_0100f8f8(int param_1)
+/* ==== 0x0100F8F8  (file offset 0x0F8F8)  swvTransformable_CompositeMatrix ============================ */
+/* GUESS: name. A Transformable's composite matrix (T R S M), brought up to date
+   (swvTransformable_UpdateComposite; Ghidra had dropped its argument) and returned: its component block's
+   (+0x20) +0x2c. swvTransformable_GetCompositeMatrix is the same with the update made twice. Callers:
+   swvNode_TransformTo (each node's transform on the way to the common ancestor). Evidence: 0x0100f8f8 -
+   0x0100f90c (`mov r4, r0` / `bl 0x010183b0`, `ldr r0, [r4, #0x20]` / `add r0, r0, #0x2c`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its
+   round, the same. */
+uint32 *swvTransformable_CompositeMatrix(uint8 *transformable)
 
 {
-  FUN_010183b0();
-  return *(int *)(param_1 + 0x20) + 0x2c;
+  swvTransformable_UpdateComposite(transformable);
+  return (uint32 *)(*(uint8 **)(transformable + 0x20) + 0x2c);
 }
 
 /* ==== 0x0100F910  (file offset 0x0F910)  FUN_0100f910 ================================================ */
@@ -12977,32 +12984,40 @@ int FUN_0100f910(int param_1)
   return param_1 + 0x94;
 }
 
-/* ==== 0x0100F950  (file offset 0x0F950)  FUN_0100f950 ================================================ */
-int FUN_0100f950(int param_1)
+/* ==== 0x0100F950  (file offset 0x0F950)  swvNode_WorldMatrix ========================================= */
+/* GUESS: name. A Node's cached node-to-world matrix (+0x40, a float transform matrix: its classification
+   word at +0x80) and scale bound (+0x84): for a node with flag 0x10 (+0x3d; GUESS: a root of its own, the
+   World) or no parent (+0x30) the identity (swv_Matrix4SetIdentity unless the classification word already
+   says 0x3f) and 1.0; otherwise, while the transform-changed flag (+0x3d bit 3) is set, its composite
+   matrix (swvTransformable_UpdateComposite, then the component block's +0x2c, swv_Matrix4Assign)
+   multiplied (FUN_0101749c) by its parent's world matrix (itself, recursively), the bound made again
+   (swv_Matrix4ScaleBound) and the flag cleared. So a root's own transform is not in its world matrix.
+   Returns +0x40. Callers: swvNode_TransformTo, swvNode_WorldScale, the renderer (swvRenderer_CollectNode),
+   the camera and light setters (swvGraphics3D_SetCameraValue, swvGraphics3D_AddLightValue) and the pick.
+   Evidence: 0x0100f950 - 0x0100f9dc (`add r5, r4, #0x40`, `ldrb r0, [r0, #0x3d]` / `tst r0, #0x10` /
+   `bne`, `ldr r1, [r4, #0x30]` / `cmp r1, #0`, `ldr r0, [r4, #0x80]` / `cmp r0, #0x3f` / `blne
+   0x01012568`, `mov r0, #0x3f800000` / `str r0, [r4, #0x84]`, `tst r0, #8` / `beq`, `bl 0x010183b0`, `add
+   r1, r0, #0x2c` / `bl 0x01027acc`, `ldr r0, [r4, #0x30]` / `bl 0x0100f950`, `bl 0x0101749c`, `bl
+   0x0100fac0` / `str r0, [r4, #0x84]`, `bic r0, r0, #8`, `mov r0, r5`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+uint32 *swvNode_WorldMatrix(uint8 *node)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  
-  iVar2 = param_1 + 0x40;
-  if (((*(byte *)(param_1 + 0x3d) & 0x10) == 0) && (*(int *)(param_1 + 0x30) != 0)) {
-    if ((*(byte *)(param_1 + 0x3d) & 8) != 0) {
-      FUN_010183b0(param_1);
-      swv_Matrix4Assign((uint32 *)iVar2,(const uint32 *)(*(int *)(param_1 + 0x20) + 0x2c));
-      uVar1 = FUN_0100f950(*(undefined4 *)(param_1 + 0x30));
-      FUN_0101749c(iVar2,uVar1);
-      uVar1 = FUN_0100fac0(iVar2);
-      *(undefined4 *)(param_1 + 0x84) = uVar1;
-      *(byte *)(param_1 + 0x3d) = *(byte *)(param_1 + 0x3d) & 0xf7;
-    }
+  uint32 *world = (uint32 *)(node + 0x40);
+
+  if ((node[0x3d] & 0x10) != 0 || *(uint8 **)(node + 0x30) == NULL) {
+    if (*(uint32 *)(node + 0x80) != 0x3f)
+      swv_Matrix4SetIdentity(world);
+    *(uint32 *)(node + 0x84) = 0x3f800000;
   }
-  else {
-    if (*(int *)(param_1 + 0x80) != 0x3f) {
-      swv_Matrix4SetIdentity(iVar2);
-    }
-    *(undefined4 *)(param_1 + 0x84) = 0x3f800000;
+  else if ((node[0x3d] & 8) != 0) {
+    swvTransformable_UpdateComposite(node);
+    swv_Matrix4Assign(world,(const uint32 *)(*(uint8 **)(node + 0x20) + 0x2c));
+    FUN_0101749c((undefined4 *)world,(undefined4 *)swvNode_WorldMatrix(*(uint8 **)(node + 0x30)));
+    *(uint32 *)(node + 0x84) = swv_Matrix4ScaleBound(world);
+    node[0x3d] &= 0xf7;
   }
-  return iVar2;
+  return world;
 }
 
 /* ==== 0x0100F9E4  (file offset 0x0F9E4)  FUN_0100f9e4 ================================================ */
@@ -13061,38 +13076,36 @@ undefined4 FUN_0100f9f8(int param_1)
   return *(undefined4 *)(param_1 + 0x3c);
 }
 
-/* ==== 0x0100FAC0  (file offset 0x0FAC0)  FUN_0100fac0 ================================================ */
-undefined4 FUN_0100fac0(int param_1)
+/* ==== 0x0100FAC0  (file offset 0x0FAC0)  swv_Matrix4ScaleBound ======================================= */
+/* GUESS: name. A bound on how much an engine float matrix scales (the largest of its upper-left 3 x 3's
+   three absolute row sums: the infinity norm, elements row, row + 4 and row + 8 of each row, the matrix
+   being stored column by column): 1.0 for a classified identity (the classification word, +0x40, bit
+   0x20); the sums with swv_fadd (the sign bit cleared first), the largest kept by swv_fcmp_b (common.h's
+   FLOAT_GT; it starts at 0). swvNode_WorldMatrix keeps it at the node's +0x84 (swvNode_WorldScale);
+   swvRenderer_RenderSubmesh hands it (for its model matrix) to
+   swvRenderer_PrepareVertices. Evidence: 0x0100fac0 - 0x0100fb30 (`ldr r0, [r0,
+   #0x40]` / `tst r0, #0x20` / `movne r0, #0x3f800000`, `add r0, r8, r4, lsl #4` / `add r0, r0, r6, lsl
+   #2`, `bic r0, r0, #0x80000000` / `bl 0x0103eee8` with r1 the sum, `cmp r4, #3`, `bl 0x0103f534` / `movhi
+   r7, r5`, `cmp r6, #3`, `mov r0, r7`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
+uint32 swv_Matrix4ScaleBound(const uint32 *matrix)
 
 {
-  uint uVar1;
-  undefined4 uVar2;
-  int iVar3;
-  undefined4 uVar4;
-  bool bVar5;
-  bool bVar6;
-  
-  if ((*(uint *)(param_1 + 0x40) & 0x20) == 0) {
-    iVar3 = 0;
-    uVar4 = 0;
-    do {
-      uVar2 = 0;
-      uVar1 = 0;
-      do {
-        uVar2 = swv_fadd(*(uint *)(param_1 + uVar1 * 0x10 + iVar3 * 4) & 0x7fffffff,uVar2);
-        uVar1 = uVar1 + 1;
-        bVar6 = 2 < uVar1;
-        bVar5 = uVar1 == 3;
-      } while ((int)uVar1 < 3);
-      swv_fcmp_b(uVar2,uVar4);
-      if (bVar6 && !bVar5) {
-        uVar4 = uVar2;
-      }
-      iVar3 = iVar3 + 1;
-    } while (iVar3 < 3);
-    return uVar4;
+  uint32 largest = 0;
+  uint32 sum;
+  int32 row;
+  int32 column;
+
+  if ((matrix[0x10] & 0x20) != 0)
+    return 0x3f800000;
+  for (row = 0; row < 3; row++) {
+    sum = 0;
+    for (column = 0; column < 3; column++)
+      sum = swv_fadd(matrix[column * 4 + row] & 0x7fffffff,sum);
+    if ((swv_fcmp_b(sum,largest), FLOAT_GT(sum,largest)))
+      largest = sum;
   }
-  return 0x3f800000;
+  return largest;
 }
 
 /* ==== 0x0100FB34  (file offset 0x0FB34)  swvMorphingMesh_BlendAttribute ============================== */
@@ -14524,12 +14537,17 @@ int32 swvPolygonMode_Winding(const uint8 *mode)
   return winding;
 }
 
-/* ==== 0x01011994  (file offset 0x11994)  FUN_01011994 ================================================ */
-undefined4 FUN_01011994(int param_1)
+/* ==== 0x01011994  (file offset 0x11994)  swvNode_WorldScale ========================================== */
+/* GUESS: name. A Node's scale bound (+0x84; swv_Matrix4ScaleBound of its world matrix), its world matrix
+   brought up to date first (swvNode_WorldMatrix; Ghidra had dropped its argument). Called by the renderer
+   (swvRenderer_CollectNode), which hands it to swvRenderer_PrepareVertices. Evidence: 0x01011994 -
+   0x010119a4 (`mov r4, r0` / `bl 0x0100f950`, `ldr r0, [r4, #0x84]`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+uint32 swvNode_WorldScale(uint8 *node)
 
 {
-  FUN_0100f950();
-  return *(undefined4 *)(param_1 + 0x84);
+  swvNode_WorldMatrix(node);
+  return *(uint32 *)(node + 0x84);
 }
 
 /* ==== 0x010119A8  (file offset 0x119A8)  swvM3GReader_LastExternalReferenceURI ======================= */
@@ -18798,7 +18816,7 @@ void FUN_010166a4(undefined4 param_1,int param_2,int param_3)
 LAB_01016740:
           for (iVar3 = *(int *)(param_3 + 0x38); iVar3 != 0; iVar3 = *(int *)(iVar3 + 0x34)) {
             FUN_01018018(param_1,param_2);
-            FUN_010183b0(iVar3);
+            swvTransformable_UpdateComposite((uint8 *)iVar3);
             swv_Matrix4Copy(auStack_58,*(int *)(iVar3 + 0x20) + 0x2c);
             iVar4 = swv_Matrix4Invert((uint32 *)auStack_58);
             if (iVar4 == 0) {
@@ -20154,37 +20172,42 @@ void FUN_010181e4(int param_1,int param_2)
   return;
 }
 
-/* ==== 0x010183B0  (file offset 0x183B0)  FUN_010183b0 ================================================ */
-void FUN_010183b0(int param_1)
+/* ==== 0x010183B0  (file offset 0x183B0)  swvTransformable_UpdateComposite ============================ */
+/* GUESS: name. Rebuilds a Transformable's composite matrix (JSR-184 1.1,
+   Transformable.getCompositeTransform: C = T R S M) while its dirty bit (+0x1c bit 0) is set, into its
+   component block (+0x20; swv_types.h, Transformable) at +0x2c: the generic matrix M (the block's +0x28
+   points to it) copied in (swv_Matrix4Assign), the scale S (+0xc .. +0x14) applied (FUN_0101da90), the
+   orientation R (the quaternion at +0x18, made a matrix by FUN_010148c8 in a stack matrix whose
+   classification word is 0x20) multiplied in (FUN_0101749c) unless its w (+0x24) is 1.0 or -1.0 (no
+   rotation; swv_fcmp_a, common.h's FLOAT_EQ), and the translation T (+0 .. +8) applied (FUN_01025d38);
+   then the bit cleared. The block pointer is read once: the binary reloads it before each step, and no
+   callee changes it. Callers: swvTransformable_CompositeMatrix, swvNode_WorldMatrix,
+   swvTransformable_GetCompositeMatrix and the pick (FUN_010166a4). Evidence: 0x010183b0 - 0x01018458
+   (`ldrb r0, [r0, #0x1c]` / `tst r0, #1` / `beq`, `ldr r1, [r0, #0x28]!` / `add r0, r0, #4` / `bl
+   0x01027acc`, `add r0, r0, #0xc` / `ldm r0!, {r1, r2, r3}` / `add r0, r0, #0x14` / `bl 0x0101da90`, `mov
+   r1, #0x3f800000` / `bl 0x0103f428` / `blne 0x0103f428` (-1.0, the literal 0x0101845c) / `beq`, `mov r0,
+   #0x20` / `str r0, [sp, #0x44]`, `bl 0x010148c8`, `bl 0x0101749c`, `ldm r0!, {r1, r2, r3}` / `add r0, r0,
+   #0x20` / `bl 0x01025d38`, `bic r0, r0, #1`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases with the others of its round, the same. */
+void swvTransformable_UpdateComposite(uint8 *transformable)
 
 {
-  int iVar1;
-  undefined4 *puVar2;
-  undefined1 uVar3;
-  undefined1 auStack_4c [64];
-  undefined4 local_c;
-  
-  uVar3 = (*(byte *)(param_1 + 0x1c) & 1) == 0;
-  if (!(bool)uVar3) {
-    swv_Matrix4Assign((uint32 *)(*(int *)(param_1 + 0x20) + 0x2c),
-                      (const uint32 *)(*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x28)));
-    iVar1 = *(int *)(param_1 + 0x20);
-    FUN_0101da90(iVar1 + 0x2c,*(undefined4 *)(iVar1 + 0xc),*(undefined4 *)(iVar1 + 0x10),
-                 *(undefined4 *)(iVar1 + 0x14));
-    swv_fcmp_a(*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x24),0x3f800000);
-    if (!(bool)uVar3) {
-      swv_fcmp_a(*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x24),FLOAT_MINUS_1);
-    }
-    if (!(bool)uVar3) {
-      local_c = 0x20;
-      FUN_010148c8(*(int *)(param_1 + 0x20) + 0x18,auStack_4c);
-      FUN_0101749c(*(int *)(param_1 + 0x20) + 0x2c,auStack_4c);
-    }
-    puVar2 = *(undefined4 **)(param_1 + 0x20);
-    FUN_01025d38(puVar2 + 0xb,*puVar2,puVar2[1],puVar2[2]);
-    *(byte *)(param_1 + 0x1c) = *(byte *)(param_1 + 0x1c) & 0xfe;
+  uint32 rotation[17];
+  uint32 *block;
+
+  if ((transformable[0x1c] & 1) == 0)
+    return;
+  block = *(uint32 **)(transformable + 0x20);
+  swv_Matrix4Assign(block + 0xb,(const uint32 *)block[10]);
+  FUN_0101da90((undefined4 *)(block + 0xb),block[3],block[4],block[5]);
+  if (!(swv_fcmp_a(block[9],0x3f800000), FLOAT_EQ(block[9],0x3f800000)) &&
+      !(swv_fcmp_a(block[9],FLOAT_MINUS_1), FLOAT_EQ(block[9],FLOAT_MINUS_1))) {
+    rotation[16] = 0x20;
+    FUN_010148c8((undefined4 *)(block + 6),(undefined4 *)rotation);
+    FUN_0101749c((undefined4 *)(block + 0xb),(undefined4 *)rotation);
   }
-  return;
+  FUN_01025d38((undefined4 *)(block + 0xb),block[0],block[1],block[2]);
+  transformable[0x1c] &= 0xfe;
 }
 
 /* ==== 0x01018460  (file offset 0x18460)  FUN_01018460 ================================================ */
@@ -22103,7 +22126,7 @@ void FUN_0101a89c(int param_1,int param_2)
   *(undefined4 *)(param_1 + 0x354) = 0xc9;
   swvRaster_SetImageTexture(*(undefined4 *)(param_1 + 8),uVar14);
   swv_Matrix4Copy(puVar22 + 0x27,param_1 + 0x68);
-  uVar14 = FUN_0100f950(param_2);
+  uVar14 = (undefined4)swvNode_WorldMatrix((uint8 *)param_2);
   FUN_010275fc(puVar22 + 0x27,uVar14);
   puVar22[0x26] = 0;
   puVar22[0x25] = 0;
@@ -22262,7 +22285,7 @@ void FUN_0101a89c(int param_1,int param_2)
   }
   else {
     swv_Matrix4Assign((uint32 *)(puVar22 + 0x13),(const uint32 *)(param_1 + 0x24));
-    uVar14 = FUN_0100f950(param_2);
+    uVar14 = (undefined4)swvNode_WorldMatrix((uint8 *)param_2);
     FUN_010275fc(puVar22 + 0x13,uVar14);
     puVar22[0x10] = puVar22[0x1f];
     puVar22[0x11] = puVar22[0x20];
@@ -22542,7 +22565,7 @@ void FUN_0101a89c(int param_1,int param_2)
       puVar22[0x12] = *(undefined4 *)(iVar19 + 0x2c);
       if (puVar22[0x23] == 0x20) {
         swv_Matrix4Assign((uint32 *)(puVar22 + 0x13),(const uint32 *)(param_1 + 0x24));
-        uVar14 = FUN_0100f950(param_2);
+        uVar14 = (undefined4)swvNode_WorldMatrix((uint8 *)param_2);
         FUN_010275fc(puVar22 + 0x13,uVar14);
       }
       uVar14 = puVar22[0x22];
@@ -22828,22 +22851,22 @@ void FUN_0101a89c(int param_1,int param_2)
    a SkinnedMesh also when it is not above its +0xac (its low 16 bits; GUESS: the largest vertex its bones
    use), and the mesh kept in the three stages' +0xf0 (their SkinnedMesh, swvVertexStage_TransformAll)
    (+0x4f8, +0x60c, +0x720) for the draw. A node other than the last one gets its model-view made
-   (swvRenderer_PrepareVertices with its world matrix, FUN_0100f950, and FUN_01011994's value, asked
-   first). The submesh is drawn (swvRenderer_DrawSubmesh with the node's scope, +0x2c) unless +0x338 is set
-   (GUESS: the draw abandoned), and the stage fields cleared. A Sprite3D (18) goes to the renderer's own
-   vtable +0x30 (FUN_0101a89c). Returns the last item's address (the list's items read again), NULL for an
-   empty list; swvRenderer_RenderWorld returns it. Evidence: 0x0101bb58 - 0x0101bd38 (`add r0, r0, #0x408`
-   / `bl 0x01006020`, `add r0, r4, #0x51c`, `bl 0x0103f030` / `bl 0x0103f604` / `mov r1, #0x3f000000` / `bl
-   0x0103eee8` / `bl 0x0103f490` / `str r0, [r4, #0xfc]`, `str r0, [r4, #0x100]`, `ldr r1, [r1, #4]` /
-   `popeq`, `add sl, r1, r1, lsl #2` / `ldr r0, [r6, #0xc]` / `str r0, [r4, #0xc]`, `add r0, r5, #4` / `ldr
-   r2, [r1, #4]` / `blx r1`, `cmp r0, #0xe` / `cmpne r0, #0xf` / `cmpne r0, #0x10`, `cmp r0, #0x12` / `ldr
-   r3, [r2, #0x30]`, `ldr r2, [r1, #0x34]` / `str r0, [r4, #0x36c]`, `bl 0x0100f734`, `movls r0, fp` /
-   `blls 0x0102f7e0` twice, `bl 0x0100f1c8`, `lsl r1, r1, #0x10` / `lsr r1, r1, #0x10`, the three `str r7`,
-   `cmp r5, sb`, `bl 0x01011994` / `bl 0x0100f950` / `bl 0x010255dc`, `ldr r0, [r4, #0x338]`, `str r3,
-   [sp]` / `bl 0x0101bd48`, the three clears, `ldr r0, [r4, #0x14]` / `add r0, r0, sl, lsl #2` / `ldr r1,
-   [r0, #4]`). Verified against the binary under emulation (unicorn, every callee stubbed): 7,800 cases
-   (with swvRenderer_BuildRenderList, in three runs, one with its items set up for Sprite3D nodes), every
-   call, its arguments, the stores and the result the same, 0 mismatches. */
+   (swvRenderer_PrepareVertices with its world matrix, swvNode_WorldMatrix, and swvNode_WorldScale's value,
+   asked first). The submesh is drawn (swvRenderer_DrawSubmesh with the node's scope, +0x2c) unless +0x338
+   is set (GUESS: the draw abandoned), and the stage fields cleared. A Sprite3D (18) goes to the renderer's
+   own vtable +0x30 (FUN_0101a89c). Returns the last item's address (the list's items read again), NULL for
+   an empty list; swvRenderer_RenderWorld returns it. Evidence: 0x0101bb58 - 0x0101bd38 (`add r0, r0,
+   #0x408` / `bl 0x01006020`, `add r0, r4, #0x51c`, `bl 0x0103f030` / `bl 0x0103f604` / `mov r1,
+   #0x3f000000` / `bl 0x0103eee8` / `bl 0x0103f490` / `str r0, [r4, #0xfc]`, `str r0, [r4, #0x100]`, `ldr
+   r1, [r1, #4]` / `popeq`, `add sl, r1, r1, lsl #2` / `ldr r0, [r6, #0xc]` / `str r0, [r4, #0xc]`, `add
+   r0, r5, #4` / `ldr r2, [r1, #4]` / `blx r1`, `cmp r0, #0xe` / `cmpne r0, #0xf` / `cmpne r0, #0x10`, `cmp
+   r0, #0x12` / `ldr r3, [r2, #0x30]`, `ldr r2, [r1, #0x34]` / `str r0, [r4, #0x36c]`, `bl 0x0100f734`,
+   `movls r0, fp` / `blls 0x0102f7e0` twice, `bl 0x0100f1c8`, `lsl r1, r1, #0x10` / `lsr r1, r1, #0x10`,
+   the three `str r7`, `cmp r5, sb`, `bl 0x01011994` / `bl 0x0100f950` / `bl 0x010255dc`, `ldr r0, [r4,
+   #0x338]`, `str r3, [sp]` / `bl 0x0101bd48`, the three clears, `ldr r0, [r4, #0x14]` / `add r0, r0, sl,
+   lsl #2` / `ldr r1, [r0, #4]`). Verified against the binary under emulation (unicorn, every callee
+   stubbed): 7,800 cases (with swvRenderer_BuildRenderList, in three runs, one with its items set up for
+   Sprite3D nodes), every call, its arguments, the stores and the result the same, 0 mismatches. */
 uint8 *swvRenderer_DrawRenderList(uint8 *renderer)
 
 {
@@ -22890,8 +22913,8 @@ uint8 *swvRenderer_DrawRenderList(uint8 *renderer)
         *(uint8 **)(renderer + 0x720) = node;
       }
       if (node != last) {
-        scale = (int32)FUN_01011994((int)node);
-        swvRenderer_PrepareVertices(renderer,(const uint32 *)FUN_0100f950((int)node),(uint32)scale);
+        scale = (int32)swvNode_WorldScale(node);
+        swvRenderer_PrepareVertices(renderer,swvNode_WorldMatrix(node),(uint32)scale);
         last = node;
       }
       if (*(int32 *)(renderer + 0x338) == 0)
@@ -23474,13 +23497,13 @@ void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,ui
    (+0x100: near * 268369920, 65535 * 4096), the alpha factor (GUESS: +0xc) 1.0, the model matrix an
    identity (swv_Matrix4ConstructIdentity on the stack; the binary also sets r1 to 0x3f, which it does not
    read) or the transform's (+0xc, swv_Matrix4Assign), handed to swvRenderer_PrepareVertices (GUESS: the
-   model-view made) with FUN_0100fac0's value for it (GUESS: its scale; 1.0 for a classified identity;
-   swvRenderer_PrepareVertices does not read it), and the submesh drawn (swvRenderer_DrawSubmesh, with the
-   scope) unless +0x338 is set. Evidence: 0x0101d01c - 0x0101d16c (`ldr sl, [sp, #0x6c]` / `ldr r7, [sp,
-   #0x68]`, `ldr r0, [r0, #0x104]` / `popne`, `cmp r5, #0` / `cmpne sb, #0` / `popeq`, `ldr r0, [r6,
-   #0x80]` / `popeq`, `ldr r0, [r5, #0x24]` / `bleq 0x0102f7e0`, `cmp r0, r1` / `blls 0x0102f7e0`, `str r5,
-   [r4, #0x36c]`, the two `bl 0x01006020`, `bl 0x0103f030` / `bl 0x0103f604` / `bl 0x0103eee8` / `bl
-   0x0103f490`, `str r0, [r4, #0xfc]`, `str r0, [r4, #0x100]`, `mov r1, #0x3f` / `bl 0x01029620`, `blne
+   model-view made) with swv_Matrix4ScaleBound's value for it (GUESS: its scale; 1.0 for a classified
+   identity; swvRenderer_PrepareVertices does not read it), and the submesh drawn (swvRenderer_DrawSubmesh,
+   with the scope) unless +0x338 is set. Evidence: 0x0101d01c - 0x0101d16c (`ldr sl, [sp, #0x6c]` / `ldr
+   r7, [sp, #0x68]`, `ldr r0, [r0, #0x104]` / `popne`, `cmp r5, #0` / `cmpne sb, #0` / `popeq`, `ldr r0,
+   [r6, #0x80]` / `popeq`, `ldr r0, [r5, #0x24]` / `bleq 0x0102f7e0`, `cmp r0, r1` / `blls 0x0102f7e0`,
+   `str r5, [r4, #0x36c]`, the two `bl 0x01006020`, `bl 0x0103f030` / `bl 0x0103f604` / `bl 0x0103eee8` /
+   `bl 0x0103f490`, `str r0, [r4, #0xfc]`, `str r0, [r4, #0x100]`, `mov r1, #0x3f` / `bl 0x01029620`, `blne
    0x01027acc`, `bl 0x0100fac0` / `mov r2, r0` / `bl 0x010255dc`, `ldr r0, [r4, #0x338]`, `str sl, [sp]` /
    `bl 0x0101bd48`). Verified against the binary under emulation (see swvRenderer_RenderWorld). */
 void swvRenderer_RenderSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,uint8 *appearance,
@@ -23516,7 +23539,8 @@ void swvRenderer_RenderSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,
   swv_Matrix4ConstructIdentity(model);
   if (transform != NULL)
     swv_Matrix4Assign(model,(const uint32 *)(transform + 0xc));
-  swvRenderer_PrepareVertices(renderer,(const uint32 *)model,(uint32)FUN_0100fac0((int)model));
+  swvRenderer_PrepareVertices(renderer,(const uint32 *)model,
+                              swv_Matrix4ScaleBound((const uint32 *)model));
   if (*(int32 *)(renderer + 0x338) == 0)
     swvRenderer_DrawSubmesh(renderer,vertices,triangles,appearance,scope);
 }
@@ -26685,24 +26709,25 @@ void swvGraphics3D_SetCameraValue(uint8 *graphics,uint8 *camera,uint8 *transform
 /* GUESS: name. The renderer's (0x01002398) vtable +0x18, the camera bound for a draw (JSR-184 1.1,
    Graphics3D.render(World) uses the World's active camera; swvRenderer_RenderWorld passes no matrix).
    Nothing for a NULL camera (the renderer is returned). The view matrix (+0x24) is set to the given
-   camera-to-world matrix, or for none to the camera's own (FUN_0100f950, GUESS: its node-to-world matrix,
-   +0x40); the camera's world position (that matrix times the origin, FUN_0102c8bc) kept at +0xad8 ..
-   +0xae0; then the view inverted (swv_Matrix4Invert), error -1000 (ArithmeticException; swv_Throw, which
-   can return, and the bind goes on) when it cannot be. The camera's scope (+0x2c) goes to +0x108; +0x104
-   is set for a PARALLEL (0x31) or PERSPECTIVE (0x32) camera whose far (+0xe8) equals its near (+0xe4;
-   swv_fcmp_a, written with common.h's FLOAT_EQ: a degenerate projection, nothing drawn), else cleared.
-   When it is clear the projection (+0xac) is set to the camera's (FUN_0100f9e4, which brings it up to
-   date, +0x94); +0x68 is set to the projection and post-multiplied by the view (FUN_010275fc, a tail jump
-   at 0x01020608), whose result (+0x68) is returned. Ghidra had pasted FUN_010275fc's code here and dropped
-   FUN_0102c8bc's fourth argument (r3, the origin's address too). Evidence: 0x010204ec - 0x01020608 (`movs
-   r5, r1` / `popeq`, `mov r1, r2` / `cmp r1, #0`, `bl 0x0100f950` / `bl 0x01027acc`, `add r3, sp, #0x10` /
-   `stm r3, {r0, r1, r2}` / `add r2, sp, #0x10` / `bl 0x0102c8bc`, `add r7, r4, #0xad8` and the three
-   stores, `bl 0x0101376c` / `subeq r0, r7, #0x3e8` / `bleq 0x0102f7e0`, `str r0, [r4, #0x108]`, `cmp r0,
-   #0x31` / `cmpne r0, #0x32`, `ldr r0, [r5, #0xe8]` / `ldr r1, [r5, #0xe4]` / `bl 0x0103f428` / `moveq r0,
-   #1`, `bl 0x0100f9e4` / `bl 0x01027acc`, `add r0, r4, #0x68` / `bl 0x01027acc`, `b 0x010275fc`). Verified
-   against the binary under emulation (unicorn, every callee stubbed but FUN_0102c8bc, run as compiled):
-   7,500 cases in two runs, every call, its arguments, the stores and the result the same, 0 mismatches
-   (one case's log differed only where the host's log took a random word for a stack address). */
+   camera-to-world matrix, or for none to the camera's own (swvNode_WorldMatrix, GUESS: its node-to-world
+   matrix, +0x40); the camera's world position (that matrix times the origin, FUN_0102c8bc) kept at +0xad8
+   .. +0xae0; then the view inverted (swv_Matrix4Invert), error -1000 (ArithmeticException; swv_Throw,
+   which can return, and the bind goes on) when it cannot be. The camera's scope (+0x2c) goes to +0x108;
+   +0x104 is set for a PARALLEL (0x31) or PERSPECTIVE (0x32) camera whose far (+0xe8) equals its near
+   (+0xe4; swv_fcmp_a, written with common.h's FLOAT_EQ: a degenerate projection, nothing drawn), else
+   cleared. When it is clear the projection (+0xac) is set to the camera's (FUN_0100f9e4, which brings it
+   up to date, +0x94); +0x68 is set to the projection and post-multiplied by the view (FUN_010275fc, a tail
+   jump at 0x01020608), whose result (+0x68) is returned. Ghidra had pasted FUN_010275fc's code here and
+   dropped FUN_0102c8bc's fourth argument (r3, the origin's address too). Evidence: 0x010204ec - 0x01020608
+   (`movs r5, r1` / `popeq`, `mov r1, r2` / `cmp r1, #0`, `bl 0x0100f950` / `bl 0x01027acc`, `add r3, sp,
+   #0x10` / `stm r3, {r0, r1, r2}` / `add r2, sp, #0x10` / `bl 0x0102c8bc`, `add r7, r4, #0xad8` and the
+   three stores, `bl 0x0101376c` / `subeq r0, r7, #0x3e8` / `bleq 0x0102f7e0`, `str r0, [r4, #0x108]`, `cmp
+   r0, #0x31` / `cmpne r0, #0x32`, `ldr r0, [r5, #0xe8]` / `ldr r1, [r5, #0xe4]` / `bl 0x0103f428` / `moveq
+   r0, #1`, `bl 0x0100f9e4` / `bl 0x01027acc`, `add r0, r4, #0x68` / `bl 0x01027acc`, `b 0x010275fc`).
+   Verified against the binary under emulation (unicorn, every callee stubbed but FUN_0102c8bc, run as
+   compiled): 7,500 cases in two runs, every call, its arguments, the stores and the result the same, 0
+   mismatches (one case's log differed only where the host's log took a random word for a stack address).
+   */
 uint32 *swvRenderer_BindCamera(uint8 *renderer,uint8 *camera,const uint32 *cameraToWorld)
 
 {
@@ -26715,7 +26740,7 @@ uint32 *swvRenderer_BindCamera(uint8 *renderer,uint8 *camera,const uint32 *camer
     return (uint32 *)renderer;
   view = (uint32 *)(renderer + 0x24);
   if (cameraToWorld == NULL)
-    swv_Matrix4Assign(view,(const uint32 *)FUN_0100f950((int)camera));
+    swv_Matrix4Assign(view,swvNode_WorldMatrix(camera));
   else
     swv_Matrix4Assign(view,cameraToWorld);
   origin[0] = 0;
@@ -27948,8 +27973,8 @@ void swvNode_InvalidateWorld(uint8 *node)
    any), its count set to 0 (FUN_01023184) and its capacity to count (FUN_0101d554). Then for each non-NULL
    light of lights[0 .. count - 1] its model-view matrix is made on the stack: the view (+0x24) copied
    (swv_Matrix4Copy) and post-multiplied (FUN_010275fc) by transforms[index] (0x44-byte matrices) when
-   given, else by the light's own (FUN_0100f950, GUESS: its node-to-world matrix); an entry is added (the
-   count one more, FUN_01023184) and set from the light and that matrix (swvLightEntry_Set, GUESS: the
+   given, else by the light's own (swvNode_WorldMatrix, GUESS: its node-to-world matrix); an entry is added
+   (the count one more, FUN_01023184) and set from the light and that matrix (swvLightEntry_Set, GUESS: the
    light in eye space), and taken off again when that gives 0 (GUESS: a light that adds nothing). Returns
    nothing: the binary's r0 is a leftover. FUN_0101d554 takes two arguments (Ghidra had given it two more).
    Evidence: 0x01021d50 - 0x01021e54 (`ldr r0, [r0, #0x994]` / `ble` / `add r2, r0, r0, lsl #3` / `lsl r2,
@@ -27979,7 +28004,7 @@ void swvRenderer_BindLights(uint8 *renderer,int32 count,uint8 **lights,const uin
       if (transforms != NULL)
         FUN_010275fc((undefined4 *)modelView,(undefined4 *)(transforms + index * 0x44));
       else
-        FUN_010275fc((undefined4 *)modelView,(undefined4 *)FUN_0100f950((int)light));
+        FUN_010275fc((undefined4 *)modelView,(undefined4 *)swvNode_WorldMatrix(light));
       used = *(int32 *)(renderer + 0x994);
       FUN_01023184(list,used + 1);
       if (swvLightEntry_Set(*(uint8 **)(renderer + 0x990) + used * 0x90,light,modelView) == 0)
@@ -46545,16 +46570,17 @@ void swvLoader_SetExternalReference(ISwerveObject *po,ISwerveObject *object)
 
 /* ==== 0x010339A4  (file offset 0x339A4)  swvTransformable_GetCompositeMatrix ========================= */
 /* GUESS: name. The composite matrix of a Transformable (native object; JSR-184 1.1,
-   Transformable.getCompositeTransform: T R S M) brought up to date (FUN_010183b0, which rebuilds it
-   into its transform part (+0x20) at +0x2c only while its dirty bit (+0x1c bit 0) is set; called twice,
-   as the binary does) and returned: the transform part's +0x2c. Called by the renderer's node walks
-   (FUN_01016xxx / FUN_0101a8xx). Evidence: 0x010339a4 - 0x010339c0 (the two `bl 0x010183b0` with r0 the
-   object, `ldr r0, [r4, #0x20]` / `add r0, r0, #0x2c`; Ghidra had dropped the first call's argument). */
+   Transformable.getCompositeTransform: T R S M) brought up to date (swvTransformable_UpdateComposite,
+   which rebuilds it into its transform part (+0x20) at +0x2c only while its dirty bit (+0x1c bit 0) is
+   set; called twice, as the binary does) and returned: the transform part's +0x2c. Called by the
+   renderer's node walks (FUN_01016xxx / FUN_0101a8xx). Evidence: 0x010339a4 - 0x010339c0 (the two `bl
+   0x010183b0` with r0 the object, `ldr r0, [r4, #0x20]` / `add r0, r0, #0x2c`; Ghidra had dropped the
+   first call's argument). */
 uint32 *swvTransformable_GetCompositeMatrix(uint8 *transformable)
 
 {
-  FUN_010183b0((int)transformable);
-  FUN_010183b0((int)transformable);
+  swvTransformable_UpdateComposite(transformable);
+  swvTransformable_UpdateComposite(transformable);
   return (uint32 *)(*(uint8 **)(transformable + 0x20) + 0x2c);
 }
 

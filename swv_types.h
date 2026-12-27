@@ -527,8 +527,12 @@ typedef struct SwvKeyframeSequence {
  *   +0x3c             the depth, a byte (0 for a root; 0xff: not cached or deeper than 254;
  *                     swvNode_Depth, swvNode_SetDepth)
  *   +0x3d             flags, a byte; bit 3 (0x8): the transform changed (FUN_01023d00 sets it on a node
- *                     and its descendants; FUN_0100f950 makes the node's matrix again and clears it;
- *                     swvSkinnedMesh_MarkMovedBones reads it for the bones)
+ *                     and its descendants; swvNode_WorldMatrix makes the node's matrix again and clears
+ *                     it; swvSkinnedMesh_MarkMovedBones reads it for the bones); bit 4 (0x10): GUESS a
+ *                     root of its own (swvNode_WorldMatrix gives it the identity, as one without a parent)
+ *   +0x40 .. +0x83    the cached node-to-world matrix (a float transform matrix; its classification word
+ *                     +0x80, 0x20 from the constructor; swvNode_WorldMatrix)
+ *   +0x84             its scale bound (swv_Matrix4ScaleBound; swvNode_WorldScale)
  * The alignment targets (JSR-184 1.1, Node constants): NONE 0x90, ORIGIN 0x91, X_AXIS 0x92, Y_AXIS 0x93,
  * Z_AXIS 0x94; swvNode_SetAlignmentValue (Node.setAlignment) stores them, the range 0x90 - 0x94 is checked
  * by its callers (-1301 in the BREW wrapper swvNode_SetAlignment, -1202 in the M3G Node reader,
