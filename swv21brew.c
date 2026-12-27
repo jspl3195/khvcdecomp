@@ -4362,15 +4362,16 @@ void swv_RasterClippedSpan(uint8 *raster)
 /* ==== 0x01006240  (file offset 0x06240)  swvRenderer_ClipPlane ======================================= */
 /* GUESS: name. One pass of Sutherland and Hodgman's polygon clipping ("Reentrant Polygon Clipping",
    Communications of the ACM 17(1), 1974), in homogeneous coordinates: the polygon is the clip vertices
-   from first to the end of the renderer's array (+0x10c; items +0x110, count +0x114), the plane is
-   plane 0 .. 5, x, y, z (plane >> 1) against w, +coordinate for an odd plane, -coordinate for an even
-   one: a vertex is inside when w + that >= 0. Going round the edges (from the last vertex), it appends
-   to the array (swvArray_GrowCount grows it) the crossing point of an edge that crosses (FUN_0102060c, the
-   vertices interpolated at the 16.16 fraction swv_SafeDivide64 divides out, from the inside one) and each
-   vertex inside (all 0x44 bytes copied). Returns the old count: where the clipped polygon starts.
-   Evidence: 0x01006240 - 0x01006434 (`asr r3, r3, #1` / `ldr` of the coordinate at it * 4, `and r2, r2,
-   #1` / `subeq r6, r0, r1` / `addne r6, r1, r0` with w (+0xc), `teq r6, r5` / `bpl` for no crossing,
-   `bl 0x01023124`, `bl 0x0102ed54`, `bl 0x0102060c`, `ldr r0, [sp, #0xc]` the old count returned). */
+   from first to the end of the renderer's array (+0x10c; items +0x110, count +0x114), the plane is plane 0
+   .. 5, x, y, z (plane >> 1) against w, +coordinate for an odd plane, -coordinate for an even one: a
+   vertex is inside when w + that >= 0. Going round the edges (from the last vertex), it appends to the
+   array (swvArray_GrowCount grows it) the crossing point of an edge that crosses
+   (swvRenderer_InterpolateClipVertex, the vertices interpolated at the 16.16 fraction swv_SafeDivide64
+   divides out, from the inside one) and each vertex inside (all 0x44 bytes copied). Returns the old count:
+   where the clipped polygon starts. Evidence: 0x01006240 - 0x01006434 (`asr r3, r3, #1` / `ldr` of the
+   coordinate at it * 4, `and r2, r2, #1` / `subeq r6, r0, r1` / `addne r6, r1, r0` with w (+0xc), `teq r6,
+   r5` / `bpl` for no crossing, `bl 0x01023124`, `bl 0x0102ed54`, `bl 0x0102060c`, `ldr r0, [sp, #0xc]` the
+   old count returned). */
 int swvRenderer_ClipPlane(int param_1,int param_2,uint param_3)
 
 {
@@ -4418,13 +4419,17 @@ int swvRenderer_ClipPlane(int param_1,int param_2,uint param_3)
             uVar4 = swv_SafeDivide64(uVar9 * 0x10000,((int)uVar9 >> 0x1f) << 0x10 | uVar9 >> 0x10,
                                  uVar9 - uVar10,(int)(uVar9 - uVar10) >> 0x1f).low;
             iVar2 = *(int *)(param_1 + 0x110);
-            FUN_0102060c(iVar2 + iVar3 * 0x44,iVar2 + iVar16 * 0x44,iVar2 + iVar6 * 0x44,uVar4);
+            swvRenderer_InterpolateClipVertex((uint8 *)(iVar2 + iVar3 * 0x44),
+                                              (uint8 *)(iVar2 + iVar16 * 0x44),
+                                              (uint8 *)(iVar2 + iVar6 * 0x44),uVar4);
           }
           else {
             uVar4 = swv_SafeDivide64(uVar10 << 0x10,((int)uVar10 >> 0x1f) << 0x10 | uVar10 >> 0x10,
                                  uVar10 - uVar9,(int)(uVar10 - uVar9) >> 0x1f).low;
             iVar2 = *(int *)(param_1 + 0x110);
-            FUN_0102060c(iVar2 + iVar3 * 0x44,iVar2 + iVar6 * 0x44,iVar2 + iVar16 * 0x44,uVar4);
+            swvRenderer_InterpolateClipVertex((uint8 *)(iVar2 + iVar3 * 0x44),
+                                              (uint8 *)(iVar2 + iVar6 * 0x44),
+                                              (uint8 *)(iVar2 + iVar16 * 0x44),uVar4);
           }
         }
         if (-1 < (int)uVar9) {
@@ -25922,120 +25927,85 @@ uint32 *swvRenderer_BindCamera(uint8 *renderer,uint8 *camera,const uint32 *camer
   return swv_Matrix4PostMultiply((uint32 *)(renderer + 0x68),view);
 }
 
-/* ==== 0x0102060C  (file offset 0x2060C)  FUN_0102060c ================================================ */
-void FUN_0102060c(int *param_1,int *param_2,int *param_3,int param_4)
+/* ==== 0x0102060C  (file offset 0x2060C)  swvRenderer_InterpolateClipVertex =========================== */
+/* GUESS: name. Makes the clip vertex where an edge crosses a clip plane (swv_types.h, the 0x44-byte clip
+   vertex): copies from (all 0x44 bytes), then moves it the 16.16 fraction t of the way to to: x, y, z, w;
+   for each texture coordinate set (count the byte +0x22; 16 bytes each from +0x24: s, t, q), when the two
+   q (+0x2c) are equal s and t linearly from from's, else q linearly and s and t perspective-correct, the
+   fraction scaled by to's q / the new q (both shifted right by 6 until the new q is within +-16.0,
+   0x100000; swv_FixedReciprocal of it); then red, green, blue (+0x14 .. +0x1c) and the alpha and fog bytes
+   (+0x20 / +0x21). Products by smull (bits 16..47). Its caller is swvRenderer_ClipPlane (from the inside
+   vertex towards the outside one). Returns nothing (r0 the fog byte's sum). Evidence: 0x0102060c -
+   0x01020944 (`ldm r0!` / `stm lr!` the copy, `ldrb r0, [r4, #0x22]` / `ble`, `ldr r0, [sb, #0x2c]` / `ldr
+   fp, [sl, #0x2c]` / `cmp r0, fp` / `bne`, `cmp r0, #0x100000` / `rsble r1, r0, #0` / `cmple r1,
+   #0x100000` / `bgt` the shifts `asr r0, r0, #6` / `asr fp, fp, #6`, `bl 0x0102f080`, `strb r0, [r4,
+   #0x20]` / `strb r0, [r4, #0x21]`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
+void swvRenderer_InterpolateClipVertex(uint8 *vertex,const uint8 *from,const uint8 *to,int32 t)
 
 {
-  longlong lVar1;
-  longlong lVar2;
-  longlong lVar3;
-  int iVar4;
-  int iVar5;
-  int iVar6;
-  int iVar7;
-  int iVar8;
-  int iVar9;
-  uint uVar10;
-  int iVar11;
-  
-  *param_1 = *param_2;
-  param_1[1] = param_2[1];
-  param_1[2] = param_2[2];
-  iVar4 = param_2[4];
-  iVar5 = param_2[5];
-  iVar6 = param_2[6];
-  iVar7 = param_2[7];
-  iVar8 = param_2[8];
-  iVar9 = param_2[9];
-  iVar11 = param_2[10];
-  param_1[3] = param_2[3];
-  param_1[4] = iVar4;
-  param_1[5] = iVar5;
-  param_1[6] = iVar6;
-  param_1[7] = iVar7;
-  param_1[8] = iVar8;
-  param_1[9] = iVar9;
-  param_1[10] = iVar11;
-  iVar4 = param_2[0xc];
-  iVar5 = param_2[0xd];
-  iVar6 = param_2[0xe];
-  iVar7 = param_2[0xf];
-  iVar8 = param_2[0x10];
-  param_1[0xb] = param_2[0xb];
-  param_1[0xc] = iVar4;
-  param_1[0xd] = iVar5;
-  param_1[0xe] = iVar6;
-  param_1[0xf] = iVar7;
-  param_1[0x10] = iVar8;
-  lVar1 = (longlong)(*param_3 - *param_2) * (longlong)param_4;
-  lVar2 = (longlong)(param_3[1] - param_2[1]) * (longlong)param_4;
-  lVar3 = (longlong)(param_3[2] - param_2[2]) * (longlong)param_4;
-  *param_1 = *param_1 + ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10);
-  iVar4 = 0;
-  param_1[1] = param_1[1] + ((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10);
-  param_1[2] = param_1[2] + ((uint)lVar3 >> 0x10 | (int)((ulonglong)lVar3 >> 0x20) << 0x10);
-  lVar1 = (longlong)param_4 * (longlong)(param_3[3] - param_2[3]);
-  param_1[3] = ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) + param_1[3];
-  if (*(char *)((int)param_1 + 0x22) != '\0') {
-    do {
-      iVar5 = param_2[iVar4 * 4 + 0xb];
-      iVar6 = param_3[iVar4 * 4 + 0xb];
-      if (iVar5 == iVar6) {
-        lVar1 = (longlong)param_4 * (longlong)(param_3[iVar4 * 4 + 9] - param_2[iVar4 * 4 + 9]);
-        param_1[iVar4 * 4 + 9] =
-             ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) +
-             param_2[iVar4 * 4 + 9];
-        lVar1 = (longlong)param_4 * (longlong)(param_3[iVar4 * 4 + 10] - param_2[iVar4 * 4 + 10]);
-        param_1[iVar4 * 4 + 10] =
-             ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) +
-             param_2[iVar4 * 4 + 10];
+  int64 product;
+  int32 dx;
+  int32 dy;
+  int32 dz;
+  int32 i;
+  int32 q;
+  int32 qTo;
+  int32 f;
+
+  for (i = 0; i < 0x11; i++)
+    ((uint32 *)vertex)[i] = ((const uint32 *)from)[i];
+  dx = ((const int32 *)to)[0] - ((const int32 *)from)[0];
+  dy = ((const int32 *)to)[1] - ((const int32 *)from)[1];
+  dz = ((const int32 *)to)[2] - ((const int32 *)from)[2];
+  MULTIPLY_SIGNED_WORDS(product,dx,t);
+  dx = (int32)(product.low >> 16 | (uint32)product.high << 16);
+  MULTIPLY_SIGNED_WORDS(product,dy,t);
+  dy = (int32)(product.low >> 16 | (uint32)product.high << 16);
+  MULTIPLY_SIGNED_WORDS(product,dz,t);
+  dz = (int32)(product.low >> 16 | (uint32)product.high << 16);
+  ((int32 *)vertex)[0] += dx;
+  ((int32 *)vertex)[1] += dy;
+  ((int32 *)vertex)[2] += dz;
+  MULTIPLY_SIGNED_WORDS(product,t,((const int32 *)to)[3] - ((const int32 *)from)[3]);
+  ((int32 *)vertex)[3] += (int32)(product.low >> 16 | (uint32)product.high << 16);
+  for (i = 0; i < (int32)vertex[0x22]; i++) {
+    q = *(const int32 *)(from + 0x2c + i * 0x10);
+    qTo = *(const int32 *)(to + 0x2c + i * 0x10);
+    if (q == qTo) {
+      f = t;
+    }
+    else {
+      MULTIPLY_SIGNED_WORDS(product,t,qTo - q);
+      q += (int32)(product.low >> 16 | (uint32)product.high << 16);
+      *(int32 *)(vertex + 0x2c + i * 0x10) = q;
+      while (q > 0x100000 || -q > 0x100000) {
+        q >>= 6;
+        qTo >>= 6;
       }
-      else {
-        lVar1 = (longlong)param_4 * (longlong)(iVar6 - iVar5);
-        iVar5 = ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) + iVar5;
-        param_1[iVar4 * 4 + 0xb] = iVar5;
-        while( true ) {
-          iVar7 = iVar5;
-          if (iVar5 < 0x100001) {
-            iVar7 = -iVar5;
-          }
-          if (iVar7 < 0x100001) break;
-          iVar5 = iVar5 >> 6;
-          iVar6 = iVar6 >> 6;
-        }
-        /* Ghidra had dropped the value */
-        iVar5 = swv_FixedReciprocal(iVar5);
-        lVar1 = (longlong)
-                (int)((uint)((longlong)iVar5 * (longlong)iVar6) >> 0x10 |
-                     (int)((ulonglong)((longlong)iVar5 * (longlong)iVar6) >> 0x20) << 0x10) *
-                (longlong)param_4;
-        uVar10 = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-        lVar1 = (longlong)(int)uVar10 * (longlong)(param_3[iVar4 * 4 + 9] - param_2[iVar4 * 4 + 9]);
-        param_1[iVar4 * 4 + 9] =
-             ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) +
-             param_2[iVar4 * 4 + 9];
-        lVar1 = (longlong)(int)uVar10 *
-                (longlong)(param_3[iVar4 * 4 + 10] - param_2[iVar4 * 4 + 10]);
-        param_1[iVar4 * 4 + 10] =
-             ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) +
-             param_2[iVar4 * 4 + 10];
-      }
-      iVar4 = iVar4 + 1;
-    } while (iVar4 < (int)(uint)*(byte *)((int)param_1 + 0x22));
+      f = swv_FixedReciprocal(q);
+      MULTIPLY_SIGNED_WORDS(product,f,qTo);
+      f = (int32)(product.low >> 16 | (uint32)product.high << 16);
+      MULTIPLY_SIGNED_WORDS(product,f,t);
+      f = (int32)(product.low >> 16 | (uint32)product.high << 16);
+    }
+    MULTIPLY_SIGNED_WORDS(product,f,*(const int32 *)(to + 0x24 + i * 0x10) -
+                                    *(const int32 *)(from + 0x24 + i * 0x10));
+    *(int32 *)(vertex + 0x24 + i * 0x10) =
+      (int32)(product.low >> 16 | (uint32)product.high << 16) + *(const int32 *)(from + 0x24 + i * 0x10);
+    MULTIPLY_SIGNED_WORDS(product,f,*(const int32 *)(to + 0x28 + i * 0x10) -
+                                    *(const int32 *)(from + 0x28 + i * 0x10));
+    *(int32 *)(vertex + 0x28 + i * 0x10) =
+      (int32)(product.low >> 16 | (uint32)product.high << 16) + *(const int32 *)(from + 0x28 + i * 0x10);
   }
-  lVar1 = (longlong)param_4 * (longlong)(param_3[5] - param_2[5]);
-  param_1[5] = ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) + param_1[5];
-  lVar1 = (longlong)param_4 * (longlong)(param_3[6] - param_2[6]);
-  param_1[6] = ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) + param_1[6];
-  lVar1 = (longlong)param_4 * (longlong)(param_3[7] - param_2[7]);
-  param_1[7] = ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) + param_1[7];
-  *(char *)(param_1 + 8) =
-       (char)(param_4 * ((uint)*(byte *)(param_3 + 8) - (uint)*(byte *)(param_2 + 8)) >> 0x10) +
-       (char)param_1[8];
-  *(char *)((int)param_1 + 0x21) =
-       (char)(param_4 * ((uint)*(byte *)((int)param_3 + 0x21) - (uint)*(byte *)((int)param_2 + 0x21)
-                        ) >> 0x10) + *(char *)((int)param_1 + 0x21);
-  return;
+  for (i = 5; i < 8; i++) {
+    MULTIPLY_SIGNED_WORDS(product,t,((const int32 *)to)[i] - ((const int32 *)from)[i]);
+    ((int32 *)vertex)[i] += (int32)(product.low >> 16 | (uint32)product.high << 16);
+  }
+  for (i = 0x20; i < 0x22; i++) {
+    MULTIPLY_SIGNED_WORDS(product,t,(int32)to[i] - (int32)from[i]);
+    vertex[i] = (uint8)((product.low >> 16 | (uint32)product.high << 16) + vertex[i]);
+  }
 }
 
 /* ==== 0x01020948  (file offset 0x20948)  swvMaterial_SetColorValue =================================== */

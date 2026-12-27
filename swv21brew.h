@@ -848,7 +848,7 @@ void swvGraphics3D_BindBitmapValue(uint8 *graphics,int32 width,int32 height,int3
 void swvGraphics3D_BindImageValue(uint8 *graphics,uint8 *image);   /* 0x0102035C JSR-184 1.1, see swv21brew.c */
 void swvGraphics3D_SetCameraValue(uint8 *graphics,uint8 *camera,uint8 *transform);   /* 0x01020480 JSR-184 1.1, see swv21brew.c */
 uint32 *swvRenderer_BindCamera(uint8 *renderer,uint8 *camera,const uint32 *cameraToWorld);   /* 0x010204EC GUESS: name, see swv21brew.c */
-void FUN_0102060c(int *param_1,int *param_2,int *param_3,int param_4);
+void swvRenderer_InterpolateClipVertex(uint8 *vertex,const uint8 *from,const uint8 *to,int32 t);   /* 0x0102060C GUESS: name, see swv21brew.c */
 void swvMaterial_SetColorValue(uint8 *material,uint32 targets,uint32 argb);   /* 0x01020948 GUESS: name, see swv21brew.c */
 void swvLight_SetColorValue(uint8 *light,uint32 color);   /* 0x01020998 no Ghidra function; JSR-184 1.1, see swv21brew.c */
 void swvVertexBuffer_SetColorsValue(uint8 *buffer,uint8 *colors);   /* 0x010209AC JSR-184 1.1, see swv21brew.c */
