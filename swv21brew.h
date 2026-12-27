@@ -1008,13 +1008,13 @@ void swvObject3D_Construct(uint8 *object);   /* 0x01027C34 GUESS: name, see swv2
 uint8 *swvVec3_Construct(uint8 *vector);   /* 0x01027C84 GUESS: name, see swv21brew.c */
 void swvArray_Construct(uint8 *array);   /* 0x01027CB4 GUESS: name, see swv21brew.c */
 void swvWordArray_Construct(uint8 *array);   /* 0x01027CD8 GUESS: name, see swv21brew.c */
-void FUN_01027cfc(int param_1);
+uint8 *swvVertexStageEntry_Construct(uint8 *entry);   /* 0x01027CFC GUESS: name, see swv21brew.c */
 int * FUN_01027d0c(int *param_1);
 int * FUN_01027d68(int *param_1);
 void FUN_01027dbc(undefined4 *param_1);
 int * FUN_01027e10(int *param_1);
 void swvHalfwordArray_Construct(uint8 *array);   /* 0x01027E6C GUESS: name, see swv21brew.c */
-void FUN_01027e90(undefined4 *param_1);
+uint32 *swvClipVertex_Construct(uint32 *vertex);   /* 0x01027E90 GUESS: name, see swv21brew.c */
 void swvSection_Construct(uint8 *section);   /* 0x01027EC0 GUESS: name, see swv21brew.c */
 void swvByteString_Construct(uint8 *string,const uint8 *bytes,int32 length);   /* 0x01027ED4 GUESS: name, see swv21brew.c */
 int * FUN_01027eec(int *param_1);
@@ -1032,7 +1032,7 @@ int * FUN_01028898(int *param_1,undefined4 param_2,undefined4 param_3,undefined4
 uint8 *swvM3GIdentifier_Construct(uint8 *identifier);   /* 0x01028948 GUESS: name, see swv21brew.c */
 uint8 *swvSwerveIdentifier_Construct(uint8 *identifier);   /* 0x0102897C GUESS: name, see swv21brew.c */
 undefined4 * FUN_010289b0(undefined4 *param_1,undefined4 *param_2);
-void FUN_01028a3c(undefined4 *param_1);
+uint32 *swvVertexStageVector_Construct(uint32 *vector);   /* 0x01028A3C GUESS: name, see swv21brew.c */
 void FUN_01028a6c(int param_1);
 int * FUN_01028a7c(int *param_1);
 int * FUN_01028abc(int *param_1);
@@ -1045,7 +1045,7 @@ int * FUN_01028d2c(int *param_1,undefined4 param_2,undefined4 param_3,undefined4
 int * FUN_01028f54(int *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 uint8 *swvM3GReader_Construct(uint8 *reader);   /* 0x01029010 GUESS: name, see swv21brew.c */
 int * FUN_010290c4(int *param_1);
-void FUN_01029110(undefined4 *param_1);
+uint32 *swvRendererLight_Construct(uint32 *light);   /* 0x01029110 GUESS: name, see swv21brew.c */
 int * FUN_010291bc(int *param_1);
 uint8 *swvCleanupFrame_Construct(uint8 *frame);   /* 0x01029208 GUESS: name, see swv21brew.c */
 void swvM3GRecord_Construct(uint8 *record);   /* 0x01029268 GUESS: name, see swv21brew.c */
@@ -1064,10 +1064,10 @@ void * FUN_01029650(void *param_1,uint *param_2);
 void * swv_Matrix4Copy(void *destination,const void *source);   /* 0x010296E8 GUESS: name, see swv21brew.c */
 undefined4 * FUN_01029724(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void FUN_010297d4(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,undefined4 param_6,undefined4 param_7,undefined4 param_8, undefined4 param_9,undefined4 param_10,undefined4 param_11,undefined4 param_12, undefined4 param_13,undefined4 param_14,undefined4 param_15,undefined4 param_16, undefined4 param_17);
-void FUN_01029850(void *param_1);
-void FUN_01029878(undefined4 *param_1);
-void FUN_010298b4(void *param_1);
-void FUN_010298e0(void *param_1);
+uint32 *swv_Matrix4Construct(uint32 *matrix);   /* 0x01029850 GUESS: name, see swv21brew.c */
+uint32 *swvRaySegment_Construct(uint32 *segment);   /* 0x01029878 GUESS: name, see swv21brew.c */
+uint8 *swvSkinBoneEntry_Construct(uint8 *entry);   /* 0x010298B4 GUESS: name, see swv21brew.c */
+SwvSkinBoneSet *swvSkinBoneSet_Construct(SwvSkinBoneSet *set);   /* 0x010298E0 GUESS: name, see swv21brew.c */
 void FUN_01029914(int *param_1,int param_2);
 void FUN_01029994(undefined4 param_1,int param_2);
 void swvProceduralImage_DestroyArray(uint8 *holder,int32 deleting);   /* 0x010299A0 GUESS: name, see swv21brew.c */
@@ -1100,7 +1100,7 @@ void swvCleanupObjectArray_Destroy(uint8 *array,int32 deleting);   /* 0x0102B72C
 void FUN_0102b784(int *param_1,int param_2);
 void FUN_0102b7e0(int *param_1,int param_2);
 void swvM3GRecord_Destroy(uint8 *record,int32 deleting);   /* 0x0102B83C GUESS: name, see swv21brew.c */
-void FUN_0102b8ac(int *param_1,int param_2);
+void swvCleanupFrame_Destroy_2(uint8 *frame,int32 deleting);   /* 0x0102B8AC GUESS: name, see swv21brew.c */
 void swvIndexBufferArray_Destroy(uint8 *array,int32 deleting);   /* 0x0102B90C GUESS: name, see swv21brew.c */
 void swvVertexStageVectorArray_Destroy(uint8 *array,int32 deleting);   /* 0x0102B964 GUESS: name, see swv21brew.c */
 void swvCleanupHolder_Destroy_4(uint8 **holder,int32 deleting);   /* 0x0102BA94 GUESS: name, see swv21brew.c */
@@ -1121,7 +1121,7 @@ void swvGroup_Destroy(uint8 *group,int32 deleting);   /* 0x0102C2F4 GUESS: name,
 void swvLight_Destroy(uint8 *light,int32 deleting);   /* 0x0102C338 GUESS: name, see swv21brew.c */
 void swv_Matrix4Destroy(uint32 *matrix,int32 deleting);   /* 0x0102C460 GUESS: name, see swv21brew.c */
 void swvSprite3D_Destroy(uint8 *sprite,int32 deleting);   /* 0x0102C46C GUESS: name, see swv21brew.c */
-void FUN_0102c4d0(int *param_1,int param_2);
+void swvAnimationTrackList_Destroy(uint8 *list,int32 deleting);   /* 0x0102C4D0 GUESS: name, see swv21brew.c */
 void swvRaySegment_Destroy(uint32 *segment,int32 deleting);   /* 0x0102C584 GUESS: name, see swv21brew.c */
 void swvSkinBoneEntry_Destroy(uint8 *entry,int32 deleting);   /* 0x0102C590 GUESS: name, see swv21brew.c */
 void swvSkinBoneSet_Destroy(SwvSkinBoneSet *set,int32 deleting);   /* 0x0102C59C GUESS: name, see swv21brew.c */
@@ -1610,10 +1610,10 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define INTEGER_MINUS_1302 0xFFFFFAEA   /* was DAT_01002df4, DAT_01003398, DAT_010082c8, DAT_01008740, DAT_0102323c, DAT_0102d3a4, DAT_0102e230, DAT_0102f894, DAT_0102fc08, DAT_0102fcf4, DAT_0102fd78, DAT_010304bc, DAT_01030d10, DAT_01030e94, DAT_0103102c, DAT_01032d1c, DAT_010340c4, DAT_01034188, DAT_01034380, DAT_010346ac, DAT_0103482c, DAT_010348ac, DAT_01034a68, DAT_01034da4, DAT_010352f0, DAT_01038484, DAT_01038b48, DAT_01038c28, DAT_01038f34, DAT_01039068, DAT_01039420, DAT_0103a768, DAT_0103b468, DAT_0103b5fc, DAT_0103b764, DAT_0103b8c8, DAT_0103b9a4, DAT_0103bd60, DAT_0103bde4, DAT_0103be98, DAT_0103bf14, DAT_0103bfa8, DAT_0103c114, DAT_0103c940, DAT_0103c9c0, DAT_0103cba8, DAT_0103cc44, DAT_0103d394 (word at 0x01002DF4); integer -1302 */
 #define INTEGER_MINUS_1101 0xFFFFFBB3   /* was DAT_010033a0, DAT_0100853c, DAT_010085e0, DAT_0100f1c4, DAT_0100f1f8, DAT_0100f61c, DAT_0100f764, DAT_010108cc, DAT_0101668c, DAT_0101963c, DAT_01019ba0, DAT_0101a82c, DAT_0101cd5c, DAT_0101f63c, DAT_0101fe58, DAT_0101ff8c, DAT_01020238, DAT_01021c74, DAT_01021d0c, DAT_010236c0, DAT_01023b38, DAT_0102d674, DAT_0102d7f4, DAT_010342ec, DAT_01038514, DAT_0103858c (word at 0x010033A0); integer -1101 */
 #define ADDRESS_OF_swvVec3_Construct_OFFSET 0x00024500   /* was DAT_0100379c (word at 0x0100379C); PC-relative offset: + 0x1003784 (the pc) = 0x01027C84 */
-#define ADDRESS_OF_FUNCTION_01027cfc_OFFSET 0x00024534   /* was DAT_010037e0 (word at 0x010037E0); PC-relative offset: + 0x10037c8 (the pc) = 0x01027CFC */
-#define ADDRESS_OF_FUNCTION_01027e90_OFFSET 0x00024674   /* was DAT_01003834 (word at 0x01003834); PC-relative offset: + 0x100381c (the pc) = 0x01027E90 */
-#define ADDRESS_OF_FUNCTION_01028a3c_OFFSET 0x000251B4   /* was DAT_010038a0 (word at 0x010038A0); PC-relative offset: + 0x1003888 (the pc) = 0x01028A3C */
-#define ADDRESS_OF_FUNCTION_01029110_OFFSET 0x0002581C   /* was DAT_0100390c (word at 0x0100390C); PC-relative offset: + 0x10038f4 (the pc) = 0x01029110 */
+#define ADDRESS_OF_swvVertexStageEntry_Construct_OFFSET 0x00024534   /* was DAT_010037e0 (word at 0x010037E0); PC-relative offset: + 0x10037c8 (the pc) = 0x01027CFC */
+#define ADDRESS_OF_swvClipVertex_Construct_OFFSET 0x00024674   /* was DAT_01003834 (word at 0x01003834); PC-relative offset: + 0x100381c (the pc) = 0x01027E90 */
+#define ADDRESS_OF_swvVertexStageVector_Construct_OFFSET 0x000251B4   /* was DAT_010038a0 (word at 0x010038A0); PC-relative offset: + 0x1003888 (the pc) = 0x01028A3C */
+#define ADDRESS_OF_swvRendererLight_Construct_OFFSET 0x0002581C   /* was DAT_0100390c (word at 0x0100390C); PC-relative offset: + 0x10038f4 (the pc) = 0x01029110 */
 #define AEECLSID_FILEMGR_VALUE 0x01001003   /* was DAT_01004624, DAT_01039aa4, DAT_01039c1c (word at 0x01004624); BREW class identifier AEECLSID_FILEMGR */
 #define WORD_HEXADECIMAL_0001000B 0x0001000B   /* was DAT_01004628, DAT_0103986c (word at 0x01004628); value 0x0001000B (65547) */
 #define DATA_AT_0103FAAC_OFFSET 0x0003B660   /* was DAT_01004630 (word at 0x01004630); PC-relative offset: + 0x100444c (the pc) = 0x0103FAAC */
@@ -2485,10 +2485,10 @@ static const int32 TRIANGLE_NEXT_VERTEX_TABLE[3] = { 1, 2, 0 };   /* 0x01042828:
                                                         loop) in a register Ghidra typed as byte * */
 
 /* The literal words of the routines written from their disassembly (no Ghidra function). */
-#define ADDRESS_OF_FUNCTION_01029850_OFFSET 0x00026128   /* was DAT_0100373c (word at 0x0100373C); PC-relative offset: + 0x1003728 (the pc) = 0x01029850 */
-#define ADDRESS_OF_FUNCTION_01029878_OFFSET 0x00025F34   /* was DAT_01003958 (word at 0x01003958); PC-relative offset: + 0x1003944 (the pc) = 0x01029878 */
-#define ADDRESS_OF_FUNCTION_010298b4_OFFSET 0x00025F20   /* was DAT_010039a8 (word at 0x010039A8); PC-relative offset: + 0x1003994 (the pc) = 0x010298B4 */
-#define ADDRESS_OF_FUNCTION_010298e0_OFFSET 0x00025EF8   /* was DAT_010039fc (word at 0x010039FC); PC-relative offset: + 0x10039e8 (the pc) = 0x010298E0 */
+#define ADDRESS_OF_swv_Matrix4Construct_OFFSET 0x00026128   /* was DAT_0100373c (word at 0x0100373C); PC-relative offset: + 0x1003728 (the pc) = 0x01029850 */
+#define ADDRESS_OF_swvRaySegment_Construct_OFFSET 0x00025F34   /* was DAT_01003958 (word at 0x01003958); PC-relative offset: + 0x1003944 (the pc) = 0x01029878 */
+#define ADDRESS_OF_swvSkinBoneEntry_Construct_OFFSET 0x00025F20   /* was DAT_010039a8 (word at 0x010039A8); PC-relative offset: + 0x1003994 (the pc) = 0x010298B4 */
+#define ADDRESS_OF_swvSkinBoneSet_Construct_OFFSET 0x00025EF8   /* was DAT_010039fc (word at 0x010039FC); PC-relative offset: + 0x10039e8 (the pc) = 0x010298E0 */
 #define ADDRESS_OF_swv_Matrix4Destroy_OFFSET 0x00022750   /* was DAT_01009d14 (word at 0x01009D14); PC-relative offset: + 0x1009d10 (the pc) = 0x0102C460 */
 #define ADDRESS_OF_swvVec3_Destroy_OFFSET_4 0x0001FEB8   /* was DAT_01009d40 (word at 0x01009D40); PC-relative offset: + 0x1009d3c (the pc) = 0x01029BF4 */
 #define ADDRESS_OF_swvClipVertex_Destroy_OFFSET 0x00020254   /* was DAT_01009d6c (word at 0x01009D6C); PC-relative offset: + 0x1009d68 (the pc) = 0x01029FBC */
