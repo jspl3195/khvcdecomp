@@ -484,8 +484,8 @@ typedef struct SwvKeyframeSequence {
  * for none, -2 when the next index is a list (+4 the items, +8 the count), -1 past the last. The base,
  * swvObject3D_Reference, gives the animation tracks; each class's own gives its references first and then
  * calls its base class's with index less their count (swvGroup_Reference, swvAnimationTrack_Reference,
- * FUN_01011c20 .. FUN_01011f4c). The BREW-facing ISwerveObject slots 3 - 17 they implement: kh_types.h
- * SwerveObject3DVtbl, filled by swv_InitVtbl_Object3D. */
+ * swvTexture2D_Reference .. swvSprite3D_Reference). The BREW-facing ISwerveObject slots 3 - 17 they
+ * implement: kh_types.h SwerveObject3DVtbl, filled by swv_InitVtbl_Object3D. */
 
 /* ---- Transformable, the base of Node and Texture2D (no struct yet) -----------------------------
  * The native object's +0x1c is a flags byte the setters test (bit 2: swvTransformable_UnshareComponents first; bit 4: the

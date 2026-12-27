@@ -655,17 +655,17 @@ int32 swvKeyframeSequence_NextValid(const SwvKeyframeSequence *sequence,int32 ke
 uint8 *swvImage2D_AlphaPlane(const uint8 *image);   /* 0x01011BB4 GUESS: name, see swv21brew.c */
 uint8 *swvProceduralImage_Indices(uint8 *image);   /* 0x01011BE4 GUESS: name, see swv21brew.c */
 int32 swvObject3D_Reference(const uint8 *object,int32 index);   /* 0x01011BFC GUESS: name, see swv21brew.c */
-int32 FUN_01011c20(const uint8 *object,int32 index);   /* 0x01011C20 see swv21brew.c */
-undefined4 FUN_01011c4c(int param_1,int param_2);
-int32 FUN_01011cbc(const uint8 *object,int32 index);   /* 0x01011CBC see swv21brew.c */
-int FUN_01011ce8(int param_1,int param_2);
-int FUN_01011d54(int param_1,int param_2);
-undefined4 FUN_01011de0(int param_1,int param_2);
+int32 swvTexture2D_Reference(const uint8 *texture,int32 index);   /* 0x01011C20 GUESS: name, see swv21brew.c */
+int32 swvAppearance_Reference(const uint8 *appearance,int32 index);   /* 0x01011C4C GUESS: name, see swv21brew.c */
+int32 swvBackground_Reference(const uint8 *background,int32 index);   /* 0x01011CBC GUESS: name, see swv21brew.c */
+int32 swvSkinnedMesh_Reference(const uint8 *mesh,int32 index);   /* 0x01011CE8 GUESS: name, see swv21brew.c */
+int32 swvMorphingMesh_Reference(const uint8 *mesh,int32 index);   /* 0x01011D54 GUESS: name, see swv21brew.c */
+int32 swvVertexBuffer_Reference(const uint8 *buffer,int32 index);   /* 0x01011DE0 GUESS: name, see swv21brew.c */
 int32 swvAnimationTrack_Reference(const uint8 *object,int32 index);   /* 0x01011E44 GUESS: name, see swv21brew.c */
-int FUN_01011e84(int param_1,int param_2);
+int32 swvMesh_Reference(const uint8 *mesh,int32 index);   /* 0x01011E84 GUESS: name, see swv21brew.c */
 int32 swvGroup_Reference(const uint8 *group,int32 index);   /* 0x01011EE4 GUESS: name, see swv21brew.c */
-int32 FUN_01011f0c(const uint8 *object,int32 index);   /* 0x01011F0C see swv21brew.c */
-int32 FUN_01011f4c(const uint8 *object,int32 index);   /* 0x01011F4C see swv21brew.c */
+int32 swvWorld_Reference(const uint8 *world,int32 index);   /* 0x01011F0C GUESS: name, see swv21brew.c */
+int32 swvSprite3D_Reference(const uint8 *sprite,int32 index);   /* 0x01011F4C GUESS: name, see swv21brew.c */
 int32 swvMaterial_IsAnimatable(const uint8 *object,int32 property);   /* 0x010122F0 GUESS: name, see swv21brew.c */
 int32 swvObject3D_IsAnimatable(const uint8 *object,int32 property);   /* 0x01012324 GUESS: name, see swv21brew.c */
 int32 swvTexture2D_IsAnimatable(const uint8 *object,int32 property);   /* 0x0101232C GUESS: name, see swv21brew.c */

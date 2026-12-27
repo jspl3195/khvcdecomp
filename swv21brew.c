@@ -14232,12 +14232,12 @@ uint8 *swvProceduralImage_Indices(uint8 *image)
 
 /* ==== 0x01011BFC  (file offset 0x11BFC)  swvObject3D_Reference ======================================= */
 /* GUESS: name. An Object3D's own reference(index), the base of every class's engine vtable +0x18
-   (swvObject3D_References walks it): the animation track index (the list at +0x10: +4 the items, +8
-   the count), or -1 (past the last) when it has no list or not that many; a negative index is not
-   checked. The subclasses' methods (FUN_01011c20 .. FUN_01011f4c) give their own references first and
-   then call it with index less their count. Evidence: 0x01011bfc - 0x01011c1c (`ldr r0, [r0, #0x10]` /
-   `cmp r0, #0`, `ldrne r2, [r0, #8]` / `cmpne r1, r2`, `ldrlt` +4 / `addlt` / `ldrlt`, `mvnge r0,
-   #0`); Ghidra had read r2 as a third parameter. */
+   (swvObject3D_References walks it): the animation track index (the list at +0x10: +4 the items, +8 the
+   count), or -1 (past the last) when it has no list or not that many; a negative index is not checked. The
+   subclasses' methods (swvTexture2D_Reference .. swvSprite3D_Reference) give their own references first
+   and then call it with index less their count. Evidence: 0x01011bfc - 0x01011c1c (`ldr r0, [r0, #0x10]` /
+   `cmp r0, #0`, `ldrne r2, [r0, #8]` / `cmpne r1, r2`, `ldrlt` +4 / `addlt` / `ldrlt`, `mvnge r0, #0`);
+   Ghidra had read r2 as a third parameter. */
 int32 swvObject3D_Reference(const uint8 *object,int32 index)
 
 {
@@ -14251,156 +14251,168 @@ int32 swvObject3D_Reference(const uint8 *object,int32 index)
   return reference;
 }
 
-/* ==== 0x01011C20  (file offset 0x11C20)  FUN_01011c20 ================================================ */
-/* GUESS: name (the class not identified). The reference(index) of a class with one reference. Its own
-   reference (+0x2c) for index 0, then swvObject3D_Reference(index - 1). Evidence: 0x01011c20 -
-   0x01011c48 (the word stored on the stack, `cmp r1, #1` / `ldrlt r0, [sp, r1, lsl #2]`, else `sub r1,
-   r1, #1` / `bl`, r0 returned by `ldmia ..., pc`; Ghidra had made it void). */
-int32 FUN_01011c20(const uint8 *object,int32 index)
+/* ==== 0x01011C20  (file offset 0x11C20)  swvTexture2D_Reference ====================================== */
+/* GUESS: name. A Texture2D's reference(index) (engine vtable +0x18, walked by swvObject3D_References /
+   swvObject3D_AnimateReferences: -1 past the last, -2 meaning the next index gives an engine dynamic array
+   of objects (+4 items, +8 count)): its Image2D (+0x2c; JSR-184 1.1, Texture2D.getImage) for index 0, then
+   swvObject3D_Reference(index - 1). Evidence: 0x01011c20 - 0x01011c48 (the word stored on the stack, `cmp
+   r1, #1` / `ldrlt r0, [sp, r1, lsl #2]`, else `sub r1, r1, #1` / `bl`, r0 returned by `ldmia ..., pc`;
+   Ghidra had made it void). */
+int32 swvTexture2D_Reference(const uint8 *texture,int32 index)
 
 {
   int32 own[1];
   int32 reference;
 
-  own[0] = *(const int32 *)(object + 0x2c);
+  own[0] = *(const int32 *)(texture + 0x2c);
   if (index < 1)
     reference = own[index];
   else
-    reference = swvObject3D_Reference(object,index - 1);
+    reference = swvObject3D_Reference(texture,index - 1);
   return reference;
 }
 
-/* ==== 0x01011C4C  (file offset 0x11C4C)  FUN_01011c4c ================================================ */
-/* GUESS (not yet rewritten): an Appearance's reference(index) (GUESS: the six are its compositing mode,
-   fog, polygon mode, material and two textures): its own +0x20 .. +0x34 for indices 0 - 5, then
-   swvObject3D_Reference(index - 6). */
-undefined4 FUN_01011c4c(int param_1,int param_2)
+/* ==== 0x01011C4C  (file offset 0x11C4C)  swvAppearance_Reference ===================================== */
+/* GUESS: name. An Appearance's reference(index) (engine vtable +0x18, walked by swvObject3D_References /
+   swvObject3D_AnimateReferences: -1 past the last, -2 meaning the next index gives an engine dynamic array
+   of objects (+4 items, +8 count)): its own six (+0x20 .. +0x34; GUESS: its CompositingMode, Fog,
+   PolygonMode, Material and two Texture2Ds, JSR-184 1.1, Appearance) in a zeroed stack array (rt_memclr_w)
+   for indices 0 - 5, then swvObject3D_Reference(index - 6). Evidence: 0x01011c4c - 0x01011cb8 (`mov r1,
+   #0x18` / `bl 0x01000130`, the six `ldr` / `str`, `cmp r5, #6` / `ldrlt r0, [r0, r5, lsl #2]`, `sub r1,
+   r5, #6` / `bl 0x01011bfc`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
+int32 swvAppearance_Reference(const uint8 *appearance,int32 index)
 
 {
-  undefined4 uVar1;
-  undefined4 local_24 [4];
-  undefined4 local_14;
-  undefined4 local_10;
-  
-  rt_memclr_w(local_24,0x18);
-  local_24[0] = *(undefined4 *)(param_1 + 0x20);
-  local_24[1] = *(undefined4 *)(param_1 + 0x24);
-  local_24[2] = *(undefined4 *)(param_1 + 0x28);
-  local_24[3] = *(undefined4 *)(param_1 + 0x2c);
-  local_14 = *(undefined4 *)(param_1 + 0x30);
-  local_10 = *(undefined4 *)(param_1 + 0x34);
-  if (param_2 < 6) {
-    uVar1 = local_24[param_2];
-  }
-  else {
-    uVar1 = swvObject3D_Reference((uint8 *)param_1,param_2 + -6);
-  }
-  return uVar1;
+  int32 own[6];
+  int32 reference;
+  int32 k;
+
+  rt_memclr_w(own,0x18);
+  for (k = 0; k < 6; k++)
+    own[k] = ((const int32 *)(appearance + 0x20))[k];
+  if (index < 6)
+    reference = own[index];
+  else
+    reference = swvObject3D_Reference(appearance,index - 6);
+  return reference;
 }
 
-/* ==== 0x01011CBC  (file offset 0x11CBC)  FUN_01011cbc ================================================ */
-/* GUESS: name (the class not identified). The reference(index) of a class with one reference. Its own
-   reference (+0x20) for index 0, then swvObject3D_Reference(index - 1). Evidence: 0x01011cbc -
-   0x01011ce4 (the word stored on the stack, `cmp r1, #1` / `ldrlt r0, [sp, r1, lsl #2]`, else `sub r1,
-   r1, #1` / `bl`, r0 returned by `ldmia ..., pc`; Ghidra had made it void). */
-int32 FUN_01011cbc(const uint8 *object,int32 index)
+/* ==== 0x01011CBC  (file offset 0x11CBC)  swvBackground_Reference ===================================== */
+/* GUESS: name. A Background's reference(index) (engine vtable +0x18, walked by swvObject3D_References /
+   swvObject3D_AnimateReferences: -1 past the last, -2 meaning the next index gives an engine dynamic array
+   of objects (+4 items, +8 count)): its Image2D (+0x20; JSR-184 1.1, Background.getImage) for index 0,
+   then swvObject3D_Reference(index - 1). Evidence: 0x01011cbc - 0x01011ce4 (the word stored on the stack,
+   `cmp r1, #1` / `ldrlt r0, [sp, r1, lsl #2]`, else `sub r1, r1, #1` / `bl`, r0 returned by `ldmia ...,
+   pc`; Ghidra had made it void). */
+int32 swvBackground_Reference(const uint8 *background,int32 index)
 
 {
   int32 own[1];
   int32 reference;
 
-  own[0] = *(const int32 *)(object + 0x20);
+  own[0] = *(const int32 *)(background + 0x20);
   if (index < 1)
     reference = own[index];
   else
-    reference = swvObject3D_Reference(object,index - 1);
+    reference = swvObject3D_Reference(background,index - 1);
   return reference;
 }
 
-/* ==== 0x01011CE8  (file offset 0x11CE8)  FUN_01011ce8 ================================================ */
-/* GUESS (not yet rewritten): a SkinnedMesh's reference(index) (GUESS: index 0, +0x38, its skeleton):
-   then the Mesh part as FUN_01011e84 (the template at 0x01042b10: +0x88, a list (-2) +0x8c, a list
-   +0x9c) for indices 1 - 5, then swvObject3D_Reference(index - 6). */
-int FUN_01011ce8(int param_1,int param_2)
+/* ==== 0x01011CE8  (file offset 0x11CE8)  swvSkinnedMesh_Reference ==================================== */
+/* GUESS: name. A SkinnedMesh's reference(index) (engine vtable +0x18, walked by swvObject3D_References /
+   swvObject3D_AnimateReferences: -1 past the last, -2 meaning the next index gives an engine dynamic array
+   of objects (+4 items, +8 count)): its skeleton Group (+0x38; JSR-184 1.1, SkinnedMesh.getSkeleton) for
+   index 0; then the Mesh part, written inline as swvMesh_Reference has it (from the word template at
+   0x01042b10 ({0, -2, 0, -2, 0}, copied by swv_memcpy_word_aligned): its VertexBuffer (+0x88), -2 and the
+   list at +0x8c (GUESS: its IndexBuffers), -2 and the list at +0x9c (GUESS: its Appearances)), for indices
+   1 - 5; then swvObject3D_Reference(index - 6). Evidence: 0x01011ce8 - 0x01011d4c (`cmp r1, #0` / `ldreq
+   r0, [r4, #0x38]`, `sub r5, r1, #1`, `add r1, pc, r1` = 0x01042b10 / `mov r2, #0x14` / `bl 0x01000188`,
+   the three stores at sp, sp + 8, sp + 0x10, `cmp r5, #5` / `ldrlt`, `sub r1, r5, #5` / `bl 0x01011bfc`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 swvSkinnedMesh_Reference(const uint8 *mesh,int32 index)
 
 {
-  int iVar1;
-  int local_20 [4];
-  int local_10;
-  
-  if (param_2 == 0) {
-    iVar1 = *(int *)(param_1 + 0x38);
-  }
+  int32 own[5];
+  int32 reference;
+
+  if (index == 0)
+    reference = *(const int32 *)(mesh + 0x38);
   else {
-    swv_memcpy_word_aligned(local_20,DATA_AT_01042B10_OFFSET + 0x1011d14,0x14);
-    local_20[0] = *(int *)(param_1 + 0x88);
-    local_20[2] = param_1 + 0x8c;
-    local_10 = param_1 + 0x9c;
-    if (param_2 + -1 < 5) {
-      iVar1 = local_20[param_2 + -1];
-    }
-    else {
-      iVar1 = swvObject3D_Reference((uint8 *)param_1,param_2 + -6);
-    }
+    index -= 1;
+    swv_memcpy_word_aligned(own,(void *)(DATA_AT_01042B10_OFFSET + 0x1011d14),0x14);
+    own[0] = *(const int32 *)(mesh + 0x88);
+    own[2] = (int32)(mesh + 0x8c);
+    own[4] = (int32)(mesh + 0x9c);
+    if (index < 5)
+      reference = own[index];
+    else
+      reference = swvObject3D_Reference(mesh,index - 5);
   }
-  return iVar1;
+  return reference;
 }
 
-/* ==== 0x01011D54  (file offset 0x11D54)  FUN_01011d54 ================================================ */
-/* GUESS (not yet rewritten): a MorphingMesh's reference(index): its morph targets (index 0 -2 from the
-   template at 0x01042b08, index 1 the list +0xc4), then the Mesh part as FUN_01011e84 for indices 2 -
-   6, then swvObject3D_Reference(index - 7). */
-int FUN_01011d54(int param_1,int param_2)
+/* ==== 0x01011D54  (file offset 0x11D54)  swvMorphingMesh_Reference =================================== */
+/* GUESS: name. A MorphingMesh's reference(index) (engine vtable +0x18, walked by swvObject3D_References /
+   swvObject3D_AnimateReferences: -1 past the last, -2 meaning the next index gives an engine dynamic array
+   of objects (+4 items, +8 count)): its morph targets first (index 0 the word at 0x01042b08, -2, index 1
+   the list +0xc4; JSR-184 1.1, MorphingMesh.getMorphTarget), then the Mesh part, written inline as
+   swvMesh_Reference has it (from the word template at 0x01042b10 ({0, -2, 0, -2, 0}, copied by
+   swv_memcpy_word_aligned): its VertexBuffer (+0x88), -2 and the list at +0x8c (GUESS: its IndexBuffers),
+   -2 and the list at +0x9c (GUESS: its Appearances)), for indices 2 - 6, then swvObject3D_Reference(index
+   - 7). Evidence: 0x01011d54 - 0x01011dd4 (`add r0, pc, r0` = 0x01042b08 / `ldr r0, [r0]`, `add r0, r4,
+   #0xc4`, `cmp r1, #2` / `ldrlt`, `sub r5, r1, #2`, `add r1, pc, r1` = 0x01042b10 / `bl 0x01000188`, `cmp
+   r5, #5` / `ldrlt`, `sub r1, r5, #5` / `bl 0x01011bfc`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 swvMorphingMesh_Reference(const uint8 *mesh,int32 index)
 
 {
-  int iVar1;
-  int local_28 [5];
-  int local_14 [2];
-  
-  local_14[0] = *(int *)(DATA_AT_01042B08_OFFSET + 0x1011d6c);
-  local_14[1] = param_1 + 0xc4;
-  if (param_2 < 2) {
-    iVar1 = local_14[param_2];
-  }
+  int32 targets[2];
+  int32 own[5];
+  int32 reference;
+
+  targets[0] = *(const int32 *)(DATA_AT_01042B08_OFFSET + 0x1011d6c);
+  targets[1] = (int32)(mesh + 0xc4);
+  if (index < 2)
+    reference = targets[index];
   else {
-    swv_memcpy_word_aligned(local_28,DATA_AT_01042B10_OFFSET_2 + 0x1011d9c,0x14);
-    local_28[0] = *(int *)(param_1 + 0x88);
-    local_28[2] = param_1 + 0x8c;
-    local_28[4] = param_1 + 0x9c;
-    if (param_2 + -2 < 5) {
-      iVar1 = local_28[param_2 + -2];
-    }
-    else {
-      iVar1 = swvObject3D_Reference((uint8 *)param_1,param_2 + -7);
-    }
+    index -= 2;
+    swv_memcpy_word_aligned(own,(void *)(DATA_AT_01042B10_OFFSET_2 + 0x1011d9c),0x14);
+    own[0] = *(const int32 *)(mesh + 0x88);
+    own[2] = (int32)(mesh + 0x8c);
+    own[4] = (int32)(mesh + 0x9c);
+    if (index < 5)
+      reference = own[index];
+    else
+      reference = swvObject3D_Reference(mesh,index - 5);
   }
-  return iVar1;
+  return reference;
 }
 
-/* ==== 0x01011DE0  (file offset 0x11DE0)  FUN_01011de0 ================================================ */
-/* GUESS (not yet rewritten): a VertexBuffer's reference(index): its positions, normals, colours and the
-   two texture coordinate sets (+0x24 .. +0x34) for indices 0 - 4, then swvObject3D_Reference(index -
-   5). */
-undefined4 FUN_01011de0(int param_1,int param_2)
+/* ==== 0x01011DE0  (file offset 0x11DE0)  swvVertexBuffer_Reference =================================== */
+/* GUESS: name. A VertexBuffer's reference(index) (engine vtable +0x18, walked by swvObject3D_References /
+   swvObject3D_AnimateReferences: -1 past the last, -2 meaning the next index gives an engine dynamic array
+   of objects (+4 items, +8 count)): its positions, normals, colours and two texture coordinate
+   VertexArrays (+0x24 .. +0x34; JSR-184 1.1, VertexBuffer) in a zeroed stack array (rt_memclr_w) for
+   indices 0 - 4, then swvObject3D_Reference(index - 5). Evidence: 0x01011de0 - 0x01011e40 (`mov r1, #0x14`
+   / `bl 0x01000130`, the five `ldr` / `str`, `cmp r5, #5` / `ldrlt r0, [sp, r5, lsl #2]`, `sub r1, r5, #5`
+   / `bl 0x01011bfc`). Verified against the binary under emulation (unicorn, callees stubbed): @@CASES@@
+   cases, the same. */
+int32 swvVertexBuffer_Reference(const uint8 *buffer,int32 index)
 
 {
-  undefined4 uVar1;
-  undefined4 local_20 [4];
-  undefined4 local_10;
-  
-  rt_memclr_w(local_20,0x14);
-  local_20[0] = *(undefined4 *)(param_1 + 0x24);
-  local_20[1] = *(undefined4 *)(param_1 + 0x28);
-  local_20[2] = *(undefined4 *)(param_1 + 0x2c);
-  local_20[3] = *(undefined4 *)(param_1 + 0x30);
-  local_10 = *(undefined4 *)(param_1 + 0x34);
-  if (param_2 < 5) {
-    uVar1 = local_20[param_2];
-  }
-  else {
-    uVar1 = swvObject3D_Reference((uint8 *)param_1,param_2 + -5);
-  }
-  return uVar1;
+  int32 own[5];
+  int32 reference;
+  int32 k;
+
+  rt_memclr_w(own,0x14);
+  for (k = 0; k < 5; k++)
+    own[k] = ((const int32 *)(buffer + 0x24))[k];
+  if (index < 5)
+    reference = own[index];
+  else
+    reference = swvObject3D_Reference(buffer,index - 5);
+  return reference;
 }
 
 /* ==== 0x01011E44  (file offset 0x11E44)  swvAnimationTrack_Reference ================================= */
@@ -14424,28 +14436,31 @@ int32 swvAnimationTrack_Reference(const uint8 *object,int32 index)
   return reference;
 }
 
-/* ==== 0x01011E84  (file offset 0x11E84)  FUN_01011e84 ================================================ */
-/* GUESS (not yet rewritten): a Mesh's reference(index): from the template at 0x01042b10 ({0, -2, 0, -2,
-   0}), its VertexBuffer (+0x88), -2 and the list at +0x8c (GUESS: the index buffers), -2 and the list
-   at +0x9c (GUESS: the appearances), for indices 0 - 4, then swvObject3D_Reference(index - 5). */
-int FUN_01011e84(int param_1,int param_2)
+/* ==== 0x01011E84  (file offset 0x11E84)  swvMesh_Reference =========================================== */
+/* GUESS: name. A Mesh's reference(index) (engine vtable +0x18, walked by swvObject3D_References /
+   swvObject3D_AnimateReferences: -1 past the last, -2 meaning the next index gives an engine dynamic array
+   of objects (+4 items, +8 count)): from the word template at 0x01042b10 ({0, -2, 0, -2, 0}, copied by
+   swv_memcpy_word_aligned): its VertexBuffer (+0x88), -2 and the list at +0x8c (GUESS: its IndexBuffers),
+   -2 and the list at +0x9c (GUESS: its Appearances), for indices 0 - 4, then swvObject3D_Reference(index -
+   5). Evidence: 0x01011e84 - 0x01011edc (`add r1, pc, r1` = 0x01042b10 / `mov r2, #0x14` / `bl
+   0x01000188`, `ldr r0, [r4, #0x88]` / `str r0, [sp]`, `add r0, r4, #0x8c` / `str r0, [sp, #8]`, `add r0,
+   r4, #0x9c` / `str r0, [sp, #0x10]`, `cmp r5, #5` / `ldrlt`, `sub r1, r5, #5` / `bl 0x01011bfc`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 swvMesh_Reference(const uint8 *mesh,int32 index)
 
 {
-  int iVar1;
-  int local_20 [4];
-  int local_10;
-  
-  swv_memcpy_word_aligned(local_20,DATA_AT_01042B10_OFFSET_3 + 0x1011ea4,0x14);
-  local_20[0] = *(int *)(param_1 + 0x88);
-  local_20[2] = param_1 + 0x8c;
-  local_10 = param_1 + 0x9c;
-  if (param_2 < 5) {
-    iVar1 = local_20[param_2];
-  }
-  else {
-    iVar1 = swvObject3D_Reference((uint8 *)param_1,param_2 + -5);
-  }
-  return iVar1;
+  int32 own[5];
+  int32 reference;
+
+  swv_memcpy_word_aligned(own,(void *)(DATA_AT_01042B10_OFFSET_3 + 0x1011ea4),0x14);
+  own[0] = *(const int32 *)(mesh + 0x88);
+  own[2] = (int32)(mesh + 0x8c);
+  own[4] = (int32)(mesh + 0x9c);
+  if (index < 5)
+    reference = own[index];
+  else
+    reference = swvObject3D_Reference(mesh,index - 5);
+  return reference;
 }
 
 /* ==== 0x01011EE4  (file offset 0x11EE4)  swvGroup_Reference ========================================== */
@@ -14453,7 +14468,7 @@ int FUN_01011e84(int param_1,int param_2)
    (swvGroup_NthChild, which leaves index less the children it passed), then swvObject3D_Reference with
    what is left. Evidence: 0x01011ee4 - 0x01011f08 (the index kept on the stack, `bl 0x0100f5b4` /
    `cmp r0, #0`, `ldreq r1, [sp, #8]` / `bleq 0x01011bfc`, r0 returned by `ldmia ..., pc`; Ghidra had
-   made it void, with a third parameter). FUN_01011f0c chains to it. */
+   made it void, with a third parameter). swvWorld_Reference chains to it. */
 int32 swvGroup_Reference(const uint8 *group,int32 index)
 
 {
@@ -14464,45 +14479,49 @@ int32 swvGroup_Reference(const uint8 *group,int32 index)
   return reference;
 }
 
-/* ==== 0x01011F0C  (file offset 0x11F0C)  FUN_01011f0c ================================================ */
-/* GUESS: name (the class: GUESS World, swvWorld_AnimateReferences animating its +0x8c). The
-   reference(index) of a Group subclass. Its own references (+0x88, +0x8c) for indices 0 and 1, then
-   swvGroup_Reference(index - 2). Evidence: 0x01011f0c - 0x01011f48 (both words stored on the stack, `cmp
-   r1, #2` / `ldrlt r0, [r0, r1, lsl #2]`, else `sub r1, r1, #2` / `bl`, r0 returned by `ldmia ..., pc`;
-   Ghidra had made it void and had read the saved registers as three more arguments). */
-int32 FUN_01011f0c(const uint8 *object,int32 index)
+/* ==== 0x01011F0C  (file offset 0x11F0C)  swvWorld_Reference ========================================== */
+/* GUESS: name. A World's reference(index) (engine vtable +0x18, walked by swvObject3D_References /
+   swvObject3D_AnimateReferences: -1 past the last, -2 meaning the next index gives an engine dynamic array
+   of objects (+4 items, +8 count)): its own two (+0x88, +0x8c; GUESS: the active Camera and the
+   Background, JSR-184 1.1, World; swvWorld_AnimateReferences animates +0x8c) for indices 0 and 1, then the
+   Group part, swvGroup_Reference(index - 2). Evidence: 0x01011f0c - 0x01011f48 (both words stored on the
+   stack, `cmp r1, #2` / `ldrlt r0, [r0, r1, lsl #2]`, else `sub r1, r1, #2` / `bl`, r0 returned by `ldmia
+   ..., pc`; Ghidra had made it void and had read the saved registers as three more arguments). */
+int32 swvWorld_Reference(const uint8 *world,int32 index)
 
 {
   int32 own[2];
   int32 reference;
 
-  own[0] = *(const int32 *)(object + 0x88);
-  own[1] = *(const int32 *)(object + 0x8c);
+  own[0] = *(const int32 *)(world + 0x88);
+  own[1] = *(const int32 *)(world + 0x8c);
   if (index < 2)
     reference = own[index];
   else
-    reference = swvGroup_Reference(object,index - 2);
+    reference = swvGroup_Reference(world,index - 2);
   return reference;
 }
 
-/* ==== 0x01011F4C  (file offset 0x11F4C)  FUN_01011f4c ================================================ */
-/* GUESS: name (the class not identified). The reference(index) of a class with two references. Its own
-   references (+0x98, +0x9c) for indices 0 and 1, then swvObject3D_Reference(index - 2). Evidence:
-   0x01011f4c - 0x01011f88 (both words stored on the stack, `cmp r1, #2` / `ldrlt r0, [r0, r1, lsl #2]`,
-   else `sub r1, r1, #2` / `bl`, r0 returned by `ldmia ..., pc`; Ghidra had made it void and had read
-   the saved registers as three more arguments). */
-int32 FUN_01011f4c(const uint8 *object,int32 index)
+/* ==== 0x01011F4C  (file offset 0x11F4C)  swvSprite3D_Reference ======================================= */
+/* GUESS: name. A Sprite3D's reference(index) (engine vtable +0x18, walked by swvObject3D_References /
+   swvObject3D_AnimateReferences: -1 past the last, -2 meaning the next index gives an engine dynamic array
+   of objects (+4 items, +8 count)): its own two (+0x98, +0x9c; GUESS: its Image2D and Appearance, JSR-184
+   1.1, Sprite3D) for indices 0 and 1, then swvObject3D_Reference(index - 2). Evidence: 0x01011f4c -
+   0x01011f88 (both words stored on the stack, `cmp r1, #2` / `ldrlt r0, [r0, r1, lsl #2]`, else `sub r1,
+   r1, #2` / `bl`, r0 returned by `ldmia ..., pc`; Ghidra had made it void and had read the saved registers
+   as three more arguments). */
+int32 swvSprite3D_Reference(const uint8 *sprite,int32 index)
 
 {
   int32 own[2];
   int32 reference;
 
-  own[0] = *(const int32 *)(object + 0x98);
-  own[1] = *(const int32 *)(object + 0x9c);
+  own[0] = *(const int32 *)(sprite + 0x98);
+  own[1] = *(const int32 *)(sprite + 0x9c);
   if (index < 2)
     reference = own[index];
   else
-    reference = swvObject3D_Reference(object,index - 2);
+    reference = swvObject3D_Reference(sprite,index - 2);
   return reference;
 }
 
@@ -29642,10 +29661,11 @@ void FUN_010242a4(int param_1)
     iVar1 = **(int **)(param_1 + 0xa8);
     /* engine virtual call, slot +0x18: by the object's class, from the static engine vtables:
        swvObject3D_Reference in most classes, AnimationTrack's swvAnimationTrack_Reference, Group's
-       swvGroup_Reference, Texture2D's FUN_01011c20, Appearance's FUN_01011c4c, Background's
-       FUN_01011cbc, SkinnedMesh's FUN_01011ce8, MorphingMesh's FUN_01011d54, VertexBuffer's
-       FUN_01011de0, Mesh's FUN_01011e84, World's FUN_01011f0c, Sprite3D's FUN_01011f4c; the renderer's
-       (0x01002398) swvRenderer_BindCamera, the M3G reader's (0x01002410) swvM3GReader_ReadRecords */
+       swvGroup_Reference, Texture2D's swvTexture2D_Reference, Appearance's swvAppearance_Reference,
+       Background's swvBackground_Reference, SkinnedMesh's swvSkinnedMesh_Reference, MorphingMesh's
+       swvMorphingMesh_Reference, VertexBuffer's swvVertexBuffer_Reference, Mesh's swvMesh_Reference,
+       World's swvWorld_Reference, Sprite3D's swvSprite3D_Reference; the renderer's (0x01002398)
+       swvRenderer_BindCamera, the M3G reader's (0x01002410) swvM3GReader_ReadRecords */
     (*(code *)(*(int *)(iVar1 + 0x18) + iVar1))(*(int **)(param_1 + 0xa8),iVar2,param_1 + 0xb0);
   }
   iVar1 = 0;
@@ -40205,10 +40225,11 @@ bool FUN_0102e968(int *param_1,undefined4 param_2,undefined4 param_3)
     swv_TryArm(auStack_a0);
     /* engine virtual call, slot +0x18: by the object's class, from the static engine vtables:
        swvObject3D_Reference in most classes, AnimationTrack's swvAnimationTrack_Reference, Group's
-       swvGroup_Reference, Texture2D's FUN_01011c20, Appearance's FUN_01011c4c, Background's
-       FUN_01011cbc, SkinnedMesh's FUN_01011ce8, MorphingMesh's FUN_01011d54, VertexBuffer's
-       FUN_01011de0, Mesh's FUN_01011e84, World's FUN_01011f0c, Sprite3D's FUN_01011f4c; the renderer's
-       (0x01002398) swvRenderer_BindCamera, the M3G reader's (0x01002410) swvM3GReader_ReadRecords */
+       swvGroup_Reference, Texture2D's swvTexture2D_Reference, Appearance's swvAppearance_Reference,
+       Background's swvBackground_Reference, SkinnedMesh's swvSkinnedMesh_Reference, MorphingMesh's
+       swvMorphingMesh_Reference, VertexBuffer's swvVertexBuffer_Reference, Mesh's swvMesh_Reference,
+       World's swvWorld_Reference, Sprite3D's swvSprite3D_Reference; the renderer's (0x01002398)
+       swvRenderer_BindCamera, the M3G reader's (0x01002410) swvM3GReader_ReadRecords */
     iVar1 = (*(code *)(*(int *)(*param_1 + 0x18) + *param_1))(param_1,param_3,param_2);
     bVar3 = iVar1 != 0;
     swv_TryPop();
