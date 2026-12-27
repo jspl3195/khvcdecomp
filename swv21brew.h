@@ -713,7 +713,7 @@ void swv_QuaternionToMatrix(const uint32 *quaternion,uint32 *matrix);   /* 0x010
 void swv_Matrix4MultiplyAffine(uint32 *result,const uint32 *left,const uint32 *right,int32 withoutTranslation);   /* 0x01014B3C GUESS: name, see swv21brew.c */
 void swv_Matrix4MultiplyByAffine(uint32 *result,const uint32 *left,const uint32 *right);   /* 0x01014D10 GUESS: name, see swv21brew.c */
 void swv_Matrix4MultiplyFull(uint32 *result,const uint32 *left,const uint32 *right);   /* 0x01014F98 GUESS: name, see swv21brew.c */
-void FUN_01015128(undefined4 *param_1);
+void swv_QuaternionNormalize(uint32 *quaternion);   /* 0x01015128 GUESS: name, see swv21brew.c */
 void swvNode_ForgetAlignmentReference(uint8 *node,const uint8 *reference);   /* 0x010151F0 GUESS: name, see swv21brew.c */
 int32 swvM3GReader_End(uint8 *reader);   /* 0x01015220 GUESS: name, see swv21brew.c */
 int32 swvM3GReader_Begin(uint8 *reader,int32 allowSwerve);   /* 0x010152D8 GUESS: name, see swv21brew.c */
@@ -1229,7 +1229,7 @@ int32 swv_FixedReciprocal(int32 value);   /* 0x0102F080 GUESS: name, see swv21br
 ulonglong swv_FixedInvSqrt(uint param_1);   /* 0x0102F088 GUESS: name, see swv21brew.c */
 int64 swv_FixedSqrt(int32 value);   /* 0x0102F240 GUESS: name, see swv21brew.c */
 uint FUN_0102f264(undefined4 param_1);
-uint FUN_0102f3e4(int param_1);
+uint32 swv_InvSqrt(uint32 x);   /* 0x0102F3E4 GUESS: name, see swv21brew.c */
 int32 swv_ReciprocalShifted(int32 value,int32 shift);   /* 0x0102F468 GUESS: name, see swv21brew.c */
 int thunk_FUN_01009ad0(void);
 void swvFactoryTable_RegisterTypes(uint8 *table);   /* 0x0102F514 GUESS: name, see swv21brew.c */

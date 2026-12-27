@@ -8970,7 +8970,7 @@ void FUN_0100a02c(int param_1,int param_2)
     FUN_01028030(&local_178,&local_168);
   }
   swv_Vec4Copy(&local_34,puVar8);
-  FUN_01015128(&local_34);
+  swv_QuaternionNormalize((uint32 *)&local_34);
   FUN_01022140(param_1,&local_34);
   return;
 }
@@ -17699,39 +17699,35 @@ void swv_Matrix4MultiplyFull(uint32 *result,const uint32 *left,const uint32 *rig
     }
 }
 
-/* ==== 0x01015128  (file offset 0x15128)  FUN_01015128 ================================================ */
-void FUN_01015128(undefined4 *param_1)
+/* ==== 0x01015128  (file offset 0x15128)  swv_QuaternionNormalize ===================================== */
+/* GUESS: name. Normalizes a quaternion (x, y, z, w: float bits) in place: its squared norm n = w w + x x +
+   y y + z z (summed in that order); nothing when n is 1.0 (swv_fcmp_a, common.h's FLOAT_EQ) or not above
+   0x00800000 (the smallest normal float; swv_fcmp_b, FLOAT_GT), else w, x, y, z (in that order) multiplied
+   by swv_InvSqrt(n). Callers: swvTransform_PostRotateQuatValue, the orientation setters (FUN_01017254,
+   FUN_01017840), swvTransformable_SetAnimatedValue (ORIENTATION), the keyframe sequence's quaternion keys
+   and others. Evidence: 0x01015128 - 0x010151ec (`ldr r0, [r0, #0xc]` / `mov r1, r0` / `bl 0x0103f604`,
+   the three `bl 0x0103f604` / `bl 0x0103eee8`, `mov r1, #0x3f800000` / `bl 0x0103f428` / `movne r1,
+   #0x800000` / `blne 0x0103f534` / `popls`, `bl 0x0102f3e4`, the four `bl 0x0103f604` / `str` at +0xc, +0,
+   +4, +8). Verified against the binary under emulation (unicorn, callees stubbed): 2,000 cases with
+   the others of its round, the same. */
+void swv_QuaternionNormalize(uint32 *quaternion)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  
-  uVar1 = swv_fmul(param_1[3],param_1[3]);
-  uVar2 = swv_fmul(*param_1,*param_1);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_1[1],param_1[1]);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_1[2],param_1[2]);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  swv_fcmp_a(uVar1,0x3f800000);
-  if (!(bool)in_ZR) {
-    swv_fcmp_b(uVar1,0x800000);
-  }
-  if ((bool)in_CY && !(bool)in_ZR) {
-    uVar1 = FUN_0102f3e4(uVar1);
-    uVar2 = swv_fmul(param_1[3],uVar1);
-    param_1[3] = uVar2;
-    uVar2 = swv_fmul(*param_1,uVar1);
-    *param_1 = uVar2;
-    uVar2 = swv_fmul(param_1[1],uVar1);
-    param_1[1] = uVar2;
-    uVar1 = swv_fmul(param_1[2],uVar1);
-    param_1[2] = uVar1;
+  uint32 norm;
+  uint32 scale;
+
+  norm = swv_fmul(quaternion[3],quaternion[3]);
+  norm = swv_fadd(swv_fmul(quaternion[0],quaternion[0]),norm);
+  norm = swv_fadd(swv_fmul(quaternion[1],quaternion[1]),norm);
+  norm = swv_fadd(swv_fmul(quaternion[2],quaternion[2]),norm);
+  if ((swv_fcmp_a(norm,0x3f800000), FLOAT_EQ(norm,0x3f800000)) ||
+      !(swv_fcmp_b(norm,0x800000), FLOAT_GT(norm,0x800000)))
     return;
-  }
-  return;
+  scale = swv_InvSqrt(norm);
+  quaternion[3] = swv_fmul(quaternion[3],scale);
+  quaternion[0] = swv_fmul(quaternion[0],scale);
+  quaternion[1] = swv_fmul(quaternion[1],scale);
+  quaternion[2] = swv_fmul(quaternion[2],scale);
 }
 
 /* ==== 0x010151F0  (file offset 0x151F0)  swvNode_ForgetAlignmentReference ============================ */
@@ -19186,13 +19182,13 @@ uint32 *swvTransform_PostMultiplyValue(uint8 *transform,const uint8 *other)
 
 /* ==== 0x010171F8  (file offset 0x171F8)  swvTransform_PostRotateQuatValue ============================ */
 /* JSR-184 1.1, Transform.postRotate / postRotateQuat, native: the quaternion copied, normalized
-   (FUN_01015128) and made a rotation matrix (swv_QuaternionToMatrix, into a local 4x4 matrix whose
-   classification word, the 17th, is set to 0x20 first), which then post-multiplies the Transform's matrix
-   (+0xc, swv_Matrix4PostMultiply). Called by swvTransform_PostRotate and swvTransform_PostRotateQuat
-   (slots 10 and 11) and by FUN_01015ce8. Evidence: 0x010171f8 - 0x01017250 (the four `ldr` / `str [sp,
-   #0x48]` .. `[sp, #0x54]`, `mov r0, #0x20` / `str r0, [sp, #0x44]`, `bl 0x01015128`, `add r1, sp, #4` /
-   `bl 0x010148c8`, `add r0, r4, #0xc` / `bl 0x010275fc`). Verified against the binary under emulation (see
-   swvTransform_TransformVectorValue). */
+   (swv_QuaternionNormalize) and made a rotation matrix (swv_QuaternionToMatrix, into a local 4x4 matrix
+   whose classification word, the 17th, is set to 0x20 first), which then post-multiplies the Transform's
+   matrix (+0xc, swv_Matrix4PostMultiply). Called by swvTransform_PostRotate and
+   swvTransform_PostRotateQuat (slots 10 and 11) and by FUN_01015ce8. Evidence: 0x010171f8 - 0x01017250
+   (the four `ldr` / `str [sp, #0x48]` .. `[sp, #0x54]`, `mov r0, #0x20` / `str r0, [sp, #0x44]`, `bl
+   0x01015128`, `add r1, sp, #4` / `bl 0x010148c8`, `add r0, r4, #0xc` / `bl 0x010275fc`). Verified against
+   the binary under emulation (see swvTransform_TransformVectorValue). */
 void swvTransform_PostRotateQuatValue(uint8 *transform,const uint32 *quaternion)
 
 {
@@ -19204,7 +19200,7 @@ void swvTransform_PostRotateQuatValue(uint8 *transform,const uint32 *quaternion)
   normalized[2] = quaternion[2];
   normalized[3] = quaternion[3];
   rotation[16] = 0x20;
-  FUN_01015128((undefined4 *)normalized);
+  swv_QuaternionNormalize(normalized);
   swv_QuaternionToMatrix(normalized,rotation);
   swv_Matrix4PostMultiply((uint32 *)(transform + 0xc),rotation);
 }
@@ -19217,7 +19213,7 @@ void FUN_01017254(int *param_1,undefined4 param_2)
     FUN_01003604(param_1);
   }
   FUN_010272f4(param_1[8] + 0x18,param_2);
-  FUN_01015128(param_1[8] + 0x18);
+  swv_QuaternionNormalize((uint32 *)(param_1[8] + 0x18));
                     /* WARNING: Could not recover jumptable at 0x010172a4. Too many branches */
                     /* WARNING: Treating indirect jump as call */
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
@@ -19429,7 +19425,7 @@ void FUN_01017840(int *param_1,undefined4 param_2)
     FUN_01003604(param_1);
   }
   FUN_010172fc(param_1[8] + 0x18,param_2);
-  FUN_01015128(param_1[8] + 0x18);
+  swv_QuaternionNormalize((uint32 *)(param_1[8] + 0x18));
                     /* WARNING: Could not recover jumptable at 0x01017890. Too many branches */
                     /* WARNING: Treating indirect jump as call */
   /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
@@ -28519,20 +28515,20 @@ int FUN_01022600(int param_1,uint param_2,undefined4 param_3,undefined4 *param_4
 }
 
 /* ==== 0x01022694  (file offset 0x22694)  swvTransformable_SetAnimatedValue =========================== */
-/* A routine Ghidra had pasted into FUN_0102277c (ghidra_scripts/CreateHandWrittenFunctions.java creates
-   it and marks that function's jump to it, 0x010227bc, a tail call); written from its disassembly
-   (0x01022694 - 0x010226f8). GUESS: name. The Transformable's SetAnimatedValue (as
-   swvObject3D_SetAnimatedValue; the Transformable has no table of its own: Texture2D's and Node's pass
-   to it): ORIENTATION 0x10c, FUN_01015128 on the values (GUESS: the quaternion normalized), then
-   FUN_01022140 (GUESS: the orientation set); SCALE 0x10e to FUN_01022bfc and TRANSLATION 0x113 to
-   FUN_010239a4 (tail jumps); any other to swvObject3D_SetAnimatedValue (a tail jump). Evidence: `cmp
-   r1, #0x10c` / `beq`, `bl 0x01015128`, `bl 0x01022140`, `subs ip, ip, #0xe` / `beq 0x01022bfc`, `subs
-   ip, ip, #0x13` / `beq 0x010239a4`, `bne 0x010224fc`. */
+/* A routine Ghidra had pasted into FUN_0102277c (ghidra_scripts/CreateHandWrittenFunctions.java creates it
+   and marks that function's jump to it, 0x010227bc, a tail call); written from its disassembly (0x01022694
+   - 0x010226f8). GUESS: name. The Transformable's SetAnimatedValue (as swvObject3D_SetAnimatedValue; the
+   Transformable has no table of its own: Texture2D's and Node's pass to it): ORIENTATION 0x10c,
+   swv_QuaternionNormalize on the values (GUESS: the quaternion normalized), then FUN_01022140 (GUESS: the
+   orientation set); SCALE 0x10e to FUN_01022bfc and TRANSLATION 0x113 to FUN_010239a4 (tail jumps); any
+   other to swvObject3D_SetAnimatedValue (a tail jump). Evidence: `cmp r1, #0x10c` / `beq`, `bl
+   0x01015128`, `bl 0x01022140`, `subs ip, ip, #0xe` / `beq 0x01022bfc`, `subs ip, ip, #0x13` / `beq
+   0x010239a4`, `bne 0x010224fc`. */
 void swvTransformable_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values)
 
 {
   if (property == 0x10c) {
-    FUN_01015128((undefined4 *)values);
+    swv_QuaternionNormalize(values);
     FUN_01022140((int *)object,(undefined4)values);
   }
   else if (property == 0x10e)
@@ -28695,7 +28691,7 @@ void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4)
               ppiVar6 = ppiVar3 + 1;
               *ppiVar6 = param_4;
               if (param_2 == 0x10c) {
-                FUN_01015128(param_4);
+                swv_QuaternionNormalize((uint32 *)param_4);
                 FUN_01022140(param_1,param_4);
                 return;
               }
@@ -30718,7 +30714,7 @@ void FUN_010246a0(uint *param_1,uint *param_2,undefined4 param_3)
   *param_1 = uVar4 ^ 0x80000000;
   param_1[1] = uVar5 ^ 0x80000000;
   FUN_010272f4(param_1,param_3);
-  FUN_01015128(param_1);
+  swv_QuaternionNormalize((uint32 *)param_1);
   uVar1 = swv_fmul(*param_1,*param_1);
   uVar2 = swv_fmul(param_1[1],param_1[1]);
   uVar1 = swv_fadd(uVar2,uVar1);
@@ -32596,7 +32592,7 @@ void FUN_010263e8(undefined4 *param_1)
   uVar2 = swv_fmul(param_1[1],param_1[1]);
   uVar1 = swv_fadd(uVar2,uVar1);
   uVar2 = swv_fmul(param_1[2],param_1[2]);
-  uVar1 = FUN_0102f3e4(swv_fadd(uVar2,uVar1));   /* Ghidra had dropped it */
+  uVar1 = swv_InvSqrt(swv_fadd(uVar2,uVar1));   /* Ghidra had dropped it */
   uVar2 = swv_fmul(*param_1,uVar1);
   *param_1 = uVar2;
   uVar2 = swv_fmul(param_1[1],uVar1);
@@ -32778,7 +32774,7 @@ void swvRenderer_SetTargetPixels(uint8 *renderer,uint8 *graphics)
    wrap), then the pairs 0 .. validLast - 1 only (the binary's bound: the pair validLast - 1, validLast is
    not checked). Then -1300 when the last valid keyframe's time is after the duration (+0x24; swv_fcmp_c
    `hi`: also for a NaN duration). Marks it prepared (+0x4c = 1); for SLERP (0xb1) and SQUAD (0xb3)
-   normalises each valid keyframe's quaternion (FUN_01015128, GUESS: its normalise; keyframe i %
+   normalises each valid keyframe's quaternion (swv_QuaternionNormalize, GUESS: its normalise; keyframe i %
    keyframeCount, the remainder of swv_rt_sdiv, given the components after the time); for SPLINE (0xb2,
    quaternions 0) and SQUAD (1) builds the tangents (swvKeyframeSequence_BuildTangents). Only
    swvKeyframeSequence_Sample calls it. The flag result of swv_fcmp_c written with common.h's FLOAT_LE.
@@ -32818,15 +32814,15 @@ void swvKeyframeSequence_Prepare(SwvKeyframeSequence *sequence)
   sequence->prepared = 1;
   if (sequence->interpolation == 0xb1) {
     for (i = sequence->validFirst; i < sequence->validFirst + valid; i++)
-      FUN_01015128((undefined4 *)(sequence->keyframes +
-                                  words * swv_rt_sdiv((uint)sequence->keyframeCount,(uint)i).high + 1));
+      swv_QuaternionNormalize((uint32 *)(sequence->keyframes + words *
+                                         swv_rt_sdiv((uint)sequence->keyframeCount,(uint)i).high + 1));
   }
   else if (sequence->interpolation == 0xb2)
     swvKeyframeSequence_BuildTangents(sequence,0);
   else if (sequence->interpolation == 0xb3) {
     for (i = sequence->validFirst; i < sequence->validFirst + valid; i++)
-      FUN_01015128((undefined4 *)(sequence->keyframes +
-                                  words * swv_rt_sdiv((uint)sequence->keyframeCount,(uint)i).high + 1));
+      swv_QuaternionNormalize((uint32 *)(sequence->keyframes + words *
+                                         swv_rt_sdiv((uint)sequence->keyframeCount,(uint)i).high + 1));
     swvKeyframeSequence_BuildTangents(sequence,1);
   }
 }
@@ -34154,7 +34150,7 @@ undefined4 * FUN_01028030(undefined4 *param_1,undefined4 *param_2)
     }
   }
   else {
-    uVar1 = FUN_0102f3e4(uVar1);
+    uVar1 = swv_InvSqrt(uVar1);
     uVar1 = swv_fmul(uVar1,0x3f000000);
     uVar2 = swv_frdiv(uVar1,0x3e800000);
     param_1[3] = uVar2;
@@ -41885,313 +41881,24 @@ uint FUN_0102f264(undefined4 param_1)
   return uVar9;
 }
 
-/* ==== 0x0102F3E4  (file offset 0x2F3E4)  FUN_0102f3e4 ================================================ */
-/* WARNING: Removing unreachable block (ram,0x0103f9e8) */
-/* WARNING: Removing unreachable block (ram,0x0103fa0c) */
-/* WARNING: Removing unreachable block (ram,0x0103fa14) */
-/* WARNING: Removing unreachable block (ram,0x0103fa18) */
-/* WARNING: Removing unreachable block (ram,0x0103ee1c) */
-/* WARNING: Removing unreachable block (ram,0x0103edd4) */
-/* WARNING: Removing unreachable block (ram,0x0103ede0) */
-/* WARNING: Removing unreachable block (ram,0x0103ede8) */
-/* WARNING: Removing unreachable block (ram,0x0103ede4) */
-/* WARNING: Removing unreachable block (ram,0x0103edec) */
-/* WARNING: Removing unreachable block (ram,0x0103ee0c) */
-/* WARNING: Removing unreachable block (ram,0x0103f988) */
-/* WARNING: Removing unreachable block (ram,0x0103f994) */
-/* WARNING: Removing unreachable block (ram,0x0103f99c) */
-/* WARNING: Removing unreachable block (ram,0x0103f944) */
-/* WARNING: Removing unreachable block (ram,0x0103f94c) */
-/* WARNING: Removing unreachable block (ram,0x0103f954) */
-/* WARNING: Removing unreachable block (ram,0x0103f958) */
-/* WARNING: Removing unreachable block (ram,0x0103f95c) */
-/* WARNING: Removing unreachable block (ram,0x0103f96c) */
-/* WARNING: Removing unreachable block (ram,0x0103f970) */
-/* WARNING: Removing unreachable block (ram,0x0103f978) */
-/* WARNING: Removing unreachable block (ram,0x0103f97c) */
-/* WARNING: Removing unreachable block (ram,0x0103ee38) */
-/* WARNING: Removing unreachable block (ram,0x0103ee44) */
-/* WARNING: Removing unreachable block (ram,0x0103edc4) */
-/* WARNING: Removing unreachable block (ram,0x0103edd0) */
-/* WARNING: Removing unreachable block (ram,0x0103f9f0) */
-/* WARNING: Removing unreachable block (ram,0x0103fa00) */
-/* WARNING: Removing unreachable block (ram,0x0103f9f8) */
-/* WARNING: Removing unreachable block (ram,0x0103f9a8) */
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-uint FUN_0102f3e4(int param_1)
+/* ==== 0x0102F3E4  (file offset 0x2F3E4)  swv_InvSqrt ================================================= */
+/* GUESS: name. 1 / sqrt(x) for float bits, the fast inverse square root (the bit trick known from Quake
+   III Arena's Q_rsqrt, here with the magic 0x5F374800, WORD_HEXADECIMAL_5F374800, instead of 0x5F3759DF):
+   the first guess y = magic - (x >> 1) (an arithmetic shift of the bits), then two Newton steps y = (3 - x
+   y y) / 2 y (swv_fmul, swv_frsb with FLOAT_3, swv_fmul by 0.5), the last multiply a tail jump. Ghidra had
+   pasted swv_fmul's code here and read a work register as a fourth argument. Callers:
+   swv_QuaternionNormalize and FUN_010263e8 and FUN_01028030 (GUESS: vector normalizations). Evidence:
+   0x0102f3e4 - 0x0102f458 (`ldr r0, [pc, #0x68]` (the literal 0x0102f45c) / `sub r4, r0, r5, asr #1`, the
+   two `bl 0x0103f604` / `bl 0x0103f604` / `bl 0x0103f030` (3.0, the literal 0x0102f460) / `mov r7,
+   #0x3f000000` / `bl 0x0103f604` / `bl 0x0103f604`, `b 0x0103f604`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 2,000 cases with the others of its round, the same. */
+uint32 swv_InvSqrt(uint32 x)
 
 {
-  uint scratch;   /* r3, a work register: Ghidra had read it as a 4th parameter */
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  uint uVar4;
-  uint uVar5;
-  uint *puVar6;
-  uint uVar7;
-  uint uVar8;
-  uint uVar9;
-  uint uVar10;
-  int iVar11;
-  uint uVar12;
-  undefined1 *puVar13;
-  uint in_lr;
-  bool bVar14;
-  bool bVar15;
-  
-  iVar11 = WORD_HEXADECIMAL_5F374800 - (param_1 >> 1);
-  uVar2 = swv_fmul(param_1,iVar11);
-  uVar3 = swv_fmul(uVar2,iVar11);
-  uVar2 = FLOAT_3;
-  uVar3 = swv_frsb(uVar3,FLOAT_3);
-  uVar3 = swv_fmul(uVar3,0x3f000000);
-  uVar4 = swv_fmul(uVar3,iVar11);
-  uVar3 = swv_fmul(param_1,uVar4);
-  uVar3 = swv_fmul(uVar3,uVar4);
-  uVar2 = swv_frsb(uVar3,uVar2);
-  uVar5 = swv_fmul(uVar2,0x3f000000);
-  uVar7 = uVar5 >> 7 & 0xff0000;
-  bVar14 = uVar7 == 0;
-  if (!bVar14) {
-    scratch = uVar4 >> 7 & 0xff0000;
-    bVar14 = scratch == 0;
-  }
-  if (!bVar14) {
-    bVar14 = uVar7 == 0xff0000;
-  }
-  if (!bVar14) {
-    bVar14 = scratch == 0xff0000;
-  }
-  if (bVar14) {
-    uVar10 = uVar4 >> 7 & 0xff0000;
-    if ((int)(uVar5 ^ uVar4) < 0) {
-      uVar7 = uVar7 | 0x100;
-    }
-    if (uVar7 < 0xff0000 && uVar10 < 0xff0000) {
-      if ((uVar5 & 0x7fffffff) == 0 || (uVar4 & 0x7fffffff) == 0) {
-        return uVar7 << 0x17;
-      }
-      uVar5 = uVar5 << 8;
-      uVar4 = uVar4 << 8;
-      if ((uVar7 & 0xff0000) == 0) {
-        uVar7 = uVar7 + LZCOUNT(uVar5) * -0x10000 + 0x10000;
-        uVar5 = uVar5 << LZCOUNT(uVar5);
-        if (uVar10 != 0) {
-          uVar4 = uVar4 | 0x80000000;
-          scratch = uVar10;
-          goto LAB_0103f630;
-        }
-      }
-      uVar5 = uVar5 | 0x80000000;
-      scratch = uVar10 + LZCOUNT(uVar4) * -0x10000 + 0x10000;
-      uVar4 = uVar4 << LZCOUNT(uVar4);
-      goto LAB_0103f630;
-    }
-    uVar12 = uVar5 * 2;
-    if (uVar12 < 0xff000001) {
-      uVar12 = uVar4 * 2;
-    }
-    uVar9 = 0x4000003;
-    if (uVar12 < 0xff000001) {
-      if ((uVar5 & 0x7fffffff) != 0 && (uVar4 & 0x7fffffff) != 0) {
-        return (uVar7 | 0xff) << 0x17;
-      }
-      uVar9 = 0x4000003;
-      goto LAB_0103ed1c;
-    }
-    uVar7 = uVar5 * 2 + 0x800000;
-    uVar10 = uVar4 * 2 + 0x800000;
-    if (uVar7 < 0xff800001) {
-      uVar7 = uVar10;
-    }
-    if (0xff800000 < uVar7) goto LAB_0103ed1c;
-LAB_0103f924:
-    if ((uVar9 & 0xf) != 9) {
-                    /* WARNING: Could not recover jumptable at 0x0103f938. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      if ((uVar9 & 0xf) == 8) {
-                    /* WARNING: Could not recover jumptable at 0x0103f9b0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar5 = (*(code *)(in_lr & 0xfffffffc))(_UNK_0103f9b4,uVar4);
-        return uVar5;
-      }
-      uVar5 = (*(code *)(in_lr & 0xfffffffc))();
-      return uVar5;
-    }
-    uVar5 = 0;
-    uVar12 = uVar9;
-  }
-  else {
-    if ((int)(uVar5 ^ uVar4) < 0) {
-      uVar7 = uVar7 | 0x100;
-    }
-    uVar5 = uVar5 << 8 | 0x80000000;
-    uVar4 = uVar4 << 8 | 0x80000000;
-LAB_0103f630:
-    uVar10 = (uint)((ulonglong)uVar4 * (ulonglong)uVar5 >> 0x20);
-    iVar11 = uVar7 + scratch + -0x800000;
-    if ((int)((ulonglong)uVar4 * (ulonglong)uVar5) != 0) {
-      uVar10 = uVar10 | 1;
-    }
-    bVar14 = 0x7fffffff < uVar10;
-    if (!bVar14) {
-      uVar10 = uVar10 << 1;
-    }
-    iVar1 = iVar11 >> 0x10;
-    uVar12 = (uint)bVar14;
-    uVar8 = iVar11 + iVar1 + uVar12;
-    bVar14 = (bool)((byte)(uVar10 >> 7) & 1);
-    uVar7 = uVar10 >> 8;
-    uVar5 = uVar7 + uVar8 * 0x800000 + (uint)bVar14;
-    uVar9 = (uint)bVar14;
-    puVar13 = &stack0x00000000 +
-              uVar9 + (uint)bVar14 * 2 +
-                      uVar7 * 2 + uVar12 * 0x1000000 + iVar1 * 0x1000000 + scratch * 0x1000000;
-    if (bVar14) {
-      uVar7 = uVar10 & 0x7f;
-    }
-    if (uVar7 != 0) {
-      bVar14 = 0xfbffff < uVar8;
-    }
-    if (!bVar14) {
-      return uVar5;
-    }
-    if (uVar7 == 0 || uVar8 == 0xfc0000) {
-      uVar5 = uVar5 & 0xfffffffe;
-    }
-    if (uVar8 < 0xfc0000) {
-      return uVar5;
-    }
-    if ((int)(uVar8 - 0xfc0000) < 0) {
-      if (uVar5 * 2 - 0x1000000 < 0x3000000) {
-        return uVar5;
-      }
-      uVar5 = uVar5 + 0x60000000;
-      bVar15 = (uVar10 & 0x7f) == 0;
-      bVar14 = !bVar15;
-      if (bVar14) {
-        puVar13 = (undefined1 *)((uint)puVar13 >> 1 | uVar9 * -0x80000000);
-        bVar15 = puVar13 == (undefined1 *)0x0;
-      }
-      bVar14 = bVar14 && uVar9 != 0;
-      if (bVar15) {
-        bVar14 = -1 < (int)((uint)puVar13 >> 2 | (int)puVar13 << 0x1e);
-      }
-      if (bVar14) {
-        uVar9 = 0x40000003;
-      }
-      else {
-        uVar9 = 0xc0000003;
-      }
-      if ((uVar10 & 0xff) == 0) {
-        uVar9 = 3;
-      }
-      puVar6 = (uint *)swv_GetFpStatusPtr();
-      uVar4 = *puVar6;
-      if ((uVar4 & 0x1000000) != 0) {
-        return uVar5 & 0x80000000;
-      }
-      if ((uVar4 & 0x800) == 0) {
-        uVar10 = 0xc1 - (uVar5 & 0x80000000 | uVar5 >> 0x17 & 0xfffffeff);
-        if ((uVar10 & 0x7fffffff) < 0x18) {
-          uVar7 = uVar5 << (0x20 - uVar10 & 0xff);
-          uVar4 = 0x20 - (0x20 - uVar10);
-          uVar10 = uVar4 & 0x80000000;
-          uVar5 = (uVar5 & 0xffffff | 0x800000) >> (uVar4 & 0xff) | uVar10;
-          if (uVar7 == 0) {
-            uVar4 = 0;
-            if ((uVar9 & 0x40000000) == 0) {
-              return uVar5;
-            }
-          }
-          else {
-            *puVar6 = *puVar6 | 8;
-            uVar4 = uVar7 << 1;
-            if (SUB41(uVar7 >> 0x1f,0)) {
-              if (uVar4 == 0) {
-                bVar14 = (bool)((byte)(uVar9 >> 0x1e) & 1);
-                uVar7 = ~((int)uVar9 >> 0x1f);
-                if (!bVar14 || uVar7 == 0) {
-                  uVar5 = uVar5 + 1;
-                }
-                if (!bVar14) {
-                  uVar5 = uVar5 & 0xfffffffe;
-                }
-              }
-              else {
-                uVar5 = uVar5 + 1;
-              }
-            }
-            uVar9 = uVar9 | 0x40000000;
-            uVar10 = uVar7;
-          }
-        }
-        else {
-          uVar4 = *puVar6 | 8;
-          *puVar6 = uVar4;
-          if (SBORROW4(uVar10 & 0x7fffffff,-0x7fffffe7)) {
-            uVar5 = uVar10 & 0x80000000;
-          }
-          else {
-            uVar7 = uVar5 & 0x7fffff;
-            uVar5 = (uVar10 & 0x80000000) + 1;
-            if (uVar7 == 0 && (uVar9 & 0x80000000) == 0) {
-              uVar5 = uVar10 & 0x80000000;
-            }
-          }
-          uVar9 = 0x40000000;
-        }
-        goto LAB_0103ed1c;
-      }
-      uVar12 = uVar9 | 0x20000000;
-      uVar8 = uVar9;
-    }
-    else {
-      if ((int)((uVar5 + 0x800000) * 2) < 0) {
-        return uVar5;
-      }
-      uVar5 = uVar5 + 0xa0000000;
-      uVar9 = 0x10000003;
-LAB_0103ed1c:
-      puVar6 = (uint *)swv_GetFpStatusPtr();
-      uVar7 = *puVar6;
-      if ((uVar9 & ~(uVar7 << 0x12) & 0x30000000) != 0) {
-        uVar9 = uVar9 | 0x40000000;
-      }
-      uVar12 = uVar9 | uVar7 & 0x1c00000;
-      *puVar6 = uVar7 | (uVar9 & 0x7fffffff) >> 0x1a;
-      bVar14 = (uVar9 & 0xf) != 8;
-      if (bVar14) {
-        uVar9 = 0;
-      }
-      else {
-        uVar9 = 0x20000;
-      }
-      if (!bVar14 && (uVar9 & ~uVar12) == 0) {
-        uVar12 = uVar12 | 0xc00000;
-      }
-      uVar8 = uVar4;
-      if ((uVar12 & 0x10000000) == 0) {
-        if ((uVar12 & 0x40000000) == 0) {
-          uVar9 = uVar12;
-          if ((uVar7 & 0x100) == 0) goto LAB_0103f924;
-        }
-        else if ((uVar7 & 0x1000) == 0) {
-          return uVar5;
-        }
-      }
-      else if ((uVar7 & 0x400) == 0) {
-        return WORD_HEXADECIMAL_7F800000 | uVar5 & 0x80000000;
-      }
-    }
-    uVar5 = float_raise_exception(uVar5,uVar4,uVar8,uVar10);
-    if ((uVar12 & 0xf) != 9) {
-      return uVar5;
-    }
-  }
-  return (uint)((uVar12 & uVar5 << 0x10) != 0);
+  uint32 y = WORD_HEXADECIMAL_5F374800 - (uint32)((int32)x >> 1);
+
+  y = swv_fmul(swv_fmul(swv_frsb(swv_fmul(swv_fmul(x,y),y),FLOAT_3),0x3f000000),y);
+  return swv_fmul(swv_fmul(swv_frsb(swv_fmul(swv_fmul(x,y),y),FLOAT_3),0x3f000000),y);
 }
 
 /* ==== 0x0102F464  (file offset 0x2F464)  swv_GetGlobal00 ============================================= */
@@ -54407,12 +54114,12 @@ void swv_InitVtbl_Transformable(void **pVtbl)
    a zeroed stack vector; -1301 (IllegalArgumentException, as the spec: a zero axis with a non-zero angle)
    when the angle is not 0 and the axis is (0, 0, 0); swvQuaternion_SetAngleAxis makes the rotation a
    quaternion on the stack (GUESS: from the angle and the normalized axis) and FUN_01017254 (the
-   orientation R becomes R Q: FUN_010272f4 multiplies the rotation on the right, then FUN_01015128
-   normalizes)(the native Transformable's (po->pNative, less 4 when not NUL), it). Returns 0, or on an
-   error its result code (swv_ErrorToResult). Evidence: 0x0103c250 - 0x0103c344 (`str r7, [sp,
-   #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604` on [r4], `bl 0x0102ed04` on [r4, #4..0xc], `bl
-   0x0103f428` / `beq` past the checks, the three `bleq 0x0103f428`, `bleq 0x0102f7e0`, `add r0, sp, #4` /
-   `bl 0x01028344`, `bl 0x01017254`). */
+   orientation R becomes R Q: FUN_010272f4 multiplies the rotation on the right, then
+   swv_QuaternionNormalize normalizes)(the native Transformable's (po->pNative, less 4 when not NUL), it).
+   Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103c250 - 0x0103c344 (`str
+   r7, [sp, #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604` on [r4], `bl 0x0102ed04` on [r4,
+   #4..0xc], `bl 0x0103f428` / `beq` past the checks, the three `bleq 0x0103f428`, `bleq 0x0102f7e0`, `add
+   r0, sp, #4` / `bl 0x01028344`, `bl 0x01017254`). */
 int32 swvTransformable_PostRotate(ISwerveObject *po,const uint32 *angleAxis)
 
 {
@@ -54457,12 +54164,12 @@ int32 swvTransformable_PostRotate(ISwerveObject *po,const uint32 *angleAxis)
    a zeroed stack vector; -1301 (IllegalArgumentException, as the spec: a zero axis with a non-zero angle)
    when the angle is not 0 and the axis is (0, 0, 0); swvQuaternion_SetAngleAxis makes the rotation a
    quaternion on the stack (GUESS: from the angle and the normalized axis) and FUN_01017840 (the
-   orientation R becomes Q R: FUN_010172fc multiplies the rotation on the left, then FUN_01015128
-   normalizes)(the native Transformable's (po->pNative, less 4 when not NUL), it). Returns 0, or on an
-   error its result code (swv_ErrorToResult). Evidence: 0x0103c350 - 0x0103c444 (`str r7, [sp,
-   #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604` on [r4], `bl 0x0102ed04` on [r4, #4..0xc], `bl
-   0x0103f428` / `beq` past the checks, the three `bleq 0x0103f428`, `bleq 0x0102f7e0`, `add r0, sp, #4` /
-   `bl 0x01028344`, `bl 0x01017840`). */
+   orientation R becomes Q R: FUN_010172fc multiplies the rotation on the left, then
+   swv_QuaternionNormalize normalizes)(the native Transformable's (po->pNative, less 4 when not NUL), it).
+   Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103c350 - 0x0103c444 (`str
+   r7, [sp, #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604` on [r4], `bl 0x0102ed04` on [r4,
+   #4..0xc], `bl 0x0103f428` / `beq` past the checks, the three `bleq 0x0103f428`, `bleq 0x0102f7e0`, `add
+   r0, sp, #4` / `bl 0x01028344`, `bl 0x01017840`). */
 int32 swvTransformable_PreRotate(ISwerveObject *po,const uint32 *angleAxis)
 
 {
