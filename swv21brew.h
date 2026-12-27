@@ -945,9 +945,9 @@ void swvSprite3D_SetImageValue(uint8 *sprite,uint8 *image);   /* 0x010241F4 JSR-
 void swvRaster_SetAlphaTarget(uint8 *raster,uint8 *alpha,int32 stride);   /* 0x01024274 GUESS: name, see swv21brew.c */
 void swvRaster_SetTarget(uint8 *raster,uint16 *pixels,int32 width,int32 height,int32 stride,uint16 *depthBuffer,int32 depthBufferFlag);   /* 0x01024280 GUESS: name, see swv21brew.c */
 void FUN_010242a4(int param_1);
-void FUN_01024338(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,uint param_4, int param_5);
+void swv_QuaternionSlerp(uint32 *result,const uint32 *from,const uint32 *to,uint32 t,int32 shortest);   /* 0x01024338 GUESS: name, see swv21brew.c */
 void swv_QuaternionLogDifference(uint32 *result,const uint32 *from,const uint32 *to);   /* 0x010246A0 GUESS: name, see swv21brew.c */
-void FUN_010246f4(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,undefined4 param_6);
+void swv_QuaternionSquad(uint32 *result,const uint32 *q0,const uint32 *a,const uint32 *b,const uint32 *q1,uint32 t);   /* 0x010246F4 GUESS: name, see swv21brew.c */
 void swvRaster_DrawBackgroundImage(uint8 *raster,int32 x,int32 y,int32 width,int32 height,int32 u,int32 v,int32 du,int32 dv);   /* 0x01024A8C GUESS: name, see swv21brew.c */
 void swvFixedMatrix_TransformByte2(const int32 *matrix,const int8 *vertex,int32 *out,int32 *w);   /* 0x01024D84 GUESS: name, see swv21brew.c */
 void swvFixedMatrix_TransformShort2(const int32 *matrix,const int16 *vertex,int32 *out,int32 *w);   /* 0x01024E18 GUESS: name, see swv21brew.c */
@@ -1628,7 +1628,7 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define DATA_AT_01040138_OFFSET 0x0003B864   /* was DAT_010048e0 (word at 0x010048E0); PC-relative offset: + 0x10048d4 (the pc) = 0x01040138 */
 #define INTEGER_MINUS_1000 0xFFFFFC18   /* was DAT_01004a64, DAT_0100f94c, DAT_0101031c, DAT_010167fc, DAT_010204e8 (word at 0x01004A64); integer -1000 */
 #define WORD_HEXADECIMAL_00010000 0x00010000   /* was DAT_01004b4c (word at 0x01004B4C); value 0x00010000 (65536) */
-#define WORD_HEXADECIMAL_47800000 0x47800000   /* was DAT_01005eac, DAT_0100a620, DAT_0100f348, DAT_0101302c, DAT_0101328c, DAT_01016d84, DAT_0101b808, DAT_0101bd3c, DAT_0101cd74, DAT_0101d174, DAT_0101d550, DAT_0101e774, DAT_01020b30, DAT_01023588, DAT_01028a38, DAT_010294d8 (word at 0x01005EAC); value 0x47800000 (1199570944) */
+#define WORD_HEXADECIMAL_47800000 0x47800000   /* was DAT_01005eac, DAT_0100a620, DAT_0100f348, DAT_0101302c, DAT_0101328c, DAT_01016d84, DAT_0101b808, DAT_0101bd3c, DAT_0101cd74, DAT_0101d174, DAT_0101d550, DAT_0101e774, DAT_01020b30, DAT_01023588, DAT_01028a38, DAT_010294d8, DAT_010146c4, DAT_01024698 (word at 0x01005EAC); value 0x47800000 (1199570944) */
 #define WORD_HEXADECIMAL_46FFFE00 0x46FFFE00   /* was DAT_01005eb0, DAT_01010cc4, DAT_01013038 (word at 0x01005EB0); value 0x46FFFE00 (1191181824) */
 #define DATA_AT_01002628_OFFSET 0xFFFFC05C   /* was DAT_0100664c (word at 0x0100664C); PC-relative offset: + 0x10065cc (the pc) = 0x01002628 */
 #define FOUR_CHARACTER_TAG_ZLIB 0x5A4C4942   /* was DAT_01008394, DAT_0103966c, DAT_010396c8, DAT_01039760 (word at 0x01008394); the four characters 'ZLIB' (read as a big-endian word) */
@@ -1653,7 +1653,7 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define ADDRESS_OF_swv_SpanFillGouraud_OFFSET 0xFFFFDE28   /* was DAT_0100dfdc (word at 0x0100DFDC); PC-relative offset: + 0x100d364 (the pc) = 0x0100B18C */
 #define ADDRESS_OF_swv_SpanFillGouraudAlpha_OFFSET 0xFFFFF420   /* was DAT_0100dfe0 (word at 0x0100DFE0); PC-relative offset: + 0x100d380 (the pc) = 0x0100C7A0 */
 #define INTEGER_4095 0x00000FFF   /* was DAT_0100dfe4 (word at 0x0100DFE4); integer 4095 */
-#define WORD_HEXADECIMAL_377BA882 0x377BA882   /* was DAT_0100e5ac, DAT_0100f34c, DAT_0100f948, DAT_010100ec, DAT_01010318, DAT_010126cc, DAT_01012904, DAT_01013740, DAT_01015ce4, DAT_01016ec0, DAT_0101cd6c, DAT_0101d860, DAT_0101da44, DAT_0101da8c, DAT_0101dbc8, DAT_0101fcc8, DAT_01025d2c, DAT_01025e1c, DAT_010260f8, DAT_01028340, DAT_010296e4, DAT_010297d0, DAT_0102cbdc (word at 0x0100E5AC); value 0x377BA882 (930850946) */
+#define WORD_HEXADECIMAL_377BA882 0x377BA882   /* was DAT_0100e5ac, DAT_0100f34c, DAT_0100f948, DAT_010100ec, DAT_01010318, DAT_010126cc, DAT_01012904, DAT_01013740, DAT_01015ce4, DAT_01016ec0, DAT_0101cd6c, DAT_0101d860, DAT_0101da44, DAT_0101da8c, DAT_0101dbc8, DAT_0101fcc8, DAT_01025d2c, DAT_01025e1c, DAT_010260f8, DAT_01028340, DAT_010296e4, DAT_010297d0, DAT_0102cbdc, DAT_010146c0 (word at 0x0100E5AC); value 0x377BA882 (930850946) */
 #define DATA_AT_01001DF4_OFFSET 0xFFFF37F4   /* was DAT_0100e634 (word at 0x0100E634); PC-relative offset: + 0x100e600 (the pc) = 0x01001DF4 */
 #define WORD_HEXADECIMAL_00333333 0x00333333   /* was DAT_0100e638 (word at 0x0100E638); value 0x00333333 (3355443) */
 #define DATA_AT_01001E64_OFFSET 0xFFFF37FC   /* was DAT_0100e6ac (word at 0x0100E6AC); PC-relative offset: + 0x100e668 (the pc) = 0x01001E64 */
@@ -1747,7 +1747,7 @@ static const int32 TRIANGLE_NEXT_VERTEX_TABLE[3] = { 1, 2, 0 };   /* 0x01042828:
 #define WORD_HEXADECIMAL_4E800000 0x4E800000   /* was DAT_010230ec (word at 0x010230EC); value 0x4E800000 (1317011456) */
 #define DATA_AT_01002628_OFFSET_3 0xFFFDEBE0   /* was DAT_01023aec (word at 0x01023AEC); PC-relative offset: + 0x1023a48 (the pc) = 0x01002628 */
 #define INTEGER_1023 0x000003FF   /* was DAT_01023c58 (word at 0x01023C58); integer 1023 */
-#define HIGH_WORD_OF_DOUBLE_0_POINT_007806248963 0x3F7FF972   /* was DAT_01024690 (word at 0x01024690); high word of the double 0.007806248962879181, in a function that tests high words */
+#define WORD_HEXADECIMAL_3F7FF972 0x3F7FF972   /* was DAT_01024690 (word at 0x01024690); the float 0.9999 (swv_QuaternionSlerp's largest cosine for the sine weights) */
 #define HIGH_WORD_OF_DOUBLE_0_POINT_007813438773 0x3F80007E   /* was DAT_010260fc (word at 0x010260FC); high word of the double 0.007813438773155212, in a function that tests high words */
 #define STRING_UNKNOWN_COMPRESSION_METHOD_OFFSET 0x000191F8   /* was DAT_01027268 (word at 0x01027268); PC-relative offset: + 0x1026e5c (the pc) = 0x01040054 */
 #define STRING_INVALID_WINDOW_SIZE_OFFSET 0x000191F8   /* was DAT_0102726c (word at 0x0102726C); PC-relative offset: + 0x1026e78 (the pc) = 0x01040070 */
@@ -2674,12 +2674,9 @@ static const int32 TRIANGLE_NEXT_VERTEX_TABLE[3] = { 1, 2, 0 };   /* 0x01042828:
 #define TWO_DOUBLE_LOW_WORD 0x00000000   /* was DAT_010019d8 (word at 0x010019D8); with the word at 0x010019DC: the double 2.0 = 0x4000000000000000 */
 #define TWO_DOUBLE_HIGH_WORD 0x40000000   /* was DAT_010019dc (word at 0x010019DC); with the word at 0x010019D8: the double 2.0 = 0x4000000000000000 */
 #define WORD_HEXADECIMAL_C6FFFE00 0xC6FFFE00   /* was DAT_01005eb4 (word at 0x01005EB4); value 0xC6FFFE00, the float -32767.0 */
-#define DOUBLE_2_POINT_658456541_TIMES_TEN_TO_THE_36_LOW_WORD 0x377BA882   /* was DAT_010146c0 (word at 0x010146C0); with the word at 0x010146C4: the double 2.658456541047245e+36 = 0x47800000377BA882 */
-#define DOUBLE_2_POINT_658456541_TIMES_TEN_TO_THE_36_HIGH_WORD 0x47800000   /* was DAT_010146c4 (word at 0x010146C4); with the word at 0x010146C0: the double 2.658456541047245e+36 = 0x47800000377BA882 */
 #define DOUBLE_1_POINT_03820598_TIMES_TEN_TO_THE_34_LOW_WORD 0x47800000   /* was DAT_010183a8 (word at 0x010183A8); with the word at 0x010183AC: the double 1.0382059798880336e+34 = 0x46FFFE0047800000 */
 #define DOUBLE_1_POINT_03820598_TIMES_TEN_TO_THE_34_HIGH_WORD 0x46FFFE00   /* was DAT_010183ac (word at 0x010183AC); with the word at 0x010183A8: the double 1.0382059798880336e+34 = 0x46FFFE0047800000 */
-#define DOUBLE_2_POINT_658456546_TIMES_TEN_TO_THE_36_LOW_WORD 0x37FBA882   /* was DAT_01024694 (word at 0x01024694); with the word at 0x01024698: the double 2.6584565459990054e+36 = 0x4780000037FBA882 */
-#define DOUBLE_2_POINT_658456546_TIMES_TEN_TO_THE_36_HIGH_WORD 0x47800000   /* was DAT_01024698 (word at 0x01024698); with the word at 0x01024694: the double 2.6584565459990054e+36 = 0x4780000037FBA882 */
+#define WORD_HEXADECIMAL_37FBA882 0x37FBA882   /* was DAT_01024694 (word at 0x01024694); the float 3.0e-5 (swv_QuaternionSlerp's smallest sin(omega)) */
 #define DATA_AT_01002324_OFFSET 0xFFFD78C4   /* was DAT_0102aaa0 (word at 0x0102AAA0); PC-relative offset: + 0x102aa60 (the pc) = 0x01002324 */
 #define DATA_AT_01001E5C_OFFSET_13 0xFFFD73D8   /* was DAT_0102aaa4 (word at 0x0102AAA4); PC-relative offset: + 0x102aa84 (the pc) = 0x01001E5C */
 #define DATA_AT_0100203C_OFFSET_67 0xFFFD75B0   /* was DAT_0102aaa8 (word at 0x0102AAA8); PC-relative offset: + 0x102aa8c (the pc) = 0x0100203C */

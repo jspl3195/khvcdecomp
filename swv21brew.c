@@ -459,12 +459,12 @@ uint32 double_to_float_checked(float64 x)
    (math_rem_pio2) reduces x to y[0] + y[1] and n, and by n mod 4: the sine kernel with the tail (0), the
    cosine kernel math_kernel_cos (1), minus the sine kernel (2), minus the cosine kernel (3), of y. The 0
    case and |x| <= pi/4 share the kernel's call (0x010007d8). The range tests are the binary's two-step
-   compares, written as single ones. Called by FUN_0100e4e8, FUN_01024338 and swvQuaternion_SetAngleAxis.
-   The same code, word for word apart from the branch and call offsets, as kh.mod's math_sin (0x001008D0;
-   kh_mod.c), from which this rewrite is taken. Verified against the binary under emulation (unicorn;
-   swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap float_raise_exception stubbed): 100,000 cases (special
-   values, the status words, edge and random arguments), the result, the status word, errno and the calls
-   the same, 0 mismatches. */
+   compares, written as single ones. Called by FUN_0100e4e8, swv_QuaternionSlerp and
+   swvQuaternion_SetAngleAxis. The same code, word for word apart from the branch and call offsets, as
+   kh.mod's math_sin (0x001008D0; kh_mod.c), from which this rewrite is taken. Verified against the binary
+   under emulation (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap float_raise_exception
+   stubbed): 100,000 cases (special values, the status words, edge and random arguments), the result, the
+   status word, errno and the calls the same, 0 mismatches. */
 float64 math_sin(float64 x)
 
 {
@@ -509,7 +509,7 @@ float64 math_sin(float64 x)
    a floating-point exception. The same as kh.mod's math_sqrt (0x001009B8; kh_mod.c), compiled a little
    differently (the same calls in the same order), from which this rewrite is taken. Ghidra had read r2:r3
    as two more parameters and returned r0 only. Called by FUN_0100a02c, FUN_0100e4e8,
-   swv_QuaternionToAngleAxis, swvLightEntry_Set, FUN_010146c8, FUN_0101a89c, FUN_01024338,
+   swv_QuaternionToAngleAxis, swvLightEntry_Set, FUN_010146c8, FUN_0101a89c, swv_QuaternionSlerp,
    swv_QuaternionLogDifference and swv_QuaternionFromMatrix. Verified against the binary under emulation
    (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap float_raise_exception stubbed): 100,000 cases
    (special values, the status words, edge and random arguments), the result, the status word, errno and
@@ -14259,39 +14259,39 @@ uint8 *swvMesh_VertexBuffer(const uint8 *mesh)
    adding weight * the sampled value to each of the first count words (or the component count, if fewer;
    always 4 for SLERP / SQUAD), the weighted sum JSR-184 1.1, Object3D.animate defines; returns the time
    (float bits) the sample stays valid for, or 0 (the caller, FUN_01010de0, turns it into the validity
-   interval). Error -1300 (SWVE_ILLEGAL_STATE; swv_Throw, which does not return) for a duration (+0x24)
-   not above 0; prepared first while +0x4c is 0 (swvKeyframeSequence_Prepare). The keyframe range: the
-   valid keyframes validFirst .. validFirst + the valid count - 1, keyframe k at k % keyframeCount (the
-   remainder of swv_rt_sdiv), firstTime and lastTime their times. In LOOP mode (0xc1) the time wraps by the
-   duration (time - (float)(int)(time / duration) * duration, plus the duration when below 0); otherwise
-   before firstTime it is clamped there (valid for firstTime - time), at or after the duration it becomes
-   +0x28 - 1 (+0x28 the int duration), and after lastTime it is clamped there (valid for ever,
-   0x7f7fffff, the largest float). With a single valid keyframe its value is taken (valid for ever). Inside
-   [firstTime, lastTime) the keyframe before the time is searched for and s = (time - its time) / (the next
-   one's - its); outside it, in LOOP mode, the segment from the last to the first keyframe across the wrap
-   (s = (time - lastTime, or duration - lastTime + time before firstTime) / (duration - lastTime +
-   firstTime)), else the first or last keyframe. A time on a keyframe (or STEP, 0xb4) takes that keyframe's
-   value; else between it and swvKeyframeSequence_NextValid: LINEAR (0xb0) v + (vNext - v) * s; SLERP
-   (0xb1) FUN_01024338(the result, q, qNext, s, 1) (GUESS: slerp); SPLINE (0xb2) the spec's Hermite form,
+   interval). Error -1300 (SWVE_ILLEGAL_STATE; swv_Throw, which does not return) for a duration (+0x24) not
+   above 0; prepared first while +0x4c is 0 (swvKeyframeSequence_Prepare). The keyframe range: the valid
+   keyframes validFirst .. validFirst + the valid count - 1, keyframe k at k % keyframeCount (the remainder
+   of swv_rt_sdiv), firstTime and lastTime their times. In LOOP mode (0xc1) the time wraps by the duration
+   (time - (float)(int)(time / duration) * duration, plus the duration when below 0); otherwise before
+   firstTime it is clamped there (valid for firstTime - time), at or after the duration it becomes +0x28 -
+   1 (+0x28 the int duration), and after lastTime it is clamped there (valid for ever, 0x7f7fffff, the
+   largest float). With a single valid keyframe its value is taken (valid for ever). Inside [firstTime,
+   lastTime) the keyframe before the time is searched for and s = (time - its time) / (the next one's -
+   its); outside it, in LOOP mode, the segment from the last to the first keyframe across the wrap (s =
+   (time - lastTime, or duration - lastTime + time before firstTime) / (duration - lastTime + firstTime)),
+   else the first or last keyframe. A time on a keyframe (or STEP, 0xb4) takes that keyframe's value; else
+   between it and swvKeyframeSequence_NextValid: LINEAR (0xb0) v + (vNext - v) * s; SLERP (0xb1)
+   swv_QuaternionSlerp(the result, q, qNext, s, 1) (GUESS: slerp); SPLINE (0xb2) the spec's Hermite form,
    (2s^3 - 3s^2 + 1) v + (3s^2 - 2s^3) vNext + (s^3 - 2s^2 + s) T0 + (s^3 - s^2) T1Next (the keyframe's
-   first tangent, the next one's second: swvKeyframeSequence_BuildTangents); SQUAD (0xb3) FUN_010246f4(the
-   result, q, its first tangent, the next one's second tangent, qNext, s) (GUESS: squad); a weight other
-   than 1.0 multiplies each word (FUN_0102748c, GUESS: a quaternion's scale, for SLERP / SQUAD). The
-   validity, when no clamp set it (it starts at -1.0): 0, except for LINEAR, SLERP and STEP when value
-   (the sum so far) equals the next keyframe's components: then that keyframe's time - time (plus the
-   duration when below 0). The flag results of swv_fcmp_a / _b / _c written with common.h's FLOAT_LT /
-   FLOAT_GE / FLOAT_GT / FLOAT_EQ. Callers: FUN_01010de0 (an AnimationTrack's sample). Evidence: 0x01010f98
-   - 0x010118ec (`ldr sl, [sp, #0xa8]` the weight, the fifth argument; `bl 0x0103f534` / `blls`; `bleq
-   0x010266c0`; `bl 0x010001f4` / `mul r0, r8, r1` each remainder (Ghidra's extraout_r1, the arguments
-   dropped); `cmp r0, #0xc1`; `bl 0x0103f250` / `bl 0x0103f490` / `bl 0x0103f500` / `bl 0x0103f604` / `bl
-   0x0103f030`, `bl 0x0103f59c` / `bhs`; `bl 0x0103f534` / `blo` and `ldrhi` / `movhi`; `cmp r0, #0x1` /
-   `ldreq` 0x7f7fffff; the search loop `cmp r0, r1` / `bge`, `bl 0x0103f534` / `bhs`; `bl 0x0103f428` /
-   `moveq r0, #0x1` the exact flag; `bl 0x0103f240`; `cmp r0, r1` / `ldrgt` the count; `addls pc, pc, r1,
-   lsl #2` the interpolation switch, its four loops `mov r0, r6` / `cmp r0, #0x0` / `sub r6, r6, #1` /
-   `bgt`; `bl 0x01024338` with `mov r3, #1` / `str r3, [sp]`, `bl 0x010246f4` with `stm sp, {r2, fp}`, `bl
-   0x0102748c`; `bl 0x0103f59c` / `bhs` on the validity, the second switch, `bl 0x0103f428` / `bne` per
-   word, `bl 0x0103f500` / `bl 0x0103f064` / `bl 0x0103eee8`). The binary's constant flag (`mov fp, #1` /
-   `cmp fp, #0x0` / `beq`, always taken) is left out. */
+   first tangent, the next one's second: swvKeyframeSequence_BuildTangents); SQUAD (0xb3)
+   swv_QuaternionSquad(the result, q, its first tangent, the next one's second tangent, qNext, s) (GUESS:
+   squad); a weight other than 1.0 multiplies each word (FUN_0102748c, GUESS: a quaternion's scale, for
+   SLERP / SQUAD). The validity, when no clamp set it (it starts at -1.0): 0, except for LINEAR, SLERP and
+   STEP when value (the sum so far) equals the next keyframe's components: then that keyframe's time - time
+   (plus the duration when below 0). The flag results of swv_fcmp_a / _b / _c written with common.h's
+   FLOAT_LT / FLOAT_GE / FLOAT_GT / FLOAT_EQ. Callers: FUN_01010de0 (an AnimationTrack's sample). Evidence:
+   0x01010f98 - 0x010118ec (`ldr sl, [sp, #0xa8]` the weight, the fifth argument; `bl 0x0103f534` / `blls`;
+   `bleq 0x010266c0`; `bl 0x010001f4` / `mul r0, r8, r1` each remainder (Ghidra's extraout_r1, the
+   arguments dropped); `cmp r0, #0xc1`; `bl 0x0103f250` / `bl 0x0103f490` / `bl 0x0103f500` / `bl
+   0x0103f604` / `bl 0x0103f030`, `bl 0x0103f59c` / `bhs`; `bl 0x0103f534` / `blo` and `ldrhi` / `movhi`;
+   `cmp r0, #0x1` / `ldreq` 0x7f7fffff; the search loop `cmp r0, r1` / `bge`, `bl 0x0103f534` / `bhs`; `bl
+   0x0103f428` / `moveq r0, #0x1` the exact flag; `bl 0x0103f240`; `cmp r0, r1` / `ldrgt` the count; `addls
+   pc, pc, r1, lsl #2` the interpolation switch, its four loops `mov r0, r6` / `cmp r0, #0x0` / `sub r6,
+   r6, #1` / `bgt`; `bl 0x01024338` with `mov r3, #1` / `str r3, [sp]`, `bl 0x010246f4` with `stm sp, {r2,
+   fp}`, `bl 0x0102748c`; `bl 0x0103f59c` / `bhs` on the validity, the second switch, `bl 0x0103f428` /
+   `bne` per word, `bl 0x0103f500` / `bl 0x0103f064` / `bl 0x0103eee8`). The binary's constant flag (`mov
+   fp, #1` / `cmp fp, #0x0` / `beq`, always taken) is left out. */
 uint32 swvKeyframeSequence_Sample(SwvKeyframeSequence *sequence,uint32 time,int32 count,uint32 *value,
                                   uint32 weight)
 
@@ -14452,12 +14452,10 @@ uint32 swvKeyframeSequence_Sample(SwvKeyframeSequence *sequence,uint32 time,int3
     }
     else if (sequence->interpolation == 0xb1 || sequence->interpolation == 0xb3) {
       if (sequence->interpolation == 0xb1)
-        FUN_01024338((undefined4 *)rotation,(undefined4 *)components,(undefined4 *)componentsNext,s,1);
+        swv_QuaternionSlerp(rotation,components,componentsNext,s,1);
       else
-        FUN_010246f4((undefined4)rotation,(undefined4)components,
-                     (undefined4)(components + sequence->componentCount),
-                     (undefined4)(componentsNext + sequence->componentCount * 2),
-                     (undefined4)componentsNext,s);
+        swv_QuaternionSquad(rotation,components,components + sequence->componentCount,
+                            componentsNext + sequence->componentCount * 2,componentsNext,s);
       if ((swv_fcmp_a(weight,0x3f800000), FLOAT_EQ(weight,0x3f800000)))
         for (i = 0; i < 4; i++)
           value[i] = swv_fadd(value[i],rotation[i]);
@@ -30632,114 +30630,99 @@ void FUN_010242a4(int param_1)
   return;
 }
 
-/* ==== 0x01024338  (file offset 0x24338)  FUN_01024338 ================================================ */
-void FUN_01024338(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,uint param_4,
-                 int param_5)
+/* ==== 0x01024338  (file offset 0x24338)  swv_QuaternionSlerp ========================================= */
+/* GUESS: name. result = slerp(from, to, t), the spherical linear interpolation of two unit quaternions (x,
+   y, z, w: float bits; JSR-184 1.1, KeyframeSequence.SLERP). t == 0 gives from and t == 1 to (copied;
+   swv_fcmp_a). Otherwise d = from . to (w first); when d < 0 and shortest is set, d and the weight of to
+   are negated (the shorter arc); the weights are 1 - t and t, and, when d < 0.9999 (0x3F7FF972) and
+   sin(omega) = sqrt(1 - d d) exceeds 3e-5 (0x37FBA882), sin((1 - t) omega) / sin(omega) and sin(t omega) /
+   sin(omega), omega = atan2(sin(omega), d) (swv_FixedAtan2 on the two rounded to 16.16, the result times
+   2^-16; math_sin through double). The blend, w first, is then renormalised by one Newton step: times (3 -
+   |q|^2) * 2^29 * 2^-30, (3 - n) / 2. z is stored only then. No result (r0 is the last product or the
+   copied w): void. Callers: swvKeyframeSequence_Interpolate (SLERP, shortest 1) and swv_QuaternionSquad
+   (three times, shortest 0). Evidence: 0x01024338 - 0x0102468c (`ldr sl, [sp, #0x28]`, `mov r1,
+   #0x3f800000` / `mov r0, r3` / `bl 0x0103f030`, `bl 0x0103f428` / `bne` twice and the four-word copies,
+   the four `bl 0x0103f604` / three `bl 0x0103eee8` from +0xc, `mov r1, #0` / `bl 0x0103f59c` / `bhs` /
+   `cmp sl, #0` / `eor fp, fp, #0x80000000`, `ldr r1, =0x3f7ff972` / `bl 0x0103f59c` / `bhs`, `bl
+   0x0103f030` / `bl 0x01000810`, `bic r0, r0, #0x80000000` / `ldr r1, =0x37fba882` / `bl 0x0103f534` /
+   `bls`, `bl 0x0102edc0`, the two `bl 0x01000728` / `bl 0x0103f250`, `eor r7, r7, #0x80000000`, the `str`
+   at +0xc, +0, +4, `ldr r1, =0x40400000` / `bl 0x0103f030`, `mov r1, #0x4e000000` / `mov r1, #0x30800000`,
+   the four scaled stores). Verified against the binary under emulation (unicorn, callees stubbed):
+   4,000 cases with the others of its round, the same. */
+void swv_QuaternionSlerp(uint32 *result,const uint32 *from,const uint32 *to,uint32 t,int32 shortest)
 
 {
-  bool bVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  uint uVar5;
-  uint uVar6;
-  undefined4 uVar7;
-  undefined4 uVar8;
-  undefined4 uVar9;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  
-  uVar2 = swv_frsb(param_4,0x3f800000);
-  swv_fcmp_a(param_4,0);
-  if ((bool)in_ZR) {
-    *param_1 = *param_2;
-    param_1[1] = param_2[1];
-    param_1[2] = param_2[2];
-    param_1[3] = param_2[3];
+  uint32 weightFrom = swv_frsb(t,0x3f800000);
+  uint32 weightTo;
+  uint32 dot;
+  uint32 sine;
+  uint32 omega;
+  uint32 x;
+  uint32 y;
+  uint32 z;
+  uint32 w;
+  uint32 sum;
+  int32 flip;
+
+  if ((swv_fcmp_a(t,0), FLOAT_EQ(t,0))) {
+    result[0] = from[0];
+    result[1] = from[1];
+    result[2] = from[2];
+    result[3] = from[3];
     return;
   }
-  swv_fcmp_a(param_4,0x3f800000);
-  if ((bool)in_ZR) {
-    *param_1 = *param_3;
-    param_1[1] = param_3[1];
-    param_1[2] = param_3[2];
-    param_1[3] = param_3[3];
+  if ((swv_fcmp_a(t,0x3f800000), FLOAT_EQ(t,0x3f800000))) {
+    result[0] = to[0];
+    result[1] = to[1];
+    result[2] = to[2];
+    result[3] = to[3];
     return;
   }
-  uVar3 = swv_fmul(param_2[3],param_3[3]);
-  uVar4 = swv_fmul(*param_2,*param_3);
-  uVar3 = swv_fadd(uVar4,uVar3);
-  uVar4 = swv_fmul(param_2[1],param_3[1]);
-  uVar3 = swv_fadd(uVar4,uVar3);
-  uVar4 = swv_fmul(param_2[2],param_3[2]);
-  uVar5 = swv_fadd(uVar4,uVar3);
-  swv_fcmp_c(uVar5,0);
-  if (!(bool)in_CY) {
-    in_ZR = param_5 == 0;
-    in_CY = 1;
-    if (!(bool)in_ZR) {
-      uVar5 = uVar5 ^ 0x80000000;
-      bVar1 = true;
-      goto LAB_0102444c;
+  dot = swv_fmul(from[3],to[3]);
+  dot = swv_fadd(swv_fmul(from[0],to[0]),dot);
+  dot = swv_fadd(swv_fmul(from[1],to[1]),dot);
+  dot = swv_fadd(swv_fmul(from[2],to[2]),dot);
+  if ((swv_fcmp_c(dot,0), FLOAT_LT(dot,0)) && shortest != 0) {
+    dot = dot ^ 0x80000000;
+    flip = 1;
+  }
+  else
+    flip = 0;
+  weightTo = t;
+  if ((swv_fcmp_c(dot,WORD_HEXADECIMAL_3F7FF972), FLOAT_LT(dot,WORD_HEXADECIMAL_3F7FF972))) {
+    sine = swv_d2f(math_sqrt(swv_f2d(swv_frsb(swv_fmul(dot,dot),0x3f800000))));
+    if ((swv_fcmp_b(sine & 0x7fffffff,WORD_HEXADECIMAL_37FBA882),
+         FLOAT_GT(sine & 0x7fffffff,WORD_HEXADECIMAL_37FBA882))) {
+      omega = swv_ffix(swv_fadd(swv_fmul(dot,WORD_HEXADECIMAL_47800000),0x3f000000));
+      omega = swv_fflt(swv_FixedAtan2(swv_ffix(swv_fadd(swv_fmul(sine,WORD_HEXADECIMAL_47800000),
+                                                         0x3f000000)),(int32)omega));
+      omega = swv_fmul(omega,0x37800000);
+      weightFrom = swv_fdiv(swv_d2f(math_sin(swv_f2d(swv_fmul(weightFrom,omega)))),sine);
+      weightTo = swv_fdiv(swv_d2f(math_sin(swv_f2d(swv_fmul(t,omega)))),sine);
     }
   }
-  bVar1 = false;
-LAB_0102444c:
-  swv_fcmp_c(uVar5,HIGH_WORD_OF_DOUBLE_0_POINT_007806248963);
-  if (!(bool)in_CY) {
-    uVar3 = swv_fmul(uVar5,uVar5);
-    uVar6 = swv_d2f(math_sqrt(swv_f2d(swv_frsb(uVar3,0x3f800000))));
-    swv_fcmp_b(uVar6 & 0x7fffffff,DOUBLE_2_POINT_658456546_TIMES_TEN_TO_THE_36_LOW_WORD);
-    if ((bool)in_CY && !(bool)in_ZR) {
-      uVar3 = swv_fmul(uVar5,DOUBLE_2_POINT_658456546_TIMES_TEN_TO_THE_36_HIGH_WORD);
-      uVar3 = swv_ffix(swv_fadd(uVar3,0x3f000000));   /* Ghidra had dropped it */
-      uVar4 = swv_fmul(uVar6,DOUBLE_2_POINT_658456546_TIMES_TEN_TO_THE_36_HIGH_WORD);
-      uVar4 = swv_ffix(swv_fadd(uVar4,0x3f000000));   /* Ghidra had dropped it */
-      uVar3 = swv_fflt(swv_FixedAtan2(uVar4,uVar3));   /* Ghidra had dropped it */
-      uVar3 = swv_fmul(uVar3,0x37800000);
-      uVar2 = swv_d2f(math_sin(swv_f2d(swv_fmul(uVar2,uVar3))));
-      uVar2 = swv_fdiv(uVar2,uVar6);
-      uVar3 = swv_d2f(math_sin(swv_f2d(swv_fmul(param_4,uVar3))));
-      param_4 = swv_fdiv(uVar3,uVar6);
-    }
-  }
-  if (bVar1) {
-    param_4 = param_4 ^ 0x80000000;
-  }
-  uVar3 = swv_fmul(param_2[3],uVar2);
-  uVar4 = swv_fmul(param_3[3],param_4);
-  uVar3 = swv_fadd(uVar4,uVar3);
-  param_1[3] = uVar3;
-  uVar4 = swv_fmul(*param_2,uVar2);
-  uVar7 = swv_fmul(*param_3,param_4);
-  uVar4 = swv_fadd(uVar7,uVar4);
-  *param_1 = uVar4;
-  uVar7 = swv_fmul(param_2[1],uVar2);
-  uVar8 = swv_fmul(param_3[1],param_4);
-  uVar7 = swv_fadd(uVar8,uVar7);
-  param_1[1] = uVar7;
-  uVar2 = swv_fmul(param_2[2],uVar2);
-  uVar8 = swv_fmul(param_3[2],param_4);
-  uVar2 = swv_fadd(uVar8,uVar2);
-  uVar8 = swv_fmul(uVar3,uVar3);
-  uVar9 = swv_fmul(uVar4,uVar4);
-  uVar8 = swv_fadd(uVar9,uVar8);
-  uVar9 = swv_fmul(uVar7,uVar7);
-  uVar8 = swv_fadd(uVar9,uVar8);
-  uVar9 = swv_fmul(uVar2,uVar2);
-  uVar8 = swv_fadd(uVar9,uVar8);
-  uVar8 = swv_frsb(uVar8,FLOAT_3);
-  uVar8 = swv_fmul(uVar8,0x4e000000);
-  uVar8 = swv_fmul(uVar8,0x30800000);
-  uVar3 = swv_fmul(uVar3,uVar8);
-  param_1[3] = uVar3;
-  uVar3 = swv_fmul(uVar4,uVar8);
-  *param_1 = uVar3;
-  uVar3 = swv_fmul(uVar7,uVar8);
-  param_1[1] = uVar3;
-  uVar2 = swv_fmul(uVar2,uVar8);
-  param_1[2] = uVar2;
-  return;
+  if (flip != 0)
+    weightTo = weightTo ^ 0x80000000;
+  sum = swv_fmul(from[3],weightFrom);
+  w = swv_fadd(swv_fmul(to[3],weightTo),sum);
+  result[3] = w;
+  sum = swv_fmul(from[0],weightFrom);
+  x = swv_fadd(swv_fmul(to[0],weightTo),sum);
+  result[0] = x;
+  sum = swv_fmul(from[1],weightFrom);
+  y = swv_fadd(swv_fmul(to[1],weightTo),sum);
+  result[1] = y;
+  sum = swv_fmul(from[2],weightFrom);
+  z = swv_fadd(swv_fmul(to[2],weightTo),sum);
+  sum = swv_fmul(w,w);
+  sum = swv_fadd(swv_fmul(x,x),sum);
+  sum = swv_fadd(swv_fmul(y,y),sum);
+  sum = swv_fadd(swv_fmul(z,z),sum);
+  sum = swv_fmul(swv_fmul(swv_frsb(sum,FLOAT_3),0x4e000000),0x30800000);
+  result[3] = swv_fmul(w,sum);
+  result[0] = swv_fmul(x,sum);
+  result[1] = swv_fmul(y,sum);
+  result[2] = swv_fmul(z,sum);
 }
 
 /* ==== 0x010246A0  (file offset 0x246A0)  swv_QuaternionLogDifference ================================= */
@@ -30768,22 +30751,26 @@ void swv_QuaternionLogDifference(uint32 *result,const uint32 *from,const uint32 
   swv_QuaternionLog(result);
 }
 
-/* ==== 0x010246F4  (file offset 0x246F4)  FUN_010246f4 ================================================ */
-void FUN_010246f4(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
-                 undefined4 param_5,undefined4 param_6)
+/* ==== 0x010246F4  (file offset 0x246F4)  swv_QuaternionSquad ========================================= */
+/* GUESS: name. result = squad(q0, a, b, q1, t), the spherical quadrangle interpolation (JSR-184 1.1,
+   KeyframeSequence.SQUAD): slerp(slerp(q0, q1, t), slerp(a, b, t), 2 t (1 - t)) (swv_QuaternionSlerp,
+   shortest 0 each time; the two inner ones in 16-byte stack buffers), a and b the tangents
+   swvKeyframeSequence_BuildTangents stores after the keyframes. No result: void. Only
+   swvKeyframeSequence_Interpolate (SQUAD) calls it. Evidence: 0x010246f4 - 0x01024784 (`ldr r2, [sp,
+   #0x40]` / `ldr r4, [sp, #0x44]`, `add r5, sp, #0x18` / `bl 0x01024338`, `add r6, sp, #8` / `mov r2, r7`
+   / `bl 0x01024338`, `bl 0x0103f030` / two `bl 0x0103f604` (t, then 2.0), `mov r1, r5` / `mov r2, r6` /
+   `bl 0x01024338`). Verified against the binary under emulation (unicorn, callees stubbed): 4,000
+   cases with the others of its round, the same. */
+void swv_QuaternionSquad(uint32 *result,const uint32 *q0,const uint32 *a,const uint32 *b,const uint32 *q1,
+                         uint32 t)
 
 {
-  undefined4 uVar1;
-  undefined1 auStack_38 [16];
-  undefined1 auStack_28 [16];
-  
-  FUN_01024338(auStack_28,param_2,param_5,param_6,0);
-  FUN_01024338(auStack_38,param_3,param_4,param_6,0);
-  uVar1 = swv_frsb(param_6,0x3f800000);
-  uVar1 = swv_fmul(uVar1,param_6);
-  uVar1 = swv_fmul(uVar1,0x40000000);
-  FUN_01024338(param_1,auStack_28,auStack_38,uVar1,0);
-  return;
+  uint32 outer[4];
+  uint32 inner[4];
+
+  swv_QuaternionSlerp(outer,q0,q1,t,0);
+  swv_QuaternionSlerp(inner,a,b,t,0);
+  swv_QuaternionSlerp(result,outer,inner,swv_fmul(swv_fmul(swv_frsb(t,0x3f800000),t),0x40000000),0);
 }
 
 /* ==== 0x01024788  (file offset 0x24788)  ISwerve_AddRef ============================================== */
@@ -41516,15 +41503,15 @@ int32 swv_abs(int32 value)
    16.16 quotient y / x (y shifted left 16 as a 64-bit value, FUN_0102ed54's divide, its low word); then,
    for x <= 0, pi (0x3243f) added (y >= 0) or taken off (y < 0). The two comparisons are 64-bit signed
    (subs / sbcs), written on the words. Only r0 / r1 are read: Ghidra had added two arguments (r2, r3) and
-   passed the fourth on to FUN_0102ed54. Callers: swv_QuaternionLog, the quaternion slerp (FUN_01024338)
-   and swv_QuaternionToAngleAxis (twice the angle of a quaternion: GUESS, getOrientation's), each with
-   float arguments rounded to 16.16, and FUN_01018460 / FUN_0101e534 (on 16.16 values; the result times
-   10430, 0x28be: 65536 / (2 pi), the angle as a 16.16 fraction of a turn). Evidence: 0x0102edc0 -
-   0x0102ee7c (`orrs r0, r1, r0` / `moveq r0, #0` / `popeq`, `movge` / `rsblt` twice, `lsl r0, r6, #0xf` /
-   `subs` / `sbcs` / `bge`, `ldrge` / `ldrlt` of 0x0102ee80 / 0x0102ee84, the second `subs` / `sbcs` /
-   `movlt r0, #0`, `lsl r0, r4, #0x10` / `bl 0x0102ed54` / `bl 0x0102ee88`, `cmp r5, #0` / `popgt`, `addge`
-   / `sublt` 0x3243f). Verified against the binary under emulation (unicorn, callees stubbed): 4,000 cases
-   with the others of its round, the same. */
+   passed the fourth on to FUN_0102ed54. Callers: swv_QuaternionLog, the quaternion slerp
+   (swv_QuaternionSlerp) and swv_QuaternionToAngleAxis (twice the angle of a quaternion: GUESS,
+   getOrientation's), each with float arguments rounded to 16.16, and FUN_01018460 / FUN_0101e534 (on 16.16
+   values; the result times 10430, 0x28be: 65536 / (2 pi), the angle as a 16.16 fraction of a turn).
+   Evidence: 0x0102edc0 - 0x0102ee7c (`orrs r0, r1, r0` / `moveq r0, #0` / `popeq`, `movge` / `rsblt`
+   twice, `lsl r0, r6, #0xf` / `subs` / `sbcs` / `bge`, `ldrge` / `ldrlt` of 0x0102ee80 / 0x0102ee84, the
+   second `subs` / `sbcs` / `movlt r0, #0`, `lsl r0, r4, #0x10` / `bl 0x0102ed54` / `bl 0x0102ee88`, `cmp
+   r5, #0` / `popgt`, `addge` / `sublt` 0x3243f). Verified against the binary under emulation (unicorn,
+   callees stubbed): 4,000 cases with the others of its round, the same. */
 int32 swv_FixedAtan2(int32 y,int32 x)
 
 {
