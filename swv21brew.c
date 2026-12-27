@@ -8979,64 +8979,75 @@ void swvNode_AlignOne(uint8 *node,uint8 *reference)
   swvTransformable_SetOrientationQuaternion(node,quaternion);
 }
 
-/* ==== 0x0100A470  (file offset 0x0A470)  FUN_0100a470 ================================================ */
-uint FUN_0100a470(int param_1,undefined4 param_2,undefined4 param_3)
+/* ==== 0x0100A470  (file offset 0x0A470)  swvVertexStage_BuildMatrices ================================ */
+/* GUESS: name. Makes a renderer vertex stage's fixed-point matrices for the float matrix matrix (see
+   swvVertexStage_SetClipTransform for the stage's fields). The work arrays sized for the positions' vertex
+   count (the VertexArray +4, its +0x1c; swvArray_SetCount): the transformed vectors +0x90, the w words
+   +0xb0 and the done bytes +0xd0 (cleared, thunk_swv_memset) to it, the vectors +0xa0 and the w words
+   +0xc0 to 0. The positions' own transform: a uniform scale by the scale +0xf4 times 65536 (0x47800000;
+   swv_fmul, swv_Matrix4ScaleUniform), then the bias +0xf8 (swv_Matrix4TranslateVector); its classification
+   word set to 0x20 first. FUN_0100f9f8 gives the positions' largest magnitude (GUESS), and that + 1 goes
+   to FUN_01022c5c as the bits to fit. Without a skin (+0xf0 NULL): matrix applied
+   (swv_Matrix4PreMultiply), one fixed matrix (+0xe0 sized to 1), the identity when the word is still 0x20
+   (swv_Matrix4SetIdentity), and FUN_01022c5c with 1 (its value the result). With a SkinnedMesh: its bone
+   sets made (swvSkin_BuildBoneSets), one fixed matrix per set (its +0xd8; +0xe0 sized to it), each the
+   scaled matrix copied (swv_Matrix4Copy), the set's matrix (swvSkinnedMesh_BoneSetMatrix) and matrix
+   applied, and FUN_01022c5c on the set's 0x50-byte entry (+0xe4 + set * 0x50) with 0; the values OR-ed.
+   wantVisible is FUN_01022c5c's fourth argument (GUESS: the visibility test asked for). +0x110 set to 1
+   (the matrices made). Returns the value (the caller's *visible). Called by
+   swvVertexStage_SetClipTransform and FUN_0101070c (with 0, when +0x110 is 0). Evidence: 0x0100a470 -
+   0x0100a61c (`ldr r0, [r0, #4]` / `ldr r5, [r0, #0x1c]`, five `bl 0x01023184`, `bl 0x01039df0`, `mov r0,
+   #0x20` / `str r0, [sp, #0x88]`, `ldr r1, =0x47800000` / `bl 0x0103f604` / `bl 0x0101da48`, `add r1, r4,
+   #0xf8` / `bl 0x01025d30`, `bl 0x0100f9f8`, `ldr r7, [r4, #0xf0]` / `beq`, `bl 0x0101790c` / `ldr r7,
+   [r7, #0xd8]`, `bl 0x010296e8` / `bl 0x0100fe8c` / `bl 0x0101749c` twice / `bl 0x01022c5c` / `orr r6, r0,
+   r6`; `ldr r0, [sp, #0x88]` / `cmp r0, #0x20` / `bleq 0x01012568`, `add r2, fp, #1` / `str r3, [sp]` 1,
+   `str r0, [r4, #0x110]`). Its r3 is not read: Ghidra had added it at FUN_0101070c. Verified against the
+   binary under emulation (unicorn, callees stubbed): 4,000 cases, the same. */
+uint32 swvVertexStage_BuildMatrices(uint8 *stage,const uint32 *matrix,int32 wantVisible)
 
 {
-  undefined4 uVar1;
-  uint uVar2;
-  int iVar3;
-  uint uVar4;
-  int iVar5;
-  int iVar6;
-  undefined1 auStack_ac [68];
-  undefined1 auStack_68 [64];
-  int local_28;
-  
-  uVar4 = 0;
-  iVar3 = *(int *)(*(int *)(param_1 + 4) + 0x1c);
-  swvArray_SetCount((uint8 *)(param_1 + 0x90),iVar3);
-  swvArray_SetCount((uint8 *)(param_1 + 0xb0),iVar3);
-  swvArray_SetCount((uint8 *)(param_1 + 0xc0),0);
-  swvArray_SetCount((uint8 *)(param_1 + 0xa0),0);
-  swvArray_SetCount((uint8 *)(param_1 + 0xd0),iVar3);
-  if (iVar3 != 0) {
-    thunk_swv_memset(*(undefined4 *)(param_1 + 0xd4),0,iVar3);
-  }
-  local_28 = 0x20;
-  uVar1 = swv_fmul(*(undefined4 *)(param_1 + 0xf4),WORD_HEXADECIMAL_47800000);
-  swv_Matrix4ScaleUniform((uint32 *)auStack_68,uVar1);
-  swv_Matrix4TranslateVector((uint32 *)auStack_68,(const uint32 *)(param_1 + 0xf8));
-  iVar3 = FUN_0100f9f8(*(undefined4 *)(param_1 + 4));
-  iVar5 = *(int *)(param_1 + 0xf0);
-  if (iVar5 == 0) {
-    swv_Matrix4PreMultiply((uint32 *)auStack_68,(const uint32 *)param_2);
-    swvArray_SetCount((uint8 *)(param_1 + 0xe0),1);
-    if (local_28 == 0x20) {
-      swv_Matrix4SetIdentity(auStack_68);
-    }
-    uVar4 = FUN_01022c5c(*(undefined4 *)(param_1 + 0xe4),auStack_68,iVar3 + 1,param_3,1);
+  int32 count = *(int32 *)(*(uint8 **)(stage + 4) + 0x1c);
+  uint32 visible = 0;
+  uint32 scaled[17];
+  uint32 product[17];
+  int32 bits;
+  uint8 *skin;
+  int32 setCount;
+  int32 i;
+
+  swvArray_SetCount(stage + 0x90,count);
+  swvArray_SetCount(stage + 0xb0,count);
+  swvArray_SetCount(stage + 0xc0,0);
+  swvArray_SetCount(stage + 0xa0,0);
+  swvArray_SetCount(stage + 0xd0,count);
+  if (count != 0)
+    thunk_swv_memset(*(void **)(stage + 0xd4),0,(uint32)count);
+  scaled[16] = 0x20;
+  swv_Matrix4ScaleUniform(scaled,swv_fmul(*(uint32 *)(stage + 0xf4),WORD_HEXADECIMAL_47800000));
+  swv_Matrix4TranslateVector(scaled,(const uint32 *)(stage + 0xf8));
+  bits = (int32)FUN_0100f9f8(*(int *)(stage + 4));
+  skin = *(uint8 **)(stage + 0xf0);
+  if (skin == NULL) {
+    swv_Matrix4PreMultiply(scaled,matrix);
+    swvArray_SetCount(stage + 0xe0,1);
+    if (scaled[16] == 0x20)
+      swv_Matrix4SetIdentity(scaled);
+    visible = FUN_01022c5c(*(int *)(stage + 0xe4),(int)scaled,bits + 1,wantVisible,1);
   }
   else {
-    swvSkin_BuildBoneSets(iVar5);
-    iVar6 = *(int *)(iVar5 + 0xd8);
-    swvArray_SetCount((uint8 *)(param_1 + 0xe0),iVar6);
-    iVar5 = 0;
-    if (0 < iVar6) {
-      do {
-        swv_Matrix4Copy(auStack_ac,auStack_68);
-        uVar1 = swvSkinnedMesh_BoneSetMatrix(*(undefined4 *)(param_1 + 0xf0),iVar5);
-        swv_Matrix4PreMultiply((uint32 *)auStack_ac,(const uint32 *)uVar1);
-        swv_Matrix4PreMultiply((uint32 *)auStack_ac,(const uint32 *)param_2);
-        uVar2 = FUN_01022c5c(*(int *)(param_1 + 0xe4) + iVar5 * 0x50,auStack_ac,iVar3 + 1,param_3,0)
-        ;
-        iVar5 = iVar5 + 1;
-        uVar4 = uVar2 | uVar4;
-      } while (iVar5 < iVar6);
+    swvSkin_BuildBoneSets(skin);
+    setCount = *(int32 *)(skin + 0xd8);
+    swvArray_SetCount(stage + 0xe0,setCount);
+    for (i = 0; i < setCount; i++) {
+      swv_Matrix4Copy(product,scaled);
+      swv_Matrix4PreMultiply(product,
+                             (const uint32 *)swvSkinnedMesh_BoneSetMatrix(*(int *)(stage + 0xf0),i));
+      swv_Matrix4PreMultiply(product,matrix);
+      visible |= FUN_01022c5c(*(int *)(stage + 0xe4) + i * 0x50,(int)product,bits + 1,wantVisible,0);
     }
   }
-  *(undefined4 *)(param_1 + 0x110) = 1;
-  return uVar4;
+  *(int32 *)(stage + 0x110) = 1;
+  return visible;
 }
 
 /* ==== 0x0100A624  (file offset 0x0A624)  swvRenderer_ClipTriangle ==================================== */
@@ -13280,8 +13291,8 @@ int FUN_0100fdec(int param_1,int param_2)
    its weight, swv_fflt, times the set's weight scale +0x48: swv_Matrix4ScaleUniform; the second added,
    FUN_01027970), its elements 3, 7 and 11 set to 0 and 15 to 1.0 (the projective part) and its flags made
    again (swv_Matrix4Classify); a set whose first bone is 0xffff ends the walk; then +0xf4 cleared. Returns
-   the set's matrix (+4). Called by swvSkinnedMesh_SkinnedBuffer (the skinned positions) and FUN_0100a470.
-   */
+   the set's matrix (+4). Called by swvSkinnedMesh_SkinnedBuffer (the skinned positions) and
+   swvVertexStage_BuildMatrices. */
 int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2)
 
 {
@@ -13786,7 +13797,7 @@ void FUN_0101070c(int param_1,int param_2,int *param_3,undefined4 *param_4,undef
   undefined4 uVar3;
   
   if (*(int *)(param_1 + 0x110) == 0) {
-    FUN_0100a470(param_1,param_1 + 8,0,param_4,param_4);
+    swvVertexStage_BuildMatrices((uint8 *)param_1,(const uint32 *)(param_1 + 8),0);
   }
   iVar1 = *(int *)(param_1 + 0xf0);
   iVar2 = *(int *)(param_1 + 0xe4);
@@ -15766,16 +15777,16 @@ uint8 *swvEngineState_InitErrorHandling(void)
    bias component within 1.5e-5 of the kept one (swv_frsb, the absolute value, swv_fcmp_c, written with
    common.h's FLOAT_LE), the same scale (swv_fcmp_a, FLOAT_EQ) and the same matrix (swv_Matrix4Equal).
    Otherwise the array, the matrix (swv_Matrix4Assign), the bias and the scale are kept (only when no
-   visible flag is asked for; with one the bind always happens) and FUN_0100a470 makes the stage's
-   fixed-point matrices (its third argument whether the flag is asked for); its value goes to *visible.
-   Returns nothing: the binary's r0 is a leftover (swv_Matrix4Equal's or FUN_0100a470's value). Evidence:
-   0x010127fc - 0x01012900 (`ldr r6, [sp, #0x2c]` / `cmp r6, #0` / `bne`, `ldr r0, [r4, #4]` / `cmp r0, r7`
-   / `ldreq r0, [r7, #0x38]` / `cmpeq r0, #0`, three `bl 0x0103f030` / `bic r0, r0, #0x80000000` / `bl
-   0x0103f59c` / `bhi`, `blls 0x0103f428` / `bne`, `bl 0x0102c670` / `popne`, `str r7, [r4, #4]` / `bl
-   0x01027acc`, the four stores, `movs r2, r6` / `movne r2, #1` / `bl 0x0100a470` / `strne r0, [r6]`).
-   Verified against the binary under emulation (unicorn, every callee stubbed): 8,000 cases (the four stage
-   functions, in three runs, one set up to reach the skipped bind), every call, its arguments and the
-   stores the same, 0 mismatches. */
+   visible flag is asked for; with one the bind always happens) and swvVertexStage_BuildMatrices makes the
+   stage's fixed-point matrices (its third argument whether the flag is asked for); its value goes to
+   *visible. Returns nothing: the binary's r0 is a leftover (swv_Matrix4Equal's or
+   swvVertexStage_BuildMatrices's value). Evidence: 0x010127fc - 0x01012900 (`ldr r6, [sp, #0x2c]` / `cmp
+   r6, #0` / `bne`, `ldr r0, [r4, #4]` / `cmp r0, r7` / `ldreq r0, [r7, #0x38]` / `cmpeq r0, #0`, three `bl
+   0x0103f030` / `bic r0, r0, #0x80000000` / `bl 0x0103f59c` / `bhi`, `blls 0x0103f428` / `bne`, `bl
+   0x0102c670` / `popne`, `str r7, [r4, #4]` / `bl 0x01027acc`, the four stores, `movs r2, r6` / `movne r2,
+   #1` / `bl 0x0100a470` / `strne r0, [r6]`). Verified against the binary under emulation (unicorn, every
+   callee stubbed): 8,000 cases (the four stage functions, in three runs, one set up to reach the skipped
+   bind), every call, its arguments and the stores the same, 0 mismatches. */
 void swvVertexStage_SetClipTransform(uint8 *stage,const uint8 *positions,const uint32 *matrix,uint32 scale,
                                      const uint32 *bias,uint32 *visible)
 
@@ -15801,7 +15812,7 @@ void swvVertexStage_SetClipTransform(uint8 *stage,const uint8 *positions,const u
   *(uint32 *)(stage + 0xfc) = bias[1];
   *(uint32 *)(stage + 0x100) = bias[2];
   *(uint32 *)(stage + 0xf4) = scale;
-  result = FUN_0100a470((int)stage,(undefined4)matrix,visible != NULL);
+  result = swvVertexStage_BuildMatrices(stage,matrix,visible != NULL);
   if (visible != NULL)
     *visible = result;
 }

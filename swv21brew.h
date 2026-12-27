@@ -521,7 +521,7 @@ void swvEngineState_DestroyFactoryTable(void);   /* 0x01009CB0 GUESS: name, see 
 void swvAlignmentTracker_Clear(uint8 *tracker);   /* 0x01009E54 GUESS: name, see swv21brew.c */
 uint * FUN_01009eac(int param_1,int param_2,int *param_3);
 void swvNode_AlignOne(uint8 *node,uint8 *reference);   /* 0x0100A02C GUESS: name, see swv21brew.c */
-uint FUN_0100a470(int param_1,undefined4 param_2,undefined4 param_3);
+uint32 swvVertexStage_BuildMatrices(uint8 *stage,const uint32 *matrix,int32 wantVisible);   /* 0x0100A470 GUESS: name, see swv21brew.c */
 void swvRenderer_ClipTriangle(int param_1);   /* 0x0100A624 GUESS: name, see swv21brew.c */
 void swv_SpanFillFlatDithered(uint8 *raster);   /* 0x0100A820 GUESS: name, see swv21brew.c */
 void FUN_0100ac0c(int param_1);
