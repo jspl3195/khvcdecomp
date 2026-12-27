@@ -985,8 +985,8 @@ void swvGraphics3D_ClipViewport(uint8 *graphics);   /* 0x01026548 GUESS: name, s
 uint32 swvM3GReader_UpdateChecksum(uint8 *reader,const uint8 *data,uint32 length);   /* 0x010265FC GUESS: name, see swv21brew.c */
 void swvNode_SetDepth(uint8 *node,int32 parentDepth);   /* 0x01026614 GUESS: name, see swv21brew.c */
 void swvKeyframeSequence_Prepare(SwvKeyframeSequence *sequence);   /* 0x010266C0 GUESS: name, see swv21brew.c */
-int FUN_010268b4(void);
-undefined8 FUN_010268d4(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
+int32 swvProceduralImageArray_EvaluateClamped(const uint8 *curve,int32 x);   /* 0x010268B4 GUESS: name, see swv21brew.c */
+int32 swvProceduralImageArray_Evaluate(const uint8 *curve,int32 x);   /* 0x010268D4 GUESS: name, see swv21brew.c */
 void swvM3GRecord_Append(uint8 *record,const uint8 *bytes,uint32 count);   /* 0x01026D30 GUESS: name, see swv21brew.c */
 int32 inflate(z_stream *z,int32 f);   /* 0x01026D84 zlib 1.1.4, see swv21brew.c */
 uint32 *swv_Vec3SubtractFrom(uint32 *vector,const uint32 *other);   /* 0x0102727C GUESS: name, see swv21brew.c */

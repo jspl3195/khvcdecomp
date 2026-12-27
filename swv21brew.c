@@ -19811,9 +19811,9 @@ void FUN_01018460(int param_1)
         local_108[1] = local_138;
         for (local_13c = 0; local_13c < iVar6; local_13c = local_13c + 1) {
           iVar15 = local_13c * local_12c;
-          iVar10 = FUN_010268d4(local_68,local_138);
+          iVar10 = swvProceduralImageArray_Evaluate((uint8 *)local_68,local_138);
           iVar8 = (iVar15 - iVar10) + 0x8000;
-          iVar10 = FUN_010268d4(local_64,iVar15);
+          iVar10 = swvProceduralImageArray_Evaluate((uint8 *)local_64,iVar15);
           local_108[0] = iVar15;
           local_108[3] = (local_138 - iVar10) + 0x8000;
           local_108[2] = iVar8;
@@ -20027,14 +20027,15 @@ LAB_010190c8:
             uVar9 = uVar9 + 1;
           } while ((int)uVar9 < 0xe);
           lVar1 = (longlong)local_118;
-          iVar8 = FUN_010268b4(local_80,((uint)((longlong)local_114 * (longlong)(int)local_14c) >>
-                                         0x10 | (int)((ulonglong)
-                                                      ((longlong)local_114 *
-                                                      (longlong)(int)local_14c) >> 0x20) << 0x10) +
-                                        0x8000);
-          iVar10 = FUN_010268b4(local_7c,((uint)(lVar1 * iVar10) >> 0x10 |
-                                         (int)((ulonglong)(lVar1 * iVar10) >> 0x20) << 0x10) +
-                                         0x8000);
+          iVar8 = swvProceduralImageArray_EvaluateClamped
+                            ((uint8 *)local_80,
+                             ((uint)((longlong)local_114 * (longlong)(int)local_14c) >> 0x10 |
+                             (int)((ulonglong)((longlong)local_114 * (longlong)(int)local_14c) >> 0x20)
+                             << 0x10) + 0x8000);
+          iVar10 = swvProceduralImageArray_EvaluateClamped
+                             ((uint8 *)local_7c,
+                              ((uint)(lVar1 * iVar10) >> 0x10 |
+                              (int)((ulonglong)(lVar1 * iVar10) >> 0x20) << 0x10) + 0x8000);
           lVar1 = (longlong)local_10c * (longlong)(iVar8 + -0x8000);
           uVar9 = 0xe;
           local_14c = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
@@ -24140,9 +24141,9 @@ void FUN_0101e534(int param_1,undefined4 param_2)
         aiStack_108[1] = iStack_138;
         for (iStack_13c = 0; iStack_13c < iVar5; iStack_13c = iStack_13c + 1) {
           iVar18 = iStack_13c * iStack_12c;
-          iVar12 = FUN_010268d4(iStack_68,iStack_138);
+          iVar12 = swvProceduralImageArray_Evaluate((uint8 *)iStack_68,iStack_138);
           iVar7 = (iVar18 - iVar12) + 0x8000;
-          iVar12 = FUN_010268d4(iStack_64,iVar18);
+          iVar12 = swvProceduralImageArray_Evaluate((uint8 *)iStack_64,iVar18);
           aiStack_108[0] = iVar18;
           aiStack_108[3] = (iStack_138 - iVar12) + 0x8000;
           aiStack_108[2] = iVar7;
@@ -24360,11 +24361,11 @@ LAB_010190c8:
             uVar16 = uVar16 + 1;
           } while ((int)uVar16 < 0xe);
           lVar1 = (longlong)iStack_118;
-          iVar7 = FUN_010268b4(iStack_80,
+          iVar7 = swvProceduralImageArray_EvaluateClamped((uint8 *)iStack_80,
                                ((uint)((longlong)iStack_114 * (longlong)(int)uStack_14c) >> 0x10 |
                                (int)((ulonglong)((longlong)iStack_114 * (longlong)(int)uStack_14c)
                                     >> 0x20) << 0x10) + 0x8000);
-          iVar12 = FUN_010268b4(iStack_7c,
+          iVar12 = swvProceduralImageArray_EvaluateClamped((uint8 *)iStack_7c,
                                 ((uint)(lVar1 * iVar12) >> 0x10 |
                                 (int)((ulonglong)(lVar1 * iVar12) >> 0x20) << 0x10) + 0x8000);
           lVar1 = (longlong)iStack_10c * (longlong)(iVar7 + -0x8000);
@@ -31888,194 +31889,169 @@ void swvKeyframeSequence_Prepare(SwvKeyframeSequence *sequence)
   }
 }
 
-/* ==== 0x010268B4  (file offset 0x268B4)  FUN_010268b4 ================================================ */
-int FUN_010268b4(void)
+/* ==== 0x010268B4  (file offset 0x268B4)  swvProceduralImageArray_EvaluateClamped ===================== */
+/* GUESS: name. The value of a procedural image curve at x (swvProceduralImageArray_Evaluate, the arguments
+   passed through) clamped to 0 .. 1.0 (0 .. 0x10000, 16.16). Called by FUN_01018460 and FUN_0101e534 (the
+   curves at +0xa0 and +0xb8). Evidence: 0x010268b4 - 0x010268d0 (`bl 0x010268d4`, `cmp r0, #0` / `movlt
+   r0, #0`, `cmp r0, #0x10000` / `movgt r0, #0x10000`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 swvProceduralImageArray_EvaluateClamped(const uint8 *curve,int32 x)
 
 {
-  int iVar1;
-  
-  iVar1 = FUN_010268d4();
-  if (iVar1 < 0) {
-    iVar1 = 0;
-  }
-  else if (0x10000 < iVar1) {
-    iVar1 = 0x10000;
-  }
-  return iVar1;
+  int32 y = swvProceduralImageArray_Evaluate(curve,x);
+
+  if (y < 0)
+    y = 0;
+  else if (y > 0x10000)
+    y = 0x10000;
+  return y;
 }
 
-/* ==== 0x010268D4  (file offset 0x268D4)  FUN_010268d4 ================================================ */
-undefined8 FUN_010268d4(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x010268D4  (file offset 0x268D4)  swvProceduralImageArray_Evaluate ============================ */
+/* GUESS: name. The value at x of a procedural image curve, one of the image's four 0x18-byte array holders
+   (swvProceduralImage_ConstructArray): its points are 16.16 (x, y) pairs in increasing x (items +0xc,
+   count +0x10), +4 picks the curve's kind (GUESS: smooth when set). No point gives 0.5 (0x8000), one point
+   its y. Not smooth: the line through the points, the first y left of the first point and the last y right
+   of the last (and when no segment holds x). Smooth: a cubic Hermite spline, the segment i from x_i to
+   x_i+1 (h wide, t = (x - x_i) / h) blending y_i and y_i+1 by 2t^3 - 3t^2 + 1 and 3t^2 - 2t^3 with the
+   tangents m_i and m_i+1 by t^3 - 2t^2 + t and t^3 - t^2; each tangent the mean of the slopes of the
+   segments either side, scaled to h (the slope of segment k is (y_k+1 - y_k) / h_k, its width at least
+   0x42); before the first and after the last segment the slope of the end segment (the points mirrored).
+   Left of the first point and right of the last the end segment's line goes on (extrapolated); no segment
+   holding x gives 0. Divisions by swv_SafeDivide64 (dividend << 16), products 16.16 (smull, bits 16..47);
+   the points are read again from +0xc after the first division. Callers: FUN_01018460 and FUN_0101e534
+   (the curves at +0x70 and +0x88), swvProceduralImageArray_EvaluateClamped. Returns the y in r0 (Ghidra
+   had read r1 too: it is the last product's high word). Evidence: 0x010268d4 - 0x01026d2c (`ldr sl, [r0,
+   #0x10]` / `moveq r0, #0x8000`, `ldr r0, [r4, #4]` / `cmp r0, #0` / `beq 0x01026c60`, `cmp r0, #0x42` /
+   `movlt r0, #0x42`, six `bl 0x0102ed54`, the blend `lsl r0, sb, #1` / `sub r0, r0, r7, lsl #1` / `sub r0,
+   r0, r7` / `add r0, r0, #0x10000`, `mov r0, #0` at 0x01026c58, `ldr r0, [r3, #4]` at 0x01026d28).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 swvProceduralImageArray_Evaluate(const uint8 *curve,int32 x)
 
 {
-  longlong lVar1;
-  longlong lVar2;
-  longlong lVar3;
-  longlong lVar4;
-  int iVar5;
-  int *piVar6;
-  int iVar7;
-  uint uVar8;
-  int iVar9;
-  uint uVar10;
-  int iVar11;
-  int *piVar12;
-  int *piVar13;
-  int iVar14;
-  int iVar15;
-  int iVar16;
-  int iVar17;
-  int iVar18;
-  
-  iVar18 = *(int *)(param_1 + 0x10);
-  if (iVar18 == 0) {
-    iVar5 = 0x8000;
-    goto LAB_01026970;
-  }
-  if (iVar18 == 1) {
-    piVar6 = *(int **)(param_1 + 0xc);
-  }
-  else {
-    piVar6 = *(int **)(param_1 + 0xc);
-    if (*(int *)(param_1 + 4) != 0) {
-      iVar15 = *piVar6;
-      if (param_2 < iVar15) {
-        iVar5 = piVar6[1];
-        iVar18 = piVar6[2] - iVar15;
-        if (iVar18 < 0x42) {
-          iVar18 = 0x42;
+  int32 count = *(const int32 *)(curve + 0x10);
+  const int32 *points;
+  const int32 *p;
+  int64 product;
+  int32 i;
+  int32 h;
+  int32 hPrevious;
+  int32 hNext;
+  int32 y0;
+  int32 y1;
+  int32 yPrevious;
+  int32 yNext;
+  int32 t;
+  int32 t2;
+  int32 t3;
+  int32 slopePrevious;
+  int32 slope;
+  int32 slopeNext;
+  int32 q;
+
+  if (count == 0)
+    return 0x8000;
+  points = *(int32 * const *)(curve + 0xc);
+  if (count == 1)
+    return points[1];
+  if (*(const int32 *)(curve + 4) == 0) {
+    if (x < points[0])
+      return points[1];
+    if (points[(count - 1) * 2] >= x) {
+      for (i = 0; i < count - 1; i++) {
+        if (points[i * 2] <= x && points[(i + 1) * 2] >= x && points[i * 2] != points[(i + 1) * 2]) {
+          q = x - points[i * 2];
+          t = (int32)swv_SafeDivide64((uint32)q << 16,(int32)((uint32)(q >> 31) << 16 | (uint32)q >> 16),
+                                      (uint32)(points[(i + 1) * 2] - points[i * 2]),
+                                      (points[(i + 1) * 2] - points[i * 2]) >> 31).low;
+          p = *(int32 * const *)(curve + 0xc);
+          y0 = p[i * 2 + 1];
+          MULTIPLY_SIGNED_WORDS(product,p[(i + 1) * 2 + 1] - y0,t);
+          return y0 + (int32)(product.low >> 16 | (uint32)product.high << 16);
         }
-        lVar1 = (longlong)(piVar6[3] - iVar5) * (longlong)(iVar15 - param_2);
-        uVar10 = (uint)((ulonglong)lVar1 >> 0x20);
-        uVar8 = (uint)lVar1 >> 0x10;
-        iVar18 = swv_SafeDivide64(uVar8 << 0x10,
-                              ((int)(uVar8 | uVar10 << 0x10) >> 0x1f) << 0x10 | uVar10 & 0xffff,
-                              iVar18,iVar18 >> 0x1f).low;
-        iVar5 = iVar5 - iVar18;
+      }
+    }
+    return points[(count - 1) * 2 + 1];
+  }
+  if (x < points[0]) {
+    h = points[2] - points[0];
+    if (h < 0x42)
+      h = 0x42;
+    MULTIPLY_SIGNED_WORDS(product,points[3] - points[1],points[0] - x);
+    q = (int32)(product.low >> 16 | (uint32)product.high << 16);
+    return points[1] - (int32)swv_SafeDivide64((uint32)q << 16,
+                                               (int32)((uint32)(q >> 31) << 16 | (uint32)q >> 16),
+                                               (uint32)h,h >> 31).low;
+  }
+  if (points[(count - 1) * 2] < x) {
+    h = points[(count - 1) * 2] - points[(count - 2) * 2];
+    if (h < 0x42)
+      h = 0x42;
+    MULTIPLY_SIGNED_WORDS(product,points[(count - 1) * 2 + 1] - points[(count - 2) * 2 + 1],
+                          x - points[(count - 1) * 2]);
+    q = (int32)(product.low >> 16 | (uint32)product.high << 16);
+    return points[(count - 1) * 2 + 1] +
+           (int32)swv_SafeDivide64((uint32)q << 16,(int32)((uint32)(q >> 31) << 16 | (uint32)q >> 16),
+                                   (uint32)h,h >> 31).low;
+  }
+  for (i = 0; i < count - 1; i++) {
+    if (points[i * 2] <= x && points[(i + 1) * 2] >= x && points[i * 2] != points[(i + 1) * 2]) {
+      h = points[(i + 1) * 2] - points[i * 2];
+      q = x - points[i * 2];
+      t = (int32)swv_SafeDivide64((uint32)q << 16,(int32)((uint32)(q >> 31) << 16 | (uint32)q >> 16),
+                                  (uint32)h,h >> 31).low;
+      p = *(int32 * const *)(curve + 0xc);
+      y0 = p[i * 2 + 1];
+      y1 = p[(i + 1) * 2 + 1];
+      if (i > 1) {
+        yPrevious = p[(i - 1) * 2 + 1];
+        hPrevious = p[i * 2] - p[(i - 1) * 2];
       }
       else {
-        iVar15 = piVar6[(iVar18 + -1) * 2];
-        if (iVar15 < param_2) {
-          iVar5 = (piVar6 + (iVar18 + -1) * 2)[1];
-          iVar7 = iVar15 - piVar6[(iVar18 + -2) * 2];
-          if (iVar7 < 0x42) {
-            iVar7 = 0x42;
-          }
-          lVar1 = (longlong)(iVar5 - (piVar6 + (iVar18 + -2) * 2)[1]) * (longlong)(param_2 - iVar15)
-          ;
-          uVar10 = (uint)((ulonglong)lVar1 >> 0x20);
-          uVar8 = (uint)lVar1 >> 0x10;
-          iVar18 = swv_SafeDivide64(uVar8 << 0x10,
-                                ((int)(uVar8 | uVar10 << 0x10) >> 0x1f) << 0x10 | uVar10 & 0xffff,
-                                iVar7,iVar7 >> 0x1f).low;
-          iVar5 = iVar5 + iVar18;
-        }
-        else {
-          for (iVar5 = 0; iVar5 < iVar18 + -1; iVar5 = iVar5 + 1) {
-            iVar15 = piVar6[iVar5 * 2];
-            if (iVar15 <= param_2) {
-              iVar7 = piVar6[(iVar5 + 1) * 2];
-              if ((param_2 <= iVar7) && (iVar15 != iVar7)) {
-                iVar7 = iVar7 - piVar6[iVar5 * 2];
-                uVar8 = param_2 - iVar15;
-                iVar15 = iVar7;
-                iVar9 = swv_SafeDivide64(uVar8 * 0x10000,((int)uVar8 >> 0x1f) << 0x10 | uVar8 >> 0x10,
-                                     iVar7,iVar7 >> 0x1f).low;
-                iVar11 = *(int *)(param_1 + 0xc);
-                piVar6 = (int *)(iVar11 + iVar5 * 8);
-                piVar12 = (int *)(iVar11 + (iVar5 + 1) * 8);
-                iVar16 = piVar12[1];
-                iVar14 = piVar6[1];
-                if (iVar5 < 2) {
-                  iVar17 = iVar14 * 2 - iVar16;
-                  param_2 = iVar7;
-                }
-                else {
-                  piVar13 = (int *)(iVar11 + (iVar5 + -1) * 8);
-                  iVar17 = piVar13[1];
-                  param_2 = *piVar6 - *piVar13;
-                }
-                if (iVar5 < iVar18 + -2) {
-                  piVar6 = (int *)(iVar11 + (iVar5 + 2) * 8);
-                  iVar18 = piVar6[1];
-                  iVar5 = *piVar6 - *piVar12;
-                }
-                else {
-                  iVar18 = iVar16 * 2 - iVar14;
-                  iVar5 = iVar7;
-                }
-                if (param_2 < 0x42) {
-                  param_2 = 0x42;
-                }
-                lVar1 = (longlong)iVar7 * (longlong)(iVar14 - iVar17);
-                uVar10 = (uint)((ulonglong)lVar1 >> 0x20);
-                uVar8 = (uint)lVar1 >> 0x10;
-                if (iVar5 < 0x42) {
-                  iVar5 = 0x42;
-                }
-                iVar11 = swv_SafeDivide64(uVar8 << 0x10,
-                                      ((int)(uVar8 | uVar10 << 0x10) >> 0x1f) << 0x10 |
-                                      uVar10 & 0xffff,param_2,param_2 >> 0x1f).low;
-                lVar1 = (longlong)iVar7 * (longlong)(iVar16 - iVar14);
-                uVar10 = (uint)((ulonglong)lVar1 >> 0x20);
-                uVar8 = (uint)lVar1 >> 0x10;
-                iVar15 = swv_SafeDivide64(uVar8 << 0x10,
-                                      ((int)(uVar8 | uVar10 << 0x10) >> 0x1f) << 0x10 |
-                                      uVar10 & 0xffff,iVar15,iVar7 >> 0x1f).low;
-                lVar1 = (longlong)iVar7 * (longlong)(iVar18 - iVar16);
-                uVar10 = (uint)((ulonglong)lVar1 >> 0x20);
-                uVar8 = (uint)lVar1 >> 0x10;
-                iVar18 = swv_SafeDivide64(uVar8 << 0x10,
-                                      ((int)(uVar8 | uVar10 << 0x10) >> 0x1f) << 0x10 |
-                                      uVar10 & 0xffff,iVar5,iVar5 >> 0x1f).low;
-                uVar8 = (uint)((longlong)iVar9 * (longlong)iVar9) >> 0x10 |
-                        (int)((ulonglong)((longlong)iVar9 * (longlong)iVar9) >> 0x20) << 0x10;
-                uVar10 = (uint)((longlong)(int)uVar8 * (longlong)iVar9) >> 0x10 |
-                         (int)((ulonglong)((longlong)(int)uVar8 * (longlong)iVar9) >> 0x20) << 0x10;
-                lVar1 = (longlong)(int)(uVar10 * 2 + uVar8 * -3 + 0x10000) * (longlong)iVar14;
-                lVar2 = (longlong)(int)(uVar8 * 3 + uVar10 * -2) * (longlong)iVar16;
-                lVar3 = (longlong)(int)(uVar10 + uVar8 * -2 + iVar9) *
-                        (longlong)(iVar11 + iVar15 >> 1);
-                lVar4 = (longlong)(int)(uVar10 - uVar8) * (longlong)(iVar18 + iVar15 >> 1);
-                iVar5 = ((uint)lVar4 >> 0x10 | (int)((ulonglong)lVar4 >> 0x20) << 0x10) +
-                        ((uint)lVar3 >> 0x10 | (int)((ulonglong)lVar3 >> 0x20) << 0x10) +
-                        ((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10) +
-                        ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10);
-                goto LAB_01026970;
-              }
-            }
-          }
-          iVar5 = 0;
-        }
+        yPrevious = y0 - (y1 - y0);
+        hPrevious = h;
       }
-      goto LAB_01026970;
-    }
-    if (*piVar6 <= param_2) {
-      if (param_2 <= piVar6[(iVar18 + -1) * 2]) {
-        for (iVar15 = 0; iVar15 < iVar18 + -1; iVar15 = iVar15 + 1) {
-          iVar5 = piVar6[iVar15 * 2];
-          if (iVar5 <= param_2) {
-            iVar7 = piVar6[(iVar15 + 1) * 2];
-            if ((param_2 <= iVar7) && (iVar5 != iVar7)) {
-              uVar8 = param_2 - iVar5;
-              iVar18 = swv_SafeDivide64(uVar8 * 0x10000,((int)uVar8 >> 0x1f) << 0x10 | uVar8 >> 0x10,
-                                    iVar7 - piVar6[iVar15 * 2],iVar7 - piVar6[iVar15 * 2] >> 0x1f).low;
-              iVar5 = *(int *)(*(int *)(param_1 + 0xc) + iVar15 * 8 + 4);
-              lVar1 = (longlong)(*(int *)(*(int *)(param_1 + 0xc) + (iVar15 + 1) * 8 + 4) - iVar5) *
-                      (longlong)iVar18;
-              iVar5 = iVar5 + ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10);
-              goto LAB_01026970;
-            }
-          }
-        }
+      if (i < count - 2) {
+        yNext = p[(i + 2) * 2 + 1];
+        hNext = p[(i + 2) * 2] - p[(i + 1) * 2];
       }
-      iVar5 = (piVar6 + (iVar18 + -1) * 2)[1];
-      goto LAB_01026970;
+      else {
+        yNext = (y1 - y0) + y1;
+        hNext = h;
+      }
+      if (hPrevious < 0x42)
+        hPrevious = 0x42;
+      if (hNext < 0x42)
+        hNext = 0x42;
+      MULTIPLY_SIGNED_WORDS(product,h,y0 - yPrevious);
+      q = (int32)(product.low >> 16 | (uint32)product.high << 16);
+      slopePrevious = (int32)swv_SafeDivide64((uint32)q << 16,
+                                              (int32)((uint32)(q >> 31) << 16 | (uint32)q >> 16),
+                                              (uint32)hPrevious,hPrevious >> 31).low;
+      MULTIPLY_SIGNED_WORDS(product,h,y1 - y0);
+      q = (int32)(product.low >> 16 | (uint32)product.high << 16);
+      slope = (int32)swv_SafeDivide64((uint32)q << 16,(int32)((uint32)(q >> 31) << 16 | (uint32)q >> 16),
+                                      (uint32)h,h >> 31).low;
+      MULTIPLY_SIGNED_WORDS(product,h,yNext - y1);
+      q = (int32)(product.low >> 16 | (uint32)product.high << 16);
+      slopeNext = (int32)swv_SafeDivide64((uint32)q << 16,
+                                          (int32)((uint32)(q >> 31) << 16 | (uint32)q >> 16),
+                                          (uint32)hNext,hNext >> 31).low;
+      MULTIPLY_SIGNED_WORDS(product,t,t);
+      t2 = (int32)(product.low >> 16 | (uint32)product.high << 16);
+      MULTIPLY_SIGNED_WORDS(product,t2,t);
+      t3 = (int32)(product.low >> 16 | (uint32)product.high << 16);
+      MULTIPLY_SIGNED_WORDS(product,2 * t3 - 3 * t2 + 0x10000,y0);
+      q = (int32)(product.low >> 16 | (uint32)product.high << 16);
+      MULTIPLY_SIGNED_WORDS(product,3 * t2 - 2 * t3,y1);
+      q += (int32)(product.low >> 16 | (uint32)product.high << 16);
+      MULTIPLY_SIGNED_WORDS(product,t3 - 2 * t2 + t,(slopePrevious + slope) >> 1);
+      q += (int32)(product.low >> 16 | (uint32)product.high << 16);
+      MULTIPLY_SIGNED_WORDS(product,t3 - t2,(slopeNext + slope) >> 1);
+      return q + (int32)(product.low >> 16 | (uint32)product.high << 16);
     }
   }
-  iVar5 = piVar6[1];
-LAB_01026970:
-  return CONCAT44(param_2,iVar5);
+  return 0;
 }
 
 /* ==== 0x01026D30  (file offset 0x26D30)  swvM3GRecord_Append ========================================= */
