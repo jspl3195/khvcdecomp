@@ -513,7 +513,7 @@ void swvFactoryTable_Create(void);   /* 0x010098FC GUESS: name, see swv21brew.c 
 uint8 *swvSection_CreateStored(void *sink);
 uint8 *swvSection_CreateZlib(void *sink);
 void swvPick_NewRecord(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);   /* 0x01009A04 GUESS: name, see swv21brew.c */
-int FUN_01009ad0(void);
+uint8 *swvRenderer_New(void);   /* 0x01009AD0 GUESS: name, see swv21brew.c */
 uint8 *swvM3GReader_New(void);   /* 0x01009B80 GUESS: name, see swv21brew.c */
 int32 swvSectionZlib_Feed(uint8 *section,const uint8 *data,int32 length);
 void swvEngineState_FreeErrorFrames(void);   /* 0x01009C20 GUESS: name, see swv21brew.c */
@@ -1044,8 +1044,8 @@ uint8 *swvSectionZlib_Construct(uint8 *section);
 uint8 *swvCompositingMode_Construct(uint8 *mode);   /* 0x01028B58 GUESS: name, see swv21brew.c */
 void FUN_01028bb0(int *param_1);
 uint8 *swvKeyframeSequence_ConstructEmpty(uint8 *object);   /* 0x01028CC8 GUESS: name, see swv21brew.c */
-int * FUN_01028d2c(int *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-int * FUN_01028f54(int *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+int * FUN_01028d2c(int *param_1);
+uint8 *swvRaster_Construct(uint8 *raster);   /* 0x01028F54 GUESS: name, see swv21brew.c */
 uint8 *swvM3GReader_Construct(uint8 *reader);   /* 0x01029010 GUESS: name, see swv21brew.c */
 uint8 *swvTriangleStripArray_Construct(uint8 *strips);   /* 0x010290C4 GUESS: name, see swv21brew.c */
 uint32 *swvRendererLight_Construct(uint32 *light);   /* 0x01029110 GUESS: name, see swv21brew.c */
@@ -1233,7 +1233,7 @@ int64 swv_FixedSqrt(int32 value);   /* 0x0102F240 GUESS: name, see swv21brew.c *
 uint FUN_0102f264(undefined4 param_1);
 uint32 swv_InvSqrt(uint32 x);   /* 0x0102F3E4 GUESS: name, see swv21brew.c */
 int32 swv_ReciprocalShifted(int32 value,int32 shift);   /* 0x0102F468 GUESS: name, see swv21brew.c */
-int thunk_FUN_01009ad0(void);
+uint8 *thunk_swvRenderer_New(void);   /* 0x0102F510 GUESS: name, see swv21brew.c */
 void swvFactoryTable_RegisterTypes(uint8 *table);   /* 0x0102F514 GUESS: name, see swv21brew.c */
 void swvFactoryTable_RegisterExtraTypes(uint8 *table);   /* 0x0102F774 GUESS: name, see swv21brew.c */
 void swvFactoryTable_RegisterNone(uint8 *table);   /* 0x0102F7AC no Ghidra function; GUESS: name, see swv21brew.c */

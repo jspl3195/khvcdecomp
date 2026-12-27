@@ -1002,7 +1002,7 @@ typedef struct SwvRect {
 
 /* ---- the software rasteriser's context (no struct yet) --------------------------------------
  * 700 bytes, engine vtable 0x0100240C (slot +0 swvRaster_Destroy, its only one); constructor
- * FUN_01028f54, made by the renderer factory FUN_01009ad0 and kept at the renderer's +8.
+ * swvRaster_Construct, made by the renderer factory swvRenderer_New and kept at the renderer's +8.
  * The fields the triangle code is known to use (GUESS: the names):
  *   +0x04             the span's y (its parity picks the dither row)
  *   +0x08 / +0x0c     the span's rows of the colour buffer (RGB565) and the z-buffer, 16 bits a pixel

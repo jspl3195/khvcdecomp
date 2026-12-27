@@ -7830,7 +7830,7 @@ uint8 *swvFactory_New(int32 type)
    swv_Create_Graphics3D wraps it (+4 is the interface sub-object). Constructed by FUN_01027eec and, while
    its renderer is made, pushed on the engine's cleanup stack (swvCleanupStack_Push on swv_CleanupStack, so
    that an error thrown meanwhile destroys it; swvCleanupStack_Pop takes it off again); its +0xa8 the
-   renderer thunk_FUN_01009ad0 creates (GUESS). The store to +0xa8 is made whether or not the object
+   renderer thunk_swvRenderer_New creates (GUESS). The store to +0xa8 is made whether or not the object
    was allocated, as in the binary. Evidence: 0x010098a4 - 0x010098f8 (`mov r0, #0x114` / `bl
    0x0102cbe0`, `movs r4, r0` / `blne 0x01027eec`, `bl 0x0100f8e8` / `mov r1, r4` / `bl 0x0101807c`, `bl
    0x0102f510` / `str r0, [r4, #0xa8]`, `bl 0x0100f8e8` / `bl 0x0101715c` (r1, the object, not read
@@ -7844,7 +7844,7 @@ uint8 *swv_Graphics3D_New(void)
     FUN_01027eec((int *)graphics);
     swvCleanupStack_Push(swv_CleanupStack(),(int32)graphics);
   }
-  *(int32 *)(graphics + 0xa8) = thunk_FUN_01009ad0();
+  *(uint8 **)(graphics + 0xa8) = thunk_swvRenderer_New();
   if (graphics != NULL)
     swvCleanupStack_Pop(swv_CleanupStack(),(int32)graphics);
   return graphics;
@@ -7983,40 +7983,47 @@ void swvPick_NewRecord(undefined4 param_1,undefined4 param_2,undefined4 param_3,
   return;
 }
 
-/* ==== 0x01009AD0  (file offset 0x09AD0)  FUN_01009ad0 ================================================ */
-int FUN_01009ad0(void)
+/* ==== 0x01009AD0  (file offset 0x09AD0)  swvRenderer_New ============================================= */
+/* GUESS: name. Creates the software renderer a Graphics3D keeps at +0xa8 (swv_Graphics3D_New, through
+   thunk_swvRenderer_New): 2788 bytes (swv_New_2, r1 = 0 not read), constructed by FUN_01028d2c and pushed
+   on the engine's cleanup stack while its members are made (swvCleanupStack_Push / swvCleanupStack_Pop on
+   swv_CleanupStack); +8 a new software rasteriser context (700 bytes, swvRaster_Construct), +0x9a8 the
+   default CompositingMode (0x3c bytes, swvCompositingMode_Construct; JSR-184 1.1, Graphics3D: an
+   Appearance without one renders as the defaults), the matrices +0xac, +0x24 and +0x68 set to identity
+   (swv_Matrix4SetIdentity) and +0xc 1.0f (0x3f800000). The stores are made whether or not the renderer was
+   allocated, as in the binary. Returns the renderer, or NULL. Evidence: 0x01009ad0 - 0x01009b78 (`ldr r0`
+   2788 / `bl 0x0102cbe0`, `movs r6, r0` / `blne 0x01028d2c`, `bl 0x0100f8e8` / `bl 0x0101807c`, `mov r0,
+   #0x2bc` / `blne 0x01028f54` / `str r5, [r4, #8]`, `mov r0, #0x3c` / `blne 0x01028b58` / `str r5, [r4,
+   #0x9a8]`, three `bl 0x01012568`, `mov r0, #0x3f800000` / `str r0, [r4, #0xc]`, `popeq` with r0 = 0, `bl
+   0x0100f8e8` / `bl 0x0101715c`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
+uint8 *swvRenderer_New(void)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar1 = swv_New_2(INTEGER_2788);
-  if (iVar1 != 0) {
-    FUN_01028d2c(iVar1);
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
+  uint8 *renderer = (uint8 *)swv_New_2(INTEGER_2788);
+  uint8 *raster;
+  uint8 *compositing;
+
+  if (renderer != NULL) {
+    FUN_01028d2c((int *)renderer);
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)renderer);
   }
-  iVar3 = swv_New_2(700);
-  if (iVar3 != 0) {
-    FUN_01028f54(iVar3);
-  }
-  *(int *)(iVar1 + 8) = iVar3;
-  iVar3 = swv_New_2(0x3c);
-  if (iVar3 != 0) {
-    swvCompositingMode_Construct((uint8 *)iVar3);
-  }
-  *(int *)(iVar1 + 0x9a8) = iVar3;
-  swv_Matrix4SetIdentity(iVar1 + 0xac);
-  swv_Matrix4SetIdentity(iVar1 + 0x24);
-  swv_Matrix4SetIdentity(iVar1 + 0x68);
-  *(undefined4 *)(iVar1 + 0xc) = 0x3f800000;
-  if (iVar1 != 0) {
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar2,iVar1);
-    return iVar1;
-  }
-  return 0;
+  raster = (uint8 *)swv_New_2(700);
+  if (raster != NULL)
+    swvRaster_Construct(raster);
+  *(uint8 **)(renderer + 8) = raster;
+  compositing = (uint8 *)swv_New_2(0x3c);
+  if (compositing != NULL)
+    swvCompositingMode_Construct(compositing);
+  *(uint8 **)(renderer + 0x9a8) = compositing;
+  swv_Matrix4SetIdentity((uint32 *)(renderer + 0xac));
+  swv_Matrix4SetIdentity((uint32 *)(renderer + 0x24));
+  swv_Matrix4SetIdentity((uint32 *)(renderer + 0x68));
+  *(uint32 *)(renderer + 0xc) = 0x3f800000;
+  if (renderer == NULL)
+    return NULL;
+  swvCleanupStack_Pop(swv_CleanupStack(),(int32)renderer);
+  return renderer;
 }
 
 /* ==== 0x01009B80  (file offset 0x09B80)  swvM3GReader_New ============================================ */
@@ -34276,7 +34283,7 @@ uint8 *swvKeyframeSequence_ConstructEmpty(uint8 *object)
 /* GUESS (not yet rewritten): the renderer's constructor (JSR-184 Graphics3D's software
    implementation): its vtable 0x01002398 (swv_types.h), then its members; at least 0x9b0 bytes (the
    destructor 0x0102ad0c reaches +0x9ac). */
-int * FUN_01028d2c(int *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+int * FUN_01028d2c(int *param_1)
 
 {
   int iVar1;
@@ -34373,39 +34380,49 @@ int * FUN_01028d2c(int *param_1,undefined4 param_2,undefined4 param_3,undefined4
   return param_1;
 }
 
-/* ==== 0x01028F54  (file offset 0x28F54)  FUN_01028f54 ================================================ */
-int * FUN_01028f54(int *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01028F54  (file offset 0x28F54)  swvRaster_Construct ========================================= */
+/* GUESS: name. The constructor of the software rasteriser's context (700 bytes, swv_types.h; made by
+   swvRenderer_New, kept at the renderer's +8; destructor swvRaster_Destroy): its engine vtable 0x0100240C,
+   everything else zeroed (+4 .. +0x158, +0x158 .. +0x1c0 and +0x1c0 .. +0x258 by thunk_swv_memset, the
+   words +0x258 .. +0x2b4 one by one, in the binary's order) but +0x268 0x44 (GUESS: a CompositingMode
+   REPLACE, as the renderer's default +0x9a8) and +0x2a8 1. Returns the context. Ghidra had given the first
+   thunk_swv_memset two extra arguments and the function three parameters it does not read. Evidence:
+   0x01028f54 - 0x01029008 (`add r0, pc, r0` = 0x0100240c / `str r0, [r4]`, `mov r0, #0x44` / `str r0, [r4,
+   #0x268]`, `mov r0, #1` / `str r0, [r4, #0x2a8]`, `bl 0x01039df0` with r2 0x154, 0x68, 0x98, `mov r0,
+   r4`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same.
+   */
+uint8 *swvRaster_Construct(uint8 *raster)
 
 {
-  *param_1 = DATA_AT_0100240C_OFFSET + 0x1028f68;
-  param_1[0x96] = 0;
-  param_1[0x97] = 0;
-  param_1[0x98] = 0;
-  param_1[0x9a] = 0x44;
-  param_1[0x99] = 0;
-  param_1[0x9b] = 0;
-  param_1[0x9c] = 0;
-  param_1[0x9d] = 0;
-  param_1[0x9e] = 0;
-  param_1[0x9f] = 0;
-  param_1[0xa0] = 0;
-  param_1[0xa1] = 0;
-  param_1[0xa2] = 0;
-  param_1[0xa3] = 0;
-  param_1[0xa8] = 0;
-  param_1[0xaa] = 1;
-  param_1[0xa9] = 0;
-  param_1[0xab] = 0;
-  param_1[0xac] = 0;
-  param_1[0xad] = 0;
-  thunk_swv_memset(param_1 + 1,0,0x154,param_4,param_4);
-  thunk_swv_memset(param_1 + 0x56,0,0x68);
-  thunk_swv_memset(param_1 + 0x70,0,0x98);
-  param_1[0xa7] = 0;
-  param_1[0xa6] = 0;
-  param_1[0xa5] = 0;
-  param_1[0xa4] = 0;
-  return param_1;
+  *(uint32 *)raster = DATA_AT_0100240C_OFFSET + 0x1028f68;
+  *(uint32 *)(raster + 0x258) = 0;
+  *(uint32 *)(raster + 0x25c) = 0;
+  *(uint32 *)(raster + 0x260) = 0;
+  *(uint32 *)(raster + 0x268) = 0x44;
+  *(uint32 *)(raster + 0x264) = 0;
+  *(uint32 *)(raster + 0x26c) = 0;
+  *(uint32 *)(raster + 0x270) = 0;
+  *(uint32 *)(raster + 0x274) = 0;
+  *(uint32 *)(raster + 0x278) = 0;
+  *(uint32 *)(raster + 0x27c) = 0;
+  *(uint32 *)(raster + 0x280) = 0;
+  *(uint32 *)(raster + 0x284) = 0;
+  *(uint32 *)(raster + 0x288) = 0;
+  *(uint32 *)(raster + 0x28c) = 0;
+  *(uint32 *)(raster + 0x2a0) = 0;
+  *(uint32 *)(raster + 0x2a8) = 1;
+  *(uint32 *)(raster + 0x2a4) = 0;
+  *(uint32 *)(raster + 0x2ac) = 0;
+  *(uint32 *)(raster + 0x2b0) = 0;
+  *(uint32 *)(raster + 0x2b4) = 0;
+  thunk_swv_memset(raster + 4,0,0x154);
+  thunk_swv_memset(raster + 0x158,0,0x68);
+  thunk_swv_memset(raster + 0x1c0,0,0x98);
+  *(uint32 *)(raster + 0x29c) = 0;
+  *(uint32 *)(raster + 0x298) = 0;
+  *(uint32 *)(raster + 0x294) = 0;
+  *(uint32 *)(raster + 0x290) = 0;
+  return raster;
 }
 
 /* ==== 0x01029010  (file offset 0x29010)  swvM3GReader_Construct ====================================== */
@@ -36638,12 +36655,12 @@ void swvCleanupHolder_Destroy_2(uint8 **holder,int32 deleting)
 /* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
    only through slot +0x0 of the raster's engine vtable 0x0100240C: the destructor of the software
    rasteriser's context (700 bytes; swv_types.h, the software rasteriser's context; constructor
-   FUN_01028f54, made by the renderer factory FUN_01009ad0 and kept at the renderer's +8). The class has
-   nothing to clean up: the root table 0x0100203C stored and, when deleting is set, the raster freed
-   (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b1f8). A leaf: no frame, no store of its
-   own vtable first. Evidence: 0x0102b1e8 - 0x0102b1fc (`ldr r2, [pc, #0x10]` / `add r2, pc, r2`, `cmp r1,
-   #0`, `str r2, [r0]`, `bne 0x0102990c`, `bx lr`). Verified against the binary under emulation (unicorn,
-   helper_free stubbed): 1,000 cases, the same. */
+   swvRaster_Construct, made by the renderer factory swvRenderer_New and kept at the renderer's +8). The
+   class has nothing to clean up: the root table 0x0100203C stored and, when deleting is set, the raster
+   freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b1f8). A leaf: no frame, no store of
+   its own vtable first. Evidence: 0x0102b1e8 - 0x0102b1fc (`ldr r2, [pc, #0x10]` / `add r2, pc, r2`, `cmp
+   r1, #0`, `str r2, [r0]`, `bne 0x0102990c`, `bx lr`). Verified against the binary under emulation
+   (unicorn, helper_free stubbed): 1,000 cases, the same. */
 void swvRaster_Destroy(uint8 *raster,int32 deleting)
 
 {
@@ -41377,40 +41394,13 @@ int32 swv_ReciprocalShifted(int32 value,int32 shift)
   return result;
 }
 
-/* ==== 0x0102F510  (file offset 0x2F510)  thunk_FUN_01009ad0 ========================================== */
-int thunk_FUN_01009ad0(void)
+/* ==== 0x0102F510  (file offset 0x2F510)  thunk_swvRenderer_New ======================================= */
+/* A one-instruction jump to swvRenderer_New, called by swv_Graphics3D_New; Ghidra repeated its code here,
+   see there. Evidence: 0x0102f510 (`b 0x01009ad0`). */
+uint8 *thunk_swvRenderer_New(void)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar1 = swv_New_2(INTEGER_2788);
-  if (iVar1 != 0) {
-    FUN_01028d2c(iVar1);
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-  }
-  iVar3 = swv_New_2(700);
-  if (iVar3 != 0) {
-    FUN_01028f54(iVar3);
-  }
-  *(int *)(iVar1 + 8) = iVar3;
-  iVar3 = swv_New_2(0x3c);
-  if (iVar3 != 0) {
-    swvCompositingMode_Construct((uint8 *)iVar3);
-  }
-  *(int *)(iVar1 + 0x9a8) = iVar3;
-  swv_Matrix4SetIdentity(iVar1 + 0xac);
-  swv_Matrix4SetIdentity(iVar1 + 0x24);
-  swv_Matrix4SetIdentity(iVar1 + 0x68);
-  *(undefined4 *)(iVar1 + 0xc) = 0x3f800000;
-  if (iVar1 != 0) {
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar2,iVar1);
-    return iVar1;
-  }
-  return 0;
+  return swvRenderer_New();
 }
 
 /* ==== 0x0102F514  (file offset 0x2F514)  swvFactoryTable_RegisterTypes =============================== */
