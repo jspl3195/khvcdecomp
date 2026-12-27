@@ -12602,29 +12602,35 @@ int32 swvExternalReference_CopyURI(const uint8 *reference,int32 size,uint8 *buff
   return length;
 }
 
-/* ==== 0x0100FDEC  (file offset 0x0FDEC)  FUN_0100fdec ================================================ */
-int FUN_0100fdec(int param_1,int param_2)
+/* ==== 0x0100FDEC  (file offset 0x0FDEC)  swvVertexStage_Normal ======================================= */
+/* GUESS: name. One vertex of a normal stage (the renderer's +0x630; layout as swvVertexStage_Vertex's):
+   when not done yet (bit 0 of its done byte, +0xd4), transformed by the stage's matrix (+0xe4), or with a
+   SkinnedMesh (+0xf0; swvSkin_BuildBoneSets first) by its bone set's (the set index from the skin's +0xe4
+   halfwords, 0x50 bytes a matrix), with swvVertexArray_TransformVertex (no w) into the stage's vector
+   (+0x94, 12 bytes a vertex), made unit length (swv_Vec3Normalize), and the done byte set to 1. Returns
+   the vector. swvRenderer_DrawSubmesh takes each slot's normal from it. Evidence: 0x0100fdec - 0x0100fe88
+   (`ldrb r0, [r0]` / `tst r0, #1` / `popne`, `bl 0x0101790c`, `ldrh r0, [r0]` / `add r2, r1, r0, lsl #4`,
+   `mov r3, #0` / `str r3, [sp]` / `bl 0x010257fc`, `bl 0x01026468`, `strb r1, [r0, r5]!`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 *swvVertexStage_Normal(uint8 *stage,int32 index)
 
 {
-  int iVar1;
-  int iVar2;
-  
-  if ((*(byte *)(*(int *)(param_1 + 0xd4) + param_2) & 1) == 0) {
-    iVar2 = *(int *)(param_1 + 0xf0);
-    iVar1 = *(int *)(param_1 + 0xe4);
-    if (iVar2 != 0) {
-      swvSkin_BuildBoneSets((uint8 *)iVar2);
-      iVar1 = *(int *)(param_1 + 0xe4) +
-              (uint)*(ushort *)(*(int *)(iVar2 + 0xe4) + param_2 * 2) * 0x50;
+  uint8 *skin;
+  const uint8 *matrix;
+
+  if (((*(uint8 **)(stage + 0xd4))[index] & 1) == 0) {
+    skin = *(uint8 **)(stage + 0xf0);
+    matrix = *(const uint8 **)(stage + 0xe4);
+    if (skin != NULL) {
+      swvSkin_BuildBoneSets(skin);
+      matrix = *(const uint8 **)(stage + 0xe4) + (*(uint16 **)(skin + 0xe4))[index] * 0x50;
     }
-    swvVertexArray_TransformVertex
-              (*(const uint8 **)(param_1 + 4),param_2,(const int32 *)iVar1,
-               (int32 *)(*(int *)(param_1 + 0x94) + param_2 * 0xc),NULL);
-    swv_Vec3Normalize((int32 *)(*(int *)(param_1 + 0x94) + param_2 * 0xc));
-    *(undefined1 *)(*(int *)(param_1 + 0xd4) + param_2) = 1;
-    return *(int *)(param_1 + 0x94) + param_2 * 0xc;
+    swvVertexArray_TransformVertex(*(const uint8 **)(stage + 4),index,(const int32 *)matrix,
+                                   *(int32 **)(stage + 0x94) + index * 3,NULL);
+    swv_Vec3Normalize(*(int32 **)(stage + 0x94) + index * 3);
+    (*(uint8 **)(stage + 0xd4))[index] = 1;
   }
-  return *(int *)(param_1 + 0x94) + param_2 * 0xc;
+  return *(int32 **)(stage + 0x94) + index * 3;
 }
 
 /* ==== 0x0100FE8C  (file offset 0x0FE8C)  swvSkinnedMesh_BoneSetMatrix ================================ */
@@ -12817,72 +12823,74 @@ uint8 *swvVertexBuffer_GetPositionsValue(const uint8 *buffer,int32 length,uint32
   return positions;
 }
 
-/* ==== 0x01010148  (file offset 0x10148)  FUN_01010148 ================================================ */
-uint32 *FUN_01010148(int param_1,uint param_2)
+/* ==== 0x01010148  (file offset 0x10148)  swvVertexStage_TexCoord ===================================== */
+/* GUESS: name. One vertex of a texture coordinate stage (the renderer's +0x744 + 0x114 a unit; layout as
+   swvVertexStage_Vertex's): when not done yet (bit 0 of its done byte, +0xd4) and there is a matrix
+   (+0xe4, or with a SkinnedMesh, +0xf0, its bone set's: swvSkin_BuildBoneSets, the skin's +0xe4 halfwords,
+   0x50 bytes a matrix; none: nothing done, the flag left clear), transformed with
+   swvVertexArray_TransformVertex into the stage's vector (+0x94) and word (+0xb4), the word also kept as
+   the vector's third component; then s and t divided by it (the q of a projective texture transform)
+   unless it is 1.0 (0x10000) or 0: when it is a power of two that the matrix's exponent (its +0x48; GUESS:
+   the fixed-point matrix's scale shift) explains, 1.0 shifted by 16 less it, s and t shifted the same way
+   (left, or right arithmetic); else times its reciprocal (swv_FixedReciprocal, kept for the next vertex
+   with the same word: +0x104 the word, +0x108 the reciprocal; signed 32 x 32 -> 64, MULTIPLY_SIGNED_WORDS,
+   bits 16..47 kept). The done byte then set to 1. Returns the vector. swvRenderer_DrawSubmesh takes each
+   unit's coordinates from it. Ghidra had made it return 64 bits (r1 is not read). Evidence: 0x01010148 -
+   0x010102c4 (`tst r0, #1` / `popne`, `bl 0x0101790c`, `cmp r7, #0` / `beq 0x010102bc`, `str r3, [sp]` /
+   `bl 0x010257fc`, `cmp r0, #0x10000` / `cmpne r0, #0` / `str r0, [r5, #8]`, `ldr r1, [r7, #0x48]` / `rsb
+   r1, r1, #0x10`, `lslge` / `cmpge` / `bne`, `asr r2, r0, r1` / `cmp r2, #0x10000`, `ldr r1, [r4, #0x104]`
+   / `bl 0x0102f080` / `str r0, [r4, #0x108]`, `smull` / `lsr #0x10` / `orr lsl #16` twice, `strb sb, [r0,
+   r6]!`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
+   same. */
+int32 *swvVertexStage_TexCoord(uint8 *stage,int32 index)
 
 {
-  longlong lVar1;
-  uint uVar2;
-  undefined4 uVar3;
-  uint uVar4;
-  int iVar5;
-  uint *puVar6;
-  int iVar7;
-  bool bVar8;
-  
-  if ((*(byte *)(*(int *)(param_1 + 0xd4) + param_2) & 1) == 0) {
-    iVar5 = *(int *)(param_1 + 0xf0);
-    iVar7 = *(int *)(param_1 + 0xe4);
-    uVar4 = param_2;
-    if (iVar5 != 0) {
-      swvSkin_BuildBoneSets(iVar5);
-      uVar4 = *(uint *)(param_1 + 0xe4);
-      iVar7 = uVar4 + (uint)*(ushort *)(*(int *)(iVar5 + 0xe4) + param_2 * 2) * 0x50;
+  uint8 *skin;
+  const uint8 *matrix;
+  int32 *vector;
+  int32 w;
+  int32 shift;
+  int64 product;
+
+  if (((*(uint8 **)(stage + 0xd4))[index] & 1) == 0) {
+    skin = *(uint8 **)(stage + 0xf0);
+    matrix = *(const uint8 **)(stage + 0xe4);
+    if (skin != NULL) {
+      swvSkin_BuildBoneSets(skin);
+      matrix = *(const uint8 **)(stage + 0xe4) + (*(uint16 **)(skin + 0xe4))[index] * 0x50;
     }
-    if (iVar7 != 0) {
-      swvVertexArray_TransformVertex
-                (*(const uint8 **)(param_1 + 4),param_2,(const int32 *)iVar7,
-                 (int32 *)(*(int *)(param_1 + 0x94) + param_2 * 0xc),
-                 (int32 *)(*(int *)(param_1 + 0xb4) + param_2 * 4));
-      uVar4 = *(uint *)(param_1 + 0x94);
-      uVar2 = *(uint *)(*(int *)(param_1 + 0xb4) + param_2 * 4);
-      puVar6 = (uint *)(uVar4 + param_2 * 0xc);
-      puVar6[2] = uVar2;
-      if (uVar2 != 0x10000 && uVar2 != 0) {
-        uVar4 = 0x10 - *(int *)(iVar7 + 0x48);
-        bVar8 = uVar4 == 0;
-        if (-1 < (int)uVar4) {
-          bVar8 = uVar2 << (uVar4 & 0xff) == 0x10000;
+    if (matrix != NULL) {
+      swvVertexArray_TransformVertex(*(const uint8 **)(stage + 4),index,(const int32 *)matrix,
+                                     *(int32 **)(stage + 0x94) + index * 3,
+                                     *(int32 **)(stage + 0xb4) + index);
+      w = (*(int32 **)(stage + 0xb4))[index];
+      vector = *(int32 **)(stage + 0x94) + index * 3;
+      vector[2] = w;
+      if (w != 0x10000 && w != 0) {
+        shift = 0x10 - *(const int32 *)(matrix + 0x48);
+        if (shift >= 0 && w << shift == 0x10000) {
+          vector[0] <<= shift;
+          vector[1] <<= shift;
         }
-        if (bVar8) {
-          *puVar6 = *puVar6 << (uVar4 & 0xff);
-          uVar4 = puVar6[1] << (uVar4 & 0xff);
-          puVar6[1] = uVar4;
-        }
-        else if (((int)uVar4 < 0) && (uVar4 = -uVar4, (int)uVar2 >> (uVar4 & 0xff) == 0x10000)) {
-          *puVar6 = (int)*puVar6 >> (uVar4 & 0xff);
-          uVar4 = (int)puVar6[1] >> (uVar4 & 0xff);
-          puVar6[1] = uVar4;
+        else if (shift < 0 && w >> -shift == 0x10000) {
+          vector[0] >>= -shift;
+          vector[1] >>= -shift;
         }
         else {
-          if (*(uint *)(param_1 + 0x104) != uVar2) {
-            *(uint *)(param_1 + 0x104) = uVar2;
-            /* Ghidra had dropped the value */
-            uVar3 = swv_FixedReciprocal(uVar2);
-            *(undefined4 *)(param_1 + 0x108) = uVar3;
+          if (*(int32 *)(stage + 0x104) != w) {
+            *(int32 *)(stage + 0x104) = w;
+            *(int32 *)(stage + 0x108) = swv_FixedReciprocal(w);
           }
-          lVar1 = (longlong)*(int *)(param_1 + 0x108) * (longlong)(int)*puVar6;
-          *puVar6 = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-          lVar1 = (longlong)*(int *)(param_1 + 0x108) * (longlong)(int)puVar6[1] >> 0x10;
-          puVar6[1] = (uint)lVar1;
-          uVar4 = (uint)((ulonglong)lVar1 >> 0x20);
+          MULTIPLY_SIGNED_WORDS(product,*(int32 *)(stage + 0x108),vector[0]);
+          vector[0] = (int32)(product.low >> 16 | (uint32)product.high << 16);
+          MULTIPLY_SIGNED_WORDS(product,*(int32 *)(stage + 0x108),vector[1]);
+          vector[1] = (int32)(product.low >> 16 | (uint32)product.high << 16);
         }
       }
-      *(undefined1 *)(*(int *)(param_1 + 0xd4) + param_2) = 1;
+      (*(uint8 **)(stage + 0xd4))[index] = 1;
     }
-    return (uint32 *)(*(int *)(param_1 + 0x94) + param_2 * 0xc);   /* Ghidra's CONCAT44: r1 is not read */
   }
-  return (uint32 *)(*(int *)(param_1 + 0x94) + param_2 * 0xc);
+  return *(int32 **)(stage + 0x94) + index * 3;
 }
 
 /* ==== 0x010102C8  (file offset 0x102C8)  swvCamera_GetProjectionTransformValue ======================= */
@@ -13034,86 +13042,81 @@ int32 swvObject3D_References(uint8 *object,int32 max,uint8 **out)
   return found;
 }
 
-/* ==== 0x010104F0  (file offset 0x104F0)  FUN_010104f0 ================================================ */
-/* GUESS (not yet rewritten): a MorphingMesh's morphed VertexBuffer, made again when +0xac is set: error
-   -1300 when its own buffer (swvMesh_VertexBuffer) has no positions; a new VertexBuffer at +0xb0 the first
-   time (0x78 bytes, swvVertexBuffer_Construct); then each attribute blended
-   (swvMorphingMesh_BlendAttribute) and set into it: the positions (swvVertexBuffer_SetPositionsValue), the
-   normals (attribute 2, swvVertexBuffer_SetNormalsValue), the colours (attribute 1,
-   swvVertexBuffer_SetColorsValue) and the texture coordinates (swvVertexBuffer_SetTexCoordsValue). */
-undefined4 FUN_010104f0(int param_1)
+/* ==== 0x010104F0  (file offset 0x104F0)  swvMorphingMesh_MorphedBuffer =============================== */
+/* GUESS: name. A MorphingMesh's morphed VertexBuffer (+0xb0; JSR-184 1.1, MorphingMesh: the base buffer
+   blended with the morph targets by the weights), made again when +0xac (GUESS: the weights or targets
+   changed) is set: error -1300 (IllegalStateException, swv_Throw) when its own buffer
+   (swvMesh_VertexBuffer) has no positions (+0x24); the first time a new VertexBuffer (swv_New_2(0x78),
+   swvVertexBuffer_Construct) kept at +0xb0 with a reference (+8) taken; FUN_01021f28 on the mesh; then
+   each attribute blended (swvMorphingMesh_BlendAttribute: 0 the positions, 2 the normals, 1 the colours, 3
+   and 4 the texture coordinates), held on the engine's cleanup stack while it is set (swvCleanupStack_Push
+   on swv_CleanupStack, then swvCleanupHolder_Release) and set into the morphed buffer: the positions with
+   the base's scale (+0x44) and bias (+0x38) (swvVertexBuffer_SetPositionsValue), the normals
+   (swvVertexBuffer_SetNormalsValue), the colours (swvVertexBuffer_SetColorsValue) and each unit's
+   coordinates with its scale (+0x70 + 4 a unit) and bias (+0x58 + 12 a unit)
+   (swvVertexBuffer_SetTexCoordsValue); each holder then destroyed (swvCleanupHolder_Destroy_3, 0); +0xac
+   cleared. Returns the morphed buffer. Evidence: 0x010104f0 - 0x010106c8 (`ldr r0, [r0, #0xac]` / `beq`,
+   `bl 0x01010f90`, `ldr r0, [r0, #0x24]` / `bleq 0x0102f7e0`, `mov r0, #0x78` / `bl 0x0102cbe0` / `blne
+   0x01028898` / `str r5, [r4, #0xb0]`, `ldr r1, [r5, #8]` / `add` / `str`, `bl 0x01021f28`, the `bl
+   0x0100fb34` / `bl 0x0100f8e8` / `bl 0x0101807c` triples, `bl 0x0102234c`, `bl 0x010220b0`, `bl
+   0x010209ac`, the unit loop with `stm sp, {r2, r3}` / `bl 0x0102358c`, `bl 0x01038730` after each, `bl
+   0x0102baf0` x5, `str r8, [r4, #0xac]`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
+uint8 *swvMorphingMesh_MorphedBuffer(uint8 *mesh)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  int iVar4;
-  int local_28;
-  int local_24;
-  int local_20;
-  int local_1c;
-  
-  if (*(int *)(param_1 + 0xac) != 0) {
-    iVar1 = (int)swvMesh_VertexBuffer((uint8 *)param_1);
-    if (*(int *)(iVar1 + 0x24) == 0) {
+  uint8 *base;
+  uint8 *morphed;
+  uint8 *positions;
+  uint8 *normals;
+  uint8 *colors;
+  uint8 *texCoords;
+  int32 unit;
+
+  if (*(int32 *)(mesh + 0xac) != 0) {
+    base = swvMesh_VertexBuffer(mesh);
+    if (*(int32 *)(base + 0x24) == 0)
       swv_Throw(INTEGER_MINUS_1300);
+    if (*(uint8 **)(mesh + 0xb0) == NULL) {
+      morphed = (uint8 *)swv_New_2(0x78);
+      if (morphed != NULL)
+        swvVertexBuffer_Construct(morphed);
+      *(uint8 **)(mesh + 0xb0) = morphed;
+      *(int32 *)(morphed + 8) += 1;
     }
-    if (*(int *)(param_1 + 0xb0) == 0) {
-      iVar2 = swv_New_2(0x78);
-      if (iVar2 != 0) {
-        swvVertexBuffer_Construct((uint8 *)iVar2);
-      }
-      *(int *)(param_1 + 0xb0) = iVar2;
-      *(int *)(iVar2 + 8) = *(int *)(iVar2 + 8) + 1;
+    FUN_01021f28((int)mesh);
+    positions = (uint8 *)swvMorphingMesh_BlendAttribute((int)mesh,0);
+    if (positions != NULL)
+      swvCleanupStack_Push(swv_CleanupStack(),(int32)positions);
+    swvVertexBuffer_SetPositionsValue(*(uint8 **)(mesh + 0xb0),positions,*(uint32 *)(base + 0x44),3,
+                                      (const uint32 *)(base + 0x38));
+    swvCleanupHolder_Release(&positions);
+    normals = (uint8 *)swvMorphingMesh_BlendAttribute((int)mesh,2);
+    if (normals != NULL)
+      swvCleanupStack_Push(swv_CleanupStack(),(int32)normals);
+    swvVertexBuffer_SetNormalsValue(*(uint8 **)(mesh + 0xb0),normals);
+    swvCleanupHolder_Release(&normals);
+    colors = (uint8 *)swvMorphingMesh_BlendAttribute((int)mesh,1);
+    if (colors != NULL)
+      swvCleanupStack_Push(swv_CleanupStack(),(int32)colors);
+    swvVertexBuffer_SetColorsValue(*(uint8 **)(mesh + 0xb0),colors);
+    swvCleanupHolder_Release(&colors);
+    for (unit = 0; unit < 2; unit++) {
+      texCoords = (uint8 *)swvMorphingMesh_BlendAttribute((int)mesh,unit + 3);
+      if (texCoords != NULL)
+        swvCleanupStack_Push(swv_CleanupStack(),(int32)texCoords);
+      swvVertexBuffer_SetTexCoordsValue(*(uint8 **)(mesh + 0xb0),(uint32)unit,texCoords,
+                                        *(uint32 *)(base + 0x70 + unit * 4),3,
+                                        (const uint32 *)(base + 0x58 + unit * 0xc));
+      swvCleanupHolder_Release(&texCoords);
+      swvCleanupHolder_Destroy_3(&texCoords,0);
     }
-    FUN_01021f28(param_1);
-    iVar2 = swvMorphingMesh_BlendAttribute(param_1,0);
-    local_1c = iVar2;
-    if (iVar2 != 0) {
-      uVar3 = (undefined4)swv_CleanupStack();
-      swvCleanupStack_Push((uint8 *)uVar3,iVar2);
-    } swvVertexBuffer_SetPositionsValue((uint8 *)*(undefined4 *)(param_1 + 0xb0),(uint8 *)local_1c,
-        *(undefined4 *)(iVar1 +
-    0x44),3,
-                 (const uint32 *)(iVar1 + 0x38));
-    swvCleanupHolder_Release((uint8 **)&local_1c);
-    iVar2 = swvMorphingMesh_BlendAttribute(param_1,2);
-    local_20 = iVar2;
-    if (iVar2 != 0) {
-      uVar3 = (undefined4)swv_CleanupStack();
-      swvCleanupStack_Push((uint8 *)uVar3,iVar2);
-    }
-    swvVertexBuffer_SetNormalsValue((uint8 *)*(undefined4 *)(param_1 + 0xb0),(uint8 *)local_20);
-    swvCleanupHolder_Release((uint8 **)&local_20);
-    iVar2 = swvMorphingMesh_BlendAttribute(param_1,1);
-    local_24 = iVar2;
-    if (iVar2 != 0) {
-      uVar3 = (undefined4)swv_CleanupStack();
-      swvCleanupStack_Push((uint8 *)uVar3,iVar2);
-    }
-    swvVertexBuffer_SetColorsValue((uint8 *)*(undefined4 *)(param_1 + 0xb0),(uint8 *)local_24);
-    swvCleanupHolder_Release((uint8 **)&local_24);
-    iVar2 = 0;
-    do {
-      iVar4 = swvMorphingMesh_BlendAttribute(param_1,iVar2 + 3);
-      local_28 = iVar4;
-      if (iVar4 != 0) {
-        uVar3 = (undefined4)swv_CleanupStack();
-        swvCleanupStack_Push((uint8 *)uVar3,iVar4);
-      }
-      swvVertexBuffer_SetTexCoordsValue((uint8 *)*(undefined4 *)(param_1 + 0xb0),iVar2,(uint8 *)local_28,
-                   *(undefined4 *)(iVar1 + iVar2 * 4 + 0x70),3,
-                       (const uint32 *)(iVar1 + iVar2 * 0xc + 0x58));
-      swvCleanupHolder_Release((uint8 **)&local_28);
-      swvCleanupHolder_Destroy_3((uint8 **)&local_28,0);
-      iVar2 = iVar2 + 1;
-    } while (iVar2 < 2);
-    *(undefined4 *)(param_1 + 0xac) = 0;
-    swvCleanupHolder_Destroy_3((uint8 **)&local_24,0);
-    swvCleanupHolder_Destroy_3((uint8 **)&local_20,0);
-    swvCleanupHolder_Destroy_3((uint8 **)&local_1c,0);
+    *(int32 *)(mesh + 0xac) = 0;
+    swvCleanupHolder_Destroy_3(&colors,0);
+    swvCleanupHolder_Destroy_3(&normals,0);
+    swvCleanupHolder_Destroy_3(&positions,0);
   }
-  return *(undefined4 *)(param_1 + 0xb0);
+  return *(uint8 **)(mesh + 0xb0);
 }
 
 /* ==== 0x010106F8  (file offset 0x106F8)  swvPolygonMode_Shading ====================================== */
@@ -13609,7 +13612,7 @@ uint8 *swvVertexBuffer_Array(const uint8 *buffer,int32 attribute)
    made with: a MorphingMesh blends it into its morphed buffer (+0xb0), a SkinnedMesh skins it into
    +0x100. Evidence: 0x01010f90 - 0x01010f94 (`ldr r0, [r0, #0x88]` / `bx lr`). The BREW-facing
    swvMesh_GetVertexBuffer does not call it: it asks the mesh's engine vtable +0x2c instead. Used by
-   FUN_010104f0 and swvSkinnedMesh_SkinnedBuffer. */
+   swvMorphingMesh_MorphedBuffer and swvSkinnedMesh_SkinnedBuffer. */
 uint8 *swvMesh_VertexBuffer(const uint8 *mesh)
 
 {
@@ -22151,12 +22154,12 @@ uint8 *swvRenderer_DrawRenderList(uint8 *renderer)
    +0x24) is walked as triangles. The renderer keeps three vertex slots (+0x9c4 + 0x5c each: colour +0x9c4,
    diffuse +0x9d0, specular +0x9dc, eye position +0x9e8 with its scale +0x9f4 and exponent +0x9f8, the
    screen vector +0x9fc and w +0xa04 from the position stage +0x408 (swvVertexStage_Vertex), +0xa00, the
-   normal +0xa08 (FUN_0100fdec), alpha +0xa0c, fog +0xa0d, outcode +0xa0e from +0x970, and the done flags
-   +0xa10 lit, +0xa14 projected, +0xa18 eye, +0xa1c rasterised); each new strip vertex goes into the next
-   slot. A triangle is skipped when indexed and degenerate (two equal indices), when every vertex is
-   outside one plane (the outcodes' and) while clipping is on (+0x33c) and some vertex is out (+0x340, the
-   outcodes' or), or when culled: its area is the 3x3 determinant of the homogeneous screen positions (x,
-   y, w; the edges' cross products, each operand shifted so its magnitude fits 18 bits,
+   normal +0xa08 (swvVertexStage_Normal), alpha +0xa0c, fog +0xa0d, outcode +0xa0e from +0x970, and the
+   done flags +0xa10 lit, +0xa14 projected, +0xa18 eye, +0xa1c rasterised); each new strip vertex goes into
+   the next slot. A triangle is skipped when indexed and degenerate (two equal indices), when every vertex
+   is outside one plane (the outcodes' and) while clipping is on (+0x33c) and some vertex is out (+0x340,
+   the outcodes' or), or when culled: its area is the 3x3 determinant of the homogeneous screen positions
+   (x, y, w; the edges' cross products, each operand shifted so its magnitude fits 18 bits,
    swv_CountLeadingZeros; only their sum when the three w are equal), negated for every other strip
    triangle and for the winding (mode bit 4), and the mode culls it when bit 0 is set and it is not
    negative, or, by bit 1, when it is not positive (else when it is 0). A change of the area's sign
@@ -22173,9 +22176,9 @@ uint8 *swvRenderer_DrawRenderList(uint8 *renderer)
    modes 0; without textures the colour is moved toward the fog colour by it (swv_ColourSubtract /
    swv_ColourScaleFloat), with textures it goes to the raster as a byte (* 255.0, clamped). Flat shading
    (mode bit 5): the newest slot's colour and fog copied to the others (and their raster vertices if made).
-   The texture coordinates of the three (FUN_01010148 per unit, the last first) go with them; the vertices
-   are ordered by the area's sign. A triangle that needs clipping goes to the clip vertex array (+0x10c
-   resized to 3, swvArray_SetCount; swvRenderer_MakeClipVertex, the third slot last) and
+   The texture coordinates of the three (swvVertexStage_TexCoord per unit, the last first) go with them;
+   the vertices are ordered by the area's sign. A triangle that needs clipping goes to the clip vertex
+   array (+0x10c resized to 3, swvArray_SetCount; swvRenderer_MakeClipVertex, the third slot last) and
    swvRenderer_ClipTriangle, any other to three raster vertices on the stack (0x3c bytes:
    swvVertexStage_ProjectedVertex / FUN_01017eb8, the colour << 8 at +0xc, alpha +0x18, fog +0x19,
    coordinates +0x1c on) and swv_RasterTriangle. Literals: 0x0101cd58 255.0 (FLOAT_255), 0x0101cd64 /
@@ -22486,7 +22489,7 @@ void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,ui
         if (*(int32 *)(slot + 0xa10) != 0)
           continue;
         if (lit != 0)
-          *(int32 *)(slot + 0xa08) = FUN_0100fdec((int)(renderer + 0x630),index[v]);
+          *(int32 *)(slot + 0xa08) = (int32)swvVertexStage_Normal(renderer + 0x630,index[v]);
         if (material == NULL) {
           if (*(int32 *)(renderer + 0x344) != 0) {
             bytes = *(uint8 **)(renderer + 0x374) + *(int32 *)(renderer + 0x378) * index[v];
@@ -22627,7 +22630,7 @@ void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,ui
       for (stage = *(int32 *)(renderer + 0x358) - 1; stage >= 0; stage--)
         if (*(int32 *)(renderer + 0x35c + stage * 4) != 0)
           for (v = 0; v < 3; v++) {
-            result = FUN_01010148((int)(renderer + 0x744 + stage * 0x114),index[v]);
+            result = (uint32 *)swvVertexStage_TexCoord(renderer + 0x744 + stage * 0x114,index[v]);
             clip[v][stage][0] = result[0];
             clip[v][stage][1] = result[1];
             clip[v][stage][2] = result[2];
@@ -26063,11 +26066,11 @@ void swvLight_SetColorValue(uint8 *light,uint32 color)
 
 /* ==== 0x010209AC  (file offset 0x209AC)  swvVertexBuffer_SetColorsValue ============================== */
 /* JSR-184 1.1, VertexBuffer.setColors(colors) on the VertexBuffer buffer (swvVertexBuffer_SetColors, slot
-   21, and FUN_010104f0 call it): error -1301 (IllegalArgumentException) unless the array colors (NULL
-   clears) has 1-byte components and 3 or 4 a vertex; then FUN_01023b3c with the slot +0x2c (a tail jump in
-   the binary; Ghidra had repeated its code here). Two arguments. Evidence: 0x010209ac - 0x010209f0 (`movs
-   r4, r1` / `beq`, `cmp r0, #0x1` / `bne`, `cmp r0, #0x3` / `cmpne r0, #0x4` / `beq`, `ldr r0,
-   [0x10209f4]` -1301, `add r1, r5, #0x2c` / `b 0x01023b3c`). */
+   21, and swvMorphingMesh_MorphedBuffer call it): error -1301 (IllegalArgumentException) unless the array
+   colors (NULL clears) has 1-byte components and 3 or 4 a vertex; then FUN_01023b3c with the slot +0x2c (a
+   tail jump in the binary; Ghidra had repeated its code here). Two arguments. Evidence: 0x010209ac -
+   0x010209f0 (`movs r4, r1` / `beq`, `cmp r0, #0x1` / `bne`, `cmp r0, #0x3` / `cmpne r0, #0x4` / `beq`,
+   `ldr r0, [0x10209f4]` -1301, `add r1, r5, #0x2c` / `b 0x01023b3c`). */
 void swvVertexBuffer_SetColorsValue(uint8 *buffer,uint8 *colors)
 
 {
@@ -27310,16 +27313,16 @@ void FUN_01021f28(int param_1)
 
 /* ==== 0x010220B0  (file offset 0x220B0)  swvVertexBuffer_SetNormalsValue ============================= */
 /* JSR-184 1.1, VertexBuffer.setNormals(normals) on the VertexBuffer buffer (swvVertexBuffer_SetNormals,
-   slot 19, and FUN_010104f0 call it): error -1301 (IllegalArgumentException) unless the array normals
-   (NULL clears) has 3 components a vertex; FUN_01023b3c with the slot +0x28; then the normals' scale
-   (+0x54: 1 / 127.5 for bytes, 1 / 32767.5 for 16-bit words, swv_frdiv; 1.0 without normals) and bias
-   (+0x48 .. +0x50, half the scale each, swv_fmul; 0 without normals; swv_Vec3Copy copies the three),
-   mapping the stored values to -1 .. 1, the largest positive integer to +1 and the most negative to -1, as
-   the spec asks. Two arguments: the stack words Ghidra had taken for more (the `stmdb sp!, {r1, r2, r3,
-   ...}`) are the bias's room. Evidence: 0x010220b0 - 0x01022130 (`movs r5, r1` / `ldrne r0, [r5, #0x20]` /
-   `cmpne r0, #0x3` / `blne`, `add r1, r4, #0x28` / `bl 0x01023b3c`, `ldrne r0, [0x1022138]` / `ldreq r0,
-   [0x102213c]` / `bl 0x0103f240`, `mov r1, #0x3f000000` / `bl 0x0103f604`, the three `str r0, [sp, ...]`,
-   `bl 0x010279d0`). */
+   slot 19, and swvMorphingMesh_MorphedBuffer call it): error -1301 (IllegalArgumentException) unless the
+   array normals (NULL clears) has 3 components a vertex; FUN_01023b3c with the slot +0x28; then the
+   normals' scale (+0x54: 1 / 127.5 for bytes, 1 / 32767.5 for 16-bit words, swv_frdiv; 1.0 without
+   normals) and bias (+0x48 .. +0x50, half the scale each, swv_fmul; 0 without normals; swv_Vec3Copy copies
+   the three), mapping the stored values to -1 .. 1, the largest positive integer to +1 and the most
+   negative to -1, as the spec asks. Two arguments: the stack words Ghidra had taken for more (the `stmdb
+   sp!, {r1, r2, r3, ...}`) are the bias's room. Evidence: 0x010220b0 - 0x01022130 (`movs r5, r1` / `ldrne
+   r0, [r5, #0x20]` / `cmpne r0, #0x3` / `blne`, `add r1, r4, #0x28` / `bl 0x01023b3c`, `ldrne r0,
+   [0x1022138]` / `ldreq r0, [0x102213c]` / `bl 0x0103f240`, `mov r1, #0x3f000000` / `bl 0x0103f604`, the
+   three `str r0, [sp, ...]`, `bl 0x010279d0`). */
 void swvVertexBuffer_SetNormalsValue(uint8 *buffer,uint8 *normals)
 
 {
@@ -27547,10 +27550,11 @@ void swvAnimationController_SetPositionValue(uint8 *controller,uint32 sequenceTi
    for a bias of fewer floats (length) than that (checked again as length < 3); +0x44 the scale, +0x38 ..
    +0x40 the bias (swv_CheckFloat each: -1001 for a denormal, infinite or NaN float; 0 without one); then
    FUN_01023b3c with the slot +0x24 (a tail jump in the binary; Ghidra had repeated its code here).
-   Callers: swvVertexBuffer_SetPositions (slot 26), FUN_010104f0 and swvSkinnedMesh_SkinnedBuffer (the
-   morphed and skinned buffers). Evidence: 0x0102234c - 0x010223e8 (`ldr r8, [0x10223ec]`, -1301 for every
-   check; `cmp r5, #0x0` / `ldrne r0, [r6, #0x20]` / `cmpne r0, r7` / `blgt`, `str r9, [r4, #0x44]`,
-   `streq` 0, `cmp r7, #0x3` / `bllt`, the three `bl 0x0102ed04`, `add r1, r4, #0x24` / `b 0x01023b3c`). */
+   Callers: swvVertexBuffer_SetPositions (slot 26), swvMorphingMesh_MorphedBuffer and
+   swvSkinnedMesh_SkinnedBuffer (the morphed and skinned buffers). Evidence: 0x0102234c - 0x010223e8 (`ldr
+   r8, [0x10223ec]`, -1301 for every check; `cmp r5, #0x0` / `ldrne r0, [r6, #0x20]` / `cmpne r0, r7` /
+   `blgt`, `str r9, [r4, #0x44]`, `streq` 0, `cmp r7, #0x3` / `bllt`, the three `bl 0x0102ed04`, `add r1,
+   r4, #0x24` / `b 0x01023b3c`). */
 void swvVertexBuffer_SetPositionsValue(uint8 *buffer,uint8 *positions,uint32 scale,int32 length,
                                        const uint32 *bias)
 
@@ -28671,10 +28675,10 @@ undefined4 FUN_010234bc(int param_1,int param_2,undefined4 param_3,uint param_4,
    + 0xc * index the bias (swv_CheckFloat each: -1001 for a denormal, infinite or NaN float; the third only
    for 3 components; 0 without one); then FUN_01023b3c with the slot +0x30 + 4 * index (a tail jump in the
    binary; Ghidra had repeated its code here). Callers: swvVertexBuffer_SetTexCoords (slot 28) and
-   FUN_010104f0. Evidence: 0x0102358c - 0x0102366c (`ldrcs r0, [0x1023670]` -1101 and `ldr r11,
-   [0x1023674]` -1301, `cmp r6, #0x2` / `cmpne r6, #0x3`, `cmp r4, #0x0` / `cmpne r0, r10` / `blgt`, `str
-   r0, [r9, #0x70]` from the saved r3, `streq` 0, `cmp r0, r10` / `blgt`, `cmp r6, #0x2` / `ble`, `add r1,
-   r9, #0x30` / `b 0x01023b3c`). */
+   swvMorphingMesh_MorphedBuffer. Evidence: 0x0102358c - 0x0102366c (`ldrcs r0, [0x1023670]` -1101 and `ldr
+   r11, [0x1023674]` -1301, `cmp r6, #0x2` / `cmpne r6, #0x3`, `cmp r4, #0x0` / `cmpne r0, r10` / `blgt`,
+   `str r0, [r9, #0x70]` from the saved r3, `streq` 0, `cmp r0, r10` / `blgt`, `cmp r6, #0x2` / `ble`, `add
+   r1, r9, #0x30` / `b 0x01023b3c`). */
 void swvVertexBuffer_SetTexCoordsValue(uint8 *buffer,uint32 index,uint8 *texCoords,uint32 scale,
                                        int32 length,const uint32 *bias)
 
@@ -30567,12 +30571,12 @@ undefined8 FUN_010257a8(undefined4 param_1,int param_2,undefined4 param_3,undefi
    swvFixedMatrix_TransformByte2 / swvFixedMatrix_TransformShort2 (tail jumps; they write *w, so a NULL w
    with 2 components would write at address 0: no caller does it, GUESS); 3 components:
    swvFixedMatrix_TransformBytes3 / swvFixedMatrix_TransformShorts3 with a count of 1. Ghidra had pasted
-   the four tail-jumped routines in and dropped the count. Callers: the mesh vertex routines FUN_0100fdec,
-   FUN_01010148, FUN_0101070c and swvVertexStage_Vertex (each with the mesh's VertexArray, +4; out +0x94 +
-   index * 12; w +0xb4 + index * 4 or NULL). Evidence: 0x010257fc - 0x010258cc (`cmp lr, #0` / `cmpeq r4,
-   #3` / `bne`, `cmp ip, #1` / `addne r1, r1, r2, lsl #1` / `addeq r1, r1, r2`, `bne 0x01025270` / `beq
-   0x010251ec`; `add r6, r3, #8` / `streq r5, [r6]` / `beq 0x01024d84`, `beq 0x01024e18`; `mov r3, #1` /
-   `str r3, [sp]` / `bl 0x0102501c`, `bl 0x01025104`). */
+   the four tail-jumped routines in and dropped the count. Callers: the mesh vertex routines
+   swvVertexStage_Normal, swvVertexStage_TexCoord, FUN_0101070c and swvVertexStage_Vertex (each with the
+   mesh's VertexArray, +4; out +0x94 + index * 12; w +0xb4 + index * 4 or NULL). Evidence: 0x010257fc -
+   0x010258cc (`cmp lr, #0` / `cmpeq r4, #3` / `bne`, `cmp ip, #1` / `addne r1, r1, r2, lsl #1` / `addeq
+   r1, r1, r2`, `bne 0x01025270` / `beq 0x010251ec`; `add r6, r3, #8` / `streq r5, [r6]` / `beq
+   0x01024d84`, `beq 0x01024e18`; `mov r3, #1` / `str r3, [sp]` / `bl 0x0102501c`, `bl 0x01025104`). */
 void swvVertexArray_TransformVertex(const uint8 *array,int32 index,const int32 *matrix,int32 *out,int32 *w)
 
 {
@@ -31652,7 +31656,7 @@ void swv_Vec3NormalizeFloat(uint32 *vector)
    (swv_Vec3Rescale; its length then about 0.5 .. 3.5), then the sum of the squares (64-bit signed,
    `smull` / `adds` / `adc`: MULTIPLY_SIGNED_WORDS / ADD_WORDS) shifted right 16 to 16.16, its inverse
    square root (swv_FixedInvSqrt, which reads r0 only) and each component scaled by it as swv_Vec3Scale
-   does (written inline here). Callers: FUN_0100fdec (a skinned vertex's normal after
+   does (written inline here). Callers: swvVertexStage_Normal (a skinned vertex's normal after
    swvVertexArray_TransformVertex) and the specular term FUN_01013c58 (the vertex position, with the
    local camera flag 0x200: JSR-184 1.1, PolygonMode.setLocalCameraLightingEnable). Ghidra had dropped
    swv_Vec3Rescale's argument. Evidence: 0x01026468 - 0x01026508 (`mov r4, r0` / `bl 0x0101956c`,
@@ -36849,11 +36853,11 @@ void swvCleanupHolder_Destroy_4(uint8 **holder,int32 deleting)
    (helper_free's third entry, 0x01029910; a tail jump). One instance of several (a template per held
    type): swvCleanupHolder_Destroy and _2 .. _5 are the same code, popping through swvCleanupStack_Pop or
    swv_CleanupPop. swvCleanupHolder_Release releases the holder first when the object is kept. Called by
-   swvMorphingMesh_BlendAttribute and FUN_010104f0 (four times). Evidence: 0x0102baf0 - 0x0102bb40 (`ldr
-   r0, [r0]` / `beq`, `bl 0x010171a0` with r0 the object, `ldr r0, [r4]` reloaded, `blxne r2` with r1 1,
-   `str r0, [r4]` with 0, `cmp r5, #0` / `bne 0x01029910`). Verified against the binary under emulation
-   (unicorn, the pop, the destructor and helper_free stubbed): 10,000 cases, every call, the holder and its
-   store the same, 0 mismatches. */
+   swvMorphingMesh_BlendAttribute and swvMorphingMesh_MorphedBuffer (four times). Evidence: 0x0102baf0 -
+   0x0102bb40 (`ldr r0, [r0]` / `beq`, `bl 0x010171a0` with r0 the object, `ldr r0, [r4]` reloaded, `blxne
+   r2` with r1 1, `str r0, [r4]` with 0, `cmp r5, #0` / `bne 0x01029910`). Verified against the binary
+   under emulation (unicorn, the pop, the destructor and helper_free stubbed): 10,000 cases, every call,
+   the holder and its store the same, 0 mismatches. */
 void swvCleanupHolder_Destroy_3(uint8 **holder,int32 deleting)
 
 {
@@ -49653,11 +49657,11 @@ uint8 *swvCleanupHolder_Release_4(uint8 **holder)
    gives NULL. The holder's destructor (swvCleanupHolder_Destroy_3) that follows then finds nothing. One
    instance of several (a template per held type): swvCleanupHolder_Release, _2, _3 and _4 are the same
    code, the even ones popping through swvCleanupStack_Pop directly. Called by
-   swvMorphingMesh_BlendAttribute (its new VertexArray) and FUN_010104f0 (four times, the blended arrays).
-   Evidence: 0x01038730 - 0x0103875c (`ldr r1, [r4]` / `mov r0, #0` / `popeq`, `bl 0x010171a0` with r0 the
-   object, `ldr r0, [r4]` reloaded, `str r1, [r4]` with 0). Verified against the binary under emulation
-   (unicorn, the pop stubbed): 10,000 cases, the object popped, the holder and the result the same, 0
-   mismatches. */
+   swvMorphingMesh_BlendAttribute (its new VertexArray) and swvMorphingMesh_MorphedBuffer (four times, the
+   blended arrays). Evidence: 0x01038730 - 0x0103875c (`ldr r1, [r4]` / `mov r0, #0` / `popeq`, `bl
+   0x010171a0` with r0 the object, `ldr r0, [r4]` reloaded, `str r1, [r4]` with 0). Verified against the
+   binary under emulation (unicorn, the pop stubbed): 10,000 cases, the object popped, the holder and the
+   result the same, 0 mismatches. */
 uint8 *swvCleanupHolder_Release(uint8 **holder)
 
 {

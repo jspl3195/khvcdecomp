@@ -605,7 +605,7 @@ int32 swvVertexArray_UpdateBounds(uint8 *array);   /* 0x0100F9F8 GUESS: name, se
 uint32 swv_Matrix4ScaleBound(const uint32 *matrix);   /* 0x0100FAC0 GUESS: name, see swv21brew.c */
 int swvMorphingMesh_BlendAttribute(int param_1,int param_2);   /* 0x0100FB34 GUESS: name, see swv21brew.c */
 int32 swvExternalReference_CopyURI(const uint8 *reference,int32 size,uint8 *buffer);   /* 0x0100FDB8 no Ghidra function; GUESS: name, see swv21brew.c */
-int FUN_0100fdec(int param_1,int param_2);
+int32 *swvVertexStage_Normal(uint8 *stage,int32 index);   /* 0x0100FDEC GUESS: name, see swv21brew.c */
 int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2);   /* 0x0100FE8C GUESS: name, see swv21brew.c */
 uint16 *swvImage2D_Palette(const uint8 *image);   /* 0x0100FFE4 GUESS: name, see swv21brew.c */
 int32 swvImage2D_ColourStride(const uint8 *image);   /* 0x0100FFFC GUESS: name, see swv21brew.c */
@@ -613,12 +613,12 @@ uint32 swv_ColourToRGB565(const int32 *colour);   /* 0x01010008 GUESS: name, see
 void *swvImage2D_Pixels(uint8 *image);   /* 0x01010084 GUESS: name, see swv21brew.c */
 uint32 swvAnimationController_Position(const uint8 *controller,int32 worldTime);   /* 0x01010094 JSR-184 1.1, see swv21brew.c */
 uint8 *swvVertexBuffer_GetPositionsValue(const uint8 *buffer,int32 length,uint32 *scaleBias);   /* 0x010100F0 JSR-184 1.1, see swv21brew.c */
-uint32 *FUN_01010148(int param_1,uint param_2);
+int32 *swvVertexStage_TexCoord(uint8 *stage,int32 index);   /* 0x01010148 GUESS: name, see swv21brew.c */
 undefined4 swvCamera_GetProjectionTransformValue(int param_1,int param_2,undefined4 param_3,undefined4 param_4);   /* 0x010102C8 JSR-184 1.1, see swv21brew.c */
 undefined4 swvCamera_GetProjectionParamsValue(int param_1,int param_2,undefined4 *param_3);   /* 0x01010320 JSR-184 1.1, see swv21brew.c */
 void swvRayIntersection_GetRayValue(const uint8 *ray,int32 length,uint32 *out);   /* 0x01010384 JSR-184 1.1, see swv21brew.c */
 int32 swvObject3D_References(uint8 *object,int32 max,uint8 **out);   /* 0x010103D4 JSR-184 1.1, see swv21brew.c */
-undefined4 FUN_010104f0(int param_1);
+uint8 *swvMorphingMesh_MorphedBuffer(uint8 *mesh);   /* 0x010104F0 GUESS: name, see swv21brew.c */
 int32 swvPolygonMode_Shading(const uint8 *mode);   /* 0x010106F8 GUESS: name, see swv21brew.c */
 void FUN_0101070c(int param_1,int param_2,int *param_3,undefined4 *param_4,undefined4 *param_5);
 uint32 swvAnimationController_Speed(const uint8 *controller);   /* 0x01010818 JSR-184 1.1, see swv21brew.c */

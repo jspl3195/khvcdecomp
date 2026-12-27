@@ -624,8 +624,9 @@ typedef struct SwvKeyframeSequence {
  * calls it). Its fields (GUESS: the names):
  *   +0x88             its own VertexBuffer (swvMesh_VertexBuffer)
  * Its engine vtable +0x2c gives the VertexBuffer to draw with (GUESS; swvMesh_GetVertexBuffer asks it).
- * A MorphingMesh's (FUN_010104f0, swvMorphingMesh_BlendAttribute): +0xac set when the morphed buffer must
- * be made again, +0xb0 the morphed VertexBuffer, +0xb4 the work buffer (an engine dynamic array: +0xb8 its
+ * A MorphingMesh's (swvMorphingMesh_MorphedBuffer, swvMorphingMesh_BlendAttribute): +0xac set when the
+ * morphed buffer must be made again, +0xb0 the morphed VertexBuffer, +0xb4 the work buffer (an engine
+ * dynamic array: +0xb8 its
  * items, 32-bit x.8 sums, swvMorphingMesh_AddWeighted; +0xbc their count; swvVertexArray_SetFixed stores
  * them), +0xc4 the morph targets (an engine word array, vtable 0x01002584, slot +0
  * swvMorphTargetArray_Destroy; made by the constructor swvMorphingMesh_Construct): +0xc8 the targets,
