@@ -976,7 +976,7 @@ void swvEngineState_FreeErrorHandling(void);   /* 0x010262E8 GUESS: name, see sw
 void swvEngineState_DestroyPickRecord(void);   /* 0x01026310 GUESS: name, see swv21brew.c */
 void swvEngineState_DestroyAlignmentTrackers(void);   /* 0x01026348 GUESS: name, see swv21brew.c */
 void swv_EngineShutdown(void);   /* 0x01026380 GUESS: name, see swv21brew.c */
-void FUN_010263e8(undefined4 *param_1);
+void swv_Vec3NormalizeFloat(uint32 *vector);   /* 0x010263E8 GUESS: name, see swv21brew.c */
 void swv_Vec3Normalize(int32 *vector);   /* 0x01026468 GUESS: name, see swv21brew.c */
 void swvGraphics3D_ClipViewport(uint8 *graphics);   /* 0x01026548 GUESS: name, see swv21brew.c */
 void FUN_010265fc(int param_1);
@@ -1019,7 +1019,7 @@ uint32 *swvClipVertex_Construct(uint32 *vertex);   /* 0x01027E90 GUESS: name, se
 void swvSection_Construct(uint8 *section);   /* 0x01027EC0 GUESS: name, see swv21brew.c */
 void swvByteString_Construct(uint8 *string,const uint8 *bytes,int32 length);   /* 0x01027ED4 GUESS: name, see swv21brew.c */
 int * FUN_01027eec(int *param_1);
-undefined4 * FUN_01028030(undefined4 *param_1,undefined4 *param_2);
+uint32 *swv_QuaternionFromMatrix(uint32 *quaternion,const uint32 *matrix);   /* 0x01028030 GUESS: name, see swv21brew.c */
 uint32 *swvQuaternion_SetAngleAxis(uint32 *quaternion,uint32 angle,const uint32 *axis);   /* 0x01028344 GUESS: name, see swv21brew.c */
 uint8 *swvIndexBuffer_Construct(uint8 *buffer);   /* 0x01028430 GUESS: name, see swv21brew.c */
 uint8 *swvProceduralImage_Construct(uint8 *image);   /* 0x01028464 GUESS: name, see swv21brew.c */

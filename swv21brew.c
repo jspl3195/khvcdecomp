@@ -509,8 +509,8 @@ float64 math_sin(float64 x)
    a floating-point exception. The same as kh.mod's math_sqrt (0x001009B8; kh_mod.c), compiled a little
    differently (the same calls in the same order), from which this rewrite is taken. Ghidra had read r2:r3
    as two more parameters and returned r0 only. Called by FUN_0100a02c, FUN_0100e4e8, FUN_0100f1fc,
-   swvLightEntry_Set, FUN_010146c8, FUN_0101a89c, FUN_01024338, FUN_010246a0 and FUN_01028030. Verified
-   against the binary under emulation (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap
+   swvLightEntry_Set, FUN_010146c8, FUN_0101a89c, FUN_01024338, FUN_010246a0 and swv_QuaternionFromMatrix.
+   Verified against the binary under emulation (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap
    float_raise_exception stubbed): 100,000 cases (special values, the status words, edge and random
    arguments), the result, the status word, errno and the calls the same, 0 mismatches. */
 float64 math_sqrt(float64 x)
@@ -8778,8 +8778,8 @@ uint * FUN_01009eac(int param_1,int param_2,int *param_3)
    With one target NONE (0x90) the shortest rotation taking the other axis (z, or y) to its target vector
    (GUESS: a quaternion from the cross product with that axis, as the spec's single-axis case); with both,
    the z vector (swvNode_AlignmentVector of the z reference's matrix relative to the node, normalised by
-   FUN_010263e8) is kept and y is made perpendicular to it (cross products, swv_Vec3Cross), z first as 1.1
-   says. Before: param_2 had been read as the parent. */
+   swv_Vec3NormalizeFloat) is kept and y is made perpendicular to it (cross products, swv_Vec3Cross), z
+   first as 1.1 says. Before: param_2 had been read as the parent. */
 void FUN_0100a02c(int param_1,int param_2)
 
 {
@@ -8937,11 +8937,11 @@ void FUN_0100a02c(int param_1,int param_2)
       swv_Matrix4PreMultiply((uint32 *)auStack_100,(const uint32 *)auStack_78);
     }
     swvNode_AlignmentVector((uint32 *)&uStack_10c,(uint8 *)param_1,(uint32 *)auStack_bc,iVar1);
-    FUN_010263e8(&uStack_10c);
+    swv_Vec3NormalizeFloat((uint32 *)&uStack_10c);
     swvNode_AlignmentVector((uint32 *)&local_118,(uint8 *)param_1,(uint32 *)auStack_100,iVar2);
-    FUN_010263e8(&local_118);
+    swv_Vec3NormalizeFloat((uint32 *)&local_118);
     swv_Vec3Cross((uint32 *)&local_124,(const uint32 *)&local_118,(const uint32 *)&uStack_10c);
-    FUN_010263e8(&local_124);
+    swv_Vec3NormalizeFloat((uint32 *)&local_124);
     swv_Vec3Cross((uint32 *)&local_130,(const uint32 *)&uStack_10c,(const uint32 *)&local_124);
     local_150 = local_128;
     local_118 = local_130;
@@ -8967,7 +8967,7 @@ void FUN_0100a02c(int param_1,int param_2)
     local_130 = 0;
     local_12c = 0x3f800000;
     local_15c = 0;
-    FUN_01028030(&local_178,&local_168);
+    swv_QuaternionFromMatrix((uint32 *)&local_178,(const uint32 *)&local_168);
   }
   swv_Vec4Copy(&local_34,puVar8);
   swv_QuaternionNormalize((uint32 *)&local_34);
@@ -15812,7 +15812,7 @@ void swvVertexStage_SetClipTransform(uint8 *stage,const uint8 *positions,const u
    AMBIENT, +8 cleared; the colour (+0x48, the Light's RGB +0x94, swv_ColourFromRGB) scaled by the
    intensity (swv_ColourScaleFloat); +0x7c the light's scope (+0x2c); +0, +0x84 and the exponent +0x40
    cleared, the scale +0x44 1.0. DIRECTIONAL (0x81): the direction, the matrix's z axis (words 8 to 10)
-   negated (JSR-184 1.1, Light: it shines along -z), normalised (FUN_010263e8) and made 16.16
+   negated (JSR-184 1.1, Light: it shines along -z), normalised (swv_Vec3NormalizeFloat) and made 16.16
    (FUN_010289b0) into +0x1c .. +0x24; the term routine +0 FUN_0101411c, +0xc cleared. OMNI (0x82) and SPOT
    (0x83; its direction made first, the same way): the position (words 12 to 14, divided by word 15 unless
    the matrix's classification, word 16, has bit 1; swv_frdiv) at +0x34 .. +0x3c, scaled into range by
@@ -15874,7 +15874,7 @@ int32 swvLightEntry_Set(uint8 *entry,const uint8 *light,const uint32 *modelView)
     direction[0] = modelView[8] ^ 0x80000000;
     direction[1] = modelView[9] ^ 0x80000000;
     direction[2] = modelView[10] ^ 0x80000000;
-    FUN_010263e8((undefined4 *)direction);
+    swv_Vec3NormalizeFloat(direction);
     FUN_010289b0((undefined4 *)vector,(undefined4 *)direction);
     *(uint32 *)(entry + 0x1c) = vector[0];
     *(uint32 *)(entry + 0x20) = vector[1];
@@ -15887,7 +15887,7 @@ int32 swvLightEntry_Set(uint8 *entry,const uint8 *light,const uint32 *modelView)
       direction[0] = modelView[8] ^ 0x80000000;
       direction[1] = modelView[9] ^ 0x80000000;
       direction[2] = modelView[10] ^ 0x80000000;
-      FUN_010263e8((undefined4 *)direction);
+      swv_Vec3NormalizeFloat(direction);
     }
     position[0] = modelView[12];
     position[1] = modelView[13];
@@ -18590,7 +18590,7 @@ LAB_0101610c:
                         local_178 = uVar8;
                         local_174 = uVar5;
                         swv_Vec3Copy(auStack_16c + iVar10 * 0xc,&local_178);
-                        FUN_010263e8(auStack_16c + iVar10 * 0xc);
+                        swv_Vec3NormalizeFloat((uint32 *)(auStack_16c + iVar10 * 0xc));
                         iVar10 = iVar10 + 1;
                       } while (iVar10 < 3);
                       swv_Vec3Subtract((uint32 *)&local_178,
@@ -18611,7 +18611,7 @@ LAB_0101610c:
                       swv_vec_dtor((uint8 *)local_5c,(uint8 *)local_50,-12,
                                    ADDRESS_OF_swvVec3_Destroy_OFFSET_2 + 0x1016598);
                     }
-                    FUN_010263e8(&local_148);
+                    swv_Vec3NormalizeFloat((uint32 *)&local_148);
                     swv_Vec3Copy(*(int *)(param_2 + 0x34) + 0x28,&local_148);
                   }
                 }
@@ -32581,25 +32581,25 @@ void swv_EngineShutdown(void)
   }
 }
 
-/* ==== 0x010263E8  (file offset 0x263E8)  FUN_010263e8 ================================================ */
-void FUN_010263e8(undefined4 *param_1)
+/* ==== 0x010263E8  (file offset 0x263E8)  swv_Vec3NormalizeFloat ====================================== */
+/* GUESS: name. Normalizes a 3-vector of float bits in place (the float counterpart of the 16.16
+   swv_Vec3Normalize): each component multiplied by swv_InvSqrt(x x + y y + z z) (the squares summed in
+   that order; no check for a zero vector). Callers: the alignment (FUN_0100a02c), the light entries
+   (swvLightEntry_Set), FUN_01015ce8 (twice) and swvQuaternion_SetAngleAxis. Evidence: 0x010263e8 -
+   0x01026460 (`ldr r0, [r0]` / `mov r1, r0` / `bl 0x0103f604`, the two `bl 0x0103f604` / `bl 0x0103eee8`,
+   `bl 0x0102f3e4`, the three `bl 0x0103f604` / `str`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void swv_Vec3NormalizeFloat(uint32 *vector)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  
-  uVar1 = swv_fmul(*param_1,*param_1);
-  uVar2 = swv_fmul(param_1[1],param_1[1]);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_1[2],param_1[2]);
-  uVar1 = swv_InvSqrt(swv_fadd(uVar2,uVar1));   /* Ghidra had dropped it */
-  uVar2 = swv_fmul(*param_1,uVar1);
-  *param_1 = uVar2;
-  uVar2 = swv_fmul(param_1[1],uVar1);
-  param_1[1] = uVar2;
-  uVar1 = swv_fmul(param_1[2],uVar1);
-  param_1[2] = uVar1;
-  return;
+  uint32 scale;
+
+  scale = swv_fmul(vector[0],vector[0]);
+  scale = swv_fadd(swv_fmul(vector[1],vector[1]),scale);
+  scale = swv_InvSqrt(swv_fadd(swv_fmul(vector[2],vector[2]),scale));
+  vector[0] = swv_fmul(vector[0],scale);
+  vector[1] = swv_fmul(vector[1],scale);
+  vector[2] = swv_fmul(vector[2],scale);
 }
 
 /* ==== 0x01026468  (file offset 0x26468)  swv_Vec3Normalize =========================================== */
@@ -34053,126 +34053,81 @@ int * FUN_01027eec(int *param_1)
   return param_1;
 }
 
-/* ==== 0x01028030  (file offset 0x28030)  FUN_01028030 ================================================ */
-undefined4 * FUN_01028030(undefined4 *param_1,undefined4 *param_2)
+/* ==== 0x01028030  (file offset 0x28030)  swv_QuaternionFromMatrix ==================================== */
+/* GUESS: name. A rotation matrix's quaternion (x, y, z, w: float bits; the matrix column-major, element
+   (i, j) at [4 j + i]), the usual trace method: with quaternion NULL a new one is allocated
+   (helper_malloc(0x10); NULL returned when that fails). With the trace t = 1 + m00 + m11 + m22 above
+   WORD_HEXADECIMAL_377BA882 (GUESS: an epsilon; swv_fcmp_b, common.h's FLOAT_GT): s = swv_InvSqrt(t) / 2,
+   w = 0.25 / s (swv_frdiv), x = (m21 - m12) s, y = (m02 - m20) s, z = (m10 - m01) s. Otherwise by the
+   largest diagonal element (m00 above both others, else m11 above m22, else m22): S = 2 sqrt(1 + that one
+   - the other two) (swv_f2d, math_sqrt, swv_d2f), that component S / 4, the other two the matching
+   off-diagonal sums times 1 / S, and w the difference times 1 / S: (m02 - m20) for m11 as the trace case,
+   but (m12 - m21) for m00 and (m01 - m10) for m22, the reverse of the trace case's signs (as the binary).
+   Returns quaternion. Only Node.align (FUN_0100a02c) calls it. Evidence: 0x01028030 - 0x0102833c (`movs
+   r4, r0` / `bne`, `mov r0, #0x10` / `bl 0x0102cbf8`, `ldr r0, [r5]` / `bl 0x0103eee8` (1.0) / `bl
+   0x0103eee8` / `bl 0x0103eee8`, `ldr r1, [pc, #0x29c]` (the literal 0x01028340) / `bl 0x0103f534` /
+   `bls`, `bl 0x0102f3e4` / `mov r1, #0x3f000000` / `bl 0x0103f604` / `mov r1, sb` / `bl 0x0103f240`, the
+   three `bl 0x0103f534` (`blhi`) / `bls`, each case's `bl 0x0103ee80` / `bl 0x01000810` / `bl 0x0103d3d4`
+   / `mov r1, sl` / `bl 0x0103f604` / `bl 0x0103f240`, its `ldr r1, [r5, #4]` / `ldr r0, [r6]` / `bl
+   0x0103f064`, `mov r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases with the others of its round, the same. */
+uint32 *swv_QuaternionFromMatrix(uint32 *quaternion,const uint32 *matrix)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  undefined4 *puVar3;
-  undefined4 *puVar4;
-  undefined4 uVar5;
-  undefined1 uVar6;
-  undefined1 in_CY;
-  
-  puVar3 = param_2 + 4;
-  puVar4 = param_2 + 8;
-  if (param_1 == (undefined4 *)0x0) {
-    param_1 = helper_malloc(0x10);
-    if (param_1 == (undefined4 *)0x0) {
-      return (undefined4 *)0x0;
-    }
+  uint32 trace;
+  uint32 scale;
+  uint32 inverse;
+
+  if (quaternion == NULL) {
+    quaternion = (uint32 *)helper_malloc(0x10);
+    if (quaternion == NULL)
+      return NULL;
   }
-  uVar6 = 0;
-  uVar1 = param_2[10];
-  uVar5 = param_2[5];
-  uVar2 = swv_fadd(*param_2,0x3f800000);
-  uVar2 = swv_fadd(uVar2,uVar5);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  swv_fcmp_b(uVar1,WORD_HEXADECIMAL_377BA882);
-  if (!(bool)in_CY || (bool)uVar6) {
-    swv_fcmp_b(*param_2,param_2[5]);
-    if ((bool)in_CY && !(bool)uVar6) {
-      swv_fcmp_b(*param_2,param_2[10]);
-    }
-    if (!(bool)in_CY || (bool)uVar6) {
-      swv_fcmp_b(param_2[5],param_2[10]);
-      if (!(bool)in_CY || (bool)uVar6) {
-        uVar1 = param_2[5];
-        uVar5 = *param_2;
-        uVar2 = swv_fadd(param_2[10],0x3f800000);
-        uVar2 = swv_fsub(uVar2,uVar5);
-        uVar1 = swv_d2f(math_sqrt(swv_f2d(swv_fsub(uVar2,uVar1))));
-        uVar1 = swv_fmul(uVar1,0x40000000);
-        uVar2 = swv_frdiv(uVar1,0x3f800000);
-        uVar5 = swv_fadd(param_2[2],*puVar4);
-        uVar5 = swv_fmul(uVar5,uVar2);
-        *param_1 = uVar5;
-        uVar5 = swv_fadd(param_2[6],param_2[9]);
-        uVar5 = swv_fmul(uVar5,uVar2);
-        param_1[1] = uVar5;
-        uVar1 = swv_fmul(uVar1,0x3e800000);
-        param_1[2] = uVar1;
-        uVar1 = swv_fsub(*puVar3,param_2[1]);
-        uVar1 = swv_fmul(uVar1,uVar2);
-        param_1[3] = uVar1;
-      }
-      else {
-        uVar1 = param_2[10];
-        uVar5 = *param_2;
-        uVar2 = swv_fadd(param_2[5],0x3f800000);
-        uVar2 = swv_fsub(uVar2,uVar5);
-        uVar1 = swv_d2f(math_sqrt(swv_f2d(swv_fsub(uVar2,uVar1))));
-        uVar1 = swv_fmul(uVar1,0x40000000);
-        uVar2 = swv_frdiv(uVar1,0x3f800000);
-        uVar5 = swv_fadd(param_2[1],*puVar3);
-        uVar5 = swv_fmul(uVar5,uVar2);
-        *param_1 = uVar5;
-        uVar1 = swv_fmul(uVar1,0x3e800000);
-        param_1[1] = uVar1;
-        uVar1 = swv_fadd(param_2[6],param_2[9]);
-        uVar1 = swv_fmul(uVar1,uVar2);
-        param_1[2] = uVar1;
-        uVar1 = swv_fsub(*puVar4,param_2[2]);
-        uVar1 = swv_fmul(uVar1,uVar2);
-        param_1[3] = uVar1;
-      }
-    }
-    else {
-      uVar1 = param_2[10];
-      uVar5 = param_2[5];
-      uVar2 = swv_fadd(*param_2,0x3f800000);
-      uVar2 = swv_fsub(uVar2,uVar5);
-      uVar1 = swv_d2f(math_sqrt(swv_f2d(swv_fsub(uVar2,uVar1))));
-      uVar1 = swv_fmul(uVar1,0x40000000);
-      uVar2 = swv_frdiv(uVar1,0x3f800000);
-      uVar1 = swv_fmul(uVar1,0x3e800000);
-      *param_1 = uVar1;
-      uVar1 = swv_fadd(param_2[1],*puVar3);
-      uVar1 = swv_fmul(uVar1,uVar2);
-      param_1[1] = uVar1;
-      uVar1 = swv_fadd(param_2[2],*puVar4);
-      uVar1 = swv_fmul(uVar1,uVar2);
-      param_1[2] = uVar1;
-      uVar1 = swv_fsub(param_2[9],param_2[6]);
-      uVar1 = swv_fmul(uVar1,uVar2);
-      param_1[3] = uVar1;
-    }
+  trace = swv_fadd(swv_fadd(swv_fadd(matrix[0],0x3f800000),matrix[5]),matrix[10]);
+  if ((swv_fcmp_b(trace,WORD_HEXADECIMAL_377BA882), FLOAT_GT(trace,WORD_HEXADECIMAL_377BA882))) {
+    scale = swv_fmul(swv_InvSqrt(trace),0x3f000000);
+    quaternion[3] = swv_frdiv(scale,0x3e800000);
+    quaternion[0] = swv_fmul(swv_fsub(matrix[6],matrix[9]),scale);
+    quaternion[1] = swv_fmul(swv_fsub(matrix[8],matrix[2]),scale);
+    quaternion[2] = swv_fmul(swv_fsub(matrix[1],matrix[4]),scale);
+  }
+  else if ((swv_fcmp_b(matrix[0],matrix[5]), FLOAT_GT(matrix[0],matrix[5])) &&
+           (swv_fcmp_b(matrix[0],matrix[10]), FLOAT_GT(matrix[0],matrix[10]))) {
+    scale = swv_fsub(swv_fsub(swv_fadd(matrix[0],0x3f800000),matrix[5]),matrix[10]);
+    scale = swv_fmul(swv_d2f(math_sqrt(swv_f2d(scale))),0x40000000);
+    inverse = swv_frdiv(scale,0x3f800000);
+    quaternion[0] = swv_fmul(scale,0x3e800000);
+    quaternion[1] = swv_fmul(swv_fadd(matrix[1],matrix[4]),inverse);
+    quaternion[2] = swv_fmul(swv_fadd(matrix[2],matrix[8]),inverse);
+    quaternion[3] = swv_fmul(swv_fsub(matrix[9],matrix[6]),inverse);
+  }
+  else if ((swv_fcmp_b(matrix[5],matrix[10]), FLOAT_GT(matrix[5],matrix[10]))) {
+    scale = swv_fsub(swv_fsub(swv_fadd(matrix[5],0x3f800000),matrix[0]),matrix[10]);
+    scale = swv_fmul(swv_d2f(math_sqrt(swv_f2d(scale))),0x40000000);
+    inverse = swv_frdiv(scale,0x3f800000);
+    quaternion[0] = swv_fmul(swv_fadd(matrix[1],matrix[4]),inverse);
+    quaternion[1] = swv_fmul(scale,0x3e800000);
+    quaternion[2] = swv_fmul(swv_fadd(matrix[6],matrix[9]),inverse);
+    quaternion[3] = swv_fmul(swv_fsub(matrix[8],matrix[2]),inverse);
   }
   else {
-    uVar1 = swv_InvSqrt(uVar1);
-    uVar1 = swv_fmul(uVar1,0x3f000000);
-    uVar2 = swv_frdiv(uVar1,0x3e800000);
-    param_1[3] = uVar2;
-    uVar2 = swv_fsub(param_2[6],param_2[9]);
-    uVar2 = swv_fmul(uVar2,uVar1);
-    *param_1 = uVar2;
-    uVar2 = swv_fsub(*puVar4,param_2[2]);
-    uVar2 = swv_fmul(uVar2,uVar1);
-    param_1[1] = uVar2;
-    uVar2 = swv_fsub(param_2[1],*puVar3);
-    uVar1 = swv_fmul(uVar2,uVar1);
-    param_1[2] = uVar1;
+    scale = swv_fsub(swv_fsub(swv_fadd(matrix[10],0x3f800000),matrix[0]),matrix[5]);
+    scale = swv_fmul(swv_d2f(math_sqrt(swv_f2d(scale))),0x40000000);
+    inverse = swv_frdiv(scale,0x3f800000);
+    quaternion[0] = swv_fmul(swv_fadd(matrix[2],matrix[8]),inverse);
+    quaternion[1] = swv_fmul(swv_fadd(matrix[6],matrix[9]),inverse);
+    quaternion[2] = swv_fmul(scale,0x3e800000);
+    quaternion[3] = swv_fmul(swv_fsub(matrix[4],matrix[1]),inverse);
   }
-  return param_1;
+  return quaternion;
 }
 
 /* ==== 0x01028344  (file offset 0x28344)  swvQuaternion_SetAngleAxis ================================== */
 /* GUESS: name. The quaternion of a rotation by angle (radians, float bits) about axis (3 floats): for a
    NULL quaternion a new one of 16 bytes (helper_malloc; NULL returned when that fails); the half angle
    (angle times 2^28 times 2^-29, two swv_fmul) made a double (swv_f2d), w its cosine and the axis, copied
-   and normalized (FUN_010263e8), times its sine (math_sin / math_cos, each made a float by swv_d2f);
-   returns the quaternion (x, y, z, w). Used by JSR-184 1.1, Transform.postRotate
+   and normalized (swv_Vec3NormalizeFloat), times its sine (math_sin / math_cos, each made a float by
+   swv_d2f); returns the quaternion (x, y, z, w). Used by JSR-184 1.1, Transform.postRotate
    (swvTransform_PostRotate), the Transformable orientation setters and the M3G reader's orientation.
    Evidence: 0x01028344 - 0x0102842c (`movs r4, r0` / `bne`, `mov r0, #0x10` / `bl 0x0102cbf8`, `mov r1,
    #0x4e000000` / `bl 0x0103f604`, `mov r1, #0x30800000` / `bl 0x0103f604`, `bl 0x0103ee80`, `bl
@@ -34200,7 +34155,7 @@ uint32 *swvQuaternion_SetAngleAxis(uint32 *quaternion,uint32 angle,const uint32 
   direction[0] = axis[0];
   direction[1] = axis[1];
   direction[2] = axis[2];
-  FUN_010263e8((undefined4 *)direction);
+  swv_Vec3NormalizeFloat(direction);
   direction[0] = swv_fmul(direction[0],sine);
   direction[1] = swv_fmul(direction[1],sine);
   direction[2] = swv_fmul(direction[2],sine);
@@ -41887,7 +41842,7 @@ uint FUN_0102f264(undefined4 param_1)
    the first guess y = magic - (x >> 1) (an arithmetic shift of the bits), then two Newton steps y = (3 - x
    y y) / 2 y (swv_fmul, swv_frsb with FLOAT_3, swv_fmul by 0.5), the last multiply a tail jump. Ghidra had
    pasted swv_fmul's code here and read a work register as a fourth argument. Callers:
-   swv_QuaternionNormalize and FUN_010263e8 and FUN_01028030 (GUESS: vector normalizations). Evidence:
+   swv_QuaternionNormalize, swv_Vec3NormalizeFloat and swv_QuaternionFromMatrix. Evidence:
    0x0102f3e4 - 0x0102f458 (`ldr r0, [pc, #0x68]` (the literal 0x0102f45c) / `sub r4, r0, r5, asr #1`, the
    two `bl 0x0103f604` / `bl 0x0103f604` / `bl 0x0103f030` (3.0, the literal 0x0102f460) / `mov r7,
    #0x3f000000` / `bl 0x0103f604` / `bl 0x0103f604`, `b 0x0103f604`). Verified against the binary under
