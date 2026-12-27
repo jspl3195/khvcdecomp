@@ -426,7 +426,7 @@ int32 swvArchive_Open(SwvExtObject *archive,const char *path);   /* 0x01004380 G
 int32 swvArchive_OpenEntry(SwvExtObject *archive,const char *name,uint32 *size,SwvExtObject **ppEntry);   /* 0x01004638 GUESS: name, see swv21brew.c */
 int32 swvSkin_BoneSetsEqual(uint8 *mesh,const uint16 *a,const uint16 *b);   /* 0x010047B0 GUESS: name, see swv21brew.c */
 uint8 *swv_AssignReference(uint8 *old,uint8 *object);   /* 0x01004848 GUESS: name, see swv21brew.c */
-int FUN_0100486c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+int32 swvM3GReader_InitObjectTable(uint8 *reader);   /* 0x0100486C GUESS: name, see swv21brew.c */
 uint8 *swvNode_TransformTo(uint8 *node,uint8 *target,uint32 *matrix);   /* 0x010048E4 GUESS: name, see swv21brew.c */
 void FUN_01004a68(int param_1,int *param_2,int *param_3,int *param_4,int *param_5);
 void swv_SetupFlatDither(uint8 *raster);   /* 0x01004B54 GUESS: name, see swv21brew.c */
@@ -740,8 +740,8 @@ void swvTransformable_PreRotateQuaternion(uint8 *transformable,const uint32 *qua
 int32 swv_Vec3ScaleDown(int32 *vector);   /* 0x01017894 GUESS: name, see swv21brew.c */
 void swvSkin_BuildBoneSets(uint8 *mesh);   /* 0x0101790C GUESS: name, see swv21brew.c */
 int32 swvM3GReader_ReadHeaderObject(uint8 *reader);   /* 0x01017B00 GUESS: name, see swv21brew.c */
-int FUN_01017bc4(int param_1);
-bool FUN_01017ccc(int param_1);
+int32 swvM3GReader_ReadObject(uint8 *reader);   /* 0x01017BC4 GUESS: name, see swv21brew.c */
+int32 swvM3GReader_ReadExternalReferenceObject(uint8 *reader);   /* 0x01017CCC GUESS: name, see swv21brew.c */
 void FUN_01017dc4(int param_1,int *param_2,int *param_3);
 void FUN_01017eb8(int param_1,int *param_2,int *param_3,int param_4);
 int FUN_01018018(undefined4 param_1,int param_2);

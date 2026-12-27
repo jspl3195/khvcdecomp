@@ -3023,7 +3023,7 @@ int32 swvObject3D_AnimateValue(uint8 *object,int32 worldTime,int32 pass)
         /* engine virtual call, slot +0x1c: the property set (this, the property, the component count, the
            values): by the object's class, from the static engine vtables: SetAnimatedValue (swv_types.h
            lists each class's); the renderer's (0x01002398) swvRenderer_BindLights, the M3G reader's
-           (0x01002410) FUN_0100486c */
+           (0x01002410) swvM3GReader_InitObjectTable */
         (*(code *)(*(int32 *)(vtable + 0x1c) + vtable))(object,property,components,buffer);
       }
     }
@@ -3044,11 +3044,12 @@ int32 swvObject3D_AnimateValue(uint8 *object,int32 worldTime,int32 pass)
    with a word store, one copy per array class. Its own r2 / r3 are not read: Ghidra had added them. No
    result (r0 is the item address): void. Its callers add one flag per object table entry: 1 (the word at
    0x01040134) for the header object, 0 (the word at 0x01040138) for the null entry and every object read
-   (FUN_0100486c, swvM3GReader_ReadHeaderObject, FUN_01017bc4, FUN_01017ccc). Evidence: 0x0100400c -
-   0x01004068 (`ldr r0, [r0, #8]` / `ldr r1, [r4, #0xc]` / `cmp` / `bne`, `add r0, r0, #1` / `bl
-   0x0102df78`, `ldr r2, [r0, #4]` / `add r3, r2, r0` / `blx r3`, `add r1, r0, #1` / `str r1, [r4, #8]`,
-   `add r0, r1, r0, lsl #2` / `ldr r1, [r5]` / `str r1, [r0]`). Verified against the binary under emulation
-   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+   (swvM3GReader_InitObjectTable, swvM3GReader_ReadHeaderObject, swvM3GReader_ReadObject,
+   swvM3GReader_ReadExternalReferenceObject). Evidence: 0x0100400c - 0x01004068 (`ldr r0, [r0, #8]` / `ldr
+   r1, [r4, #0xc]` / `cmp` / `bne`, `add r0, r0, #1` / `bl 0x0102df78`, `ldr r2, [r0, #4]` / `add r3, r2,
+   r0` / `blx r3`, `add r1, r0, #1` / `str r1, [r4, #8]`, `add r0, r1, r0, lsl #2` / `ldr r1, [r5]` / `str
+   r1, [r0]`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the
+   others of its round, the same. */
 void swvReferencedFlagArray_Append(uint8 *array,const uint32 *value)
 
 {
@@ -3072,11 +3073,12 @@ void swvReferencedFlagArray_Append(uint8 *array,const uint32 *value)
    Ghidra had passed two more, phantom); then the word stored at the count, which is incremented. The same
    code as swvByteArray_Append with a word store, one copy per array class. Its own r2 / r3 are not read:
    Ghidra had added them. No result (r0 is the item address): void. Callers: swvM3GReader_CollectRoots (the
-   reader +0xc0, the unreferenced object indices) and FUN_01017ccc (+0xd0, the external reference's index).
-   Evidence: 0x0100406c - 0x010040c8 (`ldr r0, [r0, #8]` / `ldr r1, [r4, #0xc]` / `cmp` / `bne`, `add r0,
-   r0, #1` / `bl 0x0102df78`, `ldr r2, [r0, #4]` / `add r3, r2, r0` / `blx r3`, `add r1, r0, #1` / `str r1,
-   [r4, #8]`, `add r0, r1, r0, lsl #2` / `ldr r1, [r5]` / `str r1, [r0]`). Verified against the binary
-   under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+   reader +0xc0, the unreferenced object indices) and swvM3GReader_ReadExternalReferenceObject (+0xd0, the
+   external reference's index). Evidence: 0x0100406c - 0x010040c8 (`ldr r0, [r0, #8]` / `ldr r1, [r4,
+   #0xc]` / `cmp` / `bne`, `add r0, r0, #1` / `bl 0x0102df78`, `ldr r2, [r0, #4]` / `add r3, r2, r0` / `blx
+   r3`, `add r1, r0, #1` / `str r1, [r4, #8]`, `add r0, r1, r0, lsl #2` / `ldr r1, [r5]` / `str r1, [r0]`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of
+   its round, the same. */
 void swvIntArray_Append(uint8 *array,const uint32 *value)
 
 {
@@ -3126,12 +3128,12 @@ void swvByteArray_Append(uint8 *array,const uint8 *value)
    r0 the array, r1 the new capacity, r2 the count; Ghidra had passed two more, phantom); then the word
    stored at the count, which is incremented. The same code as swvByteArray_Append with a word store, one
    copy per array class. Its own r2 / r3 are not read: Ghidra had added them. No result (r0 is the item
-   address): void. Its callers add the null entry (0) and every object read (FUN_0100486c,
-   swvM3GReader_ReadHeaderObject, FUN_01017bc4, FUN_01017ccc). Evidence: 0x0100412c - 0x01004188 (`ldr r0,
-   [r0, #8]` / `ldr r1, [r4, #0xc]` / `cmp` / `bne`, `add r0, r0, #1` / `bl 0x0102df78`, `ldr r2, [r0, #4]`
-   / `add r3, r2, r0` / `blx r3`, `add r1, r0, #1` / `str r1, [r4, #8]`, `add r0, r1, r0, lsl #2` / `ldr
-   r1, [r5]` / `str r1, [r0]`). Verified against the binary under emulation (unicorn, callees stubbed):
-   3,000 cases with the others of its round, the same. */
+   address): void. Its callers add the null entry (0) and every object read (swvM3GReader_InitObjectTable,
+   swvM3GReader_ReadHeaderObject, swvM3GReader_ReadObject, swvM3GReader_ReadExternalReferenceObject).
+   Evidence: 0x0100412c - 0x01004188 (`ldr r0, [r0, #8]` / `ldr r1, [r4, #0xc]` / `cmp` / `bne`, `add r0,
+   r0, #1` / `bl 0x0102df78`, `ldr r2, [r0, #4]` / `add r3, r2, r0` / `blx r3`, `add r1, r0, #1` / `str r1,
+   [r4, #8]`, `add r0, r1, r0, lsl #2` / `ldr r1, [r5]` / `str r1, [r0]`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
 void swvM3GObjectTable_Append(uint8 *array,const uint32 *value)
 
 {
@@ -3502,27 +3504,33 @@ uint8 *swv_AssignReference(uint8 *old,uint8 *object)
   return object;
 }
 
-/* ==== 0x0100486C  (file offset 0x0486C)  FUN_0100486c ================================================ */
-int FUN_0100486c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x0100486C  (file offset 0x0486C)  swvM3GReader_InitObjectTable ================================ */
+/* GUESS: name. The M3G reader's slot +0x1c (vtable 0x01002410; FUN_010157e8 calls it in step 2 of a load):
+   while the reader is idle (its state +0x70 is 0 or 1; the result, 1 - the state, else 0) and the object
+   table +0xa0 is still empty (its count +0xa8 is 0), sizes the object table and the referenced flags +0xb0
+   for 32 entries each (FUN_0101d554) and appends the null entry, index 0 (M3G file format section 10.1:
+   ObjectIndex 0 is the null reference): 0 to the table (swvM3GObjectTable_Append) and the 0 at 0x01040138
+   to the flags (swvReferencedFlagArray_Append). Its r1 .. r3 are not read: Ghidra had added them (the 0 it
+   stores went into the stack slot of r3, pushed for alignment). Evidence: 0x0100486c - 0x010048dc (`ldr
+   r0, [r0, #0x70]` / `rsbs r5, r0, #1` / `movlo r5, #0`, `ldr r0, [r4, #0xa8]` / `cmp r0, #0` / `bne`,
+   `mov r1, #0x20` / `bl 0x0101d554` twice, `mov r0, #0` / `str r0, [sp, #4]` / `bl 0x0100412c`, `add r1,
+   pc, r1` / `bl 0x0100400c`, `mov r0, r5`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
+int32 swvM3GReader_InitObjectTable(uint8 *reader)
 
 {
-  int iVar1;
-  undefined4 local_14;
-  
-  iVar1 = 1 - *(uint *)(param_1 + 0x70);
-  if (1 < *(uint *)(param_1 + 0x70)) {
-    iVar1 = 0;
+  uint32 state = *(uint32 *)(reader + 0x70);
+  int32 idle = state <= 1 ? (int32)(1 - state) : 0;
+  uint32 entry;
+
+  if (idle != 0 && *(int32 *)(reader + 0xa8) == 0) {
+    FUN_0101d554((int *)(reader + 0xa0),0x20);
+    FUN_0101d554((int *)(reader + 0xb0),0x20);
+    entry = 0;
+    swvM3GObjectTable_Append(reader + 0xa0,&entry);
+    swvReferencedFlagArray_Append(reader + 0xb0,(const uint32 *)(DATA_AT_01040138_OFFSET + 0x10048d4));
   }
-  if ((iVar1 != 0) && (*(int *)(param_1 + 0xa8) == 0)) {
-    local_14 = param_4;
-    FUN_0101d554((int *)(param_1 + 0xa0),0x20);
-    FUN_0101d554((int *)(param_1 + 0xb0),0x20);
-    local_14 = 0;
-    swvM3GObjectTable_Append((uint8 *)(param_1 + 0xa0),(uint32 *)&local_14);
-    swvReferencedFlagArray_Append((uint8 *)(param_1 + 0xb0),
-                                  (const uint32 *)(DATA_AT_01040138_OFFSET + 0x10048d4));
-  }
-  return iVar1;
+  return idle;
 }
 
 /* ==== 0x010048E4  (file offset 0x048E4)  swvNode_TransformTo ========================================= */
@@ -7987,11 +7995,11 @@ void swvRenderer_CopyDepthImage(uint8 *renderer,int32 x,int32 y,int32 width,int3
    (the external reference) the one at +0x78, each a tail jump, its result returned; any other type gives
    NULL. A type below 0x1d without a routine (0, the header, and the types not registered) would jump to 0.
    Callers: every swv_Create_<Class> (swvFactory_New(1) the AnimationController ..) and the M3G reader's
-   FUN_01017bc4 (a record's type, and 0xff). Ghidra had made it void. Evidence: 0x01009860 - 0x010098a0
-   (`bl 0x0102ecec` / `mov r1, r0` / `mov r0, #0`, `cmp r4, #0x1d` / `ldrlt r0, [r1]` / `addlt r0, r0, r4,
-   lsl #2` / `ldrlt r0, [r0, #4]` / `bxlt r0`, `cmp r4, #0xff` / `ldreq r0, [r1]` / `ldreq r0, [r0, #0x78]`
-   / `bxeq r0`, `pop {r4, pc}` with r0 0). Verified against the binary under emulation (unicorn, callees
-   stubbed): 4,000 cases with the others of its round, the same. */
+   swvM3GReader_ReadObject (a record's type, and 0xff). Ghidra had made it void. Evidence: 0x01009860 -
+   0x010098a0 (`bl 0x0102ecec` / `mov r1, r0` / `mov r0, #0`, `cmp r4, #0x1d` / `ldrlt r0, [r1]` / `addlt
+   r0, r0, r4, lsl #2` / `ldrlt r0, [r0, #4]` / `bxlt r0`, `cmp r4, #0xff` / `ldreq r0, [r1]` / `ldreq r0,
+   [r0, #0x78]` / `bxeq r0`, `pop {r4, pc}` with r0 0). Verified against the binary under emulation
+   (unicorn, callees stubbed): 4,000 cases with the others of its round, the same. */
 uint8 *swvFactory_New(int32 type)
 
 {
@@ -11966,10 +11974,10 @@ uint8 *swvMesh_New(void)
 
 /* ==== 0x0100EB34  (file offset 0x0EB34)  swvExternalReference_New ==================================== */
 /* GUESS: name. The factory's type 255 entry (swvFactory_New jumps through its table's +0x78): makes a
-   native External Reference, swv_New_2(0x24) (r1 set to 0, which swv_New_2 does not read) and, when
-   that is not NULL, swvExternalReference_Construct; returns it. FUN_01017ccc then reads its record with
-   swvM3G_ReadExternalReference. Evidence: 0x0100eb34 - 0x0100eb54 (`mov r1, #0` / `mov r0, #0x24` / `bl
-   0x0102cbe0`, `movs r4, r0` / `blne 0x010293e4`, `mov r0, r4`). */
+   native External Reference, swv_New_2(0x24) (r1 set to 0, which swv_New_2 does not read) and, when that
+   is not NULL, swvExternalReference_Construct; returns it. swvM3GReader_ReadExternalReferenceObject then
+   reads its record with swvM3G_ReadExternalReference. Evidence: 0x0100eb34 - 0x0100eb54 (`mov r1, #0` /
+   `mov r0, #0x24` / `bl 0x0102cbe0`, `movs r4, r0` / `blne 0x010293e4`, `mov r0, r4`). */
 uint8 *swvExternalReference_New(void)
 
 {
@@ -17973,7 +17981,7 @@ int32 swvM3GReader_Feed(uint8 *reader,int32 array,const uint8 *data,int32 offset
     case 2:
       /* engine virtual call, slot +0x1c: by the object's class, from the static engine vtables:
          SetAnimatedValue (swv_types.h lists each class's); the renderer's (0x01002398)
-         swvRenderer_BindLights, the M3G reader's (0x01002410) FUN_0100486c */
+         swvRenderer_BindLights, the M3G reader's (0x01002410) swvM3GReader_InitObjectTable */
       if ((*(code *)(*(int32 *)(*(int32 *)reader + 0x1c) + *(int32 *)reader))(reader) == 0)
         status = -10;
       else {
@@ -18114,9 +18122,9 @@ int32 swvM3GReader_Feed(uint8 *reader,int32 array,const uint8 *data,int32 offset
    state +0x70 is 0 for the type byte (+0x78; the object at +0x10 is asked for its virtual slot +8, kept at
    +0xe4), 1 to 4 for the 32-bit length (+0x74, least significant byte first; when it is below +0x34,
    swvM3GRecord_Begin prepares +0x7c), and 5 for the record itself (copied to +0x7c with
-   swvM3GRecord_Append; a whole record is handled by swvM3GReader_ReadHeaderObject, FUN_01017ccc or
-   FUN_01017bc4 by mode +0x28, then the state starts over). Returns 0 when a step fails (and stops), else
-   1, and then adds the bytes to +0x44. */
+   swvM3GRecord_Append; a whole record is handled by swvM3GReader_ReadHeaderObject,
+   swvM3GReader_ReadExternalReferenceObject or swvM3GReader_ReadObject by mode +0x28, then the state starts
+   over). Returns 0 when a step fails (and stops), else 1, and then adds the bytes to +0x44. */
 int FUN_010157e8(int param_1,uint8 *param_2,uint32 param_3)
 
 {
@@ -18179,9 +18187,9 @@ int FUN_010157e8(int param_1,uint8 *param_2,uint32 param_3)
       if (*(int *)(param_1 + 0x28) == 0)
         ok = swvM3GReader_ReadHeaderObject((uint8 *)param_1);
       else if (*(int *)(*(int *)(param_1 + 0xe0) + 0xc) != 0 && *(int *)(param_1 + 0x28) == 1)
-        ok = FUN_01017ccc(param_1);
+        ok = swvM3GReader_ReadExternalReferenceObject((uint8 *)param_1);
       else
-        ok = FUN_01017bc4(param_1);
+        ok = swvM3GReader_ReadObject((uint8 *)param_1);
       if (ok == 0)
         return 0;
       if (*(uint *)(param_1 + 0x90) < *(uint *)(param_1 + 0x88))
@@ -19632,16 +19640,17 @@ void swvSkin_BuildBoneSets(uint8 *mesh)
    returns 0, which fails the load. Inside a try frame (swv_TryPush / swv_setjmp / swv_TryArm; an error
    thrown returns 0): makes the native header (swv_New_2(0x28), swvM3GHeader_Construct), keeps it at +0xe0,
    appends 0 to the object table +0xa0 (the Header is no Object3D, yet it holds the first index, 1: section
-   10.1) and the word at 0x01040134 (1) to the list +0xb0 of referenced flags (FUN_01017bc4 and
-   FUN_01017ccc append the 0 at 0x01040138; swvM3G_ReadObjectIndex sets an object's to 1 when an
-   ObjectIndex names it; JSR-184 1.1, Loader: the root level objects returned are "those objects that are
-   not referenced by any other objects", so the Header is never one), reads the record with the header's
-   virtual slot +4 (swvM3G_ReadHeader) from the record stream +0x7c and keeps the TotalFileSize (the
-   header's +0x10) at +0x1c. Returns 1 when the header was read. r1 is set to 0 for swv_New_2, which reads
-   only r0. Evidence: 0x01017b00 - 0x01017bbc (`ldr r0, [r0, #0x78]` / `cmp r0, #0` / `ldreq r0, [r4,
-   #0xe0]` / `cmpeq r0, #0` / `moveq r6, #1`, `add r0, sp, #8` / `bl 0x01025e98` / `bl 0x01000500` / `movne
-   r6, #0`, `mov r0, #0x28` / `bl 0x0102cbe0` / `blne 0x01028758`, `str r5, [r4, #0xe0]`, `ldr r2, [r1,
-   #4]` / `blx r2`, `ldr r0, [r0, #0x10]` / `str r0, [r4, #0x1c]`, `bl 0x01026298`). */
+   10.1) and the word at 0x01040134 (1) to the list +0xb0 of referenced flags (swvM3GReader_ReadObject and
+   swvM3GReader_ReadExternalReferenceObject append the 0 at 0x01040138; swvM3G_ReadObjectIndex sets an
+   object's to 1 when an ObjectIndex names it; JSR-184 1.1, Loader: the root level objects returned are
+   "those objects that are not referenced by any other objects", so the Header is never one), reads the
+   record with the header's virtual slot +4 (swvM3G_ReadHeader) from the record stream +0x7c and keeps the
+   TotalFileSize (the header's +0x10) at +0x1c. Returns 1 when the header was read. r1 is set to 0 for
+   swv_New_2, which reads only r0. Evidence: 0x01017b00 - 0x01017bbc (`ldr r0, [r0, #0x78]` / `cmp r0, #0`
+   / `ldreq r0, [r4, #0xe0]` / `cmpeq r0, #0` / `moveq r6, #1`, `add r0, sp, #8` / `bl 0x01025e98` / `bl
+   0x01000500` / `movne r6, #0`, `mov r0, #0x28` / `bl 0x0102cbe0` / `blne 0x01028758`, `str r5, [r4,
+   #0xe0]`, `ldr r2, [r1, #4]` / `blx r2`, `ldr r0, [r0, #0x10]` / `str r0, [r4, #0x1c]`, `bl 0x01026298`).
+   */
 int32 swvM3GReader_ReadHeaderObject(uint8 *reader)
 
 {
@@ -19674,105 +19683,121 @@ int32 swvM3GReader_ReadHeaderObject(uint8 *reader)
   return ok;
 }
 
-/* ==== 0x01017BC4  (file offset 0x17BC4)  FUN_01017bc4 ================================================ */
-int FUN_01017bc4(int param_1)
+/* ==== 0x01017BC4  (file offset 0x17BC4)  swvM3GReader_ReadObject ===================================== */
+/* GUESS: name. The M3G reader's record handler for an object record (FUN_010157e8 calls it once a whole
+   record is in the record buffer +0x7c, after the header's section and the external references'). It takes
+   the record only when its ObjectType (+0x78) is 1 .. 22, or 1 .. 24 with Swerve's types allowed (+0x18,
+   swvM3GReader_Begin), and no External Reference was read (+0xd8, the count of the list +0xd0, is 0);
+   otherwise it returns 0, which fails the load. Inside a try frame (swv_TryPush / swv_setjmp / swv_TryArm;
+   an error thrown returns 0): the native object of that type made (swvFactory_New), kept in a cleanup
+   holder and pushed on the engine's cleanup stack when not NULL (swv_CleanupStack, swvCleanupStack_Push);
+   the word at +8 incremented (the reference count of its BREW interface +4, released by swv_NativeRelease
+   in swvM3GReader_Destroy; not checked for NULL); appended to the object table +0xa0
+   (swvM3GObjectTable_Append) and the 0 at 0x01040138 to the referenced flags +0xb0
+   (swvReferencedFlagArray_Append, after the holder lets it go, swvCleanupHolder_Release_2); the record
+   read with its virtual slot +4 from the record stream +0x7c; the holder destroyed
+   (swvCleanupHolder_Destroy_5) and the frame popped (swv_TryPop). Returns 1 when the object was read.
+   Evidence: 0x01017bc4 - 0x01017cc4 (`ldr r1, [r0, #0x78]` / `cmp r1, #0` / `ble`, `ldr r0, [r4, #0x18]` /
+   `moveq r0, #0x17` / `movne r0, #0x19` / `cmp r1, r0` / `bge`, `ldr r0, [r4, #0xd8]` / `moveq r5, #1`,
+   `add r0, sp, #8` / `bl 0x01025e98` / `bl 0x01000500` / `movne r5, #0`, `ldr r0, [r4, #0x78]` / `bl
+   0x01009860`, `add r0, r0, #4` / `ldr r1, [r0, #4]` / `add r1, r1, #1`, `bl 0x0100412c`, `bl 0x01038760`,
+   `bl 0x0100400c`, `ldr r2, [r1, #4]` / `blx r2`, `bl 0x0102bb44` / `bl 0x01026298`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the
+   same. */
+int32 swvM3GReader_ReadObject(uint8 *reader)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  int *piVar4;
-  int local_a0;
-  int local_9c;
-  undefined1 auStack_98 [136];
-  
-  if (0 < *(int *)(param_1 + 0x78)) {
-    if (*(int *)(param_1 + 0x18) == 0) {
-      iVar1 = 0x17;
-    }
-    else {
-      iVar1 = 0x19;
-    }
-    if ((*(int *)(param_1 + 0x78) < iVar1) && (*(int *)(param_1 + 0xd8) == 0)) {
-      iVar1 = 1;
-      goto LAB_01017c08;
-    }
-  }
-  iVar1 = 0;
-LAB_01017c08:
-  if (iVar1 != 0) {
-    iVar2 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-    if (iVar2 == 0) {
-      swv_TryArm(auStack_98);
-      iVar2 = (int)swvFactory_New(*(int32 *)(param_1 + 0x78));
-      local_9c = iVar2;
-      if (iVar2 != 0) {
-        uVar3 = (undefined4)swv_CleanupStack();
-        swvCleanupStack_Push((uint8 *)uVar3,iVar2);
-      }
-      *(int *)(local_9c + 8) = *(int *)(local_9c + 8) + 1;
-      local_a0 = local_9c;
-      swvM3GObjectTable_Append((uint8 *)(param_1 + 0xa0),(uint32 *)&local_a0);
-      piVar4 = (int *)swvCleanupHolder_Release_2((uint8 **)&local_9c);
-      swvReferencedFlagArray_Append((uint8 *)(param_1 + 0xb0),
-                                    (const uint32 *)(DATA_AT_01040138_OFFSET_2 + 0x1017c90));
+  int32 type = *(int32 *)(reader + 0x78);
+  int32 ok = type > 0 && type < (*(int32 *)(reader + 0x18) == 0 ? 0x17 : 0x19) &&
+             *(int32 *)(reader + 0xd8) == 0;
+  uint8 *holder;
+  uint8 *entry;
+  uint8 *object;
+  int32 vtable;
+  uint8 frame[136];
+
+  if (ok) {
+    if (swv_setjmp((uint32 *)swv_TryPush(frame)) == 0) {
+      swv_TryArm(frame);
+      holder = swvFactory_New(*(int32 *)(reader + 0x78));
+      if (holder != NULL)
+        swvCleanupStack_Push(swv_CleanupStack(),(int32)holder);
+      *(int32 *)(holder + 8) += 1;
+      entry = holder;
+      swvM3GObjectTable_Append(reader + 0xa0,(const uint32 *)&entry);
+      object = swvCleanupHolder_Release_2(&holder);
+      swvReferencedFlagArray_Append(reader + 0xb0,(const uint32 *)(DATA_AT_01040138_OFFSET_2 + 0x1017c90));
+      vtable = *(int32 *)object;
       /* engine virtual call, slot +0x4: the class's M3G record reader, given the record stream +0x7c
          (swvM3G_Read<Class> by ObjectType 1 .. 22: e.g. swvM3G_ReadAnimationController, vtable
          0x0100248C; swvM3G_ReadCompositingMode, 0x010022EC; swvM3G_ReadFog, 0x01002678;
          swvM3G_ReadMorphingMesh, 0x010021C4; swvM3G_ReadVertexBuffer, 0x01002210) */
-      (*(code *)(*(int *)(*piVar4 + 4) + *piVar4))(piVar4,param_1 + 0x7c);
-      swvCleanupHolder_Destroy_5((uint8 **)&local_9c,0);
+      (*(code *)(*(int32 *)(vtable + 4) + vtable))(object,reader + 0x7c);
+      swvCleanupHolder_Destroy_5(&holder,0);
       swv_TryPop();
     }
-    else {
-      iVar1 = 0;
-    }
+    else
+      ok = 0;
   }
-  return iVar1;
+  return ok;
 }
 
-/* ==== 0x01017CCC  (file offset 0x17CCC)  FUN_01017ccc ================================================ */
-bool FUN_01017ccc(int param_1)
+/* ==== 0x01017CCC  (file offset 0x17CCC)  swvM3GReader_ReadExternalReferenceObject ==================== */
+/* GUESS: name. The M3G reader's record handler for section 1 when the header says the file has external
+   references (the header's +0xc; M3G file format section 10.2: they must be the only objects in the second
+   section). It takes the record only when its ObjectType (+0x78) is 255 (External Reference); otherwise it
+   returns 0, which fails the load. Inside a try frame (swv_TryPush / swv_setjmp / swv_TryArm; an error
+   thrown returns 0): the native External Reference made (swvFactory_New(0xff)), kept in a cleanup holder
+   and pushed on the engine's cleanup stack when not NULL (swv_CleanupStack, swvCleanupStack_Push); the
+   word at +8 incremented (the reference count of its BREW interface +4, released by swv_NativeRelease in
+   swvM3GReader_Destroy; not checked for NULL); appended to the object table +0xa0
+   (swvM3GObjectTable_Append) and the 0 at 0x01040138 to the referenced flags +0xb0
+   (swvReferencedFlagArray_Append, after the holder lets it go, swvCleanupHolder_Release_2); the record
+   read with its virtual slot +4 from the record stream +0x7c; its object index (the table's count +0xa8 -
+   1) appended to the list +0xd0 of external references (swvIntArray_Append;
+   swvM3GReader_LastExternalReferenceURI reads it); the holder destroyed (swvCleanupHolder_Destroy_5) and
+   the frame popped (swv_TryPop). Returns 1 when it was read. Evidence: 0x01017ccc - 0x01017dbc (`ldr r0,
+   [r0, #0x78]` / `cmp r0, #0xff` / `moveq r5, #1`, `add r0, sp, #8` / `bl 0x01025e98` / `bl 0x01000500` /
+   `movne r5, #0`, `mov r0, #0xff` / `bl 0x01009860`, `add r0, r0, #4` / `ldr r1, [r0, #4]` / `add r1, r1,
+   #1`, `bl 0x0100412c`, `bl 0x01038760`, `bl 0x0100400c`, `ldr r2, [r1, #4]` / `blx r2`, `ldr r0, [r4,
+   #0xa8]` / `sub r0, r0, #1` / `bl 0x0100406c`, `bl 0x0102bb44` / `bl 0x01026298`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the
+   same. */
+int32 swvM3GReader_ReadExternalReferenceObject(uint8 *reader)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int *piVar3;
-  bool bVar4;
-  int local_a0;
-  int local_9c;
-  undefined1 auStack_98 [136];
-  
-  bVar4 = *(int *)(param_1 + 0x78) == 0xff;
-  if (bVar4) {
-    iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-    if (iVar1 == 0) {
-      swv_TryArm(auStack_98);
-      iVar1 = (int)swvFactory_New(0xff);
-      local_9c = iVar1;
-      if (iVar1 != 0) {
-        uVar2 = (undefined4)swv_CleanupStack();
-        swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-      }
-      *(int *)(local_9c + 8) = *(int *)(local_9c + 8) + 1;
-      local_a0 = local_9c;
-      swvM3GObjectTable_Append((uint8 *)(param_1 + 0xa0),(uint32 *)&local_a0);
-      piVar3 = (int *)swvCleanupHolder_Release_2((uint8 **)&local_9c);
-      swvReferencedFlagArray_Append((uint8 *)(param_1 + 0xb0),
-                                    (const uint32 *)(DATA_AT_01040138_OFFSET_3 + 0x1017d70));
+  int32 ok = *(int32 *)(reader + 0x78) == 0xff;
+  uint8 *holder;
+  uint8 *entry;
+  uint8 *object;
+  int32 vtable;
+  int32 index;
+  uint8 frame[136];
+
+  if (ok) {
+    if (swv_setjmp((uint32 *)swv_TryPush(frame)) == 0) {
+      swv_TryArm(frame);
+      holder = swvFactory_New(0xff);
+      if (holder != NULL)
+        swvCleanupStack_Push(swv_CleanupStack(),(int32)holder);
+      *(int32 *)(holder + 8) += 1;
+      entry = holder;
+      swvM3GObjectTable_Append(reader + 0xa0,(const uint32 *)&entry);
+      object = swvCleanupHolder_Release_2(&holder);
+      swvReferencedFlagArray_Append(reader + 0xb0,(const uint32 *)(DATA_AT_01040138_OFFSET_3 + 0x1017d70));
+      vtable = *(int32 *)object;
       /* engine virtual call, slot +0x4: the External Reference's M3G record reader,
          swvM3G_ReadExternalReference (vtable 0x0100272C), given the record stream +0x7c */
-      (*(code *)(*(int *)(*piVar3 + 4) + *piVar3))(piVar3,param_1 + 0x7c);
-      local_a0 = *(int *)(param_1 + 0xa8) + -1;
-      swvIntArray_Append((uint8 *)(param_1 + 0xd0),(uint32 *)&local_a0);
-      swvCleanupHolder_Destroy_5((uint8 **)&local_9c,0);
+      (*(code *)(*(int32 *)(vtable + 4) + vtable))(object,reader + 0x7c);
+      index = *(int32 *)(reader + 0xa8) - 1;
+      swvIntArray_Append(reader + 0xd0,(const uint32 *)&index);
+      swvCleanupHolder_Destroy_5(&holder,0);
       swv_TryPop();
     }
-    else {
-      bVar4 = false;
-    }
+    else
+      ok = 0;
   }
-  return bVar4;
+  return ok;
 }
 
 /* ==== 0x01017DC4  (file offset 0x17DC4)  FUN_01017dc4 ================================================ */
@@ -25240,10 +25265,10 @@ void swvM3G_ReadHeader(uint8 *header,uint8 *stream)
    pointers, +4), and its initialWeight (Float32, swvM3G_ReadFloat32). The class's M3G reader: slot +0x4 of
    its engine vtable 0x010021C4 (constructor swvMorphingMesh_Construct on the Mesh constructor
    swvMesh_Construct, made by swvMorphingMesh_New through the factory swvFactory_New), called by
-   FUN_01017bc4 for each record of the type. A routine Ghidra has no function for, reached only through
-   that vtable, written from its disassembly (0x0101eafc - 0x0101ebc0). Evidence: `cmp r6, #0` / `lslgt r2,
-   r6, #2` / `blgt 0x01039df0` (the weight array sized either way); the `blt` loop loading the target
-   before swvM3G_ReadObjectReference and reloading +0xc8 / +0xd8 after the calls. */
+   swvM3GReader_ReadObject for each record of the type. A routine Ghidra has no function for, reached only
+   through that vtable, written from its disassembly (0x0101eafc - 0x0101ebc0). Evidence: `cmp r6, #0` /
+   `lslgt r2, r6, #2` / `blgt 0x01039df0` (the weight array sized either way); the `blt` loop loading the
+   target before swvM3G_ReadObjectReference and reloading +0xc8 / +0xd8 after the calls. */
 void swvM3G_ReadMorphingMesh(uint8 *mesh,uint8 *stream)
 
 {
@@ -25288,11 +25313,11 @@ void swvM3G_ReadMorphingMesh(uint8 *mesh,uint8 *stream)
    count, else -1202. Positions, colours and texture coordinates are stored directly, without the
    swvVertexBuffer_Set*Value checks. The class's M3G reader: slot +0x4 of its engine vtable 0x01002210
    (constructor swvVertexBuffer_Construct, made by swvVertexBuffer_New through the factory swvFactory_New),
-   called by FUN_01017bc4 for each record of the type. A routine Ghidra had no function for, reached only
-   through that vtable, written from its disassembly (0x0101ebc8 - 0x0101ee00). Evidence: `push {r1-r3,
-   ...}` the bias buffer at sp (`str r0, [sp]`, `[sp, #4]`, `[sp, #8]` with 0 before the loop), `mov r1,
-   sp` / `bl 0x010279d0`; `cmp r7, #1` / `bne` before each count check (r7: the vertex count set); `cmp r6,
-   #2` / `bge` past the kept part. */
+   called by swvM3GReader_ReadObject for each record of the type. A routine Ghidra had no function for,
+   reached only through that vtable, written from its disassembly (0x0101ebc8 - 0x0101ee00). Evidence:
+   `push {r1-r3, ...}` the bias buffer at sp (`str r0, [sp]`, `[sp, #4]`, `[sp, #8]` with 0 before the
+   loop), `mov r1, sp` / `bl 0x010279d0`; `cmp r7, #1` / `bne` before each count check (r7: the vertex
+   count set); `cmp r6, #2` / `bge` past the kept part. */
 void swvM3G_ReadVertexBuffer(uint8 *buffer,uint8 *stream)
 
 {
@@ -25489,11 +25514,11 @@ void swvM3G_ReadAnimationTrack(uint8 *track,uint8 *stream)
    swvM3G_ReadByte, as a float divided by 255, so 0xff is 1.0; swv_fflt, swv_fdiv), depthOffsetFactor
    (+0x34) and depthOffsetUnits (+0x38) (Float32s, swvM3G_ReadFloat32). The class's M3G reader: slot +0x4
    of its engine vtable 0x010022EC (constructor swvCompositingMode_Construct, made by
-   swvCompositingMode_New through the factory swvFactory_New), called by FUN_01017bc4 for each record of
-   the type. A routine Ghidra has no function for, reached only through that vtable, written from its
-   disassembly (0x0101f024 - 0x0101f0a8). Evidence: `mov r2, #0x45` / `mov r1, #0x3f` / `bl 0x010196cc`;
-   `bl 0x01019640` / `bl 0x0103f500` / `ldr r1, [pc, #0x20]` (0x437f0000, 255.0, at 0x0101f0ac) / `bl
-   0x0103f250`. */
+   swvCompositingMode_New through the factory swvFactory_New), called by swvM3GReader_ReadObject for each
+   record of the type. A routine Ghidra has no function for, reached only through that vtable, written from
+   its disassembly (0x0101f024 - 0x0101f0a8). Evidence: `mov r2, #0x45` / `mov r1, #0x3f` / `bl
+   0x010196cc`; `bl 0x01019640` / `bl 0x0103f500` / `ldr r1, [pc, #0x20]` (0x437f0000, 255.0, at
+   0x0101f0ac) / `bl 0x0103f250`. */
 void swvM3G_ReadCompositingMode(uint8 *mode,uint8 *stream)
 
 {
@@ -25734,10 +25759,10 @@ void swvM3G_ReadTriangleStripArray(uint8 *strips,uint8 *stream)
    swvAnimationController_SetSpeedValue, _SetWeightValue, _SetActiveIntervalValue and _SetPositionValue
    use. The class's M3G reader: slot +0x4 of its engine vtable 0x0100248C (constructor
    swvAnimationController_Construct, made by swvAnimationController_New through the factory
-   swvFactory_New), called by FUN_01017bc4 for each record of the type. A routine Ghidra had no function
-   for, reached only through that vtable, written from its disassembly (0x0101f640 - 0x0101f6bc). Evidence:
-   `ldr r6, [pc, #0x6c]` (-1202, 0x0101f6c0), `mov r1, #0` / `bl 0x0103f534` (swv_fcmp_b: unordered leaves
-   C clear) / `bllo` the error; `ldr r1, [r4, #0x1c]` / `cmp r1, r0` / `blgt`. */
+   swvFactory_New), called by swvM3GReader_ReadObject for each record of the type. A routine Ghidra had no
+   function for, reached only through that vtable, written from its disassembly (0x0101f640 - 0x0101f6bc).
+   Evidence: `ldr r6, [pc, #0x6c]` (-1202, 0x0101f6c0), `mov r1, #0` / `bl 0x0103f534` (swv_fcmp_b:
+   unordered leaves C clear) / `bllo` the error; `ldr r1, [r4, #0x1c]` / `cmp r1, r0` / `blgt`. */
 void swvM3G_ReadAnimationController(uint8 *controller,uint8 *stream)
 
 {
@@ -25765,13 +25790,13 @@ void swvM3G_ReadAnimationController(uint8 *controller,uint8 *stream)
    that it is not negative); LINEAR: near (+0x24) and far (+0x28), then -1202 (swv_Throw, a tail jump) when
    |near - far| (swv_fsub, the sign bit cleared) is at most 0x377ba882 (about 1.5e-5) or a NaN: the
    engine's near == far. The class's M3G reader: slot +0x4 of its engine vtable 0x01002678 (constructor
-   swvFog_Construct, made by swvFog_New through the factory swvFactory_New), called by FUN_01017bc4 for
-   each record of the type. A routine Ghidra had no function for, reached only through that vtable, written
-   from its disassembly (0x0101f6c4 - 0x0101f754). Evidence: `mov r2, #0x52` / `mov r1, #0x4f` / `bl
-   0x010196cc`; `cmp r0, #0x50` / `beq 0x0101f748` (the EXPONENTIAL read laid out after the return), `cmp
-   r0, #0x51` / `bne`; `bl 0x0103f064` / `bic r0, r0, #0x80000000` / `ldr r1` (0x0101f758) / `bl
-   0x0103f534` (swv_fcmp_b: unordered leaves C and Z clear) / `ldrls r0` (-1202, 0x0101f75c) / `popls` /
-   `bls 0x0102f7e0`. */
+   swvFog_Construct, made by swvFog_New through the factory swvFactory_New), called by
+   swvM3GReader_ReadObject for each record of the type. A routine Ghidra had no function for, reached only
+   through that vtable, written from its disassembly (0x0101f6c4 - 0x0101f754). Evidence: `mov r2, #0x52` /
+   `mov r1, #0x4f` / `bl 0x010196cc`; `cmp r0, #0x50` / `beq 0x0101f748` (the EXPONENTIAL read laid out
+   after the return), `cmp r0, #0x51` / `bne`; `bl 0x0103f064` / `bic r0, r0, #0x80000000` / `ldr r1`
+   (0x0101f758) / `bl 0x0103f534` (swv_fcmp_b: unordered leaves C and Z clear) / `ldrls r0` (-1202,
+   0x0101f75c) / `popls` / `bls 0x0102f7e0`. */
 void swvM3G_ReadFog(uint8 *fog,uint8 *stream)
 
 {
@@ -25893,9 +25918,10 @@ void swvM3G_ReadNode(uint8 *node,uint8 *stream)
    the URI (a String: swvM3G_ReadString reads the UTF-8 bytes into the engine string at +0xc, which the
    constructor swvExternalReference_Construct makes; a tail jump). The class's M3G reader: slot +0x4 of its
    engine vtable 0x0100272C (made by swvExternalReference_New, the factory swvFactory_New's type 255
-   entry), called by FUN_01017ccc for each record of the external-reference section. A routine Ghidra had
-   no function for, reached only through that vtable, written from its disassembly (0x0101f998 -
-   0x0101f9a4: `mov r2, r0`, `mov r0, r1`, `add r1, r2, #0xc`, `b 0x01019afc`). */
+   entry), called by swvM3GReader_ReadExternalReferenceObject for each record of the external-reference
+   section. A routine Ghidra had no function for, reached only through that vtable, written from its
+   disassembly (0x0101f998 - 0x0101f9a4: `mov r2, r0`, `mov r0, r1`, `add r1, r2, #0xc`, `b 0x01019afc`).
+   */
 void swvM3G_ReadExternalReference(uint8 *reference,uint8 *stream)
 
 {
@@ -30576,7 +30602,7 @@ void FUN_010242a4(int param_1)
                     /* WARNING: Treating indirect jump as call */
   /* engine virtual call, slot +0x1c: by the object's class, from the static engine vtables:
      SetAnimatedValue (swv_types.h lists each class's); the renderer's (0x01002398) swvRenderer_BindLights,
-     the M3G reader's (0x01002410) FUN_0100486c */
+     the M3G reader's (0x01002410) swvM3GReader_InitObjectTable */
   (*(code *)(*(int *)(iVar1 + 0x1c) + iVar1))
             (*(int **)(param_1 + 0xa8),*(int *)(param_1 + 0xfc),*(undefined4 *)(param_1 + 0xf8),
              *(undefined4 *)(param_1 + 0x108));
@@ -37746,11 +37772,11 @@ void swvCleanupHolder_Destroy_3(uint8 **holder,int32 deleting)
    deleting is set the holder is freed (helper_free's third entry, 0x01029910; a tail jump). One instance
    of several (a template per held type): swvCleanupHolder_Destroy and _2 .. _5 are the same code, popping
    through swvCleanupStack_Pop or swv_CleanupPop. swvCleanupHolder_Release_2 releases the holder first when
-   the object is kept. Called by FUN_01017bc4 and FUN_01017ccc. Evidence: 0x0102bb44 - 0x0102bb98 (`ldr r5,
-   [r0]` / `beq`, `bl 0x0100f8e8` / `mov r1, r5` / `bl 0x0101715c`, `ldr r0, [r4]` reloaded, `blxne r2`
-   with r1 1, `str r0, [r4]` with 0, `cmp r6, #0` / `bne 0x01029910`). Verified against the binary under
-   emulation (unicorn, the pop, the destructor and helper_free stubbed): 10,000 cases, every call, the
-   holder and its store the same, 0 mismatches. */
+   the object is kept. Called by swvM3GReader_ReadObject and swvM3GReader_ReadExternalReferenceObject.
+   Evidence: 0x0102bb44 - 0x0102bb98 (`ldr r5, [r0]` / `beq`, `bl 0x0100f8e8` / `mov r1, r5` / `bl
+   0x0101715c`, `ldr r0, [r4]` reloaded, `blxne r2` with r1 1, `str r0, [r4]` with 0, `cmp r6, #0` / `bne
+   0x01029910`). Verified against the binary under emulation (unicorn, the pop, the destructor and
+   helper_free stubbed): 10,000 cases, every call, the holder and its store the same, 0 mismatches. */
 void swvCleanupHolder_Destroy_5(uint8 **holder,int32 deleting)
 
 {
@@ -39940,7 +39966,7 @@ int32 swvTransform_IsInvertible(const uint8 *transform)
 /* ==== 0x0102DA68  (file offset 0x2DA68)  swvM3GReader_HasExternalReferences ========================== */
 /* GUESS: name. The M3G reader's engine vtable 0x01002410 slot +0x24 (its last): 1 when reader has read
    any External Reference (M3G file format section 10.2: the count, +0xd8, of its list at +0xd0 of their
-   object-table indices, which the record reader FUN_01017bc4 appends to after
+   object-table indices, which the record reader swvM3GReader_ReadObject appends to after
    swvM3G_ReadExternalReference), else 0. swvM3GReader_Feed asks it once a section's checksum is good
    (state 0xf) and stops there when it gives 1, so the Loader can fetch the referenced files before the
    rest (the external references have a section of their own after the header, M3G file format section
@@ -50582,10 +50608,10 @@ uint8 *swvCleanupHolder_Release(uint8 **holder)
    owns it); an empty holder gives NULL. The holder's destructor (swvCleanupHolder_Destroy_5) that follows
    then finds nothing. One instance of several (a template per held type): swvCleanupHolder_Release, _2, _3
    and _4 are the same code, the even ones popping through swvCleanupStack_Pop directly. Called by
-   FUN_01017bc4 and FUN_01017ccc. Evidence: 0x01038760 - 0x01038790 (`ldr r5, [r4]` / `mov r0, #0` / `beq`,
-   `bl 0x0100f8e8` / `mov r1, r5` / `bl 0x0101715c`, `ldr r0, [r4]` reloaded, `str r1, [r4]` with 0).
-   Verified against the binary under emulation (unicorn, the pop stubbed): 10,000 cases, the object popped,
-   the holder and the result the same, 0 mismatches. */
+   swvM3GReader_ReadObject and swvM3GReader_ReadExternalReferenceObject. Evidence: 0x01038760 - 0x01038790
+   (`ldr r5, [r4]` / `mov r0, #0` / `beq`, `bl 0x0100f8e8` / `mov r1, r5` / `bl 0x0101715c`, `ldr r0, [r4]`
+   reloaded, `str r1, [r4]` with 0). Verified against the binary under emulation (unicorn, the pop
+   stubbed): 10,000 cases, the object popped, the holder and the result the same, 0 mismatches. */
 uint8 *swvCleanupHolder_Release_2(uint8 **holder)
 
 {
