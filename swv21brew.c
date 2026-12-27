@@ -411,11 +411,11 @@ void swv_longjmp(uint32 *env,int32 val)
    math_kernel_sin (1), minus the cosine kernel (2), the sine kernel (3), of y. The 0 case and |x| <= pi/4
    share the kernel's call (0x01000570). The range tests are the binary's two-step compares, written as
    single ones (Ghidra had read a fourth argument for rem_pio2, r3, which it does not take). Called by
-   FUN_0100e4e8, swvLightEntry_Set and swvQuaternion_SetAngleAxis. The same code, word for word apart from
-   the branch and call offsets, as kh.mod's math_cos (0x001007F4; kh_mod.c), from which this rewrite is
-   taken. Verified against the binary under emulation (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the
-   trap float_raise_exception stubbed): 100,000 cases (special values, the status words, edge and random
-   arguments), the result, the status word, errno and the calls the same, 0 mismatches. */
+   swvQuaternion_Exp, swvLightEntry_Set and swvQuaternion_SetAngleAxis. The same code, word for word apart
+   from the branch and call offsets, as kh.mod's math_cos (0x001007F4; kh_mod.c), from which this rewrite
+   is taken. Verified against the binary under emulation (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and
+   the trap float_raise_exception stubbed): 100,000 cases (special values, the status words, edge and
+   random arguments), the result, the status word, errno and the calls the same, 0 mismatches. */
 float64 math_cos(float64 x)
 
 {
@@ -496,7 +496,7 @@ uint32 double_to_float_checked(float64 x)
    (math_rem_pio2) reduces x to y[0] + y[1] and n, and by n mod 4: the sine kernel with the tail (0), the
    cosine kernel math_kernel_cos (1), minus the sine kernel (2), minus the cosine kernel (3), of y. The 0
    case and |x| <= pi/4 share the kernel's call (0x010007d8). The range tests are the binary's two-step
-   compares, written as single ones. Called by FUN_0100e4e8, swv_QuaternionSlerp and
+   compares, written as single ones. Called by swvQuaternion_Exp, swv_QuaternionSlerp and
    swvQuaternion_SetAngleAxis. The same code, word for word apart from the branch and call offsets, as
    kh.mod's math_sin (0x001008D0; kh_mod.c), from which this rewrite is taken. Verified against the binary
    under emulation (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap float_raise_exception
@@ -545,7 +545,7 @@ float64 math_sin(float64 x)
    EDOM (set_errno) and gives the quiet NaN NAN_DOUBLE_HIGH_WORD:NAN_DOUBLE_LOW_WORD (0x01000854), without
    a floating-point exception. The same as kh.mod's math_sqrt (0x001009B8; kh_mod.c), compiled a little
    differently (the same calls in the same order), from which this rewrite is taken. Ghidra had read r2:r3
-   as two more parameters and returned r0 only. Called by swvNode_AlignOne, FUN_0100e4e8,
+   as two more parameters and returned r0 only. Called by swvNode_AlignOne, swvQuaternion_Exp,
    swv_QuaternionToAngleAxis, swvLightEntry_Set, FUN_010146c8, FUN_0101a89c, swv_QuaternionSlerp,
    swv_QuaternionLogDifference and swv_QuaternionFromMatrix. Verified against the binary under emulation
    (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap float_raise_exception stubbed): 100,000 cases
@@ -3563,18 +3563,18 @@ int32 swvKeyframeSequence_KeyframeWords(const SwvKeyframeSequence *sequence)
    swv_QuaternionLogDifference(this, next) (GUESS: log(conj(a) * b), the spec's log(qi-1^-1 qi) and
    log(qi^-1 qi+1)); per word, with sum = stepIn + stepOut (Tn times 2), ai's exponent (factorOut * sum -
    stepOut) / 2 and bi's (stepIn - factorIn * sum) / 2, the halving as two multiplies (0x4e000000 = 2^29,
-   then 0x30800000 = 2^-30, as the binary does), each through FUN_0100e4e8 (GUESS: the quaternion exp), the
-   two tangents set to the keyframe's quaternion and multiplied by them (swv_QuaternionMultiply, GUESS: q =
-   q * r): ai = qi exp((T0i - log(qi^-1 qi+1)) / 2), bi = qi exp((log(qi-1^-1 qi) - T1i) / 2). Only
-   swvKeyframeSequence_Prepare calls it. No result. Evidence: 0x01004c4c - 0x01004fb4 (`bl 0x01004c30`, `bl
-   0x01004c0c`, `mov r1, #0x3f000000` / `bl 0x0103eee8` / `bl 0x0103f490`, `add r0, r7, r5` / `sub r0, r0,
-   #1`; `bl 0x010001f4` / `mul r0, sb, r1` the remainder (Ghidra's extraout_r1, the arguments dropped);
-   `cmp r0, #0xc0` / `cmpne r7, r0` / `moveq r5, #1`; `strgt r1, [r8], #4` / `strgt r1, [r6], #4`; `bl
-   0x01011ae0`, `bl 0x01011b4c`, `subeq sl, sl, r0` / `addeq r5, r5, r0`, `bl 0x0103f500` three times and
-   `bl 0x0103f240` twice into sp + 0x54 / sp + 0x50; `bl 0x010246a0` with sp + 0x38 and sp + 0x28, the
-   4-word loop of 0x0103eee8 / 0x0103f604 / 0x0103f064 / 0x0103f030, `bl 0x0100e4e8` twice, the copy `str
-   r1, [r8, r0, lsl #2]` / `str r1, [r6, r0, lsl #2]`, `bl 0x010272f4` twice; the SPLINE loop `ldr r1,
-   [r5], #4` / `ldr r0, [sl], #4` / `bl 0x0103f064`). */
+   then 0x30800000 = 2^-30, as the binary does), each through swvQuaternion_Exp (GUESS: the quaternion
+   exp), the two tangents set to the keyframe's quaternion and multiplied by them (swv_QuaternionMultiply,
+   GUESS: q = q * r): ai = qi exp((T0i - log(qi^-1 qi+1)) / 2), bi = qi exp((log(qi-1^-1 qi) - T1i) / 2).
+   Only swvKeyframeSequence_Prepare calls it. No result. Evidence: 0x01004c4c - 0x01004fb4 (`bl
+   0x01004c30`, `bl 0x01004c0c`, `mov r1, #0x3f000000` / `bl 0x0103eee8` / `bl 0x0103f490`, `add r0, r7,
+   r5` / `sub r0, r0, #1`; `bl 0x010001f4` / `mul r0, sb, r1` the remainder (Ghidra's extraout_r1, the
+   arguments dropped); `cmp r0, #0xc0` / `cmpne r7, r0` / `moveq r5, #1`; `strgt r1, [r8], #4` / `strgt r1,
+   [r6], #4`; `bl 0x01011ae0`, `bl 0x01011b4c`, `subeq sl, sl, r0` / `addeq r5, r5, r0`, `bl 0x0103f500`
+   three times and `bl 0x0103f240` twice into sp + 0x54 / sp + 0x50; `bl 0x010246a0` with sp + 0x38 and sp
+   + 0x28, the 4-word loop of 0x0103eee8 / 0x0103f604 / 0x0103f064 / 0x0103f030, `bl 0x0100e4e8` twice, the
+   copy `str r1, [r8, r0, lsl #2]` / `str r1, [r6, r0, lsl #2]`, `bl 0x010272f4` twice; the SPLINE loop
+   `ldr r1, [r5], #4` / `ldr r0, [sl], #4` / `bl 0x0103f064`). */
 void swvKeyframeSequence_BuildTangents(SwvKeyframeSequence *sequence,int32 quaternions)
 
 {
@@ -3663,8 +3663,8 @@ void swvKeyframeSequence_BuildTangents(SwvKeyframeSequence *sequence,int32 quate
           exponentB[i] = swv_fmul(swv_fmul(swv_frsb(swv_fmul(factorIn,sum),stepIn[i]),0x4e000000),
                                   0x30800000);
         }
-        FUN_0100e4e8((undefined4 *)exponentA);
-        FUN_0100e4e8((undefined4 *)exponentB);
+        swvQuaternion_Exp(exponentA);
+        swvQuaternion_Exp(exponentB);
         for (i = 0; i < 4; i++) {
           tangentB[i] = components[i];
           tangentA[i] = components[i];
@@ -10898,35 +10898,32 @@ void swvPolygonMode_SetPerspectiveCorrectionValue(uint8 *mode,int32 enable)
     *(uint32 *)(mode + 0x1c) |= 0x400;
 }
 
-/* ==== 0x0100E4E8  (file offset 0x0E4E8)  FUN_0100e4e8 ================================================ */
-void FUN_0100e4e8(undefined4 *param_1)
+/* ==== 0x0100E4E8  (file offset 0x0E4E8)  swvQuaternion_Exp =========================================== */
+/* GUESS: name. The quaternion exponential, in place, of a pure quaternion (x, y, z; w is not read): with
+   the length t of (x, y, z) (math_sqrt of the sum of squares, as a double), x, y and z are scaled by
+   sin(t) / t when t is above 1.5e-5 (WORD_HEXADECIMAL_377BA882, the engine's epsilon), and w becomes
+   cos(t). Floats as their bits, the doubles of math_sqrt / math_sin / math_cos through swv_f2d / swv_d2f.
+   No return value (r0 is the new w). Called twice by swvKeyframeSequence_BuildTangents for the SQUAD
+   tangents (on the halved exponents). Evidence: 0x0100e4e8 - 0x0100e5a8 (three `bl 0x0103f604` squares and
+   two `bl 0x0103eee8` sums, `bl 0x0103ee80` / `bl 0x01000810` / `bl 0x0103d3d4`, `ldr r1` 0x377ba882 / `bl
+   0x0103f534` / `bls 0x0100e594`, `bl 0x01000728`, `bl 0x0103f250` the division, three `bl 0x0103f604` /
+   `str`, `bl 0x01000550` / `str r0, [r4, #0xc]`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
+void swvQuaternion_Exp(uint32 *quaternion)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  
-  uVar1 = swv_fmul(*param_1,*param_1);
-  uVar2 = swv_fmul(param_1[1],param_1[1]);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_1[2],param_1[2]);
-  uVar1 = swv_d2f(math_sqrt(swv_f2d(swv_fadd(uVar2,uVar1))));
-  swv_fcmp_b(uVar1,WORD_HEXADECIMAL_377BA882);
-  if ((bool)in_CY && !(bool)in_ZR) {
-    uVar2 = swv_d2f(math_sin(swv_f2d(uVar1)));
-    uVar2 = swv_fdiv(uVar2,uVar1);
-    uVar3 = swv_fmul(*param_1,uVar2);
-    *param_1 = uVar3;
-    uVar3 = swv_fmul(param_1[1],uVar2);
-    param_1[1] = uVar3;
-    uVar2 = swv_fmul(param_1[2],uVar2);
-    param_1[2] = uVar2;
+  uint32 length;
+  uint32 scale;
+
+  length = swv_fadd(swv_fmul(quaternion[1],quaternion[1]),swv_fmul(quaternion[0],quaternion[0]));
+  length = swv_d2f(math_sqrt(swv_f2d(swv_fadd(swv_fmul(quaternion[2],quaternion[2]),length))));
+  if ((swv_fcmp_b(length,WORD_HEXADECIMAL_377BA882), FLOAT_GT(length,WORD_HEXADECIMAL_377BA882))) {
+    scale = swv_fdiv(swv_d2f(math_sin(swv_f2d(length))),length);
+    quaternion[0] = swv_fmul(quaternion[0],scale);
+    quaternion[1] = swv_fmul(quaternion[1],scale);
+    quaternion[2] = swv_fmul(quaternion[2],scale);
   }
-  uVar1 = swv_d2f(math_cos(swv_f2d(uVar1)));
-  param_1[3] = uVar1;
-  return;
+  quaternion[3] = swv_d2f(math_cos(swv_f2d(length)));
 }
 
 /* ==== 0x0100E5B0  (file offset 0x0E5B0)  swvImage2D_New ============================================== */

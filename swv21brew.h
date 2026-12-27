@@ -534,7 +534,7 @@ void swv_SpanFillTexturedBlended(uint8 *raster);   /* 0x0100C92C GUESS: name, se
 void swv_RasterTriangle(uint8 *raster,uint8 *vertex0,uint8 *vertex1,uint8 *vertex2);   /* 0x0100CEF4 GUESS: name, see swv21brew.c */
 void swv_RasterTriangleSetup(uint8 *raster);   /* 0x0100CF00 GUESS: name, see swv21brew.c */
 int32 swvVertexArray_GetComponent(uint8 *array,int32 vertex,int32 component);   /* 0x0100E490 GUESS: name, see swv21brew.c */
-void FUN_0100e4e8(undefined4 *param_1);
+void swvQuaternion_Exp(uint32 *quaternion);   /* 0x0100E4E8 GUESS: name, see swv21brew.c */
 uint8 *swvImage2D_New(void);   /* 0x0100E5B0 GUESS: name, see swv21brew.c */
 uint8 *swvMaterial_New(void);   /* 0x0100E5D4 GUESS: name, see swv21brew.c */
 uint8 *swvDepthImage_New(void);   /* 0x0100E63C GUESS: name, see swv21brew.c */
