@@ -854,7 +854,7 @@ void swvLight_SetColorValue(uint8 *light,uint32 color);   /* 0x01020998 no Ghidr
 void swvVertexBuffer_SetColorsValue(uint8 *buffer,uint8 *colors);   /* 0x010209AC JSR-184 1.1, see swv21brew.c */
 void FUN_01020a28(int param_1,int param_2);
 void swvAnimationTrack_SetControllerValue(uint8 *track,uint8 *controller);   /* 0x01020B34 no Ghidra function; GUESS: name, see swv21brew.c */
-undefined8 FUN_01020b64(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5 );
+void swvGraphics3D_SetClip(uint8 *graphics,int32 x,int32 y,int32 width,int32 height);   /* 0x01020B64 GUESS: name, see swv21brew.c */
 void swvSprite3D_SetCropValue(uint8 *sprite,int32 x,int32 y,int32 width,int32 height);   /* 0x01020BCC JSR-184 1.1, see swv21brew.c */
 void swvPolygonMode_SetCullingValue(uint8 *mode,int32 culling);   /* 0x01020C1C GUESS: name, see swv21brew.c */
 void swvKeyframeSequence_SetDurationValue(SwvKeyframeSequence *sequence,int32 duration);   /* 0x01020C44 JSR-184 1.1, see swv21brew.c */
@@ -870,7 +870,7 @@ void swvRaster_SetDepthBufferEnabled(uint8 *raster,int32 enabled);   /* 0x01021A
 void swvTransform_SetIdentityValue(uint8 *transform);   /* 0x01021AB4, no Ghidra function; GUESS: name, see swv21brew.c */
 void swvTexture2D_SetImageValue(uint8 *texture,uint8 *image);   /* 0x01021ABC JSR-184 1.1, see swv21brew.c */
 void swvLight_SetIntensityValue(uint8 *light,uint32 intensity);   /* 0x01021B6C JSR-184 1.1, see swv21brew.c */
-void FUN_01021b7c(int param_1,int param_2);
+void swvRayIntersection_SetIntersected(uint8 *intersection,uint8 *node);   /* 0x01021B7C GUESS: name, see swv21brew.c */
 void swvKeyframeSequence_SetKeyframeValue(SwvKeyframeSequence *sequence,int32 index,int32 time,int32 valueLength,const uint32 *value);   /* 0x01021BAC JSR-184 1.1, see swv21brew.c */
 uint32 *swvGraphics3D_SetLightValue(uint8 *graphics,int32 index,uint8 *light,const uint8 *transform);   /* 0x01021C7C JSR-184 1.1, see swv21brew.c */
 void swvNode_InvalidateWorld(uint8 *node);   /* 0x01021D10 GUESS: name, see swv21brew.c */
@@ -982,17 +982,17 @@ void swv_EngineShutdown(void);   /* 0x01026380 GUESS: name, see swv21brew.c */
 void swv_Vec3NormalizeFloat(uint32 *vector);   /* 0x010263E8 GUESS: name, see swv21brew.c */
 void swv_Vec3Normalize(int32 *vector);   /* 0x01026468 GUESS: name, see swv21brew.c */
 void swvGraphics3D_ClipViewport(uint8 *graphics);   /* 0x01026548 GUESS: name, see swv21brew.c */
-void FUN_010265fc(int param_1);
+uint32 swvM3GReader_UpdateChecksum(uint8 *reader,const uint8 *data,uint32 length);   /* 0x010265FC GUESS: name, see swv21brew.c */
 void swvNode_SetDepth(uint8 *node,int32 parentDepth);   /* 0x01026614 GUESS: name, see swv21brew.c */
 void swvKeyframeSequence_Prepare(SwvKeyframeSequence *sequence);   /* 0x010266C0 GUESS: name, see swv21brew.c */
 int FUN_010268b4(void);
 undefined8 FUN_010268d4(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void swvM3GRecord_Append(uint8 *record,const uint8 *bytes,uint32 count);   /* 0x01026D30 GUESS: name, see swv21brew.c */
 int32 inflate(z_stream *z,int32 f);   /* 0x01026D84 zlib 1.1.4, see swv21brew.c */
-undefined4 * FUN_0102727c(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefined4 param_4);
+uint32 *swv_Vec3SubtractFrom(uint32 *vector,const uint32 *other);   /* 0x0102727C GUESS: name, see swv21brew.c */
 void swv_ColourSubtract(int32 *colour,const int32 *subtract);   /* 0x010272C0 GUESS: name, see swv21brew.c */
 uint32 *swv_QuaternionMultiply(uint32 *quaternion,const uint32 *other);   /* 0x010272F4 GUESS: name, see swv21brew.c */
-undefined4 * FUN_0102748c(undefined4 *param_1,undefined4 param_2);
+uint32 *swv_Vec4ScaleFloat(uint32 *vector,uint32 factor);   /* 0x0102748C GUESS: name, see swv21brew.c */
 int32 *swv_Vec3Scale(int32 *vector,int32 factor);   /* 0x010274DC GUESS: name, see swv21brew.c */
 void swv_ColourModulate(int32 *colour,const int32 *by);   /* 0x01027538 GUESS: name, see swv21brew.c */
 int32 *swv_ColourScaleFloat(int32 *colour,uint32 factor);   /* 0x01027578 GUESS: name, see swv21brew.c */
@@ -1489,7 +1489,7 @@ int32 swvDepthImage_Init(ISwerveObject *po,int32 width,int32 height,int32 length
 int32 swvDepthImage_InitEmpty(ISwerveObject *po,int32 width,int32 height);   /* 0x01039424 GUESS: name, see swv21brew.c */
 int32 swvDepthImage_SetDepthOffset(ISwerveObject *po,uint32 offset);   /* 0x010394AC GUESS: name, see swv21brew.c */
 int32 swvDepthImage_SetDepthScale(ISwerveObject *po,uint32 scale);   /* 0x01039510 GUESS: name, see swv21brew.c */
-uint32 thunk_adler32(uint32 adler,const uint8 *buf,uint32 len);
+uint32 thunk_adler32(uint32 adler,const uint8 *buf,uint32 len);   /* 0x01039594 zlib 1.1.4, see swv21brew.c */
 uint32 thunk_swvInflater_Close(SwvInflater **pInflater);   /* 0x010395B0 see swv21brew.c */
 uint32 swvInflater_Feed(const uint8 *data,uint32 length,SwvInflater **pInflater);   /* 0x010395B4 GUESS: name, see swv21brew.c */
 uint32 swvInflater_Close(SwvInflater **pInflater);   /* 0x01039670 GUESS: name, see swv21brew.c */

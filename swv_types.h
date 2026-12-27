@@ -1125,8 +1125,9 @@ typedef struct SwvRect {
  *   +0x0c             the target's rectangle: 0, 0, its width and height (swv_Graphics3D_bindTarget,
  *                     swvGraphics3D_BindImageValue)
  *   +0x1c / +0x20     the target's row stride (bytes) and pixels (RGB565; swvGraphics3D_SetTargetPixels
- *                     sets +0x20 alone, and the raster gets +0x44 as it was: FUN_01020b64 makes +0x44)
- *   +0x24             the clip (FUN_01020b64)
+ *                     sets +0x20 alone, and the raster gets +0x44 as it was: swvGraphics3D_SetClip makes
+ *                     +0x44)
+ *   +0x24             the clip (swvGraphics3D_SetClip)
  *   +0x34             the target cut to the clip (swv_RectIntersect); +0x44 the address of its first
  *                     pixel, 0 when it is empty
  *   +0x48             the viewport (swvGraphics3D_SetViewportValue: its width and height 1 .. 1024,
@@ -1135,8 +1136,8 @@ typedef struct SwvRect {
  *   +0x68             1 when the viewport is cut by the clipped target (+0x6c is not all of it)
  *   +0x6c             the clipped target cut to the viewport (swvGraphics3D_ClipViewport); +0x80 1
  *                     when not empty
- *   +0x7c             1 when +0x6c must be made again (FUN_01020b64, swvGraphics3D_SetViewportValue
- *                     set it; swvGraphics3D_ClipViewport clears it)
+ *   +0x7c             1 when +0x6c must be made again (swvGraphics3D_SetClip,
+ *                     swvGraphics3D_SetViewportValue set it; swvGraphics3D_ClipViewport clears it)
  *   +0x84             an RGBA image target (swvGraphics3D_BindImageValue); +0x88 / +0x8c its alpha
  *                     plane's stride and the plane (swvRenderer_BindGraphics3D hands them to the raster,
  *                     swvRaster_SetAlphaTarget)
@@ -1221,8 +1222,8 @@ typedef struct SwvRect {
  * swvM3G_ReadRayIntersection, empty: the M3G file format has no RayIntersection record) and 0x0100232C at
  * +4 (swvRayIntersection_GetType, 26); its base's 0x01002248 has the pure virtual trap for the reader.
  * The fields the Group.pick forms fill (JSR-184 1.1, RayIntersection; GUESS: the names):
- *   +0x0c             the intersected node (FUN_01021b7c sets it; the destructor releases it;
- *                     getIntersected)
+ *   +0x0c             the intersected node (swvRayIntersection_SetIntersected sets it; the destructor
+ *                     releases it; getIntersected)
  *   +0x10             the intersected submesh index (int32; getSubmeshIndex)
  *   +0x14             the distance (FLT_MAX before a pick; getDistance)
  *   +0x18 / +0x20     texture S and T, two units each (getTextureS / getTextureT, index 0 or 1)
