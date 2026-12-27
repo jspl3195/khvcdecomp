@@ -535,7 +535,7 @@ typedef struct SwvKeyframeSequence {
 /* ---- Node alignment reference trackers (no struct yet) -----------------------------------------
  * For each node used as an alignment reference the engine keeps a tracker of the nodes aligned to it,
  * so that the reference's destruction can be marked in their alignment blocks (GUESS: the names). The
- * tracker list, made on first use (swvAlignment_Trackers; the engine globals, FUN_0102ecec, +0x28):
+ * tracker list, made on first use (swvAlignment_Trackers; the engine globals, swv_EngineState, +0x28):
  * 0x14 bytes, engine vtable 0x010023E0 (slot +0 swvAlignmentTrackerList_Destroy), at +4 an engine
  * dynamic array (vtable 0x01002664, slot +0 swvAlignmentTrackerArray_Destroy; +8 the trackers, +0xc
  * their count, +0x10 the capacity). A tracker: 0x18 bytes, engine vtable 0x01002890 (slot +0
@@ -556,7 +556,7 @@ typedef struct SwvKeyframeSequence {
  * The engine's error handling (GUESS: the names; it works like a C++ try with a cleanup stack). Each
  * API entry runs inside an error frame: 136 bytes on its stack, the first 0x2c a jmp_buf (swv_setjmp),
  * +0x80 active, +0x84 armed. swv_TryPush pushes it on the error frame list (the engine state's,
- * FUN_0102ecec, +0xc; swv_ErrorFrames): the frames are the words from +0, +0x14 their count (swvErrorFrames_Push /
+ * swv_EngineState, +0xc; swv_ErrorFrames): the frames are the words from +0, +0x14 their count (swvErrorFrames_Push /
  * swvErrorFrames_Pop). swv_TryArm enters a new level of the cleanup stack (the engine state's +0x10,
  * swv_CleanupStack; made by swvCleanupStack_Create, destroyed by swvCleanupStack_Destroy):
  *   +0x00             engine vtable 0x010024D8 (slot +0 swvCleanupStack_Destroy)

@@ -2878,31 +2878,31 @@ int FUN_01003be8(int param_1,undefined4 param_2,int param_3,undefined4 param_4)
 
 /* ==== 0x01003C38  (file offset 0x03C38)  swvObject3D_AnimateValue ==================================== */
 /* JSR-184 1.1, Object3D.animate(time), native, on the object object at the world time worldTime: once per
-   animate pass (pass, a pass number, not a time: when -1 a new one, the global counter at FUN_0102ecec() +
-   0x18 plus 1, 0 instead of -1; the object's +0x18 the last pass it took part in, so an object reached
-   twice is animated once and then returns 0x7fffffff at once), for each property of its track list (+0x10:
-   +4 the tracks, grouped by property, +0x14 / +0x18 each group's track count and the group count; see
-   swvObject3D_InsertAnimationTrack) a 4-word buffer (for MORPH_WEIGHTS 0x10a the mesh's own weights and
-   their count, swvMorphingMesh_Weights) cleared (thunk_swv_memset) before the first track that applies:
-   one whose controller (track +0x20) has a weight above 0 (+0x30; the spec: weight 0 disables it) and is
-   active at the time (swvAnimationController_IsActive). Each such track is sampled into the buffer
-   (FUN_01010de0, the AnimationTrack's sample: the spec's sum of weight * value) and the smallest validity
-   kept; for CROP (0x103) with 2 components (X, Y) the current size is weighted in first (a Sprite3D's,
-   class 0x12, +0x8c / +0x88; else FUN_01038644 of +0x34 / +0x38, GUESS: rounded to an int and clamped to 0
-   .. 0x7fffffff) and 4 components set; for SCALE (0x10e) with 1 component the X change is added to Y and Z
-   (uniform), 3 set. Then the property set through the object's vtable +0x1c (this, the property, the
-   component count, the buffer). Returns its vtable +0x14 (a tail call; the class's references animated,
-   FUN_01003b00 for a Group) given the time, the smallest validity (0x7fffffff, the spec's recommended
-   maximum, when nothing is active) and the pass. The properties: SwerveAnimTarget, swv_types.h. The flag
-   results of swv_fcmp_b / swv_fcmp_a written with common.h's FLOAT_GT / FLOAT_EQ. Ghidra had read the
-   saved r0 - r2 as a 64-bit local and pasted stale flags into the weight tests. Evidence: 0x01003c38 -
-   0x01004008 (`cmn r1, #1` / `bl 0x0102ecec` twice, `cmn r1, #1` / `moveq r1, #0`; `ldr r0, [r7, #0x18]` /
-   `cmp r0, r1` / `beq` the early return; `ldr r0, [r7, #0x10]` re-read at each group and each track; `subs
-   ip, ip, #0xa` / `bleq 0x01011900`; `movs r4, r0` / `ldrne r4, [r0, #0x30]`, `bl 0x0103f534` / `bls`, `bl
-   0x01013a80`; `ldreq r0, [sp, #0x10]` / `lsleq r2, r0, #2` / `bleq 0x01039df0`; the CROP `blx r1` on
-   object + 4 / `cmp r0, #0x12`, `bl 0x01038644` twice, `bl 0x0103f428` / `bne`; `bl 0x01010de0` with `str
-   r4, [sp]` the weight; `cmp r4, r0` / `strlt`; `blx ip` the +0x1c; `ldr r2, [r1, #0x14]` / `bx ip` the
-   tail call). */
+   animate pass (pass, a pass number, not a time: when -1 a new one, the global counter at
+   swv_EngineState() + 0x18 plus 1, 0 instead of -1; the object's +0x18 the last pass it took part in, so
+   an object reached twice is animated once and then returns 0x7fffffff at once), for each property of its
+   track list (+0x10: +4 the tracks, grouped by property, +0x14 / +0x18 each group's track count and the
+   group count; see swvObject3D_InsertAnimationTrack) a 4-word buffer (for MORPH_WEIGHTS 0x10a the mesh's
+   own weights and their count, swvMorphingMesh_Weights) cleared (thunk_swv_memset) before the first track
+   that applies: one whose controller (track +0x20) has a weight above 0 (+0x30; the spec: weight 0
+   disables it) and is active at the time (swvAnimationController_IsActive). Each such track is sampled
+   into the buffer (FUN_01010de0, the AnimationTrack's sample: the spec's sum of weight * value) and the
+   smallest validity kept; for CROP (0x103) with 2 components (X, Y) the current size is weighted in first
+   (a Sprite3D's, class 0x12, +0x8c / +0x88; else FUN_01038644 of +0x34 / +0x38, GUESS: rounded to an int
+   and clamped to 0 .. 0x7fffffff) and 4 components set; for SCALE (0x10e) with 1 component the X change is
+   added to Y and Z (uniform), 3 set. Then the property set through the object's vtable +0x1c (this, the
+   property, the component count, the buffer). Returns its vtable +0x14 (a tail call; the class's
+   references animated, FUN_01003b00 for a Group) given the time, the smallest validity (0x7fffffff, the
+   spec's recommended maximum, when nothing is active) and the pass. The properties: SwerveAnimTarget,
+   swv_types.h. The flag results of swv_fcmp_b / swv_fcmp_a written with common.h's FLOAT_GT / FLOAT_EQ.
+   Ghidra had read the saved r0 - r2 as a 64-bit local and pasted stale flags into the weight tests.
+   Evidence: 0x01003c38 - 0x01004008 (`cmn r1, #1` / `bl 0x0102ecec` twice, `cmn r1, #1` / `moveq r1, #0`;
+   `ldr r0, [r7, #0x18]` / `cmp r0, r1` / `beq` the early return; `ldr r0, [r7, #0x10]` re-read at each
+   group and each track; `subs ip, ip, #0xa` / `bleq 0x01011900`; `movs r4, r0` / `ldrne r4, [r0, #0x30]`,
+   `bl 0x0103f534` / `bls`, `bl 0x01013a80`; `ldreq r0, [sp, #0x10]` / `lsleq r2, r0, #2` / `bleq
+   0x01039df0`; the CROP `blx r1` on object + 4 / `cmp r0, #0x12`, `bl 0x01038644` twice, `bl 0x0103f428` /
+   `bne`; `bl 0x01010de0` with `str r4, [sp]` the weight; `cmp r4, r0` / `strlt`; `blx ip` the +0x1c; `ldr
+   r2, [r1, #0x14]` / `bx ip` the tail call). */
 int32 swvObject3D_AnimateValue(uint8 *object,int32 worldTime,int32 pass)
 
 {
@@ -2931,10 +2931,10 @@ int32 swvObject3D_AnimateValue(uint8 *object,int32 worldTime,int32 pass)
   uint32 difference;
 
   if (pass == -1) {
-    pass = *(int32 *)((uint8 *)FUN_0102ecec() + 0x18) + 1;
+    pass = *(int32 *)((uint8 *)swv_EngineState() + 0x18) + 1;
     if (pass == -1)
       pass = 0;
-    *(int32 *)((uint8 *)FUN_0102ecec() + 0x18) = pass;
+    *(int32 *)((uint8 *)swv_EngineState() + 0x18) = pass;
   }
   if (*(int32 *)(object + 0x18) == pass)
     return validity;
@@ -7965,11 +7965,11 @@ void FUN_01009860(int param_1)
 {
   int *piVar1;
   
-  piVar1 = (int *)FUN_0102ecec();
+  piVar1 = (int *)swv_EngineState();
   if (param_1 < 0x1d) {
                     /* WARNING: Could not recover jumptable at 0x01009888. Too many branches */
                     /* WARNING: Treating indirect jump as call */
-    /* a jump through the factory table at FUN_0102ecec()'s global (field 0; 0x7c bytes, made by
+    /* a jump through the factory table at swv_EngineState()'s global (field 0; 0x7c bytes, made by
        FUN_010098fc, filled by FUN_0102f514 / FUN_0102f774 through FUN_01019f00): the type's "new"
        routine (e.g. FUN_0100eac8, AnimationController), whose object's engine vtable slot +0x4 is
        its M3G reader (swvM3G_Read<Class>) */
@@ -8022,7 +8022,7 @@ int * FUN_010098fc(void)
   undefined4 unaff_r4;
   undefined4 in_lr;
   
-  piVar1 = (int *)FUN_0102ecec();
+  piVar1 = (int *)swv_EngineState();
   piVar2 = (int *)swv_New_2(0x7c);
   if (piVar2 != (int *)0x0) {
     *piVar2 = DATA_AT_0100203C_OFFSET + 0x1009924;
@@ -8219,7 +8219,7 @@ int32 swvSectionStored_Feed(uint8 *section,const uint8 *data,int32 length)
 
 /* ==== 0x01009BB8  (file offset 0x09BB8)  swvSectionZlib_Feed ========================================= */
 /* GUESS: name. Slot 1 of the zlib-section reader's vtable (0x010022E0 +0x4): clears the error word of the
-   engine's globals (FUN_0102ecec, +0x24), then inflates length bytes at data through the section's zlib
+   engine's globals (swv_EngineState, +0x24), then inflates length bytes at data through the section's zlib
    stream (+8; swvInflater_Feed, which hands what it inflates to the sink); on failure the stream is torn
    down (thunk_swvInflater_Close) and an error the inflate left in the globals, if any, raised (swv_Throw,
    which does not return). Returns 1, or 0 on failure. Evidence: 0x01009bb8 - 0x01009c1c (`add r2, r4, #8`
@@ -8230,13 +8230,13 @@ int32 swvSectionZlib_Feed(uint8 *section,const uint8 *data,int32 length)
 {
   int32 fed = 0;
 
-  *(int32 *)(FUN_0102ecec() + 0x24) = 0;
+  *(int32 *)(swv_EngineState() + 0x24) = 0;
   if (swvInflater_Feed(data,(uint32)length,(SwvInflater **)(section + 8)) != 0)
     fed = 1;
   else {
     thunk_swvInflater_Close((SwvInflater **)(section + 8));
-    if (*(int32 *)(FUN_0102ecec() + 0x24) != 0)
-      swv_Throw(*(int32 *)(FUN_0102ecec() + 0x24));
+    if (*(int32 *)(swv_EngineState() + 0x24) != 0)
+      swv_Throw(*(int32 *)(swv_EngineState() + 0x24));
   }
   return fed;
 }
@@ -8247,7 +8247,7 @@ void FUN_01009c20(void)
 {
   int iVar1;
   
-  iVar1 = FUN_0102ecec();
+  iVar1 = swv_EngineState();
   if (*(void **)(iVar1 + 0xc) == (void *)0x0) {
     return;
   }
@@ -8263,7 +8263,7 @@ void FUN_01009c48(void)
   int iVar1;
   int *piVar2;
   
-  iVar1 = FUN_0102ecec();
+  iVar1 = swv_EngineState();
   piVar2 = *(int **)(iVar1 + 0x10);
   if (piVar2 == (int *)0x0) {
     return;
@@ -12712,33 +12712,33 @@ undefined4 FUN_0100f798(void)
   return uVar2;
 }
 
-/* ==== 0x0100F7B0  (file offset 0x0F7B0)  FUN_0100f7b0 ================================================ */
-undefined4 FUN_0100f7b0(void)
+/* ==== 0x0100F7B0  (file offset 0x0F7B0)  swvPickState_Get ============================================ */
+/* GUESS: name. The engine's pick state (swvPickState_Destroy describes it), made the first time
+   (swvPickState_Create when the engine state's +0x2c is NULL) and returned, the engine state reloaded
+   (swv_EngineState) after. Evidence: 0x0100f7b0 - 0x0100f7cc (`bl 0x0102ecec` / `ldr r0, [r0, #0x2c]` /
+   `cmp r0, #0` / `bleq 0x010126d0`, `bl 0x0102ecec` / `ldr r0, [r0, #0x2c]`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases with the other two of its round, the same. */
+uint8 *swvPickState_Get(void)
 
 {
-  int iVar1;
-  
-  iVar1 = FUN_0102ecec();
-  if (*(int *)(iVar1 + 0x2c) == 0) {
-    FUN_010126d0();
-  }
-  iVar1 = FUN_0102ecec();
-  return *(undefined4 *)(iVar1 + 0x2c);
+  if (*(uint8 **)(swv_EngineState() + 0x2c) == NULL)
+    swvPickState_Create();
+  return *(uint8 **)(swv_EngineState() + 0x2c);
 }
 
 /* ==== 0x0100F7D0  (file offset 0x0F7D0)  swv_ErrorFrames ============================================= */
-/* GUESS: name. The engine's error frame list: the engine state's (FUN_0102ecec) +0xc (swv_types.h, the
+/* GUESS: name. The engine's error frame list: the engine state's (swv_EngineState) +0xc (swv_types.h, the
    cleanup stack and the error frames). Evidence: 0x0100f7d0 - 0x0100f7dc (`bl 0x0102ecec` / `ldr r0, [r0,
    #0xc]`). */
 uint8 *swv_ErrorFrames(void)
 
 {
-  return *(uint8 **)(FUN_0102ecec() + 0xc);
+  return *(uint8 **)(swv_EngineState() + 0xc);
 }
 
 /* ==== 0x0100F7E0  (file offset 0x0F7E0)  swvPick_Record ============================================== */
 /* GUESS (not yet rewritten): name. The engine's shared pick result record, a RayIntersection kept in
-   the engine globals (FUN_0102ecec, +0x30), made on first use (swvPick_NewRecord). The Group.pick forms
+   the engine globals (swv_EngineState, +0x30), made on first use (swvPick_NewRecord). The Group.pick forms
    fill it (swvGroup_PickRayValue, swvGroup_PickCameraValue: +0xc the intersected node, +0x14 the
    distance) and copy it to the caller's RayIntersection on a hit (FUN_01027a54). */
 undefined4 swvPick_Record(void)
@@ -12747,19 +12747,19 @@ undefined4 swvPick_Record(void)
   int iVar1;
   undefined4 uVar2;
   
-  iVar1 = FUN_0102ecec();
+  iVar1 = swv_EngineState();
   if (*(int *)(iVar1 + 0x30) == 0) {
     uVar2 = swvPick_NewRecord();
-    iVar1 = FUN_0102ecec();
+    iVar1 = swv_EngineState();
     *(undefined4 *)(iVar1 + 0x30) = uVar2;
   }
-  iVar1 = FUN_0102ecec();
+  iVar1 = swv_EngineState();
   return *(undefined4 *)(iVar1 + 0x30);
 }
 
 /* ==== 0x0100F810  (file offset 0x0F810)  swvAlignment_Trackers ======================================= */
 /* GUESS: name. The list of alignment reference trackers (swv_types.h, the alignment reference trackers),
-   kept in the engine globals (FUN_0102ecec, +0x28) and made on first use: 0x14 bytes (swv_New_2), the
+   kept in the engine globals (swv_EngineState, +0x28) and made on first use: 0x14 bytes (swv_New_2), the
    base engine vtable 0x0100203C and then its own, 0x010023E0, and at +4 an engine dynamic array
    (swvArray_Construct, then its vtable 0x01002664); the new list is pushed on the engine's cleanup stack
    (swvCleanupStack_Push on swv_CleanupStack) and popped (swv_CleanupPop) once it is stored. The second
@@ -12768,7 +12768,7 @@ undefined4 swvPick_Record(void)
    r0, [r0, #0x28]` / `bne`, `mov r0, #0x14` / `bl 0x0102cbe0`, the three `add r0, pc, r0` / `str`, `bl
    0x01027cb4` on r4 + 4, `bl 0x0100f8e8` / `bl 0x0101807c`, `mov r5, #0` / `bl 0x010171a0` / `mov r4, r5`,
    `str r5, [r0, #0x28]`, the unreachable `bl 0x010171a0` / `blxne r2` with r1 1 at 0x0100f8b0 -
-   0x0100f8cc, `ldr r0, [r0, #0x28]` from FUN_0102ecec again). */
+   0x0100f8cc, `ldr r0, [r0, #0x28]` from swv_EngineState again). */
 uint8 *swvAlignment_Trackers(void)
 
 {
@@ -12776,7 +12776,7 @@ uint8 *swvAlignment_Trackers(void)
   uint8 *held;
   int32 vtable;
 
-  if (*(uint8 **)(FUN_0102ecec() + 0x28) == NULL) {
+  if (*(uint8 **)(swv_EngineState() + 0x28) == NULL) {
     list = (uint8 *)swv_New_2(0x14);
     if (list != NULL) {
       *(uint32 *)list = DATA_AT_0100203C_OFFSET_4 + 0x100f844;
@@ -12791,7 +12791,7 @@ uint8 *swvAlignment_Trackers(void)
       held = list;
       list = NULL;
     }
-    *(uint8 **)(FUN_0102ecec() + 0x28) = held;
+    *(uint8 **)(swv_EngineState() + 0x28) = held;
     if (list != NULL) {
       /* dead code: list is NULL here */
       swv_CleanupPop((int32)list);
@@ -12800,17 +12800,17 @@ uint8 *swvAlignment_Trackers(void)
       (*(code *)(*(int32 *)vtable + vtable))(list,1);
     }
   }
-  return *(uint8 **)(FUN_0102ecec() + 0x28);
+  return *(uint8 **)(swv_EngineState() + 0x28);
 }
 
 /* ==== 0x0100F8E8  (file offset 0x0F8E8)  swv_CleanupStack ============================================ */
-/* GUESS: name. The engine's cleanup stack: the engine state's (FUN_0102ecec) +0x10, made by
+/* GUESS: name. The engine's cleanup stack: the engine state's (swv_EngineState) +0x10, made by
    swvCleanupStack_Create (swv_types.h, the cleanup stack and the error frames). Evidence: 0x0100f8e8 -
    0x0100f8f4 (`bl 0x0102ecec` / `ldr r0, [r0, #0x10]`). */
 uint8 *swv_CleanupStack(void)
 
 {
-  return *(uint8 **)(FUN_0102ecec() + 0x10);
+  return *(uint8 **)(swv_EngineState() + 0x10);
 }
 
 /* ==== 0x0100F8F8  (file offset 0x0F8F8)  FUN_0100f8f8 ================================================ */
@@ -15494,29 +15494,35 @@ void swvVertexStage_SetEyeTransform(uint8 *stage,const uint8 *positions,const ui
   *(int32 *)(stage + 0x110) = 0;
 }
 
-/* ==== 0x010126D0  (file offset 0x126D0)  FUN_010126d0 ================================================ */
-void FUN_010126d0(void)
+/* ==== 0x010126D0  (file offset 0x126D0)  swvPickState_Create ========================================= */
+/* GUESS: name. Makes the engine's pick state (swvPickState_Destroy describes it; 0x3c bytes) and keeps it
+   in the engine state (swv_EngineState) +0x2c; swvPickState_Get calls it the first time. swv_New_2(0x3c)
+   (r1 0, which it does not read); when that gives an object, its tables stored as the inlined constructors
+   chain them: the root table 0x0100203C, then the pick state's 0x01001E58 at +0 and its segment stack's
+   0x010025FC at +4; the stack's array at +8 (0x01001EAC, the base array, then the ray segment array
+   0x010025E8 over it) with its items, count and capacity 0; the current ray segment at +0x18 constructed
+   (swvRaySegment_Construct). The pointer, NULL too, is stored either way. Evidence: 0x010126d0 -
+   0x01012740 (`mov r1, #0` / `mov r0, #0x3c` / `bl 0x0102cbe0` / `movs r4, r0` / `beq`, `str r0, [r4]`,
+   `stm r4, {r0, r1}`, `str r1, [r4, #8]` twice, the three zero stores, `add r0, r4, #0x18` / `bl
+   0x01029878`, `bl 0x0102ecec` / `str r4, [r0, #0x2c]`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the other two of its round, the same. */
+void swvPickState_Create(void)
 
 {
-  int *piVar1;
-  int iVar2;
-  
-  piVar1 = (int *)swv_New_2(0x3c);
-  if (piVar1 != (int *)0x0) {
-    *piVar1 = DATA_AT_0100203C_OFFSET_5 + 0x10126f4;
-    iVar2 = DATA_AT_010025FC_OFFSET + 0x1012708;
-    *piVar1 = DATA_AT_01001E58_OFFSET + 0x1012700;
-    piVar1[1] = iVar2;
-    piVar1[2] = DATA_AT_01001EAC_OFFSET + 0x1012714;
-    piVar1[3] = 0;
-    piVar1[4] = 0;
-    piVar1[5] = 0;
-    piVar1[2] = DATA_AT_010025E8_OFFSET + 0x1012730;
-    swvRaySegment_Construct((uint32 *)(piVar1 + 6));
+  uint32 *state = (uint32 *)swv_New_2(0x3c);
+
+  if (state != NULL) {
+    state[0] = DATA_AT_0100203C_OFFSET_5 + 0x10126f4;
+    state[0] = DATA_AT_01001E58_OFFSET + 0x1012700;
+    state[1] = DATA_AT_010025FC_OFFSET + 0x1012708;
+    state[2] = DATA_AT_01001EAC_OFFSET + 0x1012714;
+    state[3] = 0;
+    state[4] = 0;
+    state[5] = 0;
+    state[2] = DATA_AT_010025E8_OFFSET + 0x1012730;
+    swvRaySegment_Construct(state + 6);
   }
-  iVar2 = FUN_0102ecec();
-  *(int **)(iVar2 + 0x2c) = piVar1;
-  return;
+  *(uint32 **)(swv_EngineState() + 0x2c) = state;
 }
 
 /* ==== 0x01012758  (file offset 0x12758)  FUN_01012758 ================================================ */
@@ -15856,7 +15862,7 @@ undefined4 FUN_010130ac(void)
         if (iVar2 != 0) {
           FUN_01029620(iVar2,0x3f);
         }
-        iVar3 = FUN_0102ecec();
+        iVar3 = swv_EngineState();
         *(int *)(iVar3 + 0x20) = iVar2;
         puVar1 = (undefined4 *)swv_New(0x70);
         if (puVar1 != (undefined4 *)0x0) {
@@ -15875,16 +15881,16 @@ undefined4 FUN_010130ac(void)
         puVar1[3] = 0x3f800000;
         puVar1[4] = 0x3f800000;
         puVar1[5] = 0x3f800000;
-        iVar2 = FUN_0102ecec();
+        iVar2 = swv_EngineState();
         puVar1[10] = *(undefined4 *)(iVar2 + 0x20);
         swv_Matrix4SetIdentity(puVar1 + 0xb);
-        iVar2 = FUN_0102ecec();
+        iVar2 = swv_EngineState();
         *(undefined4 **)(iVar2 + 0x1c) = puVar1;
         FUN_010098fc();
         swv_TryPop();
         return 1;
       }
-      iVar3 = FUN_0102ecec();
+      iVar3 = swv_EngineState();
       *(int *)(iVar3 + 0x24) = iVar2;
       FUN_01026380();
       return 0;
@@ -16366,7 +16372,7 @@ int32 swvVertexBuffer_HasOnlyArray(const uint8 *buffer,const uint8 *array)
    swv_setjmp frame) when pointer is NULL; returns it. Evidence (0x01013bb4 - 0x01013bc8): `movs r4,
    r0` / `mvneq r0, #3` / `bleq 0x0102f7e0` / `mov r0, r4`. Every allocator calls it on helper_malloc's
    result (swv_New, swv_New_2, swv_NewArray), so they never return NULL and their callers' NULL tests
-   are dead code (as after a C++ new); FUN_0102ecec uses it on swv_GetGlobal00's result. */
+   are dead code (as after a C++ new); swv_EngineState uses it on swv_GetGlobal00's result. */
 int32 swv_CheckNotNull(int32 pointer)
 
 {
@@ -18844,29 +18850,27 @@ LAB_01016d6c:
 }
 
 /* ==== 0x01016D8C  (file offset 0x16D8C)  swvGroup_PickRayValue ======================================= */
-/* JSR-184 1.1, Group.pick(scope, ox, oy, oz, dx, dy, dz, ri), the ray form, on the native group group
-   (the ISwerveObject slot 47, swvGroup_PickRay, passes the origin and the direction as three floats each,
-   and ri as the native RayIntersection or NULL): error -1301 (IllegalArgumentException; swv_Throw,
-   which does not return) when the direction is zero, which the engine takes as each |d| at most
-   0x377ba882 (about 1.5e-5; the spec says dx = dy = dz = 0); then the pick state (FUN_0100f7b0: +0x30 no
-   camera, +0x38 the scope, +8 to FUN_01023184 with 0) gets the ray's two ends, +0x18 the origin and +0x24
-   origin + direction (swv_Vec3Copy); the result record (swvPick_Record, +0x34; FUN_01021b7c with 0: no
-   intersected node, its +0xc; +0x14 the distance FLT_MAX 0x7f7fffff) given the origin and the direction
-   (FUN_01022a94: its +0x34 and +0x40, the ray RayIntersection.getRay returns); FUN_010166a4 the pick
-   through the group (its picker, +0x88, the state, the group). Returns 1 for a hit (the record's
-   intersected node set) and then fills ri, when set, from the record (FUN_01027a54(ri, record): r1
-   restored, Ghidra had dropped it; the spec leaves ri unmodified on a miss), 0 for none; FUN_01021b7c on
-   the record again (releases the node). The same tail as the camera form (swvGroup_PickCameraValue,
-   0x01016ECC), which also sets +0x30 to the camera. Ghidra had dropped FUN_01023184's count (r1, the
-   0 stored at +0x30), read the saved r1 - r3 as locals and pasted stale flags into the three
-   compares: written with common.h's FLOAT_GT after the comma (each `bls` goes on to the next, the
-   last `bhi` skips the
-   error). Evidence: 0x01016d8c - 0x01016ebc (`bic r0, r0, #0x80000000` / `bl 0x0103f534` and the
-   `ldrls` / `blls` pairs, `bhi` / `bl 0x0102f7e0` with -1301; `mov r1, #0` / `str r1, [r0, #0x30]` /
-   `str r9, [r0, #0x38]` / `add r0, r0, #8` / `bl 0x01023184`; `bl 0x0103eee8` three times, direction
-   word then origin word, `stmib sp, {r9, r10}`, `add r1, sp, #4` / `bl 0x010279d0`; `str r1, [r0,
-   #0x14]`; `add r0, r8, #0x88` / `bl 0x010166a4`; `movs r5, r0` / `movne r5, #1`, `cmpne r7, #0` / `ldr
-   r1, [r4, #0x34]` / `blne 0x01027a54`). */
+/* JSR-184 1.1, Group.pick(scope, ox, oy, oz, dx, dy, dz, ri), the ray form, on the native group group (the
+   ISwerveObject slot 47, swvGroup_PickRay, passes the origin and the direction as three floats each, and
+   ri as the native RayIntersection or NULL): error -1301 (IllegalArgumentException; swv_Throw, which does
+   not return) when the direction is zero, which the engine takes as each |d| at most 0x377ba882 (about
+   1.5e-5; the spec says dx = dy = dz = 0); then the pick state (swvPickState_Get: +0x30 no camera, +0x38
+   the scope, +8 to FUN_01023184 with 0) gets the ray's two ends, +0x18 the origin and +0x24 origin +
+   direction (swv_Vec3Copy); the result record (swvPick_Record, +0x34; FUN_01021b7c with 0: no intersected
+   node, its +0xc; +0x14 the distance FLT_MAX 0x7f7fffff) given the origin and the direction (FUN_01022a94:
+   its +0x34 and +0x40, the ray RayIntersection.getRay returns); FUN_010166a4 the pick through the group
+   (its picker, +0x88, the state, the group). Returns 1 for a hit (the record's intersected node set) and
+   then fills ri, when set, from the record (FUN_01027a54(ri, record): r1 restored, Ghidra had dropped it;
+   the spec leaves ri unmodified on a miss), 0 for none; FUN_01021b7c on the record again (releases the
+   node). The same tail as the camera form (swvGroup_PickCameraValue, 0x01016ECC), which also sets +0x30 to
+   the camera. Ghidra had dropped FUN_01023184's count (r1, the 0 stored at +0x30), read the saved r1 - r3
+   as locals and pasted stale flags into the three compares: written with common.h's FLOAT_GT after the
+   comma (each `bls` goes on to the next, the last `bhi` skips the error). Evidence: 0x01016d8c -
+   0x01016ebc (`bic r0, r0, #0x80000000` / `bl 0x0103f534` and the `ldrls` / `blls` pairs, `bhi` / `bl
+   0x0102f7e0` with -1301; `mov r1, #0` / `str r1, [r0, #0x30]` / `str r9, [r0, #0x38]` / `add r0, r0, #8`
+   / `bl 0x01023184`; `bl 0x0103eee8` three times, direction word then origin word, `stmib sp, {r9, r10}`,
+   `add r1, sp, #4` / `bl 0x010279d0`; `str r1, [r0, #0x14]`; `add r0, r8, #0x88` / `bl 0x010166a4`; `movs
+   r5, r0` / `movne r5, #1`, `cmpne r7, #0` / `ldr r1, [r4, #0x34]` / `blne 0x01027a54`). */
 int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const uint32 *direction,
                             uint8 *ri)
 
@@ -18883,7 +18887,7 @@ int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const 
       (swv_fcmp_b(direction[2] & 0x7fffffff,WORD_HEXADECIMAL_377BA882),
        !FLOAT_GT(direction[2] & 0x7fffffff,WORD_HEXADECIMAL_377BA882)))
     swv_Throw(INTEGER_MINUS_1301);
-  state = (uint8 *)FUN_0100f7b0();
+  state = swvPickState_Get();
   *(uint32 *)(state + 0x30) = 0;
   *(int32 *)(state + 0x38) = scope;
   FUN_01023184((int *)(state + 8),0);
@@ -18911,7 +18915,7 @@ int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const 
    -1302 NullPointerException for a NULL camera, and ri as the native RayIntersection or NULL): error -1300
    (IllegalStateException; swv_Throw, which does not return) unless the camera is in the group's scene
    graph (swvNode_SameSceneGraph; the spec: no scene graph path between camera and this Group); then the
-   pick state (FUN_0100f7b0: +8 to FUN_01023184 with 0, +0x30 the camera, +0x38 the scope) gets a ray
+   pick state (swvPickState_Get: +8 to FUN_01023184 with 0, +0x30 the camera, +0x38 the scope) gets a ray
    through the viewport point (2x - 1, 1 - 2y) at depths -1 and 1 (+0x18 and +0x24, swv_Vec3Copy; the
    spec's p and p' in NDC), by the inverse of the camera's matrix (FUN_0100f910, swv_Matrix4Copy,
    swv_Matrix4Invert; GUESS: its projection, the spec's P inverse; FUN_010252f4 with w 1.0), error -1300
@@ -18946,7 +18950,7 @@ int32 swvGroup_PickCameraValue(uint8 *group,int32 scope,uint32 x,uint32 y,uint8 
 
   if (swvNode_SameSceneGraph(group,camera) == 0)
     swv_Throw(INTEGER_MINUS_1300);
-  state = (uint8 *)FUN_0100f7b0();
+  state = swvPickState_Get();
   FUN_01023184((int *)(state + 8),0);
   *(uint8 **)(state + 0x30) = camera;
   *(int32 *)(state + 0x38) = scope;
@@ -21272,7 +21276,7 @@ void FUN_01019f00(undefined4 param_1,int param_2,undefined4 param_3)
 {
   int *piVar1;
   
-  piVar1 = (int *)FUN_0102ecec();
+  piVar1 = (int *)swv_EngineState();
   if (param_2 == 0xff) {
     *(undefined4 *)(*piVar1 + 0x78) = param_3;
   }
@@ -21304,13 +21308,13 @@ void swv_NativeRelease(uint8 *object)
 
 /* ==== 0x01019F54  (file offset 0x19F54)  swvAlignment_Unregister ===================================== */
 /* GUESS: name. Takes the aligned node node out of the trackers of its alignment references (swv_types.h,
-   the alignment reference trackers), when the list (the engine globals, FUN_0102ecec, +0x28) exists: for
-   each tracker whose reference (+4) is node's y or z reference (swvNode_AlignmentReferenceY, then Z; both
-   always called), swvAlignmentTracker_RemoveNode; a tracker left with no node (+0x10) is removed from the
-   list (swvAlignment_RemoveTracker, the last one moved into its place, which the loop then visits) and
+   the alignment reference trackers), when the list (the engine globals, swv_EngineState, +0x28) exists:
+   for each tracker whose reference (+4) is node's y or z reference (swvNode_AlignmentReferenceY, then Z;
+   both always called), swvAlignmentTracker_RemoveNode; a tracker left with no node (+0x10) is removed from
+   the list (swvAlignment_RemoveTracker, the last one moved into its place, which the loop then visits) and
    destroyed (its engine vtable +0, deleting). Called by swvNode_SetAlignmentValue before it drops the old
    alignment block, and by the Node destructor (swvNode_Destroy) for a node with one. Ghidra had read a
-   64-bit result of FUN_0102ecec and lost the destructor's arguments. Evidence: 0x01019f54 - 0x0101a00c
+   64-bit result of swv_EngineState and lost the destructor's arguments. Evidence: 0x01019f54 - 0x0101a00c
    (`ldr r0, [r0, #0x28]` / `popeq`, `add r6, r0, #4`, `bl 0x010119d8` / `moveq r8, #1`, `bl 0x010119fc` /
    `orrs r0, r8, r0` / `beq`, `bl 0x0101a154`, `ldr r0, [r5, #0x10]` / `bne`, `bl 0x0101a2a4` with r0 the
    list + 4 and r1 the index, `movne r1, #1` / `blxne r2`, `sub r4, r4, #1`, the count reloaded at the loop
@@ -21318,7 +21322,7 @@ void swv_NativeRelease(uint8 *object)
 void swvAlignment_Unregister(uint8 *node)
 
 {
-  uint8 *trackers = *(uint8 **)(FUN_0102ecec() + 0x28);
+  uint8 *trackers = *(uint8 **)(swv_EngineState() + 0x28);
   uint8 *list;
   uint8 *tracker;
   int32 yMatch;
@@ -21469,7 +21473,7 @@ void swvAlignmentTracker_RemoveNode(uint8 *tracker,uint8 *node)
 
 /* ==== 0x0101A1B0  (file offset 0x1A1B0)  swvAlignment_ReferenceDestroyed ============================= */
 /* GUESS: name. The node node is being destroyed (the Node destructor, swvNode_Destroy): when the tracker
-   list (the engine globals, FUN_0102ecec, +0x28) exists and has a tracker whose reference (+4) is node
+   list (the engine globals, swv_EngineState, +0x28) exists and has a tracker whose reference (+4) is node
    (the first; the count read once), that tracker is removed from the list (swvAlignment_RemoveTracker)
    and destroyed (its engine vtable +0, deleting; a tail jump): swvAlignmentTracker_Destroy, whose
    swvAlignmentTracker_Clear gives every node aligned to node -1 for that reference. Evidence: 0x0101a1b0
@@ -21478,7 +21482,7 @@ void swvAlignmentTracker_RemoveNode(uint8 *tracker,uint8 *node)
 void swvAlignment_ReferenceDestroyed(uint8 *node)
 
 {
-  uint8 *trackers = *(uint8 **)(FUN_0102ecec() + 0x28);
+  uint8 *trackers = *(uint8 **)(swv_EngineState() + 0x28);
   uint8 *list;
   uint8 *tracker;
   int32 count;
@@ -29812,7 +29816,7 @@ void FUN_01023944(int *param_1,int param_2)
   int iVar2;
   
   if (param_2 == 0) {
-    iVar2 = FUN_0102ecec();
+    iVar2 = swv_EngineState();
     iVar2 = *(int *)(iVar2 + 0x20);
   }
   else {
@@ -34597,7 +34601,7 @@ int * FUN_01028a7c(int *param_1)
   iVar1 = WORD_HEXADECIMAL_FFFD97D8;
   *param_1 = WORD_HEXADECIMAL_FFFD97D8 + 0x1028a94;
   param_1[1] = iVar1 + 0x1028a9c;
-  iVar1 = FUN_0102ecec();
+  iVar1 = swv_EngineState();
   param_1[8] = *(int *)(iVar1 + 0x1c);
   *(undefined1 *)(param_1 + 7) = 6;
   return param_1;
@@ -35387,8 +35391,8 @@ uint32 *swv_Matrix4Construct(uint32 *matrix)
 
 /* ==== 0x01029878  (file offset 0x29878)  swvRaySegment_Construct ===================================== */
 /* GUESS: name. The constructor of the 24-byte ray segments (two x, y, z vectors; swvRaySegment_Destroy is
-   the destructor): swvRaySegmentArray_Allocate hands it to swv_vec_new, and FUN_010126d0 constructs the
-   segment of its new object (+0x18) directly. With segment NULL a new one is allocated
+   the destructor): swvRaySegmentArray_Allocate hands it to swv_vec_new, and swvPickState_Create constructs
+   the segment of its new object (+0x18) directly. With segment NULL a new one is allocated
    (helper_malloc(0x18); NULL returned when that fails); its six words zeroed and segment returned. Ghidra
    had made it void. Evidence: `cmp r0, #0` / `bne`, `mov r0, #0x18` / `bl 0x0102cbf8` / `cmp r0, #0` /
    `beq` the return, the six `str r2` with r2 0, r0 kept: 0x01029878 - 0x010298b0. Verified against the
@@ -35588,10 +35592,10 @@ void swvObject3D_Destroy(uint8 *object,int32 deleting)
 
 /* ==== 0x01029AC0  (file offset 0x29AC0)  swvPickState_Destroy ======================================== */
 /* GUESS: name. The pick state's destructor (slot +0x0 of its engine vtable 0x01001E58; Ghidra has the
-   function). The pick state: 0x3c bytes, made once by FUN_010126d0 and kept in the engine globals
-   (FUN_0102ecec) +0x2c; FUN_0100f7b0 hands it to the pick calls (+0x30 the camera, +0x38 the scope). At +4
-   an embedded segment stack (vtable 0x010025FC, slot +0 swvRaySegmentStack_Destroy) whose own +4 is an
-   engine dynamic array of 0x18-byte ray segments (pick +8: vtable 0x010025E8, slot +0
+   function). The pick state: 0x3c bytes, made once by swvPickState_Create and kept in the engine globals
+   (swv_EngineState) +0x2c; swvPickState_Get hands it to the pick calls (+0x30 the camera, +0x38 the
+   scope). At +4 an embedded segment stack (vtable 0x010025FC, slot +0 swvRaySegmentStack_Destroy) whose
+   own +4 is an engine dynamic array of 0x18-byte ray segments (pick +8: vtable 0x010025E8, slot +0
    swvRaySegmentArray_Destroy; items +0xc, count +0x10, capacity +0x14); at +0x18 the current ray segment
    (swvRaySegment_Construct zeroes it). Destroys the segment at +0x18 (swvRaySegment_Destroy, deleting 0);
    tears the stack's array down inline (its vtable stored, swv_vec_delete with the element size 0x18 and
@@ -37800,8 +37804,8 @@ void swvRaySegmentArray_Destroy(uint8 *array,int32 deleting)
 /* ==== 0x0102BD4C  (file offset 0x2BD4C)  swvRaySegmentStack_Destroy ================================== */
 /* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached
    only through slot +0x0 of the engine vtable 0x010025FC (its only slot): the destructor of the pick
-   state's stack of ray segments (pick state +4; made by FUN_010126d0; swvPickState_Destroy tears it down
-   inline). Its own vtable is not stored again; its array (+4: vtable 0x010025E8,
+   state's stack of ray segments (pick state +4; made by swvPickState_Create; swvPickState_Destroy tears it
+   down inline). Its own vtable is not stored again; its array (+4: vtable 0x010025E8,
    swvRaySegmentArray_Destroy's body) torn down inline: its vtable, the segments destroyed (swv_vec_delete
    with 0x18 and swvRaySegment_Destroy, deleting 0) on the items (+8) and, when the count (+0xc) is -1, on
    the new buffer (+0x10); then the root table 0x0100203C at +4 and +0 and, when deleting is set, the stack
@@ -38816,24 +38820,24 @@ void swv_Vec3Add(uint32 *destination,const uint32 *left,const uint32 *right)
 }
 
 /* ==== 0x0102CC60  (file offset 0x2CC60)  swv_GetErrnoPtr ============================================= */
-/* GUESS: name. Returns the address of the engine's errno (used by set_errno): FUN_0102ecec's engine state
-   + 0x38, next to the soft-float status word (swv_GetFpStatusPtr, + 0x34), as kh.mod keeps its errno in
-   KHApp +0xdc (kh_GetErrnoPtr). Evidence: 0x0102cc60 - 0x0102cc6c (`bl 0x0102ecec` / `add r0, r0,
+/* GUESS: name. Returns the address of the engine's errno (used by set_errno): swv_EngineState's engine
+   state + 0x38, next to the soft-float status word (swv_GetFpStatusPtr, + 0x34), as kh.mod keeps its errno
+   in KHApp +0xdc (kh_GetErrnoPtr). Evidence: 0x0102cc60 - 0x0102cc6c (`bl 0x0102ecec` / `add r0, r0,
    #0x38`). */
 int32 *swv_GetErrnoPtr(void)
 
 {
-  return (int32 *)(FUN_0102ecec() + 0x38);
+  return (int32 *)(swv_EngineState() + 0x38);
 }
 
 /* ==== 0x0102CC70  (file offset 0x2CC70)  swv_GetFpStatusPtr ========================================== */
-/* Returns the address of the engine's soft-float status word (used by swv_fp_status): FUN_0102ecec's
+/* Returns the address of the engine's soft-float status word (used by swv_fp_status): swv_EngineState's
    engine state + 0x34. GUESS: kept in engine globals, like kh.mod's KHApp+0xd8. Evidence: 0x0102cc70 -
    0x0102cc7c (`bl 0x0102ecec` / `add r0, r0, #0x34`). */
 uint32 *swv_GetFpStatusPtr(void)
 
 {
-  return (uint32 *)(FUN_0102ecec() + 0x34);
+  return (uint32 *)(swv_EngineState() + 0x34);
 }
 
 /* ==== 0x0102CC80  (file offset 0x2CC80)  swvSkin_BoneSetAt =========================================== */
@@ -40992,7 +40996,7 @@ bool FUN_0102e968(int *param_1,undefined4 param_2,undefined4 param_3)
     swv_TryPop();
   }
   else {
-    iVar2 = FUN_0102ecec();
+    iVar2 = swv_EngineState();
     bVar3 = false;
     *(int *)(iVar2 + 0x24) = iVar1;
   }
@@ -41275,15 +41279,20 @@ void swv_SetGlobal00(uint32 value)
   swv_SetGlobal00(value);
 }
 
-/* ==== 0x0102ECEC  (file offset 0x2ECEC)  FUN_0102ecec ================================================ */
-uint32 FUN_0102ecec(void)
+/* ==== 0x0102ECEC  (file offset 0x2ECEC)  swv_EngineState ============================================= */
+/* GUESS: name. The engine state (swv_types.h: +0xc the error frame list, +0x10 the cleanup stack, +0x2c
+   the pick state): the global swv_GetGlobal00 gives, checked not NULL (swv_CheckNotNull, which throws),
+   and returned. Kept uint32, as swv_GetGlobal00 returns it, for its 34 callers' arithmetic. Evidence:
+   0x0102ecec - 0x0102ed00 (`bl 0x01039910` / `mov r4, r0`, `bl 0x01013bb4`, `mov r0, r4`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the other two of its
+   round, the same. */
+uint32 swv_EngineState(void)
 
 {
-  uint32 uVar1;
-  
-  uVar1 = swv_GetGlobal00();
-  swv_CheckNotNull((int32)uVar1);   /* Ghidra had dropped it */
-  return uVar1;
+  uint32 state = swv_GetGlobal00();
+
+  swv_CheckNotNull((int32)state);   /* Ghidra had dropped it */
+  return state;
 }
 
 /* ==== 0x0102ED04  (file offset 0x2ED04)  swv_CheckFloat ============================================== */
@@ -42147,7 +42156,7 @@ void FUN_0102f514(undefined4 param_1)
   FUN_01019f00(param_1,0x15,ADDRESS_OF_FUNCTION_0100e948_OFFSET + 0x102f6dc);
   FUN_01019f00(param_1,0x16,ADDRESS_OF_FUNCTION_0100ebf8_OFFSET + 0x102f6f0);
   iVar2 = ADDRESS_OF_swvExternalReference_New_OFFSET + 0x102f704;
-  piVar1 = (int *)FUN_0102ecec(param_1);
+  piVar1 = (int *)swv_EngineState(param_1);
   *(int *)(*piVar1 + 0x78) = iVar2;
   return;
 }
@@ -42163,7 +42172,7 @@ void FUN_0102f774(undefined4 param_1)
   
   FUN_01019f00(param_1,0x17,ADDRESS_OF_FUNCTION_0100e798_OFFSET + 0x102f788);
   iVar2 = ADDRESS_OF_FUNCTION_0100e63c_OFFSET + 0x102f798;
-  piVar1 = (int *)FUN_0102ecec(param_1);
+  piVar1 = (int *)swv_EngineState(param_1);
   *(int *)(*piVar1 + 100) = iVar2;
   return;
 }
@@ -47414,7 +47423,7 @@ int32 swvObject3D_AddAnimationTrack(ISwerveObject *po,ISwerveObject *track)
    SwerveObject3DVtbl.Animate): in an error frame, *pValidity = swvObject3D_AnimateValue(the native object
    (po->pNative, less 4 when not NULL), worldTime, -1), the validity interval the spec's animate returns
    (GUESS: -1 asks swvObject3D_AnimateValue for a new animation pass number, which it takes from
-   FUN_0102ecec's +0x18); returns 0, or on an error its result code (swv_ErrorToResult). Evidence:
+   swv_EngineState's +0x18); returns 0, or on an error its result code (swv_ErrorToResult). Evidence:
    0x01034da8 - 0x01034e10 (`mov r1, r5`, `mvn r2, #0`, `bl` 0x01003c38, `str r0, [r7]`). */
 int32 swvObject3D_Animate(ISwerveObject *po,int32 worldTime,int32 *pValidity)
 
@@ -52013,11 +52022,12 @@ void swv_FreeAppData(AEEApplet *applet)
 }
 
 /* ==== 0x01039910  (file offset 0x39910)  swv_GetGlobal00 ============================================= */
-/* Returns SwerveGlobals->field_00 (GetAppInstance()+0x20, then +0): FUN_0102ecec checks it is not NULL and
-   uses it as the engine's state (its +0xc and +0x10 the error frame lists, +0x34 the soft-float status).
-   SwerveGlobals: the host applet's GetAppInstance()+0x20, stored there by swv_NewSwerve; GetAppInstance is
-   called through the helper table (`ldr r0, [r0, #0xc0]` / `blx r0`), not through helper_GetAppInstance.
-   Evidence: 0x01039910 - 0x01039930 (`blx r0`, `ldr r0, [r0, #0x20]`, `ldr r0, [r0]`). */
+/* Returns SwerveGlobals->field_00 (GetAppInstance()+0x20, then +0): swv_EngineState checks it is not NULL
+   and uses it as the engine's state (its +0xc and +0x10 the error frame lists, +0x34 the soft-float
+   status). SwerveGlobals: the host applet's GetAppInstance()+0x20, stored there by swv_NewSwerve;
+   GetAppInstance is called through the helper table (`ldr r0, [r0, #0xc0]` / `blx r0`), not through
+   helper_GetAppInstance. Evidence: 0x01039910 - 0x01039930 (`blx r0`, `ldr r0, [r0, #0x20]`, `ldr r0,
+   [r0]`). */
 uint32 swv_GetGlobal00(void)
 
 {

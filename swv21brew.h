@@ -589,7 +589,7 @@ undefined4 FUN_0100f734(int param_1,int param_2);
 undefined4 FUN_0100f768(void);
 undefined4 FUN_0100f780(void);
 undefined4 FUN_0100f798(void);
-undefined4 FUN_0100f7b0(void);
+uint8 *swvPickState_Get(void);   /* 0x0100F7B0 GUESS: name, see swv21brew.c */
 uint8 *swv_ErrorFrames(void);   /* 0x0100F7D0 GUESS: name, see swv21brew.c */
 undefined4 swvPick_Record(void);   /* 0x0100F7E0 GUESS: name, see swv21brew.c */
 uint8 *swvAlignment_Trackers(void);   /* 0x0100F810 GUESS: name, see swv21brew.c */
@@ -679,7 +679,7 @@ int32 swvSprite3D_IsAnimatable(const uint8 *object,int32 property);   /* 0x01012
 int32 swvNode_SameSceneGraph(const uint8 *node,const uint8 *other);   /* 0x01012508 GUESS: name, see swv21brew.c */
 void swv_Matrix4SetIdentity(uint32 *matrix);   /* 0x01012568 GUESS: name, see swv21brew.c */
 void swvVertexStage_SetEyeTransform(uint8 *stage,const uint8 *positions,const uint32 *matrix,uint32 scale,const uint32 *bias);   /* 0x010125E4 GUESS: name, see swv21brew.c */
-void FUN_010126d0(void);
+void swvPickState_Create(void);   /* 0x010126D0 GUESS: name, see swv21brew.c */
 void FUN_01012758(void);
 void * FUN_010127a4(void);
 void swvVertexStage_SetClipTransform(uint8 *stage,const uint8 *positions,const uint32 *matrix,uint32 scale,const uint32 *bias,uint32 *visible);   /* 0x010127FC GUESS: name, see swv21brew.c */
@@ -1217,7 +1217,7 @@ void swvFog_SetColor(int param_1,uint param_2);   /* 0x0102EB5C JSR-184 1.1, see
 undefined4 swvFog_SetDensity(int param_1,undefined4 param_2);   /* 0x0102EB74 JSR-184 1.1, see swv21brew.c */
 undefined4 swvFog_SetLinear(int param_1,undefined4 param_2,undefined4 param_3);   /* 0x0102EBF8 JSR-184 1.1, see swv21brew.c */
 undefined4 swvFog_SetMode(int param_1,int param_2);   /* 0x0102EC78 JSR-184 1.1, see swv21brew.c */
-uint32 FUN_0102ecec(void);
+uint32 swv_EngineState(void);   /* 0x0102ECEC GUESS: name, see swv21brew.c */
 uint32 swv_CheckFloat(uint32 value);   /* 0x0102ED04 GUESS: name, see swv21brew.c */
 int32 swv_SafeDivide(int32 dividend,int32 divisor);   /* 0x0102ED3C GUESS: name, see swv21brew.c */
 undefined8 FUN_0102ed54(int param_1,int param_2,int param_3,uint param_4);
