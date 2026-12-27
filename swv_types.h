@@ -552,6 +552,20 @@ typedef struct SwvKeyframeSequence {
  * aligned to it (swvNode_ForgetAlignmentReference), so Node.align refuses it later (-1300) instead of
  * reading a freed node. */
 
+/* ---- The engine state (no struct yet) ---------------------------------------------------------
+ * 0x3c bytes (helper_malloc in FUN_010130ac, the engine's start-up), kept in the global swv_GetGlobal00 /
+ * swv_SetGlobal00; swv_EngineState returns it checked (it throws without one). swv_EngineShutdown tears it
+ * down (swvEngineState_Destroy last, deleting 1; it has no vtable). Known fields (GUESS: the names):
+ *   +0x00             the M3G object reader table (swvEngineState_DestroyReaders; made by FUN_010098fc)
+ *   +0x08             a 1-byte marker (swvEngineMarker_Construct; swvEngineState_InitErrorHandling)
+ *   +0x0c / +0x10     the error frame list and the cleanup stack (below)
+ *   +0x14             -1 at start-up
+ *   +0x1c / +0x20     a 0x70-byte object and a 0x44-byte float matrix made at start-up
+ *   +0x24             the start-up's error code (the swv_setjmp result when it fails)
+ *   +0x28             the alignment reference tracker list (swvAlignment_Trackers)
+ *   +0x2c / +0x30     the pick state (swvPickState_Get) and the pick result record (swvPick_Record)
+ *   +0x34 / +0x38     the soft-float status word (swv_GetFpStatusPtr) and errno (swv_GetErrnoPtr) */
+
 /* ---- Error frames and the cleanup stack (no struct yet) ---------------------------------------
  * The engine's error handling (GUESS: the names; it works like a C++ try with a cleanup stack). Each
  * API entry runs inside an error frame: 136 bytes on its stack, the first 0x2c a jmp_buf (swv_setjmp),

@@ -8241,38 +8241,46 @@ int32 swvSectionZlib_Feed(uint8 *section,const uint8 *data,int32 length)
   return fed;
 }
 
-/* ==== 0x01009C20  (file offset 0x09C20)  FUN_01009c20 ================================================ */
-void FUN_01009c20(void)
+/* ==== 0x01009C20  (file offset 0x09C20)  swvEngineState_FreeErrorFrames ============================== */
+/* GUESS: name. Frees the engine's error frame list (the engine state's, swv_EngineState, +0xc;
+   helper_free's third entry, 0x01029910) and clears the pointer; nothing when there is none. Caller:
+   swvEngineState_FreeErrorHandling. Evidence: 0x01009c20 - 0x01009c44 (`bl 0x0102ecec` / `add r4, r0,
+   #0xc` / `ldr r0, [r0, #0xc]` / `cmp r0, #0` / `popeq`, `bl 0x01029910`, `mov r0, #0` / `str r0, [r4]`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 7,500 cases with the others
+   of its round, the same. */
+void swvEngineState_FreeErrorFrames(void)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_EngineState();
-  if (*(void **)(iVar1 + 0xc) == (void *)0x0) {
-    return;
+  uint8 *engine = (uint8 *)swv_EngineState();
+
+  if (*(uint8 **)(engine + 0xc) != NULL) {
+    helper_free(*(uint8 **)(engine + 0xc));
+    *(uint8 **)(engine + 0xc) = NULL;
   }
-  helper_free(*(void **)(iVar1 + 0xc));
-  *(undefined4 *)(iVar1 + 0xc) = 0;
-  return;
 }
 
-/* ==== 0x01009C48  (file offset 0x09C48)  FUN_01009c48 ================================================ */
-void FUN_01009c48(void)
+/* ==== 0x01009C48  (file offset 0x09C48)  swvEngineState_DestroyCleanupStack ========================== */
+/* GUESS: name. Destroys the engine's cleanup stack (the engine state's, swv_EngineState, +0x10: its
+   destructor swvCleanupStack_Destroy, the engine vtable's slot +0, deleting 1) and clears the pointer;
+   nothing when there is none. Caller: swvEngineState_FreeErrorHandling. Evidence: 0x01009c48 - 0x01009c7c
+   (`bl 0x0102ecec` / `add r4, r0, #0x10` / `ldr r0, [r0, #0x10]` / `cmp r0, #0` / `popeq`, `ldr r1, [r0]`
+   / `ldr r2, [r1]` / `add r2, r2, r1` / `mov r1, #1` / `blx r2`, `mov r0, #0` / `str r0, [r4]`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 7,500 cases with the others of its
+   round, the same. */
+void swvEngineState_DestroyCleanupStack(void)
 
 {
-  int iVar1;
-  int *piVar2;
-  
-  iVar1 = swv_EngineState();
-  piVar2 = *(int **)(iVar1 + 0x10);
-  if (piVar2 == (int *)0x0) {
-    return;
+  uint8 *engine = (uint8 *)swv_EngineState();
+  int32 *stack = *(int32 **)(engine + 0x10);
+  int32 vtable;
+
+  if (stack != NULL) {
+    vtable = *stack;
+    /* engine virtual call, slot +0x0: the cleanup stack's destructor (swvCleanupStack_Destroy), deleting
+       (1) */
+    (*(code *)(*(int32 *)vtable + vtable))(stack,1);
+    *(int32 **)(engine + 0x10) = NULL;
   }
-  /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by the
-     object's class); slot 0 is the destructor */
-  (*(code *)(*(int *)*piVar2 + *piVar2))(piVar2,1);
-  *(undefined4 *)(iVar1 + 0x10) = 0;
-  return;
 }
 
 /* ==== 0x01009C80  (file offset 0x09C80)  swvReferencedFlagArray_Free ================================= */
@@ -8341,25 +8349,32 @@ void swvHalfwordArray_Free(uint8 *array,uint16 *items)
   helper_free(items);
 }
 
-/* ==== 0x01009CB0  (file offset 0x09CB0)  FUN_01009cb0 ================================================ */
-void FUN_01009cb0(void)
+/* ==== 0x01009CB0  (file offset 0x09CB0)  swvEngineState_DestroyReaders =============================== */
+/* GUESS: name. Destroys the engine's M3G object reader table (GUESS: what it is; 0x7c bytes, engine vtable
+   0x01002268, made by FUN_010098fc at start-up: at +4 + 4 * type a word set by FUN_01019f00 for the object
+   types 0 .. 0x1c, at +0x78 the one for 0xff, as the M3G file format numbers its object types, 0xff the
+   external reference), the engine state's +0x0 (its destructor, the engine vtable's slot +0, deleting 1),
+   the pointer cleared either way; nothing without an engine state (swv_GetGlobal00, not checked as
+   swv_EngineState would). Caller: swv_EngineShutdown. Evidence: 0x01009cb0 - 0x01009ce4 (`bl 0x0102f464` /
+   `cmp r0, #0` / `popeq`, `ldr r0, [r0]` / `cmp r0, #0`, the `ldrne` / `ldrne` / `addne` / `movne r1, #1`
+   / `blxne r2` call, `mov r0, #0` / `str r0, [r4]`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 7,500 cases with the others of its round, the same. */
+void swvEngineState_DestroyReaders(void)
 
 {
-  int *piVar1;
-  int *piVar2;
-  
-  piVar1 = (int *)swv_GetGlobal00();
-  if (piVar1 != (int *)0x0) {
-    piVar2 = (int *)*piVar1;
-    if (piVar2 != (int *)0x0) {
-      /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by
-         the object's class); slot 0 is the destructor */
-      (*(code *)(*(int *)*piVar2 + *piVar2))(piVar2,1);
+  uint8 *engine = (uint8 *)swv_GetGlobal00();
+  int32 *object;
+  int32 vtable;
+
+  if (engine != NULL) {
+    object = *(int32 **)(engine + 0x0);
+    if (object != NULL) {
+      vtable = *object;
+      /* engine virtual call, slot +0x0: the M3G object reader table's destructor, deleting (1) */
+      (*(code *)(*(int32 *)vtable + vtable))(object,1);
     }
-    *piVar1 = 0;
-    return;
+    *(int32 **)(engine + 0x0) = NULL;
   }
-  return;
 }
 
 /* ==== 0x01009CEC  (file offset 0x09CEC)  swvDoublewordArray_Free ===================================== */
@@ -12661,55 +12676,49 @@ undefined4 FUN_0100f734(int param_1,int param_2)
   return *(undefined4 *)(*(int *)(param_1 + 0x90) + param_2 * 4);
 }
 
-/* ==== 0x0100F768  (file offset 0x0F768)  FUN_0100f768 ================================================ */
-undefined4 FUN_0100f768(void)
+/* ==== 0x0100F768  (file offset 0x0F768)  swv_ErrorFramesIfAny ======================================== */
+/* GUESS: name. The engine's error frame list (swv_ErrorFrames), the engine state's +0xc, or NULL without
+   an engine state: it reads swv_GetGlobal00 itself, without the check swv_EngineState makes (which would
+   throw), as the shutdown (swvEngineState_FreeErrorHandling, its only caller) needs. Evidence: 0x0100f768
+   - 0x0100f77c (`bl 0x0102f464` / `cmp r0, #0` / `ldrne r0, [r0, #0xc]` / `moveq r0, #0`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 7,500 cases with the others of its
+   round, the same. */
+uint8 *swv_ErrorFramesIfAny(void)
 
 {
-  uint32 uVar1;
-  undefined4 uVar2;
-  
-  uVar1 = swv_GetGlobal00();
-  if (uVar1 == 0) {
-    uVar2 = 0;
-  }
-  else {
-    uVar2 = *(undefined4 *)(uVar1 + 0xc);
-  }
-  return uVar2;
+  uint8 *engine = (uint8 *)swv_GetGlobal00();
+
+  return engine != NULL ? *(uint8 **)(engine + 0xc) : NULL;
 }
 
-/* ==== 0x0100F780  (file offset 0x0F780)  FUN_0100f780 ================================================ */
-undefined4 FUN_0100f780(void)
+/* ==== 0x0100F780  (file offset 0x0F780)  swv_EngineMarkerIfAny ======================================= */
+/* GUESS: name. The engine's marker (swvEngineMarker_Construct), the engine state's +0x8, or NULL without
+   an engine state: it reads swv_GetGlobal00 itself, without the check swv_EngineState makes (which would
+   throw), as the shutdown (swvEngineState_FreeErrorHandling, its only caller) needs. Evidence: 0x0100f780
+   - 0x0100f794 (`bl 0x0102f464` / `cmp r0, #0` / `ldrne r0, [r0, #8]` / `moveq r0, #0`). Verified against
+   the binary under emulation (unicorn, callees stubbed): 7,500 cases with the others of its round, the
+   same. */
+uint8 *swv_EngineMarkerIfAny(void)
 
 {
-  uint32 uVar1;
-  undefined4 uVar2;
-  
-  uVar1 = swv_GetGlobal00();
-  if (uVar1 == 0) {
-    uVar2 = 0;
-  }
-  else {
-    uVar2 = *(undefined4 *)(uVar1 + 8);
-  }
-  return uVar2;
+  uint8 *engine = (uint8 *)swv_GetGlobal00();
+
+  return engine != NULL ? *(uint8 **)(engine + 0x8) : NULL;
 }
 
-/* ==== 0x0100F798  (file offset 0x0F798)  FUN_0100f798 ================================================ */
-undefined4 FUN_0100f798(void)
+/* ==== 0x0100F798  (file offset 0x0F798)  swv_CleanupStackIfAny ======================================= */
+/* GUESS: name. The engine's cleanup stack (swv_CleanupStack), the engine state's +0x10, or NULL without an
+   engine state: it reads swv_GetGlobal00 itself, without the check swv_EngineState makes (which would
+   throw), as the shutdown (swvEngineState_FreeErrorHandling, its only caller) needs. Evidence: 0x0100f798
+   - 0x0100f7ac (`bl 0x0102f464` / `cmp r0, #0` / `ldrne r0, [r0, #0x10]` / `moveq r0, #0`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 7,500 cases with the others of its
+   round, the same. */
+uint8 *swv_CleanupStackIfAny(void)
 
 {
-  uint32 uVar1;
-  undefined4 uVar2;
-  
-  uVar1 = swv_GetGlobal00();
-  if (uVar1 == 0) {
-    uVar2 = 0;
-  }
-  else {
-    uVar2 = *(undefined4 *)(uVar1 + 0x10);
-  }
-  return uVar2;
+  uint8 *engine = (uint8 *)swv_GetGlobal00();
+
+  return engine != NULL ? *(uint8 **)(engine + 0x10) : NULL;
 }
 
 /* ==== 0x0100F7B0  (file offset 0x0F7B0)  swvPickState_Get ============================================ */
@@ -15525,52 +15534,60 @@ void swvPickState_Create(void)
   *(uint32 **)(swv_EngineState() + 0x2c) = state;
 }
 
-/* ==== 0x01012758  (file offset 0x12758)  FUN_01012758 ================================================ */
-void FUN_01012758(void)
+/* ==== 0x01012758  (file offset 0x12758)  swvErrorFrames_Create ======================================= */
+/* GUESS: name. Makes the engine's error frame list (swv_types.h, the error frames and the cleanup stack)
+   and stores it at the engine state's (swv_GetGlobal00) +0xc, where swv_ErrorFrames reads it: 0x18 bytes
+   (helper_malloc), the count (+0x14) and the five frame words zeroed. Nothing without an engine state.
+   Returns the list (NULL without an engine state or memory); swvEngineState_InitErrorHandling tests it
+   (Ghidra had made it void). Evidence: 0x01012758 - 0x010127a0 (`bl 0x0102f464` / `cmp r0, #0` / `popeq`
+   with r0 0, `add r4, r0, #0xc`, `mov r0, #0x18` / `bl 0x0102cbfc`, `str r2, [r0, #0x14]`, the loop `str
+   r2, [r0, r1, lsl #2]` while r1 < 5, `str r0, [r4]` with r0 left the result). Verified against the binary
+   under emulation (unicorn, callees stubbed): 7,500 cases with the others of its round, the same. */
+uint8 *swvErrorFrames_Create(void)
 
 {
-  uint32 uVar1;
-  void *pvVar2;
-  int iVar3;
-  
-  uVar1 = swv_GetGlobal00();
-  if (uVar1 == 0) {
-    return;
+  uint8 *engine = (uint8 *)swv_GetGlobal00();
+  uint32 *frames;
+  int32 i;
+
+  if (engine == NULL)
+    return NULL;
+  frames = (uint32 *)helper_malloc(0x18);
+  if (frames != NULL) {
+    frames[5] = 0;
+    for (i = 0; i < 5; i++)
+      frames[i] = 0;
   }
-  pvVar2 = helper_malloc(0x18);
-  if (pvVar2 != (void *)0x0) {
-    *(undefined4 *)((int)pvVar2 + 0x14) = 0;
-    iVar3 = 0;
-    do {
-      *(undefined4 *)((int)pvVar2 + iVar3 * 4) = 0;
-      iVar3 = iVar3 + 1;
-    } while (iVar3 < 5);
-  }
-  *(void **)(uVar1 + 0xc) = pvVar2;
-  return;
+  *(uint32 **)(engine + 0xc) = frames;
+  return (uint8 *)frames;
 }
 
-/* ==== 0x010127A4  (file offset 0x127A4)  FUN_010127a4 ================================================ */
-void * FUN_010127a4(void)
+/* ==== 0x010127A4  (file offset 0x127A4)  swvEngineState_InitErrorHandling ============================ */
+/* GUESS: name. The engine's start-up (FUN_010130ac) step that makes its error handling: the error frame
+   list (swvErrorFrames_Create), then the cleanup stack (swvCleanupStack_Create), then a 1-byte marker
+   object at the engine state's +8 (helper_malloc(1), swvEngineMarker_Construct when it was given). Returns
+   the marker: NULL when a step fails (the earlier steps are left for swvEngineState_FreeErrorHandling,
+   from swv_EngineShutdown) or without an engine state. Evidence: 0x010127a4 - 0x010127f8 (`bl 0x01012758`,
+   `bl 0x0101303c`, `bl 0x0102f464` each with `cmp r0, #0` / `beq` to `mov r0, #0`, `add r5, r0, #8`, `mov
+   r0, #1` / `bl 0x0102cbfc`, `movs r4, r0` / `blne 0x01028a6c`, `mov r0, r4` / `str r4, [r5]`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 7,500 cases with the others of its
+   round, the same. */
+uint8 *swvEngineState_InitErrorHandling(void)
 
 {
-  int iVar1;
-  uint32 uVar2;
-  void *pvVar3;
-  
-  iVar1 = FUN_01012758();
-  if (((iVar1 == 0) || (iVar1 = (int)swvCleanupStack_Create(), iVar1 == 0)) ||
-     (uVar2 = swv_GetGlobal00(), uVar2 == 0)) {
-    pvVar3 = (void *)0x0;
-  }
-  else {
-    pvVar3 = helper_malloc(1);
-    if (pvVar3 != (void *)0x0) {
-      FUN_01028a6c(pvVar3);
-    }
-    *(void **)(uVar2 + 8) = pvVar3;
-  }
-  return pvVar3;
+  uint8 *engine;
+  uint8 *marker;
+
+  if (swvErrorFrames_Create() == NULL || swvCleanupStack_Create() == NULL)
+    return NULL;
+  engine = (uint8 *)swv_GetGlobal00();
+  if (engine == NULL)
+    return NULL;
+  marker = (uint8 *)helper_malloc(1);
+  if (marker != NULL)
+    swvEngineMarker_Construct(marker);
+  *(uint8 **)(engine + 8) = marker;
+  return marker;
 }
 
 /* ==== 0x010127FC  (file offset 0x127FC)  swvVertexStage_SetClipTransform ============================= */
@@ -15800,10 +15817,10 @@ int32 swvLightEntry_Set(uint8 *entry,const uint8 *light,const uint32 *modelView)
    (helper_malloc), the engine vtable 0x010024D8 (slot +0 swvCleanupStack_Destroy), at +4 an engine dynamic
    array of frames (first the base vtable 0x01001EAC, then 0x010025D4; +8 the items, +0xc the count, +0x10
    the capacity, all 0) and the depth (+0x14) 0. Nothing without an engine state. Returns the stack (NULL
-   without an engine state or memory); FUN_010127a4 tests it (Ghidra had made it void). Evidence:
-   0x0101303c - 0x0101309c (`bl 0x0102f464` / `cmp r0, #0` / `popeq` with r0 0, `add r4, r0, #0x10`, `mov
-   r0, #0x1c` / `bl 0x0102cbfc`, `stm r0, {r1, r2}`, the zero stores, `str r3, [r0, #4]`, `str r0, [r4]`
-   with r0 left the result). */
+   without an engine state or memory); swvEngineState_InitErrorHandling tests it (Ghidra had made it void).
+   Evidence: 0x0101303c - 0x0101309c (`bl 0x0102f464` / `cmp r0, #0` / `popeq` with r0 0, `add r4, r0,
+   #0x10`, `mov r0, #0x1c` / `bl 0x0102cbfc`, `stm r0, {r1, r2}`, the zero stores, `str r3, [r0, #4]`, `str
+   r0, [r4]` with r0 left the result). */
 uint8 *swvCleanupStack_Create(void)
 
 {
@@ -15853,7 +15870,7 @@ undefined4 FUN_010130ac(void)
     puVar1[0xe] = 0;
     puVar1[0xd] = 0;
     swv_SetGlobal00((uint32)puVar1);
-    iVar2 = FUN_010127a4();
+    iVar2 = (int)swvEngineState_InitErrorHandling();
     if (iVar2 != 0) {
       iVar2 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
       if (iVar2 == 0) {
@@ -15892,11 +15909,11 @@ undefined4 FUN_010130ac(void)
       }
       iVar3 = swv_EngineState();
       *(int *)(iVar3 + 0x24) = iVar2;
-      FUN_01026380();
+      swv_EngineShutdown();
       return 0;
     }
   }
-  FUN_01026380();
+  swv_EngineShutdown();
   return 0;
 }
 
@@ -30884,13 +30901,14 @@ int ISwerve_CreateObject(ISwerve *po,SwerveClassId cls,void **ppObj)
 }
 
 /* ==== 0x01024978  (file offset 0x24978)  ISwerve_Release ============================================= */
-/* ISwerve vtbl[1]: on the last reference tears the engine down (FUN_01026380, swv_RestoreSectionCaching),
-   restores the applet's pFreeAppData (+0x1c) from SwerveGlobals->pfnSavedFreeAppData (+0xc), frees the 29
-   cached vtables, the cache and the globals (helper_free, the one at 0x010398d0), releases IShell and
-   IModule, frees itself; returns the new count (0 then). Evidence: 0x01024978 - 0x01024a14 (`subs r0, r0,
-   #1` / `str r0, [r5, #4]` / `ldmiane`, the GetAppInstance `blx r0` through the helper table, `ldr r1,
-   [r0, #0x20]` / `ldr r1, [r1, #0xc]` / `str r1, [r0, #0x1c]`, `add r6, r0, #0x74` and the `bcc` loop, the
-   Release slot +4 `blx` on +8 and +0xc, `mov r0, #0`). */
+/* ISwerve vtbl[1]: on the last reference tears the engine down (swv_EngineShutdown,
+   swv_RestoreSectionCaching), restores the applet's pFreeAppData (+0x1c) from
+   SwerveGlobals->pfnSavedFreeAppData (+0xc), frees the 29 cached vtables, the cache and the globals
+   (helper_free, the one at 0x010398d0), releases IShell and IModule, frees itself; returns the new count
+   (0 then). Evidence: 0x01024978 - 0x01024a14 (`subs r0, r0, #1` / `str r0, [r5, #4]` / `ldmiane`, the
+   GetAppInstance `blx r0` through the helper table, `ldr r1, [r0, #0x20]` / `ldr r1, [r1, #0xc]` / `str
+   r1, [r0, #0x1c]`, `add r6, r0, #0x74` and the `bcc` loop, the Release slot +4 `blx` on +8 and +0xc, `mov
+   r0, #0`). */
 uint32 ISwerve_Release(ISwerve *po)
 
 {
@@ -30901,7 +30919,7 @@ uint32 ISwerve_Release(ISwerve *po)
     void **vtbl;
     void **end;
 
-    FUN_01026380();
+    swv_EngineShutdown();
     swv_RestoreSectionCaching();
     applet = (uint8 *)(*g_pHelperFuncs->GetAppInstance)();
     *(void **)(applet + 0x1c) = (*(SwerveGlobals **)(applet + 0x20))->pfnSavedFreeAppData;
@@ -32491,118 +32509,137 @@ void swv_TryPop(void)
   swvCleanupStack_Leave(swv_CleanupStack());
 }
 
-/* ==== 0x010262B0  (file offset 0x262B0)  FUN_010262b0 ================================================ */
-void FUN_010262b0(void)
+/* ==== 0x010262B0  (file offset 0x262B0)  swvEngineState_DestroyPickState ============================= */
+/* GUESS: name. Destroys the engine's pick state (swvPickState_Destroy; swvPickState_Create made it), the
+   engine state's +0x2c (its destructor, the engine vtable's slot +0, deleting 1), the pointer cleared
+   either way; nothing without an engine state (swv_GetGlobal00, not checked as swv_EngineState would).
+   Caller: swv_EngineShutdown. Evidence: 0x010262b0 - 0x010262e4 (`bl 0x0102f464` / `movs r4, r0` /
+   `popeq`, `ldr r0, [r4, #0x2c]` / `cmp r0, #0`, the `ldrne` / `ldrne` / `addne` / `movne r1, #1` / `blxne
+   r2` call, `mov r0, #0` / `str r0, [r4, #0x2c]`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 7,500 cases with the others of its round, the same. */
+void swvEngineState_DestroyPickState(void)
 
 {
-  uint32 uVar1;
-  int *piVar2;
-  
-  uVar1 = swv_GetGlobal00();
-  if (uVar1 != 0) {
-    piVar2 = *(int **)(uVar1 + 0x2c);
-    if (piVar2 != (int *)0x0) {
-      /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by
-         the object's class); slot 0 is the destructor */
-      (*(code *)(*(int *)*piVar2 + *piVar2))(piVar2,1);
+  uint8 *engine = (uint8 *)swv_GetGlobal00();
+  int32 *object;
+  int32 vtable;
+
+  if (engine != NULL) {
+    object = *(int32 **)(engine + 0x2c);
+    if (object != NULL) {
+      vtable = *object;
+      /* engine virtual call, slot +0x0: the pick state's destructor, deleting (1) */
+      (*(code *)(*(int32 *)vtable + vtable))(object,1);
     }
-    *(undefined4 *)(uVar1 + 0x2c) = 0;
-    return;
+    *(int32 **)(engine + 0x2c) = NULL;
   }
-  return;
 }
 
-/* ==== 0x010262E8  (file offset 0x262E8)  FUN_010262e8 ================================================ */
-void FUN_010262e8(void)
+/* ==== 0x010262E8  (file offset 0x262E8)  swvEngineState_FreeErrorHandling ============================ */
+/* GUESS: name. Undoes swvEngineState_InitErrorHandling at shutdown (swv_EngineShutdown): the cleanup stack
+   destroyed when there is one (swv_CleanupStackIfAny, swvEngineState_DestroyCleanupStack), the error frame
+   list freed when there is one (swv_ErrorFramesIfAny, swvEngineState_FreeErrorFrames), and the marker
+   freed (swv_EngineMarkerIfAny; helper_free's third entry, 0x01029910, a tail jump; NULL too, and the
+   engine state's +8 is not cleared). Ghidra had dropped helper_free's argument. Evidence: 0x010262e8 -
+   0x0102630c (`bl 0x0100f798` / `cmp r0, #0` / `blne 0x01009c48`, `bl 0x0100f768` / `cmp r0, #0` / `blne
+   0x01009c20`, `bl 0x0100f780`, `pop {r3, lr}` / `b 0x01029910`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 7,500 cases with the others of its round, the same. */
+void swvEngineState_FreeErrorHandling(void)
 
 {
-  int iVar1;
-  
-  iVar1 = FUN_0100f798();
-  if (iVar1 != 0) {
-    FUN_01009c48();
-  }
-  iVar1 = FUN_0100f768();
-  if (iVar1 != 0) {
-    FUN_01009c20();
-  }
-  FUN_0100f780();
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)();
-  return;
+  if (swv_CleanupStackIfAny() != NULL)
+    swvEngineState_DestroyCleanupStack();
+  if (swv_ErrorFramesIfAny() != NULL)
+    swvEngineState_FreeErrorFrames();
+  helper_free(swv_EngineMarkerIfAny());
 }
 
-/* ==== 0x01026310  (file offset 0x26310)  FUN_01026310 ================================================ */
-void FUN_01026310(void)
+/* ==== 0x01026310  (file offset 0x26310)  swvEngineState_DestroyPickRecord ============================ */
+/* GUESS: name. Destroys the engine's pick result record (swvRayIntersection_Destroy; swvPick_Record made
+   it), the engine state's +0x30 (its destructor, the engine vtable's slot +0, deleting 1), the pointer
+   cleared either way; nothing without an engine state (swv_GetGlobal00, not checked as swv_EngineState
+   would). Caller: swv_EngineShutdown. Evidence: 0x01026310 - 0x01026344 (as
+   swvEngineState_DestroyPickState, with `[r4, #0x30]`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 7,500 cases with the others of its round, the same. */
+void swvEngineState_DestroyPickRecord(void)
 
 {
-  uint32 uVar1;
-  int *piVar2;
-  
-  uVar1 = swv_GetGlobal00();
-  if (uVar1 != 0) {
-    piVar2 = *(int **)(uVar1 + 0x30);
-    if (piVar2 != (int *)0x0) {
-      /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by
-         the object's class); slot 0 is the destructor */
-      (*(code *)(*(int *)*piVar2 + *piVar2))(piVar2,1);
+  uint8 *engine = (uint8 *)swv_GetGlobal00();
+  int32 *object;
+  int32 vtable;
+
+  if (engine != NULL) {
+    object = *(int32 **)(engine + 0x30);
+    if (object != NULL) {
+      vtable = *object;
+      /* engine virtual call, slot +0x0: the pick result record's destructor, deleting (1) */
+      (*(code *)(*(int32 *)vtable + vtable))(object,1);
     }
-    *(undefined4 *)(uVar1 + 0x30) = 0;
-    return;
+    *(int32 **)(engine + 0x30) = NULL;
   }
-  return;
 }
 
-/* ==== 0x01026348  (file offset 0x26348)  FUN_01026348 ================================================ */
-void FUN_01026348(void)
+/* ==== 0x01026348  (file offset 0x26348)  swvEngineState_DestroyAlignmentTrackers ===================== */
+/* GUESS: name. Destroys the engine's alignment reference tracker list (swvAlignment_Trackers made it), the
+   engine state's +0x28 (its destructor, the engine vtable's slot +0, deleting 1), the pointer cleared only
+   when there was one; nothing without an engine state (swv_GetGlobal00, not checked as swv_EngineState
+   would). Caller: swv_EngineShutdown. Evidence: 0x01026348 - 0x0102637c (`bl 0x0102f464` / `movs r4, r0` /
+   `ldrne r0, [r4, #0x28]` / `cmpne r0, #0` / `popeq`, `ldr r1, [r0]` / `ldr r2, [r1]` / `add r2, r2, r1` /
+   `mov r1, #1` / `blx r2`, `mov r0, #0` / `str r0, [r4, #0x28]`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 7,500 cases with the others of its round, the same. */
+void swvEngineState_DestroyAlignmentTrackers(void)
 
 {
-  uint32 uVar1;
-  int *piVar2;
-  
-  uVar1 = swv_GetGlobal00();
-  piVar2 = (int *)0x0;
-  if (uVar1 != 0) {
-    piVar2 = *(int **)(uVar1 + 0x28);
+  uint8 *engine = (uint8 *)swv_GetGlobal00();
+  int32 *object = NULL;
+  int32 vtable;
+
+  if (engine != NULL)
+    object = *(int32 **)(engine + 0x28);
+  if (engine != NULL && object != NULL) {
+    vtable = *object;
+    /* engine virtual call, slot +0x0: the alignment reference tracker list's destructor, deleting (1) */
+    (*(code *)(*(int32 *)vtable + vtable))(object,1);
+    *(int32 **)(engine + 0x28) = NULL;
   }
-  if (uVar1 != 0 && piVar2 != (int *)0x0) {
-    /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by the
-       object's class); slot 0 is the destructor */
-    (*(code *)(*(int *)*piVar2 + *piVar2))(piVar2,1);
-    *(undefined4 *)(uVar1 + 0x28) = 0;
-    return;
-  }
-  return;
 }
 
-/* ==== 0x01026380  (file offset 0x26380)  FUN_01026380 ================================================ */
-void FUN_01026380(void)
+/* ==== 0x01026380  (file offset 0x26380)  swv_EngineShutdown ========================================== */
+/* GUESS: name. Tears the engine down: the ISwerve's last Release, and FUN_010130ac when its start-up
+   fails. Destroys the engine state's pick record, pick state, alignment trackers and reader table
+   (swvEngineState_DestroyPickRecord, _DestroyPickState, _DestroyAlignmentTrackers, _DestroyReaders); frees
+   its +0x20 (the 0x44-byte matrix the start-up makes) and +0x1c (the 0x70-byte object the start-up makes)
+   when set (helper_free's third entry, 0x01029910) and clears both; undoes the error handling
+   (swvEngineState_FreeErrorHandling); and, with an engine state, destroys it (swvEngineState_Destroy,
+   deleting 1) and clears the global (swv_SetGlobal00(0)). The engine state is read once, before the error
+   handling goes. Evidence: 0x01026380 - 0x010263e4 (`bl 0x01026310`, `bl 0x010262b0`, `bl 0x01026348`, `bl
+   0x01009cb0`, `bl 0x0102f464` / `movs r4, r0` / `beq`, `ldr r0, [r4, #0x20]` / `cmp r0, #0` / `blne
+   0x01029910` / `str r5, [r4, #0x20]`, the same for +0x1c, `bl 0x010262e8`, `cmp r4, #0` / `beq`, `mov r1,
+   #1` / `bl 0x01029994`, `mov r0, #0` / `bl 0x0102ece8`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 7,500 cases with the others of its round, the same. */
+void swv_EngineShutdown(void)
 
 {
-  uint32 uVar1;
-  
-  FUN_01026310();
-  FUN_010262b0();
-  FUN_01026348();
-  FUN_01009cb0();
-  uVar1 = swv_GetGlobal00();
-  if (uVar1 != 0) {
-    if (*(void **)(uVar1 + 0x20) != (void *)0x0) {
-      helper_free(*(void **)(uVar1 + 0x20));
-    }
-    *(undefined4 *)(uVar1 + 0x20) = 0;
-    if (*(void **)(uVar1 + 0x1c) != (void *)0x0) {
-      helper_free(*(void **)(uVar1 + 0x1c));
-    }
-    *(undefined4 *)(uVar1 + 0x1c) = 0;
+  uint8 *engine;
+
+  swvEngineState_DestroyPickRecord();
+  swvEngineState_DestroyPickState();
+  swvEngineState_DestroyAlignmentTrackers();
+  swvEngineState_DestroyReaders();
+  engine = (uint8 *)swv_GetGlobal00();
+  if (engine != NULL) {
+    if (*(uint8 **)(engine + 0x20) != NULL)
+      helper_free(*(uint8 **)(engine + 0x20));
+    *(uint8 **)(engine + 0x20) = NULL;
+    if (*(uint8 **)(engine + 0x1c) != NULL)
+      helper_free(*(uint8 **)(engine + 0x1c));
+    *(uint8 **)(engine + 0x1c) = NULL;
   }
-  FUN_010262e8();
-  if (uVar1 != 0) {
-    FUN_01029994(uVar1,1);
+  swvEngineState_FreeErrorHandling();
+  if (engine != NULL) {
+    swvEngineState_Destroy(engine,1);
     swv_SetGlobal00(0);
   }
-  return;
 }
 
 /* ==== 0x010263E8  (file offset 0x263E8)  FUN_010263e8 ================================================ */
@@ -34578,17 +34615,20 @@ uint32 *swvVertexStageVector_Construct(uint32 *vector)
   return vector;
 }
 
-/* ==== 0x01028A6C  (file offset 0x28A6C)  FUN_01028a6c ================================================ */
-void FUN_01028a6c(int param_1)
+/* ==== 0x01028A6C  (file offset 0x28A6C)  swvEngineMarker_Construct =================================== */
+/* GUESS: name. The constructor of the engine state's +8 object (swvEngineState_InitErrorHandling makes it,
+   swvEngineState_FreeErrorHandling frees it): an empty class, 1 byte as C++ sizes one, so nothing is set;
+   nothing else reads it (GUESS: a marker that the error handling is up). With marker NULL a new one is
+   allocated and returned (helper_malloc(1), a tail jump); otherwise marker is returned as it is. Ghidra
+   had made it void. Evidence: 0x01028a6c - 0x01028a78 (`cmp r0, #0` / `moveq r0, #1` / `beq 0x0102cbf8` /
+   `bx lr`). Verified against the binary under emulation (unicorn, callees stubbed): 7,500 cases with
+   the others of its round, the same. */
+uint8 *swvEngineMarker_Construct(uint8 *marker)
 
 {
-  if (param_1 != 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010395a8. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->malloc)(1);
-  return;
+  if (marker == NULL)
+    return (uint8 *)helper_malloc(1);
+  return marker;
 }
 
 /* ==== 0x01028A7C  (file offset 0x28A7C)  FUN_01028a7c ================================================ */
@@ -35503,17 +35543,18 @@ void FUN_01029914(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x01029994  (file offset 0x29994)  FUN_01029994 ================================================ */
-void FUN_01029994(undefined4 param_1,int param_2)
+/* ==== 0x01029994  (file offset 0x29994)  swvEngineState_Destroy ====================================== */
+/* GUESS: name. The engine state's destructor (0x3c bytes, made by FUN_010130ac; no vtable, called directly
+   by swv_EngineShutdown with deleting 1): nothing to tear down, the state freed when deleting is set
+   (helper_free's third entry, 0x01029910, a tail jump). Ghidra had dropped helper_free's argument.
+   Evidence: 0x01029994 - 0x0102999c (`cmp r1, #0` / `bne 0x01029910` / `bx lr`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 7,500 cases with the others of its round, the
+   same. */
+void swvEngineState_Destroy(uint8 *state,int32 deleting)
 
 {
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)();
-  return;
+  if (deleting != 0)
+    helper_free(state);
 }
 
 /* ==== 0x010299A0  (file offset 0x299A0)  swvProceduralImage_DestroyArray ============================= */

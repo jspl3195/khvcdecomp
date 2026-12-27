@@ -514,9 +514,9 @@ void swvPick_NewRecord(undefined4 param_1,undefined4 param_2,undefined4 param_3,
 int FUN_01009ad0(void);
 uint8 *swvM3GReader_New(void);   /* 0x01009B80 GUESS: name, see swv21brew.c */
 int32 swvSectionZlib_Feed(uint8 *section,const uint8 *data,int32 length);
-void FUN_01009c20(void);
-void FUN_01009c48(void);
-void FUN_01009cb0(void);
+void swvEngineState_FreeErrorFrames(void);   /* 0x01009C20 GUESS: name, see swv21brew.c */
+void swvEngineState_DestroyCleanupStack(void);   /* 0x01009C48 GUESS: name, see swv21brew.c */
+void swvEngineState_DestroyReaders(void);   /* 0x01009CB0 GUESS: name, see swv21brew.c */
 void swvAlignmentTracker_Clear(uint8 *tracker);   /* 0x01009E54 GUESS: name, see swv21brew.c */
 uint * FUN_01009eac(int param_1,int param_2,int *param_3);
 void FUN_0100a02c(int param_1,int param_2);
@@ -586,9 +586,9 @@ int32 swvImage2D_StorageFormat(const uint8 *image);   /* 0x0100F6F8 GUESS: name,
 int32 swvImage2D_Height(const uint8 *image);   /* 0x0100F714 GUESS: name, see swv21brew.c */
 int32 swvProceduralImage_Height(uint8 *image);   /* 0x0100F71C GUESS: name, see swv21brew.c */
 undefined4 FUN_0100f734(int param_1,int param_2);
-undefined4 FUN_0100f768(void);
-undefined4 FUN_0100f780(void);
-undefined4 FUN_0100f798(void);
+uint8 *swv_ErrorFramesIfAny(void);   /* 0x0100F768 GUESS: name, see swv21brew.c */
+uint8 *swv_EngineMarkerIfAny(void);   /* 0x0100F780 GUESS: name, see swv21brew.c */
+uint8 *swv_CleanupStackIfAny(void);   /* 0x0100F798 GUESS: name, see swv21brew.c */
 uint8 *swvPickState_Get(void);   /* 0x0100F7B0 GUESS: name, see swv21brew.c */
 uint8 *swv_ErrorFrames(void);   /* 0x0100F7D0 GUESS: name, see swv21brew.c */
 undefined4 swvPick_Record(void);   /* 0x0100F7E0 GUESS: name, see swv21brew.c */
@@ -680,8 +680,8 @@ int32 swvNode_SameSceneGraph(const uint8 *node,const uint8 *other);   /* 0x01012
 void swv_Matrix4SetIdentity(uint32 *matrix);   /* 0x01012568 GUESS: name, see swv21brew.c */
 void swvVertexStage_SetEyeTransform(uint8 *stage,const uint8 *positions,const uint32 *matrix,uint32 scale,const uint32 *bias);   /* 0x010125E4 GUESS: name, see swv21brew.c */
 void swvPickState_Create(void);   /* 0x010126D0 GUESS: name, see swv21brew.c */
-void FUN_01012758(void);
-void * FUN_010127a4(void);
+uint8 *swvErrorFrames_Create(void);   /* 0x01012758 GUESS: name, see swv21brew.c */
+uint8 *swvEngineState_InitErrorHandling(void);   /* 0x010127A4 GUESS: name, see swv21brew.c */
 void swvVertexStage_SetClipTransform(uint8 *stage,const uint8 *positions,const uint32 *matrix,uint32 scale,const uint32 *bias,uint32 *visible);   /* 0x010127FC GUESS: name, see swv21brew.c */
 int32 swvLightEntry_Set(uint8 *entry,const uint8 *light,const uint32 *modelView);   /* 0x01012908 GUESS: name, see swv21brew.c */
 uint8 *swvCleanupStack_Create(void);   /* 0x0101303C GUESS: name, see swv21brew.c */
@@ -970,11 +970,11 @@ int32 swvTransform_TransposeValue(uint8 *transform);   /* 0x01025E20, no Ghidra 
 void swv_Matrix4Transpose(uint32 *matrix);   /* 0x01025E3C GUESS: name, see swv21brew.c */
 undefined4 FUN_01025ec8(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,uint param_6,undefined4 *param_7,undefined4 *param_8, undefined4 *param_9);
 void FUN_010261f0(int param_1);
-void FUN_010262b0(void);
-void FUN_010262e8(void);
-void FUN_01026310(void);
-void FUN_01026348(void);
-void FUN_01026380(void);
+void swvEngineState_DestroyPickState(void);   /* 0x010262B0 GUESS: name, see swv21brew.c */
+void swvEngineState_FreeErrorHandling(void);   /* 0x010262E8 GUESS: name, see swv21brew.c */
+void swvEngineState_DestroyPickRecord(void);   /* 0x01026310 GUESS: name, see swv21brew.c */
+void swvEngineState_DestroyAlignmentTrackers(void);   /* 0x01026348 GUESS: name, see swv21brew.c */
+void swv_EngineShutdown(void);   /* 0x01026380 GUESS: name, see swv21brew.c */
 void FUN_010263e8(undefined4 *param_1);
 void swv_Vec3Normalize(int32 *vector);   /* 0x01026468 GUESS: name, see swv21brew.c */
 void swvGraphics3D_ClipViewport(uint8 *graphics);   /* 0x01026548 GUESS: name, see swv21brew.c */
@@ -1033,7 +1033,7 @@ uint8 *swvM3GIdentifier_Construct(uint8 *identifier);   /* 0x01028948 GUESS: nam
 uint8 *swvSwerveIdentifier_Construct(uint8 *identifier);   /* 0x0102897C GUESS: name, see swv21brew.c */
 undefined4 * FUN_010289b0(undefined4 *param_1,undefined4 *param_2);
 uint32 *swvVertexStageVector_Construct(uint32 *vector);   /* 0x01028A3C GUESS: name, see swv21brew.c */
-void FUN_01028a6c(int param_1);
+uint8 *swvEngineMarker_Construct(uint8 *marker);   /* 0x01028A6C GUESS: name, see swv21brew.c */
 int * FUN_01028a7c(int *param_1);
 int * FUN_01028abc(int *param_1);
 uint8 *swvSectionStored_Construct(uint8 *section);
@@ -1069,7 +1069,7 @@ uint32 *swvRaySegment_Construct(uint32 *segment);   /* 0x01029878 GUESS: name, s
 uint8 *swvSkinBoneEntry_Construct(uint8 *entry);   /* 0x010298B4 GUESS: name, see swv21brew.c */
 SwvSkinBoneSet *swvSkinBoneSet_Construct(SwvSkinBoneSet *set);   /* 0x010298E0 GUESS: name, see swv21brew.c */
 void FUN_01029914(int *param_1,int param_2);
-void FUN_01029994(undefined4 param_1,int param_2);
+void swvEngineState_Destroy(uint8 *state,int32 deleting);   /* 0x01029994 GUESS: name, see swv21brew.c */
 void swvProceduralImage_DestroyArray(uint8 *holder,int32 deleting);   /* 0x010299A0 GUESS: name, see swv21brew.c */
 void FUN_01029a10(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void swvObject3D_Destroy(uint8 *object,int32 deleting);   /* 0x01029A54 GUESS: name, see swv21brew.c */
