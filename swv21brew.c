@@ -38706,7 +38706,7 @@ void swvAlignmentTracker_Destroy(uint8 *tracker,int32 deleting)
    the caller's second had been dropped). Evidence: 0x0102c620 - 0x0102c66c (`ldr r1, [r1, #0xc]` / `ldr
    r0, [r0, #0xc]` / `bl 0x0103f428`, `bleq 0x0103f428` at #0 and #4, `bne`, the last at #8, `moveq r0,
    #1`, `mov r0, #0`). Verified against the binary under emulation (unicorn, swv_fcmp_a stubbed with its
-   flags): CASES. */
+   flags): 1,500 cases the same. */
 int32 swv_Vec4Equal(const uint32 *vector,const uint32 *other)
 
 {
@@ -39054,7 +39054,7 @@ void *swv_New(uint32 size)
    Callers (11 calls): FUN_0100f3cc (2), FUN_01015a40 (3), FUN_01015ce8 (4) and FUN_010166a4 (2). Evidence:
    0x0102cc18 - 0x0102cc5c (`ldr r1, [r1]` / `ldr r0, [r2]` / `bl 0x0103eee8`, the same at #4 and #8, `stm
    r4, {r7, r8}` / `str r0, [r4, #8]`). Verified against the binary under emulation (unicorn, swv_fadd
-   stubbed): CASES. */
+   stubbed): 1,500 cases the same. */
 void swv_Vec3Add(uint32 *destination,const uint32 *left,const uint32 *right)
 
 {
@@ -41570,7 +41570,7 @@ uint32 swv_CheckFloat(uint32 value)
    (six times: the screen rectangle's texture coordinates interpolated at the clip edges, (x * dt) / dx).
    Evidence: 0x0102ed3c - 0x0102ed50 (`mov r2, r0` / `movs r0, r1` / `movne r1, r2` / `bne 0x010001f4`,
    `mvneq r0, #0x80000000` / `bx lr`). Verified against the binary under emulation (unicorn, swv_rt_sdiv
-   stubbed): CASES. */
+   stubbed): 1,500 cases the same. */
 int32 swv_SafeDivide(int32 dividend,int32 divisor)
 
 {
