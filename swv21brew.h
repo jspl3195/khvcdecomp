@@ -31,35 +31,35 @@ extern AEEHelperFuncs *g_pHelperFuncs;   /* 0x00FFFFFC */
 /* ---- prototypes, address order ---------------------------------------------------- */
 void * FUN_010036a0(int param_1,int param_2);   /* 0x010036A0, no Ghidra function */
 uint32 *swvWordArray_Allocate(uint8 *array,int32 capacity);   /* 0x010036AC no Ghidra function; GUESS: name, see swv21brew.c */
-void * FUN_010036b8(int param_1,int param_2);   /* 0x010036B8, no Ghidra function */
-void * FUN_010036c4(int param_1,int param_2);   /* 0x010036C4, no Ghidra function */
+uint32 *swvIntArray_Allocate(uint8 *array,int32 capacity);   /* 0x010036B8 no Ghidra function; GUESS: name, see swv21brew.c */
+uint32 *swvFixedArray_Allocate(uint8 *array,int32 capacity);   /* 0x010036C4 no Ghidra function; GUESS: name, see swv21brew.c */
 uint8 *swvByteArray_Allocate(uint8 *array,int32 capacity);   /* 0x010036D0 no Ghidra function; GUESS: name, see swv21brew.c */
 uint16 *swvHalfwordArray_Allocate(uint8 *array,int32 capacity);   /* 0x010036DC no Ghidra function; GUESS: name, see swv21brew.c */
-void * FUN_010036e8(int param_1,int param_2);   /* 0x010036E8, no Ghidra function */
-void * FUN_010036f4(int param_1,int param_2);   /* 0x010036F4, no Ghidra function */
-void FUN_01003700(undefined4 param_1,int param_2);   /* 0x01003700, no Ghidra function */
-void * FUN_01003740(int param_1,int param_2);   /* 0x01003740, no Ghidra function */
+uint8 *swvDoublewordArray_Allocate(uint8 *array,int32 capacity);   /* 0x010036E8 no Ghidra function; GUESS: name, see swv21brew.c */
+uint32 *swvAlignmentNodeArray_Allocate(uint8 *array,int32 capacity);   /* 0x010036F4 no Ghidra function; GUESS: name, see swv21brew.c */
+uint8 *swvGraphics3DLightTransformArray_Allocate(uint8 *array,int32 capacity);   /* 0x01003700 no Ghidra function; GUESS: name, see swv21brew.c */
+uint32 *swvGraphics3DLightArray_Allocate(uint8 *array,int32 capacity);   /* 0x01003740 no Ghidra function; GUESS: name, see swv21brew.c */
 uint32 *swvLightArray_Allocate(uint8 *array,int32 capacity);   /* 0x0100374C no Ghidra function; GUESS: name, see swv21brew.c */
 void * FUN_010037e4(int param_1,int param_2);   /* 0x010037E4, no Ghidra function */
 void * FUN_01003838(int param_1,int param_2);   /* 0x01003838, no Ghidra function */
 void * FUN_01003844(int param_1,int param_2);   /* 0x01003844, no Ghidra function */
 void * FUN_01003850(int param_1,int param_2);   /* 0x01003850, no Ghidra function */
-void * FUN_010038a4(int param_1,int param_2);   /* 0x010038A4, no Ghidra function */
-void * FUN_010038b0(int param_1,int param_2);   /* 0x010038B0, no Ghidra function */
+uint32 *swvMorphTargetArray_Allocate(uint8 *array,int32 capacity);   /* 0x010038A4 no Ghidra function; GUESS: name, see swv21brew.c */
+uint32 *swvM3GObjectTable_Allocate(uint8 *array,int32 capacity);   /* 0x010038B0 no Ghidra function; GUESS: name, see swv21brew.c */
 void * FUN_010038bc(int param_1,int param_2);   /* 0x010038BC, no Ghidra function */
-void FUN_0100391c(undefined4 param_1,int param_2);   /* 0x0100391C, no Ghidra function */
+uint8 *swvRaySegmentArray_Allocate(uint8 *array,int32 capacity);   /* 0x0100391C no Ghidra function; GUESS: name, see swv21brew.c */
 void * FUN_0100395c(int param_1,int param_2);   /* 0x0100395C, no Ghidra function */
 void FUN_0100396c(undefined4 param_1,int param_2);   /* 0x0100396C, no Ghidra function */
-void * FUN_010039ac(int param_1,int param_2);   /* 0x010039AC, no Ghidra function */
+uint8 *swvUserParameterArray_Allocate(uint8 *array,int32 capacity);   /* 0x010039AC no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_010039bc(undefined4 param_1,int param_2);   /* 0x010039BC, no Ghidra function */
 void * FUN_01003a00(int param_1,int param_2);   /* 0x01003A00, no Ghidra function */
-void * FUN_01003a10(int param_1,int param_2);   /* 0x01003A10, no Ghidra function */
+uint32 *swvAlignmentTrackerArray_Allocate(uint8 *array,int32 capacity);   /* 0x01003A10 no Ghidra function; GUESS: name, see swv21brew.c */
 int32 swvSectionStored_Get08(const uint8 *section);   /* 0x01007D60, no Ghidra function; GUESS: name */
 int32 swvSectionZlib_Get0c(const uint8 *section);   /* 0x01007D68, no Ghidra function */
 void FUN_01008754(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x01008754, no Ghidra function */
 void swvWordArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count);   /* 0x010087AC no Ghidra function; GUESS: name, see swv21brew.c */
-void FUN_01008804(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x01008804, no Ghidra function */
-void FUN_0100885c(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x0100885C, no Ghidra function */
+void swvIntArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count);   /* 0x01008804 no Ghidra function; GUESS: name, see swv21brew.c */
+void swvFixedArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count);   /* 0x0100885C no Ghidra function; GUESS: name, see swv21brew.c */
 int32 swv_CloseApplet(void);   /* 0x010398A4, no Ghidra function */
 int32 swvErrorFrames_Throw(uint8 *frames,int32 error);   /* 0x01013C1C, no Ghidra function */
 void swvCleanupFrame_Push(uint8 *frame,int32 object);   /* 0x01018188, no Ghidra function */
@@ -67,10 +67,10 @@ void swvCleanupFrame_Open(uint8 *frame);   /* 0x010125BC, no Ghidra function */
 void swvCleanupFrame_Pop(uint8 *frame,int32 object);   /* 0x010171B8, no Ghidra function */
 void swvByteArray_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count);   /* 0x010088CC no Ghidra function; GUESS: name, see swv21brew.c */
 void swvHalfwordArray_Move(uint8 *array,uint16 *source,uint16 *destination,int32 count);   /* 0x0100893C no Ghidra function; GUESS: name, see swv21brew.c */
-void FUN_010089ac(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x010089AC, no Ghidra function */
-void FUN_01008a1c(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x01008A1C, no Ghidra function */
-void FUN_01008a74(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x01008A74, no Ghidra function */
-void FUN_01008afc(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x01008AFC, no Ghidra function */
+void swvDoublewordArray_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count);   /* 0x010089AC no Ghidra function; GUESS: name, see swv21brew.c */
+void swvAlignmentNodeArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count);   /* 0x01008A1C no Ghidra function; GUESS: name, see swv21brew.c */
+void swvGraphics3DLightTransformArray_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count);   /* 0x01008A74 no Ghidra function; GUESS: name, see swv21brew.c */
+void swvGraphics3DLightArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count);   /* 0x01008AFC no Ghidra function; GUESS: name, see swv21brew.c */
 void swvLightArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count);   /* 0x01008B54 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvVec3Array_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count);   /* 0x01008BAC no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01008cec(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x01008CEC, no Ghidra function */
@@ -78,29 +78,29 @@ void FUN_01008d44(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x01008D4
 void FUN_01008e44(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x01008E44, no Ghidra function */
 void FUN_01008e9c(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x01008E9C, no Ghidra function */
 void FUN_01008ef4(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x01008EF4, no Ghidra function */
-void FUN_01008f4c(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x01008F4C, no Ghidra function */
-void FUN_01008ff4(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x01008FF4, no Ghidra function */
-void FUN_0100904c(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x0100904C, no Ghidra function */
+void swvVertexStageVectorArray_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count);   /* 0x01008F4C no Ghidra function; GUESS: name, see swv21brew.c */
+void swvMorphTargetArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count);   /* 0x01008FF4 no Ghidra function; GUESS: name, see swv21brew.c */
+void swvM3GObjectTable_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count);   /* 0x0100904C no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_010090a4(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x010090A4, no Ghidra function */
 void FUN_010090fc(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x010090FC, no Ghidra function */
-void FUN_010092a4(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x010092A4, no Ghidra function */
+void swvRaySegmentArray_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count);   /* 0x010092A4 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_0100932c(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x0100932C, no Ghidra function */
 void FUN_010093b0(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x010093B0, no Ghidra function */
-void FUN_01009438(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x01009438, no Ghidra function */
+void swvUserParameterArray_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count);   /* 0x01009438 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_010094bc(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x010094BC, no Ghidra function */
 void FUN_01009548(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x01009548, no Ghidra function */
-void FUN_010095e0(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x010095E0, no Ghidra function */
+void swvAlignmentTrackerArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count);   /* 0x010095E0 no Ghidra function; GUESS: name, see swv21brew.c */
 int32 swvSectionStored_Feed(uint8 *section,const uint8 *data,int32 length);   /* 0x01009BA4, no Ghidra function */
 void FUN_01009c80(int param_1,void *param_2);   /* 0x01009C80, no Ghidra function */
 void swvWordArray_Free(uint8 *array,uint32 *items);   /* 0x01009C88 no Ghidra function; GUESS: name, see swv21brew.c */
-void FUN_01009c90(int param_1,void *param_2);   /* 0x01009C90, no Ghidra function */
-void FUN_01009c98(int param_1,void *param_2);   /* 0x01009C98, no Ghidra function */
+void swvIntArray_Free(uint8 *array,uint32 *items);   /* 0x01009C90 no Ghidra function; GUESS: name, see swv21brew.c */
+void swvFixedArray_Free(uint8 *array,uint32 *items);   /* 0x01009C98 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvByteArray_Free(uint8 *array,uint8 *items);   /* 0x01009CA0 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvHalfwordArray_Free(uint8 *array,uint16 *items);   /* 0x01009CA8 no Ghidra function; GUESS: name, see swv21brew.c */
-void FUN_01009cec(int param_1,void *param_2);   /* 0x01009CEC, no Ghidra function */
-void FUN_01009cf4(int param_1,void *param_2);   /* 0x01009CF4, no Ghidra function */
-void FUN_01009cfc(int param_1,int param_2);   /* 0x01009CFC, no Ghidra function */
-void FUN_01009d18(int param_1,void *param_2);   /* 0x01009D18, no Ghidra function */
+void swvDoublewordArray_Free(uint8 *array,uint8 *items);   /* 0x01009CEC no Ghidra function; GUESS: name, see swv21brew.c */
+void swvAlignmentNodeArray_Free(uint8 *array,uint32 *items);   /* 0x01009CF4 no Ghidra function; GUESS: name, see swv21brew.c */
+void swvGraphics3DLightTransformArray_Free(uint8 *array,uint8 *items);   /* 0x01009CFC no Ghidra function; GUESS: name, see swv21brew.c */
+void swvGraphics3DLightArray_Free(uint8 *array,uint32 *items);   /* 0x01009D18 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvLightArray_Free(uint8 *array,uint32 *items);   /* 0x01009D20 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvVec3Array_Free(uint8 *array,uint8 *items);   /* 0x01009D28 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01009d4c(int param_1,void *param_2);   /* 0x01009D4C, no Ghidra function */
@@ -108,18 +108,18 @@ void FUN_01009d54(int param_1,int param_2);   /* 0x01009D54, no Ghidra function 
 void FUN_01009d70(int param_1,void *param_2);   /* 0x01009D70, no Ghidra function */
 void FUN_01009d78(int param_1,void *param_2);   /* 0x01009D78, no Ghidra function */
 void FUN_01009d80(int param_1,void *param_2);   /* 0x01009D80, no Ghidra function */
-void FUN_01009d88(int param_1,int param_2);   /* 0x01009D88, no Ghidra function */
-void FUN_01009da4(int param_1,void *param_2);   /* 0x01009DA4, no Ghidra function */
-void FUN_01009dac(int param_1,void *param_2);   /* 0x01009DAC, no Ghidra function */
+void swvVertexStageVectorArray_Free(uint8 *array,uint8 *items);   /* 0x01009D88 no Ghidra function; GUESS: name, see swv21brew.c */
+void swvMorphTargetArray_Free(uint8 *array,uint32 *items);   /* 0x01009DA4 no Ghidra function; GUESS: name, see swv21brew.c */
+void swvM3GObjectTable_Free(uint8 *array,uint32 *items);   /* 0x01009DAC no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01009db4(int param_1,void *param_2);   /* 0x01009DB4, no Ghidra function */
 void FUN_01009dbc(int param_1,int param_2);   /* 0x01009DBC, no Ghidra function */
-void FUN_01009de0(int param_1,int param_2);   /* 0x01009DE0, no Ghidra function */
+void swvRaySegmentArray_Free(uint8 *array,uint8 *items);   /* 0x01009DE0 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01009dfc(int param_1,void *param_2);   /* 0x01009DFC, no Ghidra function */
 void FUN_01009e04(int param_1,int param_2);   /* 0x01009E04, no Ghidra function */
-void FUN_01009e20(int param_1,void *param_2);   /* 0x01009E20, no Ghidra function */
+void swvUserParameterArray_Free(uint8 *array,uint8 *items);   /* 0x01009E20 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01009e28(int param_1,int param_2);   /* 0x01009E28, no Ghidra function */
 void FUN_01009e44(int param_1,void *param_2);   /* 0x01009E44, no Ghidra function */
-void FUN_01009e4c(int param_1,void *param_2);   /* 0x01009E4C, no Ghidra function */
+void swvAlignmentTrackerArray_Free(uint8 *array,uint32 *items);   /* 0x01009E4C no Ghidra function; GUESS: name, see swv21brew.c */
 int32 swvRenderer_Kind(const uint8 *renderer);   /* 0x0100F4D4 GUESS: name, see swv21brew.c */
 int32 swvM3GReader_State(const uint8 *reader);   /* 0x01010820 GUESS: name, see swv21brew.c */
 uint8 *swvImage2D_Indices(const uint8 *image);   /* 0x01011BCC GUESS: name, see swv21brew.c */
@@ -403,7 +403,7 @@ void FUN_01003604(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
 uint8 *swvVec3Array_Allocate(uint8 *array,int32 capacity);   /* 0x01003758 GUESS: name, see swv21brew.c */
 void FUN_010037a0(undefined4 param_1,int param_2);
 void FUN_010037f0(undefined4 param_1,int param_2);
-void FUN_0100385c(undefined4 param_1,int param_2);
+uint8 *swvVertexStageVectorArray_Allocate(uint8 *array,int32 capacity);   /* 0x0100385C GUESS: name, see swv21brew.c */
 void FUN_010038c8(undefined4 param_1,int param_2);
 int FUN_01003b00(int param_1,undefined4 param_2,int param_3,undefined4 param_4);
 int FUN_01003be8(int param_1,undefined4 param_2,int param_3,undefined4 param_4);
