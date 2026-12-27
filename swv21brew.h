@@ -581,7 +581,7 @@ int32 swvGroup_ChildCount(const uint8 *group);   /* 0x0100F594 JSR-184 1.1, see 
 uint8 *swvGroup_NthChild(const uint8 *group,int32 *index);   /* 0x0100F5B4 GUESS: name, see swv21brew.c */
 uint8 *swvGroup_Child(const uint8 *group,int32 index);   /* 0x0100F5DC JSR-184 1.1, see swv21brew.c */
 uint32 swvMaterial_Color(const uint8 *material,int32 target);   /* 0x0100F620 GUESS: name, see swv21brew.c */
-void FUN_0100f654(int param_1,int param_2);
+void swvTransformable_ToTransform(uint8 *transformable,uint8 *transform);   /* 0x0100F654 GUESS: name, see swv21brew.c */
 int32 swvPolygonMode_Culling(const uint8 *mode);   /* 0x0100F6D8 GUESS: name, see swv21brew.c */
 int32 swvImage2D_StorageFormat(const uint8 *image);   /* 0x0100F6F8 GUESS: name, see swv21brew.c */
 int32 swvImage2D_Height(const uint8 *image);   /* 0x0100F714 GUESS: name, see swv21brew.c */
@@ -1061,9 +1061,9 @@ uint8 *swvGroup_Construct(uint8 *group);   /* 0x0102950C GUESS: name, see swv21b
 uint8 *swvWorld_Construct(uint8 *world);   /* 0x01029540 GUESS: name, see swv21brew.c */
 uint8 *swvCamera_Construct(uint8 *camera);   /* 0x010295AC GUESS: name, see swv21brew.c */
 uint32 *swv_Matrix4ConstructIdentity(uint32 *matrix);   /* 0x01029620 GUESS: name, see swv21brew.c */
-void * FUN_01029650(void *param_1,uint *param_2);
+uint32 *swv_Matrix4ConstructTranslation(uint32 *matrix,const uint32 *translation);   /* 0x01029650 GUESS: name, see swv21brew.c */
 void * swv_Matrix4Copy(void *destination,const void *source);   /* 0x010296E8 GUESS: name, see swv21brew.c */
-undefined4 * FUN_01029724(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+uint32 *swv_Matrix4ConstructScale(uint32 *matrix,uint32 sx,uint32 sy,uint32 sz);   /* 0x01029724 GUESS: name, see swv21brew.c */
 void FUN_010297d4(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,undefined4 param_6,undefined4 param_7,undefined4 param_8, undefined4 param_9,undefined4 param_10,undefined4 param_11,undefined4 param_12, undefined4 param_13,undefined4 param_14,undefined4 param_15,undefined4 param_16, undefined4 param_17);
 uint32 *swv_Matrix4Construct(uint32 *matrix);   /* 0x01029850 GUESS: name, see swv21brew.c */
 uint32 *swvRaySegment_Construct(uint32 *segment);   /* 0x01029878 GUESS: name, see swv21brew.c */

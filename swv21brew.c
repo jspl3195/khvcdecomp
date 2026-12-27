@@ -8773,10 +8773,10 @@ uint * FUN_01009eac(int param_1,int param_2,int *param_3)
    also any aligned node without a parent) or a descendant of the node (swvNode_IsAncestorOf), the 1.1
    IllegalStateExceptions for a node aligned to itself or its descendant and for a reference in another
    scene graph. The reference's transform is taken to the node's parent and then by the node's +0x20
-   (swv_Vec3Negate, FUN_01029650; GUESS: the T component alone, as the spec's frame A). With one target
-   NONE (0x90) the shortest rotation taking the other axis (z, or y) to its target vector (GUESS: a
-   quaternion from the cross product with that axis, as the spec's single-axis case); with both, the z
-   vector (swvNode_AlignmentVector of the z reference's matrix relative to the node, normalised by
+   (swv_Vec3Negate, swv_Matrix4ConstructTranslation; GUESS: the T component alone, as the spec's frame A).
+   With one target NONE (0x90) the shortest rotation taking the other axis (z, or y) to its target vector
+   (GUESS: a quaternion from the cross product with that axis, as the spec's single-axis case); with both,
+   the z vector (swvNode_AlignmentVector of the z reference's matrix relative to the node, normalised by
    FUN_010263e8) is kept and y is made perpendicular to it (cross products, swv_Vec3Cross), z first as 1.1
    says. Before: param_2 had been read as the parent. */
 void FUN_0100a02c(int param_1,int param_2)
@@ -8849,7 +8849,7 @@ void FUN_0100a02c(int param_1,int param_2)
   local_28 = 0x3f800000;
   if (iVar1 == 0x90 || iVar2 == 0x90) {
     swv_Vec3Negate((uint32 *)auStack_84,(const uint32 *)(*(undefined4 *)(param_1 + 0x20)));
-    FUN_01029650(auStack_78,auStack_84);
+    swv_Matrix4ConstructTranslation((uint32 *)auStack_78,(const uint32 *)auStack_84);
     if (iVar1 == 0x90) {
       iVar4 = (int)swvNode_AlignmentReferenceY((uint8 *)param_1);
     }
@@ -8901,7 +8901,7 @@ void FUN_0100a02c(int param_1,int param_2)
   }
   else {
     swv_Vec3Negate((uint32 *)auStack_84,(const uint32 *)(*(undefined4 *)(param_1 + 0x20)));
-    FUN_01029650(auStack_78,auStack_84);
+    swv_Matrix4ConstructTranslation((uint32 *)auStack_78,(const uint32 *)auStack_84);
     iVar3 = (int)swvNode_AlignmentReferenceZ((uint8 *)param_1);
     iVar4 = (int)swvNode_AlignmentReferenceY((uint8 *)param_1);
     if (iVar3 == -1 || iVar4 == -1) {
@@ -12693,27 +12693,37 @@ uint32 swvMaterial_Color(const uint8 *material,int32 target)
   return colour;
 }
 
-/* ==== 0x0100F654  (file offset 0x0F654)  FUN_0100f654 ================================================ */
-void FUN_0100f654(int param_1,int param_2)
+/* ==== 0x0100F654  (file offset 0x0F654)  swvTransformable_ToTransform ================================ */
+/* GUESS: name. A Transformable's composite transform (JSR-184 1.1, Transformable.getCompositeTransform: C
+   = T R S M) built into a Transform's matrix (+0xc) from its component block (+0x20; swv_types.h,
+   Transformable): the translation T (the block's +0, swv_Matrix4ConstructTranslation in a stack matrix)
+   copied in (swv_Matrix4Assign), then post-multiplied (FUN_010275fc) by the orientation R (the quaternion
+   at +0x18, swv_QuaternionToMatrix into the same stack matrix, its classification word set to 0x20 first),
+   the scale S (+0xc .. +0x14, swv_Matrix4ConstructScale in a second one) and the generic matrix M (the
+   block's +0x28 points to it). Unlike swvTransformable_UpdateComposite the rotation is made even for w 1.0
+   or -1.0 (swv_QuaternionToMatrix then makes the identity). The block pointer is read once: the binary
+   reloads it, and no callee changes it. Only swvTransformable_GetCompositeTransform calls it. Evidence:
+   0x0100f654 - 0x0100f6d4 (`add r4, r1, #0xc`, `ldr r1, [r0, #0x20]` / `add r0, sp, #0x48` / `bl
+   0x01029650`, `bl 0x01027acc`, `mov r0, #0x20` / `str r0, [sp, #0x88]`, `add r0, r0, #0x18` / `bl
+   0x010148c8`, `bl 0x010275fc`, `add r0, r0, #0xc` / `ldm r0, {r1, r2, r3}` / `add r0, sp, #4` / `bl
+   0x01029724`, `bl 0x010275fc`, `ldr r1, [r0, #0x28]` / `bl 0x010275fc`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void swvTransformable_ToTransform(uint8 *transformable,uint8 *transform)
 
 {
-  int iVar1;
-  undefined1 auStack_94 [68];
-  undefined1 auStack_50 [64];
-  undefined4 local_10;
-  
-  param_2 = param_2 + 0xc;
-  FUN_01029650(auStack_50,*(undefined4 *)(param_1 + 0x20));
-  swv_Matrix4Assign((uint32 *)param_2,(const uint32 *)auStack_50);
-  local_10 = 0x20;
-  swv_QuaternionToMatrix((const uint32 *)(*(int *)(param_1 + 0x20) + 0x18),(uint32 *)auStack_50);
-  FUN_010275fc(param_2,auStack_50);
-  iVar1 = *(int *)(param_1 + 0x20);
-  FUN_01029724(auStack_94,*(undefined4 *)(iVar1 + 0xc),*(undefined4 *)(iVar1 + 0x10),
-               *(undefined4 *)(iVar1 + 0x14));
-  FUN_010275fc(param_2,auStack_94);
-  FUN_010275fc(param_2,*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x28));
-  return;
+  uint32 scaling[17];
+  uint32 matrix[17];
+  uint32 *block = *(uint32 **)(transformable + 0x20);
+  uint32 *composite = (uint32 *)(transform + 0xc);
+
+  swv_Matrix4ConstructTranslation(matrix,block);
+  swv_Matrix4Assign(composite,matrix);
+  matrix[16] = 0x20;
+  swv_QuaternionToMatrix(block + 6,matrix);
+  FUN_010275fc((undefined4 *)composite,(undefined4 *)matrix);
+  swv_Matrix4ConstructScale(scaling,block[3],block[4],block[5]);
+  FUN_010275fc((undefined4 *)composite,(undefined4 *)scaling);
+  FUN_010275fc((undefined4 *)composite,(undefined4 *)block[10]);
 }
 
 /* ==== 0x0100F6D8  (file offset 0x0F6D8)  swvPolygonMode_Culling ====================================== */
@@ -17505,13 +17515,13 @@ void FUN_0101471c(undefined4 *param_1,undefined4 param_2,undefined4 param_3,unde
    xs + z zs), [6] = y zs + w xs, [8] = x zs + w ys, [9] = y zs - w xs, [10] = 1 - (x xs + y ys), the rest
    0, [15] 1.0 and the classification word 7. The quaternion is read once: the binary reloads it, and
    nothing is written to it. Callers: swvTransformable_UpdateComposite, swvTransform_PostRotateQuatValue
-   and FUN_0100f654 (GUESS: a Transformable's T R S M copied into a Transform). Evidence: 0x010148c8 -
-   0x01014b34 (`ldr r0, [r0, #0xc]` / `bl 0x0103f428` / `blne 0x0103f428` (-1.0, the literal 0x01014b38) /
-   `beq 0x01012568`, the four `bl 0x0103f604` / `bl 0x0103eee8`, `mov r1, #0` / `bl 0x0103f534` / `bls`,
-   `mov r6, #0x40000000` / `bl 0x0103f030` / `bl 0x0103f604`, the twelve `bl 0x0103f604`, `mov r0, #7` /
-   `str r0, [r4, #0x40]`, `bl 0x0103eee8` / `mov r1, #0x3f800000` / `bl 0x0103f030`, `bl 0x0103f064`, `str
-   fp, [r4, #0x38]!` / `str r1, [r4, #4]`). Verified against the binary under emulation (unicorn, callees
-   stubbed): 3,000 cases with the others of its round, the same. */
+   and swvTransformable_ToTransform. Evidence: 0x010148c8 - 0x01014b34 (`ldr r0, [r0, #0xc]` / `bl
+   0x0103f428` / `blne 0x0103f428` (-1.0, the literal 0x01014b38) / `beq 0x01012568`, the four `bl
+   0x0103f604` / `bl 0x0103eee8`, `mov r1, #0` / `bl 0x0103f534` / `bls`, `mov r6, #0x40000000` / `bl
+   0x0103f030` / `bl 0x0103f604`, the twelve `bl 0x0103f604`, `mov r0, #7` / `str r0, [r4, #0x40]`, `bl
+   0x0103eee8` / `mov r1, #0x3f800000` / `bl 0x0103f030`, `bl 0x0103f064`, `str fp, [r4, #0x38]!` / `str
+   r1, [r4, #4]`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
+   the others of its round, the same. */
 void swv_QuaternionToMatrix(const uint32 *quaternion,uint32 *matrix)
 
 {
@@ -19308,31 +19318,32 @@ void FUN_01017254(int *param_1,undefined4 param_2)
 }
 
 /* ==== 0x010172A8  (file offset 0x172A8)  swvTransform_PostScaleValue ================================= */
-/* JSR-184 1.1, Transform.postScale, native: a scale matrix (FUN_01029724, a local 4x4 matrix with its
-   classification word) from the three factors post-multiplies the Transform's matrix (+0xc, FUN_010275fc).
-   Evidence: 0x010172a8 - 0x010172d0 (`ldm r1, {r1, r2, r3}` / `bl 0x01029724`, `add r0, r4, #0xc` / `bl
-   0x010275fc`). Verified against the binary under emulation (see swvTransform_TransformVectorValue). */
+/* JSR-184 1.1, Transform.postScale, native: a scale matrix (swv_Matrix4ConstructScale, a local 4x4 matrix
+   with its classification word) from the three factors post-multiplies the Transform's matrix (+0xc,
+   FUN_010275fc). Evidence: 0x010172a8 - 0x010172d0 (`ldm r1, {r1, r2, r3}` / `bl 0x01029724`, `add r0, r4,
+   #0xc` / `bl 0x010275fc`). Verified against the binary under emulation (see
+   swvTransform_TransformVectorValue). */
 void swvTransform_PostScaleValue(uint8 *transform,const uint32 *scale)
 
 {
   uint32 scaling[17];
 
-  FUN_01029724((undefined4 *)scaling,scale[0],scale[1],scale[2]);
+  swv_Matrix4ConstructScale(scaling,scale[0],scale[1],scale[2]);
   FUN_010275fc((undefined4 *)(transform + 0xc),(undefined4 *)scaling);
 }
 
 /* ==== 0x010172D4  (file offset 0x172D4)  swvTransform_PostTranslateValue ============================= */
-/* JSR-184 1.1, Transform.postTranslate, native: a translation matrix (FUN_01029650, a local 4x4 matrix
-   with its classification word) from the vector post-multiplies the Transform's matrix (+0xc,
-   FUN_010275fc). Ghidra had dropped the vector (r1, passed through). Evidence: 0x010172d4 - 0x010172f8
-   (`add r0, sp, #4` / `bl 0x01029650` with r1 untouched, `add r0, r4, #0xc` / `bl 0x010275fc`). Verified
-   against the binary under emulation (see swvTransform_TransformVectorValue). */
+/* JSR-184 1.1, Transform.postTranslate, native: a translation matrix (swv_Matrix4ConstructTranslation, a
+   local 4x4 matrix with its classification word) from the vector post-multiplies the Transform's matrix
+   (+0xc, FUN_010275fc). Ghidra had dropped the vector (r1, passed through). Evidence: 0x010172d4 -
+   0x010172f8 (`add r0, sp, #4` / `bl 0x01029650` with r1 untouched, `add r0, r4, #0xc` / `bl 0x010275fc`).
+   Verified against the binary under emulation (see swvTransform_TransformVectorValue). */
 void swvTransform_PostTranslateValue(uint8 *transform,const uint32 *translation)
 
 {
   uint32 translating[17];
 
-  FUN_01029650(translating,(uint *)translation);
+  swv_Matrix4ConstructTranslation(translating,translation);
   FUN_010275fc((undefined4 *)(transform + 0xc),(undefined4 *)translating);
 }
 
@@ -35550,33 +35561,38 @@ uint32 *swv_Matrix4ConstructIdentity(uint32 *matrix)
   return matrix;
 }
 
-/* ==== 0x01029650  (file offset 0x29650)  FUN_01029650 ================================================ */
-void * FUN_01029650(void *param_1,uint *param_2)
+/* ==== 0x01029650  (file offset 0x29650)  swv_Matrix4ConstructTranslation ============================= */
+/* GUESS: name. Constructs an engine float matrix (0x44 bytes, swv_types.h) as the translation by a
+   3-vector: with matrix NULL a new one is allocated (helper_malloc(0x44); NULL returned when that fails),
+   then the identity (swv_Matrix4SetIdentity) and, when any of |x|, |y|, |z| is above
+   WORD_HEXADECIMAL_377BA882 (GUESS: an epsilon; swv_fcmp_b, common.h's FLOAT_GT), the vector in the
+   translation column (+0x30 .. +0x38) with the classification word 0x13. Returns matrix. Callers:
+   swvTransform_PostTranslateValue, swvTransformable_ToTransform and FUN_0100a02c (twice; GUESS: the
+   alignment). Evidence: 0x01029650 - 0x010296e0 (`movs r4, r0` / `bne`, `mov r0, #0x44` / `bl 0x0102cbf8`
+   / `moveq r0, r4` / `popeq`, `bl 0x01012568`, `ldr r6, [pc, #0x80]` (the literal 0x010296e4), the three
+   `bic r0, r0, #0x80000000` / `bl 0x0103f534` / `bhi`, `mov r0, #0x13` / `str r0, [r4, #0x40]`, the three
+   `str` at +0x30 .. +0x38). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases with the others of its round, the same. */
+uint32 *swv_Matrix4ConstructTranslation(uint32 *matrix,const uint32 *translation)
 
 {
-  undefined4 uVar1;
-  undefined1 uVar2;
-  undefined1 in_CY;
-  
-  uVar1 = WORD_HEXADECIMAL_377BA882;
-  if (param_1 == (void *)0x0) {
-    param_1 = helper_malloc(0x44);
-    if (param_1 == (void *)0x0) {
-      return (void *)0x0;
-    }
+  uint32 epsilon = WORD_HEXADECIMAL_377BA882;
+
+  if (matrix == NULL) {
+    matrix = (uint32 *)helper_malloc(0x44);
+    if (matrix == NULL)
+      return NULL;
   }
-  uVar2 = 0;
-  swv_Matrix4SetIdentity(param_1);
-  swv_fcmp_b(*param_2 & 0x7fffffff,uVar1);
-  if ((((bool)in_CY && !(bool)uVar2) ||
-      (swv_fcmp_b(param_2[1] & 0x7fffffff,uVar1), (bool)in_CY && !(bool)uVar2)) ||
-     (swv_fcmp_b(param_2[2] & 0x7fffffff,uVar1), (bool)in_CY && !(bool)uVar2)) {
-    *(undefined4 *)((int)param_1 + 0x40) = 0x13;
-    *(uint *)((int)param_1 + 0x30) = *param_2;
-    *(uint *)((int)param_1 + 0x34) = param_2[1];
-    *(uint *)((int)param_1 + 0x38) = param_2[2];
+  swv_Matrix4SetIdentity(matrix);
+  if ((swv_fcmp_b(translation[0] & 0x7fffffff,epsilon), FLOAT_GT(translation[0] & 0x7fffffff,epsilon)) ||
+      (swv_fcmp_b(translation[1] & 0x7fffffff,epsilon), FLOAT_GT(translation[1] & 0x7fffffff,epsilon)) ||
+      (swv_fcmp_b(translation[2] & 0x7fffffff,epsilon), FLOAT_GT(translation[2] & 0x7fffffff,epsilon))) {
+    matrix[16] = 0x13;
+    matrix[12] = translation[0];
+    matrix[13] = translation[1];
+    matrix[14] = translation[2];
   }
-  return param_1;
+  return matrix;
 }
 
 /* ==== 0x010296E8  (file offset 0x296E8)  swv_Matrix4Copy ============================================= */
@@ -35597,41 +35613,42 @@ void *swv_Matrix4Copy(void *destination,const void *source)
   return matrix;
 }
 
-/* ==== 0x01029724  (file offset 0x29724)  FUN_01029724 ================================================ */
-undefined4 *
-FUN_01029724(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01029724  (file offset 0x29724)  swv_Matrix4ConstructScale =================================== */
+/* GUESS: name. Constructs an engine float matrix (0x44 bytes, swv_types.h) as the scale (sx, sy, sz): with
+   matrix NULL a new one is allocated (helper_malloc(0x44); NULL returned when that fails), then the
+   identity (swv_Matrix4SetIdentity) and, when any of sx, sy, sz is further than WORD_HEXADECIMAL_377BA882
+   from 1.0 (swv_fsub, the sign cleared, swv_fcmp_c: unordered is 'greater', so common.h's !FLOAT_LE), the
+   three on the diagonal with the classification word 0xf. Returns matrix. Callers:
+   swvTransform_PostScaleValue and swvTransformable_ToTransform. Evidence: 0x01029724 - 0x010297cc (`movs
+   r4, r0` / `bne`, `mov r0, #0x44` / `bl 0x0102cbf8` / `moveq r0, r4` / `popeq`, `bl 0x01012568`, `ldr sb,
+   [pc, #0x8c]` (the literal 0x010297d0), the three `bl 0x0103f064` / `bic r0, r0, #0x80000000` / `bl
+   0x0103f59c` / `bhi`, `mov r0, #0xf` / `str r0, [r4, #0x40]`, `str r5, [r4]` / `str r6, [r4, #0x14]` /
+   `str r7, [r4, #0x28]`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases with the others of its round, the same. */
+uint32 *swv_Matrix4ConstructScale(uint32 *matrix,uint32 sx,uint32 sy,uint32 sz)
 
 {
-  undefined4 uVar1;
-  uint uVar2;
-  undefined1 uVar3;
-  undefined1 in_CY;
-  
-  uVar1 = WORD_HEXADECIMAL_377BA882;
-  if ((param_1 == (undefined4 *)0x0) &&
-     (param_1 = helper_malloc(0x44), param_1 == (undefined4 *)0x0)) {
-    return (undefined4 *)0x0;
+  uint32 epsilon = WORD_HEXADECIMAL_377BA882;
+  uint32 difference;
+
+  if (matrix == NULL) {
+    matrix = (uint32 *)helper_malloc(0x44);
+    if (matrix == NULL)
+      return NULL;
   }
-  uVar3 = 0;
-  swv_Matrix4SetIdentity(param_1);
-  uVar2 = swv_fsub(param_2,0x3f800000);
-  swv_fcmp_c(uVar2 & 0x7fffffff,uVar1);
-  if (!(bool)in_CY || (bool)uVar3) {
-    uVar2 = swv_fsub(param_3,0x3f800000);
-    swv_fcmp_c(uVar2 & 0x7fffffff,uVar1);
-    if (!(bool)in_CY || (bool)uVar3) {
-      uVar2 = swv_fsub(param_4,0x3f800000);
-      swv_fcmp_c(uVar2 & 0x7fffffff,uVar1);
-      if (!(bool)in_CY || (bool)uVar3) {
-        return param_1;
-      }
-    }
+  swv_Matrix4SetIdentity(matrix);
+  if ((difference = swv_fsub(sx,0x3f800000) & 0x7fffffff,
+       swv_fcmp_c(difference,epsilon), !FLOAT_LE(difference,epsilon)) ||
+      (difference = swv_fsub(sy,0x3f800000) & 0x7fffffff,
+       swv_fcmp_c(difference,epsilon), !FLOAT_LE(difference,epsilon)) ||
+      (difference = swv_fsub(sz,0x3f800000) & 0x7fffffff,
+       swv_fcmp_c(difference,epsilon), !FLOAT_LE(difference,epsilon))) {
+    matrix[16] = 0xf;
+    matrix[0] = sx;
+    matrix[5] = sy;
+    matrix[10] = sz;
   }
-  param_1[0x10] = 0xf;
-  *param_1 = param_2;
-  param_1[5] = param_3;
-  param_1[10] = param_4;
-  return param_1;
+  return matrix;
 }
 
 /* ==== 0x010297D4  (file offset 0x297D4)  FUN_010297d4 ================================================ */
@@ -38851,14 +38868,14 @@ void swv_Vec3Subtract(uint32 *destination,const uint32 *left,const uint32 *right
 
 /* ==== 0x0102C7A8  (file offset 0x2C7A8)  swv_Vec3Negate ============================================== */
 /* GUESS: name. Negates a three-float vector: destination = -source, each word's sign bit flipped (`eor
-   #0x80000000`), no soft-float call, so 0 gives -0, a NaN keeps its payload and nothing rounds. All
-   three words are read before any is stored, so destination may be source. r0 is left the last word
-   stored (-z), which none of the 4 call sites reads, hence void. Callers: FUN_0100a02c, the Node
-   alignment (twice: the node's translation, +0x20, negated and made a matrix by FUN_01029650, the move
-   to the spec's frame A, JSR-184 1.1, Node.align), FUN_01015ce8 and FUN_01025ec8 (the ray / triangle
-   test: the first corner negated, the vector from it to the ray's origin at 0). The float twin of the
-   fixed-point swv_Vec3* helpers. Evidence: 0x0102c7a8 - 0x0102c7d0 (`ldr r0, [r1]` / `eor r6, r0,
-   #0x80000000`, the same at #4 into r7 and at #8 into r0, `stm r4, {r6, r7}` / `str r0, [r4, #8]`). */
+   #0x80000000`), no soft-float call, so 0 gives -0, a NaN keeps its payload and nothing rounds. All three
+   words are read before any is stored, so destination may be source. r0 is left the last word stored (-z),
+   which none of the 4 call sites reads, hence void. Callers: FUN_0100a02c, the Node alignment (twice: the
+   node's translation, +0x20, negated and made a matrix by swv_Matrix4ConstructTranslation, the move to the
+   spec's frame A, JSR-184 1.1, Node.align), FUN_01015ce8 and FUN_01025ec8 (the ray / triangle test: the
+   first corner negated, the vector from it to the ray's origin at 0). The float twin of the fixed-point
+   swv_Vec3* helpers. Evidence: 0x0102c7a8 - 0x0102c7d0 (`ldr r0, [r1]` / `eor r6, r0, #0x80000000`, the
+   same at #4 into r7 and at #8 into r0, `stm r4, {r6, r7}` / `str r0, [r4, #8]`). */
 void swv_Vec3Negate(uint32 *destination,const uint32 *source)
 
 {
@@ -54342,15 +54359,15 @@ int32 swvTransform_Transpose(ISwerveObject *po)
 }
 
 /* ==== 0x0103BF28  (file offset 0x3BF28)  swvTransformable_GetCompositeTransform ====================== */
-/* JSR-184 1.1, Transformable.getCompositeTransform: ISwerveObject slot 29 (+0x74) of every
-   Transformable (Node's and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h
-   SwerveTransformableVtbl.GetCompositeTransform): in an error frame, a NULL transform (its native
-   object, pNative less 4) throws -1302 (NullPointerException, as the spec); then FUN_0100f654 (T R S M
-   into the Transform: the translation, the orientation, the scale and the generic matrix, multiplied in
-   the spec's order)(the native Transformable's (po->pNative, less 4 when not NUL), the native
+/* JSR-184 1.1, Transformable.getCompositeTransform: ISwerveObject slot 29 (+0x74) of every Transformable
+   (Node's and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h
+   SwerveTransformableVtbl.GetCompositeTransform): in an error frame, a NULL transform (its native object,
+   pNative less 4) throws -1302 (NullPointerException, as the spec); then swvTransformable_ToTransform (T R
+   S M into the Transform: the translation, the orientation, the scale and the generic matrix, multiplied
+   in the spec's order)(the native Transformable's (po->pNative, less 4 when not NUL), the native
    Transform). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103bf28 -
-   0x0103bfa4 (`subne r6, r0, #4`, `movs r0, r5` / `ldrne r0, [r5, #4]` / `subne r5, r0, #4` / `cmp r5,
-   #0` / `bleq 0x0102f7e0`, `bl 0x0100f654`). */
+   0x0103bfa4 (`subne r6, r0, #4`, `movs r0, r5` / `ldrne r0, [r5, #4]` / `subne r5, r0, #4` / `cmp r5, #0`
+   / `bleq 0x0102f7e0`, `bl 0x0100f654`). */
 int32 swvTransformable_GetCompositeTransform(ISwerveObject *po,ISwerveObject *pTransform)
 
 {
@@ -54371,7 +54388,7 @@ int32 swvTransformable_GetCompositeTransform(ISwerveObject *po,ISwerveObject *pT
       transform -= 4;
     if (transform == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    FUN_0100f654((int)transformable,(int)transform);
+    swvTransformable_ToTransform(transformable,transform);
     swv_TryPop();
   }
   else
