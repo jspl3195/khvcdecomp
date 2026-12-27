@@ -573,8 +573,8 @@ void *swvObject3D_AnimationTrack(const uint8 *object,int32 index);   /* 0x0100F1
 undefined4 FUN_0100f1c8(int param_1,int param_2);
 void swv_QuaternionToAngleAxis(const uint32 *quaternion,uint32 *axis,uint32 *angle);   /* 0x0100F1FC GUESS: name, see swv21brew.c */
 void swvNode_AlignmentVector(uint32 *out,uint8 *node,const uint32 *matrix,int32 target);   /* 0x0100F350 GUESS: name, see swv21brew.c */
-void FUN_0100f3cc(undefined4 param_1,int param_2,undefined4 param_3,undefined4 *param_4);
-void FUN_0100f450(undefined4 param_1,int param_2,undefined4 param_3,undefined4 *param_4);
+void swvVertexArray_ScaledMax(uint32 *corner,uint8 *positions,uint32 scale,const uint32 *bias);   /* 0x0100F3CC GUESS: name, see swv21brew.c */
+void swvVertexArray_ScaledMin(uint32 *corner,uint8 *positions,uint32 scale,const uint32 *bias);   /* 0x0100F450 GUESS: name, see swv21brew.c */
 undefined4 * swvSkinnedMesh_BoneMatrix(int param_1,int param_2,undefined4 param_3,undefined4 param_4);   /* 0x0100F4DC GUESS: name, see swv21brew.c */
 int32 swvGraphics3D_Property(uint32 index);   /* 0x0100F530 GUESS: name, see swv21brew.c */
 int32 swvGroup_ChildCount(const uint8 *group);   /* 0x0100F594 JSR-184 1.1, see swv21brew.c */
@@ -599,7 +599,7 @@ uint32 *swvTransformable_CompositeMatrix(uint8 *transformable);   /* 0x0100F8F8 
 int FUN_0100f910(int param_1);
 uint32 *swvNode_WorldMatrix(uint8 *node);   /* 0x0100F950 GUESS: name, see swv21brew.c */
 int FUN_0100f9e4(int param_1);
-undefined4 FUN_0100f9f8(int param_1);
+int32 swvVertexArray_UpdateBounds(uint8 *array);   /* 0x0100F9F8 GUESS: name, see swv21brew.c */
 uint32 swv_Matrix4ScaleBound(const uint32 *matrix);   /* 0x0100FAC0 GUESS: name, see swv21brew.c */
 int swvMorphingMesh_BlendAttribute(int param_1,int param_2);   /* 0x0100FB34 GUESS: name, see swv21brew.c */
 int32 swvExternalReference_CopyURI(const uint8 *reference,int32 size,uint8 *buffer);   /* 0x0100FDB8 no Ghidra function; GUESS: name, see swv21brew.c */

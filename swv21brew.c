@@ -8986,8 +8986,8 @@ void swvNode_AlignOne(uint8 *node,uint8 *reference)
    +0xb0 and the done bytes +0xd0 (cleared, thunk_swv_memset) to it, the vectors +0xa0 and the w words
    +0xc0 to 0. The positions' own transform: a uniform scale by the scale +0xf4 times 65536 (0x47800000;
    swv_fmul, swv_Matrix4ScaleUniform), then the bias +0xf8 (swv_Matrix4TranslateVector); its classification
-   word set to 0x20 first. FUN_0100f9f8 gives the positions' largest magnitude (GUESS), and that + 1 goes
-   to FUN_01022c5c as the bits to fit. Without a skin (+0xf0 NULL): matrix applied
+   word set to 0x20 first. swvVertexArray_UpdateBounds gives the positions' largest magnitude, and that + 1
+   goes to FUN_01022c5c as the bits to fit. Without a skin (+0xf0 NULL): matrix applied
    (swv_Matrix4PreMultiply), one fixed matrix (+0xe0 sized to 1), the identity when the word is still 0x20
    (swv_Matrix4SetIdentity), and FUN_01022c5c with 1 (its value the result). With a SkinnedMesh: its bone
    sets made (swvSkin_BuildBoneSets), one fixed matrix per set (its +0xd8; +0xe0 sized to it), each the
@@ -9025,7 +9025,7 @@ uint32 swvVertexStage_BuildMatrices(uint8 *stage,const uint32 *matrix,int32 want
   scaled[16] = 0x20;
   swv_Matrix4ScaleUniform(scaled,swv_fmul(*(uint32 *)(stage + 0xf4),WORD_HEXADECIMAL_47800000));
   swv_Matrix4TranslateVector(scaled,(const uint32 *)(stage + 0xf8));
-  bits = (int32)FUN_0100f9f8(*(int *)(stage + 4));
+  bits = swvVertexArray_UpdateBounds(*(uint8 **)(stage + 4));
   skin = *(uint8 **)(stage + 0xf0);
   if (skin == NULL) {
     swv_Matrix4PreMultiply(scaled,matrix);
@@ -12486,60 +12486,60 @@ void swvNode_AlignmentVector(uint32 *out,uint8 *node,const uint32 *matrix,int32 
   }
 }
 
-/* ==== 0x0100F3CC  (file offset 0x0F3CC)  FUN_0100f3cc ================================================ */
-void FUN_0100f3cc(undefined4 param_1,int param_2,undefined4 param_3,undefined4 *param_4)
+/* ==== 0x0100F3CC  (file offset 0x0F3CC)  swvVertexArray_ScaledMax ==================================== */
+/* GUESS: name. The high corner of a VertexBuffer's positions in their float space: the VertexArray
+   positions' per-component maximum (swvVertexArray_UpdateBounds, +0x40 .. +0x48) as floats (swv_fflt),
+   times the positions' scale (swv_Vec3ScaleFloat) plus their bias (swv_Vec3Add; JSR-184 1.1,
+   VertexBuffer.setPositions: v' = v * scale + bias), into corner. The bias is copied to the stack first,
+   so corner may alias it. Called by FUN_01015ce8 with the VertexBuffer's scale (+0x44) and bias (+0x38).
+   Evidence: 0x0100f3cc - 0x0100f44c (`ldr r0, [r3]` / `str r0, [sp, #0x1c]` and the next two, `bl
+   0x0100f9f8`, `ldr r0, [r4, #0x40]` / `bl 0x0103f500` and the next two, `bl 0x0102c820`, `bl
+   0x0102cc18`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases
+   with the others of its round, the same. */
+void swvVertexArray_ScaledMax(uint32 *corner,uint8 *positions,uint32 scale,const uint32 *bias)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  undefined4 uStack_3c;
-  undefined4 uStack_38;
-  undefined4 local_34;
-  undefined1 auStack_30 [12];
-  undefined4 local_24;
-  undefined4 local_20;
-  undefined4 local_1c;
-  
-  local_24 = *param_4;
-  local_20 = param_4[1];
-  local_1c = param_4[2];
-  FUN_0100f9f8(param_2);
-  uVar1 = swv_fflt(*(undefined4 *)(param_2 + 0x40));
-  uVar2 = swv_fflt(*(undefined4 *)(param_2 + 0x44));
-  local_34 = swv_fflt(*(undefined4 *)(param_2 + 0x48));
-  uStack_3c = uVar1;
-  uStack_38 = uVar2;
-  swv_Vec3ScaleFloat((uint32 *)auStack_30,(const uint32 *)&uStack_3c,(uint32)param_3);
-  swv_Vec3Add(param_1,auStack_30,&local_24);
-  return;
+  uint32 offset[3];
+  uint32 bounds[3];
+  uint32 scaled[3];
+
+  offset[0] = bias[0];
+  offset[1] = bias[1];
+  offset[2] = bias[2];
+  swvVertexArray_UpdateBounds(positions);
+  bounds[0] = swv_fflt(*(int32 *)(positions + 0x40));
+  bounds[1] = swv_fflt(*(int32 *)(positions + 0x44));
+  bounds[2] = swv_fflt(*(int32 *)(positions + 0x48));
+  swv_Vec3ScaleFloat(scaled,bounds,scale);
+  swv_Vec3Add(corner,scaled,offset);
 }
 
-/* ==== 0x0100F450  (file offset 0x0F450)  FUN_0100f450 ================================================ */
-void FUN_0100f450(undefined4 param_1,int param_2,undefined4 param_3,undefined4 *param_4)
+/* ==== 0x0100F450  (file offset 0x0F450)  swvVertexArray_ScaledMin ==================================== */
+/* GUESS: name. The low corner of a VertexBuffer's positions in their float space: the VertexArray
+   positions' per-component minimum (swvVertexArray_UpdateBounds, +0x4c .. +0x54) as floats (swv_fflt),
+   times the positions' scale (swv_Vec3ScaleFloat) plus their bias (swv_Vec3Add; JSR-184 1.1,
+   VertexBuffer.setPositions: v' = v * scale + bias), into corner. The bias is copied to the stack first,
+   so corner may alias it. Called by FUN_01015ce8 with the VertexBuffer's scale (+0x44) and bias (+0x38).
+   Evidence: 0x0100f450 - 0x0100f4d0 (`ldr r0, [r3]` / `str r0, [sp, #0x1c]` and the next two, `bl
+   0x0100f9f8`, `ldr r0, [r4, #0x4c]` / `bl 0x0103f500` and the next two, `bl 0x0102c820`, `bl
+   0x0102cc18`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases
+   with the others of its round, the same. */
+void swvVertexArray_ScaledMin(uint32 *corner,uint8 *positions,uint32 scale,const uint32 *bias)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  undefined4 uStack_3c;
-  undefined4 uStack_38;
-  undefined4 local_34;
-  undefined1 auStack_30 [12];
-  undefined4 local_24;
-  undefined4 local_20;
-  undefined4 local_1c;
-  
-  local_24 = *param_4;
-  local_20 = param_4[1];
-  local_1c = param_4[2];
-  FUN_0100f9f8(param_2);
-  uVar1 = swv_fflt(*(undefined4 *)(param_2 + 0x4c));
-  uVar2 = swv_fflt(*(undefined4 *)(param_2 + 0x50));
-  local_34 = swv_fflt(*(undefined4 *)(param_2 + 0x54));
-  uStack_3c = uVar1;
-  uStack_38 = uVar2;
-  swv_Vec3ScaleFloat((uint32 *)auStack_30,(const uint32 *)&uStack_3c,(uint32)param_3);
-  swv_Vec3Add(param_1,auStack_30,&local_24);
-  return;
+  uint32 offset[3];
+  uint32 bounds[3];
+  uint32 scaled[3];
+
+  offset[0] = bias[0];
+  offset[1] = bias[1];
+  offset[2] = bias[2];
+  swvVertexArray_UpdateBounds(positions);
+  bounds[0] = swv_fflt(*(int32 *)(positions + 0x4c));
+  bounds[1] = swv_fflt(*(int32 *)(positions + 0x50));
+  bounds[2] = swv_fflt(*(int32 *)(positions + 0x54));
+  swv_Vec3ScaleFloat(scaled,bounds,scale);
+  swv_Vec3Add(corner,scaled,offset);
 }
 
 /* ==== 0x0100F4D4  (file offset 0x0F4D4)  swvRenderer_Kind ============================================ */
@@ -13056,52 +13056,55 @@ int FUN_0100f9e4(int param_1)
   return param_1 + 0x94;
 }
 
-/* ==== 0x0100F9F8  (file offset 0x0F9F8)  FUN_0100f9f8 ================================================ */
-undefined4 FUN_0100f9f8(int param_1)
+/* ==== 0x0100F9F8  (file offset 0x0F9F8)  swvVertexArray_UpdateBounds ================================= */
+/* GUESS: name. Brings a VertexArray's cached bounds up to date when it was changed (+0x38 set by its
+   setters, cleared here): the largest magnitude of all its values (+0x3c, from 0) and, for a 3-component
+   array, each component's maximum (+0x40 .. +0x48, from -65535) and minimum (+0x4c .. +0x54, from 65535;
+   the component the remainder of the value index by 3, swv_rt_sdiv). The values are signed bytes (+0x24 is
+   1) or signed 16-bit words, +0x1c vertices of +0x20 components at +0x2c. Returns the largest magnitude
+   (swvVertexStage_BuildMatrices fits the fixed-point matrices to it). Called also by
+   swvVertexArray_ScaledMax / swvVertexArray_ScaledMin. Evidence: 0x0100f9f8 - 0x0100fab8 (`ldr r0, [r0,
+   #0x38]` / `beq`, `ldr r0, =0xffff0001` / `str r0, [r4, #0x48]` .. `[r4, #0x40]` / `lsr r0, r0, #0x10` /
+   `str r0, [r4, #0x54]` .. `[r4, #0x4c]`, `ldrshne r5` / `ldrsbeq r5`, `cmp r0, #3` / `bl 0x010001f4` /
+   `add r0, r4, r1, lsl #2` / `strlt r5, [r0, #0x40]` / `strgt r5, [r0, #0x4c]`, `rsblt r5, r5, #0` /
+   `strlt r5, [r4, #0x3c]`, `mul r1, r0, r1` / `cmp r1, r6` / `bgt`, `str r7, [r4, #0x38]`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its
+   round, the same. */
+int32 swvVertexArray_UpdateBounds(uint8 *array)
 
 {
-  uint uVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  
-  uVar1 = INTEGER_MINUS_65535;
-  if (*(int *)(param_1 + 0x38) != 0) {
-    *(undefined4 *)(param_1 + 0x3c) = 0;
-    *(uint *)(param_1 + 0x48) = uVar1;
-    *(uint *)(param_1 + 0x44) = uVar1;
-    *(uint *)(param_1 + 0x40) = uVar1;
-    uVar1 = uVar1 >> 0x10;
-    *(uint *)(param_1 + 0x54) = uVar1;
-    *(uint *)(param_1 + 0x50) = uVar1;
-    *(uint *)(param_1 + 0x4c) = uVar1;
-    for (iVar4 = 0; iVar3 = *(int *)(param_1 + 0x20) * *(int *)(param_1 + 0x1c),
-        iVar3 - iVar4 != 0 && iVar4 <= iVar3; iVar4 = iVar4 + 1) {
-      if (*(int *)(param_1 + 0x24) == 1) {
-        iVar3 = (int)*(char *)(*(int *)(param_1 + 0x2c) + iVar4);
+  int32 i;
+  int32 value;
+  int32 component;
+
+  if (*(int32 *)(array + 0x38) != 0) {
+    *(int32 *)(array + 0x3c) = 0;
+    *(uint32 *)(array + 0x48) = INTEGER_MINUS_65535;
+    *(uint32 *)(array + 0x44) = INTEGER_MINUS_65535;
+    *(uint32 *)(array + 0x40) = INTEGER_MINUS_65535;
+    *(uint32 *)(array + 0x54) = INTEGER_MINUS_65535 >> 16;
+    *(uint32 *)(array + 0x50) = INTEGER_MINUS_65535 >> 16;
+    *(uint32 *)(array + 0x4c) = INTEGER_MINUS_65535 >> 16;
+    for (i = 0; i < *(int32 *)(array + 0x20) * *(int32 *)(array + 0x1c); i++) {
+      if (*(int32 *)(array + 0x24) == 1)
+        value = (*(const int8 **)(array + 0x2c))[i];
+      else
+        value = (*(const int16 **)(array + 0x2c))[i];
+      if (*(int32 *)(array + 0x20) == 3) {
+        component = swv_rt_sdiv(3,i).high;
+        if (*(int32 *)(array + 0x40 + component * 4) < value)
+          *(int32 *)(array + 0x40 + component * 4) = value;
+        if (*(int32 *)(array + 0x4c + component * 4) > value)
+          *(int32 *)(array + 0x4c + component * 4) = value;
       }
-      else {
-        iVar3 = (int)*(short *)(*(int *)(param_1 + 0x2c) + iVar4 * 2);
-      }
-      if (*(int *)(param_1 + 0x20) == 3) {
-        iVar2 = param_1 + swv_rt_sdiv(3,iVar4).high * 4;
-        if (*(int *)(iVar2 + 0x40) < iVar3) {
-          *(int *)(iVar2 + 0x40) = iVar3;
-        }
-        if (iVar3 < *(int *)(iVar2 + 0x4c)) {
-          *(int *)(iVar2 + 0x4c) = iVar3;
-        }
-      }
-      if (iVar3 < 0) {
-        iVar3 = -iVar3;
-      }
-      if (*(int *)(param_1 + 0x3c) < iVar3) {
-        *(int *)(param_1 + 0x3c) = iVar3;
-      }
+      if (value < 0)
+        value = -value;
+      if (*(int32 *)(array + 0x3c) < value)
+        *(int32 *)(array + 0x3c) = value;
     }
-    *(undefined4 *)(param_1 + 0x38) = 0;
+    *(int32 *)(array + 0x38) = 0;
   }
-  return *(undefined4 *)(param_1 + 0x3c);
+  return *(int32 *)(array + 0x3c);
 }
 
 /* ==== 0x0100FAC0  (file offset 0x0FAC0)  swv_Matrix4ScaleBound ======================================= */
@@ -18426,8 +18429,8 @@ void FUN_01015ce8(undefined4 param_1,int param_2,int *param_3)
     if (local_64 != 0) {
       uVar8 = *(undefined4 *)(local_64 + 0x44);
       iVar10 = local_64 + 0x38;
-      FUN_0100f450(auStack_84,local_6c,uVar8,iVar10);
-      FUN_0100f3cc(auStack_78,local_6c,uVar8,iVar10);
+      swvVertexArray_ScaledMin((uint32 *)auStack_84,(uint8 *)local_6c,uVar8,(const uint32 *)iVar10);
+      swvVertexArray_ScaledMax((uint32 *)auStack_78,(uint8 *)local_6c,uVar8,(const uint32 *)iVar10);
       iVar2 = FUN_01015a40(local_30,param_2,auStack_84,auStack_78);
       if (iVar2 != 0) {
         FUN_01018018(local_30,param_2);
@@ -38676,12 +38679,12 @@ uint32 swv_Vec3Dot(const uint32 *left,const uint32 *right)
 
 /* ==== 0x0102C820  (file offset 0x2C820)  swv_Vec3ScaleFloat ========================================== */
 /* GUESS: name. Scales a three-float vector: destination = source * factor, component by component with
-   swv_fmul(source[i], factor), x first; the three products are stored only after the last, so
-   destination may be source. r0 is left the last product (z), which none of the 9 call sites reads,
-   hence void. The float twin of the fixed-point swv_Vec3Scale. Callers: FUN_0100f3cc and FUN_0100f450
-   (once each), FUN_01015a40 (3) and FUN_01015ce8 (4: a difference from swv_Vec3Subtract scaled, then
-   passed to swv_Vec3Add). Evidence: 0x0102c820 - 0x0102c864 (`ldr r0, [r1]` / `mov r1, r2` / `bl
-   0x0103f604`, the same at #4 and #8, `stm r5, {r7, r8}` / `str r0, [r5, #8]`). */
+   swv_fmul(source[i], factor), x first; the three products are stored only after the last, so destination
+   may be source. r0 is left the last product (z), which none of the 9 call sites reads, hence void. The
+   float twin of the fixed-point swv_Vec3Scale. Callers: swvVertexArray_ScaledMax and
+   swvVertexArray_ScaledMin (once each), FUN_01015a40 (3) and FUN_01015ce8 (4: a difference from
+   swv_Vec3Subtract scaled, then passed to swv_Vec3Add). Evidence: 0x0102c820 - 0x0102c864 (`ldr r0, [r1]`
+   / `mov r1, r2` / `bl 0x0103f604`, the same at #4 and #8, `stm r5, {r7, r8}` / `str r0, [r5, #8]`). */
 void swv_Vec3ScaleFloat(uint32 *destination,const uint32 *source,uint32 factor)
 
 {
@@ -38893,10 +38896,10 @@ void *swv_New(uint32 size)
    swv_fadd, x first, each call given the right component first (swv_fadd(right[i], left[i])). The three
    sums are stored only after the last addition, so destination may be left or right (FUN_01015ce8 chains
    them that way). swv_Vec3Subtract's partner; r0 at the end is the last sum, which no caller reads.
-   Callers (11 calls): FUN_0100f3cc (2), FUN_01015a40 (3), FUN_01015ce8 (4) and FUN_010166a4 (2). Evidence:
-   0x0102cc18 - 0x0102cc5c (`ldr r1, [r1]` / `ldr r0, [r2]` / `bl 0x0103eee8`, the same at #4 and #8, `stm
-   r4, {r7, r8}` / `str r0, [r4, #8]`). Verified against the binary under emulation (unicorn, swv_fadd
-   stubbed): 1,500 cases the same. */
+   Callers (11 calls): swvVertexArray_ScaledMax (2), FUN_01015a40 (3), FUN_01015ce8 (4) and FUN_010166a4
+   (2). Evidence: 0x0102cc18 - 0x0102cc5c (`ldr r1, [r1]` / `ldr r0, [r2]` / `bl 0x0103eee8`, the same at
+   #4 and #8, `stm r4, {r7, r8}` / `str r0, [r4, #8]`). Verified against the binary under emulation
+   (unicorn, swv_fadd stubbed): 1,500 cases the same. */
 void swv_Vec3Add(uint32 *destination,const uint32 *left,const uint32 *right)
 
 {
