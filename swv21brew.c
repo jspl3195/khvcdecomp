@@ -4729,12 +4729,12 @@ uint8 *swvSkinnedMesh_CopyFrom(uint8 *mesh,uint8 *source)
    the array resized (swvArray_SetCount) and filled by its Move (engine vtable slot +8), each new target's
    count of references (+8) up (the targets are shared with source); then the weights (+0xd4, floats as
    uint32 bits: items +0xd8, count +0xdc) resized and moved in the same way. Returns mesh. Called by the
-   MorphingMesh duplicate (FUN_01007554). Ghidra had dropped the arguments of the first call and the second
-   Move's count, and given this function two phantom parameters. Evidence: 0x01006918 - 0x01006a0c (`bl
-   0x01006c1c`, `ldr r6, [r4, #0xcc]` / `blne 0x01019f28`, `add r5, r4, #0xc4` / `bl 0x01023184` / `ldr r3,
-   [r6, #8]` / `blx ip`, the `addne` / `ldrne r2, [r1, #4]` / `strne` loop, `add r5, r4, #0xd4` / `bl
-   0x01023184` / `ldr r3, [r6, #8]` / `blx ip`, `mov r0, r4`). Verified against the binary under emulation
-   (unicorn, callees stubbed): 3,000 cases, the same. */
+   MorphingMesh duplicate (swvMorphingMesh_Clone). Ghidra had dropped the arguments of the first call and
+   the second Move's count, and given this function two phantom parameters. Evidence: 0x01006918 -
+   0x01006a0c (`bl 0x01006c1c`, `ldr r6, [r4, #0xcc]` / `blne 0x01019f28`, `add r5, r4, #0xc4` / `bl
+   0x01023184` / `ldr r3, [r6, #8]` / `blx ip`, the `addne` / `ldrne r2, [r1, #4]` / `strne` loop, `add r5,
+   r4, #0xd4` / `bl 0x01023184` / `ldr r3, [r6, #8]` / `blx ip`, `mov r0, r4`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 uint8 *swvMorphingMesh_CopyFrom(uint8 *mesh,uint8 *source)
 
 {
@@ -4787,11 +4787,11 @@ uint8 *swvMorphingMesh_CopyFrom(uint8 *mesh,uint8 *source)
    (+0x2c); then for the two texture units, in one loop, the texture coordinates (+0x30, +0x34), their bias
    (3 floats, swv_Vec3Copy at +0x58 + unit * 0xc) and scale (+0x70, +0x74); last the positions' bias and
    scale (+0x38 .. +0x44) and the normals' (+0x48 .. +0x54). Returns buffer. Called by the VertexBuffer
-   duplicate (FUN_010075c4). Evidence: 0x01006a10 - 0x01006b34 (`bl 0x01006518`, the +0x1c / +0x20 copies,
-   three `bl 0x01004848` blocks for +0x24 .. +0x2c, the loop: `bl 0x01004848` / `str r0, [r7, #0x30]`, `add
-   r0, r6, r6, lsl #1` / `add #0x58` / `bl 0x010279d0`, `ldr r0, [r8, #0x70]` / `str r0, [r7, #0x70]`, `cmp
-   r6, #2`; `bl 0x010279d0` on +0x38 and +0x48 with the +0x44 and +0x54 copies, `mov r0, r4`). Verified
-   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+   duplicate (swvVertexBuffer_Clone). Evidence: 0x01006a10 - 0x01006b34 (`bl 0x01006518`, the +0x1c / +0x20
+   copies, three `bl 0x01004848` blocks for +0x24 .. +0x2c, the loop: `bl 0x01004848` / `str r0, [r7,
+   #0x30]`, `add r0, r6, r6, lsl #1` / `add #0x58` / `bl 0x010279d0`, `ldr r0, [r8, #0x70]` / `str r0, [r7,
+   #0x70]`, `cmp r6, #2`; `bl 0x010279d0` on +0x38 and +0x48 with the +0x44 and +0x54 copies, `mov r0,
+   r4`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 uint8 *swvVertexBuffer_CopyFrom(uint8 *buffer,uint8 *source)
 
 {
@@ -4885,7 +4885,7 @@ uint8 *swvTransformable_CopyFrom(uint8 *transformable,uint8 *source)
    each old item released (swv_NativeRelease on its +4 part), the array resized to source's count
    (swvArray_SetCount), source's items copied in by the array's Move (engine vtable slot +8), and each new
    item's count of references (+8) up. The arrays are written out one after the other, as the binary has
-   them. Returns mesh. Called by swvSkinnedMesh_CopyFrom, swvMorphingMesh_CopyFrom and FUN_01007a0c.
+   them. Returns mesh. Called by swvSkinnedMesh_CopyFrom, swvMorphingMesh_CopyFrom and swvMesh_Clone.
    Evidence: 0x01006c1c - 0x01006da0 (`bl 0x01006da4`, `ldr r0, [r4, #0x88]` / `ldr r1, [r5, #0x88]` /
    `addne #4` / `bl 0x01004848` / `subne r0, r0, #4` / `str r0, [r4, #0x88]`, `ldr r7, [r4, #0x94]` / `blne
    0x01019f28`, `add r6, r4, #0x8c` / `bl 0x01023184`, `ldr r2, [r1, #8]` / `blx ip`, `ldrne r2, [r1, #4]`
@@ -5408,52 +5408,52 @@ uint8 *swvVertexArray_Clone(uint8 *array)
   return copy;
 }
 
-/* ==== 0x01007554  (file offset 0x07554)  FUN_01007554 ================================================ */
-int FUN_01007554(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01007554  (file offset 0x07554)  swvMorphingMesh_Clone ======================================= */
+/* GUESS: name. The MorphingMesh's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its engine
+   vtable 0x010021C4: a new MorphingMesh (swv_New_2(0xe4), swvMorphingMesh_Construct) held on the cleanup
+   stack while swvMorphingMesh_CopyFrom fills it and swvNode_RemapAlignment points the copied subtree's
+   alignment references at its own nodes; then taken off (swv_CleanupPop) and returned. Ghidra had given it
+   three phantom parameters. Evidence: 0x01007554 - 0x010075c0 (`mov r0, #0xe4` / `bl 0x0102cbe0`, `blne
+   0x010287cc`, `bl 0x0100f8e8` / `bl 0x0101807c`, `bl 0x01006918`, `mov r0, r4` / `mov r3, r4` / `mov r2,
+   r5` / `mov r1, r5` / `bl 0x0100f030`, `bl 0x010171a0`, `mov r0, r4`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvMorphingMesh_Clone(uint8 *mesh)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar1 = swv_New_2(0xe4);
-  if (iVar1 != 0) {
-    swvMorphingMesh_Construct((uint8 *)iVar1);
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-  }
-  swvMorphingMesh_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  swvNode_RemapAlignment((uint8 *)iVar1,(uint8 *)param_1,(uint8 *)param_1,(uint8 *)iVar1);
-  iVar3 = 0;
-  if (iVar1 != 0) {
-    swv_CleanupPop(iVar1);
-    iVar3 = iVar1;
-  }
-  return iVar3;
+  uint8 *copy = (uint8 *)swv_New_2(0xe4);
+
+  if (copy != NULL)
+    swvMorphingMesh_Construct(copy);
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvMorphingMesh_CopyFrom(copy,mesh);
+  swvNode_RemapAlignment(copy,mesh,mesh,copy);
+  if (copy != NULL)
+    swv_CleanupPop((int32)copy);
+  return copy;
 }
 
-/* ==== 0x010075C4  (file offset 0x075C4)  FUN_010075c4 ================================================ */
-int FUN_010075c4(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x010075C4  (file offset 0x075C4)  swvVertexBuffer_Clone ======================================= */
+/* GUESS: name. The VertexBuffer's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its engine
+   vtable 0x01002210: a new VertexBuffer (swv_New_2(0x78), swvVertexBuffer_Construct) held on the cleanup
+   stack while swvVertexBuffer_CopyFrom fills it; then taken off (swvCleanupStack_Pop) and returned. Ghidra
+   had given it three phantom parameters. Evidence: 0x010075c4 - 0x01007620 (`mov r0, #0x78` / `bl
+   0x0102cbe0`, `blne 0x01028898`, `bl 0x0100f8e8` / `bl 0x0101807c`, `bl 0x01006a10`, `bl 0x0100f8e8` /
+   `bl 0x0101715c`, `mov r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
+uint8 *swvVertexBuffer_Clone(uint8 *buffer)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar1 = swv_New_2(0x78);
-  if (iVar1 != 0) {
-    swvVertexBuffer_Construct((uint8 *)iVar1);
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-  }
-  swvVertexBuffer_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  iVar3 = 0;
-  if (iVar1 != 0) {
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar2,iVar1);
-    iVar3 = iVar1;
-  }
-  return iVar3;
+  uint8 *copy = (uint8 *)swv_New_2(0x78);
+
+  if (copy != NULL)
+    swvVertexBuffer_Construct(copy);
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvVertexBuffer_CopyFrom(copy,buffer);
+  if (copy != NULL)
+    swvCleanupStack_Pop(swv_CleanupStack(),(int32)copy);
+  return copy;
 }
 
 /* ==== 0x01007624  (file offset 0x07624)  FUN_01007624 ================================================ */
@@ -5669,52 +5669,54 @@ int FUN_01007984(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
   return iVar3;
 }
 
-/* ==== 0x01007A0C  (file offset 0x07A0C)  FUN_01007a0c ================================================ */
-int FUN_01007a0c(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01007A0C  (file offset 0x07A0C)  swvMesh_Clone =============================================== */
+/* GUESS: name. The Mesh's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its engine vtable
+   0x010026B0: a new Mesh (swv_New_2(0xac), swvMesh_Construct) held on the cleanup stack while
+   swvMesh_CopyFrom fills it and swvNode_RemapAlignment points the copied subtree's alignment references at
+   its own nodes; then taken off (swv_CleanupPop) and returned. Ghidra had given it three phantom
+   parameters. Evidence: 0x01007a0c - 0x01007a78 (`mov r0, #0xac` / `bl 0x0102cbe0`, `blne 0x01029304`, `bl
+   0x0100f8e8` / `bl 0x0101807c`, `bl 0x01006c1c`, `mov r0, r4` / `mov r3, r4` / `mov r2, r5` / `mov r1,
+   r5` / `bl 0x0100f030`, `bl 0x010171a0`, `mov r0, r4`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvMesh_Clone(uint8 *mesh)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar1 = swv_New_2(0xac);
-  if (iVar1 != 0) {
-    swvMesh_Construct((uint8 *)iVar1);
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-  }
-  swvMesh_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  swvNode_RemapAlignment((uint8 *)iVar1,(uint8 *)param_1,(uint8 *)param_1,(uint8 *)iVar1);
-  iVar3 = 0;
-  if (iVar1 != 0) {
-    swv_CleanupPop(iVar1);
-    iVar3 = iVar1;
-  }
-  return iVar3;
+  uint8 *copy = (uint8 *)swv_New_2(0xac);
+
+  if (copy != NULL)
+    swvMesh_Construct(copy);
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvMesh_CopyFrom(copy,mesh);
+  swvNode_RemapAlignment(copy,mesh,mesh,copy);
+  if (copy != NULL)
+    swv_CleanupPop((int32)copy);
+  return copy;
 }
 
-/* ==== 0x01007A7C  (file offset 0x07A7C)  FUN_01007a7c ================================================ */
-int FUN_01007a7c(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01007A7C  (file offset 0x07A7C)  swvGroup_Clone ============================================== */
+/* GUESS: name. The Group's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its engine vtable
+   0x01002750: a new Group (swv_New_2(0x88), swvGroup_Construct) held on the cleanup stack while
+   swvNode_CopyFrom fills it and swvNode_RemapAlignment points the copied subtree's alignment references at
+   its own nodes; then taken off (swv_CleanupPop) and returned. Ghidra had given it three phantom
+   parameters. Evidence: 0x01007a7c - 0x01007ae8 (`mov r0, #0x88` / `bl 0x0102cbe0`, `blne 0x0102950c`, `bl
+   0x0100f8e8` / `bl 0x0101807c`, `bl 0x01006da4`, `mov r0, r4` / `mov r3, r4` / `mov r2, r5` / `mov r1,
+   r5` / `bl 0x0100f030`, `bl 0x010171a0`, `mov r0, r4`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvGroup_Clone(uint8 *group)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar1 = swv_New_2(0x88);
-  if (iVar1 != 0) {
-    swvGroup_Construct((uint8 *)iVar1);
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-  }
-  swvNode_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  swvNode_RemapAlignment((uint8 *)iVar1,(uint8 *)param_1,(uint8 *)param_1,(uint8 *)iVar1);
-  iVar3 = 0;
-  if (iVar1 != 0) {
-    swv_CleanupPop(iVar1);
-    iVar3 = iVar1;
-  }
-  return iVar3;
+  uint8 *copy = (uint8 *)swv_New_2(0x88);
+
+  if (copy != NULL)
+    swvGroup_Construct(copy);
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvNode_CopyFrom(copy,group);
+  swvNode_RemapAlignment(copy,group,group,copy);
+  if (copy != NULL)
+    swv_CleanupPop((int32)copy);
+  return copy;
 }
 
 /* ==== 0x01007AEC  (file offset 0x07AEC)  FUN_01007aec ================================================ */

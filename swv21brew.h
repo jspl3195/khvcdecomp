@@ -468,16 +468,16 @@ uint8 *swvProceduralImage_Clone(uint8 *image);   /* 0x0100732C GUESS: name, see 
 uint8 *swvPolygonMode_Clone(uint8 *mode);   /* 0x010073C8 GUESS: name, see swv21brew.c */
 uint8 *swvSkinnedMesh_Clone(uint8 *mesh);   /* 0x01007430 GUESS: name, see swv21brew.c */
 uint8 *swvVertexArray_Clone(uint8 *array);   /* 0x0100748C GUESS: name, see swv21brew.c */
-int FUN_01007554(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-int FUN_010075c4(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+uint8 *swvMorphingMesh_Clone(uint8 *mesh);   /* 0x01007554 GUESS: name, see swv21brew.c */
+uint8 *swvVertexBuffer_Clone(uint8 *buffer);   /* 0x010075C4 GUESS: name, see swv21brew.c */
 int FUN_01007624(int param_1);
 int FUN_010076e0(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 int FUN_01007780(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 int FUN_01007864(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 int FUN_010078f4(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 int FUN_01007984(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-int FUN_01007a0c(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-int FUN_01007a7c(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+uint8 *swvMesh_Clone(uint8 *mesh);   /* 0x01007A0C GUESS: name, see swv21brew.c */
+uint8 *swvGroup_Clone(uint8 *group);   /* 0x01007A7C GUESS: name, see swv21brew.c */
 int FUN_01007aec(int param_1);
 int FUN_01007b94(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 int FUN_01007c50(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
