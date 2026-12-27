@@ -895,9 +895,9 @@ void swvBackground_SetAnimatedValue(uint8 *object,int32 property,int32 component
 void swvMorphingMesh_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x010225DC GUESS: name, see swv21brew.c */
 int FUN_01022600(int param_1,uint param_2,undefined4 param_3,undefined4 *param_4);
 void swvTransformable_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x01022694 GUESS: name, see swv21brew.c */
-void FUN_010226fc(uint8 *param_1,uint param_2,int32 param_3,uint32 *param_4);
-void FUN_0102277c(uint8 *param_1,uint param_2,int32 param_3,uint32 *param_4);
-void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4);
+void swvFog_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x010226FC GUESS: name, see swv21brew.c */
+void swvNode_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x0102277C GUESS: name, see swv21brew.c */
+void swvLight_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x0102282C GUESS: name, see swv21brew.c */
 void swvWorld_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x01022900 GUESS: name, see swv21brew.c */
 void swvCamera_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x01022904 GUESS: name, see swv21brew.c */
 void swvSprite3D_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x010229F0 GUESS: name, see swv21brew.c */

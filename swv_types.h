@@ -639,7 +639,7 @@ typedef struct SwvKeyframeSequence {
 
 /* ---- VertexArray (class 29), the native object (no struct yet) ------------------------------
  * The fields its readers use (GUESS: the names; swvVertexArray_GetComponent,
- * swvVertexArray_TransformVertex, swvVertexArray_TransformRange, FUN_01025a50):
+ * swvVertexArray_TransformVertex, swvVertexArray_TransformRange, swvTransform_TransformArrayValue):
  *   +0x1c             the vertex count
  *   +0x20             the components per vertex (the transforms take 2 or 3)
  *   +0x24             the bytes per component: 1 (signed bytes) or 2 (signed 16-bit words)
@@ -1073,9 +1073,10 @@ typedef struct SwvRect {
  *         TriangleStripArray, AnimationController; Material swvMaterial_SetAnimatedValue; Texture2D
  *         swvTexture2D_SetAnimatedValue, Background swvBackground_SetAnimatedValue, MorphingMesh
  *         swvMorphingMesh_SetAnimatedValue, Transformable swvTransformable_SetAnimatedValue (no table of
- *         its own: Texture2D's and Node's pass to it), VertexBuffer FUN_01022600, Fog FUN_010226fc, Node
- *         FUN_0102277c (Mesh, SkinnedMesh, Group), Light FUN_0102282c, World swvWorld_SetAnimatedValue
- *         (a jump to Node's), Camera swvCamera_SetAnimatedValue, Sprite3D swvSprite3D_SetAnimatedValue
+ *         its own: Texture2D's and Node's pass to it), VertexBuffer FUN_01022600, Fog
+ *         swvFog_SetAnimatedValue, Node swvNode_SetAnimatedValue (Mesh, SkinnedMesh, Group), Light
+ *         swvLight_SetAnimatedValue, World swvWorld_SetAnimatedValue (a jump to Node's), Camera
+ *         swvCamera_SetAnimatedValue, Sprite3D swvSprite3D_SetAnimatedValue
  *   +0x20 IsAnimatable (object, property), as SWV_ANIM_BIT's note above
  *   +0x28 SetScope (node, scope), the Node classes': swvNode_SetScopeValue, the Light's
  *         swvLight_SetScopeValue (it marks the Light changed too); swvNode_SetScope calls it
