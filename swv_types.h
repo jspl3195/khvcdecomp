@@ -692,7 +692,7 @@ typedef struct SwvKeyframeSequence {
  *                     swvImage2D_ConvertPixel turns one into the RGB565 colour and the alpha)
  *   +0x44             mutable (swvImage2D_InitEmptyValue sets it; swvImage2D_IsMutable;
  *                     swvGraphics3D_BindImageValue, Graphics3D.bindTarget of an Image2D, wants it)
- * The plain Image2D ends there (0x48 bytes: FUN_01006f8c allocates that and copies it with swvImage2D_CopyFrom).
+ * The plain Image2D ends there (0x48 bytes: swvImage2D_Clone allocates that and copies it with swvImage2D_CopyFrom).
  * From +0x48 the fields depend on the kind of image (subclasses). The DepthImage (class 24, internal
  * type 24; GUESS: the name, Swerve's own class: an RGB image with a depth value a pixel):
  *   +0x48             the depth plane, a halfword array (+0x4c the items, +0x50 the count: width *

@@ -4458,9 +4458,9 @@ int swvRenderer_ClipPlane(int param_1,int param_2,uint param_3)
    +0x38), the data (the engine byte array at +0x1c: items +0x20, count +0x24; resized by
    swvArray_SetCount, source's bytes put in by the array's Move, engine vtable slot +8) and the palette,
    index plane and alpha plane offsets (+0x2c, +0x30, +0x3c). Returns image. Called by the Image2D
-   duplicate (FUN_01006f8c), the DepthImage's (FUN_010070c4) and swvProceduralImage_CopyFrom. Ghidra had
-   given it two phantom parameters, and the Move a phantom fifth argument. Evidence: 0x01006438 -
-   0x010064c0 (`bl 0x01006518`, the +0x40 / +0x44 / +0x34 / +0x38 copies, `add r6, r4, #0x1c` / `add r7,
+   duplicate (swvImage2D_Clone), the DepthImage's (FUN_010070c4) and swvProceduralImage_CopyFrom.
+   Ghidra had given it two phantom parameters, and the Move a phantom fifth argument. Evidence: 0x01006438
+   - 0x010064c0 (`bl 0x01006518`, the +0x40 / +0x44 / +0x34 / +0x38 copies, `add r6, r4, #0x1c` / `add r7,
    r5, #0x1c`, `ldr r1, [r5, #0x24]` / `bl 0x01023184`, `ldr r3, [r7, #8]` / `ble`, `ldr r2, [r1, #8]` /
    `ldr r2, [r6, #4]` / `ldr r1, [r7, #4]` / `blx ip`, the +0x2c / +0x30 / +0x3c copies, `mov r0, r4`).
    Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
@@ -5060,80 +5060,81 @@ uint8 *swvSprite3D_CopyFrom(uint8 *sprite,uint8 *source)
   return sprite;
 }
 
-/* ==== 0x01006F8C  (file offset 0x06F8C)  FUN_01006f8c ================================================ */
-int FUN_01006f8c(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01006F8C  (file offset 0x06F8C)  swvImage2D_Clone ======================================== */
+/* GUESS: name. The Image2D's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its engine vtable
+   0x01001DAC: a new plain Image2D (swv_New_2(0x48), swvImage2D_Construct), held on the cleanup stack
+   (swvCleanupStack_Push) while swvImage2D_CopyFrom fills it from image, then taken off
+   (swvCleanupStack_Pop) and returned (NULL when the allocation failed; the copy is then called with NULL,
+   as in the binary). Ghidra had given it three phantom parameters. Evidence: 0x01006f8c - 0x01006fe8 (`mov
+   r0, #0x48` / `bl 0x0102cbe0`, `movs r4, r0` / `blne 0x01027b6c`, `cmp r4, #0` / `beq`, `bl 0x0100f8e8` /
+   `bl 0x0101807c`, `bl 0x01006438`, `bl 0x0100f8e8` / `bl 0x0101715c`, `mov r0, r4`; r1 = 0 for swv_New_2,
+   not read). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
+   same. */
+uint8 *swvImage2D_Clone(uint8 *image)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar1 = swv_New_2(0x48);
-  if (iVar1 != 0) {
-    swvImage2D_Construct((uint8 *)iVar1);
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-  }
-  swvImage2D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  iVar3 = 0;
-  if (iVar1 != 0) {
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar2,iVar1);
-    iVar3 = iVar1;
-  }
-  return iVar3;
+  uint8 *copy = (uint8 *)swv_New_2(0x48);
+
+  if (copy != NULL)
+    swvImage2D_Construct(copy);
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvImage2D_CopyFrom(copy,image);
+  if (copy != NULL)
+    swvCleanupStack_Pop(swv_CleanupStack(),(int32)copy);
+  return copy;
 }
 
-/* ==== 0x01006FEC  (file offset 0x06FEC)  FUN_01006fec ================================================ */
-int FUN_01006fec(int param_1)
+/* ==== 0x01006FEC  (file offset 0x06FEC)  swvMaterial_Clone ======================================= */
+/* GUESS: name. The Material's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its engine vtable
+   0x01001DF4: a new Material (swvMaterial_New), held on the cleanup stack while the Object3D part is
+   copied (swvObject3D_CopyFrom) and the Material's own words: the ambient, diffuse, emissive and specular
+   colours (+0x1c .. +0x28), the shininess (+0x2c, a float as uint32 bits) and vertex colour tracking
+   (+0x30); then taken off (swv_CleanupPop) and returned (a NULL from swvMaterial_New is written through,
+   as in the binary). The class has no CopyFrom of its own: the copy is written out here. Evidence:
+   0x01006fec - 0x01007060 (`bl 0x0100e5d4`, `movs r4, r0` / `beq`, `bl 0x0100f8e8` / `bl 0x0101807c`, `bl
+   0x01006518`, the six word copies +0x1c .. +0x30, `mov r0, #0` / `beq`, `bl 0x010171a0`, `mov r0, r4`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvMaterial_Clone(uint8 *material)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar1 = swvMaterial_New();
-  if (iVar1 != 0) {
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-  }
-  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  *(undefined4 *)(iVar1 + 0x1c) = *(undefined4 *)(param_1 + 0x1c);
-  *(undefined4 *)(iVar1 + 0x20) = *(undefined4 *)(param_1 + 0x20);
-  *(undefined4 *)(iVar1 + 0x24) = *(undefined4 *)(param_1 + 0x24);
-  *(undefined4 *)(iVar1 + 0x28) = *(undefined4 *)(param_1 + 0x28);
-  *(undefined4 *)(iVar1 + 0x2c) = *(undefined4 *)(param_1 + 0x2c);
-  *(undefined4 *)(iVar1 + 0x30) = *(undefined4 *)(param_1 + 0x30);
-  iVar3 = 0;
-  if (iVar1 != 0) {
-    swv_CleanupPop(iVar1);
-    iVar3 = iVar1;
-  }
-  return iVar3;
+  uint8 *copy = swvMaterial_New();
+
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvObject3D_CopyFrom(copy,material);
+  *(uint32 *)(copy + 0x1c) = *(uint32 *)(material + 0x1c);
+  *(uint32 *)(copy + 0x20) = *(uint32 *)(material + 0x20);
+  *(uint32 *)(copy + 0x24) = *(uint32 *)(material + 0x24);
+  *(uint32 *)(copy + 0x28) = *(uint32 *)(material + 0x28);
+  *(uint32 *)(copy + 0x2c) = *(uint32 *)(material + 0x2c);
+  *(uint32 *)(copy + 0x30) = *(uint32 *)(material + 0x30);
+  if (copy != NULL)
+    swv_CleanupPop((int32)copy);
+  return copy;
 }
 
-/* ==== 0x01007064  (file offset 0x07064)  FUN_01007064 ================================================ */
-int FUN_01007064(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01007064  (file offset 0x07064)  swvObject3D_Clone ======================================= */
+/* GUESS: name. The plain Object3D's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of the engine
+   vtables 0x01001E2C, 0x01002040, 0x0100226C and 0x010026F8 (classes that copy only the Object3D part): a
+   new bare Object3D (swv_New_2(0x1c), swvObject3D_Construct), held on the cleanup stack while
+   swvObject3D_CopyFrom fills it, then taken off and returned. Ghidra had given it three phantom
+   parameters. Evidence: 0x01007064 - 0x010070c0 (`mov r0, #0x1c` / `bl 0x0102cbe0`, `blne 0x01027c34`, `bl
+   0x0100f8e8` / `bl 0x0101807c`, `bl 0x01006518`, `bl 0x0100f8e8` / `bl 0x0101715c`, `mov r0, r4`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvObject3D_Clone(uint8 *object)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar1 = swv_New_2(0x1c);
-  if (iVar1 != 0) {
-    swvObject3D_Construct((uint8 *)iVar1);
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-  }
-  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  iVar3 = 0;
-  if (iVar1 != 0) {
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar2,iVar1);
-    iVar3 = iVar1;
-  }
-  return iVar3;
+  uint8 *copy = (uint8 *)swv_New_2(0x1c);
+
+  if (copy != NULL)
+    swvObject3D_Construct(copy);
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvObject3D_CopyFrom(copy,object);
+  if (copy != NULL)
+    swvCleanupStack_Pop(swv_CleanupStack(),(int32)copy);
+  return copy;
 }
 
 /* ==== 0x010070C4  (file offset 0x070C4)  FUN_010070c4 ================================================ */
@@ -33178,13 +33179,13 @@ void swvProceduralImage_ConstructArray(uint8 *holder)
    0x01001E34 (+4 swvObject3D_GetType); then +0x8 0, the user id (+0xc) 0, the animation track list (+0x10)
    NULL, the user parameters (+0x14) NULL and +0x18 -1 (stored before +0x14, as the binary does). These are
    JSR-184 1.1, Object3D's instantiation defaults: "user ID : 0, user object : null, animation tracks :
-   none"; +0x8 and +0x18 are the engine's own. A bare Object3D is 0x1c bytes (FUN_01007064 allocates that).
-   Every class's constructor calls it first (swvImage2D_Construct, swvAppearance_Construct,
-   swvIndexBuffer_Construct .. swvFog_Construct; Ghidra had dropped the argument at those 12), the
-   allocators FUN_01007064, swvMaterial_New (Material) and swvBackground_New after swv_New_2. r0 is left
-   the object; none of the 15 call sites reads it, hence void. Evidence: 0x01027c34 - 0x01027c74 (`stm r0,
-   {r1, r2}` with the two root tables, `str r1, [r0]` / `add r1, r1, #8` / `stmib r0, {r1, r2}` with r2 0,
-   `mvn r1, #0`, the stores at #0xc, #0x10, #0x18, #0x14, `bx lr`). */
+   none"; +0x8 and +0x18 are the engine's own. A bare Object3D is 0x1c bytes (swvObject3D_Clone
+   allocates that). Every class's constructor calls it first (swvImage2D_Construct,
+   swvAppearance_Construct, swvIndexBuffer_Construct .. swvFog_Construct; Ghidra had dropped the argument
+   at those 12), the allocators swvObject3D_Clone, swvMaterial_New (Material) and swvBackground_New
+   after swv_New_2. r0 is left the object; none of the 15 call sites reads it, hence void. Evidence:
+   0x01027c34 - 0x01027c74 (`stm r0, {r1, r2}` with the two root tables, `str r1, [r0]` / `add r1, r1, #8`
+   / `stmib r0, {r1, r2}` with r2 0, `mvn r1, #0`, the stores at #0xc, #0x10, #0x18, #0x14, `bx lr`). */
 void swvObject3D_Construct(uint8 *object)
 
 {

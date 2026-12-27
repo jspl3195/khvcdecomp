@@ -457,9 +457,9 @@ uint8 *swvTransformable_CopyFrom(uint8 *transformable,uint8 *source);   /* 0x010
 uint8 *swvMesh_CopyFrom(uint8 *mesh,uint8 *source);   /* 0x01006C1C GUESS: name, see swv21brew.c */
 uint8 *swvNode_CopyFrom(uint8 *node,uint8 *source);   /* 0x01006DA4 GUESS: name, see swv21brew.c */
 uint8 *swvSprite3D_CopyFrom(uint8 *sprite,uint8 *source);   /* 0x01006EFC GUESS: name, see swv21brew.c */
-int FUN_01006f8c(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-int FUN_01006fec(int param_1);
-int FUN_01007064(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+uint8 *swvImage2D_Clone(uint8 *image);   /* 0x01006F8C GUESS: name, see swv21brew.c */
+uint8 *swvMaterial_Clone(uint8 *material);   /* 0x01006FEC GUESS: name, see swv21brew.c */
+uint8 *swvObject3D_Clone(uint8 *object);   /* 0x01007064 GUESS: name, see swv21brew.c */
 int FUN_010070c4(int param_1);
 int FUN_01007164(int param_1);
 int FUN_01007210(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
