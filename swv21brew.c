@@ -10320,7 +10320,7 @@ void swv_RasterTriangleSetup(uint8 *raster)
     }
   }
   *(int32 *)(raster + 8) = *(int32 *)(raster + 0x288) * *row + *(int32 *)(raster + 0x27c);
-  FUN_01020dec((int)raster);
+  swv_RasterTriangleGradients(raster);
   *(int32 *)(raster + 0xc) = *(int32 *)(raster + 0x2a0) + *(int32 *)(raster + 0x280) * *row * 2;
   while (*row < lastRow) {
     if (backEnd <= *row)
@@ -26386,482 +26386,310 @@ void swvCamera_SetGenericValue(uint8 *camera,const uint8 *transform)
   *(int32 *)(camera + 0x90) = 1;
 }
 
-/* ==== 0x01020DEC  (file offset 0x20DEC)  FUN_01020dec ================================================ */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-void FUN_01020dec(int param_1)
+/* ==== 0x01020DEC  (file offset 0x20DEC)  swv_RasterTriangleGradients ================================= */
+/* GUESS: name. The per-pixel gradients of the triangle swv_RasterTriangleSetup draws (its only caller; the
+   vertices +0x290 .. +0x298, swv_types.h). From the vertices' x and y (28.4) the doubled area >> 8 (at
+   least 8 in size) and its reciprocal swv_ReciprocalShifted (area, 0x1e), less 1/512 of it, give four
+   coefficients; a value with v0, v1, v2 then steps (dy1 (v2 - v0) - dy0 (v1 - v2)) r a pixel in x and (dx0
+   (v1 - v2) - dx1 (v2 - v0)) r in y (signed 32 x 32 -> 64 products summed, bits 16..47; most >> 2). Smooth
+   shading (flag 2): red, green, blue (+0x0c .. +0x14, clamped to 0xffff untextured) give +0x1c8 / +0x1cc,
+   +0x1d0 / +0x1d4, +0x1d8 / +0x1dc (x / y; x again at +0x68 .. +0x70) and the alpha (byte * 0x101, + the
+   top bit) +0x1e8 / +0x1ec (+0x74). Flat: unless the span routine (+0x2b8) is swv_SpanFillFlatDithered or
+   swv_SpanFillTextured those twenty steps are cleared, and +0x38 .. +0x44 take the first vertex's colour
+   and alpha. Fog (flag 0x200): the fog bytes * 0x101 give +0x1e0 / +0x1e4 (+0x78), or flag 0x200 is
+   cleared when all three are 0. Textured (flag 4), per unit (+0x26c units, 0x34 bytes each from the
+   raster): with flag 8 the coordinates (+0x1c / +0x20, 16 bytes a unit) << 5 give +0x20c / +0x210 and
+   +0x218 / +0x21c (no >> 2); else, perspective, the three q (+0x28) are scaled together by powers of two
+   into 0x400000 .. 0x800000 (+0x1f4 .. +0x1fc) and q, s q and t q give +0x200 / +0x204, +0x20c / +0x210,
+   +0x218 / +0x21c (x not >> 2). The depth (+8) gives +0x1c0 / +0x1c4 (+0x4c). Perspective texturing (flags
+   4 without 8) then sets per unit the span subdivision +0x1f0 = swv_ReciprocalShifted (|max z * q step >>
+   15| or 1, 0xe) + 8, at most 0x96 (GUESS: the pixels between perspective divisions), and its multiples of
+   the three x steps (+0x208, +0x214, +0x220), the steps >> 2. With the depth offset (+0x2ac; JSR-184 1.1,
+   CompositingMode.setDepthOffset: factor +0x2b0, units +0x2b4) the three z move by (|dz/dx| + |dz/dy|)
+   factor rounded up to 0x1000, plus units 16.16 rounded. Returns nothing (r0 the last z). Evidence:
+   0x01020dec - 0x01021a68 (`mul r0, r7, r0` / `mla r0, sl, fp, r0` / `asr r0, r0, #8`, `add r1, r0, #7` /
+   `cmp r1, #0xf` / `bhs`, `mov r1, #0x1e` / `bl 0x0102f468`, `sub r6, r0, r0, asr #9`, `tst r7, #2`, `subs
+   ip, r2, #0xff00` / `subsge ip, ip, #0xff` / `movge r2, r3` the clamp, `smull` / `adds` / `adc` / `asr
+   r0, r0, #2`, the span literals at 0x01021a70 / 0x01021a74, `tst r7, #0x200` / `biceq r0, r7, #0x200`,
+   `cmp r3, #0x800000` / `asr #1`, `cmp r3, #0x4000` / `lsl #8`, `cmp r3, #0x400000` / `lsl #1`, `and r0,
+   r0, #0xc` / `cmp r0, #4`, `mov r1, #0xe` / `bl 0x0102f468` / `cmp r0, #0x96`, `ldr r0, [r4, #0x2ac]`,
+   `add r0, r0, #0xf00` / `add r0, r0, #0xff` / `lsr #0xc` / `lsl #0xc`, `add r1, r2, r1, lsl #12` / `add
+   r0, r0, r1, asr #16`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases, the same. */
+void swv_RasterTriangleGradients(uint8 *raster)
 
 {
-  byte bVar1;
-  longlong lVar2;
-  longlong lVar3;
-  longlong lVar4;
-  bool bVar5;
-  bool bVar6;
-  int *piVar7;
-  int iVar8;
-  uint uVar9;
-  uint uVar10;
-  uint uVar11;
-  uint uVar12;
-  int *piVar13;
-  uint uVar14;
-  int *piVar15;
-  uint uVar16;
-  int iVar17;
-  uint uVar18;
-  int iVar19;
-  uint uVar20;
-  uint uVar21;
-  int iVar22;
-  uint uVar23;
-  int iVar24;
-  int iVar25;
-  bool bVar26;
-  
-  piVar13 = *(int **)(param_1 + 0x294);
-  piVar15 = *(int **)(param_1 + 0x290);
-  piVar7 = *(int **)(param_1 + 0x298);
-  iVar19 = *piVar15 - *piVar7;
-  iVar24 = *piVar13 - *piVar7;
-  iVar22 = piVar15[1] - piVar7[1];
-  iVar17 = piVar13[1] - piVar7[1];
-  iVar8 = iVar22 * iVar24 + iVar17 * -iVar19 >> 8;
-  if (iVar8 + 7U < 0xf) {
-    if (iVar8 < 0) {
-      iVar8 = -8;
-    }
-    else {
-      iVar8 = 8;
-    }
-  }
-  iVar8 = swv_ReciprocalShifted(iVar8,0x1e);
-  iVar8 = iVar8 - (iVar8 >> 9);
-  lVar2 = (longlong)-iVar8 * (longlong)iVar19;
-  uVar20 = (uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10;
-  lVar2 = (longlong)-iVar8 * (longlong)iVar24;
-  uVar21 = (uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10;
-  lVar2 = (longlong)iVar8 * (longlong)iVar22;
-  uVar23 = (uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10;
-  lVar2 = (longlong)iVar8 * (longlong)iVar17;
-  uVar18 = *(uint *)(param_1 + 600);
-  uVar16 = (uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10;
-  if ((uVar18 & 2) == 0) {
-    iVar8 = ADDRESS_OF_swv_SpanFillFlatDithered_OFFSET_2 + 0x10211fc;
-    iVar17 = *(int *)(param_1 + 0x2b8);
-    bVar26 = iVar17 != iVar8;
-    if (bVar26) {
-      iVar8 = ADDRESS_OF_swv_SpanFillTextured_OFFSET_2 + 0x102120c;
-    }
-    if (bVar26 && iVar17 != iVar8) {
-      *(undefined4 *)(param_1 + 0x1c8) = 0;
-      *(undefined4 *)(param_1 + 0x1cc) = 0;
-      *(undefined4 *)(param_1 + 0x1d0) = 0;
-      *(undefined4 *)(param_1 + 0x1d4) = 0;
-      *(undefined4 *)(param_1 + 0x1d8) = 0;
-      *(undefined4 *)(param_1 + 0x1dc) = 0;
-      *(undefined4 *)(param_1 + 0x1e8) = 0;
-      *(undefined4 *)(param_1 + 0x1ec) = 0;
-      *(undefined4 *)(param_1 + 0x68) = 0;
-      *(undefined4 *)(param_1 + 0x6c) = 0;
-      *(undefined4 *)(param_1 + 0x70) = 0;
-      *(undefined4 *)(param_1 + 0x74) = 0;
-      *(undefined4 *)(param_1 + 0x98) = 0;
-      *(undefined4 *)(param_1 + 0x9c) = 0;
-      *(undefined4 *)(param_1 + 0xa0) = 0;
-      *(undefined4 *)(param_1 + 0xa4) = 0;
-      *(undefined4 *)(param_1 + 200) = 0;
-      *(undefined4 *)(param_1 + 0xcc) = 0;
-      *(undefined4 *)(param_1 + 0xd0) = 0;
-      *(undefined4 *)(param_1 + 0xd4) = 0;
-    }
-    iVar8 = INTEGER_65535;
-    iVar17 = piVar15[3];
-    if ((uVar18 & 4) == 0) {
-      bVar26 = SBORROW4(iVar17,0xff00);
-      iVar19 = iVar17 + -0xff00;
-      if (0xfeff < iVar17) {
-        bVar26 = SBORROW4(iVar19,0xff);
-        iVar19 = iVar17 + -0xffff;
+  uint8 *v0 = *(uint8 **)(raster + 0x290);
+  uint8 *v1 = *(uint8 **)(raster + 0x294);
+  uint8 *v2 = *(uint8 **)(raster + 0x298);
+  const int32 *p0;
+  const int32 *p1;
+  const int32 *p2;
+  uint8 *unit;
+  uint32 flags;
+  int64 sum;
+  int64 product;
+  int32 dx0 = *(int32 *)v0 - *(int32 *)v2;
+  int32 dx1 = *(int32 *)v1 - *(int32 *)v2;
+  int32 dy0 = *(int32 *)(v0 + 4) - *(int32 *)(v2 + 4);
+  int32 dy1 = *(int32 *)(v1 + 4) - *(int32 *)(v2 + 4);
+  int32 area;
+  int32 px0;
+  int32 px1;
+  int32 py0;
+  int32 py1;
+  int32 c0;
+  int32 c1;
+  int32 c2;
+  int32 e0;
+  int32 e1;
+  int32 sw0;
+  int32 sw1;
+  int32 sw2;
+  int32 tw0;
+  int32 tw1;
+  int32 tw2;
+  int32 m;
+  int32 i;
+  int32 k;
+
+  area = dy0 * dx1 + dy1 * -dx0 >> 8;
+  if ((uint32)(area + 7) < 0xf)
+    area = area < 0 ? -8 : 8;
+  area = swv_ReciprocalShifted(area,0x1e);
+  area = area - (area >> 9);
+  MULTIPLY_SIGNED_WORDS(product,-area,dx0);
+  py1 = (int32)(product.low >> 16 | (uint32)product.high << 16);
+  MULTIPLY_SIGNED_WORDS(product,-area,dx1);
+  py0 = (int32)(product.low >> 16 | (uint32)product.high << 16);
+  MULTIPLY_SIGNED_WORDS(product,area,dy0);
+  px1 = (int32)(product.low >> 16 | (uint32)product.high << 16);
+  MULTIPLY_SIGNED_WORDS(product,area,dy1);
+  px0 = (int32)(product.low >> 16 | (uint32)product.high << 16);
+  flags = *(uint32 *)(raster + 0x258);
+  if ((flags & 2) != 0) {
+    for (k = 0; k < 3; k++) {
+      c0 = *(int32 *)(v0 + 0xc + k * 4);
+      c1 = *(int32 *)(v1 + 0xc + k * 4);
+      c2 = *(int32 *)(v2 + 0xc + k * 4);
+      if ((flags & 4) == 0) {
+        if (c0 >= 0xffff)
+          c0 = INTEGER_65535;
+        if (c1 >= 0xffff)
+          c1 = INTEGER_65535;
+        if (c2 >= 0xffff)
+          c2 = INTEGER_65535;
       }
-      if (iVar19 < 0 == bVar26) {
-        iVar17 = INTEGER_65535;
-      }
-      *(int *)(param_1 + 0x38) = iVar17;
-      iVar17 = piVar15[4];
-      bVar26 = SBORROW4(iVar17,0xff00);
-      iVar19 = iVar17 + -0xff00;
-      if (0xfeff < iVar17) {
-        bVar26 = SBORROW4(iVar19,0xff);
-        iVar19 = iVar17 + -0xffff;
-      }
-      if (iVar19 < 0 == bVar26) {
-        iVar17 = iVar8;
-      }
-      *(int *)(param_1 + 0x3c) = iVar17;
-      iVar17 = piVar15[5];
-      bVar26 = SBORROW4(iVar17,0xff00);
-      iVar19 = iVar17 + -0xff00;
-      if (0xfeff < iVar17) {
-        bVar26 = SBORROW4(iVar19,0xff);
-        iVar19 = iVar17 + -0xffff;
-      }
-      if (iVar19 < 0 == bVar26) {
-        iVar17 = iVar8;
-      }
-      *(int *)(param_1 + 0x40) = iVar17;
-      *(uint *)(param_1 + 0x44) =
-           (uint)*(byte *)(piVar15 + 6) * 0x101 + (uint)(*(byte *)(piVar15 + 6) >> 7);
+      e0 = c2 - c0;
+      e1 = c1 - c2;
+      MULTIPLY_SIGNED_WORDS(sum,px0,e0);
+      MULTIPLY_SIGNED_WORDS(product,px1,e1);
+      ADD_WORDS(sum,sum,product);
+      *(int32 *)(raster + 0x1c8 + k * 8) = (int32)(sum.low >> 16 | (uint32)sum.high << 16) >> 2;
+      *(int32 *)(raster + 0x68 + k * 4) = *(int32 *)(raster + 0x1c8 + k * 8);
+      MULTIPLY_SIGNED_WORDS(sum,py0,e0);
+      MULTIPLY_SIGNED_WORDS(product,py1,e1);
+      ADD_WORDS(sum,sum,product);
+      *(int32 *)(raster + 0x1cc + k * 8) = (int32)(sum.low >> 16 | (uint32)sum.high << 16) >> 2;
     }
-    else {
-      *(int *)(param_1 + 0x38) = iVar17;
-      *(int *)(param_1 + 0x3c) = piVar15[4];
-      *(int *)(param_1 + 0x40) = piVar15[5];
-      *(uint *)(param_1 + 0x44) =
-           (uint)*(byte *)(piVar15 + 6) * 0x101 + (uint)(*(byte *)(piVar15 + 6) >> 7);
-    }
+    c0 = v0[0x18] * 0x101 + (v0[0x18] * 0x101 >> 15);
+    c1 = v1[0x18] * 0x101 + (v1[0x18] * 0x101 >> 15);
+    c2 = v2[0x18] * 0x101 + (v2[0x18] * 0x101 >> 15);
+    e0 = c2 - c0;
+    e1 = c1 - c2;
+    MULTIPLY_SIGNED_WORDS(sum,px0,e0);
+    MULTIPLY_SIGNED_WORDS(product,px1,e1);
+    ADD_WORDS(sum,sum,product);
+    *(int32 *)(raster + 0x1e8) = (int32)(sum.low >> 16 | (uint32)sum.high << 16) >> 2;
+    *(int32 *)(raster + 0x74) = *(int32 *)(raster + 0x1e8);
+    MULTIPLY_SIGNED_WORDS(sum,py0,e0);
+    MULTIPLY_SIGNED_WORDS(product,py1,e1);
+    ADD_WORDS(sum,sum,product);
+    *(int32 *)(raster + 0x1ec) = (int32)(sum.low >> 16 | (uint32)sum.high << 16) >> 2;
   }
   else {
-    iVar19 = piVar15[3];
-    iVar17 = piVar13[3];
-    iVar8 = piVar7[3];
-    if ((uVar18 & 4) == 0) {
-      bVar26 = SBORROW4(iVar19,0xff00);
-      iVar22 = iVar19 + -0xff00;
-      if (0xfeff < iVar19) {
-        bVar26 = SBORROW4(iVar22,0xff);
-        iVar22 = iVar19 + -0xffff;
-      }
-      if (iVar22 < 0 == bVar26) {
-        iVar19 = INTEGER_65535;
-      }
-      bVar26 = SBORROW4(iVar17,0xff00);
-      iVar22 = iVar17 + -0xff00;
-      if (0xfeff < iVar17) {
-        bVar26 = SBORROW4(iVar22,0xff);
-        iVar22 = iVar17 + -0xffff;
-      }
-      if (iVar22 < 0 == bVar26) {
-        iVar17 = INTEGER_65535;
-      }
-      bVar26 = SBORROW4(iVar8,0xff00);
-      iVar22 = iVar8 + -0xff00;
-      if (0xfeff < iVar8) {
-        bVar26 = SBORROW4(iVar22,0xff);
-        iVar22 = iVar8 + -0xffff;
-      }
-      if (iVar22 < 0 == bVar26) {
-        iVar8 = INTEGER_65535;
+    if (*(int32 *)(raster + 0x2b8) != (int32)(ADDRESS_OF_swv_SpanFillFlatDithered_OFFSET_2 + 0x10211fc) &&
+        *(int32 *)(raster + 0x2b8) != (int32)(ADDRESS_OF_swv_SpanFillTextured_OFFSET_2 + 0x102120c)) {
+      for (k = 0; k < 6; k++)
+        *(int32 *)(raster + 0x1c8 + k * 4) = 0;
+      *(int32 *)(raster + 0x1e8) = 0;
+      *(int32 *)(raster + 0x1ec) = 0;
+      for (k = 0; k < 4; k++) {
+        *(int32 *)(raster + 0x68 + k * 4) = 0;
+        *(int32 *)(raster + 0x98 + k * 4) = 0;
+        *(int32 *)(raster + 0xc8 + k * 4) = 0;
       }
     }
-    lVar2 = (longlong)(int)uVar23 * (longlong)(iVar17 - iVar8) +
-            (longlong)(int)uVar16 * (longlong)(iVar8 - iVar19);
-    iVar22 = (int)((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000) >> 2;
-    *(int *)(param_1 + 0x1c8) = iVar22;
-    *(int *)(param_1 + 0x68) = iVar22;
-    lVar2 = (longlong)(int)uVar20 * (longlong)(iVar17 - iVar8) +
-            (longlong)(int)uVar21 * (longlong)(iVar8 - iVar19);
-    *(int *)(param_1 + 0x1cc) =
-         (int)((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000) >> 2;
-    iVar19 = piVar15[4];
-    iVar17 = piVar13[4];
-    iVar8 = piVar7[4];
-    if ((uVar18 & 4) == 0) {
-      bVar26 = SBORROW4(iVar19,0xff00);
-      iVar22 = iVar19 + -0xff00;
-      if (0xfeff < iVar19) {
-        bVar26 = SBORROW4(iVar22,0xff);
-        iVar22 = iVar19 + -0xffff;
-      }
-      if (iVar22 < 0 == bVar26) {
-        iVar19 = INTEGER_65535;
-      }
-      bVar26 = SBORROW4(iVar17,0xff00);
-      iVar22 = iVar17 + -0xff00;
-      if (0xfeff < iVar17) {
-        bVar26 = SBORROW4(iVar22,0xff);
-        iVar22 = iVar17 + -0xffff;
-      }
-      if (iVar22 < 0 == bVar26) {
-        iVar17 = INTEGER_65535;
-      }
-      bVar26 = SBORROW4(iVar8,0xff00);
-      iVar22 = iVar8 + -0xff00;
-      if (0xfeff < iVar8) {
-        bVar26 = SBORROW4(iVar22,0xff);
-        iVar22 = iVar8 + -0xffff;
-      }
-      if (iVar22 < 0 == bVar26) {
-        iVar8 = INTEGER_65535;
-      }
+    for (k = 0; k < 3; k++) {
+      c0 = *(int32 *)(v0 + 0xc + k * 4);
+      if ((flags & 4) == 0 && c0 >= 0xffff)
+        c0 = INTEGER_65535;
+      *(int32 *)(raster + 0x38 + k * 4) = c0;
     }
-    lVar2 = (longlong)(int)uVar23 * (longlong)(iVar17 - iVar8) +
-            (longlong)(int)uVar16 * (longlong)(iVar8 - iVar19);
-    iVar22 = (int)((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000) >> 2;
-    *(int *)(param_1 + 0x1d0) = iVar22;
-    *(int *)(param_1 + 0x6c) = iVar22;
-    lVar2 = (longlong)(int)uVar20 * (longlong)(iVar17 - iVar8) +
-            (longlong)(int)uVar21 * (longlong)(iVar8 - iVar19);
-    *(int *)(param_1 + 0x1d4) =
-         (int)((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000) >> 2;
-    iVar19 = piVar15[5];
-    iVar17 = piVar13[5];
-    iVar8 = piVar7[5];
-    if ((uVar18 & 4) == 0) {
-      bVar26 = SBORROW4(iVar19,0xff00);
-      iVar22 = iVar19 + -0xff00;
-      if (0xfeff < iVar19) {
-        bVar26 = SBORROW4(iVar22,0xff);
-        iVar22 = iVar19 + -0xffff;
-      }
-      if (iVar22 < 0 == bVar26) {
-        iVar19 = INTEGER_65535;
-      }
-      bVar26 = SBORROW4(iVar17,0xff00);
-      iVar22 = iVar17 + -0xff00;
-      if (0xfeff < iVar17) {
-        bVar26 = SBORROW4(iVar22,0xff);
-        iVar22 = iVar17 + -0xffff;
-      }
-      if (iVar22 < 0 == bVar26) {
-        iVar17 = INTEGER_65535;
-      }
-      bVar26 = SBORROW4(iVar8,0xff00);
-      iVar22 = iVar8 + -0xff00;
-      if (0xfeff < iVar8) {
-        bVar26 = SBORROW4(iVar22,0xff);
-        iVar22 = iVar8 + -0xffff;
-      }
-      if (iVar22 < 0 == bVar26) {
-        iVar8 = INTEGER_65535;
-      }
-    }
-    lVar2 = (longlong)(int)uVar23 * (longlong)(iVar17 - iVar8) +
-            (longlong)(int)uVar16 * (longlong)(iVar8 - iVar19);
-    iVar22 = (int)((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000) >> 2;
-    *(int *)(param_1 + 0x1d8) = iVar22;
-    *(int *)(param_1 + 0x70) = iVar22;
-    lVar2 = (longlong)(int)uVar20 * (longlong)(iVar17 - iVar8) +
-            (longlong)(int)uVar21 * (longlong)(iVar8 - iVar19);
-    *(int *)(param_1 + 0x1dc) =
-         (int)((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000) >> 2;
-    iVar17 = (uint)*(byte *)(piVar7 + 6) * 0x101 +
-             ((int)((uint)*(byte *)(piVar7 + 6) * 0x101) >> 0xf);
-    iVar19 = iVar17 - ((uint)*(byte *)(piVar15 + 6) * 0x101 +
-                      ((int)((uint)*(byte *)(piVar15 + 6) * 0x101) >> 0xf));
-    iVar17 = ((uint)*(byte *)(piVar13 + 6) * 0x101 +
-             ((int)((uint)*(byte *)(piVar13 + 6) * 0x101) >> 0xf)) - iVar17;
-    lVar2 = (longlong)(int)uVar23 * (longlong)iVar17 + (longlong)(int)uVar16 * (longlong)iVar19;
-    iVar8 = (int)((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000) >> 2;
-    *(int *)(param_1 + 0x1e8) = iVar8;
-    *(int *)(param_1 + 0x74) = iVar8;
-    lVar2 = (longlong)(int)uVar20 * (longlong)iVar17 + (longlong)(int)uVar21 * (longlong)iVar19;
-    *(int *)(param_1 + 0x1ec) =
-         (int)((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000) >> 2;
+    *(int32 *)(raster + 0x44) = v0[0x18] * 0x101 + (v0[0x18] >> 7);
   }
-  if ((uVar18 & 0x200) != 0) {
-    bVar1 = *(byte *)((int)piVar15 + 0x19);
-    iVar8 = (uint)*(byte *)((int)piVar13 + 0x19) * 0x101;
-    uVar9 = (uint)*(byte *)((int)piVar7 + 0x19) * 0x101;
-    bVar5 = (uint)bVar1 * 0x101 != 0;
-    bVar6 = iVar8 != 0;
-    bVar26 = uVar9 != 0;
-    if ((!bVar5 && !bVar6) && !bVar26) {
-      uVar9 = uVar18 & 0xfffffdff;
-    }
-    if ((!bVar5 && !bVar6) && !bVar26) {
-      *(uint *)(param_1 + 600) = uVar9;
-    }
-    if ((bVar5 || bVar6) || bVar26) {
-      iVar19 = uVar9 + (uint)bVar1 * -0x101;
-      iVar8 = iVar8 - uVar9;
-      lVar2 = (longlong)(int)uVar23 * (longlong)iVar8 + (longlong)(int)uVar16 * (longlong)iVar19;
-      iVar17 = (int)((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000) >> 2;
-      *(int *)(param_1 + 0x1e0) = iVar17;
-      *(int *)(param_1 + 0x78) = iVar17;
-      lVar2 = (longlong)(int)uVar20 * (longlong)iVar8 + (longlong)(int)uVar21 * (longlong)iVar19;
-      *(int *)(param_1 + 0x1e4) =
-           (int)((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000) >> 2;
+  if ((flags & 0x200) != 0) {
+    c0 = v0[0x19] * 0x101;
+    c1 = v1[0x19] * 0x101;
+    c2 = v2[0x19] * 0x101;
+    if ((c0 | c1 | c2) == 0)
+      *(uint32 *)(raster + 0x258) = flags & ~0x200u;
+    else {
+      e0 = c2 - c0;
+      e1 = c1 - c2;
+      MULTIPLY_SIGNED_WORDS(sum,px0,e0);
+      MULTIPLY_SIGNED_WORDS(product,px1,e1);
+      ADD_WORDS(sum,sum,product);
+      *(int32 *)(raster + 0x1e0) = (int32)(sum.low >> 16 | (uint32)sum.high << 16) >> 2;
+      *(int32 *)(raster + 0x78) = *(int32 *)(raster + 0x1e0);
+      MULTIPLY_SIGNED_WORDS(sum,py0,e0);
+      MULTIPLY_SIGNED_WORDS(product,py1,e1);
+      ADD_WORDS(sum,sum,product);
+      *(int32 *)(raster + 0x1e4) = (int32)(sum.low >> 16 | (uint32)sum.high << 16) >> 2;
     }
   }
-  iVar8 = 0;
-  if (0 < *(int *)(param_1 + 0x26c)) {
-    do {
-      if ((*(uint *)(param_1 + 600) & 4) != 0) {
-        if ((*(uint *)(param_1 + 600) & 8) == 0) {
-          uVar18 = piVar15[iVar8 * 4 + 10];
-          uVar9 = piVar13[iVar8 * 4 + 10];
-          uVar11 = uVar18;
-          if ((int)uVar18 < 0) {
-            uVar11 = -uVar18;
-          }
-          uVar12 = uVar9;
-          if ((int)uVar9 < 0) {
-            uVar12 = -uVar9;
-          }
-          uVar10 = piVar7[iVar8 * 4 + 10];
-          uVar14 = uVar10;
-          if ((int)uVar10 < 0) {
-            uVar14 = -uVar10;
-          }
-          for (uVar14 = uVar11 | uVar12 | uVar14; 0x800000 < (int)uVar14; uVar14 = (int)uVar14 >> 1)
-          {
-            uVar18 = (int)uVar18 >> 1;
-            uVar9 = (int)uVar9 >> 1;
-            uVar10 = (int)uVar10 >> 1;
-          }
-          if (0 < (int)uVar14) {
-            for (; (int)uVar14 < 0x4000; uVar14 = uVar14 * 0x100) {
-              uVar18 = uVar18 << 8;
-              uVar9 = uVar9 << 8;
-              uVar10 = uVar10 << 8;
-            }
-            for (; (int)uVar14 < 0x400000; uVar14 = uVar14 * 2) {
-              uVar18 = uVar18 << 1;
-              uVar9 = uVar9 << 1;
-              uVar10 = uVar10 << 1;
-            }
-          }
-          iVar25 = param_1 + iVar8 * 0x34;
-          *(uint *)(iVar25 + 500) = uVar18;
-          *(uint *)(iVar25 + 0x1f8) = uVar9;
-          *(uint *)(iVar25 + 0x1fc) = uVar10;
-          lVar2 = (longlong)(int)uVar23 * (longlong)(int)(uVar9 - uVar10) +
-                  (longlong)(int)uVar16 * (longlong)(int)(uVar10 - uVar18);
-          *(uint *)(iVar25 + 0x200) =
-               (uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000;
-          lVar2 = (longlong)(int)uVar20 * (longlong)(int)(uVar9 - uVar10) +
-                  (longlong)(int)uVar21 * (longlong)(int)(uVar10 - uVar18);
-          *(int *)(iVar25 + 0x204) =
-               (int)((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000) >> 2;
-          lVar2 = (longlong)piVar15[iVar8 * 4 + 7] * (longlong)(int)uVar18;
-          lVar3 = (longlong)piVar13[iVar8 * 4 + 7] * (longlong)(int)uVar9;
-          lVar4 = (longlong)piVar7[iVar8 * 4 + 7] * (longlong)(int)uVar10;
-          uVar11 = (uint)lVar4 >> 0x10 | (int)((ulonglong)lVar4 >> 0x20) << 0x10;
-          iVar17 = piVar15[iVar8 * 4 + 8];
-          iVar19 = piVar13[iVar8 * 4 + 8];
-          uVar12 = (uint)((longlong)piVar7[iVar8 * 4 + 8] * (longlong)(int)uVar10) >> 0x10 |
-                   (int)((ulonglong)((longlong)piVar7[iVar8 * 4 + 8] * (longlong)(int)uVar10) >>
-                        0x20) << 0x10;
-          iVar22 = uVar11 - ((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10);
-          iVar24 = ((uint)lVar3 >> 0x10 | (int)((ulonglong)lVar3 >> 0x20) << 0x10) - uVar11;
-          lVar2 = (longlong)(int)uVar23 * (longlong)iVar24 +
-                  (longlong)(int)uVar16 * (longlong)iVar22;
-          *(uint *)(iVar25 + 0x20c) =
-               (uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000;
-          lVar2 = (longlong)(int)uVar20 * (longlong)iVar24 +
-                  (longlong)(int)uVar21 * (longlong)iVar22;
-          *(int *)(iVar25 + 0x210) =
-               (int)((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000) >> 2;
-          iVar17 = uVar12 - ((uint)((longlong)iVar17 * (longlong)(int)uVar18) >> 0x10 |
-                            (int)((ulonglong)((longlong)iVar17 * (longlong)(int)uVar18) >> 0x20) <<
-                            0x10);
-          iVar19 = ((uint)((longlong)iVar19 * (longlong)(int)uVar9) >> 0x10 |
-                   (int)((ulonglong)((longlong)iVar19 * (longlong)(int)uVar9) >> 0x20) << 0x10) -
-                   uVar12;
-          lVar2 = (longlong)(int)uVar23 * (longlong)iVar19 +
-                  (longlong)(int)uVar16 * (longlong)iVar17;
-          *(uint *)(iVar25 + 0x218) =
-               (uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000;
-          lVar2 = (longlong)(int)uVar20 * (longlong)iVar19 +
-                  (longlong)(int)uVar21 * (longlong)iVar17;
-          *(int *)(iVar25 + 0x21c) =
-               (int)((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000) >> 2;
-        }
-        else {
-          iVar19 = piVar7[iVar8 * 4 + 7];
-          iVar17 = (iVar19 - piVar15[iVar8 * 4 + 7]) * 0x20;
-          iVar19 = (piVar13[iVar8 * 4 + 7] - iVar19) * 0x20;
-          iVar22 = (piVar7[iVar8 * 4 + 8] - piVar15[iVar8 * 4 + 8]) * 0x20;
-          iVar24 = (piVar13[iVar8 * 4 + 8] - piVar7[iVar8 * 4 + 8]) * 0x20;
-          lVar2 = (longlong)(int)uVar23 * (longlong)iVar19 +
-                  (longlong)(int)uVar16 * (longlong)iVar17;
-          iVar25 = param_1 + iVar8 * 0x34;
-          *(uint *)(iVar25 + 0x20c) =
-               (uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000;
-          lVar2 = (longlong)(int)uVar20 * (longlong)iVar19 +
-                  (longlong)(int)uVar21 * (longlong)iVar17;
-          *(uint *)(iVar25 + 0x210) =
-               (uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000;
-          lVar2 = (longlong)(int)uVar23 * (longlong)iVar24 +
-                  (longlong)(int)uVar16 * (longlong)iVar22;
-          *(uint *)(iVar25 + 0x218) =
-               (uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000;
-          lVar2 = (longlong)(int)uVar20 * (longlong)iVar24 +
-                  (longlong)(int)uVar21 * (longlong)iVar22;
-          *(uint *)(iVar25 + 0x21c) =
-               (uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000;
-        }
+  for (i = 0; i < *(int32 *)(raster + 0x26c); i++) {
+    p0 = (const int32 *)(v0 + 0x1c + i * 0x10);
+    p1 = (const int32 *)(v1 + 0x1c + i * 0x10);
+    p2 = (const int32 *)(v2 + 0x1c + i * 0x10);
+    unit = raster + i * 0x34;
+    if ((*(uint32 *)(raster + 0x258) & 4) == 0)
+      continue;
+    if ((*(uint32 *)(raster + 0x258) & 8) != 0) {
+      for (k = 0; k < 2; k++) {
+        e0 = (p2[k] - p0[k]) << 5;
+        e1 = (p1[k] - p2[k]) << 5;
+        MULTIPLY_SIGNED_WORDS(sum,px0,e0);
+        MULTIPLY_SIGNED_WORDS(product,px1,e1);
+        ADD_WORDS(sum,sum,product);
+        *(uint32 *)(unit + 0x20c + k * 0xc) = sum.low >> 16 | (uint32)sum.high << 16;
+        MULTIPLY_SIGNED_WORDS(sum,py0,e0);
+        MULTIPLY_SIGNED_WORDS(product,py1,e1);
+        ADD_WORDS(sum,sum,product);
+        *(uint32 *)(unit + 0x210 + k * 0xc) = sum.low >> 16 | (uint32)sum.high << 16;
       }
-      iVar8 = iVar8 + 1;
-    } while (iVar8 < *(int *)(param_1 + 0x26c));
+      continue;
+    }
+    c0 = p0[3];
+    c1 = p1[3];
+    c2 = p2[3];
+    m = (c0 < 0 ? -c0 : c0) | (c1 < 0 ? -c1 : c1) | (c2 < 0 ? -c2 : c2);
+    while (m > 0x800000) {
+      m >>= 1;
+      c0 >>= 1;
+      c1 >>= 1;
+      c2 >>= 1;
+    }
+    if (m > 0) {
+      while (m < 0x4000) {
+        m <<= 8;
+        c0 <<= 8;
+        c1 <<= 8;
+        c2 <<= 8;
+      }
+      while (m < 0x400000) {
+        m <<= 1;
+        c0 <<= 1;
+        c1 <<= 1;
+        c2 <<= 1;
+      }
+    }
+    *(int32 *)(unit + 0x1f4) = c0;
+    *(int32 *)(unit + 0x1f8) = c1;
+    *(int32 *)(unit + 0x1fc) = c2;
+    e0 = c2 - c0;
+    e1 = c1 - c2;
+    MULTIPLY_SIGNED_WORDS(sum,px0,e0);
+    MULTIPLY_SIGNED_WORDS(product,px1,e1);
+    ADD_WORDS(sum,sum,product);
+    *(uint32 *)(unit + 0x200) = sum.low >> 16 | (uint32)sum.high << 16;
+    MULTIPLY_SIGNED_WORDS(sum,py0,e0);
+    MULTIPLY_SIGNED_WORDS(product,py1,e1);
+    ADD_WORDS(sum,sum,product);
+    *(int32 *)(unit + 0x204) = (int32)(sum.low >> 16 | (uint32)sum.high << 16) >> 2;
+    MULTIPLY_SIGNED_WORDS(product,p0[0],c0);
+    sw0 = (int32)(product.low >> 16 | (uint32)product.high << 16);
+    MULTIPLY_SIGNED_WORDS(product,p1[0],c1);
+    sw1 = (int32)(product.low >> 16 | (uint32)product.high << 16);
+    MULTIPLY_SIGNED_WORDS(product,p2[0],c2);
+    sw2 = (int32)(product.low >> 16 | (uint32)product.high << 16);
+    MULTIPLY_SIGNED_WORDS(product,p0[1],c0);
+    tw0 = (int32)(product.low >> 16 | (uint32)product.high << 16);
+    MULTIPLY_SIGNED_WORDS(product,p1[1],c1);
+    tw1 = (int32)(product.low >> 16 | (uint32)product.high << 16);
+    MULTIPLY_SIGNED_WORDS(product,p2[1],c2);
+    tw2 = (int32)(product.low >> 16 | (uint32)product.high << 16);
+    e0 = sw2 - sw0;
+    e1 = sw1 - sw2;
+    MULTIPLY_SIGNED_WORDS(sum,px0,e0);
+    MULTIPLY_SIGNED_WORDS(product,px1,e1);
+    ADD_WORDS(sum,sum,product);
+    *(uint32 *)(unit + 0x20c) = sum.low >> 16 | (uint32)sum.high << 16;
+    MULTIPLY_SIGNED_WORDS(sum,py0,e0);
+    MULTIPLY_SIGNED_WORDS(product,py1,e1);
+    ADD_WORDS(sum,sum,product);
+    *(int32 *)(unit + 0x210) = (int32)(sum.low >> 16 | (uint32)sum.high << 16) >> 2;
+    e0 = tw2 - tw0;
+    e1 = tw1 - tw2;
+    MULTIPLY_SIGNED_WORDS(sum,px0,e0);
+    MULTIPLY_SIGNED_WORDS(product,px1,e1);
+    ADD_WORDS(sum,sum,product);
+    *(uint32 *)(unit + 0x218) = sum.low >> 16 | (uint32)sum.high << 16;
+    MULTIPLY_SIGNED_WORDS(sum,py0,e0);
+    MULTIPLY_SIGNED_WORDS(product,py1,e1);
+    ADD_WORDS(sum,sum,product);
+    *(int32 *)(unit + 0x21c) = (int32)(sum.low >> 16 | (uint32)sum.high << 16) >> 2;
   }
-  iVar17 = piVar7[2] - piVar15[2];
-  iVar19 = piVar13[2] - piVar7[2];
-  lVar2 = (longlong)(int)uVar23 * (longlong)iVar19 + (longlong)(int)uVar16 * (longlong)iVar17;
-  iVar8 = (int)((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000) >> 2;
-  *(int *)(param_1 + 0x1c0) = iVar8;
-  *(int *)(param_1 + 0x4c) = iVar8;
-  lVar2 = (longlong)(int)uVar21 * (longlong)iVar17 + (longlong)(int)uVar20 * (longlong)iVar19;
-  *(int *)(param_1 + 0x1c4) =
-       (int)((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) * 0x10000) >> 2;
-  if ((*(uint *)(param_1 + 600) & 0xc) == 4) {
-    iVar17 = 0;
-    iVar8 = piVar15[2];
-    if (piVar15[2] < piVar13[2]) {
-      iVar8 = piVar13[2];
-    }
-    if (iVar8 < piVar7[2]) {
-      iVar8 = piVar7[2];
-    }
-    if (0 < *(int *)(param_1 + 0x26c)) {
-      do {
-        iVar22 = param_1 + iVar17 * 0x34;
-        lVar2 = (longlong)iVar8 * (longlong)*(int *)(iVar22 + 0x200);
-        iVar19 = (int)((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10) >> 0xf;
-        if (iVar19 < 0) {
-          iVar19 = -iVar19;
-        }
-        if (iVar19 == 0) {
-          iVar19 = 1;
-        }
-        iVar19 = swv_ReciprocalShifted(iVar19,0xe);
-        iVar19 = iVar19 + 8;
-        if (0x96 < iVar19) {
-          iVar19 = 0x96;
-        }
-        *(int *)(iVar22 + 0x1f0) = iVar19;
-        iVar17 = iVar17 + 1;
-        *(int *)(iVar22 + 0x208) = iVar19 * *(int *)(iVar22 + 0x200) >> 2;
-        *(int *)(iVar22 + 0x214) = iVar19 * *(int *)(iVar22 + 0x20c) >> 2;
-        *(int *)(iVar22 + 0x220) = iVar19 * *(int *)(iVar22 + 0x218) >> 2;
-        *(int *)(iVar22 + 0x20c) = *(int *)(iVar22 + 0x20c) >> 2;
-        *(int *)(iVar22 + 0x218) = *(int *)(iVar22 + 0x218) >> 2;
-        *(int *)(iVar22 + 0x200) = *(int *)(iVar22 + 0x200) >> 2;
-      } while (iVar17 < *(int *)(param_1 + 0x26c));
+  e0 = *(int32 *)(v2 + 8) - *(int32 *)(v0 + 8);
+  e1 = *(int32 *)(v1 + 8) - *(int32 *)(v2 + 8);
+  MULTIPLY_SIGNED_WORDS(sum,px0,e0);
+  MULTIPLY_SIGNED_WORDS(product,px1,e1);
+  ADD_WORDS(sum,sum,product);
+  *(int32 *)(raster + 0x1c0) = (int32)(sum.low >> 16 | (uint32)sum.high << 16) >> 2;
+  *(int32 *)(raster + 0x4c) = *(int32 *)(raster + 0x1c0);
+  MULTIPLY_SIGNED_WORDS(sum,py0,e0);
+  MULTIPLY_SIGNED_WORDS(product,py1,e1);
+  ADD_WORDS(sum,sum,product);
+  *(int32 *)(raster + 0x1c4) = (int32)(sum.low >> 16 | (uint32)sum.high << 16) >> 2;
+  if ((*(uint32 *)(raster + 0x258) & 0xc) == 4) {
+    m = *(int32 *)(v0 + 8);
+    if (*(int32 *)(v1 + 8) > m)
+      m = *(int32 *)(v1 + 8);
+    if (*(int32 *)(v2 + 8) > m)
+      m = *(int32 *)(v2 + 8);
+    for (i = 0; i < *(int32 *)(raster + 0x26c); i++) {
+      unit = raster + i * 0x34;
+      MULTIPLY_SIGNED_WORDS(product,m,*(int32 *)(unit + 0x200));
+      k = (int32)(product.low >> 16 | (uint32)product.high << 16) >> 15;
+      if (k < 0)
+        k = -k;
+      if (k == 0)
+        k = 1;
+      k = swv_ReciprocalShifted(k,0xe) + 8;
+      if (k > 0x96)
+        k = 0x96;
+      *(int32 *)(unit + 0x1f0) = k;
+      *(int32 *)(unit + 0x208) = k * *(int32 *)(unit + 0x200) >> 2;
+      *(int32 *)(unit + 0x214) = k * *(int32 *)(unit + 0x20c) >> 2;
+      *(int32 *)(unit + 0x220) = k * *(int32 *)(unit + 0x218) >> 2;
+      *(int32 *)(unit + 0x20c) = *(int32 *)(unit + 0x20c) >> 2;
+      *(int32 *)(unit + 0x218) = *(int32 *)(unit + 0x218) >> 2;
+      *(int32 *)(unit + 0x200) = *(int32 *)(unit + 0x200) >> 2;
     }
   }
-  if (*(int *)(param_1 + 0x2ac) != 0) {
-    uVar16 = 0;
-    if (*(int *)(param_1 + 0x2b0) != 0) {
-      iVar8 = *(int *)(param_1 + 0x1c0);
-      iVar17 = *(int *)(param_1 + 0x1c4);
-      if (iVar8 < 0) {
-        iVar8 = -iVar8;
-      }
-      if (iVar17 < 0) {
-        iVar17 = -iVar17;
-      }
-      lVar2 = (longlong)(iVar8 + iVar17) * (longlong)*(int *)(param_1 + 0x2b0);
-      uVar16 = ((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10) + 0xfff & 0xfffff000;
+  if (*(int32 *)(raster + 0x2ac) != 0) {
+    m = 0;
+    if (*(int32 *)(raster + 0x2b0) != 0) {
+      c0 = *(int32 *)(raster + 0x1c0);
+      c1 = *(int32 *)(raster + 0x1c4);
+      MULTIPLY_SIGNED_WORDS(product,(c0 < 0 ? -c0 : c0) + (c1 < 0 ? -c1 : c1),*(int32 *)(raster + 0x2b0));
+      m = (int32)(((product.low >> 16 | (uint32)product.high << 16) + 0xfff) & 0xfffff000);
     }
-    iVar8 = uVar16 + (*(int *)(param_1 + 0x2b4) * 0x1000 + 0x8000 >> 0x10);
-    piVar15[2] = piVar15[2] + iVar8;
-    piVar13[2] = piVar13[2] + iVar8;
-    piVar7[2] = piVar7[2] + iVar8;
-    return;
+    m += (int32)(0x8000 + ((uint32)*(int32 *)(raster + 0x2b4) << 12)) >> 16;
+    *(int32 *)(v0 + 8) += m;
+    *(int32 *)(v1 + 8) += m;
+    *(int32 *)(v2 + 8) += m;
   }
-  return;
 }
 
 /* ==== 0x01021A78  (file offset 0x21A78)  swvGraphics3D_SetTargetHintsValue =========================== */

@@ -1029,6 +1029,10 @@ typedef struct SwvRect {
  *   +0x184            unit 0's alpha plane (NULL: none)
  *   +0x188            unit 0's palette indices (NULL: not palettised); swvRaster_DrawBackgroundImage
  *                     reads unit 0
+ *   +0x1c0 / +0x1c4   the depth's steps per pixel in x and y (swv_RasterTriangleGradients), +0x1c8 ..
+ *                     +0x1ec the colours', the fog's (+0x1e0) and the alpha's (+0x1e8) the same way
+ *   +0x1f0 + 0x34 n   unit n's span subdivision (perspective), +0x1f4 .. +0x1fc its three q, +0x200 ..
+ *                     +0x220 the steps of q, s q and t q
  *   +0x258            the flags: 1 colour write, 2 smooth shading (cleared when the three vertex
  *                     colours are equal), 4 textured, 0x20 depth test, 0x40 depth write, 0x200 fog
  *                     (swvRaster_SetFog: each pixel's colour moved toward the fog colour by the
@@ -1054,6 +1058,8 @@ typedef struct SwvRect {
  *                     swv_RasterTriangleSetup points a span's +0x0c into it, swv_RasterQuadBlit reads it)
  *   +0x2a8            the depth buffer flag (swvRaster_SetTarget, swvRaster_SetDepthBufferEnabled;
  *                     FUN_01020a28 does the depth test and write only when it is set)
+ *   +0x2ac .. +0x2b4  the depth offset: on, factor, units (JSR-184 1.1, CompositingMode.setDepthOffset;
+ *                     swv_RasterTriangleGradients moves the vertices' z by it)
  *   +0x2b8            the span routine swv_RasterTriangleSetup picked (swv_SpanFillGeneric,
  *                     swv_SpanFillFlatDithered, swv_SpanFillGouraud, swv_SpanFillGouraudAlpha,
  *                     swv_SpanFillTextured, swv_SpanFillTexturedGeneric, swv_SpanFillTexturedModulated, swv_SpanFillTexturedBlended) */

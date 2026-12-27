@@ -864,7 +864,7 @@ void swvAppearance_SetFogValue(uint8 *appearance,uint8 *fog);   /* 0x01020C90 GU
 void swvRaster_SetFog(uint8 *raster,const uint8 *fog);   /* 0x01020CC0 GUESS: name, see swv21brew.c */
 void FUN_01020d0c(int *param_1,int param_2);
 void swvCamera_SetGenericValue(uint8 *camera,const uint8 *transform);   /* 0x01020DA0 JSR-184 1.1, see swv21brew.c */
-void FUN_01020dec(int param_1);
+void swv_RasterTriangleGradients(uint8 *raster);   /* 0x01020DEC GUESS: name, see swv21brew.c */
 void swvGraphics3D_SetTargetHintsValue(uint8 *graphics,int32 depthBuffer,int32 hints);   /* 0x01021A78 GUESS: name, see swv21brew.c */
 void swvRaster_SetDepthBufferEnabled(uint8 *raster,int32 enabled);   /* 0x01021AAC GUESS: name, see swv21brew.c */
 void swvTransform_SetIdentityValue(uint8 *transform);   /* 0x01021AB4, no Ghidra function; GUESS: name, see swv21brew.c */
