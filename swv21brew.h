@@ -526,7 +526,7 @@ uint32 swvVertexStage_BuildMatrices(uint8 *stage,const uint32 *matrix,int32 want
 void swvRenderer_ClipTriangle(int param_1);   /* 0x0100A624 GUESS: name, see swv21brew.c */
 void swv_SpanFillFlatDithered(uint8 *raster);   /* 0x0100A820 GUESS: name, see swv21brew.c */
 void swv_SpanFillTexturedModulated(uint8 *raster);   /* 0x0100AC0C GUESS: name, see swv21brew.c */
-undefined4 FUN_0100b280(int param_1,int param_2);
+int32 swv_RasterQuadBlit(uint8 *raster,int32 scaled);   /* 0x0100B280 GUESS: name, see swv21brew.c */
 void swv_RasterQuad(uint8 *raster,int32 scaled,uint8 *vertex0,uint8 *vertex1,uint8 *vertex2,uint8 *vertex3);   /* 0x0100BAE0 GUESS: name, see swv21brew.c */
 void FUN_0100bb68(int param_1);
 void swv_SpanFillGouraudAlpha(uint8 *raster);   /* 0x0100C7A0 GUESS: name, see swv21brew.c */

@@ -1047,7 +1047,7 @@ typedef struct SwvRect {
  *                     +0x0c / +0x10 / +0x14 the red, green, blue in 16.16 (1.0 = 0x10000),
  *                     +0x18 the alpha (a byte), +0x19 the fog byte (0xff all fog)
  *   +0x2a0            the 16-bit depth buffer, a row width * 2 bytes (swvRaster_SetTarget;
- *                     swv_RasterTriangleSetup points a span's +0x0c into it, FUN_0100b280 reads it)
+ *                     swv_RasterTriangleSetup points a span's +0x0c into it, swv_RasterQuadBlit reads it)
  *   +0x2a8            the depth buffer flag (swvRaster_SetTarget, swvRaster_SetDepthBufferEnabled;
  *                     FUN_01020a28 does the depth test and write only when it is set)
  *   +0x2b8            the span routine swv_RasterTriangleSetup picked (swv_SpanFillGeneric,

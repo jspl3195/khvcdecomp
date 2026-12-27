@@ -9363,378 +9363,147 @@ void swv_SpanFillGouraud(uint8 *raster)
   }
 }
 
-/* ==== 0x0100B280  (file offset 0x0B280)  FUN_0100b280 ================================================ */
-undefined4 FUN_0100b280(int param_1,int param_2)
+/* ==== 0x0100B280  (file offset 0x0B280)  swv_RasterQuadBlit ========================================== */
+/* GUESS: name. swv_RasterQuad's fast path for a screen-aligned quad (a Sprite3D, FUN_0101a89c) with one
+   palettised texture: returns 0, drawing nothing, unless exactly one texture unit is in use (its format,
+   +0x158 / +0x18c, not 0x5f), its blending is REPLACE (0xe4) with an RGB or RGBA image (99 / 100) and
+   palette indices (+0x30 of the unit), the compositing is REPLACE (0x44), colour write is on and fog off
+   (flags template +0x28c: 1, 0x200), alpha write (0x800) only without an alpha buffer (+0x260), and depth
+   test and write (0x20, 0x40) both on or both off; then returns 1. The quad is vertex0 (x, y in 28.4 fixed
+   point: the first column and row rounded up), vertex1 (below it: the height) and vertex2 (beside it: the
+   width); nothing is drawn for no rows or columns. Each pixel is the palette (unit +0x28) colour of the
+   texel's index (+0x30, width +0x1c), with RGBA drawn only where its alpha (+0x2c) >= the threshold
+   (+0x25c) and with depth only where the depth buffer (+0x2a0, a row +0x280 pixels) >= vertex0's z >> 12
+   (16 bits; then written). The texture coordinates are unit 0's of the vertices (+0x1c, +0x20), times the
+   image width / height (16.16). Scaled (the Sprite3D's isScaled; JSR-184 1.1, Sprite3D) steps them by the
+   texture span over the quad (swv_SafeDivide); unscaled copies texel for texel, the quad cut to the
+   image's size and mirrored (step -1) where the coordinates fall. Ghidra had written eight loops (scaled
+   or not, RGBA or RGB, depth or not); the binary's are these with the tests fixed. Evidence: 0x0100b280 -
+   0x0100badc (the unit loop `cmp r3, #0x5f`, `tst lr, #0x800` / `ldrne r2, [r4, #0x260]`, `cmp r0, #0xe4`,
+   `cmp r0, #0x44`, `tst lr, #1` / `tst lr, #0x200`, `bics r0, r0, lr` / `tstne lr, #0x60`, `ldr r0, [r0,
+   #0x188]`, `cmp r0, #0x63` / `cmpne r0, #0x64`, the `asr #4` and `add #0xf`, `cmp r1, #0` / `beq
+   0x0100b744`, `bl 0x0102ed3c` twice, `mla sl, r5, lr, ip` / `ldrb r5, [sl, lr, asr #16]`, `movlt r5, r0`
+   / `movlt r8, ip`, `mvnlt r2, #0` / `movge r2, #1`, `mlalt r0, r2, r5, r0` / `rsblt r0, r0, #0`, `ldrh
+   r5, [r3]` / `cmp r5, r2` / `blo`, `cmp r5, fp` / `strhge r8, [r1]` / `strhge r2, [r3]`, `mov r0, #1`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 swv_RasterQuadBlit(uint8 *raster,int32 scaled)
 
 {
-  byte bVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  undefined2 *puVar5;
-  int iVar6;
-  int iVar7;
-  int iVar8;
-  int iVar9;
-  int iVar10;
-  int iVar11;
-  int iVar12;
-  ushort *puVar13;
-  byte *pbVar14;
-  int iVar15;
-  int iVar16;
-  int iVar17;
-  int *piVar18;
-  int iVar19;
-  int iVar20;
-  uint uVar21;
-  int iVar22;
-  bool bVar23;
-  
-  iVar2 = -1;
-  iVar6 = 0;
-  do {
-    if ((*(int *)(param_1 + iVar6 * 0x34 + 0x158) != 0x5f) &&
-       (bVar23 = -1 < iVar2, iVar2 = iVar6, bVar23)) {
-      return 0;
+  int32 found = -1;
+  int32 i, k, n;
+  uint32 flags = *(uint32 *)(raster + 0x28c);
+  uint8 *unit;
+  const int32 *v0, *v1, *v2;
+  int32 width, height, row, column, du, dv, u0, u, v;
+  int32 textureWidth, textureHeight, uStep = 0, vStep = 0, step = 0, skip = 0;
+  int32 alphaTest, depthTest;
+  uint16 *pixel;
+  uint16 *depth = NULL;
+  uint16 z = 0;
+  const uint8 *source = NULL;
+  const uint8 *base;
+  const uint16 *colours;
+  const uint8 *alphas;
+  uint32 index;
+
+  for (i = 0; i < 2; i++)
+    if (*(int32 *)(raster + i * 0x34 + 0x158) != 0x5f) {
+      if (found >= 0)
+        return 0;
+      found = i;
     }
-    iVar6 = iVar6 + 1;
-  } while (iVar6 < 2);
-  if (iVar2 < 0) {
+  if (found < 0)
     return 0;
-  }
-  uVar21 = *(uint *)(param_1 + 0x28c);
-  bVar23 = (uVar21 & 0x800) != 0;
-  if (bVar23) {
-    iVar6 = *(int *)(param_1 + 0x260);
-  }
-  if (bVar23 && iVar6 != 0) {
+  if ((flags & 0x800) != 0 && *(uint8 **)(raster + 0x260) != NULL)
     return 0;
-  }
-  iVar6 = param_1 + iVar2 * 0x34;
-  if (*(int *)(iVar6 + 0x15c) != 0xe4) {
+  unit = raster + found * 0x34 + 0x158;
+  if (*(int32 *)(unit + 4) != 0xe4 || *(int32 *)(raster + 0x268) != 0x44)
     return 0;
-  }
-  if (*(int *)(param_1 + 0x268) != 0x44) {
+  if ((flags & 1) == 0 || (flags & 0x200) != 0)
     return 0;
-  }
-  if (((uVar21 & 1) == 0) || ((uVar21 & 0x200) != 0)) {
+  if ((~flags & 0x60) != 0 && (flags & 0x60) != 0)
     return 0;
-  }
-  if ((~uVar21 & 0x60) != 0 && (uVar21 & 0x60) != 0) {
+  if (*(uint8 **)(unit + 0x30) == NULL)
     return 0;
-  }
-  if (*(int *)(iVar6 + 0x188) == 0) {
+  if (*(int32 *)unit != 99 && *(int32 *)unit != 100)
     return 0;
-  }
-  if (*(int *)(iVar6 + 0x158) != 99 && *(int *)(iVar6 + 0x158) != 100) {
-    return 0;
-  }
-  piVar18 = *(int **)(param_1 + 0x290);
-  iVar2 = *(int *)(*(int *)(param_1 + 0x294) + 4) - piVar18[1] >> 4;
-  iVar16 = **(int **)(param_1 + 0x298) - *piVar18 >> 4;
-  iVar17 = iVar16;
-  if (0 < iVar16) {
-    iVar17 = iVar2;
-  }
-  iVar10 = piVar18[1] + 0xf >> 4;
-  iVar22 = *piVar18 + 0xf >> 4;
-  if (0 < iVar17) {
-    iVar7 = (*(int **)(param_1 + 0x298))[7] - piVar18[7];
-    iVar3 = *(int *)(*(int *)(param_1 + 0x294) + 0x20) - piVar18[8];
-    iVar4 = *(int *)(iVar6 + 0x174);
-    iVar11 = iVar4 * piVar18[7];
-    iVar19 = *(int *)(iVar6 + 0x178);
-    iVar17 = iVar19 * piVar18[8];
-    if (param_2 == 0) {
-      iVar17 = iVar17 >> 0x10;
-      iVar11 = iVar11 >> 0x10;
-      if (*(int *)(iVar6 + 0x158) == 100) {
-        if ((uVar21 & 0x60) == 0) {
-          if (iVar4 < iVar16) {
-            iVar16 = iVar4;
-          }
-          if (iVar19 < iVar2) {
-            iVar2 = iVar19;
-          }
-          iVar8 = *(int *)(param_1 + 0x288);
-          iVar19 = *(int *)(iVar6 + 0x184);
-          puVar5 = (undefined2 *)(iVar8 * iVar10 + *(int *)(param_1 + 0x27c) + iVar22 * 2);
-          iVar10 = *(int *)(iVar6 + 0x180);
-          pbVar14 = (byte *)(iVar4 * iVar17 + *(int *)(iVar6 + 0x188) + iVar11);
-          if (iVar7 < 0) {
-            iVar6 = -1;
-          }
-          else {
-            iVar6 = 1;
-          }
-          if (iVar3 < 0) {
-            iVar4 = -(iVar6 * iVar16 + iVar4);
-          }
-          else {
-            iVar4 = iVar4 - iVar6 * iVar16;
-          }
-          while (iVar2 = iVar2 + -1, iVar17 = iVar16, -1 < iVar2) {
-            while (-1 < iVar17 + -1) {
-              bVar1 = *pbVar14;
-              pbVar14 = pbVar14 + iVar6;
-              if (*(int *)(param_1 + 0x25c) <= (int)(uint)*(byte *)(iVar19 + (uint)bVar1)) {
-                *puVar5 = *(undefined2 *)(iVar10 + (uint)bVar1 * 2);
-              }
-              puVar5 = puVar5 + 1;
-              iVar17 = iVar17 + -1;
-            }
-            pbVar14 = pbVar14 + iVar4;
-            puVar5 = (undefined2 *)((int)puVar5 + iVar8 + iVar16 * -2);
-          }
-        }
-        else {
-          if (iVar4 < iVar16) {
-            iVar16 = iVar4;
-          }
-          iVar8 = *(int *)(param_1 + 0x288);
-          if (iVar19 < iVar2) {
-            iVar2 = iVar19;
-          }
-          bVar23 = iVar7 < 0;
-          puVar5 = (undefined2 *)(iVar8 * iVar10 + *(int *)(param_1 + 0x27c) + iVar22 * 2);
-          iVar19 = *(int *)(iVar6 + 0x180);
-          if (bVar23) {
-            iVar7 = -1;
-          }
-          iVar9 = *(int *)(iVar6 + 0x184);
-          if (!bVar23) {
-            iVar7 = 1;
-          }
-          iVar12 = *(int *)(param_1 + 0x280);
-          iVar15 = piVar18[2];
-          pbVar14 = (byte *)(iVar4 * iVar17 + *(int *)(iVar6 + 0x188) + iVar11);
-          if (iVar3 < 0) {
-            iVar4 = -(iVar7 * iVar16 + iVar4);
-          }
-          else {
-            iVar4 = iVar4 - iVar7 * iVar16;
-          }
-          puVar13 = (ushort *)(*(int *)(param_1 + 0x2a0) + iVar10 * iVar12 * 2 + iVar22 * 2);
-          while (iVar2 = iVar2 + -1, iVar6 = iVar16, -1 < iVar2) {
-            while (-1 < iVar6 + -1) {
-              if (((iVar15 >> 0xc & 0xffffU) <= (uint)*puVar13) &&
-                 (*(int *)(param_1 + 0x25c) <= (int)(uint)*(byte *)(iVar9 + (uint)*pbVar14))) {
-                *puVar5 = *(undefined2 *)(iVar19 + (uint)*pbVar14 * 2);
-                *puVar13 = (ushort)(iVar15 >> 0xc);
-              }
-              pbVar14 = pbVar14 + iVar7;
-              puVar5 = puVar5 + 1;
-              puVar13 = puVar13 + 1;
-              iVar6 = iVar6 + -1;
-            }
-            pbVar14 = pbVar14 + iVar4;
-            puVar5 = (undefined2 *)((int)puVar5 + iVar8 + iVar16 * -2);
-            puVar13 = puVar13 + (iVar12 - iVar16);
-          }
-        }
-      }
-      else if ((uVar21 & 0x60) == 0) {
-        if (iVar4 < iVar16) {
-          iVar16 = iVar4;
-        }
-        if (iVar19 < iVar2) {
-          iVar2 = iVar19;
-        }
-        iVar19 = *(int *)(param_1 + 0x288);
-        puVar5 = (undefined2 *)(iVar19 * iVar10 + *(int *)(param_1 + 0x27c) + iVar22 * 2);
-        iVar10 = *(int *)(iVar6 + 0x180);
-        if (iVar7 < 0) {
-          iVar22 = -1;
-        }
-        else {
-          iVar22 = 1;
-        }
-        pbVar14 = (byte *)(iVar4 * iVar17 + *(int *)(iVar6 + 0x188) + iVar11);
-        if (iVar3 < 0) {
-          iVar4 = -(iVar22 * iVar16 + iVar4);
-        }
-        else {
-          iVar4 = iVar4 - iVar22 * iVar16;
-        }
-        while (iVar2 = iVar2 + -1, iVar6 = iVar16, -1 < iVar2) {
-          while (-1 < iVar6 + -1) {
-            *puVar5 = *(undefined2 *)(iVar10 + (uint)*pbVar14 * 2);
-            pbVar14 = pbVar14 + iVar22;
-            puVar5 = puVar5 + 1;
-            iVar6 = iVar6 + -1;
-          }
-          pbVar14 = pbVar14 + iVar4;
-          puVar5 = (undefined2 *)((int)puVar5 + iVar19 + iVar16 * -2);
-        }
-      }
-      else {
-        if (iVar4 < iVar16) {
-          iVar16 = iVar4;
-        }
-        iVar8 = *(int *)(param_1 + 0x288);
-        if (iVar19 < iVar2) {
-          iVar2 = iVar19;
-        }
-        bVar23 = iVar7 < 0;
-        puVar5 = (undefined2 *)(iVar8 * iVar10 + *(int *)(param_1 + 0x27c) + iVar22 * 2);
-        iVar9 = *(int *)(iVar6 + 0x180);
-        iVar19 = *(int *)(param_1 + 0x280);
-        if (bVar23) {
-          iVar7 = -1;
-        }
-        iVar12 = piVar18[2];
-        if (!bVar23) {
-          iVar7 = 1;
-        }
-        pbVar14 = (byte *)(iVar4 * iVar17 + *(int *)(iVar6 + 0x188) + iVar11);
-        if (iVar3 < 0) {
-          iVar4 = -(iVar7 * iVar16 + iVar4);
-        }
-        else {
-          iVar4 = iVar4 - iVar7 * iVar16;
-        }
-        puVar13 = (ushort *)(*(int *)(param_1 + 0x2a0) + iVar10 * iVar19 * 2 + iVar22 * 2);
-        while (iVar2 = iVar2 + -1, iVar6 = iVar16, -1 < iVar2) {
-          while (-1 < iVar6 + -1) {
-            if ((iVar12 >> 0xc & 0xffffU) <= (uint)*puVar13) {
-              *puVar5 = *(undefined2 *)(iVar9 + (uint)*pbVar14 * 2);
-              *puVar13 = (ushort)(iVar12 >> 0xc);
-            }
-            pbVar14 = pbVar14 + iVar7;
-            puVar5 = puVar5 + 1;
-            puVar13 = puVar13 + 1;
-            iVar6 = iVar6 + -1;
-          }
-          pbVar14 = pbVar14 + iVar4;
-          puVar5 = (undefined2 *)((int)puVar5 + iVar8 + iVar16 * -2);
-          puVar13 = puVar13 + (iVar19 - iVar16);
-        }
-      }
-    }
-    else {
-      iVar4 = swv_SafeDivide(iVar7 * iVar4,iVar16);
-      iVar3 = swv_SafeDivide(iVar3 * *(int *)(iVar6 + 0x178),iVar2);
-      uVar21 = *(uint *)(param_1 + 0x28c) & 0x60;
-      if (*(int *)(iVar6 + 0x158) == 100) {
-        iVar7 = *(int *)(param_1 + 0x288);
-        iVar19 = iVar7 + iVar16 * -2;
-        if (uVar21 == 0) {
-          puVar5 = (undefined2 *)(iVar7 * iVar10 + *(int *)(param_1 + 0x27c) + iVar22 * 2);
-          iVar10 = *(int *)(iVar6 + 0x180);
-          iVar22 = *(int *)(iVar6 + 0x184);
-          while (iVar2 = iVar2 + -1, -1 < iVar2) {
-            iVar9 = *(int *)(iVar6 + 0x174);
-            iVar12 = *(int *)(iVar6 + 0x188);
-            iVar8 = iVar11;
-            iVar7 = iVar16;
-            while (iVar7 = iVar7 + -1, -1 < iVar7) {
-              uVar21 = (uint)*(byte *)(iVar9 * (iVar17 >> 0x10) + iVar12 + (iVar8 >> 0x10));
-              iVar8 = iVar8 + iVar4;
-              if (*(int *)(param_1 + 0x25c) <= (int)(uint)*(byte *)(iVar22 + uVar21)) {
-                *puVar5 = *(undefined2 *)(iVar10 + uVar21 * 2);
-              }
-              puVar5 = puVar5 + 1;
-            }
-            iVar17 = iVar17 + iVar3;
-            puVar5 = (undefined2 *)((int)puVar5 + iVar19);
-          }
-        }
-        else {
-          puVar5 = (undefined2 *)(iVar7 * iVar10 + *(int *)(param_1 + 0x27c) + iVar22 * 2);
-          iVar7 = *(int *)(iVar6 + 0x180);
-          iVar8 = *(int *)(iVar6 + 0x184);
-          iVar12 = *(int *)(param_1 + 0x280);
-          iVar9 = piVar18[2];
-          puVar13 = (ushort *)(*(int *)(param_1 + 0x2a0) + iVar10 * iVar12 * 2 + iVar22 * 2);
-          while (iVar2 = iVar2 + -1, -1 < iVar2) {
-            iVar15 = *(int *)(iVar6 + 0x174);
-            iVar20 = *(int *)(iVar6 + 0x188);
-            iVar22 = iVar11;
-            iVar10 = iVar16;
-            while (iVar10 = iVar10 + -1, -1 < iVar10) {
-              if (((iVar9 >> 0xc & 0xffffU) <= (uint)*puVar13) &&
-                 (uVar21 = (uint)*(byte *)(iVar15 * (iVar17 >> 0x10) + iVar20 + (iVar22 >> 0x10)),
-                 *(int *)(param_1 + 0x25c) <= (int)(uint)*(byte *)(iVar8 + uVar21))) {
-                *puVar5 = *(undefined2 *)(iVar7 + uVar21 * 2);
-                *puVar13 = (ushort)(iVar9 >> 0xc);
-              }
-              iVar22 = iVar22 + iVar4;
-              puVar5 = puVar5 + 1;
-              puVar13 = puVar13 + 1;
-            }
-            iVar17 = iVar17 + iVar3;
-            puVar5 = (undefined2 *)((int)puVar5 + iVar19);
-            puVar13 = puVar13 + (iVar12 - iVar16);
-          }
-        }
-      }
-      else if (uVar21 == 0) {
-        iVar7 = *(int *)(param_1 + 0x288);
-        puVar5 = (undefined2 *)(iVar7 * iVar10 + *(int *)(param_1 + 0x27c) + iVar22 * 2);
-        iVar10 = *(int *)(iVar6 + 0x180);
-        while (iVar2 = iVar2 + -1, -1 < iVar2) {
-          iVar8 = *(int *)(iVar6 + 0x174);
-          iVar9 = *(int *)(iVar6 + 0x188);
-          iVar19 = iVar11;
-          iVar22 = iVar16;
-          while (iVar22 = iVar22 + -1, -1 < iVar22) {
-            iVar12 = iVar19 >> 0x10;
-            iVar19 = iVar19 + iVar4;
-            *puVar5 = *(undefined2 *)
-                       (iVar10 + (uint)*(byte *)(iVar8 * (iVar17 >> 0x10) + iVar9 + iVar12) * 2);
-            puVar5 = puVar5 + 1;
-          }
-          iVar17 = iVar17 + iVar3;
-          puVar5 = (undefined2 *)((int)puVar5 + iVar7 + iVar16 * -2);
-        }
-      }
-      else {
-        iVar7 = *(int *)(param_1 + 0x288);
-        puVar5 = (undefined2 *)(iVar7 * iVar10 + *(int *)(param_1 + 0x27c) + iVar22 * 2);
-        iVar19 = *(int *)(iVar6 + 0x180);
-        iVar9 = *(int *)(param_1 + 0x280);
-        iVar8 = piVar18[2];
-        puVar13 = (ushort *)(*(int *)(param_1 + 0x2a0) + iVar10 * iVar9 * 2 + iVar22 * 2);
-        while (iVar2 = iVar2 + -1, -1 < iVar2) {
-          iVar12 = *(int *)(iVar6 + 0x188);
-          iVar15 = *(int *)(iVar6 + 0x174);
-          iVar22 = iVar11;
-          iVar10 = iVar16;
-          while (iVar10 = iVar10 + -1, -1 < iVar10) {
-            if ((iVar8 >> 0xc & 0xffffU) <= (uint)*puVar13) {
-              *puVar5 = *(undefined2 *)
-                         (iVar19 + (uint)*(byte *)(iVar15 * (iVar17 >> 0x10) + iVar12 +
-                                                  (iVar22 >> 0x10)) * 2);
-              *puVar13 = (ushort)(iVar8 >> 0xc);
-            }
-            iVar22 = iVar22 + iVar4;
-            puVar5 = puVar5 + 1;
-            puVar13 = puVar13 + 1;
-          }
-          iVar17 = iVar17 + iVar3;
-          puVar5 = (undefined2 *)((int)puVar5 + iVar7 + iVar16 * -2);
-          puVar13 = puVar13 + (iVar9 - iVar16);
-        }
-      }
-    }
+  v0 = *(const int32 **)(raster + 0x290);
+  v1 = *(const int32 **)(raster + 0x294);
+  v2 = *(const int32 **)(raster + 0x298);
+  height = (v1[1] - v0[1]) >> 4;
+  width = (v2[0] - v0[0]) >> 4;
+  row = (v0[1] + 0xf) >> 4;
+  column = (v0[0] + 0xf) >> 4;
+  if (width <= 0 || height <= 0)
     return 1;
+  du = v2[7] - v0[7];
+  dv = v1[8] - v0[8];
+  textureWidth = *(int32 *)(unit + 0x1c);
+  u0 = textureWidth * v0[7];
+  textureHeight = *(int32 *)(unit + 0x20);
+  v = textureHeight * v0[8];
+  if (scaled != 0) {
+    uStep = swv_SafeDivide(du * textureWidth,width);
+    vStep = swv_SafeDivide(dv * textureHeight,height);
+  }
+  else {
+    if (textureWidth < width)
+      width = textureWidth;
+    if (textureHeight < height)
+      height = textureHeight;
+    step = du < 0 ? -1 : 1;
+    skip = dv < 0 ? -(step * width + textureWidth) : textureWidth - step * width;
+    source = *(const uint8 **)(unit + 0x30) + textureWidth * (v >> 16) + (u0 >> 16);
+  }
+  alphaTest = *(int32 *)unit == 100;
+  depthTest = (*(uint32 *)(raster + 0x28c) & 0x60) != 0;
+  pixel = (uint16 *)(*(uint8 **)(raster + 0x27c) + *(int32 *)(raster + 0x288) * row) + column;
+  colours = *(const uint16 **)(unit + 0x28);
+  alphas = *(const uint8 **)(unit + 0x2c);
+  if (depthTest) {
+    depth = *(uint16 **)(raster + 0x2a0) + row * *(int32 *)(raster + 0x280) + column;
+    z = (uint16)(v0[2] >> 12);
+  }
+  for (n = height; n > 0; n--) {
+    base = *(const uint8 **)(unit + 0x30) + *(int32 *)(unit + 0x1c) * (v >> 16);
+    u = u0;
+    for (k = width; k > 0; k--) {
+      if (!depthTest || *depth >= z) {
+        index = scaled != 0 ? base[u >> 16] : *source;
+        if (!alphaTest || (int32)alphas[index] >= *(int32 *)(raster + 0x25c)) {
+          *pixel = colours[index];
+          if (depthTest)
+            *depth = z;
+        }
+      }
+      u += uStep;
+      source += step;
+      pixel++;
+      if (depthTest)
+        depth++;
+    }
+    v += vStep;
+    source += skip;
+    pixel = (uint16 *)((uint8 *)pixel + *(int32 *)(raster + 0x288) - width * 2);
+    if (depthTest)
+      depth += *(int32 *)(raster + 0x280) - width;
   }
   return 1;
 }
 
 /* ==== 0x0100BAE0  (file offset 0x0BAE0)  swv_RasterQuad ============================================== */
 /* GUESS: name. Draws a quad of four raster vertices (0x3c bytes each; swv_RasterTriangle's): stores them
-   in the rasteriser (+0x290 .. +0x29c) and lets FUN_0100b280 draw it in one go when it can (with the
+   in the rasteriser (+0x290 .. +0x29c) and lets swv_RasterQuadBlit draw it in one go when it can (with the
    Sprite3D's scaled flag, which this function only passes on in r1; Ghidra had dropped it); otherwise as
    two triangles, vertex0 vertex1 vertex2 and then vertex2 vertex1 vertex3 (swv_RasterTriangleSetup on the
-   vertices kept on the stack). No return value (r0 is FUN_0100b280's, or what swv_RasterTriangleSetup
-   leaves). Called by FUN_0101a89c (the renderer's vtable +0x30, a Sprite3D). Evidence: 0x0100bae0 -
-   0x0100bb64 (`ldr r0, [sp, #0x18]` / `ldr ip, [sp, #0x1c]` / `str r0, [r4, #0x298]` / `str ip, [r4,
-   #0x29c]` / `str r2, [r4, #0x290]` / `str r3, [r4, #0x294]`, `bl 0x0100b280` / `popne`, the copy loop
-   0x0100bb20 - 0x0100bb34, `bl 0x0100cf00`, `ldr r0, [sp, #8]` / `[sp, #4]` / `[sp, #0xc]` to +0x290 /
-   +0x294 / +0x298, `bl 0x0100cf00`); FUN_0100b280 reads r1 (`cmp r1, #0` at 0x0100b3ec) before writing it.
-   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+   vertices kept on the stack). No return value (r0 is swv_RasterQuadBlit's, or what
+   swv_RasterTriangleSetup leaves). Called by FUN_0101a89c (the renderer's vtable +0x30, a Sprite3D).
+   Evidence: 0x0100bae0 - 0x0100bb64 (`ldr r0, [sp, #0x18]` / `ldr ip, [sp, #0x1c]` / `str r0, [r4,
+   #0x298]` / `str ip, [r4, #0x29c]` / `str r2, [r4, #0x290]` / `str r3, [r4, #0x294]`, `bl 0x0100b280` /
+   `popne`, the copy loop 0x0100bb20 - 0x0100bb34, `bl 0x0100cf00`, `ldr r0, [sp, #8]` / `[sp, #4]` / `[sp,
+   #0xc]` to +0x290 / +0x294 / +0x298, `bl 0x0100cf00`); swv_RasterQuadBlit reads r1 (`cmp r1, #0` at
+   0x0100b3ec) before writing it. Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
 void swv_RasterQuad(uint8 *raster,int32 scaled,uint8 *vertex0,uint8 *vertex1,uint8 *vertex2,
                     uint8 *vertex3)
 
@@ -9747,7 +9516,7 @@ void swv_RasterQuad(uint8 *raster,int32 scaled,uint8 *vertex0,uint8 *vertex1,uin
   vertices[3] = vertex3;
   vertices[0] = vertex0;
   vertices[1] = vertex1;
-  if (FUN_0100b280((int)raster,scaled) != 0)
+  if (swv_RasterQuadBlit(raster,scaled) != 0)
     return;
   for (k = 0; k < 4; k++)
     saved[k] = vertices[k];
@@ -30010,7 +29779,7 @@ void swvRaster_SetAlphaTarget(uint8 *raster,uint8 *alpha,int32 stride)
 /* GUESS: name. Sets the raster's target: the colour buffer (RGB565; +0x27c), its width and height
    (+0x280 / +0x284; swv_FillRect clips to them), its row stride in bytes (+0x288), the 16-bit depth
    buffer (+0x2a0; its row is width * 2 bytes: swv_RasterTriangleSetup points the span's +0x0c at +0x2a0
-   + width * y * 2, FUN_0100b280 reads it the same way) and the depth buffer flag (+0x2a8, as
+   + width * y * 2, swv_RasterQuadBlit reads it the same way) and the depth buffer flag (+0x2a8, as
    swvRaster_SetDepthBufferEnabled; GUESS: the depthBuffer flag of JSR-184 1.1, Graphics3D.bindTarget).
    Its one caller, swvRenderer_BindGraphics3D, passes the clipped target's first pixel, width, height
    and stride, swvRenderer_DepthBuffer's buffer and the Graphics3D's +0x9c. Evidence: 0x01024280 -
@@ -40905,11 +40674,11 @@ uint32 swv_CheckFloat(uint32 value)
    (swv_rt_sdiv, divisor first; a tail jump at 0x0102ed48, its quotient returned; the remainder it leaves
    in r1 is not read by the callers), and 0x7fffffff (INT_MAX) for a divisor of 0 instead of __rt_div0.
    Ghidra had taken the jump for part of the function and inlined __rt_sdiv's body (its labels at
-   0x01000254 on), returning both words. Callers: FUN_0100b280 (twice) and FUN_0101a89c, the Sprite3D draw
-   (six times: the screen rectangle's texture coordinates interpolated at the clip edges, (x * dt) / dx).
-   Evidence: 0x0102ed3c - 0x0102ed50 (`mov r2, r0` / `movs r0, r1` / `movne r1, r2` / `bne 0x010001f4`,
-   `mvneq r0, #0x80000000` / `bx lr`). Verified against the binary under emulation (unicorn, swv_rt_sdiv
-   stubbed): 1,500 cases the same. */
+   0x01000254 on), returning both words. Callers: swv_RasterQuadBlit (twice) and FUN_0101a89c, the Sprite3D
+   draw (six times: the screen rectangle's texture coordinates interpolated at the clip edges, (x * dt) /
+   dx). Evidence: 0x0102ed3c - 0x0102ed50 (`mov r2, r0` / `movs r0, r1` / `movne r1, r2` / `bne
+   0x010001f4`, `mvneq r0, #0x80000000` / `bx lr`). Verified against the binary under emulation (unicorn,
+   swv_rt_sdiv stubbed): 1,500 cases the same. */
 int32 swv_SafeDivide(int32 dividend,int32 divisor)
 
 {
