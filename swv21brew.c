@@ -9000,8 +9000,8 @@ uint FUN_0100a470(int param_1,undefined4 param_2,undefined4 param_3)
   }
   local_28 = 0x20;
   uVar1 = swv_fmul(*(undefined4 *)(param_1 + 0xf4),WORD_HEXADECIMAL_47800000);
-  FUN_0101da48(auStack_68,uVar1);
-  FUN_01025d30(auStack_68,param_1 + 0xf8);
+  swv_Matrix4ScaleUniform((uint32 *)auStack_68,uVar1);
+  swv_Matrix4TranslateVector((uint32 *)auStack_68,(const uint32 *)(param_1 + 0xf8));
   iVar3 = FUN_0100f9f8(*(undefined4 *)(param_1 + 4));
   iVar5 = *(int *)(param_1 + 0xf0);
   if (iVar5 == 0) {
@@ -12706,7 +12706,7 @@ void FUN_0100f654(int param_1,int param_2)
   FUN_01029650(auStack_50,*(undefined4 *)(param_1 + 0x20));
   swv_Matrix4Assign((uint32 *)param_2,(const uint32 *)auStack_50);
   local_10 = 0x20;
-  FUN_010148c8(*(int *)(param_1 + 0x20) + 0x18,auStack_50);
+  swv_QuaternionToMatrix((const uint32 *)(*(int *)(param_1 + 0x20) + 0x18),(uint32 *)auStack_50);
   FUN_010275fc(param_2,auStack_50);
   iVar1 = *(int *)(param_1 + 0x20);
   FUN_01029724(auStack_94,*(undefined4 *)(iVar1 + 0xc),*(undefined4 *)(iVar1 + 0x10),
@@ -13260,10 +13260,11 @@ int FUN_0100fdec(int param_1,int param_2)
    (swvSkin_BuildBoneSets; Ghidra had dropped its argument, the mesh); when the bone sets are out of date
    (+0xf4, swvSkinnedMesh_MarkMovedBones) and param_2 is above 0 (set 0 is the no-bone template), each set
    from 1 gets the weighted sum of its (at most 2) bones' matrices (swvSkinnedMesh_BoneMatrix, each times
-   its weight, swv_fflt, times the set's weight scale +0x48: FUN_0101da48; the second added, FUN_01027970),
-   its elements 3, 7 and 11 set to 0 and 15 to 1.0 (the projective part) and its flags made again
-   (swv_Matrix4Classify); a set whose first bone is 0xffff ends the walk; then +0xf4 cleared. Returns the
-   set's matrix (+4). Called by swvSkinnedMesh_SkinnedBuffer (the skinned positions) and FUN_0100a470. */
+   its weight, swv_fflt, times the set's weight scale +0x48: swv_Matrix4ScaleUniform; the second added,
+   FUN_01027970), its elements 3, 7 and 11 set to 0 and 15 to 1.0 (the projective part) and its flags made
+   again (swv_Matrix4Classify); a set whose first bone is 0xffff ends the walk; then +0xf4 cleared. Returns
+   the set's matrix (+4). Called by swvSkinnedMesh_SkinnedBuffer (the skinned positions) and FUN_0100a470.
+   */
 int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2)
 
 {
@@ -13287,7 +13288,7 @@ int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2)
       if (*puVar3 == 0xffff) break;
       uVar1 = swv_fflt(*puVar4);
       uVar1 = swv_fmul(uVar1,*(undefined4 *)(puVar3 + 0x24));
-      FUN_0101da48(puVar2,uVar1);
+      swv_Matrix4ScaleUniform((uint32 *)puVar2,uVar1);
       iVar5 = 1;
       do {
         if (puVar3[iVar5] == 0xffff) break;
@@ -13296,7 +13297,7 @@ int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2)
         swv_Matrix4Copy(auStack_68,uVar1);
         uVar1 = swv_fflt(*puVar4);
         uVar1 = swv_fmul(uVar1,*(undefined4 *)(puVar3 + 0x24));
-        FUN_0101da48(auStack_68,uVar1);
+        swv_Matrix4ScaleUniform((uint32 *)auStack_68,uVar1);
         FUN_01027970(puVar2,auStack_68);
         iVar5 = iVar5 + 1;
       } while (iVar5 < 2);
@@ -13967,8 +13968,8 @@ undefined4 swvSkinnedMesh_SkinnedBuffer(int param_1)
     uVar4 = swvSkinnedMesh_BoneSetMatrix(param_1,0);
     swv_Matrix4Copy(auStack_6c,uVar4);
     local_70 = 0x20;
-    FUN_0101da48(auStack_b0,*(undefined4 *)(iVar2 + 0x44));
-    FUN_01025d30(auStack_b0,iVar2 + 0x38);
+    swv_Matrix4ScaleUniform((uint32 *)auStack_b0,*(undefined4 *)(iVar2 + 0x44));
+    swv_Matrix4TranslateVector((uint32 *)auStack_b0,(const uint32 *)(iVar2 + 0x38));
     FUN_01023184(param_1 + 0x104,iVar3);
     uVar11 = 0;
     for (iVar2 = 0; iVar2 < iVar3; iVar2 = iVar2 + 1) {
@@ -17494,105 +17495,84 @@ void FUN_0101471c(undefined4 *param_1,undefined4 param_2,undefined4 param_3,unde
   return;
 }
 
-/* ==== 0x010148C8  (file offset 0x148C8)  FUN_010148c8 ================================================ */
-void FUN_010148c8(undefined4 *param_1,undefined4 *param_2)
+/* ==== 0x010148C8  (file offset 0x148C8)  swv_QuaternionToMatrix ====================================== */
+/* GUESS: name. A unit quaternion (x, y, z, w: float bits) made a rotation matrix (column-major, the
+   classification word at [16]): for w 1.0 or -1.0 (no rotation; swv_fcmp_a, common.h's FLOAT_EQ) the
+   identity (swv_Matrix4SetIdentity, a tail jump); otherwise the norm n = w w + x x + y y + z z (summed in
+   that order), the scale s = 2 (2 - n) when n > 0 (swv_frsb, then swv_fmul by 2.0; GUESS: a first-order
+   stand-in for 2 / n near n = 1; s stays n when n <= 0), then with xs = x s, ys = y s, zs = z s the usual
+   products: [0] = 1 - (y ys + z zs), [1] = x ys + w zs, [2] = x zs - w ys, [4] = x ys - w zs, [5] = 1 - (x
+   xs + z zs), [6] = y zs + w xs, [8] = x zs + w ys, [9] = y zs - w xs, [10] = 1 - (x xs + y ys), the rest
+   0, [15] 1.0 and the classification word 7. The quaternion is read once: the binary reloads it, and
+   nothing is written to it. Callers: swvTransformable_UpdateComposite, swvTransform_PostRotateQuatValue
+   and FUN_0100f654 (GUESS: a Transformable's T R S M copied into a Transform). Evidence: 0x010148c8 -
+   0x01014b34 (`ldr r0, [r0, #0xc]` / `bl 0x0103f428` / `blne 0x0103f428` (-1.0, the literal 0x01014b38) /
+   `beq 0x01012568`, the four `bl 0x0103f604` / `bl 0x0103eee8`, `mov r1, #0` / `bl 0x0103f534` / `bls`,
+   `mov r6, #0x40000000` / `bl 0x0103f030` / `bl 0x0103f604`, the twelve `bl 0x0103f604`, `mov r0, #7` /
+   `str r0, [r4, #0x40]`, `bl 0x0103eee8` / `mov r1, #0x3f800000` / `bl 0x0103f030`, `bl 0x0103f064`, `str
+   fp, [r4, #0x38]!` / `str r1, [r4, #4]`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
+void swv_QuaternionToMatrix(const uint32 *quaternion,uint32 *matrix)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  undefined4 uVar6;
-  undefined4 uVar7;
-  undefined4 uVar8;
-  undefined4 uVar9;
-  undefined4 uVar10;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  
-  swv_fcmp_a(param_1[3],0x3f800000);
-  if (!(bool)in_ZR) {
-    swv_fcmp_a(param_1[3],FLOAT_MINUS_1);
-  }
-  if (!(bool)in_ZR) {
-    uVar1 = swv_fmul(param_1[3],param_1[3]);
-    uVar2 = swv_fmul(*param_1,*param_1);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    uVar2 = swv_fmul(param_1[1],param_1[1]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    uVar2 = swv_fmul(param_1[2],param_1[2]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    swv_fcmp_b(uVar1,0);
-    if ((bool)in_CY && !(bool)in_ZR) {
-      uVar1 = swv_frsb(uVar1,0x40000000);
-      uVar1 = swv_fmul(uVar1,0x40000000);
-    }
-    uVar7 = *param_1;
-    uVar2 = swv_fmul(uVar7,uVar1);
-    uVar8 = param_1[1];
-    uVar3 = swv_fmul(uVar8,uVar1);
-    uVar10 = param_1[2];
-    uVar1 = swv_fmul(uVar10,uVar1);
-    uVar9 = param_1[3];
-    uVar4 = swv_fmul(uVar9,uVar2);
-    uVar5 = swv_fmul(uVar9,uVar3);
-    uVar9 = swv_fmul(uVar9,uVar1);
-    uVar2 = swv_fmul(uVar7,uVar2);
-    uVar6 = swv_fmul(uVar7,uVar3);
-    uVar7 = swv_fmul(uVar7,uVar1);
-    uVar3 = swv_fmul(uVar8,uVar3);
-    uVar8 = swv_fmul(uVar8,uVar1);
-    uVar1 = swv_fmul(uVar10,uVar1);
-    param_2[0x10] = 7;
-    uVar10 = swv_fadd(uVar3,uVar1);
-    uVar10 = swv_frsb(uVar10,0x3f800000);
-    *param_2 = uVar10;
-    uVar10 = swv_fadd(uVar6,uVar9);
-    param_2[1] = uVar10;
-    uVar10 = swv_fsub(uVar7,uVar5);
-    param_2[2] = uVar10;
-    param_2[3] = 0;
-    uVar9 = swv_fsub(uVar6,uVar9);
-    param_2[4] = uVar9;
-    uVar1 = swv_fadd(uVar2,uVar1);
-    uVar1 = swv_frsb(uVar1,0x3f800000);
-    param_2[5] = uVar1;
-    uVar1 = swv_fadd(uVar8,uVar4);
-    param_2[6] = uVar1;
-    param_2[7] = 0;
-    uVar1 = swv_fadd(uVar7,uVar5);
-    param_2[8] = uVar1;
-    uVar1 = swv_fsub(uVar8,uVar4);
-    param_2[9] = uVar1;
-    uVar1 = swv_fadd(uVar2,uVar3);
-    uVar1 = swv_frsb(uVar1,0x3f800000);
-    param_2[10] = uVar1;
-    param_2[0xb] = 0;
-    param_2[0xc] = 0;
-    param_2[0xd] = 0;
-    param_2[0xe] = 0;
-    param_2[0xf] = 0x3f800000;
+  uint32 x = quaternion[0];
+  uint32 y = quaternion[1];
+  uint32 z = quaternion[2];
+  uint32 w = quaternion[3];
+  uint32 scale;
+  uint32 xs;
+  uint32 ys;
+  uint32 zs;
+  uint32 wx;
+  uint32 wy;
+  uint32 wz;
+  uint32 xx;
+  uint32 xy;
+  uint32 xz;
+  uint32 yy;
+  uint32 yz;
+  uint32 zz;
+
+  if ((swv_fcmp_a(w,0x3f800000), FLOAT_EQ(w,0x3f800000)) ||
+      (swv_fcmp_a(w,FLOAT_MINUS_1), FLOAT_EQ(w,FLOAT_MINUS_1))) {
+    swv_Matrix4SetIdentity(matrix);
     return;
   }
-  param_2[0xe] = 0;
-  param_2[0xd] = 0;
-  param_2[0xc] = 0;
-  param_2[0xb] = 0;
-  param_2[9] = 0;
-  param_2[8] = 0;
-  param_2[7] = 0;
-  param_2[6] = 0;
-  param_2[4] = 0;
-  param_2[3] = 0;
-  param_2[2] = 0;
-  param_2[1] = 0;
-  param_2[0xf] = 0x3f800000;
-  param_2[10] = 0x3f800000;
-  param_2[5] = 0x3f800000;
-  *param_2 = 0x3f800000;
-  param_2[0x10] = 0x3f;
-  return;
+  scale = swv_fmul(w,w);
+  scale = swv_fadd(swv_fmul(x,x),scale);
+  scale = swv_fadd(swv_fmul(y,y),scale);
+  scale = swv_fadd(swv_fmul(z,z),scale);
+  if ((swv_fcmp_b(scale,0), FLOAT_GT(scale,0)))
+    scale = swv_fmul(swv_frsb(scale,0x40000000),0x40000000);
+  xs = swv_fmul(x,scale);
+  ys = swv_fmul(y,scale);
+  zs = swv_fmul(z,scale);
+  wx = swv_fmul(w,xs);
+  wy = swv_fmul(w,ys);
+  wz = swv_fmul(w,zs);
+  xx = swv_fmul(x,xs);
+  xy = swv_fmul(x,ys);
+  xz = swv_fmul(x,zs);
+  yy = swv_fmul(y,ys);
+  yz = swv_fmul(y,zs);
+  zz = swv_fmul(z,zs);
+  matrix[16] = 7;
+  matrix[0] = swv_frsb(swv_fadd(yy,zz),0x3f800000);
+  matrix[1] = swv_fadd(xy,wz);
+  matrix[2] = swv_fsub(xz,wy);
+  matrix[3] = 0;
+  matrix[4] = swv_fsub(xy,wz);
+  matrix[5] = swv_frsb(swv_fadd(xx,zz),0x3f800000);
+  matrix[6] = swv_fadd(yz,wx);
+  matrix[7] = 0;
+  matrix[8] = swv_fadd(xz,wy);
+  matrix[9] = swv_fsub(yz,wx);
+  matrix[10] = swv_frsb(swv_fadd(xx,yy),0x3f800000);
+  matrix[11] = 0;
+  matrix[12] = 0;
+  matrix[13] = 0;
+  matrix[14] = 0;
+  matrix[15] = 0x3f800000;
 }
 
 /* ==== 0x01014B3C  (file offset 0x14B3C)  FUN_01014b3c ================================================ */
@@ -18478,9 +18458,9 @@ void FUN_01015ce8(undefined4 param_1,int param_2,int *param_3)
         FUN_01018018(local_30,param_2);
         swv_Matrix4ConstructIdentity((uint32 *)auStack_c8);   /* Ghidra had added 0x3f (r1, not read) */
         swv_Vec3Negate((uint32 *)auStack_d4,(const uint32 *)iVar10);
-        FUN_01025d30(auStack_c8,auStack_d4);
+        swv_Matrix4TranslateVector((uint32 *)auStack_c8,(const uint32 *)auStack_d4);
         uVar8 = swv_frdiv(uVar8,0x3f800000);
-        FUN_0101da48(auStack_c8,uVar8);
+        swv_Matrix4ScaleUniform((uint32 *)auStack_c8,uVar8);
         FUN_010257a8(local_30,param_2,auStack_c8);
         local_34 = param_2 + 0x18;
         /* Ghidra had dropped the third argument (r2 = param_2 + 0x18 at 0x01015e30) */
@@ -18603,8 +18583,9 @@ LAB_0101610c:
                       if ((iVar10 != 0 && iVar2 != 0) && iVar7 != 0) {
                         /* Ghidra had added 0x3f (r1, not read) */
                         swv_Matrix4ConstructIdentity((uint32 *)auStack_180);
-                        FUN_0101da48(auStack_180,*(undefined4 *)(iVar11 + 0x70));
-                        FUN_01025d30(auStack_180,local_64 + uVar4 * 0xc + 0x58);
+                        swv_Matrix4ScaleUniform((uint32 *)auStack_180,*(undefined4 *)(iVar11 + 0x70));
+                        swv_Matrix4TranslateVector((uint32 *)auStack_180,
+                                                   (const uint32 *)(local_64 + uVar4 * 0xc + 0x58));
                         uVar8 = (undefined4)swvTransformable_GetCompositeMatrix((uint8 *)iVar10);
                         FUN_0101749c(auStack_180,uVar8);
                         swv_vec_ctor(auStack_1a4,(uint8 *)local_3c,0xc,
@@ -19281,12 +19262,12 @@ uint32 *swvTransform_PostMultiplyValue(uint8 *transform,const uint8 *other)
 
 /* ==== 0x010171F8  (file offset 0x171F8)  swvTransform_PostRotateQuatValue ============================ */
 /* JSR-184 1.1, Transform.postRotate / postRotateQuat, native: the quaternion copied, normalized
-   (FUN_01015128) and made a rotation matrix (FUN_010148c8, into a local 4x4 matrix whose classification
-   word, the 17th, is set to 0x20 first), which then post-multiplies the Transform's matrix (+0xc,
-   FUN_010275fc). Called by swvTransform_PostRotate and swvTransform_PostRotateQuat (slots 10 and 11) and
-   by FUN_01015ce8. Evidence: 0x010171f8 - 0x01017250 (the four `ldr` / `str [sp, #0x48]` .. `[sp, #0x54]`,
-   `mov r0, #0x20` / `str r0, [sp, #0x44]`, `bl 0x01015128`, `add r1, sp, #4` / `bl 0x010148c8`, `add r0,
-   r4, #0xc` / `bl 0x010275fc`). Verified against the binary under emulation (see
+   (FUN_01015128) and made a rotation matrix (swv_QuaternionToMatrix, into a local 4x4 matrix whose
+   classification word, the 17th, is set to 0x20 first), which then post-multiplies the Transform's matrix
+   (+0xc, FUN_010275fc). Called by swvTransform_PostRotate and swvTransform_PostRotateQuat (slots 10 and
+   11) and by FUN_01015ce8. Evidence: 0x010171f8 - 0x01017250 (the four `ldr` / `str [sp, #0x48]` .. `[sp,
+   #0x54]`, `mov r0, #0x20` / `str r0, [sp, #0x44]`, `bl 0x01015128`, `add r1, sp, #4` / `bl 0x010148c8`,
+   `add r0, r4, #0xc` / `bl 0x010275fc`). Verified against the binary under emulation (see
    swvTransform_TransformVectorValue). */
 void swvTransform_PostRotateQuatValue(uint8 *transform,const uint32 *quaternion)
 
@@ -19300,7 +19281,7 @@ void swvTransform_PostRotateQuatValue(uint8 *transform,const uint32 *quaternion)
   normalized[3] = quaternion[3];
   rotation[16] = 0x20;
   FUN_01015128((undefined4 *)normalized);
-  FUN_010148c8((undefined4 *)normalized,(undefined4 *)rotation);
+  swv_QuaternionToMatrix(normalized,rotation);
   FUN_010275fc((undefined4 *)(transform + 0xc),(undefined4 *)rotation);
 }
 
@@ -20176,19 +20157,19 @@ void FUN_010181e4(int param_1,int param_2)
 /* GUESS: name. Rebuilds a Transformable's composite matrix (JSR-184 1.1,
    Transformable.getCompositeTransform: C = T R S M) while its dirty bit (+0x1c bit 0) is set, into its
    component block (+0x20; swv_types.h, Transformable) at +0x2c: the generic matrix M (the block's +0x28
-   points to it) copied in (swv_Matrix4Assign), the scale S (+0xc .. +0x14) applied (FUN_0101da90), the
-   orientation R (the quaternion at +0x18, made a matrix by FUN_010148c8 in a stack matrix whose
+   points to it) copied in (swv_Matrix4Assign), the scale S (+0xc .. +0x14) applied (swv_Matrix4Scale), the
+   orientation R (the quaternion at +0x18, made a matrix by swv_QuaternionToMatrix in a stack matrix whose
    classification word is 0x20) multiplied in (FUN_0101749c) unless its w (+0x24) is 1.0 or -1.0 (no
-   rotation; swv_fcmp_a, common.h's FLOAT_EQ), and the translation T (+0 .. +8) applied (FUN_01025d38);
-   then the bit cleared. The block pointer is read once: the binary reloads it before each step, and no
-   callee changes it. Callers: swvTransformable_CompositeMatrix, swvNode_WorldMatrix,
-   swvTransformable_GetCompositeMatrix and the pick (FUN_010166a4). Evidence: 0x010183b0 - 0x01018458
-   (`ldrb r0, [r0, #0x1c]` / `tst r0, #1` / `beq`, `ldr r1, [r0, #0x28]!` / `add r0, r0, #4` / `bl
-   0x01027acc`, `add r0, r0, #0xc` / `ldm r0!, {r1, r2, r3}` / `add r0, r0, #0x14` / `bl 0x0101da90`, `mov
-   r1, #0x3f800000` / `bl 0x0103f428` / `blne 0x0103f428` (-1.0, the literal 0x0101845c) / `beq`, `mov r0,
-   #0x20` / `str r0, [sp, #0x44]`, `bl 0x010148c8`, `bl 0x0101749c`, `ldm r0!, {r1, r2, r3}` / `add r0, r0,
-   #0x20` / `bl 0x01025d38`, `bic r0, r0, #1`). Verified against the binary under emulation (unicorn,
-   callees stubbed): 3,000 cases with the others of its round, the same. */
+   rotation; swv_fcmp_a, common.h's FLOAT_EQ), and the translation T (+0 .. +8) applied
+   (swv_Matrix4Translate); then the bit cleared. The block pointer is read once: the binary reloads it
+   before each step, and no callee changes it. Callers: swvTransformable_CompositeMatrix,
+   swvNode_WorldMatrix, swvTransformable_GetCompositeMatrix and the pick (FUN_010166a4). Evidence:
+   0x010183b0 - 0x01018458 (`ldrb r0, [r0, #0x1c]` / `tst r0, #1` / `beq`, `ldr r1, [r0, #0x28]!` / `add
+   r0, r0, #4` / `bl 0x01027acc`, `add r0, r0, #0xc` / `ldm r0!, {r1, r2, r3}` / `add r0, r0, #0x14` / `bl
+   0x0101da90`, `mov r1, #0x3f800000` / `bl 0x0103f428` / `blne 0x0103f428` (-1.0, the literal 0x0101845c)
+   / `beq`, `mov r0, #0x20` / `str r0, [sp, #0x44]`, `bl 0x010148c8`, `bl 0x0101749c`, `ldm r0!, {r1, r2,
+   r3}` / `add r0, r0, #0x20` / `bl 0x01025d38`, `bic r0, r0, #1`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
 void swvTransformable_UpdateComposite(uint8 *transformable)
 
 {
@@ -20199,14 +20180,14 @@ void swvTransformable_UpdateComposite(uint8 *transformable)
     return;
   block = *(uint32 **)(transformable + 0x20);
   swv_Matrix4Assign(block + 0xb,(const uint32 *)block[10]);
-  FUN_0101da90((undefined4 *)(block + 0xb),block[3],block[4],block[5]);
+  swv_Matrix4Scale(block + 0xb,block[3],block[4],block[5]);
   if (!(swv_fcmp_a(block[9],0x3f800000), FLOAT_EQ(block[9],0x3f800000)) &&
       !(swv_fcmp_a(block[9],FLOAT_MINUS_1), FLOAT_EQ(block[9],FLOAT_MINUS_1))) {
     rotation[16] = 0x20;
-    FUN_010148c8((undefined4 *)(block + 6),(undefined4 *)rotation);
+    swv_QuaternionToMatrix(block + 6,rotation);
     FUN_0101749c((undefined4 *)(block + 0xb),(undefined4 *)rotation);
   }
-  FUN_01025d38((undefined4 *)(block + 0xb),block[0],block[1],block[2]);
+  swv_Matrix4Translate(block + 0xb,block[0],block[1],block[2]);
   transformable[0x1c] &= 0xfe;
 }
 
@@ -22955,56 +22936,57 @@ uint8 *swvRenderer_DrawRenderList(uint8 *renderer)
    ambient term; the material's ambient is modulated by their sum (swv_ColourModulate). With a material and
    some light: error -1300 without normals (VertexBuffer +0x28), +0x350 set, the normal matrix (+0x3c0;
    made once per model-view, +0x404) the model-view (+0x37c) without its translation, FUN_010134ec, scaled
-   by 1 / its largest 3x3 magnitude above WORD_HEXADECIMAL_377BA882 (FUN_0101da48), and the normal stage
-   (+0x630) set from it with the normals' scale and bias (+0x54, +0x48). Then each strip (lengths at
-   +0x38's items, count +0x40; indexed by +0x2c unless +0x20 is set, else from the first index +0x24) is
-   walked as triangles. The renderer keeps three vertex slots (+0x9c4 + 0x5c each: colour +0x9c4, diffuse
-   +0x9d0, specular +0x9dc, eye position +0x9e8 with its scale +0x9f4 and exponent +0x9f8, the screen
-   vector +0x9fc and w +0xa04 from the position stage +0x408 (swvVertexStage_Vertex), +0xa00, the normal
-   +0xa08 (FUN_0100fdec), alpha +0xa0c, fog +0xa0d, outcode +0xa0e from +0x970, and the done flags +0xa10
-   lit, +0xa14 projected, +0xa18 eye, +0xa1c rasterised); each new strip vertex goes into the next slot. A
-   triangle is skipped when indexed and degenerate (two equal indices), when every vertex is outside one
-   plane (the outcodes' and) while clipping is on (+0x33c) and some vertex is out (+0x340, the outcodes'
-   or), or when culled: its area is the 3x3 determinant of the homogeneous screen positions (x, y, w; the
-   edges' cross products, each operand shifted so its magnitude fits 18 bits, swv_CountLeadingZeros; only
-   their sum when the three w are equal), negated for every other strip triangle and for the winding (mode
-   bit 4), and the mode culls it when bit 0 is set and it is not negative, or, by bit 1, when it is not
-   positive (else when it is 0). A change of the area's sign relights and rerasterises the slots. Each slot
-   not yet lit: without a material its colour from the colour array (swv_ColourFromBytes, alpha the alpha
-   byte for 3 components, else the fourth scaled) or the colour (swv_ColourFromRGB, alpha the colour's
-   alpha times the alpha factor); with one EMISSIVE (0x1000) plus, tracking, the vertex colour (into
-   +0x9d0) times the lights' ambient, else the DIFFUSE into +0x9d0 and the ambient term (swv_ColourAdd),
-   SPECULAR (0x2000) at +0x9dc, then every light from the last (swvLight_Shade; its third argument set for
-   a non-negative area when mode bit 8 is set, GUESS: two-sided lighting) with the eye position
-   (FUN_0101070c, the eye stage +0x51c), clamped (swv_ColourClamp). Fog (mode +0x2c: none for 79, GUESS:
-   off): the eye depth (-z / 65536, scaled up by its exponent) gives EXPONENTIAL (80) 1 - e^(-density * z)
-   (density +0x20, FUN_0102f264) or LINEAR (81) (z - near) / (far - near) clamped to [0, 1] (+0x24, +0x28;
-   JSR-184 1.1, Fog: the blending factor f is 1 minus this), other modes 0; without textures the colour is
-   moved toward the fog colour by it (swv_ColourSubtract / swv_ColourScaleFloat), with textures it goes to
-   the raster as a byte (* 255.0, clamped). Flat shading (mode bit 5): the newest slot's colour and fog
-   copied to the others (and their raster vertices if made). The texture coordinates of the three
-   (FUN_01010148 per unit, the last first) go with them; the vertices are ordered by the area's sign. A
-   triangle that needs clipping goes to the clip vertex array (+0x10c resized to 3, FUN_01023184;
-   swvRenderer_MakeClipVertex, the third slot last) and swvRenderer_ClipTriangle, any other to three raster
-   vertices on the stack (0x3c bytes: FUN_01009eac / FUN_01017eb8, the colour << 8 at +0xc, alpha +0x18,
-   fog +0x19, coordinates +0x1c on) and swv_RasterTriangle. Literals: 0x0101cd58 255.0 (FLOAT_255),
-   0x0101cd64 / 0x0101cd68 100.0 and -100.0 (not doubles, as an earlier reading had them), the pc-relative
-   TRIANGLE_NEXT_VERTEX_TABLE. Evidence: 0x0101bd48 - 0x0101d018 (`ldrne r1, [r0, #0x1c]` / `movgt r1, #1`
-   / `str r1, [r4, #0x344]`, the two `bl 0x0103f490` with 255.0 and `add r1, r7, #0x4800000`, `bl
-   0x01020cc0` twice, `mov r1, #0x800` / `mov r1, #0x400` / `bl 0x0100f620`, `bl 0x01020a28` twice, `moveq
-   r0, #0xc9` / `str r0, [r4, #0x354]`, `cmp r5, #2` / `blhs 0x0102f7e0`, `bl 0x010339a4` / `tst r0, #2`,
-   the clamps with 0x0101cd64 / 0x0101cd68, `stm sp, {r2, r3}` / `bl 0x010127fc` twice, `bl 0x010236c4`,
-   `str r6, [sp]` / `bl 0x010234bc`, `bl 0x01027538`, `bl 0x01027acc` / `bl 0x010134ec` / `bl 0x0101da48`,
-   the strip loops 0x0101c2a0 - 0x0101d010, `bl 0x01010e84` five times, the degenerate test 0x0101c424 -
-   0x0101c448, the outcodes 0x0101c464 - 0x0101c4a4, `bl 0x0103906c` four times, the table at `add r2, pc,
-   r2`, the area 0x0101c5f0 - 0x0101c6d0, the cull 0x0101c6d4 - 0x0101c720, `teq r8, r0`, the lighting
-   0x0101c750 - 0x0101c9f0 (`bl 0x0100fdec`, `bl 0x01022a6c`, `bl 0x0102793c`, `bl 0x0101070c`, `tst r1,
-   #0x100` / `bl 0x010144f8`, `bl 0x01004fb8`), the fog 0x0101c9f4 - 0x0101cc84 (`cmpne r0, #0x4f`, `cmp
-   r0, #0x50`, `cmp r0, #0x51`, `bl 0x0102f264`, `bl 0x010272c0` twice), `tst r0, #0x20`, `bl 0x01010148`
-   three times, `bl 0x01023184` / `bl 0x010222a8` three times / `bl 0x0100a624`, `bl 0x01009eac` / `bl
-   0x01017eb8`, `bl 0x0100cef4`). Verified against the binary under emulation (unicorn, every callee
-   stubbed, the raster and clip vertices compared): 8,000 cases in three runs, every call, its arguments,
-   the stack data passed and the stores the same. */
+   by 1 / its largest 3x3 magnitude above WORD_HEXADECIMAL_377BA882 (swv_Matrix4ScaleUniform), and the
+   normal stage (+0x630) set from it with the normals' scale and bias (+0x54, +0x48). Then each strip
+   (lengths at +0x38's items, count +0x40; indexed by +0x2c unless +0x20 is set, else from the first index
+   +0x24) is walked as triangles. The renderer keeps three vertex slots (+0x9c4 + 0x5c each: colour +0x9c4,
+   diffuse +0x9d0, specular +0x9dc, eye position +0x9e8 with its scale +0x9f4 and exponent +0x9f8, the
+   screen vector +0x9fc and w +0xa04 from the position stage +0x408 (swvVertexStage_Vertex), +0xa00, the
+   normal +0xa08 (FUN_0100fdec), alpha +0xa0c, fog +0xa0d, outcode +0xa0e from +0x970, and the done flags
+   +0xa10 lit, +0xa14 projected, +0xa18 eye, +0xa1c rasterised); each new strip vertex goes into the next
+   slot. A triangle is skipped when indexed and degenerate (two equal indices), when every vertex is
+   outside one plane (the outcodes' and) while clipping is on (+0x33c) and some vertex is out (+0x340, the
+   outcodes' or), or when culled: its area is the 3x3 determinant of the homogeneous screen positions (x,
+   y, w; the edges' cross products, each operand shifted so its magnitude fits 18 bits,
+   swv_CountLeadingZeros; only their sum when the three w are equal), negated for every other strip
+   triangle and for the winding (mode bit 4), and the mode culls it when bit 0 is set and it is not
+   negative, or, by bit 1, when it is not positive (else when it is 0). A change of the area's sign
+   relights and rerasterises the slots. Each slot not yet lit: without a material its colour from the
+   colour array (swv_ColourFromBytes, alpha the alpha byte for 3 components, else the fourth scaled) or the
+   colour (swv_ColourFromRGB, alpha the colour's alpha times the alpha factor); with one EMISSIVE (0x1000)
+   plus, tracking, the vertex colour (into +0x9d0) times the lights' ambient, else the DIFFUSE into +0x9d0
+   and the ambient term (swv_ColourAdd), SPECULAR (0x2000) at +0x9dc, then every light from the last
+   (swvLight_Shade; its third argument set for a non-negative area when mode bit 8 is set, GUESS: two-sided
+   lighting) with the eye position (FUN_0101070c, the eye stage +0x51c), clamped (swv_ColourClamp). Fog
+   (mode +0x2c: none for 79, GUESS: off): the eye depth (-z / 65536, scaled up by its exponent) gives
+   EXPONENTIAL (80) 1 - e^(-density * z) (density +0x20, FUN_0102f264) or LINEAR (81) (z - near) / (far -
+   near) clamped to [0, 1] (+0x24, +0x28; JSR-184 1.1, Fog: the blending factor f is 1 minus this), other
+   modes 0; without textures the colour is moved toward the fog colour by it (swv_ColourSubtract /
+   swv_ColourScaleFloat), with textures it goes to the raster as a byte (* 255.0, clamped). Flat shading
+   (mode bit 5): the newest slot's colour and fog copied to the others (and their raster vertices if made).
+   The texture coordinates of the three (FUN_01010148 per unit, the last first) go with them; the vertices
+   are ordered by the area's sign. A triangle that needs clipping goes to the clip vertex array (+0x10c
+   resized to 3, FUN_01023184; swvRenderer_MakeClipVertex, the third slot last) and
+   swvRenderer_ClipTriangle, any other to three raster vertices on the stack (0x3c bytes: FUN_01009eac /
+   FUN_01017eb8, the colour << 8 at +0xc, alpha +0x18, fog +0x19, coordinates +0x1c on) and
+   swv_RasterTriangle. Literals: 0x0101cd58 255.0 (FLOAT_255), 0x0101cd64 / 0x0101cd68 100.0 and -100.0
+   (not doubles, as an earlier reading had them), the pc-relative TRIANGLE_NEXT_VERTEX_TABLE. Evidence:
+   0x0101bd48 - 0x0101d018 (`ldrne r1, [r0, #0x1c]` / `movgt r1, #1` / `str r1, [r4, #0x344]`, the two `bl
+   0x0103f490` with 255.0 and `add r1, r7, #0x4800000`, `bl 0x01020cc0` twice, `mov r1, #0x800` / `mov r1,
+   #0x400` / `bl 0x0100f620`, `bl 0x01020a28` twice, `moveq r0, #0xc9` / `str r0, [r4, #0x354]`, `cmp r5,
+   #2` / `blhs 0x0102f7e0`, `bl 0x010339a4` / `tst r0, #2`, the clamps with 0x0101cd64 / 0x0101cd68, `stm
+   sp, {r2, r3}` / `bl 0x010127fc` twice, `bl 0x010236c4`, `str r6, [sp]` / `bl 0x010234bc`, `bl
+   0x01027538`, `bl 0x01027acc` / `bl 0x010134ec` / `bl 0x0101da48`, the strip loops 0x0101c2a0 -
+   0x0101d010, `bl 0x01010e84` five times, the degenerate test 0x0101c424 - 0x0101c448, the outcodes
+   0x0101c464 - 0x0101c4a4, `bl 0x0103906c` four times, the table at `add r2, pc, r2`, the area 0x0101c5f0
+   - 0x0101c6d0, the cull 0x0101c6d4 - 0x0101c720, `teq r8, r0`, the lighting 0x0101c750 - 0x0101c9f0 (`bl
+   0x0100fdec`, `bl 0x01022a6c`, `bl 0x0102793c`, `bl 0x0101070c`, `tst r1, #0x100` / `bl 0x010144f8`, `bl
+   0x01004fb8`), the fog 0x0101c9f4 - 0x0101cc84 (`cmpne r0, #0x4f`, `cmp r0, #0x50`, `cmp r0, #0x51`, `bl
+   0x0102f264`, `bl 0x010272c0` twice), `tst r0, #0x20`, `bl 0x01010148` three times, `bl 0x01023184` / `bl
+   0x010222a8` three times / `bl 0x0100a624`, `bl 0x01009eac` / `bl 0x01017eb8`, `bl 0x0100cef4`). Verified
+   against the binary under emulation (unicorn, every callee stubbed, the raster and clip vertices
+   compared): 8,000 cases in three runs, every call, its arguments, the stack data passed and the stores
+   the same. */
 void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,uint8 *appearance,
                              int32 scope)
 
@@ -23161,7 +23143,7 @@ void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,ui
         }
       if ((swv_fcmp_b(largest & 0x7fffffff,WORD_HEXADECIMAL_377BA882),
            FLOAT_GT(largest & 0x7fffffff,WORD_HEXADECIMAL_377BA882)))
-        FUN_0101da48((undefined4 *)normalMatrix,swv_frdiv(largest,0x3f800000));
+        swv_Matrix4ScaleUniform(normalMatrix,swv_frdiv(largest,0x3f800000));
       *(int32 *)(renderer + 0x404) = 1;
     }
     buffer = *(uint8 **)(renderer + 0x36c);
@@ -24007,147 +23989,82 @@ void FUN_0101d974(int *param_1,undefined4 *param_2)
   return;
 }
 
-/* ==== 0x0101DA48  (file offset 0x1DA48)  FUN_0101da48 ================================================ */
-void FUN_0101da48(undefined4 *param_1,undefined4 param_2)
+/* ==== 0x0101DA48  (file offset 0x1DA48)  swv_Matrix4ScaleUniform ===================================== */
+/* GUESS: name. A float matrix pre-multiplied by a uniform scale: nothing when the scale is within
+   WORD_HEXADECIMAL_377BA882 of 1.0 (swv_fsub, the sign cleared, swv_fcmp_c; unordered is 'greater', so
+   common.h's !FLOAT_LE), else swv_Matrix4Scale with the scale three times (a tail jump; Ghidra had pasted
+   its code here). Evidence: 0x0101da48 - 0x0101da88 (`mov r1, #0x3f800000` / `bl 0x0103f064`, `bic r0, r0,
+   #0x80000000` / `ldr r1, [pc, #0x20]` (the literal 0x0101da8c) / `bl 0x0103f59c` / `popls`, `mov r1, r4`
+   / `mov r2, r4` / `mov r3, r4` / `b 0x0101da90`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases with the others of its round, the same. */
+void swv_Matrix4ScaleUniform(uint32 *matrix,uint32 scale)
 
 {
-  uint uVar1;
-  undefined4 uVar2;
-  undefined4 *puVar3;
-  int iVar4;
-  int iVar5;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  
-  uVar1 = swv_fsub(param_2,0x3f800000);
-  swv_fcmp_c(uVar1 & 0x7fffffff,WORD_HEXADECIMAL_377BA882);
-  uVar2 = WORD_HEXADECIMAL_377BA882;
-  if (!(bool)in_CY || (bool)in_ZR) {
+  uint32 difference = swv_fsub(scale,0x3f800000) & 0x7fffffff;
+
+  if ((swv_fcmp_c(difference,WORD_HEXADECIMAL_377BA882), FLOAT_LE(difference,WORD_HEXADECIMAL_377BA882)))
     return;
-  }
-  uVar1 = swv_fsub(param_2,0x3f800000);
-  swv_fcmp_b(uVar1 & 0x7fffffff,uVar2);
-  if (!(bool)in_CY || (bool)in_ZR) {
-    uVar1 = swv_fsub(param_2,0x3f800000);
-    swv_fcmp_b(uVar1 & 0x7fffffff,uVar2);
-    if (!(bool)in_CY || (bool)in_ZR) {
-      uVar1 = swv_fsub(param_2,0x3f800000);
-      swv_fcmp_b(uVar1 & 0x7fffffff,uVar2);
-      if (!(bool)in_CY || (bool)in_ZR) {
-        return;
-      }
-    }
-  }
-  if ((param_1[0x10] & 0x20) == 0) {
-    if ((param_1[0x10] & 0x13) == 0) {
-      iVar5 = 3;
-    }
-    else {
-      iVar5 = 4;
-    }
-    iVar4 = 0;
-    if (iVar5 != 0) {
-      do {
-        puVar3 = param_1 + iVar4 * 4;
-        uVar2 = swv_fmul(*puVar3,param_2);
-        *puVar3 = uVar2;
-        uVar2 = swv_fmul(puVar3[1],param_2);
-        puVar3[1] = uVar2;
-        uVar2 = swv_fmul(puVar3[2],param_2);
-        iVar4 = iVar4 + 1;
-        puVar3[2] = uVar2;
-      } while (iVar4 < iVar5);
-    }
-    param_1[0x10] = param_1[0x10] & 0xf;
-    return;
-  }
-  param_1[0xe] = 0;
-  param_1[0xd] = 0;
-  param_1[0xc] = 0;
-  param_1[0xb] = 0;
-  param_1[9] = 0;
-  param_1[8] = 0;
-  param_1[7] = 0;
-  param_1[6] = 0;
-  param_1[4] = 0;
-  param_1[3] = 0;
-  param_1[2] = 0;
-  param_1[1] = 0;
-  *param_1 = param_2;
-  param_1[5] = param_2;
-  param_1[10] = param_2;
-  param_1[0xf] = 0x3f800000;
-  param_1[0x10] = 0xf;
-  return;
+  swv_Matrix4Scale(matrix,scale,scale,scale);
 }
 
-/* ==== 0x0101DA90  (file offset 0x1DA90)  FUN_0101da90 ================================================ */
-void FUN_0101da90(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x0101DA90  (file offset 0x1DA90)  swv_Matrix4Scale ============================================ */
+/* GUESS: name. A float matrix (column-major, the classification word at [16]) pre-multiplied by the scale
+   (sx, sy, sz): S M, row 0 times sx, row 1 times sy, row 2 times sz. Nothing when each of sx, sy, sz is
+   within WORD_HEXADECIMAL_377BA882 (GUESS: an epsilon, about 1.5e-5) of 1.0 (swv_fsub, the sign cleared,
+   swv_fcmp_b, common.h's FLOAT_GT). A matrix marked identity (bit 0x20) becomes the diagonal sx, sy, sz,
+   1.0 with the word 0xf; otherwise the first three columns are scaled, the fourth too when the word has
+   any of 0x13 (GUESS: a translation), and the word keeps only its bits 0xf. Callers:
+   swvTransformable_UpdateComposite and swv_Matrix4ScaleUniform (a tail jump). Evidence: 0x0101da90 -
+   0x0101dbc4 (`ldr r6, [pc, #0x118]` (the literal 0x0101dbc8), the three `bl 0x0103f064` / `bic r0, r0,
+   #0x80000000` / `bl 0x0103f534` / `bhi`, `popls`, `ldr r0, [r4, #0x40]` / `tst r0, #0x20`, the twelve
+   `str r0` of 0, `str r8, [r4], #0x14` / `str sb, [r4], #0x14` / `str sl, [r4]`, `mov r0, #0xf`, `tst r0,
+   #0x13` / `moveq fp, #3` / `movne fp, #4`, `add r5, r4, r6, lsl #4`, the three `bl 0x0103f604`, `and r0,
+   r0, #0xf`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
+   the others of its round, the same. */
+void swv_Matrix4Scale(uint32 *matrix,uint32 sx,uint32 sy,uint32 sz)
 
 {
-  uint uVar1;
-  undefined4 uVar2;
-  undefined4 *puVar3;
-  int iVar4;
-  int iVar5;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  
-  uVar2 = WORD_HEXADECIMAL_377BA882;
-  uVar1 = swv_fsub(param_2,0x3f800000);
-  swv_fcmp_b(uVar1 & 0x7fffffff,uVar2);
-  if (!(bool)in_CY || (bool)in_ZR) {
-    uVar1 = swv_fsub(param_3,0x3f800000);
-    swv_fcmp_b(uVar1 & 0x7fffffff,uVar2);
-    if (!(bool)in_CY || (bool)in_ZR) {
-      uVar1 = swv_fsub(param_4,0x3f800000);
-      swv_fcmp_b(uVar1 & 0x7fffffff,uVar2);
-      if (!(bool)in_CY || (bool)in_ZR) {
-        return;
-      }
-    }
-  }
-  if ((param_1[0x10] & 0x20) == 0) {
-    if ((param_1[0x10] & 0x13) == 0) {
-      iVar5 = 3;
-    }
-    else {
-      iVar5 = 4;
-    }
-    iVar4 = 0;
-    if (iVar5 != 0) {
-      do {
-        puVar3 = param_1 + iVar4 * 4;
-        uVar2 = swv_fmul(*puVar3,param_2);
-        *puVar3 = uVar2;
-        uVar2 = swv_fmul(puVar3[1],param_3);
-        puVar3[1] = uVar2;
-        uVar2 = swv_fmul(puVar3[2],param_4);
-        iVar4 = iVar4 + 1;
-        puVar3[2] = uVar2;
-      } while (iVar4 < iVar5);
-    }
-    param_1[0x10] = param_1[0x10] & 0xf;
+  uint32 epsilon = WORD_HEXADECIMAL_377BA882;
+  uint32 difference;
+  uint32 *column;
+  int32 columns;
+  int32 i;
+
+  if (!((difference = swv_fsub(sx,0x3f800000) & 0x7fffffff,
+         swv_fcmp_b(difference,epsilon), FLOAT_GT(difference,epsilon)) ||
+        (difference = swv_fsub(sy,0x3f800000) & 0x7fffffff,
+         swv_fcmp_b(difference,epsilon), FLOAT_GT(difference,epsilon)) ||
+        (difference = swv_fsub(sz,0x3f800000) & 0x7fffffff,
+         swv_fcmp_b(difference,epsilon), FLOAT_GT(difference,epsilon))))
+    return;
+  if ((matrix[16] & 0x20) != 0) {
+    matrix[1] = 0;
+    matrix[2] = 0;
+    matrix[3] = 0;
+    matrix[4] = 0;
+    matrix[6] = 0;
+    matrix[7] = 0;
+    matrix[8] = 0;
+    matrix[9] = 0;
+    matrix[11] = 0;
+    matrix[12] = 0;
+    matrix[13] = 0;
+    matrix[14] = 0;
+    matrix[0] = sx;
+    matrix[5] = sy;
+    matrix[10] = sz;
+    matrix[15] = 0x3f800000;
+    matrix[16] = 0xf;
     return;
   }
-  param_1[0xe] = 0;
-  param_1[0xd] = 0;
-  param_1[0xc] = 0;
-  param_1[0xb] = 0;
-  param_1[9] = 0;
-  param_1[8] = 0;
-  param_1[7] = 0;
-  param_1[6] = 0;
-  param_1[4] = 0;
-  param_1[3] = 0;
-  param_1[2] = 0;
-  param_1[1] = 0;
-  *param_1 = param_2;
-  param_1[5] = param_3;
-  param_1[10] = param_4;
-  param_1[0xf] = 0x3f800000;
-  param_1[0x10] = 0xf;
-  return;
+  columns = (matrix[16] & 0x13) == 0 ? 3 : 4;
+  for (i = 0; i < columns; i++) {
+    column = matrix + i * 4;
+    column[0] = swv_fmul(column[0],sx);
+    column[1] = swv_fmul(column[1],sy);
+    column[2] = swv_fmul(column[2],sz);
+  }
+  matrix[16] &= 0xf;
 }
 
 /* ==== 0x0101DBCC  (file offset 0x1DBCC)  swvRandom_Hash ============================================== */
@@ -31984,117 +31901,69 @@ void FUN_01025c8c(int *param_1,uint *param_2)
   return;
 }
 
-/* ==== 0x01025D30  (file offset 0x25D30)  FUN_01025d30 ================================================ */
-void FUN_01025d30(undefined4 *param_1,uint *param_2)
+/* ==== 0x01025D30  (file offset 0x25D30)  swv_Matrix4TranslateVector ================================== */
+/* GUESS: name. swv_Matrix4Translate with the translation read from a 3-vector (a tail jump; Ghidra had
+   pasted its code here). Evidence: 0x01025d30 - 0x01025d34 (`ldm r1, {r1, r2, r3}`, `b 0x01025d38`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others
+   of its round, the same. */
+void swv_Matrix4TranslateVector(uint32 *matrix,const uint32 *vector)
 
 {
-  undefined4 uVar1;
-  uint uVar2;
-  uint uVar3;
-  uint uVar4;
-  uint uVar5;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  
-  uVar1 = WORD_HEXADECIMAL_377BA882;
-  uVar2 = *param_2;
-  uVar3 = param_2[1];
-  uVar4 = param_2[2];
-  swv_fcmp_b(uVar2 & 0x7fffffff,WORD_HEXADECIMAL_377BA882);
-  if (!(bool)in_CY || (bool)in_ZR) {
-    swv_fcmp_b(uVar3 & 0x7fffffff,uVar1);
-  }
-  if (!(bool)in_CY || (bool)in_ZR) {
-    swv_fcmp_b(uVar4 & 0x7fffffff,uVar1);
-  }
-  if ((bool)in_CY && !(bool)in_ZR) {
-    uVar5 = param_1[0x10];
-    if ((uVar5 & 0x20) == 0) {
-      uVar1 = swv_fadd(param_1[0xc],uVar2);
-      param_1[0xc] = uVar1;
-      uVar1 = swv_fadd(param_1[0xd],uVar3);
-      param_1[0xd] = uVar1;
-      uVar1 = swv_fadd(param_1[0xe],uVar4);
-      param_1[0xe] = uVar1;
-      param_1[0x10] = uVar5 & 0x13;
-      return;
-    }
-    param_1[0xb] = 0;
-    param_1[9] = 0;
-    param_1[8] = 0;
-    param_1[7] = 0;
-    param_1[6] = 0;
-    param_1[4] = 0;
-    param_1[3] = 0;
-    param_1[2] = 0;
-    param_1[1] = 0;
-    param_1[0xf] = 0x3f800000;
-    param_1[0xc] = uVar2;
-    param_1[0xd] = uVar3;
-    param_1[0xe] = uVar4;
-    param_1[10] = 0x3f800000;
-    param_1[5] = 0x3f800000;
-    *param_1 = 0x3f800000;
-    param_1[0x10] = 0x13;
-    return;
-  }
-  return;
+  swv_Matrix4Translate(matrix,vector[0],vector[1],vector[2]);
 }
 
-/* ==== 0x01025D38  (file offset 0x25D38)  FUN_01025d38 ================================================ */
-void FUN_01025d38(undefined4 *param_1,uint param_2,uint param_3,uint param_4)
+/* ==== 0x01025D38  (file offset 0x25D38)  swv_Matrix4Translate ======================================== */
+/* GUESS: name. A float matrix (column-major, the classification word at [16]) pre-multiplied by the
+   translation (tx, ty, tz): T M, the vector added to the translation column (+0x30 .. +0x38, swv_fadd).
+   Nothing when each of |tx|, |ty|, |tz| is within WORD_HEXADECIMAL_377BA882 (GUESS: an epsilon;
+   swv_fcmp_b, common.h's FLOAT_GT). A matrix marked identity (bit 0x20) becomes the identity with the
+   translation and the word 0x13; otherwise the word keeps only its bits 0x13. Callers:
+   swvTransformable_UpdateComposite and swv_Matrix4TranslateVector (a tail jump). Evidence: 0x01025d38 -
+   0x01025e18 (`ldr r8, [pc, #0xc8]` (the literal 0x01025e1c), the three `bic r0, rN, #0x80000000` / `bl
+   0x0103f534` (`blls`), `popls`, `ldr sb, [r4, #0x40]` / `tst sb, #0x20`, the nine `str r0` of 0, `add r1,
+   r4, #0x30` / `stm r1, {r5, r6, r7}`, `mov r0, #0x13`, the three `bl 0x0103eee8`, `and r0, sb, #0x13`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others
+   of its round, the same. */
+void swv_Matrix4Translate(uint32 *matrix,uint32 tx,uint32 ty,uint32 tz)
 
 {
-  undefined4 uVar1;
-  uint uVar2;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  
-  uVar1 = WORD_HEXADECIMAL_377BA882;
-  swv_fcmp_b(param_2 & 0x7fffffff,WORD_HEXADECIMAL_377BA882);
-  if (!(bool)in_CY || (bool)in_ZR) {
-    swv_fcmp_b(param_3 & 0x7fffffff,uVar1);
-  }
-  if (!(bool)in_CY || (bool)in_ZR) {
-    swv_fcmp_b(param_4 & 0x7fffffff,uVar1);
-  }
-  if ((bool)in_CY && !(bool)in_ZR) {
-    uVar2 = param_1[0x10];
-    if ((uVar2 & 0x20) == 0) {
-      uVar1 = swv_fadd(param_1[0xc],param_2);
-      param_1[0xc] = uVar1;
-      uVar1 = swv_fadd(param_1[0xd],param_3);
-      param_1[0xd] = uVar1;
-      uVar1 = swv_fadd(param_1[0xe],param_4);
-      param_1[0xe] = uVar1;
-      param_1[0x10] = uVar2 & 0x13;
-      return;
-    }
-    param_1[0xb] = 0;
-    param_1[9] = 0;
-    param_1[8] = 0;
-    param_1[7] = 0;
-    param_1[6] = 0;
-    param_1[4] = 0;
-    param_1[3] = 0;
-    param_1[2] = 0;
-    param_1[1] = 0;
-    param_1[0xf] = 0x3f800000;
-    param_1[0xc] = param_2;
-    param_1[0xd] = param_3;
-    param_1[0xe] = param_4;
-    param_1[10] = 0x3f800000;
-    param_1[5] = 0x3f800000;
-    *param_1 = 0x3f800000;
-    param_1[0x10] = 0x13;
+  uint32 epsilon = WORD_HEXADECIMAL_377BA882;
+  uint32 flags;
+
+  if (!((swv_fcmp_b(tx & 0x7fffffff,epsilon), FLOAT_GT(tx & 0x7fffffff,epsilon)) ||
+        (swv_fcmp_b(ty & 0x7fffffff,epsilon), FLOAT_GT(ty & 0x7fffffff,epsilon)) ||
+        (swv_fcmp_b(tz & 0x7fffffff,epsilon), FLOAT_GT(tz & 0x7fffffff,epsilon))))
+    return;
+  flags = matrix[16];
+  if ((flags & 0x20) != 0) {
+    matrix[1] = 0;
+    matrix[2] = 0;
+    matrix[3] = 0;
+    matrix[4] = 0;
+    matrix[6] = 0;
+    matrix[7] = 0;
+    matrix[8] = 0;
+    matrix[9] = 0;
+    matrix[11] = 0;
+    matrix[12] = tx;
+    matrix[13] = ty;
+    matrix[14] = tz;
+    matrix[0] = 0x3f800000;
+    matrix[5] = 0x3f800000;
+    matrix[10] = 0x3f800000;
+    matrix[15] = 0x3f800000;
+    matrix[16] = 0x13;
     return;
   }
-  return;
+  matrix[12] = swv_fadd(matrix[12],tx);
+  matrix[13] = swv_fadd(matrix[13],ty);
+  matrix[14] = swv_fadd(matrix[14],tz);
+  matrix[16] = flags & 0x13;
 }
 
 /* ==== 0x01025E20  (file offset 0x25E20)  swvTransform_TransposeValue ================================= */
 /* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it; it
-   follows FUN_01025d38's literal pool, the epsilon at 0x01025e1c), reached only by
+   follows swv_Matrix4Translate's literal pool, the epsilon at 0x01025e1c), reached only by
    swvTransform_Transpose's tail jump; written from its disassembly (0x01025e20 - 0x01025e38). GUESS:
    name. JSR-184 1.1, Transform.transpose on the native Transform transform: its matrix (+0xc,
    swv_types.h) transposed (swv_Matrix4Transpose) and classified again (swv_Matrix4Classify, a tail

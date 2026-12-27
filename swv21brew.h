@@ -709,7 +709,7 @@ void FUN_01014510(int param_1,int param_2);
 void FUN_0101456c(int param_1,int param_2);
 uint FUN_010146c8(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void FUN_0101471c(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,undefined4 *param_6);
-void FUN_010148c8(undefined4 *param_1,undefined4 *param_2);
+void swv_QuaternionToMatrix(const uint32 *quaternion,uint32 *matrix);   /* 0x010148C8 GUESS: name, see swv21brew.c */
 void FUN_01014b3c(undefined4 param_1,undefined4 *param_2,undefined4 *param_3,undefined4 *param_4, int param_5);
 void FUN_01014d10(undefined4 param_1,undefined4 *param_2,undefined4 *param_3,undefined4 *param_4);
 void FUN_01014f98(undefined4 param_1,undefined4 *param_2,undefined4 *param_3,undefined4 *param_4);
@@ -805,8 +805,8 @@ void swvM3GRecord_Reset(uint8 *record,int32 length);   /* 0x0101D8C8 GUESS: name
 void swvM3GRecord_Begin(uint8 *record,int32 length,uint8 *objects,uint8 *referenced);   /* 0x0101D8E8 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvM3GReader_SetExternalReference(uint8 *reader,uint8 *object);   /* 0x0101D8F4 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_0101d974(int *param_1,undefined4 *param_2);
-void FUN_0101da48(undefined4 *param_1,undefined4 param_2);
-void FUN_0101da90(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+void swv_Matrix4ScaleUniform(uint32 *matrix,uint32 scale);   /* 0x0101DA48 GUESS: name, see swv21brew.c */
+void swv_Matrix4Scale(uint32 *matrix,uint32 sx,uint32 sy,uint32 sz);   /* 0x0101DA90 GUESS: name, see swv21brew.c */
 uint32 swvRandom_Hash(uint8 *image,uint32 seed);   /* 0x0101DBCC GUESS: name, see swv21brew.c */
 void swvM3G_ReadImage2D(uint8 *image,uint8 *stream);   /* 0x0101DBF8 GUESS: name, see swv21brew.c */
 void FUN_0101de2c(int param_1,undefined4 param_2);
@@ -965,8 +965,8 @@ void swvTransform_TransformArrayValue(uint8 *transform,uint8 *vertexArray,int32 
 void swvTransform_TransformVectorValue(uint8 *transform,int32 length,uint32 *vectors);   /* 0x01025B30 JSR-184 1.1, see swv21brew.c */
 void swvImage2D_ConvertPixel(const uint8 *pixel,int32 format,uint16 *colour,uint8 *alpha);   /* 0x01025BC4 GUESS: name, see swv21brew.c */
 void FUN_01025c8c(int *param_1,uint *param_2);
-void FUN_01025d30(undefined4 *param_1,uint *param_2);
-void FUN_01025d38(undefined4 *param_1,uint param_2,uint param_3,uint param_4);
+void swv_Matrix4TranslateVector(uint32 *matrix,const uint32 *vector);   /* 0x01025D30 GUESS: name, see swv21brew.c */
+void swv_Matrix4Translate(uint32 *matrix,uint32 tx,uint32 ty,uint32 tz);   /* 0x01025D38 GUESS: name, see swv21brew.c */
 int32 swvTransform_TransposeValue(uint8 *transform);   /* 0x01025E20, no Ghidra function; GUESS: name, see swv21brew.c */
 void swv_Matrix4Transpose(uint32 *matrix);   /* 0x01025E3C GUESS: name, see swv21brew.c */
 undefined4 FUN_01025ec8(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,uint param_6,undefined4 *param_7,undefined4 *param_8, undefined4 *param_9);
