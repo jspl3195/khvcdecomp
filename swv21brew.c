@@ -3508,14 +3508,14 @@ uint8 *swv_AssignReference(uint8 *old,uint8 *object)
 /* GUESS: name. The M3G reader's slot +0x1c (vtable 0x01002410; FUN_010157e8 calls it in step 2 of a load):
    while the reader is idle (its state +0x70 is 0 or 1; the result, 1 - the state, else 0) and the object
    table +0xa0 is still empty (its count +0xa8 is 0), sizes the object table and the referenced flags +0xb0
-   for 32 entries each (FUN_0101d554) and appends the null entry, index 0 (M3G file format section 10.1:
-   ObjectIndex 0 is the null reference): 0 to the table (swvM3GObjectTable_Append) and the 0 at 0x01040138
-   to the flags (swvReferencedFlagArray_Append). Its r1 .. r3 are not read: Ghidra had added them (the 0 it
-   stores went into the stack slot of r3, pushed for alignment). Evidence: 0x0100486c - 0x010048dc (`ldr
-   r0, [r0, #0x70]` / `rsbs r5, r0, #1` / `movlo r5, #0`, `ldr r0, [r4, #0xa8]` / `cmp r0, #0` / `bne`,
-   `mov r1, #0x20` / `bl 0x0101d554` twice, `mov r0, #0` / `str r0, [sp, #4]` / `bl 0x0100412c`, `add r1,
-   pc, r1` / `bl 0x0100400c`, `mov r0, r5`). Verified against the binary under emulation (unicorn, callees
-   stubbed): 3,000 cases with the others of its round, the same. */
+   for 32 entries each (swvArray_SetCapacity) and appends the null entry, index 0 (M3G file format section
+   10.1: ObjectIndex 0 is the null reference): 0 to the table (swvM3GObjectTable_Append) and the 0 at
+   0x01040138 to the flags (swvReferencedFlagArray_Append). Its r1 .. r3 are not read: Ghidra had added
+   them (the 0 it stores went into the stack slot of r3, pushed for alignment). Evidence: 0x0100486c -
+   0x010048dc (`ldr r0, [r0, #0x70]` / `rsbs r5, r0, #1` / `movlo r5, #0`, `ldr r0, [r4, #0xa8]` / `cmp r0,
+   #0` / `bne`, `mov r1, #0x20` / `bl 0x0101d554` twice, `mov r0, #0` / `str r0, [sp, #4]` / `bl
+   0x0100412c`, `add r1, pc, r1` / `bl 0x0100400c`, `mov r0, r5`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
 int32 swvM3GReader_InitObjectTable(uint8 *reader)
 
 {
@@ -3524,8 +3524,8 @@ int32 swvM3GReader_InitObjectTable(uint8 *reader)
   uint32 entry;
 
   if (idle != 0 && *(int32 *)(reader + 0xa8) == 0) {
-    FUN_0101d554((int *)(reader + 0xa0),0x20);
-    FUN_0101d554((int *)(reader + 0xb0),0x20);
+    swvArray_SetCapacity(reader + 0xa0,0x20);
+    swvArray_SetCapacity(reader + 0xb0,0x20);
     entry = 0;
     swvM3GObjectTable_Append(reader + 0xa0,&entry);
     swvReferencedFlagArray_Append(reader + 0xb0,(const uint32 *)(DATA_AT_01040138_OFFSET + 0x10048d4));
@@ -23629,26 +23629,30 @@ void swvDepthImage_ConvertDepth(uint8 *image,const uint8 *camera)
   }
 }
 
-/* ==== 0x0101D554  (file offset 0x1D554)  FUN_0101d554 ================================================ */
-void FUN_0101d554(int *param_1,int param_2)
+/* ==== 0x0101D554  (file offset 0x1D554)  swvArray_SetCapacity ======================================== */
+/* GUESS: name. Sets the capacity of an engine dynamic array (+0 its engine vtable, +4 the items, +8 the
+   count, +0xc the capacity) to capacity: nothing when it is that already; else the count is cut to the new
+   capacity when above it and the array's vtable slot +4 (the grow / reallocate, swvArray_Reserve in most
+   classes: r0 the array, r1 the capacity, r2 the count kept) called, then the count stored. Callers:
+   swvM3GReader_InitObjectTable (32 entries), swvM3G_ReadSkinnedMesh (the bone entries) and
+   swvRenderer_BindLights (the light list +0x98c). No result: void. Evidence: 0x0101d554 - 0x0101d594 (`ldr
+   r0, [r0, #0xc]` / `cmp r0, r1` / `beq`, `ldr r0, [r4, #8]` / `cmp r0, r1` / `movgt r0, r1`, `ldr r3,
+   [r2, #4]` / `add r3, r3, r2` / `mov r2, r5` / `blx r3`, `str r5, [r4, #8]`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 2,000 cases, the same. */
+void swvArray_SetCapacity(uint8 *array,int32 capacity)
 
 {
-  int iVar1;
-  code *pcVar2;
-  
-  if (param_1[3] != param_2) {
-    iVar1 = param_1[2];
-    if (param_2 < param_1[2]) {
-      iVar1 = param_2;
-    }
-    pcVar2 = (code *)(*(int *)(*param_1 + 4) + *param_1);
-    /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-       object's class) */
-    /* Ghidra had passed two more (r3 the slot's address, a leftover) */
-    (*pcVar2)(param_1,param_2,iVar1);
-    param_1[2] = iVar1;
+  int32 count;
+  int32 vtable;
+
+  if (*(int32 *)(array + 0xc) != capacity) {
+    count = *(int32 *)(array + 8) > capacity ? capacity : *(int32 *)(array + 8);
+    vtable = *(int32 *)array;
+    /* engine virtual call, slot +0x4: the array's grow / reallocate (swvArray_Reserve in most classes),
+       the new capacity and the count kept */
+    (*(code *)(*(int32 *)(vtable + 4) + vtable))(array,capacity,count);
+    *(int32 *)(array + 8) = count;
   }
-  return;
 }
 
 /* ==== 0x0101D598  (file offset 0x1D598)  swvSkinnedMesh_MarkMovedBones =============================== */
@@ -25147,9 +25151,9 @@ void swvM3G_ReadPolygonMode(uint8 *mode,uint8 *stream)
 /* M3G file format section 11.22, SkinnedMesh (ObjectType 16): reads the record into the native SkinnedMesh
    mesh: the Mesh part (swvM3G_ReadMesh), the skeleton (a Group, swvM3G_ReadObjectReference with 9; set by
    swvSkinnedMesh_SetSkeleton), then transformReferenceCount bone references (swvM3G_ReadCount with 16
-   bytes an element; FUN_0101d554 makes room in the bone array +0xc0), each a transformNode (a Node,
-   swvM3G_ReadNodeReference with 0), firstVertex and vertexCount (UInt32s, swvM3G_ReadUInt32; each at most
-   0x80000000) and the weight (Int32, swvM3G_ReadInt32), added by swvSkinnedMesh_AddTransformValue
+   bytes an element; swvArray_SetCapacity makes room in the bone array +0xc0), each a transformNode (a
+   Node, swvM3G_ReadNodeReference with 0), firstVertex and vertexCount (UInt32s, swvM3G_ReadUInt32; each at
+   most 0x80000000) and the weight (Int32, swvM3G_ReadInt32), added by swvSkinnedMesh_AddTransformValue
    (SkinnedMesh.addTransform(node, weight, firstVertex, numVertices)); +0xac keeps the highest firstVertex
    + vertexCount - 1 (unsigned). Evidence: 0x0101e824 - 0x0101e8e8 (r0 and r1 kept for swvM3G_ReadMesh:
    Ghidra had dropped them; `cmp r6, #0x80000000` / `movhi`, `cmp r1, r0` / `strcc r0, [r7, #0xac]`, `str
@@ -25166,7 +25170,7 @@ void swvM3G_ReadSkinnedMesh(uint8 *mesh,uint8 *stream)
   swvM3G_ReadMesh(mesh,stream);
   swvSkinnedMesh_SetSkeleton(mesh,swvM3G_ReadObjectReference(stream,9));
   count = swvM3G_ReadCount(stream,0x10);
-  FUN_0101d554((int *)(mesh + 0xc0),count);
+  swvArray_SetCapacity(mesh + 0xc0,count);
   for (i = 0; i < count; i++) {
     bone = swvM3G_ReadNodeReference(stream,0);
     firstVertex = swvM3G_ReadUInt32(stream);
@@ -27810,15 +27814,15 @@ void swvNode_InvalidateWorld(uint8 *node)
    Graphics3D.render(World) takes the World's lights; swvRenderer_RenderWorld passes the World's light
    list, swvWorld_Lights, and no matrices). The renderer's light list (+0x98c, an engine dynamic array of
    0x90-byte entries: items +0x990, count +0x994) has its entries zeroed (thunk_swv_memset, when there are
-   any), its count set to 0 (swvArray_SetCount) and its capacity to count (FUN_0101d554). Then for each
-   non-NULL light of lights[0 .. count - 1] its model-view matrix is made on the stack: the view (+0x24)
-   copied (swv_Matrix4Copy) and post-multiplied (swv_Matrix4PostMultiply) by transforms[index] (0x44-byte
-   matrices) when given, else by the light's own (swvNode_WorldMatrix, GUESS: its node-to-world matrix); an
-   entry is added (the count one more, swvArray_SetCount) and set from the light and that matrix
-   (swvLightEntry_Set, GUESS: the light in eye space), and taken off again when that gives 0 (GUESS: a
-   light that adds nothing). Returns nothing: the binary's r0 is a leftover. FUN_0101d554 takes two
-   arguments (Ghidra had given it two more). Evidence: 0x01021d50 - 0x01021e54 (`ldr r0, [r0, #0x994]` /
-   `ble` / `add r2, r0, r0, lsl #3` / `lsl r2, r2, #4` / `bl 0x01039df0`, `add r0, r5, #0x98c` / `mov r1,
+   any), its count set to 0 (swvArray_SetCount) and its capacity to count (swvArray_SetCapacity). Then for
+   each non-NULL light of lights[0 .. count - 1] its model-view matrix is made on the stack: the view
+   (+0x24) copied (swv_Matrix4Copy) and post-multiplied (swv_Matrix4PostMultiply) by transforms[index]
+   (0x44-byte matrices) when given, else by the light's own (swvNode_WorldMatrix, GUESS: its node-to-world
+   matrix); an entry is added (the count one more, swvArray_SetCount) and set from the light and that
+   matrix (swvLightEntry_Set, GUESS: the light in eye space), and taken off again when that gives 0 (GUESS:
+   a light that adds nothing). Returns nothing: the binary's r0 is a leftover. swvArray_SetCapacity takes
+   two arguments (Ghidra had given it two more). Evidence: 0x01021d50 - 0x01021e54 (`ldr r0, [r0, #0x994]`
+   / `ble` / `add r2, r0, r0, lsl #3` / `lsl r2, r2, #4` / `bl 0x01039df0`, `add r0, r5, #0x98c` / `mov r1,
    #0` / `bl 0x01023184`, `mov r1, sl` / `bl 0x0101d554`, `ldr r0, [sp, #0x54]` / `ldr r7, [r0, r4, lsl
    #2]`, `bl 0x010296e8`, `cmp fp, #0` / `add r0, r4, r4, lsl #4` / `bl 0x010275fc`, `bl 0x0100f950`, `add
    r1, r6, #1` / `bl 0x01023184`, `bl 0x01012908` / `moveq r1, r6` / `bleq 0x01023184`). Verified against
@@ -27836,7 +27840,7 @@ void swvRenderer_BindLights(uint8 *renderer,int32 count,uint8 **lights,const uin
   if (*(int32 *)(renderer + 0x994) > 0)
     thunk_swv_memset(*(void **)(renderer + 0x990),0,(uint32)(*(int32 *)(renderer + 0x994) * 0x90));
   swvArray_SetCount((uint8 *)list,0);
-  FUN_0101d554(list,count);
+  swvArray_SetCapacity((uint8 *)list,count);
   for (index = 0; index < count; index++) {
     light = lights[index];
     if (light != NULL) {

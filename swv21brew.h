@@ -797,7 +797,7 @@ void swvRenderer_RenderSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,
 void swvGraphics3D_RenderWorldValue(uint8 *graphics,uint8 *world);   /* 0x0101D17C JSR-184 1.1, see swv21brew.c */
 int32 swvRenderer_RenderWorld(uint8 *renderer,uint8 *world);   /* 0x0101D21C GUESS: name, see swv21brew.c */
 void swvDepthImage_ConvertDepth(uint8 *image,const uint8 *camera);   /* 0x0101D37C GUESS: name, see swv21brew.c */
-void FUN_0101d554(int *param_1,int param_2);
+void swvArray_SetCapacity(uint8 *array,int32 capacity);   /* 0x0101D554 GUESS: name, see swv21brew.c */
 void swvSkinnedMesh_MarkMovedBones(uint8 *mesh);   /* 0x0101D598 GUESS: name, see swv21brew.c */
 void swvGraphics3D_ResetLightsValue(uint8 *graphics);   /* 0x0101D620 JSR-184 1.1, see swv21brew.c */
 int32 swv_Matrix4Classify(uint32 *matrix);   /* 0x0101D674 GUESS: name, see swv21brew.c */
