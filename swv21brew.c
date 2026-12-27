@@ -28251,15 +28251,15 @@ void swvVertexBuffer_SetPositionsValue(uint8 *buffer,uint8 *positions,uint32 sca
 }
 
 /* ==== 0x010223F0  (file offset 0x223F0)  swvMaterial_SetAnimatedValue ================================ */
-/* GUESS: name. Material's engine vtable +0x1c, SetAnimatedValue (as swvObject3D_SetAnimatedValue) for
-   the properties SWV_ANIMATED_MATERIAL names, each clamped as JSR-184 1.1, AnimationTrack says: ALPHA
-   0x100 (the diffuse colour's alpha) clamped to [0, 1], * 255 + 0.5 (swv_fmul, swv_fadd, swv_ffix) into
-   the byte +0x23; AMBIENT_COLOR 0x101, DIFFUSE_COLOR 0x105, EMISSIVE_COLOR 0x106, SPECULAR_COLOR 0x110,
-   the three floats to FUN_01022acc (each component clamped to [0, 1], into the colour at +0x1c, +0x20,
+/* GUESS: name. Material's engine vtable +0x1c, SetAnimatedValue (as swvObject3D_SetAnimatedValue) for the
+   properties SWV_ANIMATED_MATERIAL names, each clamped as JSR-184 1.1, AnimationTrack says: ALPHA 0x100
+   (the diffuse colour's alpha) clamped to [0, 1], * 255 + 0.5 (swv_fmul, swv_fadd, swv_ffix) into the byte
+   +0x23; AMBIENT_COLOR 0x101, DIFFUSE_COLOR 0x105, EMISSIVE_COLOR 0x106, SPECULAR_COLOR 0x110, the three
+   floats to swv_ColourFromFloats (each component clamped to [0, 1], into the colour at +0x1c, +0x20,
    +0x24, +0x28); SHININESS 0x10f clamped to [0, 128] into +0x30; any other to
    swvObject3D_SetAnimatedValue. Evidence: 0x010223f0 - 0x010224f4 (the `cmp` / `sub` chain on the
-   property, swv_fcmp_c / swv_fcmp_b against 0, 1.0 and 128.0 (0x43000000), `strb` +0x23, `str` +0x30,
-   `bl 0x01022acc`, `bl 0x010224fc`). */
+   property, swv_fcmp_c / swv_fcmp_b against 0, 1.0 and 128.0 (0x43000000), `strb` +0x23, `str` +0x30, `bl
+   0x01022acc`, `bl 0x010224fc`). */
 void swvMaterial_SetAnimatedValue(int param_1,uint param_2,uint param_3,uint *param_4)
 
 {
@@ -28356,7 +28356,7 @@ LAB_010224e8:
       }
     }
   }
-  FUN_01022acc(iVar4,param_2,param_3,puVar2);
+  swv_ColourFromFloats((uint8 *)iVar4,param_2,param_3,(uint32)puVar2);
   return;
 }
 
@@ -28381,15 +28381,15 @@ void swvObject3D_SetAnimatedValue(uint8 *object,int32 property,int32 components,
 /* A routine Ghidra had no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it),
    reached through slot +0x1c of the Texture2D's first engine vtable, 0x01001F10; written from its
    disassembly (0x01022500 - 0x01022518). GUESS: name. The Texture2D's SetAnimatedValue (as
-   swvObject3D_SetAnimatedValue): COLOR 0x102, the three floats to FUN_01022acc (each component clamped
-   to [0, 1], as JSR-184 1.1, AnimationTrack.COLOR) into the blend colour at +0x24; any other to
-   swvTransformable_SetAnimatedValue (both tail jumps). Evidence: `sub ip, r1, #0x100` / `subs ip, ip,
-   #2` / `ldmeq r3, {r1, r2, ip}` / `addeq r0, r0, #0x24` / `beq 0x01022acc`, `bne 0x01022694`. */
+   swvObject3D_SetAnimatedValue): COLOR 0x102, the three floats to swv_ColourFromFloats (each component
+   clamped to [0, 1], as JSR-184 1.1, AnimationTrack.COLOR) into the blend colour at +0x24; any other to
+   swvTransformable_SetAnimatedValue (both tail jumps). Evidence: `sub ip, r1, #0x100` / `subs ip, ip, #2`
+   / `ldmeq r3, {r1, r2, ip}` / `addeq r0, r0, #0x24` / `beq 0x01022acc`, `bne 0x01022694`. */
 void swvTexture2D_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values)
 
 {
   if (property == 0x102)
-    FUN_01022acc(object + 0x24,values[0],values[1],values[2]);
+    swv_ColourFromFloats(object + 0x24,values[0],values[1],values[2]);
   else
     swvTransformable_SetAnimatedValue(object,property,components,values);
 }
@@ -28398,14 +28398,14 @@ void swvTexture2D_SetAnimatedValue(uint8 *object,int32 property,int32 components
 /* A routine Ghidra had no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it),
    reached through slot +0x1c of the Background's first engine vtable, 0x01001FD4; written from its
    disassembly (0x0102251c - 0x010225d4). GUESS: name. The Background's SetAnimatedValue (as
-   swvObject3D_SetAnimatedValue): ALPHA 0x100 (the colour's alpha) clamped to [0, 1], * 255 + 0.5
-   (swv_fmul with FLOAT_255, swv_fadd, swv_ffix) into the byte +0x1f; COLOR 0x102, the three floats to
-   FUN_01022acc (into the colour at +0x1c; a tail jump); CROP 0x103, the four values into +0x2c .. +0x38
-   as they come (JSR-184 1.1, AnimationTrack.CROP clamps a negative width and height of a Background to
-   zero: differs from 1.1, GUESS: 1.0 behaviour); any other to swvObject3D_SetAnimatedValue (a tail
+   swvObject3D_SetAnimatedValue): ALPHA 0x100 (the colour's alpha) clamped to [0, 1], * 255 + 0.5 (swv_fmul
+   with FLOAT_255, swv_fadd, swv_ffix) into the byte +0x1f; COLOR 0x102, the three floats to
+   swv_ColourFromFloats (into the colour at +0x1c; a tail jump); CROP 0x103, the four values into +0x2c ..
+   +0x38 as they come (JSR-184 1.1, AnimationTrack.CROP clamps a negative width and height of a Background
+   to zero: differs from 1.1, GUESS: 1.0 behaviour); any other to swvObject3D_SetAnimatedValue (a tail
    jump). Evidence: `cmp r1, #0x100` / `beq`, `bl 0x0103f59c` (swv_fcmp_c) / `blo`, `bl 0x0103f534`
-   (swv_fcmp_b) / `ldrls` / `movhi`, `strb r0, [r5, #0x1f]`, `addeq r0, r5, #0x1c` / `beq 0x01022acc`,
-   `bne 0x010224fc`, the four `ldr` / `str` to +0x2c .. +0x38; the literal 0x010225d8, 255.0. */
+   (swv_fcmp_b) / `ldrls` / `movhi`, `strb r0, [r5, #0x1f]`, `addeq r0, r5, #0x1c` / `beq 0x01022acc`, `bne
+   0x010224fc`, the four `ldr` / `str` to +0x2c .. +0x38; the literal 0x010225d8, 255.0. */
 void swvBackground_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values)
 
 {
@@ -28421,7 +28421,7 @@ void swvBackground_SetAnimatedValue(uint8 *object,int32 property,int32 component
     object[0x1f] = (uint8)swv_ffix(swv_fadd(swv_fmul(alpha,FLOAT_255),0x3f000000));
   }
   else if (property == 0x102)
-    FUN_01022acc(object + 0x1c,values[0],values[1],values[2]);
+    swv_ColourFromFloats(object + 0x1c,values[0],values[1],values[2]);
   else if (property == 0x103) {
     *(uint32 *)(object + 0x2c) = values[0];
     *(uint32 *)(object + 0x30) = values[1];
@@ -28555,19 +28555,19 @@ void swvTransformable_SetAnimatedValue(uint8 *object,int32 property,int32 compon
 }
 
 /* ==== 0x010226FC  (file offset 0x226FC)  swvFog_SetAnimatedValue ===================================== */
-/* GUESS: name. The Fog's SetAnimatedValue (as swvObject3D_SetAnimatedValue): COLOR 0x102 to FUN_01022acc
-   (the colour bytes +0x1c; a tail jump), DENSITY 0x104 into +0x20 with one below 0 made 0 (JSR-184 1.1,
-   AnimationTrack.DENSITY: negative values clamped to zero), FAR_DISTANCE 0x107 into +0x28, NEAR_DISTANCE
-   0x10b into +0x24 (not clamped); any other property to swvObject3D_SetAnimatedValue (a tail jump).
-   Evidence: 0x010226fc - 0x01022778 (`subs ip, ip, #2` / `addeq r0, r5, #0x1c` / `beq 0x01022acc`, `cmp
-   r1, #0x104` / `bl 0x0103f59c` / `ldrhs r6, [r4]` / `str r6, [r5, #0x20]`, `subs ip, ip, #7` / `streq r0,
-   [r5, #0x28]`, `subs ip, ip, #0xb` / `streq r0, [r5, #0x24]` / `bne 0x010224fc`). Verified against the
-   binary under emulation (unicorn, callees stubbed): 6,000 cases, the same. */
+/* GUESS: name. The Fog's SetAnimatedValue (as swvObject3D_SetAnimatedValue): COLOR 0x102 to
+   swv_ColourFromFloats (the colour bytes +0x1c; a tail jump), DENSITY 0x104 into +0x20 with one below 0
+   made 0 (JSR-184 1.1, AnimationTrack.DENSITY: negative values clamped to zero), FAR_DISTANCE 0x107 into
+   +0x28, NEAR_DISTANCE 0x10b into +0x24 (not clamped); any other property to swvObject3D_SetAnimatedValue
+   (a tail jump). Evidence: 0x010226fc - 0x01022778 (`subs ip, ip, #2` / `addeq r0, r5, #0x1c` / `beq
+   0x01022acc`, `cmp r1, #0x104` / `bl 0x0103f59c` / `ldrhs r6, [r4]` / `str r6, [r5, #0x20]`, `subs ip,
+   ip, #7` / `streq r0, [r5, #0x28]`, `subs ip, ip, #0xb` / `streq r0, [r5, #0x24]` / `bne 0x010224fc`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 6,000 cases, the same. */
 void swvFog_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values)
 
 {
   if (property == 0x102)
-    FUN_01022acc(object + 0x1c,values[0],values[1],values[2]);
+    swv_ColourFromFloats(object + 0x1c,values[0],values[1],values[2]);
   else if (property == 0x104)
     *(uint32 *)(object + 0x20) = (swv_fcmp_c(values[0],0), !FLOAT_LT(values[0],0)) ? values[0] : 0;
   else if (property == 0x107)
@@ -28610,9 +28610,9 @@ void swvNode_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint
 }
 
 /* ==== 0x0102282C  (file offset 0x2282C)  swvLight_SetAnimatedValue =================================== */
-/* GUESS: name. The Light's SetAnimatedValue (as swvObject3D_SetAnimatedValue): COLOR 0x102 to FUN_01022acc
-   (the colour bytes +0x94), INTENSITY 0x109 into +0x98 (not clamped), SPOT_ANGLE 0x111 into +0x9c clamped
-   to [0, 90] and SPOT_EXPONENT 0x112 into +0xa0 clamped to [0, 128] (JSR-184 1.1,
+/* GUESS: name. The Light's SetAnimatedValue (as swvObject3D_SetAnimatedValue): COLOR 0x102 to
+   swv_ColourFromFloats (the colour bytes +0x94), INTENSITY 0x109 into +0x98 (not clamped), SPOT_ANGLE
+   0x111 into +0x9c clamped to [0, 90] and SPOT_EXPONENT 0x112 into +0xa0 clamped to [0, 128] (JSR-184 1.1,
    AnimationTrack.SPOT_ANGLE / SPOT_EXPONENT), then +0xa8 set (GUESS: the Light changed); any other
    property to swvNode_SetAnimatedValue (a tail jump; +0xa8 not set). Ghidra had pasted
    swvNode_SetAnimatedValue into it (ghidra_scripts/CreateHandWrittenFunctions.java marks the jump,
@@ -28620,15 +28620,15 @@ void swvNode_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint
    `bl 0x01022acc`, `subs ip, ip, #9` / `streq r0, [r5, #0x98]`, `subs ip, ip, #0x11` with r7 the literal
    90.0, `subs ip, ip, #0x12` / `mov r7, #0x43000000` / `bne 0x0102277c`, `bl 0x0103f59c` / `blo`, `bl
    0x0103f534` / `ldrls r6, [r4]` / `movhi r6, r7`, `str r6, [r5, #0xa0]` / `[r5, #0x9c]`, `mov r0, #1` /
-   `str r0, [r5, #0xa8]`). Verified against the binary under emulation (unicorn, callees stubbed):
-   6,000 cases, the same. */
+   `str r0, [r5, #0xa8]`). Verified against the binary under emulation (unicorn, callees stubbed): 6,000
+   cases, the same. */
 void swvLight_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values)
 
 {
   uint32 value = 0;
 
   if (property == 0x102)
-    FUN_01022acc(object + 0x94,values[0],values[1],values[2]);
+    swv_ColourFromFloats(object + 0x94,values[0],values[1],values[2]);
   else if (property == 0x109)
     *(uint32 *)(object + 0x98) = values[0];
   else if (property == 0x111) {
@@ -28775,57 +28775,34 @@ void swvRayIntersection_SetRay(uint8 *intersection,const uint32 *origin,const ui
   swv_Vec3Copy((uint32 *)(intersection + 0x40),copy);
 }
 
-/* ==== 0x01022ACC  (file offset 0x22ACC)  FUN_01022acc ================================================ */
-void FUN_01022acc(undefined1 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01022ACC  (file offset 0x22ACC)  swv_ColourFromFloats ======================================== */
+/* GUESS: name. Stores an animated colour (three float components) into the engine's colour word colour
+   (0x00RRGGBB in memory order blue, green, red, alpha byte untouched): each component clamped to [0, 1]
+   (JSR-184 1.1, AnimationTrack: colour components clamped to [0, 1]), * 255 + 0.5 and truncated (swv_fmul,
+   swv_fadd, swv_ffix), red into byte 2, green 1, blue 0. Callers: the SetAnimatedValue of Material
+   (AMBIENT, DIFFUSE, EMISSIVE, SPECULAR_COLOR), Background, Texture2D and Fog (tail jumps) and Light
+   (COLOR 0x102). Evidence: 0x01022acc - 0x01022bb0 (three runs of `bl 0x0103f59c` / `movlo r0, r8` (0),
+   `bl 0x0103f534` with 1.0 / `movls` / `movhi`, `bl 0x0103f604` with the literal 255.0 (0x01022bb4), `bl
+   0x0103eee8` with 0.5, `bl 0x0103f490`, `strb r0, [r4, #2]` / `#1` / `[r4]`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swv_ColourFromFloats(uint8 *colour,uint32 red,uint32 green,uint32 blue)
 
 {
-  undefined1 uVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  
-  uVar3 = FLOAT_255;
-  swv_fcmp_c(param_2,0);
-  if ((bool)in_CY) {
-    swv_fcmp_b(param_2,0x3f800000);
-    if ((bool)in_CY && !(bool)in_ZR) {
-      param_2 = 0x3f800000;
-    }
-  }
-  else {
-    param_2 = 0;
-  }
-  uVar2 = swv_fmul(param_2,uVar3);
-  uVar1 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
-  param_1[2] = uVar1;
-  swv_fcmp_c(param_3,0);
-  if ((bool)in_CY) {
-    swv_fcmp_b(param_3,0x3f800000);
-    if ((bool)in_CY && !(bool)in_ZR) {
-      param_3 = 0x3f800000;
-    }
-  }
-  else {
-    param_3 = 0;
-  }
-  uVar2 = swv_fmul(param_3,uVar3);
-  uVar1 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
-  param_1[1] = uVar1;
-  swv_fcmp_c(param_4,0);
-  if ((bool)in_CY) {
-    swv_fcmp_b(param_4,0x3f800000);
-    if ((bool)in_CY && !(bool)in_ZR) {
-      param_4 = 0x3f800000;
-    }
-  }
-  else {
-    param_4 = 0;
-  }
-  uVar3 = swv_fmul(param_4,uVar3);
-  uVar1 = swv_ffix(swv_fadd(uVar3,0x3f000000));   /* Ghidra had dropped it */
-  *param_1 = uVar1;
-  return;
+  if ((swv_fcmp_c(red,0), FLOAT_LT(red,0)))
+    red = 0;
+  else if ((swv_fcmp_b(red,0x3f800000), FLOAT_GT(red,0x3f800000)))
+    red = 0x3f800000;
+  colour[2] = (uint8)swv_ffix(swv_fadd(swv_fmul(red,FLOAT_255),0x3f000000));
+  if ((swv_fcmp_c(green,0), FLOAT_LT(green,0)))
+    green = 0;
+  else if ((swv_fcmp_b(green,0x3f800000), FLOAT_GT(green,0x3f800000)))
+    green = 0x3f800000;
+  colour[1] = (uint8)swv_ffix(swv_fadd(swv_fmul(green,FLOAT_255),0x3f000000));
+  if ((swv_fcmp_c(blue,0), FLOAT_LT(blue,0)))
+    blue = 0;
+  else if ((swv_fcmp_b(blue,0x3f800000), FLOAT_GT(blue,0x3f800000)))
+    blue = 0x3f800000;
+  colour[0] = (uint8)swv_ffix(swv_fadd(swv_fmul(blue,FLOAT_255),0x3f000000));
 }
 
 /* ==== 0x01022BB8  (file offset 0x22BB8)  swvNode_SetRenderingEnableValue ============================= */

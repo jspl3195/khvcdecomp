@@ -903,7 +903,7 @@ void swvCamera_SetAnimatedValue(uint8 *object,int32 property,int32 components,ui
 void swvSprite3D_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x010229F0 GUESS: name, see swv21brew.c */
 void swv_ColourFromBytes(int32 *colour,uint32 red,uint32 green,uint32 blue);   /* 0x01022A6C GUESS: name, see swv21brew.c */
 void swvRayIntersection_SetRay(uint8 *intersection,const uint32 *origin,const uint32 *direction);   /* 0x01022A94 GUESS: name, see swv21brew.c */
-void FUN_01022acc(undefined1 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+void swv_ColourFromFloats(uint8 *colour,uint32 red,uint32 green,uint32 blue);   /* 0x01022ACC GUESS: name, see swv21brew.c */
 void swvNode_SetRenderingEnableValue(uint8 *node,int32 enable);   /* 0x01022BB8 GUESS: name, see swv21brew.c */
 void FUN_01022bfc(int *param_1,undefined4 param_2);
 int32 swvFixedMatrix_FromFloat(uint32 *fixed,const uint32 *matrix,int32 bits,int32 testVisible,int32 stopIfHidden);   /* 0x01022C5C GUESS: name, see swv21brew.c */
