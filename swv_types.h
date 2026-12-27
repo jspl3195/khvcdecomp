@@ -501,7 +501,7 @@ typedef struct SwvKeyframeSequence {
  * swvTransformable_GetTranslation .. swvTransformable_SetTransform. */
 
 /* ---- Node, the base of the scene-graph objects (no struct yet) ---------------------------------
- * The fields the alignment code reads (GUESS: the names; FUN_0100a02c, the Node alignment, JSR-184
+ * The fields the alignment code reads (GUESS: the names; swvNode_AlignOne, the Node alignment, JSR-184
  * 1.1 Node.align):
  *   +0x20             the Transformable component block (swv_types.h Transformable; swv_Vec3Negate
  *                     negates its translation)
@@ -512,7 +512,7 @@ typedef struct SwvKeyframeSequence {
  *                            given to Node.align, JSR-184 1.1 Node.setAlignment)
  *                       +0xc the y reference (swvNode_AlignmentReferenceY; NULL as for z)
  *                     A reference of -1: its node was destroyed (swvNode_ForgetAlignmentReference,
- *                     through the alignment reference trackers below); Node.align (FUN_0100a02c) then
+ *                     through the alignment reference trackers below); Node.align (swvNode_AlignOne) then
  *                     raises -1300 (GUESS: engine behaviour; 1.1 has no such case)
  *   +0x2c             the scope (JSR-184 1.1, Node.setScope; -1 from the constructor swvNode_Construct, as
  *                     the spec): swvNode_GetScope / swvNode_SetScope, the engine vtable +0x28 sets it;
@@ -524,7 +524,7 @@ typedef struct SwvKeyframeSequence {
  *                     swvNode_SameSceneGraph to the root, swvNode_HasAncestor / IsAncestorOf for an
  *                     ancestor)
  *   +0x34             the next sibling in its parent's child list (NULL: the last)
- *   +0x38             a Group's first child (swvGroup_ChildCount, swvGroup_NthChild, FUN_01003474)
+ *   +0x38             a Group's first child (swvGroup_ChildCount, swvGroup_NthChild, swvNode_AlignSubtree)
  *   +0x3c             the depth, a byte (0 for a root; 0xff: not cached or deeper than 254;
  *                     swvNode_Depth, swvNode_SetDepth)
  *   +0x3d             flags, a byte; bit 3 (0x8): the transform changed (FUN_01023d00 sets it on a node

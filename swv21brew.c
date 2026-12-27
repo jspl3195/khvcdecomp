@@ -508,7 +508,7 @@ float64 math_sin(float64 x)
    EDOM (set_errno) and gives the quiet NaN NAN_DOUBLE_HIGH_WORD:NAN_DOUBLE_LOW_WORD (0x01000854), without
    a floating-point exception. The same as kh.mod's math_sqrt (0x001009B8; kh_mod.c), compiled a little
    differently (the same calls in the same order), from which this rewrite is taken. Ghidra had read r2:r3
-   as two more parameters and returned r0 only. Called by FUN_0100a02c, FUN_0100e4e8,
+   as two more parameters and returned r0 only. Called by swvNode_AlignOne, FUN_0100e4e8,
    swv_QuaternionToAngleAxis, swvLightEntry_Set, FUN_010146c8, FUN_0101a89c, swv_QuaternionSlerp,
    swv_QuaternionLogDifference and swv_QuaternionFromMatrix. Verified against the binary under emulation
    (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap float_raise_exception stubbed): 100,000 cases
@@ -2210,32 +2210,33 @@ int32 swvM3GReader_CollectRoots(uint8 *reader)
   return idle;
 }
 
-/* ==== 0x01003474  (file offset 0x03474)  FUN_01003474 ================================================ */
-/* GUESS (not yet rewritten): the Node alignment of node param_1 and its subtree: FUN_0100a02c
-   (param_2 for the NULL references) when either target is not NONE (swvNode_AlignmentTargetZ / Y),
-   then the same for each child (+0x38 the first, +0x34 the next). */
-void FUN_01003474(int param_1,undefined4 param_2)
+/* ==== 0x01003474  (file offset 0x03474)  swvNode_AlignSubtree ======================================== */
+/* GUESS: name. The Node alignment of node and its subtree (JSR-184 1.1, Node.align: "aligns this node and
+   all its descendants"): swvNode_AlignOne with reference (used for the NULL alignment references) when
+   either target is not NONE (swvNode_AlignmentTargetZ, then swvNode_AlignmentTargetY only when z is NONE),
+   then the same for each child (+0x38 the first, +0x34 the next). swvNode_AlignValue reaches it with a
+   tail jump. Evidence: 0x01003474 - 0x010034c8 (`bl 0x01011a0c` / `cmp r0, #0x90` / `bne`, `bl 0x010119e8`
+   / `beq`, `bl 0x0100a02c`, `ldr r4, [r4, #0x38]`, `bl 0x01003474` / `ldr r4, [r4, #0x34]`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its
+   round, the same. */
+void swvNode_AlignSubtree(uint8 *node,uint8 *reference)
 
 {
-  int iVar1;
-  
-  iVar1 = swvNode_AlignmentTargetZ((uint8 *)param_1);   /* Ghidra had dropped it */
-  if ((iVar1 != 0x90) || (iVar1 = swvNode_AlignmentTargetY((uint8 *)param_1), iVar1 != 0x90)) {
-    FUN_0100a02c(param_1,param_2);
-  }
-  for (iVar1 = *(int *)(param_1 + 0x38); iVar1 != 0; iVar1 = *(int *)(iVar1 + 0x34)) {
-    FUN_01003474(iVar1,param_2);
-  }
-  return;
+  uint8 *child;
+
+  if (swvNode_AlignmentTargetZ(node) != 0x90 || swvNode_AlignmentTargetY(node) != 0x90)
+    swvNode_AlignOne(node,reference);
+  for (child = *(uint8 **)(node + 0x38); child != NULL; child = *(uint8 **)(child + 0x34))
+    swvNode_AlignSubtree(child,reference);
 }
 
 /* ==== 0x010034CC  (file offset 0x034CC)  swvNode_AlignValue ========================================== */
 /* JSR-184 1.1, Node.align(reference) on the node node: a NULL reference is the node itself; otherwise
    error -1301 (IllegalArgumentException) unless it is in the node's scene graph (swvNode_SameSceneGraph);
-   then FUN_01003474's work on the node and its children (FUN_0100a02c for each aligned node, with the
-   reference), a tail jump in the binary (Ghidra had repeated its code here). Only the BREW wrapper
-   swvNode_Align (slot 42) calls it. Evidence: 0x010034cc - 0x01003504 (`movs r4, r1` / `moveq r4, r5`, `bl
-   0x01012508` with r0 the reference, r1 the node, `bleq` -1301, `mov r1, r4` / `mov r0, r5` / `b
+   then swvNode_AlignSubtree's work on the node and its children (swvNode_AlignOne for each aligned node,
+   with the reference), a tail jump in the binary (Ghidra had repeated its code here). Only the BREW
+   wrapper swvNode_Align (slot 42) calls it. Evidence: 0x010034cc - 0x01003504 (`movs r4, r1` / `moveq r4,
+   r5`, `bl 0x01012508` with r0 the reference, r1 the node, `bleq` -1301, `mov r1, r4` / `mov r0, r5` / `b
    0x01003474`). */
 void swvNode_AlignValue(uint8 *node,uint8 *reference)
 
@@ -2244,7 +2245,7 @@ void swvNode_AlignValue(uint8 *node,uint8 *reference)
     reference = node;
   else if (swvNode_SameSceneGraph(reference,node) == 0)
     swv_Throw(INTEGER_MINUS_1301);
-  FUN_01003474((int)node,(undefined4)reference);
+  swvNode_AlignSubtree(node,reference);
 }
 
 /* ==== 0x0100350C  (file offset 0x0350C)  FUN_0100350c ================================================ */
@@ -2321,13 +2322,13 @@ void FUN_0100350c(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
    is read once: the binary reloads it from +0x20 before each store, and nothing between changes it. Ghidra
    had added three arguments (r1 .. r3, not read). Callers: the Transformable setters
    (swvTransformable_PostRotateQuaternion, swvTransformable_PreRotateQuaternion, FUN_01006b38,
-   FUN_0101d974, FUN_01020d0c, FUN_01022140, FUN_0102282c (twice), FUN_01022bfc, FUN_01023944,
-   FUN_010239a4, FUN_01025c8c). Evidence: 0x01003604 - 0x0100369c (`ldr r0, [r0, #0x20]` / `ldr r5, [r0,
-   #0x28]`, `mov r0, #0x70` / `bl 0x0102cc00` / `movs r3, r0` / `beq`, the nine `str r1, [r3, #N]` of 0,
-   `str r1, [r3, #0x24]` (1.0), `str r1, [r0, #0x6c]` (0x20), `str r3, [r4, #0x20]`, the three 1.0 at +0xc
-   .. +0x14, `str r5, [r0, #0x28]`, `add r0, r0, #0x2c` / `bl 0x01012568`, `mov r0, #4` / `strb r0, [r4,
-   #0x1c]`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
-   the others of its round, the same. */
+   FUN_0101d974, FUN_01020d0c, swvTransformable_SetOrientationQuaternion, FUN_0102282c (twice),
+   FUN_01022bfc, FUN_01023944, FUN_010239a4, FUN_01025c8c). Evidence: 0x01003604 - 0x0100369c (`ldr r0,
+   [r0, #0x20]` / `ldr r5, [r0, #0x28]`, `mov r0, #0x70` / `bl 0x0102cc00` / `movs r3, r0` / `beq`, the
+   nine `str r1, [r3, #N]` of 0, `str r1, [r3, #0x24]` (1.0), `str r1, [r0, #0x6c]` (0x20), `str r3, [r4,
+   #0x20]`, the three 1.0 at +0xc .. +0x14, `str r5, [r0, #0x28]`, `add r0, r0, #0x2c` / `bl 0x01012568`,
+   `mov r0, #4` / `strb r0, [r4, #0x1c]`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
 void swvTransformable_UnshareComponents(uint8 *transformable)
 
 {
@@ -3547,7 +3548,7 @@ int32 swvM3GReader_InitObjectTable(uint8 *reader)
    matrix (made identity with swv_Matrix4ConstructIdentity), the target's into matrix; matrix inverted
    (swv_Matrix4Invert, error -1000 ArithmeticException when it is singular, as the spec) and multiplied by
    the stack one (swv_Matrix4PostMultiply). swvNode_GetTransformToValue is the boolean getTransformTo on
-   it; the others: the alignment (FUN_0100a02c), the bone matrices (swvSkinnedMesh_BoneMatrix,
+   it; the others: the alignment (swvNode_AlignOne), the bone matrices (swvSkinnedMesh_BoneMatrix,
    FUN_01002cc8), the pick (FUN_010166a4, FUN_01018c58) and swvGraphics3D_BindWorld (the camera and the
    lights). Evidence: 0x010048e4 - 0x01004a60 (`movs r7, r0` / `cmpne r5, #0` / `beq`, `bl 0x01012568`,
    `cmp r7, r5` / `moveq r0, r7`, `ldr r1, [r5, #4]` / `ldr r2, [r1, #4]` / `blx r1` / `cmp r0, #0x16`,
@@ -8818,216 +8819,164 @@ uint * FUN_01009eac(int param_1,int param_2,int *param_3)
   return puVar9;
 }
 
-/* ==== 0x0100A02C  (file offset 0x0A02C)  FUN_0100a02c ================================================ */
-/* (not yet rewritten) the alignment of one aligned node param_1 (JSR-184 1.1, Node.align); param_2 is the
-   reference given to Node.align (the node align was called on when that was NULL), used where an alignment
-   reference is NULL (JSR-184 1.1, Node.setAlignment). The targets come from swvNode_AlignmentTargetZ (z)
-   and swvNode_AlignmentTargetY (y), the references from swvNode_AlignmentReferenceZ / Y; error -1300
-   (IllegalStateException) for a reference of -1 (a destroyed reference node:
-   swvNode_ForgetAlignmentReference; GUESS: engine behaviour, 1.1 has no such case), the node itself, a
-   reference with no path to the node's parent (swvNode_TransformTo gives 0: another scene graph, and so
-   also any aligned node without a parent) or a descendant of the node (swvNode_IsAncestorOf), the 1.1
-   IllegalStateExceptions for a node aligned to itself or its descendant and for a reference in another
-   scene graph. The reference's transform is taken to the node's parent and then by the node's +0x20
-   (swv_Vec3Negate, swv_Matrix4ConstructTranslation; GUESS: the T component alone, as the spec's frame A).
-   With one target NONE (0x90) the shortest rotation taking the other axis (z, or y) to its target vector
-   (GUESS: a quaternion from the cross product with that axis, as the spec's single-axis case); with both,
-   the z vector (swvNode_AlignmentVector of the z reference's matrix relative to the node, normalised by
-   swv_Vec3NormalizeFloat) is kept and y is made perpendicular to it (cross products, swv_Vec3Cross), z
-   first as 1.1 says. Before: param_2 had been read as the parent. */
-void FUN_0100a02c(int param_1,int param_2)
+/* ==== 0x0100A02C  (file offset 0x0A02C)  swvNode_AlignOne ============================================ */
+/* The alignment of one aligned node node (JSR-184 1.1, Node.align); reference is the reference given to
+   Node.align (the node align was called on when that was NULL), used where an alignment reference is NULL
+   (JSR-184 1.1, Node.setAlignment). The targets come from swvNode_AlignmentTargetZ (z) and
+   swvNode_AlignmentTargetY (y), the references from swvNode_AlignmentReferenceZ / Y; error -1300
+   (IllegalStateException, swv_Throw, which does not return) for a reference of -1 (a destroyed reference
+   node: swvNode_ForgetAlignmentReference; GUESS: engine behaviour, 1.1 has no such case), the node itself,
+   a reference with no path to the node's parent (swvNode_TransformTo gives NULL: another scene graph, and
+   so also any aligned node without a parent) or, when the path ends at the parent, a descendant of the
+   node (swvNode_IsAncestorOf): the 1.1 IllegalStateExceptions for a node aligned to itself or its
+   descendant and for a reference in another scene graph. Each reference's transform to the node's parent
+   is pre-multiplied by the translation by minus the node's translation (its component block +0x20, its
+   first three words; swv_Vec3Negate, swv_Matrix4ConstructTranslation): the frame A of the spec, the T
+   component alone. Both targets set: the z and y target vectors (swvNode_AlignmentVector, normalized by
+   swv_Vec3NormalizeFloat; the y reference's matrix the z's when they are the same node, swv_Matrix4Assign)
+   give x = y x z (normalized) and y = z x x (swv_Vec3Cross), z kept, as 1.1 says; the orientation is the
+   quaternion of the matrix with those columns (swv_QuaternionFromMatrix; the stack matrix has the
+   classification word 1). One target NONE (0x90): the other axis's (z when set, else y) target vector v;
+   the quaternion (axis x v, |v| + v's z or y), the shortest rotation taking the axis to v (half-angle
+   form; |v| by swv_fmul / swv_fadd / math_sqrt). Either way it is copied over the identity the routine
+   starts with (swv_Vec4Copy), normalized (swv_QuaternionNormalize) and set
+   (swvTransformable_SetOrientationQuaternion). Called by swvNode_AlignSubtree. Evidence: 0x0100a02c -
+   0x0100a468 (`bl 0x01011a0c` / `bl 0x010119e8`, `str r0, [sp, #0x150]` 1.0, `cmp r7, #0x90` / `cmpne r8,
+   #0x90` / `beq`, `bl 0x0102c7a8` / `bl 0x01029650`, `cmn r6, #1` / `cmnne r5, #1` / `bleq 0x0102f7e0`,
+   `bl 0x010048e4` / `cmp r0, #0` / `cmpne r6, r4` / `ldr r1, [r4, #0x30]` / `cmp r1, r0` / `bl
+   0x01013ab0`, `bl 0x0101749c`, `cmp r5, r6` / `bl 0x01027acc`, `bl 0x0100f350` / `bl 0x010263e8`, `bl
+   0x0102c6b4` twice, the stores to sp + 0x10 .. 0x50 / `bl 0x01028030`; `subs r5, r7, #0x90` / `movne r8,
+   r7`, `bl 0x0103f604` / `bl 0x0103eee8` / `bl 0x01000810`, `eor r0, r0, #0x80000000`, `bl 0x01027a30` /
+   `bl 0x01015128` / `bl 0x01022140`). Before: the both-targets matrix came out of Ghidra scrambled (its
+   stack slots reused), and param_2 had been read as the parent. Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void swvNode_AlignOne(uint8 *node,uint8 *reference)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  undefined4 uVar6;
-  undefined4 uVar7;
-  uint *puVar8;
-  uint local_178;
-  undefined4 local_174;
-  undefined4 local_170;
-  undefined4 local_16c;
-  uint local_168;
-  undefined4 local_164;
-  undefined4 local_160;
-  undefined4 local_15c;
-  undefined4 local_158;
-  undefined4 local_154;
-  undefined4 local_150;
-  undefined4 local_14c;
-  undefined4 local_148;
-  undefined4 local_144;
-  undefined4 local_140;
-  undefined4 uStack_13c;
-  undefined4 uStack_138;
-  undefined4 uStack_134;
-  undefined4 local_130;
-  undefined4 local_12c;
-  undefined4 local_128;
-  uint local_124;
-  undefined4 local_120;
-  undefined4 local_11c;
-  undefined4 local_118;
-  undefined4 local_114;
-  undefined4 local_110;
-  undefined4 uStack_10c;
-  undefined4 uStack_108;
-  undefined4 local_104;
-  undefined1 auStack_100 [20];
-  uint local_ec [3];
-  uint local_e0;
-  uint local_dc;
-  undefined4 local_d8;
-  uint local_d4;
-  uint local_d0;
-  uint local_cc;
-  uint local_c8;
-  uint local_c4;
-  uint local_c0;
-  undefined1 auStack_bc [56];
-  undefined1 auStack_84 [12];
-  undefined1 auStack_78 [68];
-  undefined4 local_34;
-  undefined4 local_30;
-  undefined4 local_2c;
-  undefined4 local_28;
-  
-  puVar8 = &local_178;
-  iVar1 = swvNode_AlignmentTargetZ((uint8 *)param_1);   /* Ghidra had dropped it */
-  iVar2 = swvNode_AlignmentTargetY((uint8 *)param_1);
-  uVar6 = INTEGER_MINUS_1300;
-  local_34 = 0;
-  local_30 = 0;
-  local_2c = 0;
-  local_28 = 0x3f800000;
-  if (iVar1 == 0x90 || iVar2 == 0x90) {
-    swv_Vec3Negate((uint32 *)auStack_84,(const uint32 *)(*(undefined4 *)(param_1 + 0x20)));
-    swv_Matrix4ConstructTranslation((uint32 *)auStack_78,(const uint32 *)auStack_84);
-    if (iVar1 == 0x90) {
-      iVar4 = (int)swvNode_AlignmentReferenceY((uint8 *)param_1);
-    }
+  int32 zTarget = swvNode_AlignmentTargetZ(node);
+  int32 yTarget = swvNode_AlignmentTargetY(node);
+  uint32 quaternion[4];
+  uint32 negated[3];
+  uint32 translation[17];
+  uint32 zMatrix[17];
+  uint32 yMatrix[17];
+  uint32 matrix[17];
+  uint32 result[4];
+  uint32 z[3];
+  uint32 y[3];
+  uint32 x[3];
+  uint32 vector[3];
+  uint32 axis[3];
+  uint32 square;
+  uint32 sum;
+  uint32 length;
+  uint32 component;
+  uint8 *zReference;
+  uint8 *yReference;
+  uint8 *root;
+  int32 hasZ;
+
+  quaternion[0] = 0;
+  quaternion[1] = 0;
+  quaternion[2] = 0;
+  quaternion[3] = 0x3f800000;
+  if (zTarget != 0x90 && yTarget != 0x90) {
+    swv_Vec3Negate(negated,*(const uint32 **)(node + 0x20));
+    swv_Matrix4ConstructTranslation(translation,negated);
+    zReference = swvNode_AlignmentReferenceZ(node);
+    yReference = swvNode_AlignmentReferenceY(node);
+    if (zReference == (uint8 *)-1 || yReference == (uint8 *)-1)
+      swv_Throw(INTEGER_MINUS_1300);
+    if (zReference == NULL)
+      zReference = reference;
+    if (yReference == NULL)
+      yReference = reference;
+    swv_Matrix4ConstructIdentity(zMatrix);
+    root = swvNode_TransformTo(zReference,*(uint8 **)(node + 0x30),zMatrix);
+    if (root == NULL || zReference == node ||
+        (*(uint8 **)(node + 0x30) == root && swvNode_IsAncestorOf(node,zReference) != 0))
+      swv_Throw(INTEGER_MINUS_1300);
+    swv_Matrix4PreMultiply(zMatrix,translation);
+    swv_Matrix4ConstructIdentity(yMatrix);
+    if (yReference == zReference)
+      swv_Matrix4Assign(yMatrix,zMatrix);
     else {
-      iVar4 = (int)swvNode_AlignmentReferenceZ((uint8 *)param_1);   /* Ghidra had dropped it */
-      iVar2 = iVar1;
+      root = swvNode_TransformTo(yReference,*(uint8 **)(node + 0x30),yMatrix);
+      if (root == NULL || yReference == node ||
+          (*(uint8 **)(node + 0x30) == root && swvNode_IsAncestorOf(node,yReference) != 0))
+        swv_Throw(INTEGER_MINUS_1300);
+      swv_Matrix4PreMultiply(yMatrix,translation);
     }
-    if (iVar4 == -1) {
-      swv_Throw(uVar6);
-    }
-    if (iVar4 == 0) {
-      iVar4 = param_2;
-    }
-    swv_Matrix4ConstructIdentity((uint32 *)auStack_bc);   /* Ghidra had added 0x3f (r1, not read) */
-    iVar3 = (int)swvNode_TransformTo((uint8 *)iVar4,*(uint8 **)(param_1 + 0x30),(uint32 *)auStack_bc);
-    if ((iVar3 == 0 || iVar4 == param_1) ||
-       ((*(int *)(param_1 + 0x30) == iVar3 &&
-        (iVar4 = swvNode_IsAncestorOf((uint8 *)param_1,(uint8 *)iVar4), iVar4 != 0)))) {
-      swv_Throw(uVar6);
-    }
-    swv_Matrix4PreMultiply((uint32 *)auStack_bc,(const uint32 *)auStack_78);
-    swvNode_AlignmentVector((uint32 *)&local_c8,(uint8 *)param_1,(uint32 *)auStack_bc,iVar2);
-    uVar6 = swv_fmul(local_c8);
-    uVar7 = swv_fmul(local_c4);
-    uVar6 = swv_fadd(uVar7,uVar6);
-    uVar7 = swv_fmul(local_c0);
-    uVar6 = swv_d2f(math_sqrt(swv_f2d(swv_fadd(uVar7,uVar6))));
-    if (iVar1 == 0x90) {
-      local_ec[2] = local_c8 ^ 0x80000000;
-      local_ec[1] = 0;
-      puVar8 = local_ec;
-      local_ec[0] = local_c0;
-      local_c0 = local_c4;
-    }
-    else {
-      local_e0 = local_c4 ^ 0x80000000;
-      local_dc = local_c8;
-      local_d8 = 0;
-      puVar8 = &local_e0;
-    }
-    local_d4 = *puVar8;
-    local_d0 = puVar8[1];
-    local_cc = puVar8[2];
-    local_d8 = swv_fadd(uVar6,local_c0);
-    local_ec[2] = local_d4;
-    local_e0 = local_d0;
-    local_dc = local_cc;
-    puVar8 = local_ec + 2;
+    swvNode_AlignmentVector(z,node,zMatrix,zTarget);
+    swv_Vec3NormalizeFloat(z);
+    swvNode_AlignmentVector(y,node,yMatrix,yTarget);
+    swv_Vec3NormalizeFloat(y);
+    swv_Vec3Cross(x,y,z);
+    swv_Vec3NormalizeFloat(x);
+    swv_Vec3Cross(y,z,x);
+    /* the rotation matrix with the columns x, y, z (and the classification word 1, general) */
+    matrix[0] = x[0];
+    matrix[1] = x[1];
+    matrix[2] = x[2];
+    matrix[3] = 0;
+    matrix[4] = y[0];
+    matrix[5] = y[1];
+    matrix[6] = y[2];
+    matrix[7] = 0;
+    matrix[8] = z[0];
+    matrix[9] = z[1];
+    matrix[10] = z[2];
+    matrix[11] = 0;
+    matrix[12] = 0;
+    matrix[13] = 0;
+    matrix[14] = 0;
+    matrix[15] = 0x3f800000;
+    matrix[16] = 1;
+    swv_QuaternionFromMatrix(result,matrix);
   }
   else {
-    swv_Vec3Negate((uint32 *)auStack_84,(const uint32 *)(*(undefined4 *)(param_1 + 0x20)));
-    swv_Matrix4ConstructTranslation((uint32 *)auStack_78,(const uint32 *)auStack_84);
-    iVar3 = (int)swvNode_AlignmentReferenceZ((uint8 *)param_1);
-    iVar4 = (int)swvNode_AlignmentReferenceY((uint8 *)param_1);
-    if (iVar3 == -1 || iVar4 == -1) {
-      swv_Throw(uVar6);
-    }
-    if (iVar3 == 0) {
-      iVar3 = param_2;
-    }
-    if (iVar4 == 0) {
-      iVar4 = param_2;
-    }
-    swv_Matrix4ConstructIdentity((uint32 *)auStack_bc);   /* Ghidra had added 0x3f (r1, not read) */
-    iVar5 = (int)swvNode_TransformTo((uint8 *)iVar3,*(uint8 **)(param_1 + 0x30),(uint32 *)auStack_bc);
-    if ((iVar5 == 0 || iVar3 == param_1) ||
-       ((*(int *)(param_1 + 0x30) == iVar5 &&
-        (iVar5 = swvNode_IsAncestorOf((uint8 *)param_1,(uint8 *)iVar3), iVar5 != 0)))) {
-      swv_Throw(uVar6);
-    }
-    swv_Matrix4PreMultiply((uint32 *)auStack_bc,(const uint32 *)auStack_78);
-    swv_Matrix4ConstructIdentity((uint32 *)auStack_100);   /* Ghidra had added 0x3f (r1, not read) */
-    if (iVar4 == iVar3) {
-      swv_Matrix4Assign((uint32 *)auStack_100,(const uint32 *)auStack_bc);
+    swv_Vec3Negate(negated,*(const uint32 **)(node + 0x20));
+    swv_Matrix4ConstructTranslation(translation,negated);
+    hasZ = zTarget != 0x90;
+    if (hasZ)
+      yTarget = zTarget;
+    zReference = hasZ ? swvNode_AlignmentReferenceZ(node) : swvNode_AlignmentReferenceY(node);
+    if (zReference == (uint8 *)-1)
+      swv_Throw(INTEGER_MINUS_1300);
+    if (zReference == NULL)
+      zReference = reference;
+    swv_Matrix4ConstructIdentity(zMatrix);
+    root = swvNode_TransformTo(zReference,*(uint8 **)(node + 0x30),zMatrix);
+    if (root == NULL || zReference == node ||
+        (*(uint8 **)(node + 0x30) == root && swvNode_IsAncestorOf(node,zReference) != 0))
+      swv_Throw(INTEGER_MINUS_1300);
+    swv_Matrix4PreMultiply(zMatrix,translation);
+    swvNode_AlignmentVector(vector,node,zMatrix,yTarget);
+    square = swv_fmul(vector[0],vector[0]);
+    sum = swv_fadd(swv_fmul(vector[1],vector[1]),square);
+    sum = swv_fadd(swv_fmul(vector[2],vector[2]),sum);
+    length = swv_d2f(math_sqrt(swv_f2d(sum)));
+    component = zTarget == 0x90 ? vector[1] : vector[2];
+    if (hasZ) {
+      /* z x vector: (-vy, vx, 0) */
+      axis[0] = vector[1] ^ 0x80000000;
+      axis[1] = vector[0];
+      axis[2] = 0;
     }
     else {
-      iVar3 = (int)swvNode_TransformTo((uint8 *)iVar4,*(uint8 **)(param_1 + 0x30),(uint32 *)auStack_100);
-      if ((iVar3 == 0 || iVar4 == param_1) ||
-         ((*(int *)(param_1 + 0x30) == iVar3 &&
-          (iVar4 = swvNode_IsAncestorOf((uint8 *)param_1,(uint8 *)iVar4), iVar4 != 0))))
-      {
-        swv_Throw(uVar6);
-      }
-      swv_Matrix4PreMultiply((uint32 *)auStack_100,(const uint32 *)auStack_78);
+      /* y x vector: (vz, 0, -vx) */
+      axis[0] = vector[2];
+      axis[1] = 0;
+      axis[2] = vector[0] ^ 0x80000000;
     }
-    swvNode_AlignmentVector((uint32 *)&uStack_10c,(uint8 *)param_1,(uint32 *)auStack_bc,iVar1);
-    swv_Vec3NormalizeFloat((uint32 *)&uStack_10c);
-    swvNode_AlignmentVector((uint32 *)&local_118,(uint8 *)param_1,(uint32 *)auStack_100,iVar2);
-    swv_Vec3NormalizeFloat((uint32 *)&local_118);
-    swv_Vec3Cross((uint32 *)&local_124,(const uint32 *)&local_118,(const uint32 *)&uStack_10c);
-    swv_Vec3NormalizeFloat((uint32 *)&local_124);
-    swv_Vec3Cross((uint32 *)&local_130,(const uint32 *)&uStack_10c,(const uint32 *)&local_124);
-    local_150 = local_128;
-    local_118 = local_130;
-    local_178 = local_124;
-    local_114 = local_12c;
-    local_174 = local_120;
-    local_110 = local_128;
-    local_170 = local_11c;
-    local_16c = 0;
-    local_168 = local_124;
-    local_158 = local_130;
-    local_164 = local_120;
-    local_148 = uStack_10c;
-    local_160 = local_11c;
-    local_128 = 1;
-    local_14c = 0;
-    local_144 = uStack_108;
-    local_154 = local_12c;
-    local_140 = local_104;
-    uStack_13c = 0;
-    uStack_138 = 0;
-    uStack_134 = 0;
-    local_130 = 0;
-    local_12c = 0x3f800000;
-    local_15c = 0;
-    swv_QuaternionFromMatrix((uint32 *)&local_178,(const uint32 *)&local_168);
+    result[0] = axis[0];
+    result[1] = axis[1];
+    result[2] = axis[2];
+    result[3] = swv_fadd(length,component);
   }
-  swv_Vec4Copy(&local_34,puVar8);
-  swv_QuaternionNormalize((uint32 *)&local_34);
-  FUN_01022140(param_1,&local_34);
-  return;
+  swv_Vec4Copy(quaternion,result);
+  swv_QuaternionNormalize(quaternion);
+  swvTransformable_SetOrientationQuaternion(node,quaternion);
 }
 
 /* ==== 0x0100A470  (file offset 0x0A470)  FUN_0100a470 ================================================ */
@@ -12491,7 +12440,7 @@ void swv_QuaternionToAngleAxis(const uint32 *quaternion,uint32 *axis,uint32 *ang
    Z_AXIS (0x94) words 8 - 10; NONE (0x90) or any other value 0, 0, 0. node, the node being aligned
    (what every caller passes in r1), is not read: the body starts with `mov r1, #0`. Evidence:
    0x0100f350 - 0x0100f3c8 (`sub r3, r3, #0x90` / `cmp r3, #4` / `addls pc, pc, r3, lsl #2`). Only
-   FUN_0100a02c (the Node alignment, Node.align) calls it, for the z and the y target. */
+   swvNode_AlignOne (the Node alignment, Node.align) calls it, for the z and the y target. */
 void swvNode_AlignmentVector(uint32 *out,uint8 *node,const uint32 *matrix,int32 target)
 
 {
@@ -14682,7 +14631,7 @@ int32 swvNode_AlignmentTargetY(const uint8 *node)
    alignment block's (+0x24) +8, or NULL when it has no block (the 1.1 default (NONE, null)). NULL
    stands for the reference given to Node.align (JSR-184 1.1, Node.setAlignment; before: read as the
    node's parent); -1 is a destroyed reference node (swvNode_ForgetAlignmentReference), which
-   FUN_0100a02c treats as an error. Evidence: 0x010119fc - 0x01011a08 (`ldr r0, [r0, #0x24]`, `cmp r0,
+   swvNode_AlignOne treats as an error. Evidence: 0x010119fc - 0x01011a08 (`ldr r0, [r0, #0x24]`, `cmp r0,
    #0`, `ldrne r0, [r0, #8]`). The z target is swvNode_AlignmentTargetZ (the block's +0). */
 uint8 *swvNode_AlignmentReferenceZ(const uint8 *node)
 
@@ -16537,8 +16486,8 @@ int32 swvAnimationController_IsActive(const uint8 *controller,int32 worldTime)
    call; Ghidra had repeated that routine's loop here). Callers: swvGroup_AddChildValue (JSR-184 1.1,
    Group.addChild: the child must not be an ancestor of the group), swvSkinnedMesh_SetSkeleton (GUESS the
    SkinnedMesh skeleton: not an ancestor of the mesh), swvNode_TransformTo (Node.getTransformTo),
-   FUN_0100a02c (Node.align: a node aligned to its descendant). Evidence: 0x01013ab0 - 0x01013ac4 (`mov r2,
-   r0`, `movs r0, r1`, `movne r1, r2` / `bne 0x01013ac8`, `moveq r0, #0` / `bx lr`). */
+   swvNode_AlignOne (Node.align: a node aligned to its descendant). Evidence: 0x01013ab0 - 0x01013ac4 (`mov
+   r2, r0`, `movs r0, r1`, `movne r1, r2` / `bne 0x01013ac8`, `moveq r0, #0` / `bx lr`). */
 int32 swvNode_IsAncestorOf(const uint8 *ancestor,const uint8 *node)
 
 {
@@ -17827,17 +17776,17 @@ void swv_QuaternionNormalize(uint32 *quaternion)
 }
 
 /* ==== 0x010151F0  (file offset 0x151F0)  swvNode_ForgetAlignmentReference ============================ */
-/* GUESS: name. Makes the node node forget the alignment reference reference, a node being destroyed or
-   the node leaving its tracker: in node's alignment block (+0x24; nothing without one) the z reference
-   (+8) and the y reference (+0xc) equal to reference are set to -1, which Node.align (FUN_0100a02c) then
+/* GUESS: name. Makes the node node forget the alignment reference reference, a node being destroyed or the
+   node leaving its tracker: in node's alignment block (+0x24; nothing without one) the z reference (+8)
+   and the y reference (+0xc) equal to reference are set to -1, which Node.align (swvNode_AlignOne) then
    refuses with -1300 (SWVE_ILLEGAL_STATE). -1 is not NULL, which would stand for the reference given to
-   Node.align (JSR-184 1.1, Node.setAlignment): a destroyed reference does not fall back to it. JSR-184
-   1.1 has no such case (a Java node cannot be freed while another refers to it): engine behaviour
-   (GUESS). Called by swvAlignmentTracker_RemoveNode and swvAlignmentTracker_Clear (swv_types.h, the
-   alignment reference trackers). The block is read again before the y test. No result (r0 is left the
-   block; no caller reads it). Evidence: 0x010151f0 - 0x0101521c (`ldr r2, [r0, #0x24]` / `cmp r2, #0` /
-   `bxeq lr`, `mvn r12, #0`, `cmp r3, r1` / `streq r12, [r2, #8]`, `ldr r0, [r0, #0x24]`, `cmp r2, r1` /
-   `streq r12, [r0, #0xc]`). */
+   Node.align (JSR-184 1.1, Node.setAlignment): a destroyed reference does not fall back to it. JSR-184 1.1
+   has no such case (a Java node cannot be freed while another refers to it): engine behaviour (GUESS).
+   Called by swvAlignmentTracker_RemoveNode and swvAlignmentTracker_Clear (swv_types.h, the alignment
+   reference trackers). The block is read again before the y test. No result (r0 is left the block; no
+   caller reads it). Evidence: 0x010151f0 - 0x0101521c (`ldr r2, [r0, #0x24]` / `cmp r2, #0` / `bxeq lr`,
+   `mvn r12, #0`, `cmp r3, r1` / `streq r12, [r2, #8]`, `ldr r0, [r0, #0x24]`, `cmp r2, r1` / `streq r12,
+   [r0, #0xc]`). */
 void swvNode_ForgetAlignmentReference(uint8 *node,const uint8 *reference)
 
 {
@@ -25426,14 +25375,15 @@ void swvM3G_ReadVertexBuffer(uint8 *buffer,uint8 *stream)
    swvM3G_ReadVector3D, into one zeroed stack vector), the orientation angle (Float32, swvM3G_ReadFloat32,
    times 0x3C8EFA35, pi / 180: degrees to radians) and axis (a zeroed Vector3D), error -1301
    (IllegalArgumentException, as Transformable.setOrientation) for a non-zero angle about a zero axis,
-   turned into a quaternion (swvQuaternion_SetAngleAxis) and set (FUN_01022140); with hasGeneralTransform
-   the transform (a Matrix, swvM3G_ReadMatrix, which also classifies it in its word 16; set by
-   FUN_01020d0c). Last the object's virtual slot +0x24 (a tail jump; what it returns, if anything, is left
-   in r0, which the callers do not read). Called for their Transformable part by swvM3G_ReadNode and
-   swvM3G_ReadTexture2D. Evidence: 0x0101ee08 - 0x0101ef38 (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra
-   had dropped them; the 0x44-byte frame: the matrix at sp, the quaternion at sp + 0x1c, the axis at sp +
-   0x2c, the vector at sp + 0x38, the matrix's word 16 being the vector's last; `bl 0x0103f428`
-   (swv_fcmp_a) / `beq` past the axis tests, `moveq` / `bleq` for each; `bx r1` the slot). */
+   turned into a quaternion (swvQuaternion_SetAngleAxis) and set
+   (swvTransformable_SetOrientationQuaternion); with hasGeneralTransform the transform (a Matrix,
+   swvM3G_ReadMatrix, which also classifies it in its word 16; set by FUN_01020d0c). Last the object's
+   virtual slot +0x24 (a tail jump; what it returns, if anything, is left in r0, which the callers do not
+   read). Called for their Transformable part by swvM3G_ReadNode and swvM3G_ReadTexture2D. Evidence:
+   0x0101ee08 - 0x0101ef38 (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra had dropped them; the 0x44-byte
+   frame: the matrix at sp, the quaternion at sp + 0x1c, the axis at sp + 0x2c, the vector at sp + 0x38,
+   the matrix's word 16 being the vector's last; `bl 0x0103f428` (swv_fcmp_a) / `beq` past the axis tests,
+   `moveq` / `bleq` for each; `bx r1` the slot). */
 void swvM3G_ReadTransformable(uint8 *object,uint8 *stream)
 
 {
@@ -25463,7 +25413,7 @@ void swvM3G_ReadTransformable(uint8 *object,uint8 *stream)
         (swv_fcmp_a(axis[2],0), *(float *)&axis[2] == 0.0f))
       swv_Throw(INTEGER_MINUS_1301);
     swvQuaternion_SetAngleAxis(orientation,angle,axis);
-    FUN_01022140((int *)object,(uint32)orientation);
+    swvTransformable_SetOrientationQuaternion(object,orientation);
   }
   if (swvM3G_ReadBoolean(stream) != 0) {
     matrix[16] = 0x20;
@@ -28052,31 +28002,33 @@ void swvVertexBuffer_SetNormalsValue(uint8 *buffer,uint8 *normals)
   swv_Vec3Copy((undefined4 *)(buffer + 0x48),bias);
 }
 
-/* ==== 0x01022140  (file offset 0x22140)  FUN_01022140 ================================================ */
-void FUN_01022140(int *param_1,undefined4 param_2)
+/* ==== 0x01022140  (file offset 0x22140)  swvTransformable_SetOrientationQuaternion =================== */
+/* GUESS: name. Sets a Transformable's orientation (its component block's quaternion, +0x18; swv_types.h,
+   Transformable) to quaternion: nothing when it is that already (swv_Vec4Equal, bit for bit); else a
+   shared block made its own first (swvTransformable_UnshareComponents, when the flags byte +0x1c has bit
+   1), the quaternion copied (swv_Vec4Copy), then the object's engine virtual call slot +0x24 (for the Node
+   classes 0x01021ea8: GUESS: the transform-changed notice) as a tail jump (0x01022198). Its r0 is 0 or
+   whatever that slot leaves, which the callers do not read: void. The block pointer is read again after
+   each call. Called by swvNode_AlignOne, swvM3G_ReadTransformable (the orientation), FUN_0102282c (the
+   animated ORIENTATION, 0x10c) and the other setters. Evidence: 0x01022140 - 0x0102219c (`ldr r0, [r0,
+   #0x20]` / `add r0, r0, #0x18` / `bl 0x0102c620` / `rsbs r0, r0, #1` / `beq`, `ldrb r0, [r4, #0x1c]` /
+   `tst r0, #2` / `blne 0x01003604`, `bl 0x01027a30`, `ldr r2, [r1, #0x24]` / `add r1, r2, r1` / `bx r1`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others
+   of its round, the same. */
+void swvTransformable_SetOrientationQuaternion(uint8 *transformable,const uint32 *quaternion)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_Vec4Equal((const uint32 *)(param_1[8] + 0x18),(const uint32 *)param_2);   /* r1 restored */
-  if (iVar1 == 1) {
+  int32 vtable;
+
+  if (swv_Vec4Equal((const uint32 *)(*(uint8 **)(transformable + 0x20) + 0x18),quaternion) == 1)
     return;
-  }
-  if ((*(byte *)(param_1 + 7) & 2) != 0) {
-    swvTransformable_UnshareComponents((uint8 *)param_1);
-  }
-  swv_Vec4Copy(param_1[8] + 0x18,param_2);
-                    /* WARNING: Could not recover jumptable at 0x01022198. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-     Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
-     (0x01002410) swvM3GReader_HasExternalReferences */
-  (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
-  return;
+  if ((transformable[0x1c] & 2) != 0)
+    swvTransformable_UnshareComponents(transformable);
+  swv_Vec4Copy((uint32 *)(*(uint8 **)(transformable + 0x20) + 0x18),quaternion);
+  vtable = *(int32 *)transformable;
+  /* engine virtual call, slot +0x24, a tail jump: the transform-changed notice (the Node classes'
+     0x01021ea8) */
+  (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(transformable);
 }
 
 /* ==== 0x010221A0  (file offset 0x221A0)  swv_ColourFromRGB =========================================== */
@@ -28565,17 +28517,17 @@ int FUN_01022600(int param_1,uint param_2,undefined4 param_3,undefined4 *param_4
    and marks that function's jump to it, 0x010227bc, a tail call); written from its disassembly (0x01022694
    - 0x010226f8). GUESS: name. The Transformable's SetAnimatedValue (as swvObject3D_SetAnimatedValue; the
    Transformable has no table of its own: Texture2D's and Node's pass to it): ORIENTATION 0x10c,
-   swv_QuaternionNormalize on the values (GUESS: the quaternion normalized), then FUN_01022140 (GUESS: the
-   orientation set); SCALE 0x10e to FUN_01022bfc and TRANSLATION 0x113 to FUN_010239a4 (tail jumps); any
-   other to swvObject3D_SetAnimatedValue (a tail jump). Evidence: `cmp r1, #0x10c` / `beq`, `bl
-   0x01015128`, `bl 0x01022140`, `subs ip, ip, #0xe` / `beq 0x01022bfc`, `subs ip, ip, #0x13` / `beq
-   0x010239a4`, `bne 0x010224fc`. */
+   swv_QuaternionNormalize on the values (GUESS: the quaternion normalized), then
+   swvTransformable_SetOrientationQuaternion (GUESS: the orientation set); SCALE 0x10e to FUN_01022bfc and
+   TRANSLATION 0x113 to FUN_010239a4 (tail jumps); any other to swvObject3D_SetAnimatedValue (a tail jump).
+   Evidence: `cmp r1, #0x10c` / `beq`, `bl 0x01015128`, `bl 0x01022140`, `subs ip, ip, #0xe` / `beq
+   0x01022bfc`, `subs ip, ip, #0x13` / `beq 0x010239a4`, `bne 0x010224fc`. */
 void swvTransformable_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values)
 
 {
   if (property == 0x10c) {
     swv_QuaternionNormalize(values);
-    FUN_01022140((int *)object,(undefined4)values);
+    swvTransformable_SetOrientationQuaternion(object,(const uint32 *)values);
   }
   else if (property == 0x10e)
     FUN_01022bfc((int *)object,(undefined4)values);
@@ -28738,7 +28690,7 @@ void FUN_0102282c(int *param_1,uint param_2,undefined4 param_3,int *param_4)
               *ppiVar6 = param_4;
               if (param_2 == 0x10c) {
                 swv_QuaternionNormalize((uint32 *)param_4);
-                FUN_01022140(param_1,param_4);
+                swvTransformable_SetOrientationQuaternion((uint8 *)param_1,(const uint32 *)param_4);
                 return;
               }
               if (param_2 == 0x10e) {
@@ -32605,7 +32557,7 @@ void swv_EngineShutdown(void)
 /* ==== 0x010263E8  (file offset 0x263E8)  swv_Vec3NormalizeFloat ====================================== */
 /* GUESS: name. Normalizes a 3-vector of float bits in place (the float counterpart of the 16.16
    swv_Vec3Normalize): each component multiplied by swv_InvSqrt(x x + y y + z z) (the squares summed in
-   that order; no check for a zero vector). Callers: the alignment (FUN_0100a02c), the light entries
+   that order; no check for a zero vector). Callers: the alignment (swvNode_AlignOne), the light entries
    (swvLightEntry_Set), FUN_01015ce8 (twice) and swvQuaternion_SetAngleAxis. Evidence: 0x010263e8 -
    0x01026460 (`ldr r0, [r0]` / `mov r1, r0` / `bl 0x0103f604`, the two `bl 0x0103f604` / `bl 0x0103eee8`,
    `bl 0x0102f3e4`, the three `bl 0x0103f604` / `str`). Verified against the binary under emulation
@@ -33544,12 +33496,13 @@ int * FUN_010279ec(int *param_1,int param_2,undefined4 param_3,undefined4 param_
 /* GUESS: name. Copies four 32-bit words from source to destination, the last word first (the binary's
    order, kept): the four-word twin of swv_Vec3Copy. Its callers copy a node's orientation quaternion (x,
    y, z, w; 1.0 in w for none), the transform components record's +0x18, after two vectors (+0, +0xc):
-   FUN_01006b38 (that record copied whole), FUN_01022140 (stores it), FUN_0100a02c (the alignment's
-   result), swvTransform_PostRotateQuat and swvTransformable_GetOrientation (JSR-184 1.1,
-   Transformable.setOrientation / getOrientation, which take and give an angle in degrees and an axis:
-   swvTransformable_GetOrientation converts the copy with swv_QuaternionToAngleAxis and swv_fmul by
-   57.29578, GUESS). r0 is left destination, unread by the 5 call sites. Evidence: 0x01027a30 - 0x01027a50
-   (`ldr r2, [r1, #0xc]` / `str r2, [r0, #0xc]` first, then #0, #4, #8, `bx lr`). */
+   FUN_01006b38 (that record copied whole), swvTransformable_SetOrientationQuaternion (stores it),
+   swvNode_AlignOne (the alignment's result), swvTransform_PostRotateQuat and
+   swvTransformable_GetOrientation (JSR-184 1.1, Transformable.setOrientation / getOrientation, which take
+   and give an angle in degrees and an axis: swvTransformable_GetOrientation converts the copy with
+   swv_QuaternionToAngleAxis and swv_fmul by 57.29578, GUESS). r0 is left destination, unread by the 5 call
+   sites. Evidence: 0x01027a30 - 0x01027a50 (`ldr r2, [r1, #0xc]` / `str r2, [r0, #0xc]` first, then #0,
+   #4, #8, `bx lr`). */
 void swv_Vec4Copy(uint32 *destination,const uint32 *source)
 
 {
@@ -34073,8 +34026,8 @@ int * FUN_01027eec(int *param_1)
    - the other two) (swv_f2d, math_sqrt, swv_d2f), that component S / 4, the other two the matching
    off-diagonal sums times 1 / S, and w the difference times 1 / S: (m02 - m20) for m11 as the trace case,
    but (m12 - m21) for m00 and (m01 - m10) for m22, the reverse of the trace case's signs (as the binary).
-   Returns quaternion. Only Node.align (FUN_0100a02c) calls it. Evidence: 0x01028030 - 0x0102833c (`movs
-   r4, r0` / `bne`, `mov r0, #0x10` / `bl 0x0102cbf8`, `ldr r0, [r5]` / `bl 0x0103eee8` (1.0) / `bl
+   Returns quaternion. Only Node.align (swvNode_AlignOne) calls it. Evidence: 0x01028030 - 0x0102833c
+   (`movs r4, r0` / `bne`, `mov r0, #0x10` / `bl 0x0102cbf8`, `ldr r0, [r5]` / `bl 0x0103eee8` (1.0) / `bl
    0x0103eee8` / `bl 0x0103eee8`, `ldr r1, [pc, #0x29c]` (the literal 0x01028340) / `bl 0x0103f534` /
    `bls`, `bl 0x0102f3e4` / `mov r1, #0x3f000000` / `bl 0x0103f604` / `mov r1, sb` / `bl 0x0103f240`, the
    three `bl 0x0103f534` (`blhi`) / `bls`, each case's `bl 0x0103ee80` / `bl 0x01000810` / `bl 0x0103d3d4`
@@ -35372,7 +35325,7 @@ uint32 *swv_Matrix4ConstructIdentity(uint32 *matrix)
    then the identity (swv_Matrix4SetIdentity) and, when any of |x|, |y|, |z| is above
    WORD_HEXADECIMAL_377BA882 (GUESS: an epsilon; swv_fcmp_b, common.h's FLOAT_GT), the vector in the
    translation column (+0x30 .. +0x38) with the classification word 0x13. Returns matrix. Callers:
-   swvTransform_PostTranslateValue, swvTransformable_ToTransform and FUN_0100a02c (twice; GUESS: the
+   swvTransform_PostTranslateValue, swvTransformable_ToTransform and swvNode_AlignOne (twice; GUESS: the
    alignment). Evidence: 0x01029650 - 0x010296e0 (`movs r4, r0` / `bne`, `mov r0, #0x44` / `bl 0x0102cbf8`
    / `moveq r0, r4` / `popeq`, `bl 0x01012568`, `ldr r6, [pc, #0x80]` (the literal 0x010296e4), the three
    `bic r0, r0, #0x80000000` / `bl 0x0103f534` / `bhi`, `mov r0, #0x13` / `str r0, [r4, #0x40]`, the three
@@ -38578,13 +38531,13 @@ void swvAlignmentTracker_Destroy(uint8 *tracker,int32 deleting)
 /* GUESS: name. Tests two four-float vectors for equality as floats (swv_fcmp_a, common.h's FLOAT_EQ): word
    3 first, then words 0, 1 and 2, 0 at the first difference, 1 when all four are equal. Floats, not bits
    (unlike swv_Matrix4Equal): +0.0 equals -0.0 and a NaN equals nothing, so a vector holding a NaN always
-   counts as changed. Its only caller is FUN_01022140, the orientation setter (JSR-184 1.1,
-   Transformable.setOrientation, the quaternion from swvQuaternion_SetAngleAxis), which does nothing when
-   the new quaternion equals the transform's (+0x20, +0x18). Two arguments (Ghidra's others are not read;
-   the caller's second had been dropped). Evidence: 0x0102c620 - 0x0102c66c (`ldr r1, [r1, #0xc]` / `ldr
-   r0, [r0, #0xc]` / `bl 0x0103f428`, `bleq 0x0103f428` at #0 and #4, `bne`, the last at #8, `moveq r0,
-   #1`, `mov r0, #0`). Verified against the binary under emulation (unicorn, swv_fcmp_a stubbed with its
-   flags): 1,500 cases the same. */
+   counts as changed. Its only caller is swvTransformable_SetOrientationQuaternion, the orientation setter
+   (JSR-184 1.1, Transformable.setOrientation, the quaternion from swvQuaternion_SetAngleAxis), which does
+   nothing when the new quaternion equals the transform's (+0x20, +0x18). Two arguments (Ghidra's others
+   are not read; the caller's second had been dropped). Evidence: 0x0102c620 - 0x0102c66c (`ldr r1, [r1,
+   #0xc]` / `ldr r0, [r0, #0xc]` / `bl 0x0103f428`, `bleq 0x0103f428` at #0 and #4, `bne`, the last at #8,
+   `moveq r0, #1`, `mov r0, #0`). Verified against the binary under emulation (unicorn, swv_fcmp_a stubbed
+   with its flags): 1,500 cases the same. */
 int32 swv_Vec4Equal(const uint32 *vector,const uint32 *other)
 
 {
@@ -38628,7 +38581,7 @@ int32 swv_Matrix4Equal(const uint32 *matrix,const uint32 *other)
    right.z - left.z * right.y and so on round, each component as swv_fadd(swv_fmul(right[j], -left[k]),
    swv_fmul(right[k], left[j])), the minus a sign-bit flip of left's word rather than a subtraction. All
    three are computed before any is stored (z, y, x), so destination may be left or right. Callers:
-   FUN_0100a02c, the Node alignment with both axes (y made perpendicular to z, z first: JSR-184 1.1,
+   swvNode_AlignOne, the Node alignment with both axes (y made perpendicular to z, z first: JSR-184 1.1,
    Node.align), FUN_01015ce8 (a triangle's normal from two edges) and FUN_01025ec8 (the ray / triangle
    test). Ghidra had given it a phantom fourth parameter. Evidence: 0x0102c6b4 - 0x0102c75c (`ldr r7,
    [r1, #4]` / `ldr r8, [r2, #8]` / `bl 0x0103f604`, `eor r1, sb, #0x80000000` / `bl 0x0103f604` / `bl
@@ -38675,12 +38628,12 @@ void swv_Vec3Subtract(uint32 *destination,const uint32 *left,const uint32 *right
 /* GUESS: name. Negates a three-float vector: destination = -source, each word's sign bit flipped (`eor
    #0x80000000`), no soft-float call, so 0 gives -0, a NaN keeps its payload and nothing rounds. All three
    words are read before any is stored, so destination may be source. r0 is left the last word stored (-z),
-   which none of the 4 call sites reads, hence void. Callers: FUN_0100a02c, the Node alignment (twice: the
-   node's translation, +0x20, negated and made a matrix by swv_Matrix4ConstructTranslation, the move to the
-   spec's frame A, JSR-184 1.1, Node.align), FUN_01015ce8 and FUN_01025ec8 (the ray / triangle test: the
-   first corner negated, the vector from it to the ray's origin at 0). The float twin of the fixed-point
-   swv_Vec3* helpers. Evidence: 0x0102c7a8 - 0x0102c7d0 (`ldr r0, [r1]` / `eor r6, r0, #0x80000000`, the
-   same at #4 into r7 and at #8 into r0, `stm r4, {r6, r7}` / `str r0, [r4, #8]`). */
+   which none of the 4 call sites reads, hence void. Callers: swvNode_AlignOne, the Node alignment (twice:
+   the node's translation, +0x20, negated and made a matrix by swv_Matrix4ConstructTranslation, the move to
+   the spec's frame A, JSR-184 1.1, Node.align), FUN_01015ce8 and FUN_01025ec8 (the ray / triangle test:
+   the first corner negated, the vector from it to the ray's origin at 0). The float twin of the
+   fixed-point swv_Vec3* helpers. Evidence: 0x0102c7a8 - 0x0102c7d0 (`ldr r0, [r1]` / `eor r6, r0,
+   #0x80000000`, the same at #4 into r7 and at #8 into r0, `stm r4, {r6, r7}` / `str r0, [r4, #8]`). */
 void swv_Vec3Negate(uint32 *destination,const uint32 *source)
 
 {
@@ -54186,12 +54139,13 @@ int32 swvTransformable_Scale(ISwerveObject *po,const uint32 *xyz)
    or a denormal) and made radians (times pi / 180, 0x3c8efa35), then the axis (angleAxis[1 .. 3]) checked
    into a zeroed stack vector; -1301 (IllegalArgumentException, as the spec: a zero axis with a non-zero
    angle) when the angle is not 0 and the axis is (0, 0, 0); swvQuaternion_SetAngleAxis makes the rotation
-   a quaternion on the stack (GUESS: from the angle and the normalized axis) and FUN_01022140 (GUESS: the
-   orientation set: the component block +0x18, when it changes)(the native Transformable's (po->pNative,
-   less 4 when not NUL), it). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence:
-   0x0103c4e8 - 0x0103c5e4 (`str r7, [sp, #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604` on [r4],
-   `bl 0x0102ed04` on [r4, #4..0xc], `bl 0x0103f428` / `beq` past the checks, the three `bleq 0x0103f428`,
-   `bleq 0x0102f7e0`, `add r0, sp, #4` / `bl 0x01028344`, `bl 0x01022140`). */
+   a quaternion on the stack (GUESS: from the angle and the normalized axis) and
+   swvTransformable_SetOrientationQuaternion (GUESS: the orientation set: the component block +0x18, when
+   it changes)(the native Transformable's (po->pNative, less 4 when not NUL), it). Returns 0, or on an
+   error its result code (swv_ErrorToResult). Evidence: 0x0103c4e8 - 0x0103c5e4 (`str r7, [sp,
+   #0x14..0x1c]` with 0, `bl 0x0102ed04` / `bl 0x0103f604` on [r4], `bl 0x0102ed04` on [r4, #4..0xc], `bl
+   0x0103f428` / `beq` past the checks, the three `bleq 0x0103f428`, `bleq 0x0102f7e0`, `add r0, sp, #4` /
+   `bl 0x01028344`, `bl 0x01022140`). */
 int32 swvTransformable_SetOrientation(ISwerveObject *po,const uint32 *angleAxis)
 
 {
@@ -54220,7 +54174,7 @@ int32 swvTransformable_SetOrientation(ISwerveObject *po,const uint32 *angleAxis)
         (swv_fcmp_a(axis[1],0), FLOAT_EQ(axis[1],0)) && (swv_fcmp_a(axis[2],0), FLOAT_EQ(axis[2],0)))
       swv_Throw(INTEGER_MINUS_1301);
     swvQuaternion_SetAngleAxis(quaternion,angle,axis);
-    FUN_01022140((int *)transformable,(undefined4)quaternion);
+    swvTransformable_SetOrientationQuaternion(transformable,quaternion);
     swv_TryPop();
   }
   else

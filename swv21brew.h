@@ -399,7 +399,7 @@ void swvAlignmentTracker_AddNode(uint8 *tracker,uint8 *node);   /* 0x010031A0 GU
 void swvSkinnedMesh_AddTransformValue(uint8 *mesh,uint8 *bone,int32 weight,int32 firstVertex,int32 numVertices);   /* 0x01003234 GUESS: name, see swv21brew.c */
 int32 swvSkin_FindOrAddBoneSet(uint8 *mesh,const SwvSkinBoneSet *boneSet);   /* 0x010033A4 GUESS: name, see swv21brew.c */
 int32 swvM3GReader_CollectRoots(uint8 *reader);   /* 0x01003408 GUESS: name, see swv21brew.c */
-void FUN_01003474(int param_1,undefined4 param_2);
+void swvNode_AlignSubtree(uint8 *node,uint8 *reference);   /* 0x01003474 GUESS: name, see swv21brew.c */
 void swvNode_AlignValue(uint8 *node,uint8 *reference);   /* 0x010034CC JSR-184 1.1, see swv21brew.c */
 void FUN_0100350c(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void swvTransformable_UnshareComponents(uint8 *transformable);   /* 0x01003604 GUESS: name, see swv21brew.c */
@@ -520,7 +520,7 @@ void swvEngineState_DestroyCleanupStack(void);   /* 0x01009C48 GUESS: name, see 
 void swvEngineState_DestroyFactoryTable(void);   /* 0x01009CB0 GUESS: name, see swv21brew.c */
 void swvAlignmentTracker_Clear(uint8 *tracker);   /* 0x01009E54 GUESS: name, see swv21brew.c */
 uint * FUN_01009eac(int param_1,int param_2,int *param_3);
-void FUN_0100a02c(int param_1,int param_2);
+void swvNode_AlignOne(uint8 *node,uint8 *reference);   /* 0x0100A02C GUESS: name, see swv21brew.c */
 uint FUN_0100a470(int param_1,undefined4 param_2,undefined4 param_3);
 void swvRenderer_ClipTriangle(int param_1);   /* 0x0100A624 GUESS: name, see swv21brew.c */
 void swv_SpanFillFlatDithered(uint8 *raster);   /* 0x0100A820 GUESS: name, see swv21brew.c */
@@ -879,7 +879,7 @@ void swvLight_SetModeValue(uint8 *light,int32 mode);   /* 0x01021EC8 JSR-184 1.1
 void swvPolygonMode_SetFlags(uint8 *mode,uint32 value);   /* 0x01021ED8 GUESS: name, see swv21brew.c */
 void FUN_01021f28(int param_1);
 void swvVertexBuffer_SetNormalsValue(uint8 *buffer,uint8 *normals);   /* 0x010220B0 JSR-184 1.1, see swv21brew.c */
-void FUN_01022140(int *param_1,undefined4 param_2);
+void swvTransformable_SetOrientationQuaternion(uint8 *transformable,const uint32 *quaternion);   /* 0x01022140 GUESS: name, see swv21brew.c */
 void swv_ColourFromRGB(int32 *colour,uint32 argb);   /* 0x010221A0 GUESS: name, see swv21brew.c */
 void swvCamera_SetParallelValue(uint8 *camera,uint32 height,uint32 aspectRatio,uint32 nearDistance,uint32 farDistance);   /* 0x010221DC JSR-184 1.1, see swv21brew.c */
 void swvCamera_SetPerspectiveValue(uint8 *camera,uint32 fovy,uint32 aspectRatio,uint32 nearDistance,uint32 farDistance);   /* 0x01022204 JSR-184 1.1, see swv21brew.c */
