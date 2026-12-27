@@ -31033,7 +31033,7 @@ void swvRaster_DrawBackgroundImage(uint8 *raster,int32 x,int32 y,int32 width,int
    matrix[0xf]) >> matrix[0x11], or matrix[0xf] >> matrix[0x11] alone when the matrix is affine
    (matrix[0x13]). The shifts are taken as 0 .. 31 (the ARM `asr` by register would give the sign for 32
    .. 255). swvFixedMatrix_TransformShort2 is the same with words components. Its one caller,
-   FUN_010258d0, steps it over a VertexArray's vertices (2 components; JSR-184 1.1,
+   swvVertexArray_TransformRange, steps it over a VertexArray's vertices (2 components; JSR-184 1.1,
    VertexBuffer.setPositions wants 3 and setTexCoords takes 2 or 3: GUESS which this path serves).
    Evidence: 0x01024d84 - 0x01024e14 (`ldrsb ip, [r1]` / `ldrsb r1, [r1, #1]`, `mul` / `mla`, `add r4,
    r5, r4, asr lr`, `ldr r2, [r0, #0x4c]` / `beq`, `asr r0, r1, r0`). */
@@ -31060,7 +31060,7 @@ void swvFixedMatrix_TransformByte2(const int32 *matrix,const int8 *vertex,int32 
    matrix[0xf]) >> matrix[0x11], or matrix[0xf] >> matrix[0x11] alone when the matrix is affine
    (matrix[0x13]). The shifts are taken as 0 .. 31 (the ARM `asr` by register would give the sign for 32
    .. 255). swvFixedMatrix_TransformByte2 is the same with byte components. Its one caller,
-   FUN_010258d0, steps it over a VertexArray's vertices (2 components; JSR-184 1.1,
+   swvVertexArray_TransformRange, steps it over a VertexArray's vertices (2 components; JSR-184 1.1,
    VertexBuffer.setPositions wants 3 and setTexCoords takes 2 or 3: GUESS which this path serves).
    Evidence: 0x01024e18 - 0x01024ea8 (`ldrsh ip, [r1]` / `ldrsh r1, [r1, #2]`, `mul` / `mla`, `add r4,
    r5, r4, asr lr`, `ldr r2, [r0, #0x4c]` / `beq`, `asr r0, r1, r0`). */
@@ -31128,16 +31128,16 @@ void FUN_01024eac(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,un
 /* GUESS: name. Transforms count 3-component vertices with signed byte components (JSR-184 1.1,
    VertexBuffer.setPositions) by the engine fixed-point matrix (swv_types.h): x, y, z into out[0] ..
    out[2], each the row (matrix[0] / [4] / [8], matrix[1] / [5] / [9], matrix[2] / [6] / [10]) >>
-   matrix[0x10] plus the translation (matrix[0xc] .. [0xe]); the shifts are taken as 0 .. 31 (the ARM
-   `asr` by register would give the sign for 32 .. 255); and each one's w into w[]: the fourth row
-   (matrix[3] / [7] / [11] >> matrix[0x10], plus matrix[0xf]) >> matrix[0x11], or matrix[0xf] >>
-   matrix[0x11] alone when the matrix is affine (matrix[0x13]; [0x11] and [0x13] are read again for each
-   vertex). A do-while: a count of 0 runs 2^32 times (`subs` / `bne`; no caller passes 0, GUESS).
-   swvFixedMatrix_TransformShorts3 is the same with 16-bit components. Callers:
-   swvVertexArray_TransformVertex (a count of 1) and FUN_010258d0 (a range). Evidence: 0x0102501c -
-   0x01025100 (`ldr r6, [sp, #0x18]` the count, `ldr r5, [r0, #0x40]` the shift once, `ldrsb` x3, the
-   rows as swvFixedMatrix_TransformByte3, `ldr r7, [r0, #0x4c]` / `beq`, `add r1, r1, #3` / `add r2, r2,
-   #0xc` / `add r3, r3, #4`, `subs r6, r6, #1` / `bne`). */
+   matrix[0x10] plus the translation (matrix[0xc] .. [0xe]); the shifts are taken as 0 .. 31 (the ARM `asr`
+   by register would give the sign for 32 .. 255); and each one's w into w[]: the fourth row (matrix[3] /
+   [7] / [11] >> matrix[0x10], plus matrix[0xf]) >> matrix[0x11], or matrix[0xf] >> matrix[0x11] alone when
+   the matrix is affine (matrix[0x13]; [0x11] and [0x13] are read again for each vertex). A do-while: a
+   count of 0 runs 2^32 times (`subs` / `bne`; no caller passes 0, GUESS). swvFixedMatrix_TransformShorts3
+   is the same with 16-bit components. Callers: swvVertexArray_TransformVertex (a count of 1) and
+   swvVertexArray_TransformRange (a range). Evidence: 0x0102501c - 0x01025100 (`ldr r6, [sp, #0x18]` the
+   count, `ldr r5, [r0, #0x40]` the shift once, `ldrsb` x3, the rows as swvFixedMatrix_TransformByte3, `ldr
+   r7, [r0, #0x4c]` / `beq`, `add r1, r1, #3` / `add r2, r2, #0xc` / `add r3, r3, #4`, `subs r6, r6, #1` /
+   `bne`). */
 void swvFixedMatrix_TransformBytes3(const int32 *matrix,const int8 *vertex,int32 *out,int32 *w,
                                     int32 count)
 
@@ -31169,16 +31169,16 @@ void swvFixedMatrix_TransformBytes3(const int32 *matrix,const int8 *vertex,int32
 /* GUESS: name. Transforms count 3-component vertices with signed 16-bit components (JSR-184 1.1,
    VertexBuffer.setPositions) by the engine fixed-point matrix (swv_types.h): x, y, z into out[0] ..
    out[2], each the row (matrix[0] / [4] / [8], matrix[1] / [5] / [9], matrix[2] / [6] / [10]) >>
-   matrix[0x10] plus the translation (matrix[0xc] .. [0xe]); the shifts are taken as 0 .. 31 (the ARM
-   `asr` by register would give the sign for 32 .. 255); and each one's w into w[]: the fourth row
-   (matrix[3] / [7] / [11] >> matrix[0x10], plus matrix[0xf]) >> matrix[0x11], or matrix[0xf] >>
-   matrix[0x11] alone when the matrix is affine (matrix[0x13]; [0x11] and [0x13] are read again for each
-   vertex). A do-while: a count of 0 runs 2^32 times (`subs` / `bne`; no caller passes 0, GUESS).
-   swvFixedMatrix_TransformBytes3 is the same with byte components. Callers:
-   swvVertexArray_TransformVertex (a count of 1) and FUN_010258d0 (a range). Evidence: 0x01025104 -
-   0x010251e8 (`ldr r6, [sp, #0x18]` the count, `ldr r5, [r0, #0x40]` the shift once, `ldrsh` x3, the
-   rows as swvFixedMatrix_TransformByte3, `ldr r7, [r0, #0x4c]` / `beq`, `add r1, r1, #6` / `add r2, r2,
-   #0xc` / `add r3, r3, #4`, `subs r6, r6, #1` / `bne`). */
+   matrix[0x10] plus the translation (matrix[0xc] .. [0xe]); the shifts are taken as 0 .. 31 (the ARM `asr`
+   by register would give the sign for 32 .. 255); and each one's w into w[]: the fourth row (matrix[3] /
+   [7] / [11] >> matrix[0x10], plus matrix[0xf]) >> matrix[0x11], or matrix[0xf] >> matrix[0x11] alone when
+   the matrix is affine (matrix[0x13]; [0x11] and [0x13] are read again for each vertex). A do-while: a
+   count of 0 runs 2^32 times (`subs` / `bne`; no caller passes 0, GUESS). swvFixedMatrix_TransformBytes3
+   is the same with byte components. Callers: swvVertexArray_TransformVertex (a count of 1) and
+   swvVertexArray_TransformRange (a range). Evidence: 0x01025104 - 0x010251e8 (`ldr r6, [sp, #0x18]` the
+   count, `ldr r5, [r0, #0x40]` the shift once, `ldrsh` x3, the rows as swvFixedMatrix_TransformByte3, `ldr
+   r7, [r0, #0x4c]` / `beq`, `add r1, r1, #6` / `add r2, r2, #0xc` / `add r3, r3, #4`, `subs r6, r6, #1` /
+   `bne`). */
 void swvFixedMatrix_TransformShorts3(const int32 *matrix,const int16 *vertex,int32 *out,int32 *w,
                                      int32 count)
 
@@ -31208,13 +31208,13 @@ void swvFixedMatrix_TransformShorts3(const int32 *matrix,const int16 *vertex,int
 
 /* ==== 0x010251EC  (file offset 0x251EC)  swvFixedMatrix_TransformByte3 =============================== */
 /* GUESS: name. Transforms one 3-component vertex with signed byte components (JSR-184 1.1,
-   VertexBuffer.setPositions: 3 components, byte or short) by the engine fixed-point matrix
-   (swv_types.h): x, y, z into out[0] .. out[2], each the row (matrix[0] / [4] / [8], matrix[1] / [5] /
-   [9], matrix[2] / [6] / [10]) >> matrix[0x10] plus the translation (matrix[0xc] .. [0xe]); the shifts
-   are taken as 0 .. 31 (the ARM `asr` by register would give the sign for 32 .. 255); no w.
-   swvFixedMatrix_TransformShort3 is the same with 16-bit components. Callers:
-   swvVertexArray_TransformVertex (a tail jump) and FUN_010258d0 (without w). Evidence: 0x010251ec -
-   0x0102526c (`ldrsb` x3, `mul` / `mla` / `mla`, `add r4, r5, r4, asr lr` per row). */
+   VertexBuffer.setPositions: 3 components, byte or short) by the engine fixed-point matrix (swv_types.h):
+   x, y, z into out[0] .. out[2], each the row (matrix[0] / [4] / [8], matrix[1] / [5] / [9], matrix[2] /
+   [6] / [10]) >> matrix[0x10] plus the translation (matrix[0xc] .. [0xe]); the shifts are taken as 0 .. 31
+   (the ARM `asr` by register would give the sign for 32 .. 255); no w. swvFixedMatrix_TransformShort3 is
+   the same with 16-bit components. Callers: swvVertexArray_TransformVertex (a tail jump) and
+   swvVertexArray_TransformRange (without w). Evidence: 0x010251ec - 0x0102526c (`ldrsb` x3, `mul` / `mla`
+   / `mla`, `add r4, r5, r4, asr lr` per row). */
 void swvFixedMatrix_TransformByte3(const int32 *matrix,const int8 *vertex,int32 *out)
 
 {
@@ -31230,13 +31230,13 @@ void swvFixedMatrix_TransformByte3(const int32 *matrix,const int8 *vertex,int32 
 
 /* ==== 0x01025270  (file offset 0x25270)  swvFixedMatrix_TransformShort3 ============================== */
 /* GUESS: name. Transforms one 3-component vertex with signed 16-bit components (JSR-184 1.1,
-   VertexBuffer.setPositions: 3 components, byte or short) by the engine fixed-point matrix
-   (swv_types.h): x, y, z into out[0] .. out[2], each the row (matrix[0] / [4] / [8], matrix[1] / [5] /
-   [9], matrix[2] / [6] / [10]) >> matrix[0x10] plus the translation (matrix[0xc] .. [0xe]); the shifts
-   are taken as 0 .. 31 (the ARM `asr` by register would give the sign for 32 .. 255); no w.
-   swvFixedMatrix_TransformByte3 is the same with byte components. Callers:
-   swvVertexArray_TransformVertex (a tail jump) and FUN_010258d0 (without w). Evidence: 0x01025270 -
-   0x010252f0 (`ldrsh` x3, `mul` / `mla` / `mla`, `add r4, r5, r4, asr lr` per row). */
+   VertexBuffer.setPositions: 3 components, byte or short) by the engine fixed-point matrix (swv_types.h):
+   x, y, z into out[0] .. out[2], each the row (matrix[0] / [4] / [8], matrix[1] / [5] / [9], matrix[2] /
+   [6] / [10]) >> matrix[0x10] plus the translation (matrix[0xc] .. [0xe]); the shifts are taken as 0 .. 31
+   (the ARM `asr` by register would give the sign for 32 .. 255); no w. swvFixedMatrix_TransformByte3 is
+   the same with byte components. Callers: swvVertexArray_TransformVertex (a tail jump) and
+   swvVertexArray_TransformRange (without w). Evidence: 0x01025270 - 0x010252f0 (`ldrsh` x3, `mul` / `mla`
+   / `mla`, `add r4, r5, r4, asr lr` per row). */
 void swvFixedMatrix_TransformShort3(const int32 *matrix,const int16 *vertex,int32 *out)
 
 {
@@ -31308,11 +31308,11 @@ void FUN_010252f4(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,un
 
 /* ==== 0x010254F0  (file offset 0x254F0)  swvVertexStage_TransformAll ================================= */
 /* GUESS: name. Transforms all of a vertex stage's positions (its VertexArray, +4; count its +0x1c) at once
-   (FUN_010258d0, into the vectors +0x94 and words +0xb4) and marks each vertex done (+0xd4). One
-   fixed-point matrix (+0xe4) for all, unless the stage has a SkinnedMesh (+0xf0) whose bone sets
-   (swvSkin_BuildBoneSets brings them up to date; their count +0xd8) are more than one: then it is asked
-   again and each vertex is done alone with its set's matrix (the set index from its +0xe4 halfwords, 0x50
-   bytes a matrix). Returns nothing: the binary's r0 is a leftover (0, or the loop index). Evidence:
+   (swvVertexArray_TransformRange, into the vectors +0x94 and words +0xb4) and marks each vertex done
+   (+0xd4). One fixed-point matrix (+0xe4) for all, unless the stage has a SkinnedMesh (+0xf0) whose bone
+   sets (swvSkin_BuildBoneSets brings them up to date; their count +0xd8) are more than one: then it is
+   asked again and each vertex is done alone with its set's matrix (the set index from its +0xe4 halfwords,
+   0x50 bytes a matrix). Returns nothing: the binary's r0 is a leftover (0, or the loop index). Evidence:
    0x010254f0 - 0x010255d8 (`ldr r0, [r0, #4]` / `ldr r5, [r0, #0x1c]`, `ldr r6, [r4, #0xf0]`, `bl
    0x0101790c` / `ldr r0, [r6, #0xd8]` / `cmp r0, #1` / `ble`, the second `bl 0x0101790c`, `ldrh r0, [r0]`
    / `add r0, r0, r0, lsl #2` / `add ip, ip, r0, lsl #4`, the two `bl 0x010258d0`, `strb r2, [r1, r0]!`).
@@ -31329,13 +31329,14 @@ void swvVertexStage_TransformAll(uint8 *stage)
     skin = *(uint8 **)(stage + 0xf0);
     swvSkin_BuildBoneSets(skin);
     for (index = 0; index < count; index++)
-      FUN_010258d0(*(int *)(stage + 4),index,index + 1,
-                   (undefined4)(*(uint8 **)(stage + 0xe4) + (*(uint16 **)(skin + 0xe4))[index] * 0x50),
-                   *(int *)(stage + 0x94),*(int *)(stage + 0xb4));
+      swvVertexArray_TransformRange(*(uint8 **)(stage + 4),index,index + 1,
+                                    (const int32 *)(*(uint8 **)(stage + 0xe4) +
+                                                    (*(uint16 **)(skin + 0xe4))[index] * 0x50),
+                                    *(int32 **)(stage + 0x94),*(int32 **)(stage + 0xb4));
   }
   else
-    FUN_010258d0(*(int *)(stage + 4),0,count,*(undefined4 *)(stage + 0xe4),*(int *)(stage + 0x94),
-                 *(int *)(stage + 0xb4));
+    swvVertexArray_TransformRange(*(uint8 **)(stage + 4),0,count,*(const int32 **)(stage + 0xe4),
+                                  *(int32 **)(stage + 0x94),*(int32 **)(stage + 0xb4));
   for (index = 0; index < count; index++)
     (*(uint8 **)(stage + 0xd4))[index] = 1;
 }
@@ -31488,84 +31489,80 @@ void swvVertexArray_TransformVertex(const uint8 *array,int32 index,const int32 *
   }
 }
 
-/* ==== 0x010258D0  (file offset 0x258D0)  FUN_010258d0 ================================================ */
-/* GUESS (not yet rewritten): swvVertexArray_TransformVertex for the vertices param_2 .. param_3 - 1 of the
-   VertexArray param_1, by the fixed-point matrix param_4, into 12-byte vectors (param_5) and, when param_6
-   is not NULL, words (param_6): swvFixedMatrix_TransformByte3 / swvFixedMatrix_TransformShort3 (3
-   components, bytes / words), swvFixedMatrix_TransformByte2 / swvFixedMatrix_TransformShort2 (2
-   components), swvFixedMatrix_TransformBytes3 / swvFixedMatrix_TransformShorts3 (3 with the fourth row).
-   */
-void FUN_010258d0(int param_1,int param_2,int param_3,undefined4 param_4,int param_5,int param_6)
+/* ==== 0x010258D0  (file offset 0x258D0)  swvVertexArray_TransformRange =============================== */
+/* GUESS: name. Transforms the vertices first .. end - 1 of a VertexArray array (+0x20 components, +0x24
+   bytes a component, +0x2c the values; swv_types.h) by the engine fixed-point matrix matrix into the
+   12-byte vectors out (from out + first * 3) and, with w, the w words (from w + first). No w and 3
+   components: x, y, z only, a vertex at a time (swvFixedMatrix_TransformByte3 /
+   swvFixedMatrix_TransformShort3). Otherwise 2 components a vertex at a time with z cleared first
+   (swvFixedMatrix_TransformByte2 / swvFixedMatrix_TransformShort2), else the whole run in one call
+   (swvFixedMatrix_TransformBytes3 / swvFixedMatrix_TransformShorts3 with the count end - first); w is
+   offset even when NULL, as the binary does. Called by swvVertexStage_TransformAll (all at once, or one
+   vertex per call with its bone set's matrix). Evidence: 0x010258d0 - 0x01025a4c (`add ip, r1, r1, lsl #1`
+   / `add r4, r2, ip, lsl #2`, `cmp r3, #0` / `cmpeq r2, #3`, `mul lr, r1, r2`, `add r5, ip, lr` / `addne
+   r5, ip, lr, lsl #1`, `bl 0x010251ec` / `bl 0x01025270` with `add r5, r5, #3` / `#6`, `add r5, r3, r1,
+   lsl #2`, `sub r3, r7, r1`, `str sl, [r4, #8]` / `bl 0x01024d84` / `bl 0x01024e18`, `str r3, [sp]` / `bl
+   0x0102501c` / `bl 0x01025104`). Verified against the binary under emulation (unicorn, callees stubbed):
+   4,000 cases, the same. */
+void swvVertexArray_TransformRange(const uint8 *array,int32 first,int32 end,const int32 *matrix,int32 *out,
+                                   int32 *w)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  
-  param_5 = param_5 + param_2 * 0xc;
-  iVar1 = *(int *)(param_1 + 0x20);
-  iVar2 = *(int *)(param_1 + 0x2c);
-  iVar3 = param_2 * iVar1;
-  if (param_6 == 0 && iVar1 == 3) {
-    if (*(int *)(param_1 + 0x24) == 1) {
-      iVar2 = iVar2 + iVar3;
-      for (; param_2 < param_3; param_2 = param_2 + 1) {
-        swvFixedMatrix_TransformByte3((const int32 *)param_4,(const int8 *)iVar2,(int32 *)param_5);
-        iVar2 = iVar2 + 3;
-        param_5 = param_5 + 0xc;
+  int32 components = *(const int32 *)(array + 0x20);
+  const uint8 *values = *(uint8 *const *)(array + 0x2c);
+  int32 offset = first * components;
+  const int8 *bytes;
+  const int16 *shorts;
+  int32 i;
+
+  out += first * 3;
+  if (w == NULL && components == 3) {
+    if (*(const int32 *)(array + 0x24) == 1) {
+      bytes = (const int8 *)values + offset;
+      for (i = first; i < end; i++) {
+        swvFixedMatrix_TransformByte3(matrix,bytes,out);
+        bytes += 3;
+        out += 3;
       }
     }
     else {
-      iVar2 = iVar2 + iVar3 * 2;
-      for (; param_2 < param_3; param_2 = param_2 + 1) {
-        swvFixedMatrix_TransformShort3((const int32 *)param_4,(const int16 *)iVar2,(int32 *)param_5);
-        iVar2 = iVar2 + 6;
-        param_5 = param_5 + 0xc;
+      shorts = (const int16 *)values + offset;
+      for (i = first; i < end; i++) {
+        swvFixedMatrix_TransformShort3(matrix,shorts,out);
+        shorts += 3;
+        out += 3;
       }
     }
   }
   else {
-    param_6 = param_6 + param_2 * 4;
-    if (*(int *)(param_1 + 0x24) == 1) {
-      iVar2 = iVar2 + iVar3;
-      if (iVar1 == 2) {
-        for (; param_2 < param_3; param_2 = param_2 + 1) {
-          *(undefined4 *)(param_5 + 8) = 0;
-          swvFixedMatrix_TransformByte2
-                    ((const int32 *)param_4,(const int8 *)iVar2,(int32 *)param_5,(int32 *)param_6);
-          iVar2 = iVar2 + 2;
-          param_5 = param_5 + 0xc;
-          param_6 = param_6 + 4;
+    w += first;
+    if (*(const int32 *)(array + 0x24) == 1) {
+      bytes = (const int8 *)values + offset;
+      if (components == 2)
+        for (i = first; i < end; i++) {
+          out[2] = 0;
+          swvFixedMatrix_TransformByte2(matrix,bytes,out,w);
+          bytes += 2;
+          out += 3;
+          w++;
         }
-      }
-      else {
-        swvFixedMatrix_TransformBytes3
-                  ((const int32 *)param_4,(const int8 *)iVar2,(int32 *)param_5,(int32 *)param_6,
-                   param_3 - param_2);
-      }
+      else
+        swvFixedMatrix_TransformBytes3(matrix,bytes,out,w,end - first);
     }
     else {
-      iVar2 = iVar2 + iVar3 * 2;
-      if (iVar1 == 2) {
-        for (; param_2 < param_3; param_2 = param_2 + 1) {
-          *(undefined4 *)(param_5 + 8) = 0;
-          /* Ghidra had passed a fifth argument (r4, the loop's end) the routine does not read */
-          swvFixedMatrix_TransformShort2
-                    ((const int32 *)param_4,(const int16 *)iVar2,(int32 *)param_5,(int32 *)param_6);
-          iVar2 = iVar2 + 4;
-          param_5 = param_5 + 0xc;
-          param_6 = param_6 + 4;
+      shorts = (const int16 *)values + offset;
+      if (components == 2)
+        for (i = first; i < end; i++) {
+          out[2] = 0;
+          swvFixedMatrix_TransformShort2(matrix,shorts,out,w);
+          shorts += 2;
+          out += 3;
+          w++;
         }
-      }
-      else {
-        /* Ghidra had passed a sixth argument (param_4 again) the routine does not read */
-        swvFixedMatrix_TransformShorts3
-                  ((const int32 *)param_4,(const int16 *)iVar2,(int32 *)param_5,(int32 *)param_6,
-                   param_3 - param_2);
-      }
+      else
+        swvFixedMatrix_TransformShorts3(matrix,shorts,out,w,end - first);
     }
   }
-  return;
 }
 
 /* ==== 0x01025A50  (file offset 0x25A50)  swvTransform_TransformArrayValue ============================ */
