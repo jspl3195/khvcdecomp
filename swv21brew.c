@@ -2446,7 +2446,7 @@ void * FUN_010036f4(int param_1,int param_2)
 /* ==== 0x01003700  (file offset 0x03700)  FUN_01003700 ================================================ */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x010023E4 +0xc;
    written from its disassembly (0x01003700 - 0x01003738). Allocates an array of param_2 0x44-byte
-   elements and constructs them (FUN_01000414 with the element constructor), as FUN_01003758 does.
+   elements and constructs them (FUN_01000414 with the element constructor), as swvVec3Array_Allocate does.
    param_1 (the object) is not read. */
 void FUN_01003700(undefined4 param_1,int param_2)
 
@@ -2468,25 +2468,33 @@ void * FUN_01003740(int param_1,int param_2)
   return swv_NewArray(param_2 << 2);
 }
 
-/* ==== 0x0100374C  (file offset 0x0374C)  FUN_0100374c ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010024C4 +0xc;
-   written from its disassembly (0x0100374c - 0x01003754). Allocates an array of param_2 elements
-   (swv_NewArray, a tail jump; r1 is 0). param_1 (the object) is not read. */
-void * FUN_0100374c(int param_1,int param_2)
+/* ==== 0x0100374C  (file offset 0x0374C)  swvLightArray_Allocate ====================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0xc of the engine light array's vtable 0x010024C4. GUESS: name. Allocates the items for capacity
+   4-byte elements (swv_NewArray of capacity * 4, a tail jump; r1 is set to 0, which swv_NewArray does not
+   read); array is not read. Evidence: 0x0100374c - 0x01003754 (`lsl r0, r1, #2` / `mov r1, #0` / `b
+   0x0102cb54`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases
+   with the other eight, the same. */
+uint32 *swvLightArray_Allocate(uint8 *array,int32 capacity)
 
 {
-  return swv_NewArray(param_2 << 2);
+  return (uint32 *)swv_NewArray(capacity << 2);
 }
 
-/* ==== 0x01003758  (file offset 0x03758)  FUN_01003758 ================================================ */
-void FUN_01003758(undefined4 param_1,int param_2)
+/* ==== 0x01003758  (file offset 0x03758)  swvVec3Array_Allocate ======================================= */
+/* GUESS: name. Slot +0xc of the engine Vec3 array's vtable 0x010024DC: allocates the items for capacity
+   12-byte x, y, z vectors, with a 4-byte header (swv_NewArray of capacity * 12 + 4; r1 is set to 0, which
+   swv_NewArray does not read), and constructs them (FUN_01000414 with the count, 12, 1 and
+   swvVec3_Construct), whose value is returned (GUESS: the first vector). array is not read. Ghidra had
+   made it void. Evidence: 0x01003758 - 0x01003798 (`add r0, r1, r1, lsl #1` / `add r0, r1, r0, lsl #2`
+   with r1 4, `bl 0x0102cb54`, `str r3, [sp]` the constructor, `mov r3, #1` / `mov r2, #0xc` / `mov r1, r4`
+   / `bl 0x01000414`, r0 kept; the literal 0x0100379c). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the other eight, the same. */
+uint8 *swvVec3Array_Allocate(uint8 *array,int32 capacity)
 
 {
-  undefined4 uVar1;
-  
-  uVar1 = swv_NewArray(param_2 * 0xc + 4);
-  FUN_01000414(uVar1,param_2,0xc,1,ADDRESS_OF_FUNCTION_01027c84_OFFSET + 0x1003784);
-  return;
+  return (uint8 *)FUN_01000414((int *)swv_NewArray(capacity * 12 + 4),capacity,0xc,1,
+                               ADDRESS_OF_swvVec3_Construct_OFFSET + 0x1003784);
 }
 
 /* ==== 0x010037A0  (file offset 0x037A0)  FUN_010037a0 ================================================ */
@@ -2606,7 +2614,7 @@ void FUN_010038c8(undefined4 param_1,int param_2)
 /* ==== 0x0100391C  (file offset 0x0391C)  FUN_0100391c ================================================ */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x010025E8 +0xc;
    written from its disassembly (0x0100391c - 0x01003954). Allocates an array of param_2 0x18-byte
-   elements and constructs them (FUN_01000414 with the element constructor), as FUN_01003758 does.
+   elements and constructs them (FUN_01000414 with the element constructor), as swvVec3Array_Allocate does.
    param_1 (the object) is not read. */
 void FUN_0100391c(undefined4 param_1,int param_2)
 
@@ -2631,7 +2639,7 @@ void * FUN_0100395c(int param_1,int param_2)
 /* ==== 0x0100396C  (file offset 0x0396C)  FUN_0100396c ================================================ */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x01002614 +0xc;
    written from its disassembly (0x0100396c - 0x010039a4). Allocates an array of param_2 0x90-byte
-   elements and constructs them (FUN_01000414 with the element constructor), as FUN_01003758 does.
+   elements and constructs them (FUN_01000414 with the element constructor), as swvVec3Array_Allocate does.
    param_1 (the object) is not read. */
 void FUN_0100396c(undefined4 param_1,int param_2)
 
@@ -2656,7 +2664,7 @@ void * FUN_010039ac(int param_1,int param_2)
 /* ==== 0x010039BC  (file offset 0x039BC)  FUN_010039bc ================================================ */
 /* A routine Ghidra has no function for, reached only through the engine vtable at 0x0100263C +0xc;
    written from its disassembly (0x010039bc - 0x010039f8). Allocates an array of param_2 0x4c-byte
-   elements and constructs them (FUN_01000414 with the element constructor), as FUN_01003758 does.
+   elements and constructs them (FUN_01000414 with the element constructor), as swvVec3Array_Allocate does.
    param_1 (the object) is not read. */
 void FUN_010039bc(undefined4 param_1,int param_2)
 
@@ -6878,69 +6886,79 @@ void FUN_01008afc(int param_1,uint32 *src,uint32 *dst,int32 count)
   }
 }
 
-/* ==== 0x01008B54  (file offset 0x08B54)  FUN_01008b54 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010024C4 +0x8;
-   written from its disassembly (0x01008b54 - 0x01008ba8). Moves `count` elements of 4 bytes from src to
-   dst (GUESS: an array traits method): when the two ranges do not overlap with one memory copy
-   (thunk_swv_memcpy, a tail jump), otherwise element by element, back to front when dst is above src.
-   param_1 (the object) is not read. */
-void FUN_01008b54(int param_1,uint32 *src,uint32 *dst,int32 count)
+/* ==== 0x01008B54  (file offset 0x08B54)  swvLightArray_Move ========================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x8 of the engine light array's vtable 0x010024C4 (swvLightArray_Destroy). GUESS: name. The same
+   body as swvWordArray_Move: moves count 4-byte elements from source to destination (array is not read):
+   when the two ranges do not overlap with one memory copy (thunk_swv_memcpy, a tail jump at 0x01008b74),
+   otherwise a word at a time, back to front when destination is above source. r0 is left as the copy or
+   the loop leaves it, hence void. Evidence: 0x01008b54 - 0x01008ba8 (`add ip, r2, r3, lsl #2` / `cmp ip,
+   r1`, `addhi r2, r1, r3, lsl #2` / `cmphi r2, r0`, `bls 0x01039dec`, `ldrne r0, [r2, #-4]!` / `strne r0,
+   [ip, #-4]!` back to front, `ldrne r3, [r1], #4` / `strne r3, [r0], #4` front to back). Verified against
+   the binary under emulation (unicorn, callees stubbed): 3,000 cases with the other eight, the same.
+   */
+void swvLightArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count)
 
 {
-  uint32 *srcEnd = src + count;
-  uint32 *dstEnd = dst + count;
+  uint32 *sourceEnd = source + count;
+  uint32 *destinationEnd = destination + count;
 
-  if (dstEnd <= src || srcEnd <= dst) {
-    thunk_swv_memcpy(dst,src,count * 4);
+  if (destinationEnd <= source || sourceEnd <= destination) {
+    thunk_swv_memcpy(destination,source,count * 4);
     return;
   }
-  if (src < dst) {
-    while (srcEnd != src) {
-      srcEnd = srcEnd - 1;
-      dstEnd = dstEnd - 1;
-      *dstEnd = *srcEnd;
+  if (source < destination) {
+    while (sourceEnd != source) {
+      sourceEnd = sourceEnd - 1;
+      destinationEnd = destinationEnd - 1;
+      *destinationEnd = *sourceEnd;
     }
   }
-  else if (src != dst) {
-    while (src != srcEnd) {
-      *dst = *src;
-      dst = dst + 1;
-      src = src + 1;
+  else if (source != destination) {
+    while (source != sourceEnd) {
+      *destination = *source;
+      destination = destination + 1;
+      source = source + 1;
     }
   }
 }
 
-/* ==== 0x01008BAC  (file offset 0x08BAC)  FUN_01008bac ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010024DC +0x8;
-   written from its disassembly (0x01008bac - 0x01008c50). Moves `count` elements of 12 bytes from src
-   to dst (GUESS: an array traits method): when the two ranges do not overlap with one memory copy
-   (thunk_swv_memcpy, a tail jump), otherwise a word at a time, back to front when dst is above src.
-   param_1 (the object) is not read. */
-void FUN_01008bac(int param_1,uint8 *src,uint8 *dst,int32 count)
+/* ==== 0x01008BAC  (file offset 0x08BAC)  swvVec3Array_Move =========================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x8 of the engine Vec3 array's vtable 0x010024DC (swvVec3Array_Destroy). GUESS: name. Moves count
+   12-byte x, y, z vectors from source to destination (array is not read): when the two ranges do not
+   overlap with one memory copy (thunk_swv_memcpy, a tail jump at 0x01008bdc), otherwise a vector (three
+   words) at a time, back to front when destination is above source. r0 is left as the copy or the loop
+   leaves it, hence void. Evidence: 0x01008bac - 0x01008c50 (`add r2, r3, r3, lsl #1` / `add ip, r0, r2,
+   lsl #2` / `cmp ip, r1`, `cmp r2, r0` / `bhi`, `b 0x01039dec`, `ldr r0, [r2, #-0xc]!` / `str r0, [ip,
+   #-0xc]!` and the words at +4 / +8 back to front, `ldr lr, [ip]` / `str lr, [r3]` and +4 / +8 with `add
+   r1, r1, #0xc` / `add r0, r0, #0xc` front to back). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases with the other eight, the same. */
+void swvVec3Array_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count)
 
 {
-  uint8 *srcEnd = src + count * 12;
-  uint8 *dstEnd = dst + count * 12;
+  uint8 *sourceEnd = source + count * 12;
+  uint8 *destinationEnd = destination + count * 12;
   int32 k;
 
-  if (dstEnd <= src || srcEnd <= dst) {
-    thunk_swv_memcpy(dst,src,count * 12);
+  if (destinationEnd <= source || sourceEnd <= destination) {
+    thunk_swv_memcpy(destination,source,count * 12);
     return;
   }
-  if (src < dst) {
-    while (srcEnd != src) {
-      srcEnd = srcEnd - 12;
-      dstEnd = dstEnd - 12;
+  if (source < destination) {
+    while (sourceEnd != source) {
+      sourceEnd = sourceEnd - 12;
+      destinationEnd = destinationEnd - 12;
       for (k = 0; k < 3; k++)
-        ((uint32 *)dstEnd)[k] = ((uint32 *)srcEnd)[k];
+        ((uint32 *)destinationEnd)[k] = ((uint32 *)sourceEnd)[k];
     }
   }
-  else if (src != dst) {
-    while (src != srcEnd) {
+  else if (source != destination) {
+    while (source != sourceEnd) {
       for (k = 0; k < 3; k++)
-        ((uint32 *)dst)[k] = ((uint32 *)src)[k];
-      dst = dst + 12;
-      src = src + 12;
+        ((uint32 *)destination)[k] = ((uint32 *)source)[k];
+      destination = destination + 12;
+      source = source + 12;
     }
   }
 }
@@ -7576,7 +7594,7 @@ int FUN_01009638(int param_1,int param_2)
   if (param_2 == 0) {
     return param_1;
   }
-  iVar3 = FUN_01011a84(param_2);
+  iVar3 = (int)swvWorld_Lights((uint8 *)param_2);
   swvGraphics3D_ResetLightsValue((uint8 *)param_1);
   iVar6 = *(int *)(iVar3 + 8);
   if (iVar6 != 0) {
@@ -8163,26 +8181,29 @@ void FUN_01009d18(int param_1,void *param_2)
   return;
 }
 
-/* ==== 0x01009D20  (file offset 0x09D20)  FUN_01009d20 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010024C4 +0x10;
-   written from its disassembly (0x01009d20 - 0x01009d24). Frees the array param_2 (helper_free, a tail
-   jump). param_1 (the object) is not read. */
-void FUN_01009d20(int param_1,void *param_2)
+/* ==== 0x01009D20  (file offset 0x09D20)  swvLightArray_Free ========================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x10 of the engine light array's vtable 0x010024C4. GUESS: name. Frees the items (helper_free, a
+   tail jump); array is not read. Evidence: 0x01009d20 - 0x01009d24 (`mov r0, r1` / `b 0x01029908`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the other
+   eight, the same. */
+void swvLightArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(param_2);
-  return;
+  helper_free(items);
 }
 
-/* ==== 0x01009D28  (file offset 0x09D28)  FUN_01009d28 ================================================ */
-/* A routine Ghidra has no function for, reached only through the engine vtable at 0x010024DC +0x10;
-   written from its disassembly (0x01009d28 - 0x01009d3c). Destroys the array param_2 of 0xc-byte
-   elements and frees it (FUN_01000474 with the element destructor, a tail jump). param_1 (the object)
-   is not read. */
-longlong FUN_01009d28(int param_1,int param_2)
+/* ==== 0x01009D28  (file offset 0x09D28)  swvVec3Array_Free =========================================== */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only through
+   slot +0x10 of the engine Vec3 array's vtable 0x010024DC. GUESS: name. Destroys the items and frees them
+   (FUN_01000474 with 12 and swvVec3_Destroy, a tail jump, whose value is returned); array is not read.
+   Evidence: 0x01009d28 - 0x01009d3c (`mov r0, r1`, `mov r3, #0`, `mov r1, #0xc`, `b 0x01000474`; the
+   literal 0x01009d40). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases with the other eight, the same. */
+longlong swvVec3Array_Free(uint8 *array,uint8 *items)
 
 {
-  return FUN_01000474(param_2,0xc,ADDRESS_OF_swvVec3_Destroy_OFFSET_4 + 0x1009d3c,0);
+  return FUN_01000474((int)items,0xc,ADDRESS_OF_swvVec3_Destroy_OFFSET_4 + 0x1009d3c,0);
 }
 
 /* ==== 0x01009D4C  (file offset 0x09D4C)  FUN_01009d4c ================================================ */
@@ -14211,14 +14232,20 @@ void swvTransform_GetValue(uint8 *transform,int32 length,uint32 *matrix)
   }
 }
 
-/* ==== 0x01011A84  (file offset 0x11A84)  FUN_01011a84 ================================================ */
-int FUN_01011a84(int param_1)
+/* ==== 0x01011A84  (file offset 0x11A84)  swvWorld_Lights ============================================= */
+/* GUESS: name. The World world's light list (+0x90, an engine light array: items +0x94, count +0x98),
+   filled on demand: when its count is 0 the lights are collected first (swvWorld_CollectLights from the
+   World itself; GUESS: a World with no Lights collects again on every call). Returns the array. Used by
+   swvRenderer_RenderWorld and FUN_010095e0. Evidence: 0x01011a84 - 0x01011aa4 (`ldr r0, [r0, #0x98]` /
+   `cmp r0, #0`, `moveq r1, r4` / `moveq r0, r4` / `bleq 0x01019c10`, `add r0, r4, #0x90`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the other eight, the
+   same. */
+uint8 *swvWorld_Lights(uint8 *world)
 
 {
-  if (*(int *)(param_1 + 0x98) == 0) {
-    FUN_01019c10(param_1,param_1);
-  }
-  return param_1 + 0x90;
+  if (*(int32 *)(world + 0x98) == 0)
+    swvWorld_CollectLights(world,world);
+  return world + 0x90;
 }
 
 /* ==== 0x01011AA8  (file offset 0x11AA8)  swvPolygonMode_TwoSidedLighting ============================= */
@@ -18036,7 +18063,7 @@ void FUN_01015ce8(undefined4 param_1,int param_2,int *param_3)
                 local_104[local_104[3]] = (uint)*(ushort *)(local_ec + local_104[local_104[3]] * 2);
                 local_104[2] = (uint)*(ushort *)(local_ec + (local_f0 + 1) * 2);
               }
-              FUN_01000388(auStack_128,local_38,0xc,ADDRESS_OF_FUNCTION_01027c84_OFFSET_2 + 0x1015fd4);
+              FUN_01000388(auStack_128,local_38,0xc,ADDRESS_OF_swvVec3_Construct_OFFSET_2 + 0x1015fd4);
               iVar2 = 2 - local_104[3];
               for (uVar4 = local_104[3]; (int)uVar4 < 3; uVar4 = iVar2 + uVar4) {
                 uVar9 = local_104[uVar4];
@@ -18103,7 +18130,7 @@ LAB_0101610c:
                         FUN_01025d30(auStack_180,local_64 + uVar4 * 0xc + 0x58);
                         uVar8 = (undefined4)swvTransformable_GetCompositeMatrix((uint8 *)iVar10);
                         FUN_0101749c(auStack_180,uVar8);
-                        FUN_01000388(auStack_1a4,local_3c,0xc,ADDRESS_OF_FUNCTION_01027c84_OFFSET_3 + 0x10162ac);
+                        FUN_01000388(auStack_1a4,local_3c,0xc,ADDRESS_OF_swvVec3_Construct_OFFSET_3 + 0x10162ac);
                         iVar2 = 0;
                         do {
                           uVar12 = local_104[iVar2];
@@ -18173,7 +18200,7 @@ LAB_0101610c:
                       swv_Vec3Copy(&local_148,auStack_16c);
                     }
                     else {
-                      FUN_01000388(auStack_16c,local_48,0xc,ADDRESS_OF_FUNCTION_01027c84_OFFSET_4 + 0x101648c);
+                      FUN_01000388(auStack_16c,local_48,0xc,ADDRESS_OF_swvVec3_Construct_OFFSET_4 + 0x101648c);
                       iVar10 = 0;
                       do {
                         uVar4 = local_104[iVar10];
@@ -20834,42 +20861,42 @@ undefined1 FUN_01019bd4(int param_1)
   return *(undefined1 *)(*(int *)(param_1 + 8) + iVar1);
 }
 
-/* ==== 0x01019C10  (file offset 0x19C10)  FUN_01019c10 ================================================ */
-void FUN_01019c10(uint param_1,int param_2,undefined4 param_3)
+/* ==== 0x01019C10  (file offset 0x19C10)  swvWorld_CollectLights ====================================== */
+/* GUESS: name. Fills the World world's light list (+0x90, an engine light array, swvLightArray_Destroy:
+   items +0x94, count +0x98, capacity +0x9c) from the subtree at node: nothing for a NULL node or one not
+   enabled (+0x3d bit 0, as swvRenderer_CollectNode tests); a node whose engine type (its +4 table's slot
+   +4) is 12, a Light (JSR-184 1.1, the file format's section 11.13 Light, ObjectType 12), is appended (the
+   array grown first when full: its vtable +4, swvArray_Reserve, with swv_GrowCapacity(count + 1, capacity)
+   and the count); then each of its children (+0x38, then each one's +0x34) is walked the same way, for
+   every node type. swvWorld_Lights calls it with the World itself. r0 is left as the tests or the walk
+   leave it, hence void. Ghidra had added a third argument. Evidence: 0x01019c10 - 0x01019cbc (`movs r5,
+   r1` / `ldrbne r0, [r5, #0x3d]` / `tstne r0, #1` / `beq`, `ldr r2, [r1, #4]` / `blx r1` / `cmp r0, #0xc`,
+   `add r4, r6, #0x90`, `cmp r0, r1` / `bl 0x0102df78` / `blx r3`, `str r1, [r4, #8]` / `str r1, [r0]`,
+   `ldr r4, [r5, #0x38]` / `bl 0x01019c10` / `ldr r4, [r4, #0x34]`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the other eight, the same. */
+void swvWorld_CollectLights(uint8 *world,uint8 *node)
 
 {
-  uint uVar1;
-  int iVar2;
-  undefined4 uVar3;
-  code *pcVar4;
-  
-  uVar1 = param_1;
-  if (param_2 != 0) {
-    uVar1 = (uint)*(byte *)(param_2 + 0x3d);
-  }
-  if (param_2 != 0 && (uVar1 & 1) != 0) {
-    /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-       object's class) */
-    iVar2 = (*(code *)(*(int *)(*(int *)(param_2 + 4) + 4) + *(int *)(param_2 + 4)))(param_2 + 4);
-    if (iVar2 == 0xc) {
-      if (*(int *)(param_1 + 0x98) == *(int *)(param_1 + 0x9c)) {
-        /* Ghidra had dropped the capacity */
-        uVar3 = swv_GrowCapacity(*(int *)(param_1 + 0x98) + 1,*(int *)(param_1 + 0x9c));
-        iVar2 = *(int *)(param_1 + 0x90);
-        pcVar4 = (code *)(*(int *)(iVar2 + 4) + iVar2);
-        /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
-           the object's class) */
-        (*pcVar4)((int *)(param_1 + 0x90),uVar3,*(undefined4 *)(param_1 + 0x98),pcVar4,param_3);
-      }
-      iVar2 = *(int *)(param_1 + 0x98);
-      *(int *)(param_1 + 0x98) = iVar2 + 1;
-      *(int *)(*(int *)(param_1 + 0x94) + iVar2 * 4) = param_2;
+  uint8 *lights = world + 0x90;
+  uint8 *child;
+  int32 capacity;
+  int32 count;
+  int32 vtable;
+
+  if (node == NULL || (node[0x3d] & 1) == 0)
+    return;
+  vtable = *(int32 *)(node + 4);
+  if ((*(code *)(*(int32 *)(vtable + 4) + vtable))(node + 4) == 0xc) {
+    if (*(int32 *)(lights + 8) == *(int32 *)(lights + 0xc)) {
+      capacity = swv_GrowCapacity(*(int32 *)(lights + 8) + 1,*(int32 *)(lights + 0xc));
+      vtable = *(int32 *)lights;
+      (*(code *)(*(int32 *)(vtable + 4) + vtable))(lights,capacity,*(int32 *)(lights + 8));
     }
-    for (iVar2 = *(int *)(param_2 + 0x38); iVar2 != 0; iVar2 = *(int *)(iVar2 + 0x34)) {
-      FUN_01019c10(param_1,iVar2);
-    }
+    count = (*(int32 *)(lights + 8))++;
+    (*(uint8 ***)(lights + 4))[count] = node;
   }
-  return;
+  for (child = *(uint8 **)(node + 0x38); child != NULL; child = *(uint8 **)(child + 0x34))
+    swvWorld_CollectLights(world,child);
 }
 
 /* ==== 0x01019CC0  (file offset 0x19CC0)  swvCamera_UpdateProjection ================================== */
@@ -23080,8 +23107,8 @@ void swvGraphics3D_RenderWorldValue(uint8 *graphics,uint8 *world)
    kept (+0x9c0), the renderer's own vtable +0x18 (swvRenderer_BindCamera, GUESS: the camera bound; no
    transform, NULL: the camera's own place in the World) and +0x14 (swvRenderer_ClearBackground, the
    Background clear, with the camera), +0x1c (swvRenderer_BindLights, GUESS: the lights bound) with the
-   World's light list (FUN_01011a84, the World's +0x90 array made on demand: its count +8 and items +4; no
-   transforms, NULL), the render list built (swvRenderer_BuildRenderList) and drawn by
+   World's light list (swvWorld_Lights, the World's +0x90 array made on demand: its count +8 and items +4;
+   no transforms, NULL), the render list built (swvRenderer_BuildRenderList) and drawn by
    swvRenderer_DrawRenderList (a tail jump at 0x0101d374), whose value is returned. The second camera test
    after the throws (`cmp r4, #0` / `popeq` at 0x0101d2cc, returning r0) is only met when swv_Throw returns
    (no active error frame: the applet closed), and then gives back swv_Throw's value or the target format:
@@ -23134,9 +23161,9 @@ int32 swvRenderer_RenderWorld(uint8 *renderer,uint8 *world)
   (*(code *)(*(int32 *)(vtable + 0x18) + vtable))(renderer,camera,NULL);
   vtable = *(int32 *)renderer;
   (*(code *)(*(int32 *)(vtable + 0x14) + vtable))(renderer,*(uint8 **)(world + 0x8c),camera);
-  lights = (uint8 *)FUN_01011a84((int)world);
+  lights = swvWorld_Lights(world);
   items = *(uint8 **)(lights + 4);
-  lights = (uint8 *)FUN_01011a84((int)world);
+  lights = swvWorld_Lights(world);
   count = *(int32 *)(lights + 8);
   vtable = *(int32 *)renderer;
   (*(code *)(*(int32 *)(vtable + 0x1c) + vtable))(renderer,count,items,NULL);
@@ -27453,7 +27480,7 @@ void swvNode_InvalidateWorld(uint8 *node)
 /* ==== 0x01021D50  (file offset 0x21D50)  swvRenderer_BindLights ====================================== */
 /* GUESS: name. The renderer's (0x01002398) vtable +0x1c, the lights bound for a draw (JSR-184 1.1,
    Graphics3D.render(World) takes the World's lights; swvRenderer_RenderWorld passes the World's light
-   list, FUN_01011a84, and no matrices). The renderer's light list (+0x98c, an engine dynamic array of
+   list, swvWorld_Lights, and no matrices). The renderer's light list (+0x98c, an engine dynamic array of
    0x90-byte entries: items +0x990, count +0x994) has its entries zeroed (thunk_swv_memset, when there are
    any), its count set to 0 (FUN_01023184) and its capacity to count (FUN_0101d554). Then for each non-NULL
    light of lights[0 .. count - 1] its model-view matrix is made on the stack: the view (+0x24) copied
@@ -33459,18 +33486,26 @@ void swvObject3D_Construct(uint8 *object)
   *(uint32 *)(object + 0x14) = 0;
 }
 
-/* ==== 0x01027C84  (file offset 0x27C84)  FUN_01027c84 ================================================ */
-void FUN_01027c84(undefined4 *param_1)
+/* ==== 0x01027C84  (file offset 0x27C84)  swvVec3_Construct =========================================== */
+/* GUESS: name. The constructor of the engine's 12-byte x, y, z vectors (swvVec3_Destroy is the
+   destructor), reached only by address: swvVec3Array_Allocate hands it to FUN_01000414 and FUN_01015ce8 to
+   FUN_01000388 for its work vectors. With vector NULL a new one is allocated (helper_malloc(12); NULL
+   returned when that fails); its three words are zeroed and the vector returned. Ghidra had made it void.
+   Evidence: 0x01027c84 - 0x01027cb0 (`cmp r0, #0` / `bne`, `mov r0, #0xc` / `bl 0x0102cbf8` / `cmp r0, #0`
+   / `popeq`, `str r1, [r0]` / `[r0, #4]` / `[r0, #8]` with r1 0, r0 kept). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases with the other eight, the same. */
+uint8 *swvVec3_Construct(uint8 *vector)
 
 {
-  if ((param_1 == (undefined4 *)0x0) && (param_1 = helper_malloc(0xc), param_1 == (undefined4 *)0x0)
-     ) {
-    return;
+  if (vector == NULL) {
+    vector = (uint8 *)helper_malloc(0xc);
+    if (vector == NULL)
+      return NULL;
   }
-  *param_1 = 0;
-  param_1[1] = 0;
-  param_1[2] = 0;
-  return;
+  ((uint32 *)vector)[0] = 0;
+  ((uint32 *)vector)[1] = 0;
+  ((uint32 *)vector)[2] = 0;
+  return vector;
 }
 
 /* ==== 0x01027CB4  (file offset 0x27CB4)  swvArray_Construct ========================================== */
@@ -35275,14 +35310,15 @@ void FUN_01029b74(int *param_1,int param_2)
 }
 
 /* ==== 0x01029BF4  (file offset 0x29BF4)  swvVec3_Destroy ============================================= */
-/* GUESS: name. The element destructor of the engine's 12-byte x, y, z vectors (constructor FUN_01027c84,
-   which zeroes the three words): reached only by address, through FUN_01000474 (swvVec3Array_Destroy, its
-   slot +0x10 FUN_01009d28, swvRenderer_Destroy's +0x97c, swvSkinnedMesh_Destroy's work buffer) and
-   FUN_010003cc (the VertexBuffer's texture coordinate biases, swvVertexBuffer_Destroy; FUN_01015ce8's work
-   vectors). A vector has nothing to clean up: it is freed when deleting is set (helper_free's third entry,
-   0x01029910; a tail jump at 0x01029bf8), as swv_Matrix4Destroy. Evidence: 0x01029bf4 - 0x01029bfc (`cmp
-   r1, #0` / `bne 0x01029910` / `bx lr`). Verified against the binary under emulation (unicorn, callees
-   stubbed): 1,000 cases with the other two, the same. */
+/* GUESS: name. The element destructor of the engine's 12-byte x, y, z vectors (constructor
+   swvVec3_Construct, which zeroes the three words): reached only by address, through FUN_01000474
+   (swvVec3Array_Destroy, its slot +0x10 swvVec3Array_Free, swvRenderer_Destroy's +0x97c,
+   swvSkinnedMesh_Destroy's work buffer) and FUN_010003cc (the VertexBuffer's texture coordinate biases,
+   swvVertexBuffer_Destroy; FUN_01015ce8's work vectors). A vector has nothing to clean up: it is freed
+   when deleting is set (helper_free's third entry, 0x01029910; a tail jump at 0x01029bf8), as
+   swv_Matrix4Destroy. Evidence: 0x01029bf4 - 0x01029bfc (`cmp r1, #0` / `bne 0x01029910` / `bx lr`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 1,000 cases with the other two,
+   the same. */
 void swvVec3_Destroy(uint8 *vector,int32 deleting)
 
 {
@@ -36759,18 +36795,18 @@ void FUN_0102b38c(int *param_1,int param_2,undefined4 param_3,undefined4 param_4
 
 /* ==== 0x0102B3D0  (file offset 0x2B3D0)  swvLightArray_Destroy ======================================= */
 /* GUESS: name. The destructor of an engine dynamic array of 4-byte elements (slot +0x0 of its engine
-   vtable 0x010024C4; +8 FUN_01008b54 moves them, +0xc FUN_0100374c allocates, +0x10 FUN_01009d20 frees;
-   nothing is destroyed per element). Its one user is the World's +0x90 (FUN_01029540 builds it,
-   swvWorld_Destroy tears it down inline): FUN_01019c10 walks the World's scene graph and appends each
-   enabled node (+0x3d bit 0) whose engine type (its slot +4) is 12, a Light (JSR-184 1.1, the file
-   format's section 11.13 Light, ObjectType 12); GUESS: the World's light list. The same body as
-   swvWordArray_Destroy: its vtable stored again, the items (+4) freed and, when the count (+8) is -1
-   (swvArray_Reserve's move under way), the new buffer at +0xc; then the root table 0x0100203C and, when
-   deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b418).
-   Evidence: 0x0102b3d0 - 0x0102b41c (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` /
-   `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` / `bne 0x0102990c`; the
-   literals 0x0102b420 / 0x0102b424). Verified against the binary under emulation (unicorn, callees
-   stubbed): 1,000 cases with the other two, the same. */
+   vtable 0x010024C4; +8 swvLightArray_Move moves them, +0xc swvLightArray_Allocate allocates, +0x10
+   swvLightArray_Free frees; nothing is destroyed per element). Its one user is the World's +0x90
+   (FUN_01029540 builds it, swvWorld_Destroy tears it down inline): swvWorld_CollectLights walks the
+   World's scene graph and appends each enabled node (+0x3d bit 0) whose engine type (its slot +4) is 12, a
+   Light (JSR-184 1.1, the file format's section 11.13 Light, ObjectType 12); GUESS: the World's light
+   list. The same body as swvWordArray_Destroy: its vtable stored again, the items (+4) freed and, when the
+   count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at +0xc; then the root table
+   0x0100203C and, when deleting is set, the array freed (helper_free's second entry, 0x0102990c; a tail
+   jump at 0x0102b418). Evidence: 0x0102b3d0 - 0x0102b41c (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl
+   0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` /
+   `bne 0x0102990c`; the literals 0x0102b420 / 0x0102b424). Verified against the binary under emulation
+   (unicorn, callees stubbed): 1,000 cases with the other two, the same. */
 void swvLightArray_Destroy(uint8 *array,int32 deleting)
 
 {
@@ -36843,16 +36879,17 @@ void swvCleanupFrame_Destroy(uint8 *frame,int32 deleting)
 
 /* ==== 0x0102B524  (file offset 0x2B524)  swvVec3Array_Destroy ======================================== */
 /* GUESS: name. The destructor of an engine dynamic array of 12-byte x, y, z vectors (slot +0x0 of its
-   engine vtable 0x010024DC; +8 FUN_01008bac moves them, +0xc FUN_01003758 allocates and constructs them
-   with FUN_01027c84, +0x10 FUN_01009d28 destroys and frees them). Its users: the renderer's +0x97c and the
-   SkinnedMesh's work buffer (+0x104, FUN_0100e810 builds it), both torn down inline by their destructors.
-   Its vtable stored again; the items (+4) destroyed and freed (FUN_01000474 with 0xc and swvVec3_Destroy)
-   and, when the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at +0xc the same way;
-   then the root table 0x0100203C and, when deleting is set, the array freed (helper_free's second entry,
-   0x0102990c; a tail jump at 0x0102b590). Evidence: 0x0102b524 - 0x0102b594 (`str r0, [r4]`, `mov r1,
-   #0xc` / `ldr r0, [r4, #4]` / `bl 0x01000474`, `cmn r0, #1` / `ldr r0, [r4, #0xc]` / `bl 0x01000474`,
-   `str r0, [r4]`, `cmp r6, #0` / `bne 0x0102990c`; the literals 0x0102b598 - 0x0102b5a0). Verified against
-   the binary under emulation (unicorn, callees stubbed): 1,000 cases with the other two, the same. */
+   engine vtable 0x010024DC; +8 swvVec3Array_Move moves them, +0xc swvVec3Array_Allocate allocates and
+   constructs them with swvVec3_Construct, +0x10 swvVec3Array_Free destroys and frees them). Its users: the
+   renderer's +0x97c and the SkinnedMesh's work buffer (+0x104, FUN_0100e810 builds it), both torn down
+   inline by their destructors. Its vtable stored again; the items (+4) destroyed and freed (FUN_01000474
+   with 0xc and swvVec3_Destroy) and, when the count (+8) is -1 (swvArray_Reserve's move under way), the
+   new buffer at +0xc the same way; then the root table 0x0100203C and, when deleting is set, the array
+   freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b590). Evidence: 0x0102b524 -
+   0x0102b594 (`str r0, [r4]`, `mov r1, #0xc` / `ldr r0, [r4, #4]` / `bl 0x01000474`, `cmn r0, #1` / `ldr
+   r0, [r4, #0xc]` / `bl 0x01000474`, `str r0, [r4]`, `cmp r6, #0` / `bne 0x0102990c`; the literals
+   0x0102b598 - 0x0102b5a0). Verified against the binary under emulation (unicorn, callees stubbed): 1,000
+   cases with the other two, the same. */
 void swvVec3Array_Destroy(uint8 *array,int32 deleting)
 
 {
@@ -37754,14 +37791,15 @@ void swvLight_Destroy(uint8 *light,int32 deleting)
    FUN_01029540). Its two tables stored again (0x010027D0 at +0, 8 bytes on at +4); the active camera
    (+0x88) and the background (+0x8c) released (swv_NativeRelease on their +4) when set; its array at +0x90
    (4-byte elements, vtable 0x010024C4, slot +0 swvLightArray_Destroy; GUESS: the World's light list,
-   FUN_01019c10 fills it) torn down inline (helper_free on the items +0x94 and, when the count +0x98 is -1,
-   on the new buffer +0x9c; then the root table 0x0100203C); then the Group part (swvGroup_Destroy,
-   deleting 0) and, when deleting is set, the world freed (helper_free's second entry, 0x0102990c; a tail
-   jump at 0x0102c408). Evidence: 0x0102c37c - 0x0102c40c (`str r0, [r4]` / `add r0, r0, #8` / `str r0,
-   [r4, #4]`, `ldr r0, [r4, #0x88]` and `ldr r0, [r4, #0x8c]`, each `addne r0, r0, #4` / `blne 0x01019f28`,
-   `str r0, [r4, #0x90]`, `bl 0x01029908` / `bleq 0x01029908`, `str r0, [r5]`, `bl 0x0102c2f4` with r1 0,
-   `cmp r6, #0` / `bne 0x0102990c`; the literals 0x0102c410 - 0x0102c418). Verified against the binary
-   under emulation (unicorn, callees stubbed): 4,000 cases with the other six, the same. */
+   swvWorld_CollectLights fills it) torn down inline (helper_free on the items +0x94 and, when the count
+   +0x98 is -1, on the new buffer +0x9c; then the root table 0x0100203C); then the Group part
+   (swvGroup_Destroy, deleting 0) and, when deleting is set, the world freed (helper_free's second entry,
+   0x0102990c; a tail jump at 0x0102c408). Evidence: 0x0102c37c - 0x0102c40c (`str r0, [r4]` / `add r0, r0,
+   #8` / `str r0, [r4, #4]`, `ldr r0, [r4, #0x88]` and `ldr r0, [r4, #0x8c]`, each `addne r0, r0, #4` /
+   `blne 0x01019f28`, `str r0, [r4, #0x90]`, `bl 0x01029908` / `bleq 0x01029908`, `str r0, [r5]`, `bl
+   0x0102c2f4` with r1 0, `cmp r6, #0` / `bne 0x0102990c`; the literals 0x0102c410 - 0x0102c418). Verified
+   against the binary under emulation (unicorn, callees stubbed): 4,000 cases with the other six, the same.
+   */
 void swvWorld_Destroy(uint8 *world,int32 deleting)
 
 {

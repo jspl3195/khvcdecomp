@@ -438,11 +438,12 @@ typedef struct SwvKeyframeSequence {
  * M3G Header's AuthoringField (+0x18), the M3G record stream's bytes (+4), and inside the objects of
  * FUN_01029914 (+0x1c), FUN_0102a4cc (+0x28), swvVertexStage_Destroy (+0xd0), swvRenderer_Destroy
  * (+0x96c) and the External Reference's URI (+0xc).
- * The light array (4-byte elements), vtable 0x010024C4: +0 swvLightArray_Destroy, +8 FUN_01008b54, +0xc
- * FUN_0100374c, +0x10 FUN_01009d20; the World's +0x90 (GUESS: its enabled Lights, FUN_01019c10 fills it).
- * The Vec3 array (12-byte x, y, z vectors, element destructor swvVec3_Destroy), vtable 0x010024DC: +0
- * swvVec3Array_Destroy, +8 FUN_01008bac, +0xc FUN_01003758, +0x10 FUN_01009d28; the SkinnedMesh's work
- * buffer (+0x104) and the renderer's +0x97c. */
+ * The light array (4-byte elements), vtable 0x010024C4: +0 swvLightArray_Destroy, +8 swvLightArray_Move,
+ * +0xc swvLightArray_Allocate, +0x10 swvLightArray_Free; the World's +0x90 (GUESS: its enabled Lights,
+ * swvWorld_CollectLights fills it, swvWorld_Lights returns it).
+ * The Vec3 array (12-byte x, y, z vectors: swvVec3_Construct, swvVec3_Destroy), vtable 0x010024DC: +0
+ * swvVec3Array_Destroy, +8 swvVec3Array_Move, +0xc swvVec3Array_Allocate, +0x10 swvVec3Array_Free; the
+ * SkinnedMesh's work buffer (+0x104) and the renderer's +0x97c. */
 
 /* ---- Object3D, the base of every native object (no struct yet) --------------------------------
  * The fields every class shares (GUESS: the names; swvObject3D_AnimationTrackCount,

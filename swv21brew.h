@@ -39,7 +39,7 @@ void * FUN_010036e8(int param_1,int param_2);   /* 0x010036E8, no Ghidra functio
 void * FUN_010036f4(int param_1,int param_2);   /* 0x010036F4, no Ghidra function */
 void FUN_01003700(undefined4 param_1,int param_2);   /* 0x01003700, no Ghidra function */
 void * FUN_01003740(int param_1,int param_2);   /* 0x01003740, no Ghidra function */
-void * FUN_0100374c(int param_1,int param_2);   /* 0x0100374C, no Ghidra function */
+uint32 *swvLightArray_Allocate(uint8 *array,int32 capacity);   /* 0x0100374C no Ghidra function; GUESS: name, see swv21brew.c */
 void * FUN_010037e4(int param_1,int param_2);   /* 0x010037E4, no Ghidra function */
 void * FUN_01003838(int param_1,int param_2);   /* 0x01003838, no Ghidra function */
 void * FUN_01003844(int param_1,int param_2);   /* 0x01003844, no Ghidra function */
@@ -71,8 +71,8 @@ void FUN_010089ac(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x010089A
 void FUN_01008a1c(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x01008A1C, no Ghidra function */
 void FUN_01008a74(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x01008A74, no Ghidra function */
 void FUN_01008afc(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x01008AFC, no Ghidra function */
-void FUN_01008b54(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x01008B54, no Ghidra function */
-void FUN_01008bac(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x01008BAC, no Ghidra function */
+void swvLightArray_Move(uint8 *array,uint32 *source,uint32 *destination,int32 count);   /* 0x01008B54 no Ghidra function; GUESS: name, see swv21brew.c */
+void swvVec3Array_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count);   /* 0x01008BAC no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01008cec(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x01008CEC, no Ghidra function */
 void FUN_01008d44(int param_1,uint8 *src,uint8 *dst,int32 count);   /* 0x01008D44, no Ghidra function */
 void FUN_01008e44(int param_1,uint32 *src,uint32 *dst,int32 count);   /* 0x01008E44, no Ghidra function */
@@ -101,8 +101,8 @@ void FUN_01009cec(int param_1,void *param_2);   /* 0x01009CEC, no Ghidra functio
 void FUN_01009cf4(int param_1,void *param_2);   /* 0x01009CF4, no Ghidra function */
 longlong FUN_01009cfc(int param_1,int param_2);   /* 0x01009CFC, no Ghidra function */
 void FUN_01009d18(int param_1,void *param_2);   /* 0x01009D18, no Ghidra function */
-void FUN_01009d20(int param_1,void *param_2);   /* 0x01009D20, no Ghidra function */
-longlong FUN_01009d28(int param_1,int param_2);   /* 0x01009D28, no Ghidra function */
+void swvLightArray_Free(uint8 *array,uint32 *items);   /* 0x01009D20 no Ghidra function; GUESS: name, see swv21brew.c */
+longlong swvVec3Array_Free(uint8 *array,uint8 *items);   /* 0x01009D28 no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_01009d4c(int param_1,void *param_2);   /* 0x01009D4C, no Ghidra function */
 longlong FUN_01009d54(int param_1,int param_2);   /* 0x01009D54, no Ghidra function */
 void FUN_01009d70(int param_1,void *param_2);   /* 0x01009D70, no Ghidra function */
@@ -400,7 +400,7 @@ void FUN_01003474(int param_1,undefined4 param_2);
 void swvNode_AlignValue(uint8 *node,uint8 *reference);   /* 0x010034CC JSR-184 1.1, see swv21brew.c */
 void FUN_0100350c(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void FUN_01003604(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-void FUN_01003758(undefined4 param_1,int param_2);
+uint8 *swvVec3Array_Allocate(uint8 *array,int32 capacity);   /* 0x01003758 GUESS: name, see swv21brew.c */
 void FUN_010037a0(undefined4 param_1,int param_2);
 void FUN_010037f0(undefined4 param_1,int param_2);
 void FUN_0100385c(undefined4 param_1,int param_2);
@@ -640,7 +640,7 @@ int32 swvNode_AlignmentTargetY(const uint8 *node);   /* 0x010119E8 JSR-184 1.1, 
 uint8 *swvNode_AlignmentReferenceZ(const uint8 *node);   /* 0x010119FC JSR-184 1.1, see swv21brew.c */
 int32 swvNode_AlignmentTargetZ(const uint8 *node);   /* 0x01011A0C JSR-184 1.1, see swv21brew.c */
 void swvTransform_GetValue(uint8 *transform,int32 length,uint32 *matrix);   /* 0x01011A20 JSR-184 1.1, see swv21brew.c */
-int FUN_01011a84(int param_1);
+uint8 *swvWorld_Lights(uint8 *world);   /* 0x01011A84 GUESS: name, see swv21brew.c */
 uint32 swvPolygonMode_TwoSidedLighting(const uint8 *mode);   /* 0x01011AA8 GUESS: name, see swv21brew.c */
 int32 swvImage2D_BytesPerPixel(int32 format);   /* 0x01011AB8 GUESS: name, see swv21brew.c */
 int32 swvKeyframeSequence_PreviousValid(const SwvKeyframeSequence *sequence,int32 keyframe);   /* 0x01011AE0 GUESS: name, see swv21brew.c */
@@ -768,7 +768,7 @@ uint FUN_01019abc(undefined4 param_1);
 void FUN_01019afc(int param_1,int param_2);
 void FUN_01019ba4(undefined4 param_1,undefined4 *param_2);
 undefined1 FUN_01019bd4(int param_1);
-void FUN_01019c10(uint param_1,int param_2,undefined4 param_3);
+void swvWorld_CollectLights(uint8 *world,uint8 *node);   /* 0x01019C10 GUESS: name, see swv21brew.c */
 void swvCamera_UpdateProjection(int param_1,int param_2);   /* 0x01019CC0 GUESS: name, see swv21brew.c */
 void swvAlignment_Register(uint8 *node);   /* 0x01019EBC GUESS: name, see swv21brew.c */
 void FUN_01019f00(undefined4 param_1,int param_2,undefined4 param_3);
@@ -1001,7 +1001,7 @@ undefined4 * FUN_01027b08(undefined4 *param_1,undefined4 *param_2,undefined4 par
 int * FUN_01027b6c(int *param_1);
 void swvProceduralImage_ConstructArray(uint8 *holder);   /* 0x01027BF4 GUESS: name, see swv21brew.c */
 void swvObject3D_Construct(uint8 *object);   /* 0x01027C34 GUESS: name, see swv21brew.c */
-void FUN_01027c84(undefined4 *param_1);
+uint8 *swvVec3_Construct(uint8 *vector);   /* 0x01027C84 GUESS: name, see swv21brew.c */
 void swvArray_Construct(uint8 *array);   /* 0x01027CB4 GUESS: name, see swv21brew.c */
 void swvWordArray_Construct(uint8 *array);   /* 0x01027CD8 GUESS: name, see swv21brew.c */
 void FUN_01027cfc(int param_1);
@@ -1605,7 +1605,7 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define DATA_AT_01001EE8_OFFSET 0xFFFFF408   /* was DAT_01002afc (word at 0x01002AFC); PC-relative offset: + 0x1002ae0 (the pc) = 0x01001EE8 */
 #define INTEGER_MINUS_1302 0xFFFFFAEA   /* was DAT_01002df4, DAT_01003398, DAT_010082c8, DAT_01008740, DAT_0102323c, DAT_0102d3a4, DAT_0102e230, DAT_0102f894, DAT_0102fc08, DAT_0102fcf4, DAT_0102fd78, DAT_010304bc, DAT_01030d10, DAT_01030e94, DAT_0103102c, DAT_01032d1c, DAT_010340c4, DAT_01034188, DAT_01034380, DAT_010346ac, DAT_0103482c, DAT_010348ac, DAT_01034a68, DAT_01034da4, DAT_010352f0, DAT_01038484, DAT_01038b48, DAT_01038c28, DAT_01038f34, DAT_01039068, DAT_01039420, DAT_0103a768, DAT_0103b468, DAT_0103b5fc, DAT_0103b764, DAT_0103b8c8, DAT_0103b9a4, DAT_0103bd60, DAT_0103bde4, DAT_0103be98, DAT_0103bf14, DAT_0103bfa8, DAT_0103c114, DAT_0103c940, DAT_0103c9c0, DAT_0103cba8, DAT_0103cc44, DAT_0103d394 (word at 0x01002DF4); integer -1302 */
 #define INTEGER_MINUS_1101 0xFFFFFBB3   /* was DAT_010033a0, DAT_0100853c, DAT_010085e0, DAT_0100f1c4, DAT_0100f1f8, DAT_0100f61c, DAT_0100f764, DAT_010108cc, DAT_0101668c, DAT_0101963c, DAT_01019ba0, DAT_0101a82c, DAT_0101cd5c, DAT_0101f63c, DAT_0101fe58, DAT_0101ff8c, DAT_01020238, DAT_01021c74, DAT_01021d0c, DAT_010236c0, DAT_01023b38, DAT_0102d674, DAT_0102d7f4, DAT_010342ec, DAT_01038514, DAT_0103858c (word at 0x010033A0); integer -1101 */
-#define ADDRESS_OF_FUNCTION_01027c84_OFFSET 0x00024500   /* was DAT_0100379c (word at 0x0100379C); PC-relative offset: + 0x1003784 (the pc) = 0x01027C84 */
+#define ADDRESS_OF_swvVec3_Construct_OFFSET 0x00024500   /* was DAT_0100379c (word at 0x0100379C); PC-relative offset: + 0x1003784 (the pc) = 0x01027C84 */
 #define ADDRESS_OF_FUNCTION_01027cfc_OFFSET 0x00024534   /* was DAT_010037e0 (word at 0x010037E0); PC-relative offset: + 0x10037c8 (the pc) = 0x01027CFC */
 #define ADDRESS_OF_FUNCTION_01027e90_OFFSET 0x00024674   /* was DAT_01003834 (word at 0x01003834); PC-relative offset: + 0x100381c (the pc) = 0x01027E90 */
 #define ADDRESS_OF_FUNCTION_01028a3c_OFFSET 0x000251B4   /* was DAT_010038a0 (word at 0x010038A0); PC-relative offset: + 0x1003888 (the pc) = 0x01028A3C */
@@ -1697,10 +1697,10 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define WORD_HEXADECIMAL_FFFF0000 0xFFFF0000   /* was DAT_01013e84 (word at 0x01013E84); value 0xFFFF0000 (-65536) */
 #define INTEGER_MINUS_1103 0xFFFFFBB1   /* was DAT_010152d4, DAT_01015344 (word at 0x010152D4); integer -1103 */
 #define STRING_READ_ERROR_OFFSET 0x0002A07C   /* was DAT_01015a3c (word at 0x01015A3C); PC-relative offset: + 0x1015a1c (the pc) = 0x0103FA98 */
-#define ADDRESS_OF_FUNCTION_01027c84_OFFSET_2 0x00011CB0   /* was DAT_01016688 (word at 0x01016688); PC-relative offset: + 0x1015fd4 (the pc) = 0x01027C84 */
-#define ADDRESS_OF_FUNCTION_01027c84_OFFSET_3 0x000119D8   /* was DAT_01016690 (word at 0x01016690); PC-relative offset: + 0x10162ac (the pc) = 0x01027C84 */
+#define ADDRESS_OF_swvVec3_Construct_OFFSET_2 0x00011CB0   /* was DAT_01016688 (word at 0x01016688); PC-relative offset: + 0x1015fd4 (the pc) = 0x01027C84 */
+#define ADDRESS_OF_swvVec3_Construct_OFFSET_3 0x000119D8   /* was DAT_01016690 (word at 0x01016690); PC-relative offset: + 0x10162ac (the pc) = 0x01027C84 */
 #define ADDRESS_OF_swvVec3_Destroy_OFFSET 0x000137B0   /* was DAT_01016694 (word at 0x01016694); PC-relative offset: + 0x1016444 (the pc) = 0x01029BF4 */
-#define ADDRESS_OF_FUNCTION_01027c84_OFFSET_4 0x000117F8   /* was DAT_01016698 (word at 0x01016698); PC-relative offset: + 0x101648c (the pc) = 0x01027C84 */
+#define ADDRESS_OF_swvVec3_Construct_OFFSET_4 0x000117F8   /* was DAT_01016698 (word at 0x01016698); PC-relative offset: + 0x101648c (the pc) = 0x01027C84 */
 #define ADDRESS_OF_swvVec3_Destroy_OFFSET_2 0x0001365C   /* was DAT_0101669c (word at 0x0101669C); PC-relative offset: + 0x1016598 (the pc) = 0x01029BF4 */
 #define ADDRESS_OF_swvVec3_Destroy_OFFSET_3 0x000135C8   /* was DAT_010166a0 (word at 0x010166A0); PC-relative offset: + 0x101662c (the pc) = 0x01029BF4 */
 #define FLOAT_255 0x437F0000   /* was DAT_01016d88, DAT_0101cd58, DAT_0101b80c, DAT_0101f994, DAT_010224f8, DAT_01022690, DAT_01022bb4 (word at 0x01016D88); the float 255.0 */
