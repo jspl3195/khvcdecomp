@@ -28259,105 +28259,39 @@ void swvVertexBuffer_SetPositionsValue(uint8 *buffer,uint8 *positions,uint32 sca
    +0x24, +0x28); SHININESS 0x10f clamped to [0, 128] into +0x30; any other to
    swvObject3D_SetAnimatedValue. Evidence: 0x010223f0 - 0x010224f4 (the `cmp` / `sub` chain on the
    property, swv_fcmp_c / swv_fcmp_b against 0, 1.0 and 128.0 (0x43000000), `strb` +0x23, `str` +0x30, `bl
-   0x01022acc`, `bl 0x010224fc`). */
-void swvMaterial_SetAnimatedValue(int param_1,uint param_2,uint param_3,uint *param_4)
+   0x01022acc`, `bl 0x010224fc`). The property is compared signed (`subsge`, `bgt`). Verified against
+   the binary under emulation (unicorn, callees stubbed): 4,000 cases, the same. */
+void swvMaterial_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values)
 
 {
-  undefined4 uVar1;
-  uint *puVar2;
-  uint uVar3;
-  int iVar4;
-  int iVar5;
-  bool bVar6;
-  undefined1 uVar7;
-  bool bVar8;
-  
-  bVar8 = SBORROW4(param_2,0x100);
-  iVar4 = param_2 - 0x100;
-  bVar6 = iVar4 == 0;
-  iVar5 = iVar4;
-  if (0xff < (int)param_2) {
-    bVar8 = SBORROW4(iVar4,6);
-    iVar5 = param_2 - 0x106;
-    bVar6 = iVar4 == 6;
+  uint8 *colour;
+  uint32 value = 0;
+
+  if (property == 0x100) {
+    if ((swv_fcmp_c(values[0],0), !FLOAT_LT(values[0],0)))
+      value = (swv_fcmp_b(values[0],0x3f800000), FLOAT_GT(values[0],0x3f800000)) ? 0x3f800000 : values[0];
+    object[0x23] = (uint8)swv_ffix(swv_fadd(swv_fmul(value,FLOAT_255),0x3f000000));
+    return;
   }
-  puVar2 = param_4;
-  iVar4 = param_1;
-  if (bVar6) {
-    iVar4 = param_1 + 0x24;
-    param_2 = *param_4;
-    param_3 = param_4[1];
-    puVar2 = (uint *)param_4[2];
+  if (property == 0x10f) {
+    if ((swv_fcmp_c(values[0],0), !FLOAT_LT(values[0],0)))
+      value = (swv_fcmp_b(values[0],0x43000000), FLOAT_GT(values[0],0x43000000)) ? 0x43000000 : values[0];
+    *(uint32 *)(object + 0x30) = value;
+    return;
   }
-  uVar3 = 0;
-  if (!bVar6) {
-    if (iVar5 < 0 == bVar8) {
-      bVar6 = 0xe < param_2 - 0x100;
-      uVar7 = param_2 - 0x100 == 0xf;
-      if ((bool)uVar7) {
-        swv_fcmp_c(*param_4,0);
-        if (bVar6) {
-          swv_fcmp_b(*param_4,0x43000000);
-          if (!bVar6 || (bool)uVar7) {
-            uVar3 = *param_4;
-          }
-          else {
-            uVar3 = 0x43000000;
-          }
-        }
-        *(uint *)(param_1 + 0x30) = uVar3;
-        return;
-      }
-      if (param_2 != 0x110) {
-LAB_010224e8:
-        swvObject3D_SetAnimatedValue((uint8 *)param_1,(int32)param_2,(int32)param_3,
-                                  (const uint32 *)param_4);
-        return;
-      }
-      param_2 = *param_4;
-      param_3 = param_4[1];
-      puVar2 = (uint *)param_4[2];
-      iVar4 = param_1 + 0x28;
-    }
-    else {
-      bVar6 = 0xff < param_2;
-      uVar7 = param_2 == 0x100;
-      if ((bool)uVar7) {
-        swv_fcmp_c(*param_4,0);
-        if (bVar6) {
-          swv_fcmp_b(*param_4,0x3f800000);
-          if (!bVar6 || (bool)uVar7) {
-            uVar3 = *param_4;
-          }
-          else {
-            uVar3 = 0x3f800000;
-          }
-        }
-        else {
-          uVar3 = 0;
-        }
-        uVar1 = swv_fmul(uVar3,FLOAT_255);
-        uVar7 = swv_ffix(swv_fadd(uVar1,0x3f000000));   /* Ghidra had dropped it */
-        *(undefined1 *)(param_1 + 0x23) = uVar7;
-        return;
-      }
-      if (param_2 == 0x101) {
-        iVar4 = param_1 + 0x1c;
-        param_2 = *param_4;
-        param_3 = param_4[1];
-        puVar2 = (uint *)param_4[2];
-      }
-      else {
-        if (param_2 != 0x105) goto LAB_010224e8;
-        iVar4 = param_1 + 0x20;
-        param_2 = *param_4;
-        param_3 = param_4[1];
-        puVar2 = (uint *)param_4[2];
-      }
-    }
+  if (property == 0x101)
+    colour = object + 0x1c;
+  else if (property == 0x105)
+    colour = object + 0x20;
+  else if (property == 0x106)
+    colour = object + 0x24;
+  else if (property == 0x110)
+    colour = object + 0x28;
+  else {
+    swvObject3D_SetAnimatedValue(object,property,components,values);
+    return;
   }
-  swv_ColourFromFloats((uint8 *)iVar4,param_2,param_3,(uint32)puVar2);
-  return;
+  swv_ColourFromFloats(colour,values[0],values[1],values[2]);
 }
 
 /* ==== 0x010224FC  (file offset 0x224FC)  swvObject3D_SetAnimatedValue ================================ */
