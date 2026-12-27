@@ -9775,33 +9775,39 @@ undefined4 FUN_0100b280(int param_1,int param_2)
   return 1;
 }
 
-/* ==== 0x0100BAE0  (file offset 0x0BAE0)  FUN_0100bae0 ================================================ */
-void FUN_0100bae0(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
-                 undefined4 param_5,undefined4 param_6)
+/* ==== 0x0100BAE0  (file offset 0x0BAE0)  swv_RasterQuad ============================================== */
+/* GUESS: name. Draws a quad of four raster vertices (0x3c bytes each; swv_RasterTriangle's): stores them
+   in the rasteriser (+0x290 .. +0x29c) and lets FUN_0100b280 draw it in one go when it can (with the
+   Sprite3D's scaled flag, which this function only passes on in r1; Ghidra had dropped it); otherwise as
+   two triangles, vertex0 vertex1 vertex2 and then vertex2 vertex1 vertex3 (swv_RasterTriangleSetup on the
+   vertices kept on the stack). No return value (r0 is FUN_0100b280's, or what swv_RasterTriangleSetup
+   leaves). Called by FUN_0101a89c (the renderer's vtable +0x30, a Sprite3D). Evidence: 0x0100bae0 -
+   0x0100bb64 (`ldr r0, [sp, #0x18]` / `ldr ip, [sp, #0x1c]` / `str r0, [r4, #0x298]` / `str ip, [r4,
+   #0x29c]` / `str r2, [r4, #0x290]` / `str r3, [r4, #0x294]`, `bl 0x0100b280` / `popne`, the copy loop
+   0x0100bb20 - 0x0100bb34, `bl 0x0100cf00`, `ldr r0, [sp, #8]` / `[sp, #4]` / `[sp, #0xc]` to +0x290 /
+   +0x294 / +0x298, `bl 0x0100cf00`); FUN_0100b280 reads r1 (`cmp r1, #0` at 0x0100b3ec) before writing it.
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swv_RasterQuad(uint8 *raster,int32 scaled,uint8 *vertex0,uint8 *vertex1,uint8 *vertex2,
+                    uint8 *vertex3)
 
 {
-  int iVar1;
-  undefined4 auStack_18 [4];
-  
-  *(undefined4 *)(param_1 + 0x298) = param_5;
-  *(undefined4 *)(param_1 + 0x29c) = param_6;
-  *(undefined4 *)(param_1 + 0x290) = param_3;
-  *(undefined4 *)(param_1 + 0x294) = param_4;
-  iVar1 = FUN_0100b280(param_1);
-  if (iVar1 == 0) {
-    iVar1 = 0;
-    do {
-      auStack_18[iVar1] = *(undefined4 *)(param_1 + iVar1 * 4 + 0x290);
-      iVar1 = iVar1 + 1;
-    } while (iVar1 < 4);
-    swv_RasterTriangleSetup((uint8 *)param_1);
-    *(undefined4 *)(param_1 + 0x290) = auStack_18[2];
-    *(undefined4 *)(param_1 + 0x294) = auStack_18[1];
-    *(undefined4 *)(param_1 + 0x298) = auStack_18[3];
-    swv_RasterTriangleSetup((uint8 *)param_1);
+  uint8 **vertices = (uint8 **)(raster + 0x290);
+  uint8 *saved[4];
+  int32 k;
+
+  vertices[2] = vertex2;
+  vertices[3] = vertex3;
+  vertices[0] = vertex0;
+  vertices[1] = vertex1;
+  if (FUN_0100b280((int)raster,scaled) != 0)
     return;
-  }
-  return;
+  for (k = 0; k < 4; k++)
+    saved[k] = vertices[k];
+  swv_RasterTriangleSetup(raster);
+  vertices[0] = saved[2];
+  vertices[1] = saved[1];
+  vertices[2] = saved[3];
+  swv_RasterTriangleSetup(raster);
 }
 
 /* ==== 0x0100BB68  (file offset 0x0BB68)  FUN_0100bb68 ================================================ */
@@ -10623,7 +10629,7 @@ void swv_RasterTriangle(uint8 *raster,uint8 *vertex0,uint8 *vertex1,uint8 *verte
    swv_SpanFillGouraud with it set (smooth shading); all of them dither. The textured fast paths
    (swv_SpanFillTextured, FUN_0100ac0c, FUN_0100c92c) need unit 0 alone (unit 1's +0x18c = 0x5f) with an
    RGB or RGBA image (+0x158 = 99 / 100, JSR-184 1.1 Image2D.RGB / RGBA). Called by swv_RasterTriangle (its
-   tail jump) and twice by FUN_0100bae0. In detail: a vertex is x, y (+0 / +4, 28.4 fixed point: rows and
+   tail jump) and twice by swv_RasterQuad. In detail: a vertex is x, y (+0 / +4, 28.4 fixed point: rows and
    columns are (v + 0xf) >> 4), z (+8), red, green, blue (+0xc .. +0x14, 16.16), alpha (+0x18) and the fog
    byte (+0x19, 0xff all fog; swvRaster_SetFog), and per texture unit two coordinates from +0x1c (0x10
    bytes a unit). The flags (+0x258) start as +0x28c; with flags 0x204 (fog, textured) and all three fog
@@ -22484,9 +22490,8 @@ void FUN_0101a89c(int param_1,int param_2)
         *(int *)(param_1 + 0x1d4) = iVar7;
       }
       uVar14 = *(undefined4 *)(param_2 + 0xa0);
-      *puVar22 = puVar22[0x3a];
-      puVar22[1] = puVar22[0x3b];
-      FUN_0100bae0(*(undefined4 *)(param_1 + 8),uVar14,puVar22[0x3c],puVar22[0x39]);
+      swv_RasterQuad(*(uint8 **)(param_1 + 8),uVar14,(uint8 *)puVar22[0x3c],(uint8 *)puVar22[0x39],
+                     (uint8 *)puVar22[0x3a],(uint8 *)puVar22[0x3b]);
       return;
     }
     return;
