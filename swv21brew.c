@@ -3501,19 +3501,20 @@ int FUN_0100486c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
    copied in (swv_Matrix4Assign), the World returned when it is an ancestor of the node
    (swvNode_IsAncestorOf), else NULL. Otherwise both depths (swvNode_Depth): the deeper side walked up its
    parents (+0x30) to the other's depth, then both together until they meet, each node's transform
-   (swvTransformable_CompositeMatrix) multiplied in (FUN_0101749c), the node's side into a stack matrix
-   (made identity with swv_Matrix4ConstructIdentity), the target's into matrix; matrix inverted
+   (swvTransformable_CompositeMatrix) multiplied in (swv_Matrix4PreMultiply), the node's side into a stack
+   matrix (made identity with swv_Matrix4ConstructIdentity), the target's into matrix; matrix inverted
    (swv_Matrix4Invert, error -1000 ArithmeticException when it is singular, as the spec) and multiplied by
-   the stack one (FUN_010275fc). swvNode_GetTransformToValue is the boolean getTransformTo on it; the
-   others: the alignment (FUN_0100a02c), the bone matrices (swvSkinnedMesh_BoneMatrix, FUN_01002cc8), the
-   pick (FUN_010166a4, FUN_01018c58) and swvGraphics3D_BindWorld (the camera and the lights). Evidence:
-   0x010048e4 - 0x01004a60 (`movs r7, r0` / `cmpne r5, #0` / `beq`, `bl 0x01012568`, `cmp r7, r5` / `moveq
-   r0, r7`, `ldr r1, [r5, #4]` / `ldr r2, [r1, #4]` / `blx r1` / `cmp r0, #0x16`, `mov r0, r7` / `bl
-   0x0100f950` / `bl 0x01027acc`, `mov r1, r7` / `mov r0, r5` / `bl 0x01013ab0`, two `bl 0x01010cc8`, `mov
-   r1, #0x3f` (not read) / `bl 0x01029620`, the three loops (`cmp r6, r8` / `ble`, `cmp r8, r6` / `ble`,
-   `cmp r6, #0` / `ble`, each with `cmp r4, r5` or `cmp r5, r7`), `movne r4, #0`, `bl 0x0101376c` / `bleq
-   0x0102f7e0`, `mov r1, sp` / `bl 0x010275fc`, `mov r0, r4`). Verified against the binary under emulation
-   (unicorn, callees stubbed): 5,000 cases with the others of its round, the same. */
+   the stack one (swv_Matrix4PostMultiply). swvNode_GetTransformToValue is the boolean getTransformTo on
+   it; the others: the alignment (FUN_0100a02c), the bone matrices (swvSkinnedMesh_BoneMatrix,
+   FUN_01002cc8), the pick (FUN_010166a4, FUN_01018c58) and swvGraphics3D_BindWorld (the camera and the
+   lights). Evidence: 0x010048e4 - 0x01004a60 (`movs r7, r0` / `cmpne r5, #0` / `beq`, `bl 0x01012568`,
+   `cmp r7, r5` / `moveq r0, r7`, `ldr r1, [r5, #4]` / `ldr r2, [r1, #4]` / `blx r1` / `cmp r0, #0x16`,
+   `mov r0, r7` / `bl 0x0100f950` / `bl 0x01027acc`, `mov r1, r7` / `mov r0, r5` / `bl 0x01013ab0`, two `bl
+   0x01010cc8`, `mov r1, #0x3f` (not read) / `bl 0x01029620`, the three loops (`cmp r6, r8` / `ble`, `cmp
+   r8, r6` / `ble`, `cmp r6, #0` / `ble`, each with `cmp r4, r5` or `cmp r5, r7`), `movne r4, #0`, `bl
+   0x0101376c` / `bleq 0x0102f7e0`, `mov r1, sp` / `bl 0x010275fc`, `mov r0, r4`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 5,000 cases with the others of its round, the same.
+   */
 uint8 *swvNode_TransformTo(uint8 *node,uint8 *target,uint32 *matrix)
 
 {
@@ -3540,19 +3541,19 @@ uint8 *swvNode_TransformTo(uint8 *node,uint8 *target,uint32 *matrix)
   swv_Matrix4ConstructIdentity(path);
   from = node;
   while (nodeDepth > targetDepth && from != target) {
-    FUN_0101749c((undefined4 *)path,(undefined4 *)swvTransformable_CompositeMatrix(from));
+    swv_Matrix4PreMultiply(path,swvTransformable_CompositeMatrix(from));
     from = *(uint8 **)(from + 0x30);
     nodeDepth--;
   }
   while (targetDepth > nodeDepth && target != node) {
-    FUN_0101749c((undefined4 *)matrix,(undefined4 *)swvTransformable_CompositeMatrix(target));
+    swv_Matrix4PreMultiply(matrix,swvTransformable_CompositeMatrix(target));
     target = *(uint8 **)(target + 0x30);
     targetDepth--;
   }
   while (nodeDepth > 0 && from != target) {
-    FUN_0101749c((undefined4 *)path,(undefined4 *)swvTransformable_CompositeMatrix(from));
+    swv_Matrix4PreMultiply(path,swvTransformable_CompositeMatrix(from));
     from = *(uint8 **)(from + 0x30);
-    FUN_0101749c((undefined4 *)matrix,(undefined4 *)swvTransformable_CompositeMatrix(target));
+    swv_Matrix4PreMultiply(matrix,swvTransformable_CompositeMatrix(target));
     target = *(uint8 **)(target + 0x30);
     nodeDepth--;
   }
@@ -3560,7 +3561,7 @@ uint8 *swvNode_TransformTo(uint8 *node,uint8 *target,uint32 *matrix)
     from = NULL;
   if (swv_Matrix4Invert(matrix) == 0)
     swv_Throw(INTEGER_MINUS_1000);
-  FUN_010275fc((undefined4 *)matrix,(undefined4 *)path);
+  swv_Matrix4PostMultiply(matrix,path);
   return from;
 }
 
@@ -8870,7 +8871,7 @@ void FUN_0100a02c(int param_1,int param_2)
         (iVar4 = swvNode_IsAncestorOf((uint8 *)param_1,(uint8 *)iVar4), iVar4 != 0)))) {
       swv_Throw(uVar6);
     }
-    FUN_0101749c(auStack_bc,auStack_78);
+    swv_Matrix4PreMultiply((uint32 *)auStack_bc,(const uint32 *)auStack_78);
     swvNode_AlignmentVector((uint32 *)&local_c8,(uint8 *)param_1,(uint32 *)auStack_bc,iVar2);
     uVar6 = swv_fmul(local_c8);
     uVar7 = swv_fmul(local_c4);
@@ -8920,7 +8921,7 @@ void FUN_0100a02c(int param_1,int param_2)
         (iVar5 = swvNode_IsAncestorOf((uint8 *)param_1,(uint8 *)iVar3), iVar5 != 0)))) {
       swv_Throw(uVar6);
     }
-    FUN_0101749c(auStack_bc,auStack_78);
+    swv_Matrix4PreMultiply((uint32 *)auStack_bc,(const uint32 *)auStack_78);
     swv_Matrix4ConstructIdentity((uint32 *)auStack_100);   /* Ghidra had added 0x3f (r1, not read) */
     if (iVar4 == iVar3) {
       swv_Matrix4Assign((uint32 *)auStack_100,(const uint32 *)auStack_bc);
@@ -8933,7 +8934,7 @@ void FUN_0100a02c(int param_1,int param_2)
       {
         swv_Throw(uVar6);
       }
-      FUN_0101749c(auStack_100,auStack_78);
+      swv_Matrix4PreMultiply((uint32 *)auStack_100,(const uint32 *)auStack_78);
     }
     swvNode_AlignmentVector((uint32 *)&uStack_10c,(uint8 *)param_1,(uint32 *)auStack_bc,iVar1);
     FUN_010263e8(&uStack_10c);
@@ -9005,7 +9006,7 @@ uint FUN_0100a470(int param_1,undefined4 param_2,undefined4 param_3)
   iVar3 = FUN_0100f9f8(*(undefined4 *)(param_1 + 4));
   iVar5 = *(int *)(param_1 + 0xf0);
   if (iVar5 == 0) {
-    FUN_0101749c(auStack_68,param_2);
+    swv_Matrix4PreMultiply((uint32 *)auStack_68,(const uint32 *)param_2);
     FUN_01023184(param_1 + 0xe0,1);
     if (local_28 == 0x20) {
       swv_Matrix4SetIdentity(auStack_68);
@@ -9021,8 +9022,8 @@ uint FUN_0100a470(int param_1,undefined4 param_2,undefined4 param_3)
       do {
         swv_Matrix4Copy(auStack_ac,auStack_68);
         uVar1 = swvSkinnedMesh_BoneSetMatrix(*(undefined4 *)(param_1 + 0xf0),iVar5);
-        FUN_0101749c(auStack_ac,uVar1);
-        FUN_0101749c(auStack_ac,param_2);
+        swv_Matrix4PreMultiply((uint32 *)auStack_ac,(const uint32 *)uVar1);
+        swv_Matrix4PreMultiply((uint32 *)auStack_ac,(const uint32 *)param_2);
         uVar2 = FUN_01022c5c(*(int *)(param_1 + 0xe4) + iVar5 * 0x50,auStack_ac,iVar3 + 1,param_3,0)
         ;
         iVar5 = iVar5 + 1;
@@ -12545,8 +12546,8 @@ int32 swvRenderer_Kind(const uint8 *renderer)
    SwvSkinBone record param_2 (its +8 the bone's index in the entries at +0xb4, 0x90 bytes each;
    swv_types.h, SkinnedMesh): when the entry is out of date (+0x8c, swvSkinnedMesh_MarkMovedBones) it is
    made again, the transform from the bone (+0) to the mesh (swvNode_TransformTo, Node.getTransformTo) into
-   +0x48, times the at-rest matrix +4 (FUN_010275fc), and the flag cleared; returns entry +0x48 (M B of
-   JSR-184 1.1, SkinnedMesh). Two arguments: Ghidra's param_3 / param_4 are phantoms (r3 is
+   +0x48, times the at-rest matrix +4 (swv_Matrix4PostMultiply), and the flag cleared; returns entry +0x48
+   (M B of JSR-184 1.1, SkinnedMesh). Two arguments: Ghidra's param_3 / param_4 are phantoms (r3 is
    swvNode_TransformTo's fourth word, the bone again). Called by swvSkinnedMesh_BoneSetMatrix. Evidence:
    0x0100f4dc - 0x0100f52c (`ldrh r1, [r1, #8]`, `ldr r1, [r4, #0x8c]` / `beq`, `add r2, r4, #0x48` / `mov
    r1, r0` / `mov r0, r3` / `bl 0x010048e4`, `add r1, r4, #4` / `bl 0x010275fc`, `str r0, [r4, #0x8c]` with
@@ -12559,7 +12560,7 @@ undefined4 * swvSkinnedMesh_BoneMatrix(int param_1,int param_2,undefined4 param_
   puVar1 = (undefined4 *)(*(int *)(param_1 + 0xb4) + (uint)*(ushort *)(param_2 + 8) * 0x90);
   if (puVar1[0x23] != 0) {
     swvNode_TransformTo((uint8 *)*puVar1,(uint8 *)param_1,(uint32 *)(puVar1 + 0x12));
-    FUN_010275fc(puVar1 + 0x12,puVar1 + 1);
+    swv_Matrix4PostMultiply((uint32 *)(puVar1 + 0x12),(const uint32 *)(puVar1 + 1));
     puVar1[0x23] = 0;
   }
   return puVar1 + 0x12;
@@ -12697,13 +12698,13 @@ uint32 swvMaterial_Color(const uint8 *material,int32 target)
 /* GUESS: name. A Transformable's composite transform (JSR-184 1.1, Transformable.getCompositeTransform: C
    = T R S M) built into a Transform's matrix (+0xc) from its component block (+0x20; swv_types.h,
    Transformable): the translation T (the block's +0, swv_Matrix4ConstructTranslation in a stack matrix)
-   copied in (swv_Matrix4Assign), then post-multiplied (FUN_010275fc) by the orientation R (the quaternion
-   at +0x18, swv_QuaternionToMatrix into the same stack matrix, its classification word set to 0x20 first),
-   the scale S (+0xc .. +0x14, swv_Matrix4ConstructScale in a second one) and the generic matrix M (the
-   block's +0x28 points to it). Unlike swvTransformable_UpdateComposite the rotation is made even for w 1.0
-   or -1.0 (swv_QuaternionToMatrix then makes the identity). The block pointer is read once: the binary
-   reloads it, and no callee changes it. Only swvTransformable_GetCompositeTransform calls it. Evidence:
-   0x0100f654 - 0x0100f6d4 (`add r4, r1, #0xc`, `ldr r1, [r0, #0x20]` / `add r0, sp, #0x48` / `bl
+   copied in (swv_Matrix4Assign), then post-multiplied (swv_Matrix4PostMultiply) by the orientation R (the
+   quaternion at +0x18, swv_QuaternionToMatrix into the same stack matrix, its classification word set to
+   0x20 first), the scale S (+0xc .. +0x14, swv_Matrix4ConstructScale in a second one) and the generic
+   matrix M (the block's +0x28 points to it). Unlike swvTransformable_UpdateComposite the rotation is made
+   even for w 1.0 or -1.0 (swv_QuaternionToMatrix then makes the identity). The block pointer is read once:
+   the binary reloads it, and no callee changes it. Only swvTransformable_GetCompositeTransform calls it.
+   Evidence: 0x0100f654 - 0x0100f6d4 (`add r4, r1, #0xc`, `ldr r1, [r0, #0x20]` / `add r0, sp, #0x48` / `bl
    0x01029650`, `bl 0x01027acc`, `mov r0, #0x20` / `str r0, [sp, #0x88]`, `add r0, r0, #0x18` / `bl
    0x010148c8`, `bl 0x010275fc`, `add r0, r0, #0xc` / `ldm r0, {r1, r2, r3}` / `add r0, sp, #4` / `bl
    0x01029724`, `bl 0x010275fc`, `ldr r1, [r0, #0x28]` / `bl 0x010275fc`). Verified against the binary
@@ -12720,10 +12721,10 @@ void swvTransformable_ToTransform(uint8 *transformable,uint8 *transform)
   swv_Matrix4Assign(composite,matrix);
   matrix[16] = 0x20;
   swv_QuaternionToMatrix(block + 6,matrix);
-  FUN_010275fc((undefined4 *)composite,(undefined4 *)matrix);
+  swv_Matrix4PostMultiply(composite,matrix);
   swv_Matrix4ConstructScale(scaling,block[3],block[4],block[5]);
-  FUN_010275fc((undefined4 *)composite,(undefined4 *)scaling);
-  FUN_010275fc((undefined4 *)composite,(undefined4 *)block[10]);
+  swv_Matrix4PostMultiply(composite,scaling);
+  swv_Matrix4PostMultiply(composite,(const uint32 *)block[10]);
 }
 
 /* ==== 0x0100F6D8  (file offset 0x0F6D8)  swvPolygonMode_Culling ====================================== */
@@ -13000,16 +13001,17 @@ int FUN_0100f910(int param_1)
    World) or no parent (+0x30) the identity (swv_Matrix4SetIdentity unless the classification word already
    says 0x3f) and 1.0; otherwise, while the transform-changed flag (+0x3d bit 3) is set, its composite
    matrix (swvTransformable_UpdateComposite, then the component block's +0x2c, swv_Matrix4Assign)
-   multiplied (FUN_0101749c) by its parent's world matrix (itself, recursively), the bound made again
-   (swv_Matrix4ScaleBound) and the flag cleared. So a root's own transform is not in its world matrix.
-   Returns +0x40. Callers: swvNode_TransformTo, swvNode_WorldScale, the renderer (swvRenderer_CollectNode),
-   the camera and light setters (swvGraphics3D_SetCameraValue, swvGraphics3D_AddLightValue) and the pick.
-   Evidence: 0x0100f950 - 0x0100f9dc (`add r5, r4, #0x40`, `ldrb r0, [r0, #0x3d]` / `tst r0, #0x10` /
-   `bne`, `ldr r1, [r4, #0x30]` / `cmp r1, #0`, `ldr r0, [r4, #0x80]` / `cmp r0, #0x3f` / `blne
-   0x01012568`, `mov r0, #0x3f800000` / `str r0, [r4, #0x84]`, `tst r0, #8` / `beq`, `bl 0x010183b0`, `add
-   r1, r0, #0x2c` / `bl 0x01027acc`, `ldr r0, [r4, #0x30]` / `bl 0x0100f950`, `bl 0x0101749c`, `bl
-   0x0100fac0` / `str r0, [r4, #0x84]`, `bic r0, r0, #8`, `mov r0, r5`). Verified against the binary under
-   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+   multiplied (swv_Matrix4PreMultiply) by its parent's world matrix (itself, recursively), the bound made
+   again (swv_Matrix4ScaleBound) and the flag cleared. So a root's own transform is not in its world
+   matrix. Returns +0x40. Callers: swvNode_TransformTo, swvNode_WorldScale, the renderer
+   (swvRenderer_CollectNode), the camera and light setters (swvGraphics3D_SetCameraValue,
+   swvGraphics3D_AddLightValue) and the pick. Evidence: 0x0100f950 - 0x0100f9dc (`add r5, r4, #0x40`, `ldrb
+   r0, [r0, #0x3d]` / `tst r0, #0x10` / `bne`, `ldr r1, [r4, #0x30]` / `cmp r1, #0`, `ldr r0, [r4, #0x80]`
+   / `cmp r0, #0x3f` / `blne 0x01012568`, `mov r0, #0x3f800000` / `str r0, [r4, #0x84]`, `tst r0, #8` /
+   `beq`, `bl 0x010183b0`, `add r1, r0, #0x2c` / `bl 0x01027acc`, `ldr r0, [r4, #0x30]` / `bl 0x0100f950`,
+   `bl 0x0101749c`, `bl 0x0100fac0` / `str r0, [r4, #0x84]`, `bic r0, r0, #8`, `mov r0, r5`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
+   the same. */
 uint32 *swvNode_WorldMatrix(uint8 *node)
 
 {
@@ -13023,7 +13025,7 @@ uint32 *swvNode_WorldMatrix(uint8 *node)
   else if ((node[0x3d] & 8) != 0) {
     swvTransformable_UpdateComposite(node);
     swv_Matrix4Assign(world,(const uint32 *)(*(uint8 **)(node + 0x20) + 0x2c));
-    FUN_0101749c((undefined4 *)world,(undefined4 *)swvNode_WorldMatrix(*(uint8 **)(node + 0x30)));
+    swv_Matrix4PreMultiply(world,swvNode_WorldMatrix(*(uint8 **)(node + 0x30)));
     *(uint32 *)(node + 0x84) = swv_Matrix4ScaleBound(world);
     node[0x3d] &= 0xf7;
   }
@@ -13987,7 +13989,7 @@ undefined4 swvSkinnedMesh_SkinnedBuffer(int param_1)
       if (uVar5 != uVar14) {
         uVar4 = swvSkinnedMesh_BoneSetMatrix(param_1,uVar5);
         swv_Matrix4Assign((uint32 *)auStack_6c,(const uint32 *)uVar4);
-        FUN_010275fc(auStack_6c,auStack_b0);
+        swv_Matrix4PostMultiply((uint32 *)auStack_6c,(const uint32 *)auStack_b0);
         uVar14 = uVar5;
       }
       iVar13 = *(int *)(param_1 + 0x108) + iVar2 * 0xc;
@@ -17585,205 +17587,116 @@ void swv_QuaternionToMatrix(const uint32 *quaternion,uint32 *matrix)
   matrix[15] = 0x3f800000;
 }
 
-/* ==== 0x01014B3C  (file offset 0x14B3C)  FUN_01014b3c ================================================ */
-void FUN_01014b3c(undefined4 param_1,undefined4 *param_2,undefined4 *param_3,undefined4 *param_4,
-                 int param_5)
+/* ==== 0x01014B3C  (file offset 0x14B3C)  swv_Matrix4MultiplyAffine =================================== */
+/* GUESS: name. result = left right for two affine float matrices (column-major, element (i, j) at [4 j +
+   i]): the 3x3 parts multiplied (each element right[4 j] left[i] + right[4 j + 1] left[4 + i] + right[4 j
+   + 2] left[8 + i], swv_fmul / swv_fadd in that order) and, unless withoutTranslation, the translation
+   column right's translation through left's 3x3 plus left's. The bottom row of result is not written.
+   result may be right (each element reads it afresh, as the binary). Ghidra's first argument (r0, which
+   the callers set to result) is not read: not an argument. Callers: swv_Matrix4PostMultiply and
+   swv_Matrix4PreMultiply, which pass a copy of their matrix as left or right. Evidence: 0x01014b3c -
+   0x01014d0c (`mov r4, r3` / `mov r5, r2` / `mov r7, r1`, r0 not read, `ldr sb, [sp, #0x20]`, the column
+   loop `cmp r6, #3` / `blt`, `cmp sb, #0` / `popne`, the three `ldr r1, [r5, #0x30]` .. `#0x38` / `bl
+   0x0103eee8`). Verified against the binary under emulation (unicorn) through swv_Matrix4PostMultiply and
+   swv_Matrix4PreMultiply, each side calling its own: 4,000 cases, the same. */
+void swv_Matrix4MultiplyAffine(uint32 *result,const uint32 *left,const uint32 *right,
+                               int32 withoutTranslation)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  undefined4 *puVar3;
-  int iVar4;
-  undefined4 *puVar5;
-  
-  iVar4 = 0;
-  do {
-    puVar5 = param_2;
-    puVar3 = param_4;
-    uVar1 = swv_fmul(*puVar3,*param_3);
-    uVar2 = swv_fmul(puVar3[1],param_3[4]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    uVar2 = swv_fmul(puVar3[2],param_3[8]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    *puVar5 = uVar1;
-    uVar1 = swv_fmul(*puVar3,param_3[1]);
-    uVar2 = swv_fmul(puVar3[1],param_3[5]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    uVar2 = swv_fmul(puVar3[2],param_3[9]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    puVar5[1] = uVar1;
-    uVar1 = swv_fmul(*puVar3,param_3[2]);
-    uVar2 = swv_fmul(puVar3[1],param_3[6]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    uVar2 = swv_fmul(puVar3[2],param_3[10]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    iVar4 = iVar4 + 1;
-    puVar5[2] = uVar1;
-    param_4 = puVar3 + 4;
-    param_2 = puVar5 + 4;
-  } while (iVar4 < 3);
-  if (param_5 != 0) {
-    return;
-  }
-  uVar1 = swv_fmul(*param_4,*param_3);
-  uVar2 = swv_fmul(puVar3[5],param_3[4]);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(puVar3[6],param_3[8]);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar1 = swv_fadd(uVar1,param_3[0xc]);
-  puVar5[4] = uVar1;
-  uVar1 = swv_fmul(*param_4,param_3[1]);
-  uVar2 = swv_fmul(puVar3[5],param_3[5]);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(puVar3[6],param_3[9]);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar1 = swv_fadd(uVar1,param_3[0xd]);
-  puVar5[5] = uVar1;
-  uVar1 = swv_fmul(*param_4,param_3[2]);
-  uVar2 = swv_fmul(puVar3[5],param_3[6]);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(puVar3[6],param_3[10]);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar1 = swv_fadd(uVar1,param_3[0xe]);
-  puVar5[6] = uVar1;
-  return;
-}
+  uint32 sum;
+  int32 i;
+  int32 j;
 
-/* ==== 0x01014D10  (file offset 0x14D10)  FUN_01014d10 ================================================ */
-void FUN_01014d10(undefined4 param_1,undefined4 *param_2,undefined4 *param_3,undefined4 *param_4)
-
-{
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined4 *puVar5;
-  undefined4 *puVar6;
-  int iVar7;
-  bool bVar8;
-  
-  iVar1 = param_3[3];
-  bVar8 = iVar1 == 0;
-  if (bVar8) {
-    iVar1 = param_3[7];
-  }
-  iVar7 = 0;
-  do {
-    puVar6 = param_2;
-    puVar5 = param_4;
-    uVar2 = swv_fmul(*puVar5,*param_3);
-    uVar3 = swv_fmul(puVar5[1],param_3[4]);
-    uVar2 = swv_fadd(uVar3,uVar2);
-    uVar3 = swv_fmul(puVar5[2],param_3[8]);
-    uVar2 = swv_fadd(uVar3,uVar2);
-    *puVar6 = uVar2;
-    uVar2 = swv_fmul(*puVar5,param_3[1]);
-    uVar3 = swv_fmul(puVar5[1],param_3[5]);
-    uVar2 = swv_fadd(uVar3,uVar2);
-    uVar3 = swv_fmul(puVar5[2],param_3[9]);
-    uVar2 = swv_fadd(uVar3,uVar2);
-    puVar6[1] = uVar2;
-    uVar2 = swv_fmul(*puVar5,param_3[2]);
-    uVar3 = swv_fmul(puVar5[1],param_3[6]);
-    uVar2 = swv_fadd(uVar3,uVar2);
-    uVar3 = swv_fmul(puVar5[2],param_3[10]);
-    uVar2 = swv_fadd(uVar3,uVar2);
-    puVar6[2] = uVar2;
-    uVar2 = swv_fmul(puVar5[2],param_3[0xb]);
-    puVar6[3] = uVar2;
-    if (!bVar8 || iVar1 != 0) {
-      uVar3 = swv_fmul(*puVar5,param_3[3]);
-      uVar4 = swv_fmul(puVar5[1],param_3[7]);
-      uVar3 = swv_fadd(uVar4,uVar3);
-      uVar2 = swv_fadd(uVar3,uVar2);
-      puVar6[3] = uVar2;
+  for (j = 0; j < 3; j++)
+    for (i = 0; i < 3; i++) {
+      sum = swv_fmul(right[j * 4],left[i]);
+      sum = swv_fadd(swv_fmul(right[j * 4 + 1],left[4 + i]),sum);
+      result[j * 4 + i] = swv_fadd(swv_fmul(right[j * 4 + 2],left[8 + i]),sum);
     }
-    iVar7 = iVar7 + 1;
-    param_4 = puVar5 + 4;
-    param_2 = puVar6 + 4;
-  } while (iVar7 < 3);
-  uVar2 = swv_fmul(*param_4,*param_3);
-  uVar3 = swv_fmul(puVar5[5],param_3[4]);
-  uVar2 = swv_fadd(uVar3,uVar2);
-  uVar3 = swv_fmul(puVar5[6],param_3[8]);
-  uVar2 = swv_fadd(uVar3,uVar2);
-  uVar2 = swv_fadd(uVar2,param_3[0xc]);
-  puVar6[4] = uVar2;
-  uVar2 = swv_fmul(*param_4,param_3[1]);
-  uVar3 = swv_fmul(puVar5[5],param_3[5]);
-  uVar2 = swv_fadd(uVar3,uVar2);
-  uVar3 = swv_fmul(puVar5[6],param_3[9]);
-  uVar2 = swv_fadd(uVar3,uVar2);
-  uVar2 = swv_fadd(uVar2,param_3[0xd]);
-  puVar6[5] = uVar2;
-  uVar2 = swv_fmul(*param_4,param_3[2]);
-  uVar3 = swv_fmul(puVar5[5],param_3[6]);
-  uVar2 = swv_fadd(uVar3,uVar2);
-  uVar3 = swv_fmul(puVar5[6],param_3[10]);
-  uVar2 = swv_fadd(uVar3,uVar2);
-  uVar2 = swv_fadd(uVar2,param_3[0xe]);
-  puVar6[6] = uVar2;
-  uVar2 = swv_fmul(puVar5[6],param_3[0xb]);
-  uVar2 = swv_fadd(uVar2,param_3[0xf]);
-  puVar6[7] = uVar2;
-  if (!bVar8 || iVar1 != 0) {
-    uVar3 = swv_fmul(*param_4,param_3[3]);
-    uVar4 = swv_fmul(puVar5[5],param_3[7]);
-    uVar3 = swv_fadd(uVar4,uVar3);
-    uVar2 = swv_fadd(uVar3,uVar2);
-    puVar6[7] = uVar2;
+  if (withoutTranslation != 0)
     return;
+  for (i = 0; i < 3; i++) {
+    sum = swv_fmul(right[12],left[i]);
+    sum = swv_fadd(swv_fmul(right[13],left[4 + i]),sum);
+    sum = swv_fadd(swv_fmul(right[14],left[8 + i]),sum);
+    result[12 + i] = swv_fadd(sum,left[12 + i]);
   }
-  return;
 }
 
-/* ==== 0x01014F98  (file offset 0x14F98)  FUN_01014f98 ================================================ */
-void FUN_01014f98(undefined4 param_1,undefined4 *param_2,undefined4 *param_3,undefined4 *param_4)
+/* ==== 0x01014D10  (file offset 0x14D10)  swv_Matrix4MultiplyByAffine ================================= */
+/* GUESS: name. result = left right for a general left and an affine right (its bottom row 0, 0, 0, 1 is
+   not read), float matrices column-major (element (i, j) at [4 j + i]): rows 0 .. 2 as
+   swv_Matrix4MultiplyAffine, the translation column with left's added; the bottom row from left's (right[4
+   j + 2] left[11], plus left[15] in the last column), with right[4 j] left[3] + right[4 j + 1] left[7]
+   added in front only when left[3] or left[7] is not 0 (compared as words). result may be right (each
+   element reads it afresh, as the binary). Ghidra's first argument (r0) is not read: not an argument;
+   Ghidra had dropped all of them at the callers. Callers: swv_Matrix4PostMultiply and
+   swv_Matrix4PreMultiply. Evidence: 0x01014d10 - 0x01014f94 (`mov r4, r2` / `mov r5, r3` / `mov r6, r1`,
+   `ldr r0, [r2, #0xc]` / `cmp r0, #0` / `ldreq r0, [r4, #0x1c]` / `cmpeq r0, #0` / `moveq sl, #0` / `mov
+   sl, #1`, `ldr r1, [r4, #0x2c]` / `bl 0x0103f604` / `str r0, [r6]`, `cmp sl, #0` / `beq`, the column loop
+   `cmp r7, #3` / `blt`, `ldr r1, [r4, #0x3c]` / `bl 0x0103eee8`, `popeq`). Verified against the binary
+   under emulation (unicorn) through swv_Matrix4PostMultiply and swv_Matrix4PreMultiply, each side calling
+   its own: 4,000 cases, the same. */
+void swv_Matrix4MultiplyByAffine(uint32 *result,const uint32 *left,const uint32 *right)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar3 = 0;
-  do {
-    uVar1 = swv_fmul(*param_4,*param_3);
-    uVar2 = swv_fmul(param_4[1],param_3[4]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    uVar2 = swv_fmul(param_4[2],param_3[8]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    uVar2 = swv_fmul(param_4[3],param_3[0xc]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    *param_2 = uVar1;
-    uVar1 = swv_fmul(*param_4,param_3[1]);
-    uVar2 = swv_fmul(param_4[1],param_3[5]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    uVar2 = swv_fmul(param_4[2],param_3[9]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    uVar2 = swv_fmul(param_4[3],param_3[0xd]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    param_2[1] = uVar1;
-    uVar1 = swv_fmul(*param_4,param_3[2]);
-    uVar2 = swv_fmul(param_4[1],param_3[6]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    uVar2 = swv_fmul(param_4[2],param_3[10]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    uVar2 = swv_fmul(param_4[3],param_3[0xe]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    param_2[2] = uVar1;
-    uVar1 = swv_fmul(*param_4,param_3[3]);
-    uVar2 = swv_fmul(param_4[1],param_3[7]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    uVar2 = swv_fmul(param_4[2],param_3[0xb]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    uVar2 = swv_fmul(param_4[3],param_3[0xf]);
-    uVar1 = swv_fadd(uVar2,uVar1);
-    iVar3 = iVar3 + 1;
-    param_2[3] = uVar1;
-    param_2 = param_2 + 4;
-    param_4 = param_4 + 4;
-  } while (iVar3 < 4);
-  return;
+  int32 projective = left[3] != 0 || left[7] != 0;
+  uint32 bottom;
+  uint32 sum;
+  int32 i;
+  int32 j;
+
+  for (j = 0; j < 3; j++) {
+    for (i = 0; i < 3; i++) {
+      sum = swv_fmul(right[j * 4],left[i]);
+      sum = swv_fadd(swv_fmul(right[j * 4 + 1],left[4 + i]),sum);
+      result[j * 4 + i] = swv_fadd(swv_fmul(right[j * 4 + 2],left[8 + i]),sum);
+    }
+    bottom = swv_fmul(right[j * 4 + 2],left[11]);
+    result[j * 4 + 3] = bottom;
+    if (projective) {
+      sum = swv_fmul(right[j * 4],left[3]);
+      result[j * 4 + 3] = swv_fadd(swv_fadd(swv_fmul(right[j * 4 + 1],left[7]),sum),bottom);
+    }
+  }
+  for (i = 0; i < 3; i++) {
+    sum = swv_fmul(right[12],left[i]);
+    sum = swv_fadd(swv_fmul(right[13],left[4 + i]),sum);
+    sum = swv_fadd(swv_fmul(right[14],left[8 + i]),sum);
+    result[12 + i] = swv_fadd(sum,left[12 + i]);
+  }
+  bottom = swv_fadd(swv_fmul(right[14],left[11]),left[15]);
+  result[15] = bottom;
+  if (projective) {
+    sum = swv_fmul(right[12],left[3]);
+    result[15] = swv_fadd(swv_fadd(swv_fmul(right[13],left[7]),sum),bottom);
+  }
+}
+
+/* ==== 0x01014F98  (file offset 0x14F98)  swv_Matrix4MultiplyFull ===================================== */
+/* GUESS: name. result = left right for two general float matrices (column-major, element (i, j) at [4 j +
+   i]): each element right[4 j] left[i] + right[4 j + 1] left[4 + i] + right[4 j + 2] left[8 + i] + right[4
+   j + 3] left[12 + i] (swv_fmul / swv_fadd in that order). result may be right (each element reads it
+   afresh, as the binary). Ghidra's first argument (r0) is not read: not an argument. Callers:
+   swv_Matrix4PostMultiply and swv_Matrix4PreMultiply. Evidence: 0x01014f98 - 0x01015124 (`mov r5, r2` /
+   `mov r4, r3` / `mov r7, r1`, r0 not read, the sixteen products of a column, the column loop `cmp r6, #4`
+   / `blt`). Verified against the binary under emulation (unicorn) through swv_Matrix4PostMultiply and
+   swv_Matrix4PreMultiply, each side calling its own: 4,000 cases, the same. */
+void swv_Matrix4MultiplyFull(uint32 *result,const uint32 *left,const uint32 *right)
+
+{
+  uint32 sum;
+  int32 i;
+  int32 j;
+  int32 k;
+
+  for (j = 0; j < 4; j++)
+    for (i = 0; i < 4; i++) {
+      sum = swv_fmul(right[j * 4],left[i]);
+      for (k = 1; k < 4; k++)
+        sum = swv_fadd(swv_fmul(right[j * 4 + k],left[k * 4 + i]),sum);
+      result[j * 4 + i] = sum;
+    }
 }
 
 /* ==== 0x01015128  (file offset 0x15128)  FUN_01015128 ================================================ */
@@ -18597,7 +18510,7 @@ LAB_0101610c:
                         swv_Matrix4TranslateVector((uint32 *)auStack_180,
                                                    (const uint32 *)(local_64 + uVar4 * 0xc + 0x58));
                         uVar8 = (undefined4)swvTransformable_GetCompositeMatrix((uint8 *)iVar10);
-                        FUN_0101749c(auStack_180,uVar8);
+                        swv_Matrix4PreMultiply((uint32 *)auStack_180,(const uint32 *)uVar8);
                         swv_vec_ctor(auStack_1a4,(uint8 *)local_3c,0xc,
                                      ADDRESS_OF_swvVec3_Construct_OFFSET_3 + 0x10162ac);
                         iVar2 = 0;
@@ -19261,23 +19174,24 @@ void swvCleanupFrame_Pop(uint8 *frame,int32 object)
 
 /* ==== 0x010171EC  (file offset 0x171EC)  swvTransform_PostMultiplyValue ============================== */
 /* JSR-184 1.1, Transform.postMultiply, native: the transform's matrix (+0xc) post-multiplied by the
-   other's (+0xc) through FUN_010275fc, a tail jump whose result (its first argument) is returned. Ghidra
-   had pasted FUN_010275fc's code here. Evidence: 0x010171ec - 0x010171f4 (`add r1, r1, #0xc`, `add r0, r0,
-   #0xc`, `b 0x010275fc`). Verified against the binary under emulation (see swvQuaternion_SetAngleAxis). */
+   other's (+0xc) through swv_Matrix4PostMultiply, a tail jump whose result (its first argument) is
+   returned. Ghidra had pasted swv_Matrix4PostMultiply's code here. Evidence: 0x010171ec - 0x010171f4 (`add
+   r1, r1, #0xc`, `add r0, r0, #0xc`, `b 0x010275fc`). Verified against the binary under emulation (see
+   swvQuaternion_SetAngleAxis). */
 uint32 *swvTransform_PostMultiplyValue(uint8 *transform,const uint8 *other)
 
 {
-  return (uint32 *)FUN_010275fc((undefined4 *)(transform + 0xc),(undefined4 *)(other + 0xc));
+  return swv_Matrix4PostMultiply((uint32 *)(transform + 0xc),(const uint32 *)(other + 0xc));
 }
 
 /* ==== 0x010171F8  (file offset 0x171F8)  swvTransform_PostRotateQuatValue ============================ */
 /* JSR-184 1.1, Transform.postRotate / postRotateQuat, native: the quaternion copied, normalized
    (FUN_01015128) and made a rotation matrix (swv_QuaternionToMatrix, into a local 4x4 matrix whose
    classification word, the 17th, is set to 0x20 first), which then post-multiplies the Transform's matrix
-   (+0xc, FUN_010275fc). Called by swvTransform_PostRotate and swvTransform_PostRotateQuat (slots 10 and
-   11) and by FUN_01015ce8. Evidence: 0x010171f8 - 0x01017250 (the four `ldr` / `str [sp, #0x48]` .. `[sp,
-   #0x54]`, `mov r0, #0x20` / `str r0, [sp, #0x44]`, `bl 0x01015128`, `add r1, sp, #4` / `bl 0x010148c8`,
-   `add r0, r4, #0xc` / `bl 0x010275fc`). Verified against the binary under emulation (see
+   (+0xc, swv_Matrix4PostMultiply). Called by swvTransform_PostRotate and swvTransform_PostRotateQuat
+   (slots 10 and 11) and by FUN_01015ce8. Evidence: 0x010171f8 - 0x01017250 (the four `ldr` / `str [sp,
+   #0x48]` .. `[sp, #0x54]`, `mov r0, #0x20` / `str r0, [sp, #0x44]`, `bl 0x01015128`, `add r1, sp, #4` /
+   `bl 0x010148c8`, `add r0, r4, #0xc` / `bl 0x010275fc`). Verified against the binary under emulation (see
    swvTransform_TransformVectorValue). */
 void swvTransform_PostRotateQuatValue(uint8 *transform,const uint32 *quaternion)
 
@@ -19292,7 +19206,7 @@ void swvTransform_PostRotateQuatValue(uint8 *transform,const uint32 *quaternion)
   rotation[16] = 0x20;
   FUN_01015128((undefined4 *)normalized);
   swv_QuaternionToMatrix(normalized,rotation);
-  FUN_010275fc((undefined4 *)(transform + 0xc),(undefined4 *)rotation);
+  swv_Matrix4PostMultiply((uint32 *)(transform + 0xc),rotation);
 }
 
 /* ==== 0x01017254  (file offset 0x17254)  FUN_01017254 ================================================ */
@@ -19320,8 +19234,8 @@ void FUN_01017254(int *param_1,undefined4 param_2)
 /* ==== 0x010172A8  (file offset 0x172A8)  swvTransform_PostScaleValue ================================= */
 /* JSR-184 1.1, Transform.postScale, native: a scale matrix (swv_Matrix4ConstructScale, a local 4x4 matrix
    with its classification word) from the three factors post-multiplies the Transform's matrix (+0xc,
-   FUN_010275fc). Evidence: 0x010172a8 - 0x010172d0 (`ldm r1, {r1, r2, r3}` / `bl 0x01029724`, `add r0, r4,
-   #0xc` / `bl 0x010275fc`). Verified against the binary under emulation (see
+   swv_Matrix4PostMultiply). Evidence: 0x010172a8 - 0x010172d0 (`ldm r1, {r1, r2, r3}` / `bl 0x01029724`,
+   `add r0, r4, #0xc` / `bl 0x010275fc`). Verified against the binary under emulation (see
    swvTransform_TransformVectorValue). */
 void swvTransform_PostScaleValue(uint8 *transform,const uint32 *scale)
 
@@ -19329,22 +19243,22 @@ void swvTransform_PostScaleValue(uint8 *transform,const uint32 *scale)
   uint32 scaling[17];
 
   swv_Matrix4ConstructScale(scaling,scale[0],scale[1],scale[2]);
-  FUN_010275fc((undefined4 *)(transform + 0xc),(undefined4 *)scaling);
+  swv_Matrix4PostMultiply((uint32 *)(transform + 0xc),scaling);
 }
 
 /* ==== 0x010172D4  (file offset 0x172D4)  swvTransform_PostTranslateValue ============================= */
 /* JSR-184 1.1, Transform.postTranslate, native: a translation matrix (swv_Matrix4ConstructTranslation, a
    local 4x4 matrix with its classification word) from the vector post-multiplies the Transform's matrix
-   (+0xc, FUN_010275fc). Ghidra had dropped the vector (r1, passed through). Evidence: 0x010172d4 -
-   0x010172f8 (`add r0, sp, #4` / `bl 0x01029650` with r1 untouched, `add r0, r4, #0xc` / `bl 0x010275fc`).
-   Verified against the binary under emulation (see swvTransform_TransformVectorValue). */
+   (+0xc, swv_Matrix4PostMultiply). Ghidra had dropped the vector (r1, passed through). Evidence:
+   0x010172d4 - 0x010172f8 (`add r0, sp, #4` / `bl 0x01029650` with r1 untouched, `add r0, r4, #0xc` / `bl
+   0x010275fc`). Verified against the binary under emulation (see swvTransform_TransformVectorValue). */
 void swvTransform_PostTranslateValue(uint8 *transform,const uint32 *translation)
 
 {
   uint32 translating[17];
 
   swv_Matrix4ConstructTranslation(translating,translation);
-  FUN_010275fc((undefined4 *)(transform + 0xc),(undefined4 *)translating);
+  swv_Matrix4PostMultiply((uint32 *)(transform + 0xc),translating);
 }
 
 /* ==== 0x010172FC  (file offset 0x172FC)  FUN_010172fc ================================================ */
@@ -19397,150 +19311,114 @@ void FUN_010172fc(undefined4 *param_1,uint *param_2)
   return;
 }
 
-/* ==== 0x0101749C  (file offset 0x1749C)  FUN_0101749c ================================================ */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-undefined4 * FUN_0101749c(undefined4 *param_1,undefined4 *param_2)
+/* ==== 0x0101749C  (file offset 0x1749C)  swv_Matrix4PreMultiply ====================================== */
+/* GUESS: name. matrix = other matrix, float matrices column-major, by their classification words (the
+   classification word [16], swv_types.h; GUESS: 0x20 identity, 0x10 a translation alone, 8 a scale alone,
+   4 no translation, 2 an affine bottom row), the mirror of swv_Matrix4PostMultiply: with either identity,
+   other copied in (thunk_swv_memcpy, a tail jump) unless other is the identity; otherwise the word becomes
+   the two ANDed and: for no shared bit but 1 the full product (swv_Matrix4MultiplyByAffine when matrix's
+   own word had 2, else swv_Matrix4MultiplyFull) from a copy; with a translation alone on either side
+   (other's word read again): other a translation, the translations added (swv_fadd); other a scale,
+   matrix's translation scaled and its diagonal taken; else matrix's translation kept, other copied in and
+   that translation put through its 3x3 into the translation column, the ANDed word stored again; with a
+   scale alone on either side the diagonals multiplied (both scales), matrix's rows scaled (other a scale)
+   or other's columns scaled by matrix's diagonal into matrix; else the affine product
+   (swv_Matrix4MultiplyAffine from a copy, without the translation when the word has 4). Its r0 at the end
+   is whatever the last step left (the ORed words, the memcpy's destination, a product): no result, so
+   void. Evidence: 0x0101749c - 0x0101783c (`ldr r6, [r0, #0x40]` / `ldr r1, [r1, #0x40]` / `orr r0, r6,
+   r1`, `tst r1, #0x20` / `popne`, `b 0x01039dec`, `and sb, r6, r1` / `str sb, [r4, #0x40]`, `ldr r0, [r5,
+   #0x40]` / `tst r0, #0x10` / `tst r0, #8`, `str r0, [sp, #0x48]` / `bl 0x01039dec` / `str sb, [r4,
+   #0x40]`, `tst sb, #8`, `and r3, r0, sb, asr #2` / `bl 0x01014b3c`, `tst r6, #2` / `bl 0x01014d10` / `bl
+   0x01014f98`). Verified against the binary under emulation (unicorn, callees stubbed): 4,000 cases
+   with the others of its round, the same. */
+void swv_Matrix4PreMultiply(uint32 *matrix,const uint32 *other)
 
 {
-  undefined4 *puVar1;
-  undefined4 uVar2;
-  undefined4 *puVar3;
-  undefined4 uVar4;
-  uint uVar5;
-  uint uVar6;
-  int iVar7;
-  undefined4 *puVar8;
-  int iVar9;
-  undefined4 uVar10;
-  undefined4 uVar11;
-  undefined1 auStack_68 [64];
-  undefined4 local_28;
-  
-  uVar6 = param_1[0x10];
-  uVar5 = param_2[0x10];
-  puVar1 = (undefined4 *)(uVar6 | uVar5);
-  if (((uint)puVar1 & 0x20) != 0) {
-    if ((uVar5 & 0x20) == 0) {
-      /* the binary: a tail jump to the thunk (Ghidra had merged it, swv_memcpy and rt_memcpy) */
-      thunk_swv_memcpy(param_1,param_2,0x44);
-      return param_1;
-    }
-    return puVar1;
+  uint32 copy[17];
+  uint32 flags = matrix[16];
+  uint32 otherFlags = other[16];
+  uint32 either = flags | otherFlags;
+  uint32 shared;
+  uint32 x;
+  uint32 y;
+  uint32 z;
+  uint32 sum;
+  int32 i;
+
+  if ((either & 0x20) != 0) {
+    if ((otherFlags & 0x20) == 0)
+      thunk_swv_memcpy(matrix,other,0x44);
+    return;
   }
-  uVar5 = uVar6 & uVar5;
-  param_1[0x10] = uVar5;
-  if ((uVar5 & 0xfffffffe) == 0) {
-    thunk_swv_memcpy(auStack_68,param_1,0x44);
-    if ((uVar6 & 2) == 0) {
-      puVar1 = (undefined4 *)FUN_01014f98(param_1,param_1,param_2,auStack_68);
-      return puVar1;
-    }
-    puVar1 = (undefined4 *)FUN_01014d10();
-    return puVar1;
+  shared = flags & otherFlags;
+  matrix[16] = shared;
+  if ((shared & ~1u) == 0) {
+    thunk_swv_memcpy(copy,matrix,0x44);
+    if ((flags & 2) != 0)
+      swv_Matrix4MultiplyByAffine(matrix,other,copy);
+    else
+      swv_Matrix4MultiplyFull(matrix,other,copy);
   }
-  if (((uint)puVar1 & 0x10) == 0) {
-    if (((uint)puVar1 & 8) == 0) {
-      thunk_swv_memcpy(auStack_68,param_1,0x44);
-      puVar1 = (undefined4 *)FUN_01014b3c(param_1,param_1,param_2,auStack_68,(int)uVar5 >> 2 & 1);
-      return puVar1;
+  else if ((either & 0x10) != 0) {
+    otherFlags = other[16];
+    if ((otherFlags & 0x10) != 0) {
+      for (i = 0; i < 3; i++)
+        matrix[12 + i] = swv_fadd(matrix[12 + i],other[12 + i]);
     }
-    if ((uVar5 & 8) == 0) {
-      if ((param_2[0x10] & 8) == 0) {
-        uVar2 = *param_1;
-        uVar4 = param_1[5];
-        uVar10 = param_1[10];
-        iVar9 = 0;
-        do {
-          uVar11 = swv_fmul(param_2[iVar9],uVar2);
-          param_1[iVar9] = uVar11;
-          uVar11 = swv_fmul(param_2[iVar9 + 4],uVar4);
-          param_1[iVar9 + 4] = uVar11;
-          uVar11 = swv_fmul(param_2[iVar9 + 8],uVar10);
-          param_1[iVar9 + 8] = uVar11;
-          puVar1 = (undefined4 *)param_2[iVar9 + 0xc];
-          iVar7 = iVar9 + 1;
-          param_1[iVar9 + 0xc] = puVar1;
-          iVar9 = iVar7;
-        } while (iVar7 < 4);
-        return puVar1;
+    else if ((otherFlags & 8) != 0) {
+      matrix[12] = swv_fmul(matrix[12],other[0]);
+      matrix[13] = swv_fmul(matrix[13],other[5]);
+      matrix[14] = swv_fmul(matrix[14],other[10]);
+      matrix[0] = other[0];
+      matrix[5] = other[5];
+      matrix[10] = other[10];
+    }
+    else {
+      x = matrix[12];
+      y = matrix[13];
+      z = matrix[14];
+      thunk_swv_memcpy(matrix,other,0x44);
+      for (i = 0; i < 3; i++) {
+        sum = swv_fmul(matrix[i],x);
+        sum = swv_fadd(swv_fmul(matrix[4 + i],y),sum);
+        sum = swv_fadd(swv_fmul(matrix[8 + i],z),sum);
+        matrix[12 + i] = swv_fadd(sum,matrix[12 + i]);
       }
-      uVar2 = *param_2;
-      uVar4 = param_2[5];
-      uVar10 = param_2[10];
-      iVar9 = 0;
-      do {
-        puVar3 = param_1 + iVar9 * 4;
-        uVar11 = swv_fmul(*puVar3,uVar2);
-        *puVar3 = uVar11;
-        uVar11 = swv_fmul(puVar3[1],uVar4);
-        puVar3[1] = uVar11;
-        puVar1 = (undefined4 *)swv_fmul(puVar3[2],uVar10);
-        iVar9 = iVar9 + 1;
-        puVar3[2] = puVar1;
-      } while (iVar9 < 4);
-      return puVar1;
+      matrix[16] = shared;
     }
-    uVar2 = swv_fmul(*param_1,*param_2);
-    *param_1 = uVar2;
-    uVar2 = swv_fmul(param_1[5],param_2[5]);
-    param_1[5] = uVar2;
-    puVar1 = (undefined4 *)swv_fmul(param_1[10],param_2[10]);
-    param_1[10] = puVar1;
-    return puVar1;
   }
-  puVar1 = param_1 + 0xe;
-  puVar3 = param_1 + 0xd;
-  puVar8 = param_1 + 0xc;
-  if ((param_2[0x10] & 0x10) != 0) {
-    uVar2 = swv_fadd(*puVar8,param_2[0xc]);
-    *puVar8 = uVar2;
-    uVar2 = swv_fadd(*puVar3,param_2[0xd]);
-    *puVar3 = uVar2;
-    puVar3 = (undefined4 *)swv_fadd(*puVar1,param_2[0xe]);
-    *puVar1 = puVar3;
-    return puVar3;
+  else if ((either & 8) != 0) {
+    if ((shared & 8) != 0) {
+      matrix[0] = swv_fmul(matrix[0],other[0]);
+      matrix[5] = swv_fmul(matrix[5],other[5]);
+      matrix[10] = swv_fmul(matrix[10],other[10]);
+    }
+    else if ((other[16] & 8) != 0) {
+      x = other[0];
+      y = other[5];
+      z = other[10];
+      for (i = 0; i < 4; i++) {
+        matrix[i * 4] = swv_fmul(matrix[i * 4],x);
+        matrix[i * 4 + 1] = swv_fmul(matrix[i * 4 + 1],y);
+        matrix[i * 4 + 2] = swv_fmul(matrix[i * 4 + 2],z);
+      }
+    }
+    else {
+      x = matrix[0];
+      y = matrix[5];
+      z = matrix[10];
+      for (i = 0; i < 4; i++) {
+        matrix[i] = swv_fmul(other[i],x);
+        matrix[4 + i] = swv_fmul(other[4 + i],y);
+        matrix[8 + i] = swv_fmul(other[8 + i],z);
+        matrix[12 + i] = other[12 + i];
+      }
+    }
   }
-  if ((param_2[0x10] & 8) == 0) {
-    local_28 = param_1[0xc];
-    uVar10 = param_1[0xd];
-    uVar11 = param_1[0xe];
-    thunk_swv_memcpy(param_1,param_2,0x44);
-    uVar2 = swv_fmul(*param_1,local_28);
-    uVar4 = swv_fmul(param_1[4],uVar10);
-    uVar2 = swv_fadd(uVar4,uVar2);
-    uVar4 = swv_fmul(param_1[8],uVar11);
-    uVar2 = swv_fadd(uVar4,uVar2);
-    uVar2 = swv_fadd(uVar2,*puVar8);
-    *puVar8 = uVar2;
-    uVar2 = swv_fmul(param_1[1],local_28);
-    uVar4 = swv_fmul(param_1[5],uVar10);
-    uVar2 = swv_fadd(uVar4,uVar2);
-    uVar4 = swv_fmul(param_1[9],uVar11);
-    uVar2 = swv_fadd(uVar4,uVar2);
-    uVar2 = swv_fadd(uVar2,*puVar3);
-    *puVar3 = uVar2;
-    uVar2 = swv_fmul(param_1[2],local_28);
-    uVar4 = swv_fmul(param_1[6],uVar10);
-    uVar2 = swv_fadd(uVar4,uVar2);
-    uVar4 = swv_fmul(param_1[10],uVar11);
-    uVar2 = swv_fadd(uVar4,uVar2);
-    puVar3 = (undefined4 *)swv_fadd(uVar2,*puVar1);
-    *puVar1 = puVar3;
-    param_1[0x10] = uVar5;
-    return puVar3;
+  else {
+    thunk_swv_memcpy(copy,matrix,0x44);
+    swv_Matrix4MultiplyAffine(matrix,other,copy,(int32)shared >> 2 & 1);
   }
-  uVar2 = swv_fmul(*puVar8,*param_2);
-  *puVar8 = uVar2;
-  uVar2 = swv_fmul(*puVar3,param_2[5]);
-  *puVar3 = uVar2;
-  uVar2 = swv_fmul(*puVar1,param_2[10]);
-  *puVar1 = uVar2;
-  *param_1 = *param_2;
-  param_1[5] = param_2[5];
-  puVar1 = (undefined4 *)param_2[10];
-  param_1[10] = puVar1;
-  return puVar1;
 }
 
 /* ==== 0x01017840  (file offset 0x17840)  FUN_01017840 ================================================ */
@@ -20170,8 +20048,8 @@ void FUN_010181e4(int param_1,int param_2)
    component block (+0x20; swv_types.h, Transformable) at +0x2c: the generic matrix M (the block's +0x28
    points to it) copied in (swv_Matrix4Assign), the scale S (+0xc .. +0x14) applied (swv_Matrix4Scale), the
    orientation R (the quaternion at +0x18, made a matrix by swv_QuaternionToMatrix in a stack matrix whose
-   classification word is 0x20) multiplied in (FUN_0101749c) unless its w (+0x24) is 1.0 or -1.0 (no
-   rotation; swv_fcmp_a, common.h's FLOAT_EQ), and the translation T (+0 .. +8) applied
+   classification word is 0x20) multiplied in (swv_Matrix4PreMultiply) unless its w (+0x24) is 1.0 or -1.0
+   (no rotation; swv_fcmp_a, common.h's FLOAT_EQ), and the translation T (+0 .. +8) applied
    (swv_Matrix4Translate); then the bit cleared. The block pointer is read once: the binary reloads it
    before each step, and no callee changes it. Callers: swvTransformable_CompositeMatrix,
    swvNode_WorldMatrix, swvTransformable_GetCompositeMatrix and the pick (FUN_010166a4). Evidence:
@@ -20196,7 +20074,7 @@ void swvTransformable_UpdateComposite(uint8 *transformable)
       !(swv_fcmp_a(block[9],FLOAT_MINUS_1), FLOAT_EQ(block[9],FLOAT_MINUS_1))) {
     rotation[16] = 0x20;
     swv_QuaternionToMatrix(block + 6,rotation);
-    FUN_0101749c((undefined4 *)(block + 0xb),(undefined4 *)rotation);
+    swv_Matrix4PreMultiply((uint32 *)(block + 0xb),rotation);
   }
   swv_Matrix4Translate(block + 0xb,block[0],block[1],block[2]);
   transformable[0x1c] &= 0xfe;
@@ -21797,9 +21675,9 @@ void swvGraphics3D_RenderNodeValue(uint8 *graphics,uint8 *node,uint8 *transform)
    empty (the Graphics3D's +0x80, made again first by swvGraphics3D_ClipViewport when +0x7c asks); else the
    view matrix (+0x24, the camera's inverse, swvRenderer_BindCamera) and the projection times the view
    (+0x68) saved on the stack (swv_Matrix4Copy), both post-multiplied by the transform's matrix (+0xc;
-   FUN_010275fc) when there is one, the alpha factor (GUESS: +0xc; 1.0) reset, the node subtree marked
-   (FUN_01023d00 sets bit 8 of +0x3d down the children, GUESS: its transforms to be made again) and the
-   node's bit 0x10 of +0x3d set (GUESS: the render root) for the time of the render list's build
+   swv_Matrix4PostMultiply) when there is one, the alpha factor (GUESS: +0xc; 1.0) reset, the node subtree
+   marked (FUN_01023d00 sets bit 8 of +0x3d down the children, GUESS: its transforms to be made again) and
+   the node's bit 0x10 of +0x3d set (GUESS: the render root) for the time of the render list's build
    (swvRenderer_BuildRenderList) and its draw (swvRenderer_DrawRenderList), then cleared, the subtree
    marked again and the two matrices put back (swv_Matrix4Assign). Returns nothing (the binary leaves the
    last swv_Matrix4Assign's or a field's value in r0; its caller does not read it). Evidence: 0x0101a380 -
@@ -21825,8 +21703,8 @@ void swvRenderer_RenderNode(uint8 *renderer,uint8 *node,const uint8 *transform)
   swv_Matrix4Copy(view,renderer + 0x24);
   swv_Matrix4Copy(projectionView,renderer + 0x68);
   if (transform != NULL) {
-    FUN_010275fc((undefined4 *)(renderer + 0x24),(undefined4 *)(transform + 0xc));
-    FUN_010275fc((undefined4 *)(renderer + 0x68),(undefined4 *)(transform + 0xc));
+    swv_Matrix4PostMultiply((uint32 *)(renderer + 0x24),(const uint32 *)(transform + 0xc));
+    swv_Matrix4PostMultiply((uint32 *)(renderer + 0x68),(const uint32 *)(transform + 0xc));
   }
   *(uint32 *)(renderer + 0xc) = 0x3f800000;
   FUN_01023d00((int)node);
@@ -22119,7 +21997,7 @@ void FUN_0101a89c(int param_1,int param_2)
   swvRaster_SetImageTexture(*(undefined4 *)(param_1 + 8),uVar14);
   swv_Matrix4Copy(puVar22 + 0x27,param_1 + 0x68);
   uVar14 = (undefined4)swvNode_WorldMatrix((uint8 *)param_2);
-  FUN_010275fc(puVar22 + 0x27,uVar14);
+  swv_Matrix4PostMultiply((uint32 *)(puVar22 + 0x27),(const uint32 *)uVar14);
   puVar22[0x26] = 0;
   puVar22[0x25] = 0;
   puVar22[0x24] = 0;
@@ -22278,7 +22156,7 @@ void FUN_0101a89c(int param_1,int param_2)
   else {
     swv_Matrix4Assign((uint32 *)(puVar22 + 0x13),(const uint32 *)(param_1 + 0x24));
     uVar14 = (undefined4)swvNode_WorldMatrix((uint8 *)param_2);
-    FUN_010275fc(puVar22 + 0x13,uVar14);
+    swv_Matrix4PostMultiply((uint32 *)(puVar22 + 0x13),(const uint32 *)uVar14);
     puVar22[0x10] = puVar22[0x1f];
     puVar22[0x11] = puVar22[0x20];
     puVar22[0x12] = puVar22[0x21];
@@ -22558,7 +22436,7 @@ void FUN_0101a89c(int param_1,int param_2)
       if (puVar22[0x23] == 0x20) {
         swv_Matrix4Assign((uint32 *)(puVar22 + 0x13),(const uint32 *)(param_1 + 0x24));
         uVar14 = (undefined4)swvNode_WorldMatrix((uint8 *)param_2);
-        FUN_010275fc(puVar22 + 0x13,uVar14);
+        swv_Matrix4PostMultiply((uint32 *)(puVar22 + 0x13),(const uint32 *)uVar14);
       }
       uVar14 = puVar22[0x22];
       puVar22[0x11] = puVar22[0x21] ^ 0x80000000;
@@ -26644,18 +26522,18 @@ void swvGraphics3D_SetCameraValue(uint8 *graphics,uint8 *camera,uint8 *transform
    +0x104 is set for a PARALLEL (0x31) or PERSPECTIVE (0x32) camera whose far (+0xe8) equals its near
    (+0xe4; swv_fcmp_a, written with common.h's FLOAT_EQ: a degenerate projection, nothing drawn), else
    cleared. When it is clear the projection (+0xac) is set to the camera's (FUN_0100f9e4, which brings it
-   up to date, +0x94); +0x68 is set to the projection and post-multiplied by the view (FUN_010275fc, a tail
-   jump at 0x01020608), whose result (+0x68) is returned. Ghidra had pasted FUN_010275fc's code here and
-   dropped FUN_0102c8bc's fourth argument (r3, the origin's address too). Evidence: 0x010204ec - 0x01020608
-   (`movs r5, r1` / `popeq`, `mov r1, r2` / `cmp r1, #0`, `bl 0x0100f950` / `bl 0x01027acc`, `add r3, sp,
-   #0x10` / `stm r3, {r0, r1, r2}` / `add r2, sp, #0x10` / `bl 0x0102c8bc`, `add r7, r4, #0xad8` and the
-   three stores, `bl 0x0101376c` / `subeq r0, r7, #0x3e8` / `bleq 0x0102f7e0`, `str r0, [r4, #0x108]`, `cmp
-   r0, #0x31` / `cmpne r0, #0x32`, `ldr r0, [r5, #0xe8]` / `ldr r1, [r5, #0xe4]` / `bl 0x0103f428` / `moveq
-   r0, #1`, `bl 0x0100f9e4` / `bl 0x01027acc`, `add r0, r4, #0x68` / `bl 0x01027acc`, `b 0x010275fc`).
-   Verified against the binary under emulation (unicorn, every callee stubbed but FUN_0102c8bc, run as
-   compiled): 7,500 cases in two runs, every call, its arguments, the stores and the result the same, 0
-   mismatches (one case's log differed only where the host's log took a random word for a stack address).
-   */
+   up to date, +0x94); +0x68 is set to the projection and post-multiplied by the view
+   (swv_Matrix4PostMultiply, a tail jump at 0x01020608), whose result (+0x68) is returned. Ghidra had
+   pasted swv_Matrix4PostMultiply's code here and dropped FUN_0102c8bc's fourth argument (r3, the origin's
+   address too). Evidence: 0x010204ec - 0x01020608 (`movs r5, r1` / `popeq`, `mov r1, r2` / `cmp r1, #0`,
+   `bl 0x0100f950` / `bl 0x01027acc`, `add r3, sp, #0x10` / `stm r3, {r0, r1, r2}` / `add r2, sp, #0x10` /
+   `bl 0x0102c8bc`, `add r7, r4, #0xad8` and the three stores, `bl 0x0101376c` / `subeq r0, r7, #0x3e8` /
+   `bleq 0x0102f7e0`, `str r0, [r4, #0x108]`, `cmp r0, #0x31` / `cmpne r0, #0x32`, `ldr r0, [r5, #0xe8]` /
+   `ldr r1, [r5, #0xe4]` / `bl 0x0103f428` / `moveq r0, #1`, `bl 0x0100f9e4` / `bl 0x01027acc`, `add r0,
+   r4, #0x68` / `bl 0x01027acc`, `b 0x010275fc`). Verified against the binary under emulation (unicorn,
+   every callee stubbed but FUN_0102c8bc, run as compiled): 7,500 cases in two runs, every call, its
+   arguments, the stores and the result the same, 0 mismatches (one case's log differed only where the
+   host's log took a random word for a stack address). */
 uint32 *swvRenderer_BindCamera(uint8 *renderer,uint8 *camera,const uint32 *cameraToWorld)
 
 {
@@ -26690,7 +26568,7 @@ uint32 *swvRenderer_BindCamera(uint8 *renderer,uint8 *camera,const uint32 *camer
   if (*(int32 *)(renderer + 0x104) == 0)
     swv_Matrix4Assign(projection,(const uint32 *)FUN_0100f9e4((int)camera));
   swv_Matrix4Assign((uint32 *)(renderer + 0x68),projection);
-  return (uint32 *)FUN_010275fc((undefined4 *)(renderer + 0x68),(undefined4 *)view);
+  return swv_Matrix4PostMultiply((uint32 *)(renderer + 0x68),view);
 }
 
 /* ==== 0x0102060C  (file offset 0x2060C)  FUN_0102060c ================================================ */
@@ -27900,18 +27778,18 @@ void swvNode_InvalidateWorld(uint8 *node)
    0x90-byte entries: items +0x990, count +0x994) has its entries zeroed (thunk_swv_memset, when there are
    any), its count set to 0 (FUN_01023184) and its capacity to count (FUN_0101d554). Then for each non-NULL
    light of lights[0 .. count - 1] its model-view matrix is made on the stack: the view (+0x24) copied
-   (swv_Matrix4Copy) and post-multiplied (FUN_010275fc) by transforms[index] (0x44-byte matrices) when
-   given, else by the light's own (swvNode_WorldMatrix, GUESS: its node-to-world matrix); an entry is added
-   (the count one more, FUN_01023184) and set from the light and that matrix (swvLightEntry_Set, GUESS: the
-   light in eye space), and taken off again when that gives 0 (GUESS: a light that adds nothing). Returns
-   nothing: the binary's r0 is a leftover. FUN_0101d554 takes two arguments (Ghidra had given it two more).
-   Evidence: 0x01021d50 - 0x01021e54 (`ldr r0, [r0, #0x994]` / `ble` / `add r2, r0, r0, lsl #3` / `lsl r2,
-   r2, #4` / `bl 0x01039df0`, `add r0, r5, #0x98c` / `mov r1, #0` / `bl 0x01023184`, `mov r1, sl` / `bl
-   0x0101d554`, `ldr r0, [sp, #0x54]` / `ldr r7, [r0, r4, lsl #2]`, `bl 0x010296e8`, `cmp fp, #0` / `add
-   r0, r4, r4, lsl #4` / `bl 0x010275fc`, `bl 0x0100f950`, `add r1, r6, #1` / `bl 0x01023184`, `bl
-   0x01012908` / `moveq r1, r6` / `bleq 0x01023184`). Verified against the binary under emulation (unicorn,
-   every callee stubbed): 6,000 cases in two runs, every call, its arguments and the stores the same, 0
-   mismatches. */
+   (swv_Matrix4Copy) and post-multiplied (swv_Matrix4PostMultiply) by transforms[index] (0x44-byte
+   matrices) when given, else by the light's own (swvNode_WorldMatrix, GUESS: its node-to-world matrix); an
+   entry is added (the count one more, FUN_01023184) and set from the light and that matrix
+   (swvLightEntry_Set, GUESS: the light in eye space), and taken off again when that gives 0 (GUESS: a
+   light that adds nothing). Returns nothing: the binary's r0 is a leftover. FUN_0101d554 takes two
+   arguments (Ghidra had given it two more). Evidence: 0x01021d50 - 0x01021e54 (`ldr r0, [r0, #0x994]` /
+   `ble` / `add r2, r0, r0, lsl #3` / `lsl r2, r2, #4` / `bl 0x01039df0`, `add r0, r5, #0x98c` / `mov r1,
+   #0` / `bl 0x01023184`, `mov r1, sl` / `bl 0x0101d554`, `ldr r0, [sp, #0x54]` / `ldr r7, [r0, r4, lsl
+   #2]`, `bl 0x010296e8`, `cmp fp, #0` / `add r0, r4, r4, lsl #4` / `bl 0x010275fc`, `bl 0x0100f950`, `add
+   r1, r6, #1` / `bl 0x01023184`, `bl 0x01012908` / `moveq r1, r6` / `bleq 0x01023184`). Verified against
+   the binary under emulation (unicorn, every callee stubbed): 6,000 cases in two runs, every call, its
+   arguments and the stores the same, 0 mismatches. */
 void swvRenderer_BindLights(uint8 *renderer,int32 count,uint8 **lights,const uint8 *transforms)
 
 {
@@ -27930,9 +27808,9 @@ void swvRenderer_BindLights(uint8 *renderer,int32 count,uint8 **lights,const uin
     if (light != NULL) {
       swv_Matrix4Copy(modelView,renderer + 0x24);
       if (transforms != NULL)
-        FUN_010275fc((undefined4 *)modelView,(undefined4 *)(transforms + index * 0x44));
+        swv_Matrix4PostMultiply(modelView,(const uint32 *)(transforms + index * 0x44));
       else
-        FUN_010275fc((undefined4 *)modelView,(undefined4 *)swvNode_WorldMatrix(light));
+        swv_Matrix4PostMultiply(modelView,swvNode_WorldMatrix(light));
       used = *(int32 *)(renderer + 0x994);
       FUN_01023184(list,used + 1);
       if (swvLightEntry_Set(*(uint8 **)(renderer + 0x990) + used * 0x90,light,modelView) == 0)
@@ -31540,17 +31418,17 @@ void swvVertexStage_TransformAll(uint8 *stage)
 /* GUESS: name. Readies the current VertexBuffer's (renderer +0x36c) positions for a node's draw, the
    node's world matrix given (its scale, the third argument, is passed by both callers and not read). The
    projection times view (+0x68) is copied (swv_Matrix4Copy) and post-multiplied by the world matrix
-   (FUN_010275fc); the first draw stage (+0x408) takes the positions (the VertexBuffer's +0x24, read first)
-   with it, their scale (+0x44) and bias (+0x38; JSR-184 1.1, VertexBuffer.setPositions) and a flag on the
-   stack (swvVertexStage_SetClipTransform). A flag left 0 sets +0x33c and +0x338 to 1 (nothing drawn).
-   Otherwise swvVertexStage_TransformAll runs on the stage, the outcode array (+0x96c, an engine dynamic
-   array, bytes +0x970) is sized to the vertex count (+0x1c, FUN_01023184), and +0x338 / +0x33c start at
-   0xff / 0. Each vertex's clip coordinates and w (swvVertexStage_Vertex) give its outcode: 1 / 2 x above w
-   / below -w, 4 / 8 the same for y, 0x10 / 0x20 for z (Cohen and Sutherland's outcodes, W. M. Newman and
-   R. F. Sproull, Principles of Interactive Computer Graphics, 1973, in clip coordinates); +0x33c gathers
-   them (or), +0x338 keeps what all share (and: the submesh is outside one plane, culled, when it is not
-   0). For a submesh not culled the model-view (the view, +0x24, times the world matrix, on the stack) is
-   kept at +0x37c, +0x404 cleared, and the second stage (+0x51c) takes the positions with it
+   (swv_Matrix4PostMultiply); the first draw stage (+0x408) takes the positions (the VertexBuffer's +0x24,
+   read first) with it, their scale (+0x44) and bias (+0x38; JSR-184 1.1, VertexBuffer.setPositions) and a
+   flag on the stack (swvVertexStage_SetClipTransform). A flag left 0 sets +0x33c and +0x338 to 1 (nothing
+   drawn). Otherwise swvVertexStage_TransformAll runs on the stage, the outcode array (+0x96c, an engine
+   dynamic array, bytes +0x970) is sized to the vertex count (+0x1c, FUN_01023184), and +0x338 / +0x33c
+   start at 0xff / 0. Each vertex's clip coordinates and w (swvVertexStage_Vertex) give its outcode: 1 / 2
+   x above w / below -w, 4 / 8 the same for y, 0x10 / 0x20 for z (Cohen and Sutherland's outcodes, W. M.
+   Newman and R. F. Sproull, Principles of Interactive Computer Graphics, 1973, in clip coordinates);
+   +0x33c gathers them (or), +0x338 keeps what all share (and: the submesh is outside one plane, culled,
+   when it is not 0). For a submesh not culled the model-view (the view, +0x24, times the world matrix, on
+   the stack) is kept at +0x37c, +0x404 cleared, and the second stage (+0x51c) takes the positions with it
    (swvVertexStage_SetEyeTransform, GUESS: for the lighting). Returns nothing: the binary's r0 is a
    leftover (1, 0xff, +0x338's value or swvVertexStage_SetEyeTransform's). Evidence: 0x010255dc -
    0x010257a4 (`ldr sb, [r0, #0x24]`, `str r0, [sp, #0x90]`, `add r1, r5, #0x68` / `bl 0x010296e8` / `bl
@@ -31578,7 +31456,7 @@ void swvRenderer_PrepareVertices(uint8 *renderer,const uint32 *world,uint32 scal
   uint32 code;
 
   swv_Matrix4Copy(clip,renderer + 0x68);
-  FUN_010275fc((undefined4 *)clip,(undefined4 *)world);
+  swv_Matrix4PostMultiply(clip,world);
   swvVertexStage_SetClipTransform(stage,positions,clip,*(uint32 *)(*(uint8 **)(renderer + 0x36c) + 0x44),
                                   (const uint32 *)(*(uint8 **)(renderer + 0x36c) + 0x38),&visible);
   if (visible == 0) {
@@ -31613,7 +31491,7 @@ void swvRenderer_PrepareVertices(uint8 *renderer,const uint32 *world,uint32 scal
   if (*(uint32 *)(renderer + 0x338) != 0)
     return;
   swv_Matrix4Copy(modelView,renderer + 0x24);
-  FUN_010275fc((undefined4 *)modelView,(undefined4 *)world);
+  swv_Matrix4PostMultiply(modelView,world);
   swv_Matrix4Assign((uint32 *)(renderer + 0x37c),modelView);
   *(int32 *)(renderer + 0x404) = 0;
   swvVertexStage_SetEyeTransform(renderer + 0x51c,positions,modelView,
@@ -33489,140 +33367,106 @@ int32 *swv_ColourScaleFloat(int32 *colour,uint32 factor)
   return colour;
 }
 
-/* ==== 0x010275FC  (file offset 0x275FC)  FUN_010275fc ================================================ */
-undefined4 * FUN_010275fc(undefined4 *param_1,undefined4 *param_2)
+/* ==== 0x010275FC  (file offset 0x275FC)  swv_Matrix4PostMultiply ===================================== */
+/* GUESS: name. matrix = matrix other (JSR-184 1.1, Transform.postMultiply), float matrices column-major,
+   by their classification words (the classification word [16], swv_types.h; GUESS: 0x20 identity, 0x10 a
+   translation alone, 8 a scale alone, 4 no translation, 2 an affine bottom row): with either identity,
+   other copied in (thunk_swv_memcpy) unless other is the identity; otherwise the word becomes the two
+   ANDed and: for no shared bit but 1 the full product (swv_Matrix4MultiplyByAffine when other's word, read
+   again, has 2, else swv_Matrix4MultiplyFull) from a copy; with a translation alone on either side, matrix
+   a translation takes other's 3x3 and adds the translations (swv_fadd), else other's translation goes
+   through matrix's 3x3 into its translation column; with a scale alone on either side the diagonals
+   multiplied (both scales), matrix's columns scaled (other a scale; its word read again) or other's
+   columns scaled by matrix's diagonal into matrix (matrix a scale, the translation column too); else the
+   affine product (swv_Matrix4MultiplyAffine from a copy, without the translation when the word has 4).
+   Returns matrix. Evidence: 0x010275fc - 0x01027938 (`ldr r1, [r0, #0x40]` / `ldr r2, [r5, #0x40]` / `orr
+   r0, r1, r2` / `tst r0, #0x20`, `tst r2, #0x20` / `bl 0x01039dec`, `and r6, r1, r2` / `str r6, [r4,
+   #0x40]` / `bics r2, r6, #1`, `tst r0, #0x10` / `tst r1, #0x10`, `tst r0, #8` / `tst r6, #8` / `ldr r0,
+   [r5, #0x40]` / `tst r0, #8`, `and r3, r0, r6, asr #2` / `bl 0x01014b3c`, `ldr r0, [r5, #0x40]` / `tst
+   r0, #2` / `bl 0x01014d10` / `bl 0x01014f98`, `mov r0, r4`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 4,000 cases with the others of its round, the same. */
+uint32 *swv_Matrix4PostMultiply(uint32 *matrix,const uint32 *other)
 
 {
-  uint uVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  uint uVar5;
-  uint uVar6;
-  undefined4 uVar7;
-  undefined4 *puVar8;
-  undefined4 *puVar9;
-  undefined4 *puVar10;
-  int iVar11;
-  undefined4 uVar12;
-  undefined4 uVar13;
-  undefined1 auStack_68 [68];
-  
-  uVar5 = param_1[0x10];
-  uVar6 = param_2[0x10];
-  uVar1 = uVar5 | uVar6;
-  if ((uVar1 & 0x20) == 0) {
-    uVar6 = uVar5 & uVar6;
-    param_1[0x10] = uVar6;
-    if ((uVar6 & 0xfffffffe) == 0) {
-      thunk_swv_memcpy(auStack_68,param_1,0x44);
-      if ((param_2[0x10] & 2) == 0) {
-        FUN_01014f98(param_1,param_1,auStack_68,param_2);
+  uint32 copy[17];
+  uint32 flags = matrix[16];
+  uint32 otherFlags = other[16];
+  uint32 either = flags | otherFlags;
+  uint32 shared;
+  uint32 x;
+  uint32 y;
+  uint32 z;
+  uint32 sum;
+  int32 i;
+
+  if ((either & 0x20) != 0) {
+    if ((otherFlags & 0x20) == 0)
+      thunk_swv_memcpy(matrix,other,0x44);
+    return matrix;
+  }
+  shared = flags & otherFlags;
+  matrix[16] = shared;
+  if ((shared & ~1u) == 0) {
+    thunk_swv_memcpy(copy,matrix,0x44);
+    if ((other[16] & 2) != 0)
+      swv_Matrix4MultiplyByAffine(matrix,copy,other);
+    else
+      swv_Matrix4MultiplyFull(matrix,copy,other);
+  }
+  else if ((either & 0x10) != 0) {
+    if ((flags & 0x10) != 0) {
+      for (i = 0; i < 3; i++) {
+        matrix[i * 4] = other[i * 4];
+        matrix[i * 4 + 1] = other[i * 4 + 1];
+        matrix[i * 4 + 2] = other[i * 4 + 2];
       }
-      else {
-        FUN_01014d10();
+      for (i = 0; i < 3; i++)
+        matrix[12 + i] = swv_fadd(matrix[12 + i],other[12 + i]);
+    }
+    else {
+      x = other[12];
+      y = other[13];
+      z = other[14];
+      for (i = 0; i < 3; i++) {
+        sum = swv_fmul(matrix[i],x);
+        sum = swv_fadd(swv_fmul(matrix[4 + i],y),sum);
+        sum = swv_fadd(swv_fmul(matrix[8 + i],z),sum);
+        matrix[12 + i] = swv_fadd(sum,matrix[12 + i]);
       }
     }
-    else if ((uVar1 & 0x10) == 0) {
-      if ((uVar1 & 8) == 0) {
-        thunk_swv_memcpy(auStack_68,param_1,0x44);
-        FUN_01014b3c(param_1,param_1,auStack_68,param_2,(int)uVar6 >> 2 & 1);
-      }
-      else if ((uVar6 & 8) == 0) {
-        if ((param_2[0x10] & 8) == 0) {
-          uVar3 = *param_1;
-          uVar4 = param_1[5];
-          uVar7 = param_1[10];
-          iVar11 = 0;
-          do {
-            uVar12 = swv_fmul(param_2[iVar11 * 4],uVar3);
-            param_1[iVar11 * 4] = uVar12;
-            uVar12 = swv_fmul(param_2[iVar11 * 4 + 1],uVar4);
-            param_1[iVar11 * 4 + 1] = uVar12;
-            uVar12 = swv_fmul(param_2[iVar11 * 4 + 2],uVar7);
-            iVar2 = iVar11 + 1;
-            param_1[iVar11 * 4 + 2] = uVar12;
-            iVar11 = iVar2;
-          } while (iVar2 < 4);
-        }
-        else {
-          uVar3 = *param_2;
-          uVar4 = param_2[5];
-          uVar7 = param_2[10];
-          iVar11 = 0;
-          do {
-            puVar8 = param_1 + iVar11;
-            uVar12 = swv_fmul(*puVar8,uVar3);
-            *puVar8 = uVar12;
-            uVar12 = swv_fmul(puVar8[4],uVar4);
-            puVar8[4] = uVar12;
-            uVar12 = swv_fmul(puVar8[8],uVar7);
-            iVar11 = iVar11 + 1;
-            puVar8[8] = uVar12;
-          } while (iVar11 < 3);
-        }
-      }
-      else {
-        uVar3 = swv_fmul(*param_1,*param_2);
-        *param_1 = uVar3;
-        uVar3 = swv_fmul(param_1[5],param_2[5]);
-        param_1[5] = uVar3;
-        uVar3 = swv_fmul(param_1[10],param_2[10]);
-        param_1[10] = uVar3;
+  }
+  else if ((either & 8) != 0) {
+    if ((shared & 8) != 0) {
+      matrix[0] = swv_fmul(matrix[0],other[0]);
+      matrix[5] = swv_fmul(matrix[5],other[5]);
+      matrix[10] = swv_fmul(matrix[10],other[10]);
+    }
+    else if ((other[16] & 8) != 0) {
+      x = other[0];
+      y = other[5];
+      z = other[10];
+      for (i = 0; i < 3; i++) {
+        matrix[i] = swv_fmul(matrix[i],x);
+        matrix[4 + i] = swv_fmul(matrix[4 + i],y);
+        matrix[8 + i] = swv_fmul(matrix[8 + i],z);
       }
     }
     else {
-      puVar8 = param_1 + 0xe;
-      puVar9 = param_1 + 0xd;
-      puVar10 = param_1 + 0xc;
-      if ((uVar5 & 0x10) == 0) {
-        uVar12 = param_2[0xc];
-        uVar13 = param_2[0xd];
-        uVar7 = param_2[0xe];
-        uVar3 = swv_fmul(*param_1,uVar12);
-        uVar4 = swv_fmul(param_1[4],uVar13);
-        uVar3 = swv_fadd(uVar4,uVar3);
-        uVar4 = swv_fmul(param_1[8],uVar7);
-        uVar3 = swv_fadd(uVar4,uVar3);
-        uVar3 = swv_fadd(uVar3,*puVar10);
-        *puVar10 = uVar3;
-        uVar3 = swv_fmul(param_1[1],uVar12);
-        uVar4 = swv_fmul(param_1[5],uVar13);
-        uVar3 = swv_fadd(uVar4,uVar3);
-        uVar4 = swv_fmul(param_1[9],uVar7);
-        uVar3 = swv_fadd(uVar4,uVar3);
-        uVar3 = swv_fadd(uVar3,*puVar9);
-        *puVar9 = uVar3;
-        uVar3 = swv_fmul(param_1[2],uVar12);
-        uVar4 = swv_fmul(param_1[6],uVar13);
-        uVar3 = swv_fadd(uVar4,uVar3);
-        uVar4 = swv_fmul(param_1[10],uVar7);
-        uVar3 = swv_fadd(uVar4,uVar3);
-        uVar3 = swv_fadd(uVar3,*puVar8);
-        *puVar8 = uVar3;
-      }
-      else {
-        iVar11 = 0;
-        do {
-          param_1[iVar11 * 4] = param_2[iVar11 * 4];
-          param_1[iVar11 * 4 + 1] = param_2[iVar11 * 4 + 1];
-          iVar2 = iVar11 + 1;
-          param_1[iVar11 * 4 + 2] = param_2[iVar11 * 4 + 2];
-          iVar11 = iVar2;
-        } while (iVar2 < 3);
-        uVar3 = swv_fadd(*puVar10,param_2[0xc]);
-        *puVar10 = uVar3;
-        uVar3 = swv_fadd(*puVar9,param_2[0xd]);
-        *puVar9 = uVar3;
-        uVar3 = swv_fadd(*puVar8,param_2[0xe]);
-        *puVar8 = uVar3;
+      x = matrix[0];
+      y = matrix[5];
+      z = matrix[10];
+      for (i = 0; i < 4; i++) {
+        matrix[i * 4] = swv_fmul(other[i * 4],x);
+        matrix[i * 4 + 1] = swv_fmul(other[i * 4 + 1],y);
+        matrix[i * 4 + 2] = swv_fmul(other[i * 4 + 2],z);
       }
     }
   }
-  else if ((uVar6 & 0x20) == 0) {
-    thunk_swv_memcpy(param_1,param_2,0x44);
+  else {
+    thunk_swv_memcpy(copy,matrix,0x44);
+    swv_Matrix4MultiplyAffine(matrix,copy,other,(int32)shared >> 2 & 1);
   }
-  return param_1;
+  return matrix;
 }
 
 /* ==== 0x0102793C  (file offset 0x2793C)  swv_ColourAdd =============================================== */

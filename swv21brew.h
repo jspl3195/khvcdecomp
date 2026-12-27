@@ -710,9 +710,9 @@ void FUN_0101456c(int param_1,int param_2);
 uint FUN_010146c8(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void FUN_0101471c(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,undefined4 *param_6);
 void swv_QuaternionToMatrix(const uint32 *quaternion,uint32 *matrix);   /* 0x010148C8 GUESS: name, see swv21brew.c */
-void FUN_01014b3c(undefined4 param_1,undefined4 *param_2,undefined4 *param_3,undefined4 *param_4, int param_5);
-void FUN_01014d10(undefined4 param_1,undefined4 *param_2,undefined4 *param_3,undefined4 *param_4);
-void FUN_01014f98(undefined4 param_1,undefined4 *param_2,undefined4 *param_3,undefined4 *param_4);
+void swv_Matrix4MultiplyAffine(uint32 *result,const uint32 *left,const uint32 *right,int32 withoutTranslation);   /* 0x01014B3C GUESS: name, see swv21brew.c */
+void swv_Matrix4MultiplyByAffine(uint32 *result,const uint32 *left,const uint32 *right);   /* 0x01014D10 GUESS: name, see swv21brew.c */
+void swv_Matrix4MultiplyFull(uint32 *result,const uint32 *left,const uint32 *right);   /* 0x01014F98 GUESS: name, see swv21brew.c */
 void FUN_01015128(undefined4 *param_1);
 void swvNode_ForgetAlignmentReference(uint8 *node,const uint8 *reference);   /* 0x010151F0 GUESS: name, see swv21brew.c */
 int32 swvM3GReader_End(uint8 *reader);   /* 0x01015220 GUESS: name, see swv21brew.c */
@@ -734,7 +734,7 @@ void FUN_01017254(int *param_1,undefined4 param_2);
 void swvTransform_PostScaleValue(uint8 *transform,const uint32 *scale);   /* 0x010172A8 JSR-184 1.1, see swv21brew.c */
 void swvTransform_PostTranslateValue(uint8 *transform,const uint32 *translation);   /* 0x010172D4 JSR-184 1.1, see swv21brew.c */
 void FUN_010172fc(undefined4 *param_1,uint *param_2);
-undefined4 * FUN_0101749c(undefined4 *param_1,undefined4 *param_2);
+void swv_Matrix4PreMultiply(uint32 *matrix,const uint32 *other);   /* 0x0101749C GUESS: name, see swv21brew.c */
 void FUN_01017840(int *param_1,undefined4 param_2);
 int32 swv_Vec3ScaleDown(int32 *vector);   /* 0x01017894 GUESS: name, see swv21brew.c */
 void swvSkin_BuildBoneSets(uint8 *mesh);   /* 0x0101790C GUESS: name, see swv21brew.c */
@@ -993,7 +993,7 @@ undefined4 * FUN_0102748c(undefined4 *param_1,undefined4 param_2);
 int32 *swv_Vec3Scale(int32 *vector,int32 factor);   /* 0x010274DC GUESS: name, see swv21brew.c */
 void swv_ColourModulate(int32 *colour,const int32 *by);   /* 0x01027538 GUESS: name, see swv21brew.c */
 int32 *swv_ColourScaleFloat(int32 *colour,uint32 factor);   /* 0x01027578 GUESS: name, see swv21brew.c */
-undefined4 * FUN_010275fc(undefined4 *param_1,undefined4 *param_2);
+uint32 *swv_Matrix4PostMultiply(uint32 *matrix,const uint32 *other);   /* 0x010275FC GUESS: name, see swv21brew.c */
 void swv_ColourAdd(int32 *colour,const int32 *add);   /* 0x0102793C GUESS: name, see swv21brew.c */
 int FUN_01027970(int param_1,int param_2);
 void swv_Vec3Copy(uint32 *destination,const uint32 *source);   /* 0x010279D0 GUESS: name, see swv21brew.c */
