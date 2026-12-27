@@ -395,14 +395,14 @@ int32 swvSkinnedMesh_FindOrAddBone(uint8 *mesh,uint8 *bone);   /* 0x01002C70 GUE
 void swvGroup_AddChildValue(uint8 *group,uint8 *child);   /* 0x01002D60 GUESS: name, see swv21brew.c */
 int32 swvGraphics3D_AddLightValue(uint8 *graphics,uint8 *light,const uint8 *transform);   /* 0x01002DFC JSR-184 1.1, see swv21brew.c */
 void swvMorphingMesh_AddWeighted(int param_1,int param_2,int param_3,undefined4 param_4,int param_5,int param_6);   /* 0x01002EF8 GUESS: name, see swv21brew.c */
-void FUN_0100300c(int param_1,uint param_2,uint param_3,int param_4,int param_5,int *param_6);
+void swvRenderer_AddRenderItem(uint8 *renderer,uint8 *node,int32 submesh,int32 blended,int32 layer,int32 *depth);   /* 0x0100300C GUESS: name, see swv21brew.c */
 void swvAlignmentTracker_AddNode(uint8 *tracker,uint8 *node);   /* 0x010031A0 GUESS: name, see swv21brew.c */
 void swvSkinnedMesh_AddTransformValue(uint8 *mesh,uint8 *bone,int32 weight,int32 firstVertex,int32 numVertices);   /* 0x01003234 GUESS: name, see swv21brew.c */
 int32 swvSkin_FindOrAddBoneSet(uint8 *mesh,const SwvSkinBoneSet *boneSet);   /* 0x010033A4 GUESS: name, see swv21brew.c */
 int32 swvM3GReader_CollectRoots(uint8 *reader);   /* 0x01003408 GUESS: name, see swv21brew.c */
 void swvNode_AlignSubtree(uint8 *node,uint8 *reference);   /* 0x01003474 GUESS: name, see swv21brew.c */
 void swvNode_AlignValue(uint8 *node,uint8 *reference);   /* 0x010034CC JSR-184 1.1, see swv21brew.c */
-void FUN_0100350c(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
+void swvImage2D_AllocatePlanes(uint8 *image,int32 paletteSize);   /* 0x0100350C GUESS: name, see swv21brew.c */
 void swvTransformable_UnshareComponents(uint8 *transformable);   /* 0x01003604 GUESS: name, see swv21brew.c */
 uint8 *swvVec3Array_Allocate(uint8 *array,int32 capacity);   /* 0x01003758 GUESS: name, see swv21brew.c */
 uint8 *swvVertexStageEntryArray_Allocate(uint8 *array,int32 capacity);   /* 0x010037A0 GUESS: name, see swv21brew.c */
@@ -909,7 +909,7 @@ void swvNode_SetRenderingEnableValue(uint8 *node,int32 enable);   /* 0x01022BB8 
 void FUN_01022bfc(int *param_1,undefined4 param_2);
 int32 swvFixedMatrix_FromFloat(uint32 *fixed,const uint32 *matrix,int32 bits,int32 testVisible,int32 stopIfHidden);   /* 0x01022C5C GUESS: name, see swv21brew.c */
 void swvPolygonMode_SetShadingValue(uint8 *mode,int32 shading);   /* 0x01023108 GUESS: name, see swv21brew.c */
-void FUN_01023124(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
+void swvArray_GrowCount(uint8 *array,int32 count);   /* 0x01023124 GUESS: name, see swv21brew.c */
 void FUN_01023174(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void swvArray_SetCount(uint8 *array,int32 count);   /* 0x01023184 GUESS: name, see swv21brew.c */
 void swvSkinnedMesh_SetSkeleton(uint8 *mesh,uint8 *skeleton);   /* 0x010231C4 GUESS: name, see swv21brew.c */

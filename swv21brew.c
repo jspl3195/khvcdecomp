@@ -1785,73 +1785,82 @@ void swvMorphingMesh_AddWeighted(int param_1,int param_2,int param_3,undefined4 
   return;
 }
 
-/* ==== 0x0100300C  (file offset 0x0300C)  FUN_0100300c ================================================ */
-void FUN_0100300c(int param_1,uint param_2,uint param_3,int param_4,int param_5,int *param_6)
+/* ==== 0x0100300C  (file offset 0x0300C)  swvRenderer_AddRenderItem =================================== */
+/* GUESS: name. Adds a submesh of node to the draw's render list (renderer +0x10, an engine dynamic array
+   of 0x14-byte items: +0 the sort key, +4 the next item's index, 0 for none, +8 the submesh, +0xc the
+   alpha factor, +0x10 the node; item 0 the head swvRenderer_BuildRenderList makes; +0x20 the item added
+   last). The key: layer << 25 | blended << 24 | a 24-bit depth, so the list is drawn by layer, opaque
+   before blended (JSR-184 1.1, Appearance.setLayer). Only a blended item has a depth, worked out once per
+   node (*depth 0, the caller's counter: swvRenderer_CollectNode passes the same word for all of a node's
+   submeshes): the z of the node's world position (swvNode_WorldMatrix [12] .. [14]) in view space (the
+   view matrix +0x24's third row, +0x2c, +0x3c, +0x4c, and +0x5c: three swv_fmul and three swv_fadd), its
+   float bits with the sign flipped >> 8 (arithmetic) clamped to 0 .. 0xffffff; the key takes 0xffffff less
+   it, far first (painter's order). The item is the old count, the array grown by one (swvArray_GrowCount),
+   its key, alpha factor (renderer +0xc), submesh and node stored; then linked in by key: right after the
+   item added last when that one has the same key (and is not the head), else after the last item from the
+   head whose key (a signed compare) is not above it. +0x20 then is the new item. Ghidra had dropped
+   nothing; the callers' casts are gone. Evidence: 0x0100300c - 0x0100319c (`movs r7, r3` / `beq`, `ldr r0,
+   [r5]` / `bne`, `bl 0x0100f950`, `bl 0x0103f604` x3 / `bl 0x0103eee8` x3, `eor r0, r0, #0x80000000` /
+   `asr r0, r0, #8`, `movlt r0, #0` / `strgt r1, [r5]`, `rsb r6, r0, #0xff` / `add` / `add`, `add r1, r5,
+   #1` / `bl 0x01023124`, `lsl r0, r0, #0x19` / `orr r0, r0, r7, lsl #24` / `bic r1, r6, #0xff000000`, `ldr
+   r7, [lr]` / `cmp r7, r1` / `cmp r6, #0`, the walk 0x01003150 - 0x01003178 (`ble`), `str r5, [r4,
+   #0x20]`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
+   same. */
+void swvRenderer_AddRenderItem(uint8 *renderer,uint8 *node,int32 submesh,int32 blended,int32 layer,
+                               int32 *depth)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  uint *puVar4;
-  int iVar5;
-  uint uVar6;
-  uint uVar7;
-  undefined4 uVar8;
-  undefined4 uVar9;
-  int iVar10;
-  uint *puVar11;
-  
-  uVar7 = 0;
-  if (param_4 != 0) {
-    if (*param_6 == 0) {
-      iVar1 = (int)swvNode_WorldMatrix((uint8 *)param_2);
-      uVar9 = *(undefined4 *)(iVar1 + 0x34);
-      uVar2 = *(undefined4 *)(iVar1 + 0x38);
-      uVar8 = *(undefined4 *)(param_1 + 0x5c);
-      uVar3 = swv_fmul(*(undefined4 *)(iVar1 + 0x30),*(undefined4 *)(param_1 + 0x2c));
-      uVar9 = swv_fmul(uVar9,*(undefined4 *)(param_1 + 0x3c));
-      uVar3 = swv_fadd(uVar9,uVar3);
-      uVar2 = swv_fmul(uVar2,*(undefined4 *)(param_1 + 0x4c));
-      uVar2 = swv_fadd(uVar2,uVar3);
-      uVar7 = swv_fadd(uVar2,uVar8);
-      iVar1 = (int)(uVar7 ^ 0x80000000) >> 8;
-      *param_6 = iVar1;
-      if (iVar1 < 0) {
-        *param_6 = 0;
-      }
-      else if (0xffffff < iVar1) {
-        *param_6 = 0xffffff;
-      }
+  uint32 *world;
+  uint32 *item;
+  uint8 *items;
+  uint32 z;
+  uint32 behind = 0;
+  uint32 key;
+  int32 index;
+  int32 last;
+  int32 previous;
+  int32 next;
+
+  if (blended != 0) {
+    if (*depth == 0) {
+      world = swvNode_WorldMatrix(node);
+      z = swv_fmul(world[12],*(uint32 *)(renderer + 0x2c));
+      z = swv_fadd(swv_fmul(world[13],*(uint32 *)(renderer + 0x3c)),z);
+      z = swv_fadd(swv_fmul(world[14],*(uint32 *)(renderer + 0x4c)),z);
+      z = swv_fadd(z,*(uint32 *)(renderer + 0x5c));
+      *depth = (int32)(z ^ 0x80000000) >> 8;
+      if (*depth < 0)
+        *depth = 0;
+      else if (*depth > 0xffffff)
+        *depth = 0xffffff;
     }
-    uVar7 = 0xffffff - *param_6;
+    behind = 0xffffff - (uint32)*depth;
   }
-  uVar6 = *(uint *)(param_1 + 0x18);
-  FUN_01023124(param_1 + 0x10,uVar6 + 1);
-  uVar7 = param_5 << 0x19 | param_4 << 0x18 | uVar7 & 0xffffff;
-  puVar4 = (uint *)(*(int *)(param_1 + 0x14) + uVar6 * 0x14);
-  *puVar4 = uVar7;
-  puVar4[3] = *(uint *)(param_1 + 0xc);
-  puVar4[2] = param_3;
-  puVar4[4] = param_2;
-  iVar10 = *(int *)(param_1 + 0x14);
-  puVar11 = (uint *)(iVar10 + *(int *)(param_1 + 0x20) * 0x14);
-  iVar1 = 0;
-  if ((*puVar11 == uVar7) && (*(int *)(param_1 + 0x20) != 0)) {
-    uVar7 = puVar11[1];
-    puVar11[1] = uVar6;
-    puVar4[1] = uVar7;
+  index = *(int32 *)(renderer + 0x18);
+  swvArray_GrowCount(renderer + 0x10,index + 1);
+  key = (uint32)layer << 25 | (uint32)blended << 24 | (behind & 0xffffff);
+  item = (uint32 *)(*(uint8 **)(renderer + 0x14) + index * 0x14);
+  item[0] = key;
+  item[3] = *(uint32 *)(renderer + 0xc);
+  item[2] = (uint32)submesh;
+  item[4] = (uint32)node;
+  last = *(int32 *)(renderer + 0x20);
+  items = *(uint8 **)(renderer + 0x14);
+  if (*(uint32 *)(items + last * 0x14) == key && last != 0) {
+    next = *(int32 *)(items + last * 0x14 + 4);
+    *(int32 *)(items + last * 0x14 + 4) = index;
+    item[1] = (uint32)next;
   }
   else {
+    next = 0;
     do {
-      iVar5 = iVar1;
-      iVar1 = *(int *)(iVar10 + iVar5 * 0x14 + 4);
-      if (iVar1 == 0) break;
-    } while (*(int *)(iVar10 + iVar1 * 0x14) <= (int)uVar7);
-    *(int *)(iVar10 + uVar6 * 0x14 + 4) = iVar1;
-    *(uint *)(*(int *)(param_1 + 0x14) + iVar5 * 0x14 + 4) = uVar6;
+      previous = next;
+      next = *(int32 *)(items + previous * 0x14 + 4);
+    } while (next != 0 && *(int32 *)(items + next * 0x14) <= (int32)key);
+    *(int32 *)(items + index * 0x14 + 4) = next;
+    *(int32 *)(*(uint8 **)(renderer + 0x14) + previous * 0x14 + 4) = index;
   }
-  *(uint *)(param_1 + 0x20) = uVar6;
-  return;
+  *(int32 *)(renderer + 0x20) = index;
 }
 
 /* ==== 0x010031A0  (file offset 0x031A0)  swvAlignmentTracker_AddNode ================================= */
@@ -2054,68 +2063,62 @@ void swvNode_AlignValue(uint8 *node,uint8 *reference)
   swvNode_AlignSubtree(node,reference);
 }
 
-/* ==== 0x0100350C  (file offset 0x0350C)  FUN_0100350c ================================================ */
-void FUN_0100350c(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x0100350C  (file offset 0x0350C)  swvImage2D_AllocatePlanes =================================== */
+/* GUESS: name. Sizes an Image2D's data (+0x1c, a byte array; swv_types.h, Image2D) for its width (+0x34),
+   height (+0x38) and format (+0x40), with paletteSize palette entries (0: not palettised) and sets the
+   planes' offsets: palettised, the palette (+0x2c) at 0, 2 bytes an entry, then the indices (+0x30), a
+   byte a pixel; else no palette (-1) and the RGB565 pixels (+0x30) at 0, 2 bytes a pixel; then, for a
+   format with alpha (ALPHA 0x60, LUMINANCE_ALPHA 0x62, RGBA 0x64), the alpha plane (+0x3c, a byte an entry
+   or pixel), else -1. A palettised image gets at least 0x200 bytes. swvArray_SetCount sizes the array. A
+   mutable image (+0x44) or an ALPHA one has its colours (the palette, or the pixels) set to 0xff bytes
+   (white), and a mutable one with alpha its whole alpha plane (a byte a pixel, even palettised) too
+   (thunk_swv_memset). swvImage2D_InitFromPixelsValue (0) and swvImage2D_InitFromPaletteValue (the entries,
+   at most 256) call it. No result (r0 is the last callee's): void. Ghidra had added two parameters.
+   Evidence: 0x0100350c - 0x01003600 (`mul r6, r0, r2`, `strle r0, [r4, #0x2c]` / `strgt r1, [r4, #0x2c]`,
+   `mlagt r1, r5, r2, r1` / `str r1, [r4, #0x30]` / `mlale r1, r6, r2, r1` / `addgt r1, r1, r6`, `cmp r2,
+   #0x64` / `cmpne r2, #0x62` / `cmpne r2, #0x60`, `str r1, [r4, #0x3c]` / `add r1, r0, r1`, `cmp r1,
+   #0x200` / `movlt`, `bl 0x01023184`, `ldrle r0, [r4, #0x30]` / `movle r5, r6` / `ldrgt r0, [r4, #0x2c]` /
+   `lsl r2, r5, #1` / `bl 0x01039df0`, `cmpne r7, #0`, `ldr r1, [r4, #0x20]!` / `mov r2, r6` / `bl
+   0x01039df0`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases,
+   the same. */
+void swvImage2D_AllocatePlanes(uint8 *image,int32 paletteSize)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  int unaff_r7;
-  
-  iVar2 = 0;
-  iVar4 = *(int *)(param_1 + 0x38) * *(int *)(param_1 + 0x34);
-  if (param_2 < 1) {
-    *(undefined4 *)(param_1 + 0x2c) = 0xffffffff;
+  int32 pixels = *(int32 *)(image + 0x38) * *(int32 *)(image + 0x34);
+  int32 format;
+  int32 hasAlpha;
+  int32 size;
+  int32 offset;
+  int32 colours;
+
+  if (paletteSize > 0) {
+    *(int32 *)(image + 0x2c) = 0;
+    *(int32 *)(image + 0x30) = paletteSize * 2;
+    size = paletteSize * 2 + pixels;
   }
   else {
-    *(undefined4 *)(param_1 + 0x2c) = 0;
-    iVar2 = param_2 * 2;
+    *(int32 *)(image + 0x2c) = -1;
+    *(int32 *)(image + 0x30) = 0;
+    size = pixels * 2;
   }
-  *(int *)(param_1 + 0x30) = iVar2;
-  if (param_2 < 1) {
-    iVar2 = iVar4 * 2 + iVar2;
-  }
-  iVar3 = *(int *)(param_1 + 0x40);
-  if (0 < param_2) {
-    iVar2 = iVar2 + iVar4;
-  }
-  if ((iVar3 == 100 || iVar3 == 0x62) || iVar3 == 0x60) {
-    unaff_r7 = 1;
-  }
-  if ((iVar3 != 100 && iVar3 != 0x62) && iVar3 != 0x60) {
-    unaff_r7 = 0;
-  }
-  if (unaff_r7 == 0) {
-    *(undefined4 *)(param_1 + 0x3c) = 0xffffffff;
-  }
+  format = *(int32 *)(image + 0x40);
+  hasAlpha = format == 0x64 || format == 0x62 || format == 0x60;
+  if (hasAlpha == 0)
+    *(int32 *)(image + 0x3c) = -1;
   else {
-    iVar1 = iVar4;
-    if (0 < param_2) {
-      iVar1 = param_2;
-    }
-    *(int *)(param_1 + 0x3c) = iVar2;
-    iVar2 = iVar1 + iVar2;
+    *(int32 *)(image + 0x3c) = size;
+    size += paletteSize > 0 ? paletteSize : pixels;
   }
-  if ((0 < param_2) && (iVar2 < 0x200)) {
-    iVar2 = 0x200;
+  if (paletteSize > 0 && size < 0x200)
+    size = 0x200;
+  swvArray_SetCount(image + 0x1c,size);
+  if (*(int32 *)(image + 0x44) != 0 || *(int32 *)(image + 0x40) == 0x60) {
+    offset = paletteSize > 0 ? *(int32 *)(image + 0x2c) : *(int32 *)(image + 0x30);
+    colours = paletteSize > 0 ? paletteSize : pixels;
+    thunk_swv_memset(*(uint8 **)(image + 0x20) + offset,0xff,(uint32)colours << 1);
+    if (*(int32 *)(image + 0x44) != 0 && hasAlpha != 0)
+      thunk_swv_memset(*(uint8 **)(image + 0x20) + *(int32 *)(image + 0x3c),0xff,(uint32)pixels);
   }
-  swvArray_SetCount((uint8 *)(param_1 + 0x1c),iVar2);
-  if ((*(int *)(param_1 + 0x44) != 0) || (*(int *)(param_1 + 0x40) == 0x60)) {
-    if (param_2 < 1) {
-      iVar2 = *(int *)(param_1 + 0x30);
-      param_2 = iVar4;
-    }
-    else {
-      iVar2 = *(int *)(param_1 + 0x2c);
-    }
-    thunk_swv_memset(*(int *)(param_1 + 0x20) + iVar2,0xff,param_2 << 1);
-    if (*(int *)(param_1 + 0x44) != 0 && unaff_r7 != 0) {
-      thunk_swv_memset(*(int *)(param_1 + 0x20) + *(int *)(param_1 + 0x3c),0xff,iVar4);
-    }
-  }
-  return;
 }
 
 /* ==== 0x01003604  (file offset 0x03604)  swvTransformable_UnshareComponents ========================== */
@@ -4357,7 +4360,7 @@ void FUN_01006078(int param_1)
    from first to the end of the renderer's array (+0x10c; items +0x110, count +0x114), the plane is
    plane 0 .. 5, x, y, z (plane >> 1) against w, +coordinate for an odd plane, -coordinate for an even
    one: a vertex is inside when w + that >= 0. Going round the edges (from the last vertex), it appends
-   to the array (FUN_01023124 grows it) the crossing point of an edge that crosses (FUN_0102060c, the
+   to the array (swvArray_GrowCount grows it) the crossing point of an edge that crosses (FUN_0102060c, the
    vertices interpolated at the 16.16 fraction swv_SafeDivide64 divides out, from the inside one) and each
    vertex inside (all 0x44 bytes copied). Returns the old count: where the clipped polygon starts.
    Evidence: 0x01006240 - 0x01006434 (`asr r3, r3, #1` / `ldr` of the coordinate at it * 4, `and r2, r2,
@@ -4405,7 +4408,7 @@ int swvRenderer_ClipPlane(int param_1,int param_2,uint param_3)
       if (-1 < (int)uVar10 || -1 < (int)uVar9) {
         if ((int)(uVar10 ^ uVar9) < 0) {
           iVar3 = *(int *)(param_1 + 0x114);
-          FUN_01023124(param_1 + 0x10c,iVar3 + 1);
+          swvArray_GrowCount((uint8 *)(param_1 + 0x10c),iVar3 + 1);
           if ((int)uVar10 < 0) {
             uVar4 = swv_SafeDivide64(uVar9 * 0x10000,((int)uVar9 >> 0x1f) << 0x10 | uVar9 >> 0x10,
                                  uVar9 - uVar10,(int)(uVar9 - uVar10) >> 0x1f).low;
@@ -4421,7 +4424,7 @@ int swvRenderer_ClipPlane(int param_1,int param_2,uint param_3)
         }
         if (-1 < (int)uVar9) {
           iVar6 = *(int *)(param_1 + 0x114);
-          FUN_01023124(param_1 + 0x10c,iVar6 + 1);
+          swvArray_GrowCount((uint8 *)(param_1 + 0x10c),iVar6 + 1);
           puVar7 = (undefined4 *)(*(int *)(param_1 + 0x110) + iVar6 * 0x44);
           puVar5 = (undefined4 *)(*(int *)(param_1 + 0x110) + iVar16 * 0x44);
           *puVar7 = *puVar5;
@@ -5891,10 +5894,11 @@ int32 swvSectionZlib_Get0c(const uint8 *section)
    its BREW-facing caller's (swvImage2D_InitFromPixels, Image2D slot 18). Here error -1301
    (IllegalArgumentException) when the param_5 bytes of pixels are fewer than swvImage2D_BytesPerPixel *
    width * height, as the spec lists; not mutable (+0x44 = 0), the format (+0x40), width (+0x34) and height
-   (+0x38); its storage (FUN_0100350c); then each pixel of param_6 converted by swvImage2D_ConvertPixel
-   into the 16-bit colour plane (the data +0x20 at +0x30) and the alpha plane (swvImage2D_AlphaPlane).
-   Differs from 1.1: error -4 (not a SwerveError code; GUESS: an engine size limit) when the width
-   (param_3) or the height (param_4) is 0x8000 or more, which the spec bounds only by memory. */
+   (+0x38); its storage (swvImage2D_AllocatePlanes); then each pixel of param_6 converted by
+   swvImage2D_ConvertPixel into the 16-bit colour plane (the data +0x20 at +0x30) and the alpha plane
+   (swvImage2D_AlphaPlane). Differs from 1.1: error -4 (not a SwerveError code; GUESS: an engine size
+   limit) when the width (param_3) or the height (param_4) is 0x8000 or more, which the spec bounds only by
+   memory. */
 void swvImage2D_InitFromPixelsValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5,
                                     int param_6)
 
@@ -5915,7 +5919,7 @@ void swvImage2D_InitFromPixelsValue(int param_1,undefined4 param_2,uint param_3,
   *(undefined4 *)(param_1 + 0x40) = param_2;
   *(uint *)(param_1 + 0x34) = param_3;
   *(uint *)(param_1 + 0x38) = param_4;
-  FUN_0100350c(param_1,0);
+  swvImage2D_AllocatePlanes((uint8 *)param_1,0);
   iVar2 = *(int *)(param_1 + 0x30);
   iVar4 = *(int *)(param_1 + 0x20);
   iVar3 = (int)swvImage2D_AlphaPlane((uint8 *)param_1);
@@ -5970,7 +5974,7 @@ void swvImage2D_InitFromPaletteValue(int param_1,undefined4 param_2,uint param_3
   if (0x100 < iVar2) {
     iVar2 = 0x100;
   }
-  FUN_0100350c(param_1,iVar2);
+  swvImage2D_AllocatePlanes((uint8 *)param_1,iVar2);
   thunk_swv_memcpy(*(int *)(param_1 + 0x20) + *(int *)(param_1 + 0x30),param_6,param_4 * param_3);
   iVar3 = (int)swvImage2D_Palette((uint8 *)param_1);
   iVar4 = (int)swvImage2D_AlphaPlane((uint8 *)param_1);
@@ -21068,29 +21072,30 @@ void swvGraphics3D_RenderSubmeshValue(uint8 *graphics,uint8 *vertices,uint8 *tri
    (swvSkinnedMesh_MarkMovedBones) and adds its skeleton (+0x38) when it has one, then goes on as a Mesh
    (14) or MorphingMesh (15): when its scope (+0x2c) shares a bit with the camera's (renderer +0x108) and
    it has a VertexBuffer (its vtable +0x2c), each submesh (+0x94 of them) with an Appearance
-   (swvMesh_AppearanceValue) and an IndexBuffer (swvMesh_IndexBufferValue) is added by FUN_0100300c
-   (renderer, node, submesh, blended, the Appearance's layer +0x1c, and a counter on the stack starting at
-   0). A submesh is blended unless its CompositingMode (the Appearance's +0x20, else the renderer's default
-   +0x9a8) is REPLACE (0x44), or ALPHA (0x40) with everything opaque: the alpha factor not below 1.0
-   (swv_fcmp_c, FLOAT_LT), the Material's (+0x2c) diffuse colour (swvMaterial_Color, 0x800) alpha 0xff, no
-   per-vertex RGBA colours (the VertexBuffer's colour array +0x2c with vertices, +0x1c, and 4 components,
-   +0x20) and else its default colour's (+0x20) alpha 0xff, and neither texture unit's (+0x30, +0x34) image
-   (+0x2c) in ALPHA, LUMINANCE_ALPHA or RGBA format (0x60, 0x62, 0x64). The texture loop keeps an index
-   check that cannot fail (error -1101 for an index past 1; swv_Throw). A Sprite3D (18) in scope with an
-   image (+0x98) and an Appearance (+0x9c) is added as submesh 0, blended unless REPLACE. Cameras, Lights
-   and other types add nothing. Returns nothing. Ghidra had read the two float compares the wrong way round
-   and dropped FUN_0100300c's last two arguments. Evidence: 0x0101a514 - 0x0101a828 (`ldrb r0, [r1, #0x3d]`
-   / `tst r0, #1` / `popeq`, `str r0, [sp, #0x10]`, `ldr r5, [sb, #0x28]` / `bl 0x0103f428` / `beq` / `bl
-   0x0103f604`, `blx r1` and the type compares 0x0101a578 - 0x0101a5bc, `bl 0x0101d598` / `blne
-   0x0101a514`, `ldr r0, [sb, #0x2c]` / `ldr r1, [r6, #0x108]` / `tst`, `ldr r2, [r1, #0x2c]` / `blx r1`,
-   `ldr r0, [sb, #0x94]`, `bl 0x0100f1c8` / `bl 0x0100f734`, `ldreq r0, [r6, #0x9a8]`, `cmp r0, #0x44` /
-   `cmp r0, #0x40`, `bl 0x0103f59c` / `movlo r5, #0`, `mov r1, #0x800` / `bl 0x0100f620` / `bics r0, r1,
-   r0`, `ldr r1, [r0, #0x2c]` / `ldrne r2, [r1, #0x1c]` / `cmpne r2, #0` / `ble` / `cmp r1, #4`, `ldr r0,
-   [r0, #0x20]`, `cmp r4, #2` / `blhs 0x0102f7e0`, `cmp r0, #0x60` / `cmpne r0, #0x62` / `cmpne r0, #0x64`,
-   `str fp, [sp]` / `bl 0x0100300c`, the Sprite3D's 0x0101a798 - 0x0101a7fc, the children 0x0101a804 -
-   0x0101a818, `str r0, [r6, #0xc]`). Verified against the binary under emulation (unicorn, every callee
-   stubbed, the recursion too): 7,800 cases in twelve runs (the scripted node types, Appearances and
-   VertexBuffers rotated between runs), every call, its arguments and the stores the same, 0 mismatches. */
+   (swvMesh_AppearanceValue) and an IndexBuffer (swvMesh_IndexBufferValue) is added by
+   swvRenderer_AddRenderItem (renderer, node, submesh, blended, the Appearance's layer +0x1c, and a counter
+   on the stack starting at 0). A submesh is blended unless its CompositingMode (the Appearance's +0x20,
+   else the renderer's default +0x9a8) is REPLACE (0x44), or ALPHA (0x40) with everything opaque: the alpha
+   factor not below 1.0 (swv_fcmp_c, FLOAT_LT), the Material's (+0x2c) diffuse colour (swvMaterial_Color,
+   0x800) alpha 0xff, no per-vertex RGBA colours (the VertexBuffer's colour array +0x2c with vertices,
+   +0x1c, and 4 components, +0x20) and else its default colour's (+0x20) alpha 0xff, and neither texture
+   unit's (+0x30, +0x34) image (+0x2c) in ALPHA, LUMINANCE_ALPHA or RGBA format (0x60, 0x62, 0x64). The
+   texture loop keeps an index check that cannot fail (error -1101 for an index past 1; swv_Throw). A
+   Sprite3D (18) in scope with an image (+0x98) and an Appearance (+0x9c) is added as submesh 0, blended
+   unless REPLACE. Cameras, Lights and other types add nothing. Returns nothing. Ghidra had read the two
+   float compares the wrong way round and dropped swvRenderer_AddRenderItem's last two arguments. Evidence:
+   0x0101a514 - 0x0101a828 (`ldrb r0, [r1, #0x3d]` / `tst r0, #1` / `popeq`, `str r0, [sp, #0x10]`, `ldr
+   r5, [sb, #0x28]` / `bl 0x0103f428` / `beq` / `bl 0x0103f604`, `blx r1` and the type compares 0x0101a578
+   - 0x0101a5bc, `bl 0x0101d598` / `blne 0x0101a514`, `ldr r0, [sb, #0x2c]` / `ldr r1, [r6, #0x108]` /
+   `tst`, `ldr r2, [r1, #0x2c]` / `blx r1`, `ldr r0, [sb, #0x94]`, `bl 0x0100f1c8` / `bl 0x0100f734`,
+   `ldreq r0, [r6, #0x9a8]`, `cmp r0, #0x44` / `cmp r0, #0x40`, `bl 0x0103f59c` / `movlo r5, #0`, `mov r1,
+   #0x800` / `bl 0x0100f620` / `bics r0, r1, r0`, `ldr r1, [r0, #0x2c]` / `ldrne r2, [r1, #0x1c]` / `cmpne
+   r2, #0` / `ble` / `cmp r1, #4`, `ldr r0, [r0, #0x20]`, `cmp r4, #2` / `blhs 0x0102f7e0`, `cmp r0, #0x60`
+   / `cmpne r0, #0x62` / `cmpne r0, #0x64`, `str fp, [sp]` / `bl 0x0100300c`, the Sprite3D's 0x0101a798 -
+   0x0101a7fc, the children 0x0101a804 - 0x0101a818, `str r0, [r6, #0xc]`). Verified against the binary
+   under emulation (unicorn, every callee stubbed, the recursion too): 7,800 cases in twelve runs (the
+   scripted node types, Appearances and VertexBuffers rotated between runs), every call, its arguments and
+   the stores the same, 0 mismatches. */
 void swvRenderer_CollectNode(uint8 *renderer,uint8 *node)
 
 {
@@ -21133,8 +21138,8 @@ void swvRenderer_CollectNode(uint8 *renderer,uint8 *node)
       compositing = *(uint8 **)(appearance + 0x20);
       if (compositing == NULL)
         compositing = *(uint8 **)(renderer + 0x9a8);
-      FUN_0100300c((int)renderer,(uint)node,0,*(int32 *)(compositing + 0x2c) != 0x44,
-                   *(int32 *)(appearance + 0x1c),(int *)&added);
+      swvRenderer_AddRenderItem(renderer,node,0,*(int32 *)(compositing + 0x2c) != 0x44,
+                   *(int32 *)(appearance + 0x1c),&added);
     }
   }
   else if (kind == 0xe || kind == 0xf || kind == 0x10) {
@@ -21190,8 +21195,8 @@ void swvRenderer_CollectNode(uint8 *renderer,uint8 *node)
               blended = 0;
           }
         }
-        FUN_0100300c((int)renderer,(uint)node,(uint)index,blended,*(int32 *)(appearance + 0x1c),
-                     (int *)&added);
+        swvRenderer_AddRenderItem(renderer,node,index,blended,*(int32 *)(appearance + 0x1c),
+                     &added);
       }
     }
   }
@@ -23286,25 +23291,25 @@ uint32 swvRandom_Hash(uint8 *image,uint32 seed)
 /* GUESS: name. M3G file format section 11.10, Image2D (ObjectType 10): reads the record into the native
    Image2D image: the Object3D part (swvM3G_ReadObject3D), the format (+0x40, ALPHA 0x60 .. RGBA 0x64),
    isMutable (+0x44), the width (+0x34) and height (+0x38) (error -1202, the file is bad, for 0, -4 for
-   0x8000 or more). A mutable image has no pixel data: FUN_0100350c(image, 0) lays its planes out and sets
-   them to 0xff (JSR-184 1.1, Image2D(format, width, height): opaque white; a tail jump, whose code Ghidra
-   had pasted here). Otherwise the palette (Byte[], swvM3G_ReadCount): none, then the pixels themselves (a
-   Byte[] of at least width * height pixel specifiers, swvImage2D_BytesPerPixel bytes each, else -1202;
-   swvM3G_ReadPixel each, the colour into the plane at +0x20 + +0x30 and the alpha into the alpha plane,
-   swvImage2D_AlphaPlane, when there is one; any beyond width * height read and dropped); else its colours
-   (error -1202 for a size not a multiple of the pixel's below 256 entries; differs from section 11.10: a
-   longer palette is not refused, its first 256 entries are kept), each written to the palette
-   (swvImage2D_Palette) and its alpha to the alpha plane, then the indices (a Byte[] of at least width *
-   height, else -1202, swvM3G_ReadByte, into +0x20 + +0x30). For ALPHA (0x60) swvM3G_ReadPixel writes no
-   colour (swvImage2D_ConvertPixel), so the colour stored is whatever the local held (a stack slot the code
-   never sets: the r1 .. r3 it saved on entry). The size tests use swv_rt_udiv (ARM's __rt_udiv): its
-   remainder (r1) is the size less quotient * bytes per pixel here, its prototype giving the quotient only.
-   Evidence: 0x0101dbf8 - 0x0101de24 (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra had dropped them and
-   given the function the saved r1 .. r3 as parameters; `orr r0, r7, r5` / `movs r0, r0, asr #15` / `mvnne
-   r0, #3`; `ldmiane` / `bne 0x0100350c`; `cmp r7, r9, lsl #8` / `bcs` / `cmp r1, #0` the remainder, `cmp
-   r0, #0x100` / `movgt`; the palette's `do` loop (`subs r7, r7, r9` / `bne`), the colour at sp + 4 and the
-   alpha at sp; the pixels' `while` loop, the colour at sp + 8 and the alpha at sp + 4; `cmp r1, r0` /
-   `blhi`, `cmp r0, r5` / `blcc` the -1202s). */
+   0x8000 or more). A mutable image has no pixel data: swvImage2D_AllocatePlanes(image, 0) lays its planes
+   out and sets them to 0xff (JSR-184 1.1, Image2D(format, width, height): opaque white; a tail jump, whose
+   code Ghidra had pasted here). Otherwise the palette (Byte[], swvM3G_ReadCount): none, then the pixels
+   themselves (a Byte[] of at least width * height pixel specifiers, swvImage2D_BytesPerPixel bytes each,
+   else -1202; swvM3G_ReadPixel each, the colour into the plane at +0x20 + +0x30 and the alpha into the
+   alpha plane, swvImage2D_AlphaPlane, when there is one; any beyond width * height read and dropped); else
+   its colours (error -1202 for a size not a multiple of the pixel's below 256 entries; differs from
+   section 11.10: a longer palette is not refused, its first 256 entries are kept), each written to the
+   palette (swvImage2D_Palette) and its alpha to the alpha plane, then the indices (a Byte[] of at least
+   width * height, else -1202, swvM3G_ReadByte, into +0x20 + +0x30). For ALPHA (0x60) swvM3G_ReadPixel
+   writes no colour (swvImage2D_ConvertPixel), so the colour stored is whatever the local held (a stack
+   slot the code never sets: the r1 .. r3 it saved on entry). The size tests use swv_rt_udiv (ARM's
+   __rt_udiv): its remainder (r1) is the size less quotient * bytes per pixel here, its prototype giving
+   the quotient only. Evidence: 0x0101dbf8 - 0x0101de24 (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra had
+   dropped them and given the function the saved r1 .. r3 as parameters; `orr r0, r7, r5` / `movs r0, r0,
+   asr #15` / `mvnne r0, #3`; `ldmiane` / `bne 0x0100350c`; `cmp r7, r9, lsl #8` / `bcs` / `cmp r1, #0` the
+   remainder, `cmp r0, #0x100` / `movgt`; the palette's `do` loop (`subs r7, r7, r9` / `bne`), the colour
+   at sp + 4 and the alpha at sp; the pixels' `while` loop, the colour at sp + 8 and the alpha at sp + 4;
+   `cmp r1, r0` / `blhi`, `cmp r0, r5` / `blcc` the -1202s). */
 void swvM3G_ReadImage2D(uint8 *image,uint8 *stream)
 
 {
@@ -23336,7 +23341,7 @@ void swvM3G_ReadImage2D(uint8 *image,uint8 *stream)
   *(uint32 *)(image + 0x34) = width;
   *(int32 *)(image + 0x40) = format;
   if (*(int32 *)(image + 0x44) != 0)
-    FUN_0100350c((int32)image,0);
+    swvImage2D_AllocatePlanes((int32)image,0);
   else {
     pixels = width * height;
     bytesPerPixel = swvImage2D_BytesPerPixel(format);
@@ -23348,7 +23353,7 @@ void swvM3G_ReadImage2D(uint8 *image,uint8 *stream)
       colours = swv_rt_udiv(bytesPerPixel,size).low;
       if (colours > 0x100)
         colours = 0x100;
-      FUN_0100350c((int32)image,colours);
+      swvImage2D_AllocatePlanes((int32)image,colours);
       palette = swvImage2D_Palette(image);
       alphaPlane = swvImage2D_AlphaPlane(image);
       do {
@@ -23377,7 +23382,7 @@ void swvM3G_ReadImage2D(uint8 *image,uint8 *stream)
       size = swvM3G_ReadCount(stream,1);
       if (bytesPerPixel * pixels > size)
         swv_Throw(INTEGER_MINUS_1202);
-      FUN_0100350c((int32)image,0);
+      swvImage2D_AllocatePlanes((int32)image,0);
       colourPlane = (uint16 *)(*(uint8 **)(image + 0x20) + *(int32 *)(image + 0x30));
       alphaPlane = swvImage2D_AlphaPlane(image);
       for (; size != 0; size -= bytesPerPixel) {
@@ -28298,25 +28303,30 @@ void swvPolygonMode_SetShadingValue(uint8 *mode,int32 shading)
   swvPolygonMode_SetFlags(mode,value);
 }
 
-/* ==== 0x01023124  (file offset 0x23124)  FUN_01023124 ================================================ */
-void FUN_01023124(int *param_1,int param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01023124  (file offset 0x23124)  swvArray_GrowCount ========================================== */
+/* GUESS: name. Sets the count (+8) of an engine dynamic array to count, as swvArray_SetCount does, but
+   when count is above the capacity (+0xc) the array's vtable slot +4 (the grow) gets the capacity
+   swv_GrowCapacity(count, capacity) gives (room to spare, GUESS: doubling) and the old count, not count
+   itself: for arrays filled an item at a time (swvRenderer_AddRenderItem's render list,
+   swvRenderer_ClipPlane's clip vertices). Nothing when the count is count already. No result: void (Ghidra
+   had given it two more parameters). Evidence: 0x01023124 - 0x01023170 (`ldr r0, [r0, #8]` / `cmp r0, r1`
+   / `beq`, `ldr r1, [r4, #0xc]` / `cmp r1, r5` / `bge`, `mov r0, r5` / `bl 0x0102df78`, `ldr r2, [r0, #4]`
+   / `ldr r2, [r4, #8]` / `blx r3`, `str r5, [r4, #8]`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvArray_GrowCount(uint8 *array,int32 count)
 
 {
-  undefined4 uVar1;
-  code *pcVar2;
-  
-  if (param_1[2] != param_2) {
-    if (param_1[3] < param_2) {
-      /* Ghidra had dropped the capacity */
-      uVar1 = swv_GrowCapacity(param_2,param_1[3]);
-      pcVar2 = (code *)(*(int *)(*param_1 + 4) + *param_1);
-      /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
-         the object's class) */
-      (*pcVar2)(param_1,uVar1,param_1[2],pcVar2,param_4);
+  int32 capacity;
+  int32 vtable;
+
+  if (*(int32 *)(array + 8) != count) {
+    if (*(int32 *)(array + 0xc) < count) {
+      capacity = swv_GrowCapacity(count,*(int32 *)(array + 0xc));
+      vtable = *(int32 *)array;
+      (*(code *)(*(int32 *)(vtable + 4) + vtable))(array,capacity,*(int32 *)(array + 8));
     }
-    param_1[2] = param_2;
+    *(int32 *)(array + 8) = count;
   }
-  return;
 }
 
 /* ==== 0x01023174  (file offset 0x23174)  FUN_01023174 ================================================ */
