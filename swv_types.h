@@ -464,7 +464,8 @@ typedef struct SwvKeyframeSequence {
  *                     0x01001E34 (+4 swvObject3D_GetType); swvObject3D_Construct stores them
  *   +0x08             the reference count, 0 from the constructor: the +4 part's +4, which
  *                     swv_NativeRelease takes one from (destroying the object at 0); the M3G record
- *                     handlers FUN_01017bc4 / FUN_01017ccc add one to each object the factory makes
+ *                     handlers swvM3GReader_ReadObject / swvM3GReader_ReadExternalReferenceObject add
+ *                     one to each object the factory makes
  *   +0x0c             the user id (JSR-184 1.1, Object3D.getUserID / setUserID: swvObject3D_GetUserId and
  *                     swvObject3D_SetUserId, the slots 3 and 4; kept by a duplicate, FUN_01006518)
  *   +0x10             the animation track list, or NULL: a growable array, +4 the items (a word each),
