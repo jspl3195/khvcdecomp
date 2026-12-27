@@ -12412,7 +12412,7 @@ void FUN_0100f1fc(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3)
   uVar2 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
   uVar1 = swv_fmul(uVar3,uVar1);
   uVar1 = swv_ffix(swv_fadd(uVar1,0x3f000000));   /* Ghidra had dropped it */
-  uVar1 = swv_fflt(FUN_0102edc0(uVar1,uVar2));   /* Ghidra had dropped it */
+  uVar1 = swv_fflt(swv_FixedAtan2(uVar1,uVar2));   /* Ghidra had dropped it */
   uVar1 = swv_fmul(uVar1,0x37800000);
   uVar1 = swv_fmul(uVar1,0x40000000);
   *param_3 = uVar1;
@@ -17124,10 +17124,10 @@ void FUN_0101456c(int param_1,int param_2)
 /* GUESS: name. A unit quaternion (x, y, z, w: float bits) replaced by its logarithm, in place: the vector
    part's length |v| = sqrt(x x + y y + z z) (swv_fmul / swv_fadd, then math_sqrt through double), and when
    |v| > the epsilon 0x377BA882 (about 1.5e-5; swv_fcmp_b) the vector part scaled by angle / |v|, the angle
-   atan2(|v|, w) from the 16.16 fixed-point FUN_0102edc0 (both arguments rounded to 16.16: times 65536.0,
-   plus 0.5, swv_ffix; the result times 2^-16, 0x37800000); w = 0 always. FUN_0102edc0 reads only r0 / r1:
-   its prototype lost the two arguments Ghidra had added (and its own call to FUN_0102ed54 the fifth). Its
-   r0 at exit is that 0 (the stored w), which the only caller (the tail jump at 0x010246f0,
+   atan2(|v|, w) from the 16.16 fixed-point swv_FixedAtan2 (both arguments rounded to 16.16: times 65536.0,
+   plus 0.5, swv_ffix; the result times 2^-16, 0x37800000); w = 0 always. swv_FixedAtan2 reads only r0 /
+   r1: its prototype lost the two arguments Ghidra had added (and its own call to FUN_0102ed54 the fifth).
+   Its r0 at exit is that 0 (the stored w), which the only caller (the tail jump at 0x010246f0,
    swv_QuaternionLogDifference) passes on but whose callers do not read: void. Ghidra had not made it a
    function (reached only by that tail jump; its decompile was folded into the caller). The two literals
    after it (0x010146c0 / 0x010146c4) are the epsilon and 65536.0, not a double. Evidence: 0x010145c8 -
@@ -17151,7 +17151,7 @@ void swv_QuaternionLog(uint32 *quaternion)
   length = swv_d2f(math_sqrt(swv_f2d(sum)));
   if ((swv_fcmp_b(length,WORD_HEXADECIMAL_377BA882), FLOAT_GT(length,WORD_HEXADECIMAL_377BA882))) {
     w = swv_ffix(swv_fadd(swv_fmul(quaternion[3],WORD_HEXADECIMAL_47800000),0x3f000000));
-    scale = swv_fflt(FUN_0102edc0(swv_ffix(swv_fadd(swv_fmul(length,WORD_HEXADECIMAL_47800000),
+    scale = swv_fflt(swv_FixedAtan2(swv_ffix(swv_fadd(swv_fmul(length,WORD_HEXADECIMAL_47800000),
                                                      0x3f000000)),w));
     scale = swv_fdiv(swv_fmul(scale,0x37800000),length);
     quaternion[0] = swv_fmul(quaternion[0],scale);
@@ -20625,7 +20625,7 @@ LAB_010190c8:
               local_108[8] = (uVar19.low >> 16 | (uint32)uVar19.high << 16);
             }
             if ((uVar16 & 0x400) != 0) {
-              uVar5 = FUN_0102edc0(uVar9,uVar14);
+              uVar5 = swv_FixedAtan2(uVar9,uVar14);
               uVar19 = ll_mul_int(INTEGER_10430,INTEGER_0,uVar5);
               local_108[10] =
                    ((uVar19.low >> 16 | (uint32)uVar19.high << 16)) + 0x8000;
@@ -25025,7 +25025,7 @@ LAB_010190c8:
               aiStack_108[8] = (uVar21.low >> 16 | (uint32)uVar21.high << 16);
             }
             if ((uVar11 & 0x400) != 0) {
-              uVar8 = FUN_0102edc0(uVar16,uVar17);
+              uVar8 = swv_FixedAtan2(uVar16,uVar17);
               uVar21 = ll_mul_int(INTEGER_10430,INTEGER_0,uVar8);
               aiStack_108[10] =
                    ((uVar21.low >> 16 | (uint32)uVar21.high << 16)) + 0x8000;
@@ -30694,7 +30694,7 @@ LAB_0102444c:
       uVar3 = swv_ffix(swv_fadd(uVar3,0x3f000000));   /* Ghidra had dropped it */
       uVar4 = swv_fmul(uVar6,DOUBLE_2_POINT_658456546_TIMES_TEN_TO_THE_36_HIGH_WORD);
       uVar4 = swv_ffix(swv_fadd(uVar4,0x3f000000));   /* Ghidra had dropped it */
-      uVar3 = swv_fflt(FUN_0102edc0(uVar4,uVar3));   /* Ghidra had dropped it */
+      uVar3 = swv_fflt(swv_FixedAtan2(uVar4,uVar3));   /* Ghidra had dropped it */
       uVar3 = swv_fmul(uVar3,0x37800000);
       uVar2 = swv_d2f(math_sin(swv_f2d(swv_fmul(uVar2,uVar3))));
       uVar2 = swv_fdiv(uVar2,uVar6);
@@ -41508,151 +41508,123 @@ int32 swv_abs(int32 value)
   return value;
 }
 
-/* ==== 0x0102EDC0  (file offset 0x2EDC0)  FUN_0102edc0 ================================================ */
-int FUN_0102edc0(uint param_1,uint param_2)
+/* ==== 0x0102EDC0  (file offset 0x2EDC0)  swv_FixedAtan2 ============================================== */
+/* GUESS: name. The 16.16 fixed-point atan2(y, x), in radians (-pi .. pi): 0 for y = x = 0; +-pi/2
+   (0x1921f, the sign of y) when |x| 2^15 < |y| (|y| / |x| beyond 16.16's range; |x| = 0 included); 0 when
+   |y| 2^15 < |x| (the quotient below 2^-16: x's sign still applied below); otherwise swv_FixedAtan of the
+   16.16 quotient y / x (y shifted left 16 as a 64-bit value, FUN_0102ed54's divide, its low word); then,
+   for x <= 0, pi (0x3243f) added (y >= 0) or taken off (y < 0). The two comparisons are 64-bit signed
+   (subs / sbcs), written on the words. Only r0 / r1 are read: Ghidra had added two arguments (r2, r3) and
+   passed the fourth on to FUN_0102ed54. Callers: swv_QuaternionLog, the quaternion slerp (FUN_01024338)
+   and FUN_0100f1fc (twice the angle of a quaternion: GUESS, getOrientation's), each with float arguments
+   rounded to 16.16, and FUN_01018460 / FUN_0101e534 (on 16.16 values; the result times 10430, 0x28be:
+   65536 / (2 pi), the angle as a 16.16 fraction of a turn). Evidence: 0x0102edc0 - 0x0102ee7c (`orrs r0,
+   r1, r0` / `moveq r0, #0` / `popeq`, `movge` / `rsblt` twice, `lsl r0, r6, #0xf` / `subs` / `sbcs` /
+   `bge`, `ldrge` / `ldrlt` of 0x0102ee80 / 0x0102ee84, the second `subs` / `sbcs` / `movlt r0, #0`, `lsl
+   r0, r4, #0x10` / `bl 0x0102ed54` / `bl 0x0102ee88`, `cmp r5, #0` / `popgt`, `addge` / `sublt` 0x3243f).
+   Verified against the binary under emulation (unicorn, callees stubbed): 4,000 cases with the others
+   of its round, the same. */
+int32 swv_FixedAtan2(int32 y,int32 x)
 
 {
-  int iVar1;
-  int iVar2;
-  uint uVar3;
-  uint uVar4;
-  uint uVar5;
-  bool bVar6;
-  
-  if (param_2 == 0 && param_1 == 0) {
+  int32 angle;
+  uint32 absY;
+  uint32 absX;
+
+  if ((x | y) == 0)
     return 0;
+  absY = (uint32)(y >= 0 ? y : -y);
+  absX = (uint32)(x >= 0 ? x : -x);
+  if ((int32)absX >> 17 < (int32)absY >> 31 ||
+      ((int32)absX >> 17 == (int32)absY >> 31 && absX << 15 < absY)) {
+    if (y >= 0)
+      return WORD_HEXADECIMAL_0001921F;
+    return (int32)WORD_HEXADECIMAL_FFFE6DE1;
   }
-  uVar4 = param_1;
-  if ((int)param_1 < 0) {
-    uVar4 = -param_1;
-  }
-  uVar5 = param_2;
-  if ((int)param_2 < 0) {
-    uVar5 = -param_2;
-  }
-  iVar2 = (int)uVar5 >> 0x1f;
-  iVar1 = (int)uVar4 >> 0x1f;
-  bVar6 = uVar5 * 0x8000 < uVar4;
-  uVar3 = iVar2 << 0xf | uVar5 >> 0x11;
-  if ((int)(uVar3 - (iVar1 + (uint)bVar6)) < 0 !=
-      (SBORROW4(uVar3,iVar1) != SBORROW4(uVar3 - iVar1,(uint)bVar6))) {
-    iVar2 = WORD_HEXADECIMAL_0001921F;
-    if ((int)param_1 < 0) {
-      iVar2 = WORD_HEXADECIMAL_FFFE6DE1;
-    }
-    return iVar2;
-  }
-  bVar6 = uVar4 * 0x8000 < uVar5;
-  uVar4 = iVar1 << 0xf | uVar4 >> 0x11;
-  if ((int)(uVar4 - (iVar2 + (uint)bVar6)) < 0 ==
-      (SBORROW4(uVar4,iVar2) != SBORROW4(uVar4 - iVar2,(uint)bVar6))) {
-    FUN_0102ed54(param_1 << 0x10,((int)param_1 >> 0x1f) << 0x10 | param_1 >> 0x10,param_2,
-                 (int)param_2 >> 0x1f);
-    iVar2 = FUN_0102ee88();
-  }
-  else {
-    iVar2 = 0;
-  }
-  if (0 < (int)param_2) {
-    return iVar2;
-  }
-  if ((int)param_1 < 0) {
-    iVar2 = iVar2 + -0x3243f;
-  }
-  else {
-    iVar2 = iVar2 + 0x3243f;
-  }
-  return iVar2;
+  if ((int32)absY >> 17 < (int32)absX >> 31 ||
+      ((int32)absY >> 17 == (int32)absX >> 31 && absY << 15 < absX))
+    angle = 0;
+  else
+    angle = swv_FixedAtan((int32)FUN_0102ed54((int)((uint32)y << 16),
+                                              (int)((uint32)(y >> 31) << 16 | (uint32)y >> 16),x,
+                                              (uint)(x >> 31)));
+  if (x > 0)
+    return angle;
+  if (y >= 0)
+    return angle + 0x3243f;
+  return angle - 0x3243f;
 }
 
-/* ==== 0x0102EE88  (file offset 0x2EE88)  FUN_0102ee88 ================================================ */
-int FUN_0102ee88(uint param_1)
+/* ==== 0x0102EE88  (file offset 0x2EE88)  swv_FixedAtan =============================================== */
+/* GUESS: name (the method is certain). The 16.16 fixed-point arctangent atan(x), in radians: W. J. Cody
+   and W. Waite's ATAN (Software Manual for the Elementary Functions, 1980) in fixed point. The sign is
+   taken off (a negative x gives -atan(|x|)); f = |x| > 1.0 is replaced by 1 / f (swv_ReciprocalShifted
+   with shift 0x20; N = 2), then f > 2 - sqrt(3) (0x4498) by (sqrt(3) f - 1) / (f + sqrt(3)) (N + 1;
+   sqrt(3) f as f * 0xbb68 >> 16 plus f, the divide FUN_0102ed54's 64-bit one); then, with g = f f, result
+   = f + f g P(g) / Q(g), P and Q Cody and Waite's p0 .. p3 and q0 .. q3 (ATAN_P_TABLE, ATAN_Q_TABLE,
+   Horner's rule from the top coefficient; Q's leading 1.0 the table's last word), negated when N > 1, plus
+   ATAN_OFFSET_TABLE[N] (0, pi/6, pi/2, pi/3). Each product is the 64-bit signed product shifted right 16
+   (smull), its low word. The 64-bit divisions are of a numerator shifted left 16, whose result
+   FUN_0102ed54 returns in r0 (its high word not read). Called only by swv_FixedAtan2. Evidence: 0x0102ee88
+   - 0x0102f068 (`lsrs r7, r0, #0x1f` / `rsbne r4, r4, #0`, `cmp r4, #0x10000` / `mov r1, #0x20` / `bl
+   0x0102f468` / `mov r6, #2`, `subs ip, r4, #0x4400` / `subsge ip, ip, #0x98` / `ble`, `add r0, r4,
+   #0x1bb68`, the `umull` / `mla` by the 64-bit 0xbb68 at 0x0102f06c, `sub r0, r0, #0x10000`, `bl
+   0x0102ed54`, the `smull` chains through 0x010409e0 (+0x10 down to +0) and 0x010409d0 (+0xc down to +0),
+   `bl 0x0102ed54` / `add r0, r0, r4`, `cmp r6, #1` / `rsbgt`, `ldr r1, [r1, r6, lsl #2]` from 0x010409f4,
+   `cmp r7, #0` / `rsbne`). Verified against the binary under emulation (unicorn, callees stubbed):
+   4,000 cases with the others of its round, the same. */
+int32 swv_FixedAtan(int32 x)
 
 {
-  longlong lVar1;
-  uint uVar2;
-  uint uVar3;
-  uint uVar4;
-  uint uVar5;
-  int iVar6;
-  int iVar7;
-  bool bVar8;
-  bool bVar9;
-  
-  uVar2 = param_1;
-  if ((int)param_1 < 0) {
-    uVar2 = -param_1;
+  int32 negative = (int32)((uint32)x >> 31);
+  int32 f = x;
+  int32 n;
+  int32 g;
+  int32 p;
+  int32 q;
+  int32 i;
+  int32 sum;
+  int64 product;
+
+  if (negative != 0)
+    f = -f;
+  if (f > 0x10000) {
+    f = swv_ReciprocalShifted(f,0x20);
+    n = 2;
   }
-  if ((int)uVar2 < 0x10001) {
-    uVar5 = 0;
+  else
+    n = 0;
+  if (f > 0x4498) {
+    MULTIPLY_SIGNED_WORDS(product,f,INTEGER_47976);
+    n++;
+    sum = (int32)(product.low >> 16 | (uint32)product.high << 16) + f - 0x10000;
+    f = (int32)FUN_0102ed54((int)((uint32)sum << 16),(int)((uint32)(sum >> 31) << 16 | (uint32)sum >> 16),
+                            f + 0x1bb68,(uint)((f + 0x1bb68) >> 31));
   }
-  else {
-    uVar2 = swv_ReciprocalShifted(uVar2,0x20);
-    uVar5 = 2;
+  MULTIPLY_SIGNED_WORDS(product,f,f);
+  g = (int32)(product.low >> 16 | (uint32)product.high << 16);
+  q = ATAN_Q_TABLE[4];
+  for (i = 3; i >= 0; i--) {
+    MULTIPLY_SIGNED_WORDS(product,g,q);
+    q = (int32)(product.low >> 16 | (uint32)product.high << 16) + ATAN_Q_TABLE[i];
   }
-  bVar9 = SBORROW4(uVar2,0x4400);
-  iVar6 = uVar2 - 0x4400;
-  bVar8 = iVar6 == 0;
-  iVar7 = iVar6;
-  if (0x43ff < (int)uVar2) {
-    bVar9 = SBORROW4(iVar6,0x98);
-    iVar7 = uVar2 - 0x4498;
-    bVar8 = iVar6 == 0x98;
+  p = ATAN_P_TABLE[3];
+  for (i = 2; i >= 0; i--) {
+    MULTIPLY_SIGNED_WORDS(product,g,p);
+    p = (int32)(product.low >> 16 | (uint32)product.high << 16) + ATAN_P_TABLE[i];
   }
-  if (!bVar8 && iVar7 < 0 == bVar9) {
-    uVar5 = uVar5 + 1;
-    iVar7 = ((uint)((ulonglong)uVar2 * (ulonglong)INTEGER_47976) >> 0x10 |
-            (((int)uVar2 >> 0x1f) * INTEGER_47976 +
-            uVar2 * INTEGER_0 + (int)((ulonglong)uVar2 * (ulonglong)INTEGER_47976 >> 0x20)) *
-            0x10000) + uVar2;
-    uVar3 = iVar7 - 0x10000;
-    uVar2 = FUN_0102ed54(iVar7 * 0x10000,((int)uVar3 >> 0x1f) << 0x10 | uVar3 >> 0x10,
-                         uVar2 + 0x1bb68,(int)(uVar2 + 0x1bb68) >> 0x1f);
-  }
-  uVar3 = (uint)((longlong)(int)uVar2 * (longlong)(int)uVar2) >> 0x10 |
-          (int)((ulonglong)((longlong)(int)uVar2 * (longlong)(int)uVar2) >> 0x20) << 0x10;
-  lVar1 = (longlong)(int)uVar3 * (longlong)*(int *)(WORD_HEXADECIMAL_00011A9C + 0x102ef54);
-  lVar1 = (longlong)(int)uVar3 *
-          (longlong)
-          (int)(((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) +
-               *(int *)(WORD_HEXADECIMAL_00011A9C + 0x102ef50));
-  lVar1 = (longlong)(int)uVar3 *
-          (longlong)
-          (int)(((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) +
-               *(int *)(WORD_HEXADECIMAL_00011A9C + 0x102ef4c));
-  lVar1 = (longlong)(int)uVar3 *
-          (longlong)
-          (int)(((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) +
-               *(int *)(WORD_HEXADECIMAL_00011A9C + 0x102ef48));
-  iVar7 = ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) +
-          *(int *)(WORD_HEXADECIMAL_00011A9C + 0x102ef44);
-  lVar1 = (longlong)(int)uVar3 * (longlong)*(int *)(WORD_HEXADECIMAL_00011A18 + 0x102efc4);
-  lVar1 = (longlong)(int)uVar3 *
-          (longlong)
-          (int)(((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) +
-               *(int *)(WORD_HEXADECIMAL_00011A18 + 0x102efc0));
-  lVar1 = (longlong)(int)uVar3 *
-          (longlong)
-          (int)(((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) +
-               *(int *)(WORD_HEXADECIMAL_00011A18 + 0x102efbc));
-  lVar1 = (longlong)
-          (int)(((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) +
-               *(int *)(WORD_HEXADECIMAL_00011A18 + 0x102efb8)) * (longlong)(int)uVar3;
-  lVar1 = (longlong)(int)((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) *
-          (longlong)(int)uVar2;
-  uVar4 = (uint)((ulonglong)lVar1 >> 0x20);
-  uVar3 = (uint)lVar1 >> 0x10;
-  iVar7 = FUN_0102ed54(uVar3 << 0x10,((int)(uVar3 | uVar4 << 0x10) >> 0x1f) << 0x10 | uVar4 & 0xffff
-                       ,iVar7,iVar7 >> 0x1f);
-  iVar7 = iVar7 + uVar2;
-  if (1 < uVar5) {
-    iVar7 = -iVar7;
-  }
-  iVar7 = *(int *)(DATA_AT_010409F4_OFFSET + 0x102f05c + uVar5 * 4) + iVar7;
-  if ((int)param_1 < 0) {
-    iVar7 = -iVar7;
-  }
-  return iVar7;
+  MULTIPLY_SIGNED_WORDS(product,p,g);
+  p = (int32)(product.low >> 16 | (uint32)product.high << 16);
+  MULTIPLY_SIGNED_WORDS(product,p,f);
+  p = (int32)(product.low >> 16 | (uint32)product.high << 16);
+  sum = (int32)FUN_0102ed54((int)((uint32)p << 16),(int)((uint32)(p >> 31) << 16 | (uint32)p >> 16),q,
+                            (uint)(q >> 31)) + f;
+  if (n > 1)
+    sum = -sum;
+  sum = ATAN_OFFSET_TABLE[n] + sum;
+  if (negative != 0)
+    sum = -sum;
+  return sum;
 }
 
 /* ==== 0x0102F080  (file offset 0x2F080)  swv_FixedReciprocal ========================================= */

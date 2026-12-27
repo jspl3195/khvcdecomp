@@ -1224,8 +1224,8 @@ uint32 swv_CheckFloat(uint32 value);   /* 0x0102ED04 GUESS: name, see swv21brew.
 int32 swv_SafeDivide(int32 dividend,int32 divisor);   /* 0x0102ED3C GUESS: name, see swv21brew.c */
 undefined8 FUN_0102ed54(int param_1,int param_2,int param_3,uint param_4);
 int32 swv_abs(int32 value);   /* 0x0102EDB4 GUESS: name, see swv21brew.c */
-int FUN_0102edc0(uint param_1,uint param_2);
-int FUN_0102ee88(uint param_1);
+int32 swv_FixedAtan2(int32 y,int32 x);   /* 0x0102EDC0 GUESS: name, see swv21brew.c */
+int32 swv_FixedAtan(int32 x);   /* 0x0102EE88 GUESS: name, see swv21brew.c (Cody and Waite's ATAN) */
 int32 swv_FixedReciprocal(int32 value);   /* 0x0102F080 GUESS: name, see swv21brew.c */
 ulonglong swv_FixedInvSqrt(uint param_1);   /* 0x0102F088 GUESS: name, see swv21brew.c */
 int64 swv_FixedSqrt(int32 value);   /* 0x0102F240 GUESS: name, see swv21brew.c */
@@ -2039,9 +2039,6 @@ static const int32 TRIANGLE_NEXT_VERTEX_TABLE[3] = { 1, 2, 0 };   /* 0x01042828:
 #define WORD_HEXADECIMAL_0001921F 0x0001921F   /* was DAT_0102ee80 (word at 0x0102EE80); value 0x0001921F (102943) */
 #define WORD_HEXADECIMAL_FFFE6DE1 0xFFFE6DE1   /* was DAT_0102ee84 (word at 0x0102EE84); value 0xFFFE6DE1 (-102943) */
 #define INTEGER_47976 0x0000BB68   /* was DAT_0102f06c (word at 0x0102F06C); integer 47976 */
-#define WORD_HEXADECIMAL_00011A9C 0x00011A9C   /* was DAT_0102f074 (word at 0x0102F074); value 0x00011A9C (72348) */
-#define WORD_HEXADECIMAL_00011A18 0x00011A18   /* was DAT_0102f078 (word at 0x0102F078); value 0x00011A18 (72216) */
-#define DATA_AT_010409F4_OFFSET 0x00011998   /* was DAT_0102f07c (word at 0x0102F07C); PC-relative offset: + 0x102f05c (the pc) = 0x010409F4 */
 #define WORD_HEXADECIMAL_00B504F3 0x00B504F3   /* was DAT_0102f23c (word at 0x0102F23C); value 0x00B504F3 (11863283) */
 #define FLOAT_88 0x42B00000   /* was DAT_0102f3b4 (word at 0x0102F3B4); the float 88.0 */
 #define FLOAT_MINUS_88 0xC2B00000   /* was DAT_0102f3b8 (word at 0x0102F3B8); the float -88.0 */
@@ -2702,6 +2699,15 @@ static const int32 TRIANGLE_NEXT_VERTEX_TABLE[3] = { 1, 2, 0 };   /* 0x01042828:
 #define NAN_DOUBLE_HIGH_WORD 0x7FF80000u   /* words at 0x01000628, 0x0100080C, 0x0100087C and 0x01000924 */
 #define ERRNO_EDOM   1   /* errno: an argument outside the function's domain (the ARM C library's EDOM); kh_mod.h's, the same */
 #define ERRNO_ERANGE 2   /* errno: a result out of range (the ARM C library's ERANGE; double_to_float_checked) */
+static const int32 ATAN_P_TABLE[4] = {   /* 0x010409D0: swv_FixedAtan's p0 - p3 (Cody and Waite's ATAN, 16.16: -13.6888, -20.5059, -8.4946, -0.8376); was WORD_HEXADECIMAL_00011A18, the PC-relative offset at 0x0102F078 (+ 0x102efb8) */
+  (int32)0xFFF24FAE,(int32)0xFFEB7E81,(int32)0xFFF78161,(int32)0xFFFF2995
+};
+static const int32 ATAN_Q_TABLE[5] = {   /* 0x010409E0: swv_FixedAtan's q0 - q3 and the leading 1.0 (Cody and Waite's ATAN, 16.16: 41.0663, 86.1573, 59.5784, 15.0240, 1.0); was WORD_HEXADECIMAL_00011A9C, the PC-relative offset at 0x0102F074 (+ 0x102ef44) */
+  0x002910FA,0x00562848,0x003B9415,0x000F0625,0x00010000
+};
+static const int32 ATAN_OFFSET_TABLE[4] = {   /* 0x010409F4: swv_FixedAtan's a[N] (0, pi/6, pi/2, pi/3 in 16.16); was DATA_AT_010409F4_OFFSET, the PC-relative offset at 0x0102F07C (+ 0x102f05c) */
+  0x00000000,0x0000860B,0x00019220,0x00010C15
+};
 static const uint32 COS_KERNEL_TABLE[12] = {   /* 0x01042864: math_kernel_cos's six coefficients C1 - C6 (fdlibm's), kh_mod.h's, the same */
   0x5555554C,0x3FA55555,0x16C15177,0xBF56C16C,0x19CB1590,0x3EFA01A0,0x809C52AD,0xBE927E4F,
   0xBDB4B1C4,0x3E21EE9E,0xBE8838D4,0xBDA8FAE9

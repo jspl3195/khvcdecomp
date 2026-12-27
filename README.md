@@ -84,6 +84,7 @@ Some routines are known code, recognised from their structure. Their comments na
 | swv21brew's `swv_memcmp` (0x01000080) | `memcmp` (GUESS: the ARM C library's, from its shape) |
 | swv21brew's `swv_abs` (0x0102EDB4) | `abs` (GUESS: the ARM C library's, from its shape) |
 | swv21brew's `swv_InvSqrt` (0x0102F3E4) | the fast inverse square root (the bit trick of Quake III Arena's `Q_rsqrt`), here with the magic 0x5F374800 instead of 0x5F3759DF and two Newton steps |
+| swv21brew's `swv_FixedAtan` (0x0102EE88) | W. J. Cody and W. Waite's ATAN (*Software Manual for the Elementary Functions*, 1980: the reductions by 1/x and (sqrt(3) x - 1)/(x + sqrt(3)), the rational P(g)/Q(g) with their p0 - p3, q0 - q3), in 16.16 fixed point |
 | swv21brew's `adler32` (0x0102cc94) | zlib's `adler32` (Mark Adler's checksum: BASE 65521, NMAX 5552) |
 | swv21brew's `huft_build` (0x01030624) and its tables `cplens`, `cplext`, `cpdist`, `cpdext` (0x010411f4, 0x01041270, 0x010412ec, 0x01041364) | zlib 1.1.4's `huft_build` (inftrees.c, Mark Adler; inflate's Huffman decoding tables) |
 | swv21brew's `inflate_trees_bits` (0x0103278c), `inflate_trees_dynamic` (0x01032858), `inflate_trees_fixed` (0x01032a28) and its tables `fixed_tl`, `fixed_td` (0x010413dc, 0x010423dc) | zlib 1.1.4's `inflate_trees_bits`, `inflate_trees_dynamic`, `inflate_trees_fixed` and inffixed.h's tables (inftrees.c, Mark Adler) |
