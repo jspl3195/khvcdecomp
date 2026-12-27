@@ -4960,7 +4960,7 @@ uint8 *swvMesh_CopyFrom(uint8 *mesh,uint8 *source)
    swvCleanupHolder_Destroy_2 for the holder); last the first copy taken from its holder and stored as the
    first child through swv_AssignReference (the +4 parts). Returns node (Ghidra had it return r0:r1 and
    take r2, r3: the two words of stack it reserves for the holders). Called by the scene-graph classes'
-   copies (swvMesh_CopyFrom, swvSprite3D_CopyFrom, FUN_01007b94 and the others). Evidence: 0x01006da4 -
+   copies (swvMesh_CopyFrom, swvSprite3D_CopyFrom, swvWorld_Clone and the others). Evidence: 0x01006da4 -
    0x01006ef8 (`push {r1, r2, r3, ...}`, `bl 0x01006b38`, `and r0, r0, #3` / `orr r0, r0, #8` / `strb r0,
    [r4, #0x3d]`, `ldrne r3, [r1, #4]` / `ldrne r0, [r1, #0xc]` / `ldrne r2, [r1]` / `ldrne r1, [r1, #8]` /
    `moveq #0x90`, `bl 0x01020104`, `str r0, [r4, #0x30]` / `[r4, #0x34]`, `ldr r2, [r1, #0x10]` / `blx r1`
@@ -5031,7 +5031,7 @@ uint8 *swvNode_CopyFrom(uint8 *node,uint8 *source)
 /* GUESS: name. Makes a Sprite3D a copy of source (JSR-184 1.1, Object3D.duplicate, the Sprite3D part): the
    Node part (swvNode_CopyFrom), the crop rectangle (+0x88 .. +0x94), the image (+0x98) and the appearance
    (+0x9c) taken by reference (swv_AssignReference on the +4 parts; shared with source), and scaled
-   (+0xa0). Returns sprite. Called by the Sprite3D duplicate (FUN_01007d04). Evidence: 0x01006efc -
+   (+0xa0). Returns sprite. Called by the Sprite3D duplicate (swvSprite3D_Clone). Evidence: 0x01006efc -
    0x01006f88 (`bl 0x01006da4`, the four word copies +0x88 .. +0x94, two `bl 0x01004848` blocks for +0x98
    and +0x9c, `ldr r0, [r5, #0xa0]` / `str r0, [r4, #0xa0]`, `mov r0, r4`). Verified against the binary
    under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
@@ -5717,137 +5717,135 @@ uint8 *swvGroup_Clone(uint8 *group)
   return copy;
 }
 
-/* ==== 0x01007AEC  (file offset 0x07AEC)  FUN_01007aec ================================================ */
-int FUN_01007aec(int param_1)
+/* ==== 0x01007AEC  (file offset 0x07AEC)  swvLight_Clone ============================================== */
+/* GUESS: name. The Light's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its engine vtable
+   0x01002790: a new Light (swvLight_New) held on the cleanup stack while the Node part (swvNode_CopyFrom)
+   and the Light's fields are copied: two words of the attenuation from +0x88 (a loop: the constant and
+   linear terms), the colour (+0x94), the intensity (+0x98), the spot angle and exponent (+0x9c, +0xa0) and
+   the mode (+0xa4); swvNode_RemapAlignment points the copied subtree's alignment references at its own
+   nodes; then taken off (swv_CleanupPop) and returned. GUESS, a latent engine bug: the loop stops at 2, so
+   the quadratic attenuation (+0x90) is not copied and the copy keeps the constructor's 0 (JSR-184 1.1,
+   Object3D.duplicate copies all the attributes). Evidence: 0x01007aec - 0x01007b90 (`bl 0x0100eb7c`, `movs
+   r6, r0` / `beq`, `bl 0x0100f8e8` / `bl 0x0101807c`, `bl 0x01006da4`, the loop `ldr r1, [r1, #0x88]` /
+   `str r1, [r2, #0x88]` / `cmp r0, #2` / `blt`, the copies +0x94 .. +0xa4, `bl 0x0100f030`, `popeq`, `bl
+   0x010171a0`, `mov r0, r6`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
+uint8 *swvLight_Clone(uint8 *light)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  undefined4 uVar4;
-  int iVar5;
-  
-  iVar3 = swvLight_New();
-  if (iVar3 != 0) {
-    uVar4 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar4,iVar3);
-  }
-  swvNode_CopyFrom((uint8 *)iVar3,(uint8 *)param_1);
-  iVar5 = 0;
-  do {
-    iVar1 = iVar5 * 4;
-    iVar2 = iVar5 * 4;
-    iVar5 = iVar5 + 1;
-    *(undefined4 *)(iVar3 + iVar2 + 0x88) = *(undefined4 *)(param_1 + iVar1 + 0x88);
-  } while (iVar5 < 2);
-  *(undefined4 *)(iVar3 + 0x94) = *(undefined4 *)(param_1 + 0x94);
-  *(undefined4 *)(iVar3 + 0x98) = *(undefined4 *)(param_1 + 0x98);
-  *(undefined4 *)(iVar3 + 0x9c) = *(undefined4 *)(param_1 + 0x9c);
-  *(undefined4 *)(iVar3 + 0xa0) = *(undefined4 *)(param_1 + 0xa0);
-  *(undefined4 *)(iVar3 + 0xa4) = *(undefined4 *)(param_1 + 0xa4);
-  swvNode_RemapAlignment((uint8 *)iVar3,(uint8 *)param_1,(uint8 *)param_1,(uint8 *)iVar3);
-  if (iVar3 == 0) {
-    return 0;
-  }
-  swv_CleanupPop(iVar3);
-  return iVar3;
+  uint8 *copy = swvLight_New();
+  int32 i;
+
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvNode_CopyFrom(copy,light);
+  for (i = 0; i < 2; i++)
+    ((uint32 *)(copy + 0x88))[i] = ((const uint32 *)(light + 0x88))[i];
+  *(uint32 *)(copy + 0x94) = *(uint32 *)(light + 0x94);
+  *(uint32 *)(copy + 0x98) = *(uint32 *)(light + 0x98);
+  *(uint32 *)(copy + 0x9c) = *(uint32 *)(light + 0x9c);
+  *(uint32 *)(copy + 0xa0) = *(uint32 *)(light + 0xa0);
+  *(int32 *)(copy + 0xa4) = *(int32 *)(light + 0xa4);
+  swvNode_RemapAlignment(copy,light,light,copy);
+  if (copy != NULL)
+    swv_CleanupPop((int32)copy);
+  return copy;
 }
 
-/* ==== 0x01007B94  (file offset 0x07B94)  FUN_01007b94 ================================================ */
-int FUN_01007b94(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01007B94  (file offset 0x07B94)  swvWorld_Clone ============================================== */
+/* GUESS: name. The World's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its engine vtable
+   0x010027D0: a new World (swv_New_2(0xa0), swvWorld_Construct) held on the cleanup stack while the Node
+   part (swvNode_CopyFrom, which duplicates the children) is copied; the active camera (+0x88), when there
+   is one, set to its copy in the new tree (swvNode_FindCopy, swvWorld_SetActiveCameraValue); the
+   background (+0x8c) taken by reference (swv_AssignReference, shared); swvNode_RemapAlignment points the
+   copied subtree's alignment references at its own nodes; then taken off (swv_CleanupPop) and returned.
+   Ghidra had given it three phantom parameters. Evidence: 0x01007b94 - 0x01007c4c (`mov r0, #0xa0` / `bl
+   0x0102cbe0`, `blne 0x01029540`, `bl 0x0100f8e8` / `bl 0x0101807c`, `bl 0x01006da4`, `ldr r0, [r5,
+   #0x88]` / `beq`, `bl 0x0100ed84` / `bl 0x01023fc4`, the `bl 0x01004848` block for +0x8c, `bl
+   0x0100f030`, `bl 0x010171a0`, `mov r0, r4`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
+uint8 *swvWorld_Clone(uint8 *world)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  int iVar4;
-  
-  iVar1 = swv_New_2(0xa0);
-  if (iVar1 != 0) {
-    swvWorld_Construct((uint8 *)iVar1);
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-  }
-  swvNode_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  if (*(int *)(param_1 + 0x88) != 0) {
-    uVar2 = (undefined4)swvNode_FindCopy(*(uint8 **)(param_1 + 0x88),(uint8 *)param_1,(uint8 *)iVar1);
-    swvWorld_SetActiveCameraValue((uint8 *)iVar1,(uint8 *)uVar2);
-  }
-  iVar3 = *(int *)(iVar1 + 0x8c);
-  iVar4 = *(int *)(param_1 + 0x8c);
-  if (iVar4 != 0) {
-    iVar4 = iVar4 + 4;
-  }
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + 4;
-  }
-  iVar3 = (int)swv_AssignReference((uint8 *)iVar3,(uint8 *)iVar4);
-  if (iVar3 != 0) {
-    iVar3 = iVar3 + -4;
-  }
-  *(int *)(iVar1 + 0x8c) = iVar3;
-  swvNode_RemapAlignment((uint8 *)iVar1,(uint8 *)param_1,(uint8 *)param_1,(uint8 *)iVar1);
-  iVar3 = 0;
-  if (iVar1 != 0) {
-    swv_CleanupPop(iVar1);
-    iVar3 = iVar1;
-  }
-  return iVar3;
+  uint8 *copy = (uint8 *)swv_New_2(0xa0);
+  uint8 *old;
+  uint8 *object;
+  uint8 *kept;
+
+  if (copy != NULL)
+    swvWorld_Construct(copy);
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvNode_CopyFrom(copy,world);
+  if (*(uint8 **)(world + 0x88) != NULL)
+    swvWorld_SetActiveCameraValue(copy,swvNode_FindCopy(*(uint8 **)(world + 0x88),world,copy));
+  /* the background */
+  old = *(uint8 **)(copy + 0x8c);
+  object = *(uint8 **)(world + 0x8c);
+  kept = swv_AssignReference(old != NULL ? old + 4 : NULL,object != NULL ? object + 4 : NULL);
+  *(uint8 **)(copy + 0x8c) = kept != NULL ? kept - 4 : NULL;
+  swvNode_RemapAlignment(copy,world,world,copy);
+  if (copy != NULL)
+    swv_CleanupPop((int32)copy);
+  return copy;
 }
 
-/* ==== 0x01007C50  (file offset 0x07C50)  FUN_01007c50 ================================================ */
-int FUN_01007c50(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01007C50  (file offset 0x07C50)  swvCamera_Clone ============================================= */
+/* GUESS: name. The Camera's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its engine vtable
+   0x01002810: a new Camera (swv_New_2(0xec), swvCamera_Construct) held on the cleanup stack while the Node
+   part (swvNode_CopyFrom), the projection type (+0x88), the matrix-stale flag (+0x8c), the projection
+   matrix (+0x94, swv_Matrix4Assign) and fovy, height, aspect ratio, near and far (+0xd8 .. +0xe8, floats
+   as uint32 bits) are copied (+0x90, the changed flag, is not); swvNode_RemapAlignment points the copied
+   subtree's alignment references at its own nodes; then taken off (swv_CleanupPop) and returned. Ghidra
+   had given it three phantom parameters. Evidence: 0x01007c50 - 0x01007d00 (`mov r0, #0xec` / `bl
+   0x0102cbe0`, `blne 0x010295ac`, `bl 0x0100f8e8` / `bl 0x0101807c`, `bl 0x01006da4`, the +0x88 / +0x8c
+   copies, `add r0, r5, #0x94` / `bl 0x01027acc`, the copies +0xd8 .. +0xe8, `bl 0x0100f030`, `bl
+   0x010171a0`, `mov r0, r5`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
+uint8 *swvCamera_Clone(uint8 *camera)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar1 = swv_New_2(0xec);
-  if (iVar1 != 0) {
-    swvCamera_Construct((uint8 *)iVar1);
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-  }
-  swvNode_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  *(undefined4 *)(iVar1 + 0x88) = *(undefined4 *)(param_1 + 0x88);
-  *(undefined4 *)(iVar1 + 0x8c) = *(undefined4 *)(param_1 + 0x8c);
-  swv_Matrix4Assign((uint32 *)(iVar1 + 0x94),(const uint32 *)(param_1 + 0x94));
-  *(undefined4 *)(iVar1 + 0xd8) = *(undefined4 *)(param_1 + 0xd8);
-  *(undefined4 *)(iVar1 + 0xdc) = *(undefined4 *)(param_1 + 0xdc);
-  *(undefined4 *)(iVar1 + 0xe0) = *(undefined4 *)(param_1 + 0xe0);
-  *(undefined4 *)(iVar1 + 0xe4) = *(undefined4 *)(param_1 + 0xe4);
-  *(undefined4 *)(iVar1 + 0xe8) = *(undefined4 *)(param_1 + 0xe8);
-  swvNode_RemapAlignment((uint8 *)iVar1,(uint8 *)param_1,(uint8 *)param_1,(uint8 *)iVar1);
-  iVar3 = 0;
-  if (iVar1 != 0) {
-    swv_CleanupPop(iVar1);
-    iVar3 = iVar1;
-  }
-  return iVar3;
+  uint8 *copy = (uint8 *)swv_New_2(0xec);
+
+  if (copy != NULL)
+    swvCamera_Construct(copy);
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvNode_CopyFrom(copy,camera);
+  *(int32 *)(copy + 0x88) = *(int32 *)(camera + 0x88);
+  *(int32 *)(copy + 0x8c) = *(int32 *)(camera + 0x8c);
+  swv_Matrix4Assign((uint32 *)(copy + 0x94),(const uint32 *)(camera + 0x94));
+  *(uint32 *)(copy + 0xd8) = *(uint32 *)(camera + 0xd8);
+  *(uint32 *)(copy + 0xdc) = *(uint32 *)(camera + 0xdc);
+  *(uint32 *)(copy + 0xe0) = *(uint32 *)(camera + 0xe0);
+  *(uint32 *)(copy + 0xe4) = *(uint32 *)(camera + 0xe4);
+  *(uint32 *)(copy + 0xe8) = *(uint32 *)(camera + 0xe8);
+  swvNode_RemapAlignment(copy,camera,camera,copy);
+  if (copy != NULL)
+    swv_CleanupPop((int32)copy);
+  return copy;
 }
 
-/* ==== 0x01007D04  (file offset 0x07D04)  FUN_01007d04 ================================================ */
-int FUN_01007d04(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01007D04  (file offset 0x07D04)  swvSprite3D_Clone =========================================== */
+/* GUESS: name. The Sprite3D's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its engine vtable
+   0x01002850: a new Sprite3D (swvSprite3D_New) held on the cleanup stack while swvSprite3D_CopyFrom fills
+   it and swvNode_RemapAlignment points the copied subtree's alignment references at its own nodes; then
+   taken off (swv_CleanupPop) and returned. Ghidra had given it three phantom parameters. Evidence:
+   0x01007d04 - 0x01007d5c (`bl 0x0100ec40`, `movs r4, r0` / `beq`, `bl 0x0100f8e8` / `bl 0x0101807c`, `bl
+   0x01006efc`, `bl 0x0100f030`, `bl 0x010171a0`, `mov r0, r4`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvSprite3D_Clone(uint8 *sprite)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar1 = swvSprite3D_New();
-  if (iVar1 != 0) {
-    uVar2 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Push((uint8 *)uVar2,iVar1);
-  }
-  swvSprite3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
-  swvNode_RemapAlignment((uint8 *)iVar1,(uint8 *)param_1,(uint8 *)param_1,(uint8 *)iVar1);
-  iVar3 = 0;
-  if (iVar1 != 0) {
-    swv_CleanupPop(iVar1);
-    iVar3 = iVar1;
-  }
-  return iVar3;
+  uint8 *copy = swvSprite3D_New();
+
+  if (copy != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)copy);
+  swvSprite3D_CopyFrom(copy,sprite);
+  swvNode_RemapAlignment(copy,sprite,sprite,copy);
+  if (copy != NULL)
+    swv_CleanupPop((int32)copy);
+  return copy;
 }
 
 /* ==== 0x01007D60  (file offset 0x07D60)  swvSectionStored_Get08 ====================================== */
@@ -11949,11 +11947,11 @@ void swv_FillRect(uint8 *raster,int32 x,int32 y,int32 width,int32 height,uint16 
    the first child, +0x34 the next sibling), depth first, and returns the copy's node at node's place, or
    NULL when node is not in original's subtree. Used after a duplicate (JSR-184 1.1, Object3D.duplicate) to
    point the copy's references at its own nodes: a SkinnedMesh's bones (swvSkinnedMesh_CopyFrom), a World's
-   active camera (FUN_01007b94), the alignment references (swvNode_RemapAlignment). Evidence: 0x0100ed84 -
-   0x0100edd0 (`cmp r6, r1` / `mov r0, r2` / `popeq`, `ldr r4, [r1, #0x38]` / `ldr r5, [r0, #0x38]` / `mov
-   r0, #0`, `bl 0x0100ed84`, `ldr r4, [r4, #0x34]` / `ldr r5, [r5, #0x34]`, `cmp r4, #0` / `popeq`, `cmp
-   r0, #0` / `beq`). Verified against the binary under emulation (unicorn, the recursion run): 3,000 cases,
-   the same. */
+   active camera (swvWorld_Clone), the alignment references (swvNode_RemapAlignment). Evidence: 0x0100ed84
+   - 0x0100edd0 (`cmp r6, r1` / `mov r0, r2` / `popeq`, `ldr r4, [r1, #0x38]` / `ldr r5, [r0, #0x38]` /
+   `mov r0, #0`, `bl 0x0100ed84`, `ldr r4, [r4, #0x34]` / `ldr r5, [r5, #0x34]`, `cmp r4, #0` / `popeq`,
+   `cmp r0, #0` / `beq`). Verified against the binary under emulation (unicorn, the recursion run): 3,000
+   cases, the same. */
 uint8 *swvNode_FindCopy(const uint8 *node,const uint8 *original,uint8 *copy)
 
 {
@@ -29836,7 +29834,7 @@ void swvPolygonMode_SetTwoSidedLightingValue(uint8 *mode,int32 enable)
 /* ==== 0x01023FC4  (file offset 0x23FC4)  swvWorld_SetActiveCameraValue =============================== */
 /* JSR-184 1.1, World.setActiveCamera, native: the World world's active camera (+0x88) becomes camera, kept
    by reference on the +4 parts through swv_AssignReference (the new one's count taken, the old one
-   released). Called by swvWorld_SetActiveCamera (slot 50), which refuses NULL, and by FUN_01007b94 (the
+   released). Called by swvWorld_SetActiveCamera (slot 50), which refuses NULL, and by swvWorld_Clone (the
    World's copy, with the copied camera). Evidence: 0x01023fc4 - 0x01023ff0 (`ldr r0, [r0, #0x88]`, `addne
    r1, r1, #4`, `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` / `str r0, [r4, #0x88]`). Verified
    with swvWorld_SetBackground (see there). */

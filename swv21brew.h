@@ -478,10 +478,10 @@ uint8 *swvAnimationController_Clone(uint8 *controller);   /* 0x010078F4 GUESS: n
 uint8 *swvFog_Clone(uint8 *fog);   /* 0x01007984 GUESS: name, see swv21brew.c */
 uint8 *swvMesh_Clone(uint8 *mesh);   /* 0x01007A0C GUESS: name, see swv21brew.c */
 uint8 *swvGroup_Clone(uint8 *group);   /* 0x01007A7C GUESS: name, see swv21brew.c */
-int FUN_01007aec(int param_1);
-int FUN_01007b94(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-int FUN_01007c50(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-int FUN_01007d04(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+uint8 *swvLight_Clone(uint8 *light);   /* 0x01007AEC GUESS: name, see swv21brew.c */
+uint8 *swvWorld_Clone(uint8 *world);   /* 0x01007B94 GUESS: name, see swv21brew.c */
+uint8 *swvCamera_Clone(uint8 *camera);   /* 0x01007C50 GUESS: name, see swv21brew.c */
+uint8 *swvSprite3D_Clone(uint8 *sprite);   /* 0x01007D04 GUESS: name, see swv21brew.c */
 void swvImage2D_InitFromPixelsValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5,int param_6);   /* 0x01007D70 GUESS: name, see swv21brew.c */
 void swvImage2D_InitFromPaletteValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5, undefined4 param_6,int param_7,int param_8);   /* 0x01007E30 GUESS: name, see swv21brew.c */
 void swvImage2D_InitEmptyValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5);   /* 0x01007F40 GUESS: name, see swv21brew.c */
