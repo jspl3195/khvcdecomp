@@ -931,7 +931,7 @@ void swvGraphics3D_SetViewportValue(uint8 *graphics,int32 x,int32 y,int32 width,
 void swvAnimationController_SetWeightValue(uint8 *controller,uint32 weight);   /* 0x01023C88 JSR-184 1.1, see swv21brew.c */
 void swvMorphingMesh_SetWeightsValue(uint8 *mesh,int32 count,const uint32 *weights);   /* 0x01023C90 GUESS: name, see swv21brew.c */
 void swvPolygonMode_SetWindingValue(uint8 *mode,int32 winding);   /* 0x01023CE4 GUESS: name, see swv21brew.c */
-void FUN_01023d00(int param_1);
+void swvNode_MarkTransformChanged(uint8 *node);   /* 0x01023D00 GUESS: name, see swv21brew.c */
 void swvImage2D_SetValue(uint8 *image,int32 x,int32 y,int32 width,int32 height,int32 size, const uint8 *pixels);   /* 0x01023D30 JSR-184 1.1, see swv21brew.c */
 undefined8 FUN_01023e44(int param_1,int param_2,int param_3,int param_4,int param_5,int param_6,int param_7);
 int32 swvTransform_SetValue(uint8 *transform,const uint8 *source);   /* 0x01023F30 JSR-184 1.1, see swv21brew.c */
@@ -972,7 +972,7 @@ void swv_Matrix4Translate(uint32 *matrix,uint32 tx,uint32 ty,uint32 tz);   /* 0x
 int32 swvTransform_TransposeValue(uint8 *transform);   /* 0x01025E20, no Ghidra function; GUESS: name, see swv21brew.c */
 void swv_Matrix4Transpose(uint32 *matrix);   /* 0x01025E3C GUESS: name, see swv21brew.c */
 undefined4 FUN_01025ec8(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,uint param_6,undefined4 *param_7,undefined4 *param_8, undefined4 *param_9);
-void FUN_010261f0(int param_1);
+void swvNode_Detach(uint8 *node);   /* 0x010261F0 GUESS: name, see swv21brew.c */
 void swvEngineState_DestroyPickState(void);   /* 0x010262B0 GUESS: name, see swv21brew.c */
 void swvEngineState_FreeErrorHandling(void);   /* 0x010262E8 GUESS: name, see swv21brew.c */
 void swvEngineState_DestroyPickRecord(void);   /* 0x01026310 GUESS: name, see swv21brew.c */

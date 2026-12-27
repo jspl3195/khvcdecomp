@@ -527,7 +527,7 @@ typedef struct SwvKeyframeSequence {
  *   +0x38             a Group's first child (swvGroup_ChildCount, swvGroup_NthChild, swvNode_AlignSubtree)
  *   +0x3c             the depth, a byte (0 for a root; 0xff: not cached or deeper than 254;
  *                     swvNode_Depth, swvNode_SetDepth)
- *   +0x3d             flags, a byte; bit 3 (0x8): the transform changed (FUN_01023d00 sets it on a node
+ *   +0x3d             flags, a byte; bit 3 (0x8): the transform changed (swvNode_MarkTransformChanged sets it on a node
  *                     and its descendants; swvNode_WorldMatrix makes the node's matrix again and clears
  *                     it; swvSkinnedMesh_MarkMovedBones reads it for the bones); bit 4 (0x10): GUESS a
  *                     root of its own (swvNode_WorldMatrix gives it the identity, as one without a parent)

@@ -4682,8 +4682,8 @@ int FUN_01006810(int param_1,int param_2)
     iVar2 = **(int **)(param_2 + 0x38);
     /* engine virtual call, slot +0x10: one of the 35 functions the static engine vtables put there (by the
        object's class) */
-    uVar1 = (*(code *)(*(int *)(iVar2 + 0x10) + iVar2))();
-    FUN_010261f0();
+    uVar1 = (*(code *)(*(int *)(iVar2 + 0x10) + iVar2))(*(int **)(param_2 + 0x38));   /* r0 restored */
+    swvNode_Detach((uint8 *)uVar1);   /* r0 restored: the call's result */
   }
   swvSkinnedMesh_SetSkeleton((uint8 *)param_1,(uint8 *)uVar1);
   swvArray_SetCount((uint8 *)(param_1 + 0xc0),0);
@@ -16842,53 +16842,54 @@ void swvLight_Shade(uint8 *light,int32 *colour,uint32 backSide)
 /* ==== 0x01014510  (file offset 0x14510)  swvNode_InsertAfter ========================================= */
 /* GUESS: name. Links the Node node into its sibling's parent's child list right after sibling (+0x34 the
    next sibling; JSR-184 1.1, Group.addChild after the last child): its count of references (+8) up,
-   FUN_010261f0, then linked in; its parent (+0x30) set, its subtree's depths (swvNode_SetDepth from the
-   parent's swvNode_Depth), FUN_01023d00, and swvNode_InvalidateWorld (a tail jump: Ghidra had pasted that
-   code in; CreateHandWrittenFunctions.java marks the jump a tail call). The old next sibling is kept only
-   when not NULL (`strne`): a node's own +0x34 is left as it was otherwise (callers pass a node without
-   siblings). Called by swvGroup_AddChildValue (after the last child) and FUN_01006da4 (for each child of a
-   list, its engine +0x10 result). Evidence: 0x01014510 - 0x01014568 (`ldr r0, [r0, #8]` / `add r0, r0, #1`
-   / `str`, `bl 0x010261f0`, `ldr r0, [r5, #0x34]` / `strne r0, [r4, #0x34]` / `str r4, [r5, #0x34]`, `ldr
-   r0, [r5, #0x30]` / `str r0, [r4, #0x30]` / `bl 0x01010cc8` / `bl 0x01026614`, `bl 0x01023d00`, `b
-   0x01021d10`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases,
-   the same. */
+   swvNode_Detach, then linked in; its parent (+0x30) set, its subtree's depths (swvNode_SetDepth from the
+   parent's swvNode_Depth), swvNode_MarkTransformChanged, and swvNode_InvalidateWorld (a tail jump: Ghidra
+   had pasted that code in; CreateHandWrittenFunctions.java marks the jump a tail call). The old next
+   sibling is kept only when not NULL (`strne`): a node's own +0x34 is left as it was otherwise (callers
+   pass a node without siblings). Called by swvGroup_AddChildValue (after the last child) and FUN_01006da4
+   (for each child of a list, its engine +0x10 result). Evidence: 0x01014510 - 0x01014568 (`ldr r0, [r0,
+   #8]` / `add r0, r0, #1` / `str`, `bl 0x010261f0`, `ldr r0, [r5, #0x34]` / `strne r0, [r4, #0x34]` / `str
+   r4, [r5, #0x34]`, `ldr r0, [r5, #0x30]` / `str r0, [r4, #0x30]` / `bl 0x01010cc8` / `bl 0x01026614`, `bl
+   0x01023d00`, `b 0x01021d10`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
 void swvNode_InsertAfter(uint8 *node,uint8 *sibling)
 
 {
   *(int32 *)(node + 8) = *(int32 *)(node + 8) + 1;
-  FUN_010261f0((int)node);
+  swvNode_Detach(node);
   if (*(uint8 **)(sibling + 0x34) != NULL)
     *(uint8 **)(node + 0x34) = *(uint8 **)(sibling + 0x34);
   *(uint8 **)(sibling + 0x34) = node;
   *(uint8 **)(node + 0x30) = *(uint8 **)(sibling + 0x30);
   swvNode_SetDepth(node,swvNode_Depth(*(uint8 **)(sibling + 0x30)));
-  FUN_01023d00((int)node);
+  swvNode_MarkTransformChanged(node);
   swvNode_InvalidateWorld(node);
 }
 
 /* ==== 0x0101456C  (file offset 0x1456C)  swvNode_InsertFirstChild ==================================== */
 /* GUESS: name. Links the Node node in as parent's first child (+0x38 the first child, the old one its next
    sibling +0x34; JSR-184 1.1, Group.addChild into an empty Group, and a SkinnedMesh's skeleton): its count
-   of references (+8) up, FUN_010261f0, then linked in; its parent (+0x30) set, its subtree's depths
-   (swvNode_SetDepth from the parent's swvNode_Depth), FUN_01023d00, and swvNode_InvalidateWorld (a tail
-   jump: Ghidra had pasted that code in; CreateHandWrittenFunctions.java marks the jump a tail call). The
-   old next sibling is kept only when not NULL (`strne`): a node's own +0x34 is left as it was otherwise
-   (callers pass a node without siblings). Called by swvGroup_AddChildValue (a group without children) and
-   swvSkinnedMesh_SetSkeleton. Evidence: 0x0101456c - 0x010145c4 (`ldr r0, [r0, #8]` / `add` / `str`, `bl
-   0x010261f0`, `ldr r0, [r5, #0x38]` / `strne r0, [r4, #0x34]` / `str r4, [r5, #0x38]` / `str r5, [r4,
-   #0x30]`, `bl 0x01010cc8` / `bl 0x01026614`, `bl 0x01023d00`, `b 0x01021d10`). Verified against the
-   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+   of references (+8) up, swvNode_Detach, then linked in; its parent (+0x30) set, its subtree's depths
+   (swvNode_SetDepth from the parent's swvNode_Depth), swvNode_MarkTransformChanged, and
+   swvNode_InvalidateWorld (a tail jump: Ghidra had pasted that code in; CreateHandWrittenFunctions.java
+   marks the jump a tail call). The old next sibling is kept only when not NULL (`strne`): a node's own
+   +0x34 is left as it was otherwise (callers pass a node without siblings). Called by
+   swvGroup_AddChildValue (a group without children) and swvSkinnedMesh_SetSkeleton. Evidence: 0x0101456c -
+   0x010145c4 (`ldr r0, [r0, #8]` / `add` / `str`, `bl 0x010261f0`, `ldr r0, [r5, #0x38]` / `strne r0, [r4,
+   #0x34]` / `str r4, [r5, #0x38]` / `str r5, [r4, #0x30]`, `bl 0x01010cc8` / `bl 0x01026614`, `bl
+   0x01023d00`, `b 0x01021d10`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
 void swvNode_InsertFirstChild(uint8 *node,uint8 *parent)
 
 {
   *(int32 *)(node + 8) = *(int32 *)(node + 8) + 1;
-  FUN_010261f0((int)node);
+  swvNode_Detach(node);
   if (*(uint8 **)(parent + 0x38) != NULL)
     *(uint8 **)(node + 0x34) = *(uint8 **)(parent + 0x38);
   *(uint8 **)(parent + 0x38) = node;
   *(uint8 **)(node + 0x30) = parent;
   swvNode_SetDepth(node,swvNode_Depth(parent));
-  FUN_01023d00((int)node);
+  swvNode_MarkTransformChanged(node);
   swvNode_InvalidateWorld(node);
 }
 
@@ -19035,13 +19036,14 @@ void swvTransform_PostRotateQuatValue(uint8 *transform,const uint32 *quaternion)
    axis by its caller): a shared block made its own first (swvTransformable_UnshareComponents, when the
    flags byte +0x1c has bit 1), the product (swv_QuaternionMultiply) normalized (swv_QuaternionNormalize),
    then the object's engine virtual call slot +0x24 (for the Node classes 0x01021ea8: GUESS: the
-   transform-changed notice, which sets the dirty bit, +0x1c bit 0, and goes on to FUN_01023d00 unless the
-   node's +0x3d bit 3 is set) as a tail jump. Its r0 is whatever that slot leaves, which the callers do not
-   read: void. The block pointer is read again after each call. Only swvTransformable_PostRotate calls it.
-   Evidence: 0x01017254 - 0x010172a4 (`ldrb r0, [r0, #0x1c]` / `tst r0, #2` / `blne 0x01003604`, `ldr r0,
-   [r4, #0x20]` / `add r0, r0, #0x18` / `bl 0x010272f4`, `bl 0x01015128`, `ldr r1, [r4]` / `ldr r2, [r1,
-   #0x24]` / `add r1, r2, r1` / `bx r1`). Verified against the binary under emulation (unicorn, callees
-   stubbed): 3,000 cases with the others of its round, the same. */
+   transform-changed notice, which sets the dirty bit, +0x1c bit 0, and goes on to
+   swvNode_MarkTransformChanged unless the node's +0x3d bit 3 is set) as a tail jump. Its r0 is whatever
+   that slot leaves, which the callers do not read: void. The block pointer is read again after each call.
+   Only swvTransformable_PostRotate calls it. Evidence: 0x01017254 - 0x010172a4 (`ldrb r0, [r0, #0x1c]` /
+   `tst r0, #2` / `blne 0x01003604`, `ldr r0, [r4, #0x20]` / `add r0, r0, #0x18` / `bl 0x010272f4`, `bl
+   0x01015128`, `ldr r1, [r4]` / `ldr r2, [r1, #0x24]` / `add r1, r2, r1` / `bx r1`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
+   */
 void swvTransformable_PostRotateQuaternion(uint8 *transformable,const uint32 *quaternion)
 
 {
@@ -19240,13 +19242,13 @@ void swv_Matrix4PreMultiply(uint32 *matrix,const uint32 *other)
    flags byte +0x1c has bit 1), the product (swv_QuaternionPreMultiply) normalized
    (swv_QuaternionNormalize), then the object's engine virtual call slot +0x24 (for the Node classes
    0x01021ea8: GUESS: the transform-changed notice, which sets the dirty bit, +0x1c bit 0, and goes on to
-   FUN_01023d00 unless the node's +0x3d bit 3 is set) as a tail jump. Its r0 is whatever that slot leaves,
-   which the callers do not read: void. The block pointer is read again after each call. Only
-   swvTransformable_PreRotate calls it. Evidence: 0x01017840 - 0x01017890 (`ldrb r0, [r0, #0x1c]` / `tst
-   r0, #2` / `blne 0x01003604`, `ldr r0, [r4, #0x20]` / `add r0, r0, #0x18` / `bl 0x010172fc`, `bl
+   swvNode_MarkTransformChanged unless the node's +0x3d bit 3 is set) as a tail jump. Its r0 is whatever
+   that slot leaves, which the callers do not read: void. The block pointer is read again after each call.
+   Only swvTransformable_PreRotate calls it. Evidence: 0x01017840 - 0x01017890 (`ldrb r0, [r0, #0x1c]` /
+   `tst r0, #2` / `blne 0x01003604`, `ldr r0, [r4, #0x20]` / `add r0, r0, #0x18` / `bl 0x010172fc`, `bl
    0x01015128`, `ldr r1, [r4]` / `ldr r2, [r1, #0x24]` / `add r1, r2, r1` / `bx r1`). Verified against the
-   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the
-   same. */
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
+   */
 void swvTransformable_PreRotateQuaternion(uint8 *transformable,const uint32 *quaternion)
 
 {
@@ -21241,7 +21243,7 @@ void swvObject3D_RemoveAnimationTrackValue(uint8 *object,const uint8 *track)
    flag (+0x3d bit 2, set by FUN_01002c70, SkinnedMesh.addTransform, on a bone and its ancestors up to the
    skeleton: the spec's "would break a connection between a SkinnedMesh node and one of its transform
    references"); then, when the child is among the group's children (+0x38 the first, +0x34 the next
-   sibling; anything else silently ignored, as the spec says), FUN_010261f0(child) unlinks it from its
+   sibling; anything else silently ignored, as the spec says), swvNode_Detach(child) unlinks it from its
    parent (Ghidra had dropped that argument). Evidence: 0x0101a104 - 0x0101a14c (`movs r4, r1` / `beq`,
    `ldrb r0, [r4, #0x3d]` / `tst r1, r0, lsr #2` / `ldrne r0` -1301 / `blne 0x0102f7e0`, `ldr r0, [r5,
    #0x38]`, the `cmp r0, r4` / `ldrne r0, [r0, #0x34]` loop, `bl 0x010261f0` with r0 the child). Verified
@@ -21260,7 +21262,7 @@ void swvGroup_RemoveChildValue(uint8 *group,uint8 *child)
     while (node != NULL && node != child)
       node = *(uint8 **)(node + 0x34);
     if (node != NULL)
-      FUN_010261f0((int)child);
+      swvNode_Detach(child);
   }
 }
 
@@ -21431,16 +21433,16 @@ void swvGraphics3D_RenderNodeValue(uint8 *graphics,uint8 *node,uint8 *transform)
    view matrix (+0x24, the camera's inverse, swvRenderer_BindCamera) and the projection times the view
    (+0x68) saved on the stack (swv_Matrix4Copy), both post-multiplied by the transform's matrix (+0xc;
    swv_Matrix4PostMultiply) when there is one, the alpha factor (GUESS: +0xc; 1.0) reset, the node subtree
-   marked (FUN_01023d00 sets bit 8 of +0x3d down the children, GUESS: its transforms to be made again) and
-   the node's bit 0x10 of +0x3d set (GUESS: the render root) for the time of the render list's build
-   (swvRenderer_BuildRenderList) and its draw (swvRenderer_DrawRenderList), then cleared, the subtree
-   marked again and the two matrices put back (swv_Matrix4Assign). Returns nothing (the binary leaves the
-   last swv_Matrix4Assign's or a field's value in r0; its caller does not read it). Evidence: 0x0101a380 -
-   0x0101a474 (`ldr r0, [r0, #0x104]` / `popne`, `blne 0x01026548` / `ldr r0, [r7, #0x80]` / `popeq`, `add
-   r1, r4, #0x24` / `bl 0x010296e8`, `add r1, r4, #0x68` / `bl 0x010296e8`, `cmp r6, #0` / `beq`, the two
-   `bl 0x010275fc`, `mov r0, #0x3f800000` / `str r0, [r4, #0xc]`, `bl 0x01023d00`, `orr r0, r0, #0x10` /
-   `strb`, `bl 0x0101a830`, `bl 0x0101bb58`, `bic r0, r0, #0x10`, the two `bl 0x01027acc`). Verified
-   against the binary under emulation (see swvRenderer_RenderWorld). */
+   marked (swvNode_MarkTransformChanged sets bit 8 of +0x3d down the children, GUESS: its transforms to be
+   made again) and the node's bit 0x10 of +0x3d set (GUESS: the render root) for the time of the render
+   list's build (swvRenderer_BuildRenderList) and its draw (swvRenderer_DrawRenderList), then cleared, the
+   subtree marked again and the two matrices put back (swv_Matrix4Assign). Returns nothing (the binary
+   leaves the last swv_Matrix4Assign's or a field's value in r0; its caller does not read it). Evidence:
+   0x0101a380 - 0x0101a474 (`ldr r0, [r0, #0x104]` / `popne`, `blne 0x01026548` / `ldr r0, [r7, #0x80]` /
+   `popeq`, `add r1, r4, #0x24` / `bl 0x010296e8`, `add r1, r4, #0x68` / `bl 0x010296e8`, `cmp r6, #0` /
+   `beq`, the two `bl 0x010275fc`, `mov r0, #0x3f800000` / `str r0, [r4, #0xc]`, `bl 0x01023d00`, `orr r0,
+   r0, #0x10` / `strb`, `bl 0x0101a830`, `bl 0x0101bb58`, `bic r0, r0, #0x10`, the two `bl 0x01027acc`).
+   Verified against the binary under emulation (see swvRenderer_RenderWorld). */
 void swvRenderer_RenderNode(uint8 *renderer,uint8 *node,const uint8 *transform)
 
 {
@@ -21462,12 +21464,12 @@ void swvRenderer_RenderNode(uint8 *renderer,uint8 *node,const uint8 *transform)
     swv_Matrix4PostMultiply((uint32 *)(renderer + 0x68),(const uint32 *)(transform + 0xc));
   }
   *(uint32 *)(renderer + 0xc) = 0x3f800000;
-  FUN_01023d00((int)node);
+  swvNode_MarkTransformChanged(node);
   node[0x3d] |= 0x10;
   swvRenderer_BuildRenderList(renderer,node);
   swvRenderer_DrawRenderList(renderer);
   node[0x3d] &= ~0x10;
-  FUN_01023d00((int)node);
+  swvNode_MarkTransformChanged(node);
   swv_Matrix4Assign((uint32 *)(renderer + 0x24),view);
   swv_Matrix4Assign((uint32 *)(renderer + 0x68),projectionView);
 }
@@ -23390,9 +23392,9 @@ void swvArray_SetCapacity(uint8 *array,int32 capacity)
 /* GUESS: name. Marks what of the SkinnedMesh mesh its moved bones make out of date, before the draw
    (swvRenderer_CollectNode, for a SkinnedMesh, then the skeleton): for each bone entry (+0xb4, 0x90 bytes
    each, +0xb8 their count; swv_types.h, SkinnedMesh) its out-of-date flag (+0x8c) is set when its bone
-   node (+0) has its transform-changed bit (node +0x3d bit 3, which FUN_01023d00 sets on a node and its
-   descendants) and stays set until swvSkinnedMesh_BoneMatrix makes the bone's matrix again; then the bone
-   sets' flag (mesh +0xf4, swvSkinnedMesh_BoneSetMatrix) and the skinned buffer's (+0xf8,
+   node (+0) has its transform-changed bit (node +0x3d bit 3, which swvNode_MarkTransformChanged sets on a
+   node and its descendants) and stays set until swvSkinnedMesh_BoneMatrix makes the bone's matrix again;
+   then the bone sets' flag (mesh +0xf4, swvSkinnedMesh_BoneSetMatrix) and the skinned buffer's (+0xf8,
    swvSkinnedMesh_SkinnedBuffer) are set with it. The matrix it keeps current is M B of JSR-184 1.1,
    SkinnedMesh (v' = sum w M B v: B the at-rest transformation from the mesh to the bone, M the bone's to a
    reference system, here the mesh's own); the out-of-date flags are engine behaviour. Evidence: 0x0101d598
@@ -27519,7 +27521,7 @@ uint32 *swvGraphics3D_SetLightValue(uint8 *graphics,int32 index,uint8 *light,con
    root and, when the root is a World (its +4 part's engine vtable +4, the object type, gives 22,
    SWVT_WORLD), empties the World's array at +0x90 (GUESS: its cached render list; swvArray_SetCount to 0
    items, a tail jump: Ghidra had pasted that code here). Reached by tail jumps from
-   swvNode_SetPickingEnableValue and swvNode_SetRenderingEnableValue, called by FUN_010261f0. Evidence:
+   swvNode_SetPickingEnableValue and swvNode_SetRenderingEnableValue, called by swvNode_Detach. Evidence:
    0x01021d10 - 0x01021d4c (`ldr r0, [r0, #0x30]` / `bne` the loop, `ldr r1, [r4, #4]` / `add r0, r4,
    #4` / `ldr r2, [r1, #4]` / `blx r1`, `cmp r0, #0x16`, `addeq r0, r4, #0x90` / `moveq r1, #0` / `beq
    0x01023184`). */
@@ -29640,17 +29642,23 @@ void swvPolygonMode_SetWindingValue(uint8 *mode,int32 winding)
   swvPolygonMode_SetFlags(mode,value);
 }
 
-/* ==== 0x01023D00  (file offset 0x23D00)  FUN_01023d00 ================================================ */
-void FUN_01023d00(int param_1)
+/* ==== 0x01023D00  (file offset 0x23D00)  swvNode_MarkTransformChanged ================================ */
+/* GUESS: name. Sets bit 3 of the flags byte +0x3d (the transform changed; swv_types.h, Node) on a Node
+   and, recursively, on every descendant (+0x38 the first child, +0x34 the next sibling): the world
+   transforms below are stale after a node is linked in or out, or its own transform changes. Callers:
+   swvNode_InsertAfter, swvNode_InsertFirstChild, swvNode_Detach and swvRenderer_RenderNode (before and
+   after drawing a node on its own). Evidence: 0x01023d00 - 0x01023d2c (`ldrb r1, [r0, #0x3d]` / `orr r1,
+   r1, #8` / `strb`, `ldr r4, [r0, #0x38]`, `bl 0x01023d00` / `ldr r4, [r4, #0x34]` / `cmp r4, #0` /
+   `bne`). Verified against the binary under emulation (unicorn, callees stubbed): 2,000 cases, the
+   same. */
+void swvNode_MarkTransformChanged(uint8 *node)
 
 {
-  int iVar1;
-  
-  *(byte *)(param_1 + 0x3d) = *(byte *)(param_1 + 0x3d) | 8;
-  for (iVar1 = *(int *)(param_1 + 0x38); iVar1 != 0; iVar1 = *(int *)(iVar1 + 0x34)) {
-    FUN_01023d00(iVar1);
-  }
-  return;
+  uint8 *child;
+
+  node[0x3d] = (uint8)(node[0x3d] | 8);
+  for (child = *(uint8 **)(node + 0x38); child != NULL; child = *(uint8 **)(child + 0x34))
+    swvNode_MarkTransformChanged(child);
 }
 
 /* ==== 0x01023D30  (file offset 0x23D30)  swvImage2D_SetValue ========================================= */
@@ -31857,48 +31865,51 @@ int32 swvSprite3D_GetType(const uint8 *object)
   return SWVT_SPRITE3D;
 }
 
-/* ==== 0x010261F0  (file offset 0x261F0)  FUN_010261f0 ================================================ */
-void FUN_010261f0(int param_1)
+/* ==== 0x010261F0  (file offset 0x261F0)  swvNode_Detach ============================================== */
+/* GUESS: name. Unlinks a Node from its parent (JSR-184 1.1, Group.removeChild; nothing for a node without
+   one, +0x30): the root World's cache cleared first (swvNode_InvalidateWorld, while the node is still in
+   the tree), the node taken out of the parent's child list (+0x38 the first child, +0x34 the next sibling;
+   the search stops at the list's end), its sibling and parent cleared, its subtree marked changed
+   (swvNode_MarkTransformChanged) and its depths reset (swvNode_SetDepth -1); then its count of references
+   (+8) down, and at 0 the object destroyed through the +4 part's engine vtable slot 0 (deleting 1; a tail
+   jump, `bxne r2`). The parent's link it held is the one swvNode_InsertAfter and swvNode_InsertFirstChild
+   took (they call this first, for a node that may have a parent). Evidence: 0x010261f0 - 0x01026294 (`ldr
+   r0, [r0, #0x30]` / `popeq`, `bl 0x01021d10`, `ldr r1, [r4, #0x30]` / `ldr r0, [r1, #0x38]` / `cmp r0,
+   r4` / `streq r0, [r1, #0x38]`, the `ldr r1, [r0, #0x34]` / `cmp r1, r4` / `cmpne r1, #0` loop, `str r0,
+   [r4, #0x34]` / `str r0, [r4, #0x30]` with 0, `bl 0x01023d00`, `mvn r1, #0` / `bl 0x01026614`, `subs r1,
+   r1, #1` / `str r1, [r4, #8]` / `popne`, `add r0, r4, #4` / `cmp r0, #0` / `movne r1, #1` / `bxne r2`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvNode_Detach(uint8 *node)
 
 {
-  int iVar1;
-  int iVar2;
-  int *piVar3;
-  
-  if (*(int *)(param_1 + 0x30) == 0) {
+  uint8 *parent = *(uint8 **)(node + 0x30);
+  uint8 *previous;
+  int32 *object;
+  int32 vtable;
+
+  if (parent == NULL)
     return;
-  }
-  swvNode_InvalidateWorld((uint8 *)param_1);
-  iVar1 = *(int *)(*(int *)(param_1 + 0x30) + 0x38);
-  if (iVar1 == param_1) {
-    *(undefined4 *)(*(int *)(param_1 + 0x30) + 0x38) = *(undefined4 *)(param_1 + 0x34);
-  }
+  swvNode_InvalidateWorld(node);
+  parent = *(uint8 **)(node + 0x30);
+  previous = *(uint8 **)(parent + 0x38);
+  if (previous == node)
+    *(uint8 **)(parent + 0x38) = *(uint8 **)(node + 0x34);
   else {
-    do {
-      iVar2 = iVar1;
-      iVar1 = *(int *)(iVar2 + 0x34);
-    } while (iVar1 != param_1 && iVar1 != 0);
-    *(undefined4 *)(iVar2 + 0x34) = *(undefined4 *)(param_1 + 0x34);
+    while (*(uint8 **)(previous + 0x34) != node && *(uint8 **)(previous + 0x34) != NULL)
+      previous = *(uint8 **)(previous + 0x34);
+    *(uint8 **)(previous + 0x34) = *(uint8 **)(node + 0x34);
   }
-  *(undefined4 *)(param_1 + 0x34) = 0;
-  *(undefined4 *)(param_1 + 0x30) = 0;
-  FUN_01023d00(param_1);
-  swvNode_SetDepth((uint8 *)param_1,0xffffffff);
-  piVar3 = (int *)(param_1 + 4);
-  iVar1 = *(int *)(param_1 + 8) + -1;
-  *(int *)(param_1 + 8) = iVar1;
-  if (iVar1 == 0) {
-    if (piVar3 == (int *)0x0) {
-      return;
-    }
-                    /* WARNING: Could not recover jumptable at 0x01026290. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-    /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by the
-       object's class); slot 0 is the destructor */
-    (*(code *)(*(int *)*piVar3 + *piVar3))(piVar3,1);
-    return;
+  *(uint8 **)(node + 0x34) = NULL;
+  *(uint8 **)(node + 0x30) = NULL;
+  swvNode_MarkTransformChanged(node);
+  swvNode_SetDepth(node,-1);
+  object = (int32 *)(node + 4);
+  *(int32 *)(node + 8) = *(int32 *)(node + 8) - 1;
+  if (*(int32 *)(node + 8) == 0 && object != NULL) {
+    vtable = *object;
+    /* engine virtual call, slot +0x0 of the +4 part: its destructor, deleting (1); a tail jump */
+    (*(code *)(*(int32 *)vtable + vtable))(object,1);
   }
-  return;
 }
 
 /* ==== 0x01026298  (file offset 0x26298)  swv_TryPop ================================================== */
@@ -37670,10 +37681,10 @@ void swvMesh_Destroy(uint8 *mesh,int32 deleting)
    (0x010026F8 at +0, 8 bytes on at +4); a node with an alignment block (+0x24) unregistered
    (swvAlignment_Unregister); the trackers of which it is the reference told
    (swvAlignment_ReferenceDestroyed); the alignment block freed (helper_free's third entry, 0x01029910,
-   NULL or not); each child (+0x38, a Group's first child) taken off it with FUN_010261f0 until none is
+   NULL or not); each child (+0x38, a Group's first child) taken off it with swvNode_Detach until none is
    left (it unlinks the child and so moves +0x38 on); then the Transformable part
    (swvTransformable_Destroy, deleting 0) and, when deleting is set, the node freed (helper_free's second
-   entry, 0x0102990c; a tail jump at 0x0102c248). Ghidra had dropped FUN_010261f0's argument. Evidence:
+   entry, 0x0102990c; a tail jump at 0x0102c248). Ghidra had dropped swvNode_Detach's argument. Evidence:
    0x0102c1dc - 0x0102c24c (`str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, `ldr r0, [r4, #0x24]` /
    `blne 0x01019f54`, `bl 0x0101a1b0`, `ldr r0, [r4, #0x24]` / `bl 0x01029910`, `bl 0x010261f0` with r0 the
    `ldr r0, [r4, #0x38]` of the test, `bl 0x0102a898`, `cmp r5, #0` / `bne 0x0102990c`; the literal
@@ -37691,7 +37702,7 @@ void swvNode_Destroy(uint8 *node,int32 deleting)
   swvAlignment_ReferenceDestroyed(node);
   helper_free(*(void **)(node + 0x24));
   while (*(int32 *)(node + 0x38) != 0)
-    FUN_010261f0(*(int *)(node + 0x38));
+    swvNode_Detach(*(uint8 **)(node + 0x38));
   swvTransformable_Destroy(node,0);
   if (deleting != 0)
     helper_free(node);
