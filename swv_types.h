@@ -556,7 +556,7 @@ typedef struct SwvKeyframeSequence {
  * 0x3c bytes (helper_malloc in FUN_010130ac, the engine's start-up), kept in the global swv_GetGlobal00 /
  * swv_SetGlobal00; swv_EngineState returns it checked (it throws without one). swv_EngineShutdown tears it
  * down (swvEngineState_Destroy last, deleting 1; it has no vtable). Known fields (GUESS: the names):
- *   +0x00             the M3G object reader table (swvEngineState_DestroyReaders; made by FUN_010098fc)
+ *   +0x00             the type factory table (swvFactoryTable_Create; swvFactory_New reads it)
  *   +0x08             a 1-byte marker (swvEngineMarker_Construct; swvEngineState_InitErrorHandling)
  *   +0x0c / +0x10     the error frame list and the cleanup stack (below)
  *   +0x14             -1 at start-up

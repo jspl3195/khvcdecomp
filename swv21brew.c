@@ -6362,6 +6362,25 @@ void swvMorphingMesh_InitValue(uint8 *mesh,uint8 *vertexBuffer,int32 targetCount
   }
 }
 
+/* ==== 0x010082CC  (file offset 0x082CC)  swvFactoryTable_Init ======================================== */
+/* A routine Ghidra has no function for, and which swv21brew.c lacked until now
+   (CreateHandWrittenFunctions.java makes it), reached only by swvFactoryTable_Create's tail jump. GUESS:
+   name. Clears the type factory table's 29 "new" routines (+4 .. +0x74) and the type 0xff one (+0x78),
+   then fills it (swvFactoryTable_RegisterAll, a tail jump). Evidence: 0x010082cc - 0x010082ec (`mov r1,
+   #0` / `mov r2, #0`, the loop `add r3, r0, r1, lsl #2` / `add r1, r1, #1` / `cmp r1, #0x1d` / `str r2,
+   [r3, #4]` / `blt`, `str r2, [r0, #0x78]`, `b 0x0102f7b0`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 4,000 cases with the others of its round, the same. */
+void swvFactoryTable_Init(uint8 *table)
+
+{
+  int32 i;
+
+  for (i = 0; i < 0x1d; i++)
+    ((uint32 *)table)[i + 1] = 0;
+  *(uint32 *)(table + 0x78) = 0;
+  swvFactoryTable_RegisterAll(table);
+}
+
 /* ==== 0x010082F0  (file offset 0x082F0)  FUN_010082f0 ================================================ */
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
@@ -7959,32 +7978,31 @@ void swvRenderer_CopyDepthImage(uint8 *renderer,int32 x,int32 y,int32 width,int3
   }
 }
 
-/* ==== 0x01009860  (file offset 0x09860)  FUN_01009860 ================================================ */
-void FUN_01009860(int param_1)
+/* ==== 0x01009860  (file offset 0x09860)  swvFactory_New ============================================== */
+/* GUESS: name. Makes a new object of an M3G object type through the type factory table (the engine state's
+   +0; swvFactoryTable_RegisterAll fills it): for a type below 0x1d its routine at +4 + 4 * type, for 0xff
+   (the external reference) the one at +0x78, each a tail jump, its result returned; any other type gives
+   NULL. A type below 0x1d without a routine (0, the header, and the types not registered) would jump to 0.
+   Callers: every swv_Create_<Class> (swvFactory_New(1) the AnimationController ..) and the M3G reader's
+   FUN_01017bc4 (a record's type, and 0xff). Ghidra had made it void. Evidence: 0x01009860 - 0x010098a0
+   (`bl 0x0102ecec` / `mov r1, r0` / `mov r0, #0`, `cmp r4, #0x1d` / `ldrlt r0, [r1]` / `addlt r0, r0, r4,
+   lsl #2` / `ldrlt r0, [r0, #4]` / `bxlt r0`, `cmp r4, #0xff` / `ldreq r0, [r1]` / `ldreq r0, [r0, #0x78]`
+   / `bxeq r0`, `pop {r4, pc}` with r0 0). Verified against the binary under emulation (unicorn, callees
+   stubbed): 4,000 cases with the others of its round, the same. */
+uint8 *swvFactory_New(int32 type)
 
 {
-  int *piVar1;
-  
-  piVar1 = (int *)swv_EngineState();
-  if (param_1 < 0x1d) {
-                    /* WARNING: Could not recover jumptable at 0x01009888. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-    /* a jump through the factory table at swv_EngineState()'s global (field 0; 0x7c bytes, made by
-       FUN_010098fc, filled by FUN_0102f514 / FUN_0102f774 through FUN_01019f00): the type's "new"
-       routine (e.g. FUN_0100eac8, AnimationController), whose object's engine vtable slot +0x4 is
-       its M3G reader (swvM3G_Read<Class>) */
-    (**(code **)(*piVar1 + param_1 * 4 + 4))();
-    return;
-  }
-  if (param_1 != 0xff) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x0100989c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  /* a jump through the factory table's +0x78 entry, type 255: swvExternalReference_New, the External
-     Reference (its reader swvM3G_ReadExternalReference) */
-  (**(code **)(*piVar1 + 0x78))();
-  return;
+  uint8 *table = *(uint8 **)swv_EngineState();
+
+  if (type < 0x1d)
+    /* a jump through the type factory table: the type's "new" routine (e.g. FUN_0100eac8, the
+       AnimationController), whose object's engine vtable slot +0x4 is its M3G reader
+       (swvM3G_Read<Class>) */
+    return (uint8 *)(**(code **)(table + type * 4 + 4))();
+  if (type == 0xff)
+    /* the type 0xff entry: swvExternalReference_New (its reader swvM3G_ReadExternalReference) */
+    return (uint8 *)(**(code **)(table + 0x78))();
+  return NULL;
 }
 
 /* ==== 0x010098A4  (file offset 0x098A4)  swv_Graphics3D_New ========================================== */
@@ -8012,34 +8030,31 @@ uint8 *swv_Graphics3D_New(void)
   return graphics;
 }
 
-/* ==== 0x010098FC  (file offset 0x098FC)  FUN_010098fc ================================================ */
-int * FUN_010098fc(void)
+/* ==== 0x010098FC  (file offset 0x098FC)  swvFactoryTable_Create ====================================== */
+/* GUESS: name. Makes the engine's type factory table (the engine state's +0: 0x7c bytes, engine vtable
+   0x01002268, swvFactoryTable_Destroy; at +4 + 4 * type the "new" routine of the M3G object types 0 ..
+   0x1c, at +0x78 the one of type 0xff, the external reference) at start-up (FUN_010130ac): swv_New_2(0x7c)
+   (r1 0, which it does not read); when it gives a table, the root table 0x0100203C and then the factory
+   table's 0x01002268 stored as the inlined constructors chain them; the table (NULL too) stored at the
+   engine state's +0; then swvFactoryTable_Init on it, a tail jump (with NULL too: the binary does not test
+   it there). Ghidra had read swvFactoryTable_Init and swvFactoryTable_RegisterAll as this function's code.
+   r0 is left the table as the chain of tail jumps leaves it, and the caller does not read it, hence void.
+   Evidence: 0x010098fc - 0x01009938 (`bl 0x0102ecec` / `mov r4, r0`, `mov r0, #0x7c` / `mov r1, #0` / `bl
+   0x0102cbe0`, the two `strne r1, [r0]`, `str r0, [r4]`, `pop {r4, lr}` / `b 0x010082cc`; the literals
+   0x0100993c / 0x01009940). Verified against the binary under emulation (unicorn, callees stubbed):
+   4,000 cases with the others of its round, the same. */
+void swvFactoryTable_Create(void)
 
 {
-  int *piVar1;
-  int *piVar2;
-  int iVar3;
-  undefined4 unaff_r4;
-  undefined4 in_lr;
-  
-  piVar1 = (int *)swv_EngineState();
-  piVar2 = (int *)swv_New_2(0x7c);
-  if (piVar2 != (int *)0x0) {
-    *piVar2 = DATA_AT_0100203C_OFFSET + 0x1009924;
-    *piVar2 = DATA_AT_01002268_OFFSET + 0x1009930;
+  uint8 *engine = (uint8 *)swv_EngineState();
+  uint32 *table = (uint32 *)swv_New_2(0x7c);
+
+  if (table != NULL) {
+    table[0] = DATA_AT_0100203C_OFFSET + 0x1009924;
+    table[0] = DATA_AT_01002268_OFFSET + 0x1009930;
   }
-  *piVar1 = (int)piVar2;
-  iVar3 = 0;
-  do {
-    piVar1 = piVar2 + iVar3;
-    iVar3 = iVar3 + 1;
-    piVar1[1] = 0;
-  } while (iVar3 < 0x1d);
-  piVar2[0x1e] = 0;
-  FUN_01019f00(piVar2,0,0,piVar1,unaff_r4,in_lr);
-  FUN_0102f514(piVar2);
-  FUN_0102f774(piVar2);
-  return piVar2;
+  *(uint32 **)engine = table;
+  swvFactoryTable_Init((uint8 *)table);
 }
 
 /* ==== 0x01009944  (file offset 0x09944)  swvSection_CreateStored ===================================== */
@@ -8349,17 +8364,16 @@ void swvHalfwordArray_Free(uint8 *array,uint16 *items)
   helper_free(items);
 }
 
-/* ==== 0x01009CB0  (file offset 0x09CB0)  swvEngineState_DestroyReaders =============================== */
-/* GUESS: name. Destroys the engine's M3G object reader table (GUESS: what it is; 0x7c bytes, engine vtable
-   0x01002268, made by FUN_010098fc at start-up: at +4 + 4 * type a word set by FUN_01019f00 for the object
-   types 0 .. 0x1c, at +0x78 the one for 0xff, as the M3G file format numbers its object types, 0xff the
-   external reference), the engine state's +0x0 (its destructor, the engine vtable's slot +0, deleting 1),
-   the pointer cleared either way; nothing without an engine state (swv_GetGlobal00, not checked as
-   swv_EngineState would). Caller: swv_EngineShutdown. Evidence: 0x01009cb0 - 0x01009ce4 (`bl 0x0102f464` /
-   `cmp r0, #0` / `popeq`, `ldr r0, [r0]` / `cmp r0, #0`, the `ldrne` / `ldrne` / `addne` / `movne r1, #1`
-   / `blxne r2` call, `mov r0, #0` / `str r0, [r4]`). Verified against the binary under emulation (unicorn,
-   callees stubbed): 7,500 cases with the others of its round, the same. */
-void swvEngineState_DestroyReaders(void)
+/* ==== 0x01009CB0  (file offset 0x09CB0)  swvEngineState_DestroyFactoryTable ========================== */
+/* GUESS: name. Destroys the engine's type factory table (the engine state's +0: 0x7c bytes, engine vtable
+   0x01002268, swvFactoryTable_Destroy; at +4 + 4 * type the "new" routine of the M3G object types 0 ..
+   0x1c, at +0x78 the one of type 0xff, the external reference) (its destructor, the engine vtable's slot
+   +0, deleting 1), the pointer cleared either way; nothing without an engine state (swv_GetGlobal00, not
+   checked as swv_EngineState would). Caller: swv_EngineShutdown. Evidence: 0x01009cb0 - 0x01009ce4 (`bl
+   0x0102f464` / `cmp r0, #0` / `popeq`, `ldr r0, [r0]` / `cmp r0, #0`, the `ldrne` / `ldrne` / `addne` /
+   `movne r1, #1` / `blxne r2` call, `mov r0, #0` / `str r0, [r4]`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 7,500 cases with the others of its round, the same. */
+void swvEngineState_DestroyFactoryTable(void)
 
 {
   uint8 *engine = (uint8 *)swv_GetGlobal00();
@@ -8370,7 +8384,8 @@ void swvEngineState_DestroyReaders(void)
     object = *(int32 **)(engine + 0x0);
     if (object != NULL) {
       vtable = *object;
-      /* engine virtual call, slot +0x0: the M3G object reader table's destructor, deleting (1) */
+      /* engine virtual call, slot +0x0: the type factory table's destructor (swvFactoryTable_Destroy),
+         deleting (1) */
       (*(code *)(*(int32 *)vtable + vtable))(object,1);
     }
     *(int32 **)(engine + 0x0) = NULL;
@@ -11829,7 +11844,7 @@ int FUN_0100eb10(void)
 }
 
 /* ==== 0x0100EB34  (file offset 0x0EB34)  swvExternalReference_New ==================================== */
-/* GUESS: name. The factory's type 255 entry (FUN_01009860 jumps through its table's +0x78): makes a
+/* GUESS: name. The factory's type 255 entry (swvFactory_New jumps through its table's +0x78): makes a
    native External Reference, swv_New_2(0x24) (r1 set to 0, which swv_New_2 does not read) and, when
    that is not NULL, swvExternalReference_Construct; returns it. FUN_01017ccc then reads its record with
    swvM3G_ReadExternalReference. Evidence: 0x0100eb34 - 0x0100eb54 (`mov r1, #0` / `mov r0, #0x24` / `bl
@@ -15903,7 +15918,7 @@ undefined4 FUN_010130ac(void)
         swv_Matrix4SetIdentity(puVar1 + 0xb);
         iVar2 = swv_EngineState();
         *(undefined4 **)(iVar2 + 0x1c) = puVar1;
-        FUN_010098fc();
+        swvFactoryTable_Create();
         swv_TryPop();
         return 1;
       }
@@ -19593,7 +19608,7 @@ LAB_01017c08:
     iVar2 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
     if (iVar2 == 0) {
       swv_TryArm(auStack_98);
-      iVar2 = FUN_01009860(*(undefined4 *)(param_1 + 0x78));
+      iVar2 = (int)swvFactory_New(*(int32 *)(param_1 + 0x78));
       local_9c = iVar2;
       if (iVar2 != 0) {
         uVar3 = (undefined4)swv_CleanupStack();
@@ -19636,7 +19651,7 @@ bool FUN_01017ccc(int param_1)
     iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
     if (iVar1 == 0) {
       swv_TryArm(auStack_98);
-      iVar1 = FUN_01009860(0xff);
+      iVar1 = (int)swvFactory_New(0xff);
       local_9c = iVar1;
       if (iVar1 != 0) {
         uVar2 = (undefined4)swv_CleanupStack();
@@ -21287,20 +21302,22 @@ void swvAlignment_Register(uint8 *node)
   swvAlignment_RegisterReference(trackers,node,swvNode_AlignmentReferenceY(node));
 }
 
-/* ==== 0x01019F00  (file offset 0x19F00)  FUN_01019f00 ================================================ */
-void FUN_01019f00(undefined4 param_1,int param_2,undefined4 param_3)
+/* ==== 0x01019F00  (file offset 0x19F00)  swvFactoryTable_Register ==================================== */
+/* GUESS: name. Sets the type factory table's routine for an M3G object type: create (a routine's address)
+   at +0x78 for type 0xff, otherwise at +4 + 4 * type. The table written is the engine state's (+0, through
+   swv_EngineState), not table: the callers pass the same one, and it is not read. Evidence: 0x01019f00 -
+   0x01019f24 (`mov r4, r1` / `mov r5, r2`, `bl 0x0102ecec` / `ldr r0, [r0]`, `cmp r4, #0xff` / `addne r0,
+   r0, r4, lsl #2` / `strne r5, [r0, #4]` / `streq r5, [r0, #0x78]`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 4,000 cases with the others of its round, the same. */
+void swvFactoryTable_Register(uint8 *table,int32 type,uint32 create)
 
 {
-  int *piVar1;
-  
-  piVar1 = (int *)swv_EngineState();
-  if (param_2 == 0xff) {
-    *(undefined4 *)(*piVar1 + 0x78) = param_3;
-  }
-  else {
-    *(undefined4 *)(*piVar1 + param_2 * 4 + 4) = param_3;
-  }
-  return;
+  uint8 *factories = *(uint8 **)swv_EngineState();
+
+  if (type == 0xff)
+    *(uint32 *)(factories + 0x78) = create;
+  else
+    *(uint32 *)(factories + type * 4 + 4) = create;
 }
 
 /* ==== 0x01019F28  (file offset 0x19F28)  swv_NativeRelease =========================================== */
@@ -25262,7 +25279,7 @@ void swvM3G_ReadHeader(uint8 *header,uint8 *stream)
    bad, for none), kept by FUN_01004848 (a reference assignment on the interface pointers, +4), and its
    initialWeight (Float32, FUN_01019a0c). The class's M3G reader: slot +0x4 of its engine vtable
    0x010021C4 (constructor FUN_010287cc on the Mesh constructor FUN_01029304, made by FUN_0100e924
-   through the factory FUN_01009860), called by FUN_01017bc4 for each record of the type. A routine
+   through the factory swvFactory_New), called by FUN_01017bc4 for each record of the type. A routine
    Ghidra has no function for, reached only through that vtable, written from its disassembly
    (0x0101eafc - 0x0101ebc0). Evidence: `cmp r6, #0` / `lslgt r2, r6, #2` / `blgt 0x01039df0` (the
    weight array sized either way); the `blt` loop loading the target before FUN_01019888 and reloading
@@ -25310,7 +25327,7 @@ void swvM3G_ReadMorphingMesh(uint8 *mesh,uint8 *stream)
    error). Each array after the first one set must have the same vertex count, else -1202. Positions,
    colours and texture coordinates are stored directly, without the swvVertexBuffer_Set*Value checks.
    The class's M3G reader: slot +0x4 of its engine vtable 0x01002210 (constructor FUN_01028898, made by
-   FUN_0100e948 through the factory FUN_01009860), called by FUN_01017bc4 for each record of the type.
+   FUN_0100e948 through the factory swvFactory_New), called by FUN_01017bc4 for each record of the type.
    A routine Ghidra had no function for, reached only through that vtable, written from its disassembly
    (0x0101ebc8 - 0x0101ee00). Evidence: `push {r1-r3, ...}` the bias buffer at sp (`str r0, [sp]`,
    `[sp, #4]`, `[sp, #8]` with 0 before the loop), `mov r1, sp` / `bl 0x010279d0`; `cmp r7, #1` / `bne`
@@ -25511,7 +25528,7 @@ void swvM3G_ReadAnimationTrack(uint8 *track,uint8 *stream)
    FUN_01019640, as a float divided by 255, so 0xff is 1.0; swv_fflt, swv_fdiv), depthOffsetFactor
    (+0x34) and depthOffsetUnits (+0x38) (Float32s, FUN_01019a0c). The class's M3G reader: slot +0x4 of
    its engine vtable 0x010022EC (constructor FUN_01028b58, made by FUN_0100e990 through the factory
-   FUN_01009860), called by FUN_01017bc4 for each record of the type. A routine Ghidra has no function
+   swvFactory_New), called by FUN_01017bc4 for each record of the type. A routine Ghidra has no function
    for, reached only through that vtable, written from its disassembly (0x0101f024 - 0x0101f0a8).
    Evidence: `mov r2, #0x45` / `mov r1, #0x3f` / `bl 0x010196cc`; `bl 0x01019640` / `bl 0x0103f500` /
    `ldr r1, [pc, #0x20]` (0x437f0000, 255.0, at 0x0101f0ac) / `bl 0x0103f250`. */
@@ -25753,7 +25770,7 @@ void swvM3G_ReadTriangleStripArray(uint8 *strips,uint8 *stream)
    Float32) and referenceWorldTime (+0x28, Int32): the spec's fields in its order, at the offsets
    swvAnimationController_SetSpeedValue, _SetWeightValue, _SetActiveIntervalValue and _SetPositionValue
    use. The class's M3G reader: slot +0x4 of its engine vtable 0x0100248C (constructor FUN_010291bc,
-   made by FUN_0100eac8 through the factory FUN_01009860), called by FUN_01017bc4 for each record of
+   made by FUN_0100eac8 through the factory swvFactory_New), called by FUN_01017bc4 for each record of
    the type. A routine Ghidra had no function for, reached only through that vtable, written from its
    disassembly (0x0101f640 - 0x0101f6bc). Evidence: `ldr r6, [pc, #0x6c]` (-1202, 0x0101f6c0), `mov r1,
    #0` / `bl 0x0103f534` (swv_fcmp_b: unordered leaves C clear) / `bllo` the error; `ldr r1, [r4,
@@ -25785,7 +25802,7 @@ void swvM3G_ReadAnimationController(uint8 *controller,uint8 *stream)
    negative); LINEAR: near (+0x24) and far (+0x28), then -1202 (swv_Throw, a tail jump) when |near -
    far| (swv_fsub, the sign bit cleared) is at most 0x377ba882 (about 1.5e-5) or a NaN: the engine's
    near == far. The class's M3G reader: slot +0x4 of its engine vtable 0x01002678 (constructor
-   FUN_010292b8, made by FUN_0100eaec through the factory FUN_01009860), called by FUN_01017bc4 for each
+   FUN_010292b8, made by FUN_0100eaec through the factory swvFactory_New), called by FUN_01017bc4 for each
    record of the type. A routine Ghidra had no function for, reached only through that vtable, written
    from its disassembly (0x0101f6c4 - 0x0101f754). Evidence: `mov r2, #0x52` / `mov r1, #0x4f` / `bl
    0x010196cc`; `cmp r0, #0x50` / `beq 0x0101f748` (the EXPONENTIAL read laid out after the return),
@@ -25912,10 +25929,10 @@ void swvM3G_ReadNode(uint8 *node,uint8 *stream)
    the native external reference reference: no superclass data (no Object3D part, as the spec says), only
    the URI (a String: FUN_01019afc reads the UTF-8 bytes into the engine string at +0xc, which the
    constructor swvExternalReference_Construct makes; a tail jump). The class's M3G reader: slot +0x4 of its
-   engine vtable 0x0100272C (made by swvExternalReference_New, the factory FUN_01009860's type 255 entry),
-   called by FUN_01017ccc for each record of the external-reference section. A routine Ghidra had no
-   function for, reached only through that vtable, written from its disassembly (0x0101f998 - 0x0101f9a4:
-   `mov r2, r0`, `mov r0, r1`, `add r1, r2, #0xc`, `b 0x01019afc`). */
+   engine vtable 0x0100272C (made by swvExternalReference_New, the factory swvFactory_New's type 255
+   entry), called by FUN_01017ccc for each record of the external-reference section. A routine Ghidra had
+   no function for, reached only through that vtable, written from its disassembly (0x0101f998 -
+   0x0101f9a4: `mov r2, r0`, `mov r0, r1`, `add r1, r2, #0xc`, `b 0x01019afc`). */
 void swvM3G_ReadExternalReference(uint8 *reference,uint8 *stream)
 
 {
@@ -32606,10 +32623,10 @@ void swvEngineState_DestroyAlignmentTrackers(void)
 
 /* ==== 0x01026380  (file offset 0x26380)  swv_EngineShutdown ========================================== */
 /* GUESS: name. Tears the engine down: the ISwerve's last Release, and FUN_010130ac when its start-up
-   fails. Destroys the engine state's pick record, pick state, alignment trackers and reader table
-   (swvEngineState_DestroyPickRecord, _DestroyPickState, _DestroyAlignmentTrackers, _DestroyReaders); frees
-   its +0x20 (the 0x44-byte matrix the start-up makes) and +0x1c (the 0x70-byte object the start-up makes)
-   when set (helper_free's third entry, 0x01029910) and clears both; undoes the error handling
+   fails. Destroys the engine state's pick record, pick state, alignment trackers and type factory table
+   (swvEngineState_DestroyPickRecord, _DestroyPickState, _DestroyAlignmentTrackers, _DestroyFactoryTable);
+   frees its +0x20 (the 0x44-byte matrix the start-up makes) and +0x1c (the 0x70-byte object the start-up
+   makes) when set (helper_free's third entry, 0x01029910) and clears both; undoes the error handling
    (swvEngineState_FreeErrorHandling); and, with an engine state, destroys it (swvEngineState_Destroy,
    deleting 1) and clears the global (swv_SetGlobal00(0)). The engine state is read once, before the error
    handling goes. Evidence: 0x01026380 - 0x010263e4 (`bl 0x01026310`, `bl 0x010262b0`, `bl 0x01026348`, `bl
@@ -32625,7 +32642,7 @@ void swv_EngineShutdown(void)
   swvEngineState_DestroyPickRecord();
   swvEngineState_DestroyPickState();
   swvEngineState_DestroyAlignmentTrackers();
-  swvEngineState_DestroyReaders();
+  swvEngineState_DestroyFactoryTable();
   engine = (uint8 *)swv_GetGlobal00();
   if (engine != NULL) {
     if (*(uint8 **)(engine + 0x20) != NULL)
@@ -36529,14 +36546,15 @@ void swvVertexStageVector_Destroy(int32 *vector,int32 deleting)
 /* ==== 0x0102A84C  (file offset 0x2A84C)  swvFactoryTable_Destroy ===================================== */
 /* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), slot +0x0
    of the engine vtable 0x01002268: the destructor of the engine's type factory table (0x7c bytes, the
-   engine globals' field 0; FUN_010098fc makes it, FUN_0102f514 / FUN_0102f774 fill it through
-   FUN_01019f00, FUN_01009860 jumps through it): its vtable stored again, the 29 "new" routines (+4 ..
-   +0x74, M3G types 0 .. 28) cleared, the root table 0x0100203C stored, the type 255 one (+0x78,
-   swvExternalReference_New) cleared and, when deleting is set, the table freed (helper_free's second
-   entry, 0x0102990c; a tail jump at 0x0102a888). Evidence: 0x0102a84c - 0x0102a88c (`str r2, [r0]`, the
-   loop `str r3, [ip, #4]` with `cmp r2, #0x1d` / `blt`, `str r2, [r0]`, `str r3, [r0, #0x78]`, `cmp r1,
-   #0` / `bne 0x0102990c`; the literals 0x0102a890 / 0x0102a894). Verified against the binary under
-   emulation (unicorn, callees stubbed): 4,000 cases with the other six, the same. */
+   engine globals' field 0; swvFactoryTable_Create makes it, swvFactoryTable_RegisterTypes /
+   swvFactoryTable_RegisterExtraTypes fill it through swvFactoryTable_Register, swvFactory_New jumps
+   through it): its vtable stored again, the 29 "new" routines (+4 .. +0x74, M3G types 0 .. 28) cleared,
+   the root table 0x0100203C stored, the type 255 one (+0x78, swvExternalReference_New) cleared and, when
+   deleting is set, the table freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102a888).
+   Evidence: 0x0102a84c - 0x0102a88c (`str r2, [r0]`, the loop `str r3, [ip, #4]` with `cmp r2, #0x1d` /
+   `blt`, `str r2, [r0]`, `str r3, [r0, #0x78]`, `cmp r1, #0` / `bne 0x0102990c`; the literals 0x0102a890 /
+   0x0102a894). Verified against the binary under emulation (unicorn, callees stubbed): 4,000 cases with
+   the other six, the same. */
 void swvFactoryTable_Destroy(uint8 *table,int32 deleting)
 
 {
@@ -38943,10 +38961,10 @@ uint32 adler32(uint32 adler,const uint8 *buf,uint32 len)
 /* Constructor for class 1 (AnimationController): ISwerve_CreateObject(po, 1, ppObj) lands here with ppObj
    in r0. Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(1) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(1) makes the
    native object of internal object type 1 (SwerveObjectType). Evidence: 0x0102cdfc - 0x0102ce58 (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x1` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x1` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -38960,7 +38978,7 @@ int32 swv_Create_AnimationController(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(1);
+    native = swvFactory_New(1);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -39197,10 +39215,10 @@ int32 swvAnimationController_SetWeight(ISwerveObject *po,uint32 weight)
 /* Constructor for class 2 (AnimationTrack): ISwerve_CreateObject(po, 2, ppObj) lands here with ppObj in
    r0. Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(2) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(2) makes the
    native object of internal object type 2 (SwerveObjectType). Evidence: 0x0102d160 - 0x0102d1bc (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x2` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x2` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -39214,7 +39232,7 @@ int32 swv_Create_AnimationTrack(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(2);
+    native = swvFactory_New(2);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -39401,10 +39419,10 @@ void swvAnimationTrack_SetController(ISwerveObject *po,ISwerveObject *pControlle
 /* Constructor for class 3 (Appearance): ISwerve_CreateObject(po, 3, ppObj) lands here with ppObj in r0.
    Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(3) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(3) makes the
    native object of internal object type 3 (SwerveObjectType). Evidence: 0x0102d3cc - 0x0102d428 (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x3` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x3` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -39418,7 +39436,7 @@ int32 swv_Create_Appearance(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(3);
+    native = swvFactory_New(3);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -39925,10 +39943,10 @@ int32 swvM3GReader_HasExternalReferences(const uint8 *reader)
 /* Constructor for class 4 (Background): ISwerve_CreateObject(po, 4, ppObj) lands here with ppObj in r0.
    Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(4) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(4) makes the
    native object of internal object type 4 (SwerveObjectType). Evidence: 0x0102da7c - 0x0102dad8 (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x4` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x4` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -39942,7 +39960,7 @@ int32 swv_Create_Background(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(4);
+    native = swvFactory_New(4);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -40352,10 +40370,10 @@ int32 swv_GrowCapacity(int32 needed,int32 capacity)
 /* Constructor for class 5 (Camera): ISwerve_CreateObject(po, 5, ppObj) lands here with ppObj in r0.
    Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(5) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(5) makes the
    native object of internal object type 5 (SwerveObjectType). Evidence: 0x0102e00c - 0x0102e068 (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x5` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x5` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -40369,7 +40387,7 @@ int32 swv_Create_Camera(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(5);
+    native = swvFactory_New(5);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -40637,10 +40655,10 @@ LAB_0102e3a4:
 /* Constructor for class 6 (CompositingMode): ISwerve_CreateObject(po, 6, ppObj) lands here with ppObj in
    r0. Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(6) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(6) makes the
    native object of internal object type 6 (SwerveObjectType). Evidence: 0x0102e44c - 0x0102e4a8 (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x6` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x6` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -40654,7 +40672,7 @@ int32 swv_Create_CompositingMode(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(6);
+    native = swvFactory_New(6);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -41048,10 +41066,10 @@ bool FUN_0102e968(int *param_1,undefined4 param_2,undefined4 param_3)
 /* Constructor for class 7 (Fog): ISwerve_CreateObject(po, 7, ppObj) lands here with ppObj in r0. Creates
    the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(7) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(7) makes the
    native object of internal object type 7 (SwerveObjectType). Evidence: 0x0102e9e0 - 0x0102ea3c (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x7` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x7` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -41065,7 +41083,7 @@ int32 swv_Create_Fog(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(7);
+    native = swvFactory_New(7);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -42162,60 +42180,86 @@ int thunk_FUN_01009ad0(void)
   return 0;
 }
 
-/* ==== 0x0102F514  (file offset 0x2F514)  FUN_0102f514 ================================================ */
-/* WARNING: Removing unreachable block (ram,0x01019f18) */
-/* WARNING: Removing unreachable block (ram,0x01019f1c) */
-
-void FUN_0102f514(undefined4 param_1)
+/* ==== 0x0102F514  (file offset 0x2F514)  swvFactoryTable_RegisterTypes =============================== */
+/* GUESS: name. Registers the "new" routines of the M3G object types (swvFactoryTable_Register): those of
+   the M3G file format's types 1 .. 0x16 (AnimationController .. World), 0x1a (swvRayIntersection_New) and
+   0x1b (GUESS: engine types past the file format's), and last 0xff, the external reference
+   (swvExternalReference_New, a tail jump; Ghidra had written that last call inline). Each routine's
+   address is PC-relative. Evidence: 0x0102f514 - 0x0102f70c (`mov r4, r0`, for each type `ldr r2, [pc,
+   #..]` / `add r2, pc, r2` / `mov r1, #type` / `bl 0x01019f00`, the last `mov r1, #0xff` / `b 0x01019f00`;
+   the literals from 0x0102f710). Verified against the binary under emulation (unicorn, callees stubbed):
+   4,000 cases with the others of its round, the same. */
+void swvFactoryTable_RegisterTypes(uint8 *table)
 
 {
-  int *piVar1;
-  int iVar2;
-  
-  FUN_01019f00(param_1,1,ADDRESS_OF_FUNCTION_0100eac8_OFFSET + 0x102f528);
-  FUN_01019f00(param_1,2,ADDRESS_OF_FUNCTION_0100e96c_OFFSET + 0x102f538);
-  FUN_01019f00(param_1,3,ADDRESS_OF_FUNCTION_0100e700_OFFSET + 0x102f54c);
-  FUN_01019f00(param_1,4,ADDRESS_OF_FUNCTION_0100e724_OFFSET + 0x102f560);
-  FUN_01019f00(param_1,5,ADDRESS_OF_FUNCTION_0100ec1c_OFFSET + 0x102f574);
-  FUN_01019f00(param_1,6,ADDRESS_OF_FUNCTION_0100e990_OFFSET + 0x102f588);
-  FUN_01019f00(param_1,7,ADDRESS_OF_FUNCTION_0100eaec_OFFSET + 0x102f59c);
-  FUN_01019f00(param_1,9,ADDRESS_OF_FUNCTION_0100eb58_OFFSET + 0x102f5b0);
-  FUN_01019f00(param_1,8,ADDRESS_OF_FUNCTION_0100e7ec_OFFSET + 0x102f5c4);
-  FUN_01019f00(param_1,10,ADDRESS_OF_FUNCTION_0100e5b0_OFFSET + 0x102f5d8);
-  FUN_01019f00(param_1,0x13,ADDRESS_OF_FUNCTION_0100ea80_OFFSET + 0x102f5ec);
-  FUN_01019f00(param_1,0xc,ADDRESS_OF_FUNCTION_0100eb7c_OFFSET + 0x102f600);
-  FUN_01019f00(param_1,0xd,ADDRESS_OF_FUNCTION_0100e5d4_OFFSET + 0x102f614);
-  FUN_01019f00(param_1,0xe,ADDRESS_OF_FUNCTION_0100eb10_OFFSET + 0x102f628);
-  FUN_01019f00(param_1,0xf,ADDRESS_OF_FUNCTION_0100e924_OFFSET + 0x102f63c);
-  FUN_01019f00(param_1,0x1a,ADDRESS_OF_swvRayIntersection_New_OFFSET + 0x102f650);
-  FUN_01019f00(param_1,0x10,ADDRESS_OF_FUNCTION_0100e810_OFFSET + 0x102f664);
-  FUN_01019f00(param_1,0x12,ADDRESS_OF_FUNCTION_0100ec40_OFFSET + 0x102f678);
-  FUN_01019f00(param_1,0x11,ADDRESS_OF_FUNCTION_0100e6b8_OFFSET + 0x102f68c);
-  FUN_01019f00(param_1,0x1b,ADDRESS_OF_FUNCTION_0100e6dc_OFFSET + 0x102f6a0);
-  FUN_01019f00(param_1,0xb,ADDRESS_OF_FUNCTION_0100eaa4_OFFSET + 0x102f6b4);
-  FUN_01019f00(param_1,0x14,ADDRESS_OF_FUNCTION_0100e900_OFFSET + 0x102f6c8);
-  FUN_01019f00(param_1,0x15,ADDRESS_OF_FUNCTION_0100e948_OFFSET + 0x102f6dc);
-  FUN_01019f00(param_1,0x16,ADDRESS_OF_FUNCTION_0100ebf8_OFFSET + 0x102f6f0);
-  iVar2 = ADDRESS_OF_swvExternalReference_New_OFFSET + 0x102f704;
-  piVar1 = (int *)swv_EngineState(param_1);
-  *(int *)(*piVar1 + 0x78) = iVar2;
-  return;
+  swvFactoryTable_Register(table,0x1,ADDRESS_OF_FUNCTION_0100eac8_OFFSET + 0x102f528);
+  swvFactoryTable_Register(table,0x2,ADDRESS_OF_FUNCTION_0100e96c_OFFSET + 0x102f538);
+  swvFactoryTable_Register(table,0x3,ADDRESS_OF_FUNCTION_0100e700_OFFSET + 0x102f54c);
+  swvFactoryTable_Register(table,0x4,ADDRESS_OF_FUNCTION_0100e724_OFFSET + 0x102f560);
+  swvFactoryTable_Register(table,0x5,ADDRESS_OF_FUNCTION_0100ec1c_OFFSET + 0x102f574);
+  swvFactoryTable_Register(table,0x6,ADDRESS_OF_FUNCTION_0100e990_OFFSET + 0x102f588);
+  swvFactoryTable_Register(table,0x7,ADDRESS_OF_FUNCTION_0100eaec_OFFSET + 0x102f59c);
+  swvFactoryTable_Register(table,0x9,ADDRESS_OF_FUNCTION_0100eb58_OFFSET + 0x102f5b0);
+  swvFactoryTable_Register(table,0x8,ADDRESS_OF_FUNCTION_0100e7ec_OFFSET + 0x102f5c4);
+  swvFactoryTable_Register(table,0xa,ADDRESS_OF_FUNCTION_0100e5b0_OFFSET + 0x102f5d8);
+  swvFactoryTable_Register(table,0x13,ADDRESS_OF_FUNCTION_0100ea80_OFFSET + 0x102f5ec);
+  swvFactoryTable_Register(table,0xc,ADDRESS_OF_FUNCTION_0100eb7c_OFFSET + 0x102f600);
+  swvFactoryTable_Register(table,0xd,ADDRESS_OF_FUNCTION_0100e5d4_OFFSET + 0x102f614);
+  swvFactoryTable_Register(table,0xe,ADDRESS_OF_FUNCTION_0100eb10_OFFSET + 0x102f628);
+  swvFactoryTable_Register(table,0xf,ADDRESS_OF_FUNCTION_0100e924_OFFSET + 0x102f63c);
+  swvFactoryTable_Register(table,0x1a,ADDRESS_OF_swvRayIntersection_New_OFFSET + 0x102f650);
+  swvFactoryTable_Register(table,0x10,ADDRESS_OF_FUNCTION_0100e810_OFFSET + 0x102f664);
+  swvFactoryTable_Register(table,0x12,ADDRESS_OF_FUNCTION_0100ec40_OFFSET + 0x102f678);
+  swvFactoryTable_Register(table,0x11,ADDRESS_OF_FUNCTION_0100e6b8_OFFSET + 0x102f68c);
+  swvFactoryTable_Register(table,0x1b,ADDRESS_OF_FUNCTION_0100e6dc_OFFSET + 0x102f6a0);
+  swvFactoryTable_Register(table,0xb,ADDRESS_OF_FUNCTION_0100eaa4_OFFSET + 0x102f6b4);
+  swvFactoryTable_Register(table,0x14,ADDRESS_OF_FUNCTION_0100e900_OFFSET + 0x102f6c8);
+  swvFactoryTable_Register(table,0x15,ADDRESS_OF_FUNCTION_0100e948_OFFSET + 0x102f6dc);
+  swvFactoryTable_Register(table,0x16,ADDRESS_OF_FUNCTION_0100ebf8_OFFSET + 0x102f6f0);
+  swvFactoryTable_Register(table,0xff,ADDRESS_OF_swvExternalReference_New_OFFSET + 0x102f704);
 }
 
-/* ==== 0x0102F774  (file offset 0x2F774)  FUN_0102f774 ================================================ */
-/* WARNING: Removing unreachable block (ram,0x01019f20) */
-
-void FUN_0102f774(undefined4 param_1)
+/* ==== 0x0102F774  (file offset 0x2F774)  swvFactoryTable_RegisterExtraTypes ========================== */
+/* GUESS: name. Registers the "new" routines of the M3G object types 0x17 (FUN_0100e798) and 0x18
+   (FUN_0100e63c, the DepthImage) past the file format's (swvFactoryTable_Register, the second a tail jump;
+   Ghidra had written it inline). Evidence: 0x0102f774 - 0x0102f7a0 (`ldr r2, [pc, #0x20]` / `add r2, pc,
+   r2` / `mov r1, #0x17` / `bl 0x01019f00`, `ldr r2, [pc, #0x14]` / `add r2, pc, r2` / `mov r1, #0x18` / `b
+   0x01019f00`; the literals 0x0102f7a4 / 0x0102f7a8). Verified against the binary under emulation
+   (unicorn, callees stubbed): 4,000 cases with the others of its round, the same. */
+void swvFactoryTable_RegisterExtraTypes(uint8 *table)
 
 {
-  int *piVar1;
-  int iVar2;
-  
-  FUN_01019f00(param_1,0x17,ADDRESS_OF_FUNCTION_0100e798_OFFSET + 0x102f788);
-  iVar2 = ADDRESS_OF_FUNCTION_0100e63c_OFFSET + 0x102f798;
-  piVar1 = (int *)swv_EngineState(param_1);
-  *(int *)(*piVar1 + 100) = iVar2;
-  return;
+  swvFactoryTable_Register(table,0x17,ADDRESS_OF_FUNCTION_0100e798_OFFSET + 0x102f788);
+  swvFactoryTable_Register(table,0x18,ADDRESS_OF_FUNCTION_0100e63c_OFFSET + 0x102f798);
+}
+
+/* ==== 0x0102F7AC  (file offset 0x2F7AC)  swvFactoryTable_RegisterNone ================================ */
+/* A routine Ghidra has no function for, and which swv21brew.c lacked until now
+   (CreateHandWrittenFunctions.java makes it), reached only by swvFactoryTable_RegisterAll's tail jump.
+   GUESS: name. Empty (a `bx lr`): a registration step with nothing in it in this build (GUESS: a group of
+   types compiled out); table is not read. Evidence: 0x0102f7ac (`bx lr`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 4,000 cases with the others of its round, the same. */
+void swvFactoryTable_RegisterNone(uint8 *table)
+
+{
+}
+
+/* ==== 0x0102F7B0  (file offset 0x2F7B0)  swvFactoryTable_RegisterAll ================================= */
+/* A routine Ghidra has no function for, and which swv21brew.c lacked until now
+   (CreateHandWrittenFunctions.java makes it), reached only by swvFactoryTable_Init's tail jump. GUESS:
+   name. Fills the type factory table: type 0 (the M3G header, no object) set to 0, then
+   swvFactoryTable_RegisterTypes, swvFactoryTable_RegisterExtraTypes and swvFactoryTable_RegisterNone (a
+   tail jump), each given the table. Evidence: 0x0102f7b0 - 0x0102f7dc (`mov r4, r0` / `mov r2, #0` / `mov
+   r1, #0` / `bl 0x01019f00`, `mov r0, r4` / `bl 0x0102f514`, `mov r0, r4` / `bl 0x0102f774`, `mov r0, r4`
+   / `pop {r4, lr}` / `b 0x0102f7ac`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 4,000 cases with the others of its round, the same. */
+void swvFactoryTable_RegisterAll(uint8 *table)
+
+{
+  swvFactoryTable_Register(table,0,0);
+  swvFactoryTable_RegisterTypes(table);
+  swvFactoryTable_RegisterExtraTypes(table);
+  swvFactoryTable_RegisterNone(table);
 }
 
 /* ==== 0x0102F7E0  (file offset 0x2F7E0)  swv_Throw =================================================== */
@@ -42967,10 +43011,10 @@ int32 swvGroup_AddChild(ISwerveObject *po,ISwerveObject *pChild)
 /* Constructor for class 9 (Group): ISwerve_CreateObject(po, 9, ppObj) lands here with ppObj in r0. Creates
    the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(9) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(9) makes the
    native object of internal object type 9 (SwerveObjectType). Evidence: 0x0103028c - 0x010302e8 (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x9` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x9` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -42984,7 +43028,7 @@ int32 swv_Create_Group(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(9);
+    native = swvFactory_New(9);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -43382,10 +43426,10 @@ int32 huft_build(uint32 *b,uint32 n,uint32 s,const uint32 *d,const uint32 *e,inf
 /* Constructor for class 10 (Image2D): ISwerve_CreateObject(po, 10, ppObj) lands here with ppObj in r0.
    Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(10) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(10) makes the
    native object of internal object type 10 (SwerveObjectType). Evidence: 0x01030a4c - 0x01030aa8 (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0xa` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0xa` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -43399,7 +43443,7 @@ int32 swv_Create_Image2D(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(10);
+    native = swvFactory_New(10);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -45095,10 +45139,10 @@ int32 inflate_trees_fixed(uint32 *bl,uint32 *bd,inflate_huft **tl,inflate_huft *
 /* Constructor for class 12 (KeyframeSequence): ISwerve_CreateObject(po, 12, ppObj) lands here with ppObj
    in r0. Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(19) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(19) makes the
    native object of internal object type 19 (SwerveObjectType). Evidence: 0x01032a60 - 0x01032abc (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x13` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x13` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -45112,7 +45156,7 @@ int32 swv_Create_KeyframeSequence(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(19);
+    native = swvFactory_New(19);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -45353,10 +45397,10 @@ int32 swvKeyframeSequence_SetValidRange(ISwerveObject *po,int32 first,int32 last
 /* Constructor for class 13 (Light): ISwerve_CreateObject(po, 13, ppObj) lands here with ppObj in r0.
    Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(12) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(12) makes the
    native object of internal object type 12 (SwerveObjectType). Evidence: 0x01032df8 - 0x01032e54 (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0xc` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0xc` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -45370,7 +45414,7 @@ int32 swv_Create_Light(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(12);
+    native = swvFactory_New(12);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -46165,10 +46209,10 @@ uint32 *swvTransformable_GetCompositeMatrix(uint8 *transformable)
 /* Constructor for class 15 (Material): ISwerve_CreateObject(po, 15, ppObj) lands here with ppObj in r0.
    Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(13) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(13) makes the
    native object of internal object type 13 (SwerveObjectType). Evidence: 0x010339c4 - 0x01033a20 (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0xd` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0xd` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -46182,7 +46226,7 @@ int32 swv_Create_Material(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(13);
+    native = swvFactory_New(13);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -46356,10 +46400,10 @@ void swvMaterial_SetVertexColorTrackingEnable(ISwerveObject *po,int32 enable)
 /* Constructor for class 16 (Mesh): ISwerve_CreateObject(po, 16, ppObj) lands here with ppObj in r0.
    Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(14) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(14) makes the
    native object of internal object type 14 (SwerveObjectType). Evidence: 0x01033c6c - 0x01033cc8 (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0xe` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0xe` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -46373,7 +46417,7 @@ int32 swv_Create_Mesh(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(14);
+    native = swvFactory_New(14);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -46717,10 +46761,10 @@ int32 swvMesh_SetAppearance(ISwerveObject *po,int32 index,ISwerveObject *appeara
 /* Constructor for class 17 (MorphingMesh): ISwerve_CreateObject(po, 17, ppObj) lands here with ppObj in
    r0. Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(15) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(15) makes the
    native object of internal object type 15 (SwerveObjectType). Evidence: 0x01034200 - 0x0103425c (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0xf` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0xf` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -46734,7 +46778,7 @@ int32 swv_Create_MorphingMesh(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(15);
+    native = swvFactory_New(15);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -50171,10 +50215,10 @@ void png_zfree(void *png_ptr,void *ptr)
 /* Constructor for class 20 (PolygonMode): ISwerve_CreateObject(po, 20, ppObj) lands here with ppObj in r0.
    Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(8) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(8) makes the
    native object of internal object type 8 (SwerveObjectType). Evidence: 0x01037f40 - 0x01037f9c (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x8` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x8` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -50188,7 +50232,7 @@ int32 swv_Create_PolygonMode(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(8);
+    native = swvFactory_New(8);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -50457,10 +50501,10 @@ void swvCleanupFrame_Append(uint8 *frame,const uint32 *slot)
 /* Constructor for class 21 (RayIntersection): ISwerve_CreateObject(po, 21, ppObj) lands here with ppObj in
    r0. Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(26) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(26) makes the
    native object of internal object type 26 (SwerveObjectType). Evidence: 0x010382e0 - 0x0103833c (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x1a` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x1a` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -50474,7 +50518,7 @@ int32 swv_Create_RayIntersection(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(26);
+    native = swvFactory_New(26);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -50897,10 +50941,10 @@ int32 swvSkinnedMesh_AddTransform(ISwerveObject *po,ISwerveObject *bone,int32 we
 /* Constructor for class 22 (SkinnedMesh): ISwerve_CreateObject(po, 22, ppObj) lands here with ppObj in r0.
    Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(16) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(16) makes the
    native object of internal object type 16 (SwerveObjectType). Evidence: 0x01038818 - 0x01038874 (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x10` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x10` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -50914,7 +50958,7 @@ int32 swv_Create_SkinnedMesh(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(16);
+    native = swvFactory_New(16);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -51153,10 +51197,10 @@ int32 swvSkinnedMesh_InitSingle(ISwerveObject *po,ISwerveObject *vertexBuffer,IS
 /* Constructor for class 23 (Sprite3D): ISwerve_CreateObject(po, 23, ppObj) lands here with ppObj in r0.
    Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(18) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(18) makes the
    native object of internal object type 18 (SwerveObjectType). Evidence: 0x01038c2c - 0x01038c88 (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x12` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x12` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -51170,7 +51214,7 @@ int32 swv_Create_Sprite3D(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(18);
+    native = swvFactory_New(18);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -51597,10 +51641,10 @@ int32 swv_Abs(int32 value)
    ISwerve_CreateObject's switch (0x0102479c); the other ids follow JSR-184's alphabetical class order,
    proven by swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). Class 24 is an
    Image2D subclass with no JSR-184 name (JSR-184 1.1 has no class between Sprite3D and Texture2D): an RGB
-   image with a 16-bit depth plane (swv_types.h DepthImage; GUESS: the name). FUN_01009860(24) makes the
+   image with a 16-bit depth plane (swv_types.h DepthImage; GUESS: the name). swvFactory_New(24) makes the
    native object of internal object type 24 (SwerveObjectType). Evidence: 0x0103927c - 0x010392d8 (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x18` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x18` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -51614,7 +51658,7 @@ int32 swv_Create_DepthImage(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(24);
+    native = swvFactory_New(24);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -53160,10 +53204,10 @@ uint32 swv_JoinPath(const char *base,const char *path,char *out)
 /* Constructor for class 25 (Texture2D): ISwerve_CreateObject(po, 25, ppObj) lands here with ppObj in r0.
    Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(17) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(17) makes the
    native object of internal object type 17 (SwerveObjectType). Evidence: 0x0103b200 - 0x0103b25c (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x11` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x11` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -53177,7 +53221,7 @@ int32 swv_Create_Texture2D(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(17);
+    native = swvFactory_New(17);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -53510,10 +53554,10 @@ int32 swvTexture2D_SetWrapping(ISwerveObject *po,int32 wrapS,int32 wrapT)
 /* Constructor for class 26 (Transform): ISwerve_CreateObject(po, 26, ppObj) lands here with ppObj in r0.
    Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(27) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(27) makes the
    native object of internal object type 27 (SwerveObjectType). Evidence: 0x0103b68c - 0x0103b6e8 (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x1b` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x1b` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -53527,7 +53571,7 @@ int32 swv_Create_Transform(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(27);
+    native = swvFactory_New(27);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -54586,10 +54630,10 @@ int32 swvTransformable_Translate(ISwerveObject *po,const uint32 *xyz)
 /* Constructor for class 28 (TriangleStripArray): ISwerve_CreateObject(po, 28, ppObj) lands here with ppObj
    in r0. Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(11) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(11) makes the
    native object of internal object type 11 (SwerveObjectType). Evidence: 0x0103c81c - 0x0103c878 (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0xb` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0xb` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -54603,7 +54647,7 @@ int32 swv_Create_TriangleStripArray(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(11);
+    native = swvFactory_New(11);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -54704,10 +54748,10 @@ int32 swvTriangleStripArray_InitImplicit(ISwerveObject *po,int32 firstIndex,int3
 /* Constructor for class 29 (VertexArray): ISwerve_CreateObject(po, 29, ppObj) lands here with ppObj in r0.
    Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(20) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(20) makes the
    native object of internal object type 20 (SwerveObjectType). Evidence: 0x0103c9c4 - 0x0103ca20 (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x14` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x14` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -54721,7 +54765,7 @@ int32 swv_Create_VertexArray(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(20);
+    native = swvFactory_New(20);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -54860,10 +54904,10 @@ int32 swvVertexArray_SetBytes(ISwerveObject *po,int32 firstVertex,int32 numVerti
 /* Constructor for class 30 (VertexBuffer): ISwerve_CreateObject(po, 30, ppObj) lands here with ppObj in
    r0. Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(21) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(21) makes the
    native object of internal object type 21 (SwerveObjectType). Evidence: 0x0103cc48 - 0x0103cca4 (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x15` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x15` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -54877,7 +54921,7 @@ int32 swv_Create_VertexBuffer(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(21);
+    native = swvFactory_New(21);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);
@@ -55242,10 +55286,10 @@ int32 swvVertexBuffer_SetTexCoords(ISwerveObject *po,uint32 index,ISwerveObject 
 /* Constructor for class 31 (World): ISwerve_CreateObject(po, 31, ppObj) lands here with ppObj in r0.
    Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
    ISwerve_CreateObject's switch (0x0102479c); class name from the JSR-184 alphabetical numbering proven by
-   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). FUN_01009860(22) makes the
+   swvObj_QueryInterface's hierarchy table (see swv_types.h SwerveClassId). swvFactory_New(22) makes the
    native object of internal object type 22 (SwerveObjectType). Evidence: 0x0103d18c - 0x0103d1e8 (the
    0x88-byte frame, `sub sp, sp, #0x88`, passed in r0 to swv_TryPush and its result to swv_setjmp, `cmp r0,
-   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x16` / `bl` FUN_01009860, `addne r0, r0, #4` (the
+   #0` / `bne`; on 0 swv_TryArm(frame), `mov r0, #0x16` / `bl` swvFactory_New, `addne r0, r0, #4` (the
    object's +4 part, the one swv_WrapObject takes), `mov r1, r4` ppObj, the result kept over swv_TryPop;
    else swv_ErrorToResult(r0, the swv_setjmp result). Ghidra had dropped the swv_TryPush and
    swv_ErrorToResult arguments.) */
@@ -55259,7 +55303,7 @@ int32 swv_Create_World(void **ppObj)
   result = swv_setjmp((uint32 *)swv_TryPush(frame));
   if (result == 0) {
     swv_TryArm(frame);
-    native = (uint8 *)FUN_01009860(22);
+    native = swvFactory_New(22);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,(ISwerveObject **)ppObj);

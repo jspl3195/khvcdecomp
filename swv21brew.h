@@ -495,6 +495,7 @@ void swvSkinnedMesh_InitValue(uint8 *mesh,uint8 *vertexBuffer,int32 submeshCount
 void swvVertexArray_InitValue(uint8 *array,int32 vertexCount,int32 componentCount,int32 componentSize);   /* 0x01008144 GUESS: name, see swv21brew.c */
 void swvMorphingMesh_InitSingleValue(uint8 *mesh,uint8 *vertexBuffer,uint32 targetCount,uint8 **targets,uint8 *indexBuffer,uint8 *appearance);   /* 0x01008184 GUESS: name, see swv21brew.c */
 void swvMorphingMesh_InitValue(uint8 *mesh,uint8 *vertexBuffer,int32 targetCount,uint8 **targets, int32 submeshCount,uint8 **indexBuffers,int32 appearanceCount,uint8 **appearances);   /* 0x010081EC GUESS: name, see swv21brew.c */
+void swvFactoryTable_Init(uint8 *table);   /* 0x010082CC no Ghidra function; GUESS: name, see swv21brew.c */
 void FUN_010082f0(int param_1,int param_2,undefined4 param_3);
 uint32 swvSectionZlib_Init(uint8 *section,void *sink);
 void swvKeyframeSequence_Construct(SwvKeyframeSequence *sequence,int32 keyframeCount,int32 componentCount,int32 interpolation);   /* 0x01008398 GUESS: name, see swv21brew.c */
@@ -506,8 +507,8 @@ void swvAlignmentTracker_SetReference(uint8 *tracker,uint8 *reference);   /* 0x0
 void swvVertexStageEntryArray_Move(uint8 *array,uint8 *source,uint8 *destination,int32 count);   /* 0x01008C54 GUESS: name, see swv21brew.c */
 int FUN_01009638(int param_1,int param_2);
 void swvRenderer_CopyDepthImage(uint8 *renderer,int32 x,int32 y,int32 width,int32 height,int32 u,int32 v,int32 du,int32 dv,int32 stride,int32 imageWidth,int32 imageHeight);   /* 0x0100973C GUESS: name, see swv21brew.c */
-void FUN_01009860(int param_1);
-int * FUN_010098fc(void);
+uint8 *swvFactory_New(int32 type);   /* 0x01009860 GUESS: name, see swv21brew.c */
+void swvFactoryTable_Create(void);   /* 0x010098FC GUESS: name, see swv21brew.c */
 uint8 *swvSection_CreateStored(void *sink);
 uint8 *swvSection_CreateZlib(void *sink);
 void swvPick_NewRecord(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);   /* 0x01009A04 GUESS: name, see swv21brew.c */
@@ -516,7 +517,7 @@ uint8 *swvM3GReader_New(void);   /* 0x01009B80 GUESS: name, see swv21brew.c */
 int32 swvSectionZlib_Feed(uint8 *section,const uint8 *data,int32 length);
 void swvEngineState_FreeErrorFrames(void);   /* 0x01009C20 GUESS: name, see swv21brew.c */
 void swvEngineState_DestroyCleanupStack(void);   /* 0x01009C48 GUESS: name, see swv21brew.c */
-void swvEngineState_DestroyReaders(void);   /* 0x01009CB0 GUESS: name, see swv21brew.c */
+void swvEngineState_DestroyFactoryTable(void);   /* 0x01009CB0 GUESS: name, see swv21brew.c */
 void swvAlignmentTracker_Clear(uint8 *tracker);   /* 0x01009E54 GUESS: name, see swv21brew.c */
 uint * FUN_01009eac(int param_1,int param_2,int *param_3);
 void FUN_0100a02c(int param_1,int param_2);
@@ -775,7 +776,7 @@ undefined1 FUN_01019bd4(int param_1);
 void swvWorld_CollectLights(uint8 *world,uint8 *node);   /* 0x01019C10 GUESS: name, see swv21brew.c */
 void swvCamera_UpdateProjection(int param_1,int param_2);   /* 0x01019CC0 GUESS: name, see swv21brew.c */
 void swvAlignment_Register(uint8 *node);   /* 0x01019EBC GUESS: name, see swv21brew.c */
-void FUN_01019f00(undefined4 param_1,int param_2,undefined4 param_3);
+void swvFactoryTable_Register(uint8 *table,int32 type,uint32 create);   /* 0x01019F00 GUESS: name, see swv21brew.c */
 void swvAlignment_Unregister(uint8 *node);   /* 0x01019F54 GUESS: name, see swv21brew.c */
 void swvObject3D_RemoveAnimationTrackValue(uint8 *object,const uint8 *track);   /* 0x0101A010 JSR-184 1.1, see swv21brew.c */
 void swvGroup_RemoveChildValue(uint8 *group,uint8 *child);   /* 0x0101A104 JSR-184 1.1, see swv21brew.c */
@@ -1231,8 +1232,10 @@ uint FUN_0102f264(undefined4 param_1);
 uint FUN_0102f3e4(int param_1);
 int32 swv_ReciprocalShifted(int32 value,int32 shift);   /* 0x0102F468 GUESS: name, see swv21brew.c */
 int thunk_FUN_01009ad0(void);
-void FUN_0102f514(undefined4 param_1);
-void FUN_0102f774(undefined4 param_1);
+void swvFactoryTable_RegisterTypes(uint8 *table);   /* 0x0102F514 GUESS: name, see swv21brew.c */
+void swvFactoryTable_RegisterExtraTypes(uint8 *table);   /* 0x0102F774 GUESS: name, see swv21brew.c */
+void swvFactoryTable_RegisterNone(uint8 *table);   /* 0x0102F7AC no Ghidra function; GUESS: name, see swv21brew.c */
+void swvFactoryTable_RegisterAll(uint8 *table);   /* 0x0102F7B0 no Ghidra function; GUESS: name, see swv21brew.c */
 int32 swv_Throw(int32 error);   /* 0x0102F7E0 GUESS: name, see swv21brew.c */
 int32 swvGraphics3D_AddLight(ISwerveObject *po,ISwerveObject *pLight,ISwerveObject *pTransform,int32 *pIndex);   /* 0x0102F7F8 JSR-184 1.1, see swv21brew.c */
 int32 swvGraphics3D_Clear(ISwerveObject *po,ISwerveObject *pBackground);   /* 0x0102F898 JSR-184 1.1, see swv21brew.c */
