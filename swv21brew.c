@@ -11701,30 +11701,20 @@ void *swvObject3D_AnimationTrack(const uint8 *object,int32 index)
   return (*(void **const *)(*(const uint8 *const *)(object + 0x10) + 4))[index];
 }
 
-/* ==== 0x0100F1C8  (file offset 0x0F1C8)  FUN_0100f1c8 ================================================ */
-undefined4 FUN_0100f1c8(int param_1,int param_2)
+/* ==== 0x0100F1C8  (file offset 0x0F1C8)  swvMesh_AppearanceValue ===================================== */
+/* GUESS: name. A native Mesh's index-th submesh Appearance (JSR-184 1.1, Mesh.getAppearance(int)): error
+   -1101 (IndexOutOfBoundsException, swv_Throw) unless 0 <= index < the submesh count (+0xa4); then the
+   appearances' table (+0xa0) entry (NULL when it has none). Called by swvMesh_GetAppearance,
+   swvRenderer_CollectNode, swvRenderer_DrawRenderList and FUN_01015ce8. Evidence: 0x0100f1c8 - 0x0100f1f4
+   (`cmp r1, #0` / `ldrge r0, [r5, #0xa4]` / `cmpge r0, r4` / `ldrle r0` -1101 / `blle 0x0102f7e0`, `ldr
+   r0, [r5, #0xa0]` / `add r0, r0, r4, lsl #2`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
+uint8 *swvMesh_AppearanceValue(const uint8 *mesh,int32 index)
 
 {
-  int iVar1;
-  int iVar2;
-  bool bVar3;
-  bool bVar4;
-  
-  bVar3 = -1 < param_2;
-  bVar4 = param_2 == 0;
-  iVar1 = param_1;
-  if (bVar3) {
-    iVar1 = *(int *)(param_1 + 0xa4);
-    bVar4 = iVar1 == param_2;
-  }
-  iVar2 = iVar1;
-  if (bVar4 || (!bVar3 || iVar1 < param_2)) {
-    iVar2 = INTEGER_MINUS_1101;
-  }
-  if (bVar4 || (!bVar3 || iVar1 < param_2)) {
-    swv_Throw(iVar2);
-  }
-  return *(undefined4 *)(*(int *)(param_1 + 0xa0) + param_2 * 4);
+  if (index < 0 || *(int32 *)(mesh + 0xa4) <= index)
+    swv_Throw(INTEGER_MINUS_1101);
+  return (*(uint8 ***)(mesh + 0xa0))[index];
 }
 
 /* ==== 0x0100F1FC  (file offset 0x0F1FC)  swv_QuaternionToAngleAxis =================================== */
@@ -12136,30 +12126,20 @@ int32 swvProceduralImage_Height(uint8 *image)
   return swvImage2D_Height(image);
 }
 
-/* ==== 0x0100F734  (file offset 0x0F734)  FUN_0100f734 ================================================ */
-undefined4 FUN_0100f734(int param_1,int param_2)
+/* ==== 0x0100F734  (file offset 0x0F734)  swvMesh_IndexBufferValue ==================================== */
+/* GUESS: name. A native Mesh's index-th submesh IndexBuffer (JSR-184 1.1, Mesh.getIndexBuffer(int)): error
+   -1101 (IndexOutOfBoundsException, swv_Throw) unless 0 <= index < the count (+0x94); then the index
+   buffers' table (+0x90) entry. Called by swvMesh_GetIndexBuffer, swvRenderer_CollectNode,
+   swvRenderer_DrawRenderList and FUN_01015ce8. Evidence: 0x0100f734 - 0x0100f760 (`cmp r1, #0` / `ldrge
+   r0, [r5, #0x94]` / `cmpge r0, r4` / `ldrle r0` -1101 / `blle 0x0102f7e0`, `ldr r0, [r5, #0x90]` / `add
+   r0, r0, r4, lsl #2`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases, the same. */
+uint8 *swvMesh_IndexBufferValue(const uint8 *mesh,int32 index)
 
 {
-  int iVar1;
-  int iVar2;
-  bool bVar3;
-  bool bVar4;
-  
-  bVar3 = -1 < param_2;
-  bVar4 = param_2 == 0;
-  iVar1 = param_1;
-  if (bVar3) {
-    iVar1 = *(int *)(param_1 + 0x94);
-    bVar4 = iVar1 == param_2;
-  }
-  iVar2 = iVar1;
-  if (bVar4 || (!bVar3 || iVar1 < param_2)) {
-    iVar2 = INTEGER_MINUS_1101;
-  }
-  if (bVar4 || (!bVar3 || iVar1 < param_2)) {
-    swv_Throw(iVar2);
-  }
-  return *(undefined4 *)(*(int *)(param_1 + 0x90) + param_2 * 4);
+  if (index < 0 || *(int32 *)(mesh + 0x94) <= index)
+    swv_Throw(INTEGER_MINUS_1101);
+  return (*(uint8 ***)(mesh + 0x90))[index];
 }
 
 /* ==== 0x0100F768  (file offset 0x0F768)  swv_ErrorFramesIfAny ======================================== */
@@ -12323,21 +12303,24 @@ uint32 *swvTransformable_CompositeMatrix(uint8 *transformable)
   return (uint32 *)(*(uint8 **)(transformable + 0x20) + 0x2c);
 }
 
-/* ==== 0x0100F910  (file offset 0x0F910)  FUN_0100f910 ================================================ */
-int FUN_0100f910(int param_1)
+/* ==== 0x0100F910  (file offset 0x0F910)  swvCamera_ProjectionMatrix ================================== */
+/* GUESS: name. A Camera's projection matrix (+0x94, 16 floats), brought up to date
+   (swvCamera_UpdateProjection) first; error -1000 (ArithmeticException, swv_Throw) when |far - near|
+   (+0xe8, +0xe4) is at most 0x377BA882 (about 1.5e-5), as swvCamera_GetProjectionTransformValue tests
+   (JSR-184 1.1, Camera.getProjection: near == far). Only swvGroup_PickCameraValue calls it, for the
+   inverse projection of the pick ray. Evidence: 0x0100f910 - 0x0100f944 (`bl 0x0103f064` / `bic r0, r0,
+   #0x80000000` / `bl 0x0103f534` / `ldrls r0` -1000 / `blls 0x0102f7e0`, `bl 0x01019cc0`, `add r0, r4,
+   #0x94`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
+   same. */
+uint32 *swvCamera_ProjectionMatrix(uint8 *camera)
 
 {
-  uint uVar1;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  
-  uVar1 = swv_fsub(*(undefined4 *)(param_1 + 0xe8),*(undefined4 *)(param_1 + 0xe4));
-  swv_fcmp_b(uVar1 & 0x7fffffff,WORD_HEXADECIMAL_377BA882);
-  if (!(bool)in_CY || (bool)in_ZR) {
+  uint32 span = swv_fsub(*(uint32 *)(camera + 0xe8),*(uint32 *)(camera + 0xe4)) & 0x7fffffff;
+
+  if ((swv_fcmp_b(span,WORD_HEXADECIMAL_377BA882), FLOAT_LE(span,WORD_HEXADECIMAL_377BA882)))
     swv_Throw(INTEGER_MINUS_1000);
-  }
-  swvCamera_UpdateProjection(param_1);
-  return param_1 + 0x94;
+  swvCamera_UpdateProjection((int)camera);
+  return (uint32 *)(camera + 0x94);
 }
 
 /* ==== 0x0100F950  (file offset 0x0F950)  swvNode_WorldMatrix ========================================= */
@@ -12377,12 +12360,16 @@ uint32 *swvNode_WorldMatrix(uint8 *node)
   return world;
 }
 
-/* ==== 0x0100F9E4  (file offset 0x0F9E4)  FUN_0100f9e4 ================================================ */
-int FUN_0100f9e4(int param_1)
+/* ==== 0x0100F9E4  (file offset 0x0F9E4)  swvCamera_UpdatedProjectionMatrix =========================== */
+/* GUESS: name. A Camera's projection matrix (+0x94) after swvCamera_UpdateProjection, without
+   swvCamera_ProjectionMatrix's near == far check. Only swvRenderer_BindCamera calls it. Evidence:
+   0x0100f9e4 - 0x0100f9f4 (`bl 0x01019cc0`, `add r0, r4, #0x94`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint32 *swvCamera_UpdatedProjectionMatrix(uint8 *camera)
 
 {
-  swvCamera_UpdateProjection();
-  return param_1 + 0x94;
+  swvCamera_UpdateProjection((int)camera);
+  return (uint32 *)(camera + 0x94);
 }
 
 /* ==== 0x0100F9F8  (file offset 0x0F9F8)  swvVertexArray_UpdateBounds ================================= */
@@ -17765,7 +17752,7 @@ void FUN_01015ce8(undefined4 param_1,int param_2,int *param_3)
         local_60 = auStack_110;
         local_5c = auStack_154;
         for (local_d8 = 0; local_d8 < local_68; local_d8 = local_d8 + 1) {
-          local_dc = FUN_0100f1c8(local_28,local_d8);
+          local_dc = (int)swvMesh_AppearanceValue((const uint8 *)local_28,local_d8);
           if (local_dc != 0) {
             if (*(int *)(local_dc + 0x28) == 0) {
               local_e0 = 0xc9;
@@ -17773,7 +17760,7 @@ void FUN_01015ce8(undefined4 param_1,int param_2,int *param_3)
             else {
               local_e0 = *(uint *)(*(int *)(local_dc + 0x28) + 0x1c) & 0x7ff;
             }
-            iVar2 = FUN_0100f734(local_28,local_d8);
+            iVar2 = (int)swvMesh_IndexBufferValue((const uint8 *)local_28,local_d8);
             if (*(uint *)(local_64 + 0x1c) <= *(uint *)(iVar2 + 0x1c)) {
               swv_Throw(INTEGER_MINUS_1300);
             }
@@ -18374,18 +18361,18 @@ int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const 
    graph (swvNode_SameSceneGraph; the spec: no scene graph path between camera and this Group); then the
    pick state (swvPickState_Get: +8 to swvArray_SetCount with 0, +0x30 the camera, +0x38 the scope) gets a
    ray through the viewport point (2x - 1, 1 - 2y) at depths -1 and 1 (+0x18 and +0x24, swv_Vec3Copy; the
-   spec's p and p' in NDC), by the inverse of the camera's matrix (FUN_0100f910, swv_Matrix4Copy,
-   swv_Matrix4Invert; GUESS: its projection, the spec's P inverse; FUN_010252f4 with w 1.0), error -1300
-   too when it cannot be inverted: differs from 1.1 (GUESS: 1.0 behaviour), whose ArithmeticException is
-   -1000 (the same r6, 0x01016f40); the group's picker (+0x88: FUN_01018018 before and after); the ray then
-   taken to the group (swvNode_TransformTo, camera to group, into a matrix whose flags word, +0x40, is
-   first set to 0x20: the binary keeps the point's three words in that matrix's last three, as here;
-   swv_Matrix4Classify, FUN_010257a8); the result record (swvPick_Record, +0x34; FUN_01021b7c with 0, +0x14
-   the distance FLT_MAX 0x7f7fffff) given the ray's start and far - near (swv_frsb;
-   swvRayIntersection_SetRay; the spec's origin p and direction p' - p); FUN_010166a4 the pick through the
-   group, FUN_01017120 twice; the result 1 for a hit (the record's +0xc), and then ri, when set, filled
-   from the record (FUN_01027a54(ri, record): r1 restored, Ghidra had dropped it; the spec leaves ri
-   unmodified on a miss), FUN_01021b7c on the record again. The same tail as the ray form
+   spec's p and p' in NDC), by the inverse of the camera's matrix (swvCamera_ProjectionMatrix,
+   swv_Matrix4Copy, swv_Matrix4Invert; GUESS: its projection, the spec's P inverse; FUN_010252f4 with w
+   1.0), error -1300 too when it cannot be inverted: differs from 1.1 (GUESS: 1.0 behaviour), whose
+   ArithmeticException is -1000 (the same r6, 0x01016f40); the group's picker (+0x88: FUN_01018018 before
+   and after); the ray then taken to the group (swvNode_TransformTo, camera to group, into a matrix whose
+   flags word, +0x40, is first set to 0x20: the binary keeps the point's three words in that matrix's last
+   three, as here; swv_Matrix4Classify, FUN_010257a8); the result record (swvPick_Record, +0x34;
+   FUN_01021b7c with 0, +0x14 the distance FLT_MAX 0x7f7fffff) given the ray's start and far - near
+   (swv_frsb; swvRayIntersection_SetRay; the spec's origin p and direction p' - p); FUN_010166a4 the pick
+   through the group, FUN_01017120 twice; the result 1 for a hit (the record's +0xc), and then ri, when
+   set, filled from the record (FUN_01027a54(ri, record): r1 restored, Ghidra had dropped it; the spec
+   leaves ri unmodified on a miss), FUN_01021b7c on the record again. The same tail as the ray form
    (swvGroup_PickRayValue, 0x01016D8C). Evidence: 0x01016ecc - 0x01017118 (`ldr r6, [0x101711c]` -1300 for
    both checks, `str r10, [r4, #0x30]` / `str r11, [r4, #0x38]`, `orr r0, r11, r11, lsl #0x8` -1.0 at sp +
    0x4c, `mov r0, #0x20` / `str r0, [sp, #0x4c]` then `add r2, sp, #0xc` / `bl 0x010048e4`, `sub r1, r11,
@@ -18411,7 +18398,7 @@ int32 swvGroup_PickCameraValue(uint8 *group,int32 scope,uint32 x,uint32 y,uint8 
   swvArray_SetCount((uint8 *)(state + 8),0);
   *(uint8 **)(state + 0x30) = camera;
   *(int32 *)(state + 0x38) = scope;
-  swv_Matrix4Copy(inverse,(undefined4)FUN_0100f910((int)camera));
+  swv_Matrix4Copy(inverse,swvCamera_ProjectionMatrix(camera));
   if (swv_Matrix4Invert(inverse) == 0)
     swv_Throw(INTEGER_MINUS_1300);
   pointX = swv_fmul(x,0x40000000);
@@ -20563,9 +20550,10 @@ void swvWorld_CollectLights(uint8 *world,uint8 *node)
    +0x8c cleared. One argument (Ghidra's param_2 is r1, loaded from +0x8c). Evidence: 0x01019cc0 -
    0x01019cdc (`ldr r0, [r0, #0x88]` / `cmp r0, #0x30` / `ldrne r1, [r4, #0x8c]` / `cmpne r1, #0` / `beq`).
    */
-void swvCamera_UpdateProjection(int param_1,int param_2)
+void swvCamera_UpdateProjection(int param_1)
 
 {
+  int param_2;
   int iVar1;
   undefined4 uVar2;
   undefined4 uVar3;
@@ -21064,30 +21052,30 @@ void swvGraphics3D_RenderSubmeshValue(uint8 *graphics,uint8 *vertices,uint8 *tri
    its children (+0x38, then each one's +0x34); a SkinnedMesh (16) first marks its moved bones
    (swvSkinnedMesh_MarkMovedBones) and adds its skeleton (+0x38) when it has one, then goes on as a Mesh
    (14) or MorphingMesh (15): when its scope (+0x2c) shares a bit with the camera's (renderer +0x108) and
-   it has a VertexBuffer (its vtable +0x2c), each submesh (+0x94 of them) with an Appearance (FUN_0100f1c8)
-   and an IndexBuffer (FUN_0100f734) is added by FUN_0100300c (renderer, node, submesh, blended, the
-   Appearance's layer +0x1c, and a counter on the stack starting at 0). A submesh is blended unless its
-   CompositingMode (the Appearance's +0x20, else the renderer's default +0x9a8) is REPLACE (0x44), or ALPHA
-   (0x40) with everything opaque: the alpha factor not below 1.0 (swv_fcmp_c, FLOAT_LT), the Material's
-   (+0x2c) diffuse colour (swvMaterial_Color, 0x800) alpha 0xff, no per-vertex RGBA colours (the
-   VertexBuffer's colour array +0x2c with vertices, +0x1c, and 4 components, +0x20) and else its default
-   colour's (+0x20) alpha 0xff, and neither texture unit's (+0x30, +0x34) image (+0x2c) in ALPHA,
-   LUMINANCE_ALPHA or RGBA format (0x60, 0x62, 0x64). The texture loop keeps an index check that cannot
-   fail (error -1101 for an index past 1; swv_Throw). A Sprite3D (18) in scope with an image (+0x98) and an
-   Appearance (+0x9c) is added as submesh 0, blended unless REPLACE. Cameras, Lights and other types add
-   nothing. Returns nothing. Ghidra had read the two float compares the wrong way round and dropped
-   FUN_0100300c's last two arguments. Evidence: 0x0101a514 - 0x0101a828 (`ldrb r0, [r1, #0x3d]` / `tst r0,
-   #1` / `popeq`, `str r0, [sp, #0x10]`, `ldr r5, [sb, #0x28]` / `bl 0x0103f428` / `beq` / `bl 0x0103f604`,
-   `blx r1` and the type compares 0x0101a578 - 0x0101a5bc, `bl 0x0101d598` / `blne 0x0101a514`, `ldr r0,
-   [sb, #0x2c]` / `ldr r1, [r6, #0x108]` / `tst`, `ldr r2, [r1, #0x2c]` / `blx r1`, `ldr r0, [sb, #0x94]`,
-   `bl 0x0100f1c8` / `bl 0x0100f734`, `ldreq r0, [r6, #0x9a8]`, `cmp r0, #0x44` / `cmp r0, #0x40`, `bl
-   0x0103f59c` / `movlo r5, #0`, `mov r1, #0x800` / `bl 0x0100f620` / `bics r0, r1, r0`, `ldr r1, [r0,
-   #0x2c]` / `ldrne r2, [r1, #0x1c]` / `cmpne r2, #0` / `ble` / `cmp r1, #4`, `ldr r0, [r0, #0x20]`, `cmp
-   r4, #2` / `blhs 0x0102f7e0`, `cmp r0, #0x60` / `cmpne r0, #0x62` / `cmpne r0, #0x64`, `str fp, [sp]` /
-   `bl 0x0100300c`, the Sprite3D's 0x0101a798 - 0x0101a7fc, the children 0x0101a804 - 0x0101a818, `str r0,
-   [r6, #0xc]`). Verified against the binary under emulation (unicorn, every callee stubbed, the recursion
-   too): 7,800 cases in twelve runs (the scripted node types, Appearances and VertexBuffers rotated between
-   runs), every call, its arguments and the stores the same, 0 mismatches. */
+   it has a VertexBuffer (its vtable +0x2c), each submesh (+0x94 of them) with an Appearance
+   (swvMesh_AppearanceValue) and an IndexBuffer (swvMesh_IndexBufferValue) is added by FUN_0100300c
+   (renderer, node, submesh, blended, the Appearance's layer +0x1c, and a counter on the stack starting at
+   0). A submesh is blended unless its CompositingMode (the Appearance's +0x20, else the renderer's default
+   +0x9a8) is REPLACE (0x44), or ALPHA (0x40) with everything opaque: the alpha factor not below 1.0
+   (swv_fcmp_c, FLOAT_LT), the Material's (+0x2c) diffuse colour (swvMaterial_Color, 0x800) alpha 0xff, no
+   per-vertex RGBA colours (the VertexBuffer's colour array +0x2c with vertices, +0x1c, and 4 components,
+   +0x20) and else its default colour's (+0x20) alpha 0xff, and neither texture unit's (+0x30, +0x34) image
+   (+0x2c) in ALPHA, LUMINANCE_ALPHA or RGBA format (0x60, 0x62, 0x64). The texture loop keeps an index
+   check that cannot fail (error -1101 for an index past 1; swv_Throw). A Sprite3D (18) in scope with an
+   image (+0x98) and an Appearance (+0x9c) is added as submesh 0, blended unless REPLACE. Cameras, Lights
+   and other types add nothing. Returns nothing. Ghidra had read the two float compares the wrong way round
+   and dropped FUN_0100300c's last two arguments. Evidence: 0x0101a514 - 0x0101a828 (`ldrb r0, [r1, #0x3d]`
+   / `tst r0, #1` / `popeq`, `str r0, [sp, #0x10]`, `ldr r5, [sb, #0x28]` / `bl 0x0103f428` / `beq` / `bl
+   0x0103f604`, `blx r1` and the type compares 0x0101a578 - 0x0101a5bc, `bl 0x0101d598` / `blne
+   0x0101a514`, `ldr r0, [sb, #0x2c]` / `ldr r1, [r6, #0x108]` / `tst`, `ldr r2, [r1, #0x2c]` / `blx r1`,
+   `ldr r0, [sb, #0x94]`, `bl 0x0100f1c8` / `bl 0x0100f734`, `ldreq r0, [r6, #0x9a8]`, `cmp r0, #0x44` /
+   `cmp r0, #0x40`, `bl 0x0103f59c` / `movlo r5, #0`, `mov r1, #0x800` / `bl 0x0100f620` / `bics r0, r1,
+   r0`, `ldr r1, [r0, #0x2c]` / `ldrne r2, [r1, #0x1c]` / `cmpne r2, #0` / `ble` / `cmp r1, #4`, `ldr r0,
+   [r0, #0x20]`, `cmp r4, #2` / `blhs 0x0102f7e0`, `cmp r0, #0x60` / `cmpne r0, #0x62` / `cmpne r0, #0x64`,
+   `str fp, [sp]` / `bl 0x0100300c`, the Sprite3D's 0x0101a798 - 0x0101a7fc, the children 0x0101a804 -
+   0x0101a818, `str r0, [r6, #0xc]`). Verified against the binary under emulation (unicorn, every callee
+   stubbed, the recursion too): 7,800 cases in twelve runs (the scripted node types, Appearances and
+   VertexBuffers rotated between runs), every call, its arguments and the stores the same, 0 mismatches. */
 void swvRenderer_CollectNode(uint8 *renderer,uint8 *node)
 
 {
@@ -21146,8 +21134,8 @@ void swvRenderer_CollectNode(uint8 *renderer,uint8 *node)
       added = 0;
       count = *(int32 *)(node + 0x94);
       for (index = 0; index < count; index++) {
-        appearance = (uint8 *)FUN_0100f1c8((int)node,index);
-        if (appearance == NULL || FUN_0100f734((int)node,index) == 0)
+        appearance = swvMesh_AppearanceValue(node,index);
+        if (appearance == NULL || swvMesh_IndexBufferValue(node,index) == 0)
           continue;
         compositing = *(uint8 **)(appearance + 0x20);
         if (compositing == NULL)
@@ -22014,28 +22002,29 @@ void FUN_0101a89c(int param_1,int param_2)
    walked from the head's next (+4) to an index 0, the list's items (+0x14) read again for each: the
    renderer's alpha factor (+0xc) set to the item's, and the node's type asked (its +4 object's engine
    vtable +4). A Mesh, MorphingMesh or SkinnedMesh (14, 15, 16): its VertexBuffer (its vtable +0x34) kept
-   at +0x36c, the item's submesh's IndexBuffer (FUN_0100f734) and Appearance (FUN_0100f1c8) taken; error
-   -1300 (swv_Throw, which can return; JSR-184 1.1, Graphics3D.render: an index past the vertices) when the
-   VertexBuffer's vertex count (+0x1c) is not above the IndexBuffer's largest index (+0x1c), unsigned; for
-   a SkinnedMesh also when it is not above its +0xac (its low 16 bits; GUESS: the largest vertex its bones
-   use), and the mesh kept in the three stages' +0xf0 (their SkinnedMesh, swvVertexStage_TransformAll)
-   (+0x4f8, +0x60c, +0x720) for the draw. A node other than the last one gets its model-view made
-   (swvRenderer_PrepareVertices with its world matrix, swvNode_WorldMatrix, and swvNode_WorldScale's value,
-   asked first). The submesh is drawn (swvRenderer_DrawSubmesh with the node's scope, +0x2c) unless +0x338
-   is set (GUESS: the draw abandoned), and the stage fields cleared. A Sprite3D (18) goes to the renderer's
-   own vtable +0x30 (FUN_0101a89c). Returns the last item's address (the list's items read again), NULL for
-   an empty list; swvRenderer_RenderWorld returns it. Evidence: 0x0101bb58 - 0x0101bd38 (`add r0, r0,
-   #0x408` / `bl 0x01006020`, `add r0, r4, #0x51c`, `bl 0x0103f030` / `bl 0x0103f604` / `mov r1,
-   #0x3f000000` / `bl 0x0103eee8` / `bl 0x0103f490` / `str r0, [r4, #0xfc]`, `str r0, [r4, #0x100]`, `ldr
-   r1, [r1, #4]` / `popeq`, `add sl, r1, r1, lsl #2` / `ldr r0, [r6, #0xc]` / `str r0, [r4, #0xc]`, `add
-   r0, r5, #4` / `ldr r2, [r1, #4]` / `blx r1`, `cmp r0, #0xe` / `cmpne r0, #0xf` / `cmpne r0, #0x10`, `cmp
-   r0, #0x12` / `ldr r3, [r2, #0x30]`, `ldr r2, [r1, #0x34]` / `str r0, [r4, #0x36c]`, `bl 0x0100f734`,
-   `movls r0, fp` / `blls 0x0102f7e0` twice, `bl 0x0100f1c8`, `lsl r1, r1, #0x10` / `lsr r1, r1, #0x10`,
-   the three `str r7`, `cmp r5, sb`, `bl 0x01011994` / `bl 0x0100f950` / `bl 0x010255dc`, `ldr r0, [r4,
-   #0x338]`, `str r3, [sp]` / `bl 0x0101bd48`, the three clears, `ldr r0, [r4, #0x14]` / `add r0, r0, sl,
-   lsl #2` / `ldr r1, [r0, #4]`). Verified against the binary under emulation (unicorn, every callee
-   stubbed): 7,800 cases (with swvRenderer_BuildRenderList, in three runs, one with its items set up for
-   Sprite3D nodes), every call, its arguments, the stores and the result the same, 0 mismatches. */
+   at +0x36c, the item's submesh's IndexBuffer (swvMesh_IndexBufferValue) and Appearance
+   (swvMesh_AppearanceValue) taken; error -1300 (swv_Throw, which can return; JSR-184 1.1,
+   Graphics3D.render: an index past the vertices) when the VertexBuffer's vertex count (+0x1c) is not above
+   the IndexBuffer's largest index (+0x1c), unsigned; for a SkinnedMesh also when it is not above its +0xac
+   (its low 16 bits; GUESS: the largest vertex its bones use), and the mesh kept in the three stages' +0xf0
+   (their SkinnedMesh, swvVertexStage_TransformAll) (+0x4f8, +0x60c, +0x720) for the draw. A node other
+   than the last one gets its model-view made (swvRenderer_PrepareVertices with its world matrix,
+   swvNode_WorldMatrix, and swvNode_WorldScale's value, asked first). The submesh is drawn
+   (swvRenderer_DrawSubmesh with the node's scope, +0x2c) unless +0x338 is set (GUESS: the draw abandoned),
+   and the stage fields cleared. A Sprite3D (18) goes to the renderer's own vtable +0x30 (FUN_0101a89c).
+   Returns the last item's address (the list's items read again), NULL for an empty list;
+   swvRenderer_RenderWorld returns it. Evidence: 0x0101bb58 - 0x0101bd38 (`add r0, r0, #0x408` / `bl
+   0x01006020`, `add r0, r4, #0x51c`, `bl 0x0103f030` / `bl 0x0103f604` / `mov r1, #0x3f000000` / `bl
+   0x0103eee8` / `bl 0x0103f490` / `str r0, [r4, #0xfc]`, `str r0, [r4, #0x100]`, `ldr r1, [r1, #4]` /
+   `popeq`, `add sl, r1, r1, lsl #2` / `ldr r0, [r6, #0xc]` / `str r0, [r4, #0xc]`, `add r0, r5, #4` / `ldr
+   r2, [r1, #4]` / `blx r1`, `cmp r0, #0xe` / `cmpne r0, #0xf` / `cmpne r0, #0x10`, `cmp r0, #0x12` / `ldr
+   r3, [r2, #0x30]`, `ldr r2, [r1, #0x34]` / `str r0, [r4, #0x36c]`, `bl 0x0100f734`, `movls r0, fp` /
+   `blls 0x0102f7e0` twice, `bl 0x0100f1c8`, `lsl r1, r1, #0x10` / `lsr r1, r1, #0x10`, the three `str r7`,
+   `cmp r5, sb`, `bl 0x01011994` / `bl 0x0100f950` / `bl 0x010255dc`, `ldr r0, [r4, #0x338]`, `str r3,
+   [sp]` / `bl 0x0101bd48`, the three clears, `ldr r0, [r4, #0x14]` / `add r0, r0, sl, lsl #2` / `ldr r1,
+   [r0, #4]`). Verified against the binary under emulation (unicorn, every callee stubbed): 7,800 cases
+   (with swvRenderer_BuildRenderList, in three runs, one with its items set up for Sprite3D nodes), every
+   call, its arguments, the stores and the result the same, 0 mismatches. */
 uint8 *swvRenderer_DrawRenderList(uint8 *renderer)
 
 {
@@ -22070,10 +22059,10 @@ uint8 *swvRenderer_DrawRenderList(uint8 *renderer)
     if (kind == 0xe || kind == 0xf || kind == 0x10) {
       vtable = *(int32 *)node;
       *(int32 *)(renderer + 0x36c) = (*(code *)(*(int32 *)(vtable + 0x34) + vtable))(node);
-      triangles = (int32)FUN_0100f734((int)node,*(int32 *)(item + 8));
+      triangles = (int32)swvMesh_IndexBufferValue(node,*(int32 *)(item + 8));
       if (*(uint32 *)(*(uint8 **)(renderer + 0x36c) + 0x1c) <= *(uint32 *)(triangles + 0x1c))
         swv_Throw(INTEGER_MINUS_1300);
-      appearance = (int32)FUN_0100f1c8((int)node,*(int32 *)(item + 8));
+      appearance = (int32)swvMesh_AppearanceValue(node,*(int32 *)(item + 8));
       if (kind == 0x10) {
         if (*(uint32 *)(*(uint8 **)(renderer + 0x36c) + 0x1c) <= (*(uint32 *)(node + 0xac) & 0xffff))
           swv_Throw(INTEGER_MINUS_1300);
@@ -25835,19 +25824,19 @@ void swvGraphics3D_SetCameraValue(uint8 *graphics,uint8 *camera,uint8 *transform
    which can return, and the bind goes on) when it cannot be. The camera's scope (+0x2c) goes to +0x108;
    +0x104 is set for a PARALLEL (0x31) or PERSPECTIVE (0x32) camera whose far (+0xe8) equals its near
    (+0xe4; swv_fcmp_a, written with common.h's FLOAT_EQ: a degenerate projection, nothing drawn), else
-   cleared. When it is clear the projection (+0xac) is set to the camera's (FUN_0100f9e4, which brings it
-   up to date, +0x94); +0x68 is set to the projection and post-multiplied by the view
-   (swv_Matrix4PostMultiply, a tail jump at 0x01020608), whose result (+0x68) is returned. Ghidra had
-   pasted swv_Matrix4PostMultiply's code here and dropped FUN_0102c8bc's fourth argument (r3, the origin's
-   address too). Evidence: 0x010204ec - 0x01020608 (`movs r5, r1` / `popeq`, `mov r1, r2` / `cmp r1, #0`,
-   `bl 0x0100f950` / `bl 0x01027acc`, `add r3, sp, #0x10` / `stm r3, {r0, r1, r2}` / `add r2, sp, #0x10` /
-   `bl 0x0102c8bc`, `add r7, r4, #0xad8` and the three stores, `bl 0x0101376c` / `subeq r0, r7, #0x3e8` /
-   `bleq 0x0102f7e0`, `str r0, [r4, #0x108]`, `cmp r0, #0x31` / `cmpne r0, #0x32`, `ldr r0, [r5, #0xe8]` /
-   `ldr r1, [r5, #0xe4]` / `bl 0x0103f428` / `moveq r0, #1`, `bl 0x0100f9e4` / `bl 0x01027acc`, `add r0,
-   r4, #0x68` / `bl 0x01027acc`, `b 0x010275fc`). Verified against the binary under emulation (unicorn,
-   every callee stubbed but FUN_0102c8bc, run as compiled): 7,500 cases in two runs, every call, its
-   arguments, the stores and the result the same, 0 mismatches (one case's log differed only where the
-   host's log took a random word for a stack address). */
+   cleared. When it is clear the projection (+0xac) is set to the camera's
+   (swvCamera_UpdatedProjectionMatrix, which brings it up to date, +0x94); +0x68 is set to the projection
+   and post-multiplied by the view (swv_Matrix4PostMultiply, a tail jump at 0x01020608), whose result
+   (+0x68) is returned. Ghidra had pasted swv_Matrix4PostMultiply's code here and dropped FUN_0102c8bc's
+   fourth argument (r3, the origin's address too). Evidence: 0x010204ec - 0x01020608 (`movs r5, r1` /
+   `popeq`, `mov r1, r2` / `cmp r1, #0`, `bl 0x0100f950` / `bl 0x01027acc`, `add r3, sp, #0x10` / `stm r3,
+   {r0, r1, r2}` / `add r2, sp, #0x10` / `bl 0x0102c8bc`, `add r7, r4, #0xad8` and the three stores, `bl
+   0x0101376c` / `subeq r0, r7, #0x3e8` / `bleq 0x0102f7e0`, `str r0, [r4, #0x108]`, `cmp r0, #0x31` /
+   `cmpne r0, #0x32`, `ldr r0, [r5, #0xe8]` / `ldr r1, [r5, #0xe4]` / `bl 0x0103f428` / `moveq r0, #1`, `bl
+   0x0100f9e4` / `bl 0x01027acc`, `add r0, r4, #0x68` / `bl 0x01027acc`, `b 0x010275fc`). Verified against
+   the binary under emulation (unicorn, every callee stubbed but FUN_0102c8bc, run as compiled): 7,500
+   cases in two runs, every call, its arguments, the stores and the result the same, 0 mismatches (one
+   case's log differed only where the host's log took a random word for a stack address). */
 uint32 *swvRenderer_BindCamera(uint8 *renderer,uint8 *camera,const uint32 *cameraToWorld)
 
 {
@@ -25880,7 +25869,7 @@ uint32 *swvRenderer_BindCamera(uint8 *renderer,uint8 *camera,const uint32 *camer
           FLOAT_EQ(*(uint32 *)(camera + 0xe8),*(uint32 *)(camera + 0xe4)));
   projection = (uint32 *)(renderer + 0xac);
   if (*(int32 *)(renderer + 0x104) == 0)
-    swv_Matrix4Assign(projection,(const uint32 *)FUN_0100f9e4((int)camera));
+    swv_Matrix4Assign(projection,swvCamera_UpdatedProjectionMatrix(camera));
   swv_Matrix4Assign((uint32 *)(renderer + 0x68),projection);
   return swv_Matrix4PostMultiply((uint32 *)(renderer + 0x68),view);
 }
@@ -45166,12 +45155,12 @@ int32 swv_Create_Mesh(void **ppObj)
 
 /* ==== 0x01033CCC  (file offset 0x33CCC)  swvMesh_GetAppearance ======================================= */
 /* GUESS: name. ISwerveObject slot 48 (+0xc0) of Mesh (JSR-184 1.1, Mesh.getAppearance; kh_types.h
-   SwerveMeshVtbl.GetAppearance): in an error frame, the native mesh's (po->pNative, less 4 when not
-   NULL) index-th submesh Appearance (FUN_0100f1c8, which checks the index) wrapped as a BREW object in
-   *ppo (swv_WrapObject; its +4 part, NULL kept). Returns its result, or on an error the error's result
+   SwerveMeshVtbl.GetAppearance): in an error frame, the native mesh's (po->pNative, less 4 when not NULL)
+   index-th submesh Appearance (swvMesh_AppearanceValue, which checks the index) wrapped as a BREW object
+   in *ppo (swv_WrapObject; its +4 part, NULL kept). Returns its result, or on an error the error's result
    code (swv_ErrorToResult). The game calls GetAppearance (kh_mod.c). Evidence: 0x01033ccc - 0x01033d3c
    (`bl swv_TryPush` / `bl swv_setjmp`, `ldr r0, [r5, #4]` / `subne r0, r0, #4` / `mov r1, r4`, `bl
-   FUN_0100f1c8`, `addne r0, r0, #4`, `bl swv_WrapObject`, `bl swv_ErrorToResult`). */
+   swvMesh_AppearanceValue`, `addne r0, r0, #4`, `bl swv_WrapObject`, `bl swv_ErrorToResult`). */
 int32 swvMesh_GetAppearance(ISwerveObject *po,int32 index,ISwerveObject **ppo)
 
 {
@@ -45186,7 +45175,7 @@ int32 swvMesh_GetAppearance(ISwerveObject *po,int32 index,ISwerveObject **ppo)
     mesh = (uint8 *)po->pNative;
     if (mesh != NULL)
       mesh -= 4;
-    native = (uint8 *)FUN_0100f1c8((int)mesh,(int)index);
+    native = swvMesh_AppearanceValue(mesh,index);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,ppo);
@@ -45199,12 +45188,12 @@ int32 swvMesh_GetAppearance(ISwerveObject *po,int32 index,ISwerveObject **ppo)
 
 /* ==== 0x01033D40  (file offset 0x33D40)  swvMesh_GetIndexBuffer ====================================== */
 /* GUESS: name. ISwerveObject slot 47 (+0xbc) of Mesh (JSR-184 1.1, Mesh.getIndexBuffer; kh_types.h
-   SwerveMeshVtbl.GetIndexBuffer): in an error frame, the native mesh's (po->pNative, less 4 when not
-   NULL) index-th submesh IndexBuffer (FUN_0100f734, which checks the index) wrapped as a BREW object in
-   *ppo (swv_WrapObject; its +4 part, NULL kept). Returns its result, or on an error the error's result
+   SwerveMeshVtbl.GetIndexBuffer): in an error frame, the native mesh's (po->pNative, less 4 when not NULL)
+   index-th submesh IndexBuffer (swvMesh_IndexBufferValue, which checks the index) wrapped as a BREW object
+   in *ppo (swv_WrapObject; its +4 part, NULL kept). Returns its result, or on an error the error's result
    code (swv_ErrorToResult). The game calls GetAppearance (kh_mod.c). Evidence: 0x01033d40 - 0x01033db0
    (`bl swv_TryPush` / `bl swv_setjmp`, `ldr r0, [r5, #4]` / `subne r0, r0, #4` / `mov r1, r4`, `bl
-   FUN_0100f734`, `addne r0, r0, #4`, `bl swv_WrapObject`, `bl swv_ErrorToResult`). */
+   swvMesh_IndexBufferValue`, `addne r0, r0, #4`, `bl swv_WrapObject`, `bl swv_ErrorToResult`). */
 int32 swvMesh_GetIndexBuffer(ISwerveObject *po,int32 index,ISwerveObject **ppo)
 
 {
@@ -45219,7 +45208,7 @@ int32 swvMesh_GetIndexBuffer(ISwerveObject *po,int32 index,ISwerveObject **ppo)
     mesh = (uint8 *)po->pNative;
     if (mesh != NULL)
       mesh -= 4;
-    native = (uint8 *)FUN_0100f734((int)mesh,(int)index);
+    native = swvMesh_IndexBufferValue(mesh,index);
     if (native != NULL)
       native += 4;
     result = swv_WrapObject(native,ppo);
