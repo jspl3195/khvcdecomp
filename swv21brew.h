@@ -447,13 +447,13 @@ void FUN_01006078(int param_1);
 int swvRenderer_ClipPlane(int param_1,int param_2,uint param_3);   /* 0x01006240 GUESS: name, see swv21brew.c */
 int FUN_01006438(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 int FUN_010064c4(int param_1,int param_2);
-int FUN_01006518(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
+uint8 *swvObject3D_CopyFrom(uint8 *object,uint8 *source);   /* 0x01006518 GUESS: name, see swv21brew.c */
 int FUN_01006650(int param_1,int param_2);
 int FUN_01006750(int param_1,int param_2);
 uint8 *swvSkinnedMesh_CopyFrom(uint8 *mesh,uint8 *source);   /* 0x01006810 GUESS: name, see swv21brew.c */
 int FUN_01006918(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 int FUN_01006a10(int param_1,int param_2);
-int FUN_01006b38(int param_1,int param_2);
+uint8 *swvTransformable_CopyFrom(uint8 *transformable,uint8 *source);   /* 0x01006B38 GUESS: name, see swv21brew.c */
 uint8 *swvMesh_CopyFrom(uint8 *mesh,uint8 *source);   /* 0x01006C1C GUESS: name, see swv21brew.c */
 uint8 *swvNode_CopyFrom(uint8 *node,uint8 *source);   /* 0x01006DA4 GUESS: name, see swv21brew.c */
 int FUN_01006efc(int param_1,int param_2);

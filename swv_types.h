@@ -458,7 +458,7 @@ typedef struct SwvKeyframeSequence {
 
 /* ---- Object3D, the base of every native object (no struct yet) --------------------------------
  * The fields every class shares (GUESS: the names; swvObject3D_AnimationTrackCount,
- * swvObject3D_AnimationTrack, FUN_01006518):
+ * swvObject3D_AnimationTrack, swvObject3D_CopyFrom):
  *   +0x00             the vtable (engine-relative offsets; +4 getType); the Object3D's own tables
  *                     0x01001E2C (+0 swvObject3D_Destroy, +4 swvM3G_ReadObject3D) and, at +4,
  *                     0x01001E34 (+4 swvObject3D_GetType); swvObject3D_Construct stores them
@@ -467,7 +467,7 @@ typedef struct SwvKeyframeSequence {
  *                     handlers swvM3GReader_ReadObject / swvM3GReader_ReadExternalReferenceObject add
  *                     one to each object the factory makes
  *   +0x0c             the user id (JSR-184 1.1, Object3D.getUserID / setUserID: swvObject3D_GetUserId and
- *                     swvObject3D_SetUserId, the slots 3 and 4; kept by a duplicate, FUN_01006518)
+ *                     swvObject3D_SetUserId, the slots 3 and 4; kept by a duplicate, swvObject3D_CopyFrom)
  *   +0x10             the animation track list, or NULL: a growable array, +4 the items (a word each),
  *                     +8 the count
  *   +0x14             the user parameters (M3G file format section 11.19), or NULL: an engine array

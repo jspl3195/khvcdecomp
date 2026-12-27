@@ -2117,7 +2117,7 @@ void FUN_0100350c(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
    to 4. A NULL block (no memory) is stored and written through all the same (as the binary). The new block
    is read once: the binary reloads it from +0x20 before each store, and nothing between changes it. Ghidra
    had added three arguments (r1 .. r3, not read). Callers: the Transformable setters
-   (swvTransformable_PostRotateQuaternion, swvTransformable_PreRotateQuaternion, FUN_01006b38,
+   (swvTransformable_PostRotateQuaternion, swvTransformable_PreRotateQuaternion, swvTransformable_CopyFrom,
    FUN_0101d974, FUN_01020d0c, swvTransformable_SetOrientationQuaternion, swvLight_SetAnimatedValue
    (twice), FUN_01022bfc, FUN_01023944, FUN_010239a4, FUN_01025c8c). Evidence: 0x01003604 - 0x0100369c
    (`ldr r0, [r0, #0x20]` / `ldr r5, [r0, #0x28]`, `mov r0, #0x70` / `bl 0x0102cc00` / `movs r3, r0` /
@@ -4458,7 +4458,7 @@ int FUN_01006438(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
 {
   int *piVar1;
   
-  FUN_01006518();
+  swvObject3D_CopyFrom((uint8 *)param_1,(uint8 *)param_2);   /* Ghidra had dropped them */
   piVar1 = (int *)(param_1 + 0x1c);
   *(undefined4 *)(param_1 + 0x40) = *(undefined4 *)(param_2 + 0x40);
   *(undefined4 *)(param_1 + 0x44) = *(undefined4 *)(param_2 + 0x44);
@@ -4496,68 +4496,70 @@ int FUN_010064c4(int param_1,int param_2)
   return param_1;
 }
 
-/* ==== 0x01006518  (file offset 0x06518)  FUN_01006518 ================================================ */
-/* GUESS (not yet rewritten): the Object3D part of a duplicate (JSR-184 1.1, Object3D.duplicate: the same
-   user ID, the same references): copies param_2's user id (+0x0c) into param_1, frees param_1's animation
-   track list (+0x10; swvAnimationTrackList_Destroy, GUESS its deleting destructor), adds each of param_2's
-   tracks again (swvObject3D_AnimationTrack, swvObject3D_AddAnimationTrackValue: the native
-   addAnimationTrack), then swvObject3D_ClearUserParametersValue; and a new 0x10-byte object at +0x14 when
-   param_2 has a non-empty one there (GUESS: the user parameters). */
-int FUN_01006518(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01006518  (file offset 0x06518)  swvObject3D_CopyFrom ======================================== */
+/* GUESS: name. Makes an Object3D a copy of source (JSR-184 1.1, Object3D.duplicate, the Object3D part):
+   the user ID (+0xc) copied; the animation track list (+0x10) destroyed (swvAnimationTrackList_Destroy,
+   deleting) and cleared, then each of source's tracks added again (swvObject3D_AnimationTrackCount /
+   swvObject3D_AnimationTrack / swvObject3D_AddAnimationTrackValue; the tracks are shared, as the spec's
+   duplicate has them); the user parameters cleared (swvObject3D_ClearUserParametersValue) and, when source
+   has any (+0x14, its count +8), a new engine array of 0xc-byte entries made as swvM3G_ReadObject3D makes
+   it (swv_New_2(0x10), swvArray_Construct, vtable 0x01002628, swvArray_SetCount), each entry given
+   source's parameter ID (+0), length (+8) and a copy of its bytes (+4: swv_NewArray and thunk_swv_memcpy;
+   NULL for a length of 0 or less). Returns object. Called first by every class's copy
+   (swvTransformable_CopyFrom and the others; Ghidra had dropped the arguments at four of them, and given
+   this function two phantom parameters). Evidence: 0x01006518 - 0x01006648 (`ldr r0, [r1, #0xc]` / `str
+   r0, [r4, #0xc]`, `movne r1, #1` / `blne 0x0102c4d0`, `str fp, [r4, #0x10]`, `bl 0x0100f170`, the loop
+   with `bl 0x0100f184` / `bl 0x01002a58`, `bl 0x0101a230`, `ldrne sl, [r0, #8]` / `cmpne sl, #0`, `bl
+   0x0102cbe0` / `bl 0x01027cb4` / the vtable store, `bl 0x01023184`, the `blo` loop: `ldr r0, [sb]` / `str
+   r0, [r5]`, `strle fp, [r5, #4]`, `bl 0x0102cb54` / `bl 0x01039dec`, `str r6, [r5, #8]`; `mov r0, r4`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvObject3D_CopyFrom(uint8 *object,uint8 *source)
 
 {
-  int iVar1;
-  int *piVar2;
-  undefined4 uVar3;
-  int iVar4;
-  undefined4 *puVar5;
-  uint uVar6;
-  undefined4 *puVar7;
-  uint unaff_r10;
-  
-  *(undefined4 *)(param_1 + 0xc) = *(undefined4 *)(param_2 + 0xc);
-  if (*(int *)(param_1 + 0x10) != 0) {
-    /* Ghidra had given this call three phantom arguments */
-    swvAnimationTrackList_Destroy(*(uint8 **)(param_1 + 0x10),1);
+  uint8 *parameters;
+  uint8 *entry;
+  const uint8 *from;
+  uint32 count = 0;
+  uint32 i;
+  int32 tracks;
+  int32 length;
+  int32 j;
+
+  *(uint32 *)(object + 0xc) = *(uint32 *)(source + 0xc);
+  if (*(uint8 **)(object + 0x10) != NULL)
+    swvAnimationTrackList_Destroy(*(uint8 **)(object + 0x10),1);
+  *(uint8 **)(object + 0x10) = NULL;
+  if (*(uint8 **)(source + 0x10) != NULL) {
+    tracks = swvObject3D_AnimationTrackCount(source);
+    for (j = 0; j < tracks; j++)
+      swvObject3D_AddAnimationTrackValue(object,(uint8 *)swvObject3D_AnimationTrack(source,j));
   }
-  *(undefined4 *)(param_1 + 0x10) = 0;
-  if (*(int *)(param_2 + 0x10) != 0) {
-    iVar1 = swvObject3D_AnimationTrackCount((uint8 *)param_2);
-    for (iVar4 = 0; iVar4 < iVar1; iVar4 = iVar4 + 1) {
-      uVar3 = (undefined4)swvObject3D_AnimationTrack((uint8 *)param_2,iVar4);
-      swvObject3D_AddAnimationTrackValue((uint8 *)param_1,(uint8 *)uVar3);
+  swvObject3D_ClearUserParametersValue(object);
+  if (*(uint8 **)(source + 0x14) != NULL)
+    count = *(uint32 *)(*(uint8 **)(source + 0x14) + 8);
+  if (count != 0) {
+    parameters = (uint8 *)swv_New_2(0x10);
+    if (parameters != NULL) {
+      swvArray_Construct(parameters);
+      *(uint32 *)parameters = DATA_AT_01002628_OFFSET + 0x10065cc;
     }
-  }
-  swvObject3D_ClearUserParametersValue((uint8 *)param_1);
-  iVar1 = *(int *)(param_2 + 0x14);
-  if (iVar1 != 0) {
-    unaff_r10 = *(uint *)(iVar1 + 8);
-  }
-  if (iVar1 != 0 && unaff_r10 != 0) {
-    piVar2 = (int *)swv_New_2(0x10);
-    if (piVar2 != (int *)0x0) {
-      swvArray_Construct((uint8 *)piVar2);
-      *piVar2 = DATA_AT_01002628_OFFSET + 0x10065cc;
-    }
-    *(int **)(param_1 + 0x14) = piVar2;
-    swvArray_SetCount((uint8 *)piVar2,unaff_r10);
-    for (uVar6 = 0; uVar6 < unaff_r10; uVar6 = uVar6 + 1) {
-      puVar5 = (undefined4 *)(*(int *)(*(int *)(param_1 + 0x14) + 4) + uVar6 * 0xc);
-      puVar7 = (undefined4 *)(*(int *)(*(int *)(param_2 + 0x14) + 4) + uVar6 * 0xc);
-      *puVar5 = *puVar7;
-      iVar1 = puVar7[2];
-      if (iVar1 < 1) {
-        puVar5[1] = 0;
+    *(uint8 **)(object + 0x14) = parameters;
+    swvArray_SetCount(parameters,(int32)count);
+    for (i = 0; i < count; i++) {
+      entry = *(uint8 **)(*(uint8 **)(object + 0x14) + 4) + i * 0xc;
+      from = *(uint8 **)(*(uint8 **)(source + 0x14) + 4) + i * 0xc;
+      *(uint32 *)entry = *(const uint32 *)from;
+      length = *(const int32 *)(from + 8);
+      if (length > 0) {
+        *(uint8 **)(entry + 4) = (uint8 *)swv_NewArray(length);
+        thunk_swv_memcpy(*(uint8 **)(entry + 4),*(uint8 *const *)(from + 4),length);
       }
-      else {
-        uVar3 = swv_NewArray(iVar1);
-        puVar5[1] = uVar3;
-        thunk_swv_memcpy(uVar3,puVar7[1],iVar1);
-      }
-      puVar5[2] = iVar1;
+      else
+        *(uint8 **)(entry + 4) = NULL;
+      *(int32 *)(entry + 8) = length;
     }
   }
-  return param_1;
+  return object;
 }
 
 /* ==== 0x01006650  (file offset 0x06650)  FUN_01006650 ================================================ */
@@ -4569,7 +4571,7 @@ int FUN_01006650(int param_1,int param_2)
   int iVar3;
   int iVar4;
   
-  FUN_01006518();
+  swvObject3D_CopyFrom((uint8 *)param_1,(uint8 *)param_2);   /* Ghidra had dropped them */
   *(undefined4 *)(param_1 + 0x1c) = *(undefined4 *)(param_2 + 0x1c);
   iVar1 = *(int *)(param_1 + 0x20);
   iVar2 = *(int *)(param_2 + 0x20);
@@ -4779,7 +4781,7 @@ int FUN_01006a10(int param_1,int param_2)
   int iVar4;
   int iVar5;
   
-  FUN_01006518();
+  swvObject3D_CopyFrom((uint8 *)param_1,(uint8 *)param_2);   /* Ghidra had dropped them */
   *(undefined4 *)(param_1 + 0x1c) = *(undefined4 *)(param_2 + 0x1c);
   *(undefined4 *)(param_1 + 0x20) = *(undefined4 *)(param_2 + 0x20);
   iVar1 = *(int *)(param_1 + 0x24);
@@ -4849,41 +4851,47 @@ int FUN_01006a10(int param_1,int param_2)
   return param_1;
 }
 
-/* ==== 0x01006B38  (file offset 0x06B38)  FUN_01006b38 ================================================ */
-int FUN_01006b38(int param_1,int param_2)
+/* ==== 0x01006B38  (file offset 0x06B38)  swvTransformable_CopyFrom =================================== */
+/* GUESS: name. Makes a Transformable a copy of source (JSR-184 1.1, Object3D.duplicate, the Transformable
+   part; Node and Texture2D build on it): the Object3D part (swvObject3D_CopyFrom); then, unless source's
+   component block is shared (flags +0x1c, 0x2; the block is then taken as it is with the flags), the
+   copy's own block made unshared first (swvTransformable_UnshareComponents) and source's translation,
+   scale (swv_Vec3Copy), orientation (swv_Vec4Copy) and the matrix at +0x2c (swv_Matrix4Assign) copied into
+   it; the generic matrix (+0x28, a 0x44-byte matrix) freed when the copy owned one (0x4 clear;
+   helper_free) and then either shared with source (source's 0x4 set) or copied into a new one
+   (swv_New(0x44), swv_Matrix4Copy). The flags byte is copied last. Returns transformable. Ghidra had
+   dropped the arguments of the first call (restored). Called by swvNode_CopyFrom and the Texture2D
+   duplicate (FUN_01007164). Evidence: 0x01006b38 - 0x01006c18 (`bl 0x01006518`, `ldrb r0, [r5, #0x1c]` /
+   `tst r0, #2` / `bne`, `blne 0x01003604`, `bl 0x010279d0` twice, `bl 0x01027a30`, `bl 0x01027acc` on
+   +0x2c, `tst r0, #4` / `blne 0x01029910`, `ldrne` / `strne` +0x28, `mov r0, #0x44` / `bl 0x0102cc00` /
+   `blne 0x010296e8`, `strb r0, [r4, #0x1c]`, `mov r0, r4`; r1 = 0 for swv_New, not read). Verified against
+   the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvTransformable_CopyFrom(uint8 *transformable,uint8 *source)
 
 {
-  void *p;
-  int iVar1;
-  
-  FUN_01006518();
-  if ((*(byte *)(param_2 + 0x1c) & 2) == 0) {
-    if ((*(byte *)(param_1 + 0x1c) & 2) != 0) {
-      swvTransformable_UnshareComponents((uint8 *)param_1);
-    }
-    swv_Vec3Copy(*(undefined4 *)(param_1 + 0x20),*(undefined4 *)(param_2 + 0x20));
-    swv_Vec3Copy(*(int *)(param_1 + 0x20) + 0xc,*(int *)(param_2 + 0x20) + 0xc);
-    swv_Vec4Copy(*(int *)(param_1 + 0x20) + 0x18,*(int *)(param_2 + 0x20) + 0x18);
-    swv_Matrix4Assign((uint32 *)(*(int *)(param_1 + 0x20) + 0x2c),
-                      (const uint32 *)(*(int *)(param_2 + 0x20) + 0x2c));
-    if (((*(byte *)(param_1 + 0x1c) & 4) == 0) &&
-       (p = *(void **)(*(int *)(param_1 + 0x20) + 0x28), p != (void *)0x0)) {
-      helper_free(p);
-    }
-    if ((*(byte *)(param_2 + 0x1c) & 4) == 0) {
-      iVar1 = swv_New(0x44);
-      if (iVar1 != 0) {
-        swv_Matrix4Copy(iVar1,*(undefined4 *)(*(int *)(param_2 + 0x20) + 0x28));
-      }
-      *(int *)(*(int *)(param_1 + 0x20) + 0x28) = iVar1;
-    }
+  void *matrix;
+
+  swvObject3D_CopyFrom(transformable,source);
+  if ((source[0x1c] & 2) == 0) {
+    if ((transformable[0x1c] & 2) != 0)
+      swvTransformable_UnshareComponents(transformable);
+    swv_Vec3Copy(*(uint32 **)(transformable + 0x20),*(const uint32 **)(source + 0x20));
+    swv_Vec3Copy(*(uint32 **)(transformable + 0x20) + 3,*(const uint32 **)(source + 0x20) + 3);
+    swv_Vec4Copy(*(uint32 **)(transformable + 0x20) + 6,*(const uint32 **)(source + 0x20) + 6);
+    swv_Matrix4Assign(*(uint32 **)(transformable + 0x20) + 0xb,*(const uint32 **)(source + 0x20) + 0xb);
+    if ((transformable[0x1c] & 4) == 0 && *(void **)(*(uint8 **)(transformable + 0x20) + 0x28) != NULL)
+      helper_free(*(void **)(*(uint8 **)(transformable + 0x20) + 0x28));
+    if ((source[0x1c] & 4) != 0)
+      *(void **)(*(uint8 **)(transformable + 0x20) + 0x28) = *(void **)(*(uint8 **)(source + 0x20) + 0x28);
     else {
-      *(undefined4 *)(*(int *)(param_1 + 0x20) + 0x28) =
-           *(undefined4 *)(*(int *)(param_2 + 0x20) + 0x28);
+      matrix = swv_New(0x44);
+      if (matrix != NULL)
+        swv_Matrix4Copy(matrix,*(void **)(*(uint8 **)(source + 0x20) + 0x28));
+      *(void **)(*(uint8 **)(transformable + 0x20) + 0x28) = matrix;
     }
   }
-  *(undefined1 *)(param_1 + 0x1c) = *(undefined1 *)(param_2 + 0x1c);
-  return param_1;
+  transformable[0x1c] = source[0x1c];
+  return transformable;
 }
 
 /* ==== 0x01006C1C  (file offset 0x06C1C)  swvMesh_CopyFrom ============================================ */
@@ -4959,24 +4967,24 @@ uint8 *swvMesh_CopyFrom(uint8 *mesh,uint8 *source)
 
 /* ==== 0x01006DA4  (file offset 0x06DA4)  swvNode_CopyFrom ============================================ */
 /* GUESS: name. Makes a Node a copy of source (JSR-184 1.1, Object3D.duplicate, the Node part): the
-   Transformable part by FUN_01006b38, the flags byte +0x3d (bits 0 - 1 kept from source, bit 3, the
-   transform changed, set), +0x28 and the scope +0x2c copied, the alignment (+0x24: z reference, z target,
-   y reference, y target; NONE 0x90 and NULL without a block) set again by swvNode_SetAlignmentValue
-   (JSR-184 1.1, Node.setAlignment), the parent and next sibling (+0x30, +0x34) cleared; then, for a node
-   with children (a Group's +0x38), each child duplicated by its engine vtable slot +0x10, held on the
-   cleanup stack while it is linked: the first given the new node as parent, the others put after the one
-   before (swvNode_InsertAfter) and released (swvCleanupHolder_Release_3, swvCleanupHolder_Destroy_2 for
-   the holder); last the first copy taken from its holder and stored as the first child through
-   swv_AssignReference (the +4 parts). Returns node (Ghidra had it return r0:r1 and take r2, r3: the two
-   words of stack it reserves for the holders). Called by the scene-graph classes' copies
-   (swvMesh_CopyFrom, FUN_01006efc, FUN_01007b94 and the others). Evidence: 0x01006da4 - 0x01006ef8 (`push
-   {r1, r2, r3, ...}`, `bl 0x01006b38`, `and r0, r0, #3` / `orr r0, r0, #8` / `strb r0, [r4, #0x3d]`,
-   `ldrne r3, [r1, #4]` / `ldrne r0, [r1, #0xc]` / `ldrne r2, [r1]` / `ldrne r1, [r1, #8]` / `moveq #0x90`,
-   `bl 0x01020104`, `str r0, [r4, #0x30]` / `[r4, #0x34]`, `ldr r2, [r1, #0x10]` / `blx r1` / `str r0, [sp,
-   #8]` / `bl 0x0100f8e8` / `bl 0x0101807c`, `str r4, [r7, #0x30]`, the loop on `[r5, #0x34]` with `bl
-   0x01014510` / `add r0, sp, #4` / `bl 0x010386cc` / `bl 0x0102b194`, `bl 0x01004848` / `str r0, [r4,
-   #0x38]`, `mov r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed):
-   3,000 cases, the same. */
+   Transformable part by swvTransformable_CopyFrom, the flags byte +0x3d (bits 0 - 1 kept from source, bit
+   3, the transform changed, set), +0x28 and the scope +0x2c copied, the alignment (+0x24: z reference, z
+   target, y reference, y target; NONE 0x90 and NULL without a block) set again by
+   swvNode_SetAlignmentValue (JSR-184 1.1, Node.setAlignment), the parent and next sibling (+0x30, +0x34)
+   cleared; then, for a node with children (a Group's +0x38), each child duplicated by its engine vtable
+   slot +0x10, held on the cleanup stack while it is linked: the first given the new node as parent, the
+   others put after the one before (swvNode_InsertAfter) and released (swvCleanupHolder_Release_3,
+   swvCleanupHolder_Destroy_2 for the holder); last the first copy taken from its holder and stored as the
+   first child through swv_AssignReference (the +4 parts). Returns node (Ghidra had it return r0:r1 and
+   take r2, r3: the two words of stack it reserves for the holders). Called by the scene-graph classes'
+   copies (swvMesh_CopyFrom, FUN_01006efc, FUN_01007b94 and the others). Evidence: 0x01006da4 - 0x01006ef8
+   (`push {r1, r2, r3, ...}`, `bl 0x01006b38`, `and r0, r0, #3` / `orr r0, r0, #8` / `strb r0, [r4,
+   #0x3d]`, `ldrne r3, [r1, #4]` / `ldrne r0, [r1, #0xc]` / `ldrne r2, [r1]` / `ldrne r1, [r1, #8]` /
+   `moveq #0x90`, `bl 0x01020104`, `str r0, [r4, #0x30]` / `[r4, #0x34]`, `ldr r2, [r1, #0x10]` / `blx r1`
+   / `str r0, [sp, #8]` / `bl 0x0100f8e8` / `bl 0x0101807c`, `str r4, [r7, #0x30]`, the loop on `[r5,
+   #0x34]` with `bl 0x01014510` / `add r0, sp, #4` / `bl 0x010386cc` / `bl 0x0102b194`, `bl 0x01004848` /
+   `str r0, [r4, #0x38]`, `mov r0, r4`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
 uint8 *swvNode_CopyFrom(uint8 *node,uint8 *source)
 
 {
@@ -4993,7 +5001,7 @@ uint8 *swvNode_CopyFrom(uint8 *node,uint8 *source)
   uint8 *taken;
   int32 vtable;
 
-  FUN_01006b38((int)node,(int)source);
+  swvTransformable_CopyFrom(node,source);
   node[0x3d] = (uint8)((source[0x3d] & 3) | 8);
   *(uint32 *)(node + 0x28) = *(uint32 *)(source + 0x28);
   *(int32 *)(node + 0x2c) = *(int32 *)(source + 0x2c);
@@ -5115,7 +5123,7 @@ int FUN_01006fec(int param_1)
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006518(iVar1,param_1);
+  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   *(undefined4 *)(iVar1 + 0x1c) = *(undefined4 *)(param_1 + 0x1c);
   *(undefined4 *)(iVar1 + 0x20) = *(undefined4 *)(param_1 + 0x20);
   *(undefined4 *)(iVar1 + 0x24) = *(undefined4 *)(param_1 + 0x24);
@@ -5144,7 +5152,7 @@ int FUN_01007064(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefi
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006518(iVar1,param_1);
+  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   iVar3 = 0;
   if (iVar1 != 0) {
     uVar2 = (undefined4)swv_CleanupStack();
@@ -5201,7 +5209,7 @@ int FUN_01007164(int param_1)
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006b38(iVar1,param_1);
+  swvTransformable_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   iVar3 = *(int *)(iVar1 + 0x2c);
   iVar4 = *(int *)(param_1 + 0x2c);
   if (iVar4 != 0) {
@@ -5265,7 +5273,7 @@ int FUN_01007270(int param_1)
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006518(iVar1,param_1);
+  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   *(undefined4 *)(iVar1 + 0x1c) = *(undefined4 *)(param_1 + 0x1c);
   iVar3 = *(int *)(iVar1 + 0x20);
   iVar4 = *(int *)(param_1 + 0x20);
@@ -5343,7 +5351,7 @@ int FUN_010073c8(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006518(iVar1,param_1);
+  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   *(undefined4 *)(iVar1 + 0x1c) = *(undefined4 *)(param_1 + 0x1c);
   iVar3 = 0;
   if (iVar1 != 0) {
@@ -5391,7 +5399,7 @@ int FUN_0100748c(int param_1)
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006518(iVar1,param_1);
+  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   piVar3 = (int *)(iVar1 + 0x28);
   *(undefined4 *)(iVar1 + 0x1c) = *(undefined4 *)(param_1 + 0x1c);
   *(undefined4 *)(iVar1 + 0x20) = *(undefined4 *)(param_1 + 0x20);
@@ -5476,7 +5484,7 @@ int FUN_01007624(int param_1)
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006518(iVar1,param_1);
+  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   iVar3 = *(int *)(iVar1 + 0x1c);
   iVar4 = *(int *)(param_1 + 0x1c);
   if (iVar4 != 0) {
@@ -5526,7 +5534,7 @@ int FUN_010076e0(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006518(iVar1,param_1);
+  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   *(undefined4 *)(iVar1 + 0x1c) = *(undefined4 *)(param_1 + 0x1c);
   *(undefined4 *)(iVar1 + 0x20) = *(undefined4 *)(param_1 + 0x20);
   *(undefined4 *)(iVar1 + 0x24) = *(undefined4 *)(param_1 + 0x24);
@@ -5559,7 +5567,7 @@ int FUN_01007780(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006518(iVar1,param_1);
+  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   piVar4 = (int *)(iVar1 + 0x3c);
   *(undefined4 *)(iVar1 + 0x1c) = *(undefined4 *)(param_1 + 0x1c);
   *(undefined4 *)(iVar1 + 0x20) = *(undefined4 *)(param_1 + 0x20);
@@ -5600,7 +5608,7 @@ int FUN_01007864(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006518(iVar1,param_1);
+  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   *(undefined4 *)(iVar1 + 0x1c) = *(undefined4 *)(param_1 + 0x1c);
   *(undefined4 *)(iVar1 + 0x20) = *(undefined4 *)(param_1 + 0x20);
   *(undefined2 *)(iVar1 + 0x24) = *(undefined2 *)(param_1 + 0x24);
@@ -5629,7 +5637,7 @@ int FUN_010078f4(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006518(iVar1,param_1);
+  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   *(undefined4 *)(iVar1 + 0x1c) = *(undefined4 *)(param_1 + 0x1c);
   *(undefined4 *)(iVar1 + 0x20) = *(undefined4 *)(param_1 + 0x20);
   *(undefined4 *)(iVar1 + 0x24) = *(undefined4 *)(param_1 + 0x24);
@@ -5659,7 +5667,7 @@ int FUN_01007984(int param_1,undefined4 param_2,undefined4 param_3,undefined4 pa
     uVar2 = (undefined4)swv_CleanupStack();
     swvCleanupStack_Push((uint8 *)uVar2,iVar1);
   }
-  FUN_01006518(iVar1,param_1);
+  swvObject3D_CopyFrom((uint8 *)iVar1,(uint8 *)param_1);
   *(undefined4 *)(iVar1 + 0x1c) = *(undefined4 *)(param_1 + 0x1c);
   *(undefined4 *)(iVar1 + 0x20) = *(undefined4 *)(param_1 + 0x20);
   *(undefined4 *)(iVar1 + 0x24) = *(undefined4 *)(param_1 + 0x24);
@@ -12163,7 +12171,7 @@ int32 swvImage2D_AlphaStride(const uint8 *image)
    items, +8 the count) has count tracks, or there are none while the list is NULL. Evidence: 0x0100f170 -
    0x0100f180 (`ldr r0, [r0, #0x10]`, `cmp r0, #0`, `ldrne r0, [r0, #8]`, `moveq r0, #0`). Used by
    swvObject3D_GetAnimationTrackCount (the ISwerveObject slot 5, kh_types.h SwerveObject3DVtbl),
-   swvObject3D_AnimationTrack and FUN_01006518. */
+   swvObject3D_AnimationTrack and swvObject3D_CopyFrom. */
 int32 swvObject3D_AnimationTrackCount(const uint8 *object)
 
 {
@@ -12182,7 +12190,7 @@ int32 swvObject3D_AnimationTrackCount(const uint8 *object)
    which does not return) unless 0 <= index < swvObject3D_AnimationTrackCount, then the track list's
    (+0x10) item index (its +4, a word each). Evidence: 0x0100f184 - 0x0100f1c0 (`cmp r1, #0` / `blt` to the
    error, the count, `cmp r0, r4` / `bgt` past it, `ldr` +0x10 / +4 / `add r0, r0, r4, lsl #2`). Used by
-   swvObject3D_GetAnimationTrack (slot 6) and FUN_01006518. */
+   swvObject3D_GetAnimationTrack (slot 6) and swvObject3D_CopyFrom. */
 void *swvObject3D_AnimationTrack(const uint8 *object,int32 index)
 
 {
@@ -21353,15 +21361,15 @@ void swvAlignment_ReferenceDestroyed(uint8 *node)
 }
 
 /* ==== 0x0101A230  (file offset 0x1A230)  swvObject3D_ClearUserParametersValue ======================== */
-/* GUESS: name. Frees an object's the user parameters (+0x14: NULL, or an engine array of 12-byte
-   entries, +4 the items, +8 the count; an entry is parameterID +0, the bytes +4, their length +8; M3G
-   file format section 11.19, filled by swvM3G_ReadObject3D): each entry's bytes (helper_free's third
-   entry, 0x01029910, when not NULL), then the list itself (its engine vtable +0, deleting), and +0x14
-   cleared. Reached by a tail jump from swvObject3D_ClearUserParameters (slot 14); called by
-   swvObject3D_Destroy and the duplicate's Object3D part FUN_01006518. Evidence: 0x0101a230 - 0x0101a2a0
-   (`ldr r0, [r0, #0x14]` / `beq`, the loop `ldr r0, [r0, #4]` / `ldr r0, [r0, #4]` / `blne 0x01029910`,
-   `ldr r0, [r5, #0x14]` / `ldr r1, [r0, #8]` reloaded, `cmp r0, #0` / `blxne r2` with r1 1, `str r0,
-   [r5, #0x14]` with 0). */
+/* GUESS: name. Frees an object's the user parameters (+0x14: NULL, or an engine array of 12-byte entries,
+   +4 the items, +8 the count; an entry is parameterID +0, the bytes +4, their length +8; M3G file format
+   section 11.19, filled by swvM3G_ReadObject3D): each entry's bytes (helper_free's third entry,
+   0x01029910, when not NULL), then the list itself (its engine vtable +0, deleting), and +0x14 cleared.
+   Reached by a tail jump from swvObject3D_ClearUserParameters (slot 14); called by swvObject3D_Destroy and
+   the duplicate's Object3D part swvObject3D_CopyFrom. Evidence: 0x0101a230 - 0x0101a2a0 (`ldr r0, [r0,
+   #0x14]` / `beq`, the loop `ldr r0, [r0, #4]` / `ldr r0, [r0, #4]` / `blne 0x01029910`, `ldr r0, [r5,
+   #0x14]` / `ldr r1, [r0, #8]` reloaded, `cmp r0, #0` / `blxne r2` with r1 1, `str r0, [r5, #0x14]` with
+   0). */
 void swvObject3D_ClearUserParametersValue(uint8 *object)
 
 {
@@ -33021,8 +33029,8 @@ int * FUN_010279ec(int *param_1,int param_2,undefined4 param_3,undefined4 param_
 /* GUESS: name. Copies four 32-bit words from source to destination, the last word first (the binary's
    order, kept): the four-word twin of swv_Vec3Copy. Its callers copy a node's orientation quaternion (x,
    y, z, w; 1.0 in w for none), the transform components record's +0x18, after two vectors (+0, +0xc):
-   FUN_01006b38 (that record copied whole), swvTransformable_SetOrientationQuaternion (stores it),
-   swvNode_AlignOne (the alignment's result), swvTransform_PostRotateQuat and
+   swvTransformable_CopyFrom (that record copied whole), swvTransformable_SetOrientationQuaternion (stores
+   it), swvNode_AlignOne (the alignment's result), swvTransform_PostRotateQuat and
    swvTransformable_GetOrientation (JSR-184 1.1, Transformable.setOrientation / getOrientation, which take
    and give an angle in degrees and an axis: swvTransformable_GetOrientation converts the copy with
    swv_QuaternionToAngleAxis and swv_fmul by 57.29578, GUESS). r0 is left destination, unread by the 5 call
@@ -37492,7 +37500,7 @@ void swvSkinBoneEntryArray_Destroy(uint8 *array,int32 deleting)
    only through slot +0x0 of the engine vtable 0x01002628: the destructor of an Object3D's user parameter
    array (+0x14; swv_types.h, Object3D; 12-byte entries: parameterID +0, the bytes +4, their length +8, M3G
    file format section 11.19; made by swvM3G_ReadObject3D, swvObject3D_SetUserParameterValue and the
-   duplicate FUN_01006518; the other slots: +0x8 swvUserParameterArray_Move moves, +0xc
+   duplicate swvObject3D_CopyFrom; the other slots: +0x8 swvUserParameterArray_Move moves, +0xc
    swvUserParameterArray_Allocate allocates, +0x10 swvUserParameterArray_Free frees). The same body as
    swvWordArray_Destroy: its vtable stored again, the items (+4) freed and, when the count (+8) is -1
    (swvArray_Reserve's move under way), the new buffer at +0xc; then the root table 0x0100203C and, when
@@ -37933,17 +37941,17 @@ void swvSprite3D_Destroy(uint8 *sprite,int32 deleting)
 /* ==== 0x0102C4D0  (file offset 0x2C4D0)  swvAnimationTrackList_Destroy =============================== */
 /* GUESS: name. The deleting destructor of an object's animation track list (the Object3D's +0x10,
    swv_types.h; swvObject3D_AddAnimationTrackValue makes it), called by swvObject3D_Destroy and
-   FUN_01006518 with 1; the list has no vtable of its own. Each track (the array at +0: items +4, count +8,
-   reloaded each time) released (swv_NativeRelease on its +4, no NULL test); the int array at +0x10 (vtable
-   0x01001EE8, swvIntArray_Destroy's body) and the track array (vtable 0x010025AC,
+   swvObject3D_CopyFrom with 1; the list has no vtable of its own. Each track (the array at +0: items +4,
+   count +8, reloaded each time) released (swv_NativeRelease on its +4, no NULL test); the int array at
+   +0x10 (vtable 0x01001EE8, swvIntArray_Destroy's body) and the track array (vtable 0x010025AC,
    swvAnimationTrackArray_Destroy's body) torn down inline (helper_free on the items and, when the count is
    -1, on the new buffer), each ending with the root table 0x0100203C; then, when deleting is set, the list
    freed (helper_free's third entry, 0x01029910; a tail jump at 0x0102c570). Evidence: 0x0102c4d0 -
    0x0102c574 (the loop `ldr r0, [r4, #4]` / `add r0, r0, r5, lsl #2` / `ldr r0, [r0]` / `add r0, r0, #4` /
    `bl 0x01019f28` to `ldr r0, [r4, #8]` / `bgt`, `str r0, [r4, #0x10]`, `str r6, [r5]`, `str r0, [r4]`,
    each with `bl 0x01029908` / `bleq 0x01029908`, `str r6, [r4]`, `cmp r7, #0` / `bne 0x01029910`).
-   Verified against the binary under emulation (unicorn, callees stubbed): 5,000 cases with the other
-   nine of its round, the same. */
+   Verified against the binary under emulation (unicorn, callees stubbed): 5,000 cases with the other nine
+   of its round, the same. */
 void swvAnimationTrackList_Destroy(uint8 *list,int32 deleting)
 
 {
