@@ -744,8 +744,8 @@ void swvSkin_BuildBoneSets(uint8 *mesh);   /* 0x0101790C GUESS: name, see swv21b
 int32 swvM3GReader_ReadHeaderObject(uint8 *reader);   /* 0x01017B00 GUESS: name, see swv21brew.c */
 int32 swvM3GReader_ReadObject(uint8 *reader);   /* 0x01017BC4 GUESS: name, see swv21brew.c */
 int32 swvM3GReader_ReadExternalReferenceObject(uint8 *reader);   /* 0x01017CCC GUESS: name, see swv21brew.c */
-void FUN_01017dc4(int param_1,int *param_2,int *param_3);
-void FUN_01017eb8(int param_1,int *param_2,int *param_3,int param_4);
+void swvRenderer_WindowVertex(const uint8 *renderer,int32 *raster,const int32 *vector);   /* 0x01017DC4 GUESS: name, see swv21brew.c */
+void swvRenderer_RasterVertex(const uint8 *renderer,int32 *raster,const int32 *vector,int32 w);   /* 0x01017EB8 GUESS: name, see swv21brew.c */
 int FUN_01018018(undefined4 param_1,int param_2);
 void swvCleanupStack_Push(uint8 *stack,int32 object);   /* 0x0101807C GUESS: name, see swv21brew.c */
 void swvCleanupStack_Enter(uint8 *stack);   /* 0x01018094 GUESS: name, see swv21brew.c */

@@ -8881,12 +8881,12 @@ uint32 swvVertexStage_BuildMatrices(uint8 *stage,const uint32 *matrix,int32 want
    mask +0x340, swvRenderer_ClipPlane appends the polygon cut by it and the next plane works on that
    (stopping when nothing is left); then each vertex of the final polygon is projected (w copied to +0x10
    and scaled down to 16.16 range, swv_FixedReciprocal its reciprocal, x, y, z multiplied by it), mapped by
-   FUN_01017eb8 into a raster vertex (the renderer's +0x11c on, 0x3c bytes each, its texture coordinates at
-   +0x1c on) with the colour, alpha and fog copied, and the polygon drawn as a fan from its first vertex
-   (swv_RasterTriangle per triangle). One argument (Ghidra's others are not read). Evidence: 0x0100a624 on
-   (`ldr r2, [r6, #0x340]` / `tst r2, r5, lsl r4` / `bl 0x01006240` for r4 below 6 while vertices are left
-   (`ldr r1, [r6, #0x114]` / `sub r8, r1, r0`), `bl 0x0102f080`, `bl 0x01017eb8`, then swv_RasterTriangle
-   with +0x11c). */
+   swvRenderer_RasterVertex into a raster vertex (the renderer's +0x11c on, 0x3c bytes each, its texture
+   coordinates at +0x1c on) with the colour, alpha and fog copied, and the polygon drawn as a fan from its
+   first vertex (swv_RasterTriangle per triangle). One argument (Ghidra's others are not read). Evidence:
+   0x0100a624 on (`ldr r2, [r6, #0x340]` / `tst r2, r5, lsl r4` / `bl 0x01006240` for r4 below 6 while
+   vertices are left (`ldr r1, [r6, #0x114]` / `sub r8, r1, r0`), `bl 0x0102f080`, `bl 0x01017eb8`, then
+   swv_RasterTriangle with +0x11c). */
 void swvRenderer_ClipTriangle(int param_1)
 
 {
@@ -8959,7 +8959,8 @@ void swvRenderer_ClipTriangle(int param_1)
       puVar7[2] = (uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10;
       iVar8 = param_1 + iVar3 * 0x3c;
       puVar7[4] = iVar4 >> (uVar10 & 0xff);
-      FUN_01017eb8(param_1,iVar8 + 0x11c,puVar7);
+      swvRenderer_RasterVertex((const uint8 *)param_1,(int32 *)(iVar8 + 0x11c),(const int32 *)puVar7,
+                               (int32)puVar7[4]);
       iVar3 = iVar3 + 1;
       *(uint *)(iVar8 + 0x128) = puVar7[5];
       *(uint *)(iVar8 + 300) = puVar7[6];
@@ -19132,127 +19133,108 @@ int32 swvM3GReader_ReadExternalReferenceObject(uint8 *reader)
   return ok;
 }
 
-/* ==== 0x01017DC4  (file offset 0x17DC4)  FUN_01017dc4 ================================================ */
-void FUN_01017dc4(int param_1,int *param_2,int *param_3)
+/* ==== 0x01017DC4  (file offset 0x17DC4)  swvRenderer_WindowVertex ==================================== */
+/* GUESS: name. Maps a clip-space vector (16.16 x, y, z) to a raster vertex without texture units: x and y
+   (16.16, -1.0 .. 1.0 inside the view) made window coordinates: (x + 1.0) and (1.0 - y), times the
+   renderer's viewport scales (+0xf0 / +0xf4, swvRenderer_SetViewport: width and height << 19) (x + 1.0 and
+   1.0 - y first clamped to -128.0 .. 128.0; the signed 64-bit product's high word), plus the Graphics3D's
+   (+4) viewport origin (+0x58 / +0x5c) * 16 (28.4); the Graphics3D's clipped viewport made first when it
+   is stale (+0x7c, swvGraphics3D_ClipViewport); z: (the renderer's depth scale +0xfc >> 3) * ((z + 1.0) >>
+   2) + the depth offset +0x100, clamped to 0 .. 0xfffffff (28 bits); +0x28 (the first unit's q) set to
+   1.0. Callers: FUN_0101a89c (the Sprite3D and Background quads). Returns nothing: the binary's r0 is a
+   leftover (0x10000). Evidence: 0x01017dc4 - 0x01017eb0 (`add r5, r0, #0x10000` / `rsb r6, r0, #0x10000`,
+   `cmp r5, #0x800000` / `movgt`, `cmn` / `movlt r5, =0xff800000`, `ldr r0, [r8, #0x7c]` / `blne
+   0x01026548`, `smull r0, r1, r5, r1` / `mov r0, r1`, `ldr r1, [r8, #0x58]!` / `add r0, r0, r1, lsl #4`,
+   `asr r0, r0, #2` / `asr r1, r1, #3` / `mul`, `cmp r0, #0x10000000` / `mvnge r0, #0xf0000000`, `movlt r0,
+   #0`, `mov r0, #0x10000` / `str r0, [r4, #0x28]`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
+void swvRenderer_WindowVertex(const uint8 *renderer,int32 *raster,const int32 *vector)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  
-  iVar1 = *param_3 + 0x10000;
-  iVar2 = 0x10000 - param_3[1];
-  if (iVar1 < 0x800001) {
-    if (iVar1 < -0x800000) {
-      iVar1 = WORD_HEXADECIMAL_FF800000;
-    }
-  }
-  else {
-    iVar1 = 0x800000;
-  }
-  if (iVar2 < 0x800001) {
-    if (iVar2 < -0x800000) {
-      iVar2 = WORD_HEXADECIMAL_FF800000;
-    }
-  }
-  else {
-    iVar2 = 0x800000;
-  }
-  iVar3 = *(int *)(param_1 + 4);
-  if (*(int *)(iVar3 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport((uint8 *)iVar3);
-  }
-  iVar1 = (int)((ulonglong)((longlong)iVar1 * (longlong)*(int *)(param_1 + 0xf0)) >> 0x20);
-  *param_2 = iVar1;
-  *param_2 = iVar1 + *(int *)(iVar3 + 0x58) * 0x10;
-  iVar1 = (int)((ulonglong)((longlong)iVar2 * (longlong)*(int *)(param_1 + 0xf4)) >> 0x20);
-  param_2[1] = iVar1;
-  param_2[1] = iVar1 + *(int *)(iVar3 + 0x5c) * 0x10;
-  iVar1 = (*(int *)(param_1 + 0xfc) >> 3) * (param_3[2] + 0x10000 >> 2);
-  param_2[2] = iVar1;
-  iVar1 = iVar1 + *(int *)(param_1 + 0x100);
-  param_2[2] = iVar1;
-  if (iVar1 < 0x10000000) {
-    if (iVar1 < 0) {
-      param_2[2] = 0;
-    }
-  }
-  else {
-    param_2[2] = 0xfffffff;
-  }
-  param_2[10] = 0x10000;
-  return;
+  int32 x = vector[0] + 0x10000;
+  int32 y = 0x10000 - vector[1];
+  uint8 *graphics;
+  int64 product;
+
+  if (x > 0x800000)
+    x = 0x800000;
+  else if (x < -0x800000)
+    x = WORD_HEXADECIMAL_FF800000;
+  if (y > 0x800000)
+    y = 0x800000;
+  else if (y < -0x800000)
+    y = WORD_HEXADECIMAL_FF800000;
+  graphics = *(uint8 *const *)(renderer + 4);
+  if (*(int32 *)(graphics + 0x7c) != 0)
+    swvGraphics3D_ClipViewport(graphics);
+  MULTIPLY_SIGNED_WORDS(product,x,*(const int32 *)(renderer + 0xf0));
+  raster[0] = product.high + *(int32 *)(graphics + 0x58) * 16;
+  MULTIPLY_SIGNED_WORDS(product,y,*(const int32 *)(renderer + 0xf4));
+  raster[1] = product.high + *(int32 *)(graphics + 0x5c) * 16;
+  raster[2] = (*(const int32 *)(renderer + 0xfc) >> 3) * ((vector[2] + 0x10000) >> 2) +
+              *(const int32 *)(renderer + 0x100);
+  if (raster[2] >= 0x10000000)
+    raster[2] = 0xfffffff;
+  else if (raster[2] < 0)
+    raster[2] = 0;
+  raster[10] = 0x10000;
 }
 
-/* ==== 0x01017EB8  (file offset 0x17EB8)  FUN_01017eb8 ================================================ */
-void FUN_01017eb8(int param_1,int *param_2,int *param_3,int param_4)
+/* ==== 0x01017EB8  (file offset 0x17EB8)  swvRenderer_RasterVertex ==================================== */
+/* GUESS: name. Maps a projected vector (16.16 x, y, z, divided by w) to a raster vertex: x and y (16.16,
+   -1.0 .. 1.0 inside the view) made window coordinates: (x + 1.0) and (1.0 - y), times the renderer's
+   viewport scales (+0xf0 / +0xf4, swvRenderer_SetViewport: width and height << 19) (x + 1.0 and 1.0 - y
+   first clamped to 0 .. 2.0 when either is out of it; the product's bits 16 .. 47 rounded: + 0x8000, >>
+   16), plus the Graphics3D's (+4) viewport origin (+0x58 / +0x5c) * 16 (28.4); the Graphics3D's clipped
+   viewport made first when it is stale (+0x7c, swvGraphics3D_ClipViewport); z: (the renderer's depth scale
+   +0xfc >> 3) * ((z + 1.0) >> 2) + the depth offset +0x100, clamped to 0 .. 0xfffffff (28 bits); then for
+   each texture unit (the renderer's count +0x358) its q (+0x28 + 0x10 a unit) set to w (the 1/w the caller
+   made), or, when the unit's transform is projective (+0x364 + 4 a unit), to its +0x24 word times w (bits
+   16 .. 47). Callers: swvRenderer_DrawSubmesh (swvVertexStage_ProjectedVertex's vector and reciprocal) and
+   swvRenderer_ClipTriangle (the clipped polygon's vertices; their +0x10 the w passed, which Ghidra had
+   dropped: `str r3, [r4, #0x10]` before the call). Returns nothing: the binary's r0 is a leftover.
+   Evidence: 0x01017eb8 - 0x01018014 (`orr r0, r6, r7` / `asrs r0, r0, #0x11`, `movge r6, #0x20000` /
+   `movlt r6, #0`, `blne 0x01026548`, `smull` / `lsr #0x10` / `orr lsl #16` / `add r0, r0, #0x8000` / `asr
+   r0, r0, #0x10`, `ldr r1, [r8, #0x58]!`, the z clamp, `ldr r0, [r5, #0x358]`, `str sl, [r7, #0x28]`, `ldr
+   r0, [r0, #0x364]` / `beq`, `ldr r0, [r7, #0x24]` / `smull`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvRenderer_RasterVertex(const uint8 *renderer,int32 *raster,const int32 *vector,int32 w)
 
 {
-  int iVar1;
-  longlong lVar2;
-  uint uVar3;
-  uint uVar4;
-  int iVar5;
-  
-  uVar3 = *param_3 + 0x10000;
-  uVar4 = 0x10000 - param_3[1];
-  if ((int)(uVar3 | uVar4) >> 0x11 != 0) {
-    if ((int)uVar3 >> 0x11 != 0) {
-      if ((int)uVar3 < 0) {
-        uVar3 = 0;
-      }
-      else {
-        uVar3 = 0x20000;
-      }
-    }
-    if ((int)uVar4 >> 0x11 != 0) {
-      if ((int)uVar4 < 0) {
-        uVar4 = 0;
-      }
-      else {
-        uVar4 = 0x20000;
-      }
-    }
+  int32 x = vector[0] + 0x10000;
+  int32 y = 0x10000 - vector[1];
+  uint8 *graphics;
+  int64 product;
+  int32 unit;
+
+  if (((x | y) >> 17) != 0) {
+    if ((x >> 17) != 0)
+      x = x >= 0 ? 0x20000 : 0;
+    if ((y >> 17) != 0)
+      y = y >= 0 ? 0x20000 : 0;
   }
-  iVar5 = *(int *)(param_1 + 4);
-  if (*(int *)(iVar5 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport((uint8 *)iVar5);
-  }
-  lVar2 = (longlong)(int)uVar3 * (longlong)*(int *)(param_1 + 0xf0);
-  iVar1 = (int)(((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10) + 0x8000) >> 0x10;
-  *param_2 = iVar1;
-  *param_2 = iVar1 + *(int *)(iVar5 + 0x58) * 0x10;
-  lVar2 = (longlong)(int)uVar4 * (longlong)*(int *)(param_1 + 0xf4);
-  iVar1 = (int)(((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10) + 0x8000) >> 0x10;
-  param_2[1] = iVar1;
-  param_2[1] = iVar1 + *(int *)(iVar5 + 0x5c) * 0x10;
-  iVar5 = (*(int *)(param_1 + 0xfc) >> 3) * (param_3[2] + 0x10000 >> 2);
-  param_2[2] = iVar5;
-  iVar5 = iVar5 + *(int *)(param_1 + 0x100);
-  param_2[2] = iVar5;
-  if (iVar5 < 0x10000000) {
-    if (iVar5 < 0) {
-      param_2[2] = 0;
+  graphics = *(uint8 *const *)(renderer + 4);
+  if (*(int32 *)(graphics + 0x7c) != 0)
+    swvGraphics3D_ClipViewport(graphics);
+  MULTIPLY_SIGNED_WORDS(product,x,*(const int32 *)(renderer + 0xf0));
+  raster[0] = ((int32)((product.low >> 16 | (uint32)product.high << 16) + 0x8000) >> 16) +
+              *(int32 *)(graphics + 0x58) * 16;
+  MULTIPLY_SIGNED_WORDS(product,y,*(const int32 *)(renderer + 0xf4));
+  raster[1] = ((int32)((product.low >> 16 | (uint32)product.high << 16) + 0x8000) >> 16) +
+              *(int32 *)(graphics + 0x5c) * 16;
+  raster[2] = (*(const int32 *)(renderer + 0xfc) >> 3) * ((vector[2] + 0x10000) >> 2) +
+              *(const int32 *)(renderer + 0x100);
+  if (raster[2] >= 0x10000000)
+    raster[2] = 0xfffffff;
+  else if (raster[2] < 0)
+    raster[2] = 0;
+  for (unit = 0; unit < *(const int32 *)(renderer + 0x358); unit++) {
+    raster[unit * 4 + 10] = w;
+    if (*(const int32 *)(renderer + 0x364 + unit * 4) != 0) {
+      MULTIPLY_SIGNED_WORDS(product,raster[unit * 4 + 9],w);
+      raster[unit * 4 + 10] = (int32)(product.low >> 16 | (uint32)product.high << 16);
     }
   }
-  else {
-    param_2[2] = 0xfffffff;
-  }
-  iVar5 = 0;
-  if (0 < *(int *)(param_1 + 0x358)) {
-    do {
-      param_2[iVar5 * 4 + 10] = param_4;
-      if (*(int *)(param_1 + iVar5 * 4 + 0x364) != 0) {
-        param_2[iVar5 * 4 + 10] =
-             (uint)((longlong)param_2[iVar5 * 4 + 9] * (longlong)param_4) >> 0x10 |
-             (int)((ulonglong)((longlong)param_2[iVar5 * 4 + 9] * (longlong)param_4) >> 0x20) <<
-             0x10;
-      }
-      iVar5 = iVar5 + 1;
-    } while (iVar5 < *(int *)(param_1 + 0x358));
-    return;
-  }
-  return;
 }
 
 /* ==== 0x01018018  (file offset 0x18018)  FUN_01018018 ================================================ */
@@ -21394,7 +21376,8 @@ void FUN_0101a89c(int param_1,int param_2)
   }
   puVar22[0x23] = 0x20;
   puVar22[0x3c] = param_1 + 0x11c;
-  FUN_01017dc4(param_1,param_1 + 0x11c,puVar22 + 0x24);
+  swvRenderer_WindowVertex((const uint8 *)param_1,(int32 *)(param_1 + 0x11c),
+                           (const int32 *)(puVar22 + 0x24));
   puVar23 = (undefined4 *)puVar22[0x3c];
   puVar22[0x3b] = (undefined4 *)(param_1 + 0x1d0);
   uVar14 = puVar23[1];
@@ -21660,7 +21643,7 @@ void FUN_0101a89c(int param_1,int param_2)
     uVar14 = swv_fmul(puVar22[0x12],uVar5);
     uVar14 = swv_ffix(swv_fadd(uVar14,0x3f000000));   /* Ghidra had dropped it */
     puVar22[9] = uVar14;
-    FUN_01017dc4(param_1,puVar22[0x3c],puVar22 + 7);
+    swvRenderer_WindowVertex((const uint8 *)param_1,(int32 *)puVar22[0x3c],(const int32 *)(puVar22 + 7));
     uVar14 = swv_fmul(puVar22[10],uVar5);
     uVar14 = swv_ffix(swv_fadd(uVar14,0x3f000000));   /* Ghidra had dropped it */
     puVar22[4] = uVar14;
@@ -21670,7 +21653,7 @@ void FUN_0101a89c(int param_1,int param_2)
     uVar14 = swv_fmul(puVar22[0xc],uVar5);
     uVar14 = swv_ffix(swv_fadd(uVar14,0x3f000000));   /* Ghidra had dropped it */
     puVar22[6] = uVar14;
-    FUN_01017dc4(param_1,puVar22[0x39],puVar22 + 4);
+    swvRenderer_WindowVertex((const uint8 *)param_1,(int32 *)puVar22[0x39],(const int32 *)(puVar22 + 4));
     uVar14 = swv_fmul(puVar22[0xd],uVar5);
     uVar14 = swv_ffix(swv_fadd(uVar14,0x3f000000));   /* Ghidra had dropped it */
     puVar22[1] = uVar14;
@@ -21680,7 +21663,7 @@ void FUN_0101a89c(int param_1,int param_2)
     uVar14 = swv_fmul(puVar22[0xf],uVar5);
     uVar14 = swv_ffix(swv_fadd(uVar14,0x3f000000));   /* Ghidra had dropped it */
     puVar22[3] = uVar14;
-    FUN_01017dc4(param_1,puVar22[0x3a],puVar22 + 1);
+    swvRenderer_WindowVertex((const uint8 *)param_1,(int32 *)puVar22[0x3a],(const int32 *)(puVar22 + 1));
     iVar2 = *(int *)(param_1 + 0x198) - *(int *)(param_1 + 0x120);
     if (iVar2 != 0) {
       uVar14 = swv_fflt(*(int *)(param_1 + 0x194) - *(int *)(param_1 + 0x11c));
@@ -22209,9 +22192,9 @@ uint8 *swvRenderer_DrawRenderList(uint8 *renderer)
    last first) go with them; the vertices are ordered by the area's sign. A triangle that needs clipping
    goes to the clip vertex array (+0x10c resized to 3, swvArray_SetCount; swvRenderer_MakeClipVertex, the
    third slot last) and swvRenderer_ClipTriangle, any other to three raster vertices on the stack (0x3c
-   bytes: swvVertexStage_ProjectedVertex / FUN_01017eb8, the colour << 8 at +0xc, alpha +0x18, fog +0x19,
-   coordinates +0x1c on) and swv_RasterTriangle. Literals: 0x0101cd58 255.0 (FLOAT_255), 0x0101cd64 /
-   0x0101cd68 100.0 and -100.0 (not doubles, as an earlier reading had them), the pc-relative
+   bytes: swvVertexStage_ProjectedVertex / swvRenderer_RasterVertex, the colour << 8 at +0xc, alpha +0x18,
+   fog +0x19, coordinates +0x1c on) and swv_RasterTriangle. Literals: 0x0101cd58 255.0 (FLOAT_255),
+   0x0101cd64 / 0x0101cd68 100.0 and -100.0 (not doubles, as an earlier reading had them), the pc-relative
    TRIANGLE_NEXT_VERTEX_TABLE. Evidence: 0x0101bd48 - 0x0101d018 (`ldrne r1, [r0, #0x1c]` / `movgt r1, #1`
    / `str r1, [r4, #0x344]`, the two `bl 0x0103f490` with 255.0 and `add r1, r7, #0x4800000`, `bl
    0x01020cc0` twice, `mov r1, #0x800` / `mov r1, #0x400` / `bl 0x0100f620`, `bl 0x01020a28` twice, `moveq
@@ -22687,7 +22670,7 @@ void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,ui
               vertex[v][7 + stage * 4 + k] = clip[v][stage][k];
           result = (uint32 *)swvVertexStage_ProjectedVertex(renderer + 0x408,index[v],(int32 *)&out);
           *(uint32 **)(slot + 0xa00) = result;
-          FUN_01017eb8((int)renderer,(int *)vertex[v],(int *)result,(int)out);
+          swvRenderer_RasterVertex(renderer,(int32 *)vertex[v],(const int32 *)result,(int32)out);
           vertex[v][3] = *(uint32 *)(slot + 0x9c4) << 8;
           vertex[v][4] = *(uint32 *)(slot + 0x9c8) << 8;
           vertex[v][5] = *(uint32 *)(slot + 0x9cc) << 8;
@@ -29178,15 +29161,15 @@ void swvGraphics3D_SetViewportValue(uint8 *graphics,int32 x,int32 y,int32 width,
 /* ==== 0x01023C60  (file offset 0x23C60)  swvRenderer_SetViewport ===================================== */
 /* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it),
    reached only through slot +0x10 of the renderer's engine vtable, 0x01002398; written from its
-   disassembly (0x01023c60 - 0x01023c84). GUESS: name. The renderer's SetViewport (renderer, x, y,
-   width, height; the height is the fifth argument, on the stack), called by
-   swvGraphics3D_SetViewportValue with the viewport cut to the clipped target (the Graphics3D's +0x58 ..
-   +0x64): stores width << 19 at +0xf0 and height << 19 at +0xf4 (the code's lsl 4, asr 1, lsl 16 is the
-   same value: the sign the asr copies in is shifted out again). x and y are not read. FUN_01017dc4 and
-   FUN_01017eb8 make window coordinates with them: (the coordinate + 1.0), 16.16 and clamped to -128 ..
-   128, times +0xf0 (+0xf4), the high word, is the coordinate * width / 2 in 28.4, plus the Graphics3D's
-   +0x58 (+0x5c) * 16; y is flipped. Evidence: `ldr r1, [sp]`, `lsl r2, r3, #4` / `asr r2, r2, #1` /
-   `lsl r2, r2, #0x10` / `str r2, [r0, #0xf0]!`, the same for r1 / `str r1, [r0, #4]`. */
+   disassembly (0x01023c60 - 0x01023c84). GUESS: name. The renderer's SetViewport (renderer, x, y, width,
+   height; the height is the fifth argument, on the stack), called by swvGraphics3D_SetViewportValue with
+   the viewport cut to the clipped target (the Graphics3D's +0x58 .. +0x64): stores width << 19 at +0xf0
+   and height << 19 at +0xf4 (the code's lsl 4, asr 1, lsl 16 is the same value: the sign the asr copies in
+   is shifted out again). x and y are not read. swvRenderer_WindowVertex and swvRenderer_RasterVertex make
+   window coordinates with them: (the coordinate + 1.0), 16.16 and clamped to -128 .. 128, times +0xf0
+   (+0xf4), the high word, is the coordinate * width / 2 in 28.4, plus the Graphics3D's +0x58 (+0x5c) * 16;
+   y is flipped. Evidence: `ldr r1, [sp]`, `lsl r2, r3, #4` / `asr r2, r2, #1` / `lsl r2, r2, #0x10` / `str
+   r2, [r0, #0xf0]!`, the same for r1 / `str r1, [r0, #4]`. */
 void swvRenderer_SetViewport(uint8 *renderer,int32 x,int32 y,int32 width,int32 height)
 
 {
@@ -31765,13 +31748,13 @@ void swvRaster_SetPixels(uint8 *raster,uint16 *pixels)
    empty); when not empty, +0x58 / +0x5c the viewport's x, y less the clipped target's (the viewport in the
    target's coordinates), +0x60 / +0x64 its width and height, +0x68 1 when the intersection is not the
    whole viewport (the viewport is cut). Callers (each when +0x7c is set): the Background clear
-   swvRenderer_ClearBackground, the renderer's vtable +0x20 .. +0x30 methods, FUN_01017dc4 and
-   FUN_01017eb8, each with the renderer's +4, its Graphics3D; swvGraphics3D_SetViewportValue. No result: r0
-   is popped from the four words pushed as scratch space (the offsets stored through them; Ghidra's
-   undefined8 and its param_2), which no caller reads. Evidence: 0x01026548 - 0x010265f8 (`push {r0 - r4,
-   lr}`, `ldm r1, {r2, r3, ip, lr}` / `stm r0, ...` +0x34 to +0x6c, `bl 0x01013440` / `str r0, [r4, #0x80]`
-   / `beq`, the `sub`s, `stm sp, {r2, r3}` / `ldm r1, ...` / `stm r0, ...` at +0x58, the `cmpeq` chain /
-   `moveq r0, #0` / `mov r0, #1` / `str r0, [r4, #0x68]`, `pop {r0 - r4, pc}`). */
+   swvRenderer_ClearBackground, the renderer's vtable +0x20 .. +0x30 methods, swvRenderer_WindowVertex and
+   swvRenderer_RasterVertex, each with the renderer's +4, its Graphics3D; swvGraphics3D_SetViewportValue.
+   No result: r0 is popped from the four words pushed as scratch space (the offsets stored through them;
+   Ghidra's undefined8 and its param_2), which no caller reads. Evidence: 0x01026548 - 0x010265f8 (`push
+   {r0 - r4, lr}`, `ldm r1, {r2, r3, ip, lr}` / `stm r0, ...` +0x34 to +0x6c, `bl 0x01013440` / `str r0,
+   [r4, #0x80]` / `beq`, the `sub`s, `stm sp, {r2, r3}` / `ldm r1, ...` / `stm r0, ...` at +0x58, the
+   `cmpeq` chain / `moveq r0, #0` / `mov r0, #1` / `str r0, [r4, #0x68]`, `pop {r0 - r4, pc}`). */
 void swvGraphics3D_ClipViewport(uint8 *graphics)
 
 {

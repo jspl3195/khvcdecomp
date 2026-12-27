@@ -1107,7 +1107,8 @@ typedef struct SwvRect {
  * Its +0x04 is its Graphics3D native object (swvRenderer_BindGraphics3D); +0x08 its raster; +0x9ac
  * its depth buffer array (16-bit items +0x9b0, count +0x9b4; GUESS: unused when the Graphics3D has its
  * own, +0x90; swvRenderer_DepthBuffer picks one); +0xf0 / +0xf4 the viewport's width and height << 19
- * (swvRenderer_SetViewport; FUN_01017dc4 / FUN_01017eb8 scale by them to window coordinates, 28.4).
+ * (swvRenderer_SetViewport; swvRenderer_WindowVertex / swvRenderer_RasterVertex scale by them to window
+ * coordinates, 28.4).
  * For a draw (swvRenderer_RenderNode, swvRenderer_RenderSubmesh, swvRenderer_RenderWorld; GUESS: the
  * names): +0x0c the alpha factor (1.0 to start; swvRenderer_DrawRenderList sets each render list item's);
  * +0x10 the render list (swvRenderer_BuildRenderList; an engine dynamic array, items +0x14, 0x14 bytes
