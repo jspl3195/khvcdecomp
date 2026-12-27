@@ -906,7 +906,7 @@ void swvRayIntersection_SetRay(uint8 *intersection,const uint32 *origin,const ui
 void FUN_01022acc(undefined1 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void swvNode_SetRenderingEnableValue(uint8 *node,int32 enable);   /* 0x01022BB8 GUESS: name, see swv21brew.c */
 void FUN_01022bfc(int *param_1,undefined4 param_2);
-undefined4 FUN_01022c5c(int param_1,int param_2,undefined4 param_3,int param_4,int param_5);
+int32 swvFixedMatrix_FromFloat(uint32 *fixed,const uint32 *matrix,int32 bits,int32 testVisible,int32 stopIfHidden);   /* 0x01022C5C GUESS: name, see swv21brew.c */
 void swvPolygonMode_SetShadingValue(uint8 *mode,int32 shading);   /* 0x01023108 GUESS: name, see swv21brew.c */
 void FUN_01023124(int *param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void FUN_01023174(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);

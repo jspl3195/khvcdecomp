@@ -8987,22 +8987,23 @@ void swvNode_AlignOne(uint8 *node,uint8 *reference)
    +0xc0 to 0. The positions' own transform: a uniform scale by the scale +0xf4 times 65536 (0x47800000;
    swv_fmul, swv_Matrix4ScaleUniform), then the bias +0xf8 (swv_Matrix4TranslateVector); its classification
    word set to 0x20 first. swvVertexArray_UpdateBounds gives the positions' largest magnitude, and that + 1
-   goes to FUN_01022c5c as the bits to fit. Without a skin (+0xf0 NULL): matrix applied
+   goes to swvFixedMatrix_FromFloat as the bits to fit. Without a skin (+0xf0 NULL): matrix applied
    (swv_Matrix4PreMultiply), one fixed matrix (+0xe0 sized to 1), the identity when the word is still 0x20
-   (swv_Matrix4SetIdentity), and FUN_01022c5c with 1 (its value the result). With a SkinnedMesh: its bone
-   sets made (swvSkin_BuildBoneSets), one fixed matrix per set (its +0xd8; +0xe0 sized to it), each the
-   scaled matrix copied (swv_Matrix4Copy), the set's matrix (swvSkinnedMesh_BoneSetMatrix) and matrix
-   applied, and FUN_01022c5c on the set's 0x50-byte entry (+0xe4 + set * 0x50) with 0; the values OR-ed.
-   wantVisible is FUN_01022c5c's fourth argument (GUESS: the visibility test asked for). +0x110 set to 1
-   (the matrices made). Returns the value (the caller's *visible). Called by
-   swvVertexStage_SetClipTransform and FUN_0101070c (with 0, when +0x110 is 0). Evidence: 0x0100a470 -
-   0x0100a61c (`ldr r0, [r0, #4]` / `ldr r5, [r0, #0x1c]`, five `bl 0x01023184`, `bl 0x01039df0`, `mov r0,
-   #0x20` / `str r0, [sp, #0x88]`, `ldr r1, =0x47800000` / `bl 0x0103f604` / `bl 0x0101da48`, `add r1, r4,
-   #0xf8` / `bl 0x01025d30`, `bl 0x0100f9f8`, `ldr r7, [r4, #0xf0]` / `beq`, `bl 0x0101790c` / `ldr r7,
-   [r7, #0xd8]`, `bl 0x010296e8` / `bl 0x0100fe8c` / `bl 0x0101749c` twice / `bl 0x01022c5c` / `orr r6, r0,
-   r6`; `ldr r0, [sp, #0x88]` / `cmp r0, #0x20` / `bleq 0x01012568`, `add r2, fp, #1` / `str r3, [sp]` 1,
-   `str r0, [r4, #0x110]`). Its r3 is not read: Ghidra had added it at FUN_0101070c. Verified against the
-   binary under emulation (unicorn, callees stubbed): 4,000 cases, the same. */
+   (swv_Matrix4SetIdentity), and swvFixedMatrix_FromFloat with 1 (its value the result). With a
+   SkinnedMesh: its bone sets made (swvSkin_BuildBoneSets), one fixed matrix per set (its +0xd8; +0xe0
+   sized to it), each the scaled matrix copied (swv_Matrix4Copy), the set's matrix
+   (swvSkinnedMesh_BoneSetMatrix) and matrix applied, and swvFixedMatrix_FromFloat on the set's 0x50-byte
+   entry (+0xe4 + set * 0x50) with 0; the values OR-ed. wantVisible is swvFixedMatrix_FromFloat's
+   testVisible (the clip volume test). +0x110 set to 1 (the matrices made). Returns the value (the caller's
+   *visible). Called by swvVertexStage_SetClipTransform and FUN_0101070c (with 0, when +0x110 is 0).
+   Evidence: 0x0100a470 - 0x0100a61c (`ldr r0, [r0, #4]` / `ldr r5, [r0, #0x1c]`, five `bl 0x01023184`, `bl
+   0x01039df0`, `mov r0, #0x20` / `str r0, [sp, #0x88]`, `ldr r1, =0x47800000` / `bl 0x0103f604` / `bl
+   0x0101da48`, `add r1, r4, #0xf8` / `bl 0x01025d30`, `bl 0x0100f9f8`, `ldr r7, [r4, #0xf0]` / `beq`, `bl
+   0x0101790c` / `ldr r7, [r7, #0xd8]`, `bl 0x010296e8` / `bl 0x0100fe8c` / `bl 0x0101749c` twice / `bl
+   0x01022c5c` / `orr r6, r0, r6`; `ldr r0, [sp, #0x88]` / `cmp r0, #0x20` / `bleq 0x01012568`, `add r2,
+   fp, #1` / `str r3, [sp]` 1, `str r0, [r4, #0x110]`). Its r3 is not read: Ghidra had added it at
+   FUN_0101070c. Verified against the binary under emulation (unicorn, callees stubbed): 4,000 cases, the
+   same. */
 uint32 swvVertexStage_BuildMatrices(uint8 *stage,const uint32 *matrix,int32 wantVisible)
 
 {
@@ -9032,7 +9033,7 @@ uint32 swvVertexStage_BuildMatrices(uint8 *stage,const uint32 *matrix,int32 want
     swvArray_SetCount(stage + 0xe0,1);
     if (scaled[16] == 0x20)
       swv_Matrix4SetIdentity(scaled);
-    visible = FUN_01022c5c(*(int *)(stage + 0xe4),(int)scaled,bits + 1,wantVisible,1);
+    visible = (uint32)swvFixedMatrix_FromFloat(*(uint32 **)(stage + 0xe4),scaled,bits + 1,wantVisible,1);
   }
   else {
     swvSkin_BuildBoneSets(skin);
@@ -9043,7 +9044,8 @@ uint32 swvVertexStage_BuildMatrices(uint8 *stage,const uint32 *matrix,int32 want
       swv_Matrix4PreMultiply(product,
                              (const uint32 *)swvSkinnedMesh_BoneSetMatrix(*(int *)(stage + 0xf0),i));
       swv_Matrix4PreMultiply(product,matrix);
-      visible |= FUN_01022c5c(*(int *)(stage + 0xe4) + i * 0x50,(int)product,bits + 1,wantVisible,0);
+      visible |= (uint32)swvFixedMatrix_FromFloat((uint32 *)(*(uint8 **)(stage + 0xe4) + i * 0x50),product,
+                                                  bits + 1,wantVisible,0);
     }
   }
   *(int32 *)(stage + 0x110) = 1;
@@ -29010,215 +29012,156 @@ void FUN_01022bfc(int *param_1,undefined4 param_2)
   return;
 }
 
-/* ==== 0x01022C5C  (file offset 0x22C5C)  FUN_01022c5c ================================================ */
-undefined4 FUN_01022c5c(int param_1,int param_2,undefined4 param_3,int param_4,int param_5)
+/* ==== 0x01022C5C  (file offset 0x22C5C)  swvFixedMatrix_FromFloat ==================================== */
+/* GUESS: name. Makes an engine fixed-point matrix (0x50 bytes, swv_types.h; swvVertexStage_BuildMatrices
+   keeps them at a vertex stage's +0xe4) from the float matrix matrix (a 4x4 by columns, [12] .. [15] the
+   translation column, [16] the classification word) for positions of up to bits bits. For each row: the
+   sum of the magnitudes of its three linear entries times 2^bits (range, swv_fflt) and half that times
+   2^-16 (0x37800000, GUESS: the half extent of the transformed box), and the row's translation. With
+   testVisible: the box is hidden when for any of x, y, z its low end (translation - half, swv_fsub) is
+   above w (w's half + translation) or its high end (translation + half) below -w (swv_fcmp_b, FLOAT_GT):
+   the clip volume test; then 0 is returned at once with stopIfHidden (no matrix made), else the result
+   becomes 0. Then the three shifts and scales: shiftA the exponent difference of the largest x, y, z
+   extent over w's (bits 23 .. 30 of the float difference), kept at [0x11] (scaleA = 2^shiftA, by steps of
+   2^30); shiftB the exponent gap of the largest extent to 2^30 (0x4e800000), kept at [0x12] when 1 .. 29
+   (scaleB = 2^shiftB), else scaleB = 2^30 / largest (swv_frdiv); shiftC the gap of the scaled largest
+   translation extent to 2^25 (0x4c000000), at most [0x10] (16 at the start, the x, y, z sums' shift),
+   added to [0x12] and taken off [0x10] (scaleC = 2^shiftC). The entries: the linear 3x3 by scaleB, the x,
+   y, z translations by scaleB and scaleC, the w row by scaleB * scaleA and its translation by scaleC too
+   (swv_fmul, swv_ffix, Q0 integers). [0x13] is bit 1 of the classification word (affine, w' a constant).
+   The float magnitudes are compared as signed integers (valid for non-negative floats). Returns 1, or 0
+   when the box is outside (the caller's visible). Called by swvVertexStage_BuildMatrices (stopIfHidden 1
+   for the one matrix, 0 per bone set). Evidence: 0x01022c5c - 0x010230e8 (`mov r0, #0x10` / `str r0, [r4,
+   #0x40]`, `bl 0x0103f500`, `bic r0, r0, #0x80000000` / `bl 0x0103eee8`, `mov r1, #0x37800000` / `bl
+   0x0103f604`, `ldr r0, [sp, #0x58]` / `beq`, `bl 0x0103f064` / `bl 0x0103f534` / `bhi`, `bls`, `ldr r0,
+   [sp, #0x80]` / `streq r0, [sp, #0x44]` / `pop`, `and r0, r1, r0, asr #1` / `str r0, [r4, #0x4c]`,
+   `strgt` the maxima, `subne` / `lslne r0, r0, #1` / `lsrne sl, r0, #0x18`, `cmp sl, #0x1e` / `bgt`, `adds
+   ip, r0, #0xc0000000` / `subsge ip, ip, #0x0e800000`, `sub r1, r8, #1` / `cmp r1, #0x1d` / `bhs` / `bl
+   0x0103f240`, `cmp r0, #0x4c000000`, `movlt sb, r0`, `bl 0x0103f490` per entry, `ldr r0, [sp, #0x44]`).
+   Before: Ghidra's flag reading of the clip test and of the two-step compare with 0x4e800000. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 swvFixedMatrix_FromFloat(uint32 *fixed,const uint32 *matrix,int32 bits,int32 testVisible,
+                                int32 stopIfHidden)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  undefined4 uVar3;
-  uint uVar4;
-  undefined4 uVar5;
-  undefined4 uVar6;
-  int iVar7;
-  uint uVar8;
-  int iVar9;
-  undefined1 uVar10;
-  undefined1 uVar11;
-  bool bVar12;
-  int local_78;
-  int local_74;
-  int local_70;
-  undefined4 local_6c [4];
-  uint local_5c [4];
-  int local_4c [4];
-  undefined4 local_3c;
-  uint local_38;
-  int iStack_34;
-  int iStack_30;
-  undefined4 uStack_2c;
-  int local_28;
-  
-  iVar7 = 0;
-  local_3c = 1;
-  *(undefined4 *)(param_1 + 0x40) = 0x10;
-  *(undefined4 *)(param_1 + 0x44) = 0;
-  iStack_34 = param_1;
-  iStack_30 = param_2;
-  uStack_2c = param_3;
-  local_28 = param_4;
-  uVar1 = swv_fflt(param_3);
-  do {
-    local_4c[iVar7] = 0;
-    iVar9 = 0;
-    do {
-      iVar2 = swv_fadd(*(uint *)(param_2 + iVar9 * 0x10 + iVar7 * 4) & 0x7fffffff,local_4c[iVar7]);
-      iVar9 = iVar9 + 1;
-      local_4c[iVar7] = iVar2;
-    } while (iVar9 < 3);
-    iVar9 = swv_fmul(uVar1,local_4c[iVar7]);
-    local_4c[iVar7] = iVar9;
-    uVar3 = swv_fmul(iVar9,0x37800000);
-    local_6c[iVar7] = uVar3;
-    local_5c[iVar7] = *(uint *)(param_2 + 0x30 + iVar7 * 4);
-    iVar7 = iVar7 + 1;
-  } while (iVar7 < 4);
-  uVar11 = local_28 == 0;
-  uVar10 = 1;
-  if (!(bool)uVar11) {
-    uVar4 = swv_fadd(local_6c[3],local_5c[3]);
-    local_38 = uVar4 ^ 0x80000000;
-    uVar8 = 0;
-    do {
-      uVar1 = swv_fsub(local_5c[uVar8],local_6c[uVar8]);
-      swv_fcmp_b(uVar1,uVar4);
-      if ((bool)uVar10 && !(bool)uVar11) {
-LAB_01022d6c:
-        if (param_5 != 0) {
+  int32 visible = 1;
+  uint32 range;
+  uint32 sum[4];
+  uint32 half[4];
+  uint32 offset[4];
+  uint32 w;
+  uint32 negated;
+  uint32 low;
+  uint32 high;
+  uint32 extent;
+  uint32 largest;
+  uint32 wLargest;
+  uint32 scaleA;
+  uint32 scaleB;
+  uint32 scaleC;
+  uint32 both;
+  uint32 shiftA;
+  uint32 shiftB;
+  int32 shiftC;
+  int32 row;
+  int32 column;
+
+  fixed[16] = 16;
+  fixed[17] = 0;
+  range = swv_fflt(bits);
+  for (row = 0; row < 4; row++) {
+    sum[row] = 0;
+    for (column = 0; column < 3; column++)
+      sum[row] = swv_fadd(matrix[column * 4 + row] & 0x7fffffff,sum[row]);
+    sum[row] = swv_fmul(range,sum[row]);
+    half[row] = swv_fmul(sum[row],0x37800000);
+    offset[row] = matrix[12 + row];
+  }
+  if (testVisible != 0) {
+    w = swv_fadd(half[3],offset[3]);
+    negated = w ^ 0x80000000;
+    for (row = 0; row < 3; row++) {
+      low = swv_fsub(offset[row],half[row]);
+      if ((swv_fcmp_b(low,w), FLOAT_GT(low,w)) ||
+          (high = swv_fadd(offset[row],half[row]), swv_fcmp_b(negated,high), FLOAT_GT(negated,high))) {
+        if (stopIfHidden != 0)
           return 0;
-        }
-        local_3c = 0;
+        visible = 0;
       }
-      else {
-        uVar1 = swv_fadd(local_5c[uVar8],local_6c[uVar8]);
-        swv_fcmp_b(local_38,uVar1);
-        if ((bool)uVar10 && !(bool)uVar11) goto LAB_01022d6c;
-      }
-      uVar8 = uVar8 + 1;
-      uVar10 = 2 < uVar8;
-      uVar11 = uVar8 == 3;
-    } while ((int)uVar8 < 3);
-  }
-  iVar7 = 0;
-  do {
-    local_5c[iVar7] = local_5c[iVar7] & 0x7fffffff;
-    iVar7 = iVar7 + 1;
-  } while (iVar7 < 3);
-  *(uint *)(param_1 + 0x4c) = *(int *)(param_2 + 0x40) >> 1 & 1;
-  local_70 = 0;
-  iVar7 = 0;
-  do {
-    if (local_70 < local_4c[iVar7]) {
-      local_70 = local_4c[iVar7];
     }
-    iVar9 = swv_fadd(local_6c[iVar7],local_5c[iVar7]);
-    iVar7 = iVar7 + 1;
-    if (local_70 < iVar9) {
-      local_70 = iVar9;
-    }
-  } while (iVar7 < 3);
-  local_74 = local_4c[3];
-  iVar7 = swv_fadd(local_5c[3],local_6c[3]);
-  if (local_4c[3] < iVar7) {
-    local_74 = iVar7;
   }
-  if (local_70 < local_74) {
-    local_70 = local_74;
+  for (row = 0; row < 3; row++)
+    offset[row] &= 0x7fffffff;
+  fixed[19] = (uint32)((int32)matrix[16] >> 1 & 1);
+  largest = 0;
+  for (row = 0; row < 3; row++) {
+    if ((int32)sum[row] > (int32)largest)
+      largest = sum[row];
+    extent = swv_fadd(half[row],offset[row]);
+    if ((int32)extent > (int32)largest)
+      largest = extent;
   }
-  if ((local_74 < local_70) && (local_74 != 0)) {
-    uVar4 = (local_70 - local_74 & 0x7fffffffU) >> 0x17;
+  wLargest = sum[3];
+  extent = swv_fadd(offset[3],half[3]);
+  if ((int32)extent > (int32)wLargest)
+    wLargest = extent;
+  if ((int32)wLargest > (int32)largest)
+    largest = wLargest;
+  shiftA = (int32)wLargest < (int32)largest && wLargest != 0 ? (largest - wLargest) << 1 >> 24 : 0;
+  scaleA = 0x3f800000;
+  fixed[17] = shiftA;
+  while ((int32)shiftA > 30) {
+    shiftA -= 30;
+    scaleA = swv_fmul(scaleA,WORD_HEXADECIMAL_4E800000);
   }
-  else {
-    uVar4 = 0;
+  if (shiftA != 0)
+    scaleA = swv_fmul(swv_fflt(1 << shiftA),scaleA);
+  fixed[18] = 0;
+  shiftB = (int32)largest < (int32)WORD_HEXADECIMAL_4E800000 && largest != 0 ?
+           (WORD_HEXADECIMAL_4E800000 - largest) << 1 >> 24 : 0;
+  if (shiftB - 1 < 29) {
+    scaleB = swv_fflt(1 << shiftB);
+    fixed[18] = shiftB;
   }
-  uVar1 = 0x3f800000;
-  *(uint *)(param_1 + 0x44) = uVar4;
-  if (0x1e < uVar4) {
-    do {
-      uVar4 = uVar4 - 0x1e;
-      uVar1 = swv_fmul(uVar1,0x4e800000);
-    } while (0x1e < (int)uVar4);
+  else
+    scaleB = swv_frdiv(largest,WORD_HEXADECIMAL_4E800000);
+  largest = swv_fmul(swv_fadd(half[3],offset[3]),scaleA);
+  for (row = 0; row < 3; row++) {
+    extent = swv_fadd(half[row],offset[row]);
+    if ((int32)extent > (int32)largest)
+      largest = extent;
   }
-  if (uVar4 != 0) {
-    uVar3 = swv_fflt(1 << (uVar4 & 0xff));
-    uVar1 = swv_fmul(uVar3,uVar1);
+  largest = swv_fmul(largest,scaleB);
+  scaleC = 0x3f800000;
+  shiftC = (int32)largest < 0x4c000000 && largest != 0 ?
+           (int32)((0x4c000000 - largest) << 1 >> 24) : 0;
+  if ((int32)fixed[16] < shiftC)
+    shiftC = (int32)fixed[16];
+  fixed[18] += (uint32)shiftC;
+  while (shiftC > 30) {
+    fixed[16] -= 30;
+    shiftC -= 30;
+    scaleC = swv_fmul(scaleC,WORD_HEXADECIMAL_4E800000);
   }
-  *(undefined4 *)(param_1 + 0x48) = 0;
-  bVar12 = SCARRY4(local_70,-0x40000000);
-  iVar7 = local_70 + -0x40000000;
-  if (0x3fffffff < local_70) {
-    bVar12 = SBORROW4(iVar7,0xe800000);
-    iVar7 = local_70 + -0x4e800000;
+  if (shiftC != 0) {
+    scaleC = swv_fmul(swv_fflt(1 << shiftC),scaleC);
+    fixed[16] -= (uint32)shiftC;
   }
-  if ((iVar7 < 0 == bVar12) || (local_70 == 0)) {
-    uVar4 = 0;
+  for (row = 0; row < 3; row++) {
+    for (column = 0; column < 3; column++)
+      fixed[column * 4 + row] = (uint32)swv_ffix(swv_fmul(matrix[column * 4 + row],scaleB));
+    fixed[12 + row] = (uint32)swv_ffix(swv_fmul(swv_fmul(matrix[12 + row],scaleB),scaleC));
   }
-  else {
-    uVar4 = (0xce800000U - local_70 & 0x7fffffff) >> 0x17;
-  }
-  if (uVar4 - 1 < 0x1d) {
-    uVar3 = swv_fflt(1 << uVar4);
-    *(uint *)(param_1 + 0x48) = uVar4;
-  }
-  else {
-    uVar3 = swv_frdiv(local_70,WORD_HEXADECIMAL_4E800000);
-  }
-  uVar5 = swv_fadd(local_6c[3],local_5c[3]);
-  local_78 = swv_fmul(uVar5,uVar1);
-  iVar7 = 0;
-  do {
-    iVar9 = swv_fadd(local_6c[iVar7],local_5c[iVar7]);
-    iVar7 = iVar7 + 1;
-    if (local_78 < iVar9) {
-      local_78 = iVar9;
-    }
-  } while (iVar7 < 3);
-  iVar7 = swv_fmul(local_78,uVar3);
-  uVar5 = 0x3f800000;
-  if ((iVar7 < 0x4c000000) && (iVar7 != 0)) {
-    uVar4 = (0x4c000000U - iVar7 & 0x7fffffff) >> 0x17;
-  }
-  else {
-    uVar4 = 0;
-  }
-  if ((int)*(uint *)(param_1 + 0x40) < (int)uVar4) {
-    uVar4 = *(uint *)(param_1 + 0x40);
-  }
-  *(uint *)(param_1 + 0x48) = *(int *)(param_1 + 0x48) + uVar4;
-  uVar6 = WORD_HEXADECIMAL_4E800000;
-  for (; 0x1e < (int)uVar4; uVar4 = uVar4 - 0x1e) {
-    *(int *)(param_1 + 0x40) = *(int *)(param_1 + 0x40) + -0x1e;
-    uVar5 = swv_fmul(uVar5,uVar6);
-  }
-  if (uVar4 != 0) {
-    uVar6 = swv_fflt(1 << (uVar4 & 0xff));
-    uVar5 = swv_fmul(uVar6,uVar5);
-    *(uint *)(param_1 + 0x40) = *(int *)(param_1 + 0x40) - uVar4;
-  }
-  iVar7 = 0;
-  do {
-    iVar9 = 0;
-    do {
-      /* Ghidra had dropped it */
-      uVar6 = swv_ffix(swv_fmul(*(undefined4 *)(param_2 + iVar9 * 0x10 + iVar7 * 4),uVar3));
-      iVar2 = iVar9 * 0x10;
-      iVar9 = iVar9 + 1;
-      *(undefined4 *)(param_1 + iVar2 + iVar7 * 4) = uVar6;
-    } while (iVar9 < 3);
-    uVar6 = swv_fmul(*(undefined4 *)(param_2 + 0x30 + iVar7 * 4),uVar3);
-    uVar6 = swv_ffix(swv_fmul(uVar6,uVar5));   /* Ghidra had dropped it */
-    iVar9 = iVar7 * 4;
-    iVar7 = iVar7 + 1;
-    *(undefined4 *)(param_1 + iVar9 + 0x30) = uVar6;
-  } while (iVar7 < 3);
-  uVar1 = swv_fmul(uVar3,uVar1);
-  iVar7 = 0;
-  do {
-    /* Ghidra had dropped it */
-    uVar3 = swv_ffix(swv_fmul(*(undefined4 *)(param_2 + iVar7 * 0x10 + 0xc),uVar1));
-    iVar9 = iVar7 * 0x10;
-    iVar7 = iVar7 + 1;
-    *(undefined4 *)(param_1 + iVar9 + 0xc) = uVar3;
-  } while (iVar7 < 3);
-  uVar1 = swv_fmul(*(undefined4 *)(param_2 + 0x3c),uVar1);
-  uVar1 = swv_ffix(swv_fmul(uVar1,uVar5));   /* Ghidra had dropped it */
-  *(undefined4 *)(param_1 + 0x3c) = uVar1;
-  return local_3c;
+  both = swv_fmul(scaleB,scaleA);
+  for (column = 0; column < 3; column++)
+    fixed[column * 4 + 3] = (uint32)swv_ffix(swv_fmul(matrix[column * 4 + 3],both));
+  fixed[15] = (uint32)swv_ffix(swv_fmul(swv_fmul(matrix[15],both),scaleC));
+  return visible;
 }
 
 /* ==== 0x010230F0  (file offset 0x230F0)  swvNode_SetScopeValue ======================================= */
 /* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it; it
-   follows FUN_01022c5c's literal word 0x010230ec); written from its disassembly (0x010230f0 -
+   follows swvFixedMatrix_FromFloat's literal word 0x010230ec); written from its disassembly (0x010230f0 -
    0x010230f4). GUESS: name. The engine vtable +0x28 SetScope (object, scope) of the Node classes (the
    first tables of Group, World, Mesh, SkinnedMesh, MorphingMesh, Camera and Sprite3D; the Light has
    swvLight_SetScopeValue): stores the scope at the node's +0x2c (JSR-184 1.1, Node.setScope: the scope

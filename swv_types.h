@@ -1183,6 +1183,7 @@ typedef struct SwvRect {
  *                     translation column
  *   [0x10]            the right shift of the x', y', z' sums
  *   [0x11]            the right shift of w'
+ *   [0x12]            the exponent the entries were scaled by (swvFixedMatrix_FromFloat makes them)
  *   [0x13]            not 0 when the fourth row is (0, 0, 0, 1): w' is [0xf] >> [0x11] alone
  * Users: swvVertexArray_TransformVertex (one vertex), FUN_010258d0 (a range),
  * swvFixedMatrix_TransformByte2 / swvFixedMatrix_TransformShort2 (2 components),
