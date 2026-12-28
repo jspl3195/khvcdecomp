@@ -2731,11 +2731,11 @@ int32 swvWorld_AnimateReferences(uint8 *world,int32 worldTime,int32 validity,int
    disables it) and is active at the time (swvAnimationController_IsActive). Each such track is sampled
    into the buffer (swvAnimationTrack_Sample, the AnimationTrack's sample: the spec's sum of weight *
    value) and the smallest validity kept; for CROP (0x103) with 2 components (X, Y) the current size is
-   weighted in first (a Sprite3D's, class 0x12, +0x8c / +0x88; else FUN_01038644 of +0x34 / +0x38, GUESS:
-   rounded to an int and clamped to 0 .. 0x7fffffff) and 4 components set; for SCALE (0x10e) with 1
-   component the X change is added to Y and Z (uniform), 3 set. Then the property set through the object's
-   vtable +0x1c (this, the property, the component count, the buffer). Returns its vtable +0x14 (a tail
-   call; the class's references animated, swvGroup_AnimateReferences for a Group) given the time, the
+   weighted in first (a Sprite3D's, class 0x12, +0x8c / +0x88; else swv_RoundToInt32Clamped of +0x34 /
+   +0x38, GUESS: rounded to an int and clamped to 0 .. 0x7fffffff) and 4 components set; for SCALE (0x10e)
+   with 1 component the X change is added to Y and Z (uniform), 3 set. Then the property set through the
+   object's vtable +0x1c (this, the property, the component count, the buffer). Returns its vtable +0x14 (a
+   tail call; the class's references animated, swvGroup_AnimateReferences for a Group) given the time, the
    smallest validity (0x7fffffff, the spec's recommended maximum, when nothing is active) and the pass. The
    properties: SwerveAnimTarget, swv_types.h. The flag results of swv_fcmp_b / swv_fcmp_a written with
    common.h's FLOAT_GT / FLOAT_EQ. Ghidra had read the saved r0 - r2 as a 64-bit local and pasted stale
@@ -2811,8 +2811,8 @@ int32 swvObject3D_AnimateValue(uint8 *object,int32 worldTime,int32 pass)
                 cropWidth = *(int32 *)(object + 0x8c);
               }
               else {
-                cropWidth = FUN_01038644(*(uint32 *)(object + 0x34),0,0x7fffffff);
-                cropHeight = FUN_01038644(*(uint32 *)(object + 0x38),0,0x7fffffff);
+                cropWidth = swv_RoundToInt32Clamped(*(uint32 *)(object + 0x34),0,0x7fffffff);
+                cropHeight = swv_RoundToInt32Clamped(*(uint32 *)(object + 0x38),0,0x7fffffff);
               }
               if ((swv_fcmp_a(weight,0x3f800000), FLOAT_EQ(weight,0x3f800000))) {
                 buffer[2] = swv_fadd(swv_fflt(cropWidth),buffer[2]);
@@ -3812,9 +3812,9 @@ void swvCleanupFrame_DestroyAll(uint8 *frame)
    with the colour (its RGB565, swv_ColourFromRGB / swv_ColourToRGB565, along the first row, then that row
    copied down) and the alpha plane with its alpha byte (+0x1c >> 24). With an image that covers the target
    1:1 (its +0x2c -1 or its +0x20 + +0x2c 0, GUESS; its height and width, vtable +0x28 / +0x24, the clipped
-   target's; the crop rectangle, +0x2c .. +0x38, rounded and clamped by FUN_01038644, GUESS, 0, 0 and the
-   image's size; the viewport, +0x58 .. +0x64, all of the target; an RGB image, +0x40 99; the stride two
-   bytes a pixel) its pixels (vtable +0x30) are copied whole and a DepthImage's converted plane
+   target's; the crop rectangle, +0x2c .. +0x38, rounded and clamped by swv_RoundToInt32Clamped, GUESS, 0,
+   0 and the image's size; the viewport, +0x58 .. +0x64, all of the target; an RGB image, +0x40 99; the
+   stride two bytes a pixel) its pixels (vtable +0x30) are copied whole and a DepthImage's converted plane
    (swvDepthImage_ConvertDepth for the camera, kept at +0x9bc) whole into the depth buffer
    (swvRenderer_DepthBuffer; swv_memcpy through its thunk, a tail jump at 0x01005428). Otherwise the crop
    is mapped onto the viewport: du and dv the crop's width and height in 16.16 over the viewport's
@@ -3978,11 +3978,13 @@ void swvRenderer_ClearBackground(uint8 *renderer,uint8 *background,uint8 *camera
                 (*(code *)(*(int32 *)(vtable + 0x28) + vtable))(image) == height) &&
                (vtable = *(int32 *)image,
                 (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(image) == targetWidth) &&
-               FUN_01038644(*(uint32 *)(background + 0x2c),(int)0x80000000,0x7fffffff) == 0 &&
-               FUN_01038644(*(uint32 *)(background + 0x30),(int)0x80000000,0x7fffffff) == 0 &&
-               (cut = FUN_01038644(*(uint32 *)(background + 0x34),0,0x7fffffff),vtable = *(int32 *)image,
+               swv_RoundToInt32Clamped(*(uint32 *)(background + 0x2c),(int)0x80000000,0x7fffffff) == 0 &&
+               swv_RoundToInt32Clamped(*(uint32 *)(background + 0x30),(int)0x80000000,0x7fffffff) == 0 &&
+               (cut = swv_RoundToInt32Clamped(*(uint32 *)(background + 0x34),0,0x7fffffff),
+                vtable = *(int32 *)image,
                 cut == (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(image)) &&
-               (cut = FUN_01038644(*(uint32 *)(background + 0x38),0,0x7fffffff),vtable = *(int32 *)image,
+               (cut = swv_RoundToInt32Clamped(*(uint32 *)(background + 0x38),0,0x7fffffff),
+                vtable = *(int32 *)image,
                 cut == (*(code *)(*(int32 *)(vtable + 0x28) + vtable))(image)) &&
                viewX == 0 && viewY == 0 && viewWidth == targetWidth && viewHeight == height &&
                *(int32 *)(image + 0x40) == 99 && stride == targetWidth * 2) {
@@ -15953,13 +15955,13 @@ int32 swv_IsPowerOfTwo(int32 value)
 }
 
 /* ==== 0x01013B34  (file offset 0x13B34)  swvVertexBuffer_HasOnlyArray ================================ */
-/* GUESS: name. Whether the VertexBuffer buffer has no vertex array but, at most, array: its five
-   (+0x24 the positions, +0x28 the normals, +0x2c the colours, +0x30 / +0x34 the texture coordinates)
-   counted, 1 when there are none, or one and it is array; else 0. FUN_01023b3c, the array setter,
-   asks it with the slot's current array: when other arrays are there, the new one must have the
-   buffer's vertex count. Evidence: 0x01013b34 - 0x01013bb0 (`ldr r3, [r0, #0x24]` .. `#0x2c` and the
-   loop over +0x30 / +0x34 (`cmp r3, #2`), each `movne r12` (the last found) / `addne r2, r2, #1`,
-   then `cmp r2, #0` / `beq` 1, `cmp r2, #1` / `cmpeq r12, r1`, `movne r0, #0`). */
+/* GUESS: name. Whether the VertexBuffer buffer has no vertex array but, at most, array: its five (+0x24
+   the positions, +0x28 the normals, +0x2c the colours, +0x30 / +0x34 the texture coordinates) counted, 1
+   when there are none, or one and it is array; else 0. swvVertexBuffer_SetArray, the array setter, asks it
+   with the slot's current array: when other arrays are there, the new one must have the buffer's vertex
+   count. Evidence: 0x01013b34 - 0x01013bb0 (`ldr r3, [r0, #0x24]` .. `#0x2c` and the loop over +0x30 /
+   +0x34 (`cmp r3, #2`), each `movne r12` (the last found) / `addne r2, r2, #1`, then `cmp r2, #0` / `beq`
+   1, `cmp r2, #1` / `cmpeq r12, r1`, `movne r0, #0`). */
 int32 swvVertexBuffer_HasOnlyArray(const uint8 *buffer,const uint8 *array)
 
 {
@@ -18175,7 +18177,8 @@ LAB_01016740:
         local_78[1] = 0;
         local_78[2] = 0;
         local_78[3] = 0;
-        FUN_010252f4(auStack_80,auStack_68,local_78 + 1,0x3f800000);
+        swv_Matrix4TransformProject((uint32 *)auStack_80,(const uint32 *)auStack_68,
+                                    (const uint32 *)(local_78 + 1),0x3f800000);
         swv_Vec3Copy(local_78 + 1,auStack_80);
         iVar3 = *(int *)(param_2 + 0xc);
         uVar11 = *(undefined4 *)(iVar3 + 0x20);
@@ -18201,7 +18204,8 @@ LAB_01016740:
         }
         swvCamera_GetProjectionTransformValue(*(undefined4 *)(param_2 + 0x30),local_78[0]);
         iVar3 = local_78[0] + 0xc;
-        FUN_010252f4(auStack_84,iVar3,local_78 + 1,0x3f800000);
+        swv_Matrix4TransformProject((uint32 *)auStack_84,(const uint32 *)iVar3,
+                                    (const uint32 *)(local_78 + 1),0x3f800000);
         uVar9 = **(undefined4 **)(param_2 + 0xc);
         uVar12 = (*(undefined4 **)(param_2 + 0xc))[1];
         local_98 = 0;
@@ -18228,9 +18232,11 @@ LAB_01016740:
         local_c4 = 0;
         local_cc = local_a8;
         swv_Vec3Add(&local_c0,local_78 + 1,&local_cc);
-        FUN_010252f4(&local_cc,iVar3,local_bc + 2,0x3f800000);
+        swv_Matrix4TransformProject((uint32 *)&local_cc,(const uint32 *)iVar3,
+                                    (const uint32 *)(local_bc + 2),0x3f800000);
         swv_Vec3Copy(local_bc + 2,&local_cc);
-        FUN_010252f4(&local_cc,iVar3,&local_c0,0x3f800000);
+        swv_Matrix4TransformProject((uint32 *)&local_cc,(const uint32 *)iVar3,(const uint32 *)&local_c0,
+                                    0x3f800000);
         swv_Vec3Copy(&local_c0,&local_cc);
         local_88 = local_c0;
         local_8c = local_bc[0];
@@ -18404,22 +18410,22 @@ int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const 
    pick state (swvPickState_Get: +8 to swvArray_SetCount with 0, +0x30 the camera, +0x38 the scope) gets a
    ray through the viewport point (2x - 1, 1 - 2y) at depths -1 and 1 (+0x18 and +0x24, swv_Vec3Copy; the
    spec's p and p' in NDC), by the inverse of the camera's matrix (swvCamera_ProjectionMatrix,
-   swv_Matrix4Copy, swv_Matrix4Invert; GUESS: its projection, the spec's P inverse; FUN_010252f4 with w
-   1.0), error -1300 too when it cannot be inverted: differs from 1.1 (GUESS: 1.0 behaviour), whose
-   ArithmeticException is -1000 (the same r6, 0x01016f40); the group's picker (+0x88: swvPicker_PushSegment
-   before and after); the ray then taken to the group (swvNode_TransformTo, camera to group, into a matrix
-   whose flags word, +0x40, is first set to 0x20: the binary keeps the point's three words in that matrix's
-   last three, as here; swv_Matrix4Classify, swvPicker_TransformSegment); the result record
-   (swvPick_Record, +0x34; swvRayIntersection_SetIntersected with 0, +0x14 the distance FLT_MAX 0x7f7fffff)
-   given the ray's start and far - near (swv_frsb; swvRayIntersection_SetRay; the spec's origin p and
-   direction p' - p); FUN_010166a4 the pick through the group, swvPicker_PopSegment twice; the result 1 for
-   a hit (the record's +0xc), and then ri, when set, filled from the record (swvRayIntersection_Assign(ri,
-   record): r1 restored, Ghidra had dropped it; the spec leaves ri unmodified on a miss),
-   swvRayIntersection_SetIntersected on the record again. The same tail as the ray form
-   (swvGroup_PickRayValue, 0x01016D8C). Evidence: 0x01016ecc - 0x01017118 (`ldr r6, [0x101711c]` -1300 for
-   both checks, `str r10, [r4, #0x30]` / `str r11, [r4, #0x38]`, `orr r0, r11, r11, lsl #0x8` -1.0 at sp +
-   0x4c, `mov r0, #0x20` / `str r0, [sp, #0x4c]` then `add r2, sp, #0xc` / `bl 0x010048e4`, `sub r1, r11,
-   #0xc0000001`, `ldr r1, [r4, #0x34]` / `movne r0, r9` / `blne 0x01027a54`). */
+   swv_Matrix4Copy, swv_Matrix4Invert; GUESS: its projection, the spec's P inverse;
+   swv_Matrix4TransformProject with w 1.0), error -1300 too when it cannot be inverted: differs from 1.1
+   (GUESS: 1.0 behaviour), whose ArithmeticException is -1000 (the same r6, 0x01016f40); the group's picker
+   (+0x88: swvPicker_PushSegment before and after); the ray then taken to the group (swvNode_TransformTo,
+   camera to group, into a matrix whose flags word, +0x40, is first set to 0x20: the binary keeps the
+   point's three words in that matrix's last three, as here; swv_Matrix4Classify,
+   swvPicker_TransformSegment); the result record (swvPick_Record, +0x34; swvRayIntersection_SetIntersected
+   with 0, +0x14 the distance FLT_MAX 0x7f7fffff) given the ray's start and far - near (swv_frsb;
+   swvRayIntersection_SetRay; the spec's origin p and direction p' - p); FUN_010166a4 the pick through the
+   group, swvPicker_PopSegment twice; the result 1 for a hit (the record's +0xc), and then ri, when set,
+   filled from the record (swvRayIntersection_Assign(ri, record): r1 restored, Ghidra had dropped it; the
+   spec leaves ri unmodified on a miss), swvRayIntersection_SetIntersected on the record again. The same
+   tail as the ray form (swvGroup_PickRayValue, 0x01016D8C). Evidence: 0x01016ecc - 0x01017118 (`ldr r6,
+   [0x101711c]` -1300 for both checks, `str r10, [r4, #0x30]` / `str r11, [r4, #0x38]`, `orr r0, r11, r11,
+   lsl #0x8` -1.0 at sp + 0x4c, `mov r0, #0x20` / `str r0, [sp, #0x4c]` then `add r2, sp, #0xc` / `bl
+   0x010048e4`, `sub r1, r11, #0xc0000001`, `ldr r1, [r4, #0x34]` / `movne r0, r9` / `blne 0x01027a54`). */
 int32 swvGroup_PickCameraValue(uint8 *group,int32 scope,uint32 x,uint32 y,uint8 *camera,uint8 *ri)
 
 {
@@ -18459,9 +18465,9 @@ int32 swvGroup_PickCameraValue(uint8 *group,int32 scope,uint32 x,uint32 y,uint8 
   point[2] = 0x3f800000;
   swv_Vec3Copy(farPoint,point);
   swvPicker_PushSegment(picker,state);
-  FUN_010252f4(point,inverse,nearPoint,0x3f800000);
+  swv_Matrix4TransformProject(point,inverse,nearPoint,0x3f800000);
   swv_Vec3Copy(nearPoint,point);
-  FUN_010252f4(point,inverse,farPoint,0x3f800000);
+  swv_Matrix4TransformProject(point,inverse,farPoint,0x3f800000);
   swv_Vec3Copy(farPoint,point);
   swvPicker_PushSegment(picker,state);
   transform[16] = 0x20;
@@ -21762,7 +21768,7 @@ void FUN_0101a89c(int param_1,int param_2)
           uVar14 = swv_fdiv(puVar22[0x11],uVar14);
           puVar22[0x11] = uVar14;
         }
-        uVar14 = FUN_0102f264(swv_fmul(puVar22[0x11] ^ 0x80000000,uVar5));   /* Ghidra had dropped it */
+        uVar14 = swv_expf(swv_fmul(puVar22[0x11] ^ 0x80000000,uVar5));   /* Ghidra had dropped it */
         uVar14 = swv_frsb(uVar14,0x3f800000);
       }
       else {
@@ -22163,7 +22169,7 @@ uint8 *swvRenderer_DrawRenderList(uint8 *renderer)
    bit 8 is set, GUESS: two-sided lighting) with the eye position (swvVertexStage_EyeVertex, the eye stage
    +0x51c), clamped (swv_ColourClamp). Fog (mode +0x2c: none for 79, GUESS: off): the eye depth (-z /
    65536, scaled up by its exponent) gives EXPONENTIAL (80) 1 - e^(-density * z) (density +0x20,
-   FUN_0102f264) or LINEAR (81) (z - near) / (far - near) clamped to [0, 1] (+0x24, +0x28; JSR-184 1.1,
+   swv_expf) or LINEAR (81) (z - near) / (far - near) clamped to [0, 1] (+0x24, +0x28; JSR-184 1.1,
    Fog: the blending factor f is 1 minus this), other modes 0; without textures the colour is moved toward
    the fog colour by it (swv_ColourSubtract / swv_ColourScaleFloat), with textures it goes to the raster as
    a byte (* 255.0, clamped). Flat shading (mode bit 5): the newest slot's colour and fog copied to the
@@ -22553,7 +22559,7 @@ void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,ui
           depth = swv_fmul(swv_fflt(1 << magnitude),depth);
           if (k == 0x50) {
             value = swv_fdiv(depth,scale) ^ 0x80000000;
-            value = swv_frsb(FUN_0102f264(swv_fmul(value,*(uint32 *)(fog + 0x20))),0x3f800000);
+            value = swv_frsb(swv_expf(swv_fmul(value,*(uint32 *)(fog + 0x20))),0x3f800000);
           }
           else if (k == 0x51) {
             nearest = *(uint32 *)(fog + 0x24);
@@ -26009,10 +26015,10 @@ void swvLight_SetColorValue(uint8 *light,uint32 color)
 /* ==== 0x010209AC  (file offset 0x209AC)  swvVertexBuffer_SetColorsValue ============================== */
 /* JSR-184 1.1, VertexBuffer.setColors(colors) on the VertexBuffer buffer (swvVertexBuffer_SetColors, slot
    21, and swvMorphingMesh_MorphedBuffer call it): error -1301 (IllegalArgumentException) unless the array
-   colors (NULL clears) has 1-byte components and 3 or 4 a vertex; then FUN_01023b3c with the slot +0x2c (a
-   tail jump in the binary; Ghidra had repeated its code here). Two arguments. Evidence: 0x010209ac -
-   0x010209f0 (`movs r4, r1` / `beq`, `cmp r0, #0x1` / `bne`, `cmp r0, #0x3` / `cmpne r0, #0x4` / `beq`,
-   `ldr r0, [0x10209f4]` -1301, `add r1, r5, #0x2c` / `b 0x01023b3c`). */
+   colors (NULL clears) has 1-byte components and 3 or 4 a vertex; then swvVertexBuffer_SetArray with the
+   slot +0x2c (a tail jump in the binary; Ghidra had repeated its code here). Two arguments. Evidence:
+   0x010209ac - 0x010209f0 (`movs r4, r1` / `beq`, `cmp r0, #0x1` / `bne`, `cmp r0, #0x3` / `cmpne r0,
+   #0x4` / `beq`, `ldr r0, [0x10209f4]` -1301, `add r1, r5, #0x2c` / `b 0x01023b3c`). */
 void swvVertexBuffer_SetColorsValue(uint8 *buffer,uint8 *colors)
 
 {
@@ -26020,7 +26026,7 @@ void swvVertexBuffer_SetColorsValue(uint8 *buffer,uint8 *colors)
       (*(const int32 *)(colors + 0x24) != 1 ||
        (*(const int32 *)(colors + 0x20) != 3 && *(const int32 *)(colors + 0x20) != 4)))
     swv_Throw(INTEGER_MINUS_1301);
-  FUN_01023b3c((int)buffer,(int *)(buffer + 0x2c),(int)colors);
+  swvVertexBuffer_SetArray(buffer,(uint8 **)(buffer + 0x2c),colors);
 }
 
 /* ==== 0x010209F8  (file offset 0x209F8)  swvAppearance_SetCompositingModeValue ======================= */
@@ -27091,15 +27097,15 @@ void FUN_01021f28(int param_1)
 /* ==== 0x010220B0  (file offset 0x220B0)  swvVertexBuffer_SetNormalsValue ============================= */
 /* JSR-184 1.1, VertexBuffer.setNormals(normals) on the VertexBuffer buffer (swvVertexBuffer_SetNormals,
    slot 19, and swvMorphingMesh_MorphedBuffer call it): error -1301 (IllegalArgumentException) unless the
-   array normals (NULL clears) has 3 components a vertex; FUN_01023b3c with the slot +0x28; then the
-   normals' scale (+0x54: 1 / 127.5 for bytes, 1 / 32767.5 for 16-bit words, swv_frdiv; 1.0 without
-   normals) and bias (+0x48 .. +0x50, half the scale each, swv_fmul; 0 without normals; swv_Vec3Copy copies
-   the three), mapping the stored values to -1 .. 1, the largest positive integer to +1 and the most
-   negative to -1, as the spec asks. Two arguments: the stack words Ghidra had taken for more (the `stmdb
-   sp!, {r1, r2, r3, ...}`) are the bias's room. Evidence: 0x010220b0 - 0x01022130 (`movs r5, r1` / `ldrne
-   r0, [r5, #0x20]` / `cmpne r0, #0x3` / `blne`, `add r1, r4, #0x28` / `bl 0x01023b3c`, `ldrne r0,
-   [0x1022138]` / `ldreq r0, [0x102213c]` / `bl 0x0103f240`, `mov r1, #0x3f000000` / `bl 0x0103f604`, the
-   three `str r0, [sp, ...]`, `bl 0x010279d0`). */
+   array normals (NULL clears) has 3 components a vertex; swvVertexBuffer_SetArray with the slot +0x28;
+   then the normals' scale (+0x54: 1 / 127.5 for bytes, 1 / 32767.5 for 16-bit words, swv_frdiv; 1.0
+   without normals) and bias (+0x48 .. +0x50, half the scale each, swv_fmul; 0 without normals;
+   swv_Vec3Copy copies the three), mapping the stored values to -1 .. 1, the largest positive integer to +1
+   and the most negative to -1, as the spec asks. Two arguments: the stack words Ghidra had taken for more
+   (the `stmdb sp!, {r1, r2, r3, ...}`) are the bias's room. Evidence: 0x010220b0 - 0x01022130 (`movs r5,
+   r1` / `ldrne r0, [r5, #0x20]` / `cmpne r0, #0x3` / `blne`, `add r1, r4, #0x28` / `bl 0x01023b3c`, `ldrne
+   r0, [0x1022138]` / `ldreq r0, [0x102213c]` / `bl 0x0103f240`, `mov r1, #0x3f000000` / `bl 0x0103f604`,
+   the three `str r0, [sp, ...]`, `bl 0x010279d0`). */
 void swvVertexBuffer_SetNormalsValue(uint8 *buffer,uint8 *normals)
 
 {
@@ -27109,7 +27115,7 @@ void swvVertexBuffer_SetNormalsValue(uint8 *buffer,uint8 *normals)
 
   if (normals != NULL && *(const int32 *)(normals + 0x20) != 3)
     swv_Throw(INTEGER_MINUS_1301);
-  FUN_01023b3c((int)buffer,(int *)(buffer + 0x28),(int)normals);
+  swvVertexBuffer_SetArray(buffer,(uint8 **)(buffer + 0x28),normals);
   *(uint32 *)(buffer + 0x54) = 0x3f800000;
   if (*(uint8 **)(buffer + 0x28) != NULL) {
     scale = WORD_HEXADECIMAL_46FFFF00;
@@ -27326,8 +27332,8 @@ void swvAnimationController_SetPositionValue(uint8 *controller,uint32 sequenceTi
    positions (NULL clears), error -1301 (IllegalArgumentException) unless it has 3 components a vertex, and
    for a bias of fewer floats (length) than that (checked again as length < 3); +0x44 the scale, +0x38 ..
    +0x40 the bias (swv_CheckFloat each: -1001 for a denormal, infinite or NaN float; 0 without one); then
-   FUN_01023b3c with the slot +0x24 (a tail jump in the binary; Ghidra had repeated its code here).
-   Callers: swvVertexBuffer_SetPositions (slot 26), swvMorphingMesh_MorphedBuffer and
+   swvVertexBuffer_SetArray with the slot +0x24 (a tail jump in the binary; Ghidra had repeated its code
+   here). Callers: swvVertexBuffer_SetPositions (slot 26), swvMorphingMesh_MorphedBuffer and
    swvSkinnedMesh_SkinnedBuffer (the morphed and skinned buffers). Evidence: 0x0102234c - 0x010223e8 (`ldr
    r8, [0x10223ec]`, -1301 for every check; `cmp r5, #0x0` / `ldrne r0, [r6, #0x20]` / `cmpne r0, r7` /
    `blgt`, `str r9, [r4, #0x44]`, `streq` 0, `cmp r7, #0x3` / `bllt`, the three `bl 0x0102ed04`, `add r1,
@@ -27355,7 +27361,7 @@ void swvVertexBuffer_SetPositionsValue(uint8 *buffer,uint8 *positions,uint32 sca
       *(uint32 *)(buffer + 0x40) = swv_CheckFloat(bias[2]);
     }
   }
-  FUN_01023b3c((int)buffer,(int *)(buffer + 0x24),(int)positions);
+  swvVertexBuffer_SetArray(buffer,(uint8 **)(buffer + 0x24),positions);
 }
 
 /* ==== 0x010223F0  (file offset 0x223F0)  swvMaterial_SetAnimatedValue ================================ */
@@ -27758,20 +27764,20 @@ void swvCamera_SetAnimatedValue(uint8 *object,int32 property,int32 components,ui
    reached through slot +0x1c of the Sprite3D's first engine vtable, 0x01002850; written from its
    disassembly (0x010229f0 - 0x01022a68). GUESS: name. The Sprite3D's SetAnimatedValue (as
    swvObject3D_SetAnimatedValue): CROP 0x103, each value rounded to an integer and clamped
-   (FUN_01038644): x into +0x90 and y into +0x94 within the int32 range, the width into +0x8c and the
-   height into +0x88 within [-1024, 1024] (JSR-184 1.1, AnimationTrack.CROP: a Sprite3D's width and
-   height clamped to [-N, N], N the implementation's largest crop size); any other property to the
-   Node's (swvNode_SetAnimatedValue, a tail jump). Evidence: `subs ip, ip, #3` / `bne 0x0102277c`, four `bl
+   (swv_RoundToInt32Clamped): x into +0x90 and y into +0x94 within the int32 range, the width into +0x8c
+   and the height into +0x88 within [-1024, 1024] (JSR-184 1.1, AnimationTrack.CROP: a Sprite3D's width and
+   height clamped to [-N, N], N the implementation's largest crop size); any other property to the Node's
+   (swvNode_SetAnimatedValue, a tail jump). Evidence: `subs ip, ip, #3` / `bne 0x0102277c`, four `bl
    0x01038644` with `mov r1, #0x80000000` / `mvn r2, #0x80000000`, then `mov r2, #0x400` / `sub r1, r2,
    #0x800`, `str` to +0x90, +0x94, +0x8c, +0x88. */
 void swvSprite3D_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values)
 
 {
   if (property == 0x103) {
-    *(int32 *)(object + 0x90) = FUN_01038644(values[0],-0x7fffffff - 1,0x7fffffff);
-    *(int32 *)(object + 0x94) = FUN_01038644(values[1],-0x7fffffff - 1,0x7fffffff);
-    *(int32 *)(object + 0x8c) = FUN_01038644(values[2],-0x400,0x400);
-    *(int32 *)(object + 0x88) = FUN_01038644(values[3],-0x400,0x400);
+    *(int32 *)(object + 0x90) = swv_RoundToInt32Clamped(values[0],-0x7fffffff - 1,0x7fffffff);
+    *(int32 *)(object + 0x94) = swv_RoundToInt32Clamped(values[1],-0x7fffffff - 1,0x7fffffff);
+    *(int32 *)(object + 0x8c) = swv_RoundToInt32Clamped(values[2],-0x400,0x400);
+    *(int32 *)(object + 0x88) = swv_RoundToInt32Clamped(values[3],-0x400,0x400);
   }
   else
     swvNode_SetAnimatedValue(object,property,components,values);
@@ -28420,12 +28426,12 @@ int32 swvRendererLight_Prepare(uint8 *light,const uint8 *material,uint32 mode,ui
    array texCoords (NULL clears), -1301 (IllegalArgumentException) for other than 2 or 3 components a
    vertex or a bias of fewer floats (length) than that (checked twice); +0x70 + 4 * index the scale, +0x58
    + 0xc * index the bias (swv_CheckFloat each: -1001 for a denormal, infinite or NaN float; the third only
-   for 3 components; 0 without one); then FUN_01023b3c with the slot +0x30 + 4 * index (a tail jump in the
-   binary; Ghidra had repeated its code here). Callers: swvVertexBuffer_SetTexCoords (slot 28) and
-   swvMorphingMesh_MorphedBuffer. Evidence: 0x0102358c - 0x0102366c (`ldrcs r0, [0x1023670]` -1101 and `ldr
-   r11, [0x1023674]` -1301, `cmp r6, #0x2` / `cmpne r6, #0x3`, `cmp r4, #0x0` / `cmpne r0, r10` / `blgt`,
-   `str r0, [r9, #0x70]` from the saved r3, `streq` 0, `cmp r0, r10` / `blgt`, `cmp r6, #0x2` / `ble`, `add
-   r1, r9, #0x30` / `b 0x01023b3c`). */
+   for 3 components; 0 without one); then swvVertexBuffer_SetArray with the slot +0x30 + 4 * index (a tail
+   jump in the binary; Ghidra had repeated its code here). Callers: swvVertexBuffer_SetTexCoords (slot 28)
+   and swvMorphingMesh_MorphedBuffer. Evidence: 0x0102358c - 0x0102366c (`ldrcs r0, [0x1023670]` -1101 and
+   `ldr r11, [0x1023674]` -1301, `cmp r6, #0x2` / `cmpne r6, #0x3`, `cmp r4, #0x0` / `cmpne r0, r10` /
+   `blgt`, `str r0, [r9, #0x70]` from the saved r3, `streq` 0, `cmp r0, r10` / `blgt`, `cmp r6, #0x2` /
+   `ble`, `add r1, r9, #0x30` / `b 0x01023b3c`). */
 void swvVertexBuffer_SetTexCoordsValue(uint8 *buffer,uint32 index,uint8 *texCoords,uint32 scale,
                                        int32 length,const uint32 *bias)
 
@@ -28459,7 +28465,7 @@ void swvVertexBuffer_SetTexCoordsValue(uint8 *buffer,uint32 index,uint8 *texCoor
         unitBias[2] = 0;
     }
   }
-  FUN_01023b3c((int)buffer,(int *)(unit + 0x30),(int)texCoords);
+  swvVertexBuffer_SetArray(buffer,(uint8 **)(unit + 0x30),texCoords);
 }
 
 /* ==== 0x01023678  (file offset 0x23678)  swvAppearance_SetTextureValue =============================== */
@@ -28722,80 +28728,40 @@ void swvKeyframeSequence_SetValidRangeValue(SwvKeyframeSequence *sequence,int32 
   sequence->prepared = 0;
 }
 
-/* ==== 0x01023B3C  (file offset 0x23B3C)  FUN_01023b3c ================================================ */
-/* GUESS (not yet rewritten): sets one of the VertexBuffer param_1's arrays (the slot param_2, one of +0x24
-   .. +0x34) to the VertexArray param_3 (NULL: none): when the buffer has arrays besides the slot's current
-   one (swvVertexBuffer_HasOnlyArray gives 0) and a vertex count (+0x1c), the new array must have that
-   count (its +0x1c), else -1301 (IllegalArgumentException; JSR-184 1.1, VertexBuffer setPositions ..
-   setColors: getVertexCount differs while at least one other VertexArray is set); the array swapped in
-   with the counts of references kept (swv_AssignReference, on the objects' +4 parts); the buffer's vertex
-   count then the new array's, or 0 once it has no array left (as getVertexCount).
+/* ==== 0x01023B3C  (file offset 0x23B3C)  swvVertexBuffer_SetArray ==================================== */
+/* GUESS: name. Sets one of the VertexBuffer's arrays (slot, one of +0x24 .. +0x34) to the VertexArray
+   array (NULL: none): when the buffer has arrays besides the slot's current one
+   (swvVertexBuffer_HasOnlyArray gives 0) and a vertex count (+0x1c), the new array must have that count
+   (its +0x1c), else -1301 (swv_Throw; IllegalArgumentException; JSR-184 1.1, VertexBuffer.setPositions ..
+   setColors: getVertexCount differs while at least one other VertexArray is set); then, unless it is the
+   slot's array already, the array swapped in with the counts of references kept (swv_AssignReference, on
+   the objects' +4 parts) and the buffer's vertex count the new array's, or
+   swvVertexBuffer_ResetVertexCount (a tail jump) once the slot is empty.
    swvVertexBuffer_SetPositionsValue, swvVertexBuffer_SetColorsValue and swvVertexBuffer_SetTexCoordsValue
    end in a tail jump to it (Ghidra repeated its code in each); swvVertexBuffer_SetNormalsValue calls it.
-   */
-void FUN_01023b3c(int param_1,int *param_2,int param_3)
+   Returns nothing. Evidence: 0x01023b3c - 0x01023bc0 (`movs r4, r2` / `beq`, `ldr r1, [r6]` / `bl
+   0x01013b34` / `bne`, `ldr r0, [r5, #0x1c]` / `ldrne r1, [r4, #0x1c]` / `cmpne r1, r0` / `blne
+   0x0102f7e0`, `cmp r0, r4` / `popeq`, `addne r1, r4, #4`, `addne r0, r0, #4`, `bl 0x01004848` / `subne
+   r0, r0, #4` / `str r0, [r6]`, `beq 0x01026650`, `ldrne r0, [r0, #0x1c]` / `strne r0, [r5, #0x1c]`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvVertexBuffer_SetArray(uint8 *buffer,uint8 **slot,uint8 *array)
 
 {
-  int iVar1;
-  int iVar2;
-  bool bVar3;
-  bool bVar4;
-  
-  if (param_3 != 0) {
-    /* Ghidra had read a 64-bit result (r0 and r1) */
-    iVar2 = swvVertexBuffer_HasOnlyArray((uint8 *)param_1,(uint8 *)*param_2);
-    if (iVar2 == 0) {
-      iVar1 = *(int *)(param_1 + 0x1c);
-      if (iVar1 != 0) {
-        iVar2 = *(int *)(param_3 + 0x1c);
-      }
-      if (iVar1 != 0 && iVar2 != iVar1) {
-        swv_Throw(INTEGER_MINUS_1301);
-      }
-    }
-  }
-  iVar2 = *param_2;
-  if (iVar2 == param_3) {
+  uint8 *kept;
+
+  if (array != NULL && swvVertexBuffer_HasOnlyArray(buffer,*slot) == 0 && *(int32 *)(buffer + 0x1c) != 0 &&
+      *(int32 *)(array + 0x1c) != *(int32 *)(buffer + 0x1c))
+    swv_Throw(INTEGER_MINUS_1301);
+  if (*slot == array)
     return;
-  }
-  if (param_3 != 0) {
-    param_3 = param_3 + 4;
-  }
-  if (iVar2 != 0) {
-    iVar2 = iVar2 + 4;
-  }
-  iVar2 = (int)swv_AssignReference((uint8 *)iVar2,(uint8 *)param_3);
-  if (iVar2 != 0) {
-    iVar2 = iVar2 + -4;
-  }
-  *param_2 = iVar2;
-  if (iVar2 == 0) {
-    iVar2 = *(int *)(param_1 + 0x24);
-    bVar3 = iVar2 == 0;
-    if (bVar3) {
-      iVar2 = *(int *)(param_1 + 0x2c);
-    }
-    bVar4 = bVar3 && iVar2 == 0;
-    if (bVar3 && iVar2 == 0) {
-      bVar4 = *(int *)(param_1 + 0x28) == 0;
-    }
-    iVar2 = 0;
-    do {
-      if ((bVar4) && (*(int *)(param_1 + iVar2 * 4 + 0x30) == 0)) {
-        bVar4 = true;
-      }
-      else {
-        bVar4 = false;
-      }
-      iVar2 = iVar2 + 1;
-    } while (iVar2 < 2);
-    if (bVar4) {
-      *(undefined4 *)(param_1 + 0x1c) = 0;
-    }
-    return;
-  }
-  *(undefined4 *)(param_1 + 0x1c) = *(undefined4 *)(iVar2 + 0x1c);
-  return;
+  kept = swv_AssignReference(*slot != NULL ? *slot + 4 : NULL,array != NULL ? array + 4 : NULL);
+  if (kept != NULL)
+    kept -= 4;
+  *slot = kept;
+  if (kept == NULL)
+    swvVertexBuffer_ResetVertexCount(buffer);
+  else
+    *(int32 *)(buffer + 0x1c) = *(int32 *)(kept + 0x1c);
 }
 
 /* ==== 0x01023BC8  (file offset 0x23BC8)  swvGraphics3D_SetViewportValue ============================== */
@@ -30035,60 +30001,45 @@ void swvFixedMatrix_TransformShort3(const int32 *matrix,const int16 *vertex,int3
   out[2] = matrix[0xe] + ((c * matrix[10] + b * matrix[6] + a * matrix[2]) >> shift);
 }
 
-/* ==== 0x010252F4  (file offset 0x252F4)  FUN_010252f4 ================================================ */
-void FUN_010252f4(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,undefined4 param_4)
+/* ==== 0x010252F4  (file offset 0x252F4)  swv_Matrix4TransformProject ================================= */
+/* GUESS: name. Transforms the homogeneous point (point's three floats, and w) by the float 4x4 matrix
+   (column-major, as swv_Matrix4TransformPointW: each row matrix[i] * point[0] + matrix[4 + i] * point[1] +
+   matrix[8 + i] * point[2] + matrix[12 + i] * w, through swv_fmul / swv_fadd) and divides x, y, z by the
+   fourth row unless it is 0 (swv_fcmp_a; its reciprocal, swv_frdiv, then swv_fmul): result gets the
+   projected point, through a local, so it may be point. Callers: FUN_010166a4 (four, w 1.0) and
+   swvCamera_PickRay (the near and far points through the inverse projection, w 1.0). Returns nothing.
+   Evidence: 0x010252f4 - 0x010254ec (the local zeroed, `str sl, [sp, #8]` ..., the four rows `bl
+   0x0103f604` / `bl 0x0103eee8` with `mov r1, r6` w last, `mov r1, sl` / `bl 0x0103f428` / `beq`, `mov r1,
+   #0x3f800000` / `bl 0x0103f240`, three `bl 0x0103f604`, the copy to sb). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swv_Matrix4TransformProject(uint32 *result,const uint32 *matrix,const uint32 *point,uint32 w)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  undefined4 *puVar6;
-  undefined4 *puVar7;
-  undefined1 in_ZR;
-  
-  uVar1 = swv_fmul(*param_2,*param_3);
-  puVar6 = param_3 + 1;
-  uVar2 = swv_fmul(param_2[4],param_3[1]);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  puVar7 = param_3 + 2;
-  uVar2 = swv_fmul(param_2[8],param_3[2]);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_2[0xc],param_4);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_2[1],*param_3);
-  uVar3 = swv_fmul(param_2[5],*puVar6);
-  uVar2 = swv_fadd(uVar3,uVar2);
-  uVar3 = swv_fmul(param_2[9],*puVar7);
-  uVar2 = swv_fadd(uVar3,uVar2);
-  uVar3 = swv_fmul(param_2[0xd],param_4);
-  uVar2 = swv_fadd(uVar3,uVar2);
-  uVar3 = swv_fmul(param_2[2],*param_3);
-  uVar4 = swv_fmul(param_2[6],*puVar6);
-  uVar3 = swv_fadd(uVar4,uVar3);
-  uVar4 = swv_fmul(param_2[10],*puVar7);
-  uVar3 = swv_fadd(uVar4,uVar3);
-  uVar4 = swv_fmul(param_2[0xe],param_4);
-  uVar3 = swv_fadd(uVar4,uVar3);
-  uVar4 = swv_fmul(param_2[3],*param_3);
-  uVar5 = swv_fmul(param_2[7],*puVar6);
-  uVar4 = swv_fadd(uVar5,uVar4);
-  uVar5 = swv_fmul(param_2[0xb],*puVar7);
-  uVar4 = swv_fadd(uVar5,uVar4);
-  uVar5 = swv_fmul(param_2[0xf],param_4);
-  uVar4 = swv_fadd(uVar5,uVar4);
-  swv_fcmp_a(uVar4,0);
-  if (!(bool)in_ZR) {
-    uVar4 = swv_frdiv(uVar4,0x3f800000);
-    uVar1 = swv_fmul(uVar1,uVar4);
-    uVar2 = swv_fmul(uVar2,uVar4);
-    uVar3 = swv_fmul(uVar3,uVar4);
+  uint32 row[3];
+  uint32 sum;
+  uint32 last;
+  int32 i;
+
+  row[0] = 0;
+  row[1] = 0;
+  row[2] = 0;
+  for (i = 0; i < 3; i++) {
+    sum = swv_fmul(matrix[i],point[0]);
+    sum = swv_fadd(swv_fmul(matrix[4 + i],point[1]),sum);
+    sum = swv_fadd(swv_fmul(matrix[8 + i],point[2]),sum);
+    row[i] = swv_fadd(swv_fmul(matrix[12 + i],w),sum);
   }
-  *param_1 = uVar1;
-  param_1[1] = uVar2;
-  param_1[2] = uVar3;
-  return;
+  sum = swv_fmul(matrix[3],point[0]);
+  sum = swv_fadd(swv_fmul(matrix[7],point[1]),sum);
+  sum = swv_fadd(swv_fmul(matrix[11],point[2]),sum);
+  last = swv_fadd(swv_fmul(matrix[15],w),sum);
+  if (!(swv_fcmp_a(last,0), FLOAT_EQ(last,0))) {
+    last = swv_frdiv(last,0x3f800000);
+    for (i = 0; i < 3; i++)
+      row[i] = swv_fmul(row[i],last);
+  }
+  for (i = 0; i < 3; i++)
+    result[i] = row[i];
 }
 
 /* ==== 0x010254F0  (file offset 0x254F0)  swvVertexStage_TransformAll ================================= */
@@ -31463,6 +31414,29 @@ void swvNode_SetDepth(uint8 *node,int32 parentDepth)
     *(node + 0x3c) = 0xff;
   for (child = *(uint8 **)(node + 0x38); child != NULL; child = *(uint8 **)(child + 0x34))
     swvNode_SetDepth(child,*(node + 0x3c));
+}
+
+/* ==== 0x01026650  (file offset 0x26650)  swvVertexBuffer_ResetVertexCount ============================ */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached only by
+   swvVertexBuffer_SetArray's tail jump (Ghidra had pasted its code there). GUESS: name. Sets the
+   VertexBuffer's vertex count (+0x1c) to 0 when it has no array left: no positions (+0x24), colours
+   (+0x2c) or normals (+0x28), and neither texture coordinate unit (+0x30, +0x34; JSR-184 1.1,
+   VertexBuffer.getVertexCount: 0 when no arrays are set). Evidence: 0x01026650 - 0x010266ac (`ldr r1, [r0,
+   #0x24]` / `ldreq r1, [r0, #0x2c]` / `ldreq r1, [r0, #0x28]`, `moveq r2, #1`, the loop `ldr r2, [r2,
+   #0x30]` / `cmp r1, #2`, `strne r1, [r0, #0x1c]`, `bx lr`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvVertexBuffer_ResetVertexCount(uint8 *buffer)
+
+{
+  int32 empty;
+  int32 i;
+
+  empty = *(uint8 **)(buffer + 0x24) == NULL && *(uint8 **)(buffer + 0x2c) == NULL &&
+          *(uint8 **)(buffer + 0x28) == NULL;
+  for (i = 0; i < 2; i++)
+    empty = empty && ((uint8 **)(buffer + 0x30))[i] == NULL;
+  if (empty)
+    *(int32 *)(buffer + 0x1c) = 0;
 }
 
 /* ==== 0x010266B0  (file offset 0x266B0)  swvRenderer_SetTargetPixels ================================= */
@@ -38746,8 +38720,8 @@ void swvBackground_GetColor(ISwerveObject *po,uint32 *pColor)
 /* JSR-184 1.1, Background.getCropHeight: ISwerveObject slot 27 (+0x6c) of Background (kh_types.h
    SwerveBackgroundVtbl): *pCropHeight = the native object's (po->pNative, less 4 when not NULL) crop
    rectangle height (+0x38, a float: swvBackground_SetCrop converts the int, swvBackground_SetImageValue
-   sets it from the image) rounded to an int and clamped to 0 .. 0x7fffffff by FUN_01038644. No error
-   frame; r0 is left the value, hence void. Evidence: 0x0102daf4 - 0x0102db1c (`ldr r0, [r0, #0x38]`,
+   sets it from the image) rounded to an int and clamped to 0 .. 0x7fffffff by swv_RoundToInt32Clamped. No
+   error frame; r0 is left the value, hence void. Evidence: 0x0102daf4 - 0x0102db1c (`ldr r0, [r0, #0x38]`,
    `mov r1, #0` / `mvn r2, #0x80000000`, `bl 0x01038644` / `str r0, [r4]`). */
 void swvBackground_GetCropHeight(ISwerveObject *po,int32 *pCropHeight)
 
@@ -38756,15 +38730,15 @@ void swvBackground_GetCropHeight(ISwerveObject *po,int32 *pCropHeight)
 
   if (background != NULL)
     background -= 4;
-  *pCropHeight = FUN_01038644(*(const uint32 *)(background + 0x38),0,0x7fffffff);
+  *pCropHeight = swv_RoundToInt32Clamped(*(const uint32 *)(background + 0x38),0,0x7fffffff);
 }
 
 /* ==== 0x0102DB20  (file offset 0x2DB20)  swvBackground_GetCropWidth ================================== */
 /* JSR-184 1.1, Background.getCropWidth: ISwerveObject slot 26 (+0x68) of Background (kh_types.h
    SwerveBackgroundVtbl): *pCropWidth = the native object's (po->pNative, less 4 when not NULL) crop
    rectangle width (+0x34, a float: swvBackground_SetCrop converts the int, swvBackground_SetImageValue
-   sets it from the image) rounded to an int and clamped to 0 .. 0x7fffffff by FUN_01038644. No error
-   frame; r0 is left the value, hence void. Evidence: 0x0102db20 - 0x0102db48 (`ldr r0, [r0, #0x34]`,
+   sets it from the image) rounded to an int and clamped to 0 .. 0x7fffffff by swv_RoundToInt32Clamped. No
+   error frame; r0 is left the value, hence void. Evidence: 0x0102db20 - 0x0102db48 (`ldr r0, [r0, #0x34]`,
    `mov r1, #0` / `mvn r2, #0x80000000`, `bl 0x01038644` / `str r0, [r4]`). */
 void swvBackground_GetCropWidth(ISwerveObject *po,int32 *pCropWidth)
 
@@ -38773,17 +38747,16 @@ void swvBackground_GetCropWidth(ISwerveObject *po,int32 *pCropWidth)
 
   if (background != NULL)
     background -= 4;
-  *pCropWidth = FUN_01038644(*(const uint32 *)(background + 0x34),0,0x7fffffff);
+  *pCropWidth = swv_RoundToInt32Clamped(*(const uint32 *)(background + 0x34),0,0x7fffffff);
 }
 
 /* ==== 0x0102DB4C  (file offset 0x2DB4C)  swvBackground_GetCropX ====================================== */
 /* JSR-184 1.1, Background.getCropX: ISwerveObject slot 24 (+0x60) of Background (kh_types.h
-   SwerveBackgroundVtbl): *pCropX = the native object's (po->pNative, less 4 when not NULL) crop
-   rectangle X offset (+0x2c, a float: swvBackground_SetCrop converts the int,
-   swvBackground_SetImageValue sets it from the image) rounded to an int and clamped to the int32 range
-   by FUN_01038644. No error frame; r0 is left the value, hence void. Evidence: 0x0102db4c - 0x0102db74
-   (`ldr r0, [r0, #0x2c]`, `mov r1, #0x80000000` / `mvn r2, #0x80000000`, `bl 0x01038644` / `str r0,
-   [r4]`). */
+   SwerveBackgroundVtbl): *pCropX = the native object's (po->pNative, less 4 when not NULL) crop rectangle
+   X offset (+0x2c, a float: swvBackground_SetCrop converts the int, swvBackground_SetImageValue sets it
+   from the image) rounded to an int and clamped to the int32 range by swv_RoundToInt32Clamped. No error
+   frame; r0 is left the value, hence void. Evidence: 0x0102db4c - 0x0102db74 (`ldr r0, [r0, #0x2c]`, `mov
+   r1, #0x80000000` / `mvn r2, #0x80000000`, `bl 0x01038644` / `str r0, [r4]`). */
 void swvBackground_GetCropX(ISwerveObject *po,int32 *pCropX)
 
 {
@@ -38791,17 +38764,16 @@ void swvBackground_GetCropX(ISwerveObject *po,int32 *pCropX)
 
   if (background != NULL)
     background -= 4;
-  *pCropX = FUN_01038644(*(const uint32 *)(background + 0x2c),-0x7fffffff - 1,0x7fffffff);
+  *pCropX = swv_RoundToInt32Clamped(*(const uint32 *)(background + 0x2c),-0x7fffffff - 1,0x7fffffff);
 }
 
 /* ==== 0x0102DB78  (file offset 0x2DB78)  swvBackground_GetCropY ====================================== */
 /* JSR-184 1.1, Background.getCropY: ISwerveObject slot 25 (+0x64) of Background (kh_types.h
-   SwerveBackgroundVtbl): *pCropY = the native object's (po->pNative, less 4 when not NULL) crop
-   rectangle Y offset (+0x30, a float: swvBackground_SetCrop converts the int,
-   swvBackground_SetImageValue sets it from the image) rounded to an int and clamped to the int32 range
-   by FUN_01038644. No error frame; r0 is left the value, hence void. Evidence: 0x0102db78 - 0x0102dba0
-   (`ldr r0, [r0, #0x30]`, `mov r1, #0x80000000` / `mvn r2, #0x80000000`, `bl 0x01038644` / `str r0,
-   [r4]`). */
+   SwerveBackgroundVtbl): *pCropY = the native object's (po->pNative, less 4 when not NULL) crop rectangle
+   Y offset (+0x30, a float: swvBackground_SetCrop converts the int, swvBackground_SetImageValue sets it
+   from the image) rounded to an int and clamped to the int32 range by swv_RoundToInt32Clamped. No error
+   frame; r0 is left the value, hence void. Evidence: 0x0102db78 - 0x0102dba0 (`ldr r0, [r0, #0x30]`, `mov
+   r1, #0x80000000` / `mvn r2, #0x80000000`, `bl 0x01038644` / `str r0, [r4]`). */
 void swvBackground_GetCropY(ISwerveObject *po,int32 *pCropY)
 
 {
@@ -38809,7 +38781,7 @@ void swvBackground_GetCropY(ISwerveObject *po,int32 *pCropY)
 
   if (background != NULL)
     background -= 4;
-  *pCropY = FUN_01038644(*(const uint32 *)(background + 0x30),-0x7fffffff - 1,0x7fffffff);
+  *pCropY = swv_RoundToInt32Clamped(*(const uint32 *)(background + 0x30),-0x7fffffff - 1,0x7fffffff);
 }
 
 /* ==== 0x0102DBA4  (file offset 0x2DBA4)  swvBackground_GetImage ====================================== */
@@ -40431,73 +40403,58 @@ int64 swv_FixedSqrt(int32 value)
   return result;
 }
 
-/* ==== 0x0102F264  (file offset 0x2F264)  FUN_0102f264 ================================================ */
-uint FUN_0102f264(undefined4 param_1)
+/* ==== 0x0102F264  (file offset 0x2F264)  swv_expf ==================================================== */
+/* GUESS: name. e to the power x for a float x (the fog's EXPONENTIAL mode, exp(-density z): JSR-184 1.1,
+   Fog): 1.0 for x == 0 (swv_fcmp_a), 0 below -88.0 (swv_fcmp_c), the largest float 0x7f7fffff above 88.0
+   (swv_fcmp_b); else 2^(x log2 e): t = x times log2 e (0x3fb8aa3b), n its integer part (swv_ffix), f = t -
+   n - 0.5 (swv_fflt, swv_frsb, swv_fsub), and with f2 = f^2 the rational form 2^(f + 0.5) = sqrt 2 (Q + P)
+   / (Q - P), P = f ((60.6149 f2 + 30287.0) f2 + 2080384.4) and Q = ((f2 + 1749.29) f2 + 327682.0) f2 +
+   6002720.5 (GUESS: Hart et al.'s Computer Approximations' 2^x pair; swv_fmul, swv_fadd, swv_frdiv); then
+   n added to that result's exponent field: 0 when it comes to less than 1, 0x7f7fffff above 254. The
+   literal words at 0x0102f3bc .. 0x0102f3d0 are single floats (0x7f7fffff, log2 e, 6002720.5, 327682.0,
+   1749.29), not the two doubles an earlier reading had. Callers: FUN_0101a89c and swvRenderer_DrawSubmesh
+   (each vertex's fog). Evidence: 0x0102f264 - 0x0102f3b0 (`bl 0x0103f428` / `moveq r0, #0x3f800000`, `bl
+   0x0103f59c` / `movlo r0, r7`, `bl 0x0103f534` / `ldrhi r0` 0x7f7fffff, `ldr r1, [pc, #0x108]` / `bl
+   0x0103f604`, `bl 0x0103f490`, `bl 0x0103f500` / `bl 0x0103f030` / `bl 0x0103f064`, the polynomials
+   0x0102f2ec - 0x0102f350, `bl 0x0103eee8` / `bl 0x0103f604` 0x3fb504f3, `bl 0x0103f064` / `bl
+   0x0103f240`, `and r2, r0, #0x7f800000` / `add r0, r6, r2, asr #23`, `movlt r0, r7`, `cmp r0, #0xfe` /
+   `orrle`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
+   same. */
+uint32 swv_expf(uint32 x)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  undefined4 uVar6;
-  undefined4 uVar7;
-  uint uVar8;
-  uint uVar9;
-  uint uVar10;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  
-  uVar4 = FLOAT_88;
-  swv_fcmp_a(param_1,0);
-  if ((bool)in_ZR) {
+  int32 whole;
+  uint32 fraction;
+  uint32 square;
+  uint32 p;
+  uint32 q;
+  uint32 scaled;
+  uint32 result;
+  int32 exponent;
+
+  if ((swv_fcmp_a(x,0), FLOAT_EQ(x,0)))
     return 0x3f800000;
-  }
-  swv_fcmp_c(param_1,FLOAT_MINUS_88);
-  if (!(bool)in_CY) {
+  if ((swv_fcmp_c(x,FLOAT_MINUS_88), FLOAT_LT(x,FLOAT_MINUS_88)))
     return 0;
-  }
-  swv_fcmp_b(param_1,uVar4);
-  if ((bool)in_CY && !(bool)in_ZR) {
-    return DOUBLE_0_POINT_0963475405_LOW_WORD;
-  }
-  uVar1 = swv_fmul(param_1,DOUBLE_0_POINT_0963475405_HIGH_WORD);
-  uVar5 = DOUBLE_5_POINT_036114712_TIMES_TEN_TO_THE_23_HIGH_WORD;
-  uVar6 = DOUBLE_5_POINT_036114712_TIMES_TEN_TO_THE_23_LOW_WORD;
-  uVar7 = WORD_HEXADECIMAL_4AB73041;
-  uVar4 = WORD_HEXADECIMAL_4272759C;
-  iVar2 = swv_ffix(uVar1);   /* Ghidra had dropped it */
-  uVar3 = swv_fflt(iVar2);   /* Ghidra had dropped it */
-  uVar1 = swv_frsb(uVar3,uVar1);
-  uVar1 = swv_fsub(uVar1,0x3f000000);
-  uVar3 = swv_fmul(uVar1,uVar1);
-  uVar4 = swv_fmul(uVar3,uVar4);
-  uVar4 = swv_fadd(uVar4,WORD_HEXADECIMAL_46EC9DF2);
-  uVar4 = swv_fmul(uVar4,uVar3);
-  uVar4 = swv_fadd(uVar4,WORD_HEXADECIMAL_49FDF403);
-  uVar4 = swv_fmul(uVar4,uVar1);
-  uVar5 = swv_fadd(uVar3,uVar5);
-  uVar5 = swv_fmul(uVar5,uVar3);
-  uVar6 = swv_fadd(uVar5,uVar6);
-  uVar6 = swv_fmul(uVar6,uVar3);
-  uVar7 = swv_fadd(uVar6,uVar7);
-  uVar6 = swv_fadd(uVar7,uVar4);
-  uVar6 = swv_fmul(uVar6,WORD_HEXADECIMAL_3FB504F3);
-  uVar4 = swv_fsub(uVar7,uVar4);
-  uVar8 = swv_frdiv(uVar4,uVar6);
-  uVar9 = iVar2 + ((int)(uVar8 & WORD_HEXADECIMAL_7F800000) >> 0x17);
-  uVar10 = uVar9;
-  if ((int)uVar9 < 1) {
-    uVar10 = 0;
-  }
-  if ((int)uVar9 < 1) {
-    return uVar10;
-  }
-  uVar9 = DOUBLE_0_POINT_0963475405_LOW_WORD;
-  if ((int)uVar10 < 0xff) {
-    uVar9 = uVar8 & 0x80000000 | uVar10 << 0x17 | uVar8 & 0x7fffff;
-  }
-  return uVar9;
+  if ((swv_fcmp_b(x,FLOAT_88), FLOAT_GT(x,FLOAT_88)))
+    return WORD_HEXADECIMAL_7F7FFFFF;
+  x = swv_fmul(x,WORD_HEXADECIMAL_3FB8AA3B);
+  whole = swv_ffix(x);
+  fraction = swv_fsub(swv_frsb(swv_fflt(whole),x),0x3f000000);
+  square = swv_fmul(fraction,fraction);
+  p = swv_fmul(swv_fadd(swv_fmul(swv_fadd(swv_fmul(square,WORD_HEXADECIMAL_4272759C),
+                                          WORD_HEXADECIMAL_46EC9DF2),square),WORD_HEXADECIMAL_49FDF403),
+               fraction);
+  q = swv_fadd(swv_fmul(swv_fadd(swv_fmul(swv_fadd(square,WORD_HEXADECIMAL_44DAA935),square),
+                                 WORD_HEXADECIMAL_48A005A5),square),WORD_HEXADECIMAL_4AB73041);
+  scaled = swv_fmul(swv_fadd(q,p),WORD_HEXADECIMAL_3FB504F3);
+  result = swv_frdiv(swv_fsub(q,p),scaled);
+  exponent = whole + ((int32)(result & WORD_HEXADECIMAL_7F800000) >> 23);
+  if (exponent < 1)
+    return 0;
+  if (exponent > 0xfe)
+    return WORD_HEXADECIMAL_7F7FFFFF;
+  return (result & 0x80000000) | (uint32)exponent << 23 | (result & 0x7fffff);
 }
 
 /* ==== 0x0102F3E4  (file offset 0x2F3E4)  swv_InvSqrt ================================================= */
@@ -49175,38 +49132,36 @@ uint32 swv_ReadLE32(const uint8 *bytes)
   return (uint32)bytes[0] + ((uint32)bytes[1] << 8) + ((uint32)bytes[2] << 16) + ((uint32)bytes[3] << 24);
 }
 
-/* ==== 0x01038644  (file offset 0x38644)  FUN_01038644 ================================================ */
-int FUN_01038644(uint param_1,int param_2,int param_3)
+/* ==== 0x01038644  (file offset 0x38644)  swv_RoundToInt32Clamped ===================================== */
+/* GUESS: name. Rounds the float value to the nearest integer, halves away from 0 (swv_fadd of 0.5 to its
+   magnitude, swv_ffix; a negative value negated first and the result negated back), saturating at -2^31
+   (value at most -2147483648.0, swv_fcmp_c) and 2^31 - 1 (value at least 2147483648.0, swv_fcmp_b), a NaN
+   going on to the positive rounding (by the compares' flags), then clamps it to minimum .. maximum
+   (minimum when not above it, else maximum when not below it). Callers: swvGraphics3D_ClearValue (the
+   Background's crop rectangle), swvBackground_SetCropValue (its x, y and size) and the Sprite3D crop code.
+   Evidence: 0x01038644 - 0x010386c8 (`mov r1, #0xcf000000` / `bl 0x0103f59c` / `movls r0, #0x80000000`,
+   `mov r1, #0x4f000000` / `bl 0x0103f534` / `mvnhs r0, #0x80000000`, `mov r1, #0` / `bl 0x0103f59c` /
+   `bhs`, `eor r0, r4, #0x80000000` / `bl 0x0103eee8` / `bl 0x0103f490` / `rsb r0, r0, #0`, `cmp r0, r5` /
+   `movle r0, r5`, `cmp r0, r6` / `movge r0, r6`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
+int32 swv_RoundToInt32Clamped(uint32 value,int32 minimum,int32 maximum)
 
 {
-  int iVar1;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  
-  swv_fcmp_c(param_1,0xcf000000);
-  if (!(bool)in_CY || (bool)in_ZR) {
-    iVar1 = -0x80000000;
-  }
-  else {
-    swv_fcmp_b(param_1,0x4f000000);
-    if ((bool)in_CY) {
-      iVar1 = 0x7fffffff;
-    }
-    else {
-      swv_fcmp_c(param_1,0);
-      if ((bool)in_CY) {
-        iVar1 = swv_ffix(swv_fadd(param_1,0x3f000000));   /* Ghidra had dropped it */
-      }
-      else {
-        iVar1 = swv_ffix(swv_fadd(param_1 ^ 0x80000000,0x3f000000));   /* Ghidra had dropped it */
-        iVar1 = -iVar1;
-      }
-    }
-  }
-  if ((param_2 < iVar1) && (param_2 = iVar1, param_3 <= iVar1)) {
-    param_2 = param_3;
-  }
-  return param_2;
+  int32 result;
+
+  if ((swv_fcmp_c(value,0xcf000000), FLOAT_LE(value,0xcf000000)))
+    result = (int32)0x80000000;
+  else if ((swv_fcmp_b(value,0x4f000000), FLOAT_GE(value,0x4f000000)))
+    result = 0x7fffffff;
+  else if ((swv_fcmp_c(value,0), !FLOAT_LT(value,0)))
+    result = swv_ffix(swv_fadd(value,0x3f000000));
+  else
+    result = -swv_ffix(swv_fadd(value ^ 0x80000000,0x3f000000));
+  if (result <= minimum)
+    return minimum;
+  if (result >= maximum)
+    return maximum;
+  return result;
 }
 
 /* ==== 0x010386CC  (file offset 0x386CC)  swvCleanupHolder_Release_3 ================================== */
