@@ -445,7 +445,7 @@ void swvRenderer_ClearDepthRect(uint8 *renderer,int32 x,int32 y,int32 width,int3
 void swvGraphics3D_ClearValue(uint8 *graphics,uint8 *background);   /* 0x01005F88 JSR-184 1.1, see swv21brew.c */
 void swvVertexStage_Reset(uint8 *stage);   /* 0x01006020 GUESS: name, see swv21brew.c */
 void swv_RasterClippedSpan(uint8 *raster);   /* 0x01006078 GUESS: name, see swv21brew.c */
-int swvRenderer_ClipPlane(int param_1,int param_2,uint param_3);   /* 0x01006240 GUESS: name, see swv21brew.c */
+int32 swvRenderer_ClipPlane(uint8 *renderer,int32 first,uint32 plane);   /* 0x01006240 GUESS: name, see swv21brew.c */
 uint8 *swvImage2D_CopyFrom(uint8 *image,uint8 *source);   /* 0x01006438 GUESS: name, see swv21brew.c */
 uint8 *swvProceduralImageArray_CopyFrom(uint8 *holder,const uint8 *source);   /* 0x010064C4 GUESS: name, see swv21brew.c */
 uint8 *swvObject3D_CopyFrom(uint8 *object,uint8 *source);   /* 0x01006518 GUESS: name, see swv21brew.c */
@@ -524,7 +524,7 @@ void swvAlignmentTracker_Clear(uint8 *tracker);   /* 0x01009E54 GUESS: name, see
 int32 *swvVertexStage_ProjectedVertex(uint8 *stage,int32 index,int32 *reciprocal);   /* 0x01009EAC GUESS: name, see swv21brew.c */
 void swvNode_AlignOne(uint8 *node,uint8 *reference);   /* 0x0100A02C GUESS: name, see swv21brew.c */
 uint32 swvVertexStage_BuildMatrices(uint8 *stage,const uint32 *matrix,int32 wantVisible);   /* 0x0100A470 GUESS: name, see swv21brew.c */
-void swvRenderer_ClipTriangle(int param_1);   /* 0x0100A624 GUESS: name, see swv21brew.c */
+void swvRenderer_ClipTriangle(uint8 *renderer);   /* 0x0100A624 GUESS: name, see swv21brew.c */
 void swv_SpanFillFlatDithered(uint8 *raster);   /* 0x0100A820 GUESS: name, see swv21brew.c */
 void swv_SpanFillTexturedModulated(uint8 *raster);   /* 0x0100AC0C GUESS: name, see swv21brew.c */
 int32 swv_RasterQuadBlit(uint8 *raster,int32 scaled);   /* 0x0100B280 GUESS: name, see swv21brew.c */
@@ -577,7 +577,7 @@ void swv_QuaternionToAngleAxis(const uint32 *quaternion,uint32 *axis,uint32 *ang
 void swvNode_AlignmentVector(uint32 *out,uint8 *node,const uint32 *matrix,int32 target);   /* 0x0100F350 GUESS: name, see swv21brew.c */
 void swvVertexArray_ScaledMax(uint32 *corner,uint8 *positions,uint32 scale,const uint32 *bias);   /* 0x0100F3CC GUESS: name, see swv21brew.c */
 void swvVertexArray_ScaledMin(uint32 *corner,uint8 *positions,uint32 scale,const uint32 *bias);   /* 0x0100F450 GUESS: name, see swv21brew.c */
-uint32 * swvSkinnedMesh_BoneMatrix(uint8 *mesh,const SwvSkinBone *bone);   /* 0x0100F4DC GUESS: name, see swv21brew.c */
+uint32 *swvSkinnedMesh_BoneMatrix(uint8 *mesh,const SwvSkinBone *bone);   /* 0x0100F4DC GUESS: name, see swv21brew.c */
 int32 swvGraphics3D_Property(uint32 index);   /* 0x0100F530 GUESS: name, see swv21brew.c */
 int32 swvGroup_ChildCount(const uint8 *group);   /* 0x0100F594 JSR-184 1.1, see swv21brew.c */
 uint8 *swvGroup_NthChild(const uint8 *group,int32 *index);   /* 0x0100F5B4 GUESS: name, see swv21brew.c */
@@ -606,7 +606,7 @@ uint32 swv_Matrix4ScaleBound(const uint32 *matrix);   /* 0x0100FAC0 GUESS: name,
 uint8 * swvMorphingMesh_BlendAttribute(uint8 *mesh,int32 attribute);   /* 0x0100FB34 GUESS: name, see swv21brew.c */
 int32 swvExternalReference_CopyURI(const uint8 *reference,int32 size,uint8 *buffer);   /* 0x0100FDB8 no Ghidra function; GUESS: name, see swv21brew.c */
 int32 *swvVertexStage_Normal(uint8 *stage,int32 index);   /* 0x0100FDEC GUESS: name, see swv21brew.c */
-uint32 * swvSkinnedMesh_BoneSetMatrix(uint8 *mesh,int32 set);   /* 0x0100FE8C GUESS: name, see swv21brew.c */
+uint32 *swvSkinnedMesh_BoneSetMatrix(uint8 *mesh,int32 set);   /* 0x0100FE8C GUESS: name, see swv21brew.c */
 uint16 *swvImage2D_Palette(const uint8 *image);   /* 0x0100FFE4 GUESS: name, see swv21brew.c */
 int32 swvImage2D_ColourStride(const uint8 *image);   /* 0x0100FFFC GUESS: name, see swv21brew.c */
 uint32 swv_ColourToRGB565(const int32 *colour);   /* 0x01010008 GUESS: name, see swv21brew.c */
@@ -625,7 +625,7 @@ uint32 swvAnimationController_Speed(const uint8 *controller);   /* 0x01010818 JS
 uint8 *swvVertexBuffer_GetTexCoordsValue(const uint8 *buffer,uint32 index,int32 length,uint32 *scaleBias);   /* 0x01010828 JSR-184 1.1, see swv21brew.c */
 int32 swvNode_GetTransformToValue(uint8 *node,uint8 *target,uint8 *transform);   /* 0x010108D4 JSR-184 1.1, see swv21brew.c */
 uint32 *swvTransformable_GetMatrix(const uint8 *transformable,uint8 *transform);   /* 0x01010924 GUESS: name, see swv21brew.c */
-uint8 * swvSkinnedMesh_SkinnedBuffer(uint8 *mesh);   /* 0x01010938 GUESS: name, see swv21brew.c */
+uint8 *swvSkinnedMesh_SkinnedBuffer(uint8 *mesh);   /* 0x01010938 GUESS: name, see swv21brew.c */
 int32 swvNode_Depth(const uint8 *node);   /* 0x01010CC8 GUESS: name, see swv21brew.c */
 int32 swvObject3D_GetUserParameterAtValue(const uint8 *object,int32 index,int32 size,uint8 *buffer);   /* 0x01010CF4 GUESS: name, see swv21brew.c */
 int32 swvObject3D_GetUserParameterValue(const uint8 *object,int32 id,int32 size,uint8 *buffer);   /* 0x01010D40 GUESS: name, see swv21brew.c */
@@ -779,7 +779,7 @@ void swvM3G_ReadString(uint8 *stream,uint8 *string);   /* 0x01019AFC GUESS: name
 void swvM3G_ReadVector3D(uint8 *stream,uint32 *vector);   /* 0x01019BA4 GUESS: name, see swv21brew.c */
 uint8 swvM3GRecord_ReadByte(uint8 *stream);   /* 0x01019BD4 GUESS: name, see swv21brew.c */
 void swvWorld_CollectLights(uint8 *world,uint8 *node);   /* 0x01019C10 GUESS: name, see swv21brew.c */
-void swvCamera_UpdateProjection(int param_1);   /* 0x01019CC0 GUESS: name, see swv21brew.c */
+void swvCamera_UpdateProjection(uint8 *camera);   /* 0x01019CC0 GUESS: name, see swv21brew.c */
 void swvAlignment_Register(uint8 *node);   /* 0x01019EBC GUESS: name, see swv21brew.c */
 void swvFactoryTable_Register(uint8 *table,int32 type,uint32 create);   /* 0x01019F00 GUESS: name, see swv21brew.c */
 void swvAlignment_Unregister(uint8 *node);   /* 0x01019F54 GUESS: name, see swv21brew.c */

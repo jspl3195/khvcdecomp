@@ -4359,118 +4359,73 @@ void swv_RasterClippedSpan(uint8 *raster)
 /* ==== 0x01006240  (file offset 0x06240)  swvRenderer_ClipPlane ======================================= */
 /* GUESS: name. One pass of Sutherland and Hodgman's polygon clipping ("Reentrant Polygon Clipping",
    Communications of the ACM 17(1), 1974), in homogeneous coordinates: the polygon is the clip vertices
-   from first to the end of the renderer's array (+0x10c; items +0x110, count +0x114), the plane is plane 0
-   .. 5, x, y, z (plane >> 1) against w, +coordinate for an odd plane, -coordinate for an even one: a
-   vertex is inside when w + that >= 0. Going round the edges (from the last vertex), it appends to the
-   array (swvArray_GrowCount grows it) the crossing point of an edge that crosses
-   (swvRenderer_InterpolateClipVertex, the vertices interpolated at the 16.16 fraction swv_SafeDivide64
-   divides out, from the inside one) and each vertex inside (all 0x44 bytes copied). Returns the old count:
-   where the clipped polygon starts. Evidence: 0x01006240 - 0x01006434 (`asr r3, r3, #1` / `ldr` of the
-   coordinate at it * 4, `and r2, r2, #1` / `subeq r6, r0, r1` / `addne r6, r1, r0` with w (+0xc), `teq r6,
-   r5` / `bpl` for no crossing, `bl 0x01023124`, `bl 0x0102ed54`, `bl 0x0102060c`, `ldr r0, [sp, #0xc]` the
-   old count returned). */
-int swvRenderer_ClipPlane(int param_1,int param_2,uint param_3)
+   from first to the end of the renderer's array (+0x10c; items +0x110, count +0x114; 0x44 bytes, 17 words
+   a vertex), the plane is plane 0 .. 5, x, y, z (plane >> 1) against w (word 3), +coordinate for an odd
+   plane, -coordinate for an even one: a vertex is inside when w + that >= 0. Going round the edges (from
+   the last vertex), it appends to the array (swvArray_GrowCount grows it, so the items are read again) the
+   crossing point of an edge that crosses (swvRenderer_InterpolateClipVertex, from the inside vertex to the
+   outside one at the 16.16 fraction swv_SafeDivide64 divides out) and each vertex inside (all 0x44 bytes
+   copied; the binary's `ldm` / `stm` struct copy, a loop here). Returns the old count: where the clipped
+   polygon starts. Evidence: 0x01006240 - 0x01006434 (`asr r3, r3, #1` / `ldr` of the coordinate at it * 4,
+   `and r2, r2, #1` / `subeq r6, r0, r1` / `addne r6, r1, r0` with w (+0xc), `cmp r6, #0` / `cmplt r5, #0`
+   / `blt`, `teq r6, r5` / `bpl` for no crossing, `bl 0x01023124`, `cmp r6, #0` / `bge`, `lsl r0, r5,
+   #0x10` / `orr r1, r1, r5, lsr #16` / `bl 0x0102ed54`, `bl 0x0102060c`, `cmp r5, #0` / `blt`, `bl
+   0x01023124`, the `ldm` / `stm` copy, `ldr r0, [sp, #0xc]` the old count returned). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
+   */
+int32 swvRenderer_ClipPlane(uint8 *renderer,int32 first,uint32 plane)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  undefined4 uVar4;
-  undefined4 *puVar5;
-  int iVar6;
-  undefined4 *puVar7;
-  undefined4 uVar8;
-  uint uVar9;
-  uint uVar10;
-  undefined4 uVar11;
-  int iVar12;
-  undefined4 uVar13;
-  undefined4 uVar14;
-  undefined4 uVar15;
-  int iVar16;
-  undefined4 uVar17;
-  
-  iVar12 = 0;
-  iVar1 = *(int *)(param_1 + 0x114);
-  iVar6 = *(int *)(*(int *)(param_1 + 0x110) + (*(int *)(param_1 + 0x114) + -1) * 0x44 +
-                  ((int)param_3 >> 1) * 4);
-  if ((param_3 & 1) == 0) {
-    iVar6 = -iVar6;
-  }
-  if (0 < iVar1 - param_2) {
-    uVar10 = *(int *)(*(int *)(param_1 + 0x110) + (iVar1 + -1) * 0x44 + 0xc) + iVar6;
-    iVar6 = iVar1 + -1;
-    do {
-      iVar16 = param_2 + iVar12;
-      iVar2 = *(int *)(param_1 + 0x110) + iVar16 * 0x44;
-      iVar3 = *(int *)(iVar2 + ((int)param_3 >> 1) * 4);
-      if ((param_3 & 1) == 0) {
-        iVar3 = -iVar3;
-      }
-      uVar9 = *(int *)(iVar2 + 0xc) + iVar3;
-      if (-1 < (int)uVar10 || -1 < (int)uVar9) {
-        if ((int)(uVar10 ^ uVar9) < 0) {
-          iVar3 = *(int *)(param_1 + 0x114);
-          swvArray_GrowCount((uint8 *)(param_1 + 0x10c),iVar3 + 1);
-          if ((int)uVar10 < 0) {
-            uVar4 = swv_SafeDivide64(uVar9 * 0x10000,((int)uVar9 >> 0x1f) << 0x10 | uVar9 >> 0x10,
-                                 uVar9 - uVar10,(int)(uVar9 - uVar10) >> 0x1f).low;
-            iVar2 = *(int *)(param_1 + 0x110);
-            swvRenderer_InterpolateClipVertex((uint8 *)(iVar2 + iVar3 * 0x44),
-                                              (uint8 *)(iVar2 + iVar16 * 0x44),
-                                              (uint8 *)(iVar2 + iVar6 * 0x44),uVar4);
-          }
-          else {
-            uVar4 = swv_SafeDivide64(uVar10 << 0x10,((int)uVar10 >> 0x1f) << 0x10 | uVar10 >> 0x10,
-                                 uVar10 - uVar9,(int)(uVar10 - uVar9) >> 0x1f).low;
-            iVar2 = *(int *)(param_1 + 0x110);
-            swvRenderer_InterpolateClipVertex((uint8 *)(iVar2 + iVar3 * 0x44),
-                                              (uint8 *)(iVar2 + iVar6 * 0x44),
-                                              (uint8 *)(iVar2 + iVar16 * 0x44),uVar4);
-          }
+  int32 count = *(int32 *)(renderer + 0x114);
+  int32 edges = count - first;
+  int32 axis = (int32)plane >> 1;
+  int32 previous = count - 1;
+  const int32 *vertex = (const int32 *)(*(uint8 **)(renderer + 0x110) + previous * 0x44);
+  int32 before = (plane & 1) != 0 ? vertex[axis] + vertex[3] : vertex[3] - vertex[axis];
+  int32 after;
+  int32 current;
+  int32 index;
+  int32 t;
+  int32 *to;
+  int32 i;
+  int32 k;
+
+  for (i = 0; i < edges; i++) {
+    current = first + i;
+    vertex = (const int32 *)(*(uint8 **)(renderer + 0x110) + current * 0x44);
+    after = (plane & 1) != 0 ? vertex[axis] + vertex[3] : vertex[3] - vertex[axis];
+    if (before >= 0 || after >= 0) {
+      if ((before ^ after) < 0) {
+        index = *(int32 *)(renderer + 0x114);
+        swvArray_GrowCount(renderer + 0x10c,index + 1);
+        if (before < 0) {
+          t = (int32)swv_SafeDivide64((uint32)after << 16,after >> 16,(uint32)(after - before),
+                                      (after - before) >> 31).low;
+          swvRenderer_InterpolateClipVertex(*(uint8 **)(renderer + 0x110) + index * 0x44,
+                                            *(uint8 **)(renderer + 0x110) + current * 0x44,
+                                            *(uint8 **)(renderer + 0x110) + previous * 0x44,t);
         }
-        if (-1 < (int)uVar9) {
-          iVar6 = *(int *)(param_1 + 0x114);
-          swvArray_GrowCount((uint8 *)(param_1 + 0x10c),iVar6 + 1);
-          puVar7 = (undefined4 *)(*(int *)(param_1 + 0x110) + iVar6 * 0x44);
-          puVar5 = (undefined4 *)(*(int *)(param_1 + 0x110) + iVar16 * 0x44);
-          *puVar7 = *puVar5;
-          puVar7[1] = puVar5[1];
-          puVar7[2] = puVar5[2];
-          uVar4 = puVar5[4];
-          uVar8 = puVar5[5];
-          uVar11 = puVar5[6];
-          uVar13 = puVar5[7];
-          uVar14 = puVar5[8];
-          uVar15 = puVar5[9];
-          uVar17 = puVar5[10];
-          puVar7[3] = puVar5[3];
-          puVar7[4] = uVar4;
-          puVar7[5] = uVar8;
-          puVar7[6] = uVar11;
-          puVar7[7] = uVar13;
-          puVar7[8] = uVar14;
-          puVar7[9] = uVar15;
-          puVar7[10] = uVar17;
-          uVar4 = puVar5[0xc];
-          uVar8 = puVar5[0xd];
-          uVar11 = puVar5[0xe];
-          uVar13 = puVar5[0xf];
-          uVar14 = puVar5[0x10];
-          puVar7[0xb] = puVar5[0xb];
-          puVar7[0xc] = uVar4;
-          puVar7[0xd] = uVar8;
-          puVar7[0xe] = uVar11;
-          puVar7[0xf] = uVar13;
-          puVar7[0x10] = uVar14;
+        else {
+          t = (int32)swv_SafeDivide64((uint32)before << 16,before >> 16,(uint32)(before - after),
+                                      (before - after) >> 31).low;
+          swvRenderer_InterpolateClipVertex(*(uint8 **)(renderer + 0x110) + index * 0x44,
+                                            *(uint8 **)(renderer + 0x110) + previous * 0x44,
+                                            *(uint8 **)(renderer + 0x110) + current * 0x44,t);
         }
       }
-      iVar12 = iVar12 + 1;
-      uVar10 = uVar9;
-      iVar6 = iVar16;
-    } while (iVar12 < iVar1 - param_2);
+      if (after >= 0) {
+        index = *(int32 *)(renderer + 0x114);
+        swvArray_GrowCount(renderer + 0x10c,index + 1);
+        to = (int32 *)(*(uint8 **)(renderer + 0x110) + index * 0x44);
+        vertex = (const int32 *)(*(uint8 **)(renderer + 0x110) + current * 0x44);
+        for (k = 0; k < 17; k++)
+          to[k] = vertex[k];
+      }
+    }
+    previous = current;
+    before = after;
   }
-  return iVar1;
+  return count;
 }
 
 /* ==== 0x01006438  (file offset 0x06438)  swvImage2D_CopyFrom ========================================= */
@@ -8844,110 +8799,85 @@ uint32 swvVertexStage_BuildMatrices(uint8 *stage,const uint32 *matrix,int32 want
 /* GUESS: name. Clips the triangle in the renderer's clip vertex array (+0x10c; items +0x110, count +0x114:
    three from swvRenderer_MakeClipVertex) and rasterises what is left: for each plane 0 .. 5 set in the
    mask +0x340, swvRenderer_ClipPlane appends the polygon cut by it and the next plane works on that
-   (stopping when nothing is left); then each vertex of the final polygon is projected (w copied to +0x10
-   and scaled down to 16.16 range, swv_FixedReciprocal its reciprocal, x, y, z multiplied by it), mapped by
-   swvRenderer_RasterVertex into a raster vertex (the renderer's +0x11c on, 0x3c bytes each, its texture
-   coordinates at +0x1c on) with the colour, alpha and fog copied, and the polygon drawn as a fan from its
-   first vertex (swv_RasterTriangle per triangle). One argument (Ghidra's others are not read). Evidence:
-   0x0100a624 on (`ldr r2, [r6, #0x340]` / `tst r2, r5, lsl r4` / `bl 0x01006240` for r4 below 6 while
-   vertices are left (`ldr r1, [r6, #0x114]` / `sub r8, r1, r0`), `bl 0x0102f080`, `bl 0x01017eb8`, then
-   swv_RasterTriangle with +0x11c). */
-void swvRenderer_ClipTriangle(int param_1)
+   (stopping when nothing is left); then each vertex of the final polygon (0x44 bytes each) is projected:
+   its texture coordinates (+0x24 on, 4 words a unit, +0x358 units) copied to the raster vertex (the
+   renderer's +0x11c on, 0x3c bytes each, +0x1c on), w (+0xc) copied to +0x10 and scaled down below 1.0 (by
+   16, then by 2, the shifts counted), swv_FixedReciprocal its reciprocal, x, y, z shifted the same and
+   multiplied by it (16.16), +0x10 the reciprocal shifted back; mapped by swvRenderer_RasterVertex, with
+   the colour words (+0x14 - +0x1c) and the alpha and fog bytes (+0x20, +0x21) copied; and the polygon
+   drawn as a fan from its first vertex (swv_RasterTriangle per triangle, on the raster +8). One argument
+   (Ghidra's others are not read). Evidence: 0x0100a624 - 0x0100a81c (`ldr r2, [r6, #0x340]` / `tst r2, r5,
+   lsl r4` / `bl 0x01006240` / `sub r8, r1, r0`, `cmp r4, #6` / `bge`, `cmp r8, #0` / `bgt`, `addne r4, r1,
+   r0, lsl #2` / `moveq r4, #0`, the copy `ldm r1, {r2, r3, sb, sl}` / `stm lr` while below +0x358, `str
+   r0, [r4, #0x10]`, `cmp r0, #0x100000` / `asr r0, r0, #4`, `cmp r0, #0x10000` / `asr r0, r0, #1`, `bl
+   0x0102f080`, `asr` by r5 of x, y, z, three `smull` / `lsr #0x10` / `orr lsl #16`, `str r3, [r4, #0x10]`
+   / `bl 0x01017eb8`, the five copies, `sub r5, r8, #2` / `bl 0x0100cef4`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void swvRenderer_ClipTriangle(uint8 *renderer)
 
 {
-  undefined1 *puVar1;
-  longlong lVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  uint uVar6;
-  uint *puVar7;
-  int iVar8;
-  int iVar9;
-  uint uVar10;
-  uint uVar11;
-  
-  uVar6 = 0;
-  iVar3 = 0;
-  iVar9 = 3;
+  uint32 plane = 0;
+  int32 first = 0;
+  int32 left = 3;
+  int32 *vertex;
+  int32 *raster;
+  int32 shift;
+  int32 reciprocal;
+  int32 x;
+  int32 y;
+  int32 z;
+  int64 product;
+  int32 i;
+  int32 k;
+
   do {
-    if ((*(uint *)(param_1 + 0x340) & 1 << (uVar6 & 0xff)) != 0) {
-      iVar3 = swvRenderer_ClipPlane(param_1,iVar3,uVar6);
-      iVar9 = *(int *)(param_1 + 0x114) - iVar3;
+    if ((*(uint32 *)(renderer + 0x340) & 1 << plane) != 0) {
+      first = swvRenderer_ClipPlane(renderer,first,plane);
+      left = *(int32 *)(renderer + 0x114) - first;
     }
-    uVar6 = uVar6 + 1;
-  } while (((int)uVar6 < 6) && (0 < iVar9));
-  if (iVar9 == 0) {
-    puVar7 = (uint *)0x0;
+    plane++;
+  } while ((int32)plane < 6 && left > 0);
+  vertex = left != 0 ? (int32 *)(*(uint8 **)(renderer + 0x110) + first * 0x44) : NULL;
+  for (i = 0; i < left; i++) {
+    raster = (int32 *)(renderer + i * 0x3c + 0x11c);
+    for (k = 0; k < *(int32 *)(renderer + 0x358); k++) {
+      raster[7 + k * 4] = vertex[9 + k * 4];
+      raster[8 + k * 4] = vertex[10 + k * 4];
+      raster[9 + k * 4] = vertex[11 + k * 4];
+      raster[10 + k * 4] = vertex[12 + k * 4];
+    }
+    vertex[4] = vertex[3];
+    shift = 0;
+    while (vertex[4] > 0x100000) {
+      shift += 4;
+      vertex[4] >>= 4;
+    }
+    while (vertex[4] > 0x10000) {
+      shift += 1;
+      vertex[4] >>= 1;
+    }
+    reciprocal = swv_FixedReciprocal(vertex[4]);
+    x = SHIFT_RIGHT_SIGNED(vertex[0],shift);
+    y = SHIFT_RIGHT_SIGNED(vertex[1],shift);
+    z = SHIFT_RIGHT_SIGNED(vertex[2],shift);
+    MULTIPLY_SIGNED_WORDS(product,reciprocal,x);
+    vertex[0] = FIXED_PRODUCT(product);
+    MULTIPLY_SIGNED_WORDS(product,reciprocal,y);
+    vertex[1] = FIXED_PRODUCT(product);
+    MULTIPLY_SIGNED_WORDS(product,reciprocal,z);
+    vertex[2] = FIXED_PRODUCT(product);
+    vertex[4] = SHIFT_RIGHT_SIGNED(reciprocal,shift);
+    swvRenderer_RasterVertex(renderer,raster,vertex,vertex[4]);
+    raster[3] = vertex[5];
+    raster[4] = vertex[6];
+    raster[5] = vertex[7];
+    ((uint8 *)raster)[0x18] = ((const uint8 *)vertex)[0x20];
+    ((uint8 *)raster)[0x19] = ((const uint8 *)vertex)[0x21];
+    vertex += 17;
   }
-  else {
-    puVar7 = (uint *)(*(int *)(param_1 + 0x110) + iVar3 * 0x44);
-  }
-  iVar3 = 0;
-  if (0 < iVar9) {
-    do {
-      iVar4 = 0;
-      if (0 < *(int *)(param_1 + 0x358)) {
-        do {
-          iVar5 = param_1 + iVar3 * 0x3c + iVar4 * 0x10;
-          iVar8 = iVar4 * 4;
-          uVar6 = puVar7[iVar4 * 4 + 10];
-          uVar10 = puVar7[iVar4 * 4 + 0xb];
-          uVar11 = puVar7[iVar4 * 4 + 0xc];
-          iVar4 = iVar4 + 1;
-          *(uint *)(iVar5 + 0x138) = puVar7[iVar8 + 9];
-          *(uint *)(iVar5 + 0x13c) = uVar6;
-          *(uint *)(iVar5 + 0x140) = uVar10;
-          *(uint *)(iVar5 + 0x144) = uVar11;
-        } while (iVar4 < *(int *)(param_1 + 0x358));
-      }
-      uVar6 = puVar7[3];
-      uVar10 = 0;
-      puVar7[4] = uVar6;
-      while (0x100000 < (int)uVar6) {
-        uVar10 = uVar10 + 4;
-        uVar6 = (int)puVar7[4] >> 4;
-        puVar7[4] = uVar6;
-      }
-      uVar6 = puVar7[4];
-      while (0x10000 < (int)uVar6) {
-        uVar10 = uVar10 + 1;
-        uVar6 = (int)puVar7[4] >> 1;
-        puVar7[4] = uVar6;
-      }
-      iVar4 = swv_FixedReciprocal(puVar7[4]);
-      lVar2 = (longlong)iVar4 * (longlong)((int)*puVar7 >> (uVar10 & 0xff));
-      *puVar7 = (uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10;
-      lVar2 = (longlong)iVar4 * (longlong)((int)puVar7[1] >> (uVar10 & 0xff));
-      puVar7[1] = (uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10;
-      lVar2 = (longlong)iVar4 * (longlong)((int)puVar7[2] >> (uVar10 & 0xff));
-      puVar7[2] = (uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10;
-      iVar8 = param_1 + iVar3 * 0x3c;
-      puVar7[4] = iVar4 >> (uVar10 & 0xff);
-      swvRenderer_RasterVertex((const uint8 *)param_1,(int32 *)(iVar8 + 0x11c),(const int32 *)puVar7,
-                               (int32)puVar7[4]);
-      iVar3 = iVar3 + 1;
-      *(uint *)(iVar8 + 0x128) = puVar7[5];
-      *(uint *)(iVar8 + 300) = puVar7[6];
-      *(uint *)(iVar8 + 0x130) = puVar7[7];
-      *(char *)(iVar8 + 0x134) = (char)puVar7[8];
-      puVar1 = (undefined1 *)((int)puVar7 + 0x21);
-      puVar7 = puVar7 + 0x11;
-      *(undefined1 *)(iVar8 + 0x135) = *puVar1;
-    } while (iVar3 < iVar9);
-  }
-  iVar3 = 0;
-  if (iVar9 + -2 < 1) {
-    return;
-  }
-  do {
-    iVar4 = param_1 + iVar3 * 0x3c;
-    /* Ghidra's 5th argument (param_4) is not read */
-    swv_RasterTriangle((uint8 *)*(undefined4 *)(param_1 + 8),(uint8 *)(param_1 + 0x11c),
-                       (uint8 *)(iVar4 + 0x158),(uint8 *)(iVar4 + 0x194));
-    iVar3 = iVar3 + 1;
-  } while (iVar3 < iVar9 + -2);
-  return;
+  for (i = 0; i < left - 2; i++)
+    swv_RasterTriangle(*(uint8 **)(renderer + 8),renderer + 0x11c,renderer + i * 0x3c + 0x158,
+                       renderer + i * 0x3c + 0x194);
 }
 
 /* ==== 0x0100A820  (file offset 0x0A820)  swv_SpanFillFlatDithered ==================================== */
@@ -12301,7 +12231,7 @@ uint32 *swvCamera_ProjectionMatrix(uint8 *camera)
 
   if ((swv_fcmp_b(span,WORD_HEXADECIMAL_377BA882), FLOAT_LE(span,WORD_HEXADECIMAL_377BA882)))
     swv_Throw(INTEGER_MINUS_1000);
-  swvCamera_UpdateProjection((int)camera);
+  swvCamera_UpdateProjection(camera);
   return (uint32 *)(camera + 0x94);
 }
 
@@ -12350,7 +12280,7 @@ uint32 *swvNode_WorldMatrix(uint8 *node)
 uint32 *swvCamera_UpdatedProjectionMatrix(uint8 *camera)
 
 {
-  swvCamera_UpdateProjection((int)camera);
+  swvCamera_UpdateProjection(camera);
   return (uint32 *)(camera + 0x94);
 }
 
@@ -12848,7 +12778,7 @@ int32 swvCamera_GetProjectionTransformValue(uint8 *camera,uint8 *transform)
   if ((swv_fcmp_b(gap,WORD_HEXADECIMAL_377BA882), !FLOAT_GT(gap,WORD_HEXADECIMAL_377BA882)))
     swv_Throw(INTEGER_MINUS_1000);
   if (transform != NULL) {
-    swvCamera_UpdateProjection((int)camera);
+    swvCamera_UpdateProjection(camera);
     swv_Matrix4Assign((uint32 *)(transform + 0xc),(const uint32 *)(camera + 0x94));
   }
   return *(int32 *)(camera + 0x88);
@@ -19743,66 +19673,64 @@ void swvWorld_CollectLights(uint8 *world,uint8 *node)
 /* GUESS: name. Rebuilds the Camera camera's projection matrix (+0x94, 0x44 bytes) when it is stale: only
    for a projection type (+0x88) other than GENERIC 0x30 with +0x8c set. PARALLEL 0x31: the spec's matrix,
    2/w, 2/h, -2/d, -(near+far)/d (h the height +0xdc, w h * the aspect ratio +0xe0, d far - near, +0xe8 -
-   +0xe4), classification +0xd4 3; PERSPECTIVE: h = tan(fovy / 2) (+0xd8 * pi/180 / 2, through swv_f2d,
-   math_tan and double_to_float_checked), 1/w, 1/h, -(near+far)/d, -2*near*far/d, -1 (as the spec). Then
-   +0x8c cleared. One argument (Ghidra's param_2 is r1, loaded from +0x8c). Evidence: 0x01019cc0 -
-   0x01019cdc (`ldr r0, [r0, #0x88]` / `cmp r0, #0x30` / `ldrne r1, [r4, #0x8c]` / `cmpne r1, #0` / `beq`).
-   */
-void swvCamera_UpdateProjection(int param_1)
+   +0xe4), classification +0xd4 3; PERSPECTIVE: h = tan(fovy / 2) (+0xd8 * pi/180, times 2^29 and 2^-30,
+   through swv_f2d, math_tan and double_to_float_checked), 1/w, 1/h, -(near+far)/d, -2*near*far/d, -1 (as
+   the spec). Each matrix built on the stack (swv_Matrix4ConstructElements) and copied in
+   (swv_Matrix4Assign). Then +0x8c cleared. One argument (Ghidra's param_2 is r1, loaded from +0x8c).
+   Evidence: 0x01019cc0 - 0x01019eb0 (`ldr r0, [r0, #0x88]` / `cmp r0, #0x30` / `ldrne r1, [r4, #0x8c]` /
+   `cmpne r1, #0` / `beq`, `cmp r0, #0x31` / `bne`, PARALLEL `bl 0x0103f240` / `bl 0x0103f604` / `bl
+   0x0103f250`, `bl 0x0103eee8` / `eor fp, r0, #0x80000000`, `bl 0x0103f064`, two `bl 0x0103f240`, the
+   stores / `bl 0x010297d4` / `bl 0x01027acc` / `str r0, [r4, #0xd4]` with 3; PERSPECTIVE three `bl
+   0x0103f604` (0x3c8efa35, 0x4e000000, 0x30800000), `bl 0x0103ee80` / `bl 0x01000880` / `bl 0x0100062c`,
+   `bl 0x0103f240` / `bl 0x0103f250`, two `bl 0x0103f604`, `bl 0x0103f064`, `bl 0x0103f240`, `bl
+   0x0103eee8` / `eor r1, r0, #0x80000000` / `bl 0x0103f240`, `ldr r3, [pc, #0x60]` (-1.0) / `bl
+   0x010297d4` / `bl 0x01027acc`; `str sb, [r4, #0x8c]`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void swvCamera_UpdateProjection(uint8 *camera)
 
 {
-  int param_2;
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  uint uVar4;
-  undefined4 uVar5;
-  undefined4 uVar6;
-  undefined4 uVar7;
-  undefined1 auStack_6c [68];
-  undefined4 local_28;
-  
-  iVar1 = *(int *)(param_1 + 0x88);
-  if (iVar1 != 0x30) {
-    param_2 = *(int *)(param_1 + 0x8c);
-  }
-  if (iVar1 != 0x30 && param_2 != 0) {
-    if (iVar1 == 0x31) {
-      uVar2 = swv_frdiv(*(undefined4 *)(param_1 + 0xdc),0x3f800000);
-      uVar2 = swv_fmul(uVar2,0x40000000);
-      uVar3 = swv_fdiv(uVar2,*(undefined4 *)(param_1 + 0xe0));
-      uVar5 = *(undefined4 *)(param_1 + 0xe8);
-      uVar6 = *(undefined4 *)(param_1 + 0xe4);
-      uVar4 = swv_fadd(uVar6,uVar5);
-      uVar5 = swv_fsub(uVar5,uVar6);
-      uVar6 = swv_frdiv(uVar5,uVar4 ^ 0x80000000);
-      uVar5 = swv_frdiv(uVar5,0xc0000000);
-      swv_Matrix4ConstructElements((uint32 *)auStack_6c,uVar3,0,0,0,0,uVar2,0,0,0,0,uVar5,0,0,0,uVar6,
-                                   0x3f800000);
-      swv_Matrix4Assign((uint32 *)(param_1 + 0x94),(const uint32 *)auStack_6c);
-      *(undefined4 *)(param_1 + 0xd4) = 3;
+  int32 type = *(int32 *)(camera + 0x88);
+  uint32 xScale;
+  uint32 yScale;
+  uint32 nearDistance;
+  uint32 farDistance;
+  uint32 sum;
+  uint32 depth;
+  uint32 zScale;
+  uint32 zOffset;
+  uint32 matrix[17];
+
+  if (type != 0x30 && *(int32 *)(camera + 0x8c) != 0) {
+    if (type == 0x31) {
+      yScale = swv_fmul(swv_frdiv(*(uint32 *)(camera + 0xdc),0x3f800000),0x40000000);
+      xScale = swv_fdiv(yScale,*(uint32 *)(camera + 0xe0));
+      farDistance = *(uint32 *)(camera + 0xe8);
+      nearDistance = *(uint32 *)(camera + 0xe4);
+      sum = swv_fadd(nearDistance,farDistance) ^ 0x80000000;
+      depth = swv_fsub(farDistance,nearDistance);
+      zOffset = swv_frdiv(depth,sum);
+      zScale = swv_frdiv(depth,0xc0000000);
+      swv_Matrix4ConstructElements(matrix,xScale,0,0,0,0,yScale,0,0,0,0,zScale,0,0,0,zOffset,0x3f800000);
+      swv_Matrix4Assign((uint32 *)(camera + 0x94),matrix);
+      *(int32 *)(camera + 0xd4) = 3;
     }
     else {
-      uVar2 = swv_fmul(*(undefined4 *)(param_1 + 0xd8),WORD_HEXADECIMAL_3C8EFA35);
-      uVar2 = swv_fmul(uVar2,0x4e000000);
-      uVar2 = double_to_float_checked(math_tan(swv_f2d(swv_fmul(uVar2,0x30800000))));
-      uVar2 = swv_frdiv(uVar2,0x3f800000);
-      local_28 = swv_fdiv(uVar2,*(undefined4 *)(param_1 + 0xe0));
-      uVar6 = *(undefined4 *)(param_1 + 0xe8);
-      uVar7 = *(undefined4 *)(param_1 + 0xe4);
-      uVar3 = swv_fmul(uVar7,uVar6);
-      uVar3 = swv_fmul(uVar3,0xc0000000);
-      uVar5 = swv_fsub(uVar6,uVar7);
-      uVar3 = swv_frdiv(uVar5,uVar3);
-      uVar4 = swv_fadd(uVar7,uVar6);
-      uVar5 = swv_frdiv(uVar5,uVar4 ^ 0x80000000);
-      swv_Matrix4ConstructElements((uint32 *)auStack_6c,local_28,0,0,0,0,uVar2,0,0,0,0,uVar5,
-                                   FLOAT_MINUS_1,0,0,uVar3,0);
-      swv_Matrix4Assign((uint32 *)(param_1 + 0x94),(const uint32 *)auStack_6c);
+      yScale = swv_fmul(*(uint32 *)(camera + 0xd8),WORD_HEXADECIMAL_3C8EFA35);
+      yScale = swv_fmul(swv_fmul(yScale,0x4e000000),0x30800000);
+      yScale = swv_frdiv(double_to_float_checked(math_tan(swv_f2d(yScale))),0x3f800000);
+      xScale = swv_fdiv(yScale,*(uint32 *)(camera + 0xe0));
+      farDistance = *(uint32 *)(camera + 0xe8);
+      nearDistance = *(uint32 *)(camera + 0xe4);
+      zOffset = swv_fmul(swv_fmul(nearDistance,farDistance),0xc0000000);
+      depth = swv_fsub(farDistance,nearDistance);
+      zOffset = swv_frdiv(depth,zOffset);
+      zScale = swv_frdiv(depth,swv_fadd(nearDistance,farDistance) ^ 0x80000000);
+      swv_Matrix4ConstructElements(matrix,xScale,0,0,0,0,yScale,0,0,0,0,zScale,FLOAT_MINUS_1,0,0,
+                                   zOffset,0);
+      swv_Matrix4Assign((uint32 *)(camera + 0x94),matrix);
     }
-    *(undefined4 *)(param_1 + 0x8c) = 0;
+    *(int32 *)(camera + 0x8c) = 0;
   }
-  return;
 }
 
 /* ==== 0x01019EBC  (file offset 0x19EBC)  swvAlignment_Register ======================================= */
@@ -21509,7 +21437,7 @@ void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,ui
                                    (const int32 *)clip[secondVertex],*(int32 *)(renderer + 0x358));
         swvRenderer_MakeClipVertex(*(uint8 **)(renderer + 0x110) + 0x88,renderer + 0xa7c,
                                    (const int32 *)clip[2],*(int32 *)(renderer + 0x358));
-        swvRenderer_ClipTriangle((int)renderer);
+        swvRenderer_ClipTriangle(renderer);
       }
       else {
         for (v = 0; v < 3; v++) {
