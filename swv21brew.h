@@ -1232,7 +1232,7 @@ int32 swv_abs(int32 value);   /* 0x0102EDB4 GUESS: name, see swv21brew.c */
 int32 swv_FixedAtan2(int32 y,int32 x);   /* 0x0102EDC0 GUESS: name, see swv21brew.c */
 int32 swv_FixedAtan(int32 x);   /* 0x0102EE88 GUESS: name, see swv21brew.c (Cody and Waite's ATAN) */
 int32 swv_FixedReciprocal(int32 value);   /* 0x0102F080 GUESS: name, see swv21brew.c */
-ulonglong swv_FixedInvSqrt(uint param_1);   /* 0x0102F088 GUESS: name, see swv21brew.c */
+int64 swv_FixedInvSqrt(uint32 value);   /* 0x0102F088 GUESS: name, see swv21brew.c */
 int64 swv_FixedSqrt(int32 value);   /* 0x0102F240 GUESS: name, see swv21brew.c */
 uint32 swv_expf(uint32 x);   /* 0x0102F264 GUESS: name, see swv21brew.c */
 uint32 swv_InvSqrt(uint32 x);   /* 0x0102F3E4 GUESS: name, see swv21brew.c */

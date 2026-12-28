@@ -29440,7 +29440,7 @@ void swv_Vec3Normalize(int32 *vector)
   ADD_WORDS(sum,square,sum);
   MULTIPLY_SIGNED_WORDS(square,vector[2],vector[2]);
   ADD_WORDS(sum,square,sum);
-  scale = (int32)swv_FixedInvSqrt(sum.low >> 16 | (uint32)sum.high << 16);
+  scale = (int32)swv_FixedInvSqrt(sum.low >> 16 | (uint32)sum.high << 16).low;
   MULTIPLY_SIGNED_WORDS(product,scale,vector[0]);
   vector[0] = (int32)(product.low >> 16 | (uint32)product.high << 16);
   MULTIPLY_SIGNED_WORDS(product,scale,vector[1]);
@@ -38393,96 +38393,81 @@ int32 swv_FixedReciprocal(int32 value)
 }
 
 /* ==== 0x0102F088  (file offset 0x2F088)  swv_FixedInvSqrt ============================================ */
-/* GUESS (not yet rewritten): name. The inverse square root of the unsigned 16.16 fixed-point value
-   param_1 (1 / sqrt(x), in 16.16): 0x7fffffff for 0, 0x1000000 (256.0) for 1 and 0xb504f3 (256 /
-   sqrt(2)) for 2, the smallest values; otherwise param_1 is normalised (shifted left 16, 8, 4, 2 bits
-   while small, the shift counted), a first estimate made from it (0xa0000000 less the normalised value,
-   times 1.5, when it is below 0x40000000, less half of it otherwise, shifted right by 22 less half the
-   shift), then two Newton-Raphson steps y = y * (3 - x * y * y) / 2 (0x30000 is 3.0), the products in
-   one of two orders by the estimate's size (compared with 0x199a, 0.1: `subs ip, r4, #0x1900` / `subsge
-   ip, ip, #0x9a`). Returns the 64-bit last product shifted right 16 (r0:r1; its callers read r0). Called
-   by swv_FixedSqrt and swv_Vec3Normalize. */
-ulonglong swv_FixedInvSqrt(uint param_1)
+/* GUESS: name. The inverse square root of the unsigned 16.16 fixed-point value (1 / sqrt(x), in 16.16):
+   0x7fffffff for 0, 0x1000000 (256.0) for 1 and 0xb504f3 (256 / sqrt(2)) for 2, the smallest values;
+   otherwise the value is normalised (shifted left 16, 8, 4, 2 bits while small, the shift counted), a
+   first estimate made from it (0xa0000000 less the normalised value, times 1.5, when it is below
+   0x40000000, less half of it otherwise, shifted right by 22 less half the shift), then two Newton-Raphson
+   steps y = y * (3 - x * y * y) / 2 (0x30000 is 3.0), each product a signed 32 x 32 (`smull`) taken back
+   to 16.16 (FIXED_PRODUCT); the first estimate picks the order of the x * y * y products once, for both
+   steps (y * x first below 0x199a, 0.1, else y * y: `subs ip, r4, #0x1900` / `subsge ip, ip, #0x9a`). The
+   binary writes the two steps out; they are a loop here. Returns the last product shifted right 16
+   (arithmetic), all 64 bits (r0:r1; the small values with r1 0; its callers, swv_FixedSqrt and
+   swv_Vec3Normalize, read the low word). Evidence: 0x0102f088 - 0x0102f238 (`mov r1, #0`, `cmp r0, #2` /
+   `bhi`, `mvneq r0, #0x80000000`, `moveq r0, #0x1000000` / `ldrne r0, [pc, #0x184]`, the four `cmp` /
+   `lsllo` / `addlo`, `cmp r0, #0x40000000` / `rsb r0, r0, #0xa0000000` / `sub r1, r2, r1, asr #1` / `lsr
+   r0, r0, r1` / `add r4, r0, r0, lsr #1`, `bge 0x0102f1b0`, each step three `smull` / `lsr #0x10` / `orr
+   lsl #16` with `rsb r0, r0, #0x30000` / `asr r0, r0, #1`, the last `asr r1, r1, #0x10`). Verified against
+   the binary under emulation (unicorn): 20,015 values (the edge values and random ones of every bit
+   length), r0 and r1 the same. */
+int64 swv_FixedInvSqrt(uint32 value)
 
 {
-  longlong lVar1;
-  int iVar2;
-  uint uVar3;
-  bool bVar4;
-  
-  iVar2 = 0;
-  if (param_1 < 3) {
-    if (param_1 == 0) {
-      return 0x7fffffff;
+  int64 result;
+  int64 product;
+  uint32 normal = value;
+  int32 shift = 0;
+  int32 estimate;
+  int32 term;
+  int32 squareFirst;
+  int32 i;
+
+  result.high = 0;
+  if (value <= 2) {
+    result.low = value == 0 ? 0x7fffffff : value == 1 ? 0x1000000 : WORD_HEXADECIMAL_00B504F3;
+    return result;
+  }
+  if (normal < 0x8000) {
+    normal <<= 16;
+    shift = 16;
+  }
+  if (normal < 0x800000) {
+    normal <<= 8;
+    shift += 8;
+  }
+  if (normal < 0x8000000) {
+    normal <<= 4;
+    shift += 4;
+  }
+  if (normal < 0x20000000) {
+    normal <<= 2;
+    shift += 2;
+  }
+  if (normal < 0x40000000) {
+    estimate = (int32)((0xa0000000 - normal) >> (22 - (shift >> 1)));
+    estimate += (uint32)estimate >> 1;
+  }
+  else
+    estimate = (int32)((0xa0000000 - (normal >> 1)) >> (22 - (shift >> 1)));
+  squareFirst = estimate >= 0x199a;
+  for (i = 0; i < 2; i++) {
+    if (squareFirst) {
+      MULTIPLY_SIGNED_WORDS(product,estimate,estimate);
+      term = FIXED_PRODUCT(product);
+      MULTIPLY_SIGNED_WORDS(product,(int32)value,term);
     }
-    uVar3 = WORD_HEXADECIMAL_00B504F3;
-    if (param_1 == 1) {
-      uVar3 = 0x1000000;
+    else {
+      MULTIPLY_SIGNED_WORDS(product,estimate,(int32)value);
+      term = FIXED_PRODUCT(product);
+      MULTIPLY_SIGNED_WORDS(product,estimate,term);
     }
-    return (ulonglong)uVar3;
+    term = SHIFT_RIGHT_SIGNED(0x30000 - (uint32)FIXED_PRODUCT(product),1);
+    MULTIPLY_SIGNED_WORDS(product,term,estimate);
+    estimate = FIXED_PRODUCT(product);
   }
-  uVar3 = param_1;
-  if (param_1 < 0x8000) {
-    uVar3 = param_1 << 0x10;
-    iVar2 = 0x10;
-  }
-  if (uVar3 < 0x800000) {
-    uVar3 = uVar3 << 8;
-    iVar2 = iVar2 + 8;
-  }
-  if (uVar3 < 0x8000000) {
-    uVar3 = uVar3 << 4;
-    iVar2 = iVar2 + 4;
-  }
-  if (uVar3 < 0x20000000) {
-    uVar3 = uVar3 << 2;
-    iVar2 = iVar2 + 2;
-  }
-  if (uVar3 < 0x40000000) {
-    uVar3 = 0xa0000000 - uVar3 >> (0x16U - (iVar2 >> 1) & 0xff);
-    uVar3 = uVar3 + (uVar3 >> 1);
-  }
-  else {
-    uVar3 = 0xa0000000 - (uVar3 >> 1) >> (0x16U - (iVar2 >> 1) & 0xff);
-  }
-  bVar4 = SBORROW4(uVar3,0x1900);
-  iVar2 = uVar3 - 0x1900;
-  if (0x18ff < (int)uVar3) {
-    bVar4 = SBORROW4(iVar2,0x9a);
-    iVar2 = uVar3 - 0x199a;
-  }
-  if (iVar2 < 0 != bVar4) {
-    lVar1 = (longlong)(int)uVar3 *
-            (longlong)
-            (int)((uint)((longlong)(int)uVar3 * (longlong)(int)param_1) >> 0x10 |
-                 (int)((ulonglong)((longlong)(int)uVar3 * (longlong)(int)param_1) >> 0x20) << 0x10);
-    lVar1 = (longlong)
-            ((int)(0x30000 - ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10)) >> 1)
-            * (longlong)(int)uVar3;
-    uVar3 = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-    lVar1 = (longlong)(int)uVar3 *
-            (longlong)
-            (int)((uint)((longlong)(int)uVar3 * (longlong)(int)param_1) >> 0x10 |
-                 (int)((ulonglong)((longlong)(int)uVar3 * (longlong)(int)param_1) >> 0x20) << 0x10);
-    return (longlong)
-           ((int)(0x30000 - ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10)) >> 1) *
-           (longlong)(int)uVar3 >> 0x10;
-  }
-  lVar1 = (longlong)(int)param_1 *
-          (longlong)
-          (int)((uint)((longlong)(int)uVar3 * (longlong)(int)uVar3) >> 0x10 |
-               (int)((ulonglong)((longlong)(int)uVar3 * (longlong)(int)uVar3) >> 0x20) << 0x10);
-  lVar1 = (longlong)
-          ((int)(0x30000 - ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10)) >> 1) *
-          (longlong)(int)uVar3;
-  uVar3 = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-  lVar1 = (longlong)(int)param_1 *
-          (longlong)
-          (int)((uint)((longlong)(int)uVar3 * (longlong)(int)uVar3) >> 0x10 |
-               (int)((ulonglong)((longlong)(int)uVar3 * (longlong)(int)uVar3) >> 0x20) << 0x10);
-  return (longlong)
-         ((int)(0x30000 - ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10)) >> 1) *
-         (longlong)(int)uVar3 >> 0x10;
+  result.low = (uint32)estimate;
+  result.high = SHIFT_RIGHT_SIGNED(product.high,16);
+  return result;
 }
 
 /* ==== 0x0102F240  (file offset 0x2F240)  swv_FixedSqrt =============================================== */
@@ -38496,7 +38481,7 @@ ulonglong swv_FixedInvSqrt(uint param_1)
 int64 swv_FixedSqrt(int32 value)
 
 {
-  int32 inverse = (int32)swv_FixedInvSqrt((uint)value);
+  int32 inverse = (int32)swv_FixedInvSqrt((uint32)value).low;
   int64 product;
   int64 result;
 
