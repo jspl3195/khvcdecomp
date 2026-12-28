@@ -2131,13 +2131,14 @@ void swvImage2D_AllocatePlanes(uint8 *image,int32 paletteSize)
    is read once: the binary reloads it from +0x20 before each store, and nothing between changes it. Ghidra
    had added three arguments (r1 .. r3, not read). Callers: the Transformable setters
    (swvTransformable_PostRotateQuaternion, swvTransformable_PreRotateQuaternion, swvTransformable_CopyFrom,
-   FUN_0101d974, FUN_01020d0c, swvTransformable_SetOrientationQuaternion, swvLight_SetAnimatedValue
-   (twice), FUN_01022bfc, FUN_01023944, FUN_010239a4, FUN_01025c8c). Evidence: 0x01003604 - 0x0100369c
-   (`ldr r0, [r0, #0x20]` / `ldr r5, [r0, #0x28]`, `mov r0, #0x70` / `bl 0x0102cc00` / `movs r3, r0` /
-   `beq`, the nine `str r1, [r3, #N]` of 0, `str r1, [r3, #0x24]` (1.0), `str r1, [r0, #0x6c]` (0x20), `str
-   r3, [r4, #0x20]`, the three 1.0 at +0xc .. +0x14, `str r5, [r0, #0x28]`, `add r0, r0, #0x2c` / `bl
-   0x01012568`, `mov r0, #4` / `strb r0, [r4, #0x1c]`). Verified against the binary under emulation
-   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+   FUN_0101d974, swvTransformable_SetTransformValue, swvTransformable_SetOrientationQuaternion,
+   swvLight_SetAnimatedValue (twice), swvTransformable_SetScaleValue, FUN_01023944,
+   swvTransformable_SetTranslationValue, FUN_01025c8c). Evidence: 0x01003604 - 0x0100369c (`ldr r0, [r0,
+   #0x20]` / `ldr r5, [r0, #0x28]`, `mov r0, #0x70` / `bl 0x0102cc00` / `movs r3, r0` / `beq`, the nine
+   `str r1, [r3, #N]` of 0, `str r1, [r3, #0x24]` (1.0), `str r1, [r0, #0x6c]` (0x20), `str r3, [r4,
+   #0x20]`, the three 1.0 at +0xc .. +0x14, `str r5, [r0, #0x28]`, `add r0, r0, #0x2c` / `bl 0x01012568`,
+   `mov r0, #4` / `strb r0, [r4, #0x1c]`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
 void swvTransformable_UnshareComponents(uint8 *transformable)
 
 {
@@ -6139,19 +6140,20 @@ void swvSection_SetSink(uint8 *section,void *sink)
 
 /* ==== 0x01008074  (file offset 0x08074)  swvProceduralImage_SetDefaultCurves ========================= */
 /* GUESS: name. Gives the procedural image's entry arrays 2 and 3 (+0xd8 / +0xdc: the arrays at +0xa0 and
-   +0xb8) their default two points through FUN_01013214 (image, array, index, two floats, which it turns
-   into 16.16 and stores, marking the image changed at +0x194): index 0 (0.0, 0.0) and index 1 (1.0, 1.0)
-   each (GUESS: identity ramps). Ghidra had given it three parameters it does not read, and its first call
-   a sixth argument. Evidence: 0x01008074 - 0x010080e0 (four `mov r1, #2` / `#3`, `mov r2, #0` / `#1`, `mov
-   r3` and `str [sp]` 0 or 0x3f800000, `mov r0, r4` / `bl 0x01013214`). Verified against the binary under
-   emulation (unicorn, callees stubbed): 1,500 cases with the others of its round, the same. */
+   +0xb8) their default two points through swvProceduralImage_SetPoint (image, array, index, two floats,
+   which it turns into 16.16 and stores, marking the image changed at +0x194): index 0 (0.0, 0.0) and index
+   1 (1.0, 1.0) each (GUESS: identity ramps). Ghidra had given it three parameters it does not read, and
+   its first call a sixth argument. Evidence: 0x01008074 - 0x010080e0 (four `mov r1, #2` / `#3`, `mov r2,
+   #0` / `#1`, `mov r3` and `str [sp]` 0 or 0x3f800000, `mov r0, r4` / `bl 0x01013214`). Verified against
+   the binary under emulation (unicorn, callees stubbed): 1,500 cases with the others of its round, the
+   same. */
 void swvProceduralImage_SetDefaultCurves(uint8 *image)
 
 {
-  FUN_01013214((int)image,2,0,0,0);
-  FUN_01013214((int)image,2,1,0x3f800000,0x3f800000);
-  FUN_01013214((int)image,3,0,0,0);
-  FUN_01013214((int)image,3,1,0x3f800000,0x3f800000);
+  swvProceduralImage_SetPoint(image,2,0,0,0);
+  swvProceduralImage_SetPoint(image,2,1,0x3f800000,0x3f800000);
+  swvProceduralImage_SetPoint(image,3,0,0,0);
+  swvProceduralImage_SetPoint(image,3,1,0x3f800000,0x3f800000);
 }
 
 /* ==== 0x010080E4  (file offset 0x080E4)  swvSkinnedMesh_InitSingleValue ============================== */
@@ -12025,12 +12027,12 @@ uint8 *swvGroup_Child(const uint8 *group,int32 index)
 
 /* ==== 0x0100F620  (file offset 0x0F620)  swvMaterial_Color =========================================== */
 /* GUESS: name. One colour of a native Material (JSR-184 1.1, Material.getColor), by target: AMBIENT
-   (0x400) +0x1c, DIFFUSE (0x800) +0x20, EMISSIVE (0x1000) +0x24, SPECULAR (0x2000) +0x28 (ARGB words;
-   only the diffuse keeps its alpha, as the spec says, see swvMaterial_SetColorValue), any other value 0
-   (the -1301, IllegalArgumentException, the spec lists for it is swvMaterial_GetColor's). Evidence:
-   0x0100f620 - 0x0100f650 (`cmp r1, #0x400` / `ldreq r0, [r0, #0x1c]` / `bxeq lr`, and so on). Used by
-   swvMaterial_GetColor (kh_types.h SwerveMaterialVtbl slot 22), the light setup FUN_010234bc, the
-   lighting swvRenderer_DrawSubmesh and swvRenderer_CollectNode. */
+   (0x400) +0x1c, DIFFUSE (0x800) +0x20, EMISSIVE (0x1000) +0x24, SPECULAR (0x2000) +0x28 (ARGB words; only
+   the diffuse keeps its alpha, as the spec says, see swvMaterial_SetColorValue), any other value 0 (the
+   -1301, IllegalArgumentException, the spec lists for it is swvMaterial_GetColor's). Evidence: 0x0100f620
+   - 0x0100f650 (`cmp r1, #0x400` / `ldreq r0, [r0, #0x1c]` / `bxeq lr`, and so on). Used by
+   swvMaterial_GetColor (kh_types.h SwerveMaterialVtbl slot 22), the light setup swvRendererLight_Prepare,
+   the lighting swvRenderer_DrawSubmesh and swvRenderer_CollectNode. */
 uint32 swvMaterial_Color(const uint8 *material,int32 target)
 
 {
@@ -15221,30 +15223,30 @@ void swvVertexStage_SetClipTransform(uint8 *stage,const uint8 *positions,const u
    intensity (swv_ColourScaleFloat); +0x7c the light's scope (+0x2c); +0, +0x84 and the exponent +0x40
    cleared, the scale +0x44 1.0. DIRECTIONAL (0x81): the direction, the matrix's z axis (words 8 to 10)
    negated (JSR-184 1.1, Light: it shines along -z), normalised (swv_Vec3NormalizeFloat) and made 16.16
-   (FUN_010289b0) into +0x1c .. +0x24; the term routine +0 FUN_0101411c, +0xc cleared. OMNI (0x82) and SPOT
-   (0x83; its direction made first, the same way): the position (words 12 to 14, divided by word 15 unless
-   the matrix's classification, word 16, has bit 1; swv_frdiv) at +0x34 .. +0x3c, scaled into range by
-   powers of two: while its largest absolute component is above 127.0 it is halved (the exponent +0x40 up,
-   the scale +0x44 halved), while below 0.25 and above 0 it is doubled (swv_fcmp_c, FLOAT_LT), and the
-   position multiplied by the scale when the exponent is not 0. A SPOT's direction is then made 16.16 into
-   +0x1c, the position into +0x28 .. +0x30 for both; a SPOT keeps its cone, the cosine of its angle (+0x9c
-   times pi / 180, swv_f2d / math_cos / swv_d2f) and its exponent (+0xa0) in 16.16 (+0x54, +0x58; JSR-184
-   1.1, Light.setSpotAngle / setSpotExponent), the term routine FUN_0101420c, an OMNI's FUN_01013e88; +0xc
-   cleared. Other modes (AMBIENT): +0xc set. Then the attenuation (+0x68 .. +0x70, the Light's) unless it
-   is 1, 0, 0 (swv_fcmp_a, FLOAT_EQ): +0x74 set, the quadratic term replaced by its square root when not 0
-   (math_sqrt), the constant term in 16.16 at +0x5c, the linear and quadratic ones divided by the
-   position's scale (swv_frdiv), clamped to 32767.0 (swv_fcmp_b, FLOAT_GT) and in 16.16 at +0x60 / +0x64.
-   The two float literals at 0x01013024 and 0x01013028 (127.0, pi / 180) are not a double, as an earlier
-   reading had it. Evidence: 0x01012908 - 0x0101301c (`ldr r0, [r1, #0x98]!` / `ldr r6, [r1, #0xc]`, `mov
-   r7, #0x800000` / `bic r0, r0, #0x80000000` / `bl 0x0103f534` four times, `str r0, [r4, #0x78]` /
-   `popeq`, `subs r0, r6, #0x80` / `stmib r4, {r0, r8}`, `bic r1, r0, #0xff000000` / `bl 0x010221a0` / `bl
-   0x01027578`, the mode compares 0x010129f4 - 0x01012a1c, `eor r0, r0, #0x80000000` / `bl 0x010263e8`,
-   `ldr r0, [sb, #0x40]` / `tst r0, #2` / `bl 0x0103f240`, the largest-component loops 0x01012b3c -
-   0x01012b78 and 0x01012d90 - 0x01012dcc, the scaling loops 0x01012b7c - 0x01012c24 and 0x01012dd0 -
-   0x01012e78, `bl 0x010289b0`, `bl 0x0103ee80` / `bl 0x01000550` / `bl 0x0103d3d4`, the three `add r0, pc,
-   r0` / `str r0, [r4]`, the attenuation 0x01012ef0 - 0x01013010 with `bl 0x01000810`, `ldr r0, [r4,
-   #0x78]`). Verified against the binary under emulation (unicorn, every callee stubbed but FUN_010289b0,
-   run as compiled): 10000 cases, the same. */
+   (swvFixedVector_FromFloat) into +0x1c .. +0x24; the term routine +0 FUN_0101411c, +0xc cleared. OMNI
+   (0x82) and SPOT (0x83; its direction made first, the same way): the position (words 12 to 14, divided by
+   word 15 unless the matrix's classification, word 16, has bit 1; swv_frdiv) at +0x34 .. +0x3c, scaled
+   into range by powers of two: while its largest absolute component is above 127.0 it is halved (the
+   exponent +0x40 up, the scale +0x44 halved), while below 0.25 and above 0 it is doubled (swv_fcmp_c,
+   FLOAT_LT), and the position multiplied by the scale when the exponent is not 0. A SPOT's direction is
+   then made 16.16 into +0x1c, the position into +0x28 .. +0x30 for both; a SPOT keeps its cone, the cosine
+   of its angle (+0x9c times pi / 180, swv_f2d / math_cos / swv_d2f) and its exponent (+0xa0) in 16.16
+   (+0x54, +0x58; JSR-184 1.1, Light.setSpotAngle / setSpotExponent), the term routine FUN_0101420c, an
+   OMNI's FUN_01013e88; +0xc cleared. Other modes (AMBIENT): +0xc set. Then the attenuation (+0x68 ..
+   +0x70, the Light's) unless it is 1, 0, 0 (swv_fcmp_a, FLOAT_EQ): +0x74 set, the quadratic term replaced
+   by its square root when not 0 (math_sqrt), the constant term in 16.16 at +0x5c, the linear and quadratic
+   ones divided by the position's scale (swv_frdiv), clamped to 32767.0 (swv_fcmp_b, FLOAT_GT) and in 16.16
+   at +0x60 / +0x64. The two float literals at 0x01013024 and 0x01013028 (127.0, pi / 180) are not a
+   double, as an earlier reading had it. Evidence: 0x01012908 - 0x0101301c (`ldr r0, [r1, #0x98]!` / `ldr
+   r6, [r1, #0xc]`, `mov r7, #0x800000` / `bic r0, r0, #0x80000000` / `bl 0x0103f534` four times, `str r0,
+   [r4, #0x78]` / `popeq`, `subs r0, r6, #0x80` / `stmib r4, {r0, r8}`, `bic r1, r0, #0xff000000` / `bl
+   0x010221a0` / `bl 0x01027578`, the mode compares 0x010129f4 - 0x01012a1c, `eor r0, r0, #0x80000000` /
+   `bl 0x010263e8`, `ldr r0, [sb, #0x40]` / `tst r0, #2` / `bl 0x0103f240`, the largest-component loops
+   0x01012b3c - 0x01012b78 and 0x01012d90 - 0x01012dcc, the scaling loops 0x01012b7c - 0x01012c24 and
+   0x01012dd0 - 0x01012e78, `bl 0x010289b0`, `bl 0x0103ee80` / `bl 0x01000550` / `bl 0x0103d3d4`, the three
+   `add r0, pc, r0` / `str r0, [r4]`, the attenuation 0x01012ef0 - 0x01013010 with `bl 0x01000810`, `ldr
+   r0, [r4, #0x78]`). Verified against the binary under emulation (unicorn, every callee stubbed but
+   swvFixedVector_FromFloat, run as compiled): 10000 cases, the same. */
 int32 swvLightEntry_Set(uint8 *entry,const uint8 *light,const uint32 *modelView)
 
 {
@@ -15283,7 +15285,7 @@ int32 swvLightEntry_Set(uint8 *entry,const uint8 *light,const uint32 *modelView)
     direction[1] = modelView[9] ^ 0x80000000;
     direction[2] = modelView[10] ^ 0x80000000;
     swv_Vec3NormalizeFloat(direction);
-    FUN_010289b0((undefined4 *)vector,(undefined4 *)direction);
+    swvFixedVector_FromFloat((int32 *)vector,direction);
     *(uint32 *)(entry + 0x1c) = vector[0];
     *(uint32 *)(entry + 0x20) = vector[1];
     *(uint32 *)(entry + 0x24) = vector[2];
@@ -15332,12 +15334,12 @@ int32 swvLightEntry_Set(uint8 *entry,const uint8 *light,const uint32 *modelView)
       position[2] = swv_fmul(position[2],factor);
     }
     if (mode == 0x83) {
-      FUN_010289b0((undefined4 *)vector,(undefined4 *)direction);
+      swvFixedVector_FromFloat((int32 *)vector,direction);
       *(uint32 *)(entry + 0x1c) = vector[0];
       *(uint32 *)(entry + 0x20) = vector[1];
       *(uint32 *)(entry + 0x24) = vector[2];
     }
-    FUN_010289b0((undefined4 *)vector,(undefined4 *)position);
+    swvFixedVector_FromFloat((int32 *)vector,position);
     *(uint32 *)(entry + 0x28) = vector[0];
     *(uint32 *)(entry + 0x2c) = vector[1];
     *(uint32 *)(entry + 0x30) = vector[2];
@@ -15508,26 +15510,25 @@ int32 swv_EngineStartup(void)
   return result;
 }
 
-/* ==== 0x01013214  (file offset 0x13214)  FUN_01013214 ================================================ */
-void FUN_01013214(int param_1,int param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5)
+/* ==== 0x01013214  (file offset 0x13214)  swvProceduralImage_SetPoint ================================= */
+/* GUESS: name. Inserts the point (x, y), floats made 16.16 (times 65536.0, + 0.5, swv_ffix), at index into
+   curve curve of the procedural image (its table of the four holders at +0xd0, the holder's +8 point
+   array; swvDoublewordArray_Insert, through a stack pair), then marks the fill due (+0x194 1). Its caller
+   is swvProceduralImage_Construct (each curve's default ends (0, 0) and (1.0, 1.0)). Returns nothing.
+   Evidence: 0x01013214 - 0x01013288 (`ldr r6, [pc, #0x5c]` 65536.0, `ldr r5, [sp, #0x28]` y, two `bl
+   0x0103f604` / `bl 0x0103eee8` / `bl 0x0103f490` into sp + 4 / sp + 8, `add r0, r4, sb, lsl #2` / `ldr
+   r0, [r0, #0xd0]` / `add r0, r0, #8` / `bl 0x01013290`, `str r0, [r4, #0x194]` 1). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvProceduralImage_SetPoint(uint8 *image,int32 curve,int32 index,uint32 x,uint32 y)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  undefined4 local_24;
-  undefined4 local_20;
-  
-  uVar2 = WORD_HEXADECIMAL_47800000;
-  local_24 = param_3;
-  local_20 = param_4;
-  uVar1 = swv_fmul(param_4,WORD_HEXADECIMAL_47800000);
-  local_24 = swv_ffix(swv_fadd(uVar1,0x3f000000));   /* Ghidra had dropped it */
-  uVar2 = swv_fmul(param_5,uVar2);
-  local_20 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
-  swvDoublewordArray_Insert((uint8 *)(*(int *)(param_1 + param_2 * 4 + 0xd0) + 8),param_3,
-                            (const uint32 *)&local_24);
-  *(undefined4 *)(param_1 + 0x194) = 1;
-  return;
+  uint32 scale = WORD_HEXADECIMAL_47800000;
+  int32 point[2];
+
+  point[0] = swv_ffix(swv_fadd(swv_fmul(x,scale),0x3f000000));
+  point[1] = swv_ffix(swv_fadd(swv_fmul(y,scale),0x3f000000));
+  swvDoublewordArray_Insert(((uint8 **)(image + 0xd0))[curve] + 8,index,(const uint32 *)point);
+  *(int32 *)(image + 0x194) = 1;
 }
 
 /* ==== 0x01013290  (file offset 0x13290)  swvDoublewordArray_Insert =================================== */
@@ -15536,12 +15537,12 @@ void FUN_01013214(int param_1,int param_2,undefined4 param_3,undefined4 param_4,
    swvProceduralImage_ConstructArray) (+4 the items, +8 the count, +0xc the capacity): grown first when
    full (swv_GrowCapacity(count + 1, capacity), then its engine vtable +0x4 with the new capacity and the
    count); at the end it is appended, else the elements from index on are moved up one (vtable +0x8, the
-   Move: from, to, count - index) first; the count goes up. Its caller is FUN_01013214 (a curve's point,
-   two 16.16 values). Returns nothing. Ghidra had dropped the capacity. Evidence: 0x01013290 - 0x01013364
-   (`cmp r0, r5` / `bne`, `cmp r0, r1` / `bl 0x0102df78` / `blx r3` in both branches, `add r0, r1, r0, lsl
-   #3`, `add r1, r1, r5, lsl #3` / `add r2, r1, #8` / `sub r3, r3, r5` / `blx ip`, `ldm r6, {r1, r2}` /
-   `stm r0, {r1, r2}`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
-   cases, the same. */
+   Move: from, to, count - index) first; the count goes up. Its caller is swvProceduralImage_SetPoint (a
+   curve's point, two 16.16 values). Returns nothing. Ghidra had dropped the capacity. Evidence: 0x01013290
+   - 0x01013364 (`cmp r0, r5` / `bne`, `cmp r0, r1` / `bl 0x0102df78` / `blx r3` in both branches, `add r0,
+   r1, r0, lsl #3`, `add r1, r1, r5, lsl #3` / `add r2, r1, #8` / `sub r3, r3, r5` / `blx ip`, `ldm r6,
+   {r1, r2}` / `stm r0, {r1, r2}`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
 void swvDoublewordArray_Insert(uint8 *array,int32 index,const uint32 *value)
 
 {
@@ -19415,7 +19416,7 @@ void FUN_010181e4(int param_1,int param_2)
     *(undefined4 *)(param_1 + 0x38) = uVar1;
     uVar6 = swv_fmul(*(undefined4 *)(param_1 + 0x3c),uVar6);
     *(undefined4 *)(param_1 + 0x3c) = uVar6;
-    FUN_010289b0(&local_2c,(undefined4 *)(param_1 + 0x34));
+    swvFixedVector_FromFloat((int32 *)&local_2c,(const uint32 *)(param_1 + 0x34));
     uVar6 = DOUBLE_1_POINT_03820598_TIMES_TEN_TO_THE_34_LOW_WORD;
     *(undefined4 *)(param_1 + 0x28) = local_2c;
     uVar1 = DOUBLE_1_POINT_03820598_TIMES_TEN_TO_THE_34_HIGH_WORD;
@@ -22155,61 +22156,62 @@ uint8 *swvRenderer_DrawRenderList(uint8 *renderer)
    [-100, 100] (swv_fcmp_b / swv_fcmp_c, FLOAT_GT / FLOAT_LT), made the stage +0x744 + 0x114 per unit
    (swvVertexStage_SetClipTransform), +0x35c set and +0x358 the units used; every unit is handed to the
    raster (swvRaster_SetTexture). The listing's index check (`cmp r5, #2` / `blhs`, error -1101) is kept.
-   Each light entry (+0x990, count +0x994) is asked (FUN_010234bc) whether it lights the submesh, adding
-   its ambient term; the material's ambient is modulated by their sum (swv_ColourModulate). With a material
-   and some light: error -1300 without normals (VertexBuffer +0x28), +0x350 set, the normal matrix (+0x3c0;
-   made once per model-view, +0x404) the model-view (+0x37c) without its translation, FUN_010134ec, scaled
-   by 1 / its largest 3x3 magnitude above WORD_HEXADECIMAL_377BA882 (swv_Matrix4ScaleUniform), and the
-   normal stage (+0x630) set from it with the normals' scale and bias (+0x54, +0x48). Then each strip
-   (lengths at +0x38's items, count +0x40; indexed by +0x2c unless +0x20 is set, else from the first index
-   +0x24) is walked as triangles. The renderer keeps three vertex slots (+0x9c4 + 0x5c each: colour +0x9c4,
-   diffuse +0x9d0, specular +0x9dc, eye position +0x9e8 with its scale +0x9f4 and exponent +0x9f8, the
-   screen vector +0x9fc and w +0xa04 from the position stage +0x408 (swvVertexStage_Vertex), +0xa00, the
-   normal +0xa08 (swvVertexStage_Normal), alpha +0xa0c, fog +0xa0d, outcode +0xa0e from +0x970, and the
-   done flags +0xa10 lit, +0xa14 projected, +0xa18 eye, +0xa1c rasterised); each new strip vertex goes into
-   the next slot. A triangle is skipped when indexed and degenerate (two equal indices), when every vertex
-   is outside one plane (the outcodes' and) while clipping is on (+0x33c) and some vertex is out (+0x340,
-   the outcodes' or), or when culled: its area is the 3x3 determinant of the homogeneous screen positions
-   (x, y, w; the edges' cross products, each operand shifted so its magnitude fits 18 bits,
-   swv_CountLeadingZeros; only their sum when the three w are equal), negated for every other strip
-   triangle and for the winding (mode bit 4), and the mode culls it when bit 0 is set and it is not
-   negative, or, by bit 1, when it is not positive (else when it is 0). A change of the area's sign
-   relights and rerasterises the slots. Each slot not yet lit: without a material its colour from the
-   colour array (swv_ColourFromBytes, alpha the alpha byte for 3 components, else the fourth scaled) or the
-   colour (swv_ColourFromRGB, alpha the colour's alpha times the alpha factor); with one EMISSIVE (0x1000)
-   plus, tracking, the vertex colour (into +0x9d0) times the lights' ambient, else the DIFFUSE into +0x9d0
-   and the ambient term (swv_ColourAdd), SPECULAR (0x2000) at +0x9dc, then every light from the last
-   (swvLight_Shade; its third argument set for a non-negative area when mode bit 8 is set, GUESS: two-sided
-   lighting) with the eye position (swvVertexStage_EyeVertex, the eye stage +0x51c), clamped
-   (swv_ColourClamp). Fog (mode +0x2c: none for 79, GUESS: off): the eye depth (-z / 65536, scaled up by
-   its exponent) gives EXPONENTIAL (80) 1 - e^(-density * z) (density +0x20, FUN_0102f264) or LINEAR (81)
-   (z - near) / (far - near) clamped to [0, 1] (+0x24, +0x28; JSR-184 1.1, Fog: the blending factor f is 1
-   minus this), other modes 0; without textures the colour is moved toward the fog colour by it
-   (swv_ColourSubtract / swv_ColourScaleFloat), with textures it goes to the raster as a byte (* 255.0,
-   clamped). Flat shading (mode bit 5): the newest slot's colour and fog copied to the others (and their
-   raster vertices if made). The texture coordinates of the three (swvVertexStage_TexCoord per unit, the
-   last first) go with them; the vertices are ordered by the area's sign. A triangle that needs clipping
-   goes to the clip vertex array (+0x10c resized to 3, swvArray_SetCount; swvRenderer_MakeClipVertex, the
-   third slot last) and swvRenderer_ClipTriangle, any other to three raster vertices on the stack (0x3c
-   bytes: swvVertexStage_ProjectedVertex / swvRenderer_RasterVertex, the colour << 8 at +0xc, alpha +0x18,
-   fog +0x19, coordinates +0x1c on) and swv_RasterTriangle. Literals: 0x0101cd58 255.0 (FLOAT_255),
-   0x0101cd64 / 0x0101cd68 100.0 and -100.0 (not doubles, as an earlier reading had them), the pc-relative
-   TRIANGLE_NEXT_VERTEX_TABLE. Evidence: 0x0101bd48 - 0x0101d018 (`ldrne r1, [r0, #0x1c]` / `movgt r1, #1`
-   / `str r1, [r4, #0x344]`, the two `bl 0x0103f490` with 255.0 and `add r1, r7, #0x4800000`, `bl
-   0x01020cc0` twice, `mov r1, #0x800` / `mov r1, #0x400` / `bl 0x0100f620`, `bl 0x01020a28` twice, `moveq
-   r0, #0xc9` / `str r0, [r4, #0x354]`, `cmp r5, #2` / `blhs 0x0102f7e0`, `bl 0x010339a4` / `tst r0, #2`,
-   the clamps with 0x0101cd64 / 0x0101cd68, `stm sp, {r2, r3}` / `bl 0x010127fc` twice, `bl 0x010236c4`,
-   `str r6, [sp]` / `bl 0x010234bc`, `bl 0x01027538`, `bl 0x01027acc` / `bl 0x010134ec` / `bl 0x0101da48`,
-   the strip loops 0x0101c2a0 - 0x0101d010, `bl 0x01010e84` five times, the degenerate test 0x0101c424 -
-   0x0101c448, the outcodes 0x0101c464 - 0x0101c4a4, `bl 0x0103906c` four times, the table at `add r2, pc,
-   r2`, the area 0x0101c5f0 - 0x0101c6d0, the cull 0x0101c6d4 - 0x0101c720, `teq r8, r0`, the lighting
-   0x0101c750 - 0x0101c9f0 (`bl 0x0100fdec`, `bl 0x01022a6c`, `bl 0x0102793c`, `bl 0x0101070c`, `tst r1,
-   #0x100` / `bl 0x010144f8`, `bl 0x01004fb8`), the fog 0x0101c9f4 - 0x0101cc84 (`cmpne r0, #0x4f`, `cmp
-   r0, #0x50`, `cmp r0, #0x51`, `bl 0x0102f264`, `bl 0x010272c0` twice), `tst r0, #0x20`, `bl 0x01010148`
-   three times, `bl 0x01023184` / `bl 0x010222a8` three times / `bl 0x0100a624`, `bl 0x01009eac` / `bl
-   0x01017eb8`, `bl 0x0100cef4`). Verified against the binary under emulation (unicorn, every callee
-   stubbed, the raster and clip vertices compared): 8,000 cases in three runs, every call, its arguments,
-   the stack data passed and the stores the same. */
+   Each light entry (+0x990, count +0x994) is asked (swvRendererLight_Prepare) whether it lights the
+   submesh, adding its ambient term; the material's ambient is modulated by their sum (swv_ColourModulate).
+   With a material and some light: error -1300 without normals (VertexBuffer +0x28), +0x350 set, the normal
+   matrix (+0x3c0; made once per model-view, +0x404) the model-view (+0x37c) without its translation,
+   FUN_010134ec, scaled by 1 / its largest 3x3 magnitude above WORD_HEXADECIMAL_377BA882
+   (swv_Matrix4ScaleUniform), and the normal stage (+0x630) set from it with the normals' scale and bias
+   (+0x54, +0x48). Then each strip (lengths at +0x38's items, count +0x40; indexed by +0x2c unless +0x20 is
+   set, else from the first index +0x24) is walked as triangles. The renderer keeps three vertex slots
+   (+0x9c4 + 0x5c each: colour +0x9c4, diffuse +0x9d0, specular +0x9dc, eye position +0x9e8 with its scale
+   +0x9f4 and exponent +0x9f8, the screen vector +0x9fc and w +0xa04 from the position stage +0x408
+   (swvVertexStage_Vertex), +0xa00, the normal +0xa08 (swvVertexStage_Normal), alpha +0xa0c, fog +0xa0d,
+   outcode +0xa0e from +0x970, and the done flags +0xa10 lit, +0xa14 projected, +0xa18 eye, +0xa1c
+   rasterised); each new strip vertex goes into the next slot. A triangle is skipped when indexed and
+   degenerate (two equal indices), when every vertex is outside one plane (the outcodes' and) while
+   clipping is on (+0x33c) and some vertex is out (+0x340, the outcodes' or), or when culled: its area is
+   the 3x3 determinant of the homogeneous screen positions (x, y, w; the edges' cross products, each
+   operand shifted so its magnitude fits 18 bits, swv_CountLeadingZeros; only their sum when the three w
+   are equal), negated for every other strip triangle and for the winding (mode bit 4), and the mode culls
+   it when bit 0 is set and it is not negative, or, by bit 1, when it is not positive (else when it is 0).
+   A change of the area's sign relights and rerasterises the slots. Each slot not yet lit: without a
+   material its colour from the colour array (swv_ColourFromBytes, alpha the alpha byte for 3 components,
+   else the fourth scaled) or the colour (swv_ColourFromRGB, alpha the colour's alpha times the alpha
+   factor); with one EMISSIVE (0x1000) plus, tracking, the vertex colour (into +0x9d0) times the lights'
+   ambient, else the DIFFUSE into +0x9d0 and the ambient term (swv_ColourAdd), SPECULAR (0x2000) at +0x9dc,
+   then every light from the last (swvLight_Shade; its third argument set for a non-negative area when mode
+   bit 8 is set, GUESS: two-sided lighting) with the eye position (swvVertexStage_EyeVertex, the eye stage
+   +0x51c), clamped (swv_ColourClamp). Fog (mode +0x2c: none for 79, GUESS: off): the eye depth (-z /
+   65536, scaled up by its exponent) gives EXPONENTIAL (80) 1 - e^(-density * z) (density +0x20,
+   FUN_0102f264) or LINEAR (81) (z - near) / (far - near) clamped to [0, 1] (+0x24, +0x28; JSR-184 1.1,
+   Fog: the blending factor f is 1 minus this), other modes 0; without textures the colour is moved toward
+   the fog colour by it (swv_ColourSubtract / swv_ColourScaleFloat), with textures it goes to the raster as
+   a byte (* 255.0, clamped). Flat shading (mode bit 5): the newest slot's colour and fog copied to the
+   others (and their raster vertices if made). The texture coordinates of the three
+   (swvVertexStage_TexCoord per unit, the last first) go with them; the vertices are ordered by the area's
+   sign. A triangle that needs clipping goes to the clip vertex array (+0x10c resized to 3,
+   swvArray_SetCount; swvRenderer_MakeClipVertex, the third slot last) and swvRenderer_ClipTriangle, any
+   other to three raster vertices on the stack (0x3c bytes: swvVertexStage_ProjectedVertex /
+   swvRenderer_RasterVertex, the colour << 8 at +0xc, alpha +0x18, fog +0x19, coordinates +0x1c on) and
+   swv_RasterTriangle. Literals: 0x0101cd58 255.0 (FLOAT_255), 0x0101cd64 / 0x0101cd68 100.0 and -100.0
+   (not doubles, as an earlier reading had them), the pc-relative TRIANGLE_NEXT_VERTEX_TABLE. Evidence:
+   0x0101bd48 - 0x0101d018 (`ldrne r1, [r0, #0x1c]` / `movgt r1, #1` / `str r1, [r4, #0x344]`, the two `bl
+   0x0103f490` with 255.0 and `add r1, r7, #0x4800000`, `bl 0x01020cc0` twice, `mov r1, #0x800` / `mov r1,
+   #0x400` / `bl 0x0100f620`, `bl 0x01020a28` twice, `moveq r0, #0xc9` / `str r0, [r4, #0x354]`, `cmp r5,
+   #2` / `blhs 0x0102f7e0`, `bl 0x010339a4` / `tst r0, #2`, the clamps with 0x0101cd64 / 0x0101cd68, `stm
+   sp, {r2, r3}` / `bl 0x010127fc` twice, `bl 0x010236c4`, `str r6, [sp]` / `bl 0x010234bc`, `bl
+   0x01027538`, `bl 0x01027acc` / `bl 0x010134ec` / `bl 0x0101da48`, the strip loops 0x0101c2a0 -
+   0x0101d010, `bl 0x01010e84` five times, the degenerate test 0x0101c424 - 0x0101c448, the outcodes
+   0x0101c464 - 0x0101c4a4, `bl 0x0103906c` four times, the table at `add r2, pc, r2`, the area 0x0101c5f0
+   - 0x0101c6d0, the cull 0x0101c6d4 - 0x0101c720, `teq r8, r0`, the lighting 0x0101c750 - 0x0101c9f0 (`bl
+   0x0100fdec`, `bl 0x01022a6c`, `bl 0x0102793c`, `bl 0x0101070c`, `tst r1, #0x100` / `bl 0x010144f8`, `bl
+   0x01004fb8`), the fog 0x0101c9f4 - 0x0101cc84 (`cmpne r0, #0x4f`, `cmp r0, #0x50`, `cmp r0, #0x51`, `bl
+   0x0102f264`, `bl 0x010272c0` twice), `tst r0, #0x20`, `bl 0x01010148` three times, `bl 0x01023184` / `bl
+   0x010222a8` three times / `bl 0x0100a624`, `bl 0x01009eac` / `bl 0x01017eb8`, `bl 0x0100cef4`). Verified
+   against the binary under emulation (unicorn, every callee stubbed, the raster and clip vertices
+   compared): 8,000 cases in three runs, every call, its arguments, the stack data passed and the stores
+   the same. */
 void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,uint8 *appearance,
                              int32 scope)
 
@@ -22344,8 +22346,8 @@ void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,ui
   lightAmbient[1] = 0;
   lightAmbient[2] = 0;
   for (light = 0; light < *(int32 *)(renderer + 0x994); light++)
-    lit |= FUN_010234bc((int)(*(uint8 **)(renderer + 0x990) + light * 0x90),(int)material,
-                        *(undefined4 *)(renderer + 0x354),(uint)scope,(int)lightAmbient);
+    lit |= swvRendererLight_Prepare(*(uint8 **)(renderer + 0x990) + light * 0x90,material,
+                                    *(uint32 *)(renderer + 0x354),(uint32)scope,(int32 *)lightAmbient);
   swv_ColourModulate(ambient,lightAmbient);
   if (material != NULL && lit != 0) {
     if (*(int32 *)(*(uint8 **)(renderer + 0x36c) + 0x28) == 0)
@@ -23425,29 +23427,31 @@ void swvM3G_ReadImage2D(uint8 *image,uint8 *stream)
   }
 }
 
-/* ==== 0x0101DE2C  (file offset 0x1DE2C)  FUN_0101de2c ================================================ */
-void FUN_0101de2c(int param_1,undefined4 param_2)
+/* ==== 0x0101DE2C  (file offset 0x1DE2C)  swvM3G_ReadProceduralImageArray ============================= */
+/* GUESS: name. Reads one of the procedural image's four curve holders (swv_types.h, Image2D, +0x70 ..
+   +0xb8; swvProceduralImage_ConstructArray) from the M3G stream: +4 its kind (swvM3G_ReadBoolean), then a
+   count of 8-byte points (swvM3G_ReadCount) that sizes the point array (+8, swvArray_SetCount), and each
+   point's x and y as Float32s (swvM3G_ReadFloat32) made 16.16 (times 65536.0, + 0.5, swv_ffix) into the
+   items (+0xc). Its caller is FUN_0101e534 (the procedural image's reader, the four holders). Returns
+   nothing. Evidence: 0x0101de2c - 0x0101decc (`bl 0x01019618` / `str r0, [r5, #4]`, `mov r1, #8` / `bl
+   0x01019698`, `add r0, r5, #8` / `bl 0x01023184`, the loop of two `bl 0x01019a0c` / `bl 0x0103f604` / `bl
+   0x0103eee8` / `bl 0x0103f490`, `str r0, [r1]` / `str r0, [r1, #4]`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvM3G_ReadProceduralImageArray(uint8 *holder,uint8 *stream)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  int iVar3;
-  
-  uVar1 = swvM3G_ReadBoolean((uint8 *)param_2);
-  *(undefined4 *)(param_1 + 4) = uVar1;
-  iVar2 = swvM3G_ReadCount((uint8 *)param_2,8);
-  swvArray_SetCount((uint8 *)(param_1 + 8),iVar2);
-  for (iVar3 = 0; iVar3 < iVar2; iVar3 = iVar3 + 1) {
-    uVar1 = swvM3G_ReadFloat32((uint8 *)param_2);
-    uVar1 = swv_fmul(uVar1,0x47800000);
-    uVar1 = swv_ffix(swv_fadd(uVar1,0x3f000000));   /* Ghidra had dropped it */
-    *(undefined4 *)(*(int *)(param_1 + 0xc) + iVar3 * 8) = uVar1;
-    uVar1 = swvM3G_ReadFloat32((uint8 *)param_2);
-    uVar1 = swv_fmul(uVar1,0x47800000);
-    uVar1 = swv_ffix(swv_fadd(uVar1,0x3f000000));   /* Ghidra had dropped it */
-    *(undefined4 *)(*(int *)(param_1 + 0xc) + iVar3 * 8 + 4) = uVar1;
+  int32 count;
+  int32 i;
+
+  *(int32 *)(holder + 4) = swvM3G_ReadBoolean(stream);
+  count = (int32)swvM3G_ReadCount(stream,8);
+  swvArray_SetCount(holder + 8,count);
+  for (i = 0; i < count; i++) {
+    *(int32 *)(*(uint8 **)(holder + 0xc) + i * 8) =
+        swv_ffix(swv_fadd(swv_fmul(swvM3G_ReadFloat32(stream),0x47800000),0x3f000000));
+    *(int32 *)(*(uint8 **)(holder + 0xc) + i * 8 + 4) =
+        swv_ffix(swv_fadd(swv_fmul(swvM3G_ReadFloat32(stream),0x47800000),0x3f000000));
   }
-  return;
 }
 
 /* ==== 0x0101DED0  (file offset 0x1DED0)  swvM3G_ReadMaterial ========================================= */
@@ -23527,38 +23531,36 @@ void swvM3G_ReadObject3D(uint8 *object,uint8 *stream)
   }
 }
 
-/* ==== 0x0101E0B0  (file offset 0x1E0B0)  FUN_0101e0b0 ================================================ */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-undefined4 FUN_0101e0b0(int param_1,undefined4 param_2)
+/* ==== 0x0101E0B0  (file offset 0x1E0B0)  swvM3G_ReadDepthImage ======================================= */
+/* GUESS: name. Slot +0x4 of the engine vtable 0x01001E64: the DepthImage's M3G reader (swv_types.h,
+   Image2D: the DepthImage, class 24, a Swerve type). The Image2D part first (swvM3G_ReadImage2D), then two
+   Float32s (swvM3G_ReadFloat32) into +0x5c and +0x58 (GUESS: the depth range), the depth plane (+0x48, a
+   halfword array) sized to width * height (swvImage2D_Width, swvImage2D_Height, swvArray_SetCount), and
+   with +0x44 clear each depth as a UInt16 (swvM3G_ReadUInt16) into its items (+0x4c), else the plane
+   filled with 0xff bytes (thunk_swv_memset, a tail jump; GUESS: +0x44 marks a depth image cleared to the
+   far plane, nothing stored for it). Returns nothing (r0 the last callee's). Evidence: 0x0101e0b0 -
+   0x0101e140 (`bl 0x0101dbf8` with r0 and r1, `bl 0x01019a0c` / `str r0, [r4, #0x5c]`, `bl 0x01019a0c` /
+   `str r0, [r4, #0x58]`, `bl 0x01011960`, `bl 0x0100f714`, `mul r7, r0, r5`, `bl 0x01023184`, `ldr r0,
+   [r4, #0x44]` / `lslne r2, r7, #1` / `bne 0x01039df0`, the loop `bl 0x01019a98` / `strh r0, [r1]`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvM3G_ReadDepthImage(uint8 *image,uint8 *stream)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  int iVar3;
-  
-  /* r0 and r1 passed on (`mov r4, r0` / `mov r6, r1` / `bl 0x0101dbf8`): Ghidra had dropped them */
-  swvM3G_ReadImage2D((uint8 *)param_1,(uint8 *)param_2);
-  uVar1 = swvM3G_ReadFloat32((uint8 *)param_2);
-  *(undefined4 *)(param_1 + 0x5c) = uVar1;
-  uVar1 = swvM3G_ReadFloat32((uint8 *)param_2);
-  *(undefined4 *)(param_1 + 0x58) = uVar1;
-  iVar2 = swvImage2D_Width((uint8 *)param_1);
-  iVar3 = swvImage2D_Height((uint8 *)param_1);
-  iVar3 = iVar3 * iVar2;
-  swvArray_SetCount((uint8 *)(param_1 + 0x48),iVar3);
-  if (*(int *)(param_1 + 0x44) == 0) {
-    uVar1 = 0;
-    for (iVar2 = 0; iVar2 < iVar3; iVar2 = iVar2 + 1) {
-      uVar1 = swvM3G_ReadUInt16((uint8 *)param_2);
-      *(short *)(*(int *)(param_1 + 0x4c) + iVar2 * 2) = (short)uVar1;
-    }
-    return uVar1;
+  int32 count;
+  int32 i;
+
+  swvM3G_ReadImage2D(image,stream);
+  *(uint32 *)(image + 0x5c) = swvM3G_ReadFloat32(stream);
+  *(uint32 *)(image + 0x58) = swvM3G_ReadFloat32(stream);
+  count = swvImage2D_Width(image);
+  count = swvImage2D_Height(image) * count;
+  swvArray_SetCount(image + 0x48,count);
+  if (*(int32 *)(image + 0x44) != 0)
+    thunk_swv_memset(*(uint8 **)(image + 0x4c),0xff,(uint32)count << 1);
+  else {
+    for (i = 0; i < count; i++)
+      (*(uint16 **)(image + 0x4c))[i] = swvM3G_ReadUInt16(stream);
   }
-  uVar1 = *(undefined4 *)(param_1 + 0x4c);
-  /* the binary: a tail jump to the thunk (Ghidra had merged it and swv_memset) */
-  thunk_swv_memset(uVar1,0xff,iVar3 * 2);
-  return uVar1;
 }
 
 /* ==== 0x0101E144  (file offset 0x1E144)  swvM3G_ReadTexture2D ======================================== */
@@ -23912,10 +23914,10 @@ void FUN_0101e534(int param_1,undefined4 param_2)
     *(undefined4 *)(param_1 + iVar5 + 0x120) = uVar8;
     uVar16 = uVar16 << 1;
   } while (iVar9 < 0x10);
-  FUN_0101de2c(param_1 + 0x70,param_2);
-  FUN_0101de2c(param_1 + 0x88,param_2);
-  FUN_0101de2c(param_1 + 0xa0,param_2);
-  FUN_0101de2c(param_1 + 0xb8,param_2);
+  swvM3G_ReadProceduralImageArray((uint8 *)(param_1 + 0x70),(uint8 *)param_2);
+  swvM3G_ReadProceduralImageArray((uint8 *)(param_1 + 0x88),(uint8 *)param_2);
+  swvM3G_ReadProceduralImageArray((uint8 *)(param_1 + 0xa0),(uint8 *)param_2);
+  swvM3G_ReadProceduralImageArray((uint8 *)(param_1 + 0xb8),(uint8 *)param_2);
   *(undefined4 *)(param_1 + 0x194) = 1;
   if ((*(int *)(param_1 + 0x194) != 0) && (*(int *)(param_1 + 400) == 0)) {
     iVar12 = *(int *)(param_1 + 0x54);
@@ -24730,19 +24732,19 @@ void swvM3G_ReadVertexBuffer(uint8 *buffer,uint8 *stream)
 /* ==== 0x0101EE08  (file offset 0x1EE08)  swvM3G_ReadTransformable ==================================== */
 /* M3G file format section 11.26, Transformable (no ObjectType of its own): reads the Transformable part of
    a record into the native object: the Object3D part (swvM3G_ReadObject3D); with hasComponentTransform (a
-   Boolean, swvM3G_ReadBoolean) the translation (FUN_010239a4) and the scale (FUN_01022bfc) (Vector3Ds,
-   swvM3G_ReadVector3D, into one zeroed stack vector), the orientation angle (Float32, swvM3G_ReadFloat32,
-   times 0x3C8EFA35, pi / 180: degrees to radians) and axis (a zeroed Vector3D), error -1301
-   (IllegalArgumentException, as Transformable.setOrientation) for a non-zero angle about a zero axis,
-   turned into a quaternion (swvQuaternion_SetAngleAxis) and set
+   Boolean, swvM3G_ReadBoolean) the translation (swvTransformable_SetTranslationValue) and the scale
+   (swvTransformable_SetScaleValue) (Vector3Ds, swvM3G_ReadVector3D, into one zeroed stack vector), the
+   orientation angle (Float32, swvM3G_ReadFloat32, times 0x3C8EFA35, pi / 180: degrees to radians) and axis
+   (a zeroed Vector3D), error -1301 (IllegalArgumentException, as Transformable.setOrientation) for a
+   non-zero angle about a zero axis, turned into a quaternion (swvQuaternion_SetAngleAxis) and set
    (swvTransformable_SetOrientationQuaternion); with hasGeneralTransform the transform (a Matrix,
-   swvM3G_ReadMatrix, which also classifies it in its word 16; set by FUN_01020d0c). Last the object's
-   virtual slot +0x24 (a tail jump; what it returns, if anything, is left in r0, which the callers do not
-   read). Called for their Transformable part by swvM3G_ReadNode and swvM3G_ReadTexture2D. Evidence:
-   0x0101ee08 - 0x0101ef38 (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra had dropped them; the 0x44-byte
-   frame: the matrix at sp, the quaternion at sp + 0x1c, the axis at sp + 0x2c, the vector at sp + 0x38,
-   the matrix's word 16 being the vector's last; `bl 0x0103f428` (swv_fcmp_a) / `beq` past the axis tests,
-   `moveq` / `bleq` for each; `bx r1` the slot). */
+   swvM3G_ReadMatrix, which also classifies it in its word 16; set by swvTransformable_SetTransformValue).
+   Last the object's virtual slot +0x24 (a tail jump; what it returns, if anything, is left in r0, which
+   the callers do not read). Called for their Transformable part by swvM3G_ReadNode and
+   swvM3G_ReadTexture2D. Evidence: 0x0101ee08 - 0x0101ef38 (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra
+   had dropped them; the 0x44-byte frame: the matrix at sp, the quaternion at sp + 0x1c, the axis at sp +
+   0x2c, the vector at sp + 0x38, the matrix's word 16 being the vector's last; `bl 0x0103f428`
+   (swv_fcmp_a) / `beq` past the axis tests, `moveq` / `bleq` for each; `bx r1` the slot). */
 void swvM3G_ReadTransformable(uint8 *object,uint8 *stream)
 
 {
@@ -24758,9 +24760,9 @@ void swvM3G_ReadTransformable(uint8 *object,uint8 *stream)
     vector[1] = 0;
     vector[2] = 0;
     swvM3G_ReadVector3D(stream,vector);
-    FUN_010239a4((int *)object,(uint32)vector);
+    swvTransformable_SetTranslationValue(object,vector);
     swvM3G_ReadVector3D(stream,vector);
-    FUN_01022bfc((int *)object,(uint32)vector);
+    swvTransformable_SetScaleValue(object,vector);
     angle = swv_fmul(swvM3G_ReadFloat32(stream),WORD_HEXADECIMAL_3C8EFA35);
     axis[0] = 0;
     axis[1] = 0;
@@ -24777,7 +24779,7 @@ void swvM3G_ReadTransformable(uint8 *object,uint8 *stream)
   if (swvM3G_ReadBoolean(stream) != 0) {
     matrix[16] = 0x20;
     swvM3G_ReadMatrix(stream,matrix);
-    FUN_01020d0c((int *)object,(int32)matrix);
+    swvTransformable_SetTransformValue(object,matrix);
   }
   /* engine virtual call, slot +0x24 (a tail jump) */
   (*(code *)(*(int32 *)(*(int32 *)object + 0x24) + *(int32 *)object))(object);
@@ -26317,40 +26319,44 @@ void swvRaster_SetFog(uint8 *raster,const uint8 *fog)
     *(uint32 *)(raster + 0x28c) &= ~(uint32)0x200;
 }
 
-/* ==== 0x01020D0C  (file offset 0x20D0C)  FUN_01020d0c ================================================ */
-void FUN_01020d0c(int *param_1,int param_2)
+/* ==== 0x01020D0C  (file offset 0x20D0C)  swvTransformable_SetTransformValue ========================== */
+/* JSR-184 1.1, Transformable.setTransform(Transform transform), native (GUESS: name; the generic matrix M,
+   the component block's +0x28; swv_types.h, Transformable): with shared components (the flags byte +0x1c
+   bit 1) nothing when the new matrix's classification (+0x40) has 0x20 (GUESS: the identity's bit: a
+   shared block keeps the shared identity), else the block made its own first
+   (swvTransformable_UnshareComponents); then without a matrix of its own yet (bit 2) a new one allocated
+   (swv_New(0x44)), copied from matrix (swv_Matrix4Copy) and stored, bit 2 cleared, else the matrix
+   assigned (swv_Matrix4Assign); last the object's engine vtable +0x24 (the transform-changed notice, a
+   tail jump). Its caller is swvM3G_ReadTransformable (the matrix it read). Returns nothing. Evidence:
+   0x01020d0c - 0x01020d9c (`ldrb r0, [r0, #0x1c]` / `tst r0, #2`, `ldr r0, [r6, #0x40]` / `tst r0, #0x20`
+   / `popne`, `bl 0x01003604`, `tst r0, #4`, `mov r0, #0x44` / `bl 0x0102cc00` / `blne 0x010296e8`, `str
+   r5, [r0, #0x28]`, `bic r0, r0, #4`, `ldr r0, [r0, #0x28]` / `bl 0x01027acc`, `ldr r2, [r1, #0x24]` / `bx
+   r1`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same.
+   */
+void swvTransformable_SetTransformValue(uint8 *transformable,const uint32 *matrix)
 
 {
-  int iVar1;
-  
-  if ((*(byte *)(param_1 + 7) & 2) != 0) {
-    if ((*(uint *)(param_2 + 0x40) & 0x20) != 0) {
+  void *copy;
+  int32 vtable;
+
+  if ((transformable[0x1c] & 2) != 0) {
+    if ((matrix[16] & 0x20) != 0)
       return;
-    }
-    swvTransformable_UnshareComponents((uint8 *)param_1);
+    swvTransformable_UnshareComponents(transformable);
   }
-  if ((*(byte *)(param_1 + 7) & 4) == 0) {
-    swv_Matrix4Assign((uint32 *)(*(undefined4 *)(param_1[8] + 0x28)),(const uint32 *)param_2);
+  if ((transformable[0x1c] & 4) != 0) {
+    copy = swv_New(0x44);
+    if (copy != NULL)
+      swv_Matrix4Copy(copy,matrix);
+    *(void **)(*(uint8 **)(transformable + 0x20) + 0x28) = copy;
+    transformable[0x1c] = (uint8)(transformable[0x1c] & ~4);
   }
-  else {
-    iVar1 = swv_New(0x44);
-    if (iVar1 != 0) {
-      swv_Matrix4Copy(iVar1,param_2);
-    }
-    *(int *)(param_1[8] + 0x28) = iVar1;
-    *(byte *)(param_1 + 7) = *(byte *)(param_1 + 7) & 0xfb;
-  }
-                    /* WARNING: Could not recover jumptable at 0x01020d9c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-     Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
-     (0x01002410) swvM3GReader_HasExternalReferences */
-  (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
-  return;
+  else
+    swv_Matrix4Assign(*(uint32 **)(*(uint8 **)(transformable + 0x20) + 0x28),matrix);
+  vtable = *(int32 *)transformable;
+  /* engine virtual call, slot +0x24, a tail jump: the transform-changed notice (the Node classes'
+     0x01021ea8) */
+  (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(transformable);
 }
 
 /* ==== 0x01020DA0  (file offset 0x20DA0)  swvCamera_SetGenericValue =================================== */
@@ -27602,10 +27608,10 @@ int FUN_01022600(int param_1,uint param_2,undefined4 param_3,undefined4 *param_4
    Transformable's SetAnimatedValue (as swvObject3D_SetAnimatedValue; the Transformable has no table of its
    own: Texture2D's and Node's pass to it): ORIENTATION 0x10c, swv_QuaternionNormalize on the values
    (GUESS: the quaternion normalized), then swvTransformable_SetOrientationQuaternion (GUESS: the
-   orientation set); SCALE 0x10e to FUN_01022bfc and TRANSLATION 0x113 to FUN_010239a4 (tail jumps); any
-   other to swvObject3D_SetAnimatedValue (a tail jump). Evidence: `cmp r1, #0x10c` / `beq`, `bl
-   0x01015128`, `bl 0x01022140`, `subs ip, ip, #0xe` / `beq 0x01022bfc`, `subs ip, ip, #0x13` / `beq
-   0x010239a4`, `bne 0x010224fc`. */
+   orientation set); SCALE 0x10e to swvTransformable_SetScaleValue and TRANSLATION 0x113 to
+   swvTransformable_SetTranslationValue (tail jumps); any other to swvObject3D_SetAnimatedValue (a tail
+   jump). Evidence: `cmp r1, #0x10c` / `beq`, `bl 0x01015128`, `bl 0x01022140`, `subs ip, ip, #0xe` / `beq
+   0x01022bfc`, `subs ip, ip, #0x13` / `beq 0x010239a4`, `bne 0x010224fc`. */
 void swvTransformable_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values)
 
 {
@@ -27614,9 +27620,9 @@ void swvTransformable_SetAnimatedValue(uint8 *object,int32 property,int32 compon
     swvTransformable_SetOrientationQuaternion(object,(const uint32 *)values);
   }
   else if (property == 0x10e)
-    FUN_01022bfc((int *)object,(undefined4)values);
+    swvTransformable_SetScaleValue(object,(const uint32 *)values);
   else if (property == 0x113)
-    FUN_010239a4((int *)object,(undefined4)values);
+    swvTransformable_SetTranslationValue(object,(const uint32 *)values);
   else
     swvObject3D_SetAnimatedValue(object,property,components,values);
 }
@@ -27895,31 +27901,30 @@ void swvNode_SetRenderingEnableValue(uint8 *node,int32 enable)
   }
 }
 
-/* ==== 0x01022BFC  (file offset 0x22BFC)  FUN_01022bfc ================================================ */
-void FUN_01022bfc(int *param_1,undefined4 param_2)
+/* ==== 0x01022BFC  (file offset 0x22BFC)  swvTransformable_SetScaleValue ============================== */
+/* JSR-184 1.1, Transformable.setScale, native (GUESS: name): sets the scale S (the component block's +0xc,
+   three floats; swv_types.h, Transformable) to vector: nothing when it does not differ (swv_Vec3Differs:
+   within the epsilon); else a shared block made its own first (swvTransformable_UnshareComponents, the
+   flags byte +0x1c bit 1), the vector copied (swv_Vec3Copy), then the object's engine vtable +0x24 (the
+   transform-changed notice, a tail jump). Callers: swvM3G_ReadTransformable,
+   swvTransformable_SetAnimatedValue (a tail jump) and its BREW-facing setter. Returns nothing. Evidence:
+   0x01022bfc - 0x01022c58 (`ldr r0, [r0, #0x20]` / `add r0, r0, #0xc` / `bl 0x0102cb6c` / `beq`, `tst r0,
+   #2` / `blne 0x01003604`, `add r0, r0, #0xc` / `bl 0x010279d0`, `ldr r2, [r1, #0x24]` / `bx r1`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvTransformable_SetScaleValue(uint8 *transformable,const uint32 *vector)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_Vec3Differs((const uint32 *)(param_1[8] + 0xc),(const uint32 *)param_2);
-  if (iVar1 == 0) {
+  int32 vtable;
+
+  if (swv_Vec3Differs((const uint32 *)(*(uint8 **)(transformable + 0x20) + 0xc),vector) == 0)
     return;
-  }
-  if ((*(byte *)(param_1 + 7) & 2) != 0) {
-    swvTransformable_UnshareComponents((uint8 *)param_1);
-  }
-  swv_Vec3Copy(param_1[8] + 0xc,param_2);
-                    /* WARNING: Could not recover jumptable at 0x01022c54. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-     Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
-     (0x01002410) swvM3GReader_HasExternalReferences */
-  (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
-  return;
+  if ((transformable[0x1c] & 2) != 0)
+    swvTransformable_UnshareComponents(transformable);
+  swv_Vec3Copy((uint32 *)(*(uint8 **)(transformable + 0x20) + 0xc),vector);
+  vtable = *(int32 *)transformable;
+  /* engine virtual call, slot +0x24, a tail jump: the transform-changed notice (the Node classes'
+     0x01021ea8) */
+  (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(transformable);
 }
 
 /* ==== 0x01022C5C  (file offset 0x22C5C)  swvFixedMatrix_FromFloat ==================================== */
@@ -28400,43 +28405,44 @@ void swvArray_Reserve(uint8 *array,int32 capacity,int32 count)
   *(int32 *)(array + 0xc) = capacity;
 }
 
-/* ==== 0x010234BC  (file offset 0x234BC)  FUN_010234bc ================================================ */
-/* GUESS (not yet rewritten): part of a light's setup for a draw (the term param_1 for the Material
-   param_2): its diffuse flag (+4) set when the Material's diffuse colour is not 0, its specular flag
-   (+8, the one that makes the light terms add FUN_01013c58) when the specular is not 0
-   (swvMaterial_Color). */
-undefined4 FUN_010234bc(int param_1,int param_2,undefined4 param_3,uint param_4,int param_5)
+/* ==== 0x010234BC  (file offset 0x234BC)  swvRendererLight_Prepare ==================================== */
+/* GUESS: name. Readies one entry of the renderer's light list (swv_types.h, the renderer: +0x98c,
+   0x90-byte entries) for a submesh drawn with material (NULL allowed) in the scope scope: +0x10 (lit)
+   first cleared; nothing more unless the light's scope (+0x7c) shares a bit with scope (JSR-184 1.1,
+   Node.setScope); an ambient light (+0xc set) only adds its colour (+0x48) to ambient (swv_ColourAdd, when
+   ambient is given) and gives 0; else with a material, +4 set when its DIFFUSE colour (0x800) and +8 when
+   its SPECULAR one (0x2000; swvMaterial_Color, the low 24 bits) is not black, and when either is +0x10 1,
+   +0x18 mode (the PolygonMode's packed mode) and, with the specular, +0x14 the shininess (+0x30) as 16.16
+   (times 65536.0, + 0.5, swv_ffix) halved. Returns +0x10. Its caller is swvRenderer_DrawSubmesh, for each
+   entry (their ambient summed, the results or-ed). Evidence: 0x010234bc - 0x01023584 (`str r1, [r4,
+   #0x10]` 0, `ldr r1, [r4, #0x7c]` / `tst r1, r3` / `beq`, `ldr r1, [r4, #0xc]` / `cmpne r0, #0` / `add
+   r1, r4, #0x48` / `bl 0x0102793c` / `mov r0, #0`, `mov r1, #0x800` / `bl 0x0100f620` / `bics r0, r0,
+   #0xff000000`, `mov r1, #0x2000`, `str r6, [r4, #0x18]`, `ldr r0, [r5, #0x30]` / `asr r0, r0, #1` / `str
+   r0, [r4, #0x14]`, `ldr r0, [r4, #0x10]`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
+int32 swvRendererLight_Prepare(uint8 *light,const uint8 *material,uint32 mode,uint32 scope,int32 *ambient)
 
 {
-  int3 iVar1;
-  uint uVar2;
-  undefined4 uVar3;
-  int iVar4;
-  
-  *(undefined4 *)(param_1 + 0x10) = 0;
-  if ((*(uint *)(param_1 + 0x7c) & param_4) != 0) {
-    if (*(int *)(param_1 + 0xc) != 0 && param_5 != 0) {
-      swv_ColourAdd(param_5,param_1 + 0x48);
+  *(int32 *)(light + 0x10) = 0;
+  if ((*(uint32 *)(light + 0x7c) & scope) != 0) {
+    if (*(int32 *)(light + 0xc) != 0 && ambient != NULL) {
+      swv_ColourAdd(ambient,(const int32 *)(light + 0x48));
       return 0;
     }
-    if (param_2 != 0) {
-      iVar1 = swvMaterial_Color((uint8 *)param_2,0x800);
-      *(uint *)(param_1 + 4) = (uint)(iVar1 != 0);
-      iVar1 = swvMaterial_Color((uint8 *)param_2,0x2000);
-      uVar2 = (uint)(iVar1 != 0);
-      *(uint *)(param_1 + 8) = uVar2;
-      if (*(int *)(param_1 + 4) != 0 || uVar2 != 0) {
-        *(undefined4 *)(param_1 + 0x10) = 1;
-        *(undefined4 *)(param_1 + 0x18) = param_3;
-        if (uVar2 != 0) {
-          uVar3 = swv_fmul(*(undefined4 *)(param_2 + 0x30),WORD_HEXADECIMAL_47800000);
-          iVar4 = swv_ffix(swv_fadd(uVar3,0x3f000000));   /* Ghidra had dropped it */
-          *(int *)(param_1 + 0x14) = iVar4 >> 1;
-        }
+    if (material != NULL) {
+      *(int32 *)(light + 4) = (swvMaterial_Color(material,0x800) & 0xffffff) != 0;
+      *(int32 *)(light + 8) = (swvMaterial_Color(material,0x2000) & 0xffffff) != 0;
+      if (*(int32 *)(light + 4) != 0 || *(int32 *)(light + 8) != 0) {
+        *(int32 *)(light + 0x10) = 1;
+        *(uint32 *)(light + 0x18) = mode;
+        if (*(int32 *)(light + 8) != 0)
+          *(int32 *)(light + 0x14) =
+              swv_ffix(swv_fadd(swv_fmul(*(const uint32 *)(material + 0x30),WORD_HEXADECIMAL_47800000),
+                                0x3f000000)) >> 1;
       }
     }
   }
-  return *(undefined4 *)(param_1 + 0x10);
+  return *(int32 *)(light + 0x10);
 }
 
 /* ==== 0x0102358C  (file offset 0x2358C)  swvVertexBuffer_SetTexCoordsValue =========================== */
@@ -28666,31 +28672,31 @@ void FUN_01023944(int *param_1,int param_2)
   return;
 }
 
-/* ==== 0x010239A4  (file offset 0x239A4)  FUN_010239a4 ================================================ */
-void FUN_010239a4(int *param_1,undefined4 param_2)
+/* ==== 0x010239A4  (file offset 0x239A4)  swvTransformable_SetTranslationValue ======================== */
+/* JSR-184 1.1, Transformable.setTranslation, native (GUESS: name): sets the translation T (the component
+   block's +0x0, three floats; swv_types.h, Transformable) to vector: nothing when it does not differ
+   (swv_Vec3Differs: within the epsilon); else a shared block made its own first
+   (swvTransformable_UnshareComponents, the flags byte +0x1c bit 1), the vector copied (swv_Vec3Copy), then
+   the object's engine vtable +0x24 (the transform-changed notice, a tail jump). Callers:
+   swvM3G_ReadTransformable, swvTransformable_SetAnimatedValue (a tail jump) and its BREW-facing setter.
+   Returns nothing. Evidence: 0x010239a4 - 0x010239f8 (`ldr r0, [r0, #0x20]` / `bl 0x0102cb6c` / `beq`,
+   `tst r0, #2` / `blne 0x01003604`, `ldr r0, [r4, #0x20]` / `bl 0x010279d0`, `ldr r2, [r1, #0x24]` / `bx
+   r1`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same.
+   */
+void swvTransformable_SetTranslationValue(uint8 *transformable,const uint32 *vector)
 
 {
-  int iVar1;
-  
-  iVar1 = swv_Vec3Differs((const uint32 *)param_1[8],(const uint32 *)param_2);
-  if (iVar1 == 0) {
+  int32 vtable;
+
+  if (swv_Vec3Differs((const uint32 *)(*(uint8 **)(transformable + 0x20)),vector) == 0)
     return;
-  }
-  if ((*(byte *)(param_1 + 7) & 2) != 0) {
-    swvTransformable_UnshareComponents((uint8 *)param_1);
-  }
-  swv_Vec3Copy(param_1[8],param_2);
-                    /* WARNING: Could not recover jumptable at 0x010239f4. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-     Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
-     (0x01002410) swvM3GReader_HasExternalReferences */
-  (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
-  return;
+  if ((transformable[0x1c] & 2) != 0)
+    swvTransformable_UnshareComponents(transformable);
+  swv_Vec3Copy((uint32 *)(*(uint8 **)(transformable + 0x20)),vector);
+  vtable = *(int32 *)transformable;
+  /* engine virtual call, slot +0x24, a tail jump: the transform-changed notice (the Node classes'
+     0x01021ea8) */
+  (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(transformable);
 }
 
 /* ==== 0x010239FC  (file offset 0x239FC)  swvObject3D_SetUserParameterValue =========================== */
@@ -30791,7 +30797,7 @@ int32 swvObject3D_GetType(const uint8 *object)
 /* ==== 0x01026118  (file offset 0x26118)  swvDepthImage_GetType ======================================= */
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x01001EA4 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the DepthImage's second engine vtable 0x01001E6C (the object's +4; its
-   first, 0x01001E64: the destructor 0x01029B74, slot +0x4 FUN_0101e0b0; the tables stored by
+   first, 0x01001E64: the destructor 0x01029B74, slot +0x4 swvM3G_ReadDepthImage; the tables stored by
    swvDepthImage_New); written from its disassembly (0x01026118 - 0x0102611c). GUESS: name. The
    DepthImage's getType: returns 24 (SWVT_DEPTHIMAGE, SwerveObjectType; one of Swerve's own types). object
    is not read. Evidence: `mov r0, #0x18` / `bx lr`. */
@@ -32914,16 +32920,16 @@ uint8 *swvIndexBuffer_Construct(uint8 *buffer)
    128), +0x5c / +0x60 0, +0x64 1, +0x68 / +0x6c 4; the four entry arrays at +0x70, +0x88, +0xa0 and +0xb8
    (swvProceduralImage_ConstructArray) and their pointers at +0xd0 .. +0xdc; four colours of three words at
    +0x160 .. +0x18f (swv_vec_ctor with swv_Vec3ConstructZero, which zeroes one), set from floats by
-   FUN_01029450 (each component * 256, rounded) through a stack temporary: +0x160 black, +0x16c white,
-   +0x178 0.8 grey, +0x184 (0.3, 0.698, 1.0); +0x190 0, +0x194 1 (FUN_01013214 sets it), +0x4c the
-   generator's seed 0x31417926; the two 16-word tables at +0xe0 and +0x120 zeroed and then +0x110 and
-   +0x134 0x10000 (1.0 in 16.16). Returns image (Ghidra had read r1 too, undefined8, and three parameters
-   it does not read). Evidence: 0x01028464 - 0x010285e0 (`mov r4, r0` / `bl 0x01027b6c`, `add r0, r4,
-   #0x48` / `bl 0x0102885c`, the literal 0x010285e4 / `add r1, r0, #8` / `add r0, r0, #0x34`, the stores,
-   four `bl 0x01027bf4`, `add r0, r4, #0x160` / `add r1, r4, #0x190` / `mov r2, #0xc` / `bl 0x01000388`,
-   the loop with `cmp r0, #0x10`, `mov r0, #0x10000`, four `mov r0, sp` / `bl 0x01029450` / `ldm r1, {..}`
-   / `stm`, `stm r0, {r6, r7, r8, sb}` at +0xd0, `mov r0, r4`). Verified against the binary under emulation
-   (unicorn, callees stubbed): 1,500 cases with the others of its round, the same. */
+   swvColour_FromFloat (each component * 256, rounded) through a stack temporary: +0x160 black, +0x16c
+   white, +0x178 0.8 grey, +0x184 (0.3, 0.698, 1.0); +0x190 0, +0x194 1 (swvProceduralImage_SetPoint sets
+   it), +0x4c the generator's seed 0x31417926; the two 16-word tables at +0xe0 and +0x120 zeroed and then
+   +0x110 and +0x134 0x10000 (1.0 in 16.16). Returns image (Ghidra had read r1 too, undefined8, and three
+   parameters it does not read). Evidence: 0x01028464 - 0x010285e0 (`mov r4, r0` / `bl 0x01027b6c`, `add
+   r0, r4, #0x48` / `bl 0x0102885c`, the literal 0x010285e4 / `add r1, r0, #8` / `add r0, r0, #0x34`, the
+   stores, four `bl 0x01027bf4`, `add r0, r4, #0x160` / `add r1, r4, #0x190` / `mov r2, #0xc` / `bl
+   0x01000388`, the loop with `cmp r0, #0x10`, `mov r0, #0x10000`, four `mov r0, sp` / `bl 0x01029450` /
+   `ldm r1, {..}` / `stm`, `stm r0, {r6, r7, r8, sb}` at +0xd0, `mov r0, r4`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 1,500 cases with the others of its round, the same. */
 uint8 *swvProceduralImage_Construct(uint8 *image)
 
 {
@@ -32959,19 +32965,19 @@ uint8 *swvProceduralImage_Construct(uint8 *image)
   }
   words[0x44] = 0x10000;
   words[0x4d] = 0x10000;
-  FUN_01029450((int *)colour,FLOAT_0_POINT_3,FLOAT_0_POINT_698,0x3f800000);
+  swvColour_FromFloat((int32 *)colour,FLOAT_0_POINT_3,FLOAT_0_POINT_698,0x3f800000);
   words[0x61] = colour[0];
   words[0x62] = colour[1];
   words[99] = colour[2];
-  FUN_01029450((int *)colour,FLOAT_0_POINT_8,FLOAT_0_POINT_8,FLOAT_0_POINT_8);
+  swvColour_FromFloat((int32 *)colour,FLOAT_0_POINT_8,FLOAT_0_POINT_8,FLOAT_0_POINT_8);
   words[0x5e] = colour[0];
   words[0x5f] = colour[1];
   words[0x60] = colour[2];
-  FUN_01029450((int *)colour,0x3f800000,0x3f800000,0x3f800000);
+  swvColour_FromFloat((int32 *)colour,0x3f800000,0x3f800000,0x3f800000);
   words[0x5b] = colour[0];
   words[0x5c] = colour[1];
   words[0x5d] = colour[2];
-  FUN_01029450((int *)colour,0,0,0);
+  swvColour_FromFloat((int32 *)colour,0,0,0);
   words[0x58] = colour[0];
   words[0x59] = colour[1];
   words[0x5a] = colour[2];
@@ -33238,28 +33244,30 @@ uint8 *swvSwerveIdentifier_Construct(uint8 *identifier)
   return identifier;
 }
 
-/* ==== 0x010289B0  (file offset 0x289B0)  FUN_010289b0 ================================================ */
-undefined4 * FUN_010289b0(undefined4 *param_1,undefined4 *param_2)
+/* ==== 0x010289B0  (file offset 0x289B0)  swvFixedVector_FromFloat ==================================== */
+/* GUESS: name. Makes a 16.16 fixed-point vector from the three floats at source: each times 65536.0
+   (swv_fmul), + 0.5 (swv_fadd), to an integer (swv_ffix). vector may be NULL, when the 12 bytes are
+   allocated (helper_malloc, the one at 0x0102cbf8: a placement-or-new constructor); NULL is returned when
+   that fails, else vector. Callers: swvRendererLight_Construct's setup (the light's direction and
+   position) and FUN_010181e4. Evidence: 0x010289b0 - 0x01028a34 (`movs r4, r0` / `bne`, `mov r0, #0xc` /
+   `bl 0x0102cbf8` / `moveq r0, r4` / `popeq`, `ldr r6, [pc, #0x5c]` 65536.0, `mov r7, #0x3f000000`, three
+   `bl 0x0103f604` / `bl 0x0103eee8` / `bl 0x0103f490` / `str`, `mov r0, r4`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 *swvFixedVector_FromFloat(int32 *vector,const uint32 *source)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  
-  if ((param_1 == (undefined4 *)0x0) && (param_1 = helper_malloc(0xc), param_1 == (undefined4 *)0x0)
-     ) {
-    return (undefined4 *)0x0;
+  uint32 scale;
+  int32 i;
+
+  if (vector == NULL) {
+    vector = (int32 *)helper_malloc(0xc);
+    if (vector == NULL)
+      return NULL;
   }
-  uVar2 = WORD_HEXADECIMAL_47800000;
-  uVar1 = swv_fmul(*param_2,WORD_HEXADECIMAL_47800000);
-  uVar1 = swv_ffix(swv_fadd(uVar1,0x3f000000));   /* Ghidra had dropped it */
-  *param_1 = uVar1;
-  uVar1 = swv_fmul(param_2[1],uVar2);
-  uVar1 = swv_ffix(swv_fadd(uVar1,0x3f000000));   /* Ghidra had dropped it */
-  param_1[1] = uVar1;
-  uVar2 = swv_fmul(param_2[2],uVar2);
-  uVar2 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
-  param_1[2] = uVar2;
-  return param_1;
+  scale = WORD_HEXADECIMAL_47800000;
+  for (i = 0; i < 3; i++)
+    vector[i] = swv_ffix(swv_fadd(swv_fmul(source[i],scale),0x3f000000));
+  return vector;
 }
 
 /* ==== 0x01028A3C  (file offset 0x28A3C)  swvVertexStageVector_Construct ============================== */
@@ -33950,23 +33958,31 @@ void swvExternalReference_Construct(uint8 *reference)
   words[8] = 0;
 }
 
-/* ==== 0x01029450  (file offset 0x29450)  FUN_01029450 ================================================ */
-int * FUN_01029450(int *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01029450  (file offset 0x29450)  swvColour_FromFloat ========================================= */
+/* GUESS: name. Makes a colour of three fixed-point components from the floats red, green and blue: each
+   times 65536.0 (swv_fmul), to an integer (swv_ffix, truncated), + 0x7f, shifted right by 8 (arithmetic;
+   1.0 gives 0x100). colour may be NULL, when the 12 bytes are allocated (helper_malloc, the one at
+   0x0102cbf8: a placement-or-new constructor); NULL is returned when that fails, else colour. Its caller
+   is swvProceduralImage_Construct (its default colours, through a stack colour). Evidence: 0x01029450 -
+   0x010294d4 (`movs r4, r0` / `bne`, `mov r0, #0xc` / `bl 0x0102cbf8` / `movs r4, r0` / `beq`, `ldr r5,
+   [pc, #0x58]` 65536.0, three `bl 0x0103f604` / `bl 0x0103f490` / `add r0, r0, #0x7f` / `asr r0, r0, #8` /
+   `str`, `mov r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases, the same. */
+int32 *swvColour_FromFloat(int32 *colour,uint32 red,uint32 green,uint32 blue)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  
-  if ((param_1 != (int *)0x0) || (param_1 = helper_malloc(0xc), param_1 != (int *)0x0)) {
-    uVar1 = WORD_HEXADECIMAL_47800000;
-    iVar2 = swv_ffix(swv_fmul(param_2,WORD_HEXADECIMAL_47800000));   /* Ghidra had dropped it */
-    *param_1 = iVar2 + 0x7f >> 8;
-    iVar2 = swv_ffix(swv_fmul(param_3,uVar1));   /* Ghidra had dropped it */
-    param_1[1] = iVar2 + 0x7f >> 8;
-    iVar2 = swv_ffix(swv_fmul(param_4,uVar1));   /* Ghidra had dropped it */
-    param_1[2] = iVar2 + 0x7f >> 8;
+  uint32 scale;
+
+  if (colour == NULL) {
+    colour = (int32 *)helper_malloc(0xc);
+    if (colour == NULL)
+      return NULL;
   }
-  return param_1;
+  scale = WORD_HEXADECIMAL_47800000;
+  colour[0] = swv_ffix(swv_fmul(red,scale)) + 0x7f >> 8;
+  colour[1] = swv_ffix(swv_fmul(green,scale)) + 0x7f >> 8;
+  colour[2] = swv_ffix(swv_fmul(blue,scale)) + 0x7f >> 8;
+  return colour;
 }
 
 /* ==== 0x010294DC  (file offset 0x294DC)  swv_Vec3ConstructZero ======================================= */
@@ -52921,12 +52937,12 @@ int32 swvTransformable_SetOrientation(ISwerveObject *po,const uint32 *angleAxis)
 /* ==== 0x0103C5E8  (file offset 0x3C5E8)  swvTransformable_SetScale =================================== */
 /* JSR-184 1.1, Transformable.setScale: ISwerveObject slot 21 (+0x54) of every Transformable (Node's and
    Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.SetScale): in an
-   error frame, each of xyz[0 .. 2] checked (swv_CheckFloat: -1001 for NaN, an infinity or a denormal)
-   into a zeroed stack vector, then FUN_01022bfc (GUESS: the scale set: the component block +0x0c, when
-   it changes)(the native Transformable's (po->pNative, less 4 when not NUL), the vector). Returns 0, or
-   on an error its result code (swv_ErrorToResult). Evidence: 0x0103c5e8 - 0x0103c67c (the three `str
-   r0, [sp, #4..0xc]` with 0, `bl 0x0102ed04` on [r4], [r4, #4], [r4, #8], `add r1, sp, #4` / `bl
-   0x01022bfc`). */
+   error frame, each of xyz[0 .. 2] checked (swv_CheckFloat: -1001 for NaN, an infinity or a denormal) into
+   a zeroed stack vector, then swvTransformable_SetScaleValue (GUESS: the scale set: the component block
+   +0x0c, when it changes)(the native Transformable's (po->pNative, less 4 when not NUL), the vector).
+   Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103c5e8 - 0x0103c67c (the
+   three `str r0, [sp, #4..0xc]` with 0, `bl 0x0102ed04` on [r4], [r4, #4], [r4, #8], `add r1, sp, #4` /
+   `bl 0x01022bfc`). */
 int32 swvTransformable_SetScale(ISwerveObject *po,const uint32 *xyz)
 
 {
@@ -52948,7 +52964,7 @@ int32 swvTransformable_SetScale(ISwerveObject *po,const uint32 *xyz)
     vector[0] = swv_CheckFloat(xyz[0]);
     vector[1] = swv_CheckFloat(xyz[1]);
     vector[2] = swv_CheckFloat(xyz[2]);
-    FUN_01022bfc((int *)transformable,(undefined4)vector);
+    swvTransformable_SetScaleValue(transformable,vector);
     swv_TryPop();
   }
   else
@@ -52993,14 +53009,14 @@ int32 swvTransformable_SetTransform(ISwerveObject *po,ISwerveObject *pTransform)
 }
 
 /* ==== 0x0103C6EC  (file offset 0x3C6EC)  swvTransformable_SetTranslation ============================= */
-/* JSR-184 1.1, Transformable.setTranslation: ISwerveObject slot 19 (+0x4c) of every Transformable
-   (Node's and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h
-   SwerveTransformableVtbl.SetTranslation): in an error frame, each of xyz[0 .. 2] checked
-   (swv_CheckFloat: -1001 for NaN, an infinity or a denormal) into a zeroed stack vector, then
-   FUN_010239a4 (GUESS: the translation set: the component block +0x00, when it changes)(the native
-   Transformable's (po->pNative, less 4 when not NUL), the vector). Returns 0, or on an error its result
-   code (swv_ErrorToResult). Evidence: 0x0103c6ec - 0x0103c780 (the three `str r0, [sp, #4..0xc]` with
-   0, `bl 0x0102ed04` on [r4], [r4, #4], [r4, #8], `add r1, sp, #4` / `bl 0x010239a4`). */
+/* JSR-184 1.1, Transformable.setTranslation: ISwerveObject slot 19 (+0x4c) of every Transformable (Node's
+   and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.SetTranslation):
+   in an error frame, each of xyz[0 .. 2] checked (swv_CheckFloat: -1001 for NaN, an infinity or a
+   denormal) into a zeroed stack vector, then swvTransformable_SetTranslationValue (GUESS: the translation
+   set: the component block +0x00, when it changes)(the native Transformable's (po->pNative, less 4 when
+   not NUL), the vector). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence:
+   0x0103c6ec - 0x0103c780 (the three `str r0, [sp, #4..0xc]` with 0, `bl 0x0102ed04` on [r4], [r4, #4],
+   [r4, #8], `add r1, sp, #4` / `bl 0x010239a4`). */
 int32 swvTransformable_SetTranslation(ISwerveObject *po,const uint32 *xyz)
 
 {
@@ -53022,7 +53038,7 @@ int32 swvTransformable_SetTranslation(ISwerveObject *po,const uint32 *xyz)
     vector[0] = swv_CheckFloat(xyz[0]);
     vector[1] = swv_CheckFloat(xyz[1]);
     vector[2] = swv_CheckFloat(xyz[2]);
-    FUN_010239a4((int *)transformable,(undefined4)vector);
+    swvTransformable_SetTranslationValue(transformable,vector);
     swv_TryPop();
   }
   else

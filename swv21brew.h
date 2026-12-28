@@ -689,7 +689,7 @@ void swvVertexStage_SetClipTransform(uint8 *stage,const uint8 *positions,const u
 int32 swvLightEntry_Set(uint8 *entry,const uint8 *light,const uint32 *modelView);   /* 0x01012908 GUESS: name, see swv21brew.c */
 uint8 *swvCleanupStack_Create(void);   /* 0x0101303C GUESS: name, see swv21brew.c */
 int32 swv_EngineStartup(void);   /* 0x010130AC GUESS: name, see swv21brew.c */
-void FUN_01013214(int param_1,int param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5);
+void swvProceduralImage_SetPoint(uint8 *image,int32 curve,int32 index,uint32 x,uint32 y);   /* 0x01013214 GUESS: name, see swv21brew.c */
 void swvDoublewordArray_Insert(uint8 *array,int32 index,const uint32 *value);   /* 0x01013290 GUESS: name, see swv21brew.c */
 void swvAnimationTrackArray_Insert(uint8 *array,int32 index,const uint32 *value);   /* 0x01013368 GUESS: name, see swv21brew.c */
 int32 swv_RectIntersect(SwvRect *rect,const SwvRect *clip);   /* 0x01013440 GUESS: name, see swv21brew.c */
@@ -812,10 +812,10 @@ void swv_Matrix4ScaleUniform(uint32 *matrix,uint32 scale);   /* 0x0101DA48 GUESS
 void swv_Matrix4Scale(uint32 *matrix,uint32 sx,uint32 sy,uint32 sz);   /* 0x0101DA90 GUESS: name, see swv21brew.c */
 uint32 swvRandom_Hash(uint8 *image,uint32 seed);   /* 0x0101DBCC GUESS: name, see swv21brew.c */
 void swvM3G_ReadImage2D(uint8 *image,uint8 *stream);   /* 0x0101DBF8 GUESS: name, see swv21brew.c */
-void FUN_0101de2c(int param_1,undefined4 param_2);
+void swvM3G_ReadProceduralImageArray(uint8 *holder,uint8 *stream);   /* 0x0101DE2C GUESS: name, see swv21brew.c */
 void swvM3G_ReadMaterial(uint8 *material,uint8 *stream);   /* 0x0101DED0 JSR-184 1.1, see swv21brew.c */
 void swvM3G_ReadObject3D(uint8 *object,uint8 *stream);   /* 0x0101DF64 JSR-184 1.1, see swv21brew.c */
-undefined4 FUN_0101e0b0(int param_1,undefined4 param_2);
+void swvM3G_ReadDepthImage(uint8 *image,uint8 *stream);   /* 0x0101E0B0 GUESS: name, see swv21brew.c */
 void swvM3G_ReadTexture2D(uint8 *texture,uint8 *stream);   /* 0x0101E144 JSR-184 1.1, see swv21brew.c */
 void swvM3G_ReadAppearance(uint8 *appearance,uint8 *stream);   /* 0x0101E288 GUESS: name, see swv21brew.c */
 void swvM3G_ReadBackground(uint8 *background,uint8 *stream);   /* 0x0101E3F4 JSR-184 1.1, see swv21brew.c */
@@ -862,7 +862,7 @@ void swvVertexArray_SetComponent(uint8 *array,int32 vertex,int32 component,int32
 void swvAppearance_SetCompositingModeValue(uint8 *appearance,uint8 *mode);   /* 0x010209F8 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvAppearance_SetFogValue(uint8 *appearance,uint8 *fog);   /* 0x01020C90 GUESS: name, see swv21brew.c */
 void swvRaster_SetFog(uint8 *raster,const uint8 *fog);   /* 0x01020CC0 GUESS: name, see swv21brew.c */
-void FUN_01020d0c(int *param_1,int param_2);
+void swvTransformable_SetTransformValue(uint8 *transformable,const uint32 *matrix);   /* 0x01020D0C JSR-184 1.1, see swv21brew.c */
 void swvCamera_SetGenericValue(uint8 *camera,const uint8 *transform);   /* 0x01020DA0 JSR-184 1.1, see swv21brew.c */
 void swv_RasterTriangleGradients(uint8 *raster);   /* 0x01020DEC GUESS: name, see swv21brew.c */
 void swvGraphics3D_SetTargetHintsValue(uint8 *graphics,int32 depthBuffer,int32 hints);   /* 0x01021A78 GUESS: name, see swv21brew.c */
@@ -907,7 +907,7 @@ void swv_ColourFromBytes(int32 *colour,uint32 red,uint32 green,uint32 blue);   /
 void swvRayIntersection_SetRay(uint8 *intersection,const uint32 *origin,const uint32 *direction);   /* 0x01022A94 GUESS: name, see swv21brew.c */
 void swv_ColourFromFloats(uint8 *colour,uint32 red,uint32 green,uint32 blue);   /* 0x01022ACC GUESS: name, see swv21brew.c */
 void swvNode_SetRenderingEnableValue(uint8 *node,int32 enable);   /* 0x01022BB8 GUESS: name, see swv21brew.c */
-void FUN_01022bfc(int *param_1,undefined4 param_2);
+void swvTransformable_SetScaleValue(uint8 *transformable,const uint32 *vector);   /* 0x01022BFC JSR-184 1.1, see swv21brew.c */
 int32 swvFixedMatrix_FromFloat(uint32 *fixed,const uint32 *matrix,int32 bits,int32 testVisible,int32 stopIfHidden);   /* 0x01022C5C GUESS: name, see swv21brew.c */
 void swvPolygonMode_SetShadingValue(uint8 *mode,int32 shading);   /* 0x01023108 GUESS: name, see swv21brew.c */
 void swvArray_GrowCount(uint8 *array,int32 count);   /* 0x01023124 GUESS: name, see swv21brew.c */
@@ -919,12 +919,12 @@ void swvLight_SetSpotAngleValue(uint8 *light,uint32 angle);   /* 0x0102327C JSR-
 void swvLight_SetSpotExponentValue(uint8 *light,uint32 exponent);   /* 0x0102328C JSR-184 1.1, see swv21brew.c */
 void swvRaster_SetImageTexture(int param_1,int *param_2);   /* 0x0102329C GUESS: name, see swv21brew.c */
 void swvArray_Reserve(uint8 *array,int32 capacity,int32 count);   /* 0x01023420 GUESS: name, see swv21brew.c */
-undefined4 FUN_010234bc(int param_1,int param_2,undefined4 param_3,uint param_4,int param_5);
+int32 swvRendererLight_Prepare(uint8 *light,const uint8 *material,uint32 mode,uint32 scope,int32 *ambient);   /* 0x010234BC GUESS: name, see swv21brew.c */
 void swvVertexBuffer_SetTexCoordsValue(uint8 *buffer,uint32 index,uint8 *texCoords,uint32 scale,int32 length,const uint32 *bias);   /* 0x0102358C JSR-184 1.1, see swv21brew.c */
 void swvAppearance_SetTextureValue(uint8 *appearance,uint32 index,uint8 *texture);   /* 0x01023678 GUESS: name, see swv21brew.c */
 void swvRaster_SetTexture(uint8 *raster,int32 unit,const uint8 *texture,uint32 mode);   /* 0x010236C4 GUESS: name, see swv21brew.c */
 void FUN_01023944(int *param_1,int param_2);
-void FUN_010239a4(int *param_1,undefined4 param_2);
+void swvTransformable_SetTranslationValue(uint8 *transformable,const uint32 *vector);   /* 0x010239A4 JSR-184 1.1, see swv21brew.c */
 void swvObject3D_SetUserParameterValue(uint8 *object,int32 id,int32 length,const uint8 *data);   /* 0x010239FC GUESS: name, see swv21brew.c */
 void swvKeyframeSequence_SetValidRangeValue(SwvKeyframeSequence *sequence,int32 first,int32 last);   /* 0x01023AF0 JSR-184 1.1, see swv21brew.c */
 void FUN_01023b3c(int param_1,int *param_2,int param_3);
@@ -1035,7 +1035,7 @@ uint8 *swvRandom_Construct(uint8 *generator);   /* 0x0102885C GUESS: name, see s
 uint8 *swvVertexBuffer_Construct(uint8 *buffer);   /* 0x01028898 GUESS: name, see swv21brew.c */
 uint8 *swvM3GIdentifier_Construct(uint8 *identifier);   /* 0x01028948 GUESS: name, see swv21brew.c */
 uint8 *swvSwerveIdentifier_Construct(uint8 *identifier);   /* 0x0102897C GUESS: name, see swv21brew.c */
-undefined4 * FUN_010289b0(undefined4 *param_1,undefined4 *param_2);
+int32 *swvFixedVector_FromFloat(int32 *vector,const uint32 *source);   /* 0x010289B0 GUESS: name, see swv21brew.c */
 uint32 *swvVertexStageVector_Construct(uint32 *vector);   /* 0x01028A3C GUESS: name, see swv21brew.c */
 uint8 *swvEngineMarker_Construct(uint8 *marker);   /* 0x01028A6C GUESS: name, see swv21brew.c */
 uint8 *swvTransformable_Construct(uint8 *transformable);   /* 0x01028A7C GUESS: name, see swv21brew.c */
@@ -1058,7 +1058,7 @@ uint8 *swvMesh_Construct(uint8 *mesh);   /* 0x01029304 GUESS: name, see swv21bre
 uint8 *swvNode_Construct(uint8 *node);   /* 0x01029370 GUESS: name, see swv21brew.c */
 uint8 *swvEmptyObject_Construct(uint8 *object);   /* 0x010293D4 GUESS: name, see swv21brew.c */
 void swvExternalReference_Construct(uint8 *reference);   /* 0x010293E4 GUESS: name, see swv21brew.c */
-int * FUN_01029450(int *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+int32 *swvColour_FromFloat(int32 *colour,uint32 red,uint32 green,uint32 blue);   /* 0x01029450 GUESS: name, see swv21brew.c */
 uint32 *swv_Vec3ConstructZero(uint32 *vector);   /* 0x010294DC GUESS: name, see swv21brew.c */
 uint8 *swvGroup_Construct(uint8 *group);   /* 0x0102950C GUESS: name, see swv21brew.c */
 uint8 *swvWorld_Construct(uint8 *world);   /* 0x01029540 GUESS: name, see swv21brew.c */
