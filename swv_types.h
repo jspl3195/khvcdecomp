@@ -1039,8 +1039,8 @@ typedef struct SwvRect {
  *                     colours are equal), 4 textured, 8 GUESS: affine texturing (swvRaster_SetTexture
  *                     sets it unless the PolygonMode's perspective correction is on), 0x20 depth test,
  *                     0x40 depth write, 0x200 fog (swvRaster_SetFog: each pixel's colour moved toward
- *                     the fog colour by the factor), 0x800 alpha write (0x400 GUESS: colour clamping needed); each triangle
- *                     starts from the template +0x28c
+ *                     the fog colour by the factor), 0x800 alpha write (0x400 GUESS: colour clamping
+ *                     needed); each triangle starts from the template +0x28c
  *   +0x25c            the alpha threshold (a pixel is drawn where alpha >> 8 >= it)
  *   +0x260 / +0x264   the 8-bit alpha buffer and its row stride (written with flag 0x800;
  *                     swvRaster_SetAlphaTarget, from the Graphics3D's +0x8c / +0x88: NULL for a
