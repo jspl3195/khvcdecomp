@@ -604,8 +604,8 @@ typedef struct SwvKeyframeSequence {
 /* ---- VertexBuffer, the native object (no struct yet) -------------------------------------------
  * Its fields (GUESS: the names; the BREW slots, kh_types.h SwerveVertexBufferVtbl, and
  * swvVertexBuffer_Array):
- *   +0x1c             the vertex count: that of its arrays, which must all agree (FUN_01023b3c,
- *                     swvVertexBuffer_HasOnlyArray; -1301), 0 once it has none
+ *   +0x1c             the vertex count: that of its arrays, which must all agree
+ *                     (swvVertexBuffer_SetArray, swvVertexBuffer_HasOnlyArray; -1301), 0 once it has none
  *   +0x20             the default colour (ARGB)
  *   +0x24             the positions (a VertexArray; attribute 0)
  *   +0x28             the normals (attribute 2; corrected, was "the colours":
@@ -698,8 +698,8 @@ typedef struct SwvKeyframeSequence {
  * From +0x48 the fields depend on the kind of image (subclasses). The DepthImage (class 24, internal
  * type 24; GUESS: the name, Swerve's own class: an RGB image with a depth value a pixel):
  *   +0x48             the depth plane, a halfword array (+0x4c the items, +0x50 the count: width *
- *                     height); swvDepthImage_InitValue / FUN_01023e44 fill it from a second plane after
- *                     the pixels (two bytes a pixel), swvDepthImage_InitEmptyValue with 0xffff
+ *                     height); swvDepthImage_InitValue / swvDepthImage_SetValue fill it from a second
+ *                     plane after the pixels (two bytes a pixel), swvDepthImage_InitEmptyValue with 0xffff
  *   +0x58 / +0x5c     the depth scale (at least 0) and offset (floats; slots 32 - 35): d * scale +
  *                     offset is a value's eye-space depth, 0 the far plane
  *   +0x60             the plane still holds those values: swvDepthImage_ConvertDepth turns them into
@@ -756,7 +756,7 @@ typedef struct SwvKeyframeSequence {
  *   +0x20             the image (an Image2D, RGB or RGBA, or NULL; swvBackground_SetImageValue)
  *   +0x24 / +0x28     the x and y image modes: BORDER 0x20, REPEAT 0x21
  *   +0x2c .. +0x38    the crop rectangle: x, y, width, height (floats: setCrop converts the ints, the
- *                     getters round and clamp them back, FUN_01038644)
+ *                     getters round and clamp them back, swv_RoundToInt32Clamped)
  *   +0x3c / +0x40     the colour clear and the depth clear enables, as the clear uses them (+0x3c
  *                     gates the colour, +0x40 the depth). GUESS, a latent engine bug:
  *                     swvM3G_ReadBackground stores the M3G record's depthClearEnabled at +0x3c and
@@ -1077,7 +1077,7 @@ typedef struct SwvRect {
  *   +0x2a0            the 16-bit depth buffer, a row width * 2 bytes (swvRaster_SetTarget;
  *                     swv_RasterTriangleSetup points a span's +0x0c into it, swv_RasterQuadBlit reads it)
  *   +0x2a8            the depth buffer flag (swvRaster_SetTarget, swvRaster_SetDepthBufferEnabled;
- *                     FUN_01020a28 does the depth test and write only when it is set)
+ *                     swvRaster_SetCompositingMode does the depth test and write only when it is set)
  *   +0x2ac .. +0x2b4  the depth offset: on, factor, units (JSR-184 1.1, CompositingMode.setDepthOffset;
  *                     swv_RasterTriangleGradients moves the vertices' z by it)
  *   +0x2b8            the span routine swv_RasterTriangleSetup picked (swv_SpanFillGeneric,
@@ -1103,7 +1103,7 @@ typedef struct SwvRect {
  *         TriangleStripArray, AnimationController; Material swvMaterial_SetAnimatedValue; Texture2D
  *         swvTexture2D_SetAnimatedValue, Background swvBackground_SetAnimatedValue, MorphingMesh
  *         swvMorphingMesh_SetAnimatedValue, Transformable swvTransformable_SetAnimatedValue (no table of
- *         its own: Texture2D's and Node's pass to it), VertexBuffer FUN_01022600, Fog
+ *         its own: Texture2D's and Node's pass to it), VertexBuffer swvVertexBuffer_SetAnimatedValue, Fog
  *         swvFog_SetAnimatedValue, Node swvNode_SetAnimatedValue (Mesh, SkinnedMesh, Group), Light
  *         swvLight_SetAnimatedValue, World swvWorld_SetAnimatedValue (a jump to Node's), Camera
  *         swvCamera_SetAnimatedValue, Sprite3D swvSprite3D_SetAnimatedValue
@@ -1193,8 +1193,8 @@ typedef struct SwvRect {
  * 0x44 bytes, 17 words: [0x00] .. [0x0f] 16 floats (uint32 bits), [0x10] the classification word.
  * Held by the native Transform (+0xc), the Camera (its projection, +0x94), the skin's bone sets and
  * swvGroup_PickCameraValue's transforms. [12] .. [14] are the translation and [3], [7], [11], [15] the
- * projective part, (0, 0, 0, 1) when the matrix is affine (FUN_0102c8bc: x' = [0] x + [4] y + [8] z +
- * [12]). swv_Matrix4Classify makes the word ("near": within about 1.5e-5):
+ * projective part, (0, 0, 0, 1) when the matrix is affine (swv_Matrix4TransformPoint: x' = [0] x + [4] y
+ * + [8] z + [12]). swv_Matrix4Classify makes the word ("near": within about 1.5e-5):
  *   1     general: [3], [7], [11] not near 0 or [15] not near 1.0
  *   3     affine, with a translation
  *   7     affine, no translation; [1], [2], [4], [6], [8], [9] not all near 0
@@ -1203,11 +1203,11 @@ typedef struct SwvRect {
  *   0x3f  the identity (swv_Matrix4SetIdentity sets it too)
  *   0x20  set by swv_Matrix4Invert (overwritten by its identity's) and swvGroup_PickCameraValue before
  *         swvNode_TransformTo fills the matrix; swv_Matrix4Transpose, swv_Matrix4Invert and
- *         FUN_0102c8bc treat it as 0x3f (GUESS: the identity bit alone)
+ *         swv_Matrix4TransformPoint treat it as 0x3f (GUESS: the identity bit alone)
  * GUESS: the bits mean 1 classified, 2 affine, 4 no translation, 8 diagonal, 0x10 unit, 0x20 identity.
  * Users: swv_Matrix4SetIdentity, swv_Matrix4Copy (allocating), swv_Matrix4Assign (the plain copy),
  * swv_Matrix4Equal (bit for bit, the word first), swv_Matrix4Invert, swv_Matrix4Transpose,
- * swv_Matrix4Classify, FUN_0102c8bc (a point by it, by the word). */
+ * swv_Matrix4Classify, swv_Matrix4TransformPoint (a point by it, by the word). */
 
 /* ---- the engine's fixed-point matrix (no struct yet) --------------------------------------------
  * 0x50 bytes, 20 words (GUESS: the names; swvVertexStage_TransformAll steps an array of them, one per

@@ -3380,15 +3380,15 @@ int32 swvM3GReader_InitObjectTable(uint8 *reader)
    (swv_Matrix4Invert, error -1000 ArithmeticException when it is singular, as the spec) and multiplied by
    the stack one (swv_Matrix4PostMultiply). swvNode_GetTransformToValue is the boolean getTransformTo on
    it; the others: the alignment (swvNode_AlignOne), the bone matrices (swvSkinnedMesh_BoneMatrix,
-   FUN_01002cc8), the pick (swvSprite3D_Pick, FUN_01018c58) and swvGraphics3D_BindWorld (the camera and the
-   lights). Evidence: 0x010048e4 - 0x01004a60 (`movs r7, r0` / `cmpne r5, #0` / `beq`, `bl 0x01012568`,
-   `cmp r7, r5` / `moveq r0, r7`, `ldr r1, [r5, #4]` / `ldr r2, [r1, #4]` / `blx r1` / `cmp r0, #0x16`,
-   `mov r0, r7` / `bl 0x0100f950` / `bl 0x01027acc`, `mov r1, r7` / `mov r0, r5` / `bl 0x01013ab0`, two `bl
-   0x01010cc8`, `mov r1, #0x3f` (not read) / `bl 0x01029620`, the three loops (`cmp r6, r8` / `ble`, `cmp
-   r8, r6` / `ble`, `cmp r6, #0` / `ble`, each with `cmp r4, r5` or `cmp r5, r7`), `movne r4, #0`, `bl
-   0x0101376c` / `bleq 0x0102f7e0`, `mov r1, sp` / `bl 0x010275fc`, `mov r0, r4`). Verified against the
-   binary under emulation (unicorn, callees stubbed): 5,000 cases with the others of its round, the same.
-   */
+   swvSkinnedMesh_AddTransformValue), the pick (swvSprite3D_Pick, swvGroup_PickCameraValue) and
+   swvGraphics3D_BindWorld (the camera and the lights). Evidence: 0x010048e4 - 0x01004a60 (`movs r7, r0` /
+   `cmpne r5, #0` / `beq`, `bl 0x01012568`, `cmp r7, r5` / `moveq r0, r7`, `ldr r1, [r5, #4]` / `ldr r2,
+   [r1, #4]` / `blx r1` / `cmp r0, #0x16`, `mov r0, r7` / `bl 0x0100f950` / `bl 0x01027acc`, `mov r1, r7` /
+   `mov r0, r5` / `bl 0x01013ab0`, two `bl 0x01010cc8`, `mov r1, #0x3f` (not read) / `bl 0x01029620`, the
+   three loops (`cmp r6, r8` / `ble`, `cmp r8, r6` / `ble`, `cmp r6, #0` / `ble`, each with `cmp r4, r5` or
+   `cmp r5, r7`), `movne r4, #0`, `bl 0x0101376c` / `bleq 0x0102f7e0`, `mov r1, sp` / `bl 0x010275fc`, `mov
+   r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed): 5,000 cases with the
+   others of its round, the same. */
 uint8 *swvNode_TransformTo(uint8 *node,uint8 *target,uint32 *matrix)
 
 {
@@ -5954,7 +5954,7 @@ void swvImage2D_InitFromPixelsValue(int param_1,undefined4 param_2,uint param_3,
    (-1302) checks are its BREW-facing caller's (swvImage2D_InitFromPalette, Image2D slot 19). Here error
    -1301 (IllegalArgumentException) when the param_5 index bytes are fewer than width * height, or when the
    palette's param_7 bytes are fewer than 256 entries and not a whole number of entries (the spec's
-   (palette.length < 256*C) && (palette.length % C != 0); FUN_010001f4 the division); the format (+0x40),
+   (palette.length < 256*C) && (palette.length % C != 0); swv_rt_sdiv the division); the format (+0x40),
    width (+0x34) and height (+0x38); the width * height index bytes param_6 copied to the index plane
    (swvImage2D_Indices, +0x30); then up to 256 palette colours (param_8; the first 256 only, as the spec
    says) converted by swvImage2D_ConvertPixel into the palette (swvImage2D_Palette, RGB565) and its alpha
@@ -14128,7 +14128,7 @@ int32 swvImage2D_BytesPerPixel(int32 format)
    last (validLast) before its first (validFirst), else keyframe - 1. When the range wraps (validFirst >
    validLast: validFirst .. keyframeCount - 1, then 0 .. validLast) the wrapped keyframes come numbered
    keyframeCount + i (swvKeyframeSequence_BuildTangents walks validFirst .. validFirst +
-   swvKeyframeSequence_ValidCount - 1, the keyframe the remainder, FUN_010001f4): keyframeCount + i gives
+   swvKeyframeSequence_ValidCount - 1, the keyframe the remainder, swv_rt_sdiv): keyframeCount + i gives
    i - 1, keyframeCount (keyframe 0) keyframeCount - 1; the result is a keyframe's own index. Evidence:
    0x01011ae0 - 0x01011b48 (`cmp r2, r3` / `bgt`, `ldr lr, [r0, #0x38]` / `sub lr, lr, #1`, `sub r1, r1,
    r0` / `suble r0, r0, #1` / `subgt r0, r1, #1`). Only swvKeyframeSequence_BuildTangents calls it. */
@@ -14985,6 +14985,18 @@ int32 swvNode_SameSceneGraph(const uint8 *node,const uint8 *other)
     same = nodeRoot == otherRoot;
   }
   return same;
+}
+
+/* ==== 0x0101255C  (file offset 0x1255C)  swvByteArray_Get ============================================ */
+/* GUESS: name. The byte at index of a byte array (its items, +4); no bounds check. Missing from the
+   listing (Ghidra has it as its own function, the export had dropped it). Its caller is
+   swvM3GReader_Feed, three times: the file identifier's expected bytes (the reader's +0x48 / +0x54).
+   Evidence: 0x0101255c - 0x01012564 (`ldr r0, [r0, #4]` / `ldrb r0, [r0, r1]` / `bx lr`). Verified
+   against the binary under emulation (unicorn): 2,000 cases, the same. */
+uint8 swvByteArray_Get(const uint8 *array,int32 index)
+
+{
+  return (*(uint8 * const *)(array + 4))[index];
 }
 
 /* ==== 0x01012568  (file offset 0x12568)  swv_Matrix4SetIdentity ====================================== */
@@ -16857,12 +16869,12 @@ int32 swvM3GReader_Begin(uint8 *reader,int32 allowSwerve)
    (0x01015348 - 0x010157e0). Feeds length bytes (data + offset; the fifth argument is on the stack; array,
    r1, is not read: GUESS, the byte array the data belongs to) to the M3G file reader (GUESS: the Loader's
    stream parser). +0x24 is the state: 1 the file identifier (M3G file format section 5), a byte at a time
-   (FUN_0101255c gives each) against one of two 12-byte strings: +0x48 the M3G one (0x010427a8: AB 'JSR184'
-   BB 0D 0A 1A 0A; +0x14 = 0) or, when +0x18 allows it, +0x54 Swerve's own (0x0104279c: BB 'SWERVE' AB 0D
-   0A 1A 0A; +0x14 = 1); 2 a section's CompressionScheme (section 6.1: 0 or 1, the section reader
-   swvSection_CreateStored / swvSection_CreateZlib at +0x10, after the virtual slot +0x1c agrees; the
-   Adler-32 at +0x3c starts; +0x28 counts the sections); 3 to 6 the TotalSectionLength (section 6.2, +0x30;
-   below 13 is an error, less 13 it is the Objects' length, kept in +0x40) and 7 to 10 the
+   (swvByteArray_Get gives each) against one of two 12-byte strings: +0x48 the M3G one (0x010427a8: AB
+   'JSR184' BB 0D 0A 1A 0A; +0x14 = 0) or, when +0x18 allows it, +0x54 Swerve's own (0x0104279c: BB
+   'SWERVE' AB 0D 0A 1A 0A; +0x14 = 1); 2 a section's CompressionScheme (section 6.1: 0 or 1, the section
+   reader swvSection_CreateStored / swvSection_CreateZlib at +0x10, after the virtual slot +0x1c agrees;
+   the Adler-32 at +0x3c starts; +0x28 counts the sections); 3 to 6 the TotalSectionLength (section 6.2,
+   +0x30; below 13 is an error, less 13 it is the Objects' length, kept in +0x40) and 7 to 10 the
    UncompressedLength (section 6.3, +0x34), least significant byte first, both checksummed
    (swvM3GReader_UpdateChecksum adds them to +0x3c); 11 the Objects (section 6.4, checksummed in their
    stored form by thunk_adler32 and fed to the section reader's virtual slot +4; at the end the bytes the
@@ -16903,18 +16915,18 @@ int32 swvM3GReader_Feed(uint8 *reader,int32 array,const uint8 *data,int32 offset
     switch (state) {
     case 1:
       if (*(uint8 **)(reader + 0x60) == NULL) {
-        if (FUN_0101255c(reader + 0x48,0) == *p) {
+        if (swvByteArray_Get(reader + 0x48,0) == *p) {
           *(int32 *)(reader + 0x14) = 0;
           *(uint8 **)(reader + 0x60) = reader + 0x48;
         }
-        else if (FUN_0101255c(reader + 0x54,0) == *p && *(int32 *)(reader + 0x18) != 0) {
+        else if (swvByteArray_Get(reader + 0x54,0) == *p && *(int32 *)(reader + 0x18) != 0) {
           *(int32 *)(reader + 0x14) = 1;
           *(uint8 **)(reader + 0x60) = reader + 0x54;
         }
         else
           status = -7;
       }
-      else if (FUN_0101255c(*(uint8 **)(reader + 0x60),*(int32 *)(reader + 0x20)) != *p)
+      else if (swvByteArray_Get(*(uint8 **)(reader + 0x60),*(int32 *)(reader + 0x20)) != *p)
         status = -7;
       if (status != -7) {
         *(int32 *)(reader + 0x20) += 1;
@@ -30430,12 +30442,12 @@ uint8 *swvRayIntersection_Assign(uint8 *intersection,const uint8 *source)
 
 /* ==== 0x01027ACC  (file offset 0x27ACC)  swv_Matrix4Assign =========================================== */
 /* GUESS: name. Assigns one engine float matrix to another: the 0x44 bytes (16 float bits and the
-   classification word) copied from source to destination (thunk_swv_memcpy), destination returned.
-   Unlike swv_Matrix4Copy it never allocates. The engine's matrix copy everywhere (40 call sites: the
-   Transform's +0xc, the Camera's projection +0x94, the skin's bone sets through FUN_01027b08 and
-   swvSkin_CopyBoneSet, the renderer's matrices, the caches before swv_Matrix4Equal, ...); none reads
-   the result. Evidence: 0x01027acc - 0x01027ae0 (`mov r4, r0` / `mov r2, #0x44` / `bl 0x01039dec`, `mov
-   r0, r4`). */
+   classification word) copied from source to destination (thunk_swv_memcpy), destination returned. Unlike
+   swv_Matrix4Copy it never allocates. The engine's matrix copy everywhere (40 call sites: the Transform's
+   +0xc, the Camera's projection +0x94, the skin's bone sets through swvSkinBoneEntry_Copy and
+   swvSkin_CopyBoneSet, the renderer's matrices, the caches before swv_Matrix4Equal, ...); none reads the
+   result. Evidence: 0x01027acc - 0x01027ae0 (`mov r4, r0` / `mov r2, #0x44` / `bl 0x01039dec`, `mov r0,
+   r4`). */
 uint32 *swv_Matrix4Assign(uint32 *destination,const uint32 *source)
 
 {

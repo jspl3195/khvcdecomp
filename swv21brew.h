@@ -680,6 +680,7 @@ int32 swvWorld_IsAnimatable(const uint8 *object,int32 property);   /* 0x010124AC
 int32 swvCamera_IsAnimatable(const uint8 *object,int32 property);   /* 0x010124B0 GUESS: name, see swv21brew.c */
 int32 swvSprite3D_IsAnimatable(const uint8 *object,int32 property);   /* 0x010124DC GUESS: name, see swv21brew.c */
 int32 swvNode_SameSceneGraph(const uint8 *node,const uint8 *other);   /* 0x01012508 GUESS: name, see swv21brew.c */
+uint8 swvByteArray_Get(const uint8 *array,int32 index);   /* 0x0101255C GUESS: name, see swv21brew.c */
 void swv_Matrix4SetIdentity(uint32 *matrix);   /* 0x01012568 GUESS: name, see swv21brew.c */
 void swvVertexStage_SetEyeTransform(uint8 *stage,const uint8 *positions,const uint32 *matrix,uint32 scale,const uint32 *bias);   /* 0x010125E4 GUESS: name, see swv21brew.c */
 void swvPickState_Create(void);   /* 0x010126D0 GUESS: name, see swv21brew.c */
