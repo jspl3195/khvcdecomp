@@ -2131,14 +2131,14 @@ void swvImage2D_AllocatePlanes(uint8 *image,int32 paletteSize)
    is read once: the binary reloads it from +0x20 before each store, and nothing between changes it. Ghidra
    had added three arguments (r1 .. r3, not read). Callers: the Transformable setters
    (swvTransformable_PostRotateQuaternion, swvTransformable_PreRotateQuaternion, swvTransformable_CopyFrom,
-   FUN_0101d974, swvTransformable_SetTransformValue, swvTransformable_SetOrientationQuaternion,
-   swvLight_SetAnimatedValue (twice), swvTransformable_SetScaleValue, FUN_01023944,
-   swvTransformable_SetTranslationValue, FUN_01025c8c). Evidence: 0x01003604 - 0x0100369c (`ldr r0, [r0,
-   #0x20]` / `ldr r5, [r0, #0x28]`, `mov r0, #0x70` / `bl 0x0102cc00` / `movs r3, r0` / `beq`, the nine
-   `str r1, [r3, #N]` of 0, `str r1, [r3, #0x24]` (1.0), `str r1, [r0, #0x6c]` (0x20), `str r3, [r4,
-   #0x20]`, the three 1.0 at +0xc .. +0x14, `str r5, [r0, #0x28]`, `add r0, r0, #0x2c` / `bl 0x01012568`,
-   `mov r0, #4` / `strb r0, [r4, #0x1c]`). Verified against the binary under emulation (unicorn, callees
-   stubbed): 3,000 cases with the others of its round, the same. */
+   swvTransformable_ScaleValue, swvTransformable_SetMatrix, swvTransformable_SetOrientationQuaternion,
+   swvLight_SetAnimatedValue (twice), swvTransformable_SetScaleValue, swvTransformable_SetTranslationValue,
+   swvTransformable_TranslateValue). Evidence: 0x01003604 - 0x0100369c (`ldr r0, [r0, #0x20]` / `ldr r5,
+   [r0, #0x28]`, `mov r0, #0x70` / `bl 0x0102cc00` / `movs r3, r0` / `beq`, the nine `str r1, [r3, #N]` of
+   0, `str r1, [r3, #0x24]` (1.0), `str r1, [r0, #0x6c]` (0x20), `str r3, [r4, #0x20]`, the three 1.0 at
+   +0xc .. +0x14, `str r5, [r0, #0x28]`, `add r0, r0, #0x2c` / `bl 0x01012568`, `mov r0, #4` / `strb r0,
+   [r4, #0x1c]`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
+   the others of its round, the same. */
 void swvTransformable_UnshareComponents(uint8 *transformable)
 
 {
@@ -15425,10 +15425,10 @@ uint8 *swvCleanupStack_Create(void)
    components at +0x1c (swv_New(0x70): the translation 0, the scale 1, 1, 1 at +0xc, the orientation
    quaternion (0, 0, 0, 1) at +0x18, at +0x28 the identity matrix, at +0x2c its composite matrix set to the
    identity with the classification word +0x6c 0x20; an object starts pointing to them and copies them on
-   its first change, swvTransformable_Construct / FUN_01023944); then the type factory table
-   (swvFactoryTable_Create). The scale and the matrix pointer are stored whether or not swv_New gave the
-   object (the binary does not test it there; swv_New throws instead of returning NULL). When the frame
-   catches an error, its code goes to the engine state's +0x24 and the engine is torn down
+   its first change, swvTransformable_Construct / swvTransformable_SetTransformValue); then the type
+   factory table (swvFactoryTable_Create). The scale and the matrix pointer are stored whether or not
+   swv_New gave the object (the binary does not test it there; swv_New throws instead of returning NULL).
+   When the frame catches an error, its code goes to the engine state's +0x24 and the engine is torn down
    (swv_EngineShutdown), 0; it is torn down too, 0, without memory or error handling. Ghidra had made it
    undefined4. Evidence: 0x010130ac - 0x01013210 (`sub sp, sp, #0x88`, `mov r0, #0x3c` / `bl 0x0102cbfc`,
    the zero stores and `mvn r2, #0` / `str r2, [r0, #0x14]`, `bl 0x0102ece8` / `bl 0x010127a4` / `cmp r0,
@@ -21321,10 +21321,11 @@ void FUN_0101a89c(int param_1,int param_2)
   uVar5 = WORD_HEXADECIMAL_47800000;
   uVar27 = *(int *)(puVar22[0x38] + 0x20) == 0;
   if ((bool)uVar27) {
-    FUN_01020a28(*(undefined4 *)(param_1 + 8),*(undefined4 *)(param_1 + 0x9a8));
+    swvRaster_SetCompositingMode(*(uint8 **)(param_1 + 8),*(uint8 **)(param_1 + 0x9a8));
   }
   else {
-    FUN_01020a28(*(undefined4 *)(param_1 + 8));
+    swvRaster_SetCompositingMode(*(uint8 **)(param_1 + 8),
+                                 *(uint8 **)(puVar22[0x38] + 0x20));   /* Ghidra had dropped it */
   }
   *(undefined4 *)(param_1 + 0x354) = 0xc9;
   swvRaster_SetImageTexture(*(undefined4 *)(param_1 + 8),uVar14);
@@ -22148,15 +22149,15 @@ uint8 *swvRenderer_DrawRenderList(uint8 *renderer)
    the raster (swvRaster_SetFog); a Material (+0x2c) without vertex colour tracking (its +0x2c; JSR-184
    1.1, Material.setVertexColorTrackingEnable) gives the colour, its DIFFUSE (0x800), in place of the
    VertexBuffer's default (+0x20), and its AMBIENT (0x400); the CompositingMode (+0x20, else the renderer's
-   default +0x9a8) handed on (FUN_01020a28); +0x354 the PolygonMode's packed mode (its +0x1c & 0x7ff, 0xc9
-   without one). Each of the two texture units with a Texture2D (+0x30 on) that has an image (+0x2c): error
-   -1300 without the VertexBuffer's coordinates (JSR-184 1.1, Graphics3D.render), their transform the
-   texture's composite matrix (swvTransformable_GetCompositeMatrix; +0x364 set unless it is classified
-   affine, bit 1 of word 16), with the VertexBuffer's scale (+0x70 on) and bias (+0x58 on) clamped to
-   [-100, 100] (swv_fcmp_b / swv_fcmp_c, FLOAT_GT / FLOAT_LT), made the stage +0x744 + 0x114 per unit
-   (swvVertexStage_SetClipTransform), +0x35c set and +0x358 the units used; every unit is handed to the
-   raster (swvRaster_SetTexture). The listing's index check (`cmp r5, #2` / `blhs`, error -1101) is kept.
-   Each light entry (+0x990, count +0x994) is asked (swvRendererLight_Prepare) whether it lights the
+   default +0x9a8) handed on (swvRaster_SetCompositingMode); +0x354 the PolygonMode's packed mode (its
+   +0x1c & 0x7ff, 0xc9 without one). Each of the two texture units with a Texture2D (+0x30 on) that has an
+   image (+0x2c): error -1300 without the VertexBuffer's coordinates (JSR-184 1.1, Graphics3D.render),
+   their transform the texture's composite matrix (swvTransformable_GetCompositeMatrix; +0x364 set unless
+   it is classified affine, bit 1 of word 16), with the VertexBuffer's scale (+0x70 on) and bias (+0x58 on)
+   clamped to [-100, 100] (swv_fcmp_b / swv_fcmp_c, FLOAT_GT / FLOAT_LT), made the stage +0x744 + 0x114 per
+   unit (swvVertexStage_SetClipTransform), +0x35c set and +0x358 the units used; every unit is handed to
+   the raster (swvRaster_SetTexture). The listing's index check (`cmp r5, #2` / `blhs`, error -1101) is
+   kept. Each light entry (+0x990, count +0x994) is asked (swvRendererLight_Prepare) whether it lights the
    submesh, adding its ambient term; the material's ambient is modulated by their sum (swv_ColourModulate).
    With a material and some light: error -1300 without normals (VertexBuffer +0x28), +0x350 set, the normal
    matrix (+0x3c0; made once per model-view, +0x404) the model-view (+0x37c) without its translation,
@@ -22302,9 +22303,9 @@ void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,ui
     swv_ColourFromRGB(ambient,swvMaterial_Color(material,0x400));
   }
   if (*(int32 *)(appearance + 0x20) != 0)
-    FUN_01020a28(*(int *)(renderer + 8),*(int *)(appearance + 0x20));
+    swvRaster_SetCompositingMode(*(uint8 **)(renderer + 8),*(uint8 **)(appearance + 0x20));
   else
-    FUN_01020a28(*(int *)(renderer + 8),*(int *)(renderer + 0x9a8));
+    swvRaster_SetCompositingMode(*(uint8 **)(renderer + 8),*(uint8 **)(renderer + 0x9a8));
   *(uint32 *)(renderer + 0x354) =
        *(uint8 **)(appearance + 0x28) != NULL ? *(uint32 *)(*(uint8 **)(appearance + 0x28) + 0x1c) & 0x7ff
                                                : 0xc9;
@@ -23173,51 +23174,41 @@ void swvM3GReader_SetExternalReference(uint8 *reader,uint8 *object)
   (*(int32 **)(reader + 0xd4))[last] = (*(int32 **)(reader + 0xd4))[*(int32 *)(reader + 0xd8)];
 }
 
-/* ==== 0x0101D974  (file offset 0x1D974)  FUN_0101d974 ================================================ */
-void FUN_0101d974(int *param_1,undefined4 *param_2)
+/* ==== 0x0101D974  (file offset 0x1D974)  swvTransformable_ScaleValue ================================= */
+/* JSR-184 1.1, Transformable.scale, native (GUESS: name): multiplies the scale S (the component block's
+   +0xc .. +0x14) by vector, unless each component within the epsilon of 1.0 (|s - 1|, swv_fsub) (the
+   epsilon 0x377ba882, about 1.5e-5; swv_fcmp_b, a NaN counting as within): a shared component block made
+   its own first (swvTransformable_UnshareComponents, the flags byte +0x1c bit 1), each component scaled
+   (swv_fmul), then the object's engine vtable +0x24 (the transform-changed notice, a tail jump). Its
+   caller is swvTransformable_Scale. Returns nothing. Evidence: 0x0101d974 - 0x0101da40 (`mov r6,
+   #0x3f800000`, `ldr r7, [pc, #0xb0]` the epsilon, three `bl 0x0103f064` / `bic r0, r0, #0x80000000` / `bl
+   0x0103f534` / `bhi`, `bls` out, `blne 0x01003604`, `add r6, r0, #0xc`, three `bl 0x0103f604` / `str`,
+   `ldr r2, [r1, #0x24]` / `bx r1`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
+void swvTransformable_ScaleValue(uint8 *transformable,const uint32 *vector)
 
 {
-  uint uVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  
-  uVar3 = WORD_HEXADECIMAL_377BA882;
-  uVar1 = swv_fsub(*param_2,0x3f800000);
-  swv_fcmp_b(uVar1 & 0x7fffffff,uVar3);
-  if (!(bool)in_CY || (bool)in_ZR) {
-    uVar1 = swv_fsub(param_2[1],0x3f800000);
-    swv_fcmp_b(uVar1 & 0x7fffffff,uVar3);
-    if (!(bool)in_CY || (bool)in_ZR) {
-      uVar1 = swv_fsub(param_2[2],0x3f800000);
-      swv_fcmp_b(uVar1 & 0x7fffffff,uVar3);
-      if (!(bool)in_CY || (bool)in_ZR) {
-        return;
-      }
-    }
-  }
-  if ((*(byte *)(param_1 + 7) & 2) != 0) {
-    swvTransformable_UnshareComponents((uint8 *)param_1);
-  }
-  iVar2 = param_1[8];
-  uVar3 = swv_fmul(*param_2,*(undefined4 *)(iVar2 + 0xc));
-  *(undefined4 *)(iVar2 + 0xc) = uVar3;
-  uVar3 = swv_fmul(param_2[1],*(undefined4 *)(iVar2 + 0x10));
-  *(undefined4 *)(iVar2 + 0x10) = uVar3;
-  uVar3 = swv_fmul(param_2[2],*(undefined4 *)(iVar2 + 0x14));
-  *(undefined4 *)(iVar2 + 0x14) = uVar3;
-                    /* WARNING: Could not recover jumptable at 0x0101da3c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-     Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
-     (0x01002410) swvM3GReader_HasExternalReferences */
-  (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
-  return;
+  uint32 epsilon = WORD_HEXADECIMAL_377BA882;
+  uint32 value;
+  uint32 *block;
+  int32 vtable;
+  int32 i;
+
+  for (i = 0; i < 3; i++)
+    if ((value = swv_fsub(vector[i],0x3f800000) & 0x7fffffff, swv_fcmp_b(value,epsilon),
+         value <= 0x7f800000 && value > epsilon))
+      break;
+  if (i == 3)
+    return;
+  if ((transformable[0x1c] & 2) != 0)
+    swvTransformable_UnshareComponents(transformable);
+  block = (uint32 *)(*(uint8 **)(transformable + 0x20) + 0xc);
+  for (i = 0; i < 3; i++)
+    block[i] = swv_fmul(vector[i],block[i]);
+  vtable = *(int32 *)transformable;
+  /* engine virtual call, slot +0x24, a tail jump: the transform-changed notice (the Node classes'
+     0x01021ea8) */
+  (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(transformable);
 }
 
 /* ==== 0x0101DA48  (file offset 0x1DA48)  swv_Matrix4ScaleUniform ===================================== */
@@ -24738,7 +24729,7 @@ void swvM3G_ReadVertexBuffer(uint8 *buffer,uint8 *stream)
    (a zeroed Vector3D), error -1301 (IllegalArgumentException, as Transformable.setOrientation) for a
    non-zero angle about a zero axis, turned into a quaternion (swvQuaternion_SetAngleAxis) and set
    (swvTransformable_SetOrientationQuaternion); with hasGeneralTransform the transform (a Matrix,
-   swvM3G_ReadMatrix, which also classifies it in its word 16; set by swvTransformable_SetTransformValue).
+   swvM3G_ReadMatrix, which also classifies it in its word 16; set by swvTransformable_SetMatrix).
    Last the object's virtual slot +0x24 (a tail jump; what it returns, if anything, is left in r0, which
    the callers do not read). Called for their Transformable part by swvM3G_ReadNode and
    swvM3G_ReadTexture2D. Evidence: 0x0101ee08 - 0x0101ef38 (r0 and r1 kept for swvM3G_ReadObject3D: Ghidra
@@ -24779,7 +24770,7 @@ void swvM3G_ReadTransformable(uint8 *object,uint8 *stream)
   if (swvM3G_ReadBoolean(stream) != 0) {
     matrix[16] = 0x20;
     swvM3G_ReadMatrix(stream,matrix);
-    swvTransformable_SetTransformValue(object,matrix);
+    swvTransformable_SetMatrix(object,matrix);
   }
   /* engine virtual call, slot +0x24 (a tail jump) */
   (*(code *)(*(int32 *)(*(int32 *)object + 0x24) + *(int32 *)object))(object);
@@ -26079,64 +26070,63 @@ void swvAppearance_SetCompositingModeValue(uint8 *appearance,uint8 *mode)
   *(uint8 **)(appearance + 0x20) = kept;
 }
 
-/* ==== 0x01020A28  (file offset 0x20A28)  FUN_01020a28 ================================================ */
-void FUN_01020a28(int param_1,int param_2)
+/* ==== 0x01020A28  (file offset 0x20A28)  swvRaster_SetCompositingMode ================================ */
+/* GUESS: name. Loads a CompositingMode (swv_types.h, CompositingMode; JSR-184 1.1, CompositingMode) into
+   the raster (swv_types.h, the raster): the blending (+0x2c to +0x268), the alpha threshold (+0x30, times
+   65536.0, swv_ffix, >> 8, to +0x25c), the depth offset cleared (+0x2ac .. +0x2b4) and the depth test and
+   write flags (0x20, 0x40 of the template +0x28c) cleared; with the depth buffer flag (+0x2a8) set, the
+   depth write (+0x28) and test (+0x24) enables set them, and the depth offset factor and units (+0x34,
+   +0x38) go to +0x2b0 / +0x2b4 as 16.16 (times 65536.0, + 0.5, swv_ffix), on (+0x2ac 1) when either is not
+   0; last the colour write (+0x1c, flag 1) and the alpha write (+0x20, flag 0x800). Callers:
+   swvRenderer_DrawSubmesh and FUN_0101a89c (the appearance's CompositingMode, else the renderer's default
+   +0x9a8). Returns nothing. Evidence: 0x01020a28 - 0x01020b2c (`ldr r0, [r1, #0x2c]` / `str r0, [r4,
+   #0x268]`, `bl 0x0103f604` / `bl 0x0103f490` / `asr r0, r0, #8` / `str r0, [r4, #0x25c]`, `bic r1, r0,
+   #0x60`, `ldr r0, [r4, #0x2a8]` / `beq`, `orrne r0, r1, #0x40`, `orrne r0, r0, #0x20`, two `bl
+   0x0103f604` / `bl 0x0103eee8` / `bl 0x0103f490`, `cmpeq r0, #0` / `strne r0, [r4, #0x2ac]`, `bic r0, r0,
+   #1` / `orrne r0, r0, #1`, `bic r0, r0, #0x800` / `orrne`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvRaster_SetCompositingMode(uint8 *raster,const uint8 *mode)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  int iVar4;
-  uint uVar5;
-  
-  uVar3 = WORD_HEXADECIMAL_47800000;
-  *(undefined4 *)(param_1 + 0x268) = *(undefined4 *)(param_2 + 0x2c);
-  iVar1 = swv_ffix(swv_fmul(*(undefined4 *)(param_2 + 0x30),uVar3));   /* Ghidra had dropped it */
-  *(int *)(param_1 + 0x25c) = iVar1 >> 8;
-  uVar5 = *(uint *)(param_1 + 0x28c) & 0xffffff9f;
-  *(undefined4 *)(param_1 + 0x2ac) = 0;
-  *(uint *)(param_1 + 0x28c) = uVar5;
-  *(undefined4 *)(param_1 + 0x2b0) = 0;
-  *(undefined4 *)(param_1 + 0x2b4) = 0;
-  if (*(int *)(param_1 + 0x2a8) != 0) {
-    if (*(int *)(param_2 + 0x28) != 0) {
-      *(uint *)(param_1 + 0x28c) = uVar5 | 0x40;
-    }
-    if (*(int *)(param_2 + 0x24) != 0) {
-      *(uint *)(param_1 + 0x28c) = *(uint *)(param_1 + 0x28c) | 0x20;
-    }
-    uVar2 = swv_fmul(*(undefined4 *)(param_2 + 0x34),uVar3);
-    iVar1 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
-    *(int *)(param_1 + 0x2b0) = iVar1;
-    uVar3 = swv_fmul(*(undefined4 *)(param_2 + 0x38),uVar3);
-    iVar4 = swv_ffix(swv_fadd(uVar3,0x3f000000));   /* Ghidra had dropped it */
-    *(int *)(param_1 + 0x2b4) = iVar4;
-    if (iVar1 != 0 || iVar4 != 0) {
-      *(undefined4 *)(param_1 + 0x2ac) = 1;
-    }
+  uint32 scale = WORD_HEXADECIMAL_47800000;
+  int32 factor;
+  int32 units;
+
+  *(int32 *)(raster + 0x268) = *(const int32 *)(mode + 0x2c);
+  *(int32 *)(raster + 0x25c) = swv_ffix(swv_fmul(*(const uint32 *)(mode + 0x30),scale)) >> 8;
+  *(uint32 *)(raster + 0x28c) &= ~(uint32)0x60;
+  *(int32 *)(raster + 0x2ac) = 0;
+  *(int32 *)(raster + 0x2b0) = 0;
+  *(int32 *)(raster + 0x2b4) = 0;
+  if (*(int32 *)(raster + 0x2a8) != 0) {
+    if (*(const int32 *)(mode + 0x28) != 0)
+      *(uint32 *)(raster + 0x28c) |= 0x40;
+    if (*(const int32 *)(mode + 0x24) != 0)
+      *(uint32 *)(raster + 0x28c) |= 0x20;
+    factor = swv_ffix(swv_fadd(swv_fmul(*(const uint32 *)(mode + 0x34),scale),0x3f000000));
+    *(int32 *)(raster + 0x2b0) = factor;
+    units = swv_ffix(swv_fadd(swv_fmul(*(const uint32 *)(mode + 0x38),scale),0x3f000000));
+    *(int32 *)(raster + 0x2b4) = units;
+    if (factor != 0 || units != 0)
+      *(int32 *)(raster + 0x2ac) = 1;
   }
-  uVar5 = *(uint *)(param_1 + 0x28c) & 0xfffffffe;
-  *(uint *)(param_1 + 0x28c) = uVar5;
-  if (*(int *)(param_2 + 0x1c) != 0) {
-    *(uint *)(param_1 + 0x28c) = uVar5 | 1;
-  }
-  uVar5 = *(uint *)(param_1 + 0x28c) & 0xfffff7ff;
-  *(uint *)(param_1 + 0x28c) = uVar5;
-  if (*(int *)(param_2 + 0x20) != 0) {
-    *(uint *)(param_1 + 0x28c) = uVar5 | 0x800;
-  }
-  return;
+  *(uint32 *)(raster + 0x28c) &= ~(uint32)1;
+  if (*(const int32 *)(mode + 0x1c) != 0)
+    *(uint32 *)(raster + 0x28c) |= 1;
+  *(uint32 *)(raster + 0x28c) &= ~(uint32)0x800;
+  if (*(const int32 *)(mode + 0x20) != 0)
+    *(uint32 *)(raster + 0x28c) |= 0x800;
 }
 
 /* ==== 0x01020B34  (file offset 0x20B34)  swvAnimationTrack_SetControllerValue ======================== */
 /* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it; it
-   follows FUN_01020a28), reached only by swvAnimationTrack_SetController's tail jump; written from its
-   disassembly. GUESS: name. Sets the native AnimationTrack track's controller (+0x20) to controller
-   (NULL for none) through swv_AssignReference, the reference assignment on the objects' +4 parts (the new
-   one's reference count taken, the old one released by swv_NativeRelease), the result kept less 4. r0
-   is left the kept controller, which no caller reads, hence void. Evidence: 0x01020b34 - 0x01020b60
-   (`ldr r0, [r0, #0x20]`, `addne r1, r1, #4`, `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` /
-   `str r0, [r4, #0x20]`). */
+   follows swvRaster_SetCompositingMode), reached only by swvAnimationTrack_SetController's tail jump;
+   written from its disassembly. GUESS: name. Sets the native AnimationTrack track's controller (+0x20) to
+   controller (NULL for none) through swv_AssignReference, the reference assignment on the objects' +4
+   parts (the new one's reference count taken, the old one released by swv_NativeRelease), the result kept
+   less 4. r0 is left the kept controller, which no caller reads, hence void. Evidence: 0x01020b34 -
+   0x01020b60 (`ldr r0, [r0, #0x20]`, `addne r1, r1, #4`, `addne r0, r0, #4`, `bl 0x01004848`, `subne r0,
+   r0, #4` / `str r0, [r4, #0x20]`). */
 void swvAnimationTrack_SetControllerValue(uint8 *track,uint8 *controller)
 
 {
@@ -26319,21 +26309,22 @@ void swvRaster_SetFog(uint8 *raster,const uint8 *fog)
     *(uint32 *)(raster + 0x28c) &= ~(uint32)0x200;
 }
 
-/* ==== 0x01020D0C  (file offset 0x20D0C)  swvTransformable_SetTransformValue ========================== */
-/* JSR-184 1.1, Transformable.setTransform(Transform transform), native (GUESS: name; the generic matrix M,
+/* ==== 0x01020D0C  (file offset 0x20D0C)  swvTransformable_SetMatrix ================================== */
+/* GUESS: name. Sets the generic matrix M of a Transformable (JSR-184 1.1, Transformable.setTransform; M is
    the component block's +0x28; swv_types.h, Transformable): with shared components (the flags byte +0x1c
    bit 1) nothing when the new matrix's classification (+0x40) has 0x20 (GUESS: the identity's bit: a
    shared block keeps the shared identity), else the block made its own first
    (swvTransformable_UnshareComponents); then without a matrix of its own yet (bit 2) a new one allocated
    (swv_New(0x44)), copied from matrix (swv_Matrix4Copy) and stored, bit 2 cleared, else the matrix
    assigned (swv_Matrix4Assign); last the object's engine vtable +0x24 (the transform-changed notice, a
-   tail jump). Its caller is swvM3G_ReadTransformable (the matrix it read). Returns nothing. Evidence:
-   0x01020d0c - 0x01020d9c (`ldrb r0, [r0, #0x1c]` / `tst r0, #2`, `ldr r0, [r6, #0x40]` / `tst r0, #0x20`
-   / `popne`, `bl 0x01003604`, `tst r0, #4`, `mov r0, #0x44` / `bl 0x0102cc00` / `blne 0x010296e8`, `str
-   r5, [r0, #0x28]`, `bic r0, r0, #4`, `ldr r0, [r0, #0x28]` / `bl 0x01027acc`, `ldr r2, [r1, #0x24]` / `bx
-   r1`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same.
-   */
-void swvTransformable_SetTransformValue(uint8 *transformable,const uint32 *matrix)
+   tail jump). Callers: swvM3G_ReadTransformable (the matrix it read) and
+   swvTransformable_SetTransformValue (a tail jump: the Transform's matrix or the identity). Returns
+   nothing. Evidence: 0x01020d0c - 0x01020d9c (`ldrb r0, [r0, #0x1c]` / `tst r0, #2`, `ldr r0, [r6, #0x40]`
+   / `tst r0, #0x20` / `popne`, `bl 0x01003604`, `tst r0, #4`, `mov r0, #0x44` / `bl 0x0102cc00` / `blne
+   0x010296e8`, `str r5, [r0, #0x28]`, `bic r0, r0, #4`, `ldr r0, [r0, #0x28]` / `bl 0x01027acc`, `ldr r2,
+   [r1, #0x24]` / `bx r1`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases, the same. */
+void swvTransformable_SetMatrix(uint8 *transformable,const uint32 *matrix)
 
 {
   void *copy;
@@ -26716,10 +26707,10 @@ void swvGraphics3D_SetTargetHintsValue(uint8 *graphics,int32 depthBuffer,int32 h
    jump; written from its disassembly (0x01021aac - 0x01021ab0). GUESS: name. Sets the raster's depth
    buffer flag (+0x2a8) to the Graphics3D's +0x9c, which swvGraphics3D_SetTargetHintsValue stores with the
    hint bits 2 (+0xa0) and 4 (+0xa4) (GUESS: the depthBuffer flag of JSR-184 1.1,
-   Graphics3D.bindTarget(target, depthBuffer, hints), with the ANTIALIAS and DITHER hints). FUN_01020a28
-   reads it: when set, the raster's depth test (flag 0x20) and depth write (0x40) follow the
-   CompositingMode (its +0x24, +0x28) and its depth offset goes to +0x2b0 / +0x2b4; when clear, no depth
-   work. Evidence: `str r1, [r0, #0x2a8]` / `bx lr`. */
+   Graphics3D.bindTarget(target, depthBuffer, hints), with the ANTIALIAS and DITHER hints).
+   swvRaster_SetCompositingMode reads it: when set, the raster's depth test (flag 0x20) and depth write
+   (0x40) follow the CompositingMode (its +0x24, +0x28) and its depth offset goes to +0x2b0 / +0x2b4; when
+   clear, no depth work. Evidence: `str r1, [r0, #0x2a8]` / `bx lr`. */
 void swvRaster_SetDepthBufferEnabled(uint8 *raster,int32 enabled)
 
 {
@@ -28622,54 +28613,36 @@ void swvRaster_SetTexture(uint8 *raster,int32 unit,const uint8 *texture,uint32 m
     *(uint32 *)(raster + 0x28c) &= ~(uint32)4;
 }
 
-/* ==== 0x01023944  (file offset 0x23944)  FUN_01023944 ================================================ */
-void FUN_01023944(int *param_1,int param_2)
+/* ==== 0x01023944  (file offset 0x23944)  swvTransformable_SetTransformValue ========================== */
+/* JSR-184 1.1, Transformable.setTransform(Transform transform), native (GUESS: name): the matrix is
+   transform's (its +0xc, 17 words with the classification) or, for NULL, the engine's identity (the engine
+   state's +0x20; the spec: "If transform is null, the identity matrix is set"); a matrix without the
+   affine bit (classification & 2) is refused with -1301 (swv_Throw; IllegalArgumentException) unless the
+   object is a Texture2D (its getType, the +4 part's engine vtable slot +0x4, 17 SWVT_TEXTURE2D): the
+   spec's rule that a Node's bottom row be 0 0 0 1. Then swvTransformable_SetMatrix (a tail jump). Its
+   caller is swvTransformable_SetTransform. Returns nothing. Evidence: 0x01023944 - 0x010239a0 (`movs r5,
+   r1` / `beq`, `ldr r1, [r4, #4]` / `add r0, r4, #4` / `ldr r2, [r1, #4]` / `blx r1`, `add r5, r5, #0xc`,
+   `cmp r0, #0x11` / `beq`, `ldr r0, [r5, #0x40]` / `tst r0, #2` / `bleq 0x0102f7e0`, `bl 0x0102ecec` /
+   `ldr r1, [r0, #0x20]`, `b 0x01020d0c`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
+void swvTransformable_SetTransformValue(uint8 *transformable,const uint8 *transform)
 
 {
-  int iVar1;
-  int iVar2;
-  
-  if (param_2 == 0) {
-    iVar2 = swv_EngineState();
-    iVar2 = *(int *)(iVar2 + 0x20);
-  }
+  const uint32 *matrix;
+  int32 vtable;
+  int32 type;
+
+  if (transform == NULL)
+    matrix = *(const uint32 **)((uint8 *)swv_EngineState() + 0x20);
   else {
-    /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-       object's class) */
-    iVar1 = (*(code *)(*(int *)(param_1[1] + 4) + param_1[1]))(param_1 + 1);
-    iVar2 = param_2 + 0xc;
-    if ((iVar1 != 0x11) && ((*(uint *)(param_2 + 0x4c) & 2) == 0)) {
+    vtable = *(int32 *)(transformable + 4);
+    /* engine virtual call, slot +0x4: the object's getType */
+    type = (*(code *)(*(int32 *)(vtable + 4) + vtable))(transformable + 4);
+    matrix = (const uint32 *)(transform + 0xc);
+    if (type != SWVT_TEXTURE2D && (matrix[16] & 2) == 0)
       swv_Throw(INTEGER_MINUS_1301);
-    }
   }
-  if ((*(byte *)(param_1 + 7) & 2) != 0) {
-    if ((*(uint *)(iVar2 + 0x40) & 0x20) != 0) {
-      return;
-    }
-    swvTransformable_UnshareComponents((uint8 *)param_1);
-  }
-  if ((*(byte *)(param_1 + 7) & 4) == 0) {
-    swv_Matrix4Assign((uint32 *)(*(undefined4 *)(param_1[8] + 0x28)),(const uint32 *)iVar2);
-  }
-  else {
-    iVar1 = swv_New(0x44);
-    if (iVar1 != 0) {
-      swv_Matrix4Copy(iVar1,iVar2);
-    }
-    *(int *)(param_1[8] + 0x28) = iVar1;
-    *(byte *)(param_1 + 7) = *(byte *)(param_1 + 7) & 0xfb;
-  }
-                    /* WARNING: Could not recover jumptable at 0x01020d9c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-     Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
-     (0x01002410) swvM3GReader_HasExternalReferences */
-  (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
-  return;
+  swvTransformable_SetMatrix(transformable,matrix);
 }
 
 /* ==== 0x010239A4  (file offset 0x239A4)  swvTransformable_SetTranslationValue ======================== */
@@ -30509,47 +30482,40 @@ void swvImage2D_ConvertPixel(const uint8 *pixel,int32 format,uint16 *colour,uint
   }
 }
 
-/* ==== 0x01025C8C  (file offset 0x25C8C)  FUN_01025c8c ================================================ */
-void FUN_01025c8c(int *param_1,uint *param_2)
+/* ==== 0x01025C8C  (file offset 0x25C8C)  swvTransformable_TranslateValue ============================= */
+/* JSR-184 1.1, Transformable.translate, native (GUESS: name): adds to the translation T (the component
+   block's +0 .. +8) vector, unless each component within the epsilon of 0 (the epsilon 0x377ba882, about
+   1.5e-5; swv_fcmp_b, a NaN counting as within): a shared component block made its own first
+   (swvTransformable_UnshareComponents, the flags byte +0x1c bit 1), each component added (swv_fadd), then
+   the object's engine vtable +0x24 (the transform-changed notice, a tail jump). Its caller is
+   swvTransformable_Translate. Returns nothing. Evidence: 0x01025c8c - 0x01025d28 (`ldr r4, [pc, #0x88]`
+   the epsilon, three `bic r0, r0, #0x80000000` / `bl 0x0103f534` with `ls`, `popls`, `blne 0x01003604`,
+   `ldr r4, [r6, #0x20]`, three `bl 0x0103eee8` / `str`, `ldr r2, [r1, #0x24]` / `bx r1`). Verified against
+   the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvTransformable_TranslateValue(uint8 *transformable,const uint32 *vector)
 
 {
-  undefined4 uVar1;
-  undefined4 *puVar2;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  
-  uVar1 = WORD_HEXADECIMAL_377BA882;
-  swv_fcmp_b(*param_2 & 0x7fffffff,WORD_HEXADECIMAL_377BA882);
-  if (!(bool)in_CY || (bool)in_ZR) {
-    swv_fcmp_b(param_2[1] & 0x7fffffff,uVar1);
-  }
-  if (!(bool)in_CY || (bool)in_ZR) {
-    swv_fcmp_b(param_2[2] & 0x7fffffff,uVar1);
-  }
-  if ((bool)in_CY && !(bool)in_ZR) {
-    if ((*(byte *)(param_1 + 7) & 2) != 0) {
-      swvTransformable_UnshareComponents((uint8 *)param_1);
-    }
-    puVar2 = (undefined4 *)param_1[8];
-    uVar1 = swv_fadd(*param_2,*puVar2);
-    *puVar2 = uVar1;
-    uVar1 = swv_fadd(param_2[1],puVar2[1]);
-    puVar2[1] = uVar1;
-    uVar1 = swv_fadd(param_2[2],puVar2[2]);
-    puVar2[2] = uVar1;
-                    /* WARNING: Could not recover jumptable at 0x01025d28. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-    /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-       classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-       Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-       swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-       VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-       AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
-       (0x01002410) swvM3GReader_HasExternalReferences */
-    (*(code *)(*(int *)(*param_1 + 0x24) + *param_1))(param_1);
+  uint32 epsilon = WORD_HEXADECIMAL_377BA882;
+  uint32 value;
+  uint32 *block;
+  int32 vtable;
+  int32 i;
+
+  for (i = 0; i < 3; i++)
+    if ((value = vector[i] & 0x7fffffff, swv_fcmp_b(value,epsilon),
+         value <= 0x7f800000 && value > epsilon))
+      break;
+  if (i == 3)
     return;
-  }
-  return;
+  if ((transformable[0x1c] & 2) != 0)
+    swvTransformable_UnshareComponents(transformable);
+  block = (uint32 *)(*(uint8 **)(transformable + 0x20) + 0x0);
+  for (i = 0; i < 3; i++)
+    block[i] = swv_fadd(vector[i],block[i]);
+  vtable = *(int32 *)transformable;
+  /* engine virtual call, slot +0x24, a tail jump: the transform-changed notice (the Node classes'
+     0x01021ea8) */
+  (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(transformable);
 }
 
 /* ==== 0x01025D30  (file offset 0x25D30)  swv_Matrix4TranslateVector ================================== */
@@ -39843,35 +39809,37 @@ uint32 crc32(uint32 crc,const uint8 *buf,uint32 len)
   return ~crc;
 }
 
-/* ==== 0x0102E968  (file offset 0x2E968)  FUN_0102e968 ================================================ */
-bool FUN_0102e968(int *param_1,undefined4 param_2,undefined4 param_3)
+/* ==== 0x0102E968  (file offset 0x2E968)  swvSink_Write =============================================== */
+/* GUESS: name. Hands count bytes at buffer to a section's sink (the M3G record reader: its engine vtable
+   slot +0x18, swvM3GReader_ReadRecords(sink, buffer, count)) under a try frame (swv_TryPush, swv_setjmp,
+   swv_TryArm, swv_TryPop): 1 when it returns non-zero, else 0; an error thrown in it is kept in the engine
+   state's +0x24 (swv_EngineState) and gives 0. Its caller is swvInflater_Feed (each round's output).
+   Evidence: 0x0102e968 - 0x0102e9d8 (`sub sp, sp, #0x88`, `mov r4, #1`, `bl 0x01025e98` / `bl 0x01000500`
+   / `movs r5, r0` / `bne`, `bl 0x0100500c`, `ldr r2, [r1, #0x18]` / `mov r2, r7` / `mov r1, r8` / `blx
+   r3`, `moveq r4, #0`, `bl 0x01026298`, `bl 0x0102ecec` / `str r5, [r0, #0x24]`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 swvSink_Write(uint8 *sink,uint32 count,const uint8 *buffer)
 
 {
-  int iVar1;
-  int iVar2;
-  bool bVar3;
-  undefined1 auStack_a0 [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a0));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a0);
-    /* engine virtual call, slot +0x18: by the object's class, from the static engine vtables:
-       swvObject3D_Reference in most classes, AnimationTrack's swvAnimationTrack_Reference, Group's
-       swvGroup_Reference, Texture2D's swvTexture2D_Reference, Appearance's swvAppearance_Reference,
-       Background's swvBackground_Reference, SkinnedMesh's swvSkinnedMesh_Reference, MorphingMesh's
-       swvMorphingMesh_Reference, VertexBuffer's swvVertexBuffer_Reference, Mesh's swvMesh_Reference,
-       World's swvWorld_Reference, Sprite3D's swvSprite3D_Reference; the renderer's (0x01002398)
-       swvRenderer_BindCamera, the M3G reader's (0x01002410) swvM3GReader_ReadRecords */
-    iVar1 = (*(code *)(*(int *)(*param_1 + 0x18) + *param_1))(param_1,param_3,param_2);
-    bVar3 = iVar1 != 0;
+  int32 written = 1;
+  int32 error;
+  int32 vtable;
+  uint8 frame[136];
+
+  error = swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    vtable = *(int32 *)sink;
+    /* engine virtual call, slot +0x18: the M3G reader's swvM3GReader_ReadRecords */
+    if ((*(code *)(*(int32 *)(vtable + 0x18) + vtable))(sink,buffer,count) == 0)
+      written = 0;
     swv_TryPop();
   }
   else {
-    iVar2 = swv_EngineState();
-    bVar3 = false;
-    *(int *)(iVar2 + 0x24) = iVar1;
+    written = 0;
+    *(int32 *)((uint8 *)swv_EngineState() + 0x24) = error;
   }
-  return bVar3;
+  return written;
 }
 
 /* ==== 0x0102E9E0  (file offset 0x2E9E0)  swv_Create_Fog ============================================== */
@@ -50341,13 +50309,13 @@ uint32 thunk_swvInflater_Close(SwvInflater **pInflater)
 /* GUESS: name. Inflates length bytes at data through the engine's inflater *pInflater (made by
    swvInflater_Open, tagged "ZLIB"): the input given to its z_stream, then rounds of zlib's inflate
    (Z_SYNC_FLUSH 2) into the inflater's 0x400-byte output buffer, each round's output handed to the sink
-   (FUN_0102e968(sink, count, buffer), under a try frame; 0 when the sink fails), while the buffer comes
+   (swvSink_Write(sink, count, buffer), under a try frame; 0 when the sink fails), while the buffer comes
    back full and inflate says Z_OK. Returns 1 on success: inflate Z_OK with room left over, Z_STREAM_END
    (1), or Z_BUF_ERROR (-5) with nothing produced in the last round (the input used up); 0 for another
    inflate error, a failed sink, no inflater or an inflater without the tag. Evidence: 0x010395b4 -
    0x01039668 (`cmp r2, #0` / `ldrne r6, [r2]` / `cmpne r6, #0`, `ldr r2, [r6]` / `cmp r2, r3` the tag,
    `stm r4, {r0, r1}`, `str r8, [r4, #0xc]` / `str sb, [r4, #0x10]` (0x400), `mov r1, #2` / `bl
-   inflate`, `rsbs r1, r0, #0x400` / `beq`, `bl FUN_0102e968`, `cmp r7, #1`, `cmn r7, #5` / `ldreq r0,
+   inflate`, `rsbs r1, r0, #0x400` / `beq`, `bl swvSink_Write`, `cmp r7, #1`, `cmn r7, #5` / `ldreq r0,
    [r4, #0x10]` / `cmpeq r0, #0x400`, `mov r5, #1`). swvSectionZlib_Feed calls it. Verified with
    swvInflater_Open, swvInflater_Close and the thunk against the binary under emulation (unicorn; the
    rewritten zlib 1.1.4 on the host, the sink stubbed): 3,000 zlib streams, whole, split, cut short,
@@ -50373,7 +50341,7 @@ uint32 swvInflater_Feed(const uint8 *data,uint32 length,SwvInflater **pInflater)
       err = inflate(stream,2);   /* Z_SYNC_FLUSH */
       produced = 0x400 - stream->avail_out;
       if (produced != 0)
-        fed = FUN_0102e968((int *)inflater->sink,produced,(uint32)inflater->output);
+        fed = swvSink_Write((uint8 *)inflater->sink,produced,inflater->output);
     } while (fed != 0 && err == 0 && stream->avail_out == 0);
     if (fed != 0 && err != 0 && err != 1 && (err != -5 || stream->avail_out != 0x400))
       fed = 0;   /* not Z_OK, Z_STREAM_END or a Z_BUF_ERROR with nothing left to do */
@@ -52848,13 +52816,13 @@ int32 swvTransformable_PreRotate(ISwerveObject *po,const uint32 *angleAxis)
 
 /* ==== 0x0103C450  (file offset 0x3C450)  swvTransformable_Scale ====================================== */
 /* JSR-184 1.1, Transformable.scale: ISwerveObject slot 25 (+0x64) of every Transformable (Node's and
-   Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.Scale): in an
-   error frame, each of xyz[0 .. 2] checked (swv_CheckFloat: -1001 for NaN, an infinity or a denormal)
-   into a zeroed stack vector, then FUN_0101d974 (the scale multiplied by the vector, unless each
-   component is within about 1.5e-5 of 1; Ghidra had given it two parameters it does not take)(the
-   native Transformable's (po->pNative, less 4 when not NUL), the vector). Returns 0, or on an error its
-   result code (swv_ErrorToResult). Evidence: 0x0103c450 - 0x0103c4e4 (the three `str r0, [sp, #4..0xc]`
-   with 0, `bl 0x0102ed04` on [r4], [r4, #4], [r4, #8], `add r1, sp, #4` / `bl 0x0101d974`). */
+   Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.Scale): in an error
+   frame, each of xyz[0 .. 2] checked (swv_CheckFloat: -1001 for NaN, an infinity or a denormal) into a
+   zeroed stack vector, then swvTransformable_ScaleValue (the scale multiplied by the vector, unless each
+   component is within about 1.5e-5 of 1)(the native Transformable's (po->pNative, less 4 when not NUL),
+   the vector). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103c450 -
+   0x0103c4e4 (the three `str r0, [sp, #4..0xc]` with 0, `bl 0x0102ed04` on [r4], [r4, #4], [r4, #8], `add
+   r1, sp, #4` / `bl 0x0101d974`). */
 int32 swvTransformable_Scale(ISwerveObject *po,const uint32 *xyz)
 
 {
@@ -52876,7 +52844,7 @@ int32 swvTransformable_Scale(ISwerveObject *po,const uint32 *xyz)
     vector[0] = swv_CheckFloat(xyz[0]);
     vector[1] = swv_CheckFloat(xyz[1]);
     vector[2] = swv_CheckFloat(xyz[2]);
-    FUN_0101d974((int *)transformable,(undefined4 *)vector);
+    swvTransformable_ScaleValue(transformable,vector);
     swv_TryPop();
   }
   else
@@ -52974,14 +52942,14 @@ int32 swvTransformable_SetScale(ISwerveObject *po,const uint32 *xyz)
 
 /* ==== 0x0103C680  (file offset 0x3C680)  swvTransformable_SetTransform =============================== */
 /* JSR-184 1.1, Transformable.setTransform: ISwerveObject slot 30 (+0x78) of every Transformable (Node's
-   and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h
-   SwerveTransformableVtbl.SetTransform): in an error frame, FUN_01023944(the native Transformable's
-   (po->pNative, less 4 when not NUL), the native Transform or NULL): NULL sets the identity (the spec:
-   "If transform is null, the identity matrix is set"); a non-affine matrix (its classification without
-   bit 2) is refused with -1301 (IllegalArgumentException) unless the object is a Texture2D (type 17):
-   the spec's Node rule that the bottom row be 0 0 0 1. Returns 0, or on an error its result code
-   (swv_ErrorToResult). Evidence: 0x0103c680 - 0x0103c6e8 (`subne r0, r0, #4`, `movs r1, r5` / `ldrne
-   r1, [r5, #4]` / `subne r1, r1, #4`, no NULL check, `bl 0x01023944`). */
+   and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.SetTransform):
+   in an error frame, swvTransformable_SetTransformValue(the native Transformable's (po->pNative, less 4
+   when not NUL), the native Transform or NULL): NULL sets the identity (the spec: "If transform is null,
+   the identity matrix is set"); a non-affine matrix (its classification without bit 2) is refused with
+   -1301 (IllegalArgumentException) unless the object is a Texture2D (type 17): the spec's Node rule that
+   the bottom row be 0 0 0 1. Returns 0, or on an error its result code (swv_ErrorToResult). Evidence:
+   0x0103c680 - 0x0103c6e8 (`subne r0, r0, #4`, `movs r1, r5` / `ldrne r1, [r5, #4]` / `subne r1, r1, #4`,
+   no NULL check, `bl 0x01023944`). */
 int32 swvTransformable_SetTransform(ISwerveObject *po,ISwerveObject *pTransform)
 
 {
@@ -53000,7 +52968,7 @@ int32 swvTransformable_SetTransform(ISwerveObject *po,ISwerveObject *pTransform)
     transform = pTransform != NULL ? (uint8 *)pTransform->pNative : NULL;
     if (transform != NULL)
       transform -= 4;
-    FUN_01023944((int *)transformable,(int)transform);
+    swvTransformable_SetTransformValue(transformable,transform);
     swv_TryPop();
   }
   else
@@ -53047,14 +53015,14 @@ int32 swvTransformable_SetTranslation(ISwerveObject *po,const uint32 *xyz)
 }
 
 /* ==== 0x0103C784  (file offset 0x3C784)  swvTransformable_Translate ================================== */
-/* JSR-184 1.1, Transformable.translate: ISwerveObject slot 24 (+0x60) of every Transformable (Node's
-   and Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.Translate):
-   in an error frame, each of xyz[0 .. 2] checked (swv_CheckFloat: -1001 for NaN, an infinity or a
-   denormal) into a zeroed stack vector, then FUN_01025c8c (the vector added to the translation, unless
+/* JSR-184 1.1, Transformable.translate: ISwerveObject slot 24 (+0x60) of every Transformable (Node's and
+   Texture2D's vtables, swv_InitVtbl_Transformable; kh_types.h SwerveTransformableVtbl.Translate): in an
+   error frame, each of xyz[0 .. 2] checked (swv_CheckFloat: -1001 for NaN, an infinity or a denormal) into
+   a zeroed stack vector, then swvTransformable_TranslateValue (the vector added to the translation, unless
    each component is within about 1.5e-5 of 0)(the native Transformable's (po->pNative, less 4 when not
-   NUL), the vector). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence:
-   0x0103c784 - 0x0103c818 (the three `str r0, [sp, #4..0xc]` with 0, `bl 0x0102ed04` on [r4], [r4, #4],
-   [r4, #8], `add r1, sp, #4` / `bl 0x01025c8c`). */
+   NUL), the vector). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103c784 -
+   0x0103c818 (the three `str r0, [sp, #4..0xc]` with 0, `bl 0x0102ed04` on [r4], [r4, #4], [r4, #8], `add
+   r1, sp, #4` / `bl 0x01025c8c`). */
 int32 swvTransformable_Translate(ISwerveObject *po,const uint32 *xyz)
 
 {
@@ -53076,7 +53044,7 @@ int32 swvTransformable_Translate(ISwerveObject *po,const uint32 *xyz)
     vector[0] = swv_CheckFloat(xyz[0]);
     vector[1] = swv_CheckFloat(xyz[1]);
     vector[2] = swv_CheckFloat(xyz[2]);
-    FUN_01025c8c((int *)transformable,(uint *)vector);
+    swvTransformable_TranslateValue(transformable,vector);
     swv_TryPop();
   }
   else

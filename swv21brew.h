@@ -807,7 +807,7 @@ void swvGraphics3D_BindTargetDefaults(uint8 *graphics);   /* 0x0101D864 GUESS: n
 void swvM3GRecord_Reset(uint8 *record,int32 length);   /* 0x0101D8C8 GUESS: name, see swv21brew.c */
 void swvM3GRecord_Begin(uint8 *record,int32 length,uint8 *objects,uint8 *referenced);   /* 0x0101D8E8 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvM3GReader_SetExternalReference(uint8 *reader,uint8 *object);   /* 0x0101D8F4 no Ghidra function; GUESS: name, see swv21brew.c */
-void FUN_0101d974(int *param_1,undefined4 *param_2);
+void swvTransformable_ScaleValue(uint8 *transformable,const uint32 *vector);   /* 0x0101D974 JSR-184 1.1, see swv21brew.c */
 void swv_Matrix4ScaleUniform(uint32 *matrix,uint32 scale);   /* 0x0101DA48 GUESS: name, see swv21brew.c */
 void swv_Matrix4Scale(uint32 *matrix,uint32 sx,uint32 sy,uint32 sz);   /* 0x0101DA90 GUESS: name, see swv21brew.c */
 uint32 swvRandom_Hash(uint8 *image,uint32 seed);   /* 0x0101DBCC GUESS: name, see swv21brew.c */
@@ -852,7 +852,7 @@ void swvRenderer_InterpolateClipVertex(uint8 *vertex,const uint8 *from,const uin
 void swvMaterial_SetColorValue(uint8 *material,uint32 targets,uint32 argb);   /* 0x01020948 GUESS: name, see swv21brew.c */
 void swvLight_SetColorValue(uint8 *light,uint32 color);   /* 0x01020998 no Ghidra function; JSR-184 1.1, see swv21brew.c */
 void swvVertexBuffer_SetColorsValue(uint8 *buffer,uint8 *colors);   /* 0x010209AC JSR-184 1.1, see swv21brew.c */
-void FUN_01020a28(int param_1,int param_2);
+void swvRaster_SetCompositingMode(uint8 *raster,const uint8 *mode);   /* 0x01020A28 GUESS: name, see swv21brew.c */
 void swvAnimationTrack_SetControllerValue(uint8 *track,uint8 *controller);   /* 0x01020B34 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvGraphics3D_SetClip(uint8 *graphics,int32 x,int32 y,int32 width,int32 height);   /* 0x01020B64 GUESS: name, see swv21brew.c */
 void swvSprite3D_SetCropValue(uint8 *sprite,int32 x,int32 y,int32 width,int32 height);   /* 0x01020BCC JSR-184 1.1, see swv21brew.c */
@@ -862,7 +862,7 @@ void swvVertexArray_SetComponent(uint8 *array,int32 vertex,int32 component,int32
 void swvAppearance_SetCompositingModeValue(uint8 *appearance,uint8 *mode);   /* 0x010209F8 no Ghidra function; GUESS: name, see swv21brew.c */
 void swvAppearance_SetFogValue(uint8 *appearance,uint8 *fog);   /* 0x01020C90 GUESS: name, see swv21brew.c */
 void swvRaster_SetFog(uint8 *raster,const uint8 *fog);   /* 0x01020CC0 GUESS: name, see swv21brew.c */
-void swvTransformable_SetTransformValue(uint8 *transformable,const uint32 *matrix);   /* 0x01020D0C JSR-184 1.1, see swv21brew.c */
+void swvTransformable_SetMatrix(uint8 *transformable,const uint32 *matrix);   /* 0x01020D0C GUESS: name, see swv21brew.c */
 void swvCamera_SetGenericValue(uint8 *camera,const uint8 *transform);   /* 0x01020DA0 JSR-184 1.1, see swv21brew.c */
 void swv_RasterTriangleGradients(uint8 *raster);   /* 0x01020DEC GUESS: name, see swv21brew.c */
 void swvGraphics3D_SetTargetHintsValue(uint8 *graphics,int32 depthBuffer,int32 hints);   /* 0x01021A78 GUESS: name, see swv21brew.c */
@@ -923,7 +923,7 @@ int32 swvRendererLight_Prepare(uint8 *light,const uint8 *material,uint32 mode,ui
 void swvVertexBuffer_SetTexCoordsValue(uint8 *buffer,uint32 index,uint8 *texCoords,uint32 scale,int32 length,const uint32 *bias);   /* 0x0102358C JSR-184 1.1, see swv21brew.c */
 void swvAppearance_SetTextureValue(uint8 *appearance,uint32 index,uint8 *texture);   /* 0x01023678 GUESS: name, see swv21brew.c */
 void swvRaster_SetTexture(uint8 *raster,int32 unit,const uint8 *texture,uint32 mode);   /* 0x010236C4 GUESS: name, see swv21brew.c */
-void FUN_01023944(int *param_1,int param_2);
+void swvTransformable_SetTransformValue(uint8 *transformable,const uint8 *transform);   /* 0x01023944 JSR-184 1.1, see swv21brew.c */
 void swvTransformable_SetTranslationValue(uint8 *transformable,const uint32 *vector);   /* 0x010239A4 JSR-184 1.1, see swv21brew.c */
 void swvObject3D_SetUserParameterValue(uint8 *object,int32 id,int32 length,const uint8 *data);   /* 0x010239FC GUESS: name, see swv21brew.c */
 void swvKeyframeSequence_SetValidRangeValue(SwvKeyframeSequence *sequence,int32 first,int32 last);   /* 0x01023AF0 JSR-184 1.1, see swv21brew.c */
@@ -967,7 +967,7 @@ void swvVertexArray_TransformRange(const uint8 *array,int32 first,int32 end,cons
 void swvTransform_TransformArrayValue(uint8 *transform,uint8 *vertexArray,int32 outLength,uint32 *out,int32 w);   /* 0x01025A50 JSR-184 1.1, see swv21brew.c */
 void swvTransform_TransformVectorValue(uint8 *transform,int32 length,uint32 *vectors);   /* 0x01025B30 JSR-184 1.1, see swv21brew.c */
 void swvImage2D_ConvertPixel(const uint8 *pixel,int32 format,uint16 *colour,uint8 *alpha);   /* 0x01025BC4 GUESS: name, see swv21brew.c */
-void FUN_01025c8c(int *param_1,uint *param_2);
+void swvTransformable_TranslateValue(uint8 *transformable,const uint32 *vector);   /* 0x01025C8C JSR-184 1.1, see swv21brew.c */
 void swv_Matrix4TranslateVector(uint32 *matrix,const uint32 *vector);   /* 0x01025D30 GUESS: name, see swv21brew.c */
 void swv_Matrix4Translate(uint32 *matrix,uint32 tx,uint32 ty,uint32 tz);   /* 0x01025D38 GUESS: name, see swv21brew.c */
 int32 swvTransform_TransposeValue(uint8 *transform);   /* 0x01025E20, no Ghidra function; GUESS: name, see swv21brew.c */
@@ -1211,7 +1211,7 @@ int32 swvCompositingMode_SetDepthOffset(ISwerveObject *po,uint32 factor,uint32 u
 void swvCompositingMode_SetDepthTestEnable(ISwerveObject *po,int32 enable);   /* 0x0102E828 JSR-184 1.1, see swv21brew.c */
 void swvCompositingMode_SetDepthWriteEnable(ISwerveObject *po,int32 enable);   /* 0x0102E844 JSR-184 1.1, see swv21brew.c */
 uint32 crc32(uint32 crc,const uint8 *buf,uint32 len);   /* 0x0102E860 zlib 1.1.4, see swv21brew.c */
-bool FUN_0102e968(int *param_1,undefined4 param_2,undefined4 param_3);
+int32 swvSink_Write(uint8 *sink,uint32 count,const uint8 *buffer);   /* 0x0102E968 GUESS: name, see swv21brew.c */
 void swvFog_GetColor(int param_1,uint *param_2);   /* 0x0102EA40 JSR-184 1.1, see swv21brew.c */
 void swvFog_GetDensity(int param_1,undefined4 *param_2);   /* 0x0102EA5C JSR-184 1.1, see swv21brew.c */
 void swvFog_GetFarDistance(int param_1,undefined4 *param_2);   /* 0x0102EA74 JSR-184 1.1, see swv21brew.c */

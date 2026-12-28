@@ -978,7 +978,7 @@ typedef struct internal_state {
 /* ---- the engine's inflater ('ZLIB') ---------------------------------------------------------------
  * 1036 bytes (helper_malloc), made by swvInflater_Open, fed by swvInflater_Feed, torn down by
  * swvInflater_Close; the zlib section reader keeps its pointer at +8. tag: FOUR_CHARACTER_TAG_ZLIB, the
- * only kind; sink: the object the inflated bytes go to (FUN_0102e968, the sink's slot +0x18); stream:
+ * only kind; sink: the object the inflated bytes go to (swvSink_Write, the sink's slot +0x18); stream:
  * zlib's z_stream (helper_malloc, 0x38 bytes); output: each inflate round's output. */
 typedef struct SwvInflater {
     uint32    tag;            /* +0x000 */
