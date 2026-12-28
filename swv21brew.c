@@ -12525,7 +12525,8 @@ int32 *swvVertexStage_Normal(uint8 *stage,int32 index)
    the inner loop `bl 0x0100f4dc` / `bl 0x010296e8` / `bl 0x0101da48` / `bl 0x01027970` / `cmp r7, #2` /
    `blt`, `str sl, [r5, #0x2c]` / `str sl, [r5, #0x1c]` / `str r1, [r5, #0x3c]` / `str sl, [r5, #0xc]`, `bl
    0x0101d674`, `str sl, [r4, #0xf4]`). Verified against the binary under emulation (unicorn, callees
-   stubbed): 3,000 cases with the others of its round, the same. */
+   stubbed): 3,000 cases with the others of its round, the same. Its 0xffff end-of-set path too: 3,000 more
+   cases with swvSkinnedMesh_BoneMatrix stubbed, the same. */
 uint32 *swvSkinnedMesh_BoneSetMatrix(uint8 *mesh,int32 set)
 
 {
