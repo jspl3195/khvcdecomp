@@ -32,7 +32,7 @@ int AEEMod_Load(IShell *pIShell,AEEHelperFuncs *ph,IModule **ppMod)
 /* GUESS: name (the routine is certain: the ARM C library's 64-bit multiply, _ll_mul, with a 32-bit
    signed second operand). a (aLow, aHigh in r0:r1) times b (r2) sign-extended to 64 bits (mov r3, r2,
    asr #32), the low 64 bits of the product (the binary's tail jump to ll_mul at 0x0100002c). The
-   callers (FUN_01018460, FUN_0101e534) use it for 16.16 fixed-point products, x * K >> 16, taking the
+   caller (swvProceduralImage_Generate) uses it for 16.16 fixed-point products, x * K >> 16, taking the
    result's middle word. */
 int64 ll_mul_int(uint32 aLow,int32 aHigh,int32 b)
 
@@ -11616,8 +11616,7 @@ uint8 *swvObject3D_FindValue(uint8 *object,int32 userId)
    no product overflows 32 bits), then colour = factor * colour >> 8. Evidence: 0x0100efe4 - 0x0100f028
    (`asr #8`, `cmp` / `movgt` 0x40000, `cmn` / `ldrlt` COLOUR_SCALE_MIN, a `mul` / `asr #8` / `str` for
    each word). Used by the light terms (a light's colour by its intensity and attenuation, before
-   swv_ColourModulate and swv_ColourAdd) and by FUN_01018460 (7 calls in all; FUN_0101e534's listing
-   repeats FUN_01018460's three, a merged tail). */
+   swv_ColourModulate and swv_ColourAdd) and by swvProceduralImage_Generate (three calls a pixel). */
 void swv_ColourScale(int32 *colour,int32 factor)
 
 {
@@ -12137,7 +12136,7 @@ int32 swvImage2D_StorageFormat(const uint8 *image)
 /* ==== 0x0100F714  (file offset 0x0F714)  swvImage2D_Height =========================================== */
 /* GUESS: name. A native Image2D's height (+0x38; its width is swvImage2D_Width, +0x34). Evidence:
    0x0100f714 - 0x0100f718 (`ldr r0, [r0, #0x38]` / `bx lr`); its callers take width * height
-   (swvDepthImage_InitEmptyValue) or check both against 1 << +0x54 / +0x58 (FUN_01018460).
+   (swvDepthImage_InitEmptyValue) or check both against 1 << +0x54 / +0x58 (swvProceduralImage_Generate).
    swvProceduralImage_Height calls it after bringing the image up to date. */
 int32 swvImage2D_Height(const uint8 *image)
 
@@ -12147,13 +12146,14 @@ int32 swvImage2D_Height(const uint8 *image)
 
 /* ==== 0x0100F71C  (file offset 0x0F71C)  swvProceduralImage_Height =================================== */
 /* GUESS: name. The ProceduralImage's engine vtable +0x28 (its first table 0x0100206C; Image2D's and
-   DepthImage's is swvImage2D_Height; nothing calls it directly): FUN_01018460 (GUESS: the image made up to
-   date) on the image first (Ghidra had dropped the argument: r0 is the image, kept in r4), then the height
-   (swvImage2D_Height, a tail jump in the binary: 0x0100f730). Evidence: 0x0100f71c - 0x0100f730. */
+   DepthImage's is swvImage2D_Height; nothing calls it directly): swvProceduralImage_Generate (the image
+   filled when due) on the image first (Ghidra had dropped the argument: r0 is the image, kept in r4), then
+   the height (swvImage2D_Height, a tail jump in the binary: 0x0100f730). Evidence: 0x0100f71c -
+   0x0100f730. */
 int32 swvProceduralImage_Height(uint8 *image)
 
 {
-  FUN_01018460((int)image);
+  swvProceduralImage_Generate(image);
   return swvImage2D_Height(image);
 }
 
@@ -12738,7 +12738,7 @@ int32 swvImage2D_ColourStride(const uint8 *image)
    comes out as 0xff, not 0; the callers pass colours in range), then (r >> 3) << 11 | (g >> 2) << 5 |
    b >> 3. Evidence: 0x01010008 - 0x01010080 (`add #0x80` / `sub rN, rN, rM, asr #8` for each, `orr` /
    `cmp #0xff` / `bls` past the clamp, `cmp #0x100` / `movcs #0xff`). The inverse of swv_ColourFromRGB.
-   Used by the Background clear swvRenderer_ClearBackground and FUN_01018460. */
+   Used by the Background clear swvRenderer_ClearBackground and swvProceduralImage_Generate. */
 uint32 swv_ColourToRGB565(const int32 *colour)
 
 {
@@ -13910,13 +13910,13 @@ int32 swvImage2D_Width(const uint8 *image)
 
 /* ==== 0x01011968  (file offset 0x11968)  swvProceduralImage_Width ==================================== */
 /* GUESS: name. The ProceduralImage's engine vtable +0x24 (its first table 0x0100206C; Image2D's and
-   DepthImage's is swvImage2D_Width): FUN_01018460 (GUESS: the image made up to date) on the image first
-   (Ghidra had dropped the argument), then the width (swvImage2D_Width, a tail jump in the binary:
+   DepthImage's is swvImage2D_Width): swvProceduralImage_Generate (the image filled when due) on the image
+   first (Ghidra had dropped the argument), then the width (swvImage2D_Width, a tail jump in the binary:
    0x0101197c). Evidence: 0x01011968 - 0x0101197c. */
 int32 swvProceduralImage_Width(uint8 *image)
 
 {
-  FUN_01018460((int)image);
+  swvProceduralImage_Generate(image);
   return swvImage2D_Width(image);
 }
 
@@ -14226,13 +14226,13 @@ uint8 *swvImage2D_Indices(const uint8 *image)
 
 /* ==== 0x01011BE4  (file offset 0x11BE4)  swvProceduralImage_Indices ================================== */
 /* GUESS: name. The ProceduralImage's engine vtable +0x30 (its first table 0x0100206C; Image2D's and
-   DepthImage's is swvImage2D_Indices; nothing calls it directly): FUN_01018460 (GUESS: the image made up
-   to date) on the image first (Ghidra had dropped the argument: r0 is the image, kept in r4), then
+   DepthImage's is swvImage2D_Indices; nothing calls it directly): swvProceduralImage_Generate (the image
+   filled when due) on the image first (Ghidra had dropped the argument: r0 is the image, kept in r4), then
    swvImage2D_Indices (a tail jump in the binary: 0x01011bf8). Evidence: 0x01011be4 - 0x01011bf8. */
 uint8 *swvProceduralImage_Indices(uint8 *image)
 
 {
-  FUN_01018460((int)image);
+  swvProceduralImage_Generate(image);
   return swvImage2D_Indices(image);
 }
 
@@ -18752,14 +18752,14 @@ void swvCleanupFrame_Push(uint8 *frame,int32 object)
 
 /* ==== 0x010181B4  (file offset 0x181B4)  swvRandom_Next ============================================== */
 /* GUESS: name. The next 16-bit random number of the generator generator (a 0xc-byte engine object,
-   swvRandom_Construct: +0 its vtable, +4 the seed, +8 the state): state = state * 1664525 +
-   1013904223 (mod 2^32), stored back; returns its low 16 bits. The multiplier and increment are the quick
-   generator of Numerical Recipes in C, 2nd ed., ch. 7.1 (ranqd1). The procedural Image2D (swv_types.h,
-   Image2D) has one at +0x48, seeded 0x31417926 by its constructor swvProceduralImage_Construct;
-   FUN_01018460 and FUN_0101e534 reset the state from the seed (+0x4c to +0x50) before each fill, so an
-   image always gets the same noise, and take three numbers a point (less their mean) as the colour jitter.
-   Evidence: 0x010181b4 - 0x010181d4 (`ldr r1, [r0, #8]`, `mul r1, r2, r1` / `add r1, r1, r2` with the
-   words at 0x010181d8 / 0x010181dc, `str r1, [r0, #8]`, `lsl r0, r1, #0x10` / `lsr r0, r0, #0x10`). */
+   swvRandom_Construct: +0 its vtable, +4 the seed, +8 the state): state = state * 1664525 + 1013904223
+   (mod 2^32), stored back; returns its low 16 bits. The multiplier and increment are the quick generator
+   of Numerical Recipes in C, 2nd ed., ch. 7.1 (ranqd1). The procedural Image2D (swv_types.h, Image2D) has
+   one at +0x48, seeded 0x31417926 by its constructor swvProceduralImage_Construct;
+   swvProceduralImage_Generate resets the state from the seed (+0x4c to +0x50) before each fill, so an
+   image always gets the same noise, and takes three numbers a point (less their mean) as the colour
+   jitter. Evidence: 0x010181b4 - 0x010181d4 (`ldr r1, [r0, #8]`, `mul r1, r2, r1` / `add r1, r1, r2` with
+   the words at 0x010181d8 / 0x010181dc, `str r1, [r0, #8]`, `lsl r0, r1, #0x10` / `lsr r0, r0, #0x10`). */
 uint32 swvRandom_Next(uint8 *generator)
 
 {
@@ -18880,617 +18880,454 @@ void swvTransformable_UpdateComposite(uint8 *transformable)
   transformable[0x1c] &= 0xfe;
 }
 
-/* ==== 0x01018460  (file offset 0x18460)  FUN_01018460 ================================================ */
-/* GUESS (not yet rewritten): brings an Image2D (param_1) up to date before its size is read
-   (swvProceduralImage_Width / _Height / _Indices, the ProceduralImage's engine vtable +0x24 / +0x28 /
-   +0x30, call it first; GUESS: its texture copy, made a power of two in
-   each size, +0x54 / +0x58 the log2 of the width and height, swvImage2D_Resize when they differ, and its
-   levels). On the way it uses swv_ColourScale three times: two colours scaled by the same factor
-   and each added to a colour (swv_ColourAdd), the second blended with the first (swv_ColourSubtract),
-   scaled by a 0 .. 1.0 weight (clamped) and added to it, the result packed to RGB565
-   (swv_ColourToRGB565). */
-void FUN_01018460(int param_1)
+/* ==== 0x01018460  (file offset 0x18460)  swvProceduralImage_Generate ================================= */
+/* GUESS: name. Fills the procedural image (swv_types.h, Image2D) when its fill is due (+0x194) and it is
+   not frozen (+0x190 clear); its callers: the ProceduralImage's width, height and pixels
+   (swvProceduralImage_Width / _Height / _Indices) and its reader swvM3G_ReadProceduralImage. With a size
+   (log2 +0x54 / +0x58) above 0 it: makes a work grid of 1 << (+0x54 + +0x58) 16.16 words (a fixed array,
+   swv_New_2 and its constructors inline, vtable 0x01001EFC, on the cleanup stack: swv_CleanupStack /
+   swvCleanupStack_Push); resets the generator (+0x50 from the seed +0x4c); sizes the image 1 << +0x54 by 1
+   << +0x58 (swvImage2D_Resize) when it differs; and fills the grid with a midpoint-displacement fractal
+   (GUESS: the square step of Fournier, Fussell and Carpenter, 1982): the edges of the longer side zeroed
+   first, then each square level's two edge midpoints and centre the mean of their corners (wrapping) plus
+   three noise values (swvRandom_Next, less their mean: times 0x5555, a third), the noise's amplitude (1.0)
+   halved each level finer than the larger size >> +0x5c and the coarser levels plain noise; the largest
+   |value| makes the scale 0.49 / it (0x7d710000, swv_SafeDivide64). Then, for each pixel, 16 features into
+   values[] (16.16; those its weight mask uses): 0 / 1 the position over the size, 2 / 3 the position
+   warped by the curves +0x70 / +0x88 (swvProceduralImageArray_Evaluate), 4 / 5 the sample point the noise
+   moves by the turbulence (+0x60), 6 / 7 the place in its cell (1 << +0x68 by 1 << +0x6c; the pattern
+   +0x64: 2 bricks, 3 a checkerboard turned in odd cells, 4 offset cells split in three, times 0xd79 for
+   the y, 5 rings, else plain cells), 8 the distance from the cell's centre (swv_FixedSqrt, times 0xb505: 1
+   / sqrt 2), 9 the cell distance (the larger of |dx| and |dy|, swv_abs; the ring's fraction; for 4, times
+   0x1746 past a slope), 10 the angle (swv_FixedAtan2, times 0x28be: a fraction of a turn), 11 / 12 / 13
+   the scaled noise at the cell, the sample point and its mirror, 14 / 15 a hash (swvRandom_Hash) of the
+   cell's and the pixel's noise. Features 0 - 13 weighted by +0xe0[] and +0x120[] (over the sums of their
+   |weight|, swv_FixedReciprocal) and shaped by the curves +0xa0 / +0xb8
+   (swvProceduralImageArray_EvaluateClamped) give two factors, 14 and 15 added after, clamped to 0 .. 1.0;
+   the first blends each colour pair (swv_ColourScale, swv_ColourAdd: +0x16c to +0x160, +0x184 to +0x178),
+   the second the two results (swv_ColourSubtract), stored as RGB565 (swv_ColourToRGB565) bottom row first
+   into the pixels (+0x20 + +0x30). Last the grid off the cleanup stack (swvCleanupStack_Pop) and destroyed
+   (its engine vtable +0, swvFixedArray_Destroy, deleting). Clears the fill due either way. Returns
+   nothing. Evidence: 0x01018460 - 0x01019568 (`ldr r0, [r0, #0x194]` / `beq`, `ldr r0, [r4, #0x190]` /
+   `bne`, `lsl r0, r6, r0` / `bl 0x0102cbe0`, the three vtable stores, `bl 0x0100f8e8` / `bl 0x0101807c`,
+   `bl 0x01023174`, `bl 0x01023184`, the loops 0x010185c8 and 0x0101860c, the levels 0x01018678 -
+   0x01018900 with three `bl 0x010181b4` and `bl 0x01000028` with 0x5555, `bl 0x0102ed54` with 0x7d710000,
+   `bl 0x010272c0` twice, the weight sums `bl 0x0102edb4` / `bl 0x0102f080`, `ldr r0, [0x0101928c]`
+   (0x4fc0), `addls pc, pc, r0, lsl #2` on +0x64, the mask tests 0x4000, 0x800, 0x100, 0x400, 0x8000,
+   0x1000, 0x2000, the two weighted loops, `bl 0x010268b4` twice, the clamps, `bl 0x0100efe4` / `bl
+   0x0102793c` / `bl 0x01010008` / `strh r0, [r1]`, `bl 0x0101715c` / `blxne r2`, `str r7, [r4, #0x194]`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 4,500 cases, the same. */
+void swvProceduralImage_Generate(uint8 *image)
 
 {
-  longlong lVar1;
-  undefined2 uVar2;
-  int iVar3;
-  int *piVar4;
-  undefined4 uVar5;
-  int iVar6;
-  int iVar7;
-  int iVar8;
-  uint uVar9;
-  int iVar10;
-  int iVar11;
-  uint uVar12;
-  uint uVar13;
-  uint uVar14;
-  int iVar15;
-  uint uVar16;
-  uint uVar17;
-  bool bVar18;
-  int64 uVar19;   /* ll_mul_int's results: x * K, the middle word is x * K >> 16 */
-  int local_164;
-  undefined4 uStack_160;
-  uint local_15c;
-  int local_158;
-  int local_154;
-  uint local_150;
-  uint local_14c;
-  int local_148;
-  uint local_144;
-  uint local_140;
-  int local_13c;
-  int local_138;
-  int local_134;
-  int local_130;
-  int local_12c;
-  int local_128;
-  int local_124;
-  int local_120;
-  int local_11c;
-  int local_118;
-  int local_114;
-  int local_110;
-  int local_10c;
-  int local_108 [14];
-  undefined4 local_d0;
-  undefined4 local_cc;
-  uint local_c8;
-  uint local_c4;
-  uint local_c0;
-  int local_bc;
-  int local_b8;
-  int local_b4;
-  uint local_b0;
-  uint local_ac;
-  int local_a8;
-  int local_a4;
-  uint local_a0;
-  int local_9c;
-  int local_98;
-  int local_94;
-  int local_90;
-  int local_8c;
-  int local_88;
-  int local_84;
-  int local_80;
-  int local_7c;
-  int local_78;
-  int local_74;
-  int local_70;
-  uint local_6c;
-  int local_68;
-  int local_64;
-  int local_60;
-  int local_5c;
-  int local_58;
-  int local_54;
-  int local_50;
-  int local_4c;
-  uint local_48;
-  int local_44;
-  uint local_40;
-  int local_3c;
-  int local_38;
-  int local_34;
-  int local_30;
-  uint local_2c;
-  uint local_28;
-  
-  if ((*(int *)(param_1 + 0x194) != 0) && (*(int *)(param_1 + 400) == 0)) {
-    iVar10 = *(int *)(param_1 + 0x54);
-    iVar3 = iVar10;
-    iVar6 = 0;
-    if (0 < iVar10) {
-      iVar3 = *(int *)(param_1 + 0x58);
-      iVar6 = iVar3;
+  uint8 *grid;
+  int32 *items;
+  uint16 *pixels;
+  int32 values[16];
+  int32 rangeA[3];
+  int32 rangeB[3];
+  int32 colourA[3];
+  int32 colourB[3];
+  int64 product;
+  int32 count;
+  int32 width;
+  int32 height;
+  int32 limit;
+  int32 amplitude;
+  int32 peak;
+  int32 scale;
+  int32 step;
+  int32 rows;
+  int32 half;
+  int32 x;
+  int32 y;
+  int32 nextX;
+  int32 row;
+  int32 middleRow;
+  int32 nextRow;
+  int32 a;
+  int32 b;
+  int32 c;
+  int32 mean;
+  int32 cellWidth;
+  int32 cellHeight;
+  int32 sum0;
+  int32 sum1;
+  int32 inverse0;
+  int32 inverse1;
+  int32 total0;
+  int32 total1;
+  uint32 mask;
+  int32 inverseCellWidth;
+  int32 inverseCellHeight;
+  int32 inverseWidth;
+  int32 inverseHeight;
+  int32 index;
+  int32 noiseX;
+  int32 noiseY;
+  int32 px;
+  int32 py;
+  int32 sample;
+  int32 mode;
+  int32 odd;
+  int32 cellRow;
+  int32 cellX;
+  int32 cellY;
+  int32 offsetX;
+  int32 offsetY;
+  int32 centreX;
+  int32 centreY;
+  int32 dx;
+  int32 dy;
+  int32 distance;
+  int32 ring;
+  int32 reciprocal;
+  int32 factor;
+  int32 blend0;
+  int32 blend1;
+  int32 i;
+
+  if (*(int32 *)(image + 0x194) == 0 || *(int32 *)(image + 0x190) != 0)
+    return;
+  if (*(int32 *)(image + 0x54) > 0 && *(int32 *)(image + 0x58) > 0) {
+    count = 1 << (*(int32 *)(image + 0x54) + *(int32 *)(image + 0x58));
+    grid = (uint8 *)swv_New_2(0x10);
+    if (grid != NULL) {
+      *(uint32 *)grid = DATA_AT_0100203C_OFFSET_6 + 0x10184c8;
+      *(uint32 *)grid = DATA_AT_01001EAC_OFFSET_3 + 0x10184d4;
+      *(int32 *)(grid + 4) = 0;
+      *(int32 *)(grid + 8) = 0;
+      *(uint32 *)grid = DATA_AT_01001EFC_OFFSET_4 + 0x10184e8;
+      *(int32 *)(grid + 0xc) = 0;
+      swvCleanupStack_Push(swv_CleanupStack(),(int32)grid);
     }
-    if (0 < iVar3) {
-      local_94 = 1 << (iVar10 + iVar6 & 0xffU);
-      piVar4 = (int *)swv_New_2(0x10);
-      if (piVar4 != (int *)0x0) {
-        *piVar4 = DATA_AT_0100203C_OFFSET_6 + 0x10184c8;
-        *piVar4 = DATA_AT_01001EAC_OFFSET_3 + 0x10184d4;
-        piVar4[1] = 0;
-        iVar3 = WORD_HEXADECIMAL_FFFE9A14;
-        piVar4[2] = 0;
-        *piVar4 = iVar3 + 0x10184e8;
-        piVar4[3] = 0;
-        uVar5 = (undefined4)swv_CleanupStack();
-        swvCleanupStack_Push((uint8 *)uVar5,piVar4);
-      }
-      *(undefined4 *)(param_1 + 0x50) = *(undefined4 *)(param_1 + 0x4c);
-      iVar3 = swvImage2D_Width((uint8 *)param_1);
-      if ((iVar3 != 1 << (*(uint *)(param_1 + 0x54) & 0xff)) ||
-         (iVar3 = swvImage2D_Height((uint8 *)param_1), iVar3 != 1 << (*(uint *)(param_1 + 0x58) & 0xff))) {
-        swvImage2D_Resize((uint8 *)param_1,1 << (*(uint *)(param_1 + 0x54) & 0xff),
-                          1 << (*(uint *)(param_1 + 0x58) & 0xff));
-      }
-      if (*(int *)(param_1 + 0x30) == -1) {
-        local_98 = 0;
-      }
-      else {
-        local_98 = *(int *)(param_1 + 0x20) + *(int *)(param_1 + 0x30);
-      }
-      swvArray_SetCount((uint8 *)piVar4,local_94);
-      *(undefined4 *)piVar4[1] = 0;
-      iVar3 = 0;
-      iVar6 = swvImage2D_Width((uint8 *)param_1);
-      local_9c = swvImage2D_Height((uint8 *)param_1);
-      local_a8 = local_9c;
-      if (local_9c < iVar6) {
-        local_a8 = iVar6;
-      }
-      iVar10 = 0x10000;
-      local_a8 = local_a8 >> (*(uint *)(param_1 + 0x5c) & 0xff);
-      iVar8 = iVar6;
-      while (iVar15 = iVar8, iVar8 = local_9c, local_9c < iVar15) {
-        if (iVar15 < local_a8) {
-          iVar10 = iVar10 >> 1;
-        }
-        for (iVar7 = 0; iVar8 = iVar15 >> 1, iVar7 < iVar6; iVar7 = iVar7 + iVar15) {
-          *(undefined4 *)(piVar4[1] + (iVar7 + (iVar15 >> 1)) * 4) = 0;
-        }
-      }
-      while (iVar7 = iVar8, iVar15 < iVar7) {
-        if (iVar7 < local_a8) {
-          iVar10 = iVar10 >> 1;
-        }
-        for (iVar11 = 0; iVar8 = iVar7 >> 1, iVar11 < local_9c; iVar11 = iVar11 + iVar7) {
-          *(undefined4 *)(piVar4[1] + iVar6 * (iVar11 + (iVar7 >> 1)) * 4) = 0;
-        }
-      }
-      local_28 = local_9c - 1;
-      local_2c = iVar6 - 1;
-      local_30 = param_1 + 0x48;
-      local_a0 = iVar6;
-      while (iVar6 = iVar15, 1 < iVar6) {
-        local_a4 = iVar6 >> 1;
-        if (iVar6 < local_a8) {
-          iVar10 = iVar10 >> 1;
-        }
-        uVar9 = 0;
-        local_34 = local_a4;
-        while (iVar15 = local_34, (int)uVar9 < local_9c) {
-          local_38 = local_a0 * (uVar9 + local_a4);
-          local_40 = uVar9 + iVar6;
-          local_3c = local_a0 * (local_40 & local_28);
-          local_44 = uVar9 * local_a0;
-          uVar16 = 0;
-          while (uVar9 = local_40, (int)uVar16 < (int)local_a0) {
-            local_48 = uVar16 + iVar6;
-            local_b0 = local_48 & local_2c;
-            local_b4 = uVar16 + local_a4;
-            local_b8 = local_44;
-            local_c0 = local_38;
-            local_bc = local_3c;
-            local_ac = uVar16;
-            iVar15 = swvRandom_Next((uint8 *)local_30);
-            iVar8 = swvRandom_Next((uint8 *)local_30);
-            iVar7 = swvRandom_Next((uint8 *)local_30);
-            uVar19 = ll_mul_int(INTEGER_21845,INTEGER_0,iVar15 + iVar8 + iVar7);
-            uVar9 = (uVar19.low >> 16 | (uint32)uVar19.high << 16);
-            iVar15 = iVar15 - uVar9;
-            iVar8 = iVar8 - uVar9;
-            iVar7 = iVar7 - uVar9;
-            if (local_a4 < local_a8) {
-              local_4c = piVar4[1];
-              local_50 = *(int *)(local_4c + (local_ac + local_b8) * 4);
-              local_54 = local_50 + *(int *)(local_4c + (local_b0 + local_b8) * 4);
-              iVar15 = ((uint)((longlong)iVar10 * (longlong)iVar15) >> 0x10 |
-                       (int)((ulonglong)((longlong)iVar10 * (longlong)iVar15) >> 0x20) << 0x10) +
-                       (local_54 >> 1);
-              local_58 = *(int *)(local_4c + (local_ac + local_bc) * 4);
-              iVar8 = ((uint)((longlong)iVar10 * (longlong)iVar8) >> 0x10 |
-                      (int)((ulonglong)((longlong)iVar10 * (longlong)iVar8) >> 0x20) << 0x10) +
-                      (local_50 + local_58 >> 1);
-              iVar7 = ((uint)((longlong)iVar10 * (longlong)iVar7) >> 0x10 |
-                      (int)((ulonglong)((longlong)iVar10 * (longlong)iVar7) >> 0x20) << 0x10) +
-                      (local_54 + local_58 + *(int *)(local_4c + (local_b0 + local_bc) * 4) >> 2);
-            }
-            *(int *)(piVar4[1] + (local_b4 + local_b8) * 4) = iVar15;
-            *(int *)(piVar4[1] + (local_ac + local_c0) * 4) = iVar8;
-            iVar11 = iVar3;
-            if (iVar3 < iVar15) {
-              iVar11 = iVar15;
-            }
-            *(int *)(piVar4[1] + (local_b4 + local_c0) * 4) = iVar7;
-            if ((iVar15 <= iVar3) && (-iVar11 != iVar15 && iVar11 <= -iVar15)) {
-              iVar11 = -iVar15;
-            }
-            if ((iVar8 <= iVar11) &&
-               (iVar3 = -iVar8, bVar18 = -iVar11 != iVar8, iVar8 = iVar11, bVar18 && iVar11 <= iVar3
-               )) {
-              iVar8 = iVar3;
-            }
-            uVar16 = local_48;
-            iVar3 = iVar7;
-            if ((iVar7 <= iVar8) && (iVar3 = iVar8, -iVar8 != iVar7 && iVar8 <= -iVar7)) {
-              iVar3 = -iVar7;
-            }
+    *(uint32 *)(image + 0x50) = *(uint32 *)(image + 0x4c);
+    if (swvImage2D_Width(image) != 1 << *(int32 *)(image + 0x54) ||
+        swvImage2D_Height(image) != 1 << *(int32 *)(image + 0x58))
+      swvImage2D_Resize(image,1 << *(int32 *)(image + 0x54),1 << *(int32 *)(image + 0x58));
+    pixels = *(int32 *)(image + 0x30) == -1 ? NULL :
+             (uint16 *)(*(uint8 **)(image + 0x20) + *(int32 *)(image + 0x30));
+    swvArray_SetCount(grid,count);
+    items = *(int32 **)(grid + 4);
+    items[0] = 0;
+    peak = 0;
+    width = swvImage2D_Width(image);
+    height = swvImage2D_Height(image);
+    limit = (width > height ? width : height) >> *(int32 *)(image + 0x5c);
+    amplitude = 0x10000;
+    /* the longer side's extra levels: their edge points zeroed */
+    for (step = width; step > height; step = half) {
+      half = step >> 1;
+      if (step < limit)
+        amplitude >>= 1;
+      for (x = 0; x < width; x += step)
+        items[x + half] = 0;
+    }
+    for (rows = height; rows > step; rows = half) {
+      half = rows >> 1;
+      if (rows < limit)
+        amplitude >>= 1;
+      for (y = 0; y < height; y += rows)
+        items[(y + half) * width] = 0;
+    }
+    /* the square levels: two edge midpoints and the centre of each square */
+    for (; step > 1; step = half) {
+      half = step >> 1;
+      if (step < limit)
+        amplitude >>= 1;
+      for (y = 0; y < height; y += step) {
+        middleRow = (y + half) * width;
+        nextRow = ((y + step) & (height - 1)) * width;
+        row = y * width;
+        for (x = 0; x < width; x += step) {
+          nextX = (x + step) & (width - 1);
+          a = (int32)swvRandom_Next(image + 0x48);
+          b = (int32)swvRandom_Next(image + 0x48);
+          c = (int32)swvRandom_Next(image + 0x48);
+          product = ll_mul_int(INTEGER_21845,INTEGER_0,a + b + c);
+          mean = FIXED_PRODUCT(product);
+          a -= mean;
+          b -= mean;
+          c -= mean;
+          if (half < limit) {
+            MULTIPLY_SIGNED_WORDS(product,amplitude,a);
+            a = FIXED_PRODUCT(product) + ((items[x + row] + items[nextX + row]) >> 1);
+            MULTIPLY_SIGNED_WORDS(product,amplitude,b);
+            b = FIXED_PRODUCT(product) + ((items[x + row] + items[x + nextRow]) >> 1);
+            MULTIPLY_SIGNED_WORDS(product,amplitude,c);
+            c = FIXED_PRODUCT(product) +
+                ((items[x + row] + items[nextX + row] + items[x + nextRow] + items[nextX + nextRow]) >> 2);
           }
+          items[x + half + row] = a;
+          items[x + middleRow] = b;
+          items[x + half + middleRow] = c;
+          if (a > peak)
+            peak = a;
+          else if (-a > peak)
+            peak = -a;
+          if (b > peak)
+            peak = b;
+          else if (-b > peak)
+            peak = -b;
+          if (c > peak)
+            peak = c;
+          else if (-c > peak)
+            peak = -c;
         }
       }
-      local_9c = swv_SafeDivide64(WORD_HEXADECIMAL_7D710000,INTEGER_0,iVar3,iVar3 >> 0x1f).low;
-      local_a8 = *(int *)(param_1 + 0x160);
-      local_a4 = *(int *)(param_1 + 0x164);
-      local_a0 = *(uint *)(param_1 + 0x168);
-      local_5c = param_1 + 0x16c;
-      swv_ColourSubtract(&local_a8,(const int32 *)local_5c);   /* Ghidra had dropped the second */
-      local_b4 = *(int *)(param_1 + 0x178);
-      local_b0 = *(undefined4 *)(param_1 + 0x17c);
-      local_ac = *(uint *)(param_1 + 0x180);
-      local_60 = param_1 + 0x184;
-      swv_ColourSubtract(&local_b4,(const int32 *)local_60);   /* Ghidra had dropped the second */
-      iVar3 = 1 << (*(uint *)(param_1 + 0x68) & 0xff);
-      local_b8 = 1 << (*(uint *)(param_1 + 0x6c) & 0xff);
-      iVar6 = swvImage2D_Width((uint8 *)param_1);
-      local_bc = swvImage2D_Height((uint8 *)param_1);
-      local_c4 = local_bc - 1;
-      local_c0 = iVar6 - 1;
-      local_c8 = local_94 - 1;
-      local_10c = 0;
-      local_110 = 0;
-      iVar10 = 0;
-      do {
-        iVar15 = param_1 + iVar10 * 4;
-        iVar8 = swv_abs(*(undefined4 *)(iVar15 + 0xe0));
-        local_10c = iVar8 + local_10c;
-        iVar8 = swv_abs(*(undefined4 *)(iVar15 + 0x120));
-        iVar10 = iVar10 + 1;
-        local_110 = iVar8 + local_110;
-      } while (iVar10 < 0xe);
-      if (local_10c == 0) {
-        local_114 = 0x10000;
-      }
-      else {
-        local_114 = swv_FixedReciprocal(local_10c);
-      }
-      if (local_110 == 0) {
-        local_118 = 0x10000;
-      }
-      else {
-        local_118 = swv_FixedReciprocal(local_110);
-      }
-      iVar10 = 0xe;
-      local_11c = local_10c;
-      local_120 = local_110;
-      do {
-        iVar15 = param_1 + iVar10 * 4;
-        iVar8 = swv_abs(*(undefined4 *)(iVar15 + 0xe0));
-        local_11c = iVar8 + local_11c;
-        iVar8 = swv_abs(*(undefined4 *)(iVar15 + 0x120));
-        iVar10 = iVar10 + 1;
-        local_120 = iVar8 + local_120;
-      } while (iVar10 < 0x10);
-      if (local_11c != 0) {
-        local_11c = swv_FixedReciprocal(local_11c);
-      }
-      if (local_120 != 0) {
-        local_120 = swv_FixedReciprocal(local_120);
-      }
-      uVar16 = 0;
-      uVar9 = 0;
-      do {
-        iVar10 = param_1 + uVar9 * 4;
-        bVar18 = *(int *)(iVar10 + 0xe0) == 0;
-        if (bVar18) {
-          iVar10 = *(int *)(iVar10 + 0x120);
-        }
-        if (!bVar18 || iVar10 != 0) {
-          uVar16 = uVar16 | 1 << (uVar9 & 0xff);
-        }
-        uVar9 = uVar9 + 1;
-      } while ((int)uVar9 < 0x10);
-      local_124 = swv_FixedReciprocal(iVar3 << 0x10);
-      local_128 = swv_FixedReciprocal(local_b8 << 0x10);
-      local_12c = swv_FixedReciprocal(iVar6 << 0x10);
-      local_130 = swv_FixedReciprocal(local_bc << 0x10);
-      local_64 = param_1 + 0x88;
-      local_68 = param_1 + 0x70;
-      local_70 = iVar3 << 2;
-      local_74 = local_b8 * 5;
-      local_6c = uVar16 & INTEGER_20416;
-      local_78 = local_94 + (local_94 >> 1);
-      local_7c = param_1 + 0xb8;
-      local_80 = param_1 + 0xa0;
-      for (local_134 = 0; local_134 < local_bc; local_134 = local_134 + 1) {
-        local_138 = local_134 * local_130;
-        local_84 = (local_bc - local_134) + -1;
-        local_108[1] = local_138;
-        for (local_13c = 0; local_13c < iVar6; local_13c = local_13c + 1) {
-          iVar15 = local_13c * local_12c;
-          iVar10 = swvProceduralImageArray_Evaluate((uint8 *)local_68,local_138);
-          iVar8 = (iVar15 - iVar10) + 0x8000;
-          iVar10 = swvProceduralImageArray_Evaluate((uint8 *)local_64,iVar15);
-          local_108[0] = iVar15;
-          local_108[3] = (local_138 - iVar10) + 0x8000;
-          local_108[2] = iVar8;
-          iVar10 = local_134 * iVar6 + local_13c;
-          local_88 = piVar4[1];
-          lVar1 = (longlong)*(int *)(local_88 + (iVar10 + (local_94 >> 2) & local_c8) * 4) *
-                  (longlong)local_9c;
-          local_140 = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-          lVar1 = (longlong)*(int *)(local_88 + (iVar10 + (local_94 >> 1) & local_c8) * 4) *
-                  (longlong)local_9c;
-          local_144 = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-          lVar1 = (longlong)*(int *)(param_1 + 0x60) * (longlong)(int)local_140;
-          uVar9 = local_c0 &
-                  iVar6 * (iVar8 + ((int)((uint)lVar1 >> 0x10 |
-                                         (int)((ulonglong)lVar1 >> 0x20) << 0x10) >> 1)) +
-                  iVar6 * 0x10000 + 0x8000 >> 0x10;
-          lVar1 = (longlong)*(int *)(param_1 + 0x60) * (longlong)(int)local_144;
-          uVar14 = local_c4 &
-                   local_bc *
-                   (local_108[3] +
-                   ((int)((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) >> 1)) +
-                   local_bc * 0x10000 + 0x8000 >> 0x10;
-          local_108[4] = uVar9 * local_12c;
-          local_108[5] = uVar14 * local_130;
-          local_148 = uVar14 * iVar6 + uVar9;
-          if (local_6c != 0) {
-            iVar8 = *(int *)(param_1 + 100);
-            iVar10 = iVar3 >> 1;
-            switch(iVar8) {
-            case 0:
-              break;
-            case 1:
-              break;
-            case 2:
-              break;
-            case 3:
-              break;
-            case 4:
-              uVar12 = *(uint *)(param_1 + 0x68);
-              uVar17 = (int)uVar14 >> (*(uint *)(param_1 + 0x6c) & 0xff);
-              iVar8 = (int)((uVar17 & 1) << (uVar12 & 0xff)) >> 1;
-              local_14c = iVar8 + (((int)((uVar9 + iVar3) - iVar8) >> (uVar12 & 0xff)) + -1 <<
-                                  (uVar12 & 0xff));
-              iVar8 = uVar17 << (*(uint *)(param_1 + 0x6c) & 0xff);
-              iVar15 = uVar9 - local_14c;
-              if (local_74 >> 3 <= (int)(uVar14 - iVar8)) {
-                iVar7 = (uVar14 - iVar8) - (local_74 >> 3);
-                if (iVar15 < iVar10) {
-                  iVar7 = iVar7 * local_70;
-                  if (iVar7 + iVar15 * local_b8 * -3 != 0 && iVar15 * local_b8 * 3 <= iVar7) {
-                    iVar15 = -iVar10;
-LAB_01018ec8:
-                    iVar8 = iVar8 + local_b8;
-                    local_14c = local_14c + iVar15;
-                  }
+    }
+    scale = (int32)swv_SafeDivide64(WORD_HEXADECIMAL_7D710000,INTEGER_0,(uint32)peak,peak >> 31).low;
+    for (i = 0; i < 3; i++)
+      rangeA[i] = ((int32 *)(image + 0x160))[i];
+    swv_ColourSubtract(rangeA,(int32 *)(image + 0x16c));
+    for (i = 0; i < 3; i++)
+      rangeB[i] = ((int32 *)(image + 0x178))[i];
+    swv_ColourSubtract(rangeB,(int32 *)(image + 0x184));
+    cellWidth = 1 << *(int32 *)(image + 0x68);
+    cellHeight = 1 << *(int32 *)(image + 0x6c);
+    width = swvImage2D_Width(image);
+    height = swvImage2D_Height(image);
+    sum0 = 0;
+    sum1 = 0;
+    for (i = 0; i < 14; i++) {
+      sum0 += swv_abs(((int32 *)(image + 0xe0))[i]);
+      sum1 += swv_abs(((int32 *)(image + 0x120))[i]);
+    }
+    inverse0 = sum0 == 0 ? 0x10000 : swv_FixedReciprocal(sum0);
+    inverse1 = sum1 == 0 ? 0x10000 : swv_FixedReciprocal(sum1);
+    total0 = sum0;
+    total1 = sum1;
+    for (i = 14; i < 16; i++) {
+      total0 += swv_abs(((int32 *)(image + 0xe0))[i]);
+      total1 += swv_abs(((int32 *)(image + 0x120))[i]);
+    }
+    if (total0 != 0)
+      total0 = swv_FixedReciprocal(total0);
+    if (total1 != 0)
+      total1 = swv_FixedReciprocal(total1);
+    mask = 0;
+    for (i = 0; i < 16; i++)
+      if (((int32 *)(image + 0xe0))[i] != 0 || ((int32 *)(image + 0x120))[i] != 0)
+        mask |= 1u << i;
+    inverseCellWidth = swv_FixedReciprocal(cellWidth << 16);
+    inverseCellHeight = swv_FixedReciprocal(cellHeight << 16);
+    inverseWidth = swv_FixedReciprocal(width << 16);
+    inverseHeight = swv_FixedReciprocal(height << 16);
+    for (y = 0; y < height; y++) {
+      values[1] = y * inverseHeight;
+      for (x = 0; x < width; x++) {
+        values[0] = x * inverseWidth;
+        values[2] = values[0] - swvProceduralImageArray_Evaluate(image + 0x70,values[1]) + 0x8000;
+        values[3] = values[1] - swvProceduralImageArray_Evaluate(image + 0x88,values[0]) + 0x8000;
+        index = y * width + x;
+        MULTIPLY_SIGNED_WORDS(product,items[(index + (count >> 2)) & (count - 1)],scale);
+        noiseX = FIXED_PRODUCT(product);
+        MULTIPLY_SIGNED_WORDS(product,items[(index + (count >> 1)) & (count - 1)],scale);
+        noiseY = FIXED_PRODUCT(product);
+        MULTIPLY_SIGNED_WORDS(product,*(int32 *)(image + 0x60),noiseX);
+        px = (width * (values[2] + (FIXED_PRODUCT(product) >> 1)) + (width << 16) + 0x8000) >> 16 &
+             (width - 1);
+        MULTIPLY_SIGNED_WORDS(product,*(int32 *)(image + 0x60),noiseY);
+        py = (height * (values[3] + (FIXED_PRODUCT(product) >> 1)) + (height << 16) + 0x8000) >> 16 &
+             (height - 1);
+        values[4] = px * inverseWidth;
+        values[5] = py * inverseHeight;
+        sample = py * width + px;
+        if ((mask & INTEGER_20416) != 0) {
+          mode = *(int32 *)(image + 0x64);
+          if (mode == 4) {
+            /* offset cells, the lower part split in three */
+            cellRow = py >> *(int32 *)(image + 0x6c);
+            cellX = ((cellRow & 1) << *(int32 *)(image + 0x68)) >> 1;
+            cellX += ((px + cellWidth - cellX) >> *(int32 *)(image + 0x68)) - 1 <<
+                     *(int32 *)(image + 0x68);
+            cellY = cellRow << *(int32 *)(image + 0x6c);
+            offsetX = px - cellX;
+            offsetY = py - cellY;
+            if (offsetY >= cellHeight * 5 >> 3) {
+              offsetY -= cellHeight * 5 >> 3;
+              if (offsetX < cellWidth >> 1) {
+                if (offsetY * (cellWidth << 2) > offsetX * cellHeight * 3) {
+                  cellY += cellHeight;
+                  cellX -= cellWidth >> 1;
                 }
-                else {
-                  iVar7 = iVar7 * local_70;
-                  iVar11 = (iVar15 - iVar3) * local_b8;
-                  iVar15 = iVar10;
-                  if (iVar7 + iVar11 * 3 != 0 && iVar11 * -3 <= iVar7) goto LAB_01018ec8;
-                }
-              }
-              local_108[6] = local_124 * (uVar9 - local_14c);
-              uVar19 = ll_mul_int(INTEGER_3449,INTEGER_0,
-                                    local_128 * (uVar14 - iVar8) * 0x10 + 0x30000);
-              local_108[7] = (uVar19.low >> 16 | (uint32)uVar19.high << 16);
-              iVar15 = local_124 * (uVar9 - (local_14c + iVar10));
-              local_150 = iVar8 + (local_74 >> 4);
-              iVar8 = local_128 * (uVar14 - local_150);
-              uVar9 = iVar15 * 2;
-              uVar17 = local_14c + iVar10 & local_c0;
-              if (iVar15 < 0) {
-                iVar15 = -iVar15;
-              }
-              local_150 = local_150 & local_c4;
-              uVar14 = iVar8 * 2;
-              if (iVar8 < 0) {
-                iVar8 = -iVar8;
-              }
-              if (iVar8 * 8 < iVar15 * 5) {
-                local_108[9] = iVar15 << 1;
               }
               else {
-                uVar19 = ll_mul_int(INTEGER_5958,INTEGER_0,iVar8 * 0x10 + iVar15 * 0xc);
-                local_108[9] = (uVar19.low >> 16 | (uint32)uVar19.high << 16);
+                offsetX -= cellWidth;
+                if (offsetY * (cellWidth << 2) > -3 * (offsetX * cellHeight)) {
+                  cellY += cellHeight;
+                  cellX += cellWidth >> 1;
+                }
               }
-              goto LAB_01018f98;
-            case 5:
-              local_154 = (uVar9 - (iVar6 >> 1)) * local_124;
-              local_158 = (uVar14 - (local_bc >> 1)) * local_128;
-              lVar1 = (longlong)local_158 * (longlong)local_158 >> 0x10;
-              iVar10 = (int)swv_FixedSqrt(((uint)((longlong)local_154 * (longlong)local_154) >> 0x10 |
-                                    (int)((ulonglong)((longlong)local_154 * (longlong)local_154) >>
-                                         0x20) << 0x10) + (int)lVar1).low;
-              local_108[9] = iVar10 + (iVar10 >> 0x10) * -0x10000;
-              iVar10 = (iVar10 >> 0x10) + 1;
-              uVar17 = (iVar6 >> 1) - (iVar10 << (*(uint *)(param_1 + 0x68) & 0xff));
-              local_150 = (local_bc >> 1) - (iVar10 << (*(uint *)(param_1 + 0x6c) & 0xff));
-              iVar10 = swv_FixedReciprocal(iVar10 * 0x10000);
-              local_15c = iVar10 >> 1;
-              local_108[6] = (uVar9 - uVar17) *
-                             ((uint)((longlong)local_124 * (longlong)(int)local_15c) >> 0x10 |
-                             (int)((ulonglong)((longlong)local_124 * (longlong)(int)local_15c) >>
-                                  0x20) << 0x10);
-              local_108[7] = (uVar14 - local_150) *
-                             ((uint)((longlong)local_128 * (longlong)(int)local_15c) >> 0x10 |
-                             (int)((ulonglong)((longlong)local_128 * (longlong)(int)local_15c) >>
-                                  0x20) << 0x10);
-              uVar19 = ll_mul_int(WORD_HEXADECIMAL_0002D3F8,INTEGER_0,local_15c);
-              uVar14 = (uVar19.low >> 16 | (uint32)uVar19.high << 16);
-              lVar1 = (longlong)(int)uVar14 * (longlong)local_154;
-              uVar9 = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-              lVar1 = (longlong)(int)uVar14 * (longlong)local_158;
-              uVar14 = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-              goto LAB_010190c8;
             }
-            uVar12 = 0;
-            if (iVar8 == 2) {
-              uVar13 = *(uint *)(param_1 + 0x68);
-              uVar17 = (int)uVar14 >> (*(uint *)(param_1 + 0x6c) & 0xff);
-              iVar15 = (int)((uVar17 & 1) << (uVar13 & 0xff)) >> 1;
-              iVar15 = iVar15 + (((int)((uVar9 + iVar3) - iVar15) >> (uVar13 & 0xff)) + -1 <<
-                                (uVar13 & 0xff));
-              iVar7 = uVar17 << (*(uint *)(param_1 + 0x6c) & 0xff);
+            values[6] = (px - cellX) * inverseCellWidth;
+            product = ll_mul_int(INTEGER_3449,INTEGER_0,0x30000 + ((py - cellY) * inverseCellHeight << 4));
+            values[7] = FIXED_PRODUCT(product);
+            centreX = cellX + (cellWidth >> 1);
+            dx = (px - centreX) * inverseCellWidth;
+            centreY = cellY + (cellHeight * 5 >> 4);
+            dy = (py - centreY) * inverseCellHeight;
+            centreX &= width - 1;
+            centreY &= height - 1;
+            a = dx < 0 ? -dx : dx;
+            b = dy < 0 ? -dy : dy;
+            dx <<= 1;
+            dy <<= 1;
+            if (a * 5 > b << 3)
+              values[9] = a << 1;
+            else {
+              product = ll_mul_int(INTEGER_5958,INTEGER_0,b * 16 + a * 8 + a * 4);
+              values[9] = FIXED_PRODUCT(product);
+            }
+          }
+          else if (mode == 5) {
+            /* rings round the image's centre */
+            a = (px - (width >> 1)) * inverseCellWidth;
+            b = (py - (height >> 1)) * inverseCellHeight;
+            MULTIPLY_SIGNED_WORDS(product,a,a);
+            distance = FIXED_PRODUCT(product);
+            MULTIPLY_SIGNED_WORDS(product,b,b);
+            distance = (int32)swv_FixedSqrt(distance + FIXED_PRODUCT(product)).low;
+            ring = distance >> 16;
+            values[9] = distance - (ring << 16);
+            ring++;
+            centreX = (width >> 1) - (ring << *(int32 *)(image + 0x68));
+            centreY = (height >> 1) - (ring << *(int32 *)(image + 0x6c));
+            reciprocal = swv_FixedReciprocal(ring << 16) >> 1;
+            MULTIPLY_SIGNED_WORDS(product,inverseCellWidth,reciprocal);
+            values[6] = FIXED_PRODUCT(product) * (px - centreX);
+            MULTIPLY_SIGNED_WORDS(product,inverseCellHeight,reciprocal);
+            values[7] = FIXED_PRODUCT(product) * (py - centreY);
+            product = ll_mul_int(WORD_HEXADECIMAL_0002D3F8,INTEGER_0,reciprocal);
+            factor = FIXED_PRODUCT(product);
+            MULTIPLY_SIGNED_WORDS(product,factor,a);
+            dx = FIXED_PRODUCT(product);
+            MULTIPLY_SIGNED_WORDS(product,factor,b);
+            dy = FIXED_PRODUCT(product);
+          }
+          else {
+            /* plain cells, bricks (2) or a checkerboard turned in its odd cells (3) */
+            odd = 0;
+            if (mode == 2) {
+              cellRow = py >> *(int32 *)(image + 0x6c);
+              cellX = ((cellRow & 1) << *(int32 *)(image + 0x68)) >> 1;
+              cellX += ((px + cellWidth - cellX) >> *(int32 *)(image + 0x68)) - 1 <<
+                     *(int32 *)(image + 0x68);
+              cellY = cellRow << *(int32 *)(image + 0x6c);
             }
             else {
-              uVar17 = (int)uVar9 >> (*(uint *)(param_1 + 0x68) & 0xff);
-              uVar13 = (int)uVar14 >> (*(uint *)(param_1 + 0x6c) & 0xff);
-              uVar12 = (uVar17 ^ uVar13) & 1;
-              iVar7 = uVar13 << (*(uint *)(param_1 + 0x6c) & 0xff);
-              iVar15 = uVar17 << (*(uint *)(param_1 + 0x68) & 0xff);
+              cellX = px >> *(int32 *)(image + 0x68);
+              cellY = py >> *(int32 *)(image + 0x6c);
+              odd = (cellX ^ cellY) & 1;
+              cellY <<= *(int32 *)(image + 0x6c);
+              cellX <<= *(int32 *)(image + 0x68);
             }
-            local_108[6] = local_124 * (uVar9 - iVar15);
-            if (iVar8 == 3 && uVar12 == 1) {
-              uVar13 = local_128 * (uVar14 - iVar7);
-              local_108[6] = uVar13;
-              local_108[7] = local_108[6];
+            if (mode == 3 && odd == 1) {
+              values[7] = (px - cellX) * inverseCellWidth;
+              values[6] = (py - cellY) * inverseCellHeight;
             }
             else {
-              uVar13 = local_128 * (uVar14 - iVar7);
+              values[6] = (px - cellX) * inverseCellWidth;
+              values[7] = (py - cellY) * inverseCellHeight;
             }
-            uVar17 = iVar15 + iVar10;
-            local_150 = iVar7 + (local_b8 >> 1);
-            if (iVar8 != 3 || uVar12 != 1) {
-              local_108[7] = uVar13;
-            }
-            uVar9 = local_124 * (uVar9 - uVar17) * 2;
-            uVar14 = local_128 * (uVar14 - local_150) * 2;
-            local_15c = swv_abs(uVar9);
-            local_108[9] = swv_abs(uVar14);
-            if (local_108[9] < (int)local_15c) {
-              local_108[9] = local_15c;
-            }
-LAB_01018f98:
-LAB_010190c8:
-            uVar17 = uVar17 & local_c0;
-            uVar12 = local_150 & local_c4;
-            if ((uVar16 & 0x4000) != 0) {
-              local_d0 = swvRandom_Hash((uint8 *)param_1,*(uint32 *)
-                                               (piVar4[1] + (iVar6 * uVar12 + uVar17) * 4));
-            }
-            if ((uVar16 & 0x800) != 0) {
-              lVar1 = (longlong)*(int *)(piVar4[1] + (iVar6 * uVar12 + uVar17) * 4) *
-                      (longlong)local_9c;
-              local_108[0xb] =
-                   ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) + 0x8000;
-            }
-            if ((uVar16 & 0x100) != 0) {
-              lVar1 = (longlong)(int)uVar14 * (longlong)(int)uVar14 >> 0x10;
-              uVar5 = swv_FixedSqrt(((uint)((longlong)(int)uVar9 * (longlong)(int)uVar9) >> 0x10 |
-                                   (int)((ulonglong)((longlong)(int)uVar9 * (longlong)(int)uVar9) >>
-                                        0x20) << 0x10) + (int)lVar1).low;
-              uVar19 = ll_mul_int(INTEGER_46341,INTEGER_0,uVar5);
-              local_108[8] = (uVar19.low >> 16 | (uint32)uVar19.high << 16);
-            }
-            if ((uVar16 & 0x400) != 0) {
-              uVar5 = swv_FixedAtan2(uVar9,uVar14);
-              uVar19 = ll_mul_int(INTEGER_10430,INTEGER_0,uVar5);
-              local_108[10] =
-                   ((uVar19.low >> 16 | (uint32)uVar19.high << 16)) + 0x8000;
-            }
+            centreX = cellX + (cellWidth >> 1);
+            centreY = cellY + (cellHeight >> 1);
+            dx = (px - centreX) * inverseCellWidth << 1;
+            dy = (py - centreY) * inverseCellHeight << 1;
+            a = swv_abs(dx);
+            b = swv_abs(dy);
+            values[9] = a > b ? a : b;
           }
-          if ((uVar16 & 0x8000) != 0) {
-            local_cc = swvRandom_Hash((uint8 *)param_1,*(uint32 *)
-                                             (piVar4[1] + (iVar6 * local_134 + local_13c) * 4));
+          centreX &= width - 1;
+          centreY &= height - 1;
+          if ((mask & 0x4000) != 0)
+            values[14] = (int32)swvRandom_Hash(image,(uint32)items[centreY * width + centreX]);
+          if ((mask & 0x800) != 0) {
+            MULTIPLY_SIGNED_WORDS(product,items[centreY * width + centreX],scale);
+            values[11] = FIXED_PRODUCT(product) + 0x8000;
           }
-          if ((uVar16 & 0x1000) != 0) {
-            lVar1 = (longlong)*(int *)(piVar4[1] + local_148 * 4) * (longlong)local_9c;
-            local_108[0xc] =
-                 ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) + 0x8000;
+          if ((mask & 0x100) != 0) {
+            MULTIPLY_SIGNED_WORDS(product,dx,dx);
+            distance = FIXED_PRODUCT(product);
+            MULTIPLY_SIGNED_WORDS(product,dy,dy);
+            distance = (int32)swv_FixedSqrt(distance + FIXED_PRODUCT(product)).low;
+            product = ll_mul_int(INTEGER_46341,INTEGER_0,distance);
+            values[8] = FIXED_PRODUCT(product);
           }
-          if ((uVar16 & 0x2000) != 0) {
-            lVar1 = (longlong)*(int *)(piVar4[1] + (local_78 - local_148 & local_c8) * 4) *
-                    (longlong)local_9c;
-            local_108[0xd] =
-                 ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) + 0x8000;
+          if ((mask & 0x400) != 0) {
+            product = ll_mul_int(INTEGER_10430,INTEGER_0,swv_FixedAtan2(dx,dy));
+            values[10] = FIXED_PRODUCT(product) + 0x8000;
           }
-          local_14c = 0;
-          iVar10 = 0;
-          uVar9 = 0;
-          do {
-            if ((uVar16 & 1 << (uVar9 & 0xff)) != 0) {
-              local_8c = param_1 + uVar9 * 4;
-              lVar1 = (longlong)(local_108[uVar9] + -0x8000) * (longlong)*(int *)(local_8c + 0xe0);
-              local_14c = ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) +
-                          local_14c;
-              lVar1 = (longlong)(local_108[uVar9] + -0x8000) * (longlong)*(int *)(local_8c + 0x120);
-              iVar10 = ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) + iVar10;
-            }
-            uVar9 = uVar9 + 1;
-          } while ((int)uVar9 < 0xe);
-          lVar1 = (longlong)local_118;
-          iVar8 = swvProceduralImageArray_EvaluateClamped
-                            ((uint8 *)local_80,
-                             ((uint)((longlong)local_114 * (longlong)(int)local_14c) >> 0x10 |
-                             (int)((ulonglong)((longlong)local_114 * (longlong)(int)local_14c) >> 0x20)
-                             << 0x10) + 0x8000);
-          iVar10 = swvProceduralImageArray_EvaluateClamped
-                             ((uint8 *)local_7c,
-                              ((uint)(lVar1 * iVar10) >> 0x10 |
-                              (int)((ulonglong)(lVar1 * iVar10) >> 0x20) << 0x10) + 0x8000);
-          lVar1 = (longlong)local_10c * (longlong)(iVar8 + -0x8000);
-          uVar9 = 0xe;
-          local_14c = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-          lVar1 = (longlong)local_110 * (longlong)(iVar10 + -0x8000);
-          uVar14 = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-          do {
-            if ((uVar16 & 1 << (uVar9 & 0xff)) != 0) {
-              local_90 = param_1 + uVar9 * 4;
-              lVar1 = (longlong)(local_108[uVar9] + -0x8000) * (longlong)*(int *)(local_90 + 0xe0);
-              local_14c = ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) +
-                          local_14c;
-              lVar1 = (longlong)(local_108[uVar9] + -0x8000) * (longlong)*(int *)(local_90 + 0x120);
-              uVar14 = ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) + uVar14;
-            }
-            uVar9 = uVar9 + 1;
-          } while ((int)uVar9 < 0x10);
-          iVar10 = ((uint)((longlong)local_11c * (longlong)(int)local_14c) >> 0x10 |
-                   (int)((ulonglong)((longlong)local_11c * (longlong)(int)local_14c) >> 0x20) <<
-                   0x10) + 0x8000;
-          if (iVar10 < 0) {
-            iVar10 = 0;
-          }
-          else if (0x10000 < iVar10) {
-            iVar10 = 0x10000;
-          }
-          iVar8 = ((uint)((longlong)local_120 * (longlong)(int)uVar14) >> 0x10 |
-                  (int)((ulonglong)((longlong)local_120 * (longlong)(int)uVar14) >> 0x20) << 0x10) +
-                  0x8000;
-          if (iVar8 < 0) {
-            iVar8 = 0;
-          }
-          else if (0x10000 < iVar8) {
-            iVar8 = 0x10000;
-          }
-          local_158 = local_a8;
-          local_154 = local_a4;
-          local_150 = local_a0;
-          swv_ColourScale(&local_158,iVar10);
-          swv_ColourAdd(&local_158,local_5c);
-          local_164 = local_b4;
-          uStack_160 = local_b0;
-          local_15c = local_ac;
-          swv_ColourScale(&local_164,iVar10);
-          swv_ColourAdd(&local_164,local_60);
-          swv_ColourSubtract(&local_164,&local_158);
-          swv_ColourScale(&local_164,iVar8);
-          swv_ColourAdd(&local_164,&local_158);
-          uVar2 = swv_ColourToRGB565((int32 *)&local_164);
-          *(undefined2 *)(local_98 + (iVar6 * local_84 + local_13c) * 2) = uVar2;
         }
-      }
-      if (piVar4 != (int *)0x0) {
-        uVar5 = (undefined4)swv_CleanupStack();
-        swvCleanupStack_Pop((uint8 *)uVar5,piVar4);
-        if (piVar4 != (int *)0x0) {
-          /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there
-             (by the object's class); slot 0 is the destructor */
-          (*(code *)(*(int *)*piVar4 + *piVar4))(piVar4,1);
+        if ((mask & 0x8000) != 0)
+          values[15] = (int32)swvRandom_Hash(image,(uint32)items[y * width + x]);
+        if ((mask & 0x1000) != 0) {
+          MULTIPLY_SIGNED_WORDS(product,items[sample],scale);
+          values[12] = FIXED_PRODUCT(product) + 0x8000;
         }
+        if ((mask & 0x2000) != 0) {
+          MULTIPLY_SIGNED_WORDS(product,items[(count + (count >> 1) - sample) & (count - 1)],scale);
+          values[13] = FIXED_PRODUCT(product) + 0x8000;
+        }
+        blend0 = 0;
+        blend1 = 0;
+        for (i = 0; i < 14; i++)
+          if ((mask & 1u << i) != 0) {
+            MULTIPLY_SIGNED_WORDS(product,values[i] - 0x8000,((int32 *)(image + 0xe0))[i]);
+            blend0 += FIXED_PRODUCT(product);
+            MULTIPLY_SIGNED_WORDS(product,values[i] - 0x8000,((int32 *)(image + 0x120))[i]);
+            blend1 += FIXED_PRODUCT(product);
+          }
+        MULTIPLY_SIGNED_WORDS(product,inverse0,blend0);
+        blend0 = FIXED_PRODUCT(product) + 0x8000;
+        MULTIPLY_SIGNED_WORDS(product,inverse1,blend1);
+        blend1 = FIXED_PRODUCT(product) + 0x8000;
+        blend0 = swvProceduralImageArray_EvaluateClamped(image + 0xa0,blend0);
+        blend1 = swvProceduralImageArray_EvaluateClamped(image + 0xb8,blend1);
+        MULTIPLY_SIGNED_WORDS(product,sum0,blend0 - 0x8000);
+        blend0 = FIXED_PRODUCT(product);
+        MULTIPLY_SIGNED_WORDS(product,sum1,blend1 - 0x8000);
+        blend1 = FIXED_PRODUCT(product);
+        for (i = 14; i < 16; i++)
+          if ((mask & 1u << i) != 0) {
+            MULTIPLY_SIGNED_WORDS(product,values[i] - 0x8000,((int32 *)(image + 0xe0))[i]);
+            blend0 += FIXED_PRODUCT(product);
+            MULTIPLY_SIGNED_WORDS(product,values[i] - 0x8000,((int32 *)(image + 0x120))[i]);
+            blend1 += FIXED_PRODUCT(product);
+          }
+        MULTIPLY_SIGNED_WORDS(product,total0,blend0);
+        blend0 = FIXED_PRODUCT(product) + 0x8000;
+        if (blend0 < 0)
+          blend0 = 0;
+        else if (blend0 > 0x10000)
+          blend0 = 0x10000;
+        MULTIPLY_SIGNED_WORDS(product,total1,blend1);
+        blend1 = FIXED_PRODUCT(product) + 0x8000;
+        if (blend1 < 0)
+          blend1 = 0;
+        else if (blend1 > 0x10000)
+          blend1 = 0x10000;
+        for (i = 0; i < 3; i++)
+          colourA[i] = rangeA[i];
+        swv_ColourScale(colourA,blend0);
+        swv_ColourAdd(colourA,(int32 *)(image + 0x16c));
+        for (i = 0; i < 3; i++)
+          colourB[i] = rangeB[i];
+        swv_ColourScale(colourB,blend0);
+        swv_ColourAdd(colourB,(int32 *)(image + 0x184));
+        swv_ColourSubtract(colourB,colourA);
+        swv_ColourScale(colourB,blend1);
+        swv_ColourAdd(colourB,colourA);
+        pixels[(height - y - 1) * width + x] = (uint16)swv_ColourToRGB565(colourB);
       }
     }
-    *(undefined4 *)(param_1 + 0x194) = 0;
+    if (grid != NULL) {
+      swvCleanupStack_Pop(swv_CleanupStack(),(int32)grid);
+      /* engine virtual call, slot +0x0: the destructor (swvFixedArray_Destroy), deleting (1) */
+      (*(code *)(**(int32 **)grid + *(int32 *)grid))(grid,1);
+    }
   }
-  return;
+  *(int32 *)(image + 0x194) = 0;
 }
 
 /* ==== 0x0101956C  (file offset 0x1956C)  swv_Vec3Rescale ============================================= */
@@ -22684,8 +22521,8 @@ void swv_Matrix4Scale(uint32 *matrix,uint32 sx,uint32 sy,uint32 sz)
 /* ==== 0x0101DBCC  (file offset 0x1DBCC)  swvRandom_Hash ============================================== */
 /* GUESS: name. A 16-bit hash of seed: three steps of the generator of swvRandom_Next (x = x * 1664525 +
    1013904223, Numerical Recipes in C, 2nd ed., ch. 7.1) from seed, the low 16 bits of the last
-   returned. image (the procedural Image2D its callers, FUN_01018460 and FUN_0101e534, work on) is not
-   read: r0 is loaded with the multiplier first. The callers hash a value of their work grid (a
+   returned. image (the procedural Image2D its caller, swvProceduralImage_Generate, works on) is not
+   read: r0 is loaded with the multiplier first. The caller hashes a value of its work grid (a
    word a point, made by swv_New_2) with it. Evidence: 0x0101dbcc - 0x0101dbec (`ldr r0, [0x0101dbf0]`,
    `mul r2, r0, r1` / `add r2, r2, r1` with r1 then the increment, `mla r2, r0, r2, r1`, `mla r0, r2, r0,
    r1`, `lsl` / `lsr` by 16). */
@@ -22815,11 +22652,11 @@ void swvM3G_ReadImage2D(uint8 *image,uint8 *stream)
    +0xb8; swvProceduralImage_ConstructArray) from the M3G stream: +4 its kind (swvM3G_ReadBoolean), then a
    count of 8-byte points (swvM3G_ReadCount) that sizes the point array (+8, swvArray_SetCount), and each
    point's x and y as Float32s (swvM3G_ReadFloat32) made 16.16 (times 65536.0, + 0.5, swv_ffix) into the
-   items (+0xc). Its caller is FUN_0101e534 (the procedural image's reader, the four holders). Returns
-   nothing. Evidence: 0x0101de2c - 0x0101decc (`bl 0x01019618` / `str r0, [r5, #4]`, `mov r1, #8` / `bl
-   0x01019698`, `add r0, r5, #8` / `bl 0x01023184`, the loop of two `bl 0x01019a0c` / `bl 0x0103f604` / `bl
-   0x0103eee8` / `bl 0x0103f490`, `str r0, [r1]` / `str r0, [r1, #4]`). Verified against the binary under
-   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+   items (+0xc). Its caller is swvM3G_ReadProceduralImage (the procedural image's reader, the four
+   holders). Returns nothing. Evidence: 0x0101de2c - 0x0101decc (`bl 0x01019618` / `str r0, [r5, #4]`, `mov
+   r1, #8` / `bl 0x01019698`, `add r0, r5, #8` / `bl 0x01023184`, the loop of two `bl 0x01019a0c` / `bl
+   0x0103f604` / `bl 0x0103eee8` / `bl 0x0103f490`, `str r0, [r1]` / `str r0, [r1, #4]`). Verified against
+   the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void swvM3G_ReadProceduralImageArray(uint8 *holder,uint8 *stream)
 
 {
@@ -23122,703 +22959,74 @@ void thunk_swvM3G_ReadObject3D(uint8 *object,uint8 *stream)
   swvM3G_ReadObject3D(object,stream);
 }
 
-/* ==== 0x0101E534  (file offset 0x1E534)  FUN_0101e534 ================================================ */
-/* (not yet rewritten) An M3G record reader: swvM3G_ReadObject3D first, then its own fields (+0x4c,
-   +0x54, ...). It ends with a tail jump to FUN_01018460 (`pop {r4 - r10, lr}` / `b 0x01018460` at
-   0x0101e76c), whose code Ghidra pasted into this listing after its own: the rest of the listing, from
-   FUN_01018460's first statements on, is that function (its swv_ColourScale, swv_ColourSubtract and
-   swv_ColourAdd calls repeat it). */
-void FUN_0101e534(int param_1,undefined4 param_2)
+/* ==== 0x0101E534  (file offset 0x1E534)  swvM3G_ReadProceduralImage ================================== */
+/* GUESS: name. Slot +0x4 of the ProceduralImage's engine vtable 0x0100206C: its reader (swv_types.h,
+   Image2D: the procedural image, class 23, a Swerve type; no M3G file format section). The Object3D part
+   (swvM3G_ReadObject3D), the seed (+0x4c, UInt32), the log2 of the width and height (+0x54 / +0x58,
+   Bytes), the roughness (+0x5c, Int32), each 0 .. 15 or error -1202 (the file is bad, swv_Throw), the
+   turbulence (+0x60, Float32 made 16.16: times 65536.0, + 0.5, swv_ffix), the pattern (+0x64,
+   swvM3G_ReadByteInRange with 0 and 6), the log2 of a cell's width and height (+0x68 / +0x6c, Bytes, 0 ..
+   15), four colours (+0x160, +0x16c, +0x178, +0x184, swv_ColourFromRGB of a UInt32 each), a UInt32 mask
+   whose bits 0 - 15 and 16 - 31 say which of the weights +0xe0[16] and +0x120[16] follow (Float32s made
+   16.16; the others 0), and the four curves (+0x70, +0x88, +0xa0, +0xb8, swvM3G_ReadProceduralImageArray).
+   Sets the fill due (+0x194) and fills the image (swvProceduralImage_Generate, a tail jump in the binary:
+   0x0101e76c). Returns nothing. Evidence: 0x0101e534 - 0x0101e76c (`bl 0x0101df64` with r0 and r1, `bl
+   0x01019abc` / `str r0, [r4, #0x4c]`, the `cmp r0, #0` / `blt` / `cmp r0, #0x10` / `blt` checks, `ldr sl,
+   [0x0101e774]` (65536.0) / `mov sb, #0x3f000000`, `mov r2, #6` / `mov r1, #0` / `bl 0x010196cc`, `add r0,
+   r4, #0x160` / `bl 0x010221a0` and the next three, the loops `tst r8, r6` / `str r0, [r1, #0xe0]` and
+   `str r0, [r1, #0x120]`, `bl 0x0101de2c` four times, `str r0, [r4, #0x194]`, `b 0x01018460`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvM3G_ReadProceduralImage(uint8 *image,uint8 *stream)
 
 {
-  longlong lVar1;
-  undefined4 uVar2;
-  undefined2 uVar3;
-  int *piVar4;
-  int iVar5;
-  int iVar6;
-  int iVar7;
-  undefined4 uVar8;
-  int iVar9;
-  undefined4 uVar10;
-  uint uVar11;
-  int iVar12;
-  int iVar13;
-  uint uVar14;
-  uint uVar15;
-  uint uVar16;
-  uint uVar17;
-  int iVar18;
-  uint uVar19;
-  bool bVar20;
-  int64 uVar21;   /* ll_mul_int's results: x * K, the middle word is x * K >> 16 */
-  int iStack_164;
-  undefined4 uStack_160;
-  uint uStack_15c;
-  int iStack_158;
-  int iStack_154;
-  uint uStack_150;
-  uint uStack_14c;
-  int iStack_148;
-  uint uStack_144;
-  uint uStack_140;
-  int iStack_13c;
-  int iStack_138;
-  int iStack_134;
-  int iStack_130;
-  int iStack_12c;
-  int iStack_128;
-  int iStack_124;
-  int iStack_120;
-  int iStack_11c;
-  int iStack_118;
-  int iStack_114;
-  int iStack_110;
-  int iStack_10c;
-  int aiStack_108 [14];
-  undefined4 uStack_d0;
-  undefined4 uStack_cc;
-  uint uStack_c8;
-  uint uStack_c4;
-  uint uStack_c0;
-  int iStack_bc;
-  int iStack_b8;
-  int iStack_b4;
-  uint uStack_b0;
-  uint uStack_ac;
-  int iStack_a8;
-  int iStack_a4;
-  uint uStack_a0;
-  int iStack_9c;
-  int iStack_98;
-  int iStack_94;
-  int iStack_90;
-  int iStack_8c;
-  int iStack_88;
-  int iStack_84;
-  int iStack_80;
-  int iStack_7c;
-  int iStack_78;
-  int iStack_74;
-  int iStack_70;
-  uint uStack_6c;
-  int iStack_68;
-  int iStack_64;
-  int iStack_60;
-  int iStack_5c;
-  int iStack_58;
-  int iStack_54;
-  int iStack_50;
-  int iStack_4c;
-  uint uStack_48;
-  int iStack_44;
-  uint uStack_40;
-  int iStack_3c;
-  int iStack_38;
-  int iStack_34;
-  int iStack_30;
-  uint uStack_2c;
-  uint uStack_28;
-  
-  /* r0 and r1 passed on (`mov r5, r1` / `mov r4, r0` / `bl 0x0101df64`): Ghidra had dropped them */
-  swvM3G_ReadObject3D((uint8 *)param_1,(uint8 *)param_2);
-  uVar8 = swvM3G_ReadUInt32((uint8 *)param_2);
-  *(undefined4 *)(param_1 + 0x4c) = uVar8;
-  iVar9 = swvM3G_ReadByte((uint8 *)param_2);
-  *(int *)(param_1 + 0x54) = iVar9;
-  uVar8 = INTEGER_MINUS_1202;
-  if ((iVar9 < 0) || (0xf < iVar9)) {
+  int32 value;
+  uint32 mask;
+  uint32 bit;
+  int32 i;
+
+  swvM3G_ReadObject3D(image,stream);
+  *(uint32 *)(image + 0x4c) = swvM3G_ReadUInt32(stream);
+  value = swvM3G_ReadByte(stream);
+  *(int32 *)(image + 0x54) = value;
+  if (value < 0 || value >= 0x10)
     swv_Throw(INTEGER_MINUS_1202);
+  value = swvM3G_ReadByte(stream);
+  *(int32 *)(image + 0x58) = value;
+  if (value < 0 || value >= 0x10)
+    swv_Throw(INTEGER_MINUS_1202);
+  value = swvM3G_ReadInt32(stream);
+  *(int32 *)(image + 0x5c) = value;
+  if (value < 0 || value >= 0x10)
+    swv_Throw(INTEGER_MINUS_1202);
+  *(int32 *)(image + 0x60) =
+      swv_ffix(swv_fadd(swv_fmul(swvM3G_ReadFloat32(stream),WORD_HEXADECIMAL_47800000),0x3f000000));
+  *(int32 *)(image + 0x64) = swvM3G_ReadByteInRange(stream,0,6);
+  value = swvM3G_ReadByte(stream);
+  *(int32 *)(image + 0x68) = value;
+  if (value < 0 || value >= 0x10)
+    swv_Throw(INTEGER_MINUS_1202);
+  value = swvM3G_ReadByte(stream);
+  *(int32 *)(image + 0x6c) = value;
+  if (value < 0 || value >= 0x10)
+    swv_Throw(INTEGER_MINUS_1202);
+  for (i = 0; i < 4; i++)
+    swv_ColourFromRGB((int32 *)(image + 0x160 + i * 0xc),swvM3G_ReadUInt32(stream));
+  mask = swvM3G_ReadUInt32(stream);
+  bit = 1;
+  for (i = 0; i < 0x10; i++) {
+    ((int32 *)(image + 0xe0))[i] = (mask & bit) == 0 ? 0 :
+        swv_ffix(swv_fadd(swv_fmul(swvM3G_ReadFloat32(stream),WORD_HEXADECIMAL_47800000),0x3f000000));
+    bit <<= 1;
   }
-  iVar9 = swvM3G_ReadByte((uint8 *)param_2);
-  *(int *)(param_1 + 0x58) = iVar9;
-  if ((iVar9 < 0) || (0xf < iVar9)) {
-    swv_Throw(uVar8);
+  for (i = 0; i < 0x10; i++) {
+    ((int32 *)(image + 0x120))[i] = (mask & bit) == 0 ? 0 :
+        swv_ffix(swv_fadd(swv_fmul(swvM3G_ReadFloat32(stream),WORD_HEXADECIMAL_47800000),0x3f000000));
+    bit <<= 1;
   }
-  iVar9 = swvM3G_ReadInt32((uint8 *)param_2);
-  *(int *)(param_1 + 0x5c) = iVar9;
-  if ((iVar9 < 0) || (0xf < iVar9)) {
-    swv_Throw(uVar8);
-  }
-  uVar10 = swvM3G_ReadFloat32((uint8 *)param_2);
-  uVar2 = WORD_HEXADECIMAL_47800000;
-  uVar10 = swv_fmul(uVar10,WORD_HEXADECIMAL_47800000);
-  uVar10 = swv_ffix(swv_fadd(uVar10,0x3f000000));   /* Ghidra had dropped it */
-  *(undefined4 *)(param_1 + 0x60) = uVar10;
-  uVar10 = swvM3G_ReadByteInRange((uint8 *)param_2,0,6);   /* Ghidra had dropped it */
-  *(undefined4 *)(param_1 + 100) = uVar10;
-  iVar9 = swvM3G_ReadByte((uint8 *)param_2);
-  *(int *)(param_1 + 0x68) = iVar9;
-  if ((iVar9 < 0) || (0xf < iVar9)) {
-    swv_Throw(uVar8);
-  }
-  iVar9 = swvM3G_ReadByte((uint8 *)param_2);
-  *(int *)(param_1 + 0x6c) = iVar9;
-  if ((iVar9 < 0) || (0xf < iVar9)) {
-    swv_Throw(uVar8);
-  }
-  uVar8 = swvM3G_ReadUInt32((uint8 *)param_2);
-  swv_ColourFromRGB((int32 *)param_1 + 0x160,uVar8);
-  uVar8 = swvM3G_ReadUInt32((uint8 *)param_2);
-  swv_ColourFromRGB((int32 *)param_1 + 0x16c,uVar8);
-  uVar8 = swvM3G_ReadUInt32((uint8 *)param_2);
-  swv_ColourFromRGB((int32 *)param_1 + 0x178,uVar8);
-  uVar8 = swvM3G_ReadUInt32((uint8 *)param_2);
-  swv_ColourFromRGB((int32 *)param_1 + 0x184,uVar8);
-  uVar11 = swvM3G_ReadUInt32((uint8 *)param_2);
-  uVar16 = 1;
-  iVar9 = 0;
-  do {
-    if ((uVar11 & uVar16) == 0) {
-      uVar8 = 0;
-    }
-    else {
-      uVar8 = swvM3G_ReadFloat32((uint8 *)param_2);
-      uVar8 = swv_fmul(uVar8,uVar2);
-      uVar8 = swv_ffix(swv_fadd(uVar8,0x3f000000));   /* Ghidra had dropped it */
-    }
-    iVar5 = iVar9 * 4;
-    iVar9 = iVar9 + 1;
-    *(undefined4 *)(param_1 + iVar5 + 0xe0) = uVar8;
-    uVar16 = uVar16 << 1;
-  } while (iVar9 < 0x10);
-  iVar9 = 0;
-  do {
-    if ((uVar11 & uVar16) == 0) {
-      uVar8 = 0;
-    }
-    else {
-      uVar8 = swvM3G_ReadFloat32((uint8 *)param_2);
-      uVar8 = swv_fmul(uVar8,uVar2);
-      uVar8 = swv_ffix(swv_fadd(uVar8,0x3f000000));   /* Ghidra had dropped it */
-    }
-    iVar5 = iVar9 * 4;
-    iVar9 = iVar9 + 1;
-    *(undefined4 *)(param_1 + iVar5 + 0x120) = uVar8;
-    uVar16 = uVar16 << 1;
-  } while (iVar9 < 0x10);
-  swvM3G_ReadProceduralImageArray((uint8 *)(param_1 + 0x70),(uint8 *)param_2);
-  swvM3G_ReadProceduralImageArray((uint8 *)(param_1 + 0x88),(uint8 *)param_2);
-  swvM3G_ReadProceduralImageArray((uint8 *)(param_1 + 0xa0),(uint8 *)param_2);
-  swvM3G_ReadProceduralImageArray((uint8 *)(param_1 + 0xb8),(uint8 *)param_2);
-  *(undefined4 *)(param_1 + 0x194) = 1;
-  if ((*(int *)(param_1 + 0x194) != 0) && (*(int *)(param_1 + 400) == 0)) {
-    iVar12 = *(int *)(param_1 + 0x54);
-    iVar9 = iVar12;
-    iVar5 = 0;
-    if (0 < iVar12) {
-      iVar9 = *(int *)(param_1 + 0x58);
-      iVar5 = iVar9;
-    }
-    if (0 < iVar9) {
-      iStack_94 = 1 << (iVar12 + iVar5 & 0xffU);
-      piVar4 = (int *)swv_New_2(0x10);
-      if (piVar4 != (int *)0x0) {
-        *piVar4 = DATA_AT_0100203C_OFFSET_6 + 0x10184c8;
-        *piVar4 = DATA_AT_01001EAC_OFFSET_3 + 0x10184d4;
-        piVar4[1] = 0;
-        iVar9 = WORD_HEXADECIMAL_FFFE9A14;
-        piVar4[2] = 0;
-        *piVar4 = iVar9 + 0x10184e8;
-        piVar4[3] = 0;
-        uVar8 = (undefined4)swv_CleanupStack();
-        swvCleanupStack_Push((uint8 *)uVar8,piVar4);
-      }
-      *(undefined4 *)(param_1 + 0x50) = *(undefined4 *)(param_1 + 0x4c);
-      iVar9 = swvImage2D_Width((uint8 *)param_1);
-      if ((iVar9 != 1 << (*(uint *)(param_1 + 0x54) & 0xff)) ||
-         (iVar9 = swvImage2D_Height((uint8 *)param_1), iVar9 != 1 << (*(uint *)(param_1 + 0x58) & 0xff))) {
-        swvImage2D_Resize((uint8 *)param_1,1 << (*(uint *)(param_1 + 0x54) & 0xff),
-                          1 << (*(uint *)(param_1 + 0x58) & 0xff));
-      }
-      if (*(int *)(param_1 + 0x30) == -1) {
-        iStack_98 = 0;
-      }
-      else {
-        iStack_98 = *(int *)(param_1 + 0x20) + *(int *)(param_1 + 0x30);
-      }
-      swvArray_SetCount((uint8 *)piVar4,iStack_94);
-      *(undefined4 *)piVar4[1] = 0;
-      iVar9 = 0;
-      iVar5 = swvImage2D_Width((uint8 *)param_1);
-      iStack_9c = swvImage2D_Height((uint8 *)param_1);
-      iStack_a8 = iStack_9c;
-      if (iStack_9c < iVar5) {
-        iStack_a8 = iVar5;
-      }
-      iVar12 = 0x10000;
-      iStack_a8 = iStack_a8 >> (*(uint *)(param_1 + 0x5c) & 0xff);
-      iVar7 = iVar5;
-      while (iVar18 = iVar7, iVar7 = iStack_9c, iStack_9c < iVar18) {
-        if (iVar18 < iStack_a8) {
-          iVar12 = iVar12 >> 1;
-        }
-        for (iVar6 = 0; iVar7 = iVar18 >> 1, iVar6 < iVar5; iVar6 = iVar6 + iVar18) {
-          *(undefined4 *)(piVar4[1] + (iVar6 + (iVar18 >> 1)) * 4) = 0;
-        }
-      }
-      while (iVar6 = iVar7, iVar18 < iVar6) {
-        if (iVar6 < iStack_a8) {
-          iVar12 = iVar12 >> 1;
-        }
-        for (iVar13 = 0; iVar7 = iVar6 >> 1, iVar13 < iStack_9c; iVar13 = iVar13 + iVar6) {
-          *(undefined4 *)(piVar4[1] + iVar5 * (iVar13 + (iVar6 >> 1)) * 4) = 0;
-        }
-      }
-      uStack_28 = iStack_9c - 1;
-      uStack_2c = iVar5 - 1;
-      iStack_30 = param_1 + 0x48;
-      uStack_a0 = iVar5;
-      while (iVar5 = iVar18, 1 < iVar5) {
-        iStack_a4 = iVar5 >> 1;
-        if (iVar5 < iStack_a8) {
-          iVar12 = iVar12 >> 1;
-        }
-        uVar16 = 0;
-        iStack_34 = iStack_a4;
-        while (iVar18 = iStack_34, (int)uVar16 < iStack_9c) {
-          iStack_38 = uStack_a0 * (uVar16 + iStack_a4);
-          uStack_40 = uVar16 + iVar5;
-          iStack_3c = uStack_a0 * (uStack_40 & uStack_28);
-          iStack_44 = uVar16 * uStack_a0;
-          uVar11 = 0;
-          while (uVar16 = uStack_40, (int)uVar11 < (int)uStack_a0) {
-            uStack_48 = uVar11 + iVar5;
-            uStack_b0 = uStack_48 & uStack_2c;
-            iStack_b4 = uVar11 + iStack_a4;
-            iStack_b8 = iStack_44;
-            uStack_c0 = iStack_38;
-            iStack_bc = iStack_3c;
-            uStack_ac = uVar11;
-            iVar18 = swvRandom_Next((uint8 *)iStack_30);
-            iVar7 = swvRandom_Next((uint8 *)iStack_30);
-            iVar6 = swvRandom_Next((uint8 *)iStack_30);
-            uVar21 = ll_mul_int(INTEGER_21845,INTEGER_0,iVar18 + iVar7 + iVar6);
-            uVar16 = (uVar21.low >> 16 | (uint32)uVar21.high << 16);
-            iVar18 = iVar18 - uVar16;
-            iVar7 = iVar7 - uVar16;
-            iVar6 = iVar6 - uVar16;
-            if (iStack_a4 < iStack_a8) {
-              iStack_4c = piVar4[1];
-              iStack_50 = *(int *)(iStack_4c + (uStack_ac + iStack_b8) * 4);
-              iStack_54 = iStack_50 + *(int *)(iStack_4c + (uStack_b0 + iStack_b8) * 4);
-              iVar18 = ((uint)((longlong)iVar12 * (longlong)iVar18) >> 0x10 |
-                       (int)((ulonglong)((longlong)iVar12 * (longlong)iVar18) >> 0x20) << 0x10) +
-                       (iStack_54 >> 1);
-              iStack_58 = *(int *)(iStack_4c + (uStack_ac + iStack_bc) * 4);
-              iVar7 = ((uint)((longlong)iVar12 * (longlong)iVar7) >> 0x10 |
-                      (int)((ulonglong)((longlong)iVar12 * (longlong)iVar7) >> 0x20) << 0x10) +
-                      (iStack_50 + iStack_58 >> 1);
-              iVar6 = ((uint)((longlong)iVar12 * (longlong)iVar6) >> 0x10 |
-                      (int)((ulonglong)((longlong)iVar12 * (longlong)iVar6) >> 0x20) << 0x10) +
-                      (iStack_54 + iStack_58 + *(int *)(iStack_4c + (uStack_b0 + iStack_bc) * 4) >>
-                      2);
-            }
-            *(int *)(piVar4[1] + (iStack_b4 + iStack_b8) * 4) = iVar18;
-            *(int *)(piVar4[1] + (uStack_ac + uStack_c0) * 4) = iVar7;
-            iVar13 = iVar9;
-            if (iVar9 < iVar18) {
-              iVar13 = iVar18;
-            }
-            *(int *)(piVar4[1] + (iStack_b4 + uStack_c0) * 4) = iVar6;
-            if ((iVar18 <= iVar9) && (-iVar13 != iVar18 && iVar13 <= -iVar18)) {
-              iVar13 = -iVar18;
-            }
-            if ((iVar7 <= iVar13) &&
-               (iVar9 = -iVar7, bVar20 = -iVar13 != iVar7, iVar7 = iVar13, bVar20 && iVar13 <= iVar9
-               )) {
-              iVar7 = iVar9;
-            }
-            uVar11 = uStack_48;
-            iVar9 = iVar6;
-            if ((iVar6 <= iVar7) && (iVar9 = iVar7, -iVar7 != iVar6 && iVar7 <= -iVar6)) {
-              iVar9 = -iVar6;
-            }
-          }
-        }
-      }
-      iStack_9c = swv_SafeDivide64(WORD_HEXADECIMAL_7D710000,INTEGER_0,iVar9,iVar9 >> 0x1f).low;
-      iStack_a8 = *(int *)(param_1 + 0x160);
-      iStack_a4 = *(int *)(param_1 + 0x164);
-      uStack_a0 = *(uint *)(param_1 + 0x168);
-      iStack_5c = param_1 + 0x16c;
-      swv_ColourSubtract(&iStack_a8,(const int32 *)iStack_5c);   /* Ghidra had dropped the second */
-      iStack_b4 = *(int *)(param_1 + 0x178);
-      uStack_b0 = *(undefined4 *)(param_1 + 0x17c);
-      uStack_ac = *(uint *)(param_1 + 0x180);
-      iStack_60 = param_1 + 0x184;
-      swv_ColourSubtract(&iStack_b4,(const int32 *)iStack_60);   /* Ghidra had dropped the second */
-      iVar9 = 1 << (*(uint *)(param_1 + 0x68) & 0xff);
-      iStack_b8 = 1 << (*(uint *)(param_1 + 0x6c) & 0xff);
-      iVar5 = swvImage2D_Width((uint8 *)param_1);
-      iStack_bc = swvImage2D_Height((uint8 *)param_1);
-      uStack_c4 = iStack_bc - 1;
-      uStack_c0 = iVar5 - 1;
-      uStack_c8 = iStack_94 - 1;
-      iStack_10c = 0;
-      iStack_110 = 0;
-      iVar12 = 0;
-      do {
-        iVar18 = param_1 + iVar12 * 4;
-        iVar7 = swv_abs(*(undefined4 *)(iVar18 + 0xe0));
-        iStack_10c = iVar7 + iStack_10c;
-        iVar7 = swv_abs(*(undefined4 *)(iVar18 + 0x120));
-        iVar12 = iVar12 + 1;
-        iStack_110 = iVar7 + iStack_110;
-      } while (iVar12 < 0xe);
-      if (iStack_10c == 0) {
-        iStack_114 = 0x10000;
-      }
-      else {
-        iStack_114 = swv_FixedReciprocal(iStack_10c);
-      }
-      if (iStack_110 == 0) {
-        iStack_118 = 0x10000;
-      }
-      else {
-        iStack_118 = swv_FixedReciprocal(iStack_110);
-      }
-      iVar12 = 0xe;
-      iStack_11c = iStack_10c;
-      iStack_120 = iStack_110;
-      do {
-        iVar18 = param_1 + iVar12 * 4;
-        iVar7 = swv_abs(*(undefined4 *)(iVar18 + 0xe0));
-        iStack_11c = iVar7 + iStack_11c;
-        iVar7 = swv_abs(*(undefined4 *)(iVar18 + 0x120));
-        iVar12 = iVar12 + 1;
-        iStack_120 = iVar7 + iStack_120;
-      } while (iVar12 < 0x10);
-      if (iStack_11c != 0) {
-        iStack_11c = swv_FixedReciprocal(iStack_11c);
-      }
-      if (iStack_120 != 0) {
-        iStack_120 = swv_FixedReciprocal(iStack_120);
-      }
-      uVar11 = 0;
-      uVar16 = 0;
-      do {
-        iVar12 = param_1 + uVar16 * 4;
-        bVar20 = *(int *)(iVar12 + 0xe0) == 0;
-        if (bVar20) {
-          iVar12 = *(int *)(iVar12 + 0x120);
-        }
-        if (!bVar20 || iVar12 != 0) {
-          uVar11 = uVar11 | 1 << (uVar16 & 0xff);
-        }
-        uVar16 = uVar16 + 1;
-      } while ((int)uVar16 < 0x10);
-      iStack_124 = swv_FixedReciprocal(iVar9 << 0x10);
-      iStack_128 = swv_FixedReciprocal(iStack_b8 << 0x10);
-      iStack_12c = swv_FixedReciprocal(iVar5 << 0x10);
-      iStack_130 = swv_FixedReciprocal(iStack_bc << 0x10);
-      iStack_64 = param_1 + 0x88;
-      iStack_68 = param_1 + 0x70;
-      iStack_70 = iVar9 << 2;
-      iStack_74 = iStack_b8 * 5;
-      uStack_6c = uVar11 & INTEGER_20416;
-      iStack_78 = iStack_94 + (iStack_94 >> 1);
-      iStack_7c = param_1 + 0xb8;
-      iStack_80 = param_1 + 0xa0;
-      for (iStack_134 = 0; iStack_134 < iStack_bc; iStack_134 = iStack_134 + 1) {
-        iStack_138 = iStack_134 * iStack_130;
-        iStack_84 = (iStack_bc - iStack_134) + -1;
-        aiStack_108[1] = iStack_138;
-        for (iStack_13c = 0; iStack_13c < iVar5; iStack_13c = iStack_13c + 1) {
-          iVar18 = iStack_13c * iStack_12c;
-          iVar12 = swvProceduralImageArray_Evaluate((uint8 *)iStack_68,iStack_138);
-          iVar7 = (iVar18 - iVar12) + 0x8000;
-          iVar12 = swvProceduralImageArray_Evaluate((uint8 *)iStack_64,iVar18);
-          aiStack_108[0] = iVar18;
-          aiStack_108[3] = (iStack_138 - iVar12) + 0x8000;
-          aiStack_108[2] = iVar7;
-          iVar12 = iStack_134 * iVar5 + iStack_13c;
-          iStack_88 = piVar4[1];
-          lVar1 = (longlong)*(int *)(iStack_88 + (iVar12 + (iStack_94 >> 2) & uStack_c8) * 4) *
-                  (longlong)iStack_9c;
-          uStack_140 = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-          lVar1 = (longlong)*(int *)(iStack_88 + (iVar12 + (iStack_94 >> 1) & uStack_c8) * 4) *
-                  (longlong)iStack_9c;
-          uStack_144 = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-          lVar1 = (longlong)*(int *)(param_1 + 0x60) * (longlong)(int)uStack_140;
-          uVar16 = uStack_c0 &
-                   iVar5 * (iVar7 + ((int)((uint)lVar1 >> 0x10 |
-                                          (int)((ulonglong)lVar1 >> 0x20) << 0x10) >> 1)) +
-                   iVar5 * 0x10000 + 0x8000 >> 0x10;
-          lVar1 = (longlong)*(int *)(param_1 + 0x60) * (longlong)(int)uStack_144;
-          uVar17 = uStack_c4 &
-                   iStack_bc *
-                   (aiStack_108[3] +
-                   ((int)((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) >> 1)) +
-                   iStack_bc * 0x10000 + 0x8000 >> 0x10;
-          aiStack_108[4] = uVar16 * iStack_12c;
-          aiStack_108[5] = uVar17 * iStack_130;
-          iStack_148 = uVar17 * iVar5 + uVar16;
-          if (uStack_6c != 0) {
-            iVar7 = *(int *)(param_1 + 100);
-            iVar12 = iVar9 >> 1;
-            switch(iVar7) {
-            case 0:
-              break;
-            case 1:
-              break;
-            case 2:
-              break;
-            case 3:
-              break;
-            case 4:
-              uVar14 = *(uint *)(param_1 + 0x68);
-              uVar19 = (int)uVar17 >> (*(uint *)(param_1 + 0x6c) & 0xff);
-              iVar7 = (int)((uVar19 & 1) << (uVar14 & 0xff)) >> 1;
-              uStack_14c = iVar7 + (((int)((uVar16 + iVar9) - iVar7) >> (uVar14 & 0xff)) + -1 <<
-                                   (uVar14 & 0xff));
-              iVar7 = uVar19 << (*(uint *)(param_1 + 0x6c) & 0xff);
-              iVar18 = uVar16 - uStack_14c;
-              if (iStack_74 >> 3 <= (int)(uVar17 - iVar7)) {
-                iVar6 = (uVar17 - iVar7) - (iStack_74 >> 3);
-                if (iVar18 < iVar12) {
-                  iVar6 = iVar6 * iStack_70;
-                  if (iVar6 + iVar18 * iStack_b8 * -3 != 0 && iVar18 * iStack_b8 * 3 <= iVar6) {
-                    iVar18 = -iVar12;
-LAB_01018ec8:
-                    iVar7 = iVar7 + iStack_b8;
-                    uStack_14c = uStack_14c + iVar18;
-                  }
-                }
-                else {
-                  iVar6 = iVar6 * iStack_70;
-                  iVar13 = (iVar18 - iVar9) * iStack_b8;
-                  iVar18 = iVar12;
-                  if (iVar6 + iVar13 * 3 != 0 && iVar13 * -3 <= iVar6) goto LAB_01018ec8;
-                }
-              }
-              aiStack_108[6] = iStack_124 * (uVar16 - uStack_14c);
-              uVar21 = ll_mul_int(INTEGER_3449,INTEGER_0,
-                                    iStack_128 * (uVar17 - iVar7) * 0x10 + 0x30000);
-              aiStack_108[7] = (uVar21.low >> 16 | (uint32)uVar21.high << 16);
-              iVar18 = iStack_124 * (uVar16 - (uStack_14c + iVar12));
-              uStack_150 = iVar7 + (iStack_74 >> 4);
-              iVar7 = iStack_128 * (uVar17 - uStack_150);
-              uVar16 = iVar18 * 2;
-              uVar19 = uStack_14c + iVar12 & uStack_c0;
-              if (iVar18 < 0) {
-                iVar18 = -iVar18;
-              }
-              uStack_150 = uStack_150 & uStack_c4;
-              uVar17 = iVar7 * 2;
-              if (iVar7 < 0) {
-                iVar7 = -iVar7;
-              }
-              if (iVar7 * 8 < iVar18 * 5) {
-                aiStack_108[9] = iVar18 << 1;
-              }
-              else {
-                uVar21 = ll_mul_int(INTEGER_5958,INTEGER_0,iVar7 * 0x10 + iVar18 * 0xc);
-                aiStack_108[9] = (uVar21.low >> 16 | (uint32)uVar21.high << 16);
-              }
-              goto LAB_01018f98;
-            case 5:
-              iStack_154 = (uVar16 - (iVar5 >> 1)) * iStack_124;
-              iStack_158 = (uVar17 - (iStack_bc >> 1)) * iStack_128;
-              lVar1 = (longlong)iStack_158 * (longlong)iStack_158 >> 0x10;
-              iVar12 = (int)swv_FixedSqrt(((uint)((longlong)iStack_154 * (longlong)iStack_154) >>
-                                    0x10 | (int)((ulonglong)((longlong)iStack_154 *
-                                    (longlong)iStack_154) >> 0x20) << 0x10) + (int)lVar1).low;
-              aiStack_108[9] = iVar12 + (iVar12 >> 0x10) * -0x10000;
-              iVar12 = (iVar12 >> 0x10) + 1;
-              uVar19 = (iVar5 >> 1) - (iVar12 << (*(uint *)(param_1 + 0x68) & 0xff));
-              uStack_150 = (iStack_bc >> 1) - (iVar12 << (*(uint *)(param_1 + 0x6c) & 0xff));
-              iVar12 = swv_FixedReciprocal(iVar12 * 0x10000);
-              uStack_15c = iVar12 >> 1;
-              aiStack_108[6] =
-                   (uVar16 - uVar19) *
-                   ((uint)((longlong)iStack_124 * (longlong)(int)uStack_15c) >> 0x10 |
-                   (int)((ulonglong)((longlong)iStack_124 * (longlong)(int)uStack_15c) >> 0x20) <<
-                   0x10);
-              aiStack_108[7] =
-                   (uVar17 - uStack_150) *
-                   ((uint)((longlong)iStack_128 * (longlong)(int)uStack_15c) >> 0x10 |
-                   (int)((ulonglong)((longlong)iStack_128 * (longlong)(int)uStack_15c) >> 0x20) <<
-                   0x10);
-              uVar21 = ll_mul_int(WORD_HEXADECIMAL_0002D3F8,INTEGER_0,uStack_15c);
-              uVar17 = (uVar21.low >> 16 | (uint32)uVar21.high << 16);
-              lVar1 = (longlong)(int)uVar17 * (longlong)iStack_154;
-              uVar16 = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-              lVar1 = (longlong)(int)uVar17 * (longlong)iStack_158;
-              uVar17 = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-              goto LAB_010190c8;
-            }
-            uVar14 = 0;
-            if (iVar7 == 2) {
-              uVar15 = *(uint *)(param_1 + 0x68);
-              uVar19 = (int)uVar17 >> (*(uint *)(param_1 + 0x6c) & 0xff);
-              iVar18 = (int)((uVar19 & 1) << (uVar15 & 0xff)) >> 1;
-              iVar18 = iVar18 + (((int)((uVar16 + iVar9) - iVar18) >> (uVar15 & 0xff)) + -1 <<
-                                (uVar15 & 0xff));
-              iVar6 = uVar19 << (*(uint *)(param_1 + 0x6c) & 0xff);
-            }
-            else {
-              uVar19 = (int)uVar16 >> (*(uint *)(param_1 + 0x68) & 0xff);
-              uVar15 = (int)uVar17 >> (*(uint *)(param_1 + 0x6c) & 0xff);
-              uVar14 = (uVar19 ^ uVar15) & 1;
-              iVar6 = uVar15 << (*(uint *)(param_1 + 0x6c) & 0xff);
-              iVar18 = uVar19 << (*(uint *)(param_1 + 0x68) & 0xff);
-            }
-            aiStack_108[6] = iStack_124 * (uVar16 - iVar18);
-            if (iVar7 == 3 && uVar14 == 1) {
-              uVar15 = iStack_128 * (uVar17 - iVar6);
-              aiStack_108[6] = uVar15;
-              aiStack_108[7] = aiStack_108[6];
-            }
-            else {
-              uVar15 = iStack_128 * (uVar17 - iVar6);
-            }
-            uVar19 = iVar18 + iVar12;
-            uStack_150 = iVar6 + (iStack_b8 >> 1);
-            if (iVar7 != 3 || uVar14 != 1) {
-              aiStack_108[7] = uVar15;
-            }
-            uVar16 = iStack_124 * (uVar16 - uVar19) * 2;
-            uVar17 = iStack_128 * (uVar17 - uStack_150) * 2;
-            uStack_15c = swv_abs(uVar16);
-            aiStack_108[9] = swv_abs(uVar17);
-            if (aiStack_108[9] < (int)uStack_15c) {
-              aiStack_108[9] = uStack_15c;
-            }
-LAB_01018f98:
-LAB_010190c8:
-            uVar19 = uVar19 & uStack_c0;
-            uVar14 = uStack_150 & uStack_c4;
-            if ((uVar11 & 0x4000) != 0) {
-              uStack_d0 = swvRandom_Hash((uint8 *)param_1,*(uint32 *)
-                                                (piVar4[1] + (iVar5 * uVar14 + uVar19) * 4));
-            }
-            if ((uVar11 & 0x800) != 0) {
-              lVar1 = (longlong)*(int *)(piVar4[1] + (iVar5 * uVar14 + uVar19) * 4) *
-                      (longlong)iStack_9c;
-              aiStack_108[0xb] =
-                   ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) + 0x8000;
-            }
-            if ((uVar11 & 0x100) != 0) {
-              lVar1 = (longlong)(int)uVar17 * (longlong)(int)uVar17 >> 0x10;
-              uVar8 = swv_FixedSqrt(((uint)((longlong)(int)uVar16 * (longlong)(int)uVar16) >> 0x10 |
-                                   (int)((ulonglong)((longlong)(int)uVar16 * (longlong)(int)uVar16)
-                                        >> 0x20) << 0x10) + (int)lVar1).low;
-              uVar21 = ll_mul_int(INTEGER_46341,INTEGER_0,uVar8);
-              aiStack_108[8] = (uVar21.low >> 16 | (uint32)uVar21.high << 16);
-            }
-            if ((uVar11 & 0x400) != 0) {
-              uVar8 = swv_FixedAtan2(uVar16,uVar17);
-              uVar21 = ll_mul_int(INTEGER_10430,INTEGER_0,uVar8);
-              aiStack_108[10] =
-                   ((uVar21.low >> 16 | (uint32)uVar21.high << 16)) + 0x8000;
-            }
-          }
-          if ((uVar11 & 0x8000) != 0) {
-            uStack_cc = swvRandom_Hash((uint8 *)param_1,*(uint32 *)
-                                              (piVar4[1] + (iVar5 * iStack_134 + iStack_13c) * 4));
-          }
-          if ((uVar11 & 0x1000) != 0) {
-            lVar1 = (longlong)*(int *)(piVar4[1] + iStack_148 * 4) * (longlong)iStack_9c;
-            aiStack_108[0xc] =
-                 ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) + 0x8000;
-          }
-          if ((uVar11 & 0x2000) != 0) {
-            lVar1 = (longlong)*(int *)(piVar4[1] + (iStack_78 - iStack_148 & uStack_c8) * 4) *
-                    (longlong)iStack_9c;
-            aiStack_108[0xd] =
-                 ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) + 0x8000;
-          }
-          uStack_14c = 0;
-          iVar12 = 0;
-          uVar16 = 0;
-          do {
-            if ((uVar11 & 1 << (uVar16 & 0xff)) != 0) {
-              iStack_8c = param_1 + uVar16 * 4;
-              lVar1 = (longlong)(aiStack_108[uVar16] + -0x8000) *
-                      (longlong)*(int *)(iStack_8c + 0xe0);
-              uStack_14c = ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) +
-                           uStack_14c;
-              lVar1 = (longlong)(aiStack_108[uVar16] + -0x8000) *
-                      (longlong)*(int *)(iStack_8c + 0x120);
-              iVar12 = ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) + iVar12;
-            }
-            uVar16 = uVar16 + 1;
-          } while ((int)uVar16 < 0xe);
-          lVar1 = (longlong)iStack_118;
-          iVar7 = swvProceduralImageArray_EvaluateClamped((uint8 *)iStack_80,
-                               ((uint)((longlong)iStack_114 * (longlong)(int)uStack_14c) >> 0x10 |
-                               (int)((ulonglong)((longlong)iStack_114 * (longlong)(int)uStack_14c)
-                                    >> 0x20) << 0x10) + 0x8000);
-          iVar12 = swvProceduralImageArray_EvaluateClamped((uint8 *)iStack_7c,
-                                ((uint)(lVar1 * iVar12) >> 0x10 |
-                                (int)((ulonglong)(lVar1 * iVar12) >> 0x20) << 0x10) + 0x8000);
-          lVar1 = (longlong)iStack_10c * (longlong)(iVar7 + -0x8000);
-          uVar16 = 0xe;
-          uStack_14c = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-          lVar1 = (longlong)iStack_110 * (longlong)(iVar12 + -0x8000);
-          uVar17 = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-          do {
-            if ((uVar11 & 1 << (uVar16 & 0xff)) != 0) {
-              iStack_90 = param_1 + uVar16 * 4;
-              lVar1 = (longlong)(aiStack_108[uVar16] + -0x8000) *
-                      (longlong)*(int *)(iStack_90 + 0xe0);
-              uStack_14c = ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) +
-                           uStack_14c;
-              lVar1 = (longlong)(aiStack_108[uVar16] + -0x8000) *
-                      (longlong)*(int *)(iStack_90 + 0x120);
-              uVar17 = ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) + uVar17;
-            }
-            uVar16 = uVar16 + 1;
-          } while ((int)uVar16 < 0x10);
-          iVar12 = ((uint)((longlong)iStack_11c * (longlong)(int)uStack_14c) >> 0x10 |
-                   (int)((ulonglong)((longlong)iStack_11c * (longlong)(int)uStack_14c) >> 0x20) <<
-                   0x10) + 0x8000;
-          if (iVar12 < 0) {
-            iVar12 = 0;
-          }
-          else if (0x10000 < iVar12) {
-            iVar12 = 0x10000;
-          }
-          iVar7 = ((uint)((longlong)iStack_120 * (longlong)(int)uVar17) >> 0x10 |
-                  (int)((ulonglong)((longlong)iStack_120 * (longlong)(int)uVar17) >> 0x20) << 0x10)
-                  + 0x8000;
-          if (iVar7 < 0) {
-            iVar7 = 0;
-          }
-          else if (0x10000 < iVar7) {
-            iVar7 = 0x10000;
-          }
-          iStack_158 = iStack_a8;
-          iStack_154 = iStack_a4;
-          uStack_150 = uStack_a0;
-          swv_ColourScale(&iStack_158,iVar12);
-          swv_ColourAdd(&iStack_158,iStack_5c);
-          iStack_164 = iStack_b4;
-          uStack_160 = uStack_b0;
-          uStack_15c = uStack_ac;
-          swv_ColourScale(&iStack_164,iVar12);
-          swv_ColourAdd(&iStack_164,iStack_60);
-          swv_ColourSubtract(&iStack_164,&iStack_158);
-          swv_ColourScale(&iStack_164,iVar7);
-          swv_ColourAdd(&iStack_164,&iStack_158);
-          uVar3 = swv_ColourToRGB565((int32 *)&iStack_164);
-          *(undefined2 *)(iStack_98 + (iVar5 * iStack_84 + iStack_13c) * 2) = uVar3;
-        }
-      }
-      if (piVar4 != (int *)0x0) {
-        uVar8 = (undefined4)swv_CleanupStack();
-        swvCleanupStack_Pop((uint8 *)uVar8,piVar4);
-        if (piVar4 != (int *)0x0) {
-          /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there
-             (by the object's class); slot 0 is the destructor */
-          (*(code *)(*(int *)*piVar4 + *piVar4))(piVar4,1);
-        }
-      }
-    }
-    *(undefined4 *)(param_1 + 0x194) = 0;
-  }
-  return;
+  for (i = 0; i < 4; i++)
+    swvM3G_ReadProceduralImageArray(image + 0x70 + i * 0x18,stream);
+  *(int32 *)(image + 0x194) = 1;
+  swvProceduralImage_Generate(image);
 }
 
 /* ==== 0x0101E778  (file offset 0x1E778)  swvM3G_ReadPolygonMode ====================================== */
@@ -27450,11 +26658,11 @@ void swvArray_GrowCount(uint8 *array,int32 count)
 /* ==== 0x01023174  (file offset 0x23174)  swvImage2D_Resize =========================================== */
 /* GUESS: name. Gives an Image2D a new width (+0x34) and height (+0x38) and sizes its data again
    (swvImage2D_AllocatePlanes, not palettised: 0; a tail jump into a routine Ghidra had pasted here, its
-   unreachable blocks the warnings it gave). Its caller is FUN_01018460 (the procedural image made 1 <<
-   +0x54 by 1 << +0x58 when its size differs; Ghidra had dropped the height there, and in the copy of that
-   code in FUN_0101e534). Returns nothing. Evidence: 0x01023174 - 0x01023180 (`str r1, [r0, #0x34]` / `str
-   r2, [r0, #0x38]` / `mov r1, #0` / `b 0x0100350c`); the call at 0x01018550 with r2 1 << +0x58. Verified
-   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+   unreachable blocks the warnings it gave). Its caller is swvProceduralImage_Generate (the procedural
+   image made 1 << +0x54 by 1 << +0x58 when its size differs; Ghidra had dropped the height there). Returns
+   nothing. Evidence: 0x01023174 - 0x01023180 (`str r1, [r0, #0x34]` / `str r2, [r0, #0x38]` / `mov r1, #0`
+   / `b 0x0100350c`); the call at 0x01018550 with r2 1 << +0x58. Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void swvImage2D_Resize(uint8 *image,int32 width,int32 height)
 
 {
@@ -30078,12 +29286,12 @@ int32 swvGraphics3D_GetType(const uint8 *object)
 /* ==== 0x01026148  (file offset 0x26148)  swvProceduralImage_GetType ================================== */
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x010020AC (`sub
    r0, r0, #4` / `b`), slot +0x4 of the ProceduralImage's second engine vtable 0x01002074 (the object's +4;
-   its first, 0x0100206C: the destructor swvProceduralImage_Destroy, slot +0x4 FUN_0101e534; the tables
-   stored by swvProceduralImage_Construct); written from its disassembly (0x01026148 - 0x0102614c). GUESS:
-   name. The ProceduralImage's getType: returns 23 (SWVT_UNUSED23, SwerveObjectType; one of Swerve's own
-   types). The procedural image (swv_types.h, Image2D; its constructor swvProceduralImage_Construct) has
-   this type, not SWVT_DEPTHIMAGE (24 is the type of the tables swvDepthImage_New stores). object is not
-   read. Evidence: `mov r0, #0x17` / `bx lr`. */
+   its first, 0x0100206C: the destructor swvProceduralImage_Destroy, slot +0x4 swvM3G_ReadProceduralImage;
+   the tables stored by swvProceduralImage_Construct); written from its disassembly (0x01026148 -
+   0x0102614c). GUESS: name. The ProceduralImage's getType: returns 23 (SWVT_UNUSED23, SwerveObjectType;
+   one of Swerve's own types). The procedural image (swv_types.h, Image2D; its constructor
+   swvProceduralImage_Construct) has this type, not SWVT_DEPTHIMAGE (24 is the type of the tables
+   swvDepthImage_New stores). object is not read. Evidence: `mov r0, #0x17` / `bx lr`. */
 int32 swvProceduralImage_GetType(const uint8 *object)
 
 {
@@ -30828,7 +30036,7 @@ void swvKeyframeSequence_Prepare(SwvKeyframeSequence *sequence)
 
 /* ==== 0x010268B4  (file offset 0x268B4)  swvProceduralImageArray_EvaluateClamped ===================== */
 /* GUESS: name. The value of a procedural image curve at x (swvProceduralImageArray_Evaluate, the arguments
-   passed through) clamped to 0 .. 1.0 (0 .. 0x10000, 16.16). Called by FUN_01018460 and FUN_0101e534 (the
+   passed through) clamped to 0 .. 1.0 (0 .. 0x10000, 16.16). Called by swvProceduralImage_Generate (the
    curves at +0xa0 and +0xb8). Evidence: 0x010268b4 - 0x010268d0 (`bl 0x010268d4`, `cmp r0, #0` / `movlt
    r0, #0`, `cmp r0, #0x10000` / `movgt r0, #0x10000`). Verified against the binary under emulation
    (unicorn, callees stubbed): 3,000 cases, the same. */
@@ -30856,9 +30064,9 @@ int32 swvProceduralImageArray_EvaluateClamped(const uint8 *curve,int32 x)
    0x42); before the first and after the last segment the slope of the end segment (the points mirrored).
    Left of the first point and right of the last the end segment's line goes on (extrapolated); no segment
    holding x gives 0. Divisions by swv_SafeDivide64 (dividend << 16), products 16.16 (smull, bits 16..47);
-   the points are read again from +0xc after the first division. Callers: FUN_01018460 and FUN_0101e534
-   (the curves at +0x70 and +0x88), swvProceduralImageArray_EvaluateClamped. Returns the y in r0 (Ghidra
-   had read r1 too: it is the last product's high word). Evidence: 0x010268d4 - 0x01026d2c (`ldr sl, [r0,
+   the points are read again from +0xc after the first division. Callers: swvProceduralImage_Generate (the
+   curves at +0x70 and +0x88), swvProceduralImageArray_EvaluateClamped. Returns the y in r0 (Ghidra had
+   read r1 too: it is the last product's high word). Evidence: 0x010268d4 - 0x01026d2c (`ldr sl, [r0,
    #0x10]` / `moveq r0, #0x8000`, `ldr r0, [r4, #4]` / `cmp r0, #0` / `beq 0x01026c60`, `cmp r0, #0x42` /
    `movlt r0, #0x42`, six `bl 0x0102ed54`, the blend `lsl r0, sb, #1` / `sub r0, r0, r7, lsl #1` / `sub r0,
    r0, r7` / `add r0, r0, #0x10000`, `mov r0, #0` at 0x01026c58, `ldr r0, [r3, #4]` at 0x01026d28).
@@ -31189,11 +30397,10 @@ uint32 *swv_Vec3SubtractFrom(uint32 *vector,const uint32 *other)
 /* GUESS: name. Subtracts subtract from colour, component by component (three int32; 8.8 fixed point red,
    green, blue as swv_ColourAdd, whose counterpart it is), wrapping as the `sub` does. Callers: the
    DIRECTIONAL light term swvLight_DirectionalTerm (the light's colour, scaled by a negative factor, so
-   this adds the light), FUN_01018460 (its two colour pairs, +0x160 - +0x16c and +0x178 - +0x184, and the
-   difference before its weighted blend; FUN_0101e534's listing repeats it) and swvRenderer_DrawSubmesh (a
-   lerp of +0x9c4: the difference, swv_ColourScaleFloat, then subtracted from it). Evidence: 0x010272c0 -
-   0x010272f0 (`ldr r2, [r0]` / `ldr r3, [r1]` / `sub r2, r2, r3` / `str r2, [r0]` for each word, `bx lr`).
-   */
+   this adds the light), swvProceduralImage_Generate (its two colour pairs, +0x160 - +0x16c and +0x178 -
+   +0x184, and the difference before its weighted blend) and swvRenderer_DrawSubmesh (a lerp of +0x9c4: the
+   difference, swv_ColourScaleFloat, then subtracted from it). Evidence: 0x010272c0 - 0x010272f0 (`ldr r2,
+   [r0]` / `ldr r3, [r1]` / `sub r2, r2, r3` / `str r2, [r0]` for each word, `bx lr`). */
 void swv_ColourSubtract(int32 *colour,const int32 *subtract)
 
 {
@@ -33881,14 +33088,14 @@ void swvIntArray_Destroy(uint8 *array,int32 deleting)
    vtable 0x01001EFC; +8 swvFixedArray_Move moves them, +0xc swvFixedArray_Allocate allocates, +0x10
    swvFixedArray_Free frees; nothing is destroyed per element; GUESS: 16.16 fixed-point words, from its
    users: the vertex stage's +0xb0 / +0xc0, torn down inline by swvVertexStage_Destroy, and the work array
-   FUN_01018460 makes for a procedural image's fill). The same body as swvWordArray_Destroy: its vtable
-   stored again, the items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under way),
-   the new buffer at +0xc; then the root table 0x0100203C and, when deleting is set, the array freed
-   (helper_free's second entry, 0x0102990c; a tail jump at 0x01029d64). Evidence: 0x01029d1c - 0x01029d68
-   (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq
-   0x01029908`, `str r0, [r4]`, `cmp r5, #0` / `bne 0x0102990c`; the literals 0x01029d6c / 0x01029d70).
-   Verified against the binary under emulation (unicorn, callees stubbed): 4,000 cases with the other six,
-   the same. */
+   swvProceduralImage_Generate makes for a procedural image's fill). The same body as swvWordArray_Destroy:
+   its vtable stored again, the items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move
+   under way), the new buffer at +0xc; then the root table 0x0100203C and, when deleting is set, the array
+   freed (helper_free's second entry, 0x0102990c; a tail jump at 0x01029d64). Evidence: 0x01029d1c -
+   0x01029d68 (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]`
+   / `bleq 0x01029908`, `str r0, [r4]`, `cmp r5, #0` / `bne 0x0102990c`; the literals 0x01029d6c /
+   0x01029d70). Verified against the binary under emulation (unicorn, callees stubbed): 4,000 cases with
+   the other six, the same. */
 void swvFixedArray_Destroy(uint8 *array,int32 deleting)
 
 {
@@ -39453,9 +38660,9 @@ int64 swv_SafeDivide64(uint32 aLow,int32 aHigh,uint32 bLow,int32 bHigh)
 
 /* ==== 0x0102EDB4  (file offset 0x2EDB4)  swv_abs ===================================================== */
 /* GUESS: name. The C library's abs, GUESS: the ARM C library's, from its shape (a signed compare and a
-   conditional reverse subtract). Returns value, negated when it is negative; abs(INT_MIN) returns
-   INT_MIN (the reverse subtract wraps; C leaves it undefined). Only caller FUN_01018460: the sums of
-   |+0xe0[i]| and |+0x120[i]| over 14 and 2 entries, and the larger of |dx| and |dy| of the 16.16
+   conditional reverse subtract). Returns value, negated when it is negative; abs(INT_MIN) returns INT_MIN
+   (the reverse subtract wraps; C leaves it undefined). Only caller swvProceduralImage_Generate: the sums
+   of |+0xe0[i]| and |+0x120[i]| over 14 and 2 entries, and the larger of |dx| and |dy| of the 16.16
    products. Plain C runtime: JSR-184 1.1 has nothing on it. Evidence: 0x0102edb4 - 0x0102edbc (`cmp r0,
    #0` / `rsblt r0, r0, #0` / `bx lr`). */
 int32 swv_abs(int32 value)
@@ -39475,7 +38682,7 @@ int32 swv_abs(int32 value)
    signed (subs / sbcs), written on the words. Only r0 / r1 are read: Ghidra had added two arguments (r2,
    r3) and passed the fourth on to swv_SafeDivide64. Callers: swv_QuaternionLog, the quaternion slerp
    (swv_QuaternionSlerp) and swv_QuaternionToAngleAxis (twice the angle of a quaternion: GUESS,
-   getOrientation's), each with float arguments rounded to 16.16, and FUN_01018460 / FUN_0101e534 (on 16.16
+   getOrientation's), each with float arguments rounded to 16.16, and swvProceduralImage_Generate (on 16.16
    values; the result times 10430, 0x28be: 65536 / (2 pi), the angle as a 16.16 fraction of a turn).
    Evidence: 0x0102edc0 - 0x0102ee7c (`orrs r0, r1, r0` / `moveq r0, #0` / `popeq`, `movge` / `rsblt`
    twice, `lsl r0, r6, #0xf` / `subs` / `sbcs` / `bge`, `ldrge` / `ldrlt` of 0x0102ee80 / 0x0102ee84, the
@@ -39696,9 +38903,9 @@ ulonglong swv_FixedInvSqrt(uint param_1)
    (swv_FixedInvSqrt), the 64-bit product shifted right 16 (arithmetic), all 64 bits returned (r0:r1; the
    callers read the low word). Ghidra had read r1 as a second, high argument word (the callers pass a sum
    of squares that way; swv_FixedInvSqrt sets r1 before it is read). Called by the OMNI and SPOT light
-   terms (swvLight_OmniTerm, swvLight_SpotTerm, the distance d after swv_Vec3ScaleDown), FUN_01018460 and
-   FUN_0101e534 (twice each). Evidence: 0x0102f240 - 0x0102f260 (`mov r4, r0` / `bl 0x0102f088`, `smull ip,
-   r1, r0, r4`, `lsr r0, ip, #0x10` / `orr r0, r0, r1, lsl #16`, `asr r1, r1, #0x10`). */
+   terms (swvLight_OmniTerm, swvLight_SpotTerm, the distance d after swv_Vec3ScaleDown),
+   swvProceduralImage_Generate (twice). Evidence: 0x0102f240 - 0x0102f260 (`mov r4, r0` / `bl 0x0102f088`,
+   `smull ip, r1, r0, r4`, `lsr r0, ip, #0x10` / `orr r0, r0, r1, lsl #16`, `asr r1, r1, #0x10`). */
 int64 swv_FixedSqrt(int32 value)
 
 {

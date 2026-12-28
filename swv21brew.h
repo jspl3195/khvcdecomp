@@ -754,7 +754,7 @@ void swvErrorFrames_Push(uint8 *frames,uint8 *frame);   /* 0x01018170 GUESS: nam
 uint32 swvRandom_Next(uint8 *generator);   /* 0x010181B4 GUESS: name, see swv21brew.c */
 void swvLightEntry_MatchScale(uint8 *light,const int32 *vertex);   /* 0x010181E4 GUESS: name, see swv21brew.c */
 void swvTransformable_UpdateComposite(uint8 *transformable);   /* 0x010183B0 GUESS: name, see swv21brew.c */
-void FUN_01018460(int param_1);
+void swvProceduralImage_Generate(uint8 *image);   /* 0x01018460 GUESS: name, see swv21brew.c */
 void swv_Vec3Rescale(int32 *vector);   /* 0x0101956C GUESS: name, see swv21brew.c */
 int32 swvM3G_ReadBoolean(uint8 *stream);   /* 0x01019618 GUESS: name, see swv21brew.c */
 uint8 swvM3G_ReadByte(uint8 *stream);   /* 0x01019640 GUESS: name, see swv21brew.c */
@@ -821,7 +821,7 @@ void swvM3G_ReadTexture2D(uint8 *texture,uint8 *stream);   /* 0x0101E144 JSR-184
 void swvM3G_ReadAppearance(uint8 *appearance,uint8 *stream);   /* 0x0101E288 GUESS: name, see swv21brew.c */
 void swvM3G_ReadBackground(uint8 *background,uint8 *stream);   /* 0x0101E3F4 JSR-184 1.1, see swv21brew.c */
 void thunk_swvM3G_ReadObject3D(uint8 *object,uint8 *stream);   /* 0x0101E530 */
-void FUN_0101e534(int param_1,undefined4 param_2);
+void swvM3G_ReadProceduralImage(uint8 *image,uint8 *stream);   /* 0x0101E534 GUESS: name, see swv21brew.c */
 void swvM3G_ReadPolygonMode(uint8 *mode,uint8 *stream);   /* 0x0101E778 JSR-184 1.1, see swv21brew.c */
 void swvM3G_ReadSkinnedMesh(uint8 *mesh,uint8 *stream);   /* 0x0101E824 JSR-184 1.1, see swv21brew.c */
 void swvM3G_ReadVertexArray(uint8 *array,uint8 *stream);   /* 0x0101E8EC JSR-184 1.1, see swv21brew.c */
@@ -1721,7 +1721,7 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define DATA_AT_01040138_OFFSET_3 0x000283C8   /* was DAT_01017dc0 (word at 0x01017DC0); PC-relative offset: + 0x1017d70 (the pc) = 0x01040138 */
 #define DATA_AT_0100203C_OFFSET_6 0xFFFE9B74   /* was DAT_01018adc (word at 0x01018ADC); PC-relative offset: + 0x10184c8 (the pc) = 0x0100203C */
 #define DATA_AT_01001EAC_OFFSET_3 0xFFFE99D8   /* was DAT_01018ae0 (word at 0x01018AE0); PC-relative offset: + 0x10184d4 (the pc) = 0x01001EAC */
-#define WORD_HEXADECIMAL_FFFE9A14 0xFFFE9A14   /* was DAT_01018ae4 (word at 0x01018AE4); value 0xFFFE9A14 (-91628) */
+#define DATA_AT_01001EFC_OFFSET_4 0xFFFE9A14   /* was DAT_01018ae4 (word at 0x01018AE4); PC-relative offset: + 0x10184e8 (the pc) = 0x01001EFC */
 #define INTEGER_21845 0x00005555   /* was DAT_01018ae8 (word at 0x01018AE8); integer 21845 */
 #define WORD_HEXADECIMAL_7D710000 0x7D710000   /* was DAT_01018af0 (word at 0x01018AF0); value 0x7D710000 (2104557568) */
 #define INTEGER_20416 0x00004FC0   /* was DAT_0101928c (word at 0x0101928C); integer 20416 */

@@ -710,21 +710,36 @@ typedef struct SwvKeyframeSequence {
  * into the z-buffer, so a pre-rendered picture hides what is drawn behind it.
  * The procedural image (0x198 bytes: swvProceduralImage_New and swvProceduralImage_Clone allocate it,
  * swvProceduralImage_Construct its constructor, swvProceduralImage_Destroy its destructor, swvProceduralImage_CopyFrom
- * its copy; FUN_01018460 fills it, from
- * swvProceduralImage_Width / GetHeight):
+ * its copy, swvM3G_ReadProceduralImage its M3G reader; swvProceduralImage_Generate fills it when due,
+ * from swvProceduralImage_Width / Height / Indices):
  *   +0x48             its random generator (swvRandom_Construct, 0xc bytes: +0 a vtable, set again to
  *                     0x010020a0 by the constructor; swvRandom_Next): +0x4c the seed (0x31417926),
  *                     +0x50 the state, reset from the seed before each fill (the same image every time)
  *   +0x54 / +0x58     the log2 of the width and the height (7 and 7, 128 x 128, from the constructor;
- *                     FUN_01018460 resizes the image, swvImage2D_Resize, when they differ)
+ *                     swvProceduralImage_Generate resizes the image, swvImage2D_Resize, when they
+ *                     differ)
+ *   +0x5c             the noise's roughness (0 .. 15): levels of the midpoint grid coarser than the
+ *                     larger size >> it are plain noise, finer ones the mean of their corners plus
+ *                     noise, halved each level
+ *   +0x60             the turbulence (16.16): how far the noise moves each pixel's sample point
+ *   +0x64             the pattern (0 .. 5): 2 bricks, 3 a checkerboard turned in its odd cells, 4
+ *                     offset cells split in three (GUESS: hexagons), 5 rings; else plain cells
+ *   +0x68 / +0x6c     the log2 of a cell's width and height
  *   +0x70, +0x88,     four array holders of 0x18 bytes (swvProceduralImage_ConstructArray; GUESS: their
  *   +0xa0, +0xb8      use: curves, swvProceduralImageArray_Evaluate): +0 the vtable 0x01001DF0 (slot
  *                     +0 swvProceduralImage_DestroyArray), +4 the curve's kind (GUESS: smooth when
  *                     set), at +8 an engine dynamic array of 8-byte elements (vtable 0x01002348;
- *                     16.16 (x, y) points), +0xc its items, +0x10 their count
+ *                     16.16 (x, y) points), +0xc its items, +0x10 their count; +0x70 / +0x88 warp
+ *                     the x by the y and the y by the x, +0xa0 / +0xb8 shape the two blend factors
+ *   +0xe0, +0x120     two sets of 16 weights (16.16; the reader reads those its mask sets, else 0): a
+ *                     pixel's 16 features (position, warped position, cell position and distances,
+ *                     angle, noise, hashes) weighted into two blend factors
+ *   +0x160 .. +0x18c  two colour pairs (swv_ColourFromRGB, three words each): the first factor blends
+ *                     +0x16c to +0x160 and +0x184 to +0x178, the second the two results
  *   +0x190            set: no fill
- *   +0x194            the fill is due (1 from the constructor and the copy; FUN_01018460 clears it
- *                     after a fill; GUESS: FUN_01013214 sets it when a parameter changes)
+ *   +0x194            the fill is due (1 from the constructor, the copy and the reader;
+ *                     swvProceduralImage_Generate clears it after a fill; swvProceduralImage_SetPoint sets it when
+ *                     a parameter changes)
  * Its vtable (offsets from the table, like every engine vtable): +0x24 / +0x28 the width and height
  * (GUESS: getWidth / getHeight, swvProceduralImage_Width / GetHeight), +0x30 the pixels (swvImage2D_Pixels
  * calls it; the BREW-facing slot 25, swvImage2D_GetPixels, returns them). A Texture2D's image (its +0x2c;
