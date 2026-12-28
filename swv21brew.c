@@ -1530,17 +1530,17 @@ void swvObject3D_AddAnimationTrackValue(uint8 *object,uint8 *track)
    for one on a property already animated whose keyframe sequence (+0x1c; none counts as 0) has another
    component count (+0x34, the spec's keyframe size: JSR-184 1.1, Object3D.addAnimationTrack). Walking the
    tracks, the group number goes up at each change of property (as swvObject3D_RemoveAnimationTrackValue
-   does); the track is inserted (FUN_01013368, given the address of the track) before the first track on
-   its property, or after all of them for a new property (the spec leaves the order undefined); its count
-   of references (+8) up; its group's count up, or for a new property a count of 1 appended to the second
-   array (grown first when full: its engine vtable +4 with the new capacity, swv_GrowCapacity(count + 1,
-   capacity), and the count). Evidence: 0x01002b00 - 0x01002c68 (`push {r0, r1, ...}` the track kept at sp
-   + 8, `cmp r0, r1` / `bleq` the duplicate test; `mov r2, #0xff` / `mvn r7, #0x0` / `mov r1, r6` / `ldr
-   r8, [r4, #0x18]`, `cmp r2, r0` / `movne r2, r0` / `addne r7, r7, #1`, `cmp ip, r0` / `bne`, `ldrne r0,
-   [r0, #0x34]` twice / `cmp r1, r0` / `blne`, `mov r1, r5` / `mov r8, r7`; `add r2, sp, #0x8` / `bl
-   0x01013368`, `ldr r1, [r0, #4]` / `add r1, r1, #1` on track + 8, `cmp r0, r8` / `ldrgt` / `addgt`, `ldr
-   r1, [r4, #0xc]` kept as swv_GrowCapacity's r1, `blx r3`, `str r1, [r0]`). No result (r0 is left pointing
-   at the count it stored). */
+   does); the track is inserted (swvAnimationTrackArray_Insert, given the address of the track) before the
+   first track on its property, or after all of them for a new property (the spec leaves the order
+   undefined); its count of references (+8) up; its group's count up, or for a new property a count of 1
+   appended to the second array (grown first when full: its engine vtable +4 with the new capacity,
+   swv_GrowCapacity(count + 1, capacity), and the count). Evidence: 0x01002b00 - 0x01002c68 (`push {r0, r1,
+   ...}` the track kept at sp + 8, `cmp r0, r1` / `bleq` the duplicate test; `mov r2, #0xff` / `mvn r7,
+   #0x0` / `mov r1, r6` / `ldr r8, [r4, #0x18]`, `cmp r2, r0` / `movne r2, r0` / `addne r7, r7, #1`, `cmp
+   ip, r0` / `bne`, `ldrne r0, [r0, #0x34]` twice / `cmp r1, r0` / `blne`, `mov r1, r5` / `mov r8, r7`;
+   `add r2, sp, #0x8` / `bl 0x01013368`, `ldr r1, [r0, #4]` / `add r1, r1, #1` on track + 8, `cmp r0, r8` /
+   `ldrgt` / `addgt`, `ldr r1, [r4, #0xc]` kept as swv_GrowCapacity's r1, `blx r3`, `str r1, [r0]`). No
+   result (r0 is left pointing at the count it stored). */
 void swvObject3D_InsertAnimationTrack(uint8 *tracks,uint8 *track)
 
 {
@@ -1577,7 +1577,7 @@ void swvObject3D_InsertAnimationTrack(uint8 *tracks,uint8 *track)
       break;
     }
   }
-  FUN_01013368((int *)tracks,position,(undefined4 *)&track);
+  swvAnimationTrackArray_Insert(tracks,position,(const uint32 *)&track);
   *(int32 *)(track + 8) = *(int32 *)(track + 8) + 1;
   if (*(int32 *)(tracks + 0x18) > target)
     (*(int32 **)(tracks + 0x14))[target]++;
@@ -12116,8 +12116,8 @@ int32 swvPolygonMode_Culling(const uint8 *mode)
    RGB565, its alpha in the alpha plane); ALPHA (0x60), RGB, RGBA unchanged. Evidence: 0x0100f6f8 -
    0x0100f710 (`cmp #0x62` / `moveq #0x64` / `bxeq lr`, `cmp #0x61` / `moveq #0x63`).
    swvGraphics3D_BindImageValue (Graphics3D.bindTarget of an Image2D) wants RGB or RGBA, so it also takes
-   LUMINANCE and LUMINANCE_ALPHA images, which JSR-184 1.1 refuses (IllegalArgumentException); FUN_010236c4
-   uses it too. */
+   LUMINANCE and LUMINANCE_ALPHA images, which JSR-184 1.1 refuses (IllegalArgumentException);
+   swvRaster_SetTexture uses it too. */
 int32 swvImage2D_StorageFormat(const uint8 *image)
 
 {
@@ -12242,7 +12242,7 @@ uint8 *swv_ErrorFrames(void)
 /* GUESS (not yet rewritten): name. The engine's shared pick result record, a RayIntersection kept in
    the engine globals (swv_EngineState, +0x30), made on first use (swvPick_NewRecord). The Group.pick forms
    fill it (swvGroup_PickRayValue, swvGroup_PickCameraValue: +0xc the intersected node, +0x14 the
-   distance) and copy it to the caller's RayIntersection on a hit (FUN_01027a54). */
+   distance) and copy it to the caller's RayIntersection on a hit (swvRayIntersection_Assign). */
 undefined4 swvPick_Record(void)
 
 {
@@ -15524,91 +15524,94 @@ void FUN_01013214(int param_1,int param_2,undefined4 param_3,undefined4 param_4,
   local_24 = swv_ffix(swv_fadd(uVar1,0x3f000000));   /* Ghidra had dropped it */
   uVar2 = swv_fmul(param_5,uVar2);
   local_20 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
-  FUN_01013290(*(int *)(param_1 + param_2 * 4 + 0xd0) + 8,param_3,&local_24);
+  swvDoublewordArray_Insert((uint8 *)(*(int *)(param_1 + param_2 * 4 + 0xd0) + 8),param_3,
+                            (const uint32 *)&local_24);
   *(undefined4 *)(param_1 + 0x194) = 1;
   return;
 }
 
-/* ==== 0x01013290  (file offset 0x13290)  FUN_01013290 ================================================ */
-void FUN_01013290(int *param_1,int param_2,undefined4 *param_3)
+/* ==== 0x01013290  (file offset 0x13290)  swvDoublewordArray_Insert =================================== */
+/* GUESS: name. Inserts the element value points at (8 bytes) at index into array, an engine dynamic array
+   of 8-byte elements (vtable 0x01002348; the procedural image's curve points,
+   swvProceduralImage_ConstructArray) (+4 the items, +8 the count, +0xc the capacity): grown first when
+   full (swv_GrowCapacity(count + 1, capacity), then its engine vtable +0x4 with the new capacity and the
+   count); at the end it is appended, else the elements from index on are moved up one (vtable +0x8, the
+   Move: from, to, count - index) first; the count goes up. Its caller is FUN_01013214 (a curve's point,
+   two 16.16 values). Returns nothing. Ghidra had dropped the capacity. Evidence: 0x01013290 - 0x01013364
+   (`cmp r0, r5` / `bne`, `cmp r0, r1` / `bl 0x0102df78` / `blx r3` in both branches, `add r0, r1, r0, lsl
+   #3`, `add r1, r1, r5, lsl #3` / `add r2, r1, #8` / `sub r3, r3, r5` / `blx ip`, `ldm r6, {r1, r2}` /
+   `stm r0, {r1, r2}`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases, the same. */
+void swvDoublewordArray_Insert(uint8 *array,int32 index,const uint32 *value)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 *puVar3;
-  
-  iVar1 = param_1[2];
-  if (iVar1 == param_2) {
-    if (iVar1 == param_1[3]) {
-      /* Ghidra had dropped the capacity */
-      uVar2 = swv_GrowCapacity(iVar1 + 1,param_1[3]);
-      /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
-         the object's class) */
-      (*(code *)(*(int *)(*param_1 + 4) + *param_1))(param_1,uVar2,param_1[2]);
-    }
-    iVar1 = param_1[2];
-    param_1[2] = iVar1 + 1;
-    puVar3 = (undefined4 *)(param_1[1] + iVar1 * 8);
+  int32 count = *(int32 *)(array + 8);
+  int32 capacity;
+  int32 vtable;
+  uint32 *slot;
+
+  if (count == *(int32 *)(array + 0xc)) {
+    capacity = swv_GrowCapacity(count + 1,*(int32 *)(array + 0xc));
+    vtable = *(int32 *)array;
+    /* engine virtual call, slot +0x4: the array's growth to capacity */
+    (*(code *)(*(int32 *)(vtable + 4) + vtable))(array,capacity,*(int32 *)(array + 8));
+  }
+  if (count == index) {
+    count = (*(int32 *)(array + 8))++;
+    slot = (uint32 *)(*(uint8 **)(array + 4) + count * 8);
   }
   else {
-    if (iVar1 == param_1[3]) {
-      /* Ghidra had dropped the capacity */
-      uVar2 = swv_GrowCapacity(iVar1 + 1,param_1[3]);
-      /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
-         the object's class) */
-      (*(code *)(*(int *)(*param_1 + 4) + *param_1))(param_1,uVar2,param_1[2]);
-    }
-    iVar1 = param_1[1] + param_2 * 8;
-    /* engine virtual call, slot +0x8: one of the 40 functions the static engine vtables put there (by the
-       object's class) */
-    (*(code *)(*(int *)(*param_1 + 8) + *param_1))(param_1,iVar1,iVar1 + 8,param_1[2] - param_2);
-    param_1[2] = param_1[2] + 1;
-    puVar3 = (undefined4 *)(param_1[1] + param_2 * 8);
+    slot = (uint32 *)(*(uint8 **)(array + 4) + index * 8);
+    vtable = *(int32 *)array;
+    /* engine virtual call, slot +0x8: the Move, the elements from index on up one */
+    (*(code *)(*(int32 *)(vtable + 8) + vtable))(array,slot,(uint8 *)slot + 8,
+                                                 *(int32 *)(array + 8) - index);
+    (*(int32 *)(array + 8))++;
+    slot = (uint32 *)(*(uint8 **)(array + 4) + index * 8);
   }
-  uVar2 = param_3[1];
-  *puVar3 = *param_3;
-  puVar3[1] = uVar2;
-  return;
+  slot[0] = value[0];
+  slot[1] = value[1];
 }
 
-/* ==== 0x01013368  (file offset 0x13368)  FUN_01013368 ================================================ */
-void FUN_01013368(int *param_1,int param_2,undefined4 *param_3)
+/* ==== 0x01013368  (file offset 0x13368)  swvAnimationTrackArray_Insert =============================== */
+/* GUESS: name. Inserts the element value points at (4 bytes) at index into array, an engine word array
+   (vtable swvAnimationTrackArray's; an Object3D's tracks) (+4 the items, +8 the count, +0xc the capacity):
+   grown first when full (swv_GrowCapacity(count + 1, capacity), then its engine vtable +0x4 with the new
+   capacity and the count); at the end it is appended, else the elements from index on are moved up one
+   (vtable +0x8, the Move: from, to, count - index) first; the count goes up. Its caller is
+   swvObject3D_InsertAnimationTrack. Returns nothing. Ghidra had dropped the capacity. Evidence: 0x01013368
+   - 0x0101343c (`cmp r0, r5` / `bne`, `cmp r0, r1` / `bl 0x0102df78` / `blx r3` in both branches, `add r0,
+   r1, r0, lsl #2`, `add r1, r1, r5, lsl #2` / `add r2, r1, #4` / `sub r3, r3, r5` / `blx ip`, `ldr r1,
+   [r6]` / `str r1, [r0]`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
+void swvAnimationTrackArray_Insert(uint8 *array,int32 index,const uint32 *value)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 *puVar3;
-  
-  iVar1 = param_1[2];
-  if (iVar1 == param_2) {
-    if (iVar1 == param_1[3]) {
-      /* Ghidra had dropped the capacity */
-      uVar2 = swv_GrowCapacity(iVar1 + 1,param_1[3]);
-      /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
-         the object's class) */
-      (*(code *)(*(int *)(*param_1 + 4) + *param_1))(param_1,uVar2,param_1[2]);
-    }
-    iVar1 = param_1[2];
-    param_1[2] = iVar1 + 1;
-    puVar3 = (undefined4 *)(param_1[1] + iVar1 * 4);
+  int32 count = *(int32 *)(array + 8);
+  int32 capacity;
+  int32 vtable;
+  uint32 *slot;
+
+  if (count == *(int32 *)(array + 0xc)) {
+    capacity = swv_GrowCapacity(count + 1,*(int32 *)(array + 0xc));
+    vtable = *(int32 *)array;
+    /* engine virtual call, slot +0x4: the array's growth to capacity */
+    (*(code *)(*(int32 *)(vtable + 4) + vtable))(array,capacity,*(int32 *)(array + 8));
+  }
+  if (count == index) {
+    count = (*(int32 *)(array + 8))++;
+    slot = (uint32 *)(*(uint8 **)(array + 4) + count * 4);
   }
   else {
-    if (iVar1 == param_1[3]) {
-      /* Ghidra had dropped the capacity */
-      uVar2 = swv_GrowCapacity(iVar1 + 1,param_1[3]);
-      /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
-         the object's class) */
-      (*(code *)(*(int *)(*param_1 + 4) + *param_1))(param_1,uVar2,param_1[2]);
-    }
-    iVar1 = param_1[1] + param_2 * 4;
-    /* engine virtual call, slot +0x8: one of the 40 functions the static engine vtables put there (by the
-       object's class) */
-    (*(code *)(*(int *)(*param_1 + 8) + *param_1))(param_1,iVar1,iVar1 + 4,param_1[2] - param_2);
-    param_1[2] = param_1[2] + 1;
-    puVar3 = (undefined4 *)(param_1[1] + param_2 * 4);
+    slot = (uint32 *)(*(uint8 **)(array + 4) + index * 4);
+    vtable = *(int32 *)array;
+    /* engine virtual call, slot +0x8: the Move, the elements from index on up one */
+    (*(code *)(*(int32 *)(vtable + 8) + vtable))(array,slot,(uint8 *)slot + 4,
+                                                 *(int32 *)(array + 8) - index);
+    (*(int32 *)(array + 8))++;
+    slot = (uint32 *)(*(uint8 **)(array + 4) + index * 4);
   }
-  *puVar3 = *param_3;
-  return;
+  slot[0] = value[0];
 }
 
 /* ==== 0x01013440  (file offset 0x13440)  swv_RectIntersect =========================================== */
@@ -18327,7 +18330,7 @@ LAB_01016740:
         uStack_d4 = 0x3f800000;
         swv_Vec3Copy(*(int *)(param_2 + 0x34) + 0x28,&uStack_dc);
 LAB_01016d6c:
-        FUN_0102b7e0(local_78,0);
+        swvCleanupHolder_Destroy_7((uint8 **)local_78,0);
         return;
       }
     }
@@ -18353,18 +18356,18 @@ LAB_01016d6c:
    with 0: no intersected node, its +0xc; +0x14 the distance FLT_MAX 0x7f7fffff) given the origin and the
    direction (swvRayIntersection_SetRay: its +0x34 and +0x40, the ray RayIntersection.getRay returns);
    FUN_010166a4 the pick through the group (its picker, +0x88, the state, the group). Returns 1 for a hit
-   (the record's intersected node set) and then fills ri, when set, from the record (FUN_01027a54(ri,
-   record): r1 restored, Ghidra had dropped it; the spec leaves ri unmodified on a miss), 0 for none;
-   swvRayIntersection_SetIntersected on the record again (releases the node). The same tail as the camera
-   form (swvGroup_PickCameraValue, 0x01016ECC), which also sets +0x30 to the camera. Ghidra had dropped
-   swvArray_SetCount's count (r1, the 0 stored at +0x30), read the saved r1 - r3 as locals and pasted stale
-   flags into the three compares: written with common.h's FLOAT_GT after the comma (each `bls` goes on to
-   the next, the last `bhi` skips the error). Evidence: 0x01016d8c - 0x01016ebc (`bic r0, r0, #0x80000000`
-   / `bl 0x0103f534` and the `ldrls` / `blls` pairs, `bhi` / `bl 0x0102f7e0` with -1301; `mov r1, #0` /
-   `str r1, [r0, #0x30]` / `str r9, [r0, #0x38]` / `add r0, r0, #8` / `bl 0x01023184`; `bl 0x0103eee8`
-   three times, direction word then origin word, `stmib sp, {r9, r10}`, `add r1, sp, #4` / `bl 0x010279d0`;
-   `str r1, [r0, #0x14]`; `add r0, r8, #0x88` / `bl 0x010166a4`; `movs r5, r0` / `movne r5, #1`, `cmpne r7,
-   #0` / `ldr r1, [r4, #0x34]` / `blne 0x01027a54`). */
+   (the record's intersected node set) and then fills ri, when set, from the record
+   (swvRayIntersection_Assign(ri, record): r1 restored, Ghidra had dropped it; the spec leaves ri
+   unmodified on a miss), 0 for none; swvRayIntersection_SetIntersected on the record again (releases the
+   node). The same tail as the camera form (swvGroup_PickCameraValue, 0x01016ECC), which also sets +0x30 to
+   the camera. Ghidra had dropped swvArray_SetCount's count (r1, the 0 stored at +0x30), read the saved r1
+   - r3 as locals and pasted stale flags into the three compares: written with common.h's FLOAT_GT after
+   the comma (each `bls` goes on to the next, the last `bhi` skips the error). Evidence: 0x01016d8c -
+   0x01016ebc (`bic r0, r0, #0x80000000` / `bl 0x0103f534` and the `ldrls` / `blls` pairs, `bhi` / `bl
+   0x0102f7e0` with -1301; `mov r1, #0` / `str r1, [r0, #0x30]` / `str r9, [r0, #0x38]` / `add r0, r0, #8`
+   / `bl 0x01023184`; `bl 0x0103eee8` three times, direction word then origin word, `stmib sp, {r9, r10}`,
+   `add r1, sp, #4` / `bl 0x010279d0`; `str r1, [r0, #0x14]`; `add r0, r8, #0x88` / `bl 0x010166a4`; `movs
+   r5, r0` / `movne r5, #1`, `cmpne r7, #0` / `ldr r1, [r4, #0x34]` / `blne 0x01027a54`). */
 int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const uint32 *direction,
                             uint8 *ri)
 
@@ -18398,7 +18401,7 @@ int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const 
   FUN_010166a4((undefined4)(group + 0x88),(int)state,(int)group);
   hit = *(int32 *)(*(uint8 **)(state + 0x34) + 0xc) != 0;
   if (hit != 0 && ri != NULL)
-    FUN_01027a54((int)ri,*(int *)(state + 0x34));
+    swvRayIntersection_Assign(ri,*(uint8 **)(state + 0x34));
   swvRayIntersection_SetIntersected(*(uint8 **)(state + 0x34),NULL);
   return hit;
 }
@@ -18421,8 +18424,8 @@ int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const 
    (swvPick_Record, +0x34; swvRayIntersection_SetIntersected with 0, +0x14 the distance FLT_MAX 0x7f7fffff)
    given the ray's start and far - near (swv_frsb; swvRayIntersection_SetRay; the spec's origin p and
    direction p' - p); FUN_010166a4 the pick through the group, swvPicker_PopSegment twice; the result 1 for
-   a hit (the record's +0xc), and then ri, when set, filled from the record (FUN_01027a54(ri, record): r1
-   restored, Ghidra had dropped it; the spec leaves ri unmodified on a miss),
+   a hit (the record's +0xc), and then ri, when set, filled from the record (swvRayIntersection_Assign(ri,
+   record): r1 restored, Ghidra had dropped it; the spec leaves ri unmodified on a miss),
    swvRayIntersection_SetIntersected on the record again. The same tail as the ray form
    (swvGroup_PickRayValue, 0x01016D8C). Evidence: 0x01016ecc - 0x01017118 (`ldr r6, [0x101711c]` -1300 for
    both checks, `str r10, [r4, #0x30]` / `str r11, [r4, #0x38]`, `orr r0, r11, r11, lsl #0x8` -1.0 at sp +
@@ -18488,7 +18491,7 @@ int32 swvGroup_PickCameraValue(uint8 *group,int32 scope,uint32 x,uint32 y,uint8 
   swvPicker_PopSegment(picker,state);
   hit = *(int32 *)(*(uint8 **)(state + 0x34) + 0xc) != 0;
   if (hit != 0 && ri != NULL)
-    FUN_01027a54((int)ri,*(int *)(state + 0x34));
+    swvRayIntersection_Assign(ri,*(uint8 **)(state + 0x34));
   swvRayIntersection_SetIntersected(*(uint8 **)(state + 0x34),NULL);
   return hit;
 }
@@ -19488,7 +19491,7 @@ void swvTransformable_UpdateComposite(uint8 *transformable)
 /* GUESS (not yet rewritten): brings an Image2D (param_1) up to date before its size is read
    (swvProceduralImage_Width / _Height / _Indices, the ProceduralImage's engine vtable +0x24 / +0x28 /
    +0x30, call it first; GUESS: its texture copy, made a power of two in
-   each size, +0x54 / +0x58 the log2 of the width and height, FUN_01023174 when they differ, and its
+   each size, +0x54 / +0x58 the log2 of the width and height, swvImage2D_Resize when they differ, and its
    levels). On the way it uses swv_ColourScale three times: two colours scaled by the same factor
    and each added to a colour (swv_ColourAdd), the second blended with the first (swv_ColourSubtract),
    scaled by a 0 .. 1.0 weight (clamped) and added to it, the result packed to RGB565
@@ -19609,7 +19612,8 @@ void FUN_01018460(int param_1)
       iVar3 = swvImage2D_Width((uint8 *)param_1);
       if ((iVar3 != 1 << (*(uint *)(param_1 + 0x54) & 0xff)) ||
          (iVar3 = swvImage2D_Height((uint8 *)param_1), iVar3 != 1 << (*(uint *)(param_1 + 0x58) & 0xff))) {
-        FUN_01023174(param_1,1 << (*(uint *)(param_1 + 0x54) & 0xff));
+        swvImage2D_Resize((uint8 *)param_1,1 << (*(uint *)(param_1 + 0x54) & 0xff),
+                          1 << (*(uint *)(param_1 + 0x58) & 0xff));
       }
       if (*(int *)(param_1 + 0x30) == -1) {
         local_98 = 0;
@@ -22150,10 +22154,10 @@ uint8 *swvRenderer_DrawRenderList(uint8 *renderer)
    affine, bit 1 of word 16), with the VertexBuffer's scale (+0x70 on) and bias (+0x58 on) clamped to
    [-100, 100] (swv_fcmp_b / swv_fcmp_c, FLOAT_GT / FLOAT_LT), made the stage +0x744 + 0x114 per unit
    (swvVertexStage_SetClipTransform), +0x35c set and +0x358 the units used; every unit is handed to the
-   raster (FUN_010236c4). The listing's index check (`cmp r5, #2` / `blhs`, error -1101) is kept. Each
-   light entry (+0x990, count +0x994) is asked (FUN_010234bc) whether it lights the submesh, adding its
-   ambient term; the material's ambient is modulated by their sum (swv_ColourModulate). With a material and
-   some light: error -1300 without normals (VertexBuffer +0x28), +0x350 set, the normal matrix (+0x3c0;
+   raster (swvRaster_SetTexture). The listing's index check (`cmp r5, #2` / `blhs`, error -1101) is kept.
+   Each light entry (+0x990, count +0x994) is asked (FUN_010234bc) whether it lights the submesh, adding
+   its ambient term; the material's ambient is modulated by their sum (swv_ColourModulate). With a material
+   and some light: error -1300 without normals (VertexBuffer +0x28), +0x350 set, the normal matrix (+0x3c0;
    made once per model-view, +0x404) the model-view (+0x37c) without its translation, FUN_010134ec, scaled
    by 1 / its largest 3x3 magnitude above WORD_HEXADECIMAL_377BA882 (swv_Matrix4ScaleUniform), and the
    normal stage (+0x630) set from it with the normals' scale and bias (+0x54, +0x48). Then each strip
@@ -22333,7 +22337,7 @@ void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,ui
       *(int32 *)(renderer + 0x358) = stage + 1;
       *(int32 *)(renderer + 0x35c + stage * 4) = 1;
     }
-    FUN_010236c4(*(int *)(renderer + 8),stage,(int)texture,*(int *)(renderer + 0x354));
+    swvRaster_SetTexture(*(uint8 **)(renderer + 8),stage,texture,*(uint32 *)(renderer + 0x354));
   }
   lit = 0;
   lightAmbient[0] = 0;
@@ -23077,35 +23081,36 @@ int32 swv_Matrix4Classify(uint32 *matrix)
   return (int32)matrix[16];
 }
 
-/* ==== 0x0101D864  (file offset 0x1D864)  FUN_0101d864 ================================================ */
-void FUN_0101d864(int param_1)
+/* ==== 0x0101D864  (file offset 0x1D864)  swvGraphics3D_BindTargetDefaults ============================ */
+/* GUESS: name. The end of a bindTarget (JSR-184 1.1, Graphics3D.bindTarget(Object target): the same as
+   bindTarget(target, true, 0), the viewport the target's clipping rectangle): the depth buffer on and no
+   hints (swvGraphics3D_SetTargetHintsValue with 1 and 0, which binds the renderer again), then the
+   viewport (swvGraphics3D_SetViewportValue) at the clip's x and y (+0x24 / +0x28, set by
+   swvGraphics3D_SetClip) with its width and height (+0x2c / +0x30) clamped to 1 .. 1024 (the spec throws
+   IllegalArgumentException above maxViewportWidth / maxViewportHeight instead). Its callers are
+   swv_Graphics3D_bindTarget (a tail jump) and swvGraphics3D_BindImageValue. Returns nothing. Evidence:
+   0x0101d864 - 0x0101d8c4 (`ldr r5, [r0, #0x2c]` / `ldr r6, [r0, #0x30]`, `cmp r5, #0x400` / `movgt r5,
+   #0x400` / `cmp r5, #1` / `movlt r5, #1` and the same for r6, `mov r2, #0` / `mov r1, #1` / `bl
+   0x01021a78`, `ldr r1, [r4, #0x24]` / `ldr r2, [r4, #0x28]` / `str r6, [sp]` / `mov r3, r5` / `bl
+   0x01023bc8`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases,
+   the same. */
+void swvGraphics3D_BindTargetDefaults(uint8 *graphics)
 
 {
-  int iVar1;
-  int iVar2;
-  
-  iVar1 = *(int *)(param_1 + 0x2c);
-  iVar2 = *(int *)(param_1 + 0x30);
-  if (iVar1 < 0x401) {
-    if (iVar1 < 1) {
-      iVar1 = 1;
-    }
-  }
-  else {
-    iVar1 = 0x400;
-  }
-  if (iVar2 < 0x401) {
-    if (iVar2 < 1) {
-      iVar2 = 1;
-    }
-  }
-  else {
-    iVar2 = 0x400;
-  }
-  swvGraphics3D_SetTargetHintsValue((uint8 *)param_1,1,0);
-  swvGraphics3D_SetViewportValue
-            ((uint8 *)param_1,*(int32 *)(param_1 + 0x24),*(int32 *)(param_1 + 0x28),iVar1,iVar2);
-  return;
+  int32 width = *(int32 *)(graphics + 0x2c);
+  int32 height = *(int32 *)(graphics + 0x30);
+
+  if (width > 0x400)
+    width = 0x400;
+  else if (width < 1)
+    width = 1;
+  if (height > 0x400)
+    height = 0x400;
+  else if (height < 1)
+    height = 1;
+  swvGraphics3D_SetTargetHintsValue(graphics,1,0);
+  swvGraphics3D_SetViewportValue(graphics,*(int32 *)(graphics + 0x24),*(int32 *)(graphics + 0x28),width,
+                                 height);
 }
 
 /* ==== 0x0101D8C8  (file offset 0x1D8C8)  swvM3GRecord_Reset ========================================== */
@@ -23938,7 +23943,8 @@ void FUN_0101e534(int param_1,undefined4 param_2)
       iVar9 = swvImage2D_Width((uint8 *)param_1);
       if ((iVar9 != 1 << (*(uint *)(param_1 + 0x54) & 0xff)) ||
          (iVar9 = swvImage2D_Height((uint8 *)param_1), iVar9 != 1 << (*(uint *)(param_1 + 0x58) & 0xff))) {
-        FUN_01023174(param_1,1 << (*(uint *)(param_1 + 0x54) & 0xff));
+        swvImage2D_Resize((uint8 *)param_1,1 << (*(uint *)(param_1 + 0x54) & 0xff),
+                          1 << (*(uint *)(param_1 + 0x58) & 0xff));
       }
       if (*(int *)(param_1 + 0x30) == -1) {
         iStack_98 = 0;
@@ -24883,15 +24889,15 @@ void swvM3G_ReadRayIntersection(uint8 *intersection,uint8 *stream)
    (swvM3G_ReadFloat32); encodings 1 and 2 the vectorBias and vectorScale first (two engine float arrays,
    swv_New_2(0x10) / swvWordArray_Construct, kept on the engine's cleanup stack, swvCleanupStack_Push, and
    read by swvM3G_ReadFloat32Array), then Bytes (swvM3G_ReadByte) or UInt16s (swvM3G_ReadUInt16), each bias
-   + scale * (value / 255 or 65535); the two arrays released at the end (FUN_0102b784). Last the valid
-   range set (swvKeyframeSequence_SetValidRangeValue: KeyframeSequence.setValidRange, error -1101 out of
-   range; a tail jump, whose code Ghidra had pasted here). Evidence: 0x0101f0b4 - 0x0101f3d0 (r0 and r1
-   kept for swvM3G_ReadObject3D: Ghidra had dropped them; `cmp r0, #1` / `blt` and `cmp r1, #0xb1` / `cmpne
-   r1, #0xb3` / `bne` / `cmp r0, #4` / `beq` past the error (Ghidra had 0xb1 alone as an error); `smull` /
-   `subs` / `sbc` / `subs` / `sbcs` from the double 0.0 (0x0101f3d8) / `mvnlt r0, #3`; the bias at sp + 4
-   read first, the scale at sp; `bl 0x0103f240` (swv_frdiv: the value / the range), `bl 0x0103f604`
-   (swv_fmul, the scale first), `bl 0x0103eee8` (swv_fadd, the bias second); `b 0x01023af0` with the range
-   from sp + 0xc / sp + 8). */
+   + scale * (value / 255 or 65535); the two arrays released at the end (swvCleanupHolder_Destroy_6). Last
+   the valid range set (swvKeyframeSequence_SetValidRangeValue: KeyframeSequence.setValidRange, error -1101
+   out of range; a tail jump, whose code Ghidra had pasted here). Evidence: 0x0101f0b4 - 0x0101f3d0 (r0 and
+   r1 kept for swvM3G_ReadObject3D: Ghidra had dropped them; `cmp r0, #1` / `blt` and `cmp r1, #0xb1` /
+   `cmpne r1, #0xb3` / `bne` / `cmp r0, #4` / `beq` past the error (Ghidra had 0xb1 alone as an error);
+   `smull` / `subs` / `sbc` / `subs` / `sbcs` from the double 0.0 (0x0101f3d8) / `mvnlt r0, #3`; the bias
+   at sp + 4 read first, the scale at sp; `bl 0x0103f240` (swv_frdiv: the value / the range), `bl
+   0x0103f604` (swv_fmul, the scale first), `bl 0x0103eee8` (swv_fadd, the bias second); `b 0x01023af0`
+   with the range from sp + 0xc / sp + 8). */
 void swvM3G_ReadKeyframeSequence(SwvKeyframeSequence *sequence,uint8 *stream)
 
 {
@@ -24977,8 +24983,8 @@ void swvM3G_ReadKeyframeSequence(SwvKeyframeSequence *sequence,uint8 *stream)
                      (*(uint32 **)(bias + 4))[component]);
       }
     }
-    FUN_0102b784((int *)&scale,0);
-    FUN_0102b784((int *)&bias,0);
+    swvCleanupHolder_Destroy_6(&scale,0);
+    swvCleanupHolder_Destroy_6(&bias,0);
   }
   else
     swv_Throw(INTEGER_MINUS_1202);
@@ -25665,42 +25671,33 @@ void swvNode_SetAlignmentValue(uint8 *node,uint8 *zReference,int32 zTarget,uint8
   }
 }
 
-/* ==== 0x010201DC  (file offset 0x201DC)  FUN_010201dc ================================================ */
-void FUN_010201dc(int param_1,int param_2,int param_3)
+/* ==== 0x010201DC  (file offset 0x201DC)  swvMesh_SetAppearanceValue ================================== */
+/* JSR-184 1.1, Mesh.setAppearance(int index, Appearance appearance), native (its BREW-facing caller
+   swvMesh_SetAppearance): error -1101 (IndexOutOfBoundsException; swv_Throw, which does not return) for an
+   index below 0 or not below the submesh count (+0xa4); then the appearance (NULL allowed) kept by
+   reference in the appearances (+0xa0, a word each) through swv_AssignReference on the interface parts
+   (+4, the result - 4), as the engine's other reference setters do. Returns nothing (r0 the stored value).
+   Evidence: 0x010201dc - 0x01020234 (`cmp r1, #0` / `ldrge r0, [r5, #0xa4]` / `cmpge r0, r4` / `ldrle r0,
+   [pc, #0x3c]` -1101 / `blle 0x0102f7e0`, `ldr r0, [r5, #0xa0]` / `add r0, r0, r4, lsl #2`, `addne r1, r6,
+   #4`, `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` / `str r0, [r1]`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvMesh_SetAppearanceValue(uint8 *mesh,int32 index,uint8 *appearance)
 
 {
-  int iVar1;
-  int iVar2;
-  bool bVar3;
-  bool bVar4;
-  
-  bVar3 = -1 < param_2;
-  bVar4 = param_2 == 0;
-  iVar1 = param_1;
-  if (bVar3) {
-    iVar1 = *(int *)(param_1 + 0xa4);
-    bVar4 = iVar1 == param_2;
-  }
-  iVar2 = iVar1;
-  if (bVar4 || (!bVar3 || iVar1 < param_2)) {
-    iVar2 = INTEGER_MINUS_1101;
-  }
-  if (bVar4 || (!bVar3 || iVar1 < param_2)) {
-    swv_Throw(iVar2);
-  }
-  iVar1 = *(int *)(*(int *)(param_1 + 0xa0) + param_2 * 4);
-  if (param_3 != 0) {
-    param_3 = param_3 + 4;
-  }
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + 4;
-  }
-  iVar1 = (int)swv_AssignReference((uint8 *)iVar1,(uint8 *)param_3);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(int *)(*(int *)(param_1 + 0xa0) + param_2 * 4) = iVar1;
-  return;
+  uint8 *old;
+  uint8 *kept;
+
+  if (index < 0 || *(int32 *)(mesh + 0xa4) <= index)
+    swv_Throw(INTEGER_MINUS_1101);
+  old = (*(uint8 ***)(mesh + 0xa0))[index];
+  if (appearance != NULL)
+    appearance += 4;
+  if (old != NULL)
+    old += 4;
+  kept = swv_AssignReference(old,appearance);
+  if (kept != NULL)
+    kept -= 4;
+  (*(uint8 ***)(mesh + 0xa0))[index] = kept;
 }
 
 /* ==== 0x0102023C  (file offset 0x2023C)  swvLight_SetAttenuationValue ================================ */
@@ -25738,15 +25735,16 @@ void swvGraphics3D_BindBitmapValue(uint8 *graphics,int32 width,int32 height,int3
    name from JSR-184 and the arguments. Sets the target's rectangle (+0x0c / +0x10 = 0, +0x14 / +0x18 the
    width and height), +0x1c the pitch, +0x20 the pixels, and +0x84, +0x88, +0x8c, +0x90 = 0 (no alpha
    plane; swvGraphics3D_BindImageValue sets them for an Image2D); then swvGraphics3D_SetClip(x, y, dx, dy)
-   and FUN_0101d864 (a tail jump; Ghidra had pasted its code in: the viewport's width and height clamped to
-   1 .. 1024, then swvGraphics3D_SetTargetHintsValue and swvGraphics3D_SetViewportValue). Differs from 1.1
-   (Graphics3D.bindTarget): the target is a raw RGB565 bitmap, not a Graphics; the clip
-   (swvGraphics3D_SetClip) and the viewport are the x, y, dx, dy given (the spec: the target's clipping
-   rectangle), the viewport's width and height clamped to 1 .. 1024 where the spec throws -1301
-   (IllegalArgumentException) above maxViewportWidth / maxViewportHeight; no -1300 (IllegalStateException)
-   when a target is already bound. Evidence: 0x010202e4 - 0x01020358 (`stmib sp, {r0, r1, r2}` / `ldmia sp,
-   {r1, r2, r3, r12}` / `stmia r9, ...` the rectangle, the `str`s of +0x84 .. +0x90, `str r7, [sp]` / `bl
-   0x01020b64` with r1 x, r2 y, r3 dx and dy on the stack, `mov r0, r4` / `b 0x0101d864`). */
+   and swvGraphics3D_BindTargetDefaults (a tail jump; Ghidra had pasted its code in: the viewport's width
+   and height clamped to 1 .. 1024, then swvGraphics3D_SetTargetHintsValue and
+   swvGraphics3D_SetViewportValue). Differs from 1.1 (Graphics3D.bindTarget): the target is a raw RGB565
+   bitmap, not a Graphics; the clip (swvGraphics3D_SetClip) and the viewport are the x, y, dx, dy given
+   (the spec: the target's clipping rectangle), the viewport's width and height clamped to 1 .. 1024 where
+   the spec throws -1301 (IllegalArgumentException) above maxViewportWidth / maxViewportHeight; no -1300
+   (IllegalStateException) when a target is already bound. Evidence: 0x010202e4 - 0x01020358 (`stmib sp,
+   {r0, r1, r2}` / `ldmia sp, {r1, r2, r3, r12}` / `stmia r9, ...` the rectangle, the `str`s of +0x84 ..
+   +0x90, `str r7, [sp]` / `bl 0x01020b64` with r1 x, r2 y, r3 dx and dy on the stack, `mov r0, r4` / `b
+   0x0101d864`). */
 void swv_Graphics3D_bindTarget(uint8 *graphics,int32 width,int32 height,int32 pitch,void *pixels,int32 x,
                                int32 y,int32 dx,int32 dy)
 
@@ -25764,7 +25762,7 @@ void swv_Graphics3D_bindTarget(uint8 *graphics,int32 width,int32 height,int32 pi
   *(int32 *)(graphics + 0x8c) = 0;
   *(int32 *)(graphics + 0x90) = 0;
   swvGraphics3D_SetClip(graphics,x,y,dx,dy);
-  FUN_0101d864((int)graphics);   /* the binary: a tail jump */
+  swvGraphics3D_BindTargetDefaults(graphics);   /* the binary: a tail jump */
 }
 
 /* ==== 0x0102035C  (file offset 0x2035C)  swvGraphics3D_BindImageValue ================================ */
@@ -25776,17 +25774,17 @@ void swv_Graphics3D_bindTarget(uint8 *graphics,int32 width,int32 height,int32 pi
    colour stride (swvImage2D_ColourStride), +0x20 the pixels (swvImage2D_Pixels), +0x88 the alpha stride
    (swvImage2D_AlphaStride), +0x8c the alpha plane (swvImage2D_AlphaPlane), +0x90 0, or for a DepthImage
    (its vtable +0x2c gives 0x18) the image's +0x4c, the image's +0x60 then cleared; then
-   swvGraphics3D_SetClip(0, 0, width, height; GUESS: the clip) and FUN_0101d864 (GUESS: the viewport, the
-   renderer bound again). Returns nothing (the binary's `pop {r0, r1, r2, r3, ...}` only frees its stack;
-   Ghidra had read a 64-bit result in it). Differs from 1.1: a NULL image is passed over without an error
-   (the spec: NullPointerException, -1302; swvGraphics3D_BindImage does not check it either); LUMINANCE and
-   LUMINANCE_ALPHA images pass, being stored as RGB / RGBA (the spec refuses any format but RGB and RGBA);
-   no -1300 (IllegalStateException) for a target already bound, nor -1301 for an image above the largest
-   viewport. Evidence: 0x0102035c - 0x01020478 (`movs r5, r1` / `beq`, `bl 0x0100f6f8`, `ldr r0, [r5,
-   #0x44]`, `cmp r6, #0x63` / `cmpne r6, #0x64`, the two `blx` at +0x24 / +0x28, `stm r0, {r2, r3, r7, ip}`
-   at +0xc, `str r0, [r4, #0x84]`, the four image calls, `cmp r0, #0x18` / `ldreq r0, [r5, #0x4c]` / `streq
-   r8, [r5, #0x60]`, `bl 0x01020b64`, `bl 0x0101d864`). Verified against the binary under emulation (see
-   swvGraphics3D_AddLightValue). */
+   swvGraphics3D_SetClip(0, 0, width, height; GUESS: the clip) and swvGraphics3D_BindTargetDefaults (GUESS:
+   the viewport, the renderer bound again). Returns nothing (the binary's `pop {r0, r1, r2, r3, ...}` only
+   frees its stack; Ghidra had read a 64-bit result in it). Differs from 1.1: a NULL image is passed over
+   without an error (the spec: NullPointerException, -1302; swvGraphics3D_BindImage does not check it
+   either); LUMINANCE and LUMINANCE_ALPHA images pass, being stored as RGB / RGBA (the spec refuses any
+   format but RGB and RGBA); no -1300 (IllegalStateException) for a target already bound, nor -1301 for an
+   image above the largest viewport. Evidence: 0x0102035c - 0x01020478 (`movs r5, r1` / `beq`, `bl
+   0x0100f6f8`, `ldr r0, [r5, #0x44]`, `cmp r6, #0x63` / `cmpne r6, #0x64`, the two `blx` at +0x24 / +0x28,
+   `stm r0, {r2, r3, r7, ip}` at +0xc, `str r0, [r4, #0x84]`, the four image calls, `cmp r0, #0x18` /
+   `ldreq r0, [r5, #0x4c]` / `streq r8, [r5, #0x60]`, `bl 0x01020b64`, `bl 0x0101d864`). Verified against
+   the binary under emulation (see swvGraphics3D_AddLightValue). */
 void swvGraphics3D_BindImageValue(uint8 *graphics,uint8 *image)
 
 {
@@ -25822,7 +25820,7 @@ void swvGraphics3D_BindImageValue(uint8 *graphics,uint8 *image)
     *(int32 *)(image + 0x60) = 0;
   }
   swvGraphics3D_SetClip(graphics,0,0,*(int32 *)(graphics + 0x14),*(int32 *)(graphics + 0x18));
-  FUN_0101d864((int)graphics);
+  swvGraphics3D_BindTargetDefaults(graphics);
 }
 
 /* ==== 0x01020480  (file offset 0x20480)  swvGraphics3D_SetCameraValue ================================ */
@@ -26684,13 +26682,14 @@ void swv_RasterTriangleGradients(uint8 *raster)
 
 /* ==== 0x01021A78  (file offset 0x21A78)  swvGraphics3D_SetTargetHintsValue =========================== */
 /* GUESS: name. JSR-184 1.1, the bindTarget(Object target, boolean depthBuffer, int hints) flags, native
-   (its BREW-facing caller swvGraphics3D_SetTargetHints, and FUN_0101d864 with 1 and 0): +0x9c the depth
-   buffer flag, +0xa0 the ANTIALIAS hint (2) and +0xa4 the DITHER hint (4), each 0 or 1 (TRUE_COLOR and
-   OVERWRITE not kept); then the renderer (+0xa8) bound to the Graphics3D again (its vtable +8,
-   swvRenderer_BindGraphics3D, a tail jump). Ghidra had read three phantom arguments in FUN_0101d864's
-   call. Evidence: 0x01021a78 - 0x01021aa8 (`str r1, [r0, #0x9c]`, `and r1, r3, r2, asr #1` / `str r1, [r0,
-   #0xa0]`, `and r1, r3, r2, asr #2` / `str r1, [r0, #0xa4]`, `ldr r3, [r0, #0xa8]` / `ldr r2, [r1, #8]` /
-   `bx r2`). Verified against the binary under emulation (see swvGraphics3D_AddLightValue). */
+   (its BREW-facing caller swvGraphics3D_SetTargetHints, and swvGraphics3D_BindTargetDefaults with 1 and
+   0): +0x9c the depth buffer flag, +0xa0 the ANTIALIAS hint (2) and +0xa4 the DITHER hint (4), each 0 or 1
+   (TRUE_COLOR and OVERWRITE not kept); then the renderer (+0xa8) bound to the Graphics3D again (its vtable
+   +8, swvRenderer_BindGraphics3D, a tail jump). Ghidra had read three phantom arguments in
+   swvGraphics3D_BindTargetDefaults's call. Evidence: 0x01021a78 - 0x01021aa8 (`str r1, [r0, #0x9c]`, `and
+   r1, r3, r2, asr #1` / `str r1, [r0, #0xa0]`, `and r1, r3, r2, asr #2` / `str r1, [r0, #0xa4]`, `ldr r3,
+   [r0, #0xa8]` / `ldr r2, [r1, #8]` / `bx r2`). Verified against the binary under emulation (see
+   swvGraphics3D_AddLightValue). */
 void swvGraphics3D_SetTargetHintsValue(uint8 *graphics,int32 depthBuffer,int32 hints)
 
 {
@@ -26794,11 +26793,12 @@ void swvLight_SetIntensityValue(uint8 *light,uint32 intensity)
 /* GUESS: name. Sets a RayIntersection's intersected Node (+0xc; JSR-184 1.1,
    RayIntersection.getIntersected), NULL for none, through swv_AssignReference on the interface parts (+4,
    the result - 4), as the engine's other reference setters do. Callers: the pick routines (with NULL to
-   clear the record, swvPick_Record, before and after a pick; with the node hit) and FUN_01027a54 (the
-   record copied into the caller's RayIntersection). Returns nothing: the binary's r0 is a leftover (the
-   stored value). Evidence: 0x01021b7c - 0x01021ba8 (`ldr r0, [r0, #0xc]`, `cmp r1, #0` / `addne r1, r1,
-   #4`, `cmp r0, #0` / `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0, #4` / `str r0, [r4, #0xc]`).
-   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+   clear the record, swvPick_Record, before and after a pick; with the node hit) and
+   swvRayIntersection_Assign (the record copied into the caller's RayIntersection). Returns nothing: the
+   binary's r0 is a leftover (the stored value). Evidence: 0x01021b7c - 0x01021ba8 (`ldr r0, [r0, #0xc]`,
+   `cmp r1, #0` / `addne r1, r1, #4`, `cmp r0, #0` / `addne r0, r0, #4`, `bl 0x01004848`, `subne r0, r0,
+   #4` / `str r0, [r4, #0xc]`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
 void swvRayIntersection_SetIntersected(uint8 *intersection,uint8 *node)
 
 {
@@ -28147,50 +28147,20 @@ void swvArray_GrowCount(uint8 *array,int32 count)
   }
 }
 
-/* ==== 0x01023174  (file offset 0x23174)  FUN_01023174 ================================================ */
-/* WARNING: Removing unreachable block (ram,0x0100358c) */
-/* WARNING: Removing unreachable block (ram,0x01003590) */
-/* WARNING: Removing unreachable block (ram,0x0100354c) */
-/* WARNING: Removing unreachable block (ram,0x0100353c) */
-/* WARNING: Removing unreachable block (ram,0x01003534) */
-/* WARNING: Removing unreachable block (ram,0x01003578) */
-/* WARNING: Removing unreachable block (ram,0x010035c0) */
-
-void FUN_01023174(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01023174  (file offset 0x23174)  swvImage2D_Resize =========================================== */
+/* GUESS: name. Gives an Image2D a new width (+0x34) and height (+0x38) and sizes its data again
+   (swvImage2D_AllocatePlanes, not palettised: 0; a tail jump into a routine Ghidra had pasted here, its
+   unreachable blocks the warnings it gave). Its caller is FUN_01018460 (the procedural image made 1 <<
+   +0x54 by 1 << +0x58 when its size differs; Ghidra had dropped the height there, and in the copy of that
+   code in FUN_0101e534). Returns nothing. Evidence: 0x01023174 - 0x01023180 (`str r1, [r0, #0x34]` / `str
+   r2, [r0, #0x38]` / `mov r1, #0` / `b 0x0100350c`); the call at 0x01018550 with r2 1 << +0x58. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvImage2D_Resize(uint8 *image,int32 width,int32 height)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int unaff_r7;
-  
-  *(undefined4 *)(param_1 + 0x34) = param_2;
-  *(undefined4 *)(param_1 + 0x38) = param_3;
-  iVar3 = *(int *)(param_1 + 0x38) * *(int *)(param_1 + 0x34);
-  *(undefined4 *)(param_1 + 0x2c) = 0xffffffff;
-  *(undefined4 *)(param_1 + 0x30) = 0;
-  iVar1 = iVar3 * 2;
-  iVar2 = *(int *)(param_1 + 0x40);
-  if ((iVar2 == 100 || iVar2 == 0x62) || iVar2 == 0x60) {
-    unaff_r7 = 1;
-  }
-  if ((iVar2 != 100 && iVar2 != 0x62) && iVar2 != 0x60) {
-    unaff_r7 = 0;
-  }
-  if (unaff_r7 == 0) {
-    *(undefined4 *)(param_1 + 0x3c) = 0xffffffff;
-  }
-  else {
-    *(int *)(param_1 + 0x3c) = iVar1;
-    iVar1 = iVar3 * 3;
-  }
-  swvArray_SetCount((uint8 *)(param_1 + 0x1c),iVar1);
-  if (((*(int *)(param_1 + 0x44) != 0) || (*(int *)(param_1 + 0x40) == 0x60)) &&
-     (thunk_swv_memset(*(int *)(param_1 + 0x20) + *(int *)(param_1 + 0x30),0xff,iVar3 * 2),
-     *(int *)(param_1 + 0x44) != 0 && unaff_r7 != 0)) {
-    thunk_swv_memset(*(int *)(param_1 + 0x20) + *(int *)(param_1 + 0x3c),0xff,iVar3);
-  }
-  return;
+  *(int32 *)(image + 0x34) = width;
+  *(int32 *)(image + 0x38) = height;
+  swvImage2D_AllocatePlanes(image,0);
 }
 
 /* ==== 0x01023184  (file offset 0x23184)  swvArray_SetCount =========================================== */
@@ -28546,144 +28516,104 @@ void swvAppearance_SetTextureValue(uint8 *appearance,uint32 index,uint8 *texture
   *unit = kept;
 }
 
-/* ==== 0x010236C4  (file offset 0x236C4)  FUN_010236c4 ================================================ */
-void FUN_010236c4(int param_1,int param_2,int param_3,int param_4)
+/* ==== 0x010236C4  (file offset 0x236C4)  swvRaster_SetTexture ======================================== */
+/* GUESS: name. Loads a texture unit of the raster (swv_types.h, the raster: unit 0 at +0x158, unit 1 at
+   +0x18c, 0x34 bytes each) from the Texture2D texture (NULL allowed), the sibling of
+   swvRaster_SetImageTexture; mode is the PolygonMode's packed mode (the renderer's +0x354). A unit outside
+   0 .. 1 is passed over. Without a texture or its image (+0x2c) the unit is turned off (+0 0x5f, its +0x28
+   .. +0x30 0). Otherwise from the image: +0x1c / +0x20 the width and height (its engine vtable +0x24 /
+   +0x28), +0x14 / +0x18 their log2 (both -1 unless both are powers of two), without a palette (+0x2c -1,
+   or the data +0x20 + +0x2c 0) +0x30 0 and +0x28 the pixels (vtable +0x30), with one +0x30 the indices
+   (vtable +0x30) and +0x28 the palette, +0x2c the alpha plane (swvImage2D_AlphaPlane), +0 the format it is
+   stored in (swvImage2D_StorageFormat); from the texture: +4 the blending (+0x28; MODULATE 0xe3 without
+   one), +8 .. +0x10 the blend colour's red, green, blue (+0x24), each the byte << 8, +0x24 0x80 / 0x100
+   for WRAP_CLAMP (0xf0) in S / T (+0x30 / +0x34); the template flags (+0x28c) get 4 (textured) and 8 set
+   unless mode has 0x400 (PolygonMode setPerspectiveCorrectionEnable; GUESS: 8 affine texturing). Last
+   +0x26c the units in use (one past the last one on), and with none flag 4 cleared (after turning a unit
+   off). Its caller is swvRenderer_DrawSubmesh, for each unit. Returns nothing. Evidence: 0x010236c4 -
+   0x01023940 (`cmp r1, #2` / `popge`, `cmp r1, #0` / `poplt`, `add r0, r1, r1, lsl #2` / `add r0, r0, r1,
+   lsl #3` the 0x34, `ldrne r6, [r7, #0x2c]`, `mov r0, #0x5f` / `str r0, [r4], #0x30`, the loop `cmp r1,
+   #0x5f` / `strne r1, [r5, #0x26c]`, `biceq r0, r0, #4`, the `blx` at +0x24 / +0x28 / +0x30, the log2
+   loops `asr r1, r1, #1`, `cmp r8, sl, lsl r1`, `cmn r0, #1` / `adds r0, r1, r0`, `bl 0x01011bb4`, `mov
+   r1, #0xe3`, `and r2, r1, r0, lsr #8`, `bl 0x0100f6f8`, `cmp r0, #0xf0` twice, `bic r6, sl, fp, asr #10`,
+   `orr r0, r0, #4` / `biceq` / `orrne r0, r0, #8`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
+void swvRaster_SetTexture(uint8 *raster,int32 unit,const uint8 *texture,uint32 mode)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  undefined4 uVar4;
-  int iVar5;
-  uint uVar6;
-  int *piVar7;
-  bool bVar8;
-  
-  if (1 < param_2) {
+  uint8 *state;
+  uint8 *image = NULL;
+  int32 vtable;
+  int32 width;
+  int32 height;
+  int32 palette;
+  uint32 colour;
+  int32 i;
+
+  if (unit >= 2 || unit < 0)
     return;
+  state = raster + 0x158 + unit * 0x34;
+  if (texture != NULL)
+    image = *(uint8 * const *)(texture + 0x2c);
+  if (image == NULL) {
+    *(int32 *)(state + 0x28) = 0;
+    *(int32 *)(state + 0x2c) = 0;
+    *(int32 *)state = 0x5f;
+    *(int32 *)(state + 0x30) = 0;
   }
-  if (-1 < param_2) {
-    piVar7 = (int *)0x0;
-    iVar1 = param_1 + param_2 * 0x34;
-    if (param_3 != 0) {
-      piVar7 = *(int **)(param_3 + 0x2c);
+  else {
+    vtable = *(int32 *)image;
+    width = (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(image);
+    vtable = *(int32 *)image;
+    height = (*(code *)(*(int32 *)(vtable + 0x28) + vtable))(image);
+    *(int32 *)(state + 0x1c) = width;
+    *(int32 *)(state + 0x14) = 0;
+    for (i = width; i > 1; i >>= 1)
+      (*(int32 *)(state + 0x14))++;
+    *(int32 *)(state + 0x20) = height;
+    *(int32 *)(state + 0x18) = 0;
+    for (i = height; i > 1; i >>= 1)
+      (*(int32 *)(state + 0x18))++;
+    if (width != (int32)((uint32)1 << *(int32 *)(state + 0x14))
+        || height != (int32)((uint32)1 << *(int32 *)(state + 0x18))) {
+      *(int32 *)(state + 0x14) = -1;
+      *(int32 *)(state + 0x18) = -1;
     }
-    if (piVar7 != (int *)0x0) {
-      /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-         classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-         Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-         swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode,
-         VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-         AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
-         (0x01002410) swvM3GReader_HasExternalReferences */
-      iVar2 = (*(code *)(*(int *)(*piVar7 + 0x24) + *piVar7))(piVar7);
-      /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the
-         Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's
-         and DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-         swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
-      iVar3 = (*(code *)(*(int *)(*piVar7 + 0x28) + *piVar7))(piVar7);
-      *(int *)(iVar1 + 0x174) = iVar2;
-      *(undefined4 *)(iVar1 + 0x16c) = 0;
-      for (iVar5 = iVar2; 1 < iVar5; iVar5 = iVar5 >> 1) {
-        *(int *)(iVar1 + 0x16c) = *(int *)(iVar1 + 0x16c) + 1;
-      }
-      *(int *)(iVar1 + 0x178) = iVar3;
-      *(undefined4 *)(iVar1 + 0x170) = 0;
-      for (iVar5 = iVar3; 1 < iVar5; iVar5 = iVar5 >> 1) {
-        *(int *)(iVar1 + 0x170) = *(int *)(iVar1 + 0x170) + 1;
-      }
-      uVar6 = *(uint *)(iVar1 + 0x16c);
-      bVar8 = iVar2 == 1 << (uVar6 & 0xff);
-      if (bVar8) {
-        uVar6 = *(uint *)(iVar1 + 0x170);
-      }
-      if (!bVar8 || iVar3 != 1 << (uVar6 & 0xff)) {
-        *(undefined4 *)(iVar1 + 0x16c) = 0xffffffff;
-        *(undefined4 *)(iVar1 + 0x170) = 0xffffffff;
-      }
-      if ((piVar7[0xb] == -1) || (piVar7[8] + piVar7[0xb] == 0)) {
-        *(undefined4 *)(iVar1 + 0x188) = 0;
-        /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables:
-           Image2D's and DepthImage's swvImage2D_Indices, ProceduralImage's swvProceduralImage_Indices, the
-           getType of Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
-        uVar4 = (*(code *)(*(int *)(*piVar7 + 0x30) + *piVar7))(piVar7);
-        *(undefined4 *)(iVar1 + 0x180) = uVar4;
-      }
-      else {
-        /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables:
-           Image2D's and DepthImage's swvImage2D_Indices, ProceduralImage's swvProceduralImage_Indices, the
-           getType of Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
-        uVar4 = (*(code *)(*(int *)(*piVar7 + 0x30) + *piVar7))(piVar7);
-        *(undefined4 *)(iVar1 + 0x188) = uVar4;
-        if (piVar7[0xb] == -1) {
-          iVar5 = 0;
-        }
-        else {
-          iVar5 = piVar7[8] + piVar7[0xb];
-        }
-        *(int *)(iVar1 + 0x180) = iVar5;
-      }
-      uVar4 = (int)swvImage2D_AlphaPlane((uint8 *)piVar7);
-      *(undefined4 *)(iVar1 + 0x184) = uVar4;
-      uVar4 = 0xe3;
-      if (param_3 != 0) {
-        *(undefined4 *)(iVar1 + 0x15c) = 0xe3;
-        uVar4 = *(undefined4 *)(param_3 + 0x28);
-      }
-      uVar6 = 0;
-      if (param_3 != 0) {
-        uVar6 = *(uint *)(param_3 + 0x24);
-      }
-      *(undefined4 *)(iVar1 + 0x15c) = uVar4;
-      *(uint *)(iVar1 + 0x160) = uVar6 >> 8 & 0xff00;
-      *(uint *)(iVar1 + 0x168) = (uVar6 & 0xff) << 8;
-      *(uint *)(iVar1 + 0x164) = uVar6 & 0xff00;
-      uVar4 = swvImage2D_StorageFormat((uint8 *)*(undefined4 *)(param_3 + 0x2c));
-      *(undefined4 *)(iVar1 + 0x158) = uVar4;
-      *(undefined4 *)(iVar1 + 0x17c) = 0;
-      if (*(int *)(param_3 + 0x30) == 0xf0) {
-        *(undefined4 *)(iVar1 + 0x17c) = 0x80;
-      }
-      if (*(int *)(param_3 + 0x34) == 0xf0) {
-        *(uint *)(iVar1 + 0x17c) = *(uint *)(iVar1 + 0x17c) | 0x100;
-      }
-      uVar6 = *(uint *)(param_1 + 0x28c);
-      *(uint *)(param_1 + 0x28c) = uVar6 | 4;
-      if ((~(param_4 >> 10) & 1U) == 0) {
-        uVar6 = uVar6 & 0xfffffff7 | 4;
-      }
-      else {
-        uVar6 = uVar6 | 0xc;
-      }
-      *(uint *)(param_1 + 0x28c) = uVar6;
-      *(undefined4 *)(param_1 + 0x26c) = 0;
-      iVar1 = 0;
-      do {
-        if (*(int *)(param_1 + iVar1 * 0x34 + 0x158) != 0x5f) {
-          *(int *)(param_1 + 0x26c) = iVar1 + 1;
-        }
-        iVar1 = iVar1 + 1;
-      } while (iVar1 < 2);
-      return;
+    palette = *(int32 *)(image + 0x2c);
+    vtable = *(int32 *)image;
+    if (palette == -1 || *(int32 *)(image + 0x20) + palette == 0) {
+      *(int32 *)(state + 0x30) = 0;
+      *(int32 *)(state + 0x28) = (*(code *)(*(int32 *)(vtable + 0x30) + vtable))(image);
     }
-    *(undefined4 *)(iVar1 + 0x180) = 0;
-    *(undefined4 *)(iVar1 + 0x184) = 0;
-    *(undefined4 *)(iVar1 + 0x158) = 0x5f;
-    *(undefined4 *)(iVar1 + 0x188) = 0;
-    *(undefined4 *)(param_1 + 0x26c) = 0;
-    iVar1 = 0;
-    do {
-      if (*(int *)(param_1 + iVar1 * 0x34 + 0x158) != 0x5f) {
-        *(int *)(param_1 + 0x26c) = iVar1 + 1;
-      }
-      iVar1 = iVar1 + 1;
-    } while (iVar1 < 2);
-    if (*(int *)(param_1 + 0x26c) == 0) {
-      *(uint *)(param_1 + 0x28c) = *(uint *)(param_1 + 0x28c) & 0xfffffffb;
+    else {
+      *(int32 *)(state + 0x30) = (*(code *)(*(int32 *)(vtable + 0x30) + vtable))(image);
+      palette = *(int32 *)(image + 0x2c);
+      *(int32 *)(state + 0x28) = palette != -1 ? *(int32 *)(image + 0x20) + palette : 0;
     }
-    return;
+    *(uint8 **)(state + 0x2c) = swvImage2D_AlphaPlane(image);
+    *(int32 *)(state + 4) = texture != NULL ? *(const int32 *)(texture + 0x28) : 0xe3;
+    colour = texture != NULL ? *(const uint32 *)(texture + 0x24) : 0;
+    *(uint32 *)(state + 8) = colour >> 8 & 0xff00;
+    *(uint32 *)(state + 0xc) = colour & 0xff00;
+    *(uint32 *)(state + 0x10) = colour << 8 & 0xff00;
+    *(int32 *)state = swvImage2D_StorageFormat(*(uint8 * const *)(texture + 0x2c));
+    *(int32 *)(state + 0x24) = 0;
+    if (*(const int32 *)(texture + 0x30) == 0xf0)
+      *(int32 *)(state + 0x24) = 0x80;
+    if (*(const int32 *)(texture + 0x34) == 0xf0)
+      *(int32 *)(state + 0x24) |= 0x100;
+    *(uint32 *)(raster + 0x28c) |= 4;
+    if ((mode & 0x400) != 0)
+      *(uint32 *)(raster + 0x28c) &= ~(uint32)8;
+    else
+      *(uint32 *)(raster + 0x28c) |= 8;
   }
-  return;
+  *(int32 *)(raster + 0x26c) = 0;
+  for (i = 0; i < 2; i++)
+    if (*(int32 *)(raster + 0x158 + i * 0x34) != 0x5f)
+      *(int32 *)(raster + 0x26c) = i + 1;
+  if (image == NULL && *(int32 *)(raster + 0x26c) == 0)
+    *(uint32 *)(raster + 0x28c) &= ~(uint32)4;
 }
 
 /* ==== 0x01023944  (file offset 0x23944)  FUN_01023944 ================================================ */
@@ -30900,10 +30830,10 @@ int32 swvTransform_GetType(const uint8 *object)
 /* ==== 0x01026130  (file offset 0x26130)  swvAppearance_GetType ======================================= */
 /* A routine Ghidra has no function for, reached only through the this-adjusting thunk at 0x01001FA4 (`sub
    r0, r0, #4` / `b`), slot +0x4 of the Appearance's second engine vtable 0x01001F7C (the object's +4; its
-   first, 0x01001F74: the destructor 0x01029E10, slot +0x4 swvM3G_ReadAppearance; the tables stored by
-   swvAppearance_Construct); written from its disassembly (0x01026130 - 0x01026134). GUESS: name. The
-   Appearance's getType: returns 3 (SWVT_APPEARANCE, SwerveObjectType; the M3G ObjectType of the class, M3G
-   file format section 12). object is not read. Evidence: `mov r0, #0x3` / `bx lr`. */
+   first, 0x01001F74: the destructor swvAppearance_Destroy, slot +0x4 swvM3G_ReadAppearance; the tables
+   stored by swvAppearance_Construct); written from its disassembly (0x01026130 - 0x01026134). GUESS: name.
+   The Appearance's getType: returns 3 (SWVT_APPEARANCE, SwerveObjectType; the M3G ObjectType of the class,
+   M3G file format section 12). object is not read. Evidence: `mov r0, #0x3` / `bx lr`. */
 int32 swvAppearance_GetType(const uint8 *object)
 
 {
@@ -32359,29 +32289,32 @@ void swv_Vec4Copy(uint32 *destination,const uint32 *source)
   destination[2] = source[2];
 }
 
-/* ==== 0x01027A54  (file offset 0x27A54)  FUN_01027a54 ================================================ */
-int FUN_01027a54(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x01027A54  (file offset 0x27A54)  swvRayIntersection_Assign =================================== */
+/* GUESS: name. Copies the RayIntersection source (swv_types.h, RayIntersection) into intersection: the
+   intersected node by reference (swvRayIntersection_SetIntersected), the submesh index (+0x10), the
+   distance (+0x14), the normal (+0x28), the ray's origin (+0x34) and direction (+0x40) (swv_Vec3Copy
+   each), and the two units' texture S and T (+0x18 / +0x20, a loop of two). Returns intersection. Its
+   callers are swvGroup_PickRayValue and swvGroup_PickCameraValue (the caller's ri filled from the engine's
+   pick record on a hit). Evidence: 0x01027a54 - 0x01027ac8 (`ldr r1, [r1, #0xc]` / `bl 0x01021b7c`, `ldr
+   r0, [r5, #0x10]` / `str r0, [r4, #0x10]`, the three `bl 0x010279d0` at +0x28, +0x34, +0x40, the loop
+   `ldr r3, [r2, #0x18]` / `ldr r2, [r2, #0x20]` / `cmp r0, #2`, `mov r0, r4`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvRayIntersection_Assign(uint8 *intersection,const uint8 *source)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  
-  swvRayIntersection_SetIntersected((uint8 *)param_1,*(uint8 **)(param_2 + 0xc));
-  *(undefined4 *)(param_1 + 0x10) = *(undefined4 *)(param_2 + 0x10);
-  *(undefined4 *)(param_1 + 0x14) = *(undefined4 *)(param_2 + 0x14);
-  swv_Vec3Copy(param_1 + 0x28,param_2 + 0x28);
-  swv_Vec3Copy(param_1 + 0x34,param_2 + 0x34);
-  swv_Vec3Copy(param_1 + 0x40,param_2 + 0x40);
-  iVar1 = 0;
-  do {
-    iVar3 = param_2 + iVar1 * 4;
-    iVar2 = param_1 + iVar1 * 4;
-    *(undefined4 *)(iVar2 + 0x18) = *(undefined4 *)(iVar3 + 0x18);
-    iVar1 = iVar1 + 1;
-    *(undefined4 *)(iVar2 + 0x20) = *(undefined4 *)(iVar3 + 0x20);
-  } while (iVar1 < 2);
-  return param_1;
+  int32 i;
+
+  swvRayIntersection_SetIntersected(intersection,*(uint8 * const *)(source + 0xc));
+  *(int32 *)(intersection + 0x10) = *(const int32 *)(source + 0x10);
+  *(uint32 *)(intersection + 0x14) = *(const uint32 *)(source + 0x14);
+  swv_Vec3Copy((uint32 *)(intersection + 0x28),(const uint32 *)(source + 0x28));
+  swv_Vec3Copy((uint32 *)(intersection + 0x34),(const uint32 *)(source + 0x34));
+  swv_Vec3Copy((uint32 *)(intersection + 0x40),(const uint32 *)(source + 0x40));
+  for (i = 0; i < 2; i++) {
+    ((uint32 *)(intersection + 0x18))[i] = ((const uint32 *)(source + 0x18))[i];
+    ((uint32 *)(intersection + 0x20))[i] = ((const uint32 *)(source + 0x20))[i];
+  }
+  return intersection;
 }
 
 /* ==== 0x01027ACC  (file offset 0x27ACC)  swv_Matrix4Assign =========================================== */
@@ -33071,41 +33004,47 @@ uint8 *swvPolygonMode_Construct(uint8 *mode)
   return mode;
 }
 
-/* ==== 0x01028630  (file offset 0x28630)  FUN_01028630 ================================================ */
-int * FUN_01028630(int *param_1)
+/* ==== 0x01028630  (file offset 0x28630)  swvM3GParser_Construct ====================================== */
+/* GUESS: name. Constructs the M3G reader's base class, the M3G parser (swv_types.h, the M3G reader, fields
+   +0x0c .. +0x6c; its destructor swvM3GParser_Destroy): first the root tables (0x0100203C at +0,
+   0x01001E5C at +4, +8 0; one `stm`), then its own, 0x010020F4 at +0 and 0x28 bytes on at +4; +0x0c -1 (no
+   error), +0x10 no section reader, +0x14 1, +0x18 1, +0x1c -1 (no TotalFileSize yet), +0x20 0, +0x24 1
+   (the parser's state: the file identifier first), +0x28 -1 (before the first section), +0x2c .. +0x44 0,
+   the two file identifiers (+0x48 swvM3GIdentifier_Construct, +0x54 swvSwerveIdentifier_Construct), +0x60
+   .. +0x6c 0. Returns parser. Its caller is swvM3GReader_Construct. Evidence: 0x01028630 - 0x010286cc
+   (`add r0, pc, r0` / `add r1, pc, r1` / `stm r4, {r0, r1, r5}`, the literal 0x010286d8 / `str r0, [r4]` /
+   `add r0, r0, #0x28` / `str r0, [r4, #4]`, `mvn r0, #0` and `mov r1, #1` stored, `add r0, r4, #0x48` /
+   `bl 0x01028948`, `add r0, r4, #0x54` / `bl 0x0102897c`, `mov r0, r4`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint8 *swvM3GParser_Construct(uint8 *parser)
 
 {
-  int iVar1;
-  
-  iVar1 = DATA_AT_01001E5C_OFFSET_6 + 0x102864c;
-  *param_1 = DATA_AT_0100203C_OFFSET_11 + 0x1028644;
-  param_1[1] = iVar1;
-  param_1[2] = 0;
-  iVar1 = WORD_HEXADECIMAL_FFFD9A98;
-  *param_1 = WORD_HEXADECIMAL_FFFD9A98 + 0x102865c;
-  param_1[1] = iVar1 + 0x1028684;
-  param_1[3] = -1;
-  param_1[4] = 0;
-  param_1[5] = 1;
-  param_1[7] = -1;
-  param_1[8] = 0;
-  param_1[6] = 1;
-  param_1[10] = -1;
-  param_1[0xb] = 0;
-  param_1[9] = 1;
-  param_1[0xc] = 0;
-  param_1[0xd] = 0;
-  param_1[0xe] = 0;
-  param_1[0xf] = 0;
-  param_1[0x10] = 0;
-  param_1[0x11] = 0;
-  swvM3GIdentifier_Construct((uint8 *)(param_1 + 0x12));
-  swvSwerveIdentifier_Construct((uint8 *)(param_1 + 0x15));
-  param_1[0x18] = 0;
-  param_1[0x19] = 0;
-  param_1[0x1a] = 0;
-  param_1[0x1b] = 0;
-  return param_1;
+  uint32 *words = (uint32 *)parser;
+  uint32 table;
+  int32 i;
+
+  words[0] = DATA_AT_0100203C_OFFSET_11 + 0x1028644;
+  words[1] = DATA_AT_01001E5C_OFFSET_6 + 0x102864c;
+  words[2] = 0;
+  table = DATA_AT_010020F4_OFFSET_2 + 0x102865c;
+  words[0] = table;
+  words[1] = table + 0x28;
+  words[3] = 0xffffffff;
+  words[4] = 0;
+  words[5] = 1;
+  words[7] = 0xffffffff;
+  words[8] = 0;
+  words[6] = 1;
+  words[10] = 0xffffffff;
+  words[11] = 0;
+  words[9] = 1;
+  for (i = 12; i < 18; i++)
+    words[i] = 0;
+  swvM3GIdentifier_Construct(parser + 0x48);
+  swvSwerveIdentifier_Construct(parser + 0x54);
+  for (i = 24; i < 28; i++)
+    words[i] = 0;
+  return parser;
 }
 
 /* ==== 0x010286DC  (file offset 0x286DC)  swvVertexArray_Construct ==================================== */
@@ -33700,18 +33639,18 @@ uint8 *swvRaster_Construct(uint8 *raster)
 }
 
 /* ==== 0x01029010  (file offset 0x29010)  swvM3GReader_Construct ====================================== */
-/* GUESS: name. Constructs an M3G reader (swvM3GReader_New calls it): its base (FUN_01028630), its vtables
-   (0x01002410 at +0, 0x01002438 at +4), the record reader's state +0x70 .. +0x78 = 0, and its containers:
-   +0x7c (swvM3GRecord_Construct), then four engine arrays (swvArray_Construct each, then its vtable):
-   +0xa0 (0x01002598), +0xb0 (0x01001EC0), +0xc0 and +0xd0 (both 0x01001EE8); +0xe0 = 0. Returns reader.
-   Evidence: 0x01029010 - 0x010290ac (`mov r4, r0` / `bl 0x01028630`, r0 the object: Ghidra had dropped it;
-   `ldr r7, [0x10290c0]` / `add r7, pc, r7` kept for both last arrays). */
+/* GUESS: name. Constructs an M3G reader (swvM3GReader_New calls it): its base (swvM3GParser_Construct),
+   its vtables (0x01002410 at +0, 0x01002438 at +4), the record reader's state +0x70 .. +0x78 = 0, and its
+   containers: +0x7c (swvM3GRecord_Construct), then four engine arrays (swvArray_Construct each, then its
+   vtable): +0xa0 (0x01002598), +0xb0 (0x01001EC0), +0xc0 and +0xd0 (both 0x01001EE8); +0xe0 = 0. Returns
+   reader. Evidence: 0x01029010 - 0x010290ac (`mov r4, r0` / `bl 0x01028630`, r0 the object: Ghidra had
+   dropped it; `ldr r7, [0x10290c0]` / `add r7, pc, r7` kept for both last arrays). */
 uint8 *swvM3GReader_Construct(uint8 *reader)
 
 {
   uint32 vtable;
 
-  FUN_01028630((int *)reader);
+  swvM3GParser_Construct(reader);
   *(uint32 *)reader = DATA_AT_01002410_OFFSET + 0x1029028;
   *(uint32 *)(reader + 4) = DATA_AT_01002438_OFFSET + 0x1029034;
   *(int32 *)(reader + 0x70) = 0;
@@ -34782,42 +34721,39 @@ void swvRendererVertex_Destroy(uint8 *vertex,int32 deleting)
     helper_free(vertex);
 }
 
-/* ==== 0x01029E10  (file offset 0x29E10)  FUN_01029e10 ================================================ */
-void FUN_01029e10(int *param_1,int param_2)
+/* ==== 0x01029E10  (file offset 0x29E10)  swvAppearance_Destroy ======================================= */
+/* GUESS: name. Slot +0x0 of the engine vtable 0x01001F74: the Appearance's destructor (swv_types.h,
+   Appearance; its tables stored by swvAppearance_Construct). Its two tables stored again (0x01001F74 at
+   +0, 8 bytes on at +4); the CompositingMode, Fog, PolygonMode and Material (+0x20 .. +0x2c) and the two
+   textures (+0x30 / +0x34, a loop of two) each released when set (swv_NativeRelease on the interface part,
+   +4); then the Object3D part (swvObject3D_Destroy, deleting 0) and, when deleting is set, the appearance
+   freed (helper_free's second entry, 0x0102990c; a tail jump at 0x01029eac). Evidence: 0x01029e10 -
+   0x01029eb0 (the literal 0x01029eb4 / `str r0, [r4]` / `add r0, r0, #8` / `str r0, [r4, #4]`, four `ldr
+   r0, [r4, #0x20]` .. `[r4, #0x2c]` / `addne r0, r0, #4` / `blne 0x01019f28`, the loop `ldr r0, [r0,
+   #0x30]` / `cmp r5, #2`, `mov r1, #0` / `bl 0x01029a54`, `cmp r6, #0` / `bne 0x0102990c`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvAppearance_Destroy(uint8 *appearance,int32 deleting)
 
 {
-  int iVar1;
-  
-  iVar1 = WORD_HEXADECIMAL_FFFD814C;
-  *param_1 = WORD_HEXADECIMAL_FFFD814C + 0x1029e28;
-  param_1[1] = iVar1 + 0x1029e30;
-  if (param_1[8] != 0) {
-    swv_NativeRelease(param_1[8] + 4);
+  uint32 table = DATA_AT_01001F74_OFFSET_2 + 0x1029e28;
+  uint8 *part;
+  int32 i;
+
+  *(uint32 *)appearance = table;
+  *(uint32 *)(appearance + 4) = table + 8;
+  for (i = 0; i < 4; i++) {
+    part = ((uint8 **)(appearance + 0x20))[i];
+    if (part != NULL)
+      swv_NativeRelease(part + 4);
   }
-  if (param_1[9] != 0) {
-    swv_NativeRelease(param_1[9] + 4);
+  for (i = 0; i < 2; i++) {
+    part = ((uint8 **)(appearance + 0x30))[i];
+    if (part != NULL)
+      swv_NativeRelease(part + 4);
   }
-  if (param_1[10] != 0) {
-    swv_NativeRelease(param_1[10] + 4);
-  }
-  if (param_1[0xb] != 0) {
-    swv_NativeRelease(param_1[0xb] + 4);
-  }
-  iVar1 = 0;
-  do {
-    if (param_1[iVar1 + 0xc] != 0) {
-      swv_NativeRelease(param_1[iVar1 + 0xc] + 4);
-    }
-    iVar1 = iVar1 + 1;
-  } while (iVar1 < 2);
-  swvObject3D_Destroy((uint8 *)param_1,0);
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  swvObject3D_Destroy(appearance,0);
+  if (deleting != 0)
+    helper_free(appearance);
 }
 
 /* ==== 0x01029EB8  (file offset 0x29EB8)  swvByteArray_Destroy ======================================== */
@@ -35097,17 +35033,17 @@ void swvPolygonMode_Destroy(uint8 *mode,int32 deleting)
 /* ==== 0x0102A280  (file offset 0x2A280)  swvM3GParser_Destroy ======================================== */
 /* GUESS: name. A routine Ghidra has no function for, and which swv21brew.c lacked until now
    (CreateHandWrittenFunctions.java makes it), slot +0x0 of the engine vtable 0x010020F4: the destructor of
-   the M3G reader's base class (the M3G parser: FUN_01028630 constructs it, tables 0x010020F4 at +0 and
-   0x0100211C at +4; swv_types.h, the M3G reader, fields +0x0c .. +0x6c). Its two tables stored again; the
-   current section reader (+0x10) deleted (its slot +0, swvSection_Destroy and the subclasses', deleting 1)
-   when set; the two file identifiers destroyed, Swerve's (+0x54, swvSwerveIdentifier_Destroy) then the M3G
-   one (+0x48, swvM3GIdentifier_Destroy), both deleting 0; then the root table 0x0100203C at +0 and the
-   base second table 0x01001E5C at +4 (one `stm`). deleting is not read: this slot never frees the object
-   (its only caller, swvM3GReader_Destroy, passes 0 and frees the reader itself). Evidence: 0x0102a280 -
-   0x0102a2e4 (`str r0, [r4]` / `add r0, r0, #0x28` / `str r0, [r4, #4]`, `ldr r0, [r4, #0x10]` / `blxne
-   r2` with r1 1, `add r0, r4, #0x54` / `bl 0x0102a804`, `add r0, r4, #0x48` / `bl 0x0102a7c8`, `stm r4,
-   {r0, r1}`, `pop {r4, pc}`; the literals 0x0102a2e8 - 0x0102a2f0). Verified against the binary under
-   emulation (unicorn, callees stubbed): 2,500 cases with the other five, the same. */
+   the M3G reader's base class (the M3G parser: swvM3GParser_Construct constructs it, tables 0x010020F4 at
+   +0 and 0x0100211C at +4; swv_types.h, the M3G reader, fields +0x0c .. +0x6c). Its two tables stored
+   again; the current section reader (+0x10) deleted (its slot +0, swvSection_Destroy and the subclasses',
+   deleting 1) when set; the two file identifiers destroyed, Swerve's (+0x54, swvSwerveIdentifier_Destroy)
+   then the M3G one (+0x48, swvM3GIdentifier_Destroy), both deleting 0; then the root table 0x0100203C at
+   +0 and the base second table 0x01001E5C at +4 (one `stm`). deleting is not read: this slot never frees
+   the object (its only caller, swvM3GReader_Destroy, passes 0 and frees the reader itself). Evidence:
+   0x0102a280 - 0x0102a2e4 (`str r0, [r4]` / `add r0, r0, #0x28` / `str r0, [r4, #4]`, `ldr r0, [r4,
+   #0x10]` / `blxne r2` with r1 1, `add r0, r4, #0x54` / `bl 0x0102a804`, `add r0, r4, #0x48` / `bl
+   0x0102a7c8`, `stm r4, {r0, r1}`, `pop {r4, pc}`; the literals 0x0102a2e8 - 0x0102a2f0). Verified against
+   the binary under emulation (unicorn, callees stubbed): 2,500 cases with the other five, the same. */
 void swvM3GParser_Destroy(uint8 *parser,int32 deleting)
 
 {
@@ -35939,7 +35875,7 @@ void swvGraphics3DLightArray_Destroy(uint8 *array,int32 deleting)
    when it holds an object, the object is popped from the cleanup stack (swv_CleanupPop), destroyed through
    its engine vtable +0 (deleting) and the holder cleared; when deleting is set the holder is freed
    (helper_free's third entry, 0x01029910; a tail jump). One instance of several (a template per held
-   type): swvCleanupHolder_Destroy and _2 .. _5 are the same code, popping through swvCleanupStack_Pop or
+   type): swvCleanupHolder_Destroy and _2 .. _7 are the same code, popping through swvCleanupStack_Pop or
    swv_CleanupPop. swvCleanupHolder_Release_3 releases the holder first when the object is kept. Called by
    swvNode_CopyFrom (twice). Evidence: 0x0102b194 - 0x0102b1e4 (`ldr r0, [r0]` / `beq`, `bl 0x010171a0`
    with r0 the object, `ldr r0, [r4]` reloaded, `blxne r2` with r1 1, `str r0, [r4]` with 0, `cmp r5, #0` /
@@ -35993,7 +35929,7 @@ void swvRaster_Destroy(uint8 *raster,int32 deleting)
    (vtable 0x01002598, swvM3GObjectTable_Destroy's body) torn down inline (helper_free on the items and,
    when the count is -1, on the new buffer), each ending with the root table 0x0100203C; the record stream
    (+0x7c, swvM3GRecord_Destroy, deleting 0) and the base class's part (swvM3GParser_Destroy, deleting 0;
-   swvM3GReader_Construct's FUN_01028630 builds it); then, when deleting is set, the reader freed
+   swvM3GReader_Construct's swvM3GParser_Construct builds it); then, when deleting is set, the reader freed
    (helper_free's second entry, 0x0102990c; a tail jump at 0x0102b30c). Evidence: 0x0102b204 - 0x0102b310
    (`str r0, [r4]` / `add r0, r0, #0x28` / `str r0, [r4, #4]`, `ldr r0, [r4, #0xe0]` / `blxne r2` with r1
    1, `addne r0, r0, #4` / `blne 0x01019f28` in the loop (count `ldr r0, [r4, #0xa8]` at the test), `bl
@@ -36338,62 +36274,60 @@ void swvCleanupObjectArray_Destroy(uint8 *array,int32 deleting)
     helper_free(array);
 }
 
-/* ==== 0x0102B784  (file offset 0x2B784)  FUN_0102b784 ================================================ */
-void FUN_0102b784(int *param_1,int param_2)
+/* ==== 0x0102B784  (file offset 0x2B784)  swvCleanupHolder_Destroy_6 ================================== */
+/* GUESS: name. The destructor of a one-word cleanup holder (a local of its caller, given with deleting 0):
+   when it holds an object, the object is popped from the cleanup stack (swvCleanupStack_Pop on
+   swv_CleanupStack), destroyed through its engine vtable +0 (deleting) and the holder cleared; when
+   deleting is set the holder is freed (helper_free's third entry, 0x01029910; a tail jump). One instance
+   of several (a template per held type): swvCleanupHolder_Destroy and _2 .. _7 are the same code. Called
+   by swvM3G_ReadKeyframeSequence (twice: its scale and bias arrays). Evidence: 0x0102b784 - 0x0102b7dc
+   (`ldr r5, [r0]` / `beq`, `bl 0x0100f8e8` / `mov r1, r5` / `bl 0x0101715c`, `ldr r0, [r4]` reloaded,
+   `blxne r2` with r1 1, `str r0, [r4]` with 0, `cmp r6, #0` / `bne 0x01029910`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvCleanupHolder_Destroy_6(uint8 **holder,int32 deleting)
 
 {
-  undefined4 uVar1;
-  int *piVar2;
-  int iVar3;
-  
-  iVar3 = *param_1;
-  if (iVar3 != 0) {
-    uVar1 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar1,iVar3);
-    piVar2 = (int *)*param_1;
-    if (piVar2 != (int *)0x0) {
-      /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by
-         the object's class); slot 0 is the destructor */
-      (*(code *)(*(int *)*piVar2 + *piVar2))(piVar2,1);
+  int32 vtable;
+
+  if (*holder != NULL) {
+    swvCleanupStack_Pop(swv_CleanupStack(),(int32)*holder);
+    if (*holder != NULL) {
+      vtable = *(int32 *)*holder;
+      /* engine virtual call, slot +0x0: the held object's destructor, deleting (1) */
+      (*(code *)(*(int32 *)vtable + vtable))(*holder,1);
     }
-    *param_1 = 0;
+    *holder = NULL;
   }
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  if (deleting != 0)
+    helper_free(holder);
 }
 
-/* ==== 0x0102B7E0  (file offset 0x2B7E0)  FUN_0102b7e0 ================================================ */
-void FUN_0102b7e0(int *param_1,int param_2)
+/* ==== 0x0102B7E0  (file offset 0x2B7E0)  swvCleanupHolder_Destroy_7 ================================== */
+/* GUESS: name. The destructor of a one-word cleanup holder (a local of its caller, given with deleting 0):
+   when it holds an object, the object is popped from the cleanup stack (swvCleanupStack_Pop on
+   swv_CleanupStack), destroyed through its engine vtable +0 (deleting) and the holder cleared; when
+   deleting is set the holder is freed (helper_free's third entry, 0x01029910; a tail jump). One instance
+   of several (a template per held type): swvCleanupHolder_Destroy and _2 .. _7 are the same code. Called
+   by FUN_010166a4 (once). Evidence: 0x0102b7e0 - 0x0102b838 (`ldr r5, [r0]` / `beq`, `bl 0x0100f8e8` /
+   `mov r1, r5` / `bl 0x0101715c`, `ldr r0, [r4]` reloaded, `blxne r2` with r1 1, `str r0, [r4]` with 0,
+   `cmp r6, #0` / `bne 0x01029910`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
+void swvCleanupHolder_Destroy_7(uint8 **holder,int32 deleting)
 
 {
-  undefined4 uVar1;
-  int *piVar2;
-  int iVar3;
-  
-  iVar3 = *param_1;
-  if (iVar3 != 0) {
-    uVar1 = (undefined4)swv_CleanupStack();
-    swvCleanupStack_Pop((uint8 *)uVar1,iVar3);
-    piVar2 = (int *)*param_1;
-    if (piVar2 != (int *)0x0) {
-      /* engine virtual call, slot +0x0: one of the 65 functions the static engine vtables put there (by
-         the object's class); slot 0 is the destructor */
-      (*(code *)(*(int *)*piVar2 + *piVar2))(piVar2,1);
+  int32 vtable;
+
+  if (*holder != NULL) {
+    swvCleanupStack_Pop(swv_CleanupStack(),(int32)*holder);
+    if (*holder != NULL) {
+      vtable = *(int32 *)*holder;
+      /* engine virtual call, slot +0x0: the held object's destructor, deleting (1) */
+      (*(code *)(*(int32 *)vtable + vtable))(*holder,1);
     }
-    *param_1 = 0;
+    *holder = NULL;
   }
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(param_1);
-  return;
+  if (deleting != 0)
+    helper_free(holder);
 }
 
 /* ==== 0x0102B83C  (file offset 0x2B83C)  swvM3GRecord_Destroy ======================================== */
@@ -36560,7 +36494,7 @@ void swvM3GObjectTable_Destroy(uint8 *array,int32 deleting)
    when it holds an object, the object is popped from the cleanup stack (swvCleanupStack_Pop on
    swv_CleanupStack), destroyed through its engine vtable +0 (deleting) and the holder cleared; when
    deleting is set the holder is freed (helper_free's third entry, 0x01029910; a tail jump). One instance
-   of several (a template per held type): swvCleanupHolder_Destroy and _2 .. _5 are the same code, popping
+   of several (a template per held type): swvCleanupHolder_Destroy and _2 .. _7 are the same code, popping
    through swvCleanupStack_Pop or swv_CleanupPop. swvCleanupHolder_Release_4 releases the holder first when
    the object is kept. Called by swvProceduralImage_Clone (twice). Evidence: 0x0102ba94 - 0x0102baec (`ldr
    r5, [r0]` / `beq`, `bl 0x0100f8e8` / `mov r1, r5` / `bl 0x0101715c`, `ldr r0, [r4]` reloaded, `blxne r2`
@@ -36590,7 +36524,7 @@ void swvCleanupHolder_Destroy_4(uint8 **holder,int32 deleting)
    when it holds an object, the object is popped from the cleanup stack (swv_CleanupPop), destroyed through
    its engine vtable +0 (deleting) and the holder cleared; when deleting is set the holder is freed
    (helper_free's third entry, 0x01029910; a tail jump). One instance of several (a template per held
-   type): swvCleanupHolder_Destroy and _2 .. _5 are the same code, popping through swvCleanupStack_Pop or
+   type): swvCleanupHolder_Destroy and _2 .. _7 are the same code, popping through swvCleanupStack_Pop or
    swv_CleanupPop. swvCleanupHolder_Release releases the holder first when the object is kept. Called by
    swvMorphingMesh_BlendAttribute and swvMorphingMesh_MorphedBuffer (four times). Evidence: 0x0102baf0 -
    0x0102bb40 (`ldr r0, [r0]` / `beq`, `bl 0x010171a0` with r0 the object, `ldr r0, [r4]` reloaded, `blxne
@@ -36620,7 +36554,7 @@ void swvCleanupHolder_Destroy_3(uint8 **holder,int32 deleting)
    when it holds an object, the object is popped from the cleanup stack (swvCleanupStack_Pop on
    swv_CleanupStack), destroyed through its engine vtable +0 (deleting) and the holder cleared; when
    deleting is set the holder is freed (helper_free's third entry, 0x01029910; a tail jump). One instance
-   of several (a template per held type): swvCleanupHolder_Destroy and _2 .. _5 are the same code, popping
+   of several (a template per held type): swvCleanupHolder_Destroy and _2 .. _7 are the same code, popping
    through swvCleanupStack_Pop or swv_CleanupPop. swvCleanupHolder_Release_2 releases the holder first when
    the object is kept. Called by swvM3GReader_ReadObject and swvM3GReader_ReadExternalReferenceObject.
    Evidence: 0x0102bb44 - 0x0102bb98 (`ldr r5, [r0]` / `beq`, `bl 0x0100f8e8` / `mov r1, r5` / `bl
@@ -45235,11 +45169,11 @@ int32 swvMesh_InitSingle(ISwerveObject *po,ISwerveObject *vertexBuffer,ISwerveOb
 
 /* ==== 0x0103418C  (file offset 0x3418C)  swvMesh_SetAppearance ======================================= */
 /* GUESS: name. ISwerveObject slot 49 (+0xc4) of Mesh (JSR-184 1.1, Mesh.setAppearance; kh_types.h
-   SwerveMeshVtbl.SetAppearance): in an error frame, FUN_010201dc(native mesh, index, the appearance's
-   native object or NULL) (the index checked there). Returns 0, or on an error its result code
-   (swv_ErrorToResult). The game calls it (kh_mod.c). Evidence: 0x0103418c - 0x010341fc (`ldr r0, [r7,
-   #4]` / `subne r0, r0, #4`, `mov r1, r6`, `ldrne r2, [r5, #4]` / `subne r2, r2, #4`, `bl
-   FUN_010201dc`). */
+   SwerveMeshVtbl.SetAppearance): in an error frame, swvMesh_SetAppearanceValue(native mesh, index, the
+   appearance's native object or NULL) (the index checked there). Returns 0, or on an error its result code
+   (swv_ErrorToResult). The game calls it (kh_mod.c). Evidence: 0x0103418c - 0x010341fc (`ldr r0, [r7, #4]`
+   / `subne r0, r0, #4`, `mov r1, r6`, `ldrne r2, [r5, #4]` / `subne r2, r2, #4`, `bl
+   swvMesh_SetAppearanceValue`). */
 int32 swvMesh_SetAppearance(ISwerveObject *po,int32 index,ISwerveObject *appearance)
 
 {
@@ -45260,7 +45194,7 @@ int32 swvMesh_SetAppearance(ISwerveObject *po,int32 index,ISwerveObject *appeara
       look = (uint8 *)appearance->pNative;
     if (look != NULL)
       look -= 4;
-    FUN_010201dc((int)mesh,(int)index,(int)look);
+    swvMesh_SetAppearanceValue(mesh,index,look);
     swv_TryPop();
   }
   else

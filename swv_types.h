@@ -715,7 +715,7 @@ typedef struct SwvKeyframeSequence {
  *                     0x010020a0 by the constructor; swvRandom_Next): +0x4c the seed (0x31417926),
  *                     +0x50 the state, reset from the seed before each fill (the same image every time)
  *   +0x54 / +0x58     the log2 of the width and the height (7 and 7, 128 x 128, from the constructor;
- *                     FUN_01018460 resizes the image, FUN_01023174, when they differ)
+ *                     FUN_01018460 resizes the image, swvImage2D_Resize, when they differ)
  *   +0x70, +0x88,     four array holders of 0x18 bytes (swvProceduralImage_ConstructArray; GUESS: their
  *   +0xa0, +0xb8      use: curves, swvProceduralImageArray_Evaluate): +0 the vtable 0x01001DF0 (slot
  *                     +0 swvProceduralImage_DestroyArray), +4 the curve's kind (GUESS: smooth when
@@ -1023,8 +1023,10 @@ typedef struct SwvRect {
  *                     Image2D RGB 99, RGBA 100; 0x5f when the unit is unused (GUESS)
  *   +0x15c / +0x190   the texture blending of unit 0 / 1: the JSR-184 Texture2D FUNC_ADD 0xe0,
  *                     BLEND 0xe1, DECAL 0xe2, MODULATE 0xe3, REPLACE 0xe4
+ *   +0x160 .. +0x168  unit 0's blend colour, red, green, blue, each the byte << 8 (swvRaster_SetTexture)
  *   +0x16c / +0x170   unit 0's image width and height log2 (-1 unless both are powers of two)
  *   +0x174 / +0x178   unit 0's image width and height (swvRaster_SetImageTexture)
+ *   +0x17c            unit 0's wrap flags: 0x80 WRAP_CLAMP (0xf0) in S, 0x100 in T
  *   +0x180            unit 0's RGB565 pixels, or its palette when +0x188 is set
  *   +0x184            unit 0's alpha plane (NULL: none)
  *   +0x188            unit 0's palette indices (NULL: not palettised); swvRaster_DrawBackgroundImage
@@ -1034,9 +1036,10 @@ typedef struct SwvRect {
  *   +0x1f0 + 0x34 n   unit n's span subdivision (perspective), +0x1f4 .. +0x1fc its three q, +0x200 ..
  *                     +0x220 the steps of q, s q and t q
  *   +0x258            the flags: 1 colour write, 2 smooth shading (cleared when the three vertex
- *                     colours are equal), 4 textured, 0x20 depth test, 0x40 depth write, 0x200 fog
- *                     (swvRaster_SetFog: each pixel's colour moved toward the fog colour by the
- *                     factor), 0x800 alpha write (0x400 GUESS: colour clamping needed); each triangle
+ *                     colours are equal), 4 textured, 8 GUESS: affine texturing (swvRaster_SetTexture
+ *                     sets it unless the PolygonMode's perspective correction is on), 0x20 depth test,
+ *                     0x40 depth write, 0x200 fog (swvRaster_SetFog: each pixel's colour moved toward
+ *                     the fog colour by the factor), 0x800 alpha write (0x400 GUESS: colour clamping needed); each triangle
  *                     starts from the template +0x28c
  *   +0x25c            the alpha threshold (a pixel is drawn where alpha >> 8 >= it)
  *   +0x260 / +0x264   the 8-bit alpha buffer and its row stride (written with flag 0x800;
@@ -1044,6 +1047,7 @@ typedef struct SwvRect {
  *                     raw-bitmap target)
  *   +0x268            the blending: the JSR-184 CompositingMode ALPHA 0x40, ALPHA_ADD 0x41, MODULATE
  *                     0x42, MODULATE_X2 0x43, REPLACE 0x44
+ *   +0x26c            the texture units in use (one past the last unit on; swvRaster_SetTexture)
  *   +0x270 .. +0x278  the fog colour, red, green, blue, each the byte << 8 (swvRaster_SetFog)
  *   +0x27c            the colour buffer (RGB565; swvRaster_SetTarget sets it, +0x280 .. +0x288,
  *                     +0x2a0 and +0x2a8; swvRaster_SetPixels sets it alone); a span's row (+0x08)
