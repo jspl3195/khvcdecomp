@@ -15223,30 +15223,31 @@ void swvVertexStage_SetClipTransform(uint8 *stage,const uint8 *positions,const u
    intensity (swv_ColourScaleFloat); +0x7c the light's scope (+0x2c); +0, +0x84 and the exponent +0x40
    cleared, the scale +0x44 1.0. DIRECTIONAL (0x81): the direction, the matrix's z axis (words 8 to 10)
    negated (JSR-184 1.1, Light: it shines along -z), normalised (swv_Vec3NormalizeFloat) and made 16.16
-   (swvFixedVector_FromFloat) into +0x1c .. +0x24; the term routine +0 FUN_0101411c, +0xc cleared. OMNI
-   (0x82) and SPOT (0x83; its direction made first, the same way): the position (words 12 to 14, divided by
-   word 15 unless the matrix's classification, word 16, has bit 1; swv_frdiv) at +0x34 .. +0x3c, scaled
-   into range by powers of two: while its largest absolute component is above 127.0 it is halved (the
-   exponent +0x40 up, the scale +0x44 halved), while below 0.25 and above 0 it is doubled (swv_fcmp_c,
-   FLOAT_LT), and the position multiplied by the scale when the exponent is not 0. A SPOT's direction is
-   then made 16.16 into +0x1c, the position into +0x28 .. +0x30 for both; a SPOT keeps its cone, the cosine
-   of its angle (+0x9c times pi / 180, swv_f2d / math_cos / swv_d2f) and its exponent (+0xa0) in 16.16
-   (+0x54, +0x58; JSR-184 1.1, Light.setSpotAngle / setSpotExponent), the term routine FUN_0101420c, an
-   OMNI's FUN_01013e88; +0xc cleared. Other modes (AMBIENT): +0xc set. Then the attenuation (+0x68 ..
-   +0x70, the Light's) unless it is 1, 0, 0 (swv_fcmp_a, FLOAT_EQ): +0x74 set, the quadratic term replaced
-   by its square root when not 0 (math_sqrt), the constant term in 16.16 at +0x5c, the linear and quadratic
-   ones divided by the position's scale (swv_frdiv), clamped to 32767.0 (swv_fcmp_b, FLOAT_GT) and in 16.16
-   at +0x60 / +0x64. The two float literals at 0x01013024 and 0x01013028 (127.0, pi / 180) are not a
-   double, as an earlier reading had it. Evidence: 0x01012908 - 0x0101301c (`ldr r0, [r1, #0x98]!` / `ldr
-   r6, [r1, #0xc]`, `mov r7, #0x800000` / `bic r0, r0, #0x80000000` / `bl 0x0103f534` four times, `str r0,
-   [r4, #0x78]` / `popeq`, `subs r0, r6, #0x80` / `stmib r4, {r0, r8}`, `bic r1, r0, #0xff000000` / `bl
-   0x010221a0` / `bl 0x01027578`, the mode compares 0x010129f4 - 0x01012a1c, `eor r0, r0, #0x80000000` /
-   `bl 0x010263e8`, `ldr r0, [sb, #0x40]` / `tst r0, #2` / `bl 0x0103f240`, the largest-component loops
-   0x01012b3c - 0x01012b78 and 0x01012d90 - 0x01012dcc, the scaling loops 0x01012b7c - 0x01012c24 and
-   0x01012dd0 - 0x01012e78, `bl 0x010289b0`, `bl 0x0103ee80` / `bl 0x01000550` / `bl 0x0103d3d4`, the three
-   `add r0, pc, r0` / `str r0, [r4]`, the attenuation 0x01012ef0 - 0x01013010 with `bl 0x01000810`, `ldr
-   r0, [r4, #0x78]`). Verified against the binary under emulation (unicorn, every callee stubbed but
-   swvFixedVector_FromFloat, run as compiled): 10000 cases, the same. */
+   (swvFixedVector_FromFloat) into +0x1c .. +0x24; the term routine +0 swvLight_DirectionalTerm, +0xc
+   cleared. OMNI (0x82) and SPOT (0x83; its direction made first, the same way): the position (words 12 to
+   14, divided by word 15 unless the matrix's classification, word 16, has bit 1; swv_frdiv) at +0x34 ..
+   +0x3c, scaled into range by powers of two: while its largest absolute component is above 127.0 it is
+   halved (the exponent +0x40 up, the scale +0x44 halved), while below 0.25 and above 0 it is doubled
+   (swv_fcmp_c, FLOAT_LT), and the position multiplied by the scale when the exponent is not 0. A SPOT's
+   direction is then made 16.16 into +0x1c, the position into +0x28 .. +0x30 for both; a SPOT keeps its
+   cone, the cosine of its angle (+0x9c times pi / 180, swv_f2d / math_cos / swv_d2f) and its exponent
+   (+0xa0) in 16.16 (+0x54, +0x58; JSR-184 1.1, Light.setSpotAngle / setSpotExponent), the term routine
+   swvLight_SpotTerm, an OMNI's swvLight_OmniTerm; +0xc cleared. Other modes (AMBIENT): +0xc set. Then the
+   attenuation (+0x68 .. +0x70, the Light's) unless it is 1, 0, 0 (swv_fcmp_a, FLOAT_EQ): +0x74 set, the
+   quadratic term replaced by its square root when not 0 (math_sqrt), the constant term in 16.16 at +0x5c,
+   the linear and quadratic ones divided by the position's scale (swv_frdiv), clamped to 32767.0
+   (swv_fcmp_b, FLOAT_GT) and in 16.16 at +0x60 / +0x64. The two float literals at 0x01013024 and
+   0x01013028 (127.0, pi / 180) are not a double, as an earlier reading had it. Evidence: 0x01012908 -
+   0x0101301c (`ldr r0, [r1, #0x98]!` / `ldr r6, [r1, #0xc]`, `mov r7, #0x800000` / `bic r0, r0,
+   #0x80000000` / `bl 0x0103f534` four times, `str r0, [r4, #0x78]` / `popeq`, `subs r0, r6, #0x80` /
+   `stmib r4, {r0, r8}`, `bic r1, r0, #0xff000000` / `bl 0x010221a0` / `bl 0x01027578`, the mode compares
+   0x010129f4 - 0x01012a1c, `eor r0, r0, #0x80000000` / `bl 0x010263e8`, `ldr r0, [sb, #0x40]` / `tst r0,
+   #2` / `bl 0x0103f240`, the largest-component loops 0x01012b3c - 0x01012b78 and 0x01012d90 - 0x01012dcc,
+   the scaling loops 0x01012b7c - 0x01012c24 and 0x01012dd0 - 0x01012e78, `bl 0x010289b0`, `bl 0x0103ee80`
+   / `bl 0x01000550` / `bl 0x0103d3d4`, the three `add r0, pc, r0` / `str r0, [r4]`, the attenuation
+   0x01012ef0 - 0x01013010 with `bl 0x01000810`, `ldr r0, [r4, #0x78]`). Verified against the binary under
+   emulation (unicorn, every callee stubbed but swvFixedVector_FromFloat, run as compiled): 10000 cases,
+   the same. */
 int32 swvLightEntry_Set(uint8 *entry,const uint8 *light,const uint32 *modelView)
 
 {
@@ -15289,7 +15290,7 @@ int32 swvLightEntry_Set(uint8 *entry,const uint8 *light,const uint32 *modelView)
     *(uint32 *)(entry + 0x1c) = vector[0];
     *(uint32 *)(entry + 0x20) = vector[1];
     *(uint32 *)(entry + 0x24) = vector[2];
-    *(uint32 *)entry = (uint32)FUN_0101411c;
+    *(uint32 *)entry = (uint32)swvLight_DirectionalTerm;
     *(int32 *)(entry + 0xc) = 0;
   }
   else if (mode == 0x82 || mode == 0x83) {
@@ -15349,10 +15350,10 @@ int32 swvLightEntry_Set(uint8 *entry,const uint8 *light,const uint32 *modelView)
       *(int32 *)(entry + 0x54) = swv_ffix(swv_fadd(swv_fmul(value,WORD_HEXADECIMAL_47800000),0x3f000000));
       value = swv_fmul(*(const uint32 *)(light + 0xa0),WORD_HEXADECIMAL_47800000);
       *(int32 *)(entry + 0x58) = swv_ffix(swv_fadd(value,0x3f000000));
-      *(uint32 *)entry = (uint32)FUN_0101420c;
+      *(uint32 *)entry = (uint32)swvLight_SpotTerm;
     }
     else
-      *(uint32 *)entry = (uint32)FUN_01013e88;
+      *(uint32 *)entry = (uint32)swvLight_OmniTerm;
     *(int32 *)(entry + 0xc) = 0;
   }
   else
@@ -16038,385 +16039,372 @@ int32 swvErrorFrames_Throw(uint8 *frames,int32 error)
   return swv_CloseApplet();
 }
 
-/* ==== 0x01013C58  (file offset 0x13C58)  FUN_01013c58 ================================================ */
-/* GUESS (not yet rewritten): the specular term of a light, called by the DIRECTIONAL, OMNI and SPOT
-   terms (FUN_0101411c, FUN_01013e88, FUN_0101420c) with the light, the vertex colour, a direction
-   (param_3) and the light's factor (param_4): the light colour scaled (swv_ColourScale) by the specular
-   factor, modulated by the material's specular colour and added (swv_ColourAdd). */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-void FUN_01013c58(int param_1,int param_2,int *param_3,int param_4)
+/* ==== 0x01013C58  (file offset 0x13C58)  swvLight_SpecularTerm ======================================= */
+/* GUESS: name. The specular term of a light (Blinn's half vector): adds to the vertex's colour the light's
+   colour (+0x48) scaled (swv_ColourScale) by the specular power, modulated by the specular colour
+   (swv_ColourModulate) and summed (swv_ColourAdd). The half vector is direction (the unit vector to the
+   light) less the eye vector: the vertex position normalised (swv_Vec3Normalize) when the PolygonMode's
+   local camera lighting is on (+0x18, the packed mode, bit 0x200; JSR-184 1.1,
+   PolygonMode.setLocalCameraLightingEnable), else (0, 0, -1). Nothing when it faces away from the normal
+   (negated for a back side, +0x80; swv_Vec3DotFixed, not above 0), nor unless (s + 1) (n.h)^2 > (s - 3)
+   |h|^2 (s the shininess +0x14, halved by swvRendererLight_Prepare; |h|^2 at least 6): the power is
+   ((n.h)^2 / |h|^2)^s (swv_SafeDivide64, swv_FixedPower), times factor (the attenuation) unless it is 1.0,
+   and only a positive power adds. light is a light list entry (0x90 bytes, swvLightEntry_Set;
+   swvLight_Shade calls the routine its +0 holds). vertex is the vertex's shading record (the renderer's
+   +0x9c4 + v * 0x5c; swvRenderer_DrawSubmesh): words 0 - 2 the colour summed, 3 - 5 the diffuse colour
+   (+0xc), 6 - 8 the specular (+0x18), 9 - 11 the eye-space position (+0x24), 12 / 13 its scale and
+   exponent (+0x30 / +0x34, swvVertexStage_EyeVertex), word 17 the normal (+0x44, a pointer). Callers: the
+   DIRECTIONAL, OMNI and SPOT terms. Returns nothing. Evidence: 0x01013c58 - 0x01013e80 (`ldr r0, [r0,
+   #0x18]` / `tst r0, #0x200` / `bl 0x01026468`, `ldr r0, [pc, #0x1c4]` 0xffff0000, the three `sub`, `ldr
+   r5, [r4, #0x80]` / the `rsb`s, `bl 0x0102c868` / `pople`, the three `smull` / `adds` / `adc`, `smull r0,
+   r1, r7, r7`, `add r0, r7, #0x10000`, `movlt r5, #6`, `sub r0, r7, #0x30000`, `cmp sl, r0` / `pople`, `bl
+   0x0102ed54`, `bl 0x010390ac`, `cmp sb, #0x10000`, `bl 0x0100efe4` / `bl 0x01027538` / `bl 0x0102793c`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same (four
+   logged apart only because a factor, 0xf7fff, falls in the host test's stack range). */
+void swvLight_SpecularTerm(uint8 *light,int32 *vertex,const int32 *direction,int32 factor)
 
 {
-  longlong lVar1;
-  longlong lVar2;
-  int iVar3;
-  undefined4 uVar4;
-  uint uVar5;
-  uint uVar6;
-  uint uVar7;
-  int *piVar8;
-  uint uVar9;
-  int iStack_44;
-  int iStack_40;
-  int iStack_3c;
-  int local_38;
-  int local_34;
-  int local_30;
-  int local_2c;
-  int local_28;
-  int local_24;
-  
-  piVar8 = *(int **)(param_2 + 0x44);
-  local_28 = 0;
-  local_2c = 0;
-  if ((*(uint *)(param_1 + 0x18) & 0x200) == 0) {
-    local_24 = WORD_HEXADECIMAL_FFFF0000;
+  const int32 *normal = *(const int32 **)(vertex + 17);
+  int32 eye[3];
+  int32 half[3];
+  int32 term[3];
+  int64 sum;
+  int64 product;
+  int32 dot;
+  int32 lengthSquared;
+  int32 dotSquared;
+  int32 lit;
+  int32 power;
+  int32 i;
+
+  eye[0] = 0;
+  eye[1] = 0;
+  eye[2] = 0;
+  if ((*(uint32 *)(light + 0x18) & 0x200) != 0) {
+    eye[0] = vertex[9];
+    eye[1] = vertex[10];
+    eye[2] = vertex[11];
+    swv_Vec3Normalize(eye);
   }
-  else {
-    local_2c = *(int *)(param_2 + 0x24);
-    local_28 = *(int *)(param_2 + 0x28);
-    local_24 = *(int *)(param_2 + 0x2c);
-    swv_Vec3Normalize(&local_2c);
+  else
+    eye[2] = (int32)WORD_HEXADECIMAL_FFFF0000;
+  for (i = 0; i < 3; i++)
+    half[i] = direction[i] - eye[i];
+  if (*(int32 *)(light + 0x80) != 0) {
+    for (i = 0; i < 3; i++)
+      term[i] = -normal[i];
+    normal = term;
   }
-  local_38 = *param_3 - local_2c;
-  local_34 = param_3[1] - local_28;
-  local_30 = param_3[2] - local_24;
-  if (*(int *)(param_1 + 0x80) != 0) {
-    iStack_44 = -*piVar8;
-    iStack_40 = -piVar8[1];
-    iStack_3c = -piVar8[2];
-    piVar8 = &iStack_44;
-  }
-  local_2c = local_38;
-  local_28 = local_34;
-  local_24 = local_30;
-  iVar3 = (int32)swv_Vec3DotFixed((const int32 *)&local_38,(const int32 *)piVar8).low;
-  if (iVar3 < 1) {
+  dot = (int32)swv_Vec3DotFixed(half,normal).low;
+  if (dot <= 0)
     return;
+  MULTIPLY_SIGNED_WORDS(sum,half[0],half[0]);
+  for (i = 1; i < 3; i++) {
+    MULTIPLY_SIGNED_WORDS(product,half[i],half[i]);
+    ADD_WORDS(sum,product,sum);
   }
-  lVar1 = (longlong)local_38 * (longlong)local_38 + (longlong)local_34 * (longlong)local_34 +
-          (longlong)local_30 * (longlong)local_30;
-  uVar7 = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) * 0x10000;
-  uVar6 = (uint)((ulonglong)((longlong)iVar3 * (longlong)iVar3) >> 0x20);
-  uVar5 = (uint)((longlong)iVar3 * (longlong)iVar3) >> 0x10;
-  uVar9 = uVar5 | uVar6 << 0x10;
-  lVar1 = (longlong)(*(int *)(param_1 + 0x14) + 0x10000) * (longlong)(int)uVar9;
-  if ((int)uVar7 < 6) {
-    uVar7 = 6;
-  }
-  lVar2 = (longlong)(*(int *)(param_1 + 0x14) + -0x30000) * (longlong)(int)uVar7;
-  if ((int)((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) <=
-      (int)((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10)) {
+  lengthSquared = FIXED_PRODUCT(sum);
+  MULTIPLY_SIGNED_WORDS(product,dot,dot);
+  dotSquared = FIXED_PRODUCT(product);
+  MULTIPLY_SIGNED_WORDS(product,*(int32 *)(light + 0x14) + 0x10000,dotSquared);
+  lit = FIXED_PRODUCT(product);
+  if (lengthSquared < 6)
+    lengthSquared = 6;
+  MULTIPLY_SIGNED_WORDS(product,*(int32 *)(light + 0x14) - 0x30000,lengthSquared);
+  if (lit <= FIXED_PRODUCT(product))
     return;
+  power = swv_FixedPower((int32)swv_SafeDivide64((uint32)dotSquared << 16,
+                                                 (int32)((uint32)(dotSquared >> 31) << 16 |
+                                                         (uint32)dotSquared >> 16),
+                                                 (uint32)lengthSquared,lengthSquared >> 31).low,
+                         *(int32 *)(light + 0x14));
+  if (factor != 0x10000) {
+    MULTIPLY_SIGNED_WORDS(product,factor,power);
+    power = FIXED_PRODUCT(product);
   }
-  uVar4 = swv_SafeDivide64(uVar5 << 0x10,((int)uVar9 >> 0x1f) << 0x10 | uVar6 & 0xffff,uVar7,
-                       (int)uVar7 >> 0x1f).low;
-  uVar5 = swv_FixedPower(uVar4,*(undefined4 *)(param_1 + 0x14));
-  if (param_4 != 0x10000) {
-    uVar5 = (uint)((longlong)param_4 * (longlong)(int)uVar5) >> 0x10 |
-            (int)((ulonglong)((longlong)param_4 * (longlong)(int)uVar5) >> 0x20) << 0x10;
+  if (power > 0) {
+    for (i = 0; i < 3; i++)
+      term[i] = ((int32 *)(light + 0x48))[i];
+    swv_ColourScale(term,power);
+    swv_ColourModulate(term,vertex + 6);
+    swv_ColourAdd(vertex,term);
   }
-  if (0 < (int)uVar5) {
-    iStack_44 = *(int *)(param_1 + 0x48);
-    iStack_40 = *(undefined4 *)(param_1 + 0x4c);
-    iStack_3c = *(undefined4 *)(param_1 + 0x50);
-    swv_ColourScale(&iStack_44,uVar5);
-    swv_ColourModulate(&iStack_44,param_2 + 0x18);
-    swv_ColourAdd(param_2,&iStack_44);
-    return;
-  }
-  return;
 }
 
-/* ==== 0x01013E88  (file offset 0x13E88)  FUN_01013e88 ================================================ */
-/* GUESS (not yet rewritten): the OMNI light term (mode 0x82, JSR-184 1.1 Light.OMNI): adds the light
-   (param_1, 0x90 bytes; swvLight_Shade's own routine at +0, set by swvLightEntry_Set from the JSR-184
-   mode) to the vertex colour param_2: like FUN_0101411c, with the distance attenuation (+0x5c .. +0x64:
-   constant, linear, quadratic, Light.setAttenuation's order; swv_FixedReciprocal) in the factor
-   (swv_ColourScale); the specular term, FUN_01013c58, when +8 is set. The distance is the d of JSR-184
-   1.1, Light.setAttenuation (1 / (c + l d + q d^2), d the distance between the light and the vertex): the
-   vertex-to-light vector scaled down (swv_Vec3ScaleDown), its length (swv_FixedSqrt of the sum of squares)
-   shifted back; no light for a distance below 6. */
-void FUN_01013e88(int param_1,int param_2)
+/* ==== 0x01013E88  (file offset 0x13E88)  swvLight_OmniTerm =========================================== */
+/* GUESS: name. The OMNI light term (mode 0x82, JSR-184 1.1, Light.OMNI; swvLightEntry_Set puts it at +0).
+   Nothing without a diffuse (+4) or specular (+8) part. The vertex position is brought to the light
+   entry's scale (swvLightEntry_MatchScale when the entry was matched to another scale, +0x84 / +0x88
+   against the record's words 12 / 13; then swv_Vec3Scale by +0x8c), the vector to the light (+0x28, its
+   position in the same scale) dotted with the normal (negated for a back side, +0x80; swv_Vec3DotFixed):
+   nothing unless above 0. The distance d is that vector's length (scaled down, swv_Vec3ScaleDown, its sum
+   of squares' root, swv_FixedSqrt, shifted back); the attenuation, when on (+0x74), 1 / (+0x5c + +0x60 d +
+   (+0x64 d)^2) (swvLightEntry_Set keeps the quadratic term's square root; the sum at least 6;
+   swv_FixedReciprocal), else 1.0 (JSR-184 1.1, Light.setAttenuation). Nothing for a distance below 6. The
+   diffuse part: the light's colour (+0x48) scaled by the cosine (the dot over d, swv_FixedReciprocal)
+   times the attenuation (when on), modulated by the diffuse colour and summed (swv_ColourScale,
+   swv_ColourModulate, swv_ColourAdd); the specular part: swvLight_SpecularTerm toward the light (the
+   vector over d, swv_Vec3Scale) with the attenuation. light is a light list entry (0x90 bytes,
+   swvLightEntry_Set; swvLight_Shade calls the routine its +0 holds). vertex is the vertex's shading record
+   (the renderer's +0x9c4 + v * 0x5c; swvRenderer_DrawSubmesh): words 0 - 2 the colour summed, 3 - 5 the
+   diffuse colour (+0xc), 6 - 8 the specular (+0x18), 9 - 11 the eye-space position (+0x24), 12 / 13 its
+   scale and exponent (+0x30 / +0x34, swvVertexStage_EyeVertex), word 17 the normal (+0x44, a pointer).
+   Returns nothing. Evidence: 0x01013e88 - 0x01014118 (`ldr r0, [r0, #4]` / `ldreq r0, [r4, #8]` / `popeq`,
+   `ldr r0, [r4, #0x84]` / `ldr r1, [r5, #0x30]` / `cmpeq` / `bl 0x010181e4`, `ldr r1, [r4, #0x8c]` / `bl
+   0x010274dc`, the three `sub` from +0x28, `bl 0x0102c868` / `pople`, `bl 0x01017894`, the three `smull` /
+   `adds` / `adc`, `bl 0x0102f240`, `lsl r7, r0, sb` / `cmp r7, #6`, `ldr r0, [r4, #0x74]`, `ldr r0, [r4,
+   #0x64]` / `moveq r8, #0`, `movlt r0, #6` / `bl 0x0102f080`, `bl 0x0102f080`, `smull r0, r1, r7, r6`,
+   `smull r0, r1, r8, r0`, `bl 0x0100efe4`, `bl 0x010274dc` / `bl 0x01013c58`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same (four logged apart only because a
+   factor, 0xf7fff, falls in the host test's stack range). */
+void swvLight_OmniTerm(uint8 *light,int32 *vertex)
 
 {
-  longlong lVar1;
-  int iVar2;
-  int iVar3;
-  uint uVar4;
-  int *piVar5;
-  int iVar6;
-  bool bVar7;
-  int iStack_44;
-  int iStack_40;
-  int iStack_3c;
-  int iStack_38;
-  int iStack_34;
-  int iStack_30;
-  int iStack_2c;
-  int iStack_28;
-  int iStack_24;
-  
-  iVar2 = *(int *)(param_1 + 4);
-  bVar7 = iVar2 == 0;
-  if (bVar7) {
-    iVar2 = *(int *)(param_1 + 8);
-  }
-  if (bVar7 && iVar2 == 0) {
+  const int32 *normal;
+  int32 position[3];
+  int32 toLight[3];
+  int32 term[3];
+  int64 sum;
+  int64 product;
+  int32 dot;
+  int32 shift;
+  int32 length;
+  int32 distance;
+  int32 attenuation;
+  int32 quadratic;
+  int32 inverse;
+  int32 factor;
+  int32 i;
+
+  if (*(int32 *)(light + 4) == 0 && *(int32 *)(light + 8) == 0)
     return;
+  for (i = 0; i < 3; i++)
+    position[i] = vertex[9 + i];
+  normal = *(const int32 **)(vertex + 17);
+  if (*(int32 *)(light + 0x84) != vertex[12] || *(int32 *)(light + 0x88) != vertex[13])
+    swvLightEntry_MatchScale(light,vertex);
+  swv_Vec3Scale(position,*(int32 *)(light + 0x8c));
+  for (i = 0; i < 3; i++)
+    toLight[i] = ((int32 *)(light + 0x28))[i] - position[i];
+  if (*(int32 *)(light + 0x80) != 0) {
+    for (i = 0; i < 3; i++)
+      term[i] = -normal[i];
+    normal = term;
   }
-  iStack_2c = *(int *)(param_2 + 0x24);
-  piVar5 = *(int **)(param_2 + 0x44);
-  iStack_28 = *(int *)(param_2 + 0x28);
-  iStack_24 = *(int *)(param_2 + 0x2c);
-  iVar3 = *(int *)(param_1 + 0x84);
-  iVar2 = *(int *)(param_2 + 0x30);
-  bVar7 = iVar3 == iVar2;
-  if (bVar7) {
-    iVar3 = *(int *)(param_1 + 0x88);
-    iVar2 = *(int *)(param_2 + 0x34);
-  }
-  if (!bVar7 || iVar3 != iVar2) {
-    FUN_010181e4(param_1,param_2);
-  }
-  swv_Vec3Scale(&iStack_2c,*(int32 *)(param_1 + 0x8c));
-  iStack_38 = *(int *)(param_1 + 0x28) - iStack_2c;
-  iStack_34 = *(int *)(param_1 + 0x2c) - iStack_28;
-  iStack_30 = *(int *)(param_1 + 0x30) - iStack_24;
-  if (*(int *)(param_1 + 0x80) != 0) {
-    iStack_44 = -*piVar5;
-    iStack_40 = -piVar5[1];
-    iStack_3c = -piVar5[2];
-    piVar5 = &iStack_44;
-  }
-  iVar2 = (int32)swv_Vec3DotFixed((const int32 *)piVar5,(const int32 *)&iStack_38).low;
-  if (iVar2 < 1) {
+  dot = (int32)swv_Vec3DotFixed(normal,toLight).low;
+  if (dot <= 0)
     return;
+  shift = swv_Vec3ScaleDown(toLight);
+  MULTIPLY_SIGNED_WORDS(sum,toLight[0],toLight[0]);
+  for (i = 1; i < 3; i++) {
+    MULTIPLY_SIGNED_WORDS(product,toLight[i],toLight[i]);
+    ADD_WORDS(sum,product,sum);
   }
-  uVar4 = (uint)swv_Vec3ScaleDown(&iStack_38);
-  lVar1 = (longlong)iStack_38 * (longlong)iStack_38 + (longlong)iStack_34 * (longlong)iStack_34 +
-          (longlong)iStack_30 * (longlong)iStack_30;
-  iVar3 = (int)((ulonglong)lVar1 >> 0x20);
-  iVar3 = (int)swv_FixedSqrt((uint)lVar1 >> 0x10 | iVar3 * 0x10000).low;
-  iVar3 = iVar3 << (uVar4 & 0xff);
-  if (iVar3 < 6) {
+  length = (int32)swv_FixedSqrt(FIXED_PRODUCT(sum)).low;
+  distance = (int32)SHIFT_LEFT(length,shift);
+  if (distance < 6)
     return;
-  }
-  iVar6 = 0x10000;
-  if (*(int *)(param_1 + 0x74) != 0) {
-    if (*(int *)(param_1 + 100) == 0) {
-      uVar4 = 0;
+  attenuation = 0x10000;
+  if (*(int32 *)(light + 0x74) != 0) {
+    quadratic = 0;
+    if (*(int32 *)(light + 0x64) != 0) {
+      MULTIPLY_SIGNED_WORDS(product,*(int32 *)(light + 0x64),distance);
+      quadratic = FIXED_PRODUCT(product);
+      MULTIPLY_SIGNED_WORDS(product,quadratic,quadratic);
+      quadratic = FIXED_PRODUCT(product);
     }
-    else {
-      lVar1 = (longlong)*(int *)(param_1 + 100) * (longlong)iVar3;
-      uVar4 = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-      lVar1 = (longlong)(int)uVar4 * (longlong)(int)uVar4;
-      uVar4 = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-    }
-    lVar1 = (longlong)*(int *)(param_1 + 0x60) * (longlong)iVar3;
-    iVar6 = ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) +
-            *(int *)(param_1 + 0x5c) + uVar4;
-    if (iVar6 < 6) {
-      iVar6 = 6;
-    }
-    iVar6 = swv_FixedReciprocal(iVar6);
+    MULTIPLY_SIGNED_WORDS(product,*(int32 *)(light + 0x60),distance);
+    attenuation = FIXED_PRODUCT(product) + *(int32 *)(light + 0x5c) + quadratic;
+    if (attenuation < 6)
+      attenuation = 6;
+    attenuation = swv_FixedReciprocal(attenuation);
   }
-  iVar3 = swv_FixedReciprocal(iVar3);
-  if (*(int *)(param_1 + 4) != 0) {
-    uVar4 = (uint)((longlong)iVar3 * (longlong)iVar2) >> 0x10 |
-            (int)((ulonglong)((longlong)iVar3 * (longlong)iVar2) >> 0x20) << 0x10;
-    if (*(int *)(param_1 + 0x74) != 0) {
-      uVar4 = (uint)((longlong)iVar6 * (longlong)(int)uVar4) >> 0x10 |
-              (int)((ulonglong)((longlong)iVar6 * (longlong)(int)uVar4) >> 0x20) << 0x10;
+  inverse = swv_FixedReciprocal(distance);
+  if (*(int32 *)(light + 4) != 0) {
+    MULTIPLY_SIGNED_WORDS(product,inverse,dot);
+    factor = FIXED_PRODUCT(product);
+    if (*(int32 *)(light + 0x74) != 0) {
+      MULTIPLY_SIGNED_WORDS(product,attenuation,factor);
+      factor = FIXED_PRODUCT(product);
     }
-    iStack_44 = *(int *)(param_1 + 0x48);
-    iStack_40 = *(int *)(param_1 + 0x4c);
-    iStack_3c = *(int *)(param_1 + 0x50);
-    swv_ColourScale(&iStack_44,uVar4);
-    swv_ColourModulate(&iStack_44,param_2 + 0xc);
-    swv_ColourAdd(param_2,&iStack_44);
+    for (i = 0; i < 3; i++)
+      term[i] = ((int32 *)(light + 0x48))[i];
+    swv_ColourScale(term,factor);
+    swv_ColourModulate(term,vertex + 3);
+    swv_ColourAdd(vertex,term);
   }
-  if (*(int *)(param_1 + 8) == 0) {
-    return;
+  if (*(int32 *)(light + 8) != 0) {
+    swv_Vec3Scale(toLight,inverse);
+    swvLight_SpecularTerm(light,vertex,toLight,attenuation);
   }
-  swv_Vec3Scale(&iStack_38,iVar3);
-  FUN_01013c58(param_1,param_2,&iStack_38,iVar6);
-  return;
 }
 
-/* ==== 0x0101411C  (file offset 0x1411C)  FUN_0101411c ================================================ */
-/* GUESS (not yet rewritten): the DIRECTIONAL light term (mode 0x81, JSR-184 1.1 Light.DIRECTIONAL): adds
-   the light (param_1, 0x90 bytes; swvLight_Shade's own routine at +0, set by swvLightEntry_Set from the
-   JSR-184 mode) to the vertex colour param_2: the light colour (+0x48 .. +0x50) scaled by the diffuse
-   factor (swv_ColourScale), modulated by the material colour (swv_ColourModulate) and subtracted
-   (swv_ColourSubtract: the factor, swv_Vec3DotFixed's dot product, is below 0 when the vertex is lit, so
-   this adds the light); the specular term, FUN_01013c58, when +8 is set. */
-void FUN_0101411c(int param_1,int param_2)
+/* ==== 0x0101411C  (file offset 0x1411C)  swvLight_DirectionalTerm ==================================== */
+/* GUESS: name. The DIRECTIONAL light term (mode 0x81, JSR-184 1.1, Light.DIRECTIONAL; swvLightEntry_Set
+   puts it at +0): with a diffuse part (+4), the normal (negated for a back side, +0x80) dotted with the
+   light's direction (+0x1c, the way it shines; swv_Vec3DotFixed), and where that is below 0 (the vertex
+   faces the light) the light's colour (+0x48) scaled by it (swv_ColourScale), modulated by the diffuse
+   colour (swv_ColourModulate) and subtracted (swv_ColourSubtract: so added); with a specular part (+8),
+   swvLight_SpecularTerm toward the light (the direction negated) at full strength (1.0). light is a light
+   list entry (0x90 bytes, swvLightEntry_Set; swvLight_Shade calls the routine its +0 holds). vertex is the
+   vertex's shading record (the renderer's +0x9c4 + v * 0x5c; swvRenderer_DrawSubmesh): words 0 - 2 the
+   colour summed, 3 - 5 the diffuse colour (+0xc), 6 - 8 the specular (+0x18), 9 - 11 the eye-space
+   position (+0x24), 12 / 13 its scale and exponent (+0x30 / +0x34, swvVertexStage_EyeVertex), word 17 the
+   normal (+0x44, a pointer). Returns nothing. Evidence: 0x0101411c - 0x01014208 (`ldr r0, [r0, #4]` /
+   `beq`, `ldr r1, [r5, #0x44]`, `ldr r0, [r4, #0x80]` / the `rsb`s, `add r1, r4, #0x1c` / `bl 0x0102c868`
+   / `bge`, `ldm r1` +0x48, `bl 0x0100efe4` / `bl 0x01027538` / `bl 0x010272c0`, `ldr r0, [r4, #8]`, the
+   three `rsb` of +0x1c, `mov r3, #0x10000` / `bl 0x01013c58`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvLight_DirectionalTerm(uint8 *light,int32 *vertex)
 
 {
-  int iVar1;
-  int *piVar2;
-  int local_1c;
-  int local_18;
-  int local_14;
-  
-  if (*(int *)(param_1 + 4) != 0) {
-    piVar2 = *(int **)(param_2 + 0x44);
-    if (*(int *)(param_1 + 0x80) != 0) {
-      local_1c = -*piVar2;
-      local_18 = -piVar2[1];
-      local_14 = -piVar2[2];
-      piVar2 = &local_1c;
+  const int32 *normal;
+  int32 vector[3];
+  int32 dot;
+  int32 i;
+
+  if (*(int32 *)(light + 4) != 0) {
+    normal = *(const int32 **)(vertex + 17);
+    if (*(int32 *)(light + 0x80) != 0) {
+      for (i = 0; i < 3; i++)
+        vector[i] = -normal[i];
+      normal = vector;
     }
-    iVar1 = (int32)swv_Vec3DotFixed((const int32 *)piVar2,(const int32 *)(param_1 + 0x1c)).low;
-    if (iVar1 < 0) {
-      local_1c = *(int *)(param_1 + 0x48);
-      local_18 = *(undefined4 *)(param_1 + 0x4c);
-      local_14 = *(undefined4 *)(param_1 + 0x50);
-      swv_ColourScale(&local_1c,iVar1);
-      swv_ColourModulate(&local_1c,param_2 + 0xc);
-      swv_ColourSubtract((int32 *)param_2,&local_1c);
+    dot = (int32)swv_Vec3DotFixed(normal,(const int32 *)(light + 0x1c)).low;
+    if (dot < 0) {
+      for (i = 0; i < 3; i++)
+        vector[i] = ((int32 *)(light + 0x48))[i];
+      swv_ColourScale(vector,dot);
+      swv_ColourModulate(vector,vertex + 3);
+      swv_ColourSubtract(vertex,vector);
     }
   }
-  if (*(int *)(param_1 + 8) == 0) {
-    return;
+  if (*(int32 *)(light + 8) != 0) {
+    for (i = 0; i < 3; i++)
+      vector[i] = -((int32 *)(light + 0x1c))[i];
+    swvLight_SpecularTerm(light,vertex,vector,0x10000);
   }
-  local_1c = -*(int *)(param_1 + 0x1c);
-  local_18 = -*(int *)(param_1 + 0x20);
-  local_14 = -*(int *)(param_1 + 0x24);
-  FUN_01013c58(param_1,param_2,&local_1c,0x10000);
-  return;
 }
 
-/* ==== 0x0101420C  (file offset 0x1420C)  FUN_0101420c ================================================ */
-/* GUESS (not yet rewritten): the SPOT light term (mode 0x83, JSR-184 1.1 Light.SPOT): adds the light
-   (param_1, 0x90 bytes; swvLight_Shade's own routine at +0, set by swvLightEntry_Set from the JSR-184
-   mode) to the vertex colour param_2: like FUN_01013e88, with the spot cone (+0x54 its angle's cosine,
-   +0x58 its exponent; set from the Light's +0x9c / +0xa0, spotAngle and spotExponent in the order of M3G
-   file format 11.13) in the factor (swv_ColourScale); the specular term, FUN_01013c58, when +8 is set. The
-   distance is the d of JSR-184 1.1, Light.setAttenuation (1 / (c + l d + q d^2), d the distance between
-   the light and the vertex): the vector between them scaled down (swv_Vec3ScaleDown), its length
-   (swv_FixedSqrt of the sum of squares) shifted back; no light when the scaled length is below 2. */
-void FUN_0101420c(int param_1,int param_2)
+/* ==== 0x0101420C  (file offset 0x1420C)  swvLight_SpotTerm =========================================== */
+/* GUESS: name. The SPOT light term (mode 0x83, JSR-184 1.1, Light.SPOT; swvLightEntry_Set puts it at +0).
+   Nothing without a diffuse (+4) or specular (+8) part. The vertex position is brought to the light
+   entry's scale (swvLightEntry_MatchScale when the entry was matched to another scale, +0x84 / +0x88
+   against the record's words 12 / 13; then swv_Vec3Scale by +0x8c), the vector to the light (+0x28, its
+   position in the same scale) dotted with the normal (negated for a back side, +0x80; swv_Vec3DotFixed):
+   nothing unless above 0. The distance d is that vector's length (scaled down, swv_Vec3ScaleDown, its sum
+   of squares' root, swv_FixedSqrt, shifted back); the attenuation, when on (+0x74), 1 / (+0x5c + +0x60 d +
+   (+0x64 d)^2) (swvLightEntry_Set keeps the quadratic term's square root; the sum at least 6;
+   swv_FixedReciprocal), else 1.0 (JSR-184 1.1, Light.setAttenuation). The cosine of the angle off the
+   spot's axis is the vector dotted with the direction (+0x1c), negated, over d; nothing when the
+   scaled-down length is not above 1, when that cosine is not above the cone's (+0x54; JSR-184 1.1,
+   Light.setSpotAngle) or when d is below 1. The attenuation is times the cosine to the spot exponent
+   (+0x58, when above 0; swv_FixedPower; JSR-184 1.1, Light.setSpotExponent). The diffuse part: the light's
+   colour (+0x48) scaled by the cosine to the normal (the dot over d) times the attenuation, modulated by
+   the diffuse colour and summed (swv_ColourScale, swv_ColourModulate, swv_ColourAdd); the specular part:
+   swvLight_SpecularTerm toward the light (the vector over d, swv_Vec3Scale) with the attenuation. light is
+   a light list entry (0x90 bytes, swvLightEntry_Set; swvLight_Shade calls the routine its +0 holds).
+   vertex is the vertex's shading record (the renderer's +0x9c4 + v * 0x5c; swvRenderer_DrawSubmesh): words
+   0 - 2 the colour summed, 3 - 5 the diffuse colour (+0xc), 6 - 8 the specular (+0x18), 9 - 11 the
+   eye-space position (+0x24), 12 / 13 its scale and exponent (+0x30 / +0x34, swvVertexStage_EyeVertex),
+   word 17 the normal (+0x44, a pointer). Returns nothing. Evidence: 0x0101420c - 0x010144f4 (as
+   swvLight_OmniTerm to the first `bl 0x0102c868`, then `add r1, r4, #0x1c` / `bl 0x0102c868` / `rsb r6,
+   r0, #0`, `bl 0x01017894`, `bl 0x0102f240` / `cmp r0, #1` / `pople`, `lsl r7, r0, sl`, `bl 0x0102f080`,
+   `smull ip, r1, r0, r6`, `ldr r1, [r4, #0x54]` / `cmp r1, sl` / `popge`, `cmp r7, #1` / `poplt`, the
+   attenuation, `ldr r1, [r4, #0x58]` / `ble` / `bl 0x010390ac` / `smull`, the two `smull` of the diffuse
+   factor, `bl 0x0100efe4`, `bl 0x010274dc` / `bl 0x01013c58`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvLight_SpotTerm(uint8 *light,int32 *vertex)
 
 {
-  longlong lVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  uint uVar5;
-  int iVar6;
-  uint uVar7;
-  int *piVar8;
-  bool bVar9;
-  int iStack_48;
-  int iStack_44;
-  int iStack_40;
-  int iStack_3c;
-  int iStack_38;
-  int iStack_34;
-  int iStack_30;
-  int iStack_2c;
-  int iStack_28;
-  
-  iVar2 = *(int *)(param_1 + 4);
-  bVar9 = iVar2 == 0;
-  if (bVar9) {
-    iVar2 = *(int *)(param_1 + 8);
-  }
-  if (bVar9 && iVar2 == 0) {
+  const int32 *normal;
+  int32 position[3];
+  int32 toLight[3];
+  int32 term[3];
+  int64 sum;
+  int64 product;
+  int32 dot;
+  int32 shift;
+  int32 length;
+  int32 distance;
+  int32 attenuation;
+  int32 quadratic;
+  int32 inverse;
+  int32 factor;
+  int32 i;
+  int32 along;
+  int32 cosine;
+  int32 spot;
+
+  if (*(int32 *)(light + 4) == 0 && *(int32 *)(light + 8) == 0)
     return;
+  for (i = 0; i < 3; i++)
+    position[i] = vertex[9 + i];
+  normal = *(const int32 **)(vertex + 17);
+  if (*(int32 *)(light + 0x84) != vertex[12] || *(int32 *)(light + 0x88) != vertex[13])
+    swvLightEntry_MatchScale(light,vertex);
+  swv_Vec3Scale(position,*(int32 *)(light + 0x8c));
+  for (i = 0; i < 3; i++)
+    toLight[i] = ((int32 *)(light + 0x28))[i] - position[i];
+  if (*(int32 *)(light + 0x80) != 0) {
+    for (i = 0; i < 3; i++)
+      term[i] = -normal[i];
+    normal = term;
   }
-  iStack_30 = *(int *)(param_2 + 0x24);
-  piVar8 = *(int **)(param_2 + 0x44);
-  iStack_2c = *(int *)(param_2 + 0x28);
-  iStack_28 = *(int *)(param_2 + 0x2c);
-  iVar3 = *(int *)(param_1 + 0x84);
-  iVar2 = *(int *)(param_2 + 0x30);
-  bVar9 = iVar3 == iVar2;
-  if (bVar9) {
-    iVar3 = *(int *)(param_1 + 0x88);
-    iVar2 = *(int *)(param_2 + 0x34);
-  }
-  if (!bVar9 || iVar3 != iVar2) {
-    FUN_010181e4(param_1,param_2);
-  }
-  swv_Vec3Scale(&iStack_30,*(int32 *)(param_1 + 0x8c));
-  iStack_3c = *(int *)(param_1 + 0x28) - iStack_30;
-  iStack_38 = *(int *)(param_1 + 0x2c) - iStack_2c;
-  iStack_34 = *(int *)(param_1 + 0x30) - iStack_28;
-  if (*(int *)(param_1 + 0x80) != 0) {
-    iStack_48 = -*piVar8;
-    iStack_44 = -piVar8[1];
-    iStack_40 = -piVar8[2];
-    piVar8 = &iStack_48;
-  }
-  iVar2 = (int32)swv_Vec3DotFixed((const int32 *)piVar8,(const int32 *)&iStack_3c).low;
-  if (iVar2 < 1) {
+  dot = (int32)swv_Vec3DotFixed(normal,toLight).low;
+  if (dot <= 0)
     return;
+  along = -(int32)swv_Vec3DotFixed(toLight,(const int32 *)(light + 0x1c)).low;
+  shift = swv_Vec3ScaleDown(toLight);
+  MULTIPLY_SIGNED_WORDS(sum,toLight[0],toLight[0]);
+  for (i = 1; i < 3; i++) {
+    MULTIPLY_SIGNED_WORDS(product,toLight[i],toLight[i]);
+    ADD_WORDS(sum,product,sum);
   }
-  iVar4 = (int32)swv_Vec3DotFixed((const int32 *)&iStack_3c,(const int32 *)(param_1 + 0x1c)).low;
-  uVar5 = (uint)swv_Vec3ScaleDown(&iStack_3c);
-  lVar1 = (longlong)iStack_3c * (longlong)iStack_3c + (longlong)iStack_38 * (longlong)iStack_38 +
-          (longlong)iStack_34 * (longlong)iStack_34;
-  iVar3 = (int)((ulonglong)lVar1 >> 0x20);
-  iVar3 = (int)swv_FixedSqrt((uint)lVar1 >> 0x10 | iVar3 * 0x10000).low;
-  if (iVar3 < 2) {
+  length = (int32)swv_FixedSqrt(FIXED_PRODUCT(sum)).low;
+  if (length <= 1)
     return;
-  }
-  iVar3 = iVar3 << (uVar5 & 0xff);
-  iVar6 = swv_FixedReciprocal(iVar3);
-  uVar5 = (uint)((longlong)iVar6 * (longlong)-iVar4) >> 0x10 |
-          (int)((ulonglong)((longlong)iVar6 * (longlong)-iVar4) >> 0x20) << 0x10;
-  if ((int)uVar5 <= *(int *)(param_1 + 0x54)) {
+  distance = (int32)SHIFT_LEFT(length,shift);
+  inverse = swv_FixedReciprocal(distance);
+  MULTIPLY_SIGNED_WORDS(product,inverse,along);
+  cosine = FIXED_PRODUCT(product);
+  if (*(int32 *)(light + 0x54) >= cosine || distance < 1)
     return;
-  }
-  if (iVar3 < 1) {
-    return;
-  }
-  uVar7 = 0x10000;
-  if (*(int *)(param_1 + 0x74) != 0) {
-    if (*(int *)(param_1 + 100) == 0) {
-      uVar7 = 0;
+  attenuation = 0x10000;
+  if (*(int32 *)(light + 0x74) != 0) {
+    quadratic = 0;
+    if (*(int32 *)(light + 0x64) != 0) {
+      MULTIPLY_SIGNED_WORDS(product,*(int32 *)(light + 0x64),distance);
+      quadratic = FIXED_PRODUCT(product);
+      MULTIPLY_SIGNED_WORDS(product,quadratic,quadratic);
+      quadratic = FIXED_PRODUCT(product);
     }
-    else {
-      lVar1 = (longlong)*(int *)(param_1 + 100) * (longlong)iVar3;
-      uVar7 = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-      lVar1 = (longlong)(int)uVar7 * (longlong)(int)uVar7;
-      uVar7 = (uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10;
-    }
-    lVar1 = (longlong)*(int *)(param_1 + 0x60) * (longlong)iVar3;
-    iVar3 = ((uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10) +
-            *(int *)(param_1 + 0x5c) + uVar7;
-    if (iVar3 < 6) {
-      iVar3 = 6;
-    }
-    uVar7 = swv_FixedReciprocal(iVar3);
+    MULTIPLY_SIGNED_WORDS(product,*(int32 *)(light + 0x60),distance);
+    attenuation = FIXED_PRODUCT(product) + *(int32 *)(light + 0x5c) + quadratic;
+    if (attenuation < 6)
+      attenuation = 6;
+    attenuation = swv_FixedReciprocal(attenuation);
   }
-  if (0 < *(int *)(param_1 + 0x58)) {
-    iVar3 = swv_FixedPower(uVar5,*(int *)(param_1 + 0x58));
-    uVar7 = (uint)((longlong)iVar3 * (longlong)(int)uVar7) >> 0x10 |
-            (int)((ulonglong)((longlong)iVar3 * (longlong)(int)uVar7) >> 0x20) << 0x10;
+  if (*(int32 *)(light + 0x58) > 0) {
+    spot = swv_FixedPower(cosine,*(int32 *)(light + 0x58));
+    MULTIPLY_SIGNED_WORDS(product,spot,attenuation);
+    attenuation = FIXED_PRODUCT(product);
   }
-  if (*(int *)(param_1 + 4) != 0) {
-    lVar1 = (longlong)(int)uVar7 *
-            (longlong)
-            (int)((uint)((longlong)iVar6 * (longlong)iVar2) >> 0x10 |
-                 (int)((ulonglong)((longlong)iVar6 * (longlong)iVar2) >> 0x20) << 0x10);
-    iStack_48 = *(int *)(param_1 + 0x48);
-    iStack_44 = *(int *)(param_1 + 0x4c);
-    iStack_40 = *(int *)(param_1 + 0x50);
-    swv_ColourScale(&iStack_48,(uint)lVar1 >> 0x10 | (int)((ulonglong)lVar1 >> 0x20) << 0x10);
-    swv_ColourModulate(&iStack_48,param_2 + 0xc);
-    swv_ColourAdd(param_2,&iStack_48);
+  if (*(int32 *)(light + 4) != 0) {
+    MULTIPLY_SIGNED_WORDS(product,inverse,dot);
+    factor = FIXED_PRODUCT(product);
+    MULTIPLY_SIGNED_WORDS(product,attenuation,factor);
+    factor = FIXED_PRODUCT(product);
+    for (i = 0; i < 3; i++)
+      term[i] = ((int32 *)(light + 0x48))[i];
+    swv_ColourScale(term,factor);
+    swv_ColourModulate(term,vertex + 3);
+    swv_ColourAdd(vertex,term);
   }
-  if (*(int *)(param_1 + 8) == 0) {
-    return;
+  if (*(int32 *)(light + 8) != 0) {
+    swv_Vec3Scale(toLight,inverse);
+    swvLight_SpecularTerm(light,vertex,toLight,attenuation);
   }
-  swv_Vec3Scale(&iStack_3c,iVar6);
-  FUN_01013c58(param_1,param_2,&iStack_3c,uVar7);
-  return;
 }
 
 /* ==== 0x010144F8  (file offset 0x144F8)  swvLight_Shade ============================================== */
@@ -18846,17 +18834,17 @@ void swvTransformable_PreRotateQuaternion(uint8 *transformable,const uint32 *qua
 
 /* ==== 0x01017894  (file offset 0x17894)  swv_Vec3ScaleDown =========================================== */
 /* GUESS: name. Scales the 16.16 fixed-point 3-vector vector down so that its squared length does not
-   overflow: when the largest magnitude (the absolute values of x, y, z or'ed together) is above
-   0x400000 (64.0), it is shifted right two bits at a time until it is not, and each component is
-   shifted (arithmetic) by that many bits. Returns the shift (0 when nothing changed; an even number), by
-   which the caller scales the length back (Ghidra had made it void). An INT_MIN component (its absolute
-   value still negative, the compare signed) leaves the vector as it is. The two light terms with an
-   attenuation, OMNI and SPOT (FUN_01013e88, FUN_0101420c), use it on the light-vertex vector, whose
-   length (swv_FixedSqrt of the sum of squares, shifted back) is the distance d of JSR-184 1.1,
+   overflow: when the largest magnitude (the absolute values of x, y, z or'ed together) is above 0x400000
+   (64.0), it is shifted right two bits at a time until it is not, and each component is shifted
+   (arithmetic) by that many bits. Returns the shift (0 when nothing changed; an even number), by which the
+   caller scales the length back (Ghidra had made it void). An INT_MIN component (its absolute value still
+   negative, the compare signed) leaves the vector as it is. The two light terms with an attenuation, OMNI
+   and SPOT (swvLight_OmniTerm, swvLight_SpotTerm), use it on the light-vertex vector, whose length
+   (swv_FixedSqrt of the sum of squares, shifted back) is the distance d of JSR-184 1.1,
    Light.setAttenuation (1 / (c + l d + q d^2)); the range limit and the shift are engine behaviour
-   (GUESS). Evidence: 0x01017894 - 0x01017908 (`cmp r1, #0` / `rsblt r1, r1, #0` for each, the two
-   `orr`, `cmp r1, #0x400000` / `mov r0, #0` / `pople {pc}`, the loop `asr r1, r1, #2` / `add r0, r0, #2` /
-   `bgt`, the three `asr` by r0 and `str`, `pop {pc}` with r0 the shift). */
+   (GUESS). Evidence: 0x01017894 - 0x01017908 (`cmp r1, #0` / `rsblt r1, r1, #0` for each, the two `orr`,
+   `cmp r1, #0x400000` / `mov r0, #0` / `pople {pc}`, the loop `asr r1, r1, #2` / `add r0, r0, #2` / `bgt`,
+   the three `asr` by r0 and `str`, `pop {pc}` with r0 the shift). */
 int32 swv_Vec3ScaleDown(int32 *vector)
 
 {
@@ -19367,87 +19355,77 @@ uint32 swvRandom_Next(uint8 *generator)
   return state & 0xffff;
 }
 
-/* ==== 0x010181E4  (file offset 0x181E4)  FUN_010181e4 ================================================ */
-void FUN_010181e4(int param_1,int param_2)
+/* ==== 0x010181E4  (file offset 0x181E4)  swvLightEntry_MatchScale ==================================== */
+/* GUESS: name. Brings an OMNI or SPOT light entry (light, 0x90 bytes; swvLightEntry_Set) to the scale of a
+   vertex's eye-space position (vertex, its shading record: words 12 / 13 the scale and exponent
+   swvVertexStage_EyeVertex gave it, kept at +0x84 / +0x88 so the terms call this only when they change):
+   the scale is divided by 4 while above 3.0 (16.16) and the exponent difference (+0x40 less the vertex's)
+   up 2 each time; when that is not negative, +0x8c (what the terms scale the vertex position by) is the
+   scale's reciprocal (swv_FixedReciprocal) shifted right by it. Else the entry is moved to the vertex's
+   exponent: per step its exponent +0x40 up, the float position (+0x34 .. +0x3c) and scale (+0x44) halved
+   (swv_fmul by 0.5 powers), the 16.16 position (+0x28) made again (swvFixedVector_FromFloat), and with the
+   attenuation on (+0x74) the linear and quadratic terms (+0x6c, +0x70) doubled per step, clamped to
+   32767.0 (swv_fcmp_b, FLOAT_GT) and in 16.16 at +0x60 / +0x64 (times 65536.0, + 0.5, swv_ffix); +0x8c the
+   scale's reciprocal. Callers: swvLight_OmniTerm, swvLight_SpotTerm. Returns nothing. The two words at
+   0x010183a8 / 0x010183ac are the floats 65536.0 and 32767.0, read one at a time, not a double, as an
+   earlier reading had it. Evidence: 0x010181e4 - 0x010183a4 (`str r5, [r0, #0x84]`, `str r0, [r4, #0x88]`,
+   `sub r6, r0, r1`, `asr r5, r5, #2` / `add r6, r6, #2` / `bgt`, `cmp r6, #0` / `blt`, `bl 0x0102f080` /
+   `asr r0, r0, r6`, `rsb r8, r6, #0`, the loop `bl 0x0103f604` twice / `add r0, r0, #1` / `str r0, [r4,
+   #0x40]`, four `bl 0x0103f604` with r7, `bl 0x010289b0`, `ldr r0, [r4, #0x74]`, two `bl 0x0103f604` / `bl
+   0x0103f534` / `movhi` / `bl 0x0103f604` / `bl 0x0103eee8` / `bl 0x0103f490`, `bl 0x0102f080` / `str r0,
+   [r4, #0x8c]`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases,
+   the same. */
+void swvLightEntry_MatchScale(uint8 *light,const int32 *vertex)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  int iVar3;
-  uint uVar4;
-  undefined4 uVar5;
-  undefined4 uVar6;
-  int iVar7;
-  undefined1 uVar8;
-  undefined1 uVar9;
-  undefined4 local_2c;
-  undefined4 local_28;
-  undefined4 local_24;
-  
-  iVar3 = *(int *)(param_2 + 0x30);
-  *(int *)(param_1 + 0x84) = iVar3;
-  *(undefined4 *)(param_1 + 0x88) = *(undefined4 *)(param_2 + 0x34);
-  uVar4 = *(int *)(param_1 + 0x40) - *(int *)(param_2 + 0x34);
-  for (; 0x30000 < iVar3; iVar3 = iVar3 >> 2) {
-    uVar4 = uVar4 + 2;
+  uint32 *position = (uint32 *)(light + 0x34);
+  int32 scale = vertex[12];
+  int32 shift;
+  int32 count;
+  uint32 shrink;
+  uint32 grow;
+  uint32 value;
+  int32 vector[3];
+  int32 i;
+
+  *(int32 *)(light + 0x84) = scale;
+  *(int32 *)(light + 0x88) = vertex[13];
+  shift = *(int32 *)(light + 0x40) - vertex[13];
+  while (scale > 0x30000) {
+    scale >>= 2;
+    shift += 2;
   }
-  if (-1 < (int)uVar4) {
-    iVar3 = swv_FixedReciprocal(iVar3);
-    *(int *)(param_1 + 0x8c) = iVar3 >> (uVar4 & 0xff);
+  if (shift >= 0) {
+    *(int32 *)(light + 0x8c) = SHIFT_RIGHT_SIGNED(swv_FixedReciprocal(scale),shift);
     return;
   }
-  iVar7 = -uVar4;
-  if (uVar4 != 0) {
-    uVar6 = 0x3f800000;
-    uVar5 = 0x3f800000;
-    if (-1 < iVar7) {
-      do {
-        uVar6 = swv_fmul(uVar6,0x3f000000);
-        uVar5 = swv_fmul(uVar5,0x40000000);
-        iVar7 = iVar7 + -1;
-        *(int *)(param_1 + 0x40) = *(int *)(param_1 + 0x40) + 1;
-      } while (0 < iVar7);
+  count = -shift;
+  if (count != 0) {
+    shrink = 0x3f800000;
+    grow = 0x3f800000;
+    for (; count > 0; count--) {
+      shrink = swv_fmul(shrink,0x3f000000);
+      grow = swv_fmul(grow,0x40000000);
+      *(int32 *)(light + 0x40) = *(int32 *)(light + 0x40) + 1;
     }
-    uVar1 = swv_fmul(*(undefined4 *)(param_1 + 0x44),uVar6);
-    *(undefined4 *)(param_1 + 0x44) = uVar1;
-    uVar1 = swv_fmul(*(undefined4 *)(param_1 + 0x34),uVar6);
-    *(undefined4 *)(param_1 + 0x34) = uVar1;
-    uVar1 = swv_fmul(*(undefined4 *)(param_1 + 0x38),uVar6);
-    *(undefined4 *)(param_1 + 0x38) = uVar1;
-    uVar6 = swv_fmul(*(undefined4 *)(param_1 + 0x3c),uVar6);
-    *(undefined4 *)(param_1 + 0x3c) = uVar6;
-    swvFixedVector_FromFloat((int32 *)&local_2c,(const uint32 *)(param_1 + 0x34));
-    uVar6 = DOUBLE_1_POINT_03820598_TIMES_TEN_TO_THE_34_LOW_WORD;
-    *(undefined4 *)(param_1 + 0x28) = local_2c;
-    uVar1 = DOUBLE_1_POINT_03820598_TIMES_TEN_TO_THE_34_HIGH_WORD;
-    *(undefined4 *)(param_1 + 0x2c) = local_28;
-    *(undefined4 *)(param_1 + 0x30) = local_24;
-    uVar9 = *(int *)(param_1 + 0x74) == 0;
-    uVar8 = 1;
-    if (!(bool)uVar9) {
-      uVar2 = swv_fmul(*(undefined4 *)(param_1 + 0x6c),uVar5);
-      *(undefined4 *)(param_1 + 0x6c) = uVar2;
-      swv_fcmp_b(uVar2,uVar1);
-      if ((bool)uVar8 && !(bool)uVar9) {
-        uVar2 = uVar1;
+    *(uint32 *)(light + 0x44) = swv_fmul(*(uint32 *)(light + 0x44),shrink);
+    for (i = 0; i < 3; i++)
+      position[i] = swv_fmul(position[i],shrink);
+    swvFixedVector_FromFloat(vector,position);
+    for (i = 0; i < 3; i++)
+      ((int32 *)(light + 0x28))[i] = vector[i];
+    if (*(int32 *)(light + 0x74) != 0) {
+      for (i = 0; i < 2; i++) {
+        value = swv_fmul(*(uint32 *)(light + 0x6c + i * 4),grow);
+        *(uint32 *)(light + 0x6c + i * 4) = value;
+        if ((swv_fcmp_b(value,WORD_HEXADECIMAL_46FFFE00), FLOAT_GT(value,WORD_HEXADECIMAL_46FFFE00)))
+          value = WORD_HEXADECIMAL_46FFFE00;
+        *(int32 *)(light + 0x60 + i * 4) =
+            swv_ffix(swv_fadd(swv_fmul(value,WORD_HEXADECIMAL_47800000),0x3f000000));
       }
-      uVar2 = swv_fmul(uVar2,uVar6);
-      uVar2 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
-      *(undefined4 *)(param_1 + 0x60) = uVar2;
-      uVar5 = swv_fmul(*(undefined4 *)(param_1 + 0x70),uVar5);
-      *(undefined4 *)(param_1 + 0x70) = uVar5;
-      swv_fcmp_b(uVar5,uVar1);
-      if ((bool)uVar8 && !(bool)uVar9) {
-        uVar5 = uVar1;
-      }
-      uVar6 = swv_fmul(uVar5,uVar6);
-      uVar6 = swv_ffix(swv_fadd(uVar6,0x3f000000));   /* Ghidra had dropped it */
-      *(undefined4 *)(param_1 + 100) = uVar6;
     }
   }
-  uVar6 = swv_FixedReciprocal(iVar3);
-  *(undefined4 *)(param_1 + 0x8c) = uVar6;
-  return;
+  *(int32 *)(light + 0x8c) = swv_FixedReciprocal(scale);
 }
 
 /* ==== 0x010183B0  (file offset 0x183B0)  swvTransformable_UpdateComposite ============================ */
@@ -31339,15 +31317,15 @@ void swv_Vec3NormalizeFloat(uint32 *vector)
 
 /* ==== 0x01026468  (file offset 0x26468)  swv_Vec3Normalize =========================================== */
 /* GUESS: name. Normalises the vector (three int32, 16.16) in place: first rescaled by a power of two
-   (swv_Vec3Rescale; its length then about 0.5 .. 3.5), then the sum of the squares (64-bit signed,
-   `smull` / `adds` / `adc`: MULTIPLY_SIGNED_WORDS / ADD_WORDS) shifted right 16 to 16.16, its inverse
-   square root (swv_FixedInvSqrt, which reads r0 only) and each component scaled by it as swv_Vec3Scale
-   does (written inline here). Callers: swvVertexStage_Normal (a skinned vertex's normal after
-   swvVertexArray_TransformVertex) and the specular term FUN_01013c58 (the vertex position, with the
-   local camera flag 0x200: JSR-184 1.1, PolygonMode.setLocalCameraLightingEnable). Ghidra had dropped
-   swv_Vec3Rescale's argument. Evidence: 0x01026468 - 0x01026508 (`mov r4, r0` / `bl 0x0101956c`,
-   `smull` x3 / `adds` / `adc` x2, `lsr r0, r0, #0x10` / `orr r0, r0, r1, lsl #16`, `bl 0x0102f088`,
-   `smull` / `lsr` / `orr` / `str` for each word). */
+   (swv_Vec3Rescale; its length then about 0.5 .. 3.5), then the sum of the squares (64-bit signed, `smull`
+   / `adds` / `adc`: MULTIPLY_SIGNED_WORDS / ADD_WORDS) shifted right 16 to 16.16, its inverse square root
+   (swv_FixedInvSqrt, which reads r0 only) and each component scaled by it as swv_Vec3Scale does (written
+   inline here). Callers: swvVertexStage_Normal (a skinned vertex's normal after
+   swvVertexArray_TransformVertex) and the specular term swvLight_SpecularTerm (the vertex position, with
+   the local camera flag 0x200: JSR-184 1.1, PolygonMode.setLocalCameraLightingEnable). Ghidra had dropped
+   swv_Vec3Rescale's argument. Evidence: 0x01026468 - 0x01026508 (`mov r4, r0` / `bl 0x0101956c`, `smull`
+   x3 / `adds` / `adc` x2, `lsr r0, r0, #0x10` / `orr r0, r0, r1, lsl #16`, `bl 0x0102f088`, `smull` /
+   `lsr` / `orr` / `str` for each word). */
 void swv_Vec3Normalize(int32 *vector)
 
 {
@@ -31929,10 +31907,10 @@ uint32 *swv_Vec3SubtractFrom(uint32 *vector,const uint32 *other)
 /* ==== 0x010272C0  (file offset 0x272C0)  swv_ColourSubtract ========================================== */
 /* GUESS: name. Subtracts subtract from colour, component by component (three int32; 8.8 fixed point red,
    green, blue as swv_ColourAdd, whose counterpart it is), wrapping as the `sub` does. Callers: the
-   DIRECTIONAL light term FUN_0101411c (the light's colour, scaled by a negative factor, so this adds the
-   light), FUN_01018460 (its two colour pairs, +0x160 - +0x16c and +0x178 - +0x184, and the difference
-   before its weighted blend; FUN_0101e534's listing repeats it) and swvRenderer_DrawSubmesh (a lerp of
-   +0x9c4: the difference, swv_ColourScaleFloat, then subtracted from it). Evidence: 0x010272c0 -
+   DIRECTIONAL light term swvLight_DirectionalTerm (the light's colour, scaled by a negative factor, so
+   this adds the light), FUN_01018460 (its two colour pairs, +0x160 - +0x16c and +0x178 - +0x184, and the
+   difference before its weighted blend; FUN_0101e534's listing repeats it) and swvRenderer_DrawSubmesh (a
+   lerp of +0x9c4: the difference, swv_ColourScaleFloat, then subtracted from it). Evidence: 0x010272c0 -
    0x010272f0 (`ldr r2, [r0]` / `ldr r3, [r1]` / `sub r2, r2, r3` / `str r2, [r0]` for each word, `bx lr`).
    */
 void swv_ColourSubtract(int32 *colour,const int32 *subtract)
@@ -32003,13 +31981,13 @@ uint32 *swv_Vec4ScaleFloat(uint32 *vector,uint32 factor)
 
 /* ==== 0x010274DC  (file offset 0x274DC)  swv_Vec3Scale =============================================== */
 /* GUESS: name. Scales the vector (three int32) by factor in 16.16 fixed point, in place: each component
-   the 64-bit signed product factor * v (`smull`, MULTIPLY_SIGNED_WORDS) shifted right 16, its bits 16
-   .. 47 kept; returns vector. The binary also shifts each product's high word (`asr r1, r1, #16`, the
-   64-bit shift's high half), unused: r1 is left the last one, hence Ghidra's 64-bit return. Callers:
-   the OMNI and SPOT light terms FUN_01013e88 and FUN_0101420c (JSR-184 1.1, Light.OMNI / Light.SPOT),
-   each scaling the vertex position by the light's +0x8c and, for the specular term FUN_01013c58, the
-   vector to the light. Evidence: 0x010274dc - 0x01027534 (`smull r0, r1, r5, r1` / `lsr r0, r0, #0x10`
-   / `orr r0, r0, r1, lsl #16` / `str` for each word, `mov r0, r4`). */
+   the 64-bit signed product factor * v (`smull`, MULTIPLY_SIGNED_WORDS) shifted right 16, its bits 16 ..
+   47 kept; returns vector. The binary also shifts each product's high word (`asr r1, r1, #16`, the 64-bit
+   shift's high half), unused: r1 is left the last one, hence Ghidra's 64-bit return. Callers: the OMNI and
+   SPOT light terms swvLight_OmniTerm and swvLight_SpotTerm (JSR-184 1.1, Light.OMNI / Light.SPOT), each
+   scaling the vertex position by the light's +0x8c and, for the specular term swvLight_SpecularTerm, the
+   vector to the light. Evidence: 0x010274dc - 0x01027534 (`smull r0, r1, r5, r1` / `lsr r0, r0, #0x10` /
+   `orr r0, r0, r1, lsl #16` / `str` for each word, `mov r0, r4`). */
 int32 *swv_Vec3Scale(int32 *vector,int32 factor)
 
 {
@@ -33215,10 +33193,10 @@ uint8 *swvSwerveIdentifier_Construct(uint8 *identifier)
    (swv_fmul), + 0.5 (swv_fadd), to an integer (swv_ffix). vector may be NULL, when the 12 bytes are
    allocated (helper_malloc, the one at 0x0102cbf8: a placement-or-new constructor); NULL is returned when
    that fails, else vector. Callers: swvRendererLight_Construct's setup (the light's direction and
-   position) and FUN_010181e4. Evidence: 0x010289b0 - 0x01028a34 (`movs r4, r0` / `bne`, `mov r0, #0xc` /
-   `bl 0x0102cbf8` / `moveq r0, r4` / `popeq`, `ldr r6, [pc, #0x5c]` 65536.0, `mov r7, #0x3f000000`, three
-   `bl 0x0103f604` / `bl 0x0103eee8` / `bl 0x0103f490` / `str`, `mov r0, r4`). Verified against the binary
-   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+   position) and swvLightEntry_MatchScale. Evidence: 0x010289b0 - 0x01028a34 (`movs r4, r0` / `bne`, `mov
+   r0, #0xc` / `bl 0x0102cbf8` / `moveq r0, r4` / `popeq`, `ldr r6, [pc, #0x5c]` 65536.0, `mov r7,
+   #0x3f000000`, three `bl 0x0103f604` / `bl 0x0103eee8` / `bl 0x0103f490` / `str`, `mov r0, r4`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 int32 *swvFixedVector_FromFloat(int32 *vector,const uint32 *source)
 
 {
@@ -37469,17 +37447,17 @@ void swv_Vec3ScaleFloat(uint32 *destination,const uint32 *source,uint32 factor)
 }
 
 /* ==== 0x0102C868  (file offset 0x2C868)  swv_Vec3DotFixed ============================================ */
-/* GUESS: name. The dot product of two 16.16 fixed-point vectors (three int32): the three products
-   signed 32 x 32 -> 64 (`smull`, MULTIPLY_SIGNED_WORDS) summed in 64 bits (`adds` / `adc`, ADD_WORDS;
-   no overflow test), the sum shifted right 16, arithmetic, and all 64 bits returned (r0:r1, as
-   swv_FixedSqrt); every caller reads the low word only. The fixed-point twin of swv_Vec3Dot. Callers,
-   the light terms (the lighting equation is OpenGL 1.3's, section 2.13.1: JSR-184 1.1, Material):
-   FUN_01013c58 (the specular term), FUN_01013e88 (OMNI), FUN_0101411c (DIRECTIONAL: the normal and the
-   light's direction, +0x1c, below 0 when the vertex is lit) and FUN_0101420c (SPOT, twice: the normal
+/* GUESS: name. The dot product of two 16.16 fixed-point vectors (three int32): the three products signed
+   32 x 32 -> 64 (`smull`, MULTIPLY_SIGNED_WORDS) summed in 64 bits (`adds` / `adc`, ADD_WORDS; no overflow
+   test), the sum shifted right 16, arithmetic, and all 64 bits returned (r0:r1, as swv_FixedSqrt); every
+   caller reads the low word only. The fixed-point twin of swv_Vec3Dot. Callers, the light terms (the
+   lighting equation is OpenGL 1.3's, section 2.13.1: JSR-184 1.1, Material): swvLight_SpecularTerm (the
+   specular term), swvLight_OmniTerm (OMNI), swvLight_DirectionalTerm (DIRECTIONAL: the normal and the
+   light's direction, +0x1c, below 0 when the vertex is lit) and swvLight_SpotTerm (SPOT, twice: the normal
    and the light vector, then the light vector and the spot direction, the cone's cosine); the normal
-   negated first when the light's +0x80 is set. Evidence: 0x0102c868 - 0x0102c8b8 (`smull r2, r1, r0,
-   r1`, `smull ip, r1, r0, r1` / `adds r2, ip, r2` / `adc r3, r1, r3`, the same for #8, `lsr r0, r0,
-   #0x10` / `orr r0, r0, r1, lsl #16`, `asr r1, r1, #0x10`). */
+   negated first when the light's +0x80 is set. Evidence: 0x0102c868 - 0x0102c8b8 (`smull r2, r1, r0, r1`,
+   `smull ip, r1, r0, r1` / `adds r2, ip, r2` / `adc r3, r1, r3`, the same for #8, `lsr r0, r0, #0x10` /
+   `orr r0, r0, r1, lsl #16`, `asr r1, r1, #0x10`). */
 int64 swv_Vec3DotFixed(const int32 *left,const int32 *right)
 
 {
@@ -40434,12 +40412,12 @@ ulonglong swv_FixedInvSqrt(uint param_1)
 
 /* ==== 0x0102F240  (file offset 0x2F240)  swv_FixedSqrt =============================================== */
 /* GUESS: name. The square root of the 16.16 fixed-point value value: value times its inverse square root
-   (swv_FixedInvSqrt), the 64-bit product shifted right 16 (arithmetic), all 64 bits returned (r0:r1;
-   the callers read the low word). Ghidra had read r1 as a second, high argument word (the callers pass
-   a sum of squares that way; swv_FixedInvSqrt sets r1 before it is read). Called by the OMNI and SPOT
-   light terms (FUN_01013e88, FUN_0101420c, the distance d after swv_Vec3ScaleDown), FUN_01018460 and
-   FUN_0101e534 (twice each). Evidence: 0x0102f240 - 0x0102f260 (`mov r4, r0` / `bl 0x0102f088`, `smull
-   ip, r1, r0, r4`, `lsr r0, ip, #0x10` / `orr r0, r0, r1, lsl #16`, `asr r1, r1, #0x10`). */
+   (swv_FixedInvSqrt), the 64-bit product shifted right 16 (arithmetic), all 64 bits returned (r0:r1; the
+   callers read the low word). Ghidra had read r1 as a second, high argument word (the callers pass a sum
+   of squares that way; swv_FixedInvSqrt sets r1 before it is read). Called by the OMNI and SPOT light
+   terms (swvLight_OmniTerm, swvLight_SpotTerm, the distance d after swv_Vec3ScaleDown), FUN_01018460 and
+   FUN_0101e534 (twice each). Evidence: 0x0102f240 - 0x0102f260 (`mov r4, r0` / `bl 0x0102f088`, `smull ip,
+   r1, r0, r4`, `lsr r0, ip, #0x10` / `orr r0, r0, r1, lsl #16`, `asr r1, r1, #0x10`). */
 int64 swv_FixedSqrt(int32 value)
 
 {
@@ -49986,19 +49964,19 @@ int32 swv_CountLeadingZeros(int32 value)
 
 /* ==== 0x010390AC  (file offset 0x390AC)  swv_FixedPower ============================================== */
 /* GUESS: name. An approximation of x^n in 16.16 fixed point, x in 0 .. 1.0 (a cosine) and n the exponent:
-   the lighting's specular power (FUN_01013c58, its +0x14; GUESS: the shininess, JSR-184 1.1,
-   Material.setShininess) and spot power (FUN_0101420c, its +0x58; GUESS: the spot exponent, JSR-184 1.1,
-   Light.setSpotExponent). x = 0 gives 1.0 when n is 0, else 0. For n up to 0.5 the rational form (x n + x)
-   / (x + n); from 1.5 the polynomial form x g^2, g = 1 + (x - 1) n / 4 (0 when g is not positive, or when
-   x n is at most n - 4); between them the two blended linearly, (1.5 - n) times the rational plus (n -
-   0.5) times the polynomial. Products by smull (bits 16..47), the division by swv_SafeDivide64 (dividend
+   the lighting's specular power (swvLight_SpecularTerm, its +0x14; GUESS: the shininess, JSR-184 1.1,
+   Material.setShininess) and spot power (swvLight_SpotTerm, its +0x58; GUESS: the spot exponent, JSR-184
+   1.1, Light.setSpotExponent). x = 0 gives 1.0 when n is 0, else 0. For n up to 0.5 the rational form (x n
+   + x) / (x + n); from 1.5 the polynomial form x g^2, g = 1 + (x - 1) n / 4 (0 when g is not positive, or
+   when x n is at most n - 4); between them the two blended linearly, (1.5 - n) times the rational plus (n
+   - 0.5) times the polynomial. Products by smull (bits 16..47), the division by swv_SafeDivide64 (dividend
    << 16). Returns r0 (Ghidra read it as uint). Ghidra had dropped the exponent at the spot light's call
    (r1 its +0x58). Evidence: 0x010390ac - 0x0103926c (`movs r5, r0` / `bne`, `moveq r0, #0x10000`, `smull
    r6, r1, r5, r4`, `add r0, r5, r4`, `cmp r4, #0x8000` / `bgt`, `asr r1, r4, #2` / `smull sb, r1, r0, r1`
    with r0 x - 0x10000, `sub fp, r4, #0x8000` / `cmp fp, #0x10000` / `bhs`, `rsb r2, r4, #0x18000`, `sub
    r1, r4, #0x40000` / `cmp r0, r1` / `movle r0, #0`, `add r4, r0, #0x10000` / `cmp r4, #0` / `movle r0,
-   #0`, two `bl 0x0102ed54`). Verified against the binary under emulation (unicorn, callees stubbed):
-   3,000 cases, the same. */
+   #0`, two `bl 0x0102ed54`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases, the same. */
 int32 swv_FixedPower(int32 x,int32 n)
 
 {

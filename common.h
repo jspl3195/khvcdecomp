@@ -57,7 +57,8 @@ typedef struct float64 {
    ADD_WORDS(result, a, b): result = a + b, the carry from the low word into the high (result may be a
    or b). SUBTRACT_WORDS(result, a, b): result = a - b, the same way. SUBTRACT_WORD(result, w): result =
    result - w, w a 32-bit word. SHIFT_LEFT_WORDS(result, a, n): result = a << n, 0 < n < 32 (result may
-   be a). */
+   be a). FIXED_PRODUCT(p): the 16.16 product a 64-bit product p of two 16.16 values gives, its bits 16 to
+   47 (the ARM code's `lsr lo, #16` / `orr lo, hi, lsl #16`). */
 #define MAKE_WORDS(result,h,l) ((result).high = (h), (result).low = (l), (result))
 #define MULTIPLY_WORDS(result,a,b) \
   ((result).high = ((a) >> 16) * ((b) >> 16) + (((a) >> 16) * ((b) & 0xffff) >> 16) + \
@@ -84,6 +85,7 @@ typedef struct float64 {
   ((result).high = (result).high - ((result).low < (w)), (result).low = (result).low - (w))
 #define SHIFT_LEFT_WORDS(result,a,n) \
   ((result).high = (a).high << (n) | (a).low >> (32 - (n)), (result).low = (a).low << (n))
+#define FIXED_PRODUCT(p) ((int32)((p).low >> 16 | (uint32)(p).high << 16))
 /* Shifts by a variable count, as the ARM code does them: the count is its low byte, and a count of
    32 or more gives 0 (SHIFT_LEFT, SHIFT_RIGHT) or the sign in every bit (SHIFT_RIGHT_SIGNED), where C
    leaves a shift by the width or more undefined. Macros, not calls. */
