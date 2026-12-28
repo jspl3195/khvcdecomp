@@ -8830,8 +8830,7 @@ uint32 swvVertexStage_BuildMatrices(uint8 *stage,const uint32 *matrix,int32 want
     swvArray_SetCount(stage + 0xe0,setCount);
     for (i = 0; i < setCount; i++) {
       swv_Matrix4Copy(product,scaled);
-      swv_Matrix4PreMultiply(product,
-                             (const uint32 *)swvSkinnedMesh_BoneSetMatrix(*(int *)(stage + 0xf0),i));
+      swv_Matrix4PreMultiply(product,swvSkinnedMesh_BoneSetMatrix(*(uint8 **)(stage + 0xf0),i));
       swv_Matrix4PreMultiply(product,matrix);
       visible |= (uint32)swvFixedMatrix_FromFloat((uint32 *)(*(uint8 **)(stage + 0xe4) + i * 0x50),product,
                                                   bits + 1,wantVisible,0);
@@ -11859,28 +11858,28 @@ int32 swvRenderer_Kind(const uint8 *renderer)
 }
 
 /* ==== 0x0100F4DC  (file offset 0x0F4DC)  swvSkinnedMesh_BoneMatrix =================================== */
-/* GUESS (not yet rewritten): name. The current matrix of a bone of the SkinnedMesh param_1, for the
-   SwvSkinBone record param_2 (its +8 the bone's index in the entries at +0xb4, 0x90 bytes each;
-   swv_types.h, SkinnedMesh): when the entry is out of date (+0x8c, swvSkinnedMesh_MarkMovedBones) it is
-   made again, the transform from the bone (+0) to the mesh (swvNode_TransformTo, Node.getTransformTo) into
-   +0x48, times the at-rest matrix +4 (swv_Matrix4PostMultiply), and the flag cleared; returns entry +0x48
-   (M B of JSR-184 1.1, SkinnedMesh). Two arguments: Ghidra's param_3 / param_4 are phantoms (r3 is
-   swvNode_TransformTo's fourth word, the bone again). Called by swvSkinnedMesh_BoneSetMatrix. Evidence:
-   0x0100f4dc - 0x0100f52c (`ldrh r1, [r1, #8]`, `ldr r1, [r4, #0x8c]` / `beq`, `add r2, r4, #0x48` / `mov
-   r1, r0` / `mov r0, r3` / `bl 0x010048e4`, `add r1, r4, #4` / `bl 0x010275fc`, `str r0, [r4, #0x8c]` with
-   0, `add r0, r4, #0x48`). */
-undefined4 * swvSkinnedMesh_BoneMatrix(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+/* GUESS: name. The current matrix of a bone of the SkinnedMesh mesh, for the bone record bone (its +8 the
+   bone's index in the entries at +0xb4, 0x90 bytes each; swv_types.h, SkinnedMesh): when the entry is out
+   of date (+0x8c, swvSkinnedMesh_MarkMovedBones) it is made again, the transform from the bone node (+0)
+   to the mesh (swvNode_TransformTo, Node.getTransformTo) into +0x48, times the at-rest matrix +4
+   (swv_Matrix4PostMultiply), and the flag cleared; returns entry +0x48 (M B of JSR-184 1.1, SkinnedMesh).
+   Two arguments: Ghidra's other two were phantoms. Called by swvSkinnedMesh_BoneSetMatrix. Evidence:
+   0x0100f4dc - 0x0100f52c (`ldrh r1, [r1, #8]`, `add r1, r1, r1, lsl #3` / `add r4, r2, r1, lsl #4`, `ldr
+   r1, [r4, #0x8c]` / `beq`, `add r2, r4, #0x48` / `mov r1, r0` / `ldr r3, [r4]` / `mov r0, r3` / `bl
+   0x010048e4`, `add r1, r4, #4` / `bl 0x010275fc`, `str r0, [r4, #0x8c]` with 0, `add r0, r4, #0x48`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of
+   its round, the same. */
+uint32 *swvSkinnedMesh_BoneMatrix(uint8 *mesh,const SwvSkinBone *bone)
 
 {
-  undefined4 *puVar1;
-  
-  puVar1 = (undefined4 *)(*(int *)(param_1 + 0xb4) + (uint)*(ushort *)(param_2 + 8) * 0x90);
-  if (puVar1[0x23] != 0) {
-    swvNode_TransformTo((uint8 *)*puVar1,(uint8 *)param_1,(uint32 *)(puVar1 + 0x12));
-    swv_Matrix4PostMultiply((uint32 *)(puVar1 + 0x12),(const uint32 *)(puVar1 + 1));
-    puVar1[0x23] = 0;
+  uint32 *entry = (uint32 *)(*(uint8 **)(mesh + 0xb4) + bone->bone * 0x90);
+
+  if (entry[0x23] != 0) {
+    swvNode_TransformTo((uint8 *)entry[0],mesh,entry + 0x12);
+    swv_Matrix4PostMultiply(entry + 0x12,entry + 1);
+    entry[0x23] = 0;
   }
-  return puVar1 + 0x12;
+  return entry + 0x12;
 }
 
 /* ==== 0x0100F530  (file offset 0x0F530)  swvGraphics3D_Property ====================================== */
@@ -12580,66 +12579,56 @@ int32 *swvVertexStage_Normal(uint8 *stage,int32 index)
 }
 
 /* ==== 0x0100FE8C  (file offset 0x0FE8C)  swvSkinnedMesh_BoneSetMatrix ================================ */
-/* GUESS (not yet rewritten): name. The matrix of bone set param_2 of the SkinnedMesh param_1 (its +0xd4
-   list, 0x4c bytes a set; swv_types.h, SwvSkinBoneSet): the skinning data built first
-   (swvSkin_BuildBoneSets; Ghidra had dropped its argument, the mesh); when the bone sets are out of date
-   (+0xf4, swvSkinnedMesh_MarkMovedBones) and param_2 is above 0 (set 0 is the no-bone template), each set
-   from 1 gets the weighted sum of its (at most 2) bones' matrices (swvSkinnedMesh_BoneMatrix, each times
-   its weight, swv_fflt, times the set's weight scale +0x48: swv_Matrix4ScaleUniform; the second added,
-   swv_Matrix4Add), its elements 3, 7 and 11 set to 0 and 15 to 1.0 (the projective part) and its flags
-   made again (swv_Matrix4Classify); a set whose first bone is 0xffff ends the walk; then +0xf4 cleared.
-   Returns the set's matrix (+4). Called by swvSkinnedMesh_SkinnedBuffer (the skinned positions) and
-   swvVertexStage_BuildMatrices. */
-int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2)
+/* GUESS: name. The matrix of bone set set of the SkinnedMesh mesh (its +0xd4 list, +0xd8 of them, 0x4c
+   bytes a set; swv_types.h, SwvSkinBoneSet): the skinning data built first (swvSkin_BuildBoneSets); when
+   the bone sets are out of date (+0xf4, swvSkinnedMesh_MarkMovedBones) and set is above 0 (set 0 is the
+   no-bone template), each set from 1 gets the weighted sum of its (at most 2) bones' matrices
+   (swvSkinnedMesh_BoneMatrix of its bone records, +0xc4, 0xc bytes each: each times its weight, swv_fflt,
+   times the set's weight scale +0x48, swv_Matrix4ScaleUniform; the second added, swv_Matrix4Add), its
+   elements 11, 7 and 3 set to 0 and 15 to 1.0 (the projective part) and its flags made again
+   (swv_Matrix4Classify); a set whose first bone is 0xffff (its record's matrix still copied) ends the
+   walk; then +0xf4 cleared. Returns the set's matrix (+4). Called by swvSkinnedMesh_SkinnedBuffer (the
+   skinned positions) and swvVertexStage_BuildMatrices. Evidence: 0x0100fe8c - 0x0100ffe0 (`bl 0x0101790c`,
+   `cmp fp, #0` / `ble`, `ldr r0, [r4, #0xf4]` / `beq`, `mov r2, #0x13` / `mul r1, r2, sb`, `ldrh r0, [r6]`
+   / `add r0, r0, r0, lsl #1` / `add r7, r1, r0, lsl #2`, `bl 0x0100f4dc` / `bl 0x01027acc`, `subs ip, ip,
+   #0xff` / `beq 0x0100ffc4`, `bl 0x0103f500` / `ldr r1, [r6, #0x48]` / `bl 0x0103f604` / `bl 0x0101da48`,
+   the inner loop `bl 0x0100f4dc` / `bl 0x010296e8` / `bl 0x0101da48` / `bl 0x01027970` / `cmp r7, #2` /
+   `blt`, `str sl, [r5, #0x2c]` / `str sl, [r5, #0x1c]` / `str r1, [r5, #0x3c]` / `str sl, [r5, #0xc]`, `bl
+   0x0101d674`, `str sl, [r4, #0xf4]`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
+uint32 *swvSkinnedMesh_BoneSetMatrix(uint8 *mesh,int32 set)
 
 {
-  undefined4 uVar1;
-  ushort *puVar2;
-  ushort *puVar3;
-  undefined4 *puVar4;
-  int iVar5;
-  int iVar6;
-  undefined1 auStack_68 [68];
-  
-  swvSkin_BuildBoneSets((uint8 *)param_1);   /* Ghidra had dropped it */
-  if ((0 < param_2) && (*(int *)(param_1 + 0xf4) != 0)) {
-    for (iVar6 = 1; iVar6 < *(int *)(param_1 + 0xd8); iVar6 = iVar6 + 1) {
-      /* swvSkin_BoneSetAt(param_1 + 0xd0,iVar6), inline */
-      puVar3 = (ushort *)(*(int *)(param_1 + 0xd4) + iVar6 * 0x4c);
-      puVar4 = (undefined4 *)(*(int *)(param_1 + 0xc4) + (uint)*puVar3 * 0xc);
-      puVar2 = puVar3 + 2;
-      uVar1 = swvSkinnedMesh_BoneMatrix(param_1,puVar4);
-      swv_Matrix4Assign((uint32 *)puVar2,(const uint32 *)uVar1);
-      if (*puVar3 == 0xffff) break;
-      uVar1 = swv_fflt(*puVar4);
-      uVar1 = swv_fmul(uVar1,*(undefined4 *)(puVar3 + 0x24));
-      swv_Matrix4ScaleUniform((uint32 *)puVar2,uVar1);
-      iVar5 = 1;
-      do {
-        if (puVar3[iVar5] == 0xffff) break;
-        puVar4 = (undefined4 *)(*(int *)(param_1 + 0xc4) + (uint)puVar3[iVar5] * 0xc);
-        uVar1 = swvSkinnedMesh_BoneMatrix(param_1,puVar4);
-        swv_Matrix4Copy(auStack_68,uVar1);
-        uVar1 = swv_fflt(*puVar4);
-        uVar1 = swv_fmul(uVar1,*(undefined4 *)(puVar3 + 0x24));
-        swv_Matrix4ScaleUniform((uint32 *)auStack_68,uVar1);
-        swv_Matrix4Add((uint32 *)puVar2,(const uint32 *)auStack_68);
-        iVar5 = iVar5 + 1;
-      } while (iVar5 < 2);
-      puVar3[0x18] = 0;
-      puVar3[0x19] = 0;
-      puVar3[0x10] = 0;
-      puVar3[0x11] = 0;
-      puVar3[0x20] = 0;
-      puVar3[0x21] = 0x3f80;
-      puVar3[8] = 0;
-      puVar3[9] = 0;
-      swv_Matrix4Classify((uint32 *)puVar2);
+  SwvSkinBoneSet *entry;
+  const SwvSkinBone *bone;
+  uint32 scaled[17];
+  int32 i;
+  int32 k;
+
+  swvSkin_BuildBoneSets(mesh);
+  if (set > 0 && *(int32 *)(mesh + 0xf4) != 0) {
+    for (i = 1; i < *(int32 *)(mesh + 0xd8); i++) {
+      entry = (SwvSkinBoneSet *)(*(uint8 **)(mesh + 0xd4) + i * 0x4c);
+      bone = (const SwvSkinBone *)(*(uint8 **)(mesh + 0xc4) + entry->bones[0] * 0xc);
+      swv_Matrix4Assign(entry->transform,swvSkinnedMesh_BoneMatrix(mesh,bone));
+      if (entry->bones[0] == 0xffff)
+        break;
+      swv_Matrix4ScaleUniform(entry->transform,swv_fmul(swv_fflt(bone->weight),entry->weightScale));
+      for (k = 1; k < 2 && entry->bones[k] != 0xffff; k++) {
+        bone = (const SwvSkinBone *)(*(uint8 **)(mesh + 0xc4) + entry->bones[k] * 0xc);
+        swv_Matrix4Copy(scaled,swvSkinnedMesh_BoneMatrix(mesh,bone));
+        swv_Matrix4ScaleUniform(scaled,swv_fmul(swv_fflt(bone->weight),entry->weightScale));
+        swv_Matrix4Add(entry->transform,scaled);
+      }
+      entry->transform[11] = 0;
+      entry->transform[7] = 0;
+      entry->transform[15] = 0x3f800000;
+      entry->transform[3] = 0;
+      swv_Matrix4Classify(entry->transform);
     }
-    *(undefined4 *)(param_1 + 0xf4) = 0;
+    *(int32 *)(mesh + 0xf4) = 0;
   }
-  /* swvSkin_BoneSetAt(param_1 + 0xd0,param_2)->transform, inline */
-  return *(int *)(param_1 + 0xd4) + param_2 * 0x4c + 4;
+  return ((SwvSkinBoneSet *)(*(uint8 **)(mesh + 0xd4) + set * 0x4c))->transform;
 }
 
 /* ==== 0x0100FFE4  (file offset 0x0FFE4)  swvImage2D_Palette ========================================== */
@@ -13214,145 +13203,139 @@ uint32 *swvTransformable_GetMatrix(const uint8 *transformable,uint8 *transform)
 }
 
 /* ==== 0x01010938  (file offset 0x10938)  swvSkinnedMesh_SkinnedBuffer ================================ */
-/* GUESS (not yet rewritten): name. A SkinnedMesh's skinned VertexBuffer (+0x100, returned), its positions
-   made again when +0xf8 is set: error -1300 when its own buffer (swvMesh_VertexBuffer) has no positions;
-   the first time a new VertexBuffer (swvVertexBuffer_Construct) with a new 16-bit positions array
-   (swvVertexArray_Construct, swvVertexArray_InitValue with component size 2,
-   swvVertexBuffer_SetPositionsValue); its default colour copied from the mesh's buffer; the bone sets
-   (swvSkin_BuildBoneSets), and each vertex's position read as floats (swvVertexArray_GetComponent,
-   swv_fflt), transformed by its bone set's matrix (swvSkinnedMesh_BoneSetMatrix, with the mesh buffer's
-   position scale and bias) into the work buffer (+0x104, x, y, z floats a vertex; JSR-184 1.1,
-   SkinnedMesh: v' = sum w M B v). Then made 16-bit again: the scale the largest magnitude over 32767.0
-   (0x46FFFE00), each value times its inverse made an integer (swv_ffix) and stored
-   (swvVertexArray_SetComponent), the buffer's position scale (+0x44) set to it and its bias (+0x38) to 0,
-   0, 0 (the engine's choice: the spec leaves the result's form open). */
-/* WARNING: Removing unreachable block (ram,0x01010a24) */
-/* WARNING: Removing unreachable block (ram,0x01010a30) */
-
-undefined4 swvSkinnedMesh_SkinnedBuffer(int param_1)
+/* GUESS: name. A SkinnedMesh's skinned VertexBuffer (+0x100, returned), its positions made again when
+   +0xf8 is set: error -1300 when its own buffer (swvMesh_VertexBuffer) has no positions (+0x24); the first
+   time a new VertexBuffer (0x78 bytes, swvVertexBuffer_Construct; its +8 counted up, not checked for NULL)
+   with a new 16-bit positions array (0x58 bytes, swvVertexArray_Construct, pushed on the cleanup stack;
+   swvVertexArray_InitValue with component size 2; popped, swv_CleanupPop, and handed over to
+   swvVertexBuffer_SetPositionsValue with the source's scale and bias); the test after it, an inlined
+   reference holder's release, is dead code (the array was moved out of it just before): kept. Then the
+   default colour (+0x20) copied from the mesh's buffer (+0x88); the bone sets (swvSkin_BuildBoneSets); the
+   matrix placing the source positions (a matrix of flags 0x20, scaled by the positions' scale +0x44 and
+   moved by their bias +0x38) after each vertex's bone set matrix (swvSkinnedMesh_BoneSetMatrix by the
+   vertex's set, +0xe4, made again when it changes); each vertex's position read as floats
+   (swvVertexArray_GetComponent, swv_fflt), transformed (swv_Matrix4TransformPoint) into the work buffer
+   (+0x104, its items +0x108: x, y, z floats a vertex; JSR-184 1.1, SkinnedMesh: v' = sum w M B v). Then
+   made 16-bit again: the scale the largest magnitude over 32767.0 (0x46FFFE00, swv_fdiv), each value times
+   its inverse (swv_frdiv) made an integer (swv_ffix) and stored (swvVertexArray_SetComponent), the
+   buffer's position scale (+0x44) set to it and its bias (+0x38) to 0, 0, 0 (the engine's choice: the spec
+   leaves the result's form open); +0xf8 cleared. Ghidra had dropped the dead code. Evidence: 0x01010938 -
+   0x01010cbc (`ldr r0, [r0, #0xf8]` / `beq`, `bl 0x01010f90` / `ldr r7, [r0, #0x24]` / `bleq 0x0102f7e0`,
+   `mov r0, #0x78` / `bl 0x0102cbe0` / `blne 0x01028898` / `str r6, [r4, #0x100]` / `add r1, r1, #1`, `mov
+   r0, #0x58` / `bl 0x0102cbe0` / `blne 0x010286dc` / `bl 0x0101807c`, `mov r3, #2` / `bl 0x01008144`, `bl
+   0x010171a0` / `mov r6, r8`, `bl 0x0102234c`, the dead `bl 0x010171a0` / `blxne r2` at 0x01010a1c -
+   0x01010a40, `bl 0x0101790c`, `mvn sb, #0`, `bl 0x0100fe8c` / `bl 0x010296e8`, `mov r0, #0x20` / `str r0,
+   [sp, #0x60]` / `bl 0x0101da48` / `bl 0x01025d30`, `bl 0x01023184`, the vertex loop (`ldrh` / `cmp r0,
+   sb` / `bl 0x0100fe8c` / `bl 0x01027acc` / `bl 0x010275fc`, three `bl 0x0100e490` / `bl 0x0103f500`, `bl
+   0x0102c8bc` / `bl 0x010279d0`, `bic r1, r1, #0x80000000` / `cmp r6, r1` / `movge r1, r6`), `bl
+   0x0103f250` / `bl 0x0103f240`, the store loop (three `bl 0x0103f604`, three `bl 0x0103f490` / `bl
+   0x01020c60`), `str sb, [r0, #0x44]`, `bl 0x010279d0`, `str r0, [r4, #0xf8]`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
+   */
+uint8 *swvSkinnedMesh_SkinnedBuffer(uint8 *mesh)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  undefined4 uVar4;
-  uint uVar5;
-  int iVar6;
-  undefined4 uVar7;
-  undefined4 uVar8;
-  undefined4 uVar9;
-  undefined4 *puVar10;
-  uint uVar11;
-  int iVar12;
-  int iVar13;
-  uint uVar14;
-  undefined4 uVar15;
-  undefined1 auStack_c8 [12];
-  undefined4 local_bc;
-  undefined4 local_b8;
-  undefined4 local_b4;
-  undefined1 auStack_b0 [64];
-  undefined4 local_70;
-  undefined1 auStack_6c [68];
-  int local_28;
-  
-  if (*(int *)(param_1 + 0xf8) != 0) {
-    iVar2 = (int)swvMesh_VertexBuffer((uint8 *)param_1);
-    iVar12 = *(int *)(iVar2 + 0x24);
-    if (iVar12 == 0) {
+  uint8 *source;
+  uint8 *positions;
+  uint8 *buffer;
+  uint8 *array;
+  uint8 *held;
+  uint8 *skinned;
+  uint32 *point;
+  int32 vtable;
+  int32 count;
+  int32 largest;
+  uint32 last;
+  uint32 set;
+  uint32 scale;
+  uint32 inverse;
+  int32 i;
+  int32 k;
+  uint32 transformed[3];
+  uint32 vertex[3];
+  uint32 place[17];
+  uint32 current[17];
+
+  if (*(int32 *)(mesh + 0xf8) != 0) {
+    source = swvMesh_VertexBuffer(mesh);
+    positions = *(uint8 **)(source + 0x24);
+    if (positions == NULL)
       swv_Throw(INTEGER_MINUS_1300);
-    }
-    if (*(int *)(param_1 + 0x100) == 0) {
-      iVar3 = swv_New_2(0x78);
-      if (iVar3 != 0) {
-        swvVertexBuffer_Construct((uint8 *)iVar3);
+    if (*(uint8 **)(mesh + 0x100) == NULL) {
+      buffer = (uint8 *)swv_New_2(0x78);
+      if (buffer != NULL)
+        swvVertexBuffer_Construct(buffer);
+      *(uint8 **)(mesh + 0x100) = buffer;
+      *(int32 *)(buffer + 8) += 1;
+      array = (uint8 *)swv_New_2(0x58);
+      if (array != NULL) {
+        swvVertexArray_Construct(array);
+        swvCleanupStack_Push(swv_CleanupStack(),(int32)array);
       }
-      *(int *)(param_1 + 0x100) = iVar3;
-      *(int *)(iVar3 + 8) = *(int *)(iVar3 + 8) + 1;
-      iVar3 = swv_New_2(0x58);
-      if (iVar3 != 0) {
-        swvVertexArray_Construct((uint8 *)iVar3);
-        uVar4 = (undefined4)swv_CleanupStack();
-        swvCleanupStack_Push((uint8 *)uVar4,iVar3);
+      swvVertexArray_InitValue(array,*(int32 *)(positions + 0x1c),*(int32 *)(positions + 0x20),2);
+      held = NULL;
+      if (array != NULL) {
+        swv_CleanupPop((int32)array);
+        held = array;
+        array = NULL;
       }
-      swvVertexArray_InitValue((uint8 *)iVar3,*(int32 *)(iVar12 + 0x1c),*(int32 *)(iVar12 + 0x20),2);
-      uVar4 = *(undefined4 *)(iVar2 + 0x44);
-      iVar6 = 0;
-      if (iVar3 != 0) {
-        swv_CleanupPop(iVar3);
-        iVar6 = iVar3;
+      swvVertexBuffer_SetPositionsValue(*(uint8 **)(mesh + 0x100),held,*(uint32 *)(source + 0x44),3,
+                                        (const uint32 *)(source + 0x38));
+      if (array != NULL) {
+        /* dead code: array is NULL here */
+        swv_CleanupPop((int32)array);
+        vtable = *(int32 *)array;
+        /* engine virtual call, slot +0x0: the array's destructor, deleting (1) */
+        (*(code *)(*(int32 *)vtable + vtable))(array,1);
       }
-      swvVertexBuffer_SetPositionsValue((uint8 *)*(undefined4 *)(param_1 + 0x100),(uint8 *)iVar6,uVar4,3,
-          (const uint32 *)(iVar2 + 0x38));
     }
-    *(undefined4 *)(*(int *)(param_1 + 0x100) + 0x20) =
-         *(undefined4 *)(*(int *)(param_1 + 0x88) + 0x20);
-    uVar15 = *(undefined4 *)(*(int *)(param_1 + 0x100) + 0x24);
-    iVar3 = *(int *)(*(int *)(param_1 + 0x88) + 0x1c);
-    swvSkin_BuildBoneSets(param_1);
-    local_28 = param_1 + 0xe0;
-    uVar14 = 0xffffffff;
-    uVar4 = swvSkinnedMesh_BoneSetMatrix(param_1,0);
-    swv_Matrix4Copy(auStack_6c,uVar4);
-    local_70 = 0x20;
-    swv_Matrix4ScaleUniform((uint32 *)auStack_b0,*(undefined4 *)(iVar2 + 0x44));
-    swv_Matrix4TranslateVector((uint32 *)auStack_b0,(const uint32 *)(iVar2 + 0x38));
-    swvArray_SetCount((uint8 *)(param_1 + 0x104),iVar3);
-    uVar11 = 0;
-    for (iVar2 = 0; iVar2 < iVar3; iVar2 = iVar2 + 1) {
-      uVar5 = (uint)*(ushort *)(*(int *)(local_28 + 4) + iVar2 * 2);
-      if (uVar5 != uVar14) {
-        uVar4 = swvSkinnedMesh_BoneSetMatrix(param_1,uVar5);
-        swv_Matrix4Assign((uint32 *)auStack_6c,(const uint32 *)uVar4);
-        swv_Matrix4PostMultiply((uint32 *)auStack_6c,(const uint32 *)auStack_b0);
-        uVar14 = uVar5;
+    *(uint32 *)(*(uint8 **)(mesh + 0x100) + 0x20) = *(uint32 *)(*(uint8 **)(mesh + 0x88) + 0x20);
+    skinned = *(uint8 **)(*(uint8 **)(mesh + 0x100) + 0x24);
+    count = *(int32 *)(*(uint8 **)(mesh + 0x88) + 0x1c);
+    swvSkin_BuildBoneSets(mesh);
+    last = 0xffffffff;
+    swv_Matrix4Copy(current,swvSkinnedMesh_BoneSetMatrix(mesh,0));
+    place[16] = 0x20;
+    swv_Matrix4ScaleUniform(place,*(uint32 *)(source + 0x44));
+    swv_Matrix4TranslateVector(place,(const uint32 *)(source + 0x38));
+    swvArray_SetCount(mesh + 0x104,count);
+    largest = 0;
+    for (i = 0; i < count; i++) {
+      set = (*(const uint16 * const *)(mesh + 0xe4))[i];
+      if (set != last) {
+        last = set;
+        swv_Matrix4Assign(current,swvSkinnedMesh_BoneSetMatrix(mesh,(int32)set));
+        swv_Matrix4PostMultiply(current,place);
       }
-      iVar13 = *(int *)(param_1 + 0x108) + iVar2 * 0xc;
-      /* Ghidra had dropped swv_fflt's argument, the component just read */
-      uVar4 = swv_fflt(swvVertexArray_GetComponent((uint8 *)iVar12,iVar2,0));
-      uVar7 = swv_fflt(swvVertexArray_GetComponent((uint8 *)iVar12,iVar2,1));
-      local_b4 = swv_fflt(swvVertexArray_GetComponent((uint8 *)iVar12,iVar2,2));
-      local_bc = uVar4;
-      local_b8 = uVar7;
-      swv_Matrix4TransformPoint(auStack_c8,auStack_6c,&local_bc);
-      swv_Vec3Copy(iVar13,auStack_c8);
-      iVar6 = 0;
-      uVar5 = uVar11;
-      do {
-        iVar1 = iVar6 * 4;
-        iVar6 = iVar6 + 1;
-        uVar11 = *(uint *)(iVar13 + iVar1) & 0x7fffffff;
-        if (uVar11 <= uVar5) {
-          uVar11 = uVar5;
-        }
-        uVar5 = uVar11;
-      } while (iVar6 < 3);
+      point = (uint32 *)(*(uint8 **)(mesh + 0x108) + i * 12);
+      vertex[0] = swv_fflt(swvVertexArray_GetComponent(positions,i,0));
+      vertex[1] = swv_fflt(swvVertexArray_GetComponent(positions,i,1));
+      vertex[2] = swv_fflt(swvVertexArray_GetComponent(positions,i,2));
+      swv_Matrix4TransformPoint(transformed,current,vertex);
+      swv_Vec3Copy(point,transformed);
+      for (k = 0; k < 3; k++)
+        if ((int32)(point[k] & 0x7fffffff) > largest)
+          largest = (int32)(point[k] & 0x7fffffff);
     }
-    uVar4 = swv_fdiv(uVar11,WORD_HEXADECIMAL_46FFFE00);
-    uVar7 = swv_frdiv(uVar4,0x3f800000);
-    for (iVar2 = 0; iVar2 < iVar3; iVar2 = iVar2 + 1) {
-      puVar10 = (undefined4 *)(*(int *)(param_1 + 0x108) + iVar2 * 0xc);
-      uVar8 = swv_fmul(*puVar10,uVar7);
-      *puVar10 = uVar8;
-      uVar9 = swv_fmul(puVar10[1],uVar7);
-      puVar10[1] = uVar9;
-      uVar9 = swv_fmul(puVar10[2],uVar7);
-      puVar10[2] = uVar9;
-      uVar8 = swv_ffix(uVar8);
-      swvVertexArray_SetComponent((uint8 *)uVar15,iVar2,0,(int32)uVar8);
-      uVar8 = swv_ffix(puVar10[1]);
-      swvVertexArray_SetComponent((uint8 *)uVar15,iVar2,1,(int32)uVar8);
-      uVar8 = swv_ffix(puVar10[2]);
-      swvVertexArray_SetComponent((uint8 *)uVar15,iVar2,2,(int32)uVar8);
+    scale = swv_fdiv((uint32)largest,WORD_HEXADECIMAL_46FFFE00);
+    inverse = swv_frdiv(scale,0x3f800000);
+    for (i = 0; i < count; i++) {
+      point = (uint32 *)(*(uint8 **)(mesh + 0x108) + i * 12);
+      point[0] = swv_fmul(point[0],inverse);
+      point[1] = swv_fmul(point[1],inverse);
+      point[2] = swv_fmul(point[2],inverse);
+      swvVertexArray_SetComponent(skinned,i,0,swv_ffix(point[0]));
+      swvVertexArray_SetComponent(skinned,i,1,swv_ffix(point[1]));
+      swvVertexArray_SetComponent(skinned,i,2,swv_ffix(point[2]));
     }
-    *(undefined4 *)(*(int *)(param_1 + 0x100) + 0x44) = uVar4;
-    local_bc = 0;
-    local_b8 = 0;
-    local_b4 = 0;
-    swv_Vec3Copy(*(int *)(param_1 + 0x100) + 0x38,&local_bc);
-    *(undefined4 *)(param_1 + 0xf8) = 0;
+    *(uint32 *)(*(uint8 **)(mesh + 0x100) + 0x44) = scale;
+    vertex[0] = 0;
+    vertex[1] = 0;
+    vertex[2] = 0;
+    swv_Vec3Copy((uint32 *)(*(uint8 **)(mesh + 0x100) + 0x38),vertex);
+    *(int32 *)(mesh + 0xf8) = 0;
   }
-  return *(undefined4 *)(param_1 + 0x100);
+  return *(uint8 **)(mesh + 0x100);
 }
 
 /* ==== 0x01010CC8  (file offset 0x10CC8)  swvNode_Depth =============================================== */
@@ -17280,7 +17263,7 @@ void swvMesh_Pick(uint8 *picker,uint8 *state,uint8 *mesh)
   vtable = *(int32 *)mesh;
   /* engine virtual calls, slots +0x30 / +0x34: the mesh's getType, and the VertexBuffer to pick */
   if ((*(code *)(*(int32 *)(vtable + 0x30) + vtable))(mesh) == 0x10 && mesh != NULL)
-    buffer = (uint8 *)swvSkinnedMesh_SkinnedBuffer((int)mesh);
+    buffer = swvSkinnedMesh_SkinnedBuffer(mesh);
   else {
     vtable = *(int32 *)mesh;
     buffer = (uint8 *)(*(code *)(*(int32 *)(vtable + 0x34) + vtable))(mesh);

@@ -577,7 +577,7 @@ void swv_QuaternionToAngleAxis(const uint32 *quaternion,uint32 *axis,uint32 *ang
 void swvNode_AlignmentVector(uint32 *out,uint8 *node,const uint32 *matrix,int32 target);   /* 0x0100F350 GUESS: name, see swv21brew.c */
 void swvVertexArray_ScaledMax(uint32 *corner,uint8 *positions,uint32 scale,const uint32 *bias);   /* 0x0100F3CC GUESS: name, see swv21brew.c */
 void swvVertexArray_ScaledMin(uint32 *corner,uint8 *positions,uint32 scale,const uint32 *bias);   /* 0x0100F450 GUESS: name, see swv21brew.c */
-undefined4 * swvSkinnedMesh_BoneMatrix(int param_1,int param_2,undefined4 param_3,undefined4 param_4);   /* 0x0100F4DC GUESS: name, see swv21brew.c */
+uint32 * swvSkinnedMesh_BoneMatrix(uint8 *mesh,const SwvSkinBone *bone);   /* 0x0100F4DC GUESS: name, see swv21brew.c */
 int32 swvGraphics3D_Property(uint32 index);   /* 0x0100F530 GUESS: name, see swv21brew.c */
 int32 swvGroup_ChildCount(const uint8 *group);   /* 0x0100F594 JSR-184 1.1, see swv21brew.c */
 uint8 *swvGroup_NthChild(const uint8 *group,int32 *index);   /* 0x0100F5B4 GUESS: name, see swv21brew.c */
@@ -606,7 +606,7 @@ uint32 swv_Matrix4ScaleBound(const uint32 *matrix);   /* 0x0100FAC0 GUESS: name,
 uint8 * swvMorphingMesh_BlendAttribute(uint8 *mesh,int32 attribute);   /* 0x0100FB34 GUESS: name, see swv21brew.c */
 int32 swvExternalReference_CopyURI(const uint8 *reference,int32 size,uint8 *buffer);   /* 0x0100FDB8 no Ghidra function; GUESS: name, see swv21brew.c */
 int32 *swvVertexStage_Normal(uint8 *stage,int32 index);   /* 0x0100FDEC GUESS: name, see swv21brew.c */
-int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2);   /* 0x0100FE8C GUESS: name, see swv21brew.c */
+uint32 * swvSkinnedMesh_BoneSetMatrix(uint8 *mesh,int32 set);   /* 0x0100FE8C GUESS: name, see swv21brew.c */
 uint16 *swvImage2D_Palette(const uint8 *image);   /* 0x0100FFE4 GUESS: name, see swv21brew.c */
 int32 swvImage2D_ColourStride(const uint8 *image);   /* 0x0100FFFC GUESS: name, see swv21brew.c */
 uint32 swv_ColourToRGB565(const int32 *colour);   /* 0x01010008 GUESS: name, see swv21brew.c */
@@ -625,7 +625,7 @@ uint32 swvAnimationController_Speed(const uint8 *controller);   /* 0x01010818 JS
 uint8 *swvVertexBuffer_GetTexCoordsValue(const uint8 *buffer,uint32 index,int32 length,uint32 *scaleBias);   /* 0x01010828 JSR-184 1.1, see swv21brew.c */
 int32 swvNode_GetTransformToValue(uint8 *node,uint8 *target,uint8 *transform);   /* 0x010108D4 JSR-184 1.1, see swv21brew.c */
 uint32 *swvTransformable_GetMatrix(const uint8 *transformable,uint8 *transform);   /* 0x01010924 GUESS: name, see swv21brew.c */
-undefined4 swvSkinnedMesh_SkinnedBuffer(int param_1);   /* 0x01010938 GUESS: name, see swv21brew.c */
+uint8 * swvSkinnedMesh_SkinnedBuffer(uint8 *mesh);   /* 0x01010938 GUESS: name, see swv21brew.c */
 int32 swvNode_Depth(const uint8 *node);   /* 0x01010CC8 GUESS: name, see swv21brew.c */
 int32 swvObject3D_GetUserParameterAtValue(const uint8 *object,int32 index,int32 size,uint8 *buffer);   /* 0x01010CF4 GUESS: name, see swv21brew.c */
 int32 swvObject3D_GetUserParameterValue(const uint8 *object,int32 id,int32 size,uint8 *buffer);   /* 0x01010D40 GUESS: name, see swv21brew.c */
