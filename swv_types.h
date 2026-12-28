@@ -738,8 +738,8 @@ typedef struct SwvKeyframeSequence {
  *                     +0x16c to +0x160 and +0x184 to +0x178, the second the two results
  *   +0x190            set: no fill
  *   +0x194            the fill is due (1 from the constructor, the copy and the reader;
- *                     swvProceduralImage_Generate clears it after a fill; swvProceduralImage_SetPoint sets it when
- *                     a parameter changes)
+ *                     swvProceduralImage_Generate clears it after a fill; GUESS:
+ *                     swvProceduralImage_SetPoint sets it when a parameter changes)
  * Its vtable (offsets from the table, like every engine vtable): +0x24 / +0x28 the width and height
  * (GUESS: getWidth / getHeight, swvProceduralImage_Width / GetHeight), +0x30 the pixels (swvImage2D_Pixels
  * calls it; the BREW-facing slot 25, swvImage2D_GetPixels, returns them). A Texture2D's image (its +0x2c;
