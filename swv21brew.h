@@ -722,7 +722,7 @@ int32 swvM3GReader_End(uint8 *reader);   /* 0x01015220 GUESS: name, see swv21bre
 int32 swvM3GReader_Begin(uint8 *reader,int32 allowSwerve);   /* 0x010152D8 GUESS: name, see swv21brew.c */
 void swvPng_ReadFromMemory(uint8 *png_ptr,uint8 *data,uint32 length);   /* 0x010159E4 GUESS: name, see swv21brew.c */
 int32 swvPicker_SegmentHitsBox(uint8 *picker,uint8 *state,const uint32 *minimum,const uint32 *maximum);   /* 0x01015A40 GUESS: name, see swv21brew.c */
-void FUN_01015ce8(undefined4 param_1,int param_2,int *param_3);
+void swvMesh_Pick(uint8 *picker,uint8 *state,uint8 *mesh);   /* 0x01015CE8 GUESS: name, see swv21brew.c */
 void swvPicker_PickNode(uint8 *picker,uint8 *state,uint8 *node);   /* 0x010166A4 GUESS: name, see swv21brew.c */
 void swvSprite3D_Pick(uint8 *picker,uint8 *state,uint8 *sprite);   /* 0x01016800 no Ghidra function; GUESS: name, see swv21brew.c */
 int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const uint32 *direction,uint8 *ri);   /* 0x01016D8C JSR-184 1.1, see swv21brew.c */
@@ -973,7 +973,7 @@ void swv_Matrix4TranslateVector(uint32 *matrix,const uint32 *vector);   /* 0x010
 void swv_Matrix4Translate(uint32 *matrix,uint32 tx,uint32 ty,uint32 tz);   /* 0x01025D38 GUESS: name, see swv21brew.c */
 int32 swvTransform_TransposeValue(uint8 *transform);   /* 0x01025E20, no Ghidra function; GUESS: name, see swv21brew.c */
 void swv_Matrix4Transpose(uint32 *matrix);   /* 0x01025E3C GUESS: name, see swv21brew.c */
-undefined4 FUN_01025ec8(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,uint param_6,undefined4 *param_7,undefined4 *param_8, undefined4 *param_9);
+int32 swv_RayTriangleIntersect(uint8 *picker,const uint32 *direction,const uint32 *corner0,const uint32 *corner1,const uint32 *corner2,uint32 mode,uint32 *distance,uint32 *weight0,uint32 *weight1);   /* 0x01025EC8 GUESS: name, see swv21brew.c */
 void swvNode_Detach(uint8 *node);   /* 0x010261F0 GUESS: name, see swv21brew.c */
 void swvEngineState_DestroyPickState(void);   /* 0x010262B0 GUESS: name, see swv21brew.c */
 void swvEngineState_FreeErrorHandling(void);   /* 0x010262E8 GUESS: name, see swv21brew.c */
@@ -1752,7 +1752,7 @@ static const int32 TRIANGLE_NEXT_VERTEX_TABLE[3] = { 1, 2, 0 };   /* 0x01042828:
 #define DATA_AT_01002628_OFFSET_3 0xFFFDEBE0   /* was DAT_01023aec (word at 0x01023AEC); PC-relative offset: + 0x1023a48 (the pc) = 0x01002628 */
 #define INTEGER_1023 0x000003FF   /* was DAT_01023c58 (word at 0x01023C58); integer 1023 */
 #define WORD_HEXADECIMAL_3F7FF972 0x3F7FF972   /* was DAT_01024690 (word at 0x01024690); the float 0.9999 (swv_QuaternionSlerp's largest cosine for the sine weights) */
-#define HIGH_WORD_OF_DOUBLE_0_POINT_007813438773 0x3F80007E   /* was DAT_010260fc (word at 0x010260FC); high word of the double 0.007813438773155212, in a function that tests high words */
+#define WORD_HEXADECIMAL_3F80007E 0x3F80007E   /* was DAT_010260fc (word at 0x010260FC); the float 1.0000151 (1.0 + 126 ulp), swv_RayTriangleIntersect's bound on u + v */
 #define STRING_UNKNOWN_COMPRESSION_METHOD_OFFSET 0x000191F8   /* was DAT_01027268 (word at 0x01027268); PC-relative offset: + 0x1026e5c (the pc) = 0x01040054 */
 #define STRING_INVALID_WINDOW_SIZE_OFFSET 0x000191F8   /* was DAT_0102726c (word at 0x0102726C); PC-relative offset: + 0x1026e78 (the pc) = 0x01040070 */
 #define STRING_INCORRECT_HEADER_CHECK_OFFSET 0x000191AC   /* was DAT_01027270 (word at 0x01027270); PC-relative offset: + 0x1026ed8 (the pc) = 0x01040084 */
