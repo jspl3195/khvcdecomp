@@ -513,7 +513,7 @@ uint8 *swvFactory_New(int32 type);   /* 0x01009860 GUESS: name, see swv21brew.c 
 void swvFactoryTable_Create(void);   /* 0x010098FC GUESS: name, see swv21brew.c */
 uint8 *swvSection_CreateStored(void *sink);
 uint8 *swvSection_CreateZlib(void *sink);
-void swvPick_NewRecord(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);   /* 0x01009A04 GUESS: name, see swv21brew.c */
+uint8 * swvPick_NewRecord(void);   /* 0x01009A04 GUESS: name, see swv21brew.c */
 uint8 *swvRenderer_New(void);   /* 0x01009AD0 GUESS: name, see swv21brew.c */
 uint8 *swvM3GReader_New(void);   /* 0x01009B80 GUESS: name, see swv21brew.c */
 int32 swvSectionZlib_Feed(uint8 *section,const uint8 *data,int32 length);
@@ -551,7 +551,7 @@ uint8 *swvMorphingMesh_New(void);   /* 0x0100E924 GUESS: name, see swv21brew.c *
 uint8 *swvVertexBuffer_New(void);   /* 0x0100E948 GUESS: name, see swv21brew.c */
 uint8 *swvAnimationTrack_New(void);   /* 0x0100E96C GUESS: name, see swv21brew.c */
 uint8 *swvCompositingMode_New(void);   /* 0x0100E990 GUESS: name, see swv21brew.c */
-void swvRayIntersection_New(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);   /* 0x0100E9B4 GUESS: name, see swv21brew.c */
+uint8 * swvRayIntersection_New(void);   /* 0x0100E9B4 GUESS: name, see swv21brew.c */
 uint8 *swvKeyframeSequence_New(void);   /* 0x0100EA80 GUESS: name, see swv21brew.c */
 uint8 *swvTriangleStripArray_New(void);   /* 0x0100EAA4 GUESS: name, see swv21brew.c */
 uint8 *swvAnimationController_New(void);   /* 0x0100EAC8 GUESS: name, see swv21brew.c */
@@ -594,7 +594,7 @@ uint8 *swv_EngineMarkerIfAny(void);   /* 0x0100F780 GUESS: name, see swv21brew.c
 uint8 *swv_CleanupStackIfAny(void);   /* 0x0100F798 GUESS: name, see swv21brew.c */
 uint8 *swvPickState_Get(void);   /* 0x0100F7B0 GUESS: name, see swv21brew.c */
 uint8 *swv_ErrorFrames(void);   /* 0x0100F7D0 GUESS: name, see swv21brew.c */
-undefined4 swvPick_Record(void);   /* 0x0100F7E0 GUESS: name, see swv21brew.c */
+uint8 * swvPick_Record(void);   /* 0x0100F7E0 GUESS: name, see swv21brew.c */
 uint8 *swvAlignment_Trackers(void);   /* 0x0100F810 GUESS: name, see swv21brew.c */
 uint8 *swv_CleanupStack(void);   /* 0x0100F8E8 GUESS: name, see swv21brew.c */
 uint32 *swvTransformable_CompositeMatrix(uint8 *transformable);   /* 0x0100F8F8 GUESS: name, see swv21brew.c */
@@ -1379,7 +1379,7 @@ int32 swvObject3D_RemoveAnimationTrack(ISwerveObject *po,ISwerveObject *track); 
 void swvObject3D_ClearUserParameters(ISwerveObject *po);   /* 0x010352F4 GUESS: name, see swv21brew.c */
 void swvObject3D_SetUserId(ISwerveObject *po,int32 userId);   /* 0x01035304 JSR-184 1.1, see swv21brew.c */
 int32 swvObject3D_SetUserParameter(ISwerveObject *po,int32 id,int32 length,const uint8 *data);   /* 0x01035318 GUESS: name, see swv21brew.c */
-int swvRenderer_DepthBuffer(int param_1);   /* 0x01035388 GUESS: name, see swv21brew.c */
+uint16 * swvRenderer_DepthBuffer(const uint8 *renderer);   /* 0x01035388 GUESS: name, see swv21brew.c */
 void png_check_chunk_name(uint8 *png_ptr,const uint8 *chunk_name);   /* 0x01035404 libpng 1.2.0, see swv21brew.c */
 void png_chunk_error(uint8 *png_ptr,const char *message);   /* 0x01035488 libpng 1.2.0, see swv21brew.c */
 void png_chunk_warning(uint8 *png_ptr,const char *message);   /* 0x010354B4 libpng 1.2.0, see swv21brew.c */
@@ -1641,8 +1641,8 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define DATA_AT_01002268_OFFSET 0xFFFF8938   /* was DAT_01009940 (word at 0x01009940); PC-relative offset: + 0x1009930 (the pc) = 0x01002268 */
 #define DATA_AT_0100203C_OFFSET_2 0xFFFF8614   /* was DAT_01009ac0 (word at 0x01009AC0); PC-relative offset: + 0x1009a28 (the pc) = 0x0100203C */
 #define DATA_AT_01001E5C_OFFSET 0xFFFF842C   /* was DAT_01009ac4 (word at 0x01009AC4); PC-relative offset: + 0x1009a30 (the pc) = 0x01001E5C */
-#define INTEGER_MINUS_30712 0xFFFF8808   /* was DAT_01009ac8 (word at 0x01009AC8); integer -30712 */
-#define INTEGER_MINUS_30512 0xFFFF88D0   /* was DAT_01009acc (word at 0x01009ACC); integer -30512 */
+#define DATA_AT_01002248_OFFSET 0xFFFF8808   /* was DAT_01009ac8 (word at 0x01009AC8); PC-relative offset: + 0x1009a40 (the pc) = 0x01002248 */
+#define DATA_AT_01002324_OFFSET_2 0xFFFF88D0   /* was DAT_01009acc (word at 0x01009ACC); PC-relative offset: + 0x1009a54 (the pc) = 0x01002324 */
 #define INTEGER_2788 0x00000AE4   /* was DAT_01009b7c (word at 0x01009B7C); integer 2788 */
 #define INTEGER_MINUS_1300 0xFFFFFAEC   /* was DAT_0100a46c, DAT_0100eeec, DAT_0100fdb4, DAT_010106cc, DAT_01010cc0, DAT_010118f0, DAT_01016684, DAT_01016d80, DAT_0101711c, DAT_01017afc, DAT_0101a378, DAT_0101a510, DAT_0101bd44, DAT_0101cd60, DAT_0101d170, DAT_0101d218, DAT_0101d378, DAT_0101fe50, DAT_0101ff84, DAT_01023e40, DAT_010268b0 (word at 0x0100A46C); integer -1300 */
 #define INTEGER_65535 0x0000FFFF   /* was DAT_0100b188, DAT_0100c798, DAT_0100cef0, DAT_0100dfe8, DAT_01017af8, DAT_0101f3e0, DAT_01021a6c (word at 0x0100B188); integer 65535 */
@@ -1673,8 +1673,8 @@ float64 swv_dsqrt(float64 x);   /* 0x0103E908 */
 #define DATA_AT_010024DC_OFFSET 0xFFFF3BFC   /* was DAT_0100e8fc (word at 0x0100E8FC); PC-relative offset: + 0x100e8e0 (the pc) = 0x010024DC */
 #define DATA_AT_0100203C_OFFSET_3 0xFFFF3664   /* was DAT_0100ea70 (word at 0x0100EA70); PC-relative offset: + 0x100e9d8 (the pc) = 0x0100203C */
 #define DATA_AT_01001E5C_OFFSET_2 0xFFFF347C   /* was DAT_0100ea74 (word at 0x0100EA74); PC-relative offset: + 0x100e9e0 (the pc) = 0x01001E5C */
-#define INTEGER_MINUS_51112 0xFFFF3858   /* was DAT_0100ea78 (word at 0x0100EA78); integer -51112 */
-#define INTEGER_MINUS_50912 0xFFFF3920   /* was DAT_0100ea7c (word at 0x0100EA7C); integer -50912 */
+#define DATA_AT_01002248_OFFSET_2 0xFFFF3858   /* was DAT_0100ea78 (word at 0x0100EA78); PC-relative offset: + 0x100e9f0 (the pc) = 0x01002248 */
+#define DATA_AT_01002324_OFFSET_3 0xFFFF3920   /* was DAT_0100ea7c (word at 0x0100EA7C); PC-relative offset: + 0x100ea04 (the pc) = 0x01002324 */
 #define DATA_AT_01002790_OFFSET_2 0xFFFF3BE8   /* was DAT_0100ebf4 (word at 0x0100EBF4); PC-relative offset: + 0x100eba8 (the pc) = 0x01002790 */
 #define DATA_AT_01002850_OFFSET_2 0xFFFF3BE4   /* was DAT_0100ec9c (word at 0x0100EC9C); PC-relative offset: + 0x100ec6c (the pc) = 0x01002850 */
 #define COLOUR_SCALE_MIN 0xFFFC0000   /* was DAT_0100f02c (word at 0x0100F02C); value 0xFFFC0000 (-262144): swv_ColourScale's lower clamp, -1024.0 in 8.8 */

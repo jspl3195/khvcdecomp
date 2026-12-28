@@ -3999,7 +3999,7 @@ void swvRenderer_ClearBackground(uint8 *renderer,uint8 *background,uint8 *camera
           source = *(uint8 **)(background + 0x20);
           swvDepthImage_ConvertDepth(source,camera);
           *(int32 *)(renderer + 0x9bc) = *(int32 *)(source + 0x4c);
-          buffer = (void *)swvRenderer_DepthBuffer((int)renderer);
+          buffer = swvRenderer_DepthBuffer(renderer);
           thunk_swv_memcpy(buffer,*(void **)(renderer + 0x9bc),(uint32)(height * targetWidth * 2));
           return;
         }
@@ -4169,7 +4169,7 @@ void swvRenderer_ClearBackground(uint8 *renderer,uint8 *background,uint8 *camera
             return;
           }
           graphics = *(uint8 **)(renderer + 4);
-          buffer = (void *)swvRenderer_DepthBuffer((int)renderer);
+          buffer = swvRenderer_DepthBuffer(renderer);
           thunk_swv_memset(buffer,0xff,
                            (uint32)(*(int32 *)(graphics + 0x3c) * *(int32 *)(graphics + 0x40) * 2));
         }
@@ -4179,7 +4179,7 @@ void swvRenderer_ClearBackground(uint8 *renderer,uint8 *background,uint8 *camera
   if (depthClear == 0)
     return;
   graphics = *(uint8 **)(renderer + 4);
-  buffer = (void *)swvRenderer_DepthBuffer((int)renderer);
+  buffer = swvRenderer_DepthBuffer(renderer);
   thunk_swv_memset(buffer,0xff,(uint32)(*(int32 *)(graphics + 0x3c) * *(int32 *)(graphics + 0x40) * 2));
 }
 
@@ -4240,7 +4240,7 @@ void swvRenderer_ClearDepthRect(uint8 *renderer,int32 x,int32 y,int32 width,int3
   uint16 *depth;
   int32 row;
 
-  depth = (uint16 *)swvRenderer_DepthBuffer((int)renderer);
+  depth = swvRenderer_DepthBuffer(renderer);
   depth = depth + *(int32 *)(*(uint8 **)(renderer + 4) + 0x3c) * y + x;
   for (row = 0; row < height; row++) {
     thunk_swv_memset(depth,0xff,(uint32)width << 1);
@@ -7803,7 +7803,7 @@ void swvRenderer_CopyDepthImage(uint8 *renderer,int32 x,int32 y,int32 width,int3
   int32 wrapV;
   uint16 value;
 
-  depth = (uint16 *)swvRenderer_DepthBuffer((int)renderer) + stride * y + x;
+  depth = swvRenderer_DepthBuffer(renderer) + stride * y + x;
   wrapU = (int32)((uint32)imageWidth << 16);
   wrapV = (int32)((uint32)imageHeight << 16);
   for (row = 0; row < height; row++) {
@@ -7964,53 +7964,49 @@ uint8 *swvSection_CreateZlib(void *sink)
 }
 
 /* ==== 0x01009A04  (file offset 0x09A04)  swvPick_NewRecord =========================================== */
-/* GUESS (not yet rewritten): name. Makes the engine's shared pick result record (swvPick_Record keeps
-   it): a RayIntersection (swv_types.h, RayIntersection; 0x4c bytes, swv_New_2): the base tables 0x0100203C
-   / 0x01001E5C, then 0x01002248 / its +8, then the RayIntersection's 0x01002324 / its +8; its fields
-   cleared, +0x30 and +0x48 1.0. Returns the object in r0 (NULL when the allocation fails; Ghidra had made
-   it void, swvPick_Record reads it: r0 is not written after swv_New_2). The same code as
-   swvRayIntersection_New. */
-void swvPick_NewRecord(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* GUESS: name. Makes the engine's shared pick result record (swvPick_Record keeps it): a RayIntersection
+   (swv_types.h, RayIntersection; 0x4c bytes, swv_New_2, r1 0, which it does not read), its constructors
+   inlined: the root table 0x0100203C and 0x01001E5C at +4, +8 cleared; then the Object3D's 0x01002248 and
+   its +8; then the RayIntersection's 0x01002324 and its +8; its fields cleared, +0x30 and +0x48 1.0 (the
+   two pairs at +0x18 / +0x20 in a loop). Returns the object (NULL when the allocation fails; Ghidra had
+   made it void: r0 is not written after swv_New_2). The same code as swvRayIntersection_New. Evidence:
+   0x01009a04 - 0x01009abc (`mov r0, #0x4c` / `bl 0x0102cbe0` / `beq`, the `add r1, pc, r1` / `stm r0, {r1,
+   r2, lr}`, `str r1, [r0]` / `add r1, r1, #8` / `str r1, [r0, #4]` twice, the stores, the loop `str lr,
+   [r2, #0x20]` / `str lr, [r2, #0x18]` / `cmp r1, #2` / `blt`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+uint8 *swvPick_NewRecord(void)
 
 {
-  int *piVar1;
-  int iVar2;
-  int iVar3;
-  
-  piVar1 = (int *)swv_New_2(0x4c);
-  if (piVar1 != (int *)0x0) {
-    iVar3 = DATA_AT_01001E5C_OFFSET + 0x1009a30;
-    *piVar1 = DATA_AT_0100203C_OFFSET_2 + 0x1009a28;
-    piVar1[1] = iVar3;
-    piVar1[2] = 0;
-    iVar3 = INTEGER_MINUS_30712;
-    *piVar1 = INTEGER_MINUS_30712 + 0x1009a40;
-    piVar1[1] = iVar3 + 0x1009a48;
-    iVar3 = INTEGER_MINUS_30512;
-    *piVar1 = INTEGER_MINUS_30512 + 0x1009a54;
-    piVar1[1] = iVar3 + 0x1009a5c;
-    piVar1[3] = 0;
-    piVar1[4] = 0;
-    piVar1[5] = 0;
-    piVar1[10] = 0;
-    piVar1[0xb] = 0;
-    piVar1[0xc] = 0;
-    piVar1[0xd] = 0;
-    piVar1[0xe] = 0;
-    piVar1[0xc] = 0x3f800000;
-    piVar1[0x10] = 0;
-    piVar1[0x11] = 0;
-    piVar1[0x12] = 0x3f800000;
-    piVar1[0xf] = 0;
-    iVar3 = 0;
-    do {
-      piVar1[iVar3 + 8] = 0;
-      iVar2 = iVar3 + 1;
-      piVar1[iVar3 + 6] = 0;
-      iVar3 = iVar2;
-    } while (iVar2 < 2);
+  uint32 *record = (uint32 *)swv_New_2(0x4c);
+  int32 i;
+
+  if (record != NULL) {
+    record[0] = DATA_AT_0100203C_OFFSET_2 + 0x1009a28;
+    record[1] = DATA_AT_01001E5C_OFFSET + 0x1009a30;
+    record[2] = 0;
+    record[0] = DATA_AT_01002248_OFFSET + 0x1009a40;
+    record[1] = DATA_AT_01002248_OFFSET + 0x1009a40 + 8;
+    record[0] = DATA_AT_01002324_OFFSET_2 + 0x1009a54;
+    record[1] = DATA_AT_01002324_OFFSET_2 + 0x1009a54 + 8;
+    record[3] = 0;
+    record[4] = 0;
+    record[5] = 0;
+    record[10] = 0;
+    record[11] = 0;
+    record[12] = 0;
+    record[13] = 0;
+    record[14] = 0;
+    record[12] = 0x3f800000;
+    record[16] = 0;
+    record[17] = 0;
+    record[18] = 0x3f800000;
+    record[15] = 0;
+    for (i = 0; i < 2; i++) {
+      record[8 + i] = 0;
+      record[6 + i] = 0;
+    }
   }
-  return;
+  return (uint8 *)record;
 }
 
 /* ==== 0x01009AD0  (file offset 0x09AD0)  swvRenderer_New ============================================= */
@@ -11155,52 +11151,47 @@ uint8 *swvCompositingMode_New(void)
 }
 
 /* ==== 0x0100E9B4  (file offset 0x0E9B4)  swvRayIntersection_New ====================================== */
-/* GUESS (not yet rewritten): name. A new RayIntersection (swv_types.h, RayIntersection; 0x4c bytes,
-   swv_New_2; SWVT_RAYINTERSECTION): the base tables 0x0100203C / 0x01001E5C, then 0x01002248 / its +8,
-   then 0x01002324 / its +8; its fields cleared, +0x30 and +0x48 1.0. Returns the object in r0 (NULL when
-   the allocation fails; Ghidra had made it void). Nothing calls it directly (GUESS: the class factory's).
-   The same code as swvPick_NewRecord. */
-void swvRayIntersection_New(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* GUESS: name. A new RayIntersection (swv_types.h, RayIntersection; 0x4c bytes, swv_New_2, r1 0, which it
+   does not read; SWVT_RAYINTERSECTION), its constructors inlined: the root table 0x0100203C and 0x01001E5C
+   at +4, +8 cleared; then the Object3D's 0x01002248 and its +8; then the RayIntersection's 0x01002324 and
+   its +8; its fields cleared, +0x30 and +0x48 1.0 (the two pairs at +0x18 / +0x20 in a loop). Returns the
+   object (NULL when the allocation fails; Ghidra had made it void). Nothing calls it directly (GUESS: the
+   class factory's). The same code as swvPick_NewRecord. Evidence: 0x0100e9b4 - 0x0100ea6c (as 0x01009a04 -
+   0x01009abc). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
+   the others of its round, the same. */
+uint8 *swvRayIntersection_New(void)
 
 {
-  int *piVar1;
-  int iVar2;
-  int iVar3;
-  
-  piVar1 = (int *)swv_New_2(0x4c);
-  if (piVar1 != (int *)0x0) {
-    iVar3 = DATA_AT_01001E5C_OFFSET_2 + 0x100e9e0;
-    *piVar1 = DATA_AT_0100203C_OFFSET_3 + 0x100e9d8;
-    piVar1[1] = iVar3;
-    piVar1[2] = 0;
-    iVar3 = INTEGER_MINUS_51112;
-    *piVar1 = INTEGER_MINUS_51112 + 0x100e9f0;
-    piVar1[1] = iVar3 + 0x100e9f8;
-    iVar3 = INTEGER_MINUS_50912;
-    *piVar1 = INTEGER_MINUS_50912 + 0x100ea04;
-    piVar1[1] = iVar3 + 0x100ea0c;
-    piVar1[3] = 0;
-    piVar1[4] = 0;
-    piVar1[5] = 0;
-    piVar1[10] = 0;
-    piVar1[0xb] = 0;
-    piVar1[0xc] = 0;
-    piVar1[0xd] = 0;
-    piVar1[0xe] = 0;
-    piVar1[0xc] = 0x3f800000;
-    piVar1[0x10] = 0;
-    piVar1[0x11] = 0;
-    piVar1[0x12] = 0x3f800000;
-    piVar1[0xf] = 0;
-    iVar3 = 0;
-    do {
-      piVar1[iVar3 + 8] = 0;
-      iVar2 = iVar3 + 1;
-      piVar1[iVar3 + 6] = 0;
-      iVar3 = iVar2;
-    } while (iVar2 < 2);
+  uint32 *record = (uint32 *)swv_New_2(0x4c);
+  int32 i;
+
+  if (record != NULL) {
+    record[0] = DATA_AT_0100203C_OFFSET_3 + 0x100e9d8;
+    record[1] = DATA_AT_01001E5C_OFFSET_2 + 0x100e9e0;
+    record[2] = 0;
+    record[0] = DATA_AT_01002248_OFFSET_2 + 0x100e9f0;
+    record[1] = DATA_AT_01002248_OFFSET_2 + 0x100e9f0 + 8;
+    record[0] = DATA_AT_01002324_OFFSET_3 + 0x100ea04;
+    record[1] = DATA_AT_01002324_OFFSET_3 + 0x100ea04 + 8;
+    record[3] = 0;
+    record[4] = 0;
+    record[5] = 0;
+    record[10] = 0;
+    record[11] = 0;
+    record[12] = 0;
+    record[13] = 0;
+    record[14] = 0;
+    record[12] = 0x3f800000;
+    record[16] = 0;
+    record[17] = 0;
+    record[18] = 0x3f800000;
+    record[15] = 0;
+    for (i = 0; i < 2; i++) {
+      record[8 + i] = 0;
+      record[6 + i] = 0;
+    }
   }
-  return;
+  return (uint8 *)record;
 }
 
 /* ==== 0x0100EA80  (file offset 0x0EA80)  swvKeyframeSequence_New ===================================== */
@@ -12243,24 +12234,24 @@ uint8 *swv_ErrorFrames(void)
 }
 
 /* ==== 0x0100F7E0  (file offset 0x0F7E0)  swvPick_Record ============================================== */
-/* GUESS (not yet rewritten): name. The engine's shared pick result record, a RayIntersection kept in
-   the engine globals (swv_EngineState, +0x30), made on first use (swvPick_NewRecord). The Group.pick forms
-   fill it (swvGroup_PickRayValue, swvGroup_PickCameraValue: +0xc the intersected node, +0x14 the
-   distance) and copy it to the caller's RayIntersection on a hit (swvRayIntersection_Assign). */
-undefined4 swvPick_Record(void)
+/* GUESS: name. The engine's shared pick result record, a RayIntersection kept in the engine globals
+   (swv_EngineState, +0x30), made on first use (swvPick_NewRecord). The Group.pick forms fill it
+   (swvGroup_PickRayValue, swvGroup_PickCameraValue: +0xc the intersected node, +0x14 the distance) and
+   copy it to the caller's RayIntersection on a hit (swvRayIntersection_Assign). Evidence: 0x0100f7e0 -
+   0x0100f80c (`bl 0x0102ecec` / `ldr r0, [r0, #0x30]` / `bne`, `bl 0x01009a04` / `mov r4, r0` / `bl
+   0x0102ecec` / `str r4, [r0, #0x30]`, `bl 0x0102ecec` / `ldr r0, [r0, #0x30]`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
+   */
+uint8 *swvPick_Record(void)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  
-  iVar1 = swv_EngineState();
-  if (*(int *)(iVar1 + 0x30) == 0) {
-    uVar2 = swvPick_NewRecord();
-    iVar1 = swv_EngineState();
-    *(undefined4 *)(iVar1 + 0x30) = uVar2;
+  uint8 *record;
+
+  if (*(uint8 **)(swv_EngineState() + 0x30) == NULL) {
+    record = swvPick_NewRecord();
+    *(uint8 **)(swv_EngineState() + 0x30) = record;
   }
-  iVar1 = swv_EngineState();
-  return *(undefined4 *)(iVar1 + 0x30);
+  return *(uint8 **)(swv_EngineState() + 0x30);
 }
 
 /* ==== 0x0100F810  (file offset 0x0F810)  swvAlignment_Trackers ======================================= */
@@ -17780,7 +17771,7 @@ int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const 
 {
   uint32 end[3];
   uint8 *state;
-  uint32 record;
+  uint8 *record;
   int32 hit;
 
   if ((swv_fcmp_b(direction[0] & 0x7fffffff,WORD_HEXADECIMAL_377BA882),
@@ -17800,8 +17791,8 @@ int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const 
   end[2] = swv_fadd(direction[2],origin[2]);
   swv_Vec3Copy((undefined4 *)(state + 0x24),end);
   record = swvPick_Record();
-  *(uint32 *)(state + 0x34) = record;
-  swvRayIntersection_SetIntersected((uint8 *)record,NULL);
+  *(uint8 **)(state + 0x34) = record;
+  swvRayIntersection_SetIntersected(record,NULL);
   *(uint32 *)(*(uint8 **)(state + 0x34) + 0x14) = WORD_HEXADECIMAL_7F7FFFFF;
   swvRayIntersection_SetRay(*(uint8 **)(state + 0x34),origin,direction);
   swvPicker_PickNode(group + 0x88,state,group);
@@ -17885,7 +17876,7 @@ int32 swvGroup_PickCameraValue(uint8 *group,int32 scope,uint32 x,uint32 y,uint8 
   swvNode_TransformTo(camera,group,transform);
   swv_Matrix4Classify(transform);
   swvPicker_TransformSegment(picker,state,transform);
-  *(uint32 *)(state + 0x34) = swvPick_Record();
+  *(uint8 **)(state + 0x34) = swvPick_Record();
   swvRayIntersection_SetIntersected(*(uint8 **)(state + 0x34),NULL);
   *(uint32 *)(*(uint8 **)(state + 0x34) + 0x14) = 0x7f7fffff;
   direction[0] = swv_frsb(nearPoint[0],farPoint[0]);
@@ -27316,7 +27307,7 @@ void swvRenderer_BindGraphics3D(uint8 *renderer,uint8 *graphics)
   else
     swvArray_SetCount((uint8 *)(renderer + 0x9ac),0);
   depthBufferFlag = *(int32 *)(*(uint8 **)(renderer + 4) + 0x9c);
-  depthBuffer = (uint16 *)swvRenderer_DepthBuffer((int)renderer);
+  depthBuffer = swvRenderer_DepthBuffer(renderer);
   graphics = *(uint8 **)(renderer + 4);
   swvRaster_SetTarget(*(uint8 **)(renderer + 8),*(uint16 **)(graphics + 0x44),width,height,
                       *(int32 *)(graphics + 0x1c),depthBuffer,depthBufferFlag);
@@ -44417,35 +44408,24 @@ int32 swvObject3D_SetUserParameter(ISwerveObject *po,int32 id,int32 length,const
 }
 
 /* ==== 0x01035388  (file offset 0x35388)  swvRenderer_DepthBuffer ===================================== */
-/* GUESS: name (not yet rewritten). The renderer's depth buffer: the bound Graphics3D's (+4) own (+0x90,
-   the target image's +0x4c when the image's vtable +0x2c gives 0x18, DepthImage; GUESS) when there is one,
-   else the renderer's depth buffer array's items (+0x9b0) when its count (+0x9b4) is not 0, else NULL.
-   Callers: swvRenderer_BindGraphics3D (for swvRaster_SetTarget), the Background clear
-   swvRenderer_ClearBackground (it sets the buffer to 0xffff), swvRenderer_ClearDepthRect and
-   swvRenderer_CopyDepthImage (Ghidra gives some calls phantom arguments: it takes r0 only). Evidence:
+/* GUESS: name. The renderer's depth buffer: the bound Graphics3D's (+4) own (+0x90, the target image's
+   +0x4c when the image's vtable +0x2c gives 0x18, DepthImage; GUESS) when there is one, else the
+   renderer's depth buffer array's items (+0x9b0) when its count (+0x9b4) is not 0, else NULL. Callers:
+   swvRenderer_BindGraphics3D (for swvRaster_SetTarget), the Background clear swvRenderer_ClearBackground
+   (it sets the buffer to 0xffff), swvRenderer_ClearDepthRect and swvRenderer_CopyDepthImage. Evidence:
    0x01035388 - 0x010353b0 (`ldr r1, [r0, #4]` / `ldrne r1, [r1, #0x90]` / `cmpne r1, #0` / `movne r0, r1`
-   / `bxne lr`, `ldr r1, [r0, #0x9b4]` / `ldrne r0, [r0, #0x9b0]` / `moveq r0, #0`). */
-int swvRenderer_DepthBuffer(int param_1)
+   / `bxne lr`, `ldr r1, [r0, #0x9b4]` / `ldrne r0, [r0, #0x9b0]` / `moveq r0, #0`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
+   */
+uint16 *swvRenderer_DepthBuffer(const uint8 *renderer)
 
 {
-  int iVar1;
-  int iVar2;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  iVar2 = 0;
-  if (iVar1 != 0) {
-    iVar2 = *(int *)(iVar1 + 0x90);
-  }
-  if (iVar1 == 0 || iVar2 == 0) {
-    if (*(int *)(param_1 + 0x9b4) == 0) {
-      iVar2 = 0;
-    }
-    else {
-      iVar2 = *(int *)(param_1 + 0x9b0);
-    }
-    return iVar2;
-  }
-  return iVar2;
+  const uint8 *graphics = *(uint8 * const *)(renderer + 4);
+  uint16 *buffer = graphics != NULL ? *(uint16 * const *)(graphics + 0x90) : NULL;
+
+  if (buffer == NULL)
+    buffer = *(const int32 *)(renderer + 0x9b4) != 0 ? *(uint16 * const *)(renderer + 0x9b0) : NULL;
+  return buffer;
 }
 
 /* ==== 0x010353B4  (file offset 0x353B4)  png_calculate_crc =========================================== */
