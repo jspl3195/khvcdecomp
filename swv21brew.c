@@ -1738,51 +1738,45 @@ int32 swvGraphics3D_AddLightValue(uint8 *graphics,uint8 *light,const uint8 *tran
 }
 
 /* ==== 0x01002EF8  (file offset 0x02EF8)  swvMorphingMesh_AddWeighted ================================= */
-/* GUESS (not yet rewritten): name. Adds the VertexArray param_2's param_3 components, weighted by param_4
-   (a float), into the MorphingMesh param_1's work buffer (+0xb8, a word each): each component (bytes or
-   16-bit words, param_6) offset by param_5 and wrapped to its size, scaled (<< 8), times the weight, less
-   the weight times the offset, made an integer. */
-void swvMorphingMesh_AddWeighted(int param_1,int param_2,int param_3,undefined4 param_4,int param_5,
-                                 int param_6)
+/* GUESS: name. Adds count components of the VertexArray array (its items +0x2c, bytes or 16-bit words by
+   componentSize), weighted by weight (a float), into the MorphingMesh mesh's work buffer (+0xb8, an int32
+   each, x.8 fixed point): each component, offset by offset and wrapped to its size, scaled (<< 8), times
+   the weight and made an integer, less the offset scaled the same way, added to the sum (all soft-float:
+   swv_fflt, swv_fmul, swv_ffix, swv_fsub, swv_fadd). Called by swvMorphingMesh_BlendAttribute. The word
+   case's `bic r0, r0, #0xff0000` / `lsl #8` keeps the low 16 bits (bits 24 - 31 are shifted out). r0 is
+   left the last sum: void. Evidence: 0x01002ef8 - 0x01003008 (`ldr r5, [r0, #0xb8]`, `lsl r0, r6, #8` /
+   `bl 0x0103f500` / `bl 0x0103f604` / `bl 0x0103f490` / `bl 0x0103f500`, `ldr r0, [sl, #0x2c]`, `cmp r4,
+   #1`, each loop `ldr r0, [r5, r4, lsl #2]` / `bl 0x0103f500` first, then `ldrb` (`add r0, r0, r6` / `lsl
+   #0x18` / `lsr #0x10`) or `ldrsh` (`bic r0, r0, #0xff0000` / `lsl #8`), `bl 0x0103f500` / `bl 0x0103f604`
+   / `bl 0x0103f490` / `bl 0x0103f500` / `bl 0x0103f064` / `bl 0x0103eee8` / `bl 0x0103f490` / `str r0,
+   [r5, r4, lsl #2]`). Verified against the binary under emulation (unicorn, the soft-float routines
+   compiled, the other callees stubbed): 3,000 cases with the other of its round, the same. */
+void swvMorphingMesh_AddWeighted(uint8 *mesh,const uint8 *array,int32 count,uint32 weight,int32 offset,
+                                 int32 componentSize)
 
 {
-  byte bVar1;
-  short sVar2;
-  undefined4 uVar3;
-  int iVar4;
-  undefined4 uVar5;
-  undefined4 uVar6;
-  int iVar7;
-  int iVar8;
-  
-  iVar8 = *(int *)(param_1 + 0xb8);
-  uVar3 = swv_fflt(param_5 << 8);
-  uVar3 = swv_fflt(swv_ffix(swv_fmul(uVar3,param_4)));   /* Ghidra had dropped the arguments */
-  iVar4 = *(int *)(param_2 + 0x2c);
-  iVar7 = 0;
-  if (param_6 == 1) {
-    for (; iVar7 < param_3; iVar7 = iVar7 + 1) {
-      bVar1 = *(byte *)(iVar4 + iVar7);
-      uVar5 = swv_fflt(*(undefined4 *)(iVar8 + iVar7 * 4));
-      uVar6 = swv_fflt(((uint)bVar1 + param_5 & 0xff) << 8);
-      uVar6 = swv_fflt(swv_ffix(swv_fmul(uVar6,param_4)));   /* Ghidra had dropped the arguments */
-      uVar6 = swv_fsub(uVar6,uVar3);
-      uVar5 = swv_ffix(swv_fadd(uVar6,uVar5));   /* Ghidra had dropped the arguments */
-      *(undefined4 *)(iVar8 + iVar7 * 4) = uVar5;
+  int32 *sums = *(int32 **)(mesh + 0xb8);
+  uint32 base = swv_fflt(swv_ffix(swv_fmul(swv_fflt(offset << 8),weight)));
+  const uint8 *data = *(const uint8 * const *)(array + 0x2c);
+  int32 component;
+  uint32 sum;
+  uint32 term;
+  int32 i;
+
+  if (componentSize == 1)
+    for (i = 0; i < count; i++) {
+      sum = swv_fflt(sums[i]);
+      component = (int32)(((uint32)data[i] + offset & 0xff) << 8);
+      term = swv_fflt(swv_ffix(swv_fmul(swv_fflt(component),weight)));
+      sums[i] = swv_ffix(swv_fadd(swv_fsub(term,base),sum));
     }
-  }
-  else {
-    for (; iVar7 < param_3; iVar7 = iVar7 + 1) {
-      sVar2 = *(short *)(iVar4 + iVar7 * 2);
-      uVar5 = swv_fflt(*(undefined4 *)(iVar8 + iVar7 * 4));
-      uVar6 = swv_fflt((sVar2 + param_5 & 0xff00ffffU) << 8);
-      uVar6 = swv_fflt(swv_ffix(swv_fmul(uVar6,param_4)));   /* Ghidra had dropped the arguments */
-      uVar6 = swv_fsub(uVar6,uVar3);
-      uVar5 = swv_ffix(swv_fadd(uVar6,uVar5));   /* Ghidra had dropped the arguments */
-      *(undefined4 *)(iVar8 + iVar7 * 4) = uVar5;
+  else
+    for (i = 0; i < count; i++) {
+      sum = swv_fflt(sums[i]);
+      component = (int32)(((uint32)(((const int16 *)data)[i] + offset) & 0xffff) << 8);
+      term = swv_fflt(swv_ffix(swv_fmul(swv_fflt(component),weight)));
+      sums[i] = swv_ffix(swv_fadd(swv_fsub(term,base),sum));
     }
-  }
-  return;
 }
 
 /* ==== 0x0100300C  (file offset 0x0300C)  swvRenderer_AddRenderItem =================================== */
@@ -12445,104 +12439,93 @@ uint32 swv_Matrix4ScaleBound(const uint32 *matrix)
 }
 
 /* ==== 0x0100FB34  (file offset 0x0FB34)  swvMorphingMesh_BlendAttribute ============================== */
-/* GUESS (not yet rewritten): name. A MorphingMesh's blend of one vertex attribute (param_2, as
-   swvVertexBuffer_Array numbers them): the base VertexBuffer's array (+0x88) and each morph target's
-   (+0xc8, +0xcc of them); with no base array every target must have none, else error -1300; otherwise each
-   must match the base's component size (+0x24), components (+0x20) and vertex count (+0x1c), else error
-   -1300, and is added, weighted (+0xd8 the weights), into the work buffer (+0xb4 / +0xb8) by
-   swvMorphingMesh_AddWeighted, the base last with weight 1 - their sum (JSR-184 1.1, MorphingMesh: R = B +
+/* GUESS: name. A MorphingMesh's blend of one vertex attribute (as swvVertexBuffer_Array numbers them): the
+   base VertexBuffer's array (+0x88) and each morph target's (+0xc8, +0xcc of them). With no base array
+   every target must have none, else error -1300; NULL is returned. With no targets, or none for the first
+   target, the base array is returned. Otherwise the work buffer (+0xb4, its items +0xb8) is sized to the
+   base's vertices * components (+0x1c, +0x20) and cleared; each target of a weight (+0xd8) not 0 must have
+   the array and match the base's component size (+0x24), components and vertex count, else error -1300,
+   and (unless it is the base array itself) is added, weighted, by swvMorphingMesh_AddWeighted, the weights
+   summed; the base last with weight 1 - their sum when that is not 1 (JSR-184 1.1, MorphingMesh: R = B +
    sum wi (Ti - B), the same; its targets' rules, the same arrays, vertex counts, components and component
-   sizes, are the -1300 checks); the sums (x.8) rounded into the morphed VertexBuffer's array for the
-   attribute (+0xb0; a new VertexArray, swvVertexArray_Construct, when it has none) by
-   swvVertexArray_SetFixed, saturated for the colours (attribute 1). Returns that array. */
-int swvMorphingMesh_BlendAttribute(int param_1,int param_2)
+   sizes, are the -1300 checks). The components are offset by half their range (1 << (8 * size - 1)) except
+   for the colours (attribute 1), which are unsigned. The sums (x.8) go into the morphed VertexBuffer's
+   array for the attribute (+0xb0; a new VertexArray, swv_New_2 / swvVertexArray_Construct /
+   swvVertexArray_InitValue, held in a cleanup holder, when it has none) by swvVertexArray_SetFixed,
+   saturated for the colours. Returns that array. Evidence: 0x0100fb34 - 0x0100fdb0 (`ldr r0, [r0, #0x88]`
+   / `bl 0x01010f60` / `movs r5, r0` / `beq 0x0100fda0`, the -1300 loop 0x0100fd7c - 0x0100fda8, `ldr r0,
+   [r4, #0xcc]` / `ble`, `ldr r0, [r0]` / `bl 0x01010f60` / `beq`, `mul r0, r1, r0` / `bl 0x01023184` / `bl
+   0x01039df0`, `mvnne r0, #0` / `addne r0, r0, sl, lsl #3` / `lslne r0, r1, r0`, the loop: `bl 0x0103f428`
+   / `beq`, four `blne 0x0102f7e0` (the first `bleq`), `cmp r5, r6` / `beq`, `bl 0x0103eee8` / `bl
+   0x01002ef8`; `mov r1, #0x3f800000` / `bl 0x0103f428` / `beq`, `bl 0x0103f030` / `bl 0x01002ef8`, `ldr
+   r0, [r4, #0xb0]` / `bl 0x01010f60` / `bne`, `mov r0, #0x58` / `bl 0x0102cbe0` / `blne 0x010286dc`, `bl
+   0x0100f8e8` / `bl 0x0101807c`, `ldm r3, {r1, r2, r3}` / `bl 0x01008144`, `bl 0x01038730`, `bl
+   0x0102baf0`, `bl 0x0101fe5c`). Verified against the binary under emulation (unicorn, the soft-float
+   routines compiled, the other callees stubbed): 3,000 cases with the other of its round, the same. */
+uint8 *swvMorphingMesh_BlendAttribute(uint8 *mesh,int32 attribute)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  undefined4 uVar5;
-  undefined4 uVar6;
-  bool bVar7;
-  int local_30;
-  int local_2c;
-  int local_28;
-  
-  iVar1 = (int)swvVertexBuffer_Array(*(uint8 **)(param_1 + 0x88),param_2);   /* Ghidra had dropped it */
-  uVar6 = INTEGER_MINUS_1300;
-  if (iVar1 == 0) {
-    for (iVar3 = 0; iVar3 < *(int *)(param_1 + 0xcc); iVar3 = iVar3 + 1) {
-      iVar4 = (int)swvVertexBuffer_Array((uint8 *)*(undefined4 *)(*(int *)(param_1 + 200) + iVar3 * 4),
-                                         param_2);
-      if (iVar4 != 0) {
-        swv_Throw(uVar6);
+  uint8 *base = swvVertexBuffer_Array(*(uint8 * const *)(mesh + 0x88),attribute);
+  uint8 *target;
+  uint8 *morphed;
+  uint8 *holder;
+  int32 count;
+  int32 componentSize;
+  int32 offset;
+  uint32 weight;
+  uint32 sum;
+  int32 i;
+
+  if (base == NULL) {
+    for (i = 0; i < *(const int32 *)(mesh + 0xcc); i++)
+      if (swvVertexBuffer_Array((*(uint8 * const * const *)(mesh + 0xc8))[i],attribute) != NULL)
+        swv_Throw(INTEGER_MINUS_1300);
+    return base;
+  }
+  if (*(const int32 *)(mesh + 0xcc) <= 0 ||
+      swvVertexBuffer_Array(**(uint8 * const * const *)(mesh + 0xc8),attribute) == NULL)
+    return base;
+  count = *(const int32 *)(base + 0x1c) * *(const int32 *)(base + 0x20);
+  swvArray_SetCount(mesh + 0xb4,count);
+  thunk_swv_memset(*(int32 **)(mesh + 0xb8),0,(uint32)(count << 2));
+  componentSize = *(const int32 *)(base + 0x24);
+  offset = attribute != 1 ? (int32)SHIFT_LEFT(1,componentSize * 8 - 1) : 0;
+  sum = 0;
+  for (i = 0; i < *(const int32 *)(mesh + 0xcc); i++) {
+    weight = (*(const uint32 * const *)(mesh + 0xd8))[i];
+    if ((swv_fcmp_a(weight,0), !FLOAT_EQ(weight,0))) {
+      target = swvVertexBuffer_Array((*(uint8 * const * const *)(mesh + 0xc8))[i],attribute);
+      if (target == NULL)
+        swv_Throw(INTEGER_MINUS_1300);
+      if (*(const int32 *)(target + 0x24) != componentSize)
+        swv_Throw(INTEGER_MINUS_1300);
+      if (*(const int32 *)(target + 0x20) != *(const int32 *)(base + 0x20))
+        swv_Throw(INTEGER_MINUS_1300);
+      if (*(const int32 *)(target + 0x1c) != *(const int32 *)(base + 0x1c))
+        swv_Throw(INTEGER_MINUS_1300);
+      if (base != target) {
+        sum = swv_fadd(sum,weight);
+        swvMorphingMesh_AddWeighted(mesh,target,count,weight,offset,componentSize);
       }
     }
   }
-  else if ((0 < *(int *)(param_1 + 0xcc)) &&
-          (iVar3 = (int)swvVertexBuffer_Array((uint8 *)**(undefined4 **)(param_1 + 200),param_2),
-           iVar3 != 0)) {
-    local_28 = *(int *)(iVar1 + 0x20) * *(int *)(iVar1 + 0x1c);
-    swvArray_SetCount((uint8 *)(param_1 + 0xb4),local_28);
-    thunk_swv_memset(*(undefined4 *)(param_1 + 0xb8),0,local_28 << 2);
-    iVar3 = *(int *)(iVar1 + 0x24);
-    if (param_2 == 1) {
-      local_2c = 0;
+  if ((swv_fcmp_a(sum,0x3f800000), !FLOAT_EQ(sum,0x3f800000)))
+    swvMorphingMesh_AddWeighted(mesh,base,count,swv_frsb(sum,0x3f800000),offset,componentSize);
+  morphed = swvVertexBuffer_Array(*(uint8 * const *)(mesh + 0xb0),attribute);
+  if (morphed == NULL) {
+    holder = (uint8 *)swv_New_2(0x58);
+    if (holder != NULL) {
+      swvVertexArray_Construct(holder);
+      swvCleanupStack_Push(swv_CleanupStack(),(int32)holder);
     }
-    else {
-      local_2c = 1 << (iVar3 * 8 - 1U & 0xff);
-    }
-    uVar6 = 0;
-    for (iVar4 = 0; bVar7 = *(int *)(param_1 + 0xcc) == iVar4,
-        !bVar7 && iVar4 <= *(int *)(param_1 + 0xcc); iVar4 = iVar4 + 1) {
-      uVar5 = *(undefined4 *)(*(int *)(param_1 + 0xd8) + iVar4 * 4);
-      swv_fcmp_a(uVar5,0);
-      if (!bVar7) {
-        iVar2 = (int)swvVertexBuffer_Array((uint8 *)*(undefined4 *)(*(int *)(param_1 + 200) + iVar4 * 4),
-                                           param_2);
-        if (iVar2 == 0) {
-          swv_Throw(INTEGER_MINUS_1300);
-        }
-        if (*(int *)(iVar2 + 0x24) != iVar3) {
-          swv_Throw(INTEGER_MINUS_1300);
-        }
-        if (*(int *)(iVar2 + 0x20) != *(int *)(iVar1 + 0x20)) {
-          swv_Throw(INTEGER_MINUS_1300);
-        }
-        if (*(int *)(iVar2 + 0x1c) != *(int *)(iVar1 + 0x1c)) {
-          swv_Throw(INTEGER_MINUS_1300);
-        }
-        if (iVar1 != iVar2) {
-          uVar6 = swv_fadd(uVar6,uVar5);
-          swvMorphingMesh_AddWeighted(param_1,iVar2,local_28,uVar5,local_2c,iVar3);
-        }
-      }
-    }
-    swv_fcmp_a(uVar6,0x3f800000);
-    if (!bVar7) {
-      uVar6 = swv_frsb(uVar6,0x3f800000);
-      swvMorphingMesh_AddWeighted(param_1,iVar1,local_28,uVar6,local_2c,iVar3);
-    }
-    iVar3 = (int)swvVertexBuffer_Array((uint8 *)*(undefined4 *)(param_1 + 0xb0),param_2);
-    if (iVar3 == 0) {
-      iVar3 = swv_New_2(0x58);
-      local_30 = iVar3;
-      if (iVar3 != 0) {
-        swvVertexArray_Construct((uint8 *)iVar3);
-        uVar6 = (undefined4)swv_CleanupStack();
-        swvCleanupStack_Push((uint8 *)uVar6,iVar3);
-      }
-      swvVertexArray_InitValue((uint8 *)local_30,*(int32 *)(iVar1 + 0x1c),*(int32 *)(iVar1 + 0x20),
-                               *(int32 *)(iVar1 + 0x24));   /* Ghidra had dropped the component size */
-      iVar3 = (int)swvCleanupHolder_Release((uint8 **)&local_30);
-      swvCleanupHolder_Destroy_3((uint8 **)&local_30,0);
-    }
-    swvVertexArray_SetFixed((uint8 *)iVar3,0,*(int32 *)(iVar1 + 0x1c),*(int32 *)(param_1 + 0xbc),
-                            *(const int32 **)(param_1 + 0xb8),param_2 == 1);
-    iVar1 = iVar3;
+    swvVertexArray_InitValue(holder,*(const int32 *)(base + 0x1c),*(const int32 *)(base + 0x20),
+                             *(const int32 *)(base + 0x24));
+    morphed = swvCleanupHolder_Release(&holder);
+    swvCleanupHolder_Destroy_3(&holder,0);
   }
-  return iVar1;
+  swvVertexArray_SetFixed(morphed,0,*(const int32 *)(base + 0x1c),*(const int32 *)(mesh + 0xbc),
+                          *(const int32 * const *)(mesh + 0xb8),attribute == 1);
+  return morphed;
 }
 
 /* ==== 0x0100FDB8  (file offset 0x0FDB8)  swvExternalReference_CopyURI ================================ */
@@ -13036,24 +13019,24 @@ uint8 *swvMorphingMesh_MorphedBuffer(uint8 *mesh)
       *(int32 *)(morphed + 8) += 1;
     }
     swvMorphingMesh_BlendDefaultColor(mesh);
-    positions = (uint8 *)swvMorphingMesh_BlendAttribute((int)mesh,0);
+    positions = swvMorphingMesh_BlendAttribute(mesh,0);
     if (positions != NULL)
       swvCleanupStack_Push(swv_CleanupStack(),(int32)positions);
     swvVertexBuffer_SetPositionsValue(*(uint8 **)(mesh + 0xb0),positions,*(uint32 *)(base + 0x44),3,
                                       (const uint32 *)(base + 0x38));
     swvCleanupHolder_Release(&positions);
-    normals = (uint8 *)swvMorphingMesh_BlendAttribute((int)mesh,2);
+    normals = swvMorphingMesh_BlendAttribute(mesh,2);
     if (normals != NULL)
       swvCleanupStack_Push(swv_CleanupStack(),(int32)normals);
     swvVertexBuffer_SetNormalsValue(*(uint8 **)(mesh + 0xb0),normals);
     swvCleanupHolder_Release(&normals);
-    colors = (uint8 *)swvMorphingMesh_BlendAttribute((int)mesh,1);
+    colors = swvMorphingMesh_BlendAttribute(mesh,1);
     if (colors != NULL)
       swvCleanupStack_Push(swv_CleanupStack(),(int32)colors);
     swvVertexBuffer_SetColorsValue(*(uint8 **)(mesh + 0xb0),colors);
     swvCleanupHolder_Release(&colors);
     for (unit = 0; unit < 2; unit++) {
-      texCoords = (uint8 *)swvMorphingMesh_BlendAttribute((int)mesh,unit + 3);
+      texCoords = swvMorphingMesh_BlendAttribute(mesh,unit + 3);
       if (texCoords != NULL)
         swvCleanupStack_Push(swv_CleanupStack(),(int32)texCoords);
       swvVertexBuffer_SetTexCoordsValue(*(uint8 **)(mesh + 0xb0),(uint32)unit,texCoords,

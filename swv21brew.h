@@ -395,7 +395,7 @@ void swvObject3D_AddAnimationTrackValue(uint8 *object,uint8 *track);   /* 0x0100
 int32 swvSkinnedMesh_FindOrAddBone(uint8 *mesh,uint8 *bone);   /* 0x01002C70 GUESS: name, see swv21brew.c */
 void swvGroup_AddChildValue(uint8 *group,uint8 *child);   /* 0x01002D60 GUESS: name, see swv21brew.c */
 int32 swvGraphics3D_AddLightValue(uint8 *graphics,uint8 *light,const uint8 *transform);   /* 0x01002DFC JSR-184 1.1, see swv21brew.c */
-void swvMorphingMesh_AddWeighted(int param_1,int param_2,int param_3,undefined4 param_4,int param_5,int param_6);   /* 0x01002EF8 GUESS: name, see swv21brew.c */
+void swvMorphingMesh_AddWeighted(uint8 *mesh,const uint8 *array,int32 count,uint32 weight,int32 offset,int32 componentSize);   /* 0x01002EF8 GUESS: name, see swv21brew.c */
 void swvRenderer_AddRenderItem(uint8 *renderer,uint8 *node,int32 submesh,int32 blended,int32 layer,int32 *depth);   /* 0x0100300C GUESS: name, see swv21brew.c */
 void swvAlignmentTracker_AddNode(uint8 *tracker,uint8 *node);   /* 0x010031A0 GUESS: name, see swv21brew.c */
 void swvSkinnedMesh_AddTransformValue(uint8 *mesh,uint8 *bone,int32 weight,int32 firstVertex,int32 numVertices);   /* 0x01003234 GUESS: name, see swv21brew.c */
@@ -603,7 +603,7 @@ uint32 *swvNode_WorldMatrix(uint8 *node);   /* 0x0100F950 GUESS: name, see swv21
 uint32 *swvCamera_UpdatedProjectionMatrix(uint8 *camera);   /* 0x0100F9E4 GUESS: name, see swv21brew.c */
 int32 swvVertexArray_UpdateBounds(uint8 *array);   /* 0x0100F9F8 GUESS: name, see swv21brew.c */
 uint32 swv_Matrix4ScaleBound(const uint32 *matrix);   /* 0x0100FAC0 GUESS: name, see swv21brew.c */
-int swvMorphingMesh_BlendAttribute(int param_1,int param_2);   /* 0x0100FB34 GUESS: name, see swv21brew.c */
+uint8 * swvMorphingMesh_BlendAttribute(uint8 *mesh,int32 attribute);   /* 0x0100FB34 GUESS: name, see swv21brew.c */
 int32 swvExternalReference_CopyURI(const uint8 *reference,int32 size,uint8 *buffer);   /* 0x0100FDB8 no Ghidra function; GUESS: name, see swv21brew.c */
 int32 *swvVertexStage_Normal(uint8 *stage,int32 index);   /* 0x0100FDEC GUESS: name, see swv21brew.c */
 int swvSkinnedMesh_BoneSetMatrix(int param_1,int param_2);   /* 0x0100FE8C GUESS: name, see swv21brew.c */
