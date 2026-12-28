@@ -546,11 +546,11 @@ float64 math_sin(float64 x)
    a floating-point exception. The same as kh.mod's math_sqrt (0x001009B8; kh_mod.c), compiled a little
    differently (the same calls in the same order), from which this rewrite is taken. Ghidra had read r2:r3
    as two more parameters and returned r0 only. Called by swvNode_AlignOne, swvQuaternion_Exp,
-   swv_QuaternionToAngleAxis, swvLightEntry_Set, swv_Vec3Length, FUN_0101a89c, swv_QuaternionSlerp,
-   swv_QuaternionLogDifference and swv_QuaternionFromMatrix. Verified against the binary under emulation
-   (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap float_raise_exception stubbed): 100,000 cases
-   (special values, the status words, edge and random arguments), the result, the status word, errno and
-   the calls the same, 0 mismatches. */
+   swv_QuaternionToAngleAxis, swvLightEntry_Set, swv_Vec3Length, swvRenderer_DrawSprite3D,
+   swv_QuaternionSlerp, swv_QuaternionLogDifference and swv_QuaternionFromMatrix. Verified against the
+   binary under emulation (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap float_raise_exception
+   stubbed): 100,000 cases (special values, the status words, edge and random arguments), the result, the
+   status word, errno and the calls the same, 0 mismatches. */
 float64 math_sqrt(float64 x)
 
 {
@@ -3447,7 +3447,7 @@ uint8 *swvNode_TransformTo(uint8 *node,uint8 *target,uint32 *matrix)
    |width| and y + |height|, the scales 1.0 / width and 1.0 / height (swv_SafeDivide64 of the 64-bit
    0x10000, the literal at 0x01004b4c); *s0 / *s1 the left and right edge times the x scale, swapped when
    the width is not positive, *t0 / *t1 the top and bottom times the y scale, swapped when the height is
-   not positive. swvSprite3D_Pick and FUN_0101a89c (its draw) call it. Both callers had
+   not positive. swvSprite3D_Pick and swvRenderer_DrawSprite3D (its draw) call it. Both callers had
    lost the fifth argument in Ghidra's listing (`str r3, [sp]`, the stack word: sp + 0x10, local_d0, and sp
    + 0x3c, puVar22 + 0xf). Evidence: 0x01004a68 - 0x01004b48 (`ldr r0, [r0, #0x98]` / `ldr r2, [r1, #0x28]`
    / `blx r1`, `ldr r2, [r1, #0x24]` / `blx r1`, `ldm r6, {r1, r5, r6}` / `suble r8, r5, r1` / `addgt r8,
@@ -9395,15 +9395,15 @@ void swv_SpanFillGouraud(uint8 *raster)
 }
 
 /* ==== 0x0100B280  (file offset 0x0B280)  swv_RasterQuadBlit ========================================== */
-/* GUESS: name. swv_RasterQuad's fast path for a screen-aligned quad (a Sprite3D, FUN_0101a89c) with one
-   palettised texture: returns 0, drawing nothing, unless exactly one texture unit is in use (its format,
-   +0x158 / +0x18c, not 0x5f), its blending is REPLACE (0xe4) with an RGB or RGBA image (99 / 100) and
-   palette indices (+0x30 of the unit), the compositing is REPLACE (0x44), colour write is on and fog off
-   (flags template +0x28c: 1, 0x200), alpha write (0x800) only without an alpha buffer (+0x260), and depth
-   test and write (0x20, 0x40) both on or both off; then returns 1. The quad is vertex0 (x, y in 28.4 fixed
-   point: the first column and row rounded up), vertex1 (below it: the height) and vertex2 (beside it: the
-   width); nothing is drawn for no rows or columns. Each pixel is the palette (unit +0x28) colour of the
-   texel's index (+0x30, width +0x1c), with RGBA drawn only where its alpha (+0x2c) >= the threshold
+/* GUESS: name. swv_RasterQuad's fast path for a screen-aligned quad (a Sprite3D, swvRenderer_DrawSprite3D)
+   with one palettised texture: returns 0, drawing nothing, unless exactly one texture unit is in use (its
+   format, +0x158 / +0x18c, not 0x5f), its blending is REPLACE (0xe4) with an RGB or RGBA image (99 / 100)
+   and palette indices (+0x30 of the unit), the compositing is REPLACE (0x44), colour write is on and fog
+   off (flags template +0x28c: 1, 0x200), alpha write (0x800) only without an alpha buffer (+0x260), and
+   depth test and write (0x20, 0x40) both on or both off; then returns 1. The quad is vertex0 (x, y in 28.4
+   fixed point: the first column and row rounded up), vertex1 (below it: the height) and vertex2 (beside
+   it: the width); nothing is drawn for no rows or columns. Each pixel is the palette (unit +0x28) colour
+   of the texel's index (+0x30, width +0x1c), with RGBA drawn only where its alpha (+0x2c) >= the threshold
    (+0x25c) and with depth only where the depth buffer (+0x2a0, a row +0x280 pixels) >= vertex0's z >> 12
    (16 bits; then written). The texture coordinates are unit 0's of the vertices (+0x1c, +0x20), times the
    image width / height (16.16). Scaled (the Sprite3D's isScaled; JSR-184 1.1, Sprite3D) steps them by the
@@ -9528,13 +9528,13 @@ int32 swv_RasterQuadBlit(uint8 *raster,int32 scaled)
    Sprite3D's scaled flag, which this function only passes on in r1; Ghidra had dropped it); otherwise as
    two triangles, vertex0 vertex1 vertex2 and then vertex2 vertex1 vertex3 (swv_RasterTriangleSetup on the
    vertices kept on the stack). No return value (r0 is swv_RasterQuadBlit's, or what
-   swv_RasterTriangleSetup leaves). Called by FUN_0101a89c (the renderer's vtable +0x30, a Sprite3D).
-   Evidence: 0x0100bae0 - 0x0100bb64 (`ldr r0, [sp, #0x18]` / `ldr ip, [sp, #0x1c]` / `str r0, [r4,
-   #0x298]` / `str ip, [r4, #0x29c]` / `str r2, [r4, #0x290]` / `str r3, [r4, #0x294]`, `bl 0x0100b280` /
-   `popne`, the copy loop 0x0100bb20 - 0x0100bb34, `bl 0x0100cf00`, `ldr r0, [sp, #8]` / `[sp, #4]` / `[sp,
-   #0xc]` to +0x290 / +0x294 / +0x298, `bl 0x0100cf00`); swv_RasterQuadBlit reads r1 (`cmp r1, #0` at
-   0x0100b3ec) before writing it. Verified against the binary under emulation (unicorn, callees stubbed):
-   3,000 cases, the same. */
+   swv_RasterTriangleSetup leaves). Called by swvRenderer_DrawSprite3D (the renderer's vtable +0x30, a
+   Sprite3D). Evidence: 0x0100bae0 - 0x0100bb64 (`ldr r0, [sp, #0x18]` / `ldr ip, [sp, #0x1c]` / `str r0,
+   [r4, #0x298]` / `str ip, [r4, #0x29c]` / `str r2, [r4, #0x290]` / `str r3, [r4, #0x294]`, `bl
+   0x0100b280` / `popne`, the copy loop 0x0100bb20 - 0x0100bb34, `bl 0x0100cf00`, `ldr r0, [sp, #8]` /
+   `[sp, #4]` / `[sp, #0xc]` to +0x290 / +0x294 / +0x298, `bl 0x0100cf00`); swv_RasterQuadBlit reads r1
+   (`cmp r1, #0` at 0x0100b3ec) before writing it. Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
 void swv_RasterQuad(uint8 *raster,int32 scaled,uint8 *vertex0,uint8 *vertex1,uint8 *vertex2,
                     uint8 *vertex3)
 
@@ -15162,25 +15162,25 @@ uint8 *swvEngineState_InitErrorHandling(void)
 
 /* ==== 0x010127FC  (file offset 0x127FC)  swvVertexStage_SetClipTransform ============================= */
 /* GUESS: name. Binds positions and a clip-space matrix to a vertex stage (swvRenderer_PrepareVertices'
-   first stage, and FUN_0101a89c's). A vertex stage (0x114 bytes; the renderer has them at +0x408, +0x51c
-   and +0x630, reset by swvVertexStage_Reset): +4 the VertexArray of positions, +8 the float matrix, +0x94
-   / +0xb4 / +0xd4 the items of its dynamic arrays +0x90 (12-byte transformed vectors), +0xb0 (words,
-   GUESS: w) and +0xd0 (a done byte per vertex), +0xe4 the fixed-point matrices (0x50 bytes each, one per
-   bone set), +0xf0 the SkinnedMesh or NULL, +0xf4 the positions' scale and +0xf8 .. +0x100 their bias. The
-   bind is skipped when nothing changed: the same VertexArray (its +0x38 0, GUESS: not edited since), each
-   bias component within 1.5e-5 of the kept one (swv_frsb, the absolute value, swv_fcmp_c, written with
-   common.h's FLOAT_LE), the same scale (swv_fcmp_a, FLOAT_EQ) and the same matrix (swv_Matrix4Equal).
-   Otherwise the array, the matrix (swv_Matrix4Assign), the bias and the scale are kept (only when no
-   visible flag is asked for; with one the bind always happens) and swvVertexStage_BuildMatrices makes the
-   stage's fixed-point matrices (its third argument whether the flag is asked for); its value goes to
-   *visible. Returns nothing: the binary's r0 is a leftover (swv_Matrix4Equal's or
-   swvVertexStage_BuildMatrices's value). Evidence: 0x010127fc - 0x01012900 (`ldr r6, [sp, #0x2c]` / `cmp
-   r6, #0` / `bne`, `ldr r0, [r4, #4]` / `cmp r0, r7` / `ldreq r0, [r7, #0x38]` / `cmpeq r0, #0`, three `bl
-   0x0103f030` / `bic r0, r0, #0x80000000` / `bl 0x0103f59c` / `bhi`, `blls 0x0103f428` / `bne`, `bl
-   0x0102c670` / `popne`, `str r7, [r4, #4]` / `bl 0x01027acc`, the four stores, `movs r2, r6` / `movne r2,
-   #1` / `bl 0x0100a470` / `strne r0, [r6]`). Verified against the binary under emulation (unicorn, every
-   callee stubbed): 8,000 cases (the four stage functions, in three runs, one set up to reach the skipped
-   bind), every call, its arguments and the stores the same, 0 mismatches. */
+   first stage, and swvRenderer_DrawSprite3D's). A vertex stage (0x114 bytes; the renderer has them at
+   +0x408, +0x51c and +0x630, reset by swvVertexStage_Reset): +4 the VertexArray of positions, +8 the float
+   matrix, +0x94 / +0xb4 / +0xd4 the items of its dynamic arrays +0x90 (12-byte transformed vectors), +0xb0
+   (words, GUESS: w) and +0xd0 (a done byte per vertex), +0xe4 the fixed-point matrices (0x50 bytes each,
+   one per bone set), +0xf0 the SkinnedMesh or NULL, +0xf4 the positions' scale and +0xf8 .. +0x100 their
+   bias. The bind is skipped when nothing changed: the same VertexArray (its +0x38 0, GUESS: not edited
+   since), each bias component within 1.5e-5 of the kept one (swv_frsb, the absolute value, swv_fcmp_c,
+   written with common.h's FLOAT_LE), the same scale (swv_fcmp_a, FLOAT_EQ) and the same matrix
+   (swv_Matrix4Equal). Otherwise the array, the matrix (swv_Matrix4Assign), the bias and the scale are kept
+   (only when no visible flag is asked for; with one the bind always happens) and
+   swvVertexStage_BuildMatrices makes the stage's fixed-point matrices (its third argument whether the flag
+   is asked for); its value goes to *visible. Returns nothing: the binary's r0 is a leftover
+   (swv_Matrix4Equal's or swvVertexStage_BuildMatrices's value). Evidence: 0x010127fc - 0x01012900 (`ldr
+   r6, [sp, #0x2c]` / `cmp r6, #0` / `bne`, `ldr r0, [r4, #4]` / `cmp r0, r7` / `ldreq r0, [r7, #0x38]` /
+   `cmpeq r0, #0`, three `bl 0x0103f030` / `bic r0, r0, #0x80000000` / `bl 0x0103f59c` / `bhi`, `blls
+   0x0103f428` / `bne`, `bl 0x0102c670` / `popne`, `str r7, [r4, #4]` / `bl 0x01027acc`, the four stores,
+   `movs r2, r6` / `movne r2, #1` / `bl 0x0100a470` / `strne r0, [r6]`). Verified against the binary under
+   emulation (unicorn, every callee stubbed): 8,000 cases (the four stage functions, in three runs, one set
+   up to reach the skipped bind), every call, its arguments and the stores the same, 0 mismatches. */
 void swvVertexStage_SetClipTransform(uint8 *stage,const uint8 *positions,const uint32 *matrix,uint32 scale,
                                      const uint32 *bias,uint32 *visible)
 
@@ -18534,13 +18534,13 @@ int32 swvM3GReader_ReadExternalReferenceObject(uint8 *reader)
    (+4) viewport origin (+0x58 / +0x5c) * 16 (28.4); the Graphics3D's clipped viewport made first when it
    is stale (+0x7c, swvGraphics3D_ClipViewport); z: (the renderer's depth scale +0xfc >> 3) * ((z + 1.0) >>
    2) + the depth offset +0x100, clamped to 0 .. 0xfffffff (28 bits); +0x28 (the first unit's q) set to
-   1.0. Callers: FUN_0101a89c (the Sprite3D and Background quads). Returns nothing: the binary's r0 is a
-   leftover (0x10000). Evidence: 0x01017dc4 - 0x01017eb0 (`add r5, r0, #0x10000` / `rsb r6, r0, #0x10000`,
-   `cmp r5, #0x800000` / `movgt`, `cmn` / `movlt r5, =0xff800000`, `ldr r0, [r8, #0x7c]` / `blne
-   0x01026548`, `smull r0, r1, r5, r1` / `mov r0, r1`, `ldr r1, [r8, #0x58]!` / `add r0, r0, r1, lsl #4`,
-   `asr r0, r0, #2` / `asr r1, r1, #3` / `mul`, `cmp r0, #0x10000000` / `mvnge r0, #0xf0000000`, `movlt r0,
-   #0`, `mov r0, #0x10000` / `str r0, [r4, #0x28]`). Verified against the binary under emulation (unicorn,
-   callees stubbed): 3,000 cases, the same. */
+   1.0. Callers: swvRenderer_DrawSprite3D (the Sprite3D and Background quads). Returns nothing: the
+   binary's r0 is a leftover (0x10000). Evidence: 0x01017dc4 - 0x01017eb0 (`add r5, r0, #0x10000` / `rsb
+   r6, r0, #0x10000`, `cmp r5, #0x800000` / `movgt`, `cmn` / `movlt r5, =0xff800000`, `ldr r0, [r8, #0x7c]`
+   / `blne 0x01026548`, `smull r0, r1, r5, r1` / `mov r0, r1`, `ldr r1, [r8, #0x58]!` / `add r0, r0, r1,
+   lsl #4`, `asr r0, r0, #2` / `asr r1, r1, #3` / `mul`, `cmp r0, #0x10000000` / `mvnge r0, #0xf0000000`,
+   `movlt r0, #0`, `mov r0, #0x10000` / `str r0, [r4, #0x28]`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
 void swvRenderer_WindowVertex(const uint8 *renderer,int32 *raster,const int32 *vector)
 
 {
@@ -20486,789 +20486,482 @@ void swvRenderer_BuildRenderList(uint8 *renderer,uint8 *node)
     swvRenderer_CollectNode(renderer,node);
 }
 
-/* ==== 0x0101A89C  (file offset 0x1A89C)  FUN_0101a89c ================================================ */
-void FUN_0101a89c(int param_1,int param_2)
+/* ==== 0x0101A89C  (file offset 0x1A89C)  swvRenderer_DrawSprite3D ==================================== */
+/* GUESS: name. The renderer's engine vtable +0x30 (swvRenderer_RenderNode's Sprite3D, type 18): draws a
+   Sprite3D (JSR-184 1.1, Sprite3D: a screen-aligned rectangle of the crop rectangle's pixels at the depth
+   of its origin; only the CompositingMode and Fog of its Appearance apply) as one quad. Nothing without an
+   appearance (+0x9c) or with a zero crop width or height (+0x8c / +0x88). One texture unit (+0x358 1,
+   +0x35c / +0x364 cleared), the appearance's CompositingMode (+0x20) or the renderer's default (+0x9a8;
+   swvRaster_SetCompositingMode), +0x354 0xc9, the image (+0x98) as the texture
+   (swvRaster_SetImageTexture). The origin: the projection times view matrix (+0x68, swv_Matrix4Copy) times
+   the sprite's world matrix (swvNode_WorldMatrix, swv_Matrix4PostMultiply), its translation divided by w
+   when w is not 1.0 (swv_fcmp_a, swv_frdiv) made 16.16 (times 65536.0, + 0.5, swv_ffix); nothing when its
+   z is outside -1.0 .. 1.0 (the depth range); it is the first raster vertex (+0x11c, 0x3c bytes each: +0 /
+   +4 x, y in 28.4, swvRenderer_WindowVertex), copied to the other three (+0x158 below, +0x194 right,
+   +0x1d0 both). Scaled (+0xa0; the spec's projected unit rectangle): the view (+0x24, swv_Matrix4Assign)
+   times world matrix's translation and x and y axes (with a projective matrix, flag 2 clear, the axis ends
+   divided by their own w, swv_fadd / swv_frdiv / swv_fmul / swv_frsb); the axes' lengths (swv_d2f of
+   math_sqrt) give the right (+x) and lower (-y) corners, all three through the projection (+0xac;
+   swv_Matrix4TransformPoint when it is affine, +0xec flag 2, else swv_Matrix4TransformPointW and divided
+   by w) to window vertices; the right and lower corners then put level with and under the origin at their
+   window distance (swv_fflt, a square root, swv_ffix). Unscaled: |crop width| and |crop height| pixels (<<
+   4). Nothing when either size is under a pixel; else the quad centred on the origin (minus half the size,
+   cut to whole pixels, & ~0xf) and nothing when it misses the Graphics3D's viewport (+0x04's +0x58 / +0x5c
+   and the clipped +0x74 / +0x78, swvGraphics3D_ClipViewport first when due, +0x7c). The Fog (the
+   appearance's +0x24; none, or mode 0x4f, swvRaster_SetFog with NULL): its colour (+0x1c,
+   swv_ColourFromRGB into +0x99c), swvRaster_SetFog, and the origin's fog byte (each vertex's +0x19, 0 ..
+   255 of the factor times 255.0) from the modelview z (made again when not yet, the matrix flag 0x20):
+   EXPONENTIAL (0x50) 1 - e^(-z * density) (+0x20; z divided by w when w is not 1.0; swv_expf), LINEAR
+   (0x51) (-z - near * w) / ((far - near) * w) clamped to 0 .. 1.0 (+0x24 / +0x28; swv_fcmp_b / swv_fcmp_c,
+   swv_fdiv), else 0. Each vertex white (+0xc .. +0x14 0xff0000), alpha 0xff (+0x18), +0x28 / +0x38 0x8000.
+   The texture coordinates (swvSprite3D_CropTexCoords: s0, t0, s1, t1, 16.16) cut to 0 .. 1.0 with the
+   quad's edges moved to match (swv_SafeDivide64 of the 32.16 product; nothing when both ends are out on
+   one side), nothing when the quad is under a pixel, moved half a pixel's step in (swv_SafeDivide by the
+   size in pixels) into the vertices' +0x1c (s) / +0x20 (t), the quad cut to the viewport with the
+   coordinates moved along (swv_SafeDivide), and drawn (swv_RasterQuad with scaled). Returns nothing
+   (Ghidra's second argument is the sprite; the first the renderer). Evidence: 0x0101a89c - 0x0101bb54
+   (`ldr r0, [r1, #0x9c]`, `ldrne r0, [r5, #0x8c]` / `ldrne r0, [r5, #0x88]`, the loop 0x0101a8dc, `bl
+   0x01020a28` twice, `mov r0, #0xc9`, `bl 0x0102329c`, `bl 0x010296e8`, `bl 0x0100f950` / `bl 0x010275fc`,
+   `ldr r0, [sp, #0xd8]` / `bl 0x0103f428`, `cmn r0, #0x10000`, `bl 0x01017dc4`, the ldm / stm copies, `ldr
+   r0, [r5, #0xa0]`, `bl 0x01027acc`, `tst r0, #2`, `bl 0x01000810`, `ldr r0, [r4, #0xec]` / `tst r0, #2`,
+   `bl 0x0102c8bc` / `bl 0x01024eac`, `bics r0, r2, #0xf`, `blne 0x01026548` twice, `ldr sl, [r0, #0x24]` /
+   `cmpne r0, #0x4f`, `bl 0x01020cc0`, `cmp r0, #0x50` / `cmp r0, #0x51`, `bl 0x0102f264`, `strb r0, [r4,
+   #0x1e9]`, the loop 0x0101b580, `bl 0x01004a68`, `bl 0x0102ed54` eight times, `bl 0x0102ed3c` six times,
+   `bl 0x0100bae0`). Verified against the binary under emulation (unicorn, callees stubbed): 9,000
+   cases, the same. */
+void swvRenderer_DrawSprite3D(uint8 *renderer,uint8 *sprite)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  int iVar6;
-  int iVar7;
-  int iVar8;
-  int iVar9;
-  int iVar10;
-  int iVar11;
-  uint uVar12;
-  uint uVar13;
-  undefined4 uVar14;
-  undefined4 uVar15;
-  undefined4 uVar16;
-  int iVar17;
-  undefined4 uVar18;
-  int iVar19;
-  undefined4 uVar20;
-  undefined4 uVar21;
-  undefined4 *puVar22;
-  undefined4 *puVar23;
-  undefined4 *puVar24;
-  bool bVar25;
-  bool bVar26;
-  undefined1 uVar27;
-  undefined1 uVar28;
-  undefined1 auStack_118 [224];
-  int local_38;
-  
-  local_38 = *(int *)(param_2 + 0x9c);
-  uVar14 = *(undefined4 *)(param_2 + 0x98);
-  bVar25 = *(int *)(param_2 + 0x9c) != 0;
-  iVar2 = 0;
-  if (bVar25) {
-    iVar2 = *(int *)(param_2 + 0x8c);
-  }
-  bVar26 = iVar2 != 0;
-  if (bVar25 && bVar26) {
-    iVar2 = *(int *)(param_2 + 0x88);
-  }
-  puVar22 = (undefined4 *)auStack_118;
-  if ((!bVar25 || !bVar26) || iVar2 == 0) {
-    puVar22 = (undefined4 *)&stack0xffffffdc;
-  }
-  if ((!bVar25 || !bVar26) || iVar2 == 0) {
+  uint32 matrix[17];
+  uint32 modelView[17];
+  int32 position[3];
+  uint32 centre[3];
+  uint32 across[3];
+  uint32 down[3];
+  uint32 point[3];
+  int32 window[3];
+  int32 *v0 = (int32 *)(renderer + 0x11c);
+  int32 *v1 = (int32 *)(renderer + 0x158);
+  int32 *v2 = (int32 *)(renderer + 0x194);
+  int32 *v3 = (int32 *)(renderer + 0x1d0);
+  int32 *vertex;
+  uint8 *appearance;
+  uint8 *image;
+  uint8 *graphics;
+  uint8 *fog;
+  const int32 *origin;
+  uint32 inverse;
+  uint32 w;
+  uint32 w0;
+  uint32 w1;
+  uint32 w2;
+  uint32 sum;
+  uint32 value;
+  uint32 width;
+  uint32 height;
+  uint32 eyeZ;
+  uint32 density;
+  uint32 start;
+  uint32 range;
+  uint32 distance;
+  uint32 factor;
+  int64 quotient;
+  int32 numerator;
+  int32 depth;
+  int32 dx;
+  int32 dy;
+  int32 sizeX;
+  int32 sizeY;
+  int32 left;
+  int32 top;
+  int32 right;
+  int32 bottom;
+  int32 mode;
+  int32 alpha;
+  int32 s0;
+  int32 t0;
+  int32 s1;
+  int32 t1;
+  int32 step;
+  int32 i;
+  int32 j;
+
+  appearance = *(uint8 **)(sprite + 0x9c);
+  image = *(uint8 **)(sprite + 0x98);
+  if (appearance == NULL || *(int32 *)(sprite + 0x8c) == 0 || *(int32 *)(sprite + 0x88) == 0)
     return;
+  for (i = 0; i < 2; i++) {
+    *(int32 *)(renderer + 0x35c + i * 4) = 0;
+    *(int32 *)(renderer + 0x364 + i * 4) = 0;
   }
-  iVar2 = 0;
-  do {
-    iVar7 = param_1 + iVar2 * 4;
-    *(undefined4 *)(iVar7 + 0x35c) = 0;
-    iVar2 = iVar2 + 1;
-    *(undefined4 *)(iVar7 + 0x364) = 0;
-  } while (iVar2 < 2);
-  *(undefined4 *)(param_1 + 0x358) = 1;
-  uVar5 = WORD_HEXADECIMAL_47800000;
-  uVar27 = *(int *)(puVar22[0x38] + 0x20) == 0;
-  if ((bool)uVar27) {
-    swvRaster_SetCompositingMode(*(uint8 **)(param_1 + 8),*(uint8 **)(param_1 + 0x9a8));
+  *(int32 *)(renderer + 0x358) = 1;
+  if (*(uint8 **)(appearance + 0x20) != NULL)
+    swvRaster_SetCompositingMode(*(uint8 **)(renderer + 8),*(uint8 **)(appearance + 0x20));
+  else
+    swvRaster_SetCompositingMode(*(uint8 **)(renderer + 8),*(uint8 **)(renderer + 0x9a8));
+  *(int32 *)(renderer + 0x354) = 0xc9;
+  swvRaster_SetImageTexture(*(int *)(renderer + 8),(int *)image);
+  swv_Matrix4Copy(matrix,renderer + 0x68);
+  swv_Matrix4PostMultiply(matrix,swvNode_WorldMatrix(sprite));
+  if ((swv_fcmp_a(matrix[15],0x3f800000), FLOAT_EQ(matrix[15],0x3f800000))) {
+    for (i = 0; i < 3; i++)
+      position[i] = swv_ffix(swv_fadd(swv_fmul(matrix[12 + i],WORD_HEXADECIMAL_47800000),0x3f000000));
   }
   else {
-    swvRaster_SetCompositingMode(*(uint8 **)(param_1 + 8),
-                                 *(uint8 **)(puVar22[0x38] + 0x20));   /* Ghidra had dropped it */
+    inverse = swv_frdiv(matrix[15],0x3f800000);
+    for (i = 0; i < 3; i++)
+      position[i] = swv_ffix(swv_fadd(swv_fmul(swv_fmul(matrix[12 + i],inverse),WORD_HEXADECIMAL_47800000),
+                                      0x3f000000));
   }
-  *(undefined4 *)(param_1 + 0x354) = 0xc9;
-  swvRaster_SetImageTexture(*(undefined4 *)(param_1 + 8),uVar14);
-  swv_Matrix4Copy(puVar22 + 0x27,param_1 + 0x68);
-  uVar14 = (undefined4)swvNode_WorldMatrix((uint8 *)param_2);
-  swv_Matrix4PostMultiply((uint32 *)(puVar22 + 0x27),(const uint32 *)uVar14);
-  puVar22[0x26] = 0;
-  puVar22[0x25] = 0;
-  puVar22[0x24] = 0;
-  swv_fcmp_a(puVar22[0x36],0x3f800000);
-  if ((bool)uVar27) {
-    uVar14 = swv_fmul(puVar22[0x33],uVar5);
-    uVar14 = swv_ffix(swv_fadd(uVar14,0x3f000000));   /* Ghidra had dropped it */
-    uVar3 = swv_fmul(puVar22[0x34],0x47800000);
-    uVar3 = swv_ffix(swv_fadd(uVar3,0x3f000000));   /* Ghidra had dropped it */
-    uVar4 = swv_fmul(puVar22[0x35],0x47800000);
-    uVar4 = swv_ffix(swv_fadd(uVar4,0x3f000000));   /* Ghidra had dropped it */
-    puVar22[0x23] = uVar4;
-    puVar22[0x21] = uVar14;
-    puVar22[0x22] = uVar3;
-    puVar22[0x26] = uVar4;
-    puVar22[0x24] = uVar14;
-    puVar22[0x25] = uVar3;
-  }
-  else {
-    uVar14 = swv_frdiv(puVar22[0x36],0x3f800000);
-    uVar3 = swv_fmul(puVar22[0x33],uVar14);
-    uVar3 = swv_fmul(uVar3,uVar5);
-    uVar3 = swv_ffix(swv_fadd(uVar3,0x3f000000));   /* Ghidra had dropped it */
-    uVar4 = swv_fmul(puVar22[0x34],uVar14);
-    uVar4 = swv_fmul(uVar4,uVar5);
-    uVar4 = swv_ffix(swv_fadd(uVar4,0x3f000000));   /* Ghidra had dropped it */
-    uVar14 = swv_fmul(puVar22[0x35],uVar14);
-    uVar14 = swv_fmul(uVar14,uVar5);
-    uVar14 = swv_ffix(swv_fadd(uVar14,0x3f000000));   /* Ghidra had dropped it */
-    puVar22[0x23] = uVar14;
-    puVar22[0x21] = uVar3;
-    puVar22[0x22] = uVar4;
-    puVar22[0x26] = uVar14;
-    puVar22[0x24] = uVar3;
-    puVar22[0x25] = uVar4;
-  }
-  iVar2 = -puVar22[0x26];
-  if (iVar2 < -0x10000) {
+  depth = -position[2];
+  if (depth < -0x10000 || depth > 0x10000)
     return;
-  }
-  if (puVar22[0x26] != -0x10000 && 0xffff < iVar2) {
-    return;
-  }
-  puVar22[0x23] = 0x20;
-  puVar22[0x3c] = param_1 + 0x11c;
-  swvRenderer_WindowVertex((const uint8 *)param_1,(int32 *)(param_1 + 0x11c),
-                           (const int32 *)(puVar22 + 0x24));
-  puVar23 = (undefined4 *)puVar22[0x3c];
-  puVar22[0x3b] = (undefined4 *)(param_1 + 0x1d0);
-  uVar14 = puVar23[1];
-  uVar3 = puVar23[2];
-  uVar4 = puVar23[3];
-  uVar15 = puVar23[4];
-  uVar16 = puVar23[5];
-  uVar18 = puVar23[6];
-  uVar20 = puVar23[7];
-  uVar21 = puVar23[8];
-  *(undefined4 *)(param_1 + 0x1d0) = *puVar23;
-  *(undefined4 *)(param_1 + 0x1d4) = uVar14;
-  *(undefined4 *)(param_1 + 0x1d8) = uVar3;
-  *(undefined4 *)(param_1 + 0x1dc) = uVar4;
-  *(undefined4 *)(param_1 + 0x1e0) = uVar15;
-  *(undefined4 *)(param_1 + 0x1e4) = uVar16;
-  *(undefined4 *)(param_1 + 0x1e8) = uVar18;
-  *(undefined4 *)(param_1 + 0x1ec) = uVar20;
-  *(undefined4 *)(param_1 + 0x1f0) = uVar21;
-  uVar14 = puVar23[10];
-  uVar3 = puVar23[0xb];
-  uVar4 = puVar23[0xc];
-  uVar15 = puVar23[0xd];
-  uVar16 = puVar23[0xe];
-  *(undefined4 *)(param_1 + 500) = puVar23[9];
-  *(undefined4 *)(param_1 + 0x1f8) = uVar14;
-  *(undefined4 *)(param_1 + 0x1fc) = uVar3;
-  *(undefined4 *)(param_1 + 0x200) = uVar4;
-  *(undefined4 *)(param_1 + 0x204) = uVar15;
-  *(undefined4 *)(param_1 + 0x208) = uVar16;
-  puVar23 = (undefined4 *)puVar22[0x3b];
-  puVar22[0x3a] = (undefined4 *)(param_1 + 0x194);
-  uVar14 = puVar23[1];
-  uVar3 = puVar23[2];
-  uVar4 = puVar23[3];
-  uVar15 = puVar23[4];
-  uVar16 = puVar23[5];
-  uVar18 = puVar23[6];
-  uVar20 = puVar23[7];
-  uVar21 = puVar23[8];
-  *(undefined4 *)(param_1 + 0x194) = *puVar23;
-  *(undefined4 *)(param_1 + 0x198) = uVar14;
-  *(undefined4 *)(param_1 + 0x19c) = uVar3;
-  *(undefined4 *)(param_1 + 0x1a0) = uVar4;
-  *(undefined4 *)(param_1 + 0x1a4) = uVar15;
-  *(undefined4 *)(param_1 + 0x1a8) = uVar16;
-  *(undefined4 *)(param_1 + 0x1ac) = uVar18;
-  *(undefined4 *)(param_1 + 0x1b0) = uVar20;
-  *(undefined4 *)(param_1 + 0x1b4) = uVar21;
-  uVar14 = puVar23[10];
-  uVar3 = puVar23[0xb];
-  uVar4 = puVar23[0xc];
-  uVar15 = puVar23[0xd];
-  uVar16 = puVar23[0xe];
-  *(undefined4 *)(param_1 + 0x1b8) = puVar23[9];
-  *(undefined4 *)(param_1 + 0x1bc) = uVar14;
-  *(undefined4 *)(param_1 + 0x1c0) = uVar3;
-  *(undefined4 *)(param_1 + 0x1c4) = uVar4;
-  *(undefined4 *)(param_1 + 0x1c8) = uVar15;
-  *(undefined4 *)(param_1 + 0x1cc) = uVar16;
-  puVar23 = (undefined4 *)puVar22[0x3a];
-  puVar22[0x39] = (undefined4 *)(param_1 + 0x158);
-  uVar14 = puVar23[1];
-  uVar3 = puVar23[2];
-  uVar4 = puVar23[3];
-  uVar15 = puVar23[4];
-  uVar16 = puVar23[5];
-  uVar18 = puVar23[6];
-  uVar20 = puVar23[7];
-  uVar21 = puVar23[8];
-  *(undefined4 *)(param_1 + 0x158) = *puVar23;
-  *(undefined4 *)(param_1 + 0x15c) = uVar14;
-  *(undefined4 *)(param_1 + 0x160) = uVar3;
-  *(undefined4 *)(param_1 + 0x164) = uVar4;
-  *(undefined4 *)(param_1 + 0x168) = uVar15;
-  *(undefined4 *)(param_1 + 0x16c) = uVar16;
-  *(undefined4 *)(param_1 + 0x170) = uVar18;
-  *(undefined4 *)(param_1 + 0x174) = uVar20;
-  *(undefined4 *)(param_1 + 0x178) = uVar21;
-  uVar14 = puVar23[10];
-  uVar3 = puVar23[0xb];
-  uVar4 = puVar23[0xc];
-  uVar15 = puVar23[0xd];
-  uVar16 = puVar23[0xe];
-  *(undefined4 *)(param_1 + 0x17c) = puVar23[9];
-  *(undefined4 *)(param_1 + 0x180) = uVar14;
-  *(undefined4 *)(param_1 + 0x184) = uVar3;
-  *(undefined4 *)(param_1 + 0x188) = uVar4;
-  *(undefined4 *)(param_1 + 0x18c) = uVar15;
-  *(undefined4 *)(param_1 + 400) = uVar16;
-  if (*(int *)(param_2 + 0xa0) == 0) {
-    iVar7 = *(int *)(param_2 + 0x88);
-    iVar2 = *(int *)(param_2 + 0x8c) * 0x10;
-    if (iVar2 < 0) {
-      iVar2 = *(int *)(param_2 + 0x8c) * -0x10;
+  modelView[16] = 0x20;
+  swvRenderer_WindowVertex(renderer,v0,position);
+  for (i = 0; i < 15; i++)
+    v3[i] = v0[i];
+  for (i = 0; i < 15; i++)
+    v2[i] = v3[i];
+  for (i = 0; i < 15; i++)
+    v1[i] = v2[i];
+  if (*(int32 *)(sprite + 0xa0) != 0) {
+    /* scaled: the unit rectangle's axes, projected */
+    swv_Matrix4Assign(modelView,(uint32 *)(renderer + 0x24));
+    swv_Matrix4PostMultiply(modelView,swvNode_WorldMatrix(sprite));
+    for (i = 0; i < 3; i++) {
+      centre[i] = modelView[12 + i];
+      across[i] = modelView[i];
+      down[i] = modelView[4 + i];
     }
-    *(int *)(param_1 + 0x158) = *(int *)(param_1 + 0x11c);
-    iVar11 = iVar7 * 0x10;
-    iVar2 = *(int *)(param_1 + 0x11c) + iVar2;
-    *(int *)(param_1 + 0x194) = iVar2;
-    if (iVar11 < 0) {
-      iVar11 = iVar7 * -0x10;
+    if ((modelView[16] & 2) == 0) {
+      for (i = 0; i < 3; i++)
+        across[i] = swv_fadd(centre[i],across[i]);
+      for (i = 0; i < 3; i++)
+        down[i] = swv_fadd(centre[i],down[i]);
+      w = modelView[15];
+      inverse = swv_frdiv(w,0x3f800000);
+      for (i = 0; i < 3; i++)
+        centre[i] = swv_fmul(centre[i],inverse);
+      sum = swv_fadd(w,modelView[3]);
+      if (!(swv_fcmp_a(sum,w), FLOAT_EQ(sum,w)))
+        inverse = swv_frdiv(sum,0x3f800000);
+      for (i = 0; i < 3; i++)
+        across[i] = swv_fmul(across[i],inverse);
+      w = swv_fadd(w,modelView[7]);
+      if (!(swv_fcmp_a(w,sum), FLOAT_EQ(w,sum)))
+        inverse = swv_frdiv(w,0x3f800000);
+      for (i = 0; i < 3; i++)
+        down[i] = swv_fmul(down[i],inverse);
+      for (i = 0; i < 3; i++)
+        across[i] = swv_frsb(centre[i],across[i]);
+      for (i = 0; i < 3; i++)
+        down[i] = swv_frsb(centre[i],down[i]);
     }
-    iVar11 = *(int *)(param_1 + 0x120) + iVar11;
-    *(int *)(param_1 + 0x198) = *(int *)(param_1 + 0x120);
-    *(int *)(param_1 + 0x15c) = iVar11;
-    *(int *)(param_1 + 0x1d0) = iVar2;
-    *(int *)(param_1 + 0x1d4) = iVar11;
-  }
-  else {
-    swv_Matrix4Assign((uint32 *)(puVar22 + 0x13),(const uint32 *)(param_1 + 0x24));
-    uVar14 = (undefined4)swvNode_WorldMatrix((uint8 *)param_2);
-    swv_Matrix4PostMultiply((uint32 *)(puVar22 + 0x13),(const uint32 *)uVar14);
-    puVar22[0x10] = puVar22[0x1f];
-    puVar22[0x11] = puVar22[0x20];
-    puVar22[0x12] = puVar22[0x21];
-    puVar22[0xd] = puVar22[0x13];
-    puVar22[0xe] = puVar22[0x14];
-    puVar22[0xf] = puVar22[0x15];
-    puVar22[10] = puVar22[0x17];
-    puVar22[0xb] = puVar22[0x18];
-    puVar22[0xc] = puVar22[0x19];
-    uVar27 = (puVar22[0x23] & 2) == 0;
-    if ((bool)uVar27) {
-      uVar14 = swv_fadd(puVar22[0x10],puVar22[0xd]);
-      puVar22[0xd] = uVar14;
-      uVar14 = swv_fadd(puVar22[0x11],puVar22[0xe]);
-      puVar22[0xe] = uVar14;
-      uVar14 = swv_fadd(puVar22[0x12],puVar22[0xf]);
-      puVar22[0xf] = uVar14;
-      uVar14 = swv_fadd(puVar22[0x10],puVar22[10]);
-      puVar22[10] = uVar14;
-      uVar14 = swv_fadd(puVar22[0x11],puVar22[0xb]);
-      puVar22[0xb] = uVar14;
-      uVar14 = swv_fadd(puVar22[0x12],puVar22[0xc]);
-      uVar4 = puVar22[0x22];
-      puVar22[0xc] = uVar14;
-      uVar3 = swv_frdiv(uVar4,0x3f800000);
-      uVar14 = swv_fmul(puVar22[0x10],uVar3);
-      puVar22[0x10] = uVar14;
-      uVar14 = swv_fmul(puVar22[0x11],uVar3);
-      puVar22[0x11] = uVar14;
-      uVar14 = swv_fmul(puVar22[0x12],uVar3);
-      puVar22[0x12] = uVar14;
-      uVar14 = swv_fadd(uVar4,puVar22[0x16]);
-      swv_fcmp_a(uVar14,uVar4);
-      if (!(bool)uVar27) {
-        uVar3 = swv_frdiv(uVar14,0x3f800000);
-      }
-      uVar15 = swv_fmul(puVar22[0xd],uVar3);
-      puVar22[0xd] = uVar15;
-      uVar15 = swv_fmul(puVar22[0xe],uVar3);
-      puVar22[0xe] = uVar15;
-      uVar15 = swv_fmul(puVar22[0xf],uVar3);
-      puVar22[0xf] = uVar15;
-      uVar4 = swv_fadd(uVar4,puVar22[0x1a]);
-      swv_fcmp_a(uVar4,uVar14);
-      if (!(bool)uVar27) {
-        uVar3 = swv_frdiv(uVar4,0x3f800000);
-      }
-      uVar14 = swv_fmul(puVar22[10],uVar3);
-      puVar22[10] = uVar14;
-      uVar14 = swv_fmul(puVar22[0xb],uVar3);
-      puVar22[0xb] = uVar14;
-      uVar14 = swv_fmul(puVar22[0xc],uVar3);
-      puVar22[0xc] = uVar14;
-      uVar14 = swv_frsb(puVar22[0x10],puVar22[0xd]);
-      puVar22[0xd] = uVar14;
-      uVar14 = swv_frsb(puVar22[0x11],puVar22[0xe]);
-      puVar22[0xe] = uVar14;
-      uVar14 = swv_frsb(puVar22[0x12],puVar22[0xf]);
-      puVar22[0xf] = uVar14;
-      uVar14 = swv_frsb(puVar22[0x10],puVar22[10]);
-      puVar22[10] = uVar14;
-      uVar14 = swv_frsb(puVar22[0x11],puVar22[0xb]);
-      puVar22[0xb] = uVar14;
-      uVar14 = swv_frsb(puVar22[0x12],puVar22[0xc]);
-      puVar22[0xc] = uVar14;
+    sum = swv_fmul(across[0],across[0]);
+    for (i = 1; i < 3; i++)
+      sum = swv_fadd(swv_fmul(across[i],across[i]),sum);
+    width = swv_d2f(math_sqrt(swv_f2d(sum)));
+    sum = swv_fmul(down[0],down[0]);
+    for (i = 1; i < 3; i++)
+      sum = swv_fadd(swv_fmul(down[i],down[i]),sum);
+    height = swv_d2f(math_sqrt(swv_f2d(sum)));
+    for (i = 0; i < 3; i++) {
+      across[i] = centre[i];
+      down[i] = centre[i];
     }
-    uVar14 = swv_fmul(puVar22[0xd]);
-    uVar3 = swv_fmul(puVar22[0xe]);
-    uVar14 = swv_fadd(uVar3,uVar14);
-    uVar3 = swv_fmul(puVar22[0xf]);
-    uVar14 = swv_d2f(math_sqrt(swv_f2d(swv_fadd(uVar3,uVar14))));
-    uVar3 = swv_fmul(puVar22[10]);
-    uVar4 = swv_fmul(puVar22[0xb]);
-    uVar3 = swv_fadd(uVar4,uVar3);
-    uVar4 = swv_fmul(puVar22[0xc]);
-    uVar3 = swv_d2f(math_sqrt(swv_f2d(swv_fadd(uVar4,uVar3))));
-    puVar22[0xd] = puVar22[0x10];
-    puVar22[0xe] = puVar22[0x11];
-    puVar22[0xf] = puVar22[0x12];
-    puVar22[10] = puVar22[0x10];
-    puVar22[0xb] = puVar22[0x11];
-    puVar22[0xc] = puVar22[0x12];
-    uVar14 = swv_fadd(puVar22[0x10],uVar14);
-    puVar22[0xd] = uVar14;
-    uVar14 = swv_fsub(puVar22[0x11],uVar3);
-    puVar22[0xb] = uVar14;
-    iVar2 = param_1 + 0xac;
-    uVar27 = (*(uint *)(param_1 + 0xec) & 2) == 0;
-    if ((bool)uVar27) {
-      swv_Matrix4TransformPointW(puVar22 + 4,iVar2,puVar22 + 0x10,puVar22 + 9);
-      puVar22[0x10] = puVar22[4];
-      puVar22[0x11] = puVar22[5];
-      puVar22[0x12] = puVar22[6];
-      uVar3 = swv_frdiv(puVar22[9],0x3f800000);
-      uVar14 = swv_fmul(puVar22[0x10],uVar3);
-      puVar22[0x10] = uVar14;
-      uVar14 = swv_fmul(puVar22[0x11],uVar3);
-      puVar22[0x11] = uVar14;
-      uVar14 = swv_fmul(puVar22[0x12],uVar3);
-      puVar22[0x12] = uVar14;
-      swv_Matrix4TransformPointW(puVar22 + 4,iVar2,puVar22 + 0xd,puVar22 + 8);
-      puVar22[0xd] = puVar22[4];
-      puVar22[0xe] = puVar22[5];
-      puVar22[0xf] = puVar22[6];
-      swv_fcmp_a(puVar22[8],puVar22[9]);
-      if (!(bool)uVar27) {
-        uVar3 = swv_frdiv(puVar22[8],0x3f800000);
-      }
-      uVar14 = swv_fmul(puVar22[0xd],uVar3);
-      puVar22[0xd] = uVar14;
-      uVar14 = swv_fmul(puVar22[0xe],uVar3);
-      puVar22[0xe] = uVar14;
-      uVar14 = swv_fmul(puVar22[0xf],uVar3);
-      puVar22[0xf] = uVar14;
-      swv_Matrix4TransformPointW(puVar22 + 4,iVar2,puVar22 + 10,puVar22 + 7);
-      puVar22[10] = puVar22[4];
-      puVar22[0xb] = puVar22[5];
-      puVar22[0xc] = puVar22[6];
-      swv_fcmp_a(puVar22[7],puVar22[8]);
-      if (!(bool)uVar27) {
-        uVar3 = swv_frdiv(puVar22[7],0x3f800000);
-      }
-      uVar14 = swv_fmul(puVar22[10],uVar3);
-      puVar22[10] = uVar14;
-      uVar14 = swv_fmul(puVar22[0xb],uVar3);
-      puVar22[0xb] = uVar14;
-      uVar14 = swv_fmul(puVar22[0xc],uVar3);
-      puVar22[0xc] = uVar14;
+    across[0] = swv_fadd(centre[0],width);
+    down[1] = swv_fsub(centre[1],height);
+    if ((*(uint32 *)(renderer + 0xec) & 2) != 0) {
+      swv_Matrix4TransformPoint(point,(uint32 *)(renderer + 0xac),centre);
+      for (i = 0; i < 3; i++)
+        centre[i] = point[i];
+      swv_Matrix4TransformPoint(point,(uint32 *)(renderer + 0xac),across);
+      for (i = 0; i < 3; i++)
+        across[i] = point[i];
+      swv_Matrix4TransformPoint(point,(uint32 *)(renderer + 0xac),down);
+      for (i = 0; i < 3; i++)
+        down[i] = point[i];
     }
     else {
-      swv_Matrix4TransformPoint(puVar22 + 7,iVar2,puVar22 + 0x10);
-      puVar22[0x10] = puVar22[7];
-      puVar22[0x11] = puVar22[8];
-      puVar22[0x12] = puVar22[9];
-      swv_Matrix4TransformPoint(puVar22 + 7,iVar2,puVar22 + 0xd);
-      puVar22[0xd] = puVar22[7];
-      puVar22[0xe] = puVar22[8];
-      puVar22[0xf] = puVar22[9];
-      swv_Matrix4TransformPoint(puVar22 + 7,iVar2,puVar22 + 10);
-      puVar22[10] = puVar22[7];
-      puVar22[0xb] = puVar22[8];
-      puVar22[0xc] = puVar22[9];
+      swv_Matrix4TransformPointW(point,(uint32 *)(renderer + 0xac),centre,&w0);
+      for (i = 0; i < 3; i++)
+        centre[i] = point[i];
+      inverse = swv_frdiv(w0,0x3f800000);
+      for (i = 0; i < 3; i++)
+        centre[i] = swv_fmul(centre[i],inverse);
+      swv_Matrix4TransformPointW(point,(uint32 *)(renderer + 0xac),across,&w1);
+      for (i = 0; i < 3; i++)
+        across[i] = point[i];
+      if (!(swv_fcmp_a(w1,w0), FLOAT_EQ(w1,w0)))
+        inverse = swv_frdiv(w1,0x3f800000);
+      for (i = 0; i < 3; i++)
+        across[i] = swv_fmul(across[i],inverse);
+      swv_Matrix4TransformPointW(point,(uint32 *)(renderer + 0xac),down,&w2);
+      for (i = 0; i < 3; i++)
+        down[i] = point[i];
+      if (!(swv_fcmp_a(w2,w1), FLOAT_EQ(w2,w1)))
+        inverse = swv_frdiv(w2,0x3f800000);
+      for (i = 0; i < 3; i++)
+        down[i] = swv_fmul(down[i],inverse);
     }
-    uVar14 = swv_fmul(puVar22[0x10],uVar5);
-    uVar14 = swv_ffix(swv_fadd(uVar14,0x3f000000));   /* Ghidra had dropped it */
-    puVar22[7] = uVar14;
-    uVar14 = swv_fmul(puVar22[0x11],uVar5);
-    uVar14 = swv_ffix(swv_fadd(uVar14,0x3f000000));   /* Ghidra had dropped it */
-    puVar22[8] = uVar14;
-    uVar14 = swv_fmul(puVar22[0x12],uVar5);
-    uVar14 = swv_ffix(swv_fadd(uVar14,0x3f000000));   /* Ghidra had dropped it */
-    puVar22[9] = uVar14;
-    swvRenderer_WindowVertex((const uint8 *)param_1,(int32 *)puVar22[0x3c],(const int32 *)(puVar22 + 7));
-    uVar14 = swv_fmul(puVar22[10],uVar5);
-    uVar14 = swv_ffix(swv_fadd(uVar14,0x3f000000));   /* Ghidra had dropped it */
-    puVar22[4] = uVar14;
-    uVar14 = swv_fmul(puVar22[0xb],uVar5);
-    uVar14 = swv_ffix(swv_fadd(uVar14,0x3f000000));   /* Ghidra had dropped it */
-    puVar22[5] = uVar14;
-    uVar14 = swv_fmul(puVar22[0xc],uVar5);
-    uVar14 = swv_ffix(swv_fadd(uVar14,0x3f000000));   /* Ghidra had dropped it */
-    puVar22[6] = uVar14;
-    swvRenderer_WindowVertex((const uint8 *)param_1,(int32 *)puVar22[0x39],(const int32 *)(puVar22 + 4));
-    uVar14 = swv_fmul(puVar22[0xd],uVar5);
-    uVar14 = swv_ffix(swv_fadd(uVar14,0x3f000000));   /* Ghidra had dropped it */
-    puVar22[1] = uVar14;
-    uVar14 = swv_fmul(puVar22[0xe],uVar5);
-    uVar14 = swv_ffix(swv_fadd(uVar14,0x3f000000));   /* Ghidra had dropped it */
-    puVar22[2] = uVar14;
-    uVar14 = swv_fmul(puVar22[0xf],uVar5);
-    uVar14 = swv_ffix(swv_fadd(uVar14,0x3f000000));   /* Ghidra had dropped it */
-    puVar22[3] = uVar14;
-    swvRenderer_WindowVertex((const uint8 *)param_1,(int32 *)puVar22[0x3a],(const int32 *)(puVar22 + 1));
-    iVar2 = *(int *)(param_1 + 0x198) - *(int *)(param_1 + 0x120);
-    if (iVar2 != 0) {
-      uVar14 = swv_fflt(*(int *)(param_1 + 0x194) - *(int *)(param_1 + 0x11c));
-      uVar14 = swv_fmul(uVar14,uVar14);
-      uVar5 = swv_fflt(iVar2);
-      uVar5 = swv_fmul(uVar5,uVar5);
-      swv_f2d(swv_fadd(uVar5,uVar14));
-      math_sqrt();
-      iVar2 = swv_ffix(swv_d2f());   /* Ghidra had dropped it */
-      *(int *)(param_1 + 0x194) = *(int *)(param_1 + 0x11c) + iVar2;
-      *(undefined4 *)(param_1 + 0x198) = *(undefined4 *)(param_1 + 0x120);
+    for (i = 0; i < 3; i++)
+      window[i] = swv_ffix(swv_fadd(swv_fmul(centre[i],WORD_HEXADECIMAL_47800000),0x3f000000));
+    swvRenderer_WindowVertex(renderer,v0,window);
+    for (i = 0; i < 3; i++)
+      window[i] = swv_ffix(swv_fadd(swv_fmul(down[i],WORD_HEXADECIMAL_47800000),0x3f000000));
+    swvRenderer_WindowVertex(renderer,v1,window);
+    for (i = 0; i < 3; i++)
+      window[i] = swv_ffix(swv_fadd(swv_fmul(across[i],WORD_HEXADECIMAL_47800000),0x3f000000));
+    swvRenderer_WindowVertex(renderer,v2,window);
+    /* the right and lower corners level with and under the origin, at their window distance */
+    dx = v2[0] - v0[0];
+    dy = v2[1] - v0[1];
+    if (dy != 0) {
+      value = swv_fflt(dx);
+      sum = swv_fmul(value,value);
+      value = swv_fflt(dy);
+      sum = swv_fadd(swv_fmul(value,value),sum);
+      v2[0] = v0[0] + swv_ffix(swv_d2f(math_sqrt(swv_f2d(sum))));
+      v2[1] = v0[1];
     }
-    iVar2 = *(int *)(param_1 + 0x15c);
-    iVar7 = *(int *)(param_1 + 0x120);
-    if (*(int *)(param_1 + 0x158) != *(int *)(param_1 + 0x11c)) {
-      /* Ghidra had dropped it */
-      uVar14 = swv_fflt(*(int *)(param_1 + 0x158) - *(int *)(param_1 + 0x11c));
-      uVar14 = swv_fmul(uVar14,uVar14);
-      uVar5 = swv_fflt(iVar2 - iVar7);
-      uVar5 = swv_fmul(uVar5,uVar5);
-      swv_f2d(swv_fadd(uVar5,uVar14));
-      math_sqrt();
-      iVar2 = swv_ffix(swv_d2f());   /* Ghidra had dropped it */
-      *(undefined4 *)(param_1 + 0x158) = *(undefined4 *)(param_1 + 0x11c);
-      *(int *)(param_1 + 0x15c) = *(int *)(param_1 + 0x120) + iVar2;
+    dx = v1[0] - v0[0];
+    dy = v1[1] - v0[1];
+    if (dx != 0) {
+      value = swv_fflt(dx);
+      sum = swv_fmul(value,value);
+      value = swv_fflt(dy);
+      sum = swv_fadd(swv_fmul(value,value),sum);
+      v1[0] = v0[0];
+      v1[1] = v0[1] + swv_ffix(swv_d2f(math_sqrt(swv_f2d(sum))));
     }
-    puVar23 = (undefined4 *)puVar22[0x39];
-    puVar24 = (undefined4 *)puVar22[0x3b];
-    uVar14 = puVar23[1];
-    uVar5 = puVar23[2];
-    uVar3 = puVar23[3];
-    uVar4 = puVar23[4];
-    uVar15 = puVar23[5];
-    uVar16 = puVar23[6];
-    uVar18 = puVar23[7];
-    uVar20 = puVar23[8];
-    *puVar24 = *puVar23;
-    puVar24[1] = uVar14;
-    puVar24[2] = uVar5;
-    puVar24[3] = uVar3;
-    puVar24[4] = uVar4;
-    puVar24[5] = uVar15;
-    puVar24[6] = uVar16;
-    puVar24[7] = uVar18;
-    puVar24[8] = uVar20;
-    uVar14 = puVar23[10];
-    uVar5 = puVar23[0xb];
-    uVar3 = puVar23[0xc];
-    uVar4 = puVar23[0xd];
-    uVar15 = puVar23[0xe];
-    puVar24[9] = puVar23[9];
-    puVar24[10] = uVar14;
-    puVar24[0xb] = uVar5;
-    puVar24[0xc] = uVar3;
-    puVar24[0xd] = uVar4;
-    puVar24[0xe] = uVar15;
-    *(undefined4 *)(param_1 + 0x1d0) = *(undefined4 *)(param_1 + 0x194);
+    for (i = 0; i < 15; i++)
+      v3[i] = v1[i];
+    v3[0] = v2[0];
   }
-  uVar12 = *(int *)(param_1 + 0x194) - *(int *)(param_1 + 0x11c);
-  uVar13 = *(int *)(param_1 + 0x15c) - *(int *)(param_1 + 0x120);
-  if ((uVar12 & 0xfffffff0) == 0 || (uVar13 & 0xfffffff0) == 0) {
+  else {
+    /* unscaled: the crop rectangle's size in pixels (28.4) */
+    sizeX = *(int32 *)(sprite + 0x8c) << 4;
+    if (sizeX < 0)
+      sizeX = -sizeX;
+    sizeY = *(int32 *)(sprite + 0x88) << 4;
+    if (sizeY < 0)
+      sizeY = -sizeY;
+    v1[0] = v0[0];
+    v2[0] = v0[0] + sizeX;
+    v2[1] = v0[1];
+    v1[1] = v0[1] + sizeY;
+    v3[0] = v2[0];
+    v3[1] = v1[1];
+  }
+  dx = v2[0] - v0[0];
+  dy = v1[1] - v0[1];
+  if ((dx & ~0xf) == 0 || (dy & ~0xf) == 0)
     return;
+  for (i = 0; i < 4; i++) {
+    vertex = (int32 *)(renderer + 0x11c + i * 0x3c);
+    vertex[0] = (vertex[0] - (dx >> 1)) & ~0xf;
+    vertex[1] = (vertex[1] - (dy >> 1)) & ~0xf;
   }
-  iVar2 = 0;
-  do {
-    iVar7 = param_1 + iVar2 * 0x3c;
-    *(uint *)(iVar7 + 0x11c) = *(int *)(iVar7 + 0x11c) - ((int)uVar12 >> 1) & 0xfffffff0;
-    iVar2 = iVar2 + 1;
-    *(uint *)(iVar7 + 0x120) = *(int *)(iVar7 + 0x120) - ((int)uVar13 >> 1) & 0xfffffff0;
-  } while (iVar2 < 4);
-  iVar2 = *(int *)(param_1 + 4);
-  if (*(int *)(iVar2 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport((uint8 *)iVar2);
-  }
-  iVar7 = *(int *)(param_1 + 4);
-  if (*(int *)(iVar7 + 0x7c) != 0) {
-    swvGraphics3D_ClipViewport((uint8 *)iVar7);
-  }
-  iVar8 = *(int *)(iVar2 + 0x58);
-  iVar11 = iVar8 * 0x10;
-  iVar9 = *(int *)(iVar2 + 0x5c);
-  iVar2 = iVar9 * 0x10;
-  if (*(int *)(param_1 + 0x194) < iVar11) {
+  graphics = *(uint8 **)(renderer + 4);
+  if (*(int32 *)(graphics + 0x7c) != 0)
+    swvGraphics3D_ClipViewport(graphics);
+  origin = (const int32 *)(graphics + 0x58);
+  graphics = *(uint8 **)(renderer + 4);
+  if (*(int32 *)(graphics + 0x7c) != 0)
+    swvGraphics3D_ClipViewport(graphics);
+  left = origin[0] << 4;
+  top = origin[1] << 4;
+  sizeX = *(int32 *)(graphics + 0x74) << 4;
+  sizeY = *(int32 *)(graphics + 0x78) << 4;
+  if (v2[0] < left)
     return;
-  }
-  iVar17 = iVar11 + *(int *)(iVar7 + 0x74) * 0x10;
-  if (iVar17 < *(int *)(param_1 + 0x11c)) {
+  right = left + sizeX;
+  if (v0[0] > right)
     return;
+  if (v1[1] < top)
+    return;
+  bottom = top + sizeY;
+  if (v0[1] > bottom)
+    return;
+  fog = *(uint8 **)(appearance + 0x24);
+  if (fog == NULL || *(int32 *)(fog + 0x2c) == 0x4f)
+    swvRaster_SetFog(*(uint8 **)(renderer + 8),NULL);
+  else {
+    swv_ColourFromRGB((int32 *)(renderer + 0x99c),*(uint32 *)(fog + 0x1c) & 0xffffff);
+    swvRaster_SetFog(*(uint8 **)(renderer + 8),fog);
+    mode = *(int32 *)(fog + 0x2c);
+    if (modelView[16] == 0x20) {
+      swv_Matrix4Assign(modelView,(uint32 *)(renderer + 0x24));
+      swv_Matrix4PostMultiply(modelView,swvNode_WorldMatrix(sprite));
+    }
+    eyeZ = modelView[14] ^ 0x80000000;
+    w = modelView[15];
+    if (mode == 0x50) {
+      /* EXPONENTIAL */
+      density = *(uint32 *)(fog + 0x20);
+      if (!(swv_fcmp_a(w,0x3f800000), FLOAT_EQ(w,0x3f800000)))
+        eyeZ = swv_fdiv(eyeZ,w);
+      factor = swv_frsb(swv_expf(swv_fmul(eyeZ ^ 0x80000000,density)),0x3f800000);
+    }
+    else if (mode == 0x51) {
+      /* LINEAR */
+      start = *(uint32 *)(fog + 0x24);
+      range = swv_fmul(w,swv_fsub(*(uint32 *)(fog + 0x28),start));
+      distance = swv_frsb(swv_fmul(w,start),eyeZ);
+      if ((swv_fcmp_b(range,0), FLOAT_GT(range,0))) {
+        if ((swv_fcmp_c(distance,0), FLOAT_LE(distance,0)))
+          factor = 0;
+        else if ((swv_fcmp_b(distance,range), FLOAT_GE(distance,range)))
+          factor = 0x3f800000;
+        else
+          factor = swv_fdiv(distance,range);
+      }
+      else if ((swv_fcmp_c(range,0), !FLOAT_LT(range,0)))
+        factor = 0x3f800000;
+      else if ((swv_fcmp_b(distance,0), FLOAT_GE(distance,0)))
+        factor = 0;
+      else if ((swv_fcmp_c(distance,range), FLOAT_LE(distance,range)))
+        factor = 0x3f800000;
+      else
+        factor = swv_fdiv(distance,range);
+    }
+    else
+      factor = 0;
+    alpha = swv_ffix(swv_fmul(factor,FLOAT_255));
+    if (alpha > 0xff)
+      alpha = 0xff;
+    if (alpha < 0)
+      alpha = 0;
+    ((uint8 *)v3)[0x19] = (uint8)alpha;
+    ((uint8 *)v2)[0x19] = (uint8)alpha;
+    ((uint8 *)v1)[0x19] = (uint8)alpha;
+    ((uint8 *)v0)[0x19] = (uint8)alpha;
   }
-  if (iVar2 <= *(int *)(param_1 + 0x15c)) {
-    iVar7 = iVar2 + *(int *)(iVar7 + 0x78) * 0x10;
-    if (iVar7 < *(int *)(param_1 + 0x120)) {
+  for (i = 0; i < 4; i++) {
+    vertex = (int32 *)(renderer + 0x11c + i * 0x3c);
+    for (j = 0; j < 2; j++)
+      vertex[10 + j * 4] = 0x8000;
+    ((uint8 *)vertex)[0x18] = 0xff;
+    vertex[3] = 0xff0000;
+    vertex[4] = 0xff0000;
+    vertex[5] = 0xff0000;
+  }
+  swvSprite3D_CropTexCoords(sprite,&s0,&t0,&s1,&t1);
+  /* the texture coordinates cut to 0 .. 1.0, the quad's edges with them */
+  if (s0 < 0) {
+    if (s1 < 0)
       return;
-    }
-    iVar6 = puVar22[0x38];
-    iVar19 = *(int *)(iVar6 + 0x24);
-    if (iVar19 != 0) {
-      iVar6 = *(int *)(iVar19 + 0x2c);
-    }
-    if (iVar19 != 0 && iVar6 != 0x4f) {
-      swv_ColourFromRGB((int32 *)param_1 + 0x99c,*(uint *)(iVar19 + 0x1c) & 0xffffff);
-      swvRaster_SetFog(*(uint8 **)(param_1 + 8),(const uint8 *)iVar19);
-      puVar22[0x12] = *(undefined4 *)(iVar19 + 0x2c);
-      if (puVar22[0x23] == 0x20) {
-        swv_Matrix4Assign((uint32 *)(puVar22 + 0x13),(const uint32 *)(param_1 + 0x24));
-        uVar14 = (undefined4)swvNode_WorldMatrix((uint8 *)param_2);
-        swv_Matrix4PostMultiply((uint32 *)(puVar22 + 0x13),(const uint32 *)uVar14);
-      }
-      uVar14 = puVar22[0x22];
-      puVar22[0x11] = puVar22[0x21] ^ 0x80000000;
-      uVar12 = puVar22[0x12];
-      bVar25 = uVar12 == 0x50;
-      if (bVar25) {
-        uVar5 = *(undefined4 *)(iVar19 + 0x20);
-        swv_fcmp_a(uVar14,0x3f800000);
-        if (!bVar25) {
-          uVar14 = swv_fdiv(puVar22[0x11],uVar14);
-          puVar22[0x11] = uVar14;
-        }
-        uVar14 = swv_expf(swv_fmul(puVar22[0x11] ^ 0x80000000,uVar5));   /* Ghidra had dropped it */
-        uVar14 = swv_frsb(uVar14,0x3f800000);
-      }
-      else {
-        uVar28 = 0x50 < uVar12;
-        uVar27 = uVar12 == 0x51;
-        if ((bool)uVar27) {
-          puVar22[0x10] = *(undefined4 *)(iVar19 + 0x24);
-          uVar5 = swv_fsub(*(undefined4 *)(iVar19 + 0x28),puVar22[0x10]);
-          uVar5 = swv_fmul(uVar14,uVar5);
-          uVar14 = swv_fmul(uVar14,puVar22[0x10]);
-          uVar14 = swv_frsb(uVar14,puVar22[0x11]);
-          swv_fcmp_b(uVar5,0);
-          if (!(bool)uVar28 || (bool)uVar27) {
-            swv_fcmp_c(uVar5,0);
-            if ((bool)uVar28) {
-              uVar14 = 0x3f800000;
-            }
-            else {
-              swv_fcmp_b(uVar14,0);
-              if ((bool)uVar28) {
-                uVar14 = 0;
-              }
-              else {
-                swv_fcmp_c(uVar14,uVar5);
-                if (!(bool)uVar28 || (bool)uVar27) {
-                  uVar14 = 0x3f800000;
-                }
-                else {
-                  uVar14 = swv_fdiv(uVar14,uVar5);
-                }
-              }
-            }
-          }
-          else {
-            swv_fcmp_c(uVar14,0);
-            if (!(bool)uVar28 || (bool)uVar27) {
-              uVar14 = 0;
-            }
-            else {
-              swv_fcmp_b(uVar14,uVar5);
-              if ((bool)uVar28) {
-                uVar14 = 0x3f800000;
-              }
-              else {
-                uVar14 = swv_fdiv(uVar14,uVar5);
-              }
-            }
-          }
-        }
-        else {
-          uVar14 = 0;
-        }
-      }
-      iVar6 = swv_ffix(swv_fmul(uVar14,FLOAT_255));   /* Ghidra had dropped it */
-      if (0xff < iVar6) {
-        iVar6 = 0xff;
-      }
-      if (iVar6 < 0) {
-        iVar6 = 0;
-      }
-      uVar27 = (undefined1)iVar6;
-      *(undefined1 *)(param_1 + 0x1e9) = uVar27;
-      *(undefined1 *)(param_1 + 0x1ad) = uVar27;
-      *(undefined1 *)(param_1 + 0x171) = uVar27;
-      *(undefined1 *)(param_1 + 0x135) = uVar27;
-    }
-    else {
-      swvRaster_SetFog(*(uint8 **)(param_1 + 8),NULL);
-    }
-    iVar6 = 0;
-    do {
-      iVar10 = param_1 + iVar6 * 0x3c;
-      iVar19 = 0;
-      do {
-        iVar1 = iVar19 * 0x10;
-        iVar19 = iVar19 + 1;
-        *(undefined4 *)(iVar10 + iVar1 + 0x144) = 0x8000;
-      } while (iVar19 < 2);
-      *(undefined1 *)(iVar10 + 0x134) = 0xff;
-      *(undefined4 *)(iVar10 + 0x128) = 0xff0000;
-      *(undefined4 *)(iVar10 + 300) = 0xff0000;
-      iVar6 = iVar6 + 1;
-      *(undefined4 *)(iVar10 + 0x130) = 0xff0000;
-    } while (iVar6 < 4);
-    *puVar22 = puVar22 + 0xf;
-    swvSprite3D_CropTexCoords((const uint8 *)param_2,(int32 *)(puVar22 + 0x12),(int32 *)(puVar22 + 0x11),
-                              (int32 *)(puVar22 + 0x10),(int32 *)(puVar22 + 0xf));
-    iVar6 = puVar22[0x12];
-    if (iVar6 < 0) {
-      if ((int)puVar22[0x10] < 0) {
-        return;
-      }
-      iVar19 = puVar22[0x10] - iVar6;
-      uVar12 = (*(int *)(param_1 + 0x194) - *(int *)(param_1 + 0x11c)) * -iVar6;
-      puVar22[0xe] = iVar19 >> 0x1f;
-      iVar6 = swv_SafeDivide64(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,iVar19,
-                           puVar22[0xe]).low;
-      iVar6 = *(int *)(param_1 + 0x11c) + (iVar6 + 0x8000 >> 0x10);
-      *(int *)(param_1 + 0x11c) = iVar6;
-      *(int *)(param_1 + 0x158) = iVar6;
-      puVar22[0x12] = 0;
-    }
-    else if (0x10000 < iVar6) {
-      if (0x10000 < (int)puVar22[0x10]) {
-        return;
-      }
-      iVar19 = puVar22[0x10] - iVar6;
-      uVar12 = (*(int *)(param_1 + 0x194) - *(int *)(param_1 + 0x11c)) * (0x10000 - iVar6);
-      puVar22[0xe] = iVar19 >> 0x1f;
-      iVar6 = swv_SafeDivide64(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,iVar19,
-                           puVar22[0xe]).low;
-      iVar6 = *(int *)(param_1 + 0x11c) + (iVar6 + 0x8000 >> 0x10);
-      *(int *)(param_1 + 0x11c) = iVar6;
-      *(int *)(param_1 + 0x158) = iVar6;
-      puVar22[0x12] = 0x10000;
-    }
-    iVar6 = puVar22[0x10];
-    if (iVar6 < 0) {
-      uVar12 = (*(int *)(param_1 + 0x194) - *(int *)(param_1 + 0x11c)) * -iVar6;
-      puVar22[0xe] = puVar22[0x12] - iVar6 >> 0x1f;
-      iVar6 = swv_SafeDivide64(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,
-                           puVar22[0x12] - iVar6,puVar22[0xe]).low;
-      iVar6 = *(int *)(param_1 + 0x194) - (iVar6 + 0x8000 >> 0x10);
-      *(int *)(param_1 + 0x194) = iVar6;
-      *(int *)(param_1 + 0x1d0) = iVar6;
-      puVar22[0x10] = 0;
-    }
-    else if (0x10000 < iVar6) {
-      uVar12 = (*(int *)(param_1 + 0x194) - *(int *)(param_1 + 0x11c)) * (0x10000 - iVar6);
-      puVar22[0xe] = iVar6 - puVar22[0x12] >> 0x1f;
-      iVar6 = swv_SafeDivide64(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,
-                           iVar6 - puVar22[0x12],puVar22[0xe]).low;
-      iVar6 = *(int *)(param_1 + 0x194) + (iVar6 + 0x8000 >> 0x10);
-      *(int *)(param_1 + 0x194) = iVar6;
-      *(int *)(param_1 + 0x1d0) = iVar6;
-      puVar22[0x10] = 0x10000;
-    }
-    iVar6 = puVar22[0x11];
-    if (iVar6 < 0) {
-      if ((int)puVar22[0xf] < 0) {
-        return;
-      }
-      iVar19 = puVar22[0xf] - iVar6;
-      uVar12 = (*(int *)(param_1 + 0x15c) - *(int *)(param_1 + 0x120)) * -iVar6;
-      puVar22[0xe] = iVar19 >> 0x1f;
-      iVar6 = swv_SafeDivide64(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,iVar19,
-                           puVar22[0xe]).low;
-      iVar6 = *(int *)(param_1 + 0x120) + (iVar6 + 0x8000 >> 0x10);
-      *(int *)(param_1 + 0x120) = iVar6;
-      *(int *)(param_1 + 0x198) = iVar6;
-      puVar22[0x11] = 0;
-    }
-    else if (0x10000 < iVar6) {
-      if (0x10000 < (int)puVar22[0xf]) {
-        return;
-      }
-      iVar19 = puVar22[0xf] - iVar6;
-      uVar12 = (*(int *)(param_1 + 0x15c) - *(int *)(param_1 + 0x120)) * (0x10000 - iVar6);
-      puVar22[0xe] = iVar19 >> 0x1f;
-      iVar6 = swv_SafeDivide64(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,iVar19,
-                           puVar22[0xe]).low;
-      iVar6 = *(int *)(param_1 + 0x120) + (iVar6 + 0x8000 >> 0x10);
-      *(int *)(param_1 + 0x120) = iVar6;
-      *(int *)(param_1 + 0x198) = iVar6;
-      puVar22[0x11] = 0x10000;
-    }
-    iVar6 = puVar22[0xf];
-    if (iVar6 < 0) {
-      uVar12 = (*(int *)(param_1 + 0x15c) - *(int *)(param_1 + 0x120)) * -iVar6;
-      puVar22[0xe] = puVar22[0x11] - iVar6 >> 0x1f;
-      iVar6 = swv_SafeDivide64(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,
-                           puVar22[0x11] - iVar6,puVar22[0xe]).low;
-      iVar6 = *(int *)(param_1 + 0x15c) - (iVar6 + 0x8000 >> 0x10);
-      *(int *)(param_1 + 0x15c) = iVar6;
-      *(int *)(param_1 + 0x1d4) = iVar6;
-      puVar22[0xf] = 0;
-    }
-    else if (0x10000 < iVar6) {
-      uVar12 = (*(int *)(param_1 + 0x15c) - *(int *)(param_1 + 0x120)) * (0x10000 - iVar6);
-      puVar22[0xe] = iVar6 - puVar22[0x11] >> 0x1f;
-      iVar6 = swv_SafeDivide64(uVar12 * 0x10000,((int)uVar12 >> 0x1f) << 0x10 | uVar12 >> 0x10,
-                           iVar6 - puVar22[0x11],puVar22[0xe]).low;
-      iVar6 = *(int *)(param_1 + 0x15c) + (iVar6 + 0x8000 >> 0x10);
-      *(int *)(param_1 + 0x15c) = iVar6;
-      *(int *)(param_1 + 0x1d4) = iVar6;
-      puVar22[0xf] = 0x10000;
-    }
-    iVar6 = *(int *)(param_1 + 0x15c) - *(int *)(param_1 + 0x120) >> 4;
-    if (*(int *)(param_1 + 0x194) - *(int *)(param_1 + 0x11c) >> 4 != 0 && iVar6 != 0) {
-      iVar19 = swv_SafeDivide(puVar22[0x10] - puVar22[0x12],   /* r1 restored: Ghidra had dropped it */
-                              *(int *)(param_1 + 0x194) - *(int *)(param_1 + 0x11c) >> 4);
-      iVar6 = swv_SafeDivide(puVar22[0xf] - puVar22[0x11],iVar6);
-      puVar22[0x12] = puVar22[0x12] + (iVar19 >> 1);
-      puVar22[0x10] = puVar22[0x10] + (iVar19 >> 1);
-      iVar19 = puVar22[0x12];
-      puVar22[0x11] = puVar22[0x11] + (iVar6 >> 1);
-      iVar6 = puVar22[0xf] + (iVar6 >> 1);
-      puVar22[0xf] = iVar6;
-      *(int *)(param_1 + 0x174) = iVar19;
-      *(int *)(param_1 + 0x138) = iVar19;
-      iVar10 = puVar22[0x10];
-      *(int *)(param_1 + 0x1ec) = iVar10;
-      *(int *)(param_1 + 0x1b0) = iVar10;
-      uVar14 = puVar22[0x11];
-      *(undefined4 *)(param_1 + 0x1b4) = uVar14;
-      *(undefined4 *)(param_1 + 0x13c) = uVar14;
-      *(int *)(param_1 + 0x1f0) = iVar6;
-      *(int *)(param_1 + 0x178) = iVar6;
-      iVar6 = *(int *)(param_1 + 0x11c);
-      if (iVar6 < iVar11) {
-        iVar8 = swv_SafeDivide((iVar6 + iVar8 * -0x10) * (iVar10 - iVar19),
-                             *(int *)(param_1 + 0x194) - iVar6);
-        *(int *)(param_1 + 0x138) = *(int *)(param_1 + 0x138) - iVar8;
-        *(int *)(param_1 + 0x11c) = iVar11;
-        *(int *)(param_1 + 0x174) = *(int *)(param_1 + 0x174) - iVar8;
-        *(int *)(param_1 + 0x158) = iVar11;
-      }
-      iVar11 = *(int *)(param_1 + 0x120);
-      if (iVar11 < iVar2) {
-        iVar11 = swv_SafeDivide((iVar11 + iVar9 * -0x10) *
-                              (*(int *)(param_1 + 0x178) - *(int *)(param_1 + 0x13c)),
-                              *(int *)(param_1 + 0x15c) - iVar11);
-        *(int *)(param_1 + 0x13c) = *(int *)(param_1 + 0x13c) - iVar11;
-        *(int *)(param_1 + 0x120) = iVar2;
-        *(int *)(param_1 + 0x1b4) = *(int *)(param_1 + 0x1b4) - iVar11;
-        *(int *)(param_1 + 0x198) = iVar2;
-      }
-      iVar2 = *(int *)(param_1 + 0x194);
-      if (iVar17 < iVar2) {
-        iVar2 = swv_SafeDivide((iVar17 - iVar2) *
-                             (*(int *)(param_1 + 0x1b0) - *(int *)(param_1 + 0x138)),
-                             iVar2 - *(int *)(param_1 + 0x11c));
-        *(int *)(param_1 + 0x1b0) = *(int *)(param_1 + 0x1b0) + iVar2;
-        *(int *)(param_1 + 0x194) = iVar17;
-        *(int *)(param_1 + 0x1ec) = *(int *)(param_1 + 0x1ec) + iVar2;
-        *(int *)(param_1 + 0x1d0) = iVar17;
-      }
-      iVar2 = *(int *)(param_1 + 0x15c);
-      if (iVar7 < iVar2) {
-        iVar2 = swv_SafeDivide((iVar7 - iVar2) *
-                             (*(int *)(param_1 + 0x178) - *(int *)(param_1 + 0x13c)),
-                             iVar2 - *(int *)(param_1 + 0x120));
-        *(int *)(param_1 + 0x178) = *(int *)(param_1 + 0x178) + iVar2;
-        *(int *)(param_1 + 0x15c) = iVar7;
-        *(int *)(param_1 + 0x1f0) = *(int *)(param_1 + 0x1f0) + iVar2;
-        *(int *)(param_1 + 0x1d4) = iVar7;
-      }
-      uVar14 = *(undefined4 *)(param_2 + 0xa0);
-      swv_RasterQuad(*(uint8 **)(param_1 + 8),uVar14,(uint8 *)puVar22[0x3c],(uint8 *)puVar22[0x39],
-                     (uint8 *)puVar22[0x3a],(uint8 *)puVar22[0x3b]);
-      return;
-    }
-    return;
+    numerator = (v2[0] - v0[0]) * -s0;
+    quotient = swv_SafeDivide64((uint32)numerator << 16,numerator >> 16,(uint32)(s1 - s0),(s1 - s0) >> 31);
+    v0[0] += (int32)(quotient.low + 0x8000) >> 16;
+    v1[0] = v0[0];
+    s0 = 0;
   }
-  return;
+  else if (s0 > 0x10000) {
+    if (s1 > 0x10000)
+      return;
+    numerator = (v2[0] - v0[0]) * (0x10000 - s0);
+    quotient = swv_SafeDivide64((uint32)numerator << 16,numerator >> 16,(uint32)(s1 - s0),(s1 - s0) >> 31);
+    v0[0] += (int32)(quotient.low + 0x8000) >> 16;
+    v1[0] = v0[0];
+    s0 = 0x10000;
+  }
+  if (s1 < 0) {
+    numerator = (v2[0] - v0[0]) * -s1;
+    quotient = swv_SafeDivide64((uint32)numerator << 16,numerator >> 16,(uint32)(s0 - s1),(s0 - s1) >> 31);
+    v2[0] -= (int32)(quotient.low + 0x8000) >> 16;
+    v3[0] = v2[0];
+    s1 = 0;
+  }
+  else if (s1 > 0x10000) {
+    numerator = (v2[0] - v0[0]) * (0x10000 - s1);
+    quotient = swv_SafeDivide64((uint32)numerator << 16,numerator >> 16,(uint32)(s1 - s0),(s1 - s0) >> 31);
+    v2[0] += (int32)(quotient.low + 0x8000) >> 16;
+    v3[0] = v2[0];
+    s1 = 0x10000;
+  }
+  if (t0 < 0) {
+    if (t1 < 0)
+      return;
+    numerator = (v1[1] - v0[1]) * -t0;
+    quotient = swv_SafeDivide64((uint32)numerator << 16,numerator >> 16,(uint32)(t1 - t0),(t1 - t0) >> 31);
+    v0[1] += (int32)(quotient.low + 0x8000) >> 16;
+    v2[1] = v0[1];
+    t0 = 0;
+  }
+  else if (t0 > 0x10000) {
+    if (t1 > 0x10000)
+      return;
+    numerator = (v1[1] - v0[1]) * (0x10000 - t0);
+    quotient = swv_SafeDivide64((uint32)numerator << 16,numerator >> 16,(uint32)(t1 - t0),(t1 - t0) >> 31);
+    v0[1] += (int32)(quotient.low + 0x8000) >> 16;
+    v2[1] = v0[1];
+    t0 = 0x10000;
+  }
+  if (t1 < 0) {
+    numerator = (v1[1] - v0[1]) * -t1;
+    quotient = swv_SafeDivide64((uint32)numerator << 16,numerator >> 16,(uint32)(t0 - t1),(t0 - t1) >> 31);
+    v1[1] -= (int32)(quotient.low + 0x8000) >> 16;
+    v3[1] = v1[1];
+    t1 = 0;
+  }
+  else if (t1 > 0x10000) {
+    numerator = (v1[1] - v0[1]) * (0x10000 - t1);
+    quotient = swv_SafeDivide64((uint32)numerator << 16,numerator >> 16,(uint32)(t1 - t0),(t1 - t0) >> 31);
+    v1[1] += (int32)(quotient.low + 0x8000) >> 16;
+    v3[1] = v1[1];
+    t1 = 0x10000;
+  }
+  sizeX = (v2[0] - v0[0]) >> 4;
+  sizeY = (v1[1] - v0[1]) >> 4;
+  if (sizeX == 0 || sizeY == 0)
+    return;
+  /* half a pixel's step in, at the pixel centres */
+  step = swv_SafeDivide(s1 - s0,sizeX);
+  s0 += step >> 1;
+  s1 += step >> 1;
+  step = swv_SafeDivide(t1 - t0,sizeY);
+  t0 += step >> 1;
+  t1 += step >> 1;
+  v1[7] = s0;
+  v0[7] = s0;
+  v3[7] = s1;
+  v2[7] = s1;
+  v2[8] = t0;
+  v0[8] = t0;
+  v3[8] = t1;
+  v1[8] = t1;
+  /* the quad cut to the viewport */
+  if (v0[0] < left) {
+    step = swv_SafeDivide((v0[0] - left) * (s1 - s0),v2[0] - v0[0]);
+    v0[7] -= step;
+    v0[0] = left;
+    v1[7] -= step;
+    v1[0] = left;
+  }
+  if (v0[1] < top) {
+    step = swv_SafeDivide((v1[8] - v0[8]) * (v0[1] - top),v1[1] - v0[1]);
+    v0[8] -= step;
+    v0[1] = top;
+    v2[8] -= step;
+    v2[1] = top;
+  }
+  if (v2[0] > right) {
+    step = swv_SafeDivide((v2[7] - v0[7]) * (right - v2[0]),v2[0] - v0[0]);
+    v2[7] += step;
+    v2[0] = right;
+    v3[7] += step;
+    v3[0] = right;
+  }
+  if (v1[1] > bottom) {
+    step = swv_SafeDivide((v1[8] - v0[8]) * (bottom - v1[1]),v1[1] - v0[1]);
+    v1[8] += step;
+    v1[1] = bottom;
+    v3[8] += step;
+    v3[1] = bottom;
+  }
+  swv_RasterQuad(*(uint8 **)(renderer + 8),*(int32 *)(sprite + 0xa0),(uint8 *)v0,(uint8 *)v1,(uint8 *)v2,
+                 (uint8 *)v3);
 }
 
 /* ==== 0x0101BB58  (file offset 0x1BB58)  swvRenderer_DrawRenderList ================================== */
@@ -21288,10 +20981,10 @@ void FUN_0101a89c(int param_1,int param_2)
    than the last one gets its model-view made (swvRenderer_PrepareVertices with its world matrix,
    swvNode_WorldMatrix, and swvNode_WorldScale's value, asked first). The submesh is drawn
    (swvRenderer_DrawSubmesh with the node's scope, +0x2c) unless +0x338 is set (GUESS: the draw abandoned),
-   and the stage fields cleared. A Sprite3D (18) goes to the renderer's own vtable +0x30 (FUN_0101a89c).
-   Returns the last item's address (the list's items read again), NULL for an empty list;
-   swvRenderer_RenderWorld returns it. Evidence: 0x0101bb58 - 0x0101bd38 (`add r0, r0, #0x408` / `bl
-   0x01006020`, `add r0, r4, #0x51c`, `bl 0x0103f030` / `bl 0x0103f604` / `mov r1, #0x3f000000` / `bl
+   and the stage fields cleared. A Sprite3D (18) goes to the renderer's own vtable +0x30
+   (swvRenderer_DrawSprite3D). Returns the last item's address (the list's items read again), NULL for an
+   empty list; swvRenderer_RenderWorld returns it. Evidence: 0x0101bb58 - 0x0101bd38 (`add r0, r0, #0x408`
+   / `bl 0x01006020`, `add r0, r4, #0x51c`, `bl 0x0103f030` / `bl 0x0103f604` / `mov r1, #0x3f000000` / `bl
    0x0103eee8` / `bl 0x0103f490` / `str r0, [r4, #0xfc]`, `str r0, [r4, #0x100]`, `ldr r1, [r1, #4]` /
    `popeq`, `add sl, r1, r1, lsl #2` / `ldr r0, [r6, #0xc]` / `str r0, [r4, #0xc]`, `add r0, r5, #4` / `ldr
    r2, [r1, #4]` / `blx r1`, `cmp r0, #0xe` / `cmpne r0, #0xf` / `cmpne r0, #0x10`, `cmp r0, #0x12` / `ldr
@@ -24678,13 +24371,13 @@ void swvAppearance_SetCompositingModeValue(uint8 *appearance,uint8 *mode)
    depth write (+0x28) and test (+0x24) enables set them, and the depth offset factor and units (+0x34,
    +0x38) go to +0x2b0 / +0x2b4 as 16.16 (times 65536.0, + 0.5, swv_ffix), on (+0x2ac 1) when either is not
    0; last the colour write (+0x1c, flag 1) and the alpha write (+0x20, flag 0x800). Callers:
-   swvRenderer_DrawSubmesh and FUN_0101a89c (the appearance's CompositingMode, else the renderer's default
-   +0x9a8). Returns nothing. Evidence: 0x01020a28 - 0x01020b2c (`ldr r0, [r1, #0x2c]` / `str r0, [r4,
-   #0x268]`, `bl 0x0103f604` / `bl 0x0103f490` / `asr r0, r0, #8` / `str r0, [r4, #0x25c]`, `bic r1, r0,
-   #0x60`, `ldr r0, [r4, #0x2a8]` / `beq`, `orrne r0, r1, #0x40`, `orrne r0, r0, #0x20`, two `bl
-   0x0103f604` / `bl 0x0103eee8` / `bl 0x0103f490`, `cmpeq r0, #0` / `strne r0, [r4, #0x2ac]`, `bic r0, r0,
-   #1` / `orrne r0, r0, #1`, `bic r0, r0, #0x800` / `orrne`). Verified against the binary under emulation
-   (unicorn, callees stubbed): 3,000 cases, the same. */
+   swvRenderer_DrawSubmesh and swvRenderer_DrawSprite3D (the appearance's CompositingMode, else the
+   renderer's default +0x9a8). Returns nothing. Evidence: 0x01020a28 - 0x01020b2c (`ldr r0, [r1, #0x2c]` /
+   `str r0, [r4, #0x268]`, `bl 0x0103f604` / `bl 0x0103f490` / `asr r0, r0, #8` / `str r0, [r4, #0x25c]`,
+   `bic r1, r0, #0x60`, `ldr r0, [r4, #0x2a8]` / `beq`, `orrne r0, r1, #0x40`, `orrne r0, r0, #0x20`, two
+   `bl 0x0103f604` / `bl 0x0103eee8` / `bl 0x0103f490`, `cmpeq r0, #0` / `strne r0, [r4, #0x2ac]`, `bic r0,
+   r0, #1` / `orrne r0, r0, #1`, `bic r0, r0, #0x800` / `orrne`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void swvRaster_SetCompositingMode(uint8 *raster,const uint8 *mode)
 
 {
@@ -24886,7 +24579,7 @@ void swvAppearance_SetFogValue(uint8 *appearance,uint8 *fog)
    LINEAR 81; swvM3G_ReadFog takes only values strictly between 0x4f and 0x52, the constructor sets 0x51):
    GUESS, the engine's "no fog". The span routines then move each pixel's colour toward that colour by the
    fog value interpolated from the vertices' fog bytes (+0x19; 0xff all fog). The mode, density and
-   distances are not read here (the vertex fog bytes carry them). Callers: FUN_0101a89c and
+   distances are not read here (the vertex fog bytes carry them). Callers: swvRenderer_DrawSprite3D and
    swvRenderer_DrawSubmesh, with the renderer's rasteriser (+8) and an Appearance's fog (+0x24) or NULL;
    they check NULL and 0x4f themselves too. Evidence: 0x01020cc0 - 0x01020d08 (`cmp r1, #0` / `ldrne r3,
    [r1, #0x2c]` / `cmpne r3, #0x4f` / `biceq r1, r2, #0x200` / `streq r1, [r0, #0x28c]` / `bxeq lr`, `bic
@@ -26784,7 +26477,7 @@ void swvLight_SetSpotExponentValue(uint8 *light,uint32 exponent)
    with one +0x188 the indices (vtable +0x30) and +0x180 the palette (+0x20 + +0x2c); +0x184 the alpha
    plane (swvImage2D_AlphaPlane), +0x15c REPLACE (0xe4), +0x158 the format (+0x40), +0x17c 0, and the
    template flags +0x28c | 0xc (4 textured, 8). Callers: the Background clear swvRenderer_ClearBackground
-   (for swvRaster_DrawBackgroundImage) and the renderer's vtable +0x30 FUN_0101a89c. */
+   (for swvRaster_DrawBackgroundImage) and the renderer's vtable +0x30 swvRenderer_DrawSprite3D. */
 void swvRaster_SetImageTexture(int param_1,int *param_2)
 
 {
@@ -26840,14 +26533,14 @@ void swvRaster_SetImageTexture(int param_1,int *param_2)
     *(undefined4 *)(param_1 + 0x188) = 0;
     /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables: Image2D's
        and DepthImage's swvImage2D_Indices, ProceduralImage's swvProceduralImage_Indices, the getType of
-       Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
+       Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398) swvRenderer_DrawSprite3D */
     uVar3 = (*(code *)(*(int *)(*param_2 + 0x30) + *param_2))(param_2);
     *(undefined4 *)(param_1 + 0x180) = uVar3;
   }
   else {
     /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables: Image2D's
        and DepthImage's swvImage2D_Indices, ProceduralImage's swvProceduralImage_Indices, the getType of
-       Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398) FUN_0101a89c */
+       Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398) swvRenderer_DrawSprite3D */
     uVar3 = (*(code *)(*(int *)(*param_2 + 0x30) + *param_2))(param_2);
     *(undefined4 *)(param_1 + 0x188) = uVar3;
     if (param_2[0xb] == -1) {
@@ -28379,11 +28072,11 @@ void swvFixedMatrix_TransformShort2(const int32 *matrix,const int16 *vertex,int3
    matrix[4 + i] * point[1] + matrix[8 + i] * point[2] + matrix[12 + i], and *w the same for row 3 (the
    homogeneous w, not divided out), through swv_fmul / swv_fadd, whatever the matrix's classification
    (+0x40). The rows go to a local first (w stored before result), so result may be point. Callers:
-   swvMesh_Pick (picking, a vertex at a time) and FUN_0101a89c (the renderer's engine vtable +0x30, three
-   calls). Returns nothing (r0 the result). Evidence: 0x01024eac - 0x01025010 (`str r0, [sp, #4]` .. `[sp,
-   #0xc]` zeroed, the rows `ldr r0, [r4, #...]` / `ldr r1, [r5]` / `bl 0x0103f604`, `ldr r1, [r4, #0x30]` /
-   `bl 0x0103eee8`, `str r0, [sl]` row 3, then the copy to r8). Verified against the binary under emulation
-   (unicorn, callees stubbed): 3,000 cases, the same. */
+   swvMesh_Pick (picking, a vertex at a time) and swvRenderer_DrawSprite3D (the renderer's engine vtable
+   +0x30, three calls). Returns nothing (r0 the result). Evidence: 0x01024eac - 0x01025010 (`str r0, [sp,
+   #4]` .. `[sp, #0xc]` zeroed, the rows `ldr r0, [r4, #...]` / `ldr r1, [r5]` / `bl 0x0103f604`, `ldr r1,
+   [r4, #0x30]` / `bl 0x0103eee8`, `str r0, [sl]` row 3, then the copy to r8). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void swv_Matrix4TransformPointW(uint32 *result,const uint32 *matrix,const uint32 *point,uint32 *w)
 
 {
@@ -35974,11 +35667,12 @@ int64 swv_Vec3DotFixed(const int32 *left,const int32 *right)
    point[2]; anything else (1, 3, ...) that plus matrix[12 + i]. The result goes to a local first, so
    result may be point. Callers: swvPicker_TransformSegment (the pick ray's two points),
    swvRenderer_BindCamera (the camera's position: the view matrix times the origin),
-   swvSkinnedMesh_SkinnedBuffer, swvSprite3D_Pick (picking, twice) and FUN_0101a89c (the renderer's engine
-   vtable +0x30, three calls). Returns nothing (r0 the result's z). Evidence: 0x0102c8bc - 0x0102cb50 (`ldr
-   r0, [r1, #0x40]`, `cmp r0, #0x13` / `beq` / `bgt`, `cmp r0, #3`, `cmp r0, #7`, `cmp r0, #0xf`, `cmp r0,
-   #0x20` / `cmpne r0, #0x3f`, each case into sp .. sp + 8, then `str r0, [r6]` .. `[r6, #8]`). Verified
-   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+   swvSkinnedMesh_SkinnedBuffer, swvSprite3D_Pick (picking, twice) and swvRenderer_DrawSprite3D (the
+   renderer's engine vtable +0x30, three calls). Returns nothing (r0 the result's z). Evidence: 0x0102c8bc
+   - 0x0102cb50 (`ldr r0, [r1, #0x40]`, `cmp r0, #0x13` / `beq` / `bgt`, `cmp r0, #3`, `cmp r0, #7`, `cmp
+   r0, #0xf`, `cmp r0, #0x20` / `cmpne r0, #0x3f`, each case into sp .. sp + 8, then `str r0, [r6]` ..
+   `[r6, #8]`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
+   same. */
 void swv_Matrix4TransformPoint(uint32 *result,const uint32 *matrix,const uint32 *point)
 
 {
@@ -38623,9 +38317,9 @@ uint32 swv_CheckFloat(uint32 value)
    (swv_rt_sdiv, divisor first; a tail jump at 0x0102ed48, its quotient returned; the remainder it leaves
    in r1 is not read by the callers), and 0x7fffffff (INT_MAX) for a divisor of 0 instead of __rt_div0.
    Ghidra had taken the jump for part of the function and inlined __rt_sdiv's body (its labels at
-   0x01000254 on), returning both words. Callers: swv_RasterQuadBlit (twice) and FUN_0101a89c, the Sprite3D
-   draw (six times: the screen rectangle's texture coordinates interpolated at the clip edges, (x * dt) /
-   dx). Evidence: 0x0102ed3c - 0x0102ed50 (`mov r2, r0` / `movs r0, r1` / `movne r1, r2` / `bne
+   0x01000254 on), returning both words. Callers: swv_RasterQuadBlit (twice) and swvRenderer_DrawSprite3D,
+   the Sprite3D draw (six times: the screen rectangle's texture coordinates interpolated at the clip edges,
+   (x * dt) / dx). Evidence: 0x0102ed3c - 0x0102ed50 (`mov r2, r0` / `movs r0, r1` / `movne r1, r2` / `bne
    0x010001f4`, `mvneq r0, #0x80000000` / `bx lr`). Verified against the binary under emulation (unicorn,
    swv_rt_sdiv stubbed): 1,500 cases the same. */
 int32 swv_SafeDivide(int32 dividend,int32 divisor)
@@ -38928,13 +38622,13 @@ int64 swv_FixedSqrt(int32 value)
    6002720.5 (GUESS: Hart et al.'s Computer Approximations' 2^x pair; swv_fmul, swv_fadd, swv_frdiv); then
    n added to that result's exponent field: 0 when it comes to less than 1, 0x7f7fffff above 254. The
    literal words at 0x0102f3bc .. 0x0102f3d0 are single floats (0x7f7fffff, log2 e, 6002720.5, 327682.0,
-   1749.29), not the two doubles an earlier reading had. Callers: FUN_0101a89c and swvRenderer_DrawSubmesh
-   (each vertex's fog). Evidence: 0x0102f264 - 0x0102f3b0 (`bl 0x0103f428` / `moveq r0, #0x3f800000`, `bl
-   0x0103f59c` / `movlo r0, r7`, `bl 0x0103f534` / `ldrhi r0` 0x7f7fffff, `ldr r1, [pc, #0x108]` / `bl
-   0x0103f604`, `bl 0x0103f490`, `bl 0x0103f500` / `bl 0x0103f030` / `bl 0x0103f064`, the polynomials
-   0x0102f2ec - 0x0102f350, `bl 0x0103eee8` / `bl 0x0103f604` 0x3fb504f3, `bl 0x0103f064` / `bl
-   0x0103f240`, `and r2, r0, #0x7f800000` / `add r0, r6, r2, asr #23`, `movlt r0, r7`, `cmp r0, #0xfe` /
-   `orrle`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
+   1749.29), not the two doubles an earlier reading had. Callers: swvRenderer_DrawSprite3D and
+   swvRenderer_DrawSubmesh (each vertex's fog). Evidence: 0x0102f264 - 0x0102f3b0 (`bl 0x0103f428` / `moveq
+   r0, #0x3f800000`, `bl 0x0103f59c` / `movlo r0, r7`, `bl 0x0103f534` / `ldrhi r0` 0x7f7fffff, `ldr r1,
+   [pc, #0x108]` / `bl 0x0103f604`, `bl 0x0103f490`, `bl 0x0103f500` / `bl 0x0103f030` / `bl 0x0103f064`,
+   the polynomials 0x0102f2ec - 0x0102f350, `bl 0x0103eee8` / `bl 0x0103f604` 0x3fb504f3, `bl 0x0103f064` /
+   `bl 0x0103f240`, `and r2, r0, #0x7f800000` / `add r0, r6, r2, asr #23`, `movlt r0, r7`, `cmp r0, #0xfe`
+   / `orrle`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
    same. */
 uint32 swv_expf(uint32 x)
 

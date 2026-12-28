@@ -793,7 +793,7 @@ void swvRenderer_RenderNode(uint8 *renderer,uint8 *node,const uint8 *transform);
 void swvGraphics3D_RenderSubmeshValue(uint8 *graphics,uint8 *vertices,uint8 *triangles,uint8 *appearance, uint8 *transform,int32 scope);   /* 0x0101A478 JSR-184 1.1, see swv21brew.c */
 void swvRenderer_CollectNode(uint8 *renderer,uint8 *node);   /* 0x0101A514 GUESS: name, see swv21brew.c */
 void swvRenderer_BuildRenderList(uint8 *renderer,uint8 *node);   /* 0x0101A830 GUESS: name, see swv21brew.c */
-void FUN_0101a89c(int param_1,int param_2);
+void swvRenderer_DrawSprite3D(uint8 *renderer,uint8 *sprite);   /* 0x0101A89C GUESS: name, see swv21brew.c */
 uint8 *swvRenderer_DrawRenderList(uint8 *renderer);   /* 0x0101BB58 GUESS: name, see swv21brew.c */
 void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,uint8 *appearance,int32 scope);   /* 0x0101BD48 GUESS: name, see swv21brew.c */
 void swvRenderer_RenderSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,uint8 *appearance,const uint8 *transform,int32 scope);   /* 0x0101D01C GUESS: name, see swv21brew.c */

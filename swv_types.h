@@ -1131,7 +1131,7 @@ typedef struct SwvRect {
  *   +0x08 swvRenderer_BindGraphics3D         +0x24 swvRenderer_RenderNode
  *   +0x0c swvRenderer_SetTargetPixels        +0x28 swvRenderer_RenderWorld
  *   +0x10 swvRenderer_SetViewport            +0x2c swvRenderer_Kind (returns 2)
- *   +0x14 swvRenderer_ClearBackground        +0x30 FUN_0101a89c
+ *   +0x14 swvRenderer_ClearBackground        +0x30 swvRenderer_DrawSprite3D
  *   +0x18 swvRenderer_BindCamera
  * Its +0x04 is its Graphics3D native object (swvRenderer_BindGraphics3D); +0x08 its raster; +0x9ac
  * its depth buffer array (16-bit items +0x9b0, count +0x9b4; GUESS: unused when the Graphics3D has its
