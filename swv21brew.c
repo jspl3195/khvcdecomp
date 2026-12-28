@@ -546,7 +546,7 @@ float64 math_sin(float64 x)
    a floating-point exception. The same as kh.mod's math_sqrt (0x001009B8; kh_mod.c), compiled a little
    differently (the same calls in the same order), from which this rewrite is taken. Ghidra had read r2:r3
    as two more parameters and returned r0 only. Called by swvNode_AlignOne, swvQuaternion_Exp,
-   swv_QuaternionToAngleAxis, swvLightEntry_Set, FUN_010146c8, FUN_0101a89c, swv_QuaternionSlerp,
+   swv_QuaternionToAngleAxis, swvLightEntry_Set, swv_Vec3Length, FUN_0101a89c, swv_QuaternionSlerp,
    swv_QuaternionLogDifference and swv_QuaternionFromMatrix. Verified against the binary under emulation
    (unicorn; swv_GetFpStatusPtr, swv_GetErrnoPtr and the trap float_raise_exception stubbed): 100,000 cases
    (special values, the status words, edge and random arguments), the result, the status word, errno and
@@ -3380,7 +3380,7 @@ int32 swvM3GReader_InitObjectTable(uint8 *reader)
    (swv_Matrix4Invert, error -1000 ArithmeticException when it is singular, as the spec) and multiplied by
    the stack one (swv_Matrix4PostMultiply). swvNode_GetTransformToValue is the boolean getTransformTo on
    it; the others: the alignment (swvNode_AlignOne), the bone matrices (swvSkinnedMesh_BoneMatrix,
-   FUN_01002cc8), the pick (FUN_010166a4, FUN_01018c58) and swvGraphics3D_BindWorld (the camera and the
+   FUN_01002cc8), the pick (swvSprite3D_Pick, FUN_01018c58) and swvGraphics3D_BindWorld (the camera and the
    lights). Evidence: 0x010048e4 - 0x01004a60 (`movs r7, r0` / `cmpne r5, #0` / `beq`, `bl 0x01012568`,
    `cmp r7, r5` / `moveq r0, r7`, `ldr r1, [r5, #4]` / `ldr r2, [r1, #4]` / `blx r1` / `cmp r0, #0x16`,
    `mov r0, r7` / `bl 0x0100f950` / `bl 0x01027acc`, `mov r1, r7` / `mov r0, r5` / `bl 0x01013ab0`, two `bl
@@ -3447,7 +3447,7 @@ uint8 *swvNode_TransformTo(uint8 *node,uint8 *target,uint32 *matrix)
    |width| and y + |height|, the scales 1.0 / width and 1.0 / height (swv_SafeDivide64 of the 64-bit
    0x10000, the literal at 0x01004b4c); *s0 / *s1 the left and right edge times the x scale, swapped when
    the width is not positive, *t0 / *t1 the top and bottom times the y scale, swapped when the height is
-   not positive. FUN_010166a4 (the Sprite3D's pick) and FUN_0101a89c (its draw) call it. Both callers had
+   not positive. swvSprite3D_Pick and FUN_0101a89c (its draw) call it. Both callers had
    lost the fifth argument in Ghidra's listing (`str r3, [sp]`, the stack word: sp + 0x10, local_d0, and sp
    + 0x3c, puVar22 + 0xf). Evidence: 0x01004a68 - 0x01004b48 (`ldr r0, [r0, #0x98]` / `ldr r2, [r1, #0x28]`
    / `blx r1`, `ldr r2, [r1, #0x24]` / `blx r1`, `ldm r6, {r1, r5, r6}` / `suble r8, r5, r1` / `addgt r8,
@@ -12900,32 +12900,28 @@ int32 *swvVertexStage_TexCoord(uint8 *stage,int32 index)
 }
 
 /* ==== 0x010102C8  (file offset 0x102C8)  swvCamera_GetProjectionTransformValue ======================= */
-/* JSR-184 1.1, Camera.getProjection(Transform): -1000 (ArithmeticException) when |far - near| (+0xe8,
-   +0xe4) is at most 0x377BA882 (about 1.5e-5), the spec's near == far; this is tested for every type,
-   GENERIC too, where the spec has nothing to refuse (GUESS: harmless, if the constructor sets near and far
-   apart). Then, for a transform, swvCamera_UpdateProjection and the matrix (+0x94) copied to its +0xc
-   (swv_Matrix4Assign); returns the projection type (+0x88). Two arguments (Ghidra's third and fourth do
-   not exist). Evidence: 0x010102c8 - 0x01010314 (`bl 0x0103f064` (swv_fsub) / `bic r0, r0, #0x80000000` /
-   `bl 0x0103f534` (swv_fcmp_b) / `blls 0x0102f7e0`, `cmp r5, #0` / `beq`, `bl 0x01019cc0`, `bl
-   0x01027acc`, `ldr r0, [r4, #0x88]`). */
-undefined4 swvCamera_GetProjectionTransformValue(int param_1,int param_2,undefined4 param_3,
-                                                 undefined4 param_4)
+/* JSR-184 1.1, Camera.getProjection(Transform): -1000 (ArithmeticException; swv_Throw) when |far - near|
+   (+0xe8, +0xe4; swv_fsub) is not above 0x377BA882 (about 1.5e-5; swv_fcmp_b), the spec's near == far;
+   this is tested for every type, GENERIC too, where the spec has nothing to refuse (GUESS: harmless, if
+   the constructor sets near and far apart). Then, for a transform, swvCamera_UpdateProjection and the
+   matrix (+0x94) copied to its +0xc (swv_Matrix4Assign); returns the projection type (+0x88). Two
+   arguments (Ghidra's third and fourth do not exist). Callers: swvCamera_GetProjectionTransform and
+   swvSprite3D_Pick. Evidence: 0x010102c8 - 0x01010314 (`bl 0x0103f064` / `bic r0, r0, #0x80000000` / `bl
+   0x0103f534` / `blls 0x0102f7e0`, `cmp r5, #0` / `beq`, `bl 0x01019cc0`, `add r1, r4, #0x94` / `add r0,
+   r5, #0xc` / `bl 0x01027acc`, `ldr r0, [r4, #0x88]`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 swvCamera_GetProjectionTransformValue(uint8 *camera,uint8 *transform)
 
 {
-  uint uVar1;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  
-  uVar1 = swv_fsub(*(undefined4 *)(param_1 + 0xe8),*(undefined4 *)(param_1 + 0xe4));
-  swv_fcmp_b(uVar1 & 0x7fffffff,WORD_HEXADECIMAL_377BA882);
-  if (!(bool)in_CY || (bool)in_ZR) {
+  uint32 gap = swv_fsub(*(uint32 *)(camera + 0xe8),*(uint32 *)(camera + 0xe4)) & 0x7fffffff;
+
+  if ((swv_fcmp_b(gap,WORD_HEXADECIMAL_377BA882), !FLOAT_GT(gap,WORD_HEXADECIMAL_377BA882)))
     swv_Throw(INTEGER_MINUS_1000);
+  if (transform != NULL) {
+    swvCamera_UpdateProjection((int)camera);
+    swv_Matrix4Assign((uint32 *)(transform + 0xc),(const uint32 *)(camera + 0x94));
   }
-  if (param_2 != 0) {
-    swvCamera_UpdateProjection(param_1);
-    swv_Matrix4Assign((uint32 *)(param_2 + 0xc),(const uint32 *)(param_1 + 0x94));
-  }
-  return *(undefined4 *)(param_1 + 0x88);
+  return *(int32 *)(camera + 0x88);
 }
 
 /* ==== 0x01010320  (file offset 0x10320)  swvCamera_GetProjectionParamsValue ========================== */
@@ -16496,357 +16492,21 @@ void swv_QuaternionLog(uint32 *quaternion)
   quaternion[3] = 0;
 }
 
-/* ==== 0x010146C8  (file offset 0x146C8)  FUN_010146c8 ================================================ */
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-
-uint FUN_010146c8(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x010146C8  (file offset 0x146C8)  swv_Vec3Length ============================================== */
+/* GUESS: name. The length of the float vector x, y, z: sqrt(z * z + (y * y + x * x)) (swv_fmul, swv_fadd),
+   the root taken in double (swv_f2d, math_sqrt) and rounded back (swv_d2f, a tail jump). Its caller is
+   FUN_01015ce8 (twice, halved: the picked sprite's half width and height). Ghidra had run the function on
+   into swv_d2f's code and the soft-float library after it. Returns the length (float bits). Evidence:
+   0x010146c8 - 0x01014718 (three `ldr` / `mov r1, r0` / `bl 0x0103f604`, two `bl 0x0103eee8` with r1 the
+   sum so far, `bl 0x0103ee80` / `bl 0x01000810`, `b 0x0103d3d4`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 1,000 cases, the same. */
+uint32 swv_Vec3Length(const uint32 *vector)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  uint *puVar3;
-  uint uVar4;
-  int iVar5;
-  uint uVar6;
-  uint uVar7;
-  uint uVar8;
-  uint uVar9;
-  uint uVar10;
-  uint in_lr;
-  bool bVar11;
-  ulonglong uVar12;
-  uint uVar13;
-  
-  uVar1 = swv_fmul(*param_1,*param_1);
-  uVar2 = swv_fmul(param_1[1],param_1[1]);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_1[2],param_1[2]);
-  swv_f2d(swv_fadd(uVar2,uVar1));
-  uVar12 = math_sqrt();
-  uVar9 = (uint)(uVar12 >> 0x20);
-  uVar10 = (uint)uVar12;
-  uVar8 = uVar9 & 0x80000000;
-  uVar4 = uVar9 & 0x7fffffff;
-  uVar6 = uVar4 ^ uVar9 << 1;
-  if ((uVar6 & 0x7f000000) == 0 && (uVar6 & 0xe00000) == 0) {
-    if ((uVar12 & 0x10000000000000) == 0) {
-      if (uVar10 == 0 && (uVar12 & 0x7fffffff00000000) == 0) {
-        return uVar8;
-      }
-      puVar3 = (uint *)swv_GetFpStatusPtr();
-      if ((*puVar3 & 0x800) == 0) {
-        uVar4 = 0x100000;
-      }
-      else {
-        iVar5 = 0;
-        if (uVar4 == 0) {
-          uVar4 = uVar10 >> 0xb;
-          uVar10 = uVar10 << 0x15;
-          iVar5 = -0x1500000;
-        }
-        if (uVar4 >> 5 == 0) {
-          uVar4 = uVar4 << 0x10 | uVar10 >> 0x10;
-          uVar10 = uVar10 << 0x10;
-          iVar5 = iVar5 + -0x1000000;
-        }
-        if (uVar4 >> 0xd == 0) {
-          uVar4 = uVar4 << 8 | uVar10 >> 0x18;
-          uVar10 = uVar10 << 8;
-          iVar5 = iVar5 + -0x800000;
-        }
-        if (uVar4 >> 0x11 == 0) {
-          uVar4 = uVar4 << 4 | uVar10 >> 0x1c;
-          uVar10 = uVar10 << 4;
-          iVar5 = iVar5 + -0x400000;
-        }
-        if (uVar4 >> 0x13 == 0) {
-          uVar4 = uVar4 << 2 | uVar10 >> 0x1e;
-          uVar10 = uVar10 << 2;
-          iVar5 = iVar5 + -0x200000;
-        }
-        if (uVar4 >> 0x14 == 0) {
-          uVar4 = uVar4 << 1 | uVar10 >> 0x1f;
-          uVar10 = uVar10 << 1;
-          iVar5 = iVar5 + -0x100000;
-        }
-        uVar4 = uVar4 + iVar5;
-      }
-      goto LAB_0103d3ec;
-    }
-    uVar6 = uVar10 | uVar9 << 0xc;
-    if (uVar6 == 0) {
-      return uVar9 & 0xff8fffff;
-    }
-    uVar10 = WORD_HEXADECIMAL_04000088;
-    if ((uVar12 & 0x8000000000000) == 0) goto LAB_0103ed1c;
-    uVar4 = WORD_HEXADECIMAL_04000088 & 0x4f;
-    uVar9 = WORD_HEXADECIMAL_04000088;
-    if (uVar4 == 0x48) {
-      uVar6 = 0x48;
-      goto LAB_0103ed1c;
-    }
-LAB_0103f924:
-    uVar1 = (undefined4)(uVar12 >> 0x20);
-    if ((uVar9 & 0xf) != 9) {
-                    /* WARNING: Could not recover jumptable at 0x0103f938. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      if ((uVar9 & 0xf) != 8) {
-        uVar10 = (*(code *)(in_lr & 0xfffffffc))();
-        return uVar10;
-      }
-      if ((uVar9 & 0x40) == 0) {
-        uVar2 = _UNK_0103f9b4;
-        if ((uVar9 & 0x10) != 0) {
-          uVar2 = 0;
-          uVar1 = _UNK_0103f9b8;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f9b0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar10 = (*(code *)(in_lr & 0xfffffffc))(uVar2,uVar1);
-        return uVar10;
-      }
-      if ((uVar9 & 0x10000) != 0) {
-                    /* WARNING: Could not recover jumptable at 0x0103f984. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar10 = (*(code *)(in_lr & 0xfffffffc))(0,0);
-        return uVar10;
-      }
-      if ((uVar9 & 0x20) == 0) {
-        if ((uVar9 & 0x10) == 0) {
-          uVar10 = 0x7fffffff;
-        }
-        else {
-          uVar12 = CONCAT44(0x7fffffff,uVar1);
-          uVar10 = 0xffffffff;
-        }
-        uVar4 = (uint)(uVar12 >> 0x20);
-        if ((uVar12 & 0x80000000) != 0) {
-          uVar10 = ~uVar10;
-          uVar4 = ~uVar4;
-        }
-                    /* WARNING: Could not recover jumptable at 0x0103f978. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        uVar10 = (*(code *)(in_lr & 0xfffffffc))(uVar10,uVar4);
-        return uVar10;
-      }
-      uVar1 = 0xffffffff;
-      uVar2 = 0xffffffff;
-      if ((uVar4 & 0x80000000) != 0) {
-        uVar1 = 0;
-        uVar2 = 0;
-      }
-                    /* WARNING: Could not recover jumptable at 0x0103f99c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      uVar10 = (*(code *)(in_lr & 0xfffffffc))(uVar1,uVar2);
-      return uVar10;
-    }
-    uVar10 = 8;
-    goto LAB_0103f9e0;
-  }
-LAB_0103d3ec:
-  uVar9 = 0xc0000000;
-  bVar11 = (bool)((byte)(uVar10 >> 0x1c) & 1);
-  uVar6 = uVar10 << 4;
-  if (bVar11 && uVar6 != 0) {
-LAB_0103d410:
-    uVar9 = 0x40000000;
-    bVar11 = 0xdfffffff < uVar10;
-    uVar10 = uVar10 + 0x20000000;
-    uVar4 = uVar4 + bVar11;
-  }
-  else if (bVar11) {
-    uVar6 = uVar10 & 0x20000000;
-    uVar9 = uVar6 * 4 + 0xc0000000;
-    if (-1 < (int)uVar9) goto LAB_0103d410;
-  }
-  else if (uVar6 == 0) {
-    uVar9 = 0;
-  }
-  iVar5 = uVar4 + 0xc8000000;
-  if (iVar5 < 0x100000) {
-    uVar4 = uVar4 + 0xd4000000;
-    uVar6 = uVar9;
-    puVar3 = (uint *)swv_GetFpStatusPtr();
-    if ((*puVar3 & 0x800) == 0) {
-      if ((int)uVar4 < 0x100000) {
-        uVar4 = uVar4 & 0xffffff;
-      }
-      uVar8 = uVar8 | uVar4 << 3;
-      uVar10 = uVar8 | uVar10 >> 0x1d;
-      puVar3 = (uint *)swv_GetFpStatusPtr();
-      uVar4 = *puVar3;
-      uVar12 = CONCAT44(uVar4,uVar10);
-      if ((uVar4 & 0x1000000) != 0) {
-        return uVar10 & 0x80000000;
-      }
-      if ((uVar4 & 0x800) == 0) {
-        uVar8 = 0xc1 - (uVar10 & 0x80000000 | uVar10 >> 0x17 & 0xfffffeff);
-        if ((uVar8 & 0x7fffffff) < 0x18) {
-          uVar4 = uVar10 << (0x20 - uVar8 & 0xff);
-          uVar9 = 0x20 - (0x20 - uVar8);
-          uVar8 = uVar9 & 0x80000000;
-          uVar9 = (uVar10 & 0xffffff | 0x800000) >> (uVar9 & 0xff) | uVar8;
-          if (uVar4 == 0) {
-            uVar12 = (ulonglong)uVar9;
-            uVar10 = uVar6;
-            if ((uVar6 & 0x40000000) == 0) {
-              return uVar9;
-            }
-          }
-          else {
-            *puVar3 = *puVar3 | 8;
-            iVar5 = uVar4 << 1;
-            if (SUB41(uVar4 >> 0x1f,0)) {
-              if (iVar5 == 0) {
-                bVar11 = (bool)((byte)(uVar6 >> 0x1e) & 1);
-                uVar4 = ~((int)uVar6 >> 0x1f);
-                if (!bVar11 || uVar4 == 0) {
-                  uVar9 = uVar9 + 1;
-                }
-                if (!bVar11) {
-                  uVar9 = uVar9 & 0xfffffffe;
-                }
-              }
-              else {
-                uVar9 = uVar9 + 1;
-              }
-            }
-            uVar12 = CONCAT44(iVar5,uVar9);
-            uVar8 = uVar4;
-            uVar10 = uVar6 | 0x40000000;
-          }
-        }
-        else {
-          uVar4 = *puVar3;
-          *puVar3 = uVar4 | 8;
-          if (SBORROW4(uVar8 & 0x7fffffff,-0x7fffffe7)) {
-            uVar9 = uVar8 & 0x80000000;
-          }
-          else {
-            uVar9 = (uVar8 & 0x80000000) + 1;
-            if ((uVar10 & 0x7fffff) == 0 && (uVar6 & 0x80000000) == 0) {
-              uVar9 = uVar8 & 0x80000000;
-            }
-          }
-          uVar12 = CONCAT44(uVar4,uVar9) | 0x800000000;
-          uVar10 = 0x40000000;
-        }
-        goto LAB_0103ed1c;
-      }
-      uVar9 = uVar6 | 0x20000000;
-    }
-    else {
-      uVar9 = uVar6 | 0x20000088;
-      uVar12 = CONCAT44(uVar4 + 0x38000000 | uVar8,uVar10) & 0xffffffffe0000000;
-      uVar6 = *puVar3;
-    }
-  }
-  else {
-    if (iVar5 < 0xff00000) {
-      return uVar8 | iVar5 * 8 | uVar10 >> 0x1d;
-    }
-    uVar12 = CONCAT44(uVar4 + 0xf4000000 | uVar8,uVar10) & 0xffffffffe0000000;
-    uVar10 = uVar9 | 0x10000088;
-LAB_0103ed1c:
-    if ((uVar10 & 0x10) == 0) {
-      uVar6 = (uint)(uVar12 >> 0x20);
-    }
-    puVar3 = (uint *)swv_GetFpStatusPtr();
-    uVar7 = (uint)(uVar12 >> 0x20);
-    uVar13 = (uint)uVar12;
-    uVar4 = *puVar3;
-    if ((uVar10 & ~(uVar4 << 0x12) & 0x30000000) != 0) {
-      uVar10 = uVar10 | 0x40000000;
-    }
-    uVar9 = uVar10 | uVar4 & 0x1c00000;
-    *puVar3 = uVar4 | (uVar10 & 0x7fffffff) >> 0x1a;
-    bVar11 = (uVar10 & 0xf) != 8;
-    if (bVar11) {
-      uVar10 = uVar10 & 0x70;
-      uVar9 = uVar9 | uVar10 << 3;
-    }
-    else {
-      uVar10 = 0x20000;
-    }
-    if (!bVar11 && (uVar10 & ~uVar9) == 0) {
-      uVar9 = uVar9 | 0xc00000;
-    }
-    if ((uVar9 & 0x20000000) == 0) {
-      if ((uVar9 & 0x10000000) == 0) {
-        if ((uVar9 & 0x40000000) != 0) {
-          uVar4 = uVar4 & 0x1000;
-          goto joined_r0x0103edcc;
-        }
-        if ((uVar9 & 0x8000000) == 0) {
-          if ((uVar4 & 0x100) == 0) {
-            uVar4 = uVar7;
-            if ((uVar9 & 0x80) == 0) {
-              uVar4 = uVar13;
-            }
-            uVar4 = uVar4 & 0x80000000;
-            if ((uVar9 & 0x10) == 0) {
-              uVar12 = CONCAT44(uVar7,WORD_HEXADECIMAL_7FC00000 | uVar4);
-            }
-            else {
-              uVar12 = CONCAT44(DOUBLE_NOT_A_NUMBER_HIGH_WORD | uVar4,DOUBLE_NOT_A_NUMBER_LOW_WORD);
-            }
-            goto LAB_0103f924;
-          }
-        }
-        else if ((uVar4 & 0x200) == 0) {
-          if ((uVar9 & 0x10) == 0) {
-            uVar7 = uVar13 ^ uVar6;
-          }
-          else {
-            uVar7 = uVar7 ^ uVar8;
-          }
-          goto LAB_0103ee14;
-        }
-      }
-      else if ((uVar4 & 0x400) == 0) {
-        if ((uVar9 & 0x80) == 0) {
-          uVar7 = uVar13 & 0x80000000;
-        }
-        else {
-          uVar7 = uVar7 & 0x80000000;
-        }
-LAB_0103ee14:
-        uVar10 = INTEGER_0;
-        if ((uVar9 & 0x10) == 0) {
-          uVar10 = WORD_HEXADECIMAL_7F800000 | uVar7 & 0x80000000;
-        }
-        return uVar10;
-      }
-    }
-    else {
-      uVar4 = uVar4 & 0x800;
-joined_r0x0103edcc:
-      if (uVar4 == 0) {
-        return uVar13;
-      }
-    }
-  }
-  uVar10 = float_raise_exception((uint32)uVar12,(uint32)(uVar12 >> 0x20),uVar6,uVar8,uVar9).low;
-  if ((uVar9 & 0xf) != 9) {
-    return uVar10;
-  }
-LAB_0103f9e0:
-  if ((uVar9 & 0x100000) == 0) {
-    return (uint)((uVar9 & uVar10 << 0x10) != 0);
-  }
-  if ((uVar9 & 0xf0000) != 0) {
-    if ((uVar10 & 8) == 0) {
-      return 2 - uVar10;
-    }
-    return uVar10;
-  }
-  uVar4 = uVar10 << 0x1d;
-  if ((bool)((byte)(uVar10 >> 3) & 1)) {
-    uVar4 = uVar4 | 0x30000000;
-  }
-  puVar3 = (uint *)swv_GetFpStatusPtr();
-  *puVar3 = *puVar3 & 0xfffffff | uVar4;
-  return uVar10;
+  uint32 sum = swv_fmul(vector[0],vector[0]);
+
+  sum = swv_fadd(swv_fmul(vector[1],vector[1]),sum);
+  return swv_d2f(math_sqrt(swv_f2d(swv_fadd(swv_fmul(vector[2],vector[2]),sum))));
 }
 
 /* ==== 0x0101471C  (file offset 0x1471C)  swv_Matrix4TransformVector4 ================================= */
@@ -17975,303 +17635,248 @@ LAB_0101610c:
   return;
 }
 
-/* ==== 0x010166A4  (file offset 0x166A4)  FUN_010166a4 ================================================ */
-/* WARNING: Type propagation algorithm not settling */
-
-void FUN_010166a4(undefined4 param_1,int param_2,int param_3)
+/* ==== 0x010166A4  (file offset 0x166A4)  swvPicker_PickNode ========================================== */
+/* GUESS: name. Picks through node and its subtree (JSR-184 1.1, Group.pick; the pick state's ray segment
+   in the node's space): nothing for NULL or a node not enabled for picking (+0x3d bit 1,
+   Node.setPickingEnable); else by its type (the engine vtable +4 of its second table, +4: getType): a
+   Mesh, MorphingMesh or SkinnedMesh (14, 15, 16) to FUN_01015ce8, and a SkinnedMesh's skeleton group
+   (+0x38, when set) on through this function (a tail jump); a Sprite3D (18) to swvSprite3D_Pick (a tail
+   jump); a Group or World (9, 22) each child in turn (+0x38, then each +0x34): the segment pushed
+   (swvPicker_PushSegment), taken into the child's space by the inverse of its composite transform
+   (swvTransformable_UpdateComposite, its +0x20's +0x2c, swv_Matrix4Copy, swv_Matrix4Invert; -1000
+   ArithmeticException when singular, swv_Throw; swvPicker_TransformSegment), the child picked, the segment
+   popped (swvPicker_PopSegment); any other type (a Camera, a Light) is not picked. Its callers are
+   swvGroup_PickRayValue, swvGroup_PickCameraValue and itself. Ghidra had run the function on into
+   swvSprite3D_Pick's code (0x01016800). Returns nothing. Evidence: 0x010166a4 - 0x010167f8 (`movs r6, r2`
+   / `beq`, `ldrb r0, [r6, #0x3d]` / `tst r1, r0, lsr #1`, `add r0, r6, #4` / `ldr r2, [r1, #4]` / `blx
+   r1`, the compares with 0xf, 5, 9, 0xc, 0xe, 0x10, 0x12 / `beq 0x01016800`, 0x16, `bl 0x01015ce8`, `cmp
+   r7, #0x10` / `ldr r2, [r6, #0x38]` / `bne 0x010166a4`, the loop 0x01016788 - 0x010167f4 with `ldr r7`
+   -1000, `bl 0x01018018`, `bl 0x010183b0`, `ldr r0, [r6, #0x20]` / `add r1, r0, #0x2c` / `bl 0x010296e8`,
+   `bl 0x0101376c` / `bleq 0x0102f7e0`, `bl 0x010257a8`, `bl 0x010166a4`, `bl 0x01017120`, `ldr r6, [r6,
+   #0x34]`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
+   same. */
+void swvPicker_PickNode(uint8 *picker,uint8 *state,uint8 *node)
 
 {
-  byte bVar1;
-  longlong lVar2;
-  int iVar3;
-  int iVar4;
-  uint uVar5;
-  undefined4 uVar6;
-  int iVar7;
-  int iVar8;
-  undefined4 uVar9;
-  int *piVar10;
-  undefined4 uVar11;
-  undefined4 uVar12;
-  int unaff_r8;
-  undefined1 uVar13;
-  bool bVar14;
-  bool bVar15;
-  bool bVar16;
-  bool bVar17;
-  bool bVar18;
-  undefined1 uVar19;
-  undefined4 uStack_dc;
-  undefined4 uStack_d8;
-  undefined4 uStack_d4;
-  int local_d0;
-  uint local_cc;
-  uint local_c8;
-  int local_c4;
-  uint local_c0;
-  uint local_bc [3];
-  undefined4 local_b0 [2];
-  uint local_a8;
-  undefined4 local_a4;
-  undefined4 uStack_a0;
-  undefined4 uStack_9c;
-  undefined4 local_98;
-  undefined4 uStack_94;
-  undefined4 uStack_90;
-  uint local_8c;
-  uint local_88;
-  undefined1 auStack_84 [4];
-  undefined1 auStack_80 [8];
-  int local_78 [4];
-  undefined1 auStack_68 [16];
-  undefined1 auStack_58 [48];
-  undefined4 local_28;
-  
-  do {
-    if (param_3 == 0) {
-      return;
+  uint32 matrix[17];
+  uint8 *child;
+  int32 vtable;
+  int32 type;
+
+  if (node == NULL || (node[0x3d] >> 1 & 1) == 0)
+    return;
+  vtable = *(int32 *)(node + 4);
+  /* engine virtual call, slot +0x4 of the second table: the node's getType */
+  type = (*(code *)(*(int32 *)(vtable + 4) + vtable))(node + 4);
+  if (type == 0xe || type == 0xf || type == 0x10) {
+    FUN_01015ce8((undefined4)picker,(int)state,(int *)node);
+    if (type == 0x10 && *(uint8 **)(node + 0x38) != NULL)
+      swvPicker_PickNode(picker,state,*(uint8 **)(node + 0x38));
+  }
+  else if (type == 0x12)
+    swvSprite3D_Pick(picker,state,node);
+  else if (type == 9 || type == 0x16)
+    for (child = *(uint8 **)(node + 0x38); child != NULL; child = *(uint8 **)(child + 0x34)) {
+      swvPicker_PushSegment(picker,state);
+      swvTransformable_UpdateComposite(child);
+      swv_Matrix4Copy(matrix,*(uint8 **)(child + 0x20) + 0x2c);
+      if (swv_Matrix4Invert(matrix) == 0)
+        swv_Throw(INTEGER_MINUS_1000);
+      swvPicker_TransformSegment(picker,state,matrix);
+      swvPicker_PickNode(picker,state,child);
+      swvPicker_PopSegment(picker,state);
     }
-    if ((*(byte *)(param_3 + 0x3d) >> 1 & 1) == 0) {
-      return;
-    }
-    /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-       object's class) */
-    iVar3 = (*(code *)(*(int *)(*(int *)(param_3 + 4) + 4) + *(int *)(param_3 + 4)))(param_3 + 4);
-    uVar6 = INTEGER_MINUS_1000;
-    if (iVar3 != 0xf) {
-      if (iVar3 < 0x10) {
-        if (iVar3 == 5) {
-          return;
-        }
-        if (iVar3 == 9) {
-LAB_01016740:
-          for (iVar3 = *(int *)(param_3 + 0x38); iVar3 != 0; iVar3 = *(int *)(iVar3 + 0x34)) {
-            swvPicker_PushSegment((uint8 *)param_1,(uint8 *)param_2);
-            swvTransformable_UpdateComposite((uint8 *)iVar3);
-            swv_Matrix4Copy(auStack_58,*(int *)(iVar3 + 0x20) + 0x2c);
-            iVar4 = swv_Matrix4Invert((uint32 *)auStack_58);
-            if (iVar4 == 0) {
-              swv_Throw(uVar6);
-            }
-            swvPicker_TransformSegment((uint8 *)param_1,(uint8 *)param_2,(const uint32 *)auStack_58);
-            FUN_010166a4(param_1,param_2,iVar3);
-            swvPicker_PopSegment((uint8 *)param_1,(uint8 *)param_2);
-          }
-          return;
-        }
-        if (iVar3 == 0xc) {
-          return;
-        }
-        if (iVar3 != 0xe) {
-          return;
+}
+
+/* ==== 0x01016800  (file offset 0x16800)  swvSprite3D_Pick ============================================ */
+/* A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), reached by
+   swvPicker_PickNode's tail jump for a Sprite3D (GUESS: name). Picks the sprite (JSR-184 1.1, Sprite3D,
+   Sprite picking; Group.pick, the camera form): only through a camera (the pick state's +0x30), in the
+   scope (+0x2c and the state's +0x38), scaled (+0xa0), with an appearance (+0x9c), an image (+0x98) and a
+   crop width and height (+0x8c, +0x88). Its centre (the origin, by its transform to the camera,
+   swvNode_TransformTo into a matrix flagged 0x20; -1300 without one, swv_Throw;
+   swv_Matrix4TransformProject, w 1.0) gives the distance: (centre z - start z) / (end z - start z) along
+   the state's second saved segment (the camera-space ray of swvGroup_PickCameraValue; swv_frsb,
+   swv_frdiv), not negative and less than the record's (+0x34's +0x14; swv_fcmp_c). Then the camera's
+   projection (a new Transform, swv_New_2 0x50 and swvTransform_Construct, held on the cleanup stack,
+   swvCamera_GetProjectionTransformValue; the centre projected, the result not read); the sprite's half
+   width and height from its x and y axes in camera space (swv_Matrix4TransformPoint, swv_Vec3Subtract,
+   swv_Vec3Length, times 0.5); the corners centre + (-w, h) and + (w, -h) projected; the pick point (the
+   first saved segment's start x, y: the NDC point) inside them (x from the left inclusive to the right, y
+   from the bottom inclusive to the top; swv_fcmp_b / swv_fcmp_c). Its texture coordinates
+   (swvSprite3D_CropTexCoords: the crop's 16.16 s, t at the corners; u and v as 16.16 fractions, swv_fsub,
+   swv_frdiv, times 65536.0, + 0.5, swv_ffix, interpolated) within [0, 1). The alpha test, when the
+   appearance's CompositingMode (+0x20) has a threshold (+0x30) above 0 and the image has alpha (+0x40
+   ALPHA 0x60, LUMINANCE_ALPHA 0x62 or RGBA 0x64): the texel (the image's engine vtable +0x24 width and
+   +0x28 height; through its palette, the vtable +0x30, when +0x2c is not -1 and +0x20 + +0x2c not 0) in
+   the alpha plane (swvImage2D_AlphaPlane) below threshold * 255 (swv_ffix) is transparent, the spec's
+   fails the alpha test: no pick. Else the record (+0x34) takes it: swvRayIntersection_SetIntersected,
+   submesh 0, the distance, texture S and T of unit 0 (s, t times 1/65536, swv_fflt, swv_fmul) and 0 for
+   unit 1 (a loop), the normal (0, 0, 1). The Transform released (swvCleanupHolder_Destroy_7). picker is
+   not read. Returns nothing. Evidence: 0x01016800 - 0x01016d7c (the `ldrne` / `cmpne` chain on [r1,
+   #0x30], [r5, #0x2c] & [r4, #0x38], [r5, #0xa0], r8 [r5, #0x9c], [r5, #0x98], [r5, #0x8c], then [r5,
+   #0x88]; `mov r0, #0x20` / `str r0, [sp, #0xb8]` / `bl 0x010048e4`, `ldr r0, [r4, #0xc]` / `add r0, r0,
+   #0x18`, two `bl 0x0103f030` / `bl 0x0103f240`, `bl 0x0103f59c` / `blhs 0x0103f59c` / `bls`, `mov r0,
+   #0x50` / `bl 0x0102cbe0` / `blne 0x01027d68`, `bl 0x010102c8`, `ldm r0, {r6, r7}`, two `bl 0x0102c8bc` /
+   `bl 0x0102c760`, two `bl 0x010146c8`, two `bl 0x0102cc18`, the four compares 0x01016ac8 - 0x01016b00,
+   `bl 0x01004a68`, the two `smull`, `cmp r7, #0x10000` / `bge`, `cmp r0, #0x60` / `cmpne r0, #0x62` /
+   `cmpne r0, #0x64`, the vtable `blx` +0x24, +0x28, +0x30, `bl 0x01011bb4`, `ldr r1` 255.0 / `cmp r0, r6`
+   / `bgt`, `bl 0x01021b7c`, `mov r6, #0x37800000`, the loop 0x01016d24 - 0x01016d48, `bl 0x010279d0`, `add
+   r0, sp, #0x68` / `bl 0x0102b7e0`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 9,000 cases (three setups), the same. */
+void swvSprite3D_Pick(uint8 *picker,uint8 *state,uint8 *sprite)
+
+{
+  uint32 matrix[17];
+  uint32 centre[3];
+  uint32 projected[3];
+  uint32 point[3];
+  uint32 axisX[3];
+  uint32 axisY[3];
+  uint32 offset[3];
+  uint32 corner[3];
+  uint32 topLeft[3];
+  uint32 bottomRight[3];
+  uint32 normal[3];
+  const uint32 *segment;
+  const uint32 *projection;
+  uint8 *holder;
+  uint8 *appearance;
+  uint8 *compositing;
+  uint8 *image;
+  uint32 distance;
+  uint32 x;
+  uint32 y;
+  uint32 halfWidth;
+  uint32 halfHeight;
+  uint32 value;
+  int64 product;
+  int32 s0;
+  int32 t0;
+  int32 s1;
+  int32 t1;
+  int32 u;
+  int32 v;
+  int32 s;
+  int32 t;
+  int32 vtable;
+  int32 width;
+  int32 height;
+  int32 index;
+  int32 format;
+  int32 transparent;
+  int32 i;
+
+  if (*(uint8 **)(state + 0x30) == NULL || (*(uint32 *)(sprite + 0x2c) & *(uint32 *)(state + 0x38)) == 0 ||
+      *(int32 *)(sprite + 0xa0) == 0 || (appearance = *(uint8 **)(sprite + 0x9c)) == NULL ||
+      *(uint8 **)(sprite + 0x98) == NULL || *(int32 *)(sprite + 0x8c) == 0 ||
+      *(int32 *)(sprite + 0x88) == 0)
+    return;
+  matrix[16] = 0x20;
+  if (swvNode_TransformTo(sprite,*(uint8 **)(state + 0x30),matrix) == NULL)
+    swv_Throw(INTEGER_MINUS_1300);
+  centre[0] = 0;
+  centre[1] = 0;
+  centre[2] = 0;
+  swv_Matrix4TransformProject(projected,matrix,centre,0x3f800000);
+  swv_Vec3Copy(centre,projected);
+  segment = *(const uint32 **)(state + 0xc);   /* the saved segments: [0 .. 5] NDC, [6 .. 11] camera */
+  distance = swv_frsb(segment[8],centre[2]);
+  distance = swv_frdiv(swv_frsb(segment[8],segment[11]),distance);
+  if ((swv_fcmp_c(distance,0), FLOAT_LT(distance,0)) ||
+      (value = *(uint32 *)(*(uint8 **)(state + 0x34) + 0x14), swv_fcmp_c(value,distance),
+       FLOAT_LE(value,distance)))
+    return;
+  holder = (uint8 *)swv_New_2(0x50);
+  if (holder != NULL)
+    swvTransform_Construct(holder);
+  if (holder != NULL)
+    swvCleanupStack_Push(swv_CleanupStack(),(int32)holder);
+  swvCamera_GetProjectionTransformValue(*(uint8 **)(state + 0x30),holder);
+  projection = (const uint32 *)(holder + 0xc);
+  swv_Matrix4TransformProject(projected,projection,centre,0x3f800000);
+  x = segment[0];
+  y = segment[1];
+  axisY[0] = 0;
+  axisY[1] = 0x3f800000;
+  axisY[2] = 0;
+  axisX[0] = 0x3f800000;
+  axisX[1] = 0;
+  axisX[2] = 0;
+  swv_Matrix4TransformPoint(point,matrix,axisX);
+  swv_Vec3Subtract(offset,point,centre);
+  swv_Vec3Copy(axisX,offset);
+  swv_Matrix4TransformPoint(point,matrix,axisY);
+  swv_Vec3Subtract(offset,point,centre);
+  swv_Vec3Copy(axisY,offset);
+  halfWidth = swv_fmul(swv_Vec3Length(axisX),0x3f000000);
+  halfHeight = swv_fmul(swv_Vec3Length(axisY),0x3f000000);
+  offset[0] = halfWidth ^ 0x80000000;
+  offset[1] = halfHeight;
+  offset[2] = 0;
+  swv_Vec3Add(topLeft,centre,offset);
+  corner[0] = halfWidth;
+  corner[1] = halfHeight ^ 0x80000000;
+  corner[2] = 0;
+  swv_Vec3Add(bottomRight,centre,corner);
+  swv_Matrix4TransformProject(projected,projection,topLeft,0x3f800000);
+  swv_Vec3Copy(topLeft,projected);
+  swv_Matrix4TransformProject(projected,projection,bottomRight,0x3f800000);
+  swv_Vec3Copy(bottomRight,projected);
+  if ((swv_fcmp_b(x,topLeft[0]), FLOAT_GE(x,topLeft[0])) &&
+      (swv_fcmp_c(x,bottomRight[0]), FLOAT_LT(x,bottomRight[0])) &&
+      (swv_fcmp_c(y,topLeft[1]), FLOAT_LT(y,topLeft[1])) &&
+      (swv_fcmp_b(y,bottomRight[1]), FLOAT_GE(y,bottomRight[1]))) {
+    swvSprite3D_CropTexCoords(sprite,&s0,&t0,&s1,&t1);
+    value = swv_fsub(x,topLeft[0]);
+    u = swv_ffix(swv_fadd(swv_fmul(swv_frdiv(swv_fsub(bottomRight[0],topLeft[0]),value),
+                                   WORD_HEXADECIMAL_47800000),0x3f000000));
+    value = swv_fsub(y,topLeft[1]);
+    v = swv_ffix(swv_fadd(swv_fmul(swv_frdiv(swv_fsub(bottomRight[1],topLeft[1]),value),0x47800000),
+                          0x3f000000));
+    MULTIPLY_SIGNED_WORDS(product,s1 - s0,u);
+    s = FIXED_PRODUCT(product) + s0;
+    MULTIPLY_SIGNED_WORDS(product,t1 - t0,v);
+    t = FIXED_PRODUCT(product) + t0;
+    if (s >= 0 && s < 0x10000 && t >= 0 && t < 0x10000) {
+      transparent = 0;
+      compositing = *(uint8 **)(appearance + 0x20);
+      if (compositing != NULL && (value = *(uint32 *)(compositing + 0x30), swv_fcmp_b(value,0),
+                                  FLOAT_GT(value,0))) {
+        image = *(uint8 **)(sprite + 0x98);
+        format = *(int32 *)(image + 0x40);
+        if (format == 0x60 || format == 0x62 || format == 0x64) {
+          vtable = *(int32 *)image;
+          /* engine virtual calls, slots +0x24 / +0x28 / +0x30: the image's width, height and palette
+             indices (swvImage2D_Width, swvImage2D_Height, swvImage2D_Indices or the ProceduralImage's) */
+          width = (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(image);
+          height = (*(code *)(*(int32 *)(vtable + 0x28) + vtable))(image);
+          index = (height * t >> 16) * width + (width * s >> 16);
+          if (*(int32 *)(image + 0x2c) != -1 && *(int32 *)(image + 0x20) + *(int32 *)(image + 0x2c) != 0)
+            index = ((uint8 *)(*(code *)(*(int32 *)(vtable + 0x30) + vtable))(image))[index];
+          index = swvImage2D_AlphaPlane(image)[index];
+          transparent = swv_ffix(swv_fmul(*(uint32 *)(*(uint8 **)(appearance + 0x20) + 0x30),FLOAT_255)) >
+                        index;
         }
       }
-      else if (iVar3 != 0x10) {
-        if (iVar3 != 0x12) {
-          if (iVar3 != 0x16) {
-            return;
-          }
-          goto LAB_01016740;
+      if (!transparent) {
+        swvRayIntersection_SetIntersected(*(uint8 **)(state + 0x34),sprite);
+        *(int32 *)(*(uint8 **)(state + 0x34) + 0x10) = 0;
+        *(uint32 *)(*(uint8 **)(state + 0x34) + 0x14) = distance;
+        *(uint32 *)(*(uint8 **)(state + 0x34) + 0x18) = swv_fmul(swv_fflt(s),0x37800000);
+        *(uint32 *)(*(uint8 **)(state + 0x34) + 0x20) = swv_fmul(swv_fflt(t),0x37800000);
+        for (i = 1; i < 2; i++) {
+          *(uint32 *)(*(uint8 **)(state + 0x34) + 0x18 + i * 4) = 0;
+          *(uint32 *)(*(uint8 **)(state + 0x34) + 0x20 + i * 4) = 0;
         }
-        bVar14 = *(int *)(param_2 + 0x30) == 0;
-        uVar5 = 0;
-        if (!bVar14) {
-          uVar5 = *(uint *)(param_3 + 0x2c) & *(uint *)(param_2 + 0x38);
-        }
-        bVar15 = uVar5 == 0;
-        if (!bVar14 && !bVar15) {
-          uVar5 = *(uint *)(param_3 + 0xa0);
-        }
-        bVar16 = uVar5 == 0;
-        if ((!bVar14 && !bVar15) && !bVar16) {
-          unaff_r8 = *(int *)(param_3 + 0x9c);
-        }
-        bVar17 = unaff_r8 == 0;
-        if (((!bVar14 && !bVar15) && !bVar16) && !bVar17) {
-          uVar5 = *(uint *)(param_3 + 0x98);
-        }
-        bVar18 = uVar5 == 0;
-        if ((((!bVar14 && !bVar15) && !bVar16) && !bVar17) && !bVar18) {
-          uVar5 = *(uint *)(param_3 + 0x8c);
-        }
-        if (((((bVar14 || bVar15) || bVar16) || bVar17) || bVar18) || uVar5 == 0) {
-          return;
-        }
-        if (*(int *)(param_3 + 0x88) == 0) {
-          return;
-        }
-        local_28 = 0x20;
-        iVar3 = (int)swvNode_TransformTo((uint8 *)param_3,*(uint8 **)(param_2 + 0x30),
-                                         (uint32 *)auStack_68);
-        uVar19 = iVar3 == 0;
-        uVar13 = 1;
-        if ((bool)uVar19) {
-          swv_Throw(INTEGER_MINUS_1300);
-        }
-        local_78[1] = 0;
-        local_78[2] = 0;
-        local_78[3] = 0;
-        swv_Matrix4TransformProject((uint32 *)auStack_80,(const uint32 *)auStack_68,
-                                    (const uint32 *)(local_78 + 1),0x3f800000);
-        swv_Vec3Copy(local_78 + 1,auStack_80);
-        iVar3 = *(int *)(param_2 + 0xc);
-        uVar11 = *(undefined4 *)(iVar3 + 0x20);
-        uVar6 = swv_frsb(uVar11,local_78[3]);
-        uVar11 = swv_frsb(uVar11,*(undefined4 *)(iVar3 + 0x2c));
-        uVar6 = swv_frdiv(uVar11,uVar6);
-        swv_fcmp_c(uVar6,0);
-        if ((bool)uVar13) {
-          swv_fcmp_c(*(undefined4 *)(*(int *)(param_2 + 0x34) + 0x14),uVar6);
-        }
-        if (!(bool)uVar13 || (bool)uVar19) {
-          return;
-        }
-        iVar3 = swv_New_2(0x50);
-        if (iVar3 != 0) {
-          swvTransform_Construct((uint8 *)iVar3);
-        }
-        uVar19 = 1;
-        local_78[0] = iVar3;
-        if (iVar3 != 0) {
-          uVar11 = (undefined4)swv_CleanupStack();
-          swvCleanupStack_Push((uint8 *)uVar11,iVar3);
-        }
-        swvCamera_GetProjectionTransformValue(*(undefined4 *)(param_2 + 0x30),local_78[0]);
-        iVar3 = local_78[0] + 0xc;
-        swv_Matrix4TransformProject((uint32 *)auStack_84,(const uint32 *)iVar3,
-                                    (const uint32 *)(local_78 + 1),0x3f800000);
-        uVar9 = **(undefined4 **)(param_2 + 0xc);
-        uVar12 = (*(undefined4 **)(param_2 + 0xc))[1];
-        local_98 = 0;
-        uStack_94 = 0x3f800000;
-        uStack_90 = 0;
-        local_a4 = 0x3f800000;
-        uStack_a0 = 0;
-        uStack_9c = 0;
-        swv_Matrix4TransformPoint(local_b0,auStack_68,&local_a4);
-        swv_Vec3Subtract((uint32 *)local_bc,(const uint32 *)local_b0,(const uint32 *)(local_78 + 1));
-        swv_Vec3Copy(&local_a4,local_bc);
-        swv_Matrix4TransformPoint(local_b0,auStack_68,&local_98);
-        swv_Vec3Subtract((uint32 *)local_bc,(const uint32 *)local_b0,(const uint32 *)(local_78 + 1));
-        swv_Vec3Copy(&local_98,local_bc);
-        uVar11 = FUN_010146c8(&local_a4);
-        local_a8 = swv_fmul(uVar11,0x3f000000);
-        uVar11 = FUN_010146c8(&local_98);
-        uVar5 = swv_fmul(uVar11,0x3f000000);
-        local_c0 = local_a8 ^ 0x80000000;
-        local_bc[1] = 0;
-        local_bc[0] = uVar5;
-        swv_Vec3Add(local_bc + 2,local_78 + 1,&local_c0);
-        local_c8 = uVar5 ^ 0x80000000;
-        local_c4 = 0;
-        local_cc = local_a8;
-        swv_Vec3Add(&local_c0,local_78 + 1,&local_cc);
-        swv_Matrix4TransformProject((uint32 *)&local_cc,(const uint32 *)iVar3,
-                                    (const uint32 *)(local_bc + 2),0x3f800000);
-        swv_Vec3Copy(local_bc + 2,&local_cc);
-        swv_Matrix4TransformProject((uint32 *)&local_cc,(const uint32 *)iVar3,(const uint32 *)&local_c0,
-                                    0x3f800000);
-        swv_Vec3Copy(&local_c0,&local_cc);
-        local_88 = local_c0;
-        local_8c = local_bc[0];
-        swv_fcmp_b(uVar9,local_bc[2]);
-        if (!(bool)uVar19) goto LAB_01016d6c;
-        swv_fcmp_c(uVar9,local_88);
-        if (!(bool)uVar19) {
-          swv_fcmp_c(uVar12,local_b0[0]);
-        }
-        if (((bool)uVar19) || (swv_fcmp_b(uVar12,local_8c), !(bool)uVar19)) goto LAB_01016d6c;
-        swvSprite3D_CropTexCoords((const uint8 *)param_3,&local_c4,(int32 *)&local_c8,(int32 *)&local_cc,
-                                  &local_d0);
-        uVar11 = swv_fsub(uVar9,local_bc[2]);
-        uVar9 = swv_fsub(local_88,local_bc[2]);
-        uVar11 = swv_frdiv(uVar9,uVar11);
-        uVar11 = swv_fmul(uVar11,WORD_HEXADECIMAL_47800000);
-        iVar3 = swv_ffix(swv_fadd(uVar11,0x3f000000));   /* Ghidra had dropped it */
-        uVar11 = swv_fsub(uVar12,local_b0[0]);
-        uVar9 = swv_fsub(local_8c,local_b0[0]);
-        uVar11 = swv_frdiv(uVar9,uVar11);
-        uVar11 = swv_fmul(uVar11,0x47800000);
-        iVar4 = swv_ffix(swv_fadd(uVar11,0x3f000000));   /* Ghidra had dropped it */
-        lVar2 = (longlong)(int)(local_cc - local_c4) * (longlong)iVar3;
-        iVar3 = ((uint)lVar2 >> 0x10 | (int)((ulonglong)lVar2 >> 0x20) << 0x10) + local_c4;
-        iVar4 = (int)((longlong)(int)(local_d0 - local_c8) * (longlong)iVar4 >> 0x10) + local_c8;
-        if ((iVar3 < 0) || (((0xffff < iVar3 || (iVar4 < 0)) || (0xffff < iVar4))))
-        goto LAB_01016d6c;
-        uVar19 = *(int *)(unaff_r8 + 0x20) == 0;
-        uVar13 = true;
-        if (!(bool)uVar19) {
-          swv_fcmp_b(*(undefined4 *)(*(int *)(unaff_r8 + 0x20) + 0x30),0);
-        }
-        if ((bool)uVar13 && !(bool)uVar19) {
-          piVar10 = *(int **)(param_3 + 0x98);
-          iVar7 = piVar10[0x10];
-          if ((iVar7 == 0x60 || iVar7 == 0x62) || iVar7 == 100) {
-            /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the
-               Node classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D)
-               0x01021ea8, Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width,
-               ProceduralImage's swvProceduralImage_Width, the getType of Material, Appearance, Background,
-               PolygonMode, VertexArray, VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence,
-               TriangleStripArray, AnimationController, Fog; the renderer's (0x01002398)
-               swvRenderer_RenderNode, the M3G reader's (0x01002410) swvM3GReader_HasExternalReferences */
-            iVar7 = (*(code *)(*(int *)(*piVar10 + 0x24) + *piVar10))(piVar10);
-            /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables:
-               the Node classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue),
-               Image2D's and DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height,
-               Texture2D's swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
-            iVar8 = (*(code *)(*(int *)(*piVar10 + 0x28) + *piVar10))(piVar10);
-            uVar5 = (iVar8 * iVar4 >> 0x10) * iVar7 + (iVar7 * iVar3 >> 0x10);
-            if ((piVar10[0xb] != -1) && (piVar10[8] + piVar10[0xb] != 0)) {
-              /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables:
-                 Image2D's and DepthImage's swvImage2D_Indices, ProceduralImage's
-                 swvProceduralImage_Indices, the getType of Mesh, SkinnedMesh and MorphingMesh; the
-                 renderer's (0x01002398) FUN_0101a89c */
-              iVar7 = (*(code *)(*(int *)(*piVar10 + 0x30) + *piVar10))(piVar10);
-              uVar5 = (uint)*(byte *)(iVar7 + uVar5);
-            }
-            iVar7 = (int)swvImage2D_AlphaPlane((uint8 *)piVar10);
-            bVar1 = *(byte *)(iVar7 + uVar5);
-            /* Ghidra had dropped it */
-            iVar7 = swv_ffix(swv_fmul(*(undefined4 *)(*(int *)(unaff_r8 + 0x20) + 0x30),FLOAT_255));
-            if ((int)(uint)bVar1 < iVar7) goto LAB_01016d6c;
-          }
-        }
-        swvRayIntersection_SetIntersected(*(uint8 **)(param_2 + 0x34),(uint8 *)param_3);
-        *(undefined4 *)(*(int *)(param_2 + 0x34) + 0x10) = 0;
-        *(undefined4 *)(*(int *)(param_2 + 0x34) + 0x14) = uVar6;
-        iVar7 = *(int *)(param_2 + 0x34);
-        uVar6 = swv_fflt(iVar3);
-        uVar6 = swv_fmul(uVar6,0x37800000);
-        *(undefined4 *)(iVar7 + 0x18) = uVar6;
-        iVar3 = *(int *)(param_2 + 0x34);
-        uVar6 = swv_fflt(iVar4);
-        uVar6 = swv_fmul(uVar6,0x37800000);
-        *(undefined4 *)(iVar3 + 0x20) = uVar6;
-        iVar3 = 1;
-        do {
-          *(undefined4 *)(*(int *)(param_2 + 0x34) + iVar3 * 4 + 0x18) = 0;
-          iVar4 = iVar3 * 4;
-          iVar3 = iVar3 + 1;
-          *(undefined4 *)(*(int *)(param_2 + 0x34) + iVar4 + 0x20) = 0;
-        } while (iVar3 < 2);
-        uStack_dc = 0;
-        uStack_d8 = 0;
-        uStack_d4 = 0x3f800000;
-        swv_Vec3Copy(*(int *)(param_2 + 0x34) + 0x28,&uStack_dc);
-LAB_01016d6c:
-        swvCleanupHolder_Destroy_7((uint8 **)local_78,0);
-        return;
+        normal[0] = 0;
+        normal[1] = 0;
+        normal[2] = 0x3f800000;
+        swv_Vec3Copy((uint32 *)(*(uint8 **)(state + 0x34) + 0x28),normal);
       }
     }
-    FUN_01015ce8(param_1,param_2,param_3);
-    if (iVar3 != 0x10) {
-      return;
-    }
-    param_3 = *(int *)(param_3 + 0x38);
-    if (param_3 == 0) {
-      return;
-    }
-  } while( true );
+  }
+  swvCleanupHolder_Destroy_7(&holder,0);
 }
 
 /* ==== 0x01016D8C  (file offset 0x16D8C)  swvGroup_PickRayValue ======================================= */
@@ -18284,8 +17889,8 @@ LAB_01016d6c:
    direction (swv_Vec3Copy); the result record (swvPick_Record, +0x34; swvRayIntersection_SetIntersected
    with 0: no intersected node, its +0xc; +0x14 the distance FLT_MAX 0x7f7fffff) given the origin and the
    direction (swvRayIntersection_SetRay: its +0x34 and +0x40, the ray RayIntersection.getRay returns);
-   FUN_010166a4 the pick through the group (its picker, +0x88, the state, the group). Returns 1 for a hit
-   (the record's intersected node set) and then fills ri, when set, from the record
+   swvPicker_PickNode the pick through the group (its picker, +0x88, the state, the group). Returns 1 for a
+   hit (the record's intersected node set) and then fills ri, when set, from the record
    (swvRayIntersection_Assign(ri, record): r1 restored, Ghidra had dropped it; the spec leaves ri
    unmodified on a miss), 0 for none; swvRayIntersection_SetIntersected on the record again (releases the
    node). The same tail as the camera form (swvGroup_PickCameraValue, 0x01016ECC), which also sets +0x30 to
@@ -18327,7 +17932,7 @@ int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const 
   swvRayIntersection_SetIntersected((uint8 *)record,NULL);
   *(uint32 *)(*(uint8 **)(state + 0x34) + 0x14) = WORD_HEXADECIMAL_7F7FFFFF;
   swvRayIntersection_SetRay(*(uint8 **)(state + 0x34),origin,direction);
-  FUN_010166a4((undefined4)(group + 0x88),(int)state,(int)group);
+  swvPicker_PickNode(group + 0x88,state,group);
   hit = *(int32 *)(*(uint8 **)(state + 0x34) + 0xc) != 0;
   if (hit != 0 && ri != NULL)
     swvRayIntersection_Assign(ri,*(uint8 **)(state + 0x34));
@@ -18352,13 +17957,13 @@ int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const 
    point's three words in that matrix's last three, as here; swv_Matrix4Classify,
    swvPicker_TransformSegment); the result record (swvPick_Record, +0x34; swvRayIntersection_SetIntersected
    with 0, +0x14 the distance FLT_MAX 0x7f7fffff) given the ray's start and far - near (swv_frsb;
-   swvRayIntersection_SetRay; the spec's origin p and direction p' - p); FUN_010166a4 the pick through the
-   group, swvPicker_PopSegment twice; the result 1 for a hit (the record's +0xc), and then ri, when set,
-   filled from the record (swvRayIntersection_Assign(ri, record): r1 restored, Ghidra had dropped it; the
-   spec leaves ri unmodified on a miss), swvRayIntersection_SetIntersected on the record again. The same
-   tail as the ray form (swvGroup_PickRayValue, 0x01016D8C). Evidence: 0x01016ecc - 0x01017118 (`ldr r6,
-   [0x101711c]` -1300 for both checks, `str r10, [r4, #0x30]` / `str r11, [r4, #0x38]`, `orr r0, r11, r11,
-   lsl #0x8` -1.0 at sp + 0x4c, `mov r0, #0x20` / `str r0, [sp, #0x4c]` then `add r2, sp, #0xc` / `bl
+   swvRayIntersection_SetRay; the spec's origin p and direction p' - p); swvPicker_PickNode the pick
+   through the group, swvPicker_PopSegment twice; the result 1 for a hit (the record's +0xc), and then ri,
+   when set, filled from the record (swvRayIntersection_Assign(ri, record): r1 restored, Ghidra had dropped
+   it; the spec leaves ri unmodified on a miss), swvRayIntersection_SetIntersected on the record again. The
+   same tail as the ray form (swvGroup_PickRayValue, 0x01016D8C). Evidence: 0x01016ecc - 0x01017118 (`ldr
+   r6, [0x101711c]` -1300 for both checks, `str r10, [r4, #0x30]` / `str r11, [r4, #0x38]`, `orr r0, r11,
+   r11, lsl #0x8` -1.0 at sp + 0x4c, `mov r0, #0x20` / `str r0, [sp, #0x4c]` then `add r2, sp, #0xc` / `bl
    0x010048e4`, `sub r1, r11, #0xc0000001`, `ldr r1, [r4, #0x34]` / `movne r0, r9` / `blne 0x01027a54`). */
 int32 swvGroup_PickCameraValue(uint8 *group,int32 scope,uint32 x,uint32 y,uint8 *camera,uint8 *ri)
 
@@ -18415,7 +18020,7 @@ int32 swvGroup_PickCameraValue(uint8 *group,int32 scope,uint32 x,uint32 y,uint8 
   direction[1] = swv_frsb(nearPoint[1],farPoint[1]);
   direction[2] = swv_frsb(nearPoint[2],farPoint[2]);
   swvRayIntersection_SetRay(*(uint8 **)(state + 0x34),nearPoint,direction);
-  FUN_010166a4((undefined4)picker,(int)state,(int)group);
+  swvPicker_PickNode(picker,state,group);
   swvPicker_PopSegment(picker,state);
   swvPicker_PopSegment(picker,state);
   hit = *(int32 *)(*(uint8 **)(state + 0x34) + 0xc) != 0;
@@ -19163,10 +18768,10 @@ void swvRenderer_RasterVertex(const uint8 *renderer,int32 *raster,const int32 *v
    and far ends), growing the stack first when full (swv_GrowCapacity, then the engine vtable +0x4 with the
    new capacity and the count), and returns the new element (swv_Vec3PairCopy's, a tail jump). picker (the
    group's +0x88) is not read. swvPicker_PopSegment undoes it. Callers: swvGroup_PickCameraValue,
-   FUN_01015ce8 and FUN_010166a4, around a change of the ray's space. Evidence: 0x01018018 - 0x01018078
-   (`add r4, r1, #8` / `add r5, r1, #0x18`, `cmp r0, r1` / `bne`, `bl 0x0102df78`, `ldr r2, [r0, #4]` /
-   `blx r3`, `add r0, r0, r0, lsl #1` / `add r0, r1, r0, lsl #3`, `b 0x01027ae4`). Verified against the
-   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+   FUN_01015ce8 and swvPicker_PickNode, around a change of the ray's space. Evidence: 0x01018018 -
+   0x01018078 (`add r4, r1, #8` / `add r5, r1, #0x18`, `cmp r0, r1` / `bne`, `bl 0x0102df78`, `ldr r2, [r0,
+   #4]` / `blx r3`, `add r0, r0, r0, lsl #1` / `add r0, r1, r0, lsl #3`, `b 0x01027ae4`). Verified against
+   the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 uint32 *swvPicker_PushSegment(uint8 *picker,uint8 *state)
 
 {
@@ -19378,7 +18983,7 @@ void swvLightEntry_MatchScale(uint8 *light,const int32 *vertex)
    (no rotation; swv_fcmp_a, common.h's FLOAT_EQ), and the translation T (+0 .. +8) applied
    (swv_Matrix4Translate); then the bit cleared. The block pointer is read once: the binary reloads it
    before each step, and no callee changes it. Callers: swvTransformable_CompositeMatrix,
-   swvNode_WorldMatrix, swvTransformable_GetCompositeMatrix and the pick (FUN_010166a4). Evidence:
+   swvNode_WorldMatrix, swvTransformable_GetCompositeMatrix and the pick (swvPicker_PickNode). Evidence:
    0x010183b0 - 0x01018458 (`ldrb r0, [r0, #0x1c]` / `tst r0, #1` / `beq`, `ldr r1, [r0, #0x28]!` / `add
    r0, r0, #4` / `bl 0x01027acc`, `add r0, r0, #0xc` / `ldm r0!, {r1, r2, r3}` / `add r0, r0, #0x14` / `bl
    0x0101da90`, `mov r1, #0x3f800000` / `bl 0x0103f428` / `blne 0x0103f428` (-1.0, the literal 0x0101845c)
@@ -29852,7 +29457,7 @@ void swvFixedMatrix_TransformShort3(const int32 *matrix,const int16 *vertex,int3
    (column-major, as swv_Matrix4TransformPointW: each row matrix[i] * point[0] + matrix[4 + i] * point[1] +
    matrix[8 + i] * point[2] + matrix[12 + i] * w, through swv_fmul / swv_fadd) and divides x, y, z by the
    fourth row unless it is 0 (swv_fcmp_a; its reciprocal, swv_frdiv, then swv_fmul): result gets the
-   projected point, through a local, so it may be point. Callers: FUN_010166a4 (four, w 1.0) and
+   projected point, through a local, so it may be point. Callers: swvSprite3D_Pick (four, w 1.0) and
    swvCamera_PickRay (the near and far points through the inverse projection, w 1.0). Returns nothing.
    Evidence: 0x010252f4 - 0x010254ec (the local zeroed, `str sl, [sp, #8]` ..., the four rows `bl
    0x0103f604` / `bl 0x0103eee8` with `mov r1, r6` w last, `mov r1, sl` / `bl 0x0103f428` / `beq`, `mov r1,
@@ -30014,7 +29619,7 @@ void swvRenderer_PrepareVertices(uint8 *renderer,const uint32 *world,uint32 scal
    +0x24 the current segment's two points, the ray's near and far ends) into another space: each of its two
    points by the float matrix (swv_Matrix4TransformPoint into a local, then swv_Vec3Copy back). picker (the
    group's +0x88) is not read. Callers: swvGroup_PickCameraValue (camera to group), FUN_01015ce8 (into a
-   mesh's vertex space) and FUN_010166a4 (into each child's). Returns nothing (r0 picker, as pushed).
+   mesh's vertex space) and swvPicker_PickNode (into each child's). Returns nothing (r0 picker, as pushed).
    Ghidra had dropped the second call's point. Evidence: 0x010257a8 - 0x010257f8 (`push {r0, r1, r2, r3,
    r4, r5, r6, lr}` the local at sp + 4, `add r0, r1, #0x18`, `bl 0x0102c8bc` / `bl 0x010279d0`, `add r2,
    r4, #0x24`, `bl 0x0102c8bc` / `bl 0x010279d0`). Verified against the binary under emulation (unicorn,
@@ -36088,7 +35693,7 @@ void swvCleanupHolder_Destroy_6(uint8 **holder,int32 deleting)
    swv_CleanupStack), destroyed through its engine vtable +0 (deleting) and the holder cleared; when
    deleting is set the holder is freed (helper_free's third entry, 0x01029910; a tail jump). One instance
    of several (a template per held type): swvCleanupHolder_Destroy and _2 .. _7 are the same code. Called
-   by FUN_010166a4 (once). Evidence: 0x0102b7e0 - 0x0102b838 (`ldr r5, [r0]` / `beq`, `bl 0x0100f8e8` /
+   by swvSprite3D_Pick (once). Evidence: 0x0102b7e0 - 0x0102b838 (`ldr r5, [r0]` / `beq`, `bl 0x0100f8e8` /
    `mov r1, r5` / `bl 0x0101715c`, `ldr r0, [r4]` reloaded, `blxne r2` with r1 1, `str r0, [r4]` with 0,
    `cmp r6, #0` / `bne 0x01029910`). Verified against the binary under emulation (unicorn, callees
    stubbed): 3,000 cases, the same. */
@@ -37192,9 +36797,9 @@ void swv_Vec3Cross(uint32 *destination,const uint32 *left,const uint32 *right)
    swv_frsb (reverse subtract: swv_frsb(right[i], left[i]) is left[i] - right[i]), x first. The three
    results are stored only after the last subtraction, so destination may be left or right. Callers (12
    calls): swvPicker_SegmentHitsBox, FUN_01015ce8 (7: edges and offsets of the picked triangle; one call
-   had lost its third argument, param_2 + 0x18), FUN_010166a4 (2) and FUN_01025ec8 (2: the ray / triangle
-   test's two edges from the first corner). Evidence: 0x0102c760 - 0x0102c7a4 (`ldr r1, [r5]` / `ldr r0,
-   [r6]` / `bl 0x0103f030`, the same at #4 and #8, `stm r4, {r7, r8}` / `str r0, [r4, #8]`). */
+   had lost its third argument, param_2 + 0x18), swvSprite3D_Pick (2) and FUN_01025ec8 (2: the ray /
+   triangle test's two edges from the first corner). Evidence: 0x0102c760 - 0x0102c7a4 (`ldr r1, [r5]` /
+   `ldr r0, [r6]` / `bl 0x0103f030`, the same at #4 and #8, `stm r4, {r7, r8}` / `str r0, [r4, #8]`). */
 void swv_Vec3Subtract(uint32 *destination,const uint32 *left,const uint32 *right)
 
 {
@@ -37305,7 +36910,7 @@ int64 swv_Vec3DotFixed(const int32 *left,const int32 *right)
    point[2]; anything else (1, 3, ...) that plus matrix[12 + i]. The result goes to a local first, so
    result may be point. Callers: swvPicker_TransformSegment (the pick ray's two points),
    swvRenderer_BindCamera (the camera's position: the view matrix times the origin),
-   swvSkinnedMesh_SkinnedBuffer, FUN_010166a4 (picking, twice) and FUN_0101a89c (the renderer's engine
+   swvSkinnedMesh_SkinnedBuffer, swvSprite3D_Pick (picking, twice) and FUN_0101a89c (the renderer's engine
    vtable +0x30, three calls). Returns nothing (r0 the result's z). Evidence: 0x0102c8bc - 0x0102cb50 (`ldr
    r0, [r1, #0x40]`, `cmp r0, #0x13` / `beq` / `bgt`, `cmp r0, #3`, `cmp r0, #7`, `cmp r0, #0xf`, `cmp r0,
    #0x20` / `cmpne r0, #0x3f`, each case into sp .. sp + 8, then `str r0, [r6]` .. `[r6, #8]`). Verified
@@ -37440,9 +37045,9 @@ void *swv_New(uint32 size)
    sums are stored only after the last addition, so destination may be left or right (FUN_01015ce8 chains
    them that way). swv_Vec3Subtract's partner; r0 at the end is the last sum, which no caller reads.
    Callers (11 calls): swvVertexArray_ScaledMax (2), swvPicker_SegmentHitsBox (3), FUN_01015ce8 (4) and
-   FUN_010166a4 (2). Evidence: 0x0102cc18 - 0x0102cc5c (`ldr r1, [r1]` / `ldr r0, [r2]` / `bl 0x0103eee8`,
-   the same at #4 and #8, `stm r4, {r7, r8}` / `str r0, [r4, #8]`). Verified against the binary under
-   emulation (unicorn, swv_fadd stubbed): 1,500 cases the same. */
+   swvSprite3D_Pick (2). Evidence: 0x0102cc18 - 0x0102cc5c (`ldr r1, [r1]` / `ldr r0, [r2]` / `bl
+   0x0103eee8`, the same at #4 and #8, `stm r4, {r7, r8}` / `str r0, [r4, #8]`). Verified against the
+   binary under emulation (unicorn, swv_fadd stubbed): 1,500 cases the same. */
 void swv_Vec3Add(uint32 *destination,const uint32 *left,const uint32 *right)
 
 {
@@ -39033,7 +38638,7 @@ undefined4 swvCamera_GetProjectionTransform(int param_1,int param_2,undefined4 *
     if (iVar3 != 0) {
       iVar3 = iVar3 + -4;
     }
-    uVar2 = swvCamera_GetProjectionTransformValue(iVar1,iVar3);
+    uVar2 = swvCamera_GetProjectionTransformValue((uint8 *)iVar1,(uint8 *)iVar3);
     *param_3 = uVar2;
     swv_TryPop();
   }

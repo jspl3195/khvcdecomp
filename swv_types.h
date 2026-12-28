@@ -518,8 +518,9 @@ typedef struct SwvKeyframeSequence {
  *                     the spec): swvNode_GetScope / swvNode_SetScope, the engine vtable +0x28 sets it;
  *                     a node is drawn when it shares a bit with the renderer's +0x108
  *                     (swvRenderer_CollectNode; -1 from the constructor, swvRenderer_BindCamera stores
- *                     the camera's +0x2c there) and picked when with the pick state's +0x38 (FUN_010166a4,
- *                     FUN_01015ce8; swvGroup_PickRayValue stores the pick's scope there)
+ *                     the camera's +0x2c there) and picked when with the pick state's +0x38
+ *                     (swvPicker_PickNode, FUN_01015ce8; swvGroup_PickRayValue stores the pick's scope
+ *                     there)
  *   +0x30             the parent (NULL for a root; swvNode_Depth walks it, swvNode_TransformTo too,
  *                     swvNode_SameSceneGraph to the root, swvNode_HasAncestor / IsAncestorOf for an
  *                     ancestor)

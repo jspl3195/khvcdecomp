@@ -614,7 +614,7 @@ void *swvImage2D_Pixels(uint8 *image);   /* 0x01010084 GUESS: name, see swv21bre
 uint32 swvAnimationController_Position(const uint8 *controller,int32 worldTime);   /* 0x01010094 JSR-184 1.1, see swv21brew.c */
 uint8 *swvVertexBuffer_GetPositionsValue(const uint8 *buffer,int32 length,uint32 *scaleBias);   /* 0x010100F0 JSR-184 1.1, see swv21brew.c */
 int32 *swvVertexStage_TexCoord(uint8 *stage,int32 index);   /* 0x01010148 GUESS: name, see swv21brew.c */
-undefined4 swvCamera_GetProjectionTransformValue(int param_1,int param_2,undefined4 param_3,undefined4 param_4);   /* 0x010102C8 JSR-184 1.1, see swv21brew.c */
+int32 swvCamera_GetProjectionTransformValue(uint8 *camera,uint8 *transform);   /* 0x010102C8 JSR-184 1.1, see swv21brew.c */
 undefined4 swvCamera_GetProjectionParamsValue(int param_1,int param_2,undefined4 *param_3);   /* 0x01010320 JSR-184 1.1, see swv21brew.c */
 void swvRayIntersection_GetRayValue(const uint8 *ray,int32 length,uint32 *out);   /* 0x01010384 JSR-184 1.1, see swv21brew.c */
 int32 swvObject3D_References(uint8 *object,int32 max,uint8 **out);   /* 0x010103D4 JSR-184 1.1, see swv21brew.c */
@@ -710,7 +710,7 @@ void swvLight_Shade(uint8 *light,int32 *colour,uint32 backSide);   /* 0x010144F8
 void swvNode_InsertAfter(uint8 *node,uint8 *sibling);   /* 0x01014510 GUESS: name, see swv21brew.c */
 void swvNode_InsertFirstChild(uint8 *node,uint8 *parent);   /* 0x0101456C GUESS: name, see swv21brew.c */
 void swv_QuaternionLog(uint32 *quaternion);   /* 0x010145C8 no Ghidra function; GUESS: name, see swv21brew.c */
-uint FUN_010146c8(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+uint32 swv_Vec3Length(const uint32 *vector);   /* 0x010146C8 GUESS: name, see swv21brew.c */
 void swv_Matrix4TransformVector4(const uint32 *matrix,uint32 x,uint32 y,uint32 z,uint32 w,uint32 *result);   /* 0x0101471C GUESS: name, see swv21brew.c */
 void swv_QuaternionToMatrix(const uint32 *quaternion,uint32 *matrix);   /* 0x010148C8 GUESS: name, see swv21brew.c */
 void swv_Matrix4MultiplyAffine(uint32 *result,const uint32 *left,const uint32 *right,int32 withoutTranslation);   /* 0x01014B3C GUESS: name, see swv21brew.c */
@@ -723,7 +723,8 @@ int32 swvM3GReader_Begin(uint8 *reader,int32 allowSwerve);   /* 0x010152D8 GUESS
 void swvPng_ReadFromMemory(uint8 *png_ptr,uint8 *data,uint32 length);   /* 0x010159E4 GUESS: name, see swv21brew.c */
 int32 swvPicker_SegmentHitsBox(uint8 *picker,uint8 *state,const uint32 *minimum,const uint32 *maximum);   /* 0x01015A40 GUESS: name, see swv21brew.c */
 void FUN_01015ce8(undefined4 param_1,int param_2,int *param_3);
-void FUN_010166a4(undefined4 param_1,int param_2,int param_3);
+void swvPicker_PickNode(uint8 *picker,uint8 *state,uint8 *node);   /* 0x010166A4 GUESS: name, see swv21brew.c */
+void swvSprite3D_Pick(uint8 *picker,uint8 *state,uint8 *sprite);   /* 0x01016800 no Ghidra function; GUESS: name, see swv21brew.c */
 int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const uint32 *direction,uint8 *ri);   /* 0x01016D8C JSR-184 1.1, see swv21brew.c */
 int32 swvGroup_PickCameraValue(uint8 *group,int32 scope,uint32 x,uint32 y,uint8 *camera,uint8 *ri);   /* 0x01016ECC JSR-184 1.1, see swv21brew.c */
 void swvPicker_PopSegment(uint8 *picker,uint8 *state);   /* 0x01017120 GUESS: name, see swv21brew.c */
