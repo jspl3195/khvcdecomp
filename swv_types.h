@@ -1109,7 +1109,7 @@ typedef struct SwvRect {
  * arrays and other small classes) have one small table (slot +4 swvArray_Reserve in most). An earlier
  * reading had cut the tables at the wrong starts (0x0100235C, one slot, run into the KeyframeSequence's
  * 0x01002360).
- * The renderer's (0x01002398; constructor FUN_01028d2c, GUESS JSR-184 Graphics3D's implementation):
+ * The renderer's (0x01002398; constructor swvRenderer_Construct, GUESS JSR-184 Graphics3D):
  *   +0x00 swvRenderer_Destroy                +0x1c swvRenderer_BindLights
  *   +0x04 swvRenderer_ResetVertexStages      +0x20 swvRenderer_RenderSubmesh
  *   +0x08 swvRenderer_BindGraphics3D         +0x24 swvRenderer_RenderNode

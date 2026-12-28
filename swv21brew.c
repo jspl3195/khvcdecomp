@@ -5088,7 +5088,7 @@ uint8 *swvSprite3D_CopyFrom(uint8 *sprite,uint8 *source)
   return sprite;
 }
 
-/* ==== 0x01006F8C  (file offset 0x06F8C)  swvImage2D_Clone ======================================== */
+/* ==== 0x01006F8C  (file offset 0x06F8C)  swvImage2D_Clone ============================================ */
 /* GUESS: name. The Image2D's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its engine vtable
    0x01001DAC: a new plain Image2D (swv_New_2(0x48), swvImage2D_Construct), held on the cleanup stack
    (swvCleanupStack_Push) while swvImage2D_CopyFrom fills it from image, then taken off
@@ -5113,7 +5113,7 @@ uint8 *swvImage2D_Clone(uint8 *image)
   return copy;
 }
 
-/* ==== 0x01006FEC  (file offset 0x06FEC)  swvMaterial_Clone ======================================= */
+/* ==== 0x01006FEC  (file offset 0x06FEC)  swvMaterial_Clone =========================================== */
 /* GUESS: name. The Material's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of its engine vtable
    0x01001DF4: a new Material (swvMaterial_New), held on the cleanup stack while the Object3D part is
    copied (swvObject3D_CopyFrom) and the Material's own words: the ambient, diffuse, emissive and specular
@@ -5142,7 +5142,7 @@ uint8 *swvMaterial_Clone(uint8 *material)
   return copy;
 }
 
-/* ==== 0x01007064  (file offset 0x07064)  swvObject3D_Clone ======================================= */
+/* ==== 0x01007064  (file offset 0x07064)  swvObject3D_Clone =========================================== */
 /* GUESS: name. The plain Object3D's duplicate (JSR-184 1.1, Object3D.duplicate), slot +0x10 of the engine
    vtables 0x01001E2C, 0x01002040, 0x0100226C and 0x010026F8 (classes that copy only the Object3D part): a
    new bare Object3D (swv_New_2(0x1c), swvObject3D_Construct), held on the cleanup stack while
@@ -8015,18 +8015,18 @@ void swvPick_NewRecord(undefined4 param_1,undefined4 param_2,undefined4 param_3,
 
 /* ==== 0x01009AD0  (file offset 0x09AD0)  swvRenderer_New ============================================= */
 /* GUESS: name. Creates the software renderer a Graphics3D keeps at +0xa8 (swv_Graphics3D_New, through
-   thunk_swvRenderer_New): 2788 bytes (swv_New_2, r1 = 0 not read), constructed by FUN_01028d2c and pushed
-   on the engine's cleanup stack while its members are made (swvCleanupStack_Push / swvCleanupStack_Pop on
-   swv_CleanupStack); +8 a new software rasteriser context (700 bytes, swvRaster_Construct), +0x9a8 the
-   default CompositingMode (0x3c bytes, swvCompositingMode_Construct; JSR-184 1.1, Graphics3D: an
-   Appearance without one renders as the defaults), the matrices +0xac, +0x24 and +0x68 set to identity
-   (swv_Matrix4SetIdentity) and +0xc 1.0f (0x3f800000). The stores are made whether or not the renderer was
-   allocated, as in the binary. Returns the renderer, or NULL. Evidence: 0x01009ad0 - 0x01009b78 (`ldr r0`
-   2788 / `bl 0x0102cbe0`, `movs r6, r0` / `blne 0x01028d2c`, `bl 0x0100f8e8` / `bl 0x0101807c`, `mov r0,
-   #0x2bc` / `blne 0x01028f54` / `str r5, [r4, #8]`, `mov r0, #0x3c` / `blne 0x01028b58` / `str r5, [r4,
-   #0x9a8]`, three `bl 0x01012568`, `mov r0, #0x3f800000` / `str r0, [r4, #0xc]`, `popeq` with r0 = 0, `bl
-   0x0100f8e8` / `bl 0x0101715c`). Verified against the binary under emulation (unicorn, callees stubbed):
-   3,000 cases, the same. */
+   thunk_swvRenderer_New): 2788 bytes (swv_New_2, r1 = 0 not read), constructed by swvRenderer_Construct
+   and pushed on the engine's cleanup stack while its members are made (swvCleanupStack_Push /
+   swvCleanupStack_Pop on swv_CleanupStack); +8 a new software rasteriser context (700 bytes,
+   swvRaster_Construct), +0x9a8 the default CompositingMode (0x3c bytes, swvCompositingMode_Construct;
+   JSR-184 1.1, Graphics3D: an Appearance without one renders as the defaults), the matrices +0xac, +0x24
+   and +0x68 set to identity (swv_Matrix4SetIdentity) and +0xc 1.0f (0x3f800000). The stores are made
+   whether or not the renderer was allocated, as in the binary. Returns the renderer, or NULL. Evidence:
+   0x01009ad0 - 0x01009b78 (`ldr r0` 2788 / `bl 0x0102cbe0`, `movs r6, r0` / `blne 0x01028d2c`, `bl
+   0x0100f8e8` / `bl 0x0101807c`, `mov r0, #0x2bc` / `blne 0x01028f54` / `str r5, [r4, #8]`, `mov r0,
+   #0x3c` / `blne 0x01028b58` / `str r5, [r4, #0x9a8]`, three `bl 0x01012568`, `mov r0, #0x3f800000` / `str
+   r0, [r4, #0xc]`, `popeq` with r0 = 0, `bl 0x0100f8e8` / `bl 0x0101715c`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 uint8 *swvRenderer_New(void)
 
 {
@@ -8035,7 +8035,7 @@ uint8 *swvRenderer_New(void)
   uint8 *compositing;
 
   if (renderer != NULL) {
-    FUN_01028d2c((int *)renderer);
+    swvRenderer_Construct(renderer);
     swvCleanupStack_Push(swv_CleanupStack(),(int32)renderer);
   }
   raster = (uint8 *)swv_New_2(700);
@@ -11893,12 +11893,12 @@ void swvVertexArray_ScaledMin(uint32 *corner,uint8 *positions,uint32 scale,const
 }
 
 /* ==== 0x0100F4D4  (file offset 0x0F4D4)  swvRenderer_Kind ============================================ */
-/* GUESS: name. The renderer's slot +0x2c (its vtable 0x01002398, set by its constructor FUN_01028d2c):
-   returns 2 (GUESS: the renderer's kind; what the 2 means is not known). Written from its disassembly
-   (0x0100f4d4 - 0x0100f4d8: `mov r0, #2` / `bx lr`, the bytes 02 00 a0 e3 1e ff 2f e1), which Ghidra
-   had left undisassembled (its function was then created by hand). renderer (r0) is not read. Other
-   classes' slot +0x2c is another method: the callers compare it with 5 (a camera), 9, 0x18, or take it
-   as a pointer. */
+/* GUESS: name. The renderer's slot +0x2c (its vtable 0x01002398, set by its constructor
+   swvRenderer_Construct): returns 2 (GUESS: the renderer's kind; what the 2 means is not known). Written
+   from its disassembly (0x0100f4d4 - 0x0100f4d8: `mov r0, #2` / `bx lr`, the bytes 02 00 a0 e3 1e ff 2f
+   e1), which Ghidra had left undisassembled (its function was then created by hand). renderer (r0) is not
+   read. Other classes' slot +0x2c is another method: the callers compare it with 5 (a camera), 9, 0x18, or
+   take it as a pointer. */
 int32 swvRenderer_Kind(const uint8 *renderer)
 
 {
@@ -17529,102 +17529,61 @@ void swvPng_ReadFromMemory(uint8 *png_ptr,uint8 *data,uint32 length)
   reader->next += length;
 }
 
-/* ==== 0x01015A40  (file offset 0x15A40)  FUN_01015a40 ================================================ */
-undefined4 FUN_01015a40(undefined4 param_1,int param_2,undefined4 *param_3,undefined4 *param_4)
+/* ==== 0x01015A40  (file offset 0x15A40)  swvPicker_SegmentHitsBox ==================================== */
+/* GUESS: name. Whether the pick state's ray segment (its +0x18 start and +0x24 end; swv_types.h, the pick
+   state) meets the axis-aligned box minimum .. maximum (FUN_01015ce8's vertex array bounds,
+   swvVertexArray_ScaledMin / swvVertexArray_ScaledMax): 1 when the start is inside it (each axis
+   swv_fcmp_b / swv_fcmp_c, x, y, z); else, for z, y, x in turn, when the direction (end - start,
+   swv_Vec3Subtract) has |component| above the epsilon 0x377ba882, the distance to the face it enters by
+   (the minimum's when the component is not negative, the maximum's when it is: (face - start) / component,
+   swv_frsb / swv_frdiv) and, when not negative, the point there (swv_Vec3ScaleFloat, swv_Vec3Add): 1 when
+   it is within the box on the other two axes (for z: y, x; for y: x, z; for x: y, z). There is no test
+   against the segment's far end. 0 otherwise. picker (the caller's) is not read. Evidence: 0x01015a40 -
+   0x01015ce0 (`add r4, r1, #0x18` / `add r1, r1, #0x24` / `bl 0x0102c760`, six `bl 0x0103f534` / `blo` and
+   `bl 0x0103f59c` / `bhi` with the last `bls 0x01015cd0`, per axis `bic r0, r0, #0x80000000` / `bl
+   0x0103f534` / `bls`, `bl 0x0103f59c` / `ldrhs r1, [r5, ...]` / `ldrlo r1, [r6, ...]`, `bl 0x0103f030` /
+   `bl 0x0103f240`, `bl 0x0103f534` / `blo`, `bl 0x0102c820` / `bl 0x0102cc18`, `mov r0, #1` / `mov r0,
+   #0`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same.
+   */
+int32 swvPicker_SegmentHitsBox(uint8 *picker,uint8 *state,const uint32 *minimum,const uint32 *maximum)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  undefined4 *puVar3;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  undefined1 auStack_40 [12];
-  undefined4 local_34;
-  undefined4 local_30;
-  undefined4 local_2c;
-  uint local_28;
-  uint local_24;
-  uint local_20;
-  
-  uVar2 = WORD_HEXADECIMAL_377BA882;
-  puVar3 = (undefined4 *)(param_2 + 0x18);
-  swv_Vec3Subtract((uint32 *)&local_28,(const uint32 *)(param_2 + 0x24),(const uint32 *)puVar3);
-  swv_fcmp_b(*param_4,*puVar3);
-  if ((((!(bool)in_CY) || (swv_fcmp_c(*param_3,*puVar3), (bool)in_CY && !(bool)in_ZR)) ||
-      (swv_fcmp_b(param_4[1],*(undefined4 *)(param_2 + 0x1c)), !(bool)in_CY)) ||
-     (((swv_fcmp_c(param_3[1],*(undefined4 *)(param_2 + 0x1c)), (bool)in_CY && !(bool)in_ZR ||
-       (swv_fcmp_b(param_4[2],*(undefined4 *)(param_2 + 0x20)), !(bool)in_CY)) ||
-      (swv_fcmp_c(param_3[2],*(undefined4 *)(param_2 + 0x20)), (bool)in_CY && !(bool)in_ZR)))) {
-    swv_fcmp_b(local_20 & 0x7fffffff,uVar2);
-    if ((bool)in_CY && !(bool)in_ZR) {
-      swv_fcmp_c(local_20,0);
-      if ((bool)in_CY) {
-        uVar1 = param_3[2];
-      }
-      else {
-        uVar1 = param_4[2];
-      }
-      uVar1 = swv_frsb(*(undefined4 *)(param_2 + 0x20),uVar1);
-      uVar1 = swv_frdiv(local_20,uVar1);
-      swv_fcmp_b(uVar1,0);
-      if ((bool)in_CY) {
-        swv_Vec3ScaleFloat((uint32 *)auStack_40,(const uint32 *)&local_28,(uint32)uVar1);
-        swv_Vec3Add(&local_34,puVar3,auStack_40);
-        swv_fcmp_b(param_4[1],local_30);
-        if ((((bool)in_CY) && (swv_fcmp_c(param_3[1],local_30), !(bool)in_CY || (bool)in_ZR)) &&
-           ((swv_fcmp_b(*param_4,local_34), (bool)in_CY &&
-            (swv_fcmp_c(*param_3,local_34), !(bool)in_CY || (bool)in_ZR)))) goto LAB_01015cd0;
+  static const uint8 axes[3][3] = {{2,1,0},{1,0,2},{0,1,2}};   /* the axis, then the two checked */
+  const uint32 *start = (const uint32 *)(state + 0x18);
+  uint32 epsilon = WORD_HEXADECIMAL_377BA882;
+  uint32 direction[3];
+  uint32 scaled[3];
+  uint32 point[3];
+  uint32 value;
+  uint32 distance;
+  int32 hit = 1;
+  int32 axis;
+  int32 i;
+  int32 k;
+
+  swv_Vec3Subtract(direction,(const uint32 *)(state + 0x24),start);
+  for (i = 0; i < 3 && hit; i++)
+    hit = (swv_fcmp_b(maximum[i],start[i]), FLOAT_GE(maximum[i],start[i])) &&
+          (swv_fcmp_c(minimum[i],start[i]), FLOAT_LE(minimum[i],start[i]));
+  for (k = 0; k < 3 && !hit; k++) {
+    axis = axes[k][0];
+    value = direction[axis] & 0x7fffffff;
+    if ((swv_fcmp_b(value,epsilon), FLOAT_GT(value,epsilon))) {
+      value = (swv_fcmp_c(direction[axis],0), FLOAT_LT(direction[axis],0)) ? maximum[axis] : minimum[axis];
+      distance = swv_frdiv(direction[axis],swv_frsb(start[axis],value));
+      if ((swv_fcmp_b(distance,0), FLOAT_GE(distance,0))) {
+        swv_Vec3ScaleFloat(scaled,direction,distance);
+        swv_Vec3Add(point,start,scaled);
+        hit = 1;
+        for (i = 1; i < 3 && hit; i++) {
+          axis = axes[k][i];
+          hit = (swv_fcmp_b(maximum[axis],point[axis]), FLOAT_GE(maximum[axis],point[axis])) &&
+                (swv_fcmp_c(minimum[axis],point[axis]), FLOAT_LE(minimum[axis],point[axis]));
+        }
       }
     }
-    swv_fcmp_b(local_24 & 0x7fffffff,uVar2);
-    if ((bool)in_CY && !(bool)in_ZR) {
-      swv_fcmp_c(local_24,0);
-      if ((bool)in_CY) {
-        uVar1 = param_3[1];
-      }
-      else {
-        uVar1 = param_4[1];
-      }
-      uVar1 = swv_frsb(*(undefined4 *)(param_2 + 0x1c),uVar1);
-      uVar1 = swv_frdiv(local_24,uVar1);
-      swv_fcmp_b(uVar1,0);
-      if ((bool)in_CY) {
-        swv_Vec3ScaleFloat((uint32 *)auStack_40,(const uint32 *)&local_28,(uint32)uVar1);
-        swv_Vec3Add(&local_34,puVar3,auStack_40);
-        swv_fcmp_b(*param_4,local_34);
-        if (((((bool)in_CY) && (swv_fcmp_c(*param_3,local_34), !(bool)in_CY || (bool)in_ZR)) &&
-            (swv_fcmp_b(param_4[2],local_2c), (bool)in_CY)) &&
-           (swv_fcmp_c(param_3[2],local_2c), !(bool)in_CY || (bool)in_ZR)) goto LAB_01015cd0;
-      }
-    }
-    swv_fcmp_b(local_28 & 0x7fffffff,uVar2);
-    if ((bool)in_CY && !(bool)in_ZR) {
-      swv_fcmp_c(local_28,0);
-      if ((bool)in_CY) {
-        uVar2 = *param_3;
-      }
-      else {
-        uVar2 = *param_4;
-      }
-      uVar2 = swv_frsb(*puVar3,uVar2);
-      uVar2 = swv_frdiv(local_28,uVar2);
-      swv_fcmp_b(uVar2,0);
-      if ((bool)in_CY) {
-        swv_Vec3ScaleFloat((uint32 *)auStack_40,(const uint32 *)&local_28,(uint32)uVar2);
-        swv_Vec3Add(&local_34,puVar3,auStack_40);
-        swv_fcmp_b(param_4[1],local_30);
-        if ((((bool)in_CY) && (swv_fcmp_c(param_3[1],local_30), !(bool)in_CY || (bool)in_ZR)) &&
-           ((swv_fcmp_b(param_4[2],local_2c), (bool)in_CY &&
-            (swv_fcmp_c(param_3[2],local_2c), !(bool)in_CY || (bool)in_ZR)))) goto LAB_01015cd0;
-      }
-    }
-    uVar2 = 0;
   }
-  else {
-LAB_01015cd0:
-    uVar2 = 1;
-  }
-  return uVar2;
+  return hit;
 }
 
 /* ==== 0x01015CE8  (file offset 0x15CE8)  FUN_01015ce8 ================================================ */
@@ -17743,7 +17702,8 @@ void FUN_01015ce8(undefined4 param_1,int param_2,int *param_3)
       iVar10 = local_64 + 0x38;
       swvVertexArray_ScaledMin((uint32 *)auStack_84,(uint8 *)local_6c,uVar8,(const uint32 *)iVar10);
       swvVertexArray_ScaledMax((uint32 *)auStack_78,(uint8 *)local_6c,uVar8,(const uint32 *)iVar10);
-      iVar2 = FUN_01015a40(local_30,param_2,auStack_84,auStack_78);
+      iVar2 = swvPicker_SegmentHitsBox((uint8 *)local_30,(uint8 *)param_2,(const uint32 *)auStack_84,
+                                     (const uint32 *)auStack_78);
       if (iVar2 != 0) {
         swvPicker_PushSegment((uint8 *)local_30,(uint8 *)param_2);
         swv_Matrix4ConstructIdentity((uint32 *)auStack_c8);   /* Ghidra had added 0x3f (r1, not read) */
@@ -32417,14 +32377,15 @@ uint8 *swvTransform_Construct(uint8 *transform)
   return transform;
 }
 
-/* ==== 0x01027DBC  (file offset 0x27DBC)  swvBlock5C_Construct ======================================== */
-/* GUESS: name (the class not identified). Constructs a 0x5c-byte object: allocated (helper_malloc) when
-   block is NULL, and nothing done when that fails (NULL returned); its first twelve words (+0 .. +0x2c)
-   set to 0, the rest left. No caller found (no branch to it nor its address in the binary): dead code,
-   kept. Returns the object (r0). Evidence: 0x01027dbc - 0x01027e0c (`cmp r0, #0` / `bne`, `mov r0, #0x5c`
-   / `bl 0x0102cbf8` / `popeq`, the twelve `str r2` of 0, `pop {r3, pc}`). Verified against the binary
-   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
-uint32 *swvBlock5C_Construct(uint32 *block)
+/* ==== 0x01027DBC  (file offset 0x27DBC)  swvRendererVertex_Construct ================================= */
+/* GUESS: name. Constructs a renderer vertex (0x5c bytes; swv_types.h, the renderer's clipping, +0x9c4):
+   allocated (helper_malloc) when block is NULL, and nothing done when that fails (NULL returned); its
+   first twelve words (+0 .. +0x2c) set to 0, the rest left. Its address is the element constructor
+   swvRenderer_Construct hands swv_vec_ctor for the renderer's three (no branch to it);
+   swvRendererVertex_Destroy undoes it. Returns the object (r0). Evidence: 0x01027dbc - 0x01027e0c (`cmp
+   r0, #0` / `bne`, `mov r0, #0x5c` / `bl 0x0102cbf8` / `popeq`, the twelve `str r2` of 0, `pop {r3, pc}`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint32 *swvRendererVertex_Construct(uint32 *block)
 
 {
   int32 i;
@@ -32951,7 +32912,7 @@ uint8 *swvMorphingMesh_Construct(uint8 *mesh)
   return mesh;
 }
 
-/* ==== 0x0102885C  (file offset 0x2885C)  swvRandom_Construct ================================ */
+/* ==== 0x0102885C  (file offset 0x2885C)  swvRandom_Construct ========================================= */
 /* GUESS: name. The procedural image's random generator constructor (swvProceduralImage_Construct calls it
    on the image's +0x48; destructor swvRandom_Destroy): when generator is NULL a new 0xc-byte one is
    allocated (helper_malloc); then its table 0x0100220C at +0, +4 (the seed, which
@@ -33304,105 +33265,104 @@ uint8 *swvKeyframeSequence_ConstructEmpty(uint8 *object)
   return object;
 }
 
-/* ==== 0x01028D2C  (file offset 0x28D2C)  FUN_01028d2c ================================================ */
-/* GUESS (not yet rewritten): the renderer's constructor (JSR-184 Graphics3D's software
-   implementation): its vtable 0x01002398 (swv_types.h), then its members; at least 0x9b0 bytes (the
-   destructor 0x0102ad0c reaches +0x9ac). */
-int * FUN_01028d2c(int *param_1)
+/* ==== 0x01028D2C  (file offset 0x28D2C)  swvRenderer_Construct ======================================= */
+/* GUESS: name. The renderer's constructor (swv_types.h, the renderer: GUESS JSR-184 Graphics3D's software
+   implementation; 2788 bytes, swvRenderer_New; destructor swvRenderer_Destroy), its stores in the binary's
+   order: the vtable 0x01002398 at +0, +4 / +8 0; its arrays inline, each given the base array table
+   0x01001EAC and then its own (+0x10 the render list 0x01002650, +0x10c the clip vertex array 0x01002518,
+   +0x96c a byte array 0x01001FAC, +0x97c a Vec3 array 0x010024DC, +0x98c the light list 0x010025C0, +0x9ac
+   the halfword depth buffer array 0x01001FC0), their items, counts and capacities 0; +0x64, +0xa8, +0xec,
+   +0x3bc and +0x400 0x20, +0xf0, +0xf4 and +0xfc 0x10000, +0x108 -1, +0x34c 1 and the other words it sets
+   0; the five vertex stages (swvVertexStage_Construct: +0x408, +0x51c, +0x630, and the two from +0x744 by
+   swv_vec_ctor, 0x114 bytes each), the colour +0x99c (swv_ColourFromRGB 0), the three renderer vertices
+   from +0x9c4 (swv_vec_ctor with swvRendererVertex_Construct, 0x5c bytes each), +0xad8 .. +0xae0 0, +0xc
+   1.0 (the alpha factor), +0x35c / +0x360 and +0x364 / +0x368 0 (a loop of two). Returns the renderer.
+   Evidence: 0x01028d2c - 0x01028f28 (`add r0, pc, r0` = 0x01002398 / `stm r4, {r0, r5}`, `add r6, pc, r6`
+   = 0x01001eac, the literals 0x01028f34 .. 0x01028f50, three `bl 0x01028bb0`, `bl 0x01000388` with r2
+   0x114 and 0x5c, `bl 0x010221a0`, `mov r0, #0x3f800000` / `str r0, [r4, #0xc]`, the loop 0x01028f0c -
+   0x01028f20, `mov r0, r4`). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
+uint8 *swvRenderer_Construct(uint8 *renderer)
 
 {
-  int iVar1;
-  int *piVar2;
-  int iVar3;
-  
-  *param_1 = DATA_AT_01002398_OFFSET + 0x1028d40;
-  param_1[1] = 0;
-  iVar3 = DATA_AT_01001EAC_OFFSET_8 + 0x1028d50;
-  param_1[2] = 0;
-  param_1[4] = iVar3;
-  iVar1 = WORD_HEXADECIMAL_FFFD98E8;
-  param_1[5] = 0;
-  param_1[6] = 0;
-  param_1[4] = iVar1 + 0x1028d68;
-  param_1[0x19] = 0x20;
-  param_1[7] = 0;
-  param_1[0x2a] = 0x20;
-  param_1[0x3c] = 0x10000;
-  param_1[0x3b] = 0x20;
-  param_1[0x3d] = 0x10000;
-  param_1[0x3f] = 0x10000;
-  param_1[0x40] = 0;
-  param_1[0x42] = -1;
-  param_1[0x43] = iVar3;
-  param_1[0x41] = 0;
-  iVar1 = WORD_HEXADECIMAL_FFFD9764;
-  param_1[0x44] = 0;
-  param_1[0x45] = 0;
-  param_1[0x43] = iVar1 + 0x1028db4;
-  param_1[0x46] = 0;
-  param_1[0xce] = 0;
-  param_1[0xcf] = 0;
-  param_1[0xd1] = 0;
-  param_1[0xd3] = 1;
-  param_1[0xd2] = 0;
-  param_1[0xd4] = 0;
-  param_1[0xd5] = 0;
-  param_1[0xd6] = 0;
-  param_1[0xdb] = 0;
-  param_1[0xdc] = 0;
-  param_1[0xdd] = 0;
-  param_1[0xef] = 0x20;
-  param_1[0xde] = 0;
-  param_1[0x100] = 0x20;
-  param_1[0x101] = 0;
-  swvVertexStage_Construct((uint8 *)(param_1 + 0x102));
-  swvVertexStage_Construct((uint8 *)(param_1 + 0x147));
-  swvVertexStage_Construct((uint8 *)(param_1 + 0x18c));
-  piVar2 = param_1 + 0x25b;
-  swv_vec_ctor((uint8 *)(param_1 + 0x1d1),(uint8 *)piVar2,0x114,
-               ADDRESS_OF_FUNCTION_01028bb0_OFFSET + 0x1028e28);
-  param_1[0x25c] = 0;
-  iVar1 = WORD_HEXADECIMAL_FFFD9154;
-  *piVar2 = iVar3;
-  param_1[0x25d] = 0;
-  *piVar2 = iVar1 + 0x1028e58;
-  param_1[0x25e] = 0;
-  param_1[0x260] = 0;
-  iVar1 = WORD_HEXADECIMAL_FFFD9668;
-  param_1[0x25f] = iVar3;
-  param_1[0x261] = 0;
-  param_1[0x25f] = iVar1 + 0x1028e74;
-  param_1[0x262] = 0;
-  param_1[0x263] = iVar3;
-  iVar1 = WORD_HEXADECIMAL_FFFD9730;
-  param_1[0x264] = 0;
-  param_1[0x265] = 0;
-  param_1[0x263] = iVar1 + 0x1028e90;
-  param_1[0x266] = 0;
-  swv_ColourFromRGB((int32 *)param_1 + 0x267,0);
-  param_1[0x26a] = 0;
-  param_1[0x26b] = iVar3;
-  iVar1 = WORD_HEXADECIMAL_FFFD9100;
-  param_1[0x26c] = 0;
-  param_1[0x26d] = 0;
-  param_1[0x26b] = iVar1 + 0x1028ec0;
-  param_1[0x26e] = 0;
-  iVar1 = INTEGER_MINUS_4376;
-  param_1[0x26f] = 0;
-  param_1[0x270] = 0;
-  swv_vec_ctor((uint8 *)(param_1 + 0x271),(uint8 *)(param_1 + 0x2b6),0x5c,iVar1 + 0x1028ed4);
-  param_1[0x2b6] = 0;
-  param_1[0x2b7] = 0;
-  param_1[0x2b8] = 0;
-  param_1[3] = 0x3f800000;
-  iVar1 = 0;
-  do {
-    param_1[iVar1 + 0xd9] = 0;
-    iVar3 = iVar1 + 1;
-    param_1[iVar1 + 0xd7] = 0;
-    iVar1 = iVar3;
-  } while (iVar3 < 2);
-  return param_1;
+  uint32 base = DATA_AT_01001EAC_OFFSET_8 + 0x1028d50;
+  int32 i;
+
+  *(uint32 *)renderer = DATA_AT_01002398_OFFSET + 0x1028d40;
+  *(uint32 *)(renderer + 4) = 0;
+  *(uint32 *)(renderer + 8) = 0;
+  *(uint32 *)(renderer + 0x10) = base;
+  *(uint32 *)(renderer + 0x14) = 0;
+  *(uint32 *)(renderer + 0x18) = 0;
+  *(uint32 *)(renderer + 0x10) = DATA_AT_01002650_OFFSET_3 + 0x1028d68;
+  *(uint32 *)(renderer + 0x64) = 0x20;
+  *(uint32 *)(renderer + 0x1c) = 0;
+  *(uint32 *)(renderer + 0xa8) = 0x20;
+  *(uint32 *)(renderer + 0xf0) = 0x10000;
+  *(uint32 *)(renderer + 0xec) = 0x20;
+  *(uint32 *)(renderer + 0xf4) = 0x10000;
+  *(uint32 *)(renderer + 0xfc) = 0x10000;
+  *(uint32 *)(renderer + 0x100) = 0;
+  *(uint32 *)(renderer + 0x108) = 0xffffffff;
+  *(uint32 *)(renderer + 0x10c) = base;
+  *(uint32 *)(renderer + 0x104) = 0;
+  *(uint32 *)(renderer + 0x110) = 0;
+  *(uint32 *)(renderer + 0x114) = 0;
+  *(uint32 *)(renderer + 0x10c) = DATA_AT_01002518_OFFSET_3 + 0x1028db4;
+  *(uint32 *)(renderer + 0x118) = 0;
+  *(uint32 *)(renderer + 0x338) = 0;
+  *(uint32 *)(renderer + 0x33c) = 0;
+  *(uint32 *)(renderer + 0x344) = 0;
+  *(uint32 *)(renderer + 0x34c) = 1;
+  *(uint32 *)(renderer + 0x348) = 0;
+  *(uint32 *)(renderer + 0x350) = 0;
+  *(uint32 *)(renderer + 0x354) = 0;
+  *(uint32 *)(renderer + 0x358) = 0;
+  *(uint32 *)(renderer + 0x36c) = 0;
+  *(uint32 *)(renderer + 0x370) = 0;
+  *(uint32 *)(renderer + 0x374) = 0;
+  *(uint32 *)(renderer + 0x3bc) = 0x20;
+  *(uint32 *)(renderer + 0x378) = 0;
+  *(uint32 *)(renderer + 0x400) = 0x20;
+  *(uint32 *)(renderer + 0x404) = 0;
+  swvVertexStage_Construct(renderer + 0x408);
+  swvVertexStage_Construct(renderer + 0x51c);
+  swvVertexStage_Construct(renderer + 0x630);
+  swv_vec_ctor(renderer + 0x744,renderer + 0x96c,0x114,ADDRESS_OF_FUNCTION_01028bb0_OFFSET + 0x1028e28);
+  *(uint32 *)(renderer + 0x970) = 0;
+  *(uint32 *)(renderer + 0x96c) = base;
+  *(uint32 *)(renderer + 0x974) = 0;
+  *(uint32 *)(renderer + 0x96c) = DATA_AT_01001FAC_OFFSET_15 + 0x1028e58;
+  *(uint32 *)(renderer + 0x978) = 0;
+  *(uint32 *)(renderer + 0x980) = 0;
+  *(uint32 *)(renderer + 0x97c) = base;
+  *(uint32 *)(renderer + 0x984) = 0;
+  *(uint32 *)(renderer + 0x97c) = DATA_AT_010024DC_OFFSET_5 + 0x1028e74;
+  *(uint32 *)(renderer + 0x988) = 0;
+  *(uint32 *)(renderer + 0x98c) = base;
+  *(uint32 *)(renderer + 0x990) = 0;
+  *(uint32 *)(renderer + 0x994) = 0;
+  *(uint32 *)(renderer + 0x98c) = DATA_AT_010025C0_OFFSET_3 + 0x1028e90;
+  *(uint32 *)(renderer + 0x998) = 0;
+  swv_ColourFromRGB((int32 *)(renderer + 0x99c),0);
+  *(uint32 *)(renderer + 0x9a8) = 0;
+  *(uint32 *)(renderer + 0x9ac) = base;
+  *(uint32 *)(renderer + 0x9b0) = 0;
+  *(uint32 *)(renderer + 0x9b4) = 0;
+  *(uint32 *)(renderer + 0x9ac) = DATA_AT_01001FC0_OFFSET_8 + 0x1028ec0;
+  *(uint32 *)(renderer + 0x9b8) = 0;
+  *(uint32 *)(renderer + 0x9bc) = 0;
+  *(uint32 *)(renderer + 0x9c0) = 0;
+  swv_vec_ctor(renderer + 0x9c4,renderer + 0xad8,0x5c,ADDRESS_OF_FUNCTION_01027dbc_OFFSET + 0x1028ed4);
+  *(uint32 *)(renderer + 0xad8) = 0;
+  *(uint32 *)(renderer + 0xadc) = 0;
+  *(uint32 *)(renderer + 0xae0) = 0;
+  *(uint32 *)(renderer + 0xc) = 0x3f800000;
+  for (i = 0; i < 2; i++) {
+    *(uint32 *)(renderer + 0x364 + i * 4) = 0;
+    *(uint32 *)(renderer + 0x35c + i * 4) = 0;
+  }
+  return renderer;
 }
 
 /* ==== 0x01028F54  (file offset 0x28F54)  swvRaster_Construct ========================================= */
@@ -35061,7 +35021,7 @@ void swvMorphingMesh_Destroy(uint8 *mesh,int32 deleting)
     helper_free(mesh);
 }
 
-/* ==== 0x0102A6D8  (file offset 0x2A6D8)  swvRandom_Destroy ================================== */
+/* ==== 0x0102A6D8  (file offset 0x2A6D8)  swvRandom_Destroy =========================================== */
 /* GUESS: name. The destructor of the procedural image's random generator (slot +0 of its table 0x0100220C;
    the ProceduralImage's +0x48, its seed at +4, its state at +8; swvRandom_Construct makes it): nothing to
    clean up, the table stored back and, when deleting is set, the generator freed (helper_free's third
@@ -35477,25 +35437,25 @@ void swvKeyframeSequence_Destroy(uint8 *sequence,int32 deleting)
 
 /* ==== 0x0102AD0C  (file offset 0x2AD0C)  swvRenderer_Destroy ========================================= */
 /* GUESS: name. A routine Ghidra has no function for (CreateHandWrittenFunctions.java makes it), slot +0x0
-   of the engine vtable 0x01002398: the renderer's destructor (constructor FUN_01028d2c; swv_types.h, the
-   renderer; swvGraphics3D_Destroy deletes it). Its table stored again; the objects at +8 (the raster) and
-   +0x9a8 deleted (their slot +0 with 1) when set; the three renderer vertices (+0xa7c down to +0x9c4, 0x5c
-   bytes) destroyed (swv_vec_dtor with swvRendererVertex_Destroy); then its arrays torn down inline, each
-   ending with the root table 0x0100203C: +0x9ac (a halfword array, vtable 0x01001FC0), the light list
-   (+0x98c, vtable 0x010025C0: swv_vec_delete with 0x90 and swvRendererLight_Destroy on the items and, when
-   the count is -1, on the new buffer), +0x97c (vtable 0x010024DC, 12-byte elements, swvVec3_Destroy) and
-   +0x96c (a byte array, 0x01001FAC); its five vertex stages destroyed (swvVertexStage_Destroy, deleting
-   0): the array of two at +0x744 (swv_vec_dtor from +0x858 down) and the three at +0x630, +0x51c and
-   +0x408; the clip vertex array (+0x10c, vtable 0x01002518: swv_vec_delete with 0x44 and
-   swvClipVertex_Destroy) and the render list (+0x10, vtable 0x01002650: helper_free on the items and the
-   new buffer) torn down the same way; then the root table at +0 and, when deleting is set, the renderer
-   freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102af6c). Evidence: 0x0102ad0c -
-   0x0102af70 (`str r0, [r4]`, `ldr r0, [r4, #8]` and `ldr r0, [r4, #0x9a8]` each `blx r2` with r1 1, `mvn
-   r2, #0x5b` / `bl 0x010003cc`, `str r0, [r4, #0x9ac]` / `#0x98c` / `#0x97c` / `#0x96c`, `mov r1, #0x90`
-   and `mov r1, #0xc` with `bl 0x01000474`, `bl 0x010003cc` with r2 -0x114, three `bl 0x0102ab04`, `str r0,
-   [r4, #0x10c]` with 0x44, `str r0, [r4, #0x10]`, `str r6, [r5]`, `str r6, [r4]`, `cmp r8, #0` / `bne
-   0x0102990c`; the literals 0x0102af74 - 0x0102afa8). Verified against the binary under emulation
-   (unicorn, callees stubbed): 4,000 cases with the other six, the same. */
+   of the engine vtable 0x01002398: the renderer's destructor (constructor swvRenderer_Construct;
+   swv_types.h, the renderer; swvGraphics3D_Destroy deletes it). Its table stored again; the objects at +8
+   (the raster) and +0x9a8 deleted (their slot +0 with 1) when set; the three renderer vertices (+0xa7c
+   down to +0x9c4, 0x5c bytes) destroyed (swv_vec_dtor with swvRendererVertex_Destroy); then its arrays
+   torn down inline, each ending with the root table 0x0100203C: +0x9ac (a halfword array, vtable
+   0x01001FC0), the light list (+0x98c, vtable 0x010025C0: swv_vec_delete with 0x90 and
+   swvRendererLight_Destroy on the items and, when the count is -1, on the new buffer), +0x97c (vtable
+   0x010024DC, 12-byte elements, swvVec3_Destroy) and +0x96c (a byte array, 0x01001FAC); its five vertex
+   stages destroyed (swvVertexStage_Destroy, deleting 0): the array of two at +0x744 (swv_vec_dtor from
+   +0x858 down) and the three at +0x630, +0x51c and +0x408; the clip vertex array (+0x10c, vtable
+   0x01002518: swv_vec_delete with 0x44 and swvClipVertex_Destroy) and the render list (+0x10, vtable
+   0x01002650: helper_free on the items and the new buffer) torn down the same way; then the root table at
+   +0 and, when deleting is set, the renderer freed (helper_free's second entry, 0x0102990c; a tail jump at
+   0x0102af6c). Evidence: 0x0102ad0c - 0x0102af70 (`str r0, [r4]`, `ldr r0, [r4, #8]` and `ldr r0, [r4,
+   #0x9a8]` each `blx r2` with r1 1, `mvn r2, #0x5b` / `bl 0x010003cc`, `str r0, [r4, #0x9ac]` / `#0x98c` /
+   `#0x97c` / `#0x96c`, `mov r1, #0x90` and `mov r1, #0xc` with `bl 0x01000474`, `bl 0x010003cc` with r2
+   -0x114, three `bl 0x0102ab04`, `str r0, [r4, #0x10c]` with 0x44, `str r0, [r4, #0x10]`, `str r6, [r5]`,
+   `str r6, [r4]`, `cmp r8, #0` / `bne 0x0102990c`; the literals 0x0102af74 - 0x0102afa8). Verified against
+   the binary under emulation (unicorn, callees stubbed): 4,000 cases with the other six, the same. */
 void swvRenderer_Destroy(uint8 *renderer,int32 deleting)
 
 {
@@ -36022,7 +35982,7 @@ void swvReferenceArray_Destroy(uint8 *array,int32 deleting)
 /* ==== 0x0102B654  (file offset 0x2B654)  swvClipVertexArray_Destroy ================================== */
 /* GUESS: name. Reached only through slot +0x0 of the engine vtable 0x01002518: the destructor of the
    renderer's clip vertices (+0x10c: 0x44-byte vertices, swvClipVertex_Construct constructs them,
-   swvClipVertex_Destroy destroys them; the renderer's constructor FUN_01028d2c builds it,
+   swvClipVertex_Destroy destroys them; the renderer's constructor swvRenderer_Construct builds it,
    swvRenderer_Destroy tears it down inline) (the other slots: +0x8 swvClipVertexArray_Move moves, +0xc
    swvClipVertexArray_Allocate allocates, +0x10 swvClipVertexArray_Free frees). Its vtable stored again;
    the elements destroyed and their buffer freed (swv_vec_delete with the element size and
@@ -36426,16 +36386,16 @@ void swvAnimationTrackArray_Destroy(uint8 *array,int32 deleting)
 /* ==== 0x0102BBF8  (file offset 0x2BBF8)  swvRendererLightArray_Destroy =============================== */
 /* GUESS: name. Reached only through slot +0x0 of the engine vtable 0x010025C0: the destructor of the
    renderer's light list (+0x98c: 0x90-byte lights, swvRendererLight_Construct constructs them,
-   swvRendererLight_Destroy destroys them; FUN_01028d2c builds it, swvRenderer_Destroy tears it down
-   inline) (the other slots: +0x8 swvRendererLightArray_Move moves, +0xc swvRendererLightArray_Allocate
-   allocates, +0x10 swvRendererLightArray_Free frees). Its vtable stored again; the elements destroyed and
-   their buffer freed (swv_vec_delete with the element size and swvRendererLight_Destroy, deleting 0) and,
-   when the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at +0xc the same way; then
-   the root table 0x0100203C and, when deleting is set, the array freed (helper_free's second entry,
-   0x0102990c; a tail jump at 0x0102bc64). Evidence: 0x0102bbf8 - 0x0102bc68 (`str r0, [r4]`, `mov r1,
-   #0x90` / `bl 0x01000474` on +4, `cmn r0, #1` and the same call under eq on +0xc, `str r0, [r4]`, `cmp
-   r6, #0` / `bne 0x0102990c`). Verified against the binary under emulation (unicorn, callees stubbed):
-   5,500 cases with the other 54 functions of its round, the same. */
+   swvRendererLight_Destroy destroys them; swvRenderer_Construct builds it, swvRenderer_Destroy tears it
+   down inline) (the other slots: +0x8 swvRendererLightArray_Move moves, +0xc
+   swvRendererLightArray_Allocate allocates, +0x10 swvRendererLightArray_Free frees). Its vtable stored
+   again; the elements destroyed and their buffer freed (swv_vec_delete with the element size and
+   swvRendererLight_Destroy, deleting 0) and, when the count (+8) is -1 (swvArray_Reserve's move under
+   way), the new buffer at +0xc the same way; then the root table 0x0100203C and, when deleting is set, the
+   array freed (helper_free's second entry, 0x0102990c; a tail jump at 0x0102bc64). Evidence: 0x0102bbf8 -
+   0x0102bc68 (`str r0, [r4]`, `mov r1, #0x90` / `bl 0x01000474` on +4, `cmn r0, #1` and the same call
+   under eq on +0xc, `str r0, [r4]`, `cmp r6, #0` / `bne 0x0102990c`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
 void swvRendererLightArray_Destroy(uint8 *array,int32 deleting)
 
 {
@@ -36670,15 +36630,15 @@ void swvSkinBoneSetArray_Destroy(uint8 *array,int32 deleting)
 
 /* ==== 0x0102BFC8  (file offset 0x2BFC8)  swvRenderList_Destroy ======================================= */
 /* GUESS: name. Reached only through slot +0x0 of the engine vtable 0x01002650: the destructor of the
-   renderer's render list (+0x10: 0x14-byte items, swvRenderer_BuildRenderList fills it; FUN_01028d2c
-   builds it, swvRenderer_Destroy tears it down inline) (the other slots: +0x8 swvRenderList_Move moves,
-   +0xc swvRenderList_Allocate allocates, +0x10 swvRenderList_Free frees). Its vtable stored again; the
-   items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under way), the new buffer at
-   +0xc; then the root table 0x0100203C and, when deleting is set, the array freed (helper_free's second
-   entry, 0x0102990c; a tail jump at 0x0102c010). Evidence: 0x0102bfc8 - 0x0102c014 (`str r0, [r4]`, `ldr
-   r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq 0x01029908`, `str r0,
-   [r4]`, `cmp r5, #0` / `bne 0x0102990c`). Verified against the binary under emulation (unicorn, callees
-   stubbed): 5,500 cases with the other 54 functions of its round, the same. */
+   renderer's render list (+0x10: 0x14-byte items, swvRenderer_BuildRenderList fills it;
+   swvRenderer_Construct builds it, swvRenderer_Destroy tears it down inline) (the other slots: +0x8
+   swvRenderList_Move moves, +0xc swvRenderList_Allocate allocates, +0x10 swvRenderList_Free frees). Its
+   vtable stored again; the items (+4) freed and, when the count (+8) is -1 (swvArray_Reserve's move under
+   way), the new buffer at +0xc; then the root table 0x0100203C and, when deleting is set, the array freed
+   (helper_free's second entry, 0x0102990c; a tail jump at 0x0102c010). Evidence: 0x0102bfc8 - 0x0102c014
+   (`str r0, [r4]`, `ldr r0, [r4, #4]` / `bl 0x01029908`, `cmn r0, #1` / `ldreq r0, [r4, #0xc]` / `bleq
+   0x01029908`, `str r0, [r4]`, `cmp r5, #0` / `bne 0x0102990c`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 5,500 cases with the other 54 functions of its round, the same. */
 void swvRenderList_Destroy(uint8 *array,int32 deleting)
 
 {
@@ -37228,13 +37188,13 @@ void swv_Vec3Cross(uint32 *destination,const uint32 *left,const uint32 *right)
 }
 
 /* ==== 0x0102C760  (file offset 0x2C760)  swv_Vec3Subtract ============================================ */
-/* GUESS: name. Subtracts two three-float vectors: destination = left - right, component by component
-   with swv_frsb (reverse subtract: swv_frsb(right[i], left[i]) is left[i] - right[i]), x first. The
-   three results are stored only after the last subtraction, so destination may be left or right.
-   Callers (12 calls): FUN_01015a40, FUN_01015ce8 (7: edges and offsets of the picked triangle; one call
-   had lost its third argument, param_2 + 0x18), FUN_010166a4 (2) and FUN_01025ec8 (2: the ray /
-   triangle test's two edges from the first corner). Evidence: 0x0102c760 - 0x0102c7a4 (`ldr r1, [r5]` /
-   `ldr r0, [r6]` / `bl 0x0103f030`, the same at #4 and #8, `stm r4, {r7, r8}` / `str r0, [r4, #8]`). */
+/* GUESS: name. Subtracts two three-float vectors: destination = left - right, component by component with
+   swv_frsb (reverse subtract: swv_frsb(right[i], left[i]) is left[i] - right[i]), x first. The three
+   results are stored only after the last subtraction, so destination may be left or right. Callers (12
+   calls): swvPicker_SegmentHitsBox, FUN_01015ce8 (7: edges and offsets of the picked triangle; one call
+   had lost its third argument, param_2 + 0x18), FUN_010166a4 (2) and FUN_01025ec8 (2: the ray / triangle
+   test's two edges from the first corner). Evidence: 0x0102c760 - 0x0102c7a4 (`ldr r1, [r5]` / `ldr r0,
+   [r6]` / `bl 0x0103f030`, the same at #4 and #8, `stm r4, {r7, r8}` / `str r0, [r4, #8]`). */
 void swv_Vec3Subtract(uint32 *destination,const uint32 *left,const uint32 *right)
 
 {
@@ -37291,9 +37251,10 @@ uint32 swv_Vec3Dot(const uint32 *left,const uint32 *right)
    swv_fmul(source[i], factor), x first; the three products are stored only after the last, so destination
    may be source. r0 is left the last product (z), which none of the 9 call sites reads, hence void. The
    float twin of the fixed-point swv_Vec3Scale. Callers: swvVertexArray_ScaledMax and
-   swvVertexArray_ScaledMin (once each), FUN_01015a40 (3) and FUN_01015ce8 (4: a difference from
-   swv_Vec3Subtract scaled, then passed to swv_Vec3Add). Evidence: 0x0102c820 - 0x0102c864 (`ldr r0, [r1]`
-   / `mov r1, r2` / `bl 0x0103f604`, the same at #4 and #8, `stm r5, {r7, r8}` / `str r0, [r5, #8]`). */
+   swvVertexArray_ScaledMin (once each), swvPicker_SegmentHitsBox (3) and FUN_01015ce8 (4: a difference
+   from swv_Vec3Subtract scaled, then passed to swv_Vec3Add). Evidence: 0x0102c820 - 0x0102c864 (`ldr r0,
+   [r1]` / `mov r1, r2` / `bl 0x0103f604`, the same at #4 and #8, `stm r5, {r7, r8}` / `str r0, [r5, #8]`).
+   */
 void swv_Vec3ScaleFloat(uint32 *destination,const uint32 *source,uint32 factor)
 
 {
@@ -37478,10 +37439,10 @@ void *swv_New(uint32 size)
    swv_fadd, x first, each call given the right component first (swv_fadd(right[i], left[i])). The three
    sums are stored only after the last addition, so destination may be left or right (FUN_01015ce8 chains
    them that way). swv_Vec3Subtract's partner; r0 at the end is the last sum, which no caller reads.
-   Callers (11 calls): swvVertexArray_ScaledMax (2), FUN_01015a40 (3), FUN_01015ce8 (4) and FUN_010166a4
-   (2). Evidence: 0x0102cc18 - 0x0102cc5c (`ldr r1, [r1]` / `ldr r0, [r2]` / `bl 0x0103eee8`, the same at
-   #4 and #8, `stm r4, {r7, r8}` / `str r0, [r4, #8]`). Verified against the binary under emulation
-   (unicorn, swv_fadd stubbed): 1,500 cases the same. */
+   Callers (11 calls): swvVertexArray_ScaledMax (2), swvPicker_SegmentHitsBox (3), FUN_01015ce8 (4) and
+   FUN_010166a4 (2). Evidence: 0x0102cc18 - 0x0102cc5c (`ldr r1, [r1]` / `ldr r0, [r2]` / `bl 0x0103eee8`,
+   the same at #4 and #8, `stm r4, {r7, r8}` / `str r0, [r4, #8]`). Verified against the binary under
+   emulation (unicorn, swv_fadd stubbed): 1,500 cases the same. */
 void swv_Vec3Add(uint32 *destination,const uint32 *left,const uint32 *right)
 
 {
