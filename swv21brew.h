@@ -935,7 +935,7 @@ void swvMorphingMesh_SetWeightsValue(uint8 *mesh,int32 count,const uint32 *weigh
 void swvPolygonMode_SetWindingValue(uint8 *mode,int32 winding);   /* 0x01023CE4 GUESS: name, see swv21brew.c */
 void swvNode_MarkTransformChanged(uint8 *node);   /* 0x01023D00 GUESS: name, see swv21brew.c */
 void swvImage2D_SetValue(uint8 *image,int32 x,int32 y,int32 width,int32 height,int32 size, const uint8 *pixels);   /* 0x01023D30 JSR-184 1.1, see swv21brew.c */
-undefined8 FUN_01023e44(int param_1,int param_2,int param_3,int param_4,int param_5,int param_6,int param_7);
+void swvDepthImage_SetValue(uint8 *image,int32 x,int32 y,int32 width,int32 height,int32 size,const uint8 *pixels);   /* 0x01023E44 GUESS: name, see swv21brew.c */
 int32 swvTransform_SetValue(uint8 *transform,const uint8 *source);   /* 0x01023F30 JSR-184 1.1, see swv21brew.c */
 int32 swvTransform_SetMatrixValue(uint8 *transform,int32 length,const uint32 *matrix);   /* 0x01023F50 JSR-184 1.1, see swv21brew.c */
 void swvPolygonMode_SetTwoSidedLightingValue(uint8 *mode,int32 enable);   /* 0x01023FB4 GUESS: name, see swv21brew.c */

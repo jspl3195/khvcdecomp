@@ -14105,8 +14105,8 @@ uint32 swvPolygonMode_TwoSidedLighting(const uint8 *mode)
    anything else (ALPHA 0x60, LUMINANCE 0x61) 1; SwerveImageFormat, swv_types.h. Evidence: 0x01011ab8 -
    0x01011adc (`cmp r0, #0x62` / `moveq r0, #2` / `bxeq lr`, the same for 0x63 and 0x64, `movne r0, #1`).
    Used by the Image2D constructors and set (swvImage2D_InitFromPixelsValue,
-   swvImage2D_InitFromPaletteValue, swvDepthImage_InitValue, swvImage2D_SetValue, FUN_01023e44) and the M3G
-   reader (swvM3G_ReadPixel, swvM3G_ReadImage2D). */
+   swvImage2D_InitFromPaletteValue, swvDepthImage_InitValue, swvImage2D_SetValue, swvDepthImage_SetValue)
+   and the M3G reader (swvM3G_ReadPixel, swvM3G_ReadImage2D). */
 int32 swvImage2D_BytesPerPixel(int32 format)
 
 {
@@ -28219,7 +28219,8 @@ void swvNode_MarkTransformChanged(uint8 *node)
    the alpha plane (swvImage2D_AlphaPlane). Evidence: 0x01023d30 - 0x01023e38 (`ldr r0, [r0, #0x40]` / `bl
    0x01011ab8`, Ghidra had dropped the format; `cmp r4, #0` / `cmpge r9, #0` / `ble`, `add r0, r4, r9` /
    `cmp r0, r1` / `bgt`, the same for y, `mulle` / `mulle` / `cmple r0, r8` / `ble`, `mla r2, r0, r7, r4`,
-   the loops `cmp r4, r9` / `blt` and `cmp r10, r0` / `blt`). Callers: swvImage2D_Set and FUN_01023e44. */
+   the loops `cmp r4, r9` / `blt` and `cmp r10, r0` / `blt`). Callers: swvImage2D_Set and
+   swvDepthImage_SetValue. */
 void swvImage2D_SetValue(uint8 *image,int32 x,int32 y,int32 width,int32 height,int32 size,
                          const uint8 *pixels)
 
@@ -28251,50 +28252,48 @@ void swvImage2D_SetValue(uint8 *image,int32 x,int32 y,int32 width,int32 height,i
   }
 }
 
-/* ==== 0x01023E44  (file offset 0x23E44)  FUN_01023e44 ================================================ */
-/* GUESS (not yet rewritten): Image2D.set for an image made by swvDepthImage_InitValue: swvImage2D_SetValue
-   with the same seven arguments, then the second plane after the pixels (two bytes a pixel; error -1301
-   when param_6 is fewer than (bytes a pixel + 2) * width * height) copied into the buffer's items (+0x4c):
-   in one copy when the rectangle starts at 0, 0 and spans the image's width, else row by row. */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-undefined8
-FUN_01023e44(int param_1,int param_2,int param_3,int param_4,int param_5,int param_6,int param_7)
+/* ==== 0x01023E44  (file offset 0x23E44)  swvDepthImage_SetValue ====================================== */
+/* GUESS: name. The DepthImage's set (slot +0x34 of its engine vtable 0x01001E64, the Image2D's being
+   swvImage2D_SetValue; for an image made by swvDepthImage_InitValue): swvImage2D_SetValue with the same
+   seven arguments, then the depth plane's rectangle from the halfwords after the pixels (two bytes a
+   pixel; -1301 IllegalArgumentException, swv_Throw, when size is less than (bytes a pixel,
+   swvImage2D_BytesPerPixel of the format +0x40, + 2) * width * height) into the plane (+0x4c): in one copy
+   when the rectangle starts at 0, 0 and spans the image's width (swvImage2D_Width; a tail jump to
+   thunk_swv_memcpy), else row by row. Returns nothing (r0 is the copy's on the one-copy path; the callers,
+   through the vtable, do not read it). Evidence: 0x01023e44 - 0x01023f28 (`stmib sp, {r2, fp}` / `str sb,
+   [sp]` / `bl 0x01023d30`, `ldr r0, [r4, #0x40]` / `bl 0x01011ab8`, `mul r8, sb, r5`, `add r0, r0, #2` /
+   `mul r1, r0, r8` / `cmp r1, r0` / `blgt 0x0102f7e0`, `mla sl, r8, sl, fp`, `orrs r0, r7, r6`, `bl
+   0x01011960` / `cmp r0, r5`, `ldreq r0, [r4, #0x4c]` / `lsleq r2, r8, #1` / `beq 0x01039dec`, `mla r1,
+   r0, r6, r7` / `add r4, r0, r1, lsl #1`, the loop 0x01023f04 - 0x01023f24). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvDepthImage_SetValue(uint8 *image,int32 x,int32 y,int32 width,int32 height,int32 size,
+                            const uint8 *pixels)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  undefined4 extraout_r1;
-  int iVar4;
-  int iVar5;
-  int iVar6;
-  
-  /* Ghidra had dropped four arguments: the call passes on all seven (0x01023e54 - 0x01023e74) */
-  swvImage2D_SetValue((uint8 *)param_1,param_2,param_3,param_4,param_5,param_6,(const uint8 *)param_7);
-  iVar1 = swvImage2D_BytesPerPixel(*(undefined4 *)(param_1 + 0x40));
-  iVar4 = (iVar1 + 2) * param_5 * param_4;
-  if (iVar4 - param_6 != 0 && param_6 <= iVar4) {
+  int32 count = height * width;
+  const uint8 *depths;
+  uint8 *row;
+  int32 bytes;
+  int32 imageWidth;
+  int32 end;
+
+  swvImage2D_SetValue(image,x,y,width,height,size,pixels);
+  bytes = swvImage2D_BytesPerPixel(*(int32 *)(image + 0x40));
+  if ((bytes + 2) * count > size)
     swv_Throw(INTEGER_MINUS_1301);
+  depths = pixels + count * bytes;
+  if ((x | y) == 0 && swvImage2D_Width(image) == width)
+    thunk_swv_memcpy(*(uint8 **)(image + 0x4c),depths,count * 2);
+  else {
+    end = y + height;
+    imageWidth = swvImage2D_Width(image);
+    row = *(uint8 **)(image + 0x4c) + (imageWidth * y + x) * 2;
+    for (; y < end; y++) {
+      thunk_swv_memcpy(row,depths,width * 2);
+      row += imageWidth * 2;
+      depths += width * 2;
+    }
   }
-  param_7 = param_5 * param_4 * iVar1 + param_7;
-  if ((param_2 == 0 && param_3 == 0) && (iVar1 = swvImage2D_Width((uint8 *)param_1), iVar1 == param_4)) {
-    uVar2 = *(undefined4 *)(param_1 + 0x4c);
-    /* the binary: a tail jump to the thunk (Ghidra had merged it, swv_memcpy and rt_memcpy) */
-    thunk_swv_memcpy(uVar2,param_7,param_5 * param_4 * 2);
-    return CONCAT44(extraout_r1,uVar2);
-  }
-  iVar6 = param_3 + param_5;
-  iVar3 = swvImage2D_Width((uint8 *)param_1);
-  iVar1 = param_4 * 2;
-  iVar5 = *(int *)(param_1 + 0x4c) + (iVar3 * param_3 + param_2) * 2;
-  iVar4 = param_4 << 1;
-  for (; param_3 < iVar6; param_3 = param_3 + 1) {
-    param_4 = thunk_swv_memcpy(iVar5,param_7,iVar4);
-    iVar5 = iVar5 + iVar3 * 2;
-    param_7 = param_7 + iVar1;
-  }
-  return CONCAT44(param_5,param_4);
 }
 
 /* ==== 0x01023F30  (file offset 0x23F30)  swvTransform_SetValue ======================================= */
