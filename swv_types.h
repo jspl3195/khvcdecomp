@@ -124,7 +124,7 @@ typedef enum SwerveAnimTarget {
 /* The properties each class adds to those its base class can animate: its engine vtable +0x20,
  * IsAnimatable(property) (swvObject3D_IsAnimatable gives none; swvMaterial_IsAnimatable ..
  * swvSprite3D_IsAnimatable and swvCamera_IsAnimatable test their mask, then ask their base;
- * FUN_010124ac, a Node subclass's, only asks Node's). A property's bit is
+ * swvWorld_IsAnimatable only asks Node's). A property's bit is
  * 1 << (property - 0xff). The masks are the classes JSR-184 1.1, AnimationTrack's fields name for each
  * property (each mask, its hex value and its base class checked against them). */
 #define SWV_ANIM_BIT(property)      ((uint32)1 << ((property) - 0xff))

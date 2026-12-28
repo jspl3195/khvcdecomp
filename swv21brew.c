@@ -14727,7 +14727,7 @@ int32 swvMaterial_IsAnimatable(const uint8 *object,int32 property)
    (swvObject3D_AddAnimationTrackValue, JSR-184 1.1, Object3D.addAnimationTrack, raises -1301,
    IllegalArgumentException for an incompatible track, when it gives 0): no property of its own (the spec
    gives Object3D none), so 0; every class's own (swvMaterial_IsAnimatable .. swvSprite3D_IsAnimatable, and
-   swvCamera_IsAnimatable and FUN_010124ac; the masks in swv_types.h) ends here. Evidence:
+   swvCamera_IsAnimatable and swvWorld_IsAnimatable; the masks in swv_types.h) ends here. Evidence:
    0x01012324 - 0x01012328 (`mov r0, #0` / `bx lr`). */
 int32 swvObject3D_IsAnimatable(const uint8 *object,int32 property)
 
@@ -14904,12 +14904,14 @@ int32 swvLight_IsAnimatable(const uint8 *object,int32 property)
   return animatable;
 }
 
-/* ==== 0x010124AC  (file offset 0x124AC)  FUN_010124ac ================================================ */
-/* Reached only through an engine vtable (a scene object's, not static); Ghidra has it as a thunk of
-   swvNode_IsAnimatable. Written from its disassembly (0x010124ac: `b 0x01012444`, a tail jump, here a
-   call). The IsAnimatable(property) of a Node subclass that adds no property of its own (the class not
-   identified; GUESS: Group, Mesh, SkinnedMesh or World): swvNode_IsAnimatable's answer. */
-int32 FUN_010124ac(const uint8 *object,int32 property)
+/* ==== 0x010124AC  (file offset 0x124AC)  swvWorld_IsAnimatable ======================================= */
+/* GUESS: name. The World's IsAnimatable(property), its engine vtable +0x20 (the World's first engine
+   vtable 0x010027D0, the entry at 0x010027F0; swvObject3D_AddAnimationTrackValue, JSR-184 1.1,
+   Object3D.addAnimationTrack, asks it): World adds no property of its own (the spec gives World none
+   beyond Group's, and Group's vtable 0x01002750 has swvNode_IsAnimatable itself there), so
+   swvNode_IsAnimatable's answer. Ghidra has it as a thunk of swvNode_IsAnimatable. Evidence: 0x010124ac
+   (`b 0x01012444`, a tail jump, here a call); the vtable entry 0x010027F0 + its offset is 0x010124ac. */
+int32 swvWorld_IsAnimatable(const uint8 *object,int32 property)
 
 {
   return swvNode_IsAnimatable(object,property);
@@ -17775,13 +17777,13 @@ void FUN_01015ce8(undefined4 param_1,int param_2,int *param_3)
       swvVertexArray_ScaledMax((uint32 *)auStack_78,(uint8 *)local_6c,uVar8,(const uint32 *)iVar10);
       iVar2 = FUN_01015a40(local_30,param_2,auStack_84,auStack_78);
       if (iVar2 != 0) {
-        FUN_01018018(local_30,param_2);
+        swvPicker_PushSegment((uint8 *)local_30,(uint8 *)param_2);
         swv_Matrix4ConstructIdentity((uint32 *)auStack_c8);   /* Ghidra had added 0x3f (r1, not read) */
         swv_Vec3Negate((uint32 *)auStack_d4,(const uint32 *)iVar10);
         swv_Matrix4TranslateVector((uint32 *)auStack_c8,(const uint32 *)auStack_d4);
         uVar8 = swv_frdiv(uVar8,0x3f800000);
         swv_Matrix4ScaleUniform((uint32 *)auStack_c8,uVar8);
-        FUN_010257a8(local_30,param_2,auStack_c8);
+        swvPicker_TransformSegment((uint8 *)local_30,(uint8 *)param_2,(const uint32 *)auStack_c8);
         local_34 = param_2 + 0x18;
         /* Ghidra had dropped the third argument (r2 = param_2 + 0x18 at 0x01015e30) */
         swv_Vec3Subtract((uint32 *)auStack_d4,
@@ -18038,7 +18040,7 @@ LAB_0101610c:
             }
           }
         }
-        FUN_01017120(local_30,param_2);
+        swvPicker_PopSegment((uint8 *)local_30,(uint8 *)param_2);
       }
     }
   }
@@ -18116,16 +18118,16 @@ void FUN_010166a4(undefined4 param_1,int param_2,int param_3)
         if (iVar3 == 9) {
 LAB_01016740:
           for (iVar3 = *(int *)(param_3 + 0x38); iVar3 != 0; iVar3 = *(int *)(iVar3 + 0x34)) {
-            FUN_01018018(param_1,param_2);
+            swvPicker_PushSegment((uint8 *)param_1,(uint8 *)param_2);
             swvTransformable_UpdateComposite((uint8 *)iVar3);
             swv_Matrix4Copy(auStack_58,*(int *)(iVar3 + 0x20) + 0x2c);
             iVar4 = swv_Matrix4Invert((uint32 *)auStack_58);
             if (iVar4 == 0) {
               swv_Throw(uVar6);
             }
-            FUN_010257a8(param_1,param_2,auStack_58);
+            swvPicker_TransformSegment((uint8 *)param_1,(uint8 *)param_2,(const uint32 *)auStack_58);
             FUN_010166a4(param_1,param_2,iVar3);
-            FUN_01017120(param_1,param_2);
+            swvPicker_PopSegment((uint8 *)param_1,(uint8 *)param_2);
           }
           return;
         }
@@ -18412,19 +18414,20 @@ int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const 
    spec's p and p' in NDC), by the inverse of the camera's matrix (swvCamera_ProjectionMatrix,
    swv_Matrix4Copy, swv_Matrix4Invert; GUESS: its projection, the spec's P inverse; FUN_010252f4 with w
    1.0), error -1300 too when it cannot be inverted: differs from 1.1 (GUESS: 1.0 behaviour), whose
-   ArithmeticException is -1000 (the same r6, 0x01016f40); the group's picker (+0x88: FUN_01018018 before
-   and after); the ray then taken to the group (swvNode_TransformTo, camera to group, into a matrix whose
-   flags word, +0x40, is first set to 0x20: the binary keeps the point's three words in that matrix's last
-   three, as here; swv_Matrix4Classify, FUN_010257a8); the result record (swvPick_Record, +0x34;
-   swvRayIntersection_SetIntersected with 0, +0x14 the distance FLT_MAX 0x7f7fffff) given the ray's start
-   and far - near (swv_frsb; swvRayIntersection_SetRay; the spec's origin p and direction p' - p);
-   FUN_010166a4 the pick through the group, FUN_01017120 twice; the result 1 for a hit (the record's +0xc),
-   and then ri, when set, filled from the record (FUN_01027a54(ri, record): r1 restored, Ghidra had dropped
-   it; the spec leaves ri unmodified on a miss), swvRayIntersection_SetIntersected on the record again. The
-   same tail as the ray form (swvGroup_PickRayValue, 0x01016D8C). Evidence: 0x01016ecc - 0x01017118 (`ldr
-   r6, [0x101711c]` -1300 for both checks, `str r10, [r4, #0x30]` / `str r11, [r4, #0x38]`, `orr r0, r11,
-   r11, lsl #0x8` -1.0 at sp + 0x4c, `mov r0, #0x20` / `str r0, [sp, #0x4c]` then `add r2, sp, #0xc` / `bl
-   0x010048e4`, `sub r1, r11, #0xc0000001`, `ldr r1, [r4, #0x34]` / `movne r0, r9` / `blne 0x01027a54`). */
+   ArithmeticException is -1000 (the same r6, 0x01016f40); the group's picker (+0x88: swvPicker_PushSegment
+   before and after); the ray then taken to the group (swvNode_TransformTo, camera to group, into a matrix
+   whose flags word, +0x40, is first set to 0x20: the binary keeps the point's three words in that matrix's
+   last three, as here; swv_Matrix4Classify, swvPicker_TransformSegment); the result record
+   (swvPick_Record, +0x34; swvRayIntersection_SetIntersected with 0, +0x14 the distance FLT_MAX 0x7f7fffff)
+   given the ray's start and far - near (swv_frsb; swvRayIntersection_SetRay; the spec's origin p and
+   direction p' - p); FUN_010166a4 the pick through the group, swvPicker_PopSegment twice; the result 1 for
+   a hit (the record's +0xc), and then ri, when set, filled from the record (FUN_01027a54(ri, record): r1
+   restored, Ghidra had dropped it; the spec leaves ri unmodified on a miss),
+   swvRayIntersection_SetIntersected on the record again. The same tail as the ray form
+   (swvGroup_PickRayValue, 0x01016D8C). Evidence: 0x01016ecc - 0x01017118 (`ldr r6, [0x101711c]` -1300 for
+   both checks, `str r10, [r4, #0x30]` / `str r11, [r4, #0x38]`, `orr r0, r11, r11, lsl #0x8` -1.0 at sp +
+   0x4c, `mov r0, #0x20` / `str r0, [sp, #0x4c]` then `add r2, sp, #0xc` / `bl 0x010048e4`, `sub r1, r11,
+   #0xc0000001`, `ldr r1, [r4, #0x34]` / `movne r0, r9` / `blne 0x01027a54`). */
 int32 swvGroup_PickCameraValue(uint8 *group,int32 scope,uint32 x,uint32 y,uint8 *camera,uint8 *ri)
 
 {
@@ -18463,16 +18466,16 @@ int32 swvGroup_PickCameraValue(uint8 *group,int32 scope,uint32 x,uint32 y,uint8 
   point[1] = pointY;
   point[2] = 0x3f800000;
   swv_Vec3Copy(farPoint,point);
-  FUN_01018018((undefined4)picker,(int)state);
+  swvPicker_PushSegment(picker,state);
   FUN_010252f4(point,inverse,nearPoint,0x3f800000);
   swv_Vec3Copy(nearPoint,point);
   FUN_010252f4(point,inverse,farPoint,0x3f800000);
   swv_Vec3Copy(farPoint,point);
-  FUN_01018018((undefined4)picker,(int)state);
+  swvPicker_PushSegment(picker,state);
   transform[16] = 0x20;
   swvNode_TransformTo(camera,group,transform);
   swv_Matrix4Classify(transform);
-  FUN_010257a8((undefined4)picker,(int)state,(undefined4)transform);
+  swvPicker_TransformSegment(picker,state,transform);
   *(uint32 *)(state + 0x34) = swvPick_Record();
   swvRayIntersection_SetIntersected(*(uint8 **)(state + 0x34),NULL);
   *(uint32 *)(*(uint8 **)(state + 0x34) + 0x14) = 0x7f7fffff;
@@ -18481,8 +18484,8 @@ int32 swvGroup_PickCameraValue(uint8 *group,int32 scope,uint32 x,uint32 y,uint8 
   direction[2] = swv_frsb(nearPoint[2],farPoint[2]);
   swvRayIntersection_SetRay(*(uint8 **)(state + 0x34),nearPoint,direction);
   FUN_010166a4((undefined4)picker,(int)state,(int)group);
-  FUN_01017120((undefined4)picker,(int)state);
-  FUN_01017120((undefined4)picker,(int)state);
+  swvPicker_PopSegment(picker,state);
+  swvPicker_PopSegment(picker,state);
   hit = *(int32 *)(*(uint8 **)(state + 0x34) + 0xc) != 0;
   if (hit != 0 && ri != NULL)
     FUN_01027a54((int)ri,*(int *)(state + 0x34));
@@ -18490,25 +18493,22 @@ int32 swvGroup_PickCameraValue(uint8 *group,int32 scope,uint32 x,uint32 y,uint8 
   return hit;
 }
 
-/* ==== 0x01017120  (file offset 0x17120)  FUN_01017120 ================================================ */
-void FUN_01017120(undefined4 param_1,int param_2)
+/* ==== 0x01017120  (file offset 0x17120)  swvPicker_PopSegment ======================================== */
+/* GUESS: name. Pops the pick state's segment stack (swv_types.h: the pick state; +8 its stack of ray
+   segments, 24 bytes each, engine vtable 0x010025E8: items +0xc, count +0x10, capacity +0x14; +0x18 /
+   +0x24 the current segment's two points, the ray's near and far ends) back into its current segment: the
+   last element copied to +0x18 (swv_Vec3PairCopy), then the count, read again, less one through
+   swvArray_SetCount (a tail jump; Ghidra had pasted its body here). picker (the group's +0x88) is not
+   read. It undoes swvPicker_PushSegment. Returns nothing. Evidence: 0x01017120 - 0x01017158 (`ldr r1, [r1,
+   #0x10]` / `sub r1, r1, #1` / `add r1, r2, r1, lsl #3` after `add r1, r1, r1, lsl #1`, `add r0, r0,
+   #0x18` / `bl 0x01027ae4`, `ldr r0, [r4, #0xc]` / `sub r1, r0, #1` / `add r0, r4, #4` / `b 0x01023184`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvPicker_PopSegment(uint8 *picker,uint8 *state)
 
 {
-  int iVar1;
-  int iVar2;
-  
-  swv_Vec3PairCopy(param_2 + 0x18,*(int *)(param_2 + 0xc) + (*(int *)(param_2 + 0x10) + -1) * 0x18);
-  iVar1 = *(int *)(param_2 + 0x10) + -1;
-  if (*(int *)(param_2 + 0x10) != iVar1) {
-    if (*(int *)(param_2 + 0x14) < iVar1) {
-      iVar2 = *(int *)(param_2 + 8);
-      /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by
-         the object's class) */
-      (*(code *)(*(int *)(iVar2 + 4) + iVar2))((int *)(param_2 + 8),iVar1);
-    }
-    *(int *)(param_2 + 0x10) = iVar1;
-  }
-  return;
+  swv_Vec3PairCopy((uint32 *)(state + 0x18),
+                   (const uint32 *)(*(uint8 **)(state + 0xc) + (*(int32 *)(state + 0x10) - 1) * 0x18));
+  swvArray_SetCount(state + 8,*(int32 *)(state + 0x10) - 1);
 }
 
 /* ==== 0x0101715C  (file offset 0x1715C)  swvCleanupStack_Pop ========================================= */
@@ -19224,27 +19224,34 @@ void swvRenderer_RasterVertex(const uint8 *renderer,int32 *raster,const int32 *v
   }
 }
 
-/* ==== 0x01018018  (file offset 0x18018)  FUN_01018018 ================================================ */
-int FUN_01018018(undefined4 param_1,int param_2)
+/* ==== 0x01018018  (file offset 0x18018)  swvPicker_PushSegment ======================================= */
+/* GUESS: name. Pushes the pick state's current ray segment (its +0x18, two points) onto its segment stack
+   (swv_types.h: the pick state; +8 its stack of ray segments, 24 bytes each, engine vtable 0x010025E8:
+   items +0xc, count +0x10, capacity +0x14; +0x18 / +0x24 the current segment's two points, the ray's near
+   and far ends), growing the stack first when full (swv_GrowCapacity, then the engine vtable +0x4 with the
+   new capacity and the count), and returns the new element (swv_Vec3PairCopy's, a tail jump). picker (the
+   group's +0x88) is not read. swvPicker_PopSegment undoes it. Callers: swvGroup_PickCameraValue,
+   FUN_01015ce8 and FUN_010166a4, around a change of the ray's space. Evidence: 0x01018018 - 0x01018078
+   (`add r4, r1, #8` / `add r5, r1, #0x18`, `cmp r0, r1` / `bne`, `bl 0x0102df78`, `ldr r2, [r0, #4]` /
+   `blx r3`, `add r0, r0, r0, lsl #1` / `add r0, r1, r0, lsl #3`, `b 0x01027ae4`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint32 *swvPicker_PushSegment(uint8 *picker,uint8 *state)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  
-  if (*(int *)(param_2 + 0x10) == *(int *)(param_2 + 0x14)) {
-    /* Ghidra had dropped the capacity */
-    uVar1 = swv_GrowCapacity(*(int *)(param_2 + 0x10) + 1,*(int *)(param_2 + 0x14));
-    iVar2 = *(int *)(param_2 + 8);
-    /* engine virtual call, slot +0x4: one of the 18 functions the static engine vtables put there (by the
-       object's class) */
-    (*(code *)(*(int *)(iVar2 + 4) + iVar2))
-              ((int *)(param_2 + 8),uVar1,*(undefined4 *)(param_2 + 0x10));
+  uint8 *segments = state + 8;
+  int32 capacity;
+  int32 vtable;
+  int32 count;
+
+  if (*(int32 *)(segments + 8) == *(int32 *)(segments + 0xc)) {
+    capacity = swv_GrowCapacity(*(int32 *)(segments + 8) + 1,*(int32 *)(segments + 0xc));
+    vtable = *(int32 *)segments;
+    /* engine virtual call, slot +0x4: the segment stack's growth to capacity */
+    (*(code *)(*(int32 *)(vtable + 4) + vtable))(segments,capacity,*(int32 *)(segments + 8));
   }
-  iVar2 = *(int *)(param_2 + 0x10);
-  *(int *)(param_2 + 0x10) = iVar2 + 1;
-  iVar2 = *(int *)(param_2 + 0xc) + iVar2 * 0x18;
-  /* a tail jump (`b 0x01027ae4` at 0x01018078): Ghidra had pasted swv_Vec3PairCopy's body here */
-  return (int)swv_Vec3PairCopy((uint32 *)iVar2,(const uint32 *)(param_2 + 0x18));
+  count = (*(int32 *)(segments + 8))++;
+  return swv_Vec3PairCopy((uint32 *)(*(uint8 **)(segments + 4) + count * 0x18),
+                          (const uint32 *)(state + 0x18));
 }
 
 /* ==== 0x0101807C  (file offset 0x1807C)  swvCleanupStack_Push ======================================== */
@@ -30317,22 +30324,26 @@ void swvRenderer_PrepareVertices(uint8 *renderer,const uint32 *world,uint32 scal
                                  (const uint32 *)(*(uint8 **)(renderer + 0x36c) + 0x38));
 }
 
-/* ==== 0x010257A8  (file offset 0x257A8)  FUN_010257a8 ================================================ */
-undefined8 FUN_010257a8(undefined4 param_1,int param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x010257A8  (file offset 0x257A8)  swvPicker_TransformSegment ================================== */
+/* GUESS: name. Takes the pick state's current ray segment (swv_types.h: the pick state; +8 its stack of
+   ray segments, 24 bytes each, engine vtable 0x010025E8: items +0xc, count +0x10, capacity +0x14; +0x18 /
+   +0x24 the current segment's two points, the ray's near and far ends) into another space: each of its two
+   points by the float matrix (swv_Matrix4TransformPoint into a local, then swv_Vec3Copy back). picker (the
+   group's +0x88) is not read. Callers: swvGroup_PickCameraValue (camera to group), FUN_01015ce8 (into a
+   mesh's vertex space) and FUN_010166a4 (into each child's). Returns nothing (r0 picker, as pushed).
+   Ghidra had dropped the second call's point. Evidence: 0x010257a8 - 0x010257f8 (`push {r0, r1, r2, r3,
+   r4, r5, r6, lr}` the local at sp + 4, `add r0, r1, #0x18`, `bl 0x0102c8bc` / `bl 0x010279d0`, `add r2,
+   r4, #0x24`, `bl 0x0102c8bc` / `bl 0x010279d0`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
+void swvPicker_TransformSegment(uint8 *picker,uint8 *state,const uint32 *matrix)
 
 {
-  int iStack_1c;
-  undefined4 uStack_18;
-  undefined4 uStack_14;
-  
-  iStack_1c = param_2;
-  uStack_18 = param_3;
-  uStack_14 = param_4;
-  swv_Matrix4TransformPoint(&iStack_1c,param_3,param_2 + 0x18);
-  swv_Vec3Copy(param_2 + 0x18,&iStack_1c);
-  swv_Matrix4TransformPoint(&iStack_1c,param_3);
-  swv_Vec3Copy(param_2 + 0x24,&iStack_1c);
-  return CONCAT44(iStack_1c,param_1);
+  uint32 point[3];
+
+  swv_Matrix4TransformPoint(point,matrix,(const uint32 *)(state + 0x18));
+  swv_Vec3Copy((uint32 *)(state + 0x18),point);
+  swv_Matrix4TransformPoint(point,matrix,(const uint32 *)(state + 0x24));
+  swv_Vec3Copy((uint32 *)(state + 0x24),point);
 }
 
 /* ==== 0x010257FC  (file offset 0x257FC)  swvVertexArray_TransformVertex ============================== */
@@ -32392,10 +32403,10 @@ uint32 *swv_Matrix4Assign(uint32 *destination,const uint32 *source)
 /* GUESS: name. Copies two vectors (six 32-bit words, a 24-byte element) from source to destination with
    two swv_Vec3Copy calls, and returns destination: the element copy of the 24-byte arrays
    swvRaySegmentArray_Move moves when the ranges overlap, and of the pick state's stack of ray segments
-   (its +0x18 / +0x24 points: FUN_01017120 pops into it, FUN_01018018 pushes from it with a tail jump
-   here). Ghidra had dropped the first call's arguments. Evidence: 0x01027ae4 - 0x01027b04 (`mov r4, r0` /
-   `mov r5, r1` / `bl 0x010279d0`, `add r1, r5, #0xc` / `add r0, r4, #0xc` / `bl 0x010279d0`, `mov r0,
-   r4`). */
+   (its +0x18 / +0x24 points: swvPicker_PopSegment pops into it, swvPicker_PushSegment pushes from it with
+   a tail jump here). Ghidra had dropped the first call's arguments. Evidence: 0x01027ae4 - 0x01027b04
+   (`mov r4, r0` / `mov r5, r1` / `bl 0x010279d0`, `add r1, r5, #0xc` / `add r0, r4, #0xc` / `bl
+   0x010279d0`, `mov r0, r4`). */
 uint32 *swv_Vec3PairCopy(uint32 *destination,const uint32 *source)
 
 {
@@ -37305,16 +37316,16 @@ void swvAnimationTrackList_Destroy(uint8 *list,int32 deleting)
 /* GUESS: name. The destructor of a ray segment (24 bytes: two points, six words; the constructor
    swvRaySegment_Construct zeroes them, swv_Vec3PairCopy copies one, swvRaySegmentArray_Move moves an array
    of them), the element of the pick state's segment stack (+8, engine vtable 0x010025E8: items +0xc, count
-   +0x10, capacity +0x14; FUN_01018018 pushes, FUN_01017120 pops) and its current segment (+0x18): nothing
-   to clean up, it only frees the segment when deleting is set (helper_free's third entry, 0x01029910, a
-   tail jump at 0x0102c588). r0 at the end is the segment, which nobody reads. Reached by address through
-   swv_vec_delete from swvRaySegmentArray_Free (vtable 0x010025E8 +0x10), swvRaySegmentArray_Destroy
-   (0x010025E8 +0x0) and swvRaySegmentStack_Destroy (0x010025FC +0x0); called once directly, with deleting
-   0, by swvPickState_Destroy (the pick state's destructor) on the current segment (a no-op the compiler
-   kept). Ghidra read the jump to helper_free as a jump table and lost the argument. The same three
-   instructions as swvSkinBoneEntry_Destroy, which follows. Evidence: 0x0102c584 - 0x0102c58c (`cmp r1, #0`
-   / `bne 0x01029910` / `bx lr`). Verified against the binary under emulation (unicorn, helper_free
-   stubbed): 1,000 cases, the same. */
+   +0x10, capacity +0x14; swvPicker_PushSegment pushes, swvPicker_PopSegment pops) and its current segment
+   (+0x18): nothing to clean up, it only frees the segment when deleting is set (helper_free's third entry,
+   0x01029910, a tail jump at 0x0102c588). r0 at the end is the segment, which nobody reads. Reached by
+   address through swv_vec_delete from swvRaySegmentArray_Free (vtable 0x010025E8 +0x10),
+   swvRaySegmentArray_Destroy (0x010025E8 +0x0) and swvRaySegmentStack_Destroy (0x010025FC +0x0); called
+   once directly, with deleting 0, by swvPickState_Destroy (the pick state's destructor) on the current
+   segment (a no-op the compiler kept). Ghidra read the jump to helper_free as a jump table and lost the
+   argument. The same three instructions as swvSkinBoneEntry_Destroy, which follows. Evidence: 0x0102c584 -
+   0x0102c58c (`cmp r1, #0` / `bne 0x01029910` / `bx lr`). Verified against the binary under emulation
+   (unicorn, helper_free stubbed): 1,000 cases, the same. */
 void swvRaySegment_Destroy(uint32 *segment,int32 deleting)
 
 {
@@ -37577,13 +37588,13 @@ int64 swv_Vec3DotFixed(const int32 *left,const int32 *right)
    scale) point[i] * matrix[i * 5] (swv_fmul); 0x20 or 0x3f (the identity) the point as it is; 7 (no
    translation) the 3x3 part, row i matrix[i] * point[0] + matrix[4 + i] * point[1] + matrix[8 + i] *
    point[2]; anything else (1, 3, ...) that plus matrix[12 + i]. The result goes to a local first, so
-   result may be point. Callers: FUN_010257a8 (the pick ray's two points), swvRenderer_BindCamera (the
-   camera's position: the view matrix times the origin), swvSkinnedMesh_SkinnedBuffer, FUN_010166a4
-   (picking, twice) and FUN_0101a89c (the renderer's engine vtable +0x30, three calls). Returns nothing (r0
-   the result's z). Evidence: 0x0102c8bc - 0x0102cb50 (`ldr r0, [r1, #0x40]`, `cmp r0, #0x13` / `beq` /
-   `bgt`, `cmp r0, #3`, `cmp r0, #7`, `cmp r0, #0xf`, `cmp r0, #0x20` / `cmpne r0, #0x3f`, each case into
-   sp .. sp + 8, then `str r0, [r6]` .. `[r6, #8]`). Verified against the binary under emulation (unicorn,
-   callees stubbed): 3,000 cases, the same. */
+   result may be point. Callers: swvPicker_TransformSegment (the pick ray's two points),
+   swvRenderer_BindCamera (the camera's position: the view matrix times the origin),
+   swvSkinnedMesh_SkinnedBuffer, FUN_010166a4 (picking, twice) and FUN_0101a89c (the renderer's engine
+   vtable +0x30, three calls). Returns nothing (r0 the result's z). Evidence: 0x0102c8bc - 0x0102cb50 (`ldr
+   r0, [r1, #0x40]`, `cmp r0, #0x13` / `beq` / `bgt`, `cmp r0, #3`, `cmp r0, #7`, `cmp r0, #0xf`, `cmp r0,
+   #0x20` / `cmpne r0, #0x3f`, each case into sp .. sp + 8, then `str r0, [r6]` .. `[r6, #8]`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void swv_Matrix4TransformPoint(uint32 *result,const uint32 *matrix,const uint32 *point)
 
 {

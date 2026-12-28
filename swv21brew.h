@@ -676,7 +676,7 @@ int32 swvTransformable_IsAnimatable(const uint8 *object,int32 property);   /* 0x
 int32 swvFog_IsAnimatable(const uint8 *object,int32 property);   /* 0x01012410 GUESS: name, see swv21brew.c */
 int32 swvNode_IsAnimatable(const uint8 *object,int32 property);   /* 0x01012444 GUESS: name, see swv21brew.c */
 int32 swvLight_IsAnimatable(const uint8 *object,int32 property);   /* 0x01012478 GUESS: name, see swv21brew.c */
-int32 FUN_010124ac(const uint8 *object,int32 property);   /* 0x010124AC (a thunk in Ghidra), see swv21brew.c */
+int32 swvWorld_IsAnimatable(const uint8 *object,int32 property);   /* 0x010124AC (a thunk in Ghidra) GUESS: name, see swv21brew.c */
 int32 swvCamera_IsAnimatable(const uint8 *object,int32 property);   /* 0x010124B0 GUESS: name, see swv21brew.c */
 int32 swvSprite3D_IsAnimatable(const uint8 *object,int32 property);   /* 0x010124DC GUESS: name, see swv21brew.c */
 int32 swvNode_SameSceneGraph(const uint8 *node,const uint8 *other);   /* 0x01012508 GUESS: name, see swv21brew.c */
@@ -726,7 +726,7 @@ void FUN_01015ce8(undefined4 param_1,int param_2,int *param_3);
 void FUN_010166a4(undefined4 param_1,int param_2,int param_3);
 int32 swvGroup_PickRayValue(uint8 *group,int32 scope,const uint32 *origin,const uint32 *direction,uint8 *ri);   /* 0x01016D8C JSR-184 1.1, see swv21brew.c */
 int32 swvGroup_PickCameraValue(uint8 *group,int32 scope,uint32 x,uint32 y,uint8 *camera,uint8 *ri);   /* 0x01016ECC JSR-184 1.1, see swv21brew.c */
-void FUN_01017120(undefined4 param_1,int param_2);
+void swvPicker_PopSegment(uint8 *picker,uint8 *state);   /* 0x01017120 GUESS: name, see swv21brew.c */
 void swvCleanupStack_Pop(uint8 *stack,int32 object);   /* 0x0101715C GUESS: name, see swv21brew.c */
 void swvCleanupStack_Leave(uint8 *stack);   /* 0x01017174 GUESS: name, see swv21brew.c */
 void swvErrorFrames_Pop(uint8 *frames);   /* 0x01017190 GUESS: name, see swv21brew.c */
@@ -746,7 +746,7 @@ int32 swvM3GReader_ReadObject(uint8 *reader);   /* 0x01017BC4 GUESS: name, see s
 int32 swvM3GReader_ReadExternalReferenceObject(uint8 *reader);   /* 0x01017CCC GUESS: name, see swv21brew.c */
 void swvRenderer_WindowVertex(const uint8 *renderer,int32 *raster,const int32 *vector);   /* 0x01017DC4 GUESS: name, see swv21brew.c */
 void swvRenderer_RasterVertex(const uint8 *renderer,int32 *raster,const int32 *vector,int32 w);   /* 0x01017EB8 GUESS: name, see swv21brew.c */
-int FUN_01018018(undefined4 param_1,int param_2);
+uint32 *swvPicker_PushSegment(uint8 *picker,uint8 *state);   /* 0x01018018 GUESS: name, see swv21brew.c */
 void swvCleanupStack_Push(uint8 *stack,int32 object);   /* 0x0101807C GUESS: name, see swv21brew.c */
 void swvCleanupStack_Enter(uint8 *stack);   /* 0x01018094 GUESS: name, see swv21brew.c */
 void swvErrorFrames_Push(uint8 *frames,uint8 *frame);   /* 0x01018170 GUESS: name, see swv21brew.c */
@@ -961,7 +961,7 @@ void swvFixedMatrix_TransformShort3(const int32 *matrix,const int16 *vertex,int3
 void FUN_010252f4(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,undefined4 param_4);
 void swvVertexStage_TransformAll(uint8 *stage);   /* 0x010254F0 GUESS: name, see swv21brew.c */
 void swvRenderer_PrepareVertices(uint8 *renderer,const uint32 *world,uint32 scale);   /* 0x010255DC GUESS: name, see swv21brew.c */
-undefined8 FUN_010257a8(undefined4 param_1,int param_2,undefined4 param_3,undefined4 param_4);
+void swvPicker_TransformSegment(uint8 *picker,uint8 *state,const uint32 *matrix);   /* 0x010257A8 GUESS: name, see swv21brew.c */
 void swvVertexArray_TransformVertex(const uint8 *array,int32 index,const int32 *matrix,int32 *out,int32 *w);   /* 0x010257FC GUESS: name, see swv21brew.c */
 void swvVertexArray_TransformRange(const uint8 *array,int32 first,int32 end,const int32 *matrix,int32 *out,int32 *w);   /* 0x010258D0 GUESS: name, see swv21brew.c */
 void swvTransform_TransformArrayValue(uint8 *transform,uint8 *vertexArray,int32 outLength,uint32 *out,int32 w);   /* 0x01025A50 JSR-184 1.1, see swv21brew.c */
