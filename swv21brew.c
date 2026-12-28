@@ -12925,38 +12925,29 @@ int32 swvCamera_GetProjectionTransformValue(uint8 *camera,uint8 *transform)
 }
 
 /* ==== 0x01010320  (file offset 0x10320)  swvCamera_GetProjectionParamsValue ========================== */
-/* JSR-184 1.1, Camera.getProjection(float[]): -1301 (IllegalArgumentException, as the spec) for params
-   != NULL with length < 4; for a type (+0x88) other than GENERIC and params, the four parameters in the
-   setters' order (fovy +0xd8 for PERSPECTIVE, else the height +0xdc; the aspect ratio +0xe0, near
-   +0xe4, far +0xe8; GENERIC leaves params untouched, as the spec); returns the type. Evidence:
-   0x01010320 - 0x0101037c (`cmp r2, #0` / `cmpne r1, #4` / `bllt 0x0102f7e0`, `cmp r1, #0x30` / `cmpne
-   r5, #0` / `beq`, `cmp r1, #0x32` / `ldrne r1, [r4, #0xdc]` / `ldreq r1, [r4, #0xd8]`). */
-undefined4 swvCamera_GetProjectionParamsValue(int param_1,int param_2,undefined4 *param_3)
+/* JSR-184 1.1, Camera.getProjection(float[]): -1301 (IllegalArgumentException, as the spec) for params !=
+   NULL with length < 4; for a type (+0x88) other than GENERIC and params, the four parameters in the
+   setters' order (fovy +0xd8 for PERSPECTIVE, else the height +0xdc; the aspect ratio +0xe0, near +0xe4,
+   far +0xe8; GENERIC leaves params untouched, as the spec); returns the type (read again). Called by
+   swvCamera_GetProjectionParams (Camera slot 43). Evidence: 0x01010320 - 0x0101037c (`cmp r2, #0` / `cmpne
+   r1, #4` / `bllt 0x0102f7e0`, `cmp r1, #0x30` / `cmpne r5, #0` / `beq`, `cmp r1, #0x32` / `ldrne r1, [r4,
+   #0xdc]` / `ldreq r1, [r4, #0xd8]`, `ldr r0, [r4, #0x88]`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 4,000 cases with the others of its round, the same. */
+int32 swvCamera_GetProjectionParamsValue(const uint8 *camera,int32 length,uint32 *params)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  
-  iVar1 = 0;
-  if (param_3 != (undefined4 *)0x0) {
-    iVar1 = param_2 + -4;
-  }
-  if (iVar1 < 0 != (param_3 != (undefined4 *)0x0 && SBORROW4(param_2,4))) {
+  int32 type;
+
+  if (params != NULL && length < 4)
     swv_Throw(INTEGER_MINUS_1301);
+  type = *(const int32 *)(camera + 0x88);
+  if (type != 0x30 && params != NULL) {
+    params[0] = type == 0x32 ? *(const uint32 *)(camera + 0xd8) : *(const uint32 *)(camera + 0xdc);
+    params[1] = *(const uint32 *)(camera + 0xe0);
+    params[2] = *(const uint32 *)(camera + 0xe4);
+    params[3] = *(const uint32 *)(camera + 0xe8);
   }
-  if (*(int *)(param_1 + 0x88) != 0x30 && param_3 != (undefined4 *)0x0) {
-    if (*(int *)(param_1 + 0x88) == 0x32) {
-      uVar2 = *(undefined4 *)(param_1 + 0xd8);
-    }
-    else {
-      uVar2 = *(undefined4 *)(param_1 + 0xdc);
-    }
-    *param_3 = uVar2;
-    param_3[1] = *(undefined4 *)(param_1 + 0xe0);
-    param_3[2] = *(undefined4 *)(param_1 + 0xe4);
-    param_3[3] = *(undefined4 *)(param_1 + 0xe8);
-  }
-  return *(undefined4 *)(param_1 + 0x88);
+  return *(const int32 *)(camera + 0x88);
 }
 
 /* ==== 0x01010384  (file offset 0x10384)  swvRayIntersection_GetRayValue ============================== */
@@ -37328,74 +37319,67 @@ int32 swv_Create_Camera(void **ppObj)
 }
 
 /* ==== 0x0102E06C  (file offset 0x2E06C)  swvCamera_GetProjectionParams =============================== */
-/* (not yet rewritten) JSR-184 1.1, Camera.getProjection(float[]). ISwerveObject slot 43 (+0xac) of
-   Camera (swv_InitVtbl_Camera's pVtbl[0x2b]), on the native object (po->pNative, +4, less 4): in an
-   error frame, *pType = swvCamera_GetProjectionParamsValue (params, its length); 0, or on an error its
-   result code. */
-undefined4 swvCamera_GetProjectionParams(int param_1,undefined4 param_2,undefined4 param_3,
-                                         undefined4 *param_4)
+/* JSR-184 1.1, Camera.getProjection(float[]): ISwerveObject slot 43 (+0xac) of Camera (kh_types.h
+   SwerveCameraVtbl): in an error frame, *pType = swvCamera_GetProjectionParamsValue (the projection type;
+   params, of length floats, filled; -1301 when it is too short) on the native object (po->pNative, less 4
+   when not NULL); returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0102e06c -
+   0x0102e0d8 (the frame at sp, r1 / r2 kept for the `bl` 0x01010320, `str r0, [r7]`, `bl` 0x0103976c given
+   setjmp's r0). Verified against the binary under emulation (unicorn, callees stubbed): 4,000 cases with
+   the others of its round, the same. */
+int32 swvCamera_GetProjectionParams(ISwerveObject *po,int32 length,uint32 *params,int32 *pType)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined1 auStack_a0 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_a0));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_a0);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    uVar2 = swvCamera_GetProjectionParamsValue(iVar1,param_2,param_3);
-    *param_4 = uVar2;
+  int32 result = 0;
+  int32 error;
+  const uint8 *camera;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    camera = (const uint8 *)po->pNative;
+    if (camera != NULL)
+      camera -= 4;
+    *pType = swvCamera_GetProjectionParamsValue(camera,length,params);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0102E0DC  (file offset 0x2E0DC)  swvCamera_GetProjectionTransform ============================ */
-/* (not yet rewritten) JSR-184 1.1, Camera.getProjection(Transform). ISwerveObject slot 44 (+0xb0) of
-   Camera (swv_InitVtbl_Camera's pVtbl[0x2c]), on the native object (po->pNative, +4, less 4): in an
-   error frame, the Transform's native object (or NULL) to swvCamera_GetProjectionTransformValue, *pType
-   = its result; 0, or on an error its result code. */
-undefined4 swvCamera_GetProjectionTransform(int param_1,int param_2,undefined4 *param_3)
+/* JSR-184 1.1, Camera.getProjection(Transform): ISwerveObject slot 44 (+0xb0) of Camera (kh_types.h
+   SwerveCameraVtbl): in an error frame, *pType = swvCamera_GetProjectionTransformValue on the native
+   object (po->pNative, less 4 when not NULL) with the Transform's native object (NULL for no Transform,
+   which only reads the type, as the spec); returns 0, or on an error its result code (swv_ErrorToResult).
+   Evidence: 0x0102e0dc - 0x0102e14c (the frame at sp + 4, `movs r1, r5` / `ldrne r1, [r5, #4]` / `cmp r1,
+   #0` / `subne r1, r1, #4`, `bl` 0x010102c8, `str r0, [r7]`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 4,000 cases with the others of its round, the same. */
+int32 swvCamera_GetProjectionTransform(ISwerveObject *po,ISwerveObject *transform,int32 *pType)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  undefined4 uVar4;
-  undefined1 auStack_9c [136];
-  
-  uVar4 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_9c));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_9c);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar3 = 0;
-    if (param_2 != 0) {
-      iVar3 = *(int *)(param_2 + 4);
-    }
-    if (iVar3 != 0) {
-      iVar3 = iVar3 + -4;
-    }
-    uVar2 = swvCamera_GetProjectionTransformValue((uint8 *)iVar1,(uint8 *)iVar3);
-    *param_3 = uVar2;
+  int32 result = 0;
+  int32 error;
+  uint8 *camera;
+  uint8 *matrix;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    camera = (uint8 *)po->pNative;
+    if (camera != NULL)
+      camera -= 4;
+    matrix = transform != NULL ? (uint8 *)transform->pNative : NULL;
+    if (matrix != NULL)
+      matrix -= 4;
+    *pType = swvCamera_GetProjectionTransformValue(camera,matrix);
     swv_TryPop();
   }
-  else {
-    uVar4 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar4;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0102E150  (file offset 0x2E150)  swv_InitVtbl_Camera ========================================= */
@@ -37420,164 +37404,137 @@ void swv_InitVtbl_Camera(void **pVtbl)
 }
 
 /* ==== 0x0102E1B0  (file offset 0x2E1B0)  swvCamera_SetGeneric ======================================== */
-/* (not yet rewritten) JSR-184 1.1, Camera.setGeneric. ISwerveObject slot 45 (+0xb4) of Camera
-   (swv_InitVtbl_Camera's pVtbl[0x2d]), on the native object (po->pNative, +4, less 4): in an error
-   frame, -1302 (NullPointerException, as the spec) for no Transform, then swvCamera_SetGenericValue
-   (which also refuses a singular matrix, -1301); 0, or on an error its result code. */
-undefined4 swvCamera_SetGeneric(int param_1,int param_2)
+/* JSR-184 1.1, Camera.setGeneric: ISwerveObject slot 45 (+0xb4) of Camera (kh_types.h SwerveCameraVtbl):
+   in an error frame, -1302 (NullPointerException, as the spec) for no Transform (or one without a native
+   object), then swvCamera_SetGenericValue (which also refuses a singular matrix, -1301) on the native
+   object (po->pNative, less 4 when not NULL); returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x0102e1b0 - 0x0102e22c (`movs r0, r5` / `ldrne r0, [r5, #4]` / `movs r5,
+   r0` / `subne r5, r0, #4`, `cmp r5, #0` / `ldreq r0` / `bleq 0x0102f7e0`, `bl 0x01020da0`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 4,000 cases with the others of its round,
+   the same. */
+int32 swvCamera_SetGeneric(ISwerveObject *po,ISwerveObject *transform)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined1 auStack_98 [136];
-  
-  uVar3 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    iVar2 = 0;
-    if (param_2 != 0) {
-      iVar2 = *(int *)(param_2 + 4);
-    }
-    if (iVar2 != 0) {
-      iVar2 = iVar2 + -4;
-    }
-    if (iVar2 == 0) {
+  int32 result = 0;
+  int32 error;
+  uint8 *camera;
+  const uint8 *matrix;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    camera = (uint8 *)po->pNative;
+    if (camera != NULL)
+      camera -= 4;
+    matrix = transform != NULL ? (const uint8 *)transform->pNative : NULL;
+    if (matrix != NULL)
+      matrix -= 4;
+    if (matrix == NULL)
       swv_Throw(INTEGER_MINUS_1302);
-    }
-    swvCamera_SetGenericValue((uint8 *)iVar1,(const uint8 *)iVar2);
+    swvCamera_SetGenericValue(camera,matrix);
     swv_TryPop();
   }
-  else {
-    uVar3 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar3;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0102E234  (file offset 0x2E234)  swvCamera_SetParallel ======================================= */
-/* (not yet rewritten) JSR-184 1.1, Camera.setParallel. ISwerveObject slot 46 (+0xb8) of Camera
-   (swv_InitVtbl_Camera's pVtbl[0x2e]), on the native object (po->pNative, +4, less 4): in an error
-   frame, swv_CheckFloat on each argument, -1301 (IllegalArgumentException, as the spec) for height <= 0
-   or aspectRatio <= 0 (swv_fcmp_c against swv_CheckFloat(0), `hs`), then swvCamera_SetParallelValue; 0,
-   or on an error its result code. */
-undefined4
-swvCamera_SetParallel(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
-                      undefined4 param_5)
+/* JSR-184 1.1, Camera.setParallel: ISwerveObject slot 46 (+0xb8) of Camera (kh_types.h SwerveCameraVtbl):
+   in an error frame, each float checked by swv_CheckFloat (error -1001 for a denormal, an infinity or a
+   NaN), -1301 (IllegalArgumentException, as the spec) unless height > 0 and aspectRatio > 0 (swv_fcmp_c
+   against swv_CheckFloat(0), `hs`: !FLOAT_LT), then swvCamera_SetParallelValue on the native object
+   (po->pNative, less 4 when not NULL); returns 0, or on an error its result code (swv_ErrorToResult).
+   Evidence: 0x0102e234 - 0x0102e310 (farDistance from the stack, `ldr r8, [sp, #0xb0]`; `bl 0x0102ed04` on
+   r5, then on 0, `bl 0x0103f59c` / `movhs r0, sl` / `blhs 0x0102f7e0`, the same for r6; then on fp and r8,
+   `str r0, [sp]` / `bl 0x010221dc`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 4,000 cases with the others of its round, the same. */
+int32 swvCamera_SetParallel(ISwerveObject *po,uint32 height,uint32 aspectRatio,uint32 nearDistance,
+                            uint32 farDistance)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  undefined4 uVar6;
-  undefined1 uVar7;
-  undefined1 auStack_ac [136];
-  
-  uVar6 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_ac));   /* Ghidra had dropped it */
-  uVar7 = 1;
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_ac);
-    uVar5 = INTEGER_MINUS_1301;
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    uVar2 = swv_CheckFloat(param_2);
-    uVar3 = swv_CheckFloat(0);
-    swv_fcmp_c(uVar3,uVar2);
-    if ((bool)uVar7) {
-      swv_Throw(uVar5);
-    }
-    uVar3 = swv_CheckFloat(param_3);
-    uVar4 = swv_CheckFloat(0);
-    swv_fcmp_c(uVar4,uVar3);
-    if ((bool)uVar7) {
-      swv_Throw(uVar5);
-    }
-    uVar5 = swv_CheckFloat(param_4);
-    uVar4 = swv_CheckFloat(param_5);
-    swvCamera_SetParallelValue((uint8 *)iVar1,(uint32)uVar2,(uint32)uVar3,(uint32)uVar5,(uint32)uVar4);
+  int32 result = 0;
+  int32 error;
+  uint8 *camera;
+  uint32 zero;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    camera = (uint8 *)po->pNative;
+    if (camera != NULL)
+      camera -= 4;
+    height = swv_CheckFloat(height);
+    zero = swv_CheckFloat(0);
+    if ((swv_fcmp_c(zero,height), !FLOAT_LT(zero,height)))
+      swv_Throw(INTEGER_MINUS_1301);
+    aspectRatio = swv_CheckFloat(aspectRatio);
+    zero = swv_CheckFloat(0);
+    if ((swv_fcmp_c(zero,aspectRatio), !FLOAT_LT(zero,aspectRatio)))
+      swv_Throw(INTEGER_MINUS_1301);
+    nearDistance = swv_CheckFloat(nearDistance);
+    farDistance = swv_CheckFloat(farDistance);
+    swvCamera_SetParallelValue(camera,height,aspectRatio,nearDistance,farDistance);
     swv_TryPop();
   }
-  else {
-    uVar6 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar6;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0102E318  (file offset 0x2E318)  swvCamera_SetPerspective ==================================== */
-/* (not yet rewritten) JSR-184 1.1, Camera.setPerspective. ISwerveObject slot 47 (+0xbc) of Camera
-   (swv_InitVtbl_Camera's pVtbl[0x2f]), on the native object (po->pNative, +4, less 4): in an error
-   frame, swv_CheckFloat on each argument, -1301 (IllegalArgumentException, as the spec) unless 0 < fovy
-   < 180 and the aspect ratio, near and far are above 0, then swvCamera_SetPerspectiveValue; 0, or on an
-   error its result code. */
-undefined4
-swvCamera_SetPerspective(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
-                         undefined4 param_5)
+/* JSR-184 1.1, Camera.setPerspective: ISwerveObject slot 47 (+0xbc) of Camera (kh_types.h
+   SwerveCameraVtbl): in an error frame, each float checked by swv_CheckFloat (error -1001 for a denormal,
+   an infinity or a NaN), -1301 (IllegalArgumentException, as the spec) unless 0 < fovy < 180 (180.0
+   checked too) and the aspect ratio, near and far are above 0 (swv_fcmp_c against swv_CheckFloat(0), `hs`:
+   !FLOAT_LT; swv_fcmp_b against 180, `bhi`: FLOAT_GT), then swvCamera_SetPerspectiveValue on the native
+   object (po->pNative, less 4 when not NULL); returns 0, or on an error its result code
+   (swv_ErrorToResult). Evidence: 0x0102e318 - 0x0102e440 (`bl 0x0103f59c` / `bhs 0x0102e39c` (the throw),
+   `ldr r0, [pc, #0xb8]` (0x43340000) / `bl 0x0102ed04` / `bl 0x0103f534` / `bhi 0x0102e3a4`, then three
+   `bl 0x0102ed04` / `bl 0x0103f59c` / `blhs 0x0102f7e0`, `str r8, [sp]` / `bl 0x01022204`). Verified
+   against the binary under emulation (unicorn, callees stubbed): 4,000 cases with the others of its round,
+   the same. */
+int32 swvCamera_SetPerspective(ISwerveObject *po,uint32 fovy,uint32 aspectRatio,uint32 nearDistance,
+                               uint32 farDistance)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  undefined4 uVar6;
-  undefined4 uVar7;
-  undefined1 uVar8;
-  undefined1 uVar9;
-  undefined1 auStack_ac [136];
-  
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_ac));   /* Ghidra had dropped it */
-  uVar8 = 1;
-  if (iVar1 != 0) {
-    uVar7 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-    return uVar7;
+  int32 result = 0;
+  int32 error;
+  uint8 *camera;
+  uint32 limit;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    camera = (uint8 *)po->pNative;
+    if (camera != NULL)
+      camera -= 4;
+    fovy = swv_CheckFloat(fovy);
+    limit = swv_CheckFloat(0);
+    if ((swv_fcmp_c(limit,fovy), !FLOAT_LT(limit,fovy)) ||
+        (limit = swv_CheckFloat(FLOAT_180), swv_fcmp_b(limit,fovy), !FLOAT_GT(limit,fovy)))
+      swv_Throw(INTEGER_MINUS_1301);
+    aspectRatio = swv_CheckFloat(aspectRatio);
+    limit = swv_CheckFloat(0);
+    if ((swv_fcmp_c(limit,aspectRatio), !FLOAT_LT(limit,aspectRatio)))
+      swv_Throw(INTEGER_MINUS_1301);
+    nearDistance = swv_CheckFloat(nearDistance);
+    limit = swv_CheckFloat(0);
+    if ((swv_fcmp_c(limit,nearDistance), !FLOAT_LT(limit,nearDistance)))
+      swv_Throw(INTEGER_MINUS_1301);
+    farDistance = swv_CheckFloat(farDistance);
+    limit = swv_CheckFloat(0);
+    if ((swv_fcmp_c(limit,farDistance), !FLOAT_LT(limit,farDistance)))
+      swv_Throw(INTEGER_MINUS_1301);
+    swvCamera_SetPerspectiveValue(camera,fovy,aspectRatio,nearDistance,farDistance);
+    swv_TryPop();
   }
-  swv_TryArm(auStack_ac);
-  uVar7 = INTEGER_MINUS_1301;
-  iVar1 = *(int *)(param_1 + 4);
-  uVar9 = iVar1 == 0;
-  if (!(bool)uVar9) {
-    iVar1 = iVar1 + -4;
-  }
-  uVar2 = swv_CheckFloat(param_2);
-  uVar3 = swv_CheckFloat(0);
-  swv_fcmp_c(uVar3,uVar2);
-  if (!(bool)uVar8) {
-    uVar3 = swv_CheckFloat(FLOAT_180);
-    swv_fcmp_b(uVar3,uVar2);
-    if ((bool)uVar8 && !(bool)uVar9) goto LAB_0102e3a4;
-  }
-  swv_Throw(uVar7);
-LAB_0102e3a4:
-  uVar3 = swv_CheckFloat(param_3);
-  uVar4 = swv_CheckFloat(0);
-  swv_fcmp_c(uVar4,uVar3);
-  if ((bool)uVar8) {
-    swv_Throw(uVar7);
-  }
-  uVar4 = swv_CheckFloat(param_4);
-  uVar5 = swv_CheckFloat(0);
-  swv_fcmp_c(uVar5,uVar4);
-  if ((bool)uVar8) {
-    swv_Throw(uVar7);
-  }
-  uVar5 = swv_CheckFloat(param_5);
-  uVar6 = swv_CheckFloat(0);
-  swv_fcmp_c(uVar6,uVar5);
-  if ((bool)uVar8) {
-    swv_Throw(uVar7);
-  }
-  swvCamera_SetPerspectiveValue((uint8 *)iVar1,(uint32)uVar2,(uint32)uVar3,(uint32)uVar4,(uint32)uVar5);
-  swv_TryPop();
-  return 0;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0102E44C  (file offset 0x2E44C)  swv_Create_CompositingMode ================================== */
@@ -38027,88 +37984,83 @@ int32 swv_Create_Fog(void **ppObj)
 }
 
 /* ==== 0x0102EA40  (file offset 0x2EA40)  swvFog_GetColor ============================================= */
-/* (not yet rewritten) JSR-184 1.1, Fog.getColor. ISwerveObject slot 18 (+0x48) of Fog
-   (swv_InitVtbl_Fog's pVtbl[0x12]), on the native object (po->pNative, +4, less 4): *pColor = the
-   colour (+0x1c) & 0xffffff. */
-void swvFog_GetColor(int param_1,uint *param_2)
+/* JSR-184 1.1, Fog.getColor: ISwerveObject slot 18 (+0x48) of Fog (kh_types.h SwerveFogVtbl): *pRGB = the
+   native object's (po->pNative, less 4 when not NULL) colour (+0x1c), 0x00RRGGBB (& 0xffffff). No error
+   frame: it cannot fail. Evidence: 0x0102ea40 - 0x0102ea58 (`ldr r0, [r0, #4]` / `subne r0, r0, #4`, `ldr
+   r0, [r0, #0x1c]` / `bic r0, r0, #0xff000000` / `str r0, [r1]`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 4,000 cases with the others of its round, the same. */
+void swvFog_GetColor(ISwerveObject *po,uint32 *pRGB)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(uint *)(iVar1 + 0x1c) & 0xffffff;
-  return;
+  const uint8 *fog = (const uint8 *)po->pNative;
+
+  if (fog != NULL)
+    fog -= 4;
+  *pRGB = *(const uint32 *)(fog + 0x1c) & 0xffffff;
 }
 
 /* ==== 0x0102EA5C  (file offset 0x2EA5C)  swvFog_GetDensity =========================================== */
-/* (not yet rewritten) JSR-184 1.1, Fog.getDensity. ISwerveObject slot 20 (+0x50) of Fog
-   (swv_InitVtbl_Fog's pVtbl[0x14]), on the native object (po->pNative, +4, less 4): *pDensity = the
-   density (+0x20). */
-void swvFog_GetDensity(int param_1,undefined4 *param_2)
+/* JSR-184 1.1, Fog.getDensity: ISwerveObject slot 20 (+0x50) of Fog (kh_types.h SwerveFogVtbl): *pDensity
+   = the native object's (po->pNative, less 4 when not NULL) density (+0x20, a float, its bits). No error
+   frame: it cannot fail. Evidence: 0x0102ea5c - 0x0102ea70 (`ldr r0, [r0, #0x20]` / `str r0, [r1]`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 4,000 cases with the others of
+   its round, the same. */
+void swvFog_GetDensity(ISwerveObject *po,uint32 *pDensity)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x20);
-  return;
+  const uint8 *fog = (const uint8 *)po->pNative;
+
+  if (fog != NULL)
+    fog -= 4;
+  *pDensity = *(const uint32 *)(fog + 0x20);
 }
 
 /* ==== 0x0102EA74  (file offset 0x2EA74)  swvFog_GetFarDistance ======================================= */
-/* (not yet rewritten) JSR-184 1.1, Fog.getFarDistance. ISwerveObject slot 25 (+0x64) of Fog
-   (swv_InitVtbl_Fog's pVtbl[0x19]), on the native object (po->pNative, +4, less 4): *pFar = the far
-   distance (+0x28). */
-void swvFog_GetFarDistance(int param_1,undefined4 *param_2)
+/* JSR-184 1.1, Fog.getFarDistance: ISwerveObject slot 25 (+0x64) of Fog (kh_types.h SwerveFogVtbl): *pFar
+   = the native object's (po->pNative, less 4 when not NULL) far distance (+0x28, a float, its bits). No
+   error frame: it cannot fail. Evidence: 0x0102ea74 - 0x0102ea88 (`ldr r0, [r0, #0x28]` / `str r0, [r1]`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 4,000 cases with the others of
+   its round, the same. */
+void swvFog_GetFarDistance(ISwerveObject *po,uint32 *pFar)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x28);
-  return;
+  const uint8 *fog = (const uint8 *)po->pNative;
+
+  if (fog != NULL)
+    fog -= 4;
+  *pFar = *(const uint32 *)(fog + 0x28);
 }
 
 /* ==== 0x0102EA8C  (file offset 0x2EA8C)  swvFog_GetMode ============================================== */
-/* (not yet rewritten) JSR-184 1.1, Fog.getMode. ISwerveObject slot 22 (+0x58) of Fog
-   (swv_InitVtbl_Fog's pVtbl[0x16]), on the native object (po->pNative, +4, less 4): *pMode = the mode
-   (+0x2c). */
-void swvFog_GetMode(int param_1,undefined4 *param_2)
+/* JSR-184 1.1, Fog.getMode: ISwerveObject slot 22 (+0x58) of Fog (kh_types.h SwerveFogVtbl): *pMode = the
+   native object's (po->pNative, less 4 when not NULL) mode (+0x2c: EXPONENTIAL 0x50, LINEAR 0x51). No
+   error frame: it cannot fail. Evidence: 0x0102ea8c - 0x0102eaa0 (`ldr r0, [r0, #0x2c]` / `str r0, [r1]`).
+   Verified against the binary under emulation (unicorn, callees stubbed): 4,000 cases with the others of
+   its round, the same. */
+void swvFog_GetMode(ISwerveObject *po,int32 *pMode)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x2c);
-  return;
+  const uint8 *fog = (const uint8 *)po->pNative;
+
+  if (fog != NULL)
+    fog -= 4;
+  *pMode = *(const int32 *)(fog + 0x2c);
 }
 
 /* ==== 0x0102EAA4  (file offset 0x2EAA4)  swvFog_GetNearDistance ====================================== */
-/* (not yet rewritten) JSR-184 1.1, Fog.getNearDistance. ISwerveObject slot 24 (+0x60) of Fog
-   (swv_InitVtbl_Fog's pVtbl[0x18]), on the native object (po->pNative, +4, less 4): *pNear = the near
-   distance (+0x24). */
-void swvFog_GetNearDistance(int param_1,undefined4 *param_2)
+/* JSR-184 1.1, Fog.getNearDistance: ISwerveObject slot 24 (+0x60) of Fog (kh_types.h SwerveFogVtbl):
+   *pNear = the native object's (po->pNative, less 4 when not NULL) near distance (+0x24, a float, its
+   bits). No error frame: it cannot fail. Evidence: 0x0102eaa4 - 0x0102eab8 (`ldr r0, [r0, #0x24]` / `str
+   r0, [r1]`). Verified against the binary under emulation (unicorn, callees stubbed): 4,000 cases with the
+   others of its round, the same. */
+void swvFog_GetNearDistance(ISwerveObject *po,uint32 *pNear)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *param_2 = *(undefined4 *)(iVar1 + 0x24);
-  return;
+  const uint8 *fog = (const uint8 *)po->pNative;
+
+  if (fog != NULL)
+    fog -= 4;
+  *pNear = *(const uint32 *)(fog + 0x24);
 }
 
 /* ==== 0x0102EABC  (file offset 0x2EABC)  swv_InitVtbl_Fog ============================================ */
@@ -38135,129 +38087,120 @@ void swv_InitVtbl_Fog(void **pVtbl)
 }
 
 /* ==== 0x0102EB5C  (file offset 0x2EB5C)  swvFog_SetColor ============================================= */
-/* (not yet rewritten) JSR-184 1.1, Fog.setColor. ISwerveObject slot 19 (+0x4c) of Fog
-   (swv_InitVtbl_Fog's pVtbl[0x13]), on the native object (po->pNative, +4, less 4): the colour &
-   0xffffff (the spec: the high 8 bits are ignored) stored at +0x1c, inline (no engine setter, no error
-   frame, nothing to refuse). */
-void swvFog_SetColor(int param_1,uint param_2)
+/* JSR-184 1.1, Fog.setColor: ISwerveObject slot 19 (+0x4c) of Fog (kh_types.h SwerveFogVtbl): the colour &
+   0xffffff (as the spec, the high 8 bits are ignored) stored at +0x1c of the native object (po->pNative,
+   less 4 when not NULL), inline: no engine setter, no error frame, nothing to refuse. Evidence: 0x0102eb5c
+   - 0x0102eb70 (`bic r1, r1, #0xff000000`, `subne r0, r0, #4`, `str r1, [r0, #0x1c]`). Verified against
+   the binary under emulation (unicorn, callees stubbed): 4,000 cases with the others of its round, the
+   same. */
+void swvFog_SetColor(ISwerveObject *po,uint32 RGB)
 
 {
-  int iVar1;
-  
-  iVar1 = *(int *)(param_1 + 4);
-  if (iVar1 != 0) {
-    iVar1 = iVar1 + -4;
-  }
-  *(uint *)(iVar1 + 0x1c) = param_2 & 0xffffff;
-  return;
+  uint8 *fog = (uint8 *)po->pNative;
+
+  if (fog != NULL)
+    fog -= 4;
+  *(uint32 *)(fog + 0x1c) = RGB & 0xffffff;
 }
 
 /* ==== 0x0102EB74  (file offset 0x2EB74)  swvFog_SetDensity =========================================== */
-/* (not yet rewritten) JSR-184 1.1, Fog.setDensity. ISwerveObject slot 21 (+0x54) of Fog
-   (swv_InitVtbl_Fog's pVtbl[0x15]), on the native object (po->pNative, +4, less 4): in an error frame,
-   swv_CheckFloat on the density, -1301 (IllegalArgumentException, as the spec) when density < 0
-   (swv_fcmp_c against swv_CheckFloat(0), `hi`), then stored at +0x20 inline (no engine setter); 0, or
-   on an error its result code (swv_ErrorToResult). */
-undefined4 swvFog_SetDensity(int param_1,undefined4 param_2)
+/* JSR-184 1.1, Fog.setDensity: ISwerveObject slot 21 (+0x54) of Fog (kh_types.h SwerveFogVtbl): in an
+   error frame, the density checked by swv_CheckFloat (error -1001 for a denormal, an infinity or a NaN),
+   -1301 (IllegalArgumentException, as the spec) when it is below 0 (swv_fcmp_c against swv_CheckFloat(0),
+   `hi`: !FLOAT_LE; -0.0 passes), then stored at +0x20 of the native object (po->pNative, less 4 when not
+   NULL), inline (no engine setter); returns 0, or on an error its result code (swv_ErrorToResult).
+   Evidence: 0x0102eb74 - 0x0102ebf0 (`bl 0x0102ed04` on r5, then on 0, `bl 0x0103f59c` / `ldrhi` / `blhi
+   0x0102f7e0`, `str r5, [r6, #0x20]`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 4,000 cases with the others of its round, the same. */
+int32 swvFog_SetDensity(ISwerveObject *po,uint32 density)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined1 uVar5;
-  undefined1 uVar6;
-  undefined1 auStack_98 [136];
-  
-  uVar4 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  uVar5 = 1;
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    uVar6 = iVar1 == 0;
-    if (!(bool)uVar6) {
-      iVar1 = iVar1 + -4;
-    }
-    uVar2 = swv_CheckFloat(param_2);
-    uVar3 = swv_CheckFloat(0);
-    swv_fcmp_c(uVar3,uVar2);
-    if ((bool)uVar5 && !(bool)uVar6) {
+  int32 result = 0;
+  int32 error;
+  uint8 *fog;
+  uint32 zero;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    fog = (uint8 *)po->pNative;
+    if (fog != NULL)
+      fog -= 4;
+    density = swv_CheckFloat(density);
+    zero = swv_CheckFloat(0);
+    if ((swv_fcmp_c(zero,density), !FLOAT_LE(zero,density)))
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    *(undefined4 *)(iVar1 + 0x20) = uVar2;
+    *(uint32 *)(fog + 0x20) = density;
     swv_TryPop();
   }
-  else {
-    uVar4 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar4;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0102EBF8  (file offset 0x2EBF8)  swvFog_SetLinear ============================================ */
-/* (not yet rewritten) JSR-184 1.1, Fog.setLinear. ISwerveObject slot 26 (+0x68) of Fog
-   (swv_InitVtbl_Fog's pVtbl[0x1a]), on the native object (po->pNative, +4, less 4): in an error frame,
-   swv_CheckFloat on near, then on far (-1001 for a denormal, an infinity or a NaN; the spec refuses
-   nothing), then swvFog_SetLinearValue; 0, or on an error its result code. */
-undefined4 swvFog_SetLinear(int param_1,undefined4 param_2,undefined4 param_3)
+/* JSR-184 1.1, Fog.setLinear: ISwerveObject slot 26 (+0x68) of Fog (kh_types.h SwerveFogVtbl): in an error
+   frame, near then far checked by swv_CheckFloat (error -1001 for a denormal, an infinity or a NaN; the
+   spec refuses nothing), then swvFog_SetLinearValue on the native object (po->pNative, less 4 when not
+   NULL); returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0102ebf8 - 0x0102ec74
+   (`bl 0x0102ed04` on r6, then on r7, `mov r2, r0` / `mov r1, r6` / `bl 0x01021e58`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 4,000 cases with the others of its round, the same.
+   */
+int32 swvFog_SetLinear(ISwerveObject *po,uint32 nearDistance,uint32 farDistance)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined1 auStack_9c [136];
-  
-  uVar4 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_9c));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_9c);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    uVar2 = swv_CheckFloat(param_2);
-    uVar3 = swv_CheckFloat(param_3);
-    swvFog_SetLinearValue((uint8 *)iVar1,(uint32)uVar2,(uint32)uVar3);
+  int32 result = 0;
+  int32 error;
+  uint8 *fog;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    fog = (uint8 *)po->pNative;
+    if (fog != NULL)
+      fog -= 4;
+    nearDistance = swv_CheckFloat(nearDistance);
+    farDistance = swv_CheckFloat(farDistance);
+    swvFog_SetLinearValue(fog,nearDistance,farDistance);
     swv_TryPop();
   }
-  else {
-    uVar4 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar4;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0102EC78  (file offset 0x2EC78)  swvFog_SetMode ============================================== */
-/* (not yet rewritten) JSR-184 1.1, Fog.setMode. ISwerveObject slot 23 (+0x5c) of Fog
-   (swv_InitVtbl_Fog's pVtbl[0x17]), on the native object (po->pNative, +4, less 4): in an error frame,
-   -1301 (IllegalArgumentException, as the spec) unless mode is EXPONENTIAL 0x50 or LINEAR 0x51 (mode -
-   0x50 above 1, unsigned; so 0x4f, the engine's no fog, cannot be set from here), then stored at +0x2c
-   inline; 0, or on an error its result code. */
-undefined4 swvFog_SetMode(int param_1,int param_2)
+/* JSR-184 1.1, Fog.setMode: ISwerveObject slot 23 (+0x5c) of Fog (kh_types.h SwerveFogVtbl): in an error
+   frame, -1301 (IllegalArgumentException, as the spec) unless mode is EXPONENTIAL 0x50 or LINEAR 0x51
+   (mode - 0x50 above 1, unsigned; so 0x4f, the engine's no fog, cannot be set from here), then stored at
+   +0x2c of the native object (po->pNative, less 4 when not NULL), inline; returns 0, or on an error its
+   result code (swv_ErrorToResult). Evidence: 0x0102ec78 - 0x0102ece0 (`sub r0, r4, #0x50` / `cmp r0, #1` /
+   `ldrhi` / `blhi 0x0102f7e0`, `str r4, [r6, #0x2c]`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 4,000 cases with the others of its round, the same. */
+int32 swvFog_SetMode(ISwerveObject *po,int32 mode)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined1 auStack_98 [136];
-  
-  uVar2 = 0;
-  iVar1 = swv_setjmp((undefined4 *)swv_TryPush(auStack_98));   /* Ghidra had dropped it */
-  if (iVar1 == 0) {
-    swv_TryArm(auStack_98);
-    iVar1 = *(int *)(param_1 + 4);
-    if (iVar1 != 0) {
-      iVar1 = iVar1 + -4;
-    }
-    if (1 < param_2 - 0x50U) {
+  int32 result = 0;
+  int32 error;
+  uint8 *fog;
+  uint8 frame[136];
+
+  error = (int32)swv_setjmp((uint32 *)swv_TryPush(frame));
+  if (error == 0) {
+    swv_TryArm(frame);
+    fog = (uint8 *)po->pNative;
+    if (fog != NULL)
+      fog -= 4;
+    if ((uint32)(mode - 0x50) > 1)
       swv_Throw(INTEGER_MINUS_1301);
-    }
-    *(int *)(iVar1 + 0x2c) = param_2;
+    *(int32 *)(fog + 0x2c) = mode;
     swv_TryPop();
   }
-  else {
-    uVar2 = swv_ErrorToResult(iVar1);   /* Ghidra had dropped it */
-  }
-  return uVar2;
+  else
+    result = (int32)swv_ErrorToResult(error);
+  return result;
 }
 
 /* ==== 0x0102ECE8  (file offset 0x2ECE8)  swv_SetGlobal00 ============================================= */

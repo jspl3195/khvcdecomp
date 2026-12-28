@@ -615,7 +615,7 @@ uint32 swvAnimationController_Position(const uint8 *controller,int32 worldTime);
 uint8 *swvVertexBuffer_GetPositionsValue(const uint8 *buffer,int32 length,uint32 *scaleBias);   /* 0x010100F0 JSR-184 1.1, see swv21brew.c */
 int32 *swvVertexStage_TexCoord(uint8 *stage,int32 index);   /* 0x01010148 GUESS: name, see swv21brew.c */
 int32 swvCamera_GetProjectionTransformValue(uint8 *camera,uint8 *transform);   /* 0x010102C8 JSR-184 1.1, see swv21brew.c */
-undefined4 swvCamera_GetProjectionParamsValue(int param_1,int param_2,undefined4 *param_3);   /* 0x01010320 JSR-184 1.1, see swv21brew.c */
+int32 swvCamera_GetProjectionParamsValue(const uint8 *camera,int32 length,uint32 *params);   /* 0x01010320 JSR-184 1.1, see swv21brew.c */
 void swvRayIntersection_GetRayValue(const uint8 *ray,int32 length,uint32 *out);   /* 0x01010384 JSR-184 1.1, see swv21brew.c */
 int32 swvObject3D_References(uint8 *object,int32 max,uint8 **out);   /* 0x010103D4 JSR-184 1.1, see swv21brew.c */
 uint8 *swvMorphingMesh_MorphedBuffer(uint8 *mesh);   /* 0x010104F0 GUESS: name, see swv21brew.c */
@@ -1193,11 +1193,11 @@ void swvBackground_SetDepthClearEnable(ISwerveObject *po,int32 enable);   /* 0x0
 int32 swvBackground_SetImage(ISwerveObject *po,ISwerveObject *pImage);   /* 0x0102DE80 JSR-184 1.1, see swv21brew.c */
 int32 swvBackground_SetImageMode(ISwerveObject *po,int32 modeX,int32 modeY);   /* 0x0102DEEC JSR-184 1.1, see swv21brew.c */
 int32 swv_GrowCapacity(int32 needed,int32 capacity);   /* 0x0102DF78 GUESS: name, see swv21brew.c */
-undefined4 swvCamera_GetProjectionParams(int param_1,undefined4 param_2,undefined4 param_3,undefined4 *param_4);   /* 0x0102E06C JSR-184 1.1, see swv21brew.c */
-undefined4 swvCamera_GetProjectionTransform(int param_1,int param_2,undefined4 *param_3);   /* 0x0102E0DC JSR-184 1.1, see swv21brew.c */
-undefined4 swvCamera_SetGeneric(int param_1,int param_2);   /* 0x0102E1B0 JSR-184 1.1, see swv21brew.c */
-undefined4 swvCamera_SetParallel(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5 );   /* 0x0102E234 JSR-184 1.1, see swv21brew.c */
-undefined4 swvCamera_SetPerspective(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5 );   /* 0x0102E318 JSR-184 1.1, see swv21brew.c */
+int32 swvCamera_GetProjectionParams(ISwerveObject *po,int32 length,uint32 *params,int32 *pType);   /* 0x0102E06C JSR-184 1.1, see swv21brew.c */
+int32 swvCamera_GetProjectionTransform(ISwerveObject *po,ISwerveObject *transform,int32 *pType);   /* 0x0102E0DC JSR-184 1.1, see swv21brew.c */
+int32 swvCamera_SetGeneric(ISwerveObject *po,ISwerveObject *transform);   /* 0x0102E1B0 JSR-184 1.1, see swv21brew.c */
+int32 swvCamera_SetParallel(ISwerveObject *po,uint32 height,uint32 aspectRatio,uint32 nearDistance,uint32 farDistance);   /* 0x0102E234 JSR-184 1.1, see swv21brew.c */
+int32 swvCamera_SetPerspective(ISwerveObject *po,uint32 fovy,uint32 aspectRatio,uint32 nearDistance,uint32 farDistance);   /* 0x0102E318 JSR-184 1.1, see swv21brew.c */
 void swvCompositingMode_GetAlphaThreshold(ISwerveObject *po,uint32 *pThreshold);   /* 0x0102E4AC JSR-184 1.1, see swv21brew.c */
 void swvCompositingMode_GetBlending(ISwerveObject *po,int32 *pMode);   /* 0x0102E4C4 JSR-184 1.1, see swv21brew.c */
 void swvCompositingMode_GetDepthOffsetFactor(ISwerveObject *po,uint32 *pFactor);   /* 0x0102E4DC JSR-184 1.1, see swv21brew.c */
@@ -1215,15 +1215,15 @@ void swvCompositingMode_SetDepthTestEnable(ISwerveObject *po,int32 enable);   /*
 void swvCompositingMode_SetDepthWriteEnable(ISwerveObject *po,int32 enable);   /* 0x0102E844 JSR-184 1.1, see swv21brew.c */
 uint32 crc32(uint32 crc,const uint8 *buf,uint32 len);   /* 0x0102E860 zlib 1.1.4, see swv21brew.c */
 int32 swvSink_Write(uint8 *sink,uint32 count,const uint8 *buffer);   /* 0x0102E968 GUESS: name, see swv21brew.c */
-void swvFog_GetColor(int param_1,uint *param_2);   /* 0x0102EA40 JSR-184 1.1, see swv21brew.c */
-void swvFog_GetDensity(int param_1,undefined4 *param_2);   /* 0x0102EA5C JSR-184 1.1, see swv21brew.c */
-void swvFog_GetFarDistance(int param_1,undefined4 *param_2);   /* 0x0102EA74 JSR-184 1.1, see swv21brew.c */
-void swvFog_GetMode(int param_1,undefined4 *param_2);   /* 0x0102EA8C JSR-184 1.1, see swv21brew.c */
-void swvFog_GetNearDistance(int param_1,undefined4 *param_2);   /* 0x0102EAA4 JSR-184 1.1, see swv21brew.c */
-void swvFog_SetColor(int param_1,uint param_2);   /* 0x0102EB5C JSR-184 1.1, see swv21brew.c */
-undefined4 swvFog_SetDensity(int param_1,undefined4 param_2);   /* 0x0102EB74 JSR-184 1.1, see swv21brew.c */
-undefined4 swvFog_SetLinear(int param_1,undefined4 param_2,undefined4 param_3);   /* 0x0102EBF8 JSR-184 1.1, see swv21brew.c */
-undefined4 swvFog_SetMode(int param_1,int param_2);   /* 0x0102EC78 JSR-184 1.1, see swv21brew.c */
+void swvFog_GetColor(ISwerveObject *po,uint32 *pRGB);   /* 0x0102EA40 JSR-184 1.1, see swv21brew.c */
+void swvFog_GetDensity(ISwerveObject *po,uint32 *pDensity);   /* 0x0102EA5C JSR-184 1.1, see swv21brew.c */
+void swvFog_GetFarDistance(ISwerveObject *po,uint32 *pFar);   /* 0x0102EA74 JSR-184 1.1, see swv21brew.c */
+void swvFog_GetMode(ISwerveObject *po,int32 *pMode);   /* 0x0102EA8C JSR-184 1.1, see swv21brew.c */
+void swvFog_GetNearDistance(ISwerveObject *po,uint32 *pNear);   /* 0x0102EAA4 JSR-184 1.1, see swv21brew.c */
+void swvFog_SetColor(ISwerveObject *po,uint32 RGB);   /* 0x0102EB5C JSR-184 1.1, see swv21brew.c */
+int32 swvFog_SetDensity(ISwerveObject *po,uint32 density);   /* 0x0102EB74 JSR-184 1.1, see swv21brew.c */
+int32 swvFog_SetLinear(ISwerveObject *po,uint32 nearDistance,uint32 farDistance);   /* 0x0102EBF8 JSR-184 1.1, see swv21brew.c */
+int32 swvFog_SetMode(ISwerveObject *po,int32 mode);   /* 0x0102EC78 JSR-184 1.1, see swv21brew.c */
 uint32 swv_EngineState(void);   /* 0x0102ECEC GUESS: name, see swv21brew.c */
 uint32 swv_CheckFloat(uint32 value);   /* 0x0102ED04 GUESS: name, see swv21brew.c */
 int32 swv_SafeDivide(int32 dividend,int32 divisor);   /* 0x0102ED3C GUESS: name, see swv21brew.c */
