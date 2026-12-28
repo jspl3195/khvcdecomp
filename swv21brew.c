@@ -5902,161 +5902,128 @@ int32 swvSectionZlib_Get0c(const uint8 *section)
 }
 
 /* ==== 0x01007D70  (file offset 0x07D70)  swvImage2D_InitFromPixelsValue ============================== */
-/* GUESS: name (not yet rewritten). Builds an unpalettised, immutable Image2D (JSR-184 1.1, Image2D(format,
-   width, height, image)); the format, width > 0 and height > 0 (-1301) and NULL image (-1302) checks are
-   its BREW-facing caller's (swvImage2D_InitFromPixels, Image2D slot 18). Here error -1301
-   (IllegalArgumentException) when the param_5 bytes of pixels are fewer than swvImage2D_BytesPerPixel *
-   width * height, as the spec lists; not mutable (+0x44 = 0), the format (+0x40), width (+0x34) and height
-   (+0x38); its storage (swvImage2D_AllocatePlanes); then each pixel of param_6 converted by
-   swvImage2D_ConvertPixel into the 16-bit colour plane (the data +0x20 at +0x30) and the alpha plane
-   (swvImage2D_AlphaPlane). Differs from 1.1: error -4 (not a SwerveError code; GUESS: an engine size
-   limit) when the width (param_3) or the height (param_4) is 0x8000 or more, which the spec bounds only by
-   memory. */
-void swvImage2D_InitFromPixelsValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5,
-                                    int param_6)
+/* GUESS: name. Builds an unpalettised, immutable Image2D (JSR-184 1.1, Image2D(format, width, height,
+   image)); the format, width > 0 and height > 0 (-1301) and NULL image (-1302) checks are its BREW-facing
+   caller's (swvImage2D_InitFromPixels, Image2D slot 18). Here error -1301 (IllegalArgumentException) when
+   the length bytes of pixels are fewer than swvImage2D_BytesPerPixel * width * height, as the spec lists;
+   not mutable (+0x44 = 0), the format (+0x40), width (+0x34) and height (+0x38); its storage
+   (swvImage2D_AllocatePlanes, no palette); then each pixel converted by swvImage2D_ConvertPixel into the
+   16-bit colour plane (the data +0x20 at +0x30) and the alpha plane (swvImage2D_AlphaPlane). Differs from
+   1.1: error -4 (not a SwerveError code; GUESS: an engine size limit) when the width or the height is
+   0x8000 or more (or negative), which the spec bounds only by memory. r0 is left the spent pixel count:
+   void. Evidence: 0x01007d70 - 0x01007e28 (`orr r0, r2, r3` / `asrs r0, r0, #0xf` / `mvnne r0, #3` / `blne
+   0x0102f7e0`, `mul sl, sb, r8`, `bl 0x01011ab8` / `mul r0, r7, sl` / `cmp fp, r0` / `bllt`, the four
+   `str`, `mov r1, #0` / `bl 0x0100350c`, `ldr r0, [r4, #0x30]` / `ldr r1, [r4, #0x20]`, `bl 0x01011bb4`,
+   the loop `bl 0x01025bc4` / `add r5, r5, r7` / `cmp r0, #0` / `sub sl, sl, #1` / `bgt`). Verified against
+   the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the
+   same. */
+void swvImage2D_InitFromPixelsValue(uint8 *image,int32 format,int32 width,int32 height,int32 length,
+                                    const uint8 *pixels)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  
-  if ((int)(param_3 | param_4) >> 0xf != 0) {
+  int32 count;
+  int32 bytesPerPixel;
+  uint16 *colour;
+  uint8 *alpha;
+
+  if (((width | height) >> 15) != 0)
     swv_Throw(0xfffffffc);
-  }
-  iVar1 = swvImage2D_BytesPerPixel(param_2);
-  if (param_5 < (int)(iVar1 * param_4 * param_3)) {
+  count = height * width;
+  bytesPerPixel = swvImage2D_BytesPerPixel(format);
+  if (length < bytesPerPixel * count)
     swv_Throw(INTEGER_MINUS_1301);
+  *(int32 *)(image + 0x44) = 0;
+  *(int32 *)(image + 0x40) = format;
+  *(int32 *)(image + 0x34) = width;
+  *(int32 *)(image + 0x38) = height;
+  swvImage2D_AllocatePlanes(image,0);
+  colour = (uint16 *)(*(uint8 **)(image + 0x20) + *(int32 *)(image + 0x30));
+  alpha = swvImage2D_AlphaPlane(image);
+  for (; count > 0; count--) {
+    swvImage2D_ConvertPixel(pixels,format,colour,alpha);
+    colour++;
+    alpha++;
+    pixels += bytesPerPixel;
   }
-  *(undefined4 *)(param_1 + 0x44) = 0;
-  *(undefined4 *)(param_1 + 0x40) = param_2;
-  *(uint *)(param_1 + 0x34) = param_3;
-  *(uint *)(param_1 + 0x38) = param_4;
-  swvImage2D_AllocatePlanes((uint8 *)param_1,0);
-  iVar2 = *(int *)(param_1 + 0x30);
-  iVar4 = *(int *)(param_1 + 0x20);
-  iVar3 = (int)swvImage2D_AlphaPlane((uint8 *)param_1);
-  iVar2 = iVar4 + iVar2;
-  iVar4 = param_4 * param_3;
-  while (0 < iVar4) {
-    swvImage2D_ConvertPixel((const uint8 *)param_6,(int32)param_2,(uint16 *)iVar2,(uint8 *)iVar3);
-    param_6 = param_6 + iVar1;
-    iVar3 = iVar3 + 1;
-    iVar2 = iVar2 + 2;
-    iVar4 = iVar4 + -1;
-  }
-  return;
 }
 
 /* ==== 0x01007E30  (file offset 0x07E30)  swvImage2D_InitFromPaletteValue ============================= */
-/* GUESS: name (not yet rewritten). Builds a palettised, immutable Image2D (JSR-184 1.1, Image2D(format,
-   width, height, image, palette)); the format, width > 0 and height > 0 (-1301) and NULL image or palette
-   (-1302) checks are its BREW-facing caller's (swvImage2D_InitFromPalette, Image2D slot 19). Here error
-   -1301 (IllegalArgumentException) when the param_5 index bytes are fewer than width * height, or when the
-   palette's param_7 bytes are fewer than 256 entries and not a whole number of entries (the spec's
-   (palette.length < 256*C) && (palette.length % C != 0); swv_rt_sdiv the division); the format (+0x40),
-   width (+0x34) and height (+0x38); the width * height index bytes param_6 copied to the index plane
-   (swvImage2D_Indices, +0x30); then up to 256 palette colours (param_8; the first 256 only, as the spec
-   says) converted by swvImage2D_ConvertPixel into the palette (swvImage2D_Palette, RGB565) and its alpha
+/* GUESS: name. Builds a palettised, immutable Image2D (JSR-184 1.1, Image2D(format, width, height, image,
+   palette)); the format, width > 0 and height > 0 (-1301) and NULL image or palette (-1302) checks are its
+   BREW-facing caller's (swvImage2D_InitFromPalette, Image2D slot 19). Here error -1301
+   (IllegalArgumentException) when the indexLength index bytes are fewer than width * height, or when the
+   palette's paletteLength bytes are fewer than 256 entries and not a whole number of entries (the spec's
+   (palette.length < 256*C) && (palette.length % C != 0); swv_rt_sdiv the division); not mutable (+0x44 =
+   0), the format (+0x40), width (+0x34) and height (+0x38); its storage (swvImage2D_AllocatePlanes, with
+   the palette's entries, at most 256); the width * height index bytes copied to the index plane (the data
+   +0x20 at +0x30); then that many palette colours (the first 256 only, as the spec says) converted by
+   swvImage2D_ConvertPixel into the palette (swvImage2D_Palette, RGB565) and its alpha
    (swvImage2D_AlphaPlane). Differs from 1.1: error -4 (not a SwerveError code) when the width or the
-   height is 0x8000 or more. */
-void swvImage2D_InitFromPaletteValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5,
-                                     undefined4 param_6,int param_7,int param_8)
+   height is 0x8000 or more (or negative). r0 is left the spent entry count: void. Evidence: 0x01007e30 -
+   0x01007f38 (`asrs r0, r0, #0xf` / `blne 0x0102f7e0`, `mul fp, sl, sb`, `bl 0x01011ab8`, `ldr r0, [sp,
+   #0x28]` / `cmp r0, fp` / `bllt`, `cmp r8, r6, lsl #8` / `bge`, `bl 0x010001f4` / `cmp r1, #0` / `blne`,
+   the four `str`, `bl 0x010001f4` / `cmp r0, #0x100` / `movgt r8, #0x100`, `bl 0x0100350c`, `ldr r1, [sp,
+   #0x2c]` / `bl 0x01039dec`, `bl 0x0100ffe4`, `bl 0x01011bb4`, the loop `bl 0x01025bc4` / `add r5, r5, r6`
+   / `cmp r0, #0` / `sub r8, r8, #1` / `bgt`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases with the others of its round, the same. */
+void swvImage2D_InitFromPaletteValue(uint8 *image,int32 format,int32 width,int32 height,int32 indexLength,
+                                     const uint8 *indices,int32 paletteLength,const uint8 *palette)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  
-  if ((int)(param_3 | param_4) >> 0xf != 0) {
+  int32 count;
+  int32 bytesPerPixel;
+  int32 entries;
+  uint16 *colour;
+  uint8 *alpha;
+
+  if (((width | height) >> 15) != 0)
     swv_Throw(0xfffffffc);
-  }
-  iVar1 = swvImage2D_BytesPerPixel(param_2);
-  if (param_5 < (int)(param_4 * param_3)) {
+  count = height * width;
+  bytesPerPixel = swvImage2D_BytesPerPixel(format);
+  if (indexLength < count)
     swv_Throw(INTEGER_MINUS_1301);
-  }
-  if ((param_7 < iVar1 * 0x100) && (swv_rt_sdiv(iVar1,param_7).high != 0)) {
+  if (paletteLength < bytesPerPixel << 8 && swv_rt_sdiv(bytesPerPixel,paletteLength).high != 0)
     swv_Throw(INTEGER_MINUS_1301);
+  *(int32 *)(image + 0x44) = 0;
+  *(int32 *)(image + 0x40) = format;
+  *(int32 *)(image + 0x34) = width;
+  *(int32 *)(image + 0x38) = height;
+  entries = swv_rt_sdiv(bytesPerPixel,paletteLength).low;
+  if (entries > 0x100)
+    entries = 0x100;
+  swvImage2D_AllocatePlanes(image,entries);
+  thunk_swv_memcpy(*(uint8 **)(image + 0x20) + *(int32 *)(image + 0x30),indices,(uint32)count);
+  colour = swvImage2D_Palette(image);
+  alpha = swvImage2D_AlphaPlane(image);
+  for (; entries > 0; entries--) {
+    swvImage2D_ConvertPixel(palette,format,colour,alpha);
+    colour++;
+    alpha++;
+    palette += bytesPerPixel;
   }
-  *(undefined4 *)(param_1 + 0x44) = 0;
-  *(undefined4 *)(param_1 + 0x40) = param_2;
-  *(uint *)(param_1 + 0x34) = param_3;
-  *(uint *)(param_1 + 0x38) = param_4;
-  iVar2 = swv_rt_sdiv(iVar1,param_7).low;
-  if (0x100 < iVar2) {
-    iVar2 = 0x100;
-  }
-  swvImage2D_AllocatePlanes((uint8 *)param_1,iVar2);
-  thunk_swv_memcpy(*(int *)(param_1 + 0x20) + *(int *)(param_1 + 0x30),param_6,param_4 * param_3);
-  iVar3 = (int)swvImage2D_Palette((uint8 *)param_1);
-  iVar4 = (int)swvImage2D_AlphaPlane((uint8 *)param_1);
-  while (0 < iVar2) {
-    swvImage2D_ConvertPixel((const uint8 *)param_8,(int32)param_2,(uint16 *)iVar3,(uint8 *)iVar4);
-    param_8 = param_8 + iVar1;
-    iVar4 = iVar4 + 1;
-    iVar2 = iVar2 + -1;
-    iVar3 = iVar3 + 2;
-  }
-  return;
 }
 
 /* ==== 0x01007F40  (file offset 0x07F40)  swvImage2D_InitEmptyValue =================================== */
-/* GUESS: name (not yet rewritten). Makes the Image2D param_1 an empty image: the size param_3 x param_4
-   (-4 from swv_Throw when either is 0x8000 or more), the format param_2 (+0x40), mutable (+0x44) 1 -
-   param_5, no palette (+0x2c -1, +0x30 0), an alpha plane (+0x3c) for ALPHA, LUMINANCE_ALPHA and RGBA,
-   the data (+0x1c, swvArray_SetCount) the pixels and that plane; a mutable image (and an ALPHA one) is
-   filled with 0xff, opaque white (JSR-184 1.1, Image2D(format, width, height): "All pixels in the image
-   are initialized to opaque white"). Called by swvImage2D_InitEmpty, swvImage2D_InitEmptyEx and
-   swvDepthImage_InitEmptyValue. */
-/* WARNING: Removing unreachable block (ram,0x0100358c) */
-/* WARNING: Removing unreachable block (ram,0x01003590) */
-/* WARNING: Removing unreachable block (ram,0x0100354c) */
-/* WARNING: Removing unreachable block (ram,0x0100353c) */
-/* WARNING: Removing unreachable block (ram,0x01003534) */
-/* WARNING: Removing unreachable block (ram,0x01003578) */
-/* WARNING: Removing unreachable block (ram,0x010035c0) */
-
-void swvImage2D_InitEmptyValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5)
+/* GUESS: name. Makes the Image2D image an empty image: error -4 (swv_Throw; not a SwerveError code) when
+   the width or the height is 0x8000 or more (or negative); mutable (+0x44) 1 - immutable, the width
+   (+0x34), height (+0x38) and format (+0x40); then its storage (swvImage2D_AllocatePlanes, no palette, a
+   tail jump), which fills a mutable image (and an ALPHA one) with 0xff, opaque white (JSR-184 1.1,
+   Image2D(format, width, height): "All pixels in the image are initialized to opaque white"). Called by
+   swvImage2D_InitEmpty, swvImage2D_InitEmptyEx and swvDepthImage_InitEmptyValue. Ghidra had shown
+   swvImage2D_AllocatePlanes's body here. Evidence: 0x01007f40 - 0x01007f88 (`orr r0, r2, r3` / `asrs r0,
+   r0, #0xf` / `blne 0x0102f7e0`, `rsb r0, r7, #1` / `str r0, [r4, #0x44]`, the three `str`, `mov r1, #0` /
+   `b 0x0100350c`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases
+   with the others of its round, the same. */
+void swvImage2D_InitEmptyValue(uint8 *image,int32 format,int32 width,int32 height,int32 immutable)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int unaff_r7;
-  
-  if ((int)(param_3 | param_4) >> 0xf != 0) {
+  if (((width | height) >> 15) != 0)
     swv_Throw(0xfffffffc);
-  }
-  *(int *)(param_1 + 0x44) = 1 - param_5;
-  *(uint *)(param_1 + 0x34) = param_3;
-  *(uint *)(param_1 + 0x38) = param_4;
-  *(undefined4 *)(param_1 + 0x40) = param_2;
-  iVar3 = *(int *)(param_1 + 0x38) * *(int *)(param_1 + 0x34);
-  *(undefined4 *)(param_1 + 0x2c) = 0xffffffff;
-  *(undefined4 *)(param_1 + 0x30) = 0;
-  iVar1 = iVar3 * 2;
-  iVar2 = *(int *)(param_1 + 0x40);
-  if ((iVar2 == 100 || iVar2 == 0x62) || iVar2 == 0x60) {
-    unaff_r7 = 1;
-  }
-  if ((iVar2 != 100 && iVar2 != 0x62) && iVar2 != 0x60) {
-    unaff_r7 = 0;
-  }
-  if (unaff_r7 == 0) {
-    *(undefined4 *)(param_1 + 0x3c) = 0xffffffff;
-  }
-  else {
-    *(int *)(param_1 + 0x3c) = iVar1;
-    iVar1 = iVar3 * 3;
-  }
-  swvArray_SetCount((uint8 *)(param_1 + 0x1c),iVar1);
-  if (((*(int *)(param_1 + 0x44) != 0) || (*(int *)(param_1 + 0x40) == 0x60)) &&
-     (thunk_swv_memset(*(int *)(param_1 + 0x20) + *(int *)(param_1 + 0x30),0xff,iVar3 * 2),
-     *(int *)(param_1 + 0x44) != 0 && unaff_r7 != 0)) {
-    thunk_swv_memset(*(int *)(param_1 + 0x20) + *(int *)(param_1 + 0x3c),0xff,iVar3);
-  }
-  return;
+  *(int32 *)(image + 0x44) = 1 - immutable;
+  *(int32 *)(image + 0x34) = width;
+  *(int32 *)(image + 0x38) = height;
+  *(int32 *)(image + 0x40) = format;
+  swvImage2D_AllocatePlanes(image,0);
 }
 
 /* ==== 0x01007F8C  (file offset 0x07F8C)  swvDepthImage_InitValue ===================================== */
@@ -6076,7 +6043,7 @@ uint16 *swvDepthImage_InitValue(uint8 *image,int32 width,int32 height,int32 leng
   int32 count;
   int32 bytesPerPixel;
 
-  swvImage2D_InitFromPixelsValue((int)image,0x63,(uint)width,(uint)height,length,(int)data);
+  swvImage2D_InitFromPixelsValue(image,0x63,width,height,length,data);
   count = height * width;
   bytesPerPixel = swvImage2D_BytesPerPixel(0x63);
   if (length < (bytesPerPixel + 2) * count)
@@ -6101,7 +6068,7 @@ uint16 *swvDepthImage_InitEmptyValue(uint8 *image,int32 width,int32 height)
 {
   int32 count;
 
-  swvImage2D_InitEmptyValue((int)image,0x63,(uint)width,(uint)height,0);
+  swvImage2D_InitEmptyValue(image,0x63,width,height,0);
   count = swvImage2D_Width(image);
   count = swvImage2D_Height(image) * count;
   swvArray_SetCount((uint8 *)(image + 0x48),count);
@@ -40113,8 +40080,7 @@ int32 swvImage2D_InitFromPixels(ISwerveObject *po,int32 format,int32 width,int32
     image = (uint8 *)po->pNative;
     if (image != NULL)
       image -= 4;
-    swvImage2D_InitFromPixelsValue
-              ((int)image,(undefined4)format,(uint)width,(uint)height,size,(int)pixels);
+    swvImage2D_InitFromPixelsValue(image,format,width,height,size,pixels);
     swv_TryPop();
   }
   else
@@ -40151,7 +40117,7 @@ int32 swvImage2D_InitEmpty(ISwerveObject *po,int32 format,int32 width,int32 heig
     image = (uint8 *)po->pNative;
     if (image != NULL)
       image -= 4;
-    swvImage2D_InitEmptyValue((int)image,(undefined4)format,(uint)width,(uint)height,0);
+    swvImage2D_InitEmptyValue(image,format,width,height,0);
     swv_TryPop();
   }
   else
@@ -40195,8 +40161,7 @@ int32 swvImage2D_InitFromPalette(ISwerveObject *po,int32 format,int32 width,int3
     image = (uint8 *)po->pNative;
     if (image != NULL)
       image -= 4;
-    swvImage2D_InitFromPaletteValue((int)image,(undefined4)format,(uint)width,(uint)height,indexSize,
-                                    (undefined4)indices,paletteSize,(int)palette);
+    swvImage2D_InitFromPaletteValue(image,format,width,height,indexSize,indices,paletteSize,palette);
     swv_TryPop();
   }
   else
@@ -40235,7 +40200,7 @@ int32 swvImage2D_InitEmptyEx(ISwerveObject *po,int32 format,int32 width,int32 he
     image = (uint8 *)po->pNative;
     if (image != NULL)
       image -= 4;
-    swvImage2D_InitEmptyValue((int)image,(undefined4)format,(uint)width,(uint)height,immutable != 0);
+    swvImage2D_InitEmptyValue(image,format,width,height,immutable != 0);
     swv_TryPop();
   }
   else

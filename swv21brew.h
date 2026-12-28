@@ -483,9 +483,9 @@ uint8 *swvLight_Clone(uint8 *light);   /* 0x01007AEC GUESS: name, see swv21brew.
 uint8 *swvWorld_Clone(uint8 *world);   /* 0x01007B94 GUESS: name, see swv21brew.c */
 uint8 *swvCamera_Clone(uint8 *camera);   /* 0x01007C50 GUESS: name, see swv21brew.c */
 uint8 *swvSprite3D_Clone(uint8 *sprite);   /* 0x01007D04 GUESS: name, see swv21brew.c */
-void swvImage2D_InitFromPixelsValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5,int param_6);   /* 0x01007D70 GUESS: name, see swv21brew.c */
-void swvImage2D_InitFromPaletteValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5, undefined4 param_6,int param_7,int param_8);   /* 0x01007E30 GUESS: name, see swv21brew.c */
-void swvImage2D_InitEmptyValue(int param_1,undefined4 param_2,uint param_3,uint param_4,int param_5);   /* 0x01007F40 GUESS: name, see swv21brew.c */
+void swvImage2D_InitFromPixelsValue(uint8 *image,int32 format,int32 width,int32 height,int32 length,const uint8 *pixels);   /* 0x01007D70 GUESS: name, see swv21brew.c */
+void swvImage2D_InitFromPaletteValue(uint8 *image,int32 format,int32 width,int32 height,int32 indexLength,const uint8 *indices,int32 paletteLength,const uint8 *palette);   /* 0x01007E30 GUESS: name, see swv21brew.c */
+void swvImage2D_InitEmptyValue(uint8 *image,int32 format,int32 width,int32 height,int32 immutable);   /* 0x01007F40 GUESS: name, see swv21brew.c */
 uint16 *swvDepthImage_InitValue(uint8 *image,int32 width,int32 height,int32 length,const uint8 *data);   /* 0x01007F8C GUESS: name, see swv21brew.c */
 uint16 *swvDepthImage_InitEmptyValue(uint8 *image,int32 width,int32 height);   /* 0x0100800C GUESS: name, see swv21brew.c */
 void thunk_swvTexture2D_SetImageValue(uint8 *texture,uint8 *image);   /* 0x01008064 */
