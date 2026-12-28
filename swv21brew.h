@@ -711,7 +711,7 @@ void swvNode_InsertAfter(uint8 *node,uint8 *sibling);   /* 0x01014510 GUESS: nam
 void swvNode_InsertFirstChild(uint8 *node,uint8 *parent);   /* 0x0101456C GUESS: name, see swv21brew.c */
 void swv_QuaternionLog(uint32 *quaternion);   /* 0x010145C8 no Ghidra function; GUESS: name, see swv21brew.c */
 uint FUN_010146c8(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-void FUN_0101471c(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,undefined4 *param_6);
+void swv_Matrix4TransformVector4(const uint32 *matrix,uint32 x,uint32 y,uint32 z,uint32 w,uint32 *result);   /* 0x0101471C GUESS: name, see swv21brew.c */
 void swv_QuaternionToMatrix(const uint32 *quaternion,uint32 *matrix);   /* 0x010148C8 GUESS: name, see swv21brew.c */
 void swv_Matrix4MultiplyAffine(uint32 *result,const uint32 *left,const uint32 *right,int32 withoutTranslation);   /* 0x01014B3C GUESS: name, see swv21brew.c */
 void swv_Matrix4MultiplyByAffine(uint32 *result,const uint32 *left,const uint32 *right);   /* 0x01014D10 GUESS: name, see swv21brew.c */
@@ -953,7 +953,7 @@ void swv_QuaternionSquad(uint32 *result,const uint32 *q0,const uint32 *a,const u
 void swvRaster_DrawBackgroundImage(uint8 *raster,int32 x,int32 y,int32 width,int32 height,int32 u,int32 v,int32 du,int32 dv);   /* 0x01024A8C GUESS: name, see swv21brew.c */
 void swvFixedMatrix_TransformByte2(const int32 *matrix,const int8 *vertex,int32 *out,int32 *w);   /* 0x01024D84 GUESS: name, see swv21brew.c */
 void swvFixedMatrix_TransformShort2(const int32 *matrix,const int16 *vertex,int32 *out,int32 *w);   /* 0x01024E18 GUESS: name, see swv21brew.c */
-void FUN_01024eac(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,undefined4 *param_4);
+void swv_Matrix4TransformPointW(uint32 *result,const uint32 *matrix,const uint32 *point,uint32 *w);   /* 0x01024EAC GUESS: name, see swv21brew.c */
 void swvFixedMatrix_TransformBytes3(const int32 *matrix,const int8 *vertex,int32 *out,int32 *w,int32 count);   /* 0x0102501C GUESS: name, see swv21brew.c */
 void swvFixedMatrix_TransformShorts3(const int32 *matrix,const int16 *vertex,int32 *out,int32 *w,int32 count);   /* 0x01025104 GUESS: name, see swv21brew.c */
 void swvFixedMatrix_TransformByte3(const int32 *matrix,const int8 *vertex,int32 *out);   /* 0x010251EC GUESS: name, see swv21brew.c */
@@ -1138,9 +1138,9 @@ void swv_Vec3Negate(uint32 *destination,const uint32 *source);   /* 0x0102C7A8 G
 uint32 swv_Vec3Dot(const uint32 *left,const uint32 *right);   /* 0x0102C7D4 GUESS: name, see swv21brew.c */
 void swv_Vec3ScaleFloat(uint32 *destination,const uint32 *source,uint32 factor);   /* 0x0102C820 GUESS: name, see swv21brew.c */
 int64 swv_Vec3DotFixed(const int32 *left,const int32 *right);   /* 0x0102C868 GUESS: name, see swv21brew.c */
-void FUN_0102c8bc(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,undefined4 param_4);
+void swv_Matrix4TransformPoint(uint32 *result,const uint32 *matrix,const uint32 *point);   /* 0x0102C8BC GUESS: name, see swv21brew.c */
 void * swv_NewArray(uint32 size);   /* 0x0102CB54 GUESS: name, see swv21brew.c */
-undefined4 FUN_0102cb6c(undefined4 *param_1,undefined4 *param_2);
+int32 swv_Vec3Differs(const uint32 *a,const uint32 *b);   /* 0x0102CB6C GUESS: name, see swv21brew.c */
 void * swv_New_2(uint32 size);   /* 0x0102CBE0 GUESS: name, see swv21brew.c */
 void swv_Vec3Add(uint32 *destination,const uint32 *left,const uint32 *right);   /* 0x0102CC18 GUESS: name, see swv21brew.c */
 int32 *swv_GetErrnoPtr(void);   /* 0x0102CC60 GUESS: name, see swv21brew.c */

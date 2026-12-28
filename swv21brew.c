@@ -13382,7 +13382,7 @@ undefined4 swvSkinnedMesh_SkinnedBuffer(int param_1)
       local_b4 = swv_fflt(swvVertexArray_GetComponent((uint8 *)iVar12,iVar2,2));
       local_bc = uVar4;
       local_b8 = uVar7;
-      FUN_0102c8bc(auStack_c8,auStack_6c,&local_bc);
+      swv_Matrix4TransformPoint(auStack_c8,auStack_6c,&local_bc);
       swv_Vec3Copy(iVar13,auStack_c8);
       iVar6 = 0;
       uVar5 = uVar11;
@@ -16879,47 +16879,29 @@ LAB_0103f9e0:
   return uVar10;
 }
 
-/* ==== 0x0101471C  (file offset 0x1471C)  FUN_0101471c ================================================ */
-void FUN_0101471c(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
-                 undefined4 param_5,undefined4 *param_6)
+/* ==== 0x0101471C  (file offset 0x1471C)  swv_Matrix4TransformVector4 ================================= */
+/* GUESS: name. Multiplies the float 4x4 matrix (16 floats, column-major: element (row, column) at [column
+   * 4 + row], the translation in [12] .. [14]; swv_types.h) by the vector (x, y, z, w) into result's four
+   floats: result[i] = matrix[i] * x + matrix[4 + i] * y + matrix[8 + i] * z + matrix[12 + i] * w, through
+   the soft-float swv_fmul / swv_fadd (the running sum the second operand), whatever the matrix's
+   classification (+0x40). Its callers are swvTransform_TransformArrayValue and
+   swvTransform_TransformVectorValue (JSR-184 1.1, Transform.transform). Returns nothing (r0 the last sum).
+   Evidence: 0x0101471c - 0x010148dc (`ldr r5, [sp, #0x40]` w and `ldr r1, [sp, #0x44]` result, four rows
+   of `ldr r0, [r4, #...]` / `bl 0x0103f604` and `bl 0x0103eee8`, `str r0, [r1], #4`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swv_Matrix4TransformVector4(const uint32 *matrix,uint32 x,uint32 y,uint32 z,uint32 w,uint32 *result)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  
-  uVar1 = swv_fmul(*param_1);
-  uVar2 = swv_fmul(param_1[4],param_3);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_1[8],param_4);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_1[0xc],param_5);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  *param_6 = uVar1;
-  uVar1 = swv_fmul(param_1[1],param_2);
-  uVar2 = swv_fmul(param_1[5],param_3);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_1[9],param_4);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_1[0xd],param_5);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  param_6[1] = uVar1;
-  uVar1 = swv_fmul(param_1[2],param_2);
-  uVar2 = swv_fmul(param_1[6],param_3);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_1[10],param_4);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_1[0xe],param_5);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  param_6[2] = uVar1;
-  uVar1 = swv_fmul(param_1[3],param_2);
-  uVar2 = swv_fmul(param_1[7],param_3);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_1[0xb],param_4);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar2 = swv_fmul(param_1[0xf],param_5);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  param_6[3] = uVar1;
-  return;
+  uint32 sum;
+  int32 i;
+
+  for (i = 0; i < 4; i++) {
+    sum = swv_fmul(matrix[i],x);
+    sum = swv_fadd(swv_fmul(matrix[4 + i],y),sum);
+    sum = swv_fadd(swv_fmul(matrix[8 + i],z),sum);
+    sum = swv_fadd(swv_fmul(matrix[12 + i],w),sum);
+    result[i] = sum;
+  }
 }
 
 /* ==== 0x010148C8  (file offset 0x148C8)  swv_QuaternionToMatrix ====================================== */
@@ -17945,7 +17927,7 @@ LAB_0101610c:
                           local_1bc = uVar8;
                           local_1b8 = uVar5;
                           swv_Vec3Copy(puVar6,&local_1bc);
-                          FUN_01024eac(&local_1bc,auStack_180,puVar6,local_1b0 + iVar2);
+                          swv_Matrix4TransformPointW(&local_1bc,auStack_180,puVar6,local_1b0 + iVar2);
                           swv_Vec3Copy(puVar6,&local_1bc);
                           iVar2 = iVar2 + 1;
                         } while (iVar2 < 3);
@@ -18234,10 +18216,10 @@ LAB_01016740:
         local_a4 = 0x3f800000;
         uStack_a0 = 0;
         uStack_9c = 0;
-        FUN_0102c8bc(local_b0,auStack_68,&local_a4);
+        swv_Matrix4TransformPoint(local_b0,auStack_68,&local_a4);
         swv_Vec3Subtract((uint32 *)local_bc,(const uint32 *)local_b0,(const uint32 *)(local_78 + 1));
         swv_Vec3Copy(&local_a4,local_bc);
-        FUN_0102c8bc(local_b0,auStack_68,&local_98);
+        swv_Matrix4TransformPoint(local_b0,auStack_68,&local_98);
         swv_Vec3Subtract((uint32 *)local_bc,(const uint32 *)local_b0,(const uint32 *)(local_78 + 1));
         swv_Vec3Copy(&local_98,local_bc);
         uVar11 = FUN_010146c8(&local_a4);
@@ -21586,7 +21568,7 @@ void FUN_0101a89c(int param_1,int param_2)
     iVar2 = param_1 + 0xac;
     uVar27 = (*(uint *)(param_1 + 0xec) & 2) == 0;
     if ((bool)uVar27) {
-      FUN_01024eac(puVar22 + 4,iVar2,puVar22 + 0x10,puVar22 + 9);
+      swv_Matrix4TransformPointW(puVar22 + 4,iVar2,puVar22 + 0x10,puVar22 + 9);
       puVar22[0x10] = puVar22[4];
       puVar22[0x11] = puVar22[5];
       puVar22[0x12] = puVar22[6];
@@ -21597,7 +21579,7 @@ void FUN_0101a89c(int param_1,int param_2)
       puVar22[0x11] = uVar14;
       uVar14 = swv_fmul(puVar22[0x12],uVar3);
       puVar22[0x12] = uVar14;
-      FUN_01024eac(puVar22 + 4,iVar2,puVar22 + 0xd,puVar22 + 8);
+      swv_Matrix4TransformPointW(puVar22 + 4,iVar2,puVar22 + 0xd,puVar22 + 8);
       puVar22[0xd] = puVar22[4];
       puVar22[0xe] = puVar22[5];
       puVar22[0xf] = puVar22[6];
@@ -21611,7 +21593,7 @@ void FUN_0101a89c(int param_1,int param_2)
       puVar22[0xe] = uVar14;
       uVar14 = swv_fmul(puVar22[0xf],uVar3);
       puVar22[0xf] = uVar14;
-      FUN_01024eac(puVar22 + 4,iVar2,puVar22 + 10,puVar22 + 7);
+      swv_Matrix4TransformPointW(puVar22 + 4,iVar2,puVar22 + 10,puVar22 + 7);
       puVar22[10] = puVar22[4];
       puVar22[0xb] = puVar22[5];
       puVar22[0xc] = puVar22[6];
@@ -21627,15 +21609,15 @@ void FUN_0101a89c(int param_1,int param_2)
       puVar22[0xc] = uVar14;
     }
     else {
-      FUN_0102c8bc(puVar22 + 7,iVar2,puVar22 + 0x10);
+      swv_Matrix4TransformPoint(puVar22 + 7,iVar2,puVar22 + 0x10);
       puVar22[0x10] = puVar22[7];
       puVar22[0x11] = puVar22[8];
       puVar22[0x12] = puVar22[9];
-      FUN_0102c8bc(puVar22 + 7,iVar2,puVar22 + 0xd);
+      swv_Matrix4TransformPoint(puVar22 + 7,iVar2,puVar22 + 0xd);
       puVar22[0xd] = puVar22[7];
       puVar22[0xe] = puVar22[8];
       puVar22[0xf] = puVar22[9];
-      FUN_0102c8bc(puVar22 + 7,iVar2,puVar22 + 10);
+      swv_Matrix4TransformPoint(puVar22 + 7,iVar2,puVar22 + 10);
       puVar22[10] = puVar22[7];
       puVar22[0xb] = puVar22[8];
       puVar22[0xc] = puVar22[9];
@@ -25872,24 +25854,25 @@ void swvGraphics3D_SetCameraValue(uint8 *graphics,uint8 *camera,uint8 *transform
    Graphics3D.render(World) uses the World's active camera; swvRenderer_RenderWorld passes no matrix).
    Nothing for a NULL camera (the renderer is returned). The view matrix (+0x24) is set to the given
    camera-to-world matrix, or for none to the camera's own (swvNode_WorldMatrix, GUESS: its node-to-world
-   matrix, +0x40); the camera's world position (that matrix times the origin, FUN_0102c8bc) kept at +0xad8
-   .. +0xae0; then the view inverted (swv_Matrix4Invert), error -1000 (ArithmeticException; swv_Throw,
-   which can return, and the bind goes on) when it cannot be. The camera's scope (+0x2c) goes to +0x108;
-   +0x104 is set for a PARALLEL (0x31) or PERSPECTIVE (0x32) camera whose far (+0xe8) equals its near
-   (+0xe4; swv_fcmp_a, written with common.h's FLOAT_EQ: a degenerate projection, nothing drawn), else
+   matrix, +0x40); the camera's world position (that matrix times the origin, swv_Matrix4TransformPoint)
+   kept at +0xad8 .. +0xae0; then the view inverted (swv_Matrix4Invert), error -1000 (ArithmeticException;
+   swv_Throw, which can return, and the bind goes on) when it cannot be. The camera's scope (+0x2c) goes to
+   +0x108; +0x104 is set for a PARALLEL (0x31) or PERSPECTIVE (0x32) camera whose far (+0xe8) equals its
+   near (+0xe4; swv_fcmp_a, written with common.h's FLOAT_EQ: a degenerate projection, nothing drawn), else
    cleared. When it is clear the projection (+0xac) is set to the camera's
    (swvCamera_UpdatedProjectionMatrix, which brings it up to date, +0x94); +0x68 is set to the projection
    and post-multiplied by the view (swv_Matrix4PostMultiply, a tail jump at 0x01020608), whose result
-   (+0x68) is returned. Ghidra had pasted swv_Matrix4PostMultiply's code here and dropped FUN_0102c8bc's
-   fourth argument (r3, the origin's address too). Evidence: 0x010204ec - 0x01020608 (`movs r5, r1` /
-   `popeq`, `mov r1, r2` / `cmp r1, #0`, `bl 0x0100f950` / `bl 0x01027acc`, `add r3, sp, #0x10` / `stm r3,
-   {r0, r1, r2}` / `add r2, sp, #0x10` / `bl 0x0102c8bc`, `add r7, r4, #0xad8` and the three stores, `bl
-   0x0101376c` / `subeq r0, r7, #0x3e8` / `bleq 0x0102f7e0`, `str r0, [r4, #0x108]`, `cmp r0, #0x31` /
-   `cmpne r0, #0x32`, `ldr r0, [r5, #0xe8]` / `ldr r1, [r5, #0xe4]` / `bl 0x0103f428` / `moveq r0, #1`, `bl
-   0x0100f9e4` / `bl 0x01027acc`, `add r0, r4, #0x68` / `bl 0x01027acc`, `b 0x010275fc`). Verified against
-   the binary under emulation (unicorn, every callee stubbed but FUN_0102c8bc, run as compiled): 7,500
-   cases in two runs, every call, its arguments, the stores and the result the same, 0 mismatches (one
-   case's log differed only where the host's log took a random word for a stack address). */
+   (+0x68) is returned. Ghidra had pasted swv_Matrix4PostMultiply's code here and dropped
+   swv_Matrix4TransformPoint's fourth argument (r3, the origin's address too). Evidence: 0x010204ec -
+   0x01020608 (`movs r5, r1` / `popeq`, `mov r1, r2` / `cmp r1, #0`, `bl 0x0100f950` / `bl 0x01027acc`,
+   `add r3, sp, #0x10` / `stm r3, {r0, r1, r2}` / `add r2, sp, #0x10` / `bl 0x0102c8bc`, `add r7, r4,
+   #0xad8` and the three stores, `bl 0x0101376c` / `subeq r0, r7, #0x3e8` / `bleq 0x0102f7e0`, `str r0,
+   [r4, #0x108]`, `cmp r0, #0x31` / `cmpne r0, #0x32`, `ldr r0, [r5, #0xe8]` / `ldr r1, [r5, #0xe4]` / `bl
+   0x0103f428` / `moveq r0, #1`, `bl 0x0100f9e4` / `bl 0x01027acc`, `add r0, r4, #0x68` / `bl 0x01027acc`,
+   `b 0x010275fc`). Verified against the binary under emulation (unicorn, every callee stubbed but
+   swv_Matrix4TransformPoint, run as compiled): 7,500 cases in two runs, every call, its arguments, the
+   stores and the result the same, 0 mismatches (one case's log differed only where the host's log took a
+   random word for a stack address). */
 uint32 *swvRenderer_BindCamera(uint8 *renderer,uint8 *camera,const uint32 *cameraToWorld)
 
 {
@@ -25908,7 +25891,7 @@ uint32 *swvRenderer_BindCamera(uint8 *renderer,uint8 *camera,const uint32 *camer
   origin[0] = 0;
   origin[1] = 0;
   origin[2] = 0;
-  FUN_0102c8bc((undefined4 *)position,(undefined4 *)view,(undefined4 *)origin,(undefined4)origin);
+  swv_Matrix4TransformPoint(position,view,origin);
   *(uint32 *)(renderer + 0xad8) = position[0];
   *(uint32 *)(renderer + 0xadc) = position[1];
   *(uint32 *)(renderer + 0xae0) = position[2];
@@ -27911,7 +27894,7 @@ void FUN_01022bfc(int *param_1,undefined4 param_2)
 {
   int iVar1;
   
-  iVar1 = FUN_0102cb6c(param_1[8] + 0xc);
+  iVar1 = swv_Vec3Differs((const uint32 *)(param_1[8] + 0xc),(const uint32 *)param_2);
   if (iVar1 == 0) {
     return;
   }
@@ -28752,7 +28735,7 @@ void FUN_010239a4(int *param_1,undefined4 param_2)
 {
   int iVar1;
   
-  iVar1 = FUN_0102cb6c(param_1[8]);
+  iVar1 = swv_Vec3Differs((const uint32 *)param_1[8],(const uint32 *)param_2);
   if (iVar1 == 0) {
     return;
   }
@@ -30003,49 +29986,33 @@ void swvFixedMatrix_TransformShort2(const int32 *matrix,const int16 *vertex,int3
     *w = (((b * matrix[7] + a * matrix[3]) >> shift) + matrix[0xf]) >> matrix[0x11];
 }
 
-/* ==== 0x01024EAC  (file offset 0x24EAC)  FUN_01024eac ================================================ */
-void FUN_01024eac(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,undefined4 *param_4)
+/* ==== 0x01024EAC  (file offset 0x24EAC)  swv_Matrix4TransformPointW ================================== */
+/* GUESS: name. Transforms the point (three floats, w taken as 1.0) by the float 4x4 matrix (column-major,
+   as in swv_Matrix4TransformVector4) with all four rows: result's x, y, z = matrix[i] * point[0] +
+   matrix[4 + i] * point[1] + matrix[8 + i] * point[2] + matrix[12 + i], and *w the same for row 3 (the
+   homogeneous w, not divided out), through swv_fmul / swv_fadd, whatever the matrix's classification
+   (+0x40). The rows go to a local first (w stored before result), so result may be point. Callers:
+   FUN_01015ce8 (picking, a vertex at a time) and FUN_0101a89c (the renderer's engine vtable +0x30, three
+   calls). Returns nothing (r0 the result). Evidence: 0x01024eac - 0x01025010 (`str r0, [sp, #4]` .. `[sp,
+   #0xc]` zeroed, the rows `ldr r0, [r4, #...]` / `ldr r1, [r5]` / `bl 0x0103f604`, `ldr r1, [r4, #0x30]` /
+   `bl 0x0103eee8`, `str r0, [sl]` row 3, then the copy to r8). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+void swv_Matrix4TransformPointW(uint32 *result,const uint32 *matrix,const uint32 *point,uint32 *w)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  undefined4 *puVar6;
-  undefined4 *puVar7;
-  
-  uVar1 = swv_fmul(*param_2,*param_3);
-  puVar6 = param_3 + 1;
-  uVar2 = swv_fmul(param_2[4],param_3[1]);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  puVar7 = param_3 + 2;
-  uVar2 = swv_fmul(param_2[8],param_3[2]);
-  uVar1 = swv_fadd(uVar2,uVar1);
-  uVar1 = swv_fadd(uVar1,param_2[0xc]);
-  uVar2 = swv_fmul(param_2[1],*param_3);
-  uVar3 = swv_fmul(param_2[5],*puVar6);
-  uVar2 = swv_fadd(uVar3,uVar2);
-  uVar3 = swv_fmul(param_2[9],*puVar7);
-  uVar2 = swv_fadd(uVar3,uVar2);
-  uVar2 = swv_fadd(uVar2,param_2[0xd]);
-  uVar3 = swv_fmul(param_2[2],*param_3);
-  uVar4 = swv_fmul(param_2[6],*puVar6);
-  uVar3 = swv_fadd(uVar4,uVar3);
-  uVar4 = swv_fmul(param_2[10],*puVar7);
-  uVar3 = swv_fadd(uVar4,uVar3);
-  uVar3 = swv_fadd(uVar3,param_2[0xe]);
-  uVar4 = swv_fmul(param_2[3],*param_3);
-  uVar5 = swv_fmul(param_2[7],*puVar6);
-  uVar4 = swv_fadd(uVar5,uVar4);
-  uVar5 = swv_fmul(param_2[0xb],*puVar7);
-  uVar4 = swv_fadd(uVar5,uVar4);
-  uVar4 = swv_fadd(uVar4,param_2[0xf]);
-  *param_4 = uVar4;
-  *param_1 = uVar1;
-  param_1[1] = uVar2;
-  param_1[2] = uVar3;
-  return;
+  uint32 row[4];
+  uint32 sum;
+  int32 i;
+
+  for (i = 0; i < 4; i++) {
+    sum = swv_fmul(matrix[i],point[0]);
+    sum = swv_fadd(swv_fmul(matrix[4 + i],point[1]),sum);
+    sum = swv_fadd(swv_fmul(matrix[8 + i],point[2]),sum);
+    row[i] = swv_fadd(sum,matrix[12 + i]);
+  }
+  *w = row[3];
+  for (i = 0; i < 3; i++)
+    result[i] = row[i];
 }
 
 /* ==== 0x0102501C  (file offset 0x2501C)  swvFixedMatrix_TransformBytes3 ============================== */
@@ -30361,9 +30328,9 @@ undefined8 FUN_010257a8(undefined4 param_1,int param_2,undefined4 param_3,undefi
   iStack_1c = param_2;
   uStack_18 = param_3;
   uStack_14 = param_4;
-  FUN_0102c8bc(&iStack_1c,param_3,param_2 + 0x18);
+  swv_Matrix4TransformPoint(&iStack_1c,param_3,param_2 + 0x18);
   swv_Vec3Copy(param_2 + 0x18,&iStack_1c);
-  FUN_0102c8bc(&iStack_1c,param_3);
+  swv_Matrix4TransformPoint(&iStack_1c,param_3);
   swv_Vec3Copy(param_2 + 0x24,&iStack_1c);
   return CONCAT44(iStack_1c,param_1);
 }
@@ -30495,12 +30462,12 @@ void swvVertexArray_TransformRange(const uint8 *array,int32 first,int32 end,cons
    (IllegalArgumentException; swv_Throw, which does not return) when out has fewer than 4 floats a vertex
    (+0x1c the vertex count) or the array's components (+0x20) are not 2 or 3, as the spec says; then each
    vertex's components (swvVertexArray_GetComponent, z first, 0 for two components, then y, x) made floats
-   (swv_fflt) and, with w 1.0 for W and 0 otherwise, transformed by the matrix (+0xc, FUN_0101471c) into
-   the next 4 floats of out. Evidence: 0x01025a50 - 0x01025b28 (`ldr sb, [r1, #0x1c]` / `cmp r2, sb, lsl
-   #2` / `bllt 0x0102f7e0`, `ldr sl, [r1, #0x20]` / `sub r0, sl, #2` / `cmp r0, #1` / `blhi`, `movne r1,
-   #0x3f800000`, `cmp sl, #2` / `movle r0, #0`, the three `bl 0x0100e490` / `bl 0x0103f500`, `stm sp, {r2,
-   r6}` / `bl 0x0101471c`, `add r6, r6, #0x10`). Verified against the binary under emulation (see
-   swvTransform_TransformVectorValue). */
+   (swv_fflt) and, with w 1.0 for W and 0 otherwise, transformed by the matrix (+0xc,
+   swv_Matrix4TransformVector4) into the next 4 floats of out. Evidence: 0x01025a50 - 0x01025b28 (`ldr sb,
+   [r1, #0x1c]` / `cmp r2, sb, lsl #2` / `bllt 0x0102f7e0`, `ldr sl, [r1, #0x20]` / `sub r0, sl, #2` / `cmp
+   r0, #1` / `blhi`, `movne r1, #0x3f800000`, `cmp sl, #2` / `movle r0, #0`, the three `bl 0x0100e490` /
+   `bl 0x0103f500`, `stm sp, {r2, r6}` / `bl 0x0101471c`, `add r6, r6, #0x10`). Verified against the binary
+   under emulation (see swvTransform_TransformVectorValue). */
 void swvTransform_TransformArrayValue(uint8 *transform,uint8 *vertexArray,int32 outLength,uint32 *out,
                                       int32 w)
 
@@ -30522,7 +30489,7 @@ void swvTransform_TransformArrayValue(uint8 *transform,uint8 *vertexArray,int32 
     z = components <= 2 ? 0 : swv_fflt(swvVertexArray_GetComponent(vertexArray,i,2));
     y = swv_fflt(swvVertexArray_GetComponent(vertexArray,i,1));
     x = swv_fflt(swvVertexArray_GetComponent(vertexArray,i,0));
-    FUN_0101471c((undefined4 *)(transform + 0xc),x,y,z,vertexW,(undefined4 *)out);
+    swv_Matrix4TransformVector4((const uint32 *)(transform + 0xc),x,y,z,vertexW,out);
     out += 4;
   }
 }
@@ -30531,12 +30498,12 @@ void swvTransform_TransformArrayValue(uint8 *transform,uint8 *vertexArray,int32 
 /* JSR-184 1.1, Transform.transform(float[] vectors), native: error -1301 (IllegalArgumentException;
    swv_Throw, which does not return) for a length not a multiple of 4, as the spec says; then each 4-float
    vector, its floats checked by swv_CheckFloat (error -1001 for a denormal, infinite or NaN float; w
-   first), transformed in place by the matrix (+0xc, FUN_0101471c). Evidence: 0x01025b30 - 0x01025b9c (`tst
-   r1, #3` / `blne 0x0102f7e0`, the `asr` / `add` / `asr #2` count, the four `bl 0x0102ed04` from `[r4,
-   #0xc]` down, `bl 0x0101471c`, `add r4, r4, #0x10`). Verified with the twelve Transform slots and the
-   five other natives against the binary under emulation (unicorn, every callee stubbed but swv_fcmp_a,
-   error frames entered and failed): 12,000 cases, every call, its arguments, the stores and the result the
-   same, 0 mismatches. */
+   first), transformed in place by the matrix (+0xc, swv_Matrix4TransformVector4). Evidence: 0x01025b30 -
+   0x01025b9c (`tst r1, #3` / `blne 0x0102f7e0`, the `asr` / `add` / `asr #2` count, the four `bl
+   0x0102ed04` from `[r4, #0xc]` down, `bl 0x0101471c`, `add r4, r4, #0x10`). Verified with the twelve
+   Transform slots and the five other natives against the binary under emulation (unicorn, every callee
+   stubbed but swv_fcmp_a, error frames entered and failed): 12,000 cases, every call, its arguments, the
+   stores and the result the same, 0 mismatches. */
 void swvTransform_TransformVectorValue(uint8 *transform,int32 length,uint32 *vectors)
 
 {
@@ -30553,7 +30520,7 @@ void swvTransform_TransformVectorValue(uint8 *transform,int32 length,uint32 *vec
     z = swv_CheckFloat(vectors[2]);
     y = swv_CheckFloat(vectors[1]);
     x = swv_CheckFloat(vectors[0]);
-    FUN_0101471c((undefined4 *)(transform + 0xc),x,y,z,w,(undefined4 *)vectors);
+    swv_Matrix4TransformVector4((const uint32 *)(transform + 0xc),x,y,z,w,vectors);
     vectors += 4;
   }
 }
@@ -37603,80 +37570,53 @@ int64 swv_Vec3DotFixed(const int32 *left,const int32 *right)
   return result;
 }
 
-/* ==== 0x0102C8BC  (file offset 0x2C8BC)  FUN_0102c8bc ================================================ */
-void FUN_0102c8bc(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,undefined4 param_4)
+/* ==== 0x0102C8BC  (file offset 0x2C8BC)  swv_Matrix4TransformPoint =================================== */
+/* GUESS: name. Transforms the point (three floats, w taken as 1.0) by the float 4x4 matrix (column-major,
+   as in swv_Matrix4TransformVector4) by the shortest path its classification (+0x40, swv_Matrix4Classify)
+   allows, ignoring the projective row: 0x13 (translation only) point + matrix[12 .. 14] (swv_fadd); 0xf (a
+   scale) point[i] * matrix[i * 5] (swv_fmul); 0x20 or 0x3f (the identity) the point as it is; 7 (no
+   translation) the 3x3 part, row i matrix[i] * point[0] + matrix[4 + i] * point[1] + matrix[8 + i] *
+   point[2]; anything else (1, 3, ...) that plus matrix[12 + i]. The result goes to a local first, so
+   result may be point. Callers: FUN_010257a8 (the pick ray's two points), swvRenderer_BindCamera (the
+   camera's position: the view matrix times the origin), swvSkinnedMesh_SkinnedBuffer, FUN_010166a4
+   (picking, twice) and FUN_0101a89c (the renderer's engine vtable +0x30, three calls). Returns nothing (r0
+   the result's z). Evidence: 0x0102c8bc - 0x0102cb50 (`ldr r0, [r1, #0x40]`, `cmp r0, #0x13` / `beq` /
+   `bgt`, `cmp r0, #3`, `cmp r0, #7`, `cmp r0, #0xf`, `cmp r0, #0x20` / `cmpne r0, #0x3f`, each case into
+   sp .. sp + 8, then `str r0, [r6]` .. `[r6, #8]`). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
+void swv_Matrix4TransformPoint(uint32 *result,const uint32 *matrix,const uint32 *point)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  
-  iVar1 = param_2[0x10];
-  if (iVar1 == 0x13) {
-    uVar2 = swv_fadd(*param_3,param_2[0xc]);
-    uVar3 = swv_fadd(param_3[1],param_2[0xd]);
-    uVar4 = swv_fadd(param_3[2],param_2[0xe]);
-    goto LAB_0102cb34;
+  uint32 transformed[3];
+  uint32 sum;
+  int32 i;
+
+  for (i = 0; i < 3; i++)
+    transformed[i] = 0;
+  if (matrix[16] == 0x13) {
+    for (i = 0; i < 3; i++)
+      transformed[i] = swv_fadd(point[i],matrix[12 + i]);
   }
-  if (iVar1 < 0x14) {
-    if (iVar1 != 3) {
-      if (iVar1 == 7) {
-        uVar2 = swv_fmul(*param_3,*param_2);
-        uVar3 = swv_fmul(param_3[1],param_2[4]);
-        uVar2 = swv_fadd(uVar3,uVar2);
-        uVar3 = swv_fmul(param_3[2],param_2[8]);
-        uVar2 = swv_fadd(uVar3,uVar2);
-        uVar3 = swv_fmul(*param_3,param_2[1]);
-        uVar4 = swv_fmul(param_3[1],param_2[5]);
-        uVar3 = swv_fadd(uVar4,uVar3);
-        uVar4 = swv_fmul(param_3[2],param_2[9]);
-        uVar3 = swv_fadd(uVar4,uVar3);
-        uVar4 = swv_fmul(*param_3,param_2[2]);
-        uVar5 = swv_fmul(param_3[1],param_2[6]);
-        uVar4 = swv_fadd(uVar5,uVar4);
-        uVar5 = swv_fmul(param_3[2],param_2[10]);
-        uVar4 = swv_fadd(uVar5,uVar4);
-        goto LAB_0102cb34;
-      }
-      if (iVar1 == 0xf) {
-        uVar2 = swv_fmul(*param_3,*param_2);
-        uVar3 = swv_fmul(param_3[1],param_2[5]);
-        uVar4 = swv_fmul(param_3[2],param_2[10]);
-        goto LAB_0102cb34;
-      }
+  else if (matrix[16] == 0xf) {
+    for (i = 0; i < 3; i++)
+      transformed[i] = swv_fmul(point[i],matrix[i * 5]);
+  }
+  else if (matrix[16] == 0x20 || matrix[16] == 0x3f) {
+    for (i = 0; i < 3; i++)
+      transformed[i] = point[i];
+  }
+  else {
+    for (i = 0; i < 3; i++) {
+      sum = swv_fmul(point[0],matrix[i]);
+      sum = swv_fadd(swv_fmul(point[1],matrix[4 + i]),sum);
+      sum = swv_fadd(swv_fmul(point[2],matrix[8 + i]),sum);
+      if (matrix[16] != 7)
+        sum = swv_fadd(sum,matrix[12 + i]);
+      transformed[i] = sum;
     }
   }
-  else if (iVar1 == 0x20 || iVar1 == 0x3f) {
-    uVar2 = *param_3;
-    uVar3 = param_3[1];
-    uVar4 = param_3[2];
-    goto LAB_0102cb34;
-  }
-  uVar2 = swv_fmul(*param_3,*param_2);
-  uVar3 = swv_fmul(param_3[1],param_2[4]);
-  uVar2 = swv_fadd(uVar3,uVar2);
-  uVar3 = swv_fmul(param_3[2],param_2[8]);
-  uVar2 = swv_fadd(uVar3,uVar2);
-  uVar2 = swv_fadd(uVar2,param_2[0xc]);
-  uVar3 = swv_fmul(*param_3,param_2[1]);
-  uVar4 = swv_fmul(param_3[1],param_2[5]);
-  uVar3 = swv_fadd(uVar4,uVar3);
-  uVar4 = swv_fmul(param_3[2],param_2[9]);
-  uVar3 = swv_fadd(uVar4,uVar3);
-  uVar3 = swv_fadd(uVar3,param_2[0xd]);
-  uVar4 = swv_fmul(*param_3,param_2[2]);
-  uVar5 = swv_fmul(param_3[1],param_2[6]);
-  uVar4 = swv_fadd(uVar5,uVar4);
-  uVar5 = swv_fmul(param_3[2],param_2[10]);
-  uVar4 = swv_fadd(uVar5,uVar4);
-  uVar4 = swv_fadd(uVar4,param_2[0xe]);
-LAB_0102cb34:
-  *param_1 = uVar2;
-  param_1[1] = uVar3;
-  param_1[2] = uVar4;
-  return;
+  for (i = 0; i < 3; i++)
+    result[i] = transformed[i];
 }
 
 /* ==== 0x0102CB54  (file offset 0x2CB54)  swv_NewArray ================================================ */
@@ -37694,30 +37634,30 @@ void *swv_NewArray(uint32 size)
   return block;
 }
 
-/* ==== 0x0102CB6C  (file offset 0x2CB6C)  FUN_0102cb6c ================================================ */
-undefined4 FUN_0102cb6c(undefined4 *param_1,undefined4 *param_2)
+/* ==== 0x0102CB6C  (file offset 0x2CB6C)  swv_Vec3Differs ============================================= */
+/* GUESS: name. Whether the float vectors a and b (three floats each) differ: 1 when any |a[i] - b[i]|
+   (swv_frsb, the sign bit cleared) is beyond the epsilon WORD_HEXADECIMAL_377BA882 (about 1.5e-5, as in
+   swv_Matrix4Classify), else 0; each test through swv_fcmp_b and `bhi`, so a NaN difference counts as no
+   difference; it stops at the first. Its callers are the Transformable setters at 0x01022bfc and
+   0x010239a4 (the component +0x20's +0xc and +0, given the new value), which do nothing when it gives 0.
+   Ghidra had dropped b at both. Evidence: 0x0102cb6c - 0x0102cbd8 (`ldr r6, [pc, #0x54]` the epsilon at
+   0x0102cbdc, `ldr r1, [r4]` / `ldr r0, [r5]` / `bl 0x0103f030`, `bic r0, r0, #0x80000000` / `bl
+   0x0103f534` / `bhi`, `movls r0, #0`, `mov r0, #1`). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 swv_Vec3Differs(const uint32 *a,const uint32 *b)
 
 {
-  undefined4 uVar1;
-  uint uVar2;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  
-  uVar1 = WORD_HEXADECIMAL_377BA882;
-  uVar2 = swv_frsb(*param_2,*param_1);
-  swv_fcmp_b(uVar2 & 0x7fffffff,uVar1);
-  if (!(bool)in_CY || (bool)in_ZR) {
-    uVar2 = swv_frsb(param_2[1],param_1[1]);
-    swv_fcmp_b(uVar2 & 0x7fffffff,uVar1);
-    if (!(bool)in_CY || (bool)in_ZR) {
-      uVar2 = swv_frsb(param_2[2],param_1[2]);
-      swv_fcmp_b(uVar2 & 0x7fffffff,uVar1);
-      if (!(bool)in_CY || (bool)in_ZR) {
-        return 0;
-      }
-    }
+  uint32 epsilon = WORD_HEXADECIMAL_377BA882;
+  uint32 difference;
+  int32 i;
+
+  for (i = 0; i < 3; i++) {
+    difference = swv_frsb(b[i],a[i]) & 0x7fffffff;
+    swv_fcmp_b(difference,epsilon);
+    if (difference <= 0x7f800000 && difference > epsilon)
+      return 1;
   }
-  return 1;
+  return 0;
 }
 
 /* ==== 0x0102CBE0  (file offset 0x2CBE0)  swv_New_2 =================================================== */
