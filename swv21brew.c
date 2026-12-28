@@ -4138,7 +4138,7 @@ void swvRenderer_ClearBackground(uint8 *renderer,uint8 *background,uint8 *camera
             if (xEnd < right)
               swv_FillRect(*(uint8 **)(renderer + 8),xEnd,y,right - xEnd,height,(uint16)rgb,
                            (uint8)alphaByte);
-            swvRaster_SetImageTexture(*(int *)(renderer + 8),(int *)image);
+            swvRaster_SetImageTexture(*(uint8 **)(renderer + 8),image);
             swvRaster_DrawBackgroundImage(*(uint8 **)(renderer + 8),x,y,width,height,u,v,du,dv);
           }
           else
@@ -18534,13 +18534,13 @@ int32 swvM3GReader_ReadExternalReferenceObject(uint8 *reader)
    (+4) viewport origin (+0x58 / +0x5c) * 16 (28.4); the Graphics3D's clipped viewport made first when it
    is stale (+0x7c, swvGraphics3D_ClipViewport); z: (the renderer's depth scale +0xfc >> 3) * ((z + 1.0) >>
    2) + the depth offset +0x100, clamped to 0 .. 0xfffffff (28 bits); +0x28 (the first unit's q) set to
-   1.0. Callers: swvRenderer_DrawSprite3D (the Sprite3D and Background quads). Returns nothing: the
-   binary's r0 is a leftover (0x10000). Evidence: 0x01017dc4 - 0x01017eb0 (`add r5, r0, #0x10000` / `rsb
-   r6, r0, #0x10000`, `cmp r5, #0x800000` / `movgt`, `cmn` / `movlt r5, =0xff800000`, `ldr r0, [r8, #0x7c]`
-   / `blne 0x01026548`, `smull r0, r1, r5, r1` / `mov r0, r1`, `ldr r1, [r8, #0x58]!` / `add r0, r0, r1,
-   lsl #4`, `asr r0, r0, #2` / `asr r1, r1, #3` / `mul`, `cmp r0, #0x10000000` / `mvnge r0, #0xf0000000`,
-   `movlt r0, #0`, `mov r0, #0x10000` / `str r0, [r4, #0x28]`). Verified against the binary under emulation
-   (unicorn, callees stubbed): 3,000 cases, the same. */
+   1.0. Callers: swvRenderer_DrawSprite3D (a Sprite3D quad's origin, and its corners when scaled). Returns
+   nothing: the binary's r0 is a leftover (0x10000). Evidence: 0x01017dc4 - 0x01017eb0 (`add r5, r0,
+   #0x10000` / `rsb r6, r0, #0x10000`, `cmp r5, #0x800000` / `movgt`, `cmn` / `movlt r5, =0xff800000`, `ldr
+   r0, [r8, #0x7c]` / `blne 0x01026548`, `smull r0, r1, r5, r1` / `mov r0, r1`, `ldr r1, [r8, #0x58]!` /
+   `add r0, r0, r1, lsl #4`, `asr r0, r0, #2` / `asr r1, r1, #3` / `mul`, `cmp r0, #0x10000000` / `mvnge
+   r0, #0xf0000000`, `movlt r0, #0`, `mov r0, #0x10000` / `str r0, [r4, #0x28]`). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void swvRenderer_WindowVertex(const uint8 *renderer,int32 *raster,const int32 *vector)
 
 {
@@ -20600,7 +20600,7 @@ void swvRenderer_DrawSprite3D(uint8 *renderer,uint8 *sprite)
   else
     swvRaster_SetCompositingMode(*(uint8 **)(renderer + 8),*(uint8 **)(renderer + 0x9a8));
   *(int32 *)(renderer + 0x354) = 0xc9;
-  swvRaster_SetImageTexture(*(int *)(renderer + 8),(int *)image);
+  swvRaster_SetImageTexture(*(uint8 **)(renderer + 8),image);
   swv_Matrix4Copy(matrix,renderer + 0x68);
   swv_Matrix4PostMultiply(matrix,swvNode_WorldMatrix(sprite));
   if ((swv_fcmp_a(matrix[15],0x3f800000), FLOAT_EQ(matrix[15],0x3f800000))) {
@@ -26469,95 +26469,75 @@ void swvLight_SetSpotExponentValue(uint8 *light,uint32 exponent)
 }
 
 /* ==== 0x0102329C  (file offset 0x2329C)  swvRaster_SetImageTexture =================================== */
-/* GUESS: name (not yet rewritten). Loads the image param_2 into the raster's texture unit 0 (+0x158) and
-   turns unit 1 off (+0x18c 0x5f, its +0x1b4 .. +0x1bc 0): +0x26c 1 (textured; 0 and flag 4 cleared for a
-   NULL image, though the image's vtable is called anyway), +0x174 / +0x178 the width and height (the
-   image's vtable +0x24 / +0x28), +0x16c / +0x170 their log2 (both -1 unless both are powers of two), then
-   without a palette (+0x2c -1, or the data +0x20 + +0x2c 0) +0x188 0 and +0x180 the pixels (vtable +0x30),
-   with one +0x188 the indices (vtable +0x30) and +0x180 the palette (+0x20 + +0x2c); +0x184 the alpha
-   plane (swvImage2D_AlphaPlane), +0x15c REPLACE (0xe4), +0x158 the format (+0x40), +0x17c 0, and the
-   template flags +0x28c | 0xc (4 textured, 8). Callers: the Background clear swvRenderer_ClearBackground
-   (for swvRaster_DrawBackgroundImage) and the renderer's vtable +0x30 swvRenderer_DrawSprite3D. */
-void swvRaster_SetImageTexture(int param_1,int *param_2)
+/* GUESS: name. Loads the image (an Image2D) into texture unit 0 of the raster (swv_types.h, the raster:
+   unit 0 at +0x158, 0x34 bytes) and turns unit 1 off (+0x18c 0x5f, its +0x1b4 .. +0x1bc 0), the sibling
+   of swvRaster_SetTexture for a bare image: +0x26c 1 (one unit in use; 0, and flag 4 cleared from the
+   template +0x28c, for a NULL image, though the image's vtable is called anyway), +0x174 / +0x178 the
+   width and height (its engine vtable +0x24 / +0x28), +0x16c / +0x170 their log2 (both -1 unless both are
+   powers of two), without a palette (+0x2c -1, or the data +0x20 + +0x2c 0) +0x188 0 and +0x180 the
+   pixels (vtable +0x30), with one +0x188 the indices (vtable +0x30) and +0x180 the palette; +0x184 the
+   alpha plane (swvImage2D_AlphaPlane), +0x15c REPLACE (0xe4), +0x158 the format (+0x40, as it is, where
+   swvRaster_SetTexture asks swvImage2D_StorageFormat), +0x17c 0 (no clamping), and the template flags
+   +0x28c | 0xc (4 textured, 8 GUESS: affine). Callers: the Background clear swvRenderer_ClearBackground
+   (for swvRaster_DrawBackgroundImage) and the renderer's vtable +0x30 swvRenderer_DrawSprite3D. Returns
+   nothing. Evidence: 0x0102329c - 0x0102341c (`mov r0, #0x5f` / `str r0, [r6, #0x18c]`, `str r8, [r6,
+   #0x1b4]` .. `#0x1bc]`, `str sb, [r6, #0x26c]`, `cmp r5, #0` / `bic r0, r0, #4`, the `blx` at +0x24 /
+   +0x28 / +0x30, the log2 loops `asr r1, r1, #1`, `cmp r7, sb, lsl r1` / `cmpeq r0, sb, lsl r1`, `cmn r0,
+   #1` / `adds r0, r1, r0`, `bl 0x01011bb4`, `mov r0, #0xe4`, `ldr r0, [r5, #0x40]`,
+   `orr r0, r0, #0xc`). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases, the same. */
+void swvRaster_SetImageTexture(uint8 *raster,uint8 *image)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  int iVar4;
-  uint uVar5;
-  bool bVar6;
-  
-  *(undefined4 *)(param_1 + 0x18c) = 0x5f;
-  *(undefined4 *)(param_1 + 0x1b4) = 0;
-  *(undefined4 *)(param_1 + 0x1b8) = 0;
-  *(undefined4 *)(param_1 + 0x1bc) = 0;
-  *(undefined4 *)(param_1 + 0x26c) = 1;
-  if (param_2 == (int *)0x0) {
-    *(undefined4 *)(param_1 + 0x26c) = 0;
-    *(uint *)(param_1 + 0x28c) = *(uint *)(param_1 + 0x28c) & 0xfffffffb;
+  uint8 *state = raster + 0x158;
+  int32 vtable;
+  int32 width;
+  int32 height;
+  int32 palette;
+  int32 i;
+
+  *(int32 *)(raster + 0x18c) = 0x5f;
+  *(int32 *)(raster + 0x1b4) = 0;
+  *(int32 *)(raster + 0x1b8) = 0;
+  *(int32 *)(raster + 0x1bc) = 0;
+  *(int32 *)(raster + 0x26c) = 1;
+  if (image == NULL) {
+    *(int32 *)(raster + 0x26c) = 0;
+    *(uint32 *)(raster + 0x28c) &= ~(uint32)4;
   }
-  /* engine virtual call, slot +0x24: by the object's class, from the static engine vtables: the Node
-     classes' (Group, World, Mesh, SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D) 0x01021ea8,
-     Texture2D's 0x01021e94, Image2D's and DepthImage's swvImage2D_Width, ProceduralImage's
-     swvProceduralImage_Width, the getType of Material, Appearance, Background, PolygonMode, VertexArray,
-     VertexBuffer, AnimationTrack, CompositingMode, KeyframeSequence, TriangleStripArray,
-     AnimationController, Fog; the renderer's (0x01002398) swvRenderer_RenderNode, the M3G reader's
-     (0x01002410) swvM3GReader_HasExternalReferences */
-  iVar1 = (*(code *)(*(int *)(*param_2 + 0x24) + *param_2))(param_2);
-  /* engine virtual call, slot +0x28: by the object's class, from the static engine vtables: the Node
-     classes' SetScope (swvNode_SetScopeValue, the Light's swvLight_SetScopeValue), Image2D's and
-     DepthImage's swvImage2D_Height, ProceduralImage's swvProceduralImage_Height, Texture2D's
-     swvTexture2D_GetType; the renderer's (0x01002398) swvRenderer_RenderWorld */
-  iVar2 = (*(code *)(*(int *)(*param_2 + 0x28) + *param_2))(param_2);
-  *(int *)(param_1 + 0x174) = iVar1;
-  *(undefined4 *)(param_1 + 0x16c) = 0;
-  for (iVar4 = iVar1; 1 < iVar4; iVar4 = iVar4 >> 1) {
-    *(int *)(param_1 + 0x16c) = *(int *)(param_1 + 0x16c) + 1;
+  vtable = *(int32 *)image;
+  width = (*(code *)(*(int32 *)(vtable + 0x24) + vtable))(image);
+  vtable = *(int32 *)image;
+  height = (*(code *)(*(int32 *)(vtable + 0x28) + vtable))(image);
+  *(int32 *)(state + 0x1c) = width;
+  *(int32 *)(state + 0x14) = 0;
+  for (i = width; i > 1; i >>= 1)
+    (*(int32 *)(state + 0x14))++;
+  *(int32 *)(state + 0x20) = height;
+  *(int32 *)(state + 0x18) = 0;
+  for (i = height; i > 1; i >>= 1)
+    (*(int32 *)(state + 0x18))++;
+  if (width != (int32)((uint32)1 << *(int32 *)(state + 0x14))
+      || height != (int32)((uint32)1 << *(int32 *)(state + 0x18))) {
+    *(int32 *)(state + 0x14) = -1;
+    *(int32 *)(state + 0x18) = -1;
   }
-  *(int *)(param_1 + 0x178) = iVar2;
-  *(undefined4 *)(param_1 + 0x170) = 0;
-  for (iVar4 = iVar2; 1 < iVar4; iVar4 = iVar4 >> 1) {
-    *(int *)(param_1 + 0x170) = *(int *)(param_1 + 0x170) + 1;
-  }
-  uVar5 = *(uint *)(param_1 + 0x16c);
-  bVar6 = iVar1 == 1 << (uVar5 & 0xff);
-  if (bVar6) {
-    uVar5 = *(uint *)(param_1 + 0x170);
-  }
-  if (!bVar6 || iVar2 != 1 << (uVar5 & 0xff)) {
-    *(undefined4 *)(param_1 + 0x16c) = 0xffffffff;
-    *(undefined4 *)(param_1 + 0x170) = 0xffffffff;
-  }
-  if ((param_2[0xb] == -1) || (param_2[8] + param_2[0xb] == 0)) {
-    *(undefined4 *)(param_1 + 0x188) = 0;
-    /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables: Image2D's
-       and DepthImage's swvImage2D_Indices, ProceduralImage's swvProceduralImage_Indices, the getType of
-       Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398) swvRenderer_DrawSprite3D */
-    uVar3 = (*(code *)(*(int *)(*param_2 + 0x30) + *param_2))(param_2);
-    *(undefined4 *)(param_1 + 0x180) = uVar3;
+  palette = *(int32 *)(image + 0x2c);
+  vtable = *(int32 *)image;
+  if (palette == -1 || *(int32 *)(image + 0x20) + palette == 0) {
+    *(int32 *)(state + 0x30) = 0;
+    *(int32 *)(state + 0x28) = (*(code *)(*(int32 *)(vtable + 0x30) + vtable))(image);
   }
   else {
-    /* engine virtual call, slot +0x30: by the object's class, from the static engine vtables: Image2D's
-       and DepthImage's swvImage2D_Indices, ProceduralImage's swvProceduralImage_Indices, the getType of
-       Mesh, SkinnedMesh and MorphingMesh; the renderer's (0x01002398) swvRenderer_DrawSprite3D */
-    uVar3 = (*(code *)(*(int *)(*param_2 + 0x30) + *param_2))(param_2);
-    *(undefined4 *)(param_1 + 0x188) = uVar3;
-    if (param_2[0xb] == -1) {
-      iVar4 = 0;
-    }
-    else {
-      iVar4 = param_2[8] + param_2[0xb];
-    }
-    *(int *)(param_1 + 0x180) = iVar4;
+    *(int32 *)(state + 0x30) = (*(code *)(*(int32 *)(vtable + 0x30) + vtable))(image);
+    palette = *(int32 *)(image + 0x2c);
+    *(int32 *)(state + 0x28) = palette != -1 ? *(int32 *)(image + 0x20) + palette : 0;
   }
-  uVar3 = (int)swvImage2D_AlphaPlane((uint8 *)param_2);
-  *(undefined4 *)(param_1 + 0x184) = uVar3;
-  *(undefined4 *)(param_1 + 0x15c) = 0xe4;
-  *(int *)(param_1 + 0x158) = param_2[0x10];
-  *(undefined4 *)(param_1 + 0x17c) = 0;
-  *(uint *)(param_1 + 0x28c) = *(uint *)(param_1 + 0x28c) | 0xc;
-  return;
+  *(uint8 **)(state + 0x2c) = swvImage2D_AlphaPlane(image);
+  *(int32 *)(state + 4) = 0xe4;
+  *(int32 *)state = *(int32 *)(image + 0x40);
+  *(int32 *)(state + 0x24) = 0;
+  *(uint32 *)(raster + 0x28c) |= 0xc;
 }
 
 /* ==== 0x01023420  (file offset 0x23420)  swvArray_Reserve ============================================ */
@@ -36012,7 +35992,7 @@ void swv_InitVtbl_AnimationController(void **pVtbl)
                        BREW vtable (0x6c bytes = 27 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 1 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names not yet identified. */
-  swv_InitVtbl_Object3D();
+  swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x12] = (void *)(ADDRESS_OF_swvAnimationController_GetWeight_OFFSET + 0x102cefc);
   pVtbl[0x13] = (void *)(ADDRESS_OF_swvAnimationController_SetWeight_OFFSET + 0x102cf08);
   pVtbl[0x14] = (void *)(ADDRESS_OF_swvAnimationController_GetActiveIntervalStart_OFFSET + 0x102cf14);
@@ -38129,7 +38109,7 @@ void swv_InitVtbl_Fog(void **pVtbl)
                        table. Slots 18 - 26 (pVtbl[0x12] - [0x1a]): the JSR-184 1.1 Fog accessors, get /
                        set of the colour, density and mode, get of the near and far distances, setLinear
                        (swvFog_GetColor .. swvFog_SetLinear; the setters check as the spec). */
-  swv_InitVtbl_Object3D();
+  swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x12] = (void *)(ADDRESS_OF_swvFog_GetColor_OFFSET + 0x102ead4);
   pVtbl[0x13] = (void *)(ADDRESS_OF_swvFog_SetColor_OFFSET + 0x102eae0);
   pVtbl[0x14] = (void *)(ADDRESS_OF_swvFog_GetDensity_OFFSET + 0x102eaec);
@@ -40139,7 +40119,7 @@ void swv_InitVtbl_Image2D(void **pVtbl)
                        swvImage2D_InitEmptyEx, swvImage2D_GetFormat,
                        swvImage2D_GetWidth, swvImage2D_GetHeight, swvImage2D_GetPixels,
                        swvImage2D_GetPalette, swvImage2D_GetAlphaPlane, swvImage2D_IsMutable. */
-  swv_InitVtbl_Object3D();
+  swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x12] = (void *)(ADDRESS_OF_swvImage2D_InitFromPixels_OFFSET + 0x1030b9c);
   pVtbl[0x13] = (void *)(ADDRESS_OF_swvImage2D_InitFromPalette_OFFSET + 0x1030ba8);
   pVtbl[0x14] = (void *)(ADDRESS_OF_swvImage2D_InitEmpty_OFFSET + 0x1030bb4);
@@ -41783,7 +41763,7 @@ void swv_InitVtbl_KeyframeSequence(void **pVtbl)
                        (swvKeyframeSequence_GetDuration), slot 21 getRepeatMode
                        (swvKeyframeSequence_GetRepeatMode), the others the constructor and the
                        setters (kh_types.h SwerveKeyframeSequenceVtbl). */
-  swv_InitVtbl_Object3D();
+  swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x12] = (void *)(ADDRESS_OF_swvKeyframeSequence_Init_OFFSET + 0x1032b08);
   pVtbl[0x13] = (void *)(ADDRESS_OF_swvKeyframeSequence_GetDuration_OFFSET + 0x1032b14);
   pVtbl[0x14] = (void *)(ADDRESS_OF_swvKeyframeSequence_SetDuration_OFFSET + 0x1032b20);
@@ -42866,7 +42846,7 @@ void swv_InitVtbl_Material(void **pVtbl)
                        (0x60 bytes = 24 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 13 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names not yet identified. */
-  swv_InitVtbl_Object3D();
+  swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x12] = (void *)(ADDRESS_OF_swvMaterial_GetShininess_OFFSET + 0x1033adc);
   pVtbl[0x13] = (void *)(ADDRESS_OF_swvMaterial_SetShininess_OFFSET + 0x1033ae8);
   pVtbl[0x14] = (void *)(ADDRESS_OF_swvMaterial_IsVertexColorTrackingEnabled_OFFSET + 0x1033af4);
@@ -46869,7 +46849,7 @@ void swv_InitVtbl_PolygonMode(void **pVtbl)
                        vtable (0x70 bytes = 28 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 8 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names not yet identified. */
-  swv_InitVtbl_Object3D();
+  swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x12] = (void *)(ADDRESS_OF_swvPolygonMode_GetCulling_OFFSET + 0x1038018);
   pVtbl[0x13] = (void *)(ADDRESS_OF_swvPolygonMode_SetCulling_OFFSET + 0x1038024);
   pVtbl[0x14] = (void *)(ADDRESS_OF_swvPolygonMode_GetShading_OFFSET + 0x1038030);
@@ -51236,7 +51216,7 @@ void swv_InitVtbl_TriangleStripArray(void **pVtbl)
                        swv_WrapObject for internal object type 11 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slots 18 and 19 are the two constructors
                        (kh_types.h SwerveTriangleStripArrayVtbl). */
-  thunk_swv_InitVtbl_Object3D();
+  thunk_swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x12] = (void *)(ADDRESS_OF_swvTriangleStripArray_InitImplicit_OFFSET + 0x103c894);
   pVtbl[0x13] = (void *)(ADDRESS_OF_swvTriangleStripArray_InitExplicit_OFFSET + 0x103c8a0);
   return;
@@ -51353,7 +51333,7 @@ void swv_InitVtbl_VertexArray(void **pVtbl)
                        vtable (0x54 bytes = 21 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 20 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names not yet identified. */
-  swv_InitVtbl_Object3D();
+  swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x12] = (void *)(ADDRESS_OF_swvVertexArray_Init_OFFSET + 0x103ca3c);
   pVtbl[0x13] = (void *)(ADDRESS_OF_swvVertexArray_SetShortsOFFSET + 0x103ca48);
   pVtbl[0x14] = (void *)(ADDRESS_OF_swvVertexArray_SetBytesOFFSET + 0x103ca54);
@@ -51676,7 +51656,7 @@ void swv_InitVtbl_VertexBuffer(void **pVtbl)
                        vtable (0x74 bytes = 29 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 21 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names not yet identified. */
-  swv_InitVtbl_Object3D();
+  swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x12] = (void *)(ADDRESS_OF_swvVertexBuffer_GetNormals_OFFSET + 0x103cec8);
   pVtbl[0x13] = (void *)(ADDRESS_OF_swvVertexBuffer_SetNormals_OFFSET + 0x103ced4);
   pVtbl[0x14] = (void *)(ADDRESS_OF_swvVertexBuffer_GetColors_OFFSET + 0x103cee0);

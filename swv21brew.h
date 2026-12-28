@@ -918,7 +918,7 @@ void swvSkinnedMesh_SetSkeleton(uint8 *mesh,uint8 *skeleton);   /* 0x010231C4 GU
 void swvAnimationController_SetSpeedValue(uint8 *controller,uint32 speed,int32 worldTime);   /* 0x01023244 JSR-184 1.1, see swv21brew.c */
 void swvLight_SetSpotAngleValue(uint8 *light,uint32 angle);   /* 0x0102327C JSR-184 1.1, see swv21brew.c */
 void swvLight_SetSpotExponentValue(uint8 *light,uint32 exponent);   /* 0x0102328C JSR-184 1.1, see swv21brew.c */
-void swvRaster_SetImageTexture(int param_1,int *param_2);   /* 0x0102329C GUESS: name, see swv21brew.c */
+void swvRaster_SetImageTexture(uint8 *raster,uint8 *image);   /* 0x0102329C GUESS: name, see swv21brew.c */
 void swvArray_Reserve(uint8 *array,int32 capacity,int32 count);   /* 0x01023420 GUESS: name, see swv21brew.c */
 int32 swvRendererLight_Prepare(uint8 *light,const uint8 *material,uint32 mode,uint32 scope,int32 *ambient);   /* 0x010234BC GUESS: name, see swv21brew.c */
 void swvVertexBuffer_SetTexCoordsValue(uint8 *buffer,uint32 index,uint8 *texCoords,uint32 scale,int32 length,const uint32 *bias);   /* 0x0102358C JSR-184 1.1, see swv21brew.c */
