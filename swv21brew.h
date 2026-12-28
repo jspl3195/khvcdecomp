@@ -693,7 +693,7 @@ void swvProceduralImage_SetPoint(uint8 *image,int32 curve,int32 index,uint32 x,u
 void swvDoublewordArray_Insert(uint8 *array,int32 index,const uint32 *value);   /* 0x01013290 GUESS: name, see swv21brew.c */
 void swvAnimationTrackArray_Insert(uint8 *array,int32 index,const uint32 *value);   /* 0x01013368 GUESS: name, see swv21brew.c */
 int32 swv_RectIntersect(SwvRect *rect,const SwvRect *clip);   /* 0x01013440 GUESS: name, see swv21brew.c */
-undefined4 FUN_010134ec(undefined4 *param_1);
+int32 swv_Matrix4InverseTranspose(uint32 *matrix);   /* 0x010134EC GUESS: name, see swv21brew.c */
 int32 swvTransform_InvertValue(uint8 *transform);   /* 0x01013744 JSR-184 1.1, see swv21brew.c */
 int32 swvAnimationController_IsActive(const uint8 *controller,int32 worldTime);   /* 0x01013A80 GUESS: name, see swv21brew.c */
 int32 swvNode_IsAncestorOf(const uint8 *ancestor,const uint8 *node);   /* 0x01013AB0 GUESS: name, see swv21brew.c */
@@ -879,7 +879,7 @@ void swvFog_SetLinearValue(uint8 *fog,uint32 nearDistance,uint32 farDistance);  
 void swvAppearance_SetMaterialValue(uint8 *appearance,uint8 *material);   /* 0x01021E64 GUESS: name, see swv21brew.c */
 void swvLight_SetModeValue(uint8 *light,int32 mode);   /* 0x01021EC8 JSR-184 1.1, see swv21brew.c */
 void swvPolygonMode_SetFlags(uint8 *mode,uint32 value);   /* 0x01021ED8 GUESS: name, see swv21brew.c */
-void FUN_01021f28(int param_1);
+void swvMorphingMesh_BlendDefaultColor(uint8 *mesh);   /* 0x01021F28 GUESS: name, see swv21brew.c */
 void swvVertexBuffer_SetNormalsValue(uint8 *buffer,uint8 *normals);   /* 0x010220B0 JSR-184 1.1, see swv21brew.c */
 void swvTransformable_SetOrientationQuaternion(uint8 *transformable,const uint32 *quaternion);   /* 0x01022140 GUESS: name, see swv21brew.c */
 void swv_ColourFromRGB(int32 *colour,uint32 argb);   /* 0x010221A0 GUESS: name, see swv21brew.c */
@@ -895,7 +895,7 @@ void swvObject3D_SetAnimatedValue(uint8 *object,int32 property,int32 components,
 void swvTexture2D_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x01022500 GUESS: name, see swv21brew.c */
 void swvBackground_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x0102251C GUESS: name, see swv21brew.c */
 void swvMorphingMesh_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x010225DC GUESS: name, see swv21brew.c */
-int FUN_01022600(int param_1,uint param_2,undefined4 param_3,undefined4 *param_4);
+void swvVertexBuffer_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x01022600 GUESS: name, see swv21brew.c */
 void swvTransformable_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x01022694 GUESS: name, see swv21brew.c */
 void swvFog_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x010226FC GUESS: name, see swv21brew.c */
 void swvNode_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values);   /* 0x0102277C GUESS: name, see swv21brew.c */

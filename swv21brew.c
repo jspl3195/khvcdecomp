@@ -13053,21 +13053,21 @@ int32 swvObject3D_References(uint8 *object,int32 max,uint8 **out)
    blended with the morph targets by the weights), made again when +0xac (GUESS: the weights or targets
    changed) is set: error -1300 (IllegalStateException, swv_Throw) when its own buffer
    (swvMesh_VertexBuffer) has no positions (+0x24); the first time a new VertexBuffer (swv_New_2(0x78),
-   swvVertexBuffer_Construct) kept at +0xb0 with a reference (+8) taken; FUN_01021f28 on the mesh; then
-   each attribute blended (swvMorphingMesh_BlendAttribute: 0 the positions, 2 the normals, 1 the colours, 3
-   and 4 the texture coordinates), held on the engine's cleanup stack while it is set (swvCleanupStack_Push
-   on swv_CleanupStack, then swvCleanupHolder_Release) and set into the morphed buffer: the positions with
-   the base's scale (+0x44) and bias (+0x38) (swvVertexBuffer_SetPositionsValue), the normals
-   (swvVertexBuffer_SetNormalsValue), the colours (swvVertexBuffer_SetColorsValue) and each unit's
-   coordinates with its scale (+0x70 + 4 a unit) and bias (+0x58 + 12 a unit)
-   (swvVertexBuffer_SetTexCoordsValue); each holder then destroyed (swvCleanupHolder_Destroy_3, 0); +0xac
-   cleared. Returns the morphed buffer. Evidence: 0x010104f0 - 0x010106c8 (`ldr r0, [r0, #0xac]` / `beq`,
-   `bl 0x01010f90`, `ldr r0, [r0, #0x24]` / `bleq 0x0102f7e0`, `mov r0, #0x78` / `bl 0x0102cbe0` / `blne
-   0x01028898` / `str r5, [r4, #0xb0]`, `ldr r1, [r5, #8]` / `add` / `str`, `bl 0x01021f28`, the `bl
-   0x0100fb34` / `bl 0x0100f8e8` / `bl 0x0101807c` triples, `bl 0x0102234c`, `bl 0x010220b0`, `bl
-   0x010209ac`, the unit loop with `stm sp, {r2, r3}` / `bl 0x0102358c`, `bl 0x01038730` after each, `bl
-   0x0102baf0` x5, `str r8, [r4, #0xac]`). Verified against the binary under emulation (unicorn, callees
-   stubbed): 3,000 cases, the same. */
+   swvVertexBuffer_Construct) kept at +0xb0 with a reference (+8) taken; swvMorphingMesh_BlendDefaultColor
+   on the mesh; then each attribute blended (swvMorphingMesh_BlendAttribute: 0 the positions, 2 the
+   normals, 1 the colours, 3 and 4 the texture coordinates), held on the engine's cleanup stack while it is
+   set (swvCleanupStack_Push on swv_CleanupStack, then swvCleanupHolder_Release) and set into the morphed
+   buffer: the positions with the base's scale (+0x44) and bias (+0x38)
+   (swvVertexBuffer_SetPositionsValue), the normals (swvVertexBuffer_SetNormalsValue), the colours
+   (swvVertexBuffer_SetColorsValue) and each unit's coordinates with its scale (+0x70 + 4 a unit) and bias
+   (+0x58 + 12 a unit) (swvVertexBuffer_SetTexCoordsValue); each holder then destroyed
+   (swvCleanupHolder_Destroy_3, 0); +0xac cleared. Returns the morphed buffer. Evidence: 0x010104f0 -
+   0x010106c8 (`ldr r0, [r0, #0xac]` / `beq`, `bl 0x01010f90`, `ldr r0, [r0, #0x24]` / `bleq 0x0102f7e0`,
+   `mov r0, #0x78` / `bl 0x0102cbe0` / `blne 0x01028898` / `str r5, [r4, #0xb0]`, `ldr r1, [r5, #8]` /
+   `add` / `str`, `bl 0x01021f28`, the `bl 0x0100fb34` / `bl 0x0100f8e8` / `bl 0x0101807c` triples, `bl
+   0x0102234c`, `bl 0x010220b0`, `bl 0x010209ac`, the unit loop with `stm sp, {r2, r3}` / `bl 0x0102358c`,
+   `bl 0x01038730` after each, `bl 0x0102baf0` x5, `str r8, [r4, #0xac]`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 uint8 *swvMorphingMesh_MorphedBuffer(uint8 *mesh)
 
 {
@@ -13090,7 +13090,7 @@ uint8 *swvMorphingMesh_MorphedBuffer(uint8 *mesh)
       *(uint8 **)(mesh + 0xb0) = morphed;
       *(int32 *)(morphed + 8) += 1;
     }
-    FUN_01021f28((int)mesh);
+    swvMorphingMesh_BlendDefaultColor(mesh);
     positions = (uint8 *)swvMorphingMesh_BlendAttribute((int)mesh,0);
     if (positions != NULL)
       swvCleanupStack_Push(swv_CleanupStack(),(int32)positions);
@@ -15661,90 +15661,64 @@ int32 swv_RectIntersect(SwvRect *rect,const SwvRect *clip)
   return overlap;
 }
 
-/* ==== 0x010134EC  (file offset 0x134EC)  FUN_010134ec ================================================ */
-undefined4 FUN_010134ec(undefined4 *param_1)
+/* ==== 0x010134EC  (file offset 0x134EC)  swv_Matrix4InverseTranspose ================================= */
+/* GUESS: name. Makes the float 4x4 matrix (swv_types.h: column-major, classification word 16) its inverse
+   transpose, for the normals (swvRenderer_DrawSubmesh, the normal matrix): nothing for the identity
+   (0x3f); a matrix without translation or projective part (|words 12 - 14| and |words 3, 7, 11| within the
+   epsilon 0x377ba882, swv_fcmp_c; skipped when it is classified 7 already) whose three axis columns have
+   length^2 within the epsilon of 1.0 (swv_fmul, swv_fadd, swv_fsub) is a rotation, its own inverse
+   transpose: classified 7 and kept. Else inverted (swv_Matrix4Invert; 0 when it is singular) and, unless
+   the inverse is classified 0x20 or 0x3f, transposed (the 4x4 swap). Returns 1, or 0 for a singular
+   matrix. Evidence: 0x010134ec - 0x0101373c (`cmp r0, #0x3f` / `moveq r0, #1`, `cmp r0, #7` / `beq`, six
+   `bic r0, r0, #0x80000000` / `bl 0x0103f59c` / `bhi` for +0x30, +0x34, +0x38, +0xc, +0x1c, +0x2c, three
+   column sums `bl 0x0103f604` / `bl 0x0103eee8`, three `bl 0x0103f064` / `bl 0x0103f59c` / `bhi`, `movls
+   r0, #7` / `strls r0, [r4, #0x40]`, `bl 0x0101376c` / `popeq`, `cmp r0, #0x20` / `cmpne r0, #0x3f`, the
+   swap loops 0x010136f4 - 0x01013730). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
+int32 swv_Matrix4InverseTranspose(uint32 *matrix)
 
 {
-  uint uVar1;
-  undefined4 uVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  undefined4 uVar6;
-  undefined4 uVar7;
-  undefined4 uVar8;
-  undefined4 uVar9;
-  undefined4 uVar10;
-  undefined1 uVar11;
-  undefined1 uVar12;
-  
-  uVar10 = WORD_HEXADECIMAL_377BA882;
-  uVar1 = param_1[0x10];
-  if (uVar1 == 0x3f) {
+  uint32 epsilon = WORD_HEXADECIMAL_377BA882;
+  uint32 value;
+  uint32 length[3];
+  uint32 swap;
+  int32 general = 0;
+  int32 i;
+  int32 j;
+
+  if (matrix[16] == 0x3f)
     return 1;
+  if (matrix[16] != 7) {
+    for (i = 0; i < 3 && !general; i++)
+      general = (value = matrix[12 + i] & 0x7fffffff, swv_fcmp_c(value,epsilon), !FLOAT_LE(value,epsilon));
+    for (i = 0; i < 3 && !general; i++)
+      general = (value = matrix[3 + i * 4] & 0x7fffffff, swv_fcmp_c(value,epsilon),
+                 !FLOAT_LE(value,epsilon));
   }
-  uVar12 = 6 < uVar1;
-  uVar11 = uVar1 == 7;
-  if (((bool)uVar11) ||
-     ((((swv_fcmp_c(param_1[0xc] & 0x7fffffff,WORD_HEXADECIMAL_377BA882), !(bool)uVar12 || (bool)uVar11 &&
-        (swv_fcmp_c(param_1[0xd] & 0x7fffffff,uVar10), !(bool)uVar12 || (bool)uVar11)) &&
-       (swv_fcmp_c(param_1[0xe] & 0x7fffffff,uVar10), !(bool)uVar12 || (bool)uVar11)) &&
-      (((swv_fcmp_c(param_1[3] & 0x7fffffff,uVar10), !(bool)uVar12 || (bool)uVar11 &&
-        (swv_fcmp_c(param_1[7] & 0x7fffffff,uVar10), !(bool)uVar12 || (bool)uVar11)) &&
-       (swv_fcmp_c(param_1[0xb] & 0x7fffffff,uVar10), !(bool)uVar12 || (bool)uVar11)))))) {
-    uVar6 = param_1[1];
-    uVar7 = param_1[2];
-    uVar2 = swv_fmul(*param_1,*param_1);
-    uVar6 = swv_fmul(uVar6);
-    uVar2 = swv_fadd(uVar6,uVar2);
-    uVar6 = swv_fmul(uVar7);
-    uVar2 = swv_fadd(uVar6,uVar2);
-    uVar7 = param_1[5];
-    uVar8 = param_1[6];
-    uVar6 = swv_fmul(param_1[4],param_1[4]);
-    uVar7 = swv_fmul(uVar7);
-    uVar6 = swv_fadd(uVar7,uVar6);
-    uVar7 = swv_fmul(uVar8);
-    uVar6 = swv_fadd(uVar7,uVar6);
-    uVar8 = param_1[9];
-    uVar9 = param_1[10];
-    uVar7 = swv_fmul(param_1[8],param_1[8]);
-    uVar8 = swv_fmul(uVar8);
-    uVar7 = swv_fadd(uVar8,uVar7);
-    uVar8 = swv_fmul(uVar9);
-    uVar7 = swv_fadd(uVar8,uVar7);
-    uVar1 = swv_fsub(uVar2,0x3f800000);
-    swv_fcmp_c(uVar1 & 0x7fffffff,uVar10);
-    if (!(bool)uVar12 || (bool)uVar11) {
-      uVar1 = swv_fsub(uVar6,0x3f800000);
-      swv_fcmp_c(uVar1 & 0x7fffffff,uVar10);
-      if (!(bool)uVar12 || (bool)uVar11) {
-        uVar1 = swv_fsub(uVar7,0x3f800000);
-        swv_fcmp_c(uVar1 & 0x7fffffff,uVar10);
-        if (!(bool)uVar12 || (bool)uVar11) {
-          param_1[0x10] = 7;
-          return 1;
-        }
+  if (!general) {
+    for (i = 0; i < 3; i++) {
+      length[i] = swv_fmul(matrix[i * 4],matrix[i * 4]);
+      length[i] = swv_fadd(swv_fmul(matrix[i * 4 + 1],matrix[i * 4 + 1]),length[i]);
+      length[i] = swv_fadd(swv_fmul(matrix[i * 4 + 2],matrix[i * 4 + 2]),length[i]);
+    }
+    for (i = 0; i < 3 && !general; i++)
+      general = (value = swv_fsub(length[i],0x3f800000) & 0x7fffffff, swv_fcmp_c(value,epsilon),
+                 !FLOAT_LE(value,epsilon));
+    if (!general) {
+      matrix[16] = 7;
+      return 1;
+    }
+  }
+  if (swv_Matrix4Invert(matrix) == 0)
+    return 0;
+  if (matrix[16] != 0x20 && matrix[16] != 0x3f)
+    for (i = 0; i < 3; i++)
+      for (j = i + 1; j < 4; j++) {
+        swap = matrix[i * 4 + j];
+        matrix[i * 4 + j] = matrix[j * 4 + i];
+        matrix[j * 4 + i] = swap;
       }
-    }
-  }
-  iVar3 = swv_Matrix4Invert(param_1);
-  if (iVar3 != 0) {
-    if (param_1[0x10] != 0x20 && param_1[0x10] != 0x3f) {
-      iVar3 = 0;
-      do {
-        iVar4 = iVar3 + 1;
-        for (iVar5 = iVar4; iVar5 < 4; iVar5 = iVar5 + 1) {
-          uVar10 = param_1[iVar3 * 4 + iVar5];
-          param_1[iVar3 * 4 + iVar5] = param_1[iVar5 * 4 + iVar3];
-          param_1[iVar5 * 4 + iVar3] = uVar10;
-        }
-        iVar3 = iVar4;
-      } while (iVar4 < 3);
-    }
-    return 1;
-  }
-  return 0;
+  return 1;
 }
 
 /* ==== 0x01013744  (file offset 0x13744)  swvTransform_InvertValue ==================================== */
@@ -22145,7 +22119,7 @@ uint8 *swvRenderer_DrawRenderList(uint8 *renderer)
    submesh, adding its ambient term; the material's ambient is modulated by their sum (swv_ColourModulate).
    With a material and some light: error -1300 without normals (VertexBuffer +0x28), +0x350 set, the normal
    matrix (+0x3c0; made once per model-view, +0x404) the model-view (+0x37c) without its translation,
-   FUN_010134ec, scaled by 1 / its largest 3x3 magnitude above WORD_HEXADECIMAL_377BA882
+   swv_Matrix4InverseTranspose, scaled by 1 / its largest 3x3 magnitude above WORD_HEXADECIMAL_377BA882
    (swv_Matrix4ScaleUniform), and the normal stage (+0x630) set from it with the normals' scale and bias
    (+0x54, +0x48). Then each strip (lengths at +0x38's items, count +0x40; indexed by +0x2c unless +0x20 is
    set, else from the first index +0x24) is walked as triangles. The renderer keeps three vertex slots
@@ -22343,7 +22317,7 @@ void swvRenderer_DrawSubmesh(uint8 *renderer,uint8 *vertices,uint8 *triangles,ui
       normalMatrix[12] = 0;
       normalMatrix[13] = 0;
       normalMatrix[14] = 0;
-      FUN_010134ec((undefined4 *)normalMatrix);
+      swv_Matrix4InverseTranspose(normalMatrix);
       largest = 0;
       for (row = 0; row < 3; row++)
         for (column = 0; column < 3; column++) {
@@ -27014,84 +26988,47 @@ void swvPolygonMode_SetFlags(uint8 *mode,uint32 value)
   *flags |= value;
 }
 
-/* ==== 0x01021F28  (file offset 0x21F28)  FUN_01021f28 ================================================ */
-void FUN_01021f28(int param_1)
+/* ==== 0x01021F28  (file offset 0x21F28)  swvMorphingMesh_BlendDefaultColor =========================== */
+/* GUESS: name. Blends the MorphingMesh's default colour (JSR-184 1.1, VertexBuffer.setDefaultColor;
+   MorphingMesh: the base blended with the targets by the weights) into its morphed VertexBuffer (+0xb0's
+   +0x20): each of the four bytes of the base buffer's (+0x88's +0x20) plus, for each morph target (+0xc8,
+   +0xcc of them) whose weight (+0xd8's floats) is not 0 (swv_fcmp_a), (target byte - base byte) times the
+   weight (swv_fflt, swv_fmul, swv_ffix, truncated), then clamped to 0 .. 255. Its caller is
+   swvMorphingMesh_MorphedBuffer. Returns nothing. Evidence: 0x01021f28 - 0x010220ac (`ldr r0, [r0, #0x88]`
+   / `ldr r0, [r0, #0x20]`, the four `ldrb` / `str`, `ldr r0, [r6, #0xd8]` / `bl 0x0103f428` / `beq`, `ldr
+   r0, [r6, #0xc8]` / `ldr r0, [r0, #0x20]`, the loop `ldrb` / `sub r0, r1, r0` / `bl 0x0103f500` / `bl
+   0x0103f604` / `bl 0x0103f490` / `add`, `ldr r0, [r6, #0xcc]` / `bgt`, the four `movlt r0, #0` / `movgt
+   r0, #0xff` / `strb`, `ldr r0, [r6, #0xb0]` / `str r1, [r0, #0x20]`). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void swvMorphingMesh_BlendDefaultColor(uint8 *mesh)
 
 {
-  undefined1 uVar1;
-  undefined1 uVar2;
-  undefined1 uVar3;
-  undefined1 uVar4;
-  undefined4 uVar5;
-  int iVar6;
-  int iVar7;
-  int iVar8;
-  undefined4 uVar9;
-  bool bVar10;
-  undefined4 local_38;
-  uint local_34 [4];
-  uint local_24;
-  
-  local_24 = *(uint *)(*(int *)(param_1 + 0x88) + 0x20);
-  local_34[0] = local_24 & 0xff;
-  local_34[1] = local_24 >> 8 & 0xff;
-  local_34[2] = local_24 >> 0x10 & 0xff;
-  local_34[3] = local_24 >> 0x18;
-  for (iVar8 = 0; bVar10 = *(int *)(param_1 + 0xcc) == iVar8,
-      !bVar10 && iVar8 <= *(int *)(param_1 + 0xcc); iVar8 = iVar8 + 1) {
-    uVar9 = *(undefined4 *)(*(int *)(param_1 + 0xd8) + iVar8 * 4);
-    swv_fcmp_a(uVar9,0);
-    if (!bVar10) {
-      iVar7 = 0;
-      local_38 = *(undefined4 *)(*(int *)(*(int *)(param_1 + 200) + iVar8 * 4) + 0x20);
-      do {
-        uVar5 = swv_fflt((uint)*(byte *)((int)local_34 + iVar7 + -4) -
-                         (uint)*(byte *)((int)&local_24 + iVar7));
-        iVar6 = swv_ffix(swv_fmul(uVar5,uVar9));   /* Ghidra had dropped it */
-        local_34[iVar7] = iVar6 + local_34[iVar7];
-        iVar7 = iVar7 + 1;
-      } while (iVar7 < 4);
+  uint32 base = *(uint32 *)(*(uint8 **)(mesh + 0x88) + 0x20);
+  uint32 target;
+  uint32 weight;
+  uint32 colour;
+  int32 channel[4];
+  int32 value;
+  int32 i;
+  int32 j;
+
+  for (j = 0; j < 4; j++)
+    channel[j] = (int32)(base >> j * 8 & 0xff);
+  for (i = 0; i < *(int32 *)(mesh + 0xcc); i++) {
+    weight = (*(uint32 **)(mesh + 0xd8))[i];
+    if (!(swv_fcmp_a(weight,0), FLOAT_EQ(weight,0))) {
+      target = *(uint32 *)((*(uint8 ***)(mesh + 0xc8))[i] + 0x20);
+      for (j = 0; j < 4; j++)
+        channel[j] += swv_ffix(swv_fmul(swv_fflt((int32)(target >> j * 8 & 0xff) -
+                                                 (int32)(base >> j * 8 & 0xff)),weight));
     }
   }
-  if ((int)local_34[0] < 0) {
-    uVar1 = 0;
+  colour = 0;
+  for (j = 0; j < 4; j++) {
+    value = channel[j] < 0 ? 0 : channel[j] > 0xff ? 0xff : channel[j];
+    colour |= (uint32)value << j * 8;
   }
-  else if ((int)local_34[0] < 0x100) {
-    uVar1 = (undefined1)local_34[0];
-  }
-  else {
-    uVar1 = 0xff;
-  }
-  if ((int)local_34[1] < 0) {
-    uVar2 = 0;
-  }
-  else if ((int)local_34[1] < 0x100) {
-    uVar2 = (undefined1)local_34[1];
-  }
-  else {
-    uVar2 = 0xff;
-  }
-  if ((int)local_34[2] < 0) {
-    uVar3 = 0;
-  }
-  else if ((int)local_34[2] < 0x100) {
-    uVar3 = (undefined1)local_34[2];
-  }
-  else {
-    uVar3 = 0xff;
-  }
-  if ((int)local_34[3] < 0) {
-    uVar4 = 0;
-  }
-  else if ((int)local_34[3] < 0x100) {
-    uVar4 = (undefined1)local_34[3];
-  }
-  else {
-    uVar4 = 0xff;
-  }
-  local_38 = CONCAT13(uVar4,CONCAT12(uVar3,CONCAT11(uVar2,uVar1)));
-  *(undefined4 *)(*(int *)(param_1 + 0xb0) + 0x20) = local_38;
-  return;
+  *(uint32 *)(*(uint8 **)(mesh + 0xb0) + 0x20) = colour;
 }
 
 /* ==== 0x010220B0  (file offset 0x220B0)  swvVertexBuffer_SetNormalsValue ============================= */
@@ -27496,84 +27433,33 @@ void swvMorphingMesh_SetAnimatedValue(uint8 *object,int32 property,int32 compone
   *(int32 *)(object + 0xac) = 1;
 }
 
-/* ==== 0x01022600  (file offset 0x22600)  FUN_01022600 ================================================ */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-int FUN_01022600(int param_1,uint param_2,undefined4 param_3,undefined4 *param_4)
+/* ==== 0x01022600  (file offset 0x22600)  swvVertexBuffer_SetAnimatedValue ============================ */
+/* GUESS: name. The VertexBuffer's SetAnimatedValue (slot +0x1c of its engine vtable 0x01002210; as
+   swvObject3D_SetAnimatedValue): ALPHA 0x100 into the default colour's alpha byte (+0x23), the value
+   clamped to [0, 1] (swv_fcmp_c / swv_fcmp_b), times 255.0, + 0.5, to an integer (swv_ffix); COLOR 0x102
+   to swv_ColourFromFloats (the colour bytes +0x20; a tail jump); any other property to
+   swvObject3D_SetAnimatedValue (a tail jump). JSR-184 1.1, AnimationTrack.ALPHA / COLOR on a VertexBuffer:
+   its default color. Ghidra had taken the jumps for returns and the property tests for flags. Returns
+   nothing. Evidence: 0x01022600 - 0x0102268c (`cmp r1, #0x100` / `beq`, `subs ip, ip, #2` / `addeq r0, r5,
+   #0x20` / `beq 0x01022acc`, `bne 0x010224fc`, `bl 0x0103f59c` / `movlo r0, r6`, `bl 0x0103f534` / `ldrls
+   r0, [r4]` / `movhi r0, r7`, `ldr r1, [pc, #0x14]` 255.0 / `bl 0x0103f604` / `bl 0x0103eee8` / `bl
+   0x0103f490` / `strb r0, [r5, #0x23]`). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same (15 differ only in the logger's tag for the colour word, a stack or
+   memory tag on one side and the same raw value on the other). */
+void swvVertexBuffer_SetAnimatedValue(uint8 *object,int32 property,int32 components,uint32 *values)
 
 {
-  undefined1 uVar1;
-  undefined4 uVar2;
-  int iVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  undefined4 uVar6;
-  undefined1 uVar7;
-  bool bVar8;
-  undefined1 uVar9;
-  
-  uVar2 = FLOAT_255;
-  bVar8 = 0xff < param_2;
-  uVar7 = param_2 == 0x100;
-  if ((bool)uVar7) {
-    swv_fcmp_c(*param_4,0);
-    uVar2 = 0;
-    if ((bVar8) && (swv_fcmp_b(*param_4,0x3f800000), uVar2 = 0x3f800000, !bVar8 || (bool)uVar7)) {
-      uVar2 = *param_4;
-    }
-    uVar2 = swv_fmul(uVar2,FLOAT_255);
-    iVar3 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
-    *(char *)(param_1 + 0x23) = (char)iVar3;
-    return iVar3;
+  uint32 alpha = 0;
+
+  if (property == 0x100) {
+    if ((swv_fcmp_c(values[0],0), !FLOAT_LT(values[0],0)))
+      alpha = (swv_fcmp_b(values[0],0x3f800000), FLOAT_GT(values[0],0x3f800000)) ? 0x3f800000 : values[0];
+    object[0x23] = (uint8)swv_ffix(swv_fadd(swv_fmul(alpha,FLOAT_255),0x3f000000));
   }
-  uVar9 = 1 < param_2 - 0x100;
-  uVar7 = param_2 - 0x100 == 2;
-  if ((bool)uVar7) {
-    uVar4 = *param_4;
-    uVar5 = param_4[1];
-    uVar6 = param_4[2];
-    swv_fcmp_c(uVar4,0);
-    if ((bool)uVar9) {
-      swv_fcmp_b(uVar4,0x3f800000);
-      if ((bool)uVar9 && !(bool)uVar7) {
-        uVar4 = 0x3f800000;
-      }
-    }
-    else {
-      uVar4 = 0;
-    }
-    uVar4 = swv_fmul(uVar4,uVar2);
-    uVar1 = swv_ffix(swv_fadd(uVar4,0x3f000000));   /* Ghidra had dropped it */
-    *(undefined1 *)(param_1 + 0x22) = uVar1;
-    swv_fcmp_c(uVar5,0);
-    if ((bool)uVar9) {
-      swv_fcmp_b(uVar5,0x3f800000);
-      if ((bool)uVar9 && !(bool)uVar7) {
-        uVar5 = 0x3f800000;
-      }
-    }
-    else {
-      uVar5 = 0;
-    }
-    uVar4 = swv_fmul(uVar5,uVar2);
-    uVar1 = swv_ffix(swv_fadd(uVar4,0x3f000000));   /* Ghidra had dropped it */
-    *(undefined1 *)(param_1 + 0x21) = uVar1;
-    swv_fcmp_c(uVar6,0);
-    if ((bool)uVar9) {
-      swv_fcmp_b(uVar6,0x3f800000);
-      if ((bool)uVar9 && !(bool)uVar7) {
-        uVar6 = 0x3f800000;
-      }
-    }
-    else {
-      uVar6 = 0;
-    }
-    uVar2 = swv_fmul(uVar6,uVar2);
-    iVar3 = swv_ffix(swv_fadd(uVar2,0x3f000000));   /* Ghidra had dropped it */
-    *(char *)(param_1 + 0x20) = (char)iVar3;
-    return iVar3;
-  }
-  return param_1;
+  else if (property == 0x102)
+    swv_ColourFromFloats(object + 0x20,values[0],values[1],values[2]);
+  else
+    swvObject3D_SetAnimatedValue(object,property,components,values);
 }
 
 /* ==== 0x01022694  (file offset 0x22694)  swvTransformable_SetAnimatedValue =========================== */
