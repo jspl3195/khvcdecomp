@@ -357,7 +357,7 @@ void swvM3G_ReadExternalReference(uint8 *reference,uint8 *stream);   /* 0x0101F9
 /* Not yet identified (auto-named by Ghidra). */
 int64 ll_mul_int(uint32 aLow,int32 aHigh,int32 b);   /* 0x01000028 GUESS: name, see swv21brew.c */
 int64 ll_sdiv(uint32 aLow,int32 aHigh,uint32 bLow,int32 bHigh);   /* 0x01000030 GUESS: name (ARM's _ll_sdiv), see swv21brew.c */
-int64 ll_mul(uint32 aLow,int32 aHigh,uint32 bLow,int32 bHigh);   /* 0x0100094C, no Ghidra function of its own (Ghidra puts it in ll_mul_int's body); ARM's _ll_mul */
+int64 ll_mul(uint32 aLow,int32 aHigh,uint32 bLow,int32 bHigh);   /* 0x0100094C; ARM's _ll_mul */
 int32 swv_memcmp(const uint8 *a,const uint8 *b,uint32 n);   /* 0x01000080 GUESS: name, see swv21brew.c */
 void * swv_memcpy(void *destination,void *source,uint32 byteCount);   /* 0x01000100 GUESS: name, see swv21brew.c */
 uint64 swv_memcpy_word_aligned(void *destination,void *source,uint32 byteCount);   /* 0x01000188 GUESS: name, see swv21brew.c */

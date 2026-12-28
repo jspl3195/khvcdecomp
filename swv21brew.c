@@ -611,10 +611,10 @@ int32 * set_errno(int32 value)
 }
 
 /* ==== 0x0100094C  (file offset 0x0094C)  ll_mul ====================================================== */
-/* GUESS: name (the routine is certain: the ARM C library's _ll_mul, __aeabi_lmul in later ABIs). Ghidra
-   has no function here (only reached by ll_mul_int's tail jump); written from its disassembly
-   (0x0100094c - 0x01000960): the low 64 bits of a * b, a in r0:r1 and b in r2:r3: umull of the low
-   words, then the two cross products added to the high word (mla, mla). */
+/* GUESS: name (the routine is certain: the ARM C library's _ll_mul, __aeabi_lmul in later ABIs). Only
+   reached by ll_mul_int's tail jump; written from its disassembly (0x0100094c - 0x01000960): the low 64
+   bits of a * b, a in r0:r1 and b in r2:r3: umull of the low words, then the two cross products added to
+   the high word (mla, mla). */
 int64 ll_mul(uint32 aLow,int32 aHigh,uint32 bLow,int32 bHigh)
 
 {
