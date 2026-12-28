@@ -939,9 +939,11 @@ typedef struct SwerveCameraVtbl {
     SwerveNodeVtbl base;                                                 /* +0x00 - +0xa8 */
     int32 (*GetProjection)(ISwerveObject *po,int32 size,void *params,void *pType);
                                                                          /* +0xac slot 43, 0x0102e06c */
-    int32 (*slot44)();                                                   /* +0xb0 slot 44, 0x0102e0dc */
-    int32 (*slot45)();                                                   /* +0xb4 slot 45, 0x0102e1b0 */
-    int32 (*slot46)();                                                   /* +0xb8 slot 46, 0x0102e234 */
+    int32 (*GetProjectionTransform)(ISwerveObject *po,ISwerveObject *transform,int32 *pType);
+                                                                         /* +0xb0 slot 44, 0x0102e0dc */
+    int32 (*SetGeneric)(ISwerveObject *po,ISwerveObject *transform);     /* +0xb4 slot 45, 0x0102e1b0 */
+    int32 (*SetParallel)(ISwerveObject *po,uint32 height,uint32 aspect,uint32 nearZ,uint32 farZ);
+                                                                         /* +0xb8 slot 46, 0x0102e234 */
     int32 (*SetPerspective)(ISwerveObject *po,uint32 fovy,uint32 aspect,uint32 nearZ,uint32 farZ);
                                                                          /* +0xbc slot 47, 0x0102e318 */
 } SwerveCameraVtbl;
@@ -1174,6 +1176,110 @@ typedef struct SwerveTransformVtbl {
     int32 (*TransformVector)(ISwerveObject *po,int32 length,uint32 *vectors); /* +0x3c slot 15, 0x0103be9c */
     int32 (*Transpose)(ISwerveObject *po);                               /* +0x40 slot 16, 0x0103bf18 */
 } SwerveTransformVtbl;
+
+/* Fog: JSR-184 1.1's nine methods (getColor .. setLinear; the floats as their bits) */
+typedef struct SwerveFogVtbl {
+    SwerveObject3DVtbl base;                                             /* +0x00 - +0x44 */
+    void (*GetColor)(ISwerveObject *po,uint32 *pRGB);                    /* +0x48 slot 18, 0x0102ea40 */
+    void (*SetColor)(ISwerveObject *po,uint32 RGB);                      /* +0x4c slot 19, 0x0102eb5c */
+    void (*GetDensity)(ISwerveObject *po,uint32 *pDensity);              /* +0x50 slot 20, 0x0102ea5c */
+    int32 (*SetDensity)(ISwerveObject *po,uint32 density);               /* +0x54 slot 21, 0x0102eb74 */
+    void (*GetMode)(ISwerveObject *po,int32 *pMode);                     /* +0x58 slot 22, 0x0102ea8c */
+    int32 (*SetMode)(ISwerveObject *po,int32 mode);                      /* +0x5c slot 23, 0x0102ec78 */
+    void (*GetNearDistance)(ISwerveObject *po,uint32 *pNear);            /* +0x60 slot 24, 0x0102eaa4 */
+    void (*GetFarDistance)(ISwerveObject *po,uint32 *pFar);              /* +0x64 slot 25, 0x0102ea74 */
+    int32 (*SetLinear)(ISwerveObject *po,uint32 nearZ,uint32 farZ);      /* +0x68 slot 26, 0x0102ebf8 */
+} SwerveFogVtbl;
+
+/* Image2D: its constructors and JSR-184 1.1's methods (DepthImage extends it) */
+typedef struct SwerveImage2DVtbl {
+    SwerveObject3DVtbl base;                                             /* +0x00 - +0x44 */
+    int32 (*InitFromPixels)(ISwerveObject *po,int32 format,int32 width,int32 height,int32 size,
+                            const uint8 *pixels);
+                                                                         /* +0x48 slot 18, 0x01030c54 */
+    int32 (*InitFromPalette)(ISwerveObject *po,int32 format,int32 width,int32 height,int32 indexSize,
+                             const uint8 *indices,int32 paletteSize,const uint8 *palette);
+                                                                         /* +0x4c slot 19, 0x01030dbc */
+    int32 (*InitEmpty)(ISwerveObject *po,int32 format,int32 width,int32 height);
+                                                                         /* +0x50 slot 20, 0x01030d14 */
+    int32 (*InitEmptyEx)(ISwerveObject *po,int32 format,int32 width,int32 height,int32 immutable);
+                                                                         /* +0x54 slot 21, 0x01030e98 */
+    void (*GetFormat)(ISwerveObject *po,int32 *pFormat);                 /* +0x58 slot 22, 0x01030acc */
+    void (*GetWidth)(ISwerveObject *po,int32 *pWidth);                   /* +0x5c slot 23, 0x01030b58 */
+    void (*GetHeight)(ISwerveObject *po,int32 *pHeight);                 /* +0x60 slot 24, 0x01030ae4 */
+    void (*GetPixels)(ISwerveObject *po,void **pPixels);                 /* +0x64 slot 25, 0x01030b38 */
+    void (*GetPalette)(ISwerveObject *po,uint16 **pPalette);             /* +0x68 slot 26, 0x01030b10 */
+    void (*GetAlphaPlane)(ISwerveObject *po,uint8 **pAlpha);             /* +0x6c slot 27, 0x01030aac */
+    void (*IsMutable)(ISwerveObject *po,uint8 *pMutable);                /* +0x70 slot 28, 0x01030f48 */
+    int32 (*Set)(ISwerveObject *po,int32 x,int32 y,int32 width,int32 height,int32 size,
+                 const uint8 *pixels);
+                                                                         /* +0x74 slot 29, 0x01030f60 */
+} SwerveImage2DVtbl;
+
+/* DepthImage (Swerve's own class; GUESS: names) */
+typedef struct SwerveDepthImageVtbl {
+    SwerveImage2DVtbl base;                                              /* +0x00 - +0x74 */
+    int32 (*Init)(ISwerveObject *po,int32 width,int32 height,int32 length,const uint8 *data);
+                                                                         /* +0x78 slot 30, 0x0103937c */
+    int32 (*InitEmpty)(ISwerveObject *po,int32 width,int32 height);      /* +0x7c slot 31, 0x01039424 */
+    void (*GetDepthScale)(ISwerveObject *po,uint32 *pScale);             /* +0x80 slot 32, 0x010392f4 */
+    int32 (*SetDepthScale)(ISwerveObject *po,uint32 scale);              /* +0x84 slot 33, 0x01039510 */
+    void (*GetDepthOffset)(ISwerveObject *po,uint32 *pOffset);           /* +0x88 slot 34, 0x010392dc */
+    int32 (*SetDepthOffset)(ISwerveObject *po,uint32 offset);            /* +0x8c slot 35, 0x010394ac */
+} SwerveDepthImageVtbl;
+
+/* Light: JSR-184 1.1's fourteen methods (the floats as their bits) */
+typedef struct SwerveLightVtbl {
+    SwerveNodeVtbl base;                                                 /* +0x00 - +0xa8 */
+    void (*GetMode)(ISwerveObject *po,int32 *pMode);                     /* +0xac slot 43, 0x01032ebc */
+    int32 (*SetMode)(ISwerveObject *po,int32 mode);                      /* +0xb0 slot 44, 0x01033174 */
+    void (*GetColor)(ISwerveObject *po,uint32 *pRGB);                    /* +0xb4 slot 45, 0x01032e58 */
+    void (*SetColor)(ISwerveObject *po,uint32 RGB);                      /* +0xb8 slot 46, 0x010330f8 */
+    void (*GetIntensity)(ISwerveObject *po,uint32 *pIntensity);          /* +0xbc slot 47, 0x01032e8c */
+    int32 (*SetIntensity)(ISwerveObject *po,uint32 intensity);           /* +0xc0 slot 48, 0x01033108 */
+    void (*GetSpotAngle)(ISwerveObject *po,uint32 *pAngle);              /* +0xc4 slot 49, 0x01032eec */
+    int32 (*SetSpotAngle)(ISwerveObject *po,uint32 angle);               /* +0xc8 slot 50, 0x010331ec */
+    void (*GetSpotExponent)(ISwerveObject *po,uint32 *pExponent);        /* +0xcc slot 51, 0x01032f04 */
+    int32 (*SetSpotExponent)(ISwerveObject *po,uint32 exponent);         /* +0xd0 slot 52, 0x01033294 */
+    void (*GetConstantAttenuation)(ISwerveObject *po,uint32 *pConstant); /* +0xd4 slot 53, 0x01032e74 */
+    void (*GetLinearAttenuation)(ISwerveObject *po,uint32 *pLinear);     /* +0xd8 slot 54, 0x01032ea4 */
+    void (*GetQuadraticAttenuation)(ISwerveObject *po,uint32 *pQuadratic);
+                                                                         /* +0xdc slot 55, 0x01032ed4 */
+    int32 (*SetAttenuation)(ISwerveObject *po,uint32 constant,uint32 linear,uint32 quadratic);
+                                                                         /* +0xe0 slot 56, 0x0103300c */
+} SwerveLightVtbl;
+
+/* MorphingMesh: its constructors and JSR-184 1.1's methods */
+typedef struct SwerveMorphingMeshVtbl {
+    SwerveMeshVtbl base;                                                 /* +0x00 - +0xc4 */
+    int32 (*Init)(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 targetCount,
+                  ISwerveObject **targets,uint32 submeshCount,ISwerveObject **indexBuffers,
+                  uint32 appearanceCount,ISwerveObject **appearances);
+                                                                         /* +0xc8 slot 50, 0x010343f4 */
+    int32 (*InitSingle)(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 targetCount,
+                        ISwerveObject **targets,ISwerveObject *indexBuffer,
+                        ISwerveObject *appearance);
+                                                                         /* +0xcc slot 51, 0x010346bc */
+    void (*GetMorphTargetCount)(ISwerveObject *po,int32 *pCount);        /* +0xd0 slot 52, 0x010342f0 */
+    int32 (*GetMorphTarget)(ISwerveObject *po,int32 index,ISwerveObject **ppo);
+                                                                         /* +0xd4 slot 53, 0x01034260 */
+    int32 (*GetWeights)(ISwerveObject *po,int32 count,uint32 *weights);  /* +0xd8 slot 54, 0x01034308 */
+    int32 (*SetWeights)(ISwerveObject *po,int32 count,const uint32 *weights);
+                                                                         /* +0xdc slot 55, 0x01034834 */
+} SwerveMorphingMeshVtbl;
+
+/* VertexArray: its constructor and set(short[]) / set(byte[]) */
+typedef struct SwerveVertexArrayVtbl {
+    SwerveObject3DVtbl base;                                             /* +0x00 - +0x44 */
+    int32 (*Init)(ISwerveObject *po,int32 vertexCount,int32 componentCount,int32 componentSize);
+                                                                         /* +0x48 slot 18, 0x0103ca64 */
+    int32 (*SetShorts)(ISwerveObject *po,int32 firstVertex,int32 numVertices,int32 length,
+                       const int16 *values);
+                                                                         /* +0x4c slot 19, 0x0103cb10 */
+    int32 (*SetBytes)(ISwerveObject *po,int32 firstVertex,int32 numVertices,int32 length,
+                      const int8 *values);
+                                                                         /* +0x50 slot 20, 0x0103cbac */
+} SwerveVertexArrayVtbl;
 
 /* ---- The scene's animations (GUESS: names) -------------------------------------------------------
  * KHApp.animations (1820 bytes, animations_create). A table of up to 100 animations, one per animation
