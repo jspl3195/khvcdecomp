@@ -1525,14 +1525,18 @@ typedef struct Enemy {
                                      ends */
     int32    actionUntil[2];        /* +0x160 GUESS: names; the time (ms) the step of actionSteps[0] / [1]
                                      ends (enemy_end_attack) */
-    uint8  unknown_168[0x08];
+    int32    leapUntil;             /* +0x168 GUESS: name; the time (ms) the step of actionSteps[3] ends
+                                     (enemy_leap_attack) */
+    int32    attackUntil;           /* +0x16c GUESS: name; the time (ms) the step of actionSteps[2] ends
+                                     (enemy_swing_attack, enemy_near_attack) */
     int32    effectUntil;           /* +0x170 GUESS: name; the time (ms) its hurt animation ends
                                      (enemy_hurt_step) */
     int32    dyingUntil;            /* +0x174 GUESS: name; the time (ms) the effect of a dying enemy ends
                                      (enemy_dying_step, types other than 1) */
     int32    actionAnimations[3];   /* +0x178 animations of its action sequences (enemy_setup_type): [0]
                                      loops after one, [2] the attack's (enemy_end_attack) */
-    uint8  unknown_184[0x0c];
+    uint32   leapStart[3];        /* +0x184 GUESS: name; floats (their bits): its model's position when
+                                     the leap starts (enemy_leap_attack) */
     uint32   lungeStart[3];       /* +0x190 floats (their bits): its model's position when the lunge
                                      starts */
     int32  (*field_19c)(struct Enemy *enemy, int32 now);   /* +0x19c alive, mode 2 and field_130 == 0:

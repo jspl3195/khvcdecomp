@@ -7572,285 +7572,197 @@ uint32 string_to_float(int32 context,char *text)
 }
 
 
-/* ==== 0x0010D56C  (file offset 0x0D56C)  FUN_0010d56c ================================================ */
-undefined4 FUN_0010d56c(int param_1,int param_2)
+/* ==== 0x0010D56C  (file offset 0x0D56C)  enemy_leap_attack =========================================== */
+/* GUESS: names. An enemy's leap attack (its fourth action sequence, actionSteps[3]; FUN_0011d3ec's
+   attack), for types 1, 3, 7, 8 and 11; types 2, 4, 5, 6 and 10 swing instead (enemy_swing_attack's result
+   is returned), type 9 returns 1 at once, others 0. In 0xce it aims at the player's point
+   (enemy_get_player_point): from its model's position (field_20, kept in leapStart) the leap's speed per
+   ms is 0.7 of the way in 800 ms (walk), it turns to face the player (direction_to + 180, less its
+   heading, wrap_angle, motion_entity_start_turn at 1.0) and plays animations[2] once; 0xcd waits 200 ms
+   (leapUntil), then gives the leap 800 ms (600 for type 7, 1100 for type 11); 0x66 moves its model along
+   the leap (leapStart + walk * the ms gone; its height kept) until leapUntil, then hits the player if near
+   (enemy_hit_player_if_near with field_ec), goes back to 0x65 and returns 1; 0x65 runs enemy_attack_step
+   and goes to 0xce when it returns non-zero. The 180.0 is made from the 800.0 literal (FLOAT_800 -
+   0x01140000). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
+   the others of its round, the same. */
+int32 enemy_leap_attack(Enemy *enemy,int32 now)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  int iVar4;
-  undefined4 uVar5;
-  undefined4 uVar6;
-  bool bVar7;
-  undefined4 local_30;
-  undefined4 local_2c;
-  undefined4 local_28;
-  
-  iVar1 = *(int *)(param_1 + 0x104);
-  switch(iVar1) {
-  case 0:
-    return 0;
-  case 1:
-    break;
-  case 2:
-    goto LAB_0010d7a8;
-  case 3:
-    break;
-  case 4:
-    goto LAB_0010d7a8;
-  case 5:
-    goto LAB_0010d7a8;
-  case 6:
-    goto LAB_0010d7a8;
-  case 7:
-    break;
-  case 8:
+  uint32 point[3];
+  uint32 angle;
+  uint32 elapsed;
+  uint32 y;
+  int32 type = enemy->type;
+  int32 result = 0;
+
+  switch (type) {
+  case 2: case 4: case 5: case 6: case 10:
+    result = enemy_swing_attack(enemy,now);
     break;
   case 9:
-    return 1;
-  case 10:
-LAB_0010d7a8:
-    uVar3 = FUN_0010d7c4(param_1,param_2);
-    return uVar3;
-  case 0xb:
+    result = 1;
     break;
-  default:
-    goto switchD_0000d588_default;
+  case 1: case 3: case 7: case 8: case 11:
+    if (enemy->actionSteps[3] == 0x65) {
+      if (enemy_attack_step(enemy,now) != 0)
+        enemy->actionSteps[3] = 0xce;
+    }
+    else if (enemy->actionSteps[3] == 0x66) {
+      if (enemy->leapUntil <= now) {
+        enemy->actionSteps[3] = 0x65;
+        enemy_hit_player_if_near(enemy,enemy->field_ec);
+        result = 1;
+      }
+      else {
+        elapsed = int_to_float(800 - (enemy->leapUntil - now));
+        y = float_add(float_multiply(enemy->walk[1],elapsed),enemy->leapStart[1]);
+        level_object_set_position((LevelObject *)enemy->field_20,
+                                  float_add(float_multiply(enemy->walk[0],elapsed),enemy->leapStart[0]),y,
+                                  enemy->leapStart[2]);
+      }
+    }
+    else if (enemy->actionSteps[3] == 0xcd) {
+      if (enemy->leapUntil <= now) {
+        enemy->leapUntil = now + 800;
+        if (type == 7)
+          enemy->leapUntil = now + 600;
+        else if (type == 11)
+          enemy->leapUntil = now + 800 + 300;
+        enemy->actionSteps[3] = 0x66;
+      }
+    }
+    else if (enemy->actionSteps[3] == 0xce) {
+      enemy_get_player_point(point,enemy);
+      level_object_get_position(enemy->leapStart,(LevelObject *)enemy->field_20);
+      enemy->walk[0] =
+          float_divide(float_multiply(float_subtract(point[0],enemy->leapStart[0]),FLOAT_0_POINT_7),FLOAT_800);
+      enemy->walk[1] =
+          float_divide(float_multiply(float_subtract(point[1],enemy->leapStart[1]),FLOAT_0_POINT_7),FLOAT_800);
+      angle = float_add(direction_to(enemy->app->context,point[0],point[1],enemy->leapStart[0],
+                                     enemy->leapStart[1]),FLOAT_800 - 0x01140000);   /* 180.0f */
+      angle = float_reverse_subtract(motion_entity_get_heading((MotionEntity *)enemy->field_20),angle);
+      wrap_angle((int32)enemy->app->context,&angle);
+      motion_entity_start_turn((MotionEntity *)enemy->field_20,angle,0x3f800000);   /* 1.0f */
+      enemy_play_animation(enemy,enemy->animations[2],0);
+      enemy->leapUntil = now + 200;
+      enemy->actionSteps[3] = 0xcd;
+    }
+    break;
   }
-  iVar4 = *(int *)(param_1 + 0x144);
-  if (iVar4 == 0x65) {
-    iVar1 = enemy_attack_step((Enemy *)param_1,param_2);
-    if (iVar1 == 0) {
-      return 0;
-    }
-    uVar3 = 0xce;
-  }
-  else {
-    if (iVar4 == 0x66) {
-      if (*(int *)(param_1 + 0x168) <= param_2) {
-        *(undefined4 *)(param_1 + 0x144) = 0x65;
-        enemy_hit_player_if_near((Enemy *)param_1,*(uint32 *)(param_1 + 0xec));
-        return 1;
-      }
-      uVar3 = int_to_float(800 - (*(int *)(param_1 + 0x168) - param_2));
-      uVar2 = float_multiply(*(undefined4 *)(param_1 + 0xb8),uVar3);
-      uVar2 = float_add(uVar2,*(undefined4 *)(param_1 + 0x188));
-      uVar3 = float_multiply(*(undefined4 *)(param_1 + 0xb4),uVar3);
-      uVar3 = float_add(uVar3,*(undefined4 *)(param_1 + 0x184));
-      level_object_set_position((LevelObject *)*(undefined4 *)(param_1 + 0x20),uVar3,uVar2,
-                                *(undefined4 *)(param_1 + 0x18c));
-      return 0;
-    }
-    if (iVar4 == 0xcd) {
-      if (param_2 < *(int *)(param_1 + 0x168)) {
-        return 0;
-      }
-      bVar7 = iVar1 == 7;
-      if (bVar7) {
-        iVar1 = param_2 + 600;
-      }
-      *(int *)(param_1 + 0x168) = param_2 + 800;
-      if (bVar7) {
-LAB_0010d710:
-        *(int *)(param_1 + 0x168) = iVar1;
-      }
-      else if (iVar1 == 0xb) {
-        iVar1 = param_2 + 0x44c;
-        goto LAB_0010d710;
-      }
-      uVar3 = 0x66;
-    }
-    else {
-      if (iVar4 != 0xce) {
-        return 0;
-      }
-      enemy_get_player_point((uint32 *)&local_2c,(Enemy *)param_1);
-      level_object_get_position((uint32 *)(param_1 + 0x184),(LevelObject *)*(undefined4 *)(param_1 + 0x20));
-      uVar5 = *(undefined4 *)(param_1 + 0x184);
-      uVar2 = float_subtract(local_2c,uVar5);
-      uVar3 = FLOAT_0_POINT_7;
-      uVar2 = float_multiply(uVar2,FLOAT_0_POINT_7);
-      iVar1 = FLOAT_800;
-      uVar2 = float_divide(uVar2,FLOAT_800);
-      *(undefined4 *)(param_1 + 0xb4) = uVar2;
-      uVar6 = *(undefined4 *)(param_1 + 0x188);
-      uVar2 = float_subtract(local_28,uVar6);
-      uVar3 = float_multiply(uVar2,uVar3);
-      uVar3 = float_divide(uVar3,iVar1);
-      *(undefined4 *)(param_1 + 0xb8) = uVar3;
-      uVar3 = direction_to(((KHApp *)*(int *)(param_1 + 0x74))->context,local_2c,local_28,uVar5,
-                           uVar6);
-      local_30 = float_add(uVar3,iVar1 + -0x1140000);
-      uVar3 = motion_entity_get_heading((MotionEntity *)*(undefined4 *)(param_1 + 0x20));
-      local_30 = float_reverse_subtract(uVar3,local_30);
-      wrap_angle((undefined4)((KHApp *)*(int *)(param_1 + 0x74))->context,(uint32 *)&local_30);
-      motion_entity_start_turn((MotionEntity *)*(undefined4 *)(param_1 + 0x20),local_30,0x3f800000);
-      enemy_play_animation((Enemy *)param_1,*(undefined4 *)(param_1 + 0x4c),0);
-      *(int *)(param_1 + 0x168) = param_2 + 200;
-      uVar3 = 0xcd;
-    }
-  }
-  *(undefined4 *)(param_1 + 0x144) = uVar3;
-switchD_0000d588_default:
-  return 0;
+  return result;
 }
 
-/* ==== 0x0010D7C4  (file offset 0x0D7C4)  FUN_0010d7c4 ================================================ */
-undefined4 FUN_0010d7c4(int param_1,int param_2)
+/* ==== 0x0010D7C4  (file offset 0x0D7C4)  enemy_swing_attack ========================================== */
+/* GUESS: names. An enemy's swing attack (its third action sequence, actionSteps[2]; enemy_leap_attack's
+   types 2, 4, 5, 6 and 10), for types 1 - 8, 10 and 11 (others return 0). In 0xce it turns to face the
+   player's point (direction_to + 180, less its heading, wrap_angle, motion_entity_start_turn at 1.0) and
+   plays animations[1] once, which ends the swing (attackUntil: its duration, animations_get_duration; 1000
+   ms less for type 11); 0xcc hits the player if near (enemy_hit_player_if_near with field_f0) once less
+   than 500 ms are left; 0x66 waits for attackUntil, then goes back to 0x65 and returns 1; 0x65 runs
+   enemy_attack_step and goes to 0xce when it returns non-zero. Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+int32 enemy_swing_attack(Enemy *enemy,int32 now)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 local_2c;
-  undefined4 local_28;
-  undefined4 local_24;
-  undefined4 local_1c;
-  undefined4 local_18;
-  
-  switch(*(undefined4 *)(param_1 + 0x104)) {
-  case 0:
-    return 0;
-  case 1:
-    break;
-  case 2:
-    break;
-  case 3:
-    break;
-  case 4:
-    break;
-  case 5:
-    break;
-  case 6:
-    break;
-  case 7:
-    break;
-  case 8:
-    break;
-  case 9:
-    return 0;
-  case 10:
-    break;
-  case 0xb:
-    break;
-  default:
-    goto switchD_0000d7e0_default;
-  }
-  iVar1 = *(int *)(param_1 + 0x140);
-  if (iVar1 == 0x65) {
-    iVar1 = enemy_attack_step((Enemy *)param_1,param_2);
-    if (iVar1 == 0) {
-      return 0;
+  uint32 point[3];
+  uint32 position[3];
+  uint32 angle;
+  int32 duration;
+  int32 result = 0;
+
+  if (0 < enemy->type && enemy->type <= 11 && enemy->type != 9) {
+    if (enemy->actionSteps[2] == 0x65) {
+      if (enemy_attack_step(enemy,now) != 0)
+        enemy->actionSteps[2] = 0xce;
     }
-    uVar2 = 0xce;
-  }
-  else {
-    if (iVar1 == 0x66) {
-      if (param_2 < *(int *)(param_1 + 0x16c)) {
-        return 0;
+    else if (enemy->actionSteps[2] == 0x66) {
+      if (enemy->attackUntil <= now) {
+        enemy->actionSteps[2] = 0x65;
+        result = 1;
       }
-      *(undefined4 *)(param_1 + 0x140) = 0x65;
-      return 1;
     }
-    if (iVar1 == 0xcc) {
-      if (499 < *(int *)(param_1 + 0x16c) - param_2) {
-        return 0;
+    else if (enemy->actionSteps[2] == 0xcc) {
+      if (enemy->attackUntil - now < 500) {
+        enemy_hit_player_if_near(enemy,enemy->field_f0);
+        enemy->actionSteps[2] = 0x66;
       }
-      enemy_hit_player_if_near((Enemy *)param_1,*(uint32 *)(param_1 + 0xf0));
-      uVar2 = 0x66;
     }
-    else {
-      if (iVar1 != 0xce) {
-        return 0;
-      }
-      enemy_get_player_point((uint32 *)&local_1c,(Enemy *)param_1);
-      level_object_get_position((uint32 *)&local_28,(LevelObject *)*(undefined4 *)(param_1 + 0x20));
-      uVar2 = direction_to(((KHApp *)*(int *)(param_1 + 0x74))->context,local_1c,local_18,
-                           local_28,local_24);
-      local_2c = float_add(uVar2,FLOAT_180);
-      uVar2 = motion_entity_get_heading((MotionEntity *)*(undefined4 *)(param_1 + 0x20));
-      local_2c = float_reverse_subtract(uVar2,local_2c);
-      wrap_angle((undefined4)((KHApp *)*(int *)(param_1 + 0x74))->context,(uint32 *)&local_2c);
-      motion_entity_start_turn((MotionEntity *)*(undefined4 *)(param_1 + 0x20),local_2c,0x3f800000);
-      enemy_play_animation((Enemy *)param_1,*(undefined4 *)(param_1 + 0x48),0);
-      iVar1 = animations_get_duration((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),
-                           *(undefined4 *)(param_1 + 0x48));
-      *(int *)(param_1 + 0x16c) = iVar1 + param_2;
-      if (*(int *)(param_1 + 0x104) == 0xb) {
-        *(int *)(param_1 + 0x16c) = iVar1 + param_2 + -1000;
-      }
-      uVar2 = 0xcc;
+    else if (enemy->actionSteps[2] == 0xce) {
+      enemy_get_player_point(point,enemy);
+      level_object_get_position(position,(LevelObject *)enemy->field_20);
+      angle = float_add(direction_to(enemy->app->context,point[0],point[1],position[0],position[1]),
+                        FLOAT_180);
+      angle = float_reverse_subtract(motion_entity_get_heading((MotionEntity *)enemy->field_20),angle);
+      wrap_angle((int32)enemy->app->context,&angle);
+      motion_entity_start_turn((MotionEntity *)enemy->field_20,angle,0x3f800000);   /* 1.0f */
+      enemy_play_animation(enemy,enemy->animations[1],0);
+      duration = animations_get_duration(enemy->app->animations,enemy->animations[1]);
+      enemy->attackUntil = duration + now;
+      if (enemy->type == 11)
+        enemy->attackUntil = duration + now - 1000;
+      enemy->actionSteps[2] = 0xcc;
     }
   }
-  *(undefined4 *)(param_1 + 0x140) = uVar2;
-switchD_0000d7e0_default:
-  return 0;
+  return result;
 }
 
-/* ==== 0x0010D95C  (file offset 0x0D95C)  FUN_0010d95c ================================================ */
-undefined4 FUN_0010d95c(int param_1,int param_2)
+/* ==== 0x0010D95C  (file offset 0x0D95C)  enemy_near_attack =========================================== */
+/* GUESS: names. An enemy's close attack (its third action sequence, actionSteps[2]; FUN_0011d28c's attack,
+   type 2 with its object field_2c). In 0x65 it plays animations[1] looping and returns 1 while the
+   player's point (enemy_get_player_point) is farther than 4.0 (planar_distance_squared_2 > 16.0); near,
+   field_2c is hidden, put at its model's (field_20's) position, both turned to face the player
+   (direction_to + 180, motion_entity_set_heading), its model shown, field_2c pitched 10 and shown,
+   animations[6] played once (animations_play) and the attack given 1500 ms (attackUntil); 0xcc hits the
+   player if near (enemy_hit_player_if_near with field_f0) once less than 1000 ms are left; 0x66 waits for
+   attackUntil, plays animations[0] looping, hides field_2c, goes back to 0x65 and returns 1. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
+   the same. */
+int32 enemy_near_attack(Enemy *enemy,int32 now)
 
 {
-  uint uVar1;
-  undefined4 uVar2;
-  undefined1 uVar3;
-  undefined1 uVar4;
-  undefined4 local_2c;
-  undefined4 local_28;
-  undefined4 uStack_24;
-  undefined4 local_20;
-  undefined4 local_1c;
-  undefined4 uStack_18;
-  
-  uVar1 = *(uint *)(param_1 + 0x140);
-  uVar4 = 100 < uVar1;
-  uVar3 = uVar1 == 0x65;
-  if ((bool)uVar3) {
-    enemy_play_animation((Enemy *)param_1,*(undefined4 *)(param_1 + 0x48),1);
-    enemy_get_player_point((uint32 *)&local_20,(Enemy *)param_1);
-    level_object_get_position((uint32 *)&local_2c,(LevelObject *)*(undefined4 *)(param_1 + 0x20));
-    uVar2 = planar_distance_squared_2(param_1,local_20,local_1c,uStack_18,local_2c,local_28 /* not arguments, value leftovers: uStack_24 */);
-    float_compare_greater(uVar2,FLOAT_16);
-    if ((bool)uVar4 && !(bool)uVar3) {
-      return 1;
+  uint32 point[3];
+  uint32 position[3];
+  uint32 distance;
+  uint32 heading;
+  int32 result = 0;
+
+  if (enemy->actionSteps[2] == 0x65) {
+    enemy_play_animation(enemy,enemy->animations[1],1);
+    enemy_get_player_point(point,enemy);
+    level_object_get_position(position,(LevelObject *)enemy->field_20);
+    distance = planar_distance_squared_2(enemy,point[0],point[1],point[2],position[0],position[1]);
+    if ((float_compare_greater(distance,FLOAT_16),FLOAT_GT(distance,FLOAT_16)))
+      result = 1;
+    else {
+      level_object_set_visible(enemy->field_2c,0);
+      thunk_level_object_set_position(enemy->field_2c,position[0],position[1],position[2]);
+      heading = float_add(direction_to(enemy->app->context,point[0],point[1],position[0],position[1]),
+                          FLOAT_180);
+      motion_entity_set_heading((MotionEntity *)enemy->field_2c,heading);
+      motion_entity_set_heading((MotionEntity *)enemy->field_20,heading);
+      level_object_set_visible((LevelObject *)enemy->field_20,1);
+      motion_entity_set_pitch((MotionEntity *)enemy->field_2c,FLOAT_10);
+      level_object_set_visible(enemy->field_2c,1);
+      animations_play(enemy->app->animations,enemy->animations[6],0);
+      enemy->attackUntil = now + 1500;
+      enemy->actionSteps[2] = 0xcc;
     }
-    level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x2c),0);
-    thunk_level_object_set_position((LevelObject *)*(undefined4 *)(param_1 + 0x2c),local_2c,local_28,
-                                    uStack_24);
-    uVar2 = direction_to(((KHApp *)*(int *)(param_1 + 0x74))->context,local_20,local_1c,local_2c
-                         ,local_28);
-    uVar2 = float_add(uVar2,FLOAT_180);
-    motion_entity_set_heading((MotionEntity *)*(undefined4 *)(param_1 + 0x2c),uVar2);
-    motion_entity_set_heading((MotionEntity *)*(undefined4 *)(param_1 + 0x20),uVar2);
-    level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x20),1);
-    motion_entity_set_pitch((MotionEntity *)*(undefined4 *)(param_1 + 0x2c),FLOAT_10);
-    level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x2c),1);
-    animations_play((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),*(undefined4 *)(param_1 + 0x5c),0)
-    ;
-    *(int *)(param_1 + 0x16c) = param_2 + 0x5dc;
-    uVar2 = 0xcc;
   }
-  else {
-    if (uVar1 == 0x66) {
-      if (param_2 < *(int *)(param_1 + 0x16c)) {
-        return 0;
-      }
-      enemy_play_animation((Enemy *)param_1,*(undefined4 *)(param_1 + 0x44),1);
-      level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x2c),0);
-      *(undefined4 *)(param_1 + 0x140) = 0x65;
-      return 1;
+  else if (enemy->actionSteps[2] == 0x66) {
+    if (enemy->attackUntil <= now) {
+      enemy_play_animation(enemy,enemy->animations[0],1);
+      level_object_set_visible(enemy->field_2c,0);
+      enemy->actionSteps[2] = 0x65;
+      result = 1;
     }
-    if (uVar1 != 0xcc) {
-      return 0;
-    }
-    if (999 < *(int *)(param_1 + 0x16c) - param_2) {
-      return 0;
-    }
-    enemy_hit_player_if_near((Enemy *)param_1,*(uint32 *)(param_1 + 0xf0));
-    uVar2 = 0x66;
   }
-  *(undefined4 *)(param_1 + 0x140) = uVar2;
-  return 0;
+  else if (enemy->actionSteps[2] == 0xcc) {
+    if (enemy->attackUntil - now < 1000) {
+      enemy_hit_player_if_near(enemy,enemy->field_f0);
+      enemy->actionSteps[2] = 0x66;
+    }
+  }
+  return result;
 }
 
 /* ==== 0x0010DB04  (file offset 0x0DB04)  character_attack ============================================ */
@@ -11087,7 +10999,7 @@ void enemy_get_player_point(uint32 *point,Enemy *enemy)
 /* ==== 0x001135B8  (file offset 0x135B8)  animations_get_duration ===================================== */
 /* GUESS: name. The duration of animation `index` (Animations.durations: its controller's longest
    keyframe sequence), or 0 for a negative index or a free slot. Callers add it to the current time to
-   wait for the animation to end (FUN_0010d7c4, enemy_hurt_step, FUN_00121c6c). */
+   wait for the animation to end (enemy_swing_attack, enemy_hurt_step, FUN_00121c6c). */
 int32 animations_get_duration(Animations *animations,int32 index)
 
 {
@@ -12090,13 +12002,13 @@ void character_take_hit(Character *character,uint32 damage)
 }
 
 /* ==== 0x00114A1C  (file offset 0x14A1C)  enemy_hit_player_if_near ==================================== */
-/* GUESS: names. An enemy's hit on the player (FUN_0010d56c, FUN_0010d95c with field_ec or field_f0 as
-   `reach`): when the point it aims at is below 1.0 (playerPoint[2]) and the player's point, from its
-   field_24's position (level_object_get_position), is nearer than `reach` (squared, in the plane:
-   planar_distance_squared_2; the binary also stores that position's z where a seventh argument would go),
-   the player's character takes the region's damage (CombatRegion.field_11c; character_take_hit, the
-   binary's tail jump at 0x00114a88). Verified against the binary under emulation (unicorn, callees
-   stubbed): 3,000 cases with the others of its round, the same. */
+/* GUESS: names. An enemy's hit on the player (enemy_leap_attack with field_ec, enemy_swing_attack and
+   enemy_near_attack with field_f0 as `reach`): when the point it aims at is below 1.0 (playerPoint[2]) and
+   the player's point, from its field_24's position (level_object_get_position), is nearer than `reach`
+   (squared, in the plane: planar_distance_squared_2; the binary also stores that position's z where a
+   seventh argument would go), the player's character takes the region's damage (CombatRegion.field_11c;
+   character_take_hit, the binary's tail jump at 0x00114a88). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
 void enemy_hit_player_if_near(Enemy *enemy,uint32 reach)
 
 {
@@ -16290,7 +16202,7 @@ LAB_0011d2e8:
           return;
         }
         if (*(int *)(param_1 + 300) < 1) {
-          iVar1 = FUN_0010d95c(param_1,param_2);
+          iVar1 = enemy_near_attack((Enemy *)param_1,param_2);
           if (iVar1 == 0) {
             return;
           }
@@ -16412,13 +16324,13 @@ LAB_0011d4b4:
     iVar8 = param_2 + 1000;
     goto LAB_0011d65c;
   case 4:
-    iVar9 = FUN_0010d56c(param_1,param_2);
+    iVar9 = enemy_leap_attack((Enemy *)param_1,param_2);
     iVar8 = 0;
     iVar4 = param_2;
     if (iVar9 == 0) goto switchD_0001d418_default;
     goto LAB_0011d5a4;
   case 5:
-    iVar8 = FUN_0010d7c4(param_1,param_2);
+    iVar8 = enemy_swing_attack((Enemy *)param_1,param_2);
     if (iVar8 == 0) {
       iVar8 = 0;
       iVar4 = param_2;
@@ -17220,8 +17132,9 @@ int32 settings_save(Progress *progress,const char *name)
    attacking model (enemy_swap_model 1), starts turning towards the player's point (direction_to + 180,
    less its heading, wrapped: motion_entity_start_turn at speed 1.0), plays actionAnimations[1] and waits
    500 ms in 0x66 (actionUntil[1]); when that time has come it is back in 0x65. Returns 1 when the step is
-   over (and for other types), else 0: the enemy's turn (FUN_0010d56c, FUN_0010d7c4) goes on only then.
-   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+   over (and for other types), else 0: the enemy's turn (enemy_leap_attack, enemy_swing_attack) goes on
+   only then. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
+   same. */
 int32 enemy_attack_step(Enemy *enemy,int32 now)
 
 {

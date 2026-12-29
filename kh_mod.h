@@ -529,9 +529,9 @@ int32 combat_region_all_enemies_defeated(CombatRegion *region);   /* 0x0010D2FC 
 int32 combat_region_all_enemies_waiting(CombatRegion *region);   /* 0x0010D354 GUESS: name, see kh_mod.c */
 void kh_show_error(KHApp *app,int32 error);   /* 0x0010D3A4 GUESS: name, see kh_mod.c */
 uint32 string_to_float(int32 context,char *text);   /* 0x0010D4DC GUESS: name, see kh_mod.c */
-undefined4 FUN_0010d56c(int param_1,int param_2);
-undefined4 FUN_0010d7c4(int param_1,int param_2);
-undefined4 FUN_0010d95c(int param_1,int param_2);
+int32 enemy_leap_attack(Enemy *enemy,int32 now);   /* 0x0010D56C GUESS: name, see kh_mod.c */
+int32 enemy_swing_attack(Enemy *enemy,int32 now);   /* 0x0010D7C4 GUESS: name, see kh_mod.c */
+int32 enemy_near_attack(Enemy *enemy,int32 now);   /* 0x0010D95C GUESS: name, see kh_mod.c */
 void character_attack(Character *character,int32 attack);   /* 0x0010DB04 GUESS: name, see kh_mod.c */
 int32 progress_score(Progress *progress);   /* 0x0010E1F8 GUESS: name */
 AECHAR * string_to_wide(int32 context,char **text,AECHAR **wide);   /* 0x0010E210 GUESS: name, see kh_mod.c */
