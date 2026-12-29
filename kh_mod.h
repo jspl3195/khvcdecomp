@@ -591,7 +591,7 @@ void FUN_0011316c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
 void app_context_bind_screen(AppContext *context);   /* 0x001132A8 GUESS: name, see kh_mod.c */
 int32 animations_animate(Animations *animations);   /* 0x00113340 GUESS: name, see kh_mod.c */
 uint32 direction_to(void *context,uint32 x1,uint32 y1,uint32 x2,uint32 y2);   /* 0x00113374 GUESS: names */
-void FUN_00113474(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5);
+void game_extend_bounds(Game *game,ISwerveObject *node,uint32 *minimum,uint32 *maximum,int32 useVertices);   /* 0x00113474 GUESS: name, see kh_mod.c */
 void hitsphere_get_player_point(uint32 *point,Hitsphere *hitsphere);   /* 0x00113490 GUESS: name, see kh_mod.c */
 void enemy_get_player_point(uint32 *point,Enemy *enemy);   /* 0x00113524 GUESS: name, see kh_mod.c */
 int32 animations_get_duration(Animations *animations,int32 index);   /* 0x001135B8 GUESS: name */
@@ -752,7 +752,7 @@ int32 app_pause(KHApp *app,int32 cancelTimer);   /* 0x0012056C GUESS: name, see 
 bool FUN_0012059c(int param_1,int param_2);
 void game_destroy_children(Game *game,LevelObject *parent);   /* 0x0012070C GUESS: name, see kh_mod.c */
 void animations_add_from_scene(Animations *animations,ISwerveObject *object);   /* 0x0012088C GUESS: name */
-void FUN_00120be8(undefined4 *param_1,int *param_2,uint *param_3,uint *param_4,uint param_5);
+void game_extend_bounds_by_children(Game *game,ISwerveObject *group,uint32 *minimum,uint32 *maximum,int32 useVertices);   /* 0x00120BE8 GUESS: name, see kh_mod.c */
 void FUN_00120f8c(int param_1,int *param_2,int param_3,int *param_4,int param_5);
 void game_create_objects(Game *game,ISwerveObject *node,LevelObject *parent);   /* 0x00121134 GUESS: name */
 LevelObject * level_object_update_trigger(LevelObject *object,uint32 x,uint32 y,uint32 z,uint32 radius,uint32 height,uint32 heading);   /* 0x001213FC GUESS: name, see kh_mod.c */

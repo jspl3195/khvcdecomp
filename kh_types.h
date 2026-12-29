@@ -1184,7 +1184,7 @@ typedef struct SwerveTransformVtbl {
     int32 (*PostRotateQuat)(ISwerveObject *po,const uint32 *quaternion); /* +0x2c slot 11, 0x0103baa8 */
     int32 (*PostScale)(ISwerveObject *po,const uint32 *scale);           /* +0x30 slot 12, 0x0103bba8 */
     int32 (*PostTranslate)(ISwerveObject *po,const uint32 *translation); /* +0x34 slot 13, 0x0103bc40 */
-    int32 (*TransformArray)(ISwerveObject *po,void *vertexArray,int32 count,void *out);
+    int32 (*TransformArray)(ISwerveObject *po,void *vertexArray,int32 count,void *out,int32 w);
                                                                          /* +0x38 slot 14, 0x0103bde8 */
     int32 (*TransformVector)(ISwerveObject *po,int32 length,uint32 *vectors); /* +0x3c slot 15, 0x0103be9c */
     int32 (*Transpose)(ISwerveObject *po);                               /* +0x40 slot 16, 0x0103bf18 */

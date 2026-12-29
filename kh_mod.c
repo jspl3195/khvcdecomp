@@ -11446,13 +11446,15 @@ uint32 direction_to(void *context,uint32 x1,uint32 y1,uint32 x2,uint32 y2)
 }
 
 
-/* ==== 0x00113474  (file offset 0x13474)  FUN_00113474 ================================================ */
-void FUN_00113474(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5)
+/* ==== 0x00113474  (file offset 0x13474)  game_extend_bounds ========================================== */
+/* GUESS: name. Grows the box `minimum` - `maximum` by `node`'s children (game_extend_bounds_by_children):
+   collision_shape_setup with "use verts" (the entity's own box) and FUN_0011f8e0. Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
+   */
+void game_extend_bounds(Game *game,ISwerveObject *node,uint32 *minimum,uint32 *maximum,int32 useVertices)
 
 {
-  /* param_1, param_2, param_3, param_4, param_5: not in Ghidra's prototype; kh.mod reads r0, r1, r2, r3, stack word 0 at entry and its callers set them */
-  FUN_00120be8(param_1,param_2,param_3,param_4,param_5);
-  return;
+  game_extend_bounds_by_children(game,node,minimum,maximum,useVertices);
 }
 
 /* ==== 0x00113490  (file offset 0x13490)  hitsphere_get_player_point ================================== */
@@ -14369,11 +14371,11 @@ void FUN_00118910(int param_1,undefined4 param_2)
    are: the kind and form ("inner..." / "outer...", "...circle", "...cylinder", "...cuboid", "...rect",
    "...poly", "...sphere"), then up to three sizes (string_to_float; -1.0 when missing), or "use verts" as
    the second word. The shape starts at the entity's position (node_get_world_position) with an empty box;
-   when no size is given, the box is the entity's own (FUN_00113474, from its vertices with "use verts"),
-   made relative to the position. Then by form: circle, cylinder  radius: size 1, else the larger half of
-   the box's x and y; height: size 2 (the box then spans -height/2..height/2 in z), else the box's z size;
-   sphere            radius: size 1, else the largest half of the box's sizes; poly              one vertex
-   per child of the node, at the entities named "1transform", "2transform", ... (JSR-184 1.1,
+   when no size is given, the box is the entity's own (game_extend_bounds, from its vertices with "use
+   verts"), made relative to the position. Then by form: circle, cylinder  radius: size 1, else the larger
+   half of the box's x and y; height: size 2 (the box then spans -height/2..height/2 in z), else the box's
+   z size; sphere            radius: size 1, else the largest half of the box's sizes; poly
+   one vertex per child of the node, at the entities named "1transform", "2transform", ... (JSR-184 1.1,
    Object3D.find); "Clockwise" tag; collision_shape_update_bounds (with the node in r1 as well,
    0x00119448); height: size 1, the box from 0 to it in z when given; others (cuboid, rect)  the box: sizes
    1 and 2 across x and y (when both are given), 0..size 3 in z; its 4 corners as vertices (x, y only);
@@ -14434,8 +14436,8 @@ void collision_shape_setup(CollisionShape *shape,ISwerveObject *node,char *text)
   if ((float_compare_equal(size1,FLOAT_MINUS_1), *(float *)&size1 == -1.0f) &&
       (float_compare_equal(size2,FLOAT_MINUS_1), *(float *)&size2 == -1.0f) &&
       (float_compare_equal(size3,FLOAT_MINUS_1), *(float *)&size3 == -1.0f)) {
-    FUN_00113474((uint32)shape->app->pGame,(uint32)node,(uint32)shape->minimum,
-                 (uint32)shape->maximum,useVertices);
+    game_extend_bounds((Game *)shape->app->pGame,(ISwerveObject *)node,shape->minimum,shape->maximum,
+                       useVertices);
     for (i = 0; i < 3; i++)
       shape->minimum[i] = float_subtract(shape->minimum[i],shape->position[i]);
     for (i = 0; i < 3; i++)
@@ -18562,8 +18564,9 @@ LAB_0011fa40:
       local_40 = local_28;
       uStack_3c = local_24;
       local_38 = local_20;
-      FUN_00113474(*(undefined4 *)(*(int *)(param_1 + 0x84) + 0xa4),
-                   *(undefined4 *)(*(int *)(param_1 + 0x244) + 8),&local_34,&local_40,1);
+      game_extend_bounds((Game *)((KHApp *)*(int *)(param_1 + 0x84))->pGame,
+                   (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 0x244) + 8),(uint32 *)&local_34,
+                   (uint32 *)&local_40,1);
       *(undefined4 *)(param_1 + 0x204) = local_38;
       *(undefined4 *)(param_1 + 0x208) = local_2c;
       uVar3 = level_object_get_height((LevelObject *)param_1);
@@ -19362,160 +19365,88 @@ void animations_add_from_scene(Animations *animations,ISwerveObject *object)
   (*group->pvt->Release)(group);
 }
 
-/* ==== 0x00120BE8  (file offset 0x20BE8)  FUN_00120be8 ================================================ */
-void FUN_00120be8(undefined4 *param_1,int *param_2,uint *param_3,uint *param_4,uint param_5)
+/* ==== 0x00120BE8  (file offset 0x20BE8)  game_extend_bounds_by_children ============================== */
+/* GUESS: names. Grows the box `minimum` - `maximum` (floats, their bits) by `group`'s children, unless
+   `group` has the "DeadEnd" tag (node_has_tag): a child that is a Group (QueryInterface SWV_GROUP) adds
+   its world position (node_get_world_position) and then, recursively, its own children; with `useVertices`
+   a child that is a Mesh (SWV_MESH) adds its vertices instead: their positions (VertexBuffer.getPositions,
+   JSR-184 1.1, VertexBuffer.getPositions, with its scale and bias) are copied into a buffer through a new
+   Transform (ISwerve::CreateObject SWV_TRANSFORM; JSR-184 1.1, Transform.transform with W), the Transform
+   becomes the mesh's to the game's scene (JSR-184 1.1, Node.getTransformTo; its result not read), and each
+   vertex, scaled and biased with w 1.0, is transformed (Transform.transformVector) and added. Called
+   through game_extend_bounds. Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases with the others of its round, the same. */
+void game_extend_bounds_by_children(Game *game,ISwerveObject *group,uint32 *minimum,uint32 *maximum,
+                                    int32 useVertices)
 
 {
-  int iVar1;
-  int iVar2;
-  void *p;
-  undefined4 uVar3;
-  uint uVar4;
-  uint uVar5;
-  undefined1 uVar6;
-  undefined1 uVar7;
-  uint local_68;
-  uint local_64;
-  uint local_60;
-  undefined4 local_5c;
-  undefined1 auStack_58 [4];
-  int *local_54;
-  undefined4 local_50;
-  undefined4 local_4c;
-  undefined4 local_48;
-  undefined4 local_44;
-  int *local_40;
-  uint local_3c;
-  int *local_38;
-  int *local_34;
-  int *local_30;
-  int *local_2c;
-  int local_28;
-  
-  iVar1 = node_has_tag(((KHApp *)param_1[0x85])->context,(ISwerveObject *)param_2,STRING_DEADEND);
-  if (iVar1 == 0) {
-    local_28 = 0;
-    (*((const SwerveGroupVtbl *)((ISwerveObject *)param_2)->pvt)->GetChildCount)
-        ((ISwerveObject *)param_2,&local_28);
-    for (iVar1 = 0; iVar1 < local_28; iVar1 = iVar1 + 1) {
-      (*((const SwerveGroupVtbl *)((ISwerveObject *)param_2)->pvt)->GetChild)
-          ((ISwerveObject *)param_2,iVar1,(ISwerveObject **)&local_2c);
-      iVar2 = (*((ISwerveObject *)local_2c)->pvt->QueryInterface)
-                  ((ISwerveObject *)local_2c,9,(void **)&local_30);
-      uVar7 = iVar2 == 0;
-      uVar6 = 1;
-      if ((bool)uVar7) {
-        node_get_world_position((uint32 *)&local_3c,(AppContext *)((KHApp *)param_1[0x85])->context,
-                                (ISwerveObject *)local_30);
-        float_compare_less(local_3c,*param_3);
-        if (!(bool)uVar6) {
-          *param_3 = local_3c;
-        }
-        float_compare_greater(local_3c,*param_4);
-        if ((bool)uVar6 && !(bool)uVar7) {
-          *param_4 = local_3c;
-        }
-        float_compare_less(local_38,param_3[1]);
-        if (!(bool)uVar6) {
-          param_3[1] = (uint)local_38;
-        }
-        float_compare_greater(local_38,param_4[1]);
-        if ((bool)uVar6 && !(bool)uVar7) {
-          param_4[1] = (uint)local_38;
-        }
-        float_compare_less(local_34,param_3[2]);
-        if (!(bool)uVar6) {
-          param_3[2] = (uint)local_34;
-        }
-        float_compare_greater(local_34,param_4[2]);
-        if ((bool)uVar6 && !(bool)uVar7) {
-          param_4[2] = (uint)local_34;
-        }
-        local_68 = param_5;
-        FUN_00120be8(param_1,local_30,param_3,param_4,param_5);
-        /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-        (*((ISwerveObject *)local_30)->pvt->Release)((ISwerveObject *)local_30);
+  int32 count;
+  int32 i;
+  int32 j;
+  int32 k;
+  int32 vertexCount;
+  int32 result;
+  ISwerveObject *child;
+  ISwerveObject *childGroup;
+  ISwerveObject *mesh;
+  ISwerveObject *vertexBuffer;
+  ISwerveObject *positions;
+  ISwerveObject *transform;
+  uint32 position[3];
+  uint32 scaleBias[4];
+  uint32 vector[4];
+  uint32 *points;
+
+  if (node_has_tag(game->app->context,group,STRING_DEADEND) != 0)
+    return;
+  count = 0;
+  (*((const SwerveGroupVtbl *)group->pvt)->GetChildCount)(group,&count);
+  for (i = 0; i < count; i++) {
+    (*((const SwerveGroupVtbl *)group->pvt)->GetChild)(group,i,&child);
+    if ((*child->pvt->QueryInterface)(child,SWV_GROUP,(void **)&childGroup) == 0) {
+      node_get_world_position(position,game->app->context,childGroup);
+      for (k = 0; k < 3; k++) {
+        if ((float_compare_less(position[k],minimum[k]),FLOAT_LT(position[k],minimum[k])))
+          minimum[k] = position[k];
+        if ((float_compare_greater(position[k],maximum[k]),FLOAT_GT(position[k],maximum[k])))
+          maximum[k] = position[k];
       }
-      else if ((param_5 != 0) &&
-              (iVar2 = (*((ISwerveObject *)local_2c)->pvt->QueryInterface)
-                           ((ISwerveObject *)local_2c,0x10,(void **)&local_34), iVar2 == 0)) {
-        (*((const SwerveMeshVtbl *)((ISwerveObject *)local_34)->pvt)->GetVertexBuffer)
-            ((ISwerveObject *)local_34,&local_38);
-        (*((const SwerveVertexBufferVtbl *)((ISwerveObject *)local_38)->pvt)->GetVertexCount)
-            ((ISwerveObject *)local_38,&local_3c);
-        (*((const SwerveVertexBufferVtbl *)((ISwerveObject *)local_38)->pvt)->GetPositions)
-            ((ISwerveObject *)local_38,4,&local_50,&local_40);
-                    /* swv21brew: ISwerve_CreateObject (0x0102479c, ISwerve vtbl[4] +0x10) on
-                       ((KHApp *)param_1[0x85])->pSwerve: creates a Transform (class 26 = 0x1a,
-                       swv_Create_Transform 0x0103b68c) into local_54. GUESS: param_1[0x85] is the
-                       KHApp. */
-        iVar2 = (*((KHApp *)param_1[0x85])->pSwerve->pvt->CreateObject)
-                          (((KHApp *)param_1[0x85])->pSwerve,SWV_TRANSFORM,(void **)&local_54);
-        if (iVar2 == 0) {
-          p = helper_malloc(local_3c << 4);
-          local_68 = 1;
-          (*((const SwerveTransformVtbl *)((ISwerveObject *)local_54)->pvt)->TransformArray)
-              ((ISwerveObject *)local_54,local_40,local_3c << 2,p);
-          (*((const SwerveNodeVtbl *)((ISwerveObject *)local_34)->pvt)->GetTransformTo)
-              ((ISwerveObject *)local_34,(void *)*param_1,local_54,auStack_58);
-          uVar5 = 0;
-          while( true ) {
-            uVar6 = local_3c <= uVar5;
-            uVar7 = uVar5 == local_3c;
-            if ((int)local_3c <= (int)uVar5) break;
-            uVar3 = float_multiply(*(undefined4 *)((int)p + uVar5 * 0x10),local_50);
-            local_68 = float_add(uVar3,local_4c);
-            uVar3 = float_multiply(*(undefined4 *)((int)p + uVar5 * 0x10 + 4),local_50);
-            local_64 = float_add(uVar3,local_48);
-            uVar3 = float_multiply(*(undefined4 *)((int)p + uVar5 * 0x10 + 8),local_50);
-            local_60 = float_add(uVar3,local_44);
-            local_5c = 0x3f800000;
-            (*((const SwerveTransformVtbl *)((ISwerveObject *)local_54)->pvt)->TransformVector)
-                ((ISwerveObject *)local_54,4,&local_68);
-            float_compare_less(local_68,*param_3);
-            if (!(bool)uVar6) {
-              *param_3 = local_68;
-            }
-            float_compare_greater(local_68,*param_4);
-            if ((bool)uVar6 && !(bool)uVar7) {
-              *param_4 = local_68;
-            }
-            float_compare_less(local_64,param_3[1]);
-            if (!(bool)uVar6) {
-              param_3[1] = local_64;
-            }
-            float_compare_greater(local_64,param_4[1]);
-            if ((bool)uVar6 && !(bool)uVar7) {
-              param_4[1] = local_64;
-            }
-            float_compare_less(local_60,param_3[2]);
-            if (!(bool)uVar6) {
-              param_3[2] = local_60;
-            }
-            float_compare_greater(local_60,param_4[2]);
-            uVar4 = uVar5 + 1;
-            uVar5 = uVar5 + 1;
-            if ((bool)uVar6 && !(bool)uVar7) {
-              param_4[2] = local_60;
-              uVar5 = uVar4;
-            }
-          }
-          helper_free(p);
-          /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-          (*((ISwerveObject *)local_54)->pvt->Release)((ISwerveObject *)local_54);
-        }
-        /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-        (*((ISwerveObject *)local_40)->pvt->Release)((ISwerveObject *)local_40);
-        /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-        (*((ISwerveObject *)local_38)->pvt->Release)((ISwerveObject *)local_38);
-        /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-        (*((ISwerveObject *)local_34)->pvt->Release)((ISwerveObject *)local_34);
-      }
-      /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-      (*((ISwerveObject *)local_2c)->pvt->Release)((ISwerveObject *)local_2c);
+      game_extend_bounds_by_children(game,childGroup,minimum,maximum,useVertices);
+      (*childGroup->pvt->Release)(childGroup);
     }
+    else if (useVertices != 0 && (*child->pvt->QueryInterface)(child,SWV_MESH,(void **)&mesh) == 0) {
+      (*((const SwerveMeshVtbl *)mesh->pvt)->GetVertexBuffer)(mesh,&vertexBuffer);
+      (*((const SwerveVertexBufferVtbl *)vertexBuffer->pvt)->GetVertexCount)(vertexBuffer,&vertexCount);
+      (*((const SwerveVertexBufferVtbl *)vertexBuffer->pvt)->GetPositions)(vertexBuffer,4,scaleBias,
+                                                                            &positions);
+      if ((*game->app->pSwerve->pvt->CreateObject)(game->app->pSwerve,SWV_TRANSFORM,(void **)&transform) ==
+          0) {
+        points = (uint32 *)helper_malloc(vertexCount << 4);
+        (*((const SwerveTransformVtbl *)transform->pvt)->TransformArray)(transform,positions,
+                                                                          vertexCount << 2,points,1);
+        (*((const SwerveNodeVtbl *)mesh->pvt)->GetTransformTo)(mesh,game->root,transform,&result);
+        for (j = 0; j < vertexCount; j++) {
+          vector[0] = float_add(float_multiply(points[j * 4],scaleBias[0]),scaleBias[1]);
+          vector[1] = float_add(float_multiply(points[j * 4 + 1],scaleBias[0]),scaleBias[2]);
+          vector[2] = float_add(float_multiply(points[j * 4 + 2],scaleBias[0]),scaleBias[3]);
+          vector[3] = 0x3f800000;   /* 1.0f */
+          (*((const SwerveTransformVtbl *)transform->pvt)->TransformVector)(transform,4,vector);
+          for (k = 0; k < 3; k++) {
+            if ((float_compare_less(vector[k],minimum[k]),FLOAT_LT(vector[k],minimum[k])))
+              minimum[k] = vector[k];
+            if ((float_compare_greater(vector[k],maximum[k]),FLOAT_GT(vector[k],maximum[k])))
+              maximum[k] = vector[k];
+          }
+        }
+        helper_free(points);
+        (*transform->pvt->Release)(transform);
+      }
+      (*positions->pvt->Release)(positions);
+      (*vertexBuffer->pvt->Release)(vertexBuffer);
+      (*mesh->pvt->Release)(mesh);
+    }
+    (*child->pvt->Release)(child);
   }
-  return;
 }
 
 /* ==== 0x00120F8C  (file offset 0x20F8C)  FUN_00120f8c ================================================ */
