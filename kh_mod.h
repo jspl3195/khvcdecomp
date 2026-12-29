@@ -771,7 +771,7 @@ void combat_region_update(CombatRegion *region,int32 now,int32 elapsed);   /* 0x
 void motion_entity_update(MotionEntity *entity,int32 now,int32 elapsed);   /* 0x0012312C GUESS: name, see kh_mod.c */
 void FUN_00123588(int param_1,int param_2,int param_3);
 void animations_update(Animations *animations,int32 worldTime,int32 elapsed,int32 animate);   /* 0x00123C24 GUESS: names */
-void FUN_00123d7c(int param_1,undefined4 param_2,int param_3);
+void boss_combat_region_update(BossCombatRegion *region,int32 now,int32 elapsed);   /* 0x00123D7C GUESS: name, see kh_mod.c */
 void level_object_update(LevelObject *object,int32 now,int32 elapsed);   /* 0x0012407C GUESS: name, see kh_mod.c */
 void intro_update(Intro *intro,int32 worldTime,int32 elapsed,int32 *error);   /* 0x001241A8 GUESS: names */
 void FUN_001242b4(int param_1);

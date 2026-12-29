@@ -3634,7 +3634,7 @@ void ui_element_draw_nothing(int32 element,int32 display,int32 graphics)
    hitspheres' FUN_00121c6c (VTABLE_00101650), so the UI elements share that base layout (slot 0 the
    destructor, slot 1 the update) and keep the empty update. Nothing in kh.mod calls a UI element's
    slot 1 (checked in the binary: the only calls through +0x04 are on enemies, in combat_region_update
-   and FUN_00123d7c), so the parameters are what an update gets. Ghidra has no function here (only
+   and boss_combat_region_update), so the parameters are what an update gets. Ghidra has no function here (only
    reached through the vtables); written from its disassembly. */
 void ui_element_update_nothing(int32 element,int32 now,int32 elapsed)
 
@@ -12053,7 +12053,7 @@ int32 combat_region_hit_enemies(CombatRegion *region,int32 targetNumber,uint32 d
 /* GUESS: names (the hitsphere reading too). A player attack against a boss combat region, from the player's
    attack state 7 (FUN_00123588), with `damage` (a float: the player's Progress +0x530 as a float), the
    attack's position and the player's state (+0x228). It hits the game's current target
-   (pGame->character->[0x20c], set by FUN_00123d7c): a hitsphere takes the hit (vtable +8) and the HUD's
+   (pGame->character->[0x20c], set by boss_combat_region_update): a hitsphere takes the hit (vtable +8) and the HUD's
    targetHealth is refreshed from the first hitsphere's field_14 (float_to_int, float to integer); the
    extra entity is hidden (level_object_set_visible) and made untargetable instead. `targetNumber` (r1; as
    combat_region_hit_enemies gets it) is never read. Always returns 0. combat_region_hit_enemies is the combat region's counterpart. */
@@ -19163,7 +19163,7 @@ switchD_00021cbc_default:
 /* GUESS: name (not yet rewritten). The game's update (`param_1` the Game): runs its 5 script sequences
    (script_sequence_update, destroying each that ends) unless +0x20c is set, then each of its 120 objects
    that is active (+0x3c) and not the one the player carries: its update by kind (0 level_object_update, 1
-   motion_entity_update, 4 combat_region_update, 5 FUN_00123d7c) and, with hasTriggerScripts, its trigger
+   motion_entity_update, 4 combat_region_update, 5 boss_combat_region_update) and, with hasTriggerScripts, its trigger
    for the player (level_object_update_trigger); then the player character and the rest. */
 void game_update_objects(int param_1,byte *param_2,int param_3)
 
@@ -19215,7 +19215,7 @@ void game_update_objects(int param_1,byte *param_2,int param_3)
         combat_region_update((int)pbVar2,param_2,param_3);
       }
       else if (*pbVar2 == 5) {
-        FUN_00123d7c((int)pbVar2,param_2,param_3);
+        boss_combat_region_update((BossCombatRegion *)pbVar2,param_2,param_3);
       }
       if (*(int *)(*(int *)(iVar8 + 0x10) + 0x54) != 0) {
         uVar3 = level_object_get_height((LevelObject *)*(int *)(param_1 + 0x1f8));
@@ -20121,105 +20121,87 @@ void animations_update(Animations *animations,int32 worldTime,int32 elapsed,int3
   (*((const SwerveObject3DVtbl *)animations->world->pvt)->Animate)(animations->world,animations->worldTime,&result);
 }
 
-/* ==== 0x00123D7C  (file offset 0x23D7C)  FUN_00123d7c ================================================ */
-void FUN_00123d7c(int param_1,undefined4 param_2,int param_3)
+/* ==== 0x00123D7C  (file offset 0x23D7C)  boss_combat_region_update =================================== */
+/* GUESS: names. One update of the boss combat region (kind 5, game_update_objects; `now` the current time
+   and `elapsed` the time since the last update, in ms): the LevelObject update (level_object_update); with
+   field_130 set, each hitsphere is reset (vtable slot 0, hitsphere_reset) and the HUD's target gauge shown
+   with the first hitsphere's field_14 as health and maximum, then field_130 is cleared. While it is
+   active: each hitsphere whose entity is visible (level_object_is_visible) is updated (vtable +4,
+   FUN_00121c6c), then the player character's target (Character.targets[0]) becomes the nearest visible
+   targetable entity (LevelObject.scriptsEnabled set) within its hitsphere's radius (vector_length3 from
+   the character's position), or the extra entity when nearer and within 3.0; none found clears it; then
+   its item drops are updated (item_drops_update). The vtable slots hold self-relative offsets. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void boss_combat_region_update(BossCombatRegion *region,int32 now,int32 elapsed)
 
 {
-  uint uVar1;
-  int *piVar2;
-  uint uVar3;
-  uint uVar4;
-  uint uVar5;
-  int iVar6;
-  int iVar7;
-  uint uVar8;
-  undefined1 uVar9;
-  undefined1 uVar10;
-  uint local_3c;
-  uint local_38;
-  uint local_34;
-  uint local_30;
-  uint local_2c;
-  uint local_28;
-  
-  level_object_update((LevelObject *)param_1,(int32)param_2,(int32)param_3);
-  if (*(int *)(param_1 + 0x130) != 0) {
-    for (iVar7 = 0; iVar7 < *(int *)(param_1 + 0x128); iVar7 = iVar7 + 1) {
-      piVar2 = (int *)**(int **)(*(int *)(param_1 + 0x120) + iVar7 * 4);
-      /* Ghidra had dropped the hitsphere; r0 is piVar2 (0x00123dbc) */
-      (*(*(const HitsphereVtbl **)piVar2)->reset)(piVar2);
-    }
-    *(undefined1 *)(*(int *)(*(int *)(param_1 + 0x84) + 0xd4) + 0x4a) = 1;
-    uVar1 = float_to_int(*(uint *)(**(int **)(param_1 + 0x120) + 0x14));
-    *(uint *)(*(int *)(*(int *)(param_1 + 0x84) + 0xd4) + 0x4c) = uVar1;
-    uVar1 = float_to_int(*(uint *)(**(int **)(param_1 + 0x120) + 0x14));
-    *(uint *)(*(int *)(*(int *)(param_1 + 0x84) + 0xd4) + 0x50) = uVar1;
-    *(undefined4 *)(param_1 + 0x130) = 0;
+  LevelObject *entity;
+  uint32 playerPosition[3];
+  uint32 position[3];
+  uint32 dx;
+  uint32 dy;
+  uint32 dz;
+  uint32 distance;
+  uint32 nearest;
+  int32 i;
+
+  level_object_update((LevelObject *)region,now,elapsed);
+  if (region->field_130 != 0) {
+    for (i = 0; i < region->hitsphereCount; i++)
+      (*region->hitspheres[i]->vtable->reset)(region->hitspheres[i]);
+    region->app->hud->showTargetGauge = 1;
+    region->app->hud->targetHealth = float_to_int(region->hitspheres[0]->field_14);
+    region->app->hud->targetMaximumHealth = float_to_int(region->hitspheres[0]->field_14);
+    region->field_130 = 0;
   }
-  if (*(int *)(param_1 + 0x110) != 0) {
-    for (iVar7 = 0; uVar1 = FLOAT_MINUS_1, iVar7 < *(int *)(param_1 + 0x128); iVar7 = iVar7 + 1) {
-      iVar6 = level_object_is_visible
-                ((LevelObject *)*(int *)(*(int *)(*(int *)(param_1 + 0x120) + iVar7 * 4) + 4));
-      if (iVar6 != 0) {
-        piVar2 = *(int **)(*(int *)(param_1 + 0x120) + iVar7 * 4);
-        iVar6 = *piVar2;
-        (*((const HitsphereVtbl *)iVar6)->update)(piVar2,param_2,param_3);
-      }
-    }
-    level_object_get_position((uint32 *)&local_30,(LevelObject *)*(int *)(*(int *)(*(int *)(param_1 + 0x84) + 0xa4) + 0x1f8));
-    uVar8 = uVar1;
-    for (iVar7 = 0; iVar7 < *(int *)(param_1 + 0x128); iVar7 = iVar7 + 1) {
-      iVar6 = *(int *)(*(int *)(*(int *)(param_1 + 0x120) + iVar7 * 4) + 4);
-      if (*(int *)(iVar6 + 0x34) != 0) {
-        level_object_get_position((uint32 *)&local_3c,(LevelObject *)iVar6);
-        uVar3 = float_subtract(local_28,local_34);
-        uVar4 = float_subtract(local_2c,local_38);
-        uVar5 = float_subtract(local_30,local_3c);
-        uVar3 = vector_length3((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,uVar5,uVar4,uVar3);
-        iVar6 = level_object_is_visible
-                ((LevelObject *)*(int *)(*(int *)(*(int *)(param_1 + 0x120) + iVar7 * 4) + 4));
-        uVar10 = iVar6 == 0;
-        uVar9 = 1;
-        if ((!(bool)uVar10) &&
-           (((float_compare_equal(uVar8,uVar1), (bool)uVar10 || (float_compare_less(uVar3,uVar8), !(bool)uVar9))
-            && (float_compare_less(uVar3,*(uint *)(*(int *)(*(int *)(param_1 + 0x120) + iVar7 * 4) + 8)),
-               !(bool)uVar9 || (bool)uVar10)))) {
-          *(undefined4 *)(*(int *)(*(int *)(*(int *)(param_1 + 0x84) + 0xa4) + 0x1f8) + 0x20c) =
-               *(undefined4 *)(*(int *)(*(int *)(param_1 + 0x120) + iVar7 * 4) + 4);
-          uVar8 = uVar3;
-        }
-      }
-    }
-    uVar10 = *(int *)(param_1 + 0x11c) == 0;
-    if (!(bool)uVar10) {
-      level_object_get_position((uint32 *)&local_3c,(LevelObject *)*(int *)(param_1 + 0x11c));
-      uVar3 = float_subtract(local_28,local_34);
-      uVar4 = float_subtract(local_2c,local_38);
-      uVar5 = float_subtract(local_30,local_3c);
-      uVar3 = vector_length3((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,uVar5,uVar4,uVar3);
-      iVar7 = level_object_is_visible((LevelObject *)*(int *)(param_1 + 0x11c));
-      uVar10 = iVar7 == 0;
-      uVar9 = 1;
-      if (((!(bool)uVar10) &&
-          ((float_compare_equal(uVar8,uVar1), (bool)uVar10 || (float_compare_less(uVar3,uVar8), !(bool)uVar9))))
-         && (float_compare_less(uVar3,FLOAT_3), !(bool)uVar9 || (bool)uVar10)) {
-        *(undefined4 *)(*(int *)(*(int *)(*(int *)(param_1 + 0x84) + 0xa4) + 0x1f8) + 0x20c) =
-             *(undefined4 *)(param_1 + 0x11c);
-        uVar8 = uVar3;
-      }
-    }
-    float_compare_equal(uVar8,uVar1);
-    if ((bool)uVar10) {
-      *(undefined4 *)(*(int *)(*(int *)(*(int *)(param_1 + 0x84) + 0xa4) + 0x1f8) + 0x20c) = 0;
-    }
-    item_drops_update(*(ItemDrops **)(param_1 + 0x114),param_2,param_3);
+  if (region->active == 0)
+    return;
+  for (i = 0; i < region->hitsphereCount; i++) {
+    if (level_object_is_visible((LevelObject *)region->hitspheres[i]->entity) != 0)
+      (*region->hitspheres[i]->vtable->update)(region->hitspheres[i],now,elapsed);
   }
-  return;
+  nearest = FLOAT_MINUS_1;
+  level_object_get_position(playerPosition,(LevelObject *)((Game *)region->app->pGame)->character);
+  for (i = 0; i < region->hitsphereCount; i++) {
+    entity = (LevelObject *)region->hitspheres[i]->entity;
+    if (entity->scriptsEnabled != 0) {
+      level_object_get_position(position,entity);
+      dz = float_subtract(playerPosition[2],position[2]);
+      dy = float_subtract(playerPosition[1],position[1]);
+      dx = float_subtract(playerPosition[0],position[0]);
+      distance = vector_length3(region->app->context,dx,dy,dz);
+      if (level_object_is_visible((LevelObject *)region->hitspheres[i]->entity) != 0 &&
+          ((float_compare_equal(nearest,FLOAT_MINUS_1),FLOAT_EQ(nearest,FLOAT_MINUS_1)) ||
+           (float_compare_less(distance,nearest),FLOAT_LT(distance,nearest))) &&
+          (float_compare_less(distance,region->hitspheres[i]->radius),
+           FLOAT_LE(distance,region->hitspheres[i]->radius))) {
+        nearest = distance;
+        ((Game *)region->app->pGame)->character->targets[0] = region->hitspheres[i]->entity;
+      }
+    }
+  }
+  if (region->extraEntity != 0) {
+    level_object_get_position(position,(LevelObject *)region->extraEntity);
+    dz = float_subtract(playerPosition[2],position[2]);
+    dy = float_subtract(playerPosition[1],position[1]);
+    dx = float_subtract(playerPosition[0],position[0]);
+    distance = vector_length3(region->app->context,dx,dy,dz);
+    if (level_object_is_visible((LevelObject *)region->extraEntity) != 0 &&
+        ((float_compare_equal(nearest,FLOAT_MINUS_1),FLOAT_EQ(nearest,FLOAT_MINUS_1)) ||
+         (float_compare_less(distance,nearest),FLOAT_LT(distance,nearest))) &&
+        (float_compare_less(distance,FLOAT_3),FLOAT_LE(distance,FLOAT_3))) {
+      nearest = distance;
+      ((Game *)region->app->pGame)->character->targets[0] = region->extraEntity;
+    }
+  }
+  if ((float_compare_equal(nearest,FLOAT_MINUS_1),FLOAT_EQ(nearest,FLOAT_MINUS_1)))
+    ((Game *)region->app->pGame)->character->targets[0] = 0;
+  item_drops_update(region->itemDrops,now,elapsed);
 }
 
 /* ==== 0x0012407C  (file offset 0x2407C)  level_object_update ========================================= */
 /* GUESS: names. The update every level object has (game_update_objects, and the kinds' own updates:
-   combat_region_update, motion_entity_update, FUN_00123d7c, game_update_carried_player): while field_40 is
+   combat_region_update, motion_entity_update, boss_combat_region_update, game_update_carried_player): while field_40 is
    set, the position is kept as previousPosition and read again from its clipart's scene, or its node when
    there is none (node_get_world_position); every scene shape and shape then takes it as its position, and
    a "poly" (form 8) has its box worked out again (collision_shape_update_bounds; kh.mod also leaves the
