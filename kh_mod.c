@@ -8759,11 +8759,11 @@ uint32 enemy_take_hit(Enemy *enemy,int32 targetNumber,uint32 damage,uint32 x,uin
 
 /* ==== 0x0010F1FC  (file offset 0x0F1FC)  character_die =============================================== */
 /* GUESS: name. The player's death (from progress_add_health when the health drops to 0, at 0x0010d188, and
-   FUN_0011bb9c at 0x0011c310, both by tail jumps; a routine Ghidra has no function for, written from its
-   disassembly, 0x0010f1fc - 0x0010f238): the sequence 0x0493FC17 of the object 0x21BF9442's node starts
-   (game_find_object, game_start_sequence), then the death music (app_context_set_music MUSIC_DEATH,
-   "death.mid"; the binary's tail jump at 0x0010f238). Verified against the binary under emulation
-   (unicorn, callees stubbed): 3,000 cases, the same. */
+   character_update_animations at 0x0011c310, both by tail jumps; a routine Ghidra has no function for,
+   written from its disassembly, 0x0010f1fc - 0x0010f238): the sequence 0x0493FC17 of the object
+   0x21BF9442's node starts (game_find_object, game_start_sequence), then the death music
+   (app_context_set_music MUSIC_DEATH, "death.mid"; the binary's tail jump at 0x0010f238). Verified against
+   the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void character_die(Character *character)
 
 {
@@ -15052,420 +15052,209 @@ int32 sound_set_loop(SoundSet *set,int32 index)
 }
 
 
-/* ==== 0x0011BB9C  (file offset 0x1BB9C)  FUN_0011bb9c ================================================ */
-/* WARNING: Removing unreachable block (ram,0x001203ac) */
-/* WARNING: Removing unreachable block (ram,0x001203c0) */
-/* WARNING: Removing unreachable block (ram,0x001203e4) */
-/* WARNING: Removing unreachable block (ram,0x00120350) */
-/* WARNING: Removing unreachable block (ram,0x0012035c) */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-int FUN_0011bb9c(int param_1,undefined4 *param_2)
+/* ==== 0x0011BB9C  (file offset 0x1BB9C)  character_update_animations ================================= */
+/* GUESS: names. Plays the character's animations for its state and movement mode (character_update, after
+   the move; `move` the x, y, z step, floats; animations[n] by index, character_play_animation with channel
+   and loop). A mode change starts the fall animations 11 / 12 (8), the landing 13 / 14 (9), or on 0xb
+   (unless still falling with 12 not at 2) stops them all and makes the state 0. Then by state (the last
+   update's state is field_1d0): 0xc idle: [0] looped when it ends, field_2a8 the 5 s countdown to the
+   fidget [1]; 0 and 2 walk: while it moves (field_29c or field_298) in mode 10, the walk 5 / 6 (field_2a8
+   750) or, standing on, after field_2a8 the stop 9 / 10 and state 1; 1: the turn 7 / 8 after 10; 3: 23 or
+   24 by whether x or y is 0; 5, 6: climb [2] up, [3] down, held at [2]'s end; 4: [4] at speed 1.0 / -1.0
+   by z, stopped at 0; 0x10: 25 then the walk [6] or a stop; 0x11, 0x12: [26]; 0x13: [27], then the move to
+   hangTarget (or the root offset) and state 0xc; 0xd: after [21] or channel 2, state 0xe in an active
+   region else 0xc; 0xe: mode 10 when 14 ends; 0xf: after [22], death with health <= 0 (the binary's tail
+   jump to character_die at 0x0011c310) else state 0xe. Ghidra listed r2 / r3 as inputs and an int result:
+   they are only the stack slots of the push. Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
+void character_update_animations(Character *character,uint32 *move)
 
 {
-  int deathResult;    /* never set: after the tail jump to character_die (0x0011c310) the binary returns
-                         r0 as app_context_set_music leaves it */
-  undefined4 param_3;
-  undefined4 param_4;
-  /* not parameters: param_3, param_4. kh.mod reads r2 / r3 only on paths where it was already written, or as a
-     leftover (no caller sets them); Ghidra listed them as inputs */
-  int iVar2;
-  uint uVar3;
-  undefined4 uVar4;
-  int iVar5;
-  undefined4 uVar6;
-  undefined4 uVar7;
-  bool bVar8;
-  undefined1 uVar9;
-  undefined1 uVar10;
-  bool bVar11;
-  undefined4 *local_24;
-  undefined4 local_20;
-  undefined4 local_1c;
-  
-  local_24 = param_2;
-  local_20 = param_3;
-  local_1c = param_4;
-  animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),*(undefined4 *)(param_1 + 0x2b8));
-  iVar2 = *(int *)(param_1 + 0x1cc);
-  if (iVar2 != *(int *)(param_1 + 0x1d4)) {
-    if (iVar2 == 8) {
-      character_play_animation((Character *)param_1,*(undefined4 *)(param_1 + 0x2e4),2,0);
-      uVar4 = *(undefined4 *)(param_1 + 0x2e8);
-LAB_0011bc6c:
-      character_play_animation((Character *)param_1,uVar4,3,0);
-      goto LAB_0011bc7c;
+  uint32 position[3];
+  int32 mode;
+  int32 state;
+  int32 restart;
+
+  animations_get_state(character->app->animations,character->animations[0]);   /* not used */
+  mode = character->field_1cc;
+  if (mode != character->field_1d4) {
+    if (mode == 8) {
+      character_play_animation(character,character->animations[11],2,0);
+      character_play_animation(character,character->animations[12],3,0);
     }
-    if ((iVar2 != 0xb) ||
-       ((*(int *)(param_1 + 0x1d4) == 8 &&
-        (iVar2 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),
-                              *(undefined4 *)(param_1 + 0x2e8)), iVar2 != 2)))) {
-      if (*(int *)(param_1 + 0x1cc) != 9) goto LAB_0011bc7c;
-      character_play_animation((Character *)param_1,*(undefined4 *)(param_1 + 0x2ec),2,0);
-      uVar4 = *(undefined4 *)(param_1 + 0x2f0);
-      goto LAB_0011bc6c;
+    else if (mode == 0xb &&
+             (character->field_1d4 != 8 ||
+              animations_get_state(character->app->animations,character->animations[12]) == 2)) {
+      character_stop_animations(character);
+      animations_finish(character->app->animations,character->animations[12]);
+      animations_finish(character->app->animations,character->animations[11]);
+      character->state = 0;
     }
-    character_stop_animations((Character *)param_1);
-    animations_finish((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),*(undefined4 *)(param_1 + 0x2e8));
-    iVar2 = animations_finish((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),
-                         *(undefined4 *)(param_1 + 0x2e4));
-    *(undefined4 *)(param_1 + 0x1c8) = 0;
-LAB_0011bd74:
-    iVar5 = *(int *)(param_1 + 0x29c);
-    if (iVar5 == 0) {
-      iVar2 = *(int *)(param_1 + 0x298);
+    else if (character->field_1cc == 9) {
+      character_play_animation(character,character->animations[13],2,0);
+      character_play_animation(character,character->animations[14],3,0);
     }
-    if (iVar5 == 0 && iVar2 == 0) {
-      return param_1;
+  }
+  state = character->state;
+  if (state == 0xc) {
+    if (character->field_1cc == 9 &&
+        animations_get_state(character->app->animations,character->animations[14]) == 4)
+      character->field_1cc = 10;
+    restart = 0;
+    if (character->layered != 0)
+      restart = animations_get_state(character->app->animations,character->channelThreeAnimation) != 2;
+    else if (character->animation == character->animations[1] &&
+             animations_get_state(character->app->animations,character->animation) == 4)
+      restart = 1;
+    else if (character->animation == -1)
+      restart = 1;
+    if (restart) {
+      character->field_2a8 = INTEGER_5000;
+      character_play_animation(character,character->animations[0],0,1);
     }
-    if (*(int *)(param_1 + 0x1cc) != 10) {
-      return param_1;
-    }
-    iVar2 = *(int *)(param_1 + 0x1d0);
-    bVar8 = iVar2 == 0;
-    if (bVar8) {
-      iVar2 = *(int *)(param_1 + 0x1d4);
-    }
-    if (bVar8 && iVar2 == 10) {
-      if (*(char *)(param_1 + 0x279) != '\0') {
-        return param_1;
-      }
-      if (*(int *)(param_1 + 0x2a8) < 1) {
-        return param_1;
-      }
-      if (iVar5 == 0) {
-        return param_1;
-      }
-      iVar2 = *(int *)(param_1 + 0x2a8) - *(int *)(param_1 + 0x8c);
-      *(int *)(param_1 + 0x2a8) = iVar2;
-      if (0 < iVar2) {
-        return param_1;
-      }
-      *(undefined4 *)(param_1 + 0x1c8) = 1;
-      character_play_animation((Character *)param_1,*(undefined4 *)(param_1 + 0x2dc),2,0);
-      uVar7 = 0;
-      uVar4 = *(undefined4 *)(param_1 + 0x2e0);
+    if (character->animation != character->animations[0] || character->field_2a8 <= 0)
+      return;
+    character->field_2a8 = character->field_2a8 - ((LevelObject *)character)->updateElapsed;
+    if (character->field_2a8 <= 0)
+      character_play_animation(character,character->animations[1],0,0);
+  }
+  else if (state == 0 || state == 2) {
+    if ((character->field_29c == 0 && character->field_298 == 0) || character->field_1cc != 10)
+      return;
+    if (character->field_1d0 == 0 && character->field_1d4 == 10) {
+      if (character->backwardsHeld != 0 || character->field_2a8 <= 0 || character->field_29c == 0)
+        return;
+      character->field_2a8 = character->field_2a8 - ((LevelObject *)character)->updateElapsed;
+      if (character->field_2a8 > 0)
+        return;
+      character->state = 1;
+      character_play_animation(character,character->animations[9],2,0);
+      character_play_animation(character,character->animations[10],3,0);
     }
     else {
-      *(undefined4 *)(param_1 + 0x2a8) = INTEGER_750;
-      character_play_animation((Character *)param_1,*(undefined4 *)(param_1 + 0x2cc),2,1);
-LAB_0011c118:
-      uVar4 = *(undefined4 *)(param_1 + 0x2d0);
-LAB_0011c11c:
-      uVar7 = 1;
+      character->field_2a8 = INTEGER_750;
+      character_play_animation(character,character->animations[5],2,1);
+      character_play_animation(character,character->animations[6],3,1);
     }
-    uVar6 = 3;
-    goto LAB_0011c188;
   }
-LAB_0011bc7c:
-  iVar2 = *(int *)(param_1 + 0x1c8);
-  if (iVar2 == 0xc) {
-    if ((*(int *)(param_1 + 0x1cc) == 9) &&
-       (iVar2 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),
-                             *(undefined4 *)(param_1 + 0x2f0)), iVar2 == 4)) {
-      *(undefined4 *)(param_1 + 0x1cc) = 10;
+  else if (state == 1) {
+    if ((character->field_29c == 0 && character->field_298 == 0) || character->field_1cc != 10 ||
+        animations_get_state(character->app->animations,character->animations[10]) != 4)
+      return;
+    character_play_animation(character,character->animations[7],2,1);
+    character_play_animation(character,character->animations[8],3,1);
+  }
+  else if (state == 3) {
+    if (animations_get_state(character->app->animations,character->animations[28]) == 4)
+      animations_play(character->app->animations,character->animations[28],0);
+    if ((float_compare_equal(move[0],0),FLOAT_EQ(move[0],0)) ||
+        (float_compare_equal(move[1],0),FLOAT_EQ(move[1],0))) {
+      if (animations_get_state(character->app->animations,character->animations[23]) == 4)
+        character_play_animation(character,character->animations[23],0,0);
     }
-    bVar8 = false;
-    if (*(int *)(param_1 + 0x2a4) == 0) {
-      if ((*(int *)(param_1 + 0x2ac) == *(int *)(param_1 + 700)) &&
-         (iVar2 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),*(int *)(param_1 + 0x2ac)), iVar2 == 4)) {
-        bVar8 = true;
-      }
-      if ((*(int *)(param_1 + 0x2ac) == -1) || (bVar8)) {
-LAB_0011bcf8:
-        *(undefined4 *)(param_1 + 0x2a8) = INTEGER_5000;
-        character_play_animation((Character *)param_1,*(undefined4 *)(param_1 + 0x2b8),0,1);
-      }
+    else if (animations_get_state(character->app->animations,character->animations[24]) == 4)
+      character_play_animation(character,character->animations[24],0,0);
+  }
+  else if (state == 6 || state == 5) {
+    if (character->field_1d0 != 6 && character->field_1d0 != 5) {
+      character_stop_animations(character);
+      animations_rewind(character->app->animations,character->animations[2]);
+    }
+    if ((float_compare_greater(move[2],0),FLOAT_GT(move[2],0)) || character->field_298 != 0) {
+      if (animations_get_state(character->app->animations,character->animations[2]) == 4)
+        character_play_animation(character,character->animations[2],0,0);
+    }
+    else if ((float_compare_less(move[2],0),FLOAT_LT(move[2],0))) {
+      if (character->animation != character->animations[3] &&
+          animations_get_state(character->app->animations,character->animations[3]) == 4)
+        character_play_animation(character,character->animations[3],0,0);
+    }
+    else if ((float_compare_equal(move[2],0),FLOAT_EQ(move[2],0)) &&
+             character->animation != character->animations[2]) {
+      character_play_animation(character,character->animations[2],0,0);
+      animations_finish(character->app->animations,character->animations[2]);
+    }
+  }
+  else if (state == 4) {
+    if (character->field_1d0 != 4) {
+      character_stop_animations(character);
+      animations_rewind(character->app->animations,character->animations[4]);
+    }
+    if ((float_compare_greater(move[2],0),FLOAT_GT(move[2],0))) {
+      animations_set_speed(character->app->animations,character->animations[4],0x3f800000);   /* 1.0 */
+      if (animations_get_state(character->app->animations,character->animations[4]) == 4)
+        character_play_animation(character,character->animations[4],0,1);
+    }
+    else if ((float_compare_less(move[2],0),FLOAT_LT(move[2],0))) {
+      animations_set_speed(character->app->animations,character->animations[4],FLOAT_MINUS_1);
+      if (animations_get_state(character->app->animations,character->animations[4]) == 4)
+        character_play_animation(character,character->animations[4],0,1);
+    }
+    else if ((float_compare_equal(move[2],0),FLOAT_EQ(move[2],0)))
+      animations_set_speed(character->app->animations,character->animations[4],0);
+  }
+  else if (state == 0x10) {
+    if (animations_get_state(character->app->animations,character->animations[25]) != 4)
+      return;
+    if (character->field_29c == 0 && character->field_298 == 0) {
+      animations_stop(character->app->animations,character->animations[6],1);
+      animations_finish(character->app->animations,character->animations[25]);
     }
     else {
-      iVar2 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),
-                           *(undefined4 *)(param_1 + 0x2b4));
-      if (iVar2 != 2) goto LAB_0011bcf8;
+      animations_set_speed(character->app->animations,character->animations[6],0x3f800000);   /* 1.0 */
+      character_play_animation(character,character->animations[6],3,1);
     }
-    if (*(int *)(param_1 + 0x2ac) != *(int *)(param_1 + 0x2b8)) {
-      return param_1;
-    }
-    if (*(int *)(param_1 + 0x2a8) < 1) {
-      return param_1;
-    }
-    iVar2 = *(int *)(param_1 + 0x2a8) - *(int *)(param_1 + 0x8c);
-    *(int *)(param_1 + 0x2a8) = iVar2;
-    if (0 < iVar2) {
-      return param_1;
-    }
-    uVar4 = *(undefined4 *)(param_1 + 700);
-    goto LAB_0011c180;
   }
-  if (iVar2 == 0 || iVar2 == 2) goto LAB_0011bd74;
-  if (iVar2 == 1) {
-    iVar2 = *(int *)(param_1 + 0x29c);
-    bVar8 = iVar2 == 0;
-    if (bVar8) {
-      iVar2 = *(int *)(param_1 + 0x298);
-    }
-    if (bVar8 && iVar2 == 0) {
-      return param_1;
-    }
-    if (*(int *)(param_1 + 0x1cc) != 10) {
-      return param_1;
-    }
-    iVar2 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),
-                         *(undefined4 *)(param_1 + 0x2e0));
-    if (iVar2 != 4) {
-      return param_1;
-    }
-    character_play_animation((Character *)param_1,*(undefined4 *)(param_1 + 0x2d4),2,1);
-    uVar4 = *(undefined4 *)(param_1 + 0x2d8);
-    goto LAB_0011c11c;
+  else if (state == 0x11 || state == 0x12) {
+    if (character->field_1d0 != 0x11 && character->field_1d0 != 0x12)
+      character_play_animation(character,character->animations[26],0,0);
   }
-  if (iVar2 == 3) {
-    iVar2 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),
-                         *(undefined4 *)(param_1 + 0x328));
-    uVar9 = iVar2 == 4;
-    if ((bool)uVar9) {
-      animations_play((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),*(undefined4 *)(param_1 + 0x328)
-                  ,0);
-    }
-    float_compare_equal(*param_2,0);
-    if (!(bool)uVar9) {
-      float_compare_equal(param_2[1],0);
-    }
-    if ((bool)uVar9) {
-      iVar2 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),
-                           *(undefined4 *)(param_1 + 0x314));
-      if (iVar2 != 4) {
-        return param_1;
-      }
-      uVar4 = *(undefined4 *)(param_1 + 0x314);
-    }
-    else {
-      iVar2 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),
-                           *(undefined4 *)(param_1 + 0x318));
-      if (iVar2 != 4) {
-        return param_1;
-      }
-      uVar4 = *(undefined4 *)(param_1 + 0x318);
-    }
-LAB_0011c180:
-    uVar7 = 0;
-  }
-  else {
-    if (iVar2 == 6 || iVar2 == 5) {
-      uVar3 = *(uint *)(param_1 + 0x1d0);
-      uVar9 = 5 < uVar3;
-      bVar8 = uVar3 == 6;
-      if (!bVar8) {
-        uVar9 = 4 < uVar3;
-      }
-      uVar10 = bVar8 || uVar3 == 5;
-      if (!bVar8 && uVar3 != 5) {
-        character_stop_animations((Character *)param_1);
-        animations_rewind(((KHApp *)*(int *)(param_1 + 0x84))->animations,*(undefined4 *)(param_1 + 0x2c0));
-      }
-      float_compare_greater(param_2[2],0);
-      if (!(bool)uVar9 || (bool)uVar10) {
-        uVar10 = *(int *)(param_1 + 0x298) == 0;
-        uVar9 = 1;
-      }
-      if ((bool)uVar10) {
-        float_compare_less(param_2[2],0);
-        if ((bool)uVar9) {
-          float_compare_equal(param_2[2],0);
-          if (!(bool)uVar10) {
-            return param_1;
-          }
-          if (*(int *)(param_1 + 0x2ac) == *(int *)(param_1 + 0x2c0)) {
-            return param_1;
-          }
-          character_play_animation((Character *)param_1,*(int *)(param_1 + 0x2c0),0,0);
-          uVar4 = *(undefined4 *)(param_1 + 0x2c0);
-LAB_0011c134:
-          animations_finish((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),uVar4);
-          return param_1;
-        }
-        if (*(int *)(param_1 + 0x2ac) == *(int *)(param_1 + 0x2c4)) {
-          return param_1;
-        }
-        iVar2 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),*(int *)(param_1 + 0x2c4));
-        if (iVar2 != 4) {
-          return param_1;
-        }
-        uVar4 = *(undefined4 *)(param_1 + 0x2c4);
-      }
+  else if (state == 0x13) {
+    if (character->field_1d0 == 0x11)
+      character_play_animation(character,character->animations[27],0,0);
+    else if (animations_get_state(character->app->animations,character->animations[27]) == 4) {
+      if (character->hangTarget == (LevelObject *)0x0)
+        character_get_root_offset(character,move);
       else {
-        iVar2 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),
-                             *(undefined4 *)(param_1 + 0x2c0));
-        if (iVar2 != 4) {
-          return param_1;
-        }
-        uVar4 = *(undefined4 *)(param_1 + 0x2c0);
+        level_object_get_position(position,character->hangTarget);
+        move[0] = float_subtract(position[0],((LevelObject *)character)->position[0]);
+        move[1] = float_subtract(position[1],((LevelObject *)character)->position[1]);
+        move[2] = float_subtract(position[2],((LevelObject *)character)->position[2]);
+        character->hangTarget = (LevelObject *)0x0;
       }
-      goto LAB_0011c180;
+      character_set_state(character,0xc);
     }
-    if (iVar2 != 4) {
-      if (iVar2 != 0x10) {
-        if (iVar2 == 0x11 || iVar2 == 0x12) {
-          if (*(int *)(param_1 + 0x1d0) == 0x11 || *(int *)(param_1 + 0x1d0) == 0x12) {
-            return param_1;
-          }
-          uVar4 = *(undefined4 *)(param_1 + 800);
-        }
-        else {
-          if (iVar2 != 0x13) {
-            if (iVar2 == 0xd) {
-              if (*(int *)(param_1 + 0x2ac) == *(int *)(param_1 + 0x30c)) {
-                iVar2 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),*(int *)(param_1 + 0x2ac));
-                if (iVar2 != 4) {
-                  return param_1;
-                }
-                character_get_root_offset((Character *)param_1,(uint32 *)param_2);
-              }
-              else {
-                iVar2 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),
-                                     *(undefined4 *)(param_1 + 0x2b0));
-                if (iVar2 != 4) {
-                  return param_1;
-                }
-              }
-              iVar5 = *(int *)(param_1 + 0x23c);
-              iVar2 = 0;
-              if (iVar5 != 0) {
-                iVar2 = *(int *)(iVar5 + 0x110);
-              }
-              if (iVar5 == 0 || iVar2 == 0) {
-                iVar5 = *(int *)(param_1 + 0x240);
-                iVar2 = 0;
-                if (iVar5 != 0) {
-                  iVar2 = *(int *)(iVar5 + 0x110);
-                }
-                if (iVar5 == 0 || iVar2 == 0) goto LAB_0011c204;
-              }
-            }
-            else {
-              if (iVar2 == 0xe) {
-                if (*(int *)(param_1 + 0x1cc) != 9) {
-                  return param_1;
-                }
-                iVar2 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),
-                                     *(undefined4 *)(param_1 + 0x2f0));
-                if (iVar2 != 4) {
-                  return param_1;
-                }
-                *(undefined4 *)(param_1 + 0x1cc) = 10;
-                return param_1;
-              }
-              if (iVar2 != 0xf) {
-                return param_1;
-              }
-              uVar3 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),
-                                   *(undefined4 *)(param_1 + 0x310));
-              bVar11 = 3 < uVar3;
-              bVar8 = uVar3 == 4;
-              if (!bVar8) {
-                return param_1;
-              }
-              float_compare_less(*(undefined4 *)(*(int *)(*(int *)(param_1 + 0x84) + 0xa8) + 0x514),0);
-              if (!bVar11 || bVar8) {
-                character_die(((Game *)((KHApp *)*(int *)(param_1 + 0x84))->pGame)->character);
-                return deathResult;
-              }
-              character_get_root_offset((Character *)param_1,(uint32 *)param_2);
-            }
-            uVar4 = 0xe;
-LAB_0011c28c:
-            character_set_state((Character *)param_1,uVar4);
-            return param_1;
-          }
-          uVar4 = *(undefined4 *)(param_1 + 0x324);
-          if (*(int *)(param_1 + 0x1d0) != 0x11) {
-            iVar2 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),uVar4);
-            if (iVar2 != 4) {
-              return param_1;
-            }
-            if (*(int *)(param_1 + 0x248) == 0) {
-              character_get_root_offset((Character *)param_1,(uint32 *)param_2);
-            }
-            else {
-              level_object_get_position((uint32 *)&local_24,(LevelObject *)*(int *)(param_1 + 0x248));
-              uVar4 = float_subtract(local_24,*(undefined4 *)(param_1 + 0x68));
-              *param_2 = uVar4;
-              uVar4 = float_subtract(local_20,*(undefined4 *)(param_1 + 0x6c));
-              param_2[1] = uVar4;
-              uVar4 = float_subtract(local_1c,*(undefined4 *)(param_1 + 0x70));
-              param_2[2] = uVar4;
-              *(undefined4 *)(param_1 + 0x248) = 0;
-            }
-LAB_0011c204:
-            uVar4 = 0xc;
-            goto LAB_0011c28c;
-          }
-        }
-        goto LAB_0011c180;
-      }
-      iVar2 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),
-                           *(undefined4 *)(param_1 + 0x31c));
-      if (iVar2 != 4) {
-        return param_1;
-      }
-      iVar2 = *(int *)(param_1 + 0x29c);
-      bVar8 = iVar2 == 0;
-      if (bVar8) {
-        iVar2 = *(int *)(param_1 + 0x298);
-      }
-      uVar4 = *(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c);
-      if (bVar8 && iVar2 == 0) {
-        animations_stop((Animations *)uVar4,*(undefined4 *)(param_1 + 0x2d0),1);
-        uVar4 = *(undefined4 *)(param_1 + 0x31c);
-        goto LAB_0011c134;
-      }
-      animations_set_speed((Animations *)uVar4,*(undefined4 *)(param_1 + 0x2d0),0x3f800000);
-      goto LAB_0011c118;
-    }
-    uVar10 = 3 < *(uint *)(param_1 + 0x1d0);
-    uVar9 = *(uint *)(param_1 + 0x1d0) == 4;
-    if (!(bool)uVar9) {
-      character_stop_animations((Character *)param_1);
-      animations_rewind(((KHApp *)*(int *)(param_1 + 0x84))->animations,*(undefined4 *)(param_1 + 0x2c8));
-    }
-    float_compare_greater(param_2[2],0);
-    if (!(bool)uVar10 || (bool)uVar9) {
-      float_compare_less(param_2[2],0);
-      if ((bool)uVar10) {
-        float_compare_equal(param_2[2],0);
-        if (!(bool)uVar9) {
-          return param_1;
-        }
-        iVar2 = *(int *)(*(int *)(param_1 + 0x84) + 0x9c);
-        if (*(int *)(param_1 + 0x2c8) < 0) {
-          return iVar2;
-        }
-        iVar2 = iVar2 + *(int *)(param_1 + 0x2c8) * 4;
-        if (*(int *)(iVar2 + 0x10) != -1) {
-          *(undefined4 *)(iVar2 + 0x3f8) = 0;
-        }
-        return iVar2;
-      }
-      animations_set_speed((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),*(undefined4 *)(param_1 + 0x2c8)
-                   ,FLOAT_MINUS_1);
-      iVar2 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),
-                           *(undefined4 *)(param_1 + 0x2c8));
-    }
-    else {
-      animations_set_speed((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),*(undefined4 *)(param_1 + 0x2c8)
-                   ,0x3f800000);
-      iVar2 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),
-                           *(undefined4 *)(param_1 + 0x2c8));
-    }
-    if (iVar2 != 4) {
-      return param_1;
-    }
-    uVar7 = 1;
-    uVar4 = *(undefined4 *)(param_1 + 0x2c8);
   }
-  uVar6 = 0;
-LAB_0011c188:
-  character_play_animation((Character *)param_1,uVar4,uVar6,uVar7);
-  return param_1;
+  else if (state == 0xd) {
+    if (character->animation == character->animations[21]) {
+      if (animations_get_state(character->app->animations,character->animation) != 4)
+        return;
+      character_get_root_offset(character,move);
+    }
+    else if (animations_get_state(character->app->animations,character->channelTwoAnimation) != 4)
+      return;
+    character_set_state(character,
+                        ((character->combatRegion != (struct CombatRegion *)0x0 &&
+                          character->combatRegion->active != 0) ||
+                         (character->bossCombatRegion != (struct BossCombatRegion *)0x0 &&
+                          character->bossCombatRegion->active != 0)) ? 0xe : 0xc);
+  }
+  else if (state == 0xe) {
+    if (character->field_1cc == 9 &&
+        animations_get_state(character->app->animations,character->animations[14]) == 4)
+      character->field_1cc = 10;
+  }
+  else if (state == 0xf) {
+    if (animations_get_state(character->app->animations,character->animations[22]) != 4)
+      return;
+    if ((float_compare_less(character->app->progress->health,0),
+         FLOAT_LE(character->app->progress->health,0)))
+      character_die(((Game *)character->app->pGame)->character);
+    else {
+      character_get_root_offset(character,move);
+      character_set_state(character,0xe);
+    }
+  }
 }
 
 /* ==== 0x0011C330  (file offset 0x1C330)  enemy_roam ================================================== */
@@ -19642,7 +19431,7 @@ void FUN_00123588(int param_1,int param_2,int param_3)
   }
   pcVar7 = local_24;
   uVar2 = local_28;
-  FUN_0011bb9c(param_1,&local_28);
+  character_update_animations((Character *)param_1,(uint32 *)&local_28);
   float_compare_equal(uVar2,local_28);
   if ((bool)uVar13) {
     float_compare_equal((uint)pcVar7,(uint)local_24);

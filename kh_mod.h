@@ -670,7 +670,7 @@ void intro_load_scene(Intro *intro,int32 *error);   /* 0x0011B890 GUESS: name, s
 ISwerveObject * m3g_load_world(AppContext *context,const char *name);   /* 0x0011BA0C GUESS: name, see kh_mod.c */
 int32 sound_entry_on_notify(SoundEntry *entry,AEEMediaCmdNotify *notify);   /* 0x0011BB00 GUESS: name, see kh_mod.c */
 int32 sound_set_loop(SoundSet *set,int32 index);   /* 0x0011BB58 GUESS: name, see kh_mod.c */
-int FUN_0011bb9c(int param_1,undefined4 *param_2);
+void character_update_animations(Character *character,uint32 *move);   /* 0x0011BB9C GUESS: name, see kh_mod.c */
 uint64 enemy_roam(Enemy *enemy,int32 now,uint32 walkRange);   /* 0x0011C330 GUESS: name, see kh_mod.c */
 void boss_combat_region_place_hitsphere(BossCombatRegion *region,Hitsphere *hitsphere,int32 marker);   /* 0x0011C708 GUESS: name, see kh_mod.c */
 int32 enemy_close_in(Enemy *enemy,int32 now,uint32 reach);   /* 0x0011C860 GUESS: name, see kh_mod.c */
