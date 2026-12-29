@@ -393,7 +393,7 @@ typedef struct Hud {
     int32    blinkTime;           /* +0xcc GUESS: name; aee_GetUpTimeMS at creation, +350 at each flip of
                                      blinkOn */
     uint8    keyPressed;          /* +0xd0 GUESS: name; 0 at creation, 1 once its key handler
-                                     (FUN_00108414) has run; while 0, its resume method (FUN_001051d4)
+                                     (FUN_00108414) has run; while 0, its resume method (hud_resume)
                                      ends the status message state (KHApp.field_cc 5) */
     uint8    blinkOn;             /* +0xd1 GUESS: name; 1 at creation, flipped every 350 ms (hud_draw):
                                      a gauge below its low threshold is drawn only while set */
@@ -649,15 +649,17 @@ typedef struct MotionEntity {
     int32    field_124;             /* +0x124 0 at creation (character_create) */
     LevelObject *orbitCenter;     /* +0x128 0 at creation; when set, motion_entity_turn moves the entity
                                      around it (the camera around its target) */
-    int32    field_12c;             /* +0x12c 0 at creation */
+    int32    field_12c;             /* +0x12c 0 at creation; an object (LevelObject *) it rides on: each
+                                     update it moves by the last step of that object
+                                     (motion_entity_update) */
     uint32 pitch;                 /* +0x130 a float (its bits): the up/down angle, in degrees, -180..180
                                      (motion_entity_get_pitch / _set_pitch / _pitch_by) */
     uint8  unknown_134[0x0c];
     uint32 heading;               /* +0x140 a float (its bits): the direction it faces, in degrees,
                                      -180..180 (motion_entity_get_heading / _turn / _start_turn) */
     uint8  unknown_144[0x0c];
-    int32    moving;                /* +0x150 GUESS: names (motion_entity_move_to, FUN_0012312c); 1 while a
-                                     scripted move runs */
+    int32    moving;                /* +0x150 GUESS: names (motion_entity_move_to, motion_entity_update); 1
+                                     while a scripted move runs */
     int32    turning;               /* +0x154 0 at creation; 1 while a turn started by motion_entity_start_turn
                                      runs */
     ISwerveObject *pitchNode;     /* +0x158 GUESS: name; 0 at creation; its node's first child as a
@@ -747,7 +749,8 @@ typedef struct Character {
     int32    state;                 /* +0x1c8 0xc at creation; the action key starts an attack in states 4, 5,
                                      6, 0x11 and 0x12, forwards turns 0x11 into 0x13 */
     int32    field_1cc;             /* +0x1cc 10 at creation; 0xb and 8 set by the action key */
-    uint8  unknown_1d0[0x08];
+    int32    field_1d0;             /* +0x1d0 character_set_state does not enter 0xe while it is 0xe */
+    uint8  unknown_1d4[0x04];
     int32    controllable;          /* +0x1d8 1 at creation (character_create); the keys move it only while set */
     ISwerveObject *field_1dc;     /* +0x1dc the game scene's object with user id 0x0F846A96 (Find); its
                                      slot +0x48 fills field_1f8 */
@@ -760,7 +763,9 @@ typedef struct Character {
     int32    hasShadow;             /* +0x1f4 1 when shadow was loaded */
     uint32   restTranslation[3];  /* +0x1f8 floats (their bits): field_1dc's translation at setup (slot
                                      +0x48; character_get_root_offset) */
-    uint8  unknown_204[0x08];
+    uint32   climbTop;            /* +0x204 GUESS: names (character_set_state, states 4 - 6); floats (their
+                                     bits): the climbed object top z, */
+    uint32   climbBase;           /* +0x208 its bottom z + half the height of the character */
     int32    targets[3];            /* +0x20c entities the player's attacks hit: [0] the current target
                                      (boss_combat_region_hit_target), [n] the one of the enemy numbered n;
                                      set by the enemies (enemy_set_target) and FUN_00123d7c */
@@ -807,7 +812,7 @@ typedef struct Character {
     int32    attackTime;            /* +0x2a0 GUESS: name; 0 at creation; the attack's length in ms
                                      (character_attack) */
     int32    layered;               /* +0x2a4 0 at creation; 1 while channels 2 and 3 are in use */
-    uint8  unknown_2a8[0x04];
+    int32    field_2a8;             /* +0x2a8 5000 when it enters state 0xc (character_set_state) */
     int32    animation;             /* +0x2ac the animation on channel 0, -1 none */
     int32    channelTwoAnimation;   /* +0x2b0 the animation on channel 2, -1 none */
     int32    channelThreeAnimation; /* +0x2b4 the animation on channel 3, -1 none */
@@ -1424,7 +1429,7 @@ typedef struct Enemy {
     int32    field_24;              /* +0x024 */
     int32    field_28;              /* +0x028 an object; level_object_set_visible(field_28, 0) when it
                                      dies */
-    uint8  unknown_2c[0x04];
+    LevelObject *field_2c;        /* +0x02c type 2: the object 0x3B68CA5D (enemy_setup_type) */
     uint32 startPosition[3];      /* +0x030 floats (their bits): its object's position at setup;
                                      enemy_spawn puts it back there when field_278 is set */
     uint32 health;                /* +0x03c a float (its bits); > 0 alive, shown in the health bar */
@@ -1436,9 +1441,11 @@ typedef struct Enemy {
     int32    field_64;              /* +0x064 an animation: types 5 and 8 play it once to end an attack
                                      (enemy_end_attack) */
     int32    field_68;              /* +0x068 set once that animation has started */
-    uint8  unknown_6c[0x08];
+    LevelObject *field_6c;        /* +0x06c the objects 0x11218F6E and 0x2E48DA58 (enemy_setup_type) */
+    LevelObject *field_70;        /* +0x070 */
     struct KHApp *app;            /* +0x074 GetAppInstance() at creation */
-    uint8  unknown_78[0x08];
+    uint32   field_78;            /* +0x078 floats (their bits) by type (enemy_setup_type) */
+    uint32   field_7c;            /* +0x07c */
     int32    mode;                  /* +0x080 1: the code at 0x0011db34 runs instead of the states
                                      (field_90); 3 the enemy whose turn it is, 2 the others
                                      (combat_region_update_turns) */
@@ -1457,13 +1464,17 @@ typedef struct Enemy {
     uint32   walk[2];             /* +0x0b4 the walk (x, y): planned as the whole step, fitted by
                                      enemy_fit_walk, then made a speed (per ms) */
     int32    waitUntil;             /* +0x0bc enemy_wait: the time (ms) the wait ends */
-    uint8  unknown_c0[0x04];
+    int32    lastStepTime;          /* +0x0c0 GUESS: name; the time (ms) of its last closing-in step
+                                     (enemy_close_in) */
     int32    walkStartTime;         /* +0x0c4 the time (ms) its walk started */
     int32    walkDuration;          /* +0x0c8 the walk's length in ms (|walk| * walkPace) */
     uint8  unknown_cc[0x04];
     uint32   walkDistance;        /* +0x0d0 a float (its bits): the squared distance to the player's
                                      point, kept by enemy_roam */
-    uint8  unknown_d4[0x24];
+    uint8  unknown_d4[0x18];
+    uint32   field_ec;            /* +0x0ec floats (their bits) by type: 0.5 and 1.75 by default */
+    uint32   field_f0;            /* +0x0f0 (enemy_setup_type) */
+    uint8  unknown_f4[0x04];
     int32    walkAway;              /* +0x0f8 1: the walk was picked away from the player (the next tries
                                      take the next directions); 0: at random */
     int32    walkDirection;         /* +0x0fc the index in ENEMY_WALK_DIRECTIONS */
@@ -1478,24 +1489,27 @@ typedef struct Enemy {
     uint32   walkRange;           /* +0x114 GUESS: name. A float (its bits): the squared distance below
                                      which enemy_roam walks away from the player */
     int32    walkPace;              /* +0x118 the ms a walk takes per unit */
-    uint8  unknown_11c[0x04];
+    uint32   field_11c;           /* +0x11c a float (its bits) by type: 0.004 by default
+                                     (enemy_setup_type) */
     int32    field_120;             /* +0x120 cleared by enemy_reset_states */
     int32    hitCooldown;           /* +0x124 GUESS: name; ms a full hit keeps it from being hit again:
-                                     2500, 1500 for type 5 (enemy_setup_type) */
+                                     2500, 1500 for types 2 and 5 (enemy_setup_type) */
     int32    hitCooldownLeft;       /* +0x128 the cool-down left (enemy_update subtracts the elapsed time);
                                      no hit lands while above 0 */
     int32    field_12c;             /* +0x12c another countdown */
     int32    field_130;             /* +0x130 */
-    uint8  unknown_134[0x04];
+    LevelObject *field_134;       /* +0x134 type 1: the object 0x3D8F67C0 (enemy_setup_type) */
     int32    actionSteps[8];        /* +0x138 the step of each of its action sequences: 0x65 first, 0x66 next
-                                     (+0x138 used by enemy_end_attack, +0x13c by FUN_0011ec28); GUESS:
+                                     (+0x138 used by enemy_end_attack, +0x13c by enemy_attack_step); GUESS:
                                      names */
     uint8  unknown_158[0x04];
     int32    lungeUntil;            /* +0x15c GUESS: names (enemy_lunge); the time (ms) its step
                                      ends */
     int32    actionUntil[2];        /* +0x160 GUESS: names; the time (ms) the step of actionSteps[0] / [1]
                                      ends (enemy_end_attack) */
-    uint8  unknown_168[0x10];
+    uint8  unknown_168[0x0c];
+    int32    dyingUntil;            /* +0x174 GUESS: name; the time (ms) the effect of a dying enemy ends
+                                     (enemy_dying_step, types other than 1) */
     int32    actionAnimations[3];   /* +0x178 animations of its action sequences (enemy_setup_type): [0]
                                      loops after one, [2] the attack's (enemy_end_attack) */
     uint8  unknown_184[0x0c];
@@ -1518,10 +1532,10 @@ typedef struct Enemy {
     int32    hopLastStep;           /* +0x268 the time (ms) of its last step */
     uint8  unknown_26c[0x04];
     int32    field_270;             /* +0x270 1 at creation */
-    uint8  unknown_274[0x04];
+    int32    field_274;             /* +0x274 ms by type: 1000 by default (enemy_setup_type) */
     int32    field_278;             /* +0x278 when set, enemy_spawn moves its object back to
                                      startPosition */
-    uint8  unknown_27c[0x04];
+    uint32   field_27c;           /* +0x27c a float (its bits) by type, 0 by default */
 } Enemy;                          /* 0x280 bytes */
 
 typedef struct CombatRegion {
@@ -1574,7 +1588,7 @@ typedef struct HitsphereVtbl {
     void   (*reset)(void *self); /* +0x00 slot 0, hitsphere_reset: reads its parameters from the node */
     void   (*update)(void *self,int32 now,int32 elapsed);                 /* +0x04 slot 1, FUN_00121c6c */
     void   (*takeHit)(void *self,uint32 damage,uint32 x,uint32 y,uint32 z,int32 playerState);
-                                                                          /* +0x08 slot 2, FUN_0010f4d0 */
+                                                                          /* +0x08 slot 2, hitsphere_take_hit */
 } HitsphereVtbl;
 
 typedef struct Hitsphere {

@@ -374,7 +374,7 @@ int32 semihosting_exit(void);   /* 0x001014BC (no Ghidra function) */
 int32 default_signal_handler(int32 signal,int32 type);   /* 0x001014D4 (no Ghidra function) */
 int32 debug_write_char(char character);   /* 0x00101638 GUESS: name, see kh_mod.c */
 undefined4 FUN_00101ad8(int *param_1,int param_2);
-void FUN_001051d4(int param_1,int param_2);
+void hud_resume(Hud *hud);   /* 0x001051D4 GUESS: name, see kh_mod.c */
 int32 ui_element_set_focus(UIElement *element,Screen *screen);   /* 0x00105224 GUESS: name, see kh_mod.c */
 int32 hud_show_text(Hud *hud,AECHAR *text,int32 left,int32 top,int32 right,int32 bottom,int32 tailX,int32 tailY,int32 slot);   /* 0x001052E0 GUESS: name, see kh_mod.c */
 int32 menu_add_buttons(ScreenStack *stack,Screen *screen,int32 count,const int32 *textIds,const int32 *selectEvents,const int32 *ids,int32 type,int32 x,int32 y,int32 width,int32 height,int32 gap,int32 vertical);   /* 0x001053A8 GUESS: name, see kh_mod.c */
@@ -522,7 +522,7 @@ void enemy_enter_mode_1(Enemy *enemy);   /* 0x0011F624 (no Ghidra function; a vi
 void sound_set_destroy(SoundSet *set,int32 freeIt);   /* 0x0010CE08 GUESS: name, see kh_mod.c */
 void app_context_destroy(AppContext *context,int32 freeIt);   /* 0x0010CEE4 GUESS: name, see kh_mod.c */
 void progress_add_experience(Progress *progress,int32 amount);   /* 0x0010CFC4 GUESS: name */
-void FUN_0010d074(int param_1,undefined4 param_2);
+void progress_add_health(Progress *progress,uint32 amount);   /* 0x0010D074 GUESS: name, see kh_mod.c */
 void progress_add_magic_points(Progress *progress,int32 amount);   /* 0x0010D18C GUESS: name */
 void progress_add_munny(Progress *progress,int32 amount);   /* 0x0010D1E0 GUESS: name */
 int32 combat_region_all_enemies_defeated(CombatRegion *region);   /* 0x0010D2FC GUESS: names */
@@ -550,12 +550,11 @@ void character_die(Character *character);   /* 0x0010F1FC (no Ghidra function) G
 void FUN_0010edec(int param_1);
 int32 script_parse_lines(int32 context,char *text,ScriptCommand ***commands,int32 owner);   /* 0x0010EEFC GUESS: name, see kh_mod.c */
 int32 string_remove_prefix(int32 context,const char *prefix,char *text,char *out);   /* 0x0010EFD4 GUESS: name, see kh_mod.c */
-int FUN_0010f058(int param_1,int param_2);
+int32 enemy_dying_step(Enemy *enemy,int32 now);   /* 0x0010F058 GUESS: name, see kh_mod.c */
 void item_drops_get_chances(ItemDrops *drops,uint32 *chances);   /* 0x0010F244 GUESS: name, see kh_mod.c */
 int32 combat_region_take_one(CombatRegion *region);   /* 0x0010F2CC GUESS: name */
 uint32 enemy_take_hit(Enemy *enemy,int32 targetNumber,uint32 damage,uint32 x,uint32 y,uint32 z,int32 playerState);   /* 0x0010F2E8 GUESS: name, see kh_mod.c */
-void FUN_0010f4d0(int param_1,uint param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5,
-                 uint param_6);
+void hitsphere_take_hit(Hitsphere *hitsphere,uint32 damage,uint32 x,uint32 y,uint32 z,int32 playerState);   /* 0x0010F4D0 GUESS: name, see kh_mod.c */
 void progress_reset(Progress *progress);   /* 0x0010F880 GUESS: name */
 void progress_set_default_controls(Progress *progress);   /* 0x0010F8E8 GUESS: name, see kh_mod.c */
 void progress_new_game(Progress *progress);   /* 0x0010F9A4 GUESS: name, see kh_mod.c */
@@ -585,7 +584,7 @@ int32 progress_find_free_status(Progress *progress);   /* 0x00112D54 GUESS: name
 LevelObject * game_find_object(Game *game,uint32 nameId);   /* 0x00112DBC GUESS: name, see kh_mod.c */
 LevelObject * script_command_find_object(ScriptCommand *command,const char *name);   /* 0x00112E20 GUESS: name, see kh_mod.c */
 int32 enemy_fit_walk(Enemy *enemy);   /* 0x00112E84 GUESS: name, see kh_mod.c */
-void FUN_00113030(int param_1,undefined4 param_2,uint param_3,uint param_4,undefined4 param_5);
+void boss_combat_region_throw(BossCombatRegion *region,Hitsphere *hitsphere,uint32 x,uint32 y,uint32 z);   /* 0x00113030 GUESS: name, see kh_mod.c */
 void motion_entity_move_to(MotionEntity *entity,uint32 x,uint32 y,uint32 z,int32 onGround,int32 curveX,int32 curveY,int32 curveZ,int32 delay,int32 duration,uint32 speed,int32 endField38,int32 endScriptsEnabled,int32 endVisible,uint32 bounceHeight,uint32 bounceDamping,LevelObject *scriptObject);   /* 0x0011316C GUESS: name, see kh_mod.c */
 void app_context_bind_screen(AppContext *context);   /* 0x001132A8 GUESS: name, see kh_mod.c */
 int32 animations_animate(Animations *animations);   /* 0x00113340 GUESS: name, see kh_mod.c */
@@ -634,7 +633,7 @@ int32 boss_combat_region_hit_target(BossCombatRegion *region,int32 targetNumber,
 void hitsphere_reset(Hitsphere *hitsphere);   /* 0x00114C00 GUESS: name, see kh_mod.c */
 void FUN_001150d0(int param_1,int *param_2);
 void script_command_parse(ScriptCommand *command,int32 owner,char *text);   /* 0x00115118 GUESS: name, see kh_mod.c */
-void enemy_setup_type(int param_1,undefined4 param_2);   /* 0x001174AC GUESS: name, see kh_mod.c */
+void enemy_setup_type(Enemy *enemy);   /* 0x001174AC GUESS: name, see kh_mod.c */
 void FUN_00117d30(int param_1,int *param_2);
 void combat_region_setup(CombatRegion *region,int32 context);   /* 0x00117DD8 GUESS: name */
 undefined8 motion_entity_setup(int param_1,uint param_2);   /* 0x001180C4 GUESS: name, see kh_mod.c */
@@ -667,14 +666,14 @@ int32 progress_load(Progress *progress,const char *name);   /* 0x0011B178 GUESS:
 ISwerveObject * m3g_load_last_object(AppContext *context,const char *name);   /* 0x0011B518 GUESS: name, see kh_mod.c */
 int32 records_load(Progress *progress);   /* 0x0011B5F0 GUESS: name, see kh_mod.c */
 void settings_load(Progress *progress,const char *name);   /* 0x0011B6F0 GUESS: name, see kh_mod.c */
-void intro_load_scene(int param_1,int *param_2);   /* 0x0011B890 GUESS: name, see kh_mod.c */
+void intro_load_scene(Intro *intro,int32 *error);   /* 0x0011B890 GUESS: name, see kh_mod.c */
 ISwerveObject * m3g_load_world(AppContext *context,const char *name);   /* 0x0011BA0C GUESS: name, see kh_mod.c */
 int32 sound_entry_on_notify(SoundEntry *entry,AEEMediaCmdNotify *notify);   /* 0x0011BB00 GUESS: name, see kh_mod.c */
 int32 sound_set_loop(SoundSet *set,int32 index);   /* 0x0011BB58 GUESS: name, see kh_mod.c */
 int FUN_0011bb9c(int param_1,undefined4 *param_2);
 uint64 enemy_roam(Enemy *enemy,int32 now,uint32 walkRange);   /* 0x0011C330 GUESS: name, see kh_mod.c */
-void FUN_0011c708(int param_1,int param_2,int param_3);
-bool FUN_0011c860(int param_1,int param_2,undefined4 param_3);
+void boss_combat_region_place_hitsphere(BossCombatRegion *region,Hitsphere *hitsphere,int32 marker);   /* 0x0011C708 GUESS: name, see kh_mod.c */
+int32 enemy_close_in(Enemy *enemy,int32 now,uint32 reach);   /* 0x0011C860 GUESS: name, see kh_mod.c */
 int32 motion_entity_move_by(MotionEntity *entity,uint32 dx,uint32 dy,uint32 dz,int32 relative);   /* 0x0011CA70 GUESS: name, see kh_mod.c */
 int32 motion_entity_translate_by(MotionEntity *entity,uint32 dx,uint32 dy,uint32 dz,int32 relative);   /* 0x0011CA8C GUESS: name, see kh_mod.c */
 void wrap_angle(int32 context,uint32 *angle);   /* 0x0011CB34 GUESS: name */
@@ -689,7 +688,7 @@ int32 collision_shape_poly_contains(CollisionShape *shape,uint32 x,uint32 y);   
 void FUN_0011d28c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 undefined8 FUN_0011d3ec(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
 void enemy_hop_away(Enemy *enemy,int32 now);   /* 0x0011D6CC GUESS: name, see kh_mod.c */
-int FUN_0011daac(int param_1,int param_2,undefined4 param_3,uint param_4);
+int32 enemy_between_turns(Enemy *enemy,int32 now);   /* 0x0011DAAC GUESS: name, see kh_mod.c */
 uint32 save_read_byte(Progress *progress,const uint8 *data,int32 *position);   /* 0x0011DC9C GUESS: name, see kh_mod.c */
 uint32 save_read_float(Progress *progress,const uint8 *data,int32 *position);   /* 0x0011DCE8 GUESS: name, see kh_mod.c */
 int32 save_read_int(Progress *progress,const uint8 *data,int32 *position);   /* 0x0011DD34 GUESS: name, see kh_mod.c */
@@ -704,8 +703,8 @@ void motion_entity_reset(MotionEntity *entity);   /* 0x0011E07C GUESS: name, see
 void character_reset(Character *character);   /* 0x0011E0B4 GUESS: name, see kh_mod.c */
 void animations_reset(Animations *animations);   /* 0x0011E0FC GUESS: name */
 void app_resume(KHApp *app);   /* 0x0011E154 GUESS: name, see kh_mod.c */
-undefined4 FUN_0011e250(int param_1,int param_2);
-undefined4 FUN_0011e300(int param_1,int param_2);
+int32 enemy_lunge_attack(Enemy *enemy,int32 now);   /* 0x0011E250 GUESS: name, see kh_mod.c */
+int32 enemy_attack(Enemy *enemy,int32 now);   /* 0x0011E300 GUESS: name, see kh_mod.c */
 void motion_entity_pitch_by(MotionEntity *entity,uint32 angle);   /* 0x0011E36C GUESS: name */
 void motion_entity_turn(MotionEntity *entity,uint32 angle);   /* 0x0011E3C0 GUESS: names */
 void motion_entity_start_turn(MotionEntity *entity,uint32 angle,uint32 speed);   /* 0x0011E530 GUESS: name */
@@ -713,7 +712,7 @@ int32 progress_write_file(Progress *progress,const char *name,const void *data,u
 int32 progress_save(Progress *progress,const char *name);   /* 0x0011E6B8 GUESS: name, see kh_mod.c */
 int32 records_save(Progress *progress);   /* 0x0011EA18 GUESS: name, see kh_mod.c */
 int32 settings_save(Progress *progress,const char *name);   /* 0x0011EAD4 GUESS: name, see kh_mod.c */
-undefined4 FUN_0011ec28(int param_1,int param_2);
+int32 enemy_attack_step(Enemy *enemy,int32 now);   /* 0x0011EC28 GUESS: name, see kh_mod.c */
 void text_expand_key_names(AppContext *context,char **text);   /* 0x0011ED3C GUESS: name, see kh_mod.c */
 void combat_region_enemies_enter_mode_2(CombatRegion *region);   /* 0x0011F280 GUESS: name, see kh_mod.c */
 void item_drops_show_kind(ItemDrops *drops,ISwerveObject *item,int32 kind);   /* 0x0011F2BC GUESS: name, see kh_mod.c */
@@ -724,7 +723,7 @@ void character_set_control_direction(Character *character,int32 direction);   /*
 void camera_move_focus(Camera *camera,uint32 x,uint32 y,uint32 z,int32 elapsed);   /* 0x0011F680 GUESS: name, see kh_mod.c */
 void enemy_swap_model(Enemy *enemy,int32 attacking);   /* 0x0011F7D4 GUESS: name, see kh_mod.c */
 void game_activate_camera(Game *game);   /* 0x0011F8AC GUESS: name, see kh_mod.c */
-void FUN_0011f8e0(int param_1,uint param_2);
+void character_set_state(Character *character,int32 state);   /* 0x0011F8E0 GUESS: name, see kh_mod.c */
 void level_object_set_picking(LevelObject *object,int32 enable);   /* 0x0011FC80 GUESS: name, see kh_mod.c */
 int32 animations_set_position(Animations *animations,int32 index,int32 position);   /* 0x0011FCC4 GUESS: name */
 int32 thunk_level_object_set_position(LevelObject *object,uint32 x,uint32 y,uint32 z);   /* 0x0011FD8C GUESS: name, see kh_mod.c */
@@ -769,7 +768,7 @@ int32 script_sequence_update(ScriptSequence *sequence,int32 now,int32 elapsed); 
 void enemy_update(Enemy *enemy,int32 now,int32 elapsed);   /* 0x00122954 GUESS: name */
 void camera_update(Camera *camera,int32 now,int32 elapsed);   /* 0x00122B90 GUESS: names, see kh_mod.c */
 void combat_region_update(CombatRegion *region,int32 now,int32 elapsed);   /* 0x00122F98 GUESS: name */
-void FUN_0012312c(int param_1,int param_2,int param_3);
+void motion_entity_update(MotionEntity *entity,int32 now,int32 elapsed);   /* 0x0012312C GUESS: name, see kh_mod.c */
 void FUN_00123588(int param_1,int param_2,int param_3);
 void animations_update(Animations *animations,int32 worldTime,int32 elapsed,int32 animate);   /* 0x00123C24 GUESS: names */
 void FUN_00123d7c(int param_1,undefined4 param_2,int param_3);
@@ -1087,8 +1086,8 @@ uint32 float_multiply(uint32 a,uint32 b);   /* 0x001269CC GUESS: name, see kh_mo
 #define INTEGER_MINUS_54208 0xFFFF2C40   /* was DAT_0010d4cc (word at 0x0010D4CC); integer -54208 */
 #define FLOAT_0_POINT_7 0x3F333333   /* was DAT_0010d7bc (word at 0x0010D7BC); the float 0.699999988079071 */
 #define FLOAT_800 0x44480000   /* was DAT_0010d7c0 (word at 0x0010D7C0); the float 800.0 */
-#define FLOAT_180 0x43340000   /* was DAT_0010d958, DAT_0010dafc, DAT_0011ca6c, DAT_0011da98, DAT_0011dc90, DAT_0011ed38, DAT_00122f90, DAT_00123c0c (word at 0x0010D958); the float 180.0 */
-#define FLOAT_16 0x41800000   /* was DAT_0010daf8, DAT_0011d3e4 (word at 0x0010DAF8); the float 16.0 */
+#define FLOAT_180 0x43340000   /* was DAT_0010d958, DAT_0010dafc, DAT_0010f874, DAT_0011ca6c, DAT_0011da98, DAT_0011dc90, DAT_0011ed38, DAT_00122f90, DAT_00123c0c (word at 0x0010D958); the float 180.0 */
+#define FLOAT_16 0x41800000   /* was DAT_0010daf8, DAT_00117908, DAT_0011d3e4 (word at 0x0010DAF8); the float 16.0 */
 #define INTEGER_0 0x00000000   /* was DAT_00126224 (word at 0x0010DF60); integer 0 */
 #define WORD_HEXADECIMAL_24D6C48B 0x24D6C48B   /* was DAT_0010df70 (word at 0x0010DF70); value 0x24D6C48B (618054795) */
 #define WORD_HEXADECIMAL_14A090F6 0x14A090F6   /* was DAT_0010df74 (word at 0x0010DF74); value 0x14A090F6 (346067190) */
@@ -1105,7 +1104,7 @@ uint32 float_multiply(uint32 a,uint32 b);   /* 0x001269CC GUESS: name, see kh_mo
 #define WORD_HEXADECIMAL_0493FC17 0x0493FC17   /* was DAT_0010f240 (word at 0x0010F240); value 0x0493FC17 (76807191) */
 #define INTEGER_2004 0x000007D4   /* was DAT_0010f4c8 (word at 0x0010F4C8); integer 2004 */
 #define INTEGER_2007 0x000007D7   /* was DAT_0010f4cc, DAT_0011d6bc (word at 0x0010F4CC); integer 2007 */
-#define WORD_HEXADECIMAL_397714A4 0x397714A4   /* was DAT_0012244c (word at 0x0010F878); value 0x397714A4 (964105380) */
+#define WORD_HEXADECIMAL_397714A4 0x397714A4   /* was DAT_0010f878, DAT_0012244c (word at 0x0010F878); value 0x397714A4 (964105380) */
 #define WORD_HEXADECIMAL_0B7E4D24 0x0B7E4D24   /* was DAT_0010f87c (word at 0x0010F87C); value 0x0B7E4D24 (192826660) */
 #define INTEGER_57379 0x0000E023   /* was DAT_0010f988 (word at 0x0010F988); integer 57379, AVK_2 (progress_set_default_controls) */
 #define INTEGER_57381 0x0000E025   /* was DAT_0010f98c (word at 0x0010F98C); integer 57381, AVK_4 (progress_set_default_controls) */
@@ -1389,7 +1388,7 @@ uint32 float_multiply(uint32 a,uint32 b);   /* 0x001269CC GUESS: name, see kh_mo
 #define WORD_HEXADECIMAL_11E3EE3E 0x11E3EE3E   /* was DAT_00123128 (word at 0x00123128); value 0x11E3EE3E (300150334) */
 #define WORD_HEXADECIMAL_3FC90FD8 0x3FC90FD8   /* was DAT_00123568 (word at 0x00123568); value 0x3FC90FD8 (1070141400) */
 #define DOUBLE_0_POINT_01_LOW_WORD  0x47AE147B   /* was DAT_0012356c (word at 0x0012356C): the low
-                                                  word of the double 0.01, FUN_0012312c's compare */
+                                                  word of the double 0.01, motion_entity_update's compare */
 #define DOUBLE_0_POINT_01_HIGH_WORD 0x3F847AE1   /* was DAT_00123570 (word at 0x00123570): its high
                                                   word (not a float, though the bits read as 1.035) */
 #define WORD_HEXADECIMAL_22735D97 0x22735D97   /* was DAT_00123c10 (word at 0x00123C10); value 0x22735D97 (577985943) */
@@ -1431,14 +1430,11 @@ uint32 float_multiply(uint32 a,uint32 b);   /* 0x001269CC GUESS: name, see kh_mo
 #define DOUBLE_0_AT_0011F538_HIGH_WORD 0x00000000   /* was DAT_0011f53c (word at 0x0011F53C) */
 #define DOUBLE_1_POINT_1_LOW_WORD 0x9999999A   /* was DAT_00109a08 (word at 0x00109A08); with the word at 0x00109A0C: the double 1.1 = 0x3FF199999999999A */
 #define DOUBLE_1_POINT_1_HIGH_WORD 0x3FF19999   /* was DAT_00109a0c (word at 0x00109A0C); with the word at 0x00109A08: the double 1.1 = 0x3FF199999999999A */
-#define DOUBLE_7_POINT_112268678_TIMES_TEN_TO_THE_MINUS_32_LOW_WORD 0x43340000   /* was DAT_0010f874 (word at 0x0010F874); with the word at 0x0010F878: the double 7.112268678270473e-32 = 0x397714A443340000 */
-#define DOUBLE_7_POINT_112268678_TIMES_TEN_TO_THE_MINUS_32_HIGH_WORD 0x397714A4   /* was DAT_0010f878 (word at 0x0010F878); with the word at 0x0010F874: the double 7.112268678270473e-32 = 0x397714A443340000 */
 #define DOUBLE_MINUS_ONE_LOW_WORD 0x00000000   /* was DAT_0011345c, DAT_001195c8 (word at 0x0011345C); with the word at 0x00113460: the double -1.0 = 0xBFF0000000000000 */
 #define DOUBLE_MINUS_ONE_HIGH_WORD 0xBFF00000   /* was DAT_00113460, DAT_001195cc (word at 0x00113460); with the word at 0x0011345C: the double -1.0 = 0xBFF0000000000000 */
-#define DOUBLE_1_POINT_640496717_TIMES_TEN_TO_THE_MINUS_22_LOW_WORD 0x41800000   /* was DAT_00117908 (word at 0x00117908); with the word at 0x0011790C: the double 1.640496716623327e-22 = 0x3B68CA5D41800000 */
-#define DOUBLE_1_POINT_640496717_TIMES_TEN_TO_THE_MINUS_22_HIGH_WORD 0x3B68CA5D   /* was DAT_0011790c (word at 0x0011790C); with the word at 0x00117908: the double 1.640496716623327e-22 = 0x3B68CA5D41800000 */
-#define DOUBLE_7_POINT_317123473_TIMES_TEN_TO_THE_MINUS_9_LOW_WORD 0x28C0F86B   /* was DAT_00117920 (word at 0x00117920); with the word at 0x00117924: the double 7.317123473152145e-09 = 0x3E3F6D4328C0F86B */
-#define DOUBLE_7_POINT_317123473_TIMES_TEN_TO_THE_MINUS_9_HIGH_WORD 0x3E3F6D43   /* was DAT_00117924 (word at 0x00117924); with the word at 0x00117920: the double 7.317123473152145e-09 = 0x3E3F6D4328C0F86B */
+#define WORD_HEXADECIMAL_3B68CA5D 0x3B68CA5D   /* was DAT_0011790c (word at 0x0011790C); value 0x3B68CA5D (996723293) */
+#define WORD_HEXADECIMAL_28C0F86B 0x28C0F86B   /* was DAT_00117920 (word at 0x00117920); value 0x28C0F86B (683735147) */
+#define WORD_HEXADECIMAL_3E3F6D43 0x3E3F6D43   /* was DAT_00117924 (word at 0x00117924); value 0x3E3F6D43 (1044344131) */
 #define DOUBLE_800_LOW_WORD 0x00000000   /* was DAT_0011adc8 (word at 0x0011ADC8); with the word at 0x0011ADCC: the double 800.0 = 0x4089000000000000 */
 #define DOUBLE_800_HIGH_WORD 0x40890000   /* was DAT_0011adcc (word at 0x0011ADCC); with the word at 0x0011ADC8: the double 800.0 = 0x4089000000000000 */
 #define DOUBLE_180_LOW_WORD 0x00000000   /* was DAT_0011cbac (word at 0x0011CBAC); with the word at 0x0011CBB0: the double 180.0 = 0x4066800000000000 */
@@ -1480,7 +1476,7 @@ static const uint32 ITEM_DROP_BALL_HASHES[10] = {   /* 0x00126DEC; string_hash o
 static const uint32 DATA_AT_00126E14[3] = {   /* 0x00126E14 */
   0x12719CCA,0x13001EEA,0x346DBBEC
 };
-static const uint32 DATA_AT_00126E20[3] = {   /* 0x00126E20 */
+static const uint32 BOSS_HITSPHERE_BEHIND[3] = {   /* 0x00126E20; floats: 0, -10.0, 0 */
   0x00000000,0xC1200000,0x00000000
 };
 static const char STRING_CARRIAGE_RETURN_NEWLINE_00126E2C[] = "\r\n";   /* 0x00126E2C */
@@ -1508,7 +1504,7 @@ static const uint32 DATA_AT_00126F5C[16] = {   /* 0x00126F5C */
   0x00000000,0x00000003,0x00000003,0x00000001,0x00000001,0x00000004,0x00000001,0x00000004,
   0x00000001,0x00000004,0x00000001,0x00000004,0x00000004,0x00000004,0x00000004,0x00000004
 };
-static const uint32 DATA_AT_00126F9C[3] = {   /* 0x00126F9C */
+static const uint32 CHARACTER_CLIMB_OFFSET[3] = {   /* 0x00126F9C; floats: 0, 0.35, 0 */
   0x00000000,0x3EB33333,0x00000000
 };
 static const char STRING_CHARACTER_SHADOW[] = "character_shadow";   /* 0x00126FA8 */
@@ -2013,7 +2009,7 @@ static code *const VTABLE_00101650[3] = {   /* 0x00101650; in kh.mod each entry 
                                                 the table */
   (code *)hitsphere_reset,
   (code *)FUN_00121c6c,
-  (code *)FUN_0010f4d0
+  (code *)hitsphere_take_hit
 };
 static code *const VTABLE_0010165C[9] = {   /* 0x0010165C; in kh.mod each entry is the method's offset from
                                                 the table */
@@ -2025,7 +2021,7 @@ static code *const VTABLE_0010165C[9] = {   /* 0x0010165C; in kh.mod each entry 
   (code *)ui_element_get_primary_color,
   (code *)ui_element_get_secondary_color,
   (code *)ui_element_get_border_color,
-  (code *)FUN_001051d4
+  (code *)hud_resume
 };
 static code *const VTABLE_00101680[8] = {   /* 0x00101680; in kh.mod each entry is the method's offset from
                                                 the table */

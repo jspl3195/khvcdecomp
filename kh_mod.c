@@ -2607,27 +2607,23 @@ LAB_0010423c:
   return local_34;
 }
 
-/* ==== 0x001051D4  (file offset 0x051D4)  FUN_001051d4 ================================================ */
-void FUN_001051d4(int param_1,int param_2)
+/* ==== 0x001051D4  (file offset 0x051D4)  hud_resume ================================================== */
+/* GUESS: names. The HUD screen's resume method (vtable VTABLE_0010165C slot 8, +0x20; screen_stack_open /
+   screen_stack_close_top call it when it is the top screen again): while its key handler has not run
+   (keyPressed 0) and the app is paused (KHApp.field_cc 5, set when a menu opens over the game), resumes
+   the app (thunk_app_resume), runs the object script 0x21BF9442 with 0x1FEB4DB8
+   (app_context_run_object_script) and clears field_cc. Ghidra listed r1 as a second input: kh.mod
+   overwrites it before reading it. Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
+void hud_resume(Hud *hud)
 
 {
-  uint uVar1;
-  bool bVar2;
-  
-  uVar1 = (uint)*(byte *)(param_1 + 0xd0);
-  bVar2 = uVar1 == 0;
-  if (bVar2) {
-    uVar1 = *(uint *)(param_1 + 0x44);
-    param_2 = *(int *)(uVar1 + 0xcc);
-  }
-  if (bVar2 && param_2 == 5) {
-    thunk_app_resume((KHApp *)uVar1);
-    app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x44))->context,WORD_HEXADECIMAL_21BF9442,
-                                  WORD_HEXADECIMAL_1FEB4DB8);
-    *(undefined4 *)(*(int *)(param_1 + 0x44) + 0xcc) = 0;
+  if (hud->keyPressed != 0 || hud->screen.app->field_cc != 5)
     return;
-  }
-  return;
+  thunk_app_resume(hud->screen.app);
+  app_context_run_object_script(hud->screen.app->context,WORD_HEXADECIMAL_21BF9442,
+                                WORD_HEXADECIMAL_1FEB4DB8);
+  hud->screen.app->field_cc = 0;
 }
 
 /* ==== 0x00105224  (file offset 0x05224)  ui_element_set_focus ======================================== */
@@ -2675,7 +2671,7 @@ int32 ui_element_set_focus(UIElement *element,Screen *screen)
 /* GUESS: name. The resume method (vtable slot 8, +0x20) of the plain screen class (VTABLE_00101700, made by
    screen_create): screen_stack_open calls it when the screen is pushed, screen_stack_close_top when it is
    the top again; for this class it does nothing (`bx lr`, 0x001052dc). The game screen's (VTABLE_0010165C)
-   is FUN_001051d4. Ghidra has no function here (only reached through the vtable); written from its
+   is hud_resume. Ghidra has no function here (only reached through the vtable); written from its
    disassembly. */
 void screen_resume_nothing(int32 screen)
 
@@ -6474,7 +6470,8 @@ TextStyle * text_style_create(TextStyle *style,int32 type)
 /* GUESS: names. Sets up the opening sequence (allocating its 0xa4 bytes when `intro` is 0), at stage 2
    (the title) when `atTitle` is set, else 0, and loads its scene (intro_load_scene, which sets *error);
    returns it, or 0 when out of memory. Created at start-up (stage 0) and on a return to the title
-   (FUN_001242b4, stage 2). */
+   (FUN_001242b4, stage 2). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases with the others of its round, the same. */
 Intro * intro_create(Intro *intro,int32 atTitle,int32 *error)
 
 {
@@ -6484,7 +6481,7 @@ Intro * intro_create(Intro *intro,int32 atTitle,int32 *error)
   intro->character = (ISwerveObject *)0x0;
   intro->characterGroup = (ISwerveObject *)0x0;
   intro->stage = atTitle ? 2 : 0;
-  intro_load_scene((int32)intro,(int32 *)error);
+  intro_load_scene(intro,error);
   intro->menuOpened = 0;
   intro->running = 0;
   return intro;
@@ -7062,9 +7059,10 @@ void progress_destroy(Progress *progress,int32 freeSelf)
 
 /* ==== 0x0010C8B8  (file offset 0x0C8B8)  motion_entity_destroy ======================================= */
 /* GUESS: names. The MotionEntity's destructor (kind 1, and the base of the character's and the camera's
-   destructors, which call it with 0): frees its speeds and their copy (the helper table's free) when
-   set, releases its pitchNode, then the LevelObject part (level_object_destroy), and the
-   entity itself when `freeIt` is set (the binary's tail jump to helper_free at 0x0010c920). */
+   destructors, which call it with 0): frees its speeds and their copy (the helper table's free) when set,
+   releases its pitchNode, then the LevelObject part (level_object_destroy), and the entity itself when
+   `freeIt` is set (the binary's tail jump to helper_free at 0x0010c920). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
 void motion_entity_destroy(MotionEntity *entity,int32 freeIt)
 
 {
@@ -7454,64 +7452,44 @@ void progress_add_experience(Progress *progress,int32 amount)
   progress->level++;
 }
 
-/* ==== 0x0010D074  (file offset 0x0D074)  FUN_0010d074 ================================================ */
-/* WARNING: Removing unreachable block (ram,0x001203ac) */
-/* WARNING: Removing unreachable block (ram,0x001203c0) */
-/* WARNING: Removing unreachable block (ram,0x001203e4) */
-/* WARNING: Removing unreachable block (ram,0x00120350) */
-/* WARNING: Removing unreachable block (ram,0x0012035c) */
-
-void FUN_0010d074(int param_1,undefined4 param_2)
+/* ==== 0x0010D074  (file offset 0x0D074)  progress_add_health ========================================= */
+/* GUESS: names. Adds `amount` (a float, its bits; negative for damage) to the player's health, kept at
+   most maximumHealth. When it is then at or below 0 (and above -maximumHealth: no revival from a deeper
+   blow) an item revives the player and marks it on the character (field_224): first field_5b0 (one less)
+   to the app's progress's maximumHealth, else field_5ac (one less) to (maximumHealth + 1.0) * 0.5. Still
+   at or below 0, the health is 0, the HUD's text slots 1, 2, 3 and 0 are emptied (hud_remove_text) and the
+   player dies (character_die; the binary's tail jump at 0x0010d188). Used by the script's adjustValue
+   "health", the hits on the character (amount -damage / defence) and the item drops (+1.0). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void progress_add_health(Progress *progress,uint32 amount)
 
 {
-  /* param_2: not in Ghidra's prototype; kh.mod reads r1 at entry and its callers set it */
-  undefined4 uVar1;
-  int iVar2;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  
-  uVar1 = float_add(*(undefined4 *)(param_1 + 0x514),param_2);
-  *(undefined4 *)(param_1 + 0x514) = uVar1;
-  float_compare_greater(uVar1,*(undefined4 *)(param_1 + 0x518));
-  if ((bool)in_CY && !(bool)in_ZR) {
-    *(undefined4 *)(param_1 + 0x514) = *(undefined4 *)(param_1 + 0x518);
-  }
-  float_compare_less(*(uint *)(param_1 + 0x518) ^ 0x80000000,*(undefined4 *)(param_1 + 0x514));
-  if ((!(bool)in_CY) &&
-     (float_compare_less(*(undefined4 *)(param_1 + 0x514),0), !(bool)in_CY || (bool)in_ZR)) {
-    iVar2 = *(int *)(param_1 + 0x5b0);
-    in_ZR = iVar2 == 0;
-    in_CY = 1;
-    if (iVar2 < 1) {
-      iVar2 = *(int *)(param_1 + 0x5ac);
-      in_ZR = iVar2 == 0;
-      in_CY = 1;
-      if (iVar2 < 1) goto LAB_0010d124;
-      *(int *)(param_1 + 0x5ac) = iVar2 + -1;
-      uVar1 = float_add(*(undefined4 *)(param_1 + 0x518),0x3f800000);
-      uVar1 = float_multiply(uVar1,0x3f000000);
-      *(undefined4 *)(param_1 + 0x514) = uVar1;
-      iVar2 = *(int *)(param_1 + 0x724);
+  progress->health = float_add(progress->health,amount);
+  if ((float_compare_greater(progress->health,progress->maximumHealth),
+       FLOAT_GT(progress->health,progress->maximumHealth)))
+    progress->health = progress->maximumHealth;
+  if ((float_compare_less(progress->maximumHealth ^ 0x80000000,progress->health),
+       FLOAT_LT(progress->maximumHealth ^ 0x80000000,progress->health)) &&
+      (float_compare_less(progress->health,0),FLOAT_LE(progress->health,0))) {
+    if (progress->field_5b0 > 0) {
+      progress->field_5b0 = progress->field_5b0 - 1;
+      progress->health = progress->app->progress->maximumHealth;
+      ((Game *)progress->app->pGame)->character->field_224 = 1;
     }
-    else {
-      *(int *)(param_1 + 0x5b0) = iVar2 + -1;
-      iVar2 = *(int *)(param_1 + 0x724);
-      *(undefined4 *)(param_1 + 0x514) = *(undefined4 *)(*(int *)(iVar2 + 0xa8) + 0x518);
+    else if (progress->field_5ac > 0) {
+      progress->field_5ac = progress->field_5ac - 1;
+      progress->health = float_multiply(float_add(progress->maximumHealth,0x3f800000),0x3f000000);
+      ((Game *)progress->app->pGame)->character->field_224 = 1;
     }
-    *(undefined4 *)(*(int *)(*(int *)(iVar2 + 0xa4) + 0x1f8) + 0x224) = 1;
   }
-LAB_0010d124:
-  float_compare_less(*(undefined4 *)(param_1 + 0x514),0);
-  if (!(bool)in_CY || (bool)in_ZR) {
-    *(undefined4 *)(param_1 + 0x514) = 0;
-    hud_remove_text(((KHApp *)*(int *)(param_1 + 0x724))->hud,1);
-    hud_remove_text(((KHApp *)*(int *)(param_1 + 0x724))->hud,2);
-    hud_remove_text(((KHApp *)*(int *)(param_1 + 0x724))->hud,3);
-    hud_remove_text(((KHApp *)*(int *)(param_1 + 0x724))->hud,0);
-    character_die(((Game *)((KHApp *)*(int *)(param_1 + 0x724))->pGame)->character);
-    return;
+  if ((float_compare_less(progress->health,0),FLOAT_LE(progress->health,0))) {
+    progress->health = 0;
+    hud_remove_text(progress->app->hud,1);
+    hud_remove_text(progress->app->hud,2);
+    hud_remove_text(progress->app->hud,3);
+    hud_remove_text(progress->app->hud,0);
+    character_die(((Game *)progress->app->pGame)->character);
   }
-  return;
 }
 
 /* ==== 0x0010D18C  (file offset 0x0D18C)  progress_add_magic_points =================================== */
@@ -7706,7 +7684,7 @@ LAB_0010d7a8:
   }
   iVar4 = *(int *)(param_1 + 0x144);
   if (iVar4 == 0x65) {
-    iVar1 = FUN_0011ec28(param_1,param_2);
+    iVar1 = enemy_attack_step((Enemy *)param_1,param_2);
     if (iVar1 == 0) {
       return 0;
     }
@@ -7824,7 +7802,7 @@ undefined4 FUN_0010d7c4(int param_1,int param_2)
   }
   iVar1 = *(int *)(param_1 + 0x140);
   if (iVar1 == 0x65) {
-    iVar1 = FUN_0011ec28(param_1,param_2);
+    iVar1 = enemy_attack_step((Enemy *)param_1,param_2);
     if (iVar1 == 0) {
       return 0;
     }
@@ -8507,7 +8485,7 @@ LAB_0010e8a8:
   }
   uVar4 = 0xe;
 LAB_0010e934:
-  FUN_0011f8e0(param_1,uVar4);
+  character_set_state((Character *)param_1,uVar4);
   return uVar7;
 }
 
@@ -8876,82 +8854,69 @@ int32 string_remove_prefix(int32 context,const char *prefix,char *text,char *out
 }
 
 
-/* ==== 0x0010F058  (file offset 0x0F058)  FUN_0010f058 ================================================ */
-int FUN_0010f058(int param_1,int param_2)
+/* ==== 0x0010F058  (file offset 0x0F058)  enemy_dying_step ============================================ */
+/* GUESS: names. A dying enemy's step (state 1003, enemy_update), its sixth action sequence
+   (actionSteps[5]). Type 1: in 0x65, with its attacking model shown (field_20 != field_28) the death
+   effect field_70 appears at field_134's position, field_27c higher (with the effects' sound 2 when the
+   sound is on) and plays animations[5], then 0x66; with its own model it is done at once. In 0x66 it waits
+   for enemy_end_attack, then hides field_70 and is back in 0x65. Other types: in 0x65 it plays
+   animations[3] looping, the effect appears at its model's position, 0.5 + field_27c higher, plays
+   animations[5], for 500 ms (dyingUntil) in 0x66; after that it is hidden and back in 0x65. When done the
+   player gets the region's experience (CombatRegion.field_120; progress_add_experience) and it returns 1
+   (enemy_end_attack's result for type 1), else 0. Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
+int32 enemy_dying_step(Enemy *enemy,int32 now)
 
 {
-  undefined4 param_3;
-  undefined4 param_4;
-  /* not parameters: param_3, param_4. kh.mod reads r2 / r3 only on paths where it was already written, or as a
-     leftover (no caller sets them); Ghidra listed them as inputs */
-  int iVar1;
-  undefined4 uVar2;
-  int iStack_24;
-  undefined4 uStack_20;
-  undefined4 local_1c;
-  
-  iVar1 = *(int *)(param_1 + 0x14c);
-  iStack_24 = param_2;
-  uStack_20 = param_3;
-  local_1c = param_4;
-  if (*(int *)(param_1 + 0x104) == 1) {
-    if (iVar1 != 0x65) {
-      if (iVar1 != 0x66) {
+  uint32 position[3];
+  int32 done = 0;
+
+  if (enemy->type == 1) {
+    if (enemy->actionSteps[5] == 0x65) {
+      if (enemy->field_20 == enemy->field_28)
+        done = 1;
+      else {
+        if (enemy->app->progress->soundVolume > 0 && enemy->app->effects != (SoundSet *)0x0)
+          sound_set_play(enemy->app->effects,2);
+        level_object_get_position(position,enemy->field_134);
+        position[2] = float_add(position[2],enemy->field_27c);
+        thunk_level_object_set_position(enemy->field_70,position[0],position[1],position[2]);
+        level_object_set_visible(enemy->field_70,1);
+        animations_play(enemy->app->animations,enemy->animations[5],0);
+        enemy->actionSteps[5] = 0x66;
         return 0;
       }
-      iVar1 = enemy_end_attack((Enemy *)param_1,param_2);
-      if (iVar1 == 0) {
+    }
+    else {
+      if (enemy->actionSteps[5] != 0x66)
         return 0;
-      }
-      level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x70),0);
-      *(undefined4 *)(param_1 + 0x14c) = 0x65;
-      goto LAB_0010f0cc;
+      done = enemy_end_attack(enemy,now);
+      if (done == 0)
+        return 0;
+      level_object_set_visible(enemy->field_70,0);
+      enemy->actionSteps[5] = 0x65;
     }
-    if (*(int *)(param_1 + 0x20) != *(int *)(param_1 + 0x28)) {
-      if ((0 < ((KHApp *)*(int *)(param_1 + 0x74))->progress->soundVolume) &&
-         (iVar1 = *(int *)(*(int *)(param_1 + 0x74) + 0xbc), iVar1 != 0)) {
-        sound_set_play((SoundSet *)iVar1,2);
-      }
-      level_object_get_position((uint32 *)&iStack_24,(LevelObject *)*(undefined4 *)(param_1 + 0x134));
-      local_1c = float_add(local_1c,*(undefined4 *)(param_1 + 0x27c));
-      thunk_level_object_set_position((LevelObject *)*(undefined4 *)(param_1 + 0x70),iStack_24,uStack_20,
-                                      local_1c);
-      level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x70),1);
-      animations_play((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),*(undefined4 *)(param_1 + 0x58),
-                   0);
-      goto LAB_0010f1f4;
-    }
+  }
+  else if (enemy->actionSteps[5] == 0x65) {
+    enemy_play_animation(enemy,enemy->animations[3],1);
+    level_object_get_position(position,(LevelObject *)enemy->field_20);
+    position[2] = float_add(float_add(enemy->field_27c,0x3f000000),position[2]);
+    thunk_level_object_set_position(enemy->field_70,position[0],position[1],position[2]);
+    level_object_set_visible(enemy->field_70,1);
+    animations_play(enemy->app->animations,enemy->animations[5],0);
+    enemy->dyingUntil = now + 500;
+    enemy->actionSteps[5] = 0x66;
+    return 0;
   }
   else {
-    if (iVar1 == 0x65) {
-      enemy_play_animation((Enemy *)param_1,*(undefined4 *)(param_1 + 0x50),1);
-      level_object_get_position((uint32 *)&iStack_24,(LevelObject *)*(undefined4 *)(param_1 + 0x20));
-      uVar2 = float_add(*(undefined4 *)(param_1 + 0x27c),0x3f000000);
-      local_1c = float_add(uVar2,local_1c);
-      thunk_level_object_set_position((LevelObject *)*(undefined4 *)(param_1 + 0x70),iStack_24,uStack_20,
-                                      local_1c);
-      level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x70),1);
-      animations_play((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),*(undefined4 *)(param_1 + 0x58),
-                   0);
-      *(int *)(param_1 + 0x174) = param_2 + 500;
-LAB_0010f1f4:
-      *(undefined4 *)(param_1 + 0x14c) = 0x66;
+    if (enemy->actionSteps[5] != 0x66 || enemy->dyingUntil >= now)
       return 0;
-    }
-    if (iVar1 != 0x66) {
-      return 0;
-    }
-    if (param_2 <= *(int *)(param_1 + 0x174)) {
-      return 0;
-    }
-    level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x70),0);
-    *(undefined4 *)(param_1 + 0x14c) = 0x65;
+    level_object_set_visible(enemy->field_70,0);
+    enemy->actionSteps[5] = 0x65;
+    done = 1;
   }
-  iVar1 = 1;
-LAB_0010f0cc:
-  progress_add_experience(*(undefined4 *)(*(int *)(param_1 + 0x74) + 0xa8),
-               *(undefined4 *)(*(int *)(param_1 + 0x40) + 0x120));
-  return iVar1;
+  progress_add_experience(enemy->app->progress,enemy->region->field_120);
+  return done;
 }
 
 /* ==== 0x0010F244  (file offset 0x0F244)  item_drops_get_chances ====================================== */
@@ -9040,7 +9005,7 @@ uint32 enemy_take_hit(Enemy *enemy,int32 targetNumber,uint32 damage,uint32 x,uin
 
 
 /* ==== 0x0010F1FC  (file offset 0x0F1FC)  character_die =============================================== */
-/* GUESS: name. The player's death (from FUN_0010d074 when the health drops to 0, at 0x0010d188, and
+/* GUESS: name. The player's death (from progress_add_health when the health drops to 0, at 0x0010d188, and
    FUN_0011bb9c at 0x0011c310, both by tail jumps; a routine Ghidra has no function for, written from its
    disassembly, 0x0010f1fc - 0x0010f238): the sequence 0x0493FC17 of the object 0x21BF9442's node starts
    (game_find_object, game_start_sequence), then the death music (app_context_set_music MUSIC_DEATH,
@@ -9055,164 +9020,104 @@ void character_die(Character *character)
   app_context_set_music(character->app->context,MUSIC_DEATH);
 }
 
-/* ==== 0x0010F4D0  (file offset 0x0F4D0)  FUN_0010f4d0 ================================================ */
-/* WARNING: Removing unreachable block (ram,0x0011d08c) */
-/* WARNING: Removing unreachable block (ram,0x0011d0d4) */
-/* WARNING: Removing unreachable block (ram,0x0011d0bc) */
-/* WARNING: Removing unreachable block (ram,0x0011d0c8) */
-/* WARNING: Removing unreachable block (ram,0x0011d0d0) */
-/* WARNING: Removing unreachable block (ram,0x0011d0dc) */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-void FUN_0010f4d0(int param_1,uint param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5,
-                 uint param_6)
+/* ==== 0x0010F4D0  (file offset 0x0F4D0)  hitsphere_take_hit ========================================== */
+/* GUESS: names. A boss hitsphere is hit (HitsphereVtbl slot 2, takeHit): a spell (playerState 0 - 2)
+   within 4.5 of it (squared, in the plane: planar_distance_squared from its position; the binary also
+   stores z where a seventh argument would go) deals damage * field_10, a swing within it damage *
+   field_0c, else 0. Without doHitBoss and doMagicHitBoss the hitsphere itself takes it, while its own
+   health (field_14) is above 0: a secondary one drops items (unless noBallsOnMagic / noBallsOnHit) along
+   its entity's heading; at or below 0 its health is 0, it runs its object script 0x397714A4 and is in
+   state 8 (field_44), else it runs 0x0B7E4D24 (the binary's tail jump at 0x0010f844). Otherwise the boss
+   (the region's first hitsphere) takes it, when both its health and the damage are above 0: at or below 0
+   its health is 0, it plays animations[6], this one runs 0x397714A4 and is in state 8, the boss in 3 and
+   the HUD's target gauge is hidden; else the boss plays animations[3] (when there is one) or for a spell
+   with doMagicHitBoss animations[4], for a swing without it animations[5], in state 7. Then (unless
+   noBallsOnMagic / noBallsOnHit) items drop along the boss's heading + 180.0 (item_drops_spawn, from its
+   target's position, with its drop settings). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
+void hitsphere_take_hit(Hitsphere *hitsphere,uint32 damage,uint32 x,uint32 y,uint32 z,int32 playerState)
 
 {
-  float64 dVar3;   /* the double whose low word is uVar3 */
-  bool bVar1;
-  void *pvVar2;
-  uint uVar3;
-  int iVar4;
-  undefined4 uVar5;
-  uint uVar7;
-  undefined1 uVar8;
-  bool bVar9;
-  undefined1 uVar10;
-  undefined4 local_30;
-  undefined4 uStack_2c;
-  undefined4 uStack_28;
-  
-  uVar3 = planar_distance_squared(param_1,*(undefined4 *)(param_1 + 0x34),*(undefined4 *)(param_1 + 0x38),
-                       *(uint *)(param_1 + 0x3c),param_3,param_4);
-  uVar10 = param_6 < 3;
-  uVar8 = 1;
-  bVar1 = false;
-  uVar7 = 0;
-  if ((bool)uVar10) {
-    dVar3 = float_to_double(uVar3);
-    uVar3 = dVar3.low;
-    if (double_compare_less(dVar3,DOUBLE_4_POINT_5),
-        DOUBLE_LESS_EQUAL(dVar3,DOUBLE_4_POINT_5)) {
-      uVar7 = float_multiply(param_2,*(uint *)(param_1 + 0x10));
-      bVar1 = true;
+  uint32 position[3];
+  uint32 distance;
+  float64 squared;
+  uint32 amount = 0;
+  uint32 heading;
+  int32 magic = 0;
+  Hitsphere *boss;
+
+  distance = planar_distance_squared(hitsphere,hitsphere->position[0],hitsphere->position[1],
+                                     hitsphere->position[2],x,y);
+  if (playerState == 0 || playerState == 1 || playerState == 2) {
+    squared = float_to_double(distance);
+    if ((double_compare_less(squared,DOUBLE_4_POINT_5),DOUBLE_LESS_EQUAL(squared,DOUBLE_4_POINT_5))) {
+      amount = float_multiply(damage,hitsphere->field_10);
+      magic = 1;
     }
   }
   else {
-    dVar3 = float_to_double(uVar3);
-    uVar3 = dVar3.low;
-    if (double_compare_less(dVar3,DOUBLE_4_POINT_5),
-        DOUBLE_LESS_EQUAL(dVar3,DOUBLE_4_POINT_5)) {
-      uVar7 = float_multiply(param_2,*(uint *)(param_1 + 0xc));
-    }
+    squared = float_to_double(distance);
+    if ((double_compare_less(squared,DOUBLE_4_POINT_5),DOUBLE_LESS_EQUAL(squared,DOUBLE_4_POINT_5)))
+      amount = float_multiply(damage,hitsphere->field_0c);
   }
-  pvVar2 = DOUBLE_7_POINT_112268678_TIMES_TEN_TO_THE_MINUS_32_HIGH_WORD;
-  uVar3 = DOUBLE_7_POINT_112268678_TIMES_TEN_TO_THE_MINUS_32_LOW_WORD;
-  iVar4 = *(int *)(param_1 + 0xa8);
-  bVar9 = iVar4 == 0;
-  if (bVar9) {
-    iVar4 = *(int *)(param_1 + 0xac);
-  }
-  uVar10 = bVar9 && iVar4 == 0;
-  uVar8 = true;
-  if ((bool)uVar10) {
-    float_compare_greater(*(uint *)(param_1 + 0x14),0);
-    if (!(bool)uVar8 || (bool)uVar10) {
+  if (hitsphere->doHitBoss == 0 && hitsphere->doMagicHitBoss == 0) {
+    if (!(float_compare_greater(hitsphere->field_14,0),FLOAT_GT(hitsphere->field_14,0)))
       return;
+    hitsphere->field_14 = float_subtract(hitsphere->field_14,amount);
+    if (hitsphere->secondary != 0 && (magic ? hitsphere->noBallsOnMagic : hitsphere->noBallsOnHit) == 0) {
+      heading = motion_entity_get_heading((MotionEntity *)hitsphere->entity);
+      level_object_get_position(position,hitsphere->target);
+      item_drops_spawn(hitsphere->owner->itemDrops,position[0],position[1],position[2],heading,
+                       hitsphere->dropSignX,hitsphere->dropSignY,hitsphere->dropSpread,
+                       hitsphere->dropMinimum,hitsphere->dropHeadingOffset);
     }
-    uVar3 = float_subtract(*(uint *)(param_1 + 0x14),uVar7);
-    *(uint *)(param_1 + 0x14) = uVar3;
-    uVar10 = *(int *)(param_1 + 0x48) == 0;
-    uVar8 = 1;
-    if (!(bool)uVar10) {
-      if (bVar1) {
-        iVar4 = *(int *)(param_1 + 0xbc);
-      }
-      else {
-        iVar4 = *(int *)(param_1 + 0xb8);
-      }
-      uVar8 = 1;
-      uVar10 = iVar4 == 0;
-      if ((bool)uVar10) {
-        uVar8 = 1;
-        uVar5 = motion_entity_get_heading((MotionEntity *)*(int *)(param_1 + 4));
-        level_object_get_position((uint32 *)&local_30,(LevelObject *)*(int *)(param_1 + 0x1c));
-        item_drops_spawn(*(ItemDrops **)(*(int *)(param_1 + 0x24) + 0x114),local_30,uStack_2c,
-                         uStack_28,uVar5,
-                     *(int *)(param_1 + 0xc0),*(int *)(param_1 + 0xc4),
-                     *(undefined4 *)(param_1 + 200),*(uint *)(param_1 + 0xcc),
-                     *(undefined4 *)(param_1 + 0xd0));
-      }
+    if ((float_compare_less(hitsphere->field_14,0),FLOAT_LE(hitsphere->field_14,0))) {
+      hitsphere->field_14 = 0;
+      app_context_run_object_script(hitsphere->app->context,((LevelObject *)hitsphere->entity)->nameId,
+                                    WORD_HEXADECIMAL_397714A4);
+      hitsphere->field_44 = 8;
     }
-    float_compare_less(*(uint *)(param_1 + 0x14),0);
-    uVar5 = WORD_HEXADECIMAL_0B7E4D24;
-    if (!(bool)uVar8 || (bool)uVar10) {
-      *(undefined4 *)(param_1 + 0x14) = 0;
-      app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x20))->context,
-                   *(undefined4 *)(*(int *)(param_1 + 4) + 0xc),pvVar2);
-      *(undefined4 *)(param_1 + 0x44) = 8;
-      return;
-    }
-    app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x20))->context,
-                                  *(undefined4 *)(*(int *)(param_1 + 4) + 0xc),
-                 uVar5);
+    else
+      app_context_run_object_script(hitsphere->app->context,((LevelObject *)hitsphere->entity)->nameId,
+                                    WORD_HEXADECIMAL_0B7E4D24);
     return;
   }
-  float_compare_greater(*(uint *)(**(int **)(*(int *)(param_1 + 0x24) + 0x120) + 0x14),0);
-  if ((bool)uVar8 && !(bool)uVar10) {
-    float_compare_greater(uVar7,0);
-  }
-  if (!(bool)uVar8 || (bool)uVar10) {
-LAB_0010f68c:
-    if (!bVar1) {
-LAB_0010f714:
-      iVar4 = *(int *)(param_1 + 0xb8);
-      goto joined_r0x0010f71c;
+  boss = hitsphere->owner->hitspheres[0];
+  if ((float_compare_greater(boss->field_14,0),FLOAT_GT(boss->field_14,0)) &&
+      (float_compare_greater(amount,0),FLOAT_GT(amount,0))) {
+    boss->field_14 = float_subtract(boss->field_14,amount);
+    if ((float_compare_less(boss->field_14,0),FLOAT_LE(boss->field_14,0))) {
+      boss->field_14 = 0;
+      hitsphere_play_animation(boss,hitsphere->animations[6],0);
+      app_context_run_object_script(hitsphere->app->context,((LevelObject *)hitsphere->entity)->nameId,
+                                    WORD_HEXADECIMAL_397714A4);
+      hitsphere->field_44 = 8;
+      boss->field_44 = 3;
+      hitsphere->app->hud->showTargetGauge = 0;
     }
-  }
-  else {
-    iVar4 = **(int **)(*(int *)(param_1 + 0x24) + 0x120);
-    uVar7 = float_subtract(*(uint *)(iVar4 + 0x14),uVar7);
-    *(uint *)(iVar4 + 0x14) = uVar7;
-    float_compare_less(*(uint *)(**(int **)(*(int *)(param_1 + 0x24) + 0x120) + 0x14),0);
-    if (!(bool)uVar8 || (bool)uVar10) {
-      *(undefined4 *)(**(int **)(*(int *)(param_1 + 0x24) + 0x120) + 0x14) = 0;
-      hitsphere_play_animation(((Hitsphere *)param_1)->owner->hitspheres[0],*(int *)(param_1 + 0x74),0);
-      app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x20))->context,
-                   *(undefined4 *)(*(int *)(param_1 + 4) + 0xc),pvVar2);
-      *(undefined4 *)(param_1 + 0x44) = 8;
-      *(undefined4 *)(**(int **)(*(int *)(param_1 + 0x24) + 0x120) + 0x44) = 3;
-      *(undefined1 *)(*(int *)(*(int *)(param_1 + 0x20) + 0xd4) + 0x4a) = 0;
-      goto LAB_0010f68c;
+    else if (hitsphere->animations[3] != -1) {
+      hitsphere_play_animation(boss,hitsphere->animations[3],0);
+      boss->field_44 = 7;
     }
-    if (*(int *)(param_1 + 0x68) != -1) {
-      hitsphere_play_animation(((Hitsphere *)param_1)->owner->hitspheres[0],*(int *)(param_1 + 0x68),0);
-      *(undefined4 *)(**(int **)(*(int *)(param_1 + 0x24) + 0x120) + 0x44) = 7;
-      goto LAB_0010f68c;
-    }
-    if (!bVar1) {
-      if (*(int *)(param_1 + 0xac) == 0) {
-        hitsphere_play_animation(((Hitsphere *)param_1)->owner->hitspheres[0],*(int *)(param_1 + 0x70),0);
-        *(undefined4 *)(**(int **)(*(int *)(param_1 + 0x24) + 0x120) + 0x44) = 7;
+    else if (magic) {
+      if (hitsphere->doMagicHitBoss != 0) {
+        hitsphere_play_animation(boss,hitsphere->animations[4],0);
+        boss->field_44 = 7;
       }
-      goto LAB_0010f714;
     }
-    if (*(int *)(param_1 + 0xac) != 0) {
-      hitsphere_play_animation(((Hitsphere *)param_1)->owner->hitspheres[0],*(int *)(param_1 + 0x6c),0);
-      *(undefined4 *)(**(int **)(*(int *)(param_1 + 0x24) + 0x120) + 0x44) = 7;
+    else if (hitsphere->doMagicHitBoss == 0) {
+      hitsphere_play_animation(boss,hitsphere->animations[5],0);
+      boss->field_44 = 7;
     }
   }
-  iVar4 = *(int *)(param_1 + 0xbc);
-joined_r0x0010f71c:
-  if (iVar4 == 0) {
-    uVar7 = motion_entity_get_heading((MotionEntity *)*(int *)(**(int **)(*(int *)(param_1 + 0x24) + 0x120) + 4));
-    uVar3 = float_add(uVar7,uVar3);
-    level_object_get_position((uint32 *)&local_30,(LevelObject *)*(int *)(param_1 + 0x1c));
-    item_drops_spawn(*(ItemDrops **)(*(int *)(param_1 + 0x24) + 0x114),local_30,uStack_2c,
-                     uStack_28,uVar3,
-                 *(int *)(param_1 + 0xc0),*(int *)(param_1 + 0xc4),*(undefined4 *)(param_1 + 200),
-                 *(uint *)(param_1 + 0xcc),*(undefined4 *)(param_1 + 0xd0));
+  if ((magic ? hitsphere->noBallsOnMagic : hitsphere->noBallsOnHit) == 0) {
+    heading = float_add(motion_entity_get_heading((MotionEntity *)boss->entity),
+                        FLOAT_180);
+    level_object_get_position(position,hitsphere->target);
+    item_drops_spawn(hitsphere->owner->itemDrops,position[0],position[1],position[2],heading,
+                     hitsphere->dropSignX,hitsphere->dropSignY,hitsphere->dropSpread,
+                     hitsphere->dropMinimum,hitsphere->dropHeadingOffset);
   }
-  return;
 }
 
 /* ==== 0x0010F880  (file offset 0x0F880)  progress_reset ============================================== */
@@ -9375,8 +9280,8 @@ void item_drops_spawn_around(ItemDrops *drops,uint32 x,uint32 y,uint32 z)
    least `minimum` either way and, for `signX` / `signY` not 0, made that sign; the fourth makes the move's
    time (500 - 600 ms: motion_entity_move_to to the ground there, game_get_surface_height) and the fifth
    its time on the ground (timeLeft, 15 - 20 s). The random floats are freed (the helper table's free).
-   Used by the hitspheres (FUN_0010f4d0) and item_drops_spawn_around. Verified against the binary under
-   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+   Used by the hitspheres (hitsphere_take_hit) and item_drops_spawn_around. Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
 void item_drops_spawn(ItemDrops *drops,uint32 x,uint32 y,uint32 z,uint32 heading,int32 signX,int32 signY,
                       uint32 spread,uint32 minimum,uint32 headingOffset)
 
@@ -9659,7 +9564,7 @@ int32 character_fit_move(Character *character,uint32 *move,uint32 *ground)
 
 /* ==== 0x00110564  (file offset 0x10564)  character_drop ============================================== */
 /* GUESS: names. Puts down what the character carries (character_lift), if anything: the lifting animation
-   rewound, the character back to state 0xc (FUN_0011f8e0), and the carried object moved
+   rewound, the character back to state 0xc (character_set_state), and the carried object moved
    (motion_entity_move_to) either to `target`'s position or to a point near the character: an offset of (0,
    -5.0, 0), or (0, 1.5, 0) when `notBehind` is 0 (the script's DROP BEHIND), turned by its heading, from
    its position at its top (position z plus its height). motion_entity_move_to's fifth argument is 1 for
@@ -9675,7 +9580,7 @@ void character_drop(Character *character,int32 notBehind,LevelObject *target)
   if (character->carried == (LevelObject *)0x0)
     return;
   animations_rewind(character->app->animations,character->animations[25]);
-  FUN_0011f8e0((int)character,0xc);
+  character_set_state(character,0xc);
   if (target != (LevelObject *)0x0) {
     level_object_get_position(position,target);
     computed = 0;
@@ -9819,14 +9724,14 @@ int32 script_run(int32 context,int32 count,ScriptCommand **commands)
 
 
 /* ==== 0x00110924  (file offset 0x10924)  script_command_run ========================================== */
-/* GUESS: names. Runs a script command (made by script_command_parse), by its type. Returns 1, except
-   for an If (0x10: the progress flags of its condition, "!" negating one, joined by "||" and "&&" from
-   left to right) and an IfVar (0x50: two variables or numbers compared), which return whether it holds.
-   The binary's cases share some calls (screen_set_soft_key at 0x00111948, sound_set_play at 0x00111df8,
-   thunk_level_object_set_position at 0x001121cc, FUN_0011f8e0 at 0x00111f68 and helper_free at 0x001116c8): each is
-   made once, after the switch (or the inner one), from what the case left in the locals softKey ...
-   words. The UI the commands drive (KHApp.hud, `hud`; its struct Hud has only the "loading" text so
-   far) is mostly read through offsets. */
+/* GUESS: names. Runs a script command (made by script_command_parse), by its type. Returns 1, except for
+   an If (0x10: the progress flags of its condition, "!" negating one, joined by "||" and "&&" from left to
+   right) and an IfVar (0x50: two variables or numbers compared), which return whether it holds. The
+   binary's cases share some calls (screen_set_soft_key at 0x00111948, sound_set_play at 0x00111df8,
+   thunk_level_object_set_position at 0x001121cc, character_set_state at 0x00111f68 and helper_free at
+   0x001116c8): each is made once, after the switch (or the inner one), from what the case left in the
+   locals softKey ... words. The UI the commands drive (KHApp.hud, `hud`; its struct Hud has only the
+   "loading" text so far) is mostly read through offsets. */
 int32 script_command_run(ScriptCommand *command)
 
 {
@@ -9974,7 +9879,7 @@ int32 script_command_run(ScriptCommand *command)
     break;
   case 6:   /* adjustValue: adds to one of the player's values */
     if ((*g_pHelperFuncs->strcmp)(command->text,STRING_HEALTH) == 0)
-      FUN_0010d074((int)app->progress,command->value[0]);
+      progress_add_health(app->progress,command->value[0]);
     else if ((*g_pHelperFuncs->strcmp)(command->text,STRING_MAGIC) == 0)
       progress_add_magic_points(app->progress,command->number[0]);
     else if ((*g_pHelperFuncs->strcmp)(command->text,STRING_MUNNY) == 0)
@@ -10269,7 +10174,7 @@ int32 script_command_run(ScriptCommand *command)
       character_attack((Character *)player,7);
       break;
     case 2:   /* SWIM */
-      FUN_0011f8e0((int)player,3);
+      character_set_state(player,3);
       player->swimNoClimb = command->flag[0];
       if (player->field_1e4 != (ISwerveObject *)0x0)
         (*((const SwerveNodeVtbl *)player->field_1e4->pvt)->SetRenderingEnable)(player->field_1e4,1);
@@ -10279,7 +10184,7 @@ int32 script_command_run(ScriptCommand *command)
       }
       break;
     case 3:   /* NOSWIM */
-      FUN_0011f8e0((int)player,0xc);
+      character_set_state(player,0xc);
       if (player->field_1e4 != (ISwerveObject *)0x0)
         (*((const SwerveNodeVtbl *)player->field_1e4->pvt)->SetRenderingEnable)(player->field_1e4,0);
       break;
@@ -10344,7 +10249,7 @@ int32 script_command_run(ScriptCommand *command)
       break;
     }
     if (state != 0)   /* 0x00111f68 */
-      FUN_0011f8e0((int)player,state);
+      character_set_state(player,state);
     break;
   case 0x2c:   /* setCollectables: the collectables' name (an object's text) and number */
     if (command->flag[0] != 0 && command->text != (char *)0x0) {
@@ -11023,50 +10928,49 @@ int32 enemy_fit_walk(Enemy *enemy)
 }
 
 
-/* ==== 0x00113030  (file offset 0x13030)  FUN_00113030 ================================================ */
-void FUN_00113030(int param_1,undefined4 param_2,uint param_3,uint param_4,undefined4 param_5)
+/* ==== 0x00113030  (file offset 0x13030)  boss_combat_region_throw ==================================== */
+/* GUESS: names. A boss throws its extra entity (BossCombatRegion.extraEntity, when it has one) at a point:
+   the entity is shown, made targetable (+0x34) and put at the second hitsphere's entity's position, faces
+   (x, y) (direction_to, motion_entity_set_heading) and moves on past it to twice the way, (x, y) + ((x, y)
+   - start), at height z and its first speed (speeds[0] * 1000.0; motion_entity_move_to: linear, no end
+   changes, hidden at the end). `hitsphere` (the throwing one) is not read. Called by the boss hitsphere's
+   update with the player's point. Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
+void boss_combat_region_throw(BossCombatRegion *region,Hitsphere *hitsphere,uint32 x,uint32 y,uint32 z)
 
 {
-  uint uVar1;
-  uint uVar2;
-  uint uVar3;
-  int iVar4;
-  uint32 uVar5;
-  uint local_20;
-  uint local_1c;
-  undefined4 uStack_18;
-  
-  if (*(int *)(param_1 + 0x11c) != 0) {
-    level_object_get_position((uint32 *)&local_20,(LevelObject *)*(int *)(*(int *)(*(int *)(param_1 + 0x120) + 4) + 4));
-    level_object_set_visible((LevelObject *)*(int *)(param_1 + 0x11c),1);
-    *(undefined4 *)(*(int *)(param_1 + 0x11c) + 0x34) = 1;
-    thunk_level_object_set_position((LevelObject *)*(int *)(param_1 + 0x11c),local_20,local_1c,uStack_18);
-    uVar5 = direction_to(((KHApp *)*(int *)(param_1 + 0x84))->context,local_20,local_1c,param_3,
-                         param_4);
-    motion_entity_set_heading((MotionEntity *)*(int *)(param_1 + 0x11c),uVar5);
-    uVar1 = float_subtract(param_3,local_20);
-    uVar1 = float_add(uVar1,param_3);
-    uVar2 = float_subtract(param_4,local_1c);
-    uVar2 = float_add(uVar2,param_4);
-    iVar4 = *(int *)(param_1 + 0x11c);
-    uVar3 = float_multiply(**(uint **)(iVar4 + 0x110),FLOAT_1000);
-    motion_entity_move_to((MotionEntity *)iVar4,uVar1,uVar2,param_5,0,0,0,0,0,0xffffffff,uVar3,0,0,0,0,0,
-                 (LevelObject *)0x0);
-  }
-  return;
+  uint32 start[3];
+  uint32 farX;
+  uint32 farY;
+  MotionEntity *extra;
+
+  if (region->extraEntity == 0)
+    return;
+  level_object_get_position(start,(LevelObject *)region->hitspheres[1]->entity);
+  level_object_set_visible((LevelObject *)region->extraEntity,1);
+  ((LevelObject *)region->extraEntity)->scriptsEnabled = 1;
+  thunk_level_object_set_position((LevelObject *)region->extraEntity,start[0],start[1],start[2]);
+  motion_entity_set_heading((MotionEntity *)region->extraEntity,
+                            direction_to(region->app->context,start[0],start[1],x,y));
+  farX = float_add(float_subtract(x,start[0]),x);
+  farY = float_add(float_subtract(y,start[1]),y);
+  extra = (MotionEntity *)region->extraEntity;
+  motion_entity_move_to(extra,farX,farY,z,0,0,0,0,0,-1,float_multiply(extra->speeds[0],FLOAT_1000),
+                        0,0,0,0,0,(LevelObject *)0x0);
 }
 
 /* ==== 0x0011316C  (file offset 0x1316C)  motion_entity_move_to ======================================= */
-/* GUESS: names. Starts a scripted move of the entity to (x, y, z), run by its update (FUN_0012312c): with
-   `onGround` the target's z drops to the surface under it (game_get_surface_height from 5 above, the
-   entity hidden meanwhile when visible, and field_38 cleared). `curveX` / `curveY` / `curveZ` shape each
-   axis (0 linear, 1 1 - cos, 2 sin); `delay` ms pass first (moveTime starts at -delay); `duration` is the
-   move's length in ms, or, when negative, the distance over `speed` (units per second, kept per ms). At
-   the end field_38, scriptsEnabled and the visibility take `endField38`, `endScriptsEnabled` and
-   `endVisible` (0 or 1; 0xff leaves them; only 0 hides), and `scriptObject`, when set, runs its script
-   0x03AD1271. `bounceHeight` / `bounceDamping` start a bounce once it has stopped (0 none). Used by the
-   script's moveTo, the throw and the drop of a carried object, the item drops and the enemies' hits.
-   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+/* GUESS: names. Starts a scripted move of the entity to (x, y, z), run by its update
+   (motion_entity_update): with `onGround` the target's z drops to the surface under it
+   (game_get_surface_height from 5 above, the entity hidden meanwhile when visible, and field_38 cleared).
+   `curveX` / `curveY` / `curveZ` shape each axis (0 linear, 1 1 - cos, 2 sin); `delay` ms pass first
+   (moveTime starts at -delay); `duration` is the move's length in ms, or, when negative, the distance over
+   `speed` (units per second, kept per ms). At the end field_38, scriptsEnabled and the visibility take
+   `endField38`, `endScriptsEnabled` and `endVisible` (0 or 1; 0xff leaves them; only 0 hides), and
+   `scriptObject`, when set, runs its script 0x03AD1271. `bounceHeight` / `bounceDamping` start a bounce
+   once it has stopped (0 none). Used by the script's moveTo, the throw and the drop of a carried object,
+   the item drops and the enemies' hits. Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
 void motion_entity_move_to(MotionEntity *entity,uint32 x,uint32 y,uint32 z,int32 onGround,int32 curveX,
                            int32 curveY,int32 curveZ,int32 delay,int32 duration,uint32 speed,
                            int32 endField38,int32 endScriptsEnabled,int32 endVisible,uint32 bounceHeight,
@@ -11195,9 +11099,9 @@ uint32 direction_to(void *context,uint32 x1,uint32 y1,uint32 x2,uint32 y2)
 
 /* ==== 0x00113474  (file offset 0x13474)  game_extend_bounds ========================================== */
 /* GUESS: name. Grows the box `minimum` - `maximum` by `node`'s children (game_extend_bounds_by_children):
-   collision_shape_setup with "use verts" (the entity's own box) and FUN_0011f8e0. Verified against the
-   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
-   */
+   collision_shape_setup with "use verts" (the entity's own box) and character_set_state. Verified against
+   the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the
+   same. */
 void game_extend_bounds(Game *game,ISwerveObject *node,uint32 *minimum,uint32 *maximum,int32 useVertices)
 
 {
@@ -11460,7 +11364,7 @@ void FUN_0011386c(uint param_1,int param_2)
         uVar4 = param_1;
       }
       if (((bVar11 || bVar14) || !bVar12) || bVar13) {
-        FUN_0011f8e0(uVar4,cVar5);
+        character_set_state((Character *)uVar4,cVar5);
       }
       goto LAB_0011390c;
     }
@@ -12201,7 +12105,7 @@ int32 animations_finish(Animations *animations,int32 index)
 /* ==== 0x00114910  (file offset 0x14910)  combat_region_take_attack_token ============================= */
 /* GUESS: names. Takes the region's attack token when no enemy holds it: returns 1 then, 0 when another
    enemy has it. Within a combat region only one enemy of type 1 at a time goes through its turn-and-act
-   sequence (FUN_0011ec28 takes the token, enemy_end_attack gives it back with
+   sequence (enemy_attack_step takes the token, enemy_end_attack gives it back with
    combat_region_release_attack_token; GUESS: an attack). */
 int32 combat_region_take_attack_token(CombatRegion *region)
 
@@ -12252,7 +12156,7 @@ void FUN_0011498c(int param_1,uint param_2)
   iVar1 = *(int *)(*(int *)(param_1 + 0x84) + 0xa8);
   uVar2 = int_to_float(*(int32 *)(iVar1 + 0x534));
   uVar2 = float_reverse_divide(uVar2,param_2 ^ 0x80000000);
-  FUN_0010d074(iVar1,uVar2);
+  progress_add_health((Progress *)iVar1,uVar2);
   *(undefined4 *)(param_1 + 0x1c8) = 0xf;
   return;
 }
@@ -12290,7 +12194,7 @@ void FUN_00114a1c(int param_1,undefined4 param_2)
       iVar1 = *(int *)(*(int *)(iVar3 + 0x84) + 0xa8);
       uVar2 = int_to_float(*(int32 *)(iVar1 + 0x534));
       uVar2 = float_reverse_divide(uVar2,uVar4 ^ 0x80000000);
-      FUN_0010d074(iVar1,uVar2);
+      progress_add_health((Progress *)iVar1,uVar2);
       *(undefined4 *)(iVar3 + 0x1c8) = 0xf;
       return;
     }
@@ -13129,370 +13033,277 @@ void script_command_parse(ScriptCommand *command,int32 owner,char *text)
 
 
 /* ==== 0x001174AC  (file offset 0x174AC)  enemy_setup_type ============================================ */
-/* GUESS: name (not yet rewritten). The enemy's set-up by type (EnemyVtbl slot 0, `reset`): its alive
-   behaviours (field_19c FUN_0011daac, field_1a0 FUN_0011d3ec), walk pace and range and the hit fields, by
-   default hitCooldown 2500 ms and alwaysHurt and ignoresState7 clear; then a switch on its type (+0x104)
-   sets alwaysHurt for types 2 - 9, hitCooldown 1500 ms for type 5 and ignoresState7 for type 9. */
-void enemy_setup_type(int param_1,undefined4 param_2)
+/* GUESS: names. The enemy's set-up by type (EnemyVtbl slot 0, `reset`). Defaults: its alive behaviours
+   (field_19c enemy_between_turns, field_1a0 FUN_0011d3ec), walk pace 450 and range 25.0, field_11c 0.004,
+   field_ec 0.5, field_f0 1.75, field_274 1000, hitCooldown 2500 ms, field_278 1, the rest 0. Then by its
+   type (field_104; 0 and others keep the defaults and no objects) the user ids of its two models
+   (field_24, and field_20 = field_28, game_find_object), of its animations[0] - [4] (animations_find) and
+   its floats field_78, field_7c, field_ec, field_f0, field_27c, and for most alwaysHurt and field_108
+   (types 2 - 11); type 1 (by its number) its action sequence's animations and field_134; type 2 its ten
+   hop spots (hopScripts, their objects' positions in hopSpots), animations[6], the hop behaviours
+   (enemy_hop_away, FUN_0011d28c) and field_2c; types 5 and 8 field_60 / field_64; types 2, 5 hitCooldown
+   1500 ms; type 9 ignoresState7, field_278 0. Then: the models' start position (startPosition),
+   enemy_spawn, enemy_reset_states, both models' field_4c set and picking off, animations[5] (0x08A18ABF),
+   field_6c and field_70 (0x11218F6E, 0x2E48DA58); last type 5 plays field_60, type 8 field_64 backwards
+   (speed -1.0), type 9 animations[3] looping. Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
+void enemy_setup_type(Enemy *enemy)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  undefined4 uVar6;
-  undefined4 uVar7;
-  undefined4 uVar8;
-  undefined4 uVar9;
-  undefined4 uVar10;
-  undefined4 uVar11;
-  undefined4 uVar12;
-  undefined4 uVar13;
-  undefined4 uVar14;
-  int iVar15;
-  undefined4 uVar16;
-  undefined4 uVar17;
-  undefined4 uVar18;
-  undefined4 uVar19;
-  undefined4 uVar20;
-  undefined4 uVar21;
-  undefined4 uVar22;
-  undefined4 uVar23;
-  undefined4 uVar24;
-  undefined4 uVar25;
-  undefined4 uVar26;
-  undefined4 uVar27;
-  undefined4 uVar28;
-  undefined4 uVar29;
-  undefined4 uVar30;
-  undefined4 uVar31;
-  undefined4 uVar32;
-  bool bVar33;
-  undefined4 local_2c;
-  undefined4 local_28;
-  
-  uVar18 = 0;
-  uVar19 = 0;
-  uVar23 = 0;
-  local_2c = 0;
-  local_28 = 0;
-  uVar20 = 0;
-  uVar29 = 0;
-  uVar26 = 0;
-  uVar31 = 0;
-  *(int *)(param_1 + 0x19c) = (int32)FUN_0011daac;
-  *(int *)(param_1 + 0x1a0) = (int32)FUN_0011d3ec;
-  uVar14 = FLOAT_25;
-  *(undefined4 *)(param_1 + 0x118) = INTEGER_450;
-  uVar16 = FLOAT_0_POINT_8;
-  *(undefined4 *)(param_1 + 0x11c) = FLOAT_0_POINT_004;
-  *(undefined4 *)(param_1 + 0xec) = 0x3f000000;
-  *(undefined4 *)(param_1 + 0xf0) = 0x3fe00000;
-  *(undefined4 *)(param_1 + 0x274) = 1000;
-  *(undefined4 *)(param_1 + 300) = 0;
-  *(undefined4 *)(param_1 + 0x108) = 0;
-  *(undefined4 *)(param_1 + 0x10c) = 0;
-  *(undefined4 *)(param_1 + 0x130) = 0;
-  *(undefined4 *)(param_1 + 0x110) = 0;
-  *(undefined4 *)(param_1 + 0x114) = uVar14;
-  *(undefined4 *)(param_1 + 0x278) = 1;
-  *(undefined4 *)(param_1 + 0x27c) = 0;
-  uVar14 = INTEGER_2500;
-  *(undefined4 *)(param_1 + 0x128) = 0;
-  *(undefined4 *)(param_1 + 0x124) = uVar14;
-  uVar13 = WORD_HEXADECIMAL_3197DD02;
-  uVar12 = INTEGER_1500;
-  uVar27 = WORD_HEXADECIMAL_141C7942;
-  uVar24 = WORD_HEXADECIMAL_29D625FC;
-  uVar30 = WORD_HEXADECIMAL_2CAC1C93;
-  uVar21 = WORD_HEXADECIMAL_017C378A;
-  uVar11 = WORD_HEXADECIMAL_23AA2F90;
-  uVar32 = WORD_HEXADECIMAL_295F33B7;
-  uVar10 = WORD_HEXADECIMAL_2E9E50CA;
-  uVar9 = FLOAT_2_POINT_5;
-  uVar25 = WORD_HEXADECIMAL_223FF5EF;
-  uVar28 = WORD_HEXADECIMAL_179CB9BC;
-  uVar22 = WORD_HEXADECIMAL_330B8247;
-  uVar8 = WORD_HEXADECIMAL_058217BC;
-  uVar7 = WORD_HEXADECIMAL_17A9534F;
-  uVar6 = WORD_HEXADECIMAL_1162331F;
-  uVar5 = WORD_HEXADECIMAL_26F0194F;
-  uVar4 = WORD_HEXADECIMAL_05F2CB9B;
-  uVar3 = WORD_HEXADECIMAL_30DA3260;
-  uVar2 = WORD_HEXADECIMAL_16069583;
-  uVar1 = WORD_HEXADECIMAL_321D07F5;
-  uVar14 = WORD_HEXADECIMAL_3C98CA25;
-  uVar17 = *(undefined4 *)(param_1 + 0x104);
-  switch(uVar17) {
-  case 0:
-    break;
+  uint32 idleModel = 0;      /* the binary's r6, r5, r7, sl, fp, r8, sb and its two stack words */
+  uint32 model = 0;
+  uint32 animation0 = 0;
+  uint32 animation1 = 0;
+  uint32 animation2 = 0;
+  uint32 animation3 = 0;
+  uint32 animation4 = 0;
+  uint32 field78 = 0;
+  uint32 field7c = 0;
+  int32 i;
+
+  enemy->field_19c = enemy_between_turns;
+  enemy->field_1a0 = (int32 (*)(struct Enemy *,int32))FUN_0011d3ec;
+  enemy->walkPace = INTEGER_450;
+  enemy->field_11c = FLOAT_0_POINT_004;
+  enemy->field_ec = 0x3f000000;
+  enemy->field_f0 = 0x3fe00000;
+  enemy->field_274 = 1000;
+  enemy->field_12c = 0;
+  enemy->field_108 = 0;
+  enemy->alwaysHurt = 0;
+  enemy->field_130 = 0;
+  enemy->ignoresState7 = 0;
+  enemy->walkRange = FLOAT_25;
+  enemy->field_278 = 1;
+  enemy->field_27c = 0;
+  enemy->hitCooldownLeft = 0;
+  enemy->hitCooldown = INTEGER_2500;
+  switch (enemy->type) {
   case 1:
-    bVar33 = *(int *)(param_1 + 0x1c) != 1;
-    local_28 = 0x40000000;
-    local_2c = 0x3fa00000;
-    if (bVar33) {
-      uVar18 = WORD_HEXADECIMAL_18C9AD7E;
-    }
-    if (!bVar33) {
-      uVar18 = WORD_HEXADECIMAL_2E2C2521;
-    }
-    uVar16 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),WORD_HEXADECIMAL_1EC99F85 /* not arguments, register leftovers: uVar16, uVar17,param_2 */);
-    *(undefined4 *)(param_1 + 0x178) = uVar16;
-    uVar16 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),WORD_HEXADECIMAL_135FFBD8);
-    *(undefined4 *)(param_1 + 0x17c) = uVar16;
-    uVar16 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),WORD_HEXADECIMAL_020A2432);
-    *(undefined4 *)(param_1 + 0x180) = uVar16;
-    uVar16 = (int32)game_find_object((Game *)((KHApp *)*(int *)(param_1 + 0x74))->pGame,WORD_HEXADECIMAL_3D8F67C0);
-    *(undefined4 *)(param_1 + 0x134) = uVar16;
-    uVar19 = uVar14;
-    uVar20 = uVar1;
-    uVar23 = uVar4;
-    uVar26 = uVar5;
-    uVar29 = uVar2;
-    uVar31 = uVar3;
+    idleModel = WORD_HEXADECIMAL_3C98CA25;
+    field78 = 0x40000000;
+    field7c = 0x3fa00000;
+    model = enemy->number != 1 ? WORD_HEXADECIMAL_18C9AD7E : WORD_HEXADECIMAL_2E2C2521;
+    animation0 = WORD_HEXADECIMAL_321D07F5;
+    animation1 = WORD_HEXADECIMAL_16069583;
+    animation2 = WORD_HEXADECIMAL_30DA3260;
+    animation3 = WORD_HEXADECIMAL_05F2CB9B;
+    animation4 = WORD_HEXADECIMAL_26F0194F;
+    enemy->actionAnimations[0] = animations_find(enemy->app->animations,WORD_HEXADECIMAL_1EC99F85);
+    enemy->actionAnimations[1] = animations_find(enemy->app->animations,WORD_HEXADECIMAL_135FFBD8);
+    enemy->actionAnimations[2] = animations_find(enemy->app->animations,WORD_HEXADECIMAL_020A2432);
+    enemy->field_134 = game_find_object((Game *)enemy->app->pGame,WORD_HEXADECIMAL_3D8F67C0);
     break;
   case 2:
-    *(undefined4 *)(param_1 + 0x1a4) = WORD_HEXADECIMAL_02371D2F;
-    iVar15 = 0;
-    *(undefined4 *)(param_1 + 0x1a8) = WORD_HEXADECIMAL_0742CA62;
-    *(undefined4 *)(param_1 + 0x1ac) = WORD_HEXADECIMAL_10BCB1F3;
-    *(undefined4 *)(param_1 + 0x1b0) = WORD_HEXADECIMAL_1A369984;
-    *(undefined4 *)(param_1 + 0x1b4) = WORD_HEXADECIMAL_23B08115;
-    *(undefined4 *)(param_1 + 0x1b8) = WORD_HEXADECIMAL_2D2A68A6;
-    *(undefined4 *)(param_1 + 0x1bc) = WORD_HEXADECIMAL_36A45037;
-    *(undefined4 *)(param_1 + 0x1c0) = WORD_HEXADECIMAL_001E37C8;
-    *(undefined4 *)(param_1 + 0x1c4) = WORD_HEXADECIMAL_09981F59;
-    *(undefined4 *)(param_1 + 0x1c8) = WORD_HEXADECIMAL_1C67FA2B;
-    do {
-      uVar14 = (int32)game_find_object((Game *)((KHApp *)*(int *)(param_1 + 0x74))->pGame,
-                            *(undefined4 *)(param_1 + iVar15 * 4 + 0x1a4));
-      level_object_get_position((uint32 *)(param_1 + iVar15 * 0xc + 0x1cc),(LevelObject *)uVar14);
-      uVar27 = WORD_HEXADECIMAL_21E5FC16;
-      uVar24 = WORD_HEXADECIMAL_1C0CA328;
-      uVar30 = WORD_HEXADECIMAL_1EE299BF;
-      uVar21 = WORD_HEXADECIMAL_08FE919D;
-      iVar15 = iVar15 + 1;
-    } while (iVar15 < 10);
-    uVar14 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),WORD_HEXADECIMAL_03EABB3E);
-    *(undefined4 *)(param_1 + 0x5c) = uVar14;
-    *(int *)(param_1 + 0x19c) = (int32)enemy_hop_away;
-    *(int *)(param_1 + 0x1a0) = (int32)FUN_0011d28c;
-    uVar16 = DOUBLE_1_POINT_640496717_TIMES_TEN_TO_THE_MINUS_22_HIGH_WORD;
-    uVar14 = DOUBLE_1_POINT_640496717_TIMES_TEN_TO_THE_MINUS_22_LOW_WORD;
-    *(undefined4 *)(param_1 + 0xec) = DOUBLE_1_POINT_640496717_TIMES_TEN_TO_THE_MINUS_22_LOW_WORD;
-    *(undefined4 *)(param_1 + 0xf0) = uVar14;
-    uVar14 = (int32)game_find_object((Game *)((KHApp *)*(int *)(param_1 + 0x74))->pGame,uVar16);
-    *(undefined4 *)(param_1 + 0x2c) = uVar14;
-    *(undefined4 *)(param_1 + 0x108) = 1;
-    *(undefined4 *)(param_1 + 0x10c) = 1;
-    *(undefined4 *)(param_1 + 0x274) = 4000;
-    uVar18 = uVar6;
-    goto LAB_001179f8;
+    enemy->hopScripts[0] = WORD_HEXADECIMAL_02371D2F;
+    model = WORD_HEXADECIMAL_1162331F;
+    enemy->hopScripts[1] = WORD_HEXADECIMAL_0742CA62;
+    idleModel = model;
+    enemy->hopScripts[2] = WORD_HEXADECIMAL_10BCB1F3;
+    enemy->hopScripts[3] = WORD_HEXADECIMAL_1A369984;
+    enemy->hopScripts[4] = WORD_HEXADECIMAL_23B08115;
+    enemy->hopScripts[5] = WORD_HEXADECIMAL_2D2A68A6;
+    enemy->hopScripts[6] = WORD_HEXADECIMAL_36A45037;
+    enemy->hopScripts[7] = WORD_HEXADECIMAL_001E37C8;
+    enemy->hopScripts[8] = WORD_HEXADECIMAL_09981F59;
+    enemy->hopScripts[9] = WORD_HEXADECIMAL_1C67FA2B;
+    for (i = 0; i < 10; i++)
+      level_object_get_position(enemy->hopSpots[i],game_find_object((Game *)enemy->app->pGame,
+                                                                    enemy->hopScripts[i]));
+    animation1 = WORD_HEXADECIMAL_1EE299BF;
+    animation0 = WORD_HEXADECIMAL_08FE919D;
+    animation3 = WORD_HEXADECIMAL_1C0CA328;
+    animation4 = WORD_HEXADECIMAL_21E5FC16;
+    animation2 = animation1;
+    enemy->animations[6] = animations_find(enemy->app->animations,WORD_HEXADECIMAL_03EABB3E);
+    enemy->field_19c = (int32 (*)(struct Enemy *,int32))enemy_hop_away;
+    enemy->field_1a0 = (int32 (*)(struct Enemy *,int32))FUN_0011d28c;
+    enemy->field_ec = FLOAT_16;
+    enemy->field_f0 = FLOAT_16;
+    enemy->field_2c = game_find_object((Game *)enemy->app->pGame,WORD_HEXADECIMAL_3B68CA5D);
+    enemy->field_108 = 1;
+    enemy->alwaysHurt = 1;
+    enemy->field_274 = 4000;
+    enemy->hitCooldown = INTEGER_1500;
+    break;
   case 3:
-    local_2c = 0x3f800000;
-    *(undefined4 *)(param_1 + 0xec) = 0x40400000;
-    *(undefined4 *)(param_1 + 0xf0) = 0x40400000;
-    uVar18 = uVar7;
-    uVar20 = WORD_HEXADECIMAL_33F82B3B;
-    uVar23 = DOUBLE_7_POINT_317123473_TIMES_TEN_TO_THE_MINUS_9_LOW_WORD;
-    uVar26 = DOUBLE_7_POINT_317123473_TIMES_TEN_TO_THE_MINUS_9_HIGH_WORD;
-    uVar29 = WORD_HEXADECIMAL_2CBD096F;
-    uVar31 = WORD_HEXADECIMAL_0E72A518;
-    goto LAB_00117ac8;
+    field78 = 0x40000000;
+    field7c = 0x3f800000;
+    model = WORD_HEXADECIMAL_17A9534F;
+    enemy->field_ec = 0x40400000;
+    enemy->field_f0 = 0x40400000;
+    animation0 = WORD_HEXADECIMAL_33F82B3B;
+    animation1 = WORD_HEXADECIMAL_2CBD096F;
+    animation2 = WORD_HEXADECIMAL_0E72A518;
+    animation3 = WORD_HEXADECIMAL_28C0F86B;
+    animation4 = WORD_HEXADECIMAL_3E3F6D43;
+    idleModel = model;
+    enemy->field_108 = 1;
+    enemy->alwaysHurt = 1;
+    enemy->field_27c = 0x3f400000;
+    break;
   case 4:
-    local_28 = FLOAT_1_POINT_2;
-    local_2c = FLOAT_1_POINT_2;
-    *(undefined4 *)(param_1 + 0xec) = FLOAT_2_POINT_5;
-    *(undefined4 *)(param_1 + 0xf0) = uVar9;
-    *(undefined4 *)(param_1 + 0x108) = 1;
-    *(undefined4 *)(param_1 + 0x10c) = 1;
-    uVar14 = 0x3f800000;
-    uVar18 = uVar10;
-    uVar22 = WORD_HEXADECIMAL_005C2F5D;
-    uVar25 = WORD_HEXADECIMAL_360966DC;
-    uVar28 = WORD_HEXADECIMAL_04B962AA;
-    goto LAB_00117a44;
+    field78 = FLOAT_1_POINT_2;
+    field7c = FLOAT_1_POINT_2;
+    model = WORD_HEXADECIMAL_2E9E50CA;
+    enemy->field_ec = FLOAT_2_POINT_5;
+    enemy->field_f0 = FLOAT_2_POINT_5;
+    animation1 = WORD_HEXADECIMAL_295F33B7;
+    enemy->field_108 = 1;
+    enemy->alwaysHurt = 1;
+    animation0 = WORD_HEXADECIMAL_005C2F5D;
+    animation3 = WORD_HEXADECIMAL_360966DC;
+    animation4 = WORD_HEXADECIMAL_04B962AA;
+    idleModel = model;
+    animation2 = animation1;
+    enemy->field_27c = 0x3f800000;
+    break;
   case 5:
-    local_28 = FLOAT_2_POINT_5;
-    uVar14 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),WORD_HEXADECIMAL_2D335E68 /* not arguments, register leftovers: uVar16, uVar17,param_2 */);
-    *(undefined4 *)(param_1 + 0x60) = uVar14;
-    uVar14 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),WORD_HEXADECIMAL_1C8CAB35);
-    *(undefined4 *)(param_1 + 100) = uVar14;
-    uVar14 = FLOAT_6_POINT_6;
-    *(undefined4 *)(param_1 + 0xec) = FLOAT_6_POINT_6;
-    *(undefined4 *)(param_1 + 0xf0) = uVar14;
-    *(undefined4 *)(param_1 + 0x274) = INTEGER_3500;
-    *(undefined4 *)(param_1 + 0x68) = 0;
-    *(undefined4 *)(param_1 + 0x108) = 1;
-    *(undefined4 *)(param_1 + 0x10c) = 1;
-    *(undefined4 *)(param_1 + 0x27c) = 0x3f000000;
-    uVar18 = uVar11;
-LAB_001179f8:
-    *(undefined4 *)(param_1 + 0x124) = INTEGER_1500;
-    uVar19 = uVar18;
-    uVar20 = uVar21;
-    uVar23 = uVar24;
-    uVar26 = uVar27;
-    uVar29 = uVar30;
-    uVar31 = uVar30;
-    local_2c = local_28;
+    field78 = field7c = FLOAT_2_POINT_5;
+    model = WORD_HEXADECIMAL_23AA2F90;
+    animation1 = WORD_HEXADECIMAL_2CAC1C93;
+    animation0 = WORD_HEXADECIMAL_017C378A;
+    animation3 = WORD_HEXADECIMAL_29D625FC;
+    animation4 = WORD_HEXADECIMAL_141C7942;
+    idleModel = model;
+    animation2 = animation1;
+    enemy->field_60 = animations_find(enemy->app->animations,WORD_HEXADECIMAL_2D335E68);
+    enemy->field_64 = animations_find(enemy->app->animations,WORD_HEXADECIMAL_1C8CAB35);
+    enemy->field_ec = FLOAT_6_POINT_6;
+    enemy->field_f0 = FLOAT_6_POINT_6;
+    enemy->field_274 = INTEGER_3500;
+    enemy->field_68 = 0;
+    enemy->field_108 = 1;
+    enemy->alwaysHurt = 1;
+    enemy->field_27c = 0x3f000000;
+    enemy->hitCooldown = INTEGER_1500;
     break;
   case 6:
-    local_28 = uVar16;
-    local_2c = FLOAT_0_POINT_8;
-    *(undefined4 *)(param_1 + 0x108) = 1;
-    *(undefined4 *)(param_1 + 0x274) = uVar12;
-    *(undefined4 *)(param_1 + 0x10c) = 1;
-    uVar14 = FLOAT_0_POINT_2;
-    uVar18 = WORD_HEXADECIMAL_02411B7F;
-    uVar22 = WORD_HEXADECIMAL_2F6D981B;
-    uVar25 = WORD_HEXADECIMAL_2F6D981B;
-    uVar28 = WORD_HEXADECIMAL_25D8BC39;
-    uVar32 = WORD_HEXADECIMAL_19A4546C;
-    goto LAB_00117a44;
+    field78 = FLOAT_0_POINT_8;
+    field7c = FLOAT_0_POINT_8;
+    enemy->field_108 = 1;
+    enemy->field_274 = INTEGER_1500;
+    enemy->alwaysHurt = 1;
+    model = WORD_HEXADECIMAL_02411B7F;
+    animation0 = WORD_HEXADECIMAL_2F6D981B;
+    animation1 = WORD_HEXADECIMAL_19A4546C;
+    animation4 = WORD_HEXADECIMAL_25D8BC39;
+    idleModel = model;
+    animation3 = animation0;
+    animation2 = animation1;
+    enemy->field_27c = FLOAT_0_POINT_2;
+    break;
   case 7:
-    local_28 = 0x3fc00000;
-    local_2c = 0x3f800000;
-    *(undefined4 *)(param_1 + 0xec) = 0x40400000;
-    *(undefined4 *)(param_1 + 0xf0) = 0x40400000;
-    uVar18 = WORD_HEXADECIMAL_3BBF0731;
-    *(undefined4 *)(param_1 + 0x108) = 1;
-    *(undefined4 *)(param_1 + 0x10c) = 1;
-    uVar19 = uVar18;
-    uVar20 = WORD_HEXADECIMAL_3310565C;
-    uVar23 = WORD_HEXADECIMAL_0B006C66;
-    uVar26 = WORD_HEXADECIMAL_1771A3B6;
-    uVar29 = WORD_HEXADECIMAL_2A422940;
-    uVar31 = WORD_HEXADECIMAL_34F936B3;
+    field78 = 0x3fc00000;
+    field7c = 0x3f800000;
+    enemy->field_ec = 0x40400000;
+    enemy->field_f0 = 0x40400000;
+    model = WORD_HEXADECIMAL_3BBF0731;
+    enemy->field_108 = 1;
+    enemy->alwaysHurt = 1;
+    animation0 = WORD_HEXADECIMAL_3310565C;
+    animation1 = WORD_HEXADECIMAL_2A422940;
+    animation2 = WORD_HEXADECIMAL_34F936B3;
+    animation3 = WORD_HEXADECIMAL_0B006C66;
+    animation4 = WORD_HEXADECIMAL_1771A3B6;
+    idleModel = model;
     break;
   case 8:
-    local_28 = FLOAT_1_POINT_8;
-    local_2c = 0x3fc00000;
-    uVar14 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),WORD_HEXADECIMAL_15BD4DA8 /* not arguments, register leftovers: uVar16, uVar17,param_2 */);
-    *(undefined4 *)(param_1 + 100) = uVar14;
-    *(undefined4 *)(param_1 + 0x68) = 0;
-    *(undefined4 *)(param_1 + 0x108) = 1;
-    *(undefined4 *)(param_1 + 0x10c) = 1;
-    uVar14 = FLOAT_0_POINT_002;
-    *(undefined4 *)(param_1 + 0x130) = 1;
-    *(undefined4 *)(param_1 + 0x11c) = uVar14;
-    *(undefined4 *)(param_1 + 0x118) = 0x55;
-    *(undefined4 *)(param_1 + 0xec) = FLOAT_1_POINT_8;
-    *(undefined4 *)(param_1 + 0xf0) = FLOAT_2_POINT_5;
-    uVar14 = FLOAT_1_POINT_2;
-    uVar18 = uVar8;
-    uVar32 = uVar28;
-LAB_00117a44:
-    *(undefined4 *)(param_1 + 0x27c) = uVar14;
-    uVar19 = uVar18;
-    uVar20 = uVar22;
-    uVar23 = uVar25;
-    uVar26 = uVar28;
-    uVar29 = uVar32;
-    uVar31 = uVar32;
+    field78 = FLOAT_1_POINT_8;
+    animation1 = WORD_HEXADECIMAL_179CB9BC;
+    field7c = 0x3fc00000;
+    model = WORD_HEXADECIMAL_058217BC;
+    animation0 = WORD_HEXADECIMAL_330B8247;
+    animation3 = WORD_HEXADECIMAL_223FF5EF;
+    animation2 = animation1;
+    animation4 = animation1;
+    idleModel = model;
+    enemy->field_64 = animations_find(enemy->app->animations,WORD_HEXADECIMAL_15BD4DA8);
+    enemy->field_68 = 0;
+    enemy->field_108 = 1;
+    enemy->alwaysHurt = 1;
+    enemy->field_130 = 1;
+    enemy->field_11c = FLOAT_0_POINT_002;
+    enemy->walkPace = 0x55;
+    enemy->field_ec = FLOAT_1_POINT_8;
+    enemy->field_f0 = FLOAT_2_POINT_5;
+    enemy->field_27c = FLOAT_1_POINT_2;
     break;
   case 9:
-    local_28 = FLOAT_0_POINT_3;
-    local_2c = FLOAT_0_POINT_3;
-    *(undefined4 *)(param_1 + 0x118) = 0x32;
-    uVar14 = WORD_HEXADECIMAL_3A03126F;
-    *(undefined4 *)(param_1 + 0x108) = 1;
-    *(undefined4 *)(param_1 + 0x11c) = uVar14;
-    *(undefined4 *)(param_1 + 0x10c) = 1;
-    *(undefined4 *)(param_1 + 0x130) = 1;
-    uVar18 = WORD_HEXADECIMAL_211F0585;
-    *(undefined4 *)(param_1 + 0x278) = 0;
-    uVar26 = WORD_HEXADECIMAL_31B8F8BC;
-    uVar20 = WORD_HEXADECIMAL_1A44BF58;
-    uVar23 = WORD_HEXADECIMAL_2850567E;
-    *(undefined4 *)(param_1 + 0x110) = 1;
-    uVar19 = uVar18;
+    field78 = field7c = FLOAT_0_POINT_3;
+    enemy->walkPace = 0x32;
+    enemy->field_108 = 1;
+    enemy->field_11c = WORD_HEXADECIMAL_3A03126F;
+    enemy->alwaysHurt = 1;
+    enemy->field_130 = 1;
+    enemy->field_278 = 0;
+    model = WORD_HEXADECIMAL_211F0585;
+    animation3 = WORD_HEXADECIMAL_2850567E;
+    animation0 = WORD_HEXADECIMAL_1A44BF58;
+    animation4 = WORD_HEXADECIMAL_31B8F8BC;
+    enemy->ignoresState7 = 1;
+    idleModel = model;
     break;
   case 10:
-    local_28 = uVar16;
-    local_2c = FLOAT_0_POINT_8;
-    *(undefined4 *)(param_1 + 0x274) = INTEGER_1500;
-    *(undefined4 *)(param_1 + 0x108) = 1;
-    *(undefined4 *)(param_1 + 0xec) = 0x40400000;
-    uVar29 = WORD_HEXADECIMAL_29D8CC18;
-    uVar18 = WORD_HEXADECIMAL_23855817;
-    *(undefined4 *)(param_1 + 0x10c) = 1;
-    *(undefined4 *)(param_1 + 0xf0) = 0x40400000;
-    uVar19 = uVar18;
-    uVar20 = WORD_HEXADECIMAL_3FBCD43A;
-    uVar23 = WORD_HEXADECIMAL_2CAEC2AF;
-    uVar26 = WORD_HEXADECIMAL_155E9E13;
-    uVar31 = uVar29;
+    field78 = FLOAT_0_POINT_8;
+    field7c = FLOAT_0_POINT_8;
+    enemy->field_274 = INTEGER_1500;
+    enemy->field_108 = 1;
+    enemy->field_ec = 0x40400000;
+    model = WORD_HEXADECIMAL_23855817;
+    animation1 = WORD_HEXADECIMAL_29D8CC18;
+    enemy->alwaysHurt = 1;
+    enemy->field_f0 = 0x40400000;
+    animation0 = WORD_HEXADECIMAL_3FBCD43A;
+    animation3 = WORD_HEXADECIMAL_2CAEC2AF;
+    animation4 = WORD_HEXADECIMAL_155E9E13;
+    idleModel = model;
+    animation2 = animation1;
     break;
-  case 0xb:
-    local_2c = FLOAT_1_POINT_2;
-    *(undefined4 *)(param_1 + 0xec) = 0x40400000;
-    uVar26 = WORD_HEXADECIMAL_26A2B37F;
-    uVar23 = WORD_HEXADECIMAL_265F63F0;
-    uVar31 = WORD_HEXADECIMAL_00C562E9;
-    uVar29 = WORD_HEXADECIMAL_3361FA4C;
-    uVar20 = WORD_HEXADECIMAL_0B7AAABB;
-    *(undefined4 *)(param_1 + 0xf0) = 0x40400000;
-    uVar18 = uVar13;
-LAB_00117ac8:
-    local_28 = 0x40000000;
-    *(undefined4 *)(param_1 + 0x108) = 1;
-    *(undefined4 *)(param_1 + 0x10c) = 1;
-    *(undefined4 *)(param_1 + 0x27c) = 0x3f400000;
-    uVar19 = uVar18;
+  case 11:
+    field78 = 0x40000000;
+    field7c = FLOAT_1_POINT_2;
+    model = WORD_HEXADECIMAL_3197DD02;
+    enemy->field_ec = 0x40400000;
+    animation0 = WORD_HEXADECIMAL_0B7AAABB;
+    animation1 = WORD_HEXADECIMAL_3361FA4C;
+    animation2 = WORD_HEXADECIMAL_00C562E9;
+    animation3 = WORD_HEXADECIMAL_265F63F0;
+    animation4 = WORD_HEXADECIMAL_26A2B37F;
+    enemy->field_f0 = 0x40400000;
+    idleModel = model;
+    enemy->field_108 = 1;
+    enemy->alwaysHurt = 1;
+    enemy->field_27c = 0x3f400000;
+    break;
   }
-  uVar14 = (int32)game_find_object((Game *)((KHApp *)*(int *)(param_1 + 0x74))->pGame,uVar19);
-  *(undefined4 *)(param_1 + 0x24) = uVar14;
-  uVar14 = (int32)game_find_object((Game *)((KHApp *)*(int *)(param_1 + 0x74))->pGame,uVar18);
-  *(undefined4 *)(param_1 + 0x28) = uVar14;
-  *(undefined4 *)(param_1 + 0x20) = uVar14;
-  *(undefined4 *)(param_1 + 0x78) = local_28;
-  *(undefined4 *)(param_1 + 0x7c) = local_2c;
-  level_object_get_position((uint32 *)(param_1 + 0x30),(LevelObject *)uVar14);
-  enemy_spawn((Enemy *)param_1);
-  enemy_reset_states((Enemy *)param_1);
-  *(undefined4 *)(*(int *)(param_1 + 0x24) + 0x4c) = 1;
-  *(undefined4 *)(*(int *)(param_1 + 0x28) + 0x4c) = 1;
-  level_object_set_picking((LevelObject *)*(undefined4 *)(param_1 + 0x24),0);
-  level_object_set_picking((LevelObject *)*(undefined4 *)(param_1 + 0x28),0);
-  uVar14 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),uVar20);
-  *(undefined4 *)(param_1 + 0x44) = uVar14;
-  uVar14 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),uVar29);
-  *(undefined4 *)(param_1 + 0x48) = uVar14;
-  uVar14 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),uVar31);
-  *(undefined4 *)(param_1 + 0x4c) = uVar14;
-  uVar14 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),uVar23);
-  *(undefined4 *)(param_1 + 0x50) = uVar14;
-  uVar14 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),uVar26);
-  *(undefined4 *)(param_1 + 0x54) = uVar14;
-  uVar14 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),WORD_HEXADECIMAL_08A18ABF);
-  *(undefined4 *)(param_1 + 0x58) = uVar14;
-  uVar14 = (int32)game_find_object((Game *)((KHApp *)*(int *)(param_1 + 0x74))->pGame,WORD_HEXADECIMAL_11218F6E);
-  *(undefined4 *)(param_1 + 0x6c) = uVar14;
-  uVar14 = (int32)game_find_object((Game *)((KHApp *)*(int *)(param_1 + 0x74))->pGame,WORD_HEXADECIMAL_2E48DA58);
-  *(undefined4 *)(param_1 + 0x70) = uVar14;
-  iVar15 = *(int *)(param_1 + 0x104);
-  if (iVar15 == 5) {
-    uVar14 = *(undefined4 *)(param_1 + 0x60);
+  enemy->field_24 = (int32)game_find_object((Game *)enemy->app->pGame,idleModel);
+  enemy->field_20 = enemy->field_28 = (int32)game_find_object((Game *)enemy->app->pGame,model);
+  enemy->field_78 = field78;
+  enemy->field_7c = field7c;
+  level_object_get_position(enemy->startPosition,(LevelObject *)enemy->field_20);
+  enemy_spawn(enemy);
+  enemy_reset_states(enemy);
+  ((LevelObject *)enemy->field_24)->field_4c = 1;
+  ((LevelObject *)enemy->field_28)->field_4c = 1;
+  level_object_set_picking((LevelObject *)enemy->field_24,0);
+  level_object_set_picking((LevelObject *)enemy->field_28,0);
+  enemy->animations[0] = animations_find(enemy->app->animations,animation0);
+  enemy->animations[1] = animations_find(enemy->app->animations,animation1);
+  enemy->animations[2] = animations_find(enemy->app->animations,animation2);
+  enemy->animations[3] = animations_find(enemy->app->animations,animation3);
+  enemy->animations[4] = animations_find(enemy->app->animations,animation4);
+  enemy->animations[5] = animations_find(enemy->app->animations,WORD_HEXADECIMAL_08A18ABF);
+  enemy->field_6c = game_find_object((Game *)enemy->app->pGame,WORD_HEXADECIMAL_11218F6E);
+  enemy->field_70 = game_find_object((Game *)enemy->app->pGame,WORD_HEXADECIMAL_2E48DA58);
+  if (enemy->type == 5)
+    enemy_play_animation(enemy,enemy->field_60,0);
+  else if (enemy->type == 8) {
+    animations_set_speed(enemy->app->animations,enemy->field_64,FLOAT_MINUS_1);
+    enemy_play_animation(enemy,enemy->field_64,0);
   }
-  else {
-    if (iVar15 != 8) {
-      if (iVar15 != 9) {
-        return;
-      }
-      uVar16 = 1;
-      uVar14 = *(undefined4 *)(param_1 + 0x50);
-      goto LAB_00117c94;
-    }
-    animations_set_speed((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),*(undefined4 *)(param_1 + 100),
-                 FLOAT_MINUS_1);
-    uVar14 = *(undefined4 *)(param_1 + 100);
-  }
-  uVar16 = 0;
-LAB_00117c94:
-  enemy_play_animation((Enemy *)param_1,uVar14,uVar16);
-  return;
+  else if (enemy->type == 9)
+    enemy_play_animation(enemy,enemy->animations[3],1);
 }
 
 /* ==== 0x00117D30  (file offset 0x17D30)  FUN_00117d30 ================================================ */
@@ -14070,14 +13881,15 @@ void FUN_00118910(int param_1,undefined4 param_2)
    when no size is given, the box is the entity's own (game_extend_bounds, from its vertices with "use
    verts"), made relative to the position. Then by form: circle, cylinder  radius: size 1, else the larger
    half of the box's x and y; height: size 2 (the box then spans -height/2..height/2 in z), else the box's
-   z size; sphere            radius: size 1, else the largest half of the box's sizes; poly
-   one vertex per child of the node, at the entities named "1transform", "2transform", ... (JSR-184 1.1,
-   Object3D.find); "Clockwise" tag; collision_shape_update_bounds (with the node in r1 as well,
-   0x00119448); height: size 1, the box from 0 to it in z when given; others (cuboid, rect)  the box: sizes
-   1 and 2 across x and y (when both are given), 0..size 3 in z; its 4 corners as vertices (x, y only);
-   height: the box's z size. The float comparisons leave their results in the flags (float_compare_equal
-   equality, float_compare_greater `bhi`; double_compare_equal compares the size as a double with -1.0),
-   written after the commas. */
+   z size; sphere            radius: size 1, else the largest half of the box's sizes; poly one vertex per
+   child of the node, at the entities named "1transform", "2transform", ... (JSR-184 1.1, Object3D.find);
+   "Clockwise" tag; collision_shape_update_bounds (with the node in r1 as well, 0x00119448); height: size
+   1, the box from 0 to it in z when given; others (cuboid, rect)  the box: sizes 1 and 2 across x and y
+   (when both are given), 0..size 3 in z; its 4 corners as vertices (x, y only); height: the box's z size.
+   The float comparisons leave their results in the flags (float_compare_equal equality,
+   float_compare_greater `bhi`; double_compare_equal compares the size as a double with -1.0), written
+   after the commas. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases,
+   the same. */
 void collision_shape_setup(CollisionShape *shape,ISwerveObject *node,char *text)
 
 {
@@ -14129,9 +13941,9 @@ void collision_shape_setup(CollisionShape *shape,ISwerveObject *node,char *text)
                           (ISwerveObject *)node);
   for (i = 0; i < 3; i++)
     shape->minimum[i] = shape->maximum[i] = shape->position[i];
-  if ((float_compare_equal(size1,FLOAT_MINUS_1), *(float *)&size1 == -1.0f) &&
-      (float_compare_equal(size2,FLOAT_MINUS_1), *(float *)&size2 == -1.0f) &&
-      (float_compare_equal(size3,FLOAT_MINUS_1), *(float *)&size3 == -1.0f)) {
+  if ((float_compare_equal(size1,FLOAT_MINUS_1), FLOAT_EQ(size1,FLOAT_MINUS_1)) &&
+      (float_compare_equal(size2,FLOAT_MINUS_1), FLOAT_EQ(size2,FLOAT_MINUS_1)) &&
+      (float_compare_equal(size3,FLOAT_MINUS_1), FLOAT_EQ(size3,FLOAT_MINUS_1))) {
     game_extend_bounds((Game *)shape->app->pGame,(ISwerveObject *)node,shape->minimum,shape->maximum,
                        useVertices);
     for (i = 0; i < 3; i++)
@@ -14150,7 +13962,7 @@ void collision_shape_setup(CollisionShape *shape,ISwerveObject *node,char *text)
     else {
       shape->radius = float_multiply(float_subtract(shape->maximum[0],shape->minimum[0]),0x3f000000);
       half = float_multiply(float_subtract(shape->maximum[1],shape->minimum[1]),0x3f000000);
-      if (float_compare_greater(half,shape->radius), *(float *)&half > *(float *)&shape->radius)
+      if (float_compare_greater(half,shape->radius), FLOAT_GT(half,shape->radius))
         shape->radius = half;
     }
     if (value = float_to_double(size2),
@@ -14171,10 +13983,10 @@ void collision_shape_setup(CollisionShape *shape,ISwerveObject *node,char *text)
     }
     shape->radius = float_multiply(float_subtract(shape->maximum[0],shape->minimum[0]),0x3f000000);
     half = float_multiply(float_subtract(shape->maximum[1],shape->minimum[1]),0x3f000000);
-    if (float_compare_greater(half,shape->radius), *(float *)&half > *(float *)&shape->radius)
+    if (float_compare_greater(half,shape->radius), FLOAT_GT(half,shape->radius))
       shape->radius = half;
     half = float_multiply(float_subtract(shape->maximum[2],shape->minimum[2]),0x3f000000);
-    if (float_compare_greater(half,shape->radius), *(float *)&half > *(float *)&shape->radius)
+    if (float_compare_greater(half,shape->radius), FLOAT_GT(half,shape->radius))
       shape->radius = half;
     return;
   case 8:                                            /* poly */
@@ -14191,18 +14003,18 @@ void collision_shape_setup(CollisionShape *shape,ISwerveObject *node,char *text)
     collision_shape_update_bounds(shape);
     shape->height = size1;
     shape->minimum[2] = 0;
-    if (float_compare_equal(size1,FLOAT_MINUS_1), *(float *)&size1 != -1.0f)
+    if (float_compare_equal(size1,FLOAT_MINUS_1), !FLOAT_EQ(size1,FLOAT_MINUS_1))
       shape->maximum[2] = shape->height;
     return;
   default:                                           /* cuboid, rect (and no form) */
-    if ((float_compare_equal(size1,FLOAT_MINUS_1), *(float *)&size1 != -1.0f) &&
-        (float_compare_equal(size2,FLOAT_MINUS_1), *(float *)&size2 != -1.0f)) {
+    if ((float_compare_equal(size1,FLOAT_MINUS_1), !FLOAT_EQ(size1,FLOAT_MINUS_1)) &&
+        (float_compare_equal(size2,FLOAT_MINUS_1), !FLOAT_EQ(size2,FLOAT_MINUS_1))) {
       shape->minimum[0] = float_multiply(size1 ^ 0x80000000,0x3f000000);   /* -size1 * 0.5 */
       shape->maximum[0] = float_multiply(size1,0x3f000000);
       shape->minimum[1] = float_multiply(size2 ^ 0x80000000,0x3f000000);
       shape->maximum[1] = float_multiply(size2,0x3f000000);
     }
-    if (float_compare_equal(size3,FLOAT_MINUS_1), *(float *)&size3 != -1.0f) {
+    if (float_compare_equal(size3,FLOAT_MINUS_1), !FLOAT_EQ(size3,FLOAT_MINUS_1)) {
       shape->minimum[2] = 0;
       shape->maximum[2] = size3;
     }
@@ -15151,13 +14963,13 @@ void character_freeze_held_keys(Character *character)
 
 /* ==== 0x0011ABC4  (file offset 0x1ABC4)  enemy_lunge ================================================= */
 /* GUESS: names. An enemy's lunge, its action sequence actionSteps[4], run once per update until it returns
-   1 (by FUN_0011e250, the type 1 enemy). Step 0x65: from its model's position (lungeStart) it aims 2 units
-   along its heading + 90 degrees (math_cos, math_sin; the binary's 0.0175 for pi / 180), a speed of 2 /
-   800 per ms kept in walk[]; when the player's point (enemy_get_player_point) is under 1 unit from where
-   it would end, the speed is zeroed (walk - walk). It plays animations[2] and waits 200 ms (step 0xcd),
-   then moves for 800 ms from lungeStart (step 0x66, level_object_set_position), then goes back to 0x65 and
-   returns 1; otherwise it returns 0. Verified against the binary under emulation (unicorn, callees
-   stubbed): 3,000 cases, the same. */
+   1 (by enemy_lunge_attack, the type 1 enemy). Step 0x65: from its model's position (lungeStart) it aims 2
+   units along its heading + 90 degrees (math_cos, math_sin; the binary's 0.0175 for pi / 180), a speed of
+   2 / 800 per ms kept in walk[]; when the player's point (enemy_get_player_point) is under 1 unit from
+   where it would end, the speed is zeroed (walk - walk). It plays animations[2] and waits 200 ms (step
+   0xcd), then moves for 800 ms from lungeStart (step 0x66, level_object_set_position), then goes back to
+   0x65 and returns 1; otherwise it returns 0. Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
 int32 enemy_lunge(Enemy *enemy,int32 now)
 
 {
@@ -15547,73 +15359,54 @@ void settings_load(Progress *progress,const char *name)
 }
 
 /* ==== 0x0011B890  (file offset 0x1B890)  intro_load_scene ============================================ */
-/* GUESS: name (not yet rewritten). Loads the opening sequence's scene for its stage into the app's World
-   (KHApp.pObj6c), after resetting the animations and releasing the old World: stage 0 "disney.m3g", 1
-   "swerve.m3g", else "intro.m3g", in which it also finds the group 0x3E11FC00 (Intro.characterGroup),
-   loads "character.grp" into it (app_context_add_object; Intro.character) and hides the object 0x1DFBEC7F
-   (JSR-184 1.1, Node.setRenderingEnable); error 263 when the scene does not load. Then, without an error,
-   adds the scene's animations (animations_set_scene). Called by intro_create and intro_start. */
-void intro_load_scene(int param_1,int *param_2)
+/* GUESS: name. Loads the opening sequence's scene for its stage into the app's World (KHApp.pObj6c), after
+   resetting the animations and releasing the old World: stage 0 "disney.m3g", 1 "swerve.m3g", else
+   "intro.m3g", in which it also finds the group 0x3E11FC00 (Intro.characterGroup), loads "character_grp"
+   into it (app_context_add_object; Intro.character) and hides the object 0x1DFBEC7F (JSR-184 1.1,
+   Node.setRenderingEnable); error 263 when "intro.m3g" does not load (then it returns at once) or the
+   character does not. Then, without an error, adds the scene's animations (animations_set_scene; the
+   binary's tail jump at 0x0011b9e8). Called by intro_create and intro_start. Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void intro_load_scene(Intro *intro,int32 *error)
 
 {
-  undefined4 uVar1;
-  int iVar3;
-  int *piVar4;
-  int iVar6;
-  int *object;
-  
-  if (*(int *)(*(int *)(param_1 + 4) + 0x6c) != 0) {
-    animations_reset((Animations *)*(undefined4 *)(*(int *)(param_1 + 4) + 0x9c));
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)*(int **)(*(int *)(param_1 + 4) + 0x6c))->pvt->Release)
-        ((ISwerveObject *)*(int **)(*(int *)(param_1 + 4) + 0x6c));
-    *(undefined4 *)(*(int *)(param_1 + 4) + 0x6c) = 0;
+  ISwerveObject *world;
+  ISwerveObject *object;
+
+  if (intro->app->pObj6c != (ISwerveObject *)0x0) {
+    animations_reset(intro->app->animations);
+    (*intro->app->pObj6c->pvt->Release)(intro->app->pObj6c);
+    intro->app->pObj6c = (ISwerveObject *)0x0;
   }
-  if (*(int *)(param_1 + 0x9c) == 0) {
-    uVar1 = (undefined4)((KHApp *)*(int *)(param_1 + 4))->context;
-    iVar3 = (int32)STRING_DISNEY_DOT_M3G;
-  }
+  if (intro->stage == 0)
+    intro->app->pObj6c = m3g_load_world(intro->app->context,STRING_DISNEY_DOT_M3G);
+  else if (intro->stage == 1)
+    intro->app->pObj6c = m3g_load_world(intro->app->context,STRING_SWERVE_DOT_M3G);
   else {
-    uVar1 = (undefined4)((KHApp *)*(int *)(param_1 + 4))->context;
-    if (*(int *)(param_1 + 0x9c) != 1) {
-      piVar4 = (int *)m3g_load_world((AppContext *)uVar1,(const char *)STRING_INTRO_DOT_M3G);
-      iVar3 = INTEGER_263;
-      *(int **)(*(int *)(param_1 + 4) + 0x6c) = piVar4;
-      if (piVar4 == (int *)0x0) {
-        *param_2 = iVar3;
-        return;
-      }
-      (*((const SwerveObject3DVtbl *)((ISwerveObject *)piVar4)->pvt)->Find)
-          ((ISwerveObject *)piVar4,WORD_HEXADECIMAL_3E11FC00,(ISwerveObject **)(param_1 + 0xc));
-      if (*(int *)(param_1 + 0xc) != 0) {
-        iVar6 = (int)app_context_add_object(((KHApp *)*(int *)(param_1 + 4))->context,
-                                            STRING_CHARACTER_GRP_001279C0,
-                                            (ISwerveObject *)*(int **)(param_1 + 0xc),0,0);
-        *(int *)(param_1 + 8) = iVar6;
-        if (iVar6 == 0) {
-          *param_2 = iVar3;
-        }
-        object = (int *)0x0;
-        (*((const SwerveObject3DVtbl *)((ISwerveObject *)*(int **)(param_1 + 0xc))->pvt)->Find)
-            ((ISwerveObject *)*(int **)(param_1 + 0xc),WORD_HEXADECIMAL_1DFBEC7F,
-             (ISwerveObject **)&object);
-        if (object != (int *)0x0) {
-          (*((const SwerveNodeVtbl *)((ISwerveObject *)object)->pvt)->SetRenderingEnable)
-              ((ISwerveObject *)object,0);
-          (*((ISwerveObject *)object)->pvt->Release)((ISwerveObject *)object);
-        }
-      }
-      goto LAB_0011b9d0;
+    world = m3g_load_world(intro->app->context,STRING_INTRO_DOT_M3G);
+    intro->app->pObj6c = world;
+    if (world == (ISwerveObject *)0x0) {
+      *error = INTEGER_263;
+      return;
     }
-    iVar3 = (int32)STRING_SWERVE_DOT_M3G;
+    (*((const SwerveObject3DVtbl *)world->pvt)->Find)
+        (world,WORD_HEXADECIMAL_3E11FC00,&intro->characterGroup);
+    if (intro->characterGroup != (ISwerveObject *)0x0) {
+      intro->character = app_context_add_object(intro->app->context,STRING_CHARACTER_GRP_001279C0,
+                                                intro->characterGroup,0,0);
+      if (intro->character == (ISwerveObject *)0x0)
+        *error = INTEGER_263;
+      object = (ISwerveObject *)0x0;
+      (*((const SwerveObject3DVtbl *)intro->characterGroup->pvt)->Find)
+          (intro->characterGroup,WORD_HEXADECIMAL_1DFBEC7F,&object);
+      if (object != (ISwerveObject *)0x0) {
+        (*((const SwerveNodeVtbl *)object->pvt)->SetRenderingEnable)(object,0);
+        (*object->pvt->Release)(object);
+      }
+    }
   }
-  uVar1 = (undefined4)m3g_load_world((AppContext *)uVar1,(const char *)iVar3);
-  *(undefined4 *)(*(int *)(param_1 + 4) + 0x6c) = uVar1;
-LAB_0011b9d0:
-  if (*param_2 == 0)
-    animations_set_scene(((KHApp *)*(int *)(param_1 + 4))->animations,
-                         ((KHApp *)*(int *)(param_1 + 4))->pObj6c);
-  return;
+  if (*error == 0)
+    animations_set_scene(intro->app->animations,intro->app->pObj6c);
 }
 
 /* ==== 0x0011BA0C  (file offset 0x1BA0C)  m3g_load_world ============================================== */
@@ -16011,7 +15804,7 @@ LAB_0011c134:
             }
             uVar4 = 0xe;
 LAB_0011c28c:
-            FUN_0011f8e0(param_1,uVar4);
+            character_set_state((Character *)param_1,uVar4);
             return param_1;
           }
           uVar4 = *(undefined4 *)(param_1 + 0x324);
@@ -16108,7 +15901,7 @@ LAB_0011c188:
 
 /* ==== 0x0011C330  (file offset 0x1C330)  enemy_roam ================================================== */
 /* GUESS: names. One step of an enemy's roaming, a state machine in field_84 (the enemy's state 2 runs it
-   with walkRange, FUN_0011daac with 9.0):
+   with walkRange, enemy_between_turns with 9.0):
      3001: waits for its action sequence (enemy_end_attack), then level_object_set_visible(field_28,
                                                                                        1) and 3003;
      3003: plans a walk from where it stands (walkStart): with the player's point closer than walkRange
@@ -16236,123 +16029,96 @@ uint64 enemy_roam(Enemy *enemy,int32 now,uint32 walkRange)
 }
 
 
-/* ==== 0x0011C708  (file offset 0x1C708)  FUN_0011c708 ================================================ */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-void FUN_0011c708(int param_1,int param_2,int param_3)
+/* ==== 0x0011C708  (file offset 0x1C708)  boss_combat_region_place_hitsphere ========================== */
+/* GUESS: names. Sends a boss hitsphere's entity to a place: to the region's marker `marker`'s position, or
+   for -1 to 10.0 behind the player's character (BOSS_HITSPHERE_BEHIND, turned by its heading:
+   motion_entity_rotate_by_heading) at the level's height (Game.terrainLevel) + 1.0. When the entity's
+   first speed (speeds[0], per ms) is 0 it is put there at once (thunk_level_object_set_position; the
+   binary's tail jump at 0x0011c7d4), else it moves there at that speed (motion_entity_move_to: curves 2,
+   2, 1, no end changes but visible, its own script object). Called by the boss hitsphere's update.
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void boss_combat_region_place_hitsphere(BossCombatRegion *region,Hitsphere *hitsphere,int32 marker)
 
 {
-  int iVar1;
-  uint uVar2;
-  undefined1 uVar4;
-  uint local_28;
-  uint local_24;
-  int iStack_20;
-  uint local_1c;
-  uint local_18;
-  uint local_14;
-  
-  uVar4 = param_3 == -1;
-  if ((bool)uVar4) {
-    local_28 = *(uint *)((int32)DATA_AT_00126E20);
-    local_24 = *(uint *)(((int32)DATA_AT_00126E20 + 0x4));
-    iStack_20 = *(undefined4 *)(((int32)DATA_AT_00126E20 + 0x8));
-    motion_entity_rotate_by_heading((MotionEntity *)*(int *)(*(int *)(*(int *)(param_1 + 0x84) + 0xa4) + 0x1f8),(uint32 *)&local_28);
-    level_object_get_position((uint32 *)&local_1c,(LevelObject *)*(int *)(*(int *)(*(int *)(param_1 + 0x84) + 0xa4) + 0x1f8));
-    local_1c = float_add(local_1c,local_28);
-    local_18 = float_add(local_18,local_24);
-    local_14 = float_add(*(uint *)(*(int *)(*(int *)(param_1 + 0x84) + 0xa4) + 0x208),0x3f800000)
-    ;
+  uint32 offset[3];
+  uint32 position[3];
+  MotionEntity *entity;
+
+  if (marker == -1) {
+    offset[0] = BOSS_HITSPHERE_BEHIND[0];
+    offset[1] = BOSS_HITSPHERE_BEHIND[1];
+    offset[2] = BOSS_HITSPHERE_BEHIND[2];
+    motion_entity_rotate_by_heading((MotionEntity *)((Game *)region->app->pGame)->character,offset);
+    level_object_get_position(position,(LevelObject *)((Game *)region->app->pGame)->character);
+    position[0] = float_add(position[0],offset[0]);
+    position[1] = float_add(position[1],offset[1]);
+    position[2] = float_add(((Game *)region->app->pGame)->terrainLevel,0x3f800000);
   }
-  else {
-    level_object_get_position((uint32 *)&local_1c,(LevelObject *)*(int *)(*(int *)(param_1 + 0x118) + param_3 * 4));
-  }
-  float_compare_equal(**(uint **)(*(int *)(param_2 + 4) + 0x110),0);
-  if (!(bool)uVar4) {
-    iVar1 = *(int *)(param_2 + 4);
-    uVar2 = float_multiply(**(uint **)(iVar1 + 0x110),FLOAT_1000);
-    local_28 = 0;
-    local_24 = 0;
-    iStack_20 = iVar1;
-    motion_entity_move_to((MotionEntity *)iVar1,local_1c,local_18,local_14,0,2,2,1,0,
-                          0xffffffff,uVar2,0xff,0,1,0,0,(LevelObject *)iVar1);
-    return;
-  }
-  thunk_level_object_set_position((LevelObject *)*(int *)(param_2 + 4),local_1c,local_18,local_14);
-  return;
+  else
+    level_object_get_position(position,region->markers[marker]);
+  entity = (MotionEntity *)hitsphere->entity;
+  if ((float_compare_equal(entity->speeds[0],0),FLOAT_EQ(entity->speeds[0],0)))
+    thunk_level_object_set_position((LevelObject *)entity,position[0],position[1],position[2]);
+  else
+    motion_entity_move_to(entity,position[0],position[1],position[2],0,2,2,1,0,-1,
+                          float_multiply(entity->speeds[0],FLOAT_1000),0xff,0,1,0,0,(LevelObject *)entity);
 }
 
-/* ==== 0x0011C860  (file offset 0x1C860)  FUN_0011c860 ================================================ */
-bool FUN_0011c860(int param_1,int param_2,undefined4 param_3)
+/* ==== 0x0011C860  (file offset 0x1C860)  enemy_close_in ============================================== */
+/* GUESS: names. An enemy closes in on the player (field_9c's step; FUN_0011d3ec with field_78 or field_7c
+   as `reach`): in 4002 its model (field_28) moves from its position towards the player's point at
+   field_11c per ms (the time since the last step, lastStepTime), turning to face it (direction_to + 180,
+   less its heading, wrapped: motion_entity_start_turn at speed 1.0); once the player is nearer than
+   `reach` it stops `reach` short of the point, goes to 4001 and returns 1. In 4001 it waits for
+   enemy_end_attack, then shows field_28 and is back in 4002. Returns 0 otherwise; lastStepTime = now.
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of
+   its round, the same. */
+int32 enemy_close_in(Enemy *enemy,int32 now,uint32 reach)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  int iVar5;
-  undefined4 uVar6;
-  bool bVar7;
-  uint uVar8;
-  undefined1 uVar9;
-  undefined4 local_30;
-  undefined4 local_2c;
-  undefined4 local_28;
-  
-  bVar7 = false;
-  if (*(int *)(param_1 + 0x9c) == 0xfa1) {
-    iVar5 = enemy_end_attack((Enemy *)param_1,param_2);
-    if (iVar5 != 0) {
-      level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x28),1);
-      *(undefined4 *)(param_1 + 0x9c) = INTEGER_4002;
+  uint32 dx;
+  uint32 dy;
+  uint32 length;
+  uint32 x;
+  uint32 y;
+  uint32 time;
+  uint32 angle;
+  int32 reached = 0;
+
+  if (enemy->field_9c == 0xfa1) {
+    if (enemy_end_attack(enemy,now) != 0) {
+      level_object_set_visible((LevelObject *)enemy->field_28,1);
+      enemy->field_9c = INTEGER_4002;
     }
   }
-  else {
-    uVar8 = *(int *)(param_1 + 0x9c) - 0xf00;
-    uVar9 = 0xa1 < uVar8;
-    if (uVar8 == 0xa2) {
-      uVar1 = float_subtract(((Enemy *)param_1)->playerPoint[0],((Enemy *)param_1)->position[0]);
-      uVar2 = float_subtract(((Enemy *)param_1)->playerPoint[1],((Enemy *)param_1)->position[1]);
-      uVar3 = float_multiply(uVar1,uVar1);
-      uVar4 = float_multiply(uVar2,uVar2);
-      uVar3 = float_sqrt(float_add(uVar4,uVar3));
-      uVar1 = float_divide(uVar1,uVar3);
-      uVar2 = float_divide(uVar2,uVar3);
-      local_2c = ((Enemy *)param_1)->position[0];
-      local_28 = ((Enemy *)param_1)->position[2];
-      uVar4 = ((Enemy *)param_1)->position[1];
-      float_compare_less(uVar3,param_3);
-      if ((bool)uVar9) {
-        uVar6 = *(undefined4 *)(param_1 + 0x11c);
-        uVar1 = float_multiply(uVar1,uVar6);
-        uVar3 = int_to_float(param_2 - *(int *)(param_1 + 0xc0));
-        uVar1 = float_multiply(uVar3,uVar1);
-        uVar1 = float_add(uVar1,local_2c);
-        uVar2 = float_multiply(uVar2,uVar6);
-        uVar2 = float_multiply(uVar3,uVar2);
-        uVar2 = float_add(uVar2,uVar4);
-      }
-      else {
-        uVar1 = float_multiply(uVar1,param_3);
-        uVar1 = float_reverse_subtract(uVar1,((Enemy *)param_1)->playerPoint[0]);
-        uVar2 = float_multiply(uVar2,param_3);
-        uVar2 = float_reverse_subtract(uVar2,((Enemy *)param_1)->playerPoint[1]);
-        *(undefined4 *)(param_1 + 0x9c) = 0xfa1;
-      }
-      bVar7 = !(bool)uVar9;
-      thunk_level_object_set_position((LevelObject *)*(undefined4 *)(param_1 + 0x28),uVar1,uVar2,local_28);
-      uVar1 = direction_to(((KHApp *)*(int *)(param_1 + 0x74))->context,
-                           ((Enemy *)param_1)->playerPoint[0],
-                           ((Enemy *)param_1)->playerPoint[1],uVar1,uVar2);
-      local_30 = float_add(uVar1,FLOAT_180);
-      uVar1 = motion_entity_get_heading((MotionEntity *)*(undefined4 *)(param_1 + 0x20));
-      local_30 = float_reverse_subtract(uVar1,local_30);
-      wrap_angle((undefined4)((KHApp *)*(int *)(param_1 + 0x74))->context,(uint32 *)&local_30);
-      motion_entity_start_turn((MotionEntity *)*(undefined4 *)(param_1 + 0x20),local_30,0x3f800000);
+  else if (enemy->field_9c == 0xfa2) {
+    dx = float_subtract(enemy->playerPoint[0],enemy->position[0]);
+    dy = float_subtract(enemy->playerPoint[1],enemy->position[1]);
+    x = float_multiply(dx,dx);
+    length = float_sqrt(float_add(float_multiply(dy,dy),x));
+    dx = float_divide(dx,length);
+    dy = float_divide(dy,length);
+    if ((float_compare_less(length,reach),FLOAT_LT(length,reach))) {
+      x = float_reverse_subtract(float_multiply(dx,reach),enemy->playerPoint[0]);
+      y = float_reverse_subtract(float_multiply(dy,reach),enemy->playerPoint[1]);
+      reached = 1;
+      enemy->field_9c = 0xfa1;
     }
+    else {
+      dx = float_multiply(dx,enemy->field_11c);
+      time = int_to_float(now - enemy->lastStepTime);
+      x = float_add(float_multiply(time,dx),enemy->position[0]);
+      y = float_add(float_multiply(time,float_multiply(dy,enemy->field_11c)),enemy->position[1]);
+    }
+    thunk_level_object_set_position((LevelObject *)enemy->field_28,x,y,enemy->position[2]);
+    angle = float_add(direction_to(enemy->app->context,enemy->playerPoint[0],enemy->playerPoint[1],x,y),
+                      FLOAT_180);
+    angle = float_reverse_subtract(motion_entity_get_heading((MotionEntity *)enemy->field_20),angle);
+    wrap_angle((int32)enemy->app->context,&angle);
+    motion_entity_start_turn((MotionEntity *)enemy->field_20,angle,0x3f800000);
   }
-  *(int *)(param_1 + 0xc0) = param_2;
-  return bVar7;
+  enemy->lastStepTime = now;
+  return reached;
 }
 
 /* ==== 0x0011CA70  (file offset 0x1CA70)  motion_entity_move_by ======================================= */
@@ -16811,7 +16577,7 @@ LAB_0011d4b4:
     else {
       uVar6 = *(undefined4 *)(param_1 + 0x7c);
     }
-    bVar3 = FUN_0011c860(param_1,param_2,uVar6);
+    bVar3 = enemy_close_in((Enemy *)param_1,param_2,uVar6) != 0;
     iVar8 = 0;
     iVar4 = param_2;
     if (!bVar3) goto switchD_0001d418_default;
@@ -16862,14 +16628,14 @@ LAB_0011d5a4:
     iVar9 = *(int *)(param_1 + 0x98);
     break;
   case 6:
-    iVar10 = FUN_0011e250(param_1,param_2);
+    iVar10 = enemy_lunge_attack((Enemy *)param_1,param_2);
     iVar8 = 0;
     iVar9 = INTEGER_2009;
     iVar4 = param_2;
     if (iVar10 == 0) goto switchD_0001d418_default;
     break;
   case 7:
-    iVar8 = FUN_0011e300(param_1,param_2);
+    iVar8 = enemy_attack((Enemy *)param_1,param_2);
     iVar9 = INTEGER_2009;
     if (iVar8 == 0) {
       iVar8 = 0;
@@ -17002,38 +16768,33 @@ void enemy_hop_away(Enemy *enemy,int32 now)
   }
 }
 
-/* ==== 0x0011DAAC  (file offset 0x1DAAC)  FUN_0011daac ================================================ */
-int FUN_0011daac(int param_1,int param_2,undefined4 param_3,uint param_4)
+/* ==== 0x0011DAAC  (file offset 0x1DAAC)  enemy_between_turns ========================================= */
+/* GUESS: names. An enemy's behaviour between its turns (field_19c by default; enemy_update, mode 2), by
+   field_8c: in 6001 it is targeted (enemy_set_target 3), its health bar is hidden unless field_108 is set,
+   and once enemy_end_attack reports the attack over field_84 is 3001 and field_8c 6002, returning 6002
+   (else 0); in 6002 it roams (enemy_roam with the range 9.0; the binary's tail jump at 0x0011dae0) and
+   returns the low word of its result; in other steps it returns field_8c. Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+int32 enemy_between_turns(Enemy *enemy,int32 now)
 
 {
-  uint uVar2;
-  undefined4 uVar3;
-  int iVar5;
-  int iVar6;
-  int iVar7;
-  
-  uVar2 = FLOAT_9;
-  uVar3 = INTEGER_3003;
-  iVar5 = *(int *)(param_1 + 0x8c);
-  if (iVar5 == 0x1771) {
-    enemy_set_target((Enemy *)param_1,3);
-    if (*(int *)(param_1 + 0x108) == 0) {
-      *(undefined1 *)(*(int *)(*(int *)(param_1 + 0x74) + 0xd4) + 0x4a) = 0;
+  int32 result;
+
+  if (enemy->field_8c == 0x1771) {
+    enemy_set_target(enemy,3);
+    if (enemy->field_108 == 0)
+      enemy->app->hud->showTargetGauge = 0;
+    result = enemy_end_attack(enemy,now);
+    if (result != 0) {
+      enemy->field_84 = INTEGER_3001;
+      result = INTEGER_3001 << 1;
+      enemy->field_8c = result;
     }
-    iVar6 = enemy_end_attack((Enemy *)param_1,param_2);
-    iVar7 = INTEGER_3001;
-    iVar5 = 0;
-    if (iVar6 != 0) {
-      *(int *)(param_1 + 0x84) = INTEGER_3001;
-      iVar5 = iVar7 << 1;
-      *(int *)(param_1 + 0x8c) = iVar5;
-    }
-    return iVar5;
+    return result;
   }
-  if (iVar5 != 0x1772) {
-    return iVar5;
-  }
-  return (int)enemy_roam((Enemy *)param_1,param_2,FLOAT_9).low;
+  if (enemy->field_8c != 0x1772)
+    return enemy->field_8c;
+  return (int32)enemy_roam(enemy,now,FLOAT_9).low;
 }
 
 /* ==== 0x0011DC9C  (file offset 0x1DC9C)  save_read_byte ============================================== */
@@ -17350,108 +17111,67 @@ void app_resume(KHApp *app)
   app->bSuspended = 0;
 }
 
-/* ==== 0x0011E250  (file offset 0x1E250)  FUN_0011e250 ================================================ */
-undefined4 FUN_0011e250(int param_1,int param_2)
+/* ==== 0x0011E250  (file offset 0x1E250)  enemy_lunge_attack ========================================== */
+/* GUESS: names. An enemy's lunge attack (FUN_0011d3ec's step 6): a type 1 enemy lunges (enemy_lunge) in
+   0x65 of its seventh action sequence (actionSteps[6]), then in 0xc9 waits for enemy_end_attack and is
+   back in 0x65, done; types 3 - 11 play animations[0] looping, done at once. Returns 1 when done, else 0
+   (and for types 0, 2 and others). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases with the others of its round, the same. */
+int32 enemy_lunge_attack(Enemy *enemy,int32 now)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  
-  uVar2 = 0;
-  switch(*(undefined4 *)(param_1 + 0x104)) {
-  case 0:
-    return 0;
+  switch (enemy->type) {
   case 1:
-    if (*(int *)(param_1 + 0x150) == 0x65) {
-      iVar1 = enemy_lunge((Enemy *)param_1,param_2);
-      if (iVar1 == 0) {
-        return 0;
-      }
-      *(undefined4 *)(param_1 + 0x150) = 0xc9;
-      return 0;
+    if (enemy->actionSteps[6] == 0x65) {
+      if (enemy_lunge(enemy,now) != 0)
+        enemy->actionSteps[6] = 0xc9;
     }
-    if (*(int *)(param_1 + 0x150) != 0xc9) {
-      return 0;
+    else if (enemy->actionSteps[6] == 0xc9 && enemy_end_attack(enemy,now) != 0) {
+      enemy->actionSteps[6] = 0x65;
+      return 1;
     }
-    iVar1 = enemy_end_attack((Enemy *)param_1,param_2);
-    if (iVar1 == 0) {
-      return 0;
-    }
-    *(undefined4 *)(param_1 + 0x150) = 0x65;
-    goto LAB_0011e2f4;
-  case 2:
     return 0;
   case 3:
-    break;
   case 4:
-    break;
   case 5:
-    break;
   case 6:
-    break;
   case 7:
-    break;
   case 8:
-    break;
   case 9:
-    break;
   case 10:
-    break;
-  case 0xb:
-    break;
+  case 11:
+    enemy_play_animation(enemy,enemy->animations[0],1);
+    return 1;
   default:
-    goto switchD_0001e264_default;
+    return 0;
   }
-  enemy_play_animation((Enemy *)param_1,*(int *)(param_1 + 0x44),1);
-LAB_0011e2f4:
-  uVar2 = 1;
-switchD_0001e264_default:
-  return uVar2;
 }
 
-/* ==== 0x0011E300  (file offset 0x1E300)  FUN_0011e300 ================================================ */
-undefined4 FUN_0011e300(int param_1,int param_2)
+/* ==== 0x0011E300  (file offset 0x1E300)  enemy_attack ================================================ */
+/* GUESS: names. An enemy's plain attack (FUN_0011d3ec's step 7): a type 1 enemy returns enemy_end_attack's
+   result; types 3 - 11 play animations[0] looping and return 1; others return 0. Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
+   */
+int32 enemy_attack(Enemy *enemy,int32 now)
 
 {
-  undefined4 param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  undefined4 uVar1;
-  
-  uVar1 = 0;
-  switch(*(undefined4 *)(param_1 + 0x104)) {
-  case 0:
-    return 0;
+  switch (enemy->type) {
   case 1:
-    uVar1 = enemy_end_attack((Enemy *)param_1,param_2);
-    return uVar1;
-  case 2:
-    return 0;
+    return enemy_end_attack(enemy,now);
   case 3:
-    break;
   case 4:
-    break;
   case 5:
-    break;
   case 6:
-    break;
   case 7:
-    break;
   case 8:
-    break;
   case 9:
-    break;
   case 10:
-    break;
-  case 0xb:
-    break;
+  case 11:
+    enemy_play_animation(enemy,enemy->animations[0],1);
+    return 1;
   default:
-    goto switchD_0001e310_default;
+    return 0;
   }
-  enemy_play_animation((Enemy *)param_1,*(undefined4 *)(param_1 + 0x44),1);
-  uVar1 = 1;
-switchD_0001e310_default:
-  return uVar1;
 }
 
 /* ==== 0x0011E36C  (file offset 0x1E36C)  motion_entity_pitch_by ====================================== */
@@ -17709,51 +17429,42 @@ int32 settings_save(Progress *progress,const char *name)
   return result;
 }
 
-/* ==== 0x0011EC28  (file offset 0x1EC28)  FUN_0011ec28 ================================================ */
-/* GUESS: what it does (not yet rewritten). For an enemy of type 1 in state 0x65 (+0x13c): when it gets its
-   region's attack token (combat_region_take_attack_token), enemy_swap_model(enemy, 1), a turn towards the
-   player's level object (+0x20; motion_entity_start_turn at speed 1.0), animation +0x17c, then 500 ms in
-   state 0x66 (+0x164) before 0x65 again. */
-undefined4 FUN_0011ec28(int param_1,int param_2)
+/* ==== 0x0011EC28  (file offset 0x1EC28)  enemy_attack_step =========================================== */
+/* GUESS: names. A type 1 enemy's turn-and-attack step (its second action sequence, actionSteps[1]): in
+   0x65, once it gets its region's attack token (combat_region_take_attack_token), it swaps to its
+   attacking model (enemy_swap_model 1), starts turning towards the player's point (direction_to + 180,
+   less its heading, wrapped: motion_entity_start_turn at speed 1.0), plays actionAnimations[1] and waits
+   500 ms in 0x66 (actionUntil[1]); when that time has come it is back in 0x65. Returns 1 when the step is
+   over (and for other types), else 0: the enemy's turn (FUN_0010d56c, FUN_0010d7c4) goes on only then.
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 enemy_attack_step(Enemy *enemy,int32 now)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 local_2c;
-  undefined4 local_28;
-  undefined4 local_24;
-  undefined4 local_1c;
-  undefined4 local_18;
-  
-  if (*(int *)(param_1 + 0x104) == 1) {
-    if (*(int *)(param_1 + 0x13c) == 0x65) {
-      iVar1 = combat_region_take_attack_token(*(CombatRegion **)(param_1 + 0x40));
-      if (iVar1 == 0) {
-        return 0;
-      }
-      enemy_swap_model((Enemy *)param_1,1);
-      enemy_get_player_point((uint32 *)&local_1c,(Enemy *)param_1);
-      level_object_get_position((uint32 *)&local_28,(LevelObject *)*(undefined4 *)(param_1 + 0x20));
-      uVar2 = direction_to(((KHApp *)*(int *)(param_1 + 0x74))->context,local_1c,local_18,
-                           local_28,local_24);
-      local_2c = float_add(uVar2,FLOAT_180);
-      uVar2 = motion_entity_get_heading((MotionEntity *)*(undefined4 *)(param_1 + 0x20));
-      local_2c = float_reverse_subtract(uVar2,local_2c);
-      wrap_angle((undefined4)((KHApp *)*(int *)(param_1 + 0x74))->context,(uint32 *)&local_2c);
-      motion_entity_start_turn((MotionEntity *)*(undefined4 *)(param_1 + 0x20),local_2c,0x3f800000);
-      enemy_play_animation((Enemy *)param_1,*(undefined4 *)(param_1 + 0x17c),0);
-      *(int *)(param_1 + 0x164) = param_2 + 500;
-      *(undefined4 *)(param_1 + 0x13c) = 0x66;
+  uint32 point[3];
+  uint32 position[3];
+  uint32 angle;
+
+  if (enemy->type != 1)
+    return 1;
+  if (enemy->actionSteps[1] == 0x65) {
+    if (combat_region_take_attack_token(enemy->region) == 0)
       return 0;
-    }
-    if (*(int *)(param_1 + 0x13c) != 0x66) {
-      return 0;
-    }
-    if (param_2 < *(int *)(param_1 + 0x164)) {
-      return 0;
-    }
-    *(undefined4 *)(param_1 + 0x13c) = 0x65;
+    enemy_swap_model(enemy,1);
+    enemy_get_player_point(point,enemy);
+    level_object_get_position(position,(LevelObject *)enemy->field_20);
+    angle = float_add(direction_to(enemy->app->context,point[0],point[1],position[0],position[1]),
+                      FLOAT_180);
+    angle = float_reverse_subtract(motion_entity_get_heading((MotionEntity *)enemy->field_20),angle);
+    wrap_angle((int32)enemy->app->context,&angle);
+    motion_entity_start_turn((MotionEntity *)enemy->field_20,angle,0x3f800000);
+    enemy_play_animation(enemy,enemy->actionAnimations[1],0);
+    enemy->actionUntil[1] = now + 500;
+    enemy->actionSteps[1] = 0x66;
+    return 0;
   }
+  if (enemy->actionSteps[1] != 0x66 || enemy->actionUntil[1] > now)
+    return 0;
+  enemy->actionSteps[1] = 0x65;
   return 1;
 }
 
@@ -18121,13 +17832,14 @@ void camera_move_focus(Camera *camera,uint32 x,uint32 y,uint32 z,int32 elapsed)
 
 
 /* ==== 0x0011F7D4  (file offset 0x1F7D4)  enemy_swap_model ============================================ */
-/* GUESS: names. A type 1 enemy changes models: with `attacking` 1 (FUN_0011ec28, on taking its region's
-   attack token) from field_28 to field_24, with 0 (enemy_end_attack, giving it back) from field_24 to
-   field_28; nothing unless field_20, its current model, is the one it leaves. The two swap positions
-   (level_object_get_position, thunk_level_object_set_position), the new one turns by the old one's heading
-   minus its own (wrap_angle; motion_entity_start_turn at speed 1.0), the old one is hidden and the new one
-   shown (level_object_set_visible), and field_20 becomes the new one. Verified against the binary under
-   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+/* GUESS: names. A type 1 enemy changes models: with `attacking` 1 (enemy_attack_step, on taking its
+   region's attack token) from field_28 to field_24, with 0 (enemy_end_attack, giving it back) from
+   field_24 to field_28; nothing unless field_20, its current model, is the one it leaves. The two swap
+   positions (level_object_get_position, thunk_level_object_set_position), the new one turns by the old
+   one's heading minus its own (wrap_angle; motion_entity_start_turn at speed 1.0), the old one is hidden
+   and the new one shown (level_object_set_visible), and field_20 becomes the new one. Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
+   */
 void enemy_swap_model(Enemy *enemy,int32 attacking)
 
 {
@@ -18176,178 +17888,115 @@ void game_activate_camera(Game *game)
   app_context_bind_screen(game->app->context);
 }
 
-/* ==== 0x0011F8E0  (file offset 0x1F8E0)  FUN_0011f8e0 ================================================ */
-void FUN_0011f8e0(int param_1,uint param_2)
+/* ==== 0x0011F8E0  (file offset 0x1F8E0)  character_set_state ========================================= */
+/* GUESS: names. Puts the player's character in `state` (Character.state). Its shadow (when loaded) is
+   hidden in states 3 - 6, 0xd - 0xf and 0x11 - 0x13 and shown in the others (JSR-184 1.1,
+   Node.setRenderingEnable). Entering 0xc (standing) plays animations[0] looping (channel 0), sets
+   field_2a8 to 5000 and lets go of what it climbed (orbitCenter, field_244); entering 0xe (when field_1d0
+   is not 0xe either) stops its animations and plays animations[17] on channel 2, finished at once
+   (animations_finish), and animations[18] on channel 3; 3 sets field_1cc to 10. Entering 4, 5 or 6 with a
+   climbed object (field_244): field_1cc 10, the object's box (game_extend_bounds from its node's world
+   position, by its vertices) gives climbTop (its top z) and climbBase (its bottom + half the character's
+   height); 5 and 6 also orbit it; the character steps 0.35 forwards (CHARACTER_CLIMB_OFFSET, turned by its
+   heading) and, when its middle would be above the top, down to the top less its height. Entering 0x11 or
+   0x12 with field_1e8 and a carrier (field_12c): its animations stop, animations[26] is rewound and it
+   moves by the carrier's position less field_1e8's world position; field_1cc 10. 0x14 clears orbitCenter,
+   field_244, field_12c and moving, rewinds animations[0], sets field_1cc 10 and becomes 0xc. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
+   the same. */
+void character_set_state(Character *character,int32 state)
 
 {
-  int *piVar1;
-  int iVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  undefined4 uVar5;
-  uint uVar6;
-  undefined1 uVar7;
-  bool bVar8;
-  undefined1 uVar9;
-  undefined4 local_4c;
-  undefined4 local_48;
-  undefined4 uStack_44;
-  undefined4 local_40;
-  undefined4 uStack_3c;
-  undefined4 local_38;
-  undefined4 local_34;
-  undefined4 local_30;
-  undefined4 local_2c;
-  undefined4 local_28;
-  undefined4 local_24;
-  undefined4 local_20;
-  
-  piVar1 = *(int **)(param_1 + 0x1f0);
-  uVar6 = param_2;
-  if (piVar1 != (int *)0x0) {
-    uVar6 = *(uint *)(param_1 + 500);
+  uint32 position[3];
+  uint32 minimum[3];
+  uint32 maximum[3];
+  uint32 offset[3];
+  uint32 z;
+  uint32 dx;
+  uint32 dy;
+
+  if (character->shadow != (ISwerveObject *)0x0 && character->hasShadow != 0) {
+    if (state == 3 || state == 4 || state == 5 || state == 6 || state == 0xd || state == 0xe ||
+        state == 0xf || state == 0x11 || state == 0x12 || state == 0x13)
+      (*((const SwerveNodeVtbl *)character->shadow->pvt)->SetRenderingEnable)(character->shadow,0);
+    else
+      (*((const SwerveNodeVtbl *)character->shadow->pvt)->SetRenderingEnable)(character->shadow,1);
   }
-  if (piVar1 != (int *)0x0 && uVar6 != 0) {
-    if (((((((((param_2 == 3 || param_2 == 4) || param_2 == 5) || param_2 == 6) || param_2 == 0xd)
-           || param_2 == 0xe) || param_2 == 0xf) || param_2 == 0x11) || param_2 == 0x12) ||
-        param_2 == 0x13) {
-      (*((const SwerveNodeVtbl *)((ISwerveObject *)piVar1)->pvt)->SetRenderingEnable)
-          ((ISwerveObject *)piVar1,0);
-    }
-    else {
-      (*((const SwerveNodeVtbl *)((ISwerveObject *)piVar1)->pvt)->SetRenderingEnable)
-          ((ISwerveObject *)piVar1,1);
+  if (state == 0xc) {
+    if (character->state != 0xc) {
+      character_play_animation(character,character->animations[0],0,1);
+      character->field_2a8 = INTEGER_5000;
+      character->orbitCenter = (LevelObject *)0x0;
+      character->field_244 = 0;
     }
   }
-  if (param_2 == 0xc) {
-    if (*(int *)(param_1 + 0x1c8) != 0xc) {
-      character_play_animation((Character *)param_1,*(undefined4 *)(param_1 + 0x2b8),0,1);
-      *(undefined4 *)(param_1 + 0x2a8) = INTEGER_5000;
-      *(undefined4 *)(param_1 + 0x128) = 0;
-      *(undefined4 *)(param_1 + 0x244) = 0;
-    }
-    goto LAB_0011fc6c;
-  }
-  if (param_2 == 0xe) {
-    iVar2 = *(int *)(param_1 + 0x1c8);
-    bVar8 = iVar2 != 0xe;
-    if (bVar8) {
-      iVar2 = *(int *)(param_1 + 0x1d0);
-    }
-    if (bVar8 && iVar2 != 0xe) {
-      character_stop_animations((Character *)param_1);
-      character_play_animation((Character *)param_1,*(undefined4 *)(param_1 + 0x2fc),2,0);
-      animations_finish((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),*(undefined4 *)(param_1 + 0x2fc)
-                  );
-      character_play_animation((Character *)param_1,*(undefined4 *)(param_1 + 0x300),3,0);
-    }
-    goto LAB_0011fc6c;
-  }
-  if (param_2 == 3) {
-    *(undefined4 *)(param_1 + 0x1cc) = 10;
-    goto LAB_0011fc6c;
-  }
-  if (param_2 == 6) {
-    if (*(int *)(param_1 + 0x1c8) == 6) goto LAB_0011fc6c;
-LAB_0011fa40:
-    if (*(int *)(param_1 + 0x244) != 0) {
-      *(undefined4 *)(param_1 + 0x1cc) = 10;
-      node_get_world_position((uint32 *)&local_28,
-                              (AppContext *)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                   (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 0x244) + 8));
-      local_34 = local_28;
-      local_30 = local_24;
-      local_2c = local_20;
-      local_40 = local_28;
-      uStack_3c = local_24;
-      local_38 = local_20;
-      game_extend_bounds((Game *)((KHApp *)*(int *)(param_1 + 0x84))->pGame,
-                   (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 0x244) + 8),(uint32 *)&local_34,
-                   (uint32 *)&local_40,1);
-      *(undefined4 *)(param_1 + 0x204) = local_38;
-      *(undefined4 *)(param_1 + 0x208) = local_2c;
-      uVar3 = level_object_get_height((LevelObject *)param_1);
-      uVar3 = float_multiply(uVar3,0x3f000000);
-      uVar3 = float_add(uVar3,*(undefined4 *)(param_1 + 0x208));
-      uVar9 = 5 < param_2;
-      bVar8 = param_2 == 6;
-      if (!bVar8) {
-        uVar9 = 4 < param_2;
-      }
-      uVar7 = bVar8 || param_2 == 5;
-      *(undefined4 *)(param_1 + 0x208) = uVar3;
-      iVar2 = INTEGER_29864;
-      if (bVar8 || param_2 == 5) {
-        *(undefined4 *)(param_1 + 0x128) = *(undefined4 *)(param_1 + 0x244);
-      }
-      local_4c = *(undefined4 *)((int32)DATA_AT_00126F9C);
-      local_48 = *(undefined4 *)(iVar2 + 0x11faf8);
-      uStack_44 = *(undefined4 *)(iVar2 + 0x11fafc);
-      motion_entity_rotate_by_heading((MotionEntity *)param_1,(uint32 *)&local_4c);
-      local_28 = float_add(local_28,local_4c);
-      local_24 = float_add(local_24,local_48);
-      uVar3 = level_object_get_height((LevelObject *)param_1);
-      uVar3 = float_multiply(uVar3,0x3f000000);
-      uVar3 = float_add(uVar3,*(undefined4 *)(param_1 + 0x70));
-      float_compare_greater(uVar3,local_38);
-      if (!(bool)uVar9 || (bool)uVar7) {
-        local_20 = *(undefined4 *)(param_1 + 0x70);
-      }
-      else {
-        uVar3 = level_object_get_height((LevelObject *)param_1);
-        local_20 = float_reverse_subtract(uVar3,local_38);
-      }
-      thunk_level_object_set_position((LevelObject *)param_1,local_28,local_24,local_20);
+  else if (state == 0xe) {
+    if (character->state != 0xe && character->field_1d0 != 0xe) {
+      character_stop_animations(character);
+      character_play_animation(character,character->animations[17],2,0);
+      animations_finish(character->app->animations,character->animations[17]);
+      character_play_animation(character,character->animations[18],3,0);
     }
   }
+  else if (state == 3)
+    character->field_1cc = 10;
   else {
-    if (param_2 == 5) {
-      if (*(int *)(param_1 + 0x1c8) == 5) goto LAB_0011fc6c;
-      goto LAB_0011fa40;
+    if ((state == 6 || state == 5 || state == 4) && character->state != state &&
+        character->field_244 != 0) {
+      character->field_1cc = 10;
+      node_get_world_position(position,character->app->context,
+                              (ISwerveObject *)((LevelObject *)character->field_244)->node);
+      minimum[0] = position[0];
+      minimum[1] = position[1];
+      minimum[2] = position[2];
+      maximum[0] = position[0];
+      maximum[1] = position[1];
+      maximum[2] = position[2];
+      game_extend_bounds((Game *)character->app->pGame,
+                         (ISwerveObject *)((LevelObject *)character->field_244)->node,minimum,maximum,1);
+      character->climbTop = maximum[2];
+      character->climbBase = minimum[2];
+      character->climbBase = float_add(float_multiply(level_object_get_height((LevelObject *)character),
+                                                      0x3f000000),character->climbBase);
+      if (state == 6 || state == 5)
+        character->orbitCenter = (LevelObject *)character->field_244;
+      offset[0] = CHARACTER_CLIMB_OFFSET[0];
+      offset[1] = CHARACTER_CLIMB_OFFSET[1];
+      offset[2] = CHARACTER_CLIMB_OFFSET[2];
+      motion_entity_rotate_by_heading((MotionEntity *)character,offset);
+      position[0] = float_add(position[0],offset[0]);
+      position[1] = float_add(position[1],offset[1]);
+      z = float_add(float_multiply(level_object_get_height((LevelObject *)character),0x3f000000),
+                    ((LevelObject *)character)->position[2]);
+      if ((float_compare_greater(z,maximum[2]),FLOAT_GT(z,maximum[2])))
+        position[2] = float_reverse_subtract(level_object_get_height((LevelObject *)character),maximum[2]);
+      else
+        position[2] = ((LevelObject *)character)->position[2];
+      thunk_level_object_set_position((LevelObject *)character,position[0],position[1],position[2]);
     }
-    if (param_2 == 4) {
-      if (*(int *)(param_1 + 0x1c8) == 4) goto LAB_0011fc6c;
-      goto LAB_0011fa40;
+    if ((state == 0x11 || state == 0x12) && character->state != state &&
+        character->field_1e8 != (ISwerveObject *)0x0 && character->field_12c != 0) {
+      character_stop_animations(character);
+      animations_rewind(character->app->animations,character->animations[26]);
+      node_get_world_position(position,character->app->context,character->field_1e8);
+      level_object_get_position(minimum,(LevelObject *)character->field_12c);
+      z = float_subtract(minimum[2],position[2]);
+      dy = float_subtract(minimum[1],position[1]);
+      dx = float_subtract(minimum[0],position[0]);
+      motion_entity_translate_by((MotionEntity *)character,dx,dy,z,0);
+      character->field_1cc = 10;
+    }
+    if (state == 0x14) {
+      character->orbitCenter = (LevelObject *)0x0;
+      character->field_244 = 0;
+      character->field_1cc = 10;
+      character->field_12c = 0;
+      animations_rewind(character->app->animations,character->animations[0]);
+      state = 0xc;
+      ((MotionEntity *)character)->moving = 0;
     }
   }
-  if (param_2 == 0x11) {
-    if (*(int *)(param_1 + 0x1c8) == 0x11) goto LAB_0011fc6c;
-LAB_0011fba4:
-    bVar8 = *(int *)(param_1 + 0x1e8) != 0;
-    iVar2 = 0;
-    if (bVar8) {
-      iVar2 = *(int *)(param_1 + 300);
-    }
-    if (bVar8 && iVar2 != 0) {
-      character_stop_animations((Character *)param_1);
-      animations_rewind(((KHApp *)*(int *)(param_1 + 0x84))->animations,*(undefined4 *)(param_1 + 800));
-      node_get_world_position((uint32 *)&local_28,
-                              (AppContext *)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                   (ISwerveObject *)*(undefined4 *)(param_1 + 0x1e8));
-      level_object_get_position((uint32 *)&local_34,(LevelObject *)*(undefined4 *)(param_1 + 300));
-      uVar3 = float_subtract(local_2c,local_20);
-      uVar4 = float_subtract(local_30,local_24);
-      uVar5 = float_subtract(local_34,local_28);
-      motion_entity_translate_by((MotionEntity *)param_1,uVar5,uVar4,uVar3,0);
-      *(undefined4 *)(param_1 + 0x1cc) = 10;
-    }
-  }
-  else if (param_2 == 0x12) {
-    if (*(int *)(param_1 + 0x1c8) == 0x12) goto LAB_0011fc6c;
-    goto LAB_0011fba4;
-  }
-  if (param_2 == 0x14) {
-    *(undefined4 *)(param_1 + 0x128) = 0;
-    *(undefined4 *)(param_1 + 0x244) = 0;
-    *(undefined4 *)(param_1 + 0x1cc) = 10;
-    *(undefined4 *)(param_1 + 300) = 0;
-    animations_rewind(((KHApp *)*(int *)(param_1 + 0x84))->animations,*(undefined4 *)(param_1 + 0x2b8));
-    param_2 = 0xc;
-    *(undefined4 *)(param_1 + 0x150) = 0;
-  }
-LAB_0011fc6c:
-  *(uint *)(param_1 + 0x1c8) = param_2;
-  return;
+  character->state = state;
 }
 
 /* ==== 0x0011FC80  (file offset 0x1FC80)  level_object_set_picking ==================================== */
@@ -19646,7 +19295,8 @@ undefined8 FUN_00121c6c(int param_1,undefined4 param_2,int param_3)
          && (iVar4 = (*g_pHelperFuncs->aee_GetTimeMS)(),
             *(int *)(param_1 + 0x9c) <= iVar4 - *(int *)(param_1 + 0xa0))) {
         uVar3 = ((Hitsphere *)param_1)->playerPoint[2];
-        FUN_00113030(*(int *)(param_1 + 0x24),param_1,((Hitsphere *)param_1)->playerPoint[0],
+        boss_combat_region_throw((BossCombatRegion *)*(int *)(param_1 + 0x24),(Hitsphere *)param_1,
+                     ((Hitsphere *)param_1)->playerPoint[0],
                      ((Hitsphere *)param_1)->playerPoint[1],uVar3);
         *(undefined4 *)(param_1 + 0xa0) = 0xffffffff;
       }
@@ -19768,11 +19418,13 @@ undefined8 FUN_00121c6c(int param_1,undefined4 param_2,int param_3)
     }
     float_compare_equal(**(uint **)(*(int *)(param_1 + 4) + 0x110),0);
     if (!bVar9) {
-      FUN_0011c708(*(int *)(param_1 + 0x24),param_1,*(int *)(param_1 + 0x80));
+      boss_combat_region_place_hitsphere((BossCombatRegion *)*(int *)(param_1 + 0x24),
+                                         (Hitsphere *)param_1,*(int *)(param_1 + 0x80));
       iVar4 = *(int *)(param_1 + 0x60);
       goto joined_r0x00122038;
     }
-    FUN_0011c708(*(int *)(param_1 + 0x24),param_1,*(int *)(param_1 + 0x80));
+    boss_combat_region_place_hitsphere((BossCombatRegion *)*(int *)(param_1 + 0x24),
+                                       (Hitsphere *)param_1,*(int *)(param_1 + 0x80));
     *(undefined4 *)(param_1 + 0xb4) = INTEGER_5000;
     uVar7 = 9;
     break;
@@ -19852,14 +19504,16 @@ LAB_0012236c:
     else {
       *(undefined4 *)(param_1 + 0xb4) = 0;
     }
-    FUN_0011c708(*(int *)(param_1 + 0x24),param_1,-1);
+    boss_combat_region_place_hitsphere((BossCombatRegion *)*(int *)(param_1 + 0x24),
+                                       (Hitsphere *)param_1,-1);
     iVar4 = *(int *)(param_1 + 0x60);
     goto joined_r0x00122038;
   case 10:
     if ((*(int *)(*(int *)(param_1 + 4) + 0x154) != 0) ||
        (iVar4 = *(int *)(param_1 + 0x98) - param_3, *(int *)(param_1 + 0x98) = iVar4, 0 < iVar4))
     goto switchD_00021cbc_default;
-    FUN_0011c708(*(int *)(param_1 + 0x24),param_1,*(int *)(param_1 + 0x80));
+    boss_combat_region_place_hitsphere((BossCombatRegion *)*(int *)(param_1 + 0x24),
+                                       (Hitsphere *)param_1,*(int *)(param_1 + 0x80));
     iVar4 = *(int *)(param_1 + 0x60);
 joined_r0x00122038:
     if (iVar4 != -1) {
@@ -19878,8 +19532,8 @@ switchD_00021cbc_default:
 /* GUESS: name (not yet rewritten). The game's update (`param_1` the Game): runs its 5 script sequences
    (script_sequence_update, destroying each that ends) unless +0x20c is set, then each of its 120 objects
    that is active (+0x3c) and not the one the player carries: its update by kind (0 level_object_update, 1
-   FUN_0012312c, 4 combat_region_update, 5 FUN_00123d7c) and, with hasTriggerScripts, its trigger for the
-   player (level_object_update_trigger); then the player character and the rest. */
+   motion_entity_update, 4 combat_region_update, 5 FUN_00123d7c) and, with hasTriggerScripts, its trigger
+   for the player (level_object_update_trigger); then the player character and the rest. */
 void game_update_objects(int param_1,byte *param_2,int param_3)
 
 {
@@ -19924,7 +19578,7 @@ void game_update_objects(int param_1,byte *param_2,int param_3)
         level_object_update((LevelObject *)pbVar2,(int32)param_2,(int32)param_3);
       }
       else if (*pbVar2 == 1) {
-        FUN_0012312c((int)pbVar2,(int)param_2,param_3);
+        motion_entity_update((MotionEntity *)pbVar2,(int32)param_2,param_3);
       }
       else if (*pbVar2 == 4) {
         combat_region_update((int)pbVar2,param_2,param_3);
@@ -20046,7 +19700,7 @@ void FUN_001226e8(ItemDrops *drops,int32 now,int32 elapsed)
         if (drops->app->progress->soundVolume > 0 && drops->app->effects != (SoundSet *)0x0)
           sound_set_play(drops->app->effects,5);
         if (drops->kinds[i] == 0)
-          FUN_0010d074((int32)drops->app->progress,0x3f800000);   /* health + 1.0 */
+          progress_add_health(drops->app->progress,0x3f800000);   /* health + 1.0 */
         else if (drops->kinds[i] == 1)
           progress_add_magic_points(drops->app->progress,1);
         else
@@ -20174,7 +19828,7 @@ void enemy_update(Enemy *enemy,int32 now,int32 elapsed)
     }
     break;
   case 1003:                                      /* dying */
-    if (FUN_0010f058((int32)enemy,now) != 0) {
+    if (enemy_dying_step(enemy,now) != 0) {
       enemy->app->hud->showTargetGauge = 0;
       enemy->state = 0x3ec;
       level_object_set_visible((LevelObject *)enemy->field_28,0);
@@ -20198,7 +19852,7 @@ void enemy_update(Enemy *enemy,int32 now,int32 elapsed)
 
 /* ==== 0x00122B90  (file offset 0x22B90)  camera_update =============================================== */
 /* GUESS: names. The camera's update, once a frame (FUN_0012171c and the game's frame routine, while its
-   +0x3c is set). After the entity's own update (FUN_0012312c) it finds its target when it has none
+   +0x3c is set). After the entity's own update (motion_entity_update) it finds its target when it has none
    (camera_find_target; the focus then snaps to the target and the pitch is 10), and returns when there
    is still none. It then:
    - eases the focus toward the target's middle (camera_move_focus);
@@ -20227,7 +19881,7 @@ void camera_update(Camera *camera,int32 now,int32 elapsed)
   uint32 turn;
   uint32 tilt;
 
-  FUN_0012312c((int)camera,now,elapsed);
+  motion_entity_update((MotionEntity *)camera,now,elapsed);
   if (camera->target == (LevelObject *)0x0) {
     camera_find_target(camera);
     level_object_get_position(camera->focus,camera->target);
@@ -20345,198 +19999,154 @@ void combat_region_update(CombatRegion *region,int32 now,int32 elapsed)
   FUN_001226e8(region->itemDrops,now,elapsed);
 }
 
-/* ==== 0x0012312C  (file offset 0x2312C)  FUN_0012312c ================================================ */
-void FUN_0012312c(int param_1,int param_2,int param_3)
+/* ==== 0x0012312C  (file offset 0x2312C)  motion_entity_update ======================================== */
+/* GUESS: names. A moving entity's update (after level_object_update): when it rides on an object
+   (field_12c) it moves by that object's last step (position - previousPosition;
+   motion_entity_translate_by). A scripted move (moving; motion_entity_move_to) counts its time (moveTime
+   += elapsed): once the delay is over it starts (moveFrom, moveDelta, the duration from the distance and
+   moveSpeed when negative; shown), then each update places it at moveFrom + moveDelta * curve(time /
+   duration) per axis (moveCurves: 0 the fraction, 2 sin, 1 1 - cos, of fraction * pi/2) until the fraction
+   reaches 1.0: then at moveTo, with its end settings (field_38, scriptsEnabled, hidden when endVisible is
+   0, moveScriptObject's script 0x03AD1271) and the bounce armed (bounceOffset = bounceHeight, from its z).
+   Not moving, a bounce (a height above 0 and above its base) moves z by elapsed * moveSpeed * 2.0 up while
+   bounceOffset is positive, down while negative; at the top it falls back from base + height, at the
+   bottom the height shrinks by bounceDamping (0 below 0.01). Either way the position is set
+   (thunk_level_object_set_position). Last, a turn under way (turning) turns by elapsed * turnSpeed until
+   turnAngle is used up, the last step cut to what was left (motion_entity_turn). Used by the character,
+   camera and region updates. Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases, the same. */
+void motion_entity_update(MotionEntity *entity,int32 now,int32 elapsed)
 
 {
-  float64 dVar3;   /* the double whose low word is uVar3 */
-  float64 dVar2;   /* the double whose low word is uVar2 */
-  float64 dVar6;   /* the double whose low word is uVar6 */
+  LevelObject *carrier;
+  uint32 dx;
+  uint32 dy;
+  uint32 step;
+  uint32 time;
+  uint32 progress;
+  uint32 angle;
+  uint32 curve;
+  uint32 bounce;
+  uint32 turn;
   uint32 position[3];
-  uint uVar1;
-  uint uVar2;
-  uint uVar3;
-  int iVar4;
-  int iVar5;
-  uint uVar6;
-  undefined1 uVar7;
-  undefined1 uVar8;
-  
-  level_object_update((LevelObject *)param_1,(int32)param_2,(int32)param_3);
-  iVar4 = *(int *)(param_1 + 300);
-  if (iVar4 != 0) {
-    uVar1 = float_subtract(*(uint *)(iVar4 + 0x68),*(uint *)(iVar4 + 0x74));
-    uVar2 = float_subtract(*(uint *)(iVar4 + 0x6c),*(uint *)(iVar4 + 0x78));
-    uVar3 = float_subtract(*(uint *)(iVar4 + 0x70),*(uint *)(iVar4 + 0x7c));
-    motion_entity_translate_by((MotionEntity *)param_1,uVar1,uVar2,uVar3,0);
+  float64 value;
+  int32 i;
+
+  level_object_update((LevelObject *)entity,now,elapsed);
+  carrier = (LevelObject *)entity->field_12c;
+  if (carrier != (LevelObject *)0x0) {
+    dx = float_subtract(carrier->position[0],carrier->previousPosition[0]);
+    dy = float_subtract(carrier->position[1],carrier->previousPosition[1]);
+    motion_entity_translate_by(entity,dx,dy,
+                               float_subtract(carrier->position[2],carrier->previousPosition[2]),0);
   }
-  iVar4 = *(int *)(param_1 + 0x150);
-  uVar1 = int_to_float(param_3);
-  uVar8 = iVar4 == 0;
-  uVar7 = 1;
-  if ((bool)uVar8) {
-    float_compare_equal(*(uint *)(param_1 + 0x1b0),0);
-    if (!(bool)uVar8) {
-      float_compare_greater(*(uint *)(param_1 + 0x1b0),*(uint *)(param_1 + 0x1bc));
-    }
-    if (!(bool)uVar7 || (bool)uVar8) goto LAB_001234e4;
-    uVar2 = float_multiply(uVar1,*(uint *)(param_1 + 0x1a8));
-    uVar2 = float_multiply(uVar2,0x40000000);
-    float_compare_less(uVar2,0);
-    if (!(bool)uVar7) {
-      uVar2 = uVar2 ^ 0x80000000;
-    }
-    float_compare_less(*(uint *)(param_1 + 0x1b8),0);
-    if (!(bool)uVar7) {
-      uVar2 = uVar2 ^ 0x80000000;
-    }
-    uVar3 = float_add(*(uint *)(param_1 + 0x70),uVar2);
-    *(uint *)(param_1 + 0x70) = uVar3;
-    uVar3 = float_subtract(*(uint *)(param_1 + 0x1b8),uVar2);
-    *(uint *)(param_1 + 0x1b8) = uVar3;
-    float_compare_greater(uVar2,0);
-    if ((!(bool)uVar7 || (bool)uVar8) ||
-       (float_compare_less(*(uint *)(param_1 + 0x1b8),0), (bool)uVar7 && !(bool)uVar8)) {
-      float_compare_less(uVar2,0);
-      if (((bool)uVar7) || (float_compare_greater(*(uint *)(param_1 + 0x1b8),0), !(bool)uVar7))
-      goto LAB_001234d4;
-      *(undefined4 *)(param_1 + 0x70) = *(undefined4 *)(param_1 + 0x1bc);
-      uVar2 = float_multiply(*(uint *)(param_1 + 0x1b0),*(uint *)(param_1 + 0x1b4));
-      *(uint *)(param_1 + 0x1b0) = uVar2;
-      dVar2 = float_to_double(uVar2);
-      uVar2 = dVar2.low;
-      if (double_compare_less(dVar2,DOUBLE_0_POINT_01),
-          DOUBLE_LESS(dVar2,DOUBLE_0_POINT_01)) {
-        *(undefined4 *)(param_1 + 0x1b0) = 0;
+  step = int_to_float(elapsed);
+  if (entity->moving != 0) {
+    entity->moveTime = entity->moveTime + elapsed;
+    if (entity->moveStarted == 0) {
+      if (entity->moveTime >= 0) {
+        entity->moveFrom[0] = entity->position[0];
+        entity->moveFrom[1] = entity->position[1];
+        entity->moveFrom[2] = entity->position[2];
+        entity->moveDelta[0] = float_subtract(entity->moveTo[0],entity->position[0]);
+        entity->moveDelta[1] = float_subtract(entity->moveTo[1],entity->position[1]);
+        entity->moveDelta[2] = float_subtract(entity->moveTo[2],entity->position[2]);
+        if (entity->moveDuration < 0)
+          entity->moveDuration =
+               float_to_int(float_divide(vector_length3(entity->app->context,entity->moveDelta[0],
+                                                        entity->moveDelta[1],entity->moveDelta[2]),
+                                         entity->moveSpeed));
+        level_object_set_visible((LevelObject *)entity,1);
+        entity->moveStarted = 1;
       }
-      uVar2 = *(uint *)(param_1 + 0x1b0);
     }
     else {
-      uVar2 = *(uint *)(param_1 + 0x1b0);
-      uVar3 = float_add(*(uint *)(param_1 + 0x1bc),uVar2);
-      *(uint *)(param_1 + 0x70) = uVar3;
-      uVar2 = uVar2 ^ 0x80000000;
-    }
-    *(uint *)(param_1 + 0x1b8) = uVar2;
-  }
-  else {
-    uVar2 = *(int *)(param_1 + 0x1a0) + param_3;
-    *(uint *)(param_1 + 0x1a0) = uVar2;
-    uVar8 = 1;
-    if (*(int *)(param_1 + 0x1ac) == 0) {
-      if (-1 < (int)uVar2) {
-        *(uint *)(param_1 + 0x168) = *(uint *)(param_1 + 0x68);
-        uVar3 = *(uint *)(param_1 + 0x6c);
-        *(uint *)(param_1 + 0x16c) = uVar3;
-        uVar6 = *(uint *)(param_1 + 0x70);
-        *(uint *)(param_1 + 0x170) = uVar6;
-        uVar2 = float_subtract(*(uint *)(param_1 + 0x174),*(uint *)(param_1 + 0x68));
-        *(uint *)(param_1 + 0x180) = uVar2;
-        uVar3 = float_subtract(*(uint *)(param_1 + 0x178),uVar3);
-        *(uint *)(param_1 + 0x184) = uVar3;
-        uVar6 = float_subtract(*(uint *)(param_1 + 0x17c),uVar6);
-        *(uint *)(param_1 + 0x188) = uVar6;
-        if (*(int *)(param_1 + 0x1a4) < 0) {
-          uVar2 = vector_length3((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,uVar2,uVar3,uVar6);
-          uVar2 = float_divide(uVar2,*(uint *)(param_1 + 0x1a8));
-          uVar2 = float_to_int(uVar2);
-          *(uint *)(param_1 + 0x1a4) = uVar2;
+      time = int_to_float(entity->moveTime);
+      progress = float_reverse_divide(int_to_float(entity->moveDuration),time);
+      value = float_to_double(progress);
+      if ((double_compare_greater(value,ONE_DOUBLE),DOUBLE_LESS_EQUAL(ONE_DOUBLE,value))) {
+        if (entity->endField38 == 0)
+          ((LevelObject *)entity)->field_38 = 0;
+        else if (entity->endField38 == 1)
+          ((LevelObject *)entity)->field_38 = 1;
+        if (entity->endScriptsEnabled == 0)
+          ((LevelObject *)entity)->scriptsEnabled = 0;
+        else if (entity->endScriptsEnabled == 1)
+          ((LevelObject *)entity)->scriptsEnabled = 1;
+        if (entity->endVisible == 0)
+          level_object_set_visible((LevelObject *)entity,0);
+        if (entity->moveScriptObject != (LevelObject *)0x0)
+          app_context_run_object_script(entity->app->context,entity->moveScriptObject->nameId,
+                                        WORD_HEXADECIMAL_03AD1271);
+        entity->moving = 0;
+        entity->position[0] = entity->moveTo[0];
+        entity->position[1] = entity->moveTo[1];
+        entity->position[2] = entity->moveTo[2];
+      }
+      else {
+        angle = float_multiply(progress,WORD_HEXADECIMAL_3FC90FD8);
+        for (i = 0; i < 3; i++) {
+          curve = progress;
+          if (entity->moveCurves[i] == 2)
+            curve = float_sin(angle);
+          if (entity->moveCurves[i] == 1)
+            curve = double_to_float(double_reverse_subtract(float_to_double(float_cos(angle)),ONE_DOUBLE));
+          position[i] = float_add(float_multiply(entity->moveDelta[i],curve),entity->moveFrom[i]);
         }
-        level_object_set_visible((LevelObject *)param_1,1);
-        *(undefined4 *)(param_1 + 0x1ac) = 1;
+        entity->position[0] = position[0];
+        entity->position[1] = position[1];
+        entity->position[2] = position[2];
       }
-      goto LAB_001234e4;
+      if (entity->moving == 0) {
+        entity->bounceOffset = entity->bounceHeight;
+        entity->bounceBase = entity->position[2];
+      }
+      thunk_level_object_set_position((LevelObject *)entity,entity->position[0],entity->position[1],
+                                      entity->position[2]);
     }
-    uVar2 = int_to_float(uVar2);
-    uVar3 = int_to_float(*(int32 *)(param_1 + 0x1a4));
-    uVar2 = float_reverse_divide(uVar3,uVar2);
-    dVar3 = float_to_double(uVar2);
-    uVar3 = dVar3.low;
-    if (double_compare_greater(dVar3,ONE_DOUBLE),
-        DOUBLE_LESS_EQUAL(ONE_DOUBLE,dVar3)) {
-      if (*(char *)(param_1 + 0x198) == '\0') {
-        *(undefined4 *)(param_1 + 0x38) = 0;
-      }
-      else if (*(char *)(param_1 + 0x198) == '\x01') {
-        *(undefined4 *)(param_1 + 0x38) = 1;
-      }
-      if (*(char *)(param_1 + 0x199) == '\0') {
-        *(undefined4 *)(param_1 + 0x34) = 0;
-      }
-      else if (*(char *)(param_1 + 0x199) == '\x01') {
-        *(undefined4 *)(param_1 + 0x34) = 1;
-      }
-      if (*(char *)(param_1 + 0x19a) == '\0') {
-        level_object_set_visible((LevelObject *)param_1,0);
-      }
-      if (*(int *)(param_1 + 0x19c) != 0) {
-        app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x84))->context,
-                     *(undefined4 *)(*(int *)(param_1 + 0x19c) + 0xc),WORD_HEXADECIMAL_03AD1271);
-      }
-      *(undefined4 *)(param_1 + 0x150) = 0;
-      *(undefined4 *)(param_1 + 0x68) = *(undefined4 *)(param_1 + 0x174);
-      *(undefined4 *)(param_1 + 0x6c) = *(undefined4 *)(param_1 + 0x178);
-      *(undefined4 *)(param_1 + 0x70) = *(undefined4 *)(param_1 + 0x17c);
-    }
-    else {
-      iVar4 = 0;
-      uVar3 = float_multiply(uVar2,WORD_HEXADECIMAL_3FC90FD8);
-      do {
-        iVar5 = param_1 + iVar4 * 4;
-        uVar6 = uVar2;
-        if (*(int *)(iVar5 + 0x18c) == 2) {
-          uVar6 = float_sin(uVar3);
-        }
-        if (*(int *)(iVar5 + 0x18c) == 1) {
-          uVar6 = float_cos(uVar3);
-          dVar6 = float_to_double(uVar6);
-          uVar6 = dVar6.low;
-          dVar6 = double_reverse_subtract(dVar6,ONE_DOUBLE);
-          uVar6 = dVar6.low;
-          uVar6 = double_to_float(dVar6);
-        }
-        uVar6 = float_multiply(*(uint *)(iVar5 + 0x180),uVar6);
-        uVar6 = float_add(uVar6,*(uint *)(iVar5 + 0x168));
-        position[iVar4] = uVar6;
-        iVar4 = iVar4 + 1;
-      } while (iVar4 < 3);
-      *(uint32 *)(param_1 + 0x68) = position[0];
-      *(uint32 *)(param_1 + 0x6c) = position[1];
-      *(uint32 *)(param_1 + 0x70) = position[2];
-      if (*(int *)(param_1 + 0x150) != 0) goto LAB_001234d4;
-    }
-    *(undefined4 *)(param_1 + 0x1b8) = *(undefined4 *)(param_1 + 0x1b0);
-    *(undefined4 *)(param_1 + 0x1bc) = *(undefined4 *)(param_1 + 0x70);
   }
-LAB_001234d4:
-  thunk_level_object_set_position((LevelObject *)param_1,*(undefined4 *)(param_1 + 0x68),
-                                  *(undefined4 *)(param_1 + 0x6c),
-                     *(undefined4 *)(param_1 + 0x70));
-LAB_001234e4:
-  uVar8 = *(int *)(param_1 + 0x154) == 0;
-  uVar7 = 1;
-  if (!(bool)uVar8) {
-    uVar2 = float_multiply(uVar1,*(uint *)(param_1 + 0x1c4));
-    float_compare_less(uVar2,0);
-    uVar1 = uVar2;
-    if (!(bool)uVar7) {
-      uVar1 = uVar2 ^ 0x80000000;
+  else if ((float_compare_equal(entity->bounceHeight,0),!FLOAT_EQ(entity->bounceHeight,0)) &&
+           (float_compare_greater(entity->bounceHeight,entity->bounceBase),
+            FLOAT_GT(entity->bounceHeight,entity->bounceBase))) {
+    bounce = float_multiply(float_multiply(step,entity->moveSpeed),0x40000000);
+    if ((float_compare_less(bounce,0),FLOAT_LT(bounce,0)))
+      bounce = bounce ^ 0x80000000;
+    if ((float_compare_less(entity->bounceOffset,0),FLOAT_LT(entity->bounceOffset,0)))
+      bounce = bounce ^ 0x80000000;
+    entity->position[2] = float_add(entity->position[2],bounce);
+    entity->bounceOffset = float_subtract(entity->bounceOffset,bounce);
+    if ((float_compare_greater(bounce,0),FLOAT_GT(bounce,0)) &&
+        (float_compare_less(entity->bounceOffset,0),FLOAT_LE(entity->bounceOffset,0))) {
+      entity->position[2] = float_add(entity->bounceBase,entity->bounceHeight);
+      entity->bounceOffset = entity->bounceHeight ^ 0x80000000;
     }
-    uVar1 = float_subtract(*(uint *)(param_1 + 0x1c0),uVar1);
-    *(uint *)(param_1 + 0x1c0) = uVar1;
-    float_compare_less(uVar1,0);
-    if (!(bool)uVar7 || (bool)uVar8) {
-      float_compare_less(uVar2,0);
-      uVar1 = *(uint *)(param_1 + 0x1c0);
-      if (!(bool)uVar7) {
-        uVar1 = uVar1 ^ 0x80000000;
-      }
-      uVar2 = float_add(uVar2,uVar1);
-      *(undefined4 *)(param_1 + 0x154) = 0;
+    else if ((float_compare_less(bounce,0),FLOAT_LT(bounce,0)) &&
+             (float_compare_greater(entity->bounceOffset,0),FLOAT_GE(entity->bounceOffset,0))) {
+      entity->position[2] = entity->bounceBase;
+      entity->bounceHeight = float_multiply(entity->bounceHeight,entity->bounceDamping);
+      value = float_to_double(entity->bounceHeight);
+      if ((double_compare_less(value,DOUBLE_0_POINT_01),DOUBLE_LESS(value,DOUBLE_0_POINT_01)))
+        entity->bounceHeight = 0;
+      entity->bounceOffset = entity->bounceHeight;
     }
-    motion_entity_turn((MotionEntity *)param_1,uVar2);
+    thunk_level_object_set_position((LevelObject *)entity,entity->position[0],entity->position[1],
+                                    entity->position[2]);
   }
-  return;
+  if (entity->turning != 0) {
+    turn = float_multiply(step,entity->turnSpeed);
+    angle = turn;
+    if ((float_compare_less(turn,0),FLOAT_LT(turn,0)))
+      angle = turn ^ 0x80000000;
+    entity->turnAngle = float_subtract(entity->turnAngle,angle);
+    if ((float_compare_less(entity->turnAngle,0),FLOAT_LE(entity->turnAngle,0))) {
+      angle = entity->turnAngle;
+      if ((float_compare_less(turn,0),FLOAT_LT(turn,0)))
+        angle = angle ^ 0x80000000;
+      turn = float_add(turn,angle);
+      entity->turning = 0;
+    }
+    motion_entity_turn(entity,turn);
+  }
 }
 
 /* ==== 0x00123588  (file offset 0x23588)  FUN_00123588 ================================================ */
@@ -20567,7 +20177,7 @@ void FUN_00123588(int param_1,int param_2,int param_3)
   uint local_20;
   
   iVar9 = *(int *)(param_1 + 0x150);
-  FUN_0012312c(param_1,param_2,param_3);
+  motion_entity_update((MotionEntity *)param_1,param_2,param_3);
   local_28 = 0;
   local_24 = (code *)0x0;
   local_20 = 0;
@@ -20982,11 +20592,11 @@ void FUN_00123d7c(int param_1,undefined4 param_2,int param_3)
 
 /* ==== 0x0012407C  (file offset 0x2407C)  level_object_update ========================================= */
 /* GUESS: names. The update every level object has (game_update_objects, and the kinds' own updates:
-   combat_region_update, FUN_0012312c, FUN_00123d7c, FUN_0012171c): while field_40 is set, the position is
-   kept as previousPosition and read again from its clipart's scene, or its node when there is none
-   (node_get_world_position); every scene shape and shape then takes it as its position, and a "poly" (form
-   8) has its box worked out again (collision_shape_update_bounds; kh.mod also leaves the node in r1).
-   While field_44 is set its node is aligned to the World's active camera (JSR-184 1.1,
+   combat_region_update, motion_entity_update, FUN_00123d7c, FUN_0012171c): while field_40 is set, the
+   position is kept as previousPosition and read again from its clipart's scene, or its node when there is
+   none (node_get_world_position); every scene shape and shape then takes it as its position, and a "poly"
+   (form 8) has its box worked out again (collision_shape_update_bounds; kh.mod also leaves the node in
+   r1). While field_44 is set its node is aligned to the World's active camera (JSR-184 1.1,
    World.getActiveCamera, Node.align). Last, `now` and `elapsed` are kept. Verified against the binary
    under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void level_object_update(LevelObject *object,int32 now,int32 elapsed)
@@ -21066,7 +20676,7 @@ void intro_update(Intro *intro,int32 worldTime,int32 elapsed,int32 *error)
       intro->time = INTEGER_4467;
     return;
   }
-  intro_load_scene((int32)intro,(int32 *)error);
+  intro_load_scene(intro,error);
   intro_start(intro);
 }
 
