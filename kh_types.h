@@ -587,8 +587,10 @@ typedef struct LevelObject {
                                      character_lift) */
     int32    field_38;              /* +0x038 1 at creation */
     int32    field_3c;              /* +0x03c 1 at creation */
-    int32    field_40;              /* +0x040 0 at creation */
-    int32    field_44;              /* +0x044 0 at creation */
+    int32    field_40;              /* +0x040 0 at creation; while set, level_object_update reads the
+                                     position from the scene every update (a moving object) */
+    int32    field_44;              /* +0x044 0 at creation; while set, level_object_update aligns its node
+                                     to the active camera */
     int32    field_48;              /* +0x048 0 at creation */
     int32    field_4c;              /* +0x04c 0 at creation */
     int32    field_50;              /* +0x050 0 at creation */
@@ -604,11 +606,13 @@ typedef struct LevelObject {
                                      within +-facingAngle, and leaves when turning beyond it */
     uint32 position[3];           /* +0x068 floats (their bits): x, y, z (level_object_get_position); z is
                                      the bottom (callers add half the height for the middle) */
-    uint8  unknown_074[0x0c];
+    uint32   previousPosition[3]; /* +0x074 GUESS: name; floats (their bits): position before the last
+                                     update (level_object_update) */
     uint32 radius;                /* +0x080 a float (its bits): the first scene shape's radius, or 0
                                      (FUN_00118910) */
     struct KHApp *app;            /* +0x084 GetAppInstance() at creation */
-    uint8  unknown_088[0x08];
+    int32    updateTime;            /* +0x088 GUESS: names; the last update's now and elapsed (ms) */
+    int32    updateElapsed;         /* +0x08c */
     CollisionShape *sceneShapes[20]; /* +0x090 the shapes of the nodes of its scene with user parameter
                                      0x019E5BAF (FUN_00120f8c, through FUN_00112cdc) */
     int32    sceneShapeCount;       /* +0x0e0 0 at creation */

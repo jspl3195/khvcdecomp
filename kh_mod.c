@@ -19283,7 +19283,9 @@ void game_destroy_children(Game *game,LevelObject *parent)
    takes a free slot (animations_find_free_slot): state 1, priority 2, speed 1.0, position 0. When the
    object is a Group, its children are walked too: a Group or a MorphingMesh directly, a SkinnedMesh
    through its skeleton (JSR-184 1.1, SkinnedMesh.getSkeleton). Called (through
-   thunk_animations_add_from_scene) after a scene is loaded (app_context_add_object). */
+   thunk_animations_add_from_scene) after a scene is loaded (app_context_add_object). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
+   */
 void animations_add_from_scene(Animations *animations,ISwerveObject *object)
 
 {
@@ -19512,7 +19514,8 @@ void FUN_00120f8c(int param_1,int *param_2,int param_3,int *param_4,int param_5)
    object, if any, as their parent: a child Group directly, a child SkinnedMesh through its skeleton
    (JSR-184 1.1, SkinnedMesh.getSkeleton). Called by FUN_0010a5d8 (the game's root scene),
    script_command_run (after a scene is loaded, app_context_add_object) and level_object_load_clipart (a
-   level object's own scene, with that object as the parent). */
+   level object's own scene, with that object as the parent). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
 void game_create_objects(Game *game,ISwerveObject *node,LevelObject *parent)
 
 {
@@ -19696,7 +19699,7 @@ void progress_add_play_time(Progress *progress)
 /* ==== 0x0012171C  (file offset 0x2171C)  FUN_0012171c ================================================ */
 /* A routine Ghidra has no function for (it is only reached by FUN_0010ea64's tail jump at 0x0010eb68,
    so Ghidra pasted its code there): written from its disassembly (0x0012171c - 0x0012177c). When the
-   object at +0x1f8 has an object at +0x12c, updates it (FUN_0012407c), then +0x1f8 (FUN_00123588)
+   object at +0x1f8 has an object at +0x12c, updates it (level_object_update), then +0x1f8 (FUN_00123588)
    and +0x1f0 (camera_update, the binary's tail jump at 0x00121778) when their +0x3c is set; now and
    elapsed are FUN_0010ea64's +0x84 and +0x88. */
 void FUN_0012171c(int32 object,int32 now,int32 elapsed)
@@ -19704,7 +19707,7 @@ void FUN_0012171c(int32 object,int32 now,int32 elapsed)
 {
   if (*(int32 *)(*(int32 *)(object + 0x1f8) + 0x12c) == 0)
     return;
-  FUN_0012407c(*(int32 *)(*(int32 *)(object + 0x1f8) + 0x12c),now,elapsed);
+  level_object_update((LevelObject *)*(int32 *)(*(int32 *)(object + 0x1f8) + 0x12c),now,elapsed);
   if (*(int32 *)(*(int32 *)(object + 0x1f8) + 0x3c) != 0)
     FUN_00123588(*(int32 *)(object + 0x1f8),now,elapsed);
   if (*(int32 *)(*(int32 *)(object + 0x1f0) + 0x3c) != 0)
@@ -20176,10 +20179,10 @@ switchD_00021cbc_default:
 
 /* ==== 0x00122450  (file offset 0x22450)  game_update_objects ========================================= */
 /* GUESS: name (not yet rewritten). The game's update (`param_1` the Game): runs its 5 script sequences
-   (script_sequence_update, destroying each that ends) unless +0x20c is set, then each of its 120
-   objects that is active (+0x3c) and not the one the player carries: its update by kind (0
-   FUN_0012407c, 1 FUN_0012312c, 4 combat_region_update, 5 FUN_00123d7c) and, with hasTriggerScripts,
-   its trigger for the player (level_object_update_trigger); then the player character and the rest. */
+   (script_sequence_update, destroying each that ends) unless +0x20c is set, then each of its 120 objects
+   that is active (+0x3c) and not the one the player carries: its update by kind (0 level_object_update, 1
+   FUN_0012312c, 4 combat_region_update, 5 FUN_00123d7c) and, with hasTriggerScripts, its trigger for the
+   player (level_object_update_trigger); then the player character and the rest. */
 void game_update_objects(int param_1,byte *param_2,int param_3)
 
 {
@@ -20221,7 +20224,7 @@ void game_update_objects(int param_1,byte *param_2,int param_3)
     if (pbVar2 != (byte *)0x0 && *(int *)(pbVar2 + 0x3c) != 0 &&
         *(byte **)(*(int *)(param_1 + 0x1f8) + 300) != pbVar2) {
       if (*pbVar2 == 0) {
-        FUN_0012407c((int)pbVar2,param_2,param_3);
+        level_object_update((LevelObject *)pbVar2,(int32)param_2,(int32)param_3);
       }
       else if (*pbVar2 == 1) {
         FUN_0012312c((int)pbVar2,(int)param_2,param_3);
@@ -20602,7 +20605,7 @@ void combat_region_update(CombatRegion *region,int32 now,int32 elapsed)
 {
   int32 i;
 
-  FUN_0012407c((int32)region,now,elapsed);
+  level_object_update((LevelObject *)region,now,elapsed);
   if (region->field_148 != 0) {
     for (i = 0; i < region->enemyCount; i++) {
       (*region->enemies[i]->vtable->reset)(region->enemies[i]);
@@ -20662,7 +20665,7 @@ void FUN_0012312c(int param_1,int param_2,int param_3)
   undefined1 uVar7;
   undefined1 uVar8;
   
-  FUN_0012407c(param_1,param_2,param_3);
+  level_object_update((LevelObject *)param_1,(int32)param_2,(int32)param_3);
   iVar4 = *(int *)(param_1 + 300);
   if (iVar4 != 0) {
     uVar1 = float_subtract(*(uint *)(iVar4 + 0x68),*(uint *)(iVar4 + 0x74));
@@ -21205,7 +21208,7 @@ void FUN_00123d7c(int param_1,undefined4 param_2,int param_3)
   uint local_2c;
   uint local_28;
   
-  FUN_0012407c(param_1,param_2,param_3);
+  level_object_update((LevelObject *)param_1,(int32)param_2,(int32)param_3);
   if (*(int *)(param_1 + 0x130) != 0) {
     for (iVar7 = 0; iVar7 < *(int *)(param_1 + 0x128); iVar7 = iVar7 + 1) {
       piVar2 = (int *)**(int **)(*(int *)(param_1 + 0x120) + iVar7 * 4);
@@ -21280,80 +21283,53 @@ void FUN_00123d7c(int param_1,undefined4 param_2,int param_3)
   return;
 }
 
-/* ==== 0x0012407C  (file offset 0x2407C)  FUN_0012407c ================================================ */
-void FUN_0012407c(int param_1,undefined4 param_2,undefined4 param_3)
+/* ==== 0x0012407C  (file offset 0x2407C)  level_object_update ========================================= */
+/* GUESS: names. The update every level object has (game_update_objects, and the kinds' own updates:
+   combat_region_update, FUN_0012312c, FUN_00123d7c, FUN_0012171c): while field_40 is set, the position is
+   kept as previousPosition and read again from its clipart's scene, or its node when there is none
+   (node_get_world_position); every scene shape and shape then takes it as its position, and a "poly" (form
+   8) has its box worked out again (collision_shape_update_bounds; kh.mod also leaves the node in r1).
+   While field_44 is set its node is aligned to the World's active camera (JSR-184 1.1,
+   World.getActiveCamera, Node.align). Last, `now` and `elapsed` are kept. Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void level_object_update(LevelObject *object,int32 now,int32 elapsed)
 
 {
-  int *param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  int iVar1;
-  int *piVar2;
-  int iVar3;
-  int iVar4;
-  undefined4 uVar5;
-  undefined4 *puVar6;
-  undefined4 uVar7;
-  int *local_1c;
-  
-  if (*(int *)(param_1 + 0x40) != 0) {
-    puVar6 = (undefined4 *)(param_1 + 0x68);
-    *(undefined4 *)(param_1 + 0x74) = *puVar6;
-    *(undefined4 *)(param_1 + 0x78) = *(undefined4 *)(param_1 + 0x6c);
-    *(undefined4 *)(param_1 + 0x7c) = *(undefined4 *)(param_1 + 0x70);
-    iVar4 = *(int *)(param_1 + 0x18);
-    if (iVar4 == 0) {
-      iVar4 = *(int *)(param_1 + 8);
+  int32 i;
+  ISwerveObject *camera;
+
+  if (object->field_40 != 0) {
+    object->previousPosition[0] = object->position[0];
+    object->previousPosition[1] = object->position[1];
+    object->previousPosition[2] = object->position[2];
+    node_get_world_position(object->position,object->app->context,
+                            object->clipartNode != (ISwerveObject *)0x0 ? object->clipartNode :
+                            object->node);
+    for (i = 0; i < object->sceneShapeCount; i++) {
+      object->sceneShapes[i]->position[0] = object->position[0];
+      object->sceneShapes[i]->position[1] = object->position[1];
+      object->sceneShapes[i]->position[2] = object->position[2];
+      if (object->sceneShapes[i]->form == 8)
+        collision_shape_update_bounds(object->sceneShapes[i]);
     }
-    local_1c = param_4;
-    node_get_world_position((uint32 *)puVar6,(AppContext *)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                            (ISwerveObject *)iVar4 /* not arguments,
-                            register leftovers: *(undefined4 *)(param_1 + 0x70),param_3 */);
-    for (iVar4 = 0; iVar4 < *(int *)(param_1 + 0xe0); iVar4 = iVar4 + 1) {
-      iVar1 = param_1 + iVar4 * 4;
-      iVar3 = *(int *)(iVar1 + 0x90);
-      uVar5 = *(undefined4 *)(param_1 + 0x6c);
-      uVar7 = *(undefined4 *)(param_1 + 0x70);
-      *(undefined4 *)(iVar3 + 8) = *puVar6;
-      *(undefined4 *)(iVar3 + 0xc) = uVar5;
-      *(undefined4 *)(iVar3 + 0x10) = uVar7;
-      iVar1 = *(int *)(iVar1 + 0x90);
-      if (*(int *)(iVar1 + 4) == 8) {
-        collision_shape_update_bounds((CollisionShape *)iVar1 /* not arguments,
-                                      register leftovers: *(undefined4 *)(param_1 + 8) */);
-      }
-    }
-    for (iVar4 = 0; iVar4 < *(int *)(param_1 + 0xec); iVar4 = iVar4 + 1) {
-      iVar1 = param_1 + iVar4 * 4;
-      iVar3 = *(int *)(iVar1 + 0xe4);
-      uVar5 = *(undefined4 *)(param_1 + 0x6c);
-      uVar7 = *(undefined4 *)(param_1 + 0x70);
-      *(undefined4 *)(iVar3 + 8) = *puVar6;
-      *(undefined4 *)(iVar3 + 0xc) = uVar5;
-      *(undefined4 *)(iVar3 + 0x10) = uVar7;
-      iVar1 = *(int *)(iVar1 + 0xe4);
-      if (*(int *)(iVar1 + 4) == 8) {
-        collision_shape_update_bounds((CollisionShape *)iVar1 /* not arguments,
-                                      register leftovers: *(undefined4 *)(param_1 + 8) */);
-      }
+    for (i = 0; i < object->shapeCount; i++) {
+      object->shapes[i]->position[0] = object->position[0];
+      object->shapes[i]->position[1] = object->position[1];
+      object->shapes[i]->position[2] = object->position[2];
+      if (object->shapes[i]->form == 8)
+        collision_shape_update_bounds(object->shapes[i]);
     }
   }
-  if (*(int *)(param_1 + 0x44) != 0) {
-    local_1c = (int *)0x0;
-    piVar2 = *(int **)(*(int *)(param_1 + 0x84) + 0x6c);
-    (*((const SwerveWorldVtbl *)((ISwerveObject *)piVar2)->pvt)->GetActiveCamera)
-        ((ISwerveObject *)piVar2,&local_1c);
-    if (local_1c != (int *)0x0) {
-      /* Ghidra had dropped arguments; restored from the disassembly (r1 = local_1c, 0x00124198) */
-      (*((const SwerveNodeVtbl *)((ISwerveObject *)*(int **)(param_1 + 8))->pvt)->Align)
-          ((ISwerveObject *)*(int **)(param_1 + 8),local_1c);
-      /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-      (*((ISwerveObject *)local_1c)->pvt->Release)((ISwerveObject *)local_1c);
+  if (object->field_44 != 0) {
+    camera = (ISwerveObject *)0x0;
+    (*((const SwerveWorldVtbl *)object->app->pObj6c->pvt)->GetActiveCamera)(object->app->pObj6c,&camera);
+    if (camera != (ISwerveObject *)0x0) {
+      (*((const SwerveNodeVtbl *)object->node->pvt)->Align)(object->node,camera);
+      (*camera->pvt->Release)(camera);
     }
   }
-  *(undefined4 *)(param_1 + 0x88) = param_2;
-  *(undefined4 *)(param_1 + 0x8c) = param_3;
-  return;
+  object->updateTime = now;
+  object->updateElapsed = elapsed;
 }
 
 /* ==== 0x001241A8  (file offset 0x241A8)  intro_update ================================================ */
