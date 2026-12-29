@@ -667,7 +667,7 @@ typedef struct Camera {
     int32    field_1c8;           /* +0x1c8 0 at creation */
     LevelObject *target;          /* +0x1cc the object it follows (the player's character, name hash
                                      0x10C617E4) */
-    uint8    unknown_1d0[0x04];
+    int32    field_1d0;           /* +0x1d0 setCameraFocus's flag[2] (camera_set_focus) */
     uint32   targetHeading;       /* +0x1d4 a float (its bits), degrees: the target's heading, saved by
                                      camera_update; camera_recenter_yaw turns the yaw behind it */
     uint32   view[3];             /* +0x1d8 floats (their bits): setCameraFocus's named views (STANDARD_VIEW

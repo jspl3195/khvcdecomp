@@ -717,7 +717,7 @@ undefined4 FUN_0011ec28(int param_1,int param_2);
 void text_expand_key_names(AppContext *context,char **text);   /* 0x0011ED3C GUESS: name, see kh_mod.c */
 void combat_region_enemies_enter_mode_2(CombatRegion *region);   /* 0x0011F280 GUESS: name, see kh_mod.c */
 void item_drops_show_kind(ItemDrops *drops,ISwerveObject *item,int32 kind);   /* 0x0011F2BC GUESS: name, see kh_mod.c */
-void FUN_0011f394(int param_1,char *param_2,undefined4 param_3,undefined4 param_4,int param_5);
+void camera_set_focus(Camera *camera,LevelObject *target,int32 field_1d0,uint32 targetHeading,int32 snap);   /* 0x0011F394 GUESS: name, see kh_mod.c */
 void camera_set_perspective(AppContext *context,uint32 fovy,uint32 aspect,uint32 nearZ,uint32 farZ);   /* 0x0011F540 GUESS: name, see kh_mod.c */
 void combat_region_enemies_enter_mode_1(CombatRegion *region);   /* 0x0011F630 GUESS: name, see kh_mod.c */
 void character_set_control_direction(Character *character,int32 direction);   /* 0x0011F66C GUESS: name */
@@ -1427,6 +1427,8 @@ uint32 float_multiply(uint32 a,uint32 b);   /* 0x001269CC GUESS: name, see kh_mo
                                          the server and get a ranking ?" (language.m3g) */
 #define TEXT_HIGH_SCORE 0x3BD468F7   /* was DAT_00102b7c (word at 0x00102B7C); the text id of
                                          "HIGH SCORE" (language.m3g) */
+#define DOUBLE_0_AT_0011F538_LOW_WORD 0x00000000   /* was DAT_0011f538 (word at 0x0011F538); with the word at 0x0011F53C: the double 0.0 camera_set_focus compares with */
+#define DOUBLE_0_AT_0011F538_HIGH_WORD 0x00000000   /* was DAT_0011f53c (word at 0x0011F53C) */
 #define DOUBLE_1_POINT_1_LOW_WORD 0x9999999A   /* was DAT_00109a08 (word at 0x00109A08); with the word at 0x00109A0C: the double 1.1 = 0x3FF199999999999A */
 #define DOUBLE_1_POINT_1_HIGH_WORD 0x3FF19999   /* was DAT_00109a0c (word at 0x00109A0C); with the word at 0x00109A08: the double 1.1 = 0x3FF199999999999A */
 #define DOUBLE_7_POINT_112268678_TIMES_TEN_TO_THE_MINUS_32_LOW_WORD 0x43340000   /* was DAT_0010f874 (word at 0x0010F874); with the word at 0x0010F878: the double 7.112268678270473e-32 = 0x397714A443340000 */
@@ -2096,6 +2098,7 @@ static code *const VTABLE_00101724[8] = {   /* 0x00101724; in kh.mod each entry 
 /* The double constants the code passes to the double routines, as float64 (their words are the
    *_LOW_WORD / *_HIGH_WORD literals above). */
 static const float64 DOUBLE_180 = { DOUBLE_180_LOW_WORD, DOUBLE_180_HIGH_WORD };
+static const float64 DOUBLE_0_AT_0011F538 = { DOUBLE_0_AT_0011F538_LOW_WORD, DOUBLE_0_AT_0011F538_HIGH_WORD };
 static const float64 DOUBLE_1_POINT_1 = { DOUBLE_1_POINT_1_LOW_WORD, DOUBLE_1_POINT_1_HIGH_WORD };
 static const float64 DOUBLE_360 = { DOUBLE_360_LOW_WORD, DOUBLE_360_HIGH_WORD };
 static const float64 DOUBLE_4_POINT_5 = { DOUBLE_4_POINT_5_LOW_WORD, DOUBLE_4_POINT_5_HIGH_WORD };

@@ -10626,7 +10626,7 @@ int32 script_command_run(ScriptCommand *command)
       game->camera->view[2] = command->vector[2];
     }
     else
-      FUN_0011f394((int)game->camera,(char *)command->object,command->flag[2],command->value[0],
+      camera_set_focus(game->camera,command->object,command->flag[2],command->value[0],
                    command->flag[1]);
     break;
   case 0x29:   /* setCharacterMode: the player's mode (number 0) */
@@ -18648,77 +18648,70 @@ void item_drops_show_kind(ItemDrops *drops,ISwerveObject *item,int32 kind)
   }
 }
 
-/* ==== 0x0011F394  (file offset 0x1F394)  FUN_0011f394 ================================================ */
-void FUN_0011f394(int param_1,char *param_2,undefined4 param_3,undefined4 param_4,int param_5)
+/* ==== 0x0011F394  (file offset 0x1F394)  camera_set_focus ============================================ */
+/* GUESS: names. The script's setCameraFocus with an object: the camera follows `target` (Camera.target,
+   with field_1d0 and targetHeading as given); its active rotation is off for the player's character (kind
+   2) and on for anything else or no object. With `snap` the camera is put on the target at once: at its
+   position, z raised by half its height (level_object_get_position three times, level_object_get_height,
+   float_multiply, float_add; slot +0x4c, JSR-184 1.1, Transformable.setTranslation), and turned to the
+   target's orientation (slot +0x58, Transformable.getOrientation; an axis with negative z is flipped with
+   the angle, double_compare_less on float_to_double): the heading is its angle
+   (motion_entity_set_heading). When the target's node has a first child (slot +0xb0, Group.getChild), the
+   pitch is that child's angle (motion_entity_set_pitch), read with the target's node briefly set to the
+   identity rotation (angle 0 about x, slot +0x5c, Transformable.setOrientation) and then set back.
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void camera_set_focus(Camera *camera,LevelObject *target,int32 field_1d0,uint32 targetHeading,int32 snap)
 
 {
-  undefined4 uVar1;
-  int *piVar2;
-  undefined1 uVar3;
-  float64 uVar4;
-  int *local_34;
-  uint local_30 [3];
-  uint local_24;
-  undefined4 local_20;
-  undefined4 local_1c;
-  undefined4 local_18;
-  undefined4 local_14;
-  
-  *(char **)(param_1 + 0x1cc) = param_2;
-  *(undefined4 *)(param_1 + 0x1d0) = param_3;
-  *(undefined4 *)(param_1 + 0x1d4) = param_4;
-  if ((param_2 == (char *)0x0) || (*param_2 != '\x02')) {
-    *(undefined4 *)(param_1 + 0x1e8) = 1;
+  ISwerveObject *child;
+  uint32 orientation[4];
+  uint32 childOrientation[4];
+  uint32 position[3];
+  uint32 z;
+  float64 axisZ;
+
+  camera->target = target;
+  camera->field_1d0 = field_1d0;
+  camera->targetHeading = targetHeading;
+  if (target != (LevelObject *)0x0 && target->kind == 2)
+    camera->activeRotation = 0;
+  else
+    camera->activeRotation = 1;
+  if (snap == 0)
+    return;
+  level_object_get_position(position,camera->target);
+  ((LevelObject *)camera)->position[0] = position[0];
+  level_object_get_position(position,camera->target);
+  ((LevelObject *)camera)->position[1] = position[1];
+  level_object_get_position(position,camera->target);
+  z = position[2];
+  ((LevelObject *)camera)->position[2] =
+       float_add(float_multiply(level_object_get_height(camera->target),0x3f000000),z);   /* 0.5 */
+  (*((const SwerveTransformableVtbl *)((LevelObject *)camera)->node->pvt)->SetTranslation)
+            (((LevelObject *)camera)->node,((LevelObject *)camera)->position);
+  childOrientation[0] = 0;   /* the identity rotation: angle 0 about (1, 0, 0) */
+  childOrientation[1] = 0x3f800000;
+  childOrientation[2] = 0;
+  childOrientation[3] = 0;
+  (*((const SwerveTransformableVtbl *)camera->target->node->pvt)->GetOrientation)
+            (camera->target->node,orientation);
+  axisZ = float_to_double(orientation[3]);
+  if (double_compare_less(axisZ,DOUBLE_0_AT_0011F538),DOUBLE_LESS(axisZ,DOUBLE_0_AT_0011F538)) {
+    orientation[3] ^= 0x80000000;
+    orientation[0] ^= 0x80000000;
   }
-  else {
-    *(undefined4 *)(param_1 + 0x1e8) = 0;
+  child = (ISwerveObject *)0x0;
+  (*((const SwerveGroupVtbl *)camera->target->node->pvt)->GetChild)(camera->target->node,0,&child);
+  if (child != (ISwerveObject *)0x0) {
+    (*((const SwerveTransformableVtbl *)camera->target->node->pvt)->SetOrientation)
+              (camera->target->node,childOrientation);
+    (*((const SwerveTransformableVtbl *)child->pvt)->GetOrientation)(child,childOrientation);
+    (*((const SwerveTransformableVtbl *)camera->target->node->pvt)->SetOrientation)
+              (camera->target->node,orientation);
   }
-  uVar3 = 1;
-  if (param_5 != 0) {
-    level_object_get_position((uint32 *)&local_1c,(LevelObject *)*(undefined4 *)(param_1 + 0x1cc));
-    *(undefined4 *)(param_1 + 0x68) = local_1c;
-    level_object_get_position((uint32 *)&local_1c,(LevelObject *)*(undefined4 *)(param_1 + 0x1cc));
-    *(undefined4 *)(param_1 + 0x6c) = local_18;
-    level_object_get_position((uint32 *)&local_1c,(LevelObject *)*(undefined4 *)(param_1 + 0x1cc));
-    uVar1 = level_object_get_height((LevelObject *)*(undefined4 *)(param_1 + 0x1cc));
-    uVar1 = float_multiply(uVar1,0x3f000000);
-    uVar1 = float_add(uVar1,local_14);
-    *(undefined4 *)(param_1 + 0x70) = uVar1;
-    (*((const SwerveTransformableVtbl *)((ISwerveObject *)*(int **)(param_1 + 8))->pvt)->SetTranslation)
-        ((ISwerveObject *)*(int **)(param_1 + 8),(void *)(param_1 + 0x68));
-    local_1c = 0x3f800000;
-    local_18 = 0;
-    local_14 = 0;
-    local_20 = 0;
-    piVar2 = *(int **)(*(int *)(param_1 + 0x1cc) + 8);
-    (*((const SwerveTransformableVtbl *)((ISwerveObject *)piVar2)->pvt)->GetOrientation)
-        ((ISwerveObject *)piVar2,local_30);
-    uVar4 = float_to_double(local_24);
-    if (double_compare_less(uVar4,ZERO_DOUBLE),
-        DOUBLE_LESS(uVar4,ZERO_DOUBLE)) {
-      local_24 = local_24 ^ 0x80000000;
-      local_30[0] = local_30[0] ^ 0x80000000;
-    }
-    local_34 = (int *)0x0;
-    piVar2 = *(int **)(*(int *)(param_1 + 0x1cc) + 8);
-    (*((const SwerveGroupVtbl *)((ISwerveObject *)piVar2)->pvt)->GetChild)
-        ((ISwerveObject *)piVar2,0,(ISwerveObject **)&local_34);
-    if (local_34 != (int *)0x0) {
-      piVar2 = *(int **)(*(int *)(param_1 + 0x1cc) + 8);
-      (*((const SwerveTransformableVtbl *)((ISwerveObject *)piVar2)->pvt)->SetOrientation)
-          ((ISwerveObject *)piVar2,&local_20);
-      (*((const SwerveTransformableVtbl *)((ISwerveObject *)local_34)->pvt)->GetOrientation)
-          ((ISwerveObject *)local_34,&local_20);
-      piVar2 = *(int **)(*(int *)(param_1 + 0x1cc) + 8);
-      (*((const SwerveTransformableVtbl *)((ISwerveObject *)piVar2)->pvt)->SetOrientation)
-          ((ISwerveObject *)piVar2,local_30);
-    }
-    motion_entity_set_heading((MotionEntity *)param_1,local_30[0]);
-    if (local_34 != (int *)0x0) {
-      motion_entity_set_pitch((MotionEntity *)param_1,local_20);
-    }
-  }
-  return;
+  motion_entity_set_heading((MotionEntity *)camera,orientation[0]);
+  if (child != (ISwerveObject *)0x0)
+    motion_entity_set_pitch((MotionEntity *)camera,childOrientation[0]);
 }
 
 /* ==== 0x0011F540  (file offset 0x1F540)  camera_set_perspective ====================================== */
