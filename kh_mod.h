@@ -769,7 +769,7 @@ void enemy_update(Enemy *enemy,int32 now,int32 elapsed);   /* 0x00122954 GUESS: 
 void camera_update(Camera *camera,int32 now,int32 elapsed);   /* 0x00122B90 GUESS: names, see kh_mod.c */
 void combat_region_update(CombatRegion *region,int32 now,int32 elapsed);   /* 0x00122F98 GUESS: name */
 void motion_entity_update(MotionEntity *entity,int32 now,int32 elapsed);   /* 0x0012312C GUESS: name, see kh_mod.c */
-void FUN_00123588(int param_1,int param_2,int param_3);
+void character_update(Character *character,int32 now,int32 elapsed);   /* 0x00123588 GUESS: name, see kh_mod.c */
 void animations_update(Animations *animations,int32 worldTime,int32 elapsed,int32 animate);   /* 0x00123C24 GUESS: names */
 void boss_combat_region_update(BossCombatRegion *region,int32 now,int32 elapsed);   /* 0x00123D7C GUESS: name, see kh_mod.c */
 void level_object_update(LevelObject *object,int32 now,int32 elapsed);   /* 0x0012407C GUESS: name, see kh_mod.c */

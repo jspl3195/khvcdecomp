@@ -795,8 +795,9 @@ typedef struct Character {
     int32    selectedSpell;         /* +0x22c 0-2, or 8 for a random known one (character_on_key) */
     LevelObject *spellEffect;     /* +0x230 GUESS: name; the effect object of the spell cast last
                                      (character_attack) */
-    LevelObject *field_234;       /* +0x234 the level object named by hash 0x2BB0C920 (FUN_00112dbc) */
-    LevelObject *field_238;       /* +0x238 the level object named by hash 0x19DB98DB */
+    LevelObject *targetEffects[2]; /* +0x234 GUESS: name; the level objects named by hash 0x2BB0C920 and
+                                     0x19DB98DB (game_find_object): spell 2 puts one on each target it hits
+                                     (character_update) */
     struct CombatRegion *combatRegion;          /* +0x23c the combat region it is in, or 0 */
     struct BossCombatRegion *bossCombatRegion;  /* +0x240 the boss combat region it is in, or 0 */
     int32    field_244;             /* +0x244 cleared when the action key starts an attack; the tree or ladder
@@ -837,7 +838,8 @@ typedef struct Character {
     int32    channelThreeAnimation; /* +0x2b4 the animation on channel 3, -1 none */
     int32    animations[29];        /* +0x2b8 its animations' indexes, found by user id (character_setup); 9-12
                                      play at speed 2.0, 19, 21 and 27 at 1.5 */
-    uint8  unknown_32c[0x0c];
+    uint32   lastPosition[3];     /* +0x32c GUESS: name; floats (their bits): its position as the last
+                                     update left it (character_update) */
 } Character;                      /* 0x338 bytes */
 
 /* KHApp.pGame (GUESS: names): the game state; it holds the level objects. */

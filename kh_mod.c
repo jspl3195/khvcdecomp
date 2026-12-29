@@ -9432,7 +9432,7 @@ int32 script_run_if_block(int32 context,int32 *index,int32 holds,ScriptCommand *
 /* ==== 0x00110860  (file offset 0x10860)  level_object_run_script ===================================== */
 /* GUESS: name. Runs one of a level object's event scripts (script_run, the binary's tail jump, whose
    result it returns): 0 onInit (level_object_setup, once they are loaded), 1 onEntry and 2 onExit (the
-   collision handler level_object_update_trigger; FUN_00123588), 3 onUIAction (the key handler
+   collision handler level_object_update_trigger; character_update), 3 onUIAction (the key handler
    game_on_key, for Game.actionObject on the Action key or SELECT). The names are the scene node's user
    parameters the scripts are read from (their string_hash). Another `which` runs `which` commands from
    address 0: no caller passes one. */
@@ -11882,7 +11882,7 @@ void enemy_hit_player_if_near(Enemy *enemy,uint32 reach)
 }
 
 /* ==== 0x00114A94  (file offset 0x14A94)  combat_region_hit_enemies =================================== */
-/* GUESS: names. A player attack (FUN_00123588) against a combat region: every enemy takes the hit
+/* GUESS: names. A player attack (character_update) against a combat region: every enemy takes the hit
    (enemy_take_hit, vtable slot +0x14, with `targetNumber`, the damage, the attack's position and the
    player's state; GUESS: `targetNumber` is 0 for an ordinary swing, else the locked target's number). When
    that leaves every enemy defeated and none left to come in the wave, the region shows its message
@@ -11908,7 +11908,7 @@ int32 combat_region_hit_enemies(CombatRegion *region,int32 targetNumber,uint32 d
 
 /* ==== 0x00114B48  (file offset 0x14B48)  boss_combat_region_hit_target =============================== */
 /* GUESS: names (the hitsphere reading too). A player attack against a boss combat region, from the player's
-   attack state 7 (FUN_00123588), with `damage` (a float: the player's Progress +0x530 as a float), the
+   attack state 7 (character_update), with `damage` (a float: the player's Progress +0x530 as a float), the
    attack's position and the player's state (+0x228). It hits the game's current target
    (pGame->character->[0x20c], set by boss_combat_region_update): a hitsphere takes the hit (vtable +8) and the HUD's
    targetHealth is refreshed from the first hitsphere's field_14 (float_to_int, float to integer); the
@@ -13213,8 +13213,8 @@ void character_setup(Character *character,int32 *error)
     (*((const SwerveNodeVtbl *)character->shadow->pvt)->SetPickingEnable)(character->shadow,0);
     character->hasShadow = 1;
   }
-  character->field_234 = game_find_object((Game *)character->app->pGame,WORD_HEXADECIMAL_2BB0C920);
-  character->field_238 = game_find_object((Game *)character->app->pGame,WORD_HEXADECIMAL_19DB98DB);
+  character->targetEffects[0] = game_find_object((Game *)character->app->pGame,WORD_HEXADECIMAL_2BB0C920);
+  character->targetEffects[1] = game_find_object((Game *)character->app->pGame,WORD_HEXADECIMAL_19DB98DB);
   character->field_4c = 1;
   level_object_set_picking((LevelObject *)character,0);
 }
@@ -18321,8 +18321,8 @@ void progress_add_play_time(Progress *progress)
 /* GUESS: name. A routine Ghidra has no function for (it is only reached by app_update's tail jump at
    0x0010eb68, so Ghidra pasted its code there): written from its disassembly (0x0012171c - 0x0012177c).
    While the player's character rides on an object (field_12c, MotionEntity's carrier) the game updates
-   that object (level_object_update), then the character (FUN_00123588) and the camera (camera_update, the
-   binary's tail jump at 0x00121778) when their field_3c is set; now and elapsed are app_update's +0x84
+   that object (level_object_update), then the character (character_update) and the camera (camera_update,
+   the binary's tail jump at 0x00121778) when their field_3c is set; now and elapsed are app_update's +0x84
    and +0x88 (KHApp.gameTime and the frame's elapsed time). Verified against the binary under emulation
    (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
 void game_update_carried_player(Game *game,int32 now,int32 elapsed)
@@ -18332,7 +18332,7 @@ void game_update_carried_player(Game *game,int32 now,int32 elapsed)
     return;
   level_object_update((LevelObject *)game->character->field_12c,now,elapsed);
   if (((LevelObject *)game->character)->field_3c != 0)
-    FUN_00123588((int)game->character,now,elapsed);
+    character_update(game->character,now,elapsed);
   if (((LevelObject *)game->camera)->field_3c != 0)
     camera_update(game->camera,now,elapsed);
 }
@@ -18805,7 +18805,7 @@ void game_update_objects(int param_1,byte *param_2,int param_3)
   uVar12 = 0;
   if (*(int *)(iVar7 + 300) == 0) {
     if (*(int *)(iVar7 + 0x3c) != 0) {
-      FUN_00123588(iVar7,(int)param_2,param_3);
+      character_update((Character *)iVar7,(int32)param_2,param_3);
     }
     uVar12 = *(int *)(*(int *)(param_1 + 0x1f0) + 0x3c) == 0;
     uVar9 = 1;
@@ -19348,294 +19348,213 @@ void motion_entity_update(MotionEntity *entity,int32 now,int32 elapsed)
   }
 }
 
-/* ==== 0x00123588  (file offset 0x23588)  FUN_00123588 ================================================ */
-void FUN_00123588(int param_1,int param_2,int param_3)
+/* ==== 0x00123588  (file offset 0x23588)  character_update ============================================ */
+/* GUESS: names. The player character's update (game_update_objects, and the carried-player update when it
+   rides on an object): motion_entity_update first (its `moving`, a scripted move, read before), then a
+   setCombatRegion without a region (field_284) clears both regions and the targets. A scripted move that
+   shifted it in x or y since lastPosition is taken back and redone against the walls
+   (character_block_move, motion_entity_move_by). Then the key move (character_move_by_keys) is fitted to
+   the ground (character_fit_move, the new movement mode unless -1) and the walls; blocked, it is fitted
+   again with its z restored. The animations (character_update_animations) may change the move: a changed x
+   or y is blocked again, then the move is made. The shadow goes to its x, y at the ground or its z, the
+   lower (SetTranslation, slot +0x4c, while hasShadow), a carried object to field_1e0's world position with
+   its heading (SetOrientation, slot +0x5c), and the mirror object to its position reflected on the flagged
+   axes about mirrorOffset (2 * offset - position) with the heading (negated by the -R flag) plus
+   mirrorAngle, and pitch 180 when -Z. When attackTime runs out: after a spell (field_228 9) spellEffect is
+   hidden, the targetEffects shown, and the state goes back to 7; outside any region it runs targets[0]'s
+   object script 0x14FF65C5 (spells 0 - 2) or 0x25491361; else the keyblade (7) hits at field_1ec's world
+   position, spells 0 and 1 at targetPosition, and spell 2 at up to two targets each with its targetEffects
+   object, until one hits (then the animation 0x22735D97 plays), all with Progress +0x530 as the damage
+   (combat_region_hit_enemies, else boss_combat_region_hit_target); a hit runs the region's script 2 and
+   leaves both regions; the attack then becomes 9 for 2 s. field_224 starts the sequence 0x1812C1C3 of the
+   object 0x21BF9442 (game_find_object, game_start_sequence). Last, field_1d0 and field_1d4 keep the state
+   and mode, and lastPosition the position. Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
+void character_update(Character *character,int32 now,int32 elapsed)
 
 {
-  int iVar1;
-  uint uVar2;
-  int *piVar3;
-  uint uVar4;
-  uint uVar5;
-  int iVar6;
-  code *pcVar7;
-  uint uVar8;
-  int iVar9;
-  int iVar10;
-  int iVar11;
-  undefined1 uVar12;
-  undefined1 uVar13;
-  uint local_40;
-  code *local_3c;
-  uint local_38;
-  undefined4 local_34;
-  undefined4 local_30;
-  uint local_2c;
-  uint local_28;
-  code *local_24;
-  uint local_20;
-  
-  iVar9 = *(int *)(param_1 + 0x150);
-  motion_entity_update((MotionEntity *)param_1,param_2,param_3);
-  local_28 = 0;
-  local_24 = (code *)0x0;
-  local_20 = 0;
-  if (*(int *)(param_1 + 0x284) != 0) {
-    *(undefined4 *)(param_1 + 0x23c) = 0;
-    *(undefined4 *)(param_1 + 0x240) = 0;
-    iVar1 = 0;
-    do {
-      iVar10 = iVar1 * 4;
-      iVar1 = iVar1 + 1;
-      *(undefined4 *)(param_1 + iVar10 + 0x20c) = 0;
-    } while (iVar1 < 3);
-    *(undefined4 *)(param_1 + 0x284) = 0;
+  LevelObject *object = (LevelObject *)character;
+  MotionEntity *entity = (MotionEntity *)character;
+  uint32 move[3];
+  uint32 shadowAt[3];
+  uint32 position[3];
+  int32 moving;
+  int32 mode;
+  int32 attack;
+  int32 hit;
+  uint32 damage;
+  int32 count;
+  int32 i;
+  uint32 x;
+  uint32 y;
+  uint32 z;
+
+  moving = entity->moving;
+  motion_entity_update(entity,now,elapsed);
+  move[0] = 0;
+  move[1] = 0;
+  move[2] = 0;
+  if (character->field_284 != 0) {
+    character->combatRegion = (struct CombatRegion *)0x0;
+    character->bossCombatRegion = (struct BossCombatRegion *)0x0;
+    for (i = 0; i < 3; i++)
+      character->targets[i] = 0;
+    character->field_284 = 0;
   }
-  uVar13 = iVar9 == 0;
-  if (!(bool)uVar13) {
-    float_compare_equal(*(uint *)(param_1 + 0x68),*(uint *)(param_1 + 0x32c));
-    if ((bool)uVar13) {
-      float_compare_equal(*(uint *)(param_1 + 0x6c),*(uint *)(param_1 + 0x330));
-    }
-    if (!(bool)uVar13) {
-      local_28 = float_subtract(*(uint *)(param_1 + 0x68),*(uint *)(param_1 + 0x32c));
-      local_24 = (code *)float_subtract(*(uint *)(param_1 + 0x6c),*(uint *)(param_1 + 0x330));
-      local_20 = float_subtract(*(uint *)(param_1 + 0x70),*(uint *)(param_1 + 0x334));
-      thunk_level_object_set_position((LevelObject *)param_1,*(undefined4 *)(param_1 + 0x32c),
-                                      *(undefined4 *)(param_1 + 0x330),
-                         *(undefined4 *)(param_1 + 0x334));
-      character_block_move((Character *)param_1,(uint32 *)&local_28);
-      motion_entity_move_by((MotionEntity *)param_1,local_28,local_24,local_20,0);
-      local_28 = 0;
-      local_24 = (code *)0x0;
-      local_20 = 0;
-    }
+  if (moving != 0 &&
+      (!(float_compare_equal(object->position[0],character->lastPosition[0]),
+         FLOAT_EQ(object->position[0],character->lastPosition[0])) ||
+       !(float_compare_equal(object->position[1],character->lastPosition[1]),
+         FLOAT_EQ(object->position[1],character->lastPosition[1])))) {
+    move[0] = float_subtract(object->position[0],character->lastPosition[0]);
+    move[1] = float_subtract(object->position[1],character->lastPosition[1]);
+    move[2] = float_subtract(object->position[2],character->lastPosition[2]);
+    thunk_level_object_set_position(object,character->lastPosition[0],character->lastPosition[1],
+                                    character->lastPosition[2]);
+    character_block_move(character,move);
+    motion_entity_move_by(entity,move[0],move[1],move[2],0);
+    move[0] = 0;
+    move[1] = 0;
+    move[2] = 0;
   }
-  character_move_by_keys((Character *)param_1,(uint32 *)&local_28);
-  uVar2 = local_20;
-  iVar9 = character_fit_move((Character *)param_1,(uint32 *)&local_28,(uint32 *)&local_2c);
-  if (iVar9 != -1) {
-    *(int *)(param_1 + 0x1cc) = iVar9;
+  character_move_by_keys(character,move);
+  z = move[2];
+  mode = character_fit_move(character,move,&shadowAt[2]);
+  if (mode != -1)
+    character->field_1cc = mode;
+  if (character_block_move(character,move) != 0) {
+    move[2] = z;
+    mode = character_fit_move(character,move,&shadowAt[2]);
+    if (mode != -1)
+      character->field_1cc = mode;
   }
-  iVar9 = character_block_move((Character *)param_1,(uint32 *)&local_28);
-  uVar13 = iVar9 == 0;
-  uVar12 = true;
-  if (!(bool)uVar13) {
-    local_20 = uVar2;
-    uVar2 = character_fit_move((Character *)param_1,(uint32 *)&local_28,(uint32 *)&local_2c);
-    uVar12 = 0xfffffffe < uVar2;
-    uVar13 = uVar2 == 0xffffffff;
-    if (!(bool)uVar13) {
-      *(uint *)(param_1 + 0x1cc) = uVar2;
-    }
+  x = move[0];
+  y = move[1];
+  character_update_animations(character,move);
+  if (!(float_compare_equal(x,move[0]),FLOAT_EQ(x,move[0])) ||
+      !(float_compare_equal(y,move[1]),FLOAT_EQ(y,move[1])))
+    character_block_move(character,move);
+  motion_entity_move_by(entity,move[0],move[1],move[2],0);
+  shadowAt[0] = object->position[0];
+  shadowAt[1] = object->position[1];
+  if ((float_compare_greater(shadowAt[2],object->position[2]),FLOAT_GT(shadowAt[2],object->position[2])))
+    shadowAt[2] = object->position[2];
+  if (character->shadow != (ISwerveObject *)0x0 && character->hasShadow != 0)
+    (*((const SwerveTransformableVtbl *)character->shadow->pvt)->SetTranslation)
+              (character->shadow,shadowAt);
+  if (character->carried != (LevelObject *)0x0) {
+    node_get_world_position(position,character->app->context,character->field_1e0);
+    thunk_level_object_set_position(character->carried,position[0],position[1],position[2]);
+    (*((const SwerveTransformableVtbl *)character->carried->node->pvt)->SetOrientation)
+              (character->carried->node,&entity->heading);
   }
-  pcVar7 = local_24;
-  uVar2 = local_28;
-  character_update_animations((Character *)param_1,(uint32 *)&local_28);
-  float_compare_equal(uVar2,local_28);
-  if ((bool)uVar13) {
-    float_compare_equal((uint)pcVar7,(uint)local_24);
+  if (character->mirrorObject != (LevelObject *)0x0) {
+    position[0] = object->position[0];
+    position[1] = object->position[1];
+    position[2] = object->position[2];
+    if (character->mirrorFlags[0] != 0)
+      position[0] = float_subtract(float_multiply(character->mirrorOffset[0],0x40000000),position[0]);
+    if (character->mirrorFlags[1] != 0)
+      position[1] = float_subtract(float_multiply(character->mirrorOffset[1],0x40000000),position[1]);
+    if (character->mirrorFlags[2] != 0)
+      position[2] = float_subtract(float_multiply(character->mirrorOffset[2],0x40000000),position[2]);
+    thunk_level_object_set_position(character->mirrorObject,position[0],position[1],position[2]);
+    x = motion_entity_get_heading(entity);
+    if (character->mirrorFlags[3] != 0)
+      x = x ^ 0x80000000;
+    motion_entity_set_heading((MotionEntity *)character->mirrorObject,float_add(x,character->mirrorAngle));
+    if (character->mirrorFlags[2] != 0)
+      motion_entity_set_pitch((MotionEntity *)character->mirrorObject,FLOAT_180);
   }
-  if (!(bool)uVar13) {
-    character_block_move((Character *)param_1,(uint32 *)&local_28);
-  }
-  pcVar7 = local_24;
-  motion_entity_move_by((MotionEntity *)param_1,local_28,local_24,local_20,0);
-  local_34 = *(undefined4 *)(param_1 + 0x68);
-  local_30 = *(undefined4 *)(param_1 + 0x6c);
-  float_compare_greater(local_2c,*(uint *)(param_1 + 0x70));
-  if ((bool)uVar12 && !(bool)uVar13) {
-    local_2c = *(uint *)(param_1 + 0x70);
-  }
-  piVar3 = *(int **)(param_1 + 0x1f0);
-  if (piVar3 != (int *)0x0) {
-    iVar9 = *(int *)(param_1 + 500);
-  }
-  if (piVar3 != (int *)0x0 && iVar9 != 0) {
-    pcVar7 = (code *)((const SwerveTransformableVtbl *)((ISwerveObject *)piVar3)->pvt)->SetTranslation;
-    /* Ghidra had dropped the arguments; restored from the disassembly (r1 = &local_34, 0x0012376c) */
-    (*pcVar7)(piVar3,&local_34);
-  }
-  if (((Character *)param_1)->carried != (LevelObject *)0x0) {
-    node_get_world_position((uint32 *)&local_40,(AppContext *)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                            (ISwerveObject *)*(int **)(param_1 + 0x1e0));
-    thunk_level_object_set_position((LevelObject *)((Character *)param_1)->carried,local_40,local_3c,
-                                    local_38);
-    piVar3 = (int *)((Character *)param_1)->carried->node;
-    pcVar7 = (code *)((const SwerveTransformableVtbl *)((ISwerveObject *)piVar3)->pvt)->SetOrientation;
-    (*pcVar7)(piVar3,param_1 + 0x140);
-  }
-  iVar9 = *(int *)(param_1 + 0x250);
-  if (iVar9 != 0) {
-    local_40 = *(uint *)(param_1 + 0x68);
-    local_3c = *(code **)(param_1 + 0x6c);
-    local_38 = *(uint *)(param_1 + 0x70);
-    if (*(int *)(param_1 + 0x264) != 0) {
-      uVar2 = float_multiply(*(uint *)(param_1 + 0x254),0x40000000);
-      local_40 = float_subtract(uVar2,local_40);
-    }
-    if (*(int *)(param_1 + 0x268) != 0) {
-      uVar2 = float_multiply(*(uint *)(param_1 + 600),0x40000000);
-      local_3c = (code *)float_subtract(uVar2,(uint)local_3c);
-    }
-    if (*(int *)(param_1 + 0x26c) != 0) {
-      uVar2 = float_multiply(*(uint *)(param_1 + 0x25c),0x40000000);
-      local_38 = float_subtract(uVar2,local_38);
-    }
-    pcVar7 = local_3c;
-    thunk_level_object_set_position((LevelObject *)iVar9,local_40,local_3c,local_38);
-    uVar2 = motion_entity_get_heading((MotionEntity *)param_1);
-    if (*(int *)(param_1 + 0x270) != 0) {
-      uVar2 = uVar2 ^ 0x80000000;
-    }
-    uVar2 = float_add(uVar2,*(uint *)(param_1 + 0x260));
-    motion_entity_set_heading((MotionEntity *)*(int *)(param_1 + 0x250),uVar2);
-    if (*(int *)(param_1 + 0x26c) != 0) {
-      motion_entity_set_pitch((MotionEntity *)*(int *)(param_1 + 0x250),FLOAT_180);
-    }
-  }
-  if (*(int *)(param_1 + 0x2a0) < 1) goto LAB_00123ba8;
-  iVar9 = *(int *)(param_1 + 0x2a0) - param_3;
-  *(int *)(param_1 + 0x2a0) = iVar9;
-  if (0 < iVar9) goto LAB_00123ba8;
-  uVar2 = *(uint *)(param_1 + 0x228);
-  if (uVar2 == 9) {
-    if (*(int *)(param_1 + 0x230) != 0) {
-      level_object_set_visible((LevelObject *)*(int *)(param_1 + 0x230),0);
-    }
-    iVar9 = 0;
-    do {
-      iVar1 = *(int *)(param_1 + iVar9 * 4 + 0x234);
-      if (iVar1 != 0) {
-        level_object_set_visible((LevelObject *)iVar1,1);
-      }
-      iVar9 = iVar9 + 1;
-    } while (iVar9 < 2);
-    *(undefined4 *)(param_1 + 0x228) = 7;
-    *(undefined4 *)(param_1 + 0x2a0) = 0;
-    goto LAB_00123ba8;
-  }
-  iVar1 = *(int *)(param_1 + 0x23c);
-  if (iVar1 == 0) {
-    iVar9 = *(int *)(param_1 + 0x240);
-  }
-  if (iVar1 == 0 && iVar9 == 0) {
-    if (*(int *)(param_1 + 0x20c) != 0) {
-      if (uVar2 < 3) {
-        pcVar7 = WORD_HEXADECIMAL_14FF65C5;
-      }
-      if (uVar2 >= 3) {
-        pcVar7 = WORD_HEXADECIMAL_25491361;
-      }
-      app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x84))->context,
-                   *(undefined4 *)(*(int *)(param_1 + 0x20c) + 0xc),(uint)pcVar7);
-    }
-    goto LAB_00123ba8;
-  }
-  iVar9 = 0;
-  if (uVar2 == 7) {
-    node_get_world_position((uint32 *)&local_40,(AppContext *)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                            (ISwerveObject *)*(int **)(param_1 + 0x1ec));
-    iVar1 = *(int *)(param_1 + 0x23c);
-    uVar2 = *(uint *)(*(int *)(*(int *)(param_1 + 0x84) + 0xa8) + 0x530);
-    if (iVar1 == 0) {
-      uVar4 = int_to_float(uVar2);
-      uVar2 = *(uint *)(param_1 + 0x228);
-      iVar9 = *(int *)(param_1 + 0x240);
-      uVar5 = local_40;
-      pcVar7 = local_3c;
-      uVar8 = local_38;
-LAB_00123a24:
-      iVar9 = boss_combat_region_hit_target((BossCombatRegion *)iVar9,0,uVar4,uVar5,(uint32)pcVar7,uVar8,uVar2);
-    }
-    else {
-      uVar4 = int_to_float(uVar2);
-      uVar2 = *(uint *)(param_1 + 0x228);
-      uVar5 = local_40;
-      pcVar7 = local_3c;
-      uVar8 = local_38;
-LAB_001239fc:
-      iVar9 = combat_region_hit_enemies((CombatRegion *)iVar1,0,uVar4,uVar5,(uint32)pcVar7,uVar8,uVar2);
-    }
-LAB_00123b40:
-    if (iVar9 != 0) {
-      iVar9 = *(int *)(param_1 + 0x23c);
-      if (iVar9 == 0) {
-        iVar9 = *(int *)(param_1 + 0x240);
-      }
-      level_object_run_script((LevelObject *)iVar9,2);
-      *(undefined4 *)(param_1 + 0x23c) = 0;
-      *(undefined4 *)(param_1 + 0x240) = 0;
-    }
-  }
-  else {
-    if (uVar2 < 2) {
-      uVar5 = *(uint *)(*(int *)(*(int *)(param_1 + 0x84) + 0xa8) + 0x530);
-      if (iVar1 == 0) {
-        uVar4 = int_to_float(uVar5);
-        pcVar7 = *(code **)(param_1 + 0x21c);
-        uVar8 = *(uint *)(param_1 + 0x220);
-        iVar9 = *(int *)(param_1 + 0x240);
-        uVar5 = *(uint *)(param_1 + 0x218);
-        goto LAB_00123a24;
-      }
-      uVar4 = int_to_float(uVar5);
-      pcVar7 = *(code **)(param_1 + 0x21c);
-      uVar8 = *(uint *)(param_1 + 0x220);
-      uVar5 = *(uint *)(param_1 + 0x218);
-      goto LAB_001239fc;
-    }
-    if (uVar2 == 2) {
-      iVar10 = 0;
-      iVar1 = 0;
-      do {
-        iVar6 = *(int *)(param_1 + iVar1 * 4 + 0x20c);
-        iVar11 = 0;
-        if (iVar6 != 0) {
-          iVar11 = iVar10 + -2;
+  if (character->attackTime > 0) {
+    character->attackTime = character->attackTime - elapsed;
+    if (character->attackTime <= 0) {
+      attack = character->field_228;
+      if (attack == 9) {
+        if (character->spellEffect != (LevelObject *)0x0)
+          level_object_set_visible(character->spellEffect,0);
+        for (i = 0; i < 2; i++) {
+          if (character->targetEffects[i] != (LevelObject *)0x0)
+            level_object_set_visible(character->targetEffects[i],1);
         }
-        if (((iVar11 < 0 != (iVar6 != 0 && SUBTRACT_OVERFLOWS(iVar10,2))) &&
-            (iVar11 = param_1 + iVar10 * 4, *(int *)(iVar11 + 0x234) != 0)) && (iVar9 == 0)) {
-          level_object_get_position((uint32 *)&local_40,(LevelObject *)iVar6);
-          level_object_set_visible((LevelObject *)*(int *)(iVar11 + 0x234),1);
-          thunk_level_object_set_position((LevelObject *)*(int *)(iVar11 + 0x234),local_40,local_3c,
-                                          local_38);
-          iVar9 = *(int *)(param_1 + 0x23c);
-          uVar2 = *(uint *)(*(int *)(*(int *)(param_1 + 0x84) + 0xa8) + 0x530);
-          if (iVar9 == 0) {
-            uVar2 = int_to_float(uVar2);
-            iVar9 = boss_combat_region_hit_target(*(BossCombatRegion **)(param_1 + 0x240),iVar1,uVar2,local_40,(uint32)local_3c,local_38,
-                                 *(undefined4 *)(param_1 + 0x228));
-          }
-          else {
-            uVar2 = int_to_float(uVar2);
-            iVar9 = combat_region_hit_enemies((CombatRegion *)iVar9,iVar1,uVar2,local_40,(uint32)local_3c,local_38,
-                                  *(undefined4 *)(param_1 + 0x228));
-          }
-          iVar10 = iVar10 + 1;
+        character->field_228 = 7;
+        character->attackTime = 0;
+      }
+      else if (character->combatRegion == (struct CombatRegion *)0x0 &&
+               character->bossCombatRegion == (struct BossCombatRegion *)0x0) {
+        if (character->targets[0] != 0)
+          app_context_run_object_script(character->app->context,
+                                        ((LevelObject *)character->targets[0])->nameId,
+                                        (attack == 0 || attack == 1 || attack == 2) ?
+                                        WORD_HEXADECIMAL_14FF65C5 : WORD_HEXADECIMAL_25491361);
+      }
+      else {
+        hit = 0;
+        if (attack == 7) {
+          node_get_world_position(position,character->app->context,character->field_1ec);
+          damage = int_to_float(character->app->progress->levelRewardTwoCount);
+          if (character->combatRegion != (struct CombatRegion *)0x0)
+            hit = combat_region_hit_enemies(character->combatRegion,0,damage,position[0],position[1],position[2],
+                                            character->field_228);
+          else
+            hit = boss_combat_region_hit_target(character->bossCombatRegion,0,damage,position[0],position[1],
+                                                position[2],character->field_228);
         }
-        iVar1 = iVar1 + 1;
-      } while (iVar1 < 3);
-      iVar1 = animations_find((Animations *)*(int *)(*(int *)(param_1 + 0x84) + 0x9c),WORD_HEXADECIMAL_22735D97);
-      animations_play((Animations *)*(int *)(*(int *)(param_1 + 0x84) + 0x9c),iVar1,0);
-      goto LAB_00123b40;
+        else if (attack == 0 || attack == 1) {
+          damage = int_to_float(character->app->progress->levelRewardTwoCount);
+          if (character->combatRegion != (struct CombatRegion *)0x0)
+            hit = combat_region_hit_enemies(character->combatRegion,0,damage,character->targetPosition[0],
+                                            character->targetPosition[1],character->targetPosition[2],attack);
+          else
+            hit = boss_combat_region_hit_target(character->bossCombatRegion,0,damage,
+                                                character->targetPosition[0],character->targetPosition[1],
+                                                character->targetPosition[2],attack);
+        }
+        else if (attack == 2) {
+          count = 0;
+          for (i = 0; i < 3; i++) {
+            if (character->targets[i] != 0 && count < 2 &&
+                character->targetEffects[count] != (LevelObject *)0x0 && hit == 0) {
+              level_object_get_position(position,(LevelObject *)character->targets[i]);
+              level_object_set_visible(character->targetEffects[count],1);
+              thunk_level_object_set_position(character->targetEffects[count],position[0],position[1],
+                                              position[2]);
+              damage = int_to_float(character->app->progress->levelRewardTwoCount);
+              if (character->combatRegion != (struct CombatRegion *)0x0)
+                hit = combat_region_hit_enemies(character->combatRegion,i,damage,position[0],position[1],
+                                                position[2],character->field_228);
+              else
+                hit = boss_combat_region_hit_target(character->bossCombatRegion,i,damage,position[0],
+                                                    position[1],position[2],character->field_228);
+              count++;
+            }
+          }
+          animations_play(character->app->animations,
+                          animations_find(character->app->animations,WORD_HEXADECIMAL_22735D97),0);
+        }
+        if (hit != 0) {
+          level_object_run_script(character->combatRegion != (struct CombatRegion *)0x0 ?
+                                  (LevelObject *)character->combatRegion :
+                                  (LevelObject *)character->bossCombatRegion,2);
+          character->combatRegion = (struct CombatRegion *)0x0;
+          character->bossCombatRegion = (struct BossCombatRegion *)0x0;
+        }
+        character->field_228 = 9;
+        character->attackTime = 2000;
+      }
     }
   }
-  *(undefined4 *)(param_1 + 0x228) = 9;
-  *(undefined4 *)(param_1 + 0x2a0) = 2000;
-LAB_00123ba8:
-  if (*(int *)(param_1 + 0x224) != 0) {
-    iVar9 = (int32)game_find_object((Game *)((KHApp *)*(int *)(param_1 + 0x84))->pGame,WORD_HEXADECIMAL_21BF9442);
-    game_start_sequence((Game *)*(int *)(*(int *)(param_1 + 0x84) + 0xa4),
-                        (ISwerveObject *)*(int *)(iVar9 + 8),WORD_HEXADECIMAL_1812C1C3);
-    *(undefined4 *)(param_1 + 0x224) = 0;
+  if (character->field_224 != 0) {
+    game_start_sequence((Game *)character->app->pGame,
+                        game_find_object((Game *)character->app->pGame,WORD_HEXADECIMAL_21BF9442)->node,
+                        WORD_HEXADECIMAL_1812C1C3);
+    character->field_224 = 0;
   }
-  *(undefined4 *)(param_1 + 0x1d0) = *(undefined4 *)(param_1 + 0x1c8);
-  *(undefined4 *)(param_1 + 0x1d4) = *(undefined4 *)(param_1 + 0x1cc);
-  *(undefined4 *)(param_1 + 0x32c) = *(undefined4 *)(param_1 + 0x68);
-  *(undefined4 *)(param_1 + 0x330) = *(undefined4 *)(param_1 + 0x6c);
-  *(undefined4 *)(param_1 + 0x334) = *(undefined4 *)(param_1 + 0x70);
-  return;
+  character->field_1d0 = character->state;
+  character->field_1d4 = character->field_1cc;
+  character->lastPosition[0] = object->position[0];
+  character->lastPosition[1] = object->position[1];
+  character->lastPosition[2] = object->position[2];
 }
 
 /* ==== 0x00123C24  (file offset 0x23C24)  animations_update =========================================== */
