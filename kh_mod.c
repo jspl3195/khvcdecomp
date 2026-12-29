@@ -426,7 +426,7 @@ float64 math_acos(float64 x)
    to y[0] + y[1] and n, and by n mod 4: the cosine kernel (0), minus the sine kernel math_kernel_sin (1),
    minus the cosine kernel (2), the sine kernel (3), of y. The 0 case and |x| <= pi/4 share the
    kernel's call (0x00100814). The range tests are the binary's two-step compares, written as single
-   ones. Called by float_cos (cosf) and FUN_0011abc4. Verified under emulation
+   ones. Called by float_cos (cosf) and enemy_lunge. Verified under emulation
    (research_notes/soft_float_test, double_reference.py, kind d, with errno). */
 float64 math_cos(float64 x)
 
@@ -470,7 +470,7 @@ float64 math_cos(float64 x)
    reduces x to y[0] + y[1] and n, and by n mod 4: the sine kernel with the tail (0), the cosine kernel
    math_kernel_cos (1), minus the sine kernel (2), minus the cosine kernel (3), of y. The 0 case and |x| <=
    pi/4 share the kernel's call (0x00100980). The range tests are the binary's two-step compares,
-   written as single ones. Called by float_sin (sinf) and FUN_0011abc4. Verified under emulation
+   written as single ones. Called by float_sin (sinf) and enemy_lunge. Verified under emulation
    (research_notes/soft_float_test, double_reference.py, kind d, with errno). */
 float64 math_sin(float64 x)
 
@@ -7009,11 +7009,11 @@ void enemy_destroy(Enemy *enemy,int32 freeIt)
 
 
 /* ==== 0x0010C73C  (file offset 0x0C73C)  camera_destroy ============================================== */
-/* GUESS: name (not yet rewritten). The camera's destructor (kind 3; the game's teardown, for
-   Game.camera): releases its two Swerve objects (+0x1c8, the pitch node's grandchild, a Camera
-   (FUN_0011f8ac makes it the World's active camera: JSR-184 1.1, World.setActiveCamera), and +0x204, the
-   RayIntersection (class 0x15) its set-up FUN_00117d30 creates), then the MotionEntity part
-   (motion_entity_destroy with 0) and the camera itself when `param_2` is set. */
+/* GUESS: name (not yet rewritten). The camera's destructor (kind 3; the game's teardown, for Game.camera):
+   releases its two Swerve objects (+0x1c8, the pitch node's grandchild, a Camera (game_activate_camera
+   makes it the World's active camera: JSR-184 1.1, World.setActiveCamera), and +0x204, the RayIntersection
+   (class 0x15) its set-up FUN_00117d30 creates), then the MotionEntity part (motion_entity_destroy with 0)
+   and the camera itself when `param_2` is set. */
 void camera_destroy(int param_1,int param_2)
 
 {
@@ -8776,9 +8776,9 @@ void FUN_0010ea64(int param_1)
 }
 
 /* ==== 0x0010EB74  (file offset 0x0EB74)  FUN_0010eb74 ================================================ */
-/* GUESS: what it does, in part (not yet rewritten). Switches on the enemy type (+0x104); for type 1, 500 ms
-   in state 0x66 (+0x138, +0x160) end with FUN_0011f7d4(enemy, 0), the region's attack token given back
-   (combat_region_release_attack_token) and animation +0x178 looping. */
+/* GUESS: what it does, in part (not yet rewritten). Switches on the enemy type (+0x104); for type 1, 500
+   ms in state 0x66 (+0x138, +0x160) end with enemy_swap_model(enemy, 0), the region's attack token given
+   back (combat_region_release_attack_token) and animation +0x178 looping. */
 undefined4 FUN_0010eb74(int param_1)
 
 {
@@ -8808,7 +8808,7 @@ undefined4 FUN_0010eb74(int param_1)
       if (param_2 < *(int *)(param_1 + 0x160)) {
         return 0;
       }
-      FUN_0011f7d4(param_1,0);
+      enemy_swap_model((Enemy *)param_1,0);
       combat_region_release_attack_token(*(CombatRegion **)(param_1 + 0x40));
       animations_play((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),*(undefined4 *)(param_1 + 0x178)
                    ,1);
@@ -10664,7 +10664,7 @@ int32 script_command_run(ScriptCommand *command)
     player->mirrorFlags[3] = command->flag[3];
     break;
   case 0x35:   /* setMovingCamera */
-    FUN_0011f8ac((int)game);
+    game_activate_camera(game);
     break;
   case 0x36:   /* setPosition: x, y (NULL keeps them), z (NULL keeps it, TERRAIN the ground) */
     if (command->object == (LevelObject *)0x0)
@@ -10717,7 +10717,7 @@ int32 script_command_run(ScriptCommand *command)
     }
     break;
   case 0x3e:   /* setStaticCamera */
-    FUN_0011ffc0((undefined4 *)game,command->number[0]);
+    game_set_static_camera(game,command->number[0]);
     break;
   case 0x3f:   /* setTerrainLevel: the ground at an object's height, or none */
     if (command->object == (LevelObject *)0x0)
@@ -15575,97 +15575,70 @@ void character_freeze_held_keys(Character *character)
     character->actionHeld = 2;
 }
 
-/* ==== 0x0011ABC4  (file offset 0x1ABC4)  FUN_0011abc4 ================================================ */
-undefined8 FUN_0011abc4(int param_1,int param_2)
+/* ==== 0x0011ABC4  (file offset 0x1ABC4)  enemy_lunge ================================================= */
+/* GUESS: names. An enemy's lunge, its action sequence actionSteps[4], run once per update until it returns
+   1 (by FUN_0011e250, the type 1 enemy). Step 0x65: from its model's position (lungeStart) it aims 2 units
+   along its heading + 90 degrees (math_cos, math_sin; the binary's 0.0175 for pi / 180), a speed of 2 /
+   800 per ms kept in walk[]; when the player's point (enemy_get_player_point) is under 1 unit from where
+   it would end, the speed is zeroed (walk - walk). It plays animations[2] and waits 200 ms (step 0xcd),
+   then moves for 800 ms from lungeStart (step 0x66, level_object_set_position), then goes back to 0x65 and
+   returns 1; otherwise it returns 0. Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
+int32 enemy_lunge(Enemy *enemy,int32 now)
 
 {
-  float64 dVar1;   /* the double whose low word is uVar1 */
-  float64 dVar5;   /* the double whose low word is uVar5 */
-  uint uVar1;
-  undefined4 uVar2;
-  int iVar3;
-  int iVar4;
-  uint uVar5;
-  uint uVar6;
-  undefined1 uVar7;
-  uint local_30;
-  uint local_2c;
-  undefined8 uVar8;
-  
-  uVar6 = 0;
-  uVar1 = *(uint *)(param_1 + 0x148);
-  uVar7 = 100 < uVar1;
-  local_30 = param_2;
-  if (uVar1 == 0x65) {
-    level_object_get_position((uint32 *)((undefined4 *)(param_1 + 400)),(LevelObject *)*(int *)(param_1 + 0x20));
-    enemy_get_player_point((uint32 *)&local_30,(Enemy *)param_1);
-    uVar1 = motion_entity_get_heading((MotionEntity *)*(int *)(param_1 + 0x20));
-    uVar1 = float_add(uVar1,FLOAT_90);
-    dVar1 = float_to_double(uVar1);
-    uVar1 = dVar1.low;
-    dVar1 = double_multiply(dVar1,DOUBLE_0_POINT_0175);   /* to radians (GUESS: pi / 180 as 0.0175) */
-    uVar1 = dVar1.low;
-    dVar5 = math_cos(dVar1);
-    uVar5 = dVar5.low;
-    dVar5 = double_multiply(dVar5,TWO_DOUBLE);
-    uVar5 = dVar5.low;
-    dVar5 = double_divide(dVar5,DOUBLE_800);
-    uVar5 = dVar5.low;
-    uVar5 = double_to_float(dVar5);
-    *(uint *)(param_1 + 0xb4) = uVar5;
-    dVar1 = math_sin(dVar1);
-    uVar1 = dVar1.low;
-    dVar1 = double_multiply(dVar1,TWO_DOUBLE);
-    uVar1 = dVar1.low;
-    dVar1 = double_divide(dVar1,DOUBLE_800);
-    uVar1 = dVar1.low;
-    uVar1 = double_to_float(dVar1);
-    *(uint *)(param_1 + 0xb8) = uVar1;
-    uVar5 = float_add(*(uint *)(param_1 + 400),uVar5);
-    uVar5 = float_reverse_subtract(uVar5,local_30);
-    uVar1 = float_add(*(uint *)(param_1 + 0x194),uVar1);
-    uVar1 = float_reverse_subtract(uVar1,local_2c);
-    uVar5 = float_multiply(uVar5,uVar5);
-    uVar1 = float_multiply(uVar1,uVar1);
-    uVar1 = float_add(uVar1,uVar5);
-    float_compare_less(uVar1,0x3f800000);
-    if (!(bool)uVar7) {
-      uVar1 = float_subtract(*(uint *)(param_1 + 0xb4),*(uint *)(param_1 + 0xb4));
-      *(uint *)(param_1 + 0xb4) = uVar1;
-      uVar1 = float_subtract(*(uint *)(param_1 + 0xb8),*(uint *)(param_1 + 0xb8));
-      *(uint *)(param_1 + 0xb8) = uVar1;
+  int32 done = 0;
+  uint32 target[3];
+  uint32 heading;
+  float64 angle;
+  uint32 speedX;
+  uint32 speedY;
+  uint32 dx;
+  uint32 dy;
+  uint32 distance;
+  uint32 elapsed;
+  uint32 x;
+  uint32 y;
+
+  if (enemy->actionSteps[4] == 0x65) {
+    level_object_get_position(enemy->lungeStart,(LevelObject *)enemy->field_20);
+    enemy_get_player_point(target,enemy);
+    heading = motion_entity_get_heading((MotionEntity *)enemy->field_20);
+    angle = double_multiply(float_to_double(float_add(heading,FLOAT_90)),DOUBLE_0_POINT_0175);
+    speedX = double_to_float(double_divide(double_multiply(math_cos(angle),TWO_DOUBLE),DOUBLE_800));
+    enemy->walk[0] = speedX;
+    speedY = double_to_float(double_divide(double_multiply(math_sin(angle),TWO_DOUBLE),DOUBLE_800));
+    enemy->walk[1] = speedY;
+    dx = float_reverse_subtract(float_add(enemy->lungeStart[0],speedX),target[0]);
+    dy = float_reverse_subtract(float_add(enemy->lungeStart[1],speedY),target[1]);
+    dx = float_multiply(dx,dx);
+    dy = float_multiply(dy,dy);
+    distance = float_add(dy,dx);
+    if ((float_compare_less(distance,0x3f800000),FLOAT_LT(distance,0x3f800000))) {   /* 1.0f */
+      enemy->walk[0] = float_subtract(enemy->walk[0],enemy->walk[0]);
+      enemy->walk[1] = float_subtract(enemy->walk[1],enemy->walk[1]);
     }
-    enemy_play_animation((Enemy *)param_1,*(int *)(param_1 + 0x4c),0);
-    *(int *)(param_1 + 0x15c) = param_2 + 200;
-    uVar2 = 0xcd;
+    enemy_play_animation(enemy,enemy->animations[2],0);
+    enemy->lungeUntil = now + 200;
+    enemy->actionSteps[4] = 0xcd;
   }
-  else {
-    if (uVar1 == 0x66) {
-      iVar3 = *(int *)(param_1 + 0x15c);
-      iVar4 = iVar3;
-      if (iVar3 <= param_2) {
-        iVar4 = 0x65;
-        *(undefined4 *)(param_1 + 0x148) = 0x65;
-      }
-      uVar6 = (uint)(iVar3 <= param_2);
-      if (param_2 < iVar3) {
-        uVar1 = int_to_float(800 - (iVar4 - param_2));
-        uVar5 = float_multiply(*(uint *)(param_1 + 0xb8),uVar1);
-        uVar5 = float_add(uVar5,*(uint *)(param_1 + 0x194));
-        uVar1 = float_multiply(*(uint *)(param_1 + 0xb4),uVar1);
-        uVar1 = float_add(uVar1,*(uint *)(param_1 + 400));
-        level_object_set_position((LevelObject *)*(int *)(param_1 + 0x20),uVar1,uVar5,
-                                  *(undefined4 *)(param_1 + 0x198));
-      }
-      goto LAB_0011adac;
+  else if (enemy->actionSteps[4] == 0x66) {
+    if (enemy->lungeUntil <= now) {
+      enemy->actionSteps[4] = 0x65;
+      done = 1;
     }
-    if ((uVar1 != 0xcd) || (param_2 < *(int *)(param_1 + 0x15c))) goto LAB_0011adac;
-    *(int *)(param_1 + 0x15c) = param_2 + 800;
-    uVar2 = 0x66;
+    else {
+      elapsed = int_to_float(800 - (enemy->lungeUntil - now));
+      y = float_add(float_multiply(enemy->walk[1],elapsed),enemy->lungeStart[1]);
+      x = float_add(float_multiply(enemy->walk[0],elapsed),enemy->lungeStart[0]);
+      level_object_set_position((LevelObject *)enemy->field_20,x,y,enemy->lungeStart[2]);
+    }
   }
-  *(undefined4 *)(param_1 + 0x148) = uVar2;
-LAB_0011adac:
-  return MAKE_WORDS(uVar8,local_30,uVar6);
+  else if (enemy->actionSteps[4] == 0xcd && enemy->lungeUntil <= now) {
+    enemy->lungeUntil = now + 800;
+    enemy->actionSteps[4] = 0x66;
+  }
+  return done;
 }
 
 /* ==== 0x0011ADD0  (file offset 0x1ADD0)  character_lift ============================================== */
@@ -17890,7 +17863,6 @@ undefined4 FUN_0011e250(int param_1,int param_2)
 {
   int iVar1;
   undefined4 uVar2;
-  undefined8 uVar3;
   
   uVar2 = 0;
   switch(*(undefined4 *)(param_1 + 0x104)) {
@@ -17898,8 +17870,8 @@ undefined4 FUN_0011e250(int param_1,int param_2)
     return 0;
   case 1:
     if (*(int *)(param_1 + 0x150) == 0x65) {
-      uVar3 = FUN_0011abc4(param_1,param_2);
-      if ((int)uVar3.low == 0) {
+      iVar1 = enemy_lunge((Enemy *)param_1,param_2);
+      if (iVar1 == 0) {
         return 0;
       }
       *(undefined4 *)(param_1 + 0x150) = 0xc9;
@@ -18245,10 +18217,10 @@ int32 settings_save(Progress *progress,const char *name)
 }
 
 /* ==== 0x0011EC28  (file offset 0x1EC28)  FUN_0011ec28 ================================================ */
-/* GUESS: what it does (not yet rewritten). For an enemy of type 1 in state 0x65 (+0x13c): when it gets
-   its region's attack token (combat_region_take_attack_token), FUN_0011f7d4(enemy, 1), a turn towards
-   the player's level object (+0x20; motion_entity_start_turn at speed 1.0), animation +0x17c, then 500 ms
-   in state 0x66 (+0x164) before 0x65 again. */
+/* GUESS: what it does (not yet rewritten). For an enemy of type 1 in state 0x65 (+0x13c): when it gets its
+   region's attack token (combat_region_take_attack_token), enemy_swap_model(enemy, 1), a turn towards the
+   player's level object (+0x20; motion_entity_start_turn at speed 1.0), animation +0x17c, then 500 ms in
+   state 0x66 (+0x164) before 0x65 again. */
 undefined4 FUN_0011ec28(int param_1,int param_2)
 
 {
@@ -18266,7 +18238,7 @@ undefined4 FUN_0011ec28(int param_1,int param_2)
       if (iVar1 == 0) {
         return 0;
       }
-      FUN_0011f7d4(param_1,1);
+      enemy_swap_model((Enemy *)param_1,1);
       enemy_get_player_point((uint32 *)&local_1c,(Enemy *)param_1);
       level_object_get_position((uint32 *)&local_28,(LevelObject *)*(undefined4 *)(param_1 + 0x20));
       uVar2 = direction_to(((KHApp *)*(int *)(param_1 + 0x74))->context,local_1c,local_18,
@@ -18655,61 +18627,60 @@ void camera_move_focus(Camera *camera,uint32 x,uint32 y,uint32 z,int32 elapsed)
 }
 
 
-/* ==== 0x0011F7D4  (file offset 0x1F7D4)  FUN_0011f7d4 ================================================ */
-void FUN_0011f7d4(int param_1,int param_2)
+/* ==== 0x0011F7D4  (file offset 0x1F7D4)  enemy_swap_model ============================================ */
+/* GUESS: names. A type 1 enemy changes models: with `attacking` 1 (FUN_0011ec28, on taking its region's
+   attack token) from field_28 to field_24, with 0 (FUN_0010eb74, giving it back) from field_24 to
+   field_28; nothing unless field_20, its current model, is the one it leaves. The two swap positions
+   (level_object_get_position, thunk_level_object_set_position), the new one turns by the old one's heading
+   minus its own (wrap_angle; motion_entity_start_turn at speed 1.0), the old one is hidden and the new one
+   shown (level_object_set_visible), and field_20 becomes the new one. Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void enemy_swap_model(Enemy *enemy,int32 attacking)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  int iVar3;
-  undefined4 local_2c;
-  undefined4 local_28;
-  undefined4 uStack_24;
-  undefined4 uStack_20;
-  undefined4 local_1c;
-  undefined4 uStack_18;
-  undefined4 uStack_14;
-  
-  if (param_2 == 1) {
-    iVar3 = *(int *)(param_1 + 0x28);
-    if (*(int *)(param_1 + 0x20) != iVar3) {
+  LevelObject *from;
+  LevelObject *to;
+  uint32 fromPosition[3];
+  uint32 toPosition[3];
+  uint32 turn;
+
+  if (attacking == 1) {
+    from = (LevelObject *)enemy->field_28;
+    if ((LevelObject *)enemy->field_20 != from)
       return;
-    }
-    uVar2 = *(undefined4 *)(param_1 + 0x24);
+    to = (LevelObject *)enemy->field_24;
   }
   else {
-    iVar3 = *(int *)(param_1 + 0x24);
-    if (*(int *)(param_1 + 0x20) != iVar3) {
+    from = (LevelObject *)enemy->field_24;
+    if ((LevelObject *)enemy->field_20 != from)
       return;
-    }
-    uVar2 = *(undefined4 *)(param_1 + 0x28);
+    to = (LevelObject *)enemy->field_28;
   }
-  level_object_get_position((uint32 *)&local_1c,(LevelObject *)iVar3);
-  level_object_get_position((uint32 *)&local_28,(LevelObject *)uVar2);
-  thunk_level_object_set_position((LevelObject *)iVar3,local_28,uStack_24,uStack_20);
-  thunk_level_object_set_position((LevelObject *)uVar2,local_1c,uStack_18,uStack_14);
-  local_2c = motion_entity_get_heading((MotionEntity *)iVar3);
-  uVar1 = motion_entity_get_heading((MotionEntity *)uVar2);
-  local_2c = float_reverse_subtract(uVar1,local_2c);
-  wrap_angle((undefined4)((KHApp *)*(int *)(param_1 + 0x74))->context,(uint32 *)&local_2c);
-  motion_entity_start_turn((MotionEntity *)uVar2,local_2c,0x3f800000);
-  level_object_set_visible((LevelObject *)iVar3,0);
-  level_object_set_visible((LevelObject *)uVar2,1);
-  *(undefined4 *)(param_1 + 0x20) = uVar2;
-  return;
+  level_object_get_position(fromPosition,from);
+  level_object_get_position(toPosition,to);
+  thunk_level_object_set_position(from,toPosition[0],toPosition[1],toPosition[2]);
+  thunk_level_object_set_position(to,fromPosition[0],fromPosition[1],fromPosition[2]);
+  turn = motion_entity_get_heading((MotionEntity *)from);
+  turn = float_reverse_subtract(motion_entity_get_heading((MotionEntity *)to),turn);
+  wrap_angle((int32)enemy->app->context,&turn);
+  motion_entity_start_turn((MotionEntity *)to,turn,0x3f800000);   /* 1.0f */
+  level_object_set_visible(from,0);
+  level_object_set_visible(to,1);
+  enemy->field_20 = (int32)to;
 }
 
-/* ==== 0x0011F8AC  (file offset 0x1F8AC)  FUN_0011f8ac ================================================ */
-void FUN_0011f8ac(int param_1)
+/* ==== 0x0011F8AC  (file offset 0x1F8AC)  game_activate_camera ======================================== */
+/* GUESS: name. The script's setMovingCamera: the camera's Swerve camera (Camera.field_1c8) becomes the
+   World's active one (KHApp.pObj6c, slot +0xc8, JSR-184 1.1, World.setActiveCamera), then the screen is
+   bound again (app_context_bind_screen; the binary's tail jump at 0x0011f8dc). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void game_activate_camera(Game *game)
 
 {
-  int *piVar4;
-  
-  piVar4 = *(int **)(*(int *)(param_1 + 0x214) + 0x6c);
-  (*((const SwerveWorldVtbl *)((ISwerveObject *)piVar4)->pvt)->SetActiveCamera)
-      ((ISwerveObject *)piVar4,(void *)(*(undefined4 *)(*(int *)(param_1 + 0x1f0) + 0x1c8)));
-  app_context_bind_screen(((KHApp *)*(int *)(param_1 + 0x214))->context);
-  return;
+  ISwerveObject *world = game->app->pObj6c;
+
+  (*((const SwerveWorldVtbl *)world->pvt)->SetActiveCamera)(world,(void *)game->camera->field_1c8);
+  app_context_bind_screen(game->app->context);
 }
 
 /* ==== 0x0011F8E0  (file offset 0x1F8E0)  FUN_0011f8e0 ================================================ */
@@ -19050,28 +19021,26 @@ void progress_set_status(Progress *progress,const char *name,int32 flag)
 }
 
 
-/* ==== 0x0011FFC0  (file offset 0x1FFC0)  FUN_0011ffc0 ================================================ */
-void FUN_0011ffc0(undefined4 *param_1,undefined4 param_2)
+/* ==== 0x0011FFC0  (file offset 0x1FFC0)  game_set_static_camera ====================================== */
+/* GUESS: name. The script's setStaticCamera: the object with user id `userId` in the game's scene
+   (Game.root; JSR-184 1.1, Object3D.find), when there is one, becomes the World's active camera
+   (KHApp.pObj6c, slot +0xc8, JSR-184 1.1, World.setActiveCamera) and is released; then the screen is bound
+   again (app_context_bind_screen). The moving camera's counterpart is game_activate_camera. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
+   the same. */
+void game_set_static_camera(Game *game,int32 userId)
 
 {
-  undefined4 param_3;
-  /* not parameters: param_3. kh.mod reads r2 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  code *pcVar1;
-  int *local_c;
-  
-  local_c = (int *)0x0;
-  pcVar1 = (code *)((const SwerveObject3DVtbl *)((ISwerveObject *)*param_1)->pvt)->Find;
-  (*pcVar1)((int *)*param_1,param_2,&local_c,pcVar1,param_3);
-  if (local_c != (int *)0x0) {
-    /* Ghidra had dropped arguments; restored from the disassembly (r1 = local_c, 0x00120010) */
-    (*((const SwerveWorldVtbl *)((ISwerveObject *)*(int **)(param_1[0x85] + 0x6c))->pvt)->SetActiveCamera)
-        ((ISwerveObject *)*(int **)(param_1[0x85] + 0x6c),local_c);
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)local_c)->pvt->Release)((ISwerveObject *)local_c);
+  ISwerveObject *camera = (ISwerveObject *)0x0;
+  ISwerveObject *world;
+
+  (*((const SwerveObject3DVtbl *)game->root->pvt)->Find)(game->root,userId,&camera);
+  if (camera != (ISwerveObject *)0x0) {
+    world = game->app->pObj6c;
+    (*((const SwerveWorldVtbl *)world->pvt)->SetActiveCamera)(world,camera);
+    (*camera->pvt->Release)(camera);
   }
-  app_context_bind_screen(((KHApp *)param_1[0x85])->context);
-  return;
+  app_context_bind_screen(game->app->context);
 }
 
 /* ==== 0x00120024  (file offset 0x20024)  enemy_set_target ============================================ */

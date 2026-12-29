@@ -1394,7 +1394,9 @@ typedef struct Enemy {
                                      enemy_spawn puts it back there when field_278 is set */
     uint32 health;                /* +0x03c a float (its bits); > 0 alive, shown in the health bar */
     struct CombatRegion *region; /* +0x040 the region that created it */
-    uint8  unknown_44[0x1c];
+    int32    animations[6];         /* +0x044 GUESS: names; its animations' indexes (animations_find,
+                                     enemy_setup_type); [2] the lunge's (enemy_lunge) */
+    uint8  unknown_5c[0x04];
     int32    field_60;              /* +0x060 */
     int32    field_64;              /* +0x064 */
     int32    field_68;              /* +0x068 */
@@ -1451,7 +1453,12 @@ typedef struct Enemy {
     uint8  unknown_134[0x04];
     int32    actionSteps[8];        /* +0x138 the step of each of its action sequences: 0x65 first, 0x66 next
                                      (+0x138 used by FUN_0010eb74, +0x13c by FUN_0011ec28); GUESS: names */
-    uint8  unknown_158[0x44];
+    uint8  unknown_158[0x04];
+    int32    lungeUntil;            /* +0x15c GUESS: names (enemy_lunge); the time (ms) its step
+                                     ends */
+    uint8  unknown_160[0x30];
+    uint32   lungeStart[3];       /* +0x190 floats (their bits): its model's position when the lunge
+                                     starts */
     int32  (*field_19c)(struct Enemy *enemy, int32 now);   /* +0x19c alive, mode 2 and field_130 == 0:
                                      between its turns (GUESS: the waiting behaviour) */
     int32  (*field_1a0)(struct Enemy *enemy, int32 now);   /* +0x1a0 alive, otherwise: during its turn

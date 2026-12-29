@@ -659,7 +659,7 @@ void character_on_key(Character *character,int32 key);   /* 0x0011A4D8 GUESS: na
 void intro_on_key(Intro *intro,int32 key);   /* 0x0011A7DC GUESS: name */
 void character_on_key_release(Character *character,int32 key);   /* 0x0011AAD0 GUESS: name */
 void character_freeze_held_keys(Character *character);   /* 0x0011AB60 GUESS: name */
-undefined8 FUN_0011abc4(int param_1,int param_2);
+int32 enemy_lunge(Enemy *enemy,int32 now);   /* 0x0011ABC4 GUESS: name, see kh_mod.c */
 int32 character_lift(Character *character,LevelObject *object);   /* 0x0011ADD0 GUESS: name, see kh_mod.c */
 ISwerveObject * app_context_add_object(AppContext *context,const char *name,ISwerveObject *group,int32 addAnimations,int32 duplicate);   /* 0x0011AE04 GUESS: name, see kh_mod.c */
 void level_object_load_clipart(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5, undefined4 *param_6);   /* 0x0011B044 GUESS: name, see kh_mod.c */
@@ -723,8 +723,8 @@ void camera_set_perspective(AppContext *context,uint32 fovy,uint32 aspect,uint32
 void combat_region_enemies_enter_mode_1(CombatRegion *region);   /* 0x0011F630 GUESS: name, see kh_mod.c */
 void character_set_control_direction(Character *character,int32 direction);   /* 0x0011F66C GUESS: name */
 void camera_move_focus(Camera *camera,uint32 x,uint32 y,uint32 z,int32 elapsed);   /* 0x0011F680 GUESS: name, see kh_mod.c */
-void FUN_0011f7d4(int param_1,int param_2);
-void FUN_0011f8ac(int param_1);
+void enemy_swap_model(Enemy *enemy,int32 attacking);   /* 0x0011F7D4 GUESS: name, see kh_mod.c */
+void game_activate_camera(Game *game);   /* 0x0011F8AC GUESS: name, see kh_mod.c */
 void FUN_0011f8e0(int param_1,uint param_2);
 void level_object_set_picking(LevelObject *object,int32 enable);   /* 0x0011FC80 GUESS: name, see kh_mod.c */
 int32 animations_set_position(Animations *animations,int32 index,int32 position);   /* 0x0011FCC4 GUESS: name */
@@ -734,7 +734,7 @@ void animations_set_priority(Animations *animations,int32 index,uint8 priority);
 int32 progress_set_record(Progress *progress,const char *name,int32 best,int32 downloaded);   /* 0x0011FDDC GUESS: name, see kh_mod.c */
 void animations_set_speed(Animations *animations,int32 index,uint32 speed);   /* 0x0011FED8 GUESS: name */
 void progress_set_status(Progress *progress,const char *name,int32 flag);   /* 0x0011FEF4 GUESS: name, see kh_mod.c */
-void FUN_0011ffc0(undefined4 *param_1,undefined4 param_2);
+void game_set_static_camera(Game *game,int32 userId);   /* 0x0011FFC0 GUESS: name, see kh_mod.c */
 void enemy_set_target(Enemy *enemy,int32 how);   /* 0x00120024 GUESS: names */
 void progress_set_user_id(Progress *progress,const char *userId);   /* 0x001200AC GUESS: name, see kh_mod.c */
 void progress_set_variable(Progress *progress,const char *name,int32 value);   /* 0x00120120 GUESS: name, see kh_mod.c */
@@ -1342,7 +1342,7 @@ uint32 float_multiply(uint32 a,uint32 b);   /* 0x001269CC GUESS: name, see kh_mo
 #define WORD_HEXADECIMAL_38D1B717 0x38D1B717   /* was DAT_0011a2f0 (word at 0x0011A2F0); value 0x38D1B717 (953267991) */
 #define WORD_HEXADECIMAL_FFFE5718 0xFFFE5718   /* was DAT_0011aa64 (word at 0x0011AA64); value 0xFFFE5718 (-108776) */
 #define DOUBLE_0_POINT_0175_LOW_WORD  0x1EB851EC   /* was DAT_0011adb8 (word at 0x0011ADB8): the
-                                                    low word of the double 0.0175, FUN_0011abc4's
+                                                    low word of the double 0.0175, enemy_lunge's
                                                     degrees to radians */
 #define DOUBLE_0_POINT_0175_HIGH_WORD 0x3F91EB85   /* was DAT_0011adbc (word at 0x0011ADBC): its high word
                                                     (not a float, though the bits read as 1.14) */
