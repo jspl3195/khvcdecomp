@@ -10392,8 +10392,8 @@ int32 script_command_run(ScriptCommand *command)
       app->progress->spells[2] = command->number[0] != 0;
     break;
   case 0xe:   /* fade */
-    FUN_0011295c((undefined4 *)game,(int *)command->value[0],(int *)command->value[1],
-                 (int *)command->number[0],command->number[1]);
+    game_fade((Game *)game,(uint32)command->value[0],(uint32)command->value[1],
+                 (uint32)command->number[0],command->number[1]);
     break;
   case 0xf:   /* fireProjectile: from the object, at the target or at an offset from the object */
     if (command->object == (LevelObject *)0x0)
@@ -11125,60 +11125,49 @@ void kh_OnAppStop(KHApp *pMe)
   return;
 }
 
-/* ==== 0x0011295C  (file offset 0x1295C)  FUN_0011295c ================================================ */
-undefined8
-FUN_0011295c(undefined4 *param_1,int *param_2,int *param_3,int *param_4,undefined4 param_5)
+/* ==== 0x0011295C  (file offset 0x1295C)  game_fade =================================================== */
+/* GUESS: names. Starts a fade (the script's fade command): the fade plane's alpha factor goes from `from`
+   to `to` (floats) over `time` ms, a step of (to - from) / time per ms (game_update_objects moves it on).
+   The material of the root's mesh with user id 0x2BAC0EE7 (its appearance 0) takes `color` as its emissive
+   colour (JSR-184 1.1, Material.setColor, EMISSIVE 0x1000; swvMaterial_SetColor 0x01033b4c), and the fade
+   plane (Game.fadePlane) is drawn (JSR-184 1.1, Node.setRenderingEnable) at alpha `from`
+   (Node.setAlphaFactor). The mesh, appearance and material found are released again. Returns r0 as kh.mod
+   leaves it (its pop takes r0 back from the stack): the game. Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 game_fade(Game *game,uint32 from,uint32 to,uint32 color,int32 time)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  int *piVar3;
-  int *local_24;
-  int *local_20;
-  int *local_1c;
-  undefined8 uVar4;
-  
-  param_1[0x84] = param_2;
-  param_1[0x8d] = param_3;
-  param_1[0x8c] = param_5;
-  local_24 = param_2;
-  local_20 = param_3;
-  local_1c = param_4;
-  uVar1 = float_subtract(param_3,(uint)param_2);
-  uVar2 = int_to_float(param_5);
-  uVar1 = float_reverse_divide(uVar2,uVar1);
-  param_1[0x8e] = uVar1;
-  local_1c = (int *)0x0;
-  (*((const SwerveObject3DVtbl *)((ISwerveObject *)*param_1)->pvt)->Find)
-      ((ISwerveObject *)*param_1,WORD_HEXADECIMAL_2BAC0EE7,(ISwerveObject **)&local_1c);
-  if (local_1c != (int *)0x0) {
-    local_20 = (int *)0x0;
-    (*((const SwerveMeshVtbl *)((ISwerveObject *)local_1c)->pvt)->GetAppearance)
-        ((ISwerveObject *)local_1c,0,&local_20);
-    if (local_20 != (int *)0x0) {
-      local_24 = (int *)0x0;
-      (*((const SwerveAppearanceVtbl *)((ISwerveObject *)local_20)->pvt)->GetMaterial)
-          ((ISwerveObject *)local_20,&local_24);
-      if (local_24 != (int *)0x0) {
-        (*((const SwerveMaterialVtbl *)((ISwerveObject *)local_24)->pvt)->SetColor)
-            ((ISwerveObject *)local_24,0x1000,(uint32)param_4);
-        /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-        (*((ISwerveObject *)local_24)->pvt->Release)((ISwerveObject *)local_24);
+  ISwerveObject *mesh;
+  ISwerveObject *appearance;
+  ISwerveObject *material;
+  uint32 change;
+
+  game->fadeAlpha = from;
+  game->fadeTarget = to;
+  game->fadeTime = time;
+  change = float_subtract(to,from);
+  game->fadeStep = float_reverse_divide(int_to_float(time),change);
+  mesh = (ISwerveObject *)0x0;
+  (*((const SwerveObject3DVtbl *)game->root->pvt)->Find)(game->root,WORD_HEXADECIMAL_2BAC0EE7,&mesh);
+  if (mesh != (ISwerveObject *)0x0) {
+    appearance = (ISwerveObject *)0x0;
+    (*((const SwerveMeshVtbl *)mesh->pvt)->GetAppearance)(mesh,0,&appearance);
+    if (appearance != (ISwerveObject *)0x0) {
+      material = (ISwerveObject *)0x0;
+      (*((const SwerveAppearanceVtbl *)appearance->pvt)->GetMaterial)(appearance,&material);
+      if (material != (ISwerveObject *)0x0) {
+        (*((const SwerveMaterialVtbl *)material->pvt)->SetColor)(material,0x1000,color);
+        (*material->pvt->Release)(material);
       }
-      /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-      (*((ISwerveObject *)local_20)->pvt->Release)((ISwerveObject *)local_20);
+      (*appearance->pvt->Release)(appearance);
     }
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)local_1c)->pvt->Release)((ISwerveObject *)local_1c);
+    (*mesh->pvt->Release)(mesh);
   }
-  piVar3 = (int *)param_1[0x8b];
-  if (piVar3 != (int *)0x0) {
-    (*((const SwerveNodeVtbl *)((ISwerveObject *)piVar3)->pvt)->SetRenderingEnable)
-        ((ISwerveObject *)piVar3,1);
-    (*((const SwerveNodeVtbl *)((ISwerveObject *)param_1[0x8b])->pvt)->SetAlphaFactor)
-        ((ISwerveObject *)param_1[0x8b],(uint32)param_2);
+  if (game->fadePlane != (ISwerveObject *)0x0) {
+    (*((const SwerveNodeVtbl *)game->fadePlane->pvt)->SetRenderingEnable)(game->fadePlane,1);
+    (*((const SwerveNodeVtbl *)game->fadePlane->pvt)->SetAlphaFactor)(game->fadePlane,from);
   }
-  return MAKE_WORDS(uVar4,local_24,param_1);
+  return (int32)game;
 }
 
 /* ==== 0x00112A98  (file offset 0x12A98)  progress_file_exists ======================================== */

@@ -794,9 +794,16 @@ typedef struct Game {
     int32    terrainLevelSet;       /* +0x204 script setTerrainLevel: 1 with a level, 0 without */
     uint32   terrainLevel;          /* +0x208 a float (its bits): that level's height */
     int32    field_20c;             /* +0x20c set to 1 by a script addUIText with flag 1 */
-    uint8  unknown_210[0x04];
+    uint32   fadeAlpha;           /* +0x210 GUESS: names (the fade: game_fade); a float (its bits): the
+                                     fade plane's alpha factor now */
     struct KHApp *app;            /* +0x214 */
-} Game;
+    int32    field_218[5];        /* +0x218 cleared at creation */
+    ISwerveObject *fadePlane;     /* +0x22c the root's node with user id 0x334C8936, drawn only while a
+                                     fade runs (picking and rendering disabled at creation) */
+    int32    fadeTime;            /* +0x230 ms the fade has left */
+    uint32   fadeTarget;          /* +0x234 a float (its bits): the alpha factor the fade ends at */
+    uint32   fadeStep;            /* +0x238 a float (its bits): the alpha factor's change per ms */
+} Game;                           /* 0x23c bytes */
 
 /* ---- The Swerve object classes' vtables (the ISwerveObject pvt of each class; slots 0-2, AddRef,
  * Release and QueryInterface, are the shared ISwerveObjectVtbl). Each slot is listed with the swv21brew

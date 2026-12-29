@@ -573,7 +573,7 @@ int32 script_run_if_block(int32 context,int32 *index,int32 holds,ScriptCommand *
 int32 level_object_run_script(LevelObject *object,int32 which);   /* 0x00110860 GUESS: name, see kh_mod.c */
 int32 script_run(int32 context,int32 count,ScriptCommand **commands);   /* 0x001108AC GUESS: name, see kh_mod.c */
 int32 script_command_run(ScriptCommand *command);   /* 0x00110924 GUESS: name, see kh_mod.c */
-undefined8 FUN_0011295c(undefined4 *param_1,int *param_2,int *param_3,int *param_4,undefined4 param_5);
+int32 game_fade(Game *game,uint32 from,uint32 to,uint32 color,int32 time);   /* 0x0011295C GUESS: name, see kh_mod.c */
 bool progress_file_exists(int param_1,undefined4 param_2,int param_3);   /* 0x00112A98 GUESS: name, see kh_mod.c */
 void intro_find_animations(Intro *intro);   /* 0x00112B4C GUESS: name, see kh_mod.c */
 int32 item_drops_find_free_slot(ItemDrops *drops);   /* 0x00112C18 GUESS: name */
