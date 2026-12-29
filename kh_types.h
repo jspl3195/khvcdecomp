@@ -575,8 +575,8 @@ typedef struct LevelObject {
     ISwerveObject *field_10;      /* +0x010 a second node, 0 at creation; its picking follows node's
                                      (level_object_set_picking) */
     char    *clipart;               /* +0x014 GUESS: name; 0 at creation; the name of its clipart (script
-                                     loadClipart, or the first word of its node's user data, FUN_00118910),
-                                     loaded by level_object_load_clipart */
+                                     loadClipart, or the first word of its node's user data,
+                                     level_object_setup), loaded by level_object_load_clipart */
     ISwerveObject *clipartNode;   /* +0x018 GUESS: name; its clipart's scene (level_object_load_clipart),
                                      unloaded by level_object_unload_clipart; 0 at creation */
     int32    clipartLoaded;         /* +0x01c GUESS: name; 0 at creation, 1 once level_object_load_clipart
@@ -584,7 +584,10 @@ typedef struct LevelObject {
     int32    field_20;              /* +0x020 level_object_destroy passes it and field_24 to
                                      level_object_unload_clipart (dropAnimations, destroyChildren) */
     int32    field_24;              /* +0x024 */
-    uint8  unknown_028[0x08];
+    int32    field_28;              /* +0x028 level_object_load_clipart's `duplicate`
+                                     (level_object_setup) */
+    int32    field_2c;              /* +0x02c level_object_load_clipart's `optional`
+                                     (level_object_setup) */
     int32    field_30;              /* +0x030 0 at creation */
     int32    scriptsEnabled;        /* +0x034 GUESS: name; 1 at creation; its trigger runs its onEntry /
                                      onExit scripts only while set (setScriptOn / setScriptOff,
@@ -599,13 +602,14 @@ typedef struct LevelObject {
     int32    field_4c;              /* +0x04c 0 at creation */
     int32    field_50;              /* +0x050 0 at creation */
     int32    hasTriggerScripts;     /* +0x054 GUESS: name; 0 at creation; set when it has an onEntry or
-                                     onExit script (FUN_00118910): game_update_objects runs its trigger */
+                                     onExit script (level_object_setup): game_update_objects runs its
+                                     trigger */
     int32    playerInside;          /* +0x058 GUESS: name; 0 at creation; the player has entered it
                                      (level_object_update_trigger) */
     int32    visible;               /* +0x05c GUESS: name; its node's rendering flag, as last asked
                                      (level_object_is_visible) */
     int32    needsFacing;           /* +0x060 GUESS: name; 0 at creation; set with facingAngle by its
-                                     node's user parameter 0x32CA0CC6 (FUN_00118910) */
+                                     node's user parameter 0x32CA0CC6 (level_object_setup) */
     uint32   facingAngle;           /* +0x064 a float (its bits), degrees: the player enters only facing it
                                      within +-facingAngle, and leaves when turning beyond it */
     uint32 position[3];           /* +0x068 floats (their bits): x, y, z (level_object_get_position); z is
@@ -613,7 +617,7 @@ typedef struct LevelObject {
     uint32   previousPosition[3]; /* +0x074 GUESS: name; floats (their bits): position before the last
                                      update (level_object_update) */
     uint32 radius;                /* +0x080 a float (its bits): the first scene shape's radius, or 0
-                                     (FUN_00118910) */
+                                     (level_object_setup) */
     struct KHApp *app;            /* +0x084 GetAppInstance() at creation */
     int32    updateTime;            /* +0x088 GUESS: names; the last update's now and elapsed (ms) */
     int32    updateElapsed;         /* +0x08c */
@@ -624,7 +628,7 @@ typedef struct LevelObject {
     CollisionShape *shapes[2];    /* +0x0e4 the shapes its node's user parameter 0x2101870D lists */
     int32    shapeCount;            /* +0x0ec 0 at creation */
     struct ScriptCommand **scripts[4]; /* +0x0f0 its event scripts (level_object_run_script), parsed by
-                                     FUN_00118910 from its node's user parameters: onInit, onEntry,
+                                     level_object_setup from its node's user parameters: onInit, onEntry,
                                      onExit and onUIAction (their string_hash 0x3310A2A1, 0x0B090BAC,
                                      0x08E8548D, 0x19631267); 0 at creation */
     int32    scriptLengths[4];     /* +0x100 their numbers of commands */
@@ -1399,8 +1403,8 @@ struct CombatRegion;
 
 /* The items an combat region's enemies drop (100 bytes, FUN_0010b014; GUESS: names): 10 slots, each an
  * item on the ground for a limited time. A slot is free when its timeLeft is 0
- * (item_drops_find_free_slot). item_drops_spawn drops items into free slots; FUN_001226e8 counts the times
- * down and gives the reward when the player picks one up. */
+ * (item_drops_find_free_slot). item_drops_spawn drops items into free slots; item_drops_update counts the
+ * times down and gives the reward when the player picks one up. */
 typedef struct ItemDrops {
     struct KHApp *app;            /* +0x00 GetAppInstance() at creation */
     int32    entities[10];          /* +0x04 the item shown in each slot: the objects "ball1" - "ball10" */
@@ -1513,7 +1517,9 @@ typedef struct Enemy {
                                      ends */
     int32    actionUntil[2];        /* +0x160 GUESS: names; the time (ms) the step of actionSteps[0] / [1]
                                      ends (enemy_end_attack) */
-    uint8  unknown_168[0x0c];
+    uint8  unknown_168[0x08];
+    int32    effectUntil;           /* +0x170 GUESS: name; the time (ms) its hurt animation ends
+                                     (enemy_hurt_step) */
     int32    dyingUntil;            /* +0x174 GUESS: name; the time (ms) the effect of a dying enemy ends
                                      (enemy_dying_step, types other than 1) */
     int32    actionAnimations[3];   /* +0x178 animations of its action sequences (enemy_setup_type): [0]
@@ -1556,7 +1562,7 @@ typedef struct CombatRegion {
     struct KHApp *app;            /* +0x084 */
     uint8  unknown_88[0x88];
     int32    active;                /* +0x110 0 at creation; GUESS: the player is in its area */
-    ItemDrops *itemDrops;         /* +0x114 its item drops (FUN_0010b014; updated by FUN_001226e8) */
+    ItemDrops *itemDrops;         /* +0x114 its item drops (FUN_0010b014; updated by item_drops_update) */
     uint32 enemyMaximumHealth;    /* +0x118 a float (its bits); level data, default 5.0 */
     uint32 field_11c;             /* +0x11c a float (its bits); level data, default 1.0: the damage its
                                      enemies' hits deal (enemy_hit_player_if_near) */
@@ -1583,11 +1589,11 @@ typedef struct CombatRegion {
 
 /* ---- Boss combat regions (GUESS: the hitsphere reading and the function names) ---------------------
  * A "BossCombatRegion" level object (kind 5; boss_combat_region_setup starts with the base setup
- * FUN_00118910, as combat_region_setup does), whose boss is a set of hitspheres: scene entities named in
- * the level data, each with a radius. Every frame (FUN_00123d7c) the nearest hitsphere whose radius
- * holds the player (a 3D distance, FUN_00113820) becomes the game's current target, and a player attack
- * hits it (boss_combat_region_hit_target). The first hitsphere's field_14 is shown in the HUD (GUESS:
- * the boss's health). */
+ * level_object_setup, as combat_region_setup does), whose boss is a set of hitspheres: scene entities
+ * named in the level data, each with a radius. Every frame (FUN_00123d7c) the nearest hitsphere whose
+ * radius holds the player (a 3D distance, FUN_00113820) becomes the game's current target, and a player
+ * attack hits it (boss_combat_region_hit_target). The first hitsphere's field_14 is shown in the HUD
+ * (GUESS: the boss's health). */
 struct BossCombatRegion;
 
 /* The hitsphere class's vtable (VTABLE_00101650 in kh_mod.h; GUESS: names). */
@@ -1662,7 +1668,7 @@ typedef struct BossCombatRegion {
     struct KHApp *app;            /* +0x084 */
     uint8  unknown_88[0x88];
     int32    active;                /* +0x110 0 at creation; GUESS: the player is in its area (FUN_00123d7c) */
-    ItemDrops *itemDrops;         /* +0x114 its item drops (updated by FUN_001226e8) */
+    ItemDrops *itemDrops;         /* +0x114 its item drops (updated by item_drops_update) */
     struct LevelObject **markers; /* +0x118 GUESS: name; the level objects named in its level data (one per
                                      line; markerCount of them): the boss aims at a visible one
                                      (boss_combat_region_pick_marker) */

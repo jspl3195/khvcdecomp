@@ -9609,7 +9609,7 @@ int32 script_run_if_block(int32 context,int32 *index,int32 holds,ScriptCommand *
 
 /* ==== 0x00110860  (file offset 0x10860)  level_object_run_script ===================================== */
 /* GUESS: name. Runs one of a level object's event scripts (script_run, the binary's tail jump, whose
-   result it returns): 0 onInit (FUN_00118910, once they are loaded), 1 onEntry and 2 onExit (the
+   result it returns): 0 onInit (level_object_setup, once they are loaded), 1 onEntry and 2 onExit (the
    collision handler level_object_update_trigger; FUN_00123588), 3 onUIAction (the key handler
    game_on_key, for Game.actionObject on the Action key or SELECT). The names are the scene node's user
    parameters the scripts are read from (their string_hash). Another `which` runs `which` commands from
@@ -9893,8 +9893,8 @@ int32 script_command_run(ScriptCommand *command)
   case 0x14:   /* loadClipart: loads the object's clipart once */
     if (command->object != (LevelObject *)0x0 && command->object->clipart == (char *)0x0) {
       string_replace((AppContext *)context,command->text,&command->object->clipart);
-      level_object_load_clipart((int)command->object,command->flag[0],command->flag[1],command->flag[2],
-                   command->flag[3],(undefined4 *)&app->nErr);
+      level_object_load_clipart(command->object,command->flag[0],command->flag[1],command->flag[2],
+                                command->flag[3],&app->nErr);
     }
     break;
   case 0x15:   /* loadScene: replaces the level's second scene */
@@ -10720,9 +10720,9 @@ Hitsphere * boss_combat_region_find_hitsphere(BossCombatRegion *region,int32 ent
 
 /* ==== 0x00112CDC  (file offset 0x12CDC)  game_collect_collision_shapes =============================== */
 /* GUESS: name. Collects the collision shapes of a level object's scene `node` into `shapes`
-   (game_add_collision_shapes from depth 0) and returns how many there are. Called by FUN_00118910 with
-   LevelObject.sceneShapes. Verified against the binary under emulation (unicorn, callees stubbed): 3,000
-   cases with the others of its round, the same. */
+   (game_add_collision_shapes from depth 0) and returns how many there are. Called by level_object_setup
+   with LevelObject.sceneShapes. Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases with the others of its round, the same. */
 int32 game_collect_collision_shapes(Game *game,ISwerveObject *node,CollisionShape **shapes)
 
 {
@@ -11087,7 +11087,7 @@ void enemy_get_player_point(uint32 *point,Enemy *enemy)
 /* ==== 0x001135B8  (file offset 0x135B8)  animations_get_duration ===================================== */
 /* GUESS: name. The duration of animation `index` (Animations.durations: its controller's longest
    keyframe sequence), or 0 for a negative index or a free slot. Callers add it to the current time to
-   wait for the animation to end (FUN_0010d7c4, FUN_0012059c, FUN_00121c6c). */
+   wait for the animation to end (FUN_0010d7c4, enemy_hurt_step, FUN_00121c6c). */
 int32 animations_get_duration(Animations *animations,int32 index)
 
 {
@@ -13262,7 +13262,7 @@ void combat_region_setup(CombatRegion *region,int32 context)
   int32 type;
   int32 i;
 
-  FUN_00118910((int32)region,context);
+  level_object_setup((LevelObject *)region,(int32 *)context);
   if (node_has_tag(region->app->context,region->node,STRING_SOLDIER) != 0)
     type = 3;
   else if (node_has_tag(region->app->context,region->node,STRING_FLYINGSOLDIER) != 0)
@@ -13308,12 +13308,12 @@ void combat_region_setup(CombatRegion *region,int32 context)
 }
 
 /* ==== 0x001180C4  (file offset 0x180C4)  motion_entity_setup ========================================= */
-/* GUESS: name (not yet rewritten). The MotionEntity's set-up from its scene node (kind 1, and the start
-   of the character's and the camera's): pitchNode is its node's first child as a Group (QueryInterface 9,
-   SWV_GROUP), the orientations cleared, the stored pitch and heading applied
-   (motion_entity_pitch_by, motion_entity_turn), the LevelObject set-up (FUN_00118910), then its speeds
-   from its node's user parameter 0x3488ACED (one value per line, divided by 1000: per ms), kept twice
-   (speeds and speedsCopy), and more level data (0x1DED5D32 into +0x118 / +0x11c, divided by 1000). */
+/* GUESS: name (not yet rewritten). The MotionEntity's set-up from its scene node (kind 1, and the start of
+   the character's and the camera's): pitchNode is its node's first child as a Group (QueryInterface 9,
+   SWV_GROUP), the orientations cleared, the stored pitch and heading applied (motion_entity_pitch_by,
+   motion_entity_turn), the LevelObject set-up (level_object_setup), then its speeds from its node's user
+   parameter 0x3488ACED (one value per line, divided by 1000: per ms), kept twice (speeds and speedsCopy),
+   and more level data (0x1DED5D32 into +0x118 / +0x11c, divided by 1000). */
 undefined8 motion_entity_setup(int param_1,uint param_2)
 
 {
@@ -13360,7 +13360,7 @@ undefined8 motion_entity_setup(int param_1,uint param_2)
       ((ISwerveObject *)*(int **)(param_1 + 8),(void *)(param_1 + 0x140));
   motion_entity_pitch_by((MotionEntity *)param_1,*(undefined4 *)(param_1 + 0x120));
   motion_entity_turn((MotionEntity *)param_1,*(undefined4 *)(param_1 + 0x124));
-  FUN_00118910(param_1,param_2);
+  level_object_setup((LevelObject *)param_1,(int32 *)param_2);
   local_20 = 0;
   user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
                             (ISwerveObject *)*(int **)(param_1 + 8),WORD_HEXADECIMAL_3488ACED,
@@ -13512,7 +13512,7 @@ void boss_combat_region_setup(int param_1,undefined4 param_2)
   int local_1c;
   
   local_1c = param_4;
-  FUN_00118910(param_1,param_2);
+  level_object_setup((LevelObject *)param_1,(int32 *)param_2);
   local_1c = 0;
   user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
                             (ISwerveObject *)*(undefined4 *)(param_1 + 8),
@@ -13582,210 +13582,143 @@ void boss_combat_region_setup(int param_1,undefined4 param_2)
   return;
 }
 
-/* ==== 0x00118910  (file offset 0x18910)  FUN_00118910 ================================================ */
-void FUN_00118910(int param_1,undefined4 param_2)
+/* ==== 0x00118910  (file offset 0x18910)  level_object_setup ========================================== */
+/* GUESS: names. A level object's set-up from its scene node (game_setup_objects for kind 0, and the
+   set-ups of the MotionEntity, the combat region and the boss region): field_30 is set, the position and
+   previousPosition are its node's world position (node_get_world_position), then its user parameters
+   (their texts, user_parameter_get_text_2; each text is freed): 0x178BD97D: words split at " "
+   (string_split): its clipart's name (clipart, string_replace), then "1" or not for field_20 - field_2c
+   (level_object_load_clipart's flags; the words freed); 0x18FC8335: the name of its second node, field_10
+   (string_hash; the World's Find, JSR-184 1.1, Object3D.find); 0x3310A2A1, 0x0B090BAC, 0x08E8548D,
+   0x19631267: its onInit, onEntry, onExit and onUIAction scripts (script_parse_lines into scripts[0] -
+   [3], their lengths); onEntry and onExit set hasTriggerScripts; 0x2101870D: lines (split at "\r\n"), one
+   collision shape each in shapes (collision_shape_create, collision_shape_setup; the binary frees the text
+   again, already 0, per line); 0x32CA0CC6: needsFacing and facingAngle (string_to_float). Then the shapes
+   of its scene (game_collect_collision_shapes into sceneShapes): none clears field_38, some set field_48
+   and make the first one's radius its radius (else 0). With a clipart name it loads it
+   (level_object_load_clipart, which sets *error). Last its tags (node_has_tag): "Moving" field_40, "Align"
+   field_44, "NonTerrain" field_4c, "TerrainOnly" field_50; it reads and sets its visibility
+   (level_object_is_visible, level_object_set_visible) and runs its onInit script (level_object_run_script
+   0). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void level_object_setup(LevelObject *object,int32 *error)
 
 {
-  undefined4 param_3;
-  int param_4;
-  /* not parameters: param_3, param_4. kh.mod reads r2 / r3 only on paths where it was already written, or as a
-     leftover (no caller sets them); Ghidra listed them as inputs */
-  int iVar1;
-  undefined4 *p;
-  uint uVar2;
-  int iVar3;
-  undefined4 uVar4;
-  int *piVar5;
-  void *p_00;
-  int iVar6;
-  int iVar7;
-  int local_28;
-  
-  *(undefined4 *)(param_1 + 0x30) = 1;
-  local_28 = param_4;
-  node_get_world_position((uint32 *)(param_1 + 0x68),
-                          (AppContext *)((KHApp *)*(int *)(param_1 + 0x84))->context,
-               (ISwerveObject *)*(undefined4 *)(param_1 + 8) /* not arguments, register leftovers: param_4,param_2,param_3 */);
-  *(undefined4 *)(param_1 + 0x74) = *(undefined4 *)(param_1 + 0x68);
-  *(undefined4 *)(param_1 + 0x78) = *(undefined4 *)(param_1 + 0x6c);
-  *(undefined4 *)(param_1 + 0x7c) = *(undefined4 *)(param_1 + 0x70);
-  local_28 = 0;
-  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_178BD97D,(char **)&local_28);
-  iVar6 = WORD_HEXADECIMAL_FFFE768C;
-  if (local_28 != 0) {
-    iVar1 = string_split((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_28,
-                         (int32)DATA_AT_0012774C,0,0);
-    p = helper_malloc(iVar1 << 2);
-    string_split((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_28,(int32)DATA_AT_0012774C,p
-                 ,iVar1);
-    string_replace(((KHApp *)*(int *)(param_1 + 0x84))->context,(const char *)*p,
-                   &((LevelObject *)param_1)->clipart);
-    iVar7 = (int32)DATA_AT_00127750;
-    if (1 < iVar1) {
-                    /* helper[4] int strcmp(const char *a, const char *b)  (AEEHelperFuncs +0x10,
-                       via *(base-4)) */
-      uVar2 = (*g_pHelperFuncs->strcmp)(p[1],iVar7);
-      iVar3 = 1 - uVar2;
-      if (1 < uVar2) {
-        iVar3 = 0;
-      }
-      *(int *)(param_1 + 0x20) = iVar3;
+  char *text;
+  char **words;
+  int32 count;
+  int32 i;
+  uint32 hash;
+  CollisionShape *shape;
+
+  object->field_30 = 1;
+  node_get_world_position(object->position,object->app->context,object->node);
+  object->previousPosition[0] = object->position[0];
+  object->previousPosition[1] = object->position[1];
+  object->previousPosition[2] = object->position[2];
+  text = (char *)0x0;
+  user_parameter_get_text_2((int32)object->app->context,object->node,WORD_HEXADECIMAL_178BD97D,&text);
+  if (text != (char *)0x0) {
+    count = string_split((int32)object->app->context,text,(char *)DATA_AT_0012774C,(char **)0x0,0);
+    words = helper_malloc(count << 2);
+    string_split((int32)object->app->context,text,(char *)DATA_AT_0012774C,words,count);
+    string_replace(object->app->context,words[0],&object->clipart);
+    if (1 < count)
+      object->field_20 = (*g_pHelperFuncs->strcmp)(words[1],(char *)DATA_AT_00127750) == 0;
+    if (2 < count)
+      object->field_24 = (*g_pHelperFuncs->strcmp)(words[2],(char *)DATA_AT_00127750) == 0;
+    object->field_28 = 0;
+    if (3 < count && (*g_pHelperFuncs->strcmp)(words[3],(char *)DATA_AT_00127750) == 0)
+      object->field_28 = 1;
+    object->field_2c = 0;
+    if (4 < count && (*g_pHelperFuncs->strcmp)(words[4],(char *)DATA_AT_00127750) == 0)
+      object->field_2c = 1;
+    (*g_pHelperFuncs->free)(text);
+    text = (char *)0x0;
+    for (i = 0; i < count; i++)
+      helper_free(words[i]);
+    helper_free(words);
+  }
+  user_parameter_get_text_2((int32)object->app->context,object->node,WORD_HEXADECIMAL_18FC8335,&text);
+  if (text != (char *)0x0) {
+    hash = string_hash((int32)object->app->context,text);
+    (*((const SwerveObject3DVtbl *)object->app->pObj6c->pvt)->Find)(object->app->pObj6c,hash,
+                                                                    &object->field_10);
+    (*g_pHelperFuncs->free)(text);
+    text = (char *)0x0;
+  }
+  user_parameter_get_text_2((int32)object->app->context,object->node,WORD_HEXADECIMAL_3310A2A1,&text);
+  if (text != (char *)0x0) {
+    object->scriptLengths[0] = script_parse_lines((int32)object->app->context,text,&object->scripts[0],
+                                                  (int32)object);
+    (*g_pHelperFuncs->free)(text);
+    text = (char *)0x0;
+  }
+  user_parameter_get_text_2((int32)object->app->context,object->node,WORD_HEXADECIMAL_0B090BAC,&text);
+  if (text != (char *)0x0) {
+    object->scriptLengths[1] = script_parse_lines((int32)object->app->context,text,&object->scripts[1],
+                                                  (int32)object);
+    (*g_pHelperFuncs->free)(text);
+    text = (char *)0x0;
+    object->hasTriggerScripts = 1;
+  }
+  user_parameter_get_text_2((int32)object->app->context,object->node,WORD_HEXADECIMAL_08E8548D,&text);
+  if (text != (char *)0x0) {
+    object->scriptLengths[2] = script_parse_lines((int32)object->app->context,text,&object->scripts[2],
+                                                  (int32)object);
+    (*g_pHelperFuncs->free)(text);
+    text = (char *)0x0;
+    object->hasTriggerScripts = 1;
+  }
+  user_parameter_get_text_2((int32)object->app->context,object->node,WORD_HEXADECIMAL_19631267,&text);
+  if (text != (char *)0x0) {
+    object->scriptLengths[3] = script_parse_lines((int32)object->app->context,text,&object->scripts[3],
+                                                  (int32)object);
+    (*g_pHelperFuncs->free)(text);
+    text = (char *)0x0;
+  }
+  user_parameter_get_text_2((int32)object->app->context,object->node,WORD_HEXADECIMAL_2101870D,&text);
+  if (text != (char *)0x0) {
+    object->shapeCount = string_split((int32)object->app->context,text,
+                                      (char *)STRING_CARRIAGE_RETURN_NEWLINE_00127754,(char **)0x0,0);
+    words = helper_malloc(object->shapeCount << 2);
+    string_split((int32)object->app->context,text,(char *)STRING_CARRIAGE_RETURN_NEWLINE_00127754,words,
+                 object->shapeCount);
+    for (i = 0; i < object->shapeCount; i++) {
+      shape = collision_shape_create((CollisionShape *)0x0);
+      object->shapes[i] = shape;
+      collision_shape_setup(shape,object->node,words[i]);
+      (*g_pHelperFuncs->free)(text);
+      text = (char *)0x0;
+      helper_free(words[i]);
     }
-    if (2 < iVar1) {
-                    /* helper[4] int strcmp(const char *a, const char *b)  (AEEHelperFuncs +0x10,
-                       via *(base-4)) */
-      uVar2 = (*g_pHelperFuncs->strcmp)(p[2],iVar7);
-      iVar3 = 1 - uVar2;
-      if (1 < uVar2) {
-        iVar3 = 0;
-      }
-      *(int *)(param_1 + 0x24) = iVar3;
-    }
-    *(undefined4 *)(param_1 + 0x28) = 0;
-                    /* helper[4] int strcmp(const char *a, const char *b)  (AEEHelperFuncs +0x10,
-                       via *(base-4)) */
-    if ((3 < iVar1) &&
-       (iVar3 = (*g_pHelperFuncs->strcmp)(p[3],iVar7), iVar3 == 0)) {
-      *(undefined4 *)(param_1 + 0x28) = 1;
-    }
-    *(undefined4 *)(param_1 + 0x2c) = 0;
-                    /* helper[4] int strcmp(const char *a, const char *b)  (AEEHelperFuncs +0x10,
-                       via *(base-4)) */
-    if ((4 < iVar1) &&
-       (iVar7 = (*g_pHelperFuncs->strcmp)(p[4],iVar7), iVar7 == 0)) {
-      *(undefined4 *)(param_1 + 0x2c) = 1;
-    }
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-    (*g_pHelperFuncs->free)(local_28);
-    local_28 = 0;
-    for (iVar7 = 0; iVar7 < iVar1; iVar7 = iVar7 + 1) {
-      helper_free((void *)p[iVar7]);
-    }
-    helper_free(p);
+    helper_free(words);
   }
-  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_18FC8335,(char **)&local_28);
-  if (local_28 != 0) {
-    uVar4 = string_hash((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,(const char *)iVar7);
-    piVar5 = *(int **)(*(int *)(param_1 + 0x84) + 0x6c);
-    (*((const SwerveObject3DVtbl *)((ISwerveObject *)piVar5)->pvt)->Find)
-        ((ISwerveObject *)piVar5,uVar4,(ISwerveObject **)(param_1 + 0x10));
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-    (*g_pHelperFuncs->free)(local_28);
-    local_28 = 0;
+  user_parameter_get_text_2((int32)object->app->context,object->node,WORD_HEXADECIMAL_32CA0CC6,&text);
+  if (text != (char *)0x0) {
+    object->needsFacing = 1;
+    object->facingAngle = string_to_float((int32)object->app->context,text);
+    (*g_pHelperFuncs->free)(text);
+    text = (char *)0x0;
   }
-  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_3310A2A1,(char **)&local_28);
-  if (local_28 != 0) {
-    uVar4 = script_parse_lines((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_28,
-                               &((LevelObject *)param_1)->scripts[0],param_1);
-    ((LevelObject *)param_1)->scriptLengths[0] = uVar4;
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-    (*g_pHelperFuncs->free)(local_28);
-    local_28 = 0;
-  }
-  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_0B090BAC,(char **)&local_28);
-  if (local_28 != 0) {
-    uVar4 = script_parse_lines((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_28,
-                               &((LevelObject *)param_1)->scripts[1],param_1);
-    ((LevelObject *)param_1)->scriptLengths[1] = uVar4;
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-    (*g_pHelperFuncs->free)(local_28);
-    local_28 = 0;
-    *(undefined4 *)(param_1 + 0x54) = 1;
-  }
-  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_08E8548D,(char **)&local_28);
-  if (local_28 != 0) {
-    uVar4 = script_parse_lines((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_28,
-                               &((LevelObject *)param_1)->scripts[2],param_1);
-    ((LevelObject *)param_1)->scriptLengths[2] = uVar4;
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-    (*g_pHelperFuncs->free)(local_28);
-    local_28 = 0;
-    *(undefined4 *)(param_1 + 0x54) = 1;
-  }
-  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_19631267,(char **)&local_28);
-  if (local_28 != 0) {
-    uVar4 = script_parse_lines((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_28,
-                               &((LevelObject *)param_1)->scripts[3],param_1);
-    ((LevelObject *)param_1)->scriptLengths[3] = uVar4;
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-    (*g_pHelperFuncs->free)(local_28);
-    local_28 = 0;
-  }
-  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_2101870D,(char **)&local_28);
-  if (local_28 != 0) {
-    iVar1 = string_split((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_28,
-                         (int32)STRING_CARRIAGE_RETURN_NEWLINE_00127754,0,0);
-    *(int *)(param_1 + 0xec) = iVar1;
-    p_00 = helper_malloc(iVar1 << 2);
-    string_split((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_28,(int32)STRING_CARRIAGE_RETURN_NEWLINE_00127754,
-                 p_00,*(undefined4 *)(param_1 + 0xec));
-    for (iVar1 = 0; iVar1 < *(int *)(param_1 + 0xec); iVar1 = iVar1 + 1) {
-      uVar4 = (undefined4)collision_shape_create((CollisionShape *)0x0);
-      *(undefined4 *)(param_1 + iVar1 * 4 + 0xe4) = uVar4;
-      collision_shape_setup((CollisionShape *)uVar4,*(ISwerveObject **)(param_1 + 8),*(char **)((int)p_00 + iVar1 * 4));
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-      (*g_pHelperFuncs->free)(local_28);
-      local_28 = 0;
-      helper_free(*(void **)((int)p_00 + iVar1 * 4));
-    }
-    helper_free(p_00);
-  }
-  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_32CA0CC6,(char **)&local_28);
-  if (local_28 != 0) {
-    *(undefined4 *)(param_1 + 0x60) = 1;
-    uVar4 = string_to_float((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_28);
-    *(undefined4 *)(param_1 + 100) = uVar4;
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-    (*g_pHelperFuncs->free)(local_28);
-    local_28 = 0;
-  }
-  iVar6 = game_collect_collision_shapes((Game *)*(int *)(*(int *)(param_1 + 0x84) + 0xa4),
-                       (ISwerveObject *)*(int *)(param_1 + 8),(CollisionShape **)(param_1 + 0x90));
-  *(int *)(param_1 + 0xe0) = iVar6;
-  *(undefined4 *)(param_1 + 0x80) = 0;
-  if (iVar6 < 1) {
-    *(undefined4 *)(param_1 + 0x38) = 0;
-  }
+  object->sceneShapeCount = game_collect_collision_shapes((Game *)object->app->pGame,object->node,
+                                                          object->sceneShapes);
+  object->radius = 0;
+  if (object->sceneShapeCount <= 0)
+    object->field_38 = 0;
   else {
-    *(undefined4 *)(param_1 + 0x48) = 1;
-    *(undefined4 *)(param_1 + 0x80) = *(undefined4 *)(*(int *)(param_1 + 0x90) + 0x2c);
+    object->field_48 = 1;
+    object->radius = object->sceneShapes[0]->radius;
   }
-  if (*(int *)(param_1 + 0x14) != 0) {
-    level_object_load_clipart(param_1,*(undefined4 *)(param_1 + 0x20),*(undefined4 *)(param_1 + 0x24),
-                 *(undefined4 *)(param_1 + 0x28),*(undefined4 *)(param_1 + 0x2c),param_2);
-  }
-  uVar4 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x84))->context,
-                       (ISwerveObject *)*(undefined4 *)(param_1 + 8),STRING_MOVING);
-  *(undefined4 *)(param_1 + 0x40) = uVar4;
-  uVar4 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x84))->context,
-                       (ISwerveObject *)*(undefined4 *)(param_1 + 8),STRING_ALIGN);
-  *(undefined4 *)(param_1 + 0x44) = uVar4;
-  uVar4 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x84))->context,
-                       (ISwerveObject *)*(undefined4 *)(param_1 + 8),STRING_NONTERRAIN);
-  *(undefined4 *)(param_1 + 0x4c) = uVar4;
-  uVar4 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x84))->context,
-                       (ISwerveObject *)*(undefined4 *)(param_1 + 8),STRING_TERRAINONLY);
-  *(undefined4 *)(param_1 + 0x50) = uVar4;
-  level_object_is_visible((LevelObject *)param_1);
-  level_object_set_visible((LevelObject *)param_1,*(undefined4 *)(param_1 + 0x5c));
-  level_object_run_script((LevelObject *)param_1,0);
-  return;
+  if (object->clipart != (char *)0x0)
+    level_object_load_clipart(object,object->field_20,object->field_24,object->field_28,object->field_2c,
+                              error);
+  object->field_40 = node_has_tag(object->app->context,object->node,STRING_MOVING);
+  object->field_44 = node_has_tag(object->app->context,object->node,STRING_ALIGN);
+  object->field_4c = node_has_tag(object->app->context,object->node,STRING_NONTERRAIN);
+  object->field_50 = node_has_tag(object->app->context,object->node,STRING_TERRAINONLY);
+  level_object_is_visible(object);
+  level_object_set_visible(object,object->visible);
+  level_object_run_script(object,0);
 }
 
 /* ==== 0x00118ED8  (file offset 0x18ED8)  collision_shape_setup ======================================= */
@@ -14134,8 +14067,8 @@ LAB_001199b0:
 
 /* ==== 0x00119A28  (file offset 0x19A28)  game_setup_objects ========================================== */
 /* GUESS: name. Sets up the game's level objects (objects[0] - [119]) whose field_30 is 0, by their kind: 0
-   FUN_00118910, 1 motion_entity_setup, 4 combat_region_setup, 5 boss_combat_region_setup (2 and 3, the
-   character and the camera, are set up by game_setup); it stops at the first error (*error). Called by
+   level_object_setup, 1 motion_entity_setup, 4 combat_region_setup, 5 boss_combat_region_setup (2 and 3,
+   the character and the camera, are set up by game_setup); it stops at the first error (*error). Called by
    game_setup, the script (after a scene is added) and level_object_load_clipart. Verified against the
    binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
    */
@@ -14149,7 +14082,7 @@ void game_setup_objects(Game *game,int32 *error)
     object = game->objects[i];
     if (object != (LevelObject *)0x0 && object->field_30 == 0) {
       if (object->kind == 0)
-        FUN_00118910((int)object,(undefined4)error);
+        level_object_setup(object,error);
       else if (object->kind == 1)
         motion_entity_setup((int)object,(uint)error);
       else if (object->kind == 4)
@@ -15019,32 +14952,30 @@ ISwerveObject * app_context_add_object(AppContext *context,const char *name,ISwe
 }
 
 /* ==== 0x0011B044  (file offset 0x1B044)  level_object_load_clipart =================================== */
-/* GUESS: name (not yet rewritten). Loads a level object's clipart (its `clipart` name,
-   app_context_add_object) into its scene node as its clipartNode (the script's loadClipart, and the
-   LevelObject set-up FUN_00118910), then creates its level objects (game_setup_objects). */
-void level_object_load_clipart(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5,
-                 undefined4 *param_6)
+/* GUESS: names. Loads a level object's clipart (its `clipart` name) into its scene node as its clipartNode
+   (app_context_add_object, with `addAnimations` and `duplicate`; the script's loadClipart with its flags,
+   and the LevelObject set-up level_object_setup with field_20 - field_2c). Loaded, it is marked
+   (clipartLoaded) and, with `createObjects`, the clipart's level objects are created (game_create_objects,
+   this object their parent) and set up (game_setup_objects, which sets *error); not loaded, *error is
+   0x110 unless `optional` is set. Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
+void level_object_load_clipart(LevelObject *object,int32 addAnimations,int32 createObjects,int32 duplicate,
+                               int32 optional,int32 *error)
 
 {
-  int iVar1;
-  
-  iVar1 = (int)app_context_add_object(((KHApp *)*(int *)(param_1 + 0x84))->context,
-                                      ((LevelObject *)param_1)->clipart,
-                                      (ISwerveObject *)*(undefined4 *)(param_1 + 8),param_2,param_4);
-  *(int *)(param_1 + 0x18) = iVar1;
-  if (iVar1 == 0) {
-    if (param_5 == 0) {
-      *param_6 = 0x110;
-    }
+  object->clipartNode = app_context_add_object(object->app->context,object->clipart,object->node,
+                                               addAnimations,duplicate);
+  if (object->clipartNode == (ISwerveObject *)0x0) {
+    if (optional == 0)
+      *error = 0x110;
   }
   else {
-    ((LevelObject *)param_1)->clipartLoaded = 1;
-    if (param_3 != 0) {
-      game_create_objects(*(Game **)(*(int *)(param_1 + 0x84) + 0xa4),(ISwerveObject *)iVar1,(LevelObject *)param_1);
-      game_setup_objects(*(Game **)(*(int *)(param_1 + 0x84) + 0xa4),(int32 *)param_6);
+    object->clipartLoaded = 1;
+    if (createObjects != 0) {
+      game_create_objects((Game *)object->app->pGame,object->clipartNode,object);
+      game_setup_objects((Game *)object->app->pGame,error);
     }
   }
-  return;
 }
 
 /* ==== 0x0011B0CC  (file offset 0x1B0CC)  progress_read_file ========================================== */
@@ -16408,7 +16339,7 @@ LAB_0011d2e8:
         }
         goto LAB_0011d2e8;
       }
-      iVar3 = FUN_0012059c(param_1,param_2);
+      iVar3 = enemy_hurt_step((Enemy *)param_1,param_2);
       if (iVar3 == 0) {
         return;
       }
@@ -16512,7 +16443,7 @@ LAB_0011d4b4:
       return enemy_roam((Enemy *)param_1,param_2,((Enemy *)param_1)->walkRange);
     break;
   case 3:
-    bVar3 = FUN_0012059c(param_1,param_2);
+    bVar3 = enemy_hurt_step((Enemy *)param_1,param_2) != 0;
     iVar8 = 0;
     if (!bVar3) goto switchD_0001d418_default;
     enemy_set_target((Enemy *)param_1,2);
@@ -18367,80 +18298,57 @@ int32 app_pause(KHApp *app,int32 cancelTimer)
   return (*app->a.m_pIShell->pvt->CancelTimer)(app->a.m_pIShell,(PFNNOTIFY)((int32)FUN_001242b4),app);
 }
 
-/* ==== 0x0012059C  (file offset 0x2059C)  FUN_0012059c ================================================ */
-bool FUN_0012059c(int param_1,int param_2)
+/* ==== 0x0012059C  (file offset 0x2059C)  enemy_hurt_step ============================================= */
+/* GUESS: names. An enemy's hurt step (its eighth action sequence, actionSteps[7]; FUN_0011d28c and
+   FUN_0011d3ec's case 3). In 0x65 it takes its model's position (field_20; type 1 field_134's, 0.5
+   higher): at or below 0 health both its models (field_28, field_24) are hidden and it is done at once;
+   else the effects' sound 2 plays when the sound is on, the effect field_6c appears there, field_27c
+   higher, and plays animations[5] (animations_play), the enemy plays animations[4] once and waits for its
+   end (effectUntil, animations_get_duration) in 0x66; then the effect is hidden, and in 0x67 it waits for
+   enemy_end_attack and is back in 0x65, done. Returns 1 when done, else 0. Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+int32 enemy_hurt_step(Enemy *enemy,int32 now)
 
 {
-  undefined4 param_3;
-  undefined4 param_4;
-  /* not parameters: param_3, param_4. kh.mod reads r2 / r3 only on paths where it was already written, or as a
-     leftover (no caller sets them); Ghidra listed them as inputs */
-  int iVar1;
-  undefined4 uVar2;
-  bool bVar3;
-  undefined1 uVar4;
-  undefined1 uVar5;
-  int iStack_1c;
-  undefined4 uStack_18;
-  undefined4 local_14;
-  
-  bVar3 = false;
-  iVar1 = *(int *)(param_1 + 0x154);
-  iStack_1c = param_2;
-  uStack_18 = param_3;
-  local_14 = param_4;
-  if (iVar1 == 0x65) {
-    uVar5 = *(int *)(param_1 + 0x104) != 0;
-    uVar4 = *(int *)(param_1 + 0x104) == 1;
-    if ((bool)uVar4) {
-      level_object_get_position((uint32 *)&iStack_1c,(LevelObject *)*(undefined4 *)(param_1 + 0x134) /* not arguments, register leftovers: param_3,param_4,param_1 */);
-      local_14 = float_add(local_14,0x3f000000);
+  uint32 position[3];
+  int32 done;
+
+  done = 0;
+  if (enemy->actionSteps[7] == 0x65) {
+    if (enemy->type == 1) {
+      level_object_get_position(position,enemy->field_134);
+      position[2] = float_add(position[2],0x3f000000);
     }
-    else {
-      level_object_get_position((uint32 *)&iStack_1c,(LevelObject *)*(undefined4 *)(param_1 + 0x20) /* not arguments, register leftovers: param_3,param_4,param_1 */);
+    else
+      level_object_get_position(position,(LevelObject *)enemy->field_20);
+    if ((float_compare_less(enemy->health,0),FLOAT_LE(enemy->health,0))) {
+      level_object_set_visible((LevelObject *)enemy->field_28,0);
+      level_object_set_visible((LevelObject *)enemy->field_24,0);
+      return 1;
     }
-    float_compare_less(*(undefined4 *)(param_1 + 0x3c),0);
-    if (!(bool)uVar5 || (bool)uVar4) {
-      level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x28),0);
-      level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x24),0);
-      return true;
-    }
-    if ((0 < ((KHApp *)*(int *)(param_1 + 0x74))->progress->soundVolume) &&
-       (iVar1 = *(int *)(*(int *)(param_1 + 0x74) + 0xbc), iVar1 != 0)) {
-      sound_set_play((SoundSet *)iVar1,2);
-    }
-    local_14 = float_add(local_14,*(undefined4 *)(param_1 + 0x27c));
-    thunk_level_object_set_position((LevelObject *)*(undefined4 *)(param_1 + 0x6c),iStack_1c,uStack_18,
-                                    local_14);
-    level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x6c),1);
-    animations_play((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),*(undefined4 *)(param_1 + 0x58),0)
-    ;
-    enemy_play_animation((Enemy *)param_1,*(undefined4 *)(param_1 + 0x54),0);
-    iVar1 = animations_get_duration((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),
-                         *(undefined4 *)(param_1 + 0x54));
-    *(int *)(param_1 + 0x170) = iVar1 + param_2;
-    uVar2 = 0x66;
+    if (0 < enemy->app->progress->soundVolume && enemy->app->effects != (SoundSet *)0x0)
+      sound_set_play(enemy->app->effects,2);
+    position[2] = float_add(position[2],enemy->field_27c);
+    thunk_level_object_set_position(enemy->field_6c,position[0],position[1],position[2]);
+    level_object_set_visible(enemy->field_6c,1);
+    animations_play(enemy->app->animations,enemy->animations[5],0);
+    enemy_play_animation(enemy,enemy->animations[4],0);
+    enemy->effectUntil = animations_get_duration(enemy->app->animations,enemy->animations[4]) + now;
+    enemy->actionSteps[7] = 0x66;
   }
-  else if (iVar1 == 0x66) {
-    if (param_2 < *(int *)(param_1 + 0x170)) {
-      return false;
+  else if (enemy->actionSteps[7] == 0x66) {
+    if (enemy->effectUntil <= now) {
+      level_object_set_visible(enemy->field_6c,0);
+      enemy->actionSteps[7] = 0x67;
     }
-    level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x6c),0);
-    uVar2 = 0x67;
   }
-  else {
-    if (iVar1 != 0x67) {
-      return false;
+  else if (enemy->actionSteps[7] == 0x67) {
+    if (enemy_end_attack(enemy,now) != 0) {
+      done = 1;
+      enemy->actionSteps[7] = 0x65;
     }
-    iVar1 = enemy_end_attack((Enemy *)param_1,param_2);
-    bVar3 = iVar1 != 0;
-    if (!bVar3) {
-      return bVar3;
-    }
-    uVar2 = 0x65;
   }
-  *(undefined4 *)(param_1 + 0x154) = uVar2;
-  return bVar3;
+  return done;
 }
 
 /* ==== 0x0012070C  (file offset 0x2070C)  game_destroy_children ======================================= */
@@ -19550,22 +19458,22 @@ void game_update_objects(int param_1,byte *param_2,int param_3)
   return;
 }
 
-/* ==== 0x001226E8  (file offset 0x226E8)  FUN_001226e8 ================================================ */
-/* GUESS: what it does. Updates the item drops (combat_region_update tail-jumps here with region->itemDrops
-   at 0x00123124; `now` is not read): each item's time runs down and it disappears at 0; one within 1.0
-   of the player (|dx| + |dy|, a double compare: `bcs` at 0x001227b8, written after the comma) is picked
-   up: health + 1.0, MP + 1 or munny, by its kind, and sound 5 of the app's effects plays (while
-   soundVolume is above 0, sound_set_play); in its last 5000 ms an item blinks (shown while time % 200
-   >= 100; rt_sdiv divides, the remainder in the high word). Written from its disassembly. */
-void FUN_001226e8(ItemDrops *drops,int32 now,int32 elapsed)
+/* ==== 0x001226E8  (file offset 0x226E8)  item_drops_update =========================================== */
+/* GUESS: names. Updates the item drops (combat_region_update tail-jumps here with region->itemDrops at
+   0x00123124; `now` is not read): each item's time runs down and it disappears at 0; one not moving
+   (MotionEntity.moving) within 1.0 of the player (|dx| + |dy|, compared as a double) is picked up: health
+   + 1.0, MP + 1 or munny, by its kind, and sound 5 of the app's effects plays (while soundVolume is above
+   0, sound_set_play); in its last 5000 ms an item blinks (shown while time % 200 >= 100; rt_sdiv divides,
+   the remainder in the high word). A moving item stays shown. Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void item_drops_update(ItemDrops *drops,int32 now,int32 elapsed)
 
 {
   uint32 player[3];
   uint32 item[3];
   uint32 offsetX;
   uint32 offsetY;
-  uint32 distance;
-  float64 value;   /* the distance as a double (float_to_double), r0:r1 */
+  float64 distance;
   int32 visible;
   int32 i;
 
@@ -19578,20 +19486,18 @@ void FUN_001226e8(ItemDrops *drops,int32 now,int32 elapsed)
       drops->timeLeft[i] = 0;
       visible = 0;
     }
-    else if (*(int32 *)(drops->entities[i] + 0x150) != 0)
+    else if (((MotionEntity *)drops->entities[i])->moving != 0)
       visible = 1;
     else {
       level_object_get_position(item,(LevelObject *)drops->entities[i]);
       offsetX = float_subtract(player[0],item[0]);
       offsetY = float_subtract(player[1],item[1]);
-      if (float_compare_less(offsetX,0), *(float *)&offsetX < 0.0f)
+      if ((float_compare_less(offsetX,0),FLOAT_LT(offsetX,0)))
         offsetX ^= 0x80000000;
-      if (float_compare_less(offsetY,0), *(float *)&offsetY < 0.0f)
+      if ((float_compare_less(offsetY,0),FLOAT_LT(offsetY,0)))
         offsetY ^= 0x80000000;
-      distance = float_add(offsetX,offsetY);
-      if (value = float_to_double(distance),
-          double_compare_less(value,ONE_DOUBLE),
-          DOUBLE_LESS(value,ONE_DOUBLE)) {       /* within 1.0 of the player: picked up */
+      distance = float_to_double(float_add(offsetX,offsetY));
+      if ((double_compare_less(distance,ONE_DOUBLE),DOUBLE_LESS(distance,ONE_DOUBLE))) {   /* picked up */
         if (drops->app->progress->soundVolume > 0 && drops->app->effects != (SoundSet *)0x0)
           sound_set_play(drops->app->effects,5);
         if (drops->kinds[i] == 0)
@@ -19842,7 +19748,7 @@ void camera_update(Camera *camera,int32 now,int32 elapsed)
 /* ==== 0x00122F98  (file offset 0x22F98)  combat_region_update ======================================== */
 /* GUESS: name. One update of a region (`now` is the current time and `elapsed` the time passed since the last update, in ms): resets its
    enemies when asked (field_148), runs the wave state machine, updates every enemy (vtable +4,
-   enemy_update), then its item drops: the binary tail-jumps (0x00123124) to FUN_001226e8 with
+   enemy_update), then its item drops: the binary tail-jumps (0x00123124) to item_drops_update with
    region->itemDrops. */
 void combat_region_update(CombatRegion *region,int32 now,int32 elapsed)
 
@@ -19889,7 +19795,7 @@ void combat_region_update(CombatRegion *region,int32 now,int32 elapsed)
   }
   for (i = 0; i < region->enemyCount; i++)
     (*region->enemies[i]->vtable->update)(region->enemies[i],now,elapsed);   /* vtable +4: enemy_update */
-  FUN_001226e8(region->itemDrops,now,elapsed);
+  item_drops_update(region->itemDrops,now,elapsed);
 }
 
 /* ==== 0x0012312C  (file offset 0x2312C)  motion_entity_update ======================================== */
@@ -20478,7 +20384,7 @@ void FUN_00123d7c(int param_1,undefined4 param_2,int param_3)
     if ((bool)uVar10) {
       *(undefined4 *)(*(int *)(*(int *)(*(int *)(param_1 + 0x84) + 0xa4) + 0x1f8) + 0x20c) = 0;
     }
-    FUN_001226e8(*(ItemDrops **)(param_1 + 0x114),param_2,param_3);
+    item_drops_update(*(ItemDrops **)(param_1 + 0x114),param_2,param_3);
   }
   return;
 }
