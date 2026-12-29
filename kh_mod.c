@@ -1325,7 +1325,7 @@ LAB_00104fa4:
                        stack local that is never read: a register spill). r2 here is still the word
                        loaded at 0x10508c for the 0x6f branch (screen_set_soft_key at 0x1050a4); r3 is
                        whatever ui_element_add_child left in it. */
-            app_context_set_music((int *)((KHApp *)*param_1)->context,MUSIC_LEVEL);
+            app_context_set_music(((KHApp *)*param_1)->context,MUSIC_LEVEL);
             screen_set_soft_key((Screen *)iVar9,2,0,0);
             if (param_2 != 0x70) {
               screen_set_soft_key((Screen *)iVar9,1,uVar14,0x71);
@@ -2141,7 +2141,7 @@ LAB_0010489c:
         goto LAB_0010423c;
       }
       if (param_2 == 0x3e) {
-        iVar9 = progress_load(*(undefined4 *)(*param_1 + 0xa8),(int32)STRING_SAVEGAME_DOT_DAT_00127CF4);
+        iVar9 = progress_load(((KHApp *)*param_1)->progress,STRING_SAVEGAME_DOT_DAT_00127CF4);
         if (iVar9 == 0) {
           string_replace(((KHApp *)*param_1)->context,STRING_TRAINING_00127D10,
                          &((KHApp *)*param_1)->pBufc4);
@@ -2178,7 +2178,7 @@ LAB_00101f10:
           goto LAB_00101fa8;
         }
         screen_stack_close_top(param_1,1);
-        progress_load(*(undefined4 *)(*param_1 + 0xa8),(int32)STRING_REPLAYGAME_DOT_DAT);
+        progress_load(((KHApp *)*param_1)->progress,STRING_REPLAYGAME_DOT_DAT);
 LAB_00101f40:
         uVar10 = 0x6b;
         goto LAB_00104de4;
@@ -2321,7 +2321,7 @@ LAB_001042b8:
                        as stores into local_dc[0..3] (the outgoing argument area) instead of passing them */
     menu_add_buttons((ScreenStack *)param_1,(Screen *)iVar9,5,local_74 + 0xb,local_74 + 6,local_74 + 1,3,
                      uVar10,uVar11,local_dc[0],local_dc[1],local_dc[2],local_dc[3]);
-    app_context_set_music((int *)((KHApp *)*param_1)->context,MUSIC_TRAINING);
+    app_context_set_music(((KHApp *)*param_1)->context,MUSIC_TRAINING);
     break;
   case 4:
     game_pause(*param_1);
@@ -8263,7 +8263,7 @@ boolean kh_HandleEvent(KHApp *pMe,AEEEvent eCode,uint16 wParam,uint32 dwParam)
     }
     if (eCode == 3) {
       app_resume(pMe);
-      app_context_set_music((int *)pMe->context,pMe->context->music);
+      app_context_set_music(pMe->context,pMe->context->music);
       engine_memory_set_caching(pMe->pSwerve,1);
       return '\x01';
     }
@@ -9202,7 +9202,7 @@ void FUN_0010f1fc(int32 character)
 
   game_start_sequence((Game *)*(int32 *)(*(int32 *)(character + 0x84) + 0xa4),
                       (ISwerveObject *)*(int32 *)(object + 8),WORD_HEXADECIMAL_0493FC17);
-  app_context_set_music((int *)((KHApp *)*(int32 *)(character + 0x84))->context,MUSIC_DEATH);
+  app_context_set_music(((KHApp *)*(int32 *)(character + 0x84))->context,MUSIC_DEATH);
 }
 
 /* ==== 0x0010F4D0  (file offset 0x0F4D0)  FUN_0010f4d0 ================================================ */
@@ -14651,8 +14651,8 @@ void collision_shape_setup(CollisionShape *shape,ISwerveObject *node,char *text)
 
 /* ==== 0x001195F8  (file offset 0x195F8)  intro_start ================================================= */
 /* GUESS: name. Starts the current stage: time 0; stage 0 just runs; stage 1 plays its animation (after
-   intro_find_animations and app_context_bind_screen); stage 2 runs after app_context_set_music(app->context, 0) and
-   intro_find_animations. */
+   intro_find_animations and app_context_bind_screen); stage 2 runs after
+   app_context_set_music(app->context, 0) and intro_find_animations. */
 void intro_start(Intro *intro)
 
 {
@@ -14665,7 +14665,7 @@ void intro_start(Intro *intro)
     animations_play(intro->app->animations,intro->animation,0);
   }
   else if (intro->stage == 2) {
-    app_context_set_music((int32 *)intro->app->context,MUSIC_TRAINING);
+    app_context_set_music(intro->app->context,MUSIC_TRAINING);
     intro->running = 1;
     intro_find_animations(intro);
   }
@@ -15781,130 +15781,84 @@ int32 progress_read_file(Progress *progress,const char *name,void *buffer,uint32
 
 
 /* ==== 0x0011B178  (file offset 0x1B178)  progress_load =============================================== */
-/* GUESS: name (not yet rewritten). Loads the player's progress in progress_save's format: from the file
-   `param_2` ("savegame.dat", "replaygame.dat"; progress_read_file, 0x800 bytes), or with no name from
-   saveCopy; clears the states (progress_clear_states) and reads the record back (save_read_*). Returns 0
-   when there is nothing to load; with no name and no saveCopy, its 0x800-byte buffer is not freed. */
-undefined4 progress_load(int param_1,int param_2)
+/* GUESS: name. Loads the player's progress in progress_save's format: from the file `name`
+   ("savegame.dat", "replaygame.dat"; progress_read_file, 0x800 bytes), or with no name from saveCopy.
+   Returns 0 when there is nothing to load (the read failed, or no name and no saveCopy: then its
+   0x800-byte buffer is not freed). Otherwise clears the states (progress_clear_states) and reads the
+   record back (save_read_*): health, MP, munny, experience, level, spells (bytes, '0' = unset), the
+   level's names (KHApp.pBufc4 / pBufc8, the old strings freed), the status flags and texts and the script
+   variables (each list a count, then its entries; old strings freed), and field_5b8; frees the buffer and
+   returns 1. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
+   same. */
+int32 progress_load(Progress *progress,const char *name)
 
 {
-  undefined4 param_3;
-  undefined4 param_4;
-  /* not parameters: param_3, param_4. kh.mod reads r2 / r3 only on paths where it was already written, or as a
-     leftover (no caller sets them); Ghidra listed them as inputs */
-  undefined1 uVar2;
-  int iVar3;
-  undefined4 uVar4;
-  int iVar5;
-  int iVar6;
-  int iVar7;
-  undefined4 local_24;
-  local_24 = param_4;
-                    /* helper[26] void * malloc(uint32 size)  (AEEHelperFuncs +0x68, via *(base-4))
-                        */
-  iVar3 = (*g_pHelperFuncs->malloc)(0x800);
-  if (param_2 == 0) {
-    if (((Progress *)param_1)->saveCopy == (uint8 *)0x0) {
+  uint8 *data;
+  int32 position;
+  int32 count;
+  int32 i;
+
+  data = (uint8 *)(*g_pHelperFuncs->malloc)(0x800);
+  if (name == (const char *)0x0) {
+    if (progress->saveCopy == (uint8 *)0x0)
       return 0;
+    (*g_pHelperFuncs->memmove)(data,progress->saveCopy,0x800);
+  }
+  else if (progress_read_file(progress,name,data,0x800) == 0) {
+    if (data != (uint8 *)0x0)
+      (*g_pHelperFuncs->free)(data);
+    return 0;
+  }
+  progress_clear_states(progress);
+  position = 0;
+  progress->health = save_read_float(progress,data,&position);
+  progress->maximumHealth = save_read_float(progress,data,&position);
+  progress->magicPoints = save_read_int(progress,data,&position);
+  progress->maximumMagicPoints = save_read_int(progress,data,&position);
+  progress->munny = save_read_int(progress,data,&position);
+  progress->levelRewardTwoCount = save_read_int(progress,data,&position);
+  progress->levelRewardThreeCount = save_read_int(progress,data,&position);
+  progress->experience = save_read_int(progress,data,&position);
+  progress->level = save_read_int(progress,data,&position);
+  progress->field_5ac = save_read_int(progress,data,&position);
+  progress->field_5b0 = save_read_int(progress,data,&position);
+  progress->field_5b4 = save_read_int(progress,data,&position);
+  for (i = 0; i < 3; i++)
+    progress->spells[i] = save_read_byte(progress,data,&position) != '0';
+  progress->showEnemyHealth = save_read_byte(progress,data,&position) != '0';
+  if (progress->app->pBufc4 != (char *)0x0) {
+    (*g_pHelperFuncs->free)(progress->app->pBufc4);
+    progress->app->pBufc4 = (char *)0x0;
+  }
+  progress->app->pBufc4 = save_read_string(progress,data,&position);
+  if (progress->app->pBufc8 != (char *)0x0) {
+    (*g_pHelperFuncs->free)(progress->app->pBufc8);
+    progress->app->pBufc8 = (char *)0x0;
+  }
+  progress->app->pBufc8 = save_read_string(progress,data,&position);
+  progress->summaryPending = save_read_byte(progress,data,&position) != '0';
+  progress->levelLoaded = save_read_byte(progress,data,&position) != '0';
+  count = save_read_int(progress,data,&position);
+  for (i = 0; i < count; i++) {
+    progress->statusFlags[i] = (uint8)save_read_byte(progress,data,&position);
+    if (progress->statusTexts[i] != (char *)0x0) {
+      (*g_pHelperFuncs->free)(progress->statusTexts[i]);
+      progress->statusTexts[i] = (char *)0x0;
     }
-                    /* helper[0] void * memmove(void *dst, const void *src, uint32 n)
-                       (AEEHelperFuncs +0x0, via *(base-4)) */
-    (*g_pHelperFuncs->memmove)((void *)iVar3,((Progress *)param_1)->saveCopy,0x800);
+    progress->statusTexts[i] = save_read_string(progress,data,&position);
   }
-  else {
-    iVar6 = progress_read_file((Progress *)param_1,(const char *)param_2,(void *)iVar3,0x800);
-    if (iVar6 == 0) {
-      if (iVar3 == 0) {
-        return 0;
-      }
-      (*g_pHelperFuncs->free)(iVar3);
-      return 0;
+  count = save_read_int(progress,data,&position);
+  for (i = 0; i < count; i++) {
+    progress->variableValues[i] = save_read_int(progress,data,&position);
+    if (progress->variableNames[i] != (char *)0x0) {
+      (*g_pHelperFuncs->free)(progress->variableNames[i]);
+      progress->variableNames[i] = (char *)0x0;
     }
+    progress->variableNames[i] = save_read_string(progress,data,&position);
   }
-  progress_clear_states((Progress *)param_1);
-  local_24 = 0;
-  uVar4 = save_read_float((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  *(undefined4 *)(param_1 + 0x514) = uVar4;
-  uVar4 = save_read_float((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  *(undefined4 *)(param_1 + 0x518) = uVar4;
-  uVar4 = save_read_int((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  *(undefined4 *)(param_1 + 0x524) = uVar4;
-  uVar4 = save_read_int((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  *(undefined4 *)(param_1 + 0x528) = uVar4;
-  uVar4 = save_read_int((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  *(undefined4 *)(param_1 + 0x52c) = uVar4;
-  uVar4 = save_read_int((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  *(undefined4 *)(param_1 + 0x530) = uVar4;
-  uVar4 = save_read_int((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  *(undefined4 *)(param_1 + 0x534) = uVar4;
-  uVar4 = save_read_int((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  *(undefined4 *)(param_1 + 0x538) = uVar4;
-  uVar4 = save_read_int((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  *(undefined4 *)(param_1 + 0x58c) = uVar4;
-  uVar4 = save_read_int((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  *(undefined4 *)(param_1 + 0x5ac) = uVar4;
-  uVar4 = save_read_int((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  *(undefined4 *)(param_1 + 0x5b0) = uVar4;
-  uVar4 = save_read_int((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  iVar6 = 0;
-  *(undefined4 *)(param_1 + 0x5b4) = uVar4;
-  do {
-    iVar5 = save_read_byte((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-    iVar7 = iVar6 * 4;
-    iVar6 = iVar6 + 1;
-    *(uint *)(param_1 + iVar7 + 0x59c) = (uint)(iVar5 != 0x30);
-  } while (iVar6 < 3);
-  iVar6 = save_read_byte((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  ((Progress *)param_1)->showEnemyHealth = (uint)(iVar6 != 0x30);
-  if (*(int *)(*(int *)(param_1 + 0x724) + 0xc4) != 0) {
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-    (*g_pHelperFuncs->free)(*(undefined4 *)(*(int *)(param_1 + 0x724) + 0xc4));
-    *(undefined4 *)(*(int *)(param_1 + 0x724) + 0xc4) = 0;
-  }
-  uVar4 = (int32)save_read_string((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  *(undefined4 *)(*(int *)(param_1 + 0x724) + 0xc4) = uVar4;
-  if (*(int *)(*(int *)(param_1 + 0x724) + 200) != 0) {
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-    (*g_pHelperFuncs->free)(*(undefined4 *)(*(int *)(param_1 + 0x724) + 200));
-    *(undefined4 *)(*(int *)(param_1 + 0x724) + 200) = 0;
-  }
-  uVar4 = (int32)save_read_string((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  *(undefined4 *)(*(int *)(param_1 + 0x724) + 200) = uVar4;
-  iVar6 = save_read_byte((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  ((Progress *)param_1)->summaryPending = (uint)(iVar6 != 0x30);
-  iVar6 = save_read_byte((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  ((Progress *)param_1)->levelLoaded = (uint)(iVar6 != 0x30);
-  iVar6 = save_read_int((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  for (iVar7 = 0; iVar7 < iVar6; iVar7 = iVar7 + 1) {
-    uVar2 = save_read_byte((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-    *(undefined1 *)(param_1 + iVar7) = uVar2;
-    iVar5 = param_1 + iVar7 * 4;
-    if (*(int *)(iVar5 + 100) != 0) {
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-      (*g_pHelperFuncs->free)(*(undefined4 *)(iVar5 + 100));
-      *(undefined4 *)(iVar5 + 100) = 0;
-    }
-    uVar4 = (int32)save_read_string((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-    *(undefined4 *)(iVar5 + 100) = uVar4;
-  }
-  iVar6 = save_read_int((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  for (iVar7 = 0; iVar7 < iVar6; iVar7 = iVar7 + 1) {
-    uVar4 = save_read_int((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-    iVar5 = param_1 + iVar7 * 4;
-    *(undefined4 *)(iVar5 + 500) = uVar4;
-    if (*(int *)(iVar5 + 900) != 0) {
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-      (*g_pHelperFuncs->free)(*(undefined4 *)(iVar5 + 900));
-      *(undefined4 *)(iVar5 + 900) = 0;
-    }
-    uVar4 = (int32)save_read_string((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-    *(undefined4 *)(iVar5 + 900) = uVar4;
-  }
-  uVar4 = save_read_int((Progress *)param_1,(const uint8 *)iVar3,(int32 *)&local_24);
-  *(undefined4 *)(param_1 + 0x5b8) = uVar4;
-  if (iVar3 != 0) {
-    (*g_pHelperFuncs->free)(iVar3);
-  }
+  progress->field_5b8 = save_read_int(progress,data,&position);
+  if (data != (uint8 *)0x0)
+    (*g_pHelperFuncs->free)(data);
   return 1;
 }
 
@@ -19215,58 +19169,40 @@ uint32 float_sqrt(uint32 value)
 }
 
 /* ==== 0x0012031C  (file offset 0x2031C)  app_context_set_music ======================================= */
-/* GUESS: names (not yet rewritten). Switches the music and keeps which one plays in AppContext.music
-   (`param_2`): 0 "training.mid" in sounds[0] (created once, looping; the title and the training level), 1
-   the level's music ("<level>.mid", KHApp pBufc4, unless coming from 0 into the training level, which
-   keeps it), 2 "death.mid"; 1 and 2 through app_context_play_music, in sounds[1]. kh_HandleEvent replays
-   the current one on resume. */
-void app_context_set_music(int *param_1,int param_2)
+/* GUESS: names. Switches the music and keeps which one plays in AppContext.music: MUSIC_TRAINING
+   "training.mid" in sounds[0] (created once, from memory, at the music volume, looping; the title and the
+   training level), MUSIC_LEVEL the level's music ("<level>.mid" from KHApp pBufc4, unless coming from
+   MUSIC_TRAINING into the "training" level, which keeps it playing), MUSIC_DEATH "death.mid"; those two
+   through app_context_play_music (looping, in sounds[1]). Any other value is only stored. kh_HandleEvent
+   replays the current one on resume. Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
+void app_context_set_music(AppContext *context,int32 music)
 
 {
-  int param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  int iVar1;
-  int iVar2;
-  void *p;
-  int local_18;
-  
-  iVar1 = WORD_HEXADECIMAL_FFFDFC48;
-  if (param_2 == 0) {
-    if (param_1[1] == 0) {
-      local_18 = (int32)STRING_TRAINING_DOT_MID;
-      iVar1 = sound_set_create((SoundSet *)0x0,(char **)&local_18,1,1);
-      param_1[1] = iVar1;
-      sound_set_set_volume((SoundSet *)iVar1,((KHApp *)param_1[3])->progress->musicVolume);
-      sound_set_loop((SoundSet *)param_1[1],0);
-      sound_set_play((SoundSet *)param_1[1],0);
+  char *names[1];
+  char *fileName;
+
+  if (music == MUSIC_TRAINING) {
+    if (context->sounds[0] == (SoundSet *)0x0) {
+      names[0] = (char *)STRING_TRAINING_DOT_MID;
+      context->sounds[0] = sound_set_create((SoundSet *)0x0,names,1,1);
+      sound_set_set_volume(context->sounds[0],context->app->progress->musicVolume);
+      sound_set_loop(context->sounds[0],0);
+      sound_set_play(context->sounds[0],0);
     }
   }
-  else {
-    local_18 = param_4;
-    if (param_2 == 1) {
-                    /* helper[4] int strcmp(const char *a, const char *b)  (AEEHelperFuncs +0x10,
-                       via *(base-4)) */
-      if ((*param_1 != 0) ||
-         (iVar2 = (*g_pHelperFuncs->strcmp)
-                            (*(undefined4 *)(param_1[3] + 0xc4),(int32)STRING_TRAINING_00127F8C), iVar2 != 0
-         )) {
-        p = helper_malloc(0x20);
-                    /* helper[8] int sprintf(char *dst, const char *fmt, ...)  (AEEHelperFuncs
-                       +0x20, via *(base-4)) */
-        (*g_pHelperFuncs->sprintf)
-                  (p,(int32)STRING_PERCENT_S_PERCENT_S,*(undefined4 *)(param_1[3] + 0xc4),
-                   (int32)STRING_DOT_MID);
-        app_context_play_music((AppContext *)param_1,p,1);
-        helper_free(p);
-      }
-    }
-    else if (param_2 == 2) {
-      app_context_play_music((AppContext *)param_1,(char *)STRING_DEATH_DOT_MID,1);
+  else if (music == MUSIC_LEVEL) {
+    if (context->music != MUSIC_TRAINING ||
+        (*g_pHelperFuncs->strcmp)(context->app->pBufc4,STRING_TRAINING_00127F8C) != 0) {
+      fileName = (char *)helper_malloc(0x20);
+      (*g_pHelperFuncs->sprintf)(fileName,STRING_PERCENT_S_PERCENT_S,context->app->pBufc4,STRING_DOT_MID);
+      app_context_play_music(context,fileName,1);
+      helper_free(fileName);
     }
   }
-  *param_1 = param_2;
-  return;
+  else if (music == MUSIC_DEATH)
+    app_context_play_music(context,(char *)STRING_DEATH_DOT_MID,1);
+  context->music = music;
 }
 
 /* ==== 0x00120450  (file offset 0x20450)  app_context_stop_music ====================================== */
@@ -21762,7 +21698,7 @@ LAB_0012462c:
     break;
   case 7:
     screen_stack_close_all(*(undefined4 *)(param_1 + 0xd0));
-    progress_load(*(int *)(param_1 + 0xa8),0);
+    progress_load((Progress *)*(int *)(param_1 + 0xa8),(const char *)0x0);
 LAB_001244d4:
     FUN_0010edec(param_1);
     break;

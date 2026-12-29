@@ -664,7 +664,7 @@ int32 character_lift(Character *character,LevelObject *object);   /* 0x0011ADD0 
 ISwerveObject * app_context_add_object(AppContext *context,const char *name,ISwerveObject *group,int32 addAnimations,int32 duplicate);   /* 0x0011AE04 GUESS: name, see kh_mod.c */
 void level_object_load_clipart(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5, undefined4 *param_6);   /* 0x0011B044 GUESS: name, see kh_mod.c */
 int32 progress_read_file(Progress *progress,const char *name,void *buffer,uint32 size);   /* 0x0011B0CC GUESS: name, see kh_mod.c */
-undefined4 progress_load(int param_1,int param_2);   /* 0x0011B178 GUESS: name, see kh_mod.c */
+int32 progress_load(Progress *progress,const char *name);   /* 0x0011B178 GUESS: name, see kh_mod.c */
 ISwerveObject * m3g_load_last_object(AppContext *context,const char *name);   /* 0x0011B518 GUESS: name, see kh_mod.c */
 int32 records_load(Progress *progress);   /* 0x0011B5F0 GUESS: name, see kh_mod.c */
 void settings_load(Progress *progress,const char *name);   /* 0x0011B6F0 GUESS: name, see kh_mod.c */
@@ -744,7 +744,7 @@ void motion_entity_set_heading(MotionEntity *entity,uint32 heading);   /* 0x0012
 void camera_set_yaw(Camera *camera,uint32 angle);   /* 0x001202CC GUESS: name, see kh_mod.c */
 uint32 float_sin(uint32 angle);   /* 0x001202F4 GUESS: name, see kh_mod.c */
 uint32 float_sqrt(uint32 value);   /* 0x00120308 GUESS: name, see kh_mod.c */
-void app_context_set_music(int *param_1,int param_2);   /* 0x0012031C GUESS: name, see kh_mod.c */
+void app_context_set_music(AppContext *context,int32 music);   /* 0x0012031C GUESS: name, see kh_mod.c */
 void app_context_stop_music(AppContext *context);   /* 0x00120450 GUESS: name, see kh_mod.c */
 void animations_stop(Animations *animations,int32 index,int32 immediately);   /* 0x001204B0 GUESS: name */
 char * string_replace(AppContext *context,const char *text,char **slot);   /* 0x001204F0 GUESS: name, see kh_mod.c */
