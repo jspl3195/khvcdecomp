@@ -480,7 +480,7 @@ UIElement * menu_item_create(UIElement *item,int32 x,int32 y,int32 width,int32 h
 Screen * screen_create(Screen *screen,ScreenStack *stack,uint8 framed);   /* 0x0010BD7C GUESS: name, see kh_mod.c */
 TextTable * text_table_create(TextTable *table);   /* 0x0010BE14 GUESS: name, see kh_mod.c */
 UIList * list_create(UIList *list,int32 capacity,int32 growBy);   /* 0x0010BE6C GUESS: name, see kh_mod.c */
-undefined8 sound_set_create(int *param_1,int param_2,int param_3,int param_4);   /* 0x0010BEC4 GUESS: name: a SoundSet (see kh_types.h) */
+SoundSet * sound_set_create(SoundSet *set,char **names,int32 count,int32 fromMemory);   /* 0x0010BEC4 GUESS: name: a SoundSet (see kh_types.h) */
 UIElement * ui_element_create(UIElement *element,int16 x,int16 y,int16 width,int16 height,int32 *owner);   /* 0x0010C168 GUESS: name, see kh_mod.c */
 AppContext * app_context_create(AppContext *context,int32 *error);   /* 0x0010C218 GUESS: name, see kh_mod.c */
 void hitsphere_destroy(Hitsphere *hitsphere,int32 freeIt);   /* 0x0010C2A8 GUESS: name, see kh_mod.c */
@@ -682,7 +682,7 @@ void hitsphere_play_animation(Hitsphere *hitsphere,int32 index,int32 loop);   /*
 void enemy_play_animation(Enemy *enemy,int32 index,int32 loop);   /* 0x0011CC14 GUESS: name, see kh_mod.c */
 int32 character_play_animation(Character *character,int32 index,int32 channel,int32 loop);   /* 0x0011CC64 GUESS: names */
 undefined8 FUN_0011ceac(int param_1);
-undefined4 app_context_play_music(int param_1,undefined4 param_2,int param_3);   /* 0x0011CFDC GUESS: name, see kh_mod.c */
+int32 app_context_play_music(AppContext *context,char *fileName,int32 loop);   /* 0x0011CFDC GUESS: name, see kh_mod.c */
 void app_context_run_object_script(AppContext *context,uint32 objectName,int32 parameter);   /* 0x0011D040 GUESS: name, see kh_mod.c */
 int32 animations_play(Animations *animations,int32 index,int32 loop);   /* 0x0011D104 GUESS: names */
 int32 collision_shape_poly_contains(CollisionShape *shape,uint32 x,uint32 y);   /* 0x0011D168 GUESS: name, see kh_mod.c */

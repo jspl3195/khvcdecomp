@@ -5851,7 +5851,7 @@ LAB_0010a894:
   string_replace(((KHApp *)param_1[0x85])->context,STRING_TRANSITION_DOT_QCP,&p[10]);
   string_replace(((KHApp *)param_1[0x85])->context,STRING_MAGIC_ALERT_DOT_MID,&p[11]);
   string_replace(((KHApp *)param_1[0x85])->context,STRING_MAGIC_CAST_DOT_QCP,&p[12]);
-  uVar4 = sound_set_create(0,(int)p,0xd,1).low;
+  uVar4 = sound_set_create((SoundSet *)0x0,p,0xd,1);
   ((KHApp *)param_1[0x85])->effects = (SoundSet *)uVar4;
   sound_set_set_volume((SoundSet *)uVar4,((KHApp *)param_1[0x85])->progress->soundVolume);
   iVar1 = 0;
@@ -6652,108 +6652,76 @@ UIList * list_create(UIList *list,int32 capacity,int32 growBy)
 
 
 /* ==== 0x0010BEC4  (file offset 0x0BEC4)  sound_set_create ============================================ */
-undefined8 sound_set_create(int *param_1,int param_2,int param_3,int param_4)
+/* GUESS: names. A sound set (0x34 bytes, allocated when `set` is 0; returns 0 when out of memory) of
+   `count` files named in `names`: each gets an entry (0x0c bytes) whose IMedia is created by class from
+   the name's ending (strends): "mp3" AEECLSID_MEDIAMP3, "mid" AEECLSID_MEDIAMIDI, "qcp" AEECLSID_MEDIAPMD
+   after the name itself is rewritten to end in "pmd" (its first strlen - 3 characters copied, then "pmd";
+   the copy is freed). Any other ending keeps the class of the previous file, and for the first file the
+   module's base address (0x00100000, AEEMod_Load), as kh.mod leaves r8. The media data is set
+   (MM_PARM_MEDIA_DATA, 1): with `fromMemory` the file is loaded (sound_set_load_file) and played from
+   memory (MMD_BUFFER, 1: set->data[i] and the size it returned), else, or when that load returns -1, from
+   the file (MMD_FILE_NAME, 0). Each entry starts not looping at volume 50, and so does the set, with no
+   sound started (current -1). The first CreateInstance or SetMediaParm that fails stops the loop (the
+   later entries are left unmade); the set is returned either way. Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+SoundSet * sound_set_create(SoundSet *set,char **names,int32 count,int32 fromMemory)
 
 {
-  int iVar1;
-  int iVar2;
-  undefined4 uVar3;
-  int *piVar4;
-  int iVar5;
-  int iVar6;
-  int iVar7;
-  int local_30;
-  int local_2c;
-  int local_28;
-  undefined8 uVar8;
-  
-  local_30 = param_2;
-  local_2c = param_3;
-  local_28 = param_4;
-  if ((param_1 != (int *)0x0) || (param_1 = helper_malloc_2(0x34), param_1 != (int *)0x0)) {
-    iVar2 = INTEGER_MINUS_48896;
-    iVar6 = (int32)AEEMod_Load;
-                    /* helper[48] void * GetAppInstance(void)  (AEEHelperFuncs +0xc0, via *(base-4))
-                        */
-    iVar1 = (*g_pHelperFuncs->GetAppInstance)();
-    *param_1 = iVar1;
-    param_1[3] = param_3;
-    param_1[0xb] = -1;
-    iVar5 = 0;
-                    /* helper[26] void * malloc(uint32 size)  (AEEHelperFuncs +0x68, via *(base-4))
-                        */
-    iVar1 = (*g_pHelperFuncs->malloc)(param_3 << 2);
-    param_1[1] = iVar1;
-    if (param_4 == 0) {
-      param_1[2] = 0;
+  AEECLSID cls = (AEECLSID)AEEMod_Load;
+  AEEMediaData media;
+  int32 result = 0;
+  int32 length;
+  int32 size;
+  char *name;
+  int32 i;
+
+  if (set == (SoundSet *)0x0 && (set = helper_malloc_2(0x34)) == (SoundSet *)0x0)
+    return set;
+  set->app = (*g_pHelperFuncs->GetAppInstance)();
+  set->count = count;
+  set->current = -1;
+  set->entries = (SoundEntry **)(*g_pHelperFuncs->malloc)((uint32)count << 2);
+  if (fromMemory == 0)
+    set->data = (void **)0x0;
+  else
+    set->data = (void **)(*g_pHelperFuncs->malloc)((uint32)count << 2);
+  for (i = 0; i < count && result == 0; i++) {
+    set->entries[i] = (SoundEntry *)(*g_pHelperFuncs->malloc)(0xc);
+    if ((*g_pHelperFuncs->strends)(STRING_MP3,names[i]) != 0)
+      cls = AEECLSID_MEDIAMP3_VALUE;
+    else if ((*g_pHelperFuncs->strends)(STRING_MID,names[i]) != 0)
+      cls = AEECLSID_MEDIAMIDI_VALUE;
+    else if ((*g_pHelperFuncs->strends)(STRING_QCP,names[i]) != 0) {
+      length = (int32)(*g_pHelperFuncs->strlen)(names[i]);
+      name = (char *)(*g_pHelperFuncs->malloc)((uint32)(length + 1));
+      (*g_pHelperFuncs->strncpy)(name,names[i],(uint32)(length - 3));
+      (*g_pHelperFuncs->strcat)(name,STRING_PMD);
+      (*g_pHelperFuncs->strcpy)(names[i],name);
+      (*g_pHelperFuncs->free)(name);
+      cls = AEECLSID_MEDIAPMD_VALUE;
     }
-    else {
-                    /* helper[26] void * malloc(uint32 size)  (AEEHelperFuncs +0x68, via *(base-4))
-                        */
-      iVar2 = (*g_pHelperFuncs->malloc)(param_3 << 2);
-      param_1[2] = iVar2;
-    }
-    iVar2 = 0;
-    while ((iVar1 = INTEGER_MINUS_49004, iVar2 < param_3 && (iVar5 == 0))) {
-                    /* helper[26] void * malloc(uint32 size)  (AEEHelperFuncs +0x68, via *(base-4))
-                        */
-      uVar3 = (*g_pHelperFuncs->malloc)(0xc);
-      *(undefined4 *)(param_1[1] + iVar2 * 4) = uVar3;
-                    /* helper[63] boolean strends(const char *suffix, const char *s)
-                       (AEEHelperFuncs +0xfc, via *(base-4)) */
-      iVar5 = (*g_pHelperFuncs->strends)
-                  ((const char *)STRING_MP3,(const char *)(*(undefined4 *)(param_2 + iVar2 * 4)));
-      iVar7 = AEECLSID_MEDIAMP3_VALUE;
-                    /* helper[63] boolean strends(const char *suffix, const char *s)
-                       (AEEHelperFuncs +0xfc, via *(base-4)) */
-                    /* helper[63] boolean strends(const char *suffix, const char *s)
-                       (AEEHelperFuncs +0xfc, via *(base-4)) */
-      if ((iVar5 == 0) &&
-         ((iVar5 = (*g_pHelperFuncs->strends)
-                       ((const char *)STRING_MID,(const char *)(*(undefined4 *)(param_2 + iVar2 * 4))),
-          iVar7 = AEECLSID_MEDIAMIDI_VALUE, iVar5 == 0 &&
-          (iVar5 = (*g_pHelperFuncs->strends)
-                       ((const char *)STRING_QCP,(const char *)(*(undefined4 *)(param_2 + iVar2 * 4))),
-          iVar7 = iVar6, iVar5 != 0)))) {
-                    /* helper[5] uint32 strlen(const char *s)  (AEEHelperFuncs +0x14, via *(base-4))
-                        */
-        iVar6 = (*g_pHelperFuncs->strlen)((const char *)(*(undefined4 *)(param_2 + iVar2 * 4)));
-        uVar3 = (undefined4)(*g_pHelperFuncs->malloc)(iVar6 + 1);
-        (*g_pHelperFuncs->strncpy)
-            ((char *)uVar3,(const char *)(*(undefined4 *)(param_2 + iVar2 * 4)),iVar6 + -3);
-        (*g_pHelperFuncs->strcat)((char *)uVar3,(const char *)STRING_PMD);
-        (*g_pHelperFuncs->strcpy)((char *)(*(undefined4 *)(param_2 + iVar2 * 4)),(const char *)uVar3);
-        (*g_pHelperFuncs->free)((void *)uVar3);
-        iVar7 = AEECLSID_MEDIAPMD_VALUE;
+    result = (*set->app->a.m_pIShell->pvt->CreateInstance)
+                       (set->app->a.m_pIShell,cls,(void **)&set->entries[i]->media);
+    if (result == 0) {
+      size = -1;
+      if (fromMemory != 0) {
+        size = sound_set_load_file(set,names[i],i);
+        media.clsData = 1;
+        media.pData = set->data[i];
+        media.dwSize = (uint32)size;
       }
-      iVar5 = (*((IShell *)*(int **)(*param_1 + 0xc))->pvt->CreateInstance)
-                  ((IShell *)*(int **)(*param_1 + 0xc),iVar7,
-                   (void **)(*(undefined4 *)(param_1[1] + iVar2 * 4)));
-      if (iVar5 == 0) {
-        if (param_4 == 0) {
-LAB_0010c0cc:
-          local_30 = 0;
-          local_2c = *(int *)(param_2 + iVar2 * 4);
-          local_28 = 0;
-        }
-        else {
-          local_28 = sound_set_load_file((SoundSet *)param_1,*(const char **)(param_2 + iVar2 * 4),iVar2);
-          local_30 = 1;
-          local_2c = *(int *)(param_1[2] + iVar2 * 4);
-          if (local_28 == -1) goto LAB_0010c0cc;
-        }
-        piVar4 = (int *)**(undefined4 **)(param_1[1] + iVar2 * 4);
-        iVar5 = (*((IMedia *)piVar4)->pvt->SetMediaParm)((IMedia *)piVar4,1,(int32)&local_30,0);
+      if (size == -1) {
+        media.clsData = 0;
+        media.pData = names[i];
+        media.dwSize = 0;
       }
-      *(undefined4 *)(*(int *)(param_1[1] + iVar2 * 4) + 4) = 0;
-      iVar6 = iVar2 * 4;
-      iVar2 = iVar2 + 1;
-      *(undefined4 *)(*(int *)(param_1[1] + iVar6) + 8) = 0x32;
-      iVar6 = iVar7;
+      result = (*set->entries[i]->media->pvt->SetMediaParm)(set->entries[i]->media,1,(int32)&media,0);
     }
-    param_1[0xc] = 0x32;
+    set->entries[i]->looping = 0;
+    set->entries[i]->volume = 50;
   }
-  return MAKE_WORDS(uVar8,local_30,param_1);
+  set->volume = 50;
+  return set;
 }
 
 /* ==== 0x0010C168  (file offset 0x0C168)  ui_element_create =========================================== */
@@ -10273,7 +10241,6 @@ int32 script_command_run(ScriptCommand *command)
   char *name;
   AECHAR *wideText;
   LevelObject *object;
-  uint64 created;
 
                     /* helper[48] void * GetAppInstance(void)  (AEEHelperFuncs +0xc0, via *(base-4)) */
   app = (KHApp *)(*g_pHelperFuncs->GetAppInstance)();
@@ -10488,8 +10455,7 @@ int32 script_command_run(ScriptCommand *command)
     words = helper_malloc(count << 2);
     string_split(context,command->text,(char *)DATA_AT_0012710C,words,count);
     if (count > 0) {
-      created = sound_set_create((int *)0x0,(int)words,count,1);
-      app->levelSounds = (SoundSet *)created.low;
+      app->levelSounds = sound_set_create((SoundSet *)0x0,words,count,1);
       sound_set_set_volume(app->levelSounds,app->progress->soundVolume);
     }
     for (i = 0; i < count; i++)
@@ -17267,35 +17233,25 @@ undefined8 FUN_0011ceac(int param_1)
 }
 
 /* ==== 0x0011CFDC  (file offset 0x1CFDC)  app_context_play_music ====================================== */
-/* GUESS: names (not yet rewritten). Plays a music file (`param_2`) in the app context's second sound set
-   (sounds[1]): the old set is destroyed, a one-file set created (sound_set_create) at the music volume
-   (Progress musicVolume), made to loop when `param_3` is set (sound_set_loop) and started
-   (sound_set_play). Returns r0 as kh.mod leaves it (the result of the final sound_set_play call); Ghidra
-   had declared it void, but callers use r0 after the call. Called by app_context_set_music for the level's
-   music and the death music. */
-undefined4 app_context_play_music(int param_1,undefined4 param_2,int param_3)
+/* GUESS: names. Plays the music file `fileName` in the app context's second sound set (sounds[1]): the old
+   set is destroyed, a one-file set created from memory (sound_set_create; the name is a one-entry list on
+   the stack) at the music volume (Progress musicVolume), made to loop when `loop` is set (sound_set_loop)
+   and started (sound_set_play), whose result is returned. Called by app_context_set_music for the level's
+   music and the death music. Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases with the others of its round, the same. */
+int32 app_context_play_music(AppContext *context,char *fileName,int32 loop)
 
 {
-  undefined4 param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  undefined4 uVar1;
-  undefined4 uStack_14;
-  int iStack_10;
-  
-  uStack_14 = param_2;
-  iStack_10 = param_3;
-  if (*(int *)(param_1 + 8) != 0) {
-    sound_set_destroy((SoundSet *)*(int *)(param_1 + 8),1 /* not arguments, register leftovers: param_3,param_4,param_1 */);
-  }
-  uVar1 = sound_set_create(0,&uStack_14,1,1).low;
-  *(undefined4 *)(param_1 + 8) = uVar1;
-  sound_set_set_volume((SoundSet *)uVar1,((KHApp *)*(int *)(param_1 + 0xc))->progress->musicVolume);
-  if (param_3 != 0) {
-    sound_set_loop((SoundSet *)*(undefined4 *)(param_1 + 8),0);
-  }
-  uVar1 = sound_set_play((SoundSet *)*(undefined4 *)(param_1 + 8),0);
-  return uVar1;
+  char *names[1];
+
+  names[0] = fileName;
+  if (context->sounds[1] != (SoundSet *)0x0)
+    sound_set_destroy(context->sounds[1],1);
+  context->sounds[1] = sound_set_create((SoundSet *)0x0,names,1,1);
+  sound_set_set_volume(context->sounds[1],context->app->progress->musicVolume);
+  if (loop != 0)
+    sound_set_loop(context->sounds[1],0);
+  return sound_set_play(context->sounds[1],0);
 }
 
 /* ==== 0x0011D040  (file offset 0x1D040)  app_context_run_object_script =============================== */
@@ -19493,7 +19449,7 @@ void app_context_set_music(int *param_1,int param_2)
   if (param_2 == 0) {
     if (param_1[1] == 0) {
       local_18 = (int32)STRING_TRAINING_DOT_MID;
-      iVar1 = sound_set_create(0,&local_18,1,1).low;
+      iVar1 = sound_set_create((SoundSet *)0x0,(char **)&local_18,1,1);
       param_1[1] = iVar1;
       sound_set_set_volume((SoundSet *)iVar1,((KHApp *)param_1[3])->progress->musicVolume);
       sound_set_loop((SoundSet *)param_1[1],0);
@@ -19515,12 +19471,12 @@ void app_context_set_music(int *param_1,int param_2)
         (*g_pHelperFuncs->sprintf)
                   (p,(int32)STRING_PERCENT_S_PERCENT_S,*(undefined4 *)(param_1[3] + 0xc4),
                    (int32)STRING_DOT_MID);
-        app_context_play_music(param_1,p,1);
+        app_context_play_music((AppContext *)param_1,p,1);
         helper_free(p);
       }
     }
     else if (param_2 == 2) {
-      app_context_play_music(param_1,(int32)STRING_DEATH_DOT_MID,1);
+      app_context_play_music((AppContext *)param_1,(char *)STRING_DEATH_DOT_MID,1);
     }
   }
   *param_1 = param_2;
