@@ -379,7 +379,7 @@ int32 ui_element_set_focus(UIElement *element,Screen *screen);   /* 0x00105224 G
 int32 hud_show_text(Hud *hud,AECHAR *text,int32 left,int32 top,int32 right,int32 bottom,int32 tailX,int32 tailY,int32 slot);   /* 0x001052E0 GUESS: name, see kh_mod.c */
 int32 menu_add_buttons(ScreenStack *stack,Screen *screen,int32 count,const int32 *textIds,const int32 *selectEvents,const int32 *ids,int32 type,int32 x,int32 y,int32 width,int32 height,int32 gap,int32 vertical);   /* 0x001053A8 GUESS: name, see kh_mod.c */
 int32 ui_element_add_child(UIElement *parent,UIElement *child,int32 id);   /* 0x001054D8 GUESS: name */
-void hud_show_scrolling_text(int param_1,undefined4 param_2,int param_3);   /* 0x00105538 GUESS: name, see kh_mod.c */
+void hud_show_scrolling_text(Hud *hud,AECHAR *text,int32 slot);   /* 0x00105538 GUESS: name, see kh_mod.c */
 void screen_add_heading(ScreenStack *stack,UIElement *screen,uint32 color,int32 titleId,int32 bodyId);   /* 0x001055C4 GUESS: name, see kh_mod.c */
 int32 hud_show_loading(Hud *hud,uint32 color);   /* 0x001056D0 GUESS: name, see kh_mod.c */
 int32 ui_element_set_key_target(UIElement *element,int32 keyCode,UIElement *target);   /* 0x001056EC GUESS: name, see kh_mod.c */
@@ -589,7 +589,7 @@ int32 enemy_fit_walk(Enemy *enemy);   /* 0x00112E84 GUESS: name, see kh_mod.c */
 void FUN_00113030(int param_1,undefined4 param_2,uint param_3,uint param_4,undefined4 param_5);
 void FUN_0011316c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,int param_5,undefined4 param_6,undefined4 param_7,undefined4 param_8,int param_9,undefined4 param_10,undefined4 param_11);
 void FUN_001132a8(int param_1);
-void FUN_00113340(int param_1);
+int32 animations_animate(Animations *animations);   /* 0x00113340 GUESS: name, see kh_mod.c */
 uint32 direction_to(void *context,uint32 x1,uint32 y1,uint32 x2,uint32 y2);   /* 0x00113374 GUESS: names */
 void FUN_00113474(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5);
 void hitsphere_get_player_point(uint32 *point,Hitsphere *hitsphere);   /* 0x00113490 GUESS: name, see kh_mod.c */
@@ -613,8 +613,8 @@ uint8 animations_get_state(Animations *animations,int32 index);   /* 0x001141F4 
 int32 text_table_get_text(TextTable *table,int32 textId,char **text);   /* 0x0011421C GUESS: name, see kh_mod.c */
 undefined4 FUN_00114240(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,undefined4 *param_6,int param_7,undefined4 param_8,int param_9);
 void vector_normalize(void *context,uint32 *vector);   /* 0x0011442C GUESS: name, see kh_mod.c */
-int FUN_0011448c(undefined4 param_1,int *param_2,undefined4 param_3,undefined4 *param_4);
-void FUN_00114520(undefined4 param_1,int *param_2,undefined4 param_3,undefined4 *param_4);
+int32 user_parameter_get_text(int32 context,ISwerveObject *object,int32 id,char **text);   /* 0x0011448C GUESS: name, see kh_mod.c */
+int32 user_parameter_get_text_2(int32 context,ISwerveObject *object,int32 id,char **text);   /* 0x00114520 GUESS: name, see kh_mod.c */
 void FUN_001145b4(int param_1,undefined4 param_2,undefined4 param_3,undefined4 *param_4);
 void FUN_00114610(int param_1,undefined4 param_2,undefined4 param_3,undefined4 *param_4);
 int32 boss_combat_region_pick_marker(BossCombatRegion *region);   /* 0x00114638 GUESS: name, see kh_mod.c */

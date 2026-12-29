@@ -1435,7 +1435,8 @@ LAB_00103858:
           ui_element_load_image((UIElement *)uVar10,STRING_JIMINY_ICON_DOT_PNG);
           ui_element_add_child(iVar9,uVar10,0);
           local_38 = (void *)0x0;
-          FUN_0011448c((undefined4)((KHApp *)*param_1)->context,piVar4,WORD_HEXADECIMAL_0AE069A1,&local_38);
+          user_parameter_get_text((int32)((KHApp *)*param_1)->context,(ISwerveObject *)piVar4,
+                                  WORD_HEXADECIMAL_0AE069A1,(char **)&local_38);
           (*((ISwerveObject *)piVar4)->pvt->Release)((ISwerveObject *)piVar4);
           if (local_38 != (void *)0x0) {
             iVar19 = text_style_create(0,6);
@@ -2770,27 +2771,19 @@ int32 ui_element_add_child(UIElement *parent,UIElement *child,int32 id)
 }
 
 /* ==== 0x00105538  (file offset 0x05538)  hud_show_scrolling_text ===================================== */
-/* GUESS: names (not yet rewritten). Shows a text across the whole width, as tall as its text
-   (hud_show_text with 0, 0, devInfo.cxScreen, 0), in slot `param_3`, and makes it scroll: its scrolling
-   flag set, its speed its content height / 500.0 and its position its box's top (floats). Used by the
-   script's addUIText with a top of -2 (slot 0 or 1), by another script command for a place name text
-   (slot 2) and by progress_add_munny (slot 3, for 2 s: messageTime). */
-void hud_show_scrolling_text(int param_1,undefined4 param_2,int param_3)
+/* GUESS: names. Shows a text across the whole width, as tall as its text (hud_show_text with 0, 0,
+   devInfo.cxScreen, 0), in slot `slot`, and makes it scroll: its scrolling flag set, its speed its content
+   height / 500.0 and its position its box's top (floats). Used by the script's addUIText with a top of -2
+   (slot 0 or 1), by another script command for a place name text (slot 2) and by progress_add_munny (slot
+   3, for 2 s: messageTime). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases with the others of its round, the same. */
+void hud_show_scrolling_text(Hud *hud,AECHAR *text,int32 slot)
 
 {
-  undefined4 uVar1;
-  
-  hud_show_text((Hud *)param_1,(AECHAR *)param_2,0,0,((Hud *)param_1)->screen.app->devInfo.cxScreen,0,0,0,
-                param_3);
-  param_1 = param_1 + param_3 * 4;
-  *(undefined4 *)(param_1 + 0x6c) = 1;
-  
-  uVar1 = int_to_float(text_box_get_content_height(*(undefined4 *)(param_1 + 0x58)));
-  uVar1 = float_divide(uVar1,FLOAT_500);
-  *(undefined4 *)(param_1 + 0x94) = uVar1;
-  uVar1 = int_to_float(*(int16 *)(*(int *)(*(int *)(param_1 + 0x58) + 8) + 2));
-  *(undefined4 *)(param_1 + 0xa8) = uVar1;
-  return;
+  hud_show_text(hud,text,0,0,hud->screen.app->devInfo.cxScreen,0,0,0,slot);
+  hud->scrolling[slot] = 1;
+  hud->scrollSpeeds[slot] = float_divide(int_to_float(text_box_get_content_height(hud->texts[slot])),FLOAT_500);
+  hud->scrollPositions[slot] = int_to_float(((UIElement *)hud->texts[slot])->rect->y);
 }
 
 /* ==== 0x001055C4  (file offset 0x055C4)  screen_add_heading ========================================== */
@@ -7655,7 +7648,7 @@ void progress_add_munny(Progress *progress,int32 amount)
   string_to_wide((int32)app->context,(char **)&text,(AECHAR **)&wideText);
   helper_free(text);
   if (wideText != (void *)0x0) {
-    hud_show_scrolling_text((int)app->hud,wideText,3);
+    hud_show_scrolling_text((Hud *)app->hud,(AECHAR *)wideText,3);
     app->hud->messageTime = 2000;
     (*g_pHelperFuncs->free)(wideText);
   }
@@ -9051,7 +9044,8 @@ void FUN_0010ed54(int param_1,int param_2,undefined4 param_3)
   
   if (param_2 != 0) {
     local_10 = 0;
-    FUN_00114520((undefined4)((KHApp *)*(int *)(param_1 + 0x214))->context,(int *)param_2,param_3,&local_10)
+    user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x214))->context,
+                              (ISwerveObject *)param_2,param_3,(char **)&local_10)
     ;
     if (local_10 != 0) {
       iVar2 = 0;
@@ -10325,7 +10319,7 @@ int32 script_command_run(ScriptCommand *command)
         wideText = (AECHAR *)0x0;
         text_table_get_wide_text(app->texts,textId,&wideText);
         if (wideText != (AECHAR *)0x0) {
-          hud_show_scrolling_text((int)hud,(undefined4)wideText,2);
+          hud_show_scrolling_text((Hud *)hud,(AECHAR *)wideText,2);
           (*g_pHelperFuncs->free)(wideText);
         }
       }
@@ -10335,7 +10329,8 @@ int32 script_command_run(ScriptCommand *command)
   case 5:   /* addUIInfo / addUIText: the object's text (its parameter `hash`), shown in a box */
     if (command->object == (LevelObject *)0x0)
       break;
-    FUN_00114520(context,(int *)command->object->node,command->hash,(undefined4 *)&command->text);
+    user_parameter_get_text_2((int32)context,(ISwerveObject *)command->object->node,command->hash,
+                              (char **)&command->text);
     if (command->text == (char *)0x0)
       break;
     text_expand_key_names((AppContext *)context,&command->text);
@@ -10344,7 +10339,7 @@ int32 script_command_run(ScriptCommand *command)
     if (wideText != (AECHAR *)0x0) {
       value = command->flag[3] == 0;
       if (command->number[1] == -2)
-        hud_show_scrolling_text((int)hud,(undefined4)wideText,value);
+        hud_show_scrolling_text((Hud *)hud,(AECHAR *)wideText,value);
       else {
         height = float_to_int(command->value[1]);
         width = float_to_int(command->value[0]);
@@ -10569,7 +10564,7 @@ int32 script_command_run(ScriptCommand *command)
       else
         animations_set_position(app->animations,index,command->number[1]);
       if (command->flag[0] != 0)
-        FUN_00113340((int)app->animations);
+        animations_animate((Animations *)app->animations);
     }
     break;
   case 0x25:   /* setAppearance: copies the appearances of one scene object (by user id) to the object's
@@ -10738,7 +10733,8 @@ int32 script_command_run(ScriptCommand *command)
     if (command->flag[0] != 0 && command->text != (char *)0x0) {
       command->object = script_command_find_object(command,command->text);
       if (command->object != (LevelObject *)0x0)
-        FUN_00114520(context,(int *)command->object->node,command->number[1],(undefined4 *)&command->text);
+        user_parameter_get_text_2((int32)context,(ISwerveObject *)command->object->node,command->number[1],
+                                  (char **)&command->text);
       else {
         (*g_pHelperFuncs->free)(command->text);
         command->text = (char *)0x0;
@@ -11550,20 +11546,22 @@ void FUN_001132a8(int param_1)
   return;
 }
 
-/* ==== 0x00113340  (file offset 0x13340)  FUN_00113340 ================================================ */
-void FUN_00113340(int param_1)
+/* ==== 0x00113340  (file offset 0x13340)  animations_animate ========================================== */
+/* GUESS: name. Sets the scene's animations to the table's time: the World (`world`) is animated
+   (swvObject3D_Animate 0x01034da8, slot 9: JSR-184 1.1, Object3D.animate) at `worldTime`, its validity
+   result dropped. Returns Animate's result, or 0 without a world. Called by script_command_run. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
+   the same. */
+int32 animations_animate(Animations *animations)
 
 {
-  int *piVar1;
-  undefined4 local_8 [2];
-  
-  piVar1 = *(int **)(param_1 + 4);
-  if (piVar1 != (int *)0x0) {
-    local_8[0] = 0;
-    (*((const SwerveObject3DVtbl *)((ISwerveObject *)piVar1)->pvt)->Animate)
-        ((ISwerveObject *)piVar1,*(undefined4 *)(param_1 + 0xc),(int32 *)local_8);
-  }
-  return;
+  int32 validity;
+
+  if (animations->world == (ISwerveObject *)0x0)
+    return 0;
+  validity = 0;
+  return (*((const SwerveObject3DVtbl *)animations->world->pvt)->Animate)
+      (animations->world,animations->worldTime,&validity);
 }
 
 /* ==== 0x00113374  (file offset 0x13374)  direction_to ================================================ */
@@ -11672,9 +11670,9 @@ int32 animations_get_duration(Animations *animations,int32 index)
 
 /* ==== 0x001135DC  (file offset 0x135DC)  camera_find_target ========================================== */
 /* GUESS: name. Finds the camera's target by name: the string its node's user parameter
-   WORD_HEXADECIMAL_39B9295D holds (FUN_00114520 allocates it), hashed (string_hash) and looked up in
-   the game (game_find_object), then freed. Nothing changes when the node has no such parameter.
-   Called by the camera's setup and by camera_update while the camera has no target. */
+   WORD_HEXADECIMAL_39B9295D holds (user_parameter_get_text_2 allocates it), hashed (string_hash) and
+   looked up in the game (game_find_object), then freed. Nothing changes when the node has no such
+   parameter. Called by the camera's setup and by camera_update while the camera has no target. */
 void camera_find_target(Camera *camera)
 
 {
@@ -11682,8 +11680,9 @@ void camera_find_target(Camera *camera)
   char *name = (char *)0x0;
   uint32 nameId;
 
-  FUN_00114520((undefined4)entity->app->context,(int *)entity->node,WORD_HEXADECIMAL_39B9295D,
-               (undefined4 *)&name);
+  user_parameter_get_text_2((int32)entity->app->context,(ISwerveObject *)entity->node,
+                            WORD_HEXADECIMAL_39B9295D,
+               (char **)&name);
   if (name == (char *)0x0)
     return;
   nameId = string_hash((int32)entity->app->context,name);
@@ -12261,14 +12260,15 @@ uint8 animations_get_state(Animations *animations,int32 index)
 
 /* ==== 0x0011421C  (file offset 0x1421C)  text_table_get_text ========================================= */
 /* GUESS: names. The narrow text with the id `textId` from the text table, as a new string in *text
-   (FUN_0011448c, from the table's source; the binary's tail jump at 0x00114238). Returns FUN_0011448c's
-   result, or, without a source, r0 as the binary leaves it: the table. */
+   (user_parameter_get_text, from the table's source; the binary's tail jump at 0x00114238). Returns
+   user_parameter_get_text's result, or, without a source, r0 as the binary leaves it: the table. */
 int32 text_table_get_text(TextTable *table,int32 textId,char **text)
 
 {
   if (table->source == (int *)0x0)
     return (int32)table;
-  return FUN_0011448c((undefined4)table->app->context,(int *)table->source,textId,(undefined4 *)text);
+  return user_parameter_get_text((int32)table->app->context,(ISwerveObject *)table->source,textId,
+                                 (char **)text);
 }
 
 
@@ -12371,51 +12371,57 @@ void vector_normalize(void *context,uint32 *vector)
 }
 
 
-/* ==== 0x0011448C  (file offset 0x1448C)  FUN_0011448c ================================================ */
-int FUN_0011448c(undefined4 param_1,int *param_2,undefined4 param_3,undefined4 *param_4)
+/* ==== 0x0011448C  (file offset 0x1448C)  user_parameter_get_text ===================================== */
+/* GUESS: names. Reads the user parameter `id` of a scene object (the M3G file's user parameters: JSR-184
+   1.1, Object3D.getUserObject; GetUserParameter, slot 12, 0x01035114) as a new string in *text: its length
+   is asked first (size 0), then a buffer of length + 1 bytes is allocated (the helper table's malloc) and
+   stored in *text before it is filled. Nothing is allocated, and *text is left as it is, when the object
+   is 0 or the parameter is empty. Returns the second GetUserParameter's result, the length when it is not
+   above 0, or `context` (not otherwise read) when there is no object. Used by the text table
+   (text_table_get_text and its wide form) and the menu handler. Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+int32 user_parameter_get_text(int32 context,ISwerveObject *object,int32 id,char **text)
 
 {
-  undefined4 uVar1;
-  int local_14;
+  int32 length;
+  char *buffer;
 
-  if (param_2 == (int *)0x0) {
-    return param_1;
-  }
-  local_14 = 0;
-  (*((const SwerveObject3DVtbl *)((ISwerveObject *)param_2)->pvt)->GetUserParameter)
-      ((ISwerveObject *)param_2,param_3,0,0,&local_14);
-  if (local_14 < 1) {
-    return local_14;
-  }
-                    /* helper[26] void * malloc(uint32 size)  (AEEHelperFuncs +0x68, via *(base-4))
-                        */
-  uVar1 = (*g_pHelperFuncs->malloc)(local_14 + 1);
-  *param_4 = uVar1;
-  return (*((const SwerveObject3DVtbl *)((ISwerveObject *)param_2)->pvt)->GetUserParameter)
-             ((ISwerveObject *)param_2,param_3,local_14,(void *)uVar1,&local_14);
+  if (object == (ISwerveObject *)0x0)
+    return context;
+  length = 0;
+  (*((const SwerveObject3DVtbl *)object->pvt)->GetUserParameter)(object,id,0,(void *)0x0,&length);
+  if (length < 1)
+    return length;
+  buffer = (*g_pHelperFuncs->malloc)(length + 1);   /* helper[26] (AEEHelperFuncs +0x68) */
+  *text = buffer;
+  return (*((const SwerveObject3DVtbl *)object->pvt)->GetUserParameter)(object,id,length,buffer,&length);
 }
 
-/* ==== 0x00114520  (file offset 0x14520)  FUN_00114520 ================================================ */
-void FUN_00114520(undefined4 param_1,int *param_2,undefined4 param_3,undefined4 *param_4)
+/* ==== 0x00114520  (file offset 0x14520)  user_parameter_get_text_2 =================================== */
+/* GUESS: names. Reads the user parameter `id` of a scene object (the M3G file's user parameters: JSR-184
+   1.1, Object3D.getUserObject; GetUserParameter, slot 12, 0x01035114) as a new string in *text: its length
+   is asked first (size 0), then a buffer of length + 1 bytes is allocated (the helper table's malloc) and
+   stored in *text before it is filled. Nothing is allocated, and *text is left as it is, when the object
+   is 0 or the parameter is empty. Returns the second GetUserParameter's result, the length when it is not
+   above 0, or `context` (not otherwise read) when there is no object. The same code as
+   user_parameter_get_text, a second copy in kh.mod; used by most of the game (scripts, level objects,
+   characters). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
+   the others of its round, the same. */
+int32 user_parameter_get_text_2(int32 context,ISwerveObject *object,int32 id,char **text)
 
 {
-  undefined4 uVar1;
-  int local_14;
-  
-  if (param_2 != (int *)0x0) {
-    local_14 = 0;
-    (*((const SwerveObject3DVtbl *)((ISwerveObject *)param_2)->pvt)->GetUserParameter)
-        ((ISwerveObject *)param_2,param_3,0,0,&local_14);
-    if (0 < local_14) {
-                    /* helper[26] void * malloc(uint32 size)  (AEEHelperFuncs +0x68, via *(base-4))
-                        */
-      uVar1 = (*g_pHelperFuncs->malloc)(local_14 + 1);
-      *param_4 = uVar1;
-      (*((const SwerveObject3DVtbl *)((ISwerveObject *)param_2)->pvt)->GetUserParameter)
-          ((ISwerveObject *)param_2,param_3,local_14,(void *)uVar1,&local_14);
-    }
-  }
-  return;
+  int32 length;
+  char *buffer;
+
+  if (object == (ISwerveObject *)0x0)
+    return context;
+  length = 0;
+  (*((const SwerveObject3DVtbl *)object->pvt)->GetUserParameter)(object,id,0,(void *)0x0,&length);
+  if (length < 1)
+    return length;
+  buffer = (*g_pHelperFuncs->malloc)(length + 1);   /* helper[26] (AEEHelperFuncs +0x68) */
+  *text = buffer;
+  return (*((const SwerveObject3DVtbl *)object->pvt)->GetUserParameter)(object,id,length,buffer,&length);
 }
 
 /* ==== 0x001145B4  (file offset 0x145B4)  FUN_001145b4 ================================================ */
@@ -12426,7 +12432,7 @@ void FUN_001145b4(int param_1,undefined4 param_2,undefined4 param_3,undefined4 *
   int local_10;
   
   local_10 = 0;
-  FUN_00114520(param_1,param_2,param_3,&local_10);
+  user_parameter_get_text_2((int32)param_1,(ISwerveObject *)param_2,param_3,(char **)&local_10);
   if (local_10 != 0) {
     uVar1 = string_to_float((undefined4)((KHApp *)*(int *)(param_1 + 0xc))->context,local_10);
     *param_4 = uVar1;
@@ -12514,9 +12520,9 @@ int32 level_object_is_visible(LevelObject *object)
 
 
 /* ==== 0x00114774  (file offset 0x14774)  text_table_get_wide_text ==================================== */
-/* GUESS: names. The text with the id `textId` from the text table, as a new wide string in *text (left
-   as it is when there is none): the narrow text (FUN_0011448c, from the table's source) turned into a
-   wide one (string_to_wide) and freed. */
+/* GUESS: names. The text with the id `textId` from the text table, as a new wide string in *text (left as
+   it is when there is none): the narrow text (user_parameter_get_text, from the table's source) turned
+   into a wide one (string_to_wide) and freed. */
 void text_table_get_wide_text(TextTable *table,int32 textId,AECHAR **text)
 
 {
@@ -12525,7 +12531,8 @@ void text_table_get_wide_text(TextTable *table,int32 textId,AECHAR **text)
   if (table->source == (int *)0x0)
     return;
   narrow = (char *)0x0;
-  FUN_0011448c((undefined4)table->app->context,(int *)table->source,textId,(undefined4 *)&narrow);
+  user_parameter_get_text((int32)table->app->context,(ISwerveObject *)table->source,textId,
+                          (char **)&narrow);
   if (narrow != (char *)0x0) {
     string_to_wide((int32)table->app->context,&narrow,text);
                     /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
@@ -12816,8 +12823,8 @@ void FUN_00114c00(int param_1,undefined4 param_2,undefined4 param_3,int param_4)
                *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_1D6B0C6A,param_1 + 0xd0);
   *(undefined4 *)(param_1 + 0x1c) = 0;
   local_10 = 0;
-  FUN_00114520((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_0AFEF300,&local_10);
+  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x20))->context,
+               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_0AFEF300,(char **)&local_10);
   if (local_10 != 0) {
     uVar1 = string_hash((int32)((KHApp *)*(int *)(param_1 + 0x20))->context,(const char *)local_10);
     uVar1 = (int32)game_find_object((Game *)((KHApp *)*(int *)(param_1 + 0x20))->pGame,uVar1);
@@ -14084,8 +14091,9 @@ undefined8 motion_entity_setup(int param_1,uint param_2)
   motion_entity_turn((MotionEntity *)param_1,*(undefined4 *)(param_1 + 0x124));
   FUN_00118910(param_1,param_2);
   local_20 = 0;
-  FUN_00114520((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,*(int **)(param_1 + 8),WORD_HEXADECIMAL_3488ACED,
-               &local_20);
+  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
+                            (ISwerveObject *)*(int **)(param_1 + 8),WORD_HEXADECIMAL_3488ACED,
+               (char **)&local_20);
   uVar5 = FLOAT_1000;
   if (local_20 != 0) {
     iVar7 = 0;
@@ -14358,8 +14366,9 @@ void boss_combat_region_setup(int param_1,undefined4 param_2)
   local_1c = param_4;
   FUN_00118910(param_1,param_2);
   local_1c = 0;
-  FUN_00114520((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_13EB8A28,&local_1c /* not arguments, value leftovers: param_3 */);
+  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
+                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
+               WORD_HEXADECIMAL_13EB8A28,(char **)&local_1c /* not arguments, value leftovers: param_3 */);
   iVar6 = (int32)STRING_CARRIAGE_RETURN_NEWLINE_00126E2C;
   if (local_1c != 0) {
     param_3 = 0;
@@ -14385,8 +14394,9 @@ void boss_combat_region_setup(int param_1,undefined4 param_2)
     (*g_pHelperFuncs->free)(local_1c);
     local_1c = 0;
   }
-  FUN_00114520((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_155EAFB5,&local_1c /* not arguments, value leftovers: param_3 */);
+  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
+                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
+               WORD_HEXADECIMAL_155EAFB5,(char **)&local_1c /* not arguments, value leftovers: param_3 */);
   if (local_1c != 0) {
     iVar2 = string_split((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_1c,iVar6,0,0);
     *(int *)(param_1 + 300) = iVar2;
@@ -14449,8 +14459,9 @@ void FUN_00118910(int param_1,undefined4 param_2)
   *(undefined4 *)(param_1 + 0x78) = *(undefined4 *)(param_1 + 0x6c);
   *(undefined4 *)(param_1 + 0x7c) = *(undefined4 *)(param_1 + 0x70);
   local_28 = 0;
-  FUN_00114520((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_178BD97D,&local_28);
+  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
+                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
+               WORD_HEXADECIMAL_178BD97D,(char **)&local_28);
   iVar6 = WORD_HEXADECIMAL_FFFE768C;
   if (local_28 != 0) {
     iVar1 = string_split((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_28,
@@ -14503,8 +14514,9 @@ void FUN_00118910(int param_1,undefined4 param_2)
     }
     helper_free(p);
   }
-  FUN_00114520((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_18FC8335,&local_28);
+  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
+                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
+               WORD_HEXADECIMAL_18FC8335,(char **)&local_28);
   if (local_28 != 0) {
     uVar4 = string_hash((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,(const char *)iVar7);
     piVar5 = *(int **)(*(int *)(param_1 + 0x84) + 0x6c);
@@ -14514,8 +14526,9 @@ void FUN_00118910(int param_1,undefined4 param_2)
     (*g_pHelperFuncs->free)(local_28);
     local_28 = 0;
   }
-  FUN_00114520((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_3310A2A1,&local_28);
+  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
+                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
+               WORD_HEXADECIMAL_3310A2A1,(char **)&local_28);
   if (local_28 != 0) {
     uVar4 = script_parse_lines((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_28,
                                &((LevelObject *)param_1)->scripts[0],param_1);
@@ -14524,8 +14537,9 @@ void FUN_00118910(int param_1,undefined4 param_2)
     (*g_pHelperFuncs->free)(local_28);
     local_28 = 0;
   }
-  FUN_00114520((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_0B090BAC,&local_28);
+  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
+                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
+               WORD_HEXADECIMAL_0B090BAC,(char **)&local_28);
   if (local_28 != 0) {
     uVar4 = script_parse_lines((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_28,
                                &((LevelObject *)param_1)->scripts[1],param_1);
@@ -14535,8 +14549,9 @@ void FUN_00118910(int param_1,undefined4 param_2)
     local_28 = 0;
     *(undefined4 *)(param_1 + 0x54) = 1;
   }
-  FUN_00114520((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_08E8548D,&local_28);
+  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
+                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
+               WORD_HEXADECIMAL_08E8548D,(char **)&local_28);
   if (local_28 != 0) {
     uVar4 = script_parse_lines((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_28,
                                &((LevelObject *)param_1)->scripts[2],param_1);
@@ -14546,8 +14561,9 @@ void FUN_00118910(int param_1,undefined4 param_2)
     local_28 = 0;
     *(undefined4 *)(param_1 + 0x54) = 1;
   }
-  FUN_00114520((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_19631267,&local_28);
+  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
+                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
+               WORD_HEXADECIMAL_19631267,(char **)&local_28);
   if (local_28 != 0) {
     uVar4 = script_parse_lines((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_28,
                                &((LevelObject *)param_1)->scripts[3],param_1);
@@ -14556,8 +14572,9 @@ void FUN_00118910(int param_1,undefined4 param_2)
     (*g_pHelperFuncs->free)(local_28);
     local_28 = 0;
   }
-  FUN_00114520((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_2101870D,&local_28);
+  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
+                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
+               WORD_HEXADECIMAL_2101870D,(char **)&local_28);
   if (local_28 != 0) {
     iVar1 = string_split((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_28,
                          (int32)STRING_CARRIAGE_RETURN_NEWLINE_00127754,0,0);
@@ -14576,8 +14593,9 @@ void FUN_00118910(int param_1,undefined4 param_2)
     }
     helper_free(p_00);
   }
-  FUN_00114520((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_32CA0CC6,&local_28);
+  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
+                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
+               WORD_HEXADECIMAL_32CA0CC6,(char **)&local_28);
   if (local_28 != 0) {
     *(undefined4 *)(param_1 + 0x60) = 1;
     uVar4 = string_to_float((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_28);
@@ -15042,7 +15060,8 @@ undefined8 FUN_00119b0c(undefined4 param_1,int param_2,undefined4 param_3)
   
   local_20 = 0;
   uVar5 = 0;
-  FUN_00114520(param_1,(int *)param_2,WORD_HEXADECIMAL_018B5704,&local_20);
+  user_parameter_get_text_2((int32)param_1,(ISwerveObject *)param_2,WORD_HEXADECIMAL_018B5704,
+                            (char **)&local_20);
   if (local_20 != 0) {
     iVar1 = string_split(param_1,local_20,(int32)STRING_CARRIAGE_RETURN_NEWLINE_00127F08,0,0);
     p = helper_malloc(iVar1 << 2);
@@ -17355,8 +17374,9 @@ void FUN_0011d040(int param_1,undefined4 param_2,void *param_3)
   iVar1 = (int32)game_find_object((Game *)((KHApp *)*(int *)(param_1 + 0xc))->pGame,param_2);
   if (iVar1 != 0) {
     local_10 = 0;
-    FUN_00114520((undefined4)((KHApp *)*(int *)(param_1 + 0xc))->context,*(undefined4 *)(iVar1 + 8),param_3,
-                 &local_10 /* not arguments, value leftovers: param_2 */);
+    user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0xc))->context,
+                              (ISwerveObject *)*(undefined4 *)(iVar1 + 8),param_3,
+                 (char **)&local_10 /* not arguments, value leftovers: param_2 */);
     if (local_10 != 0) {
       iVar1 = script_parse_lines((undefined4)((KHApp *)*(int *)(param_1 + 0xc))->context,local_10,&local_14,0);
       script_run(param_1,iVar1,(ScriptCommand **)local_14);
@@ -20159,7 +20179,8 @@ void FUN_00120f8c(int param_1,int *param_2,int param_3,int *param_4,int param_5)
     }
   }
   local_20 = 0;
-  FUN_00114520((undefined4)((KHApp *)*(int *)(param_1 + 0x214))->context,param_2,WORD_HEXADECIMAL_019E5BAF,&local_20);
+  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x214))->context,(ISwerveObject *)param_2,
+                            WORD_HEXADECIMAL_019E5BAF,(char **)&local_20);
   if (local_20 != 0) {
     uVar1 = (undefined4)collision_shape_create((CollisionShape *)0x0);
     *(undefined4 *)(param_3 + *param_4 * 4) = uVar1;
@@ -20193,14 +20214,14 @@ void FUN_00120f8c(int param_1,int *param_2,int param_3,int *param_4,int param_5)
 
 /* ==== 0x00121134  (file offset 0x21134)  game_create_objects ========================================= */
 /* GUESS: name. Creates the level objects of a scene, from `node` down. A node with a name (its user
-   parameter 0x009660B3, read by FUN_00114520) gets a level object in a free slot, of the class its tags
-   name (FUN_00119b0c): "MotionEntity", "CombatRegion", "BossCombatRegion", else a plain one. Its parent
-   is `parent`, or 0 with the "NoParent" tag. Unless the node has the "DeadEnd" tag, its children are
-   walked too (the node is a Group: JSR-184 1.1, Group.getChildCount / getChild), with the new object, if
-   any, as their parent: a child Group directly, a child SkinnedMesh through its skeleton (JSR-184 1.1,
-   SkinnedMesh.getSkeleton). Called by FUN_0010a5d8 (the game's root scene), script_command_run (after a
-   scene is loaded, FUN_0011ae04) and level_object_load_clipart (a level object's own scene, with that
-   object as the parent). */
+   parameter 0x009660B3, read by user_parameter_get_text_2) gets a level object in a free slot, of the
+   class its tags name (FUN_00119b0c): "MotionEntity", "CombatRegion", "BossCombatRegion", else a plain
+   one. Its parent is `parent`, or 0 with the "NoParent" tag. Unless the node has the "DeadEnd" tag, its
+   children are walked too (the node is a Group: JSR-184 1.1, Group.getChildCount / getChild), with the new
+   object, if any, as their parent: a child Group directly, a child SkinnedMesh through its skeleton
+   (JSR-184 1.1, SkinnedMesh.getSkeleton). Called by FUN_0010a5d8 (the game's root scene),
+   script_command_run (after a scene is loaded, FUN_0011ae04) and level_object_load_clipart (a level
+   object's own scene, with that object as the parent). */
 void game_create_objects(Game *game,ISwerveObject *node,LevelObject *parent)
 
 {
@@ -20213,7 +20234,8 @@ void game_create_objects(Game *game,ISwerveObject *node,LevelObject *parent)
   ISwerveObject *skinnedMesh;
   ISwerveObject *skeleton;
 
-  FUN_00114520((int32)game->app->context,(int32 *)node,WORD_HEXADECIMAL_009660B3,(uint32 *)&name);
+  user_parameter_get_text_2((int32)game->app->context,(ISwerveObject *)node,WORD_HEXADECIMAL_009660B3,
+                            (char **)&name);
   if (name != (char *)0x0) {
     slot = game_find_free_object_slot(game);
     if (slot != -1) {

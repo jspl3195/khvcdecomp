@@ -205,9 +205,9 @@ typedef struct ScreenStack {
 } ScreenStack;                    /* 0x68 bytes (screen_stack_create); only the fields named so far */
 
 /* ---- The text table (GUESS: names) -------------------------------------------------------------------
- * KHApp.texts (text_table_create, 8 bytes): the game's texts by id, read from `source` (FUN_0011448c:
- * its vtable +0x30 copies the text with an id), narrow (text_table_get_text) or wide
- * (text_table_get_wide_text). */
+ * KHApp.texts (text_table_create, 8 bytes): the game's texts by id, read from `source`
+ * (user_parameter_get_text: its vtable +0x30 copies the text with an id), narrow (text_table_get_text) or
+ * wide (text_table_get_wide_text). */
 typedef struct TextTable {
     struct KHApp *app;            /* +0x00 */
     ISwerveObject *source;        /* +0x04 the last object of "language.m3g" (FUN_0011b518), released by
