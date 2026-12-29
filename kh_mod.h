@@ -762,7 +762,7 @@ void camera_pitch_over_ground(Camera *camera,uint32 *point,int32 elapsed);   /* 
 void collision_shape_update_bounds(CollisionShape *shape);   /* 0x00121AB0 GUESS: name, see kh_mod.c */
 void camera_recenter_yaw(Camera *camera,int32 elapsed);   /* 0x00121B98 GUESS: name, see kh_mod.c */
 void hitsphere_update(Hitsphere *hitsphere,int32 now,int32 elapsed);   /* 0x00121C6C GUESS: name, see kh_mod.c */
-void game_update_objects(int param_1,byte *param_2,int param_3);   /* 0x00122450 GUESS: name, see kh_mod.c */
+void game_update_objects(Game *game,int32 now,int32 elapsed);   /* 0x00122450 GUESS: name, see kh_mod.c */
 void item_drops_update(ItemDrops *drops,int32 now,int32 elapsed);   /* 0x001226E8 GUESS: name, see kh_mod.c */
 int32 script_sequence_update(ScriptSequence *sequence,int32 now,int32 elapsed);   /* 0x0012289C GUESS: name, see kh_mod.c */
 void enemy_update(Enemy *enemy,int32 now,int32 elapsed);   /* 0x00122954 GUESS: name */

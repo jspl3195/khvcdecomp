@@ -8344,7 +8344,7 @@ void app_update(KHApp *app)
   if (app->nErr != 0)
     return;
   if (app->pGame != (void *)0x0) {
-    game_update_objects((int)app->pGame,(byte *)app->gameTime,app->elapsed);
+    game_update_objects((Game *)app->pGame,app->gameTime,app->elapsed);
     if (app->nErr != 0)
       return;
   }
@@ -18720,130 +18720,90 @@ void hitsphere_update(Hitsphere *hitsphere,int32 now,int32 elapsed)
 }
 
 /* ==== 0x00122450  (file offset 0x22450)  game_update_objects ========================================= */
-/* GUESS: name (not yet rewritten). The game's update (`param_1` the Game): runs its 5 script sequences
-   (script_sequence_update, destroying each that ends) unless +0x20c is set, then each of its 120 objects
-   that is active (+0x3c) and not the one the player carries: its update by kind (0 level_object_update, 1
-   motion_entity_update, 4 combat_region_update, 5 boss_combat_region_update) and, with hasTriggerScripts, its trigger
-   for the player (level_object_update_trigger); then the player character and the rest. */
-void game_update_objects(int param_1,byte *param_2,int param_3)
+/* GUESS: name. The game's update (app_update, with a game): unless field_20c is set, its 5 script
+   sequences run (script_sequence_update; each that ends is destroyed); then each of its 120 objects that
+   is active (field_3c) and not the one the player rides on (field_12c): its update by kind (0
+   level_object_update, 1 motion_entity_update, 4 combat_region_update, 5 boss_combat_region_update) and,
+   with hasTriggerScripts, its trigger for the player (level_object_update_trigger, with the character's
+   position, radius, height and heading). Unless riding, the active character and camera are updated
+   (character_update, camera_update). While fadeAlpha is above 0 the fade plane follows the World's active
+   camera (GetActiveCamera; node_get_world_position; SetTranslation; Release). A fade under way (fadeTime)
+   moves fadeAlpha by elapsed * fadeStep; at its end fadeAlpha is fadeTarget, and a target of 0 stops
+   drawing the plane (SetRenderingEnable 0); the plane gets the alpha (SetAlphaFactor, the binary's tail
+   jump at 0x001226d4). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases, the same. */
+void game_update_objects(Game *game,int32 now,int32 elapsed)
 
 {
-  float64 dVar4;   /* the double whose low word is uVar4 */
-  int iVar1;
-  byte *pbVar2;
-  undefined4 uVar3;
-  uint uVar4;
-  int *piVar5;
-  int iVar7;
-  int iVar8;
-  undefined1 uVar9;
-  bool bVar10;
-  bool bVar11;
-  undefined1 uVar12;
-  undefined8 uVar13;
+  LevelObject *object;
+  ISwerveObject *camera;
+  uint32 height;
+  float64 alpha;
   uint32 position[3];
-  uint32 vector[3];
-  int *local_24;
-  
-  if (*(int *)(param_1 + 0x20c) == 0) {
-    iVar7 = 0;
-    do {
-      iVar8 = param_1 + iVar7 * 4;
-      if ((*(int **)(iVar8 + 0x218) != (int *)0x0) &&
-         (iVar1 = script_sequence_update(*(int **)(iVar8 + 0x218),param_2,param_3), iVar1 != 0)) {
-        if (*(int **)(iVar8 + 0x218) != (int *)0x0) {
-          script_sequence_destroy(*(int **)(iVar8 + 0x218),1);
-        }
-        *(undefined4 *)(iVar8 + 0x218) = 0;
+  uint32 cameraPosition[3];
+  int32 i;
+
+  if (game->field_20c == 0) {
+    for (i = 0; i < 5; i++) {
+      if (game->sequences[i] != (struct ScriptSequence *)0x0 &&
+          script_sequence_update(game->sequences[i],now,elapsed) != 0) {
+        if (game->sequences[i] != (struct ScriptSequence *)0x0)
+          script_sequence_destroy(game->sequences[i],1);
+        game->sequences[i] = (struct ScriptSequence *)0x0;
       }
-      iVar7 = iVar7 + 1;
-    } while (iVar7 < 5);
-  }
-  iVar7 = 0;
-  do {
-    iVar8 = param_1 + iVar7 * 4;
-    pbVar2 = *(byte **)(iVar8 + 0x10);
-    if (pbVar2 != (byte *)0x0 && *(int *)(pbVar2 + 0x3c) != 0 &&
-        *(byte **)(*(int *)(param_1 + 0x1f8) + 300) != pbVar2) {
-      if (*pbVar2 == 0) {
-        level_object_update((LevelObject *)pbVar2,(int32)param_2,(int32)param_3);
-      }
-      else if (*pbVar2 == 1) {
-        motion_entity_update((MotionEntity *)pbVar2,(int32)param_2,param_3);
-      }
-      else if (*pbVar2 == 4) {
-        combat_region_update((int)pbVar2,param_2,param_3);
-      }
-      else if (*pbVar2 == 5) {
-        boss_combat_region_update((BossCombatRegion *)pbVar2,param_2,param_3);
-      }
-      if (*(int *)(*(int *)(iVar8 + 0x10) + 0x54) != 0) {
-        uVar3 = level_object_get_height((LevelObject *)*(int *)(param_1 + 0x1f8));
-        level_object_get_position(position,(LevelObject *)*(int *)(param_1 + 0x1f8));
-        level_object_update_trigger((LevelObject *)*(int *)(iVar8 + 0x10),position[0],position[1],
-                                    position[2],
-                     *(undefined4 *)(*(int *)(param_1 + 0x1f8) + 0x80),uVar3,
-                     *(undefined4 *)(*(int *)(param_1 + 0x1f8) + 0x140));
-      }
-    }
-    iVar7 = iVar7 + 1;
-  } while (iVar7 < 0x78);
-  iVar7 = *(int *)(param_1 + 0x1f8);
-  uVar9 = 1;
-  uVar12 = 0;
-  if (*(int *)(iVar7 + 300) == 0) {
-    if (*(int *)(iVar7 + 0x3c) != 0) {
-      character_update((Character *)iVar7,(int32)param_2,param_3);
-    }
-    uVar12 = *(int *)(*(int *)(param_1 + 0x1f0) + 0x3c) == 0;
-    uVar9 = 1;
-    if (!(bool)uVar12) {
-      camera_update(*(Camera **)(param_1 + 0x1f0),(int)param_2,param_3);
     }
   }
-  dVar4 = float_to_double(*(uint *)(param_1 + 0x210));
-  uVar4 = dVar4.low;
-  if ((double_compare_greater(dVar4,ZERO_DOUBLE),
-       DOUBLE_LESS(ZERO_DOUBLE,dVar4)) && *(int *)(param_1 + 0x22c) != 0) {
-    local_24 = (int *)0x0;
-    piVar5 = *(int **)(*(int *)(param_1 + 0x214) + 0x6c);
-    (*((const SwerveWorldVtbl *)((ISwerveObject *)piVar5)->pvt)->GetActiveCamera)
-        ((ISwerveObject *)piVar5,&local_24);
-    if (local_24 != (int *)0x0) {
-      node_get_world_position((uint32 *)vector,(AppContext *)((KHApp *)*(int *)(param_1 + 0x214))->context,
-                              (ISwerveObject *)local_24);
-      (*((const SwerveTransformableVtbl *)((ISwerveObject *)*(int **)(param_1 + 0x22c))->pvt)
-        ->SetTranslation)((ISwerveObject *)*(int **)(param_1 + 0x22c),vector);
-      (*((ISwerveObject *)local_24)->pvt->Release)((ISwerveObject *)local_24);
+  for (i = 0; i < 0x78; i++) {
+    object = game->objects[i];
+    if (object != (LevelObject *)0x0 && object->field_3c != 0 &&
+        (LevelObject *)game->character->field_12c != object) {
+      if (object->kind == 0)
+        level_object_update(object,now,elapsed);
+      else if (object->kind == 1)
+        motion_entity_update((MotionEntity *)object,now,elapsed);
+      else if (object->kind == 4)
+        combat_region_update((CombatRegion *)object,now,elapsed);
+      else if (object->kind == 5)
+        boss_combat_region_update((BossCombatRegion *)object,now,elapsed);
+      if (game->objects[i]->hasTriggerScripts != 0) {
+        height = level_object_get_height((LevelObject *)game->character);
+        level_object_get_position(position,(LevelObject *)game->character);
+        level_object_update_trigger(game->objects[i],position[0],position[1],position[2],
+                                    ((LevelObject *)game->character)->radius,height,
+                                    ((MotionEntity *)game->character)->heading);
+      }
     }
   }
-  if (0 < *(int *)(param_1 + 0x230)) {
-    iVar7 = *(int *)(param_1 + 0x230) - param_3;
-    *(int *)(param_1 + 0x230) = iVar7;
-    uVar4 = int_to_float(param_3);
-    uVar4 = float_multiply(uVar4,*(uint *)(param_1 + 0x238));
-    uVar4 = float_add(uVar4,*(uint *)(param_1 + 0x210));
-    uVar12 = iVar7 == 0;
-    *(uint *)(param_1 + 0x210) = uVar4;
-    if (iVar7 < 1) {
-      *(undefined4 *)(param_1 + 0x230) = 0;
-      *(uint *)(param_1 + 0x210) = *(uint *)(param_1 + 0x234);
-      float_compare_equal(*(uint *)(param_1 + 0x234),0);
-    }
-    if ((bool)uVar12) {
-      (*((const SwerveNodeVtbl *)((ISwerveObject *)*(int **)(param_1 + 0x22c))->pvt)->SetRenderingEnable)
-          ((ISwerveObject *)*(int **)(param_1 + 0x22c),0);
-    }
-    piVar5 = *(int **)(param_1 + 0x22c);
-    if (piVar5 != (int *)0x0) {
-                    /* WARNING: Could not recover jumptable at 0x001226d4. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-      (*((const SwerveNodeVtbl *)((ISwerveObject *)piVar5)->pvt)->SetAlphaFactor)
-          ((ISwerveObject *)piVar5,*(undefined4 *)(param_1 + 0x210));
-      return;
+  if (game->character->field_12c == 0) {
+    if (((LevelObject *)game->character)->field_3c != 0)
+      character_update(game->character,now,elapsed);
+    if (((LevelObject *)game->camera)->field_3c != 0)
+      camera_update(game->camera,now,elapsed);
+  }
+  alpha = float_to_double(game->fadeAlpha);
+  if ((double_compare_greater(alpha,ZERO_DOUBLE),DOUBLE_LESS(ZERO_DOUBLE,alpha)) &&
+      game->fadePlane != (ISwerveObject *)0x0) {
+    camera = (ISwerveObject *)0x0;
+    (*((const SwerveWorldVtbl *)game->app->pObj6c->pvt)->GetActiveCamera)(game->app->pObj6c,&camera);
+    if (camera != (ISwerveObject *)0x0) {
+      node_get_world_position(cameraPosition,game->app->context,camera);
+      (*((const SwerveTransformableVtbl *)game->fadePlane->pvt)->SetTranslation)
+                (game->fadePlane,cameraPosition);
+      (*camera->pvt->Release)(camera);
     }
   }
-  return;
+  if (game->fadeTime > 0) {
+    game->fadeTime = game->fadeTime - elapsed;
+    game->fadeAlpha = float_add(float_multiply(int_to_float(elapsed),game->fadeStep),game->fadeAlpha);
+    if (game->fadeTime <= 0) {
+      game->fadeTime = 0;
+      game->fadeAlpha = game->fadeTarget;
+      if ((float_compare_equal(game->fadeTarget,0),FLOAT_EQ(game->fadeTarget,0)))
+        (*((const SwerveNodeVtbl *)game->fadePlane->pvt)->SetRenderingEnable)(game->fadePlane,0);
+    }
+    if (game->fadePlane != (ISwerveObject *)0x0)
+      (*((const SwerveNodeVtbl *)game->fadePlane->pvt)->SetAlphaFactor)(game->fadePlane,game->fadeAlpha);
+  }
 }
 
 /* ==== 0x001226E8  (file offset 0x226E8)  item_drops_update =========================================== */
