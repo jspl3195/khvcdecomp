@@ -611,7 +611,7 @@ int32 progress_find_record(Progress *progress,const char *name,int32 *best,int32
 uint8 progress_get_status(Progress *progress,const char *name);   /* 0x00114198 GUESS: name, see kh_mod.c */
 uint8 animations_get_state(Animations *animations,int32 index);   /* 0x001141F4 GUESS: name */
 int32 text_table_get_text(TextTable *table,int32 textId,char **text);   /* 0x0011421C GUESS: name, see kh_mod.c */
-undefined4 FUN_00114240(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5,undefined4 *param_6,int param_7,undefined4 param_8,int param_9);
+uint32 game_get_surface_height(Game *game,uint32 x,uint32 y,uint32 z,uint32 direction,int32 *found,int32 useTerrainLevel,uint32 radius,int32 withObjects);   /* 0x00114240 GUESS: name, see kh_mod.c */
 void vector_normalize(void *context,uint32 *vector);   /* 0x0011442C GUESS: name, see kh_mod.c */
 int32 user_parameter_get_text(int32 context,ISwerveObject *object,int32 id,char **text);   /* 0x0011448C GUESS: name, see kh_mod.c */
 int32 user_parameter_get_text_2(int32 context,ISwerveObject *object,int32 id,char **text);   /* 0x00114520 GUESS: name, see kh_mod.c */

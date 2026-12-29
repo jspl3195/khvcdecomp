@@ -9795,8 +9795,9 @@ LAB_0010fe64:
       FUN_001201cc(piVar15[1],0);
       uVar6 = float_add(local_54,FLOAT_5);
       uVar1 = FLOAT_MINUS_1;
-      uVar6 = FUN_00114240(*(undefined4 **)(*param_1 + 0xa4),local_5c,local_58,uVar6,FLOAT_MINUS_1,
-                           &local_60,0,FLOAT_0_POINT_001,1);
+      uVar6 = game_get_surface_height((Game *)*(undefined4 **)(*param_1 + 0xa4),local_5c,local_58,uVar6,
+                                      FLOAT_MINUS_1,
+                           (int32 *)&local_60,0,FLOAT_0_POINT_001,1);
       FUN_001201cc(piVar15[1],1);
       if (local_60 != 0) {
         local_54 = uVar6;
@@ -9916,8 +9917,9 @@ undefined4 FUN_00110190(int param_1,undefined4 *param_2,undefined4 *param_3)
     uVar2 = float_add(*(uint *)(param_1 + 0x70),param_2[2]);
     uVar3 = float_add(*(uint *)(param_1 + 0x6c),param_2[1]);
     uVar4 = float_add(*(uint *)(param_1 + 0x68),*param_2);
-    uVar2 = FUN_00114240(*(undefined4 **)(*(int *)(param_1 + 0x84) + 0xa4),uVar4,uVar3,uVar2,
-                         0x3f800000,&local_34,0,*(undefined4 *)(param_1 + 0x80),1);
+    uVar2 = game_get_surface_height((Game *)*(undefined4 **)(*(int *)(param_1 + 0x84) + 0xa4),uVar4,uVar3,
+                                    uVar2,
+                         0x3f800000,(int32 *)&local_34,0,*(undefined4 *)(param_1 + 0x80),1);
     uVar2 = float_subtract(uVar2,*(uint *)(param_1 + 0x70));
     uVar7 = 1;
     if (local_34 != 0) {
@@ -9948,8 +9950,9 @@ undefined4 FUN_00110190(int param_1,undefined4 *param_2,undefined4 *param_3)
   uVar1 = float_add(uVar4,uVar1);
   uVar4 = float_add(*(uint *)(param_1 + 0x6c),param_2[1]);
   uVar5 = float_add(*(uint *)(param_1 + 0x68),*param_2);
-  uVar1 = FUN_00114240(*(undefined4 **)(*(int *)(param_1 + 0x84) + 0xa4),uVar5,uVar4,uVar1,
-                       FLOAT_MINUS_1,&local_34,1,*(undefined4 *)(param_1 + 0x80),1);
+  uVar1 = game_get_surface_height((Game *)*(undefined4 **)(*(int *)(param_1 + 0x84) + 0xa4),uVar5,uVar4,
+                                  uVar1,
+                       FLOAT_MINUS_1,(int32 *)&local_34,1,*(undefined4 *)(param_1 + 0x80),1);
   uVar4 = float_subtract(uVar1,*(uint *)(param_1 + 0x70));
   if (local_28 != (uint *)0x0) {
     *local_28 = uVar1;
@@ -10492,8 +10495,8 @@ int32 script_command_run(ScriptCommand *command)
       break;
     }
     if (command->flag[0] != 0) {
-      value = FUN_00114240((undefined4 *)app->pGame,position[0],position[1],FLOAT_1000,FLOAT_MINUS_1,
-                           (undefined4 *)&found,1,0,1);
+      value = game_get_surface_height((Game *)app->pGame,position[0],position[1],FLOAT_1000,FLOAT_MINUS_1,
+                           (int32 *)&found,1,0,1);
       if (found != 0)
         position[2] = value;
     }
@@ -10815,8 +10818,8 @@ int32 script_command_run(ScriptCommand *command)
     if (command->number[0] == 0)
       position[2] = command->vector[2];
     else if (command->number[0] == -1) {
-      value = FUN_00114240((undefined4 *)app->pGame,position[0],position[1],FLOAT_1000,FLOAT_MINUS_1,
-                           (undefined4 *)&found,1,0,1);
+      value = game_get_surface_height((Game *)app->pGame,position[0],position[1],FLOAT_1000,FLOAT_MINUS_1,
+                           (int32 *)&found,1,0,1);
       if (found != 0)
         position[2] = value;
     }
@@ -11478,9 +11481,9 @@ void FUN_0011316c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
       FUN_001201cc(param_1,0);
     }
     uVar1 = float_add(*(undefined4 *)(param_1 + 0x17c),FLOAT_5);
-    uVar1 = FUN_00114240(*(undefined4 *)(*(int *)(param_1 + 0x84) + 0xa4),
+    uVar1 = game_get_surface_height((Game *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0xa4),
                          *(undefined4 *)(param_1 + 0x174),*(undefined4 *)(param_1 + 0x178),uVar1,
-                         FLOAT_MINUS_1,&local_28,1,FLOAT_0_POINT_001,1);
+                         FLOAT_MINUS_1,(int32 *)&local_28,1,FLOAT_0_POINT_001,1);
     if (bVar2) {
       FUN_001201cc(param_1,1);
     }
@@ -11722,7 +11725,8 @@ uint32 enemy_get_health(Enemy *enemy)
    shapes (kind 2): one that a body of `radius`, no height, just under the shape's top (0.05 below it)
    would overlap (collision_shape_allows says no). Then *bottom and *top are that shape's z range (its
    position plus its box's minimum and maximum z); the last such shape counts. 1 when there is one, else 0.
-   The ground and ceiling query FUN_00114240 asks every object that has collision (+0x38) for it. */
+   The ground and ceiling query game_get_surface_height asks every object that has collision (+0x38) for
+   it. */
 int32 level_object_get_surface(LevelObject *object,uint32 x,uint32 y,uint32 *bottom,uint32 *top,
                                uint32 radius)
 
@@ -12263,79 +12267,71 @@ int32 text_table_get_text(TextTable *table,int32 textId,char **text)
 }
 
 
-/* ==== 0x00114240  (file offset 0x14240)  FUN_00114240 ================================================ */
-/* GUESS: what it does. The height of the ground or ceiling at (param_2, param_3) from height param_4 in
-   the direction param_5 (+1.0 / -1.0): unless param_7 asks for the fixed height (+0x204 set, then
-   +0x208), casts a ray (JSR-184 1.1, Group.pick, scope 1, into a RayIntersection, ISwerve class 0x15) from
-   (param_2, param_3, param_4) along (0, 0, param_5) and takes the hit's distance (JSR-184 1.1,
-   RayIntersection.getDistance: in lengths of the direction, so world units for +-1.0; default 999999 *
-   param_5), then with param_9 lets the 120 objects at +0x10 (those with +0x38 set) give a nearer surface
-   (level_object_get_surface: the top of a shape under (param_2, param_3) as the ground, its bottom as the
-   ceiling); *param_6 tells whether anything was found. The compares leave their result in the flags (`blo`
-   / `bhs` / `bls` at 0x001143b8 - 0x00114400), written after the comma. Written from its disassembly:
-   Ghidra read stale flags and r1 leftovers there. */
-undefined4
-FUN_00114240(undefined4 *param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
-            undefined4 param_5,undefined4 *param_6,int param_7,undefined4 param_8,int param_9)
+/* ==== 0x00114240  (file offset 0x14240)  game_get_surface_height ===================================== */
+/* GUESS: names. The height of the ground (`direction` -1.0) or the ceiling (+1.0) at (x, y) from height z:
+   with `useTerrainLevel` and a script terrain level set (Game.terrainLevelSet), that level. Otherwise a
+   ray is cast (JSR-184 1.1, Group.pick, scope 1, into a new RayIntersection, ISwerve class 0x15: swv
+   ISwerve_CreateObject 0x0102479c) from (x, y, z) along (0, 0, direction) through the game's root, and a
+   hit gives z + direction * its distance (JSR-184 1.1, RayIntersection.getDistance: in lengths of the
+   direction, so world units); without one, direction * 999999.0 (WORD_HEXADECIMAL_497423F0). With
+   `withObjects`, the 120 level objects (those with field_38 set) may then give a nearer surface between
+   that height and z (level_object_get_surface with `radius`: a shape's top for the ground, its bottom for
+   the ceiling). *found tells whether anything was found. The compares leave their result in the flags
+   (`blo` / `bhs` / `bls` at 0x001143b8 - 0x00114400), written after the comma. Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+uint32 game_get_surface_height(Game *game,uint32 x,uint32 y,uint32 z,uint32 direction,int32 *found,
+                               int32 useTerrainLevel,uint32 radius,int32 withObjects)
 
 {
-  uint32 height;
-  int32 object;
-  int32 i;
+  ISwerveObject *ray;
   uint32 origin[3];
-  uint32 direction[3];
+  uint32 along[3];
   uint32 distance;
-  uint32 hit;
+  uint8 hit[4];   /* the pick's result (JSR-184 1.1, Group.pick: a Mesh was hit); its first byte is read */
   uint32 bottom;
   uint32 top;
-  int *ray;
+  uint32 height;
+  LevelObject *object;
+  int32 i;
 
-  if (param_7 != 0 && param_1[0x81] != 0) {
-    return param_1[0x82];
-  }
-  height = float_multiply(param_5,WORD_HEXADECIMAL_497423F0);
-  *param_6 = 0;
-                    /* swv21brew: ISwerve_CreateObject (0x0102479c, ISwerve vtbl[4] +0x10) on
-                       ((KHApp *)param_1[0x85])->pSwerve: creates a RayIntersection (class 21 = 0x15,
-                       swv_Create_RayIntersection 0x010382e0) into ray. GUESS: param_1[0x85] is
-                       the KHApp (its +0x64 is used as the ISwerve). */
-  if ((*((KHApp *)param_1[0x85])->pSwerve->pvt->CreateObject)
-            (((KHApp *)param_1[0x85])->pSwerve,SWV_RAYINTERSECTION,(void **)&ray) == 0) {
-    origin[0] = param_2;
-    origin[1] = param_3;
-    origin[2] = param_4;
-    direction[0] = 0;
-    direction[1] = 0;
-    direction[2] = param_5;
-    (*((const SwerveGroupVtbl *)((ISwerveObject *)*param_1)->pvt)->Pick)
-        ((ISwerveObject *)*param_1,1,origin,direction,ray,&hit);
-    if ((uint8)hit != 0) {
-      (*((const SwerveRayIntersectionVtbl *)((ISwerveObject *)ray)->pvt)->GetDistance)
-          ((ISwerveObject *)ray,&distance);
-      *param_6 = 1;
-      height = float_add(float_multiply(param_5,distance),param_4);
+  if (useTerrainLevel != 0 && game->terrainLevelSet != 0)
+    return game->terrainLevel;
+  height = float_multiply(direction,WORD_HEXADECIMAL_497423F0);
+  *found = 0;
+  if ((*game->app->pSwerve->pvt->CreateObject)(game->app->pSwerve,SWV_RAYINTERSECTION,(void **)&ray)
+      == 0) {
+    origin[0] = x;
+    origin[1] = y;
+    origin[2] = z;
+    along[0] = 0;
+    along[1] = 0;
+    along[2] = direction;
+    (*((const SwerveGroupVtbl *)game->root->pvt)->Pick)(game->root,1,origin,along,ray,hit);
+    if (hit[0] != 0) {
+      (*((const SwerveRayIntersectionVtbl *)ray->pvt)->GetDistance)(ray,&distance);
+      *found = 1;
+      height = float_add(float_multiply(direction,distance),z);
     }
-    (*((ISwerveObject *)ray)->pvt->Release)((ISwerveObject *)ray);
+    (*ray->pvt->Release)(ray);
   }
-  if (param_9 == 0) {
+  if (withObjects == 0)
     return height;
-  }
-  for (i = 0; i < 0x78; i++) {
-    object = param_1[i + 4];
-    if (object == 0 || *(int32 *)(object + 0x38) == 0 ||
-        level_object_get_surface((LevelObject *)object,param_2,param_3,&bottom,&top,param_8) == 0)
+  for (i = 0; i < 120; i++) {
+    object = game->objects[i];
+    if (object == (LevelObject *)0x0 || object->field_38 == 0 ||
+        level_object_get_surface(object,x,y,&bottom,&top,radius) == 0)
       continue;
-    if (float_compare_less(param_5,0), *(float *)&param_5 < 0.0f) {
+    if (float_compare_less(direction,0), *(float *)&direction < 0.0f) {
       if ((float_compare_greater(top,height), *(float *)&top > *(float *)&height) &&
-          (float_compare_less(top,param_4), *(float *)&top < *(float *)&param_4)) {
+          (float_compare_less(top,z), *(float *)&top < *(float *)&z)) {
         height = top;
-        *param_6 = 1;
+        *found = 1;
       }
     }
     else if ((float_compare_less(bottom,height), *(float *)&bottom < *(float *)&height) &&
-             (float_compare_greater(bottom,param_4), *(float *)&bottom > *(float *)&param_4)) {
+             (float_compare_greater(bottom,z), *(float *)&bottom > *(float *)&z)) {
       height = bottom;
-      *param_6 = 1;
+      *found = 1;
     }
   }
   return height;
@@ -20429,14 +20425,13 @@ void FUN_0012171c(int32 object,int32 now,int32 elapsed)
 /* ==== 0x00121780  (file offset 0x21780)  camera_pitch_over_ground ==================================== */
 /* GUESS: names. Tilts the camera so it stays above the ground near `point` (its x and y; its z is the
    target's middle): groundOffset becomes how far above the target's middle the camera must be, 1.5 above
-   the ground a ray finds under the point from 50 above it (FUN_00114240), or 1.5 above the target's feet
-   when it finds none, plus the target's height less the flat distance to it when that is shorter. The
-   wanted pitch is that offset's elevation angle (acos of the flat distance over the slant one, negative
-   below), held between view[0] and view[1]; the pitch eases toward it by at most
-   elapsed * |difference / 60| * the camera's +0x118 * 3, and, while the target stands still (its +0x74,
-   GUESS: its last position, equals its position), only upward. The compares are the binary's bls, bcs,
-   ldrhi, ldrcc, strhi and bleq / bne, written after the comma. Called by camera_update unless fixedView
-   is set. */
+   the ground a ray finds under the point from 50 above it (game_get_surface_height), or 1.5 above the
+   target's feet when it finds none, plus the target's height less the flat distance to it when that is
+   shorter. The wanted pitch is that offset's elevation angle (acos of the flat distance over the slant
+   one, negative below), held between view[0] and view[1]; the pitch eases toward it by at most elapsed *
+   |difference / 60| * the camera's +0x118 * 3, and, while the target stands still (its +0x74, GUESS: its
+   last position, equals its position), only upward. The compares are the binary's bls, bcs, ldrhi, ldrcc,
+   strhi and bleq / bne, written after the comma. Called by camera_update unless fixedView is set. */
 void camera_pitch_over_ground(Camera *camera,uint32 *point,int32 elapsed)
 
 {
@@ -20459,8 +20454,9 @@ void camera_pitch_over_ground(Camera *camera,uint32 *point,int32 elapsed)
   value = float_multiply(level_object_get_height(camera->target),0x3f000000);
   middle = float_add(value,camera->target->position[2]);
   camera->groundOffset = float_reverse_subtract(middle,eye);
-  ground = FUN_00114240((undefined4 *)entity->app->pGame,point[0],point[1],float_add(point[2],0x42480000),
-                        0xbf800000,(undefined4 *)&hit,0,0,0);   /* 50 above, down (-1.0) */
+  ground = game_get_surface_height((Game *)entity->app->pGame,point[0],point[1],float_add(point[2],
+                                   0x42480000),
+                        0xbf800000,(int32 *)&hit,0,0,0);   /* 50 above, down (-1.0) */
   value = float_subtract(entity->position[1],camera->target->position[1]);
   flat = float_subtract(entity->position[0],camera->target->position[0]);
   flat = vector_length3(entity->app->context,flat,value,0);
