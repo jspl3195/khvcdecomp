@@ -10284,38 +10284,35 @@ int32 script_command_run(ScriptCommand *command)
 
 
 /* ==== 0x001127E0  (file offset 0x127E0)  kh_OnAppStop ================================================ */
+/* GUESS: name (kh_ prefix = game code). The app's EVT_APP_STOP (kh_HandleEvent): destroys, each only when
+   made, the screens (screen_stack_destroy) - after them the app is paused with its timer cancelled
+   (app_pause 1) - the animations, the opening sequence, the two heap strings pBufc4 and pBufc8 (BREW
+   free), the game, the texts and the app context; the progress adds its play time
+   (progress_add_play_time), saves the settings to "settings.dat" (settings_save) and is destroyed; then
+   the World (pObj6c), the Graphics3D target, the screen bitmap and last ISwerve are released (Release,
+   slot 1; the binary's tail jump to ISwerve's at 0x0011294c). Each field is cleared after its destroy.
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void kh_OnAppStop(KHApp *pMe)
 
 {
-  IBase *po;
-  ISwerveTarget *po_00;
-  IBitmap *po_01;
-  ISwerve *po_02;
-  
-                    /* kh_OnAppStop - GUESS name: called only from kh_HandleEvent case EVT_APP_STOP.
-                       Destroys the objects at +0xd0, +0x9c, +0xa0, +0xc4/+0xc8 (helper free),
-                       +0xa4, +0x98, +0x94, +0xa8 and releases +0x6c, +0x68, +0x70, +0x64 (Swerve).
-                        */
-  if (pMe->screens != (void *)0x0) {
+  if (pMe->screens != (struct ScreenStack *)0x0) {
     screen_stack_destroy(pMe->screens,1);
-    pMe->screens = (void *)0x0;
+    pMe->screens = (struct ScreenStack *)0x0;
   }
-  app_pause((KHApp *)pMe,1);
-  if (pMe->animations != (void *)0x0) {
+  app_pause(pMe,1);
+  if (pMe->animations != (struct Animations *)0x0) {
     animations_destroy(pMe->animations,1);
-    pMe->animations = (void *)0x0;
+    pMe->animations = (struct Animations *)0x0;
   }
-  if (pMe->intro != (void *)0x0) {
+  if (pMe->intro != (struct Intro *)0x0) {
     intro_destroy(pMe->intro,1);
-    pMe->intro = (void *)0x0;
+    pMe->intro = (struct Intro *)0x0;
   }
   if (pMe->pBufc4 != (char *)0x0) {
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
     (*g_pHelperFuncs->free)(pMe->pBufc4);
     pMe->pBufc4 = (char *)0x0;
   }
   if (pMe->pBufc8 != (char *)0x0) {
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
     (*g_pHelperFuncs->free)(pMe->pBufc8);
     pMe->pBufc8 = (char *)0x0;
   }
@@ -10323,42 +10320,29 @@ void kh_OnAppStop(KHApp *pMe)
     game_destroy((Game *)pMe->pGame,1);
     pMe->pGame = (void *)0x0;
   }
-  if (pMe->texts != (TextTable *)0x0) {
+  if (pMe->texts != (struct TextTable *)0x0) {
     text_table_destroy(pMe->texts,1);
-    pMe->texts = (TextTable *)0x0;
+    pMe->texts = (struct TextTable *)0x0;
   }
-  if (pMe->context != (void *)0x0) {
+  if (pMe->context != (struct AppContext *)0x0) {
     app_context_destroy(pMe->context,1);
-    pMe->context = (void *)0x0;
+    pMe->context = (struct AppContext *)0x0;
   }
-  if (pMe->progress != (void *)0x0) {
+  if (pMe->progress != (struct Progress *)0x0) {
     progress_add_play_time(pMe->progress);
-    settings_save((Progress *)pMe->progress,(const char *)STRING_SETTINGS_DOT_DAT_00127A58);
-    if (pMe->progress != (void *)0x0) {
+    settings_save(pMe->progress,STRING_SETTINGS_DOT_DAT_00127A58);
+    if (pMe->progress != (struct Progress *)0x0)
       progress_destroy(pMe->progress,1);
-    }
-    pMe->progress = (void *)0x0;
+    pMe->progress = (struct Progress *)0x0;
   }
-  po = (IBase *)pMe->pObj6c;
-  if (po != (IBase *)0x0) {
-    (*po->pvt->Release)(po);
-  }
-  po_00 = pMe->pSwerveTarget;
-  if (po_00 != (ISwerveTarget *)0x0) {
-    (*po_00->pvt->Release)(po_00);
-  }
-  po_01 = pMe->pScreenDIB;
-  if (po_01 != (IBitmap *)0x0) {
-    (*po_01->pvt->Release)(po_01);
-  }
-  po_02 = pMe->pSwerve;
-  if (po_02 == (ISwerve *)0x0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x0011294c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*po_02->pvt->Release)(po_02);
-  return;
+  if (pMe->pObj6c != (ISwerveObject *)0x0)
+    (*pMe->pObj6c->pvt->Release)(pMe->pObj6c);
+  if (pMe->pSwerveTarget != (ISwerveTarget *)0x0)
+    (*pMe->pSwerveTarget->pvt->Release)(pMe->pSwerveTarget);
+  if (pMe->pScreenDIB != (IDIB *)0x0)
+    (*pMe->pScreenDIB->pvt->Release)(pMe->pScreenDIB);
+  if (pMe->pSwerve != (struct ISwerve *)0x0)
+    (*pMe->pSwerve->pvt->Release)(pMe->pSwerve);
 }
 
 /* ==== 0x0011295C  (file offset 0x1295C)  game_fade =================================================== */
