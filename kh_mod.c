@@ -19364,7 +19364,7 @@ void motion_entity_update(MotionEntity *entity,int32 now,int32 elapsed)
    hidden, the targetEffects shown, and the state goes back to 7; outside any region it runs targets[0]'s
    object script 0x14FF65C5 (spells 0 - 2) or 0x25491361; else the keyblade (7) hits at field_1ec's world
    position, spells 0 and 1 at targetPosition, and spell 2 at up to two targets each with its targetEffects
-   object, until one hits (then the animation 0x22735D97 plays), all with Progress +0x530 as the damage
+   object, until one hits, then plays the animation 0x22735D97; all with Progress +0x530 as the damage
    (combat_region_hit_enemies, else boss_combat_region_hit_target); a hit runs the region's script 2 and
    leaves both regions; the attack then becomes 9 for 2 s. field_224 starts the sequence 0x1812C1C3 of the
    object 0x21BF9442 (game_find_object, game_start_sequence). Last, field_1d0 and field_1d4 keep the state
