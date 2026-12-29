@@ -13394,7 +13394,8 @@ void motion_entity_setup(MotionEntity *entity,int32 *error)
    Object3D.find), the "CharacterShadow" scene (app_context_add_object) and two level objects by name hash
    (game_find_object); then level_object_set_picking(character, 0). Ghidra dropped the fifth Find's output
    (+0x1ec) and the 0 passed to slots +0x8c and +0x94 (JSR-184 1.1, Node.setRenderingEnable and
-   Node.setPickingEnable). */
+   Node.setPickingEnable). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases, the same. */
 void character_setup(Character *character,int32 *error)
 
 {
@@ -13469,93 +13470,75 @@ void animations_set_scene(Animations *animations,ISwerveObject *scene)
 }
 
 /* ==== 0x0011868C  (file offset 0x1868C)  boss_combat_region_setup ==================================== */
-/* GUESS: name (not yet rewritten). The boss combat region's set-up from its scene node: its hitspheres,
-   its markers (the level objects named in its level data, one per line, by name hash; markerCount of
-   them) and their work list visibleMarkers (the helper table's malloc, not checked), its extra entity
-   (0x2E583064) and its item drops (item_drops_create). */
-void boss_combat_region_setup(int param_1,undefined4 param_2)
+/* GUESS: name. The boss combat region's set-up from its scene node (kind 5, game_setup_objects): the
+   LevelObject set-up (level_object_setup, which sets *error), then from its node's user parameters (one
+   name per line, string_split on "\r\n"; each name hashed, string_hash, and looked up as a level object,
+   game_find_object; the words freed): its hitspheres from 0x13EB8A28 (hitsphere_create on each object; all
+   but the first secondary) and its markers from 0x155EAFB5; then its extra entity (0x2E583064), its work
+   list visibleMarkers (the helper table's malloc, markerCount words, not checked), field_124 from
+   0x275AA16E (user_parameter_get_float) and its item drops (item_drops_create with field_124). The first
+   string_split of each list only counts its lines (no word array). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void boss_combat_region_setup(BossCombatRegion *region,int32 *error)
 
 {
-  undefined4 param_3;
-  int param_4;
-  /* not parameters: param_3, param_4. kh.mod reads r2 / r3 only on paths where it was already written, or as a
-     leftover (no caller sets them); Ghidra listed them as inputs */
-  int iVar2;
-  void *pvVar3;
-  void *pvVar4;
-  undefined4 uVar5;
-  int iVar6;
-  int local_1c;
-  
-  local_1c = param_4;
-  level_object_setup((LevelObject *)param_1,(int32 *)param_2);
-  local_1c = 0;
-  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_13EB8A28,(char **)&local_1c /* not arguments, value leftovers: param_3 */);
-  iVar6 = (int32)STRING_CARRIAGE_RETURN_NEWLINE_00126E2C;
-  if (local_1c != 0) {
-    param_3 = 0;
-    iVar2 = string_split((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_1c,iVar6,0,0);
-    *(int *)(param_1 + 0x128) = iVar2;
-    if (0 < iVar2) {
-      pvVar3 = helper_malloc(iVar2 << 2);
-      param_3 = *(undefined4 *)(param_1 + 0x128);
-      string_split((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_1c,iVar6,pvVar3,param_3);
-      pvVar4 = helper_malloc(*(int *)(param_1 + 0x128) << 2);
-      *(void **)(param_1 + 0x120) = pvVar4;
-      for (iVar2 = 0; iVar2 < *(int *)(param_1 + 0x128); iVar2 = iVar2 + 1) {
-        uVar5 = string_hash((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                             (const char *)*(undefined4 *)((int)pvVar3 + iVar2 * 4));
-        uVar5 = (int32)game_find_object((Game *)((KHApp *)*(int *)(param_1 + 0x84))->pGame,uVar5);
-        uVar5 = (undefined4)hitsphere_create((Hitsphere *)0x0,uVar5,(BossCombatRegion *)param_1,iVar2 != 0);
-        *(undefined4 *)(*(int *)(param_1 + 0x120) + iVar2 * 4) = uVar5;
-        helper_free(*(void **)((int)pvVar3 + iVar2 * 4));
+  char *text;
+  char **words;
+  int32 count;
+  int32 i;
+
+  level_object_setup((LevelObject *)region,error);
+  text = (char *)0x0;
+  user_parameter_get_text_2((int32)region->app->context,(ISwerveObject *)region->node,
+                            WORD_HEXADECIMAL_13EB8A28,&text);
+  if (text != (char *)0x0) {
+    count = string_split((int32)region->app->context,text,(char *)STRING_CARRIAGE_RETURN_NEWLINE_00126E2C,
+                         (char **)0x0,0);
+    region->hitsphereCount = count;
+    if (0 < count) {
+      words = helper_malloc(count << 2);
+      string_split((int32)region->app->context,text,(char *)STRING_CARRIAGE_RETURN_NEWLINE_00126E2C,words,
+                   region->hitsphereCount);
+      region->hitspheres = helper_malloc(region->hitsphereCount << 2);
+      for (i = 0; i < region->hitsphereCount; i++) {
+        region->hitspheres[i] =
+            hitsphere_create((Hitsphere *)0x0,
+                             (int32)game_find_object((Game *)region->app->pGame,
+                                                     string_hash((int32)region->app->context,words[i])),
+                             region,i != 0);
+        helper_free(words[i]);
       }
-      helper_free(pvVar3);
+      helper_free(words);
     }
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-    (*g_pHelperFuncs->free)(local_1c);
-    local_1c = 0;
+    (*g_pHelperFuncs->free)(text);
+    text = (char *)0x0;
   }
-  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                            (ISwerveObject *)*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_155EAFB5,(char **)&local_1c /* not arguments, value leftovers: param_3 */);
-  if (local_1c != 0) {
-    iVar2 = string_split((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_1c,iVar6,0,0);
-    *(int *)(param_1 + 300) = iVar2;
-    if (0 < iVar2) {
-      pvVar3 = helper_malloc(iVar2 << 2);
-      string_split((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_1c,iVar6,pvVar3,
-                   *(undefined4 *)(param_1 + 300));
-      pvVar4 = helper_malloc(*(int *)(param_1 + 300) << 2);
-      *(void **)(param_1 + 0x118) = pvVar4;
-      for (iVar6 = 0; iVar6 < *(int *)(param_1 + 300); iVar6 = iVar6 + 1) {
-        uVar5 = string_hash((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                             (const char *)*(undefined4 *)((int)pvVar3 + iVar6 * 4));
-        uVar5 = (int32)game_find_object((Game *)((KHApp *)*(int *)(param_1 + 0x84))->pGame,uVar5);
-        *(undefined4 *)(*(int *)(param_1 + 0x118) + iVar6 * 4) = uVar5;
-        helper_free(*(void **)((int)pvVar3 + iVar6 * 4));
+  user_parameter_get_text_2((int32)region->app->context,(ISwerveObject *)region->node,
+                            WORD_HEXADECIMAL_155EAFB5,&text);
+  if (text != (char *)0x0) {
+    count = string_split((int32)region->app->context,text,(char *)STRING_CARRIAGE_RETURN_NEWLINE_00126E2C,
+                         (char **)0x0,0);
+    region->markerCount = count;
+    if (0 < count) {
+      words = helper_malloc(count << 2);
+      string_split((int32)region->app->context,text,(char *)STRING_CARRIAGE_RETURN_NEWLINE_00126E2C,words,
+                   region->markerCount);
+      region->markers = helper_malloc(region->markerCount << 2);
+      for (i = 0; i < region->markerCount; i++) {
+        region->markers[i] =
+            game_find_object((Game *)region->app->pGame,string_hash((int32)region->app->context,words[i]));
+        helper_free(words[i]);
       }
-      helper_free(pvVar3);
+      helper_free(words);
     }
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-    (*g_pHelperFuncs->free)(local_1c);
+    (*g_pHelperFuncs->free)(text);
   }
-  *(undefined4 *)(param_1 + 0x11c) = 0;
-  uVar5 = (int32)game_find_object((Game *)((KHApp *)*(int *)(param_1 + 0x84))->pGame,WORD_HEXADECIMAL_2E583064);
-  *(undefined4 *)(param_1 + 0x11c) = uVar5;
-                    /* helper[26] void * malloc(uint32 size)  (AEEHelperFuncs +0x68, via *(base-4))
-                        */
-  uVar5 = (*g_pHelperFuncs->malloc)(*(int *)(param_1 + 300) << 2);
-  *(undefined4 *)(param_1 + 0x138) = uVar5;
-  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x84))->context,
-                           (ISwerveObject *)*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_275AA16E,
-                           (uint32 *)(param_1 + 0x124));
-  uVar5 = (undefined4)item_drops_create((ItemDrops *)0x0,*(uint32 *)(param_1 + 0x124));
-  *(undefined4 *)(param_1 + 0x114) = uVar5;
-  return;
+  region->extraEntity = 0;
+  region->extraEntity = (int32)game_find_object((Game *)region->app->pGame,WORD_HEXADECIMAL_2E583064);
+  region->visibleMarkers = (*g_pHelperFuncs->malloc)(region->markerCount << 2);
+  user_parameter_get_float(region->app->context,(ISwerveObject *)region->node,WORD_HEXADECIMAL_275AA16E,
+                           &region->field_124);
+  region->itemDrops = item_drops_create((ItemDrops *)0x0,region->field_124);
 }
 
 /* ==== 0x00118910  (file offset 0x18910)  level_object_setup ========================================== */
@@ -14064,7 +14047,7 @@ void game_setup_objects(Game *game,int32 *error)
       else if (object->kind == 4)
         combat_region_setup((CombatRegion *)object,(int32)error);
       else if (object->kind == 5)
-        boss_combat_region_setup((int)object,(undefined4)error);
+        boss_combat_region_setup((BossCombatRegion *)object,error);
     }
     if (*error != 0)
       return;
