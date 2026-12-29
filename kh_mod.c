@@ -6838,11 +6838,12 @@ void FUN_0010c2c4(int *param_1,int param_2)
     camera_destroy(param_1[0x7c],1);
   }
   if (param_1[3] != 0) {
-    app_context_remove_object((int)((KHApp *)param_1[0x85])->context,(int *)param_1[3],(int *)*param_1,1);
+    app_context_remove_object(((KHApp *)param_1[0x85])->context,(ISwerveObject *)param_1[3],
+                              (ISwerveObject *)*param_1,1);
   }
   if (param_1[2] != 0) {
-    app_context_remove_object((undefined4)((KHApp *)param_1[0x85])->context,
-                              (int *)param_1[2],(int *)*param_1,1);
+    app_context_remove_object(((KHApp *)param_1[0x85])->context,
+                              (ISwerveObject *)param_1[2],*param_1,1);
   }
   if ((int *)*param_1 != (int *)0x0) {
     /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
@@ -7121,8 +7122,9 @@ void character_destroy(int param_1,int param_2)
   /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
      leftover (no caller sets it); Ghidra listed it as input */
   if (*(int *)(param_1 + 0x1f0) != 0) {
-    app_context_remove_object((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                              *(int *)(param_1 + 0x1f0),**(undefined4 **)(*(int *)(param_1 + 0x84) + 0xa4),
+    app_context_remove_object(((KHApp *)*(int *)(param_1 + 0x84))->context,
+                              (ISwerveObject *)*(int *)(param_1 + 0x1f0),
+                              (ISwerveObject *)**(undefined4 **)(*(int *)(param_1 + 0x84) + 0xa4),
                               0 /* not arguments, value leftovers: param_4 */);
   }
   if (*(int **)(param_1 + 0x1e0) != (int *)0x0) {
@@ -7324,8 +7326,8 @@ void intro_destroy(Intro *intro,int32 freeIt)
 
 {
   if (intro->character != (ISwerveObject *)0x0)
-    app_context_remove_object((int)intro->app->context,(int *)intro->character,
-                              (int *)intro->characterGroup,1);
+    app_context_remove_object(intro->app->context,intro->character,
+                              intro->characterGroup,1);
   if (intro->characterGroup != (ISwerveObject *)0x0)
     (*intro->characterGroup->pvt->Release)(intro->characterGroup);
   if (intro->app->pObj6c != (ISwerveObject *)0x0) {
@@ -14618,11 +14620,12 @@ void FUN_00118910(int param_1,undefined4 param_2)
    the box's x and y; height: size 2 (the box then spans -height/2..height/2 in z), else the box's z size;
    sphere            radius: size 1, else the largest half of the box's sizes; poly              one vertex
    per child of the node, at the entities named "1transform", "2transform", ... (JSR-184 1.1,
-   Object3D.find); "Clockwise" tag; FUN_00121ab0 (with the node in r1 as well, 0x00119448); height: size 1,
-   the box from 0 to it in z when given; others (cuboid, rect)  the box: sizes 1 and 2 across x and y (when
-   both are given), 0..size 3 in z; its 4 corners as vertices (x, y only); height: the box's z size. The
-   float comparisons leave their results in the flags (float_compare_equal equality, float_compare_greater
-   `bhi`; double_compare_equal compares the size as a double with -1.0), written after the commas. */
+   Object3D.find); "Clockwise" tag; collision_shape_update_bounds (with the node in r1 as well,
+   0x00119448); height: size 1, the box from 0 to it in z when given; others (cuboid, rect)  the box: sizes
+   1 and 2 across x and y (when both are given), 0..size 3 in z; its 4 corners as vertices (x, y only);
+   height: the box's z size. The float comparisons leave their results in the flags (float_compare_equal
+   equality, float_compare_greater `bhi`; double_compare_equal compares the size as a double with -1.0),
+   written after the commas. */
 void collision_shape_setup(CollisionShape *shape,ISwerveObject *node,char *text)
 
 {
@@ -14733,7 +14736,7 @@ void collision_shape_setup(CollisionShape *shape,ISwerveObject *node,char *text)
       (*((const SwerveObject3DVtbl *)node->pvt)->Find)
                 (node,string_hash((int32)shape->app->context,(const char *)name),&shape->vertexEntities[i]);
     }
-    FUN_00121ab0((int32)shape);
+    collision_shape_update_bounds(shape);
     shape->height = size1;
     shape->minimum[2] = 0;
     if (float_compare_equal(size1,FLOAT_MINUS_1), *(float *)&size1 != -1.0f)
@@ -17920,8 +17923,9 @@ void FUN_0011df14(undefined4 *param_1)
     iVar4 = iVar4 + 1;
   } while (iVar4 < 0x78);
   if (param_1[1] != 0) {
-    app_context_remove_object((undefined4)((KHApp *)param_1[0x85])->context,
-                              param_1[1],*param_1,1 /* not arguments, value leftovers: param_4 */);
+    app_context_remove_object(((KHApp *)param_1[0x85])->context,
+                              (ISwerveObject *)param_1[1],(ISwerveObject *)*param_1,
+                              1 /* not arguments, value leftovers: param_4 */);
     param_1[1] = 0;
   }
   if (param_1[0x7e] != 0) {
@@ -20122,50 +20126,34 @@ LevelObject * level_object_update_trigger(LevelObject *object,uint32 x,uint32 y,
 
 
 /* ==== 0x00121584  (file offset 0x21584)  app_context_remove_object =================================== */
-/* GUESS: names. Removes an object's scene node from its group: when `param_4` is set, the animation
-   controllers are released first (animations_release_controllers); `param_2`'s node (QueryInterface 0x12)
-   is removed from the group `param_3` (JSR-184 1.1, Group.removeChild) and released, and `param_2` itself
-   released; then, when `param_4` is set, the animations whose controllers left the World are freed
-   (animations_drop_missing). Last, the app's +0x7c and +0x80 are set to aee_GetUpTimeMS(). `param_1` is
-   the AppContext (+0x0c its app). */
-void app_context_remove_object(int param_1,int *param_2,int *param_3,int param_4)
+/* GUESS: names. Takes an object out of its group: with `dropAnimations` set the app's animation
+   controllers are released first (animations_release_controllers); the object's node (QueryInterface
+   SWV_NODE) is removed from `group` (slot +0xb8, JSR-184 1.1, Group.removeChild) and released, and the
+   object itself released; then, with `dropAnimations`, the animations whose controllers left the World are
+   freed (animations_drop_missing). Last, the app's lastFrameTime and frameTime are set to
+   aee_GetUpTimeMS(), so the time spent here does not count as a frame's. Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void app_context_remove_object(AppContext *context,ISwerveObject *object,ISwerveObject *group,
+                               int32 dropAnimations)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int *local_18;
-  
-  iVar1 = 0;
-  local_18 = (int *)0x0;
-  if (param_4 != 0) {
-    iVar1 = *(int *)(*(int *)(param_1 + 0xc) + 0x9c);
-  }
-  if (param_4 != 0 && iVar1 != 0) {
-    iVar1 = animations_release_controllers((Animations *)iVar1);
-  }
-  if (param_2 != (int *)0x0) {
-    iVar1 = (*((ISwerveObject *)param_2)->pvt->QueryInterface)
-                ((ISwerveObject *)param_2,0x12,(void **)&local_18);
-    if (iVar1 == 0) {
-      (*((const SwerveGroupVtbl *)((ISwerveObject *)param_3)->pvt)->RemoveChild)
-          ((ISwerveObject *)param_3,local_18);
-      /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-      (*((ISwerveObject *)local_18)->pvt->Release)((ISwerveObject *)local_18);
+  ISwerveObject *node = (ISwerveObject *)0x0;
+  uint32 now;
+
+  if (dropAnimations != 0 && context->app->animations != (Animations *)0x0)
+    animations_release_controllers(context->app->animations);
+  if (object != (ISwerveObject *)0x0) {
+    if ((*object->pvt->QueryInterface)(object,SWV_NODE,(void **)&node) == 0) {
+      (*((const SwerveGroupVtbl *)group->pvt)->RemoveChild)(group,node);
+      (*node->pvt->Release)(node);
     }
-    iVar1 = (*((ISwerveObject *)param_2)->pvt->Release)((ISwerveObject *)param_2);
+    (*object->pvt->Release)(object);
   }
-  if (param_4 != 0) {
-    iVar1 = *(int *)(*(int *)(param_1 + 0xc) + 0x9c);
-  }
-  if (param_4 != 0 && iVar1 != 0) {
-    animations_drop_missing((Animations *)iVar1);
-  }
-                    /* helper[44] uint32 aee_GetUpTimeMS(void)  (AEEHelperFuncs +0xb0, via
-                       *(base-4)) */
-  uVar2 = (*g_pHelperFuncs->aee_GetUpTimeMS)();
-  *(undefined4 *)(*(int *)(param_1 + 0xc) + 0x80) = uVar2;
-  *(undefined4 *)(*(int *)(param_1 + 0xc) + 0x7c) = uVar2;
-  return;
+  if (dropAnimations != 0 && context->app->animations != (Animations *)0x0)
+    animations_drop_missing(context->app->animations);
+  now = (*g_pHelperFuncs->aee_GetUpTimeMS)();
+  context->app->frameTime = now;
+  context->app->lastFrameTime = now;
 }
 
 /* ==== 0x0012164C  (file offset 0x2164C)  level_object_unload_clipart ================================= */
@@ -20180,8 +20168,9 @@ void level_object_unload_clipart(int param_1,undefined4 param_2,int param_3)
     if (param_3 != 0) {
       game_destroy_children((Game *)((KHApp *)*(int *)(param_1 + 0x84))->pGame,(LevelObject *)param_1);
     }
-    app_context_remove_object((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                              *(undefined4 *)(param_1 + 0x18),*(undefined4 *)(param_1 + 8),param_2);
+    app_context_remove_object(((KHApp *)*(int *)(param_1 + 0x84))->context,
+                              (ISwerveObject *)*(undefined4 *)(param_1 + 0x18),
+                              (ISwerveObject *)*(undefined4 *)(param_1 + 8),param_2);
     *(undefined4 *)(param_1 + 0x18) = 0;
   }
   if (*(int *)(param_1 + 0x14) != 0) {
@@ -20322,49 +20311,39 @@ void camera_pitch_over_ground(Camera *camera,uint32 *point,int32 elapsed)
 }
 
 
-/* ==== 0x00121AB0  (file offset 0x21AB0)  FUN_00121ab0 ================================================ */
-void FUN_00121ab0(int param_1)
+/* ==== 0x00121AB0  (file offset 0x21AB0)  collision_shape_update_bounds =============================== */
+/* GUESS: name. Recomputes a "poly" shape's box from its vertices: the box starts as the shape's position;
+   each vertex with an entity gets that entity's world position (node_get_world_position) and widens the
+   box in x and y only (float_compare_less / float_compare_greater; z stays the position's). Called by
+   collision_shape_setup and when the shape's object moves. Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void collision_shape_update_bounds(CollisionShape *shape)
 
 {
-  int *piVar1;
-  int iVar2;
-  undefined1 uVar3;
-  undefined1 uVar4;
-  
-  *(undefined4 *)(param_1 + 0x14) = *(undefined4 *)(param_1 + 8);
-  *(undefined4 *)(param_1 + 0x18) = *(undefined4 *)(param_1 + 0xc);
-  *(undefined4 *)(param_1 + 0x1c) = *(undefined4 *)(param_1 + 0x10);
-  *(undefined4 *)(param_1 + 0x20) = *(undefined4 *)(param_1 + 8);
-  *(undefined4 *)(param_1 + 0x24) = *(undefined4 *)(param_1 + 0xc);
-  *(undefined4 *)(param_1 + 0x28) = *(undefined4 *)(param_1 + 0x10);
-  for (iVar2 = 0; iVar2 < *(int *)(param_1 + 0x3c); iVar2 = iVar2 + 1) {
-    piVar1 = *(int **)(*(int *)(param_1 + 0x44) + iVar2 * 4);
-    uVar4 = piVar1 == (int *)0x0;
-    uVar3 = 1;
-    if (!(bool)uVar4) {
-      node_get_world_position((uint32 *)(*(int *)(param_1 + 0x38) + iVar2 * 0xc),
-                   (AppContext *)((KHApp *)*(int *)(param_1 + 0x34))->context,(ISwerveObject *)piVar1);
-      float_compare_less(*(uint *)(*(int *)(param_1 + 0x38) + iVar2 * 0xc),*(uint *)(param_1 + 0x14));
-      if (!(bool)uVar3) {
-        *(undefined4 *)(param_1 + 0x14) = *(undefined4 *)(*(int *)(param_1 + 0x38) + iVar2 * 0xc);
-      }
-      float_compare_greater(*(uint *)(*(int *)(param_1 + 0x38) + iVar2 * 0xc),*(uint *)(param_1 + 0x20));
-      if ((bool)uVar3 && !(bool)uVar4) {
-        *(undefined4 *)(param_1 + 0x20) = *(undefined4 *)(*(int *)(param_1 + 0x38) + iVar2 * 0xc);
-      }
-      float_compare_less(*(uint *)(*(int *)(param_1 + 0x38) + iVar2 * 0xc + 4),*(uint *)(param_1 + 0x18));
-      if (!(bool)uVar3) {
-        *(undefined4 *)(param_1 + 0x18) =
-             *(undefined4 *)(*(int *)(param_1 + 0x38) + iVar2 * 0xc + 4);
-      }
-      float_compare_greater(*(uint *)(*(int *)(param_1 + 0x38) + iVar2 * 0xc + 4),*(uint *)(param_1 + 0x24));
-      if ((bool)uVar3 && !(bool)uVar4) {
-        *(undefined4 *)(param_1 + 0x24) =
-             *(undefined4 *)(*(int *)(param_1 + 0x38) + iVar2 * 0xc + 4);
-      }
+  int32 i;
+
+  shape->minimum[0] = shape->position[0];
+  shape->minimum[1] = shape->position[1];
+  shape->minimum[2] = shape->position[2];
+  shape->maximum[0] = shape->position[0];
+  shape->maximum[1] = shape->position[1];
+  shape->maximum[2] = shape->position[2];
+  for (i = 0; i < shape->vertexCount; i++)
+    if (shape->vertexEntities[i] != (ISwerveObject *)0x0) {
+      node_get_world_position(&shape->vertices[i * 3],shape->app->context,shape->vertexEntities[i]);
+      if (float_compare_less(shape->vertices[i * 3],shape->minimum[0]),
+          FLOAT_LT(shape->vertices[i * 3],shape->minimum[0]))
+        shape->minimum[0] = shape->vertices[i * 3];
+      if (float_compare_greater(shape->vertices[i * 3],shape->maximum[0]),
+          FLOAT_GT(shape->vertices[i * 3],shape->maximum[0]))
+        shape->maximum[0] = shape->vertices[i * 3];
+      if (float_compare_less(shape->vertices[i * 3 + 1],shape->minimum[1]),
+          FLOAT_LT(shape->vertices[i * 3 + 1],shape->minimum[1]))
+        shape->minimum[1] = shape->vertices[i * 3 + 1];
+      if (float_compare_greater(shape->vertices[i * 3 + 1],shape->maximum[1]),
+          FLOAT_GT(shape->vertices[i * 3 + 1],shape->maximum[1]))
+        shape->maximum[1] = shape->vertices[i * 3 + 1];
     }
-  }
-  return;
 }
 
 /* ==== 0x00121B98  (file offset 0x21B98)  camera_recenter_yaw ========================================= */
@@ -21664,9 +21643,11 @@ LAB_00123ba8:
 /* GUESS: names. Advances the animations: stores the world time and the ms elapsed; with a world and
    `animate` set, moves each playing animation by elapsed * speed (int_to_float makes elapsed a float,
    float_multiply multiplies, float_to_int makes the product an integer) and hands its controller the new
-   position: a looping one (state 3) wraps around its duration, one playing once (state 2) stops at
-   either end (state 4); one never played (state 1) is stopped. Then animates the world at worldTime
-   (Animate, JSR-184 1.1, Object3D.animate; the validity interval it returns, `result`, is not read). */
+   position: a looping one (state 3) wraps around its duration, one playing once (state 2) stops at either
+   end (state 4); one never played (state 1) is stopped. Then animates the world at worldTime (Animate,
+   JSR-184 1.1, Object3D.animate; the validity interval it returns, `result`, is not read). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
+   the same. */
 void animations_update(Animations *animations,int32 worldTime,int32 elapsed,int32 animate)
 
 {
@@ -21848,7 +21829,8 @@ void FUN_0012407c(int param_1,undefined4 param_2,undefined4 param_3)
       *(undefined4 *)(iVar3 + 0x10) = uVar7;
       iVar1 = *(int *)(iVar1 + 0x90);
       if (*(int *)(iVar1 + 4) == 8) {
-        FUN_00121ab0(iVar1 /* not arguments, register leftovers: *(undefined4 *)(param_1 + 8) */);
+        collision_shape_update_bounds((CollisionShape *)iVar1 /* not arguments,
+                                      register leftovers: *(undefined4 *)(param_1 + 8) */);
       }
     }
     for (iVar4 = 0; iVar4 < *(int *)(param_1 + 0xec); iVar4 = iVar4 + 1) {
@@ -21861,7 +21843,8 @@ void FUN_0012407c(int param_1,undefined4 param_2,undefined4 param_3)
       *(undefined4 *)(iVar3 + 0x10) = uVar7;
       iVar1 = *(int *)(iVar1 + 0xe4);
       if (*(int *)(iVar1 + 4) == 8) {
-        FUN_00121ab0(iVar1 /* not arguments, register leftovers: *(undefined4 *)(param_1 + 8) */);
+        collision_shape_update_bounds((CollisionShape *)iVar1 /* not arguments,
+                                      register leftovers: *(undefined4 *)(param_1 + 8) */);
       }
     }
   }

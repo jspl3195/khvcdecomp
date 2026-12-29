@@ -755,12 +755,12 @@ void FUN_00120be8(undefined4 *param_1,int *param_2,uint *param_3,uint *param_4,u
 void FUN_00120f8c(int param_1,int *param_2,int param_3,int *param_4,int param_5);
 void game_create_objects(Game *game,ISwerveObject *node,LevelObject *parent);   /* 0x00121134 GUESS: name */
 LevelObject * level_object_update_trigger(LevelObject *object,uint32 x,uint32 y,uint32 z,uint32 radius,uint32 height,uint32 heading);   /* 0x001213FC GUESS: name, see kh_mod.c */
-void app_context_remove_object(int param_1,int *param_2,int *param_3,int param_4);   /* 0x00121584 GUESS: name, see kh_mod.c */
+void app_context_remove_object(AppContext *context,ISwerveObject *object,ISwerveObject *group,int32 dropAnimations);   /* 0x00121584 GUESS: name, see kh_mod.c */
 void level_object_unload_clipart(int param_1,undefined4 param_2,int param_3);   /* 0x0012164C GUESS: name, see kh_mod.c */
 void progress_add_play_time(Progress *progress);   /* 0x001216C4 GUESS: name, see kh_mod.c */
 void FUN_0012171c(int32 object,int32 now,int32 elapsed);   /* 0x0012171C (no Ghidra function) */
 void camera_pitch_over_ground(Camera *camera,uint32 *point,int32 elapsed);   /* 0x00121780 GUESS: names */
-void FUN_00121ab0(int param_1);
+void collision_shape_update_bounds(CollisionShape *shape);   /* 0x00121AB0 GUESS: name, see kh_mod.c */
 void camera_recenter_yaw(Camera *camera,int32 elapsed);   /* 0x00121B98 GUESS: name, see kh_mod.c */
 undefined8 FUN_00121c6c(int param_1,undefined4 param_2,int param_3);
 void game_update_objects(int param_1,byte *param_2,int param_3);   /* 0x00122450 GUESS: name, see kh_mod.c */
