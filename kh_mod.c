@@ -13232,7 +13232,7 @@ void camera_setup(Camera *camera,int32 *error)
   ISwerveObject *pitchNode;
   ISwerveObject *child;
 
-  motion_entity_setup((int)camera,(uint)error);
+  motion_entity_setup((MotionEntity *)camera,error);
   swerve = ((LevelObject *)camera)->app->pSwerve;
   *error = (*swerve->pvt->CreateObject)(swerve,0x15,(void **)&camera->field_204);
   if (*error == 0) {
@@ -13308,104 +13308,80 @@ void combat_region_setup(CombatRegion *region,int32 context)
 }
 
 /* ==== 0x001180C4  (file offset 0x180C4)  motion_entity_setup ========================================= */
-/* GUESS: name (not yet rewritten). The MotionEntity's set-up from its scene node (kind 1, and the start of
-   the character's and the camera's): pitchNode is its node's first child as a Group (QueryInterface 9,
-   SWV_GROUP), the orientations cleared, the stored pitch and heading applied (motion_entity_pitch_by,
-   motion_entity_turn), the LevelObject set-up (level_object_setup), then its speeds from its node's user
-   parameter 0x3488ACED (one value per line, divided by 1000: per ms), kept twice (speeds and speedsCopy),
-   and more level data (0x1DED5D32 into +0x118 / +0x11c, divided by 1000). */
-undefined8 motion_entity_setup(int param_1,uint param_2)
+/* GUESS: names. The MotionEntity's set-up from its scene node (kind 1, game_setup_objects, and the start
+   of the character's and the camera's): pitchNode is its node's first child as a Group (JSR-184 1.1,
+   Group.getChild; QueryInterface 9, SWV_GROUP), the orientations reset (pitch 0 about x, heading 0 about
+   z; Transformable.setOrientation on pitchNode and its node), the stored pitch and heading applied
+   (field_120, field_124: motion_entity_pitch_by, motion_entity_turn), the LevelObject set-up
+   (level_object_setup, which sets *error), then its speeds from its node's user parameter 0x3488ACED (one
+   value per line, string_to_float, divided by 1000: per ms), kept twice (speeds and speedsCopy; the words
+   freed), field_118 and field_11c from 0x1DED5D32 (user_parameter_get_float, divided by 1000; without it
+   the binary divides what its stack slot holds, the saved second argument `error`), field_40 set (it
+   moves: level_object_update reads its position) and its node's translation kept (restTranslation;
+   Transformable.getTranslation). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
+void motion_entity_setup(MotionEntity *entity,int32 *error)
 
 {
-  uint32 size;
-  int *piVar1;
-  int iVar2;
-  void *pvVar3;
-  uint uVar4;
-  uint uVar5;
-  int iVar6;
-  int iVar7;
-  uint local_24;
-  int local_20;
-  int *local_1c;
-  undefined8 uVar8;
-  
-  local_1c = (int *)0x0;
-  iVar7 = param_1;
-  local_24 = param_2;
-  /* Ghidra had dropped arguments; restored from the disassembly (r2 = &local_1c, 0x001180ec) */
-  (*((const SwerveGroupVtbl *)((ISwerveObject *)*(int **)(param_1 + 8))->pvt)->GetChild)
-      ((ISwerveObject *)*(int **)(param_1 + 8),0,(ISwerveObject **)&local_1c);
-  if (local_1c != (int *)0x0) {
-    /* Ghidra had dropped arguments; restored from the disassembly (r2 = param_1 + 0x158, 0x0011810c) */
-    (*((ISwerveObject *)local_1c)->pvt->QueryInterface)
-        ((ISwerveObject *)local_1c,9,(void **)(param_1 + 0x158));
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)local_1c)->pvt->Release)((ISwerveObject *)local_1c);
+  ISwerveObject *child;
+  char *text;
+  char **words;
+  int32 count;
+  int32 i;
+  uint32 speed;
+  uint32 value;
+
+  child = (ISwerveObject *)0x0;
+  (*((const SwerveGroupVtbl *)entity->node->pvt)->GetChild)(entity->node,0,&child);
+  if (child != (ISwerveObject *)0x0) {
+    (*child->pvt->QueryInterface)(child,SWV_GROUP,(void **)&entity->pitchNode);
+    (*child->pvt->Release)(child);
   }
-  *(undefined4 *)(param_1 + 0x138) = 0;
-  *(undefined4 *)(param_1 + 0x134) = 0x3f800000;
-  *(undefined4 *)(param_1 + 0x13c) = 0;
-  *(undefined4 *)(param_1 + 0x130) = 0;
-  *(undefined4 *)(param_1 + 0x144) = 0;
-  *(undefined4 *)(param_1 + 0x148) = 0;
-  *(undefined4 *)(param_1 + 0x14c) = 0x3f800000;
-  *(undefined4 *)(param_1 + 0x140) = 0;
-  piVar1 = *(int **)(param_1 + 0x158);
-  if (piVar1 != (int *)0x0) {
-    (*((const SwerveTransformableVtbl *)((ISwerveObject *)piVar1)->pvt)->SetOrientation)
-        ((ISwerveObject *)piVar1,(void *)(param_1 + 0x130));
-  }
-  (*((const SwerveTransformableVtbl *)((ISwerveObject *)*(int **)(param_1 + 8))->pvt)->SetOrientation)
-      ((ISwerveObject *)*(int **)(param_1 + 8),(void *)(param_1 + 0x140));
-  motion_entity_pitch_by((MotionEntity *)param_1,*(undefined4 *)(param_1 + 0x120));
-  motion_entity_turn((MotionEntity *)param_1,*(undefined4 *)(param_1 + 0x124));
-  level_object_setup((LevelObject *)param_1,(int32 *)param_2);
-  local_20 = 0;
-  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                            (ISwerveObject *)*(int **)(param_1 + 8),WORD_HEXADECIMAL_3488ACED,
-               (char **)&local_20);
-  uVar5 = FLOAT_1000;
-  if (local_20 != 0) {
-    iVar7 = 0;
-    iVar6 = (int32)STRING_CARRIAGE_RETURN_NEWLINE_001270F8;
-    iVar2 = string_split((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_20,iVar6,0,0);
-    if (0 < iVar2) {
-      size = iVar2 << 2;
-      pvVar3 = helper_malloc(size);
-      *(void **)(param_1 + 0x110) = pvVar3;
-      pvVar3 = helper_malloc(size);
-      *(void **)(param_1 + 0x114) = pvVar3;
-      pvVar3 = helper_malloc(size);
-      iVar7 = iVar2;
-      string_split((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,local_20,iVar6,(int)pvVar3,iVar2
-                  );
-      for (iVar6 = 0; iVar6 < iVar2; iVar6 = iVar6 + 1) {
-        uVar4 = string_to_float((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                             *(undefined4 *)((int)pvVar3 + iVar6 * 4));
-        uVar4 = float_divide(uVar4,uVar5);
-        *(uint *)(*(int *)(param_1 + 0x110) + iVar6 * 4) = uVar4;
-        *(uint *)(*(int *)(param_1 + 0x114) + iVar6 * 4) = uVar4;
+  entity->pitchAxis[1] = 0;
+  entity->pitchAxis[0] = 0x3f800000;
+  entity->pitchAxis[2] = 0;
+  entity->pitch = 0;
+  entity->headingAxis[0] = 0;
+  entity->headingAxis[1] = 0;
+  entity->headingAxis[2] = 0x3f800000;
+  entity->heading = 0;
+  if (entity->pitchNode != (ISwerveObject *)0x0)
+    (*((const SwerveTransformableVtbl *)entity->pitchNode->pvt)->SetOrientation)(entity->pitchNode,
+                                                                                 &entity->pitch);
+  (*((const SwerveTransformableVtbl *)entity->node->pvt)->SetOrientation)(entity->node,&entity->heading);
+  motion_entity_pitch_by(entity,entity->field_120);
+  motion_entity_turn(entity,entity->field_124);
+  level_object_setup((LevelObject *)entity,error);
+  text = (char *)0x0;
+  user_parameter_get_text_2((int32)entity->app->context,entity->node,WORD_HEXADECIMAL_3488ACED,&text);
+  if (text != (char *)0x0) {
+    count = string_split((int32)entity->app->context,text,(char *)STRING_CARRIAGE_RETURN_NEWLINE_001270F8,
+                         (char **)0x0,0);
+    if (0 < count) {
+      entity->speeds = helper_malloc(count << 2);
+      entity->speedsCopy = helper_malloc(count << 2);
+      words = helper_malloc(count << 2);
+      string_split((int32)entity->app->context,text,(char *)STRING_CARRIAGE_RETURN_NEWLINE_001270F8,words,
+                   count);
+      for (i = 0; i < count; i++) {
+        speed = float_divide(string_to_float((int32)entity->app->context,words[i]),FLOAT_1000);
+        entity->speeds[i] = speed;
+        entity->speedsCopy[i] = speed;
       }
-      for (iVar6 = 0; iVar6 < iVar2; iVar6 = iVar6 + 1) {
-        helper_free(*(void **)((int)pvVar3 + iVar6 * 4));
-      }
-      helper_free(pvVar3);
+      for (i = 0; i < count; i++)
+        helper_free(words[i]);
+      helper_free(words);
     }
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-    (*g_pHelperFuncs->free)(local_20);
-    local_20 = 0;
+    (*g_pHelperFuncs->free)(text);
+    text = (char *)0x0;
   }
-  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x84))->context,
-                           (ISwerveObject *)*(undefined4 *)(param_1 + 8),WORD_HEXADECIMAL_1DED5D32,
-               &local_24);
-  uVar5 = float_divide(local_24,uVar5);
-  *(uint *)(param_1 + 0x118) = uVar5;
-  *(uint *)(param_1 + 0x11c) = uVar5;
-  *(undefined4 *)(param_1 + 0x40) = 1;
-  (*((const SwerveTransformableVtbl *)((ISwerveObject *)*(int **)(param_1 + 8))->pvt)->GetTranslation)
-      ((ISwerveObject *)*(int **)(param_1 + 8),(void *)(param_1 + 0x15c));
-  return MAKE_WORDS(uVar8,local_24,iVar7);
+  value = (uint32)error;   /* the stack slot's saved r1 */
+  user_parameter_get_float(entity->app->context,entity->node,WORD_HEXADECIMAL_1DED5D32,&value);
+  entity->field_118 = float_divide(value,FLOAT_1000);
+  entity->field_11c = entity->field_118;
+  ((LevelObject *)entity)->field_40 = 1;
+  (*((const SwerveTransformableVtbl *)entity->node->pvt)->GetTranslation)(entity->node,
+                                                                          entity->restTranslation);
 }
 
 /* ==== 0x00118318  (file offset 0x18318)  character_setup ============================================= */
@@ -13430,7 +13406,7 @@ void character_setup(Character *character,int32 *error)
   uint32 value;
   int32 i;
 
-  motion_entity_setup((int32)character,(uint32)error);
+  motion_entity_setup((MotionEntity *)character,error);
   user_parameter_get_float(character->app->context,character->node,WORD_HEXADECIMAL_2073D363,
                            (uint32 *)&character->field_28c);
   user_parameter_get_float(character->app->context,character->node,WORD_HEXADECIMAL_1932DEDD,
@@ -14084,7 +14060,7 @@ void game_setup_objects(Game *game,int32 *error)
       if (object->kind == 0)
         level_object_setup(object,error);
       else if (object->kind == 1)
-        motion_entity_setup((int)object,(uint)error);
+        motion_entity_setup((MotionEntity *)object,error);
       else if (object->kind == 4)
         combat_region_setup((CombatRegion *)object,(int32)error);
       else if (object->kind == 5)

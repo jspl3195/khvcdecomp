@@ -636,7 +636,7 @@ void script_command_parse(ScriptCommand *command,int32 owner,char *text);   /* 0
 void enemy_setup_type(Enemy *enemy);   /* 0x001174AC GUESS: name, see kh_mod.c */
 void camera_setup(Camera *camera,int32 *error);   /* 0x00117D30 GUESS: name, see kh_mod.c */
 void combat_region_setup(CombatRegion *region,int32 context);   /* 0x00117DD8 GUESS: name */
-undefined8 motion_entity_setup(int param_1,uint param_2);   /* 0x001180C4 GUESS: name, see kh_mod.c */
+void motion_entity_setup(MotionEntity *entity,int32 *error);   /* 0x001180C4 GUESS: names, see kh_mod.c */
 void character_setup(Character *character,int32 *error);   /* 0x00118318 GUESS: name */
 void animations_set_scene(Animations *animations,ISwerveObject *scene);   /* 0x00118640 GUESS: name, see kh_mod.c */
 void boss_combat_region_setup(int param_1,undefined4 param_2);   /* 0x0011868C GUESS: name, see kh_mod.c */

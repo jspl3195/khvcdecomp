@@ -649,9 +649,13 @@ typedef struct MotionEntity {
                                      (the node's user parameter 0x3488ACED / 1000, motion_entity_setup);
                                      0 at creation */
     uint32  *speedsCopy;          /* +0x114 GUESS: name; the same values, kept apart; only freed */
-    uint8  unknown_118[0x08];
-    int32    field_120;             /* +0x120 0 at creation (character_create) */
-    int32    field_124;             /* +0x124 0 at creation (character_create) */
+    uint32   field_118;           /* +0x118 a float (its bits): the node's user parameter 0x1DED5D32 / 1000
+                                     (motion_entity_setup) */
+    uint32   field_11c;           /* +0x11c the same value */
+    uint32   field_120;           /* +0x120 a float (its bits); 0 at creation (character_create); the pitch
+                                     motion_entity_setup applies (motion_entity_pitch_by) */
+    uint32   field_124;           /* +0x124 a float (its bits); 0 at creation; the heading it applies
+                                     (motion_entity_turn) */
     LevelObject *orbitCenter;     /* +0x128 0 at creation; when set, motion_entity_turn moves the entity
                                      around it (the camera around its target) */
     int32    field_12c;             /* +0x12c 0 at creation; an object (LevelObject *) it rides on: each
@@ -659,10 +663,13 @@ typedef struct MotionEntity {
                                      (motion_entity_update) */
     uint32 pitch;                 /* +0x130 a float (its bits): the up/down angle, in degrees, -180..180
                                      (motion_entity_get_pitch / _set_pitch / _pitch_by) */
-    uint8  unknown_134[0x0c];
+    uint32   pitchAxis[3];        /* +0x134 floats (their bits): the pitch's axis, (1, 0, 0)
+                                     (motion_entity_setup); pitch and pitchAxis are pitchNode's
+                                     orientation (JSR-184 1.1, Transformable.setOrientation) */
     uint32 heading;               /* +0x140 a float (its bits): the direction it faces, in degrees,
                                      -180..180 (motion_entity_get_heading / _turn / _start_turn) */
-    uint8  unknown_144[0x0c];
+    uint32   headingAxis[3];      /* +0x144 floats (their bits): the heading's axis, (0, 0, 1)
+                                     (motion_entity_setup); the node's orientation */
     int32    moving;                /* +0x150 GUESS: names (motion_entity_move_to, motion_entity_update); 1
                                      while a scripted move runs */
     int32    turning;               /* +0x154 0 at creation; 1 while a turn started by motion_entity_start_turn
@@ -671,7 +678,8 @@ typedef struct MotionEntity {
                                      Group (QueryInterface 9, SWV_GROUP; motion_entity_setup),
                                      handed &pitch (SetOrientation, slot +0x5c) whenever the pitch
                                      changes; released by motion_entity_destroy */
-    uint8  unknown_15c[0x0c];
+    uint32   restTranslation[3];  /* +0x15c floats (their bits): its node's translation at set-up
+                                     (motion_entity_setup; Transformable.getTranslation) */
     uint32 moveFrom[3];           /* +0x168 floats (their bits): where the move started */
     uint32 moveTo[3];             /* +0x174 floats (their bits): its target */
     uint32 moveDelta[3];          /* +0x180 floats (their bits): moveTo - moveFrom */
