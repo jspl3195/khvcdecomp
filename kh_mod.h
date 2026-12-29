@@ -537,7 +537,7 @@ int32 progress_score(Progress *progress);   /* 0x0010E1F8 GUESS: name */
 AECHAR * string_to_wide(int32 context,char **text,AECHAR **wide);   /* 0x0010E210 GUESS: name, see kh_mod.c */
 void camera_avoid_walls(Camera *camera,uint32 *from,uint32 *to);   /* 0x0010E280 GUESS: names */
 undefined4 motion_entity_block_move(int param_1,undefined4 *param_2);   /* 0x0010E448 GUESS: name, see kh_mod.c */
-void thunk_animations_add_from_scene(int param_1,int *param_2);
+void thunk_animations_add_from_scene(Animations *animations,ISwerveObject *object);   /* 0x0010E948 see kh_mod.c */
 void animations_drop_missing(Animations *animations);   /* 0x0010E94C GUESS: name, see kh_mod.c */
 int32 animations_release_controllers(Animations *animations);   /* 0x0010E9BC GUESS: name */
 void screen_clear(Screen *screen);   /* 0x0010EA00 GUESS: name, see kh_mod.c */
@@ -653,14 +653,15 @@ CollisionShape * game_find_blocking_shape(Game *game,uint32 x,uint32 y,uint32 z)
 CollisionShape * level_object_find_blocking_shape(LevelObject *object,uint32 x,uint32 y,uint32 z,uint32 radius,uint32 height);   /* 0x00119CE0 GUESS: name, see kh_mod.c */
 uint32 collision_shape_allows(CollisionShape *shape,uint32 x,uint32 y,uint32 z,uint32 radius,uint32 height);   /* 0x00119D58 GUESS: name, see kh_mod.c */
 void combat_region_update_turns(CombatRegion *region,int32 now);   /* 0x0011A2F4 GUESS: name, see kh_mod.c */
-void FUN_0011a3ec(int param_1,int param_2,undefined4 param_3);
+void game_on_key(Game *game,int32 key,uint32 dwParam);   /* 0x0011A3EC GUESS: name, see kh_mod.c */
+void camera_on_key(Camera *camera,int32 key);   /* 0x0011A4A0 GUESS: name, see kh_mod.c */
 void character_on_key(Character *character,int32 key);   /* 0x0011A4D8 GUESS: name */
 void intro_on_key(Intro *intro,int32 key);   /* 0x0011A7DC GUESS: name */
 void character_on_key_release(Character *character,int32 key);   /* 0x0011AAD0 GUESS: name */
 void character_freeze_held_keys(Character *character);   /* 0x0011AB60 GUESS: name */
 undefined8 FUN_0011abc4(int param_1,int param_2);
 int32 character_lift(Character *character,LevelObject *object);   /* 0x0011ADD0 GUESS: name, see kh_mod.c */
-undefined4 FUN_0011ae04(int param_1,undefined4 param_2,int *param_3,int param_4,int param_5);
+ISwerveObject * app_context_add_object(AppContext *context,const char *name,ISwerveObject *group,int32 addAnimations,int32 duplicate);   /* 0x0011AE04 GUESS: name, see kh_mod.c */
 void level_object_load_clipart(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5, undefined4 *param_6);   /* 0x0011B044 GUESS: name, see kh_mod.c */
 int32 progress_read_file(Progress *progress,const char *name,void *buffer,uint32 size);   /* 0x0011B0CC GUESS: name, see kh_mod.c */
 undefined4 progress_load(int param_1,int param_2);   /* 0x0011B178 GUESS: name, see kh_mod.c */

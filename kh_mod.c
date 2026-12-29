@@ -5767,12 +5767,12 @@ int * FUN_0010a5d8(int *param_1,undefined4 param_2,int *param_3)
                       ->Find;
     (*pcVar5)(*(int **)(param_1[0x85] + 0x6c),WORD_HEXADECIMAL_1922F406,param_1,pcVar5,piVar3);
     if (*param_1 != 0) {
-      iVar1 = FUN_0011ae04((undefined4)((KHApp *)param_1[0x85])->context,(int32)STRING_CHARACTER_GRP_001277DC,*param_1,0,
-                           0);
+      iVar1 = (int)app_context_add_object(((KHApp *)param_1[0x85])->context,STRING_CHARACTER_GRP_001277DC,
+                                          (ISwerveObject *)*param_1,0,0);
       param_1[2] = iVar1;
       if (iVar1 != 0) {
-        iVar1 = FUN_0011ae04((undefined4)((KHApp *)param_1[0x85])->context,(int32)STRING_GENERAL_SCRIPTS,*param_1,
-                             0,0);
+        iVar1 = (int)app_context_add_object(((KHApp *)param_1[0x85])->context,STRING_GENERAL_SCRIPTS,
+                                            (ISwerveObject *)*param_1,0,0);
         param_1[3] = iVar1;
         if (iVar1 != 0) {
           local_1c = (int *)0x0;
@@ -5800,7 +5800,8 @@ int * FUN_0010a5d8(int *param_1,undefined4 param_2,int *param_3)
               param_1[0x7e] = iVar1;
               /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
               (*((ISwerveObject *)local_1c)->pvt->Release)((ISwerveObject *)local_1c);
-              iVar2 = FUN_0011ae04((undefined4)((KHApp *)param_1[0x85])->context,param_2,*param_1,0,0);
+              iVar2 = (int)app_context_add_object(((KHApp *)param_1[0x85])->context,(const char *)param_2,
+                                                  (ISwerveObject *)*param_1,0,0);
               param_1[1] = iVar2;
               iVar1 = INTEGER_501;
               if (iVar2 != 0) {
@@ -8642,134 +8643,13 @@ LAB_0010e934:
 }
 
 /* ==== 0x0010E948  (file offset 0x0E948)  thunk_animations_add_from_scene ============================= */
-void thunk_animations_add_from_scene(int param_1,int *param_2)
+/* The binary's `b 0x0012088c`: animations_add_from_scene (Ghidra had pasted that function's body here).
+   Called by app_context_add_object. Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
+void thunk_animations_add_from_scene(Animations *animations,ISwerveObject *object)
 
 {
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int *piStack_40;
-  int *piStack_3c;
-  int *piStack_38;
-  int *piStack_34;
-  int *piStack_30;
-  int iStack_2c;
-  int *piStack_28;
-  int iStack_24;
-  
-  if (param_2 != (int *)0x0) {
-    iStack_24 = 0;
-    (*((const SwerveObject3DVtbl *)((ISwerveObject *)param_2)->pvt)->GetAnimationTrackCount)
-        ((ISwerveObject *)param_2,&iStack_24);
-    if (0 < iStack_24) {
-      for (iVar3 = 0; iVar3 < iStack_24; iVar3 = iVar3 + 1) {
-        piStack_28 = (int *)0x0;
-        iStack_2c = 0;
-        piStack_30 = (int *)0x0;
-        iVar1 = (*((const SwerveObject3DVtbl *)((ISwerveObject *)param_2)->pvt)->GetAnimationTrack)
-                    ((ISwerveObject *)param_2,iVar3,(ISwerveObject **)&piStack_30);
-        if (iVar1 == 0) {
-          piStack_34 = (int *)0x0;
-          iVar1 = (*((const SwerveAnimationTrackVtbl *)((ISwerveObject *)piStack_30)->pvt)->GetController)
-                      ((ISwerveObject *)piStack_30,(ISwerveObject **)&piStack_34);
-          if (iVar1 == 0) {
-            (*((const SwerveObject3DVtbl *)((ISwerveObject *)piStack_34)->pvt)->GetUserId)
-                ((ISwerveObject *)piStack_34,(int32 *)&piStack_28);
-            /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-            (*((ISwerveObject *)piStack_34)->pvt->Release)((ISwerveObject *)piStack_34);
-          }
-          piStack_38 = (int *)0x0;
-          iVar1 = (*((const SwerveAnimationTrackVtbl *)((ISwerveObject *)piStack_30)->pvt)
-                    ->GetKeyframeSequence)((ISwerveObject *)piStack_30,(ISwerveObject **)&piStack_38);
-          if (iVar1 == 0) {
-            (*((const SwerveKeyframeSequenceVtbl *)((ISwerveObject *)piStack_38)->pvt)->GetDuration)
-                ((ISwerveObject *)piStack_38,&iStack_2c);
-            /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-            (*((ISwerveObject *)piStack_38)->pvt->Release)((ISwerveObject *)piStack_38);
-          }
-          if (piStack_28 != (int *)0x0) {
-            iVar1 = 0;
-            do {
-              if (*(int **)(param_1 + iVar1 * 4 + 0x10) == piStack_28) {
-                iVar1 = param_1 + iVar1 * 4;
-                if (*(int *)(iVar1 + 0x1a0) < iStack_2c) {
-                  *(int *)(iVar1 + 0x1a0) = iStack_2c;
-                }
-                goto LAB_00120a28;
-              }
-              iVar1 = iVar1 + 1;
-            } while (iVar1 < 100);
-            iVar1 = animations_find_free_slot((Animations *)param_1);
-            if (iVar1 != -1) {
-              iVar2 = param_1 + iVar1 * 4;
-              *(int **)(iVar2 + 0x10) = piStack_28;
-              *(int *)(iVar2 + 0x1a0) = iStack_2c;
-              *(undefined1 *)(param_1 + iVar1 + 0x330) = 1;
-              *(undefined1 *)(param_1 + iVar1 + 0x394) = 2;
-              *(undefined4 *)(iVar2 + 0x3f8) = 0x3f800000;
-              *(undefined4 *)(iVar2 + 0x588) = 0;
-            }
-          }
-LAB_00120a28:
-          /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-          (*((ISwerveObject *)piStack_30)->pvt->Release)((ISwerveObject *)piStack_30);
-        }
-      }
-    }
-    piStack_28 = (int *)0x0;
-    iVar3 = (*((ISwerveObject *)param_2)->pvt->QueryInterface)
-                ((ISwerveObject *)param_2,9,(void **)&piStack_28);
-    if (iVar3 == 0) {
-      iStack_2c = 0;
-      (*((const SwerveGroupVtbl *)((ISwerveObject *)piStack_28)->pvt)->GetChildCount)
-          ((ISwerveObject *)piStack_28,&iStack_2c);
-      for (iVar3 = 0; iVar3 < iStack_2c; iVar3 = iVar3 + 1) {
-        piStack_30 = (int *)0x0;
-        iVar1 = (*((const SwerveGroupVtbl *)((ISwerveObject *)piStack_28)->pvt)->GetChild)
-                    ((ISwerveObject *)piStack_28,iVar3,(ISwerveObject **)&piStack_30);
-        if (iVar1 == 0) {
-          piStack_34 = (int *)0x0;
-          piStack_38 = (int *)0x0;
-          piStack_3c = (int *)0x0;
-          piStack_40 = (int *)0x0;
-          iVar1 = (*((ISwerveObject *)piStack_30)->pvt->QueryInterface)
-                      ((ISwerveObject *)piStack_30,9,(void **)&piStack_34);
-          if (iVar1 == 0) {
-            animations_add_from_scene((Animations *)param_1,(ISwerveObject *)piStack_34);
-            /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-            (*((ISwerveObject *)piStack_34)->pvt->Release)((ISwerveObject *)piStack_34);
-          }
-          else {
-            iVar1 = (*((ISwerveObject *)piStack_30)->pvt->QueryInterface)
-                        ((ISwerveObject *)piStack_30,0x16,(void **)&piStack_38);
-            if (iVar1 == 0) {
-              (*((const SwerveSkinnedMeshVtbl *)((ISwerveObject *)piStack_38)->pvt)->GetSkeleton)
-                  ((ISwerveObject *)piStack_38,(ISwerveObject **)&piStack_40);
-              animations_add_from_scene((Animations *)param_1,(ISwerveObject *)piStack_40);
-              /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-              (*((ISwerveObject *)piStack_40)->pvt->Release)((ISwerveObject *)piStack_40);
-              /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-              (*((ISwerveObject *)piStack_38)->pvt->Release)((ISwerveObject *)piStack_38);
-            }
-            else {
-              iVar1 = (*((ISwerveObject *)piStack_30)->pvt->QueryInterface)
-                          ((ISwerveObject *)piStack_30,0x11,(void **)&piStack_3c);
-              if (iVar1 == 0) {
-                animations_add_from_scene((Animations *)param_1,(ISwerveObject *)piStack_3c);
-                /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-                (*((ISwerveObject *)piStack_3c)->pvt->Release)((ISwerveObject *)piStack_3c);
-              }
-            }
-          }
-          /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-          (*((ISwerveObject *)piStack_30)->pvt->Release)((ISwerveObject *)piStack_30);
-        }
-      }
-      /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-      (*((ISwerveObject *)piStack_28)->pvt->Release)((ISwerveObject *)piStack_28);
-    }
-  }
-  return;
+  animations_add_from_scene(animations,object);
 }
 
 /* ==== 0x0010E94C  (file offset 0x0E94C)  animations_drop_missing ===================================== */
@@ -10142,7 +10022,7 @@ int32 script_run_if_block(int32 context,int32 *index,int32 holds,ScriptCommand *
 /* GUESS: name. Runs one of a level object's event scripts (script_run, the binary's tail jump, whose
    result it returns): 0 onInit (FUN_00118910, once they are loaded), 1 onEntry and 2 onExit (the
    collision handler level_object_update_trigger; FUN_00123588), 3 onUIAction (the key handler
-   FUN_0011a3ec, for Game.actionObject on the Action key or SELECT). The names are the scene node's user
+   game_on_key, for Game.actionObject on the Action key or SELECT). The names are the scene node's user
    parameters the scripts are read from (their string_hash). Another `which` runs `which` commands from
    address 0: no caller passes one. */
 int32 level_object_run_script(LevelObject *object,int32 which)
@@ -10433,7 +10313,7 @@ int32 script_command_run(ScriptCommand *command)
       animations_release_controllers(app->animations);
       FUN_0011df14((undefined4 *)app->pGame);
       animations_drop_missing(app->animations);
-      object = (LevelObject *)FUN_0011ae04(context,(undefined4)command->text,(int *)game->root,1,0);
+      object = (LevelObject *)app_context_add_object((AppContext *)context,command->text,game->root,1,0);
       game->field_04 = (ISwerveObject *)object;
       game_create_objects((Game *)app->pGame,(ISwerveObject *)object,(LevelObject *)0x0);
       FUN_00119a28((int)app->pGame,(int *)&app->nErr);
@@ -14104,18 +13984,16 @@ undefined8 motion_entity_setup(int param_1,uint param_2)
 }
 
 /* ==== 0x00118318  (file offset 0x18318)  character_setup ============================================= */
-/* GUESS: name. Sets up the player's character (called with game->character by FUN_001150d0; `error`
-   is passed on to the MotionEntity set-up, motion_entity_setup):
-     - three parameters from its level data (user_parameter_get_float): field_28c, field_288, and field_294 from
-       float_divide of a value and 1000.0;
-     - the indexes of its 29 animations by user id (the table at 0x00126EA8), the priorities of 16 of
-       them (animation slots from the table at 0x00126F1C, priorities from 0x00126F5C), speed 2.0 for
-       animations 9-12 and 1.5 for 19, 21 and 27;
-     - five objects of the game's scene by user id (Find, JSR-184 1.1, Object3D.find), the
-       "CharacterShadow" scene (FUN_0011ae04) and two level objects by name hash (game_find_object);
-   then level_object_set_picking(character,
-                                 0). Ghidra dropped the fifth Find's output (+0x1ec) and the 0 passed to
-   slots +0x8c and +0x94 (JSR-184 1.1, Node.setRenderingEnable and Node.setPickingEnable). */
+/* GUESS: name. Sets up the player's character (called with game->character by FUN_001150d0; `error` is
+   passed on to the MotionEntity set-up, motion_entity_setup): - three parameters from its level data
+   (user_parameter_get_float): field_28c, field_288, and field_294 from float_divide of a value and 1000.0;
+   - the indexes of its 29 animations by user id (the table at 0x00126EA8), the priorities of 16 of them
+   (animation slots from the table at 0x00126F1C, priorities from 0x00126F5C), speed 2.0 for animations
+   9-12 and 1.5 for 19, 21 and 27; - five objects of the game's scene by user id (Find, JSR-184 1.1,
+   Object3D.find), the "CharacterShadow" scene (app_context_add_object) and two level objects by name hash
+   (game_find_object); then level_object_set_picking(character, 0). Ghidra dropped the fifth Find's output
+   (+0x1ec) and the 0 passed to slots +0x8c and +0x94 (JSR-184 1.1, Node.setRenderingEnable and
+   Node.setPickingEnable). */
 void character_setup(Character *character,int32 *error)
 
 {
@@ -14159,7 +14037,7 @@ void character_setup(Character *character,int32 *error)
   (*((const SwerveTransformableVtbl *)character->field_1dc->pvt)->GetTranslation)
       (character->field_1dc,character->restTranslation);
   character->shadow =
-       (ISwerveObject *)FUN_0011ae04((int32)character->app->context,(int32)STRING_CHARACTER_SHADOW,(int32 *)scene,0,0);
+      app_context_add_object(character->app->context,STRING_CHARACTER_SHADOW,(ISwerveObject *)scene,0,0);
   if (character->shadow != (ISwerveObject *)0x0) {
     (*((const SwerveNodeVtbl *)character->shadow->pvt)->SetPickingEnable)(character->shadow,0);
     character->hasShadow = 1;
@@ -15328,73 +15206,53 @@ void combat_region_update_turns(CombatRegion *region,int32 now)
 }
 
 
-/* ==== 0x0011A3EC  (file offset 0x1A3EC)  FUN_0011a3ec ================================================ */
-
-void FUN_0011a3ec(int param_1,int param_2,undefined4 param_3)
+/* ==== 0x0011A3EC  (file offset 0x1A3EC)  game_on_key ================================================= */
+/* GUESS: names. A key pressed during the game (kh_HandleEvent, when no screen took it and the app is not
+   in its status message state): AVK_SOFT1 or AVK_SOFT2 shows the pause message (0x3C5A569E,
+   app_context_run_object_script) and sets the app's state to 5; the Action key (Progress.controls[4]) or
+   AVK_SELECT runs the action object's script 3 (level_object_run_script; the binary's tail jump at
+   0x0011a45c), when there is one; otherwise the character (character_on_key) and then the camera
+   (camera_on_key, tail jump 0x0011a490) are handed the key, each while its field_3c is set. kh.mod also
+   leaves the key's dwParam in r2 for both; neither reads it. Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void game_on_key(Game *game,int32 key,uint32 dwParam)
 
 {
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  bool bVar6;
-  bool bVar7;
-  bool bVar8;
-  
-  bVar6 = param_2 == 0xe036;
-  iVar5 = 0;
-  if (!bVar6) {
-    iVar5 = param_2 + -0xe000;
-  }
-  if (!bVar6) {
-    iVar5 = iVar5 + -0x37;
-    bVar6 = iVar5 == 0;
-  }
-  if (bVar6) {
-    app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x214))->context,WORD_HEXADECIMAL_21BF9442,
-                                  WORD_HEXADECIMAL_3C5A569E);
-    *(undefined4 *)(*(int *)(param_1 + 0x214) + 0xcc) = 5;
+  if (key == AVK_SOFT1 || key == AVK_SOFT2) {
+    app_context_run_object_script(game->app->context,WORD_HEXADECIMAL_21BF9442,WORD_HEXADECIMAL_3C5A569E);
+    game->app->field_cc = 5;
     return;
   }
-  bVar6 = *(int *)(*(int *)(*(int *)(param_1 + 0x214) + 0xa8) + 0x5dc) == param_2;
-  if (!bVar6) {
-    iVar5 = param_2 + -0xe035;
-    bVar6 = iVar5 == 0;
-  }
-  if ((bVar6) && (*(int *)(param_1 + 0x1fc) != 0)) {
-    level_object_run_script(*(LevelObject **)(param_1 + 0x1fc),3);
+  if ((game->app->progress->controls[4] == key || key == AVK_SELECT) &&
+      game->actionObject != (LevelObject *)0x0) {
+    level_object_run_script(game->actionObject,3);
     return;
   }
-  if (*(int *)(*(int *)(param_1 + 0x1f8) + 0x3c) != 0) {
-    character_on_key(*(Character **)(param_1 + 0x1f8),param_2 /* not arguments, register leftovers: param_3 */);
-  }
-  iVar3 = *(int *)(param_1 + 0x1f0);
-  if (*(int *)(iVar3 + 0x3c) != 0) {
-    iVar4 = *(int *)(*(int *)(iVar3 + 0x84) + 0xa8);
-    bVar6 = *(int *)(iVar4 + 0x5cc) == param_2;
-    if (!bVar6) {
-      iVar5 = INTEGER_57393;
-    }
-    bVar7 = param_2 == iVar5;
-    if (!bVar6 && !bVar7) {
-      iVar4 = *(int *)(iVar4 + 0x5d0);
-    }
-    bVar8 = iVar4 != param_2;
-    if ((!bVar6 && !bVar7) && bVar8) {
-      iVar5 = param_2 + -0xe000;
-    }
-    if (((bVar6 || bVar7) || !bVar8) || iVar5 == 0x32) {
-      param_2 = 1;
-    }
-    if (((bVar6 || bVar7) || !bVar8) || iVar5 == 0x32) {
-      *(int *)(iVar3 + 0x200) = param_2;
-    }
-    return;
-  }
-  return;
+  if (((LevelObject *)game->character)->field_3c != 0)
+    character_on_key(game->character,key);
+  if (((LevelObject *)game->camera)->field_3c != 0)
+    camera_on_key(game->camera,key);
+}
+
+/* ==== 0x0011A4A0  (file offset 0x1A4A0)  camera_on_key =============================================== */
+/* GUESS: name. A routine Ghidra has no function for (only reached by game_on_key's tail jump at
+   0x0011a490, so Ghidra pasted its code there): written from its disassembly (0x0011a4a0 - 0x0011a4d0).
+   The Forwards or Backwards key (Progress.controls[0] / [1]) or AVK_UP / AVK_DOWN sets the camera's
+   recenterHeld. AVK_UP is the binary's literal word (INTEGER_57393); the rest are immediates. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
+   the same. */
+void camera_on_key(Camera *camera,int32 key)
+
+{
+  Progress *progress = ((MotionEntity *)camera)->app->progress;
+
+  if (progress->controls[0] == key || key == INTEGER_57393 /* AVK_UP */ || progress->controls[1] == key ||
+      key == AVK_DOWN)
+    camera->recenterHeld = 1;
 }
 
 /* ==== 0x0011A4D8  (file offset 0x1A4D8)  character_on_key ============================================ */
-/* GUESS: names. A key pressed, for the player's character (FUN_0011a3ec, with game->character). Nothing
+/* GUESS: names. A key pressed, for the player's character (game_on_key, with game->character). Nothing
    while it is not controllable. Each of these takes the key when it is the move's Controls binding or its
    fixed key and the move is not held already (else the next one is tried): left, right, backwards: set the
    held flag; forwards: also, in state 0x11, goes to state 0x13; action: sets its flag; in states 4, 5, 6,
@@ -15610,7 +15468,7 @@ LAB_0011a990:
       intro_on_key(pMe->intro,uVar8);
     }
     if (pMe->pGame != (void *)0x0) {
-      FUN_0011a3ec(pMe->pGame,uVar8,dwParam);
+      game_on_key((Game *)pMe->pGame,uVar8,dwParam);
     }
   }
   bVar13 = *(uint *)((int)pMe->progress + 0x5dc) != uVar8;
@@ -15829,107 +15687,81 @@ int32 character_lift(Character *character,LevelObject *object)
 }
 
 
-/* ==== 0x0011AE04  (file offset 0x1AE04)  FUN_0011ae04 ================================================ */
-undefined4 FUN_0011ae04(int param_1,undefined4 param_2,int *param_3,int param_4,int param_5)
+/* ==== 0x0011AE04  (file offset 0x1AE04)  app_context_add_object ====================================== */
+/* GUESS: names. Adds the model `name` to `group` (the counterpart of app_context_remove_object): the World
+   (KHApp.pObj6c) is searched for the user id of "<name>Transform" (string_hash; JSR-184 1.1,
+   Object3D.find); when it is there and `duplicate` is set, that object is copied (JSR-184 1.1,
+   Object3D.duplicate), otherwise "<name>.m3g" is loaded (m3g_load_last_object) and the found object, if
+   any, released. The copy or the load, when there is one, is added to `group` as a node (QueryInterface
+   SWV_NODE; JSR-184 1.1, Group.addChild), and its Group interface (QueryInterface SWV_GROUP) is what is
+   returned, holding its reference; the object itself is released. With `addAnimations` the returned
+   group's animations are added to the app's (thunk_animations_add_from_scene). Last, the app's
+   lastFrameTime and frameTime are set to aee_GetUpTimeMS(), so the time spent here does not count as a
+   frame's. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the
+   others of its round, the same. */
+ISwerveObject * app_context_add_object(AppContext *context,const char *name,ISwerveObject *group,
+                                       int32 addAnimations,int32 duplicate)
 
 {
-  int iVar2;
-  undefined4 uVar3;
-  undefined4 uVar4;
-  int *piVar5;
-  undefined4 local_34;
-  int *local_30;
-  int *local_2c;
-  int *local_28;
-  local_34 = 0;
-  local_30 = (int *)0x0;
-  local_2c = (int *)0x0;
-  local_28 = (int *)0x0;
-                    /* helper[5] uint32 strlen(const char *s)  (AEEHelperFuncs +0x14, via *(base-4))
-                        */
-  iVar2 = (*g_pHelperFuncs->strlen)(param_2);
-                    /* helper[26] void * malloc(uint32 size)  (AEEHelperFuncs +0x68, via *(base-4))
-                        */
-  uVar3 = (*g_pHelperFuncs->malloc)(iVar2 + 10);
-                    /* helper[2] char * strcpy(char *dst, const char *src)  (AEEHelperFuncs +0x8,
-                       via *(base-4)) */
-  (*g_pHelperFuncs->strcpy)(uVar3,param_2);
-                    /* helper[3] char * strcat(char *dst, const char *src)  (AEEHelperFuncs +0xc,
-                       via *(base-4)) */
-  (*g_pHelperFuncs->strcat)(uVar3,(int32)STRING_TRANSFORM);
-  uVar4 = string_hash((int32)((KHApp *)*(int *)(param_1 + 0xc))->context,(const char *)uVar3);
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-  (*g_pHelperFuncs->free)(uVar3);
-  piVar5 = *(int **)(*(int *)(param_1 + 0xc) + 0x6c);
-  if (piVar5 != (int *)0x0) {
-    /* Ghidra had dropped arguments; restored from the disassembly (r2 = &local_28, 0x0011aecc) */
-    (*((const SwerveObject3DVtbl *)((ISwerveObject *)piVar5)->pvt)->Find)
-        ((ISwerveObject *)piVar5,uVar4,(ISwerveObject **)&local_28);
-  }
-  if (local_28 == (int *)0x0 || param_5 == 0) {
-                    /* helper[5] uint32 strlen(const char *s)  (AEEHelperFuncs +0x14, via *(base-4))
-                        */
-    iVar2 = (*g_pHelperFuncs->strlen)(param_2);
-                    /* helper[26] void * malloc(uint32 size)  (AEEHelperFuncs +0x68, via *(base-4))
-                        */
-    uVar3 = (*g_pHelperFuncs->malloc)(iVar2 + 5);
-                    /* helper[2] char * strcpy(char *dst, const char *src)  (AEEHelperFuncs +0x8,
-                       via *(base-4)) */
-    (*g_pHelperFuncs->strcpy)(uVar3,param_2);
-                    /* helper[3] char * strcat(char *dst, const char *src)  (AEEHelperFuncs +0xc,
-                       via *(base-4)) */
-    (*g_pHelperFuncs->strcat)(uVar3,(int32)STRING_DOT_M3G_00127F00);
-    local_2c = (int *)m3g_load_last_object((AppContext *)param_1,(const char *)uVar3);
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-    (*g_pHelperFuncs->free)(uVar3);
-    if (local_28 != (int *)0x0) {
-      /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-      (*((ISwerveObject *)local_28)->pvt->Release)((ISwerveObject *)local_28);
-    }
+  ISwerveObject *result = (ISwerveObject *)0x0;
+  ISwerveObject *node = (ISwerveObject *)0x0;
+  ISwerveObject *object = (ISwerveObject *)0x0;
+  ISwerveObject *found = (ISwerveObject *)0x0;
+  ISwerveObject *world;
+  char *path;
+  uint32 userId;
+  uint32 now;
+
+  path = (char *)(*g_pHelperFuncs->malloc)((*g_pHelperFuncs->strlen)(name) + 10);
+  (*g_pHelperFuncs->strcpy)(path,name);
+  (*g_pHelperFuncs->strcat)(path,STRING_TRANSFORM);
+  userId = string_hash((int32)context->app->context,path);
+  (*g_pHelperFuncs->free)(path);
+  world = context->app->pObj6c;
+  if (world != (ISwerveObject *)0x0)
+    (*((const SwerveObject3DVtbl *)world->pvt)->Find)(world,(int32)userId,&found);
+  if (found == (ISwerveObject *)0x0 || duplicate == 0) {
+    path = (char *)(*g_pHelperFuncs->malloc)((*g_pHelperFuncs->strlen)(name) + 5);
+    (*g_pHelperFuncs->strcpy)(path,name);
+    (*g_pHelperFuncs->strcat)(path,STRING_DOT_M3G_00127F00);
+    object = m3g_load_last_object(context,path);
+    (*g_pHelperFuncs->free)(path);
+    if (found != (ISwerveObject *)0x0)
+      (*found->pvt->Release)(found);
   }
   else {
-    (*((const SwerveObject3DVtbl *)((ISwerveObject *)local_28)->pvt)->Duplicate)
-        ((ISwerveObject *)local_28,&local_2c);
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)local_28)->pvt->Release)((ISwerveObject *)local_28);
+    (*((const SwerveObject3DVtbl *)found->pvt)->Duplicate)(found,&object);
+    (*found->pvt->Release)(found);
   }
-  if (local_2c != (int *)0x0) {
-    iVar2 = (*((ISwerveObject *)local_2c)->pvt->QueryInterface)
-                ((ISwerveObject *)local_2c,0x12,(void **)&local_30);
-    if (iVar2 == 0) {
-      (*((const SwerveGroupVtbl *)((ISwerveObject *)param_3)->pvt)->AddChild)
-          ((ISwerveObject *)param_3,local_30);
-      /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-      (*((ISwerveObject *)local_30)->pvt->Release)((ISwerveObject *)local_30);
+  if (object != (ISwerveObject *)0x0) {
+    if ((*object->pvt->QueryInterface)(object,SWV_NODE,(void **)&node) == 0) {
+      (*((const SwerveGroupVtbl *)group->pvt)->AddChild)(group,node);
+      (*node->pvt->Release)(node);
     }
-    (*((ISwerveObject *)local_2c)->pvt->QueryInterface)((ISwerveObject *)local_2c,9,(void **)&local_34);
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)local_2c)->pvt->Release)((ISwerveObject *)local_2c);
+    (*object->pvt->QueryInterface)(object,SWV_GROUP,(void **)&result);
+    (*object->pvt->Release)(object);
   }
-  if (param_4 != 0) {
-    thunk_animations_add_from_scene(*(undefined4 *)(*(int *)(param_1 + 0xc) + 0x9c),local_34);
-  }
-                    /* helper[44] uint32 aee_GetUpTimeMS(void)  (AEEHelperFuncs +0xb0, via
-                       *(base-4)) */
-  uVar3 = (*g_pHelperFuncs->aee_GetUpTimeMS)();
-  *(undefined4 *)(*(int *)(param_1 + 0xc) + 0x80) = uVar3;
-  *(undefined4 *)(*(int *)(param_1 + 0xc) + 0x7c) = uVar3;
-  return local_34;
+  if (addAnimations != 0)
+    thunk_animations_add_from_scene(context->app->animations,result);
+  now = (*g_pHelperFuncs->aee_GetUpTimeMS)();
+  context->app->frameTime = now;
+  context->app->lastFrameTime = now;
+  return result;
 }
 
 /* ==== 0x0011B044  (file offset 0x1B044)  level_object_load_clipart =================================== */
-/* GUESS: name (not yet rewritten). Loads a level object's clipart (its `clipart` name, FUN_0011ae04)
-   into its scene node as its clipartNode (the script's loadClipart, and the LevelObject set-up
-   FUN_00118910), then creates its level objects (FUN_00119a28). */
+/* GUESS: name (not yet rewritten). Loads a level object's clipart (its `clipart` name,
+   app_context_add_object) into its scene node as its clipartNode (the script's loadClipart, and the
+   LevelObject set-up FUN_00118910), then creates its level objects (FUN_00119a28). */
 void level_object_load_clipart(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5,
                  undefined4 *param_6)
 
 {
   int iVar1;
   
-  iVar1 = FUN_0011ae04((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                       ((LevelObject *)param_1)->clipart,*(undefined4 *)(param_1 + 8),param_2,param_4)
-  ;
+  iVar1 = (int)app_context_add_object(((KHApp *)*(int *)(param_1 + 0x84))->context,
+                                      ((LevelObject *)param_1)->clipart,
+                                      (ISwerveObject *)*(undefined4 *)(param_1 + 8),param_2,param_4);
   *(int *)(param_1 + 0x18) = iVar1;
   if (iVar1 == 0) {
     if (param_5 == 0) {
@@ -16214,12 +16046,12 @@ void settings_load(Progress *progress,const char *name)
 }
 
 /* ==== 0x0011B890  (file offset 0x1B890)  intro_load_scene ============================================ */
-/* GUESS: name (not yet rewritten). Loads the opening sequence's scene for its stage into the app's
-   World (KHApp.pObj6c), after resetting the animations and releasing the old World: stage 0
-   "disney.m3g", 1 "swerve.m3g", else "intro.m3g", in which it also finds the group 0x3E11FC00
-   (Intro.characterGroup), loads "character.grp" into it (FUN_0011ae04; Intro.character) and hides the
-   object 0x1DFBEC7F (JSR-184 1.1, Node.setRenderingEnable); error 263 when the scene does not load. Then,
-   without an error, adds the scene's animations (FUN_00118640). Called by intro_create and intro_start. */
+/* GUESS: name (not yet rewritten). Loads the opening sequence's scene for its stage into the app's World
+   (KHApp.pObj6c), after resetting the animations and releasing the old World: stage 0 "disney.m3g", 1
+   "swerve.m3g", else "intro.m3g", in which it also finds the group 0x3E11FC00 (Intro.characterGroup),
+   loads "character.grp" into it (app_context_add_object; Intro.character) and hides the object 0x1DFBEC7F
+   (JSR-184 1.1, Node.setRenderingEnable); error 263 when the scene does not load. Then, without an error,
+   adds the scene's animations (FUN_00118640). Called by intro_create and intro_start. */
 void intro_load_scene(int param_1,int *param_2)
 
 {
@@ -16253,7 +16085,9 @@ void intro_load_scene(int param_1,int *param_2)
       (*((const SwerveObject3DVtbl *)((ISwerveObject *)piVar4)->pvt)->Find)
           ((ISwerveObject *)piVar4,WORD_HEXADECIMAL_3E11FC00,(ISwerveObject **)(param_1 + 0xc));
       if (*(int *)(param_1 + 0xc) != 0) {
-        iVar6 = FUN_0011ae04((undefined4)((KHApp *)*(int *)(param_1 + 4))->context,(int32)STRING_CHARACTER_GRP_001279C0,*(int **)(param_1 + 0xc),0,0);
+        iVar6 = (int)app_context_add_object(((KHApp *)*(int *)(param_1 + 4))->context,
+                                            STRING_CHARACTER_GRP_001279C0,
+                                            (ISwerveObject *)*(int **)(param_1 + 0xc),0,0);
         *(int *)(param_1 + 8) = iVar6;
         if (iVar6 == 0) {
           *param_2 = iVar3;
@@ -19701,7 +19535,7 @@ void game_destroy_children(Game *game,LevelObject *parent)
    takes a free slot (animations_find_free_slot): state 1, priority 2, speed 1.0, position 0. When the
    object is a Group, its children are walked too: a Group or a MorphingMesh directly, a SkinnedMesh
    through its skeleton (JSR-184 1.1, SkinnedMesh.getSkeleton). Called (through
-   thunk_animations_add_from_scene) after a scene is loaded (FUN_0011ae04). */
+   thunk_animations_add_from_scene) after a scene is loaded (app_context_add_object). */
 void animations_add_from_scene(Animations *animations,ISwerveObject *object)
 
 {
@@ -20001,8 +19835,8 @@ void FUN_00120f8c(int param_1,int *param_2,int param_3,int *param_4,int param_5)
    children are walked too (the node is a Group: JSR-184 1.1, Group.getChildCount / getChild), with the new
    object, if any, as their parent: a child Group directly, a child SkinnedMesh through its skeleton
    (JSR-184 1.1, SkinnedMesh.getSkeleton). Called by FUN_0010a5d8 (the game's root scene),
-   script_command_run (after a scene is loaded, FUN_0011ae04) and level_object_load_clipart (a level
-   object's own scene, with that object as the parent). */
+   script_command_run (after a scene is loaded, app_context_add_object) and level_object_load_clipart (a
+   level object's own scene, with that object as the parent). */
 void game_create_objects(Game *game,ISwerveObject *node,LevelObject *parent)
 
 {

@@ -684,9 +684,11 @@ typedef struct Camera {
                                      the focus, x, y = focus - (cos yaw, sin yaw) * cos pitch * distance
                                      (the update camera_update); setYRot - 90 (camera_set_yaw); 0 at
                                      creation */
-    int32    recenterHeld;        /* +0x200 GUESS: name; set while one of the two stored keys or AVK_UP
-                                     is held (the key-press routine), cleared by kh_OnKeyRelease; while
-                                     set and the target moves, camera_update turns the yaw behind it */
+    int32    recenterHeld;        /* +0x200 GUESS: name; set while Forwards or Backwards
+                                     (Progress.controls[0] / [1]) or AVK_UP / AVK_DOWN is held
+                                     (camera_on_key), cleared by
+                                     kh_OnKeyRelease; while set and the target moves, camera_update turns
+                                     the yaw behind it */
     ISwerveObject *field_204;     /* +0x204 0 at creation */
     uint32   distance;            /* +0x208 a float (its bits; GUESS: name): how far it is from the focus;
                                      3.5 at creation, eased back to 3.5 by the update */
@@ -727,7 +729,7 @@ typedef struct Character {
                                      with 0 */
     ISwerveObject *field_1e8;     /* +0x1e8 the object with user id 0x314D49C5 */
     ISwerveObject *field_1ec;     /* +0x1ec the object with user id 0x0A893452 */
-    ISwerveObject *shadow;        /* +0x1f0 the scene "CharacterShadow" (FUN_0011ae04) */
+    ISwerveObject *shadow;        /* +0x1f0 the scene "CharacterShadow" (app_context_add_object) */
     int32    hasShadow;             /* +0x1f4 1 when shadow was loaded */
     uint32   restTranslation[3];  /* +0x1f8 floats (their bits): field_1dc's translation at setup (slot
                                      +0x48; character_get_root_offset) */
@@ -783,7 +785,7 @@ typedef struct Character {
 /* KHApp.pGame (GUESS: names): the game state; it holds the level objects. */
 typedef struct Game {
     ISwerveObject *root;          /* +0x000 a scene whose level objects FUN_0010a5d8 creates */
-    ISwerveObject *field_04;      /* +0x004 a scene loaded by FUN_0011ae04; its level objects are created
+    ISwerveObject *field_04;      /* +0x004 a scene loaded by app_context_add_object; its level objects are created
                                      too */
     uint8  unknown_008[0x08];
     LevelObject *objects[120];    /* +0x010 0 = free slot (game_find_free_object_slot) */
