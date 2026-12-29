@@ -767,7 +767,7 @@ typedef struct Character {
                                      6, 0x11 and 0x12, forwards turns 0x11 into 0x13 */
     int32    field_1cc;             /* +0x1cc 10 at creation; 0xb and 8 set by the action key */
     int32    field_1d0;             /* +0x1d0 character_set_state does not enter 0xe while it is 0xe */
-    uint8  unknown_1d4[0x04];
+    int32    field_1d4;             /* +0x1d4 field_1cc as the last update left it (character_update) */
     int32    controllable;          /* +0x1d8 1 at creation (character_create); the keys move it only while set */
     ISwerveObject *field_1dc;     /* +0x1dc the game scene's object with user id 0x0F846A96 (Find); its
                                      slot +0x48 fills field_1f8 */
@@ -813,17 +813,19 @@ typedef struct Character {
     uint8  backwardsHeld;         /* +0x279 Controls binding or its arrow key: AVK_UP, AVK_DOWN, AVK_LEFT, */
     uint8  leftHeld;              /* +0x27a AVK_RIGHT, and AVK_SELECT for the action), 2 held since before */
     uint8  rightHeld;             /* +0x27b an interruption (character_freeze_held_keys: ignored until */
-    uint8  actionHeld;            /* +0x27c released, character_on_key_release); FUN_0011386c reads them */
+    uint8  actionHeld;            /* +0x27c released, character_on_key_release); character_move_by_keys
+                                     reads them */
     uint8  unknown_27d[0x03];
-    int32    controlDirection;      /* +0x280 -1: the movement keys are reversed (forwards <-> backwards, left
-                                     <-> right; FUN_0011386c), else normal; set by the level script
-                                     (character_set_control_direction) */
+    int32    controlDirection;      /* +0x280 -1: the movement keys are reversed (forwards <-> backwards,
+                                     left <-> right; character_move_by_keys), else normal; set by the level
+                                     script (character_set_control_direction) */
     int32    field_284;             /* +0x284 set to 1 by a script setCombatRegion without a region */
     uint32 field_288;             /* +0x288 a float (its bits); level data 0x1218EC09 */
     uint32 field_28c;             /* +0x28c a float (its bits); level data 0x2073D363 */
     int32    field_290;             /* +0x290 0 at creation */
     uint32 field_294;             /* +0x294 a float (its bits): FUN_00126618(level data 0x1932DEDD, 1000.0) */
-    uint8  unknown_298[0x04];
+    int32    field_298;             /* +0x298 when set (or field_29c), a move leaves its state alone
+                                     (character_block_move) */
     int32    field_29c;             /* +0x29c landing makes field_1cc 10 when set, 9 when not; when set,
                                      falling off steps it 0.5 aside first (character_fit_move) */
     int32    attackTime;            /* +0x2a0 GUESS: name; 0 at creation; the attack's length in ms

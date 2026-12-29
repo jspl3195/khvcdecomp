@@ -8085,256 +8085,166 @@ void camera_avoid_walls(Camera *camera,uint32 *from,uint32 *to)
 }
 
 
-/* ==== 0x0010E448  (file offset 0x0E448)  motion_entity_block_move ==================================== */
-/* GUESS: name (not yet rewritten). Stops a MotionEntity's move (`param_2`, x, y, z floats) at the game's
-   blocking shapes, in the states its +0x1c8 / +0x1cc switch lists: the X move, then the Y move, then both,
-   each tried at its height and at its height plus the move's z (game_find_blocking_shape); a blocked part
-   of the move is zeroed, and the entity turns by 5 degrees the way collision_shape_turn_direction gives
-   (motion_entity_turn), once per call, so it slides along the wall. */
-undefined4 motion_entity_block_move(int param_1,undefined4 *param_2)
+/* ==== 0x0010E448  (file offset 0x0E448)  character_block_move ======================================== */
+/* GUESS: names. Stops the character's move (`move`, x, y, z floats) at the game's blocking shapes and
+   returns 1 when a part was blocked (else 0). In states 0 - 3, 0xc, 0xe and 0x10, or with field_1cc 8 or
+   0xb: the X move, then the Y move, then (when neither was blocked) both, each blocked only when a shape
+   is found both at its height and at its height plus the move's z (game_find_blocking_shape; for both,
+   plus field_288 too); a blocked part is zeroed (all three for both) and the character turns by 5 degrees
+   the way the first shape gives (collision_shape_turn_direction, motion_entity_turn), once per call, so it
+   slides along the wall. In the climbing states 4 - 6, rising with its middle (z plus half its height,
+   level_object_get_height) above climbTop, or sinking below climbBase (the move then stops at it;
+   orbitCenter and field_244 cleared), it steps off: field_1cc 0xb, state 0, and a step of radius (times -2
+   with half its height up, when rising) along its heading (motion_entity_rotate_by_heading,
+   motion_entity_move_by). Then, in states 0 - 2 with field_1cc not 8 or 0xb and neither field_298 nor
+   field_29c set, it enters state 0xe when it is in an active (combat or boss) region, else 0xc
+   (character_set_state). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases, the same. */
+int32 character_block_move(Character *character,uint32 *move)
 
 {
-  float64 dVar2;   /* the double whose low word is uVar2 */
-  float64 dVar4;   /* the double whose low word is uVar4 */
-  int iVar1;
-  uint uVar2;
-  uint uVar3;
-  uint uVar4;
-  int *piVar5;
-  int iVar6;
-  undefined4 uVar7;
-  uint uVar8;
-  uint uVar9;
-  undefined1 uVar10;
-  bool bVar11;
-  bool bVar12;
-  bool bVar13;
-  bool bVar14;
-  bool bVar15;
-  bool bVar16;
-  bool bVar17;
-  undefined1 uVar18;
-  CollisionShape *blocking;
-  undefined4 local_38;
-  uint local_34;
-  int *local_30;
-  uint local_2c;
-  uint local_28;
-  
-  uVar4 = FLOAT_5;
-  uVar7 = 0;
-  iVar1 = *(int *)(param_1 + 0x1c8);
-  bVar11 = iVar1 == 0xc;
-  bVar12 = iVar1 == 0xe;
-  bVar13 = iVar1 == 0;
-  bVar14 = iVar1 == 1;
-  bVar15 = iVar1 == 2;
-  bVar16 = iVar1 == 3;
-  bVar17 = iVar1 == 0x10;
-  if ((((((!bVar11 && !bVar12) && !bVar13) && !bVar14) && !bVar15) && !bVar16) && !bVar17) {
-    iVar1 = *(int *)(param_1 + 0x1cc);
-  }
-  uVar18 = (((((((bVar11 || bVar12) || bVar13) || bVar14) || bVar15) || bVar16) || bVar17) ||
-           iVar1 == 8) || iVar1 == 0xb;
-  if ((((((((bVar11 || bVar12) || bVar13) || bVar14) || bVar15) || bVar16) || bVar17) || iVar1 == 8)
-      || iVar1 == 0xb) {
-    bVar12 = false;
-    bVar13 = false;
-    bVar11 = false;
-    dVar2 = float_to_double(*param_2);
-    uVar2 = dVar2.low;
-    if (double_compare_equal(dVar2,ZERO_DOUBLE),
-        !DOUBLE_EQUAL(dVar2,ZERO_DOUBLE)) {
-      uVar2 = float_add(*(uint *)(param_1 + 0x68),*param_2);
-      blocking = game_find_blocking_shape((Game *)*(int *)(*(int *)(param_1 + 0x84) + 0xa4),uVar2,
-                                          *(undefined4 *)(param_1 + 0x6c),*(undefined4 *)(param_1 + 0x70));
-      local_30 = (int *)blocking;
-      uVar18 = local_30 == (int *)0x0;
-      if (!(bool)uVar18) {
-        local_28 = float_add(*(uint *)(param_1 + 0x70),param_2[2]);
-        uVar2 = float_add(*(uint *)(param_1 + 0x68),*param_2);
-        blocking = game_find_blocking_shape((Game *)*(int *)(*(int *)(param_1 + 0x84) + 0xa4),uVar2,
-                                            *(undefined4 *)(param_1 + 0x6c),local_28);
-        uVar18 = (int)blocking == 0;
-        if (!(bool)uVar18) {
-          uVar7 = motion_entity_get_heading((MotionEntity *)param_1);
-          uVar8 = *(uint *)(param_1 + 0x68);
-          uVar2 = float_add(uVar8,*param_2);
-          uVar2 = collision_shape_turn_direction((CollisionShape *)local_30,uVar8,*(int *)(param_1 + 0x6c),
-                                                 uVar2,*(int *)(param_1 + 0x6c),uVar7);
-          bVar11 = uVar2 == 0;
-          uVar18 = bVar11;
-          if (!bVar11) {
-            uVar2 = int_to_float(uVar2);
-            uVar2 = float_multiply(uVar2,uVar4);
-            motion_entity_turn((MotionEntity *)param_1,uVar2);
+  LevelObject *object = (LevelObject *)character;
+  CollisionShape *shape;
+  float64 wide;
+  uint32 step[3];
+  uint32 x;
+  uint32 y;
+  uint32 z;
+  uint32 heading;
+  uint32 half;
+  int32 direction;
+  int32 blocked = 0;
+  int32 turned = 0;
+  int32 blockedX = 0;
+  int32 blockedY = 0;
+  int32 stepOff = 0;
+
+  if (character->state == 0xc || character->state == 0xe || character->state == 0 ||
+      character->state == 1 || character->state == 2 || character->state == 3 ||
+      character->state == 0x10 || character->field_1cc == 8 || character->field_1cc == 0xb) {
+    wide = float_to_double(move[0]);
+    if ((double_compare_equal(wide,ZERO_DOUBLE),!DOUBLE_EQUAL(wide,ZERO_DOUBLE))) {
+      shape = game_find_blocking_shape((Game *)character->app->pGame,
+                                       float_add(object->position[0],move[0]),object->position[1],
+                                       object->position[2]);
+      if (shape != (CollisionShape *)0x0) {
+        z = float_add(object->position[2],move[2]);
+        if (game_find_blocking_shape((Game *)character->app->pGame,float_add(object->position[0],move[0]),
+                                     object->position[1],z) != (CollisionShape *)0x0) {
+          heading = motion_entity_get_heading((MotionEntity *)character);
+          x = object->position[0];
+          direction = collision_shape_turn_direction(shape,x,object->position[1],float_add(x,move[0]),
+                                                     object->position[1],heading);
+          if (direction != 0) {
+            motion_entity_turn((MotionEntity *)character,float_multiply(int_to_float(direction),FLOAT_5));
+            turned = 1;
           }
-          bVar11 = !bVar11;
-          uVar7 = 1;
-          bVar12 = true;
-          *param_2 = 0;
+          blocked = 1;
+          blockedX = 1;
+          move[0] = 0;
         }
       }
     }
-    dVar2 = float_to_double(param_2[1]);
-    uVar2 = dVar2.low;
-    if (double_compare_equal(dVar2,ZERO_DOUBLE),
-        !DOUBLE_EQUAL(dVar2,ZERO_DOUBLE)) {
-      uVar2 = float_add(*(uint *)(param_1 + 0x6c),param_2[1]);
-      blocking = game_find_blocking_shape((Game *)*(int *)(*(int *)(param_1 + 0x84) + 0xa4),
-                                          *(int *)(param_1 + 0x68),uVar2,*(undefined4 *)(param_1 + 0x70));
-      local_30 = (int *)blocking;
-      if (local_30 != (int *)0x0) {
-        local_2c = float_add(*(uint *)(param_1 + 0x70),param_2[2]);
-        uVar2 = float_add(*(uint *)(param_1 + 0x6c),param_2[1]);
-        blocking = game_find_blocking_shape((Game *)*(int *)(*(int *)(param_1 + 0x84) + 0xa4),
-                                            *(int *)(param_1 + 0x68),uVar2,local_2c);
-        if ((int)blocking != 0) {
-          if (!bVar11) {
-            uVar7 = motion_entity_get_heading((MotionEntity *)param_1);
-            uVar8 = *(uint *)(param_1 + 0x6c);
-            uVar2 = float_add(uVar8,param_2[1]);
-            uVar2 = collision_shape_turn_direction((CollisionShape *)local_30,*(int *)(param_1 + 0x68),
-                                                   uVar8,*(int *)(param_1 + 0x68),uVar2,uVar7);
-            if (uVar2 != 0) {
-              uVar2 = int_to_float(uVar2);
-              uVar2 = float_multiply(uVar2,uVar4);
-              motion_entity_turn((MotionEntity *)param_1,uVar2);
-              bVar11 = true;
+    wide = float_to_double(move[1]);
+    if ((double_compare_equal(wide,ZERO_DOUBLE),!DOUBLE_EQUAL(wide,ZERO_DOUBLE))) {
+      shape = game_find_blocking_shape((Game *)character->app->pGame,object->position[0],
+                                       float_add(object->position[1],move[1]),object->position[2]);
+      if (shape != (CollisionShape *)0x0) {
+        z = float_add(object->position[2],move[2]);
+        if (game_find_blocking_shape((Game *)character->app->pGame,object->position[0],
+                                     float_add(object->position[1],move[1]),z) != (CollisionShape *)0x0) {
+          if (turned == 0) {
+            heading = motion_entity_get_heading((MotionEntity *)character);
+            y = object->position[1];
+            direction = collision_shape_turn_direction(shape,object->position[0],y,object->position[0],
+                                                       float_add(y,move[1]),heading);
+            if (direction != 0) {
+              motion_entity_turn((MotionEntity *)character,
+                                 float_multiply(int_to_float(direction),FLOAT_5));
+              turned = 1;
             }
           }
-          uVar7 = 1;
-          bVar13 = true;
-          param_2[1] = 0;
+          blocked = 1;
+          blockedY = 1;
+          move[1] = 0;
         }
       }
     }
-    if (!bVar12 && !bVar13) {
-      uVar2 = float_add(*(uint *)(param_1 + 0x6c),param_2[1]);
-      uVar8 = float_add(*(uint *)(param_1 + 0x68),*param_2);
-      blocking = game_find_blocking_shape((Game *)*(int *)(*(int *)(param_1 + 0x84) + 0xa4),uVar8,uVar2,
-                                          *(undefined4 *)(param_1 + 0x70));
-      local_30 = (int *)blocking;
-      if (local_30 != (int *)0x0) {
-        uVar2 = float_add(*(uint *)(param_1 + 0x70),param_2[2]);
-        uVar2 = float_add(uVar2,*(uint *)(param_1 + 0x288));
-        uVar8 = float_add(*(uint *)(param_1 + 0x6c),param_2[1]);
-        uVar3 = float_add(*(uint *)(param_1 + 0x68),*param_2);
-        blocking = game_find_blocking_shape((Game *)*(int *)(*(int *)(param_1 + 0x84) + 0xa4),uVar3,uVar8,
-                                            uVar2);
-        if ((int)blocking != 0) {
-          if (!bVar11) {
-            uVar7 = motion_entity_get_heading((MotionEntity *)param_1);
-            uVar3 = *(uint *)(param_1 + 0x6c);
-            uVar2 = float_add(uVar3,param_2[1]);
-            uVar9 = *(uint *)(param_1 + 0x68);
-            uVar8 = float_add(uVar9,*param_2);
-            uVar2 = collision_shape_turn_direction((CollisionShape *)local_30,uVar9,uVar3,uVar8,uVar2,
-                                                   uVar7);
-            if (uVar2 != 0) {
-              uVar2 = int_to_float(uVar2);
-              uVar4 = float_multiply(uVar2,uVar4);
-              motion_entity_turn((MotionEntity *)param_1,uVar4);
-            }
+    if ((blockedX | blockedY) == 0) {
+      y = float_add(object->position[1],move[1]);
+      x = float_add(object->position[0],move[0]);
+      shape = game_find_blocking_shape((Game *)character->app->pGame,x,y,object->position[2]);
+      if (shape != (CollisionShape *)0x0) {
+        z = float_add(float_add(object->position[2],move[2]),character->field_288);
+        y = float_add(object->position[1],move[1]);
+        x = float_add(object->position[0],move[0]);
+        if (game_find_blocking_shape((Game *)character->app->pGame,x,y,z) != (CollisionShape *)0x0) {
+          if (turned == 0) {
+            heading = motion_entity_get_heading((MotionEntity *)character);
+            y = object->position[1];
+            z = float_add(y,move[1]);
+            x = object->position[0];
+            direction = collision_shape_turn_direction(shape,x,y,float_add(x,move[0]),z,heading);
+            if (direction != 0)
+              motion_entity_turn((MotionEntity *)character,
+                                 float_multiply(int_to_float(direction),FLOAT_5));
           }
-          *param_2 = 0;
-          param_2[1] = 0;
-          param_2[2] = 0;
-          uVar7 = 1;
+          move[0] = 0;
+          move[1] = 0;
+          move[2] = 0;
+          blocked = 1;
         }
       }
     }
   }
-  uVar4 = *(uint *)(param_1 + 0x1c8);
-  uVar18 = 3 < uVar4;
-  bVar11 = uVar4 == 4;
-  if (!bVar11) {
-    uVar18 = 5 < uVar4;
-  }
-  bVar12 = uVar4 == 6;
-  if (!bVar11 && !bVar12) {
-    uVar18 = 4 < uVar4;
-  }
-  uVar10 = (bVar11 || bVar12) || uVar4 == 5;
-  if ((bVar11 || bVar12) || uVar4 == 5) {
-    dVar4 = float_to_double(param_2[2]);
-    uVar4 = dVar4.low;
-    if (double_compare_greater(dVar4,ZERO_DOUBLE),
-        !DOUBLE_LESS(ZERO_DOUBLE,dVar4)) {
-      dVar4 = float_to_double(param_2[2]);
-      uVar4 = dVar4.low;
-      if (double_compare_less(dVar4,ZERO_DOUBLE),
-          DOUBLE_LESS(dVar4,ZERO_DOUBLE)) {
-        uVar4 = float_add(*(uint *)(param_1 + 0x70),param_2[2]);
-        float_compare_less(uVar4,*(uint *)(param_1 + 0x208));
-        if (!(bool)uVar18) {
-          uVar4 = float_subtract(*(uint *)(param_1 + 0x208),*(uint *)(param_1 + 0x70));
-          param_2[2] = uVar4;
-          *(undefined4 *)(param_1 + 0x1cc) = 0xb;
-          *(undefined4 *)(param_1 + 0x1c8) = 0;
-          *(undefined4 *)(param_1 + 0x128) = 0;
-          *(undefined4 *)(param_1 + 0x244) = 0;
-          local_38 = 0;
-          local_30 = (int *)0x0;
-          local_34 = *(uint *)(param_1 + 0x80);
-          goto LAB_0010e8a8;
-        }
+  if (character->state == 4 || character->state == 6 || character->state == 5) {
+    wide = float_to_double(move[2]);
+    if ((double_compare_greater(wide,ZERO_DOUBLE),DOUBLE_LESS(ZERO_DOUBLE,wide))) {
+      half = float_multiply(level_object_get_height(object),0x3f000000);   /* 0.5f */
+      z = float_add(float_add(object->position[2],half),move[2]);
+      if ((float_compare_greater(z,character->climbTop),FLOAT_GT(z,character->climbTop))) {
+        character->field_1cc = 0xb;
+        character->state = 0;
+        step[0] = 0;
+        step[1] = 0;
+        step[2] = 0;
+        step[1] = float_multiply(character->radius,0xc0000000);   /* -2.0f */
+        step[2] = half;
+        stepOff = 1;
       }
     }
     else {
-      uVar4 = level_object_get_height((LevelObject *)param_1);
-      piVar5 = (int *)float_multiply(uVar4,0x3f000000);
-      uVar4 = float_add(*(uint *)(param_1 + 0x70),(uint)piVar5);
-      uVar4 = float_add(uVar4,param_2[2]);
-      float_compare_greater(uVar4,*(uint *)(param_1 + 0x204));
-      if ((bool)uVar18 && !(bool)uVar10) {
-        *(undefined4 *)(param_1 + 0x1cc) = 0xb;
-        *(undefined4 *)(param_1 + 0x1c8) = 0;
-        local_38 = 0;
-        local_34 = 0;
-        local_30 = (int *)0x0;
-        local_34 = float_multiply(*(uint *)(param_1 + 0x80),0xc0000000);
-        local_30 = piVar5;
-LAB_0010e8a8:
-        motion_entity_rotate_by_heading((MotionEntity *)param_1,(uint32 *)&local_38);
-        motion_entity_move_by((MotionEntity *)param_1,local_38,local_34,local_30,0);
+      wide = float_to_double(move[2]);
+      if ((double_compare_less(wide,ZERO_DOUBLE),DOUBLE_LESS(wide,ZERO_DOUBLE))) {
+        z = float_add(object->position[2],move[2]);
+        if ((float_compare_less(z,character->climbBase),FLOAT_LT(z,character->climbBase))) {
+          move[2] = float_subtract(character->climbBase,object->position[2]);
+          character->field_1cc = 0xb;
+          character->state = 0;
+          character->orbitCenter = (LevelObject *)0x0;
+          character->field_244 = 0;
+          step[0] = 0;
+          step[1] = 0;
+          step[2] = 0;
+          step[1] = character->radius;
+          stepOff = 1;
+        }
       }
     }
-  }
-  if (2 < *(uint *)(param_1 + 0x1c8)) {
-    return uVar7;
-  }
-  if (*(int *)(param_1 + 0x1cc) == 8 || *(int *)(param_1 + 0x1cc) == 0xb) {
-    return uVar7;
-  }
-  iVar1 = *(int *)(param_1 + 0x29c);
-  bVar11 = iVar1 != 0;
-  if (!bVar11) {
-    iVar1 = *(int *)(param_1 + 0x298);
-  }
-  if (bVar11 || iVar1 != 0) {
-    return uVar7;
-  }
-  iVar6 = *(int *)(param_1 + 0x23c);
-  iVar1 = 0;
-  if (iVar6 != 0) {
-    iVar1 = *(int *)(iVar6 + 0x110);
-  }
-  if (iVar6 == 0 || iVar1 == 0) {
-    iVar6 = *(int *)(param_1 + 0x240);
-    iVar1 = 0;
-    if (iVar6 != 0) {
-      iVar1 = *(int *)(iVar6 + 0x110);
-    }
-    if (iVar6 == 0 || iVar1 == 0) {
-      uVar4 = 0xc;
-      goto LAB_0010e934;
+    if (stepOff != 0) {
+      motion_entity_rotate_by_heading((MotionEntity *)character,step);
+      motion_entity_move_by((MotionEntity *)character,step[0],step[1],step[2],0);
     }
   }
-  uVar4 = 0xe;
-LAB_0010e934:
-  character_set_state((Character *)param_1,uVar4);
-  return uVar7;
+  if ((character->state == 0 || character->state == 1 || character->state == 2) &&
+      character->field_1cc != 8 && character->field_1cc != 0xb &&
+      character->field_29c == 0 && character->field_298 == 0)
+    character_set_state(character,
+                        (character->combatRegion != (struct CombatRegion *)0x0 &&
+                         character->combatRegion->active != 0) ||
+                        (character->bossCombatRegion != (struct BossCombatRegion *)0x0 &&
+                         character->bossCombatRegion->active != 0) ? 0xe : 0xc);
+  return blocked;
 }
 
 /* ==== 0x0010E948  (file offset 0x0E948)  thunk_animations_add_from_scene ============================= */
@@ -11150,232 +11060,179 @@ uint32 vector_length3(void *context,uint32 x,uint32 y,uint32 z)
   return float_sqrt(float_add(float_multiply(z,z),sum));
 }
 
-/* ==== 0x0011386C  (file offset 0x1386C)  FUN_0011386c ================================================ */
-void FUN_0011386c(uint param_1,int param_2)
+/* ==== 0x0011386C  (file offset 0x1386C)  character_move_by_keys ====================================== */
+/* GUESS: names. The character's move from the held movement keys (character_update; `move` the x, y, z
+   step it builds, in the character's frame until motion_entity_rotate_by_heading turns it): with
+   controlDirection -1 forwards and backwards, and left and right, swap. field_298 (it turned) and
+   field_29c (it moved) are cleared first; a turn is updateElapsed * field_118 degrees (motion_entity_turn,
+   left positive). In states 0xc and 0xe backwards enters state 2, and any other key state 0
+   (character_set_state). In states 0 - 2, while field_1cc is 10, left / right turn, and forwards in state
+   0 (walk) or 1, or backwards in 2, steps along y at speeds[0], [1] or [2] times updateElapsed (back:
+   positive, the walk animations animations[5] and [6] at speed -1.0; state 0 sets them to 1.0); in state
+   0x10 the same at speeds[0] once animations[25] has ended (animations_get_state 4); in state 3 left /
+   right turn (reading the raw keys) and forwards steps at speeds[3] (backwards only marks the move); in
+   states 4 - 6 (6 turns the other way) forwards climbs at speeds[4] and backwards descends at speeds[5]
+   (state 5 or 6) or [4]. Then with field_1cc 8 or 0xb a fall step of speeds[6] times updateElapsed is
+   taken, and with 8 it is spent from field_290 (from field_28c when the last update's field_1cc,
+   field_1d4, was not 8) down and back; once field_290 runs out field_1cc becomes 0xb. Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void character_move_by_keys(Character *character,uint32 *move)
 
 {
-  char cVar1;
-  undefined4 uVar2;
-  uint uVar3;
-  uint uVar4;
-  char cVar5;
-  undefined4 uVar6;
-  char cVar7;
-  int iVar8;
-  char cVar9;
-  char cVar10;
-  bool bVar11;
-  bool bVar12;
-  bool bVar13;
-  bool bVar14;
-  
-  uVar2 = int_to_float(*(int32 *)(param_1 + 0x8c));
-  uVar3 = float_multiply(uVar2,*(undefined4 *)(param_1 + 0x118));
-  *(undefined4 *)(param_1 + 0x298) = 0;
-  *(undefined4 *)(param_1 + 0x29c) = 0;
-  bVar11 = *(int *)(param_1 + 0x280) == -1;
-  cVar5 = *(char *)(param_1 + 0x27b);
-  cVar9 = *(char *)(param_1 + 0x279);
-  if (bVar11) {
-    cVar9 = *(char *)(param_1 + 0x278);
+  LevelObject *object = (LevelObject *)character;
+  MotionEntity *entity = (MotionEntity *)character;
+  uint32 turn;
+  uint32 step;
+  uint8 forwards;
+  uint8 backwards;
+  uint8 left;
+  uint8 right;
+  int32 mode;
+
+  turn = float_multiply(int_to_float(object->updateElapsed),entity->field_118);
+  character->field_298 = 0;
+  character->field_29c = 0;
+  forwards = character->forwardsHeld;
+  backwards = character->backwardsHeld;
+  left = character->leftHeld;
+  right = character->rightHeld;
+  if (character->controlDirection == -1) {
+    forwards = character->backwardsHeld;
+    backwards = character->forwardsHeld;
+    left = character->rightHeld;
+    right = character->leftHeld;
   }
-  cVar7 = cVar5;
-  cVar1 = *(char *)(param_1 + 0x278);
-  if (bVar11) {
-    cVar7 = *(char *)(param_1 + 0x27a);
-    cVar1 = *(char *)(param_1 + 0x279);
+  if (character->state == 0xc || character->state == 0xe) {
+    if (backwards == 1)
+      character->state = 2;
+    else if (left == 1 || right == 1 || forwards == 1 || character->actionHeld == 1)
+      character_set_state(character,0);
   }
-  uVar4 = *(uint *)(param_1 + 0x1c8);
-  cVar10 = *(char *)(param_1 + 0x27a);
-  if (bVar11) {
-    cVar10 = cVar5;
-  }
-  if (uVar4 == 0xc || uVar4 == 0xe) {
-    if (cVar9 != '\x01') {
-      bVar11 = cVar10 == '\x01';
-      bVar14 = cVar7 == '\x01';
-      bVar12 = cVar1 != '\x01';
-      if ((!bVar11 && !bVar14) && bVar12) {
-        uVar4 = (uint)*(byte *)(param_1 + 0x27c);
+  if (character->state == 0 || character->state == 1 || character->state == 2) {
+    if (character->field_1cc == 10) {
+      if (left == 1) {
+        motion_entity_turn(entity,turn);
+        if (right == 1)
+          motion_entity_turn(entity,turn ^ 0x80000000);
+        character->field_298 = 1;
       }
-      bVar13 = uVar4 == 1;
-      if (((bVar11 || bVar14) || !bVar12) || bVar13) {
-        cVar5 = '\0';
+      else if (right == 1) {
+        motion_entity_turn(entity,turn ^ 0x80000000);
+        character->field_298 = 1;
       }
-      if (((bVar11 || bVar14) || !bVar12) || bVar13) {
-        uVar4 = param_1;
-      }
-      if (((bVar11 || bVar14) || !bVar12) || bVar13) {
-        character_set_state((Character *)uVar4,cVar5);
-      }
-      goto LAB_0011390c;
-    }
-    *(undefined4 *)(param_1 + 0x1c8) = 2;
-LAB_00113920:
-    if (*(int *)(param_1 + 0x1cc) != 10) goto LAB_00113c30;
-    if (cVar10 == '\x01') {
-      motion_entity_turn((MotionEntity *)param_1,uVar3);
-      if (cVar7 == '\x01') goto LAB_00113954;
-LAB_00113960:
-      *(undefined4 *)(param_1 + 0x298) = 1;
-    }
-    else if (cVar7 == '\x01') {
-LAB_00113954:
-      motion_entity_turn((MotionEntity *)param_1,uVar3 ^ 0x80000000);
-      goto LAB_00113960;
-    }
-    if (*(int *)(param_1 + 0x1c8) == 0) {
-      if (cVar1 == '\x01') {
-        if (*(int *)(param_1 + 0x1cc) == 8) {
-          uVar3 = 0;
+      if (character->state == 0) {
+        if (forwards == 1) {
+          step = character->field_1cc == 8 ? 0 :
+                 float_multiply(int_to_float(object->updateElapsed),entity->speeds[0]);
+          move[1] = step ^ 0x80000000;
+          character->field_29c = 1;
+          motion_entity_rotate_by_heading(entity,move);
+          animations_set_speed(character->app->animations,character->animations[5],0x3f800000);   /* 1.0 */
+          animations_set_speed(character->app->animations,character->animations[6],0x3f800000);
         }
-        else {
-          uVar2 = int_to_float(*(int32 *)(param_1 + 0x8c));
-          uVar3 = float_multiply(uVar2,**(undefined4 **)(param_1 + 0x110));
+      }
+      else if (character->state == 1) {
+        if (forwards == 1) {
+          step = character->field_1cc == 8 ? 0 :
+                 float_multiply(int_to_float(object->updateElapsed),entity->speeds[1]);
+          move[1] = step ^ 0x80000000;
+          character->field_29c = 1;
+          motion_entity_rotate_by_heading(entity,move);
         }
-        *(uint *)(param_2 + 4) = uVar3 ^ 0x80000000;
-        *(undefined4 *)(param_1 + 0x29c) = 1;
-        motion_entity_rotate_by_heading((MotionEntity *)param_1,(uint32 *)param_2);
-        animations_set_speed((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),
-                     *(undefined4 *)(param_1 + 0x2cc),0x3f800000);
-        animations_set_speed((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),
-                     *(undefined4 *)(param_1 + 0x2d0),0x3f800000);
       }
-      goto LAB_00113c30;
-    }
-    if (*(int *)(param_1 + 0x1c8) == 1) {
-      if (cVar1 != '\x01') goto LAB_00113c30;
-      if (*(int *)(param_1 + 0x1cc) != 8) {
-        uVar2 = int_to_float(*(int32 *)(param_1 + 0x8c));
-        uVar6 = *(undefined4 *)(*(int *)(param_1 + 0x110) + 4);
-        goto LAB_00113b64;
+      else if (backwards == 1) {
+        move[1] = float_multiply(int_to_float(object->updateElapsed),entity->speeds[2]);
+        animations_set_speed(character->app->animations,character->animations[5],FLOAT_MINUS_1);
+        animations_set_speed(character->app->animations,character->animations[6],FLOAT_MINUS_1);
+        character->field_29c = 1;
+        motion_entity_rotate_by_heading(entity,move);
       }
-      uVar3 = 0;
-LAB_00113a18:
-      *(uint *)(param_2 + 4) = uVar3 ^ 0x80000000;
-    }
-    else {
-      if (cVar9 != '\x01') goto LAB_00113c30;
-      uVar2 = int_to_float(*(int32 *)(param_1 + 0x8c));
-      uVar2 = float_multiply(uVar2,*(undefined4 *)(*(int *)(param_1 + 0x110) + 8));
-      *(undefined4 *)(param_2 + 4) = uVar2;
-      uVar2 = FLOAT_MINUS_1;
-      animations_set_speed((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),*(undefined4 *)(param_1 + 0x2cc)
-                   ,FLOAT_MINUS_1);
-      animations_set_speed((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),*(undefined4 *)(param_1 + 0x2d0)
-                   ,uVar2);
     }
   }
-  else {
-LAB_0011390c:
-    uVar4 = *(uint *)(param_1 + 0x1c8);
-    if (uVar4 < 3) goto LAB_00113920;
-    if (uVar4 == 0x10) {
-      iVar8 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),
-                           *(undefined4 *)(param_1 + 0x31c));
-      if (iVar8 != 4) goto LAB_00113c30;
-      if (cVar10 == '\x01') {
-        motion_entity_turn((MotionEntity *)param_1,uVar3);
-        if (cVar7 == '\x01') goto LAB_00113abc;
-LAB_00113ac8:
-        *(undefined4 *)(param_1 + 0x298) = 1;
+  else if (character->state == 0x10) {
+    if (animations_get_state(character->app->animations,character->animations[25]) == 4) {
+      if (left == 1) {
+        motion_entity_turn(entity,turn);
+        if (right == 1)
+          motion_entity_turn(entity,turn ^ 0x80000000);
+        character->field_298 = 1;
       }
-      else if (cVar7 == '\x01') {
-LAB_00113abc:
-        motion_entity_turn((MotionEntity *)param_1,uVar3 ^ 0x80000000);
-        goto LAB_00113ac8;
+      else if (right == 1) {
+        motion_entity_turn(entity,turn ^ 0x80000000);
+        character->field_298 = 1;
       }
-      if (cVar1 != '\x01') goto LAB_00113c30;
-      uVar2 = int_to_float(*(int32 *)(param_1 + 0x8c));
-      uVar6 = **(undefined4 **)(param_1 + 0x110);
-LAB_00113b64:
-      uVar3 = float_multiply(uVar2,uVar6);
-      goto LAB_00113a18;
-    }
-    if (uVar4 != 3) {
-      if (uVar4 == 6) {
-        if (cVar10 == '\x01') {
-          motion_entity_turn((MotionEntity *)param_1,uVar3 ^ 0x80000000);
-          if (cVar7 == '\x01') goto LAB_00113bac;
-        }
-        else {
-          if (cVar7 != '\x01') goto LAB_00113bbc;
-LAB_00113bac:
-          motion_entity_turn((MotionEntity *)param_1,uVar3);
-        }
-        *(undefined4 *)(param_1 + 0x298) = 1;
+      if (forwards == 1) {
+        step = float_multiply(int_to_float(object->updateElapsed),entity->speeds[0]);
+        move[1] = step ^ 0x80000000;
+        character->field_29c = 1;
+        motion_entity_rotate_by_heading(entity,move);
       }
-      else if (uVar4 != 5 && uVar4 != 4) goto LAB_00113c30;
-LAB_00113bbc:
-      if (cVar1 == '\x01') {
-        uVar2 = int_to_float(*(int32 *)(param_1 + 0x8c));
-        uVar2 = float_multiply(uVar2,*(undefined4 *)(*(int *)(param_1 + 0x110) + 0x10));
-        *(undefined4 *)(param_2 + 8) = uVar2;
-        if (cVar9 == '\x01') goto LAB_00113bf0;
-      }
-      else {
-        if (cVar9 != '\x01') goto LAB_00113c30;
-LAB_00113bf0:
-        if (*(int *)(param_1 + 0x1c8) == 6 || *(int *)(param_1 + 0x1c8) == 5) {
-          uVar2 = int_to_float(*(int32 *)(param_1 + 0x8c));
-          uVar6 = *(undefined4 *)(*(int *)(param_1 + 0x110) + 0x14);
-        }
-        else {
-          uVar2 = int_to_float(*(int32 *)(param_1 + 0x8c));
-          uVar6 = *(undefined4 *)(*(int *)(param_1 + 0x110) + 0x10);
-        }
-        uVar3 = float_multiply(uVar2,uVar6);
-        *(uint *)(param_2 + 8) = uVar3 ^ 0x80000000;
-      }
-      *(undefined4 *)(param_1 + 0x29c) = 1;
-      goto LAB_00113c30;
-    }
-    if (cVar10 == '\x01' || cVar7 == '\x01') {
-      if (*(char *)(param_1 + 0x27a) == '\x01') {
-        motion_entity_turn((MotionEntity *)param_1,uVar3);
-      }
-      if (*(char *)(param_1 + 0x27b) == '\x01') {
-        motion_entity_turn((MotionEntity *)param_1,uVar3 ^ 0x80000000);
-      }
-      *(undefined4 *)(param_1 + 0x298) = 1;
-      *(undefined4 *)(param_1 + 0x29c) = 1;
-    }
-    if (cVar1 == '\x01') {
-      uVar2 = int_to_float(*(int32 *)(param_1 + 0x8c));
-      uVar6 = *(undefined4 *)(*(int *)(param_1 + 0x110) + 0xc);
-      goto LAB_00113b64;
-    }
-    if (cVar9 != '\x01') goto LAB_00113c30;
-  }
-  *(undefined4 *)(param_1 + 0x29c) = 1;
-  motion_entity_rotate_by_heading((MotionEntity *)param_1,(uint32 *)param_2);
-LAB_00113c30:
-  iVar8 = *(int *)(param_1 + 0x1cc);
-  if (iVar8 == 8 || iVar8 == 0xb) {
-    uVar2 = int_to_float(*(int32 *)(param_1 + 0x8c));
-    uVar3 = float_multiply(uVar2,*(undefined4 *)(*(int *)(param_1 + 0x110) + 0x18));
-    if (iVar8 == 8) {
-      bVar14 = 7 < *(uint *)(param_1 + 0x1d4);
-      bVar11 = *(uint *)(param_1 + 0x1d4) == 8;
-      if (!bVar11) {
-        *(undefined4 *)(param_1 + 0x290) = *(undefined4 *)(param_1 + 0x28c);
-      }
-      float_compare_greater(uVar3,*(undefined4 *)(param_1 + 0x290));
-      if (bVar14 && !bVar11) {
-        uVar3 = *(uint *)(param_1 + 0x290);
-        *(undefined4 *)(param_1 + 0x290) = 0;
-        *(undefined4 *)(param_1 + 0x1cc) = 0xb;
-      }
-      else {
-        uVar2 = float_subtract(*(undefined4 *)(param_1 + 0x290),uVar3);
-        *(undefined4 *)(param_1 + 0x290) = uVar2;
-      }
-      *(uint *)(param_2 + 8) = uVar3;
-      *(uint *)(param_2 + 4) = uVar3 ^ 0x80000000;
-      motion_entity_rotate_by_heading((MotionEntity *)param_1,(uint32 *)param_2);
     }
   }
-  return;
+  else if (character->state == 3) {
+    if (left == 1 || right == 1) {
+      if (character->leftHeld == 1)
+        motion_entity_turn(entity,turn);
+      if (character->rightHeld == 1)
+        motion_entity_turn(entity,turn ^ 0x80000000);
+      character->field_298 = 1;
+      character->field_29c = 1;
+    }
+    if (forwards == 1) {
+      step = float_multiply(int_to_float(object->updateElapsed),entity->speeds[3]);
+      move[1] = step ^ 0x80000000;
+      character->field_29c = 1;
+      motion_entity_rotate_by_heading(entity,move);
+    }
+    else if (backwards == 1) {
+      character->field_29c = 1;
+      motion_entity_rotate_by_heading(entity,move);
+    }
+  }
+  else if (character->state == 6 || character->state == 5 || character->state == 4) {
+    if (character->state == 6) {
+      if (left == 1) {
+        motion_entity_turn(entity,turn ^ 0x80000000);
+        if (right == 1)
+          motion_entity_turn(entity,turn);
+        character->field_298 = 1;
+      }
+      else if (right == 1) {
+        motion_entity_turn(entity,turn);
+        character->field_298 = 1;
+      }
+    }
+    if (forwards == 1 || backwards == 1) {
+      if (forwards == 1)
+        move[2] = float_multiply(int_to_float(object->updateElapsed),entity->speeds[4]);
+      if (backwards == 1) {
+        if (character->state == 6 || character->state == 5)
+          step = float_multiply(int_to_float(object->updateElapsed),entity->speeds[5]);
+        else
+          step = float_multiply(int_to_float(object->updateElapsed),entity->speeds[4]);
+        move[2] = step ^ 0x80000000;
+      }
+      character->field_29c = 1;
+    }
+  }
+  mode = character->field_1cc;
+  if (mode == 8 || mode == 0xb) {
+    step = float_multiply(int_to_float(object->updateElapsed),entity->speeds[6]);
+    if (mode == 8) {
+      if (character->field_1d4 != 8)
+        character->field_290 = character->field_28c;
+      if ((float_compare_greater(step,character->field_290),FLOAT_GT(step,character->field_290))) {
+        step = character->field_290;
+        character->field_290 = 0;
+        character->field_1cc = 0xb;
+      }
+      else
+        character->field_290 = float_subtract(character->field_290,step);
+      move[2] = step;
+      move[1] = step ^ 0x80000000;
+      motion_entity_rotate_by_heading(entity,move);
+    }
+  }
 }
 
 /* ==== 0x00113CC4  (file offset 0x13CC4)  level_object_get_position =================================== */
@@ -11426,7 +11283,7 @@ uint32 * random_floats(int32 context,int32 count)
 /* ==== 0x00113DA4  (file offset 0x13DA4)  collision_shape_turn_direction ============================== */
 /* GUESS: names (the algorithm is certain: Franklin Antonio's segment intersection test, "Faster Line
    Segment Intersection", Graphics Gems III, 1992, run against each edge of the shape). Which way a mover
-   blocked by `shape` turns to slide along it (motion_entity_block_move, which turns by 5 degrees times the
+   blocked by `shape` turns to slide along it (character_block_move, which turns by 5 degrees times the
    result): the move from (x1, y1) to (x2, y2) is tested against the shape's edges in vertex order (vertex
    i to i + 1, the last to the first); for the first one it crosses, the edge's normal (its direction_to
    minus 90, wrapped) is compared with the mover's heading: 1 when the normal minus the heading is not
@@ -14051,7 +13908,7 @@ int32 level_object_allows(LevelObject *object,uint32 x,uint32 y,uint32 z,uint32 
    for each of the game's 120 objects that has field_48 and field_38 set (GUESS: active and solid), the
    first of its scene shapes that does not allow the character there, with the character's radius and
    height (level_object_find_blocking_shape); 0 when nothing blocks. Ghidra's high word was r1 reloaded.
-   The character's movement motion_entity_block_move tries its steps with it. */
+   The character's movement character_block_move tries its steps with it. */
 CollisionShape * game_find_blocking_shape(Game *game,uint32 x,uint32 y,uint32 z)
 
 {
@@ -14653,8 +14510,8 @@ void character_on_key_release(Character *character,int32 key)
 /* ==== 0x0011AB60  (file offset 0x1AB60)  character_freeze_held_keys ================================== */
 /* GUESS: name. When play stops or restarts (a screen opens or closes, a script command, ...): every key
    still held (1) becomes frozen (2), so it does nothing until it is released and pressed again
-   (FUN_0011386c moves only on 1, character_on_key sets only a released flag). A character that is not
-   controllable has all its keys released instead. */
+   (character_move_by_keys moves only on 1, character_on_key sets only a released flag). A character that
+   is not controllable has all its keys released instead. */
 void character_freeze_held_keys(Character *character)
 
 {
@@ -19758,20 +19615,20 @@ void FUN_00123588(int param_1,int param_2,int param_3)
       thunk_level_object_set_position((LevelObject *)param_1,*(undefined4 *)(param_1 + 0x32c),
                                       *(undefined4 *)(param_1 + 0x330),
                          *(undefined4 *)(param_1 + 0x334));
-      motion_entity_block_move(param_1,&local_28);
+      character_block_move((Character *)param_1,(uint32 *)&local_28);
       motion_entity_move_by((MotionEntity *)param_1,local_28,local_24,local_20,0);
       local_28 = 0;
       local_24 = (code *)0x0;
       local_20 = 0;
     }
   }
-  FUN_0011386c(param_1,(int)&local_28);
+  character_move_by_keys((Character *)param_1,(uint32 *)&local_28);
   uVar2 = local_20;
   iVar9 = character_fit_move((Character *)param_1,(uint32 *)&local_28,(uint32 *)&local_2c);
   if (iVar9 != -1) {
     *(int *)(param_1 + 0x1cc) = iVar9;
   }
-  iVar9 = motion_entity_block_move(param_1,&local_28);
+  iVar9 = character_block_move((Character *)param_1,(uint32 *)&local_28);
   uVar13 = iVar9 == 0;
   uVar12 = true;
   if (!(bool)uVar13) {
@@ -19791,7 +19648,7 @@ void FUN_00123588(int param_1,int param_2,int param_3)
     float_compare_equal((uint)pcVar7,(uint)local_24);
   }
   if (!(bool)uVar13) {
-    motion_entity_block_move(param_1,&local_28);
+    character_block_move((Character *)param_1,(uint32 *)&local_28);
   }
   pcVar7 = local_24;
   motion_entity_move_by((MotionEntity *)param_1,local_28,local_24,local_20,0);

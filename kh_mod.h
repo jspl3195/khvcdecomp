@@ -536,7 +536,7 @@ void character_attack(Character *character,int32 attack);   /* 0x0010DB04 GUESS:
 int32 progress_score(Progress *progress);   /* 0x0010E1F8 GUESS: name */
 AECHAR * string_to_wide(int32 context,char **text,AECHAR **wide);   /* 0x0010E210 GUESS: name, see kh_mod.c */
 void camera_avoid_walls(Camera *camera,uint32 *from,uint32 *to);   /* 0x0010E280 GUESS: names */
-undefined4 motion_entity_block_move(int param_1,undefined4 *param_2);   /* 0x0010E448 GUESS: name, see kh_mod.c */
+int32 character_block_move(Character *character,uint32 *move);   /* 0x0010E448 GUESS: name, see kh_mod.c */
 void thunk_animations_add_from_scene(Animations *animations,ISwerveObject *object);   /* 0x0010E948 see kh_mod.c */
 void animations_drop_missing(Animations *animations);   /* 0x0010E94C GUESS: name, see kh_mod.c */
 int32 animations_release_controllers(Animations *animations);   /* 0x0010E9BC GUESS: name */
@@ -600,7 +600,7 @@ uint32 level_object_get_height(LevelObject *object);   /* 0x00113784 GUESS: name
 int32 animations_find(Animations *animations,int32 userId);   /* 0x001137A4 GUESS: name */
 uint32 vector_length(void *context,uint32 *vector);   /* 0x001137D4 GUESS: name, see kh_mod.c */
 uint32 vector_length3(void *context,uint32 x,uint32 y,uint32 z);   /* 0x00113820 GUESS: name, see kh_mod.c */
-void FUN_0011386c(uint param_1,int param_2);
+void character_move_by_keys(Character *character,uint32 *move);   /* 0x0011386C GUESS: name, see kh_mod.c */
 void level_object_get_position(uint32 *position,LevelObject *object);   /* 0x00113CC4 GUESS: name */
 uint8 animations_get_priority(Animations *animations,int32 index);   /* 0x00113CD4 GUESS: name */
 uint32 * random_floats(int32 context,int32 count);   /* 0x00113CFC GUESS: name, see kh_mod.c */
