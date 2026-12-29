@@ -6135,7 +6135,7 @@ Camera * camera_create(Camera *camera,ISwerveObject *node,char *name)
   camera->view[1] = 0;
   camera->fixedView = 0;
   camera->view[2] = FLOAT_10;
-  camera->field_1c8 = 0;
+  camera->field_1c8 = (ISwerveObject *)0x0;
   camera->target = (LevelObject *)0x0;
   camera->field_204 = (ISwerveObject *)0x0;
   camera->activeRotation = 0;
@@ -6799,10 +6799,10 @@ void FUN_0010c2c4(int *param_1,int param_2)
     (*((ISwerveObject *)param_1[0x8b])->pvt->Release)((ISwerveObject *)param_1[0x8b]);
   }
   if (param_1[0x7e] != 0) {
-    character_destroy(param_1[0x7e],1);
+    character_destroy((Character *)param_1[0x7e],1);
   }
   if (param_1[0x7c] != 0) {
-    camera_destroy(param_1[0x7c],1);
+    camera_destroy((Camera *)param_1[0x7c],1);
   }
   if (param_1[3] != 0) {
     app_context_remove_object(((KHApp *)param_1[0x85])->context,(ISwerveObject *)param_1[3],
@@ -6974,30 +6974,23 @@ void enemy_destroy(Enemy *enemy,int32 freeIt)
 
 
 /* ==== 0x0010C73C  (file offset 0x0C73C)  camera_destroy ============================================== */
-/* GUESS: name (not yet rewritten). The camera's destructor (kind 3; the game's teardown, for Game.camera):
-   releases its two Swerve objects (+0x1c8, the pitch node's grandchild, a Camera (game_activate_camera
-   makes it the World's active camera: JSR-184 1.1, World.setActiveCamera), and +0x204, the RayIntersection
-   (class 0x15) its set-up FUN_00117d30 creates), then the MotionEntity part (motion_entity_destroy with 0)
-   and the camera itself when `param_2` is set. */
-void camera_destroy(int param_1,int param_2)
+/* GUESS: name. The camera's destructor (kind 3; the game's teardown, for Game.camera): releases its two
+   Swerve objects (field_1c8, the pitch node's grandchild, a Camera (game_activate_camera makes it the
+   World's active camera: JSR-184 1.1, World.setActiveCamera), and field_204, the RayIntersection (class
+   0x15) its set-up camera_setup creates), then the MotionEntity part (motion_entity_destroy with 0) and
+   the camera itself when `freeIt` is set (the binary's tail jump to helper_free at 0x0010c788). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
+   the same. */
+void camera_destroy(Camera *camera,int32 freeIt)
 
 {
-  if (*(int **)(param_1 + 0x1c8) != (int *)0x0) {
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)*(int **)(param_1 + 0x1c8))->pvt->Release)
-        ((ISwerveObject *)*(int **)(param_1 + 0x1c8));
-  }
-  if (*(int **)(param_1 + 0x204) != (int *)0x0) {
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)*(int **)(param_1 + 0x204))->pvt->Release)
-        ((ISwerveObject *)*(int **)(param_1 + 0x204));
-  }
-  motion_entity_destroy((MotionEntity *)param_1,0);
-  if (param_2 == 0) {
-    return;
-  }
-  helper_free(param_1);
-  return;
+  if (camera->field_1c8 != (ISwerveObject *)0x0)
+    (*camera->field_1c8->pvt->Release)(camera->field_1c8);
+  if (camera->field_204 != (ISwerveObject *)0x0)
+    (*camera->field_204->pvt->Release)(camera->field_204);
+  motion_entity_destroy((MotionEntity *)camera,0);
+  if (freeIt != 0)
+    helper_free(camera);
 }
 
 /* ==== 0x0010C790  (file offset 0x0C790)  combat_region_destroy ======================================= */
@@ -7079,53 +7072,31 @@ void motion_entity_destroy(MotionEntity *entity,int32 freeIt)
 
 
 /* ==== 0x0010C92C  (file offset 0x0C92C)  character_destroy =========================================== */
-/* GUESS: name (not yet rewritten). The player character's destructor (kind 2; the game's teardown, for
-   Game.character): takes its +0x1f0 object out of the scene (app_context_remove_object), releases its
-   Swerve objects (+0x1e0, +0x1e4, ..., field_1ec, field_1dc), then the MotionEntity part
-   (motion_entity_destroy with 0) and the character itself when `param_2` is set. */
-void character_destroy(int param_1,int param_2)
+/* GUESS: name. The player character's destructor (kind 2; the game's teardown, for Game.character): takes
+   its shadow out of the game's scene (app_context_remove_object from Game.root, keeping its animations),
+   releases its Swerve objects field_1e0, field_1e4, field_1e8, field_1ec and field_1dc, then the
+   MotionEntity part (motion_entity_destroy with 0) and the character itself when `freeIt` is set (the
+   binary's tail jump to helper_free at 0x0010c9d4). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases with the others of its round, the same. */
+void character_destroy(Character *character,int32 freeIt)
 
 {
-  undefined4 param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  if (*(int *)(param_1 + 0x1f0) != 0) {
-    app_context_remove_object(((KHApp *)*(int *)(param_1 + 0x84))->context,
-                              (ISwerveObject *)*(int *)(param_1 + 0x1f0),
-                              (ISwerveObject *)**(undefined4 **)(*(int *)(param_1 + 0x84) + 0xa4),
-                              0 /* not arguments, value leftovers: param_4 */);
-  }
-  if (*(int **)(param_1 + 0x1e0) != (int *)0x0) {
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)*(int **)(param_1 + 0x1e0))->pvt->Release)
-        ((ISwerveObject *)*(int **)(param_1 + 0x1e0));
-  }
-  if (*(int **)(param_1 + 0x1e4) != (int *)0x0) {
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)*(int **)(param_1 + 0x1e4))->pvt->Release)
-        ((ISwerveObject *)*(int **)(param_1 + 0x1e4));
-  }
-  if (*(int **)(param_1 + 0x1e8) != (int *)0x0) {
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)*(int **)(param_1 + 0x1e8))->pvt->Release)
-        ((ISwerveObject *)*(int **)(param_1 + 0x1e8));
-  }
-  if (*(int **)(param_1 + 0x1ec) != (int *)0x0) {
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)*(int **)(param_1 + 0x1ec))->pvt->Release)
-        ((ISwerveObject *)*(int **)(param_1 + 0x1ec));
-  }
-  if (*(int **)(param_1 + 0x1dc) != (int *)0x0) {
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)*(int **)(param_1 + 0x1dc))->pvt->Release)
-        ((ISwerveObject *)*(int **)(param_1 + 0x1dc));
-  }
-  motion_entity_destroy((MotionEntity *)param_1,0);
-  if (param_2 == 0) {
-    return;
-  }
-  helper_free(param_1);
-  return;
+  if (character->shadow != (ISwerveObject *)0x0)
+    app_context_remove_object(character->app->context,character->shadow,
+                              ((Game *)character->app->pGame)->root,0);
+  if (character->field_1e0 != (ISwerveObject *)0x0)
+    (*character->field_1e0->pvt->Release)(character->field_1e0);
+  if (character->field_1e4 != (ISwerveObject *)0x0)
+    (*character->field_1e4->pvt->Release)(character->field_1e4);
+  if (character->field_1e8 != (ISwerveObject *)0x0)
+    (*character->field_1e8->pvt->Release)(character->field_1e8);
+  if (character->field_1ec != (ISwerveObject *)0x0)
+    (*character->field_1ec->pvt->Release)(character->field_1ec);
+  if (character->field_1dc != (ISwerveObject *)0x0)
+    (*character->field_1dc->pvt->Release)(character->field_1dc);
+  motion_entity_destroy((MotionEntity *)character,0);
+  if (freeIt != 0)
+    helper_free(character);
 }
 
 /* ==== 0x0010C9DC  (file offset 0x0C9DC)  animations_destroy ========================================== */
@@ -7694,7 +7665,7 @@ LAB_0010d7a8:
     if (iVar4 == 0x66) {
       if (*(int *)(param_1 + 0x168) <= param_2) {
         *(undefined4 *)(param_1 + 0x144) = 0x65;
-        FUN_00114a1c(param_1,*(undefined4 *)(param_1 + 0xec));
+        enemy_hit_player_if_near((Enemy *)param_1,*(uint32 *)(param_1 + 0xec));
         return 1;
       }
       uVar3 = int_to_float(800 - (*(int *)(param_1 + 0x168) - param_2));
@@ -7820,7 +7791,7 @@ undefined4 FUN_0010d7c4(int param_1,int param_2)
       if (499 < *(int *)(param_1 + 0x16c) - param_2) {
         return 0;
       }
-      FUN_00114a1c(param_1,*(undefined4 *)(param_1 + 0xf0));
+      enemy_hit_player_if_near((Enemy *)param_1,*(uint32 *)(param_1 + 0xf0));
       uVar2 = 0x66;
     }
     else {
@@ -7910,7 +7881,7 @@ undefined4 FUN_0010d95c(int param_1,int param_2)
     if (999 < *(int *)(param_1 + 0x16c) - param_2) {
       return 0;
     }
-    FUN_00114a1c(param_1,*(undefined4 *)(param_1 + 0xf0));
+    enemy_hit_player_if_near((Enemy *)param_1,*(uint32 *)(param_1 + 0xf0));
     uVar2 = 0x66;
   }
   *(undefined4 *)(param_1 + 0x140) = uVar2;
@@ -8618,7 +8589,8 @@ void FUN_0010ea64(int param_1)
     return;
   }
   if (*(int *)(param_1 + 0xa4) != 0)
-    FUN_0012171c(*(int *)(param_1 + 0xa4),*(int *)(param_1 + 0x84),*(int *)(param_1 + 0x88));
+    game_update_carried_player((Game *)*(int *)(param_1 + 0xa4),*(int *)(param_1 + 0x84),
+                               *(int *)(param_1 + 0x88));
   return;
 }
 
@@ -8781,7 +8753,7 @@ LAB_0010ee88:
       animations_set_scene(((KHApp *)param_1)->animations,((KHApp *)param_1)->pObj6c);
       animations_update((Animations *)*(int *)(param_1 + 0x9c),0,0,1);
       if (*(int *)(param_1 + 0x90) == 0) {
-        FUN_001150d0(*(int *)(param_1 + 0xa4),(int *)(param_1 + 0x90));
+        game_setup((Game *)*(int *)(param_1 + 0xa4),(int32 *)(param_1 + 0x90));
       }
     }
     else {
@@ -9974,7 +9946,7 @@ int32 script_command_run(ScriptCommand *command)
       object = (LevelObject *)app_context_add_object((AppContext *)context,command->text,game->root,1,0);
       game->field_04 = (ISwerveObject *)object;
       game_create_objects((Game *)app->pGame,(ISwerveObject *)object,(LevelObject *)0x0);
-      FUN_00119a28((int)app->pGame,(int *)&app->nErr);
+      game_setup_objects((Game *)app->pGame,(int32 *)&app->nErr);
     }
     break;
   case 0x16:   /* loadSounds: the level's sounds (KHApp.levelSounds) */
@@ -10239,7 +10211,7 @@ int32 script_command_run(ScriptCommand *command)
       }
       break;
     case 0xe:   /* HIT */
-      FUN_0011498c((int)player,command->value[0]);
+      character_take_hit(player,command->value[0]);
       break;
     case 0xf:   /* IDLE */
       state = 0xc;
@@ -10787,20 +10759,19 @@ Hitsphere * boss_combat_region_find_hitsphere(BossCombatRegion *region,int32 ent
   return (Hitsphere *)0x0;
 }
 
-/* ==== 0x00112CDC  (file offset 0x12CDC)  FUN_00112cdc ================================================ */
-/* WARNING: Unknown calling convention -- yet parameter storage is locked */
-
-undefined8 FUN_00112cdc(int param_1,int *param_2,int param_3)
+/* ==== 0x00112CDC  (file offset 0x12CDC)  game_collect_collision_shapes =============================== */
+/* GUESS: name. Collects the collision shapes of a level object's scene `node` into `shapes`
+   (game_add_collision_shapes from depth 0) and returns how many there are. Called by FUN_00118910 with
+   LevelObject.sceneShapes. Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases with the others of its round, the same. */
+int32 game_collect_collision_shapes(Game *game,ISwerveObject *node,CollisionShape **shapes)
 
 {
-  undefined4 uVar1;
-  int local_8 [2];
-  undefined8 uVar2;
-  
-  local_8[0] = 0;
-  uVar1 = 0;
-  FUN_00120f8c(param_1,param_2,param_3,local_8,0);
-  return MAKE_WORDS(uVar2,uVar1,local_8[0]);
+  int32 count;
+
+  count = 0;
+  game_add_collision_shapes(game,node,shapes,&count,0);
+  return count;
 }
 
 /* ==== 0x00112CFC  (file offset 0x12CFC)  game_find_free_object_slot ================================== */
@@ -12136,70 +12107,50 @@ void character_stop_animations(Character *character)
 }
 
 
-/* ==== 0x0011498C  (file offset 0x1498C)  FUN_0011498c ================================================ */
-void FUN_0011498c(int param_1,uint param_2)
+/* ==== 0x0011498C  (file offset 0x1498C)  character_take_hit ========================================== */
+/* GUESS: names. The player's character is hit for `damage` (a float, its bits): it is pushed 0.25 along y
+   (motion_entity_translate_by, relative), plays animations[22] (channel 0, once), the effects' sound 1
+   plays when the sound is on, the player loses damage / Progress.levelRewardThreeCount (its defence;
+   progress_add_health with the negated damage) and it is in state 0xf (set directly, not through
+   character_set_state). Used by the script's HIT command and enemy_hit_player_if_near. Verified against
+   the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the
+   same. */
+void character_take_hit(Character *character,uint32 damage)
 
 {
-  undefined4 param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  int iVar1;
-  undefined4 uVar2;
-  
-  motion_entity_translate_by((MotionEntity *)param_1,0,0x3e800000,0,1 /* not arguments,
-                             value leftovers: param_4 */);
-  character_play_animation((Character *)param_1,*(undefined4 *)(param_1 + 0x310),0,0);
-  if ((0 < ((KHApp *)*(int *)(param_1 + 0x84))->progress->soundVolume) &&
-     (iVar1 = *(int *)(*(int *)(param_1 + 0x84) + 0xbc), iVar1 != 0)) {
-    sound_set_play((SoundSet *)iVar1,1);
-  }
-  iVar1 = *(int *)(*(int *)(param_1 + 0x84) + 0xa8);
-  uVar2 = int_to_float(*(int32 *)(iVar1 + 0x534));
-  uVar2 = float_reverse_divide(uVar2,param_2 ^ 0x80000000);
-  progress_add_health((Progress *)iVar1,uVar2);
-  *(undefined4 *)(param_1 + 0x1c8) = 0xf;
-  return;
+  Progress *progress;
+
+  motion_entity_translate_by((MotionEntity *)character,0,0x3e800000,0,1);
+  character_play_animation(character,character->animations[22],0,0);
+  if (0 < character->app->progress->soundVolume && character->app->effects != (SoundSet *)0x0)
+    sound_set_play(character->app->effects,1);
+  progress = character->app->progress;
+  progress_add_health(progress,float_reverse_divide(int_to_float(progress->levelRewardThreeCount),
+                                                    damage ^ 0x80000000));
+  character->state = 0xf;
 }
 
-/* ==== 0x00114A1C  (file offset 0x14A1C)  FUN_00114a1c ================================================ */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-void FUN_00114a1c(int param_1,undefined4 param_2)
+/* ==== 0x00114A1C  (file offset 0x14A1C)  enemy_hit_player_if_near ==================================== */
+/* GUESS: names. An enemy's hit on the player (FUN_0010d56c, FUN_0010d95c with field_ec or field_f0 as
+   `reach`): when the point it aims at is below 1.0 (playerPoint[2]) and the player's point, from its
+   field_24's position (level_object_get_position), is nearer than `reach` (squared, in the plane:
+   planar_distance_squared_2; the binary also stores that position's z where a seventh argument would go),
+   the player's character takes the region's damage (CombatRegion.field_11c; character_take_hit, the
+   binary's tail jump at 0x00114a88). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
+void enemy_hit_player_if_near(Enemy *enemy,uint32 reach)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  uint uVar4;
-  undefined1 in_CY;
-  undefined4 local_18;
-  undefined4 uStack_14;
-  undefined4 uStack_10;
-  
-  float_compare_less(*(undefined4 *)(param_1 + 0xc),0x3f800000);
-  if (!(bool)in_CY) {
-    level_object_get_position((uint32 *)&local_18,(LevelObject *)*(undefined4 *)(param_1 + 0x24));
-    uVar2 = planar_distance_squared_2(param_1,*(undefined4 *)(param_1 + 4),*(undefined4 *)(param_1 + 8),
-                         *(undefined4 *)(param_1 + 0xc),local_18,uStack_14 /* not arguments, value leftovers: uStack_10 */);
-    float_compare_less(uVar2,param_2);
-    if (!(bool)in_CY) {
-      uVar4 = *(uint *)(*(int *)(param_1 + 0x40) + 0x11c);
-      iVar3 = *(int *)(*(int *)(*(int *)(param_1 + 0x74) + 0xa4) + 0x1f8);
-      motion_entity_translate_by((MotionEntity *)iVar3,0,0x3e800000,0,1);
-      character_play_animation((Character *)iVar3,*(undefined4 *)(iVar3 + 0x310),0,0);
-      if ((0 < ((KHApp *)*(int *)(iVar3 + 0x84))->progress->soundVolume) &&
-         (iVar1 = *(int *)(*(int *)(iVar3 + 0x84) + 0xbc), iVar1 != 0)) {
-        sound_set_play((SoundSet *)iVar1,1);
-      }
-      iVar1 = *(int *)(*(int *)(iVar3 + 0x84) + 0xa8);
-      uVar2 = int_to_float(*(int32 *)(iVar1 + 0x534));
-      uVar2 = float_reverse_divide(uVar2,uVar4 ^ 0x80000000);
-      progress_add_health((Progress *)iVar1,uVar2);
-      *(undefined4 *)(iVar3 + 0x1c8) = 0xf;
-      return;
-    }
+  uint32 position[3];
+  uint32 distance;
+
+  if ((float_compare_less(enemy->playerPoint[2],0x3f800000),FLOAT_LT(enemy->playerPoint[2],0x3f800000))) {
+    level_object_get_position(position,(LevelObject *)enemy->field_24);
+    distance = planar_distance_squared_2(enemy,enemy->playerPoint[0],enemy->playerPoint[1],
+                                         enemy->playerPoint[2],position[0],position[1]);
+    if ((float_compare_less(distance,reach),FLOAT_LT(distance,reach)))
+      character_take_hit(((Game *)enemy->app->pGame)->character,enemy->region->field_11c);
   }
-  return;
 }
 
 /* ==== 0x00114A94  (file offset 0x14A94)  combat_region_hit_enemies =================================== */
@@ -12344,19 +12295,20 @@ void hitsphere_reset(Hitsphere *hitsphere)
   }
 }
 
-/* ==== 0x001150D0  (file offset 0x150D0)  FUN_001150d0 ================================================ */
-void FUN_001150d0(int param_1,int *param_2)
+/* ==== 0x001150D0  (file offset 0x150D0)  game_setup ================================================== */
+/* GUESS: name. Sets up the game after its scene is loaded (`error` is KHApp.nErr): the player's character
+   (character_setup) and the camera (camera_setup), keeps the camera's Swerve Camera (Camera.field_1c8) in
+   field_1f4 and, without an error, sets up the level objects (game_setup_objects; the binary's tail jump
+   at 0x00115110). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
+   the others of its round, the same. */
+void game_setup(Game *game,int32 *error)
 
 {
-  
-  character_setup(*(Character **)(param_1 + 0x1f8),param_2);
-  FUN_00117d30(*(undefined4 *)(param_1 + 0x1f0),param_2);
-  *(undefined4 *)(param_1 + 500) = *(undefined4 *)(*(int *)(param_1 + 0x1f0) + 0x1c8);
-  if (*param_2 != 0) {
-    return;
-  }
-  FUN_00119a28(param_1,param_2);
-  return;
+  character_setup(game->character,error);
+  camera_setup(game->camera,error);
+  game->field_1f4 = game->camera->field_1c8;
+  if (*error == 0)
+    game_setup_objects(game,error);
 }
 
 /* ==== 0x00115118  (file offset 0x15118)  script_command_parse ======================================== */
@@ -13306,33 +13258,37 @@ void enemy_setup_type(Enemy *enemy)
     enemy_play_animation(enemy,enemy->animations[3],1);
 }
 
-/* ==== 0x00117D30  (file offset 0x17D30)  FUN_00117d30 ================================================ */
-void FUN_00117d30(int param_1,int *param_2)
+/* ==== 0x00117D30  (file offset 0x17D30)  camera_setup ================================================ */
+/* GUESS: name. The camera's set-up (game_setup, for Game.camera): the MotionEntity part
+   (motion_entity_setup), then a RayIntersection (class 0x15, ISwerve's CreateObject into field_204, for
+   camera_avoid_walls; its result is *error). Made, it takes its Swerve Camera, field_1c8, as the first
+   child of the first child of its pitchNode (JSR-184 1.1, Group.getChild) and sets its pitch to view[2]
+   (motion_entity_set_pitch). Either way it then finds its target (camera_find_target; the binary's tail
+   jump at 0x00117dd4). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases
+   with the others of its round, the same. */
+void camera_setup(Camera *camera,int32 *error)
 
 {
-  int *piVar1;
-  int iVar2;
-  int *local_10;
+  ISwerve *swerve;
+  ISwerveObject *pitchNode;
+  ISwerveObject *child;
 
-  motion_entity_setup(param_1,param_2);
-  piVar1 = *(int **)(*(int *)(param_1 + 0x84) + 100);
-  iVar2 = (*((ISwerve *)piVar1)->pvt->CreateObject)((ISwerve *)piVar1,0x15,(void **)(param_1 + 0x204));
-  *param_2 = iVar2;
-  if (iVar2 == 0) {
-    local_10 = (int *)0x0;
-    piVar1 = *(int **)(param_1 + 0x158);
-    if (piVar1 != (int *)0x0) {
-      (*((const SwerveGroupVtbl *)((ISwerveObject *)piVar1)->pvt)->GetChild)
-          ((ISwerveObject *)piVar1,0,(ISwerveObject **)&local_10);
-      if (local_10 != (int *)0x0) {
-        (*((const SwerveGroupVtbl *)((ISwerveObject *)local_10)->pvt)->GetChild)
-            ((ISwerveObject *)local_10,0,(ISwerveObject **)(param_1 + 0x1c8));
-        (*((ISwerveObject *)local_10)->pvt->Release)((ISwerveObject *)local_10);
+  motion_entity_setup((int)camera,(uint)error);
+  swerve = ((LevelObject *)camera)->app->pSwerve;
+  *error = (*swerve->pvt->CreateObject)(swerve,0x15,(void **)&camera->field_204);
+  if (*error == 0) {
+    child = (ISwerveObject *)0x0;
+    pitchNode = ((MotionEntity *)camera)->pitchNode;
+    if (pitchNode != (ISwerveObject *)0x0) {
+      (*((const SwerveGroupVtbl *)pitchNode->pvt)->GetChild)(pitchNode,0,&child);
+      if (child != (ISwerveObject *)0x0) {
+        (*((const SwerveGroupVtbl *)child->pvt)->GetChild)(child,0,&camera->field_1c8);
+        (*child->pvt->Release)(child);
       }
     }
-    motion_entity_set_pitch((MotionEntity *)param_1,*(uint32 *)(param_1 + 0x1e0));
+    motion_entity_set_pitch((MotionEntity *)camera,camera->view[2]);
   }
-  camera_find_target((Camera *)param_1);
+  camera_find_target(camera);
 }
 
 /* ==== 0x00117DD8  (file offset 0x17DD8)  combat_region_setup ========================================= */
@@ -13494,7 +13450,7 @@ undefined8 motion_entity_setup(int param_1,uint param_2)
 }
 
 /* ==== 0x00118318  (file offset 0x18318)  character_setup ============================================= */
-/* GUESS: name. Sets up the player's character (called with game->character by FUN_001150d0; `error` is
+/* GUESS: name. Sets up the player's character (called with game->character by game_setup; `error` is
    passed on to the MotionEntity set-up, motion_entity_setup): - three parameters from its level data
    (user_parameter_get_float): field_28c, field_288, and field_294 from float_divide of a value and 1000.0;
    - the indexes of its 29 animations by user id (the table at 0x00126EA8), the priorities of 16 of them
@@ -13840,8 +13796,8 @@ void FUN_00118910(int param_1,undefined4 param_2)
     (*g_pHelperFuncs->free)(local_28);
     local_28 = 0;
   }
-  iVar6 = FUN_00112cdc(*(undefined4 *)(*(int *)(param_1 + 0x84) + 0xa4),*(undefined4 *)(param_1 + 8)
-                       ,param_1 + 0x90 /* not arguments, register leftovers: 0x14 */).low;
+  iVar6 = game_collect_collision_shapes((Game *)*(int *)(*(int *)(param_1 + 0x84) + 0xa4),
+                       (ISwerveObject *)*(int *)(param_1 + 8),(CollisionShape **)(param_1 + 0x90));
   *(int *)(param_1 + 0xe0) = iVar6;
   *(undefined4 *)(param_1 + 0x80) = 0;
   if (iVar6 < 1) {
@@ -14217,39 +14173,34 @@ LAB_001199b0:
   return;
 }
 
-/* ==== 0x00119A28  (file offset 0x19A28)  FUN_00119a28 ================================================ */
-void FUN_00119a28(int param_1,int *param_2)
+/* ==== 0x00119A28  (file offset 0x19A28)  game_setup_objects ========================================== */
+/* GUESS: name. Sets up the game's level objects (objects[0] - [119]) whose field_30 is 0, by their kind: 0
+   FUN_00118910, 1 motion_entity_setup, 4 combat_region_setup, 5 boss_combat_region_setup (2 and 3, the
+   character and the camera, are set up by game_setup); it stops at the first error (*error). Called by
+   game_setup, the script (after a scene is added) and level_object_load_clipart. Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
+   */
+void game_setup_objects(Game *game,int32 *error)
 
 {
-  char cVar1;
-  char *pcVar2;
-  int iVar3;
-  
-  iVar3 = 0;
-  while( true ) {
-    pcVar2 = *(char **)(param_1 + iVar3 * 4 + 0x10);
-    if ((pcVar2 != (char *)0x0) && (*(int *)(pcVar2 + 0x30) == 0)) {
-      cVar1 = *pcVar2;
-      if (cVar1 == '\0') {
-        FUN_00118910(pcVar2,param_2);
-      }
-      else if (cVar1 == '\x01') {
-        motion_entity_setup(pcVar2,param_2);
-      }
-      else if (cVar1 == '\x04') {
-        combat_region_setup(pcVar2,param_2);
-      }
-      else if (cVar1 == '\x05') {
-        boss_combat_region_setup(pcVar2,param_2);
-      }
+  int32 i;
+  LevelObject *object;
+
+  for (i = 0; i < 0x78; i++) {
+    object = game->objects[i];
+    if (object != (LevelObject *)0x0 && object->field_30 == 0) {
+      if (object->kind == 0)
+        FUN_00118910((int)object,(undefined4)error);
+      else if (object->kind == 1)
+        motion_entity_setup((int)object,(uint)error);
+      else if (object->kind == 4)
+        combat_region_setup((CombatRegion *)object,(int32)error);
+      else if (object->kind == 5)
+        boss_combat_region_setup((int)object,(undefined4)error);
     }
-    if (*param_2 != 0) break;
-    iVar3 = iVar3 + 1;
-    if (0x77 < iVar3) {
+    if (*error != 0)
       return;
-    }
   }
-  return;
 }
 
 /* ==== 0x00119ABC  (file offset 0x19ABC)  screen_stack_all_keys_bound ================================= */
@@ -15111,7 +15062,7 @@ ISwerveObject * app_context_add_object(AppContext *context,const char *name,ISwe
 /* ==== 0x0011B044  (file offset 0x1B044)  level_object_load_clipart =================================== */
 /* GUESS: name (not yet rewritten). Loads a level object's clipart (its `clipart` name,
    app_context_add_object) into its scene node as its clipartNode (the script's loadClipart, and the
-   LevelObject set-up FUN_00118910), then creates its level objects (FUN_00119a28). */
+   LevelObject set-up FUN_00118910), then creates its level objects (game_setup_objects). */
 void level_object_load_clipart(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5,
                  undefined4 *param_6)
 
@@ -15131,7 +15082,7 @@ void level_object_load_clipart(int param_1,undefined4 param_2,int param_3,undefi
     ((LevelObject *)param_1)->clipartLoaded = 1;
     if (param_3 != 0) {
       game_create_objects(*(Game **)(*(int *)(param_1 + 0x84) + 0xa4),(ISwerveObject *)iVar1,(LevelObject *)param_1);
-      FUN_00119a28(*(undefined4 *)(*(int *)(param_1 + 0x84) + 0xa4),param_6);
+      game_setup_objects(*(Game **)(*(int *)(param_1 + 0x84) + 0xa4),(int32 *)param_6);
     }
   }
   return;
@@ -18797,58 +18748,56 @@ void game_extend_bounds_by_children(Game *game,ISwerveObject *group,uint32 *mini
   }
 }
 
-/* ==== 0x00120F8C  (file offset 0x20F8C)  FUN_00120f8c ================================================ */
-void FUN_00120f8c(int param_1,int *param_2,int param_3,int *param_4,int param_5)
+/* ==== 0x00120F8C  (file offset 0x20F8C)  game_add_collision_shapes =================================== */
+/* GUESS: names. Adds the collision shapes of `node`'s scene to `shapes` (from *count on, counting them): a
+   node with the user parameter 0x019E5BAF (its text, user_parameter_get_text_2) gets a new shape
+   (collision_shape_create, collision_shape_setup with that text; the text is freed). Unless it has the
+   "DeadEnd" tag (node_has_tag), its children are walked too (the node is a Group: JSR-184 1.1,
+   Group.getChildCount / getChild), a child Group at `depth` + 1. Below the top (`depth` above 0) a node
+   with a name (the user parameter 0x009660B3, a level object of its own) is skipped. Called by
+   game_collect_collision_shapes; nothing bounds the count (LevelObject.sceneShapes has 20 slots). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
+   the same. */
+void game_add_collision_shapes(Game *game,ISwerveObject *node,CollisionShape **shapes,int32 *count,
+                               int32 depth)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  int iVar3;
-  int *local_2c;
-  int *local_28;
-  int local_24;
-  int local_20;
-  
-  if (0 < param_5) {
-    local_20 = 0;
-    (*((const SwerveObject3DVtbl *)((ISwerveObject *)param_2)->pvt)->GetUserParameter)
-        ((ISwerveObject *)param_2,WORD_HEXADECIMAL_009660B3,0,0,&local_20);
-    if (0 < local_20) {
+  int32 length;
+  char *text;
+  CollisionShape *shape;
+  int32 children;
+  int32 i;
+  ISwerveObject *child;
+  ISwerveObject *group;
+
+  if (0 < depth) {
+    length = 0;
+    (*((const SwerveObject3DVtbl *)node->pvt)->GetUserParameter)(node,WORD_HEXADECIMAL_009660B3,0,
+                                                                 (void *)0x0,&length);
+    if (0 < length)
       return;
+  }
+  text = (char *)0x0;
+  user_parameter_get_text_2((int32)game->app->context,node,WORD_HEXADECIMAL_019E5BAF,&text);
+  if (text != (char *)0x0) {
+    shape = collision_shape_create((CollisionShape *)0x0);
+    shapes[*count] = shape;
+    collision_shape_setup(shape,node,text);
+    *count = *count + 1;
+    (*g_pHelperFuncs->free)(text);
+  }
+  if (node_has_tag(game->app->context,node,STRING_DEADEND) != 0)
+    return;
+  children = 0;
+  (*((const SwerveGroupVtbl *)node->pvt)->GetChildCount)(node,&children);
+  for (i = 0; i < children; i++) {
+    (*((const SwerveGroupVtbl *)node->pvt)->GetChild)(node,i,&child);
+    if ((*child->pvt->QueryInterface)(child,SWV_GROUP,(void **)&group) == 0) {
+      game_add_collision_shapes(game,group,shapes,count,depth + 1);
+      (*group->pvt->Release)(group);
     }
+    (*child->pvt->Release)(child);
   }
-  local_20 = 0;
-  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x214))->context,(ISwerveObject *)param_2,
-                            WORD_HEXADECIMAL_019E5BAF,(char **)&local_20);
-  if (local_20 != 0) {
-    uVar1 = (undefined4)collision_shape_create((CollisionShape *)0x0);
-    *(undefined4 *)(param_3 + *param_4 * 4) = uVar1;
-    collision_shape_setup((CollisionShape *)uVar1,(ISwerveObject *)param_2,(char *)local_20);
-    *param_4 = *param_4 + 1;
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-    (*g_pHelperFuncs->free)(local_20);
-  }
-  iVar2 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x214))->context,(ISwerveObject *)param_2,
-                       STRING_DEADEND);
-  if (iVar2 == 0) {
-    local_24 = 0;
-    (*((const SwerveGroupVtbl *)((ISwerveObject *)param_2)->pvt)->GetChildCount)
-        ((ISwerveObject *)param_2,&local_24);
-    for (iVar2 = 0; iVar2 < local_24; iVar2 = iVar2 + 1) {
-      (*((const SwerveGroupVtbl *)((ISwerveObject *)param_2)->pvt)->GetChild)
-          ((ISwerveObject *)param_2,iVar2,(ISwerveObject **)&local_28);
-      iVar3 = (*((ISwerveObject *)local_28)->pvt->QueryInterface)
-                  ((ISwerveObject *)local_28,9,(void **)&local_2c);
-      if (iVar3 == 0) {
-        FUN_00120f8c(param_1,local_2c,param_3,param_4,param_5 + 1);
-        /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-        (*((ISwerveObject *)local_2c)->pvt->Release)((ISwerveObject *)local_2c);
-      }
-      /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-      (*((ISwerveObject *)local_28)->pvt->Release)((ISwerveObject *)local_28);
-    }
-  }
-  return;
 }
 
 /* ==== 0x00121134  (file offset 0x21134)  game_create_objects ========================================= */
@@ -19042,22 +18991,24 @@ void progress_add_play_time(Progress *progress)
 }
 
 
-/* ==== 0x0012171C  (file offset 0x2171C)  FUN_0012171c ================================================ */
-/* A routine Ghidra has no function for (it is only reached by FUN_0010ea64's tail jump at 0x0010eb68,
-   so Ghidra pasted its code there): written from its disassembly (0x0012171c - 0x0012177c). When the
-   object at +0x1f8 has an object at +0x12c, updates it (level_object_update), then +0x1f8 (FUN_00123588)
-   and +0x1f0 (camera_update, the binary's tail jump at 0x00121778) when their +0x3c is set; now and
-   elapsed are FUN_0010ea64's +0x84 and +0x88. */
-void FUN_0012171c(int32 object,int32 now,int32 elapsed)
+/* ==== 0x0012171C  (file offset 0x2171C)  game_update_carried_player ================================== */
+/* GUESS: name. A routine Ghidra has no function for (it is only reached by FUN_0010ea64's tail jump at
+   0x0010eb68, so Ghidra pasted its code there): written from its disassembly (0x0012171c - 0x0012177c).
+   While the player's character rides on an object (field_12c, MotionEntity's carrier) the game updates
+   that object (level_object_update), then the character (FUN_00123588) and the camera (camera_update, the
+   binary's tail jump at 0x00121778) when their field_3c is set; now and elapsed are FUN_0010ea64's +0x84
+   and +0x88 (KHApp.gameTime and the frame's elapsed time). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void game_update_carried_player(Game *game,int32 now,int32 elapsed)
 
 {
-  if (*(int32 *)(*(int32 *)(object + 0x1f8) + 0x12c) == 0)
+  if (game->character->field_12c == 0)
     return;
-  level_object_update((LevelObject *)*(int32 *)(*(int32 *)(object + 0x1f8) + 0x12c),now,elapsed);
-  if (*(int32 *)(*(int32 *)(object + 0x1f8) + 0x3c) != 0)
-    FUN_00123588(*(int32 *)(object + 0x1f8),now,elapsed);
-  if (*(int32 *)(*(int32 *)(object + 0x1f0) + 0x3c) != 0)
-    camera_update(*(Camera **)(object + 0x1f0),now,elapsed);
+  level_object_update((LevelObject *)game->character->field_12c,now,elapsed);
+  if (((LevelObject *)game->character)->field_3c != 0)
+    FUN_00123588((int)game->character,now,elapsed);
+  if (((LevelObject *)game->camera)->field_3c != 0)
+    camera_update(game->camera,now,elapsed);
 }
 
 /* ==== 0x00121780  (file offset 0x21780)  camera_pitch_over_ground ==================================== */
@@ -19851,23 +19802,21 @@ void enemy_update(Enemy *enemy,int32 now,int32 elapsed)
 }
 
 /* ==== 0x00122B90  (file offset 0x22B90)  camera_update =============================================== */
-/* GUESS: names. The camera's update, once a frame (FUN_0012171c and the game's frame routine, while its
-   +0x3c is set). After the entity's own update (motion_entity_update) it finds its target when it has none
-   (camera_find_target; the focus then snaps to the target and the pitch is 10), and returns when there
-   is still none. It then:
-   - eases the focus toward the target's middle (camera_move_focus);
-   - saves the target's heading (targetHeading) and, while the target moves (its +0x40) and the recentre
-     key is held or activeRotation is set, turns the yaw behind it (camera_recenter_yaw);
-   - eases the distance toward 3.5 by elapsed * (3.5 - distance) * speed and caps it at 3.5 (the binary's
-     float_compare_greater and strhi, written after the comma);
-   - places itself at focus - (cos yaw, sin yaw) * cos pitch * distance, up by sin pitch * distance; in
-     between, unless fixedView is set, camera_pitch_over_ground tilts the pitch to clear the ground (it
-     reads the point's z, here still the target's middle), and unless skipCollision or fixedView is set,
-     camera_avoid_walls pulls the point in front of a wall (skipCollision is cleared instead);
-   - moves there, turns to face the focus and tilts toward it (direction_to), and keeps the real
-     distance to the focus.
-   The point's first x and y, 2 * position - focus, are overwritten before anything reads them (GUESS:
-   leftover code); their calls are the binary's. */
+/* GUESS: names. The camera's update, once a frame (game_update_carried_player and the game's frame
+   routine, while its +0x3c is set). After the entity's own update (motion_entity_update) it finds its
+   target when it has none (camera_find_target; the focus then snaps to the target and the pitch is 10),
+   and returns when there is still none. It then: - eases the focus toward the target's middle
+   (camera_move_focus); - saves the target's heading (targetHeading) and, while the target moves (its
+   +0x40) and the recentre key is held or activeRotation is set, turns the yaw behind it
+   (camera_recenter_yaw); - eases the distance toward 3.5 by elapsed * (3.5 - distance) * speed and caps it
+   at 3.5 (the binary's float_compare_greater and strhi, written after the comma); - places itself at focus
+   - (cos yaw, sin yaw) * cos pitch * distance, up by sin pitch * distance; in between, unless fixedView is
+   set, camera_pitch_over_ground tilts the pitch to clear the ground (it reads the point's z, here still
+   the target's middle), and unless skipCollision or fixedView is set, camera_avoid_walls pulls the point
+   in front of a wall (skipCollision is cleared instead); - moves there, turns to face the focus and tilts
+   toward it (direction_to), and keeps the real distance to the focus. The point's first x and y, 2 *
+   position - focus, are overwritten before anything reads them (GUESS: leftover code); their calls are the
+   binary's. */
 void camera_update(Camera *camera,int32 now,int32 elapsed)
 
 {
@@ -20592,11 +20541,11 @@ void FUN_00123d7c(int param_1,undefined4 param_2,int param_3)
 
 /* ==== 0x0012407C  (file offset 0x2407C)  level_object_update ========================================= */
 /* GUESS: names. The update every level object has (game_update_objects, and the kinds' own updates:
-   combat_region_update, motion_entity_update, FUN_00123d7c, FUN_0012171c): while field_40 is set, the
-   position is kept as previousPosition and read again from its clipart's scene, or its node when there is
-   none (node_get_world_position); every scene shape and shape then takes it as its position, and a "poly"
-   (form 8) has its box worked out again (collision_shape_update_bounds; kh.mod also leaves the node in
-   r1). While field_44 is set its node is aligned to the World's active camera (JSR-184 1.1,
+   combat_region_update, motion_entity_update, FUN_00123d7c, game_update_carried_player): while field_40 is
+   set, the position is kept as previousPosition and read again from its clipart's scene, or its node when
+   there is none (node_get_world_position); every scene shape and shape then takes it as its position, and
+   a "poly" (form 8) has its box worked out again (collision_shape_update_bounds; kh.mod also leaves the
+   node in r1). While field_44 is set its node is aligned to the World's active camera (JSR-184 1.1,
    World.getActiveCamera, Node.align). Last, `now` and `elapsed` are kept. Verified against the binary
    under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void level_object_update(LevelObject *object,int32 now,int32 elapsed)

@@ -618,7 +618,8 @@ typedef struct LevelObject {
     int32    updateTime;            /* +0x088 GUESS: names; the last update's now and elapsed (ms) */
     int32    updateElapsed;         /* +0x08c */
     CollisionShape *sceneShapes[20]; /* +0x090 the shapes of the nodes of its scene with user parameter
-                                     0x019E5BAF (FUN_00120f8c, through FUN_00112cdc) */
+                                     0x019E5BAF (game_add_collision_shapes, through
+                                     game_collect_collision_shapes) */
     int32    sceneShapeCount;       /* +0x0e0 0 at creation */
     CollisionShape *shapes[2];    /* +0x0e4 the shapes its node's user parameter 0x2101870D lists */
     int32    shapeCount;            /* +0x0ec 0 at creation */
@@ -693,7 +694,9 @@ typedef struct MotionEntity {
  * that follows its target. Only what the level scripts set (script_command_run) is named. */
 typedef struct Camera {
     uint8    entity[0x1c8];       /* +0x000 the MotionEntity (its first byte LevelObject.kind, 3) */
-    int32    field_1c8;           /* +0x1c8 0 at creation */
+    ISwerveObject *field_1c8;     /* +0x1c8 the Swerve Camera (the pitch node's grandchild) that
+                                     game_activate_camera makes the World's active camera; 0 at creation,
+                                     released by camera_destroy */
     LevelObject *target;          /* +0x1cc the object it follows (the player's character, name hash
                                      0x10C617E4) */
     int32    field_1d0;           /* +0x1d0 setCameraFocus's flag[2] (camera_set_focus) */
@@ -718,7 +721,9 @@ typedef struct Camera {
                                      (camera_on_key), cleared by
                                      kh_OnKeyRelease; while set and the target moves, camera_update turns
                                      the yaw behind it */
-    ISwerveObject *field_204;     /* +0x204 0 at creation */
+    ISwerveObject *field_204;     /* +0x204 a RayIntersection (class 0x15) made by camera_setup, for
+                                     camera_avoid_walls's picks; 0 at creation, released by
+                                     camera_destroy */
     uint32   distance;            /* +0x208 a float (its bits; GUESS: name): how far it is from the focus;
                                      3.5 at creation, eased back to 3.5 by the update */
     uint32   groundOffset;        /* +0x20c a float (its bits; GUESS: name): how far above the target's
@@ -830,7 +835,8 @@ typedef struct Game {
     ISwerveObject *generalScripts; /* +0x00c the "general_scripts" scene, added to root (game_create) */
     LevelObject *objects[120];    /* +0x010 0 = free slot (game_find_free_object_slot) */
     struct Camera *camera;        /* +0x1f0 the camera */
-    uint8  unknown_1f4[0x04];
+    ISwerveObject *field_1f4;     /* +0x1f4 the camera's Swerve Camera (Camera.field_1c8), kept by
+                                     game_setup */
     struct Character *character;  /* +0x1f8 the player's character (game_create creates it from the scene's
                                      entity 0x0AD65F3D); its +0x20c is the current target */
     LevelObject *actionObject;    /* +0x1fc the object of the action shown (script addUIAction; cleared by
@@ -1552,7 +1558,8 @@ typedef struct CombatRegion {
     int32    active;                /* +0x110 0 at creation; GUESS: the player is in its area */
     ItemDrops *itemDrops;         /* +0x114 its item drops (FUN_0010b014; updated by FUN_001226e8) */
     uint32 enemyMaximumHealth;    /* +0x118 a float (its bits); level data, default 5.0 */
-    uint32 field_11c;             /* +0x11c a float (its bits); level data, default 1.0 */
+    uint32 field_11c;             /* +0x11c a float (its bits); level data, default 1.0: the damage its
+                                     enemies' hits deal (enemy_hit_player_if_near) */
     int32    field_120;             /* +0x120 level data; below 5 the item drops get 1.0, else 2.0 */
     int32    waves;                 /* +0x124 level data */
     int32    enemiesPerWave;        /* +0x128 level data */

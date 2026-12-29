@@ -491,11 +491,11 @@ void script_command_destroy(ScriptCommand *command,int32 freeIt);   /* 0x0010C62
 void item_drops_destroy(ItemDrops *drops,int32 freeSelf);   /* 0x0010C66C GUESS: name, see kh_mod.c */
 void script_sequence_destroy(ScriptSequence *sequence,int32 freeIt);   /* 0x0010C6B4 GUESS: name, see kh_mod.c */
 void enemy_destroy(Enemy *enemy,int32 freeIt);   /* 0x0010C720 GUESS: name, see kh_mod.c */
-void camera_destroy(int param_1,int param_2);   /* 0x0010C73C GUESS: name, see kh_mod.c */
+void camera_destroy(Camera *camera,int32 freeIt);   /* 0x0010C73C GUESS: name, see kh_mod.c */
 void combat_region_destroy(CombatRegion *region,int32 freeIt);   /* 0x0010C790 GUESS: name, see kh_mod.c */
 void progress_destroy(Progress *progress,int32 freeSelf);   /* 0x0010C800 GUESS: name, see kh_mod.c */
 void motion_entity_destroy(MotionEntity *entity,int32 freeIt);   /* 0x0010C8B8 GUESS: name, see kh_mod.c */
-void character_destroy(int param_1,int param_2);   /* 0x0010C92C GUESS: name, see kh_mod.c */
+void character_destroy(Character *character,int32 freeIt);   /* 0x0010C92C GUESS: name, see kh_mod.c */
 void animations_destroy(Animations *animations,int32 freeIt);   /* 0x0010C9DC GUESS: name, see kh_mod.c */
 void boss_combat_region_destroy(BossCombatRegion *region,int32 freeIt);   /* 0x0010CA1C GUESS: name, see kh_mod.c */
 void level_object_destroy(LevelObject *object,int32 freeIt);   /* 0x0010CAB0 GUESS: name, see kh_mod.c */
@@ -577,7 +577,7 @@ void intro_find_animations(Intro *intro);   /* 0x00112B4C GUESS: name, see kh_mo
 int32 item_drops_find_free_slot(ItemDrops *drops);   /* 0x00112C18 GUESS: name */
 void item_drops_find_balls(ItemDrops *drops);   /* 0x00112C44 GUESS: name, see kh_mod.c */
 Hitsphere * boss_combat_region_find_hitsphere(BossCombatRegion *region,int32 entity);   /* 0x00112C9C GUESS: name */
-undefined8 FUN_00112cdc(int param_1,int *param_2,int param_3);
+int32 game_collect_collision_shapes(Game *game,ISwerveObject *node,CollisionShape **shapes);   /* 0x00112CDC GUESS: name, see kh_mod.c */
 int32 game_find_free_object_slot(Game *game);   /* 0x00112CFC GUESS: name */
 int32 animations_find_free_slot(Animations *animations);   /* 0x00112D28 GUESS: name */
 int32 progress_find_free_status(Progress *progress);   /* 0x00112D54 GUESS: name, see kh_mod.c */
@@ -626,15 +626,15 @@ int32 animations_rewind(Animations *animations,int32 index);   /* 0x001148A8 GUE
 int32 animations_finish(Animations *animations,int32 index);   /* 0x001148C8 GUESS: name */
 int32 combat_region_take_attack_token(CombatRegion *region);   /* 0x00114910 GUESS: names */
 void character_stop_animations(Character *character);   /* 0x0011492C GUESS: name, see kh_mod.c */
-void FUN_0011498c(int param_1,uint param_2);
-void FUN_00114a1c(int param_1,undefined4 param_2);
+void character_take_hit(Character *character,uint32 damage);   /* 0x0011498C GUESS: name, see kh_mod.c */
+void enemy_hit_player_if_near(Enemy *enemy,uint32 reach);   /* 0x00114A1C GUESS: name, see kh_mod.c */
 int32 combat_region_hit_enemies(CombatRegion *region,int32 targetNumber,uint32 damage,uint32 x,uint32 y,uint32 z,int32 playerState);   /* 0x00114A94 GUESS: names */
 int32 boss_combat_region_hit_target(BossCombatRegion *region,int32 targetNumber,uint32 damage,uint32 x,uint32 y,uint32 z,int32 playerState);   /* 0x00114B48 GUESS: name */
 void hitsphere_reset(Hitsphere *hitsphere);   /* 0x00114C00 GUESS: name, see kh_mod.c */
-void FUN_001150d0(int param_1,int *param_2);
+void game_setup(Game *game,int32 *error);   /* 0x001150D0 GUESS: name, see kh_mod.c */
 void script_command_parse(ScriptCommand *command,int32 owner,char *text);   /* 0x00115118 GUESS: name, see kh_mod.c */
 void enemy_setup_type(Enemy *enemy);   /* 0x001174AC GUESS: name, see kh_mod.c */
-void FUN_00117d30(int param_1,int *param_2);
+void camera_setup(Camera *camera,int32 *error);   /* 0x00117D30 GUESS: name, see kh_mod.c */
 void combat_region_setup(CombatRegion *region,int32 context);   /* 0x00117DD8 GUESS: name */
 undefined8 motion_entity_setup(int param_1,uint param_2);   /* 0x001180C4 GUESS: name, see kh_mod.c */
 void character_setup(Character *character,int32 *error);   /* 0x00118318 GUESS: name */
@@ -643,7 +643,7 @@ void boss_combat_region_setup(int param_1,undefined4 param_2);   /* 0x0011868C G
 void FUN_00118910(int param_1,undefined4 param_2);
 void collision_shape_setup(CollisionShape *shape,ISwerveObject *node,char *text);   /* 0x00118ED8 GUESS: name */
 void intro_start(Intro *intro);   /* 0x001195F8 GUESS: name */
-void FUN_00119a28(int param_1,int *param_2);
+void game_setup_objects(Game *game,int32 *error);   /* 0x00119A28 GUESS: name, see kh_mod.c */
 int32 screen_stack_all_keys_bound(ScreenStack *stack);   /* 0x00119ABC GUESS: name, see kh_mod.c */
 int32 node_has_tag(AppContext *context,ISwerveObject *node,const char *tag);   /* 0x00119B0C GUESS: name, see kh_mod.c */
 int32 level_object_allows(LevelObject *object,uint32 x,uint32 y,uint32 z,uint32 radius,uint32 height);   /* 0x00119C10 GUESS: name, see kh_mod.c */
@@ -751,13 +751,13 @@ bool FUN_0012059c(int param_1,int param_2);
 void game_destroy_children(Game *game,LevelObject *parent);   /* 0x0012070C GUESS: name, see kh_mod.c */
 void animations_add_from_scene(Animations *animations,ISwerveObject *object);   /* 0x0012088C GUESS: name */
 void game_extend_bounds_by_children(Game *game,ISwerveObject *group,uint32 *minimum,uint32 *maximum,int32 useVertices);   /* 0x00120BE8 GUESS: name, see kh_mod.c */
-void FUN_00120f8c(int param_1,int *param_2,int param_3,int *param_4,int param_5);
+void game_add_collision_shapes(Game *game,ISwerveObject *node,CollisionShape **shapes,int32 *count,int32 depth);   /* 0x00120F8C GUESS: names, see kh_mod.c */
 void game_create_objects(Game *game,ISwerveObject *node,LevelObject *parent);   /* 0x00121134 GUESS: name */
 LevelObject * level_object_update_trigger(LevelObject *object,uint32 x,uint32 y,uint32 z,uint32 radius,uint32 height,uint32 heading);   /* 0x001213FC GUESS: name, see kh_mod.c */
 void app_context_remove_object(AppContext *context,ISwerveObject *object,ISwerveObject *group,int32 dropAnimations);   /* 0x00121584 GUESS: name, see kh_mod.c */
 void level_object_unload_clipart(LevelObject *object,int32 dropAnimations,int32 destroyChildren);   /* 0x0012164C GUESS: name, see kh_mod.c */
 void progress_add_play_time(Progress *progress);   /* 0x001216C4 GUESS: name, see kh_mod.c */
-void FUN_0012171c(int32 object,int32 now,int32 elapsed);   /* 0x0012171C (no Ghidra function) */
+void game_update_carried_player(Game *game,int32 now,int32 elapsed);   /* 0x0012171C GUESS: name, see kh_mod.c */
 void camera_pitch_over_ground(Camera *camera,uint32 *point,int32 elapsed);   /* 0x00121780 GUESS: names */
 void collision_shape_update_bounds(CollisionShape *shape);   /* 0x00121AB0 GUESS: name, see kh_mod.c */
 void camera_recenter_yaw(Camera *camera,int32 elapsed);   /* 0x00121B98 GUESS: name, see kh_mod.c */
