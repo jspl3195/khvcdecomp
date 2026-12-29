@@ -727,8 +727,8 @@ void FUN_0011f8ac(int param_1);
 void FUN_0011f8e0(int param_1,uint param_2);
 void level_object_set_picking(LevelObject *object,int32 enable);   /* 0x0011FC80 GUESS: name, see kh_mod.c */
 int32 animations_set_position(Animations *animations,int32 index,int32 position);   /* 0x0011FCC4 GUESS: name */
-void thunk_FUN_0011fd90(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-void FUN_0011fd90(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
+int32 thunk_level_object_set_position(LevelObject *object,uint32 x,uint32 y,uint32 z);   /* 0x0011FD8C GUESS: name, see kh_mod.c */
+int32 level_object_set_position(LevelObject *object,uint32 x,uint32 y,uint32 z);   /* 0x0011FD90 GUESS: name, see kh_mod.c */
 void animations_set_priority(Animations *animations,int32 index,uint8 priority);   /* 0x0011FDBC GUESS: name */
 int32 progress_set_record(Progress *progress,const char *name,int32 best,int32 downloaded);   /* 0x0011FDDC GUESS: name, see kh_mod.c */
 void animations_set_speed(Animations *animations,int32 index,uint32 speed);   /* 0x0011FED8 GUESS: name */
@@ -747,7 +747,7 @@ void app_context_set_music(int *param_1,int param_2);   /* 0x0012031C GUESS: nam
 void app_context_stop_music(AppContext *context);   /* 0x00120450 GUESS: name, see kh_mod.c */
 void animations_stop(Animations *animations,int32 index,int32 immediately);   /* 0x001204B0 GUESS: name */
 char * string_replace(AppContext *context,const char *text,char **slot);   /* 0x001204F0 GUESS: name, see kh_mod.c */
-void FUN_0012056c(int param_1,int param_2);
+int32 app_pause(KHApp *app,int32 cancelTimer);   /* 0x0012056C GUESS: name, see kh_mod.c */
 bool FUN_0012059c(int param_1,int param_2);
 void game_destroy_children(Game *game,LevelObject *parent);   /* 0x0012070C GUESS: name, see kh_mod.c */
 void animations_add_from_scene(Animations *animations,ISwerveObject *object);   /* 0x0012088C GUESS: name */

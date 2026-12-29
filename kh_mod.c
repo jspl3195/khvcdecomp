@@ -5522,15 +5522,15 @@ int32 sound_set_stop(SoundSet *set)
 
 
 /* ==== 0x0010A124  (file offset 0x0A124)  game_pause ================================================== */
-/* GUESS: name. Pauses the game: the binary is `mov r1, #0; b 0x0012056c`, FUN_0012056c(app, 0), which sets
+/* GUESS: name. Pauses the game: the binary is `mov r1, #0; b 0x0012056c`, app_pause(app, 0), which sets
    the app's state word field_cc to 5 (GUESS: 5 = paused) and, with 0, does not cancel the app's timer
-   (FUN_001242b4, the 0x28 ms tick; kh_HandleEvent calls FUN_0012056c(pMe, 1) on EVT_APP_SUSPEND, which
+   (FUN_001242b4, the 0x28 ms tick; kh_HandleEvent calls app_pause(pMe, 1) on EVT_APP_SUSPEND, which
    does). When the menu that was opened over the game closes, screen_stack_close_top sees field_cc == 5
    and resumes. Called 4 times by FUN_00101ad8 (the screen stack's event handler). */
 void game_pause(KHApp *app)
 
 {
-  FUN_0012056c((int32)app,0);
+  app_pause((KHApp *)app,0);
 }
 
 /* ==== 0x0010A12C  (file offset 0x0A12C)  download_save_files ========================================= */
@@ -7824,7 +7824,8 @@ LAB_0010d7a8:
       uVar2 = float_add(uVar2,*(undefined4 *)(param_1 + 0x188));
       uVar3 = float_multiply(*(undefined4 *)(param_1 + 0xb4),uVar3);
       uVar3 = float_add(uVar3,*(undefined4 *)(param_1 + 0x184));
-      FUN_0011fd90(*(undefined4 *)(param_1 + 0x20),uVar3,uVar2,*(undefined4 *)(param_1 + 0x18c));
+      level_object_set_position((LevelObject *)*(undefined4 *)(param_1 + 0x20),uVar3,uVar2,
+                                *(undefined4 *)(param_1 + 0x18c));
       return 0;
     }
     if (iVar4 == 0xcd) {
@@ -8000,7 +8001,8 @@ undefined4 FUN_0010d95c(int param_1,int param_2)
       return 1;
     }
     FUN_001201cc(*(undefined4 *)(param_1 + 0x2c),0);
-    thunk_FUN_0011fd90(*(undefined4 *)(param_1 + 0x2c),local_2c,local_28,uStack_24);
+    thunk_level_object_set_position((LevelObject *)*(undefined4 *)(param_1 + 0x2c),local_2c,local_28,
+                                    uStack_24);
     uVar2 = direction_to(((KHApp *)*(int *)(param_1 + 0x74))->context,local_20,local_1c,local_2c
                          ,local_28);
     uVar2 = float_add(uVar2,FLOAT_180);
@@ -8124,7 +8126,7 @@ LAB_0010dde4:
                               (AppContext *)((KHApp *)*(int *)(param_1 + 0x84))->context,
                               (ISwerveObject *)*(int **)(param_1 + 0x1ec));
       FUN_001201cc(*(int *)(param_1 + 0x230),1);
-      thunk_FUN_0011fd90(*(int *)(param_1 + 0x230),local_2c,local_28,local_24);
+      thunk_level_object_set_position((LevelObject *)*(int *)(param_1 + 0x230),local_2c,local_28,local_24);
       motion_entity_set_heading((MotionEntity *)*(int *)(param_1 + 0x230),
                                 *(undefined4 *)(param_1 + 0x140));
       animations_play((Animations *)*(int *)(*(int *)(param_1 + 0x84) + 0x9c),iVar11,0);
@@ -8141,7 +8143,7 @@ LAB_0010dde4:
              (iVar3 = (int32)game_find_object((Game *)((KHApp *)*(int *)(param_1 + 0x84))->pGame,WORD_HEXADECIMAL_3361CE32),
              iVar3 != 0)) {
             FUN_001201cc(iVar3,0);
-            thunk_FUN_0011fd90(iVar3,local_2c,local_28,local_24);
+            thunk_level_object_set_position((LevelObject *)iVar3,local_2c,local_28,local_24);
             FUN_0011316c(iVar3,*(undefined4 *)(param_1 + 0x218),*(undefined4 *)(param_1 + 0x21c),
                          *(undefined4 *)(param_1 + 0x220),0,0,0,0,300,0xffffffff,uVar7);
           }
@@ -8284,7 +8286,7 @@ boolean kh_HandleEvent(KHApp *pMe,AEEEvent eCode,uint16 wParam,uint32 dwParam)
       pMe->context->music = uVar5;
       engine_memory_set_caching(pMe->pSwerve,1);
       pMe->bSuspended = 1;
-      FUN_0012056c(pMe,1);
+      app_pause((KHApp *)pMe,1);
       return '\x01';
     }
     if (eCode == 3) {
@@ -9215,7 +9217,8 @@ int FUN_0010f058(int param_1,int param_2)
       }
       level_object_get_position((uint32 *)&iStack_24,(LevelObject *)*(undefined4 *)(param_1 + 0x134));
       local_1c = float_add(local_1c,*(undefined4 *)(param_1 + 0x27c));
-      thunk_FUN_0011fd90(*(undefined4 *)(param_1 + 0x70),iStack_24,uStack_20,local_1c);
+      thunk_level_object_set_position((LevelObject *)*(undefined4 *)(param_1 + 0x70),iStack_24,uStack_20,
+                                      local_1c);
       FUN_001201cc(*(undefined4 *)(param_1 + 0x70),1);
       animations_play((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),*(undefined4 *)(param_1 + 0x58),
                    0);
@@ -9228,7 +9231,8 @@ int FUN_0010f058(int param_1,int param_2)
       level_object_get_position((uint32 *)&iStack_24,(LevelObject *)*(undefined4 *)(param_1 + 0x20));
       uVar2 = float_add(*(undefined4 *)(param_1 + 0x27c),0x3f000000);
       local_1c = float_add(uVar2,local_1c);
-      thunk_FUN_0011fd90(*(undefined4 *)(param_1 + 0x70),iStack_24,uStack_20,local_1c);
+      thunk_level_object_set_position((LevelObject *)*(undefined4 *)(param_1 + 0x70),iStack_24,uStack_20,
+                                      local_1c);
       FUN_001201cc(*(undefined4 *)(param_1 + 0x70),1);
       animations_play((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),*(undefined4 *)(param_1 + 0x58),
                    0);
@@ -9719,7 +9723,7 @@ void FUN_0010fbf4(int *param_1,uint param_2,uint param_3,uint param_4,uint param
     uVar10 = bVar14 || iVar5 == 0;
     uVar11 = 1;
     if (!bVar14 && iVar5 != 0) {
-      thunk_FUN_0011fd90(iVar5,local_30,local_2c,local_28);
+      thunk_level_object_set_position((LevelObject *)iVar5,local_30,local_2c,local_28);
       float_compare_less(*(uint *)(iVar3 + iVar9 * 0x14),0);
       if (!(bool)uVar11) {
         *(uint *)(iVar3 + iVar9 * 0x14) = *(uint *)(iVar3 + iVar9 * 0x14) ^ 0x80000000;
@@ -10218,7 +10222,7 @@ int32 script_run(int32 context,int32 count,ScriptCommand **commands)
    for an If (0x10: the progress flags of its condition, "!" negating one, joined by "||" and "&&" from
    left to right) and an IfVar (0x50: two variables or numbers compared), which return whether it holds.
    The binary's cases share some calls (screen_set_soft_key at 0x00111948, sound_set_play at 0x00111df8,
-   thunk_FUN_0011fd90 at 0x001121cc, FUN_0011f8e0 at 0x00111f68 and helper_free at 0x001116c8): each is
+   thunk_level_object_set_position at 0x001121cc, FUN_0011f8e0 at 0x00111f68 and helper_free at 0x001116c8): each is
    made once, after the switch (or the inner one), from what the case left in the locals softKey ...
    words. The UI the commands drive (KHApp.hud, `hud`; its struct Hud has only the "loading" text so
    far) is mostly read through offsets. */
@@ -11054,7 +11058,7 @@ int32 script_command_run(ScriptCommand *command)
   if (sound != (SoundSet *)0x0)   /* 0x00111df8 */
     sound_set_play(sound,soundId);
   if (moveObject != 0)   /* 0x001121cc */
-    thunk_FUN_0011fd90((int)command->object,position[0],position[1],position[2]);
+    thunk_level_object_set_position((LevelObject *)command->object,position[0],position[1],position[2]);
   if (words != (char **)0x0)   /* 0x001116c8 */
     helper_free(words);
   return result;
@@ -11078,7 +11082,7 @@ void kh_OnAppStop(KHApp *pMe)
     screen_stack_destroy(pMe->screens,1);
     pMe->screens = (void *)0x0;
   }
-  FUN_0012056c(pMe,1);
+  app_pause((KHApp *)pMe,1);
   if (pMe->animations != (void *)0x0) {
     animations_destroy(pMe->animations,1);
     pMe->animations = (void *)0x0;
@@ -11447,7 +11451,7 @@ void FUN_00113030(int param_1,undefined4 param_2,uint param_3,uint param_4,undef
     level_object_get_position((uint32 *)&local_20,(LevelObject *)*(int *)(*(int *)(*(int *)(param_1 + 0x120) + 4) + 4));
     FUN_001201cc(*(int *)(param_1 + 0x11c),1);
     *(undefined4 *)(*(int *)(param_1 + 0x11c) + 0x34) = 1;
-    thunk_FUN_0011fd90(*(int *)(param_1 + 0x11c),local_20,local_1c,uStack_18);
+    thunk_level_object_set_position((LevelObject *)*(int *)(param_1 + 0x11c),local_20,local_1c,uStack_18);
     uVar5 = direction_to(((KHApp *)*(int *)(param_1 + 0x84))->context,local_20,local_1c,param_3,
                          param_4);
     motion_entity_set_heading((MotionEntity *)*(int *)(param_1 + 0x11c),uVar5);
@@ -15822,7 +15826,8 @@ undefined8 FUN_0011abc4(int param_1,int param_2)
         uVar5 = float_add(uVar5,*(uint *)(param_1 + 0x194));
         uVar1 = float_multiply(*(uint *)(param_1 + 0xb4),uVar1);
         uVar1 = float_add(uVar1,*(uint *)(param_1 + 400));
-        FUN_0011fd90(*(int *)(param_1 + 0x20),uVar1,uVar5,*(undefined4 *)(param_1 + 0x198));
+        level_object_set_position((LevelObject *)*(int *)(param_1 + 0x20),uVar1,uVar5,
+                                  *(undefined4 *)(param_1 + 0x198));
       }
       goto LAB_0011adac;
     }
@@ -16898,7 +16903,7 @@ uint64 enemy_roam(Enemy *enemy,int32 now,uint32 walkRange)
         elapsed = int_to_float((int32)elapsed);
         y = float_add(float_multiply(elapsed,enemy->walk[1]),enemy->walkStart[1]);
         x = float_add(float_multiply(elapsed,enemy->walk[0]),enemy->walkStart[0]);
-        thunk_FUN_0011fd90(enemy->field_28,x,y,z);
+        thunk_level_object_set_position((LevelObject *)enemy->field_28,x,y,z);
       }
       else
         enemy->field_84 = INTEGER_3003;     /* the walk is over */
@@ -17004,7 +17009,7 @@ void FUN_0011c708(int param_1,int param_2,int param_3)
     FUN_0011316c(iVar1,local_1c,local_18,local_14,0,2,2,1,0,0xffffffff,uVar2);
     return;
   }
-  thunk_FUN_0011fd90(*(int *)(param_2 + 4),local_1c,local_18,local_14);
+  thunk_level_object_set_position((LevelObject *)*(int *)(param_2 + 4),local_1c,local_18,local_14);
   return;
 }
 
@@ -17066,7 +17071,7 @@ bool FUN_0011c860(int param_1,int param_2,undefined4 param_3)
         *(undefined4 *)(param_1 + 0x9c) = 0xfa1;
       }
       bVar7 = !(bool)uVar9;
-      thunk_FUN_0011fd90(*(undefined4 *)(param_1 + 0x28),uVar1,uVar2,local_28);
+      thunk_level_object_set_position((LevelObject *)*(undefined4 *)(param_1 + 0x28),uVar1,uVar2,local_28);
       uVar1 = direction_to(((KHApp *)*(int *)(param_1 + 0x74))->context,
                            ((Enemy *)param_1)->playerPoint[0],
                            ((Enemy *)param_1)->playerPoint[1],uVar1,uVar2);
@@ -17781,7 +17786,7 @@ void FUN_0011d6cc(int param_1,int param_2)
       uVar3 = float_add(uVar3,*(uint *)(param_1 + 600));
       uVar9 = float_multiply(uVar9,*(uint *)(param_1 + 0x24c));
       uVar9 = float_add(uVar9,*(uint *)(param_1 + 0x25c));
-      thunk_FUN_0011fd90(*(int *)(param_1 + 0x20),uVar2,uVar3,uVar9);
+      thunk_level_object_set_position((LevelObject *)*(int *)(param_1 + 0x20),uVar2,uVar3,uVar9);
       *(int *)(param_1 + 0x268) = param_2;
     }
     else {
@@ -17961,7 +17966,8 @@ void FUN_0011dedc(int param_1)
   if (*(int *)(param_1 + 0x278) == 0) {
     return;
   }
-  thunk_FUN_0011fd90(*(int *)(param_1 + 0x28),*(undefined4 *)(param_1 + 0x30),*(undefined4 *)(param_1 + 0x34),
+  thunk_level_object_set_position((LevelObject *)*(int *)(param_1 + 0x28),*(undefined4 *)(param_1 + 0x30),
+                                  *(undefined4 *)(param_1 + 0x34),
                      *(undefined4 *)(param_1 + 0x38));
   return;
 }
@@ -18057,7 +18063,7 @@ void FUN_0011e07c(int param_1)
   undefined4 param_4;
   /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
      leftover (no caller sets it); Ghidra listed it as input */
-  FUN_0011fd90(param_1,0,0,0 /* not arguments, value leftovers: param_4 */);
+  level_object_set_position((LevelObject *)param_1,0,0,0 /* not arguments, value leftovers: param_4 */);
   motion_entity_set_pitch((MotionEntity *)param_1,0);
   motion_entity_set_heading((MotionEntity *)param_1,0);
   return;
@@ -18070,7 +18076,7 @@ void FUN_0011e0b4(int param_1)
   undefined4 param_4;
   /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
      leftover (no caller sets it); Ghidra listed it as input */
-  FUN_0011fd90(param_1,0,0,0 /* not arguments, value leftovers: param_4 */);
+  level_object_set_position((LevelObject *)param_1,0,0,0 /* not arguments, value leftovers: param_4 */);
   motion_entity_set_pitch((MotionEntity *)param_1,0);
   motion_entity_set_heading((MotionEntity *)param_1,0);
   ((Character *)param_1)->carried = (LevelObject *)0x0;
@@ -18944,8 +18950,8 @@ void FUN_0011f7d4(int param_1,int param_2)
   }
   level_object_get_position((uint32 *)&local_1c,(LevelObject *)iVar3);
   level_object_get_position((uint32 *)&local_28,(LevelObject *)uVar2);
-  thunk_FUN_0011fd90(iVar3,local_28,uStack_24,uStack_20);
-  thunk_FUN_0011fd90(uVar2,local_1c,uStack_18,uStack_14);
+  thunk_level_object_set_position((LevelObject *)iVar3,local_28,uStack_24,uStack_20);
+  thunk_level_object_set_position((LevelObject *)uVar2,local_1c,uStack_18,uStack_14);
   local_2c = motion_entity_get_heading((MotionEntity *)iVar3);
   uVar1 = motion_entity_get_heading((MotionEntity *)uVar2);
   local_2c = float_reverse_subtract(uVar1,local_2c);
@@ -19090,7 +19096,7 @@ LAB_0011fa40:
         uVar3 = level_object_get_height((LevelObject *)param_1);
         local_20 = float_reverse_subtract(uVar3,local_38);
       }
-      thunk_FUN_0011fd90(param_1,local_28,local_24,local_20);
+      thunk_level_object_set_position((LevelObject *)param_1,local_28,local_24,local_20);
     }
   }
   else {
@@ -19163,9 +19169,11 @@ void level_object_set_picking(LevelObject *object,int32 enable)
    while start <= t < end) and its sequence time at worldTime to `position` (as a float; JSR-184 1.1,
    AnimationController.setPosition); -1 instead makes the interval the 1 ms before worldTime, with sequence
    time -1.0: the controller is then inactive from worldTime on, so its tracks no longer update their
-   properties (JSR-184 1.1, Object3D.animate) and the animation stops. Returns the controller's
-   SetPosition result (the binary tail-jumps to it, 0x0011fd58 / 0x0011fd84); Ghidra had declared it
-   void. Ghidra dropped the second argument of SetActiveInterval in the -1 case (r2, worldTime). */
+   properties (JSR-184 1.1, Object3D.animate) and the animation stops. Returns the controller's SetPosition
+   result (the binary tail-jumps to it, 0x0011fd58 / 0x0011fd84); Ghidra had declared it void. Ghidra
+   dropped the second argument of SetActiveInterval in the -1 case (r2, worldTime). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
+   */
 int32 animations_set_position(Animations *animations,int32 index,int32 position)
 
 {
@@ -19186,32 +19194,32 @@ int32 animations_set_position(Animations *animations,int32 index,int32 position)
                    (animations->controllers[index],int_to_float(position),animations->worldTime);
 }
 
-/* ==== 0x0011FD8C  (file offset 0x1FD8C)  thunk_FUN_0011fd90 ========================================== */
-void thunk_FUN_0011fd90(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x0011FD8C  (file offset 0x1FD8C)  thunk_level_object_set_position ============================= */
+/* GUESS: name. The binary's `b 0x0011fd90`: level_object_set_position, its result returned. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
+   the same. */
+int32 thunk_level_object_set_position(LevelObject *object,uint32 x,uint32 y,uint32 z)
 
 {
-  FUN_0011fd90(param_1,param_2,param_3,param_4);
-  return;
+  return level_object_set_position(object,x,y,z);
 }
 
-/* ==== 0x0011FD90  (file offset 0x1FD90)  FUN_0011fd90 ================================================ */
-void FUN_0011fd90(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x0011FD90  (file offset 0x1FD90)  level_object_set_position =================================== */
+/* GUESS: name. Moves a level object to (x, y, z) (floats, their bits): its position is set and handed to
+   its node (slot +0x4c, JSR-184 1.1, Transformable.setTranslation; the binary's tail jump at 0x0011fdb8,
+   so its result is returned). Without a node nothing is set, and r0 is left as the object. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
+   the same. */
+int32 level_object_set_position(LevelObject *object,uint32 x,uint32 y,uint32 z)
 
 {
-  int *piVar1;
-  
-  piVar1 = *(int **)(param_1 + 8);
-  if (piVar1 == (int *)0x0) {
-    return;
-  }
-  *(undefined4 *)(param_1 + 0x68) = param_2;
-  *(undefined4 *)(param_1 + 0x6c) = param_3;
-  *(undefined4 *)(param_1 + 0x70) = param_4;
-                    /* WARNING: Could not recover jumptable at 0x0011fdb8. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*((const SwerveTransformableVtbl *)((ISwerveObject *)piVar1)->pvt)->SetTranslation)
-      ((ISwerveObject *)piVar1,(void *)(param_1 + 0x68));
-  return;
+  if (object->node == (ISwerveObject *)0x0)
+    return (int32)object;
+  object->position[0] = x;
+  object->position[1] = y;
+  object->position[2] = z;
+  return (*((const SwerveTransformableVtbl *)object->node->pvt)->SetTranslation)
+           (object->node,object->position);
 }
 
 /* ==== 0x0011FDBC  (file offset 0x1FDBC)  animations_set_priority ===================================== */
@@ -19434,7 +19442,8 @@ void FUN_001201cc(int param_1,undefined4 param_2)
 /* ==== 0x00120244  (file offset 0x20244)  motion_entity_set_pitch ===================================== */
 /* GUESS: name. Sets the pitch (a float, its bits, in degrees), wrapped into -180..180, and hands it to
    pitchNode (slot +0x5c, JSR-184 1.1, Transformable.setOrientation; the binary tail-jumps to it,
-   0x00120288). Nothing without a pitchNode. */
+   0x00120288). Nothing without a pitchNode. Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
 void motion_entity_set_pitch(MotionEntity *entity,uint32 pitch)
 
 {
@@ -19451,7 +19460,8 @@ void motion_entity_set_pitch(MotionEntity *entity,uint32 pitch)
    the scene node (slot +0x5c, JSR-184 1.1, Transformable.setOrientation; the binary tail-jumps to it,
    0x001202c8). Unlike motion_entity_set_pitch there is no check for the node. Used by the script's setYRot
    for anything but the camera (camera_set_yaw is the camera's), and by 10 other call sites (GUESS: to face
-   a point or another object). */
+   a point or another object). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases with the others of its round, the same. */
 void motion_entity_set_heading(MotionEntity *entity,uint32 heading)
 
 {
@@ -19620,20 +19630,19 @@ char * string_replace(AppContext *context,const char *text,char **slot)
 }
 
 
-/* ==== 0x0012056C  (file offset 0x2056C)  FUN_0012056c ================================================ */
-void FUN_0012056c(int param_1,int param_2)
+/* ==== 0x0012056C  (file offset 0x2056C)  app_pause =================================================== */
+/* GUESS: name. Marks the game paused (KHApp.field_cc = 5; screen_stack_close_top resumes on it) and, with
+   `cancelTimer`, cancels the app's 0x28 ms tick (ISHELL_CancelTimer of FUN_001242b4; the binary's tail
+   jump at 0x00120590, so its result is returned). kh_HandleEvent passes 1 on EVT_APP_SUSPEND, game_pause
+   0. Without the cancel r0 is left as 5. Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
+int32 app_pause(KHApp *app,int32 cancelTimer)
 
 {
-  *(undefined4 *)(param_1 + 0xcc) = 5;
-  if (param_2 == 0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x00120590. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  /* Ghidra had dropped an argument; restored from the disassembly (r2 = param_1, 0x00120590) */
-  (*((IShell *)*(int **)(param_1 + 0xc))->pvt->CancelTimer)
-      ((IShell *)*(int **)(param_1 + 0xc),(PFNNOTIFY)((int32)FUN_001242b4),(void *)param_1);
-  return;
+  app->field_cc = 5;
+  if (cancelTimer == 0)
+    return 5;
+  return (*app->a.m_pIShell->pvt->CancelTimer)(app->a.m_pIShell,(PFNNOTIFY)((int32)FUN_001242b4),app);
 }
 
 /* ==== 0x0012059C  (file offset 0x2059C)  FUN_0012059c ================================================ */
@@ -19679,7 +19688,8 @@ bool FUN_0012059c(int param_1,int param_2)
       sound_set_play((SoundSet *)iVar1,2);
     }
     local_14 = float_add(local_14,*(undefined4 *)(param_1 + 0x27c));
-    thunk_FUN_0011fd90(*(undefined4 *)(param_1 + 0x6c),iStack_1c,uStack_18,local_14);
+    thunk_level_object_set_position((LevelObject *)*(undefined4 *)(param_1 + 0x6c),iStack_1c,uStack_18,
+                                    local_14);
     FUN_001201cc(*(undefined4 *)(param_1 + 0x6c),1);
     animations_play((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),*(undefined4 *)(param_1 + 0x58),0)
     ;
@@ -21181,7 +21191,7 @@ void camera_update(Camera *camera,int32 now,int32 elapsed)
     camera_avoid_walls(camera,entity->position,point);
   else
     camera->skipCollision = 0;
-  thunk_FUN_0011fd90((int)camera,point[0],point[1],point[2]);
+  thunk_level_object_set_position((LevelObject *)camera,point[0],point[1],point[2]);
   turn = direction_to(entity->app->context,camera->focus[0],camera->focus[1],point[0],
                       point[1]);
   turn = float_subtract(float_add(turn,FLOAT_180),entity->heading);
@@ -21419,7 +21429,8 @@ void FUN_0012312c(int param_1,int param_2,int param_3)
     *(undefined4 *)(param_1 + 0x1bc) = *(undefined4 *)(param_1 + 0x70);
   }
 LAB_001234d4:
-  thunk_FUN_0011fd90(param_1,*(undefined4 *)(param_1 + 0x68),*(undefined4 *)(param_1 + 0x6c),
+  thunk_level_object_set_position((LevelObject *)param_1,*(undefined4 *)(param_1 + 0x68),
+                                  *(undefined4 *)(param_1 + 0x6c),
                      *(undefined4 *)(param_1 + 0x70));
 LAB_001234e4:
   uVar8 = *(int *)(param_1 + 0x154) == 0;
@@ -21501,7 +21512,8 @@ void FUN_00123588(int param_1,int param_2,int param_3)
       local_28 = float_subtract(*(uint *)(param_1 + 0x68),*(uint *)(param_1 + 0x32c));
       local_24 = (code *)float_subtract(*(uint *)(param_1 + 0x6c),*(uint *)(param_1 + 0x330));
       local_20 = float_subtract(*(uint *)(param_1 + 0x70),*(uint *)(param_1 + 0x334));
-      thunk_FUN_0011fd90(param_1,*(undefined4 *)(param_1 + 0x32c),*(undefined4 *)(param_1 + 0x330),
+      thunk_level_object_set_position((LevelObject *)param_1,*(undefined4 *)(param_1 + 0x32c),
+                                      *(undefined4 *)(param_1 + 0x330),
                          *(undefined4 *)(param_1 + 0x334));
       motion_entity_block_move(param_1,&local_28);
       motion_entity_move_by((MotionEntity *)param_1,local_28,local_24,local_20,0);
@@ -21558,7 +21570,8 @@ void FUN_00123588(int param_1,int param_2,int param_3)
   if (((Character *)param_1)->carried != (LevelObject *)0x0) {
     node_get_world_position((uint32 *)&local_40,(AppContext *)((KHApp *)*(int *)(param_1 + 0x84))->context,
                             (ISwerveObject *)*(int **)(param_1 + 0x1e0));
-    thunk_FUN_0011fd90((int)((Character *)param_1)->carried,local_40,local_3c,local_38);
+    thunk_level_object_set_position((LevelObject *)((Character *)param_1)->carried,local_40,local_3c,
+                                    local_38);
     piVar3 = (int *)((Character *)param_1)->carried->node;
     pcVar7 = (code *)((const SwerveTransformableVtbl *)((ISwerveObject *)piVar3)->pvt)->SetOrientation;
     (*pcVar7)(piVar3,param_1 + 0x140);
@@ -21581,7 +21594,7 @@ void FUN_00123588(int param_1,int param_2,int param_3)
       local_38 = float_subtract(uVar2,local_38);
     }
     pcVar7 = local_3c;
-    thunk_FUN_0011fd90(iVar9,local_40,local_3c,local_38);
+    thunk_level_object_set_position((LevelObject *)iVar9,local_40,local_3c,local_38);
     uVar2 = motion_entity_get_heading((MotionEntity *)param_1);
     if (*(int *)(param_1 + 0x270) != 0) {
       uVar2 = uVar2 ^ 0x80000000;
@@ -21696,7 +21709,8 @@ LAB_00123b40:
             (iVar11 = param_1 + iVar10 * 4, *(int *)(iVar11 + 0x234) != 0)) && (iVar9 == 0)) {
           level_object_get_position((uint32 *)&local_40,(LevelObject *)iVar6);
           FUN_001201cc(*(int *)(iVar11 + 0x234),1);
-          thunk_FUN_0011fd90(*(int *)(iVar11 + 0x234),local_40,local_3c,local_38);
+          thunk_level_object_set_position((LevelObject *)*(int *)(iVar11 + 0x234),local_40,local_3c,
+                                          local_38);
           iVar9 = *(int *)(param_1 + 0x23c);
           uVar2 = *(uint *)(*(int *)(*(int *)(param_1 + 0x84) + 0xa8) + 0x530);
           if (iVar9 == 0) {
