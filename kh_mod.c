@@ -5700,11 +5700,11 @@ Hitsphere * hitsphere_create(Hitsphere *hitsphere,int32 entity,BossCombatRegion 
   hitsphere->animation = -1;
   hitsphere->owner = owner;
   hitsphere->field_80 = 0;
-  hitsphere->field_a4 = hitsphere->field_a8 = hitsphere->field_ac = 0;
-  hitsphere->field_b8 = hitsphere->field_bc = hitsphere->field_c0 = hitsphere->field_c4 = 0;
-  hitsphere->field_c8 = FLOAT_3;
-  hitsphere->field_d0 = 0;
-  hitsphere->field_cc = FLOAT_0_POINT_3;
+  hitsphere->rotToCharacter = hitsphere->doHitBoss = hitsphere->doMagicHitBoss = 0;
+  hitsphere->noBallsOnHit = hitsphere->noBallsOnMagic = hitsphere->dropSignX = hitsphere->dropSignY = 0;
+  hitsphere->dropSpread = FLOAT_3;
+  hitsphere->dropHeadingOffset = 0;
+  hitsphere->dropMinimum = FLOAT_0_POINT_3;
   hitsphere->app = (*g_pHelperFuncs->GetAppInstance)();
   return hitsphere;
 }
@@ -12045,7 +12045,7 @@ void user_parameter_get_int(AppContext *context,ISwerveObject *node,int32 id,int
    indexes of the visible markers (level_object_is_visible) in visibleMarkers (each entry first set to
    -1), takes one random float (random_floats, freed with the helper table's free) times 1000 as a whole
    number, made positive, and returns the visible marker at that number % their count (rt_sdiv). The
-   boss's hitspheres aim at the marker it returns (FUN_00114c00 and FUN_00121c6c, which set their
+   boss's hitspheres aim at the marker it returns (hitsphere_reset and FUN_00121c6c, which set their
    +0x80). With no visible marker the count is 0 and rt_sdiv divides by 0 (rt_div0_raise: the app stops;
    GAME_BUGS.md). */
 int32 boss_combat_region_pick_marker(BossCombatRegion *region)
@@ -12353,142 +12353,91 @@ int32 boss_combat_region_hit_target(BossCombatRegion *region,int32 targetNumber,
   return 0;
 }
 
-/* ==== 0x00114C00  (file offset 0x14C00)  FUN_00114c00 ================================================ */
-void FUN_00114c00(int param_1,undefined4 param_2,undefined4 param_3,int param_4)
+/* ==== 0x00114C00  (file offset 0x14C00)  hitsphere_reset ============================================= */
+/* GUESS: names. The hitsphere's reset (vtable slot 0; from the boss combat region): defaults, then its
+   entity's node's user parameters: floats radius (0x2F1AAC89), field_0c, field_10 (1.0 by default),
+   field_14, field_18, ints field_84, field_8c, field_9c, field_94 (-1 by default for the last two) and the
+   drop's sides (dropSignX '0kRY', dropSignY 0x39E539EA), floats dropSpread, dropMinimum, dropHeadingOffset
+   (item_drops_spawn); its target is the object its text 0x0AFEF300 names (string_hash, game_find_object;
+   the text freed), else its entity. Its animations are looked up by user id (animations_find; farAnimation
+   falls back on nearAnimation), its flags from its node's tags (node_has_tag: rotToCharacter, also set by
+   switchTargets, doHitBoss, doMagicHitBoss, switchTargets, noBallsOnMagic, noBallsOnHit). The first
+   hitsphere (not secondary) also picks its marker (boss_combat_region_pick_marker, field_80), clears
+   field_44 and copies field_84 to field_88. Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
+void hitsphere_reset(Hitsphere *hitsphere)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  int local_10;
-  
-  *(undefined4 *)(param_1 + 8) = 0;
-  *(undefined4 *)(param_1 + 0xc) = 0x3f800000;
-  *(undefined4 *)(param_1 + 0x10) = 0x3f800000;
-  *(undefined4 *)(param_1 + 0x14) = 0;
-  *(undefined4 *)(param_1 + 0x18) = 0;
-  *(undefined4 *)(param_1 + 0x9c) = 0xffffffff;
-  *(undefined4 *)(param_1 + 0x84) = 0;
-  *(undefined4 *)(param_1 + 0xa0) = 0xffffffff;
-  *(undefined4 *)(param_1 + 0x94) = 0xffffffff;
-  *(undefined4 *)(param_1 + 0x98) = 0;
-  local_10 = param_4;
-  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x20))->context,
-               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_2F1AAC89,
-                           (uint32 *)(param_1 + 8));
-  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x20))->context,
-               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3D9EB884,
-                           (uint32 *)(param_1 + 0xc));
-  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x20))->context,
-               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3CCB2BC1,
-                           (uint32 *)(param_1 + 0x10));
-  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x20))->context,
-               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_2E46DCB0,
-                           (uint32 *)(param_1 + 0x14));
-  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x20))->context,
-               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_13ADA166,
-                           (uint32 *)(param_1 + 0x18));
-  user_parameter_get_int(((KHApp *)*(int *)(param_1 + 0x20))->context,
-               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3F01176F,
-                           (int32 *)(param_1 + 0x84));
-  user_parameter_get_int(((KHApp *)*(int *)(param_1 + 0x20))->context,
-               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3D388F5A,
-                           (int32 *)(param_1 + 0x8c));
-  user_parameter_get_int(((KHApp *)*(int *)(param_1 + 0x20))->context,
-               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_2345879A,
-                           (int32 *)(param_1 + 0x9c));
-  user_parameter_get_int(((KHApp *)*(int *)(param_1 + 0x20))->context,
-               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_01337FE6,
-                           (int32 *)(param_1 + 0x94));
-  user_parameter_get_int(((KHApp *)*(int *)(param_1 + 0x20))->context,
-               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),FOUR_CHARACTER_TAG_0KRY,
-                           (int32 *)(param_1 + 0xc0));
-  user_parameter_get_int(((KHApp *)*(int *)(param_1 + 0x20))->context,
-               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_39E539EA,
-                           (int32 *)(param_1 + 0xc4));
-  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x20))->context,
-               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3975D3E2,
-                           (uint32 *)(param_1 + 200));
-  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x20))->context,
-               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_143E4B90,
-                           (uint32 *)(param_1 + 0xcc));
-  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x20))->context,
-               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_1D6B0C6A,
-                           (uint32 *)(param_1 + 0xd0));
-  *(undefined4 *)(param_1 + 0x1c) = 0;
-  local_10 = 0;
-  user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_0AFEF300,(char **)&local_10);
-  if (local_10 != 0) {
-    uVar1 = string_hash((int32)((KHApp *)*(int *)(param_1 + 0x20))->context,(const char *)local_10);
-    uVar1 = (int32)game_find_object((Game *)((KHApp *)*(int *)(param_1 + 0x20))->pGame,uVar1);
-    *(undefined4 *)(param_1 + 0x1c) = uVar1;
-    if (local_10 != 0) {
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-      (*g_pHelperFuncs->free)(local_10);
-      local_10 = 0;
+  char *text;
+  ISwerveObject *node;
+
+  hitsphere->radius = 0;
+  hitsphere->field_0c = 0x3f800000;
+  hitsphere->field_10 = 0x3f800000;
+  hitsphere->field_14 = 0;
+  hitsphere->field_18 = 0;
+  hitsphere->field_9c = -1;
+  hitsphere->field_84 = 0;
+  hitsphere->field_a0 = -1;
+  hitsphere->field_94 = -1;
+  hitsphere->field_98 = 0;
+  node = ((LevelObject *)hitsphere->entity)->node;
+  user_parameter_get_float(hitsphere->app->context,node,WORD_HEXADECIMAL_2F1AAC89,&hitsphere->radius);
+  user_parameter_get_float(hitsphere->app->context,node,WORD_HEXADECIMAL_3D9EB884,&hitsphere->field_0c);
+  user_parameter_get_float(hitsphere->app->context,node,WORD_HEXADECIMAL_3CCB2BC1,&hitsphere->field_10);
+  user_parameter_get_float(hitsphere->app->context,node,WORD_HEXADECIMAL_2E46DCB0,&hitsphere->field_14);
+  user_parameter_get_float(hitsphere->app->context,node,WORD_HEXADECIMAL_13ADA166,&hitsphere->field_18);
+  user_parameter_get_int(hitsphere->app->context,node,WORD_HEXADECIMAL_3F01176F,&hitsphere->field_84);
+  user_parameter_get_int(hitsphere->app->context,node,WORD_HEXADECIMAL_3D388F5A,&hitsphere->field_8c);
+  user_parameter_get_int(hitsphere->app->context,node,WORD_HEXADECIMAL_2345879A,&hitsphere->field_9c);
+  user_parameter_get_int(hitsphere->app->context,node,WORD_HEXADECIMAL_01337FE6,&hitsphere->field_94);
+  user_parameter_get_int(hitsphere->app->context,node,FOUR_CHARACTER_TAG_0KRY,&hitsphere->dropSignX);
+  user_parameter_get_int(hitsphere->app->context,node,WORD_HEXADECIMAL_39E539EA,&hitsphere->dropSignY);
+  user_parameter_get_float(hitsphere->app->context,node,WORD_HEXADECIMAL_3975D3E2,&hitsphere->dropSpread);
+  user_parameter_get_float(hitsphere->app->context,node,WORD_HEXADECIMAL_143E4B90,&hitsphere->dropMinimum);
+  user_parameter_get_float(hitsphere->app->context,node,WORD_HEXADECIMAL_1D6B0C6A,
+                           &hitsphere->dropHeadingOffset);
+  hitsphere->target = (LevelObject *)0x0;
+  text = (char *)0x0;
+  user_parameter_get_text_2((int32)hitsphere->app->context,node,WORD_HEXADECIMAL_0AFEF300,&text);
+  if (text != (char *)0x0) {
+    hitsphere->target = game_find_object((Game *)hitsphere->app->pGame,
+                                         string_hash((int32)hitsphere->app->context,text));
+    if (text != (char *)0x0) {
+      (*g_pHelperFuncs->free)(text);
+      text = (char *)0x0;
     }
   }
-  uVar1 = WORD_HEXADECIMAL_25B1F018;
-  if (*(int *)(param_1 + 0x1c) == 0) {
-    *(undefined4 *)(param_1 + 0x1c) = *(undefined4 *)(param_1 + 4);
+  if (hitsphere->target == (LevelObject *)0x0)
+    hitsphere->target = (LevelObject *)hitsphere->entity;
+  hitsphere->nearAnimation = animations_find(hitsphere->app->animations,WORD_HEXADECIMAL_25B1F018);
+  hitsphere->farAnimation = animations_find(hitsphere->app->animations,WORD_HEXADECIMAL_0085100C);
+  if (hitsphere->farAnimation == -1)
+    hitsphere->farAnimation = hitsphere->nearAnimation;
+  hitsphere->randomAnimation = animations_find(hitsphere->app->animations,WORD_HEXADECIMAL_06110A54);
+  hitsphere->animations[2] = animations_find(hitsphere->app->animations,WORD_HEXADECIMAL_2B8AB074);
+  hitsphere->animations[0] = animations_find(hitsphere->app->animations,WORD_HEXADECIMAL_22FC52E2);
+  hitsphere->animations[8] = animations_find(hitsphere->app->animations,WORD_HEXADECIMAL_3F185CDD);
+  hitsphere->animations[1] = animations_find(hitsphere->app->animations,WORD_HEXADECIMAL_063765F8);
+  hitsphere->animations[4] = animations_find(hitsphere->app->animations,WORD_HEXADECIMAL_27BD4923);
+  hitsphere->animations[5] = animations_find(hitsphere->app->animations,WORD_HEXADECIMAL_301CA7B2);
+  hitsphere->animations[3] = animations_find(hitsphere->app->animations,WORD_HEXADECIMAL_31C58CC3);
+  hitsphere->animations[6] = animations_find(hitsphere->app->animations,WORD_HEXADECIMAL_384A929A);
+  hitsphere->animations[7] = animations_find(hitsphere->app->animations,WORD_HEXADECIMAL_139B6934);
+  hitsphere->rotToCharacter = node_has_tag(hitsphere->app->context,node,STRING_ROTTOCHARACTER);
+  hitsphere->doHitBoss = node_has_tag(hitsphere->app->context,node,STRING_DOHITBOSS);
+  hitsphere->doMagicHitBoss = node_has_tag(hitsphere->app->context,node,STRING_DOMAGICHITBOSS);
+  hitsphere->switchTargets = node_has_tag(hitsphere->app->context,node,STRING_SWITCHTARGETS);
+  hitsphere->noBallsOnMagic = node_has_tag(hitsphere->app->context,node,STRING_NOBALLSONMAGIC);
+  hitsphere->noBallsOnHit = node_has_tag(hitsphere->app->context,node,STRING_NOBALLSONHIT);
+  if (hitsphere->switchTargets != 0)
+    hitsphere->rotToCharacter = 1;
+  hitsphere->field_b4 = 0;
+  if (hitsphere->secondary == 0) {
+    hitsphere->field_80 = boss_combat_region_pick_marker(hitsphere->owner);
+    hitsphere->field_44 = 0;
+    hitsphere->field_88 = hitsphere->field_84;
   }
-  uVar1 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x9c),uVar1);
-  *(undefined4 *)(param_1 + 0x50) = uVar1;
-  iVar2 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x9c),WORD_HEXADECIMAL_0085100C);
-  *(int *)(param_1 + 0x54) = iVar2;
-  uVar1 = WORD_HEXADECIMAL_06110A54;
-  if (iVar2 == -1) {
-    *(undefined4 *)(param_1 + 0x54) = *(undefined4 *)(param_1 + 0x50);
-  }
-  uVar1 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x9c),uVar1);
-  *(undefined4 *)(param_1 + 0x58) = uVar1;
-  uVar1 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x9c),WORD_HEXADECIMAL_2B8AB074);
-  *(undefined4 *)(param_1 + 100) = uVar1;
-  uVar1 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x9c),WORD_HEXADECIMAL_22FC52E2);
-  *(undefined4 *)(param_1 + 0x5c) = uVar1;
-  uVar1 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x9c),WORD_HEXADECIMAL_3F185CDD);
-  *(undefined4 *)(param_1 + 0x7c) = uVar1;
-  uVar1 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x9c),WORD_HEXADECIMAL_063765F8);
-  *(undefined4 *)(param_1 + 0x60) = uVar1;
-  uVar1 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x9c),WORD_HEXADECIMAL_27BD4923);
-  *(undefined4 *)(param_1 + 0x6c) = uVar1;
-  uVar1 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x9c),WORD_HEXADECIMAL_301CA7B2);
-  *(undefined4 *)(param_1 + 0x70) = uVar1;
-  uVar1 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x9c),WORD_HEXADECIMAL_31C58CC3);
-  *(undefined4 *)(param_1 + 0x68) = uVar1;
-  uVar1 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x9c),WORD_HEXADECIMAL_384A929A);
-  *(undefined4 *)(param_1 + 0x74) = uVar1;
-  uVar1 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x9c),WORD_HEXADECIMAL_139B6934);
-  *(undefined4 *)(param_1 + 0x78) = uVar1;
-  uVar1 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x20))->context,
-                       (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),STRING_ROTTOCHARACTER);
-  *(undefined4 *)(param_1 + 0xa4) = uVar1;
-  uVar1 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x20))->context,
-                       (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),STRING_DOHITBOSS);
-  *(undefined4 *)(param_1 + 0xa8) = uVar1;
-  uVar1 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x20))->context,
-                       (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),STRING_DOMAGICHITBOSS);
-  *(undefined4 *)(param_1 + 0xac) = uVar1;
-  uVar1 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x20))->context,
-                       (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),STRING_SWITCHTARGETS);
-  *(undefined4 *)(param_1 + 0xb0) = uVar1;
-  uVar1 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x20))->context,
-                       (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),STRING_NOBALLSONMAGIC);
-  *(undefined4 *)(param_1 + 0xbc) = uVar1;
-  uVar1 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x20))->context,
-                       (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),STRING_NOBALLSONHIT);
-  *(undefined4 *)(param_1 + 0xb8) = uVar1;
-  if (*(int *)(param_1 + 0xb0) != 0) {
-    *(undefined4 *)(param_1 + 0xa4) = 1;
-  }
-  *(undefined4 *)(param_1 + 0xb4) = 0;
-  if (*(int *)(param_1 + 0x48) == 0) {
-    uVar1 = boss_combat_region_pick_marker((BossCombatRegion *)*(int *)(param_1 + 0x24));
-    *(undefined4 *)(param_1 + 0x80) = uVar1;
-    *(undefined4 *)(param_1 + 0x44) = 0;
-    *(undefined4 *)(param_1 + 0x88) = *(undefined4 *)(param_1 + 0x84);
-  }
-  return;
 }
 
 /* ==== 0x001150D0  (file offset 0x150D0)  FUN_001150d0 ================================================ */

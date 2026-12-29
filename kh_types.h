@@ -1571,7 +1571,7 @@ struct BossCombatRegion;
 
 /* The hitsphere class's vtable (VTABLE_00101650 in kh_mod.h; GUESS: names). */
 typedef struct HitsphereVtbl {
-    void   (*reset)(void *self); /* +0x00 slot 0, FUN_00114c00: reads its parameters from the node */
+    void   (*reset)(void *self); /* +0x00 slot 0, hitsphere_reset: reads its parameters from the node */
     void   (*update)(void *self,int32 now,int32 elapsed);                 /* +0x04 slot 1, FUN_00121c6c */
     void   (*takeHit)(void *self,uint32 damage,uint32 x,uint32 y,uint32 z,int32 playerState);
                                                                           /* +0x08 slot 2, FUN_0010f4d0 */
@@ -1582,10 +1582,14 @@ typedef struct Hitsphere {
                                      +8 take a hit (damage, x, y, z, player state) */
     int32    entity;                /* +0x04 the scene entity it follows */
     uint32 radius;                /* +0x08 a float (its bits); not set by hitsphere_create */
-    uint8  unknown_0c[0x08];
+    uint32 field_0c;              /* +0x0c a float (its bits); 1.0 by default, user parameter 0x3D9EB884
+                                     (hitsphere_reset) */
+    uint32 field_10;              /* +0x10 a float (its bits); 1.0 by default, user parameter 0x3CCB2BC1 */
     uint32 field_14;              /* +0x14 a float (its bits); the first hitsphere's is shown in the HUD
                                      (KHApp.hud targetHealth, targetMaximumHealth) */
-    uint8  unknown_18[0x08];
+    uint32 field_18;              /* +0x18 a float (its bits); user parameter 0x13ADA166 */
+    LevelObject *target;          /* +0x1c GUESS: name; the object its text parameter 0x0AFEF300
+                                     names, else its entity (hitsphere_reset) */
     struct KHApp *app;            /* +0x20 GetAppInstance() at creation */
     struct BossCombatRegion *owner; /* +0x24 */
     uint32   playerPoint[3];      /* +0x28 GUESS: name; floats (their bits): the point near the player it
@@ -1601,20 +1605,30 @@ typedef struct Hitsphere {
                                      within 5.0, -1 none */
     int32    farAnimation;          /* +0x54 GUESS: name; its animation for a farther player, -1 none */
     int32    randomAnimation;       /* +0x58 GUESS: name; played instead on half of the hits, -1 none */
-    uint8  unknown_5c[0x24];
+    int32    animations[9];         /* +0x5c more animations, by user id (hitsphere_reset): 0x22FC52E2,
+                                     0x063765F8, 0x2B8AB074, 0x31C58CC3, 0x27BD4923, 0x301CA7B2,
+                                     0x384A929A, 0x139B6934, 0x3F185CDD */
     int32    field_80;              /* +0x80 0 at creation */
-    uint8  unknown_84[0x20];
-    int32    field_a4;              /* +0xa4 0 at creation */
-    int32    field_a8;              /* +0xa8 0 at creation */
-    int32    field_ac;              /* +0xac 0 at creation */
-    uint8  unknown_b0[0x08];
-    int32    field_b8;              /* +0xb8 0 at creation */
-    int32    field_bc;              /* +0xbc 0 at creation */
-    int32    field_c0;              /* +0xc0 0 at creation */
-    int32    field_c4;              /* +0xc4 0 at creation */
-    uint32 field_c8;              /* +0xc8 a float (its bits), 3.0 at creation */
-    uint32 field_cc;              /* +0xcc a float (its bits), 0.3 at creation */
-    int32    field_d0;              /* +0xd0 0 at creation */
+    int32    field_84;              /* +0x84 user parameter 0x3F01176F (hitsphere_reset), 0 by default */
+    int32    field_88;              /* +0x88 the first hitsphere's field_84, copied at its reset */
+    int32    field_8c;              /* +0x8c user parameter 0x3D388F5A */
+    uint8  unknown_90[0x04];
+    int32    field_94;              /* +0x94 user parameter 0x01337FE6, -1 by default */
+    int32    field_98;              /* +0x98 0 at reset */
+    int32    field_9c;              /* +0x9c user parameter 0x2345879A, -1 by default */
+    int32    field_a0;              /* +0xa0 -1 at reset */
+    int32    rotToCharacter;        /* +0xa4 0 at creation; its node's tags (node_has_tag, */
+    int32    doHitBoss;             /* +0xa8 hitsphere_reset): "rotToCharacter" (or "switchTargets"), */
+    int32    doMagicHitBoss;        /* +0xac "doHitBoss", "doMagicHitBoss", */
+    int32    switchTargets;         /* +0xb0 "switchTargets" */
+    int32    field_b4;              /* +0xb4 0 at reset */
+    int32    noBallsOnHit;          /* +0xb8 "noBallsOnHit": no item drops on a hit */
+    int32    noBallsOnMagic;        /* +0xbc "noBallsOnMagic": none on a spell */
+    int32    dropSignX;             /* +0xc0 its item drops (item_drops_spawn): the sides (user */
+    int32    dropSignY;             /* +0xc4 parameters '0kRY', 0x39E539EA; 0 at creation), */
+    uint32 dropSpread;            /* +0xc8 floats (their bits): the spread (0x3975D3E2; 3.0), */
+    uint32 dropMinimum;           /* +0xcc the least offset (0x143E4B90; 0.3), */
+    uint32 dropHeadingOffset;     /* +0xd0 the heading offset (0x1D6B0C6A; 0) */
 } Hitsphere;                      /* 0xd4 bytes */
 
 typedef struct BossCombatRegion {

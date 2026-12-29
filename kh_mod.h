@@ -631,7 +631,7 @@ void FUN_0011498c(int param_1,uint param_2);
 void FUN_00114a1c(int param_1,undefined4 param_2);
 int32 combat_region_hit_enemies(CombatRegion *region,int32 targetNumber,uint32 damage,uint32 x,uint32 y,uint32 z,int32 playerState);   /* 0x00114A94 GUESS: names */
 int32 boss_combat_region_hit_target(BossCombatRegion *region,int32 targetNumber,uint32 damage,uint32 x,uint32 y,uint32 z,int32 playerState);   /* 0x00114B48 GUESS: name */
-void FUN_00114c00(int param_1,undefined4 param_2,undefined4 param_3,int param_4);
+void hitsphere_reset(Hitsphere *hitsphere);   /* 0x00114C00 GUESS: name, see kh_mod.c */
 void FUN_001150d0(int param_1,int *param_2);
 void script_command_parse(ScriptCommand *command,int32 owner,char *text);   /* 0x00115118 GUESS: name, see kh_mod.c */
 void enemy_setup_type(int param_1,undefined4 param_2);   /* 0x001174AC GUESS: name, see kh_mod.c */
@@ -2011,7 +2011,7 @@ static const uint32 SIGNAL_MESSAGE_TABLE[81] = {   /* 0x00128104 */
 /* ---- The relative vtables (0x00101650 - 0x00101743), as arrays of function pointers. */
 static code *const VTABLE_00101650[3] = {   /* 0x00101650; in kh.mod each entry is the method's offset from
                                                 the table */
-  (code *)FUN_00114c00,
+  (code *)hitsphere_reset,
   (code *)FUN_00121c6c,
   (code *)FUN_0010f4d0
 };
