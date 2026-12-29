@@ -6304,10 +6304,10 @@ Character * character_create(Character *character,ISwerveObject *node,char *name
   character->field_228 = 7;
   character->selectedSpell = 8;
   character->field_224 = 0;
-  character->field_230 = 0;
+  character->spellEffect = (LevelObject *)0x0;
   for (i = 0; i < 3; i++)
     character->targets[i] = 0;
-  character->field_2a0 = 0;
+  character->attackTime = 0;
   character->combatRegion = (struct CombatRegion *)0x0;
   character->bossCombatRegion = (struct BossCombatRegion *)0x0;
   character->field_1dc = (ISwerveObject *)0x0;
@@ -7939,209 +7939,148 @@ undefined4 FUN_0010d95c(int param_1,int param_2)
   return 0;
 }
 
-/* ==== 0x0010DB04  (file offset 0x0DB04)  FUN_0010db04 ================================================ */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-void FUN_0010db04(int param_1,undefined4 param_2)
+/* ==== 0x0010DB04  (file offset 0x0DB04)  character_attack ============================================ */
+/* GUESS: names. Starts the player's attack `attack` (field_228): 7 the keyblade, 0 - 2 a spell (the Magic
+   key, character_on_key, and the script's attack). Only in states 0, 1, 0xc and 0xe. With a target
+   (targets[0]) it faces it (its position kept in targetPosition) and the distance is to it; without one
+   the distance is the time's (field_88) remainder by 30, over 10. The keyblade (field_1cc 10: free to act;
+   else animation 19 on channel 2, 300 ms): within 1.0 animation 17 (700 ms) or 19 (300 ms, odd times) on
+   channel 2 and 18 on 3; within 2.0 animations 15 and 16 (300 ms); farther 21 on channel 0 (250 ms). A
+   spell needs field_1cc 10 and MP: its effect object (0x24D6C48B, 0x36420037, 0x2DF1CDEC; spellEffect) is
+   shown at field_1ec's world position, facing the character's heading, and its animation (0x14A090F6,
+   0x387C837A, 0x254FCFF2) plays; spells 0 and 1 with a target last the distance * 100 ms, and spell 0 also
+   sends 0x3361CE32 to the target (motion_entity_move_to, 300 ms delay); spell 2 lasts 750 ms. Then sound
+   12, one MP off ("OUT_OF_MAGIC" at 0), animation 15 on channel 2 and 16 (farther than 1.0) or 18 on 3.
+   Either way the state becomes 0xd and the shadow is hidden (SetRenderingEnable 0, the binary's tail jump
+   at 0x0010e054); the keyblade's sound 3 is the binary's tail jump to sound_set_play (0x0010dd38).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void character_attack(Character *character,int32 attack)
 
 {
-  float64 dVar7;   /* the double whose low word is uVar7 */
-  undefined4 *puVar1;
-  int *piVar2;
-  int iVar3;
-  uint uVar4;
-  uint uVar5;
-  uint uVar6;
-  uint uVar7;
-  undefined4 uVar8;
-  uint uVar9;
-  int iVar10;
-  int iVar11;
-  undefined1 uVar12;
-  undefined1 uVar13;
-  uint32 uVar14;
-  uint64 uVar15;
-  uint local_2c;
-  uint local_28;
-  uint local_24;
-  
-  iVar3 = *(int *)(param_1 + 0x1c8);
-  if (((iVar3 != 0xc && iVar3 != 0xe) && iVar3 != 0) && iVar3 != 1) {
+  uint32 distance;
+  float64 distanceDouble;
+  uint32 length;
+  int32 animation;
+  LevelObject *object;
+  uint32 position[3];
+  uint32 dz;
+  uint32 dy;
+  int32 state;
+
+  state = character->state;
+  if (state != 0xc && state != 0xe && state != 0 && state != 1)
     return;
-  }
-  if (iVar3 == 0xd) {
+  if (state == 0xd)
     return;
+  character->field_228 = attack;
+  if (character->targets[0] != 0) {
+    level_object_get_position(character->targetPosition,(LevelObject *)character->targets[0]);
+    motion_entity_set_heading((MotionEntity *)character,
+                              direction_to(character->app->context,((LevelObject *)character)->position[0],
+                                           ((LevelObject *)character)->position[1],
+                                           character->targetPosition[0],character->targetPosition[1]));
+    dz = float_subtract(((LevelObject *)character)->position[2],character->targetPosition[2]);
+    dy = float_subtract(((LevelObject *)character)->position[1],character->targetPosition[1]);
+    distance = vector_length3(character->app->context,
+                              float_subtract(((LevelObject *)character)->position[0],
+                                             character->targetPosition[0]),dy,dz);
   }
-  *(undefined4 *)(param_1 + 0x228) = param_2;
-  uVar7 = FLOAT_10;
-  if (*(int *)(param_1 + 0x20c) == 0) {
-    uVar15 = rt_sdiv(0x1e,*(uint *)(param_1 + 0x88));
-    uVar4 = int_to_float((int32)uVar15.high);
-    uVar4 = float_divide(uVar4,uVar7);
-  }
-  else {
-    level_object_get_position((uint32 *)((undefined4 *)(param_1 + 0x218)),(LevelObject *)*(int *)(param_1 + 0x20c));
-    uVar14 = direction_to(((KHApp *)*(int *)(param_1 + 0x84))->context,
-                          *(undefined4 *)(param_1 + 0x68),*(undefined4 *)(param_1 + 0x6c),
-                          *(undefined4 *)(param_1 + 0x218),*(undefined4 *)(param_1 + 0x21c));
-    motion_entity_set_heading((MotionEntity *)param_1,uVar14);
-    uVar4 = float_subtract(*(uint *)(param_1 + 0x70),*(uint *)(param_1 + 0x220));
-    uVar5 = float_subtract(*(uint *)(param_1 + 0x6c),*(uint *)(param_1 + 0x21c));
-    uVar6 = float_subtract(*(uint *)(param_1 + 0x68),*(uint *)(param_1 + 0x218));
-    uVar4 = vector_length3((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,uVar6,uVar5,uVar4);
-  }
-  iVar3 = *(int *)(param_1 + 0x228);
-  if (iVar3 != 7) {
-    if (*(int *)(param_1 + 0x1cc) != 10) {
-      return;
-    }
-    iVar10 = *(int *)(param_1 + 0x84);
-    if (*(int *)(*(int *)(iVar10 + 0xa8) + 0x524) < 1) {
-      return;
-    }
-    iVar11 = -1;
-    if (iVar3 == 0) {
-      uVar8 = (int32)game_find_object((Game *)((KHApp *)iVar10)->pGame,WORD_HEXADECIMAL_24D6C48B);
-      *(undefined4 *)(param_1 + 0x230) = uVar8;
-      iVar10 = *(int *)(*(int *)(param_1 + 0x84) + 0x9c);
-      iVar3 = WORD_HEXADECIMAL_14A090F6;
-    }
-    else if (iVar3 == 1) {
-      uVar8 = (int32)game_find_object((Game *)((KHApp *)iVar10)->pGame,WORD_HEXADECIMAL_36420037);
-      *(undefined4 *)(param_1 + 0x230) = uVar8;
-      iVar10 = *(int *)(*(int *)(param_1 + 0x84) + 0x9c);
-      iVar3 = WORD_HEXADECIMAL_387C837A;
+  else
+    distance = float_divide(int_to_float((int32)rt_sdiv(30,character->field_88).high),FLOAT_10);
+  if (character->field_228 == 7) {
+    character_stop_animations(character);
+    if (character->field_1cc != 10) {
+      character_play_animation(character,character->animations[19],2,0);
+      character->attackTime = 300;
     }
     else {
-      if (iVar3 != 2) goto LAB_0010dde4;
-      uVar8 = (int32)game_find_object((Game *)((KHApp *)iVar10)->pGame,WORD_HEXADECIMAL_2DF1CDEC);
-      *(undefined4 *)(param_1 + 0x230) = uVar8;
-      iVar10 = *(int *)(*(int *)(param_1 + 0x84) + 0x9c);
-      iVar3 = WORD_HEXADECIMAL_254FCFF2;
+      distanceDouble = float_to_double(distance);
+      if ((double_compare_less(distanceDouble,ONE_DOUBLE),DOUBLE_LESS_EQUAL(distanceDouble,ONE_DOUBLE))) {
+        if ((character->field_88 & 1) == 0) {
+          character_play_animation(character,character->animations[17],2,0);
+          character->attackTime = 700;
+        }
+        else {
+          character_play_animation(character,character->animations[19],2,0);
+          character->attackTime = 300;
+        }
+        character_play_animation(character,character->animations[18],3,0);
+      }
+      else if ((double_compare_less(distanceDouble,TWO_DOUBLE),
+                DOUBLE_LESS_EQUAL(distanceDouble,TWO_DOUBLE))) {
+        character_play_animation(character,character->animations[15],2,0);
+        character_play_animation(character,character->animations[16],3,0);
+        character->attackTime = 300;
+      }
+      else {
+        character_play_animation(character,character->animations[21],0,0);
+        character->attackTime = 250;
+      }
     }
-    iVar11 = animations_find((Animations *)iVar10,iVar3);
-LAB_0010dde4:
-    if (*(int *)(param_1 + 0x230) != 0) {
-      node_get_world_position((uint32 *)&local_2c,
-                              (AppContext *)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                              (ISwerveObject *)*(int **)(param_1 + 0x1ec));
-      level_object_set_visible((LevelObject *)*(int *)(param_1 + 0x230),1);
-      thunk_level_object_set_position((LevelObject *)*(int *)(param_1 + 0x230),local_2c,local_28,local_24);
-      motion_entity_set_heading((MotionEntity *)*(int *)(param_1 + 0x230),
-                                *(undefined4 *)(param_1 + 0x140));
-      animations_play((Animations *)*(int *)(*(int *)(param_1 + 0x84) + 0x9c),iVar11,0);
-      if (*(uint *)(param_1 + 0x228) < 2) {
-        if (*(int *)(param_1 + 0x20c) != 0) {
-          uVar5 = float_subtract(*(uint *)(param_1 + 0x220),local_24);
-          uVar6 = float_subtract(*(uint *)(param_1 + 0x21c),local_28);
-          uVar9 = float_subtract(*(uint *)(param_1 + 0x218),local_2c);
-          uVar5 = vector_length3((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,uVar9,uVar6,uVar5);
-          uVar5 = float_multiply(uVar5,FLOAT_100);
-          uVar5 = float_to_int(uVar5);
-          *(uint *)(param_1 + 0x2a0) = uVar5;
-          if ((*(int *)(param_1 + 0x228) == 0) &&
-             (iVar3 = (int32)game_find_object((Game *)((KHApp *)*(int *)(param_1 + 0x84))->pGame,WORD_HEXADECIMAL_3361CE32),
-             iVar3 != 0)) {
-            level_object_set_visible((LevelObject *)iVar3,0);
-            thunk_level_object_set_position((LevelObject *)iVar3,local_2c,local_28,local_24);
-            motion_entity_move_to((MotionEntity *)iVar3,*(undefined4 *)(param_1 + 0x218),
-                         *(undefined4 *)(param_1 + 0x21c),*(undefined4 *)(param_1 + 0x220),0,0,0,0,300,
-                         0xffffffff,uVar7,0xff,0xff,0,0,0,(LevelObject *)0x0);
+    character->state = 0xd;
+    (*((const SwerveNodeVtbl *)character->shadow->pvt)->SetRenderingEnable)(character->shadow,0);
+    if (character->app->progress->soundVolume > 0 && character->app->effects != (SoundSet *)0x0)
+      sound_set_play(character->app->effects,3);
+    return;
+  }
+  if (character->field_1cc != 10 || character->app->progress->magicPoints <= 0)
+    return;
+  animation = -1;
+  if (character->field_228 == 0) {
+    character->spellEffect = game_find_object((Game *)character->app->pGame,WORD_HEXADECIMAL_24D6C48B);
+    animation = animations_find(character->app->animations,WORD_HEXADECIMAL_14A090F6);
+  }
+  else if (character->field_228 == 1) {
+    character->spellEffect = game_find_object((Game *)character->app->pGame,WORD_HEXADECIMAL_36420037);
+    animation = animations_find(character->app->animations,WORD_HEXADECIMAL_387C837A);
+  }
+  else if (character->field_228 == 2) {
+    character->spellEffect = game_find_object((Game *)character->app->pGame,WORD_HEXADECIMAL_2DF1CDEC);
+    animation = animations_find(character->app->animations,WORD_HEXADECIMAL_254FCFF2);
+  }
+  if (character->spellEffect != (LevelObject *)0x0) {
+    node_get_world_position(position,character->app->context,character->field_1ec);
+    level_object_set_visible(character->spellEffect,1);
+    thunk_level_object_set_position(character->spellEffect,position[0],position[1],position[2]);
+    motion_entity_set_heading((MotionEntity *)character->spellEffect,((MotionEntity *)character)->heading);
+    animations_play(character->app->animations,animation,0);
+    if (character->field_228 == 0 || character->field_228 == 1) {
+      if (character->targets[0] != 0) {
+        dz = float_subtract(character->targetPosition[2],position[2]);
+        dy = float_subtract(character->targetPosition[1],position[1]);
+        length = vector_length3(character->app->context,
+                                float_subtract(character->targetPosition[0],position[0]),dy,dz);
+        character->attackTime = float_to_int(float_multiply(length,FLOAT_100));
+        if (character->field_228 == 0) {
+          object = game_find_object((Game *)character->app->pGame,WORD_HEXADECIMAL_3361CE32);
+          if (object != (LevelObject *)0x0) {
+            level_object_set_visible(object,0);
+            thunk_level_object_set_position(object,position[0],position[1],position[2]);
+            motion_entity_move_to((MotionEntity *)object,character->targetPosition[0],
+                                  character->targetPosition[1],character->targetPosition[2],0,0,0,0,300,
+                                  0xffffffff,FLOAT_10,0xff,0xff,0,0,0,(LevelObject *)0x0);
           }
         }
       }
-      else if (*(uint *)(param_1 + 0x228) == 2) {
-        *(undefined4 *)(param_1 + 0x2a0) = INTEGER_750;
-      }
     }
-    if ((0 < ((KHApp *)*(int *)(param_1 + 0x84))->progress->soundVolume) &&
-       (iVar3 = *(int *)(*(int *)(param_1 + 0x84) + 0xbc), iVar3 != 0)) {
-      sound_set_play((SoundSet *)iVar3,0xc);
-    }
-    piVar2 = (int *)(*(int *)(*(int *)(param_1 + 0x84) + 0xa8) + 0x524);
-    *piVar2 = *piVar2 + -1;
-    iVar3 = *(int *)(*(int *)(param_1 + 0x84) + 0xa8);
-    uVar12 = *(int *)(iVar3 + 0x524) == 0;
-    uVar13 = 1;
-    if ((bool)uVar12) {
-      progress_set_status((Progress *)iVar3,STRING_OUT_OF_MAGIC_00126FBC,1);
-    }
-    character_stop_animations((Character *)param_1);
-    character_play_animation((Character *)param_1,*(int *)(param_1 + 0x2f4),2,0);
-    dVar7 = float_to_double(uVar4);
-    uVar7 = dVar7.low;
-    if (double_compare_greater(dVar7,ONE_DOUBLE),
-        !DOUBLE_LESS(ONE_DOUBLE,dVar7)) {
-      iVar3 = *(int *)(param_1 + 0x300);
-    }
-    else {
-      iVar3 = *(int *)(param_1 + 0x2f8);
-    }
-    character_play_animation((Character *)param_1,iVar3,3,0);
-    *(undefined4 *)(param_1 + 0x1c8) = 0xd;
-                    /* WARNING: Could not recover jumptable at 0x0010e054. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-    (*((const SwerveNodeVtbl *)((ISwerveObject *)*(int **)(param_1 + 0x1f0))->pvt)->SetRenderingEnable)
-        ((ISwerveObject *)*(int **)(param_1 + 0x1f0),0);
-    return;
+    else if (character->field_228 == 2)
+      character->attackTime = INTEGER_750;
   }
-  character_stop_animations((Character *)param_1);
-  uVar13 = 9 < *(uint *)(param_1 + 0x1cc);
-  uVar12 = *(uint *)(param_1 + 0x1cc) == 10;
-  if ((bool)uVar12) {
-    dVar7 = float_to_double(uVar4);
-    uVar7 = dVar7.low;
-    if (double_compare_less(dVar7,ONE_DOUBLE),
-        DOUBLE_LESS_EQUAL(dVar7,ONE_DOUBLE)) {
-      if ((*(uint *)(param_1 + 0x88) & 1) == 0) {
-        character_play_animation((Character *)param_1,*(int *)(param_1 + 0x2fc),2,0);
-        *(undefined4 *)(param_1 + 0x2a0) = 700;
-      }
-      else {
-        character_play_animation((Character *)param_1,*(int *)(param_1 + 0x304),2,0);
-        *(undefined4 *)(param_1 + 0x2a0) = 300;
-      }
-      character_play_animation((Character *)param_1,*(int *)(param_1 + 0x300),3,0);
-      goto LAB_0010dcf8;
-    }
-    if (double_compare_less(dVar7,TWO_DOUBLE),
-        !DOUBLE_LESS_EQUAL(dVar7,TWO_DOUBLE)) {
-      character_play_animation((Character *)param_1,*(int *)(param_1 + 0x30c),0,0);
-      *(undefined4 *)(param_1 + 0x2a0) = 0xfa;
-      goto LAB_0010dcf8;
-    }
-    character_play_animation((Character *)param_1,*(int *)(param_1 + 0x2f4),2,0);
-    iVar3 = *(int *)(param_1 + 0x2f8);
-    iVar10 = 3;
-  }
-  else {
-    iVar10 = 2;
-    iVar3 = *(int *)(param_1 + 0x304);
-  }
-  character_play_animation((Character *)param_1,iVar3,iVar10,0);
-  *(undefined4 *)(param_1 + 0x2a0) = 300;
-LAB_0010dcf8:
-  *(undefined4 *)(param_1 + 0x1c8) = 0xd;
-  (*((const SwerveNodeVtbl *)((ISwerveObject *)*(int **)(param_1 + 0x1f0))->pvt)->SetRenderingEnable)
-      ((ISwerveObject *)*(int **)(param_1 + 0x1f0),0);
-  if ((0 < ((KHApp *)*(int *)(param_1 + 0x84))->progress->soundVolume) &&
-     (iVar3 = *(int *)(*(int *)(param_1 + 0x84) + 0xbc), iVar3 != 0)) {
-    if (*(int *)(iVar3 + 0xc) < 4) {
-      return;
-    }
-    *(undefined4 *)(*(int *)(*(int *)(iVar3 + 4) + 0xc) + 8) = *(undefined4 *)(iVar3 + 0x30);
-    *(undefined4 *)(iVar3 + 0x2c) = 3;
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((IMedia *)**(undefined4 **)(*(int *)(iVar3 + 4) + 0xc))->pvt->Play)
-        ((IMedia *)**(undefined4 **)(*(int *)(iVar3 + 4) + 0xc));
-    puVar1 = *(undefined4 **)(*(int *)(iVar3 + 4) + 0xc);
-    piVar2 = (int *)*puVar1;
-                    /* WARNING: Could not recover jumptable at 0x00108f98. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-    (*((IMedia *)piVar2)->pvt->SetMediaParm)((IMedia *)piVar2,4,puVar1[2],0);
-    return;
-  }
-  return;
+  if (character->app->progress->soundVolume > 0 && character->app->effects != (SoundSet *)0x0)
+    sound_set_play(character->app->effects,12);
+  character->app->progress->magicPoints--;
+  if (character->app->progress->magicPoints == 0)
+    progress_set_status(character->app->progress,STRING_OUT_OF_MAGIC_00126FBC,1);
+  character_stop_animations(character);
+  character_play_animation(character,character->animations[15],2,0);
+  distanceDouble = float_to_double(distance);
+  if ((double_compare_greater(distanceDouble,ONE_DOUBLE),DOUBLE_LESS(ONE_DOUBLE,distanceDouble)))
+    animation = character->animations[16];
+  else
+    animation = character->animations[18];
+  character_play_animation(character,animation,3,0);
+  character->state = 0xd;
+  (*((const SwerveNodeVtbl *)character->shadow->pvt)->SetRenderingEnable)(character->shadow,0);
 }
 
 /* ==== 0x0010E060  (file offset 0x0E060)  kh_HandleEvent ============================================== */
@@ -10444,7 +10383,7 @@ int32 script_command_run(ScriptCommand *command)
   case 0x29:   /* setCharacterMode: the player's mode (number 0) */
     switch (command->number[0]) {
     case 1:   /* ATTACK */
-      FUN_0010db04((int)player,7);
+      character_attack((Character *)player,7);
       break;
     case 2:   /* SWIM */
       FUN_0011f8e0((int)player,3);
@@ -15065,10 +15004,10 @@ void camera_on_key(Camera *camera,int32 key)
    sound 0 of the app's effects (KHApp.effects, sound_set_play; the binary tail-jumps, 0x0011a6a4). The
    Magic binding (controls[6]) uses magic: with no MP left, one item of field_5b8 refills all of it, else
    one of field_5b4 half of it ((maximum + 1) / 2), and "Out of magic" is cleared (progress_set_status);
-   with MP, the selected spell is cast when the player has it (FUN_0010db04; the binary tail-jumps,
+   with MP, the selected spell is cast when the player has it (character_attack; the binary tail-jumps,
    0x0011a770), and the "random" choice 8 casts one of the player's spells: the (field_88 / 1000) % count
    th (rt_sdiv divides: quotient in the low word, remainder in the high word). The rest of Ghidra's listing
-   was its copy of FUN_0010db04 and of sound_set_play, which the binary jumps to. */
+   was its copy of character_attack and of sound_set_play, which the binary jumps to. */
 void character_on_key(Character *character,int32 key)
 
 {
@@ -15145,7 +15084,7 @@ void character_on_key(Character *character,int32 key)
   }
   if (character->selectedSpell != 8) {
     if (progress->spells[character->selectedSpell] != 0)
-      FUN_0010db04((int32)character,character->selectedSpell);
+      character_attack(character,character->selectedSpell);
     return;
   }
   count = 0;
@@ -15154,7 +15093,7 @@ void character_on_key(Character *character,int32 key)
       known[count++] = i;
   if (count <= 0)
     return;
-  FUN_0010db04((int32)character,known[(int32)rt_sdiv(count,rt_sdiv(1000,character->field_88).low).high]);
+  character_attack(character,known[(int32)rt_sdiv(count,rt_sdiv(1000,character->field_88).low).high]);
 }
 
 /* ==== 0x0011A7DC  (file offset 0x1A7DC)  intro_on_key ================================================ */

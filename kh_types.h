@@ -764,11 +764,15 @@ typedef struct Character {
     int32    targets[3];            /* +0x20c entities the player's attacks hit: [0] the current target
                                      (boss_combat_region_hit_target), [n] the one of the enemy numbered n;
                                      set by the enemies (enemy_set_target) and FUN_00123d7c */
-    uint8  unknown_218[0x0c];
+    uint32 targetPosition[3];     /* +0x218 floats (their bits): targets[0]'s position when an
+                                     attack starts (character_attack) */
     int32    field_224;             /* +0x224 set to 1 when the Magic key refills MP with an item */
-    int32    field_228;             /* +0x228 7 at creation; the player's state handed to the hit functions */
+    int32    field_228;             /* +0x228 7 at creation; the player's state handed to the hit
+                                     functions: the attack under way (character_attack: 7 the
+                                     keyblade, 0-2 a spell) */
     int32    selectedSpell;         /* +0x22c 0-2, or 8 for a random known one (character_on_key) */
-    int32    field_230;             /* +0x230 */
+    LevelObject *spellEffect;     /* +0x230 GUESS: name; the effect object of the spell cast last
+                                     (character_attack) */
     LevelObject *field_234;       /* +0x234 the level object named by hash 0x2BB0C920 (FUN_00112dbc) */
     LevelObject *field_238;       /* +0x238 the level object named by hash 0x19DB98DB */
     struct CombatRegion *combatRegion;          /* +0x23c the combat region it is in, or 0 */
@@ -798,7 +802,8 @@ typedef struct Character {
     int32    field_290;             /* +0x290 0 at creation */
     uint32 field_294;             /* +0x294 a float (its bits): FUN_00126618(level data 0x1932DEDD, 1000.0) */
     uint8  unknown_298[0x08];
-    int32    field_2a0;             /* +0x2a0 0 at creation */
+    int32    attackTime;            /* +0x2a0 GUESS: name; 0 at creation; the attack's length in ms
+                                     (character_attack) */
     int32    layered;               /* +0x2a4 0 at creation; 1 while channels 2 and 3 are in use */
     uint8  unknown_2a8[0x04];
     int32    animation;             /* +0x2ac the animation on channel 0, -1 none */

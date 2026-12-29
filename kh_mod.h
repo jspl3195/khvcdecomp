@@ -532,7 +532,7 @@ uint32 string_to_float(int32 context,char *text);   /* 0x0010D4DC GUESS: name, s
 undefined4 FUN_0010d56c(int param_1,int param_2);
 undefined4 FUN_0010d7c4(int param_1,int param_2);
 undefined4 FUN_0010d95c(int param_1,int param_2);
-void FUN_0010db04(int param_1,undefined4 param_2);
+void character_attack(Character *character,int32 attack);   /* 0x0010DB04 GUESS: name, see kh_mod.c */
 int32 progress_score(Progress *progress);   /* 0x0010E1F8 GUESS: name */
 AECHAR * string_to_wide(int32 context,char **text,AECHAR **wide);   /* 0x0010E210 GUESS: name, see kh_mod.c */
 void camera_avoid_walls(Camera *camera,uint32 *from,uint32 *to);   /* 0x0010E280 GUESS: names */
