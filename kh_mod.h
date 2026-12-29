@@ -414,7 +414,7 @@ int32 list_find_entry(UIList *list,int32 id);   /* 0x001080C8 GUESS: name */
 void web_request_post_rank_ex(WebRequest *request,char *userId,char *levelId,char *score,int32 time, int32 value);   /* 0x0010810C GUESS: name, see kh_mod.c */
 void web_request_post_rank(WebRequest *request,int32 state,char *userId,int32 score,char *levelId,int32 time, int32 value,char *text);   /* 0x001082E0 GUESS: name, see kh_mod.c */
 int32 screen_stack_handle_key(ScreenStack *stack,int32 eventCode,int32 keyCode,int32 keyParameter);   /* 0x001083D8 GUESS: name, see kh_mod.c */
-undefined4 FUN_00108414(int param_1,undefined4 param_2,int param_3);
+int32 hud_handle_key(Hud *hud,int32 eventCode,int32 keyCode);   /* 0x00108414 GUESS: name, see kh_mod.c */
 int32 text_box_handle_key(TextBox *box,int32 eventCode,int32 keyCode);   /* 0x001084E4 GUESS: name, see kh_mod.c */
 int32 ui_element_handle_key(UIElement *element,int32 eventCode,int32 keyCode,int32 keyParameter);   /* 0x00108524 GUESS: name */
 int32 screen_handle_key(Screen *screen,int32 eventCode,int32 keyCode,int32 keyParameter);   /* 0x0010873C GUESS: name, see kh_mod.c */
@@ -484,7 +484,7 @@ SoundSet * sound_set_create(SoundSet *set,char **names,int32 count,int32 fromMem
 UIElement * ui_element_create(UIElement *element,int16 x,int16 y,int16 width,int16 height,int32 *owner);   /* 0x0010C168 GUESS: name, see kh_mod.c */
 AppContext * app_context_create(AppContext *context,int32 *error);   /* 0x0010C218 GUESS: name, see kh_mod.c */
 void hitsphere_destroy(Hitsphere *hitsphere,int32 freeIt);   /* 0x0010C2A8 GUESS: name, see kh_mod.c */
-void FUN_0010c2c4(int *param_1,int param_2);
+void game_destroy(Game *game,int32 freeIt);   /* 0x0010C2C4 GUESS: name, see kh_mod.c */
 void screen_stack_destroy(ScreenStack *stack,int32 freeIt);   /* 0x0010C3F8 GUESS: name, see kh_mod.c */
 void web_request_destroy(WebRequest *request,int32 freeIt);   /* 0x0010C598 GUESS: name, see kh_mod.c */
 void script_command_destroy(ScriptCommand *command,int32 freeIt);   /* 0x0010C620 GUESS: name, see kh_mod.c */
@@ -541,13 +541,13 @@ void thunk_animations_add_from_scene(Animations *animations,ISwerveObject *objec
 void animations_drop_missing(Animations *animations);   /* 0x0010E94C GUESS: name, see kh_mod.c */
 int32 animations_release_controllers(Animations *animations);   /* 0x0010E9BC GUESS: name */
 void screen_clear(Screen *screen);   /* 0x0010EA00 GUESS: name, see kh_mod.c */
-void FUN_0010ea64(int param_1);
+void app_update(KHApp *app);   /* 0x0010EA64 GUESS: name, see kh_mod.c */
 int32 enemy_end_attack(Enemy *enemy,int32 now);   /* 0x0010EB74 GUESS: name, see kh_mod.c */
 void motion_entity_rotate_by_heading(MotionEntity *entity,uint32 *vector);   /* 0x0010ECB8 GUESS: name, see kh_mod.c */
 uint32 float_cos(uint32 angle);   /* 0x0010ED40 GUESS: name, see kh_mod.c */
 void game_start_sequence(Game *game,ISwerveObject *node,int32 id);   /* 0x0010ED54 GUESS: name, see kh_mod.c */
 void character_die(Character *character);   /* 0x0010F1FC (no Ghidra function) GUESS: name, see kh_mod.c */
-void FUN_0010edec(int param_1);
+void app_load_level(KHApp *app);   /* 0x0010EDEC GUESS: name, see kh_mod.c */
 int32 script_parse_lines(int32 context,char *text,ScriptCommand ***commands,int32 owner);   /* 0x0010EEFC GUESS: name, see kh_mod.c */
 int32 string_remove_prefix(int32 context,const char *prefix,char *text,char *out);   /* 0x0010EFD4 GUESS: name, see kh_mod.c */
 int32 enemy_dying_step(Enemy *enemy,int32 now);   /* 0x0010F058 GUESS: name, see kh_mod.c */
@@ -697,7 +697,7 @@ void character_get_root_offset(Character *character,uint32 *offset);   /* 0x0011
 void combat_region_release_attack_token(CombatRegion *region);   /* 0x0011DE64 GUESS: name */
 void enemy_reset_states(Enemy *enemy);   /* 0x0011DE70 GUESS: name */
 int32 enemy_spawn(Enemy *enemy);   /* 0x0011DEDC GUESS: name, see kh_mod.c */
-void FUN_0011df14(undefined4 *param_1);
+void game_clear(Game *game);   /* 0x0011DF14 GUESS: name, see kh_mod.c */
 void progress_clear_states(Progress *progress);   /* 0x0011E010 GUESS: name, see kh_mod.c */
 void motion_entity_reset(MotionEntity *entity);   /* 0x0011E07C GUESS: name, see kh_mod.c */
 void character_reset(Character *character);   /* 0x0011E0B4 GUESS: name, see kh_mod.c */
@@ -2015,7 +2015,7 @@ static code *const VTABLE_0010165C[9] = {   /* 0x0010165C; in kh.mod each entry 
                                                 the table */
   (code *)hud_destroy,
   (code *)ui_element_update_nothing,
-  (code *)FUN_00108414,
+  (code *)hud_handle_key,
   (code *)ui_element_draw_over_children_nothing,
   (code *)hud_draw,
   (code *)ui_element_get_primary_color,

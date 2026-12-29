@@ -44,7 +44,7 @@ typedef struct KHApp {
     IDIB          *pScreenDIB;       /* +0x70 device bitmap QueryInterface(AEECLSID_DIB) */
     AEERect        rcView;           /* +0x74 {0, 0, devInfo.cxScreen, devInfo.cyScreen} */
     uint32         lastFrameTime;    /* +0x7c GUESS: names; aee_GetUpTimeMS at the previous frame
-                                        (FUN_0010ea64) */
+                                        (app_update) */
     uint32         frameTime;        /* +0x80 aee_GetUpTimeMS at this frame */
     uint32         gameTime;         /* +0x84 GUESS: the sum of the frames' elapsed times */
     uint32         elapsed;          /* +0x88 ms since the previous frame, at most 200 (hud_draw, the
@@ -393,7 +393,7 @@ typedef struct Hud {
     int32    blinkTime;           /* +0xcc GUESS: name; aee_GetUpTimeMS at creation, +350 at each flip of
                                      blinkOn */
     uint8    keyPressed;          /* +0xd0 GUESS: name; 0 at creation, 1 once its key handler
-                                     (FUN_00108414) has run; while 0, its resume method (hud_resume)
+                                     (hud_handle_key) has run; while 0, its resume method (hud_resume)
                                      ends the status message state (KHApp.field_cc 5) */
     uint8    blinkOn;             /* +0xd1 GUESS: name; 1 at creation, flipped every 350 ms (hud_draw):
                                      a gauge below its low threshold is drawn only while set */

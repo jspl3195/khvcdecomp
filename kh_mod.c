@@ -4348,65 +4348,44 @@ int32 screen_stack_handle_key(ScreenStack *stack,int32 eventCode,int32 keyCode,i
 }
 
 
-/* ==== 0x00108414  (file offset 0x08414)  FUN_00108414 ================================================ */
-undefined4 FUN_00108414(int param_1,undefined4 param_2,int param_3)
+/* ==== 0x00108414  (file offset 0x08414)  hud_handle_key ============================================== */
+/* GUESS: names. The HUD screen's key handler (vtable VTABLE_0010165C slot 2, +0x08; `eventCode` is not
+   read). While the app is paused (KHApp.field_cc 5) only key 0xE021 (AVK_0) counts: it opens the menu 6
+   (FUN_00101ad8 on the app's screens) and returns 1. Otherwise a soft key (Progress.softKeys) whose entry
+   is empty (Screen.softKeys) only marks keyPressed (hud_resume reads it), returning 0; with a text in slot
+   0 (texts[0]) the Action key (controls[4]) or AVK_SELECT (0xE035) scrolls it down (text_box_scroll_down)
+   and, at its end, removes it (hud_remove_text); the Status key (controls[5]) opens the menu 1 (the
+   screen's owner, UIElement.owner; FUN_00101ad8). Returns 1 when the key was used, else 0. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
+   the same. */
+int32 hud_handle_key(Hud *hud,int32 eventCode,int32 keyCode)
 
 {
-  undefined4 uVar1;
-  int iVar2;
-  undefined4 uVar3;
-  int iVar4;
-  bool bVar5;
-  
-  iVar2 = *(int *)(param_1 + 0x44);
-  if (*(int *)(iVar2 + 0xcc) == 5) {
-    if (param_3 != 0xe021) {
+  KHApp *app;
+  Progress *progress;
+
+  app = hud->screen.app;
+  if (app->field_cc == 5) {
+    if (keyCode != 0xe021)
       return 0;
-    }
-    uVar1 = *(undefined4 *)(iVar2 + 0xd0);
-    uVar3 = 6;
-LAB_001084dc:
-    FUN_00101ad8(uVar1,uVar3);
+    FUN_00101ad8((int *)app->screens,6);
     return 1;
   }
-  iVar4 = *(int *)(iVar2 + 0xa8);
-  iVar2 = *(int *)(iVar4 + 0x5e8);
-  bVar5 = iVar2 == param_3;
-  if (bVar5) {
-    iVar2 = **(int **)(param_1 + 0x34);
+  progress = app->progress;
+  if ((progress->softKeys[0] == keyCode && hud->screen.softKeys[0] == (UIElement *)0x0) ||
+      (progress->softKeys[1] == keyCode && hud->screen.softKeys[1] == (UIElement *)0x0)) {
+    hud->keyPressed = 1;
+    return 0;
   }
-  if (!bVar5 || iVar2 != 0) {
-    iVar2 = *(int *)(iVar4 + 0x5ec);
-    bVar5 = iVar2 == param_3;
-    if (bVar5) {
-      iVar2 = *(int *)(*(int *)(param_1 + 0x34) + 4);
-    }
-    if (!bVar5 || iVar2 != 0) {
-      if (*(int *)(param_1 + 0x58) != 0) {
-        iVar2 = *(int *)(iVar4 + 0x5dc);
-        bVar5 = iVar2 != param_3;
-        if (bVar5) {
-          iVar2 = param_3 + -0xe000;
-        }
-        if (!bVar5 || iVar2 == 0x35) {
-          iVar2 = text_box_scroll_down(*(int *)(param_1 + 0x58));
-          if (iVar2 != 0) {
-            return 1;
-          }
-          hud_remove_text((Hud *)param_1,0);
-          return 1;
-        }
-      }
-      if (*(int *)(iVar4 + 0x5e0) != param_3) {
-        return 0;
-      }
-      uVar3 = 1;
-      uVar1 = *(undefined4 *)(param_1 + 0x20);
-      goto LAB_001084dc;
-    }
+  if (hud->texts[0] != (TextBox *)0x0 && (progress->controls[4] == keyCode || keyCode == 0xe035)) {
+    if (text_box_scroll_down(hud->texts[0]) == 0)
+      hud_remove_text(hud,0);
+    return 1;
   }
-  *(undefined1 *)(param_1 + 0xd0) = 1;
-  return 0;
+  if (progress->controls[5] != keyCode)
+    return 0;
+  FUN_00101ad8(((UIElement *)hud)->owner,1);
+  return 1;
 }
 
 /* ==== 0x001084E4  (file offset 0x084E4)  text_box_handle_key ========================================= */
@@ -5707,7 +5686,7 @@ Hitsphere * hitsphere_create(Hitsphere *hitsphere,int32 entity,BossCombatRegion 
 
 /* ==== 0x0010A5D8  (file offset 0x0A5D8)  game_create ================================================= */
 /* GUESS: names. The game's constructor (0x23c bytes, allocated when `game` is 0; made by the level's
-   start, FUN_0010edec, which keeps it in KHApp.pGame): loads "base.m3g" as the app's World
+   start, app_load_level, which keeps it in KHApp.pGame): loads "base.m3g" as the app's World
    (m3g_load_world, KHApp.pObj6c), finds its root (user id 0x1922F406) and adds "character_grp" and
    "general_scripts" to it (app_context_add_object), creates the camera from the root's node 0x038AD7F2
    (camera_create "Camera") and the player's character from 0x0AD65F3D (character_create "Character"), each
@@ -6768,65 +6747,51 @@ void hitsphere_destroy(Hitsphere *hitsphere,int32 freeIt)
 }
 
 
-/* ==== 0x0010C2C4  (file offset 0x0C2C4)  FUN_0010c2c4 ================================================ */
-void FUN_0010c2c4(int *param_1,int param_2)
+/* ==== 0x0010C2C4  (file offset 0x0C2C4)  game_destroy ================================================ */
+/* GUESS: name. The game's destructor (app_load_level, kh_OnAppStop and the timer tick's return to the
+   title): destroys the app's effects and level sounds (sound_set_destroy; both cleared), the running timed
+   scripts (script_sequence_destroy), empties the level (game_clear), releases the fade plane, destroys the
+   character and the camera, takes generalScripts and characterGroup out of the root scene
+   (app_context_remove_object, with their animations), releases the root and the app's World (pObj6c,
+   cleared) and frees the game when `freeIt` is set (the binary's tail jump to helper_free at 0x0010c3f0).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of
+   its round, the same. */
+void game_destroy(Game *game,int32 freeIt)
 
 {
-  undefined4 param_3;
-  undefined4 param_4;
-  /* not parameters: param_3, param_4. kh.mod reads r2 / r3 only on paths where it was already written, or as a
-     leftover (no caller sets them); Ghidra listed them as inputs */
-  int iVar1;
-  
-  if (*(int *)(param_1[0x85] + 0xbc) != 0) {
-    sound_set_destroy(((KHApp *)param_1[0x85])->effects,1 /* not arguments, register leftovers: param_3,param_4,param_4 */);
-    *(undefined4 *)(param_1[0x85] + 0xbc) = 0;
+  int32 i;
+
+  if (game->app->effects != (SoundSet *)0x0) {
+    sound_set_destroy(game->app->effects,1);
+    game->app->effects = (SoundSet *)0x0;
   }
-  if (*(int *)(param_1[0x85] + 0xc0) != 0) {
-    sound_set_destroy(((KHApp *)param_1[0x85])->levelSounds,1);
-    *(undefined4 *)(param_1[0x85] + 0xc0) = 0;
+  if (game->app->levelSounds != (SoundSet *)0x0) {
+    sound_set_destroy(game->app->levelSounds,1);
+    game->app->levelSounds = (SoundSet *)0x0;
   }
-  iVar1 = 0;
-  do {
-    if (param_1[iVar1 + 0x86] != 0) {
-      script_sequence_destroy(param_1[iVar1 + 0x86],1);
-    }
-    iVar1 = iVar1 + 1;
-  } while (iVar1 < 5);
-  FUN_0011df14(param_1);
-  if ((int *)param_1[0x8b] != (int *)0x0) {
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)param_1[0x8b])->pvt->Release)((ISwerveObject *)param_1[0x8b]);
+  for (i = 0; i < 5; i++) {
+    if (game->sequences[i] != (ScriptSequence *)0x0)
+      script_sequence_destroy(game->sequences[i],1);
   }
-  if (param_1[0x7e] != 0) {
-    character_destroy((Character *)param_1[0x7e],1);
+  game_clear(game);
+  if (game->fadePlane != (ISwerveObject *)0x0)
+    (*game->fadePlane->pvt->Release)(game->fadePlane);
+  if (game->character != (Character *)0x0)
+    character_destroy(game->character,1);
+  if (game->camera != (Camera *)0x0)
+    camera_destroy(game->camera,1);
+  if (game->generalScripts != (ISwerveObject *)0x0)
+    app_context_remove_object(game->app->context,game->generalScripts,game->root,1);
+  if (game->characterGroup != (ISwerveObject *)0x0)
+    app_context_remove_object(game->app->context,game->characterGroup,game->root,1);
+  if (game->root != (ISwerveObject *)0x0)
+    (*game->root->pvt->Release)(game->root);
+  if (game->app->pObj6c != (ISwerveObject *)0x0) {
+    (*game->app->pObj6c->pvt->Release)(game->app->pObj6c);
+    game->app->pObj6c = (ISwerveObject *)0x0;
   }
-  if (param_1[0x7c] != 0) {
-    camera_destroy((Camera *)param_1[0x7c],1);
-  }
-  if (param_1[3] != 0) {
-    app_context_remove_object(((KHApp *)param_1[0x85])->context,(ISwerveObject *)param_1[3],
-                              (ISwerveObject *)*param_1,1);
-  }
-  if (param_1[2] != 0) {
-    app_context_remove_object(((KHApp *)param_1[0x85])->context,
-                              (ISwerveObject *)param_1[2],*param_1,1);
-  }
-  if ((int *)*param_1 != (int *)0x0) {
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)*param_1)->pvt->Release)((ISwerveObject *)*param_1);
-  }
-  if (*(int **)(param_1[0x85] + 0x6c) != (int *)0x0) {
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)*(int **)(param_1[0x85] + 0x6c))->pvt->Release)
-        ((ISwerveObject *)*(int **)(param_1[0x85] + 0x6c));
-    *(undefined4 *)(param_1[0x85] + 0x6c) = 0;
-  }
-  if (param_2 == 0) {
-    return;
-  }
-  helper_free(param_1);
-  return;
+  if (freeIt != 0)
+    helper_free(game);
 }
 
 /* ==== 0x0010C3F8  (file offset 0x0C3F8)  screen_stack_destroy ======================================== */
@@ -6994,7 +6959,7 @@ void camera_destroy(Camera *camera,int32 freeIt)
 }
 
 /* ==== 0x0010C790  (file offset 0x0C790)  combat_region_destroy ======================================= */
-/* GUESS: names. The combat region's destructor (kind 4; FUN_0011df14 and game_destroy_children pick it by
+/* GUESS: names. The combat region's destructor (kind 4; game_clear and game_destroy_children pick it by
    LevelObject.kind): each of its enemies (enemy_destroy), the enemies' array (not cleared), its item
    drops (item_drops_destroy), then the LevelObject part (level_object_destroy), and the region itself
    when `freeIt` is set (the binary's tail jump to helper_free at 0x0010c7f8). */
@@ -7215,8 +7180,8 @@ void collision_shape_destroy(CollisionShape *shape,int32 freeIt)
 
 
 /* ==== 0x0010CD2C  (file offset 0x0CD2C)  intro_destroy =============================================== */
-/* GUESS: names. The opening sequence's destructor (kh_OnAppStop, FUN_0010edec, and the timer tick's return
-   to the title, which creates a new one at once): takes the title's character out of its group
+/* GUESS: names. The opening sequence's destructor (kh_OnAppStop, app_load_level, and the timer tick's
+   return to the title, which creates a new one at once): takes the title's character out of its group
    (app_context_remove_object, dropping the animations whose controllers left the World), releases the
    group and the app's World (the intro's scene, intro_load_scene), and frees the intro when `freeIt` is
    set (the binary's tail jump to helper_free at 0x0010cd9c). Ghidra had taken the 1 passed to
@@ -8546,52 +8511,44 @@ void screen_clear(Screen *screen)
 }
 
 
-/* ==== 0x0010EA64  (file offset 0x0EA64)  FUN_0010ea64 ================================================ */
-void FUN_0010ea64(int param_1)
+/* ==== 0x0010EA64  (file offset 0x0EA64)  app_update ================================================== */
+/* GUESS: name. The app's frame (the timer tick, FUN_001242b4): times it (lastFrameTime, frameTime from
+   aee_GetUpTimeMS; elapsed, at most 200 ms, added to gameTime), then, stopping at the first error (nErr),
+   runs the animations' first pass (animations_update with animate 0), the game's objects
+   (game_update_objects, with a game), the opening sequence (intro_update, with one), the animations
+   (animate 1) and, with a game, the player's carrier, character and camera (game_update_carried_player;
+   the binary's tail jump at 0x0010eb68). The binary also stores &nErr where a fifth argument of
+   animations_update would go. Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases with the others of its round, the same. */
+void app_update(KHApp *app)
 
 {
-  int iVar1;
-  int iVar7;
-
-  *(undefined4 *)(param_1 + 0x7c) = *(undefined4 *)(param_1 + 0x80);
-                    /* helper[44] uint32 aee_GetUpTimeMS(void)  (AEEHelperFuncs +0xb0, via
-                       *(base-4)) */
-  iVar1 = (*g_pHelperFuncs->aee_GetUpTimeMS)();
-  *(int *)(param_1 + 0x80) = iVar1;
-  iVar1 = iVar1 - *(int *)(param_1 + 0x7c);
-  *(int *)(param_1 + 0x88) = iVar1;
-  if (200 < iVar1) {
-    *(undefined4 *)(param_1 + 0x88) = 200;
-  }
-  iVar1 = *(int *)(param_1 + 0x84) + *(int *)(param_1 + 0x88);
-  *(int *)(param_1 + 0x84) = iVar1;
-  if (*(int *)(param_1 + 0x90) != 0) {
+  app->lastFrameTime = app->frameTime;
+  app->frameTime = (*g_pHelperFuncs->aee_GetUpTimeMS)();
+  app->elapsed = app->frameTime - app->lastFrameTime;
+  if (200 < (int32)app->elapsed)
+    app->elapsed = 200;
+  app->gameTime = app->gameTime + app->elapsed;
+  if (app->nErr != 0)
     return;
-  }
-  iVar7 = param_1 + 0x90;
-  animations_update((Animations *)*(int *)(param_1 + 0x9c),iVar1,*(int *)(param_1 + 0x88),0);
-  if (*(int *)(param_1 + 0x90) != 0) {
+  animations_update(app->animations,app->gameTime,app->elapsed,0);
+  if (app->nErr != 0)
     return;
+  if (app->pGame != (void *)0x0) {
+    game_update_objects((int)app->pGame,(byte *)app->gameTime,app->elapsed);
+    if (app->nErr != 0)
+      return;
   }
-  if ((*(int *)(param_1 + 0xa4) != 0) &&
-     (game_update_objects(*(int *)(param_1 + 0xa4),*(byte **)(param_1 + 0x84),*(int *)(param_1 + 0x88)),
-     *(int *)(param_1 + 0x90) != 0)) {
+  if (app->intro != (Intro *)0x0) {
+    intro_update(app->intro,app->gameTime,app->elapsed,&app->nErr);
+    if (app->nErr != 0)
+      return;
+  }
+  animations_update(app->animations,app->gameTime,app->elapsed,1);
+  if (app->nErr != 0)
     return;
-  }
-  if ((*(int **)(param_1 + 0xa0) != (int *)0x0) &&
-     (intro_update(*(Intro **)(param_1 + 0xa0),*(int *)(param_1 + 0x84),*(int *)(param_1 + 0x88),
-                   (int32 *)iVar7), *(int *)(param_1 + 0x90) != 0)) {
-    return;
-  }
-  animations_update((Animations *)*(int *)(param_1 + 0x9c),*(undefined4 *)(param_1 + 0x84),
-               *(undefined4 *)(param_1 + 0x88),1);
-  if (*(int *)(param_1 + 0x90) != 0) {
-    return;
-  }
-  if (*(int *)(param_1 + 0xa4) != 0)
-    game_update_carried_player((Game *)*(int *)(param_1 + 0xa4),*(int *)(param_1 + 0x84),
-                               *(int *)(param_1 + 0x88));
-  return;
+  if (app->pGame != (void *)0x0)
+    game_update_carried_player((Game *)app->pGame,app->gameTime,app->elapsed);
 }
 
 /* ==== 0x0010EB74  (file offset 0x0EB74)  enemy_end_attack ============================================ */
@@ -8724,53 +8681,55 @@ void game_start_sequence(Game *game,ISwerveObject *node,int32 id)
     (*g_pHelperFuncs->free)(text);
 }
 
-/* ==== 0x0010EDEC  (file offset 0x0EDEC)  FUN_0010edec ================================================ */
-void FUN_0010edec(int param_1)
+/* ==== 0x0010EDEC  (file offset 0x0EDEC)  app_load_level ============================================== */
+/* GUESS: name. Starts the level named pBufc4 (the timer tick, FUN_001242b4, on a new game, a load or a
+   level change): gameTime is 0; with a name, the animations are reset, the old game (game_destroy) and the
+   opening sequence (intro_destroy) destroyed and a new game created (game_create, its error in nErr).
+   Error 0x1F5 opens the menu 0x6F (FUN_00101ad8 on the app's screens) and is cleared; without an error the
+   scene's animations are added (animations_set_scene, the World pObj6c), run once (animations_update, time
+   0) and the game set up (game_setup); with one the new game, if any, is destroyed, nErr is 0x100 and
+   there is no game. Either way the music stops (app_context_stop_music). Last, without an error, the app
+   resumes (app_resume; the binary's tail jump at 0x0010eef4). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void app_load_level(KHApp *app)
 
 {
-  int *piVar1;
-  
-  *(undefined4 *)(param_1 + 0x84) = 0;
-  if (*(int *)(param_1 + 0xc4) != 0) {
-    if (*(int *)(param_1 + 0x9c) != 0) {
-      animations_reset((Animations *)*(int *)(param_1 + 0x9c));
+  Game *game;
+
+  app->gameTime = 0;
+  if (app->pBufc4 != (char *)0x0) {
+    if (app->animations != (Animations *)0x0)
+      animations_reset(app->animations);
+    if (app->pGame != (void *)0x0) {
+      game_destroy((Game *)app->pGame,1);
+      app->pGame = (void *)0x0;
     }
-    if (*(int **)(param_1 + 0xa4) != (int *)0x0) {
-      FUN_0010c2c4(*(int **)(param_1 + 0xa4),1);
-      *(undefined4 *)(param_1 + 0xa4) = 0;
+    if (app->intro != (Intro *)0x0) {
+      intro_destroy(app->intro,1);
+      app->intro = (Intro *)0x0;
     }
-    if (*(int *)(param_1 + 0xa0) != 0) {
-      intro_destroy(((KHApp *)param_1)->intro,1);
-      *(undefined4 *)(param_1 + 0xa0) = 0;
+    game = game_create((Game *)0x0,app->pBufc4,&app->nErr);
+    app->pGame = game;
+    if (app->nErr == 0x1f5) {
+      FUN_00101ad8((int *)app->screens,0x6f);
+      app->nErr = 0;
     }
-    piVar1 = (int *)game_create((Game *)0x0,(const char *)*(undefined4 *)(param_1 + 0xc4),
-                                 (int32 *)(param_1 + 0x90));
-    *(int **)(param_1 + 0xa4) = piVar1;
-    if (*(int *)(param_1 + 0x90) == 0x1f5) {
-      FUN_00101ad8(*(int **)(param_1 + 0xd0),0x6f);
-      *(undefined4 *)(param_1 + 0x90) = 0;
-LAB_0010ee88:
-      animations_set_scene(((KHApp *)param_1)->animations,((KHApp *)param_1)->pObj6c);
-      animations_update((Animations *)*(int *)(param_1 + 0x9c),0,0,1);
-      if (*(int *)(param_1 + 0x90) == 0) {
-        game_setup((Game *)*(int *)(param_1 + 0xa4),(int32 *)(param_1 + 0x90));
-      }
+    if (app->nErr == 0) {
+      animations_set_scene(app->animations,app->pObj6c);
+      animations_update(app->animations,0,0,1);
+      if (app->nErr == 0)
+        game_setup((Game *)app->pGame,&app->nErr);
     }
     else {
-      if (*(int *)(param_1 + 0x90) == 0) goto LAB_0010ee88;
-      if (piVar1 != (int *)0x0) {
-        FUN_0010c2c4(piVar1,1);
-      }
-      *(undefined4 *)(param_1 + 0x90) = 0x100;
-      *(undefined4 *)(param_1 + 0xa4) = 0;
+      if (game != (Game *)0x0)
+        game_destroy(game,1);
+      app->nErr = 0x100;
+      app->pGame = (void *)0x0;
     }
-    app_context_stop_music(((KHApp *)param_1)->context);
+    app_context_stop_music(app->context);
   }
-  if (*(int *)(param_1 + 0x90) != 0) {
-    return;
-  }
-  app_resume((KHApp *)param_1);
-  return;
+  if (app->nErr == 0)
+    app_resume(app);
 }
 
 /* ==== 0x0010EEFC  (file offset 0x0EEFC)  script_parse_lines ========================================== */
@@ -9941,7 +9900,7 @@ int32 script_command_run(ScriptCommand *command)
   case 0x15:   /* loadScene: replaces the level's second scene */
     if (command->text != (char *)0x0) {
       animations_release_controllers(app->animations);
-      FUN_0011df14((undefined4 *)app->pGame);
+      game_clear((Game *)app->pGame);
       animations_drop_missing(app->animations);
       object = (LevelObject *)app_context_add_object((AppContext *)context,command->text,game->root,1,0);
       game->field_04 = (ISwerveObject *)object;
@@ -10578,7 +10537,7 @@ void kh_OnAppStop(KHApp *pMe)
     pMe->pBufc8 = (char *)0x0;
   }
   if (pMe->pGame != (void *)0x0) {
-    FUN_0010c2c4(pMe->pGame,1);
+    game_destroy((Game *)pMe->pGame,1);
     pMe->pGame = (void *)0x0;
   }
   if (pMe->texts != (TextTable *)0x0) {
@@ -16891,63 +16850,48 @@ int32 enemy_spawn(Enemy *enemy)
                                          enemy->startPosition[1],enemy->startPosition[2]);
 }
 
-/* ==== 0x0011DF14  (file offset 0x1DF14)  FUN_0011df14 ================================================ */
-void FUN_0011df14(undefined4 *param_1)
+/* ==== 0x0011DF14  (file offset 0x1DF14)  game_clear ================================================== */
+/* GUESS: name. Empties the game's level (game_destroy, and the script's loadScene before it replaces the
+   level's scene): no action object (actionObject), each level object destroyed by its kind (0
+   level_object_destroy, 1 motion_entity_destroy, 4 combat_region_destroy, 5 boss_combat_region_destroy; 2
+   and 3, the character and the camera, are kept) and its slot cleared, the level's scene (field_04) taken
+   out of the root (app_context_remove_object, with its animations) and cleared, the character and the
+   camera reset (character_reset, motion_entity_reset) and the progress's collectables' name freed and
+   cleared. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the
+   others of its round, the same. */
+void game_clear(Game *game)
 
 {
-  undefined4 param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  char cVar1;
-  char *pcVar2;
-  int iVar3;
-  int iVar4;
-  
-  iVar4 = 0;
-  param_1[0x7f] = 0;
-  do {
-    pcVar2 = (char *)param_1[iVar4 + 4];
-    if (pcVar2 != (char *)0x0) {
-      cVar1 = *pcVar2;
-      if (cVar1 == '\0') {
-        level_object_destroy((LevelObject *)pcVar2,1);
-      }
-      else if (cVar1 == '\x01') {
-        motion_entity_destroy((MotionEntity *)pcVar2,1);
-      }
-      else if (cVar1 == '\x04') {
-        combat_region_destroy((CombatRegion *)pcVar2,1);
-      }
-      else if (cVar1 == '\x05') {
-        boss_combat_region_destroy((BossCombatRegion *)pcVar2,1);
-      }
-      param_1[iVar4 + 4] = 0;
+  int32 i;
+  LevelObject *object;
+
+  game->actionObject = (LevelObject *)0x0;
+  for (i = 0; i < 0x78; i++) {
+    object = game->objects[i];
+    if (object != (LevelObject *)0x0) {
+      if (object->kind == 0)
+        level_object_destroy(object,1);
+      else if (object->kind == 1)
+        motion_entity_destroy((MotionEntity *)object,1);
+      else if (object->kind == 4)
+        combat_region_destroy((CombatRegion *)object,1);
+      else if (object->kind == 5)
+        boss_combat_region_destroy((BossCombatRegion *)object,1);
+      game->objects[i] = (LevelObject *)0x0;
     }
-    iVar4 = iVar4 + 1;
-  } while (iVar4 < 0x78);
-  if (param_1[1] != 0) {
-    app_context_remove_object(((KHApp *)param_1[0x85])->context,
-                              (ISwerveObject *)param_1[1],(ISwerveObject *)*param_1,
-                              1 /* not arguments, value leftovers: param_4 */);
-    param_1[1] = 0;
   }
-  if (param_1[0x7e] != 0) {
-    character_reset((Character *)param_1[0x7e]);
+  if (game->field_04 != (ISwerveObject *)0x0) {
+    app_context_remove_object(game->app->context,game->field_04,game->root,1);
+    game->field_04 = (ISwerveObject *)0x0;
   }
-  if (param_1[0x7c] != 0) {
-    motion_entity_reset((MotionEntity *)param_1[0x7c]);
+  if (game->character != (Character *)0x0)
+    character_reset(game->character);
+  if (game->camera != (Camera *)0x0)
+    motion_entity_reset((MotionEntity *)game->camera);
+  if (game->app->progress != (Progress *)0x0 && game->app->progress->collectablesText != (AECHAR *)0x0) {
+    (*g_pHelperFuncs->free)(game->app->progress->collectablesText);
+    game->app->progress->collectablesText = (AECHAR *)0x0;
   }
-  iVar3 = *(int *)(param_1[0x85] + 0xa8);
-  iVar4 = 0;
-  if (iVar3 != 0) {
-    iVar4 = *(int *)(iVar3 + 0x5bc);
-  }
-  if (iVar3 != 0 && iVar4 != 0) {
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-    (*g_pHelperFuncs->free)(iVar4);
-    *(undefined4 *)(*(int *)(param_1[0x85] + 0xa8) + 0x5bc) = 0;
-  }
-  return;
 }
 
 /* ==== 0x0011E010  (file offset 0x1E010)  progress_clear_states ======================================= */
@@ -17033,8 +16977,8 @@ void animations_reset(Animations *animations)
    are there, clears that screen (screen_clear), freezes the held keys and shows one of two messages
    (app_context_run_object_script), keeping state 5 when the app was suspended and the player's health is
    above 0; then restarts the app's 0x28 ms timer (FUN_001242b4). Reached by tail jumps: from
-   thunk_app_resume (screen_stack_close_top), FUN_0010edec and kh_OnKey. Verified against the binary under
-   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+   thunk_app_resume (screen_stack_close_top), app_load_level and kh_OnKey. Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
 void app_resume(KHApp *app)
 
 {
@@ -18349,7 +18293,7 @@ void app_context_set_music(AppContext *context,int32 music)
    stopped (sound_set_stop), destroyed (sound_set_destroy) and cleared. EVT_APP_SUSPEND (kh_HandleEvent)
    keeps `music` across it, so that EVT_APP_RESUME starts the same music again (app_context_set_music).
    Also called by the menus (FUN_00101ad8), when a screen closes (screen_stack_close_top) and on a state
-   change (FUN_0010edec). */
+   change (app_load_level). */
 void app_context_stop_music(AppContext *context)
 
 {
@@ -18992,11 +18936,11 @@ void progress_add_play_time(Progress *progress)
 
 
 /* ==== 0x0012171C  (file offset 0x2171C)  game_update_carried_player ================================== */
-/* GUESS: name. A routine Ghidra has no function for (it is only reached by FUN_0010ea64's tail jump at
+/* GUESS: name. A routine Ghidra has no function for (it is only reached by app_update's tail jump at
    0x0010eb68, so Ghidra pasted its code there): written from its disassembly (0x0012171c - 0x0012177c).
    While the player's character rides on an object (field_12c, MotionEntity's carrier) the game updates
    that object (level_object_update), then the character (FUN_00123588) and the camera (camera_update, the
-   binary's tail jump at 0x00121778) when their field_3c is set; now and elapsed are FUN_0010ea64's +0x84
+   binary's tail jump at 0x00121778) when their field_3c is set; now and elapsed are app_update's +0x84
    and +0x88 (KHApp.gameTime and the frame's elapsed time). Verified against the binary under emulation
    (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
 void game_update_carried_player(Game *game,int32 now,int32 elapsed)
@@ -20589,7 +20533,7 @@ void level_object_update(LevelObject *object,int32 now,int32 elapsed)
 }
 
 /* ==== 0x001241A8  (file offset 0x241A8)  intro_update ================================================ */
-/* GUESS: names. Advances the opening sequence by `elapsed` ms (called every frame from FUN_0010ea64,
+/* GUESS: names. Advances the opening sequence by `elapsed` ms (called every frame from app_update,
    with `worldTime`, which it never reads): stage 0 ends after 2000 ms, stage 1 when its animation has
    finished (state 4); a stage change loads the next stage's scene (intro_load_scene with `error`) and
    starts it, by a tail jump to intro_start (0x0012422c). In stage 2, each timeline animation inside its
@@ -20654,7 +20598,7 @@ void FUN_001242b4(int param_1)
   case 1:
     animations_reset((Animations *)*(int *)(param_1 + 0x9c));
     if (*(int **)(param_1 + 0xa4) != (int *)0x0) {
-      FUN_0010c2c4(*(int **)(param_1 + 0xa4),1);
+      game_destroy(*(Game **)(param_1 + 0xa4),1);
       *(undefined4 *)(param_1 + 0xa4) = 0;
     }
     if (*(int *)(param_1 + 0xa0) != 0) {
@@ -20677,7 +20621,7 @@ void FUN_001242b4(int param_1)
     goto LAB_001244d4;
   case 3:
     progress_save((Progress *)*(int *)(param_1 + 0xa8),(const char *)0);
-    FUN_0010edec(param_1);
+    app_load_level((KHApp *)param_1);
     if (((KHApp *)param_1)->progress->summaryPending != 0) {
       FUN_00101ad8(*(int **)(param_1 + 0xd0),0x75);
     }
@@ -20702,7 +20646,7 @@ LAB_0012462c:
     screen_stack_close_all(*(undefined4 *)(param_1 + 0xd0));
     progress_load((Progress *)*(int *)(param_1 + 0xa8),(const char *)0x0);
 LAB_001244d4:
-    FUN_0010edec(param_1);
+    app_load_level((KHApp *)param_1);
     break;
   case 8:
     break;
@@ -20754,7 +20698,7 @@ LAB_001243b0:
   }
   if (*(int *)(param_1 + 0xcc) == 0) {
 LAB_001244e8:
-    FUN_0010ea64(param_1);
+    app_update((KHApp *)param_1);
   }
 LAB_001244f0:
   iVar7 = INTEGER_MINUS_54208;
