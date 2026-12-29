@@ -574,7 +574,7 @@ int32 level_object_run_script(LevelObject *object,int32 which);   /* 0x00110860 
 int32 script_run(int32 context,int32 count,ScriptCommand **commands);   /* 0x001108AC GUESS: name, see kh_mod.c */
 int32 script_command_run(ScriptCommand *command);   /* 0x00110924 GUESS: name, see kh_mod.c */
 int32 game_fade(Game *game,uint32 from,uint32 to,uint32 color,int32 time);   /* 0x0011295C GUESS: name, see kh_mod.c */
-bool progress_file_exists(int param_1,undefined4 param_2,int param_3);   /* 0x00112A98 GUESS: name, see kh_mod.c */
+int32 progress_file_exists(Progress *progress,const char *name,int32 addExtension);   /* 0x00112A98 GUESS: name, see kh_mod.c */
 void intro_find_animations(Intro *intro);   /* 0x00112B4C GUESS: name, see kh_mod.c */
 int32 item_drops_find_free_slot(ItemDrops *drops);   /* 0x00112C18 GUESS: name */
 void item_drops_find_balls(ItemDrops *drops);   /* 0x00112C44 GUESS: name, see kh_mod.c */
@@ -700,8 +700,8 @@ void enemy_reset_states(Enemy *enemy);   /* 0x0011DE70 GUESS: name */
 void FUN_0011dedc(int param_1);
 void FUN_0011df14(undefined4 *param_1);
 void progress_clear_states(Progress *progress);   /* 0x0011E010 GUESS: name, see kh_mod.c */
-void FUN_0011e07c(int param_1);
-void FUN_0011e0b4(int param_1);
+void motion_entity_reset(MotionEntity *entity);   /* 0x0011E07C GUESS: name, see kh_mod.c */
+void character_reset(Character *character);   /* 0x0011E0B4 GUESS: name, see kh_mod.c */
 void animations_reset(Animations *animations);   /* 0x0011E0FC GUESS: name */
 void FUN_0011e154(KHApp *app);
 undefined4 FUN_0011e250(int param_1,int param_2);
@@ -737,7 +737,7 @@ void FUN_0011ffc0(undefined4 *param_1,undefined4 param_2);
 void enemy_set_target(Enemy *enemy,int32 how);   /* 0x00120024 GUESS: names */
 void progress_set_user_id(Progress *progress,const char *userId);   /* 0x001200AC GUESS: name, see kh_mod.c */
 void progress_set_variable(Progress *progress,const char *name,int32 value);   /* 0x00120120 GUESS: name, see kh_mod.c */
-void FUN_001201cc(int param_1,undefined4 param_2);
+void level_object_set_visible(LevelObject *object,int32 visible);   /* 0x001201CC GUESS: name, see kh_mod.c */
 void motion_entity_set_pitch(MotionEntity *entity,uint32 pitch);   /* 0x00120244 GUESS: name */
 void motion_entity_set_heading(MotionEntity *entity,uint32 heading);   /* 0x00120290 GUESS: name, see kh_mod.c */
 void camera_set_yaw(Camera *camera,uint32 angle);   /* 0x001202CC GUESS: name, see kh_mod.c */

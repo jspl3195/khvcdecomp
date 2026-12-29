@@ -1550,7 +1550,8 @@ LAB_00103858:
       uVar10 = 0x7c;
       goto LAB_00104de4;
     case 0x76:
-      iVar9 = progress_file_exists(*(undefined4 *)(*param_1 + 0xa8),*(undefined4 *)(*param_1 + 200),1);
+      iVar9 = progress_file_exists((Progress *)*(undefined4 *)(*param_1 + 0xa8),
+                                   (const char *)*(undefined4 *)(*param_1 + 200),1);
       if (iVar9 == 0) {
         uVar10 = 0x6f;
         goto LAB_00104de4;
@@ -2151,7 +2152,7 @@ LAB_00102910:
         }
         iVar9 = *(int *)(*param_1 + 0xa8);
         if (((Progress *)iVar9)->summaryPending == 0) {
-          iVar9 = progress_file_exists(iVar9,*(undefined4 *)(*param_1 + 0xc4),1);
+          iVar9 = progress_file_exists((Progress *)iVar9,(const char *)*(undefined4 *)(*param_1 + 0xc4),1);
           if (iVar9 == 0) {
             if (*(int *)(*param_1 + 200) != 0) {
                     /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
@@ -6992,9 +6993,9 @@ void script_command_destroy(ScriptCommand *command,int32 freeIt)
 
 /* ==== 0x0010C66C  (file offset 0x0C66C)  item_drops_destroy ========================================== */
 /* GUESS: name. The item drops' destructor: finds the ten balls again (item_drops_find_balls) and hides
-   each one there is (FUN_001201cc with 0, as the script's setVis), then, when `freeSelf` is set, frees
-   the object (the binary's conditional tail jump to helper_free, 0x0010c6ac). Called with 1 by the
-   combat regions' destructors combat_region_destroy and boss_combat_region_destroy. */
+   each one there is (level_object_set_visible with 0, as the script's setVis), then, when `freeSelf` is
+   set, frees the object (the binary's conditional tail jump to helper_free, 0x0010c6ac). Called with 1 by
+   the combat regions' destructors combat_region_destroy and boss_combat_region_destroy. */
 void item_drops_destroy(ItemDrops *drops,int32 freeSelf)
 
 {
@@ -7003,7 +7004,7 @@ void item_drops_destroy(ItemDrops *drops,int32 freeSelf)
   item_drops_find_balls(drops);
   for (i = 0; i < 10; i++)
     if (drops->entities[i] != 0)
-      FUN_001201cc(drops->entities[i],0);
+      level_object_set_visible((LevelObject *)drops->entities[i],0);
   if (freeSelf != 0)
     helper_free(drops);               /* the binary's tail jump (0x0010c6ac) */
 }
@@ -8004,7 +8005,7 @@ undefined4 FUN_0010d95c(int param_1,int param_2)
     if ((bool)uVar4 && !(bool)uVar3) {
       return 1;
     }
-    FUN_001201cc(*(undefined4 *)(param_1 + 0x2c),0);
+    level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x2c),0);
     thunk_level_object_set_position((LevelObject *)*(undefined4 *)(param_1 + 0x2c),local_2c,local_28,
                                     uStack_24);
     uVar2 = direction_to(((KHApp *)*(int *)(param_1 + 0x74))->context,local_20,local_1c,local_2c
@@ -8012,9 +8013,9 @@ undefined4 FUN_0010d95c(int param_1,int param_2)
     uVar2 = float_add(uVar2,FLOAT_180);
     motion_entity_set_heading((MotionEntity *)*(undefined4 *)(param_1 + 0x2c),uVar2);
     motion_entity_set_heading((MotionEntity *)*(undefined4 *)(param_1 + 0x20),uVar2);
-    FUN_001201cc(*(undefined4 *)(param_1 + 0x20),1);
+    level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x20),1);
     motion_entity_set_pitch((MotionEntity *)*(undefined4 *)(param_1 + 0x2c),FLOAT_10);
-    FUN_001201cc(*(undefined4 *)(param_1 + 0x2c),1);
+    level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x2c),1);
     animations_play((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),*(undefined4 *)(param_1 + 0x5c),0)
     ;
     *(int *)(param_1 + 0x16c) = param_2 + 0x5dc;
@@ -8026,7 +8027,7 @@ undefined4 FUN_0010d95c(int param_1,int param_2)
         return 0;
       }
       enemy_play_animation((Enemy *)param_1,*(undefined4 *)(param_1 + 0x44),1);
-      FUN_001201cc(*(undefined4 *)(param_1 + 0x2c),0);
+      level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x2c),0);
       *(undefined4 *)(param_1 + 0x140) = 0x65;
       return 1;
     }
@@ -8129,7 +8130,7 @@ LAB_0010dde4:
       node_get_world_position((uint32 *)&local_2c,
                               (AppContext *)((KHApp *)*(int *)(param_1 + 0x84))->context,
                               (ISwerveObject *)*(int **)(param_1 + 0x1ec));
-      FUN_001201cc(*(int *)(param_1 + 0x230),1);
+      level_object_set_visible((LevelObject *)*(int *)(param_1 + 0x230),1);
       thunk_level_object_set_position((LevelObject *)*(int *)(param_1 + 0x230),local_2c,local_28,local_24);
       motion_entity_set_heading((MotionEntity *)*(int *)(param_1 + 0x230),
                                 *(undefined4 *)(param_1 + 0x140));
@@ -8146,7 +8147,7 @@ LAB_0010dde4:
           if ((*(int *)(param_1 + 0x228) == 0) &&
              (iVar3 = (int32)game_find_object((Game *)((KHApp *)*(int *)(param_1 + 0x84))->pGame,WORD_HEXADECIMAL_3361CE32),
              iVar3 != 0)) {
-            FUN_001201cc(iVar3,0);
+            level_object_set_visible((LevelObject *)iVar3,0);
             thunk_level_object_set_position((LevelObject *)iVar3,local_2c,local_28,local_24);
             FUN_0011316c(iVar3,*(undefined4 *)(param_1 + 0x218),*(undefined4 *)(param_1 + 0x21c),
                          *(undefined4 *)(param_1 + 0x220),0,0,0,0,300,0xffffffff,uVar7);
@@ -9206,7 +9207,7 @@ int FUN_0010f058(int param_1,int param_2)
       if (iVar1 == 0) {
         return 0;
       }
-      FUN_001201cc(*(undefined4 *)(param_1 + 0x70),0);
+      level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x70),0);
       *(undefined4 *)(param_1 + 0x14c) = 0x65;
       goto LAB_0010f0cc;
     }
@@ -9219,7 +9220,7 @@ int FUN_0010f058(int param_1,int param_2)
       local_1c = float_add(local_1c,*(undefined4 *)(param_1 + 0x27c));
       thunk_level_object_set_position((LevelObject *)*(undefined4 *)(param_1 + 0x70),iStack_24,uStack_20,
                                       local_1c);
-      FUN_001201cc(*(undefined4 *)(param_1 + 0x70),1);
+      level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x70),1);
       animations_play((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),*(undefined4 *)(param_1 + 0x58),
                    0);
       goto LAB_0010f1f4;
@@ -9233,7 +9234,7 @@ int FUN_0010f058(int param_1,int param_2)
       local_1c = float_add(uVar2,local_1c);
       thunk_level_object_set_position((LevelObject *)*(undefined4 *)(param_1 + 0x70),iStack_24,uStack_20,
                                       local_1c);
-      FUN_001201cc(*(undefined4 *)(param_1 + 0x70),1);
+      level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x70),1);
       animations_play((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),*(undefined4 *)(param_1 + 0x58),
                    0);
       *(int *)(param_1 + 0x174) = param_2 + 500;
@@ -9247,7 +9248,7 @@ LAB_0010f1f4:
     if (param_2 <= *(int *)(param_1 + 0x174)) {
       return 0;
     }
-    FUN_001201cc(*(undefined4 *)(param_1 + 0x70),0);
+    level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x70),0);
     *(undefined4 *)(param_1 + 0x14c) = 0x65;
   }
   iVar1 = 1;
@@ -9805,13 +9806,13 @@ LAB_0010fe64:
       local_5c = float_add(local_5c,local_30);
       local_58 = float_add(local_58,local_2c);
       local_54 = local_28;
-      FUN_001201cc(piVar15[1],0);
+      level_object_set_visible((LevelObject *)piVar15[1],0);
       uVar6 = float_add(local_54,FLOAT_5);
       uVar1 = FLOAT_MINUS_1;
       uVar6 = game_get_surface_height((Game *)*(undefined4 **)(*param_1 + 0xa4),local_5c,local_58,uVar6,
                                       FLOAT_MINUS_1,
                            (int32 *)&local_60,0,FLOAT_0_POINT_001,1);
-      FUN_001201cc(piVar15[1],1);
+      level_object_set_visible((LevelObject *)piVar15[1],1);
       if (local_60 != 0) {
         local_54 = uVar6;
       }
@@ -10953,7 +10954,7 @@ int32 script_command_run(ScriptCommand *command)
     break;
   case 0x44:   /* setVis */
     if (command->object != (LevelObject *)0x0)
-      FUN_001201cc((int)command->object,command->flag[0]);
+      level_object_set_visible(command->object,command->flag[0]);
     break;
   case 0x46:   /* setXRot */
     if (command->object != (LevelObject *)0x0) {
@@ -11190,36 +11191,26 @@ int32 game_fade(Game *game,uint32 from,uint32 to,uint32 color,int32 time)
 }
 
 /* ==== 0x00112A98  (file offset 0x12A98)  progress_file_exists ======================================== */
-/* GUESS: name (not yet rewritten). Whether a level's file is installed: copies the name into a strlen + 5
-   byte allocation (not checked), adds ".m3g" when `param_3` is 1, and asks progress_read_file with no
-   buffer, which is true when BREW's Read(NULL) reports bytes left in the file (khvcemu's File.Read does
-   the same); its count is a leftover. Called with the level names (KHApp pBufc4 / pBufc8). */
-bool progress_file_exists(int param_1,undefined4 param_2,int param_3)
+/* GUESS: name. Whether a level's file is installed: copies the name into a strlen + 5 byte allocation (not
+   checked), adds ".m3g" when `addExtension` is 1, and asks progress_read_file with no buffer, which is
+   true when BREW's Read(NULL) reports bytes left in the file (khvcemu's File.Read does the same). The copy
+   is freed. Called with the level names (KHApp pBufc4 / pBufc8). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+int32 progress_file_exists(Progress *progress,const char *name,int32 addExtension)
 
 {
-  undefined4 param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  int iVar2;
-  int iVar3;
-                    /* helper[5] uint32 strlen(const char *s)  (AEEHelperFuncs +0x14, via *(base-4))
-                        */
-  iVar2 = (*g_pHelperFuncs->strlen)(param_2);
-                    /* helper[26] void * malloc(uint32 size)  (AEEHelperFuncs +0x68, via *(base-4))
-                        */
-  iVar2 = (*g_pHelperFuncs->malloc)(iVar2 + 5);
-                    /* helper[2] char * strcpy(char *dst, const char *src)  (AEEHelperFuncs +0x8,
-                       via *(base-4)) */
-  (*g_pHelperFuncs->strcpy)(iVar2,param_2);
-  if (param_3 == 1) {
-    (*g_pHelperFuncs->strcat)(iVar2,(int32)STRING_DOT_M3G_00127910);
-  }
-  iVar3 = progress_read_file(((KHApp *)*(int *)(param_1 + 0x724))->progress,(const char *)iVar2,
-                             (void *)0x0,0 /* not arguments, value leftovers: param_4 */);
-  if (iVar2 != 0) {
-    (*g_pHelperFuncs->free)(iVar2);
-  }
-  return iVar3 != 0;
+  int32 exists = 0;
+  char *path;
+
+  path = (char *)(*g_pHelperFuncs->malloc)((*g_pHelperFuncs->strlen)(name) + 5);
+  (*g_pHelperFuncs->strcpy)(path,name);
+  if (addExtension == 1)
+    (*g_pHelperFuncs->strcat)(path,STRING_DOT_M3G_00127910);
+  if (progress_read_file(progress->app->progress,path,(void *)0x0,0) != 0)
+    exists = 1;
+  if (path != (char *)0x0)
+    (*g_pHelperFuncs->free)(path);
+  return exists;
 }
 
 /* ==== 0x00112B4C  (file offset 0x12B4C)  intro_find_animations ======================================= */
@@ -11450,7 +11441,7 @@ void FUN_00113030(int param_1,undefined4 param_2,uint param_3,uint param_4,undef
   
   if (*(int *)(param_1 + 0x11c) != 0) {
     level_object_get_position((uint32 *)&local_20,(LevelObject *)*(int *)(*(int *)(*(int *)(param_1 + 0x120) + 4) + 4));
-    FUN_001201cc(*(int *)(param_1 + 0x11c),1);
+    level_object_set_visible((LevelObject *)*(int *)(param_1 + 0x11c),1);
     *(undefined4 *)(*(int *)(param_1 + 0x11c) + 0x34) = 1;
     thunk_level_object_set_position((LevelObject *)*(int *)(param_1 + 0x11c),local_20,local_1c,uStack_18);
     uVar5 = direction_to(((KHApp *)*(int *)(param_1 + 0x84))->context,local_20,local_1c,param_3,
@@ -11492,14 +11483,14 @@ void FUN_0011316c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
     *(undefined4 *)(param_1 + 0x38) = 0;
     bVar2 = *(int *)(param_1 + 0x5c) != 0;
     if (bVar2) {
-      FUN_001201cc(param_1,0);
+      level_object_set_visible((LevelObject *)param_1,0);
     }
     uVar1 = float_add(*(undefined4 *)(param_1 + 0x17c),FLOAT_5);
     uVar1 = game_get_surface_height((Game *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0xa4),
                          *(undefined4 *)(param_1 + 0x174),*(undefined4 *)(param_1 + 0x178),uVar1,
                          FLOAT_MINUS_1,(int32 *)&local_28,1,FLOAT_0_POINT_001,1);
     if (bVar2) {
-      FUN_001201cc(param_1,1);
+      level_object_set_visible((LevelObject *)param_1,1);
     }
     if (local_28 != 0) {
       *(undefined4 *)(param_1 + 0x17c) = uVar1;
@@ -12744,7 +12735,7 @@ int32 combat_region_hit_enemies(CombatRegion *region,int32 targetNumber,uint32 d
    attack's position and the player's state (+0x228). It hits the game's current target
    (pGame->character->[0x20c], set by FUN_00123d7c): a hitsphere takes the hit (vtable +8) and the HUD's
    targetHealth is refreshed from the first hitsphere's field_14 (float_to_int, float to integer); the
-   extra entity is hidden (FUN_001201cc) and made untargetable instead. `targetNumber` (r1; as
+   extra entity is hidden (level_object_set_visible) and made untargetable instead. `targetNumber` (r1; as
    combat_region_hit_enemies gets it) is never read. Always returns 0. combat_region_hit_enemies is the combat region's counterpart. */
 int32 boss_combat_region_hit_target(BossCombatRegion *region,int32 targetNumber,uint32 damage,uint32 x,
                                     uint32 y,uint32 z,int32 playerState)
@@ -12762,7 +12753,7 @@ int32 boss_combat_region_hit_target(BossCombatRegion *region,int32 targetNumber,
     region->app->hud->targetHealth = (int32)float_to_int(region->hitspheres[0]->field_14);
   }
   else if (region->extraEntity == target) {
-    FUN_001201cc(region->extraEntity,0);
+    level_object_set_visible(region->extraEntity,0);
     *(int32 *)(region->extraEntity + 0x34) = 0;
   }
   return 0;
@@ -14649,7 +14640,7 @@ void FUN_00118910(int param_1,undefined4 param_2)
                        (ISwerveObject *)*(undefined4 *)(param_1 + 8),STRING_TERRAINONLY);
   *(undefined4 *)(param_1 + 0x50) = uVar4;
   level_object_is_visible((LevelObject *)param_1);
-  FUN_001201cc(param_1,*(undefined4 *)(param_1 + 0x5c));
+  level_object_set_visible((LevelObject *)param_1,*(undefined4 *)(param_1 + 0x5c));
   level_object_run_script((LevelObject *)param_1,0);
   return;
 }
@@ -16853,7 +16844,8 @@ LAB_0011c188:
 /* ==== 0x0011C330  (file offset 0x1C330)  enemy_roam ================================================== */
 /* GUESS: names. One step of an enemy's roaming, a state machine in field_84 (the enemy's state 2 runs it
    with walkRange, FUN_0011daac with 9.0):
-     3001: waits for its action sequence (FUN_0010eb74), then FUN_001201cc(field_28, 1) and 3003;
+     3001: waits for its action sequence (FUN_0010eb74), then level_object_set_visible(field_28,
+                                                                                       1) and 3003;
      3003: plans a walk from where it stands (walkStart): with the player's point closer than walkRange
        (squared, planar_distance_squared_2), away from the player along a diagonal of
        ENEMY_WALK_DIRECTIONS (1, 3, 5, 7 by the side the player is on), or, already walking away, the
@@ -16888,7 +16880,7 @@ uint64 enemy_roam(Enemy *enemy,int32 now,uint32 walkRange)
   MAKE_WORDS(result,(uint32)now,(uint32)enemy);
   if (enemy->field_84 == 3001) {
     if (FUN_0010eb74((int)enemy) != 0) {
-      FUN_001201cc(enemy->field_28,1);
+      level_object_set_visible((LevelObject *)enemy->field_28,1);
       enemy->field_84 = INTEGER_3003;
     }
     return result;
@@ -17045,7 +17037,7 @@ bool FUN_0011c860(int param_1,int param_2,undefined4 param_3)
   if (*(int *)(param_1 + 0x9c) == 0xfa1) {
     iVar5 = FUN_0010eb74(param_1 /* not arguments, register leftovers: param_2 */);
     if (iVar5 != 0) {
-      FUN_001201cc(*(undefined4 *)(param_1 + 0x28),1);
+      level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x28),1);
       *(undefined4 *)(param_1 + 0x9c) = INTEGER_4002;
     }
   }
@@ -17698,7 +17690,7 @@ void FUN_0011d6cc(int param_1,int param_2)
     enemy_play_animation((Enemy *)param_1,*(int *)(param_1 + 0x44),1);
     enemy_get_player_point((uint32 *)&local_30,(Enemy *)param_1);
     level_object_get_position((uint32 *)((undefined4 *)(param_1 + 0x254)),(LevelObject *)*(int *)(param_1 + 0x20));
-    FUN_001201cc(*(int *)(param_1 + 0x20),1);
+    level_object_set_visible((LevelObject *)*(int *)(param_1 + 0x20),1);
     uVar9 = planar_distance_squared_2(param_1,*(undefined4 *)(param_1 + 0x254),*(undefined4 *)(param_1 + 600),
                          *(uint *)(param_1 + 0x25c),local_30,local_2c);
     float_compare_greater(uVar9,FLOAT_9);
@@ -18023,10 +18015,10 @@ void FUN_0011df14(undefined4 *param_1)
     param_1[1] = 0;
   }
   if (param_1[0x7e] != 0) {
-    FUN_0011e0b4(param_1[0x7e]);
+    character_reset((Character *)param_1[0x7e]);
   }
   if (param_1[0x7c] != 0) {
-    FUN_0011e07c(param_1[0x7c]);
+    motion_entity_reset((MotionEntity *)param_1[0x7c]);
   }
   iVar3 = *(int *)(param_1[0x85] + 0xa8);
   iVar4 = 0;
@@ -18067,34 +18059,34 @@ void progress_clear_states(Progress *progress)
 }
 
 
-/* ==== 0x0011E07C  (file offset 0x1E07C)  FUN_0011e07c ================================================ */
-void FUN_0011e07c(int param_1)
+/* ==== 0x0011E07C  (file offset 0x1E07C)  motion_entity_reset ========================================= */
+/* GUESS: name. Puts a motion entity back at the origin, unrotated: position (0, 0, 0)
+   (level_object_set_position), pitch and heading 0 (the binary tail-jumps to motion_entity_set_heading,
+   0x0011e0b0). Used on the game's camera when the game is torn down. Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void motion_entity_reset(MotionEntity *entity)
 
 {
-  undefined4 param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  level_object_set_position((LevelObject *)param_1,0,0,0 /* not arguments, value leftovers: param_4 */);
-  motion_entity_set_pitch((MotionEntity *)param_1,0);
-  motion_entity_set_heading((MotionEntity *)param_1,0);
-  return;
+  level_object_set_position((LevelObject *)entity,0,0,0);
+  motion_entity_set_pitch(entity,0);
+  motion_entity_set_heading(entity,0);
 }
 
-/* ==== 0x0011E0B4  (file offset 0x1E0B4)  FUN_0011e0b4 ================================================ */
-void FUN_0011e0b4(int param_1)
+/* ==== 0x0011E0B4  (file offset 0x1E0B4)  character_reset ============================================= */
+/* GUESS: name. motion_entity_reset's three calls for the character, which then carries nothing and has no
+   mirror object, with field_244 and field_12c cleared. Used on the game's character when the game is torn
+   down. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the
+   others of its round, the same. */
+void character_reset(Character *character)
 
 {
-  undefined4 param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  level_object_set_position((LevelObject *)param_1,0,0,0 /* not arguments, value leftovers: param_4 */);
-  motion_entity_set_pitch((MotionEntity *)param_1,0);
-  motion_entity_set_heading((MotionEntity *)param_1,0);
-  ((Character *)param_1)->carried = (LevelObject *)0x0;
-  *(undefined4 *)(param_1 + 0x244) = 0;
-  *(undefined4 *)(param_1 + 300) = 0;
-  *(undefined4 *)(param_1 + 0x250) = 0;
-  return;
+  level_object_set_position((LevelObject *)character,0,0,0);
+  motion_entity_set_pitch((MotionEntity *)character,0);
+  motion_entity_set_heading((MotionEntity *)character,0);
+  character->carried = (LevelObject *)0x0;
+  character->field_244 = 0;
+  character->field_12c = 0;
+  character->mirrorObject = (LevelObject *)0x0;
 }
 
 /* ==== 0x0011E0FC  (file offset 0x1E0FC)  animations_reset ============================================ */
@@ -18968,8 +18960,8 @@ void FUN_0011f7d4(int param_1,int param_2)
   local_2c = float_reverse_subtract(uVar1,local_2c);
   wrap_angle((undefined4)((KHApp *)*(int *)(param_1 + 0x74))->context,(uint32 *)&local_2c);
   motion_entity_start_turn((MotionEntity *)uVar2,local_2c,0x3f800000);
-  FUN_001201cc(iVar3,0);
-  FUN_001201cc(uVar2,1);
+  level_object_set_visible((LevelObject *)iVar3,0);
+  level_object_set_visible((LevelObject *)uVar2,1);
   *(undefined4 *)(param_1 + 0x20) = uVar2;
   return;
 }
@@ -19420,34 +19412,31 @@ void progress_set_variable(Progress *progress,const char *name,int32 value)
 }
 
 
-/* ==== 0x001201CC  (file offset 0x201CC)  FUN_001201cc ================================================ */
-void FUN_001201cc(int param_1,undefined4 param_2)
+/* ==== 0x001201CC  (file offset 0x201CC)  level_object_set_visible ==================================== */
+/* GUESS: name. Shows or hides a level object (the script's setVis): `visible` is kept and handed to its
+   node's rendering flag (slot +0x8c, JSR-184 1.1, Node.setRenderingEnable) and to field_10's, and to its
+   picking (level_object_set_picking; the binary's tail jump at 0x00120240). With field_50 set the node is
+   never drawn (rendering 0) but its picking still follows `visible`; with field_4c set (and field_50
+   clear) it is drawn as asked but never pickable. Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases with the others of its round, the same. */
+void level_object_set_visible(LevelObject *object,int32 visible)
 
 {
-  undefined4 param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  int *piVar1;
-  undefined4 uVar2;
-  code *pcVar3;
-  undefined4 uVar4;
-  
-  *(undefined4 *)(param_1 + 0x5c) = param_2;
-  uVar4 = 0;
-  uVar2 = 0;
-  if ((*(int *)(param_1 + 0x50) != 0) || (uVar2 = param_2, *(int *)(param_1 + 0x4c) == 0)) {
-    uVar4 = param_2;
-  }
-  pcVar3 = (code *)((const SwerveNodeVtbl *)((ISwerveObject *)*(int **)(param_1 + 8))->pvt)
-                    ->SetRenderingEnable;
-  (*pcVar3)(*(int **)(param_1 + 8),uVar2,pcVar3,param_4,param_4);
-  piVar1 = *(int **)(param_1 + 0x10);
-  if (piVar1 != (int *)0x0) {
-    (*((const SwerveNodeVtbl *)((ISwerveObject *)piVar1)->pvt)->SetRenderingEnable)
-        ((ISwerveObject *)piVar1,*(undefined4 *)(param_1 + 0x5c));
-  }
-  level_object_set_picking((LevelObject *)param_1,uVar4);
-  return;
+  int32 rendering = 0;
+  int32 picking = 0;
+
+  object->visible = visible;
+  if (object->field_50 != 0)
+    picking = visible;
+  else if (object->field_4c == 0)
+    rendering = picking = visible;
+  else
+    rendering = visible;
+  (*((const SwerveNodeVtbl *)object->node->pvt)->SetRenderingEnable)(object->node,rendering);
+  if (object->field_10 != (ISwerveObject *)0x0)
+    (*((const SwerveNodeVtbl *)object->field_10->pvt)->SetRenderingEnable)
+              (object->field_10,object->visible);
+  level_object_set_picking(object,picking);
 }
 
 /* ==== 0x00120244  (file offset 0x20244)  motion_entity_set_pitch ===================================== */
@@ -19690,8 +19679,8 @@ bool FUN_0012059c(int param_1,int param_2)
     }
     float_compare_less(*(undefined4 *)(param_1 + 0x3c),0);
     if (!(bool)uVar5 || (bool)uVar4) {
-      FUN_001201cc(*(undefined4 *)(param_1 + 0x28),0);
-      FUN_001201cc(*(undefined4 *)(param_1 + 0x24),0);
+      level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x28),0);
+      level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x24),0);
       return true;
     }
     if ((0 < ((KHApp *)*(int *)(param_1 + 0x74))->progress->soundVolume) &&
@@ -19701,7 +19690,7 @@ bool FUN_0012059c(int param_1,int param_2)
     local_14 = float_add(local_14,*(undefined4 *)(param_1 + 0x27c));
     thunk_level_object_set_position((LevelObject *)*(undefined4 *)(param_1 + 0x6c),iStack_1c,uStack_18,
                                     local_14);
-    FUN_001201cc(*(undefined4 *)(param_1 + 0x6c),1);
+    level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x6c),1);
     animations_play((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),*(undefined4 *)(param_1 + 0x58),0)
     ;
     enemy_play_animation((Enemy *)param_1,*(undefined4 *)(param_1 + 0x54),0);
@@ -19714,7 +19703,7 @@ bool FUN_0012059c(int param_1,int param_2)
     if (param_2 < *(int *)(param_1 + 0x170)) {
       return false;
     }
-    FUN_001201cc(*(undefined4 *)(param_1 + 0x6c),0);
+    level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x6c),0);
     uVar2 = 0x67;
   }
   else {
@@ -20988,7 +20977,7 @@ void FUN_001226e8(ItemDrops *drops,int32 now,int32 elapsed)
       visible = drops->timeLeft[i] >= 5000 ||               /* the last 5000 ms: blinking */
                 (int32)rt_sdiv(200,drops->timeLeft[i]).high >= 100;
     }
-    FUN_001201cc(drops->entities[i],visible);
+    level_object_set_visible((LevelObject *)drops->entities[i],visible);
   }
 }
 
@@ -21059,7 +21048,7 @@ void enemy_update(Enemy *enemy,int32 now,int32 elapsed)
         return;
       }
       if (enemy->type != 9)
-        FUN_001201cc(enemy->field_28,0);
+        level_object_set_visible((LevelObject *)enemy->field_28,0);
     }
     else {
       if (enemy->field_90 != 0x1b5b)              /* 7003 */
@@ -21108,7 +21097,7 @@ void enemy_update(Enemy *enemy,int32 now,int32 elapsed)
     if (FUN_0010f058((int32)enemy,now) != 0) {
       enemy->app->hud->showTargetGauge = 0;
       enemy->state = 0x3ec;
-      FUN_001201cc(enemy->field_28,0);
+      level_object_set_visible((LevelObject *)enemy->field_28,0);
       *(int32 *)(enemy->field_28 + 0x34) = 0;
       if (float_compare_equal(enemy->health,0), *(float *)&enemy->health == 0.0f) {   /* item drop where it was */
         level_object_get_position((uint32 *)position,(LevelObject *)(enemy->field_20));
@@ -21373,7 +21362,7 @@ void FUN_0012312c(int param_1,int param_2,int param_3)
           uVar2 = float_to_int(uVar2);
           *(uint *)(param_1 + 0x1a4) = uVar2;
         }
-        FUN_001201cc(param_1,1);
+        level_object_set_visible((LevelObject *)param_1,1);
         *(undefined4 *)(param_1 + 0x1ac) = 1;
       }
       goto LAB_001234e4;
@@ -21398,7 +21387,7 @@ void FUN_0012312c(int param_1,int param_2,int param_3)
         *(undefined4 *)(param_1 + 0x34) = 1;
       }
       if (*(char *)(param_1 + 0x19a) == '\0') {
-        FUN_001201cc(param_1,0);
+        level_object_set_visible((LevelObject *)param_1,0);
       }
       if (*(int *)(param_1 + 0x19c) != 0) {
         FUN_0011d040((int)((KHApp *)*(int *)(param_1 + 0x84))->context,
@@ -21623,13 +21612,13 @@ void FUN_00123588(int param_1,int param_2,int param_3)
   uVar2 = *(uint *)(param_1 + 0x228);
   if (uVar2 == 9) {
     if (*(int *)(param_1 + 0x230) != 0) {
-      FUN_001201cc(*(int *)(param_1 + 0x230),0);
+      level_object_set_visible((LevelObject *)*(int *)(param_1 + 0x230),0);
     }
     iVar9 = 0;
     do {
       iVar1 = *(int *)(param_1 + iVar9 * 4 + 0x234);
       if (iVar1 != 0) {
-        FUN_001201cc(iVar1,1);
+        level_object_set_visible((LevelObject *)iVar1,1);
       }
       iVar9 = iVar9 + 1;
     } while (iVar9 < 2);
@@ -21719,7 +21708,7 @@ LAB_00123b40:
         if (((iVar11 < 0 != (iVar6 != 0 && SUBTRACT_OVERFLOWS(iVar10,2))) &&
             (iVar11 = param_1 + iVar10 * 4, *(int *)(iVar11 + 0x234) != 0)) && (iVar9 == 0)) {
           level_object_get_position((uint32 *)&local_40,(LevelObject *)iVar6);
-          FUN_001201cc(*(int *)(iVar11 + 0x234),1);
+          level_object_set_visible((LevelObject *)*(int *)(iVar11 + 0x234),1);
           thunk_level_object_set_position((LevelObject *)*(int *)(iVar11 + 0x234),local_40,local_3c,
                                           local_38);
           iVar9 = *(int *)(param_1 + 0x23c);

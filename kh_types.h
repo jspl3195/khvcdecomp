@@ -1385,7 +1385,8 @@ typedef struct Enemy {
     int32    number;                /* +0x01c 1, 2, ...: its place among the region's enemies */
     int32    field_20;              /* +0x020 GUESS: its model (an object) */
     int32    field_24;              /* +0x024 */
-    int32    field_28;              /* +0x028 an object; FUN_001201cc(field_28, 0) when it dies */
+    int32    field_28;              /* +0x028 an object; level_object_set_visible(field_28, 0) when it
+                                     dies */
     uint8  unknown_2c[0x10];
     uint32 health;                /* +0x03c a float (its bits); > 0 alive, shown in the health bar */
     struct CombatRegion *region; /* +0x040 the region that created it */
