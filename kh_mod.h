@@ -685,8 +685,8 @@ int32 app_context_play_music(AppContext *context,char *fileName,int32 loop);   /
 void app_context_run_object_script(AppContext *context,uint32 objectName,int32 parameter);   /* 0x0011D040 GUESS: name, see kh_mod.c */
 int32 animations_play(Animations *animations,int32 index,int32 loop);   /* 0x0011D104 GUESS: names */
 int32 collision_shape_poly_contains(CollisionShape *shape,uint32 x,uint32 y);   /* 0x0011D168 GUESS: name, see kh_mod.c */
-void FUN_0011d28c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-undefined8 FUN_0011d3ec(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
+int32 enemy_hopper_turn(Enemy *enemy,int32 now);   /* 0x0011D28C GUESS: name, see kh_mod.c */
+int32 enemy_turn(Enemy *enemy,int32 now);   /* 0x0011D3EC GUESS: name, see kh_mod.c */
 void enemy_hop_away(Enemy *enemy,int32 now);   /* 0x0011D6CC GUESS: name, see kh_mod.c */
 int32 enemy_between_turns(Enemy *enemy,int32 now);   /* 0x0011DAAC GUESS: name, see kh_mod.c */
 uint32 save_read_byte(Progress *progress,const uint8 *data,int32 *position);   /* 0x0011DC9C GUESS: name, see kh_mod.c */

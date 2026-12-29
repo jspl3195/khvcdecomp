@@ -7573,7 +7573,7 @@ uint32 string_to_float(int32 context,char *text)
 
 
 /* ==== 0x0010D56C  (file offset 0x0D56C)  enemy_leap_attack =========================================== */
-/* GUESS: names. An enemy's leap attack (its fourth action sequence, actionSteps[3]; FUN_0011d3ec's
+/* GUESS: names. An enemy's leap attack (its fourth action sequence, actionSteps[3]; enemy_turn's
    attack), for types 1, 3, 7, 8 and 11; types 2, 4, 5, 6 and 10 swing instead (enemy_swing_attack's result
    is returned), type 9 returns 1 at once, others 0. In 0xce it aims at the player's point
    (enemy_get_player_point): from its model's position (field_20, kept in leapStart) the leap's speed per
@@ -7707,8 +7707,8 @@ int32 enemy_swing_attack(Enemy *enemy,int32 now)
 }
 
 /* ==== 0x0010D95C  (file offset 0x0D95C)  enemy_near_attack =========================================== */
-/* GUESS: names. An enemy's close attack (its third action sequence, actionSteps[2]; FUN_0011d28c's attack,
-   type 2 with its object field_2c). In 0x65 it plays animations[1] looping and returns 1 while the
+/* GUESS: names. An enemy's close attack (its third action sequence, actionSteps[2]; enemy_hopper_turn's
+   attack, type 2 with its object field_2c). In 0x65 it plays animations[1] looping and returns 1 while the
    player's point (enemy_get_player_point) is farther than 4.0 (planar_distance_squared_2 > 16.0); near,
    field_2c is hidden, put at its model's (field_20's) position, both turned to face the player
    (direction_to + 180, motion_entity_set_heading), its model shown, field_2c pitched 10 and shown,
@@ -9059,8 +9059,8 @@ void progress_new_game(Progress *progress)
 /* ==== 0x0010FA50  (file offset 0x0FA50)  enemy_wait ================================================== */
 /* GUESS: name. A one-shot wait of `duration` ms, called once per update with the current time: the first
    call (waitState 5001) sets waitUntil = now + duration and returns 0; later calls return 0 until now
-   reaches waitUntil, and then 1, with waitState back to 5001 for the next wait. Used by enemy_update
-   (1000 ms in state 1004) and the enemy behaviours FUN_0011d28c (2000 ms) and FUN_0011d3ec (1500 ms). */
+   reaches waitUntil, and then 1, with waitState back to 5001 for the next wait. Used by enemy_update (1000
+   ms in state 1004) and the enemy behaviours enemy_hopper_turn (2000 ms) and enemy_turn (1500 ms). */
 int32 enemy_wait(Enemy *enemy,int32 now,int32 duration)
 
 {
@@ -12857,19 +12857,19 @@ void script_command_parse(ScriptCommand *command,int32 owner,char *text)
 
 /* ==== 0x001174AC  (file offset 0x174AC)  enemy_setup_type ============================================ */
 /* GUESS: names. The enemy's set-up by type (EnemyVtbl slot 0, `reset`). Defaults: its alive behaviours
-   (field_19c enemy_between_turns, field_1a0 FUN_0011d3ec), walk pace 450 and range 25.0, field_11c 0.004,
+   (field_19c enemy_between_turns, field_1a0 enemy_turn), walk pace 450 and range 25.0, field_11c 0.004,
    field_ec 0.5, field_f0 1.75, field_274 1000, hitCooldown 2500 ms, field_278 1, the rest 0. Then by its
    type (field_104; 0 and others keep the defaults and no objects) the user ids of its two models
    (field_24, and field_20 = field_28, game_find_object), of its animations[0] - [4] (animations_find) and
    its floats field_78, field_7c, field_ec, field_f0, field_27c, and for most alwaysHurt and field_108
    (types 2 - 11); type 1 (by its number) its action sequence's animations and field_134; type 2 its ten
    hop spots (hopScripts, their objects' positions in hopSpots), animations[6], the hop behaviours
-   (enemy_hop_away, FUN_0011d28c) and field_2c; types 5 and 8 field_60 / field_64; types 2, 5 hitCooldown
-   1500 ms; type 9 ignoresState7, field_278 0. Then: the models' start position (startPosition),
-   enemy_spawn, enemy_reset_states, both models' field_4c set and picking off, animations[5] (0x08A18ABF),
-   field_6c and field_70 (0x11218F6E, 0x2E48DA58); last type 5 plays field_60, type 8 field_64 backwards
-   (speed -1.0), type 9 animations[3] looping. Verified against the binary under emulation (unicorn,
-   callees stubbed): 3,000 cases, the same. */
+   (enemy_hop_away, enemy_hopper_turn) and field_2c; types 5 and 8 field_60 / field_64; types 2, 5
+   hitCooldown 1500 ms; type 9 ignoresState7, field_278 0. Then: the models' start position
+   (startPosition), enemy_spawn, enemy_reset_states, both models' field_4c set and picking off,
+   animations[5] (0x08A18ABF), field_6c and field_70 (0x11218F6E, 0x2E48DA58); last type 5 plays field_60,
+   type 8 field_64 backwards (speed -1.0), type 9 animations[3] looping. Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void enemy_setup_type(Enemy *enemy)
 
 {
@@ -12885,7 +12885,7 @@ void enemy_setup_type(Enemy *enemy)
   int32 i;
 
   enemy->field_19c = enemy_between_turns;
-  enemy->field_1a0 = (int32 (*)(struct Enemy *,int32))FUN_0011d3ec;
+  enemy->field_1a0 = enemy_turn;
   enemy->walkPace = INTEGER_450;
   enemy->field_11c = FLOAT_0_POINT_004;
   enemy->field_ec = 0x3f000000;
@@ -12940,7 +12940,7 @@ void enemy_setup_type(Enemy *enemy)
     animation2 = animation1;
     enemy->animations[6] = animations_find(enemy->app->animations,WORD_HEXADECIMAL_03EABB3E);
     enemy->field_19c = (int32 (*)(struct Enemy *,int32))enemy_hop_away;
-    enemy->field_1a0 = (int32 (*)(struct Enemy *,int32))FUN_0011d28c;
+    enemy->field_1a0 = enemy_hopper_turn;
     enemy->field_ec = FLOAT_16;
     enemy->field_f0 = FLOAT_16;
     enemy->field_2c = game_find_object((Game *)enemy->app->pGame,WORD_HEXADECIMAL_3B68CA5D);
@@ -15777,7 +15777,7 @@ void boss_combat_region_place_hitsphere(BossCombatRegion *region,Hitsphere *hits
 }
 
 /* ==== 0x0011C860  (file offset 0x1C860)  enemy_close_in ============================================== */
-/* GUESS: names. An enemy closes in on the player (field_9c's step; FUN_0011d3ec with field_78 or field_7c
+/* GUESS: names. An enemy closes in on the player (field_9c's step; enemy_turn with field_78 or field_7c
    as `reach`): in 4002 its model (field_28) moves from its position towards the player's point at
    field_11c per ms (the time since the last step, lastStepTime), turning to face it (direction_to + 180,
    less its heading, wrapped: motion_entity_start_turn at speed 1.0); once the player is nearer than
@@ -16149,231 +16149,187 @@ int32 collision_shape_poly_contains(CollisionShape *shape,uint32 x,uint32 y)
 }
 
 
-/* ==== 0x0011D28C  (file offset 0x1D28C)  FUN_0011d28c ================================================ */
-void FUN_0011d28c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x0011D28C  (file offset 0x1D28C)  enemy_hopper_turn =========================================== */
+/* GUESS: names. A type 2 enemy's turn (its field_1a0, enemy_setup_type; the hopping enemy, field_19c
+   enemy_hop_away), by field_88, after enemy_set_target(enemy, 1): in 2001 it plays animations[0] looping;
+   while the player's point is farther than 4.0 (planar_distance_squared_2 > 16.0) it goes to 2003 and
+   returns what float_compare_greater left in r0 (its first argument when no NaN); near, its health is
+   shown (when the player has the scan ability, Progress.showEnemyHealth) and it goes to 2010; 2003 waits
+   2000 ms (enemy_wait) running field_19c meanwhile (the binary's tail jump at 0x0011d3bc), then goes back
+   to 2001; 2004 runs enemy_hurt_step until it ends, then 2001; 2010 attacks (enemy_near_attack) once its
+   cool-down field_12c is out, which then restarts at field_274 ms, and goes to 2003. It returns what each
+   path leaves in r0 (field_88 in the other states); enemy_update ignores it. Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+int32 enemy_hopper_turn(Enemy *enemy,int32 now)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  int iVar4;
-  undefined1 uVar5;
-  undefined1 uVar6;
-  
-  enemy_set_target((Enemy *)param_1,1 /* not arguments, register leftovers: param_3,param_4,param_2,param_3,param_4 */);
-  iVar3 = INTEGER_2003;
-  iVar1 = *(int *)(param_1 + 0x88);
-  uVar6 = 0xd0 < iVar1 - 0x700U;
-  uVar5 = iVar1 - 0x700U == 0xd1;
-  if ((bool)uVar5) {
-    enemy_play_animation((Enemy *)param_1,*(undefined4 *)(param_1 + 0x44),1);
-    uVar2 = planar_distance_squared_2(param_1,*(undefined4 *)(param_1 + 4),*(undefined4 *)(param_1 + 8),
-                         *(undefined4 *)(param_1 + 0xc),*(undefined4 *)(param_1 + 0x10),
-                         *(undefined4 *)(param_1 + 0x14) /* not arguments, value leftovers: *(undefined4 *)(param_1 + 0x18) */);
-    float_compare_greater(uVar2,FLOAT_16);
-    if (!(bool)uVar6 || (bool)uVar5) {
-      iVar3 = *(int *)(param_1 + 0x74);
-      if (((KHApp *)iVar3)->progress->showEnemyHealth != 0) {
-        uVar2 = float_to_int(*(undefined4 *)(param_1 + 0x3c));
-        *(undefined4 *)(*(int *)(iVar3 + 0xd4) + 0x4c) = uVar2;
-        uVar2 = float_to_int(*(undefined4 *)(*(int *)(param_1 + 0x40) + 0x118));
-        *(undefined4 *)(*(int *)(*(int *)(param_1 + 0x74) + 0xd4) + 0x50) = uVar2;
-      }
-      *(undefined4 *)(param_1 + 0x88) = INTEGER_2010;
-      return;
+  uint32 distance;
+  int32 result;
+  int32 state;
+
+  enemy_set_target(enemy,1);
+  state = enemy->field_88;
+  if (state == 2001) {
+    enemy_play_animation(enemy,enemy->animations[0],1);
+    distance = planar_distance_squared_2(enemy,enemy->playerPoint[0],enemy->playerPoint[1],
+                                         enemy->playerPoint[2],enemy->position[0],enemy->position[1]);
+    result = (int32)float_compare_greater(distance,FLOAT_16);
+    if (FLOAT_GT(distance,FLOAT_16)) {
+      enemy->field_88 = INTEGER_2003;
+      return result;
     }
-LAB_0011d2e8:
-    *(int *)(param_1 + 0x88) = iVar3;
+    if (enemy->app->progress->showEnemyHealth != 0) {
+      enemy->app->hud->targetHealth = float_to_int(enemy->health);
+      enemy->app->hud->targetMaximumHealth = float_to_int(enemy->region->enemyMaximumHealth);
+    }
+    enemy->field_88 = INTEGER_2010;
+    return INTEGER_2010;
   }
-  else {
-    iVar4 = INTEGER_2003 + -2;
-    if (iVar1 == 0x7d3) {
-      iVar3 = enemy_wait(param_1,param_2,2000);
-      if (iVar3 == 0) {
-                    /* WARNING: Could not recover jumptable at 0x0011d3bc. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-        (*((Enemy *)param_1)->field_19c)((struct Enemy *)param_1,param_2);
-        return;
-      }
-    }
-    else {
-      if (iVar1 != 0x7d4) {
-        if (iVar1 != 0x7da) {
-          return;
-        }
-        if (*(int *)(param_1 + 300) < 1) {
-          iVar1 = enemy_near_attack((Enemy *)param_1,param_2);
-          if (iVar1 == 0) {
-            return;
-          }
-          *(undefined4 *)(param_1 + 300) = *(undefined4 *)(param_1 + 0x274);
-        }
-        goto LAB_0011d2e8;
-      }
-      iVar3 = enemy_hurt_step((Enemy *)param_1,param_2);
-      if (iVar3 == 0) {
-        return;
-      }
-    }
-    *(int *)(param_1 + 0x88) = iVar4;
+  if (state == 2003) {
+    result = enemy_wait(enemy,now,2000);
+    if (result == 0)
+      return (*enemy->field_19c)(enemy,now);
+    enemy->field_88 = INTEGER_2003 - 2;
+    return result;
   }
-  return;
+  if (state == 2004) {
+    result = enemy_hurt_step(enemy,now);
+    if (result != 0)
+      enemy->field_88 = INTEGER_2003 - 2;
+    return result;
+  }
+  if (state != 2010)
+    return state;
+  result = enemy->field_12c;
+  if (result <= 0) {
+    result = enemy_near_attack(enemy,now);
+    if (result == 0)
+      return 0;
+    result = enemy->field_274;
+    enemy->field_12c = result;
+  }
+  enemy->field_88 = INTEGER_2003;
+  return result;
 }
 
-/* ==== 0x0011D3EC  (file offset 0x1D3EC)  FUN_0011d3ec ================================================ */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-undefined8 FUN_0011d3ec(int param_1,int param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x0011D3EC  (file offset 0x1D3EC)  enemy_turn ================================================== */
+/* GUESS: names. An enemy's turn (its field_1a0 by default, enemy_setup_type), by field_88: 2001 starts it
+   (enemy_set_target 2): without field_130, a player nearer than 2.0 (planar_distance_squared_2 < 4.0)
+   makes it roam for 500 ms first (roamUntil, 2003); with field_130 and field_120 set it first waits 1500
+   ms (enemy_wait); then field_120 is set, turnCount counted, and the attacks picked: firstAttack 2005
+   (leap, enemy_leap_attack) on even turns, else 2006 (swing), secondAttack 2007 (lunge) when bit 2 of the
+   count is clear, else 2008 (plain attack), and it goes to 2002; 2002 closes in (enemy_close_in; field_78
+   for a leap, else field_7c), then is targeted (enemy_set_target 1), shows its health bar when the player
+   has the scan ability (Progress.showEnemyHealth) and goes to firstAttack; 2005 / 2006 run that attack and
+   go to secondAttack, 2007 (enemy_lunge_attack) / 2008 (enemy_attack) to 2009; 2009 and the end of a hurt
+   step (2004, enemy_hurt_step) end the turn: enemy_set_target 2, the health bar hidden unless field_108,
+   roamUntil field_274 ms on (1000 after a hurt), field_84 3001 and 2003; 2003 roams (enemy_roam with
+   walkRange; the binary's tail jump at 0x0011d690) until roamUntil passes, at once with field_130 set,
+   then 2001. It returns what each path leaves in r0 (field_88 - 2001 in other states, the roam's low
+   word); enemy_update ignores it. Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases with the others of its round, the same. */
+int32 enemy_turn(Enemy *enemy,int32 now)
 
 {
-  undefined4 uVar1;
-  undefined4 uVar2;
-  bool bVar3;
-  int iVar4;
-  undefined4 uVar6;
-  int iVar8;
-  int iVar9;
-  int iVar10;
-  uint uVar11;
-  undefined1 uVar12;
-  undefined8 uVar15;
-  
-  uVar2 = INTEGER_2003;
-  uVar1 = INTEGER_3001;
-  uVar6 = INTEGER_3003;
-  iVar8 = *(int *)(param_1 + 0x88) + -0x7d1;
-  iVar4 = param_2;
-  switch(iVar8) {
+  uint32 distance;
+  int32 turn;
+  int32 result = enemy->field_88 - 2001;
+
+  switch (result) {
   case 0:
-    enemy_set_target((Enemy *)param_1,2);
-    uVar12 = 1;
-    if (*(int *)(param_1 + 0x130) != 0) {
-      if (*(int *)(param_1 + 0x120) != 0) {
-        bVar3 = enemy_wait(param_1,param_2,INTEGER_1500);
-        iVar8 = 0;
-        if (!bVar3) goto switchD_0001d418_default;
+    enemy_set_target(enemy,2);
+    if (enemy->field_130 == 0) {
+      distance = planar_distance_squared_2(enemy,enemy->playerPoint[0],enemy->playerPoint[1],
+                                           enemy->playerPoint[2],enemy->position[0],enemy->position[1]);
+      if ((float_compare_less(distance,FLOAT_4),FLOAT_LT(distance,FLOAT_4))) {
+        result = now + 500;
+        enemy->roamUntil = result;
+        enemy->field_88 = INTEGER_2003;
+        break;
       }
-LAB_0011d4b4:
-      uVar6 = INTEGER_2002;
-      *(undefined4 *)(param_1 + 0x120) = 1;
-      *(undefined4 *)(param_1 + 0x88) = uVar6;
-      iVar9 = *(int *)(param_1 + 0xf4);
-      *(int *)(param_1 + 0xf4) = iVar9 + 1;
-      iVar8 = iVar9 + 1;
-      if (iVar9 % 2 < 1) {
-        iVar8 = INTEGER_2005;
-      }
-      if (0 < iVar9 % 2) {
-        iVar8 = INTEGER_2006;
-      }
-      *(int *)(param_1 + 0x94) = iVar8;
-      iVar8 = INTEGER_2008;
-      if ((iVar9 >> 2) % 2 < 1) {
-        iVar8 = INTEGER_2007;
-      }
-      *(int *)(param_1 + 0x98) = iVar8;
-      goto switchD_0001d418_default;
     }
-    iVar4 = *(int *)(param_1 + 0x10);
-    uVar11 = planar_distance_squared_2(param_1,*(undefined4 *)(param_1 + 4),*(undefined4 *)(param_1 + 8),
-                          *(uint *)(param_1 + 0xc),iVar4,*(undefined4 *)(param_1 + 0x14));
-    float_compare_less(uVar11,FLOAT_4);
-    if ((bool)uVar12) goto LAB_0011d4b4;
-    iVar8 = param_2 + 500;
-    *(int *)(param_1 + 0xcc) = iVar8;
-    goto LAB_0011d664;
+    else if (enemy->field_120 != 0 && enemy_wait(enemy,now,INTEGER_1500) == 0) {
+      result = 0;
+      break;
+    }
+    enemy->field_120 = 1;
+    enemy->field_88 = INTEGER_2002;
+    turn = enemy->turnCount;
+    enemy->turnCount = turn + 1;
+    enemy->firstAttack = turn % 2 <= 0 ? INTEGER_2005 : INTEGER_2006;
+    result = (turn >> 2) % 2 <= 0 ? INTEGER_2007 : INTEGER_2008;
+    enemy->secondAttack = result;
+    break;
   case 1:
-    if (*(int *)(param_1 + 0x94) == 0x7d5) {
-      uVar6 = *(undefined4 *)(param_1 + 0x78);
+    result = enemy_close_in(enemy,now,enemy->firstAttack == 2005 ? enemy->field_78 : enemy->field_7c);
+    if (result == 0)
+      break;
+    enemy_set_target(enemy,1);
+    if (enemy->app->progress->showEnemyHealth != 0) {
+      enemy->app->hud->targetHealth = float_to_int(enemy->health);
+      enemy->app->hud->targetMaximumHealth = float_to_int(enemy->region->enemyMaximumHealth);
+      enemy->app->hud->showTargetGauge = 1;
     }
-    else {
-      uVar6 = *(undefined4 *)(param_1 + 0x7c);
-    }
-    bVar3 = enemy_close_in((Enemy *)param_1,param_2,uVar6) != 0;
-    iVar8 = 0;
-    iVar4 = param_2;
-    if (!bVar3) goto switchD_0001d418_default;
-    enemy_set_target((Enemy *)param_1,1);
-    iVar8 = *(int *)(param_1 + 0x74);
-    if (((KHApp *)iVar8)->progress->showEnemyHealth != 0) {
-      uVar11 = float_to_int(*(uint *)(param_1 + 0x3c));
-      *(uint *)(*(int *)(iVar8 + 0xd4) + 0x4c) = uVar11;
-      uVar11 = float_to_int(*(uint *)(*(int *)(param_1 + 0x40) + 0x118));
-      *(uint *)(*(int *)(*(int *)(param_1 + 0x74) + 0xd4) + 0x50) = uVar11;
-      *(undefined1 *)(*(int *)(*(int *)(param_1 + 0x74) + 0xd4) + 0x4a) = 1;
-    }
-    iVar9 = *(int *)(param_1 + 0x94);
+    result = enemy->firstAttack;
+    enemy->field_88 = result;
     break;
   case 2:
-    bVar3 = *(int *)(param_1 + 0xcc) == param_2;
-    if (param_2 <= *(int *)(param_1 + 0xcc)) {
-      bVar3 = *(int *)(param_1 + 0x130) == 0;
-    }
-    iVar9 = INTEGER_2001;
-    if (bVar3)
-      return enemy_roam((Enemy *)param_1,param_2,((Enemy *)param_1)->walkRange);
+    if (enemy->roamUntil >= now && enemy->field_130 == 0)
+      return (int32)enemy_roam(enemy,now,enemy->walkRange).low;
+    result = INTEGER_2001;
+    enemy->field_88 = result;
     break;
   case 3:
-    bVar3 = enemy_hurt_step((Enemy *)param_1,param_2) != 0;
-    iVar8 = 0;
-    if (!bVar3) goto switchD_0001d418_default;
-    enemy_set_target((Enemy *)param_1,2);
-    if (*(int *)(param_1 + 0x108) == 0) {
-      *(undefined1 *)(*(int *)(*(int *)(param_1 + 0x74) + 0xd4) + 0x4a) = 0;
-    }
-    iVar8 = param_2 + 1000;
-    goto LAB_0011d65c;
+    result = enemy_hurt_step(enemy,now);
+    if (result == 0)
+      break;
+    enemy_set_target(enemy,2);
+    if (enemy->field_108 == 0)
+      enemy->app->hud->showTargetGauge = 0;
+    result = now + 1000;
+    enemy->roamUntil = result;
+    enemy->field_84 = INTEGER_3001;
+    enemy->field_88 = INTEGER_2003;
+    break;
   case 4:
-    iVar9 = enemy_leap_attack((Enemy *)param_1,param_2);
-    iVar8 = 0;
-    iVar4 = param_2;
-    if (iVar9 == 0) goto switchD_0001d418_default;
-    goto LAB_0011d5a4;
-  case 5:
-    iVar8 = enemy_swing_attack((Enemy *)param_1,param_2);
-    if (iVar8 == 0) {
-      iVar8 = 0;
-      iVar4 = param_2;
-      goto switchD_0001d418_default;
+    result = enemy_leap_attack(enemy,now);
+    if (result != 0) {
+      result = enemy->secondAttack;
+      enemy->field_88 = result;
     }
-LAB_0011d5a4:
-    iVar9 = *(int *)(param_1 + 0x98);
+    break;
+  case 5:
+    result = enemy_swing_attack(enemy,now);
+    if (result != 0) {
+      result = enemy->secondAttack;
+      enemy->field_88 = result;
+    }
     break;
   case 6:
-    iVar10 = enemy_lunge_attack((Enemy *)param_1,param_2);
-    iVar8 = 0;
-    iVar9 = INTEGER_2009;
-    iVar4 = param_2;
-    if (iVar10 == 0) goto switchD_0001d418_default;
+    result = enemy_lunge_attack(enemy,now);
+    if (result != 0) {
+      result = INTEGER_2009;
+      enemy->field_88 = result;
+    }
     break;
   case 7:
-    iVar8 = enemy_attack((Enemy *)param_1,param_2);
-    iVar9 = INTEGER_2009;
-    if (iVar8 == 0) {
-      iVar8 = 0;
-      iVar4 = param_2;
-      goto switchD_0001d418_default;
+    result = enemy_attack(enemy,now);
+    if (result != 0) {
+      result = INTEGER_2009;
+      enemy->field_88 = result;
     }
     break;
   case 8:
-    enemy_set_target((Enemy *)param_1,2);
-    if (*(int *)(param_1 + 0x108) == 0) {
-      *(undefined1 *)(*(int *)(*(int *)(param_1 + 0x74) + 0xd4) + 0x4a) = 0;
-    }
-    iVar8 = *(int *)(param_1 + 0x274) + param_2;
-LAB_0011d65c:
-    *(int *)(param_1 + 0xcc) = iVar8;
-    *(undefined4 *)(param_1 + 0x84) = uVar1;
-LAB_0011d664:
-    *(undefined4 *)(param_1 + 0x88) = uVar2;
-  default:
-    goto switchD_0001d418_default;
+    enemy_set_target(enemy,2);
+    if (enemy->field_108 == 0)
+      enemy->app->hud->showTargetGauge = 0;
+    result = enemy->field_274 + now;
+    enemy->roamUntil = result;
+    enemy->field_84 = INTEGER_3001;
+    enemy->field_88 = INTEGER_2003;
+    break;
   }
-  *(int *)(param_1 + 0x88) = iVar9;
-  iVar8 = iVar9;
-  iVar4 = param_2;
-switchD_0001d418_default:
-  return MAKE_WORDS(uVar15,iVar4,iVar8);
+  return result;
 }
 
 /* ==== 0x0011D6CC  (file offset 0x1D6CC)  enemy_hop_away ============================================== */
@@ -16809,7 +16765,7 @@ void app_resume(KHApp *app)
 }
 
 /* ==== 0x0011E250  (file offset 0x1E250)  enemy_lunge_attack ========================================== */
-/* GUESS: names. An enemy's lunge attack (FUN_0011d3ec's step 6): a type 1 enemy lunges (enemy_lunge) in
+/* GUESS: names. An enemy's lunge attack (enemy_turn's step 6): a type 1 enemy lunges (enemy_lunge) in
    0x65 of its seventh action sequence (actionSteps[6]), then in 0xc9 waits for enemy_end_attack and is
    back in 0x65, done; types 3 - 11 play animations[0] looping, done at once. Returns 1 when done, else 0
    (and for types 0, 2 and others). Verified against the binary under emulation (unicorn, callees stubbed):
@@ -16845,7 +16801,7 @@ int32 enemy_lunge_attack(Enemy *enemy,int32 now)
 }
 
 /* ==== 0x0011E300  (file offset 0x1E300)  enemy_attack ================================================ */
-/* GUESS: names. An enemy's plain attack (FUN_0011d3ec's step 7): a type 1 enemy returns enemy_end_attack's
+/* GUESS: names. An enemy's plain attack (enemy_turn's step 7): a type 1 enemy returns enemy_end_attack's
    result; types 3 - 11 play animations[0] looping and return 1; others return 0. Verified against the
    binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
    */
@@ -18171,8 +18127,8 @@ int32 app_pause(KHApp *app,int32 cancelTimer)
 }
 
 /* ==== 0x0012059C  (file offset 0x2059C)  enemy_hurt_step ============================================= */
-/* GUESS: names. An enemy's hurt step (its eighth action sequence, actionSteps[7]; FUN_0011d28c and
-   FUN_0011d3ec's case 3). In 0x65 it takes its model's position (field_20; type 1 field_134's, 0.5
+/* GUESS: names. An enemy's hurt step (its eighth action sequence, actionSteps[7]; enemy_hopper_turn and
+   enemy_turn's case 3). In 0x65 it takes its model's position (field_20; type 1 field_134's, 0.5
    higher): at or below 0 health both its models (field_28, field_24) are hidden and it is done at once;
    else the effects' sound 2 plays when the sound is on, the effect field_6c appears there, field_27c
    higher, and plays animations[5] (animations_play), the enemy plays animations[4] once and waits for its

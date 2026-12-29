@@ -495,7 +495,7 @@ typedef struct Progress {
                                      character_on_key casts only those */
     int32    showEnemyHealth;       /* +0x5a8 GUESS: name (a fourth ability after the spells, a "scan"); 1
                                      after a reset (FUN_0010f9a4); when set, an enemy that is hit shows its
-                                     health in the HUD (FUN_0011d28c, FUN_0011d3ec); saved as '0'/'1' */
+                                     health in the HUD (enemy_hopper_turn, enemy_turn); saved as '0'/'1' */
     int32    field_5ac;             /* +0x5ac 0 at the start */
     int32    field_5b0;             /* +0x5b0 0 at the start */
     int32    field_5b4;             /* +0x5b4 0 at the start; GUESS: a count of items that refill half the MP
@@ -1473,7 +1473,9 @@ typedef struct Enemy {
                                      2005 - 2008 an ordinary swing hurts it */
     int32    field_8c;              /* +0x08c a state machine: 6001 first */
     int32    field_90;              /* +0x090 the state while mode is 1: 7001, 7002, 7003 */
-    uint8  unknown_94[0x08];
+    int32    firstAttack;           /* +0x094 GUESS: names; its turn's attacks (enemy_turn): 2005 leap
+                                     or 2006 swing, */
+    int32    secondAttack;          /* +0x098 then 2007 lunge or 2008 plain attack */
     int32    field_9c;              /* +0x09c a state machine: 4001 first */
     int32    waitState;             /* +0x0a0 enemy_wait: 5001 idle, 5002 waiting */
     int32    state;                 /* +0x0a4 1001 waiting, 1002 alive, 1003 dying, 1004 gone */
@@ -1486,13 +1488,14 @@ typedef struct Enemy {
                                      (enemy_close_in) */
     int32    walkStartTime;         /* +0x0c4 the time (ms) its walk started */
     int32    walkDuration;          /* +0x0c8 the walk's length in ms (|walk| * walkPace) */
-    uint8  unknown_cc[0x04];
+    int32    roamUntil;             /* +0x0cc GUESS: name; the time (ms) it roams until, between turns
+                                     (state 2003, enemy_turn) */
     uint32   walkDistance;        /* +0x0d0 a float (its bits): the squared distance to the player's
                                      point, kept by enemy_roam */
     uint8  unknown_d4[0x18];
     uint32   field_ec;            /* +0x0ec floats (their bits) by type: 0.5 and 1.75 by default */
     uint32   field_f0;            /* +0x0f0 (enemy_setup_type) */
-    uint8  unknown_f4[0x04];
+    int32    turnCount;             /* +0x0f4 GUESS: name; its turns so far: they pick its attacks */
     int32    walkAway;              /* +0x0f8 1: the walk was picked away from the player (the next tries
                                      take the next directions); 0: at random */
     int32    walkDirection;         /* +0x0fc the index in ENEMY_WALK_DIRECTIONS */
