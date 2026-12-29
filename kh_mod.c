@@ -1598,7 +1598,8 @@ LAB_001050b0:
       if (((ScreenStack *)param_1)->webRequest != (WebRequest *)0x0) {
         web_request_destroy(((ScreenStack *)param_1)->webRequest,1);
       }
-      iVar7 = (int)web_request_create((WebRequest *)0x0,(int32)param_1,(WebRequestListener)FUN_0010888c);
+      iVar7 = (int)web_request_create((WebRequest *)0x0,(int32)param_1,
+                                      (WebRequestListener)screen_stack_on_web_event);
       ((ScreenStack *)param_1)->webRequest = (WebRequest *)iVar7;
       uVar10 = progress_score(*(undefined4 *)(*param_1 + 0xa8));
       progress_add_play_time((Progress *)*(undefined4 *)(*param_1 + 0xa8));
@@ -1720,7 +1721,8 @@ LAB_00104a24:
       if (((ScreenStack *)param_1)->webRequest != (WebRequest *)0x0) {
         web_request_destroy(((ScreenStack *)param_1)->webRequest,1);
       }
-      iVar7 = (int)web_request_create((WebRequest *)0x0,(int32)param_1,(WebRequestListener)FUN_0010888c);
+      iVar7 = (int)web_request_create((WebRequest *)0x0,(int32)param_1,
+                                      (WebRequestListener)screen_stack_on_web_event);
       ((ScreenStack *)param_1)->webRequest = (WebRequest *)iVar7;
       progress_add_play_time((Progress *)*(undefined4 *)(*param_1 + 0xa8));
       iVar7 = *(int *)(*param_1 + 0xa8);
@@ -1769,7 +1771,8 @@ LAB_00104a24:
       if (((ScreenStack *)param_1)->webRequest != (WebRequest *)0x0) {
         web_request_destroy(((ScreenStack *)param_1)->webRequest,1);
       }
-      iVar7 = (int)web_request_create((WebRequest *)0x0,(int32)param_1,(WebRequestListener)FUN_0010888c);
+      iVar7 = (int)web_request_create((WebRequest *)0x0,(int32)param_1,
+                                      (WebRequestListener)screen_stack_on_web_event);
       ((ScreenStack *)param_1)->webRequest = (WebRequest *)iVar7;
       progress_add_play_time((Progress *)*(undefined4 *)(*param_1 + 0xa8));
       iVar7 = *(int *)(*param_1 + 0xa8);
@@ -4568,178 +4571,162 @@ void ui_element_move_by(UIElement *element,int16 dy)
 }
 
 
-/* ==== 0x0010888C  (file offset 0x0888C)  FUN_0010888c ================================================ */
-void FUN_0010888c(int *param_1,void *param_2,int *param_3,void *param_4,void *param_5)
+/* ==== 0x0010888C  (file offset 0x0888C)  screen_stack_on_web_event =================================== */
+/* GUESS: names. The screen stack's web request listener (web_request_create's, through web_request_notify;
+   `stack` the request's context): 1 progress shows `value` of `detail` on the progress bar (child 700)
+   while downloading (state 3); 2 a reply: a finished download (1) closes the screen and runs menu event
+   0x6b (FUN_00101ad8), a message (2, `extra` the text, freed) replaces the bar and the status (500) with a
+   new text box of it under the soft keys Back / Menu (when field_60 is 0), and ends the request; 3 a retry
+   shows "%s %d/%d" with TEXT_RETRY; 4 no network moves the status up 150 (scaled) to say so and drops the
+   bar; 5 a failure ends the request and, by `value`, reopens the menu (event 0x88; 1, 2 as is, 5 "no room
+   to download", or the picture and high-score screens "network unavailable" on child 1000), or says
+   "network unavailable" in place (6: with only a Back soft key); 6 the ranking reply records the level's
+   score; 7 the ranking list (`value` "name~value" strings in `extra`) is recorded and saved; 9 the
+   downloaded worlds are deleted. Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
+void screen_stack_on_web_event(ScreenStack *stack,int32 event,int32 value,int32 detail,int32 extra)
 
 {
-  void *text;
-  void *name;
-  void *wideText;
-  int *piVar1;
-  int iVar2;
-  void *pvVar3;
-  undefined4 uVar4;
-  int iVar5;
-  undefined4 *puVar6;
-  int iVar8;
-  short *psVar9;
-  int iVar10;
-  uint64 uVar11;
-  
-  piVar1 = (int *)screen_stack_top((int)param_1);
-  iVar8 = INTEGER_MINUS_35012;
-  uVar4 = TEXT_NETWORK_UNAVAILABLE;
-  switch((int)param_2) {
-  case 0x0:
-    break;
-  case 0x1:
-    if (*(int *)(param_1[6] + 0x48) == 3) {
-      iVar8 = ui_element_find_child((int)piVar1,700);
-      *(int **)(iVar8 + 0x54) = param_3;
-      *(void **)(iVar8 + 0x58) = param_4;
+  Screen *screen;
+  Screen *top;
+  UIElement *element;
+  TextBox *box;
+  TextStyle *style;
+  AECHAR *wide;
+  char *text;
+  char *name;
+  char *entry;
+  char *separator;
+  char *recordName;
+  int32 i;
+
+  screen = (Screen *)screen_stack_top(stack);
+  switch (event) {
+  case 1:   /* progress: bytes received, content length */
+    if (stack->webRequest->state == 3) {
+      element = (UIElement *)ui_element_find_child((UIElement *)screen,700);
+      element->progressValue = value;
+      element->progressMaximum = detail;
     }
     break;
-  case 0x2:
-    if (param_3 != (int *)0x1) {
-      if (param_3 != (int *)0x2) {
-        return;
-      }
-      pvVar3 = helper_malloc(0x100);
-      (*g_pHelperFuncs->strtowstr)(param_5,pvVar3,0x80);
-      iVar5 = screen_stack_top((int)param_1);
-      ui_element_remove_child(iVar5,700,1);
-      ui_element_remove_child(iVar5,500,1);
-      if (((ScreenStack *)param_1)->field_60 == 0) {
-        screen_set_soft_key((Screen *)iVar5,2,TEXT_BACK,0x80);
-        screen_set_soft_key((Screen *)iVar5,1,TEXT_MENU,0x73);
-      }
-      puVar6 = text_style_create((undefined4 *)0x0,6);
-      puVar6[1] = 0x21;
-      uVar11 = screen_stack_scale((ScreenStack *)param_1,800,1);
-      piVar1 = text_box_create((int *)0x0,0,(int)uVar11.low,(int)*(short *)(piVar1[2] + 4),
-                            (int)*(short *)(piVar1[2] + 6),param_1,(int)puVar6);
-      text_box_set_text((int)piVar1,(int)pvVar3,0);
-      ui_element_add_child(iVar5,(int)piVar1,500);
-      helper_free(pvVar3);
-      (*g_pHelperFuncs->free)(param_5);
-      if (param_1[6] != 0) {
-        web_request_destroy(param_1[6],1);
-      }
-      param_1[6] = 0;
-      return;
+  case 2:   /* a reply: 1 a download, 2 a message */
+    if (value == 1) {
+      screen_stack_close_top(stack,1);
+      FUN_00101ad8((int *)stack,0x6b);
     }
-    screen_stack_close_top(param_1,1);
-    iVar8 = 0x6b;
-    goto LAB_00108d50;
-  case 0x3:
-    iVar5 = ui_element_find_child((int)piVar1,500);
-    text = helper_malloc(0x20);
-    name = helper_malloc(0x20);
-    text_table_get_text((int *)param_1[2],TEXT_RETRY,(undefined4 *)&name);
-    (*g_pHelperFuncs->sprintf)(text,(int32)STRING_PERCENT_S_PERCENT_D_SLASH_PERCENT,name,param_3,
-                               param_4);
+    else if (value == 2) {
+      wide = (AECHAR *)helper_malloc(0x100);
+      (*g_pHelperFuncs->strtowstr)((const char *)extra,wide,0x80);
+      top = (Screen *)screen_stack_top(stack);
+      ui_element_remove_child((UIElement *)top,700,1);
+      ui_element_remove_child((UIElement *)top,500,1);
+      if (stack->field_60 == 0) {
+        screen_set_soft_key(top,2,TEXT_BACK,0x80);
+        screen_set_soft_key(top,1,TEXT_MENU,0x73);
+      }
+      style = text_style_create((TextStyle *)0x0,6);
+      style->alignment = 0x21;
+      box = text_box_create((TextBox *)0x0,0,(int32)screen_stack_scale(stack,800,1).low,
+                            ((UIElement *)screen)->rect->dx,((UIElement *)screen)->rect->dy,(int32 *)stack,
+                            style);
+      text_box_set_text(box,wide,0);
+      ui_element_add_child((UIElement *)top,(UIElement *)box,500);
+      helper_free(wide);
+      (*g_pHelperFuncs->free)((void *)extra);
+      if (stack->webRequest != (struct WebRequest *)0x0)
+        web_request_destroy(stack->webRequest,1);
+      stack->webRequest = (struct WebRequest *)0x0;
+    }
+    break;
+  case 3:   /* a retry: `value` of `detail` */
+    element = (UIElement *)ui_element_find_child((UIElement *)screen,500);
+    text = (char *)helper_malloc(0x20);
+    name = (char *)helper_malloc(0x20);
+    text_table_get_text(stack->texts,TEXT_RETRY,&name);
+    (*g_pHelperFuncs->sprintf)(text,STRING_PERCENT_S_PERCENT_D_SLASH_PERCENT,name,value,detail);
     helper_free(name);
-    wideText = helper_malloc(0x40);
-    string_to_wide((int32)((KHApp *)*param_1)->context,(char **)&text,(AECHAR **)&wideText);
+    wide = (AECHAR *)helper_malloc(0x40);
+    string_to_wide((int32)stack->app->context,&text,&wide);
     helper_free(text);
-    text_box_set_text(iVar5,(int)wideText,0);
-    helper_free(wideText);
+    text_box_set_text((TextBox *)element,wide,0);
+    helper_free(wide);
     break;
-  case 0x4:
-    iVar8 = ui_element_find_child((int)piVar1,500);
-    psVar9 = (short *)(*(int *)(iVar8 + 8) + 2);
-    uVar11 = screen_stack_scale((ScreenStack *)param_1,0x96,1);
-    *psVar9 = *psVar9 - (short)uVar11.low;
-    text_box_set_text_id((TextBox *)iVar8,(int32)uVar4);
-    ui_element_remove_child((int)piVar1,700,1);
+  case 4:   /* no network */
+    element = (UIElement *)ui_element_find_child((UIElement *)screen,500);
+    element->rect->y = element->rect->y - (int16)screen_stack_scale(stack,0x96,1).low;
+    text_box_set_text_id((TextBox *)element,TEXT_NETWORK_UNAVAILABLE);
+    ui_element_remove_child((UIElement *)screen,700,1);
     break;
-  case 0x5:
-    if (param_1[6] != 0) {
-      web_request_destroy(param_1[6],1);
+  case 5:   /* a failure, `value` the reason */
+    if (stack->webRequest != (struct WebRequest *)0x0)
+      web_request_destroy(stack->webRequest,1);
+    stack->webRequest = (struct WebRequest *)0x0;
+    if (value == 2 || value == 1) {
+      FUN_00101ad8((int *)stack,0x88);
+      screen = (Screen *)screen_stack_top(stack);
     }
-    param_1[6] = 0;
-    if (param_3 == (int *)0x2 || param_3 == (int *)0x1) {
-      FUN_00101ad8(param_1,0x88);
-      piVar1 = (int *)screen_stack_top((int)param_1);
+    else if (value == 5) {
+      FUN_00101ad8((int *)stack,0x88);
+      screen = (Screen *)screen_stack_top(stack);
+      text_box_set_text_id((TextBox *)ui_element_find_child((UIElement *)screen,1000),
+                           TEXT_NO_ROOM_TO_DOWNLOAD);
+    }
+    else if (value == 6) {
+      element = (UIElement *)ui_element_find_child((UIElement *)screen,500);
+      element->rect->y = element->rect->y - (int16)screen_stack_scale(stack,0x96,1).low;
+      text_box_set_text_id((TextBox *)element,TEXT_NETWORK_UNAVAILABLE);
+      screen_set_soft_key(screen,1,0,0);
+      screen_set_soft_key(screen,2,TEXT_BACK,-1);
+    }
+    else if (screen->kind == SCREEN_PICTURE || screen->kind == SCREEN_HIGH_SCORES) {
+      FUN_00101ad8((int *)stack,0x88);
+      screen = (Screen *)screen_stack_top(stack);
+      text_box_set_text_id((TextBox *)ui_element_find_child((UIElement *)screen,1000),
+                           TEXT_NETWORK_UNAVAILABLE);
     }
     else {
-      if (param_3 == (int *)0x5) {
-        FUN_00101ad8(param_1,0x88);
-        piVar1 = (int *)screen_stack_top((int)param_1);
-        iVar8 = ui_element_find_child((int)piVar1,1000);
-        uVar4 = TEXT_NO_ROOM_TO_DOWNLOAD;
-      }
-      else {
-        if (param_3 == (int *)0x6) {
-          iVar8 = ui_element_find_child((int)piVar1,500);
-          psVar9 = (short *)(*(int *)(iVar8 + 8) + 2);
-          uVar11 = screen_stack_scale((ScreenStack *)param_1,0x96,1);
-          *psVar9 = *psVar9 - (short)uVar11.low;
-          text_box_set_text_id((TextBox *)iVar8,(int32)uVar4);
-          screen_set_soft_key((Screen *)piVar1,1,0,0);
-          screen_set_soft_key((Screen *)piVar1,2,TEXT_BACK,0xffffffff);
-          goto LAB_00108a4c;
-        }
-        if (piVar1[0xf] == 2 || piVar1[0xf] == 3) {
-          FUN_00101ad8(param_1,0x88);
-          piVar1 = (int *)screen_stack_top((int)param_1);
-          iVar8 = ui_element_find_child((int)piVar1,1000);
-        }
-        else {
-          iVar8 = ui_element_find_child((int)piVar1,500);
-          psVar9 = (short *)(*(int *)(iVar8 + 8) + 2);
-          uVar11 = screen_stack_scale((ScreenStack *)param_1,0x96,1);
-          *psVar9 = *psVar9 - (short)uVar11.low;
-        }
-      }
-      text_box_set_text_id((TextBox *)iVar8,(int32)uVar4);
+      element = (UIElement *)ui_element_find_child((UIElement *)screen,500);
+      element->rect->y = element->rect->y - (int16)screen_stack_scale(stack,0x96,1).low;
+      text_box_set_text_id((TextBox *)element,TEXT_NETWORK_UNAVAILABLE);
     }
-LAB_00108a4c:
-    ui_element_draw((UIElement *)piVar1);
+    ui_element_draw((UIElement *)screen);
     break;
-  case 0x6:   /* GUESS: the ranking's reply for this level: the score and the value sent back */
-    iVar8 = progress_score(*(int *)(*param_1 + 0xa8));
-    progress_set_record(((KHApp *)*param_1)->progress,((KHApp *)*param_1)->pBufc4,iVar8,(int32)param_3);
-    screen_stack_close_top(param_1,1);
-    screen_stack_close_top(param_1,1);
-    iVar8 = 0x7e;
-    goto LAB_00108d50;
-  case 0x7:   /* GUESS: the downloaded ranking list: name~value pairs, stored and saved */
-    for (iVar5 = 0; iVar5 < (int)param_3; iVar5 = iVar5 + 1) {
-      iVar10 = *(int *)((int)param_5 + iVar5 * 4);
-      iVar2 = (*g_pHelperFuncs->strchrend)(iVar10,0x7e);
-      pvVar3 = helper_malloc((iVar2 - iVar10) + 1);
-      (*g_pHelperFuncs->strncpy)(pvVar3,iVar10,iVar2 - iVar10);
-      uVar4 = (*g_pHelperFuncs->atoi)(iVar2 + 1);
-      progress_set_record(((KHApp *)*param_1)->progress,(const char *)pvVar3,-1,(int32)uVar4);
-      helper_free(pvVar3);
+  case 6:   /* GUESS: the ranking's reply for this level: the score and the value sent back */
+    progress_set_record(stack->app->progress,stack->app->pBufc4,progress_score(stack->app->progress),
+                        value);
+    screen_stack_close_top(stack,1);
+    screen_stack_close_top(stack,1);
+    FUN_00101ad8((int *)stack,0x7e);
+    break;
+  case 7:   /* GUESS: the downloaded ranking list: name~value pairs, stored and saved */
+    for (i = 0; i < value; i++) {
+      entry = ((char **)extra)[i];
+      separator = (*g_pHelperFuncs->strchrend)(entry,'~');
+      recordName = (char *)helper_malloc((uint32)(separator - entry) + 1);
+      (*g_pHelperFuncs->strncpy)(recordName,entry,(uint32)(separator - entry));
+      progress_set_record(stack->app->progress,recordName,-1,(*g_pHelperFuncs->atoi)(separator + 1));
+      helper_free(recordName);
     }
-    records_save((Progress *)*(int *)(*param_1 + 0xa8));
-    screen_stack_close_top(param_1,1);
-    iVar8 = 0x83;
-LAB_00108d50:
-    FUN_00101ad8(param_1,iVar8);
+    records_save(stack->app->progress);
+    screen_stack_close_top(stack,1);
+    FUN_00101ad8((int *)stack,0x83);
     break;
-  case 0x8:
-    break;
-  case 0x9:
-    iVar5 = ui_element_find_child((int)piVar1,500);
-    text_box_set_text_id((TextBox *)iVar5,(int32)TEXT_SAVING);
-    iVar5 = WORD_HEXADECIMAL_0001F14C;
-    ((KHApp *)*param_1)->progress->levelLoaded = 0;
+  case 9:
+    text_box_set_text_id((TextBox *)ui_element_find_child((UIElement *)screen,500),TEXT_SAVING);
+    stack->app->progress->levelLoaded = 0;
     /* GUESS: the downloaded worlds are deleted: the game is saved, then every file of the four worlds is
        removed */
-    progress_save((Progress *)*(int *)(*param_1 + 0xa8),(const char *)STRING_SAVEGAME_DOT_DAT_00127CF4);
-    files_remove_by_prefix(((KHApp *)*param_1)->context,STRING_ISLAND);
-    files_remove_by_prefix(((KHApp *)*param_1)->context,STRING_WONDERLAND);
-    files_remove_by_prefix(((KHApp *)*param_1)->context,STRING_AGRABAH);
-    files_remove_by_prefix(((KHApp *)*param_1)->context,STRING_CASTLE);
-    if (((ScreenStack *)param_1)->savedLevelName != (char *)0x0) {
-      (*g_pHelperFuncs->free)(((ScreenStack *)param_1)->savedLevelName);
-      ((ScreenStack *)param_1)->savedLevelName = (char *)0x0;
+    progress_save(stack->app->progress,STRING_SAVEGAME_DOT_DAT_00127CF4);
+    files_remove_by_prefix(stack->app->context,STRING_ISLAND);
+    files_remove_by_prefix(stack->app->context,STRING_WONDERLAND);
+    files_remove_by_prefix(stack->app->context,STRING_AGRABAH);
+    files_remove_by_prefix(stack->app->context,STRING_CASTLE);
+    if (stack->savedLevelName != (char *)0x0) {
+      (*g_pHelperFuncs->free)(stack->savedLevelName);
+      stack->savedLevelName = (char *)0x0;
     }
+    break;
   }
-  return;
 }
 
 /* ==== 0x00108E8C  (file offset 0x08E8C)  text_box_scroll_down ======================================== */
@@ -5055,9 +5042,9 @@ int32 download_write_file(WebRequest *caller,WebRequest *request,const char *nam
 
 
 /* ==== 0x00109534  (file offset 0x09534)  web_request_notify ========================================== */
-/* GUESS: name. Tells the request's listener (FUN_0010888c) about an event, with its context: progress (1,
-   bytes received, content length), a reply (2, 6, 7, 9 by its kind), a failure (5, reason: 1 out of memory,
-   3 no IWeb or IFileMgr, 4 the server did not answer, 5 no room or a bad reply). */
+/* GUESS: name. Tells the request's listener (screen_stack_on_web_event) about an event, with its context:
+   progress (1, bytes received, content length), a reply (2, 6, 7, 9 by its kind), a failure (5, reason: 1
+   out of memory, 3 no IWeb or IFileMgr, 4 the server did not answer, 5 no room or a bad reply). */
 void web_request_notify(WebRequest *request,int32 event,int32 value,int32 detail,int32 extra)
 
 {
@@ -5922,8 +5909,8 @@ ScreenStack * screen_stack_create(ScreenStack *stack,KHApp *app)
 /* ==== 0x0010AF3C  (file offset 0x0AF3C)  web_request_create ========================================== */
 /* GUESS: names. A web request's constructor: allocates its 0x5c bytes when `request` is 0 (returns 0 when
    out of memory), keeps the app, its IShell, the listener and its context (the screen stack, for
-   FUN_0010888c), and creates the IWeb (AEECLSID_WEB). Made by FUN_00101ad8 for the downloads and the
-   rankings (KHApp's screen stack +0x18). */
+   screen_stack_on_web_event), and creates the IWeb (AEECLSID_WEB). Made by FUN_00101ad8 for the downloads
+   and the rankings (KHApp's screen stack +0x18). */
 WebRequest * web_request_create(WebRequest *request,int32 context,WebRequestListener listener)
 
 {
@@ -8990,7 +8977,8 @@ int32 enemy_wait(Enemy *enemy,int32 now,int32 duration)
    insensitive, strnicmp over strlen(prefix)): an IFileMgr from the app's IShell, files only enumerated
    from the root (""), each match removed (IFileMgr Remove) while the enumeration goes on (GAME_BUGS.md).
    Returns CreateInstance's error, else EnumInit's result (0 on success). Its only caller, the menus' event
-   9 (FUN_0010888c), removes the downloaded worlds ("island", "wonderland", "agrabah", "castle"). */
+   9 (screen_stack_on_web_event), removes the downloaded worlds ("island", "wonderland", "agrabah",
+   "castle"). */
 int32 files_remove_by_prefix(AppContext *context,const char *prefix)
 
 {
@@ -17385,11 +17373,11 @@ void animations_set_priority(Animations *animations,int32 index,uint8 priority)
 /* ==== 0x0011FDDC  (file offset 0x1FDDC)  progress_set_record ========================================= */
 /* GUESS: names. Stores the record of the level `name`: a record with that name (strcmp) gets `best`
    (unless it is -1) and `downloaded`, and 1 is returned, without saving; otherwise the last free slot
-   (name 0 or "") gets the name (string_replace), `best` (even -1) and `downloaded`, the records are
-   saved (records_save) and 1 is returned; 0 when all 25 slots are taken. Used after a level for a
-   better score (FUN_00101ad8's level summary, which saved the records just before: an improvement of a
-   known level is written only by a later save, GAME_BUGS.md), by the ranking's reply (FUN_0010888c,
-   cases 6 and 7: the downloaded list's name~value pairs). */
+   (name 0 or "") gets the name (string_replace), `best` (even -1) and `downloaded`, the records are saved
+   (records_save) and 1 is returned; 0 when all 25 slots are taken. Used after a level for a better score
+   (FUN_00101ad8's level summary, which saved the records just before: an improvement of a known level is
+   written only by a later save, GAME_BUGS.md), by the ranking's reply (screen_stack_on_web_event, cases 6
+   and 7: the downloaded list's name~value pairs). */
 int32 progress_set_record(Progress *progress,const char *name,int32 best,int32 downloaded)
 
 {
