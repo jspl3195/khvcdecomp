@@ -6360,8 +6360,9 @@ Character * character_create(Character *character,ISwerveObject *node,char *name
 
 /* ==== 0x0010B804  (file offset 0x0B804)  animations_create =========================================== */
 /* GUESS: name. Sets up the animation table (allocating its 1820 bytes when `animations` is 0): no world
-   yet and 100 empty controller slots; returns it, or 0 when out of memory. The user ids are not set
-   to -1 here; animations_reset does that. */
+   yet and 100 empty controller slots; returns it, or 0 when out of memory. The user ids are not set to -1
+   here; animations_reset does that. Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
 Animations * animations_create(Animations *animations)
 
 {
@@ -6396,7 +6397,8 @@ BossCombatRegion * boss_combat_region_create(BossCombatRegion *region,ISwerveObj
 /* ==== 0x0010B8CC  (file offset 0x0B8CC)  level_object_create ========================================= */
 /* GUESS: name. Sets up a plain level object (allocating its 0x110 bytes when `object` is 0) for the scene
    node `node` (AddRef'd) named `name`; returns it, or 0 when out of memory. The other level object
-   constructors start with it. */
+   constructors start with it. Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases with the others of its round, the same. */
 LevelObject * level_object_create(LevelObject *object,ISwerveObject *node,char *name)
 
 {
@@ -6427,8 +6429,9 @@ LevelObject * level_object_create(LevelObject *object,ISwerveObject *node,char *
 }
 
 /* ==== 0x0010B9B4  (file offset 0x0B9B4)  collision_shape_create ====================================== */
-/* GUESS: name. Sets up a collision shape (allocating its 0x48 bytes when `shape` is 0) with no
-   vertices; returns it, or 0 when out of memory. collision_shape_setup fills it in. */
+/* GUESS: name. Sets up a collision shape (allocating its 0x48 bytes when `shape` is 0) with no vertices;
+   returns it, or 0 when out of memory. collision_shape_setup fills it in. Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
 CollisionShape * collision_shape_create(CollisionShape *shape)
 
 {
@@ -6777,10 +6780,11 @@ UIElement * ui_element_create(UIElement *element,int16 x,int16 y,int16 width,int
 
 
 /* ==== 0x0010C218  (file offset 0x0C218)  app_context_create ========================================== */
-/* GUESS: names. The constructor of the app's context (KHApp.context; 0x14 bytes, allocated when `context` is
-   0; returns 0 when out of memory): the object most of the game's functions take first, often without
+/* GUESS: names. The constructor of the app's context (KHApp.context; 0x14 bytes, allocated when `context`
+   is 0; returns 0 when out of memory): the object most of the game's functions take first, often without
    reading it. It holds a Swerve Transform (ISwerve::CreateObject, its result in *error: kh_OnAppStart
-   passes &KHApp.nErr) and two sound sets, none yet. */
+   passes &KHApp.nErr) and two sound sets, none yet. Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases with the others of its round, the same. */
 AppContext * app_context_create(AppContext *context,int32 *error)
 
 {
@@ -7318,7 +7322,8 @@ void level_object_destroy(int param_1,int param_2)
    shapes): a "poly" shape's vertex entities (the scene's "%dtransform" entities, one per vertex) are
    released and their array freed (helper_free; the pointer is not cleared), the vertices are freed (the
    helper table's free) and cleared, and the shape itself is freed when `freeIt` is set (the binary's tail
-   jump to helper_free at 0x0010cd20). */
+   jump to helper_free at 0x0010cd20). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
 void collision_shape_destroy(CollisionShape *shape,int32 freeIt)
 
 {
@@ -7337,7 +7342,6 @@ void collision_shape_destroy(CollisionShape *shape,int32 freeIt)
   }
   if (freeIt != 0)
     helper_free(shape);
-  return;
 }
 
 
@@ -7368,7 +7372,8 @@ void intro_destroy(Intro *intro,int32 freeIt)
 /* ==== 0x0010CDA4  (file offset 0x0CDA4)  text_table_destroy ========================================== */
 /* GUESS: names. The text table's destructor (kh_OnAppStop): releases the texts' source (the object loaded
    from "language.m3g") and frees the table when `freeIt` is set (the binary's tail jump to helper_free at
-   0x0010cdd0). */
+   0x0010cdd0). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
+   the others of its round, the same. */
 void text_table_destroy(TextTable *table,int32 freeIt)
 
 {
@@ -7376,7 +7381,6 @@ void text_table_destroy(TextTable *table,int32 freeIt)
     (*table->source->pvt->Release)(table->source);
   if (freeIt != 0)
     helper_free(table);
-  return;
 }
 
 
@@ -7434,12 +7438,13 @@ void sound_set_destroy(SoundSet *set,int32 freeIt)
 /* ==== 0x0010CEE4  (file offset 0x0CEE4)  app_context_destroy ========================================= */
 /* GUESS: names. The app's context's destructor: releases its Transform, destroys its sound sets
    (sound_set_destroy) and frees it when `freeIt` is set (the binary's tail jump to helper_free at
-   0x0010cf44). Called by kh_OnAppStop. */
+   0x0010cf44). Called by kh_OnAppStop. Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
 void app_context_destroy(AppContext *context,int32 freeIt)
 
 {
   if (context->transform != (ISwerveObject *)0x0)
-    (*((ISwerveObject *)context->transform)->pvt->Release)((ISwerveObject *)context->transform);
+    (*context->transform->pvt->Release)(context->transform);
   if (context->sounds[0] != (struct SoundSet *)0x0) {
     sound_set_destroy(context->sounds[0],1);
     context->sounds[0] = (struct SoundSet *)0x0;
