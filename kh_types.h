@@ -270,7 +270,7 @@ typedef struct UIElement {
     KeyOption *options;           /* +0x3c key picker: the ring of options */
     KeyOption *selectedOption;    /* +0x40 key picker: the option shown */
     int32   *setting;               /* +0x44 key picker: the setting it edits (a key code) */
-    int32    index;                 /* +0x48 key picker: its row (0..6), passed to FUN_0010a498 on UP / DOWN */
+    int32    index;                 /* +0x48 key picker: its row (0..6), passed to key_picker_unbind_duplicates on UP / DOWN */
     uint8  enabled;               /* +0x4c GUESS: meaning; a key picker with 0 is drawn all white */
     uint8  unknown_4d[0x03];
     ITextCtl *listener;           /* +0x50 a BREW control (GUESS: an ITextCtl, class 0x01003009) that

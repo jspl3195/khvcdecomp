@@ -446,14 +446,14 @@ void text_box_set_text_id(TextBox *box,int32 textId);   /* 0x00109F00 GUESS: nam
 void text_line_set_text(TextLine *line,AECHAR *text);   /* 0x00109F48 GUESS: name, see kh_mod.c */
 void text_line_set_text_id(TextLine *line,int32 textId);   /* 0x00109FF8 GUESS: name, see kh_mod.c */
 int32 sound_set_set_volume(SoundSet *set,int32 volume);   /* 0x0010A03C GUESS: name, see kh_mod.c */
-void FUN_0010a080(int param_1);
+int32 app_restart_timer(KHApp *app);   /* 0x0010A080 GUESS: name, see kh_mod.c */
 int32 sound_set_stop(SoundSet *set);   /* 0x0010A0D0 GUESS: name, see kh_mod.c */
 void game_pause(KHApp *app);   /* 0x0010A124 GUESS: name, see kh_mod.c */
 int32 download_save_files(WebRequest *caller,WebRequest *request,const uint8 *bundle);   /* 0x0010A12C GUESS: name, see kh_mod.c */
 TextBox * text_box_layout(TextBox *box);   /* 0x0010A214 GUESS: name, see kh_mod.c */
 uint32 graphics_set_color(int32 owner,IGraphics *graphics,uint32 color,int32 which);   /* 0x0010A3E8 GUESS: name, see kh_mod.c */
 uint32 display_set_color(int32 owner,IDisplay *display,int32 which,uint32 color);   /* 0x0010A46C GUESS: name, see kh_mod.c */
-void FUN_0010a498(int param_1,int param_2);
+void key_picker_unbind_duplicates(ScreenStack *stack,int32 row);   /* 0x0010A498 GUESS: name, see kh_mod.c */
 Hitsphere * hitsphere_create(Hitsphere *hitsphere,int32 entity,BossCombatRegion *owner,int32 secondary);   /* 0x0010A528 GUESS: name */
 int * FUN_0010a5d8(int *param_1,undefined4 param_2,int *param_3);
 Hud * hud_create(Hud *hud,ScreenStack *stack);   /* 0x0010AA8C GUESS: name, see kh_mod.c */

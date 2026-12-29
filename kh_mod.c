@@ -1280,12 +1280,12 @@ LAB_00104dac:
           case 0x70:
             break;
           case 0x71:
-                    /* 0x101ea0 ldr r0,[r4] / 0x101ea4 bl FUN_0010a080: a switch case that only sets
-                       r0; r1-r3 are whatever the switch dispatch left. FUN_0010a080 only reads
+                    /* 0x101ea0 ldr r0,[r4] / 0x101ea4 bl app_restart_timer: a switch case that only sets
+                       r0; r1-r3 are whatever the switch dispatch left. app_restart_timer only reads
                        param_1 (Ghidra's prototype had 4 parameters: param_2/param_3 were never read,
                        param_4 only went on as a fifth (stack) argument to the call through its
                        vtable slot +0x30, which already gets its arguments in r0-r3). */
-            FUN_0010a080(*param_1);
+            app_restart_timer((KHApp *)*param_1);
             uVar10 = 0xe;
             goto LAB_00104360;
           case 0x72:
@@ -1395,10 +1395,10 @@ LAB_00104fa4:
             } while (iVar7 < 7);
           }
           iVar7 = screen_stack_top(param_1);
-                    /* 0x103844 bl FUN_0010a498: only r0/r1 are inputs (Ghidra's prototype had 4
-                       parameters: param_3 was never read, and param_4 only went on as a fifth
+                    /* 0x103844 bl key_picker_unbind_duplicates: only r0/r1 are inputs (Ghidra's prototype
+                       had 4 parameters: param_3 was never read, and param_4 only went on as a fifth
                        (stack) argument to a call that already gets its four arguments in r0-r3). */
-          FUN_0010a498(param_1,*(undefined4 *)(*(int *)(iVar7 + 0x30) + 0x48));
+          key_picker_unbind_duplicates((ScreenStack *)param_1,*(int32 *)(*(int *)(iVar7 + 0x30) + 0x48));
           iVar7 = screen_stack_all_keys_bound((ScreenStack *)param_1);
           if (iVar7 == 0) {
             return local_34;
@@ -4431,13 +4431,14 @@ int32 text_box_handle_key(TextBox *box,int32 eventCode,int32 keyCode)
 /* ==== 0x00108524  (file offset 0x08524)  ui_element_handle_key ======================================= */
 /* GUESS: name. Key handler of every UI element. A key picker (type 8) takes LEFT / RIGHT itself: the
    previous / next key of its ring, shown at once and written to the setting at once; UP / DOWN go to
-   FUN_0010a498 with the picker's row, then on as for every element. SELECT sends the element's event to
-   its owner (FUN_00101ad8). Any other key is looked up in the element's key map (list_find_entry);
-   without a match it goes to the element's listener (vtable +8), with one the element loses the focus
-   (flags bit 1 cleared, its control deactivated) and the found element gets it (ui_element_set_focus).
-   Finally the element's two colours are set from its type (its unfocused colours) unless it has the
-   focus, and it is redrawn (ui_element_draw) if anything changed. Returns 1 when the key was handled.
-   The element constructor (menu_item_create) calls it with AVK_UNDEFINED just to set the colours. */
+   key_picker_unbind_duplicates with the picker's row, then on as for every element. SELECT sends the
+   element's event to its owner (FUN_00101ad8). Any other key is looked up in the element's key map
+   (list_find_entry); without a match it goes to the element's listener (vtable +8), with one the element
+   loses the focus (flags bit 1 cleared, its control deactivated) and the found element gets it
+   (ui_element_set_focus). Finally the element's two colours are set from its type (its unfocused colours)
+   unless it has the focus, and it is redrawn (ui_element_draw) if anything changed. Returns 1 when the key
+   was handled. The element constructor (menu_item_create) calls it with AVK_UNDEFINED just to set the
+   colours. */
 int32 ui_element_handle_key(UIElement *element,int32 eventCode,int32 keyCode,int32 keyParameter)
 
 {
@@ -4454,7 +4455,7 @@ int32 ui_element_handle_key(UIElement *element,int32 eventCode,int32 keyCode,int
   }
   else {
     if (element->type == 8 && (keyCode == AVK_UP || keyCode == AVK_DOWN))
-      FUN_0010a498((int32)element->owner,element->index);
+      key_picker_unbind_duplicates((ScreenStack *)element->owner,element->index);
     if (keyCode == AVK_SELECT) {
       FUN_00101ad8(element->owner,element->selectEvent);
       handled = 1;
@@ -5488,24 +5489,19 @@ int32 sound_set_set_volume(SoundSet *set,int32 volume)
 }
 
 
-/* ==== 0x0010A080  (file offset 0x0A080)  FUN_0010a080 ================================================ */
-void FUN_0010a080(int param_1)
+/* ==== 0x0010A080  (file offset 0x0A080)  app_restart_timer =========================================== */
+/* GUESS: name. Restarts the app's 0x28 ms timer (FUN_001242b4): cancels it, then sets it again, both
+   through the IShell (ISHELL_CancelTimer, ISHELL_SetTimer). The set is the binary's tail jump (bx ip at
+   0x0010a0c8), so its result is the function's. The menu handler (FUN_00101ad8) calls it for event 0x71.
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of
+   its round, the same. */
+int32 app_restart_timer(KHApp *app)
 
 {
-  undefined4 param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  code *pcVar1;
-  int iVar2;
-  
-  iVar2 = (int32)FUN_001242b4;
-  pcVar1 = (code *)((IShell *)*(int **)(param_1 + 0xc))->pvt->CancelTimer;
-  (*pcVar1)(*(int **)(param_1 + 0xc),iVar2,param_1,pcVar1,param_4);
-                    /* WARNING: Could not recover jumptable at 0x0010a0c8. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*((IShell *)*(int **)(param_1 + 0xc))->pvt->SetTimer)
-      ((IShell *)*(int **)(param_1 + 0xc),0x28,(PFNNOTIFY)iVar2,(void *)param_1);
-  return;
+  PFNNOTIFY timer = (PFNNOTIFY)((int32)FUN_001242b4);   /* FUN_001242b4, a PC-relative address */
+
+  (*app->a.m_pIShell->pvt->CancelTimer)(app->a.m_pIShell,timer,app);
+  return (*app->a.m_pIShell->pvt->SetTimer)(app->a.m_pIShell,0x28,timer,app);
 }
 
 /* ==== 0x0010A0D0  (file offset 0x0A0D0)  sound_set_stop ============================================== */
@@ -5674,34 +5670,25 @@ uint32 display_set_color(int32 owner,IDisplay *display,int32 which,uint32 color)
 }
 
 
-/* ==== 0x0010A498  (file offset 0x0A498)  FUN_0010a498 ================================================ */
-void FUN_0010a498(int param_1,int param_2)
+/* ==== 0x0010A498  (file offset 0x0A498)  key_picker_unbind_duplicates ================================ */
+/* GUESS: name. On the Controls screen, unbinds the key a picker's row now shares with another: every other
+   of the seven key pickers (ScreenStack.keyPickers) whose shown key is that row's is stepped on (its own
+   key handler, with the event 0x7000 and AVK_RIGHT, INTEGER_57396) until its setting is AVK_UNDEFINED.
+   ui_element_handle_key calls it for UP / DOWN on a picker, the menu handler (FUN_00101ad8) with the
+   focused picker's row. Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases with the others of its round, the same. */
+void key_picker_unbind_duplicates(ScreenStack *stack,int32 row)
 
 {
-  undefined4 param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  undefined4 uVar1;
-  int *piVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  
-  uVar1 = INTEGER_57396;
-  iVar3 = 0;
-  iVar5 = *(int *)(*(int *)(*(int *)(param_1 + param_2 * 4 + 0x44) + 0x40) + 0xc);
-  do {
-    if ((iVar3 != param_2) &&
-       (iVar4 = param_1 + iVar3 * 4,
-       *(int *)(*(int *)(*(int *)(iVar4 + 0x44) + 0x40) + 0xc) == iVar5)) {
-      while (piVar2 = *(int **)(iVar4 + 0x44), *(int *)piVar2[0x11] != 0xe010) {
-        (*(*(const UIElementVtbl **)piVar2)->handleKey)
-            (piVar2,0x7000,uVar1,0 /* not arguments, value leftovers: param_4 */);
-      }
+  int32 keyCode = stack->keyPickers[row]->selectedOption->keyCode;
+  int32 i;
+
+  for (i = 0; i < 7; i++) {
+    if (i != row && stack->keyPickers[i]->selectedOption->keyCode == keyCode) {
+      while (*stack->keyPickers[i]->setting != AVK_UNDEFINED)
+        (*stack->keyPickers[i]->vtable->handleKey)(stack->keyPickers[i],0x7000,INTEGER_57396,0);
     }
-    iVar3 = iVar3 + 1;
-  } while (iVar3 < 7);
-  return;
+  }
 }
 
 /* ==== 0x0010A528  (file offset 0x0A528)  hitsphere_create ============================================ */
