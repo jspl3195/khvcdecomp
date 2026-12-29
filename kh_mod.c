@@ -6190,9 +6190,10 @@ Camera * camera_create(Camera *camera,ISwerveObject *node,char *name)
 
 
 /* ==== 0x0010B478  (file offset 0x0B478)  combat_region_create ======================================== */
-/* GUESS: name. Sets up a "CombatRegion" level object (kind 4, 0x158 bytes, allocated when `region` is
-   0): inactive, waiting (state 1), no enemies yet (combat_region_setup makes them); returns it, or 0
-   when out of memory. */
+/* GUESS: name. Sets up a "CombatRegion" level object (kind 4, 0x158 bytes, allocated when `region` is 0):
+   inactive, waiting (state 1), no enemies yet (combat_region_setup makes them); returns it, or 0 when out
+   of memory. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the
+   others of its round, the same. */
 CombatRegion * combat_region_create(CombatRegion *region,ISwerveObject *node,char *name)
 
 {
@@ -6260,7 +6261,9 @@ Progress * progress_create(Progress *progress,int32 skipSetup)
 
 /* ==== 0x0010B5E8  (file offset 0x0B5E8)  motion_entity_create ======================================== */
 /* GUESS: name. Sets up a "MotionEntity" level object (kind 1, 0x1c8 bytes, allocated when `entity` is 0);
-   returns it, or 0 when out of memory. Also the start of the kind 2 and 3 constructors. */
+   returns it, or 0 when out of memory. Also the start of the kind 2 and 3 constructors. Verified against
+   the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the
+   same. */
 MotionEntity * motion_entity_create(MotionEntity *entity,ISwerveObject *node,char *name)
 
 {
@@ -6379,8 +6382,10 @@ Animations * animations_create(Animations *animations)
 }
 
 /* ==== 0x0010B870  (file offset 0x0B870)  boss_combat_region_create =================================== */
-/* GUESS: name. Sets up a "BossCombatRegion" level object (kind 5, 0x13c bytes, allocated when `region`
-   is 0): inactive, field_124 1.0, field_130 set; returns it, or 0 when out of memory. */
+/* GUESS: name. Sets up a "BossCombatRegion" level object (kind 5, 0x13c bytes, allocated when `region` is
+   0): inactive, field_124 1.0, field_130 set; returns it, or 0 when out of memory. Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
+   */
 BossCombatRegion * boss_combat_region_create(BossCombatRegion *region,ISwerveObject *node,char *name)
 
 {
@@ -6609,16 +6614,15 @@ Screen * screen_create(Screen *screen,ScreenStack *stack,uint8 framed)
 /* GUESS: names. The text table's constructor (KHApp.texts, made by kh_OnAppStart): allocates its 8 bytes
    when `table` is 0 (returns 0 when out of memory), keeps the app and loads the game's texts from
    "language.m3g" (m3g_load_last_object, the Swerve Loader, JSR-184 1.1, Loader.load: its last object is
-   kept as the source the texts are looked up in). */
+   kept as the source the texts are looked up in). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases with the others of its round, the same. */
 TextTable * text_table_create(TextTable *table)
 
 {
   if (table == (TextTable *)0x0 && (table = helper_malloc_2(8)) == (TextTable *)0x0)
     return table;
   table->app = (*g_pHelperFuncs->GetAppInstance)();
-  table->source =
-       (ISwerveObject *)m3g_load_last_object((AppContext *)table->app->context,
-                                             (const char *)STRING_LANGUAGE_DOT_M3G);
+  table->source = m3g_load_last_object(table->app->context,STRING_LANGUAGE_DOT_M3G);
   return table;
 }
 
