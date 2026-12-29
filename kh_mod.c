@@ -7222,7 +7222,8 @@ void level_object_destroy(int param_1,int param_2)
     iVar1 = *(int *)(param_1 + 0x18);
   }
   if (bVar3 && iVar1 != 0) {
-    level_object_unload_clipart(param_1,*(undefined4 *)(param_1 + 0x20),*(int *)(param_1 + 0x24));
+    level_object_unload_clipart((LevelObject *)param_1,*(int32 *)(param_1 + 0x20),
+                                *(int32 *)(param_1 + 0x24));
   }
   if (*(int *)(param_1 + 0x14) != 0) {
                     /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
@@ -10838,7 +10839,7 @@ int32 script_command_run(ScriptCommand *command)
   case 0x4b:   /* unloadClipart */
     if (command->object != (LevelObject *)0x0 && command->object->field_1c != 0 &&
         command->object->clipartNode != (ISwerveObject *)0x0)
-      level_object_unload_clipart((int)command->object,command->flag[0],command->flag[1]);
+      level_object_unload_clipart(command->object,command->flag[0],command->flag[1]);
     break;
   case 0x4d:   /* setVar */
     if (command->text != (char *)0x0)
@@ -19944,29 +19945,25 @@ void app_context_remove_object(AppContext *context,ISwerveObject *object,ISwerve
 }
 
 /* ==== 0x0012164C  (file offset 0x2164C)  level_object_unload_clipart ================================= */
-/* GUESS: name (not yet rewritten). Unloads a level object's clipart (the script's unloadClipart, and
-   level_object_destroy): with `param_3` its children are destroyed first (game_destroy_children), then
-   its clipartNode is taken out of its scene (app_context_remove_object; `param_2` drops the animations
-   whose controllers left the World) and cleared, and the clipart's name freed. */
-void level_object_unload_clipart(int param_1,undefined4 param_2,int param_3)
+/* GUESS: name. Unloads a level object's clipart (the script's unloadClipart, and level_object_destroy):
+   when it has a clipartNode, with `destroyChildren` its children are destroyed first
+   (game_destroy_children), then the clipartNode is taken out of its node (app_context_remove_object;
+   `dropAnimations` drops the animations whose controllers left the World) and cleared; then the clipart's
+   name, if any, is freed and cleared. Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
+void level_object_unload_clipart(LevelObject *object,int32 dropAnimations,int32 destroyChildren)
 
 {
-  if (*(int *)(param_1 + 0x18) != 0) {
-    if (param_3 != 0) {
-      game_destroy_children((Game *)((KHApp *)*(int *)(param_1 + 0x84))->pGame,(LevelObject *)param_1);
-    }
-    app_context_remove_object(((KHApp *)*(int *)(param_1 + 0x84))->context,
-                              (ISwerveObject *)*(undefined4 *)(param_1 + 0x18),
-                              (ISwerveObject *)*(undefined4 *)(param_1 + 8),param_2);
-    *(undefined4 *)(param_1 + 0x18) = 0;
+  if (object->clipartNode != (ISwerveObject *)0x0) {
+    if (destroyChildren != 0)
+      game_destroy_children((Game *)object->app->pGame,object);
+    app_context_remove_object(object->app->context,object->clipartNode,object->node,dropAnimations);
+    object->clipartNode = (ISwerveObject *)0x0;
   }
-  if (*(int *)(param_1 + 0x14) != 0) {
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-    (*g_pHelperFuncs->free)(*(undefined4 *)(param_1 + 0x14));
-    *(undefined4 *)(param_1 + 0x14) = 0;
-    return;
+  if (object->clipart != (char *)0x0) {
+    (*g_pHelperFuncs->free)(object->clipart);
+    object->clipart = (char *)0x0;
   }
-  return;
 }
 
 /* ==== 0x001216C4  (file offset 0x216C4)  progress_add_play_time ====================================== */

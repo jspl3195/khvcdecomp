@@ -757,7 +757,7 @@ void FUN_00120f8c(int param_1,int *param_2,int param_3,int *param_4,int param_5)
 void game_create_objects(Game *game,ISwerveObject *node,LevelObject *parent);   /* 0x00121134 GUESS: name */
 LevelObject * level_object_update_trigger(LevelObject *object,uint32 x,uint32 y,uint32 z,uint32 radius,uint32 height,uint32 heading);   /* 0x001213FC GUESS: name, see kh_mod.c */
 void app_context_remove_object(AppContext *context,ISwerveObject *object,ISwerveObject *group,int32 dropAnimations);   /* 0x00121584 GUESS: name, see kh_mod.c */
-void level_object_unload_clipart(int param_1,undefined4 param_2,int param_3);   /* 0x0012164C GUESS: name, see kh_mod.c */
+void level_object_unload_clipart(LevelObject *object,int32 dropAnimations,int32 destroyChildren);   /* 0x0012164C GUESS: name, see kh_mod.c */
 void progress_add_play_time(Progress *progress);   /* 0x001216C4 GUESS: name, see kh_mod.c */
 void FUN_0012171c(int32 object,int32 now,int32 elapsed);   /* 0x0012171C (no Ghidra function) */
 void camera_pitch_over_ground(Camera *camera,uint32 *point,int32 elapsed);   /* 0x00121780 GUESS: names */
