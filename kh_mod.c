@@ -5265,7 +5265,7 @@ void hud_set_cinematic(int param_1,int param_2)
                       (int)*(short *)(iVar5 + 0x7a)) / 2);
   }
   screen_clear((Screen *)param_1);
-  FUN_001132a8((int)((KHApp *)*(int *)(param_1 + 0x44))->context);
+  app_context_bind_screen(((KHApp *)*(int *)(param_1 + 0x44))->context);
   return;
 }
 
@@ -6059,7 +6059,7 @@ ItemDrops * item_drops_create(ItemDrops *drops,uint32 munnyPerPickup)
 /* GUESS: names. A timed script (0x14 bytes, allocated when `sequence` is 0; returns 0 when out of
    memory) from `text`: lines "<time>:<command>" (times in ms, string_to_float); the last line only gives
    the time the sequence ends. script_sequence_update runs the commands as their times come. Made by
-   FUN_0010ed54 for the game (up to five at a time, game +0x218). */
+   game_start_sequence for the game (up to five at a time, game +0x218). */
 ScriptSequence * script_sequence_create(ScriptSequence *sequence,char *text)
 
 {
@@ -9050,36 +9050,32 @@ uint32 float_cos(uint32 angle)
   return double_to_float(value);
 }
 
-/* ==== 0x0010ED54  (file offset 0x0ED54)  FUN_0010ed54 ================================================ */
-void FUN_0010ed54(int param_1,int param_2,undefined4 param_3)
+/* ==== 0x0010ED54  (file offset 0x0ED54)  game_start_sequence ========================================= */
+/* GUESS: name. Starts a node's timed script: the text of the node's user parameter `id`
+   (user_parameter_get_text_2) becomes a script sequence (script_sequence_create) in the game's first free
+   one of its five sequences; with all five busy the text is dropped. The text is freed. Nothing for no
+   node or no such parameter. Used by the script's playSequence and by the character's death (FUN_0010f1fc,
+   the death camera, 0x21BF9442 / 0x0493FC17). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases with the others of its round, the same. */
+void game_start_sequence(Game *game,ISwerveObject *node,int32 id)
 
 {
-  int *piVar1;
-  int iVar2;
-  int local_10;
-  
-  if (param_2 != 0) {
-    local_10 = 0;
-    user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x214))->context,
-                              (ISwerveObject *)param_2,param_3,(char **)&local_10)
-    ;
-    if (local_10 != 0) {
-      iVar2 = 0;
-      do {
-        if (*(int *)(param_1 + iVar2 * 4 + 0x218) == 0) {
-          piVar1 = script_sequence_create((int *)0x0,local_10);
-          *(int **)(param_1 + iVar2 * 4 + 0x218) = piVar1;
-          break;
-        }
-        iVar2 = iVar2 + 1;
-      } while (iVar2 < 5);
-      if (local_10 != 0) {
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-        (*g_pHelperFuncs->free)(local_10);
-      }
+  char *text;
+  int32 i;
+
+  if (node == (ISwerveObject *)0x0)
+    return;
+  text = (char *)0x0;
+  user_parameter_get_text_2((int32)game->app->context,node,id,&text);
+  if (text == (char *)0x0)
+    return;
+  for (i = 0; i < 5; i++)
+    if (game->sequences[i] == (struct ScriptSequence *)0x0) {
+      game->sequences[i] = script_sequence_create((ScriptSequence *)0x0,text);
+      break;
     }
-  }
-  return;
+  if (text != (char *)0x0)
+    (*g_pHelperFuncs->free)(text);
 }
 
 /* ==== 0x0010EDEC  (file offset 0x0EDEC)  FUN_0010edec ================================================ */
@@ -9349,7 +9345,7 @@ uint32 enemy_take_hit(Enemy *enemy,int32 targetNumber,uint32 damage,uint32 x,uin
 /* ==== 0x0010F1FC  (file offset 0x0F1FC)  FUN_0010f1fc ================================================ */
 /* A routine Ghidra has no function for (only reached by tail jumps, from FUN_0010d074 at 0x0010d188 and
    FUN_0011bb9c at 0x0011c310, so Ghidra pasted its code there): written from its disassembly (0x0010f1fc -
-   0x0010f238). With the character (the game's +0x1f8): FUN_0010ed54 with the object 0x21BF9442 names and
+   0x0010f238). With the character (the game's +0x1f8): game_start_sequence with the object 0x21BF9442 names and
    0x0493FC17, then the tail jump to app_context_set_music(+0x94, 2) (GUESS: the death music,
    "death.mid"). */
 void FUN_0010f1fc(int32 character)
@@ -9357,7 +9353,8 @@ void FUN_0010f1fc(int32 character)
 {
   int32 object = (int32)game_find_object((Game *)((KHApp *)*(int32 *)(character + 0x84))->pGame,WORD_HEXADECIMAL_21BF9442);
 
-  FUN_0010ed54(*(int32 *)(*(int32 *)(character + 0x84) + 0xa4),*(int32 *)(object + 8),WORD_HEXADECIMAL_0493FC17);
+  game_start_sequence((Game *)*(int32 *)(*(int32 *)(character + 0x84) + 0xa4),
+                      (ISwerveObject *)*(int32 *)(object + 8),WORD_HEXADECIMAL_0493FC17);
   app_context_set_music((int *)((KHApp *)*(int32 *)(character + 0x84))->context,MUSIC_DEATH);
 }
 
@@ -10524,7 +10521,7 @@ int32 script_command_run(ScriptCommand *command)
     break;
   case 0x1a:   /* playSequence: starts the object's timed script */
     if (command->object != (LevelObject *)0x0)
-      FUN_0010ed54((int)game,(int)command->object->node,command->number[0]);
+      game_start_sequence(game,command->object->node,command->number[0]);
     break;
   case 0x1b:   /* playSound: a game sound (flag 0, KHApp.effects) or a level one (levelSounds) */
     if (command->flag[0] != 0) {
@@ -11531,30 +11528,29 @@ void FUN_0011316c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 p
   return;
 }
 
-/* ==== 0x001132A8  (file offset 0x132A8)  FUN_001132a8 ================================================ */
-void FUN_001132a8(int param_1)
+/* ==== 0x001132A8  (file offset 0x132A8)  app_context_bind_screen ===================================== */
+/* GUESS: name. Binds the Graphics3D (KHApp.pSwerveTarget) to the screen bitmap and the view rectangle
+   (BindTarget with the screen IDIB's cx, cy, nPitch, pBmp and rcView, as kh_OnAppStart does; JSR-184 1.1,
+   Graphics3D.bindTarget), its result kept in KHApp.nErr, and makes the camera's aspect ratio the view's
+   width over its height (camera_set_perspective; -1.0 keeps the field of view and the clipping planes).
+   Called by the intro and the screen stack when 3D drawing starts again. Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void app_context_bind_screen(AppContext *context)
 
 {
-  int iVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  int iVar4;
-  
-  iVar4 = *(int *)(param_1 + 0xc);
-  iVar1 = *(int *)(iVar4 + 0x70);
-  uVar2 = (*((IGraphics3D *)*(int **)(iVar4 + 0x68))->pvt->BindTarget)
-              ((IGraphics3D *)*(int **)(iVar4 + 0x68),*(undefined2 *)(iVar1 + 0x14),
-                     *(undefined2 *)(iVar1 + 0x16),(int)*(short *)(iVar1 + 0x18),
-                     (void *)*(undefined4 *)(iVar1 + 8),(int)*(short *)(iVar4 + 0x74),
-                     (int)*(short *)(iVar4 + 0x76),(int)*(short *)(iVar4 + 0x78),
-                     (int)*(short *)(iVar4 + 0x7a));
-  *(undefined4 *)(*(int *)(param_1 + 0xc) + 0x90) = uVar2;
-  iVar1 = *(int *)(param_1 + 0xc);
-  uVar2 = int_to_float(*(int16 *)(iVar1 + 0x78));
-  uVar3 = int_to_float(*(int16 *)(iVar1 + 0x7a));
-  uVar2 = float_reverse_divide(uVar3,uVar2);
-  camera_set_perspective((AppContext *)param_1,FLOAT_MINUS_1,uVar2,FLOAT_MINUS_1,FLOAT_MINUS_1);
-  return;
+  KHApp *app = context->app;
+  uint32 width;
+  uint32 height;
+
+  context->app->nErr =
+       (*app->pSwerveTarget->pvt->BindTarget)
+                 (app->pSwerveTarget,app->pScreenDIB->cx,app->pScreenDIB->cy,app->pScreenDIB->nPitch,
+                  app->pScreenDIB->pBmp,app->rcView.x,app->rcView.y,app->rcView.dx,app->rcView.dy);
+  app = context->app;
+  width = int_to_float(app->rcView.dx);
+  height = int_to_float(app->rcView.dy);
+  camera_set_perspective(context,FLOAT_MINUS_1,float_reverse_divide(height,width),FLOAT_MINUS_1,
+                         FLOAT_MINUS_1);
 }
 
 /* ==== 0x00113340  (file offset 0x13340)  animations_animate ========================================== */
@@ -12428,22 +12424,21 @@ int32 user_parameter_get_text_2(int32 context,ISwerveObject *object,int32 id,cha
   return (*((const SwerveObject3DVtbl *)object->pvt)->GetUserParameter)(object,id,length,buffer,&length);
 }
 
-/* ==== 0x001145B4  (file offset 0x145B4)  FUN_001145b4 ================================================ */
-void FUN_001145b4(int param_1,undefined4 param_2,undefined4 param_3,undefined4 *param_4)
+/* ==== 0x001145B4  (file offset 0x145B4)  user_parameter_get_float ==================================== */
+/* GUESS: name. Reads the node's user parameter `id` as a float: its text (user_parameter_get_text_2),
+   converted by string_to_float, is stored at `value` (its bits) and freed; without the parameter `value`
+   is left as it was. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases
+   with the others of its round, the same. */
+void user_parameter_get_float(AppContext *context,ISwerveObject *node,int32 id,uint32 *value)
 
 {
-  undefined4 uVar1;
-  int local_10;
-  
-  local_10 = 0;
-  user_parameter_get_text_2((int32)param_1,(ISwerveObject *)param_2,param_3,(char **)&local_10);
-  if (local_10 != 0) {
-    uVar1 = string_to_float((undefined4)((KHApp *)*(int *)(param_1 + 0xc))->context,local_10);
-    *param_4 = uVar1;
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-    (*g_pHelperFuncs->free)(local_10);
+  char *text = (char *)0x0;
+
+  user_parameter_get_text_2((int32)context,node,id,&text);
+  if (text != (char *)0x0) {
+    *value = string_to_float((int32)context->app->context,text);
+    (*g_pHelperFuncs->free)(text);
   }
-  return;
 }
 
 /* ==== 0x00114610  (file offset 0x14610)  FUN_00114610 ================================================ */
@@ -12454,7 +12449,7 @@ void FUN_00114610(int param_1,undefined4 param_2,undefined4 param_3,undefined4 *
   uint local_c;
   
   local_c = 0;
-  FUN_001145b4(param_1,param_2,param_3,&local_c);
+  user_parameter_get_float((AppContext *)param_1,(ISwerveObject *)param_2,param_3,&local_c);
   uVar1 = float_to_int(local_c);
   *param_4 = uVar1;
   return;
@@ -12792,34 +12787,47 @@ void FUN_00114c00(int param_1,undefined4 param_2,undefined4 param_3,int param_4)
   *(undefined4 *)(param_1 + 0x94) = 0xffffffff;
   *(undefined4 *)(param_1 + 0x98) = 0;
   local_10 = param_4;
-  FUN_001145b4((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_2F1AAC89,param_1 + 8);
-  FUN_001145b4((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3D9EB884,param_1 + 0xc);
-  FUN_001145b4((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3CCB2BC1,param_1 + 0x10);
-  FUN_001145b4((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_2E46DCB0,param_1 + 0x14);
-  FUN_001145b4((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_13ADA166,param_1 + 0x18);
+  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x20))->context,
+               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_2F1AAC89,
+                           (uint32 *)(param_1 + 8));
+  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x20))->context,
+               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3D9EB884,
+                           (uint32 *)(param_1 + 0xc));
+  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x20))->context,
+               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3CCB2BC1,
+                           (uint32 *)(param_1 + 0x10));
+  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x20))->context,
+               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_2E46DCB0,
+                           (uint32 *)(param_1 + 0x14));
+  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x20))->context,
+               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_13ADA166,
+                           (uint32 *)(param_1 + 0x18));
   FUN_00114610((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3F01176F,param_1 + 0x84);
+               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3F01176F,
+                           (uint32 *)(param_1 + 0x84));
   FUN_00114610((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3D388F5A,param_1 + 0x8c);
+               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3D388F5A,
+                           (uint32 *)(param_1 + 0x8c));
   FUN_00114610((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_2345879A,param_1 + 0x9c);
+               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_2345879A,
+                           (uint32 *)(param_1 + 0x9c));
   FUN_00114610((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_01337FE6,param_1 + 0x94);
+               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_01337FE6,
+                           (uint32 *)(param_1 + 0x94));
   FUN_00114610((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
                *(undefined4 *)(*(int *)(param_1 + 4) + 8),FOUR_CHARACTER_TAG_0KRY,param_1 + 0xc0);
   FUN_00114610((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_39E539EA,param_1 + 0xc4);
-  FUN_001145b4((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3975D3E2,param_1 + 200);
-  FUN_001145b4((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_143E4B90,param_1 + 0xcc);
-  FUN_001145b4((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_1D6B0C6A,param_1 + 0xd0);
+               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_39E539EA,
+                           (uint32 *)(param_1 + 0xc4));
+  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x20))->context,
+               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3975D3E2,
+                           (uint32 *)(param_1 + 200));
+  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x20))->context,
+               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_143E4B90,
+                           (uint32 *)(param_1 + 0xcc));
+  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x20))->context,
+               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_1D6B0C6A,
+                           (uint32 *)(param_1 + 0xd0));
   *(undefined4 *)(param_1 + 0x1c) = 0;
   local_10 = 0;
   user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0x20))->context,
@@ -12866,23 +12874,23 @@ void FUN_00114c00(int param_1,undefined4 param_2,undefined4 param_3,int param_4)
   *(undefined4 *)(param_1 + 0x74) = uVar1;
   uVar1 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x20) + 0x9c),WORD_HEXADECIMAL_139B6934);
   *(undefined4 *)(param_1 + 0x78) = uVar1;
-  uVar1 = FUN_00119b0c((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-                       *(undefined4 *)(*(int *)(param_1 + 4) + 8),(int32)STRING_ROTTOCHARACTER).low;
+  uVar1 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x20))->context,
+                       (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),STRING_ROTTOCHARACTER);
   *(undefined4 *)(param_1 + 0xa4) = uVar1;
-  uVar1 = FUN_00119b0c((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-                       *(undefined4 *)(*(int *)(param_1 + 4) + 8),(int32)STRING_DOHITBOSS).low;
+  uVar1 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x20))->context,
+                       (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),STRING_DOHITBOSS);
   *(undefined4 *)(param_1 + 0xa8) = uVar1;
-  uVar1 = FUN_00119b0c((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-                       *(undefined4 *)(*(int *)(param_1 + 4) + 8),(int32)STRING_DOMAGICHITBOSS).low;
+  uVar1 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x20))->context,
+                       (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),STRING_DOMAGICHITBOSS);
   *(undefined4 *)(param_1 + 0xac) = uVar1;
-  uVar1 = FUN_00119b0c((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-                       *(undefined4 *)(*(int *)(param_1 + 4) + 8),(int32)STRING_SWITCHTARGETS).low;
+  uVar1 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x20))->context,
+                       (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),STRING_SWITCHTARGETS);
   *(undefined4 *)(param_1 + 0xb0) = uVar1;
-  uVar1 = FUN_00119b0c((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-                       *(undefined4 *)(*(int *)(param_1 + 4) + 8),(int32)STRING_NOBALLSONMAGIC).low;
+  uVar1 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x20))->context,
+                       (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),STRING_NOBALLSONMAGIC);
   *(undefined4 *)(param_1 + 0xbc) = uVar1;
-  uVar1 = FUN_00119b0c((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-                       *(undefined4 *)(*(int *)(param_1 + 4) + 8),(int32)STRING_NOBALLSONHIT).low;
+  uVar1 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x20))->context,
+                       (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),STRING_NOBALLSONHIT);
   *(undefined4 *)(param_1 + 0xb8) = uVar1;
   if (*(int *)(param_1 + 0xb0) != 0) {
     *(undefined4 *)(param_1 + 0xa4) = 1;
@@ -13994,25 +14002,25 @@ void combat_region_setup(CombatRegion *region,int32 context)
   int32 i;
 
   FUN_00118910((int32)region,context);
-  if ((int32)FUN_00119b0c(region->app->context,region->node,(int32)STRING_SOLDIER).low != 0)
+  if (node_has_tag(region->app->context,region->node,STRING_SOLDIER) != 0)
     type = 3;
-  else if ((int32)FUN_00119b0c(region->app->context,region->node,(int32)STRING_FLYINGSOLDIER).low != 0)
+  else if (node_has_tag(region->app->context,region->node,STRING_FLYINGSOLDIER) != 0)
     type = 4;
-  else if ((int32)FUN_00119b0c(region->app->context,region->node,(int32)STRING_FLYINGMOOK).low == 1)
+  else if (node_has_tag(region->app->context,region->node,STRING_FLYINGMOOK) == 1)
     type = 2;
-  else if ((int32)FUN_00119b0c(region->app->context,region->node,(int32)STRING_PURPLECROC).low == 1)
+  else if (node_has_tag(region->app->context,region->node,STRING_PURPLECROC) == 1)
     type = 5;
-  else if ((int32)FUN_00119b0c(region->app->context,region->node,(int32)STRING_UMBRELLABIRD).low == 1)
+  else if (node_has_tag(region->app->context,region->node,STRING_UMBRELLABIRD) == 1)
     type = 6;
-  else if ((int32)FUN_00119b0c(region->app->context,region->node,(int32)STRING_BANDIT).low == 1)
+  else if (node_has_tag(region->app->context,region->node,STRING_BANDIT) == 1)
     type = 7;
-  else if ((int32)FUN_00119b0c(region->app->context,region->node,(int32)STRING_POTSPIDER).low == 1)
+  else if (node_has_tag(region->app->context,region->node,STRING_POTSPIDER) == 1)
     type = 8;
-  else if ((int32)FUN_00119b0c(region->app->context,region->node,(int32)STRING_MUMMY).low == 1)
+  else if (node_has_tag(region->app->context,region->node,STRING_MUMMY) == 1)
     type = 9;
-  else if ((int32)FUN_00119b0c(region->app->context,region->node,(int32)STRING_DARKBALL).low == 1)
+  else if (node_has_tag(region->app->context,region->node,STRING_DARKBALL) == 1)
     type = 10;
-  else if ((int32)FUN_00119b0c(region->app->context,region->node,(int32)STRING_PIGSOLDIER).low == 1)
+  else if (node_has_tag(region->app->context,region->node,STRING_PIGSOLDIER) == 1)
     type = 0xb;
   else
     type = 1;                                     /* no name matched */
@@ -14022,10 +14030,12 @@ void combat_region_setup(CombatRegion *region,int32 context)
   FUN_00114610((int32)region->app->context,region->node,WORD_HEXADECIMAL_0B63154F,(uint32 *)&region->enemiesPerWave);
   if (region->enemyCount > region->enemiesPerWave)
     region->enemyCount = region->enemiesPerWave;
-  FUN_001145b4((int32)region->app->context,region->node,WORD_HEXADECIMAL_2E46DCB0,(uint32 *)&region->enemyMaximumHealth);
+  user_parameter_get_float(region->app->context,region->node,WORD_HEXADECIMAL_2E46DCB0,
+                           (uint32 *)&region->enemyMaximumHealth);
   if (float_compare_equal(region->enemyMaximumHealth,0), *(float *)&region->enemyMaximumHealth == 0.0f)
     region->enemyMaximumHealth = FLOAT_5;
-  FUN_001145b4((int32)region->app->context,region->node,WORD_HEXADECIMAL_13ADA166,(uint32 *)&region->field_11c);
+  user_parameter_get_float(region->app->context,region->node,WORD_HEXADECIMAL_13ADA166,
+                           (uint32 *)&region->field_11c);
   if (float_compare_equal(region->field_11c,0), *(float *)&region->field_11c == 0.0f)
     region->field_11c = 0x3f800000;              /* 1.0f */
   FUN_00114610((int32)region->app->context,region->node,WORD_HEXADECIMAL_26B58FD6,(uint32 *)&region->field_120);
@@ -14124,7 +14134,8 @@ undefined8 motion_entity_setup(int param_1,uint param_2)
     (*g_pHelperFuncs->free)(local_20);
     local_20 = 0;
   }
-  FUN_001145b4((int)((KHApp *)*(int *)(param_1 + 0x84))->context,*(undefined4 *)(param_1 + 8),WORD_HEXADECIMAL_1DED5D32,
+  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x84))->context,
+                           (ISwerveObject *)*(undefined4 *)(param_1 + 8),WORD_HEXADECIMAL_1DED5D32,
                &local_24);
   uVar5 = float_divide(local_24,uVar5);
   *(uint *)(param_1 + 0x118) = uVar5;
@@ -14138,7 +14149,7 @@ undefined8 motion_entity_setup(int param_1,uint param_2)
 /* ==== 0x00118318  (file offset 0x18318)  character_setup ============================================= */
 /* GUESS: name. Sets up the player's character (called with game->character by FUN_001150d0; `error`
    is passed on to the MotionEntity set-up, motion_entity_setup):
-     - three parameters from its level data (FUN_001145b4): field_28c, field_288, and field_294 from
+     - three parameters from its level data (user_parameter_get_float): field_28c, field_288, and field_294 from
        float_divide of a value and 1000.0;
      - the indexes of its 29 animations by user id (the table at 0x00126EA8), the priorities of 16 of
        them (animation slots from the table at 0x00126F1C, priorities from 0x00126F5C), speed 2.0 for
@@ -14160,10 +14171,13 @@ void character_setup(Character *character,int32 *error)
   int32 i;
 
   motion_entity_setup((int32)character,(uint32)error);
-  FUN_001145b4((int32)character->app->context,character->node,WORD_HEXADECIMAL_2073D363,(uint32 *)&character->field_28c);
-  FUN_001145b4((int32)character->app->context,character->node,WORD_HEXADECIMAL_1932DEDD,(uint32 *)&value);
+  user_parameter_get_float(character->app->context,character->node,WORD_HEXADECIMAL_2073D363,
+                           (uint32 *)&character->field_28c);
+  user_parameter_get_float(character->app->context,character->node,WORD_HEXADECIMAL_1932DEDD,
+                           (uint32 *)&value);
   character->field_294 = float_divide(value,FLOAT_1000);
-  FUN_001145b4((int32)character->app->context,character->node,WORD_HEXADECIMAL_1218EC09,(uint32 *)&character->field_288);
+  user_parameter_get_float(character->app->context,character->node,WORD_HEXADECIMAL_1218EC09,
+                           (uint32 *)&character->field_288);
 
   memcpy_word_aligned(userIds,(void *)DATA_AT_00126EA8,0x74);
   for (i = 0; i < 29; i++)
@@ -14425,8 +14439,10 @@ void boss_combat_region_setup(int param_1,undefined4 param_2)
                         */
   uVar5 = (*g_pHelperFuncs->malloc)(*(int *)(param_1 + 300) << 2);
   *(undefined4 *)(param_1 + 0x138) = uVar5;
-  FUN_001145b4((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,*(undefined4 *)(param_1 + 8),
-               WORD_HEXADECIMAL_275AA16E,param_1 + 0x124);
+  user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x84))->context,
+                           (ISwerveObject *)*(undefined4 *)(param_1 + 8),
+               WORD_HEXADECIMAL_275AA16E,
+                           (uint32 *)(param_1 + 0x124));
   uVar5 = (undefined4)item_drops_create((ItemDrops *)0x0,*(uint32 *)(param_1 + 0x124));
   *(undefined4 *)(param_1 + 0x114) = uVar5;
   return;
@@ -14620,17 +14636,17 @@ void FUN_00118910(int param_1,undefined4 param_2)
     level_object_load_clipart(param_1,*(undefined4 *)(param_1 + 0x20),*(undefined4 *)(param_1 + 0x24),
                  *(undefined4 *)(param_1 + 0x28),*(undefined4 *)(param_1 + 0x2c),param_2);
   }
-  uVar4 = FUN_00119b0c((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,*(undefined4 *)(param_1 + 8)
-                       ,(int32)STRING_MOVING).low;
+  uVar4 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x84))->context,
+                       (ISwerveObject *)*(undefined4 *)(param_1 + 8),STRING_MOVING);
   *(undefined4 *)(param_1 + 0x40) = uVar4;
-  uVar4 = FUN_00119b0c((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,*(undefined4 *)(param_1 + 8)
-                       ,(int32)STRING_ALIGN).low;
+  uVar4 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x84))->context,
+                       (ISwerveObject *)*(undefined4 *)(param_1 + 8),STRING_ALIGN);
   *(undefined4 *)(param_1 + 0x44) = uVar4;
-  uVar4 = FUN_00119b0c((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,*(undefined4 *)(param_1 + 8)
-                       ,(int32)STRING_NONTERRAIN).low;
+  uVar4 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x84))->context,
+                       (ISwerveObject *)*(undefined4 *)(param_1 + 8),STRING_NONTERRAIN);
   *(undefined4 *)(param_1 + 0x4c) = uVar4;
-  uVar4 = FUN_00119b0c((undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,*(undefined4 *)(param_1 + 8)
-                       ,(int32)STRING_TERRAINONLY).low;
+  uVar4 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x84))->context,
+                       (ISwerveObject *)*(undefined4 *)(param_1 + 8),STRING_TERRAINONLY);
   *(undefined4 *)(param_1 + 0x50) = uVar4;
   level_object_is_visible((LevelObject *)param_1);
   FUN_001201cc(param_1,*(undefined4 *)(param_1 + 0x5c));
@@ -14755,7 +14771,7 @@ void collision_shape_setup(CollisionShape *shape,ISwerveObject *node,char *text)
   case 8:                                            /* poly */
     (*((const SwerveGroupVtbl *)node->pvt)->GetChildCount)(node,&shape->vertexCount);
     shape->vertices = helper_malloc(shape->vertexCount * 0xc);
-    shape->clockwise = (int32)FUN_00119b0c((int32)shape->app->context,(int32)node,(int32)STRING_CLOCKWISE).low;
+    shape->clockwise = node_has_tag(shape->app->context,node,STRING_CLOCKWISE);
     shape->vertexEntities = helper_malloc(shape->vertexCount << 2);
     for (i = 0; i < shape->vertexCount; i++) {
       (*g_pHelperFuncs->sprintf)(name,(char *)STRING_PERCENT_DTRANSFORM,i + 1);
@@ -14798,7 +14814,7 @@ void collision_shape_setup(CollisionShape *shape,ISwerveObject *node,char *text)
 
 /* ==== 0x001195F8  (file offset 0x195F8)  intro_start ================================================= */
 /* GUESS: name. Starts the current stage: time 0; stage 0 just runs; stage 1 plays its animation (after
-   intro_find_animations and FUN_001132a8); stage 2 runs after app_context_set_music(app->context, 0) and
+   intro_find_animations and app_context_bind_screen); stage 2 runs after app_context_set_music(app->context, 0) and
    intro_find_animations. */
 void intro_start(Intro *intro)
 
@@ -14808,7 +14824,7 @@ void intro_start(Intro *intro)
     intro->running = 1;
   else if (intro->stage == 1) {
     intro_find_animations(intro);
-    FUN_001132a8((int32)intro->app->context);
+    app_context_bind_screen(intro->app->context);
     animations_play(intro->app->animations,intro->animation,0);
   }
   else if (intro->stage == 2) {
@@ -15044,47 +15060,38 @@ int32 enemy_is_waiting(Enemy *enemy)
 }
 
 
-/* ==== 0x00119B0C  (file offset 0x19B0C)  FUN_00119b0c ================================================ */
-undefined8 FUN_00119b0c(undefined4 param_1,int param_2,undefined4 param_3)
+/* ==== 0x00119B0C  (file offset 0x19B0C)  node_has_tag ================================================ */
+/* GUESS: name. Whether the node is tagged `tag`: its user parameter 0x018B5704 lists tags one per line
+   ("\r\n", string_split, called once to count them and once to fill them in), each compared with `tag`
+   (strcmp); the text, every part and the list are freed. 1 when one matches, else 0 (also with no such
+   parameter). The level's classes ("MotionEntity", "CombatRegion", "DeadEnd", "clockwise", the enemy
+   kinds, ...) are such tags. Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases with the others of its round, the same. */
+int32 node_has_tag(AppContext *context,ISwerveObject *node,const char *tag)
 
 {
-  int iVar1;
-  void *p;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  undefined4 uVar5;
-  int local_20;
-  undefined8 uVar6;
-  
-  local_20 = 0;
-  uVar5 = 0;
-  user_parameter_get_text_2((int32)param_1,(ISwerveObject *)param_2,WORD_HEXADECIMAL_018B5704,
-                            (char **)&local_20);
-  if (local_20 != 0) {
-    iVar1 = string_split(param_1,local_20,(int32)STRING_CARRIAGE_RETURN_NEWLINE_00127F08,0,0);
-    p = helper_malloc(iVar1 << 2);
-    param_2 = iVar1;
-    string_split(param_1,local_20,(int32)STRING_CARRIAGE_RETURN_NEWLINE_00127F08,(int)p,iVar1);
-    iVar4 = WORD_HEXADECIMAL_FFFE646C;
-    for (iVar3 = 0; iVar3 < iVar1; iVar3 = iVar3 + 1) {
-                    /* helper[4] int strcmp(const char *a, const char *b)  (AEEHelperFuncs +0x10,
-                       via *(base-4)) */
-      iVar2 = (*g_pHelperFuncs->strcmp)
-                        (*(undefined4 *)((int)p + iVar3 * 4),param_3);
-      if (iVar2 == 0) {
-        uVar5 = 1;
+  char *text = (char *)0x0;
+  int32 found = 0;
+  int32 count;
+  char **parts;
+  int32 i;
+
+  user_parameter_get_text_2((int32)context,node,WORD_HEXADECIMAL_018B5704,&text);
+  if (text != (char *)0x0) {
+    count = string_split((int32)context,text,(char *)STRING_CARRIAGE_RETURN_NEWLINE_00127F08,(char **)0x0,0);
+    parts = (char **)helper_malloc((uint32)count << 2);
+    string_split((int32)context,text,(char *)STRING_CARRIAGE_RETURN_NEWLINE_00127F08,parts,count);
+    for (i = 0; i < count; i++)
+      if ((*g_pHelperFuncs->strcmp)(parts[i],tag) == 0) {
+        found = 1;
         break;
       }
-    }
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-    (*g_pHelperFuncs->free)(local_20);
-    for (iVar4 = 0; iVar4 < iVar1; iVar4 = iVar4 + 1) {
-      helper_free(*(void **)((int)p + iVar4 * 4));
-    }
-    helper_free(p);
+    (*g_pHelperFuncs->free)(text);
+    for (i = 0; i < count; i++)
+      helper_free(parts[i]);
+    helper_free(parts);
   }
-  return MAKE_WORDS(uVar6,param_2,uVar5);
+  return found;
 }
 
 /* ==== 0x00119C10  (file offset 0x19C10)  level_object_allows ========================================= */
@@ -18976,7 +18983,7 @@ void FUN_0011f8ac(int param_1)
   piVar4 = *(int **)(*(int *)(param_1 + 0x214) + 0x6c);
   (*((const SwerveWorldVtbl *)((ISwerveObject *)piVar4)->pvt)->SetActiveCamera)
       ((ISwerveObject *)piVar4,(void *)(*(undefined4 *)(*(int *)(param_1 + 0x1f0) + 0x1c8)));
-  FUN_001132a8((int)((KHApp *)*(int *)(param_1 + 0x214))->context);
+  app_context_bind_screen(((KHApp *)*(int *)(param_1 + 0x214))->context);
   return;
 }
 
@@ -19338,7 +19345,7 @@ void FUN_0011ffc0(undefined4 *param_1,undefined4 param_2)
     /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
     (*((ISwerveObject *)local_c)->pvt->Release)((ISwerveObject *)local_c);
   }
-  FUN_001132a8((undefined4)((KHApp *)param_1[0x85])->context);
+  app_context_bind_screen(((KHApp *)param_1[0x85])->context);
   return;
 }
 
@@ -19918,7 +19925,7 @@ void FUN_00120be8(undefined4 *param_1,int *param_2,uint *param_3,uint *param_4,u
   int *local_2c;
   int local_28;
   
-  iVar1 = FUN_00119b0c((undefined4)((KHApp *)param_1[0x85])->context,param_2,(int32)STRING_DEADEND).low;
+  iVar1 = node_has_tag(((KHApp *)param_1[0x85])->context,(ISwerveObject *)param_2,STRING_DEADEND);
   if (iVar1 == 0) {
     local_28 = 0;
     (*((const SwerveGroupVtbl *)((ISwerveObject *)param_2)->pvt)->GetChildCount)
@@ -20075,8 +20082,8 @@ void FUN_00120f8c(int param_1,int *param_2,int param_3,int *param_4,int param_5)
                     /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
     (*g_pHelperFuncs->free)(local_20);
   }
-  iVar2 = FUN_00119b0c((undefined4)((KHApp *)*(int *)(param_1 + 0x214))->context,param_2,
-                       (int32)STRING_DEADEND).low;
+  iVar2 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x214))->context,(ISwerveObject *)param_2,
+                       STRING_DEADEND);
   if (iVar2 == 0) {
     local_24 = 0;
     (*((const SwerveGroupVtbl *)((ISwerveObject *)param_2)->pvt)->GetChildCount)
@@ -20101,7 +20108,7 @@ void FUN_00120f8c(int param_1,int *param_2,int param_3,int *param_4,int param_5)
 /* ==== 0x00121134  (file offset 0x21134)  game_create_objects ========================================= */
 /* GUESS: name. Creates the level objects of a scene, from `node` down. A node with a name (its user
    parameter 0x009660B3, read by user_parameter_get_text_2) gets a level object in a free slot, of the
-   class its tags name (FUN_00119b0c): "MotionEntity", "CombatRegion", "BossCombatRegion", else a plain
+   class its tags name (node_has_tag): "MotionEntity", "CombatRegion", "BossCombatRegion", else a plain
    one. Its parent is `parent`, or 0 with the "NoParent" tag. Unless the node has the "DeadEnd" tag, its
    children are walked too (the node is a Group: JSR-184 1.1, Group.getChildCount / getChild), with the new
    object, if any, as their parent: a child Group directly, a child SkinnedMesh through its skeleton
@@ -20125,21 +20132,21 @@ void game_create_objects(Game *game,ISwerveObject *node,LevelObject *parent)
   if (name != (char *)0x0) {
     slot = game_find_free_object_slot(game);
     if (slot != -1) {
-      if ((int32)FUN_00119b0c((int32)game->app->context,(int32)node,(int32)STRING_MOTIONENTITY).low != 0)
+      if (node_has_tag(game->app->context,node,STRING_MOTIONENTITY) != 0)
         game->objects[slot] = (LevelObject *)motion_entity_create((MotionEntity *)0x0,node,name);
-      else if ((int32)FUN_00119b0c((int32)game->app->context,(int32)node,(int32)STRING_COMBATREGION).low != 0)
+      else if (node_has_tag(game->app->context,node,STRING_COMBATREGION) != 0)
         game->objects[slot] = (LevelObject *)combat_region_create((CombatRegion *)0x0,node,name);
-      else if ((int32)FUN_00119b0c((int32)game->app->context,(int32)node,(int32)STRING_BOSSCOMBATREGION).low != 0)
+      else if (node_has_tag(game->app->context,node,STRING_BOSSCOMBATREGION) != 0)
         game->objects[slot] = (LevelObject *)boss_combat_region_create((BossCombatRegion *)0x0,node,name);
       else
         game->objects[slot] = level_object_create((LevelObject *)0x0,node,name);
       game->objects[slot]->parent =
-           (int32)FUN_00119b0c((int32)game->app->context,(int32)node,(int32)STRING_NOPARENT).low != 0 ?
+           node_has_tag(game->app->context,node,STRING_NOPARENT) != 0 ?
            (LevelObject *)0x0 : parent;
     }
     (*g_pHelperFuncs->free)(name);
   }
-  if ((int32)FUN_00119b0c((int32)game->app->context,(int32)node,(int32)STRING_DEADEND).low != 0)
+  if (node_has_tag(game->app->context,node,STRING_DEADEND) != 0)
     return;
   if (slot != -1)
     parent = game->objects[slot];
@@ -20716,10 +20723,10 @@ undefined8 FUN_00121c6c(int param_1,undefined4 param_2,int param_3)
        ((*(int *)(param_1 + 0x4c) != -1 &&
         (cVar1 = animations_get_state((Animations *)*(int *)(*(int *)(param_1 + 0x20) + 0x9c),*(int *)(param_1 + 0x4c)),
         cVar1 != '\x04')))) goto switchD_00021cbc_default;
-    uVar12 = FUN_00119b0c((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-                          *(int *)(*(int *)(*(int *)(*(int *)(param_1 + 0x24) + 0x118) +
+    uVar12 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x20))->context,
+                          (ISwerveObject *)*(int *)(*(int *)(*(int *)(*(int *)(param_1 + 0x24) + 0x118) +
                                            *(int *)(param_1 + 0x80) * 4) + 8),
-                          (int32)STRING_PLAYARRIVEANIM);
+                          STRING_PLAYARRIVEANIM);
     if ((int)uVar12.low != 0) {
       hitsphere_play_animation((Hitsphere *)param_1,*(int *)(param_1 + 100),0);
     }
@@ -21741,7 +21748,8 @@ LAB_00123b40:
 LAB_00123ba8:
   if (*(int *)(param_1 + 0x224) != 0) {
     iVar9 = (int32)game_find_object((Game *)((KHApp *)*(int *)(param_1 + 0x84))->pGame,WORD_HEXADECIMAL_21BF9442);
-    FUN_0010ed54(*(int *)(*(int *)(param_1 + 0x84) + 0xa4),*(int *)(iVar9 + 8),WORD_HEXADECIMAL_1812C1C3);
+    game_start_sequence((Game *)*(int *)(*(int *)(param_1 + 0x84) + 0xa4),
+                        (ISwerveObject *)*(int *)(iVar9 + 8),WORD_HEXADECIMAL_1812C1C3);
     *(undefined4 *)(param_1 + 0x224) = 0;
   }
   *(undefined4 *)(param_1 + 0x1d0) = *(undefined4 *)(param_1 + 0x1c8);

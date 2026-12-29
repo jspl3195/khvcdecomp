@@ -545,7 +545,7 @@ void FUN_0010ea64(int param_1);
 undefined4 FUN_0010eb74(int param_1);
 void motion_entity_rotate_by_heading(MotionEntity *entity,uint32 *vector);   /* 0x0010ECB8 GUESS: name, see kh_mod.c */
 uint32 float_cos(uint32 angle);   /* 0x0010ED40 GUESS: name, see kh_mod.c */
-void FUN_0010ed54(int param_1,int param_2,undefined4 param_3);
+void game_start_sequence(Game *game,ISwerveObject *node,int32 id);   /* 0x0010ED54 GUESS: name, see kh_mod.c */
 void FUN_0010f1fc(int32 character);   /* 0x0010F1FC (no Ghidra function) */
 void FUN_0010edec(int param_1);
 int32 script_parse_lines(int32 context,char *text,ScriptCommand ***commands,int32 owner);   /* 0x0010EEFC GUESS: name, see kh_mod.c */
@@ -588,7 +588,7 @@ LevelObject * script_command_find_object(ScriptCommand *command,const char *name
 int32 enemy_fit_walk(Enemy *enemy);   /* 0x00112E84 GUESS: name, see kh_mod.c */
 void FUN_00113030(int param_1,undefined4 param_2,uint param_3,uint param_4,undefined4 param_5);
 void FUN_0011316c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,int param_5,undefined4 param_6,undefined4 param_7,undefined4 param_8,int param_9,undefined4 param_10,undefined4 param_11);
-void FUN_001132a8(int param_1);
+void app_context_bind_screen(AppContext *context);   /* 0x001132A8 GUESS: name, see kh_mod.c */
 int32 animations_animate(Animations *animations);   /* 0x00113340 GUESS: name, see kh_mod.c */
 uint32 direction_to(void *context,uint32 x1,uint32 y1,uint32 x2,uint32 y2);   /* 0x00113374 GUESS: names */
 void FUN_00113474(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5);
@@ -615,7 +615,7 @@ uint32 game_get_surface_height(Game *game,uint32 x,uint32 y,uint32 z,uint32 dire
 void vector_normalize(void *context,uint32 *vector);   /* 0x0011442C GUESS: name, see kh_mod.c */
 int32 user_parameter_get_text(int32 context,ISwerveObject *object,int32 id,char **text);   /* 0x0011448C GUESS: name, see kh_mod.c */
 int32 user_parameter_get_text_2(int32 context,ISwerveObject *object,int32 id,char **text);   /* 0x00114520 GUESS: name, see kh_mod.c */
-void FUN_001145b4(int param_1,undefined4 param_2,undefined4 param_3,undefined4 *param_4);
+void user_parameter_get_float(AppContext *context,ISwerveObject *node,int32 id,uint32 *value);   /* 0x001145B4 GUESS: name, see kh_mod.c */
 void FUN_00114610(int param_1,undefined4 param_2,undefined4 param_3,undefined4 *param_4);
 int32 boss_combat_region_pick_marker(BossCombatRegion *region);   /* 0x00114638 GUESS: name, see kh_mod.c */
 int32 * progress_find_variable(Progress *progress,const char *name);   /* 0x001146F0 GUESS: name, see kh_mod.c */
@@ -647,7 +647,7 @@ void collision_shape_setup(CollisionShape *shape,ISwerveObject *node,char *text)
 void intro_start(Intro *intro);   /* 0x001195F8 GUESS: name */
 void FUN_00119a28(int param_1,int *param_2);
 int32 screen_stack_all_keys_bound(ScreenStack *stack);   /* 0x00119ABC GUESS: name, see kh_mod.c */
-undefined8 FUN_00119b0c(undefined4 param_1,int param_2,undefined4 param_3);
+int32 node_has_tag(AppContext *context,ISwerveObject *node,const char *tag);   /* 0x00119B0C GUESS: name, see kh_mod.c */
 int32 level_object_allows(LevelObject *object,uint32 x,uint32 y,uint32 z,uint32 radius,uint32 height);   /* 0x00119C10 GUESS: name, see kh_mod.c */
 CollisionShape * game_find_blocking_shape(Game *game,uint32 x,uint32 y,uint32 z);   /* 0x00119C60 GUESS: name, see kh_mod.c */
 CollisionShape * level_object_find_blocking_shape(LevelObject *object,uint32 x,uint32 y,uint32 z,uint32 radius,uint32 height);   /* 0x00119CE0 GUESS: name, see kh_mod.c */

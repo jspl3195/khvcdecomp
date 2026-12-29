@@ -531,7 +531,7 @@ typedef struct Progress {
 
 /* ---- Level objects -------------------------------------------------------------------------------
  * game_create_objects walks the level's scene (Swerve nodes) and makes a level object for every node
- * that has a name (its user parameter 0x009660B3), choosing the class by the node's tags (FUN_00119b0c):
+ * that has a name (its user parameter 0x009660B3), choosing the class by the node's tags (node_has_tag):
  * "MotionEntity", "CombatRegion", "BossCombatRegion", or a plain LevelObject. All of them start with the
  * LevelObject fields (kind, parent, node, nameId, app at +0x84); the subclasses are written out flat
  * rather than embedding it. Names are hashed by string_hash (strlen, then from the last character
@@ -800,7 +800,8 @@ typedef struct Game {
     uint32   fadeAlpha;           /* +0x210 GUESS: names (the fade: game_fade); a float (its bits): the
                                      fade plane's alpha factor now */
     struct KHApp *app;            /* +0x214 */
-    int32    field_218[5];        /* +0x218 cleared at creation */
+    struct ScriptSequence *sequences[5]; /* +0x218 GUESS: name; the running timed scripts
+                                     (game_start_sequence); cleared at creation */
     ISwerveObject *fadePlane;     /* +0x22c the root's node with user id 0x334C8936, drawn only while a
                                      fade runs (picking and rendering disabled at creation) */
     int32    fadeTime;            /* +0x230 ms the fade has left */
