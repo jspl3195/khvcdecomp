@@ -7321,21 +7321,15 @@ int32 * kh_GetErrnoPtr(void)
 
 
 /* ==== 0x0010CFA0  (file offset 0x0CFA0)  kh_GetFpStatusPtr =========================================== */
-/* WARNING: Unknown calling convention -- yet parameter storage is locked */
-
+/* GUESS: name. The address of the app's soft-float status word (KHApp +0xd8): AEEHelperFuncs[48]
+   GetAppInstance() + 0xd8 (BREW modules have no writable statics, so kh.mod's own soft-float library keeps
+   the word a library normally holds in a static here). Evidence: the double->float routine at 0x12479c
+   (double_to_float) reads it and tests bit 0x800 before handling denormal inputs. Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 uint32 * kh_GetFpStatusPtr(void)
 
 {
-  int iVar1;
-  
-                    /* Returns &((KHApp *)GetAppInstance())->fpStatus (+0xd8). GUESS: soft-float
-                       status word - kh.mod links its own soft-float library and keeps the status
-                       word that such a library normally holds in a writable static here instead
-                       (BREW modules have no writable statics). Evidence: the double->float
-                       routine at 0x12479c reads it and tests bit 0x800 before handling denormal
-                       inputs. */
-  iVar1 = (*g_pHelperFuncs->GetAppInstance)();
-  return (uint32 *)(iVar1 + 0xd8);
+  return &((KHApp *)(*g_pHelperFuncs->GetAppInstance)())->fpStatus;
 }
 
 /* ==== 0x0010CFC4  (file offset 0x0CFC4)  progress_add_experience ===================================== */
@@ -14235,143 +14229,79 @@ void intro_on_key(Intro *intro,int32 key)
 }
 
 /* ==== 0x0011A804  (file offset 0x1A804)  kh_OnKey ==================================================== */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
+/* GUESS: names. The EVT_KEY handler (kh_HandleEvent passes its own four arguments; wParam the AVK code).
+   With an error pending (nErr) any key closes the applet. CLR is the back key: with no screen open or the
+   title menu on top it asks the tick to quit (field_cc 0xd); on the HUD with the player alive (health > 0)
+   it sends the menus event 8, or 7 while paused (field_cc 5); a screen without a second soft key gets
+   event 7. Otherwise the second soft key's caption is looked up among Menu, Back, Cancel, End and Replay
+   (DATA_AT_001279E0): Replay sends event 7; another one, on a screen without child 600, turns the key into
+   the player's right soft key (Progress.softKeys[1]). The key then goes to the screens; when none handles
+   it and the game is not paused, to the intro and the game. Last, the Action key (controls[4]) or SELECT
+   in the game with no script text in slots 0 and 1 clears the game's field_20c when set, else, paused with
+   the HUD on top, resumes (app_resume). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
 void kh_OnKey(KHApp *pMe,AEEEvent eCode,uint16 wParam,uint32 dwParam)
 
 {
-  IShell *pIVar1;
-  uint uVar2;
-  int iVar3;
-  void *pvVar4;
-  int iVar5;
-  undefined4 uVar6;
-  uint32 uVar7;
-  uint uVar8;
-  int iVar9;
-  undefined4 uVar10;
-  int iVar11;
-  bool bVar13;
-  bool bVar15;
-  int aiStack_48 [5];
-  KHApp *pKStack_34;
-  uint uStack_30;
-  uint uStack_2c;
-  uint32 uStack_28;
-  
-  uVar8 = (uint)wParam;
-                    /* kh_OnKey - GUESS name: called only from kh_HandleEvent case EVT_KEY (0x100)
-                       with the handler's own four arguments (pMe, eCode, wParam=AVK code, dwParam).
-                        */
-  uStack_30 = (uint)eCode;
-  pKStack_34 = pMe;
-  uStack_2c = uVar8;
-  uStack_28 = dwParam;
+  uint16 key = wParam;
+  Screen *top;
+  uint32 ids[5];
+  AECHAR *label;
+  AECHAR *text;
+  int32 i;
+  Game *game;
+
   if (pMe->nErr != 0) {
-    pIVar1 = (pMe->a).m_pIShell;
-                    /* WARNING: Could not recover jumptable at 0x0011a83c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-    (*pIVar1->pvt->CloseApplet)(pIVar1,'\0');
+    (*pMe->a.m_pIShell->pvt->CloseApplet)(pMe->a.m_pIShell,0);   /* tail jump */
     return;
   }
-  iVar11 = uVar8 - 0xe030;
-  if (iVar11 == 0) {
-    uVar2 = screen_stack_top(pMe->screens);
-    iVar3 = 0;
-    if (uVar2 != 0) {
-      iVar3 = *(int *)(uVar2 + 0x3c);
-    }
-    if (uVar2 == 0 || iVar3 == 1) {
+  if (key == AVK_CLR) {
+    top = (Screen *)screen_stack_top(pMe->screens);
+    if (top == (Screen *)0x0 || top->kind == SCREEN_TITLE) {
       pMe->field_cc = 0xd;
       return;
     }
-    bVar15 = uVar2 <= (uint32)pMe->hud;
-    bVar13 = (uint32)pMe->hud == uVar2;
-    if ((!bVar13) || (float_compare_greater(*(undefined4 *)((int)pMe->progress + 0x514),0), !bVar15 || bVar13))
-    {
-      if (*(int *)(*(int *)(uVar2 + 0x34) + 4) != 0) {
-        memcpy_word_aligned(aiStack_48,(int32)DATA_AT_001279E0,0x14);
-        iVar3 = WORD_HEXADECIMAL_FFFE5718;
-        iVar9 = 0;
-        do {
-          uVar10 = *(undefined4 *)(*(int *)(*(int *)(*(int *)(uVar2 + 0x34) + 4) + 0x30) + 0x38);
-          uVar6 = screen_stack_get_text(pMe->screens,aiStack_48[iVar9]);
-                    /* helper[11] int wstrcmp(const AECHAR *a, const AECHAR *b)  (AEEHelperFuncs
-                       +0x2c, via *(base-4)) */
-          iVar5 = (*g_pHelperFuncs->wstrcmp)(uVar6,uVar10);
-          if (iVar5 == 0) {
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-            (*g_pHelperFuncs->free)(uVar6);
-            if (aiStack_48[iVar9] == TEXT_REPLAY) {
-              FUN_00101ad8(pMe->screens,7);
-              return;
-            }
-            iVar3 = ui_element_find_child(uVar2,600);
-            if (iVar3 == 0) {
-              uVar8 = *(uint *)((int)pMe->progress + 0x5ec) & 0xffff;
-            }
-            break;
-          }
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-          (*g_pHelperFuncs->free)(uVar6);
-          iVar9 = iVar9 + 1;
-        } while (iVar9 < 5);
-        goto LAB_0011a990;
+    if (top == (Screen *)pMe->hud &&
+        (float_compare_greater(pMe->progress->health,0),FLOAT_GT(pMe->progress->health,0))) {
+      FUN_00101ad8((int *)pMe->screens,pMe->field_cc != 5 ? 8 : 7);
+      return;
+    }
+    if (top->softKeys[1] == (UIElement *)0x0) {
+      FUN_00101ad8((int *)pMe->screens,7);
+      return;
+    }
+    memcpy_word_aligned(ids,(void *)DATA_AT_001279E0,0x14);
+    for (i = 0; i < 5; i++) {
+      label = top->softKeys[1]->label->text;
+      text = screen_stack_get_text(pMe->screens,(int32)ids[i]);
+      if ((*g_pHelperFuncs->wstrcmp)(text,label) == 0) {
+        (*g_pHelperFuncs->free)(text);
+        if (ids[i] == TEXT_REPLAY) {
+          FUN_00101ad8((int *)pMe->screens,7);
+          return;
+        }
+        if (ui_element_find_child((UIElement *)top,600) == 0)
+          key = (uint16)pMe->progress->softKeys[1];
+        break;
       }
-    }
-    else if (pMe->field_cc != 5) {
-      uVar6 = 8;
-      pvVar4 = pMe->screens;
-      goto LAB_0011a8a8;
-    }
-    pvVar4 = pMe->screens;
-    uVar6 = 7;
-LAB_0011a8a8:
-    FUN_00101ad8(pvVar4,uVar6);
-    return;
-  }
-LAB_0011a990:
-  iVar3 = screen_stack_handle_key(pMe->screens,uStack_30,uVar8,dwParam);
-  if ((iVar3 == 0) && (pMe->field_cc != 5)) {
-    if (pMe->intro != (void *)0x0) {
-      intro_on_key(pMe->intro,uVar8);
-    }
-    if (pMe->pGame != (void *)0x0) {
-      game_on_key((Game *)pMe->pGame,uVar8,dwParam);
+      (*g_pHelperFuncs->free)(text);
     }
   }
-  bVar13 = *(uint *)((int)pMe->progress + 0x5dc) != uVar8;
-  if (bVar13) {
-    iVar11 = uVar8 - 0xe000;
+  if (screen_stack_handle_key(pMe->screens,(int32)eCode,(int32)key,(int32)dwParam) == 0 &&
+      pMe->field_cc != 5) {
+    if (pMe->intro != (Intro *)0x0)
+      intro_on_key(pMe->intro,(int32)key);
+    if (pMe->pGame != (void *)0x0)
+      game_on_key((Game *)pMe->pGame,(int32)key,dwParam);
   }
-  if (bVar13 && iVar11 != 0x35) {
-    return;
+  if ((pMe->progress->controls[4] == (int32)key || key == AVK_SELECT) && pMe->pGame != (void *)0x0 &&
+      pMe->hud->texts[0] == (struct TextBox *)0x0 && pMe->hud->texts[1] == (struct TextBox *)0x0) {
+    game = (Game *)pMe->pGame;
+    if (game->field_20c != 0)
+      game->field_20c = 0;
+    else if (pMe->field_cc == 5 && (Hud *)screen_stack_top(pMe->screens) == pMe->hud)
+      app_resume(pMe);   /* tail jump */
   }
-  pvVar4 = pMe->pGame;
-  if (pvVar4 == (void *)0x0) {
-    return;
-  }
-  uVar7 = (uint32)pMe->hud;
-  bVar13 = *(int *)(uVar7 + 0x58) != 0;
-  if (!bVar13) {
-    uVar7 = *(uint32 *)(uVar7 + 0x5c);
-  }
-  if (bVar13 || uVar7 != 0) {
-    return;
-  }
-  if (*(int *)((int)pvVar4 + 0x20c) != 0) {
-    *(undefined4 *)((int)pvVar4 + 0x20c) = 0;
-    return;
-  }
-  if (pMe->field_cc != 5) {
-    return;
-  }
-  uVar7 = screen_stack_top(pMe->screens);
-  if (uVar7 != (uint32)pMe->hud) {
-    return;
-  }
-  app_resume(pMe);
-  return;
 }
 
 /* ==== 0x0011AA6C  (file offset 0x1AA6C)  kh_OnKeyRelease ============================================= */
