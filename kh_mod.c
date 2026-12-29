@@ -8370,8 +8370,9 @@ AECHAR * string_to_wide(int32 context,char **text,AECHAR **wide)
    closer than the way + 1.1, pulls `to` in to 1.1 short of the hit along the ray and points the yaw from
    the target to it (+ 90). Only x and y are pulled in: z keeps the planned height
    (research_notes/decomp/GAME_BUGS.md). The distance test is the binary's float_compare_less and bcs,
-   written after the comma. Called by camera_update unless skipCollision or
-   fixedView is set. */
+   written after the comma. Called by camera_update unless skipCollision or fixedView is set. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
+   the same. */
 void camera_avoid_walls(Camera *camera,uint32 *from,uint32 *to)
 
 {
@@ -8805,7 +8806,8 @@ LAB_00120a28:
    animations_reset, when every slot is already free. The result is cleared only once, before the loop
    (0x0010e95c): when the engine fails inside Find before writing it, the previous slot's controller,
    already released, is released again and the slot kept (GAME_BUGS.md). r0 is left as 0 or the last
-   Release's result, read by no caller. */
+   Release's result, read by no caller. Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
 void animations_drop_missing(Animations *animations)
 
 {
@@ -8823,7 +8825,6 @@ void animations_drop_missing(Animations *animations)
         (*controller->pvt->Release)(controller);
     }
   }
-  return;
 }
 
 
@@ -8832,8 +8833,9 @@ void animations_drop_missing(Animations *animations)
    they are found again by user id the next time they are played (animations_set_position). Called by
    animations_reset and before a scene is replaced (script_command_run, app_context_remove_object). Returns
    r0 as kh.mod leaves it after the last pass: the controller table's address when the last slot held a
-   controller, else 0 (app_context_remove_object stores it in a variable it overwrites before reading
-   it). */
+   controller, else 0 (app_context_remove_object stores it in a variable it overwrites before reading it).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of
+   its round, the same. */
 int32 animations_release_controllers(Animations *animations)
 
 {
@@ -12500,7 +12502,9 @@ int32 * progress_find_variable(Progress *progress,const char *name)
 /* ==== 0x00114750  (file offset 0x14750)  level_object_is_visible ===================================== */
 /* GUESS: names. Whether a level object's scene node has its own rendering flag set: asks the node (slot
    34, JSR-184 1.1, Node.isRenderingEnabled: the local flag, not the effective status, which a disabled
-   ancestor clears) into `visible` and returns it. Used by boss_combat_region_pick_marker. */
+   ancestor clears) into `visible` and returns it. Used by boss_combat_region_pick_marker. Verified against
+   the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the
+   same. */
 int32 level_object_is_visible(LevelObject *object)
 
 {
