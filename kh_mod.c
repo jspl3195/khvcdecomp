@@ -6410,7 +6410,7 @@ LevelObject * level_object_create(LevelObject *object,ISwerveObject *node,char *
   (*node->pvt->AddRef)(node);
   object->nameId = string_hash((int32)object->app->context,(const char *)name);
   object->parent = (LevelObject *)0x0;
-  object->field_10 = 0;
+  object->field_10 = (ISwerveObject *)0x0;
   object->scriptsEnabled = 1;
   object->field_30 = 0;
   object->field_38 = object->field_3c = 1;
@@ -9739,7 +9739,7 @@ void FUN_0010fbf4(int *param_1,uint param_2,uint param_3,uint param_4,uint param
         uVar12 = 0;
       }
       *(undefined1 *)((int)param_1 + iVar4 + 0x2c) = uVar12;
-      FUN_0011f2bc((int)param_1,*(int **)(piVar15[1] + 8),
+      item_drops_show_kind((ItemDrops *)param_1,(ISwerveObject *)*(int **)(piVar15[1] + 8),
                    (uint)*(byte *)((int)param_1 + iVar4 + 0x2c));
       local_3c = iVar3 + iVar9 * 0x14;
       uVar6 = float_multiply(param_8,*(uint *)(local_3c + 4));
@@ -11545,7 +11545,7 @@ void FUN_001132a8(int param_1)
   uVar2 = int_to_float(*(int16 *)(iVar1 + 0x78));
   uVar3 = int_to_float(*(int16 *)(iVar1 + 0x7a));
   uVar2 = float_reverse_divide(uVar3,uVar2);
-  FUN_0011f540(param_1,FLOAT_MINUS_1,uVar2,FLOAT_MINUS_1,FLOAT_MINUS_1);
+  camera_set_perspective((AppContext *)param_1,FLOAT_MINUS_1,uVar2,FLOAT_MINUS_1,FLOAT_MINUS_1);
   return;
 }
 
@@ -13903,8 +13903,8 @@ LAB_00117ac8:
   enemy_reset_states((Enemy *)param_1);
   *(undefined4 *)(*(int *)(param_1 + 0x24) + 0x4c) = 1;
   *(undefined4 *)(*(int *)(param_1 + 0x28) + 0x4c) = 1;
-  FUN_0011fc80(*(undefined4 *)(param_1 + 0x24),0);
-  FUN_0011fc80(*(undefined4 *)(param_1 + 0x28),0);
+  level_object_set_picking((LevelObject *)*(undefined4 *)(param_1 + 0x24),0);
+  level_object_set_picking((LevelObject *)*(undefined4 *)(param_1 + 0x28),0);
   uVar14 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),uVar20);
   *(undefined4 *)(param_1 + 0x44) = uVar14;
   uVar14 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),uVar29);
@@ -14137,7 +14137,8 @@ undefined8 motion_entity_setup(int param_1,uint param_2)
        animations 9-12 and 1.5 for 19, 21 and 27;
      - five objects of the game's scene by user id (Find, JSR-184 1.1, Object3D.find), the
        "CharacterShadow" scene (FUN_0011ae04) and two level objects by name hash (game_find_object);
-   then FUN_0011fc80(character, 0). Ghidra dropped the fifth Find's output (+0x1ec) and the 0 passed to
+   then level_object_set_picking(character,
+                                 0). Ghidra dropped the fifth Find's output (+0x1ec) and the 0 passed to
    slots +0x8c and +0x94 (JSR-184 1.1, Node.setRenderingEnable and Node.setPickingEnable). */
 void character_setup(Character *character,int32 *error)
 
@@ -14187,7 +14188,7 @@ void character_setup(Character *character,int32 *error)
   character->field_234 = game_find_object((Game *)character->app->pGame,WORD_HEXADECIMAL_2BB0C920);
   character->field_238 = game_find_object((Game *)character->app->pGame,WORD_HEXADECIMAL_19DB98DB);
   character->field_4c = 1;
-  FUN_0011fc80((int32)character,0);
+  level_object_set_picking((LevelObject *)character,0);
 }
 
 /* ==== 0x00118640  (file offset 0x18640)  FUN_00118640 ================================================ */
@@ -18691,38 +18692,36 @@ void combat_region_enemies_enter_mode_2(CombatRegion *region)
 }
 
 
-/* ==== 0x0011F2BC  (file offset 0x1F2BC)  FUN_0011f2bc ================================================ */
-void FUN_0011f2bc(int param_1,int *param_2,int param_3)
+/* ==== 0x0011F2BC  (file offset 0x1F2BC)  item_drops_show_kind ======================================== */
+/* GUESS: names. Shows the model of a dropped item's kind: of the item entity's three models (the user ids
+   in DATA_AT_00126E14: health, MP, munny; Find, JSR-184 1.1, Object3D.find) only the one numbered `kind`
+   is drawn (JSR-184 1.1, Node.setRenderingEnable), and the munny model (kind 2) is first scaled to
+   munnyPerPickup on all three axes (Transformable.setScale). Each model found is released again; Find's
+   result is not checked. Called by item_drops' spawning (FUN_0010fbf4). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void item_drops_show_kind(ItemDrops *drops,ISwerveObject *item,int32 kind)
 
 {
-  int iVar1;
-  undefined4 local_34;
-  undefined4 local_30;
-  undefined4 local_2c;
-  int *local_28;
-  undefined4 local_24 [3];
-  
-  local_24[0] = *(undefined4 *)((int32)DATA_AT_00126E14);
-  local_24[1] = *(undefined4 *)(((int32)DATA_AT_00126E14 + 0x4));
-  local_24[2] = *(undefined4 *)(((int32)DATA_AT_00126E14 + 0x8));
-  iVar1 = 0;
-  do {
-    (*((const SwerveObject3DVtbl *)((ISwerveObject *)param_2)->pvt)->Find)
-        ((ISwerveObject *)param_2,local_24[iVar1],(ISwerveObject **)&local_28);
-    if (param_3 == iVar1 && param_3 == 2) {
-      local_34 = *(undefined4 *)(param_1 + 0x60);
-      local_30 = *(undefined4 *)(param_1 + 0x60);
-      local_2c = *(undefined4 *)(param_1 + 0x60);
-      (*((const SwerveTransformableVtbl *)((ISwerveObject *)local_28)->pvt)->SetScale)
-          ((ISwerveObject *)local_28,&local_34);
+  uint32 ids[3];
+  ISwerveObject *model;
+  uint32 scale[3];
+  int32 shown;
+  int32 i;
+
+  for (i = 0; i < 3; i++)
+    ids[i] = DATA_AT_00126E14[i];
+  for (i = 0; i < 3; i++) {
+    (*((const SwerveObject3DVtbl *)item->pvt)->Find)(item,ids[i],&model);
+    shown = kind == i;
+    if (shown && kind == 2) {
+      scale[0] = drops->munnyPerPickup;
+      scale[1] = drops->munnyPerPickup;
+      scale[2] = drops->munnyPerPickup;
+      (*((const SwerveTransformableVtbl *)model->pvt)->SetScale)(model,scale);
     }
-    (*((const SwerveNodeVtbl *)((ISwerveObject *)local_28)->pvt)->SetRenderingEnable)
-        ((ISwerveObject *)local_28,param_3 == iVar1);
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)local_28)->pvt->Release)((ISwerveObject *)local_28);
-    iVar1 = iVar1 + 1;
-  } while (iVar1 < 3);
-  return;
+    (*((const SwerveNodeVtbl *)model->pvt)->SetRenderingEnable)(model,shown);
+    (*model->pvt->Release)(model);
+  }
 }
 
 /* ==== 0x0011F394  (file offset 0x1F394)  FUN_0011f394 ================================================ */
@@ -18798,54 +18797,40 @@ void FUN_0011f394(int param_1,char *param_2,undefined4 param_3,undefined4 param_
   return;
 }
 
-/* ==== 0x0011F540  (file offset 0x1F540)  FUN_0011f540 ================================================ */
-void FUN_0011f540(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,
-                 undefined4 param_5)
+/* ==== 0x0011F540  (file offset 0x1F540)  camera_set_perspective ====================================== */
+/* GUESS: names. Changes the active camera's perspective (of the app's World, KHApp.pObj6c; JSR-184 1.1,
+   World.getActiveCamera): its projection is read (Camera.getProjection, 4 parameters) and each of fovy,
+   aspect, near and far given as other than -1.0 replaces the one read (float_compare_equal, its result in
+   the flags: the binary's strne), then Camera.setPerspective is called with them and the camera is
+   released. Nothing without a World or an active camera. The script's setFieldOfView passes only the field
+   of view. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the
+   others of its round, the same. */
+void camera_set_perspective(AppContext *context,uint32 fovy,uint32 aspect,uint32 nearZ,uint32 farZ)
 
 {
-  undefined4 uVar1;
-  int *piVar2;
-  undefined1 uVar3;
-  undefined4 local_30;
-  undefined4 local_2c;
-  undefined4 local_28;
-  undefined4 local_24;
-  undefined1 auStack_20 [4];
-  int *local_1c;
-  
-  piVar2 = *(int **)(*(int *)(param_1 + 0xc) + 0x6c);
-  if (piVar2 != (int *)0x0) {
-    local_1c = (int *)0x0;
-    (*((const SwerveWorldVtbl *)((ISwerveObject *)piVar2)->pvt)->GetActiveCamera)
-        ((ISwerveObject *)piVar2,&local_1c);
-    uVar1 = FLOAT_MINUS_1;
-    uVar3 = local_1c == (int *)0x0;
-    if (!(bool)uVar3) {
-      (*((const SwerveCameraVtbl *)((ISwerveObject *)local_1c)->pvt)->GetProjection)
-          ((ISwerveObject *)local_1c,4,&local_30,auStack_20);
-      float_compare_equal(param_2,uVar1);
-      if (!(bool)uVar3) {
-        local_30 = param_2;
-      }
-      float_compare_equal(param_3,uVar1);
-      if (!(bool)uVar3) {
-        local_2c = param_3;
-      }
-      float_compare_equal(param_4,uVar1);
-      if (!(bool)uVar3) {
-        local_28 = param_4;
-      }
-      float_compare_equal(param_5,uVar1);
-      if (!(bool)uVar3) {
-        local_24 = param_5;
-      }
-      (*((const SwerveCameraVtbl *)((ISwerveObject *)local_1c)->pvt)->SetPerspective)
-          ((ISwerveObject *)local_1c,local_30,local_2c,local_28,local_24);
-      /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-      (*((ISwerveObject *)local_1c)->pvt->Release)((ISwerveObject *)local_1c);
-    }
-  }
-  return;
+  ISwerveObject *world = context->app->pObj6c;
+  ISwerveObject *camera;
+  uint32 params[4];
+  int32 type;   /* the projection type, not read */
+
+  if (world == (ISwerveObject *)0x0)
+    return;
+  camera = (ISwerveObject *)0x0;
+  (*((const SwerveWorldVtbl *)world->pvt)->GetActiveCamera)(world,&camera);
+  if (camera == (ISwerveObject *)0x0)
+    return;
+  (*((const SwerveCameraVtbl *)camera->pvt)->GetProjection)(camera,4,params,&type);
+  if (float_compare_equal(fovy,FLOAT_MINUS_1), !FLOAT_EQ(fovy,FLOAT_MINUS_1))
+    params[0] = fovy;
+  if (float_compare_equal(aspect,FLOAT_MINUS_1), !FLOAT_EQ(aspect,FLOAT_MINUS_1))
+    params[1] = aspect;
+  if (float_compare_equal(nearZ,FLOAT_MINUS_1), !FLOAT_EQ(nearZ,FLOAT_MINUS_1))
+    params[2] = nearZ;
+  if (float_compare_equal(farZ,FLOAT_MINUS_1), !FLOAT_EQ(farZ,FLOAT_MINUS_1))
+    params[3] = farZ;
+  (*((const SwerveCameraVtbl *)camera->pvt)->SetPerspective)
+      (camera,params[0],params[1],params[2],params[3]);
+  (*camera->pvt->Release)(camera);
 }
 
 /* ==== 0x0011F624  (file offset 0x1F624)  enemy_enter_mode_1 ========================================== */
@@ -19158,28 +19143,17 @@ LAB_0011fc6c:
   return;
 }
 
-/* ==== 0x0011FC80  (file offset 0x1FC80)  FUN_0011fc80 ================================================ */
-void FUN_0011fc80(int param_1,undefined4 param_2)
+/* ==== 0x0011FC80  (file offset 0x1FC80)  level_object_set_picking ==================================== */
+/* GUESS: names. Turns picking of a level object on or off (JSR-184 1.1, Node.setPickingEnable): its node
+   and, when it has one, its second node field_10 (the binary's tail jump at 0x0011fcbc). Used to keep the
+   character's own models out of the camera and ground rays. Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void level_object_set_picking(LevelObject *object,int32 enable)
 
 {
-  undefined4 param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  int *piVar1;
-  code *pcVar2;
-  
-  pcVar2 = (code *)((const SwerveNodeVtbl *)((ISwerveObject *)*(int **)(param_1 + 8))->pvt)
-                    ->SetPickingEnable;
-  (*pcVar2)(*(int **)(param_1 + 8),param_2,pcVar2,param_4,param_4);
-  piVar1 = *(int **)(param_1 + 0x10);
-  if (piVar1 == (int *)0x0) {
-    return;
-  }
-                    /* WARNING: Could not recover jumptable at 0x0011fcbc. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*((const SwerveNodeVtbl *)((ISwerveObject *)piVar1)->pvt)->SetPickingEnable)
-      ((ISwerveObject *)piVar1,param_2);
-  return;
+  (*((const SwerveNodeVtbl *)object->node->pvt)->SetPickingEnable)(object->node,enable);
+  if (object->field_10 != (ISwerveObject *)0x0)
+    (*((const SwerveNodeVtbl *)object->field_10->pvt)->SetPickingEnable)(object->field_10,enable);
 }
 
 /* ==== 0x0011FCC4  (file offset 0x1FCC4)  animations_set_position ===================================== */
@@ -19453,7 +19427,7 @@ void FUN_001201cc(int param_1,undefined4 param_2)
     (*((const SwerveNodeVtbl *)((ISwerveObject *)piVar1)->pvt)->SetRenderingEnable)
         ((ISwerveObject *)piVar1,*(undefined4 *)(param_1 + 0x5c));
   }
-  FUN_0011fc80(param_1,uVar4);
+  level_object_set_picking((LevelObject *)param_1,uVar4);
   return;
 }
 

@@ -716,16 +716,16 @@ int32 settings_save(Progress *progress,const char *name);   /* 0x0011EAD4 GUESS:
 undefined4 FUN_0011ec28(int param_1,int param_2);
 void text_expand_key_names(AppContext *context,char **text);   /* 0x0011ED3C GUESS: name, see kh_mod.c */
 void combat_region_enemies_enter_mode_2(CombatRegion *region);   /* 0x0011F280 GUESS: name, see kh_mod.c */
-void FUN_0011f2bc(int param_1,int *param_2,int param_3);
+void item_drops_show_kind(ItemDrops *drops,ISwerveObject *item,int32 kind);   /* 0x0011F2BC GUESS: name, see kh_mod.c */
 void FUN_0011f394(int param_1,char *param_2,undefined4 param_3,undefined4 param_4,int param_5);
-void FUN_0011f540(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, undefined4 param_5);
+void camera_set_perspective(AppContext *context,uint32 fovy,uint32 aspect,uint32 nearZ,uint32 farZ);   /* 0x0011F540 GUESS: name, see kh_mod.c */
 void combat_region_enemies_enter_mode_1(CombatRegion *region);   /* 0x0011F630 GUESS: name, see kh_mod.c */
 void character_set_control_direction(Character *character,int32 direction);   /* 0x0011F66C GUESS: name */
 void camera_move_focus(Camera *camera,uint32 x,uint32 y,uint32 z,int32 elapsed);   /* 0x0011F680 GUESS: name, see kh_mod.c */
 void FUN_0011f7d4(int param_1,int param_2);
 void FUN_0011f8ac(int param_1);
 void FUN_0011f8e0(int param_1,uint param_2);
-void FUN_0011fc80(int param_1,undefined4 param_2);
+void level_object_set_picking(LevelObject *object,int32 enable);   /* 0x0011FC80 GUESS: name, see kh_mod.c */
 int32 animations_set_position(Animations *animations,int32 index,int32 position);   /* 0x0011FCC4 GUESS: name */
 void thunk_FUN_0011fd90(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 void FUN_0011fd90(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);

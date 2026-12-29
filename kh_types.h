@@ -572,7 +572,8 @@ typedef struct LevelObject {
                                      "NoParent" tag */
     ISwerveObject *node;          /* +0x008 its scene node (AddRef'd) */
     uint32 nameId;                /* +0x00c the hash (string_hash) of its name */
-    int32    field_10;              /* +0x010 0 at creation */
+    ISwerveObject *field_10;      /* +0x010 a second node, 0 at creation; its picking follows node's
+                                     (level_object_set_picking) */
     char    *clipart;               /* +0x014 GUESS: name; 0 at creation; the name of its clipart (script
                                      loadClipart, or the first word of its node's user data, FUN_00118910),
                                      loaded by level_object_load_clipart */
