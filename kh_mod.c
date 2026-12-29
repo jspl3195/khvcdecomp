@@ -13577,165 +13577,132 @@ void intro_start(Intro *intro)
 }
 
 /* ==== 0x00119678  (file offset 0x19678)  kh_OnAppStart =============================================== */
+/* GUESS: name (kh_ prefix = game code). The app's EVT_APP_START (kh_HandleEvent, after it stamps
+   dwStartTimeMS and bStarted): clears its objects, sets the display font made from class 0x0100A004
+   (CreateInstance, SetFont 0x8000), then builds the app step by step, each step only while nErr is 0 and
+   each failed creation setting its error: the animations (261), the device info (GetDeviceInfo) and
+   ISwerve (CreateInstance AEECLSID_SWERVE, its result the error), the app context (262), the Graphics3D
+   target (ISwerve CreateObject SWV_GRAPHICS3D), the opening sequence (263); with a World (pObj6c, cleared
+   above, so only if a creation set it) the screen bitmap (GetDeviceBitmap, QueryInterface AEECLSID_DIB) is
+   bound as the target with rcView the whole screen (BindTarget); then the texts (264), the progress (260)
+   and the screens (265); the animations get the scene (animations_set_scene) and the opening starts
+   (intro_start). Done, field_8c is the text TEXT_30 as a number (string_to_float, float_to_int; 30 without
+   it) and the app resumes (app_resume); else the error is shown (kh_show_error), twice when it is still
+   set, or with 257 (a World) / 258 and nErr -1 when it was cleared meanwhile. Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void kh_OnAppStart(KHApp *pMe)
 
 {
-  IShell *pIVar1;
-  int iVar2;
-  IDisplay *pIVar3;
-  void *pvVar4;
-  IDIB *pIVar5;
-  int32 iVar6;
-  undefined4 uVar7;
-  IBitmap *local_18;
-  void *local_14;
-  
-                    /* kh_OnAppStart - GUESS name: called only from kh_HandleEvent case
-                       EVT_APP_START, after storing aee_GetTimeMS() at +0xb0 and 1 at +0xb4. Creates
-                       the font (0x0100a004), GetDeviceInfo into +0x24,
-                       ISHELL_CreateInstance(AEECLSID_SWERVE 0x0102bbfc) into +0x64, Swerve
-                       vtbl[4](8, +0x68), device bitmap -> IDIB at +0x70, then binds the framebuffer
-                       with (+0x68)->vtbl[8](cx, cy, pitch, pBmp, x, y, dx, dy). */
+  void *font;
+  IBitmap *bitmap;
+  char *text;
+
   pMe->nErr = 0;
-  pMe->pSwerve = (ISwerve *)0x0;
+  pMe->pSwerve = (struct ISwerve *)0x0;
   pMe->pSwerveTarget = (ISwerveTarget *)0x0;
   pMe->pObj6c = (ISwerveObject *)0x0;
   pMe->pScreenDIB = (IDIB *)0x0;
-  pMe->context = (void *)0x0;
-  pMe->texts = (TextTable *)0x0;
-  pMe->animations = (void *)0x0;
-  pMe->intro = (void *)0x0;
+  pMe->context = (struct AppContext *)0x0;
+  pMe->texts = (struct TextTable *)0x0;
+  pMe->animations = (struct Animations *)0x0;
+  pMe->intro = (struct Intro *)0x0;
   pMe->pGame = (void *)0x0;
-  pMe->progress = (void *)0x0;
+  pMe->progress = (struct Progress *)0x0;
   pMe->pBufc4 = (char *)0x0;
   pMe->bSuspended = 0;
-  pIVar1 = (pMe->a).m_pIShell;
-  iVar2 = (*pIVar1->pvt->CreateInstance)(pIVar1,CLASS_IDENTIFIER_HEXADECIMAL_0100A004,&local_14);
-  if (iVar2 == 0) {
-    pIVar3 = (pMe->a).m_pIDisplay;
-    (*pIVar3->pvt->SetFont)(pIVar3,0x8000,local_14);
-  }
-  if (pMe->nErr != 0) goto LAB_001199b0;
-  pvVar4 = animations_create((Animations *)0x0);
-  pMe->animations = pvVar4;
-  iVar6 = INTEGER_261;
-  if (pvVar4 != (void *)0x0) {
-    if (pMe->nErr != 0) goto LAB_001199b0;
-    pIVar1 = (pMe->a).m_pIShell;
-    (*pIVar1->pvt->GetDeviceInfo)(pIVar1,&pMe->devInfo);
-    pIVar1 = (pMe->a).m_pIShell;
-                    /* swv21brew: ISHELL_CreateInstance(AEECLSID_SWERVE 0x0102bbfc, &pMe->pSwerve) -
-                       khvcemu loads swv21brew.mod at 0x01000000 on this call (runtime.py:267-288,
-                       shell.py:95) and returns the object built by the Swerve factory (swv21brew
-                       +0x39df4). */
-    iVar2 = (*pIVar1->pvt->CreateInstance)(pIVar1,AEECLSID_SWERVE_VALUE,&pMe->pSwerve);
-    pMe->nErr = iVar2;
-    if (iVar2 != 0) goto LAB_001199b0;
-    pvVar4 = (void *)app_context_create((AppContext *)0x0,&pMe->nErr);
-    pMe->context = pvVar4;
-    iVar6 = INTEGER_262;
-    if (pvVar4 != (void *)0x0) {
-      if (pMe->nErr != 0) goto LAB_001199b0;
-                    /* swv21brew: ISwerve_CreateObject (0x0102479c, ISwerve vtbl[4] +0x10): creates
-                       the Graphics3D (class 8, swv_Create_Graphics3D 0x0102f904) that is bound to
-                       the screen below with IGraphics3D_BindTarget. */
-      iVar2 = (*pMe->pSwerve->pvt->CreateObject)
-                        (pMe->pSwerve,SWV_GRAPHICS3D,(void **)&pMe->pSwerveTarget);
-      pMe->nErr = iVar2;
-      if (iVar2 != 0) goto LAB_001199b0;
-      pvVar4 = intro_create((Intro *)0x0,0,&pMe->nErr);
-      pMe->intro = pvVar4;
-      iVar6 = INTEGER_263;
-      if (pvVar4 != (void *)0x0) {
-        if (pMe->nErr != 0) goto LAB_001199b0;
-        if (pMe->pObj6c != (ISwerveObject *)0x0) {
-          local_18 = (IBitmap *)0x0;
-          (pMe->rcView).x = 0;
-          (pMe->rcView).y = 0;
-          (pMe->rcView).dx = (pMe->devInfo).cxScreen;
-          (pMe->rcView).dy = (pMe->devInfo).cyScreen;
-          pIVar3 = (pMe->a).m_pIDisplay;
-          iVar2 = (*pIVar3->pvt->GetDeviceBitmap)(pIVar3,&local_18);
-          pMe->nErr = iVar2;
-          if (iVar2 == 0) {
-            iVar2 = (*local_18->pvt->QueryInterface)(local_18,AEECLSID_DIB_VALUE,&pMe->pScreenDIB);
-            pMe->nErr = iVar2;
-          }
-          if (local_18 != (IBitmap *)0x0) {
-            (*local_18->pvt->Release)(local_18);
-          }
-          if (pMe->nErr != 0) goto LAB_001199b0;
-          pIVar5 = pMe->pScreenDIB;
-                    /* swv21brew: IGraphics3D_BindTarget (0x0102ff38, Graphics3D vtbl[8] +0x20) ->
-                       native swv_Graphics3D_bindTarget (0x010202e4): BindTarget(cx, cy, nPitch,
-                       pBmp, x, y, dx, dy) with the screen IDIB fields and pMe->rcView. GUESS: name
-                       (JSR-184 1.1, Graphics3D.bindTarget, for a raw bitmap; how it differs from 1.1 is at
-                       swv_Graphics3D_bindTarget); the 8 arguments are confirmed from the
-                       Swerve side. */
-          iVar2 = (*pMe->pSwerveTarget->pvt->BindTarget)
-                            (pMe->pSwerveTarget,pIVar5->cx,pIVar5->cy,(int)pIVar5->nPitch,
-                             pIVar5->pBmp,(int)(pMe->rcView).x,(int)(pMe->rcView).y,
-                             (int)(pMe->rcView).dx,(int)(pMe->rcView).dy);
-          pMe->nErr = iVar2;
-          if (iVar2 != 0) goto LAB_001199b0;
-        }
-        pvVar4 = text_table_create((TextTable *)0x0);
-        pMe->texts = pvVar4;
-        if (pvVar4 == (void *)0x0) {
-          iVar6 = 0x108;
-        }
-        else {
-          if (pMe->nErr != 0) goto LAB_001199b0;
-          pvVar4 = progress_create((Progress *)0x0,0);
-          pMe->progress = pvVar4;
-          if (pvVar4 == (void *)0x0) {
-            iVar6 = 0x104;
-          }
-          else {
-            if (pMe->nErr != 0) goto LAB_001199b0;
-            pvVar4 = screen_stack_create((ScreenStack *)0x0,pMe);
-            pMe->screens = pvVar4;
-            iVar6 = INTEGER_265;
-            if (pvVar4 != (void *)0x0) {
-              if (((pMe->nErr == 0) &&
-                   (animations_set_scene(pMe->animations,pMe->pObj6c), pMe->nErr == 0)) &&
-                 (intro_start(pMe->intro), pMe->nErr == 0)) {
-                local_18 = (IBitmap *)0x0;
-                text_table_get_text(pMe->texts,TEXT_30,&local_18);
-                if (local_18 == (IBitmap *)0x0) {
-                  pMe->field_8c = 0x1e;
-                }
-                else {
-                  iVar6 = float_to_int(string_to_float(pMe->context,local_18));
-                  pMe->field_8c = iVar6;
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-                  (*g_pHelperFuncs->free)(local_18);
-                }
-                app_resume(pMe);
-                return;
-              }
-              goto LAB_001199b0;
-            }
-          }
-        }
-      }
-    }
-  }
-  pMe->nErr = iVar6;
-LAB_001199b0:
-  kh_show_error(pMe,pMe->nErr);
+  if ((*pMe->a.m_pIShell->pvt->CreateInstance)(pMe->a.m_pIShell,CLASS_IDENTIFIER_HEXADECIMAL_0100A004,
+                                                 &font) == 0)
+    (*pMe->a.m_pIDisplay->pvt->SetFont)(pMe->a.m_pIDisplay,0x8000,font);
   if (pMe->nErr == 0) {
-    uVar7 = INTEGER_258;
-    if (pMe->pObj6c != (ISwerveObject *)0x0) {
-      uVar7 = INTEGER_257;
+    pMe->animations = animations_create((Animations *)0x0);
+    if (pMe->animations == (struct Animations *)0x0)
+      pMe->nErr = INTEGER_261;
+  }
+  if (pMe->nErr == 0) {
+    (*pMe->a.m_pIShell->pvt->GetDeviceInfo)(pMe->a.m_pIShell,&pMe->devInfo);
+    /* swv21brew: ISHELL_CreateInstance(AEECLSID_SWERVE 0x0102bbfc, &pMe->pSwerve) - khvcemu loads
+       swv21brew.mod at 0x01000000 on this call (runtime.py:267-288, shell.py:95) and returns the object
+       built by the Swerve factory (swv21brew +0x39df4). */
+    pMe->nErr = (*pMe->a.m_pIShell->pvt->CreateInstance)(pMe->a.m_pIShell,AEECLSID_SWERVE_VALUE,
+                                                         &pMe->pSwerve);
+  }
+  if (pMe->nErr == 0) {
+    pMe->context = app_context_create((AppContext *)0x0,&pMe->nErr);
+    if (pMe->context == (struct AppContext *)0x0)
+      pMe->nErr = INTEGER_262;
+  }
+  if (pMe->nErr == 0)
+    /* swv21brew: ISwerve_CreateObject (0x0102479c, ISwerve vtbl[4] +0x10): creates the Graphics3D
+       (class 8, swv_Create_Graphics3D 0x0102f904) that is bound to the screen below with
+       IGraphics3D_BindTarget. */
+    pMe->nErr = (*pMe->pSwerve->pvt->CreateObject)(pMe->pSwerve,SWV_GRAPHICS3D,
+                                                   (void **)&pMe->pSwerveTarget);
+  if (pMe->nErr == 0) {
+    pMe->intro = intro_create((Intro *)0x0,0,&pMe->nErr);
+    if (pMe->intro == (struct Intro *)0x0)
+      pMe->nErr = INTEGER_263;
+  }
+  if (pMe->nErr == 0 && pMe->pObj6c != (ISwerveObject *)0x0) {
+    bitmap = (IBitmap *)0x0;
+    pMe->rcView.x = 0;
+    pMe->rcView.y = 0;
+    pMe->rcView.dx = pMe->devInfo.cxScreen;
+    pMe->rcView.dy = pMe->devInfo.cyScreen;
+    pMe->nErr = (*pMe->a.m_pIDisplay->pvt->GetDeviceBitmap)(pMe->a.m_pIDisplay,&bitmap);
+    if (pMe->nErr == 0)
+      pMe->nErr = (*bitmap->pvt->QueryInterface)(bitmap,AEECLSID_DIB_VALUE,&pMe->pScreenDIB);
+    if (bitmap != (IBitmap *)0x0)
+      (*bitmap->pvt->Release)(bitmap);
+    if (pMe->nErr == 0)
+      /* swv21brew: IGraphics3D_BindTarget (0x0102ff38, Graphics3D vtbl[8] +0x20) -> native
+         swv_Graphics3D_bindTarget (0x010202e4): BindTarget(cx, cy, nPitch, pBmp, x, y, dx, dy) with
+         the screen IDIB fields and pMe->rcView. GUESS: name (JSR-184 1.1, Graphics3D.bindTarget, for a
+         raw bitmap; how it differs from 1.1 is at swv_Graphics3D_bindTarget); the 8 arguments are
+         confirmed from the Swerve side. */
+      pMe->nErr = (*pMe->pSwerveTarget->pvt->BindTarget)
+                    (pMe->pSwerveTarget,pMe->pScreenDIB->cx,pMe->pScreenDIB->cy,
+                     (int)pMe->pScreenDIB->nPitch,pMe->pScreenDIB->pBmp,(int)pMe->rcView.x,
+                     (int)pMe->rcView.y,(int)pMe->rcView.dx,(int)pMe->rcView.dy);
+  }
+  if (pMe->nErr == 0) {
+    pMe->texts = text_table_create((TextTable *)0x0);
+    if (pMe->texts == (struct TextTable *)0x0)
+      pMe->nErr = 264;
+  }
+  if (pMe->nErr == 0) {
+    pMe->progress = progress_create((Progress *)0x0,0);
+    if (pMe->progress == (struct Progress *)0x0)
+      pMe->nErr = 260;
+  }
+  if (pMe->nErr == 0) {
+    pMe->screens = screen_stack_create((ScreenStack *)0x0,pMe);
+    if (pMe->screens == (struct ScreenStack *)0x0)
+      pMe->nErr = INTEGER_265;
+  }
+  if (pMe->nErr == 0)
+    animations_set_scene(pMe->animations,pMe->pObj6c);
+  if (pMe->nErr == 0)
+    intro_start(pMe->intro);
+  if (pMe->nErr == 0) {
+    text = (char *)0x0;
+    text_table_get_text(pMe->texts,TEXT_30,&text);
+    if (text == (char *)0x0)
+      pMe->field_8c = 0x1e;
+    else {
+      pMe->field_8c = float_to_int(string_to_float((int32)pMe->context,text));
+      (*g_pHelperFuncs->free)(text);
     }
-    kh_show_error(pMe,uVar7);
-    pMe->nErr = -1;
+    app_resume(pMe);
   }
   else {
     kh_show_error(pMe,pMe->nErr);
+    if (pMe->nErr != 0)
+      kh_show_error(pMe,pMe->nErr);
+    else {
+      kh_show_error(pMe,pMe->pObj6c != (ISwerveObject *)0x0 ? INTEGER_257 : INTEGER_258);
+      pMe->nErr = -1;
+    }
   }
-  return;
 }
 
 /* ==== 0x00119A28  (file offset 0x19A28)  game_setup_objects ========================================== */
