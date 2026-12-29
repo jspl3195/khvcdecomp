@@ -2435,7 +2435,8 @@ LAB_00104da0:
   case 7:
     goto LAB_0010438c;
   case 8:
-    FUN_0011d040((undefined4)((KHApp *)*param_1)->context,WORD_HEXADECIMAL_21BF9442,WORD_HEXADECIMAL_3C5A569E);
+    app_context_run_object_script(((KHApp *)*param_1)->context,WORD_HEXADECIMAL_21BF9442,
+                                  WORD_HEXADECIMAL_3C5A569E);
     uVar10 = 5;
 LAB_00104360:
     *(undefined4 *)(*param_1 + 0xcc) = uVar10;
@@ -2621,7 +2622,8 @@ void FUN_001051d4(int param_1,int param_2)
   }
   if (bVar2 && param_2 == 5) {
     thunk_FUN_0011e154(uVar1);
-    FUN_0011d040((int)((KHApp *)*(int *)(param_1 + 0x44))->context,WORD_HEXADECIMAL_21BF9442,WORD_HEXADECIMAL_1FEB4DB8);
+    app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x44))->context,WORD_HEXADECIMAL_21BF9442,
+                                  WORD_HEXADECIMAL_1FEB4DB8);
     *(undefined4 *)(*(int *)(param_1 + 0x44) + 0xcc) = 0;
     return;
   }
@@ -6254,8 +6256,8 @@ Progress * progress_create(Progress *progress,int32 skipSetup)
   progress_new_game(progress);
   progress_reset(progress);
   progress_set_default_controls(progress);
-  settings_load((int)progress,(int32)STRING_SETTINGS_DOT_DAT_001278D8);
-  records_load((int)progress);
+  settings_load(progress,STRING_SETTINGS_DOT_DAT_001278D8);
+  records_load(progress);
   return progress;
 }
 
@@ -7524,7 +7526,7 @@ uint32 * kh_GetFpStatusPtr(void)
 
 /* ==== 0x0010CFC4  (file offset 0x0CFC4)  progress_add_experience ===================================== */
 /* GUESS: name. Adds `amount` experience; when it reaches the current level's threshold, applies that
-   level's reward, shows a level-up message (FUN_0011d040 with a text id per reward) and goes up one
+   level's reward, shows a level-up message (app_context_run_object_script with a text id per reward) and goes up one
    level. Nothing happens past level 8. One level-up per call at most. */
 void progress_add_experience(Progress *progress,int32 amount)
 
@@ -7555,7 +7557,7 @@ void progress_add_experience(Progress *progress,int32 amount)
     message = next->experienceNeeded;   /* as in the binary: r2 still holds the threshold (0x0010d02c) */
     break;
   }
-  FUN_0011d040((int32)progress->app->context,WORD_HEXADECIMAL_21BF9442,(void *)message);
+  app_context_run_object_script(progress->app->context,WORD_HEXADECIMAL_21BF9442,message);
   progress->level++;
 }
 
@@ -9450,13 +9452,14 @@ void FUN_0010f4d0(int param_1,uint param_2,undefined4 param_3,undefined4 param_4
     uVar5 = WORD_HEXADECIMAL_0B7E4D24;
     if (!(bool)uVar8 || (bool)uVar10) {
       *(undefined4 *)(param_1 + 0x14) = 0;
-      FUN_0011d040((int)((KHApp *)*(int *)(param_1 + 0x20))->context,
+      app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x20))->context,
                    *(undefined4 *)(*(int *)(param_1 + 4) + 0xc),pvVar2);
       *(undefined4 *)(param_1 + 0x44) = 8;
       return;
     }
-    FUN_0011d040((int)((KHApp *)*(int *)(param_1 + 0x20))->context,*(undefined4 *)(*(int *)(param_1 + 4) + 0xc),
-                 (void *)uVar5);
+    app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x20))->context,
+                                  *(undefined4 *)(*(int *)(param_1 + 4) + 0xc),
+                 uVar5);
     return;
   }
   float_compare_greater(*(uint *)(**(int **)(*(int *)(param_1 + 0x24) + 0x120) + 0x14),0);
@@ -9479,7 +9482,7 @@ LAB_0010f714:
     if (!(bool)uVar8 || (bool)uVar10) {
       *(undefined4 *)(**(int **)(*(int *)(param_1 + 0x24) + 0x120) + 0x14) = 0;
       hitsphere_play_animation(((Hitsphere *)param_1)->owner->hitspheres[0],*(int *)(param_1 + 0x74),0);
-      FUN_0011d040((int)((KHApp *)*(int *)(param_1 + 0x20))->context,
+      app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x20))->context,
                    *(undefined4 *)(*(int *)(param_1 + 4) + 0xc),pvVar2);
       *(undefined4 *)(param_1 + 0x44) = 8;
       *(undefined4 *)(**(int **)(*(int *)(param_1 + 0x24) + 0x120) + 0x44) = 3;
@@ -10105,7 +10108,7 @@ void character_drop(Character *character,int32 notBehind,LevelObject *target)
    whole (by its depth). A nested If / IfVar recurses with its own result. Leaves *index past the EndIf
    and returns 1, or -1 at once for a Break (8), which ends the whole script (script_run). The command
    count is not checked: a block without its EndIf would run past the end. `context` is only passed on
-   (level_object_run_script passes the app's context, FUN_0011d040 its own object). */
+   (level_object_run_script passes the app's context, app_context_run_object_script its own object). */
 int32 script_run_if_block(int32 context,int32 *index,int32 holds,ScriptCommand **commands)
 
 {
@@ -10198,7 +10201,7 @@ int32 level_object_run_script(LevelObject *object,int32 which)
    the block that follows (script_run_if_block, with the condition's result). A Break inside a block ends
    the script (-1 returned); one outside any block is only run, and the script goes on. Otherwise returns
    the index it stopped at (count). `context` is only passed on to the blocks. Used by
-   level_object_run_script (an object's scripts) and FUN_0011d040. */
+   level_object_run_script (an object's scripts) and app_context_run_object_script. */
 int32 script_run(int32 context,int32 count,ScriptCommand **commands)
 
 {
@@ -12709,7 +12712,7 @@ void FUN_00114a1c(int param_1,undefined4 param_2)
    (enemy_take_hit, vtable slot +0x14, with `targetNumber`, the damage, the attack's position and the
    player's state; GUESS: `targetNumber` is 0 for an ordinary swing, else the locked target's number). When
    that leaves every enemy defeated and none left to come in the wave, the region shows its message
-   (FUN_0011d040 with its nameId: 0x11E3EE3E while waves remain, as combat_region_update does when a wave
+   (app_context_run_object_script with its nameId: 0x11E3EE3E while waves remain, as combat_region_update does when a wave
    starts; GUESS: 0x14F1CDC1 when it is cleared), goes back to waiting (state 1) and 1 is returned; else 0.
    Ghidra had built a 64-bit return from a leftover r1 (the restored `targetNumber`); the callers read only
    the low word. boss_combat_region_hit_target is the boss region's counterpart. */
@@ -12723,8 +12726,8 @@ int32 combat_region_hit_enemies(CombatRegion *region,int32 targetNumber,uint32 d
     (*region->enemies[i]->vtable->takeHit)(region->enemies[i],targetNumber,damage,x,y,z,playerState);
   if (!combat_region_all_enemies_defeated(region) || region->enemiesLeftInWave != 0)
     return 0;
-  FUN_0011d040((int32)region->app->context,region->nameId,
-               (void *)(region->wavesLeft != 0 ? WORD_HEXADECIMAL_11E3EE3E : WORD_HEXADECIMAL_14F1CDC1));
+  app_context_run_object_script(region->app->context,region->nameId,
+               (region->wavesLeft != 0 ? WORD_HEXADECIMAL_11E3EE3E : WORD_HEXADECIMAL_14F1CDC1));
   region->state = 1;
   return 1;
 }
@@ -15383,7 +15386,8 @@ void FUN_0011a3ec(int param_1,int param_2,undefined4 param_3)
     bVar6 = iVar5 == 0;
   }
   if (bVar6) {
-    FUN_0011d040((undefined4)((KHApp *)*(int *)(param_1 + 0x214))->context,WORD_HEXADECIMAL_21BF9442,WORD_HEXADECIMAL_3C5A569E);
+    app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x214))->context,WORD_HEXADECIMAL_21BF9442,
+                                  WORD_HEXADECIMAL_3C5A569E);
     *(undefined4 *)(*(int *)(param_1 + 0x214) + 0xcc) = 5;
     return;
   }
@@ -16171,117 +16175,78 @@ ISwerveObject * m3g_load_last_object(AppContext *context,const char *name)
 }
 
 /* ==== 0x0011B5F0  (file offset 0x1B5F0)  records_load ================================================ */
-/* GUESS: name (not yet rewritten). Loads the records from "scoredata.dat" (progress_read_file, 0x800
-   bytes; save_read_*), as records_save wrote them. */
-undefined4 records_load(int param_1)
+/* GUESS: name. Loads the 25 records (each one's name, best and downloaded; save_read_*) from
+   "scoredata.dat" through a 0x800-byte buffer (progress_read_file), as records_save wrote them; each old
+   name is freed first. Returns 1, or 0 when the file could not be read (the records are then kept).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of
+   its round, the same. */
+int32 records_load(Progress *progress)
 
 {
-  undefined4 param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  int iVar2;
-  int iVar3;
-  undefined4 uVar4;
-  int iVar5;
-  undefined4 local_20;
-  local_20 = param_4;
-                    /* helper[26] void * malloc(uint32 size)  (AEEHelperFuncs +0x68, via *(base-4))
-                        */
-  iVar2 = (*g_pHelperFuncs->malloc)(0x800);
-  iVar3 = progress_read_file((Progress *)param_1,STRING_SCOREDATA_DOT_DAT,(void *)iVar2,0x800);
-  if (iVar3 == 0) {
-    if (iVar2 != 0) {
-      (*g_pHelperFuncs->free)(iVar2);
-    }
-    uVar4 = 0;
+  uint8 *data;
+  int32 position;
+  int32 i;
+
+  data = (*g_pHelperFuncs->malloc)(0x800);   /* helper[26] (AEEHelperFuncs +0x68) */
+  if (progress_read_file(progress,STRING_SCOREDATA_DOT_DAT,data,0x800) == 0) {
+    if (data != (uint8 *)0x0)
+      (*g_pHelperFuncs->free)(data);   /* helper[27] (AEEHelperFuncs +0x6c) */
+    return 0;
   }
-  else {
-    local_20 = 0;
-    iVar3 = 0;
-    do {
-      iVar5 = param_1 + iVar3 * 4;
-      if (*(int *)(iVar5 + 0x5f0) != 0) {
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-        (*g_pHelperFuncs->free)(*(undefined4 *)(iVar5 + 0x5f0));
-        *(undefined4 *)(iVar5 + 0x5f0) = 0;
-      }
-      uVar4 = (int32)save_read_string((Progress *)param_1,(const uint8 *)iVar2,(int32 *)&local_20);
-      *(undefined4 *)(iVar5 + 0x5f0) = uVar4;
-      uVar4 = save_read_int((Progress *)param_1,(const uint8 *)iVar2,(int32 *)&local_20);
-      iVar5 = param_1 + iVar3 * 8;
-      *(undefined4 *)(iVar5 + 0x654) = uVar4;
-      uVar4 = save_read_int((Progress *)param_1,(const uint8 *)iVar2,(int32 *)&local_20);
-      iVar3 = iVar3 + 1;
-      *(undefined4 *)(iVar5 + 0x658) = uVar4;
-    } while (iVar3 < 0x19);
-    if (iVar2 != 0) {
-      (*g_pHelperFuncs->free)(iVar2);
+  position = 0;
+  for (i = 0; i < 25; i++) {
+    if (progress->recordNames[i] != (char *)0x0) {
+      (*g_pHelperFuncs->free)(progress->recordNames[i]);
+      progress->recordNames[i] = (char *)0x0;
     }
-    uVar4 = 1;
+    progress->recordNames[i] = save_read_string(progress,data,&position);
+    progress->records[i].best = save_read_int(progress,data,&position);
+    progress->records[i].downloaded = save_read_int(progress,data,&position);
   }
-  return uVar4;
+  if (data != (uint8 *)0x0)
+    (*g_pHelperFuncs->free)(data);
+  return 1;
 }
 
 /* ==== 0x0011B6F0  (file offset 0x1B6F0)  settings_load =============================================== */
-/* GUESS: name (not yet rewritten). Loads the settings file (`param_2`, "settings.dat"; progress_read_file,
-   0x40 bytes) into the progress (save_read_*) and counts a launch when the app has just started
-   (KHApp.bStarted, which it clears). */
-void settings_load(int param_1,undefined4 param_2)
+/* GUESS: name. Loads the settings file `name` ("settings.dat") through a 0x40-byte buffer
+   (progress_read_file), as settings_save wrote them: the 7 controls, the sound and music volumes, the user
+   id (the old one freed first), the time played and the launch count, which goes up by one when the app
+   has just started (KHApp.bStarted, which is then cleared). When the file cannot be read only the buffer
+   is freed (the binary's tail jump at 0x0011b744). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases with the others of its round, the same. */
+void settings_load(Progress *progress,const char *name)
 
 {
-  undefined4 param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  undefined4 uVar2;
-  int iVar3;
-  undefined4 uVar4;
-  undefined4 uStack_18;
-  uStack_18 = param_4;
-                    /* helper[26] void * malloc(uint32 size)  (AEEHelperFuncs +0x68, via *(base-4))
-                        */
-  uVar2 = (*g_pHelperFuncs->malloc)(0x40);
-  iVar3 = progress_read_file((Progress *)param_1,(const char *)param_2,(void *)uVar2,0x40);
-  if (iVar3 != 0) {
-    uStack_18 = 0;
-    uVar4 = save_read_int((Progress *)param_1,(const uint8 *)uVar2,(int32 *)&uStack_18);
-    *(undefined4 *)(param_1 + 0x5cc) = uVar4;
-    uVar4 = save_read_int((Progress *)param_1,(const uint8 *)uVar2,(int32 *)&uStack_18);
-    *(undefined4 *)(param_1 + 0x5d0) = uVar4;
-    uVar4 = save_read_int((Progress *)param_1,(const uint8 *)uVar2,(int32 *)&uStack_18);
-    *(undefined4 *)(param_1 + 0x5d4) = uVar4;
-    uVar4 = save_read_int((Progress *)param_1,(const uint8 *)uVar2,(int32 *)&uStack_18);
-    *(undefined4 *)(param_1 + 0x5d8) = uVar4;
-    uVar4 = save_read_int((Progress *)param_1,(const uint8 *)uVar2,(int32 *)&uStack_18);
-    *(undefined4 *)(param_1 + 0x5dc) = uVar4;
-    uVar4 = save_read_int((Progress *)param_1,(const uint8 *)uVar2,(int32 *)&uStack_18);
-    *(undefined4 *)(param_1 + 0x5e0) = uVar4;
-    uVar4 = save_read_int((Progress *)param_1,(const uint8 *)uVar2,(int32 *)&uStack_18);
-    *(undefined4 *)(param_1 + 0x5e4) = uVar4;
-    uVar4 = save_read_int((Progress *)param_1,(const uint8 *)uVar2,(int32 *)&uStack_18);
-    ((Progress *)param_1)->soundVolume = uVar4;
-    uVar4 = save_read_int((Progress *)param_1,(const uint8 *)uVar2,(int32 *)&uStack_18);
-    ((Progress *)param_1)->musicVolume = uVar4;
-    if (((Progress *)param_1)->userId != (char *)0x0) {
-      (*g_pHelperFuncs->free)(((Progress *)param_1)->userId);
-      ((Progress *)param_1)->userId = (char *)0x0;
-    }
-    uVar4 = (int32)save_read_string((Progress *)param_1,(const uint8 *)uVar2,(int32 *)&uStack_18);
-    ((Progress *)param_1)->userId = (char *)uVar4;
-    uVar4 = save_read_int((Progress *)param_1,(const uint8 *)uVar2,(int32 *)&uStack_18);
-    ((Progress *)param_1)->playTime = uVar4;
-    iVar3 = save_read_int((Progress *)param_1,(const uint8 *)uVar2,(int32 *)&uStack_18);
-    ((Progress *)param_1)->launchCount = iVar3;
-    if (((Progress *)param_1)->app->bStarted != 0) {
-      ((Progress *)param_1)->launchCount = iVar3 + 1;
-    }
-    ((Progress *)param_1)->app->bStarted = 0;
-    (*g_pHelperFuncs->free)(uVar2);
+  uint8 *data;
+  int32 position;
+
+  data = (*g_pHelperFuncs->malloc)(0x40);   /* helper[26] (AEEHelperFuncs +0x68) */
+  if (progress_read_file(progress,name,data,0x40) == 0) {
+    (*g_pHelperFuncs->free)(data);   /* helper[27] (AEEHelperFuncs +0x6c) */
     return;
   }
-                    /* WARNING: Could not recover jumptable at 0x0011b744. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(uVar2);
-  return;
+  position = 0;
+  progress->controls[0] = save_read_int(progress,data,&position);
+  progress->controls[1] = save_read_int(progress,data,&position);
+  progress->controls[2] = save_read_int(progress,data,&position);
+  progress->controls[3] = save_read_int(progress,data,&position);
+  progress->controls[4] = save_read_int(progress,data,&position);
+  progress->controls[5] = save_read_int(progress,data,&position);
+  progress->controls[6] = save_read_int(progress,data,&position);
+  progress->soundVolume = save_read_int(progress,data,&position);
+  progress->musicVolume = save_read_int(progress,data,&position);
+  if (progress->userId != (char *)0x0) {
+    (*g_pHelperFuncs->free)(progress->userId);
+    progress->userId = (char *)0x0;
+  }
+  progress->userId = save_read_string(progress,data,&position);
+  progress->playTime = save_read_int(progress,data,&position);
+  progress->launchCount = save_read_int(progress,data,&position);
+  if (progress->app->bStarted != 0)
+    progress->launchCount = progress->launchCount + 1;
+  progress->app->bStarted = 0;
+  (*g_pHelperFuncs->free)(data);
 }
 
 /* ==== 0x0011B890  (file offset 0x1B890)  intro_load_scene ============================================ */
@@ -17272,7 +17237,7 @@ undefined8 FUN_0011ceac(int param_1)
   if (iVar3 < 0) {
     iVar3 = -iVar3;
   }
-  FUN_0011d040((int)((KHApp *)*(int *)(param_1 + 0x20))->context,
+  app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x20))->context,
                *(undefined4 *)(*(int *)(param_1 + 4) + 0xc),WORD_HEXADECIMAL_262A32C2);
   bVar6 = iVar3 == 0;
   if (!bVar6) {
@@ -17333,42 +17298,37 @@ undefined4 app_context_play_music(int param_1,undefined4 param_2,int param_3)
   return uVar1;
 }
 
-/* ==== 0x0011D040  (file offset 0x1D040)  FUN_0011d040 ================================================ */
-void FUN_0011d040(int param_1,undefined4 param_2,void *param_3)
+/* ==== 0x0011D040  (file offset 0x1D040)  app_context_run_object_script =============================== */
+/* GUESS: name. Runs a script kept in a level object's user parameter: the object named `objectName`
+   (game_find_object; 0x21BF9442 for most callers) gives the text of its parameter `parameter`
+   (user_parameter_get_text_2; for 0x21BF9442 the game's messages, e.g. 0x3C5A569E / 0x1FEB4DB8 on suspend
+   and resume, or a level-up text), which is parsed (script_parse_lines) and run (script_run); the
+   commands, their list and the text are freed. Nothing without the object or the parameter. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
+   the same. */
+void app_context_run_object_script(AppContext *context,uint32 objectName,int32 parameter)
 
 {
-  int param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  void *local_14;
-  int local_10;
-  
-  local_14 = param_3;
-  local_10 = param_4;
-  iVar1 = (int32)game_find_object((Game *)((KHApp *)*(int *)(param_1 + 0xc))->pGame,param_2);
-  if (iVar1 != 0) {
-    local_10 = 0;
-    user_parameter_get_text_2((int32)((KHApp *)*(int *)(param_1 + 0xc))->context,
-                              (ISwerveObject *)*(undefined4 *)(iVar1 + 8),param_3,
-                 (char **)&local_10 /* not arguments, value leftovers: param_2 */);
-    if (local_10 != 0) {
-      iVar1 = script_parse_lines((undefined4)((KHApp *)*(int *)(param_1 + 0xc))->context,local_10,&local_14,0);
-      script_run(param_1,iVar1,(ScriptCommand **)local_14);
-      for (iVar3 = 0; iVar3 < iVar1; iVar3 = iVar3 + 1) {
-        iVar2 = *(int *)((int)local_14 + iVar3 * 4);
-        if (iVar2 != 0) {
-          script_command_destroy(iVar2,1);
-        }
-      }
-      helper_free(local_14);
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-      (*g_pHelperFuncs->free)(local_10);
-    }
-  }
-  return;
+  LevelObject *object;
+  char *text;
+  ScriptCommand **commands;
+  int32 count;
+  int32 i;
+
+  object = game_find_object((Game *)context->app->pGame,objectName);
+  if (object == (LevelObject *)0x0)
+    return;
+  text = (char *)0x0;
+  user_parameter_get_text_2((int32)context->app->context,object->node,parameter,&text);
+  if (text == (char *)0x0)
+    return;
+  count = script_parse_lines((int32)context->app->context,text,&commands,0);
+  script_run((int32)context,count,commands);
+  for (i = 0; i < count; i++)
+    if (commands[i] != (ScriptCommand *)0x0)
+      script_command_destroy(commands[i],1);
+  helper_free(commands);
+  (*g_pHelperFuncs->free)(text);
 }
 
 /* ==== 0x0011D104  (file offset 0x1D104)  animations_play ============================================= */
@@ -17794,7 +17754,7 @@ void FUN_0011d6cc(int param_1,int param_2)
     }
     else {
       *(undefined4 *)(param_1 + 0x8c) = INTEGER_6001;
-      FUN_0011d040((int)((KHApp *)*(int *)(param_1 + 0x74))->context,
+      app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x74))->context,
                    *(undefined4 *)(param_1 + *(int *)(param_1 + 0x250) * 4 + 0x1a4),pvVar1);
     }
   }
@@ -18090,9 +18050,10 @@ void character_reset(Character *character)
 }
 
 /* ==== 0x0011E0FC  (file offset 0x1E0FC)  animations_reset ============================================ */
-/* GUESS: name. Empties the animation table: releases the controllers (animations_release_controllers) and the world,
-   clears the world time, and frees every slot (user id -1, state 0). Called before a scene's
-   animations are added again, and by the app's clean-up (animations_destroy). */
+/* GUESS: name. Empties the animation table: releases the controllers (animations_release_controllers) and
+   the world, clears the world time, and frees every slot (user id -1, state 0). Called before a scene's
+   animations are added again, and by the app's clean-up (animations_destroy). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
 void animations_reset(Animations *animations)
 
 {
@@ -18113,7 +18074,7 @@ void animations_reset(Animations *animations)
 /* ==== 0x0011E154  (file offset 0x1E154)  FUN_0011e154 ================================================ */
 /* GUESS: what it does. Ends a status message state (field_cc 5): when the game and the app's HUD
    are there, clears that screen (screen_clear), freezes the held keys and shows one of two
-   messages (FUN_0011d040), keeping state 5 when the app was suspended and the player's health is above
+   messages (app_context_run_object_script), keeping state 5 when the app was suspended and the player's health is above
    0; then restarts the app's 0x28 ms timer (FUN_001242b4). Reached by tail jumps: from
    thunk_FUN_0011e154 (screen_stack_close_top), FUN_0010edec and kh_OnKey. */
 void FUN_0011e154(KHApp *app)
@@ -18130,11 +18091,11 @@ void FUN_0011e154(KHApp *app)
     if (app->bSuspended != 0 &&
         (float_compare_greater(app->progress->health,0),
          *(float *)&app->progress->health > 0.0f)) {
-      FUN_0011d040((int32)app->context,WORD_HEXADECIMAL_21BF9442,(void *)WORD_HEXADECIMAL_3C5A569E);
+      app_context_run_object_script(app->context,WORD_HEXADECIMAL_21BF9442,WORD_HEXADECIMAL_3C5A569E);
       state = 5;
     }
     else
-      FUN_0011d040((int32)app->context,WORD_HEXADECIMAL_21BF9442,(void *)WORD_HEXADECIMAL_1FEB4DB8);
+      app_context_run_object_script(app->context,WORD_HEXADECIMAL_21BF9442,WORD_HEXADECIMAL_1FEB4DB8);
   }
   app->field_cc = state;
   app->frameTime = app->lastFrameTime = (*g_pHelperFuncs->aee_GetUpTimeMS)();
@@ -20664,7 +20625,7 @@ undefined8 FUN_00121c6c(int param_1,undefined4 param_2,int param_3)
          (hitsphere_play_animation((Hitsphere *)param_1,-1,0), *(int *)(param_1 + 0x4c) != -1)) &&
         (cVar1 = animations_get_state((Animations *)*(int *)(*(int *)(param_1 + 0x20) + 0x9c),*(int *)(param_1 + 0x4c)),
         cVar1 != '\x04')))) goto switchD_00021cbc_default;
-    FUN_0011d040((int)((KHApp *)*(int *)(param_1 + 0x20))->context,
+    app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x20))->context,
                  *(undefined4 *)(*(int *)(param_1 + 4) + 0xc),WORD_HEXADECIMAL_397714A4);
     uVar7 = 8;
     break;
@@ -20725,7 +20686,7 @@ undefined8 FUN_00121c6c(int param_1,undefined4 param_2,int param_3)
       iVar4 = *(int *)(param_1 + 0xa4);
     }
     if (!bVar10 || iVar4 == 0) {
-      FUN_0011d040((int)((KHApp *)*(int *)(param_1 + 0x20))->context,
+      app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x20))->context,
                    *(undefined4 *)
                     (*(int *)(*(int *)(*(int *)(param_1 + 0x24) + 0x118) +
                              *(int *)(param_1 + 0x80) * 4) + 0xc),WORD_HEXADECIMAL_1A5C2C12);
@@ -21252,7 +21213,7 @@ void combat_region_update(CombatRegion *region,int32 now,int32 elapsed)
       break;
     if (region->enemiesLeftInWave == 0 && combat_region_all_enemies_waiting(region) != 0) {
       region->state = 1;
-      FUN_0011d040((int32)region->app->context,region->nameId,(void *)WORD_HEXADECIMAL_11E3EE3E);
+      app_context_run_object_script(region->app->context,region->nameId,WORD_HEXADECIMAL_11E3EE3E);
     }
     else {
       combat_region_enemies_enter_mode_2(region);
@@ -21390,7 +21351,7 @@ void FUN_0012312c(int param_1,int param_2,int param_3)
         level_object_set_visible((LevelObject *)param_1,0);
       }
       if (*(int *)(param_1 + 0x19c) != 0) {
-        FUN_0011d040((int)((KHApp *)*(int *)(param_1 + 0x84))->context,
+        app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x84))->context,
                      *(undefined4 *)(*(int *)(param_1 + 0x19c) + 0xc),WORD_HEXADECIMAL_03AD1271);
       }
       *(undefined4 *)(param_1 + 0x150) = 0;
@@ -21638,8 +21599,8 @@ void FUN_00123588(int param_1,int param_2,int param_3)
       if (uVar2 >= 3) {
         pcVar7 = WORD_HEXADECIMAL_25491361;
       }
-      FUN_0011d040((int)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                   *(undefined4 *)(*(int *)(param_1 + 0x20c) + 0xc),(void *)(uint)pcVar7);
+      app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x84))->context,
+                   *(undefined4 *)(*(int *)(param_1 + 0x20c) + 0xc),(uint)pcVar7);
     }
     goto LAB_00123ba8;
   }
@@ -22074,7 +22035,7 @@ void FUN_001242b4(int param_1)
     if (iVar7 != 0) {
       pvVar10 = WORD_HEXADECIMAL_262EA0D8;
     }
-    FUN_0011d040((int)((KHApp *)param_1)->context,WORD_HEXADECIMAL_21BF9442,pvVar10);
+    app_context_run_object_script(((KHApp *)param_1)->context,WORD_HEXADECIMAL_21BF9442,(int32)pvVar10);
 LAB_0012462c:
     *(undefined4 *)(param_1 + 0xcc) = 0;
     goto LAB_001244e8;
