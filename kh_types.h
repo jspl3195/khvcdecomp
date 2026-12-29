@@ -1431,8 +1431,9 @@ typedef struct Enemy {
                                      enemy_setup_type); [0] played looping while it hops (enemy_hop_away),
                                      [2] the lunge's (enemy_lunge) */
     int32    field_60;              /* +0x060 */
-    int32    field_64;              /* +0x064 */
-    int32    field_68;              /* +0x068 */
+    int32    field_64;              /* +0x064 an animation: types 5 and 8 play it once to end an attack
+                                     (enemy_end_attack) */
+    int32    field_68;              /* +0x068 set once that animation has started */
     uint8  unknown_6c[0x08];
     struct KHApp *app;            /* +0x074 GetAppInstance() at creation */
     uint8  unknown_78[0x08];
@@ -1485,11 +1486,17 @@ typedef struct Enemy {
     int32    field_130;             /* +0x130 */
     uint8  unknown_134[0x04];
     int32    actionSteps[8];        /* +0x138 the step of each of its action sequences: 0x65 first, 0x66 next
-                                     (+0x138 used by FUN_0010eb74, +0x13c by FUN_0011ec28); GUESS: names */
+                                     (+0x138 used by enemy_end_attack, +0x13c by FUN_0011ec28); GUESS:
+                                     names */
     uint8  unknown_158[0x04];
     int32    lungeUntil;            /* +0x15c GUESS: names (enemy_lunge); the time (ms) its step
                                      ends */
-    uint8  unknown_160[0x30];
+    int32    actionUntil[2];        /* +0x160 GUESS: names; the time (ms) the step of actionSteps[0] / [1]
+                                     ends (enemy_end_attack) */
+    uint8  unknown_168[0x10];
+    int32    actionAnimations[3];   /* +0x178 animations of its action sequences (enemy_setup_type): [0]
+                                     loops after one, [2] the attack's (enemy_end_attack) */
+    uint8  unknown_184[0x0c];
     uint32   lungeStart[3];       /* +0x190 floats (their bits): its model's position when the lunge
                                      starts */
     int32  (*field_19c)(struct Enemy *enemy, int32 now);   /* +0x19c alive, mode 2 and field_130 == 0:

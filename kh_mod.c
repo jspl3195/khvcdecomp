@@ -8644,87 +8644,68 @@ void FUN_0010ea64(int param_1)
   return;
 }
 
-/* ==== 0x0010EB74  (file offset 0x0EB74)  FUN_0010eb74 ================================================ */
-/* GUESS: what it does, in part (not yet rewritten). Switches on the enemy type (+0x104); for type 1, 500
-   ms in state 0x66 (+0x138, +0x160) end with enemy_swap_model(enemy, 0), the region's attack token given
-   back (combat_region_release_attack_token) and animation +0x178 looping. */
-undefined4 FUN_0010eb74(int param_1)
+/* ==== 0x0010EB74  (file offset 0x0EB74)  enemy_end_attack ============================================ */
+/* GUESS: names. Ends an enemy's attack, by its type; 1 once it is back to its idle animation
+   (animations[0] looping), else 0. Type 1, on its action sequence (actionSteps[0]): at 0x65 with field_20
+   still apart from field_28 the step 0x66 starts (animation actionAnimations[2] once, 500 ms,
+   actionUntil[0]); at 0x65 otherwise, done; at 0x66, once the time is up, the model is swapped back
+   (enemy_swap_model 0), the region's attack token given back (combat_region_release_attack_token),
+   actionAnimations[0] loops and the step returns to 0x65: done. Types 5 and 8 play field_64 once at speed
+   1.0 (field_68 marks it started) and are done when it has finished (animations_get_state 4); the other
+   types 2 - 11 are done at once; type 0 and others never. Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 enemy_end_attack(Enemy *enemy,int32 now)
 
 {
-  int param_2;
-  /* not parameters: param_2. kh.mod reads r1 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  int iVar1;
-  undefined4 uVar2;
-  
-  uVar2 = 0;
-  switch(*(undefined4 *)(param_1 + 0x104)) {
+  int32 done;
+
+  done = 0;
+  switch (enemy->type) {
   case 0:
-    return 0;
+    break;
   case 1:
-    if (*(int *)(param_1 + 0x138) == 0x65) {
-      if (*(int *)(param_1 + 0x20) != *(int *)(param_1 + 0x28)) {
-        *(int *)(param_1 + 0x160) = param_2 + 500;
-        enemy_play_animation((Enemy *)param_1,*(undefined4 *)(param_1 + 0x180),0);
-        *(undefined4 *)(param_1 + 0x138) = 0x66;
-        return 0;
+    if (enemy->actionSteps[0] == 0x65) {
+      if (enemy->field_20 == enemy->field_28)
+        done = 1;
+      else {
+        enemy->actionUntil[0] = now + 500;
+        enemy_play_animation(enemy,enemy->actionAnimations[2],0);
+        enemy->actionSteps[0] = 0x66;
       }
     }
-    else {
-      if (*(int *)(param_1 + 0x138) != 0x66) {
-        return 0;
-      }
-      if (param_2 < *(int *)(param_1 + 0x160)) {
-        return 0;
-      }
-      enemy_swap_model((Enemy *)param_1,0);
-      combat_region_release_attack_token(*(CombatRegion **)(param_1 + 0x40));
-      animations_play((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),*(undefined4 *)(param_1 + 0x178)
-                   ,1);
-      *(undefined4 *)(param_1 + 0x138) = 0x65;
+    else if (enemy->actionSteps[0] == 0x66 && enemy->actionUntil[0] <= now) {
+      enemy_swap_model(enemy,0);
+      combat_region_release_attack_token(enemy->region);
+      animations_play(enemy->app->animations,enemy->actionAnimations[0],1);
+      enemy->actionSteps[0] = 0x65;
+      done = 1;
     }
-    goto LAB_0010ecac;
-  case 2:
-    break;
-  case 3:
-    break;
-  case 4:
     break;
   case 5:
-    goto LAB_0010ec48;
-  case 6:
-    break;
-  case 7:
-    break;
   case 8:
-LAB_0010ec48:
-    if (*(int *)(param_1 + 0x68) == 0) {
-      *(undefined4 *)(param_1 + 0x68) = 1;
-      animations_set_speed((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),*(undefined4 *)(param_1 + 100),
-                   0x3f800000);
-      enemy_play_animation((Enemy *)param_1,*(undefined4 *)(param_1 + 100),0);
-      return 0;
+    if (enemy->field_68 == 0) {
+      enemy->field_68 = 1;
+      animations_set_speed(enemy->app->animations,enemy->field_64,0x3f800000);
+      enemy_play_animation(enemy,enemy->field_64,0);
     }
-    iVar1 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),
-                         *(undefined4 *)(param_1 + 100));
-    if (iVar1 != 4) {
-      return 0;
+    else if (animations_get_state(enemy->app->animations,enemy->field_64) == 4) {
+      enemy_play_animation(enemy,enemy->animations[0],1);
+      done = 1;
     }
     break;
+  case 2:
+  case 3:
+  case 4:
+  case 6:
+  case 7:
   case 9:
-    break;
   case 10:
+  case 11:
+    enemy_play_animation(enemy,enemy->animations[0],1);
+    done = 1;
     break;
-  case 0xb:
-    break;
-  default:
-    goto switchD_0000eb88_default;
   }
-  enemy_play_animation((Enemy *)param_1,*(undefined4 *)(param_1 + 0x44),1);
-LAB_0010ecac:
-  uVar2 = 1;
-switchD_0000eb88_default:
-  return uVar2;
+  return done;
 }
 
 /* ==== 0x0010ECB8  (file offset 0x0ECB8)  motion_entity_rotate_by_heading ============================= */
@@ -8918,7 +8899,7 @@ int FUN_0010f058(int param_1,int param_2)
       if (iVar1 != 0x66) {
         return 0;
       }
-      iVar1 = FUN_0010eb74(param_1 /* not arguments, register leftovers: param_2 */);
+      iVar1 = enemy_end_attack((Enemy *)param_1,param_2);
       if (iVar1 == 0) {
         return 0;
       }
@@ -12318,7 +12299,7 @@ int32 animations_finish(Animations *animations,int32 index)
 /* ==== 0x00114910  (file offset 0x14910)  combat_region_take_attack_token ============================= */
 /* GUESS: names. Takes the region's attack token when no enemy holds it: returns 1 then, 0 when another
    enemy has it. Within a combat region only one enemy of type 1 at a time goes through its turn-and-act
-   sequence (FUN_0011ec28 takes the token, FUN_0010eb74 gives it back with
+   sequence (FUN_0011ec28 takes the token, enemy_end_attack gives it back with
    combat_region_release_attack_token; GUESS: an attack). */
 int32 combat_region_take_attack_token(CombatRegion *region)
 
@@ -16277,7 +16258,7 @@ LAB_0011c188:
 /* ==== 0x0011C330  (file offset 0x1C330)  enemy_roam ================================================== */
 /* GUESS: names. One step of an enemy's roaming, a state machine in field_84 (the enemy's state 2 runs it
    with walkRange, FUN_0011daac with 9.0):
-     3001: waits for its action sequence (FUN_0010eb74), then level_object_set_visible(field_28,
+     3001: waits for its action sequence (enemy_end_attack), then level_object_set_visible(field_28,
                                                                                        1) and 3003;
      3003: plans a walk from where it stands (walkStart): with the player's point closer than walkRange
        (squared, planar_distance_squared_2), away from the player along a diagonal of
@@ -16312,7 +16293,7 @@ uint64 enemy_roam(Enemy *enemy,int32 now,uint32 walkRange)
 
   MAKE_WORDS(result,(uint32)now,(uint32)enemy);
   if (enemy->field_84 == 3001) {
-    if (FUN_0010eb74((int)enemy) != 0) {
+    if (enemy_end_attack(enemy,now) != 0) {
       level_object_set_visible((LevelObject *)enemy->field_28,1);
       enemy->field_84 = INTEGER_3003;
     }
@@ -16469,7 +16450,7 @@ bool FUN_0011c860(int param_1,int param_2,undefined4 param_3)
   
   bVar7 = false;
   if (*(int *)(param_1 + 0x9c) == 0xfa1) {
-    iVar5 = FUN_0010eb74(param_1 /* not arguments, register leftovers: param_2 */);
+    iVar5 = enemy_end_attack((Enemy *)param_1,param_2);
     if (iVar5 != 0) {
       level_object_set_visible((LevelObject *)*(undefined4 *)(param_1 + 0x28),1);
       *(undefined4 *)(param_1 + 0x9c) = INTEGER_4002;
@@ -17037,7 +17018,7 @@ LAB_0011d5a4:
     if (iVar10 == 0) goto switchD_0001d418_default;
     break;
   case 7:
-    iVar8 = FUN_0011e300(param_1);
+    iVar8 = FUN_0011e300(param_1,param_2);
     iVar9 = INTEGER_2009;
     if (iVar8 == 0) {
       iVar8 = 0;
@@ -17188,7 +17169,7 @@ int FUN_0011daac(int param_1,int param_2,undefined4 param_3,uint param_4)
     if (*(int *)(param_1 + 0x108) == 0) {
       *(undefined1 *)(*(int *)(*(int *)(param_1 + 0x74) + 0xd4) + 0x4a) = 0;
     }
-    iVar6 = FUN_0010eb74(param_1);
+    iVar6 = enemy_end_attack((Enemy *)param_1,param_2);
     iVar7 = INTEGER_3001;
     iVar5 = 0;
     if (iVar6 != 0) {
@@ -17541,7 +17522,7 @@ undefined4 FUN_0011e250(int param_1,int param_2)
     if (*(int *)(param_1 + 0x150) != 0xc9) {
       return 0;
     }
-    iVar1 = FUN_0010eb74(param_1);
+    iVar1 = enemy_end_attack((Enemy *)param_1,param_2);
     if (iVar1 == 0) {
       return 0;
     }
@@ -17578,7 +17559,7 @@ switchD_0001e264_default:
 }
 
 /* ==== 0x0011E300  (file offset 0x1E300)  FUN_0011e300 ================================================ */
-undefined4 FUN_0011e300(int param_1)
+undefined4 FUN_0011e300(int param_1,int param_2)
 
 {
   undefined4 param_4;
@@ -17591,7 +17572,7 @@ undefined4 FUN_0011e300(int param_1)
   case 0:
     return 0;
   case 1:
-    uVar1 = FUN_0010eb74(param_1);
+    uVar1 = enemy_end_attack((Enemy *)param_1,param_2);
     return uVar1;
   case 2:
     return 0;
@@ -18290,7 +18271,7 @@ void camera_move_focus(Camera *camera,uint32 x,uint32 y,uint32 z,int32 elapsed)
 
 /* ==== 0x0011F7D4  (file offset 0x1F7D4)  enemy_swap_model ============================================ */
 /* GUESS: names. A type 1 enemy changes models: with `attacking` 1 (FUN_0011ec28, on taking its region's
-   attack token) from field_28 to field_24, with 0 (FUN_0010eb74, giving it back) from field_24 to
+   attack token) from field_28 to field_24, with 0 (enemy_end_attack, giving it back) from field_24 to
    field_28; nothing unless field_20, its current model, is the one it leaves. The two swap positions
    (level_object_get_position, thunk_level_object_set_position), the new one turns by the old one's heading
    minus its own (wrap_angle; motion_entity_start_turn at speed 1.0), the old one is hidden and the new one
@@ -19056,7 +19037,7 @@ bool FUN_0012059c(int param_1,int param_2)
     if (iVar1 != 0x67) {
       return false;
     }
-    iVar1 = FUN_0010eb74(param_1 /* not arguments, register leftovers: param_2 */);
+    iVar1 = enemy_end_attack((Enemy *)param_1,param_2);
     bVar3 = iVar1 != 0;
     if (!bVar3) {
       return bVar3;
@@ -20287,7 +20268,7 @@ void enemy_update(Enemy *enemy,int32 now,int32 elapsed)
     if (enemy->field_90 == 0x1b59) {              /* 7001 */
       enemy->app->hud->showTargetGauge = 0;
       enemy_set_target(enemy,4);
-      if (FUN_0010eb74((int32)enemy /* not arguments, register leftovers: now */) == 0)
+      if (enemy_end_attack(enemy,now) == 0)
         return;
       if (enemy->type == 5 || enemy->type == 8) {
         animations_set_speed(enemy->app->animations,enemy->field_64,FLOAT_MINUS_1);

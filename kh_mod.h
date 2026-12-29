@@ -542,7 +542,7 @@ void animations_drop_missing(Animations *animations);   /* 0x0010E94C GUESS: nam
 int32 animations_release_controllers(Animations *animations);   /* 0x0010E9BC GUESS: name */
 void screen_clear(Screen *screen);   /* 0x0010EA00 GUESS: name, see kh_mod.c */
 void FUN_0010ea64(int param_1);
-undefined4 FUN_0010eb74(int param_1);
+int32 enemy_end_attack(Enemy *enemy,int32 now);   /* 0x0010EB74 GUESS: name, see kh_mod.c */
 void motion_entity_rotate_by_heading(MotionEntity *entity,uint32 *vector);   /* 0x0010ECB8 GUESS: name, see kh_mod.c */
 uint32 float_cos(uint32 angle);   /* 0x0010ED40 GUESS: name, see kh_mod.c */
 void game_start_sequence(Game *game,ISwerveObject *node,int32 id);   /* 0x0010ED54 GUESS: name, see kh_mod.c */
@@ -706,7 +706,7 @@ void character_reset(Character *character);   /* 0x0011E0B4 GUESS: name, see kh_
 void animations_reset(Animations *animations);   /* 0x0011E0FC GUESS: name */
 void app_resume(KHApp *app);   /* 0x0011E154 GUESS: name, see kh_mod.c */
 undefined4 FUN_0011e250(int param_1,int param_2);
-undefined4 FUN_0011e300(int param_1);
+undefined4 FUN_0011e300(int param_1,int param_2);
 void motion_entity_pitch_by(MotionEntity *entity,uint32 angle);   /* 0x0011E36C GUESS: name */
 void motion_entity_turn(MotionEntity *entity,uint32 angle);   /* 0x0011E3C0 GUESS: names */
 void motion_entity_start_turn(MotionEntity *entity,uint32 angle,uint32 speed);   /* 0x0011E530 GUESS: name */
