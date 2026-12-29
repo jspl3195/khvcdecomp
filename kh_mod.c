@@ -8624,7 +8624,7 @@ undefined4 motion_entity_block_move(int param_1,undefined4 *param_2)
         local_30 = piVar5;
 LAB_0010e8a8:
         motion_entity_rotate_by_heading((MotionEntity *)param_1,(uint32 *)&local_38);
-        FUN_0011ca70(param_1,local_38,local_34,local_30,0);
+        motion_entity_move_by((MotionEntity *)param_1,local_38,local_34,local_30,0);
       }
     }
   }
@@ -10721,7 +10721,7 @@ int32 script_command_run(ScriptCommand *command)
         position[1] = player->radius;
         position[2] = float_multiply(level_object_get_height((LevelObject *)player),0x3f000000);
         motion_entity_rotate_by_heading((MotionEntity *)player,position);
-        FUN_0011ca70((undefined4)player,position[0],position[1],position[2],0);
+        motion_entity_move_by((MotionEntity *)player,position[0],position[1],position[2],0);
       }
       break;
     case 0xe:   /* HIT */
@@ -12648,7 +12648,8 @@ void FUN_0011498c(int param_1,uint param_2)
   int iVar1;
   undefined4 uVar2;
   
-  FUN_0011ca8c(param_1,0,0x3e800000,0,1 /* not arguments, value leftovers: param_4 */);
+  motion_entity_translate_by((MotionEntity *)param_1,0,0x3e800000,0,1 /* not arguments,
+                             value leftovers: param_4 */);
   character_play_animation((Character *)param_1,*(undefined4 *)(param_1 + 0x310),0,0);
   if ((0 < ((KHApp *)*(int *)(param_1 + 0x84))->progress->soundVolume) &&
      (iVar1 = *(int *)(*(int *)(param_1 + 0x84) + 0xbc), iVar1 != 0)) {
@@ -12686,7 +12687,7 @@ void FUN_00114a1c(int param_1,undefined4 param_2)
     if (!(bool)in_CY) {
       uVar4 = *(uint *)(*(int *)(param_1 + 0x40) + 0x11c);
       iVar3 = *(int *)(*(int *)(*(int *)(param_1 + 0x74) + 0xa4) + 0x1f8);
-      FUN_0011ca8c(iVar3,0,0x3e800000,0,1);
+      motion_entity_translate_by((MotionEntity *)iVar3,0,0x3e800000,0,1);
       character_play_animation((Character *)iVar3,*(undefined4 *)(iVar3 + 0x310),0,0);
       if ((0 < ((KHApp *)*(int *)(iVar3 + 0x84))->progress->soundVolume) &&
          (iVar1 = *(int *)(*(int *)(iVar3 + 0x84) + 0xbc), iVar1 != 0)) {
@@ -14170,7 +14171,7 @@ void character_setup(Character *character,int32 *error)
   if (character->field_1e4 != (ISwerveObject *)0x0)
     (*((const SwerveNodeVtbl *)character->field_1e4->pvt)->SetRenderingEnable)(character->field_1e4,0);
   (*((const SwerveTransformableVtbl *)character->field_1dc->pvt)->GetTranslation)
-      (character->field_1dc,&character->field_1f8);
+      (character->field_1dc,character->restTranslation);
   character->shadow =
        (ISwerveObject *)FUN_0011ae04((int32)character->app->context,(int32)STRING_CHARACTER_SHADOW,(int32 *)scene,0,0);
   if (character->shadow != (ISwerveObject *)0x0) {
@@ -15414,20 +15415,18 @@ void FUN_0011a3ec(int param_1,int param_2,undefined4 param_3)
 /* ==== 0x0011A4D8  (file offset 0x1A4D8)  character_on_key ============================================ */
 /* GUESS: names. A key pressed, for the player's character (FUN_0011a3ec, with game->character). Nothing
    while it is not controllable. Each of these takes the key when it is the move's Controls binding or its
-   fixed key and the move is not held already (else the next one is tried):
-     left, right, backwards: set the held flag;
-     forwards: also, in state 0x11, goes to state 0x13;
-     action: sets its flag; in states 4, 5, 6, 0x11 and 0x12 starts an attack (state 0, field_1cc 0xb,
-       motion_entity_rotate_by_heading and FUN_0011ca70 with an offset of 0, the radius, half the height); else, unless the
-       state is 3, 0x10 or 0x13 or field_1cc is 0xb, sets field_1cc to 8 and, while Progress.soundVolume is
-       above 0, plays sound 0 of the app's effects (KHApp.effects, sound_set_play; the binary tail-jumps,
-       0x0011a6a4).
-   The Magic binding (controls[6]) uses magic: with no MP left, one item of field_5b8 refills all of it,
-   else one of field_5b4 half of it ((maximum + 1) / 2), and "Out of magic" is cleared (progress_set_status);
+   fixed key and the move is not held already (else the next one is tried): left, right, backwards: set the
+   held flag; forwards: also, in state 0x11, goes to state 0x13; action: sets its flag; in states 4, 5, 6,
+   0x11 and 0x12 starts an attack (state 0, field_1cc 0xb, motion_entity_rotate_by_heading and
+   motion_entity_move_by with an offset of 0, the radius, half the height); else, unless the state is 3,
+   0x10 or 0x13 or field_1cc is 0xb, sets field_1cc to 8 and, while Progress.soundVolume is above 0, plays
+   sound 0 of the app's effects (KHApp.effects, sound_set_play; the binary tail-jumps, 0x0011a6a4). The
+   Magic binding (controls[6]) uses magic: with no MP left, one item of field_5b8 refills all of it, else
+   one of field_5b4 half of it ((maximum + 1) / 2), and "Out of magic" is cleared (progress_set_status);
    with MP, the selected spell is cast when the player has it (FUN_0010db04; the binary tail-jumps,
    0x0011a770), and the "random" choice 8 casts one of the player's spells: the (field_88 / 1000) % count
-   th (rt_sdiv divides: quotient in the low word, remainder in the high word). The rest of Ghidra's
-   listing was its copy of FUN_0010db04 and of sound_set_play, which the binary jumps to. */
+   th (rt_sdiv divides: quotient in the low word, remainder in the high word). The rest of Ghidra's listing
+   was its copy of FUN_0010db04 and of sound_set_play, which the binary jumps to. */
 void character_on_key(Character *character,int32 key)
 
 {
@@ -15474,7 +15473,7 @@ void character_on_key(Character *character,int32 key)
       offset[1] = character->radius;
       offset[2] = float_multiply(level_object_get_height((LevelObject *)character),0x3f000000);   /* * 0.5 */
       motion_entity_rotate_by_heading((MotionEntity *)character,(uint32 *)offset);
-      FUN_0011ca70((uint32)character,offset[0],offset[1],offset[2],0);
+      motion_entity_move_by((MotionEntity *)character,offset[0],offset[1],offset[2],0);
       return;
     }
     if (character->state == 3 || character->state == 0x10 || character->state == 0x13 ||
@@ -16678,7 +16677,7 @@ LAB_0011c134:
                 if (iVar2 != 4) {
                   return param_1;
                 }
-                FUN_0011de04(param_1,param_2);
+                character_get_root_offset((Character *)param_1,(uint32 *)param_2);
               }
               else {
                 iVar2 = animations_get_state((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0x9c),
@@ -16729,7 +16728,7 @@ LAB_0011c134:
                 FUN_0010f1fc(*(int *)(*(int *)(*(int *)(param_1 + 0x84) + 0xa4) + 0x1f8));
                 return deathResult;
               }
-              FUN_0011de04(param_1,param_2);
+              character_get_root_offset((Character *)param_1,(uint32 *)param_2);
             }
             uVar4 = 0xe;
 LAB_0011c28c:
@@ -16743,7 +16742,7 @@ LAB_0011c28c:
               return param_1;
             }
             if (*(int *)(param_1 + 0x248) == 0) {
-              FUN_0011de04(param_1,param_2);
+              character_get_root_offset((Character *)param_1,(uint32 *)param_2);
             }
             else {
               level_object_get_position((uint32 *)&local_24,(LevelObject *)*(int *)(param_1 + 0x248));
@@ -17075,48 +17074,42 @@ bool FUN_0011c860(int param_1,int param_2,undefined4 param_3)
   return bVar7;
 }
 
-/* ==== 0x0011CA70  (file offset 0x1CA70)  FUN_0011ca70 ================================================ */
-void FUN_0011ca70(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5)
+/* ==== 0x0011CA70  (file offset 0x1CA70)  motion_entity_move_by ======================================= */
+/* GUESS: name. motion_entity_translate_by with the same arguments; returns its result. Verified against
+   the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the
+   same. */
+int32 motion_entity_move_by(MotionEntity *entity,uint32 dx,uint32 dy,uint32 dz,int32 relative)
 
 {
-  /* param_1, param_2, param_3, param_4, param_5: not in Ghidra's prototype; kh.mod reads r0, r1, r2, r3, stack word 0 at entry and its callers set them */
-  FUN_0011ca8c(param_1,param_2,param_3,param_4,param_5);
-  return;
+  return motion_entity_translate_by(entity,dx,dy,dz,relative);
 }
 
-/* ==== 0x0011CA8C  (file offset 0x1CA8C)  FUN_0011ca8c ================================================ */
-void FUN_0011ca8c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,int param_5)
+/* ==== 0x0011CA8C  (file offset 0x1CA8C)  motion_entity_translate_by ================================== */
+/* GUESS: names. Moves the entity by (dx, dy, dz) and hands the position to its node (slot +0x4c, JSR-184
+   1.1, Transformable.setTranslation; the binary's tail jump at 0x0011cb30, so its result is returned).
+   With `relative` the x, y offset is first turned by the entity's heading (motion_entity_rotate_by_heading
+   on (dx, dy, dz)); z always moves by dz as given. Called through motion_entity_move_by, and directly by
+   the character and enemy movement. Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases with the others of its round, the same. */
+int32 motion_entity_translate_by(MotionEntity *entity,uint32 dx,uint32 dy,uint32 dz,int32 relative)
 
 {
-  undefined4 uVar1;
-  undefined4 local_1c;
-  undefined4 local_18;
-  undefined4 local_14;
-  
-  local_1c = param_2;
-  local_18 = param_3;
-  local_14 = param_4;
-  if (param_5 == 0) {
-    uVar1 = float_add(*(undefined4 *)(param_1 + 0x68),param_2);
-    *(undefined4 *)(param_1 + 0x68) = uVar1;
-    uVar1 = *(undefined4 *)(param_1 + 0x6c);
+  uint32 offset[3];
+
+  if (relative == 0) {
+    entity->position[0] = float_add(entity->position[0],dx);
+    entity->position[1] = float_add(entity->position[1],dy);
   }
   else {
-    motion_entity_rotate_by_heading((MotionEntity *)param_1,(uint32 *)&local_1c);
-    uVar1 = float_add(*(undefined4 *)(param_1 + 0x68),local_1c);
-    *(undefined4 *)(param_1 + 0x68) = uVar1;
-    uVar1 = *(undefined4 *)(param_1 + 0x6c);
-    param_3 = local_18;
+    offset[0] = dx;
+    offset[1] = dy;
+    offset[2] = dz;
+    motion_entity_rotate_by_heading(entity,offset);
+    entity->position[0] = float_add(entity->position[0],offset[0]);
+    entity->position[1] = float_add(entity->position[1],offset[1]);
   }
-  uVar1 = float_add(uVar1,param_3);
-  *(undefined4 *)(param_1 + 0x6c) = uVar1;
-  uVar1 = float_add(*(undefined4 *)(param_1 + 0x70),param_4);
-  *(undefined4 *)(param_1 + 0x70) = uVar1;
-                    /* WARNING: Could not recover jumptable at 0x0011cb30. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*((const SwerveTransformableVtbl *)((ISwerveObject *)*(int **)(param_1 + 8))->pvt)->SetTranslation)
-      ((ISwerveObject *)*(int **)(param_1 + 8),(void *)(param_1 + 0x68));
-  return;
+  entity->position[2] = float_add(entity->position[2],dz);
+  return (*((const SwerveTransformableVtbl *)entity->node->pvt)->SetTranslation)(entity->node,entity->position);
 }
 
 /* ==== 0x0011CB34  (file offset 0x1CB34)  wrap_angle ================================================== */
@@ -17902,32 +17895,24 @@ char * save_read_string(Progress *progress,const uint8 *data,int32 *position)
 }
 
 
-/* ==== 0x0011DE04  (file offset 0x1DE04)  FUN_0011de04 ================================================ */
-void FUN_0011de04(int param_1,undefined4 *param_2)
+/* ==== 0x0011DE04  (file offset 0x1DE04)  character_get_root_offset =================================== */
+/* GUESS: names. How far the character's root bone (field_1dc, the scene object with user id 0x0F846A96)
+   has moved from where character_setup found it (restTranslation): its translation now (slot +0x48,
+   JSR-184 1.1, Transformable.getTranslation) minus that, turned by the character's heading
+   (motion_entity_rotate_by_heading), into `offset`. Used by the character's state update when an animation
+   ends, so the character can be moved by what the animation moved it. Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void character_get_root_offset(Character *character,uint32 *offset)
 
 {
-  undefined4 param_3;
-  undefined4 param_4;
-  /* not parameters: param_3, param_4. kh.mod reads r2 / r3 only on paths where it was already written, or as a
-     leftover (no caller sets them); Ghidra listed them as inputs */
-  undefined4 uVar1;
-  undefined4 *local_18;
-  undefined4 local_14;
-  undefined4 local_10;
-  
-  local_18 = param_2;
-  local_14 = param_3;
-  local_10 = param_4;
-  (*((const SwerveTransformableVtbl *)((ISwerveObject *)*(int **)(param_1 + 0x1dc))->pvt)->GetTranslation)
-      ((ISwerveObject *)*(int **)(param_1 + 0x1dc),&local_18);
-  uVar1 = float_subtract(local_18,*(undefined4 *)(param_1 + 0x1f8));
-  *param_2 = uVar1;
-  uVar1 = float_subtract(local_14,*(undefined4 *)(param_1 + 0x1fc));
-  param_2[1] = uVar1;
-  uVar1 = float_subtract(local_10,*(undefined4 *)(param_1 + 0x200));
-  param_2[2] = uVar1;
-  motion_entity_rotate_by_heading((MotionEntity *)param_1,(uint32 *)param_2);
-  return;
+  uint32 translation[3];
+
+  (*((const SwerveTransformableVtbl *)character->field_1dc->pvt)->GetTranslation)
+      (character->field_1dc,translation);
+  offset[0] = float_subtract(translation[0],character->restTranslation[0]);
+  offset[1] = float_subtract(translation[1],character->restTranslation[1]);
+  offset[2] = float_subtract(translation[2],character->restTranslation[2]);
+  motion_entity_rotate_by_heading((MotionEntity *)character,offset);
 }
 
 /* ==== 0x0011DE64  (file offset 0x1DE64)  combat_region_release_attack_token ========================== */
@@ -18251,8 +18236,9 @@ switchD_0001e310_default:
 /* ==== 0x0011E36C  (file offset 0x1E36C)  motion_entity_pitch_by ====================================== */
 /* GUESS: name. Tilts by `angle` degrees (a float, its bits; float_add adds): the pitch wrapped into
    -180..180 is handed to pitchNode (slot +0x5c, JSR-184 1.1, Transformable.setOrientation, an angle in
-   degrees about an axis; the binary tail-jumps to it, 0x0011e3b8). Nothing
-   without a pitchNode. The camera (camera_update) tilts with it to look at its target's middle. */
+   degrees about an axis; the binary tail-jumps to it, 0x0011e3b8). Nothing without a pitchNode. The camera
+   (camera_update) tilts with it to look at its target's middle. Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
 void motion_entity_pitch_by(MotionEntity *entity,uint32 angle)
 
 {
@@ -18267,13 +18253,14 @@ void motion_entity_pitch_by(MotionEntity *entity,uint32 angle)
 /* ==== 0x0011E3C0  (file offset 0x1E3C0)  motion_entity_turn ========================================== */
 /* GUESS: names. Turns by `angle` degrees (a float, its bits). Without an orbit centre the heading simply
    grows by `angle`; with one (the camera's target), the entity moves around it: the new heading is the
-   direction from the entity to the centre (direction_to) plus `angle`, and the entity goes to the point
-   at the same distance (vector_length3) on that line, x = centre x - distance * cos, y = centre y +
-   distance * sin (the heading in radians: times FLOAT_DEGREES_TO_RADIANS = pi/180; GUESS: float_sin
-   cosine, float_cos sine), handed to its node (slot +0x4c, JSR-184 1.1, Transformable.setTranslation).
-   Then the heading, wrapped into -180..180, goes to its node (slot +0x5c, JSR-184 1.1,
+   direction from the entity to the centre (direction_to) plus `angle`, and the entity goes to the point at
+   the same distance (vector_length3) on that line, x = centre x - distance * cos, y = centre y + distance
+   * sin (the heading in radians: times FLOAT_DEGREES_TO_RADIANS = pi/180; GUESS: float_sin cosine,
+   float_cos sine), handed to its node (slot +0x4c, JSR-184 1.1, Transformable.setTranslation). Then the
+   heading, wrapped into -180..180, goes to its node (slot +0x5c, JSR-184 1.1,
    Transformable.setOrientation; the binary tail-jumps to it, 0x0011e528). Ghidra's listing had read the
-   centre's y from the wrong stack slot (in_r2). */
+   centre's y from the wrong stack slot (in_r2). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases with the others of its round, the same. */
 void motion_entity_turn(MotionEntity *entity,uint32 angle)
 
 {
@@ -19210,7 +19197,7 @@ LAB_0011fba4:
       uVar3 = float_subtract(local_2c,local_20);
       uVar4 = float_subtract(local_30,local_24);
       uVar5 = float_subtract(local_34,local_28);
-      FUN_0011ca8c(param_1,uVar5,uVar4,uVar3,0);
+      motion_entity_translate_by((MotionEntity *)param_1,uVar5,uVar4,uVar3,0);
       *(undefined4 *)(param_1 + 0x1cc) = 10;
     }
   }
@@ -21378,7 +21365,7 @@ void FUN_0012312c(int param_1,int param_2,int param_3)
     uVar1 = float_subtract(*(uint *)(iVar4 + 0x68),*(uint *)(iVar4 + 0x74));
     uVar2 = float_subtract(*(uint *)(iVar4 + 0x6c),*(uint *)(iVar4 + 0x78));
     uVar3 = float_subtract(*(uint *)(iVar4 + 0x70),*(uint *)(iVar4 + 0x7c));
-    FUN_0011ca8c(param_1,uVar1,uVar2,uVar3,0);
+    motion_entity_translate_by((MotionEntity *)param_1,uVar1,uVar2,uVar3,0);
   }
   iVar4 = *(int *)(param_1 + 0x150);
   uVar1 = int_to_float(param_3);
@@ -21604,7 +21591,7 @@ void FUN_00123588(int param_1,int param_2,int param_3)
       thunk_FUN_0011fd90(param_1,*(undefined4 *)(param_1 + 0x32c),*(undefined4 *)(param_1 + 0x330),
                          *(undefined4 *)(param_1 + 0x334));
       motion_entity_block_move(param_1,&local_28);
-      FUN_0011ca70(param_1,local_28,local_24,local_20,0);
+      motion_entity_move_by((MotionEntity *)param_1,local_28,local_24,local_20,0);
       local_28 = 0;
       local_24 = (code *)0x0;
       local_20 = 0;
@@ -21639,7 +21626,7 @@ void FUN_00123588(int param_1,int param_2,int param_3)
     motion_entity_block_move(param_1,&local_28);
   }
   pcVar7 = local_24;
-  FUN_0011ca70(param_1,local_28,local_24,local_20,0);
+  motion_entity_move_by((MotionEntity *)param_1,local_28,local_24,local_20,0);
   local_34 = *(undefined4 *)(param_1 + 0x68);
   local_30 = *(undefined4 *)(param_1 + 0x6c);
   float_compare_greater(local_2c,*(uint *)(param_1 + 0x70));

@@ -675,8 +675,8 @@ int FUN_0011bb9c(int param_1,undefined4 *param_2);
 uint64 enemy_roam(Enemy *enemy,int32 now,uint32 walkRange);   /* 0x0011C330 GUESS: name, see kh_mod.c */
 void FUN_0011c708(int param_1,int param_2,int param_3);
 bool FUN_0011c860(int param_1,int param_2,undefined4 param_3);
-void FUN_0011ca70(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,undefined4 param_5);
-void FUN_0011ca8c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,int param_5);
+int32 motion_entity_move_by(MotionEntity *entity,uint32 dx,uint32 dy,uint32 dz,int32 relative);   /* 0x0011CA70 GUESS: name, see kh_mod.c */
+int32 motion_entity_translate_by(MotionEntity *entity,uint32 dx,uint32 dy,uint32 dz,int32 relative);   /* 0x0011CA8C GUESS: name, see kh_mod.c */
 void wrap_angle(int32 context,uint32 *angle);   /* 0x0011CB34 GUESS: name */
 void hitsphere_play_animation(Hitsphere *hitsphere,int32 index,int32 loop);   /* 0x0011CBC4 GUESS: name, see kh_mod.c */
 void enemy_play_animation(Enemy *enemy,int32 index,int32 loop);   /* 0x0011CC14 GUESS: name, see kh_mod.c */
@@ -694,7 +694,7 @@ uint32 save_read_byte(Progress *progress,const uint8 *data,int32 *position);   /
 uint32 save_read_float(Progress *progress,const uint8 *data,int32 *position);   /* 0x0011DCE8 GUESS: name, see kh_mod.c */
 int32 save_read_int(Progress *progress,const uint8 *data,int32 *position);   /* 0x0011DD34 GUESS: name, see kh_mod.c */
 char * save_read_string(Progress *progress,const uint8 *data,int32 *position);   /* 0x0011DD80 GUESS: name, see kh_mod.c */
-void FUN_0011de04(int param_1,undefined4 *param_2);
+void character_get_root_offset(Character *character,uint32 *offset);   /* 0x0011DE04 GUESS: name, see kh_mod.c */
 void combat_region_release_attack_token(CombatRegion *region);   /* 0x0011DE64 GUESS: name */
 void enemy_reset_states(Enemy *enemy);   /* 0x0011DE70 GUESS: name */
 void FUN_0011dedc(int param_1);

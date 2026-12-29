@@ -728,8 +728,9 @@ typedef struct Character {
     ISwerveObject *field_1ec;     /* +0x1ec the object with user id 0x0A893452 */
     ISwerveObject *shadow;        /* +0x1f0 the scene "CharacterShadow" (FUN_0011ae04) */
     int32    hasShadow;             /* +0x1f4 1 when shadow was loaded */
-    int32    field_1f8;             /* +0x1f8 filled by field_1dc's slot +0x48 */
-    uint8  unknown_1fc[0x10];
+    uint32   restTranslation[3];  /* +0x1f8 floats (their bits): field_1dc's translation at setup (slot
+                                     +0x48; character_get_root_offset) */
+    uint8  unknown_204[0x08];
     int32    targets[3];            /* +0x20c entities the player's attacks hit: [0] the current target
                                      (boss_combat_region_hit_target), [n] the one of the enemy numbered n;
                                      set by the enemies (enemy_set_target) and FUN_00123d7c */
