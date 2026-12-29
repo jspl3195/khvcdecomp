@@ -35847,7 +35847,8 @@ void swv_InitVtbl_AnimationController(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the AnimationController
                        BREW vtable (0x6c bytes = 27 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 1 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
+                       swvObj_QueryInterface's table. Slot names: kh_types.h
+                       SwerveAnimationControllerVtbl. */
   swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x12] = (void *)(ADDRESS_OF_swvAnimationController_GetWeight_OFFSET + 0x102cefc);
   pVtbl[0x13] = (void *)(ADDRESS_OF_swvAnimationController_SetWeight_OFFSET + 0x102cf08);
@@ -39438,7 +39439,7 @@ void swv_InitVtbl_Group(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the Group BREW vtable
                        (0xc4 bytes = 49 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 9 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
+                       swvObj_QueryInterface's table. Slot names: kh_types.h SwerveGroupVtbl. */
   swv_InitVtbl_Node(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x2b] = (void *)(ADDRESS_OF_swvGroup_GetChildCount_OFFSET + 0x1030398);
   pVtbl[0x2c] = (void *)(ADDRESS_OF_swvGroup_GetChild_OFFSET + 0x10303a4);
@@ -42370,7 +42371,7 @@ void swv_InitVtbl_Loader(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the Loader BREW vtable
                        (0x1c bytes = 7 slots incl. the 3 shared ones). Called once by swv_WrapObject
                        for internal object type 28 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
+                       swvObj_QueryInterface's table. Slot names: kh_types.h SwerveLoaderVtbl. */
   pVtbl[3] = (void *)(ADDRESS_OF_swvLoader_LoadBuffer_OFFSET + 0x1033770);
   pVtbl[4] = (void *)(ADDRESS_OF_swvLoader_Load_OFFSET + 0x103377c);
   pVtbl[5] = (void *)(ADDRESS_OF_swvLoader_GetObjectCount_OFFSET + 0x1033788);
@@ -42636,7 +42637,7 @@ void swv_InitVtbl_Material(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the Material BREW vtable
                        (0x60 bytes = 24 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 13 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
+                       swvObj_QueryInterface's table. Slot names: kh_types.h SwerveMaterialVtbl. */
   swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x12] = (void *)(ADDRESS_OF_swvMaterial_GetShininess_OFFSET + 0x1033adc);
   pVtbl[0x13] = (void *)(ADDRESS_OF_swvMaterial_SetShininess_OFFSET + 0x1033ae8);
@@ -42897,7 +42898,7 @@ void swv_InitVtbl_Mesh(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the Mesh BREW vtable
                        (0xc8 bytes = 50 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 14 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
+                       swvObj_QueryInterface's table. Slot names: kh_types.h SwerveMeshVtbl. */
   swv_InitVtbl_Node(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x2b] = (void *)(ADDRESS_OF_swvMesh_Init_OFFSET + 0x1033e5c);
   pVtbl[0x2c] = (void *)(ADDRESS_OF_swvMesh_InitSingle_OFFSET + 0x1033e68);
@@ -43222,7 +43223,7 @@ void swv_InitVtbl_MorphingMesh(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the MorphingMesh BREW
                        vtable (0xe0 bytes = 56 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 15 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
+                       swvObj_QueryInterface's table. Slot names: kh_types.h SwerveMorphingMeshVtbl. */
   swv_InitVtbl_Mesh(pVtbl);
   pVtbl[0x32] = (void *)(ADDRESS_OF_swvMorphingMesh_Init_OFFSET + 0x103439c);
   pVtbl[0x33] = (void *)(ADDRESS_OF_swvMorphingMesh_InitSingle_OFFSET + 0x10343a8);
@@ -46628,7 +46629,7 @@ void swv_InitVtbl_PolygonMode(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the PolygonMode BREW
                        vtable (0x70 bytes = 28 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 8 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
+                       swvObj_QueryInterface's table. Slot names: kh_types.h SwervePolygonModeVtbl. */
   swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x12] = (void *)(ADDRESS_OF_swvPolygonMode_GetCulling_OFFSET + 0x1038018);
   pVtbl[0x13] = (void *)(ADDRESS_OF_swvPolygonMode_SetCulling_OFFSET + 0x1038024);
@@ -47341,7 +47342,7 @@ void swv_InitVtbl_SkinnedMesh(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the SkinnedMesh BREW
                        vtable (0xd8 bytes = 54 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 16 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
+                       swvObj_QueryInterface's table. Slot names: kh_types.h SwerveSkinnedMeshVtbl. */
   swv_InitVtbl_Mesh(pVtbl);
   pVtbl[0x32] = (void *)(ADDRESS_OF_swvSkinnedMesh_Init_OFFSET + 0x10388fc);
   pVtbl[0x33] = (void *)(ADDRESS_OF_swvSkinnedMesh_InitSingle_OFFSET + 0x1038908);
@@ -51112,7 +51113,7 @@ void swv_InitVtbl_VertexArray(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the VertexArray BREW
                        vtable (0x54 bytes = 21 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 20 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
+                       swvObj_QueryInterface's table. Slot names: kh_types.h SwerveVertexArrayVtbl. */
   swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x12] = (void *)(ADDRESS_OF_swvVertexArray_Init_OFFSET + 0x103ca3c);
   pVtbl[0x13] = (void *)(ADDRESS_OF_swvVertexArray_SetShortsOFFSET + 0x103ca48);
@@ -51435,7 +51436,7 @@ void swv_InitVtbl_VertexBuffer(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the VertexBuffer BREW
                        vtable (0x74 bytes = 29 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 21 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
+                       swvObj_QueryInterface's table. Slot names: kh_types.h SwerveVertexBufferVtbl. */
   swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
   pVtbl[0x12] = (void *)(ADDRESS_OF_swvVertexBuffer_GetNormals_OFFSET + 0x103cec8);
   pVtbl[0x13] = (void *)(ADDRESS_OF_swvVertexBuffer_SetNormals_OFFSET + 0x103ced4);
@@ -51716,7 +51717,7 @@ void swv_InitVtbl_World(void **pVtbl)
                     /* Fills the per-class slots (from +0xC, slot 3 on) of the World BREW vtable
                        (0xd4 bytes = 53 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 22 (SwerveObjectType); class from
-                       swvObj_QueryInterface's table. Slot names not yet identified. */
+                       swvObj_QueryInterface's table. Slot names: kh_types.h SwerveWorldVtbl. */
   swv_InitVtbl_Group(pVtbl);
   pVtbl[0x31] = (void *)(ADDRESS_OF_swvWorld_GetActiveCamera_OFFSET + 0x103d2dc);
   pVtbl[0x32] = (void *)(ADDRESS_OF_swvWorld_SetActiveCamera_OFFSET + 0x103d2e8);
