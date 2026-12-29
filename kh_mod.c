@@ -18851,13 +18851,13 @@ void camera_recenter_yaw(Camera *camera,int32 elapsed)
 
 /* ==== 0x00121C6C  (file offset 0x21C6C)  hitsphere_update ============================================ */
 /* GUESS: names. One update of a boss hitsphere (its vtable slot 1; boss_combat_region_update, for those
-   whose entity is visible; `now` and `elapsed` in ms). It takes the player's point (hitsphere_get_player_
-   point) and its entity's position; a secondary hitsphere does nothing more. The first one runs a state
-   machine (field_44) moving the boss between its region's markers (field_80 the marker): 0 idles there
-   (animations[0] looping) while field_88 counts down from field_84, turning to face the player when
-   rotToCharacter is set (direction_to, wrap_angle, motion_entity_start_turn at field_118 * 1000), and
-   reacts (hitsphere_react; field_a0 the time, aee_GetTimeMS) when it runs out or leaves when its marker is
-   hidden (animations_stop); 1 waits for its animation to end (animations_get_state 4; during
+   whose entity is visible; `now` and `elapsed` in ms). It takes the player's point
+   (hitsphere_get_player_point) and its entity's position; a secondary hitsphere does nothing more. The
+   first one runs a state machine (field_44) moving the boss between its region's markers (field_80 the
+   marker): 0 idles there (animations[0] looping) while field_88 counts down from field_84, turning to face
+   the player when rotToCharacter is set (direction_to, wrap_angle, motion_entity_start_turn at field_118 *
+   1000), and reacts (hitsphere_react; field_a0 the time, aee_GetTimeMS) when it runs out or leaves when
+   its marker is hidden (animations_stop); 1 waits for its animation to end (animations_get_state 4; during
    randomAnimation, field_9c ms after field_a0, it throws at the player, boss_combat_region_throw), then
    either idles again (field_90 moves left) or picks the next marker (boss_combat_region_pick_marker),
    faces it (or flips rotToCharacter with switchTargets) or plays animations[7], and goes to 4 or, waiting
