@@ -7580,7 +7580,7 @@ LAB_0010d124:
     hud_remove_text(((KHApp *)*(int *)(param_1 + 0x724))->hud,2);
     hud_remove_text(((KHApp *)*(int *)(param_1 + 0x724))->hud,3);
     hud_remove_text(((KHApp *)*(int *)(param_1 + 0x724))->hud,0);
-    FUN_0010f1fc(*(int *)(*(int *)(*(int *)(param_1 + 0x724) + 0xa4) + 0x1f8));
+    character_die(((Game *)((KHApp *)*(int *)(param_1 + 0x724))->pGame)->character);
     return;
   }
   return;
@@ -8901,9 +8901,9 @@ uint32 float_cos(uint32 angle)
 /* GUESS: name. Starts a node's timed script: the text of the node's user parameter `id`
    (user_parameter_get_text_2) becomes a script sequence (script_sequence_create) in the game's first free
    one of its five sequences; with all five busy the text is dropped. The text is freed. Nothing for no
-   node or no such parameter. Used by the script's playSequence and by the character's death (FUN_0010f1fc,
-   the death camera, 0x21BF9442 / 0x0493FC17). Verified against the binary under emulation (unicorn,
-   callees stubbed): 3,000 cases with the others of its round, the same. */
+   node or no such parameter. Used by the script's playSequence and by the character's death
+   (character_die, the death camera, 0x21BF9442 / 0x0493FC17). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
 void game_start_sequence(Game *game,ISwerveObject *node,int32 id)
 
 {
@@ -9189,20 +9189,20 @@ uint32 enemy_take_hit(Enemy *enemy,int32 targetNumber,uint32 damage,uint32 x,uin
 }
 
 
-/* ==== 0x0010F1FC  (file offset 0x0F1FC)  FUN_0010f1fc ================================================ */
-/* A routine Ghidra has no function for (only reached by tail jumps, from FUN_0010d074 at 0x0010d188 and
-   FUN_0011bb9c at 0x0011c310, so Ghidra pasted its code there): written from its disassembly (0x0010f1fc -
-   0x0010f238). With the character (the game's +0x1f8): game_start_sequence with the object 0x21BF9442 names and
-   0x0493FC17, then the tail jump to app_context_set_music(+0x94, 2) (GUESS: the death music,
-   "death.mid"). */
-void FUN_0010f1fc(int32 character)
+/* ==== 0x0010F1FC  (file offset 0x0F1FC)  character_die =============================================== */
+/* GUESS: name. The player's death (from FUN_0010d074 when the health drops to 0, at 0x0010d188, and
+   FUN_0011bb9c at 0x0011c310, both by tail jumps; a routine Ghidra has no function for, written from its
+   disassembly, 0x0010f1fc - 0x0010f238): the sequence 0x0493FC17 of the object 0x21BF9442's node starts
+   (game_find_object, game_start_sequence), then the death music (app_context_set_music MUSIC_DEATH,
+   "death.mid"; the binary's tail jump at 0x0010f238). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+void character_die(Character *character)
 
 {
-  int32 object = (int32)game_find_object((Game *)((KHApp *)*(int32 *)(character + 0x84))->pGame,WORD_HEXADECIMAL_21BF9442);
+  LevelObject *object = game_find_object((Game *)character->app->pGame,WORD_HEXADECIMAL_21BF9442);
 
-  game_start_sequence((Game *)*(int32 *)(*(int32 *)(character + 0x84) + 0xa4),
-                      (ISwerveObject *)*(int32 *)(object + 8),WORD_HEXADECIMAL_0493FC17);
-  app_context_set_music(((KHApp *)*(int32 *)(character + 0x84))->context,MUSIC_DEATH);
+  game_start_sequence((Game *)character->app->pGame,object->node,WORD_HEXADECIMAL_0493FC17);
+  app_context_set_music(character->app->context,MUSIC_DEATH);
 }
 
 /* ==== 0x0010F4D0  (file offset 0x0F4D0)  FUN_0010f4d0 ================================================ */
@@ -16005,7 +16005,7 @@ int32 sound_set_loop(SoundSet *set,int32 index)
 int FUN_0011bb9c(int param_1,undefined4 *param_2)
 
 {
-  int deathResult;    /* never set: after the tail jump to FUN_0010f1fc (0x0011c310) the binary returns
+  int deathResult;    /* never set: after the tail jump to character_die (0x0011c310) the binary returns
                          r0 as app_context_set_music leaves it */
   undefined4 param_3;
   undefined4 param_4;
@@ -16308,7 +16308,7 @@ LAB_0011c134:
               }
               float_compare_less(*(undefined4 *)(*(int *)(*(int *)(param_1 + 0x84) + 0xa8) + 0x514),0);
               if (!bVar11 || bVar8) {
-                FUN_0010f1fc(*(int *)(*(int *)(*(int *)(param_1 + 0x84) + 0xa4) + 0x1f8));
+                character_die(((Game *)((KHApp *)*(int *)(param_1 + 0x84))->pGame)->character);
                 return deathResult;
               }
               character_get_root_offset((Character *)param_1,(uint32 *)param_2);

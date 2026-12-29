@@ -546,7 +546,7 @@ undefined4 FUN_0010eb74(int param_1);
 void motion_entity_rotate_by_heading(MotionEntity *entity,uint32 *vector);   /* 0x0010ECB8 GUESS: name, see kh_mod.c */
 uint32 float_cos(uint32 angle);   /* 0x0010ED40 GUESS: name, see kh_mod.c */
 void game_start_sequence(Game *game,ISwerveObject *node,int32 id);   /* 0x0010ED54 GUESS: name, see kh_mod.c */
-void FUN_0010f1fc(int32 character);   /* 0x0010F1FC (no Ghidra function) */
+void character_die(Character *character);   /* 0x0010F1FC (no Ghidra function) GUESS: name, see kh_mod.c */
 void FUN_0010edec(int param_1);
 int32 script_parse_lines(int32 context,char *text,ScriptCommand ***commands,int32 owner);   /* 0x0010EEFC GUESS: name, see kh_mod.c */
 int32 string_remove_prefix(int32 context,const char *prefix,char *text,char *out);   /* 0x0010EFD4 GUESS: name, see kh_mod.c */
