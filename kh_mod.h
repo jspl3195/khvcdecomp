@@ -640,7 +640,7 @@ void FUN_00117d30(int param_1,int *param_2);
 void combat_region_setup(CombatRegion *region,int32 context);   /* 0x00117DD8 GUESS: name */
 undefined8 motion_entity_setup(int param_1,uint param_2);   /* 0x001180C4 GUESS: name, see kh_mod.c */
 void character_setup(Character *character,int32 *error);   /* 0x00118318 GUESS: name */
-void FUN_00118640(int param_1,int *param_2);
+void animations_set_scene(Animations *animations,ISwerveObject *scene);   /* 0x00118640 GUESS: name, see kh_mod.c */
 void boss_combat_region_setup(int param_1,undefined4 param_2);   /* 0x0011868C GUESS: name, see kh_mod.c */
 void FUN_00118910(int param_1,undefined4 param_2);
 void collision_shape_setup(CollisionShape *shape,ISwerveObject *node,char *text);   /* 0x00118ED8 GUESS: name */
@@ -689,7 +689,7 @@ int32 animations_play(Animations *animations,int32 index,int32 loop);   /* 0x001
 int32 collision_shape_poly_contains(CollisionShape *shape,uint32 x,uint32 y);   /* 0x0011D168 GUESS: name, see kh_mod.c */
 void FUN_0011d28c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
 undefined8 FUN_0011d3ec(int param_1,int param_2,undefined4 param_3,undefined4 param_4);
-void FUN_0011d6cc(int param_1,int param_2);
+void enemy_hop_away(Enemy *enemy,int32 now);   /* 0x0011D6CC GUESS: name, see kh_mod.c */
 int FUN_0011daac(int param_1,int param_2,undefined4 param_3,uint param_4);
 uint32 save_read_byte(Progress *progress,const uint8 *data,int32 *position);   /* 0x0011DC9C GUESS: name, see kh_mod.c */
 uint32 save_read_float(Progress *progress,const uint8 *data,int32 *position);   /* 0x0011DCE8 GUESS: name, see kh_mod.c */

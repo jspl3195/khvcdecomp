@@ -8658,11 +8658,11 @@ void thunk_animations_add_from_scene(Animations *animations,ISwerveObject *objec
    is looked up in the app's World (KHApp.pObj6c, not the table's own `world`; Find, slot 10: JSR-184 1.1,
    Object3D.find) and the slot is freed (user id -1) when nothing is found, else the found controller is
    released again at once. Called after the old scene leaves the World (script_command_run's loadScene) and
-   after an object is removed from its group (app_context_remove_object); FUN_00118640 calls it right after
-   animations_reset, when every slot is already free. The result is cleared only once, before the loop
-   (0x0010e95c): when the engine fails inside Find before writing it, the previous slot's controller,
-   already released, is released again and the slot kept (GAME_BUGS.md). r0 is left as 0 or the last
-   Release's result, read by no caller. Verified against the binary under emulation (unicorn, callees
+   after an object is removed from its group (app_context_remove_object); animations_set_scene calls it
+   right after animations_reset, when every slot is already free. The result is cleared only once, before
+   the loop (0x0010e95c): when the engine fails inside Find before writing it, the previous slot's
+   controller, already released, is released again and the slot kept (GAME_BUGS.md). r0 is left as 0 or the
+   last Release's result, read by no caller. Verified against the binary under emulation (unicorn, callees
    stubbed): 3,000 cases with the others of its round, the same. */
 void animations_drop_missing(Animations *animations)
 
@@ -8950,7 +8950,7 @@ void FUN_0010edec(int param_1)
       FUN_00101ad8(*(int **)(param_1 + 0xd0),0x6f);
       *(undefined4 *)(param_1 + 0x90) = 0;
 LAB_0010ee88:
-      FUN_00118640(*(int *)(param_1 + 0x9c),*(int **)(param_1 + 0x6c));
+      animations_set_scene(((KHApp *)param_1)->animations,((KHApp *)param_1)->pObj6c);
       animations_update((Animations *)*(int *)(param_1 + 0x9c),0,0,1);
       if (*(int *)(param_1 + 0x90) == 0) {
         FUN_001150d0(*(int *)(param_1 + 0xa4),(int *)(param_1 + 0x90));
@@ -13578,7 +13578,7 @@ void enemy_setup_type(int param_1,undefined4 param_2)
     } while (iVar15 < 10);
     uVar14 = animations_find((Animations *)*(undefined4 *)(*(int *)(param_1 + 0x74) + 0x9c),WORD_HEXADECIMAL_03EABB3E);
     *(undefined4 *)(param_1 + 0x5c) = uVar14;
-    *(int *)(param_1 + 0x19c) = (int32)FUN_0011d6cc;
+    *(int *)(param_1 + 0x19c) = (int32)enemy_hop_away;
     *(int *)(param_1 + 0x1a0) = (int32)FUN_0011d28c;
     uVar16 = DOUBLE_1_POINT_640496717_TIMES_TEN_TO_THE_MINUS_22_HIGH_WORD;
     uVar14 = DOUBLE_1_POINT_640496717_TIMES_TEN_TO_THE_MINUS_22_LOW_WORD;
@@ -14049,149 +14049,23 @@ void character_setup(Character *character,int32 *error)
   level_object_set_picking((LevelObject *)character,0);
 }
 
-/* ==== 0x00118640  (file offset 0x18640)  FUN_00118640 ================================================ */
-void FUN_00118640(int param_1,int *param_2)
+/* ==== 0x00118640  (file offset 0x18640)  animations_set_scene ======================================== */
+/* GUESS: name. Points the animations at a new scene (after it is loaded: intro_load_scene, kh_HandleEvent,
+   and two more): the table is reset (animations_reset), `scene`'s Group interface (QueryInterface
+   SWV_GROUP), when there is a scene, becomes the world, the animations whose controllers are not in it are
+   dropped (animations_drop_missing; every slot is free after the reset), and the world's animations are
+   added (animations_add_from_scene, the binary's tail jump at 0x00118688; it does nothing for no world).
+   Ghidra had pasted animations_add_from_scene's body here. Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
+void animations_set_scene(Animations *animations,ISwerveObject *scene)
 
 {
-  undefined4 param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  int iVar1;
-  int *piVar2;
-  int iVar3;
-  int iVar4;
-  int *piStack_40;
-  int *piStack_3c;
-  int *piStack_38;
-  int *piStack_34;
-  int *piStack_30;
-  int iStack_2c;
-  int *piStack_28;
-  int aiStack_24 [3];
-  
-  animations_reset((Animations *)param_1);
-  if (param_2 != (int *)0x0) {
-    /* Ghidra had dropped arguments; restored from the disassembly (r2 = param_1 + 4, 0x00118668) */
-    (*((ISwerveObject *)param_2)->pvt->QueryInterface)((ISwerveObject *)param_2,9,(void **)(param_1 + 4));
-  }
-  if (*(int *)(param_1 + 4) != 0) {
-    animations_drop_missing((Animations *)param_1);   /* every slot is free here (animations_reset) */
-  }
-  piVar2 = *(int **)(param_1 + 4);
-  if (piVar2 != (int *)0x0) {
-    aiStack_24[0] = 0;
-    (*((const SwerveObject3DVtbl *)((ISwerveObject *)piVar2)->pvt)->GetAnimationTrackCount)
-        ((ISwerveObject *)piVar2,
-         aiStack_24 /* not arguments, value leftovers: *(code **)(*piVar2 + 0x14),param_4 */);
-    if (0 < aiStack_24[0]) {
-      for (iVar4 = 0; iVar4 < aiStack_24[0]; iVar4 = iVar4 + 1) {
-        piStack_28 = (int *)0x0;
-        iStack_2c = 0;
-        piStack_30 = (int *)0x0;
-        iVar1 = (*((const SwerveObject3DVtbl *)((ISwerveObject *)piVar2)->pvt)->GetAnimationTrack)
-                    ((ISwerveObject *)piVar2,iVar4,(ISwerveObject **)&piStack_30);
-        if (iVar1 == 0) {
-          piStack_34 = (int *)0x0;
-          iVar1 = (*((const SwerveAnimationTrackVtbl *)((ISwerveObject *)piStack_30)->pvt)->GetController)
-                      ((ISwerveObject *)piStack_30,(ISwerveObject **)&piStack_34);
-          if (iVar1 == 0) {
-            (*((const SwerveObject3DVtbl *)((ISwerveObject *)piStack_34)->pvt)->GetUserId)
-                ((ISwerveObject *)piStack_34,(int32 *)&piStack_28);
-            /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-            (*((ISwerveObject *)piStack_34)->pvt->Release)((ISwerveObject *)piStack_34);
-          }
-          piStack_38 = (int *)0x0;
-          iVar1 = (*((const SwerveAnimationTrackVtbl *)((ISwerveObject *)piStack_30)->pvt)
-                    ->GetKeyframeSequence)((ISwerveObject *)piStack_30,(ISwerveObject **)&piStack_38);
-          if (iVar1 == 0) {
-            (*((const SwerveKeyframeSequenceVtbl *)((ISwerveObject *)piStack_38)->pvt)->GetDuration)
-                ((ISwerveObject *)piStack_38,&iStack_2c);
-            /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-            (*((ISwerveObject *)piStack_38)->pvt->Release)((ISwerveObject *)piStack_38);
-          }
-          if (piStack_28 != (int *)0x0) {
-            iVar1 = 0;
-            do {
-              if (*(int **)(param_1 + iVar1 * 4 + 0x10) == piStack_28) {
-                iVar1 = param_1 + iVar1 * 4;
-                if (*(int *)(iVar1 + 0x1a0) < iStack_2c) {
-                  *(int *)(iVar1 + 0x1a0) = iStack_2c;
-                }
-                goto LAB_00120a28;
-              }
-              iVar1 = iVar1 + 1;
-            } while (iVar1 < 100);
-            iVar1 = animations_find_free_slot((Animations *)param_1);
-            if (iVar1 != -1) {
-              iVar3 = param_1 + iVar1 * 4;
-              *(int **)(iVar3 + 0x10) = piStack_28;
-              *(int *)(iVar3 + 0x1a0) = iStack_2c;
-              *(undefined1 *)(param_1 + iVar1 + 0x330) = 1;
-              *(undefined1 *)(param_1 + iVar1 + 0x394) = 2;
-              *(undefined4 *)(iVar3 + 0x3f8) = 0x3f800000;
-              *(undefined4 *)(iVar3 + 0x588) = 0;
-            }
-          }
-LAB_00120a28:
-          /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-          (*((ISwerveObject *)piStack_30)->pvt->Release)((ISwerveObject *)piStack_30);
-        }
-      }
-    }
-    piStack_28 = (int *)0x0;
-    iVar4 = (*((ISwerveObject *)piVar2)->pvt->QueryInterface)
-                ((ISwerveObject *)piVar2,9,(void **)&piStack_28);
-    if (iVar4 == 0) {
-      iStack_2c = 0;
-      (*((const SwerveGroupVtbl *)((ISwerveObject *)piStack_28)->pvt)->GetChildCount)
-          ((ISwerveObject *)piStack_28,&iStack_2c);
-      for (iVar4 = 0; iVar4 < iStack_2c; iVar4 = iVar4 + 1) {
-        piStack_30 = (int *)0x0;
-        iVar1 = (*((const SwerveGroupVtbl *)((ISwerveObject *)piStack_28)->pvt)->GetChild)
-                    ((ISwerveObject *)piStack_28,iVar4,(ISwerveObject **)&piStack_30);
-        if (iVar1 == 0) {
-          piStack_34 = (int *)0x0;
-          piStack_38 = (int *)0x0;
-          piStack_3c = (int *)0x0;
-          piStack_40 = (int *)0x0;
-          iVar1 = (*((ISwerveObject *)piStack_30)->pvt->QueryInterface)
-                      ((ISwerveObject *)piStack_30,9,(void **)&piStack_34);
-          if (iVar1 == 0) {
-            animations_add_from_scene((Animations *)param_1,(ISwerveObject *)piStack_34);
-            /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-            (*((ISwerveObject *)piStack_34)->pvt->Release)((ISwerveObject *)piStack_34);
-          }
-          else {
-            iVar1 = (*((ISwerveObject *)piStack_30)->pvt->QueryInterface)
-                        ((ISwerveObject *)piStack_30,0x16,(void **)&piStack_38);
-            if (iVar1 == 0) {
-              (*((const SwerveSkinnedMeshVtbl *)((ISwerveObject *)piStack_38)->pvt)->GetSkeleton)
-                  ((ISwerveObject *)piStack_38,(ISwerveObject **)&piStack_40);
-              animations_add_from_scene((Animations *)param_1,(ISwerveObject *)piStack_40);
-              /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-              (*((ISwerveObject *)piStack_40)->pvt->Release)((ISwerveObject *)piStack_40);
-              /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-              (*((ISwerveObject *)piStack_38)->pvt->Release)((ISwerveObject *)piStack_38);
-            }
-            else {
-              iVar1 = (*((ISwerveObject *)piStack_30)->pvt->QueryInterface)
-                          ((ISwerveObject *)piStack_30,0x11,(void **)&piStack_3c);
-              if (iVar1 == 0) {
-                animations_add_from_scene((Animations *)param_1,(ISwerveObject *)piStack_3c);
-                /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-                (*((ISwerveObject *)piStack_3c)->pvt->Release)((ISwerveObject *)piStack_3c);
-              }
-            }
-          }
-          /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-          (*((ISwerveObject *)piStack_30)->pvt->Release)((ISwerveObject *)piStack_30);
-        }
-      }
-      /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-      (*((ISwerveObject *)piStack_28)->pvt->Release)((ISwerveObject *)piStack_28);
-    }
-  }
-  return;
+  animations_reset(animations);
+  if (scene != (ISwerveObject *)0x0)
+    (*scene->pvt->QueryInterface)(scene,SWV_GROUP,(void **)&animations->world);
+  if (animations->world != (ISwerveObject *)0x0)
+    animations_drop_missing(animations);
+  animations_add_from_scene(animations,animations->world);
 }
 
 /* ==== 0x0011868C  (file offset 0x1868C)  boss_combat_region_setup ==================================== */
@@ -14792,7 +14666,8 @@ void kh_OnAppStart(KHApp *pMe)
             pMe->screens = pvVar4;
             iVar6 = INTEGER_265;
             if (pvVar4 != (void *)0x0) {
-              if (((pMe->nErr == 0) && (FUN_00118640(pMe->animations,pMe->pObj6c), pMe->nErr == 0)) &&
+              if (((pMe->nErr == 0) &&
+                   (animations_set_scene(pMe->animations,pMe->pObj6c), pMe->nErr == 0)) &&
                  (intro_start(pMe->intro), pMe->nErr == 0)) {
                 local_18 = (IBitmap *)0x0;
                 text_table_get_text(pMe->texts,TEXT_30,&local_18);
@@ -15979,7 +15854,7 @@ void settings_load(Progress *progress,const char *name)
    "swerve.m3g", else "intro.m3g", in which it also finds the group 0x3E11FC00 (Intro.characterGroup),
    loads "character.grp" into it (app_context_add_object; Intro.character) and hides the object 0x1DFBEC7F
    (JSR-184 1.1, Node.setRenderingEnable); error 263 when the scene does not load. Then, without an error,
-   adds the scene's animations (FUN_00118640). Called by intro_create and intro_start. */
+   adds the scene's animations (animations_set_scene). Called by intro_create and intro_start. */
 void intro_load_scene(int param_1,int *param_2)
 
 {
@@ -16038,7 +15913,8 @@ void intro_load_scene(int param_1,int *param_2)
   *(undefined4 *)(*(int *)(param_1 + 4) + 0x6c) = uVar1;
 LAB_0011b9d0:
   if (*param_2 == 0)
-    FUN_00118640(*(int *)(*(int *)(param_1 + 4) + 0x9c),*(int **)(*(int *)(param_1 + 4) + 0x6c));
+    animations_set_scene(((KHApp *)*(int *)(param_1 + 4))->animations,
+                         ((KHApp *)*(int *)(param_1 + 4))->pObj6c);
   return;
 }
 
@@ -17323,145 +17199,108 @@ switchD_0001d418_default:
   return MAKE_WORDS(uVar15,iVar4,iVar8);
 }
 
-/* ==== 0x0011D6CC  (file offset 0x1D6CC)  FUN_0011d6cc ================================================ */
-void FUN_0011d6cc(int param_1,int param_2)
+/* ==== 0x0011D6CC  (file offset 0x1D6CC)  enemy_hop_away ============================================== */
+/* GUESS: names. A waiting behaviour (Enemy.field_19c, between its turns; set by enemy_setup_type): it
+   keeps away from the player by hopping between its ten spots. In field_8c 6001 it plays animations[0]
+   (looping), shows its model and takes the model's position as hopStart; while the player's point
+   (enemy_get_player_point) is over 3 units away (squared distance above 9.0, planar_distance_squared_2)
+   and field_270 is clear, it only turns to face the player (direction_to, wrap_angle,
+   motion_entity_start_turn at speed 1.0). Otherwise (field_270, 1 at creation, is cleared) it picks the
+   spot, among those over 0.1 (squared) away, whose direction is the furthest from the player's (the
+   difference + 360, as an int, % 360, folded to 0 - 180; spot 0 when none), and hops there: hopSpeed is
+   the way there over hopDuration, the distance (float_sqrt) * 250 ms, it turns to the way, and field_8c
+   becomes 6003. In 6003 it moves along it (thunk_level_object_set_position) until the time is up or a step
+   comes 500 ms or more after the last one, then field_8c goes back to 6001 and the spot's script
+   (hopScripts[hopSpot], app_context_run_object_script with 0x267C603F) runs. Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void enemy_hop_away(Enemy *enemy,int32 now)
 
 {
-  void *pvVar1;
-  uint uVar2;
-  uint uVar3;
-  uint uVar4;
-  undefined4 uVar5;
-  int iVar6;
-  undefined4 uVar7;
-  uint uVar8;
-  uint uVar9;
-  undefined1 uVar10;
-  undefined1 uVar11;
-  uint32 uVar12;
-  uint32 uVar13;
-  uint64 uVar14;
-  uint local_34;
-  undefined4 local_30;
-  undefined4 local_2c;
-  
-  pvVar1 = WORD_HEXADECIMAL_267C603F;
-  uVar9 = *(int *)(param_1 + 0x8c) - 0x1700;
-  uVar11 = 0x70 < uVar9;
-  uVar10 = uVar9 == 0x71;
-  if ((bool)uVar10) {
-    enemy_play_animation((Enemy *)param_1,*(int *)(param_1 + 0x44),1);
-    enemy_get_player_point((uint32 *)&local_30,(Enemy *)param_1);
-    level_object_get_position((uint32 *)((undefined4 *)(param_1 + 0x254)),(LevelObject *)*(int *)(param_1 + 0x20));
-    level_object_set_visible((LevelObject *)*(int *)(param_1 + 0x20),1);
-    uVar9 = planar_distance_squared_2(param_1,*(undefined4 *)(param_1 + 0x254),*(undefined4 *)(param_1 + 600),
-                         *(uint *)(param_1 + 0x25c),local_30,local_2c);
-    float_compare_greater(uVar9,FLOAT_9);
-    if ((bool)uVar11 && !(bool)uVar10) {
-      uVar11 = 1;
-      uVar10 = 0;
-      if (*(int *)(param_1 + 0x270) == 0) {
-        uVar12 = direction_to(((KHApp *)*(int *)(param_1 + 0x74))->context,
-                              *(undefined4 *)(param_1 + 0x254),*(undefined4 *)(param_1 + 600),
-                              local_30,local_2c);
-        local_34 = uVar12;
-        uVar9 = motion_entity_get_heading((MotionEntity *)*(int *)(param_1 + 0x20));
-        local_34 = float_reverse_subtract(uVar9,local_34);
-        wrap_angle((undefined4)((KHApp *)*(int *)(param_1 + 0x74))->context,(uint32 *)&local_34);
-        motion_entity_start_turn((MotionEntity *)*(int *)(param_1 + 0x20),local_34,0x3f800000);
-        return;
+  uint32 target[3];
+  uint32 turn;
+  uint32 playerDirection;
+  uint32 best;
+  int32 bestSpot;
+  int32 i;
+  uint32 value;
+  uint32 dx;
+  uint32 time;
+  int32 elapsed;
+  uint32 x;
+  uint32 y;
+
+  if (enemy->field_8c == 0x1771) {   /* 6001 */
+    enemy_play_animation(enemy,enemy->animations[0],1);
+    enemy_get_player_point(target,enemy);
+    level_object_get_position(enemy->hopStart,(LevelObject *)enemy->field_20);
+    level_object_set_visible((LevelObject *)enemy->field_20,1);
+    value = planar_distance_squared_2(enemy,enemy->hopStart[0],enemy->hopStart[1],enemy->hopStart[2],
+                                      target[0],target[1]);
+    if ((float_compare_greater(value,FLOAT_9),FLOAT_GT(value,FLOAT_9)) && enemy->field_270 == 0) {
+      turn = direction_to(enemy->app->context,enemy->hopStart[0],enemy->hopStart[1],target[0],target[1]);
+      turn = float_reverse_subtract(motion_entity_get_heading((MotionEntity *)enemy->field_20),turn);
+      wrap_angle((int32)enemy->app->context,&turn);
+      motion_entity_start_turn((MotionEntity *)enemy->field_20,turn,0x3f800000);   /* 1.0f */
+      return;
+    }
+    enemy->field_270 = 0;
+    playerDirection = direction_to(enemy->app->context,enemy->hopStart[0],enemy->hopStart[1],target[0],
+                                   target[1]);
+    best = 0;
+    bestSpot = 0;
+    for (i = 0; i < 10; i++) {
+      value = planar_distance_squared_2(enemy,enemy->hopStart[0],enemy->hopStart[1],enemy->hopStart[2],
+                                        enemy->hopSpots[i][0],enemy->hopSpots[i][1]);
+      if ((float_compare_greater(value,FLOAT_0_POINT_1),FLOAT_GT(value,FLOAT_0_POINT_1))) {
+        value = direction_to(enemy->app->context,enemy->hopStart[0],enemy->hopStart[1],
+                             enemy->hopSpots[i][0],enemy->hopSpots[i][1]);
+        value = (uint32)float_to_int(float_add(float_subtract(value,playerDirection),FLOAT_360));
+        value = int_to_float((int32)rt_sdiv(360,(int32)value).high);   /* the remainder, % 360 */
+        if ((float_compare_greater(value,FLOAT_180),FLOAT_GT(value,FLOAT_180)))
+          value = float_reverse_subtract(value,FLOAT_360);
+        if ((float_compare_greater(value,best),FLOAT_GT(value,best))) {
+          best = value;
+          bestSpot = i;
+        }
       }
     }
-    *(undefined4 *)(param_1 + 0x270) = 0;
-    uVar12 = direction_to(((KHApp *)*(int *)(param_1 + 0x74))->context,
-                          *(undefined4 *)(param_1 + 0x254),*(undefined4 *)(param_1 + 600),local_30,
-                          local_2c);
-    uVar9 = FLOAT_360;
-    uVar3 = 0;
-    uVar2 = 0;
-    uVar8 = 0;
-    do {
-      iVar6 = param_1 + uVar8 * 0xc;
-      uVar4 = planar_distance_squared_2(param_1,*(undefined4 *)(param_1 + 0x254),*(undefined4 *)(param_1 + 600),
-                           *(uint *)(param_1 + 0x25c),*(undefined4 *)(iVar6 + 0x1cc),
-                           *(undefined4 *)(iVar6 + 0x1d0));
-      float_compare_greater(uVar4,FLOAT_0_POINT_1);
-      if ((bool)uVar11 && !(bool)uVar10) {
-        uVar13 = direction_to(((KHApp *)*(int *)(param_1 + 0x74))->context,
-                              *(undefined4 *)(param_1 + 0x254),*(undefined4 *)(param_1 + 600),
-                              *(undefined4 *)(iVar6 + 0x1cc),*(undefined4 *)(iVar6 + 0x1d0));
-        uVar4 = float_subtract(uVar13,uVar12);
-        uVar4 = float_add(uVar4,uVar9);
-        uVar4 = float_to_int(uVar4);
-        uVar14 = rt_sdiv(0x168,uVar4);
-        uVar4 = int_to_float((int32)uVar14.high);
-        float_compare_greater(uVar4,FLOAT_180);
-        if ((bool)uVar11 && !(bool)uVar10) {
-          uVar4 = float_reverse_subtract(uVar4,uVar9);
-        }
-        float_compare_greater(uVar4,uVar3);
-        if ((bool)uVar11 && !(bool)uVar10) {
-          uVar2 = uVar8;
-          uVar3 = uVar4;
-        }
-      }
-      uVar8 = uVar8 + 1;
-      uVar11 = 9 < uVar8;
-      uVar10 = uVar8 == 10;
-    } while ((int)uVar8 < 10);
-    iVar6 = param_1 + uVar2 * 0xc;
-    uVar5 = *(undefined4 *)(iVar6 + 0x1d0);
-    uVar7 = *(undefined4 *)(iVar6 + 0x1d4);
-    *(undefined4 *)(param_1 + 0x244) = *(undefined4 *)(iVar6 + 0x1cc);
-    *(undefined4 *)(param_1 + 0x248) = uVar5;
-    *(undefined4 *)(param_1 + 0x24c) = uVar7;
-    *(uint *)(param_1 + 0x250) = uVar2;
-    uVar9 = float_sqrt(planar_distance_squared_2(param_1,*(undefined4 *)(param_1 + 0x254),*(undefined4 *)(param_1 + 600),
-                            *(uint *)(param_1 + 0x25c),*(undefined4 *)(param_1 + 0x244),
-                            *(undefined4 *)(param_1 + 0x248)));
-    uVar9 = float_multiply(uVar9,FLOAT_250);
-    uVar9 = float_to_int(uVar9);
-    *(uint *)(param_1 + 0x260) = uVar9;
-    *(int *)(param_1 + 0x264) = param_2;
-    *(int *)(param_1 + 0x268) = param_2;
-    uVar2 = float_subtract(*(uint *)(param_1 + 0x244),*(uint *)(param_1 + 0x254));
-    uVar9 = int_to_float(uVar9);
-    uVar2 = float_reverse_divide(uVar9,uVar2);
-    *(uint *)(param_1 + 0x244) = uVar2;
-    uVar3 = float_subtract(*(uint *)(param_1 + 0x248),*(uint *)(param_1 + 600));
-    uVar3 = float_reverse_divide(uVar9,uVar3);
-    *(uint *)(param_1 + 0x248) = uVar3;
-    uVar8 = float_subtract(*(uint *)(param_1 + 0x24c),*(uint *)(param_1 + 0x25c));
-    uVar9 = float_reverse_divide(uVar9,uVar8);
-    *(uint *)(param_1 + 0x24c) = uVar9;
-    uVar12 = direction_to(((KHApp *)*(int *)(param_1 + 0x74))->context,0,0,uVar2,uVar3);
-    local_34 = uVar12;
-    uVar9 = motion_entity_get_heading((MotionEntity *)*(int *)(param_1 + 0x20));
-    local_34 = float_reverse_subtract(uVar9,local_34);
-    wrap_angle((undefined4)((KHApp *)*(int *)(param_1 + 0x74))->context,(uint32 *)&local_34);
-    motion_entity_start_turn((MotionEntity *)*(int *)(param_1 + 0x20),local_34,0x3f800000);
-    *(undefined4 *)(param_1 + 0x8c) = INTEGER_6003;
+    enemy->hopSpeed[0] = enemy->hopSpots[bestSpot][0];
+    enemy->hopSpeed[1] = enemy->hopSpots[bestSpot][1];
+    enemy->hopSpeed[2] = enemy->hopSpots[bestSpot][2];
+    enemy->hopSpot = bestSpot;
+    value = planar_distance_squared_2(enemy,enemy->hopStart[0],enemy->hopStart[1],enemy->hopStart[2],
+                                      enemy->hopSpeed[0],enemy->hopSpeed[1]);
+    enemy->hopDuration = float_to_int(float_multiply(float_sqrt(value),FLOAT_250));
+    enemy->hopStartTime = now;
+    enemy->hopLastStep = now;
+    dx = float_subtract(enemy->hopSpeed[0],enemy->hopStart[0]);
+    time = int_to_float(enemy->hopDuration);
+    enemy->hopSpeed[0] = float_reverse_divide(time,dx);
+    enemy->hopSpeed[1] = float_reverse_divide(time,float_subtract(enemy->hopSpeed[1],enemy->hopStart[1]));
+    enemy->hopSpeed[2] = float_reverse_divide(time,float_subtract(enemy->hopSpeed[2],enemy->hopStart[2]));
+    turn = direction_to(enemy->app->context,0,0,enemy->hopSpeed[0],enemy->hopSpeed[1]);
+    turn = float_reverse_subtract(motion_entity_get_heading((MotionEntity *)enemy->field_20),turn);
+    wrap_angle((int32)enemy->app->context,&turn);
+    motion_entity_start_turn((MotionEntity *)enemy->field_20,turn,0x3f800000);   /* 1.0f */
+    enemy->field_8c = INTEGER_6003;
   }
-  else if (*(int *)(param_1 + 0x8c) == 0x1773) {
-    uVar9 = param_2 - *(int *)(param_1 + 0x264);
-    if (((int)uVar9 < *(int *)(param_1 + 0x260)) && (param_2 - *(int *)(param_1 + 0x268) < 500)) {
-      uVar9 = int_to_float(uVar9);
-      uVar2 = float_multiply(uVar9,*(uint *)(param_1 + 0x244));
-      uVar2 = float_add(uVar2,*(uint *)(param_1 + 0x254));
-      uVar3 = float_multiply(uVar9,*(uint *)(param_1 + 0x248));
-      uVar3 = float_add(uVar3,*(uint *)(param_1 + 600));
-      uVar9 = float_multiply(uVar9,*(uint *)(param_1 + 0x24c));
-      uVar9 = float_add(uVar9,*(uint *)(param_1 + 0x25c));
-      thunk_level_object_set_position((LevelObject *)*(int *)(param_1 + 0x20),uVar2,uVar3,uVar9);
-      *(int *)(param_1 + 0x268) = param_2;
+  else if (enemy->field_8c == 0x1773) {   /* 6003 */
+    elapsed = now - enemy->hopStartTime;
+    if (elapsed < enemy->hopDuration && now - enemy->hopLastStep < 500) {
+      time = int_to_float(elapsed);
+      x = float_add(float_multiply(time,enemy->hopSpeed[0]),enemy->hopStart[0]);
+      y = float_add(float_multiply(time,enemy->hopSpeed[1]),enemy->hopStart[1]);
+      thunk_level_object_set_position((LevelObject *)enemy->field_20,x,y,
+                                      float_add(float_multiply(time,enemy->hopSpeed[2]),
+                                                enemy->hopStart[2]));
+      enemy->hopLastStep = now;
     }
     else {
-      *(undefined4 *)(param_1 + 0x8c) = INTEGER_6001;
-      app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x74))->context,
-                   *(undefined4 *)(param_1 + *(int *)(param_1 + 0x250) * 4 + 0x1a4),pvVar1);
+      enemy->field_8c = INTEGER_6001;
+      app_context_run_object_script(enemy->app->context,enemy->hopScripts[enemy->hopSpot],
+                                    WORD_HEXADECIMAL_267C603F);
     }
   }
-  return;
 }
 
 /* ==== 0x0011DAAC  (file offset 0x1DAAC)  FUN_0011daac ================================================ */
@@ -21664,7 +21503,7 @@ void FUN_001242b4(int param_1)
       *(undefined4 *)(param_1 + 0x90) = INTEGER_263;
     }
     else if (*(int *)(param_1 + 0x90) == 0) {
-      FUN_00118640(*(int *)(param_1 + 0x9c),*(int **)(param_1 + 0x6c));
+      animations_set_scene(((KHApp *)param_1)->animations,((KHApp *)param_1)->pObj6c);
       intro_start(*(Intro **)(param_1 + 0xa0));
       goto LAB_0012462c;
     }

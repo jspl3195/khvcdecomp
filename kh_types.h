@@ -1394,9 +1394,9 @@ typedef struct Enemy {
                                      enemy_spawn puts it back there when field_278 is set */
     uint32 health;                /* +0x03c a float (its bits); > 0 alive, shown in the health bar */
     struct CombatRegion *region; /* +0x040 the region that created it */
-    int32    animations[6];         /* +0x044 GUESS: names; its animations' indexes (animations_find,
-                                     enemy_setup_type); [2] the lunge's (enemy_lunge) */
-    uint8  unknown_5c[0x04];
+    int32    animations[7];         /* +0x044 GUESS: names; its animations' indexes (animations_find,
+                                     enemy_setup_type); [0] played looping while it hops (enemy_hop_away),
+                                     [2] the lunge's (enemy_lunge) */
     int32    field_60;              /* +0x060 */
     int32    field_64;              /* +0x064 */
     int32    field_68;              /* +0x068 */
@@ -1463,7 +1463,18 @@ typedef struct Enemy {
                                      between its turns (GUESS: the waiting behaviour) */
     int32  (*field_1a0)(struct Enemy *enemy, int32 now);   /* +0x1a0 alive, otherwise: during its turn
                                      (mode 3; GUESS: the attacking behaviour) */
-    uint8  unknown_1a4[0xcc];
+    uint32   hopScripts[10];      /* +0x1a4 GUESS: names (enemy_hop_away). The spots' level object names
+                                     (hashes, game_find_object): the object whose script runs on landing */
+    uint32   hopSpots[10][3];     /* +0x1cc floats (their bits): the spots it hops between, those objects'
+                                     positions (enemy_setup_type) */
+    uint32   hopSpeed[3];         /* +0x244 floats (their bits): the spot it hops to, then the way
+                                     there per ms */
+    int32    hopSpot;               /* +0x250 the spot it hops to */
+    uint32   hopStart[3];         /* +0x254 floats (their bits): where the hop starts */
+    int32    hopDuration;           /* +0x260 ms */
+    int32    hopStartTime;          /* +0x264 the time (ms) the hop started */
+    int32    hopLastStep;           /* +0x268 the time (ms) of its last step */
+    uint8  unknown_26c[0x04];
     int32    field_270;             /* +0x270 1 at creation */
     uint8  unknown_274[0x04];
     int32    field_278;             /* +0x278 when set, enemy_spawn moves its object back to
