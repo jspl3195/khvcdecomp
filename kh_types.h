@@ -138,7 +138,8 @@ typedef struct AppContext {
  * web_request_parse_reply, and the listener told what happened (web_request_notify). */
 typedef void (*WebRequestListener)(int32 context,int32 event,int32 value,int32 detail,int32 extra);
 typedef struct WebRequest {
-    WebRequestListener listener;  /* +0x00 told about progress, replies and failures (FUN_0010888c) */
+    WebRequestListener listener;  /* +0x00 told about progress, replies and failures
+                                     (screen_stack_on_web_event) */
     AEECallback callback;         /* +0x04 the IWeb's callback: pfnNotify = web_request_read */
     IWebResp *response;           /* +0x20 the response being read */
     int32    received;              /* +0x24 bytes received so far (the resume position) */
@@ -186,7 +187,7 @@ typedef struct ScreenStack {
                                      (screen_create) */
     struct WebRequest *webRequest; /* +0x18 the current ranking or download request: the menu handler
                                      (FUN_00101ad8) destroys the previous one and creates it, with
-                                     FUN_0010888c as its listener; 0 at creation, destroyed by
+                                     screen_stack_on_web_event as its listener; 0 at creation, destroyed by
                                      screen_stack_destroy */
     IImage *frameImages[6];       /* +0x1c the corners of the framed text boxes (text_box_draw): left and
                                      right for style 1, 3 and 2 */
@@ -199,7 +200,7 @@ typedef struct ScreenStack {
     struct UIElement *keyPickers[7]; /* +0x44 GUESS: name; the Controls screen's key pickers (ids 400 -
                                      406), one per Progress.controls[] entry (screen_stack_all_keys_bound) */
     int32    field_60;              /* +0x60 0 when FUN_00101ad8 starts a download for event 100, else 1;
-                                     the web reply handler (FUN_0010888c) reads it */
+                                     the web reply handler (screen_stack_on_web_event) reads it */
     char    *savedLevelName;        /* +0x64 GUESS: name; a copy of KHApp.pBufc4 made (string_replace)
                                      before pBufc8 replaces it for a download; 0 at creation */
 } ScreenStack;                    /* 0x68 bytes (screen_stack_create); only the fields named so far */
@@ -522,7 +523,8 @@ typedef struct Progress {
                                      the game, so that after a suspend (FUN_001242b4) the summary opens
                                      again; saved as '0'/'1' */
     int32    levelLoaded;           /* +0x720 GUESS: name; 1 once the level file is loaded (game_create),
-                                     0 after a reset and a finished download (FUN_0010888c); saved */
+                                     0 after a reset and a finished download (screen_stack_on_web_event);
+                                     saved */
     struct KHApp *app;            /* +0x724 the app it belongs to */
     uint8   *saveCopy;             /* +0x728 GUESS: name; the last saved game, 0x800 bytes (progress_save
                                      copies it there), which the loader progress_load reads with no file

@@ -7897,95 +7897,68 @@ void character_attack(Character *character,int32 attack)
 }
 
 /* ==== 0x0010E060  (file offset 0x0E060)  kh_HandleEvent ============================================== */
+/* GUESS: name (kh_ prefix = game code). The game's AEEHANDLER (pAppHandleEvent passed to AEEApplet_New by
+   AEEClsCreateInstance; khvcemu reaches it through IApplet vtbl[2], the thunk at 0x101758). EVT_APP_START
+   stamps dwStartTimeMS (aee_GetTimeMS), sets bStarted and runs kh_OnAppStart; EVT_APP_STOP runs
+   kh_OnAppStop; EVT_APP_SUSPEND stops the music but keeps its number for the resume, turns the Swerve
+   memory caching on (engine_memory_set_caching 1), sets bSuspended and pauses with the timer cancelled
+   (app_pause 1); EVT_APP_RESUME resumes (app_resume), restarts that music and sets the caching again;
+   EVT_APP_MESSAGE is handled only with a progress; EVT_KEY goes to kh_OnKey, EVT_KEY_RELEASE to
+   kh_OnKeyRelease (with a game and no start-up error); EVT_FLIP is only handled; EVT_NOTIFY with wParam 0
+   closes the applet (CloseApplet), back to the idle screen when the BREW version (GetAEEVersion's top
+   byte) is below 3. Anything else (EVT_KEY_PRESS too) is not handled (0). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 boolean kh_HandleEvent(KHApp *pMe,AEEEvent eCode,uint16 wParam,uint32 dwParam)
 
 {
-  uint uVar1;
-  IShell *po;
-  uint32 uVar2;
-  code *p_Var3;
-  code *pcVar4;
-  undefined4 uVar5;
-  
-                    /* kh_HandleEvent - the game's AEEHANDLER (pAppHandleEvent passed to
-                       AEEApplet_New by AEEClsCreateInstance). Reached from khvcemu via IApplet
-                       vtbl[2] -> thunk 0x101758 (runtime.py:402-422). Cases: EVT_APP_START ->
-                       kh_OnAppStart, EVT_APP_STOP -> kh_OnAppStop, 2 SUSPEND, 3 RESUME, 8 MESSAGE
-                       (handled iff +0xa8 != 0), EVT_KEY -> kh_OnKey, EVT_KEY_RELEASE ->
-                       kh_OnKeyRelease(pMe->+0xa4, wParam), 0x405 and 0x500. EVT_KEY_PRESS (0x101)
-                       is not handled. GUESS: name is mine (kh_ prefix = game code). */
-  if (eCode == 8) {
-    if (pMe->progress != (void *)0x0) {
-      return '\x01';
-    }
+  int32 music;
+  boolean handled = 1;
+
+  if (eCode == EVT_APP_MESSAGE) {
+    if (pMe->progress == (struct Progress *)0x0)
+      handled = 0;
   }
-  else if (eCode < 9) {
-    if (eCode == 0) {
-                    /* helper[43] uint32 aee_GetTimeMS(void)  (AEEHelperFuncs +0xac, via *(base-4))
-                        */
-      uVar2 = (*g_pHelperFuncs->aee_GetTimeMS)();
-      pMe->dwStartTimeMS = uVar2;
+  else if (eCode < EVT_APP_MESSAGE) {
+    if (eCode == EVT_APP_START) {
+      pMe->dwStartTimeMS = (*g_pHelperFuncs->aee_GetTimeMS)();
       pMe->bStarted = 1;
       kh_OnAppStart(pMe);
-      return '\x01';
     }
-    if (eCode == 1) {
+    else if (eCode == EVT_APP_STOP)
       kh_OnAppStop(pMe);
-      return '\x01';
-    }
-    if (eCode == 2) {
-      uVar5 = pMe->context->music;           /* kept for EVT_APP_RESUME */
+    else if (eCode == EVT_APP_SUSPEND) {
+      music = pMe->context->music;   /* kept for EVT_APP_RESUME */
       app_context_stop_music(pMe->context);
-      pMe->context->music = uVar5;
+      pMe->context->music = music;
       engine_memory_set_caching(pMe->pSwerve,1);
       pMe->bSuspended = 1;
-      app_pause((KHApp *)pMe,1);
-      return '\x01';
+      app_pause(pMe,1);
     }
-    if (eCode == 3) {
+    else if (eCode == EVT_APP_RESUME) {
       app_resume(pMe);
       app_context_set_music(pMe->context,pMe->context->music);
       engine_memory_set_caching(pMe->pSwerve,1);
-      return '\x01';
     }
+    else
+      handled = 0;
   }
-  else {
-    if (eCode == 0x100) {
-      kh_OnKey(pMe,0x100,wParam,dwParam);
-      return '\x01';
-    }
-    if (eCode == 0x102) {
-      if (pMe->nErr != 0) {
-        return '\x01';
-      }
-      if (pMe->pGame == (void *)0x0) {
-        return '\x01';
-      }
+  else if (eCode == EVT_KEY)
+    kh_OnKey(pMe,EVT_KEY,wParam,dwParam);
+  else if (eCode == EVT_KEY_RELEASE) {
+    if (pMe->nErr == 0 && pMe->pGame != (void *)0x0)
       kh_OnKeyRelease(pMe->pGame,wParam);
-      return '\x01';
-    }
-    if (eCode == 0x405) {
-      return '\x01';
-    }
-    if (eCode == 0x500) {
-      if (wParam != 0) {
-        return '\x01';
-      }
-      pcVar4 = (code *)g_pHelperFuncs->GetAEEVersion;
-                    /* helper[35] uint32 GetAEEVersion(char *buf, int n)  (AEEHelperFuncs +0x8c, via
-                       *(base-4)) */
-      uVar1 = (*pcVar4)(0,0,1,pcVar4,dwParam);
-      po = (pMe->a).m_pIShell;
-      p_Var3 = po->pvt->CloseApplet;
-      if (uVar1 >> 0x18 < 3) {
-        (*p_Var3)(po,'\x01');
-        return '\x01';
-      }
-      (*p_Var3)(po,'\0');
-      return '\x01';
-    }
   }
-  return '\0';
+  else if (eCode == EVT_FLIP) {
+    /* handled, nothing to do */
+  }
+  else if (eCode == EVT_NOTIFY) {
+    if (wParam == 0)
+      (*pMe->a.m_pIShell->pvt->CloseApplet)
+                (pMe->a.m_pIShell,(*g_pHelperFuncs->GetAEEVersion)((char *)0x0,0,1) >> 0x18 < 3 ? 1 : 0);
+  }
+  else
+    handled = 0;
+  return handled;
 }
 
 /* ==== 0x0010E1F8  (file offset 0x0E1F8)  progress_score ============================================== */

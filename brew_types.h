@@ -259,7 +259,7 @@ typedef struct AEEHelperFuncs {
     /*  32 +0x080 */ AECHAR * (*wstrncopyn)(AECHAR *dst, int nDstChars, const AECHAR *src, int nCount);
     /*  33 +0x084 */ int (*OEMStrLen)(void *a, ...);   /* signature unknown (not implemented by khvcemu) */
     /*  34 +0x088 */ int (*OEMStrSize)(void *a, ...);   /* signature unknown (not implemented by khvcemu) */
-    /*  35 +0x08c */ uint32 (*GetAEEVersion)(char *buf, int n);
+    /*  35 +0x08c */ uint32 (*GetAEEVersion)(char *buf, int n, uint16 flags);
     /*  36 +0x090 */ int (*atoi)(const char *s);
     /*
      * f_op - BREW floating-point arithmetic helper (AEEHelperFuncs slot 37, byte offset +0x94)
