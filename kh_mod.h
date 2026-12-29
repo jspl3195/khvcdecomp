@@ -664,11 +664,11 @@ undefined4 FUN_0011ae04(int param_1,undefined4 param_2,int *param_3,int param_4,
 void level_object_load_clipart(int param_1,undefined4 param_2,int param_3,undefined4 param_4,int param_5, undefined4 *param_6);   /* 0x0011B044 GUESS: name, see kh_mod.c */
 int32 progress_read_file(Progress *progress,const char *name,void *buffer,uint32 size);   /* 0x0011B0CC GUESS: name, see kh_mod.c */
 undefined4 progress_load(int param_1,int param_2);   /* 0x0011B178 GUESS: name, see kh_mod.c */
-undefined8 FUN_0011b518(int param_1,int param_2);
+ISwerveObject * m3g_load_last_object(AppContext *context,const char *name);   /* 0x0011B518 GUESS: name, see kh_mod.c */
 undefined4 records_load(int param_1);   /* 0x0011B5F0 GUESS: name, see kh_mod.c */
 void settings_load(int param_1,undefined4 param_2);   /* 0x0011B6F0 GUESS: name, see kh_mod.c */
 void intro_load_scene(int param_1,int *param_2);   /* 0x0011B890 GUESS: name, see kh_mod.c */
-undefined4 FUN_0011ba0c(int param_1,undefined4 param_2);
+ISwerveObject * m3g_load_world(AppContext *context,const char *name);   /* 0x0011BA0C GUESS: name, see kh_mod.c */
 int32 sound_entry_on_notify(SoundEntry *entry,AEEMediaCmdNotify *notify);   /* 0x0011BB00 GUESS: name, see kh_mod.c */
 int32 sound_set_loop(SoundSet *set,int32 index);   /* 0x0011BB58 GUESS: name, see kh_mod.c */
 int FUN_0011bb9c(int param_1,undefined4 *param_2);

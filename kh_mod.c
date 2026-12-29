@@ -1419,11 +1419,12 @@ LAB_00103858:
         (*g_pHelperFuncs->sprintf)
                   (pvVar16,(int32)STRING_PERCENT_S_PERCENT_S_PERCENT_S_00127D44,(int32)STRING_RO,
                    *(undefined4 *)(*param_1 + 0xc4),(int32)STRING_JTEXT_DOT_M3G);
-                    /* 0x101cf8 bl FUN_0011b518: only r0/r1 are inputs (Ghidra's prototype had 4
+                    /* 0x101cf8 bl m3g_load_last_object: only r0/r1 are inputs (Ghidra's prototype had 4
                        parameters: param_3 was never read, and param_4 only went into local_10,
                        which the call through vtable slot +0x10 (with &local_10) overwrites before
                        it is read: a stack slot spilled from r3, not an argument). */
-        piVar4 = (int *)FUN_0011b518((undefined4)((KHApp *)*param_1)->context,pvVar16).low;
+        piVar4 = (int *)m3g_load_last_object((AppContext *)((KHApp *)*param_1)->context,
+                                             (const char *)pvVar16);
         helper_free(pvVar16);
         if (piVar4 != (int *)0x0) {
           game_pause(*param_1);
@@ -5757,7 +5758,8 @@ int * FUN_0010a5d8(int *param_1,undefined4 param_2,int *param_3)
     param_1[iVar1 + 0x86] = 0;
     iVar1 = iVar2;
   } while (iVar2 < 5);
-  iVar1 = FUN_0011ba0c((undefined4)((KHApp *)param_1[0x85])->context,(int32)STRING_BASE_DOT_M3G);
+  iVar1 = (int)m3g_load_world((AppContext *)((KHApp *)param_1[0x85])->context,
+                              (const char *)STRING_BASE_DOT_M3G);
   *(int *)(param_1[0x85] + 0x6c) = iVar1;
   if (iVar1 == 0) {
     iVar6 = -1;
@@ -6601,8 +6603,8 @@ Screen * screen_create(Screen *screen,ScreenStack *stack,uint8 framed)
 /* ==== 0x0010BE14  (file offset 0x0BE14)  text_table_create =========================================== */
 /* GUESS: names. The text table's constructor (KHApp.texts, made by kh_OnAppStart): allocates its 8 bytes
    when `table` is 0 (returns 0 when out of memory), keeps the app and loads the game's texts from
-   "language.m3g" (FUN_0011b518, the Swerve Loader, JSR-184 1.1, Loader.load: its last object is kept as
-   the source the texts are looked up in). */
+   "language.m3g" (m3g_load_last_object, the Swerve Loader, JSR-184 1.1, Loader.load: its last object is
+   kept as the source the texts are looked up in). */
 TextTable * text_table_create(TextTable *table)
 
 {
@@ -6610,7 +6612,8 @@ TextTable * text_table_create(TextTable *table)
     return table;
   table->app = (*g_pHelperFuncs->GetAppInstance)();
   table->source =
-       (ISwerveObject *)FUN_0011b518((int)table->app->context,(int32)STRING_LANGUAGE_DOT_M3G).low;
+       (ISwerveObject *)m3g_load_last_object((AppContext *)table->app->context,
+                                             (const char *)STRING_LANGUAGE_DOT_M3G);
   return table;
 }
 
@@ -10628,7 +10631,7 @@ int32 script_command_run(ScriptCommand *command)
       name = (*g_pHelperFuncs->malloc)((*g_pHelperFuncs->strlen)(command->text) + 5);
       (*g_pHelperFuncs->strcpy)(name,command->text);
       (*g_pHelperFuncs->strcat)(name,STRING_DOT_M3G_0012770C);
-      source = (int32 *)FUN_0011b518(context,(int)name).low;
+      source = (int32 *)m3g_load_last_object((AppContext *)context,(const char *)name);
       (*g_pHelperFuncs->free)(name);
       if (source != (int32 *)0x0) {
         (*((const SwerveWorldVtbl *)((ISwerveObject *)source)->pvt)->GetBackground)
@@ -15895,7 +15898,7 @@ undefined4 FUN_0011ae04(int param_1,undefined4 param_2,int *param_3,int param_4,
                     /* helper[3] char * strcat(char *dst, const char *src)  (AEEHelperFuncs +0xc,
                        via *(base-4)) */
     (*g_pHelperFuncs->strcat)(uVar3,(int32)STRING_DOT_M3G_00127F00);
-    local_2c = (int *)FUN_0011b518(param_1,uVar3).low;
+    local_2c = (int *)m3g_load_last_object((AppContext *)param_1,(const char *)uVar3);
                     /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
     (*g_pHelperFuncs->free)(uVar3);
     if (local_28 != (int *)0x0) {
@@ -15968,7 +15971,8 @@ void level_object_load_clipart(int param_1,undefined4 param_2,int param_3,undefi
    gave any bytes (a short read counts), else 0. With no buffer, BREW's Read gives the bytes left, which
    progress_file_exists uses as its test. The file manager's word on the stack is where `size` (r3) was
    pushed at entry (Ghidra's local_18 = param_4), and it is released even when CreateInstance failed
-   (0x0011b15c): a Release through `size` or 0 (GAME_BUGS.md). */
+   (0x0011b15c): a Release through `size` or 0 (GAME_BUGS.md). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
 int32 progress_read_file(Progress *progress,const char *name,void *buffer,uint32 size)
 
 {
@@ -16117,49 +16121,40 @@ undefined4 progress_load(int param_1,int param_2)
   return 1;
 }
 
-/* ==== 0x0011B518  (file offset 0x1B518)  FUN_0011b518 ================================================ */
-undefined8 FUN_0011b518(int param_1,int param_2)
+/* ==== 0x0011B518  (file offset 0x1B518)  m3g_load_last_object ======================================== */
+/* GUESS: names. Loads the M3G file `name` with a new Swerve Loader (ISwerve::CreateObject, SWV_LOADER 14;
+   JSR-184 1.1, Loader.load; swvLoader_Load 0x01039aac) and returns its last root object (GetObjectCount,
+   GetObject 0x010399c4): each object fetched releases the one before, so only the last stays held. The
+   walk stops at the first GetObject that fails, and the Loader is released. Returns 0 when the Loader
+   cannot be created, the file does not load or it holds no objects. The count's word on the stack is where
+   `name` (r1) was pushed at entry, so a GetObjectCount that fails before writing it leaves the count as
+   that pointer. Used for "language.m3g" (the text table's source), "intro.m3g" scenes and the scenes the
+   script loads. r1 is left as the count; callers read r0 only. Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+ISwerveObject * m3g_load_last_object(AppContext *context,const char *name)
 
 {
-  int *param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  int *piVar1;
-  int iVar2;
-  int iVar3;
-  int local_18;
-  int *local_14;
-  int *local_10;
-  undefined8 uVar4;
-  
-  local_14 = (int *)0x0;
-  piVar1 = *(int **)(*(int *)(param_1 + 0xc) + 100);
-  local_18 = param_2;
-  local_10 = param_4;
-  iVar2 = (*((ISwerve *)piVar1)->pvt->CreateObject)((ISwerve *)piVar1,0xe,(void **)&local_10);
-  if (iVar2 == 0) {
-    iVar2 = (*((const SwerveLoaderVtbl *)((ISwerveObject *)local_10)->pvt)->Load)
-                ((ISwerveObject *)local_10,(void *)param_2);
-    if (iVar2 == 0) {
-      (*((const SwerveLoaderVtbl *)((ISwerveObject *)local_10)->pvt)->GetObjectCount)
-          ((ISwerveObject *)local_10,&local_18);
-      iVar3 = 0;
-      iVar2 = 0;
-      while ((iVar3 < local_18 && (iVar2 == 0))) {
-        if (local_14 != (int *)0x0) {
-          /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-          (*((ISwerveObject *)local_14)->pvt->Release)((ISwerveObject *)local_14);
-          local_14 = (int *)0x0;
-        }
-        iVar2 = (*((const SwerveLoaderVtbl *)((ISwerveObject *)local_10)->pvt)->GetObject)
-                    ((ISwerveObject *)local_10,iVar3,&local_14);
-        iVar3 = iVar3 + 1;
+  ISwerveObject *loader;
+  ISwerveObject *object = (ISwerveObject *)0x0;
+  int32 count = (int32)name;   /* [sp]: r1 pushed at entry, until GetObjectCount writes it */
+  int32 result;
+  int32 i;
+
+  if ((*context->app->pSwerve->pvt->CreateObject)(context->app->pSwerve,SWV_LOADER,(void **)&loader) != 0)
+    return object;
+  result = (*((const SwerveLoaderVtbl *)loader->pvt)->Load)(loader,(void *)name);
+  if (result == 0) {
+    (*((const SwerveLoaderVtbl *)loader->pvt)->GetObjectCount)(loader,&count);
+    for (i = 0; i < count && result == 0; i++) {
+      if (object != (ISwerveObject *)0x0) {
+        (*object->pvt->Release)(object);
+        object = (ISwerveObject *)0x0;
       }
+      result = (*((const SwerveLoaderVtbl *)loader->pvt)->GetObject)(loader,i,&object);
     }
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)local_10)->pvt->Release)((ISwerveObject *)local_10);
   }
-  return MAKE_WORDS(uVar4,local_18,local_14);
+  (*loader->pvt->Release)(loader);
+  return object;
 }
 
 /* ==== 0x0011B5F0  (file offset 0x1B5F0)  records_load ================================================ */
@@ -16306,7 +16301,7 @@ void intro_load_scene(int param_1,int *param_2)
   else {
     uVar1 = (undefined4)((KHApp *)*(int *)(param_1 + 4))->context;
     if (*(int *)(param_1 + 0x9c) != 1) {
-      piVar4 = (int *)FUN_0011ba0c(uVar1,(int32)STRING_INTRO_DOT_M3G);
+      piVar4 = (int *)m3g_load_world((AppContext *)uVar1,(const char *)STRING_INTRO_DOT_M3G);
       iVar3 = INTEGER_263;
       *(int **)(*(int *)(param_1 + 4) + 0x6c) = piVar4;
       if (piVar4 == (int *)0x0) {
@@ -16335,7 +16330,7 @@ void intro_load_scene(int param_1,int *param_2)
     }
     iVar3 = (int32)STRING_SWERVE_DOT_M3G;
   }
-  uVar1 = FUN_0011ba0c(uVar1,iVar3);
+  uVar1 = (undefined4)m3g_load_world((AppContext *)uVar1,(const char *)iVar3);
   *(undefined4 *)(*(int *)(param_1 + 4) + 0x6c) = uVar1;
 LAB_0011b9d0:
   if (*param_2 == 0)
@@ -16343,46 +16338,40 @@ LAB_0011b9d0:
   return;
 }
 
-/* ==== 0x0011BA0C  (file offset 0x1BA0C)  FUN_0011ba0c ================================================ */
-undefined4 FUN_0011ba0c(int param_1,undefined4 param_2)
+/* ==== 0x0011BA0C  (file offset 0x1BA0C)  m3g_load_world ============================================== */
+/* GUESS: names. Loads the M3G file `name` with a new Swerve Loader (ISwerve::CreateObject, SWV_LOADER 14;
+   JSR-184 1.1, Loader.load) and returns its World: each root object (GetObjectCount, GetObject) is asked
+   for the World interface (QueryInterface, SWV_WORLD 31) into the result and released again. The walk goes
+   on only while those calls succeed, so it ends at the first object that is not a World (its
+   QueryInterface gives 3), and a later World replaces an earlier one without releasing it. The Loader is
+   released. Returns 0 when nothing is found. Used for "base.m3g" (KHApp +0x6c, game creation) and the
+   intro scenes. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with
+   the others of its round, the same. */
+ISwerveObject * m3g_load_world(AppContext *context,const char *name)
 
 {
-  int *piVar1;
-  int iVar2;
-  int iVar3;
-  int *local_1c;
-  int local_18;
-  undefined4 local_14;
-  int *local_10;
-  
-  local_10 = (int *)0x0;
-  local_14 = 0;
-  piVar1 = *(int **)(*(int *)(param_1 + 0xc) + 100);
-  iVar2 = (*((ISwerve *)piVar1)->pvt->CreateObject)((ISwerve *)piVar1,0xe,(void **)&local_10);
-  if (iVar2 == 0) {
-    iVar2 = (*((const SwerveLoaderVtbl *)((ISwerveObject *)local_10)->pvt)->Load)
-                ((ISwerveObject *)local_10,(void *)param_2);
-    if (iVar2 == 0) {
-      (*((const SwerveLoaderVtbl *)((ISwerveObject *)local_10)->pvt)->GetObjectCount)
-          ((ISwerveObject *)local_10,&local_18);
-      iVar3 = 0;
-      iVar2 = 0;
-      while ((iVar3 < local_18 && (iVar2 == 0))) {
-        iVar2 = (*((const SwerveLoaderVtbl *)((ISwerveObject *)local_10)->pvt)->GetObject)
-                    ((ISwerveObject *)local_10,iVar3,&local_1c);
-        if (iVar2 == 0) {
-          iVar2 = (*((ISwerveObject *)local_1c)->pvt->QueryInterface)
-                      ((ISwerveObject *)local_1c,0x1f,(void **)&local_14);
-          /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-          (*((ISwerveObject *)local_1c)->pvt->Release)((ISwerveObject *)local_1c);
-        }
-        iVar3 = iVar3 + 1;
+  ISwerveObject *loader = (ISwerveObject *)0x0;
+  ISwerveObject *world = (ISwerveObject *)0x0;
+  ISwerveObject *object;
+  int32 count;
+  int32 result;
+  int32 i;
+
+  if ((*context->app->pSwerve->pvt->CreateObject)(context->app->pSwerve,SWV_LOADER,(void **)&loader) != 0)
+    return world;
+  result = (*((const SwerveLoaderVtbl *)loader->pvt)->Load)(loader,(void *)name);
+  if (result == 0) {
+    (*((const SwerveLoaderVtbl *)loader->pvt)->GetObjectCount)(loader,&count);
+    for (i = 0; i < count && result == 0; i++) {
+      result = (*((const SwerveLoaderVtbl *)loader->pvt)->GetObject)(loader,i,&object);
+      if (result == 0) {
+        result = (*object->pvt->QueryInterface)(object,SWV_WORLD,(void **)&world);
+        (*object->pvt->Release)(object);
       }
     }
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)local_10)->pvt->Release)((ISwerveObject *)local_10);
   }
-  return local_14;
+  (*loader->pvt->Release)(loader);
+  return world;
 }
 
 /* ==== 0x0011BB00  (file offset 0x1BB00)  sound_entry_on_notify ======================================= */

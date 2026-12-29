@@ -210,8 +210,8 @@ typedef struct ScreenStack {
  * wide (text_table_get_wide_text). */
 typedef struct TextTable {
     struct KHApp *app;            /* +0x00 */
-    ISwerveObject *source;        /* +0x04 the last object of "language.m3g" (FUN_0011b518), released by
-                                     text_table_destroy */
+    ISwerveObject *source;        /* +0x04 the last object of "language.m3g" (m3g_load_last_object),
+                                     released by text_table_destroy */
 } TextTable;
 
 /* ---- The game's UI elements (GUESS: names) ------------------------------------------------------
@@ -546,7 +546,8 @@ struct LevelObject;
 typedef struct CollisionShape {
     int32    kind;                  /* +0x00 1 "inner", 2 "outer" */
     int32    form;                  /* +0x04 3 circle, 4 cylinder, 5 cuboid, 6 rect, 7 sphere, 8 poly */
-    uint32 position[3];           /* +0x08 floats (their bits): the entity's position (node_get_world_position) */
+    uint32 position[3];           /* +0x08 floats (their bits): the entity's position
+                                     (node_get_world_position) */
     uint32 minimum[3];            /* +0x14 floats: the box around it */
     uint32 maximum[3];            /* +0x20 floats */
     uint32 radius;                /* +0x2c a float (its bits) */
