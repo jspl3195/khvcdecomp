@@ -8957,7 +8957,7 @@ LAB_0010f0cc:
 /* ==== 0x0010F244  (file offset 0x0F244)  item_drops_get_chances ====================================== */
 /* GUESS: names. The chances (floats, their bits; they add up to 1.0) that a dropped item is of each kind
    (ItemDrops.kinds): [0] health, 1 - the health fraction; [1] MP, the rest times the MP missing;
-   [2] munny, what is left. FUN_0010fbf4 compares a random value with them for each item it drops. The
+   [2] munny, what is left. item_drops_spawn compares a random value with them for each item it drops. The
    binary computes the health fraction back from chances[0], and reads app->progress twice (the same
    pointer). */
 void item_drops_get_chances(ItemDrops *drops,uint32 *chances)
@@ -9136,7 +9136,8 @@ void FUN_0010f4d0(int param_1,uint param_2,undefined4 param_3,undefined4 param_4
         uVar8 = 1;
         uVar5 = motion_entity_get_heading((MotionEntity *)*(int *)(param_1 + 4));
         level_object_get_position((uint32 *)&local_30,(LevelObject *)*(int *)(param_1 + 0x1c));
-        FUN_0010fbf4(*(int **)(*(int *)(param_1 + 0x24) + 0x114),local_30,uStack_2c,uStack_28,uVar5,
+        item_drops_spawn(*(ItemDrops **)(*(int *)(param_1 + 0x24) + 0x114),local_30,uStack_2c,
+                         uStack_28,uVar5,
                      *(int *)(param_1 + 0xc0),*(int *)(param_1 + 0xc4),
                      *(undefined4 *)(param_1 + 200),*(uint *)(param_1 + 0xcc),
                      *(undefined4 *)(param_1 + 0xd0));
@@ -9206,7 +9207,8 @@ joined_r0x0010f71c:
     uVar7 = motion_entity_get_heading((MotionEntity *)*(int *)(**(int **)(*(int *)(param_1 + 0x24) + 0x120) + 4));
     uVar3 = float_add(uVar7,uVar3);
     level_object_get_position((uint32 *)&local_30,(LevelObject *)*(int *)(param_1 + 0x1c));
-    FUN_0010fbf4(*(int **)(*(int *)(param_1 + 0x24) + 0x114),local_30,uStack_2c,uStack_28,uVar3,
+    item_drops_spawn(*(ItemDrops **)(*(int *)(param_1 + 0x24) + 0x114),local_30,uStack_2c,
+                     uStack_28,uVar3,
                  *(int *)(param_1 + 0xc0),*(int *)(param_1 + 0xc4),*(undefined4 *)(param_1 + 200),
                  *(uint *)(param_1 + 0xcc),*(undefined4 *)(param_1 + 0xd0));
   }
@@ -9354,176 +9356,117 @@ int32 files_remove_by_prefix(AppContext *context,const char *prefix)
 }
 
 
-/* ==== 0x0010FB90  (file offset 0x0FB90)  FUN_0010fb90 ================================================ */
-void FUN_0010fb90(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+/* ==== 0x0010FB90  (file offset 0x0FB90)  item_drops_spawn_around ===================================== */
+/* GUESS: name. Drops up to three items around (x, y, z) at no particular heading (item_drops_spawn with
+   heading 0, any side, spread 2.0 and at least 0.1 out): the enemies' death (enemy_update). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
+   the same. */
+void item_drops_spawn_around(ItemDrops *drops,uint32 x,uint32 y,uint32 z)
 
 {
-  FUN_0010fbf4(param_1,param_2,param_3,param_4,0,0,0,0x40000000,FLOAT_0_POINT_1,0);
-  return;
+  item_drops_spawn(drops,x,y,z,0,0,0,0x40000000,FLOAT_0_POINT_1,0);
 }
 
-/* ==== 0x0010FBF4  (file offset 0x0FBF4)  FUN_0010fbf4 ================================================ */
-void FUN_0010fbf4(int *param_1,uint param_2,uint param_3,uint param_4,uint param_5,int param_6,
-                 int param_7,uint param_8,uint param_9,uint param_10)
+/* ==== 0x0010FBF4  (file offset 0x0FBF4)  item_drops_spawn ============================================ */
+/* GUESS: names. Drops up to three items (fewer when the slots run out: item_drops_find_free_slot) from (x,
+   y, z + 1.0): with 15 random floats (random_floats), five per item, the first's magnitude against the
+   chances (item_drops_get_chances) picks its kind (health, MP, munny: kinds, item_drops_show_kind), the
+   next two times `spread` its offset (x, y) at the heading `heading` + `headingOffset`, pushed out to at
+   least `minimum` either way and, for `signX` / `signY` not 0, made that sign; the fourth makes the move's
+   time (500 - 600 ms: motion_entity_move_to to the ground there, game_get_surface_height) and the fifth
+   its time on the ground (timeLeft, 15 - 20 s). The random floats are freed (the helper table's free).
+   Used by the hitspheres (FUN_0010f4d0) and item_drops_spawn_around. Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void item_drops_spawn(ItemDrops *drops,uint32 x,uint32 y,uint32 z,uint32 heading,int32 signX,int32 signY,
+                      uint32 spread,uint32 minimum,uint32 headingOffset)
 
 {
-  float64 dVar2;   /* the double whose low word is uVar2 */
-  undefined4 uVar1;
-  uint uVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  uint uVar6;
-  uint uVar7;
-  uint uVar8;
-  int *piVar15;
-  int iVar9;
-  undefined1 uVar10;
-  undefined1 uVar11;
-  undefined1 uVar12;
-  bool bVar13;
-  bool bVar14;
-  int local_60;
-  uint local_5c;
-  uint local_58;
-  uint local_54;
-  int local_50;
-  int local_4c;
-  uint32 chances[3];   /* item_drops_get_chances; [2] is not read */
-  int local_3c;
-  uint local_38;
-  int *piStack_34;
-  uint local_30;
-  uint local_2c;
-  uint local_28;
-  
-  piStack_34 = param_1;
-  local_30 = param_2;
-  local_2c = param_3;
-  local_28 = param_4;
-  dVar2 = float_to_double(param_4);
-  uVar2 = dVar2.low;
-  dVar2 = double_add(dVar2,ONE_DOUBLE);
-  uVar2 = dVar2.low;
-  local_28 = double_to_float(dVar2);
-  item_drops_get_chances((ItemDrops *)param_1,chances);
-  iVar3 = (int)random_floats((int32)((KHApp *)*param_1)->context,0xf);
-  iVar9 = 0;
-  uVar2 = param_9 ^ 0x80000000;
-  local_38 = float_add(param_5,param_10);
-  do {
-    iVar4 = item_drops_find_free_slot((int)param_1);
-    bVar14 = iVar4 == -1;
-    iVar5 = iVar4;
-    if (!bVar14) {
-      piVar15 = param_1 + iVar4;
-      iVar5 = piVar15[1];
-    }
-    uVar10 = bVar14 || iVar5 == 0;
-    uVar11 = 1;
-    if (!bVar14 && iVar5 != 0) {
-      thunk_level_object_set_position((LevelObject *)iVar5,local_30,local_2c,local_28);
-      float_compare_less(*(uint *)(iVar3 + iVar9 * 0x14),0);
-      if (!(bool)uVar11) {
-        *(uint *)(iVar3 + iVar9 * 0x14) = *(uint *)(iVar3 + iVar9 * 0x14) ^ 0x80000000;
-      }
-      float_compare_less(*(uint *)(iVar3 + iVar9 * 0x14),chances[0]);
-      if ((bool)uVar11) {
-        uVar6 = float_add(chances[0],chances[1]);
-        float_compare_greater(uVar6,*(uint *)(iVar3 + iVar9 * 0x14));
-        if (!(bool)uVar11 || (bool)uVar10) {
-          uVar12 = 2;
-        }
-        else {
-          uVar12 = 1;
-        }
-      }
+  uint32 chances[3];
+  uint32 *random;
+  uint32 *row;
+  uint32 negativeMinimum;
+  uint32 direction;
+  uint32 dx;
+  uint32 dy;
+  uint32 sum;
+  uint32 height;
+  uint32 offset[3];
+  int32 duration;
+  int32 life;
+  int32 found;
+  int32 slot;
+  int32 i;
+  LevelObject *entity;
+
+  z = double_to_float(double_add(float_to_double(z),ONE_DOUBLE));
+  item_drops_get_chances(drops,chances);
+  random = random_floats((int32)drops->app->context,15);
+  negativeMinimum = minimum ^ 0x80000000;
+  direction = float_add(heading,headingOffset);
+  for (i = 0; i < 3; i++) {
+    slot = item_drops_find_free_slot(drops);
+    if (slot != -1 && drops->entities[slot] != 0) {
+      entity = (LevelObject *)drops->entities[slot];
+      thunk_level_object_set_position(entity,x,y,z);
+      row = random + 5 * i;
+      if ((float_compare_less(row[0],0),FLOAT_LT(row[0],0)))
+        row[0] ^= 0x80000000;
+      if ((float_compare_less(row[0],chances[0]),FLOAT_LT(row[0],chances[0])))
+        drops->kinds[slot] = 0;
       else {
-        uVar12 = 0;
+        sum = float_add(chances[0],chances[1]);
+        drops->kinds[slot] = (float_compare_greater(sum,row[0]),FLOAT_GT(sum,row[0])) ? 1 : 2;
       }
-      *(undefined1 *)((int)param_1 + iVar4 + 0x2c) = uVar12;
-      item_drops_show_kind((ItemDrops *)param_1,(ISwerveObject *)*(int **)(piVar15[1] + 8),
-                   (uint)*(byte *)((int)param_1 + iVar4 + 0x2c));
-      local_3c = iVar3 + iVar9 * 0x14;
-      uVar6 = float_multiply(param_8,*(uint *)(local_3c + 4));
-      uVar7 = float_multiply(param_8,*(uint *)(local_3c + 8));
-      uVar8 = float_multiply(*(uint *)(local_3c + 0xc),FLOAT_100);
-      uVar8 = float_to_int(uVar8);
-      local_4c = uVar8 + 500;
-      uVar8 = float_multiply(*(uint *)(local_3c + 0x10),FLOAT_5000);
-      uVar8 = float_to_int(uVar8);
-      local_50 = uVar8 + 15000;
-      motion_entity_set_heading((MotionEntity *)piVar15[1],local_38);
-      float_compare_greater(uVar6,0);
-      if ((((!(bool)uVar11) || (float_compare_less(uVar6,param_9), uVar8 = param_9, (bool)uVar11)) &&
-          (float_compare_less(uVar6,0), uVar8 = uVar6, !(bool)uVar11)) &&
-         (float_compare_greater(uVar2,uVar6), (bool)uVar11 && !(bool)uVar10)) {
-        uVar8 = uVar2;
+      item_drops_show_kind(drops,entity->node,drops->kinds[slot]);
+      dx = float_multiply(spread,row[1]);
+      dy = float_multiply(spread,row[2]);
+      duration = float_to_int(float_multiply(row[3],FLOAT_100)) + 500;
+      life = float_to_int(float_multiply(row[4],FLOAT_5000)) + 15000;
+      motion_entity_set_heading((MotionEntity *)entity,direction);
+      if ((float_compare_greater(dx,0),FLOAT_GE(dx,0)) &&
+          (float_compare_less(dx,minimum),FLOAT_LT(dx,minimum)))
+        dx = minimum;
+      else if ((float_compare_less(dx,0),FLOAT_LT(dx,0)) &&
+               (float_compare_greater(negativeMinimum,dx),FLOAT_GT(negativeMinimum,dx)))
+        dx = negativeMinimum;
+      if ((float_compare_greater(dy,0),FLOAT_GE(dy,0)) &&
+          (float_compare_less(dy,minimum),FLOAT_LT(dy,minimum)))
+        dy = minimum;
+      else if ((float_compare_less(dy,0),FLOAT_LT(dy,0)) &&
+               (float_compare_greater(negativeMinimum,dy),FLOAT_GT(negativeMinimum,dy)))
+        dy = negativeMinimum;
+      if (signX < 0) {
+        if ((float_compare_greater(dx,0),FLOAT_GT(dx,0)))
+          dx ^= 0x80000000;
       }
-      float_compare_greater(uVar7,0);
-      uVar12 = uVar11;
-      if ((bool)uVar11) {
-        float_compare_less(uVar7,param_9);
-        uVar12 = 1;
-        uVar6 = param_9;
-        if ((bool)uVar11) goto LAB_0010fdd8;
+      else if (signX > 0 && (float_compare_less(dx,0),FLOAT_LT(dx,0)))
+        dx ^= 0x80000000;
+      if (signY < 0) {
+        if ((float_compare_greater(dy,0),FLOAT_GT(dy,0)))
+          dy ^= 0x80000000;
       }
-      else {
-LAB_0010fdd8:
-        float_compare_less(uVar7,0);
-        uVar6 = uVar7;
-        if ((!(bool)uVar12) && (float_compare_greater(uVar2,uVar7), (bool)uVar12 && !(bool)uVar10)) {
-          uVar6 = uVar2;
-        }
-      }
-      bVar14 = param_6 == 0;
-      bVar13 = true;
-      if (param_6 < 0) {
-        float_compare_greater(uVar8,0);
-        if (bVar13 && !bVar14) {
-LAB_0010fe2c:
-          uVar8 = uVar8 ^ 0x80000000;
-        }
-      }
-      else if ((0 < param_6) && (float_compare_less(uVar8,0), !bVar13)) goto LAB_0010fe2c;
-      bVar14 = param_7 == 0;
-      bVar13 = true;
-      if (param_7 < 0) {
-        float_compare_greater(uVar6,0);
-        if (bVar13 && !bVar14) {
-LAB_0010fe64:
-          uVar6 = uVar6 ^ 0x80000000;
-        }
-      }
-      else if ((0 < param_7) && (float_compare_less(uVar6,0), !bVar13)) goto LAB_0010fe64;
-      local_54 = 0;
-      local_5c = uVar8;
-      local_58 = uVar6;
-      motion_entity_rotate_by_heading((MotionEntity *)piVar15[1],(uint32 *)&local_5c);
-      local_5c = float_add(local_5c,local_30);
-      local_58 = float_add(local_58,local_2c);
-      local_54 = local_28;
-      level_object_set_visible((LevelObject *)piVar15[1],0);
-      uVar6 = float_add(local_54,FLOAT_5);
-      uVar1 = FLOAT_MINUS_1;
-      uVar6 = game_get_surface_height((Game *)*(undefined4 **)(*param_1 + 0xa4),local_5c,local_58,uVar6,
-                                      FLOAT_MINUS_1,
-                           (int32 *)&local_60,0,FLOAT_0_POINT_001,1);
-      level_object_set_visible((LevelObject *)piVar15[1],1);
-      if (local_60 != 0) {
-        local_54 = uVar6;
-      }
-      motion_entity_move_to((MotionEntity *)piVar15[1],local_5c,local_58,local_54,0,2,2,1,0,local_4c,
-                            uVar1,0xff,0xff,0xff,FLOAT_0_POINT_4,0x3f000000,(LevelObject *)0x0);
-      piVar15[0xe] = local_50;
+      else if (signY > 0 && (float_compare_less(dy,0),FLOAT_LT(dy,0)))
+        dy ^= 0x80000000;
+      offset[0] = dx;
+      offset[1] = dy;
+      offset[2] = 0;
+      motion_entity_rotate_by_heading((MotionEntity *)entity,offset);
+      offset[0] = float_add(offset[0],x);
+      offset[1] = float_add(offset[1],y);
+      offset[2] = z;
+      level_object_set_visible(entity,0);
+      height = float_add(offset[2],FLOAT_5);
+      height = game_get_surface_height((Game *)drops->app->pGame,offset[0],offset[1],height,FLOAT_MINUS_1,
+                                       &found,0,FLOAT_0_POINT_001,1);
+      level_object_set_visible(entity,1);
+      if (found != 0)
+        offset[2] = height;
+      motion_entity_move_to((MotionEntity *)entity,offset[0],offset[1],offset[2],0,2,2,1,0,duration,
+                            FLOAT_MINUS_1,0xff,0xff,0xff,FLOAT_0_POINT_4,0x3f000000,(LevelObject *)0x0);
+      drops->timeLeft[slot] = life;
     }
-    iVar9 = iVar9 + 1;
-    if (2 < iVar9) {
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-      (*g_pHelperFuncs->free)(iVar3);
-      return;
-    }
-  } while( true );
+  }
+  (*g_pHelperFuncs->free)(random);
 }
 
 /* ==== 0x0010FFDC  (file offset 0x0FFDC)  planar_distance_squared ===================================== */
@@ -10938,7 +10881,7 @@ void intro_find_animations(Intro *intro)
 
 /* ==== 0x00112C18  (file offset 0x12C18)  item_drops_find_free_slot =================================== */
 /* GUESS: name. The first of the 10 item-drop slots whose timeLeft is 0, or -1 when all are in use.
-   Called by FUN_0010fbf4 (dropping items). */
+   Called by item_drops_spawn (dropping items). */
 int32 item_drops_find_free_slot(ItemDrops *drops)
 
 {
@@ -18060,8 +18003,8 @@ void combat_region_enemies_enter_mode_2(CombatRegion *region)
    in DATA_AT_00126E14: health, MP, munny; Find, JSR-184 1.1, Object3D.find) only the one numbered `kind`
    is drawn (JSR-184 1.1, Node.setRenderingEnable), and the munny model (kind 2) is first scaled to
    munnyPerPickup on all three axes (Transformable.setScale). Each model found is released again; Find's
-   result is not checked. Called by item_drops' spawning (FUN_0010fbf4). Verified against the binary under
-   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+   result is not checked. Called by item_drops' spawning (item_drops_spawn). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
 void item_drops_show_kind(ItemDrops *drops,ISwerveObject *item,int32 kind)
 
 {
@@ -20330,7 +20273,7 @@ void enemy_update(Enemy *enemy,int32 now,int32 elapsed)
       *(int32 *)(enemy->field_28 + 0x34) = 0;
       if (float_compare_equal(enemy->health,0), *(float *)&enemy->health == 0.0f) {   /* item drop where it was */
         level_object_get_position((uint32 *)position,(LevelObject *)(enemy->field_20));
-        FUN_0010fb90((uint32)enemy->region->itemDrops,position[0],position[1],position[2]);
+        item_drops_spawn_around(enemy->region->itemDrops,position[0],position[1],position[2]);
       }
     }
     break;

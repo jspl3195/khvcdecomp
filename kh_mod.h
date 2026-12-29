@@ -561,9 +561,8 @@ void progress_set_default_controls(Progress *progress);   /* 0x0010F8E8 GUESS: n
 void progress_new_game(Progress *progress);   /* 0x0010F9A4 GUESS: name, see kh_mod.c */
 int32 enemy_wait(Enemy *enemy,int32 now,int32 duration);   /* 0x0010FA50 GUESS: name */
 int32 files_remove_by_prefix(AppContext *context,const char *prefix);   /* 0x0010FAA8 GUESS: name, see kh_mod.c */
-void FUN_0010fb90(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4);
-void FUN_0010fbf4(int *param_1,uint param_2,uint param_3,uint param_4,uint param_5,int param_6,
-                 int param_7,uint param_8,uint param_9,uint param_10);
+void item_drops_spawn_around(ItemDrops *drops,uint32 x,uint32 y,uint32 z);   /* 0x0010FB90 GUESS: name, see kh_mod.c */
+void item_drops_spawn(ItemDrops *drops,uint32 x,uint32 y,uint32 z,uint32 heading,int32 signX,int32 signY,uint32 spread,uint32 minimum,uint32 headingOffset);   /* 0x0010FBF4 GUESS: name, see kh_mod.c */
 uint32 planar_distance_squared(void *object,uint32 x1,uint32 y1,uint32 z1,uint32 x2,uint32 y2);   /* 0x0010FFDC GUESS: name, see kh_mod.c */
 uint32 planar_distance_squared_2(void *object,uint32 x1,uint32 y1,uint32 z1,uint32 x2,uint32 y2);   /* 0x00110030 GUESS: name, see kh_mod.c */
 int32 string_split(int32 context,char *text,char *separator,char **parts,int32 maxParts);   /* 0x00110084 GUESS: name, see kh_mod.c */

@@ -1386,7 +1386,7 @@ struct CombatRegion;
 
 /* The items an combat region's enemies drop (100 bytes, FUN_0010b014; GUESS: names): 10 slots, each an
  * item on the ground for a limited time. A slot is free when its timeLeft is 0
- * (item_drops_find_free_slot). FUN_0010fbf4 drops items into free slots; FUN_001226e8 counts the times
+ * (item_drops_find_free_slot). item_drops_spawn drops items into free slots; FUN_001226e8 counts the times
  * down and gives the reward when the player picks one up. */
 typedef struct ItemDrops {
     struct KHApp *app;            /* +0x00 GetAppInstance() at creation */
