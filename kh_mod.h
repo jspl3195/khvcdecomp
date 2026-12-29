@@ -498,7 +498,7 @@ void motion_entity_destroy(MotionEntity *entity,int32 freeIt);   /* 0x0010C8B8 G
 void character_destroy(int param_1,int param_2);   /* 0x0010C92C GUESS: name, see kh_mod.c */
 void animations_destroy(Animations *animations,int32 freeIt);   /* 0x0010C9DC GUESS: name, see kh_mod.c */
 void boss_combat_region_destroy(BossCombatRegion *region,int32 freeIt);   /* 0x0010CA1C GUESS: name, see kh_mod.c */
-void level_object_destroy(int param_1,int param_2);   /* 0x0010CAB0 GUESS: name: a LevelObject's destructor (see kh_types.h) */
+void level_object_destroy(LevelObject *object,int32 freeIt);   /* 0x0010CAB0 GUESS: name, see kh_mod.c */
 void collision_shape_destroy(CollisionShape *shape,int32 freeIt);   /* 0x0010CC9C GUESS: name, see kh_mod.c */
 void intro_destroy(Intro *intro,int32 freeIt);   /* 0x0010CD2C GUESS: name, see kh_mod.c */
 void text_table_destroy(TextTable *table,int32 freeIt);   /* 0x0010CDA4 GUESS: name, see kh_mod.c */

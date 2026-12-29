@@ -579,8 +579,12 @@ typedef struct LevelObject {
                                      loaded by level_object_load_clipart */
     ISwerveObject *clipartNode;   /* +0x018 GUESS: name; its clipart's scene (level_object_load_clipart),
                                      unloaded by level_object_unload_clipart; 0 at creation */
-    int32    field_1c;              /* +0x01c 0 at creation */
-    uint8  unknown_020[0x10];
+    int32    clipartLoaded;         /* +0x01c GUESS: name; 0 at creation, 1 once level_object_load_clipart
+                                     has loaded its clipartNode; unloadClipart needs it */
+    int32    field_20;              /* +0x020 level_object_destroy passes it and field_24 to
+                                     level_object_unload_clipart (dropAnimations, destroyChildren) */
+    int32    field_24;              /* +0x024 */
+    uint8  unknown_028[0x08];
     int32    field_30;              /* +0x030 0 at creation */
     int32    scriptsEnabled;        /* +0x034 GUESS: name; 1 at creation; its trigger runs its onEntry /
                                      onExit scripts only while set (setScriptOn / setScriptOff,

@@ -6419,7 +6419,7 @@ LevelObject * level_object_create(LevelObject *object,ISwerveObject *node,char *
   object->field_50 = object->hasTriggerScripts = object->playerInside = object->needsFacing = 0;
   object->clipartNode = (ISwerveObject *)0x0;
   object->clipart = (char *)0x0;
-  object->field_1c = 0;
+  object->clipartLoaded = 0;
   object->sceneShapeCount = 0;
   object->shapeCount = 0;
   object->scripts[0] = object->scripts[1] = object->scripts[2] = object->scripts[3] =
@@ -7052,7 +7052,7 @@ void combat_region_destroy(CombatRegion *region,int32 freeIt)
   helper_free(region->enemies);
   if (region->itemDrops != (ItemDrops *)0x0)
     item_drops_destroy(region->itemDrops,1);
-  level_object_destroy((int)region,0);
+  level_object_destroy((LevelObject *)region,0);
   if (freeIt != 0)
     helper_free(region);
 }
@@ -7106,7 +7106,7 @@ void motion_entity_destroy(MotionEntity *entity,int32 freeIt)
     (*g_pHelperFuncs->free)(entity->speedsCopy);
   if (entity->pitchNode != (ISwerveObject *)0x0)
     (*entity->pitchNode->pvt->Release)(entity->pitchNode);
-  level_object_destroy((int)entity,0);
+  level_object_destroy((LevelObject *)entity,0);
   if (freeIt != 0)
     helper_free(entity);
 }
@@ -7197,96 +7197,56 @@ void boss_combat_region_destroy(BossCombatRegion *region,int32 freeIt)
   if (region->itemDrops != (ItemDrops *)0x0)
     item_drops_destroy(region->itemDrops,1);
   (*g_pHelperFuncs->free)(region->visibleMarkers);
-  level_object_destroy((int)region,0);
+  level_object_destroy((LevelObject *)region,0);
   if (freeIt != 0)
     helper_free(region);
 }
 
 
 /* ==== 0x0010CAB0  (file offset 0x0CAB0)  level_object_destroy ======================================== */
-void level_object_destroy(int param_1,int param_2)
+/* GUESS: names. A level object's destructor (kind 0, and the base of the other kinds' destructors, which
+   call it with 0): releases its field_10 node, unloads its clipart when loaded (clipartLoaded with a
+   clipartNode: level_object_unload_clipart with field_20 and field_24), frees its clipart's name (the
+   helper table's free) and clears it, releases its node, destroys the commands of each of its four event
+   scripts (script_command_destroy) and frees the script, destroys its scene shapes and its shapes
+   (collision_shape_destroy), then frees the object itself when `freeIt` is set (the binary's tail jump to
+   helper_free at 0x0010cc90). The binary repeats the script loop once per script. Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void level_object_destroy(LevelObject *object,int32 freeIt)
 
 {
-  int iVar1;
-  int iVar2;
-  bool bVar3;
-  
-  if (*(int **)(param_1 + 0x10) != (int *)0x0) {
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)*(int **)(param_1 + 0x10))->pvt->Release)
-        ((ISwerveObject *)*(int **)(param_1 + 0x10));
+  int32 script;
+  int32 i;
+
+  if (object->field_10 != (ISwerveObject *)0x0)
+    (*object->field_10->pvt->Release)(object->field_10);
+  if (object->clipartLoaded != 0 && object->clipartNode != (ISwerveObject *)0x0)
+    level_object_unload_clipart(object,object->field_20,object->field_24);
+  if (object->clipart != (char *)0x0) {
+    (*g_pHelperFuncs->free)(object->clipart);
+    object->clipart = (char *)0x0;
   }
-  bVar3 = *(int *)(param_1 + 0x1c) != 0;
-  iVar1 = 0;
-  if (bVar3) {
-    iVar1 = *(int *)(param_1 + 0x18);
-  }
-  if (bVar3 && iVar1 != 0) {
-    level_object_unload_clipart((LevelObject *)param_1,*(int32 *)(param_1 + 0x20),
-                                *(int32 *)(param_1 + 0x24));
-  }
-  if (*(int *)(param_1 + 0x14) != 0) {
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-    (*g_pHelperFuncs->free)(*(undefined4 *)(param_1 + 0x14));
-    *(undefined4 *)(param_1 + 0x14) = 0;
-  }
-  if (*(int **)(param_1 + 8) != (int *)0x0) {
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ISwerveObject *)*(int **)(param_1 + 8))->pvt->Release)((ISwerveObject *)*(int **)(param_1 + 8));
-  }
-  if (((LevelObject *)param_1)->scripts[0] != (ScriptCommand **)0x0) {
-    for (iVar1 = 0; iVar1 < ((LevelObject *)param_1)->scriptLengths[0]; iVar1 = iVar1 + 1) {
-      iVar2 = (int)((LevelObject *)param_1)->scripts[0][iVar1];
-      if (iVar2 != 0) {
-        script_command_destroy(iVar2,1);
+  if (object->node != (ISwerveObject *)0x0)
+    (*object->node->pvt->Release)(object->node);
+  for (script = 0; script < 4; script++) {
+    if (object->scripts[script] != (ScriptCommand **)0x0) {
+      for (i = 0; i < object->scriptLengths[script]; i++) {
+        if (object->scripts[script][i] != (ScriptCommand *)0x0)
+          script_command_destroy(object->scripts[script][i],1);
       }
-    }
-    helper_free(((LevelObject *)param_1)->scripts[0]);
-  }
-  if (((LevelObject *)param_1)->scripts[1] != (ScriptCommand **)0x0) {
-    for (iVar1 = 0; iVar1 < ((LevelObject *)param_1)->scriptLengths[1]; iVar1 = iVar1 + 1) {
-      iVar2 = (int)((LevelObject *)param_1)->scripts[1][iVar1];
-      if (iVar2 != 0) {
-        script_command_destroy(iVar2,1);
-      }
-    }
-    helper_free(((LevelObject *)param_1)->scripts[1]);
-  }
-  if (((LevelObject *)param_1)->scripts[2] != (ScriptCommand **)0x0) {
-    for (iVar1 = 0; iVar1 < ((LevelObject *)param_1)->scriptLengths[2]; iVar1 = iVar1 + 1) {
-      iVar2 = (int)((LevelObject *)param_1)->scripts[2][iVar1];
-      if (iVar2 != 0) {
-        script_command_destroy(iVar2,1);
-      }
-    }
-    helper_free(((LevelObject *)param_1)->scripts[2]);
-  }
-  if (((LevelObject *)param_1)->scripts[3] != (ScriptCommand **)0x0) {
-    for (iVar1 = 0; iVar1 < ((LevelObject *)param_1)->scriptLengths[3]; iVar1 = iVar1 + 1) {
-      iVar2 = (int)((LevelObject *)param_1)->scripts[3][iVar1];
-      if (iVar2 != 0) {
-        script_command_destroy(iVar2,1);
-      }
-    }
-    helper_free(((LevelObject *)param_1)->scripts[3]);
-  }
-  for (iVar1 = 0; iVar1 < *(int *)(param_1 + 0xe0); iVar1 = iVar1 + 1) {
-    iVar2 = *(int *)(param_1 + iVar1 * 4 + 0x90);
-    if (iVar2 != 0) {
-      collision_shape_destroy((CollisionShape *)iVar2,1);
+      helper_free(object->scripts[script]);
     }
   }
-  for (iVar1 = 0; iVar1 < *(int *)(param_1 + 0xec); iVar1 = iVar1 + 1) {
-    iVar2 = *(int *)(param_1 + iVar1 * 4 + 0xe4);
-    if (iVar2 != 0) {
-      collision_shape_destroy((CollisionShape *)iVar2,1);
-    }
+  for (i = 0; i < object->sceneShapeCount; i++) {
+    if (object->sceneShapes[i] != (CollisionShape *)0x0)
+      collision_shape_destroy(object->sceneShapes[i],1);
   }
-  if (param_2 == 0) {
-    return;
+  for (i = 0; i < object->shapeCount; i++) {
+    if (object->shapes[i] != (CollisionShape *)0x0)
+      collision_shape_destroy(object->shapes[i],1);
   }
-  helper_free(param_1);
-  return;
+  if (freeIt != 0)
+    helper_free(object);
 }
 
 /* ==== 0x0010CC9C  (file offset 0x0CC9C)  collision_shape_destroy ===================================== */
@@ -10837,7 +10797,7 @@ int32 script_command_run(ScriptCommand *command)
       ((MotionEntity *)command->object)->field_12c = 0;
     break;
   case 0x4b:   /* unloadClipart */
-    if (command->object != (LevelObject *)0x0 && command->object->field_1c != 0 &&
+    if (command->object != (LevelObject *)0x0 && command->object->clipartLoaded != 0 &&
         command->object->clipartNode != (ISwerveObject *)0x0)
       level_object_unload_clipart(command->object,command->flag[0],command->flag[1]);
     break;
@@ -15620,7 +15580,7 @@ void level_object_load_clipart(int param_1,undefined4 param_2,int param_3,undefi
     }
   }
   else {
-    *(undefined4 *)(param_1 + 0x1c) = 1;
+    ((LevelObject *)param_1)->clipartLoaded = 1;
     if (param_3 != 0) {
       game_create_objects(*(Game **)(*(int *)(param_1 + 0x84) + 0xa4),(ISwerveObject *)iVar1,(LevelObject *)param_1);
       FUN_00119a28(*(undefined4 *)(*(int *)(param_1 + 0x84) + 0xa4),param_6);
@@ -17501,7 +17461,7 @@ void FUN_0011df14(undefined4 *param_1)
     if (pcVar2 != (char *)0x0) {
       cVar1 = *pcVar2;
       if (cVar1 == '\0') {
-        level_object_destroy(pcVar2,1);
+        level_object_destroy((LevelObject *)pcVar2,1);
       }
       else if (cVar1 == '\x01') {
         motion_entity_destroy((MotionEntity *)pcVar2,1);
@@ -19257,7 +19217,7 @@ void game_destroy_children(Game *game,LevelObject *parent)
     object = game->objects[i];
     switch (object->kind) {
     case 0:
-      level_object_destroy((int)object,1);
+      level_object_destroy(object,1);
       break;
     case 1:
       motion_entity_destroy((MotionEntity *)object,1);
