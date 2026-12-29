@@ -455,7 +455,7 @@ uint32 graphics_set_color(int32 owner,IGraphics *graphics,uint32 color,int32 whi
 uint32 display_set_color(int32 owner,IDisplay *display,int32 which,uint32 color);   /* 0x0010A46C GUESS: name, see kh_mod.c */
 void key_picker_unbind_duplicates(ScreenStack *stack,int32 row);   /* 0x0010A498 GUESS: name, see kh_mod.c */
 Hitsphere * hitsphere_create(Hitsphere *hitsphere,int32 entity,BossCombatRegion *owner,int32 secondary);   /* 0x0010A528 GUESS: name */
-int * FUN_0010a5d8(int *param_1,undefined4 param_2,int *param_3);
+Game * game_create(Game *game,const char *levelName,int32 *error);   /* 0x0010A5D8 GUESS: name, see kh_mod.c */
 Hud * hud_create(Hud *hud,ScreenStack *stack);   /* 0x0010AA8C GUESS: name, see kh_mod.c */
 ScreenStack * screen_stack_create(ScreenStack *stack,KHApp *app);   /* 0x0010AC6C GUESS: name, see kh_mod.c */
 WebRequest * web_request_create(WebRequest *request,int32 context,WebRequestListener listener);   /* 0x0010AF3C GUESS: name, see kh_mod.c */

@@ -69,7 +69,7 @@ typedef struct KHApp {
                                         (settings_load) counts a launch (Progress launchCount) and
                                         clears it */
     uint32         bSuspended;       /* +0xb8 GUESS: set to 1 at EVT_APP_SUSPEND */
-    struct SoundSet *effects;        /* +0xbc GUESS: name; the game's 13 sound effects (FUN_0010a5d8): 0
+    struct SoundSet *effects;        /* +0xbc GUESS: name; the game's 13 sound effects (game_create): 0
                                         sora_jump, 1 sora_hit, 2 enemy_hit, 3 sora_swipe, 4 bad, 5 good, 6
                                         keyblade, 7 explode, 8 water, 9 thud, 10 transition, 11
                                         magic_alert, 12 magic_cast (sound_set_play) */
@@ -521,7 +521,7 @@ typedef struct Progress {
     int32    summaryPending;        /* +0x71c GUESS: name; set when the level's summary (event 0x75) saves
                                      the game, so that after a suspend (FUN_001242b4) the summary opens
                                      again; saved as '0'/'1' */
-    int32    levelLoaded;           /* +0x720 GUESS: name; 1 once the level file is loaded (FUN_0010a5d8),
+    int32    levelLoaded;           /* +0x720 GUESS: name; 1 once the level file is loaded (game_create),
                                      0 after a reset and a finished download (FUN_0010888c); saved */
     struct KHApp *app;            /* +0x724 the app it belongs to */
     uint8   *saveCopy;             /* +0x728 GUESS: name; the last saved game, 0x800 bytes (progress_save
@@ -811,14 +811,15 @@ typedef struct Character {
 
 /* KHApp.pGame (GUESS: names): the game state; it holds the level objects. */
 typedef struct Game {
-    ISwerveObject *root;          /* +0x000 a scene whose level objects FUN_0010a5d8 creates */
+    ISwerveObject *root;          /* +0x000 a scene whose level objects game_create creates */
     ISwerveObject *field_04;      /* +0x004 a scene loaded by app_context_add_object; its level objects are created
                                      too */
-    uint8  unknown_008[0x08];
+    ISwerveObject *characterGroup; /* +0x008 the "character_grp" scene, added to root (game_create) */
+    ISwerveObject *generalScripts; /* +0x00c the "general_scripts" scene, added to root (game_create) */
     LevelObject *objects[120];    /* +0x010 0 = free slot (game_find_free_object_slot) */
     struct Camera *camera;        /* +0x1f0 the camera */
     uint8  unknown_1f4[0x04];
-    struct Character *character;  /* +0x1f8 the player's character (FUN_0010a5d8 creates it from the scene's
+    struct Character *character;  /* +0x1f8 the player's character (game_create creates it from the scene's
                                      entity 0x0AD65F3D); its +0x20c is the current target */
     LevelObject *actionObject;    /* +0x1fc the object of the action shown (script addUIAction; cleared by
                                      removeUIAction) */

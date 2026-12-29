@@ -5709,149 +5709,117 @@ Hitsphere * hitsphere_create(Hitsphere *hitsphere,int32 entity,BossCombatRegion 
   return hitsphere;
 }
 
-/* ==== 0x0010A5D8  (file offset 0x0A5D8)  FUN_0010a5d8 ================================================ */
-int * FUN_0010a5d8(int *param_1,undefined4 param_2,int *param_3)
+/* ==== 0x0010A5D8  (file offset 0x0A5D8)  game_create ================================================= */
+/* GUESS: names. The game's constructor (0x23c bytes, allocated when `game` is 0; made by the level's
+   start, FUN_0010edec, which keeps it in KHApp.pGame): loads "base.m3g" as the app's World
+   (m3g_load_world, KHApp.pObj6c), finds its root (user id 0x1922F406) and adds "character_grp" and
+   "general_scripts" to it (app_context_add_object), creates the camera from the root's node 0x038AD7F2
+   (camera_create "Camera") and the player's character from 0x0AD65F3D (character_create "Character"), each
+   node released after, hides the fade plane (0x334C8936: picking and rendering off), then adds the level
+   `levelName` (field_04; KHApp.progress->levelLoaded set, or the error 501 when it is missing). With the
+   root found, its level objects are created (game_create_objects) and the HUD opened (hud_create,
+   screen_stack_open). Last the 13 sound effects (sora_jump.qcp ... magic_cast.qcp, through string_replace)
+   become KHApp.effects (sound_set_create, at the progress's sound volume), the names freed. `*error`: 0,
+   501 without the level, or -1 when base.m3g, its root, a scene or a node is missing. The binary also
+   tests the m3g failure's -1 against 501 before skipping the objects. Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+Game * game_create(Game *game,const char *levelName,int32 *error)
 
 {
-  int *param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  int iVar1;
-  int iVar2;
-  int *piVar3;
-  char **p;   /* the 13 sound file names */
-  undefined4 uVar4;
-  code *pcVar5;
-  int iVar6;
-  int *local_1c;
-  
-  piVar3 = param_3;
-  local_1c = param_4;
-  if ((param_1 == (int *)0x0) && (param_1 = helper_malloc_2(0x23c), param_1 == (int *)0x0)) {
-    return (int *)0x0;
+  int32 status;
+  KHApp *app;
+  ISwerveObject *world;
+  ISwerveObject *node;
+  char **names;
+  int32 i;
+
+  if (game == (Game *)0x0) {
+    game = (Game *)helper_malloc_2(0x23c);
+    if (game == (Game *)0x0)
+      return game;
   }
-  iVar6 = 0;
-                    /* helper[48] void * GetAppInstance(void)  (AEEHelperFuncs +0xc0, via *(base-4))
-                        */
-  iVar1 = (*g_pHelperFuncs->GetAppInstance)();
-  param_1[0x85] = iVar1;
-  param_1[0x7e] = 0;
-  param_1[0x7c] = 0;
-  param_1[0x7f] = 0;
-  param_1[0x8b] = 0;
-  param_1[0x8c] = 0;
-  param_1[0x84] = 0;
-  param_1[0x81] = 0;
-  iVar1 = 0;
-  do {
-    iVar2 = iVar1 + 1;
-    param_1[iVar1 + 4] = 0;
-    iVar1 = iVar2;
-  } while (iVar2 < 0x78);
-  param_1[0x83] = 0;
-  iVar1 = 0;
-  do {
-    iVar2 = iVar1 + 1;
-    param_1[iVar1 + 0x86] = 0;
-    iVar1 = iVar2;
-  } while (iVar2 < 5);
-  iVar1 = (int)m3g_load_world((AppContext *)((KHApp *)param_1[0x85])->context,
-                              (const char *)STRING_BASE_DOT_M3G);
-  *(int *)(param_1[0x85] + 0x6c) = iVar1;
-  if (iVar1 == 0) {
-    iVar6 = -1;
-  }
-  *param_1 = 0;
-  if (iVar6 == 0) {
-    pcVar5 = (code *)((const SwerveObject3DVtbl *)((ISwerveObject *)*(int **)(param_1[0x85] + 0x6c))->pvt)
-                      ->Find;
-    (*pcVar5)(*(int **)(param_1[0x85] + 0x6c),WORD_HEXADECIMAL_1922F406,param_1,pcVar5,piVar3);
-    if (*param_1 != 0) {
-      iVar1 = (int)app_context_add_object(((KHApp *)param_1[0x85])->context,STRING_CHARACTER_GRP_001277DC,
-                                          (ISwerveObject *)*param_1,0,0);
-      param_1[2] = iVar1;
-      if (iVar1 != 0) {
-        iVar1 = (int)app_context_add_object(((KHApp *)param_1[0x85])->context,STRING_GENERAL_SCRIPTS,
-                                            (ISwerveObject *)*param_1,0,0);
-        param_1[3] = iVar1;
-        if (iVar1 != 0) {
-          local_1c = (int *)0x0;
-          (*((const SwerveObject3DVtbl *)((ISwerveObject *)*param_1)->pvt)->Find)
-              ((ISwerveObject *)*param_1,WORD_HEXADECIMAL_038AD7F2,(ISwerveObject **)&local_1c);
-          if (local_1c != (int *)0x0) {
-            iVar1 = (int)camera_create((Camera *)0x0,(ISwerveObject *)local_1c,(char *)STRING_CAMERA);
-            param_1[0x7c] = iVar1;
-            /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-            (*((ISwerveObject *)local_1c)->pvt->Release)((ISwerveObject *)local_1c);
-            (*((const SwerveObject3DVtbl *)((ISwerveObject *)*param_1)->pvt)->Find)
-                ((ISwerveObject *)*param_1,WORD_HEXADECIMAL_334C8936,(ISwerveObject **)(param_1 + 0x8b));
-            piVar3 = (int *)param_1[0x8b];
-            if (piVar3 != (int *)0x0) {
-              (*((const SwerveNodeVtbl *)((ISwerveObject *)piVar3)->pvt)->SetPickingEnable)
-                  ((ISwerveObject *)piVar3,0);
-              (*((const SwerveNodeVtbl *)((ISwerveObject *)param_1[0x8b])->pvt)->SetRenderingEnable)
-                  ((ISwerveObject *)param_1[0x8b],0);
-            }
-            local_1c = (int *)0x0;
-            (*((const SwerveObject3DVtbl *)((ISwerveObject *)*param_1)->pvt)->Find)
-                ((ISwerveObject *)*param_1,WORD_HEXADECIMAL_0AD65F3D,(ISwerveObject **)&local_1c);
-            if (local_1c != (int *)0x0) {
-              iVar1 = (int)character_create((Character *)0x0,(ISwerveObject *)local_1c,(char *)STRING_CHARACTER);
-              param_1[0x7e] = iVar1;
-              /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-              (*((ISwerveObject *)local_1c)->pvt->Release)((ISwerveObject *)local_1c);
-              iVar2 = (int)app_context_add_object(((KHApp *)param_1[0x85])->context,(const char *)param_2,
-                                                  (ISwerveObject *)*param_1,0,0);
-              param_1[1] = iVar2;
-              iVar1 = INTEGER_501;
-              if (iVar2 != 0) {
-                ((KHApp *)param_1[0x85])->progress->levelLoaded = 1;
-                iVar1 = iVar6;
-              }
-              goto LAB_0010a85c;
-            }
+  status = 0;
+  game->app = (KHApp *)(*g_pHelperFuncs->GetAppInstance)();
+  game->character = (Character *)0x0;
+  game->camera = (Camera *)0x0;
+  game->actionObject = (LevelObject *)0x0;
+  game->fadePlane = (ISwerveObject *)0x0;
+  game->fadeTime = 0;
+  game->fadeAlpha = 0;
+  game->terrainLevelSet = 0;
+  for (i = 0; i < 120; i++)
+    game->objects[i] = (LevelObject *)0x0;
+  game->field_20c = 0;
+  for (i = 0; i < 5; i++)
+    game->sequences[i] = (ScriptSequence *)0x0;
+  world = m3g_load_world(game->app->context,STRING_BASE_DOT_M3G);
+  game->app->pObj6c = world;
+  if (world == (ISwerveObject *)0x0)
+    status = -1;
+  game->root = (ISwerveObject *)0x0;
+  if (status == 0) {
+    world = game->app->pObj6c;
+    (*((const SwerveObject3DVtbl *)world->pvt)->Find)(world,WORD_HEXADECIMAL_1922F406,&game->root);
+    status = -1;
+    if (game->root != (ISwerveObject *)0x0 &&
+        (game->characterGroup = app_context_add_object(game->app->context,STRING_CHARACTER_GRP_001277DC,
+                                                       game->root,0,0)) != (ISwerveObject *)0x0 &&
+        (game->generalScripts = app_context_add_object(game->app->context,STRING_GENERAL_SCRIPTS,
+                                                       game->root,0,0)) != (ISwerveObject *)0x0) {
+      node = (ISwerveObject *)0x0;
+      (*((const SwerveObject3DVtbl *)game->root->pvt)->Find)(game->root,WORD_HEXADECIMAL_038AD7F2,&node);
+      if (node != (ISwerveObject *)0x0) {
+        game->camera = camera_create((Camera *)0x0,node,(char *)STRING_CAMERA);
+        (*node->pvt->Release)(node);
+        (*((const SwerveObject3DVtbl *)game->root->pvt)->Find)(game->root,WORD_HEXADECIMAL_334C8936,
+                                                               &game->fadePlane);
+        if (game->fadePlane != (ISwerveObject *)0x0) {
+          (*((const SwerveNodeVtbl *)game->fadePlane->pvt)->SetPickingEnable)(game->fadePlane,0);
+          (*((const SwerveNodeVtbl *)game->fadePlane->pvt)->SetRenderingEnable)(game->fadePlane,0);
+        }
+        node = (ISwerveObject *)0x0;
+        (*((const SwerveObject3DVtbl *)game->root->pvt)->Find)(game->root,WORD_HEXADECIMAL_0AD65F3D,&node);
+        if (node != (ISwerveObject *)0x0) {
+          game->character = character_create((Character *)0x0,node,(char *)STRING_CHARACTER);
+          (*node->pvt->Release)(node);
+          game->field_04 = app_context_add_object(game->app->context,levelName,game->root,0,0);
+          if (game->field_04 != (ISwerveObject *)0x0) {
+            game->app->progress->levelLoaded = 1;
+            status = 0;
           }
+          else
+            status = INTEGER_501;
         }
       }
     }
-    iVar6 = -1;
   }
-  else {
-    iVar1 = iVar6;
-    if (iVar6 != 0x1f5) goto LAB_0010a894;
-LAB_0010a85c:
-    game_create_objects((Game *)param_1,(ISwerveObject *)*param_1,(LevelObject *)0x0);
-    uVar4 = (int32)hud_create((Hud *)0x0,((KHApp *)param_1[0x85])->screens);
-    *(undefined4 *)(param_1[0x85] + 0xd4) = uVar4;
-    screen_stack_open(*(undefined4 *)(param_1[0x85] + 0xd0),uVar4);
-    iVar6 = iVar1;
+  if (status == 0 || status == 501) {
+    game_create_objects(game,game->root,(LevelObject *)0x0);
+    app = game->app;
+    app->hud = hud_create((Hud *)0x0,app->screens);
+    screen_stack_open(game->app->screens,(int32 *)game->app->hud);
   }
-LAB_0010a894:
-  p = helper_malloc(0x34);
-  string_replace(((KHApp *)param_1[0x85])->context,STRING_SORA_JUMP_DOT_QCP,&p[0]);
-  string_replace(((KHApp *)param_1[0x85])->context,STRING_SORA_HIT_DOT_QCP,&p[1]);
-  string_replace(((KHApp *)param_1[0x85])->context,STRING_ENEMY_HIT_DOT_QCP,&p[2]);
-  string_replace(((KHApp *)param_1[0x85])->context,STRING_SORA_SWIPE_DOT_QCP,&p[3]);
-  string_replace(((KHApp *)param_1[0x85])->context,STRING_BAD_DOT_MID,&p[4]);
-  string_replace(((KHApp *)param_1[0x85])->context,STRING_GOOD_DOT_MID,&p[5]);
-  string_replace(((KHApp *)param_1[0x85])->context,STRING_KEYBLADE_DOT_MID,&p[6]);
-  string_replace(((KHApp *)param_1[0x85])->context,STRING_EXPLODE_DOT_QCP,&p[7]);
-  string_replace(((KHApp *)param_1[0x85])->context,STRING_WATER_DOT_QCP,&p[8]);
-  string_replace(((KHApp *)param_1[0x85])->context,STRING_THUD_DOT_QCP,&p[9]);
-  string_replace(((KHApp *)param_1[0x85])->context,STRING_TRANSITION_DOT_QCP,&p[10]);
-  string_replace(((KHApp *)param_1[0x85])->context,STRING_MAGIC_ALERT_DOT_MID,&p[11]);
-  string_replace(((KHApp *)param_1[0x85])->context,STRING_MAGIC_CAST_DOT_QCP,&p[12]);
-  uVar4 = sound_set_create((SoundSet *)0x0,p,0xd,1);
-  ((KHApp *)param_1[0x85])->effects = (SoundSet *)uVar4;
-  sound_set_set_volume((SoundSet *)uVar4,((KHApp *)param_1[0x85])->progress->soundVolume);
-  iVar1 = 0;
-  do {
-    helper_free(p[iVar1]);
-    iVar1 = iVar1 + 1;
-  } while (iVar1 < 0xd);
-  helper_free(p);
-  *param_3 = iVar6;
-  return param_1;
+  names = (char **)helper_malloc(0x34);
+  string_replace(game->app->context,STRING_SORA_JUMP_DOT_QCP,&names[0]);
+  string_replace(game->app->context,STRING_SORA_HIT_DOT_QCP,&names[1]);
+  string_replace(game->app->context,STRING_ENEMY_HIT_DOT_QCP,&names[2]);
+  string_replace(game->app->context,STRING_SORA_SWIPE_DOT_QCP,&names[3]);
+  string_replace(game->app->context,STRING_BAD_DOT_MID,&names[4]);
+  string_replace(game->app->context,STRING_GOOD_DOT_MID,&names[5]);
+  string_replace(game->app->context,STRING_KEYBLADE_DOT_MID,&names[6]);
+  string_replace(game->app->context,STRING_EXPLODE_DOT_QCP,&names[7]);
+  string_replace(game->app->context,STRING_WATER_DOT_QCP,&names[8]);
+  string_replace(game->app->context,STRING_THUD_DOT_QCP,&names[9]);
+  string_replace(game->app->context,STRING_TRANSITION_DOT_QCP,&names[10]);
+  string_replace(game->app->context,STRING_MAGIC_ALERT_DOT_MID,&names[11]);
+  string_replace(game->app->context,STRING_MAGIC_CAST_DOT_QCP,&names[12]);
+  game->app->effects = sound_set_create((SoundSet *)0x0,names,13,1);
+  sound_set_set_volume(game->app->effects,game->app->progress->soundVolume);
+  for (i = 0; i < 13; i++)
+    helper_free(names[i]);
+  helper_free(names);
+  *error = status;
+  return game;
 }
 
 /* ==== 0x0010AA8C  (file offset 0x0AA8C)  hud_create ================================================== */
@@ -5862,7 +5830,7 @@ LAB_0010a894:
    scroll speeds are not cleared: BREW's MALLOC zeroes them), the two gauge icons "kh.bar" 5001 and 5002
    (IShell LoadResObject; IImage SetParm 3, 7: GUESS: IPARM_ROP, AEE_RO_TRANSPARENT), its hidden
    "loading" text in the middle (text_line_create, child 900; not checked) and the full view
-   (hud_set_cinematic 0). Made for each level by FUN_0010a5d8 (KHApp.hud). */
+   (hud_set_cinematic 0). Made for each level by game_create (KHApp.hud). */
 Hud * hud_create(Hud *hud,ScreenStack *stack)
 
 {
@@ -8905,7 +8873,8 @@ void FUN_0010edec(int param_1)
       intro_destroy(((KHApp *)param_1)->intro,1);
       *(undefined4 *)(param_1 + 0xa0) = 0;
     }
-    piVar1 = FUN_0010a5d8((int *)0x0,*(undefined4 *)(param_1 + 0xc4),(int *)(param_1 + 0x90));
+    piVar1 = (int *)game_create((Game *)0x0,(const char *)*(undefined4 *)(param_1 + 0xc4),
+                                 (int32 *)(param_1 + 0x90));
     *(int **)(param_1 + 0xa4) = piVar1;
     if (*(int *)(param_1 + 0x90) == 0x1f5) {
       FUN_00101ad8(*(int **)(param_1 + 0xd0),0x6f);
@@ -19469,7 +19438,7 @@ void FUN_00120f8c(int param_1,int *param_2,int param_3,int *param_4,int param_5)
    one. Its parent is `parent`, or 0 with the "NoParent" tag. Unless the node has the "DeadEnd" tag, its
    children are walked too (the node is a Group: JSR-184 1.1, Group.getChildCount / getChild), with the new
    object, if any, as their parent: a child Group directly, a child SkinnedMesh through its skeleton
-   (JSR-184 1.1, SkinnedMesh.getSkeleton). Called by FUN_0010a5d8 (the game's root scene),
+   (JSR-184 1.1, SkinnedMesh.getSkeleton). Called by game_create (the game's root scene),
    script_command_run (after a scene is loaded, app_context_add_object) and level_object_load_clipart (a
    level object's own scene, with that object as the parent). Verified against the binary under emulation
    (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
