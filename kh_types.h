@@ -801,7 +801,9 @@ typedef struct Character {
     uint32 field_28c;             /* +0x28c a float (its bits); level data 0x2073D363 */
     int32    field_290;             /* +0x290 0 at creation */
     uint32 field_294;             /* +0x294 a float (its bits): FUN_00126618(level data 0x1932DEDD, 1000.0) */
-    uint8  unknown_298[0x08];
+    uint8  unknown_298[0x04];
+    int32    field_29c;             /* +0x29c landing makes field_1cc 10 when set, 9 when not; when set,
+                                     falling off steps it 0.5 aside first (character_fit_move) */
     int32    attackTime;            /* +0x2a0 GUESS: name; 0 at creation; the attack's length in ms
                                      (character_attack) */
     int32    layered;               /* +0x2a4 0 at creation; 1 while channels 2 and 3 are in use */

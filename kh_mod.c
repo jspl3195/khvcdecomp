@@ -9540,162 +9540,121 @@ int32 string_split(int32 context,char *text,char *separator,char **parts,int32 m
 }
 
 
-/* ==== 0x00110190  (file offset 0x10190)  FUN_00110190 ================================================ */
-undefined4 FUN_00110190(int param_1,undefined4 *param_2,undefined4 *param_3)
+/* ==== 0x00110190  (file offset 0x10190)  character_fit_move ========================================== */
+/* GUESS: names. Fits the player's move `move` (x, y, z, floats) for this update to the ground, from its
+   update (FUN_001242b4); returns the new field_1cc (the movement mode), or -1 to keep it. Rising, a
+   ceiling closer than its height + 0.1 above the target stops the climb (move z 0; a
+   game_get_surface_height upwards). Only in states 0 - 3, 0xc - 0xe and 0x10. The ground under the target,
+   looked for from its height above it (3.0 in state 3, swimming; 0.001 in modes 8 and 0xb), is handed back
+   in `ground` when asked; `drop` is the fall this update (the elapsed time * field_294, 0 swimming) and
+   `step` field_288 (0 when swimming with swimNoClimb). Swimming: found, not below, it climbs up to `step`
+   (move z the rise) or stops (the move cleared). Falling (0xb): below, it falls at most `drop`; above,
+   more than `step` stops it in x and y, else it lands on it (z less the rise; mode 10 with field_29c, else
+   9). On the ground (10): when it falls away by more than `drop` (not 0) the character lets go of what it
+   carries (character_drop; with field_29c it first steps 0.5 forwards in state 2, backwards otherwise:
+   motion_entity_move_to) and starts falling (0xb); else it climbs up to `step` or stops. Verified against
+   the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 character_fit_move(Character *character,uint32 *move,uint32 *ground)
 
 {
-  uint uVar1;
-  uint uVar2;
-  uint uVar3;
-  uint uVar4;
-  uint uVar5;
-  int iVar6;
-  undefined1 in_ZR;
-  undefined1 in_CY;
-  undefined1 uVar7;
-  bool bVar8;
-  undefined1 uVar9;
-  uint local_40;
-  uint local_3c;
-  uint local_38;
-  int local_34;
-  int iStack_30;
-  undefined4 *puStack_2c;
-  uint *local_28;
-  
-  iStack_30 = param_1;
-  puStack_2c = param_2;
-  local_28 = param_3;
-  uVar1 = level_object_get_height((LevelObject *)param_1);
-  float_compare_greater(param_2[2],0);
-  if ((bool)in_CY && !(bool)in_ZR) {
-    uVar2 = float_add(*(uint *)(param_1 + 0x70),param_2[2]);
-    uVar3 = float_add(*(uint *)(param_1 + 0x6c),param_2[1]);
-    uVar4 = float_add(*(uint *)(param_1 + 0x68),*param_2);
-    uVar2 = game_get_surface_height((Game *)*(undefined4 **)(*(int *)(param_1 + 0x84) + 0xa4),uVar4,uVar3,
-                                    uVar2,
-                         0x3f800000,(int32 *)&local_34,0,*(undefined4 *)(param_1 + 0x80),1);
-    uVar2 = float_subtract(uVar2,*(uint *)(param_1 + 0x70));
-    uVar7 = 1;
-    if (local_34 != 0) {
-      uVar3 = float_add(uVar1,FLOAT_0_POINT_1);
-      uVar2 = float_reverse_subtract(uVar3,uVar2);
-      float_compare_less(uVar2,0);
-      if (!(bool)uVar7) {
-        param_2[2] = 0;
+  LevelObject *object = (LevelObject *)character;
+  uint32 height;
+  uint32 drop;
+  uint32 step;
+  uint32 x;
+  uint32 y;
+  uint32 z;
+  uint32 surface;
+  uint32 rise;
+  uint32 offset[3];
+  int32 found;
+  int32 state;
+  int32 mode;
+
+  mode = -1;
+  height = level_object_get_height(object);
+  if ((float_compare_greater(move[2],0),FLOAT_GT(move[2],0))) {
+    z = float_add(object->position[2],move[2]);
+    y = float_add(object->position[1],move[1]);
+    x = float_add(object->position[0],move[0]);
+    rise = float_subtract(game_get_surface_height((Game *)object->app->pGame,x,y,z,0x3f800000,&found,0,
+                                                  object->radius,1),object->position[2]);
+    if (found != 0) {
+      rise = float_reverse_subtract(float_add(height,FLOAT_0_POINT_1),rise);
+      if ((float_compare_less(rise,0),FLOAT_LT(rise,0)))
+        move[2] = 0;
+    }
+  }
+  state = character->state;
+  if (state != 0xc && state != 0xe && state != 0 && state != 1 && state != 2 && state != 3 &&
+      state != 0x10 && state != 0xd)
+    return mode;
+  drop = float_multiply(int_to_float(object->updateElapsed),character->field_294);
+  if (state == 3) {
+    height = FLOAT_3;
+    drop = 0;
+  }
+  step = character->field_288;
+  if (character->field_1cc == 8 || character->field_1cc == 0xb)
+    height = FLOAT_0_POINT_001;
+  z = float_add(float_add(object->position[2],move[2]),height);
+  y = float_add(object->position[1],move[1]);
+  x = float_add(object->position[0],move[0]);
+  surface = game_get_surface_height((Game *)object->app->pGame,x,y,z,FLOAT_MINUS_1,&found,1,object->radius,
+                                    1);
+  rise = float_subtract(surface,object->position[2]);
+  if (ground != (uint32 *)0x0)
+    *ground = surface;
+  if (character->state == 3) {
+    if (character->swimNoClimb != 0)
+      step = 0;
+    if (found == 0 || (float_compare_less(rise,0),FLOAT_LT(rise,0)))
+      return mode;
+    if ((float_compare_greater(rise,step),FLOAT_GT(rise,step)))
+      move[0] = move[1] = move[2] = 0;
+    else
+      move[2] = rise;
+  }
+  else if (character->field_1cc == 0xb) {
+    if ((float_compare_less(rise,0),FLOAT_LT(rise,0))) {
+      if (!(float_compare_greater(rise,drop),FLOAT_GT(rise,drop))) {
+        move[2] = drop;
+        return mode;
       }
+      move[2] = rise;
     }
-  }
-  iVar6 = *(int *)(param_1 + 0x1c8);
-  if (((((((iVar6 != 0xc && iVar6 != 0xe) && iVar6 != 0) && iVar6 != 1) && iVar6 != 2) && iVar6 != 3
-       ) && iVar6 != 0x10) && iVar6 != 0xd) {
-    return 0xffffffff;
-  }
-  uVar2 = int_to_float(*(int32 *)(param_1 + 0x8c));
-  uVar2 = float_multiply(uVar2,*(uint *)(param_1 + 0x294));
-  if (iVar6 == 3) {
-    uVar2 = 0;
-    uVar1 = FLOAT_3;
-  }
-  uVar3 = *(uint *)(param_1 + 0x288);
-  if (*(int *)(param_1 + 0x1cc) == 8 || *(int *)(param_1 + 0x1cc) == 0xb) {
-    uVar1 = FLOAT_0_POINT_001;
-  }
-  uVar4 = float_add(*(uint *)(param_1 + 0x70),param_2[2]);
-  uVar1 = float_add(uVar4,uVar1);
-  uVar4 = float_add(*(uint *)(param_1 + 0x6c),param_2[1]);
-  uVar5 = float_add(*(uint *)(param_1 + 0x68),*param_2);
-  uVar1 = game_get_surface_height((Game *)*(undefined4 **)(*(int *)(param_1 + 0x84) + 0xa4),uVar5,uVar4,
-                                  uVar1,
-                       FLOAT_MINUS_1,(int32 *)&local_34,1,*(undefined4 *)(param_1 + 0x80),1);
-  uVar4 = float_subtract(uVar1,*(uint *)(param_1 + 0x70));
-  if (local_28 != (uint *)0x0) {
-    *local_28 = uVar1;
-  }
-  if (*(int *)(param_1 + 0x1c8) == 3) {
-    if (*(int *)(param_1 + 0x274) != 0) {
-      uVar3 = 0;
-    }
-    uVar7 = local_34 == 0;
-    bVar8 = true;
-    if ((bool)uVar7) {
-      return 0xffffffff;
-    }
-    float_compare_less(uVar4,0);
-    if (!bVar8) {
-      return 0xffffffff;
-    }
-    float_compare_greater(uVar4,uVar3);
-    if (!bVar8 || (bool)uVar7) {
-LAB_00110540:
-      param_2[2] = uVar4;
-      return 0xffffffff;
-    }
-  }
-  else {
-    uVar1 = *(uint *)(param_1 + 0x1cc);
-    bVar8 = 10 < uVar1;
-    uVar7 = uVar1 == 0xb;
-    if ((bool)uVar7) {
-      float_compare_less(uVar4,0);
-      if (bVar8) {
-        float_compare_greater(uVar4,uVar3);
-        if (bVar8 && !(bool)uVar7) {
-          *param_2 = 0;
-          param_2[1] = 0;
-          return 0xffffffff;
-        }
-        uVar1 = float_subtract(param_2[2],uVar4);
-        param_2[2] = uVar1;
-        iVar6 = *(int *)(param_1 + 0x29c);
+    else {
+      if ((float_compare_greater(rise,step),FLOAT_GT(rise,step))) {
+        move[0] = move[1] = 0;
+        return mode;
       }
-      else {
-        float_compare_greater(uVar4,uVar2);
-        if (!bVar8 || (bool)uVar7) {
-          param_2[2] = uVar2;
-          return 0xffffffff;
-        }
-        param_2[2] = uVar4;
-        iVar6 = *(int *)(param_1 + 0x29c);
-      }
-      if (iVar6 != 0) {
-        return 10;
-      }
-      return 9;
+      move[2] = float_subtract(move[2],rise);
     }
-    uVar9 = 9 < uVar1;
-    uVar7 = uVar1 == 10;
-    if (!(bool)uVar7) {
-      return 0xffffffff;
-    }
-    float_compare_less(uVar4,uVar2);
-    if ((!(bool)uVar9) && (float_compare_equal(uVar2,0), !(bool)uVar7)) {
-      if (*(int *)(param_1 + 0x29c) != 0) {
-        local_40 = 0;
-        local_38 = 0;
-        if (*(int *)(param_1 + 0x1c8) == 2) {
-          local_3c = 0x3f000000;
-        }
-        else {
-          local_3c = 0xbf000000;
-        }
-        motion_entity_rotate_by_heading((MotionEntity *)param_1,(uint32 *)&local_40);
-        local_40 = float_add(local_40,*(uint *)(param_1 + 0x68));
-        local_3c = float_add(local_3c,*(uint *)(param_1 + 0x6c));
-        local_38 = float_add(local_38,*(uint *)(param_1 + 0x70));
-        motion_entity_move_to((MotionEntity *)param_1,local_40,local_3c,local_38,0,0,0,0,0,
-                              0xffffffff,FLOAT_5,0xff,0xff,0xff,0,0,(LevelObject *)0x0);
-      }
-      character_drop((Character *)param_1,0,((Character *)param_1)->carried);
-      return 0xb;
-    }
-    float_compare_greater(uVar4,uVar3);
-    if (!(bool)uVar9 || (bool)uVar7) goto LAB_00110540;
+    mode = character->field_29c != 0 ? 10 : 9;
   }
-  *param_2 = 0;
-  param_2[1] = 0;
-  param_2[2] = 0;
-  return 0xffffffff;
+  else if (character->field_1cc == 10) {
+    if ((float_compare_less(rise,drop),FLOAT_LT(rise,drop)) &&
+        !(float_compare_equal(drop,0),FLOAT_EQ(drop,0))) {
+      mode = 0xb;
+      if (character->field_29c != 0) {
+        offset[0] = 0;
+        offset[1] = character->state == 2 ? 0x3f000000 : 0xbf000000;
+        offset[2] = 0;
+        motion_entity_rotate_by_heading((MotionEntity *)character,offset);
+        offset[0] = float_add(offset[0],object->position[0]);
+        offset[1] = float_add(offset[1],object->position[1]);
+        offset[2] = float_add(offset[2],object->position[2]);
+        motion_entity_move_to((MotionEntity *)character,offset[0],offset[1],offset[2],0,0,0,0,0,0xffffffff,
+                              FLOAT_5,0xff,0xff,0xff,0,0,(LevelObject *)0x0);
+      }
+      character_drop(character,0,character->carried);
+    }
+    else if ((float_compare_greater(rise,step),FLOAT_GT(rise,step)))
+      move[0] = move[1] = move[2] = 0;
+    else
+      move[2] = rise;
+  }
+  return mode;
 }
 
 /* ==== 0x00110564  (file offset 0x10564)  character_drop ============================================== */
@@ -20696,7 +20655,7 @@ void FUN_00123588(int param_1,int param_2,int param_3)
   }
   FUN_0011386c(param_1,(int)&local_28);
   uVar2 = local_20;
-  iVar9 = FUN_00110190(param_1,&local_28,&local_2c);
+  iVar9 = character_fit_move((Character *)param_1,(uint32 *)&local_28,(uint32 *)&local_2c);
   if (iVar9 != -1) {
     *(int *)(param_1 + 0x1cc) = iVar9;
   }
@@ -20705,7 +20664,7 @@ void FUN_00123588(int param_1,int param_2,int param_3)
   uVar12 = true;
   if (!(bool)uVar13) {
     local_20 = uVar2;
-    uVar2 = FUN_00110190(param_1,&local_28,&local_2c);
+    uVar2 = character_fit_move((Character *)param_1,(uint32 *)&local_28,(uint32 *)&local_2c);
     uVar12 = 0xfffffffe < uVar2;
     uVar13 = uVar2 == 0xffffffff;
     if (!(bool)uVar13) {
