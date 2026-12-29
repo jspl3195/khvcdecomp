@@ -546,7 +546,7 @@ struct LevelObject;
 typedef struct CollisionShape {
     int32    kind;                  /* +0x00 1 "inner", 2 "outer" */
     int32    form;                  /* +0x04 3 circle, 4 cylinder, 5 cuboid, 6 rect, 7 sphere, 8 poly */
-    uint32 position[3];           /* +0x08 floats (their bits): the entity's position (FUN_001147ec) */
+    uint32 position[3];           /* +0x08 floats (their bits): the entity's position (node_get_world_position) */
     uint32 minimum[3];            /* +0x14 floats: the box around it */
     uint32 maximum[3];            /* +0x20 floats */
     uint32 radius;                /* +0x2c a float (its bits) */

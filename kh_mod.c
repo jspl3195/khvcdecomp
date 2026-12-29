@@ -8112,7 +8112,9 @@ void FUN_0010db04(int param_1,undefined4 param_2)
     iVar11 = animations_find((Animations *)iVar10,iVar3);
 LAB_0010dde4:
     if (*(int *)(param_1 + 0x230) != 0) {
-      FUN_001147ec(&local_2c,(int)((KHApp *)*(int *)(param_1 + 0x84))->context,*(int **)(param_1 + 0x1ec));
+      node_get_world_position((uint32 *)&local_2c,
+                              (AppContext *)((KHApp *)*(int *)(param_1 + 0x84))->context,
+                              (ISwerveObject *)*(int **)(param_1 + 0x1ec));
       FUN_001201cc(*(int *)(param_1 + 0x230),1);
       thunk_FUN_0011fd90(*(int *)(param_1 + 0x230),local_2c,local_28,local_24);
       motion_entity_set_heading((MotionEntity *)*(int *)(param_1 + 0x230),
@@ -12530,36 +12532,30 @@ void text_table_get_wide_text(TextTable *table,int32 textId,AECHAR **text)
 }
 
 
-/* ==== 0x001147EC  (file offset 0x147EC)  FUN_001147ec ================================================ */
-void FUN_001147ec(undefined4 *param_1,int param_2,int *param_3)
+/* ==== 0x001147EC  (file offset 0x147EC)  node_get_world_position ===================================== */
+/* GUESS: names. Where a scene node is in the game's root scene: the point (0, 0, 0, 1) (DATA_AT_00127EC4)
+   is carried through the node's transform to the root (JSR-184 1.1, Node.getTransformTo, into the
+   context's Transform; swvNode_GetTransformTo 0x010349b8) by that Transform (Transform.transform,
+   TransformVector 0x0103be9c, 4 floats), and its x, y and z are stored in `position`. Without a node or a
+   context Transform, `position` gets (0, 0, 0). GetTransformTo's result is not read. r0 is left as a stack
+   address; Ghidra declared it void. Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
+void node_get_world_position(uint32 *position,AppContext *context,ISwerveObject *node)
 
 {
-  int iVar1;
-  undefined1 local_20 [4];
-  undefined4 local_1c;
-  int local_18;
-  undefined4 local_14;
-  undefined4 uStack_10;
-  
-  local_1c = *(undefined4 *)((int32)DATA_AT_00127EC4);
-  local_18 = *(int *)(((int32)DATA_AT_00127EC4 + 0x4));
-  local_14 = *(undefined4 *)(((int32)DATA_AT_00127EC4 + 0x8));
-  uStack_10 = *(undefined4 *)(((int32)DATA_AT_00127EC4 + 0xc));
-  iVar1 = local_18;
-  if (param_3 != (int *)0x0) {
-    iVar1 = *(int *)(param_2 + 0x10);
+  uint32 point[4];
+  uint32 found;   /* GetTransformTo's result (sp+8), not read */
+  int32 i;
+
+  for (i = 0; i < 4; i++)
+    point[i] = DATA_AT_00127EC4[i];
+  if (node != (ISwerveObject *)0x0 && context->transform != (ISwerveObject *)0x0) {
+    (*((const SwerveNodeVtbl *)node->pvt)->GetTransformTo)
+        (node,((Game *)context->app->pGame)->root,context->transform,&found);
+    (*((const SwerveTransformVtbl *)context->transform->pvt)->TransformVector)(context->transform,4,point);
   }
-  if (param_3 != (int *)0x0 && iVar1 != 0) {
-    (*((const SwerveNodeVtbl *)((ISwerveObject *)param_3)->pvt)->GetTransformTo)
-        ((ISwerveObject *)param_3,(void *)(**(undefined4 **)(*(int *)(param_2 + 0xc) + 0xa4)),
-         (void *)iVar1,local_20);
-    (*((const SwerveTransformVtbl *)((ISwerveObject *)*(int **)(param_2 + 0x10))->pvt)->TransformVector)
-        ((ISwerveObject *)*(int **)(param_2 + 0x10),4,&local_1c);
-  }
-  *param_1 = local_1c;
-  param_1[1] = local_18;
-  param_1[2] = local_14;
-  return;
+  for (i = 0; i < 3; i++)
+    position[i] = point[i];
 }
 
 /* ==== 0x00114898  (file offset 0x14898)  motion_entity_get_pitch ===================================== */
@@ -14442,8 +14438,9 @@ void FUN_00118910(int param_1,undefined4 param_2)
   
   *(undefined4 *)(param_1 + 0x30) = 1;
   local_28 = param_4;
-  FUN_001147ec((undefined4 *)(param_1 + 0x68),(undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,
-               *(undefined4 *)(param_1 + 8) /* not arguments, register leftovers: param_4,param_2,param_3 */);
+  node_get_world_position((uint32 *)(param_1 + 0x68),
+                          (AppContext *)((KHApp *)*(int *)(param_1 + 0x84))->context,
+               (ISwerveObject *)*(undefined4 *)(param_1 + 8) /* not arguments, register leftovers: param_4,param_2,param_3 */);
   *(undefined4 *)(param_1 + 0x74) = *(undefined4 *)(param_1 + 0x68);
   *(undefined4 *)(param_1 + 0x78) = *(undefined4 *)(param_1 + 0x6c);
   *(undefined4 *)(param_1 + 0x7c) = *(undefined4 *)(param_1 + 0x70);
@@ -14627,23 +14624,20 @@ void FUN_00118910(int param_1,undefined4 param_2)
 }
 
 /* ==== 0x00118ED8  (file offset 0x18ED8)  collision_shape_setup ======================================= */
-/* GUESS: name. Fills a collision shape for the scene node `node` from `text`, whose words
-   (string_split) are: the kind and form ("inner..." / "outer...", "...circle", "...cylinder",
-   "...cuboid", "...rect", "...poly", "...sphere"), then up to three sizes (string_to_float; -1.0 when
-   missing), or "use verts" as the second word. The shape starts at the entity's position
-   (FUN_001147ec) with an empty box; when no size is given, the box is the entity's own (FUN_00113474,
-   from its vertices with "use verts"), made relative to the position. Then by form:
-     circle, cylinder  radius: size 1, else the larger half of the box's x and y; height: size 2 (the box
-                       then spans -height/2..height/2 in z), else the box's z size;
-     sphere            radius: size 1, else the largest half of the box's sizes;
-     poly              one vertex per child of the node, at the entities named "1transform",
-                       "2transform", ... (JSR-184 1.1, Object3D.find); "Clockwise" tag; FUN_00121ab0 (with
-                       the node in r1 as well, 0x00119448); height: size 1, the box from 0 to it in z when
-                       given;
-     others (cuboid, rect)  the box: sizes 1 and 2 across x and y (when both are given), 0..size 3 in z;
-                       its 4 corners as vertices (x, y only); height: the box's z size.
-   The float comparisons leave their results in the flags (float_compare_equal equality, float_compare_greater `bhi`;
-   double_compare_equal compares the size as a double with -1.0), written after the commas. */
+/* GUESS: name. Fills a collision shape for the scene node `node` from `text`, whose words (string_split)
+   are: the kind and form ("inner..." / "outer...", "...circle", "...cylinder", "...cuboid", "...rect",
+   "...poly", "...sphere"), then up to three sizes (string_to_float; -1.0 when missing), or "use verts" as
+   the second word. The shape starts at the entity's position (node_get_world_position) with an empty box;
+   when no size is given, the box is the entity's own (FUN_00113474, from its vertices with "use verts"),
+   made relative to the position. Then by form: circle, cylinder  radius: size 1, else the larger half of
+   the box's x and y; height: size 2 (the box then spans -height/2..height/2 in z), else the box's z size;
+   sphere            radius: size 1, else the largest half of the box's sizes; poly              one vertex
+   per child of the node, at the entities named "1transform", "2transform", ... (JSR-184 1.1,
+   Object3D.find); "Clockwise" tag; FUN_00121ab0 (with the node in r1 as well, 0x00119448); height: size 1,
+   the box from 0 to it in z when given; others (cuboid, rect)  the box: sizes 1 and 2 across x and y (when
+   both are given), 0..size 3 in z; its 4 corners as vertices (x, y only); height: the box's z size. The
+   float comparisons leave their results in the flags (float_compare_equal equality, float_compare_greater
+   `bhi`; double_compare_equal compares the size as a double with -1.0), written after the commas. */
 void collision_shape_setup(CollisionShape *shape,ISwerveObject *node,char *text)
 
 {
@@ -14691,7 +14685,8 @@ void collision_shape_setup(CollisionShape *shape,ISwerveObject *node,char *text)
     helper_free(words[i]);
   helper_free(words);
 
-  FUN_001147ec((uint32 *)shape->position,(int32)shape->app->context,(int32 *)node);
+  node_get_world_position((uint32 *)shape->position,(AppContext *)shape->app->context,
+                          (ISwerveObject *)node);
   for (i = 0; i < 3; i++)
     shape->minimum[i] = shape->maximum[i] = shape->position[i];
   if ((float_compare_equal(size1,FLOAT_MINUS_1), *(float *)&size1 == -1.0f) &&
@@ -19155,8 +19150,9 @@ void FUN_0011f8e0(int param_1,uint param_2)
 LAB_0011fa40:
     if (*(int *)(param_1 + 0x244) != 0) {
       *(undefined4 *)(param_1 + 0x1cc) = 10;
-      FUN_001147ec(&local_28,(undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                   *(undefined4 *)(*(int *)(param_1 + 0x244) + 8));
+      node_get_world_position((uint32 *)&local_28,
+                              (AppContext *)((KHApp *)*(int *)(param_1 + 0x84))->context,
+                   (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 0x244) + 8));
       local_34 = local_28;
       local_30 = local_24;
       local_2c = local_20;
@@ -19222,8 +19218,9 @@ LAB_0011fba4:
     if (bVar8 && iVar2 != 0) {
       character_stop_animations((Character *)param_1);
       animations_rewind(((KHApp *)*(int *)(param_1 + 0x84))->animations,*(undefined4 *)(param_1 + 800));
-      FUN_001147ec(&local_28,(undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,
-                   *(undefined4 *)(param_1 + 0x1e8));
+      node_get_world_position((uint32 *)&local_28,
+                              (AppContext *)((KHApp *)*(int *)(param_1 + 0x84))->context,
+                   (ISwerveObject *)*(undefined4 *)(param_1 + 0x1e8));
       level_object_get_position((uint32 *)&local_34,(LevelObject *)*(undefined4 *)(param_1 + 300));
       uVar3 = float_subtract(local_2c,local_20);
       uVar4 = float_subtract(local_30,local_24);
@@ -20035,7 +20032,8 @@ void FUN_00120be8(undefined4 *param_1,int *param_2,uint *param_3,uint *param_4,u
       uVar7 = iVar2 == 0;
       uVar6 = 1;
       if ((bool)uVar7) {
-        FUN_001147ec(&local_3c,(undefined4)((KHApp *)param_1[0x85])->context,local_30);
+        node_get_world_position((uint32 *)&local_3c,(AppContext *)((KHApp *)param_1[0x85])->context,
+                                (ISwerveObject *)local_30);
         float_compare_less(local_3c,*param_3);
         if (!(bool)uVar6) {
           *param_3 = local_3c;
@@ -20538,8 +20536,8 @@ void FUN_00121ab0(int param_1)
     uVar4 = piVar1 == (int *)0x0;
     uVar3 = 1;
     if (!(bool)uVar4) {
-      FUN_001147ec((undefined4 *)(*(int *)(param_1 + 0x38) + iVar2 * 0xc),
-                   (int)((KHApp *)*(int *)(param_1 + 0x34))->context,piVar1);
+      node_get_world_position((uint32 *)(*(int *)(param_1 + 0x38) + iVar2 * 0xc),
+                   (AppContext *)((KHApp *)*(int *)(param_1 + 0x34))->context,(ISwerveObject *)piVar1);
       float_compare_less(*(uint *)(*(int *)(param_1 + 0x38) + iVar2 * 0xc),*(uint *)(param_1 + 0x14));
       if (!(bool)uVar3) {
         *(undefined4 *)(param_1 + 0x14) = *(undefined4 *)(*(int *)(param_1 + 0x38) + iVar2 * 0xc);
@@ -20992,7 +20990,8 @@ void game_update_objects(int param_1,byte *param_2,int param_3)
     (*((const SwerveWorldVtbl *)((ISwerveObject *)piVar5)->pvt)->GetActiveCamera)
         ((ISwerveObject *)piVar5,&local_24);
     if (local_24 != (int *)0x0) {
-      FUN_001147ec((undefined4 *)vector,(int)((KHApp *)*(int *)(param_1 + 0x214))->context,local_24);
+      node_get_world_position((uint32 *)vector,(AppContext *)((KHApp *)*(int *)(param_1 + 0x214))->context,
+                              (ISwerveObject *)local_24);
       (*((const SwerveTransformableVtbl *)((ISwerveObject *)*(int **)(param_1 + 0x22c))->pvt)
         ->SetTranslation)((ISwerveObject *)*(int **)(param_1 + 0x22c),vector);
       (*((ISwerveObject *)local_24)->pvt->Release)((ISwerveObject *)local_24);
@@ -21672,7 +21671,8 @@ void FUN_00123588(int param_1,int param_2,int param_3)
     (*pcVar7)(piVar3,&local_34);
   }
   if (((Character *)param_1)->carried != (LevelObject *)0x0) {
-    FUN_001147ec(&local_40,(int)((KHApp *)*(int *)(param_1 + 0x84))->context,*(int **)(param_1 + 0x1e0));
+    node_get_world_position((uint32 *)&local_40,(AppContext *)((KHApp *)*(int *)(param_1 + 0x84))->context,
+                            (ISwerveObject *)*(int **)(param_1 + 0x1e0));
     thunk_FUN_0011fd90((int)((Character *)param_1)->carried,local_40,local_3c,local_38);
     piVar3 = (int *)((Character *)param_1)->carried->node;
     pcVar7 = (code *)((const SwerveTransformableVtbl *)((ISwerveObject *)piVar3)->pvt)->SetOrientation;
@@ -21747,7 +21747,8 @@ void FUN_00123588(int param_1,int param_2,int param_3)
   }
   iVar9 = 0;
   if (uVar2 == 7) {
-    FUN_001147ec(&local_40,(int)((KHApp *)*(int *)(param_1 + 0x84))->context,*(int **)(param_1 + 0x1ec));
+    node_get_world_position((uint32 *)&local_40,(AppContext *)((KHApp *)*(int *)(param_1 + 0x84))->context,
+                            (ISwerveObject *)*(int **)(param_1 + 0x1ec));
     iVar1 = *(int *)(param_1 + 0x23c);
     uVar2 = *(uint *)(*(int *)(*(int *)(param_1 + 0x84) + 0xa8) + 0x530);
     if (iVar1 == 0) {
@@ -22023,7 +22024,9 @@ void FUN_0012407c(int param_1,undefined4 param_2,undefined4 param_3)
       iVar4 = *(int *)(param_1 + 8);
     }
     local_1c = param_4;
-    FUN_001147ec(puVar6,(undefined4)((KHApp *)*(int *)(param_1 + 0x84))->context,iVar4 /* not arguments, register leftovers: *(undefined4 *)(param_1 + 0x70),param_3 */);
+    node_get_world_position((uint32 *)puVar6,(AppContext *)((KHApp *)*(int *)(param_1 + 0x84))->context,
+                            (ISwerveObject *)iVar4 /* not arguments,
+                            register leftovers: *(undefined4 *)(param_1 + 0x70),param_3 */);
     for (iVar4 = 0; iVar4 < *(int *)(param_1 + 0xe0); iVar4 = iVar4 + 1) {
       iVar1 = param_1 + iVar4 * 4;
       iVar3 = *(int *)(iVar1 + 0x90);

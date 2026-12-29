@@ -621,7 +621,7 @@ int32 boss_combat_region_pick_marker(BossCombatRegion *region);   /* 0x00114638 
 int32 * progress_find_variable(Progress *progress,const char *name);   /* 0x001146F0 GUESS: name, see kh_mod.c */
 int32 level_object_is_visible(LevelObject *object);   /* 0x00114750 GUESS: name, see kh_mod.c */
 void text_table_get_wide_text(TextTable *table,int32 textId,AECHAR **text);   /* 0x00114774 GUESS: name, see kh_mod.c */
-void FUN_001147ec(undefined4 *param_1,int param_2,int *param_3);
+void node_get_world_position(uint32 *position,AppContext *context,ISwerveObject *node);   /* 0x001147EC GUESS: name, see kh_mod.c */
 uint32 motion_entity_get_pitch(MotionEntity *entity);   /* 0x00114898 GUESS: name */
 uint32 motion_entity_get_heading(MotionEntity *entity);   /* 0x001148A0 GUESS: name */
 int32 animations_rewind(Animations *animations,int32 index);   /* 0x001148A8 GUESS: name, see kh_mod.c */
