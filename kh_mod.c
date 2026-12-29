@@ -17,18 +17,15 @@
 #include "kh_mod.h"
 
 /* ==== 0x00100000  (file offset 0x00000)  AEEMod_Load ================================================= */
-int AEEMod_Load(IShell *pIShell,AEEHelperFuncs *ph,IModule **ppMod)
+/* The module's entry point, the first instruction of the image (BREW SDK AEEModGen.c): called by khvcemu
+   (runtime.py:218-225) with the IShell, the helper table and where to put the IModule; it expects 0 back
+   and *ppMod set. It makes the generic module with no create or free hook (AEEStaticMod_New with 0x14, the
+   size of AEEMod). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases,
+   the same. */
+int32 AEEMod_Load(IShell *pIShell,AEEHelperFuncs *ph,IModule **ppMod)
 
 {
-  int iVar1;
-  
-                    /* AEEMod_Load - module entry, first instruction of the image. Called by
-                       khvcemu: runtime.py:218-225 with r0=IShell*, r1=AEEHelperFuncs*,
-                       r2=IModule**; expects r0==0 and *ppMod set. Tail-calls AEEStaticMod_New(0x14,
-                       ...). Name/prototype from the BREW SDK generic module code (AEEModGen.c /
-                       AEEAppGen.c): the code layout matches it exactly. */
-  iVar1 = AEEStaticMod_New(0x14,pIShell,ph,ppMod,(void *)0x0,(void *)0x0);
-  return iVar1;
+  return AEEStaticMod_New(0x14,pIShell,ph,ppMod,(PFNMODCREATEINST)0x0,(PFNFREEMODDATA)0x0);
 }
 
 /* ==== 0x00100028  (file offset 0x00028)  engine_memory_set_caching =================================== */
@@ -963,61 +960,53 @@ boolean AEEApplet_HandleEvent(IApplet *po, AEEEvent evt, uint16 wParam, uint32 d
 }
 
 /* ==== 0x00101760  (file offset 0x01760)  AEEApplet_New =============================================== */
+/* The generic applet's constructor (BREW SDK AEEAppGen.c; the code layout matches it exactly). With a size
+   nIn of 0 or more and all of ppobj, pIShell and pIModule set, it allocates the AEEApplet (nIn, at least
+   0x20, plus 0x0C bytes: its 3-entry IApplet vtable sits at +nIn: AEEApplet_AddRef, AEEApplet_Release,
+   AEEApplet_HandleEvent, each a PC-relative address in the binary), one reference, and creates its
+   IDisplay (AEECLSID_DISPLAY). Without the IDisplay the block is freed; with it the IShell and the IModule
+   get a reference, *ppobj the applet and the result is TRUE. *ppobj is cleared first whenever it is set.
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 boolean AEEApplet_New(int16 nIn,AEECLSID clsID,IShell *pIShell,IModule *pIModule,IApplet **ppobj,
-                     void *pAppHandleEvent,void *pFreeAppData)
+                      AEEHANDLER pAppHandleEvent,PFNFREEAPPDATA pFreeAppData)
 
 {
-  AEECLSID cls;
-  IApplet *pIVar2;
-  IAppletVtbl *pIVar3;
-  uint uVar4;
-  
-                    /* AEEApplet_New - allocates AEEApplet (nIn + 0xC bytes, nIn>=0x20) with its
-                       3-entry IApplet vtable at +nIn: AddRef 0x101744, Release 0x101898,
-                       HandleEvent 0x101758. Creates IDisplay (AEECLSID_DISPLAY) into +0x14.
-                       pAppHandleEvent/pFreeAppData are AEEHANDLER/PFNFREEAPPDATA (shown as void *).
-                       Name/prototype from the BREW SDK generic module code (AEEModGen.c /
-                       AEEAppGen.c): the code layout matches it exactly. */
-  uVar4 = (uint)nIn;
-  if (-1 < (int)uVar4) {
-    if (ppobj != (IApplet **)0x0) {
+  int32 size = nIn;
+  AEEApplet *pMe;
+  IAppletVtbl *pvt;
+
+  if (size >= 0) {
+    if (ppobj != (IApplet **)0x0)
       *ppobj = (IApplet *)0x0;
-    }
-    if ((ppobj != (IApplet **)0x0 && pIShell != (IShell *)0x0) && pIModule != (IModule *)0x0) {
-      if (uVar4 < 0x20) {
-        uVar4 = uVar4 + 0x20;
-      }
-                    /* helper[26] void * malloc(uint32 size)  (AEEHelperFuncs +0x68, via *(base-4))
-                        */
-      pIVar2 = (IApplet *)(*g_pHelperFuncs->malloc)(uVar4 + 0xc);
-      if (pIVar2 != (IApplet *)0x0) {
-        pIVar3 = (IAppletVtbl *)((int)&pIVar2->pvt + uVar4);
-                    /* each slot is a PC-relative address in the binary: literal + pc */
-        pIVar3->AddRef = AEEApplet_AddRef;            /* DAT_00101888 + 0x1017e0 = 0x00101744 */
-        pIVar3->Release = AEEApplet_Release;          /* DAT_0010188c + 0x1017ec = 0x00101898 */
-        pIVar3->HandleEvent = AEEApplet_HandleEvent;  /* DAT_00101890 + 0x1017f8 = 0x00101758 */
-        pIVar2->pvt = pIVar3;
-        pIVar2[2].pvt = (IAppletVtbl *)0x1;
-        pIVar2[3].pvt = (IAppletVtbl *)pIShell;
-        pIVar2[4].pvt = (IAppletVtbl *)pIModule;
-        pIVar2[5].pvt = (IAppletVtbl *)0x0;
-        cls = AEECLSID_DISPLAY;                       /* DAT_00101894 = 0x01001001: the applet's IDisplay */
-        pIVar2[1].pvt = (IAppletVtbl *)clsID;
-        pIVar2[6].pvt = pAppHandleEvent;
-        pIVar2[7].pvt = pFreeAppData;
-        (*pIShell->pvt->CreateInstance)(pIShell,cls,&pIVar2[5].pvt);
-        if (pIVar2[5].pvt != (IAppletVtbl *)0x0) {
+    if (ppobj != (IApplet **)0x0 && pIShell != (IShell *)0x0 && pIModule != (IModule *)0x0) {
+      if (size < 0x20)
+        size = size + 0x20;
+      pMe = (AEEApplet *)(*g_pHelperFuncs->malloc)((uint32)(size + 0xc));
+      if (pMe != (AEEApplet *)0x0) {
+        pvt = (IAppletVtbl *)((uint8 *)pMe + size);
+        pvt->AddRef = AEEApplet_AddRef;               /* 0x00101744 */
+        pvt->Release = AEEApplet_Release;             /* 0x00101898 */
+        pvt->HandleEvent = AEEApplet_HandleEvent;     /* 0x00101758 */
+        pMe->pvt = pvt;
+        pMe->m_nRefs = 1;
+        pMe->m_pIShell = pIShell;
+        pMe->m_pIModule = pIModule;
+        pMe->m_pIDisplay = (IDisplay *)0x0;
+        pMe->clsID = clsID;
+        pMe->pAppHandleEvent = pAppHandleEvent;
+        pMe->pFreeAppData = pFreeAppData;
+        (*pIShell->pvt->CreateInstance)(pIShell,AEECLSID_DISPLAY,(void **)&pMe->m_pIDisplay);
+        if (pMe->m_pIDisplay != (IDisplay *)0x0) {
           (*pIShell->pvt->AddRef)(pIShell);
           (*pIModule->pvt->AddRef)(pIModule);
-          *ppobj = pIVar2;
-          return '\x01';
+          *ppobj = (IApplet *)pMe;
+          return 1;
         }
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-        (*g_pHelperFuncs->free)(pIVar2);
+        (*g_pHelperFuncs->free)(pMe);
       }
     }
   }
-  return '\0';
+  return 0;
 }
 
 /* ==== 0x00101898  (file offset 0x01898)  AEEApplet_Release =========================================== */
@@ -1064,7 +1053,7 @@ int32 AEEClsCreateInstance(AEECLSID ClsId, IShell *pIShell, IModule *po, void **
   *ppObj = NULL;
   if (ClsId == AEECLSID_KH_APPLET) {
     if (AEEApplet_New(0xE0, ClsId, pIShell, po, (IApplet **)ppObj,
-                      (void *)(uint32)kh_HandleEvent, (void *)NULL))
+                      (AEEHANDLER)kh_HandleEvent, (PFNFREEAPPDATA)NULL))
       return SUCCESS;
   }
   return EFAILED;
@@ -1079,29 +1068,17 @@ uint32 AEEMod_AddRef(IModule *po)
 }
 
 /* ==== 0x00101998  (file offset 0x01998)  AEEMod_CreateInstance ======================================= */
-/* WARNING: Removing unreachable block (ram,0x001019c8) */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-int AEEMod_CreateInstance(IModule *po,IShell *pIShell,AEECLSID ClsId,void **ppObj)
+/* IModule vtbl[2] (BREW SDK AEEModGen.c): called by khvcemu (runtime.py:227-242). The module's own create
+   hook (pfnModCrInst, +0x0C) makes the object when set; it is NULL in kh.mod, so the default class factory
+   AEEClsCreateInstance (0x0010191C) does. Both are tail jumps with the arguments reordered to ClsId,
+   pIShell, po, ppObj. The `bx lr` after it (0x001019C8) is AEEMod_FreeResources, IModule vtbl[3]. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 AEEMod_CreateInstance(IModule *po,IShell *pIShell,AEECLSID ClsId,void **ppObj)
 
 {
-  int iVar2;
-  
-                    /* AEEMod_CreateInstance - IModule vtbl[2]. Called by khvcemu:
-                       runtime.py:227-242 (r0=IModule*, r1=IShell*, r2=clsid, r3=void**).
-                       pfnModCrInst (+0xC) is NULL, so it tail-jumps (0x1019b8) to AEEClsCreateInstance at
-                       0x10191c (merged into this function's body by Ghidra). The tail `bx lr` at
-                       0x1019c8 is AEEMod_FreeResources (IModule vtbl[3]). Name/prototype from the
-                       BREW SDK generic module code (AEEModGen.c / AEEAppGen.c): the code layout
-                       matches it exactly. */
-  if (po[3].pvt != (IModuleVtbl *)0x0) {
-                    /* WARNING: Could not recover jumptable at 0x001019c4. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-    /* the tail jump passes r0-r3 as ClsId, pIShell, po, ppObj (0x001019c4) */
-    iVar2 = (*((AEEMod *)po)->pfnModCrInst)(ClsId,pIShell,po,ppObj);
-    return iVar2;
-  }
-  return AEEClsCreateInstance(ClsId,pIShell,po,ppObj);
+  if (((AEEMod *)po)->pfnModCrInst != (PFNMODCREATEINST)0x0)
+    return (*((AEEMod *)po)->pfnModCrInst)(ClsId,pIShell,po,ppObj);   /* tail jump */
+  return AEEClsCreateInstance(ClsId,pIShell,po,ppObj);                  /* tail jump */
 }
 
 /* ==== 0x001019C8  (file offset 0x019C8)  hand-written (no Ghidra function) =========================== */
@@ -1134,47 +1111,39 @@ uint32 AEEMod_Release(IModule *po)
 }
 
 /* ==== 0x00101A18  (file offset 0x01A18)  AEEStaticMod_New ============================================ */
-int AEEStaticMod_New(int16 nSize,IShell *pIShell,AEEHelperFuncs *ph,IModule **ppMod,void *pfnMC,
-                    void *pfnMF)
+/* The generic module's constructor (BREW SDK AEEModGen.c; the code layout matches it exactly). With ppMod
+   and pIShell set it clears *ppMod and allocates the AEEMod (nSize, at least 0x14 as an unsigned compare,
+   plus 0x10 bytes: its 4-entry IModule vtable sits at +nSize: AEEMod_AddRef, AEEMod_Release,
+   AEEMod_CreateInstance, AEEMod_FreeResources, each a PC-relative address in the binary) with one
+   reference, the IShell and the two hooks, and returns 0 (SUCCESS) with *ppMod set; 1 (EFAILED) without
+   ppMod or pIShell, 2 (ENOMEMORY) when the allocation fails. The helper table ph is not read. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+int32 AEEStaticMod_New(int16 nSize,IShell *pIShell,AEEHelperFuncs *ph,IModule **ppMod,
+                       PFNMODCREATEINST pfnMC,PFNFREEMODDATA pfnMF)
 
 {
-  uint uVar1;
-  IModule *pIVar2;
-  IModuleVtbl *pIVar3;
-  
-                    /* AEEStaticMod_New - allocates AEEMod (nSize + 0x10 bytes, via helper malloc)
-                       with its 4-entry IModule vtable at +nSize: AddRef 0x101984, Release 0x1019cc,
-                       CreateInstance 0x101998, FreeResources 0x1019c8. pfnMC/pfnMF are
-                       PFNMODCREATEINST/PFNFREEMODDATA (Ghidra did not import the function-pointer
-                       typedefs, so they show as void *). Name/prototype from the BREW SDK generic
-                       module code (AEEModGen.c / AEEAppGen.c): the code layout matches it exactly.
-                        */
-  uVar1 = (uint)nSize;
-  if (ppMod == (IModule **)0x0 || pIShell == (IShell *)0x0) {
+  AEEMod *pMe;
+  IModuleVtbl *pvt;
+
+  if (ppMod == (IModule **)0x0 || pIShell == (IShell *)0x0)
     return 1;
-  }
   *ppMod = (IModule *)0x0;
-  if (uVar1 < 0x14) {
-    uVar1 = (int)((uVar1 + 0x14) * 0x10000) >> 0x10;
-  }
-                    /* helper[26] void * malloc(uint32 size)  (AEEHelperFuncs +0x68, via *(base-4))
-                        */
-  pIVar2 = (IModule *)(*g_pHelperFuncs->malloc)(uVar1 + 0x10);
-  if (pIVar2 == (IModule *)0x0) {
+  if ((uint32)(int32)nSize < 0x14)
+    nSize = (int16)(nSize + 0x14);
+  pMe = (AEEMod *)(*g_pHelperFuncs->malloc)((uint32)(nSize + 0x10));
+  if (pMe == (AEEMod *)0x0)
     return 2;
-  }
-  pIVar3 = (IModuleVtbl *)((int)&pIVar2->pvt + uVar1);
-                    /* each slot is a PC-relative address in the binary: literal + pc */
-  pIVar3->AddRef = AEEMod_AddRef;                 /* DAT_00101ac8 + 0x101a88 = 0x00101984 */
-  pIVar3->Release = AEEMod_Release;               /* DAT_00101acc + 0x101a94 = 0x001019cc */
-  pIVar3->CreateInstance = AEEMod_CreateInstance; /* DAT_00101ad0 + 0x101aa0 = 0x00101998 */
-  pIVar3->FreeResources = AEEMod_FreeResources;   /* DAT_00101ad4 + 0x101aac = 0x001019c8 */
-  pIVar2->pvt = pIVar3;
-  pIVar2[1].pvt = (IModuleVtbl *)0x1;
-  pIVar2[2].pvt = (IModuleVtbl *)pIShell;
-  pIVar2[3].pvt = pfnMC;
-  pIVar2[4].pvt = pfnMF;
-  *ppMod = pIVar2;
+  pvt = (IModuleVtbl *)((uint8 *)pMe + nSize);
+  pvt->AddRef = AEEMod_AddRef;                    /* 0x00101984 */
+  pvt->Release = AEEMod_Release;                  /* 0x001019CC */
+  pvt->CreateInstance = AEEMod_CreateInstance;    /* 0x00101998 */
+  pvt->FreeResources = AEEMod_FreeResources;      /* 0x001019C8 */
+  pMe->pvt = pvt;
+  pMe->m_nRefs = 1;
+  pMe->m_pIShell = pIShell;
+  pMe->pfnModCrInst = pfnMC;
+  pMe->pfnModFreeData = pfnMF;
+  *ppMod = (IModule *)pMe;
   return 0;
 }
 

@@ -323,12 +323,14 @@ extern AEEHelperFuncs *g_pHelperFuncs;   /* 0x000FFFFC */
 /* ---- prototypes, address order ---------------------------------------------------- */
 
 /* Named functions (entry points, SDK glue, helper wrappers, identified game code). */
-int AEEMod_Load(IShell *pIShell,AEEHelperFuncs *ph,IModule **ppMod);   /* 0x00100000 */
-boolean AEEApplet_New(int16 nIn,AEECLSID clsID,IShell *pIShell,IModule *pIModule,IApplet **ppobj, void *pAppHandleEvent,void *pFreeAppData);   /* 0x00101760 */
+int32 AEEMod_Load(IShell *pIShell,AEEHelperFuncs *ph,IModule **ppMod);   /* 0x00100000 */
+boolean AEEApplet_New(int16 nIn,AEECLSID clsID,IShell *pIShell,IModule *pIModule,IApplet **ppobj,
+                      AEEHANDLER pAppHandleEvent,PFNFREEAPPDATA pFreeAppData);   /* 0x00101760 */
 uint32 AEEApplet_Release(IApplet *po);   /* 0x00101898 */
-int AEEMod_CreateInstance(IModule *po,IShell *pIShell,AEECLSID ClsId,void **ppObj);   /* 0x00101998 */
+int32 AEEMod_CreateInstance(IModule *po,IShell *pIShell,AEECLSID ClsId,void **ppObj);   /* 0x00101998 */
 uint32 AEEMod_Release(IModule *po);   /* 0x001019CC */
-int AEEStaticMod_New(int16 nSize,IShell *pIShell,AEEHelperFuncs *ph,IModule **ppMod,void *pfnMC, void *pfnMF);   /* 0x00101A18 */
+int32 AEEStaticMod_New(int16 nSize,IShell *pIShell,AEEHelperFuncs *ph,IModule **ppMod,
+                       PFNMODCREATEINST pfnMC,PFNFREEMODDATA pfnMF);   /* 0x00101A18 */
 void helper_free(void *p);   /* 0x0010C290 */
 void * helper_malloc(uint32 size);   /* 0x0010CF4C */
 void * helper_malloc_2(uint32 size);   /* 0x0010CF64 */
@@ -341,11 +343,11 @@ void kh_OnKey(KHApp *pMe,AEEEvent eCode,uint16 wParam,uint32 dwParam);   /* 0x00
 void kh_OnKeyRelease(void *pGame,uint16 wParam);   /* 0x0011AA6C */
 
 /* No Ghidra function exists for these; bodies are hand-written in the .c file. */
-uint32 AEEApplet_AddRef(IApplet *po);
-boolean AEEApplet_HandleEvent(IApplet *po, AEEEvent evt, uint16 wParam, uint32 dwParam);
-int32 AEEClsCreateInstance(AEECLSID ClsId, IShell *pIShell, IModule *po, void **ppObj);
-uint32 AEEMod_AddRef(IModule *po);
-void AEEMod_FreeResources(IModule *po, IHeap *ph, IFileMgr *pfm);
+uint32 AEEApplet_AddRef(IApplet *po);   /* 0x00101744 */
+boolean AEEApplet_HandleEvent(IApplet *po, AEEEvent evt, uint16 wParam, uint32 dwParam);   /* 0x00101758 */
+int32 AEEClsCreateInstance(AEECLSID ClsId, IShell *pIShell, IModule *po, void **ppObj);   /* 0x0010191C */
+uint32 AEEMod_AddRef(IModule *po);   /* 0x00101984 */
+void AEEMod_FreeResources(IModule *po, IHeap *ph, IFileMgr *pfm);   /* 0x001019C8 */
 
 /* Not yet identified (auto-named by Ghidra). */
 int32 engine_memory_set_caching(ISwerve *swerve,int32 mode);   /* 0x00100028 GUESS: name, see kh_mod.c */
