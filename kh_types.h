@@ -63,7 +63,8 @@ typedef struct KHApp {
                                         destroyed by 0x10c2c4 */
     struct Progress *progress;       /* +0xa8 the player's progress (munny, experience, level, controls);
                                         created by 0x10b4e4; EVT_APP_MESSAGE handled only while set */
-    uint32         field_ac;         /* +0xac */
+    uint32         field_ac;         /* +0xac GUESS: meaning; aee_GetUpTimeMS when app_tick last turned the
+                                        backlight on (every 250 ms) */
     uint32         dwStartTimeMS;    /* +0xb0 aee_GetTimeMS() at EVT_APP_START */
     uint32         bStarted;         /* +0xb4 GUESS: set to 1 at EVT_APP_START; the settings loader
                                         (settings_load) counts a launch (Progress launchCount) and
@@ -78,7 +79,9 @@ typedef struct KHApp {
                                         level's name ("training", a progress record's name) */
     char          *pBufc8;           /* +0xc8 a heap string (string_replace; freed in kh_OnAppStop): the
                                         script summary's level name, copied to pBufc4 */
-    uint32         field_cc;         /* +0xcc */
+    uint32         field_cc;         /* +0xcc the request the next tick carries out (app_tick): 1 the
+                                        opening, 2 a new game, 3 the next level, 4 a save, 7 a saved game,
+                                        0xd quit, 0xe - 0x10 "Loading" first; 5 paused (app_pause) */
     struct ScreenStack *screens;     /* +0xd0 the open screens (menus); created by screen_stack_create(0,
                                         pMe), destroyed by screen_stack_destroy. FUN_00101ad8 handles
                                         its events */
@@ -520,7 +523,7 @@ typedef struct Progress {
                                      0 or "" when free (progress_find_record, progress_set_record) */
     ProgressRecord records[25];   /* +0x654 their values */
     int32    summaryPending;        /* +0x71c GUESS: name; set when the level's summary (event 0x75) saves
-                                     the game, so that after a suspend (FUN_001242b4) the summary opens
+                                     the game, so that after a suspend (app_tick) the summary opens
                                      again; saved as '0'/'1' */
     int32    levelLoaded;           /* +0x720 GUESS: name; 1 once the level file is loaded (game_create),
                                      0 after a reset and a finished download (screen_stack_on_web_event);

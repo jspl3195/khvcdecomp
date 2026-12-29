@@ -4802,7 +4802,7 @@ void screen_stack_close_all(ScreenStack *stack)
 /* GUESS: name. Closes the top screen: removes it from the stack, destroys and frees it, and resumes the
    screen below (redrawn when `redraw` is set). When the new top screen is the app's HUD (KHApp.hud), the
    binary then tail-jumps (0x001090b0) to thunk_app_resume (0x001093f4 -> 0x0011e154) with the app,
-   which ends a status message state (field_cc 5) and restarts the app's 0x28 ms timer (FUN_001242b4). */
+   which ends a status message state (field_cc 5) and restarts the app's 0x28 ms timer (app_tick). */
 void screen_stack_close_top(ScreenStack *stack,int32 redraw)
 
 {
@@ -5443,7 +5443,7 @@ int32 sound_set_set_volume(SoundSet *set,int32 volume)
 
 
 /* ==== 0x0010A080  (file offset 0x0A080)  app_restart_timer =========================================== */
-/* GUESS: name. Restarts the app's 0x28 ms timer (FUN_001242b4): cancels it, then sets it again, both
+/* GUESS: name. Restarts the app's 0x28 ms timer (app_tick): cancels it, then sets it again, both
    through the IShell (ISHELL_CancelTimer, ISHELL_SetTimer). The set is the binary's tail jump (bx ip at
    0x0010a0c8), so its result is the function's. The menu handler (FUN_00101ad8) calls it for event 0x71.
    Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of
@@ -5451,7 +5451,7 @@ int32 sound_set_set_volume(SoundSet *set,int32 volume)
 int32 app_restart_timer(KHApp *app)
 
 {
-  PFNNOTIFY timer = (PFNNOTIFY)((int32)FUN_001242b4);   /* FUN_001242b4, a PC-relative address */
+  PFNNOTIFY timer = (PFNNOTIFY)((int32)app_tick);   /* app_tick, a PC-relative address */
 
   (*app->a.m_pIShell->pvt->CancelTimer)(app->a.m_pIShell,timer,app);
   return (*app->a.m_pIShell->pvt->SetTimer)(app->a.m_pIShell,0x28,timer,app);
@@ -5478,7 +5478,7 @@ int32 sound_set_stop(SoundSet *set)
 /* ==== 0x0010A124  (file offset 0x0A124)  game_pause ================================================== */
 /* GUESS: name. Pauses the game: the binary is `mov r1, #0; b 0x0012056c`, app_pause(app, 0), which sets
    the app's state word field_cc to 5 (GUESS: 5 = paused) and, with 0, does not cancel the app's timer
-   (FUN_001242b4, the 0x28 ms tick; kh_HandleEvent calls app_pause(pMe, 1) on EVT_APP_SUSPEND, which
+   (app_tick, the 0x28 ms tick; kh_HandleEvent calls app_pause(pMe, 1) on EVT_APP_SUSPEND, which
    does). When the menu that was opened over the game closes, screen_stack_close_top sees field_cc == 5
    and resumes. Called 4 times by FUN_00101ad8 (the screen stack's event handler). */
 void game_pause(KHApp *app)
@@ -6436,7 +6436,7 @@ TextStyle * text_style_create(TextStyle *style,int32 type)
 /* GUESS: names. Sets up the opening sequence (allocating its 0xa4 bytes when `intro` is 0), at stage 2
    (the title) when `atTitle` is set, else 0, and loads its scene (intro_load_scene, which sets *error);
    returns it, or 0 when out of memory. Created at start-up (stage 0) and on a return to the title
-   (FUN_001242b4, stage 2). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   (app_tick, stage 2). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
    cases with the others of its round, the same. */
 Intro * intro_create(Intro *intro,int32 atTitle,int32 *error)
 
@@ -7503,7 +7503,7 @@ int32 combat_region_all_enemies_waiting(CombatRegion *region)
 /* GUESS: names. The fatal error screen: the display filled white (IDisplay DrawRect with no rectangle) and
    three lines centred around the middle of the screen, 10 pixels apart: "The application has failed", "and
    will close (Error %x)" with `error` in hex, "Press any key to continue"; then IDisplay Update.
-   kh_OnAppStart shows it when the start fails, and the app's timer tick (FUN_001242b4) on every tick while
+   kh_OnAppStart shows it when the start fails, and the app's timer tick (app_tick) on every tick while
    KHApp.nErr is set. Each line's wide copy is in a stack buffer, which is then passed to the helper
    table's free (0x0010d4a0): a free of stack memory, three per draw (GAME_BUGS.md). */
 void kh_show_error(KHApp *app,int32 error)
@@ -8294,7 +8294,7 @@ void screen_clear(Screen *screen)
 
 
 /* ==== 0x0010EA64  (file offset 0x0EA64)  app_update ================================================== */
-/* GUESS: name. The app's frame (the timer tick, FUN_001242b4): times it (lastFrameTime, frameTime from
+/* GUESS: name. The app's frame (the timer tick, app_tick): times it (lastFrameTime, frameTime from
    aee_GetUpTimeMS; elapsed, at most 200 ms, added to gameTime), then, stopping at the first error (nErr),
    runs the animations' first pass (animations_update with animate 0), the game's objects
    (game_update_objects, with a game), the opening sequence (intro_update, with one), the animations
@@ -8464,7 +8464,7 @@ void game_start_sequence(Game *game,ISwerveObject *node,int32 id)
 }
 
 /* ==== 0x0010EDEC  (file offset 0x0EDEC)  app_load_level ============================================== */
-/* GUESS: name. Starts the level named pBufc4 (the timer tick, FUN_001242b4, on a new game, a load or a
+/* GUESS: name. Starts the level named pBufc4 (the timer tick, app_tick, on a new game, a load or a
    level change): gameTime is 0; with a name, the animations are reset, the old game (game_destroy) and the
    opening sequence (intro_destroy) destroyed and a new game created (game_create, its error in nErr).
    Error 0x1F5 opens the menu 0x6F (FUN_00101ad8 on the app's screens) and is cleared; without an error the
@@ -8894,7 +8894,7 @@ void progress_set_default_controls(Progress *progress)
    experience, the rewards 1, 2, 3 in turn; levels[9] 500 and 0, GUESS: an entry nothing reads), the enemy
    health shown, no collectables (their name is dropped without being freed: research_notes/decomp/
    GAME_BUGS.md) and no level loaded. The stores are in the binary's order. Called by progress_create, by
-   the menu when there is no saved game to load (event 0x3e) and by FUN_001242b4 (case 2). */
+   the menu when there is no saved game to load (event 0x3e) and by app_tick (case 2). */
 void progress_new_game(Progress *progress)
 
 {
@@ -9161,7 +9161,7 @@ int32 string_split(int32 context,char *text,char *separator,char **parts,int32 m
 
 /* ==== 0x00110190  (file offset 0x10190)  character_fit_move ========================================== */
 /* GUESS: names. Fits the player's move `move` (x, y, z, floats) for this update to the ground, from its
-   update (FUN_001242b4); returns the new field_1cc (the movement mode), or -1 to keep it. Rising, a
+   update (character_update); returns the new field_1cc (the movement mode), or -1 to keep it. Rising, a
    ceiling closer than its height + 0.1 above the target stops the climb (move z 0; a
    game_get_surface_height upwards). Only in states 0 - 3, 0xc - 0xe and 0x10. The ground under the target,
    looked for from its height above it (3.0 in state 3, swimming; 0.001 in modes 8 and 0xb), is handed back
@@ -16292,7 +16292,7 @@ void animations_reset(Animations *animations)
 /* GUESS: name and what it does. Ends a status message state (field_cc 5): when the game and the app's HUD
    are there, clears that screen (screen_clear), freezes the held keys and shows one of two messages
    (app_context_run_object_script), keeping state 5 when the app was suspended and the player's health is
-   above 0; then restarts the app's 0x28 ms timer (FUN_001242b4). Reached by tail jumps: from
+   above 0; then restarts the app's 0x28 ms timer (app_tick). Reached by tail jumps: from
    thunk_app_resume (screen_stack_close_top), app_load_level and kh_OnKey. Verified against the binary
    under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
 void app_resume(KHApp *app)
@@ -16316,7 +16316,7 @@ void app_resume(KHApp *app)
   }
   app->field_cc = state;
   app->frameTime = app->lastFrameTime = (*g_pHelperFuncs->aee_GetUpTimeMS)();
-  timer = (PFNNOTIFY)((int32)FUN_001242b4);   /* FUN_001242b4 */
+  timer = (PFNNOTIFY)((int32)app_tick);   /* app_tick */
   (*app->a.m_pIShell->pvt->CancelTimer)(app->a.m_pIShell,timer,app);
   (*app->a.m_pIShell->pvt->SetTimer)(app->a.m_pIShell,0x28,timer,app);
   app->bSuspended = 0;
@@ -17671,7 +17671,7 @@ char * string_replace(AppContext *context,const char *text,char **slot)
 
 /* ==== 0x0012056C  (file offset 0x2056C)  app_pause =================================================== */
 /* GUESS: name. Marks the game paused (KHApp.field_cc = 5; screen_stack_close_top resumes on it) and, with
-   `cancelTimer`, cancels the app's 0x28 ms tick (ISHELL_CancelTimer of FUN_001242b4; the binary's tail
+   `cancelTimer`, cancels the app's 0x28 ms tick (ISHELL_CancelTimer of app_tick; the binary's tail
    jump at 0x00120590, so its result is returned). kh_HandleEvent passes 1 on EVT_APP_SUSPEND, game_pause
    0. Without the cancel r0 is left as 5. Verified against the binary under emulation (unicorn, callees
    stubbed): 3,000 cases with the others of its round, the same. */
@@ -17681,7 +17681,7 @@ int32 app_pause(KHApp *app,int32 cancelTimer)
   app->field_cc = 5;
   if (cancelTimer == 0)
     return 5;
-  return (*app->a.m_pIShell->pvt->CancelTimer)(app->a.m_pIShell,(PFNNOTIFY)((int32)FUN_001242b4),app);
+  return (*app->a.m_pIShell->pvt->CancelTimer)(app->a.m_pIShell,(PFNNOTIFY)((int32)app_tick),app);
 }
 
 /* ==== 0x0012059C  (file offset 0x2059C)  enemy_hurt_step ============================================= */
@@ -19652,178 +19652,126 @@ void intro_update(Intro *intro,int32 worldTime,int32 elapsed,int32 *error)
   intro_start(intro);
 }
 
-/* ==== 0x001242B4  (file offset 0x242B4)  FUN_001242b4 ================================================ */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-void FUN_001242b4(int param_1)
+/* ==== 0x001242B4  (file offset 0x242B4)  app_tick ==================================================== */
+/* GUESS: name. The app's timer tick (ISHELL_SetTimer's callback: it sets itself again each time). First
+   the request in field_cc: 1 back to the opening (animations_reset, the game destroyed, a new opening at
+   the title, intro_create 1, with the error 263 when out of memory, then animations_set_scene and
+   intro_start), 2 a new game (screen_stack_close_all, progress_new_game, app_load_level), 3 the next level
+   (progress_save with no name, app_load_level, and the summary, menu event 0x75, when summaryPending), 4 a
+   save ("savegame.dat"; the object 0x21BF9442's script 0x38618576 when it worked, 0x262EA0D8 when not), 7
+   a saved game (progress_load), 0xd quit (CloseApplet, the binary's tail jump at 0x0012464c; nothing else
+   runs), 0xe / 0xf / 0x10 the "Loading" line (TEXT_LOADING, centred near the bottom of the top screen,
+   light grey for 0x10, no soft keys) before 2 / 3 / 7 on the next tick; 1 and 4 clear it. With no request
+   left the frame runs (app_update). An error (nErr) is shown instead of drawing (kh_show_error, a tail
+   jump at 0x00124508). Unless the top screen is framed, the World is rendered (Render) - after clearing
+   the HUD screen in a cinematic (screen_clear) - and the screen bitmap filled (FillRect, rop 7); the top
+   screen is drawn. The backlight is kept on every 250 ms (field_ac), the next tick set 40 ms after this
+   one started, at least field_8c (SetTimer), and the display updated (Update, the binary's tail jump at
+   0x00124600). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
+   same. */
+void app_tick(KHApp *app)
 
 {
-  int iVar1;
-  undefined4 *puVar2;
-  undefined4 uVar3;
-  int iVar4;
-  int *piVar5;
-  int iVar6;
-  int iVar7;
-  void *pvVar10;
-  bool bVar9;
-  
-  iVar6 = WORD_HEXADECIMAL_FFFDBD34;
-                    /* helper[44] uint32 aee_GetUpTimeMS(void)  (AEEHelperFuncs +0xb0, via
-                       *(base-4)) */
-  iVar1 = (*g_pHelperFuncs->aee_GetUpTimeMS)();
-  if (*(int *)(param_1 + 0xcc) == 0) goto LAB_001244e8;
-  switch(*(int *)(param_1 + 0xcc)) {
-  case 1:
-    animations_reset((Animations *)*(int *)(param_1 + 0x9c));
-    if (*(int **)(param_1 + 0xa4) != (int *)0x0) {
-      game_destroy(*(Game **)(param_1 + 0xa4),1);
-      *(undefined4 *)(param_1 + 0xa4) = 0;
-    }
-    if (*(int *)(param_1 + 0xa0) != 0) {
-      intro_destroy(((KHApp *)param_1)->intro,1);
-    }
-    puVar2 = (undefined4 *)intro_create((Intro *)0x0,1,(int32 *)(param_1 + 0x90));
-    *(undefined4 **)(param_1 + 0xa0) = puVar2;
-    if (puVar2 == (undefined4 *)0x0) {
-      *(undefined4 *)(param_1 + 0x90) = INTEGER_263;
-    }
-    else if (*(int *)(param_1 + 0x90) == 0) {
-      animations_set_scene(((KHApp *)param_1)->animations,((KHApp *)param_1)->pObj6c);
-      intro_start(*(Intro **)(param_1 + 0xa0));
-      goto LAB_0012462c;
-    }
-    break;
-  case 2:
-    screen_stack_close_all(*(undefined4 *)(param_1 + 0xd0));
-    progress_new_game(((KHApp *)param_1)->progress);
-    goto LAB_001244d4;
-  case 3:
-    progress_save((Progress *)*(int *)(param_1 + 0xa8),(const char *)0);
-    app_load_level((KHApp *)param_1);
-    if (((KHApp *)param_1)->progress->summaryPending != 0) {
-      FUN_00101ad8(*(int **)(param_1 + 0xd0),0x75);
-    }
-    break;
-  case 4:
-    iVar7 = progress_save((Progress *)*(int *)(param_1 + 0xa8),(const char *)STRING_SAVEGAME_DOT_DAT);
-    if (iVar7 == 0) {
-      pvVar10 = WORD_HEXADECIMAL_38618576;
-    }
-    if (iVar7 != 0) {
-      pvVar10 = WORD_HEXADECIMAL_262EA0D8;
-    }
-    app_context_run_object_script(((KHApp *)param_1)->context,WORD_HEXADECIMAL_21BF9442,(int32)pvVar10);
-LAB_0012462c:
-    *(undefined4 *)(param_1 + 0xcc) = 0;
-    goto LAB_001244e8;
-  case 5:
-    break;
-  case 6:
-    break;
-  case 7:
-    screen_stack_close_all(*(undefined4 *)(param_1 + 0xd0));
-    progress_load((Progress *)*(int *)(param_1 + 0xa8),(const char *)0x0);
-LAB_001244d4:
-    app_load_level((KHApp *)param_1);
-    break;
-  case 8:
-    break;
-  case 9:
-    break;
-  case 10:
-    break;
-  case 0xb:
-    break;
-  case 0xc:
-    break;
-  case 0xd:
-                    /* WARNING: Could not recover jumptable at 0x0012464c. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-    (*((IShell *)*(int **)(param_1 + 0xc))->pvt->CloseApplet)((IShell *)*(int **)(param_1 + 0xc),0);
-    return;
-  case 0xe:
-    goto LAB_001243b0;
-  case 0xf:
-    goto LAB_001243b0;
-  case 0x10:
-LAB_001243b0:
-    piVar5 = (int *)screen_stack_top(*(int *)(param_1 + 0xd0));
-    if (piVar5 != (int *)0x0) {
-      screen_set_soft_key((Screen *)piVar5,1,0,0);
-      screen_set_soft_key((Screen *)piVar5,2,0,0);
-      ui_element_add_child((int)piVar5,
-                           (int)text_line_create((TextLine *)0x0,(int)*(short *)(piVar5[2] + 4) / 2,
-                                                 *(short *)(piVar5[2] + 6) + -10,0,0,*(int32 **)(param_1 + 0xd0),
-                                                 TEXT_LOADING,9),0);
-      if (*(int *)(param_1 + 0xcc) == 0x10) {
-        piVar5[4] = COLOR_LIGHT_GREY;
+  Screen *top;
+  uint32 start;
+  uint32 now;
+  int32 delay;
+  int32 state;
+
+  start = (*g_pHelperFuncs->aee_GetUpTimeMS)();
+  state = app->field_cc;
+  if (state != 0) {
+    if (state == 1) {   /* back to the opening */
+      animations_reset(app->animations);
+      if (app->pGame != (void *)0x0) {
+        game_destroy((Game *)app->pGame,1);
+        app->pGame = (void *)0x0;
       }
-      ui_element_draw((UIElement *)piVar5);
+      if (app->intro != (struct Intro *)0x0)
+        intro_destroy(app->intro,1);
+      app->intro = intro_create((Intro *)0x0,1,&app->nErr);
+      if (app->intro == (struct Intro *)0x0)
+        app->nErr = INTEGER_263;
+      else if (app->nErr == 0) {
+        animations_set_scene(app->animations,app->pObj6c);
+        intro_start(app->intro);
+        app->field_cc = 0;
+      }
     }
-    iVar7 = *(int *)(param_1 + 0xcc);
-    if (iVar7 == 0xe) {
-      uVar3 = 2;
+    else if (state == 2) {   /* a new game */
+      screen_stack_close_all(app->screens);
+      progress_new_game(app->progress);
+      app_load_level(app);
     }
-    else if (iVar7 == 0xf) {
-      uVar3 = 3;
+    else if (state == 3) {   /* the next level */
+      progress_save(app->progress,(const char *)0x0);
+      app_load_level(app);
+      if (app->progress->summaryPending != 0)
+        FUN_00101ad8((int *)app->screens,0x75);
     }
-    else {
-      if (iVar7 != 0x10) break;
-      uVar3 = 7;
+    else if (state == 4) {   /* a save */
+      app_context_run_object_script(app->context,WORD_HEXADECIMAL_21BF9442,
+                                    progress_save(app->progress,STRING_SAVEGAME_DOT_DAT) == 0 ?
+                                    WORD_HEXADECIMAL_38618576 : WORD_HEXADECIMAL_262EA0D8);
+      app->field_cc = 0;
     }
-    *(undefined4 *)(param_1 + 0xcc) = uVar3;
-    goto LAB_001244f0;
+    else if (state == 7) {   /* a saved game */
+      screen_stack_close_all(app->screens);
+      progress_load(app->progress,(const char *)0x0);
+      app_load_level(app);
+    }
+    else if (state == 0xd) {   /* quit: the binary's tail jump at 0x0012464c */
+      (*app->a.m_pIShell->pvt->CloseApplet)(app->a.m_pIShell,0);
+      return;
+    }
+    else if (state == 0xe || state == 0xf || state == 0x10) {   /* "Loading" first, then 2, 3 or 7 */
+      top = (Screen *)screen_stack_top(app->screens);
+      if (top != (Screen *)0x0) {
+        screen_set_soft_key(top,1,0,0);
+        screen_set_soft_key(top,2,0,0);
+        ui_element_add_child((UIElement *)top,
+                             (UIElement *)text_line_create((TextLine *)0x0,
+                                                           ((UIElement *)top)->rect->dx / 2,
+                                                           ((UIElement *)top)->rect->dy - 10,0,0,
+                                                           (int32 *)app->screens,TEXT_LOADING,9),0);
+        if (app->field_cc == 0x10)
+          ((UIElement *)top)->primaryColor = COLOR_LIGHT_GREY;
+        ui_element_draw((UIElement *)top);
+      }
+      state = app->field_cc;
+      if (state == 0xe)
+        app->field_cc = 2;
+      else if (state == 0xf)
+        app->field_cc = 3;
+      else if (state == 0x10)
+        app->field_cc = 7;
+    }
   }
-  if (*(int *)(param_1 + 0xcc) == 0) {
-LAB_001244e8:
-    app_update((KHApp *)param_1);
-  }
-LAB_001244f0:
-  iVar7 = INTEGER_MINUS_54208;
-  iVar4 = *(int *)(param_1 + 0x90);
-  if (iVar4 != 0) {
-    kh_show_error((KHApp *)param_1,iVar4);
+  if (app->field_cc == 0)
+    app_update(app);
+  if (app->nErr != 0) {
+    kh_show_error(app,app->nErr);   /* the binary's tail jump at 0x00124508 */
     return;
   }
-  piVar5 = (int *)screen_stack_top(*(int *)(param_1 + 0xd0));
-  if (piVar5 == (int *)0x0) {
-LAB_00124540:
-    (*((IGraphics3D *)*(int **)(param_1 + 0x68))->pvt->Render)
-        ((IGraphics3D *)*(int **)(param_1 + 0x68),*(undefined4 *)(param_1 + 0x6c));
-    (*((IBitmap *)*(int **)(param_1 + 0x70))->pvt->FillRect)
-        ((IBitmap *)*(int **)(param_1 + 0x70),(const AEERect *)(param_1 + 0x74),0,7);
-    if (piVar5 == (int *)0x0) goto LAB_00124580;
+  top = (Screen *)screen_stack_top(app->screens);
+  if (top == (Screen *)0x0 || top->framed == 0) {
+    if (top != (Screen *)0x0 && top->kind == SCREEN_HUD && app->hud->cinematic == 1)
+      screen_clear(&app->hud->screen);
+    (*app->pSwerveTarget->pvt->Render)(app->pSwerveTarget,app->pObj6c);
+    (*app->pScreenDIB->pvt->FillRect)((IBitmap *)app->pScreenDIB,&app->rcView,0,7);
   }
-  else if ((char)piVar5[0xe] == '\0') {
-    iVar4 = piVar5[0xf];
-    bVar9 = iVar4 == 4;
-    if (bVar9) {
-      iVar4 = *(int *)(param_1 + 0xd4);
-      iVar7 = *(int *)(iVar4 + 0xc0);
-    }
-    if (bVar9 && iVar7 == 1) {
-      screen_clear((Screen *)iVar4);
-    }
-    goto LAB_00124540;
+  if (top != (Screen *)0x0)
+    ui_element_draw((UIElement *)top);
+  now = (*g_pHelperFuncs->aee_GetUpTimeMS)();
+  if ((int32)(now - app->field_ac) > 0xfa) {
+    (*app->a.m_pIDisplay->pvt->Backlight)(app->a.m_pIDisplay,1);
+    app->field_ac = now;
   }
-  ui_element_draw((UIElement *)piVar5);
-LAB_00124580:
-  iVar6 = (*g_pHelperFuncs->aee_GetUpTimeMS)();
-  if (0xfa < iVar6 - *(int *)(param_1 + 0xac)) {
-    (*((IDisplay *)*(int **)(param_1 + 0x14))->pvt->Backlight)((IDisplay *)*(int **)(param_1 + 0x14),1);
-    *(int *)(param_1 + 0xac) = iVar6;
-  }
-  iVar6 = 0x28 - (iVar6 - iVar1);
-  if (iVar6 < *(int *)(param_1 + 0x8c)) {
-    iVar6 = *(int *)(param_1 + 0x8c);
-  }
-  (*((IShell *)*(int **)(param_1 + 0xc))->pvt->SetTimer)
-      ((IShell *)*(int **)(param_1 + 0xc),iVar6,(PFNNOTIFY)((int32)FUN_001242b4),(void *)param_1);
-                    /* WARNING: Could not recover jumptable at 0x00124600. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*((IDisplay *)*(int **)(param_1 + 0x14))->pvt->Update)((IDisplay *)*(int **)(param_1 + 0x14),1);
-  return;
+  delay = 0x28 - (int32)(now - start);
+  if (app->field_8c > delay)
+    delay = app->field_8c;
+  (*app->a.m_pIShell->pvt->SetTimer)(app->a.m_pIShell,delay,(PFNNOTIFY)((int32)app_tick),app);
+  (*app->a.m_pIDisplay->pvt->Update)(app->a.m_pIDisplay,1);   /* the binary's tail jump at 0x00124600 */
 }
 
 /* ==== 0x00124674  (file offset 0x24674)  save_write_byte ============================================= */
