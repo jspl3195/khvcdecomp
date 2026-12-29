@@ -1340,7 +1340,8 @@ LAB_00104fa4:
                        which is set to 0 before it is read, and param_3 is passed only as an
                        extra fifth argument to the four-parameter save_write_float. r2/r3 are
                        leftovers from progress_set_status. */
-              progress_save(*(undefined4 *)(*param_1 + 0xa8),(int32)STRING_REPLAYGAME_DOT_DAT);
+              progress_save((Progress *)*(undefined4 *)(*param_1 + 0xa8),
+                            (const char *)STRING_REPLAYGAME_DOT_DAT);
               goto LAB_0010423c;
             }
             uVar10 = 0x74;
@@ -1471,7 +1472,8 @@ LAB_00103858:
       iVar9 = *(int *)(*param_1 + 0xa8);
       if ((((Progress *)iVar9)->summaryPending == 0) && (*(int *)(*param_1 + 200) != 0)) {
         ((Progress *)iVar9)->summaryPending = 1;
-        progress_save(*(undefined4 *)(*param_1 + 0xa8),(int32)STRING_SAVEGAME_DOT_DAT_00127CF4);
+        progress_save((Progress *)*(undefined4 *)(*param_1 + 0xa8),
+                      (const char *)STRING_SAVEGAME_DOT_DAT_00127CF4);
       }
       ((KHApp *)*param_1)->progress->summaryPending = 0;
       uVar10 = (int32)screen_create((Screen *)0x0,(ScreenStack *)param_1,1);
@@ -1479,7 +1481,8 @@ LAB_00103858:
       if ((*(int *)(*param_1 + 200) == 0) ||
          (iVar7 = (*g_pHelperFuncs->strlen)(*(undefined4 *)(*param_1 + 200)), iVar7 == 0)) {
         ((KHApp *)*param_1)->progress->summaryPending = 1;
-        progress_save(*(undefined4 *)(*param_1 + 0xa8),(int32)STRING_SAVEGAME_DOT_DAT_00127CF4);
+        progress_save((Progress *)*(undefined4 *)(*param_1 + 0xa8),
+                      (const char *)STRING_SAVEGAME_DOT_DAT_00127CF4);
         uVar24 = 6;
         uVar23 = uVar15;
       }
@@ -1529,7 +1532,7 @@ LAB_00103858:
         iVar7 = iVar17 + *(short *)(*(int *)(iVar19 + 8) + 6) + iVar7;
       } while (iVar9 < 6);
       screen_stack_open(param_1,uVar10);
-      records_save(*(undefined4 *)(*param_1 + 0xa8));
+      records_save((Progress *)*(undefined4 *)(*param_1 + 0xa8));
                     /* helper[4] int strcmp(const char *a, const char *b)  (AEEHelperFuncs +0x10,
                        via *(base-4)) */
       iVar7 = (*g_pHelperFuncs->strcmp)
@@ -1558,7 +1561,8 @@ LAB_00103858:
       *(undefined4 *)(*param_1 + 200) = 0;
       iVar7 = WORD_HEXADECIMAL_000253E4;
       ((KHApp *)*param_1)->progress->levelLoaded = 0;
-      progress_save(*(undefined4 *)(*param_1 + 0xa8),(int32)STRING_SAVEGAME_DOT_DAT_00127CF4);
+      progress_save((Progress *)*(undefined4 *)(*param_1 + 0xa8),
+                    (const char *)STRING_SAVEGAME_DOT_DAT_00127CF4);
       goto LAB_00102910;
     case 0x77:
       return 0;
@@ -1608,7 +1612,8 @@ LAB_001050b0:
       if ((*(int *)(*param_1 + 200) == 0) ||
          (iVar7 = (*g_pHelperFuncs->strlen)(*(undefined4 *)(*param_1 + 200)), iVar7 == 0)) {
         ((KHApp *)*param_1)->progress->summaryPending = 1;
-        progress_save(*(undefined4 *)(*param_1 + 0xa8),(int32)STRING_SAVEGAME_DOT_DAT_00127CF4);
+        progress_save((Progress *)*(undefined4 *)(*param_1 + 0xa8),
+                      (const char *)STRING_SAVEGAME_DOT_DAT_00127CF4);
         uVar24 = 6;
         uVar23 = uVar15;
       }
@@ -4731,7 +4736,7 @@ LAB_00108a4c:
       progress_set_record(((KHApp *)*param_1)->progress,(const char *)pvVar3,-1,(int32)uVar4);
       helper_free(pvVar3);
     }
-    records_save(*(int *)(*param_1 + 0xa8));
+    records_save((Progress *)*(int *)(*param_1 + 0xa8));
     screen_stack_close_top(param_1,1);
     iVar8 = 0x83;
 LAB_00108d50:
@@ -4746,7 +4751,7 @@ LAB_00108d50:
     ((KHApp *)*param_1)->progress->levelLoaded = 0;
     /* GUESS: the downloaded worlds are deleted: the game is saved, then every file of the four worlds is
        removed */
-    progress_save(*(int *)(*param_1 + 0xa8),(int32)STRING_SAVEGAME_DOT_DAT_00127CF4);
+    progress_save((Progress *)*(int *)(*param_1 + 0xa8),(const char *)STRING_SAVEGAME_DOT_DAT_00127CF4);
     files_remove_by_prefix(((KHApp *)*param_1)->context,STRING_ISLAND);
     files_remove_by_prefix(((KHApp *)*param_1)->context,STRING_WONDERLAND);
     files_remove_by_prefix(((KHApp *)*param_1)->context,STRING_AGRABAH);
@@ -10558,7 +10563,8 @@ int32 script_command_run(ScriptCommand *command)
       character_freeze_held_keys(player);
     break;
   case 0x22:   /* saveGame: to "savegame.dat", or (TEMP) not to a file */
-    progress_save((int)app->progress,command->flag[0] == 0 ? (int)DATA_AT_001276FC : 0);
+    progress_save((Progress *)app->progress,
+                  (const char *)(command->flag[0] == 0 ? (int)DATA_AT_001276FC : 0));
     break;
   case 0x23:   /* setAnimSpeed */
     index = animations_find(app->animations,command->number[0]);
@@ -11105,7 +11111,7 @@ void kh_OnAppStop(KHApp *pMe)
   }
   if (pMe->progress != (void *)0x0) {
     progress_add_play_time(pMe->progress);
-    settings_save(pMe->progress,(int32)STRING_SETTINGS_DOT_DAT_00127A58);
+    settings_save((Progress *)pMe->progress,(const char *)STRING_SETTINGS_DOT_DAT_00127A58);
     if (pMe->progress != (void *)0x0) {
       progress_destroy(pMe->progress,1);
     }
@@ -18360,199 +18366,132 @@ int32 progress_write_file(Progress *progress,const char *name,const void *data,u
 
 
 /* ==== 0x0011E6B8  (file offset 0x1E6B8)  progress_save =============================================== */
-/* GUESS: name (not yet rewritten). Saves the player's progress: writes the record (health, MP, munny,
-   experience, level, spells, the level's names, the status flags and texts, the script variables;
-   save_write_*) into a 0x800-byte buffer, copies it to saveCopy (allocated the first time) and, when
-   `param_2` names a file ("savegame.dat", "replaygame.dat"), writes it there (progress_write_file),
-   returning that result; else returns 1. The buffer is not checked. */
-undefined4 progress_save(int param_1,int param_2)
+/* GUESS: name. Saves the player's progress: writes the record (health, MP, munny, experience, level,
+   spells, the level's names, the status flags and texts, the script variables; save_write_*) into a
+   0x800-byte buffer (the helper table's malloc; not checked), copies it to saveCopy (allocated the first
+   time) and, when `name` names a file ("savegame.dat", "replaygame.dat"), writes it there
+   (progress_write_file), returning that result; else returns 1. The buffer is freed. Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
+   */
+int32 progress_save(Progress *progress,const char *name)
 
 {
-  undefined4 param_3;
-  undefined4 param_4;
-  /* not parameters: param_3, param_4. kh.mod reads r2 / r3 only on paths where it was already written, or as a
-     leftover (no caller sets them); Ghidra listed them as inputs */
-  undefined4 uVar4;
-  undefined4 uVar5;
-  int iVar6;
-  int iVar7;
-  undefined4 uVar8;
-  undefined4 local_24;
-  Progress *progress = (Progress *)param_1;
+  uint8 *data;
+  int32 position;
+  int32 result = 1;
+  int32 count;
+  int32 i;
 
-  local_24 = param_4;
-                    /* helper[26] void * malloc(uint32 size)  (AEEHelperFuncs +0x68, via *(base-4))
-                        */
-  uVar4 = (*g_pHelperFuncs->malloc)(0x800);
-  local_24 = 0;
-  uVar8 = 1;
-  save_write_float(progress,progress->health,(uint8 *)uVar4,(int32 *)&local_24);
-  save_write_float(progress,progress->maximumHealth,(uint8 *)uVar4,(int32 *)&local_24);
-  save_write_int(progress,progress->magicPoints,(uint8 *)uVar4,(int32 *)&local_24);
-  save_write_int(progress,progress->maximumMagicPoints,(uint8 *)uVar4,(int32 *)&local_24);
-  save_write_int(progress,progress->munny,(uint8 *)uVar4,(int32 *)&local_24);
-  save_write_int(progress,progress->levelRewardTwoCount,(uint8 *)uVar4,(int32 *)&local_24);
-  save_write_int(progress,progress->levelRewardThreeCount,(uint8 *)uVar4,(int32 *)&local_24);
-  save_write_int(progress,progress->experience,(uint8 *)uVar4,(int32 *)&local_24);
-  save_write_int(progress,progress->level,(uint8 *)uVar4,(int32 *)&local_24);
-  save_write_int(progress,progress->field_5ac,(uint8 *)uVar4,(int32 *)&local_24);
-  save_write_int(progress,progress->field_5b0,(uint8 *)uVar4,(int32 *)&local_24);
-  save_write_int(progress,progress->field_5b4,(uint8 *)uVar4,(int32 *)&local_24);
-  iVar7 = 0;
-  do {
-    if (progress->spells[iVar7] == 0) {
-      uVar5 = 0x30;
+  data = (*g_pHelperFuncs->malloc)(0x800);   /* helper[26] (AEEHelperFuncs +0x68) */
+  position = 0;
+  save_write_float(progress,progress->health,data,&position);
+  save_write_float(progress,progress->maximumHealth,data,&position);
+  save_write_int(progress,progress->magicPoints,data,&position);
+  save_write_int(progress,progress->maximumMagicPoints,data,&position);
+  save_write_int(progress,progress->munny,data,&position);
+  save_write_int(progress,progress->levelRewardTwoCount,data,&position);
+  save_write_int(progress,progress->levelRewardThreeCount,data,&position);
+  save_write_int(progress,progress->experience,data,&position);
+  save_write_int(progress,progress->level,data,&position);
+  save_write_int(progress,progress->field_5ac,data,&position);
+  save_write_int(progress,progress->field_5b0,data,&position);
+  save_write_int(progress,progress->field_5b4,data,&position);
+  for (i = 0; i < 3; i++)
+    save_write_byte(progress,progress->spells[i] != 0 ? '1' : '0',data,&position);
+  save_write_byte(progress,progress->showEnemyHealth != 0 ? '1' : '0',data,&position);
+  save_write_string(progress,progress->app->pBufc4,data,&position);
+  save_write_string(progress,progress->app->pBufc8,data,&position);
+  save_write_byte(progress,progress->summaryPending != 0 ? '1' : '0',data,&position);
+  save_write_byte(progress,progress->levelLoaded != 0 ? '1' : '0',data,&position);
+  count = 0;
+  for (i = 0; i < 100; i++) {
+    if (progress->statusFlags[i] != 0)
+      count++;
+  }
+  save_write_int(progress,count,data,&position);
+  for (i = 0; i < 100; i++) {
+    if (progress->statusFlags[i] != 0) {
+      save_write_byte(progress,progress->statusFlags[i],data,&position);
+      save_write_string(progress,progress->statusTexts[i],data,&position);
     }
-    else {
-      uVar5 = 0x31;
+  }
+  count = 0;
+  for (i = 0; i < 100; i++) {
+    if (progress->variableNames[i] != (char *)0x0)
+      count++;
+  }
+  save_write_int(progress,count,data,&position);
+  for (i = 0; i < 100; i++) {
+    if (progress->variableNames[i] != (char *)0x0) {
+      save_write_int(progress,progress->variableValues[i],data,&position);
+      save_write_string(progress,progress->variableNames[i],data,&position);
     }
-    save_write_byte(progress,(uint8)uVar5,(uint8 *)uVar4,(int32 *)&local_24);
-    iVar7 = iVar7 + 1;
-  } while (iVar7 < 3);
-  if (progress->showEnemyHealth == 0) {
-    uVar5 = 0x30;
   }
-  else {
-    uVar5 = 0x31;
-  }
-  save_write_byte(progress,(uint8)uVar5,(uint8 *)uVar4,(int32 *)&local_24);
-  save_write_string(progress,progress->app->pBufc4,(uint8 *)uVar4,(int32 *)&local_24);
-  save_write_string(progress,progress->app->pBufc8,(uint8 *)uVar4,(int32 *)&local_24);
-  if (progress->summaryPending == 0) {
-    uVar5 = 0x30;
-  }
-  else {
-    uVar5 = 0x31;
-  }
-  save_write_byte(progress,(uint8)uVar5,(uint8 *)uVar4,(int32 *)&local_24);
-  if (progress->levelLoaded == 0) {
-    uVar5 = 0x30;
-  }
-  else {
-    uVar5 = 0x31;
-  }
-  save_write_byte(progress,(uint8)uVar5,(uint8 *)uVar4,(int32 *)&local_24);
-  iVar6 = 0;
-  iVar7 = 0;
-  do {
-    if (progress->statusFlags[iVar7] != 0) {
-      iVar6 = iVar6 + 1;
-    }
-    iVar7 = iVar7 + 1;
-  } while (iVar7 < 100);
-  save_write_int(progress,iVar6,(uint8 *)uVar4,(int32 *)&local_24);
-  iVar7 = 0;
-  do {
-    if (progress->statusFlags[iVar7] != 0) {
-      save_write_byte(progress,progress->statusFlags[iVar7],(uint8 *)uVar4,(int32 *)&local_24);
-      save_write_string(progress,progress->statusTexts[iVar7],(uint8 *)uVar4,(int32 *)&local_24);
-    }
-    iVar7 = iVar7 + 1;
-  } while (iVar7 < 100);
-  iVar6 = 0;
-  iVar7 = 0;
-  do {
-    if (progress->variableNames[iVar7] != (char *)0x0) {
-      iVar6 = iVar6 + 1;
-    }
-    iVar7 = iVar7 + 1;
-  } while (iVar7 < 100);
-  save_write_int(progress,iVar6,(uint8 *)uVar4,(int32 *)&local_24);
-  iVar7 = 0;
-  do {
-    if (progress->variableNames[iVar7] != (char *)0x0) {
-      save_write_int(progress,progress->variableValues[iVar7],(uint8 *)uVar4,(int32 *)&local_24);
-      save_write_string(progress,progress->variableNames[iVar7],(uint8 *)uVar4,(int32 *)&local_24);
-    }
-    iVar7 = iVar7 + 1;
-  } while (iVar7 < 100);
-  save_write_int(progress,progress->field_5b8,(uint8 *)uVar4,(int32 *)&local_24);
-  if (progress->saveCopy == (uint8 *)0x0) {
-                    /* helper[26] void * malloc(uint32 size)  (AEEHelperFuncs +0x68, via *(base-4))
-                        */
-    uVar5 = (*g_pHelperFuncs->malloc)(0x800);
-    progress->saveCopy = (uint8 *)uVar5;
-  }
-                    /* helper[0] void * memmove(void *dst, const void *src, uint32 n)
-                       (AEEHelperFuncs +0x0, via *(base-4)) */
-  (*g_pHelperFuncs->memmove)(progress->saveCopy,(const void *)uVar4,0x800);
-  if (param_2 != 0) {
-    uVar8 = progress_write_file((Progress *)param_1,(const char *)param_2,(const void *)uVar4,local_24);
-  }
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-  (*g_pHelperFuncs->free)(uVar4);
-  return uVar8;
+  save_write_int(progress,progress->field_5b8,data,&position);
+  if (progress->saveCopy == (uint8 *)0x0)
+    progress->saveCopy = (*g_pHelperFuncs->malloc)(0x800);
+  (*g_pHelperFuncs->memmove)(progress->saveCopy,data,0x800);   /* helper[0] (AEEHelperFuncs +0x0) */
+  if (name != (const char *)0x0)
+    result = progress_write_file(progress,name,data,position);
+  (*g_pHelperFuncs->free)(data);   /* helper[27] (AEEHelperFuncs +0x6c) */
+  return result;
 }
 
 /* ==== 0x0011EA18  (file offset 0x1EA18)  records_save ================================================ */
-/* GUESS: name (not yet rewritten). Saves the records (each one's name, best and downloaded; save_write_*)
-   to "scoredata.dat" (progress_write_file); records_load reads them back. */
-undefined4 records_save(int param_1)
+/* GUESS: name. Saves the 25 records (each one's name, best and downloaded; save_write_*) through a
+   0x800-byte buffer (not checked) to "scoredata.dat" (progress_write_file), returning that result;
+   records_load reads them back. Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases with the others of its round, the same. */
+int32 records_save(Progress *progress)
 
 {
-  undefined4 param_3;
-  undefined4 param_4;
-  /* not parameters: param_3, param_4. kh.mod reads r2 / r3 only on paths where it was already written, or as a
-     leftover (no caller sets them); Ghidra listed them as inputs */
-  undefined4 uVar2;
-  undefined4 uVar3;
-  int iVar4;
-  undefined4 local_1c;
-  local_1c = param_4;
-                    /* helper[26] void * malloc(uint32 size)  (AEEHelperFuncs +0x68, via *(base-4))
-                        */
-  uVar2 = (*g_pHelperFuncs->malloc)(0x800);
-  local_1c = 0;
-  iVar4 = 0;
-  do {
-    save_write_string((Progress *)param_1,((Progress *)param_1)->recordNames[iVar4],(uint8 *)uVar2,
-                      (int32 *)&local_1c);
-    save_write_int((Progress *)param_1,((Progress *)param_1)->records[iVar4].best,(uint8 *)uVar2,
-                   (int32 *)&local_1c);
-    save_write_int((Progress *)param_1,((Progress *)param_1)->records[iVar4].downloaded,(uint8 *)uVar2,
-                   (int32 *)&local_1c);
-    iVar4 = iVar4 + 1;
-  } while (iVar4 < 0x19);
-  uVar3 = progress_write_file((Progress *)param_1,STRING_SCOREDATA_DOT_DAT,(const void *)uVar2,local_1c);
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-  (*g_pHelperFuncs->free)(uVar2);
-  return uVar3;
+  uint8 *data;
+  int32 position;
+  int32 result;
+  int32 i;
+
+  data = (*g_pHelperFuncs->malloc)(0x800);   /* helper[26] (AEEHelperFuncs +0x68) */
+  position = 0;
+  for (i = 0; i < 25; i++) {
+    save_write_string(progress,progress->recordNames[i],data,&position);
+    save_write_int(progress,progress->records[i].best,data,&position);
+    save_write_int(progress,progress->records[i].downloaded,data,&position);
+  }
+  result = progress_write_file(progress,STRING_SCOREDATA_DOT_DAT,data,position);
+  (*g_pHelperFuncs->free)(data);   /* helper[27] (AEEHelperFuncs +0x6c) */
+  return result;
 }
 
 /* ==== 0x0011EAD4  (file offset 0x1EAD4)  settings_save =============================================== */
-/* GUESS: name (not yet rewritten). Saves the settings (the 7 controls, the sound and music volumes, the
-   user id, the time played and the launch count; save_write_*) to the file `param_2`, "settings.dat"
-   (progress_write_file); settings_load reads them back. */
-undefined4 settings_save(int param_1,undefined4 param_2)
+/* GUESS: name. Saves the settings (the 7 controls, the sound and music volumes, the user id, the time
+   played and the launch count; save_write_*) through a 0x40-byte buffer (not checked) to the file `name`,
+   "settings.dat" (progress_write_file), returning that result; settings_load reads them back. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
+   the same. */
+int32 settings_save(Progress *progress,const char *name)
 
 {
-  undefined4 param_4;
-  /* not parameters: param_4. kh.mod reads r3 only on paths where it was already written, or as a
-     leftover (no caller sets it); Ghidra listed it as input */
-  undefined4 uVar2;
-  undefined4 uVar3;
-  undefined4 local_18;
-  local_18 = param_4;
-                    /* helper[26] void * malloc(uint32 size)  (AEEHelperFuncs +0x68, via *(base-4))
-                        */
-  uVar2 = (*g_pHelperFuncs->malloc)(0x40);
-  local_18 = 0;
-  save_write_int((Progress *)param_1,((Progress *)param_1)->controls[0],(uint8 *)uVar2,(int32 *)&local_18);
-  save_write_int((Progress *)param_1,((Progress *)param_1)->controls[1],(uint8 *)uVar2,(int32 *)&local_18);
-  save_write_int((Progress *)param_1,((Progress *)param_1)->controls[2],(uint8 *)uVar2,(int32 *)&local_18);
-  save_write_int((Progress *)param_1,((Progress *)param_1)->controls[3],(uint8 *)uVar2,(int32 *)&local_18);
-  save_write_int((Progress *)param_1,((Progress *)param_1)->controls[4],(uint8 *)uVar2,(int32 *)&local_18);
-  save_write_int((Progress *)param_1,((Progress *)param_1)->controls[5],(uint8 *)uVar2,(int32 *)&local_18);
-  save_write_int((Progress *)param_1,((Progress *)param_1)->controls[6],(uint8 *)uVar2,(int32 *)&local_18);
-  save_write_int((Progress *)param_1,((Progress *)param_1)->soundVolume,(uint8 *)uVar2,(int32 *)&local_18);
-  save_write_int((Progress *)param_1,((Progress *)param_1)->musicVolume,(uint8 *)uVar2,(int32 *)&local_18);
-  save_write_string((Progress *)param_1,((Progress *)param_1)->userId,(uint8 *)uVar2,(int32 *)&local_18);
-  save_write_int((Progress *)param_1,((Progress *)param_1)->playTime,(uint8 *)uVar2,(int32 *)&local_18);
-  save_write_int((Progress *)param_1,((Progress *)param_1)->launchCount,(uint8 *)uVar2,(int32 *)&local_18);
-  uVar3 = progress_write_file((Progress *)param_1,(const char *)param_2,(const void *)uVar2,local_18);
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-  (*g_pHelperFuncs->free)(uVar2);
-  return uVar3;
+  uint8 *data;
+  int32 position;
+  int32 result;
+
+  data = (*g_pHelperFuncs->malloc)(0x40);   /* helper[26] (AEEHelperFuncs +0x68) */
+  position = 0;
+  save_write_int(progress,progress->controls[0],data,&position);
+  save_write_int(progress,progress->controls[1],data,&position);
+  save_write_int(progress,progress->controls[2],data,&position);
+  save_write_int(progress,progress->controls[3],data,&position);
+  save_write_int(progress,progress->controls[4],data,&position);
+  save_write_int(progress,progress->controls[5],data,&position);
+  save_write_int(progress,progress->controls[6],data,&position);
+  save_write_int(progress,progress->soundVolume,data,&position);
+  save_write_int(progress,progress->musicVolume,data,&position);
+  save_write_string(progress,progress->userId,data,&position);
+  save_write_int(progress,progress->playTime,data,&position);
+  save_write_int(progress,progress->launchCount,data,&position);
+  result = progress_write_file(progress,name,data,position);
+  (*g_pHelperFuncs->free)(data);   /* helper[27] (AEEHelperFuncs +0x6c) */
+  return result;
 }
 
 /* ==== 0x0011EC28  (file offset 0x1EC28)  FUN_0011ec28 ================================================ */
@@ -19345,7 +19284,7 @@ int32 progress_set_record(Progress *progress,const char *name,int32 best,int32 d
   string_replace(progress->app->context,name,&progress->recordNames[freeSlot]);
   progress->records[freeSlot].best = best;
   progress->records[freeSlot].downloaded = downloaded;
-  records_save((int)progress);
+  records_save((Progress *)progress);
   return 1;
 }
 
@@ -22132,14 +22071,14 @@ void FUN_001242b4(int param_1)
     progress_new_game(((KHApp *)param_1)->progress);
     goto LAB_001244d4;
   case 3:
-    progress_save(*(int *)(param_1 + 0xa8),0);
+    progress_save((Progress *)*(int *)(param_1 + 0xa8),(const char *)0);
     FUN_0010edec(param_1);
     if (((KHApp *)param_1)->progress->summaryPending != 0) {
       FUN_00101ad8(*(int **)(param_1 + 0xd0),0x75);
     }
     break;
   case 4:
-    iVar7 = progress_save(*(int *)(param_1 + 0xa8),(int32)STRING_SAVEGAME_DOT_DAT);
+    iVar7 = progress_save((Progress *)*(int *)(param_1 + 0xa8),(const char *)STRING_SAVEGAME_DOT_DAT);
     if (iVar7 == 0) {
       pvVar10 = WORD_HEXADECIMAL_38618576;
     }

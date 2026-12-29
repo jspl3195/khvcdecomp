@@ -710,9 +710,9 @@ void motion_entity_pitch_by(MotionEntity *entity,uint32 angle);   /* 0x0011E36C 
 void motion_entity_turn(MotionEntity *entity,uint32 angle);   /* 0x0011E3C0 GUESS: names */
 void motion_entity_start_turn(MotionEntity *entity,uint32 angle,uint32 speed);   /* 0x0011E530 GUESS: name */
 int32 progress_write_file(Progress *progress,const char *name,const void *data,uint32 size);   /* 0x0011E574 GUESS: name, see kh_mod.c */
-undefined4 progress_save(int param_1,int param_2);   /* 0x0011E6B8 GUESS: name, see kh_mod.c */
-undefined4 records_save(int param_1);   /* 0x0011EA18 GUESS: name, see kh_mod.c */
-undefined4 settings_save(int param_1,undefined4 param_2);   /* 0x0011EAD4 GUESS: name, see kh_mod.c */
+int32 progress_save(Progress *progress,const char *name);   /* 0x0011E6B8 GUESS: name, see kh_mod.c */
+int32 records_save(Progress *progress);   /* 0x0011EA18 GUESS: name, see kh_mod.c */
+int32 settings_save(Progress *progress,const char *name);   /* 0x0011EAD4 GUESS: name, see kh_mod.c */
 undefined4 FUN_0011ec28(int param_1,int param_2);
 void text_expand_key_names(AppContext *context,char **text);   /* 0x0011ED3C GUESS: name, see kh_mod.c */
 void combat_region_enemies_enter_mode_2(CombatRegion *region);   /* 0x0011F280 GUESS: name, see kh_mod.c */
