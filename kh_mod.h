@@ -587,7 +587,7 @@ LevelObject * game_find_object(Game *game,uint32 nameId);   /* 0x00112DBC GUESS:
 LevelObject * script_command_find_object(ScriptCommand *command,const char *name);   /* 0x00112E20 GUESS: name, see kh_mod.c */
 int32 enemy_fit_walk(Enemy *enemy);   /* 0x00112E84 GUESS: name, see kh_mod.c */
 void FUN_00113030(int param_1,undefined4 param_2,uint param_3,uint param_4,undefined4 param_5);
-void FUN_0011316c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,int param_5,undefined4 param_6,undefined4 param_7,undefined4 param_8,int param_9,undefined4 param_10,undefined4 param_11);
+void motion_entity_move_to(MotionEntity *entity,uint32 x,uint32 y,uint32 z,int32 onGround,int32 curveX,int32 curveY,int32 curveZ,int32 delay,int32 duration,uint32 speed,int32 endField38,int32 endScriptsEnabled,int32 endVisible,uint32 bounceHeight,uint32 bounceDamping,LevelObject *scriptObject);   /* 0x0011316C GUESS: name, see kh_mod.c */
 void app_context_bind_screen(AppContext *context);   /* 0x001132A8 GUESS: name, see kh_mod.c */
 int32 animations_animate(Animations *animations);   /* 0x00113340 GUESS: name, see kh_mod.c */
 uint32 direction_to(void *context,uint32 x1,uint32 y1,uint32 x2,uint32 y2);   /* 0x00113374 GUESS: names */

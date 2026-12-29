@@ -655,14 +655,33 @@ typedef struct MotionEntity {
     uint8  unknown_134[0x0c];
     uint32 heading;               /* +0x140 a float (its bits): the direction it faces, in degrees,
                                      -180..180 (motion_entity_get_heading / _turn / _start_turn) */
-    uint8  unknown_144[0x10];
+    uint8  unknown_144[0x0c];
+    int32    moving;                /* +0x150 GUESS: names (motion_entity_move_to, FUN_0012312c); 1 while a
+                                     scripted move runs */
     int32    turning;               /* +0x154 0 at creation; 1 while a turn started by motion_entity_start_turn
                                      runs */
     ISwerveObject *pitchNode;     /* +0x158 GUESS: name; 0 at creation; its node's first child as a
                                      Group (QueryInterface 9, SWV_GROUP; motion_entity_setup),
                                      handed &pitch (SetOrientation, slot +0x5c) whenever the pitch
                                      changes; released by motion_entity_destroy */
-    uint8  unknown_15c[0x64];
+    uint8  unknown_15c[0x0c];
+    uint32 moveFrom[3];           /* +0x168 floats (their bits): where the move started */
+    uint32 moveTo[3];             /* +0x174 floats (their bits): its target */
+    uint32 moveDelta[3];          /* +0x180 floats (their bits): moveTo - moveFrom */
+    int32    moveCurves[3];         /* +0x18c per axis: 0 linear, 1 1 - cos, 2 sin */
+    uint8  endField38;            /* +0x198 at the end: LevelObject.field_38 (0 or 1; else unchanged) */
+    uint8  endScriptsEnabled;     /* +0x199 at the end: LevelObject.scriptsEnabled (the same) */
+    uint8  endVisible;            /* +0x19a 0: hidden at the end */
+    uint8  unknown_19b[0x01];
+    LevelObject *moveScriptObject; /* +0x19c run its script 0x03AD1271 at the end, when set */
+    int32    moveTime;              /* +0x1a0 ms into the move; negative during the delay */
+    int32    moveDuration;          /* +0x1a4 ms; negative: from the distance and moveSpeed */
+    uint32   moveSpeed;             /* +0x1a8 a float (its bits): units per ms */
+    int32    moveStarted;           /* +0x1ac set once the delay has passed */
+    uint32   bounceHeight;          /* +0x1b0 floats (their bits): a bounce after the move (0 none), */
+    uint32   bounceDamping;         /* +0x1b4 its height's factor per bounce, */
+    uint32   bounceOffset;          /* +0x1b8 the height left in the current bounce */
+    uint32   bounceBase;            /* +0x1bc and the z it bounces from */
     uint32 turnAngle;             /* +0x1c0 a float (its bits): the angle left to turn, positive */
     uint32 turnSpeed;             /* +0x1c4 a float (its bits): the turn speed, its sign the direction */
 } MotionEntity;                   /* 0x1c8 bytes */

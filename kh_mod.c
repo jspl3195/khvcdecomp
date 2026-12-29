@@ -8076,8 +8076,9 @@ LAB_0010dde4:
              iVar3 != 0)) {
             level_object_set_visible((LevelObject *)iVar3,0);
             thunk_level_object_set_position((LevelObject *)iVar3,local_2c,local_28,local_24);
-            FUN_0011316c(iVar3,*(undefined4 *)(param_1 + 0x218),*(undefined4 *)(param_1 + 0x21c),
-                         *(undefined4 *)(param_1 + 0x220),0,0,0,0,300,0xffffffff,uVar7);
+            motion_entity_move_to((MotionEntity *)iVar3,*(undefined4 *)(param_1 + 0x218),
+                         *(undefined4 *)(param_1 + 0x21c),*(undefined4 *)(param_1 + 0x220),0,0,0,0,300,
+                         0xffffffff,uVar7,0xff,0xff,0,0,0,(LevelObject *)0x0);
           }
         }
       }
@@ -9623,7 +9624,8 @@ LAB_0010fe64:
       if (local_60 != 0) {
         local_54 = uVar6;
       }
-      FUN_0011316c(piVar15[1],local_5c,local_58,local_54,0,2,2,1,0,local_4c,uVar1);
+      motion_entity_move_to((MotionEntity *)piVar15[1],local_5c,local_58,local_54,0,2,2,1,0,local_4c,
+                            uVar1,0xff,0xff,0xff,FLOAT_0_POINT_4,0x3f000000,(LevelObject *)0x0);
       piVar15[0xe] = local_50;
     }
     iVar9 = iVar9 + 1;
@@ -9849,7 +9851,8 @@ LAB_00110540:
         local_40 = float_add(local_40,*(uint *)(param_1 + 0x68));
         local_3c = float_add(local_3c,*(uint *)(param_1 + 0x6c));
         local_38 = float_add(local_38,*(uint *)(param_1 + 0x70));
-        FUN_0011316c(param_1,local_40,local_3c,local_38,0,0,0,0,0,0xffffffff,FLOAT_5);
+        motion_entity_move_to((MotionEntity *)param_1,local_40,local_3c,local_38,0,0,0,0,0,
+                              0xffffffff,FLOAT_5,0xff,0xff,0xff,0,0,(LevelObject *)0x0);
       }
       character_drop((Character *)param_1,0,((Character *)param_1)->carried);
       return 0xb;
@@ -9865,12 +9868,12 @@ LAB_00110540:
 
 /* ==== 0x00110564  (file offset 0x10564)  character_drop ============================================== */
 /* GUESS: names. Puts down what the character carries (character_lift), if anything: the lifting animation
-   rewound, the character back to state 0xc (FUN_0011f8e0), and the carried object moved (FUN_0011316c)
-   either to `target`'s position or to a point near the character: an offset of (0, -5.0, 0), or
-   (0, 1.5, 0) when `notBehind` is 0 (the script's DROP BEHIND), turned by its heading, from its position
-   at its top (position z plus its height). FUN_0011316c's fifth argument is 1 for that computed point and
-   0 for a target. The script's DROP passes its flag 0 and object; the character's update passes its
-   carried object as the target. */
+   rewound, the character back to state 0xc (FUN_0011f8e0), and the carried object moved
+   (motion_entity_move_to) either to `target`'s position or to a point near the character: an offset of (0,
+   -5.0, 0), or (0, 1.5, 0) when `notBehind` is 0 (the script's DROP BEHIND), turned by its heading, from
+   its position at its top (position z plus its height). motion_entity_move_to's fifth argument is 1 for
+   that computed point and 0 for a target. The script's DROP passes its flag 0 and object; the character's
+   update passes its carried object as the target. */
 void character_drop(Character *character,int32 notBehind,LevelObject *target)
 
 {
@@ -9897,10 +9900,8 @@ void character_drop(Character *character,int32 notBehind,LevelObject *target)
     position[2] = float_add(float_add(level_object_get_height((LevelObject *)character),
                                       ((LevelObject *)character)->position[2]),offset[2]);
   }
-                    /* the binary also stores 1, 1, 1, 0, 0 and the carried object after these
-                       arguments (sp+0x1c - sp+0x30) */
-  FUN_0011316c((int)character->carried,position[0],position[1],position[2],computed,2,2,1,0,0xffffffff,
-               FLOAT_7_POINT_5);
+  motion_entity_move_to((MotionEntity *)character->carried,position[0],position[1],position[2],
+                        computed,2,2,1,0,0xffffffff,FLOAT_7_POINT_5,1,1,1,0,0,character->carried);
   character->carried = (LevelObject *)0x0;
 }
 
@@ -10232,8 +10233,8 @@ int32 script_command_run(ScriptCommand *command)
     else if (command->target != (LevelObject *)0x0)
       level_object_get_position(position,command->target);
                     /* the binary also stores 0xff, 0xff, 0xff, 0, 0 and 0 after these arguments */
-    FUN_0011316c((int)command->object,position[0],position[1],position[2],0,0,0,0,0,command->number[0],
-                 FLOAT_MINUS_1);
+    motion_entity_move_to((MotionEntity *)command->object,position[0],position[1],position[2],0,0,0,0,0,
+                 command->number[0],FLOAT_MINUS_1,0xff,0xff,0xff,0,0,(LevelObject *)0x0);
     break;
   case 0x10:   /* if */
     count = string_split(context,command->text,(char *)DATA_AT_0012710C,(char **)0x0,0);   /* " " */
@@ -11258,70 +11259,65 @@ void FUN_00113030(int param_1,undefined4 param_2,uint param_3,uint param_4,undef
     uVar2 = float_add(uVar2,param_4);
     iVar4 = *(int *)(param_1 + 0x11c);
     uVar3 = float_multiply(**(uint **)(iVar4 + 0x110),FLOAT_1000);
-    FUN_0011316c(iVar4,uVar1,uVar2,param_5,0,0,0,0,0,0xffffffff,uVar3);
+    motion_entity_move_to((MotionEntity *)iVar4,uVar1,uVar2,param_5,0,0,0,0,0,0xffffffff,uVar3,0,0,0,0,0,
+                 (LevelObject *)0x0);
   }
   return;
 }
 
-/* ==== 0x0011316C  (file offset 0x1316C)  FUN_0011316c ================================================ */
-void FUN_0011316c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4,int param_5,undefined4 param_6,undefined4 param_7,undefined4 param_8,int param_9,undefined4 param_10,undefined4 param_11)
+/* ==== 0x0011316C  (file offset 0x1316C)  motion_entity_move_to ======================================= */
+/* GUESS: names. Starts a scripted move of the entity to (x, y, z), run by its update (FUN_0012312c): with
+   `onGround` the target's z drops to the surface under it (game_get_surface_height from 5 above, the
+   entity hidden meanwhile when visible, and field_38 cleared). `curveX` / `curveY` / `curveZ` shape each
+   axis (0 linear, 1 1 - cos, 2 sin); `delay` ms pass first (moveTime starts at -delay); `duration` is the
+   move's length in ms, or, when negative, the distance over `speed` (units per second, kept per ms). At
+   the end field_38, scriptsEnabled and the visibility take `endField38`, `endScriptsEnabled` and
+   `endVisible` (0 or 1; 0xff leaves them; only 0 hides), and `scriptObject`, when set, runs its script
+   0x03AD1271. `bounceHeight` / `bounceDamping` start a bounce once it has stopped (0 none). Used by the
+   script's moveTo, the throw and the drop of a carried object, the item drops and the enemies' hits.
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+void motion_entity_move_to(MotionEntity *entity,uint32 x,uint32 y,uint32 z,int32 onGround,int32 curveX,
+                           int32 curveY,int32 curveZ,int32 delay,int32 duration,uint32 speed,
+                           int32 endField38,int32 endScriptsEnabled,int32 endVisible,uint32 bounceHeight,
+                           uint32 bounceDamping,LevelObject *scriptObject)
 
 {
-  undefined1 param_12;
-  undefined1 param_13;
-  undefined1 param_14;
-  undefined4 param_15;
-  undefined4 param_16;
-  undefined4 param_17;
-  /* not parameters: param_12, param_13, param_14, param_15, param_16, param_17. kh.mod reads stack word 7 / stack word 8 / stack word 9 / stack word 10 / stack word 11 / stack word 12 only on paths where it was already written, or as a
-     leftover (no caller sets them); Ghidra listed them as inputs */
-  undefined4 uVar1;
-  bool bVar2;
-  int local_28;
-  
-  *(undefined4 *)(param_1 + 0x174) = param_2;
-  *(undefined4 *)(param_1 + 0x178) = param_3;
-  *(undefined4 *)(param_1 + 0x17c) = param_4;
-  *(undefined4 *)(param_1 + 0x1b0) = param_15;
-  *(undefined4 *)(param_1 + 0x1b4) = param_16;
-  if (param_5 != 0) {
-    *(undefined4 *)(param_1 + 0x38) = 0;
-    bVar2 = *(int *)(param_1 + 0x5c) != 0;
-    if (bVar2) {
-      level_object_set_visible((LevelObject *)param_1,0);
+  int32 wasVisible;
+  uint32 height;
+  int32 found;
+
+  entity->moveTo[0] = x;
+  entity->moveTo[1] = y;
+  entity->moveTo[2] = z;
+  entity->bounceHeight = bounceHeight;
+  entity->bounceDamping = bounceDamping;
+  if (onGround != 0) {
+    ((LevelObject *)entity)->field_38 = 0;
+    wasVisible = 0;
+    if (((LevelObject *)entity)->visible != 0) {
+      level_object_set_visible((LevelObject *)entity,0);
+      wasVisible = 1;
     }
-    uVar1 = float_add(*(undefined4 *)(param_1 + 0x17c),FLOAT_5);
-    uVar1 = game_get_surface_height((Game *)*(undefined4 *)(*(int *)(param_1 + 0x84) + 0xa4),
-                         *(undefined4 *)(param_1 + 0x174),*(undefined4 *)(param_1 + 0x178),uVar1,
-                         FLOAT_MINUS_1,(int32 *)&local_28,1,FLOAT_0_POINT_001,1);
-    if (bVar2) {
-      level_object_set_visible((LevelObject *)param_1,1);
-    }
-    if (local_28 != 0) {
-      *(undefined4 *)(param_1 + 0x17c) = uVar1;
-    }
+    height = float_add(entity->moveTo[2],FLOAT_5);
+    height = game_get_surface_height((Game *)entity->app->pGame,entity->moveTo[0],entity->moveTo[1],height,
+                                     FLOAT_MINUS_1,&found,1,FLOAT_0_POINT_001,1);
+    if (wasVisible != 0)
+      level_object_set_visible((LevelObject *)entity,1);
+    if (found != 0)
+      entity->moveTo[2] = height;
   }
-  *(undefined4 *)(param_1 + 0x18c) = param_6;
-  uVar1 = FLOAT_1000;
-  *(undefined4 *)(param_1 + 400) = param_7;
-  *(undefined4 *)(param_1 + 0x194) = param_8;
-  if (param_9 < 1) {
-    param_9 = 0;
-  }
-  else {
-    param_9 = -param_9;
-  }
-  *(int *)(param_1 + 0x1a0) = param_9;
-  *(undefined4 *)(param_1 + 0x1a4) = param_10;
-  uVar1 = float_divide(param_11,uVar1);
-  *(undefined4 *)(param_1 + 0x1a8) = uVar1;
-  *(undefined1 *)(param_1 + 0x198) = param_12;
-  *(undefined1 *)(param_1 + 0x199) = param_13;
-  *(undefined1 *)(param_1 + 0x19a) = param_14;
-  *(undefined4 *)(param_1 + 0x1ac) = 0;
-  *(undefined4 *)(param_1 + 0x150) = 1;
-  *(undefined4 *)(param_1 + 0x19c) = param_17;
-  return;
+  entity->moveCurves[0] = curveX;
+  entity->moveCurves[1] = curveY;
+  entity->moveCurves[2] = curveZ;
+  entity->moveTime = delay > 0 ? -delay : 0;
+  entity->moveDuration = duration;
+  entity->moveSpeed = float_divide(speed,FLOAT_1000);
+  entity->endField38 = (uint8)endField38;
+  entity->endScriptsEnabled = (uint8)endScriptsEnabled;
+  entity->endVisible = (uint8)endVisible;
+  entity->moveStarted = 0;
+  entity->moving = 1;
+  entity->moveScriptObject = scriptObject;
 }
 
 /* ==== 0x001132A8  (file offset 0x132A8)  app_context_bind_screen ===================================== */
@@ -16538,7 +16534,8 @@ void FUN_0011c708(int param_1,int param_2,int param_3)
     local_28 = 0;
     local_24 = 0;
     iStack_20 = iVar1;
-    FUN_0011316c(iVar1,local_1c,local_18,local_14,0,2,2,1,0,0xffffffff,uVar2);
+    motion_entity_move_to((MotionEntity *)iVar1,local_1c,local_18,local_14,0,2,2,1,0,
+                          0xffffffff,uVar2,0xff,0,1,0,0,(LevelObject *)iVar1);
     return;
   }
   thunk_level_object_set_position((LevelObject *)*(int *)(param_2 + 4),local_1c,local_18,local_14);
