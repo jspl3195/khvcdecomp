@@ -439,7 +439,7 @@ void text_box_set_tail(TextBox *box,int32 x,int32 y);   /* 0x0010955C GUESS: nam
 IImage * ui_element_load_image(UIElement *element,const char *fileName);   /* 0x00109750 GUESS: name, see kh_mod.c */
 int32 sound_set_load_file(SoundSet *set,const char *fileName,int32 index);   /* 0x00109780 GUESS: name, see kh_mod.c */
 void key_picker_setup(UIElement *picker,KeyOption *options,int32 *setting,int32 index);   /* 0x001098D8 GUESS: name */
-void hud_set_cinematic(int param_1,int param_2);   /* 0x00109940 GUESS: name, see kh_mod.c */
+void hud_set_cinematic(Hud *hud,int32 cinematic);   /* 0x00109940 GUESS: name, see kh_mod.c */
 void screen_set_soft_key(Screen *screen,int32 slot,int32 textId,int32 selectEvent);   /* 0x00109A10 GUESS: name, see kh_mod.c */
 int32 text_box_set_text(TextBox *box,AECHAR *text,int32 narrow);   /* 0x00109B4C GUESS: name, see kh_mod.c */
 void text_box_set_text_id(TextBox *box,int32 textId);   /* 0x00109F00 GUESS: name, see kh_mod.c */
@@ -616,7 +616,7 @@ void vector_normalize(void *context,uint32 *vector);   /* 0x0011442C GUESS: name
 int32 user_parameter_get_text(int32 context,ISwerveObject *object,int32 id,char **text);   /* 0x0011448C GUESS: name, see kh_mod.c */
 int32 user_parameter_get_text_2(int32 context,ISwerveObject *object,int32 id,char **text);   /* 0x00114520 GUESS: name, see kh_mod.c */
 void user_parameter_get_float(AppContext *context,ISwerveObject *node,int32 id,uint32 *value);   /* 0x001145B4 GUESS: name, see kh_mod.c */
-void FUN_00114610(int param_1,undefined4 param_2,undefined4 param_3,undefined4 *param_4);
+void user_parameter_get_int(AppContext *context,ISwerveObject *node,int32 id,int32 *value);   /* 0x00114610 GUESS: name, see kh_mod.c */
 int32 boss_combat_region_pick_marker(BossCombatRegion *region);   /* 0x00114638 GUESS: name, see kh_mod.c */
 int32 * progress_find_variable(Progress *progress,const char *name);   /* 0x001146F0 GUESS: name, see kh_mod.c */
 int32 level_object_is_visible(LevelObject *object);   /* 0x00114750 GUESS: name, see kh_mod.c */

@@ -1461,7 +1461,7 @@ typedef struct CombatRegion {
     uint8  kind;                  /* +0x000 4 (LevelObject.kind) */
     uint8  unknown_001[0x03];
     LevelObject *parent;          /* +0x004 LevelObject.parent */
-    int32    node;                  /* +0x008 its scene node, an ISwerveObject (LevelObject.node); the setup
+    ISwerveObject *node;          /* +0x008 its scene node (LevelObject.node); the setup
                                      reads its parameters from it */
     uint32 nameId;                /* +0x00c LevelObject.nameId; passed with message 0x11E3EE3E
                                      (combat_region_update) */

@@ -1249,7 +1249,7 @@ LAB_00104380:
       app_context_stop_music(((KHApp *)*param_1)->context);
 LAB_0010438c:
       if (*(int *)(*param_1 + 0xd4) != 0) {
-        hud_set_cinematic(*(int *)(*param_1 + 0xd4),0);
+        hud_set_cinematic((Hud *)*(int *)(*param_1 + 0xd4),0);
       }
 LAB_00104338:
       screen_stack_close_all(param_1);
@@ -5231,45 +5231,33 @@ void key_picker_setup(UIElement *picker,KeyOption *options,int32 *setting,int32 
 }
 
 /* ==== 0x00109940  (file offset 0x09940)  hud_set_cinematic =========================================== */
-/* GUESS: name (not yet rewritten). Sets the HUD's screen mode (`param_2`, Hud.cinematic: the script's
-   setScreenMode, CINEMATIC or not; 0 when the menus or a level reset it) and lays the view out for it:
-   0 the whole screen (the app's view at +0x74), else a letterboxed one; hud_draw draws no gauges while
-   it is set. */
-void hud_set_cinematic(int param_1,int param_2)
+/* GUESS: name. Sets the HUD's screen mode (Hud.cinematic: the script's setScreenMode, CINEMATIC or not; 0
+   when the menus or a level reset it) and lays the app's view (KHApp.rcView) out for it: 0 the whole
+   screen bitmap; 1 letterboxed, the screen's width and width / 1.1 high (int_to_double, double_divide,
+   double_to_int), centred vertically; any other mode keeps the view. The screen is then cleared and the
+   Graphics3D bound again (app_context_bind_screen; the binary's tail jump at 0x001099d0). hud_draw draws
+   no gauges while it is set. Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases with the others of its round, the same. */
+void hud_set_cinematic(Hud *hud,int32 cinematic)
 
 {
-  float64 dVar1;   /* the double whose low word is uVar1 */
-  uint uVar1;
-  int iVar5;
-  float64 width;     /* the 16-bit width at +0x70 +0x14, as a double */
-  
-  *(int *)(param_1 + 0xc0) = param_2;
-  if (param_2 == 0) {
-    *(undefined2 *)(*(int *)(param_1 + 0x44) + 0x74) = 0;
-    *(undefined2 *)(*(int *)(param_1 + 0x44) + 0x76) = 0;
-    *(undefined2 *)(*(int *)(param_1 + 0x44) + 0x78) =
-         *(undefined2 *)(*(int *)(*(int *)(param_1 + 0x44) + 0x70) + 0x14);
-    *(undefined2 *)(*(int *)(param_1 + 0x44) + 0x7a) =
-         *(undefined2 *)(*(int *)(*(int *)(param_1 + 0x44) + 0x70) + 0x16);
+  hud->cinematic = cinematic;
+  if (cinematic == 0) {
+    hud->screen.app->rcView.x = 0;
+    hud->screen.app->rcView.y = 0;
+    hud->screen.app->rcView.dx = hud->screen.app->pScreenDIB->cx;
+    hud->screen.app->rcView.dy = hud->screen.app->pScreenDIB->cy;
   }
-  else if (param_2 == 1) {
-    *(undefined2 *)(*(int *)(param_1 + 0x44) + 0x78) =
-         *(undefined2 *)(*(int *)(*(int *)(param_1 + 0x44) + 0x70) + 0x14);
-    iVar5 = *(int *)(param_1 + 0x44);
-    width = int_to_double((int32)*(uint16 *)(*(int *)(iVar5 + 0x70) + 0x14));
-    dVar1 = double_divide(width,DOUBLE_1_POINT_1);
-    uVar1 = dVar1.low;
-    uVar1 = double_to_int(dVar1);
-    *(short *)(iVar5 + 0x7a) = (short)uVar1;
-    *(undefined2 *)(*(int *)(param_1 + 0x44) + 0x74) = 0;
-    iVar5 = *(int *)(param_1 + 0x44);
-    *(short *)(iVar5 + 0x76) =
-         (short)((int)((uint)*(ushort *)(*(int *)(iVar5 + 0x70) + 0x16) -
-                      (int)*(short *)(iVar5 + 0x7a)) / 2);
+  else if (cinematic == 1) {
+    hud->screen.app->rcView.dx = hud->screen.app->pScreenDIB->cx;
+    hud->screen.app->rcView.dy =
+         (int16)double_to_int(double_divide(int_to_double(hud->screen.app->pScreenDIB->cx),DOUBLE_1_POINT_1));
+    hud->screen.app->rcView.x = 0;
+    hud->screen.app->rcView.y =
+         (int16)(((int32)hud->screen.app->pScreenDIB->cy - hud->screen.app->rcView.dy) / 2);
   }
-  screen_clear((Screen *)param_1);
-  app_context_bind_screen(((KHApp *)*(int *)(param_1 + 0x44))->context);
-  return;
+  screen_clear((Screen *)hud);
+  app_context_bind_screen(hud->screen.app->context);
 }
 
 /* ==== 0x00109A10  (file offset 0x09A10)  screen_set_soft_key ========================================= */
@@ -5911,7 +5899,7 @@ Hud * hud_create(Hud *hud,ScreenStack *stack)
                                                    9);
   ui_element_add_child((UIElement *)hud,hud->loadingText,900);
   hud->loadingText->visible = 0;
-  hud_set_cinematic((int)hud,0);
+  hud_set_cinematic(hud,0);
   return hud;
 }
 
@@ -6167,7 +6155,9 @@ TextBox * text_box_create(TextBox *box,int32 x,int32 y,int32 width,int32 height,
 /* GUESS: names. The camera's constructor (0x214 bytes, allocated when `camera` is 0; returns 0 when out of
    memory): a motion entity (motion_entity_create) of kind 3, with the standard view (90, 0, 10, as the
    script's setCameraFocus STANDARD_VIEW) and distance 3.5, the rest cleared. Made once, by the game's
-   set-up, from the scene node with user id 0x038AD7F2, named "Camera" (Game.camera). */
+   set-up, from the scene node with user id 0x038AD7F2, named "Camera" (Game.camera). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
+   */
 Camera * camera_create(Camera *camera,ISwerveObject *node,char *name)
 
 {
@@ -6313,11 +6303,12 @@ TextLine * text_line_create(TextLine *line,int32 x,int32 y,int32 width,int32 hei
 
 
 /* ==== 0x0010B70C  (file offset 0x0B70C)  character_create ============================================ */
-/* GUESS: names. The player's character's constructor (0x338 bytes, allocated when `character` is 0; returns
-   0 when out of memory): a motion entity (motion_entity_create) of kind 2, in state 0xc, controllable,
-   with a random spell selected (8) and no animations (-1); the rest cleared (its scene objects are found
-   later, by character_setup). Made once, by the game's set-up, from the scene node with user id
-   0x0AD65F3D, named "Character" (Game.character). */
+/* GUESS: names. The player's character's constructor (0x338 bytes, allocated when `character` is 0;
+   returns 0 when out of memory): a motion entity (motion_entity_create) of kind 2, in state 0xc,
+   controllable, with a random spell selected (8) and no animations (-1); the rest cleared (its scene
+   objects are found later, by character_setup). Made once, by the game's set-up, from the scene node with
+   user id 0x0AD65F3D, named "Character" (Game.character). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
 Character * character_create(Character *character,ISwerveObject *node,char *name)
 
 {
@@ -7322,12 +7313,13 @@ void collision_shape_destroy(CollisionShape *shape,int32 freeIt)
 
 
 /* ==== 0x0010CD2C  (file offset 0x0CD2C)  intro_destroy =============================================== */
-/* GUESS: names. The opening sequence's destructor (kh_OnAppStop, FUN_0010edec, and the timer tick's
-   return to the title, which creates a new one at once): takes the title's character out of its group
+/* GUESS: names. The opening sequence's destructor (kh_OnAppStop, FUN_0010edec, and the timer tick's return
+   to the title, which creates a new one at once): takes the title's character out of its group
    (app_context_remove_object, dropping the animations whose controllers left the World), releases the
    group and the app's World (the intro's scene, intro_load_scene), and frees the intro when `freeIt` is
    set (the binary's tail jump to helper_free at 0x0010cd9c). Ghidra had taken the 1 passed to
-   app_context_remove_object (mov r3, #1 at 0x0010cd4c) for a leftover. */
+   app_context_remove_object (mov r3, #1 at 0x0010cd4c) for a leftover. Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
 void intro_destroy(Intro *intro,int32 freeIt)
 
 {
@@ -10810,7 +10802,7 @@ int32 script_command_run(ScriptCommand *command)
     moveObject = 1;
     break;
   case 0x38:   /* setScreenMode: CINEMATIC or not */
-    hud_set_cinematic((int)hud,command->number[0]);
+    hud_set_cinematic((Hud *)hud,command->number[0]);
     break;
   case 0x39:   /* setScriptOn */
     if (command->object != (LevelObject *)0x0)
@@ -10946,7 +10938,7 @@ int32 script_command_run(ScriptCommand *command)
     animations_stop(app->animations,index,command->flag[0]);
     break;
   case 0x49:   /* summary: the level's summary screen (event 0x75), its name in KHApp.pBufc8 */
-    hud_set_cinematic((int)hud,0);
+    hud_set_cinematic((Hud *)hud,0);
     if (command->text != (char *)0x0) {
       if (app->pBufc8 != (char *)0x0) {
         (*g_pHelperFuncs->free)(app->pBufc8);
@@ -12401,18 +12393,18 @@ void user_parameter_get_float(AppContext *context,ISwerveObject *node,int32 id,u
   }
 }
 
-/* ==== 0x00114610  (file offset 0x14610)  FUN_00114610 ================================================ */
-void FUN_00114610(int param_1,undefined4 param_2,undefined4 param_3,undefined4 *param_4)
+/* ==== 0x00114610  (file offset 0x14610)  user_parameter_get_int ====================================== */
+/* GUESS: name. Reads the node's user parameter `id` as an integer: user_parameter_get_float into a float
+   that starts at 0, then float_to_int, stored at `value` (0 without the parameter). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
+   */
+void user_parameter_get_int(AppContext *context,ISwerveObject *node,int32 id,int32 *value)
 
 {
-  uint uVar1;
-  uint local_c;
-  
-  local_c = 0;
-  user_parameter_get_float((AppContext *)param_1,(ISwerveObject *)param_2,param_3,&local_c);
-  uVar1 = float_to_int(local_c);
-  *param_4 = uVar1;
-  return;
+  uint32 number = 0;
+
+  user_parameter_get_float(context,node,id,&number);
+  *value = float_to_int(number);
 }
 
 /* ==== 0x00114638  (file offset 0x14638)  boss_combat_region_pick_marker ============================== */
@@ -12762,23 +12754,24 @@ void FUN_00114c00(int param_1,undefined4 param_2,undefined4 param_3,int param_4)
   user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x20))->context,
                (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_13ADA166,
                            (uint32 *)(param_1 + 0x18));
-  FUN_00114610((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3F01176F,
-                           (uint32 *)(param_1 + 0x84));
-  FUN_00114610((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3D388F5A,
-                           (uint32 *)(param_1 + 0x8c));
-  FUN_00114610((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_2345879A,
-                           (uint32 *)(param_1 + 0x9c));
-  FUN_00114610((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_01337FE6,
-                           (uint32 *)(param_1 + 0x94));
-  FUN_00114610((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),FOUR_CHARACTER_TAG_0KRY,param_1 + 0xc0);
-  FUN_00114610((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_39E539EA,
-                           (uint32 *)(param_1 + 0xc4));
+  user_parameter_get_int(((KHApp *)*(int *)(param_1 + 0x20))->context,
+               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3F01176F,
+                           (int32 *)(param_1 + 0x84));
+  user_parameter_get_int(((KHApp *)*(int *)(param_1 + 0x20))->context,
+               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3D388F5A,
+                           (int32 *)(param_1 + 0x8c));
+  user_parameter_get_int(((KHApp *)*(int *)(param_1 + 0x20))->context,
+               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_2345879A,
+                           (int32 *)(param_1 + 0x9c));
+  user_parameter_get_int(((KHApp *)*(int *)(param_1 + 0x20))->context,
+               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_01337FE6,
+                           (int32 *)(param_1 + 0x94));
+  user_parameter_get_int(((KHApp *)*(int *)(param_1 + 0x20))->context,
+               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),FOUR_CHARACTER_TAG_0KRY,
+                           (int32 *)(param_1 + 0xc0));
+  user_parameter_get_int(((KHApp *)*(int *)(param_1 + 0x20))->context,
+               (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_39E539EA,
+                           (int32 *)(param_1 + 0xc4));
   user_parameter_get_float(((KHApp *)*(int *)(param_1 + 0x20))->context,
                (ISwerveObject *)*(undefined4 *)(*(int *)(param_1 + 4) + 8),WORD_HEXADECIMAL_3975D3E2,
                            (uint32 *)(param_1 + 200));
@@ -13985,9 +13978,10 @@ void combat_region_setup(CombatRegion *region,int32 context)
   else
     type = 1;                                     /* no name matched */
   region->enemyCount = type == 1 ? 2 : 1;
-  FUN_00114610((int32)region->app->context,region->node,WORD_HEXADECIMAL_369F84CA,(uint32 *)&region->waves);
+  user_parameter_get_int(region->app->context,region->node,WORD_HEXADECIMAL_369F84CA,&region->waves);
   region->wavesLeft = region->waves;
-  FUN_00114610((int32)region->app->context,region->node,WORD_HEXADECIMAL_0B63154F,(uint32 *)&region->enemiesPerWave);
+  user_parameter_get_int(region->app->context,region->node,WORD_HEXADECIMAL_0B63154F,
+                         &region->enemiesPerWave);
   if (region->enemyCount > region->enemiesPerWave)
     region->enemyCount = region->enemiesPerWave;
   user_parameter_get_float(region->app->context,region->node,WORD_HEXADECIMAL_2E46DCB0,
@@ -13998,7 +13992,7 @@ void combat_region_setup(CombatRegion *region,int32 context)
                            (uint32 *)&region->field_11c);
   if (float_compare_equal(region->field_11c,0), *(float *)&region->field_11c == 0.0f)
     region->field_11c = 0x3f800000;              /* 1.0f */
-  FUN_00114610((int32)region->app->context,region->node,WORD_HEXADECIMAL_26B58FD6,(uint32 *)&region->field_120);
+  user_parameter_get_int(region->app->context,region->node,WORD_HEXADECIMAL_26B58FD6,&region->field_120);
   region->enemies = helper_malloc(region->enemyCount << 2);
   for (i = 0; i < region->enemyCount; i++)
     region->enemies[i] = enemy_create((Enemy *)0x0,i + 1,region,type);
