@@ -1387,7 +1387,9 @@ typedef struct Enemy {
     int32    field_24;              /* +0x024 */
     int32    field_28;              /* +0x028 an object; level_object_set_visible(field_28, 0) when it
                                      dies */
-    uint8  unknown_2c[0x10];
+    uint8  unknown_2c[0x04];
+    uint32 startPosition[3];      /* +0x030 floats (their bits): its object's position at setup;
+                                     enemy_spawn puts it back there when field_278 is set */
     uint32 health;                /* +0x03c a float (its bits); > 0 alive, shown in the health bar */
     struct CombatRegion *region; /* +0x040 the region that created it */
     uint8  unknown_44[0x1c];
@@ -1454,7 +1456,10 @@ typedef struct Enemy {
                                      (mode 3; GUESS: the attacking behaviour) */
     uint8  unknown_1a4[0xcc];
     int32    field_270;             /* +0x270 1 at creation */
-    uint8  unknown_274[0x0c];
+    uint8  unknown_274[0x04];
+    int32    field_278;             /* +0x278 when set, enemy_spawn moves its object back to
+                                     startPosition */
+    uint8  unknown_27c[0x04];
 } Enemy;                          /* 0x280 bytes */
 
 typedef struct CombatRegion {
@@ -1530,7 +1535,11 @@ typedef struct Hitsphere {
     int32    secondary;             /* +0x48 set on every hitsphere but the first */
     int32    animation;             /* +0x4c GUESS: name; the animation it plays (hitsphere_play_animation), -1
                                      none */
-    uint8  unknown_50[0x30];
+    int32    nearAnimation;         /* +0x50 GUESS: name; hitsphere_react's animation for a player
+                                     within 5.0, -1 none */
+    int32    farAnimation;          /* +0x54 GUESS: name; its animation for a farther player, -1 none */
+    int32    randomAnimation;       /* +0x58 GUESS: name; played instead on half of the hits, -1 none */
+    uint8  unknown_5c[0x24];
     int32    field_80;              /* +0x80 0 at creation */
     uint8  unknown_84[0x20];
     int32    field_a4;              /* +0xa4 0 at creation */

@@ -2442,7 +2442,7 @@ LAB_00104360:
     *(undefined4 *)(*param_1 + 0xcc) = uVar10;
     return local_34;
   case 9:
-    thunk_FUN_0011e154(*param_1);
+    thunk_app_resume((KHApp *)*param_1);
     return local_34;
   case 10:
     return 0;
@@ -2621,7 +2621,7 @@ void FUN_001051d4(int param_1,int param_2)
     param_2 = *(int *)(uVar1 + 0xcc);
   }
   if (bVar2 && param_2 == 5) {
-    thunk_FUN_0011e154(uVar1);
+    thunk_app_resume((KHApp *)uVar1);
     app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x44))->context,WORD_HEXADECIMAL_21BF9442,
                                   WORD_HEXADECIMAL_1FEB4DB8);
     *(undefined4 *)(*(int *)(param_1 + 0x44) + 0xcc) = 0;
@@ -4839,7 +4839,7 @@ void screen_stack_close_all(ScreenStack *stack)
 /* ==== 0x00108FCC  (file offset 0x08FCC)  screen_stack_close_top ====================================== */
 /* GUESS: name. Closes the top screen: removes it from the stack, destroys and frees it, and resumes the
    screen below (redrawn when `redraw` is set). When the new top screen is the app's HUD (KHApp.hud), the
-   binary then tail-jumps (0x001090b0) to thunk_FUN_0011e154 (0x001093f4 -> 0x0011e154) with the app,
+   binary then tail-jumps (0x001090b0) to thunk_app_resume (0x001093f4 -> 0x0011e154) with the app,
    which ends a status message state (field_cc 5) and restarts the app's 0x28 ms timer (FUN_001242b4). */
 void screen_stack_close_top(ScreenStack *stack,int32 redraw)
 
@@ -4868,7 +4868,7 @@ void screen_stack_close_top(ScreenStack *stack,int32 redraw)
     }
   }
   if ((uint32)app->hud == (uint32)screen_stack_top(stack))
-    thunk_FUN_0011e154((int32)app);
+    thunk_app_resume(app);
 }
 
 /* ==== 0x001090B8  (file offset 0x090B8)  screen_stack_open =========================================== */
@@ -5031,12 +5031,13 @@ void list_remove_entry(UIList *list,int32 id)
   list->count--;
 }
 
-/* ==== 0x001093F4  (file offset 0x093F4)  thunk_FUN_0011e154 ========================================== */
-void thunk_FUN_0011e154(int param_1)
+/* ==== 0x001093F4  (file offset 0x093F4)  thunk_app_resume ============================================ */
+/* GUESS: name. The binary's `b 0x0011e154`: app_resume. Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void thunk_app_resume(KHApp *app)
 
 {
-  FUN_0011e154((KHApp *)param_1);
-  return;
+  app_resume(app);
 }
 
 /* ==== 0x001093F8  (file offset 0x093F8)  download_write_file ========================================= */
@@ -8259,7 +8260,7 @@ boolean kh_HandleEvent(KHApp *pMe,AEEEvent eCode,uint16 wParam,uint32 dwParam)
       return '\x01';
     }
     if (eCode == 3) {
-      FUN_0011e154(pMe);
+      app_resume(pMe);
       app_context_set_music((int *)pMe->context,pMe->context->music);
       engine_memory_set_caching(pMe->pSwerve,1);
       return '\x01';
@@ -9087,7 +9088,7 @@ LAB_0010ee88:
   if (*(int *)(param_1 + 0x90) != 0) {
     return;
   }
-  FUN_0011e154((KHApp *)param_1);
+  app_resume((KHApp *)param_1);
   return;
 }
 
@@ -13870,7 +13871,7 @@ LAB_00117ac8:
   *(undefined4 *)(param_1 + 0x78) = local_28;
   *(undefined4 *)(param_1 + 0x7c) = local_2c;
   level_object_get_position((uint32 *)(param_1 + 0x30),(LevelObject *)uVar14);
-  FUN_0011dedc(param_1);
+  enemy_spawn((Enemy *)param_1);
   enemy_reset_states((Enemy *)param_1);
   *(undefined4 *)(*(int *)(param_1 + 0x24) + 0x4c) = 1;
   *(undefined4 *)(*(int *)(param_1 + 0x28) + 0x4c) = 1;
@@ -14925,7 +14926,7 @@ void kh_OnAppStart(KHApp *pMe)
                     /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
                   (*g_pHelperFuncs->free)(local_18);
                 }
-                FUN_0011e154(pMe);
+                app_resume(pMe);
                 return;
               }
               goto LAB_001199b0;
@@ -15642,7 +15643,7 @@ LAB_0011a990:
   if (uVar7 != (uint32)pMe->hud) {
     return;
   }
-  FUN_0011e154(pMe);
+  app_resume(pMe);
   return;
 }
 
@@ -17174,59 +17175,46 @@ int32 character_play_animation(Character *character,int32 index,int32 channel,in
   return played;
 }
 
-/* ==== 0x0011CEAC  (file offset 0x1CEAC)  FUN_0011ceac ================================================ */
-/* WARNING: Removing unreachable block (ram,0x0011cbe4) */
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-undefined8 FUN_0011ceac(int param_1)
+/* ==== 0x0011CEAC  (file offset 0x1CEAC)  hitsphere_react ============================================= */
+/* GUESS: names. A hitsphere's reaction to a hit: runs its entity's script 0x262A32C2
+   (app_context_run_object_script) and plays one of its animations (hitsphere_play_animation, not looping):
+   on an odd random number (random_floats, times 1000, float_to_int, % 2) randomAnimation (the binary's
+   tail jump at 0x0011cf38); otherwise, or without one, nearAnimation when the player's point is within 5.0
+   of it in x and y (float_subtract, vector_length; float_compare_less), else farAnimation; nothing when
+   the one picked is -1 (a far point without farAnimation, or no near one either). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
+   */
+void hitsphere_react(Hitsphere *hitsphere)
 
 {
-  uint *puVar1;
-  uint uVar2;
-  undefined4 uVar8;    /* never set: the binary returns r1 as animations_play leaves it */
-  int iVar3;
-  undefined1 uVar4;
-  undefined1 uVar5;
-  bool bVar6;
-  uint auStack_1c [3];
-  undefined8 uVar7;
-  
-  puVar1 = random_floats((int32)((KHApp *)*(int *)(param_1 + 0x20))->context,1);
-  uVar2 = float_multiply(*puVar1,FLOAT_1000);
-  uVar2 = float_to_int(uVar2);
-  iVar3 = (int)uVar2 % 2;
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-  (*g_pHelperFuncs->free)(puVar1);
-  if (iVar3 < 0) {
-    iVar3 = -iVar3;
+  uint32 *random;
+  int32 odd;
+  uint32 offset[3];
+  uint32 distance;
+
+  random = random_floats((int32)hitsphere->app->context,1);
+  odd = float_to_int(float_multiply(random[0],FLOAT_1000)) % 2;
+  (*g_pHelperFuncs->free)(random);
+  if (odd < 0)
+    odd = -odd;
+  app_context_run_object_script(hitsphere->app->context,((LevelObject *)hitsphere->entity)->nameId,
+                                WORD_HEXADECIMAL_262A32C2);
+  if (odd != 0 && hitsphere->randomAnimation != -1) {
+    hitsphere_play_animation(hitsphere,hitsphere->randomAnimation,0);
+    return;
   }
-  app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x20))->context,
-               *(undefined4 *)(*(int *)(param_1 + 4) + 0xc),WORD_HEXADECIMAL_262A32C2);
-  bVar6 = iVar3 == 0;
-  if (!bVar6) {
-    uVar2 = *(uint *)(param_1 + 0x58);
-  }
-  uVar4 = bVar6 || uVar2 == 0xffffffff;
-  uVar5 = bVar6 || 0xfffffffe < uVar2;
-  if (!bVar6 && uVar2 != 0xffffffff) {
-    animations_stop((Animations *)*(int *)(*(int *)(param_1 + 0x20) + 0x9c),*(int *)(param_1 + 0x4c),1);
-    iVar3 = animations_play((Animations *)*(int *)(*(int *)(param_1 + 0x20) + 0x9c),uVar2,0);
-    *(uint *)(param_1 + 0x4c) = uVar2;
-    return MAKE_WORDS(uVar7,uVar8,iVar3);
-  }
-  auStack_1c[0] = float_subtract(*(uint *)(param_1 + 0x28),*(uint *)(param_1 + 0x34));
-  float_subtract(*(uint *)(param_1 + 0x2c),*(uint *)(param_1 + 0x38));
-  uVar2 = vector_length((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,auStack_1c);
-  float_compare_less(uVar2,0);
-  if (!(bool)uVar5) {
-    uVar2 = uVar2 ^ 0x80000000;
-  }
-  float_compare_less(uVar2,FLOAT_5);
-  if (((!(bool)uVar5 || (bool)uVar4) && (iVar3 = *(int *)(param_1 + 0x50), iVar3 != -1)) ||
-     (iVar3 = *(int *)(param_1 + 0x54), iVar3 != -1)) {
-    hitsphere_play_animation((Hitsphere *)param_1,iVar3,0);
-  }
-  return MAKE_WORDS(uVar7,auStack_1c[0],param_1);
+  offset[0] = 0;
+  offset[1] = 0;
+  offset[2] = 0;
+  offset[0] = float_subtract(hitsphere->playerPoint[0],hitsphere->position[0]);
+  offset[1] = float_subtract(hitsphere->playerPoint[1],hitsphere->position[1]);
+  distance = vector_length(hitsphere->app->context,offset);
+  if (float_compare_less(distance,0),FLOAT_LT(distance,0))
+    distance ^= 0x80000000;
+  if ((float_compare_less(distance,FLOAT_5),FLOAT_LE(distance,FLOAT_5)) && hitsphere->nearAnimation != -1)
+    hitsphere_play_animation(hitsphere,hitsphere->nearAnimation,0);
+  else if (hitsphere->farAnimation != -1)
+    hitsphere_play_animation(hitsphere,hitsphere->farAnimation,0);
 }
 
 /* ==== 0x0011CFDC  (file offset 0x1CFDC)  app_context_play_music ====================================== */
@@ -17873,19 +17861,22 @@ void enemy_reset_states(Enemy *enemy)
   enemy->field_120 = 0;
 }
 
-/* ==== 0x0011DEDC  (file offset 0x1DEDC)  FUN_0011dedc ================================================ */
-void FUN_0011dedc(int param_1)
+/* ==== 0x0011DEDC  (file offset 0x1DEDC)  enemy_spawn ================================================= */
+/* GUESS: name. Brings an enemy (back) in: full health (its region's enemyMaximumHealth), its object's
+   scripts enabled, and, when field_278 is set, its object put back at its start position (the binary's
+   tail jump to thunk_level_object_set_position at 0x0011df0c, whose result is returned; 0 otherwise).
+   Called by enemy_setup and when its region lets it in (enemy_update, state 1001). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
+   */
+int32 enemy_spawn(Enemy *enemy)
 
 {
-  *(undefined4 *)(param_1 + 0x3c) = *(undefined4 *)(*(int *)(param_1 + 0x40) + 0x118);
-  *(undefined4 *)(*(int *)(param_1 + 0x28) + 0x34) = 1;
-  if (*(int *)(param_1 + 0x278) == 0) {
-    return;
-  }
-  thunk_level_object_set_position((LevelObject *)*(int *)(param_1 + 0x28),*(undefined4 *)(param_1 + 0x30),
-                                  *(undefined4 *)(param_1 + 0x34),
-                     *(undefined4 *)(param_1 + 0x38));
-  return;
+  enemy->health = enemy->region->enemyMaximumHealth;
+  ((LevelObject *)enemy->field_28)->scriptsEnabled = 1;
+  if (enemy->field_278 == 0)
+    return 0;
+  return thunk_level_object_set_position((LevelObject *)enemy->field_28,enemy->startPosition[0],
+                                         enemy->startPosition[1],enemy->startPosition[2]);
 }
 
 /* ==== 0x0011DF14  (file offset 0x1DF14)  FUN_0011df14 ================================================ */
@@ -18025,13 +18016,14 @@ void animations_reset(Animations *animations)
   }
 }
 
-/* ==== 0x0011E154  (file offset 0x1E154)  FUN_0011e154 ================================================ */
-/* GUESS: what it does. Ends a status message state (field_cc 5): when the game and the app's HUD
-   are there, clears that screen (screen_clear), freezes the held keys and shows one of two
-   messages (app_context_run_object_script), keeping state 5 when the app was suspended and the player's health is above
-   0; then restarts the app's 0x28 ms timer (FUN_001242b4). Reached by tail jumps: from
-   thunk_FUN_0011e154 (screen_stack_close_top), FUN_0010edec and kh_OnKey. */
-void FUN_0011e154(KHApp *app)
+/* ==== 0x0011E154  (file offset 0x1E154)  app_resume ================================================== */
+/* GUESS: name and what it does. Ends a status message state (field_cc 5): when the game and the app's HUD
+   are there, clears that screen (screen_clear), freezes the held keys and shows one of two messages
+   (app_context_run_object_script), keeping state 5 when the app was suspended and the player's health is
+   above 0; then restarts the app's 0x28 ms timer (FUN_001242b4). Reached by tail jumps: from
+   thunk_app_resume (screen_stack_close_top), FUN_0010edec and kh_OnKey. Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void app_resume(KHApp *app)
 
 {
   int32 state = 0;
@@ -18043,8 +18035,7 @@ void FUN_0011e154(KHApp *app)
     /* float_compare_greater compares two floats and leaves the result in the condition flags; the binary
        branches on it (`bls` at 0x0011e1b0), which is the test written after the comma */
     if (app->bSuspended != 0 &&
-        (float_compare_greater(app->progress->health,0),
-         *(float *)&app->progress->health > 0.0f)) {
+        (float_compare_greater(app->progress->health,0),FLOAT_GT(app->progress->health,0))) {
       app_context_run_object_script(app->context,WORD_HEXADECIMAL_21BF9442,WORD_HEXADECIMAL_3C5A569E);
       state = 5;
     }
@@ -20405,7 +20396,7 @@ undefined8 FUN_00121c6c(int param_1,undefined4 param_2,int param_3)
     }
     else {
       if (*(int *)(param_1 + 0x88) < 1) {
-        uVar12 = FUN_0011ceac(param_1);
+        hitsphere_react((Hitsphere *)param_1);   /* r1 left as it leaves it, read below as uVar12.high */
         pcVar2 = (code *)g_pHelperFuncs->aee_GetTimeMS;
         uVar7 = (*pcVar2)(pcVar2,(int)uVar12.high);
         *(undefined4 *)(param_1 + 0xa0) = uVar7;
@@ -20954,7 +20945,7 @@ void enemy_update(Enemy *enemy,int32 now,int32 elapsed)
   switch(enemy->state) {
   case 1001:                                      /* waiting for the region */
     if (combat_region_take_one(enemy->region) != 0) {
-      FUN_0011dedc((int32)enemy);
+      enemy_spawn(enemy);
       enemy_reset_states(enemy);
       enemy->state = INTEGER_1002;
       if (enemy->type == 2 || enemy->field_108 != 0) {   /* show its health bar */

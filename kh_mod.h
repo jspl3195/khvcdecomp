@@ -432,7 +432,7 @@ void hud_remove_text(Hud *hud,int32 slot);   /* 0x001092C0 GUESS: name, see kh_m
 int32 ui_element_remove_child(UIElement *element,int32 id,int32 destroy);   /* 0x00109308 GUESS: name */
 void hud_hide_loading(Hud *hud);   /* 0x00109368 GUESS: name, see kh_mod.c */
 void list_remove_entry(UIList *list,int32 id);   /* 0x00109380 GUESS: name */
-void thunk_FUN_0011e154(int param_1);
+void thunk_app_resume(KHApp *app);   /* 0x001093F4 GUESS: name, see kh_mod.c */
 int32 download_write_file(WebRequest *caller,WebRequest *request,const char *name,uint32 size, const void *data);   /* 0x001093F8 GUESS: name, see kh_mod.c */
 void web_request_notify(WebRequest *request,int32 event,int32 value,int32 detail,int32 extra);   /* 0x00109534 GUESS: name, see kh_mod.c */
 void text_box_set_tail(TextBox *box,int32 x,int32 y);   /* 0x0010955C GUESS: name, see kh_mod.c */
@@ -681,7 +681,7 @@ void wrap_angle(int32 context,uint32 *angle);   /* 0x0011CB34 GUESS: name */
 void hitsphere_play_animation(Hitsphere *hitsphere,int32 index,int32 loop);   /* 0x0011CBC4 GUESS: name, see kh_mod.c */
 void enemy_play_animation(Enemy *enemy,int32 index,int32 loop);   /* 0x0011CC14 GUESS: name, see kh_mod.c */
 int32 character_play_animation(Character *character,int32 index,int32 channel,int32 loop);   /* 0x0011CC64 GUESS: names */
-undefined8 FUN_0011ceac(int param_1);
+void hitsphere_react(Hitsphere *hitsphere);   /* 0x0011CEAC GUESS: name, see kh_mod.c */
 int32 app_context_play_music(AppContext *context,char *fileName,int32 loop);   /* 0x0011CFDC GUESS: name, see kh_mod.c */
 void app_context_run_object_script(AppContext *context,uint32 objectName,int32 parameter);   /* 0x0011D040 GUESS: name, see kh_mod.c */
 int32 animations_play(Animations *animations,int32 index,int32 loop);   /* 0x0011D104 GUESS: names */
@@ -697,13 +697,13 @@ char * save_read_string(Progress *progress,const uint8 *data,int32 *position);  
 void character_get_root_offset(Character *character,uint32 *offset);   /* 0x0011DE04 GUESS: name, see kh_mod.c */
 void combat_region_release_attack_token(CombatRegion *region);   /* 0x0011DE64 GUESS: name */
 void enemy_reset_states(Enemy *enemy);   /* 0x0011DE70 GUESS: name */
-void FUN_0011dedc(int param_1);
+int32 enemy_spawn(Enemy *enemy);   /* 0x0011DEDC GUESS: name, see kh_mod.c */
 void FUN_0011df14(undefined4 *param_1);
 void progress_clear_states(Progress *progress);   /* 0x0011E010 GUESS: name, see kh_mod.c */
 void motion_entity_reset(MotionEntity *entity);   /* 0x0011E07C GUESS: name, see kh_mod.c */
 void character_reset(Character *character);   /* 0x0011E0B4 GUESS: name, see kh_mod.c */
 void animations_reset(Animations *animations);   /* 0x0011E0FC GUESS: name */
-void FUN_0011e154(KHApp *app);
+void app_resume(KHApp *app);   /* 0x0011E154 GUESS: name, see kh_mod.c */
 undefined4 FUN_0011e250(int param_1,int param_2);
 undefined4 FUN_0011e300(int param_1);
 void motion_entity_pitch_by(MotionEntity *entity,uint32 angle);   /* 0x0011E36C GUESS: name */
