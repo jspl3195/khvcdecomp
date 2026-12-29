@@ -3631,7 +3631,7 @@ void ui_element_draw_nothing(int32 element,int32 display,int32 graphics)
 /* GUESS: name. Vtable slot 1 (+0x04) of every UI class (VTABLE_0010165C - VTABLE_00101724): does nothing
    (`bx lr`, 0x00106fac). In the other classes with these relative vtables slot 1 is the update: the
    enemies' enemy_update(enemy, now, elapsed), called each frame by combat_region_update, and the
-   hitspheres' FUN_00121c6c (VTABLE_00101650), so the UI elements share that base layout (slot 0 the
+   hitspheres' hitsphere_update (VTABLE_00101650), so the UI elements share that base layout (slot 0 the
    destructor, slot 1 the update) and keep the empty update. Nothing in kh.mod calls a UI element's
    slot 1 (checked in the binary: the only calls through +0x04 are on enemies, in combat_region_update
    and boss_combat_region_update), so the parameters are what an update gets. Ghidra has no function here (only
@@ -10953,7 +10953,7 @@ void game_extend_bounds(Game *game,ISwerveObject *node,uint32 *minimum,uint32 *m
 /* ==== 0x00113490  (file offset 0x13490)  hitsphere_get_player_point ================================== */
 /* GUESS: names. The point a boss's hitsphere aims at: the player character's position less
    PLAYER_POINT_OFFSET (0, 0.25, 0) turned by the player's heading (motion_entity_rotate_by_heading),
-   GUESS: a little in front of or behind the player. The hitsphere's update FUN_00121c6c stores it in
+   GUESS: a little in front of or behind the player. The hitsphere's update hitsphere_update stores it in
    playerPoint every frame. */
 void hitsphere_get_player_point(uint32 *point,Hitsphere *hitsphere)
 
@@ -10999,7 +10999,7 @@ void enemy_get_player_point(uint32 *point,Enemy *enemy)
 /* ==== 0x001135B8  (file offset 0x135B8)  animations_get_duration ===================================== */
 /* GUESS: name. The duration of animation `index` (Animations.durations: its controller's longest
    keyframe sequence), or 0 for a negative index or a free slot. Callers add it to the current time to
-   wait for the animation to end (enemy_swing_attack, enemy_hurt_step, FUN_00121c6c). */
+   wait for the animation to end (enemy_swing_attack, enemy_hurt_step, hitsphere_update). */
 int32 animations_get_duration(Animations *animations,int32 index)
 
 {
@@ -11791,7 +11791,7 @@ void user_parameter_get_int(AppContext *context,ISwerveObject *node,int32 id,int
    indexes of the visible markers (level_object_is_visible) in visibleMarkers (each entry first set to
    -1), takes one random float (random_floats, freed with the helper table's free) times 1000 as a whole
    number, made positive, and returns the visible marker at that number % their count (rt_sdiv). The
-   boss's hitspheres aim at the marker it returns (hitsphere_reset and FUN_00121c6c, which set their
+   boss's hitspheres aim at the marker it returns (hitsphere_reset and hitsphere_update, which set their
    +0x80). With no visible marker the count is 0 and rt_sdiv divides by 0 (rt_div0_raise: the app stops;
    GAME_BUGS.md). */
 int32 boss_combat_region_pick_marker(BossCombatRegion *region)
@@ -18849,314 +18849,240 @@ void camera_recenter_yaw(Camera *camera,int32 elapsed)
   wrap_angle((int32)entity->app->context,&camera->yaw);
 }
 
-/* ==== 0x00121C6C  (file offset 0x21C6C)  FUN_00121c6c ================================================ */
-undefined8 FUN_00121c6c(int param_1,undefined4 param_2,int param_3)
+/* ==== 0x00121C6C  (file offset 0x21C6C)  hitsphere_update ============================================ */
+/* GUESS: names. One update of a boss hitsphere (its vtable slot 1; boss_combat_region_update, for those
+   whose entity is visible; `now` and `elapsed` in ms). It takes the player's point (hitsphere_get_player_
+   point) and its entity's position; a secondary hitsphere does nothing more. The first one runs a state
+   machine (field_44) moving the boss between its region's markers (field_80 the marker): 0 idles there
+   (animations[0] looping) while field_88 counts down from field_84, turning to face the player when
+   rotToCharacter is set (direction_to, wrap_angle, motion_entity_start_turn at field_118 * 1000), and
+   reacts (hitsphere_react; field_a0 the time, aee_GetTimeMS) when it runs out or leaves when its marker is
+   hidden (animations_stop); 1 waits for its animation to end (animations_get_state 4; during
+   randomAnimation, field_9c ms after field_a0, it throws at the player, boss_combat_region_throw), then
+   either idles again (field_90 moves left) or picks the next marker (boss_combat_region_pick_marker),
+   faces it (or flips rotToCharacter with switchTargets) or plays animations[7], and goes to 4 or, waiting
+   field_94 ms with animations[8], 10; 4, 9 (5000 ms with no speed) and 10 place it at the marker
+   (boss_combat_region_place_hitsphere) and go to 2 with animations[1]; 2 turns to the marker's heading
+   once it stops moving (motion_entity_turn) and goes to 5; 5 plays animations[2] when the marker's node
+   has the tag "playArriveAnim" (node_has_tag), runs the marker's script 0x1A5C2C12
+   (app_context_run_object_script) unless it switches targets while facing the player, and goes to 6, which
+   restarts the idle (field_90 from field_8c, field_88 from field_84 plus the animation's duration) in 0; 3
+   runs its entity's script 0x397714A4 and goes to 8, which does nothing; 7 counts field_88 down and
+   returns to 0 once the animation ends. animations[1] is stopped (hitsphere_play_animation -1) when it is
+   playing in 1, 3, 4 and 5 (5 also animations[8]). The binary returns its first argument (restored with
+   the registers). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
+   same. */
+void hitsphere_update(Hitsphere *hitsphere,int32 now,int32 elapsed)
 
 {
-  char cVar1;
-  code *pcVar2;
-  uint uVar3;
-  int iVar4;
-  uint uVar5;
-  uint uVar6;
-  undefined4 uVar7;
-  int iVar8;
-  bool bVar9;
-  bool bVar10;
-  undefined1 uVar11;
-  undefined8 uVar12;
-  undefined4 local_2c;
-  uint local_28;
-  uint local_24;
-  undefined8 uVar13;
-  
-  hitsphere_get_player_point(((Hitsphere *)param_1)->playerPoint,(Hitsphere *)param_1);
-  level_object_get_position(((Hitsphere *)param_1)->position,(LevelObject *)*(int *)(param_1 + 4));
-  iVar4 = WORD_HEXADECIMAL_FFFDE350;
-  uVar6 = FLOAT_1000;
-  if (*(int *)(param_1 + 0x48) != 0) goto switchD_00021cbc_default;
-  switch(*(undefined4 *)(param_1 + 0x44)) {
+  MotionEntity *entity;
+  LevelObject *marker;
+  uint32 position[3];
+  uint32 angle;
+  uint32 heading;
+  int32 done;
+
+  hitsphere_get_player_point(hitsphere->playerPoint,hitsphere);
+  level_object_get_position(hitsphere->position,(LevelObject *)hitsphere->entity);
+  if (hitsphere->secondary != 0)
+    return;
+  entity = (MotionEntity *)hitsphere->entity;
+  switch (hitsphere->field_44) {
   case 0:
-    if (*(int *)(param_1 + 0x88) == *(int *)(param_1 + 0x84)) {
-      hitsphere_play_animation((Hitsphere *)param_1,*(int *)(param_1 + 0x5c),1);
-    }
+    if (hitsphere->field_88 == hitsphere->field_84)
+      hitsphere_play_animation(hitsphere,hitsphere->animations[0],1);
     else {
-      if (*(int *)(param_1 + 0x88) < 1) {
-        hitsphere_react((Hitsphere *)param_1);   /* r1 left as it leaves it, read below as uVar12.high */
-        pcVar2 = (code *)g_pHelperFuncs->aee_GetTimeMS;
-        uVar7 = (*pcVar2)(pcVar2,(int)uVar12.high);
-        *(undefined4 *)(param_1 + 0xa0) = uVar7;
-        *(undefined4 *)(param_1 + 0x44) = 1;
+      if (hitsphere->field_88 <= 0) {
+        hitsphere_react(hitsphere);
+        hitsphere->field_a0 = (*g_pHelperFuncs->aee_GetTimeMS)();
+        hitsphere->field_44 = 1;
       }
-      else {
-        uVar11 = *(int *)(param_1 + 0xa4) == 0;
-        if (!(bool)uVar11) {
-          uVar3 = ((Hitsphere *)param_1)->playerPoint[1];
-          uVar12.low = direction_to(((KHApp *)*(int *)(param_1 + 0x20))->context,
-                                ((Hitsphere *)param_1)->position[0],((Hitsphere *)param_1)->position[1],
-                                ((Hitsphere *)param_1)->playerPoint[0],uVar3);
-          local_24 = float_subtract(uVar12.low,*(uint *)(*(int *)(param_1 + 4) + 0x140));
-          float_compare_equal(local_24,0);
-          if (!(bool)uVar11) {
-            wrap_angle((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,(uint32 *)&local_24);
-            iVar4 = *(int *)(param_1 + 4);
-            uVar6 = float_multiply(*(uint *)(iVar4 + 0x118),uVar6);
-            motion_entity_start_turn((MotionEntity *)iVar4,local_24,uVar6);
-          }
+      else if (hitsphere->rotToCharacter != 0) {
+        angle = float_subtract(direction_to(hitsphere->app->context,hitsphere->position[0],
+                                            hitsphere->position[1],hitsphere->playerPoint[0],
+                                            hitsphere->playerPoint[1]),entity->heading);
+        if (!(float_compare_equal(angle,0),FLOAT_EQ(angle,0))) {
+          wrap_angle((int32)hitsphere->app->context,&angle);
+          motion_entity_start_turn(entity,angle,float_multiply(entity->field_118,FLOAT_1000));
         }
       }
-      iVar4 = level_object_is_visible((LevelObject *)*(int *)(*(int *)(*(int *)(param_1 + 0x24) + 0x118) +
-                                   *(int *)(param_1 + 0x80) * 4));
-      if (iVar4 == 0) {
-        *(undefined4 *)(param_1 + 0x90) = 0;
-        animations_stop((Animations *)*(int *)(*(int *)(param_1 + 0x20) + 0x9c),*(int *)(param_1 + 0x4c),1);
-        *(undefined4 *)(param_1 + 0x44) = 1;
+      if (level_object_is_visible(hitsphere->owner->markers[hitsphere->field_80]) == 0) {
+        hitsphere->field_90 = 0;
+        animations_stop(hitsphere->app->animations,hitsphere->animation,1);
+        hitsphere->field_44 = 1;
       }
     }
-    iVar4 = *(int *)(param_1 + 0x88) - param_3;
-    goto LAB_0012236c;
+    hitsphere->field_88 = hitsphere->field_88 - elapsed;
+    break;
   case 1:
-    if ((((*(int *)(param_1 + 0x4c) != -1) &&
-         ((*(int *)(param_1 + 0x4c) != *(int *)(param_1 + 0x60) ||
-          (hitsphere_play_animation((Hitsphere *)param_1,-1,0), *(int *)(param_1 + 0x4c) != -1)))) &&
-        (*(int *)(param_1 + 0x4c) != *(int *)(param_1 + 0x5c))) &&
-       (cVar1 = animations_get_state((Animations *)*(int *)(*(int *)(param_1 + 0x20) + 0x9c),*(int *)(param_1 + 0x4c)),
-       cVar1 != '\x04')) {
-      if (((0 < *(int *)(param_1 + 0xa0)) && (*(int *)(param_1 + 0x4c) == *(int *)(param_1 + 0x58)))
-         && (iVar4 = (*g_pHelperFuncs->aee_GetTimeMS)(),
-            *(int *)(param_1 + 0x9c) <= iVar4 - *(int *)(param_1 + 0xa0))) {
-        uVar3 = ((Hitsphere *)param_1)->playerPoint[2];
-        boss_combat_region_throw((BossCombatRegion *)*(int *)(param_1 + 0x24),(Hitsphere *)param_1,
-                     ((Hitsphere *)param_1)->playerPoint[0],
-                     ((Hitsphere *)param_1)->playerPoint[1],uVar3);
-        *(undefined4 *)(param_1 + 0xa0) = 0xffffffff;
-      }
-      goto switchD_00021cbc_default;
+    done = hitsphere->animation == -1;
+    if (!done && hitsphere->animation == hitsphere->animations[1]) {
+      hitsphere_play_animation(hitsphere,-1,0);
+      done = hitsphere->animation == -1;
     }
-    iVar4 = *(int *)(param_1 + 0x90) + -1;
-    *(int *)(param_1 + 0x90) = iVar4;
-    if (0 < iVar4) {
-      iVar4 = *(int *)(param_1 + 0x84);
-      goto LAB_001222f0;
-    }
-    iVar4 = boss_combat_region_pick_marker((BossCombatRegion *)*(int *)(param_1 + 0x24));
-    *(int *)(param_1 + 0x80) = iVar4;
-    level_object_get_position((uint32 *)&local_2c,(LevelObject *)*(int *)(*(int *)(*(int *)(param_1 + 0x24) + 0x118) + iVar4 * 4));
-    uVar3 = local_28;
-    uVar12.low = direction_to(((KHApp *)*(int *)(param_1 + 0x20))->context,
-                          ((Hitsphere *)param_1)->position[0],((Hitsphere *)param_1)->position[1],local_2c,
-                          local_28);
-    if (*(int *)(param_1 + 0x78) == -1) {
-      uVar11 = *(int *)(param_1 + 0xb0) == 0;
-      if ((bool)uVar11) {
-        float_compare_equal(uVar12.low,0);
-        if (!(bool)uVar11) {
-          float_compare_equal(**(uint **)(*(int *)(param_1 + 4) + 0x110),0);
-        }
-        if (!(bool)uVar11) {
-          uVar11 = *(int *)(param_1 + 0xa4) == 0;
-        }
-        if (!(bool)uVar11) {
-          uVar3 = float_subtract(uVar12.low,*(uint *)(*(int *)(param_1 + 4) + 0x140));
-          wrap_angle((undefined4)((KHApp *)*(int *)(param_1 + 0x20))->context,&uVar3);
-          iVar4 = *(int *)(param_1 + 4);
-          uVar6 = float_multiply(*(uint *)(iVar4 + 0x118),uVar6);
-          motion_entity_start_turn((MotionEntity *)iVar4,uVar3,uVar6);
-        }
+    if (!done)
+      done = hitsphere->animation == hitsphere->animations[0] ||
+             animations_get_state(hitsphere->app->animations,hitsphere->animation) == 4;
+    if (!done) {
+      if (hitsphere->field_a0 > 0 && hitsphere->animation == hitsphere->randomAnimation &&
+          (int32)(*g_pHelperFuncs->aee_GetTimeMS)() - hitsphere->field_a0 >= hitsphere->field_9c) {
+        boss_combat_region_throw(hitsphere->owner,hitsphere,hitsphere->playerPoint[0],
+                                 hitsphere->playerPoint[1],hitsphere->playerPoint[2]);
+        hitsphere->field_a0 = -1;
       }
-      else {
-        iVar4 = 1 - *(uint *)(param_1 + 0xa4);
-        if (1 < *(uint *)(param_1 + 0xa4)) {
-          iVar4 = 0;
-        }
-        *(int *)(param_1 + 0xa4) = iVar4;
-      }
+      break;
     }
+    hitsphere->field_90 = hitsphere->field_90 - 1;
+    if (hitsphere->field_90 > 0) {
+      hitsphere->field_88 = hitsphere->field_84;
+      hitsphere->field_44 = 0;
+      break;
+    }
+    hitsphere->field_80 = boss_combat_region_pick_marker(hitsphere->owner);
+    level_object_get_position(position,hitsphere->owner->markers[hitsphere->field_80]);
+    heading = direction_to(hitsphere->app->context,hitsphere->position[0],hitsphere->position[1],
+                           position[0],position[1]);
+    if (hitsphere->animations[7] != -1) {
+      animations_set_speed(hitsphere->app->animations,hitsphere->animations[7],0x3f800000);   /* 1.0f */
+      hitsphere_play_animation(hitsphere,hitsphere->animations[7],0);
+    }
+    else if (hitsphere->switchTargets != 0)
+      hitsphere->rotToCharacter =
+          (uint32)hitsphere->rotToCharacter <= 1 ? 1 - hitsphere->rotToCharacter : 0;
+    else if (!(float_compare_equal(heading,0),FLOAT_EQ(heading,0)) &&
+             !(float_compare_equal(*entity->speeds,0),FLOAT_EQ(*entity->speeds,0)) &&
+             hitsphere->rotToCharacter != 0) {
+      angle = float_subtract(heading,entity->heading);
+      wrap_angle((int32)hitsphere->app->context,&angle);
+      motion_entity_start_turn(entity,angle,float_multiply(entity->field_118,FLOAT_1000));
+    }
+    if (hitsphere->field_94 <= 0)
+      hitsphere->field_44 = 4;
     else {
-      animations_set_speed((Animations *)*(int *)(*(int *)(param_1 + 0x20) + 0x9c),*(int *)(param_1 + 0x78),0x3f800000);
-      hitsphere_play_animation((Hitsphere *)param_1,*(int *)(param_1 + 0x78),0);
-    }
-    if (*(int *)(param_1 + 0x94) < 1) {
-      uVar7 = 4;
-    }
-    else {
-      *(int *)(param_1 + 0x98) = *(int *)(param_1 + 0x94);
-      hitsphere_play_animation((Hitsphere *)param_1,*(int *)(param_1 + 0x7c),1);
-      uVar7 = 10;
+      hitsphere->field_98 = hitsphere->field_94;
+      hitsphere_play_animation(hitsphere,hitsphere->animations[8],1);
+      hitsphere->field_44 = 10;
     }
     break;
   case 2:
-    iVar8 = *(int *)(param_1 + 4);
-    iVar4 = *(int *)(*(int *)(*(int *)(param_1 + 0x24) + 0x118) + *(int *)(param_1 + 0x80) * 4);
-    if (*(int *)(iVar8 + 0x150) != 0) {
-      iVar4 = level_object_is_visible((LevelObject *)iVar4);
-      if (iVar4 == 0) {
-        *(undefined4 *)(param_1 + 0x44) = 1;
-      }
-      goto switchD_00021cbc_default;
+    marker = hitsphere->owner->markers[hitsphere->field_80];
+    if (entity->moving != 0) {
+      if (level_object_is_visible(marker) == 0)
+        hitsphere->field_44 = 1;
+      break;
     }
-    uVar5 = float_subtract(*(uint *)(iVar4 + 0x140),*(uint *)(iVar8 + 0x140));
-    bVar10 = *(int *)(param_1 + 0xa4) == 0;
-    if (bVar10) {
-      float_compare_equal(**(uint **)(iVar8 + 0x110),0);
-      bVar9 = false;
-      if (bVar10) {
-        bVar9 = *(int *)(param_1 + 0xb0) == 0;
-      }
-      if (bVar9) {
-        motion_entity_turn((MotionEntity *)*(int *)(param_1 + 4),uVar5);
-      }
-      else {
-        iVar4 = *(int *)(param_1 + 4);
-        uVar6 = float_multiply(*(uint *)(iVar4 + 0x118),uVar6);
-        motion_entity_start_turn((MotionEntity *)iVar4,uVar5,uVar6);
-      }
+    angle = float_subtract(((MotionEntity *)marker)->heading,entity->heading);
+    if (hitsphere->rotToCharacter == 0) {
+      if ((float_compare_equal(*entity->speeds,0),FLOAT_EQ(*entity->speeds,0)) &&
+          hitsphere->switchTargets == 0)
+        motion_entity_turn(entity,angle);
+      else
+        motion_entity_start_turn(entity,angle,float_multiply(entity->field_118,FLOAT_1000));
     }
-    if (*(int *)(param_1 + 0x78) != -1) {
-      motion_entity_turn((MotionEntity *)*(int *)(param_1 + 4),uVar5);
-      animations_set_speed((Animations *)*(int *)(*(int *)(param_1 + 0x20) + 0x9c),*(int *)(param_1 + 0x78),FLOAT_MINUS_1);
-      hitsphere_play_animation((Hitsphere *)param_1,*(int *)(param_1 + 0x78),0);
+    if (hitsphere->animations[7] != -1) {
+      motion_entity_turn(entity,angle);
+      animations_set_speed(hitsphere->app->animations,hitsphere->animations[7],FLOAT_MINUS_1);
+      hitsphere_play_animation(hitsphere,hitsphere->animations[7],0);
     }
-    uVar7 = 5;
+    hitsphere->field_44 = 5;
     break;
   case 3:
-    if ((*(int *)(param_1 + 0x4c) != -1) &&
-       (((*(int *)(param_1 + 0x4c) != *(int *)(param_1 + 0x60) ||
-         (hitsphere_play_animation((Hitsphere *)param_1,-1,0), *(int *)(param_1 + 0x4c) != -1)) &&
-        (cVar1 = animations_get_state((Animations *)*(int *)(*(int *)(param_1 + 0x20) + 0x9c),*(int *)(param_1 + 0x4c)),
-        cVar1 != '\x04')))) goto switchD_00021cbc_default;
-    app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x20))->context,
-                 *(undefined4 *)(*(int *)(param_1 + 4) + 0xc),WORD_HEXADECIMAL_397714A4);
-    uVar7 = 8;
+    done = hitsphere->animation == -1;
+    if (!done && hitsphere->animation == hitsphere->animations[1]) {
+      hitsphere_play_animation(hitsphere,-1,0);
+      done = hitsphere->animation == -1;
+    }
+    if (!done && animations_get_state(hitsphere->app->animations,hitsphere->animation) != 4)
+      break;
+    app_context_run_object_script(hitsphere->app->context,((LevelObject *)entity)->nameId,
+                                  WORD_HEXADECIMAL_397714A4);
+    hitsphere->field_44 = 8;
     break;
   case 4:
-    if ((*(int *)(param_1 + 0x4c) != -1) && (*(int *)(param_1 + 0x4c) == *(int *)(param_1 + 0x60)))
-    {
-      hitsphere_play_animation((Hitsphere *)param_1,-1,0);
+    if (hitsphere->animation != -1 && hitsphere->animation == hitsphere->animations[1])
+      hitsphere_play_animation(hitsphere,-1,0);
+    if (entity->turning != 0)
+      break;
+    if (hitsphere->animation != -1 && hitsphere->animation != hitsphere->animations[0] &&
+        animations_get_state(hitsphere->app->animations,hitsphere->animation) != 4)
+      break;
+    if ((float_compare_equal(*entity->speeds,0),FLOAT_EQ(*entity->speeds,0))) {
+      boss_combat_region_place_hitsphere(hitsphere->owner,hitsphere,hitsphere->field_80);
+      hitsphere->field_b4 = INTEGER_5000;
+      hitsphere->field_44 = 9;
+      break;
     }
-    if (*(int *)(*(int *)(param_1 + 4) + 0x154) != 0) goto switchD_00021cbc_default;
-    iVar8 = *(int *)(param_1 + 0x4c);
-    bVar10 = iVar8 == -1;
-    iVar4 = 0;
-    if (!bVar10) {
-      iVar4 = *(int *)(param_1 + 0x5c);
-    }
-    bVar9 = bVar10 || iVar8 == iVar4;
-    if (!bVar10 && iVar8 != iVar4) {
-      cVar1 = animations_get_state((Animations *)*(int *)(*(int *)(param_1 + 0x20) + 0x9c),iVar8);
-      bVar9 = cVar1 == '\x04';
-      if (!bVar9) goto switchD_00021cbc_default;
-    }
-    float_compare_equal(**(uint **)(*(int *)(param_1 + 4) + 0x110),0);
-    if (!bVar9) {
-      boss_combat_region_place_hitsphere((BossCombatRegion *)*(int *)(param_1 + 0x24),
-                                         (Hitsphere *)param_1,*(int *)(param_1 + 0x80));
-      iVar4 = *(int *)(param_1 + 0x60);
-      goto joined_r0x00122038;
-    }
-    boss_combat_region_place_hitsphere((BossCombatRegion *)*(int *)(param_1 + 0x24),
-                                       (Hitsphere *)param_1,*(int *)(param_1 + 0x80));
-    *(undefined4 *)(param_1 + 0xb4) = INTEGER_5000;
-    uVar7 = 9;
+    boss_combat_region_place_hitsphere(hitsphere->owner,hitsphere,hitsphere->field_80);
+    if (hitsphere->animations[1] != -1)
+      hitsphere_play_animation(hitsphere,hitsphere->animations[1],1);
+    hitsphere->field_44 = 2;
     break;
   case 5:
-    iVar4 = *(int *)(param_1 + 0x4c);
-    if (iVar4 != -1) {
-      iVar8 = *(int *)(param_1 + 0x60);
-      bVar10 = iVar4 != iVar8;
-      if (bVar10) {
-        iVar8 = *(int *)(param_1 + 0x7c);
-      }
-      if (!bVar10 || iVar4 == iVar8) {
-        hitsphere_play_animation((Hitsphere *)param_1,-1,0);
-      }
+    if (hitsphere->animation != -1 &&
+        (hitsphere->animation == hitsphere->animations[1] ||
+         hitsphere->animation == hitsphere->animations[8]))
+      hitsphere_play_animation(hitsphere,-1,0);
+    if (entity->turning != 0)
+      break;
+    if (hitsphere->animation != -1 &&
+        animations_get_state(hitsphere->app->animations,hitsphere->animation) != 4)
+      break;
+    marker = hitsphere->owner->markers[hitsphere->field_80];
+    if (node_has_tag(hitsphere->app->context,(ISwerveObject *)marker->node,STRING_PLAYARRIVEANIM) != 0)
+      hitsphere_play_animation(hitsphere,hitsphere->animations[2],0);
+    if (hitsphere->switchTargets == 0 || hitsphere->rotToCharacter == 0) {
+      marker = hitsphere->owner->markers[hitsphere->field_80];
+      app_context_run_object_script(hitsphere->app->context,marker->nameId,WORD_HEXADECIMAL_1A5C2C12);
     }
-    if ((*(int *)(*(int *)(param_1 + 4) + 0x154) != 0) ||
-       ((*(int *)(param_1 + 0x4c) != -1 &&
-        (cVar1 = animations_get_state((Animations *)*(int *)(*(int *)(param_1 + 0x20) + 0x9c),*(int *)(param_1 + 0x4c)),
-        cVar1 != '\x04')))) goto switchD_00021cbc_default;
-    uVar12 = node_has_tag(((KHApp *)*(int *)(param_1 + 0x20))->context,
-                          (ISwerveObject *)*(int *)(*(int *)(*(int *)(*(int *)(param_1 + 0x24) + 0x118) +
-                                           *(int *)(param_1 + 0x80) * 4) + 8),
-                          STRING_PLAYARRIVEANIM);
-    if ((int)uVar12.low != 0) {
-      hitsphere_play_animation((Hitsphere *)param_1,*(int *)(param_1 + 100),0);
-    }
-    bVar10 = *(int *)(param_1 + 0xb0) != 0;
-    iVar4 = 0;
-    if (bVar10) {
-      iVar4 = *(int *)(param_1 + 0xa4);
-    }
-    if (!bVar10 || iVar4 == 0) {
-      app_context_run_object_script(((KHApp *)*(int *)(param_1 + 0x20))->context,
-                   *(undefined4 *)
-                    (*(int *)(*(int *)(*(int *)(param_1 + 0x24) + 0x118) +
-                             *(int *)(param_1 + 0x80) * 4) + 0xc),WORD_HEXADECIMAL_1A5C2C12);
-    }
-    uVar7 = 6;
+    hitsphere->field_44 = 6;
     break;
   case 6:
-    *(undefined4 *)(param_1 + 0x90) = *(undefined4 *)(param_1 + 0x8c);
-    *(undefined4 *)(param_1 + 0x88) = *(undefined4 *)(param_1 + 0x84);
-    if ((*(int *)(param_1 + 0x4c) != -1) &&
-       (cVar1 = animations_get_state((Animations *)*(int *)(*(int *)(param_1 + 0x20) + 0x9c),*(int *)(param_1 + 0x4c)),
-       cVar1 != '\x04')) {
-      iVar4 = animations_get_duration((Animations *)*(int *)(*(int *)(param_1 + 0x20) + 0x9c),*(int *)(param_1 + 0x4c));
-      iVar4 = iVar4 + *(int *)(param_1 + 0x88);
-LAB_001222f0:
-      *(int *)(param_1 + 0x88) = iVar4;
-    }
-    *(undefined4 *)(param_1 + 0x44) = 0;
-    goto switchD_00021cbc_default;
+    hitsphere->field_90 = hitsphere->field_8c;
+    hitsphere->field_88 = hitsphere->field_84;
+    if (hitsphere->animation != -1 &&
+        animations_get_state(hitsphere->app->animations,hitsphere->animation) != 4)
+      hitsphere->field_88 =
+          animations_get_duration(hitsphere->app->animations,hitsphere->animation) + hitsphere->field_88;
+    hitsphere->field_44 = 0;
+    break;
   case 7:
-    *(int *)(param_1 + 0x88) = *(int *)(param_1 + 0x88) - param_3;
-    if ((*(int *)(param_1 + 0x4c) != -1) &&
-       (cVar1 = animations_get_state((Animations *)*(int *)(*(int *)(param_1 + 0x20) + 0x9c),*(int *)(param_1 + 0x4c)),
-       cVar1 != '\x04')) goto switchD_00021cbc_default;
-    *(undefined4 *)(param_1 + 0x44) = 0;
-    hitsphere_play_animation((Hitsphere *)param_1,*(int *)(param_1 + 0x5c),1);
-    uVar11 = *(int *)(param_1 + 0xb0) == 0;
-    if ((bool)uVar11) {
-      float_compare_equal(**(uint **)(*(int *)(param_1 + 4) + 0x110),0);
+    hitsphere->field_88 = hitsphere->field_88 - elapsed;
+    if (hitsphere->animation != -1 &&
+        animations_get_state(hitsphere->app->animations,hitsphere->animation) != 4)
+      break;
+    hitsphere->field_44 = 0;
+    hitsphere_play_animation(hitsphere,hitsphere->animations[0],1);
+    if (hitsphere->switchTargets == 0 &&
+        (float_compare_equal(*entity->speeds,0),FLOAT_EQ(*entity->speeds,0))) {
+      hitsphere->field_90 = hitsphere->field_90 - 1;
+      hitsphere->field_88 = hitsphere->field_84;
     }
-    if (!(bool)uVar11) goto switchD_00021cbc_default;
-    *(int *)(param_1 + 0x90) = *(int *)(param_1 + 0x90) + -1;
-    iVar4 = *(int *)(param_1 + 0x84);
-LAB_0012236c:
-    *(int *)(param_1 + 0x88) = iVar4;
-    goto switchD_00021cbc_default;
-  case 8:
-    goto switchD_00021cbc_default;
+    break;
   case 9:
-    if ((*(int *)(param_1 + 0xb4) < 1) ||
-       (iVar4 = *(int *)(param_1 + 0xb4) - param_3, *(int *)(param_1 + 0xb4) = iVar4, -1 < iVar4)) {
-      if (*(int *)(param_1 + 0xb4) != 0) goto switchD_00021cbc_default;
+    if (hitsphere->field_b4 > 0) {
+      hitsphere->field_b4 = hitsphere->field_b4 - elapsed;
+      if (hitsphere->field_b4 < 0)
+        hitsphere->field_b4 = 0;
     }
-    else {
-      *(undefined4 *)(param_1 + 0xb4) = 0;
-    }
-    boss_combat_region_place_hitsphere((BossCombatRegion *)*(int *)(param_1 + 0x24),
-                                       (Hitsphere *)param_1,-1);
-    iVar4 = *(int *)(param_1 + 0x60);
-    goto joined_r0x00122038;
+    if (hitsphere->field_b4 != 0)
+      break;
+    boss_combat_region_place_hitsphere(hitsphere->owner,hitsphere,-1);
+    if (hitsphere->animations[1] != -1)
+      hitsphere_play_animation(hitsphere,hitsphere->animations[1],1);
+    hitsphere->field_44 = 2;
+    break;
   case 10:
-    if ((*(int *)(*(int *)(param_1 + 4) + 0x154) != 0) ||
-       (iVar4 = *(int *)(param_1 + 0x98) - param_3, *(int *)(param_1 + 0x98) = iVar4, 0 < iVar4))
-    goto switchD_00021cbc_default;
-    boss_combat_region_place_hitsphere((BossCombatRegion *)*(int *)(param_1 + 0x24),
-                                       (Hitsphere *)param_1,*(int *)(param_1 + 0x80));
-    iVar4 = *(int *)(param_1 + 0x60);
-joined_r0x00122038:
-    if (iVar4 != -1) {
-      hitsphere_play_animation((Hitsphere *)param_1,iVar4,1);
-    }
-    *(undefined4 *)(param_1 + 0x44) = 2;
-  default:
-    goto switchD_00021cbc_default;
+    if (entity->turning != 0)
+      break;
+    hitsphere->field_98 = hitsphere->field_98 - elapsed;
+    if (hitsphere->field_98 > 0)
+      break;
+    boss_combat_region_place_hitsphere(hitsphere->owner,hitsphere,hitsphere->field_80);
+    if (hitsphere->animations[1] != -1)
+      hitsphere_play_animation(hitsphere,hitsphere->animations[1],1);
+    hitsphere->field_44 = 2;
+    break;
   }
-  *(undefined4 *)(param_1 + 0x44) = uVar7;
-switchD_00021cbc_default:
-  return MAKE_WORDS(uVar13,local_2c,uVar3);
 }
 
 /* ==== 0x00122450  (file offset 0x22450)  game_update_objects ========================================= */
@@ -20127,7 +20053,7 @@ void animations_update(Animations *animations,int32 worldTime,int32 elapsed,int3
    field_130 set, each hitsphere is reset (vtable slot 0, hitsphere_reset) and the HUD's target gauge shown
    with the first hitsphere's field_14 as health and maximum, then field_130 is cleared. While it is
    active: each hitsphere whose entity is visible (level_object_is_visible) is updated (vtable +4,
-   FUN_00121c6c), then the player character's target (Character.targets[0]) becomes the nearest visible
+   hitsphere_update), then the player character's target (Character.targets[0]) becomes the nearest visible
    targetable entity (LevelObject.scriptsEnabled set) within its hitsphere's radius (vector_length3 from
    the character's position), or the extra entity when nearer and within 3.0; none found clears it; then
    its item drops are updated (item_drops_update). The vtable slots hold self-relative offsets. Verified

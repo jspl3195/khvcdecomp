@@ -761,7 +761,7 @@ void game_update_carried_player(Game *game,int32 now,int32 elapsed);   /* 0x0012
 void camera_pitch_over_ground(Camera *camera,uint32 *point,int32 elapsed);   /* 0x00121780 GUESS: names */
 void collision_shape_update_bounds(CollisionShape *shape);   /* 0x00121AB0 GUESS: name, see kh_mod.c */
 void camera_recenter_yaw(Camera *camera,int32 elapsed);   /* 0x00121B98 GUESS: name, see kh_mod.c */
-undefined8 FUN_00121c6c(int param_1,undefined4 param_2,int param_3);
+void hitsphere_update(Hitsphere *hitsphere,int32 now,int32 elapsed);   /* 0x00121C6C GUESS: name, see kh_mod.c */
 void game_update_objects(int param_1,byte *param_2,int param_3);   /* 0x00122450 GUESS: name, see kh_mod.c */
 void item_drops_update(ItemDrops *drops,int32 now,int32 elapsed);   /* 0x001226E8 GUESS: name, see kh_mod.c */
 int32 script_sequence_update(ScriptSequence *sequence,int32 now,int32 elapsed);   /* 0x0012289C GUESS: name, see kh_mod.c */
@@ -2008,7 +2008,7 @@ static const uint32 SIGNAL_MESSAGE_TABLE[81] = {   /* 0x00128104 */
 static code *const VTABLE_00101650[3] = {   /* 0x00101650; in kh.mod each entry is the method's offset from
                                                 the table */
   (code *)hitsphere_reset,
-  (code *)FUN_00121c6c,
+  (code *)hitsphere_update,
   (code *)hitsphere_take_hit
 };
 static code *const VTABLE_0010165C[9] = {   /* 0x0010165C; in kh.mod each entry is the method's offset from

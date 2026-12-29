@@ -1614,7 +1614,7 @@ struct BossCombatRegion;
 /* The hitsphere class's vtable (VTABLE_00101650 in kh_mod.h; GUESS: names). */
 typedef struct HitsphereVtbl {
     void   (*reset)(void *self); /* +0x00 slot 0, hitsphere_reset: reads its parameters from the node */
-    void   (*update)(void *self,int32 now,int32 elapsed);                 /* +0x04 slot 1, FUN_00121c6c */
+    void   (*update)(void *self,int32 now,int32 elapsed);             /* +0x04 slot 1, hitsphere_update */
     void   (*takeHit)(void *self,uint32 damage,uint32 x,uint32 y,uint32 z,int32 playerState);
                                                                           /* +0x08 slot 2, hitsphere_take_hit */
 } HitsphereVtbl;
@@ -1654,7 +1654,8 @@ typedef struct Hitsphere {
     int32    field_84;              /* +0x84 user parameter 0x3F01176F (hitsphere_reset), 0 by default */
     int32    field_88;              /* +0x88 the first hitsphere's field_84, copied at its reset */
     int32    field_8c;              /* +0x8c user parameter 0x3D388F5A */
-    uint8  unknown_90[0x04];
+    int32    field_90;              /* +0x90 GUESS: the idles left before it moves on (hitsphere_update):
+                                     field_8c at each idle's start */
     int32    field_94;              /* +0x94 user parameter 0x01337FE6, -1 by default */
     int32    field_98;              /* +0x98 0 at reset */
     int32    field_9c;              /* +0x9c user parameter 0x2345879A, -1 by default */
