@@ -10,10 +10,10 @@ This work was possible thanks to [khvcemu](https://github.com/khrecast/khvcemu).
 
 | File | What it is |
 |---|---|
-| `kh_mod.c`, `kh_mod.h` | kh.mod, the game applet: 455 functions, with globals and prototypes |
+| `kh_mod.c`, `kh_mod.h` | kh.mod, the game applet: 476 functions, with globals and prototypes |
 | `kh_types.h` | the game's structures (application, characters, enemies, levels, ...) |
 | `common.h` | the types and macros both modules' headers share: Ghidra's type names, the 64-bit word types and their macros |
-| `swv21brew.c`, `swv21brew.h` | swv21brew.mod, the Swerve 3D engine 2.1 the game loads: 1307 functions |
+| `swv21brew.c`, `swv21brew.h` | swv21brew.mod, the Swerve 3D engine 2.1 the game loads: 1551 functions |
 | `swv_types.h` | Swerve types and class IDs |
 | `brew_types.h` | the BREW interfaces both modules use (IShell, IDisplay, the helper table, ...) |
 

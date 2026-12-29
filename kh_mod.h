@@ -385,10 +385,10 @@ int32 hud_show_loading(Hud *hud,uint32 color);   /* 0x001056D0 GUESS: name, see 
 int32 ui_element_set_key_target(UIElement *element,int32 keyCode,UIElement *target);   /* 0x001056EC GUESS: name, see kh_mod.c */
 void key_picker_restore_original(UIElement *picker);   /* 0x001056F4 GUESS: name */
 void web_request_parse_reply(WebRequest *caller,WebRequest *request);   /* 0x00105734 GUESS: name, see kh_mod.c */
-void FUN_00105c5c(int param_1);
+void hud_destroy(Hud *hud);   /* 0x00105C5C GUESS: name, see kh_mod.c */
 void text_line_destroy(TextLine *line);   /* 0x00105D48 GUESS: name, see kh_mod.c */
-void FUN_00105d7c(int param_1);
-void FUN_00105dc8(int param_1);
+void menu_item_destroy(UIElement *item);   /* 0x00105D7C GUESS: name, see kh_mod.c */
+void screen_destroy(Screen *screen);   /* 0x00105DC8 GUESS: name, see kh_mod.c */
 void web_request_read(WebRequest *request);   /* 0x00105E44 GUESS: name, see kh_mod.c */
 void web_request_download(WebRequest *request,char *fileName,int32 position,char *userId,int32 time);   /* 0x00106130 GUESS: name, see kh_mod.c */
 void web_request_cancel(WebRequest *request,WebRequest *pending);   /* 0x00106354 GUESS: name, see kh_mod.c */
@@ -2015,7 +2015,7 @@ static code *const VTABLE_00101650[3] = {   /* 0x00101650; in kh.mod each entry 
 };
 static code *const VTABLE_0010165C[9] = {   /* 0x0010165C; in kh.mod each entry is the method's offset from
                                                 the table */
-  (code *)FUN_00105c5c,
+  (code *)hud_destroy,
   (code *)ui_element_update_nothing,
   (code *)FUN_00108414,
   (code *)ui_element_draw_over_children_nothing,
@@ -2060,7 +2060,7 @@ static code *const VTABLE_001016C0[8] = {   /* 0x001016C0; in kh.mod each entry 
 };
 static code *const VTABLE_001016E0[8] = {   /* 0x001016E0; in kh.mod each entry is the method's offset from
                                                 the table */
-  (code *)FUN_00105d7c,
+  (code *)menu_item_destroy,
   (code *)ui_element_update_nothing,
   (code *)ui_element_handle_key,
   (code *)menu_item_draw_over_children,
@@ -2071,7 +2071,7 @@ static code *const VTABLE_001016E0[8] = {   /* 0x001016E0; in kh.mod each entry 
 };
 static code *const VTABLE_00101700[9] = {   /* 0x00101700; in kh.mod each entry is the method's offset from
                                                 the table */
-  (code *)FUN_00105dc8,
+  (code *)screen_destroy,
   (code *)ui_element_update_nothing,
   (code *)screen_handle_key_nothing,
   (code *)ui_element_draw_over_children_nothing,

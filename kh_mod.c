@@ -3003,21 +3003,19 @@ void web_request_parse_reply(WebRequest *caller,WebRequest *request)
 }
 
 
-/* ==== 0x00105C5C  (file offset 0x05C5C)  FUN_00105c5c ================================================ */
-void FUN_00105c5c(int param_1)
+/* ==== 0x00105C5C  (file offset 0x05C5C)  hud_destroy ================================================= */
+/* GUESS: name. The HUD's destructor (vtable slot 0 of VTABLE_0010165C): releases the player's and the
+   target's gauge icons and ends with the screen's destructor (the binary's tail jump at 0x00105c94).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of
+   its round, the same. */
+void hud_destroy(Hud *hud)
 
 {
-  
-  if (*(int **)(param_1 + 0xd4) != (int *)0x0) {
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((IImage *)*(int **)(param_1 + 0xd4))->pvt->Release)((IImage *)*(int **)(param_1 + 0xd4));
-  }
-  if (*(int **)(param_1 + 0xd8) != (int *)0x0) {
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((IImage *)*(int **)(param_1 + 0xd8))->pvt->Release)((IImage *)*(int **)(param_1 + 0xd8));
-  }
-  FUN_00105dc8(param_1);
-  return;
+  if (hud->playerIcon != (IImage *)0x0)
+    (*hud->playerIcon->pvt->Release)(hud->playerIcon);
+  if (hud->targetIcon != (IImage *)0x0)
+    (*hud->targetIcon->pvt->Release)(hud->targetIcon);
+  screen_destroy((Screen *)hud);
 }
 
 /* ==== 0x00105C98  (file offset 0x05C98)  text_box_destroy ============================================ */
@@ -3063,63 +3061,40 @@ void text_line_destroy(TextLine *line)
 }
 
 
-/* ==== 0x00105D7C  (file offset 0x05D7C)  FUN_00105d7c ================================================ */
-void FUN_00105d7c(int param_1)
+/* ==== 0x00105D7C  (file offset 0x05D7C)  menu_item_destroy =========================================== */
+/* GUESS: name. The menu item's destructor (vtable slot 0 of VTABLE_001016E0): destroys its key map,
+   releases its BREW control and its picture, and ends with the base destructor (the binary's tail jump at
+   0x00105dc4; Ghidra had run on into ui_element_destroy's code). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+void menu_item_destroy(UIElement *item)
 
 {
-  int *p;
-  int iVar1;
-  
-  if (*(int *)(param_1 + 0x60) != 0) {
-    list_destroy(*(UIList **)(param_1 + 0x60),1);
-  }
-  if (*(int **)(param_1 + 0x50) != (int *)0x0) {
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((ITextCtl *)*(int **)(param_1 + 0x50))->pvt->Release)((ITextCtl *)*(int **)(param_1 + 0x50));
-  }
-  if (*(int **)(param_1 + 0x6c) != (int *)0x0) {
-    /* Ghidra had dropped the receiver; restored from the disassembly (r0) */
-    (*((IImage *)*(int **)(param_1 + 0x6c))->pvt->Release)((IImage *)*(int **)(param_1 + 0x6c));
-  }
-  iVar1 = 0;
-  while (p = (int *)list_get_entry(*(undefined4 *)(param_1 + 0x24),iVar1), p != (int *)0x0) {
-    (*(*(const UIElementVtbl **)p)->destroy)(p);
-    helper_free(p);
-    iVar1 = iVar1 + 1;
-  }
-  if (*(int *)(param_1 + 0x24) != 0) {
-    list_destroy(*(UIList **)(param_1 + 0x24),1);
-  }
-  helper_free(*(undefined4 *)(param_1 + 8));
-  return;
+  if (item->keyMap != (UIList *)0x0)
+    list_destroy(item->keyMap,1);
+  if (item->listener != (ITextCtl *)0x0)
+    (*item->listener->pvt->Release)(item->listener);
+  if (item->image != (IImage *)0x0)
+    (*item->image->pvt->Release)(item->image);
+  ui_element_destroy(item);
 }
 
-/* ==== 0x00105DC8  (file offset 0x05DC8)  FUN_00105dc8 ================================================ */
-void FUN_00105dc8(int param_1)
+/* ==== 0x00105DC8  (file offset 0x05DC8)  screen_destroy ============================================== */
+/* GUESS: name. The plain screen's destructor (vtable slot 0 of VTABLE_00101700; the HUD's ends with it):
+   frees its soft key entries and ends with the base destructor (the binary's tail jump at 0x00105de0;
+   Ghidra had run on into ui_element_destroy's code). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases with the others of its round, the same. */
+void screen_destroy(Screen *screen)
 
 {
-  int *p;
-  int iVar1;
-  
-  helper_free(*(void **)(param_1 + 0x34));
-  iVar1 = 0;
-  while (p = (int *)list_get_entry(*(undefined4 *)(param_1 + 0x24),iVar1), p != (int *)0x0) {
-    (*(*(const UIElementVtbl **)p)->destroy)(p);
-    helper_free(p);
-    iVar1 = iVar1 + 1;
-  }
-  if (*(int *)(param_1 + 0x24) != 0) {
-    list_destroy(*(UIList **)(param_1 + 0x24),1);
-  }
-  helper_free(*(undefined4 *)(param_1 + 8));
-  return;
+  helper_free(screen->softKeys);
+  ui_element_destroy((UIElement *)screen);
 }
 
 /* ==== 0x00105DE4  (file offset 0x05DE4)  ui_element_destroy ========================================== */
 /* GUESS: name. The destructor (vtable slot 0) of the base UI element (VTABLE_00101724), which every other
    class's destructor ends with: destroys and frees each child (their own slot 0), frees the child list
    (list_destroy) and the rectangle; the element itself is freed by whoever destroys it. Ghidra has no
-   function here (only reached through the vtable and as the tail of FUN_00105dc8 / text_box_destroy);
+   function here (only reached through the vtable and as the tail of screen_destroy / text_box_destroy);
    written from its disassembly (0x00105de4 - 0x00105e40). */
 void ui_element_destroy(UIElement *element)
 
@@ -5171,9 +5146,9 @@ void text_box_set_tail(TextBox *box,int32 x,int32 y)
    LoadResObject with resource 0 and class 0, how ISHELL_LoadImage(pIShell, "file.png") reaches the shell
    (the whole file is the image), with the applet's IShell (the element's screen stack's applet). The image
    is kept at +0x6c; the item's draw method menu_item_draw draws it centred in the item and its destructor
-   FUN_00105d7c releases it. A missing file leaves 0. Used by the menu handler FUN_00101ad8 for a level's
-   splash picture ("ro_<name>_splash.png") and the Jiminy icon. Returns the image (r0 as kh.mod leaves it);
-   Ghidra had declared it void. */
+   menu_item_destroy releases it. A missing file leaves 0. Used by the menu handler FUN_00101ad8 for a
+   level's splash picture ("ro_<name>_splash.png") and the Jiminy icon. Returns the image (r0 as kh.mod
+   leaves it); Ghidra had declared it void. */
 IImage * ui_element_load_image(UIElement *element,const char *fileName)
 
 {
