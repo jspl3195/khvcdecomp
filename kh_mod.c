@@ -29,115 +29,75 @@ int32 AEEMod_Load(IShell *pIShell,AEEHelperFuncs *ph,IModule **ppMod)
 }
 
 /* ==== 0x00100028  (file offset 0x00028)  engine_memory_set_caching =================================== */
-/* WARNING: Removing unreachable block (ram,0x001000a8) */
-/* WARNING: Removing unreachable block (ram,0x001000bc) */
-/* WARNING: Removing unreachable block (ram,0x001000c4) */
-/* WARNING: Removing unreachable block (ram,0x001000c8) */
-/* WARNING: Removing unreachable block (ram,0x001000d0) */
-/* WARNING: Removing unreachable block (ram,0x001000d4) */
-/* WARNING: Removing unreachable block (ram,0x001000d8) */
-/* WARNING: Removing unreachable block (ram,0x001000dc) */
-/* WARNING: Removing unreachable block (ram,0x001000e0) */
-/* WARNING: Removing unreachable block (ram,0x001000ec) */
-/* WARNING: Removing unreachable block (ram,0x00100050) */
-/* WARNING: Removing unreachable block (ram,0x0010006c) */
-/* WARNING: Removing unreachable block (ram,0x00100080) */
-/* WARNING: Removing unreachable block (ram,0x00100074) */
-/* WARNING: Removing unreachable block (ram,0x00100090) */
-/* WARNING: Removing unreachable block (ram,0x001000f8) */
-
-/* ---- The code behind the "unreachable block" warnings above ------------------------------------
- *
- * Why this is here: the decompiler reduced this function to `return 0`, but the blocks it removed
- * are real code - privileged MMU / cache maintenance. Each block is guarded by a check of the
- * processor mode (`mrs r1, cpsr; tst r1, #0xf; beq exit`); the decompiler took the low four CPSR
- * bits to be 0, so the check always exits and everything behind it looked dead. That matches User
- * mode (0x10), which is how khvcemu runs the game, but on a phone running the applet in a privileged
- * mode these blocks execute. Below is the whole function in C, reconstructed by hand from its
- * instructions (0x00100028-0x00100100) so the removed code is not lost; the decompiled body after
- * this comment is left as Ghidra produced it.
- *
- * Caller: kh_HandleEvent calls it with (pMe->pSwerve, 1) on EVT_APP_SUSPEND and EVT_APP_RESUME.
- * GUESS: name and purpose - set the cache attributes of the Swerve engine's memory sections: mode 1
- * writes the engine's section descriptors back into the MMU table as they are, mode 2 marks them
- * cacheable and bufferable; either way the data cache is cleaned and the data TLB invalidated. In User
- * mode, as the game runs, it does nothing and returns 0. The descriptor table
- * is found from the address of the object's first vtable function (ISwerve_AddRef, inside
- * swv21brew) plus 0x1b400, i.e. a table inside the engine's image.
- *
- * The coprocessor and status-register accesses have no C equivalent; they are written as calls,
- * each with the single instruction it stands for:
- *   cpsr_read()                     mrs   rX, cpsr
- *   cp15_read_translation_base()    mrc   p15, 0, rX, c2, c0, 0
- *   cp15_read_domain_access()       mrc   p15, 0, rX, c3, c0, 0
- *   cp15_write_domain_access(v)     mcr   p15, 0, rX, c3, c0, 0
- *   cp15_dcache_test_clean_invalidate()   mrc p15, 0, pc, c7, c14, 3  (ARM926; loops until clean)
- *   cp15_invalidate_data_tlb()      mcr   p15, 0, rX, c8, c6, 0
- *
- * int32 engine_memory_set_caching(ISwerve *swerve, int32 mode)
- * {
- *   uint32 *descriptor;              // walks the engine's table of section descriptors
- *   uint32 *translationTable;        // the MMU first-level table (4096 section entries)
- *   uint32  savedDomainAccess;
- *   uint32  value;
- *   int     remaining;
- *
- *   // swerve->pvt[0] is a code address in the engine; the table is 0x1b400 bytes after it
- *   descriptor = (uint32 *)(**(uint32 **)swerve + 0x1b400);
- *
- *   if (mode == 1) {
- *     if ((cpsr_read() & 0xf) == 0)              // User mode: nothing to do
- *       return 0;
- *     translationTable  = (uint32 *)(cp15_read_translation_base() & 0xffffc000);
- *     savedDomainAccess = cp15_read_domain_access();
- *     cp15_write_domain_access(0xffffffff);      // every domain = manager (no permission checks)
- *     cp15_dcache_test_clean_invalidate();
- *     for (remaining = 10; ; ) {
- *       value = *descriptor;
- *       if (value == 0) {                        // end of the table
- *         cp15_invalidate_data_tlb();
- *         break;
- *       }
- *       translationTable[value >> 20] = value;   // write the descriptor back as it is
- *       descriptor++;
- *       if (--remaining == 0)
- *         break;                                 // after 10 entries: no TLB invalidate (as written)
- *     }
- *     cp15_write_domain_access(savedDomainAccess);
- *     return 0;
- *   }
- *
- *   if (mode == 2) {
- *     if ((cpsr_read() & 0xf) == 0)              // User mode: nothing to do
- *       return 0;
- *     translationTable  = (uint32 *)(cp15_read_translation_base() & 0xffffc000);
- *     savedDomainAccess = cp15_read_domain_access();
- *     cp15_write_domain_access(0xffffffff);
- *     cp15_dcache_test_clean_invalidate();
- *     for (remaining = 10; ; ) {
- *       value = *descriptor;
- *       if (value == 0) {
- *         cp15_invalidate_data_tlb();
- *         break;
- *       }
- *       // section descriptor (type 2) with the C (cacheable) and B (bufferable) bits set
- *       translationTable[value >> 20] = (value & ~0xfu) | 0xe;
- *       descriptor++;
- *       if (--remaining == 0)
- *         break;
- *     }
- *     cp15_write_domain_access(savedDomainAccess);
- *     return 0;
- *   }
- *
- *   return 0;                                    // any other mode
- * }
- */
-
+/* GUESS: name and purpose. Sets the cache attributes of the Swerve engine's memory sections: mode 1 writes
+   the engine's section descriptors back into the MMU first-level table as they are, mode 2 marks them
+   cacheable and bufferable (C=1, B=1); either way every domain is made manager and the data cache cleaned
+   first, the data TLB entry of the table's end invalidated when the list ends before 10 entries, and the
+   domain access restored. The descriptor list is found from the address of the object's first vtable
+   function (ISwerve_AddRef, inside swv21brew) plus 0x1b400, i.e. a table inside the engine's image; it is
+   read before the mode is checked. Any other mode, or User mode (the low four CPSR bits 0, as khvcemu runs
+   the game), does nothing. Always returns 0. Caller: kh_HandleEvent, with (pMe->pSwerve, 1) on
+   EVT_APP_SUSPEND and EVT_APP_RESUME. Ghidra reduced it to `return 0`: it took the CPSR mode bits to be 0
+   and removed the privileged code as unreachable. The status-register and cp15 instructions are written as
+   the instruction helpers of common.h (cpsr_read, cp15_*), the one exception to "no new calls": they are
+   instructions, not functions. Evidence: 0x00100028 - 0x00100100 (`ldr r0, [r0]` twice / `add r0, r0,
+   #0x1b400`, `mrs r1, apsr` / `tst r1, #0xf`, `mrc p15, #0, r1, c2, c0, #0` / `and r1, r1, r3, lsl #14`,
+   `mrc p15, #0, apsr_nzcv, c7, c14, #3` / `bne`, `mov r3, #0xa`, `strne lr, [r1, ip, lsl #2]`, `bicne lr,
+   lr, #0xf` / `orrne lr, lr, #0xe`, `mcr p15, #0, r0, c8, c6, #0`, `mcr p15, #0, r2, c3, c0, #0`).
+   Verified against the binary under emulation (unicorn, callees stubbed, the status-register and cp15
+   instructions trapped and scripted, privileged and User modes): 3,000 cases, the same. */
 int32 engine_memory_set_caching(ISwerve *swerve,int32 mode)
 
 {
-  /* swerve, mode: not in Ghidra's prototype; kh.mod reads r0, r1 at entry and its callers set them */
+  uint32 *descriptor;              /* walks the engine's list of section descriptors */
+  uint32 *translationTable;        /* the MMU first-level table (4096 section entries) */
+  uint32 savedDomainAccess;
+  uint32 value;
+  int32 remaining;
+
+  /* swerve->pvt[0] is a code address in the engine; the list is 0x1b400 bytes after it */
+  descriptor = (uint32 *)(**(uint32 **)swerve + 0x1b400);
+  if (mode == 1) {
+    if ((cpsr_read() & 0xf) == 0)                /* User mode: nothing to do */
+      return 0;
+    translationTable = (uint32 *)(cp15_read_translation_base() & 0xffffc000);
+    savedDomainAccess = cp15_read_domain_access();
+    cp15_write_domain_access(0xffffffff);        /* every domain manager (no permission checks) */
+    while (cp15_dcache_test_clean_invalidate() == 0) {
+      /* until the data cache is clean */
+    }
+    for (remaining = 10; remaining != 0; remaining--) {
+      value = *descriptor;
+      if (value == 0) {                          /* the end of the list */
+        cp15_invalidate_data_tlb((uint32)descriptor);
+        break;
+      }
+      translationTable[value >> 20] = value;     /* the descriptor back as it is */
+      descriptor++;
+    }
+    cp15_write_domain_access(savedDomainAccess);
+    return 0;
+  }
+  if (mode == 2) {
+    if ((cpsr_read() & 0xf) == 0)
+      return 0;
+    translationTable = (uint32 *)(cp15_read_translation_base() & 0xffffc000);
+    savedDomainAccess = cp15_read_domain_access();
+    cp15_write_domain_access(0xffffffff);
+    while (cp15_dcache_test_clean_invalidate() == 0) {
+      /* until the data cache is clean */
+    }
+    for (remaining = 10; remaining != 0; remaining--) {
+      value = *descriptor;
+      if (value == 0) {
+        cp15_invalidate_data_tlb((uint32)descriptor);
+        break;
+      }
+      translationTable[value >> 20] = (value & ~0xfu) | 0xe;   /* a section, C=1 and B=1 */
+      descriptor++;
+    }
+    cp15_write_domain_access(savedDomainAccess);
+  }
   return 0;
 }
 
@@ -3303,8 +3263,8 @@ void hud_draw(Hud *hud,IDisplay *display,IGraphics *graphics)
     }
     if (hud->showPlayerGauge != 0) {
       progress = hud->screen.app->progress;
-      if ((float_compare_greater(progress->health,0), *(float *)&progress->health > 0.0f) &&
-          (float_compare_less(progress->health,0x3f800000), *(float *)&progress->health < 1.0f))
+      if ((float_compare_greater(progress->health,0), FLOAT_GT(progress->health,0)) &&
+          (float_compare_less(progress->health,0x3f800000), FLOAT_LT(progress->health,0x3f800000)))
         health = 1;
       else
         health = (int32)float_to_int(progress->health);
@@ -7438,7 +7398,7 @@ int32 combat_region_all_enemies_defeated(CombatRegion *region)
 
   for (i = 0; i < region->enemyCount; i++) {
     health = (uint32)(*region->enemies[i]->vtable->getHealth)(region->enemies[i]);
-    if (float_compare_greater(health,0), *(float *)&health > 0.0f)
+    if (float_compare_greater(health,0), FLOAT_GT(health,0))
       return 0;
   }
   return 1;
@@ -7994,7 +7954,7 @@ void camera_avoid_walls(Camera *camera,uint32 *from,uint32 *to)
   if (hit[0] == 0)
     return;
   (*((const SwerveRayIntersectionVtbl *)camera->field_204->pvt)->GetDistance)(camera->field_204,&distance);
-  if (float_compare_less(distance,reach), *(float *)&distance < *(float *)&reach) {
+  if (float_compare_less(distance,reach), FLOAT_LT(distance,reach)) {
     distance = float_subtract(distance,FLOAT_1_POINT_1);
     move[0] = float_multiply(direction[0],distance);
     move[1] = float_multiply(direction[1],distance);
@@ -8658,12 +8618,12 @@ uint32 enemy_take_hit(Enemy *enemy,int32 targetNumber,uint32 damage,uint32 x,uin
   rt_div0(360);
   rt_div0(360);
   distance = planar_distance_squared_2(enemy,enemy->position[0],enemy->position[1],enemy->position[2],x,y);
-  if (!(float_compare_less(distance,0x3f800000), *(float *)&distance < 1.0f) || enemy->hitCooldownLeft > 0)
+  if (!(float_compare_less(distance,0x3f800000), FLOAT_LT(distance,0x3f800000)) || enemy->hitCooldownLeft > 0)
     return enemy->health;
   if (enemy->type == 2 || (targetNumber == 0 && enemy->field_88 >= 2005 && enemy->field_88 <= 2008) ||
       enemy->alwaysHurt != 0) {
     enemy->health = float_subtract(enemy->health,damage);
-    if (float_compare_less(enemy->health,0), *(float *)&enemy->health < 0.0f)
+    if (float_compare_less(enemy->health,0), FLOAT_LT(enemy->health,0))
       enemy->health = 0;
     enemy->app->hud->targetHealth = (int32)float_to_int(enemy->health);
     enemy->app->hud->targetMaximumHealth = (int32)float_to_int(enemy->region->enemyMaximumHealth);
@@ -8673,7 +8633,7 @@ uint32 enemy_take_hit(Enemy *enemy,int32 targetNumber,uint32 damage,uint32 x,uin
   }
   else if (enemy->number == targetNumber) {
     enemy->health = float_subtract(enemy->health,damage);
-    if (float_compare_less(enemy->health,0), *(float *)&enemy->health < 0.0f)
+    if (float_compare_less(enemy->health,0), FLOAT_LT(enemy->health,0))
       enemy->health = 0;
   }
   return enemy->health;
@@ -10561,10 +10521,10 @@ int32 enemy_fit_walk(Enemy *enemy)
   uint32 halfY = enemy->walk[1];
   uint32 y;
 
-  while (((float_compare_greater(halfX,FLOAT_0_POINT_1), *(float *)&halfX > 0.1f) ||
-          (float_compare_less(halfX,FLOAT_0_POINT_1 + 0x80000000), *(float *)&halfX < -0.1f)) &&
-         ((float_compare_greater(halfY,FLOAT_0_POINT_1), *(float *)&halfY > 0.1f) ||
-          (float_compare_less(halfY,FLOAT_0_POINT_1 + 0x80000000), *(float *)&halfY < -0.1f))) {
+  while (((float_compare_greater(halfX,FLOAT_0_POINT_1), FLOAT_GT(halfX,FLOAT_0_POINT_1)) ||
+          (float_compare_less(halfX,FLOAT_0_POINT_1 + 0x80000000), FLOAT_LT(halfX,FLOAT_0_POINT_1 + 0x80000000))) &&
+         ((float_compare_greater(halfY,FLOAT_0_POINT_1), FLOAT_GT(halfY,FLOAT_0_POINT_1)) ||
+          (float_compare_less(halfY,FLOAT_0_POINT_1 + 0x80000000), FLOAT_LT(halfY,FLOAT_0_POINT_1 + 0x80000000)))) {
     halfX = float_multiply(halfX,0x3f000000);
     halfY = float_multiply(halfY,0x3f000000);
     y = float_add(enemy->walkStart[1],enemy->walk[1]);
@@ -10580,8 +10540,8 @@ int32 enemy_fit_walk(Enemy *enemy)
   }
   enemy->walk[0] = float_subtract(enemy->walk[0],halfX);
   enemy->walk[1] = float_subtract(enemy->walk[1],halfY);
-  if ((float_compare_equal(enemy->walk[0],0), *(float *)&enemy->walk[0] == 0.0f) &&
-      (float_compare_equal(enemy->walk[1],0), *(float *)&enemy->walk[1] == 0.0f))
+  if ((float_compare_equal(enemy->walk[0],0), FLOAT_EQ(enemy->walk[0],0)) &&
+      (float_compare_equal(enemy->walk[1],0), FLOAT_EQ(enemy->walk[1],0)))
     return 0;
   y = float_add(enemy->walkStart[1],enemy->walk[1]);
   return level_object_allows((LevelObject *)enemy->region,float_add(enemy->walkStart[0],enemy->walk[0]),y,
@@ -10740,7 +10700,7 @@ uint32 direction_to(void *context,uint32 x1,uint32 y1,uint32 x2,uint32 y2)
   vector[1] = float_subtract(y1,y2);
   vector[2] = 0;
   length = vector_length(context,vector);
-  if (float_compare_equal(length,0), *(float *)&length == 0.0f)
+  if (float_compare_equal(length,0), FLOAT_EQ(length,0))
     return 0;
   cosine = float_divide(vector[1],length);
   wide = float_to_double(cosine);
@@ -11238,7 +11198,7 @@ int32 collision_shape_turn_direction(CollisionShape *shape,uint32 x1,uint32 y1,u
     y4 = shape->vertices[next * 3 + 1];
     /* the X bounding boxes */
     bx = float_subtract(x3,x4);
-    if (float_compare_less(ax,0), *(float *)&ax < 0.0f) {
+    if (float_compare_less(ax,0), FLOAT_LT(ax,0)) {
       lo = x2;
       hi = x1;
     }
@@ -11246,17 +11206,17 @@ int32 collision_shape_turn_direction(CollisionShape *shape,uint32 x1,uint32 y1,u
       lo = x1;
       hi = x2;
     }
-    if (float_compare_greater(bx,0), *(float *)&bx > 0.0f) {
-      if ((float_compare_less(hi,x4), *(float *)&hi < *(float *)&x4) ||
-          (float_compare_less(x3,lo), *(float *)&x3 < *(float *)&lo))
+    if (float_compare_greater(bx,0), FLOAT_GT(bx,0)) {
+      if ((float_compare_less(hi,x4), FLOAT_LT(hi,x4)) ||
+          (float_compare_less(x3,lo), FLOAT_LT(x3,lo)))
         continue;
     }
-    else if ((float_compare_less(hi,x3), *(float *)&hi < *(float *)&x3) ||
-             (float_compare_less(x4,lo), *(float *)&x4 < *(float *)&lo))
+    else if ((float_compare_less(hi,x3), FLOAT_LT(hi,x3)) ||
+             (float_compare_less(x4,lo), FLOAT_LT(x4,lo)))
       continue;
     /* the Y bounding boxes */
     by = float_subtract(y3,y4);
-    if (float_compare_less(ay,0), *(float *)&ay < 0.0f) {
+    if (float_compare_less(ay,0), FLOAT_LT(ay,0)) {
       lo = y2;
       hi = y1;
     }
@@ -11264,13 +11224,13 @@ int32 collision_shape_turn_direction(CollisionShape *shape,uint32 x1,uint32 y1,u
       lo = y1;
       hi = y2;
     }
-    if (float_compare_greater(by,0), *(float *)&by > 0.0f) {
-      if ((float_compare_less(hi,y4), *(float *)&hi < *(float *)&y4) ||
-          (float_compare_less(y3,lo), *(float *)&y3 < *(float *)&lo))
+    if (float_compare_greater(by,0), FLOAT_GT(by,0)) {
+      if ((float_compare_less(hi,y4), FLOAT_LT(hi,y4)) ||
+          (float_compare_less(y3,lo), FLOAT_LT(y3,lo)))
         continue;
     }
-    else if ((float_compare_less(hi,y3), *(float *)&hi < *(float *)&y3) ||
-             (float_compare_less(y4,lo), *(float *)&y4 < *(float *)&lo))
+    else if ((float_compare_less(hi,y3), FLOAT_LT(hi,y3)) ||
+             (float_compare_less(y4,lo), FLOAT_LT(y4,lo)))
       continue;
     /* the edge's parameter: 0 <= d <= f (f > 0) or f <= d <= 0 */
     cx = float_subtract(x1,x3);
@@ -11279,32 +11239,32 @@ int32 collision_shape_turn_direction(CollisionShape *shape,uint32 x1,uint32 y1,u
     d = float_reverse_subtract(float_multiply(bx,cy),product);   /* by * cx - bx * cy */
     product = float_multiply(ay,bx);
     f = float_reverse_subtract(float_multiply(ax,by),product);   /* ay * bx - ax * by */
-    if (float_compare_greater(f,0), *(float *)&f > 0.0f) {
-      if ((float_compare_less(d,0), *(float *)&d < 0.0f) ||
-          (float_compare_greater(d,f), *(float *)&d > *(float *)&f))
+    if (float_compare_greater(f,0), FLOAT_GT(f,0)) {
+      if ((float_compare_less(d,0), FLOAT_LT(d,0)) ||
+          (float_compare_greater(d,f), FLOAT_GT(d,f)))
         continue;
     }
-    else if ((float_compare_greater(d,0), *(float *)&d > 0.0f) ||
-             (float_compare_less(d,f), *(float *)&d < *(float *)&f))
+    else if ((float_compare_greater(d,0), FLOAT_GT(d,0)) ||
+             (float_compare_less(d,f), FLOAT_LT(d,f)))
       continue;
     /* the move's parameter, the same way */
     product = float_multiply(ax,cy);
     e = float_reverse_subtract(float_multiply(ay,cx),product);   /* ax * cy - ay * cx */
-    if (float_compare_greater(f,0), *(float *)&f > 0.0f) {
-      if ((float_compare_less(e,0), *(float *)&e < 0.0f) ||
-          (float_compare_greater(e,f), *(float *)&e > *(float *)&f))
+    if (float_compare_greater(f,0), FLOAT_GT(f,0)) {
+      if ((float_compare_less(e,0), FLOAT_LT(e,0)) ||
+          (float_compare_greater(e,f), FLOAT_GT(e,f)))
         continue;
     }
-    else if ((float_compare_greater(e,0), *(float *)&e > 0.0f) ||
-             (float_compare_less(e,f), *(float *)&e < *(float *)&f))
+    else if ((float_compare_greater(e,0), FLOAT_GT(e,0)) ||
+             (float_compare_less(e,f), FLOAT_LT(e,f)))
       continue;
-    if (float_compare_equal(f,0), *(float *)&f == 0.0f)   /* parallel */
+    if (float_compare_equal(f,0), FLOAT_EQ(f,0))   /* parallel */
       continue;
     normal = float_subtract(direction_to(shape->app->context,x3,y3,x4,y4),FLOAT_90);
     wrap_angle((int32)shape->app->context,&normal);
     turn = float_subtract(normal,heading);
     wrap_angle((int32)shape->app->context,&turn);
-    if (float_compare_greater(turn,0), *(float *)&turn > 0.0f)
+    if (float_compare_greater(turn,0), FLOAT_GT(turn,0))
       return -sign;
     return sign;
   }
@@ -11431,15 +11391,15 @@ uint32 game_get_surface_height(Game *game,uint32 x,uint32 y,uint32 z,uint32 dire
     if (object == (LevelObject *)0x0 || object->field_38 == 0 ||
         level_object_get_surface(object,x,y,&bottom,&top,radius) == 0)
       continue;
-    if (float_compare_less(direction,0), *(float *)&direction < 0.0f) {
-      if ((float_compare_greater(top,height), *(float *)&top > *(float *)&height) &&
-          (float_compare_less(top,z), *(float *)&top < *(float *)&z)) {
+    if (float_compare_less(direction,0), FLOAT_LT(direction,0)) {
+      if ((float_compare_greater(top,height), FLOAT_GT(top,height)) &&
+          (float_compare_less(top,z), FLOAT_LT(top,z))) {
         height = top;
         *found = 1;
       }
     }
-    else if ((float_compare_less(bottom,height), *(float *)&bottom < *(float *)&height) &&
-             (float_compare_greater(bottom,z), *(float *)&bottom > *(float *)&z)) {
+    else if ((float_compare_less(bottom,height), FLOAT_LT(bottom,height)) &&
+             (float_compare_greater(bottom,z), FLOAT_GT(bottom,z))) {
       height = bottom;
       *found = 1;
     }
@@ -11456,7 +11416,7 @@ void vector_normalize(void *context,uint32 *vector)
 {
   uint32 length = vector_length(context,vector);
 
-  if (float_compare_equal(length,0), *(float *)&length == 0.0f) {
+  if (float_compare_equal(length,0), FLOAT_EQ(length,0)) {
     vector[0] = 0;
     vector[1] = 0;
     vector[2] = 0;
@@ -12972,11 +12932,11 @@ void combat_region_setup(CombatRegion *region,int32 context)
     region->enemyCount = region->enemiesPerWave;
   user_parameter_get_float(region->app->context,region->node,WORD_HEXADECIMAL_2E46DCB0,
                            (uint32 *)&region->enemyMaximumHealth);
-  if (float_compare_equal(region->enemyMaximumHealth,0), *(float *)&region->enemyMaximumHealth == 0.0f)
+  if (float_compare_equal(region->enemyMaximumHealth,0), FLOAT_EQ(region->enemyMaximumHealth,0))
     region->enemyMaximumHealth = FLOAT_5;
   user_parameter_get_float(region->app->context,region->node,WORD_HEXADECIMAL_13ADA166,
                            (uint32 *)&region->field_11c);
-  if (float_compare_equal(region->field_11c,0), *(float *)&region->field_11c == 0.0f)
+  if (float_compare_equal(region->field_11c,0), FLOAT_EQ(region->field_11c,0))
     region->field_11c = 0x3f800000;              /* 1.0f */
   user_parameter_get_int(region->app->context,region->node,WORD_HEXADECIMAL_26B58FD6,&region->field_120);
   region->enemies = helper_malloc(region->enemyCount << 2);
@@ -13870,30 +13830,30 @@ uint32 collision_shape_allows(CollisionShape *shape,uint32 x,uint32 y,uint32 z,u
     distance = vector_length(shape->app->context,vector);
     if (shape->kind == 1) {
       distance = float_add(distance,radius);
-      if (float_compare_greater(distance,shape->radius), *(float *)&distance >= *(float *)&shape->radius)
+      if (float_compare_greater(distance,shape->radius), FLOAT_GE(distance,shape->radius))
         inX = 0;
       if (shape->form == 4) {
         edge = float_add(shape->position[2],shape->maximum[2]);
-        if (float_compare_less(edge,z), *(float *)&edge < *(float *)&z)
+        if (float_compare_less(edge,z), FLOAT_LT(edge,z))
           inZ = 0;
         else {
           edge = float_add(shape->position[2],shape->minimum[2]);
-          if (float_compare_greater(edge,top), *(float *)&edge > *(float *)&top)
+          if (float_compare_greater(edge,top), FLOAT_GT(edge,top))
             inZ = 0;
         }
       }
       return inX != 0 && inZ != 0;
     }
     distance = float_subtract(distance,radius);
-    if (float_compare_less(distance,shape->radius), *(float *)&distance >= *(float *)&shape->radius)
+    if (float_compare_less(distance,shape->radius), FLOAT_GE(distance,shape->radius))
       return 1;
     if (shape->form != 4)
       return 0;
     edge = float_add(shape->position[2],shape->maximum[2]);
-    if (float_compare_greater(edge,z), *(float *)&edge <= *(float *)&z)
+    if (float_compare_greater(edge,z), FLOAT_LE(edge,z))
       return 1;
     edge = float_add(shape->position[2],shape->minimum[2]);
-    if (float_compare_less(edge,top), *(float *)&edge >= *(float *)&top)
+    if (float_compare_less(edge,top), FLOAT_GE(edge,top))
       return 1;
     return 0;
   }
@@ -13904,51 +13864,51 @@ uint32 collision_shape_allows(CollisionShape *shape,uint32 x,uint32 y,uint32 z,u
     boxLeft = float_add(shape->position[0],shape->minimum[0]);
     left = float_subtract(x,radius);
     if (shape->kind == 1) {
-      if (float_compare_greater(boxLeft,left), *(float *)&boxLeft > *(float *)&left)
+      if (float_compare_greater(boxLeft,left), FLOAT_GT(boxLeft,left))
         inX = 0;
       else {
         edge = float_add(shape->position[0],shape->maximum[0]);
-        if (float_compare_less(edge,right), *(float *)&edge < *(float *)&right)
+        if (float_compare_less(edge,right), FLOAT_LT(edge,right))
           inX = 0;
       }
       edge = float_add(shape->position[1],shape->minimum[1]);
-      if (float_compare_greater(edge,front), *(float *)&edge > *(float *)&front)
+      if (float_compare_greater(edge,front), FLOAT_GT(edge,front))
         inY = 0;
       else {
         edge = float_add(shape->position[1],shape->maximum[1]);
-        if (float_compare_less(edge,back), *(float *)&edge < *(float *)&back)
+        if (float_compare_less(edge,back), FLOAT_LT(edge,back))
           inY = 0;
       }
       if (shape->form != 5)
         return inX != 0 && inY != 0;
       edge = float_add(shape->position[2],shape->maximum[2]);
-      if (float_compare_less(edge,z), *(float *)&edge < *(float *)&z)
+      if (float_compare_less(edge,z), FLOAT_LT(edge,z))
         inZ = 0;
       else {
         edge = float_add(shape->position[2],shape->minimum[2]);
-        if (float_compare_greater(edge,top), *(float *)&edge > *(float *)&top)
+        if (float_compare_greater(edge,top), FLOAT_GT(edge,top))
           inZ = 0;
       }
       return inX != 0 && inY != 0 && inZ != 0;
     }
-    if (float_compare_less(boxLeft,right), *(float *)&boxLeft < *(float *)&right) {
+    if (float_compare_less(boxLeft,right), FLOAT_LT(boxLeft,right)) {
       edge = float_add(shape->position[0],shape->maximum[0]);
-      if (float_compare_greater(edge,left), *(float *)&edge > *(float *)&left)
+      if (float_compare_greater(edge,left), FLOAT_GT(edge,left))
         inX = 0;
     }
     edge = float_add(shape->position[1],shape->minimum[1]);
-    if (float_compare_less(edge,back), *(float *)&edge < *(float *)&back) {
+    if (float_compare_less(edge,back), FLOAT_LT(edge,back)) {
       edge = float_add(shape->position[1],shape->maximum[1]);
-      if (float_compare_greater(edge,front), *(float *)&edge > *(float *)&front)
+      if (float_compare_greater(edge,front), FLOAT_GT(edge,front))
         inY = 0;
     }
     if (shape->form != 5)
       return inX != 0 || inY != 0;
     z = float_add(z,WORD_HEXADECIMAL_38D1B717);           /* + 0.0001 */
     edge = float_add(shape->position[2],shape->maximum[2]);
-    if (float_compare_greater(edge,z), *(float *)&edge > *(float *)&z) {
+    if (float_compare_greater(edge,z), FLOAT_GT(edge,z)) {
       edge = float_add(shape->position[2],shape->minimum[2]);
-      if (float_compare_less(edge,top), *(float *)&edge < *(float *)&top)
+      if (float_compare_less(edge,top), FLOAT_LT(edge,top))
         inZ = 0;
     }
     return inX != 0 || inY != 0 || inZ != 0;
@@ -13956,30 +13916,30 @@ uint32 collision_shape_allows(CollisionShape *shape,uint32 x,uint32 y,uint32 z,u
   if (shape->form == 8) {
     inside = 0;
     if (shape->kind == 1) {
-      if ((float_compare_greater(x,shape->minimum[0]), *(float *)&x >= *(float *)&shape->minimum[0]) &&
-          (float_compare_less(x,shape->maximum[0]), *(float *)&x <= *(float *)&shape->maximum[0]) &&
-          (float_compare_greater(y,shape->minimum[1]), *(float *)&y >= *(float *)&shape->minimum[1]) &&
-          (float_compare_less(y,shape->maximum[1]), *(float *)&y <= *(float *)&shape->maximum[1]))
+      if ((float_compare_greater(x,shape->minimum[0]), FLOAT_GE(x,shape->minimum[0])) &&
+          (float_compare_less(x,shape->maximum[0]), FLOAT_LE(x,shape->maximum[0])) &&
+          (float_compare_greater(y,shape->minimum[1]), FLOAT_GE(y,shape->minimum[1])) &&
+          (float_compare_less(y,shape->maximum[1]), FLOAT_LE(y,shape->maximum[1])))
         inside = collision_shape_poly_contains(shape,x,y);
-      if (float_compare_greater(shape->height,0), *(float *)&shape->height <= 0.0f)
+      if (float_compare_greater(shape->height,0), FLOAT_LE(shape->height,0))
         return inside != 0;
       edge = float_add(shape->position[2],shape->height);
-      if ((float_compare_less(edge,z), *(float *)&edge < *(float *)&z) ||
-          (float_compare_less(top,shape->position[2]), *(float *)&top < *(float *)&shape->position[2]))
+      if ((float_compare_less(edge,z), FLOAT_LT(edge,z)) ||
+          (float_compare_less(top,shape->position[2]), FLOAT_LT(top,shape->position[2])))
         inZ = 0;
       return inside != 0 && inZ != 0;
     }
     inside = 1;                                            /* outside the box, or 1 - the poly's */
-    if ((float_compare_greater(x,shape->minimum[0]), *(float *)&x >= *(float *)&shape->minimum[0]) &&
-        (float_compare_less(x,shape->maximum[0]), *(float *)&x <= *(float *)&shape->maximum[0]) &&
-        (float_compare_greater(y,shape->minimum[1]), *(float *)&y >= *(float *)&shape->minimum[1]) &&
-        (float_compare_less(y,shape->maximum[1]), *(float *)&y <= *(float *)&shape->maximum[1]))
+    if ((float_compare_greater(x,shape->minimum[0]), FLOAT_GE(x,shape->minimum[0])) &&
+        (float_compare_less(x,shape->maximum[0]), FLOAT_LE(x,shape->maximum[0])) &&
+        (float_compare_greater(y,shape->minimum[1]), FLOAT_GE(y,shape->minimum[1])) &&
+        (float_compare_less(y,shape->maximum[1]), FLOAT_LE(y,shape->maximum[1])))
       inside = 1 - collision_shape_poly_contains(shape,x,y);
-    if (float_compare_greater(shape->height,0), *(float *)&shape->height <= 0.0f)
+    if (float_compare_greater(shape->height,0), FLOAT_LE(shape->height,0))
       return inside != 0;
     edge = float_add(shape->position[2],shape->height);
-    if ((float_compare_greater(edge,z), *(float *)&edge > *(float *)&z) &&
-        (float_compare_greater(top,shape->position[2]), *(float *)&top > *(float *)&shape->position[2]))
+    if ((float_compare_greater(edge,z), FLOAT_GT(edge,z)) &&
+        (float_compare_greater(top,shape->position[2]), FLOAT_GT(top,shape->position[2])))
       inZ = 0;
     return inside != 0 || inZ != 0;
   }
@@ -13996,10 +13956,10 @@ uint32 collision_shape_allows(CollisionShape *shape,uint32 x,uint32 y,uint32 z,u
   distance = vector_length(shape->app->context,vector);
   if (shape->kind == 1) {
     distance = float_add(distance,radius);
-    return (float_compare_greater(distance,shape->radius), *(float *)&distance < *(float *)&shape->radius);
+    return (float_compare_greater(distance,shape->radius), FLOAT_LT(distance,shape->radius));
   }
   distance = float_add(distance,radius);
-  return (float_compare_less(distance,shape->radius), *(float *)&distance >= *(float *)&shape->radius);
+  return (float_compare_less(distance,shape->radius), FLOAT_GE(distance,shape->radius));
 }
 
 
@@ -15120,11 +15080,11 @@ uint64 enemy_roam(Enemy *enemy,int32 now,uint32 walkRange)
     dy = float_multiply(dy,dy);
     distance = float_add(dy,dx);
     distance = float_add(distance,FLOAT_0_POINT_000001);
-    if ((float_compare_less(distance,walkRange), *(float *)&distance < *(float *)&walkRange) &&
+    if ((float_compare_less(distance,walkRange), FLOAT_LT(distance,walkRange)) &&
         (float_compare_less(distance,enemy->walkDistance),
-         *(float *)&distance < *(float *)&enemy->walkDistance)) {   /* the player came closer */
+         FLOAT_LT(distance,enemy->walkDistance))) {   /* the player came closer */
       if (enemy->walkAway == 0 ||
-          (float_compare_less(distance,0x3f800000), *(float *)&distance < 1.0f))
+          (float_compare_less(distance,0x3f800000), FLOAT_LT(distance,0x3f800000)))
         enemy->field_84 = INTEGER_3003;
     }
     else {
@@ -15150,18 +15110,18 @@ uint64 enemy_roam(Enemy *enemy,int32 now,uint32 walkRange)
   MAKE_WORDS(result,enemy->playerPoint[1],enemy->playerPoint[0]);   /* the next call's stack arguments, */
   distance = planar_distance_squared_2(enemy,enemy->position[0],enemy->position[1],   /* over r0 and r1 */
                                        enemy->position[2],enemy->playerPoint[0],enemy->playerPoint[1]);
-  if (float_compare_less(distance,walkRange), *(float *)&distance < *(float *)&walkRange) {   /* near */
+  if (float_compare_less(distance,walkRange), FLOAT_LT(distance,walkRange)) {   /* near */
     if (enemy->walkAway != 0)
       enemy->walkDirection = (enemy->walkDirection + 1) % 8;
     else {
       dx = float_subtract(enemy->walkStart[0],enemy->playerPoint[0]);
-      if (float_compare_greater(dx,0), !(*(float *)&dx >= 0.0f)) {
+      if (float_compare_greater(dx,0), !FLOAT_GE(dx,0)) {
         dy = float_subtract(enemy->walkStart[1],enemy->playerPoint[1]);
-        enemy->walkDirection = (float_compare_greater(dy,0), *(float *)&dy >= 0.0f) ? 1 : 7;
+        enemy->walkDirection = (float_compare_greater(dy,0), FLOAT_GE(dy,0)) ? 1 : 7;
       }
       else {
         dy = float_subtract(enemy->walkStart[1],enemy->playerPoint[1]);
-        enemy->walkDirection = (float_compare_greater(dy,0), *(float *)&dy >= 0.0f) ? 3 : 5;
+        enemy->walkDirection = (float_compare_greater(dy,0), FLOAT_GE(dy,0)) ? 3 : 5;
       }
       enemy->walkAway = 1;
     }
@@ -15564,7 +15524,7 @@ int32 animations_play(Animations *animations,int32 index,int32 loop)
     return -1;
   animations->states[index] = loop ? 3 : 2;
   position = animations->positions[index] =
-       (float_compare_greater(animations->speeds[index],0), *(float *)&animations->speeds[index] > 0.0f) ?
+       (float_compare_greater(animations->speeds[index],0), FLOAT_GT(animations->speeds[index],0)) ?
        0 : animations->durations[index] - 1;
   return animations_set_position(animations,index,position);
 }
@@ -15592,14 +15552,14 @@ int32 collision_shape_poly_contains(CollisionShape *shape,uint32 x,uint32 y)
       j = 0;
     a = &shape->vertices[i * 3];
     b = &shape->vertices[j * 3];
-    if (((float_compare_less(a[1],y), *(float *)&a[1] < *(float *)&y) &&
-         (float_compare_greater(b[1],y), *(float *)&b[1] >= *(float *)&y)) ||
-        ((float_compare_less(b[1],y), *(float *)&b[1] < *(float *)&y) &&
-         (float_compare_greater(a[1],y), *(float *)&a[1] >= *(float *)&y))) {
+    if (((float_compare_less(a[1],y), FLOAT_LT(a[1],y)) &&
+         (float_compare_greater(b[1],y), FLOAT_GE(b[1],y))) ||
+        ((float_compare_less(b[1],y), FLOAT_LT(b[1],y)) &&
+         (float_compare_greater(a[1],y), FLOAT_GE(a[1],y)))) {
       offset = float_subtract(y,a[1]);
       ratio = float_reverse_divide(float_subtract(b[1],a[1]),offset);   /* offset / (yj - yi) */
       cross = float_add(float_multiply(float_subtract(b[0],a[0]),ratio),a[0]);
-      if (float_compare_less(cross,x), *(float *)&cross < *(float *)&x)
+      if (float_compare_less(cross,x), FLOAT_LT(cross,x))
         inside = 1 - inside;
     }
   }
@@ -16362,7 +16322,7 @@ void motion_entity_start_turn(MotionEntity *entity,uint32 angle,uint32 speed)
   entity->turning = 1;
   entity->turnAngle = angle;
   entity->turnSpeed = speed;
-  if (float_compare_less(angle,0), !(*(float *)&angle < 0.0f))
+  if (float_compare_less(angle,0), !FLOAT_LT(angle,0))
     return;
   entity->turnSpeed ^= 0x80000000;
   entity->turnAngle ^= 0x80000000;
@@ -16925,17 +16885,17 @@ void camera_move_focus(Camera *camera,uint32 x,uint32 y,uint32 z,int32 elapsed)
   step = float_multiply(int_to_float(elapsed),step);
   step = float_multiply(step,((MotionEntity *)camera)->speeds[0]);
   minusStep = step ^ 0x80000000;
-  if (float_compare_greater(dx,step), *(float *)&dx > *(float *)&step)
+  if (float_compare_greater(dx,step), FLOAT_GT(dx,step))
     dx = step;
-  if (float_compare_greater(minusStep,dx), *(float *)&minusStep > *(float *)&dx)
+  if (float_compare_greater(minusStep,dx), FLOAT_GT(minusStep,dx))
     dx = minusStep;
-  if (float_compare_greater(dy,step), *(float *)&dy > *(float *)&step)
+  if (float_compare_greater(dy,step), FLOAT_GT(dy,step))
     dy = step;
-  if (float_compare_greater(minusStep,dy), *(float *)&minusStep > *(float *)&dy)
+  if (float_compare_greater(minusStep,dy), FLOAT_GT(minusStep,dy))
     dy = minusStep;
-  if (float_compare_greater(dz,step), *(float *)&dz > *(float *)&step)
+  if (float_compare_greater(dz,step), FLOAT_GT(dz,step))
     dz = step;
-  if (float_compare_greater(minusStep,dz), *(float *)&minusStep > *(float *)&dz)
+  if (float_compare_greater(minusStep,dz), FLOAT_GT(minusStep,dz))
     dz = minusStep;
   camera->focus[0] = float_add(camera->focus[0],dx);
   camera->focus[1] = float_add(camera->focus[1],dy);
@@ -18028,8 +17988,8 @@ LevelObject * level_object_update_trigger(LevelObject *object,uint32 x,uint32 y,
       angle = float_subtract(direction_to(object->app->context,x,y,object->position[0],
                                           object->position[1]),heading);
       limit = object->facingAngle;
-      if ((float_compare_greater(limit ^ 0x80000000,angle), -*(float *)&limit > *(float *)&angle) ||
-          (float_compare_greater(angle,limit), *(float *)&angle > *(float *)&limit))
+      if ((float_compare_greater(limit ^ 0x80000000,angle), FLOAT_GT(limit ^ 0x80000000,angle)) ||
+          (float_compare_greater(angle,limit), FLOAT_GT(angle,limit)))
         return object;
     }
     if (object->scriptsEnabled != 0)
@@ -18041,8 +18001,8 @@ LevelObject * level_object_update_trigger(LevelObject *object,uint32 x,uint32 y,
     angle = float_subtract(direction_to(object->app->context,x,y,object->position[0],object->position[1]),
                            heading);
     limit = object->facingAngle;
-    if (!((float_compare_greater(limit ^ 0x80000000,angle), -*(float *)&limit > *(float *)&angle) ||
-          (float_compare_greater(angle,limit), *(float *)&angle > *(float *)&limit)) &&
+    if (!((float_compare_greater(limit ^ 0x80000000,angle), FLOAT_GT(limit ^ 0x80000000,angle)) ||
+          (float_compare_greater(angle,limit), FLOAT_GT(angle,limit))) &&
         (object->shapeCount <= 1 || collision_shape_allows(object->shapes[1],x,y,z,0,height) == 0))
       return object;
   }
@@ -18193,7 +18153,7 @@ void camera_pitch_over_ground(Camera *camera,uint32 *point,int32 elapsed)
     camera->groundOffset = float_reverse_subtract(float_add(camera->target->position[2],half),ground);
   }
   value = level_object_get_height(camera->target);
-  if (float_compare_greater(value,flat), *(float *)&value > *(float *)&flat) {
+  if (float_compare_greater(value,flat), FLOAT_GT(value,flat)) {
     value = float_subtract(level_object_get_height(camera->target),flat);
     camera->groundOffset = float_add(value,camera->groundOffset);
   }
@@ -18208,11 +18168,11 @@ void camera_pitch_over_ground(Camera *camera,uint32 *point,int32 elapsed)
   flat = float_sqrt(float_add(float_multiply(value,value),flat));
   angle = double_to_float(math_acos(float_to_double(float_divide(flat,slant))));
   angle = float_multiply(angle,FLOAT_RADIANS_TO_DEGREES);
-  if (float_compare_less(camera->groundOffset,0), *(float *)&camera->groundOffset < 0.0f)
+  if (float_compare_less(camera->groundOffset,0), FLOAT_LT(camera->groundOffset,0))
     angle = angle ^ 0x80000000;
-  if (float_compare_greater(angle,camera->view[0]), *(float *)&angle > *(float *)&camera->view[0])
+  if (float_compare_greater(angle,camera->view[0]), FLOAT_GT(angle,camera->view[0]))
     angle = camera->view[0];
-  if (float_compare_less(angle,camera->view[1]), *(float *)&angle < *(float *)&camera->view[1])
+  if (float_compare_less(angle,camera->view[1]), FLOAT_LT(angle,camera->view[1]))
     angle = camera->view[1];
   turn = float_subtract(angle,camera->pitch);
   wrap_angle((int32)entity->app->context,&turn);
@@ -18223,18 +18183,18 @@ void camera_pitch_over_ground(Camera *camera,uint32 *point,int32 elapsed)
   step = float_multiply(int_to_float(elapsed),step);
   step = float_multiply(step,*(uint32 *)(camera->entity + 0x118));
   step = float_multiply(step,FLOAT_3);
-  if (float_compare_greater(turn,step), *(float *)&turn > *(float *)&step)
+  if (float_compare_greater(turn,step), FLOAT_GT(turn,step))
     turn = step;
   else {
     step = step ^ 0x80000000;
-    if (float_compare_greater(step,turn), *(float *)&step > *(float *)&turn)
+    if (float_compare_greater(step,turn), FLOAT_GT(step,turn))
       turn = step;
   }
   if (!(float_compare_equal(last[0],camera->target->position[0]),
-        *(float *)&last[0] == *(float *)&camera->target->position[0]) ||
+        FLOAT_EQ(last[0],camera->target->position[0])) ||
       !(float_compare_equal(last[1],camera->target->position[1]),
-        *(float *)&last[1] == *(float *)&camera->target->position[1]) ||
-      (float_compare_greater(turn,0), *(float *)&turn > 0.0f))
+        FLOAT_EQ(last[1],camera->target->position[1])) ||
+      (float_compare_greater(turn,0), FLOAT_GT(turn,0)))
     camera->pitch = float_add(camera->pitch,turn);
 }
 
@@ -18296,11 +18256,11 @@ void camera_recenter_yaw(Camera *camera,int32 elapsed)
     step = step ^ 0x80000000;
   step = float_multiply(int_to_float(elapsed),step);
   step = float_multiply(step,*(uint32 *)(camera->entity + 0x118));
-  if (float_compare_greater(turn,step), *(float *)&turn > *(float *)&step)
+  if (float_compare_greater(turn,step), FLOAT_GT(turn,step))
     turn = step;
   else {
     step = step ^ 0x80000000;
-    if (float_compare_greater(step,turn), *(float *)&step > *(float *)&turn)
+    if (float_compare_greater(step,turn), FLOAT_GT(step,turn))
       turn = step;
   }
   camera->yaw = float_add(camera->yaw,turn);
@@ -18789,7 +18749,7 @@ void enemy_update(Enemy *enemy,int32 now,int32 elapsed)
     }
     break;
   case 1002:                                      /* alive */
-    if ((float_compare_less(enemy->health,0), *(float *)&enemy->health > 0.0f) || enemy->field_88 == 0x7d4) {
+    if ((float_compare_less(enemy->health,0), FLOAT_GT(enemy->health,0)) || enemy->field_88 == 0x7d4) {
       if (enemy->mode == 2 && enemy->field_130 == 0)
         (*enemy->field_19c)(enemy,now);
       else
@@ -18806,7 +18766,7 @@ void enemy_update(Enemy *enemy,int32 now,int32 elapsed)
       enemy->state = 0x3ec;
       level_object_set_visible((LevelObject *)enemy->field_28,0);
       *(int32 *)(enemy->field_28 + 0x34) = 0;
-      if (float_compare_equal(enemy->health,0), *(float *)&enemy->health == 0.0f) {   /* item drop where it was */
+      if (float_compare_equal(enemy->health,0), FLOAT_EQ(enemy->health,0)) {   /* item drop where it was */
         level_object_get_position((uint32 *)position,(LevelObject *)(enemy->field_20));
         item_drops_spawn_around(enemy->region->itemDrops,position[0],position[1],position[2]);
       }
@@ -18878,7 +18838,7 @@ void camera_update(Camera *camera,int32 now,int32 elapsed)
   value = float_multiply(int_to_float(elapsed),value);
   value = float_multiply(value,entity->speeds[0]);
   camera->distance = float_add(camera->distance,value);
-  if (float_compare_greater(camera->distance,0x40600000), *(float *)&camera->distance > 3.5f)
+  if (float_compare_greater(camera->distance,0x40600000), FLOAT_GT(camera->distance,0x40600000))
     camera->distance = 0x40600000;
   value = float_cos(float_multiply(camera->yaw,FLOAT_DEGREES_TO_RADIANS));
   cosine = float_cos(float_multiply(camera->pitch,FLOAT_DEGREES_TO_RADIANS));
@@ -23986,7 +23946,7 @@ uint32 float_divide(uint32 a,uint32 b)
    run-time ABI __aeabi_cfcmpeq), for == and !=.
    Leaves the result in the CPU flags, as an unsigned `cmp a, b` would: Z set when a == b (+0 == -0),
    C set with Z clear when a > b, C clear when a < b (N and V mean nothing). C cannot express that: the
-   listing writes the call as (float_compare_equal(a,b), *(float *)&a == *(float *)&b). Infinities compare as numbers
+   listing writes the call as (float_compare_equal(a,b), FLOAT_EQ(a,b)). Infinities compare as numbers
    (through 0x00124ed8, which only fixes V). No caller reads r0, but it is
    returned as the binary leaves it: a when there is no NaN; 8 after a NaN (the exception code's
    compare exit, 0x00126cb0 / 0x00126d6c); after a trap, the handler's result t, or 2 - t when its bit 3
@@ -24091,7 +24051,7 @@ uint32 int_to_float(int32 value)
    run-time ABI __aeabi_cfcmple), for > and >= (bhi / bhs are false for a NaN).
    Leaves the result in the CPU flags, as an unsigned `cmp a, b` would: Z set when a == b (+0 == -0),
    C set with Z clear when a > b, C clear when a < b (N and V mean nothing). C cannot express that: the
-   listing writes the call as (float_compare_greater(a,b), *(float *)&a > *(float *)&b). Infinities compare as numbers
+   listing writes the call as (float_compare_greater(a,b), FLOAT_GT(a,b)). Infinities compare as numbers
    (through 0x00124ed8, which only fixes V). No caller reads r0, but it is
    returned as the binary leaves it: a when there is no NaN; 8 after a NaN (the exception code's
    compare exit, 0x00126cb0 / 0x00126d6c); after a trap, the handler's result t, or 2 - t when its bit 3
@@ -24121,7 +24081,7 @@ uint32 float_compare_greater(uint32 a,uint32 b)
    unordered result of "greater"), for < and <= (blo / bls are false for a NaN).
    Leaves the result in the CPU flags, as an unsigned `cmp a, b` would: Z set when a == b (+0 == -0),
    C set with Z clear when a > b, C clear when a < b (N and V mean nothing). C cannot express that: the
-   listing writes the call as (float_compare_less(a,b), *(float *)&a < *(float *)&b). Infinities compare as numbers
+   listing writes the call as (float_compare_less(a,b), FLOAT_LT(a,b)). Infinities compare as numbers
    (through 0x00124ed8, which only fixes V). No caller reads r0, but it is
    returned as the binary leaves it: a when there is no NaN; 8 after a NaN (the exception code's
    compare exit, 0x00126cb0 / 0x00126d6c); after a trap, the handler's result t, or 2 - t when its bit 3

@@ -22908,10 +22908,10 @@ void swvM3G_ReadTransformable(uint8 *object,uint8 *stream)
     axis[1] = 0;
     axis[2] = 0;
     swvM3G_ReadVector3D(stream,axis);
-    if ((swv_fcmp_a(angle,0), *(float *)&angle != 0.0f) &&
-        (swv_fcmp_a(axis[0],0), *(float *)&axis[0] == 0.0f) &&
-        (swv_fcmp_a(axis[1],0), *(float *)&axis[1] == 0.0f) &&
-        (swv_fcmp_a(axis[2],0), *(float *)&axis[2] == 0.0f))
+    if ((swv_fcmp_a(angle,0), !FLOAT_EQ(angle,0)) &&
+        (swv_fcmp_a(axis[0],0), FLOAT_EQ(axis[0],0)) &&
+        (swv_fcmp_a(axis[1],0), FLOAT_EQ(axis[1],0)) &&
+        (swv_fcmp_a(axis[2],0), FLOAT_EQ(axis[2],0)))
       swv_Throw(INTEGER_MINUS_1301);
     swvQuaternion_SetAngleAxis(orientation,angle,axis);
     swvTransformable_SetOrientationQuaternion(object,orientation);
@@ -23537,7 +23537,7 @@ void swvM3G_ReadCamera(uint8 *camera,uint8 *stream)
     *(uint32 *)(camera + 0xe4) = swvM3G_ReadFloat32(stream);
     *(uint32 *)(camera + 0xe8) = swvM3G_ReadFloat32(stream);
     difference = swv_fsub(*(uint32 *)(camera + 0xe4),*(uint32 *)(camera + 0xe8)) & 0x7fffffff;
-    if (swv_fcmp_b(difference,epsilon), *(float *)&difference <= *(float *)&epsilon)
+    if (swv_fcmp_b(difference,epsilon), FLOAT_LE(difference,epsilon))
       swv_Throw(INTEGER_MINUS_1202);
     if (*(int32 *)(camera + 0x88) == 0x32 &&
         ((swv_fcmp_b(*(uint32 *)(camera + 0xe4),0), *(float *)(camera + 0xe4) <= 0.0f) ||
@@ -49262,136 +49262,107 @@ int32 swvLoader_ReadImageStream(ISwerveObject *po,const char *name,void **ppImag
 /* GUESS: name. Undoes swv_SetSectionWriteBack: in a privileged mode, in System mode with every domain
    manager and the data cache cleaned, writes each descriptor saved in
    SwerveGlobals->savedSectionDescriptors (up to the first empty of the 5 slots) back into the MMU
-   first-level table at its own section (descriptor >> 20: an identity mapping), invalidates the data
-   TLB and clears the slot. Called on the engine's teardown, by ISwerve_Release and swv_FreeAppData. In
-   User mode, as khvcemu runs, it does nothing. Evidence: 0x0103ae48 - 0x0103aed4 (`mrs r4, apsr` / `tst
-   r4, #0xf`, `ldr r0, [r0, #0xc0]` / `blx r0` / `ldr r0, [r0, #0x20]` / `add r0, r0, #0x10`, `mrc p15,
-   #0, r1, c2, c0, #0`, `orr r2, r4, #0xc` / `msr cpsr_c, r2`, `mvn r3, #0` / `mcr p15, #0, r3, c3, c0,
-   #0`, `mrc p15, #0, apsr_nzcv, c7, c14, #3`, `mov r3, #5`, `lsr ip, lr, #0x14` / `str lr, [r1, ip, lsl
-   #2]`, `mcr p15, #0, r0, c8, c6, #0`, `str r5, [r0], #4`). */
-/* ---- The code behind the "unreachable block" warnings ---------------------------------------------
- *
- * The decompiler reduced this function to nothing, but the blocks it removed are real code: privileged
- * MMU / cache maintenance behind a check of the processor mode (`mrs r4, cpsr; tst r4, #0xf; beq exit`).
- * It took the low four CPSR bits to be 0, User mode (0x10), which is how khvcemu runs the game: there
- * the function does nothing, and the C body below is that. In a privileged mode on the phone the whole
- * function runs; it is reconstructed by hand here (from 0x0103ae48 - 0x0103aed4) so the removed code
- * is not lost.
- *
- * The coprocessor and status-register accesses have no C equivalent. They are written as the calls of
- * kh_mod.c engine_memory_set_caching (the same kind of code in kh.mod), each one instruction:
- *   cpsr_read()                           mrs   rX, cpsr
- *   cpsr_write_control(v)                 msr   cpsr_c, rX
- *   cp15_read_translation_base()          mrc   p15, 0, rX, c2, c0, 0
- *   cp15_read_domain_access()             mrc   p15, 0, rX, c3, c0, 0
- *   cp15_write_domain_access(v)           mcr   p15, 0, rX, c3, c0, 0
- *   cp15_dcache_test_clean_invalidate()   mrc   p15, 0, pc, c7, c14, 3  (ARM926; loops until clean)
- *   cp15_invalidate_data_tlb(mva)         mcr   p15, 0, rX, c8, c6, 0
- * GetAppInstance is the helper table's (+0xc0), as in swv_SetGlobal00.
- *
- * void swv_RestoreSectionCaching(void)
- * {
- *   uint32  mode = cpsr_read();
- *   uint32 *slot;
- *   uint32 *translationTable;
- *   uint32  savedDomainAccess;
- *   uint32  descriptor;
- *   int32   remaining;
- *
- *   if ((mode & 0xf) == 0)                       // User mode: nothing to do
- *     return;
- *   slot = (*(SwerveGlobals **)((uint8 *)GetAppInstance() + 0x20))->savedSectionDescriptors;
- *   translationTable = (uint32 *)(cp15_read_translation_base() & 0xffffc000);
- *   cpsr_write_control(mode | 0xc);              // System mode
- *   savedDomainAccess = cp15_read_domain_access();
- *   cp15_write_domain_access(0xffffffff);        // every domain = manager
- *   cp15_dcache_test_clean_invalidate();
- *   for (remaining = 5; remaining != 0; remaining--) {
- *     descriptor = *slot;
- *     if (descriptor == 0)                       // the first free slot ends the list
- *       break;
- *     translationTable[descriptor >> 20] = descriptor;  // the saved one back (identity mapping)
- *     cp15_invalidate_data_tlb((uint32)slot);    // the slot's address, not the section's (as written)
- *     *slot++ = 0;
- *   }
- *   cp15_write_domain_access(savedDomainAccess);
- *   cpsr_write_control(mode);
- * }
- */
+   first-level table at its own section (descriptor >> 20: an identity mapping), invalidates the data TLB
+   and clears the slot. Called on the engine's teardown, by ISwerve_Release and swv_FreeAppData. In User
+   mode, as khvcemu runs, it does nothing. Evidence: 0x0103ae48 - 0x0103aed4 (`mrs r4, apsr` / `tst r4,
+   #0xf`, `ldr r0, [r0, #0xc0]` / `blx r0` / `ldr r0, [r0, #0x20]` / `add r0, r0, #0x10`, `mrc p15, #0, r1,
+   c2, c0, #0`, `orr r2, r4, #0xc` / `msr cpsr_c, r2`, `mvn r3, #0` / `mcr p15, #0, r3, c3, c0, #0`, `mrc
+   p15, #0, apsr_nzcv, c7, c14, #3`, `mov r3, #5`, `lsr ip, lr, #0x14` / `str lr, [r1, ip, lsl #2]`, `mcr
+   p15, #0, r0, c8, c6, #0`, `str r5, [r0], #4`). Verified against the binary under emulation (unicorn,
+   callees stubbed, the status-register and cp15 instructions trapped and scripted, privileged and User
+   modes): 3,000 cases, the same. */
+/* Ghidra reduced it to nothing: it took the CPSR mode bits to be 0 and removed the privileged code as
+   unreachable. The status-register and cp15 instructions are written as the instruction helpers of
+   common.h (cpsr_read, cpsr_write_control, cp15_*), the one exception to "no new calls": they are
+   instructions, not functions. GetAppInstance is the helper table's (+0xc0), as in swv_SetGlobal00. */
 void swv_RestoreSectionCaching(void)
 
 {
-  /* User mode: nothing (see above) */
+  uint32 mode;
+  uint8 *applet;
+  uint32 *slot;                    /* SwerveGlobals->savedSectionDescriptors */
+  uint32 *translationTable;        /* the MMU first-level table */
+  uint32 savedDomainAccess;
+  uint32 descriptor;
+  int32 remaining;
+
+  mode = cpsr_read();
+  if ((mode & 0xf) == 0)                         /* User mode: nothing to do */
+    return;
+  applet = (uint8 *)(*g_pHelperFuncs->GetAppInstance)();
+  slot = (*(SwerveGlobals **)(applet + 0x20))->savedSectionDescriptors;
+  translationTable = (uint32 *)(cp15_read_translation_base() & 0xffffc000);
+  cpsr_write_control(mode | 0xc);                /* System mode */
+  savedDomainAccess = cp15_read_domain_access();
+  cp15_write_domain_access(0xffffffff);          /* every domain manager */
+  while (cp15_dcache_test_clean_invalidate() == 0) {
+    /* until the data cache is clean */
+  }
+  for (remaining = 5; remaining != 0; remaining--) {
+    descriptor = *slot;
+    if (descriptor == 0)                         /* the first free slot ends the list */
+      break;
+    translationTable[descriptor >> 20] = descriptor;   /* the saved one back (identity mapping) */
+    cp15_invalidate_data_tlb((uint32)slot);      /* the slot's address, not the section's (as written) */
+    *slot++ = 0;
+  }
+  cp15_write_domain_access(savedDomainAccess);
+  cpsr_write_control(mode);
 }
 
 /* ==== 0x0103AED8  (file offset 0x3AED8)  swv_SetSectionWriteBack ===================================== */
-/* GUESS: name. Makes the 1 MB MMU section holding address write-back cacheable, keeping its old
-   descriptor for swv_RestoreSectionCaching: only in a privileged mode, only when the section's
-   first-level descriptor is a write-through section (C=1, B=0), and only while one of the 5 slots at
+/* GUESS: name. Makes the 1 MB MMU section holding address write-back cacheable, keeping its old descriptor
+   for swv_RestoreSectionCaching: only in a privileged mode, only when the section's first-level descriptor
+   is a write-through section (C=1, B=0), and only while one of the 5 slots at
    SwerveGlobals->savedSectionDescriptors is free; the descriptor is saved there and rewritten with C=1,
-   B=1, in System mode with every domain manager and the data cache cleaned. swv_NewSwerve calls it for
-   the globals, the ISwerve object and its own stack, and swv_WrapObject for every BREW wrapper: the
-   engine's heap and stack sections. Nothing is returned (r0 is left as the code used it). In User mode,
-   as khvcemu runs, it does nothing. Evidence: 0x0103aed8 - 0x0103af84 (`mrs r4, apsr` / `tst r4, #0xf`,
-   `mrc p15, #0, r1, c2, c0, #0` / `lsr r6, r0, #0x14` / `ldr r5, [r7, r6, lsl #2]`, `and r0, r5, #0xf`
-   / `cmp r0, #0xa`, `ldr r0, [r0, #0xc0]` / `blx r0` / `ldr r0, [r0, #0x20]` / `add r0, r0, #0x10` with
-   5, `orr r0, r4, #0xc` / `msr cpsr_c, r0`, `mvn r1, #0` / `mcr p15, #0, r1, c3, c0, #0`, `mrc p15, #0,
-   apsr_nzcv, c7, c14, #3`, `bic r1, r5, #0xf` / `orr r1, r1, #0xe` / `str`, `mcr p15, #0, r2, c8, c6,
-   #0`). */
-/* ---- The code behind the "unreachable block" warnings ---------------------------------------------
- *
- * The decompiler reduced this function to nothing, but the blocks it removed are real code: privileged
- * MMU / cache maintenance behind a check of the processor mode (`mrs r4, cpsr; tst r4, #0xf; beq exit`).
- * It took the low four CPSR bits to be 0, User mode (0x10), which is how khvcemu runs the game: there
- * the function does nothing, and the C body below is that. In a privileged mode on the phone the whole
- * function runs; it is reconstructed by hand here (from 0x0103aed8 - 0x0103af84) so the removed code
- * is not lost.
- *
- * The coprocessor and status-register accesses have no C equivalent. They are written as the calls of
- * kh_mod.c engine_memory_set_caching (the same kind of code in kh.mod), each one instruction:
- *   cpsr_read()                           mrs   rX, cpsr
- *   cpsr_write_control(v)                 msr   cpsr_c, rX
- *   cp15_read_translation_base()          mrc   p15, 0, rX, c2, c0, 0
- *   cp15_read_domain_access()             mrc   p15, 0, rX, c3, c0, 0
- *   cp15_write_domain_access(v)           mcr   p15, 0, rX, c3, c0, 0
- *   cp15_dcache_test_clean_invalidate()   mrc   p15, 0, pc, c7, c14, 3  (ARM926; loops until clean)
- *   cp15_invalidate_data_tlb(mva)         mcr   p15, 0, rX, c8, c6, 0
- * GetAppInstance is the helper table's (+0xc0), as in swv_SetGlobal00.
- *
- * void swv_SetSectionWriteBack(const void *address)
- * {
- *   uint32  mode = cpsr_read();
- *   uint32 *translationTable;
- *   uint32  descriptor;
- *   uint32 *slot;
- *   int32   remaining;
- *   uint32  savedDomainAccess;
- *
- *   if ((mode & 0xf) == 0)                       // User mode: nothing to do
- *     return;
- *   translationTable = (uint32 *)(cp15_read_translation_base() & 0xffffc000);
- *   descriptor = translationTable[(uint32)address >> 20];
- *   if ((descriptor & 0xf) != 0xa)               // only a write-through section (C=1, B=0)
- *     return;
- *   slot = (*(SwerveGlobals **)((uint8 *)GetAppInstance() + 0x20))->savedSectionDescriptors;
- *   for (remaining = 5; *slot != 0; slot++)      // the first free one of the 5 slots
- *     if (--remaining == 0)
- *       return;                                  // all 5 in use: nothing changed
- *   *slot = descriptor;
- *   cpsr_write_control(mode | 0xc);              // System mode (from SVC, IRQ, ...)
- *   savedDomainAccess = cp15_read_domain_access();
- *   cp15_write_domain_access(0xffffffff);        // every domain = manager (no permission checks)
- *   cp15_dcache_test_clean_invalidate();
- *   translationTable[(uint32)address >> 20] = (descriptor & ~0xfu) | 0xe;  // write-back (C=1, B=1)
- *   cp15_invalidate_data_tlb(0);                 // r2, 0 here: not the section's address (as written)
- *   cp15_write_domain_access(savedDomainAccess);
- *   cpsr_write_control(mode);
- * }
- */
+   B=1, in System mode with every domain manager and the data cache cleaned. swv_NewSwerve calls it for the
+   globals, the ISwerve object and its own stack, and swv_WrapObject for every BREW wrapper: the engine's
+   heap and stack sections. Nothing is returned (r0 is left as the code used it). In User mode, as khvcemu
+   runs, it does nothing. Evidence: 0x0103aed8 - 0x0103af84 (`mrs r4, apsr` / `tst r4, #0xf`, `mrc p15, #0,
+   r1, c2, c0, #0` / `lsr r6, r0, #0x14` / `ldr r5, [r7, r6, lsl #2]`, `and r0, r5, #0xf` / `cmp r0, #0xa`,
+   `ldr r0, [r0, #0xc0]` / `blx r0` / `ldr r0, [r0, #0x20]` / `add r0, r0, #0x10` with 5, `orr r0, r4,
+   #0xc` / `msr cpsr_c, r0`, `mvn r1, #0` / `mcr p15, #0, r1, c3, c0, #0`, `mrc p15, #0, apsr_nzcv, c7,
+   c14, #3`, `bic r1, r5, #0xf` / `orr r1, r1, #0xe` / `str`, `mcr p15, #0, r2, c8, c6, #0`). Verified
+   against the binary under emulation (unicorn, callees stubbed, the status-register and cp15 instructions
+   trapped and scripted, privileged and User modes): 3,000 cases, the same. */
+/* Ghidra reduced it to nothing: it took the CPSR mode bits to be 0 and removed the privileged code as
+   unreachable. The status-register and cp15 instructions are written as the instruction helpers of
+   common.h (cpsr_read, cpsr_write_control, cp15_*), the one exception to "no new calls": they are
+   instructions, not functions. GetAppInstance is the helper table's (+0xc0), as in swv_SetGlobal00. */
 void swv_SetSectionWriteBack(const void *address)
 
 {
-  /* User mode: nothing (see above); address is only read in a privileged mode */
+  uint32 mode;
+  uint32 *translationTable;        /* the MMU first-level table */
+  uint32 descriptor;
+  uint8 *applet;
+  uint32 *slot;                    /* SwerveGlobals->savedSectionDescriptors */
+  int32 remaining;
+  uint32 savedDomainAccess;
+
+  mode = cpsr_read();
+  if ((mode & 0xf) == 0)                         /* User mode: nothing to do */
+    return;
+  translationTable = (uint32 *)(cp15_read_translation_base() & 0xffffc000);
+  descriptor = translationTable[(uint32)address >> 20];
+  if ((descriptor & 0xf) != 0xa)                 /* only a write-through section (C=1, B=0) */
+    return;
+  applet = (uint8 *)(*g_pHelperFuncs->GetAppInstance)();
+  slot = (*(SwerveGlobals **)(applet + 0x20))->savedSectionDescriptors;
+  for (remaining = 5; *slot != 0; slot++)        /* the first free one of the 5 slots */
+    if (--remaining == 0)
+      return;                                    /* all 5 in use: nothing changed */
+  *slot = descriptor;
+  cpsr_write_control(mode | 0xc);                /* System mode (from SVC, IRQ, ...) */
+  savedDomainAccess = cp15_read_domain_access();
+  cp15_write_domain_access(0xffffffff);          /* every domain manager (no permission checks) */
+  while (cp15_dcache_test_clean_invalidate() == 0) {
+    /* until the data cache is clean */
+  }
+  translationTable[(uint32)address >> 20] = (descriptor & ~0xfu) | 0xe;   /* write-back (C=1, B=1) */
+  cp15_invalidate_data_tlb(0);                   /* r2, 0 here: not the section's address (as written) */
+  cp15_write_domain_access(savedDomainAccess);
+  cpsr_write_control(mode);
 }
 
 /* ==== 0x0103AF88  (file offset 0x3AF88)  swv_SetGlobal00 ============================================= */

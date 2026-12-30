@@ -130,5 +130,17 @@ typedef struct float64 {
 #define FLOAT_EQ(a,b) (FLOAT_ORDERED(a,b) && FLOAT_KEY(a) == FLOAT_KEY(b))
 int software_interrupt(int number);      /* Ghidra's name for the `svc` (swi) instruction, not a function:
                                             the trap with the given number, its result as r0 leaves it */
+/* Privileged CPU instructions, not functions: the status-register and cp15 (MMU / cache) accesses of
+   kh_mod.c engine_memory_set_caching and swv21brew.c swv_RestoreSectionCaching / swv_SetSectionWriteBack,
+   which have no C equivalent. Each "call" stands for the one instruction after it (ARM926EJ-S). */
+uint32 cpsr_read(void);                  /* mrs rX, cpsr */
+void cpsr_write_control(uint32 value);   /* msr cpsr_c, rX (the mode and interrupt bits) */
+uint32 cp15_read_translation_base(void); /* mrc p15, 0, rX, c2, c0, 0: the MMU first-level table */
+uint32 cp15_read_domain_access(void);    /* mrc p15, 0, rX, c3, c0, 0 */
+void cp15_write_domain_access(uint32 value);   /* mcr p15, 0, rX, c3, c0, 0 */
+int32 cp15_dcache_test_clean_invalidate(void); /* mrc p15, 0, pc, c7, c14, 3: cleans and invalidates
+                                            some of the data cache; nonzero (Z set) when it is all clean */
+void cp15_invalidate_data_tlb(uint32 address); /* mcr p15, 0, rX, c8, c6, 0: the data TLB entry of
+                                            address */
 
 #endif /* COMMON_H */
