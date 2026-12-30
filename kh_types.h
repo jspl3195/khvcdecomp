@@ -251,7 +251,8 @@ typedef struct UIElementVtbl {
 
 typedef struct UIElement {
     const UIElementVtbl *vtable;  /* +0x00 its class's vtable (VTABLE_00101724 for a plain element) */
-    uint8  visible;               /* +0x04 drawn only when set (FUN_00107d24); 1 from ui_element_create */
+    uint8  visible;               /* +0x04 drawn only when set (ui_element_draw); 1 from
+                                     ui_element_create */
     uint8  unknown_05[0x03];
     AEERect *rect;                /* +0x08 its rectangle (allocated by ui_element_create) */
     int32    id;                    /* +0x0c its id among its parent's children (ui_element_add_child) */
@@ -261,7 +262,8 @@ typedef struct UIElement {
                                      (ui_element_get_secondary_color) */
     uint32 borderColor;           /* +0x18 the outline of its background; -1: the parent's
                                      (ui_element_get_border_color) */
-    uint8  hasBackground;         /* +0x1c FUN_00107d24 paints its rectangle (secondary fill, border outline) */
+    uint8  hasBackground;         /* +0x1c ui_element_draw paints its rectangle (secondary fill, border
+                                     outline) */
     uint8  unknown_1d[0x03];
     int32   *owner;                 /* +0x20 the menu (screen) it belongs to; screen_stack_handle_event
                                        handles its events */
@@ -500,8 +502,9 @@ typedef struct Progress {
     int32    spells[3];             /* +0x59c 0 at the start; set for each spell the player has (GUESS: names);
                                      character_on_key casts only those */
     int32    showEnemyHealth;       /* +0x5a8 GUESS: name (a fourth ability after the spells, a "scan"); 1
-                                     after a reset (FUN_0010f9a4); when set, an enemy that is hit shows its
-                                     health in the HUD (enemy_hopper_turn, enemy_turn); saved as '0'/'1' */
+                                     after a reset (progress_new_game); when set, an enemy that is hit shows
+                                     its health in the HUD (enemy_hopper_turn, enemy_turn); saved as '0'/'1'
+                                     */
     int32    field_5ac;             /* +0x5ac 0 at the start */
     int32    field_5b0;             /* +0x5b0 0 at the start */
     int32    field_5b4;             /* +0x5b4 0 at the start; GUESS: a count of items that refill half the MP
@@ -534,7 +537,7 @@ typedef struct Progress {
     uint8   *saveCopy;             /* +0x728 GUESS: name; the last saved game, 0x800 bytes (progress_save
                                      copies it there), which the loader progress_load reads with no file
                                      name */
-} Progress;                       /* 0x72c bytes (INTEGER_1836, FUN_0010b4e4) */
+} Progress;                       /* 0x72c bytes (INTEGER_1836, progress_create) */
 
 /* ---- Level objects -------------------------------------------------------------------------------
  * game_create_objects walks the level's scene (Swerve nodes) and makes a level object for every node
@@ -831,7 +834,8 @@ typedef struct Character {
     uint32 field_288;             /* +0x288 a float (its bits); level data 0x1218EC09 */
     uint32 field_28c;             /* +0x28c a float (its bits); level data 0x2073D363 */
     int32    field_290;             /* +0x290 0 at creation */
-    uint32 field_294;             /* +0x294 a float (its bits): FUN_00126618(level data 0x1932DEDD, 1000.0) */
+    uint32 field_294;             /* +0x294 a float (its bits): float_divide(level data 0x1932DEDD,
+                                     1000.0) */
     int32    field_298;             /* +0x298 when set (or field_29c), a move leaves its state alone
                                      (character_block_move) */
     int32    field_29c;             /* +0x29c landing makes field_1cc 10 when set, 9 when not; when set,
@@ -1420,8 +1424,8 @@ typedef struct Intro {
  * appear (combat_region_take_one), then lives through the states of enemy_update. */
 struct CombatRegion;
 
-/* The items an combat region's enemies drop (100 bytes, FUN_0010b014; GUESS: names): 10 slots, each an
- * item on the ground for a limited time. A slot is free when its timeLeft is 0
+/* The items an combat region's enemies drop (100 bytes, item_drops_create; GUESS: names): 10 slots, each
+ * an item on the ground for a limited time. A slot is free when its timeLeft is 0
  * (item_drops_find_free_slot). item_drops_spawn drops items into free slots; item_drops_update counts the
  * times down and gives the reward when the player picks one up. */
 typedef struct ItemDrops {
@@ -1588,7 +1592,8 @@ typedef struct CombatRegion {
     struct KHApp *app;            /* +0x084 */
     uint8  unknown_88[0x88];
     int32    active;                /* +0x110 0 at creation; GUESS: the player is in its area */
-    ItemDrops *itemDrops;         /* +0x114 its item drops (FUN_0010b014; updated by item_drops_update) */
+    ItemDrops *itemDrops;         /* +0x114 its item drops (item_drops_create; updated by
+                                     item_drops_update) */
     uint32 enemyMaximumHealth;    /* +0x118 a float (its bits); level data, default 5.0 */
     uint32 field_11c;             /* +0x11c a float (its bits); level data, default 1.0: the damage its
                                      enemies' hits deal (enemy_hit_player_if_near) */

@@ -20,7 +20,7 @@ This work was possible thanks to [khvcemu](https://github.com/khrecast/khvcemu).
 Each function starts with a banner that gives its address in the module and its offset in the file:
 
 ```c
-/* ==== 0x00124954  (file offset 0x24954)  FUN_00124954 ==== */
+/* ==== 0x00124954  (file offset 0x24954)  double_add ==== */
 ```
 
 ## Target C version

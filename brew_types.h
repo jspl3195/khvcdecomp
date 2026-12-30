@@ -317,7 +317,8 @@ typedef struct AEEHelperFuncs {
      *   5. Return the result bits low word in r0, high word in r1. Do not touch r2/r3 meaningfully
      *      (caller-saved) and do not write memory.
      *
-     * The call in kh.mod (FUN_00107230, case 0xb of a UI/widget draw switch, call at 0x00107718)
+     * The call in kh.mod (menu_item_draw_over_children, case 0xb of a UI/widget draw switch, call at
+     * 0x00107718)
      *       a = (double)(int)obj->+0x54;            // 0x125604 int->double
      *       b = (double)(int)obj->+0x58;            // 0x125604 int->double
      *       r = f_op(a, b, 3);                      // a / b
@@ -655,9 +656,10 @@ typedef struct IFileVtbl {
 } IFileVtbl;
 struct IFile { const IFileVtbl *pvt; };
 
-/* ITextCtl (GUESS: the class kh.mod creates as 0x01003009 for a UI element's key listener, FUN_0010bba0;
- * khvcemu does not create it, so CreateInstance fails there). The slot order is BREW's IControl followed
- * by ITextCtl's own, matched to the slots kh.mod calls (+0x08, +0x0c, +0x10, +0x18, +0x20, +0x48). */
+/* ITextCtl (GUESS: the class kh.mod creates as 0x01003009 for a UI element's key listener,
+ * menu_item_create; khvcemu does not create it, so CreateInstance fails there). The slot order is BREW's
+ * IControl followed by ITextCtl's own, matched to the slots kh.mod calls (+0x08, +0x0c, +0x10, +0x18,
+ * +0x20, +0x48). */
 typedef struct ITextCtlVtbl {
     /*  0 +0x00 */ uint32 (*AddRef)(ITextCtl *po);
     /*  1 +0x04 */ uint32 (*Release)(ITextCtl *po);

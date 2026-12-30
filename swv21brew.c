@@ -44082,8 +44082,8 @@ void swvObject3D_GetUserId(ISwerveObject *po,int32 *pUserId)
    SwerveObject3DVtbl.GetUserParameter; the M3G file's user parameters, section 11.19, which JSR-184 1.1
    hands over as the user object): *pLength = swvObject3D_GetUserParameterValue(the native object
    (po->pNative, less 4 when not NULL), id, size, buffer), the parameter's length, -1 when there is
-   none; that length is also left in r0, and the game uses it (kh_mod.c FUN_0011448c). pLength is the
-   fifth argument, on the stack (Ghidra had read it as in_stack and dropped r1 - r3). Evidence:
+   none; that length is also left in r0, and the game uses it (kh_mod.c user_parameter_get_text). pLength
+   is the fifth argument, on the stack (Ghidra had read it as in_stack and dropped r1 - r3). Evidence:
    0x01035114 - 0x01035130 (`ldr r4, [sp, #8]`, `subne r0, r0, #4`, `bl 0x01010d40` with r1 - r3 passed
    through, `str r0, [r4]`). */
 int32 swvObject3D_GetUserParameter(ISwerveObject *po,int32 id,int32 size,uint8 *buffer,int32 *pLength)
