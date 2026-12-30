@@ -106,7 +106,8 @@ int32 engine_memory_set_caching(ISwerve *swerve,int32 mode)
    not 0 (cmp r0, #0; movne pc, lr), else raises SIGFPE / divide by zero (rt_div0_raise: the binary's tail
    jump to 0x00100a4c) and returns its result. Ghidra had followed that jump and the next two
    (raise_signal_and_exit, semihosting_exit) and shown their code as this function's. enemy_take_hit calls
-   it twice with 360 (GUESS: the leftover check of two `% 360` whose results the compiler dropped). */
+   it twice with 360 (GUESS: the leftover check of two `% 360` whose results the compiler dropped).
+   Verified against the binary under emulation (unicorn, callees stubbed): 440 cases, the same. */
 int32 rt_div0(int32 divisor)
 
 {
@@ -120,11 +121,12 @@ int32 rt_div0(int32 divisor)
 /* GUESS: name. memset(destination, 0, byteCount) for a word-aligned destination: the ARM C library's
    __rt_memclr_w (ADS / RVCT; __aeabi_memclr4 in later ABIs), which the compiler calls itself to clear
    local structures. There is no fill-value parameter: the value is always 0. Evidence (0x00100110-
-   0x00100164): r2, r3, ip and lr are set to 0; while at least 32 bytes remain, two
-   `stmhs r0!, {r2, r3, ip, lr}` write 32 bytes; the remaining 0-31 bytes are written by testing the
-   bits of the count (16, 8, 4, 2, 1 bytes); the destination is never aligned first (hence "word-
-   aligned"). Returns the address just past the last byte cleared (r0). All 5 callers are in
-   FUN_00101ad8, clearing parts of its local array local_74 (0x18 or 0x1c bytes). */
+   0x00100164): r2, r3, ip and lr are set to 0; while at least 32 bytes remain, two `stmhs r0!, {r2, r3,
+   ip, lr}` write 32 bytes; the remaining 0-31 bytes are written by testing the bits of the count (16, 8,
+   4, 2, 1 bytes); the destination is never aligned first (hence "word-aligned"). Returns the address just
+   past the last byte cleared (r0). All 5 callers are in FUN_00101ad8, clearing parts of its local array
+   local_74 (0x18 or 0x1c bytes). Verified against the binary under emulation (unicorn, callees stubbed):
+   403 cases, the same. */
 void * memset(void *destination,uint32 byteCount)
 
 {
@@ -159,15 +161,15 @@ void * memset(void *destination,uint32 byteCount)
 }
 
 /* ==== 0x00100168  (file offset 0x00168)  memcpy ====================================================== */
-/* GUESS: name. memcpy(destination, source, byteCount) for any alignment: the ARM C library's
-   __rt_memcpy (ADS / RVCT), which the compiler calls itself for structure copies. Evidence
-   (0x00100168-0x00100284): fewer than 4 bytes go straight to the byte tail; otherwise single bytes
-   are copied until the destination is word-aligned; with an aligned source it then tail-jumps to
-   memcpy_word_aligned (0x001001a0 -> 0x0010021c), which returns the end pointers; a misaligned source is read a
-   word at a time and each destination word is built from two neighbouring source words (lsr/orr ...
-   lsl, one loop per offset 1, 2, 3); the last 0-3 bytes are copied one at a time. Returns the end
-   pointers, as the binary leaves them: r0 the destination's, r1 the source's (no caller uses them).
-   All 10 callers copy 8 bytes (or 10 once). */
+/* GUESS: name. memcpy(destination, source, byteCount) for any alignment: the ARM C library's __rt_memcpy
+   (ADS / RVCT), which the compiler calls itself for structure copies. Evidence (0x00100168-0x00100284):
+   fewer than 4 bytes go straight to the byte tail; otherwise single bytes are copied until the destination
+   is word-aligned; with an aligned source it then tail-jumps to memcpy_word_aligned (0x001001a0 ->
+   0x0010021c), which returns the end pointers; a misaligned source is read a word at a time and each
+   destination word is built from two neighbouring source words (lsr/orr ... lsl, one loop per offset 1, 2,
+   3); the last 0-3 bytes are copied one at a time. Returns the end pointers, as the binary leaves them: r0
+   the destination's, r1 the source's (no caller uses them). All 10 callers copy 8 bytes (or 10 once).
+   Verified against the binary under emulation (unicorn, callees stubbed): 599 cases, the same. */
 uint64 memcpy(void *destination,void *source,uint32 byteCount)
 
 {
@@ -195,14 +197,15 @@ uint64 memcpy(void *destination,void *source,uint32 byteCount)
 }
 
 /* ==== 0x0010021C  (file offset 0x0021C)  memcpy_word_aligned ========================================= */
-/* GUESS: name. memcpy(destination, source, byteCount) for word-aligned destination and source: the ARM
-   C library's __rt_memcpy_w (ADS / RVCT; __aeabi_memcpy4 in later ABIs), which the compiler calls
-   itself when it knows both sides are word-aligned. Evidence (0x0010021c-0x00100284): while at least 32
-   bytes remain, two `ldmhs r1!, {r3, r4, ip, lr}` / `stmhs r0!, {...}` pairs copy 32 bytes; the rest of
-   the count is copied by its bits (16, 8, 4 bytes with ldm/stm and ldr/str, then 1 and 2 single bytes
-   in the byte tail at 0x00100268, shared with memcpy); alignment is never checked. Returns the end
-   pointers, as the binary leaves them: r0 the destination's, r1 the source's (no caller uses them).
-   Callers copy constant tables into local arrays / structures (0x14-0x74 bytes, all multiples of 4). */
+/* GUESS: name. memcpy(destination, source, byteCount) for word-aligned destination and source: the ARM C
+   library's __rt_memcpy_w (ADS / RVCT; __aeabi_memcpy4 in later ABIs), which the compiler calls itself
+   when it knows both sides are word-aligned. Evidence (0x0010021c-0x00100284): while at least 32 bytes
+   remain, two `ldmhs r1!, {r3, r4, ip, lr}` / `stmhs r0!, {...}` pairs copy 32 bytes; the rest of the
+   count is copied by its bits (16, 8, 4 bytes with ldm/stm and ldr/str, then 1 and 2 single bytes in the
+   byte tail at 0x00100268, shared with memcpy); alignment is never checked. Returns the end pointers, as
+   the binary leaves them: r0 the destination's, r1 the source's (no caller uses them). Callers copy
+   constant tables into local arrays / structures (0x14-0x74 bytes, all multiples of 4). Verified against
+   the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 uint64 memcpy_word_aligned(void *destination,void *source,uint32 byteCount)
 
 {
@@ -225,7 +228,7 @@ uint64 memcpy_word_aligned(void *destination,void *source,uint32 byteCount)
    the dividend does not need and ended by a sentinel bit carrying out of the quotient; written here as one
    loop over the 32 bits, with the same results. A divisor of 0 goes to rt_div0_raise (the binary's tail
    jump, bcs at 0x001002e0): its result in the low word, the high word as that path leaves r1 (not set
-   here). */
+   here). Verified against the binary under emulation (unicorn, callees stubbed): 5,089 cases, the same. */
 uint64 rt_sdiv(int32 divisor,int32 dividend)
 
 {
@@ -255,7 +258,8 @@ uint64 rt_sdiv(int32 divisor,int32 dividend)
    remainder in the high word (r1, which the binary leaves there; Ghidra returned only r0); the divisor
    comes first. The same shift-and-subtract as rt_sdiv without the signs, written here as one loop. A
    divisor of 0 goes to rt_div0_raise (the binary's tail jump, bcs at 0x001003a8): its result in the low
-   word, the high word as that path leaves r1 (not set here). */
+   word, the high word as that path leaves r1 (not set here). Verified against the binary under emulation
+   (unicorn, callees stubbed): 2,101 cases, the same. */
 uint64 rt_udiv(uint32 divisor,uint32 dividend)
 
 {
@@ -490,9 +494,10 @@ float64 math_sqrt(float64 x)
 /* ==== 0x00100A38  (file offset 0x00A38)  set_errno =================================================== */
 /* GUESS: name (the routine is certain: it stores `value` into the app's errno, at KHApp +0xdc; ARM's C
    library has the same routine as __set_errno). kh.mod keeps the C library's errno in the app structure
-   because a BREW module has no writable static data (the soft-float status word is at +0xd8 the same
-   way). Its four callers, acos, sin, cos and sqrt, set ERRNO_EDOM before returning NaN for an argument
-   outside their domain; nothing reads it back. Returns r0 as the binary leaves it: the errno pointer. */
+   because a BREW module has no writable static data (the soft-float status word is at +0xd8 the same way).
+   Its four callers, acos, sin, cos and sqrt, set ERRNO_EDOM before returning NaN for an argument outside
+   their domain; nothing reads it back. Returns r0 as the binary leaves it: the errno pointer. Verified
+   against the binary under emulation (unicorn, callees stubbed): 486 cases, the same. */
 int32 * set_errno(int32 value)
 
 {
@@ -504,10 +509,11 @@ int32 * set_errno(int32 value)
 
 
 /* ==== 0x00100A4C  (file offset 0x00A4C)  rt_div0_raise =============================================== */
-/* GUESS: name. The divide-by-zero error path shared by rt_div0 and the integer divides rt_sdiv and
-   rt_udiv (their jumps at 0x001002e0, 0x001003a8): raise_signal_and_exit(SIGFPE 2, divide by zero 2),
-   the binary's tail jump (0x00100a54). A routine Ghidra has no function for; written from its
-   disassembly (mov r0, #2; mov r1, #2; b 0x00101440). */
+/* GUESS: name. The divide-by-zero error path shared by rt_div0 and the integer divides rt_sdiv and rt_udiv
+   (their jumps at 0x001002e0, 0x001003a8): raise_signal_and_exit(SIGFPE 2, divide by zero 2), the binary's
+   tail jump (0x00100a54). A routine Ghidra has no function for; written from its disassembly (mov r0, #2;
+   mov r1, #2; b 0x00101440). Verified against the binary under emulation (unicorn, callees stubbed): 713
+   cases, the same. */
 int32 rt_div0_raise(void)
 
 {
@@ -568,12 +574,13 @@ float64 math_kernel_cos(float64 x,float64 y)
 /* ==== 0x00100C2C  (file offset 0x00C2C)  math_polynomial ============================================= */
 /* GUESS: name. The math library's polynomial: Horner's rule over a table of count doubles, the
    highest-order coefficient last: table[count - 1] * x + table[count - 2], * x + ..., + table[0], each
-   step a double_multiply and a double_add (the last a tail jump, 0x00100d84). The binary unrolls the
-   loop eight times, entering it through a jump table (0x00100c50) and looping back while more than
-   eight steps remain; written here as the loop, the calls made the same and in the same order. Its
-   first entry, for count 1, still runs eight steps (0x00100c58 to the loop's end), reading the eight
-   doubles before the table, as does a count below 1; no caller passes those (acos 6 and 4, the cosine
-   kernel 6, the sine kernel 5). */
+   step a double_multiply and a double_add (the last a tail jump, 0x00100d84). The binary unrolls the loop
+   eight times, entering it through a jump table (0x00100c50) and looping back while more than eight steps
+   remain; written here as the loop, the calls made the same and in the same order. Its first entry, for
+   count 1, still runs eight steps (0x00100c58 to the loop's end), reading the eight doubles before the
+   table, as does a count below 1; no caller passes those (acos 6 and 4, the cosine kernel 6, the sine
+   kernel 5). Verified against the binary under emulation (unicorn, callees stubbed): 606 cases, the same.
+   */
 float64 math_polynomial(const float64 *table,int32 count,float64 x)
 
 {
@@ -769,10 +776,11 @@ float64 math_kernel_sin(float64 x,float64 y,int32 tail)
    hence its many callers) with the operands a (r0:r1) and b (r2:r3) and the control word on the stack:
    raises SIGFPE with the five IEEE exception bits (control & 0x7c000000; GUESS: their order) and returns
    0.0. It first offers the exception to a user trap handler (with 0, &result, &a, &b, control), but that
-   weak function is not linked: its call (0x00101408) is the word 0xEBFFFFFF, a bl to the next
-   instruction, so r0 stays 0 and the "handled: return its result" path (0x00101410 - 0x00101418,
-   Ghidra's unreachable blocks) never runs; it is not written here. a and b are only stored for that
-   handler. Returns the double 0.0 (a float caller takes its low word, 0.0f). */
+   weak function is not linked: its call (0x00101408) is the word 0xEBFFFFFF, a bl to the next instruction,
+   so r0 stays 0 and the "handled: return its result" path (0x00101410 - 0x00101418, Ghidra's unreachable
+   blocks) never runs; it is not written here. a and b are only stored for that handler. Returns the double
+   0.0 (a float caller takes its low word, 0.0f). Verified against the binary under emulation (unicorn,
+   callees stubbed): 605 cases, the same. */
 float64 float_raise_exception(uint32 aLow,uint32 aHigh,uint32 bLow,uint32 bHigh,uint32 control)
 
 {
@@ -788,7 +796,8 @@ float64 float_raise_exception(uint32 aLow,uint32 aHigh,uint32 bLow,uint32 bHigh,
    the default handler), exits through semihosting: the binary's tail jump to semihosting_exit
    (0x00101454). Called by the floating-point exception routine float_raise_exception as
    raise_signal_and_exit(2, controlWord & 0x7c000000) (SIGFPE with the IEEE exception bits). Returns r0 as
-   the binary leaves it: 0, or semihosting_exit's result. */
+   the binary leaves it: 0, or semihosting_exit's result. Verified against the binary under emulation
+   (unicorn, callees stubbed): 787 cases, the same. */
 int32 raise_signal_and_exit(int32 signal,int32 type)
 
 {
@@ -805,15 +814,13 @@ int32 raise_signal_and_exit(int32 signal,int32 type)
    instruction - ARM's linker's placeholder for a weak function that was not linked (as in
    float_raise_exception). r0 keeps SIG_DFL, the `cmp r0, r6` always finds it, and the binary tail-jumps
    (0x0010148c) to the default handler, default_signal_handler. What the rest would do, and never does in
-   this build (0x00101490 - 0x001014b0, Ghidra's "unreachable" blocks):
-       if (handler != SIG_IGN)
-         handler(signal, type);
-       return 0;
-   SIG_DFL and SIG_IGN are PC-relative values in the binary: 0x000FFFFF and 0x000FFFFD, the module base
-   - 1 and - 3 (GUESS: ARM's (void (*)(int))-1 and -3). Callers: raise_signal_and_exit only; the
-   divides' division by zero reaches it there (rt_div0_raise, with (2, 2): SIGFPE, divide by zero;
-   Ghidra had shown that path inlined in rt_div0, rt_sdiv and rt_udiv). Returns the default handler's
-   result, 1. */
+   this build (0x00101490 - 0x001014b0, Ghidra's "unreachable" blocks): if (handler != SIG_IGN)
+   handler(signal, type); return 0; SIG_DFL and SIG_IGN are PC-relative values in the binary: 0x000FFFFF
+   and 0x000FFFFD, the module base - 1 and - 3 (GUESS: ARM's (void (*)(int))-1 and -3). Callers:
+   raise_signal_and_exit only; the divides' division by zero reaches it there (rt_div0_raise, with (2, 2):
+   SIGFPE, divide by zero; Ghidra had shown that path inlined in rt_div0, rt_sdiv and rt_udiv). Returns the
+   default handler's result, 1. Verified against the binary under emulation (unicorn, callees stubbed): 437
+   cases, the same. */
 int32 raise_signal(int32 signal,int32 type)
 
 {
@@ -824,9 +831,10 @@ int32 raise_signal(int32 signal,int32 type)
 /* ==== 0x001014BC  (file offset 0x014BC)  semihosting_exit ============================================ */
 /* A routine Ghidra has no function for (only reached by raise_signal_and_exit's tail jump at 0x00101454):
    written from its disassembly (0x001014bc - 0x001014c8). ARM semihosting SYS_EXIT
-   (angel_SWIreason_ReportException): r0 = 0x18, r1 = ADP_Stopped_ApplicationExit, `swi 0x123456` asks
-   an attached debugger to stop the program; on a phone (and in khvcemu, which does not emulate swi)
-   nothing services it, and the routine returns. Returns r0 as the trap leaves it. */
+   (angel_SWIreason_ReportException): r0 = 0x18, r1 = ADP_Stopped_ApplicationExit, `swi 0x123456` asks an
+   attached debugger to stop the program; on a phone (and in khvcemu, which does not emulate swi) nothing
+   services it, and the routine returns. Returns r0 as the trap leaves it. Verified against the binary
+   under emulation (unicorn, callees stubbed, the svc trapped and scripted): 1,460 cases, the same. */
 int32 semihosting_exit(void)
 
 {
@@ -837,18 +845,19 @@ int32 semihosting_exit(void)
 
 /* ==== 0x001014D4  (file offset 0x014D4)  default_signal_handler ====================================== */
 /* A routine Ghidra has no function for (only reached by raise_signal's tail jump at 0x0010148c; Ghidra
-   pasted its code into raise_signal): written from its disassembly (0x001014d4 - 0x001015b4). The ARM
-   C library's default signal handler: writes a newline, the signal's message from the library's table
-   (13 entries of 0x17 bytes: 1 "Abnormal termination", 2 "Arithmetic exception: ", 3 "Illegal
-   instruction", 4 "Interrupt received", 5 "Illegal address", 6 "Termination request", 7 "Stack
-   overflow", 8 "Redirect: can't open: ", 9 "Out of heap memory", 10 / 11 "User-defined signal 1 / 2",
-   12 "Pure virtual fn called", 13 "C++ library exception"; any other signal "Unknown signal"), a
-   detail and a newline through debug_write_char, and returns 1 (not handled: the caller exits). The
-   detail: for signal 2 (SIGFPE) the first of the IEEE exception bits in `type` - 0x04000000 "Invalid
-   Operation", 0x08000000 or type 2 "Divide By Zero", 0x10000000 "Overflow", 0x20000000 "Underflow",
-   0x40000000 "Inexact Result" (which confirms the meaning of those bits in the soft-float control
-   words, DOUBLE_ADD_NONFINITE_OPERAND_CODE and DOUBLE_ADD_FINITE_OPERANDS_CODE); for signal 8 `type` is
-   the file name; signal 9 with type 1 prints ": Heap memory corrupted" instead of its message. */
+   pasted its code into raise_signal): written from its disassembly (0x001014d4 - 0x001015b4). The ARM C
+   library's default signal handler: writes a newline, the signal's message from the library's table (13
+   entries of 0x17 bytes: 1 "Abnormal termination", 2 "Arithmetic exception: ", 3 "Illegal instruction", 4
+   "Interrupt received", 5 "Illegal address", 6 "Termination request", 7 "Stack overflow", 8 "Redirect:
+   can't open: ", 9 "Out of heap memory", 10 / 11 "User-defined signal 1 / 2", 12 "Pure virtual fn called",
+   13 "C++ library exception"; any other signal "Unknown signal"), a detail and a newline through
+   debug_write_char, and returns 1 (not handled: the caller exits). The detail: for signal 2 (SIGFPE) the
+   first of the IEEE exception bits in `type` - 0x04000000 "Invalid Operation", 0x08000000 or type 2
+   "Divide By Zero", 0x10000000 "Overflow", 0x20000000 "Underflow", 0x40000000 "Inexact Result" (which
+   confirms the meaning of those bits in the soft-float control words, DOUBLE_ADD_NONFINITE_OPERAND_CODE
+   and DOUBLE_ADD_FINITE_OPERANDS_CODE); for signal 8 `type` is the file name; signal 9 with type 1 prints
+   ": Heap memory corrupted" instead of its message. Verified against the binary under emulation (unicorn,
+   callees stubbed): 1,500 cases, the same. */
 int32 default_signal_handler(int32 signal,int32 type)
 
 {
@@ -887,14 +896,15 @@ int32 default_signal_handler(int32 signal,int32 type)
 
 
 /* ==== 0x00101638  (file offset 0x01638)  debug_write_char ============================================ */
-/* GUESS: name. Writes one character to the debugger's console through ARM semihosting: the ARM C
-   library's _ttywrch(int ch). Evidence (0x00101638-0x0010164c): `strb r0, [sp]` stores the character in
-   a 1-byte stack buffer, `mov r0, #3` (SYS_WRITEC, write one character), `mov r1, sp` (its address),
-   `svc #0x123456` (the ARM-mode semihosting trap). Returns r0 as the trap leaves it (SYS_WRITEC
-   defines no result; Ghidra's CONCAT44(local_8, 3) assumed r0 kept the 3, and r1 is the buffer's
-   address). Its only caller is raise_signal (raise / the default signal
-   handler), which prints its "Arithmetic exception: ..." message with it. With no debugger attached
-   (a phone, khvcemu) the trap does nothing useful. */
+/* GUESS: name. Writes one character to the debugger's console through ARM semihosting: the ARM C library's
+   _ttywrch(int ch). Evidence (0x00101638-0x0010164c): `strb r0, [sp]` stores the character in a 1-byte
+   stack buffer, `mov r0, #3` (SYS_WRITEC, write one character), `mov r1, sp` (its address), `svc
+   #0x123456` (the ARM-mode semihosting trap). Returns r0 as the trap leaves it (SYS_WRITEC defines no
+   result; Ghidra's CONCAT44(local_8, 3) assumed r0 kept the 3, and r1 is the buffer's address). Its only
+   caller is raise_signal (raise / the default signal handler), which prints its "Arithmetic exception:
+   ..." message with it. With no debugger attached (a phone, khvcemu) the trap does nothing useful.
+   Verified against the binary under emulation (unicorn, callees stubbed, the svc trapped and scripted):
+   1,540 cases, the same. */
 int32 debug_write_char(char character)
 
 {
@@ -903,7 +913,8 @@ int32 debug_write_char(char character)
 }
 
 /* ==== 0x00101744  (file offset 0x01744)  hand-written (no Ghidra function) =========================== */
-/* IApplet vtbl[0]. Disassembly: mov r1,r0; ldr r0,[r0,#8]; add r0,r0,#1; str r0,[r1,#8]; bx lr */
+/* IApplet vtbl[0]. Disassembly: mov r1,r0; ldr r0,[r0,#8]; add r0,r0,#1; str r0,[r1,#8]; bx lr Verified
+   against the binary under emulation (unicorn, callees stubbed): 468 cases, the same. */
 uint32 AEEApplet_AddRef(IApplet *po)
 {
   AEEApplet *pMe = (AEEApplet *)po;
@@ -911,8 +922,9 @@ uint32 AEEApplet_AddRef(IApplet *po)
 }
 
 /* ==== 0x00101758  (file offset 0x01758)  hand-written (no Ghidra function) =========================== */
-/* IApplet vtbl[2]; khvcemu calls this for every event (runtime.py:402-403).
-   Disassembly: ldr ip,[r0,#0x18]; bx ip  - tail call into pAppHandleEvent (kh_HandleEvent). */
+/* IApplet vtbl[2]; khvcemu calls this for every event (runtime.py:402-403). Disassembly: ldr
+   ip,[r0,#0x18]; bx ip  - tail call into pAppHandleEvent (kh_HandleEvent). Verified against the binary
+   under emulation (unicorn, callees stubbed): 368 cases, the same. */
 boolean AEEApplet_HandleEvent(IApplet *po, AEEEvent evt, uint16 wParam, uint32 dwParam)
 {
   AEEApplet *pMe = (AEEApplet *)po;
@@ -970,6 +982,7 @@ boolean AEEApplet_New(int16 nIn,AEECLSID clsID,IShell *pIShell,IModule *pIModule
 }
 
 /* ==== 0x00101898  (file offset 0x01898)  AEEApplet_Release =========================================== */
+/* Verified against the binary under emulation (unicorn, callees stubbed): 398 cases, the same. */
 uint32 AEEApplet_Release(IApplet *po)
 
 {
@@ -1005,9 +1018,10 @@ uint32 AEEApplet_Release(IApplet *po)
 }
 
 /* ==== 0x0010191C  (file offset 0x0191C)  hand-written (no Ghidra function) =========================== */
-/* Default class factory, reached from AEEMod_CreateInstance when pfnModCrInst is NULL. Ghidra
-   merged it into AEEMod_CreateInstance's body (0x101998 branches back to it).
-   Literals: 0x10197c = 0x01026191 (AEECLSID_KH_APPLET); 0x101980 + pc = kh_HandleEvent (0x10e060). */
+/* Default class factory, reached from AEEMod_CreateInstance when pfnModCrInst is NULL. Ghidra merged it
+   into AEEMod_CreateInstance's body (0x101998 branches back to it). Literals: 0x10197c = 0x01026191
+   (AEECLSID_KH_APPLET); 0x101980 + pc = kh_HandleEvent (0x10e060). Verified against the binary under
+   emulation (unicorn, callees stubbed): 772 cases, the same. */
 int32 AEEClsCreateInstance(AEECLSID ClsId, IShell *pIShell, IModule *po, void **ppObj)
 {
   *ppObj = NULL;
@@ -1020,7 +1034,8 @@ int32 AEEClsCreateInstance(AEECLSID ClsId, IShell *pIShell, IModule *po, void **
 }
 
 /* ==== 0x00101984  (file offset 0x01984)  hand-written (no Ghidra function) =========================== */
-/* IModule vtbl[0]. Disassembly: mov r1,r0; ldr r0,[r0,#4]; add r0,r0,#1; str r0,[r1,#4]; bx lr */
+/* IModule vtbl[0]. Disassembly: mov r1,r0; ldr r0,[r0,#4]; add r0,r0,#1; str r0,[r1,#4]; bx lr Verified
+   against the binary under emulation (unicorn, callees stubbed): 720 cases, the same. */
 uint32 AEEMod_AddRef(IModule *po)
 {
   AEEMod *pMe = (AEEMod *)po;
@@ -1042,12 +1057,14 @@ int32 AEEMod_CreateInstance(IModule *po,IShell *pIShell,AEECLSID ClsId,void **pp
 }
 
 /* ==== 0x001019C8  (file offset 0x019C8)  hand-written (no Ghidra function) =========================== */
-/* IModule vtbl[3]. Disassembly: bx lr  (the last instruction of Ghidra's AEEMod_CreateInstance body). */
+/* IModule vtbl[3]. Disassembly: bx lr  (the last instruction of Ghidra's AEEMod_CreateInstance body).
+   Verified against the binary under emulation (unicorn, callees stubbed): 716 cases, the same. */
 void AEEMod_FreeResources(IModule *po, IHeap *ph, IFileMgr *pfm)
 {
 }
 
 /* ==== 0x001019CC  (file offset 0x019CC)  AEEMod_Release ============================================== */
+/* Verified against the binary under emulation (unicorn, callees stubbed): 792 cases, the same. */
 uint32 AEEMod_Release(IModule *po)
 
 {
@@ -2560,14 +2577,15 @@ void hud_resume(Hud *hud)
 
 /* ==== 0x00105224  (file offset 0x05224)  ui_element_set_focus ======================================== */
 /* GUESS: name. Gives `element` the keyboard focus on `screen`: the element keeps its screen (+0x64) and
-   the screen sends it the keys it does not handle itself (Screen.focus, screen_handle_key). The element
-   is marked focused (flags bit 1) and gets its highlight colours by type: types 3, 4, 7 and any other
-   light lavender on slate grey; 5 light yellow on dark grey; 6 light grey on black (its unfocused pair
-   swapped); types 2 and 8 (key picker) keep theirs, and 9 and 10 activate their text control instead
-   (SetActive). It is then redrawn. The element that had the focus is left as it is:
-   ui_element_handle_key clears its bit, deactivates its control and gives it the unfocused colours.
-   Called by ui_element_handle_key when a key moves the focus, and by FUN_00101ad8 and menu_add_buttons
-   for the first row of a new menu. Returns what ui_element_draw returns (the binary's tail jump). */
+   the screen sends it the keys it does not handle itself (Screen.focus, screen_handle_key). The element is
+   marked focused (flags bit 1) and gets its highlight colours by type: types 3, 4, 7 and any other light
+   lavender on slate grey; 5 light yellow on dark grey; 6 light grey on black (its unfocused pair swapped);
+   types 2 and 8 (key picker) keep theirs, and 9 and 10 activate their text control instead (SetActive). It
+   is then redrawn. The element that had the focus is left as it is: ui_element_handle_key clears its bit,
+   deactivates its control and gives it the unfocused colours. Called by ui_element_handle_key when a key
+   moves the focus, and by FUN_00101ad8 and menu_add_buttons for the first row of a new menu. Returns what
+   ui_element_draw returns (the binary's tail jump). Verified against the binary under emulation (unicorn,
+   callees stubbed): 500 cases, the same. */
 int32 ui_element_set_focus(UIElement *element,Screen *screen)
 
 {
@@ -2600,11 +2618,12 @@ int32 ui_element_set_focus(UIElement *element,Screen *screen)
 
 
 /* ==== 0x001052DC  (file offset 0x052DC)  screen_resume_nothing ======================================= */
-/* GUESS: name. The resume method (vtable slot 8, +0x20) of the plain screen class (VTABLE_00101700, made by
-   screen_create): screen_stack_open calls it when the screen is pushed, screen_stack_close_top when it is
-   the top again; for this class it does nothing (`bx lr`, 0x001052dc). The game screen's (VTABLE_0010165C)
-   is hud_resume. Ghidra has no function here (only reached through the vtable); written from its
-   disassembly. */
+/* GUESS: name. The resume method (vtable slot 8, +0x20) of the plain screen class (VTABLE_00101700, made
+   by screen_create): screen_stack_open calls it when the screen is pushed, screen_stack_close_top when it
+   is the top again; for this class it does nothing (`bx lr`, 0x001052dc). The game screen's
+   (VTABLE_0010165C) is hud_resume. Ghidra has no function here (only reached through the vtable); written
+   from its disassembly. Verified against the binary under emulation (unicorn, callees stubbed): 537 cases,
+   the same. */
 void screen_resume_nothing(int32 screen)
 
 {
@@ -2615,11 +2634,12 @@ void screen_resume_nothing(int32 screen)
 /* ==== 0x001052E0  (file offset 0x052E0)  hud_show_text =============================================== */
 /* GUESS: names. Shows a script text on the HUD in text slot `slot` (0 - 4): the slot is emptied first
    (hud_remove_text), and slots 0 and 1 also empty each other; a text box (text_box_create) of the
-   rectangle left, top, right, bottom in the style whose type is the slot (text_style_create; sized to
-   its text when top == bottom, style not checked) holds `text` (wide), and slot 0's gets a speech
-   bubble's tail pointing at (tailX, tailY) (text_box_set_tail). Returns the box's id as a child of the
-   HUD, 0x2c + slot (ui_element_add_child, the binary's tail jump at 0x001053a4). Called by the script's
-   addUIInfo / addUIText (script_command_run) and by hud_show_scrolling_text. */
+   rectangle left, top, right, bottom in the style whose type is the slot (text_style_create; sized to its
+   text when top == bottom, style not checked) holds `text` (wide), and slot 0's gets a speech bubble's
+   tail pointing at (tailX, tailY) (text_box_set_tail). Returns the box's id as a child of the HUD, 0x2c +
+   slot (ui_element_add_child, the binary's tail jump at 0x001053a4). Called by the script's addUIInfo /
+   addUIText (script_command_run) and by hud_show_scrolling_text. Verified against the binary under
+   emulation (unicorn, callees stubbed): 1,043 cases, the same. */
 int32 hud_show_text(Hud *hud,AECHAR *text,int32 left,int32 top,int32 right,int32 bottom,int32 tailX,
                     int32 tailY,int32 slot)
 
@@ -2646,14 +2666,14 @@ int32 hud_show_text(Hud *hud,AECHAR *text,int32 left,int32 top,int32 right,int32
 /* ==== 0x001053A8  (file offset 0x053A8)  menu_add_buttons ============================================ */
 /* GUESS: names. Adds `count` menu buttons to a screen, in a column (`vertical` 1) or a row: each a menu
    item (menu_item_create, enabled) of `width` x `height` at (x, y), of `type`, sending selectEvents[i]
-   when chosen, captioned textIds[i] (text_line_set_text_id on its label), added to the screen with
-   ids[i] (or an automatic id when `ids` is 0; ui_element_add_child); the next one `gap` pixels below or
-   to the right. The first takes the focus (ui_element_set_focus), and each other is linked both ways
-   with the one before it (ui_element_set_key_target: AVK_UP / AVK_DOWN in a column, AVK_LEFT /
-   AVK_RIGHT in a row, the binary's AVK_UP / AVK_DOWN plus 2); the last is not linked back to the first.
-   The items are not checked. Returns r0 as kh.mod leaves it: `count`, reloaded for the loop's last
-   compare (0x001054bc); no caller reads it. Used by the menus (FUN_00101ad8) for their 5-button
-   columns. */
+   when chosen, captioned textIds[i] (text_line_set_text_id on its label), added to the screen with ids[i]
+   (or an automatic id when `ids` is 0; ui_element_add_child); the next one `gap` pixels below or to the
+   right. The first takes the focus (ui_element_set_focus), and each other is linked both ways with the one
+   before it (ui_element_set_key_target: AVK_UP / AVK_DOWN in a column, AVK_LEFT / AVK_RIGHT in a row, the
+   binary's AVK_UP / AVK_DOWN plus 2); the last is not linked back to the first. The items are not checked.
+   Returns r0 as kh.mod leaves it: `count`, reloaded for the loop's last compare (0x001054bc); no caller
+   reads it. Used by the menus (FUN_00101ad8) for their 5-button columns. Verified against the binary under
+   emulation (unicorn, callees stubbed): 974 cases, the same. */
 int32 menu_add_buttons(ScreenStack *stack,Screen *screen,int32 count,const int32 *textIds,
                        const int32 *selectEvents,const int32 *ids,int32 type,int32 x,int32 y,int32 width,
                        int32 height,int32 gap,int32 vertical)
@@ -2690,10 +2710,11 @@ int32 menu_add_buttons(ScreenStack *stack,Screen *screen,int32 count,const int32
 
 
 /* ==== 0x001054D8  (file offset 0x054D8)  ui_element_add_child ======================================== */
-/* GUESS: name. Adds `child` to `parent` under the id `id`. When id is 0 or already in use, the child
-   gets the next automatic id instead (-1, -2, ...; parent->nextAutomaticId). Stores the child in the
-   parent's children list (list_set_entry), and the id and parent in the child. Returns the id used, or 0
-   when child is the parent itself. */
+/* GUESS: name. Adds `child` to `parent` under the id `id`. When id is 0 or already in use, the child gets
+   the next automatic id instead (-1, -2, ...; parent->nextAutomaticId). Stores the child in the parent's
+   children list (list_set_entry), and the id and parent in the child. Returns the id used, or 0 when child
+   is the parent itself. Verified against the binary under emulation (unicorn, callees stubbed): 491 cases,
+   the same. */
 int32 ui_element_add_child(UIElement *parent,UIElement *child,int32 id)
 
 {
@@ -2724,13 +2745,13 @@ void hud_show_scrolling_text(Hud *hud,AECHAR *text,int32 slot)
 }
 
 /* ==== 0x001055C4  (file offset 0x055C4)  screen_add_heading ========================================== */
-/* GUESS: names. Adds a heading to a menu screen, and a text below it when bodyId is not 0: the
-   heading a text line across the display's width, 9% (90 thousandths, screen_stack_scale) down, the
-   text with the id titleId, centred (alignment 9); the text a text box from 11% down to the bottom
-   with a margin of 10% of the width on each side, its style type 6 with its lines from the top
-   (alignment 0x21), filled with the text bodyId. Each gets `color` as its primary colour when it is
-   not 0 (no caller passes one). Both go to the screen as its children with the id 0. The menus
-   (FUN_00101ad8) call it for each screen they build. */
+/* GUESS: names. Adds a heading to a menu screen, and a text below it when bodyId is not 0: the heading a
+   text line across the display's width, 9% (90 thousandths, screen_stack_scale) down, the text with the id
+   titleId, centred (alignment 9); the text a text box from 11% down to the bottom with a margin of 10% of
+   the width on each side, its style type 6 with its lines from the top (alignment 0x21), filled with the
+   text bodyId. Each gets `color` as its primary colour when it is not 0 (no caller passes one). Both go to
+   the screen as its children with the id 0. The menus (FUN_00101ad8) call it for each screen they build.
+   Verified against the binary under emulation (unicorn, callees stubbed): 983 cases, the same. */
 void screen_add_heading(ScreenStack *stack,UIElement *screen,uint32 color,int32 titleId,int32 bodyId)
 
 {
@@ -2762,9 +2783,10 @@ void screen_add_heading(ScreenStack *stack,UIElement *screen,uint32 color,int32 
 
 /* ==== 0x001056D0  (file offset 0x056D0)  hud_show_loading ============================================ */
 /* GUESS: names. The HUD (KHApp.hud) shows its "loading" text (the hidden child 900 its constructor
-   hud_create makes, text 0x254DA109) and takes `color` (0xRRGGBB) as its primary colour, the old one
-   kept in savedColor; then it is drawn (the binary's tail jump to ui_element_draw, 0x001056e8), whose
-   result it returns. The level script's "LOADING r g b"; hud_hide_loading ("!LOADING") undoes it. */
+   hud_create makes, text 0x254DA109) and takes `color` (0xRRGGBB) as its primary colour, the old one kept
+   in savedColor; then it is drawn (the binary's tail jump to ui_element_draw, 0x001056e8), whose result it
+   returns. The level script's "LOADING r g b"; hud_hide_loading ("!LOADING") undoes it. Verified against
+   the binary under emulation (unicorn, callees stubbed): 496 cases, the same. */
 int32 hud_show_loading(Hud *hud,uint32 color)
 
 {
@@ -2781,7 +2803,8 @@ int32 hud_show_loading(Hud *hud,uint32 color)
    focus to it (ui_element_set_focus). The binary is `ldr r0, [r0, #0x60]` and a tail jump to
    list_set_entry, which adds the entry or replaces the one for that key; returns its result, the number of
    entries. Callers link each new row (or button) of a menu with the previous one both ways: AVK_UP /
-   AVK_DOWN in a column, AVK_LEFT / AVK_RIGHT in a row (FUN_00101ad8, menu_add_buttons). */
+   AVK_DOWN in a column, AVK_LEFT / AVK_RIGHT in a row (FUN_00101ad8, menu_add_buttons). Verified against
+   the binary under emulation (unicorn, callees stubbed): 491 cases, the same. */
 int32 ui_element_set_key_target(UIElement *element,int32 keyCode,UIElement *target)
 
 {
@@ -2791,11 +2814,11 @@ int32 ui_element_set_key_target(UIElement *element,int32 keyCode,UIElement *targ
 
 /* ==== 0x001056F4  (file offset 0x056F4)  key_picker_restore_original ================================= */
 /* GUESS: name. Undoes a key picker's changes: selects again the option whose key code is the value the
-   setting had when key_picker_setup ran (+0x68) and writes it back to the setting. The left / right
-   keys change the setting at once (ui_element_handle_key), so this is what leaving the Controls screen
-   without confirming does: FUN_00101ad8 (event 0x48) and screen_stack_destroy call it for the 7
-   pickers, ids 400-406. The value must be in the ring: the search has no end test. The label is not
-   redrawn. */
+   setting had when key_picker_setup ran (+0x68) and writes it back to the setting. The left / right keys
+   change the setting at once (ui_element_handle_key), so this is what leaving the Controls screen without
+   confirming does: FUN_00101ad8 (event 0x48) and screen_stack_destroy call it for the 7 pickers, ids
+   400-406. The value must be in the ring: the search has no end test. The label is not redrawn. Verified
+   against the binary under emulation (unicorn, callees stubbed): 485 cases, the same. */
 void key_picker_restore_original(UIElement *picker)
 
 {
@@ -2811,18 +2834,17 @@ void key_picker_restore_original(UIElement *picker)
 /* GUESS: names. Parses the server's reply (request->data), once web_request_read has read it to its end,
    and tells the listener; then the request is cancelled and its buffers freed. `caller` and `request` are
    the same request: the binary reads the data through r1 and, for a download, notifies and cancels with
-   r0.
-   A download's reply (state 3) is "<kind>|<id>|<rest>", a leading space skipped. Unless what follows the
-   first "|" is "invalidentry", the id is stored (progress_set_user_id, in the player's progress) and the
-   kind says what the rest is: "*d" data - notify 9, then download_save_files saves its files and its
+   r0. A download's reply (state 3) is "<kind>|<id>|<rest>", a leading space skipped. Unless what follows
+   the first "|" is "invalidentry", the id is stored (progress_set_user_id, in the player's progress) and
+   the kind says what the rest is: "*d" data - notify 9, then download_save_files saves its files and its
    result is the event (value 1); "*t" text - event 2, value 2, with a copy of the rest; anything else,
    event 5. The event is sent with value 2 for event 5, and the copy (or 0) as the last argument. The copy
-   of the kind gets no terminator of its own: BREW's MALLOC zeroes the memory.
-   A ranking's reply (any other state) is "|"-separated fields, a leading space skipped: "*r", not
-   "invalidentry", an id up to "~" (stored by progress_set_user_id), ...; with state 4 (rankex) event 7
-   with the number of fields from the fourth on and those fields; otherwise event 6 with the number after
-   the "~" of the fourth field; a reply of another form gives event 5, value 6. Written from its
-   disassembly (0x00105734 - 0x00105c08). */
+   of the kind gets no terminator of its own: BREW's MALLOC zeroes the memory. A ranking's reply (any other
+   state) is "|"-separated fields, a leading space skipped: "*r", not "invalidentry", an id up to "~"
+   (stored by progress_set_user_id), ...; with state 4 (rankex) event 7 with the number of fields from the
+   fourth on and those fields; otherwise event 6 with the number after the "~" of the fourth field; a reply
+   of another form gives event 5, value 6. Written from its disassembly (0x00105734 - 0x00105c08). Verified
+   against the binary under emulation (unicorn, callees stubbed): 6,000 cases, the same. */
 void web_request_parse_reply(WebRequest *caller,WebRequest *request)
 
 {
@@ -2952,7 +2974,8 @@ void hud_destroy(Hud *hud)
 /* GUESS: name. The text box's destructor (vtable slot 0): destroys and frees its lines and its "more"
    line, empties its line and child lists, frees the line list, the style and the tail, and ends with the
    base destructor (the binary's tail jump at 0x00105d44). Ghidra has no function here (only reached
-   through the vtable); written from its disassembly. */
+   through the vtable); written from its disassembly. Verified against the binary under emulation (unicorn,
+   callees stubbed): 1,450 cases, the same. */
 void text_box_destroy(TextBox *box)
 
 {
@@ -2981,7 +3004,8 @@ void text_box_destroy(TextBox *box)
 
 /* ==== 0x00105D48  (file offset 0x05D48)  text_line_destroy =========================================== */
 /* GUESS: name. The text line's destructor (vtable slot 0): frees its text and ends with the base
-   destructor (the binary's tail jump at 0x00105d74). */
+   destructor (the binary's tail jump at 0x00105d74). Verified against the binary under emulation (unicorn,
+   callees stubbed): 1,550 cases, the same. */
 void text_line_destroy(TextLine *line)
 
 {
@@ -3025,7 +3049,8 @@ void screen_destroy(Screen *screen)
    class's destructor ends with: destroys and frees each child (their own slot 0), frees the child list
    (list_destroy) and the rectangle; the element itself is freed by whoever destroys it. Ghidra has no
    function here (only reached through the vtable and as the tail of screen_destroy / text_box_destroy);
-   written from its disassembly (0x00105de4 - 0x00105e40). */
+   written from its disassembly (0x00105de4 - 0x00105e40). Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
 void ui_element_destroy(UIElement *element)
 
 {
@@ -3043,16 +3068,17 @@ void ui_element_destroy(UIElement *element)
 
 
 /* ==== 0x00105E44  (file offset 0x05E44)  web_request_read ============================================ */
-/* GUESS: names. The response callback (request->callback, set by web_request_download and the two
-   ranking requests): reads the response 1 KB at a time (ISource Read) into request->data, allocated from
-   the content length on the first read (with a check that the file system has room for it, IFileMgr
-   GetFreeSpace) and grown by 1 KB when a read does not fit; asks to be called again when more can be
-   read (Readable), reports progress every 20 reads (notify 1: bytes received, content length), and at
-   the end of the data terminates it, reports it and hands it to web_request_parse_reply. An HTTP status
-   outside 200-299 (or no response information), or a read error, sets the 1000 ms retry timer
-   (web_request_retry). Out of memory (notify 5, 1) or no room (5, 5) is reported, and then the binary
-   returns without freeing its 1 KB buffer (only the failed grow frees it first). Written from its
-   disassembly (0x00105e44 - 0x00106120). */
+/* GUESS: names. The response callback (request->callback, set by web_request_download and the two ranking
+   requests): reads the response 1 KB at a time (ISource Read) into request->data, allocated from the
+   content length on the first read (with a check that the file system has room for it, IFileMgr
+   GetFreeSpace) and grown by 1 KB when a read does not fit; asks to be called again when more can be read
+   (Readable), reports progress every 20 reads (notify 1: bytes received, content length), and at the end
+   of the data terminates it, reports it and hands it to web_request_parse_reply. An HTTP status outside
+   200-299 (or no response information), or a read error, sets the 1000 ms retry timer (web_request_retry).
+   Out of memory (notify 5, 1) or no room (5, 5) is reported, and then the binary returns without freeing
+   its 1 KB buffer (only the failed grow frees it first). Written from its disassembly (0x00105e44 -
+   0x00106120). Verified against the binary under emulation (unicorn, callees stubbed): 9,000 cases, the
+   same. */
 void web_request_read(WebRequest *request)
 
 {
@@ -3135,7 +3161,8 @@ void web_request_read(WebRequest *request)
    (?f=<file>.dat&uid=<userId>&aid=KH&t=<time>; userId "" when 0) and starts the counts at 0; then the URL
    is the base URL with &s=<position>, the retry timer is cancelled and the IWeb asked for the response
    (web_request_read reads it). Needs the IFileMgr it creates and the IWeb, else tells the listener (5, 3).
-   State 3: downloading. */
+   State 3: downloading. Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases, the same. */
 void web_request_download(WebRequest *request,char *fileName,int32 position,char *userId,int32 time)
 
 {
@@ -3194,7 +3221,7 @@ void web_request_download(WebRequest *request,char *fileName,int32 position,char
 /* ==== 0x00106354  (file offset 0x06354)  web_request_cancel ========================================== */
 /* GUESS: name. Stops a web request: its state becomes 1 (idle), its callback is cancelled and its response
    released. The state is set in `request`, the rest in `pending`; every caller passes the same request
-   twice. */
+   twice. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void web_request_cancel(WebRequest *request,WebRequest *pending)
 
 {
@@ -3211,16 +3238,16 @@ void web_request_cancel(WebRequest *request,WebRequest *pending)
 /* ==== 0x00106398  (file offset 0x06398)  hud_draw ==================================================== */
 /* GUESS: names. The HUD's draw method (slot 4 of VTABLE_0010165C), only while a game runs. Every 350 ms
    (aee_GetUpTimeMS against blinkTime, which moves on by 350 a frame, so it catches up a frame at a time
-   after a pause) blinkOn flips. Unless the HUD is cinematic (hud_set_cinematic) or the game's float
-   +0x210 is not 0, it draws: the MP as five 45 degree slices of a disc of radius 19, 25 pixels in from
-   the HUD's far corner (HUD_MAGIC_ARC; start angles 135, 90, 45, 0 and -45), blue for the points left
-   and black from progress magicPoints on; the player's gauge (hud_draw_gauge, right; a health between 0
-   and 1 shows as 1); and, in a combat or boss region, the target's gauge (left). Then it moves the
-   texts that scroll (hud_show_scrolling_text) by the frame's elapsed time times their speed: in while
-   above the top, out once `leaving` is set (slot 3, the munny message, when its messageTime runs out).
-   A text that has scrolled out is meant to be removed, but the test is the box's height minus its y
-   below 0, which never holds for a box moving up (GAME_BUGS.md). Written from the disassembly
-   (0x00106398 - 0x0010672c). */
+   after a pause) blinkOn flips. Unless the HUD is cinematic (hud_set_cinematic) or the game's float +0x210
+   is not 0, it draws: the MP as five 45 degree slices of a disc of radius 19, 25 pixels in from the HUD's
+   far corner (HUD_MAGIC_ARC; start angles 135, 90, 45, 0 and -45), blue for the points left and black from
+   progress magicPoints on; the player's gauge (hud_draw_gauge, right; a health between 0 and 1 shows as
+   1); and, in a combat or boss region, the target's gauge (left). Then it moves the texts that scroll
+   (hud_show_scrolling_text) by the frame's elapsed time times their speed: in while above the top, out
+   once `leaving` is set (slot 3, the munny message, when its messageTime runs out). A text that has
+   scrolled out is meant to be removed, but the test is the box's height minus its y below 0, which never
+   holds for a box moving up (GAME_BUGS.md). Written from the disassembly (0x00106398 - 0x0010672c).
+   Verified against the binary under emulation (unicorn, callees stubbed): 12,000 cases, the same. */
 void hud_draw(Hud *hud,IDisplay *display,IGraphics *graphics)
 
 {
@@ -3245,7 +3272,7 @@ void hud_draw(Hud *hud,IDisplay *display,IGraphics *graphics)
   }
   if (hud->cinematic == 0 &&
       (float_compare_equal(*(uint32 *)((int32)hud->screen.app->pGame + 0x210),0),
-       *(float *)((int32)hud->screen.app->pGame + 0x210) == 0.0f)) {
+       FLOAT_EQ(*(uint32 *)((int32)hud->screen.app->pGame + 0x210),0))) {
     if (hud->showMagicPoints != 0) {
       (*graphics->pvt->SetFillMode)(graphics,1);
       graphics_set_color((int32)((UIElement *)hud)->owner,graphics,COLOR_ROYAL_BLUE,2);
@@ -3318,12 +3345,13 @@ void hud_draw(Hud *hud,IDisplay *display,IGraphics *graphics)
 
 
 /* ==== 0x0010673C  (file offset 0x0673C)  text_box_draw =============================================== */
-/* GUESS: names. The text box's draw method (vtable slot 4; the lines are its children, drawn after it):
-   a type 0 style draws a round-cornered box (12 x 12) filled with the secondary colour and outlined with
-   the primary one, and its tail when it has one (a triangle filled, then its two sides from the first
-   point outlined; GUESS: a speech bubble's tail); a framed box (styles 1-3) draws a double line along its
-   bottom between two corner images of the owner's (owner +0x1c - +0x30, one pair per style), the second
-   line in the style's own colour. Written from its disassembly (0x0010673c - 0x00106a84). */
+/* GUESS: names. The text box's draw method (vtable slot 4; the lines are its children, drawn after it): a
+   type 0 style draws a round-cornered box (12 x 12) filled with the secondary colour and outlined with the
+   primary one, and its tail when it has one (a triangle filled, then its two sides from the first point
+   outlined; GUESS: a speech bubble's tail); a framed box (styles 1-3) draws a double line along its bottom
+   between two corner images of the owner's (owner +0x1c - +0x30, one pair per style), the second line in
+   the style's own colour. Written from its disassembly (0x0010673c - 0x00106a84). Verified against the
+   binary under emulation (unicorn, callees stubbed): 6,000 cases, the same. */
 void text_box_draw(TextBox *box,IDisplay *display,IGraphics *graphics)
 
 {
@@ -3399,10 +3427,11 @@ void text_box_draw(TextBox *box,IDisplay *display,IGraphics *graphics)
 
 
 /* ==== 0x00106A94  (file offset 0x06A94)  text_line_draw ============================================== */
-/* GUESS: names. The text line's draw method (vtable slot 4): when it has a text, places it in its rectangle
-   by its alignment (bits 4 left, 2 right, else centred; 0x20 top, 0x10 bottom, else in the middle), keeps
-   the place (+0x44, +0x48), sets the display's colours (primary 1, secondary 2: display_set_color) and
-   draws the text transparently (IDisplay DrawText, IDF_TEXT_TRANSPARENT). */
+/* GUESS: names. The text line's draw method (vtable slot 4): when it has a text, places it in its
+   rectangle by its alignment (bits 4 left, 2 right, else centred; 0x20 top, 0x10 bottom, else in the
+   middle), keeps the place (+0x44, +0x48), sets the display's colours (primary 1, secondary 2:
+   display_set_color) and draws the text transparently (IDisplay DrawText, IDF_TEXT_TRANSPARENT). Verified
+   against the binary under emulation (unicorn, callees stubbed): 9,000 cases, the same. */
 void text_line_draw(TextLine *line,IDisplay *display)
 
 {
@@ -3431,15 +3460,16 @@ void text_line_draw(TextLine *line,IDisplay *display)
 
 
 /* ==== 0x00106BD4  (file offset 0x06BD4)  menu_item_draw ============================================== */
-/* GUESS: names. The menu item's draw method (slot 4 of VTABLE_001016E0): its background, in its
-   secondary colour (getSecondaryColor), by type. A row (MENU_ITEM_ROW): a filled IGraphics rectangle
-   (the binary's tail jump to DrawRect at 0x00106c80). An enabled key picker: a box on a copy of its
-   rectangle (helper_malloc_2, not checked: GAME_BUGS.md), with a COLOR_SLATE_GREY frame and the box
-   inset by 3 pixels when it has the focus (ui_element_draw_box). The text entries and the progress bar:
-   nothing here (their text control draws itself, the bar is menu_item_draw_over_children's). A picture:
-   a white backdrop of its size, at the screen's origin rather than at the item (the game's pictures are
-   all at 0, 0), and its image centred on the item. Any other type: the usual cut-corner box
-   (ui_element_draw_box, cut 4). */
+/* GUESS: names. The menu item's draw method (slot 4 of VTABLE_001016E0): its background, in its secondary
+   colour (getSecondaryColor), by type. A row (MENU_ITEM_ROW): a filled IGraphics rectangle (the binary's
+   tail jump to DrawRect at 0x00106c80). An enabled key picker: a box on a copy of its rectangle
+   (helper_malloc_2, not checked: GAME_BUGS.md), with a COLOR_SLATE_GREY frame and the box inset by 3
+   pixels when it has the focus (ui_element_draw_box). The text entries and the progress bar: nothing here
+   (their text control draws itself, the bar is menu_item_draw_over_children's). A picture: a white
+   backdrop of its size, at the screen's origin rather than at the item (the game's pictures are all at 0,
+   0), and its image centred on the item. Any other type: the usual cut-corner box (ui_element_draw_box,
+   cut 4). Verified against the binary under emulation (unicorn, callees stubbed): 6,000 cases, the same.
+   */
 void menu_item_draw(UIElement *item,IDisplay *display,IGraphics *graphics)
 
 {
@@ -3508,7 +3538,7 @@ void menu_item_draw(UIElement *item,IDisplay *display,IGraphics *graphics)
    and 2% further in the window itself in frameFillColor (pale lavender from screen_create). An unframed
    screen draws nothing. The rectangle is a heap copy of the screen's; its allocation is only checked
    before the copy (GAME_BUGS.md). `display` is not read. Ends in a tail jump to helper_free (0x00106f9c).
-   */
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void screen_draw(Screen *screen,IDisplay *display,IGraphics *graphics)
 
 {
@@ -3551,7 +3581,8 @@ void screen_draw(Screen *screen,IDisplay *display,IGraphics *graphics)
    hasBackground is set), calls this, draws its children and calls slot 3; FUN_00101ad8 makes plain
    elements (ui_element_create) as containers for rows and buttons. Called with the element's display and
    graphics objects (+0x20 -> +0xc, +0x10; GUESS: display). Ghidra has no function here (only reached
-   through the vtable); written from its disassembly. */
+   through the vtable); written from its disassembly. Verified against the binary under emulation (unicorn,
+   callees stubbed): 1,516 cases, the same. */
 void ui_element_draw_nothing(int32 element,int32 display,int32 graphics)
 
 {
@@ -3564,10 +3595,11 @@ void ui_element_draw_nothing(int32 element,int32 display,int32 graphics)
    (`bx lr`, 0x00106fac). In the other classes with these relative vtables slot 1 is the update: the
    enemies' enemy_update(enemy, now, elapsed), called each frame by combat_region_update, and the
    hitspheres' hitsphere_update (VTABLE_00101650), so the UI elements share that base layout (slot 0 the
-   destructor, slot 1 the update) and keep the empty update. Nothing in kh.mod calls a UI element's
-   slot 1 (checked in the binary: the only calls through +0x04 are on enemies, in combat_region_update
-   and boss_combat_region_update), so the parameters are what an update gets. Ghidra has no function here (only
-   reached through the vtables); written from its disassembly. */
+   destructor, slot 1 the update) and keep the empty update. Nothing in kh.mod calls a UI element's slot 1
+   (checked in the binary: the only calls through +0x04 are on enemies, in combat_region_update and
+   boss_combat_region_update), so the parameters are what an update gets. Ghidra has no function here (only
+   reached through the vtables); written from its disassembly. Verified against the binary under emulation
+   (unicorn, callees stubbed): 1,490 cases, the same. */
 void ui_element_update_nothing(int32 element,int32 now,int32 elapsed)
 
 {
@@ -3580,7 +3612,8 @@ void ui_element_update_nothing(int32 element,int32 now,int32 elapsed)
    11 pixels wide along its right edge (filled with the secondary colour, outlined with the primary; its
    rectangle from DATA_AT_00127D88, {0, 0, 11, 0}), with an up arrow at its top when lines are above and a
    down arrow at its bottom when lines are below (filled with the primary colour). Written from its
-   disassembly (0x00106fb0 - 0x00107228). */
+   disassembly (0x00106fb0 - 0x00107228). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
 void text_box_draw_scroll_bar(TextBox *box,IDisplay *display,IGraphics *graphics)
 
 {
@@ -3629,18 +3662,19 @@ void text_box_draw_scroll_bar(TextBox *box,IDisplay *display,IGraphics *graphics
 
 
 /* ==== 0x00107230  (file offset 0x07230)  menu_item_draw_over_children ================================ */
-/* GUESS: names. The menu item's drawOverChildren method (slot 3 of VTABLE_001016E0), drawn over its
-   label, on a copy of its rectangle (helper_malloc_2, not checked; freed by the binary's tail jump to
-   helper_free at 0x001077a4). Buttons and soft keys: an inner and an outer frame (ui_element_draw_box
-   modes 2 and 3), a soft key's in fixed colours, a button's inset by 1 pixel and coloured by its focus.
-   A title-menu button: a box in its primary colour with no fill (0x00FF00FF, alpha 0). An enabled key
-   picker: the same frames on a second copy; its label red while its setting is AVK_UNDEFINED, else
-   charcoal; and an arrow each side (IGraphics DrawTriangle; 1 pixel larger when it has no focus), with
-   a highlight edge on each when it has the focus (DrawLine). A text entry: its text control's Redraw.
-   The progress bar: a frame (IGraphics DrawRect) and, inside it, progressValue / progressMaximum of its
-   width (helper f_op FO_DIV on doubles; 0 / 0 while the size is not known, GAME_BUGS.md) filled with
-   the background colour (ClearRectBg). The copies are written to when the allocation failed
-   (GAME_BUGS.md). khvcemu does not implement f_op, so there the bar is always empty. */
+/* GUESS: names. The menu item's drawOverChildren method (slot 3 of VTABLE_001016E0), drawn over its label,
+   on a copy of its rectangle (helper_malloc_2, not checked; freed by the binary's tail jump to helper_free
+   at 0x001077a4). Buttons and soft keys: an inner and an outer frame (ui_element_draw_box modes 2 and 3),
+   a soft key's in fixed colours, a button's inset by 1 pixel and coloured by its focus. A title-menu
+   button: a box in its primary colour with no fill (0x00FF00FF, alpha 0). An enabled key picker: the same
+   frames on a second copy; its label red while its setting is AVK_UNDEFINED, else charcoal; and an arrow
+   each side (IGraphics DrawTriangle; 1 pixel larger when it has no focus), with a highlight edge on each
+   when it has the focus (DrawLine). A text entry: its text control's Redraw. The progress bar: a frame
+   (IGraphics DrawRect) and, inside it, progressValue / progressMaximum of its width (helper f_op FO_DIV on
+   doubles; 0 / 0 while the size is not known, GAME_BUGS.md) filled with the background colour
+   (ClearRectBg). The copies are written to when the allocation failed (GAME_BUGS.md). khvcemu does not
+   implement f_op, so there the bar is always empty. Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
 void menu_item_draw_over_children(UIElement *item,IDisplay *display,IGraphics *graphics)
 
 {
@@ -3785,10 +3819,11 @@ void menu_item_draw_over_children(UIElement *item,IDisplay *display,IGraphics *g
 
 /* ==== 0x001077CC  (file offset 0x077CC)  ui_element_draw_over_children_nothing ======================= */
 /* GUESS: name. The "draw over the children" method (vtable slot 3, +0x0c) of the UI classes that draw
-   nothing there (VTABLE_0010165C, VTABLE_001016C0, VTABLE_00101700, VTABLE_00101724): ui_element_draw draws
-   an element (slot 4, +0x10), then its children, then calls this with the element's display and graphics
-   objects (+0x20 -> +0xc, +0x10; GUESS: display); it does nothing (`bx lr`, 0x001077cc). Ghidra has no
-   function here (only reached through the vtables); written from its disassembly. */
+   nothing there (VTABLE_0010165C, VTABLE_001016C0, VTABLE_00101700, VTABLE_00101724): ui_element_draw
+   draws an element (slot 4, +0x10), then its children, then calls this with the element's display and
+   graphics objects (+0x20 -> +0xc, +0x10; GUESS: display); it does nothing (`bx lr`, 0x001077cc). Ghidra
+   has no function here (only reached through the vtables); written from its disassembly. Verified against
+   the binary under emulation (unicorn, callees stubbed): 1,525 cases, the same. */
 void ui_element_draw_over_children_nothing(int32 element,int32 display,int32 graphics)
 
 {
@@ -3805,8 +3840,9 @@ void ui_element_draw_over_children_nothing(int32 element,int32 display,int32 gra
    value on it in green, or in red when it is below `lowThreshold`, and then only while the HUD's blink is
    on (blinkOn, flipped every 350 ms by hud_draw), with a black hub of radius 7 (DATA_AT_00127A78) that
    leaves a ring. Last the icon is drawn in the hub: the heart (playerIcon) or the Heartless face
-   (targetIcon). Called by the HUD's draw method hud_draw for the player (Progress health,
-   maximumHealth, gaugeFullHealth, lowHealth) and for the target (the Hud's target fields). */
+   (targetIcon). Called by the HUD's draw method hud_draw for the player (Progress health, maximumHealth,
+   gaugeFullHealth, lowHealth) and for the target (the Hud's target fields). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void hud_draw_gauge(Hud *hud,IGraphics *graphics,int32 side,int32 value,int32 maximum,int32 fullScale,
                     int32 lowThreshold)
 
@@ -3876,17 +3912,18 @@ void hud_draw_gauge(Hud *hud,IGraphics *graphics,int32 side,int32 value,int32 ma
 
 
 /* ==== 0x00107ADC  (file offset 0x07ADC)  ui_element_draw_box ========================================= */
-/* GUESS: names. Draws a box with its corners cut `cut` pixels back (an octagon in `rect`), or half of
-   its outline, for the menu items (VTABLE_001016E0: menu_item_draw, menu_item_draw_over_children). Its
-   8 points, in a 32-byte block from malloc, run clockwise from the lower end of the left side. Mode 1:
-   the whole box (DrawPolygon, 8 points, the count from DATA_AT_00127A68), filled with `fillColour` when
-   that colour's alpha byte is not 0, outlined in `lineColour` when its alpha byte is not 0, else in
-   `fillColour`. Mode 2: the light half of a bevel, up the left side, round the top-left corner and
-   along the top (DrawPolyline, 4 points, unfilled, in `lineColour`); mode 3: the dark half, down the
-   right side, round the bottom-right corner and along the bottom; the two leave out the top-right and
-   bottom-left corners. Any other mode draws nothing. `display` is not read. The block is not checked
-   before the points are written into it (GAME_BUGS.md). Written from its disassembly (0x00107adc -
-   0x00107d18): Ghidra's listing outlined mode 1 in `fillColour` always. */
+/* GUESS: names. Draws a box with its corners cut `cut` pixels back (an octagon in `rect`), or half of its
+   outline, for the menu items (VTABLE_001016E0: menu_item_draw, menu_item_draw_over_children). Its 8
+   points, in a 32-byte block from malloc, run clockwise from the lower end of the left side. Mode 1: the
+   whole box (DrawPolygon, 8 points, the count from DATA_AT_00127A68), filled with `fillColour` when that
+   colour's alpha byte is not 0, outlined in `lineColour` when its alpha byte is not 0, else in
+   `fillColour`. Mode 2: the light half of a bevel, up the left side, round the top-left corner and along
+   the top (DrawPolyline, 4 points, unfilled, in `lineColour`); mode 3: the dark half, down the right side,
+   round the bottom-right corner and along the bottom; the two leave out the top-right and bottom-left
+   corners. Any other mode draws nothing. `display` is not read. The block is not checked before the points
+   are written into it (GAME_BUGS.md). Written from its disassembly (0x00107adc - 0x00107d18): Ghidra's
+   listing outlined mode 1 in `fillColour` always. Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
 void ui_element_draw_box(UIElement *element,int32 mode,IDisplay *display,IGraphics *graphics,AEERect *rect,
                          uint32 lineColour,uint32 fillColour,int16 cut)
 
@@ -3940,14 +3977,16 @@ void ui_element_draw_box(UIElement *element,int32 mode,IDisplay *display,IGraphi
 
 
 /* ==== 0x00107D24  (file offset 0x07D24)  ui_element_draw ============================================= */
-/* GUESS: name. Draws a UI element and everything in it, when it is visible: its background when it has
-   one (hasBackground: its rectangle filled with the secondary colour and outlined with the border colour,
-   graphics_set_color with 2 and 1 setting IGraphics' fill and line colours, then SetFillMode and DrawRect),
-   then the element itself (vtable slot 4, +0x10), its children in order (recursively), and what goes over
-   them (slot 3, +0x0c), both with its screen stack's display and graphics objects; then the binary
-   tail-jumps (0x00107e40) to IGraphics Flush. Written from its disassembly (0x00107d24 - 0x00107e44): Ghidra
-   dropped Flush's argument. Returns Flush's result, or 0 (the visible byte) when not visible. Called
-   whenever a screen opens or changes (screen_stack_open, screen_stack_close_top, ui_element_handle_key). */
+/* GUESS: name. Draws a UI element and everything in it, when it is visible: its background when it has one
+   (hasBackground: its rectangle filled with the secondary colour and outlined with the border colour,
+   graphics_set_color with 2 and 1 setting IGraphics' fill and line colours, then SetFillMode and
+   DrawRect), then the element itself (vtable slot 4, +0x10), its children in order (recursively), and what
+   goes over them (slot 3, +0x0c), both with its screen stack's display and graphics objects; then the
+   binary tail-jumps (0x00107e40) to IGraphics Flush. Written from its disassembly (0x00107d24 -
+   0x00107e44): Ghidra dropped Flush's argument. Returns Flush's result, or 0 (the visible byte) when not
+   visible. Called whenever a screen opens or changes (screen_stack_open, screen_stack_close_top,
+   ui_element_handle_key). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases, the same. */
 int32 ui_element_draw(UIElement *element)
 
 {
@@ -3973,8 +4012,9 @@ int32 ui_element_draw(UIElement *element)
 
 /* ==== 0x00107E48  (file offset 0x07E48)  web_request_free_buffers ==================================== */
 /* GUESS: name. Frees a web request's URL and the data received, and resets the counts of bytes received
-   and of the buffer. `caller` is not read; every caller passes the request itself (the reply parser
-   passes its own first parameter, the same request). */
+   and of the buffer. `caller` is not read; every caller passes the request itself (the reply parser passes
+   its own first parameter, the same request). Verified against the binary under emulation (unicorn,
+   callees stubbed): 479 cases, the same. */
 void web_request_free_buffers(WebRequest *caller,WebRequest *request)
 
 {
@@ -3994,10 +4034,11 @@ void web_request_free_buffers(WebRequest *caller,WebRequest *request)
 
 
 /* ==== 0x00107EA4  (file offset 0x07EA4)  list_get_entry ============================================== */
-/* GUESS: name. Entry `index` of a list, or 0 when index is out of range (0x00107ea4-0x00107ec0:
-   cmp r1, #0 / ldrge r3, [r0] / cmpge r3, r1 / ldrgt r0, [r0, #8] / ldrgt r2, [r0, r1, lsl #2]).
-   Most of its 13 callers walk a menu's or element's children with it,
-   `while ((child = list_get_entry(list, i)) != 0) ... i++`, stopping at the 0 after the last entry. */
+/* GUESS: name. Entry `index` of a list, or 0 when index is out of range (0x00107ea4-0x00107ec0: cmp r1, #0
+   / ldrge r3, [r0] / cmpge r3, r1 / ldrgt r0, [r0, #8] / ldrgt r2, [r0, r1, lsl #2]). Most of its 13
+   callers walk a menu's or element's children with it, `while ((child = list_get_entry(list, i)) != 0) ...
+   i++`, stopping at the 0 after the last entry. Verified against the binary under emulation (unicorn,
+   callees stubbed): 514 cases, the same. */
 int32 list_get_entry(UIList *list,int32 index)
 
 {
@@ -4009,8 +4050,9 @@ int32 list_get_entry(UIList *list,int32 index)
 /* ==== 0x00107EC4  (file offset 0x07EC4)  ui_element_find_child ======================================= */
 /* GUESS: name. The child of a UI element (often the current screen) whose id is `id`, or 0: the binary
    loads element->children and tail-jumps to list_find_entry (0x00107ec8). The ids are the screens' own
-   numbers for their controls: 400-406 the Controls key pickers, and 45, 200, 201, 300, 500, 600, 700,
-   800 and 1000 elsewhere. */
+   numbers for their controls: 400-406 the Controls key pickers, and 45, 200, 201, 300, 500, 600, 700, 800
+   and 1000 elsewhere. Verified against the binary under emulation (unicorn, callees stubbed): 476 cases,
+   the same. */
 int32 ui_element_find_child(UIElement *element,int32 id)
 
 {
@@ -4023,7 +4065,8 @@ int32 ui_element_find_child(UIElement *element,int32 id)
    menu handler FUN_00101ad8 appends the numbers of its pages to their labels with it (wstrcat), or shows
    one on its own. `owner` (the screen stack the callers pass) is not read. Neither allocation is checked
    (GAME_BUGS.md). Ghidra's listing gave sprintf two more arguments: r3 holds sprintf's own address at the
-   call (0x00107f00), and the format takes one. */
+   call (0x00107f00), and the format takes one. Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
 AECHAR * integer_to_wide(int32 owner,int32 value)
 
 {
@@ -4042,11 +4085,12 @@ AECHAR * integer_to_wide(int32 owner,int32 value)
 
 
 /* ==== 0x00107F58  (file offset 0x07F58)  ui_element_get_border_color ================================= */
-/* GUESS: name. Vtable slot 7 (+0x1c) of every UI class: the element's border colour (+0x18, the outline of its background in ui_element_draw), its own
-   when set, else its parent's (the same slot of the parent's vtable: the binary's tail call), else
-   0xFF000000 when it has no parent. The colours are 0xAARRGGBB words; -1 means "not set" (ui_element_create
-   sets all three to -1). Ghidra has no function here (only reached through the vtables); written from its
-   disassembly (0x00107f58). */
+/* GUESS: name. Vtable slot 7 (+0x1c) of every UI class: the element's border colour (+0x18, the outline of
+   its background in ui_element_draw), its own when set, else its parent's (the same slot of the parent's
+   vtable: the binary's tail call), else 0xFF000000 when it has no parent. The colours are 0xAARRGGBB
+   words; -1 means "not set" (ui_element_create sets all three to -1). Ghidra has no function here (only
+   reached through the vtables); written from its disassembly (0x00107f58). Verified against the binary
+   under emulation (unicorn, callees stubbed): 984 cases, the same. */
 uint32 ui_element_get_border_color(UIElement *element)
 
 {
@@ -4060,7 +4104,8 @@ uint32 ui_element_get_border_color(UIElement *element)
 
 /* ==== 0x00107F88  (file offset 0x07F88)  text_box_get_content_height ================================= */
 /* GUESS: name. The height of a text box's text: (the first line's height + the line spacing) per line,
-   plus the vertical margin above and below. */
+   plus the vertical margin above and below. Verified against the binary under emulation (unicorn, callees
+   stubbed): 1,517 cases, the same. */
 int32 text_box_get_content_height(TextBox *box)
 
 {
@@ -4077,7 +4122,8 @@ int32 text_box_get_content_height(TextBox *box)
 /* GUESS: names. `amount` thousandths of the display's width (axis 2) or height (any other axis; the
    callers pass 1) in pixels: ScreenStack.rect's dx or dy times amount, divided by 1000 (the binary's tail
    jump to rt_sdiv, whose result it returns: the pixels in the low word, the remainder in the high). The
-   menus lay out their screens with it, so they scale to the handset's display. */
+   menus lay out their screens with it, so they scale to the handset's display. Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 uint64 screen_stack_scale(ScreenStack *stack,int32 amount,int32 axis)
 
 {
@@ -4094,8 +4140,9 @@ uint64 screen_stack_scale(ScreenStack *stack,int32 amount,int32 axis)
 /* ==== 0x00107FEC  (file offset 0x07FEC)  screen_stack_get_text ======================================= */
 /* GUESS: names. A copy of the text with the id `textId` (a wide string the caller frees): one of the key
    glyphs the screen stack keeps (keyTexts: the ids -1000 - -1011 give "0" - "9", "*", "#",
-   screen_stack_create), else the text table's (text_table_get_wide_text); 0 when there is none. Used
-   for the labels (text_line_set_text_id) and the Controls screen's keys. */
+   screen_stack_create), else the text table's (text_table_get_wide_text); 0 when there is none. Used for
+   the labels (text_line_set_text_id) and the Controls screen's keys. Verified against the binary under
+   emulation (unicorn, callees stubbed): 1,033 cases, the same. */
 AECHAR * screen_stack_get_text(ScreenStack *stack,int32 textId)
 
 {
@@ -4113,11 +4160,12 @@ AECHAR * screen_stack_get_text(ScreenStack *stack,int32 textId)
 
 
 /* ==== 0x00108048  (file offset 0x08048)  ui_element_get_secondary_color ============================== */
-/* GUESS: name. Vtable slot 6 (+0x18) of every UI class: the element's secondary colour (+0x14, the fill of its background in ui_element_draw), its own
-   when set, else its parent's (the same slot of the parent's vtable: the binary's tail call), else
-   0xFFEBEBF7 when it has no parent. The colours are 0xAARRGGBB words; -1 means "not set" (ui_element_create
-   sets all three to -1). Ghidra has no function here (only reached through the vtables); written from its
-   disassembly (0x00108048). */
+/* GUESS: name. Vtable slot 6 (+0x18) of every UI class: the element's secondary colour (+0x14, the fill of
+   its background in ui_element_draw), its own when set, else its parent's (the same slot of the parent's
+   vtable: the binary's tail call), else 0xFFEBEBF7 when it has no parent. The colours are 0xAARRGGBB
+   words; -1 means "not set" (ui_element_create sets all three to -1). Ghidra has no function here (only
+   reached through the vtables); written from its disassembly (0x00108048). Verified against the binary
+   under emulation (unicorn, callees stubbed): 1,005 cases, the same. */
 uint32 ui_element_get_secondary_color(UIElement *element)
 
 {
@@ -4130,11 +4178,12 @@ uint32 ui_element_get_secondary_color(UIElement *element)
 
 
 /* ==== 0x0010807C  (file offset 0x0807C)  ui_element_get_primary_color ================================ */
-/* GUESS: name. Vtable slot 5 (+0x14) of every UI class: the element's primary colour (+0x10, restyled by ui_element_handle_key), its own
-   when set, else its parent's (the same slot of the parent's vtable: the binary's tail call), else
-   0xFF000000 when it has no parent. The colours are 0xAARRGGBB words; -1 means "not set" (ui_element_create
-   sets all three to -1). Ghidra has no function here (only reached through the vtables); written from its
-   disassembly (0x0010807c). */
+/* GUESS: name. Vtable slot 5 (+0x14) of every UI class: the element's primary colour (+0x10, restyled by
+   ui_element_handle_key), its own when set, else its parent's (the same slot of the parent's vtable: the
+   binary's tail call), else 0xFF000000 when it has no parent. The colours are 0xAARRGGBB words; -1 means
+   "not set" (ui_element_create sets all three to -1). Ghidra has no function here (only reached through
+   the vtables); written from its disassembly (0x0010807c). Verified against the binary under emulation
+   (unicorn, callees stubbed): 1,011 cases, the same. */
 uint32 ui_element_get_primary_color(UIElement *element)
 
 {
@@ -4149,7 +4198,8 @@ uint32 ui_element_get_primary_color(UIElement *element)
 /* ==== 0x001080AC  (file offset 0x080AC)  screen_stack_top ============================================ */
 /* GUESS: name. The screen on top of the screen stack (the one shown), or 0 when none is open: the binary
    (0x001080ac-0x001080c4) returns 0 when stack->depth is 0, else tail-jumps to list_find_entry with
-   stack->screens and the id depth - 1. 28 callers; most cases of FUN_00101ad8 start with it. */
+   stack->screens and the id depth - 1. 28 callers; most cases of FUN_00101ad8 start with it. Verified
+   against the binary under emulation (unicorn, callees stubbed): 957 cases, the same. */
 int32 screen_stack_top(ScreenStack *stack)
 
 {
@@ -4159,10 +4209,10 @@ int32 screen_stack_top(ScreenStack *stack)
 }
 
 /* ==== 0x001080C8  (file offset 0x080C8)  list_find_entry ============================================= */
-/* GUESS: name. The entry of a list whose id is `id`, or 0 when there is none (0x001080c8-0x00108108:
-   walks list->ids, stops at the first match and returns list->entries at that position). Used for a
-   UI element's children (ui_element_find_child, ui_element_add_child) and its key map
-   (ui_element_handle_key). */
+/* GUESS: name. The entry of a list whose id is `id`, or 0 when there is none (0x001080c8-0x00108108: walks
+   list->ids, stops at the first match and returns list->entries at that position). Used for a UI element's
+   children (ui_element_find_child, ui_element_add_child) and its key map (ui_element_handle_key). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 int32 list_find_entry(UIList *list,int32 id)
 
 {
@@ -4178,7 +4228,8 @@ int32 list_find_entry(UIList *list,int32 id)
 /* ==== 0x0010810C  (file offset 0x0810C)  web_request_post_rank_ex ==================================== */
 /* GUESS: names. Sends a ranking to http://swervenet.superscape.com/disney/rankex.php
    (?uid=<userId>&aid=KH&lid=<levelId>&s=<score>&t=<time>&u1=<value>; userId "" when 0, the score a
-   string), state 4; the reply is read by web_request_read. Without the IWeb it tells the listener (5, 3). */
+   string), state 4; the reply is read by web_request_read. Without the IWeb it tells the listener (5, 3).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void web_request_post_rank_ex(WebRequest *request,char *userId,char *levelId,char *score,int32 time,
                               int32 value)
 
@@ -4221,9 +4272,10 @@ void web_request_post_rank_ex(WebRequest *request,char *userId,char *levelId,cha
 
 /* ==== 0x001082E0  (file offset 0x082E0)  web_request_post_rank ======================================= */
 /* GUESS: names. Sends a ranking to http://swervenet.superscape.com/disney/rank.php
-   (?uid=<userId>&aid=KH&lid=<levelId>&s=<score>&t=<time>&u1=<value>&u2=<text>; userId and text "" when
-   0), with the state `state` (2 from FUN_00101ad8); the reply is read by web_request_read. Without the
-   IWeb it tells the listener (5, 3). */
+   (?uid=<userId>&aid=KH&lid=<levelId>&s=<score>&t=<time>&u1=<value>&u2=<text>; userId and text "" when 0),
+   with the state `state` (2 from FUN_00101ad8); the reply is read by web_request_read. Without the IWeb it
+   tells the listener (5, 3). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases, the same. */
 void web_request_post_rank(WebRequest *request,int32 state,char *userId,int32 score,char *levelId,int32 time,
                            int32 value,char *text)
 
@@ -4268,7 +4320,8 @@ void web_request_post_rank(WebRequest *request,int32 state,char *userId,int32 sc
 
 /* ==== 0x001083D8  (file offset 0x083D8)  screen_stack_handle_key ===================================== */
 /* GUESS: name. Gives a key to the screen on top of the screen stack (screen_handle_key); 0 when no screen
-   is open. Called by kh_OnKey. */
+   is open. Called by kh_OnKey. Verified against the binary under emulation (unicorn, callees stubbed):
+   1,010 cases, the same. */
 int32 screen_stack_handle_key(ScreenStack *stack,int32 eventCode,int32 keyCode,int32 keyParameter)
 
 {
@@ -4322,7 +4375,8 @@ int32 hud_handle_key(Hud *hud,int32 eventCode,int32 keyCode)
 
 /* ==== 0x001084E4  (file offset 0x084E4)  text_box_handle_key ========================================= */
 /* GUESS: name. The text box's key handler (vtable slot 2): UP scrolls up a page, DOWN and SELECT down;
-   returns 1 for those keys (handled, even when the box cannot scroll), else 0. */
+   returns 1 for those keys (handled, even when the box cannot scroll), else 0. Verified against the binary
+   under emulation (unicorn, callees stubbed): 1,483 cases, the same. */
 int32 text_box_handle_key(TextBox *box,int32 eventCode,int32 keyCode)
 
 {
@@ -4347,7 +4401,8 @@ int32 text_box_handle_key(TextBox *box,int32 eventCode,int32 keyCode)
    (ui_element_set_focus). Finally the element's two colours are set from its type (its unfocused colours)
    unless it has the focus, and it is redrawn (ui_element_draw) if anything changed. Returns 1 when the key
    was handled. The element constructor (menu_item_create) calls it with AVK_UNDEFINED just to set the
-   colours. */
+   colours. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same.
+   */
 int32 ui_element_handle_key(UIElement *element,int32 eventCode,int32 keyCode,int32 keyParameter)
 
 {
@@ -4419,8 +4474,9 @@ int32 ui_element_handle_key(UIElement *element,int32 eventCode,int32 keyCode,int
 /* ==== 0x0010872C  (file offset 0x0872C)  screen_handle_key_nothing =================================== */
 /* GUESS: name. The plain screen's own key handler (vtable slot 2 of VTABLE_00101700): returns 0, "not
    handled" (`mov r0, #0; bx lr`), so screen_handle_key goes on to the soft keys and the focused element.
-   The same code as ui_element_handle_key_nothing (0x00108734), a second copy for this class. Ghidra has
-   no function here (only reached through the vtable); written from its disassembly. */
+   The same code as ui_element_handle_key_nothing (0x00108734), a second copy for this class. Ghidra has no
+   function here (only reached through the vtable); written from its disassembly. Verified against the
+   binary under emulation (unicorn, callees stubbed): 959 cases, the same. */
 int32 screen_handle_key_nothing(int32 screen,int32 eventCode,int32 keyCode)
 
 {
@@ -4432,7 +4488,8 @@ int32 screen_handle_key_nothing(int32 screen,int32 eventCode,int32 keyCode)
 /* GUESS: name. The key handler (vtable slot 2, +0x08) of the base UI element (VTABLE_00101724) and of
    VTABLE_001016C0: returns 0, "not handled" (0x00108734); screen_handle_key then offers the key to the
    children. Called with the element, the event and the key. Ghidra has no function here (only reached
-   through the vtables); written from its disassembly. */
+   through the vtables); written from its disassembly. Verified against the binary under emulation
+   (unicorn, callees stubbed): 1,046 cases, the same. */
 int32 ui_element_handle_key_nothing(int32 element,int32 eventCode,int32 keyCode)
 
 {
@@ -4443,10 +4500,11 @@ int32 ui_element_handle_key_nothing(int32 element,int32 eventCode,int32 keyCode)
 /* ==== 0x0010873C  (file offset 0x0873C)  screen_handle_key =========================================== */
 /* GUESS: names. A screen's key handling: the screen's own handler first (vtable slot 2); then the player's
    two soft keys (Progress.softKeys, the left and the right one) send the event of the screen's first or
-   second soft key entry to the screen stack (FUN_00101ad8) and count as handled; a first entry whose
-   event is -2 instead passes SELECT to the focused element (not counted as handled); any other key goes
-   to the focused element (its slot 2: ui_element_handle_key, text_box_handle_key, ...), whose result is
-   returned. Called by screen_stack_handle_key for the top screen. */
+   second soft key entry to the screen stack (FUN_00101ad8) and count as handled; a first entry whose event
+   is -2 instead passes SELECT to the focused element (not counted as handled); any other key goes to the
+   focused element (its slot 2: ui_element_handle_key, text_box_handle_key, ...), whose result is returned.
+   Called by screen_stack_handle_key for the top screen. Verified against the binary under emulation
+   (unicorn, callees stubbed): 995 cases, the same. */
 int32 screen_handle_key(Screen *screen,int32 eventCode,int32 keyCode,int32 keyParameter)
 
 {
@@ -4487,7 +4545,8 @@ int32 screen_handle_key(Screen *screen,int32 eventCode,int32 keyCode,int32 keyPa
 /* ==== 0x00108840  (file offset 0x08840)  ui_element_move_by ========================================== */
 /* GUESS: name. Moves a UI element `dy` pixels down (up when negative): its rectangle's y and the y of each
    of its direct children's rectangles; grandchildren stay where they are, which is enough for a text box
-   and its lines. Used by hud_draw to slide the game screen's message panels in and out. */
+   and its lines. Used by hud_draw to slide the game screen's message panels in and out. Verified against
+   the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void ui_element_move_by(UIElement *element,int16 dy)
 
 {
@@ -4660,7 +4719,8 @@ void screen_stack_on_web_event(ScreenStack *stack,int32 event,int32 value,int32 
 
 /* ==== 0x00108E8C  (file offset 0x08E8C)  text_box_scroll_down ======================================== */
 /* GUESS: name. Scrolls a text box down by a page when there are lines after it, lays it out and redraws
-   it; returns whether it could. */
+   it; returns whether it could. Verified against the binary under emulation (unicorn, callees stubbed):
+   402 cases, the same. */
 int32 text_box_scroll_down(TextBox *box)
 
 {
@@ -4677,8 +4737,9 @@ int32 text_box_scroll_down(TextBox *box)
 
 
 /* ==== 0x00108ED8  (file offset 0x08ED8)  text_box_scroll_up ========================================== */
-/* GUESS: name. Scrolls a text box up by a page (its visible lines, not before the first line), lays it
-   out and redraws it; returns whether it could. */
+/* GUESS: name. Scrolls a text box up by a page (its visible lines, not before the first line), lays it out
+   and redraws it; returns whether it could. Verified against the binary under emulation (unicorn, callees
+   stubbed): 381 cases, the same. */
 int32 text_box_scroll_up(TextBox *box)
 
 {
@@ -4700,7 +4761,8 @@ int32 text_box_scroll_up(TextBox *box)
    current sound, and is played (IMedia Play) and then set to that volume (SetMediaParm MM_PARM_VOLUME, 4;
    the binary's tail jump at 0x00108f98). An index out of range does nothing. Most callers play the app's
    effects (KHApp.effects) while Progress.soundVolume is above 0. Returns r0 as kh.mod leaves it:
-   SetMediaParm's result, or, for an index out of range, the set (index below 0) or the count. */
+   SetMediaParm's result, or, for an index out of range, the set (index below 0) or the count. Verified
+   against the binary under emulation (unicorn, callees stubbed): 399 cases, the same. */
 int32 sound_set_play(SoundSet *set,int32 index)
 
 {
@@ -4719,7 +4781,8 @@ int32 sound_set_play(SoundSet *set,int32 index)
 
 
 /* ==== 0x00108FA0  (file offset 0x08FA0)  screen_stack_close_all ====================================== */
-/* GUESS: name. Closes every open screen, top first, without redrawing. */
+/* GUESS: name. Closes every open screen, top first, without redrawing. Verified against the binary under
+   emulation (unicorn, callees stubbed): 1,030 cases, the same. */
 void screen_stack_close_all(ScreenStack *stack)
 
 {
@@ -4730,8 +4793,9 @@ void screen_stack_close_all(ScreenStack *stack)
 /* ==== 0x00108FCC  (file offset 0x08FCC)  screen_stack_close_top ====================================== */
 /* GUESS: name. Closes the top screen: removes it from the stack, destroys and frees it, and resumes the
    screen below (redrawn when `redraw` is set). When the new top screen is the app's HUD (KHApp.hud), the
-   binary then tail-jumps (0x001090b0) to thunk_app_resume (0x001093f4 -> 0x0011e154) with the app,
-   which ends a status message state (field_cc 5) and restarts the app's 0x28 ms timer (app_tick). */
+   binary then tail-jumps (0x001090b0) to thunk_app_resume (0x001093f4 -> 0x0011e154) with the app, which
+   ends a status message state (field_cc 5) and restarts the app's 0x28 ms timer (app_tick). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void screen_stack_close_top(ScreenStack *stack,int32 redraw)
 
 {
@@ -4764,8 +4828,9 @@ void screen_stack_close_top(ScreenStack *stack,int32 redraw)
 
 /* ==== 0x001090B8  (file offset 0x090B8)  screen_stack_open =========================================== */
 /* GUESS: name. Opens a screen on top of the screen stack: stores it under the id `depth` (its position),
-   the count returned becomes the new depth; then resumes it (vtable +0x20) and redraws it. The opposite
-   of screen_stack_close_top. */
+   the count returned becomes the new depth; then resumes it (vtable +0x20) and redraws it. The opposite of
+   screen_stack_close_top. Verified against the binary under emulation (unicorn, callees stubbed): 997
+   cases, the same. */
 void screen_stack_open(ScreenStack *stack,int32 *screen)
 
 {
@@ -4777,10 +4842,11 @@ void screen_stack_open(ScreenStack *stack,int32 *screen)
 }
 
 /* ==== 0x001090FC  (file offset 0x090FC)  list_set_entry ============================================== */
-/* GUESS: name. Stores `entry` under `id`: replaces the entry when the id is in the list, otherwise
-   appends it, first growing both arrays by growBy when they are full (two helper_malloc, copy, two
-   helper_free). A 0 entry is ignored. Returns the number of entries (screen_stack_open keeps it as the
-   stack's depth). Ghidra's -55555 (INTEGER_MINUS_55555) was the search's "not found" marker. */
+/* GUESS: name. Stores `entry` under `id`: replaces the entry when the id is in the list, otherwise appends
+   it, first growing both arrays by growBy when they are full (two helper_malloc, copy, two helper_free). A
+   0 entry is ignored. Returns the number of entries (screen_stack_open keeps it as the stack's depth).
+   Ghidra's -55555 (INTEGER_MINUS_55555) was the search's "not found" marker. Verified against the binary
+   under emulation (unicorn, callees stubbed): 1,470 cases, the same. */
 int32 list_set_entry(UIList *list,int32 id,int32 entry)
 
 {
@@ -4814,12 +4880,13 @@ int32 list_set_entry(UIList *list,int32 id,int32 entry)
 }
 
 /* ==== 0x001091FC  (file offset 0x091FC)  web_request_retry =========================================== */
-/* GUESS: name. The retry timer (set by web_request_read when the server does not answer or the read
-   fails, 1000 ms): meant to send the download again from the bytes already received, at most 3 times
-   (state 3), and to report a failure after that (notify 5, 4). But it starts with web_request_cancel,
-   which sets the state to 1, so the state is never 3 when it is tested (0x0010920c) and the binary
-   always takes the second branch: the buffers are freed and the listener told (5, 4, 0). The first
-   branch is written as the binary has it. */
+/* GUESS: name. The retry timer (set by web_request_read when the server does not answer or the read fails,
+   1000 ms): meant to send the download again from the bytes already received, at most 3 times (state 3),
+   and to report a failure after that (notify 5, 4). But it starts with web_request_cancel, which sets the
+   state to 1, so the state is never 3 when it is tested (0x0010920c) and the binary always takes the
+   second branch: the buffers are freed and the listener told (5, 4, 0). The first branch is written as the
+   binary has it. Verified against the binary under emulation (unicorn, callees stubbed): 973 cases, the
+   same. */
 void web_request_retry(WebRequest *request)
 
 {
@@ -4853,10 +4920,11 @@ void web_request_retry(WebRequest *request)
 
 
 /* ==== 0x001092C0  (file offset 0x092C0)  hud_remove_text ============================================= */
-/* GUESS: names. Removes the HUD's text in slot `slot` (0 - 4): when there is one, it is removed from
-   the HUD's children and destroyed (ui_element_remove_child), the slot's text, scrolling and leaving flags
-   and scroll speed cleared (not its scroll position) and the HUD cleared (screen_clear). Ghidra had
-   listed r3 as an input. */
+/* GUESS: names. Removes the HUD's text in slot `slot` (0 - 4): when there is one, it is removed from the
+   HUD's children and destroyed (ui_element_remove_child), the slot's text, scrolling and leaving flags and
+   scroll speed cleared (not its scroll position) and the HUD cleared (screen_clear). Ghidra had listed r3
+   as an input. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
+   same. */
 void hud_remove_text(Hud *hud,int32 slot)
 
 {
@@ -4873,7 +4941,8 @@ void hud_remove_text(Hud *hud,int32 slot)
 
 /* ==== 0x00109308  (file offset 0x09308)  ui_element_remove_child ===================================== */
 /* GUESS: name. Removes the child with id `id` from a UI element; with `destroy` set, also destroys it
-   (vtable slot 0) and frees it. Returns 1 when the child was destroyed, 0 otherwise. */
+   (vtable slot 0) and frees it. Returns 1 when the child was destroyed, 0 otherwise. Verified against the
+   binary under emulation (unicorn, callees stubbed): 1,487 cases, the same. */
 int32 ui_element_remove_child(UIElement *element,int32 id,int32 destroy)
 
 {
@@ -4892,7 +4961,8 @@ int32 ui_element_remove_child(UIElement *element,int32 id,int32 destroy)
 /* ==== 0x00109368  (file offset 0x09368)  hud_hide_loading ============================================ */
 /* GUESS: names. Undoes hud_show_loading: hides the HUD's "loading" text, puts its primary colour back and
    clears its rectangle (screen_clear, the binary's tail jump at 0x0010937c). The level script's
-   "!LOADING". */
+   "!LOADING". Verified against the binary under emulation (unicorn, callees stubbed): 1,909 cases, the
+   same. */
 void hud_hide_loading(Hud *hud)
 
 {
@@ -4904,8 +4974,9 @@ void hud_hide_loading(Hud *hud)
 
 /* ==== 0x00109380  (file offset 0x09380)  list_remove_entry =========================================== */
 /* GUESS: name. Takes the entry with id `id` out of a list (nothing when it is not there): the entries
-   after it move down one place, the count drops by one. The entry itself is not destroyed or freed,
-   and the arrays keep their size. */
+   after it move down one place, the count drops by one. The entry itself is not destroyed or freed, and
+   the arrays keep their size. Verified against the binary under emulation (unicorn, callees stubbed):
+   1,530 cases, the same. */
 void list_remove_entry(UIList *list,int32 id)
 
 {
@@ -4939,7 +5010,8 @@ void thunk_app_resume(KHApp *app)
    file cannot be opened or nothing was written. Only a write of 0 bytes counts as failed: a short write
    passes, and an empty file fails; the path's allocation is not checked (GAME_BUGS.md). `caller` and
    `request` are the same request (web_request_parse_reply); the file manager is the caller's, `request` is
-   not read. */
+   not read. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same.
+   */
 int32 download_write_file(WebRequest *caller,WebRequest *request,const char *name,uint32 size,
                           const void *data)
 
@@ -4973,7 +5045,8 @@ int32 download_write_file(WebRequest *caller,WebRequest *request,const char *nam
 /* ==== 0x00109534  (file offset 0x09534)  web_request_notify ========================================== */
 /* GUESS: name. Tells the request's listener (screen_stack_on_web_event) about an event, with its context:
    progress (1, bytes received, content length), a reply (2, 6, 7, 9 by its kind), a failure (5, reason: 1
-   out of memory, 3 no IWeb or IFileMgr, 4 the server did not answer, 5 no room or a bad reply). */
+   out of memory, 3 no IWeb or IFileMgr, 4 the server did not answer, 5 no room or a bad reply). Verified
+   against the binary under emulation (unicorn, callees stubbed): 354 cases, the same. */
 void web_request_notify(WebRequest *request,int32 event,int32 value,int32 detail,int32 extra)
 
 {
@@ -4987,10 +5060,11 @@ void web_request_notify(WebRequest *request,int32 event,int32 value,int32 detail
    draws it under a type 0 box): the tip is the point, the base 10 pixels on the side the point is outside
    (the top, the bottom, the left or the right; past a corner, the side it is further outside), placed at
    the point but at least 7 pixels from the start of the side and 17 from its end. A point inside the box
-   gives no tail - but the old tail has been freed by then and box->tail still points at it (a bug in
-   the game, kept here as the binary has it: research_notes/decomp/GAME_BUGS.md). Called by hud_show_text
-   for a screen's first text-box row, with a point from the level's script (script_command_run, two floats of
-   the command). Written from its disassembly (0x0010955c - 0x00109740). */
+   gives no tail - but the old tail has been freed by then and box->tail still points at it (a bug in the
+   game, kept here as the binary has it: research_notes/decomp/GAME_BUGS.md). Called by hud_show_text for a
+   screen's first text-box row, with a point from the level's script (script_command_run, two floats of the
+   command). Written from its disassembly (0x0010955c - 0x00109740). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,355 cases, the same. */
 void text_box_set_tail(TextBox *box,int32 x,int32 y)
 
 {
@@ -5043,7 +5117,8 @@ void text_box_set_tail(TextBox *box,int32 x,int32 y)
    is kept at +0x6c; the item's draw method menu_item_draw draws it centred in the item and its destructor
    menu_item_destroy releases it. A missing file leaves 0. Used by the menu handler FUN_00101ad8 for a
    level's splash picture ("ro_<name>_splash.png") and the Jiminy icon. Returns the image (r0 as kh.mod
-   leaves it); Ghidra had declared it void. */
+   leaves it); Ghidra had declared it void. Verified against the binary under emulation (unicorn, callees
+   stubbed): 344 cases, the same. */
 IImage * ui_element_load_image(UIElement *element,const char *fileName)
 
 {
@@ -5061,7 +5136,8 @@ IImage * ui_element_load_image(UIElement *element,const char *fileName)
    the file read into it (OpenFile _OFM_READ, IFile Read). Returns the size when all of it was read;
    otherwise the block is freed, data[index] is 0 and it returns -1, and sound_set_create gives the IMedia
    the file name instead of the buffer. A missing file has size 0 in the zeroed FileInfo (BREW's MALLOC)
-   and ends at -1 the same way. */
+   and ends at -1 the same way. Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
 int32 sound_set_load_file(SoundSet *set,const char *fileName,int32 index)
 
 {
@@ -5106,7 +5182,8 @@ int32 sound_set_load_file(SoundSet *set,const char *fileName,int32 index)
    edits, selects the option whose key code is the setting's current value (it must be in the ring), shows
    that option's label, and remembers the value as the original (for key_picker_restore_original). Called
    by FUN_00101ad8 (event 0xb, the Controls screen) for the 7 settings Forwards, Backwards, Left, Right,
-   Action, Status and Magic: setting = game settings + 0x5cc + 4 * index. */
+   Action, Status and Magic: setting = game settings + 0x5cc + 4 * index. Verified against the binary under
+   emulation (unicorn, callees stubbed): 369 cases, the same. */
 void key_picker_setup(UIElement *picker,KeyOption *options,int32 *setting,int32 index)
 
 {
@@ -5156,11 +5233,11 @@ void hud_set_cinematic(Hud *hud,int32 cinematic)
 /* GUESS: names. Sets a screen's soft key `slot` (1 or 2, Screen.softKeys[slot - 1]): the old one is
    removed and destroyed (ui_element_remove_child); with a `textId`, a new one (menu_item_create,
    MENU_ITEM_SOFT_KEY, enabled, not checked) captioned `textId` and sending `selectEvent` (-1: none) is
-   added: 330 x 90 (scaled to the display, screen_stack_scale) at the bottom, 20 in from the edges, slot
-   1 on the left and 2 on the right, or the other way round when the player's first soft key is
-   AVK_SOFT2 (Progress.softKeys). The menus (FUN_00101ad8) set theirs with it, the script's addSoftkey /
-   removeSoftkey the HUD's. r0 is left as ui_element_add_child or the remove leaves it; no caller reads
-   it. */
+   added: 330 x 90 (scaled to the display, screen_stack_scale) at the bottom, 20 in from the edges, slot 1
+   on the left and 2 on the right, or the other way round when the player's first soft key is AVK_SOFT2
+   (Progress.softKeys). The menus (FUN_00101ad8) set theirs with it, the script's addSoftkey /
+   removeSoftkey the HUD's. r0 is left as ui_element_add_child or the remove leaves it; no caller reads it.
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void screen_set_soft_key(Screen *screen,int32 slot,int32 textId,int32 selectEvent)
 
 {
@@ -5202,14 +5279,15 @@ void screen_set_soft_key(Screen *screen,int32 slot,int32 textId,int32 selectEven
 /* GUESS: names. Sets a text box's text (a wide string; 0 for none): destroys its lines, then wraps the
    text into lines no wider than the box minus its horizontal margins (10 pixels less with `narrow`, room
    for the scroll bar), breaking at spaces and at "\n": a word that does not fit starts the next line
-   (unless it is the line's only word); each line is a text line (text_line_create) in the box's list.
-   With the first line it works out how many lines are visible (the box's height minus the vertical
-   margins, divided by the line height + spacing; 10000 with auto-size). With auto-size the box takes the
-   text's height (text_box_get_content_height), keeping its centre (or starting at 0, or above 0, when its
-   y and height are 0). Then it lays the box out from the first line; a scrolling style (type 5) with more
-   lines than fit scrolls, and then the text is wrapped again, narrow (the binary's tail jump to itself,
-   0x00109edc). Returns whether the box scrolls (r0 as the binary leaves it). Written from its
-   disassembly (0x00109b4c - 0x00109ee4). */
+   (unless it is the line's only word); each line is a text line (text_line_create) in the box's list. With
+   the first line it works out how many lines are visible (the box's height minus the vertical margins,
+   divided by the line height + spacing; 10000 with auto-size). With auto-size the box takes the text's
+   height (text_box_get_content_height), keeping its centre (or starting at 0, or above 0, when its y and
+   height are 0). Then it lays the box out from the first line; a scrolling style (type 5) with more lines
+   than fit scrolls, and then the text is wrapped again, narrow (the binary's tail jump to itself,
+   0x00109edc). Returns whether the box scrolls (r0 as the binary leaves it). Written from its disassembly
+   (0x00109b4c - 0x00109ee4). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases, the same. */
 int32 text_box_set_text(TextBox *box,AECHAR *text,int32 narrow)
 
 {
@@ -5302,7 +5380,8 @@ int32 text_box_set_text(TextBox *box,AECHAR *text,int32 narrow)
 /* ==== 0x00109F00  (file offset 0x09F00)  text_box_set_text_id ======================================== */
 /* GUESS: name. Sets a text box's text to the text with the id `textId` (screen_stack_get_text: its owner's
    key glyphs, else the text table), wide (text_box_set_text with narrow 0), then frees that copy (the
-   binary's tail call at 0x00109f40). The text-box twin of text_line_set_text_id. */
+   binary's tail call at 0x00109f40). The text-box twin of text_line_set_text_id. Verified against the
+   binary under emulation (unicorn, callees stubbed): 410 cases, the same. */
 void text_box_set_text_id(TextBox *box,int32 textId)
 
 {
@@ -5315,7 +5394,8 @@ void text_box_set_text_id(TextBox *box,int32 textId)
 
 
 /* ==== 0x00109F48  (file offset 0x09F48)  text_line_set_text ========================================== */
-/* GUESS: name. Sets a text line's text (copied; 0 for none) and its width (IDisplay MeasureTextEx). */
+/* GUESS: name. Sets a text line's text (copied; 0 for none) and its width (IDisplay MeasureTextEx).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void text_line_set_text(TextLine *line,AECHAR *text)
 
 {
@@ -5338,8 +5418,10 @@ void text_line_set_text(TextLine *line,AECHAR *text)
 
 
 /* ==== 0x00109FF8  (file offset 0x09FF8)  text_line_set_text_id ======================================= */
-/* GUESS: name. Sets a text line's text to the text with the id `textId` (screen_stack_get_text: its owner's list
-   of texts, else the resource file), then frees that copy (the binary's tail call at 0x0010a034). */
+/* GUESS: name. Sets a text line's text to the text with the id `textId` (screen_stack_get_text: its
+   owner's list of texts, else the resource file), then frees that copy (the binary's tail call at
+   0x0010a034). Verified against the binary under emulation (unicorn, callees stubbed): 435 cases, the
+   same. */
 void text_line_set_text_id(TextLine *line,int32 textId)
 
 {
@@ -5356,7 +5438,8 @@ void text_line_set_text_id(TextLine *line,int32 textId)
    its current sound (the last started) at once: that entry takes it and its IMedia is set to it (the
    binary's tail jump at 0x0010a07c). The menu calls it with Progress.soundVolume or musicVolume. Returns
    r0 as kh.mod leaves it: SetMediaParm's result, or the set when there is no current sound; Ghidra had
-   declared it void. */
+   declared it void. Verified against the binary under emulation (unicorn, callees stubbed): 413 cases, the
+   same. */
 int32 sound_set_set_volume(SoundSet *set,int32 volume)
 
 {
@@ -5389,7 +5472,8 @@ int32 app_restart_timer(KHApp *app)
 /* ==== 0x0010A0D0  (file offset 0x0A0D0)  sound_set_stop ============================================== */
 /* GUESS: names. Stops every sound of the set (IMedia Stop), clears their looping flags (so the notify
    callback sound_entry_on_notify does not start them again) and leaves the set with no current sound.
-   Returns r0 as kh.mod leaves it: -1, the value stored last (0x0010a118); Ghidra had declared it void. */
+   Returns r0 as kh.mod leaves it: -1, the value stored last (0x0010a118); Ghidra had declared it void.
+   Verified against the binary under emulation (unicorn, callees stubbed): 480 cases, the same. */
 int32 sound_set_stop(SoundSet *set)
 
 {
@@ -5407,9 +5491,10 @@ int32 sound_set_stop(SoundSet *set)
 /* ==== 0x0010A124  (file offset 0x0A124)  game_pause ================================================== */
 /* GUESS: name. Pauses the game: the binary is `mov r1, #0; b 0x0012056c`, app_pause(app, 0), which sets
    the app's state word field_cc to 5 (GUESS: 5 = paused) and, with 0, does not cancel the app's timer
-   (app_tick, the 0x28 ms tick; kh_HandleEvent calls app_pause(pMe, 1) on EVT_APP_SUSPEND, which
-   does). When the menu that was opened over the game closes, screen_stack_close_top sees field_cc == 5
-   and resumes. Called 4 times by FUN_00101ad8 (the screen stack's event handler). */
+   (app_tick, the 0x28 ms tick; kh_HandleEvent calls app_pause(pMe, 1) on EVT_APP_SUSPEND, which does).
+   When the menu that was opened over the game closes, screen_stack_close_top sees field_cc == 5 and
+   resumes. Called 4 times by FUN_00101ad8 (the screen stack's event handler). Verified against the binary
+   under emulation (unicorn, callees stubbed): 417 cases, the same. */
 void game_pause(KHApp *app)
 
 {
@@ -5422,7 +5507,8 @@ void game_pause(KHApp *app)
    are skipped, the size as a big-endian word and the data. Each name is copied into a block of its own
    (malloc, strncpy, a terminator; not checked) and the file written with download_write_file; the first
    event other than 2 (done) stops the loop. Returns the last file's event, which becomes the reply's; with
-   no files r9 is returned as the caller left it (GAME_BUGS.md). */
+   no files r9 is returned as the caller left it (GAME_BUGS.md). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 int32 download_save_files(WebRequest *caller,WebRequest *request,const uint8 *bundle)
 
 {
@@ -5460,7 +5546,8 @@ int32 download_save_files(WebRequest *caller,WebRequest *request,const uint8 *bu
    margin), the bottom (bit 0x10: from the vertical margin above the bottom) or centred; when more lines
    follow and the box does not scroll, adds a "more" line (text 0x3D1D22E8, GUESS: "...") at the bottom
    right. Returns the box (r0 as the binary leaves it). Written from its disassembly (0x0010a214 -
-   0x0010a3e0). */
+   0x0010a3e0). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
+   same. */
 TextBox * text_box_layout(TextBox *box)
 
 {
@@ -5511,6 +5598,7 @@ TextBox * text_box_layout(TextBox *box)
                                      element->rect->y + element->rect->dy - box->style->verticalMargin * 2,0,0,
                                      element->owner,TEXT_DOTS,9);
     ui_element_add_child(element,(UIElement *)box->moreLine,0);
+    return (TextBox *)0x0;   /* r0: text_line_create's height argument, stored over the saved r0 (0x0010a3b8) */
   }
   return box;
 }
@@ -5518,10 +5606,11 @@ TextBox * text_box_layout(TextBox *box)
 
 /* ==== 0x0010A3E8  (file offset 0x0A3E8)  graphics_set_color ========================================== */
 /* GUESS: name. Sets an IGraphics colour from a 0xAARRGGBB word (red, green, blue and alpha its bytes):
-   `which` 1 the line colour (SetColor), 2 the fill colour (SetFillColor), 3 the background
-   (SetBackground, no alpha; the binary's tail call at 0x0010a434). Returns what IGraphics returns (the
-   colour before), or, for another `which`, r0 as the binary leaves it: the graphics object. `owner` (the
-   screen stack) is not read. Ghidra had lost the arguments of SetFillColor and SetBackground. */
+   `which` 1 the line colour (SetColor), 2 the fill colour (SetFillColor), 3 the background (SetBackground,
+   no alpha; the binary's tail call at 0x0010a434). Returns what IGraphics returns (the colour before), or,
+   for another `which`, r0 as the binary leaves it: the graphics object. `owner` (the screen stack) is not
+   read. Ghidra had lost the arguments of SetFillColor and SetBackground. Verified against the binary under
+   emulation (unicorn, callees stubbed): 395 cases, the same. */
 uint32 graphics_set_color(int32 owner,IGraphics *graphics,uint32 color,int32 which)
 
 {
@@ -5543,7 +5632,8 @@ uint32 graphics_set_color(int32 owner,IGraphics *graphics,uint32 color,int32 whi
 /* ==== 0x0010A46C  (file offset 0x0A46C)  display_set_color =========================================== */
 /* GUESS: name. Sets an IDisplay colour (IDisplay SetColor; `which` 1 the text, 2 its background, as
    text_line_draw uses it) from a 0xAARRGGBB word, as BREW's RGBVAL 0xBBGGRR00; the binary's tail call at
-   0x0010a494. Returns the colour before. `owner` (the screen stack) is not read. */
+   0x0010a494. Returns the colour before. `owner` (the screen stack) is not read. Verified against the
+   binary under emulation (unicorn, callees stubbed): 450 cases, the same. */
 uint32 display_set_color(int32 owner,IDisplay *display,int32 which,uint32 color)
 
 {
@@ -5575,10 +5665,11 @@ void key_picker_unbind_duplicates(ScreenStack *stack,int32 row)
 
 /* ==== 0x0010A528  (file offset 0x0A528)  hitsphere_create ============================================ */
 /* GUESS: names (the hitsphere reading too). Sets up a hitsphere (allocating its 0xd4 bytes when
-   `hitsphere` is 0) for the scene entity `entity`, owned by `owner`; returns it, or 0 when out of
-   memory. Called by the boss combat region's setup (boss_combat_region_setup) for each entity of its
-   list, with `secondary` set for all but the first. The radius is not set here. Ghidra's
-   INTEGER_MINUS_42416 was the PC-relative offset of the helper table, read for GetAppInstance. */
+   `hitsphere` is 0) for the scene entity `entity`, owned by `owner`; returns it, or 0 when out of memory.
+   Called by the boss combat region's setup (boss_combat_region_setup) for each entity of its list, with
+   `secondary` set for all but the first. The radius is not set here. Ghidra's INTEGER_MINUS_42416 was the
+   PC-relative offset of the helper table, read for GetAppInstance. Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 Hitsphere * hitsphere_create(Hitsphere *hitsphere,int32 entity,BossCombatRegion *owner,int32 secondary)
 
 {
@@ -5714,14 +5805,15 @@ Game * game_create(Game *game,const char *levelName,int32 *error)
 }
 
 /* ==== 0x0010AA8C  (file offset 0x0AA8C)  hud_create ================================================== */
-/* GUESS: names. The HUD's constructor (its 0xe4 bytes allocated when `hud` is 0; 0 when out of memory):
-   a plain unframed screen (screen_create) of kind SCREEN_HUD with the HUD's vtable (VTABLE_0010165C:
+/* GUESS: names. The HUD's constructor (its 0xe4 bytes allocated when `hud` is 0; 0 when out of memory): a
+   plain unframed screen (screen_create) of kind SCREEN_HUD with the HUD's vtable (VTABLE_0010165C:
    hud_draw), its blink clock started, no key pressed yet, the target's low-health threshold from the
    progress, the MP and the player's gauge shown, the target's hidden, its five text slots empty (their
    scroll speeds are not cleared: BREW's MALLOC zeroes them), the two gauge icons "kh.bar" 5001 and 5002
-   (IShell LoadResObject; IImage SetParm 3, 7: GUESS: IPARM_ROP, AEE_RO_TRANSPARENT), its hidden
-   "loading" text in the middle (text_line_create, child 900; not checked) and the full view
-   (hud_set_cinematic 0). Made for each level by game_create (KHApp.hud). */
+   (IShell LoadResObject; IImage SetParm 3, 7: GUESS: IPARM_ROP, AEE_RO_TRANSPARENT), its hidden "loading"
+   text in the middle (text_line_create, child 900; not checked) and the full view (hud_set_cinematic 0).
+   Made for each level by game_create (KHApp.hud). Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
 Hud * hud_create(Hud *hud,ScreenStack *stack)
 
 {
@@ -5775,7 +5867,8 @@ Hud * hud_create(Hud *hud,ScreenStack *stack)
    (DATA_AT_00127AA0, DATA_AT_00127AD0); and the six corner images of the framed text boxes (kh.bar 5003 -
    5008). keyPickers and field_60 are not written: 0 only because BREW's MALLOC zeroes the block. None of
    the allocations after the first is checked, nor CreateInstance; the device info's wStructSize is left 0
-   (GAME_BUGS.md). */
+   (GAME_BUGS.md). Verified against the binary under emulation (unicorn, callees stubbed): 3,263 cases, the
+   same. */
 ScreenStack * screen_stack_create(ScreenStack *stack,KHApp *app)
 
 {
@@ -5839,7 +5932,8 @@ ScreenStack * screen_stack_create(ScreenStack *stack,KHApp *app)
 /* GUESS: names. A web request's constructor: allocates its 0x5c bytes when `request` is 0 (returns 0 when
    out of memory), keeps the app, its IShell, the listener and its context (the screen stack, for
    screen_stack_on_web_event), and creates the IWeb (AEECLSID_WEB). Made by FUN_00101ad8 for the downloads
-   and the rankings (KHApp's screen stack +0x18). */
+   and the rankings (KHApp's screen stack +0x18). Verified against the binary under emulation (unicorn,
+   callees stubbed): 830 cases, the same. */
 WebRequest * web_request_create(WebRequest *request,int32 context,WebRequestListener listener)
 
 {
@@ -5864,8 +5958,9 @@ WebRequest * web_request_create(WebRequest *request,int32 context,WebRequestList
 
 /* ==== 0x0010AFC4  (file offset 0x0AFC4)  script_command_create ======================================= */
 /* GUESS: names. A script command's constructor (0x50 bytes, allocated when `command` is 0; returns 0 when
-   out of memory): type 0x4c, which no command name gives (a line script_command_parse does not know
-   does nothing), and its arguments cleared. script_command_parse fills it from a line of a script. */
+   out of memory): type 0x4c, which no command name gives (a line script_command_parse does not know does
+   nothing), and its arguments cleared. script_command_parse fills it from a line of a script. Verified
+   against the binary under emulation (unicorn, callees stubbed): 876 cases, the same. */
 ScriptCommand * script_command_create(ScriptCommand *command)
 
 {
@@ -5889,7 +5984,8 @@ ScriptCommand * script_command_create(ScriptCommand *command)
 /* GUESS: name. The item drops' constructor (100 bytes, allocated when `drops` is 0; returns 0 when out of
    memory): the app (GetAppInstance), the munny a pickup gives (a float, its bits: 1.0 or 2.0, by the
    combat region's field_120), the ten balls (item_drops_find_balls) and all ten slots free. Made by
-   combat_region_create and boss_combat_region_setup; item_drops_destroy is its destructor. */
+   combat_region_create and boss_combat_region_setup; item_drops_destroy is its destructor. Verified
+   against the binary under emulation (unicorn, callees stubbed): 842 cases, the same. */
 ItemDrops * item_drops_create(ItemDrops *drops,uint32 munnyPerPickup)
 
 {
@@ -5908,10 +6004,11 @@ ItemDrops * item_drops_create(ItemDrops *drops,uint32 munnyPerPickup)
 
 
 /* ==== 0x0010B080  (file offset 0x0B080)  script_sequence_create ====================================== */
-/* GUESS: names. A timed script (0x14 bytes, allocated when `sequence` is 0; returns 0 when out of
-   memory) from `text`: lines "<time>:<command>" (times in ms, string_to_float); the last line only gives
-   the time the sequence ends. script_sequence_update runs the commands as their times come. Made by
-   game_start_sequence for the game (up to five at a time, game +0x218). */
+/* GUESS: names. A timed script (0x14 bytes, allocated when `sequence` is 0; returns 0 when out of memory)
+   from `text`: lines "<time>:<command>" (times in ms, string_to_float); the last line only gives the time
+   the sequence ends. script_sequence_update runs the commands as their times come. Made by
+   game_start_sequence for the game (up to five at a time, game +0x218). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,244 cases, the same. */
 ScriptSequence * script_sequence_create(ScriptSequence *sequence,char *text)
 
 {
@@ -5953,8 +6050,9 @@ ScriptSequence * script_sequence_create(ScriptSequence *sequence,char *text)
 
 
 /* ==== 0x0010B230  (file offset 0x0B230)  enemy_create ================================================ */
-/* GUESS: name. Creates (when enemy is 0: allocates 0x280 bytes) the enemy number `number` of a region,
-   of the given type, waiting to appear (state 1001). */
+/* GUESS: name. Creates (when enemy is 0: allocates 0x280 bytes) the enemy number `number` of a region, of
+   the given type, waiting to appear (state 1001). Verified against the binary under emulation (unicorn,
+   callees stubbed): 869 cases, the same. */
 Enemy * enemy_create(Enemy *enemy,int32 number,CombatRegion *region,int32 type)
 
 {
@@ -5983,8 +6081,9 @@ Enemy * enemy_create(Enemy *enemy,int32 number,CombatRegion *region,int32 type)
 /* GUESS: names. A text box's constructor (0x50 bytes, allocated when `box` is 0; returns 0 when out of
    memory): a UI element (ui_element_create) with VTABLE_001016A0, its style (a type 6 one when 0), an
    empty list of lines, as many visible lines as fit (5000 when the height is 0, else -1: computed by
-   text_box_set_text), its colours from the style, a background unless the style is of type 0 or 6
-   (type 0 draws its own, text_box_draw), and the frame of styles 1-3. */
+   text_box_set_text), its colours from the style, a background unless the style is of type 0 or 6 (type 0
+   draws its own, text_box_draw), and the frame of styles 1-3. Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,235 cases, the same. */
 TextBox * text_box_create(TextBox *box,int32 x,int32 y,int32 width,int32 height,int32 *owner,TextStyle *style)
 
 {
@@ -6066,13 +6165,13 @@ CombatRegion * combat_region_create(CombatRegion *region,ISwerveObject *node,cha
 }
 
 /* ==== 0x0010B4E4  (file offset 0x0B4E4)  progress_create ============================================= */
-/* GUESS: names. Progress's constructor (0x72c bytes, INTEGER_1836, allocated when `progress` is 0;
-   returns 0 when out of memory): the app (GetAppInstance) and no saved-game copy; then, unless
-   `skipSetup` is set (kh_OnAppStart passes 0), empty status, variable and record tables, no user id (one
-   already there is freed), both volumes (soundVolume, musicVolume) 40, launchCount 1, playTime 0, the new
-   game's values (progress_new_game, progress_reset, progress_set_default_controls), and the saved
-   settings and records loaded (settings_load with "settings.dat", records_load). progress_destroy is its
-   destructor. */
+/* GUESS: names. Progress's constructor (0x72c bytes, INTEGER_1836, allocated when `progress` is 0; returns
+   0 when out of memory): the app (GetAppInstance) and no saved-game copy; then, unless `skipSetup` is set
+   (kh_OnAppStart passes 0), empty status, variable and record tables, no user id (one already there is
+   freed), both volumes (soundVolume, musicVolume) 40, launchCount 1, playTime 0, the new game's values
+   (progress_new_game, progress_reset, progress_set_default_controls), and the saved settings and records
+   loaded (settings_load with "settings.dat", records_load). progress_destroy is its destructor. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,249 cases, the same. */
 Progress * progress_create(Progress *progress,int32 skipSetup)
 
 {
@@ -6136,10 +6235,11 @@ MotionEntity * motion_entity_create(MotionEntity *entity,ISwerveObject *node,cha
 
 /* ==== 0x0010B650  (file offset 0x0B650)  text_line_create ============================================ */
 /* GUESS: names. A text line's constructor (VTABLE_001016C0, 0x4c bytes, allocated when `line` is 0;
-   returns 0 when out of memory): a UI element with its alignment (bits 4 left, 2 right, else centred;
-   0x20 top, 0x10 bottom, else in the middle), AEE_FONT_NORMAL and that font's height (ascent + descent,
+   returns 0 when out of memory): a UI element with its alignment (bits 4 left, 2 right, else centred; 0x20
+   top, 0x10 bottom, else in the middle), AEE_FONT_NORMAL and that font's height (ascent + descent,
    IDisplay GetFontMetrics), and the text with the id `textId` when not 0 (text_line_set_text_id). Text
-   boxes make one per line; the menus use them as labels. */
+   boxes make one per line; the menus use them as labels. Verified against the binary under emulation
+   (unicorn, callees stubbed): 6,238 cases, the same. */
 TextLine * text_line_create(TextLine *line,int32 x,int32 y,int32 width,int32 height,int32 *owner,int32 textId,
                             uint32 alignment)
 
@@ -6153,8 +6253,9 @@ TextLine * text_line_create(TextLine *line,int32 x,int32 y,int32 width,int32 hei
   ((UIElement *)line)->vtable = (const UIElementVtbl *)VTABLE_001016C0;
   line->alignment = alignment;
   line->text = (AECHAR *)0x0;
-  line->font = (int16)0x8000;
-  (*((ScreenStack *)owner)->display->pvt->GetFontMetrics)(((ScreenStack *)owner)->display,0x8000,&ascent,&descent);
+  line->font = 0x8000;
+  (*((ScreenStack *)((UIElement *)line)->owner)->display->pvt->GetFontMetrics)
+      (((ScreenStack *)((UIElement *)line)->owner)->display,0x8000,&ascent,&descent);
   line->height = ascent + descent;
   line->textWidth = 0;
   if (textId != 0)
@@ -6308,9 +6409,10 @@ CollisionShape * collision_shape_create(CollisionShape *shape)
 /* ==== 0x0010BA08  (file offset 0x0BA08)  text_style_create =========================================== */
 /* GUESS: names. A text style's constructor (0x28 bytes, allocated when `style` is 0; returns 0 when out of
    memory): alignment 9 (centred), margins 6 x 4, no line spacing, AEE_FONT_NORMAL, no auto-size, and the
-   colours of its type: 0 a light grey box (drawn with round corners by text_box_draw), 1 blue, 2 red,
-   3 orange (these three framed, margins 15 x 6), 5 pale yellow, 4 and 6 (and any other) off-white;
-   the text black unless framed. */
+   colours of its type: 0 a light grey box (drawn with round corners by text_box_draw), 1 blue, 2 red, 3
+   orange (these three framed, margins 15 x 6), 5 pale yellow, 4 and 6 (and any other) off-white; the text
+   black unless framed. Verified against the binary under emulation (unicorn, callees stubbed): 3,276
+   cases, the same. */
 TextStyle * text_style_create(TextStyle *style,int32 type)
 
 {
@@ -6323,7 +6425,7 @@ TextStyle * text_style_create(TextStyle *style,int32 type)
   style->verticalMargin = 4;
   style->lineSpacing = 0;
   style->type = type;
-  style->font = (int16)0x8000;
+  style->font = 0x8000;
   style->autoSize = 0;
   switch (type) {
   case 0:
@@ -6384,15 +6486,15 @@ Intro * intro_create(Intro *intro,int32 atTitle,int32 *error)
 
 /* ==== 0x0010BBA0  (file offset 0x0BBA0)  menu_item_create ============================================ */
 /* GUESS: names. The menu item's constructor (VTABLE_001016E0; 0x70 bytes, allocated when `item` is 0;
-   returns 0 when out of memory): a plain element (ui_element_create) of the given type and select
-   event, with a label covering it (a text line in style 0x24 for type 6, else 9, added as its child),
-   no text control and no image. Type 8 (key picker) starts with no selected option; types 9 and 10
-   (text entry) get a text control (IShell CreateInstance 0x01003009; GUESS: an ITextCtl) set to the
-   item's rectangle, inactive, with properties 0x10000, and type 10 input mode 5; type 0xb (the download
-   progress bar) starts at 0 of 0. Then `enabled`, a key map (list_create, not checked: GAME_BUGS.md),
-   flags 1 (bit 0; meaning unknown, the focus bit 1 clear), and its unfocused colours
-   (ui_element_handle_key with the undefined key 0xE010). The menus make every row, button, picture and
-   field with it (FUN_00101ad8, menu_add_buttons). */
+   returns 0 when out of memory): a plain element (ui_element_create) of the given type and select event,
+   with a label covering it (a text line in style 0x24 for type 6, else 9, added as its child), no text
+   control and no image. Type 8 (key picker) starts with no selected option; types 9 and 10 (text entry)
+   get a text control (IShell CreateInstance 0x01003009; GUESS: an ITextCtl) set to the item's rectangle,
+   inactive, with properties 0x10000, and type 10 input mode 5; type 0xb (the download progress bar) starts
+   at 0 of 0. Then `enabled`, a key map (list_create, not checked: GAME_BUGS.md), flags 1 (bit 0; meaning
+   unknown, the focus bit 1 clear), and its unfocused colours (ui_element_handle_key with the undefined key
+   0xE010). The menus make every row, button, picture and field with it (FUN_00101ad8, menu_add_buttons).
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,245 cases, the same. */
 UIElement * menu_item_create(UIElement *item,int32 x,int32 y,int32 width,int32 height,int32 *owner,
                              int32 type,int32 selectEvent,uint8 enabled)
 
@@ -6441,12 +6543,13 @@ UIElement * menu_item_create(UIElement *item,int32 x,int32 y,int32 width,int32 h
 
 
 /* ==== 0x0010BD7C  (file offset 0x0BD7C)  screen_create =============================================== */
-/* GUESS: names. The plain screen's constructor (VTABLE_00101700; 0x48 bytes, allocated when `screen` is
-   0; returns 0 when out of memory): a UI element covering the display (ScreenStack.rect's size), owned by
-   the stack, with the app, no focus, two empty soft key entries (their 8-byte block's malloc is not
-   checked) and, when `framed` is set, a window frame drawn by screen_draw with frameFillColor
-   (COLOR_PALE_LAVENDER) inside. The menu handler FUN_00101ad8 makes its pages (0) and dialogs (1) with it; the
-   HUD's constructor hud_create builds on it. */
+/* GUESS: names. The plain screen's constructor (VTABLE_00101700; 0x48 bytes, allocated when `screen` is 0;
+   returns 0 when out of memory): a UI element covering the display (ScreenStack.rect's size), owned by the
+   stack, with the app, no focus, two empty soft key entries (their 8-byte block's malloc is not checked)
+   and, when `framed` is set, a window frame drawn by screen_draw with frameFillColor (COLOR_PALE_LAVENDER)
+   inside. The menu handler FUN_00101ad8 makes its pages (0) and dialogs (1) with it; the HUD's constructor
+   hud_create builds on it. Verified against the binary under emulation (unicorn, callees stubbed): 833
+   cases, the same. */
 Screen * screen_create(Screen *screen,ScreenStack *stack,uint8 framed)
 
 {
@@ -6489,7 +6592,8 @@ TextTable * text_table_create(TextTable *table)
    `growBy` entries when full (list_set_entry). Every UI element's child list is list_create(0, 16, 16)
    (ui_element_create); the others make the screen stack's two (its screens at +0x34 and its key glyphs at
    +0x40, screen_stack_create), a UI element's key map (+0x60, menu_item_create) and the list at +0x30
-   (text_box_create). */
+   (text_box_create). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases,
+   the same. */
 UIList * list_create(UIList *list,int32 capacity,int32 growBy)
 
 {
@@ -6579,11 +6683,12 @@ SoundSet * sound_set_create(SoundSet *set,char **names,int32 count,int32 fromMem
 
 /* ==== 0x0010C168  (file offset 0x0C168)  ui_element_create =========================================== */
 /* GUESS: name. The base UI element's constructor: allocates the 0x30 bytes of a plain element when
-   `element` is 0 (returns 0 when out of memory), installs VTABLE_00101724 and sets the owner screen,
-   the rectangle (x, y, width, height), an empty child list (16 entries, growing by 16), the three
-   colours to -1 ("not set": the parent's), no parent, no background, visible. Every other UI class's
-   constructor calls it first and then installs its own vtable (menu_item_create, screen_create, ...);
-   FUN_00101ad8 makes plain elements with it as containers. */
+   `element` is 0 (returns 0 when out of memory), installs VTABLE_00101724 and sets the owner screen, the
+   rectangle (x, y, width, height), an empty child list (16 entries, growing by 16), the three colours to
+   -1 ("not set": the parent's), no parent, no background, visible. Every other UI class's constructor
+   calls it first and then installs its own vtable (menu_item_create, screen_create, ...); FUN_00101ad8
+   makes plain elements with it as containers. Verified against the binary under emulation (unicorn,
+   callees stubbed): 6,000 cases, the same. */
 UIElement * ui_element_create(UIElement *element,int16 x,int16 y,int16 width,int16 height,int32 *owner)
 
 {
@@ -6636,6 +6741,7 @@ AppContext * app_context_create(AppContext *context,int32 *error)
 
 
 /* ==== 0x0010C290  (file offset 0x0C290)  helper_free ================================================= */
+/* Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void helper_free(void *p)
 
 {
@@ -6653,7 +6759,8 @@ void helper_free(void *p)
 /* GUESS: name. A hitsphere's destructor: puts back its class's vtable (0x00101650, as hitsphere_create
    does; it owns nothing to release) and frees it when `freeIt` is set (the binary's tail jump to
    helper_free at 0x0010c2b8). Called for each of a boss combat region's hitspheres
-   (boss_combat_region_destroy). */
+   (boss_combat_region_destroy). Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
 void hitsphere_destroy(Hitsphere *hitsphere,int32 freeIt)
 
 {
@@ -6718,7 +6825,8 @@ void game_destroy(Game *game,int32 freeIt)
    every screen is closed (screen_stack_close_all) and the list of screens destroyed; the rectangle is
    freed, the IGraphics and IDisplay released (not checked), and the six frame images released; the stack
    itself is freed when `freeIt` is set (the binary's tail jump to helper_free at 0x0010c58c). The glyph
-   list's count is read before the list is checked (0x0010c454, then 0x0010c460): GAME_BUGS.md. */
+   list's count is read before the list is checked (0x0010c454, then 0x0010c460): GAME_BUGS.md. Verified
+   against the binary under emulation (unicorn, callees stubbed): 6,000 cases, the same. */
 void screen_stack_destroy(ScreenStack *stack,int32 freeIt)
 
 {
@@ -6767,7 +6875,8 @@ void screen_stack_destroy(ScreenStack *stack,int32 freeIt)
 /* ==== 0x0010C598  (file offset 0x0C598)  web_request_destroy ========================================= */
 /* GUESS: name. A web request's destructor: cancels it (web_request_cancel), frees its buffers, cancels the
    retry timer, frees the base URL, releases the IFileMgr and the IWeb, and frees the request itself when
-   `freeIt` is set. */
+   `freeIt` is set. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases,
+   the same. */
 void web_request_destroy(WebRequest *request,int32 freeIt)
 
 {
@@ -6786,8 +6895,8 @@ void web_request_destroy(WebRequest *request,int32 freeIt)
 
 
 /* ==== 0x0010C620  (file offset 0x0C620)  script_command_destroy ====================================== */
-/* GUESS: names. A script command's destructor: frees its text and the command itself when `freeIt` is
-   set. */
+/* GUESS: names. A script command's destructor: frees its text and the command itself when `freeIt` is set.
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void script_command_destroy(ScriptCommand *command,int32 freeIt)
 
 {
@@ -6805,7 +6914,8 @@ void script_command_destroy(ScriptCommand *command,int32 freeIt)
 /* GUESS: name. The item drops' destructor: finds the ten balls again (item_drops_find_balls) and hides
    each one there is (level_object_set_visible with 0, as the script's setVis), then, when `freeSelf` is
    set, frees the object (the binary's conditional tail jump to helper_free, 0x0010c6ac). Called with 1 by
-   the combat regions' destructors combat_region_destroy and boss_combat_region_destroy. */
+   the combat regions' destructors combat_region_destroy and boss_combat_region_destroy. Verified against
+   the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void item_drops_destroy(ItemDrops *drops,int32 freeSelf)
 
 {
@@ -6822,7 +6932,8 @@ void item_drops_destroy(ItemDrops *drops,int32 freeSelf)
 
 /* ==== 0x0010C6B4  (file offset 0x0C6B4)  script_sequence_destroy ===================================== */
 /* GUESS: names. A timed script's destructor: destroys its commands and frees its arrays, and the sequence
-   itself when `freeIt` is set (the binary's tail jump to helper_free at 0x0010c718). */
+   itself when `freeIt` is set (the binary's tail jump to helper_free at 0x0010c718). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void script_sequence_destroy(ScriptSequence *sequence,int32 freeIt)
 
 {
@@ -6844,7 +6955,8 @@ void script_sequence_destroy(ScriptSequence *sequence,int32 freeIt)
 /* ==== 0x0010C720  (file offset 0x0C720)  enemy_destroy =============================================== */
 /* GUESS: name. An enemy's destructor: puts back its class's vtable (0x00101680, as enemy_create does; it
    owns nothing to release) and frees it when `freeIt` is set (the binary's tail jump to helper_free at
-   0x0010c730). Called for each of a combat region's enemies (combat_region_destroy). */
+   0x0010c730). Called for each of a combat region's enemies (combat_region_destroy). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void enemy_destroy(Enemy *enemy,int32 freeIt)
 
 {
@@ -6876,9 +6988,10 @@ void camera_destroy(Camera *camera,int32 freeIt)
 
 /* ==== 0x0010C790  (file offset 0x0C790)  combat_region_destroy ======================================= */
 /* GUESS: names. The combat region's destructor (kind 4; game_clear and game_destroy_children pick it by
-   LevelObject.kind): each of its enemies (enemy_destroy), the enemies' array (not cleared), its item
-   drops (item_drops_destroy), then the LevelObject part (level_object_destroy), and the region itself
-   when `freeIt` is set (the binary's tail jump to helper_free at 0x0010c7f8). */
+   LevelObject.kind): each of its enemies (enemy_destroy), the enemies' array (not cleared), its item drops
+   (item_drops_destroy), then the LevelObject part (level_object_destroy), and the region itself when
+   `freeIt` is set (the binary's tail jump to helper_free at 0x0010c7f8). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void combat_region_destroy(CombatRegion *region,int32 freeIt)
 
 {
@@ -6900,8 +7013,9 @@ void combat_region_destroy(CombatRegion *region,int32 freeIt)
 /* ==== 0x0010C800  (file offset 0x0C800)  progress_destroy ============================================ */
 /* GUESS: name. Progress's destructor: clears the named states (progress_clear_states), frees the user id,
    the collectables' name, the saved-game copy and the 25 record names, then, when `freeSelf` is set, the
-   object itself (the binary's conditional tail jump to helper_free, 0x0010c8ac). kh_OnAppStop destroys
-   the app's with freeSelf 1. */
+   object itself (the binary's conditional tail jump to helper_free, 0x0010c8ac). kh_OnAppStop destroys the
+   app's with freeSelf 1. Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases, the same. */
 void progress_destroy(Progress *progress,int32 freeSelf)
 
 {
@@ -6981,9 +7095,10 @@ void character_destroy(Character *character,int32 freeIt)
 }
 
 /* ==== 0x0010C9DC  (file offset 0x0C9DC)  animations_destroy ========================================== */
-/* GUESS: name. The animation table's destructor: empties it (animations_reset), frees its controller
-   array (through the helper table's free, not helper_free) and the table itself when `freeIt` is set
-   (the binary's tail jump to helper_free at 0x0010ca10). Called by kh_OnAppStop. */
+/* GUESS: name. The animation table's destructor: empties it (animations_reset), frees its controller array
+   (through the helper table's free, not helper_free) and the table itself when `freeIt` is set (the
+   binary's tail jump to helper_free at 0x0010ca10). Called by kh_OnAppStop. Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void animations_destroy(Animations *animations,int32 freeIt)
 
 {
@@ -6996,11 +7111,11 @@ void animations_destroy(Animations *animations,int32 freeIt)
 
 
 /* ==== 0x0010CA1C  (file offset 0x0CA1C)  boss_combat_region_destroy ================================== */
-/* GUESS: names. The boss combat region's destructor (kind 5): each of its hitspheres
-   (hitsphere_destroy), the hitspheres' array and the markers' (helper_free), its item drops
-   (item_drops_destroy), visibleMarkers (the helper table's free), then the LevelObject part
-   (level_object_destroy), and the region itself when `freeIt` is set (the binary's tail jump to
-   helper_free at 0x0010caa4). */
+/* GUESS: names. The boss combat region's destructor (kind 5): each of its hitspheres (hitsphere_destroy),
+   the hitspheres' array and the markers' (helper_free), its item drops (item_drops_destroy),
+   visibleMarkers (the helper table's free), then the LevelObject part (level_object_destroy), and the
+   region itself when `freeIt` is set (the binary's tail jump to helper_free at 0x0010caa4). Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void boss_combat_region_destroy(BossCombatRegion *region,int32 freeIt)
 
 {
@@ -7138,7 +7253,8 @@ void text_table_destroy(TextTable *table,int32 freeIt)
 /* ==== 0x0010CDD8  (file offset 0x0CDD8)  list_destroy ================================================ */
 /* GUESS: name. A list's destructor (list_create's counterpart): frees its two arrays, not what the entries
    point to (their owners destroy those first), and the list itself when `freeIt` is set (the binary's tail
-   jump to helper_free at 0x0010ce00). */
+   jump to helper_free at 0x0010ce00). Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
 void list_destroy(UIList *list,int32 freeIt)
 
 {
@@ -7155,7 +7271,8 @@ void list_destroy(UIList *list,int32 freeIt)
    arrays are freed and cleared, the app forgotten, and the set freed when `freeIt` is set (the binary's
    tail jump to helper_free at 0x0010ced8; every other free goes through the helper table). An entry's
    media is released before the entry is tested and is never tested itself (0x0010ce28 - 0x0010ce60):
-   GAME_BUGS.md. */
+   GAME_BUGS.md. Verified against the binary under emulation (unicorn, callees stubbed): 6,000 cases, the
+   same. */
 void sound_set_destroy(SoundSet *set,int32 freeIt)
 
 {
@@ -7210,6 +7327,7 @@ void app_context_destroy(AppContext *context,int32 freeIt)
 
 
 /* ==== 0x0010CF4C  (file offset 0x0CF4C)  helper_malloc =============================================== */
+/* Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void * helper_malloc(uint32 size)
 
 {
@@ -7225,6 +7343,7 @@ void * helper_malloc(uint32 size)
 }
 
 /* ==== 0x0010CF64  (file offset 0x0CF64)  helper_malloc_2 ============================================= */
+/* Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void * helper_malloc_2(uint32 size)
 
 {
@@ -7241,7 +7360,8 @@ void * helper_malloc_2(uint32 size)
 
 /* ==== 0x0010CF7C  (file offset 0x0CF7C)  kh_GetErrnoPtr ============================================== */
 /* GUESS: name. The address of the app's errno (KHApp +0xdc): AEEHelperFuncs[48] GetAppInstance() + 0xdc,
-   as kh_GetFpStatusPtr is +0xd8 (BREW modules have no writable statics). Used by set_errno. */
+   as kh_GetFpStatusPtr is +0xd8 (BREW modules have no writable statics). Used by set_errno. Verified
+   against the binary under emulation (unicorn, callees stubbed): 628 cases, the same. */
 int32 * kh_GetErrnoPtr(void)
 
 {
@@ -7263,8 +7383,9 @@ uint32 * kh_GetFpStatusPtr(void)
 
 /* ==== 0x0010CFC4  (file offset 0x0CFC4)  progress_add_experience ===================================== */
 /* GUESS: name. Adds `amount` experience; when it reaches the current level's threshold, applies that
-   level's reward, shows a level-up message (app_context_run_object_script with a text id per reward) and goes up one
-   level. Nothing happens past level 8. One level-up per call at most. */
+   level's reward, shows a level-up message (app_context_run_object_script with a text id per reward) and
+   goes up one level. Nothing happens past level 8. One level-up per call at most. Verified against the
+   binary under emulation (unicorn, callees stubbed): 963 cases, the same. */
 void progress_add_experience(Progress *progress,int32 amount)
 
 {
@@ -7341,9 +7462,10 @@ void progress_add_health(Progress *progress,uint32 amount)
 /* ==== 0x0010D18C  (file offset 0x0D18C)  progress_add_magic_points =================================== */
 /* GUESS: name. Adds `amount` MP (negative to spend), kept between 0 and maximumMagicPoints, and keeps the
    "Out of magic" status text on while MP is 0. The binary computes outOfMagic (rsbs / movlo at 0x0010d1c4)
-   and tail-jumps (0x0010d1d8) to progress_set_status(app->progress, "OUT_OF_MAGIC", outOfMagic), which with the
-   flag clear removes the text from the status table, with it set stores the text in a free slot
-   (progress_find_free_status). Called with +1 by an item drop. */
+   and tail-jumps (0x0010d1d8) to progress_set_status(app->progress, "OUT_OF_MAGIC", outOfMagic), which
+   with the flag clear removes the text from the status table, with it set stores the text in a free slot
+   (progress_find_free_status). Called with +1 by an item drop. Verified against the binary under emulation
+   (unicorn, callees stubbed): 1,016 cases, the same. */
 void progress_add_magic_points(Progress *progress,int32 amount)
 
 {
@@ -7358,7 +7480,8 @@ void progress_add_magic_points(Progress *progress,int32 amount)
 /* ==== 0x0010D1E0  (file offset 0x0D1E0)  progress_add_munny ========================================== */
 /* GUESS: name. Adds `amount` munny (it never goes below 0) and shows the new total as "<label>=<munny>":
    the label is the text 0x16A5390B (text_table_get_text, GUESS: "Munny"), turned into a wide string
-   (string_to_wide) and shown on the app's HUD (KHApp.hud) for 2000 ms (hud_show_scrolling_text). */
+   (string_to_wide) and shown on the app's HUD (KHApp.hud) for 2000 ms (hud_show_scrolling_text). Verified
+   against the binary under emulation (unicorn, callees stubbed): 1,021 cases, the same. */
 void progress_add_munny(Progress *progress,int32 amount)
 
 {
@@ -7389,7 +7512,8 @@ void progress_add_munny(Progress *progress,int32 amount)
 /* ==== 0x0010D2FC  (file offset 0x0D2FC)  combat_region_all_enemies_defeated ========================== */
 /* GUESS: names. 1 when no enemy of the region has health above 0 left (vtable slot +0x18,
    enemy_get_health), else 0 (float_compare_greater, then `bls` at 0x0010d330, written after the comma).
-   Ghidra had dropped the enemy passed to the slot. */
+   Ghidra had dropped the enemy passed to the slot. Verified against the binary under emulation (unicorn,
+   callees stubbed): 557 cases, the same. */
 int32 combat_region_all_enemies_defeated(CombatRegion *region)
 
 {
@@ -7408,7 +7532,8 @@ int32 combat_region_all_enemies_defeated(CombatRegion *region)
 /* GUESS: names. 1 when every enemy of the region is waiting to appear again (its class's slot 7,
    isWaiting: enemy_is_waiting for a plain enemy), or the region has none; 0 at the first one that is not.
    combat_region_update calls it in state 3 (the pause after the region stopped being active): with no
-   enemies left in the wave and all of them waiting, the region goes back to state 1 for the next wave. */
+   enemies left in the wave and all of them waiting, the region goes back to state 1 for the next wave.
+   Verified against the binary under emulation (unicorn, callees stubbed): 609 cases, the same. */
 int32 combat_region_all_enemies_waiting(CombatRegion *region)
 
 {
@@ -7428,7 +7553,8 @@ int32 combat_region_all_enemies_waiting(CombatRegion *region)
    will close (Error %x)" with `error` in hex, "Press any key to continue"; then IDisplay Update.
    kh_OnAppStart shows it when the start fails, and the app's timer tick (app_tick) on every tick while
    KHApp.nErr is set. Each line's wide copy is in a stack buffer, which is then passed to the helper
-   table's free (0x0010d4a0): a free of stack memory, three per draw (GAME_BUGS.md). */
+   table's free (0x0010d4a0): a free of stack memory, three per draw (GAME_BUGS.md). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void kh_show_error(KHApp *app,int32 error)
 
 {
@@ -7455,7 +7581,8 @@ void kh_show_error(KHApp *app,int32 error)
 
 /* ==== 0x0010D4DC  (file offset 0x0D4DC)  string_to_float ============================================= */
 /* GUESS: names. The number written in `text` (the narrow text widened, then BREW's wstrtofloat), as a
-   float's bits; 0 when out of memory. `context` (the app's context) is not read. */
+   float's bits; 0 when out of memory. `context` (the app's context) is not read. Verified against the
+   binary under emulation (unicorn, callees stubbed): 1,040 cases, the same. */
 uint32 string_to_float(int32 context,char *text)
 
 {
@@ -7885,9 +8012,10 @@ boolean kh_HandleEvent(KHApp *pMe,AEEEvent eCode,uint16 wParam,uint32 dwParam)
 }
 
 /* ==== 0x0010E1F8  (file offset 0x0E1F8)  progress_score ============================================== */
-/* GUESS: name. munny + 100 * experience (0x0010e1f8: experience * 25, shifted left by 2, plus munny).
-   Used for a ranking entry (progress_set_record, with the player's name pBufc4), a results screen
-   (web_request_post_rank) and a status screen (FUN_00101ad8). */
+/* GUESS: name. munny + 100 * experience (0x0010e1f8: experience * 25, shifted left by 2, plus munny). Used
+   for a ranking entry (progress_set_record, with the player's name pBufc4), a results screen
+   (web_request_post_rank) and a status screen (FUN_00101ad8). Verified against the binary under emulation
+   (unicorn, callees stubbed): 584 cases, the same. */
 int32 progress_score(Progress *progress)
 
 {
@@ -7895,10 +8023,11 @@ int32 progress_score(Progress *progress)
 }
 
 /* ==== 0x0010E210  (file offset 0x0E210)  string_to_wide ============================================== */
-/* GUESS: name. A new wide copy of the narrow string *text, in *wide (the caller frees it); returns it, or 0
-   (and *wide 0) when out of memory. Takes the string by reference but only reads it; `context` (the app's)
-   is not read. Ghidra had it as void: the binary returns strtowstr's result through its tail jump at
-   0x0010e274, or malloc's 0. */
+/* GUESS: name. A new wide copy of the narrow string *text, in *wide (the caller frees it); returns it, or
+   0 (and *wide 0) when out of memory. Takes the string by reference but only reads it; `context` (the
+   app's) is not read. Ghidra had it as void: the binary returns strtowstr's result through its tail jump
+   at 0x0010e274, or malloc's 0. Verified against the binary under emulation (unicorn, callees stubbed):
+   996 cases, the same. */
 AECHAR * string_to_wide(int32 context,char **text,AECHAR **wide)
 
 {
@@ -8201,7 +8330,8 @@ int32 animations_release_controllers(Animations *animations)
    copy with it (IGraphics ClearRectBg), then frees the copy (the binary's tail jump to helper_free at
    0x0010ea60). The screens are the display's size, so the HUD's covers the whole view; every caller passes
    the HUD (KHApp.hud). The copy is not checked: when the allocation fails, ClearRectBg gets no rectangle
-   (GAME_BUGS.md). */
+   (GAME_BUGS.md). Verified against the binary under emulation (unicorn, callees stubbed): 781 cases, the
+   same. */
 void screen_clear(Screen *screen)
 
 {
@@ -8323,7 +8453,8 @@ int32 enemy_end_attack(Enemy *enemy,int32 now)
 /* ==== 0x0010ECB8  (file offset 0x0ECB8)  motion_entity_rotate_by_heading ============================= */
 /* GUESS: name. Turns the 2-D vector (x, y; floats, their bits) by the entity's heading, in place: an
    offset given relative to where it faces becomes one in the world (x cos - y sin, x sin + y cos). A z
-   after them is left as it is. The binary leaves the new y in r0; no caller reads it. */
+   after them is left as it is. The binary leaves the new y in r0; no caller reads it. Verified against the
+   binary under emulation (unicorn, callees stubbed): 756 cases, the same. */
 void motion_entity_rotate_by_heading(MotionEntity *entity,uint32 *vector)
 
 {
@@ -8346,9 +8477,10 @@ void motion_entity_rotate_by_heading(MotionEntity *entity,uint32 *vector)
 
 
 /* ==== 0x0010ED40  (file offset 0x0ED40)  float_cos =================================================== */
-/* GUESS: name. cosf: the cosine of a float angle in radians, through the double routines: widens the
-   float (float_to_double), takes the double cosine (math_cos, GUESS: cos), and narrows the result
-   (double_to_float, a tail jump at 0x0010ed50). Ghidra listed double_to_float's body here. */
+/* GUESS: name. cosf: the cosine of a float angle in radians, through the double routines: widens the float
+   (float_to_double), takes the double cosine (math_cos, GUESS: cos), and narrows the result
+   (double_to_float, a tail jump at 0x0010ed50). Ghidra listed double_to_float's body here. Verified
+   against the binary under emulation (unicorn, callees stubbed): 720 cases, the same. */
 uint32 float_cos(uint32 angle)
 
 {
@@ -8439,8 +8571,9 @@ void app_load_level(KHApp *app)
 
 /* ==== 0x0010EEFC  (file offset 0x0EEFC)  script_parse_lines ========================================== */
 /* GUESS: names. Parses a script, one command per line ("\r\n"): returns the number of lines and, in
-   *commands, a new array of that many commands (script_command_create, script_command_parse with
-   `owner`); 0 for no text. Used for the scripts of the level objects and of the screens. */
+   *commands, a new array of that many commands (script_command_create, script_command_parse with `owner`);
+   0 for no text. Used for the scripts of the level objects and of the screens. Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 int32 script_parse_lines(int32 context,char *text,ScriptCommand ***commands,int32 owner)
 
 {
@@ -8470,7 +8603,8 @@ int32 script_parse_lines(int32 context,char *text,ScriptCommand ***commands,int3
    returns 0 and leaves `out` as it is. The terminator is written twice (by strcpy, then by hand), as the
    binary does. The script's parser takes a line's arguments this way ("if ", "loadSounds ", ...); its
    runner strips a condition's "!" in place (out == text: strcpy copies over its own source, which BREW's
-   forward copy allows). `context` (the app's) is not read. */
+   forward copy allows). `context` (the app's) is not read. Verified against the binary under emulation
+   (unicorn, callees stubbed): 964 cases, the same. */
 int32 string_remove_prefix(int32 context,const char *prefix,char *text,char *out)
 
 {
@@ -8557,10 +8691,11 @@ int32 enemy_dying_step(Enemy *enemy,int32 now)
 
 /* ==== 0x0010F244  (file offset 0x0F244)  item_drops_get_chances ====================================== */
 /* GUESS: names. The chances (floats, their bits; they add up to 1.0) that a dropped item is of each kind
-   (ItemDrops.kinds): [0] health, 1 - the health fraction; [1] MP, the rest times the MP missing;
-   [2] munny, what is left. item_drops_spawn compares a random value with them for each item it drops. The
+   (ItemDrops.kinds): [0] health, 1 - the health fraction; [1] MP, the rest times the MP missing; [2]
+   munny, what is left. item_drops_spawn compares a random value with them for each item it drops. The
    binary computes the health fraction back from chances[0], and reads app->progress twice (the same
-   pointer). */
+   pointer). Verified against the binary under emulation (unicorn, callees stubbed): 743 cases, the same.
+   */
 void item_drops_get_chances(ItemDrops *drops,uint32 *chances)
 
 {
@@ -8581,7 +8716,8 @@ void item_drops_get_chances(ItemDrops *drops,uint32 *chances)
 
 /* ==== 0x0010F2CC  (file offset 0x0F2CC)  combat_region_take_one ====================================== */
 /* GUESS: name. Lets one more enemy of the current wave appear: takes one from enemiesLeftInWave and
-   returns 1, or returns 0 when none is left. Called by every waiting enemy (enemy_update, state 1001). */
+   returns 1, or returns 0 when none is left. Called by every waiting enemy (enemy_update, state 1001).
+   Verified against the binary under emulation (unicorn, callees stubbed): 622 cases, the same. */
 int32 combat_region_take_one(CombatRegion *region)
 
 {
@@ -8603,7 +8739,8 @@ int32 combat_region_take_one(CombatRegion *region)
    direction from the enemy to the player's point, the player's heading and two `% 360` (rt_div0) are
    computed first and never used (GAME_BUGS.md). The binary has the full hit twice (0x0010f3d8, 0x0010f464
    for type 2), the last two stores swapped. Returns the health (a float's bits) on every path; Ghidra's
-   64-bit return was a leftover r1. */
+   64-bit return was a leftover r1. Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
 uint32 enemy_take_hit(Enemy *enemy,int32 targetNumber,uint32 damage,uint32 x,uint32 y,uint32 z,
                       int32 playerState)
 
@@ -8758,7 +8895,8 @@ void hitsphere_take_hit(Hitsphere *hitsphere,uint32 damage,uint32 x,uint32 y,uin
 
 /* ==== 0x0010F880  (file offset 0x0F880)  progress_reset ============================================== */
 /* GUESS: name. The values of a new game: health 5.0 of 5.0, MP 5 of 5, no munny or experience, level 0.
-   Called by the Progress constructor (progress_create) and when Training starts (FUN_00101ad8, 0x3d). */
+   Called by the Progress constructor (progress_create) and when Training starts (FUN_00101ad8, 0x3d).
+   Verified against the binary under emulation (unicorn, callees stubbed): 752 cases, the same. */
 void progress_reset(Progress *progress)
 
 {
@@ -8780,7 +8918,8 @@ void progress_reset(Progress *progress)
    Left, Right, Action, Status, Magic; the binary loads AVK_2, AVK_4, AVK_5 and AVK_STAR, INTEGER_57379 -
    INTEGER_57387, and adds the rest), and, when the app has its text table, the soft keys AVK_SOFT1 and
    AVK_SOFT2 (INTEGER_57398) - swapped when the text 0x052F918F exists (GUESS: a layout the text file
-   selects; its copy is freed). Called by progress_create. */
+   selects; its copy is freed). Called by progress_create. Verified against the binary under emulation
+   (unicorn, callees stubbed): 740 cases, the same. */
 void progress_set_default_controls(Progress *progress)
 
 {
@@ -8817,7 +8956,8 @@ void progress_set_default_controls(Progress *progress)
    experience, the rewards 1, 2, 3 in turn; levels[9] 500 and 0, GUESS: an entry nothing reads), the enemy
    health shown, no collectables (their name is dropped without being freed: research_notes/decomp/
    GAME_BUGS.md) and no level loaded. The stores are in the binary's order. Called by progress_create, by
-   the menu when there is no saved game to load (event 0x3e) and by app_tick (case 2). */
+   the menu when there is no saved game to load (event 0x3e) and by app_tick (case 2). Verified against the
+   binary under emulation (unicorn, callees stubbed): 742 cases, the same. */
 void progress_new_game(Progress *progress)
 
 {
@@ -8853,7 +8993,8 @@ void progress_new_game(Progress *progress)
 /* GUESS: name. A one-shot wait of `duration` ms, called once per update with the current time: the first
    call (waitState 5001) sets waitUntil = now + duration and returns 0; later calls return 0 until now
    reaches waitUntil, and then 1, with waitState back to 5001 for the next wait. Used by enemy_update (1000
-   ms in state 1004) and the enemy behaviours enemy_hopper_turn (2000 ms) and enemy_turn (1500 ms). */
+   ms in state 1004) and the enemy behaviours enemy_hopper_turn (2000 ms) and enemy_turn (1500 ms).
+   Verified against the binary under emulation (unicorn, callees stubbed): 766 cases, the same. */
 int32 enemy_wait(Enemy *enemy,int32 now,int32 duration)
 
 {
@@ -8874,7 +9015,8 @@ int32 enemy_wait(Enemy *enemy,int32 now,int32 duration)
    from the root (""), each match removed (IFileMgr Remove) while the enumeration goes on (GAME_BUGS.md).
    Returns CreateInstance's error, else EnumInit's result (0 on success). Its only caller, the menus' event
    9 (screen_stack_on_web_event), removes the downloaded worlds ("island", "wonderland", "agrabah",
-   "castle"). */
+   "castle"). Verified against the binary under emulation (unicorn, callees stubbed): 6,000 cases, the
+   same. */
 int32 files_remove_by_prefix(AppContext *context,const char *prefix)
 
 {
@@ -9012,10 +9154,11 @@ void item_drops_spawn(ItemDrops *drops,uint32 x,uint32 y,uint32 z,uint32 heading
 }
 
 /* ==== 0x0010FFDC  (file offset 0x0FFDC)  planar_distance_squared ===================================== */
-/* GUESS: name. The squared distance between two points in the plane of their first two coordinates:
-   (x1 - x2)^2 + (y1 - y2)^2, as float_add(dy*dy, dx*dx) (the add is a tail jump at 0x0011002c). z1 (r3)
-   and the object are not read; callers pass the first point's third coordinate and the entity the
-   points belong to. Ghidra listed float_add's body here. */
+/* GUESS: name. The squared distance between two points in the plane of their first two coordinates: (x1 -
+   x2)^2 + (y1 - y2)^2, as float_add(dy*dy, dx*dx) (the add is a tail jump at 0x0011002c). z1 (r3) and the
+   object are not read; callers pass the first point's third coordinate and the entity the points belong
+   to. Ghidra listed float_add's body here. Verified against the binary under emulation (unicorn, callees
+   stubbed): 961 cases, the same. */
 uint32 planar_distance_squared(void *object,uint32 x1,uint32 y1,uint32 z1,uint32 x2,uint32 y2)
 
 {
@@ -9027,10 +9170,11 @@ uint32 planar_distance_squared(void *object,uint32 x1,uint32 y1,uint32 z1,uint32
 }
 
 /* ==== 0x00110030  (file offset 0x10030)  planar_distance_squared_2 =================================== */
-/* GUESS: name. The squared distance between two points in the plane of their first two coordinates:
-   (x1 - x2)^2 + (y1 - y2)^2, as float_add(dy*dy, dx*dx) (the add is a tail jump at 0x00110080). z1 (r3)
-   and the object are not read; callers pass the first point's third coordinate and the entity the
-   points belong to. Ghidra listed float_add's body here. The same code as planar_distance_squared (0x0010FFDC). */
+/* GUESS: name. The squared distance between two points in the plane of their first two coordinates: (x1 -
+   x2)^2 + (y1 - y2)^2, as float_add(dy*dy, dx*dx) (the add is a tail jump at 0x00110080). z1 (r3) and the
+   object are not read; callers pass the first point's third coordinate and the entity the points belong
+   to. Ghidra listed float_add's body here. The same code as planar_distance_squared (0x0010FFDC). Verified
+   against the binary under emulation (unicorn, callees stubbed): 994 cases, the same. */
 uint32 planar_distance_squared_2(void *object,uint32 x1,uint32 y1,uint32 z1,uint32 x2,uint32 y2)
 
 {
@@ -9043,17 +9187,19 @@ uint32 planar_distance_squared_2(void *object,uint32 x1,uint32 y1,uint32 z1,uint
 
 /* ==== 0x00110084  (file offset 0x10084)  string_split ================================================ */
 /* GUESS: names. Splits `text` at each `separator` character (its first; a longer separator is also
-   skipped): returns the number of parts, and with maxParts > 0 stores each part as a new string in
-   parts[0 ...]. Called first with no array to count the parts, then with an array that many long.
-   It stores part n while n <= maxParts, one more than the array has room for, so a text with more
-   parts than maxParts writes past the array (research_notes/decomp/GAME_BUGS.md); its callers pass the
-   count they got, except script_sequence_create, which splits each line at ":" into 2. `context` (the
-   app's context) is not read. Written from its disassembly (0x00110084 - 0x0011017c). */
+   skipped): returns the number of parts, and with maxParts > 0 stores each part as a new string in parts[0
+   ...]. Called first with no array to count the parts, then with an array that many long. It stores part n
+   while n <= maxParts, one more than the array has room for, so a text with more parts than maxParts
+   writes past the array (research_notes/decomp/GAME_BUGS.md); its callers pass the count they got, except
+   script_sequence_create, which splits each line at ":" into 2. `context` (the app's context) is not read.
+   Written from its disassembly (0x00110084 - 0x0011017c). Verified against the binary under emulation
+   (unicorn, callees stubbed): 1,045 cases, the same. */
 int32 string_split(int32 context,char *text,char *separator,char **parts,int32 maxParts)
 
 {
   int32 length;
   int32 size;
+  int32 next;
   int32 i = 0;
   int32 start = 0;
   int32 count = 0;
@@ -9071,8 +9217,9 @@ int32 string_split(int32 context,char *text,char *separator,char **parts,int32 m
         parts[count][size - 1] = 0;
       }
       count++;
-      if (i + (int32)(*g_pHelperFuncs->strlen)(separator) < length)
-        i = i + (*g_pHelperFuncs->strlen)(separator) - 1;
+      next = i + (int32)(*g_pHelperFuncs->strlen)(separator);
+      if (next < length)
+        i = next - 1;
       start = i + 1;
     }
     if (i == length)
@@ -9206,7 +9353,8 @@ int32 character_fit_move(Character *character,uint32 *move,uint32 *ground)
    -5.0, 0), or (0, 1.5, 0) when `notBehind` is 0 (the script's DROP BEHIND), turned by its heading, from
    its position at its top (position z plus its height). motion_entity_move_to's fifth argument is 1 for
    that computed point and 0 for a target. The script's DROP passes its flag 0 and object; the character's
-   update passes its carried object as the target. */
+   update passes its carried object as the target. Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
 void character_drop(Character *character,int32 notBehind,LevelObject *target)
 
 {
@@ -9240,13 +9388,14 @@ void character_drop(Character *character,int32 notBehind,LevelObject *target)
 
 
 /* ==== 0x001106A0  (file offset 0x106A0)  script_run_if_block ========================================= */
-/* GUESS: names. Runs the block after an If / IfVar (0x10 / 0x50) whose result is `holds`, with *index
-   just past it: the commands up to the Else (0x11) or the EndIf (0x12) when it holds, else those from the
-   Else (the Else itself included, a no-op) to the EndIf; the other branch is skipped, a nested block
-   whole (by its depth). A nested If / IfVar recurses with its own result. Leaves *index past the EndIf
-   and returns 1, or -1 at once for a Break (8), which ends the whole script (script_run). The command
-   count is not checked: a block without its EndIf would run past the end. `context` is only passed on
-   (level_object_run_script passes the app's context, app_context_run_object_script its own object). */
+/* GUESS: names. Runs the block after an If / IfVar (0x10 / 0x50) whose result is `holds`, with *index just
+   past it: the commands up to the Else (0x11) or the EndIf (0x12) when it holds, else those from the Else
+   (the Else itself included, a no-op) to the EndIf; the other branch is skipped, a nested block whole (by
+   its depth). A nested If / IfVar recurses with its own result. Leaves *index past the EndIf and returns
+   1, or -1 at once for a Break (8), which ends the whole script (script_run). The command count is not
+   checked: a block without its EndIf would run past the end. `context` is only passed on
+   (level_object_run_script passes the app's context, app_context_run_object_script its own object).
+   Verified against the binary under emulation (unicorn, callees stubbed): 4,586 cases, the same. */
 int32 script_run_if_block(int32 context,int32 *index,int32 holds,ScriptCommand **commands)
 
 {
@@ -9319,7 +9468,8 @@ int32 script_run_if_block(int32 context,int32 *index,int32 holds,ScriptCommand *
    collision handler level_object_update_trigger; character_update), 3 onUIAction (the key handler
    game_on_key, for Game.actionObject on the Action key or SELECT). The names are the scene node's user
    parameters the scripts are read from (their string_hash). Another `which` runs `which` commands from
-   address 0: no caller passes one. */
+   address 0: no caller passes one. Verified against the binary under emulation (unicorn, callees stubbed):
+   402 cases, the same. */
 int32 level_object_run_script(LevelObject *object,int32 which)
 
 {
@@ -9339,7 +9489,8 @@ int32 level_object_run_script(LevelObject *object,int32 which)
    the block that follows (script_run_if_block, with the condition's result). A Break inside a block ends
    the script (-1 returned); one outside any block is only run, and the script goes on. Otherwise returns
    the index it stopped at (count). `context` is only passed on to the blocks. Used by
-   level_object_run_script (an object's scripts) and app_context_run_object_script. */
+   level_object_run_script (an object's scripts) and app_context_run_object_script. Verified against the
+   binary under emulation (unicorn, callees stubbed): 2,914 cases, the same. */
 int32 script_run(int32 context,int32 count,ScriptCommand **commands)
 
 {
@@ -10341,7 +10492,8 @@ int32 progress_file_exists(Progress *progress,const char *name,int32 addExtensio
 /* GUESS: names. Finds the animations of the intro's current stage (intro_start calls it before a stage
    runs): stage 1 its one animation (user id 0x1D28D9CF); stage 2 the timeline's 11, with when each starts
    and ends (ms into the stage), from the tables INTRO_ANIMATION_IDS, _STARTS and _ENDS, which the binary
-   first copies onto its stack. Other stages: nothing. */
+   first copies onto its stack. Other stages: nothing. Verified against the binary under emulation
+   (unicorn, callees stubbed): 430 cases, the same. */
 void intro_find_animations(Intro *intro)
 
 {
@@ -10366,8 +10518,9 @@ void intro_find_animations(Intro *intro)
 
 
 /* ==== 0x00112C18  (file offset 0x12C18)  item_drops_find_free_slot =================================== */
-/* GUESS: name. The first of the 10 item-drop slots whose timeLeft is 0, or -1 when all are in use.
-   Called by item_drops_spawn (dropping items). */
+/* GUESS: name. The first of the 10 item-drop slots whose timeLeft is 0, or -1 when all are in use. Called
+   by item_drops_spawn (dropping items). Verified against the binary under emulation (unicorn, callees
+   stubbed): 1,413 cases, the same. */
 int32 item_drops_find_free_slot(ItemDrops *drops)
 
 {
@@ -10382,7 +10535,8 @@ int32 item_drops_find_free_slot(ItemDrops *drops)
 /* ==== 0x00112C44  (file offset 0x12C44)  item_drops_find_balls ======================================= */
 /* GUESS: name. Finds the item drops' ten objects in the level: the balls "ball1" - "ball10"
    (ITEM_DROP_BALL_HASHES, their string_hash; copied to the stack first, as the binary does). Called by the
-   constructor item_drops_create and the destructor item_drops_destroy. */
+   constructor item_drops_create and the destructor item_drops_destroy. Verified against the binary under
+   emulation (unicorn, callees stubbed): 421 cases, the same. */
 void item_drops_find_balls(ItemDrops *drops)
 
 {
@@ -10397,7 +10551,8 @@ void item_drops_find_balls(ItemDrops *drops)
 
 /* ==== 0x00112C9C  (file offset 0x12C9C)  boss_combat_region_find_hitsphere =========================== */
 /* GUESS: names (the hitsphere reading too). The hitsphere of `region` that follows the scene entity
-   `entity`, or 0 when none does. Called by boss_combat_region_hit_target with the current target. */
+   `entity`, or 0 when none does. Called by boss_combat_region_hit_target with the current target. Verified
+   against the binary under emulation (unicorn, callees stubbed): 436 cases, the same. */
 Hitsphere * boss_combat_region_find_hitsphere(BossCombatRegion *region,int32 entity)
 
 {
@@ -10425,8 +10580,9 @@ int32 game_collect_collision_shapes(Game *game,ISwerveObject *node,CollisionShap
 }
 
 /* ==== 0x00112CFC  (file offset 0x12CFC)  game_find_free_object_slot ================================== */
-/* GUESS: name. The first free one of the game's 120 level object slots, or -1 when all are in use.
-   Called by game_create_objects. */
+/* GUESS: name. The first free one of the game's 120 level object slots, or -1 when all are in use. Called
+   by game_create_objects. Verified against the binary under emulation (unicorn, callees stubbed): 1,443
+   cases, the same. */
 int32 game_find_free_object_slot(Game *game)
 
 {
@@ -10440,7 +10596,8 @@ int32 game_find_free_object_slot(Game *game)
 
 /* ==== 0x00112D28  (file offset 0x12D28)  animations_find_free_slot =================================== */
 /* GUESS: name. The first free one of the 100 animation slots (user id -1), or -1 when all are in use.
-   Called by animations_add_from_scene. */
+   Called by animations_add_from_scene. Verified against the binary under emulation (unicorn, callees
+   stubbed): 1,455 cases, the same. */
 int32 animations_find_free_slot(Animations *animations)
 
 {
@@ -10453,8 +10610,9 @@ int32 animations_find_free_slot(Animations *animations)
 }
 
 /* ==== 0x00112D54  (file offset 0x12D54)  progress_find_free_status =================================== */
-/* GUESS: name. The first free slot of the player's status texts (no text, or an empty one), or -1 when
-   all 100 are in use. Used by progress_set_status to add a status text. */
+/* GUESS: name. The first free slot of the player's status texts (no text, or an empty one), or -1 when all
+   100 are in use. Used by progress_set_status to add a status text. Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 int32 progress_find_free_status(Progress *progress)
 
 {
@@ -10473,7 +10631,8 @@ int32 progress_find_free_status(Progress *progress)
 /* ==== 0x00112DBC  (file offset 0x12DBC)  game_find_object ============================================ */
 /* GUESS: name. The level object with the name hash `nameId`: the player's character (0x10C617E4) and the
    camera (0x2E6723BD), which are not in the object table, else the first of the game's 120 objects with
-   that name; 0 when there is none. */
+   that name; 0 when there is none. Verified against the binary under emulation (unicorn, callees stubbed):
+   6,000 cases, the same. */
 LevelObject * game_find_object(Game *game,uint32 nameId)
 
 {
@@ -10495,7 +10654,8 @@ LevelObject * game_find_object(Game *game,uint32 nameId)
    owner, the object or screen whose script it is (0 in a sequence); any other name is looked up by its
    hash in the game's objects (string_hash, game_find_object), 0 when there is none. Used by
    script_command_parse for a command's object and target, and by setCollectables (script_command_run) when
-   it runs. Ghidra had passed strcmp three more arguments and listed r3 as an input. */
+   it runs. Ghidra had passed strcmp three more arguments and listed r3 as an input. Verified against the
+   binary under emulation (unicorn, callees stubbed): 6,000 cases, the same. */
 LevelObject * script_command_find_object(ScriptCommand *command,const char *name)
 
 {
@@ -10506,14 +10666,15 @@ LevelObject * script_command_find_object(ScriptCommand *command,const char *name
 
 
 /* ==== 0x00112E84  (file offset 0x12E84)  enemy_fit_walk ============================================== */
-/* GUESS: names. Fits the enemy's walk (walk, from walkStart) to what its region allows, by halving:
-   while both halves of the step are larger than 0.1 (the float compares leave their result in the
-   flags: `bhi` / `bhs` / `blo` at 0x00112f58 - 0x00112f88, written after the comma), halves them, and
-   moves the walk's end forward when level_object_allows accepts walkStart + walk (at walkStart's height,
-   0.001 across), back when it does not; then steps back once. Returns 0 when the walk is then 0, else
-   whether its end is allowed. A walk with one component 0 (four of ENEMY_WALK_DIRECTIONS) never enters
-   the loop, so it is cut to 0 and refused (research_notes/decomp/GAME_BUGS.md). r1, which Ghidra
-   returned as the high word, is only a register leftover. Called by enemy_roam. */
+/* GUESS: names. Fits the enemy's walk (walk, from walkStart) to what its region allows, by halving: while
+   both halves of the step are larger than 0.1 (the float compares leave their result in the flags: `bhi` /
+   `bhs` / `blo` at 0x00112f58 - 0x00112f88, written after the comma), halves them, and moves the walk's
+   end forward when level_object_allows accepts walkStart + walk (at walkStart's height, 0.001 across),
+   back when it does not; then steps back once. Returns 0 when the walk is then 0, else whether its end is
+   allowed. A walk with one component 0 (four of ENEMY_WALK_DIRECTIONS) never enters the loop, so it is cut
+   to 0 and refused (research_notes/decomp/GAME_BUGS.md). r1, which Ghidra returned as the high word, is
+   only a register leftover. Called by enemy_roam. Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
 int32 enemy_fit_walk(Enemy *enemy)
 
 {
@@ -10680,13 +10841,14 @@ int32 animations_animate(Animations *animations)
 }
 
 /* ==== 0x00113374  (file offset 0x13374)  direction_to ================================================ */
-/* GUESS: names. The direction from (x2, y2) toward (x1, y1) (floats, their bits), in degrees,
-   -180..180: the angle of d = (x1 - x2, y1 - y2) from +y, counter-clockwise positive (atan2(-dx, dy)),
-   worked out as acos(dy / |d|), clamped to -1..1 first (rounding can take it past), times
-   FLOAT_RADIANS_TO_DEGREES and negated when dx > 0. 0 when the points are the same. The compares are
-   the binary's beq, movhi, ldrcc and bls, written after the comma. r1, which Ghidra returned as the high
-   word, is only dx popped back from the stack vector. 23 call sites: turning enemies, the camera and
-   hitspheres toward points, motion_entity_turn's orbit. */
+/* GUESS: names. The direction from (x2, y2) toward (x1, y1) (floats, their bits), in degrees, -180..180:
+   the angle of d = (x1 - x2, y1 - y2) from +y, counter-clockwise positive (atan2(-dx, dy)), worked out as
+   acos(dy / |d|), clamped to -1..1 first (rounding can take it past), times FLOAT_RADIANS_TO_DEGREES and
+   negated when dx > 0. 0 when the points are the same. The compares are the binary's beq, movhi, ldrcc and
+   bls, written after the comma. r1, which Ghidra returned as the high word, is only dx popped back from
+   the stack vector. 23 call sites: turning enemies, the camera and hitspheres toward points,
+   motion_entity_turn's orbit. Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
 uint32 direction_to(void *context,uint32 x1,uint32 y1,uint32 x2,uint32 y2)
 
 {
@@ -10733,7 +10895,8 @@ void game_extend_bounds(Game *game,ISwerveObject *node,uint32 *minimum,uint32 *m
 /* GUESS: names. The point a boss's hitsphere aims at: the player character's position less
    PLAYER_POINT_OFFSET (0, 0.25, 0) turned by the player's heading (motion_entity_rotate_by_heading),
    GUESS: a little in front of or behind the player. The hitsphere's update hitsphere_update stores it in
-   playerPoint every frame. */
+   playerPoint every frame. Verified against the binary under emulation (unicorn, callees stubbed): 3,000
+   cases, the same. */
 void hitsphere_get_player_point(uint32 *point,Hitsphere *hitsphere)
 
 {
@@ -10753,10 +10916,11 @@ void hitsphere_get_player_point(uint32 *point,Hitsphere *hitsphere)
 
 
 /* ==== 0x00113524  (file offset 0x13524)  enemy_get_player_point ====================================== */
-/* GUESS: names. The point an enemy aims at: the player character's position less
-   ENEMY_PLAYER_POINT_OFFSET (0, 0.25, 0; a copy of PLAYER_POINT_OFFSET) turned by the player's heading.
-   The same code as hitsphere_get_player_point, with the app at Enemy +0x74. enemy_update stores it in
-   playerPoint every frame; six other enemy routines use it for their own aim. */
+/* GUESS: names. The point an enemy aims at: the player character's position less ENEMY_PLAYER_POINT_OFFSET
+   (0, 0.25, 0; a copy of PLAYER_POINT_OFFSET) turned by the player's heading. The same code as
+   hitsphere_get_player_point, with the app at Enemy +0x74. enemy_update stores it in playerPoint every
+   frame; six other enemy routines use it for their own aim. Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
 void enemy_get_player_point(uint32 *point,Enemy *enemy)
 
 {
@@ -10776,9 +10940,10 @@ void enemy_get_player_point(uint32 *point,Enemy *enemy)
 
 
 /* ==== 0x001135B8  (file offset 0x135B8)  animations_get_duration ===================================== */
-/* GUESS: name. The duration of animation `index` (Animations.durations: its controller's longest
-   keyframe sequence), or 0 for a negative index or a free slot. Callers add it to the current time to
-   wait for the animation to end (enemy_swing_attack, enemy_hurt_step, hitsphere_update). */
+/* GUESS: name. The duration of animation `index` (Animations.durations: its controller's longest keyframe
+   sequence), or 0 for a negative index or a free slot. Callers add it to the current time to wait for the
+   animation to end (enemy_swing_attack, enemy_hurt_step, hitsphere_update). Verified against the binary
+   under emulation (unicorn, callees stubbed): 6,000 cases, the same. */
 int32 animations_get_duration(Animations *animations,int32 index)
 
 {
@@ -10789,7 +10954,8 @@ int32 animations_get_duration(Animations *animations,int32 index)
 /* GUESS: name. Finds the camera's target by name: the string its node's user parameter
    WORD_HEXADECIMAL_39B9295D holds (user_parameter_get_text_2 allocates it), hashed (string_hash) and
    looked up in the game (game_find_object), then freed. Nothing changes when the node has no such
-   parameter. Called by the camera's setup and by camera_update while the camera has no target. */
+   parameter. Called by the camera's setup and by camera_update while the camera has no target. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void camera_find_target(Camera *camera)
 
 {
@@ -10810,12 +10976,13 @@ void camera_find_target(Camera *camera)
 
 /* ==== 0x00113654  (file offset 0x13654)  string_hash ================================================= */
 /* GUESS: name. The game's name hash: every name in the scenes, level data and scripts is turned into a
-   number by it (LevelObject.nameId, ScriptCommand.hash, animation user ids, text parameters). From the last
-   character back to the first, h = h * 1664525 + c + 1013904223; then the absolute value (as a signed
+   number by it (LevelObject.nameId, ScriptCommand.hash, animation user ids, text parameters). From the
+   last character back to the first, h = h * 1664525 + c + 1013904223; then the absolute value (as a signed
    word), kept to 30 bits. The two constants (0x0019660D, 0x3C6EF35F) are the well-known linear
    congruential generator multiplier and increment from Numerical Recipes, here used with each character
-   mixed in. "Camera" gives 0x2E6723BD and "Character" 0x10C617E4, the hashes game_find_object tests;
-   "" gives 0. `context` (the app's) is not read. */
+   mixed in. "Camera" gives 0x2E6723BD and "Character" 0x10C617E4, the hashes game_find_object tests; ""
+   gives 0. `context` (the app's) is not read. Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
 uint32 string_hash(int32 context,const char *text)
 
 {
@@ -10835,7 +11002,8 @@ uint32 string_hash(int32 context,const char *text)
 /* ==== 0x001136C0  (file offset 0x136C0)  enemy_get_health ============================================ */
 /* GUESS: name. The enemy class's slot 6 (+0x18 of VTABLE_00101680): its health (a float, its bits; above 0
    it is alive). Read by combat_region_all_enemies_defeated. Ghidra has no function here (only reached
-   through the vtable); written from its disassembly (ldr r0, [r0, #0x3c]; bx lr). */
+   through the vtable); written from its disassembly (ldr r0, [r0, #0x3c]; bx lr). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 uint32 enemy_get_health(Enemy *enemy)
 
 {
@@ -10849,7 +11017,7 @@ uint32 enemy_get_health(Enemy *enemy)
    would overlap (collision_shape_allows says no). Then *bottom and *top are that shape's z range (its
    position plus its box's minimum and maximum z); the last such shape counts. 1 when there is one, else 0.
    The ground and ceiling query game_get_surface_height asks every object that has collision (+0x38) for
-   it. */
+   it. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 int32 level_object_get_surface(LevelObject *object,uint32 x,uint32 y,uint32 *bottom,uint32 *top,
                                uint32 radius)
 
@@ -10877,9 +11045,10 @@ int32 level_object_get_surface(LevelObject *object,uint32 x,uint32 y,uint32 *bot
 
 
 /* ==== 0x00113784  (file offset 0x13784)  level_object_get_height ===================================== */
-/* GUESS: name. The height (a float, its bits) of a level object's first collision shape: the first one
-   of its scene, else the first one its level data lists; 0 without one. Callers add half of it to the
-   object's z (+0x70) for the middle of its body. */
+/* GUESS: name. The height (a float, its bits) of a level object's first collision shape: the first one of
+   its scene, else the first one its level data lists; 0 without one. Callers add half of it to the
+   object's z (+0x70) for the middle of its body. Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
 uint32 level_object_get_height(LevelObject *object)
 
 {
@@ -10889,9 +11058,10 @@ uint32 level_object_get_height(LevelObject *object)
 }
 
 /* ==== 0x001137A4  (file offset 0x137A4)  animations_find ============================================= */
-/* GUESS: name. The index of the animation whose controller has the user id `userId`, or -1. Objects
-   look their animations up once (most callers are set-ups, with fixed ids or ids from the level data)
-   and keep the index for animations_play and the others. */
+/* GUESS: name. The index of the animation whose controller has the user id `userId`, or -1. Objects look
+   their animations up once (most callers are set-ups, with fixed ids or ids from the level data) and keep
+   the index for animations_play and the others. Verified against the binary under emulation (unicorn,
+   callees stubbed): 6,000 cases, the same. */
 int32 animations_find(Animations *animations,int32 userId)
 
 {
@@ -10906,7 +11076,8 @@ int32 animations_find(Animations *animations,int32 userId)
 /* ==== 0x001137D4  (file offset 0x137D4)  vector_length =============================================== */
 /* GUESS: name. The length of a 3-component float vector: sqrt(x*x + y*y + z*z), as
    float_sqrt(float_add(z*z, float_add(y*y, x*x))) (the square root is a tail jump at 0x0011381c).
-   `context` (KHApp.context) is not read. Ghidra listed float_sqrt's body here. */
+   `context` (KHApp.context) is not read. Ghidra listed float_sqrt's body here. Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 uint32 vector_length(void *context,uint32 *vector)
 
 {
@@ -10919,7 +11090,8 @@ uint32 vector_length(void *context,uint32 *vector)
 /* ==== 0x00113820  (file offset 0x13820)  vector_length3 ============================================== */
 /* GUESS: name. The length sqrt(x*x + y*y + z*z) of a vector given by its 3 float components, as
    float_sqrt(float_add(z*z, float_add(y*y, x*x))) (the square root is a tail jump at 0x00113868).
-   `context` (KHApp.context) is not read. Ghidra listed float_sqrt's body here. */
+   `context` (KHApp.context) is not read. Ghidra listed float_sqrt's body here. Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 uint32 vector_length3(void *context,uint32 x,uint32 y,uint32 z)
 
 {
@@ -11105,7 +11277,8 @@ void character_move_by_keys(Character *character,uint32 *move)
 }
 
 /* ==== 0x00113CC4  (file offset 0x13CC4)  level_object_get_position =================================== */
-/* GUESS: name. Copies a level object's position (x, y, z floats) to `position`. */
+/* GUESS: name. Copies a level object's position (x, y, z floats) to `position`. Verified against the
+   binary under emulation (unicorn, callees stubbed): 6,000 cases, the same. */
 void level_object_get_position(uint32 *position,LevelObject *object)
 
 {
@@ -11116,7 +11289,8 @@ void level_object_get_position(uint32 *position,LevelObject *object)
 
 /* ==== 0x00113CD4  (file offset 0x13CD4)  animations_get_priority ===================================== */
 /* GUESS: name. The priority of animation `index` (Animations.priorities), or 2 for a negative index or a
-   free slot. */
+   free slot. Verified against the binary under emulation (unicorn, callees stubbed): 6,000 cases, the
+   same. */
 uint8 animations_get_priority(Animations *animations,int32 index)
 
 {
@@ -11127,7 +11301,8 @@ uint8 animations_get_priority(Animations *animations,int32 index)
 /* GUESS: name. `count` random floats (their bits) in a new array the caller frees: random words
    (aee_GetRand) % 1000 / 1000.0. The % is the signed rt_sdiv's remainder, so a word with its top bit set
    gives a negative value: they lie in (-0.999, 0.999), and the callers take the absolute value where they
-   need it. The mallocs are not checked. `context` (the app's) is not read. */
+   need it. The mallocs are not checked. `context` (the app's) is not read. Verified against the binary
+   under emulation (unicorn, callees stubbed): 750 cases, the same. */
 uint32 * random_floats(int32 context,int32 count)
 
 {
@@ -11161,7 +11336,8 @@ uint32 * random_floats(int32 context,int32 count)
    beyond is found). Each edge is rejected first by the two segments' X and then Y bounding boxes, then by
    the edge's parameter d / f and the move's e / f (each between 0 and f), then when f is 0 (parallel). The
    first crossed edge, not the nearest, is taken (GAME_BUGS.md). Ghidra had lost the soft-float compares'
-   results; written from the disassembly (0x00113da4 - 0x00114118). */
+   results; written from the disassembly (0x00113da4 - 0x00114118). Verified against the binary under
+   emulation (unicorn, callees stubbed): 9,000 cases, the same. */
 int32 collision_shape_turn_direction(CollisionShape *shape,uint32 x1,uint32 y1,uint32 x2,uint32 y2,
                                      uint32 heading)
 
@@ -11274,9 +11450,10 @@ int32 collision_shape_turn_direction(CollisionShape *shape,uint32 x1,uint32 y1,u
 
 /* ==== 0x00114120  (file offset 0x14120)  progress_find_record ======================================== */
 /* GUESS: names (and that the first value is a best score). The saved record with the name `name` (a
-   level's, e.g. KHApp.pBufc4): its two values in *best and *second and 1; 0 when there is none, the outputs
-   left as they are (the callers clear them first). The menu code (FUN_00101ad8) reads it after a level, to
-   store a better score with progress_set_record, and to list the records. */
+   level's, e.g. KHApp.pBufc4): its two values in *best and *second and 1; 0 when there is none, the
+   outputs left as they are (the callers clear them first). The menu code (FUN_00101ad8) reads it after a
+   level, to store a better score with progress_set_record, and to list the records. Verified against the
+   binary under emulation (unicorn, callees stubbed): 795 cases, the same. */
 int32 progress_find_record(Progress *progress,const char *name,int32 *best,int32 *second)
 
 {
@@ -11296,9 +11473,10 @@ int32 progress_find_record(Progress *progress,const char *name,int32 *best,int32
 
 
 /* ==== 0x00114198  (file offset 0x14198)  progress_get_status ========================================= */
-/* GUESS: names. The flag byte of the player's status text `name` (statusFlags[i] of the statusTexts[i] equal
-   to it), or 0 when there is no such text: the status texts double as named flags, set by progress_set_status
-   (the script's setState, "Out of magic") and read here by the script's `if`. */
+/* GUESS: names. The flag byte of the player's status text `name` (statusFlags[i] of the statusTexts[i]
+   equal to it), or 0 when there is no such text: the status texts double as named flags, set by
+   progress_set_status (the script's setState, "Out of magic") and read here by the script's `if`. Verified
+   against the binary under emulation (unicorn, callees stubbed): 678 cases, the same. */
 uint8 progress_get_status(Progress *progress,const char *name)
 
 {
@@ -11316,7 +11494,7 @@ uint8 progress_get_status(Progress *progress,const char *name)
 
 /* ==== 0x001141F4  (file offset 0x141F4)  animations_get_state ======================================== */
 /* GUESS: name. The state of animation `index` (Animations.states), or 0 for a negative index or a free
-   slot. */
+   slot. Verified against the binary under emulation (unicorn, callees stubbed): 295 cases, the same. */
 uint8 animations_get_state(Animations *animations,int32 index)
 
 {
@@ -11326,7 +11504,8 @@ uint8 animations_get_state(Animations *animations,int32 index)
 /* ==== 0x0011421C  (file offset 0x1421C)  text_table_get_text ========================================= */
 /* GUESS: names. The narrow text with the id `textId` from the text table, as a new string in *text
    (user_parameter_get_text, from the table's source; the binary's tail jump at 0x00114238). Returns
-   user_parameter_get_text's result, or, without a source, r0 as the binary leaves it: the table. */
+   user_parameter_get_text's result, or, without a source, r0 as the binary leaves it: the table. Verified
+   against the binary under emulation (unicorn, callees stubbed): 299 cases, the same. */
 int32 text_table_get_text(TextTable *table,int32 textId,char **text)
 
 {
@@ -11410,7 +11589,8 @@ uint32 game_get_surface_height(Game *game,uint32 x,uint32 y,uint32 z,uint32 dire
 /* ==== 0x0011442C  (file offset 0x1442C)  vector_normalize ============================================ */
 /* GUESS: name. Makes the 3-D vector (floats, their bits) one long, in place: each component divided by its
    length (vector_length); a vector of length 0 becomes (0, 0, 0). `context` (the app's) is only passed on
-   to vector_length. */
+   to vector_length. Verified against the binary under emulation (unicorn, callees stubbed): 327 cases, the
+   same. */
 void vector_normalize(void *context,uint32 *vector)
 
 {
@@ -11513,13 +11693,13 @@ void user_parameter_get_int(AppContext *context,ISwerveObject *node,int32 id,int
 }
 
 /* ==== 0x00114638  (file offset 0x14638)  boss_combat_region_pick_marker ============================== */
-/* GUESS: names. Picks one of the boss region's markers at random among the visible ones: lists the
-   indexes of the visible markers (level_object_is_visible) in visibleMarkers (each entry first set to
-   -1), takes one random float (random_floats, freed with the helper table's free) times 1000 as a whole
-   number, made positive, and returns the visible marker at that number % their count (rt_sdiv). The
-   boss's hitspheres aim at the marker it returns (hitsphere_reset and hitsphere_update, which set their
-   +0x80). With no visible marker the count is 0 and rt_sdiv divides by 0 (rt_div0_raise: the app stops;
-   GAME_BUGS.md). */
+/* GUESS: names. Picks one of the boss region's markers at random among the visible ones: lists the indexes
+   of the visible markers (level_object_is_visible) in visibleMarkers (each entry first set to -1), takes
+   one random float (random_floats, freed with the helper table's free) times 1000 as a whole number, made
+   positive, and returns the visible marker at that number % their count (rt_sdiv). The boss's hitspheres
+   aim at the marker it returns (hitsphere_reset and hitsphere_update, which set their +0x80). With no
+   visible marker the count is 0 and rt_sdiv divides by 0 (rt_div0_raise: the app stops; GAME_BUGS.md).
+   Verified against the binary under emulation (unicorn, callees stubbed): 995 cases, the same. */
 int32 boss_combat_region_pick_marker(BossCombatRegion *region)
 
 {
@@ -11543,9 +11723,10 @@ int32 boss_combat_region_pick_marker(BossCombatRegion *region)
 
 
 /* ==== 0x001146F0  (file offset 0x146F0)  progress_find_variable ====================================== */
-/* GUESS: names. The value of the level script's variable `name` (a pointer into
-   Progress.variableValues, which the caller may change), or 0 when there is no such variable. Used by the
-   script's incVar, decVar and ifVar, and for "COLLECTABLES" by the menu code. */
+/* GUESS: names. The value of the level script's variable `name` (a pointer into Progress.variableValues,
+   which the caller may change), or 0 when there is no such variable. Used by the script's incVar, decVar
+   and ifVar, and for "COLLECTABLES" by the menu code. Verified against the binary under emulation
+   (unicorn, callees stubbed): 777 cases, the same. */
 int32 * progress_find_variable(Progress *progress,const char *name)
 
 {
@@ -11578,7 +11759,8 @@ int32 level_object_is_visible(LevelObject *object)
 /* ==== 0x00114774  (file offset 0x14774)  text_table_get_wide_text ==================================== */
 /* GUESS: names. The text with the id `textId` from the text table, as a new wide string in *text (left as
    it is when there is none): the narrow text (user_parameter_get_text, from the table's source) turned
-   into a wide one (string_to_wide) and freed. */
+   into a wide one (string_to_wide) and freed. Verified against the binary under emulation (unicorn,
+   callees stubbed): 301 cases, the same. */
 void text_table_get_wide_text(TextTable *table,int32 textId,AECHAR **text)
 
 {
@@ -11624,7 +11806,8 @@ void node_get_world_position(uint32 *position,AppContext *context,ISwerveObject 
 }
 
 /* ==== 0x00114898  (file offset 0x14898)  motion_entity_get_pitch ===================================== */
-/* GUESS: name. The pitch of a moving level object (its up/down angle; a float, its bits, in degrees). */
+/* GUESS: name. The pitch of a moving level object (its up/down angle; a float, its bits, in degrees).
+   Verified against the binary under emulation (unicorn, callees stubbed): 279 cases, the same. */
 uint32 motion_entity_get_pitch(MotionEntity *entity)
 
 {
@@ -11633,7 +11816,8 @@ uint32 motion_entity_get_pitch(MotionEntity *entity)
 
 /* ==== 0x001148A0  (file offset 0x148A0)  motion_entity_get_heading =================================== */
 /* GUESS: name. The heading of a moving level object (the direction it faces; a float, its bits, in
-   degrees). */
+   degrees). Verified against the binary under emulation (unicorn, callees stubbed): 299 cases, the same.
+   */
 uint32 motion_entity_get_heading(MotionEntity *entity)
 
 {
@@ -11643,7 +11827,8 @@ uint32 motion_entity_get_heading(MotionEntity *entity)
 /* ==== 0x001148A8  (file offset 0x148A8)  animations_rewind =========================================== */
 /* GUESS: name. Puts animation `index` back at its start (animations_set_position with 0; the binary's tail
    jump at 0x001148c0); nothing for a negative index or a free slot. Returns r0 as kh.mod leaves it, as
-   animations_finish does: animations_set_position's result, else `animations`. */
+   animations_finish does: animations_set_position's result, else `animations`. Verified against the binary
+   under emulation (unicorn, callees stubbed): 284 cases, the same. */
 int32 animations_rewind(Animations *animations,int32 index)
 
 {
@@ -11657,7 +11842,8 @@ int32 animations_rewind(Animations *animations,int32 index)
 /* GUESS: name. Jumps animation `index` to its last frame (animations_set_position with duration - 1) and
    marks it finished (state 4); nothing for a negative index or a free slot. Returns r0 as kh.mod leaves
    it, which callers use: 4, else `animations` for a negative index, or the slot's address minus 0x10
-   (animations + 4 * index) for a free slot. */
+   (animations + 4 * index) for a free slot. Verified against the binary under emulation (unicorn, callees
+   stubbed): 307 cases, the same. */
 int32 animations_finish(Animations *animations,int32 index)
 
 {
@@ -11674,7 +11860,8 @@ int32 animations_finish(Animations *animations,int32 index)
 /* GUESS: names. Takes the region's attack token when no enemy holds it: returns 1 then, 0 when another
    enemy has it. Within a combat region only one enemy of type 1 at a time goes through its turn-and-act
    sequence (enemy_attack_step takes the token, enemy_end_attack gives it back with
-   combat_region_release_attack_token; GUESS: an attack). */
+   combat_region_release_attack_token; GUESS: an attack). Verified against the binary under emulation
+   (unicorn, callees stubbed): 305 cases, the same. */
 int32 combat_region_take_attack_token(CombatRegion *region)
 
 {
@@ -11687,7 +11874,8 @@ int32 combat_region_take_attack_token(CombatRegion *region)
 /* ==== 0x0011492C  (file offset 0x1492C)  character_stop_animations =================================== */
 /* GUESS: name. Stops the character's current animations at once (animations_stop, `immediately` 1) and
    forgets them (-1): its channel-0 animation, or, while `layered`, those of channels 3 and 2. `layered` is
-   left as it is. Called before another animation is started, and by the script's setUpdateOff. */
+   left as it is. Called before another animation is started, and by the script's setUpdateOff. Verified
+   against the binary under emulation (unicorn, callees stubbed): 304 cases, the same. */
 void character_stop_animations(Character *character)
 
 {
@@ -11755,10 +11943,11 @@ void enemy_hit_player_if_near(Enemy *enemy,uint32 reach)
    (enemy_take_hit, vtable slot +0x14, with `targetNumber`, the damage, the attack's position and the
    player's state; GUESS: `targetNumber` is 0 for an ordinary swing, else the locked target's number). When
    that leaves every enemy defeated and none left to come in the wave, the region shows its message
-   (app_context_run_object_script with its nameId: 0x11E3EE3E while waves remain, as combat_region_update does when a wave
-   starts; GUESS: 0x14F1CDC1 when it is cleared), goes back to waiting (state 1) and 1 is returned; else 0.
-   Ghidra had built a 64-bit return from a leftover r1 (the restored `targetNumber`); the callers read only
-   the low word. boss_combat_region_hit_target is the boss region's counterpart. */
+   (app_context_run_object_script with its nameId: 0x11E3EE3E while waves remain, as combat_region_update
+   does when a wave starts; GUESS: 0x14F1CDC1 when it is cleared), goes back to waiting (state 1) and 1 is
+   returned; else 0. Ghidra had built a 64-bit return from a leftover r1 (the restored `targetNumber`); the
+   callers read only the low word. boss_combat_region_hit_target is the boss region's counterpart. Verified
+   against the binary under emulation (unicorn, callees stubbed): 4,029 cases, the same. */
 int32 combat_region_hit_enemies(CombatRegion *region,int32 targetNumber,uint32 damage,uint32 x,uint32 y,
                                 uint32 z,int32 playerState)
 
@@ -11776,13 +11965,15 @@ int32 combat_region_hit_enemies(CombatRegion *region,int32 targetNumber,uint32 d
 }
 
 /* ==== 0x00114B48  (file offset 0x14B48)  boss_combat_region_hit_target =============================== */
-/* GUESS: names (the hitsphere reading too). A player attack against a boss combat region, from the player's
-   attack state 7 (character_update), with `damage` (a float: the player's Progress +0x530 as a float), the
-   attack's position and the player's state (+0x228). It hits the game's current target
-   (pGame->character->[0x20c], set by boss_combat_region_update): a hitsphere takes the hit (vtable +8) and the HUD's
-   targetHealth is refreshed from the first hitsphere's field_14 (float_to_int, float to integer); the
-   extra entity is hidden (level_object_set_visible) and made untargetable instead. `targetNumber` (r1; as
-   combat_region_hit_enemies gets it) is never read. Always returns 0. combat_region_hit_enemies is the combat region's counterpart. */
+/* GUESS: names (the hitsphere reading too). A player attack against a boss combat region, from the
+   player's attack state 7 (character_update), with `damage` (a float: the player's Progress +0x530 as a
+   float), the attack's position and the player's state (+0x228). It hits the game's current target
+   (pGame->character->[0x20c], set by boss_combat_region_update): a hitsphere takes the hit (vtable +8) and
+   the HUD's targetHealth is refreshed from the first hitsphere's field_14 (float_to_int, float to
+   integer); the extra entity is hidden (level_object_set_visible) and made untargetable instead.
+   `targetNumber` (r1; as combat_region_hit_enemies gets it) is never read. Always returns 0.
+   combat_region_hit_enemies is the combat region's counterpart. Verified against the binary under
+   emulation (unicorn, callees stubbed): 976 cases, the same. */
 int32 boss_combat_region_hit_target(BossCombatRegion *region,int32 targetNumber,uint32 damage,uint32 x,
                                     uint32 y,uint32 z,int32 playerState)
 
@@ -11917,7 +12108,8 @@ void game_setup(Game *game,int32 *error)
    it is (0 for a sequence's). The binary's branches share their last steps (jumps to 0x00115800,
    0x00116828, 0x00116654, 0x00116e68, 0x00116e74, 0x00116f14, 0x0011705c, 0x001171a0 and 0x00117258): each
    is done once, at the end, from what the branch left in the locals objectName ... copyName. Its words are
-   freed at the end (the binary's tail jump to helper_free at 0x001173c4). */
+   freed at the end (the binary's tail jump to helper_free at 0x001173c4). Verified against the binary
+   under emulation (unicorn, callees stubbed): 9,000 cases, the same. */
 void script_command_parse(ScriptCommand *command,int32 owner,char *text)
 
 {
@@ -12889,11 +13081,12 @@ void camera_setup(Camera *camera,int32 *error)
 }
 
 /* ==== 0x00117DD8  (file offset 0x17DD8)  combat_region_setup ========================================= */
-/* GUESS: name. Sets up a region from the level data (read from its scene node, node): the enemy type
-   from the enemy name, the number of waves, enemies per wave, the enemies' maximum health (default 5.0
-   when the data gives 0), field_11c (default 1.0), field_120; then creates its enemies and its item
-   drops. The two defaults are tested with float_compare_equal, a float compare that leaves its result in the
-   condition flags (`streq` after it at 0x00117fdc / 0x00118000), as written after the comma. */
+/* GUESS: name. Sets up a region from the level data (read from its scene node, node): the enemy type from
+   the enemy name, the number of waves, enemies per wave, the enemies' maximum health (default 5.0 when the
+   data gives 0), field_11c (default 1.0), field_120; then creates its enemies and its item drops. The two
+   defaults are tested with float_compare_equal, a float compare that leaves its result in the condition
+   flags (`streq` after it at 0x00117fdc / 0x00118000), as written after the comma. Verified against the
+   binary under emulation (unicorn, callees stubbed): 1,437 cases, the same. */
 void combat_region_setup(CombatRegion *region,int32 context)
 
 {
@@ -13481,7 +13674,8 @@ void collision_shape_setup(CollisionShape *shape,ISwerveObject *node,char *text)
 /* ==== 0x001195F8  (file offset 0x195F8)  intro_start ================================================= */
 /* GUESS: name. Starts the current stage: time 0; stage 0 just runs; stage 1 plays its animation (after
    intro_find_animations and app_context_bind_screen); stage 2 runs after
-   app_context_set_music(app->context, 0) and intro_find_animations. */
+   app_context_set_music(app->context, 0) and intro_find_animations. Verified against the binary under
+   emulation (unicorn, callees stubbed): 1,563 cases, the same. */
 void intro_start(Intro *intro)
 
 {
@@ -13662,8 +13856,9 @@ void game_setup_objects(Game *game,int32 *error)
 /* ==== 0x00119ABC  (file offset 0x19ABC)  screen_stack_all_keys_bound ================================= */
 /* GUESS: name. 1 when each of the Controls screen's 7 key pickers has a key bound (its setting, a
    Progress.controls[] entry, is not AVK_UNDEFINED), else 0; all 7 are checked. The Controls screen
-   (FUN_00101ad8, events 0x46 and 0x48) stays open while it is 0. The binary compares with 0xE010 as
-   `sub ip, r2, #0xe000; subs ip, ip, #0x10`. */
+   (FUN_00101ad8, events 0x46 and 0x48) stays open while it is 0. The binary compares with 0xE010 as `sub
+   ip, r2, #0xe000; subs ip, ip, #0x10`. Verified against the binary under emulation (unicorn, callees
+   stubbed): 572 cases, the same. */
 int32 screen_stack_all_keys_bound(ScreenStack *stack)
 
 {
@@ -13681,7 +13876,8 @@ int32 screen_stack_all_keys_bound(ScreenStack *stack)
 /* GUESS: name. The enemy class's slot 7 (+0x1c of VTABLE_00101680): 1 while the enemy is waiting to appear
    (state 1001, as enemy_create leaves it), else 0. Read by combat_region_all_enemies_waiting and
    combat_region_update_turns. Ghidra has no function here (only reached through the vtable); written from
-   its disassembly (the compare with 0x3E9 in two steps, sub #0x300 then subs #0xe9). */
+   its disassembly (the compare with 0x3E9 in two steps, sub #0x300 then subs #0xe9). Verified against the
+   binary under emulation (unicorn, callees stubbed): 666 cases, the same. */
 int32 enemy_is_waiting(Enemy *enemy)
 
 {
@@ -13724,12 +13920,12 @@ int32 node_has_tag(AppContext *context,ISwerveObject *node,const char *tag)
 }
 
 /* ==== 0x00119C10  (file offset 0x19C10)  level_object_allows ========================================= */
-/* GUESS: name. Whether the object's first shape (shapes[0], the first its node's user parameter
-   0x2101870D lists) allows a body at (x, y, z) with `radius` and `height` (collision_shape_allows): 1
-   or 0, and 0 when it has no shapes. A second shape is not tested. The enemies' step finder
-   enemy_fit_walk asks it of the enemy's combat region, whose shape holds them in. Ghidra's 7th
-   parameter is a stack word the binary passes on and collision_shape_allows does not read; the high
-   word it returned is r1 reloaded. */
+/* GUESS: name. Whether the object's first shape (shapes[0], the first its node's user parameter 0x2101870D
+   lists) allows a body at (x, y, z) with `radius` and `height` (collision_shape_allows): 1 or 0, and 0
+   when it has no shapes. A second shape is not tested. The enemies' step finder enemy_fit_walk asks it of
+   the enemy's combat region, whose shape holds them in. Ghidra's 7th parameter is a stack word the binary
+   passes on and collision_shape_allows does not read; the high word it returned is r1 reloaded. Verified
+   against the binary under emulation (unicorn, callees stubbed): 578 cases, the same. */
 int32 level_object_allows(LevelObject *object,uint32 x,uint32 y,uint32 z,uint32 radius,uint32 height)
 
 {
@@ -13740,11 +13936,12 @@ int32 level_object_allows(LevelObject *object,uint32 x,uint32 y,uint32 z,uint32 
 
 
 /* ==== 0x00119C60  (file offset 0x19C60)  game_find_blocking_shape ==================================== */
-/* GUESS: name. What the player character would bump into standing at (x, y, z) (floats, their bits):
-   for each of the game's 120 objects that has field_48 and field_38 set (GUESS: active and solid), the
-   first of its scene shapes that does not allow the character there, with the character's radius and
-   height (level_object_find_blocking_shape); 0 when nothing blocks. Ghidra's high word was r1 reloaded.
-   The character's movement character_block_move tries its steps with it. */
+/* GUESS: name. What the player character would bump into standing at (x, y, z) (floats, their bits): for
+   each of the game's 120 objects that has field_48 and field_38 set (GUESS: active and solid), the first
+   of its scene shapes that does not allow the character there, with the character's radius and height
+   (level_object_find_blocking_shape); 0 when nothing blocks. Ghidra's high word was r1 reloaded. The
+   character's movement character_block_move tries its steps with it. Verified against the binary under
+   emulation (unicorn, callees stubbed): 578 cases, the same. */
 CollisionShape * game_find_blocking_shape(Game *game,uint32 x,uint32 y,uint32 z)
 
 {
@@ -13770,7 +13967,8 @@ CollisionShape * game_find_blocking_shape(Game *game,uint32 x,uint32 y,uint32 z)
 /* GUESS: name. The first of the object's scene shapes (sceneShapes, any kind) that does not allow a body
    at (x, y, z) with `radius` and `height` (collision_shape_allows), or 0 when none blocks it. The binary
    passes a third stack word, 0, that collision_shape_allows does not read. Used by
-   game_find_blocking_shape for the player character. */
+   game_find_blocking_shape for the player character. Verified against the binary under emulation (unicorn,
+   callees stubbed): 606 cases, the same. */
 CollisionShape * level_object_find_blocking_shape(LevelObject *object,uint32 x,uint32 y,uint32 z,
                                                   uint32 radius,uint32 height)
 
@@ -13787,22 +13985,19 @@ CollisionShape * level_object_find_blocking_shape(LevelObject *object,uint32 x,u
 /* ==== 0x00119D58  (file offset 0x19D58)  collision_shape_allows ====================================== */
 /* GUESS: names. Whether a body standing at (x, y, z) (its feet; floats, their bits) with `radius` and
    `height` is allowed by the shape: an inner one (kind 1) must hold it, an outer one (kind 2) must not
-   overlap it. 1 or 0. By the shape's form:
-     3 circle, 4 cylinder: the horizontal distance to the shape's position, plus (inner) or less (outer)
-       the radius, against the shape's radius; a cylinder also tests the height, the body overlapping the
-       box's z range (inner) or above or below it (outer).
-     5 cuboid, 6 rect: the body's square (x, y +- radius) inside the box (inner) or apart from it on x or
-       y (outer); a cuboid also tests z the same way, outer with a 0.0001 margin on the body's feet
-       (WORD_HEXADECIMAL_38D1B717).
-     8 poly: (x, y) inside the box and the polygon (collision_shape_poly_contains) (inner) or not
-       (outer); with a height above 0, also the z range from position[2] to position[2] + height.
-     7 sphere: the distance to the body's middle (z + height / 2) plus the radius, under the shape's
-       radius (inner) or not (outer). The outer test adds the radius where the circle's subtracts it
-       (research_notes/decomp/GAME_BUGS.md).
-     any other form: 1.
-   The compares are the binary's float_compare_greater / float_compare_less with their branches, written
-   after the comma. level_object_find_blocking_shape returns the first of an object's shapes that does not
-   allow a position. */
+   overlap it. 1 or 0. By the shape's form: 3 circle, 4 cylinder: the horizontal distance to the shape's
+   position, plus (inner) or less (outer) the radius, against the shape's radius; a cylinder also tests the
+   height, the body overlapping the box's z range (inner) or above or below it (outer). 5 cuboid, 6 rect:
+   the body's square (x, y +- radius) inside the box (inner) or apart from it on x or y (outer); a cuboid
+   also tests z the same way, outer with a 0.0001 margin on the body's feet (WORD_HEXADECIMAL_38D1B717). 8
+   poly: (x, y) inside the box and the polygon (collision_shape_poly_contains) (inner) or not (outer); with
+   a height above 0, also the z range from position[2] to position[2] + height. 7 sphere: the distance to
+   the body's middle (z + height / 2) plus the radius, under the shape's radius (inner) or not (outer). The
+   outer test adds the radius where the circle's subtracts it (research_notes/decomp/GAME_BUGS.md). any
+   other form: 1. The compares are the binary's float_compare_greater / float_compare_less with their
+   branches, written after the comma. level_object_find_blocking_shape returns the first of an object's
+   shapes that does not allow a position. Verified against the binary under emulation (unicorn, callees
+   stubbed): 13,000 cases, the same. */
 uint32 collision_shape_allows(CollisionShape *shape,uint32 x,uint32 y,uint32 z,uint32 radius,
                               uint32 height)
 
@@ -13971,7 +14166,8 @@ uint32 collision_shape_allows(CollisionShape *shape,uint32 x,uint32 y,uint32 z,u
    (turnPhase 2) it ends when the time is up or the enemy is waiting to appear (enemy_is_waiting, asked
    only before the time is up), unless the enemy's field_130 is set; then every enemy goes back to mode 2
    (combat_region_enemies_enter_mode_2) and the next turn starts on a later tick. The binary reloads
-   enemies[turnEnemy] for each call; r0 is left as those calls leave it, read by no caller. */
+   enemies[turnEnemy] for each call; r0 is left as those calls leave it, read by no caller. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void combat_region_update_turns(CombatRegion *region,int32 now)
 
 {
@@ -14058,7 +14254,8 @@ void camera_on_key(Camera *camera,int32 key)
    with MP, the selected spell is cast when the player has it (character_attack; the binary tail-jumps,
    0x0011a770), and the "random" choice 8 casts one of the player's spells: the (field_88 / 1000) % count
    th (rt_sdiv divides: quotient in the low word, remainder in the high word). The rest of Ghidra's listing
-   was its copy of character_attack and of sound_set_play, which the binary jumps to. */
+   was its copy of character_attack and of sound_set_play, which the binary jumps to. Verified against the
+   binary under emulation (unicorn, callees stubbed): 9,000 cases, the same. */
 void character_on_key(Character *character,int32 key)
 
 {
@@ -14149,8 +14346,8 @@ void character_on_key(Character *character,int32 key)
 
 /* ==== 0x0011A7DC  (file offset 0x1A7DC)  intro_on_key ================================================ */
 /* GUESS: name. The select key (AVK_SELECT, 0xE035) on the title, before the menu has opened, skips the
-   timeline to 5000 ms, so the next update opens the menu. Called by kh_OnKey for keys no screen has
-   taken. */
+   timeline to 5000 ms, so the next update opens the menu. Called by kh_OnKey for keys no screen has taken.
+   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void intro_on_key(Intro *intro,int32 key)
 
 {
@@ -14235,6 +14432,7 @@ void kh_OnKey(KHApp *pMe,AEEEvent eCode,uint16 wParam,uint32 dwParam)
 }
 
 /* ==== 0x0011AA6C  (file offset 0x1AA6C)  kh_OnKeyRelease ============================================= */
+/* Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void kh_OnKeyRelease(void *pGame,uint16 wParam)
 
 {
@@ -14258,7 +14456,8 @@ void kh_OnKeyRelease(void *pGame,uint16 wParam)
 /* GUESS: name. A key released: clears the held flag of the movement it stands for, its Controls binding
    (Progress.controls: Forwards, Backwards, Left, Right, Action) or its fixed key (the arrows, and select
    for the action); the first match counts, in the binary's order: left, right, forwards, backwards,
-   action. Nothing while the character is not controllable. Called by kh_OnKeyRelease. */
+   action. Nothing while the character is not controllable. Called by kh_OnKeyRelease. Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void character_on_key_release(Character *character,int32 key)
 
 {
@@ -14283,7 +14482,8 @@ void character_on_key_release(Character *character,int32 key)
 /* GUESS: name. When play stops or restarts (a screen opens or closes, a script command, ...): every key
    still held (1) becomes frozen (2), so it does nothing until it is released and pressed again
    (character_move_by_keys moves only on 1, character_on_key sets only a released flag). A character that
-   is not controllable has all its keys released instead. */
+   is not controllable has all its keys released instead. Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
 void character_freeze_held_keys(Character *character)
 
 {
@@ -14371,11 +14571,12 @@ int32 enemy_lunge(Enemy *enemy,int32 now)
 }
 
 /* ==== 0x0011ADD0  (file offset 0x1ADD0)  character_lift ============================================== */
-/* GUESS: names. The script's setCharacterMode LIFT: when the character is free to act (field_1cc 10, GUESS)
-   it picks `object` up: state 0x10, `carried` the object, the object's script and collision switched off
-   (scriptsEnabled and field_38, as setScriptOff / setCollisionOff do), and the lifting animation
-   (animations[25]) played on channel 0, once; returns what character_play_animation returns (the binary's
-   tail jump at 0x0011ae00), or r0 as kh.mod leaves it, the character. character_drop puts it down. */
+/* GUESS: names. The script's setCharacterMode LIFT: when the character is free to act (field_1cc 10,
+   GUESS) it picks `object` up: state 0x10, `carried` the object, the object's script and collision
+   switched off (scriptsEnabled and field_38, as setScriptOff / setCollisionOff do), and the lifting
+   animation (animations[25]) played on channel 0, once; returns what character_play_animation returns (the
+   binary's tail jump at 0x0011ae00), or r0 as kh.mod leaves it, the character. character_drop puts it
+   down. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 int32 character_lift(Character *character,LevelObject *object)
 
 {
@@ -14792,7 +14993,8 @@ ISwerveObject * m3g_load_world(AppContext *context,const char *name)
    the entry is still looping (sound_set_stop clears it), plays it again (IMedia Play) and sets its volume
    (SetMediaParm MM_PARM_VOLUME, 4; the binary's tail jump at 0x0011bb54). This is how the music loops.
    Returns r0 as kh.mod leaves it: the command, or the status, when it is not a finished play, 0 when not
-   looping, else SetMediaParm's result; BREW does not read it. */
+   looping, else SetMediaParm's result; BREW does not read it. Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
 int32 sound_entry_on_notify(SoundEntry *entry,AEEMediaCmdNotify *notify)
 
 {
@@ -14812,7 +15014,8 @@ int32 sound_entry_on_notify(SoundEntry *entry,AEEMediaCmdNotify *notify)
    and registers sound_entry_on_notify on its IMedia, with the entry as user data (the binary's tail jump
    to RegisterNotify at 0x0011bb94), returning RegisterNotify's result; otherwise returns `set` as r0 holds
    it. The music players (app_context_play_music, app_context_set_music) call it for their one-file sets.
-   Ghidra had listed r2, which holds the count, as an input. */
+   Ghidra had listed r2, which holds the count, as an input. Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
 int32 sound_set_loop(SoundSet *set,int32 index)
 
 {
@@ -15031,24 +15234,21 @@ void character_update_animations(Character *character,uint32 *move)
 
 /* ==== 0x0011C330  (file offset 0x1C330)  enemy_roam ================================================== */
 /* GUESS: names. One step of an enemy's roaming, a state machine in field_84 (the enemy's state 2 runs it
-   with walkRange, enemy_between_turns with 9.0):
-     3001: waits for its action sequence (enemy_end_attack), then level_object_set_visible(field_28,
-                                                                                       1) and 3003;
-     3003: plans a walk from where it stands (walkStart): with the player's point closer than walkRange
-       (squared, planar_distance_squared_2), away from the player along a diagonal of
-       ENEMY_WALK_DIRECTIONS (1, 3, 5, 7 by the side the player is on), or, already walking away, the
-       next of the eight directions; farther, a random walk of up to 10 across (now * number, its
-       remainders by 2000 and 7000). enemy_fit_walk fits it to the region; when it is allowed, the enemy
-       turns toward it (direction_to, GUESS: the vector's angle, then motion_entity_start_turn), and the
-       walk becomes a speed: walkDuration = |walk| * walkPace (ms), walk / that per ms; then 3002;
-     3002: walks: the model (field_28) at walkStart + elapsed * walk, until walkDuration; plans again
-       (3003) when the walk is over, or the player comes closer than walkRange and than before (squared,
-       plus 0.000001), unless walking away with the player still 1.0 or more off. walkDistance keeps the
-       squared distance.
-   The float compares leave their result in the flags (`bhs` / `blo` / `movlo` at 0x0011c3b4 -
-   0x0011c678), written after the comma. Returns r0:r1 as the binary pops them from where it saved them:
-   the enemy and now, but on the 3003 path the stack arguments of its calls overwrite them (the player's
-   point, then the walk's y). */
+   with walkRange, enemy_between_turns with 9.0): 3001: waits for its action sequence (enemy_end_attack),
+   then level_object_set_visible(field_28, 1) and 3003; 3003: plans a walk from where it stands
+   (walkStart): with the player's point closer than walkRange (squared, planar_distance_squared_2), away
+   from the player along a diagonal of ENEMY_WALK_DIRECTIONS (1, 3, 5, 7 by the side the player is on), or,
+   already walking away, the next of the eight directions; farther, a random walk of up to 10 across (now *
+   number, its remainders by 2000 and 7000). enemy_fit_walk fits it to the region; when it is allowed, the
+   enemy turns toward it (direction_to, GUESS: the vector's angle, then motion_entity_start_turn), and the
+   walk becomes a speed: walkDuration = |walk| * walkPace (ms), walk / that per ms; then 3002; 3002: walks:
+   the model (field_28) at walkStart + elapsed * walk, until walkDuration; plans again (3003) when the walk
+   is over, or the player comes closer than walkRange and than before (squared, plus 0.000001), unless
+   walking away with the player still 1.0 or more off. walkDistance keeps the squared distance. The float
+   compares leave their result in the flags (`bhs` / `blo` / `movlo` at 0x0011c3b4 - 0x0011c678), written
+   after the comma. Returns r0:r1 as the binary pops them from where it saved them: the enemy and now, but
+   on the 3003 path the stack arguments of its calls overwrite them (the player's point, then the walk's
+   y). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 uint64 enemy_roam(Enemy *enemy,int32 now,uint32 walkRange)
 
 {
@@ -15293,9 +15493,10 @@ int32 motion_entity_translate_by(MotionEntity *entity,uint32 dx,uint32 dy,uint32
 /* GUESS: name. Wraps an angle in degrees (a float, its bits) into -180..180: subtracts 360 while it is
    above 180, adds 360 while it is below -180. The work is done in doubles: float_to_double widens the
    float, double_subtract / double_add subtract / add 360.0, double_to_float narrows back;
-   double_compare_greater and double_compare_less compare with 180.0 and -180.0 and leave the result in
-   the flags (`bhi` at 0x0011cb70, `bcc` at 0x0011cba4), written after the commas. The first argument,
-   app->context, is never read. */
+   double_compare_greater and double_compare_less compare with 180.0 and -180.0 and leave the result in the
+   flags (`bhi` at 0x0011cb70, `bcc` at 0x0011cba4), written after the commas. The first argument,
+   app->context, is never read. Verified against the binary under emulation (unicorn, callees stubbed):
+   3,000 cases, the same. */
 void wrap_angle(int32 context,uint32 *angle)
 
 {
@@ -15320,7 +15521,8 @@ void wrap_angle(int32 context,uint32 *angle)
 /* ==== 0x0011CBC4  (file offset 0x1CBC4)  hitsphere_play_animation ==================================== */
 /* GUESS: names. Plays animation `index` (`loop` set: looping) on the boss hitsphere: nothing when that one
    already loops; else its current one is stopped at once (animations_stop) and the new one started
-   (animations_play) and remembered. The same code as enemy_play_animation, for a hitsphere. */
+   (animations_play) and remembered. The same code as enemy_play_animation, for a hitsphere. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void hitsphere_play_animation(Hitsphere *hitsphere,int32 index,int32 loop)
 
 {
@@ -15335,7 +15537,8 @@ void hitsphere_play_animation(Hitsphere *hitsphere,int32 index,int32 loop)
 /* ==== 0x0011CC14  (file offset 0x1CC14)  enemy_play_animation ======================================== */
 /* GUESS: names. Plays animation `index` (`loop` set: looping) on the enemy: nothing when that one already
    loops; else its current one is stopped at once (animations_stop) and the new one started
-   (animations_play) and remembered. The same code as hitsphere_play_animation, for an enemy. */
+   (animations_play) and remembered. The same code as hitsphere_play_animation, for an enemy. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void enemy_play_animation(Enemy *enemy,int32 index,int32 loop)
 
 {
@@ -15348,13 +15551,13 @@ void enemy_play_animation(Enemy *enemy,int32 index,int32 loop)
 
 
 /* ==== 0x0011CC64  (file offset 0x1CC64)  character_play_animation ==================================== */
-/* GUESS: names. Plays animation `index` (looping with `loop`) on one of the character's channels:
-     channel 0: stops what plays on channels 2 and 3 (or the previous channel 0 animation, when it is a
-                different one) and plays `index` there, unless it is -1;
-     channel 2 or 3 (or another, used as 3): after a channel 0 animation, stops it and plays `index`;
-                otherwise the channel's animation is dropped when it has stopped (state 4), and `index`
-                replaces a different one only when its priority is not lower (it is stopped first).
-   Returns 1 when `index` was played. */
+/* GUESS: names. Plays animation `index` (looping with `loop`) on one of the character's channels: channel
+   0: stops what plays on channels 2 and 3 (or the previous channel 0 animation, when it is a different
+   one) and plays `index` there, unless it is -1; channel 2 or 3 (or another, used as 3): after a channel 0
+   animation, stops it and plays `index`; otherwise the channel's animation is dropped when it has stopped
+   (state 4), and `index` replaces a different one only when its priority is not lower (it is stopped
+   first). Returns 1 when `index` was played. Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
 int32 character_play_animation(Character *character,int32 index,int32 channel,int32 loop)
 
 {
@@ -15506,13 +15709,13 @@ void app_context_run_object_script(AppContext *context,uint32 objectName,int32 p
 }
 
 /* ==== 0x0011D104  (file offset 0x1D104)  animations_play ============================================= */
-/* GUESS: names. Plays animation `index` from its start, or from its last frame when its speed is not
-   above 0 (float_compare_greater compares the float with 0 and leaves the result in the flags: `bls` at
+/* GUESS: names. Plays animation `index` from its start, or from its last frame when its speed is not above
+   0 (float_compare_greater compares the float with 0 and leaves the result in the flags: `bls` at
    0x0011d148, written after the comma), with state 3 when `loop` is set, else 2. A negative index or a
    free slot does nothing. The binary then tail-jumps (0x0011d164) to animations_set_position with that
-   position. Returns r0 as kh.mod leaves it:
-   `animations` for a negative index, -1 (the free slot's user id), else animations_set_position's
-   result; callers use it. */
+   position. Returns r0 as kh.mod leaves it: `animations` for a negative index, -1 (the free slot's user
+   id), else animations_set_position's result; callers use it. Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
 int32 animations_play(Animations *animations,int32 index,int32 loop)
 
 {
@@ -15534,7 +15737,8 @@ int32 animations_play(Animations *animations,int32 index,int32 loop)
    rule: for each edge from vertex i to the next (wrapping), when one end is below y and the other at or
    above it, the edge's x at y is worked out, and each one left of x flips the result. The vertices' z is
    not used; the compares follow the binary's branches (a NaN never counts as a crossing). Used by the
-   collision test collision_shape_allows for shapes of form 8 ("poly"). */
+   collision test collision_shape_allows for shapes of form 8 ("poly"). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 int32 collision_shape_poly_contains(CollisionShape *shape,uint32 x,uint32 y)
 
 {
@@ -15887,7 +16091,8 @@ int32 enemy_between_turns(Enemy *enemy,int32 now)
 /* GUESS: names. The next byte of the saved game (`data` at *position, which it advances): a flag saved as
    the character '0' or '1', or a status flag. The byte is set to '0' first and then always copied over (by
    memmove, one byte). `progress` (what the loader progress_load fills) is not read. Ghidra had five
-   arguments for the memmove (r3 only held its address) and built the byte from an unset register. */
+   arguments for the memmove (r3 only held its address) and built the byte from an unset register. Verified
+   against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 uint32 save_read_byte(Progress *progress,const uint8 *data,int32 *position)
 
 {
@@ -15902,9 +16107,11 @@ uint32 save_read_byte(Progress *progress,const uint8 *data,int32 *position)
 
 
 /* ==== 0x0011DCE8  (file offset 0x1DCE8)  save_read_float ============================================= */
-/* GUESS: names. The next word of the saved game (`data` at *position, which it advances by 4), a float (its bits): health, maximum health;
-   copied with memmove, so it need not be aligned. The same code as save_read_int. `progress` (what the loaders
-   fill) is not read. Ghidra had five arguments for the memmove (r3 only held its address). */
+/* GUESS: names. The next word of the saved game (`data` at *position, which it advances by 4), a float
+   (its bits): health, maximum health; copied with memmove, so it need not be aligned. The same code as
+   save_read_int. `progress` (what the loaders fill) is not read. Ghidra had five arguments for the memmove
+   (r3 only held its address). Verified against the binary under emulation (unicorn, callees stubbed): 271
+   cases, the same. */
 uint32 save_read_float(Progress *progress,const uint8 *data,int32 *position)
 
 {
@@ -15920,8 +16127,9 @@ uint32 save_read_float(Progress *progress,const uint8 *data,int32 *position)
 
 /* ==== 0x0011DD34  (file offset 0x1DD34)  save_read_int =============================================== */
 /* GUESS: names. The next word of the saved game (`data` at *position, which it advances by 4), an integer;
-   copied with memmove, so it need not be aligned. The same code as save_read_float. `progress` (what the loaders
-   fill) is not read. Ghidra had five arguments for the memmove (r3 only held its address). */
+   copied with memmove, so it need not be aligned. The same code as save_read_float. `progress` (what the
+   loaders fill) is not read. Ghidra had five arguments for the memmove (r3 only held its address).
+   Verified against the binary under emulation (unicorn, callees stubbed): 254 cases, the same. */
 int32 save_read_int(Progress *progress,const uint8 *data,int32 *position)
 
 {
@@ -15939,7 +16147,8 @@ int32 save_read_int(Progress *progress,const uint8 *data,int32 *position)
 /* GUESS: names. The next string of the saved game (`data` at *position, zero-terminated), as a new copy;
    *position is moved past its terminator. The terminator is written again after the copy, as the binary
    does. There is no check that the malloc worked (research_notes/decomp/GAME_BUGS.md). `progress` (what
-   the loaders fill) is not read. */
+   the loaders fill) is not read. Verified against the binary under emulation (unicorn, callees stubbed):
+   243 cases, the same. */
 char * save_read_string(Progress *progress,const uint8 *data,int32 *position)
 
 {
@@ -15979,7 +16188,8 @@ void character_get_root_offset(Character *character,uint32 *offset)
 }
 
 /* ==== 0x0011DE64  (file offset 0x1DE64)  combat_region_release_attack_token ========================== */
-/* GUESS: name. Gives the region's attack token back (see combat_region_take_attack_token). */
+/* GUESS: name. Gives the region's attack token back (see combat_region_take_attack_token). Verified
+   against the binary under emulation (unicorn, callees stubbed): 266 cases, the same. */
 void combat_region_release_attack_token(CombatRegion *region)
 
 {
@@ -15987,11 +16197,12 @@ void combat_region_release_attack_token(CombatRegion *region)
 }
 
 /* ==== 0x0011DE70  (file offset 0x1DE70)  enemy_reset_states ========================================== */
-/* GUESS: name. Puts each of the enemy's state machines in its first state (each numbers its states in
-   its own thousand: field_88 2001, field_84 3001, field_9c 4001, waitState 5001, field_8c 6001,
-   field_90 7001; `state`, 1001-1004, is left alone), every action sequence at its first step (0x65), and
-   clears field_120. Called when it is created and when it comes in (enemy_update), by its type's set-up
-   (enemy_setup_type) and by enemy_take_hit. */
+/* GUESS: name. Puts each of the enemy's state machines in its first state (each numbers its states in its
+   own thousand: field_88 2001, field_84 3001, field_9c 4001, waitState 5001, field_8c 6001, field_90 7001;
+   `state`, 1001-1004, is left alone), every action sequence at its first step (0x65), and clears
+   field_120. Called when it is created and when it comes in (enemy_update), by its type's set-up
+   (enemy_setup_type) and by enemy_take_hit. Verified against the binary under emulation (unicorn, callees
+   stubbed): 251 cases, the same. */
 void enemy_reset_states(Enemy *enemy)
 
 {
@@ -16075,7 +16286,8 @@ void game_clear(Game *game)
    (their names freed, their values 0). The status flag bytes are left as they are (out of reach without
    their texts, and set again when a slot is reused). Used by the script's setState ALL 0, the menu's
    restart, the saved-game loader (progress_load) and Progress's reset and destructor (progress_new_game,
-   progress_destroy). */
+   progress_destroy). Verified against the binary under emulation (unicorn, callees stubbed): 260 cases,
+   the same. */
 void progress_clear_states(Progress *progress)
 
 {
@@ -16313,9 +16525,10 @@ void motion_entity_turn(MotionEntity *entity,uint32 angle)
 
 /* ==== 0x0011E530  (file offset 0x1E530)  motion_entity_start_turn ==================================== */
 /* GUESS: name. Starts a turn by `angle` degrees at `speed` (floats, their bits): turning is set, and the
-   angle left is kept positive, its sign moved into the speed (float_compare_less leaves C set for
-   angle >= 0, or a NaN: `ldmiacs` at 0x0011e554, written after the comma). An enemy turns towards its
-   target with speed 0.5. */
+   angle left is kept positive, its sign moved into the speed (float_compare_less leaves C set for angle >=
+   0, or a NaN: `ldmiacs` at 0x0011e554, written after the comma). An enemy turns towards its target with
+   speed 0.5. Verified against the binary under emulation (unicorn, callees stubbed): 253 cases, the same.
+   */
 void motion_entity_start_turn(MotionEntity *entity,uint32 angle,uint32 speed)
 
 {
@@ -16329,13 +16542,14 @@ void motion_entity_start_turn(MotionEntity *entity,uint32 angle,uint32 speed)
 }
 
 /* ==== 0x0011E574  (file offset 0x1E574)  progress_write_file ========================================= */
-/* GUESS: names. Writes `size` bytes of `data` to the file `name` through "tmp.dat": an IFileMgr from
-   the app's IShell (none: returns 0), "tmp.dat" opened for reading and writing and emptied (Truncate 0)
-   or else created, the data written and the file released; on success the old `name` is removed and
-   "tmp.dat" renamed to it, otherwise "tmp.dat" is removed. Returns 1, or 0 when the file could not be
-   opened, no byte was written or the rename failed. A short write counts as written, and the old file
-   is removed before the rename, so a full disk or a failed rename can lose the save (GAME_BUGS.md). The
-   savers: progress_save, records_save, settings_save. */
+/* GUESS: names. Writes `size` bytes of `data` to the file `name` through "tmp.dat": an IFileMgr from the
+   app's IShell (none: returns 0), "tmp.dat" opened for reading and writing and emptied (Truncate 0) or
+   else created, the data written and the file released; on success the old `name` is removed and "tmp.dat"
+   renamed to it, otherwise "tmp.dat" is removed. Returns 1, or 0 when the file could not be opened, no
+   byte was written or the rename failed. A short write counts as written, and the old file is removed
+   before the rename, so a full disk or a failed rename can lose the save (GAME_BUGS.md). The savers:
+   progress_save, records_save, settings_save. Verified against the binary under emulation (unicorn,
+   callees stubbed): 3,000 cases, the same. */
 int32 progress_write_file(Progress *progress,const char *name,const void *data,uint32 size)
 
 {
@@ -16542,17 +16756,17 @@ int32 enemy_attack_step(Enemy *enemy,int32 now)
 
 /* ==== 0x0011ED3C  (file offset 0x1ED3C)  text_expand_key_names ======================================= */
 /* GUESS: names. Puts the player's keys into a text (`*text`, a heap string, replaced): every "#UP",
-   "#DOWN", "#LEFT", "#RIGHT", "#ACTION", "#INV" and "#MAGIC" (found with stristr, so in any case)
-   becomes the label of the key bound to that control (Progress.controls[0..6]: "0".."9", "*" or "#" for
-   AVK_0..AVK_9, AVK_STAR and AVK_POUND), and "#VER" (code -1, KEY_NAME_CODES) the string resource 8 of
-   no file (IShell LoadResString with NULL): BREW then reads the applet's MIF, whose string 8 is the
-   version, "1.1.1" (11839.mif). Another key code copies no label, so the previous one (or the
-   uninitialised buffer, the first time) is used (GAME_BUGS.md). Each match rebuilds the text: the part
-   before it (strncpy, which writes no terminator: BREW's MALLOC zeroes the block), the label and the
-   rest, then frees the old text and copies the new one into a second allocation of the same size; none
-   is checked. Used for the help screens (FUN_00101ad8, 0xe / 0xf) and the script's addUIInfo /
-   addUIText. The binary picks the label by a binary search over the key codes (0x0011eec4 -
-   0x0011ef74). */
+   "#DOWN", "#LEFT", "#RIGHT", "#ACTION", "#INV" and "#MAGIC" (found with stristr, so in any case) becomes
+   the label of the key bound to that control (Progress.controls[0..6]: "0".."9", "*" or "#" for
+   AVK_0..AVK_9, AVK_STAR and AVK_POUND), and "#VER" (code -1, KEY_NAME_CODES) the string resource 8 of no
+   file (IShell LoadResString with NULL): BREW then reads the applet's MIF, whose string 8 is the version,
+   "1.1.1" (11839.mif). Another key code copies no label, so the previous one (or the uninitialised buffer,
+   the first time) is used (GAME_BUGS.md). Each match rebuilds the text: the part before it (strncpy, which
+   writes no terminator: BREW's MALLOC zeroes the block), the label and the rest, then frees the old text
+   and copies the new one into a second allocation of the same size; none is checked. Used for the help
+   screens (FUN_00101ad8, 0xe / 0xf) and the script's addUIInfo / addUIText. The binary picks the label by
+   a binary search over the key codes (0x0011eec4 - 0x0011ef74). Verified against the binary under
+   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void text_expand_key_names(AppContext *context,char **text)
 
 {
@@ -16651,7 +16865,8 @@ void text_expand_key_names(AppContext *context,char **text)
 /* GUESS: name. The enemy class's slot 4 (+0x10 of VTABLE_00101680): mode 3 (an alive enemy then runs its
    field_1a0 behaviour, enemy_update) and all its state machines back at their first states. Called by the
    combat region's turn (combat_region_update_turns) on the enemy whose turn it is. Ghidra has no function
-   here (only reached through the vtable); written from its disassembly. */
+   here (only reached through the vtable); written from its disassembly. Verified against the binary under
+   emulation (unicorn, callees stubbed): 258 cases, the same. */
 void enemy_enter_mode_3(Enemy *enemy)
 
 {
@@ -16664,7 +16879,8 @@ void enemy_enter_mode_3(Enemy *enemy)
 /* GUESS: name. The enemy class's slot 3 (+0xc of VTABLE_00101680): mode 2, unless field_130 is set (an
    alive enemy then runs its field_19c behaviour, enemy_update), and all its state machines back at their
    first states. Called for every enemy of a region by combat_region_enemies_enter_mode_2. Ghidra has no
-   function here (only reached through the vtable); written from its disassembly. */
+   function here (only reached through the vtable); written from its disassembly. Verified against the
+   binary under emulation (unicorn, callees stubbed): 238 cases, the same. */
 void enemy_enter_mode_2(Enemy *enemy)
 
 {
@@ -16678,7 +16894,8 @@ void enemy_enter_mode_2(Enemy *enemy)
 /* GUESS: name. Puts every enemy of the region in mode 2 (their slot 3, enemy_enter_mode_2). Called by
    combat_region_update (state 3, before fighting again) and by the region's turn
    (combat_region_update_turns). Ghidra had dropped the enemy passed to the slot (r0, ldr r0, [r0, r4, lsl
-   #2] at 0x0011f294). */
+   #2] at 0x0011f294). Verified against the binary under emulation (unicorn, callees stubbed): 1,512 cases,
+   the same. */
 void combat_region_enemies_enter_mode_2(CombatRegion *region)
 
 {
@@ -16828,7 +17045,8 @@ void camera_set_perspective(AppContext *context,uint32 fovy,uint32 aspect,uint32
    at 0x0011db34, the field_90 states 7001 - 7003, instead of its own) and all its state machines back at
    their first states. Called for every enemy of a region by combat_region_enemies_enter_mode_1 when the
    player leaves during a wave (GUESS: the enemies withdraw). Ghidra has no function here (only reached
-   through the vtable); written from its disassembly. */
+   through the vtable); written from its disassembly. Verified against the binary under emulation (unicorn,
+   callees stubbed): 214 cases, the same. */
 void enemy_enter_mode_1(Enemy *enemy)
 
 {
@@ -16840,7 +17058,8 @@ void enemy_enter_mode_1(Enemy *enemy)
 /* ==== 0x0011F630  (file offset 0x1F630)  combat_region_enemies_enter_mode_1 ========================== */
 /* GUESS: name. Puts every enemy of the region in mode 1 (their slot 2, enemy_enter_mode_1). Called by
    combat_region_update when the region stops being active while fighting (state 2 -> 3). Ghidra had
-   dropped the enemy passed to the slot (r0, ldr r0, [r0, r4, lsl #2] at 0x0011f644). */
+   dropped the enemy passed to the slot (r0, ldr r0, [r0, r4, lsl #2] at 0x0011f644). Verified against the
+   binary under emulation (unicorn, callees stubbed): 1,488 cases, the same. */
 void combat_region_enemies_enter_mode_1(CombatRegion *region)
 
 {
@@ -16852,10 +17071,11 @@ void combat_region_enemies_enter_mode_1(CombatRegion *region)
 
 
 /* ==== 0x0011F66C  (file offset 0x1F66C)  character_set_control_direction ============================= */
-/* GUESS: name. -1 reverses the character's movement keys (forwards and backwards swap, and left and
-   right; the action key is not affected), anything else makes them normal (1). Script command 0x4f of
+/* GUESS: name. -1 reverses the character's movement keys (forwards and backwards swap, and left and right;
+   the action key is not affected), anything else makes them normal (1). Script command 0x4f of
    script_command_run, with game->character and the command's argument. GUESS: for a camera that faces the
-   character from the front. */
+   character from the front. Verified against the binary under emulation (unicorn, callees stubbed): 243
+   cases, the same. */
 void character_set_control_direction(Character *character,int32 direction)
 
 {
@@ -16863,11 +17083,12 @@ void character_set_control_direction(Character *character,int32 direction)
 }
 
 /* ==== 0x0011F680  (file offset 0x1F680)  camera_move_focus =========================================== */
-/* GUESS: name. Moves the camera's look-at point (focus) toward (x, y, z) (floats, their bits) for `elapsed`
-   ms: each axis moves by its distance to the target, at most step = elapsed * (distance / 0.85) * speed,
-   so it eases in, faster when far away. `speed` is a float the camera's MotionEntity +0x110 points at
-   (GUESS: its follow speed). The camera's update (camera_update) calls it with the middle of the object it
-   follows. The clamps are the binary's float_compare_greater and movhi, written after the comma. */
+/* GUESS: name. Moves the camera's look-at point (focus) toward (x, y, z) (floats, their bits) for
+   `elapsed` ms: each axis moves by its distance to the target, at most step = elapsed * (distance / 0.85)
+   * speed, so it eases in, faster when far away. `speed` is a float the camera's MotionEntity +0x110
+   points at (GUESS: its follow speed). The camera's update (camera_update) calls it with the middle of the
+   object it follows. The clamps are the binary's float_compare_greater and movhi, written after the comma.
+   Verified against the binary under emulation (unicorn, callees stubbed): 6,000 cases, the same. */
 void camera_move_focus(Camera *camera,uint32 x,uint32 y,uint32 z,int32 elapsed)
 
 {
@@ -17146,7 +17367,8 @@ int32 level_object_set_position(LevelObject *object,uint32 x,uint32 y,uint32 z)
 
 /* ==== 0x0011FDBC  (file offset 0x1FDBC)  animations_set_priority ===================================== */
 /* GUESS: name. Sets the priority of animation `index`; nothing for a negative index or a free slot. The
-   character's set-up (character_setup) gives 16 of its animations their own. */
+   character's set-up (character_setup) gives 16 of its animations their own. Verified against the binary
+   under emulation (unicorn, callees stubbed): 249 cases, the same. */
 void animations_set_priority(Animations *animations,int32 index,uint8 priority)
 
 {
@@ -17161,7 +17383,8 @@ void animations_set_priority(Animations *animations,int32 index,uint8 priority)
    (records_save) and 1 is returned; 0 when all 25 slots are taken. Used after a level for a better score
    (FUN_00101ad8's level summary, which saved the records just before: an improvement of a known level is
    written only by a later save, GAME_BUGS.md), by the ranking's reply (screen_stack_on_web_event, cases 6
-   and 7: the downloaded list's name~value pairs). */
+   and 7: the downloaded list's name~value pairs). Verified against the binary under emulation (unicorn,
+   callees stubbed): 9,000 cases, the same. */
 int32 progress_set_record(Progress *progress,const char *name,int32 best,int32 downloaded)
 
 {
@@ -17194,8 +17417,9 @@ int32 progress_set_record(Progress *progress,const char *name,int32 best,int32 d
 
 
 /* ==== 0x0011FED8  (file offset 0x1FED8)  animations_set_speed ======================================== */
-/* GUESS: name. Sets the speed (a float, its bits) of animation `index`; nothing for a negative index or
-   a free slot. The game uses 1.0 and -1.0 (backwards). */
+/* GUESS: name. Sets the speed (a float, its bits) of animation `index`; nothing for a negative index or a
+   free slot. The game uses 1.0 and -1.0 (backwards). Verified against the binary under emulation (unicorn,
+   callees stubbed): 390 cases, the same. */
 void animations_set_speed(Animations *animations,int32 index,uint32 speed)
 
 {
@@ -17208,7 +17432,8 @@ void animations_set_speed(Animations *animations,int32 index,uint32 speed)
    removes the first text equal to it (its flag cleared, the text freed); else stores a copy of it with the
    flag (its low byte) in a free slot (progress_find_free_status), when there is one and `name` is not
    empty. It does not look for the name first, so setting it again adds a second copy (see
-   research_notes/decomp/GAME_BUGS.md). Used for "OUT_OF_MAGIC" and by the script's setState. */
+   research_notes/decomp/GAME_BUGS.md). Used for "OUT_OF_MAGIC" and by the script's setState. Verified
+   against the binary under emulation (unicorn, callees stubbed): 1,900 cases, the same. */
 void progress_set_status(Progress *progress,const char *name,int32 flag)
 
 {
@@ -17259,11 +17484,11 @@ void game_set_static_camera(Game *game,int32 userId)
 }
 
 /* ==== 0x00120024  (file offset 0x20024)  enemy_set_target ============================================ */
-/* GUESS: names. Makes one of the enemy's entities what the player's attacks hit: while the character is
-   in a combat region, its current target and the enemy's own slot are cleared first; then by `how`,
-   1: the current target is field_24, 2: it is field_28, 3: the enemy's slot (by its number) is
-   field_28; 4 (or another) only clears. Its alive behaviours set it, enemy_create and enemy_update
-   clear it. */
+/* GUESS: names. Makes one of the enemy's entities what the player's attacks hit: while the character is in
+   a combat region, its current target and the enemy's own slot are cleared first; then by `how`, 1: the
+   current target is field_24, 2: it is field_28, 3: the enemy's slot (by its number) is field_28; 4 (or
+   another) only clears. Its alive behaviours set it, enemy_create and enemy_update clear it. Verified
+   against the binary under emulation (unicorn, callees stubbed): 357 cases, the same. */
 void enemy_set_target(Enemy *enemy,int32 how)
 
 {
@@ -17287,7 +17512,8 @@ void enemy_set_target(Enemy *enemy,int32 how)
    the web requests (FUN_00101ad8) and is saved with the game (settings_save, settings_load). A stored ""
    is overwritten without being freed, and the malloc is not checked (research_notes/decomp/GAME_BUGS.md).
    Returns nothing: r0 is strcmp's result on the early exit, strcpy's after the tail jump, and no caller
-   reads it. */
+   reads it. Verified against the binary under emulation (unicorn, callees stubbed): 1,025 cases, the same.
+   */
 void progress_set_user_id(Progress *progress,const char *userId)
 
 {
@@ -17303,10 +17529,11 @@ void progress_set_user_id(Progress *progress,const char *userId)
 
 
 /* ==== 0x00120120  (file offset 0x20120)  progress_set_variable ======================================= */
-/* GUESS: names. Sets the level script's variable `name` to `value` (the script's setVar): the existing one,
-   else a new one in the first free slot (a copy of the name, string_replace); nothing when all 100 are in
-   use. The binary keeps a flag for the second search that is always set (r8 = 1 at 0x00120130, tested at
-   0x0012017c). */
+/* GUESS: names. Sets the level script's variable `name` to `value` (the script's setVar): the existing
+   one, else a new one in the first free slot (a copy of the name, string_replace); nothing when all 100
+   are in use. The binary keeps a flag for the second search that is always set (r8 = 1 at 0x00120130,
+   tested at 0x0012017c). Verified against the binary under emulation (unicorn, callees stubbed): 2,000
+   cases, the same. */
 void progress_set_variable(Progress *progress,const char *name,int32 value)
 
 {
@@ -17390,9 +17617,10 @@ void motion_entity_set_heading(MotionEntity *entity,uint32 heading)
 
 /* ==== 0x001202CC  (file offset 0x202CC)  camera_set_yaw ============================================== */
 /* GUESS: name. The script's setYRot for the camera: its yaw around the focus point is the angle minus 90
-   (degrees; camera_update places it at focus - (cos yaw, sin yaw) * cos pitch * distance, up by
-   sin pitch * distance), and the next update skips the wall check (camera_avoid_walls) once, so the new
-   angle is not turned back. */
+   (degrees; camera_update places it at focus - (cos yaw, sin yaw) * cos pitch * distance, up by sin pitch
+   * distance), and the next update skips the wall check (camera_avoid_walls) once, so the new angle is not
+   turned back. Verified against the binary under emulation (unicorn, callees stubbed): 371 cases, the
+   same. */
 void camera_set_yaw(Camera *camera,uint32 angle)
 
 {
@@ -17403,8 +17631,9 @@ void camera_set_yaw(Camera *camera,uint32 angle)
 
 /* ==== 0x001202F4  (file offset 0x202F4)  float_sin =================================================== */
 /* GUESS: name. sinf: the sine of a float angle in radians: widens it (float_to_double), takes the double
-   sine (math_sin, GUESS: sin) and narrows the result (double_to_float, a tail jump at 0x00120304).
-   Ghidra listed double_to_float's body here. */
+   sine (math_sin, GUESS: sin) and narrows the result (double_to_float, a tail jump at 0x00120304). Ghidra
+   listed double_to_float's body here. Verified against the binary under emulation (unicorn, callees
+   stubbed): 382 cases, the same. */
 uint32 float_sin(uint32 angle)
 
 {
@@ -17418,7 +17647,8 @@ uint32 float_sin(uint32 angle)
 /* GUESS: name. sqrtf: the square root of a float, through the double routines: widens it
    (float_to_double), takes the double square root (math_sqrt, GUESS: sqrt) and narrows the result
    (double_to_float, a tail jump at 0x00120318). Ghidra listed double_to_float's body here and missed the
-   argument in r0. */
+   argument in r0. Verified against the binary under emulation (unicorn, callees stubbed): 342 cases, the
+   same. */
 uint32 float_sqrt(uint32 value)
 
 {
@@ -17470,7 +17700,8 @@ void app_context_set_music(AppContext *context,int32 music)
    stopped (sound_set_stop), destroyed (sound_set_destroy) and cleared. EVT_APP_SUSPEND (kh_HandleEvent)
    keeps `music` across it, so that EVT_APP_RESUME starts the same music again (app_context_set_music).
    Also called by the menus (FUN_00101ad8), when a screen closes (screen_stack_close_top) and on a state
-   change (app_load_level). */
+   change (app_load_level). Verified against the binary under emulation (unicorn, callees stubbed): 377
+   cases, the same. */
 void app_context_stop_music(AppContext *context)
 
 {
@@ -17493,7 +17724,8 @@ void app_context_stop_music(AppContext *context)
 /* ==== 0x001204B0  (file offset 0x204B0)  animations_stop ============================================= */
 /* GUESS: name. Stops animation `index`: with `immediately` set, at once (animations_set_position with -1)
    and state 4; otherwise it only gets state 2, so a looping one ends at its end. Nothing for a negative
-   index or a free slot. */
+   index or a free slot. Verified against the binary under emulation (unicorn, callees stubbed): 393 cases,
+   the same. */
 void animations_stop(Animations *animations,int32 index,int32 immediately)
 
 {
@@ -17508,7 +17740,8 @@ void animations_stop(Animations *animations,int32 index,int32 immediately)
 /* GUESS: name. Replaces the heap string in *slot by a copy of `text` (the old one freed first) and returns
    the copy (r0 is strcpy's result). The terminator is written again after the strcpy, as the binary does;
    the malloc is not checked (research_notes/decomp/GAME_BUGS.md). `context` (the app's, at every call) is
-   not read. */
+   not read. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same.
+   */
 char * string_replace(AppContext *context,const char *text,char **slot)
 
 {
@@ -17598,13 +17831,14 @@ int32 enemy_hurt_step(Enemy *enemy,int32 now)
 }
 
 /* ==== 0x0012070C  (file offset 0x2070C)  game_destroy_children ======================================= */
-/* GUESS: names. Destroys the game's level objects whose parent is `parent`, each one's own children
-   first (itself, recursively): the first of the player character's references to it (its combat region,
-   boss combat region, carried object, mirror object, else any of its targets) is cleared, and when it
-   is the action object, the HUD's action text (slot 2) scrolls out (or is removed) and the action
-   object is cleared; then it is destroyed by its kind (level_object_destroy, motion_entity_destroy,
-   combat_region_destroy, boss_combat_region_destroy; a character or a camera is only dropped) and its
-   slot cleared. Used when an object's clipart is unloaded (level_object_unload_clipart). */
+/* GUESS: names. Destroys the game's level objects whose parent is `parent`, each one's own children first
+   (itself, recursively): the first of the player character's references to it (its combat region, boss
+   combat region, carried object, mirror object, else any of its targets) is cleared, and when it is the
+   action object, the HUD's action text (slot 2) scrolls out (or is removed) and the action object is
+   cleared; then it is destroyed by its kind (level_object_destroy, motion_entity_destroy,
+   combat_region_destroy, boss_combat_region_destroy; a character or a camera is only dropped) and its slot
+   cleared. Used when an object's clipart is unloaded (level_object_unload_clipart). Verified against the
+   binary under emulation (unicorn, callees stubbed): 5,000 cases, the same. */
 void game_destroy_children(Game *game,LevelObject *parent)
 
 {
@@ -17967,51 +18201,69 @@ void game_create_objects(Game *game,ISwerveObject *node,LevelObject *parent)
 /* ==== 0x001213FC  (file offset 0x213FC)  level_object_update_trigger ================================= */
 /* GUESS: names. A level object's trigger, for the player (game_update_objects, for each object with
    hasTriggerScripts; the player character's position, radius, height and heading): while the player is
-   outside, entering its first shape (collision_shape_allows, the player as a point: radius 0, `radius`
-   is not read) and, with needsFacing, facing it (the direction from the player to the object minus
-   `heading` within +-facingAngle) runs its onEntry script (level_object_run_script 1, while
-   scriptsEnabled) and marks the player inside; while inside, facing away (with needsFacing) or entering
-   its second shape runs onExit (2) and marks the player outside. The angle difference is not wrapped to
-   +-180 degrees (GAME_BUGS.md). Returns r0 as kh.mod leaves it: the binary pops the r0 it pushed,
-   `object`; Ghidra had built a 64-bit value. Written from the disassembly (0x001213fc - 0x00121580). */
+   outside, entering its first shape (collision_shape_allows, the player as a point: radius 0, `radius` is
+   not read) and, with needsFacing, facing it (the direction from the player to the object minus `heading`
+   within +-facingAngle) runs its onEntry script (level_object_run_script 1, while scriptsEnabled) and
+   marks the player inside; while inside, facing away (with needsFacing) or entering its second shape runs
+   onExit (2) and marks the player outside. The angle difference is not wrapped to +-180 degrees
+   (GAME_BUGS.md). Returns r0 as kh.mod leaves it, which no caller reads: the binary pops the r0 it pushed
+   (`object`), but that stack word is also the first stack argument of the calls, so it is 0 after a
+   collision_shape_allows call and the object's position[1] after a direction_to call (`result`); Ghidra
+   had built a 64-bit value. Written from the disassembly (0x001213fc - 0x00121580). Verified against the
+   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 LevelObject * level_object_update_trigger(LevelObject *object,uint32 x,uint32 y,uint32 z,uint32 radius,
                                            uint32 height,uint32 heading)
 
 {
   uint32 angle;
   uint32 limit;   /* facingAngle, read again for each compare by the binary */
+  LevelObject *result = object;   /* the pushed r0, the calls' first stack argument */
 
   if (object->playerInside == 0) {
-    if (object->shapeCount <= 0 || collision_shape_allows(object->shapes[0],x,y,z,0,height) == 0)
-      return object;
+    if (object->shapeCount <= 0)
+      return result;
+    result = (LevelObject *)0x0;
+    if (collision_shape_allows(object->shapes[0],x,y,z,0,height) == 0)
+      return result;
     if (object->needsFacing != 0) {
+      result = (LevelObject *)object->position[1];
       angle = float_subtract(direction_to(object->app->context,x,y,object->position[0],
                                           object->position[1]),heading);
       limit = object->facingAngle;
       if ((float_compare_greater(limit ^ 0x80000000,angle), FLOAT_GT(limit ^ 0x80000000,angle)) ||
           (float_compare_greater(angle,limit), FLOAT_GT(angle,limit)))
-        return object;
+        return result;
     }
     if (object->scriptsEnabled != 0)
       level_object_run_script(object,1);
     object->playerInside = 1;
-    return object;
+    return result;
   }
   if (object->needsFacing != 0) {
+    result = (LevelObject *)object->position[1];
     angle = float_subtract(direction_to(object->app->context,x,y,object->position[0],object->position[1]),
                            heading);
     limit = object->facingAngle;
     if (!((float_compare_greater(limit ^ 0x80000000,angle), FLOAT_GT(limit ^ 0x80000000,angle)) ||
-          (float_compare_greater(angle,limit), FLOAT_GT(angle,limit))) &&
-        (object->shapeCount <= 1 || collision_shape_allows(object->shapes[1],x,y,z,0,height) == 0))
-      return object;
+          (float_compare_greater(angle,limit), FLOAT_GT(angle,limit)))) {
+      if (object->shapeCount <= 1)
+        return result;
+      result = (LevelObject *)0x0;
+      if (collision_shape_allows(object->shapes[1],x,y,z,0,height) == 0)
+        return result;
+    }
   }
-  else if (object->shapeCount <= 1 || collision_shape_allows(object->shapes[1],x,y,z,0,height) == 0)
-    return object;
+  else {
+    if (object->shapeCount <= 1)
+      return result;
+    result = (LevelObject *)0x0;
+    if (collision_shape_allows(object->shapes[1],x,y,z,0,height) == 0)
+      return result;
+  }
   if (object->scriptsEnabled != 0)
     level_object_run_script(object,2);
   object->playerInside = 0;
-  return object;
+  return result;
 }
 
 
@@ -18073,7 +18325,8 @@ void level_object_unload_clipart(LevelObject *object,int32 dropAnimations,int32 
    played (playTime), then sets dwStartTimeMS to the time now, so the next call counts from here. The
    leftover milliseconds are dropped, and the clock is read a second time for the new start
    (research_notes/decomp/GAME_BUGS.md). kh_OnAppStop calls it before saving the settings, and the online
-   menu (FUN_00101ad8) before each request that sends playTime as t=. */
+   menu (FUN_00101ad8) before each request that sends playTime as t=. Verified against the binary under
+   emulation (unicorn, callees stubbed): 388 cases, the same. */
 void progress_add_play_time(Progress *progress)
 
 {
@@ -18118,7 +18371,8 @@ void game_update_carried_player(Game *game,int32 now,int32 elapsed)
    one, negative below), held between view[0] and view[1]; the pitch eases toward it by at most elapsed *
    |difference / 60| * the camera's +0x118 * 3, and, while the target stands still (its +0x74, GUESS: its
    last position, equals its position), only upward. The compares are the binary's bls, bcs, ldrhi, ldrcc,
-   strhi and bleq / bne, written after the comma. Called by camera_update unless fixedView is set. */
+   strhi and bleq / bne, written after the comma. Called by camera_update unless fixedView is set. Verified
+   against the binary under emulation (unicorn, callees stubbed): 2,476 cases, the same. */
 void camera_pitch_over_ground(Camera *camera,uint32 *point,int32 elapsed)
 
 {
@@ -18236,11 +18490,11 @@ void collision_shape_update_bounds(CollisionShape *shape)
 
 /* ==== 0x00121B98  (file offset 0x21B98)  camera_recenter_yaw ========================================= */
 /* GUESS: name. Turns the camera's yaw toward behind its target (targetHeading - 90, the yaw being the
-   angle minus 90; see camera_set_yaw) for `elapsed` ms: by the wrapped difference, at most
-   elapsed * |difference / 60| * the camera's +0x118 (GUESS: its turn speed) either way. The sign test is
-   the binary's double_compare_less and bcs, the clamps its float_compare_greater and strhi, written after
-   the comma. Called by camera_update while the target moves and the recentre key is held or
-   activeRotation is set. */
+   angle minus 90; see camera_set_yaw) for `elapsed` ms: by the wrapped difference, at most elapsed *
+   |difference / 60| * the camera's +0x118 (GUESS: its turn speed) either way. The sign test is the
+   binary's double_compare_less and bcs, the clamps its float_compare_greater and strhi, written after the
+   comma. Called by camera_update while the target moves and the recentre key is held or activeRotation is
+   set. Verified against the binary under emulation (unicorn, callees stubbed): 1,524 cases, the same. */
 void camera_recenter_yaw(Camera *camera,int32 elapsed)
 
 {
@@ -18651,9 +18905,10 @@ void item_drops_update(ItemDrops *drops,int32 now,int32 elapsed)
 /* ==== 0x0012289C  (file offset 0x2289C)  script_sequence_update ====================================== */
 /* GUESS: names. Advances a timed script by `elapsed` ms: runs (script_command_run) each command whose time
    has come, in order; an If / IfVar (0x10, 0x50) that fails skips the commands up to the next Else or
-   EndIf (0x11, 0x12; not nested), and an Else reached after a true branch skips to the next one too;
-   type 8 ends the sequence. Returns 1 when the sequence has ended (its last time reached, or type 8),
-   else 0. `now` is not read. Written from its disassembly (0x0012289c - 0x00122948). */
+   EndIf (0x11, 0x12; not nested), and an Else reached after a true branch skips to the next one too; type
+   8 ends the sequence. Returns 1 when the sequence has ended (its last time reached, or type 8), else 0.
+   `now` is not read. Written from its disassembly (0x0012289c - 0x00122948). Verified against the binary
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 int32 script_sequence_update(ScriptSequence *sequence,int32 now,int32 elapsed)
 
 {
@@ -18687,12 +18942,14 @@ int32 script_sequence_update(ScriptSequence *sequence,int32 now,int32 elapsed)
 
 
 /* ==== 0x00122954  (file offset 0x22954)  enemy_update ================================================ */
-/* GUESS: name. One update of an enemy (vtable +4, called by combat_region_update with the current time and the time passed, in ms):
-   waiting (1001) until its region lets it appear, alive (1002) while its health is above 0, dying (1003),
-   gone (1004) for 1000 ms, then waiting again; at the end two countdowns go down by `elapsed`. When mode
-   is 1 the binary tail-jumps (0x00122994) to the code at 0x0011db34 instead (no Ghidra function there;
-   written inline below). float_compare_less / float_compare_equal are float compares whose result is in the condition
-   flags (`bhi` at 0x00122a78, `bne` at 0x00122b28); the tests are written after the comma. */
+/* GUESS: name. One update of an enemy (vtable +4, called by combat_region_update with the current time and
+   the time passed, in ms): waiting (1001) until its region lets it appear, alive (1002) while its health
+   is above 0, dying (1003), gone (1004) for 1000 ms, then waiting again; at the end two countdowns go down
+   by `elapsed`. When mode is 1 the binary tail-jumps (0x00122994) to the code at 0x0011db34 instead (no
+   Ghidra function there; written inline below). float_compare_less / float_compare_equal are float
+   compares whose result is in the condition flags (`bhi` at 0x00122a78, `bne` at 0x00122b28); the tests
+   are written after the comma. Verified against the binary under emulation (unicorn, callees stubbed):
+   12,000 cases, the same. */
 void enemy_update(Enemy *enemy,int32 now,int32 elapsed)
 
 {
@@ -18749,7 +19006,7 @@ void enemy_update(Enemy *enemy,int32 now,int32 elapsed)
     }
     break;
   case 1002:                                      /* alive */
-    if ((float_compare_less(enemy->health,0), FLOAT_GT(enemy->health,0)) || enemy->field_88 == 0x7d4) {
+    if ((float_compare_less(enemy->health,0), !FLOAT_LE(enemy->health,0)) || enemy->field_88 == 0x7d4) {
       if (enemy->mode == 2 && enemy->field_130 == 0)
         (*enemy->field_19c)(enemy,now);
       else
@@ -18798,7 +19055,8 @@ void enemy_update(Enemy *enemy,int32 now,int32 elapsed)
    in front of a wall (skipCollision is cleared instead); - moves there, turns to face the focus and tilts
    toward it (direction_to), and keeps the real distance to the focus. The point's first x and y, 2 *
    position - focus, are overwritten before anything reads them (GUESS: leftover code); their calls are the
-   binary's. */
+   binary's. Verified against the binary under emulation (unicorn, callees stubbed): 6,000 cases, the same.
+   */
 void camera_update(Camera *camera,int32 now,int32 elapsed)
 
 {
@@ -18878,10 +19136,11 @@ void camera_update(Camera *camera,int32 now,int32 elapsed)
 }
 
 /* ==== 0x00122F98  (file offset 0x22F98)  combat_region_update ======================================== */
-/* GUESS: name. One update of a region (`now` is the current time and `elapsed` the time passed since the last update, in ms): resets its
-   enemies when asked (field_148), runs the wave state machine, updates every enemy (vtable +4,
-   enemy_update), then its item drops: the binary tail-jumps (0x00123124) to item_drops_update with
-   region->itemDrops. */
+/* GUESS: name. One update of a region (`now` is the current time and `elapsed` the time passed since the
+   last update, in ms): resets its enemies when asked (field_148), runs the wave state machine, updates
+   every enemy (vtable +4, enemy_update), then its item drops: the binary tail-jumps (0x00123124) to
+   item_drops_update with region->itemDrops. Verified against the binary under emulation (unicorn, callees
+   stubbed): 3,000 cases, the same. */
 void combat_region_update(CombatRegion *region,int32 now,int32 elapsed)
 
 {
@@ -19472,12 +19731,13 @@ void level_object_update(LevelObject *object,int32 now,int32 elapsed)
 }
 
 /* ==== 0x001241A8  (file offset 0x241A8)  intro_update ================================================ */
-/* GUESS: names. Advances the opening sequence by `elapsed` ms (called every frame from app_update,
-   with `worldTime`, which it never reads): stage 0 ends after 2000 ms, stage 1 when its animation has
-   finished (state 4); a stage change loads the next stage's scene (intro_load_scene with `error`) and
-   starts it, by a tail jump to intro_start (0x0012422c). In stage 2, each timeline animation inside its
-   window is shown at time - start; at 4200 ms the title menu opens once (FUN_00101ad8(app->screens,
-   0x5a); GUESS: the menu), and from 13802 ms the timeline goes back to 4467 ms. */
+/* GUESS: names. Advances the opening sequence by `elapsed` ms (called every frame from app_update, with
+   `worldTime`, which it never reads): stage 0 ends after 2000 ms, stage 1 when its animation has finished
+   (state 4); a stage change loads the next stage's scene (intro_load_scene with `error`) and starts it, by
+   a tail jump to intro_start (0x0012422c). In stage 2, each timeline animation inside its window is shown
+   at time - start; at 4200 ms the title menu opens once (FUN_00101ad8(app->screens, 0x5a); GUESS: the
+   menu), and from 13802 ms the timeline goes back to 4467 ms. Verified against the binary under emulation
+   (unicorn, callees stubbed): 3,000 cases, the same. */
 void intro_update(Intro *intro,int32 worldTime,int32 elapsed,int32 *error)
 
 {
@@ -19639,7 +19899,7 @@ void app_tick(KHApp *app)
    a flag as the character '0' or '1', or a status flag. The byte is copied by memmove from the argument's
    stack slot (the binary spills r0 - r3 for it). `progress` (what the writer progress_save saves) is not
    read. Returns nothing: r0 is only reloaded from that spill (Ghidra's undefined8), and no caller reads
-   it. */
+   it. Verified against the binary under emulation (unicorn, callees stubbed): 757 cases, the same. */
 void save_write_byte(Progress *progress,uint8 byte,uint8 *data,int32 *position)
 
 {
@@ -19654,7 +19914,8 @@ void save_write_byte(Progress *progress,uint8 byte,uint8 *data,int32 *position)
 /* GUESS: name. Appends a float (its bits) to the saved game being written (`data` at *position, which it
    advances by 4): health, maximum health. Copied with memmove, so it need not be aligned; the same code as
    save_write_int. `progress` is not read. Returns nothing: r0 is only reloaded from the spill of r0 - r3.
-   Ghidra had dropped the memmove's size (r2 = 4). */
+   Ghidra had dropped the memmove's size (r2 = 4). Verified against the binary under emulation (unicorn,
+   callees stubbed): 758 cases, the same. */
 void save_write_float(Progress *progress,uint32 value,uint8 *data,int32 *position)
 
 {
@@ -19669,7 +19930,8 @@ void save_write_float(Progress *progress,uint32 value,uint8 *data,int32 *positio
 /* GUESS: name. Appends a word to the saved game being written (`data` at *position, which it advances by
    4): a count, a key code, a record's values. Copied with memmove, so it need not be aligned; the same
    code as save_write_float. `progress` is not read. Returns nothing: r0 is only reloaded from the spill of
-   r0 - r3. Ghidra had dropped the memmove's size (r2 = 4). */
+   r0 - r3. Ghidra had dropped the memmove's size (r2 = 4). Verified against the binary under emulation
+   (unicorn, callees stubbed): 754 cases, the same. */
 void save_write_int(Progress *progress,int32 value,uint8 *data,int32 *position)
 
 {
@@ -19683,9 +19945,10 @@ void save_write_int(Progress *progress,int32 value,uint8 *data,int32 *position)
 /* ==== 0x00124734  (file offset 0x24734)  save_write_string =========================================== */
 /* GUESS: name. Appends a string with its terminator to the saved game being written (`data` at *position,
    which it advances past it); a null one is written as "", so that save_read_string gives back an empty
-   string: level names, status texts, variable and record names, the user id. There is no check against
-   the buffer's size (research_notes/decomp/GAME_BUGS.md). `progress` is not read. Returns the new position
-   (r0 is what it stores last); no caller reads it. */
+   string: level names, status texts, variable and record names, the user id. There is no check against the
+   buffer's size (research_notes/decomp/GAME_BUGS.md). `progress` is not read. Returns the new position (r0
+   is what it stores last); no caller reads it. Verified against the binary under emulation (unicorn,
+   callees stubbed): 731 cases, the same. */
 int32 save_write_string(Progress *progress,const char *text,uint8 *data,int32 *position)
 
 {
@@ -19703,30 +19966,30 @@ int32 save_write_string(Progress *progress,const char *text,uint8 *data,int32 *p
 
 
 /* ==== 0x0012479C  (file offset 0x2479C)  double_to_float ============================================= */
-/* GUESS: name (the routine is certain: the soft-float library's double -> float conversion, ARM's
-   run-time ABI __aeabi_d2f). Takes the double (a float64, its words in r0 low, r1 high) and returns
-   the float's bits. A finite value is rounded to nearest, ties to even, on the 29 bits it drops, and its
-   exponent rebiased by 896 (1023 - 127); an in-range result raises nothing, not even inexact. Out of
-   range it takes the library's shared exception code, which Ghidra decompiled into every routine that
-   branches to it, written here for this routine's cases (the control word, ip: 0x88 a double operand
-   converted, operation 8; 0x04000000 invalid, 0x10000000 overflow, 0x20000000 underflow, 0x40000000
-   inexact; bits 30-31 also say how the first rounding went: 0 exact, 0x40000000 up, 0xc0000000 down):
-     overflow: the sticky flags, then +-Inf, or the trap (status 0x400) with the exponent wrapped by 192;
-     underflow trapped (status 0x800): the trap at once (0x00126d48), the exponent wrapped by 192;
-     underflow not trapped: +-0 with flush to zero (bit 24), otherwise the float denormal (0x00126b44),
-       rounded to nearest even again, with a correction for the first rounding (a tie that the first
-       rounding made is broken the other way); an inexact one sets the underflow flag (bit 3), and the
-       exception code adds inexact (bit 4) and the trap when status 0x1000 is set;
-     a double denormal: with the underflow trap normalized first, so the trap sees it exactly; without,
-       it counts as exponent 1 with its high mantissa bits dropped (it is +-0 as a float anyway);
-     +-Inf: +-Inf (bits 20-22 of the high word cleared); a quiet NaN: FLOAT_DEFAULT_NAN, its sign and
-       payload dropped (0x00126cb0 / 0x00126d2c); a signalling NaN: invalid, the trap (status 0x100) or
-       FLOAT_DEFAULT_NAN, the sign the exception code puts in overwritten at 0x00126d2c.
-   The listing's fifth kh_GetFpStatusPtr call, after the trap, is the compare routines' result code
-   (0x00126d6c, operation 9), which a conversion never reaches; the second underflow-trap test in the
-   denormal code (0x00126b6c) cannot be true either, the status word being unchanged since the first.
-   Neither is written. The trap gets r0 - r3 as the binary leaves them: the result's words, and in r2 the
-   status word or the high word, in r3 the sign or what the denormal code left there. */
+/* GUESS: name (the routine is certain: the soft-float library's double -> float conversion, ARM's run-time
+   ABI __aeabi_d2f). Takes the double (a float64, its words in r0 low, r1 high) and returns the float's
+   bits. A finite value is rounded to nearest, ties to even, on the 29 bits it drops, and its exponent
+   rebiased by 896 (1023 - 127); an in-range result raises nothing, not even inexact. Out of range it takes
+   the library's shared exception code, which Ghidra decompiled into every routine that branches to it,
+   written here for this routine's cases (the control word, ip: 0x88 a double operand converted, operation
+   8; 0x04000000 invalid, 0x10000000 overflow, 0x20000000 underflow, 0x40000000 inexact; bits 30-31 also
+   say how the first rounding went: 0 exact, 0x40000000 up, 0xc0000000 down): overflow: the sticky flags,
+   then +-Inf, or the trap (status 0x400) with the exponent wrapped by 192; underflow trapped (status
+   0x800): the trap at once (0x00126d48), the exponent wrapped by 192; underflow not trapped: +-0 with
+   flush to zero (bit 24), otherwise the float denormal (0x00126b44), rounded to nearest even again, with a
+   correction for the first rounding (a tie that the first rounding made is broken the other way); an
+   inexact one sets the underflow flag (bit 3), and the exception code adds inexact (bit 4) and the trap
+   when status 0x1000 is set; a double denormal: with the underflow trap normalized first, so the trap sees
+   it exactly; without, it counts as exponent 1 with its high mantissa bits dropped (it is +-0 as a float
+   anyway); +-Inf: +-Inf (bits 20-22 of the high word cleared); a quiet NaN: FLOAT_DEFAULT_NAN, its sign
+   and payload dropped (0x00126cb0 / 0x00126d2c); a signalling NaN: invalid, the trap (status 0x100) or
+   FLOAT_DEFAULT_NAN, the sign the exception code puts in overwritten at 0x00126d2c. The listing's fifth
+   kh_GetFpStatusPtr call, after the trap, is the compare routines' result code (0x00126d6c, operation 9),
+   which a conversion never reaches; the second underflow-trap test in the denormal code (0x00126b6c)
+   cannot be true either, the status word being unchanged since the first. Neither is written. The trap
+   gets r0 - r3 as the binary leaves them: the result's words, and in r2 the status word or the high word,
+   in r3 the sign or what the denormal code left there. Verified against the binary under emulation
+   (unicorn, callees stubbed): 12,000 cases, the same. */
 uint32 double_to_float(float64 x)
 
 {
@@ -23696,8 +23959,9 @@ uint32 float_subtract(uint32 a,uint32 b)
 
 /* ==== 0x00126608  (file offset 0x26608)  float_reverse_divide ======================================== */
 /* GUESS: name (the routine is certain: the soft-float library's single-precision reverse divide, ARM's
-   run-time ABI __aeabi_frdiv). Returns b / a: the binary swaps the operands and goes on into
-   float_divide (0x00126614). */
+   run-time ABI __aeabi_frdiv). Returns b / a: the binary swaps the operands and goes on into float_divide
+   (0x00126614). Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
+   same. */
 uint32 float_reverse_divide(uint32 a,uint32 b)
 
 {

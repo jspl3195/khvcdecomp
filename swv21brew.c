@@ -22242,8 +22242,9 @@ void swvM3G_ReadMaterial(uint8 *material,uint8 *stream)
   swvM3G_ReadColor(stream,material + 0x24,0);
   swvM3G_ReadColor(stream,material + 0x28,0);
   *(uint32 *)(material + 0x30) = swvM3G_ReadFloat32(stream);
-  if ((swv_fcmp_b(*(uint32 *)(material + 0x30),0), *(float *)(material + 0x30) < 0.0f) ||
-      (swv_fcmp_c(*(uint32 *)(material + 0x30),0x43000000), !(*(float *)(material + 0x30) <= 128.0f)))
+  if ((swv_fcmp_b(*(uint32 *)(material + 0x30),0), FLOAT_LT(*(uint32 *)(material + 0x30),0)) ||
+      (swv_fcmp_c(*(uint32 *)(material + 0x30),0x43000000),
+       !FLOAT_LE(*(uint32 *)(material + 0x30),0x43000000)))
     swv_Throw(INTEGER_MINUS_1202);
   *(int32 *)(material + 0x2c) = swvM3G_ReadBoolean(stream);
 }
@@ -22491,8 +22492,8 @@ void swvM3G_ReadBackground(uint8 *background,uint8 *stream)
   *(uint32 *)(background + 0x30) = swv_fflt(swvM3G_ReadInt32(stream));
   *(uint32 *)(background + 0x34) = swv_fflt(swvM3G_ReadInt32(stream));
   *(uint32 *)(background + 0x38) = swv_fflt(swvM3G_ReadInt32(stream));
-  if ((swv_fcmp_b(*(uint32 *)(background + 0x34),0), *(float *)(background + 0x34) < 0.0f) ||
-      (swv_fcmp_b(*(uint32 *)(background + 0x38),0), *(float *)(background + 0x38) < 0.0f))
+  if ((swv_fcmp_b(*(uint32 *)(background + 0x34),0), FLOAT_LT(*(uint32 *)(background + 0x34),0)) ||
+      (swv_fcmp_b(*(uint32 *)(background + 0x38),0), FLOAT_LT(*(uint32 *)(background + 0x38),0)))
     swv_Throw(INTEGER_MINUS_1202);
   *(int32 *)(background + 0x3c) = swvM3G_ReadBoolean(stream);
   *(int32 *)(background + 0x40) = swvM3G_ReadBoolean(stream);
@@ -23435,24 +23436,24 @@ void swvM3G_ReadLight(uint8 *light,uint8 *stream)
   *(uint32 *)(light + 0x88) = swvM3G_ReadFloat32(stream);
   *(uint32 *)(light + 0x8c) = swvM3G_ReadFloat32(stream);
   *(uint32 *)(light + 0x90) = swvM3G_ReadFloat32(stream);
-  if ((swv_fcmp_b(*(uint32 *)(light + 0x88),0), *(float *)(light + 0x88) < 0.0f) ||
-      (swv_fcmp_b(*(uint32 *)(light + 0x8c),0), *(float *)(light + 0x8c) < 0.0f) ||
-      (swv_fcmp_b(*(uint32 *)(light + 0x90),0), *(float *)(light + 0x90) < 0.0f))
+  if ((swv_fcmp_b(*(uint32 *)(light + 0x88),0), FLOAT_LT(*(uint32 *)(light + 0x88),0)) ||
+      (swv_fcmp_b(*(uint32 *)(light + 0x8c),0), FLOAT_LT(*(uint32 *)(light + 0x8c),0)) ||
+      (swv_fcmp_b(*(uint32 *)(light + 0x90),0), FLOAT_LT(*(uint32 *)(light + 0x90),0)))
     swv_Throw(INTEGER_MINUS_1202);
-  if ((swv_fcmp_a(*(uint32 *)(light + 0x88),0), *(float *)(light + 0x88) == 0.0f) &&
-      (swv_fcmp_a(*(uint32 *)(light + 0x8c),0), *(float *)(light + 0x8c) == 0.0f) &&
-      (swv_fcmp_a(*(uint32 *)(light + 0x90),0), *(float *)(light + 0x90) == 0.0f))
+  if ((swv_fcmp_a(*(uint32 *)(light + 0x88),0), FLOAT_EQ(*(uint32 *)(light + 0x88),0)) &&
+      (swv_fcmp_a(*(uint32 *)(light + 0x8c),0), FLOAT_EQ(*(uint32 *)(light + 0x8c),0)) &&
+      (swv_fcmp_a(*(uint32 *)(light + 0x90),0), FLOAT_EQ(*(uint32 *)(light + 0x90),0)))
     swv_Throw(INTEGER_MINUS_1202);
   swvM3G_ReadColor(stream,light + 0x94,0);
   *(int32 *)(light + 0xa4) = swvM3G_ReadByteInRange(stream,0x7f,0x84);
   *(uint32 *)(light + 0x98) = swvM3G_ReadFloat32(stream);
   *(uint32 *)(light + 0x9c) = swvM3G_ReadFloat32(stream);
-  if ((swv_fcmp_b(*(uint32 *)(light + 0x9c),0), *(float *)(light + 0x9c) < 0.0f) ||
-      (swv_fcmp_c(*(uint32 *)(light + 0x9c),FLOAT_90), !(*(float *)(light + 0x9c) <= 90.0f)))
+  if ((swv_fcmp_b(*(uint32 *)(light + 0x9c),0), FLOAT_LT(*(uint32 *)(light + 0x9c),0)) ||
+      (swv_fcmp_c(*(uint32 *)(light + 0x9c),FLOAT_90), !FLOAT_LE(*(uint32 *)(light + 0x9c),FLOAT_90)))
     swv_Throw(INTEGER_MINUS_1202);
   *(uint32 *)(light + 0xa0) = swvM3G_ReadFloat32(stream);
-  if ((swv_fcmp_b(*(uint32 *)(light + 0xa0),0), *(float *)(light + 0xa0) < 0.0f) ||
-      (swv_fcmp_c(*(uint32 *)(light + 0xa0),0x43000000), !(*(float *)(light + 0xa0) <= 128.0f)))
+  if ((swv_fcmp_b(*(uint32 *)(light + 0xa0),0), FLOAT_LT(*(uint32 *)(light + 0xa0),0)) ||
+      (swv_fcmp_c(*(uint32 *)(light + 0xa0),0x43000000), !FLOAT_LE(*(uint32 *)(light + 0xa0),0x43000000)))
     swv_Throw(INTEGER_MINUS_1202);
 }
 
@@ -23520,19 +23521,20 @@ void swvM3G_ReadCamera(uint8 *camera,uint8 *stream)
   else {
     if (projection == 0x31) {
       *(uint32 *)(camera + 0xdc) = swvM3G_ReadFloat32(stream);
-      if (swv_fcmp_b(*(uint32 *)(camera + 0xdc),0), *(float *)(camera + 0xdc) <= 0.0f)
+      if (swv_fcmp_b(*(uint32 *)(camera + 0xdc),0), FLOAT_LE(*(uint32 *)(camera + 0xdc),0))
         swv_Throw(INTEGER_MINUS_1202);
     }
     else {
       *(uint32 *)(camera + 0xd8) = swvM3G_ReadFloat32(stream);
-      if ((swv_fcmp_b(*(uint32 *)(camera + 0xd8),0), *(float *)(camera + 0xd8) <= 0.0f) ||
+      if ((swv_fcmp_b(*(uint32 *)(camera + 0xd8),0), FLOAT_LE(*(uint32 *)(camera + 0xd8),0)) ||
           (swv_fcmp_c(*(uint32 *)(camera + 0xd8),
                       HIGH_WORD_OF_DOUBLE_5_POINT_629499534_TIMES_TEN_TO_THE_15),
-           !(*(float *)(camera + 0xd8) < 180.0f)))
+           !FLOAT_LT(*(uint32 *)(camera + 0xd8),
+                     HIGH_WORD_OF_DOUBLE_5_POINT_629499534_TIMES_TEN_TO_THE_15)))
         swv_Throw(INTEGER_MINUS_1202);
     }
     *(uint32 *)(camera + 0xe0) = swvM3G_ReadFloat32(stream);
-    if (swv_fcmp_b(*(uint32 *)(camera + 0xe0),0), *(float *)(camera + 0xe0) <= 0.0f)
+    if (swv_fcmp_b(*(uint32 *)(camera + 0xe0),0), FLOAT_LE(*(uint32 *)(camera + 0xe0),0))
       swv_Throw(INTEGER_MINUS_1202);
     *(uint32 *)(camera + 0xe4) = swvM3G_ReadFloat32(stream);
     *(uint32 *)(camera + 0xe8) = swvM3G_ReadFloat32(stream);
@@ -23540,8 +23542,8 @@ void swvM3G_ReadCamera(uint8 *camera,uint8 *stream)
     if (swv_fcmp_b(difference,epsilon), FLOAT_LE(difference,epsilon))
       swv_Throw(INTEGER_MINUS_1202);
     if (*(int32 *)(camera + 0x88) == 0x32 &&
-        ((swv_fcmp_b(*(uint32 *)(camera + 0xe4),0), *(float *)(camera + 0xe4) <= 0.0f) ||
-         (swv_fcmp_b(*(uint32 *)(camera + 0xe8),0), *(float *)(camera + 0xe8) <= 0.0f)))
+        ((swv_fcmp_b(*(uint32 *)(camera + 0xe4),0), FLOAT_LE(*(uint32 *)(camera + 0xe4),0)) ||
+         (swv_fcmp_b(*(uint32 *)(camera + 0xe8),0), FLOAT_LE(*(uint32 *)(camera + 0xe8),0))))
       swv_Throw(INTEGER_MINUS_1202);
   }
 }

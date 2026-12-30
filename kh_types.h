@@ -308,7 +308,7 @@ typedef struct TextStyle {
     int32  horizontalMargin;      /* +0x08 6 (15 framed) */
     int32  verticalMargin;        /* +0x0c 4 (6 framed) */
     int32  lineSpacing;           /* +0x10 0 */
-    int16  font;                  /* +0x14 AEE_FONT_NORMAL (0x8000) */
+    uint16 font;                  /* +0x14 AEE_FONT_NORMAL (0x8000) */
     uint8  unknown_16[0x02];
     uint32 fillColor;             /* +0x18 the box's secondary colour (its background) */
     uint32 primaryColor;          /* +0x1c the box's primary colour (the text, the outline) */
@@ -322,7 +322,7 @@ typedef struct TextLine {
     int32    textWidth;           /* +0x30 the text's width in its font */
     int32    height;              /* +0x34 the font's ascent + descent */
     AECHAR  *text;                /* +0x38 */
-    int16    font;                /* +0x3c AEE_FONT_NORMAL */
+    uint16   font;                /* +0x3c AEE_FONT_NORMAL */
     uint8    unknown_3e[0x02];
     uint32   alignment;           /* +0x40 bits 4 left, 2 right, else centred; 0x20 top, 0x10 bottom, else
                                      in the middle */
