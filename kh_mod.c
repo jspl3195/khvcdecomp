@@ -124,7 +124,7 @@ int32 rt_div0(int32 divisor)
    0x00100164): r2, r3, ip and lr are set to 0; while at least 32 bytes remain, two `stmhs r0!, {r2, r3,
    ip, lr}` write 32 bytes; the remaining 0-31 bytes are written by testing the bits of the count (16, 8,
    4, 2, 1 bytes); the destination is never aligned first (hence "word-aligned"). Returns the address just
-   past the last byte cleared (r0). All 5 callers are in FUN_00101ad8, clearing parts of its local array
+   past the last byte cleared (r0). All 5 callers are in screen_stack_handle_event, clearing parts of its local array
    local_74 (0x18 or 0x1c bytes). Verified against the binary under emulation (unicorn, callees stubbed):
    403 cases, the same. */
 void * memset(void *destination,uint32 byteCount)
@@ -1124,1436 +1124,1104 @@ int32 AEEStaticMod_New(int16 nSize,IShell *pIShell,AEEHelperFuncs *ph,IModule **
   return 0;
 }
 
-/* ==== 0x00101AD8  (file offset 0x01AD8)  FUN_00101ad8 ================================================ */
-/* WARNING: Type propagation algorithm not settling */
-
-undefined4 FUN_00101ad8(int *param_1,int param_2)
+/* ==== 0x00101AD8  (file offset 0x01AD8)  screen_stack_handle_event =================================== */
+/* GUESS: names. The menus' event handler: the events of the screen stack (KHApp.screens) and the select
+   events of its screens' elements (UIElement.selectEvent, sent to their owner, the stack: the soft keys,
+   the buttons, ui_element_handle_key, screen_handle_key), also sent by the web listener
+   (screen_stack_on_web_event), the opening (0x5a), app_tick, the HUD and itself. Returns 1 for an event it
+   handles, 0 for any other (0, 10, 0xd, 0x77 - 0x7b, 0x86, 0x87 among those of its jump tables).
+   - Requests for app_tick (KHApp.field_cc): 2 a save (4), 5 (0x10), 8 the paused game resumed (the object
+     script 0x21BF9442 with 0x3C5A569E; 5), 0x41 quit (0xd, the top screen closed), 0x71 the new level (the
+     timer restarted; 0xe), 0x74 the saved level (0xf); 6 end the game (on a screen with the question box
+     0x2d it asks first: Yes is 7), 7, 0x72 (the music stopped) and 0x73 (the request ended too) back to
+     the opening: every screen closed, 1.
+   - Screens: 1 Status, 3 Options, 4 the shop (4 items in a panel, id 300), 0xb Controls (7 key pickers,
+     ids 400 - 406, over a ring of 13 key options: ScreenStack.keyOptions), 0xe Help, 0xf About (a
+     scrolling box of the text with its key names filled in), 0x15 Items, 0x29 - 0x2c a shop item (Buy with
+     enough munny), 0x5a the title menu, 0x40 / 0x83 the high scores (0x40 can update them, 0x82), 0x6a /
+     0x6b the level's Jiminy page (ro_<level>_jtext.m3g; without one the picture: 0x6e, or 0x70 for 0x6b),
+     0x6e / 0x6f / 0x70 / 0x7f the level's picture (ro_<level>_splash.png; 0x6f the downloaded level's,
+     with Download / End; 0x7f with Download (0x81) / Back; 0x6e a new level: full health and MP, the
+     states cleared, the game saved as replaygame.dat), 0x75 / 0x7e the level's summary (the game
+     autosaved; 0x75 offers to send a score better than the level's record, 0x7c), 0x7c a new high score,
+     0x88 a failed download.
+   - Settings: 0xc / 0x11 cycle the sound / music volume 0, 20, 40, 60 (Progress.soundVolume, musicVolume;
+     any other value stays) and set it on their sound sets; 0x46 / 0x48 the Controls' Save / Back (Back
+     first gives every picker its key back), which close them (0x1f, the key options freed) once every
+     control has a key; 0x10 back from the shop to the HUD's soft keys.
+   - The game: 0x33 - 0x36 buy a shop item (10, 15, 10, 15 munny; Progress +0x5ac - +0x5b8) and back to the
+     shop (0x84: two screens closed, 4); 0x3d Training (a reset progress, level "training"); 0x3e Continue
+     (savegame.dat: without it a new game in "training", else its summary, its level's download offer or
+     the level); 0x3f Replay (replaygame.dat); 0x76 the summary's Continue into the downloaded level
+     (pBufc8, if its file is there, else the offer 0x6f).
+   - The server: 0x64 / 0x81 download the level pBufc8 (field_60 0) or the level's update (1)
+     (web_request_download, the old name kept in ScreenStack.savedLevelName), 0x7d send the score
+     (web_request_post_rank, state 2), 0x82 send the records' names and best scores
+     (web_request_post_rank_ex); each destroys the previous request first. 0x56 ends the request and closes
+     its screen (0x85: with the opening's `running` set first, GUESS), 0x80 closes a download message and
+     gives the screen under it a Menu soft key (7).
+   Several events end by running another one (the binary calls itself: 0x00104de8). The texts of some soft
+   keys and headings (TEXT_SELECT, TEXT_SAVE, TEXT_CONTINUE, TEXT_MENU, TEXT_REPLAY, TEXT_SUMMARY,
+   TEXT_BUY_HEADING, TEXT_OF) and the volumes 40 and 60 are loaded into registers by the dispatch before
+   the cases. Binary details kept: the Help / About box's height is kept in the slot then passed for its
+   text (sp+0xb8), so a missing text (text_table_get_text leaves it) is that number; the high-score rows'
+   line has the screen's height (dy) as its width; the Help / About else branch (text_box_set_text_id) is
+   dead.
+   Evidence: 0x00101af8 - 0x00101d58 (the compare tree and its jump tables `addls pc, pc, r2, lsl #2` for
+   -1..16, 0x6d..0x72 and 0x74..0x88), 0x00101afc / 0x0010518c (`str r0, [sp, #0xbc]`: 1, and 0 for an
+   event not handled), 0x00104364 (`str r0, [r1, #0xcc]`, field_cc), 0x00104de8 (`bl #0x101ad8`),
+   0x00104240 (`bl #0x1090b8`, screen_stack_open), 0x00103818 (`add r1, r6, #100, #30`: ids 400 - 406),
+   0x001045ec - 0x00104658 (the ring of 13 key options), 0x0010241c - 0x00102440 (`ldrsh r3, [r1, #6]` of
+   the screen's rect), 0x0010492c / 0x00104998 (`str r0, [sp, #0xb8]`, then `add r2, sp, #0xb8`),
+   0x00104bb8 - 0x00104c60 (`strne r0, [r4, #0x60]` / `streq r5, [r4, #0x60]`). Verified against the binary
+   under emulation (unicorn, callees stubbed): 9 configurations by event, 3,000 cases each, the same. */
+int32 screen_stack_handle_event(ScreenStack *stack,int32 event)
 
 {
-  short sVar1;
-  undefined4 uVar2;
-  undefined4 uVar3;
-  int *piVar4;
-  undefined2 *p;
-  undefined2 *p_00;
-  void *pvVar5;
-  void *p_01;
-  undefined4 *puVar6;
-  int iVar7;
-  int iVar8;
-  int iVar9;
-  undefined4 uVar10;
-  undefined4 uVar11;
-  int iVar12;
-  undefined4 uVar13;
-  undefined4 uVar14;
-  undefined4 uVar15;
-  void *pvVar16;
-  int iVar17;
-  short *psVar18;
-  int iVar19;
-  int iVar20;
-  bool bVar21;
-  bool bVar22;
-  undefined4 uVar23;                /* r2 / r3 of the screen_set_soft_key(x, 1, r2, r3) calls: restored
-                                       from */
-  undefined4 uVar24;                /* Ghidra's decompile with the corrected prototype */
-  undefined4 local_dc [13];
-  int local_a8 [12];
-  void *local_78;
-  int local_74 [12];
-  void *local_44;
-  void *local_40;
-  void *local_3c;
-  void *local_38;
-  undefined4 local_34;
-  int local_30;
-  int local_2c;
-  int local_28;
-  
-  uVar3 = TEXT_SUMMARY;
-  uVar15 = TEXT_MENU;
-  uVar2 = TEXT_REPLAY;
-  uVar14 = TEXT_CONTINUE;
-  uVar13 = TEXT_SAVE;
-  uVar11 = TEXT_SELECT;
-  uVar10 = TEXT_BUY_HEADING;
-  pvVar16 = (void *)0x0;
-  local_34 = 1;
-  if (param_2 == 0x41) {
-    screen_stack_close_top(param_1,1);
-    uVar10 = 0xd;
-    goto LAB_00104360;
-  }
-  if (0x41 < param_2) {
-    if (param_2 == 0x73) {
-      if (((ScreenStack *)param_1)->webRequest != (WebRequest *)0x0) {
-        web_request_destroy(((ScreenStack *)param_1)->webRequest,1);
+  Screen *screen;
+  Screen *top;
+  UIElement *element;
+  UIElement *item;
+  UIElement *previous;
+  UIElement *panel;
+  TextLine *line;
+  TextLine *nameLine;
+  TextBox *box;
+  TextStyle *style;
+  AEERect *rect;
+  ISwerveObject *object;
+  KeyOption *options;
+  int32 *variable;
+  int32 *settings[7];
+  AECHAR *wide;
+  AECHAR *part;
+  AECHAR *first;
+  char *text;
+  char *names;
+  char *scores;
+  char *number;
+  int32 textIds[7];
+  int32 numbers[7];
+  int32 colors[7];
+  int32 selectEvents[5];
+  int32 ids[5];
+  int32 keyTexts[13];
+  int32 keyCodes[13];
+  int32 result;
+  int32 i;
+  int32 count;
+  int32 x;
+  int32 y;
+  int32 width;
+  int32 height;
+  int32 gap;
+  int32 margin;
+  int32 rowY;
+  int32 itemX;
+  int32 itemWidth;
+  int32 inset;
+  int32 score;
+  int32 best;
+  int32 second;
+  int32 textId;
+  int32 bodyId;
+  int32 price;
+  int32 buyEvent;
+
+  result = 1;
+  switch (event) {
+  case -1:   /* close the top screen */
+    screen_stack_close_top(stack,1);
+    break;
+  case 1:   /* the Status screen: health, MP, the level rewards, experience, to the next level, level */
+    game_pause(stack->app);
+    screen = screen_create((Screen *)0x0,stack,1);
+    screen_add_heading(stack,(UIElement *)screen,0,TEXT_STATUS,0);
+    screen_set_soft_key(screen,1,TEXT_NEXT,0x15);
+    screen_set_soft_key(screen,2,TEXT_BACK,-1);
+    memset(numbers,0x1c);
+    numbers[0] = float_to_int(stack->app->progress->health);
+    numbers[1] = stack->app->progress->magicPoints;
+    numbers[2] = stack->app->progress->levelRewardTwoCount;
+    numbers[3] = stack->app->progress->levelRewardThreeCount;
+    numbers[4] = stack->app->progress->experience;
+    numbers[5] = stack->app->progress->levels[stack->app->progress->level].experienceNeeded -
+                 stack->app->progress->experience;
+    numbers[6] = stack->app->progress->level;
+    x = (int32)screen_stack_scale(stack,0x96,2).low;
+    width = (int32)screen_stack_scale(stack,700,2).low;
+    y = (int32)screen_stack_scale(stack,0x82,1).low;
+    memcpy_word_aligned(textIds,(void *)DATA_AT_00127B6C,0x1c);
+    memcpy_word_aligned(colors,(void *)DATA_AT_00127B88,0x1c);
+    for (i = 0; i < 7; i++) {
+      line = text_line_create((TextLine *)0x0,x,y,width,0,(int32 *)stack,textIds[i],0x24);
+      ((UIElement *)line)->primaryColor = (uint32)colors[i];
+      ui_element_add_child((UIElement *)screen,(UIElement *)line,0);
+      line = text_line_create((TextLine *)0x0,x,y,width,0,(int32 *)stack,0,0x22);
+      wide = (AECHAR *)helper_malloc(0x40);
+      part = integer_to_wide((int32)stack,numbers[i]);
+      (*g_pHelperFuncs->wstrcat)(wide,part);
+      (*g_pHelperFuncs->free)(part);
+      if (i < 2) {   /* health and MP: " of " their maximum */
+        part = screen_stack_get_text(stack,TEXT_OF);
+        (*g_pHelperFuncs->wstrcat)(wide,part);
+        (*g_pHelperFuncs->free)(part);
+        part = integer_to_wide((int32)stack,i == 0 ? float_to_int(stack->app->progress->maximumHealth) :
+                                                     stack->app->progress->maximumMagicPoints);
+        (*g_pHelperFuncs->wstrcat)(wide,part);
+        (*g_pHelperFuncs->free)(part);
       }
-      ((ScreenStack *)param_1)->webRequest = (WebRequest *)0x0;
-LAB_00104380:
-      app_context_stop_music(((KHApp *)*param_1)->context);
-LAB_0010438c:
-      if (*(int *)(*param_1 + 0xd4) != 0) {
-        hud_set_cinematic((Hud *)*(int *)(*param_1 + 0xd4),0);
-      }
-LAB_00104338:
-      screen_stack_close_all(param_1);
-      uVar10 = 1;
-      goto LAB_00104360;
+      text_line_set_text(line,wide);
+      helper_free(wide);
+      ((UIElement *)line)->primaryColor = (uint32)colors[i];
+      ui_element_add_child((UIElement *)screen,(UIElement *)line,0);
+      y = (int32)screen_stack_scale(stack,10,1).low + line->height + y;
+      element = ui_element_create((UIElement *)0x0,(int16)x,(int16)y,(int16)width,1,(int32 *)stack);
+      element->hasBackground = 1;
+      element->primaryColor = 0xff000000;
+      ui_element_add_child((UIElement *)screen,element,0);
+      y = (int32)screen_stack_scale(stack,10,1).low + element->rect->dy + y;
     }
-    if (param_2 < 0x74) {
-      if (param_2 == 0x6c) {
-LAB_00104dac:
-        iVar9 = screen_stack_top(param_1);
-                    /* 0x104dbc bl ui_element_find_child / 0x104dc0 bl text_box_scroll_down: nothing touches r0 in
-                       between, so text_box_scroll_down's argument is ui_element_find_child's result (the entry
-                       found for id 800); Ghidra dropped it */
-        iVar7 = ui_element_find_child(iVar9,800);
-        iVar7 = text_box_scroll_down(iVar7);
-        if (iVar7 == 1) goto LAB_00104dcc;
-        if (param_2 == 0x6d) goto LAB_00101f10;
-      }
+    screen_stack_open(stack,(int32 *)screen);
+    break;
+  case 2:   /* save the game (app_tick) */
+    stack->app->field_cc = 4;
+    break;
+  case 3:   /* the Options menu */
+    if (stack->app->effects != (SoundSet *)0x0)
+      sound_set_stop(stack->app->effects);
+    if (stack->app->levelSounds != (SoundSet *)0x0)
+      sound_set_stop(stack->app->levelSounds);
+    screen = screen_create((Screen *)0x0,stack,1);
+    screen_add_heading(stack,(UIElement *)screen,0,TEXT_OPTIONS,0);
+    screen_set_soft_key(screen,1,TEXT_SELECT,-2);
+    screen_set_soft_key(screen,2,TEXT_BACK,-1);
+    memcpy_word_aligned(textIds,(void *)DATA_AT_00127BD4,0x14);
+    memcpy_word_aligned(selectEvents,(void *)DATA_AT_00127BE8,0x14);
+    memcpy_word_aligned(ids,(void *)DATA_AT_00127BFC,0x14);
+    if (stack->app->progress->soundVolume == 0x14)   /* any other volume keeps the table's text */
+      textIds[1] = TEXT_SOUND_LOW;
+    else if (stack->app->progress->soundVolume == 0x28)
+      textIds[1] = TEXT_SOUND_MEDIUM;
+    else if (stack->app->progress->soundVolume == 0x3c)
+      textIds[1] = TEXT_SOUND_HIGH;
+    if (stack->app->progress->musicVolume == 0x14)
+      textIds[2] = TEXT_MUSIC_LOW;
+    else if (stack->app->progress->musicVolume == 0x28)
+      textIds[2] = TEXT_MUSIC_MEDIUM;
+    else if (stack->app->progress->musicVolume == 0x3c)
+      textIds[2] = TEXT_MUSIC_HIGH;
+    x = (int32)screen_stack_scale(stack,0x96,2).low;
+    y = (int32)screen_stack_scale(stack,0xb4,1).low;
+    width = (int32)screen_stack_scale(stack,700,2).low;
+    height = (int32)screen_stack_scale(stack,0x5a,1).low;
+    menu_add_buttons(stack,screen,5,textIds,selectEvents,ids,MENU_ITEM_BUTTON,x,y,width,height,
+                     (int32)screen_stack_scale(stack,0x10,1).low,1);
+    app_context_set_music(stack->app->context,MUSIC_TRAINING);
+    screen_stack_open(stack,(int32 *)screen);
+    break;
+  case 4:   /* the shop: four items with their prices in a framed panel, and the munny */
+    game_pause(stack->app);
+    screen = screen_create((Screen *)0x0,stack,1);
+    screen_add_heading(stack,(UIElement *)screen,0,TEXT_BUY_HEADING,TEXT_SELECT_AN_ITEM);
+    screen_set_soft_key(screen,1,TEXT_SELECT,-2);
+    screen_set_soft_key(screen,2,TEXT_BACK,0x10);
+    margin = (int32)screen_stack_scale(stack,100,2).low;
+    y = (int32)screen_stack_scale(stack,0x118,1).low;
+    width = ((UIElement *)screen)->rect->dx - margin * 2;
+    panel = ui_element_create((UIElement *)0x0,(int16)margin,(int16)y,(int16)width,0,(int32 *)stack);
+    panel->secondaryColor = COLOR_LIGHT_GREY;
+    panel->primaryColor = 0xff000000;
+    panel->hasBackground = 1;
+    inset = (int32)screen_stack_scale(stack,0x14,2).low;
+    gap = (int32)screen_stack_scale(stack,0x14,1).low;
+    itemX = margin + inset;
+    y = y + gap;
+    itemWidth = width - inset * 2;
+    line = text_line_create((TextLine *)0x0,itemX + inset,y,itemWidth - inset * 2,0,(int32 *)stack,
+                            TEXT_ITEM_HEADING,0x24);
+    ui_element_add_child(panel,(UIElement *)line,0);
+    line = text_line_create((TextLine *)0x0,itemX + inset,y,itemWidth - inset * 2,0,(int32 *)stack,
+                            TEXT_VALUE_HEADING,0x22);
+    ui_element_add_child(panel,(UIElement *)line,0);
+    y = (int32)screen_stack_scale(stack,0x1e,1).low + line->height + y;
+    textIds[0] = (int32)DATA_AT_00127C10[0];   /* the items' names: 4 words (ldm) */
+    textIds[1] = (int32)DATA_AT_00127C10[1];
+    textIds[2] = (int32)DATA_AT_00127C10[2];
+    textIds[3] = (int32)DATA_AT_00127C1C[0];
+    numbers[0] = (int32)DATA_AT_00127C20[0];   /* their prices */
+    numbers[1] = (int32)DATA_AT_00127C20[1];
+    numbers[2] = (int32)DATA_AT_00127C20[2];
+    numbers[3] = (int32)DATA_AT_00127C20[3];
+    selectEvents[0] = (int32)DATA_AT_00127C30[0];   /* their events (0x29 - 0x2c) */
+    selectEvents[1] = (int32)DATA_AT_00127C30[1];
+    selectEvents[2] = (int32)DATA_AT_00127C30[2];
+    selectEvents[3] = (int32)DATA_AT_00127C30[3];
+    previous = (UIElement *)0x0;
+    for (i = 0; i < 4; i++) {
+      item = menu_item_create((UIElement *)0x0,itemX,y,itemWidth,0,(int32 *)stack,MENU_ITEM_ROW,
+                              selectEvents[i],1);
+      text_line_set_text_id(item->label,textIds[i]);
+      ((UIElement *)item->label)->rect->x = (int16)(((UIElement *)item->label)->rect->x + inset);
+      line = text_line_create((TextLine *)0x0,itemX,y,itemWidth - inset,0,(int32 *)stack,0,0x22);
+      wide = integer_to_wide((int32)stack,numbers[i]);
+      text_line_set_text(line,wide);
+      (*g_pHelperFuncs->free)(wide);
+      ui_element_add_child(item,(UIElement *)line,0);
+      ui_element_add_child(panel,item,0);
+      y = y + line->height;
+      item->rect->dy = (int16)line->height;
+      if (i == 0)
+        ui_element_set_focus(item,screen);
       else {
-        if (0x6c < param_2) {
-          switch(param_2) {
-          case 0x6d:
-            goto LAB_00104dac;
-          case 0x6e:
-            break;
-          case 0x6f:
-            break;
-          case 0x70:
-            break;
-          case 0x71:
-                    /* 0x101ea0 ldr r0,[r4] / 0x101ea4 bl app_restart_timer: a switch case that only sets
-                       r0; r1-r3 are whatever the switch dispatch left. app_restart_timer only reads
-                       param_1 (Ghidra's prototype had 4 parameters: param_2/param_3 were never read,
-                       param_4 only went on as a fifth (stack) argument to the call through its
-                       vtable slot +0x30, which already gets its arguments in r0-r3). */
-            app_restart_timer((KHApp *)*param_1);
-            uVar10 = 0xe;
-            goto LAB_00104360;
-          case 0x72:
-            goto LAB_00104380;
-          default:
-            return 0;
-          }
-LAB_00104fa4:
-          iVar9 = (int)screen_create((Screen *)0x0,(ScreenStack *)param_1,0);
-          *(undefined4 *)(iVar9 + 0x3c) = 2;
-          uVar10 = menu_item_create((UIElement *)0x0,0,0,(int)*(short *)(param_1[5] + 4),
-                                    (int)*(short *)(param_1[5] + 6),param_1,0xc,0,1);
-          pvVar16 = helper_malloc(0x20);
-          if (param_2 == 0x6f) {
-            /* Ghidra had dropped the last argument; restored from the disassembly (stored on the
-               stack before the branch, 0x0010500c) */
-            (*g_pHelperFuncs->sprintf)
-                      (pvVar16,(int32)STRING_PERCENT_S_PERCENT_S_PERCENT_S_00127D44,(int32)STRING_RO,
-                       *(undefined4 *)(*param_1 + 200),(int32)STRING_SPLASH_DOT_PNG);
-          }
-          else {
-            (*g_pHelperFuncs->sprintf)
-                      (pvVar16,(int32)STRING_PERCENT_S_PERCENT_S_PERCENT_S_00127D44,(int32)STRING_RO,
-                       *(undefined4 *)(*param_1 + 0xc4),(int32)STRING_SPLASH_DOT_PNG);
-          }
-          ui_element_load_image((UIElement *)uVar10,(const char *)pvVar16);
-          helper_free(pvVar16);
-          ui_element_add_child(iVar9,uVar10,0);
-          if (param_2 != 0x6f) {
-            if (param_2 == 0x7f) {
-              uVar24 = 0x81;
-              uVar23 = TEXT_DOWNLOAD;
-              goto LAB_001024bc;
-            }
-                    /* 0x1050e0 bl app_context_set_music: the function only uses r0/r1 (Ghidra's prototype
-                       had 4 parameters: it never reads param_3, and only copies param_4 into a
-                       stack local that is never read: a register spill). r2 here is still the word
-                       loaded at 0x10508c for the 0x6f branch (screen_set_soft_key at 0x1050a4); r3 is
-                       whatever ui_element_add_child left in it. */
-            app_context_set_music(((KHApp *)*param_1)->context,MUSIC_LEVEL);
-            screen_set_soft_key((Screen *)iVar9,2,0,0);
-            if (param_2 != 0x70) {
-              screen_set_soft_key((Screen *)iVar9,1,uVar14,0x71);
-              *(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x514) =
-                   *(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x518);
-              *(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x524) =
-                   *(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x528);
-              progress_clear_states(((KHApp *)*param_1)->progress);
-              progress_set_status(((KHApp *)*param_1)->progress,STRING_OUT_OF_MAGIC_00127D78,0);
-                    /* 0x105180 bl progress_save: only r0 (object) and r1 (file name) are set.
-                       Ghidra's param_3/param_4 are register spills: param_4 goes into local_24,
-                       which is set to 0 before it is read, and param_3 is passed only as an
-                       extra fifth argument to the four-parameter save_write_float. r2/r3 are
-                       leftovers from progress_set_status. */
-              progress_save((Progress *)*(undefined4 *)(*param_1 + 0xa8),
-                            (const char *)STRING_REPLAYGAME_DOT_DAT);
-              goto LAB_0010423c;
-            }
-            uVar10 = 0x74;
-            goto LAB_00105108;
-          }
-          screen_set_soft_key((Screen *)iVar9,1,TEXT_DOWNLOAD,100);
-          uVar10 = 0x72;
-          uVar14 = TEXT_END;
-          goto LAB_001050b0;
-        }
-        if (param_2 == 0x5a) {
-          iVar9 = (int)screen_create((Screen *)0x0,(ScreenStack *)param_1,0);
-          iVar7 = (int32)DATA_AT_00127ADC;
-          *(undefined4 *)(iVar9 + 0x3c) = 1;
-                    /* 0x101df0 bl memcpy_word_aligned (0x0010021c): only r0-r2 are set; Ghidra's
-                       param_4 was the r3 it uses as a scratch register for the copy, not an input. */
-          memcpy_word_aligned(local_74 + 0xb,iVar7,0x14);
-                    /* 0x101e04 bl memcpy_word_aligned: same as the copy above, only r0-r2 are set */
-          memcpy_word_aligned(local_74 + 6,(int32)DATA_AT_00127AF0,0x14);
-          uVar10 = screen_stack_scale((ScreenStack *)param_1,0x208,2).low;
-          uVar11 = screen_stack_scale((ScreenStack *)param_1,400,1).low;
-          uVar13 = screen_stack_scale((ScreenStack *)param_1,0x208,2).low;
-          uVar14 = screen_stack_scale((ScreenStack *)param_1,0x5a,1).low;
-          local_dc[2] = screen_stack_scale((ScreenStack *)param_1,0x1e,1).low;
-          local_dc[3] = 1;
-          local_dc[0] = uVar13;
-          local_dc[1] = uVar14;
-                    /* 0x101e98 bl menu_add_buttons, 13 arguments: r0-r3 = param_1, iVar9, 5,
-                       sp+0xa8 (local_74 + 0xb); on the stack: [sp] = sp+0x94 (local_74 + 6),
-                       stmib sp,{r0,r1,r6,r7,r8,r9} puts 0, 5, uVar10, uVar11, uVar13, uVar14 at
-                       [sp+4..sp+0x18], then [sp+0x1c] = the last screen_stack_scale result and
-                       [sp+0x20] = 1. Ghidra kept the last four as stores into local_dc[0..3]
-                       (sp+0x14..sp+0x20, the outgoing argument area) instead of passing them. */
-          menu_add_buttons((ScreenStack *)param_1,(Screen *)iVar9,5,local_74 + 0xb,local_74 + 6,
-                           (const int32 *)0x0,5,uVar10,uVar11,local_dc[0],local_dc[1],local_dc[2],
-                           local_dc[3]);
-          goto LAB_0010423c;
-        }
-        if (param_2 < 0x5b) {
-          if (param_2 != 0x46) {
-            if (param_2 != 0x48) {
-              if (param_2 != 0x56) {
-                return 0;
-              }
-              goto LAB_00102874;
-            }
-            iVar7 = 0;
-            do {
-              uVar10 = screen_stack_top(param_1);
-              key_picker_restore_original(ui_element_find_child(uVar10,iVar7 + 400));
-              iVar7 = iVar7 + 1;
-            } while (iVar7 < 7);
-          }
-          iVar7 = screen_stack_top(param_1);
-                    /* 0x103844 bl key_picker_unbind_duplicates: only r0/r1 are inputs (Ghidra's prototype
-                       had 4 parameters: param_3 was never read, and param_4 only went on as a fifth
-                       (stack) argument to a call that already gets its four arguments in r0-r3). */
-          key_picker_unbind_duplicates((ScreenStack *)param_1,*(int32 *)(*(int *)(iVar7 + 0x30) + 0x48));
-          iVar7 = screen_stack_all_keys_bound((ScreenStack *)param_1);
-          if (iVar7 == 0) {
-            return local_34;
-          }
-LAB_00103858:
-          screen_stack_close_top(param_1,1);
-          helper_free(((ScreenStack *)param_1)->keyOptions);
-          ((ScreenStack *)param_1)->keyOptions = (KeyOption *)0x0;
-          return local_34;
-        }
-        if (param_2 == 100) goto LAB_00104a24;
-        if (param_2 != 0x6a && param_2 != 0x6b) {
-          return 0;
-        }
-        pvVar16 = helper_malloc(0x20);
-                    /* helper[8] int sprintf(char *dst, const char *fmt, ...)  (AEEHelperFuncs
-                       +0x20, via *(base-4)) */
-        (*g_pHelperFuncs->sprintf)
-                  (pvVar16,(int32)STRING_PERCENT_S_PERCENT_S_PERCENT_S_00127D44,(int32)STRING_RO,
-                   *(undefined4 *)(*param_1 + 0xc4),(int32)STRING_JTEXT_DOT_M3G);
-                    /* 0x101cf8 bl m3g_load_last_object: only r0/r1 are inputs (Ghidra's prototype had 4
-                       parameters: param_3 was never read, and param_4 only went into local_10,
-                       which the call through vtable slot +0x10 (with &local_10) overwrites before
-                       it is read: a stack slot spilled from r3, not an argument). */
-        piVar4 = (int *)m3g_load_last_object((AppContext *)((KHApp *)*param_1)->context,
-                                             (const char *)pvVar16);
-        helper_free(pvVar16);
-        if (piVar4 != (int *)0x0) {
-          game_pause(*param_1);
-          iVar9 = (int)screen_create((Screen *)0x0,(ScreenStack *)param_1,0);
-          uVar10 = menu_item_create((UIElement *)0x0,0,0,(int)*(short *)(param_1[5] + 4),
-                                    (int)*(short *)(param_1[5] + 6),param_1,0xc,0,1);
-          ui_element_add_child(iVar9,uVar10,0);
-          uVar10 = menu_item_create((UIElement *)0x0,0,0,0x1e,0x33,param_1,0xc,0,1);
-          ui_element_load_image((UIElement *)uVar10,STRING_JIMINY_ICON_DOT_PNG);
-          ui_element_add_child(iVar9,uVar10,0);
-          local_38 = (void *)0x0;
-          user_parameter_get_text((int32)((KHApp *)*param_1)->context,(ISwerveObject *)piVar4,
-                                  WORD_HEXADECIMAL_0AE069A1,(char **)&local_38);
-          (*((ISwerveObject *)piVar4)->pvt->Release)((ISwerveObject *)piVar4);
-          if (local_38 != (void *)0x0) {
-            iVar19 = text_style_create(0,6);
-            *(undefined4 *)(iVar19 + 4) = 0x24;
-            uVar10 = screen_stack_scale((ScreenStack *)param_1,600,1).low;
-            uVar11 = screen_stack_scale((ScreenStack *)param_1,800,2).low;
-            uVar13 = screen_stack_scale((ScreenStack *)param_1,200,1).low;
-            uVar10 = text_box_create(0,0x19,uVar13,uVar11,uVar10,param_1,iVar19);
-            string_to_wide((int32)((KHApp *)*param_1)->context,(char **)&local_38,(AECHAR **)&local_3c);
-            text_box_set_text(uVar10,local_3c,0);
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-            (*g_pHelperFuncs->free)(local_38);
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-            (*g_pHelperFuncs->free)(local_3c);
-            ui_element_add_child(iVar9,uVar10,800);
-          }
-          uVar10 = 0x6c;
-          goto LAB_00105108;
-        }
-        if (param_2 == 0x6b) goto LAB_00101f10;
+        ui_element_set_key_target(item,AVK_UP,previous);
+        ui_element_set_key_target(previous,AVK_DOWN,item);
       }
-      uVar10 = 0x6e;
-      goto LAB_00104de4;
+      previous = item;
     }
-    switch(param_2) {
-    case 0x74:
-      uVar10 = 0xf;
-      goto LAB_00104360;
-    case 0x75:
-      game_pause(*param_1);
-      iVar9 = *(int *)(*param_1 + 0xa8);
-      if ((((Progress *)iVar9)->summaryPending == 0) && (*(int *)(*param_1 + 200) != 0)) {
-        ((Progress *)iVar9)->summaryPending = 1;
-        progress_save((Progress *)*(undefined4 *)(*param_1 + 0xa8),
-                      (const char *)STRING_SAVEGAME_DOT_DAT_00127CF4);
-      }
-      ((KHApp *)*param_1)->progress->summaryPending = 0;
-      uVar10 = (int32)screen_create((Screen *)0x0,(ScreenStack *)param_1,1);
-      screen_add_heading((ScreenStack *)param_1,(UIElement *)uVar10,0,uVar3,TEXT_GAME_AUTOSAVED);
-      if ((*(int *)(*param_1 + 200) == 0) ||
-         (iVar7 = (*g_pHelperFuncs->strlen)(*(undefined4 *)(*param_1 + 200)), iVar7 == 0)) {
-        ((KHApp *)*param_1)->progress->summaryPending = 1;
-        progress_save((Progress *)*(undefined4 *)(*param_1 + 0xa8),
-                      (const char *)STRING_SAVEGAME_DOT_DAT_00127CF4);
-        uVar24 = 6;
-        uVar23 = uVar15;
-      }
-      else {
-        uVar24 = 0x76;
-        uVar23 = uVar14;
-      }
-      screen_set_soft_key((Screen *)uVar10,1,uVar23,uVar24);
-      screen_set_soft_key((Screen *)uVar10,2,uVar2,0x3f);
-      local_38 = (void *)progress_score(*(undefined4 *)(*param_1 + 0xa8));
-      memset(local_74 + 9,0x18);
-      local_74[9] = *(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x52c);
-      local_74[10] = *(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x530);
-      local_74[0xb] = *(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x534);
-      local_44 = *(void **)(*(int *)(*param_1 + 0xa8) + 0x538);
-      local_40 = *(void **)(*(int *)(*param_1 + 0xa8) + 0x58c);
-      local_3c = local_38;
-      uVar11 = screen_stack_scale((ScreenStack *)param_1,0x96,2).low;
-      uVar13 = screen_stack_scale((ScreenStack *)param_1,700,2).low;
-      iVar7 = screen_stack_scale((ScreenStack *)param_1,0xfa,1).low;
-      memcpy_word_aligned(local_74 + 3,(int32)DATA_AT_00127B04,0x18);
-      memcpy_word_aligned(local_a8 + 10,(int32)DATA_AT_00127B1C,0x18);
-      iVar9 = 0;
-      do {
-        iVar19 = (int)text_line_create(0,uVar11,iVar7,uVar13,0,param_1,local_74[iVar9 + 3],0x24);
-        *(int *)(iVar19 + 0x10) = local_a8[iVar9 + 10];
-        ui_element_add_child(uVar10,iVar19,0);
-        iVar19 = (int)text_line_create(0,uVar11,iVar7,uVar13,0,param_1,0,0x22);
-        pvVar16 = helper_malloc(0x40);
-        local_a8[9] = (int)integer_to_wide((int32)param_1,local_74[iVar9 + 9]);
-                    /* helper[10] AECHAR * wstrcat(AECHAR *dst, const AECHAR *src)  (AEEHelperFuncs
-                       +0x28, via *(base-4)) */
-        (*g_pHelperFuncs->wstrcat)(pvVar16,local_a8[9]);
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-        (*g_pHelperFuncs->free)(local_a8[9]);
-        text_line_set_text(iVar19,pvVar16);
-        helper_free(pvVar16);
-        *(int *)(iVar19 + 0x10) = local_a8[iVar9 + 10];
-        ui_element_add_child(uVar10,iVar19,0);
-        iVar17 = screen_stack_scale((ScreenStack *)param_1,10,1).low;
-        iVar7 = iVar17 + *(int *)(iVar19 + 0x34) + iVar7;
-        iVar19 = ui_element_create(0,uVar11,iVar7,uVar13,1,param_1);
-        *(undefined1 *)(iVar19 + 0x1c) = 1;
-        ui_element_add_child(uVar10,iVar19,0);
-        iVar17 = screen_stack_scale((ScreenStack *)param_1,10,1).low;
-        iVar9 = iVar9 + 1;
-        iVar7 = iVar17 + *(short *)(*(int *)(iVar19 + 8) + 6) + iVar7;
-      } while (iVar9 < 6);
-      screen_stack_open(param_1,uVar10);
-      records_save((Progress *)*(undefined4 *)(*param_1 + 0xa8));
-                    /* helper[4] int strcmp(const char *a, const char *b)  (AEEHelperFuncs +0x10,
-                       via *(base-4)) */
-      iVar7 = (*g_pHelperFuncs->strcmp)
-                        (*(undefined4 *)(*param_1 + 0xc4),(int32)STRING_TRAINING_00127D10);
-      if (iVar7 == 0) {
-        return local_34;
-      }
-      local_a8[9] = 0;
-      progress_find_record(((KHApp *)*param_1)->progress,((KHApp *)*param_1)->pBufc4,
-                           (int32 *)(local_a8 + 9),(int32 *)(local_a8 + 8));
-      if ((int)local_38 <= local_a8[9]) {
-        return local_34;
-      }
-      progress_set_record(((KHApp *)*param_1)->progress,((KHApp *)*param_1)->pBufc4,(int32)local_38,-1);
-      uVar10 = 0x7c;
-      goto LAB_00104de4;
-    case 0x76:
-      iVar9 = progress_file_exists((Progress *)*(undefined4 *)(*param_1 + 0xa8),
-                                   (const char *)*(undefined4 *)(*param_1 + 200),1);
-      if (iVar9 == 0) {
-        uVar10 = 0x6f;
-        goto LAB_00104de4;
-      }
-      iVar9 = *param_1;
-      string_replace(((KHApp *)iVar9)->context,((KHApp *)iVar9)->pBufc8,&((KHApp *)iVar9)->pBufc4);
-      (*g_pHelperFuncs->free)(*(undefined4 *)(*param_1 + 200));
-      *(undefined4 *)(*param_1 + 200) = 0;
-      iVar7 = WORD_HEXADECIMAL_000253E4;
-      ((KHApp *)*param_1)->progress->levelLoaded = 0;
-      progress_save((Progress *)*(undefined4 *)(*param_1 + 0xa8),
-                    (const char *)STRING_SAVEGAME_DOT_DAT_00127CF4);
-      goto LAB_00102910;
-    case 0x77:
-      return 0;
-    case 0x78:
-      return 0;
-    case 0x79:
-      return 0;
-    case 0x7a:
-      return 0;
-    case 0x7b:
-      return 0;
-    case 0x7c:
-      iVar9 = (int)screen_create((Screen *)0x0,(ScreenStack *)param_1,1);
-      screen_add_heading((ScreenStack *)param_1,(UIElement *)iVar9,0,TEXT_HIGH_SCORE,TEXT_NEW_HIGH_SCORE);
-      screen_set_soft_key((Screen *)iVar9,1,TEXT_YES,0x7d);
-      uVar10 = 0xffffffff;
-      uVar14 = TEXT_NO;
-LAB_001050b0:
-      uVar11 = 2;
-      break;
-    case 0x7d:
-      iVar9 = screen_stack_top(param_1);
-      iVar7 = text_style_create(0,6);
-      *(undefined4 *)(iVar7 + 4) = 0x21;
-      uVar10 = screen_stack_scale((ScreenStack *)param_1,700,1).low;
-      uVar10 = text_box_create(0,0,uVar10,(int)*(short *)(*(int *)(iVar9 + 8) + 4),
-                            (int)*(short *)(*(int *)(iVar9 + 8) + 6),param_1,iVar7);
-      text_box_set_text_id((TextBox *)uVar10,(int32)TEXT_SENDING);
-      ui_element_add_child(iVar9,uVar10,500);
-      screen_set_soft_key((Screen *)iVar9,1,0,0);
-      screen_set_soft_key((Screen *)iVar9,2,TEXT_CANCEL,0x56);
-      if (((ScreenStack *)param_1)->webRequest != (WebRequest *)0x0) {
-        web_request_destroy(((ScreenStack *)param_1)->webRequest,1);
-      }
-      iVar7 = (int)web_request_create((WebRequest *)0x0,(int32)param_1,
-                                      (WebRequestListener)screen_stack_on_web_event);
-      ((ScreenStack *)param_1)->webRequest = (WebRequest *)iVar7;
-      uVar10 = progress_score(*(undefined4 *)(*param_1 + 0xa8));
-      progress_add_play_time((Progress *)*(undefined4 *)(*param_1 + 0xa8));
-      iVar7 = *(int *)(*param_1 + 0xa8);
-      web_request_post_rank(((ScreenStack *)param_1)->webRequest,2,((Progress *)iVar7)->userId,uVar10,
-                            *(undefined4 *)(*param_1 + 0xc4),((Progress *)iVar7)->playTime,
-                            ((Progress *)iVar7)->launchCount,0);
-      goto LAB_00104dcc;
-    case 0x7e:
-      iVar9 = (int)screen_create((Screen *)0x0,(ScreenStack *)param_1,1);
-      screen_add_heading((ScreenStack *)param_1,(UIElement *)iVar9,0,uVar3,TEXT_GAME_AUTOSAVED);
-      if ((*(int *)(*param_1 + 200) == 0) ||
-         (iVar7 = (*g_pHelperFuncs->strlen)(*(undefined4 *)(*param_1 + 200)), iVar7 == 0)) {
-        ((KHApp *)*param_1)->progress->summaryPending = 1;
-        progress_save((Progress *)*(undefined4 *)(*param_1 + 0xa8),
-                      (const char *)STRING_SAVEGAME_DOT_DAT_00127CF4);
-        uVar24 = 6;
-        uVar23 = uVar15;
-      }
-      else {
-        uVar24 = 0x76;
-        uVar23 = uVar14;
-      }
-      screen_set_soft_key((Screen *)iVar9,1,uVar23,uVar24);
-      screen_set_soft_key((Screen *)iVar9,2,uVar2,0x3f);
-      local_38 = (void *)0x0;
-      local_3c = (void *)0x0;
-      progress_find_record(((KHApp *)*param_1)->progress,((KHApp *)*param_1)->pBufc4,
-                           (int32 *)&local_38,(int32 *)&local_3c);
-      memset(local_74 + 7,0x1c);
-      local_74[7] = *(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x52c);
-      local_74[8] = *(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x530);
-      local_74[9] = *(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x534);
-      local_74[10] = *(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x538);
-      local_74[0xb] = *(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x58c);
-      local_44 = local_38;
-      local_40 = local_3c;
-      uVar10 = screen_stack_scale((ScreenStack *)param_1,0x96,2).low;
-      uVar11 = screen_stack_scale((ScreenStack *)param_1,700,2).low;
-      iVar7 = screen_stack_scale((ScreenStack *)param_1,0xfa,1).low;
-      memcpy_word_aligned(local_74,(int32)DATA_AT_00127B34,0x1c);
-      memcpy_word_aligned(local_a8 + 6,(int32)DATA_AT_00127B50,0x1c);
-      iVar19 = 0;
-      do {
-        iVar17 = (int)text_line_create(0,uVar10,iVar7,uVar11,0,param_1,local_74[iVar19],0x24);
-        *(int *)(iVar17 + 0x10) = local_a8[iVar19 + 6];
-        ui_element_add_child(iVar9,iVar17,0);
-        iVar17 = (int)text_line_create(0,uVar10,iVar7,uVar11,0,param_1,0,0x22);
-        pvVar16 = helper_malloc(0x40);
-        local_a8[5] = (int)integer_to_wide((int32)param_1,local_74[iVar19 + 7]);
-                    /* helper[10] AECHAR * wstrcat(AECHAR *dst, const AECHAR *src)  (AEEHelperFuncs
-                       +0x28, via *(base-4)) */
-        (*g_pHelperFuncs->wstrcat)(pvVar16,local_a8[5]);
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-        (*g_pHelperFuncs->free)(local_a8[5]);
-        text_line_set_text(iVar17,pvVar16);
-        helper_free(pvVar16);
-        *(int *)(iVar17 + 0x10) = local_a8[iVar19 + 6];
-        ui_element_add_child(iVar9,iVar17,0);
-        iVar8 = screen_stack_scale((ScreenStack *)param_1,10,1).low;
-        iVar7 = iVar8 + *(int *)(iVar17 + 0x34) + iVar7;
-        iVar17 = ui_element_create(0,uVar10,iVar7,uVar11,1,param_1);
-        *(undefined1 *)(iVar17 + 0x1c) = 1;
-        *(undefined4 *)(iVar17 + 0x10) = 0xff000000;
-        ui_element_add_child(iVar9,iVar17,0);
-        iVar8 = screen_stack_scale((ScreenStack *)param_1,10,1).low;
-        iVar19 = iVar19 + 1;
-        iVar7 = iVar8 + *(short *)(*(int *)(iVar17 + 8) + 6) + iVar7;
-      } while (iVar19 < 7);
-      goto LAB_0010423c;
-    case 0x7f:
-      goto LAB_00104fa4;
-    case 0x80:
-      screen_stack_close_top(param_1,1);
-      uVar10 = screen_stack_top(param_1);
-      uVar13 = 7;
-      uVar11 = 1;
-      goto LAB_001043c4;
-    case 0x81:
-LAB_00104a24:
-      iVar9 = screen_stack_top(param_1);
-      screen_set_soft_key((Screen *)iVar9,2,TEXT_CANCEL,0x73);
-      screen_set_soft_key((Screen *)iVar9,1,0,0);
-      uVar10 = screen_stack_scale((ScreenStack *)param_1,100,1).low;
-      iVar19 = screen_stack_scale((ScreenStack *)param_1,100,2).low;
-      sVar1 = *(short *)(*(int *)(iVar9 + 8) + 4);
-      uVar11 = screen_stack_scale((ScreenStack *)param_1,INTEGER_790,1).low;
-      uVar13 = screen_stack_scale((ScreenStack *)param_1,100,2).low;
-      uVar10 = menu_item_create((UIElement *)0x0,uVar13,uVar11,(int)sVar1 + iVar19 * -2,uVar10,param_1,
-                                0xb,0,1);
-      ui_element_add_child(iVar9,uVar10,700);
-      iVar19 = text_style_create(0,6);
-      *(undefined4 *)(iVar19 + 4) = 0x21;
-      uVar10 = screen_stack_scale((ScreenStack *)param_1,800,1).low;
-      uVar10 = text_box_create(0,0,uVar10,(int)*(short *)(*(int *)(iVar9 + 8) + 4),
-                            (int)*(short *)(*(int *)(iVar9 + 8) + 6),param_1,iVar19);
-      text_box_set_text_id((TextBox *)uVar10,(int32)TEXT_DOWNLOADING);
-      ui_element_add_child(iVar9,uVar10,500);
-      if (((ScreenStack *)param_1)->savedLevelName != (char *)0x0) {
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-        (*g_pHelperFuncs->free)(((ScreenStack *)param_1)->savedLevelName);
-        ((ScreenStack *)param_1)->savedLevelName = (char *)0x0;
-      }
-      string_replace(((KHApp *)*param_1)->context,((KHApp *)*param_1)->pBufc4,
-                     &((ScreenStack *)param_1)->savedLevelName);
-      iVar9 = *param_1;
-      string_replace(((KHApp *)iVar9)->context,((KHApp *)iVar9)->pBufc8,&((KHApp *)iVar9)->pBufc4);
-      if (*(int *)(*param_1 + 200) != 0) {
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-        (*g_pHelperFuncs->free)(*(undefined4 *)(*param_1 + 200));
-        *(undefined4 *)(*param_1 + 200) = 0;
-      }
-      if (param_2 == 100) {
-        ((ScreenStack *)param_1)->field_60 = 0;
-      }
-      else {
-        ((ScreenStack *)param_1)->field_60 = 1;
-      }
-      if (((ScreenStack *)param_1)->webRequest != (WebRequest *)0x0) {
-        web_request_destroy(((ScreenStack *)param_1)->webRequest,1);
-      }
-      iVar7 = (int)web_request_create((WebRequest *)0x0,(int32)param_1,
-                                      (WebRequestListener)screen_stack_on_web_event);
-      ((ScreenStack *)param_1)->webRequest = (WebRequest *)iVar7;
-      progress_add_play_time((Progress *)*(undefined4 *)(*param_1 + 0xa8));
-      iVar7 = *(int *)(*param_1 + 0xa8);
-      web_request_download(((ScreenStack *)param_1)->webRequest,*(undefined4 *)(*param_1 + 0xc4),0,
-                           ((Progress *)iVar7)->userId,((Progress *)iVar7)->playTime);
-      return local_34;
-    case 0x82:
-      iVar9 = screen_stack_top(param_1);
-      iVar19 = text_style_create(0,6);
-      *(undefined4 *)(iVar19 + 4) = 0x21;
-      uVar10 = screen_stack_scale((ScreenStack *)param_1,700,1).low;
-      uVar10 = text_box_create(0,0,uVar10,(int)*(short *)(*(int *)(iVar9 + 8) + 4),
-                            (int)*(short *)(*(int *)(iVar9 + 8) + 6),param_1,iVar19);
-      text_box_set_text_id((TextBox *)uVar10,(int32)TEXT_DOWNLOADING);
-      ui_element_add_child(iVar9,uVar10,500);
-      pvVar16 = helper_malloc(0x100);
-      pvVar5 = helper_malloc(0x80);
-      iVar17 = 0;
-      iVar19 = 0;
-      do {
-        iVar8 = *(int *)(*(int *)(*param_1 + 0xa8) + iVar19 * 4 + 0x5f0);
-        if ((iVar8 != 0) &&
-           (iVar8 = (*g_pHelperFuncs->strcmp)(iVar8,(int32)DATA_AT_00127D2C),
-           iVar8 != 0)) {
-          if (iVar17 != 0) {
-            (*g_pHelperFuncs->strcat)(pvVar16,(int32)DATA_AT_00127D30);
-            (*g_pHelperFuncs->strcat)(pvVar5,(int32)DATA_AT_00127D30);
-          }
-          (*g_pHelperFuncs->strcat)
-                    (pvVar16,*(undefined4 *)(*(int *)(*param_1 + 0xa8) + iVar19 * 4 + 0x5f0));
-          local_38 = (void *)0x0;
-          local_3c = (void *)0x0;
-          progress_find_record(((KHApp *)*param_1)->progress,
-                               ((KHApp *)*param_1)->progress->recordNames[iVar19],(int32 *)&local_38,
-                               (int32 *)&local_3c);
-          p_01 = helper_malloc(0x40);
-          (*g_pHelperFuncs->sprintf)(p_01,(int32)STRING_PERCENT_D,local_38);
-          (*g_pHelperFuncs->strcat)(pvVar5,p_01);
-          helper_free(p_01);
-          iVar17 = iVar17 + 1;
-        }
-        iVar19 = iVar19 + 1;
-      } while (iVar19 < 0x19);
-      screen_set_soft_key((Screen *)iVar9,1,0,0);
-      screen_set_soft_key((Screen *)iVar9,2,TEXT_CANCEL,0x56);
-      if (((ScreenStack *)param_1)->webRequest != (WebRequest *)0x0) {
-        web_request_destroy(((ScreenStack *)param_1)->webRequest,1);
-      }
-      iVar7 = (int)web_request_create((WebRequest *)0x0,(int32)param_1,
-                                      (WebRequestListener)screen_stack_on_web_event);
-      ((ScreenStack *)param_1)->webRequest = (WebRequest *)iVar7;
-      progress_add_play_time((Progress *)*(undefined4 *)(*param_1 + 0xa8));
-      iVar7 = *(int *)(*param_1 + 0xa8);
-      web_request_post_rank_ex(((ScreenStack *)param_1)->webRequest,((Progress *)iVar7)->userId,pvVar16,
-                               pvVar5,((Progress *)iVar7)->playTime,((Progress *)iVar7)->launchCount);
-      helper_free(pvVar16);
-      helper_free(pvVar5);
-LAB_00104dcc:
-      ui_element_draw((UIElement *)iVar9);
-      return local_34;
-    case 0x83:
-LAB_00101fa8:
-      iVar9 = (int)screen_create((Screen *)0x0,(ScreenStack *)param_1,1);
-      *(undefined4 *)(iVar9 + 0x3c) = 3;
-      screen_add_heading((ScreenStack *)param_1,(UIElement *)iVar9,0,TEXT_HIGH_SCORES,TEXT_SCORE_FORMULA);
-      uVar10 = screen_stack_scale((ScreenStack *)param_1,0xfa,1).low;
-      uVar11 = screen_stack_scale((ScreenStack *)param_1,0x32,2).low;
-      uVar10 = (int)text_line_create(0,uVar11,uVar10,0,0,param_1,TEXT_LEVEL,0x24);
-      ui_element_add_child(iVar9,uVar10,0);
-      uVar10 = screen_stack_scale((ScreenStack *)param_1,0xfa,1).low;
-      uVar10 = (int)text_line_create(0,0,uVar10,(int)*(short *)(*(int *)(iVar9 + 8) + 4),0,param_1,
-                            TEXT_SCORE,0x21);
-      ui_element_add_child(iVar9,uVar10,0);
-      uVar10 = screen_stack_scale((ScreenStack *)param_1,0xfa,1).low;
-      uVar11 = screen_stack_scale((ScreenStack *)param_1,0x3b6,2).low;
-      uVar10 = (int)text_line_create(0,uVar11,uVar10,0,0,param_1,TEXT_RANK,0x22);
-      ui_element_add_child(iVar9,uVar10,0);
-      iVar19 = 1;
-      iVar7 = 0x18;
-      do {
-        iVar17 = *(int *)(*(int *)(*param_1 + 0xa8) + iVar7 * 4 + 0x5f0);
-                    /* helper[4] int strcmp(const char *a, const char *b)  (AEEHelperFuncs +0x10,
-                       via *(base-4)) */
-        if ((iVar17 != 0) &&
-           (iVar17 = (*g_pHelperFuncs->strcmp)
-                               (iVar17,(int32)DATA_AT_00127D2C), iVar17 != 0)) {
-          local_2c = iVar19 * 100 + 0xfa;
-          local_28 = local_2c;
-          uVar10 = screen_stack_scale((ScreenStack *)param_1,local_2c,1).low;
-          uVar11 = screen_stack_scale((ScreenStack *)param_1,0x32,2).low;
-          iVar17 = (int)text_line_create(0,uVar11,uVar10,0,0,param_1,0,0x24);
-          p = helper_malloc(0x80);
-                    /* helper[16] AECHAR * strtowstr(const char *src, AECHAR *dst, int nDstBytes)
-                       (AEEHelperFuncs +0x40, via *(base-4)) */
-          (*g_pHelperFuncs->strtowstr)
-                    (*(undefined4 *)(*(int *)(*param_1 + 0xa8) + iVar7 * 4 + 0x5f0),p,0x40);
-          p_00 = helper_malloc(4);
-          *p_00 = *p;
-                    /* helper[23] AECHAR * wstrupper(AECHAR *s)  (AEEHelperFuncs +0x5c, via
-                       *(base-4)) */
-          (*g_pHelperFuncs->wstrupper)(p_00);
-          *p = *p_00;
-          helper_free(p_00);
-          text_line_set_text(iVar17,p);
-          helper_free(p);
-          ui_element_add_child(iVar9,iVar17,0);
-          local_38 = (void *)0x0;
-          local_3c = (void *)0x0;
-          progress_find_record(((KHApp *)*param_1)->progress,
-                               ((KHApp *)*param_1)->progress->recordNames[iVar7],(int32 *)&local_38,
-                               (int32 *)&local_3c);
-          uVar10 = screen_stack_scale((ScreenStack *)param_1,local_2c,1).low;
-          local_40 = (void *)(int)text_line_create(0,0,uVar10,(int)*(short *)(*(int *)(iVar9 + 8) + 4),0,
-                                          param_1,0,0x21);
-          pvVar16 = helper_malloc(0x80);
-          pvVar5 = helper_malloc(0x40);
-                    /* helper[8] int sprintf(char *dst, const char *fmt, ...)  (AEEHelperFuncs
-                       +0x20, via *(base-4)) */
-          (*g_pHelperFuncs->sprintf)
-                    (pvVar5,(int32)STRING_PERCENT_D,local_38);
-                    /* helper[16] AECHAR * strtowstr(const char *src, AECHAR *dst, int nDstBytes)
-                       (AEEHelperFuncs +0x40, via *(base-4)) */
-          (*g_pHelperFuncs->strtowstr)(pvVar5,pvVar16,0x40);
-          text_line_set_text(local_40,pvVar16);
-          helper_free(pvVar16);
-          helper_free(pvVar5);
-          ui_element_add_child(iVar9,local_40,0);
-          if (local_3c != (void *)0xffffffff) {
-            uVar10 = screen_stack_scale((ScreenStack *)param_1,local_28,1).low;
-            uVar11 = screen_stack_scale((ScreenStack *)param_1,0x3b6,2).low;
-            local_44 = (void *)(int)text_line_create(0,uVar11,uVar10,0,0,param_1,0,0x22);
-            pvVar16 = helper_malloc(0x80);
-            pvVar5 = helper_malloc(0x40);
-                    /* helper[8] int sprintf(char *dst, const char *fmt, ...)  (AEEHelperFuncs
-                       +0x20, via *(base-4)) */
-            (*g_pHelperFuncs->sprintf)
-                      (pvVar5,(int32)STRING_PERCENT_D,local_3c);
-                    /* helper[16] AECHAR * strtowstr(const char *src, AECHAR *dst, int nDstBytes)
-                       (AEEHelperFuncs +0x40, via *(base-4)) */
-            (*g_pHelperFuncs->strtowstr)(pvVar5,pvVar16,0x40);
-            text_line_set_text(local_44,pvVar16);
-            helper_free(pvVar16);
-            helper_free(pvVar5);
-            ui_element_add_child(iVar9,local_44,0);
-          }
-          iVar17 = ui_element_create(0,0,(int)*(short *)(*(int *)(iVar17 + 8) + 2) +
-                                    *(int *)(iVar17 + 0x34) + 2,
-                                (int)*(short *)(*(int *)(iVar9 + 8) + 6),1,param_1);
-          *(undefined1 *)(iVar17 + 0x1c) = 1;
-          *(undefined4 *)(iVar17 + 0x10) = COLOR_PALE_LILAC;
-          ui_element_add_child(iVar9,iVar17,0);
-          iVar19 = iVar19 + 1;
-        }
-        iVar7 = iVar7 + -1;
-      } while (-1 < iVar7);
-      if (param_2 != 0x83) {
-        if (iVar19 == 1) {
-          uVar24 = 0;
-          uVar23 = 0;
-        }
-        else {
-          uVar24 = 0x82;
-          uVar23 = TEXT_UPDATE;
-        }
-LAB_001024bc:
-        screen_set_soft_key((Screen *)iVar9,1,uVar23,uVar24);
-        uVar10 = 0xffffffff;
-        uVar14 = TEXT_BACK;
-        goto LAB_001050b0;
-      }
-      screen_set_soft_key((Screen *)iVar9,2,TEXT_BACK,0xffffffff);
-      uVar10 = 0;
-      uVar14 = 0;
-LAB_00105108:
-      uVar11 = 1;
-      break;
-    case 0x84:
-      screen_stack_close_top(param_1,1);
-      screen_stack_close_top(param_1,1);
-      uVar10 = 4;
-LAB_00104de4:
-      FUN_00101ad8(param_1,uVar10);
-      return local_34;
-    case 0x85:
-      if (*(undefined4 **)(*param_1 + 0xa0) != (undefined4 *)0x0) {
-        **(undefined4 **)(*param_1 + 0xa0) = 1;
-      }
-LAB_00102874:
-      if (((ScreenStack *)param_1)->webRequest != (WebRequest *)0x0) {
-        web_request_destroy(((ScreenStack *)param_1)->webRequest,1);
-      }
-      ((ScreenStack *)param_1)->webRequest = (WebRequest *)0x0;
-LAB_00101db4:
-      screen_stack_close_top(param_1,1);
-      return local_34;
-    case 0x86:
-      return 0;
-    case 0x87:
-      return 0;
-    case 0x88:
-      screen_stack_close_top(param_1,1);
-      iVar9 = (int)screen_create((Screen *)0x0,(ScreenStack *)param_1,1);
-      screen_set_soft_key((Screen *)iVar9,2,TEXT_CANCEL,0x73);
-      screen_set_soft_key((Screen *)iVar9,1,0,0);
-      iVar7 = text_style_create(0,6);
-      *(undefined4 *)(iVar7 + 4) = 9;
-      *(undefined4 *)(iVar7 + 0x18) = COLOR_LIGHT_GREY;
-      uVar10 = screen_stack_scale((ScreenStack *)param_1,600,1).low;
-      uVar11 = screen_stack_scale((ScreenStack *)param_1,800,2).low;
-      uVar13 = screen_stack_scale((ScreenStack *)param_1,200,1).low;
-      uVar14 = screen_stack_scale((ScreenStack *)param_1,100,2).low;
-      iVar7 = text_box_create(0,uVar14,uVar13,uVar11,uVar10,param_1,iVar7);
-      text_box_set_text_id((TextBox *)iVar7,(int32)TEXT_DOWNLOAD_ERROR);
-      uVar10 = 1000;
-      goto LAB_00104da0;
-    default:
-      return 0;
+    rowY = (int32)screen_stack_scale(stack,0x2a8,1).low;   /* the munny */
+    line = text_line_create((TextLine *)0x0,(int32)screen_stack_scale(stack,500,2).low,rowY,0,0,
+                            (int32 *)stack,TEXT_MUNNY,0x21);
+    ui_element_add_child((UIElement *)screen,(UIElement *)line,0);
+    text = (char *)helper_malloc(0x20);
+    (*g_pHelperFuncs->sprintf)(text,STRING_PERCENT_D,stack->app->progress->munny);
+    rowY = (int32)screen_stack_scale(stack,INTEGER_735,1).low;
+    line = text_line_create((TextLine *)0x0,(int32)screen_stack_scale(stack,500,2).low,rowY,0,0,
+                            (int32 *)stack,0,0x21);
+    string_to_wide((int32)stack->app->context,&text,&wide);
+    text_line_set_text(line,wide);
+    helper_free(text);
+    if (wide != (AECHAR *)0x0) {
+      (*g_pHelperFuncs->free)(wide);
+      wide = (AECHAR *)0x0;
     }
-    screen_set_soft_key((Screen *)iVar9,uVar11,uVar14,uVar10);
-    goto LAB_0010423c;
-  }
-  if (param_2 == 0x11) {
-    iVar7 = *(int *)(*param_1 + 0xa8);
-    iVar9 = ((Progress *)iVar7)->musicVolume;
-    if (iVar9 == 0) {
-      ((Progress *)iVar7)->musicVolume = 0x14;
-      pvVar16 = TEXT_MUSIC_LOW;
-    }
-    else if (iVar9 == 0x14) {
-      ((Progress *)iVar7)->musicVolume = 0x28;
-      pvVar16 = TEXT_MUSIC_MEDIUM;
-    }
-    else if (iVar9 == 0x28) {
-      ((Progress *)iVar7)->musicVolume = 0x3c;
-      pvVar16 = TEXT_MUSIC_HIGH;
-    }
-    else if (iVar9 == 0x3c) {
-      ((Progress *)iVar7)->musicVolume = 0;
-      pvVar16 = TEXT_MUSIC_OFF;
-    }
-    uVar10 = screen_stack_top(param_1);
-    iVar7 = ui_element_find_child(uVar10,0xc9);
-    text_line_set_text_id(*(undefined4 *)(iVar7 + 0x30),pvVar16);
-    iVar7 = (int)((KHApp *)*param_1)->context->sounds[0];
-    if (iVar7 != 0) {
-      sound_set_set_volume((SoundSet *)iVar7,((KHApp *)*param_1)->progress->musicVolume);
-    }
-    iVar7 = (int)((KHApp *)*param_1)->context->sounds[1];
-    if (iVar7 == 0) {
-      return local_34;
-    }
-    uVar10 = ((KHApp *)*param_1)->progress->musicVolume;
-LAB_0010489c:
-    sound_set_set_volume((SoundSet *)iVar7,uVar10);
-    return local_34;
-  }
-  if (0x11 < param_2) {
-    if (param_2 == 0x34) {
-      piVar4 = (int *)(*(int *)(*param_1 + 0xa8) + 0x52c);
-      *piVar4 = *piVar4 + -0xf;
-      piVar4 = (int *)(*(int *)(*param_1 + 0xa8) + 0x5b0);
+    ui_element_add_child((UIElement *)screen,(UIElement *)line,0);
+    panel->rect->dy = (int16)(y + gap - panel->rect->y);
+    ui_element_add_child((UIElement *)screen,panel,300);
+    screen_stack_open(stack,(int32 *)screen);
+    break;
+  case 5:   /* GUESS: "Loading" first (app_tick) */
+    stack->app->field_cc = 0x10;
+    break;
+  case 6:   /* end the game: asks first when the top screen has the question box (0x2d), else at once */
+    app_context_stop_music(stack->app->context);
+    top = (Screen *)screen_stack_top(stack);
+    box = (TextBox *)ui_element_find_child((UIElement *)top,0x2d);
+    if (box != (TextBox *)0x0) {
+      text_box_set_text_id(box,TEXT_CONFIRM_END_GAME);
+      screen_set_soft_key(top,2,TEXT_BACK,8);
+      screen_set_soft_key(top,1,TEXT_YES,7);
     }
     else {
-      if (param_2 < 0x35) {
-        if (param_2 != 0x2a) {
-          if (param_2 < 0x2b) {
-            if (param_2 == 0x15) {
-              iVar9 = (int)screen_create((Screen *)0x0,(ScreenStack *)param_1,1);
-              screen_add_heading((ScreenStack *)param_1,(UIElement *)iVar9,0,TEXT_ITEMS,0);
-              screen_set_soft_key((Screen *)iVar9,2,TEXT_BACK,0x1f);
-              memcpy_word_aligned(local_74 + 10,(int32)DATA_AT_00127BA4,0x18);
-              puVar6 = (undefined4 *)progress_find_variable(((KHApp *)*param_1)->progress,STRING_COLLECTABLES);
-              local_74[9] = 0;
-              if (puVar6 != (undefined4 *)0x0) {
-                local_74[9] = *puVar6;
-              }
-              memset(local_74 + 4,0x18);
-              local_74[4] = *(int *)(*(int *)(*param_1 + 0xa8) + 0x52c);
-              local_74[5] = *(int *)(*(int *)(*param_1 + 0xa8) + 0x5ac);
-              local_74[6] = *(int *)(*(int *)(*param_1 + 0xa8) + 0x5b0);
-              local_74[7] = *(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x5b4);
-              local_74[8] = *(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x5b8);
-              memcpy_word_aligned(local_a8 + 0xb,(int32)DATA_AT_00127BBC,0x18);
-              uVar10 = screen_stack_scale((ScreenStack *)param_1,0x96,2).low;
-              iVar19 = screen_stack_scale((ScreenStack *)param_1,0x82,1).low;
-              uVar11 = screen_stack_scale((ScreenStack *)param_1,700,2).low;
-              iVar17 = 0;
-              local_a8[10] = *(int *)(*param_1 + 0xa8);
-              bVar21 = *(int *)(local_a8[10] + 0x5bc) == 0;
-              iVar7 = 0;
-              if (!bVar21) {
-                iVar7 = *(int *)(local_a8[10] + 0x5c0);
-                local_a8[10] = iVar7;
-              }
-              bVar22 = local_a8[10] == 0;
-              if ((bVar21 || bVar22) || iVar7 < 0) {
-                local_a8[10] = 5;
-              }
-              if ((!bVar21 && !bVar22) && iVar7 >= 0) {
-                local_a8[10] = 6;
-              }
-              for (; iVar17 < local_a8[10]; iVar17 = iVar17 + 1) {
-                iVar7 = (int)text_line_create(0,uVar10,iVar19,uVar11,0,param_1,local_74[iVar17 + 10],0x24);
-                *(int *)(iVar7 + 0x10) = local_a8[iVar17 + 0xb];
-                if (iVar17 == 5) {
-                  text_line_set_text(iVar7,*(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x5bc));
-                }
-                ui_element_add_child(iVar9,iVar7,0);
-                iVar7 = (int)text_line_create(0,uVar10,iVar19,uVar11,0,param_1,0,0x22);
-                pvVar16 = helper_malloc(0x40);
-                local_a8[9] = (int)integer_to_wide((int32)param_1,local_74[iVar17 + 4]);
-                    /* helper[10] AECHAR * wstrcat(AECHAR *dst, const AECHAR *src)  (AEEHelperFuncs
-                       +0x28, via *(base-4)) */
-                (*g_pHelperFuncs->wstrcat)(pvVar16,local_a8[9]);
-                if (iVar17 == 5) {
-                  local_a8[8] = screen_stack_get_text(param_1,TEXT_OF);
-                    /* helper[10] AECHAR * wstrcat(AECHAR *dst, const AECHAR *src)  (AEEHelperFuncs
-                       +0x28, via *(base-4)) */
-                  (*g_pHelperFuncs->wstrcat)(pvVar16,local_a8[8]);
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-                  (*g_pHelperFuncs->free)(local_a8[8]);
-                  local_a8[8] = (int)integer_to_wide((int32)param_1,
-                                                     *(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x5c0));
-                    /* helper[10] AECHAR * wstrcat(AECHAR *dst, const AECHAR *src)  (AEEHelperFuncs
-                       +0x28, via *(base-4)) */
-                  (*g_pHelperFuncs->wstrcat)(pvVar16,local_a8[8]);
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-                  (*g_pHelperFuncs->free)(local_a8[8]);
-                }
-                text_line_set_text(iVar7,pvVar16);
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-                (*g_pHelperFuncs->free)(pvVar16);
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-                (*g_pHelperFuncs->free)(local_a8[9]);
-                ui_element_add_child(iVar9,iVar7,0);
-                iVar8 = screen_stack_scale((ScreenStack *)param_1,10,1).low;
-                iVar19 = iVar8 + *(int *)(iVar7 + 0x34) + iVar19;
-                iVar7 = ui_element_create(0,uVar10,iVar19,uVar11,1,param_1);
-                *(undefined1 *)(iVar7 + 0x1c) = 1;
-                *(undefined4 *)(iVar7 + 0x10) = 0xff000000;
-                ui_element_add_child(iVar9,iVar7,0);
-                iVar8 = screen_stack_scale((ScreenStack *)param_1,10,1).low;
-                iVar19 = iVar8 + *(short *)(*(int *)(iVar7 + 8) + 6) + iVar19;
-              }
-              goto LAB_0010423c;
-            }
-            if (param_2 == 0x1f) goto LAB_00103858;
-            if (param_2 != 0x29) {
-              return 0;
-            }
-          }
-          else if (param_2 != 0x2b && param_2 != 0x2c) {
-            if (param_2 != 0x33) {
-              return 0;
-            }
-            piVar4 = (int *)(*(int *)(*param_1 + 0xa8) + 0x52c);
-            *piVar4 = *piVar4 + -10;
-            piVar4 = (int *)(*(int *)(*param_1 + 0xa8) + 0x5ac);
-            goto LAB_001042b8;
-          }
-        }
-        iVar19 = 10;
-        uVar24 = 0x33;
-        if (param_2 == 0x2a) {
-          uVar24 = 0x34;
-          iVar19 = 0xf;
-          uVar11 = TEXT_HI_POTION_HELP;
-        }
-        else if (param_2 == 0x2b) {
-          uVar24 = 0x35;
-          uVar11 = TEXT_ETHER_HELP;
-        }
-        else {
-          uVar11 = TEXT_POTION_HELP;
-          if (param_2 == 0x2c) {
-            iVar19 = 0xf;
-            uVar24 = 0x36;
-            uVar11 = TEXT_ELIXIR_HELP;
-          }
-        }
-        iVar9 = (int)screen_create((Screen *)0x0,(ScreenStack *)param_1,1);
-        screen_add_heading((ScreenStack *)param_1,(UIElement *)iVar9,0,uVar10,0);
-        screen_set_soft_key((Screen *)iVar9,2,TEXT_BACK,0x84);
-        if (iVar19 <= *(int *)(*(int *)(*param_1 + 0xa8) + 0x52c)) {
-          screen_set_soft_key((Screen *)iVar9,1,TEXT_BUY,uVar24);
-        }
-        uVar10 = screen_stack_top(param_1);
-        iVar19 = ui_element_find_child(uVar10,300);
-        psVar18 = *(short **)(iVar19 + 8);
-        iVar19 = text_style_create(0,5);
-        *(undefined4 *)(iVar19 + 4) = 0x24;
-        *(undefined4 *)(iVar19 + 0x18) = COLOR_LIGHT_GREY;
-        uVar10 = text_box_create(0,(int)*psVar18,(int)psVar18[1],(int)psVar18[2],(int)psVar18[3],
-                              param_1,iVar19);
-        text_box_set_text_id((TextBox *)uVar10,(int32)uVar11);
-        ui_element_add_child(iVar9,uVar10,0);
-        uVar10 = screen_stack_scale((ScreenStack *)param_1,0x2a8,1).low;
-        uVar11 = screen_stack_scale((ScreenStack *)param_1,500,2).low;
-        uVar10 = (int)text_line_create(0,uVar11,uVar10,0,0,param_1,TEXT_MUNNY,0x21);
-        ui_element_add_child(iVar9,uVar10,0);
-        local_38 = helper_malloc(0x20);
-                    /* helper[8] int sprintf(char *dst, const char *fmt, ...)  (AEEHelperFuncs
-                       +0x20, via *(base-4)) */
-        (*g_pHelperFuncs->sprintf)
-                  (local_38,(int32)STRING_PERCENT_D,
-                   *(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x52c));
-        uVar10 = screen_stack_scale((ScreenStack *)param_1,INTEGER_735,1).low;
-        uVar11 = screen_stack_scale((ScreenStack *)param_1,500,2).low;
-        uVar10 = (int)text_line_create(0,uVar11,uVar10,0,0,param_1,0,0x21);
-        string_to_wide((int32)((KHApp *)*param_1)->context,(char **)&local_38,(AECHAR **)&local_3c);
-        text_line_set_text(uVar10,local_3c);
-        helper_free(local_38);
-        if (local_3c != (void *)0x0) {
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-          (*g_pHelperFuncs->free)(local_3c);
-          local_3c = (void *)0x0;
-        }
-        ui_element_add_child(iVar9,uVar10,0);
-        goto LAB_0010423c;
-      }
-      if (param_2 == 0x3e) {
-        iVar9 = progress_load(((KHApp *)*param_1)->progress,STRING_SAVEGAME_DOT_DAT_00127CF4);
-        if (iVar9 == 0) {
-          string_replace(((KHApp *)*param_1)->context,STRING_TRAINING_00127D10,
-                         &((KHApp *)*param_1)->pBufc4);
-          progress_new_game(((KHApp *)*param_1)->progress);
-LAB_00102910:
-          uVar10 = 0x6a;
-          goto LAB_00104de4;
-        }
-        iVar9 = *(int *)(*param_1 + 0xa8);
-        if (((Progress *)iVar9)->summaryPending == 0) {
-          iVar9 = progress_file_exists((Progress *)iVar9,(const char *)*(undefined4 *)(*param_1 + 0xc4),1);
-          if (iVar9 == 0) {
-            if (*(int *)(*param_1 + 200) != 0) {
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-              (*g_pHelperFuncs->free)(*(undefined4 *)(*param_1 + 200));
-              *(undefined4 *)(*param_1 + 200) = 0;
-            }
-            iVar7 = *param_1;
-            string_replace(((KHApp *)iVar7)->context,((KHApp *)iVar7)->pBufc4,&((KHApp *)iVar7)->pBufc8);
-            uVar10 = 0x7f;
-            goto LAB_00104de4;
-          }
-          if (((KHApp *)*param_1)->progress->levelLoaded == 0) goto LAB_00101f40;
-        }
-LAB_00101f10:
-        uVar10 = 0x70;
-        goto LAB_00104de4;
-      }
-      if (0x3e < param_2) {
-        if (param_2 != 0x3f) {
-          if (param_2 != 0x40) {
-            return 0;
-          }
-          goto LAB_00101fa8;
-        }
-        screen_stack_close_top(param_1,1);
-        progress_load(((KHApp *)*param_1)->progress,STRING_REPLAYGAME_DOT_DAT);
-LAB_00101f40:
-        uVar10 = 0x6b;
-        goto LAB_00104de4;
-      }
-      if (param_2 == 0x35) {
-        piVar4 = (int *)(*(int *)(*param_1 + 0xa8) + 0x52c);
-        *piVar4 = *piVar4 + -10;
-        piVar4 = (int *)(*(int *)(*param_1 + 0xa8) + 0x5b4);
-      }
-      else {
-        if (param_2 != 0x36) {
-          if (param_2 != 0x3d) {
-            return 0;
-          }
-          progress_reset(*(undefined4 *)(*param_1 + 0xa8));
-          string_replace(((KHApp *)*param_1)->context,STRING_TRAINING_00127D10,
-                         &((KHApp *)*param_1)->pBufc4);
-          goto LAB_00102910;
-        }
-        piVar4 = (int *)(*(int *)(*param_1 + 0xa8) + 0x52c);
-        *piVar4 = *piVar4 + -0xf;
-        piVar4 = (int *)(*(int *)(*param_1 + 0xa8) + 0x5b8);
-      }
+      screen_stack_close_all(stack);
+      stack->app->field_cc = 1;
     }
-LAB_001042b8:
-    *piVar4 = *piVar4 + 1;
-    uVar10 = 0x84;
-    goto LAB_00104de4;
-  }
-  switch(param_2) {
-  case 0:
-    return 0;
-  case 1:
-    game_pause(*param_1);
-    iVar9 = (int)screen_create((Screen *)0x0,(ScreenStack *)param_1,1);
-    screen_add_heading((ScreenStack *)param_1,(UIElement *)iVar9,0,TEXT_STATUS,0);
-    screen_set_soft_key((Screen *)iVar9,1,TEXT_NEXT,0x15);
-    screen_set_soft_key((Screen *)iVar9,2,TEXT_BACK,0xffffffff);
-    memset(local_74 + 9,0x1c);
-    local_74[9] = float_to_int(*(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x514));
-    local_74[10] = *(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x524);
-    local_74[0xb] = *(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x530);
-    local_44 = *(void **)(*(int *)(*param_1 + 0xa8) + 0x534);
-    local_40 = *(void **)(*(int *)(*param_1 + 0xa8) + 0x538);
-    iVar7 = *(int *)(*param_1 + 0xa8);
-    local_3c = (void *)(*(int *)(iVar7 + *(int *)(iVar7 + 0x58c) * 8 + 0x53c) -
-                       *(int *)(iVar7 + 0x538));
-    local_38 = *(void **)(*(int *)(*param_1 + 0xa8) + 0x58c);
-    uVar10 = screen_stack_scale((ScreenStack *)param_1,0x96,2).low;
-    uVar11 = screen_stack_scale((ScreenStack *)param_1,700,2).low;
-    iVar7 = screen_stack_scale((ScreenStack *)param_1,0x82,1).low;
-    memcpy_word_aligned(local_74 + 2,(int32)DATA_AT_00127B6C,0x1c);
-    memcpy_word_aligned(local_a8 + 8,(int32)DATA_AT_00127B88,0x1c);
-    iVar19 = 0;
-    do {
-      iVar17 = (int)text_line_create(0,uVar10,iVar7,uVar11,0,param_1,local_74[iVar19 + 2],0x24);
-      *(int *)(iVar17 + 0x10) = local_a8[iVar19 + 8];
-      ui_element_add_child(iVar9,iVar17,0);
-      iVar17 = (int)text_line_create(0,uVar10,iVar7,uVar11,0,param_1,0,0x22);
-      pvVar16 = helper_malloc(0x40);
-      local_a8[7] = (int)integer_to_wide((int32)param_1,local_74[iVar19 + 9]);
-                    /* helper[10] AECHAR * wstrcat(AECHAR *dst, const AECHAR *src)  (AEEHelperFuncs
-                       +0x28, via *(base-4)) */
-      (*g_pHelperFuncs->wstrcat)(pvVar16,local_a8[7]);
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-      (*g_pHelperFuncs->free)(local_a8[7]);
-      if (iVar19 < 2) {
-        local_a8[6] = screen_stack_get_text(param_1,TEXT_OF);
-                    /* helper[10] AECHAR * wstrcat(AECHAR *dst, const AECHAR *src)  (AEEHelperFuncs
-                       +0x28, via *(base-4)) */
-        (*g_pHelperFuncs->wstrcat)(pvVar16,local_a8[6]);
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-        (*g_pHelperFuncs->free)(local_a8[6]);
-        if (iVar19 == 0) {
-          uVar13 = float_to_int(*(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x518));
-        }
-        else {
-          uVar13 = *(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x528);
-        }
-        local_a8[6] = (int)integer_to_wide((int32)param_1,uVar13);
-                    /* helper[10] AECHAR * wstrcat(AECHAR *dst, const AECHAR *src)  (AEEHelperFuncs
-                       +0x28, via *(base-4)) */
-        (*g_pHelperFuncs->wstrcat)(pvVar16,local_a8[6]);
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-        (*g_pHelperFuncs->free)(local_a8[6]);
-      }
-      text_line_set_text(iVar17,pvVar16);
-      helper_free(pvVar16);
-      *(int *)(iVar17 + 0x10) = local_a8[iVar19 + 8];
-      ui_element_add_child(iVar9,iVar17,0);
-      iVar8 = screen_stack_scale((ScreenStack *)param_1,10,1).low;
-      iVar7 = iVar8 + *(int *)(iVar17 + 0x34) + iVar7;
-      iVar17 = ui_element_create(0,uVar10,iVar7,uVar11,1,param_1);
-      *(undefined1 *)(iVar17 + 0x1c) = 1;
-      *(undefined4 *)(iVar17 + 0x10) = 0xff000000;
-      ui_element_add_child(iVar9,iVar17,0);
-      iVar8 = screen_stack_scale((ScreenStack *)param_1,10,1).low;
-      iVar19 = iVar19 + 1;
-      iVar7 = iVar8 + *(short *)(*(int *)(iVar17 + 8) + 6) + iVar7;
-    } while (iVar19 < 7);
     break;
-  case 2:
-    uVar10 = 4;
-    goto LAB_00104360;
-  case 3:
-    if (*(int *)(*param_1 + 0xbc) != 0) {
-      sound_set_stop(((KHApp *)*param_1)->effects);
-    }
-    if (*(int *)(*param_1 + 0xc0) != 0) {
-      sound_set_stop(((KHApp *)*param_1)->levelSounds);
-    }
-    iVar9 = (int)screen_create((Screen *)0x0,(ScreenStack *)param_1,1);
-    screen_add_heading((ScreenStack *)param_1,(UIElement *)iVar9,0,TEXT_OPTIONS,0);
-    screen_set_soft_key((Screen *)iVar9,1,uVar11,0xfffffffe);
-    screen_set_soft_key((Screen *)iVar9,2,TEXT_BACK,0xffffffff);
-    memcpy_word_aligned(local_74 + 0xb,(int32)DATA_AT_00127BD4,0x14);
-    memcpy_word_aligned(local_74 + 6,(int32)DATA_AT_00127BE8,0x14);
-    memcpy_word_aligned(local_74 + 1,(int32)DATA_AT_00127BFC,0x14);
-    iVar7 = ((KHApp *)*param_1)->progress->soundVolume;
-    pvVar16 = TEXT_SOUND_LOW;
-    if (((iVar7 == 0x14) || (pvVar16 = TEXT_SOUND_MEDIUM, iVar7 == 0x28)) ||
-       (pvVar16 = TEXT_SOUND_HIGH, iVar7 == 0x3c)) {
-      local_44 = pvVar16;
-    }
-    iVar7 = ((KHApp *)*param_1)->progress->musicVolume;
-    pvVar16 = TEXT_MUSIC_LOW;
-    if (((iVar7 == 0x14) || (pvVar16 = TEXT_MUSIC_MEDIUM, iVar7 == 0x28)) ||
-       (pvVar16 = TEXT_MUSIC_HIGH, iVar7 == 0x3c)) {
-      local_40 = pvVar16;
-    }
-    uVar10 = screen_stack_scale((ScreenStack *)param_1,0x96,2).low;
-    uVar11 = screen_stack_scale((ScreenStack *)param_1,0xb4,1).low;
-    uVar13 = screen_stack_scale((ScreenStack *)param_1,700,2).low;
-    uVar14 = screen_stack_scale((ScreenStack *)param_1,0x5a,1).low;
-    local_dc[2] = screen_stack_scale((ScreenStack *)param_1,0x10,1).low;
-    local_dc[3] = 1;
-    local_dc[0] = uVar13;
-    local_dc[1] = uVar14;
-                    /* menu_add_buttons takes 13 arguments; as at the first call, Ghidra kept the last four
-                       as stores into local_dc[0..3] (the outgoing argument area) instead of passing them */
-    menu_add_buttons((ScreenStack *)param_1,(Screen *)iVar9,5,local_74 + 0xb,local_74 + 6,local_74 + 1,3,
-                     uVar10,uVar11,local_dc[0],local_dc[1],local_dc[2],local_dc[3]);
-    app_context_set_music(((KHApp *)*param_1)->context,MUSIC_TRAINING);
+  case 0x73:   /* cancel a download: the request ends, then as 0x72 */
+    if (stack->webRequest != (WebRequest *)0x0)
+      web_request_destroy(stack->webRequest,1);
+    stack->webRequest = (WebRequest *)0x0;
+    /* falls through */
+  case 0x72:   /* leave the picture: the music stops, then as 7 */
+    app_context_stop_music(stack->app->context);
+    /* falls through */
+  case 7:   /* back to the opening: every screen closes */
+    if (stack->app->hud != (Hud *)0x0)
+      hud_set_cinematic(stack->app->hud,0);
+    screen_stack_close_all(stack);
+    stack->app->field_cc = 1;
     break;
-  case 4:
-    game_pause(*param_1);
-    iVar9 = (int)screen_create((Screen *)0x0,(ScreenStack *)param_1,1);
-    screen_add_heading((ScreenStack *)param_1,(UIElement *)iVar9,0,uVar10,TEXT_SELECT_AN_ITEM);
-    screen_set_soft_key((Screen *)iVar9,1,uVar11,0xfffffffe);
-    screen_set_soft_key((Screen *)iVar9,2,TEXT_BACK,0x10);
-    iVar19 = screen_stack_scale((ScreenStack *)param_1,100,2).low;
-    iVar17 = screen_stack_scale((ScreenStack *)param_1,0x118,1).low;
-    iVar12 = (int)*(short *)(*(int *)(iVar9 + 8) + 4) + iVar19 * -2;
-    iVar7 = ui_element_create(0,iVar19,iVar17,iVar12,0,param_1);
-    *(undefined4 *)(iVar7 + 0x14) = COLOR_LIGHT_GREY;
-    *(undefined4 *)(iVar7 + 0x10) = 0xff000000;
-    *(undefined1 *)(iVar7 + 0x1c) = 1;
-    iVar8 = screen_stack_scale((ScreenStack *)param_1,0x14,2).low;
-    local_40 = (void *)screen_stack_scale((ScreenStack *)param_1,0x14,1).low;
-    local_38 = (void *)(iVar19 + iVar8);
-    iVar17 = iVar17 + (int)local_40;
-    local_3c = (void *)(iVar12 + iVar8 * -2);
-    pvVar16 = (void *)((int)local_3c + iVar8 * -2);
-    iVar19 = (int)local_38 + iVar8;
-    uVar10 = (int)text_line_create(0,iVar19,iVar17,pvVar16,0,param_1,TEXT_ITEM_HEADING,0x24);
-    ui_element_add_child(iVar7,uVar10,0);
-    iVar19 = (int)text_line_create(0,iVar19,iVar17,pvVar16,0,param_1,TEXT_VALUE_HEADING,0x22);
-    ui_element_add_child(iVar7,iVar19,0);
-    iVar12 = screen_stack_scale((ScreenStack *)param_1,0x1e,1).low;
-    iVar17 = iVar12 + *(int *)(iVar19 + 0x34) + iVar17;
-    local_74[9] = *(undefined4 *)((int32)DATA_AT_00127C10);
-    local_74[10] = *(undefined4 *)(((int32)DATA_AT_00127C10 + 0x4));
-    local_74[0xb] = *(undefined4 *)(((int32)DATA_AT_00127C10 + 0x8));
-    local_44 = *(void **)((int32)DATA_AT_00127C1C);
-    local_74[5] = *(int *)((int32)DATA_AT_00127C20);
-    local_74[6] = *(int *)(((int32)DATA_AT_00127C20 + 0x4));
-    local_74[7] = *(undefined4 *)(((int32)DATA_AT_00127C20 + 0x8));
-    local_74[8] = *(undefined4 *)(((int32)DATA_AT_00127C20 + 0xc));
-    local_74[1] = *(int *)((int32)DATA_AT_00127C30);
-    local_74[2] = *(int *)(((int32)DATA_AT_00127C30 + 0x4));
-    local_74[3] = *(int *)(((int32)DATA_AT_00127C30 + 0x8));
-    local_74[4] = *(int *)(((int32)DATA_AT_00127C30 + 0xc));
-    iVar19 = 0;
-    local_30 = (int)local_3c - iVar8;
-    do {
-      iVar12 = menu_item_create((UIElement *)0x0,local_38,iVar17,local_3c,0,param_1,6,
-                                local_74[iVar19 + 1],1);
-      text_line_set_text_id(*(undefined4 *)(iVar12 + 0x30),local_74[iVar19 + 9]);
-      psVar18 = *(short **)(*(int *)(iVar12 + 0x30) + 8);
-      *psVar18 = *psVar18 + (short)iVar8;
-      iVar20 = (int)text_line_create(0,local_38,iVar17,local_30,0,param_1,0,0x22);
-      local_78 = integer_to_wide((int32)param_1,local_74[iVar19 + 5]);
-      text_line_set_text(iVar20,local_78);
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-      (*g_pHelperFuncs->free)(local_78);
-      ui_element_add_child(iVar12,iVar20,0);
-      ui_element_add_child(iVar7,iVar12,0);
-      iVar17 = iVar17 + *(int *)(iVar20 + 0x34);
-      *(short *)(*(int *)(iVar12 + 8) + 6) = (short)*(int *)(iVar20 + 0x34);
-      if (iVar19 == 0) {
-        ui_element_set_focus((UIElement *)iVar12,(Screen *)iVar9);
-      }
-      else {
-        ui_element_set_key_target((UIElement *)iVar12,AVK_UP,(UIElement *)local_74[0]);
-        ui_element_set_key_target((UIElement *)local_74[0],AVK_DOWN,(UIElement *)iVar12);
-      }
-      iVar19 = iVar19 + 1;
-      local_74[0] = iVar12;
-    } while (iVar19 < 4);
-    uVar10 = screen_stack_scale((ScreenStack *)param_1,0x2a8,1).low;
-    uVar11 = screen_stack_scale((ScreenStack *)param_1,500,2).low;
-    uVar10 = (int)text_line_create(0,uVar11,uVar10,0,0,param_1,TEXT_MUNNY,0x21);
-    ui_element_add_child(iVar9,uVar10,0);
-    local_78 = helper_malloc(0x20);
-    iVar19 = INTEGER_MINUS_16076;
-                    /* helper[8] int sprintf(char *dst, const char *fmt, ...)  (AEEHelperFuncs
-                       +0x20, via *(base-4)) */
-    (*g_pHelperFuncs->sprintf)
-              (local_78,(int32)STRING_PERCENT_D,*(undefined4 *)(*(int *)(*param_1 + 0xa8) + 0x52c));
-    uVar10 = screen_stack_scale((ScreenStack *)param_1,INTEGER_735,1).low;
-    uVar11 = screen_stack_scale((ScreenStack *)param_1,500,2).low;
-    uVar10 = (int)text_line_create(0,uVar11,uVar10,0,0,param_1,0,0x21);
-    string_to_wide((int32)((KHApp *)*param_1)->context,(char **)&local_78,(AECHAR **)(local_a8 + 0xb));
-    text_line_set_text(uVar10,local_a8[0xb]);
-    helper_free(local_78);
-    if (local_a8[0xb] != 0) {
-                    /* helper[27] void free(void *p)  (AEEHelperFuncs +0x6c, via *(base-4)) */
-      (*g_pHelperFuncs->free)(local_a8[0xb]);
-      local_a8[0xb] = 0;
-    }
-    ui_element_add_child(iVar9,uVar10,0);
-    *(short *)(*(int *)(iVar7 + 8) + 6) =
-         ((short)iVar17 + (short)(int)local_40) - *(short *)(*(int *)(iVar7 + 8) + 2);
-    uVar10 = 300;
-LAB_00104da0:
-    ui_element_add_child(iVar9,iVar7,uVar10);
+  case 8:   /* GUESS: resume the paused game (the object script 0x21BF9442 with 0x3C5A569E) */
+    app_context_run_object_script(stack->app->context,WORD_HEXADECIMAL_21BF9442,WORD_HEXADECIMAL_3C5A569E);
+    stack->app->field_cc = 5;
     break;
-  case 5:
-    uVar10 = 0x10;
-    goto LAB_00104360;
-  case 6:
-    app_context_stop_music(((KHApp *)*param_1)->context);
-    uVar10 = screen_stack_top(param_1);
-    iVar7 = ui_element_find_child(uVar10,0x2d);
-    if (iVar7 != 0) {
-      text_box_set_text_id((TextBox *)iVar7,(int32)TEXT_CONFIRM_END_GAME);
-      screen_set_soft_key((Screen *)uVar10,2,TEXT_BACK,8);
-      uVar13 = 7;
-      uVar11 = 1;
-      uVar15 = TEXT_YES;
-      goto LAB_001043c4;
-    }
-    goto LAB_00104338;
-  case 7:
-    goto LAB_0010438c;
-  case 8:
-    app_context_run_object_script(((KHApp *)*param_1)->context,WORD_HEXADECIMAL_21BF9442,
-                                  WORD_HEXADECIMAL_3C5A569E);
-    uVar10 = 5;
-LAB_00104360:
-    *(undefined4 *)(*param_1 + 0xcc) = uVar10;
-    return local_34;
   case 9:
-    thunk_app_resume((KHApp *)*param_1);
-    return local_34;
-  case 10:
-    return 0;
-  case 0xb:
-    iVar9 = (int)screen_create((Screen *)0x0,(ScreenStack *)param_1,1);
-    screen_add_heading((ScreenStack *)param_1,(UIElement *)iVar9,0,TEXT_CONTROLS,0);
-    screen_set_soft_key((Screen *)iVar9,1,uVar13,0x46);
-    screen_set_soft_key((Screen *)iVar9,2,TEXT_BACK,0x48);
-    memcpy_word_aligned(local_74 + 9,(int32)DATA_AT_00127C40,0x1c);
-    uVar10 = screen_stack_scale((ScreenStack *)param_1,0x50,2).low;
-    iVar19 = screen_stack_scale((ScreenStack *)param_1,0xa0,1).low;
-    iVar7 = screen_stack_scale((ScreenStack *)param_1,0x348,2).low;
-    iVar17 = screen_stack_scale((ScreenStack *)param_1,10,1).low;
-    iVar8 = 0;
-    do {
-      iVar12 = (int)text_line_create(0,uVar10,iVar19,0,0,param_1,local_74[iVar8 + 9],0x24);
-      ui_element_add_child(iVar9,iVar12,0);
-      iVar20 = *(int *)(iVar12 + 0x34);
-      iVar19 = iVar20 + iVar17 + iVar19;
-      iVar12 = ui_element_create(0,uVar10,iVar19,iVar7,1,param_1);
-      *(undefined1 *)(iVar12 + 0x1c) = 1;
-      *(undefined4 *)(iVar12 + 0x10) = COLOR_PALE_LILAC;
-      ui_element_add_child(iVar9,iVar12,0);
-      iVar8 = iVar8 + 1;
-      iVar19 = iVar19 + iVar17;
-    } while (iVar8 < 7);
-    memset(local_74,0x1c);
-    local_74[0] = *(int *)(*param_1 + 0xa8) + 0x5cc;
-    local_74[1] = *(int *)(*param_1 + 0xa8) + 0x5d0;
-    local_74[2] = *(int *)(*param_1 + 0xa8) + 0x5d4;
-    local_74[3] = *(int *)(*param_1 + 0xa8) + 0x5d8;
-    local_74[4] = *(int *)(*param_1 + 0xa8) + 0x5dc;
-    local_74[5] = *(int *)(*param_1 + 0xa8) + 0x5e0;
-    local_74[6] = *(int *)(*param_1 + 0xa8) + 0x5e4;
-    memcpy_word_aligned(local_a8,(int32)DATA_AT_00127C5C,0x34);
-    memcpy_word_aligned(local_dc,(int32)DATA_AT_00127C90,0x34);
-    pvVar16 = helper_malloc(0xd0);
-    ((ScreenStack *)param_1)->keyOptions = pvVar16;
-    iVar19 = 0;
-    do {
-      ((ScreenStack *)param_1)->keyOptions[iVar19].label = local_a8[iVar19];
-      ((ScreenStack *)param_1)->keyOptions[iVar19].keyCode = local_dc[iVar19];
-      if (0 < iVar19) {   /* linked in a ring of 13 */
-        ((ScreenStack *)param_1)->keyOptions[iVar19 - 1].next =
-          &((ScreenStack *)param_1)->keyOptions[iVar19];
-        ((ScreenStack *)param_1)->keyOptions[iVar19].previous =
-          &((ScreenStack *)param_1)->keyOptions[iVar19 - 1];
-        if (iVar19 == 0xc) {
-          ((ScreenStack *)param_1)->keyOptions[12].next = ((ScreenStack *)param_1)->keyOptions;
-          ((ScreenStack *)param_1)->keyOptions[0].previous = &((ScreenStack *)param_1)->keyOptions[12];
+    thunk_app_resume(stack->app);
+    break;
+  case 0xb:   /* the Controls screen: 7 labels and their key pickers over a ring of 13 key options */
+    screen = screen_create((Screen *)0x0,stack,1);
+    screen_add_heading(stack,(UIElement *)screen,0,TEXT_CONTROLS,0);
+    screen_set_soft_key(screen,1,TEXT_SAVE,0x46);
+    screen_set_soft_key(screen,2,TEXT_BACK,0x48);
+    memcpy_word_aligned(textIds,(void *)DATA_AT_00127C40,0x1c);
+    x = (int32)screen_stack_scale(stack,0x50,2).low;
+    y = (int32)screen_stack_scale(stack,0xa0,1).low;
+    width = (int32)screen_stack_scale(stack,0x348,2).low;
+    gap = (int32)screen_stack_scale(stack,10,1).low;
+    for (i = 0; i < 7; i++) {
+      line = text_line_create((TextLine *)0x0,x,y,0,0,(int32 *)stack,textIds[i],0x24);
+      ui_element_add_child((UIElement *)screen,(UIElement *)line,0);
+      height = line->height;
+      y = height + gap + y;
+      element = ui_element_create((UIElement *)0x0,(int16)x,(int16)y,(int16)width,1,(int32 *)stack);
+      element->hasBackground = 1;
+      element->primaryColor = COLOR_PALE_LILAC;
+      ui_element_add_child((UIElement *)screen,element,0);
+      y = y + gap;
+    }
+    memset(settings,0x1c);
+    for (i = 0; i < 7; i++)
+      settings[i] = &stack->app->progress->controls[i];
+    memcpy_word_aligned(keyTexts,(void *)DATA_AT_00127C5C,0x34);
+    memcpy_word_aligned(keyCodes,(void *)DATA_AT_00127C90,0x34);
+    stack->keyOptions = (KeyOption *)helper_malloc(0xd0);
+    for (i = 0; i < 13; i++) {
+      stack->keyOptions[i].label = keyTexts[i];
+      stack->keyOptions[i].keyCode = keyCodes[i];
+      if (i > 0) {   /* linked in a ring of 13 */
+        stack->keyOptions[i - 1].next = &stack->keyOptions[i];
+        stack->keyOptions[i].previous = &stack->keyOptions[i - 1];
+        if (i == 12) {
+          options = stack->keyOptions;
+          options[12].next = options;
+          options = stack->keyOptions;
+          options[0].previous = &options[12];
         }
       }
-      iVar19 = iVar19 + 1;
-    } while (iVar19 < 0xd);
-    local_74[8] = screen_stack_scale((ScreenStack *)param_1,0x230,2).low;
-    iVar19 = screen_stack_scale((ScreenStack *)param_1,0xa0,1).low;
-    local_74[7] = screen_stack_scale((ScreenStack *)param_1,0x140,2).low;
-    iVar8 = 0;
-    do {
-      iVar12 = menu_item_create((UIElement *)0x0,local_74[8],iVar19,local_74[7],iVar20,param_1,8,0,0);
-      key_picker_setup(iVar12,((ScreenStack *)param_1)->keyOptions,local_74[iVar8],iVar8);
-      ui_element_add_child(iVar9,iVar12,iVar8 + 400);
-      ((ScreenStack *)param_1)->keyPickers[iVar8] = (UIElement *)iVar12;
-      iVar19 = *(short *)(*(int *)(iVar12 + 8) + 6) + iVar17 + iVar17 + iVar19;
-      if (iVar8 == 0) {
-        ui_element_set_focus((UIElement *)iVar12,(Screen *)iVar9);
-      }
+    }
+    x = (int32)screen_stack_scale(stack,0x230,2).low;
+    y = (int32)screen_stack_scale(stack,0xa0,1).low;
+    width = (int32)screen_stack_scale(stack,0x140,2).low;
+    previous = (UIElement *)0x0;
+    for (i = 0; i < 7; i++) {
+      /* the pickers' height is the last label's */
+      item = menu_item_create((UIElement *)0x0,x,y,width,height,(int32 *)stack,MENU_ITEM_KEY_PICKER,0,0);
+      key_picker_setup(item,stack->keyOptions,settings[i],i);
+      ui_element_add_child((UIElement *)screen,item,i + 400);
+      stack->keyPickers[i] = item;
+      y = item->rect->dy + gap + gap + y;
+      if (i == 0)
+        ui_element_set_focus(item,screen);
       else {
-        ui_element_set_key_target((UIElement *)iVar12,AVK_UP,(UIElement *)iVar7);
-        ui_element_set_key_target((UIElement *)iVar7,AVK_DOWN,(UIElement *)iVar12);
+        ui_element_set_key_target(item,AVK_UP,previous);
+        ui_element_set_key_target(previous,AVK_DOWN,item);
       }
-      iVar8 = iVar8 + 1;
-      iVar7 = iVar12;
-    } while (iVar8 < 7);
+      previous = item;
+    }
+    screen_stack_open(stack,(int32 *)screen);
     break;
-  case 0xc:
-    iVar7 = *(int *)(*param_1 + 0xa8);
-    iVar9 = ((Progress *)iVar7)->soundVolume;
-    if (iVar9 == 0) {
-      ((Progress *)iVar7)->soundVolume = 0x14;
-      pvVar16 = TEXT_SOUND_LOW;
+  case 0xc:   /* the Options' sound volume: 0, 20, 40, 60, 0, ... (any other value stays) */
+    textId = 0;
+    if (stack->app->progress->soundVolume == 0) {
+      stack->app->progress->soundVolume = 0x14;
+      textId = TEXT_SOUND_LOW;
     }
-    else if (iVar9 == 0x14) {
-      ((Progress *)iVar7)->soundVolume = 0x28;
-      pvVar16 = TEXT_SOUND_MEDIUM;
+    else if (stack->app->progress->soundVolume == 0x14) {
+      stack->app->progress->soundVolume = 0x28;
+      textId = TEXT_SOUND_MEDIUM;
     }
-    else if (iVar9 == 0x28) {
-      ((Progress *)iVar7)->soundVolume = 0x3c;
-      pvVar16 = TEXT_SOUND_HIGH;
+    else if (stack->app->progress->soundVolume == 0x28) {
+      stack->app->progress->soundVolume = 0x3c;
+      textId = TEXT_SOUND_HIGH;
     }
-    else if (iVar9 == 0x3c) {
-      ((Progress *)iVar7)->soundVolume = 0;
-      pvVar16 = TEXT_SOUND_OFF;
+    else if (stack->app->progress->soundVolume == 0x3c) {
+      stack->app->progress->soundVolume = 0;
+      textId = TEXT_SOUND_OFF;
     }
-    uVar10 = screen_stack_top(param_1);
-    iVar7 = ui_element_find_child(uVar10,200);
-    text_line_set_text_id(*(undefined4 *)(iVar7 + 0x30),pvVar16);
-    iVar7 = *(int *)(*param_1 + 0xbc);
-    if (iVar7 != 0) {
-      sound_set_set_volume((SoundSet *)iVar7,((KHApp *)*param_1)->progress->soundVolume);
-    }
-    iVar7 = *(int *)(*param_1 + 0xc0);
-    if (iVar7 == 0) {
-      return local_34;
-    }
-    uVar10 = ((KHApp *)*param_1)->progress->soundVolume;
-    goto LAB_0010489c;
-  case 0xd:
-    return 0;
-  case 0xe:
-    goto LAB_001048a4;
+    element = (UIElement *)ui_element_find_child((UIElement *)screen_stack_top(stack),200);
+    text_line_set_text_id(element->label,textId);
+    if (stack->app->effects != (SoundSet *)0x0)
+      sound_set_set_volume(stack->app->effects,stack->app->progress->soundVolume);
+    if (stack->app->levelSounds != (SoundSet *)0x0)
+      sound_set_set_volume(stack->app->levelSounds,stack->app->progress->soundVolume);
+    break;
+  case 0xe:   /* Help and About: a scrolling text box of the text, with its key names filled in */
   case 0xf:
-LAB_001048a4:
-    uVar11 = TEXT_HELP_BODY;
-    uVar10 = TEXT_HELP;
-    if (param_2 == 0xf) {
-      uVar11 = TEXT_ABOUT_BODY;
-      uVar10 = TEXT_ABOUT;
+    textId = TEXT_HELP;
+    bodyId = TEXT_HELP_BODY;
+    if (event == 0xf) {
+      textId = TEXT_ABOUT;
+      bodyId = TEXT_ABOUT_BODY;
     }
-    iVar9 = (int)screen_create((Screen *)0x0,(ScreenStack *)param_1,1);
-    screen_add_heading((ScreenStack *)param_1,(UIElement *)iVar9,0,uVar10,0);
-    screen_set_soft_key((Screen *)iVar9,2,TEXT_BACK,0xffffffff);
-    iVar19 = text_style_create(0,5);
-    *(undefined4 *)(iVar19 + 4) = 0x24;
-    *(undefined4 *)(iVar19 + 0x18) = COLOR_LIGHT_GREY;
-    local_38 = (void *)screen_stack_scale((ScreenStack *)param_1,600,1).low;
-    uVar10 = screen_stack_scale((ScreenStack *)param_1,800,2).low;
-    uVar13 = screen_stack_scale((ScreenStack *)param_1,200,1).low;
-    uVar14 = screen_stack_scale((ScreenStack *)param_1,100,2).low;
-    uVar10 = text_box_create(0,uVar14,uVar13,uVar10,local_38,param_1,iVar19);
-    if (param_2 == 0xe || param_2 == 0xf) {
-      text_table_get_text(*(undefined4 *)(*param_1 + 0x98),uVar11,&local_38);
-      text_expand_key_names(((KHApp *)*param_1)->context,(char **)&local_38);
-      string_to_wide((int32)((KHApp *)*param_1)->context,(char **)&local_38,(AECHAR **)&local_3c);
-      text_box_set_text(uVar10,local_3c,0);
-      (*g_pHelperFuncs->free)(local_38);
-      (*g_pHelperFuncs->free)(local_3c);
+    screen = screen_create((Screen *)0x0,stack,1);
+    screen_add_heading(stack,(UIElement *)screen,0,textId,0);
+    screen_set_soft_key(screen,2,TEXT_BACK,-1);
+    style = text_style_create((TextStyle *)0x0,5);
+    style->alignment = 0x24;
+    style->fillColor = COLOR_LIGHT_GREY;
+    /* the binary keeps the height in the slot it then passes for the text (sp+0xb8): a missing text
+       (text_table_get_text leaves it) is that number */
+    text = (char *)screen_stack_scale(stack,600,1).low;
+    width = (int32)screen_stack_scale(stack,800,2).low;
+    y = (int32)screen_stack_scale(stack,200,1).low;
+    box = text_box_create((TextBox *)0x0,(int32)screen_stack_scale(stack,100,2).low,y,width,(int32)text,
+                          (int32 *)stack,style);
+    if (event == 0xe || event == 0xf) {
+      text_table_get_text(stack->app->texts,bodyId,&text);
+      text_expand_key_names(stack->app->context,&text);
+      string_to_wide((int32)stack->app->context,&text,&wide);
+      text_box_set_text(box,wide,0);
+      (*g_pHelperFuncs->free)(text);
+      (*g_pHelperFuncs->free)(wide);
+    }
+    else
+      text_box_set_text_id(box,bodyId);   /* dead: only 0xe and 0xf come here */
+    ui_element_add_child((UIElement *)screen,(UIElement *)box,0);
+    screen->focus = (UIElement *)box;
+    screen_stack_open(stack,(int32 *)screen);
+    break;
+  case 0x10:   /* leave the shop: the HUD's soft keys again */
+    screen_stack_close_top(stack,1);
+    screen_set_soft_key(&stack->app->hud->screen,1,TEXT_SAVE,2);
+    screen_set_soft_key(&stack->app->hud->screen,2,TEXT_SHOP,4);
+    break;
+  case 0x11:   /* the Options' music volume, as 0xc */
+    textId = 0;
+    if (stack->app->progress->musicVolume == 0) {
+      stack->app->progress->musicVolume = 0x14;
+      textId = TEXT_MUSIC_LOW;
+    }
+    else if (stack->app->progress->musicVolume == 0x14) {
+      stack->app->progress->musicVolume = 0x28;
+      textId = TEXT_MUSIC_MEDIUM;
+    }
+    else if (stack->app->progress->musicVolume == 0x28) {
+      stack->app->progress->musicVolume = 0x3c;
+      textId = TEXT_MUSIC_HIGH;
+    }
+    else if (stack->app->progress->musicVolume == 0x3c) {
+      stack->app->progress->musicVolume = 0;
+      textId = TEXT_MUSIC_OFF;
+    }
+    element = (UIElement *)ui_element_find_child((UIElement *)screen_stack_top(stack),0xc9);
+    text_line_set_text_id(element->label,textId);
+    if (stack->app->context->sounds[0] != (SoundSet *)0x0)
+      sound_set_set_volume(stack->app->context->sounds[0],stack->app->progress->musicVolume);
+    if (stack->app->context->sounds[1] != (SoundSet *)0x0)
+      sound_set_set_volume(stack->app->context->sounds[1],stack->app->progress->musicVolume);
+    break;
+  case 0x15:   /* the Items screen: munny, the four items' counts and the script's collectables */
+    screen = screen_create((Screen *)0x0,stack,1);
+    screen_add_heading(stack,(UIElement *)screen,0,TEXT_ITEMS,0);
+    screen_set_soft_key(screen,2,TEXT_BACK,0x1f);
+    memcpy_word_aligned(textIds,(void *)DATA_AT_00127BA4,0x18);
+    variable = progress_find_variable(stack->app->progress,STRING_COLLECTABLES);
+    count = 0;
+    if (variable != (int32 *)0x0)
+      count = *variable;
+    memset(numbers,0x18);
+    numbers[0] = stack->app->progress->munny;
+    numbers[1] = stack->app->progress->field_5ac;
+    numbers[2] = stack->app->progress->field_5b0;
+    numbers[3] = stack->app->progress->field_5b4;
+    numbers[4] = stack->app->progress->field_5b8;
+    numbers[5] = count;
+    memcpy_word_aligned(colors,(void *)DATA_AT_00127BBC,0x18);
+    x = (int32)screen_stack_scale(stack,0x96,2).low;
+    y = (int32)screen_stack_scale(stack,0x82,1).low;
+    width = (int32)screen_stack_scale(stack,700,2).low;
+    count = (stack->app->progress->collectablesText != (AECHAR *)0x0 &&
+             stack->app->progress->collectables > 0) ? 6 : 5;
+    for (i = 0; i < count; i++) {
+      line = text_line_create((TextLine *)0x0,x,y,width,0,(int32 *)stack,textIds[i],0x24);
+      ((UIElement *)line)->primaryColor = (uint32)colors[i];
+      if (i == 5)   /* the collectables' name */
+        text_line_set_text(line,stack->app->progress->collectablesText);
+      ui_element_add_child((UIElement *)screen,(UIElement *)line,0);
+      line = text_line_create((TextLine *)0x0,x,y,width,0,(int32 *)stack,0,0x22);
+      wide = (AECHAR *)helper_malloc(0x40);
+      part = integer_to_wide((int32)stack,numbers[i]);
+      (*g_pHelperFuncs->wstrcat)(wide,part);
+      if (i == 5) {   /* " of " their number */
+        first = screen_stack_get_text(stack,TEXT_OF);
+        (*g_pHelperFuncs->wstrcat)(wide,first);
+        (*g_pHelperFuncs->free)(first);
+        first = integer_to_wide((int32)stack,stack->app->progress->collectables);
+        (*g_pHelperFuncs->wstrcat)(wide,first);
+        (*g_pHelperFuncs->free)(first);
+      }
+      text_line_set_text(line,wide);
+      (*g_pHelperFuncs->free)(wide);
+      (*g_pHelperFuncs->free)(part);
+      ui_element_add_child((UIElement *)screen,(UIElement *)line,0);
+      y = (int32)screen_stack_scale(stack,10,1).low + line->height + y;
+      element = ui_element_create((UIElement *)0x0,(int16)x,(int16)y,(int16)width,1,(int32 *)stack);
+      element->hasBackground = 1;
+      element->primaryColor = 0xff000000;
+      ui_element_add_child((UIElement *)screen,element,0);
+      y = (int32)screen_stack_scale(stack,10,1).low + element->rect->dy + y;
+    }
+    screen_stack_open(stack,(int32 *)screen);
+    break;
+  case 0x48:   /* the Controls' Back: every picker gets its key back, then as Save */
+    for (i = 0; i < 7; i++)
+      key_picker_restore_original((UIElement *)ui_element_find_child((UIElement *)screen_stack_top(stack),
+                                                                     i + 400));
+    /* falls through */
+  case 0x46:   /* the Controls' Save: stays open while a control has no key */
+    top = (Screen *)screen_stack_top(stack);
+    key_picker_unbind_duplicates(stack,top->focus->index);
+    if (screen_stack_all_keys_bound(stack) == 0)
+      break;
+    /* falls through */
+  case 0x1f:   /* close the Controls (or Items) screen and free the key options */
+    screen_stack_close_top(stack,1);
+    helper_free(stack->keyOptions);
+    stack->keyOptions = (KeyOption *)0x0;
+    break;
+  case 0x29:   /* the shop's items: a Potion, a Hi-Potion, an Ether and an Elixir */
+  case 0x2a:
+  case 0x2b:
+  case 0x2c:
+    bodyId = TEXT_POTION_HELP;
+    price = 10;
+    buyEvent = 0x33;
+    if (event == 0x2a) {
+      buyEvent = 0x34;
+      price = 15;
+      bodyId = TEXT_HI_POTION_HELP;
+    }
+    else if (event == 0x2b) {
+      bodyId = TEXT_ETHER_HELP;
+      buyEvent = 0x35;
+    }
+    else if (event == 0x2c) {
+      bodyId = TEXT_ELIXIR_HELP;
+      price = 15;
+      buyEvent = 0x36;
+    }
+    screen = screen_create((Screen *)0x0,stack,1);
+    screen_add_heading(stack,(UIElement *)screen,0,TEXT_BUY_HEADING,0);
+    screen_set_soft_key(screen,2,TEXT_BACK,0x84);
+    if (stack->app->progress->munny >= price)
+      screen_set_soft_key(screen,1,TEXT_BUY,buyEvent);
+    rect = ((UIElement *)ui_element_find_child((UIElement *)screen_stack_top(stack),300))->rect;
+    style = text_style_create((TextStyle *)0x0,5);
+    style->alignment = 0x24;
+    style->fillColor = COLOR_LIGHT_GREY;
+    box = text_box_create((TextBox *)0x0,rect->x,rect->y,rect->dx,rect->dy,(int32 *)stack,style);
+    text_box_set_text_id(box,bodyId);
+    ui_element_add_child((UIElement *)screen,(UIElement *)box,0);
+    rowY = (int32)screen_stack_scale(stack,0x2a8,1).low;   /* the munny */
+    line = text_line_create((TextLine *)0x0,(int32)screen_stack_scale(stack,500,2).low,rowY,0,0,
+                            (int32 *)stack,TEXT_MUNNY,0x21);
+    ui_element_add_child((UIElement *)screen,(UIElement *)line,0);
+    text = (char *)helper_malloc(0x20);
+    (*g_pHelperFuncs->sprintf)(text,STRING_PERCENT_D,stack->app->progress->munny);
+    rowY = (int32)screen_stack_scale(stack,INTEGER_735,1).low;
+    line = text_line_create((TextLine *)0x0,(int32)screen_stack_scale(stack,500,2).low,rowY,0,0,
+                            (int32 *)stack,0,0x21);
+    string_to_wide((int32)stack->app->context,&text,&wide);
+    text_line_set_text(line,wide);
+    helper_free(text);
+    if (wide != (AECHAR *)0x0) {
+      (*g_pHelperFuncs->free)(wide);
+      wide = (AECHAR *)0x0;
+    }
+    ui_element_add_child((UIElement *)screen,(UIElement *)line,0);
+    screen_stack_open(stack,(int32 *)screen);
+    break;
+  case 0x33:   /* buy a Potion (10 munny) */
+    stack->app->progress->munny = stack->app->progress->munny - 10;
+    stack->app->progress->field_5ac = stack->app->progress->field_5ac + 1;
+    screen_stack_handle_event(stack,0x84);
+    break;
+  case 0x34:   /* buy a Hi-Potion (15) */
+    stack->app->progress->munny = stack->app->progress->munny - 15;
+    stack->app->progress->field_5b0 = stack->app->progress->field_5b0 + 1;
+    screen_stack_handle_event(stack,0x84);
+    break;
+  case 0x35:   /* buy an Ether (10) */
+    stack->app->progress->munny = stack->app->progress->munny - 10;
+    stack->app->progress->field_5b4 = stack->app->progress->field_5b4 + 1;
+    screen_stack_handle_event(stack,0x84);
+    break;
+  case 0x36:   /* buy an Elixir (15) */
+    stack->app->progress->munny = stack->app->progress->munny - 15;
+    stack->app->progress->field_5b8 = stack->app->progress->field_5b8 + 1;
+    screen_stack_handle_event(stack,0x84);
+    break;
+  case 0x3d:   /* Training: a reset progress in the level "training" */
+    progress_reset(stack->app->progress);
+    string_replace(stack->app->context,STRING_TRAINING_00127D10,&stack->app->pBufc4);
+    screen_stack_handle_event(stack,0x6a);
+    break;
+  case 0x3e:   /* Continue: the saved game, its summary, its download or its level */
+    if (progress_load(stack->app->progress,STRING_SAVEGAME_DOT_DAT_00127CF4) == 0) {
+      string_replace(stack->app->context,STRING_TRAINING_00127D10,&stack->app->pBufc4);
+      progress_new_game(stack->app->progress);
+      screen_stack_handle_event(stack,0x6a);
+    }
+    else if (stack->app->progress->summaryPending != 0)
+      screen_stack_handle_event(stack,0x70);
+    else if (progress_file_exists(stack->app->progress,stack->app->pBufc4,1) == 0) {
+      if (stack->app->pBufc8 != (char *)0x0) {
+        (*g_pHelperFuncs->free)(stack->app->pBufc8);
+        stack->app->pBufc8 = (char *)0x0;
+      }
+      string_replace(stack->app->context,stack->app->pBufc4,&stack->app->pBufc8);
+      screen_stack_handle_event(stack,0x7f);
+    }
+    else if (stack->app->progress->levelLoaded != 0)
+      screen_stack_handle_event(stack,0x70);
+    else
+      screen_stack_handle_event(stack,0x6b);
+    break;
+  case 0x3f:   /* Replay: the game saved before the level */
+    screen_stack_close_top(stack,1);
+    progress_load(stack->app->progress,STRING_REPLAYGAME_DOT_DAT);
+    screen_stack_handle_event(stack,0x6b);
+    break;
+  case 0x41:   /* GUESS: quit (app_tick) */
+    screen_stack_close_top(stack,1);
+    stack->app->field_cc = 0xd;
+    break;
+  case 0x5a:   /* the title menu: a column of 5 buttons */
+    screen = screen_create((Screen *)0x0,stack,0);
+    screen->kind = SCREEN_TITLE;
+    memcpy_word_aligned(textIds,(void *)DATA_AT_00127ADC,0x14);
+    memcpy_word_aligned(selectEvents,(void *)DATA_AT_00127AF0,0x14);
+    x = (int32)screen_stack_scale(stack,0x208,2).low;
+    y = (int32)screen_stack_scale(stack,400,1).low;
+    width = (int32)screen_stack_scale(stack,0x208,2).low;
+    height = (int32)screen_stack_scale(stack,0x5a,1).low;
+    menu_add_buttons(stack,screen,5,textIds,selectEvents,(const int32 *)0x0,MENU_ITEM_TITLE_BUTTON,x,y,
+                     width,height,(int32)screen_stack_scale(stack,0x1e,1).low,1);
+    screen_stack_open(stack,(int32 *)screen);
+    break;
+  case 0x85:   /* GUESS: as 0x56, with the opening running again first */
+    if (stack->app->intro != (Intro *)0x0)
+      stack->app->intro->running = 1;
+    /* falls through */
+  case 0x56:   /* cancel a ranking: the request ends and its screen closes */
+    if (stack->webRequest != (WebRequest *)0x0)
+      web_request_destroy(stack->webRequest,1);
+    stack->webRequest = (WebRequest *)0x0;
+    screen_stack_close_top(stack,1);
+    break;
+  case 0x64:   /* download the level (field_60 0), or 0x81 its update (field_60 1) */
+  case 0x81:
+    top = (Screen *)screen_stack_top(stack);
+    screen_set_soft_key(top,2,TEXT_CANCEL,0x73);
+    screen_set_soft_key(top,1,0,0);
+    height = (int32)screen_stack_scale(stack,100,1).low;
+    width = ((UIElement *)top)->rect->dx - (int32)screen_stack_scale(stack,100,2).low * 2;
+    y = (int32)screen_stack_scale(stack,INTEGER_790,1).low;
+    item = menu_item_create((UIElement *)0x0,(int32)screen_stack_scale(stack,100,2).low,y,width,height,
+                            (int32 *)stack,MENU_ITEM_PROGRESS_BAR,0,1);
+    ui_element_add_child((UIElement *)top,item,700);
+    style = text_style_create((TextStyle *)0x0,6);
+    style->alignment = 0x21;
+    box = text_box_create((TextBox *)0x0,0,(int32)screen_stack_scale(stack,800,1).low,
+                          ((UIElement *)top)->rect->dx,((UIElement *)top)->rect->dy,(int32 *)stack,style);
+    text_box_set_text_id(box,TEXT_DOWNLOADING);
+    ui_element_add_child((UIElement *)top,(UIElement *)box,500);
+    if (stack->savedLevelName != (char *)0x0) {
+      (*g_pHelperFuncs->free)(stack->savedLevelName);
+      stack->savedLevelName = (char *)0x0;
+    }
+    string_replace(stack->app->context,stack->app->pBufc4,&stack->savedLevelName);
+    string_replace(stack->app->context,stack->app->pBufc8,&stack->app->pBufc4);
+    if (stack->app->pBufc8 != (char *)0x0) {
+      (*g_pHelperFuncs->free)(stack->app->pBufc8);
+      stack->app->pBufc8 = (char *)0x0;
+    }
+    stack->field_60 = event != 100;
+    if (stack->webRequest != (WebRequest *)0x0)
+      web_request_destroy(stack->webRequest,1);
+    stack->webRequest = web_request_create((WebRequest *)0x0,(int32)stack,
+                                           (WebRequestListener)screen_stack_on_web_event);
+    progress_add_play_time(stack->app->progress);
+    web_request_download(stack->webRequest,stack->app->pBufc4,0,stack->app->progress->userId,
+                         stack->app->progress->playTime);
+    break;
+  case 0x6a:   /* the level's Jiminy page (ro_<level>_jtext.m3g), if it has one */
+  case 0x6b:
+    text = (char *)helper_malloc(0x20);
+    (*g_pHelperFuncs->sprintf)(text,STRING_PERCENT_S_PERCENT_S_PERCENT_S_00127D44,STRING_RO,
+                               stack->app->pBufc4,STRING_JTEXT_DOT_M3G);
+    object = m3g_load_last_object(stack->app->context,text);
+    helper_free(text);
+    if (object == (ISwerveObject *)0x0)
+      screen_stack_handle_event(stack,event == 0x6b ? 0x70 : 0x6e);
+    else {
+      game_pause(stack->app);
+      screen = screen_create((Screen *)0x0,stack,0);
+      item = menu_item_create((UIElement *)0x0,0,0,stack->rect->dx,stack->rect->dy,(int32 *)stack,
+                              MENU_ITEM_PICTURE,0,1);
+      ui_element_add_child((UIElement *)screen,item,0);
+      item = menu_item_create((UIElement *)0x0,0,0,0x1e,0x33,(int32 *)stack,MENU_ITEM_PICTURE,0,1);
+      ui_element_load_image(item,STRING_JIMINY_ICON_DOT_PNG);
+      ui_element_add_child((UIElement *)screen,item,0);
+      text = (char *)0x0;
+      user_parameter_get_text((int32)stack->app->context,object,WORD_HEXADECIMAL_0AE069A1,&text);
+      (*object->pvt->Release)(object);
+      if (text != (char *)0x0) {
+        style = text_style_create((TextStyle *)0x0,6);
+        style->alignment = 0x24;
+        height = (int32)screen_stack_scale(stack,600,1).low;
+        width = (int32)screen_stack_scale(stack,800,2).low;
+        box = text_box_create((TextBox *)0x0,0x19,(int32)screen_stack_scale(stack,200,1).low,width,height,
+                              (int32 *)stack,style);
+        string_to_wide((int32)stack->app->context,&text,&wide);
+        text_box_set_text(box,wide,0);
+        (*g_pHelperFuncs->free)(text);
+        (*g_pHelperFuncs->free)(wide);
+        ui_element_add_child((UIElement *)screen,(UIElement *)box,800);
+      }
+      screen_set_soft_key(screen,1,TEXT_CONTINUE,0x6c);
+      screen_stack_open(stack,(int32 *)screen);
+    }
+    break;
+  case 0x6c:   /* Continue on the Jiminy page: its next page (box 800), or the level's picture */
+  case 0x6d:
+    top = (Screen *)screen_stack_top(stack);
+    if (text_box_scroll_down((TextBox *)ui_element_find_child((UIElement *)top,800)) == 1)
+      ui_element_draw((UIElement *)top);
+    else
+      screen_stack_handle_event(stack,event == 0x6d ? 0x70 : 0x6e);
+    break;
+  case 0x6e:   /* the level's picture (ro_<level>_splash.png): 0x6e a new level, 0x70 a saved one, */
+  case 0x6f:   /* 0x6f the download's (pBufc8) offer, 0x7f the level's update offer */
+  case 0x70:
+  case 0x7f:
+    screen = screen_create((Screen *)0x0,stack,0);
+    screen->kind = SCREEN_PICTURE;
+    item = menu_item_create((UIElement *)0x0,0,0,stack->rect->dx,stack->rect->dy,(int32 *)stack,
+                            MENU_ITEM_PICTURE,0,1);
+    text = (char *)helper_malloc(0x20);
+    (*g_pHelperFuncs->sprintf)(text,STRING_PERCENT_S_PERCENT_S_PERCENT_S_00127D44,STRING_RO,
+                               event == 0x6f ? stack->app->pBufc8 : stack->app->pBufc4,
+                               STRING_SPLASH_DOT_PNG);
+    ui_element_load_image(item,text);
+    helper_free(text);
+    ui_element_add_child((UIElement *)screen,item,0);
+    if (event == 0x6f) {
+      screen_set_soft_key(screen,1,TEXT_DOWNLOAD,100);
+      screen_set_soft_key(screen,2,TEXT_END,0x72);
+    }
+    else if (event == 0x7f) {
+      screen_set_soft_key(screen,1,TEXT_DOWNLOAD,0x81);
+      screen_set_soft_key(screen,2,TEXT_BACK,-1);
     }
     else {
-      text_box_set_text_id((TextBox *)uVar10,(int32)uVar11);
+      app_context_set_music(stack->app->context,MUSIC_LEVEL);
+      screen_set_soft_key(screen,2,0,0);
+      if (event == 0x70)
+        screen_set_soft_key(screen,1,TEXT_CONTINUE,0x74);
+      else {   /* a new level: full health and MP, no states, the game saved for a replay */
+        screen_set_soft_key(screen,1,TEXT_CONTINUE,0x71);
+        stack->app->progress->health = stack->app->progress->maximumHealth;
+        stack->app->progress->magicPoints = stack->app->progress->maximumMagicPoints;
+        progress_clear_states(stack->app->progress);
+        progress_set_status(stack->app->progress,STRING_OUT_OF_MAGIC_00127D78,0);
+        progress_save(stack->app->progress,STRING_REPLAYGAME_DOT_DAT);
+      }
     }
-    ui_element_add_child(iVar9,uVar10,0);
-    *(undefined4 *)(iVar9 + 0x30) = uVar10;
+    screen_stack_open(stack,(int32 *)screen);
     break;
-  case 0x10:
-    screen_stack_close_top(param_1,1);
-    screen_set_soft_key((Screen *)((KHApp *)*param_1)->hud,1,uVar13,2);
-    uVar13 = 4;
-    uVar11 = 2;
-    uVar10 = *(undefined4 *)(*param_1 + 0xd4);
-    uVar15 = TEXT_SHOP;
-LAB_001043c4:
-    screen_set_soft_key((Screen *)uVar10,uVar11,uVar15,uVar13);
-    return local_34;
-  case -1:
-    goto LAB_00101db4;
-  default:
-    return 0;
+  case 0x71:   /* start the new level (app_tick) */
+    app_restart_timer(stack->app);
+    stack->app->field_cc = 0xe;
+    break;
+  case 0x74:   /* continue the saved level (app_tick) */
+    stack->app->field_cc = 0xf;
+    break;
+  case 0x75:   /* the level's summary: the game saved (autosave), munny, the rewards, experience, level, */
+               /* score; a better score than the level's record offers to send it (0x7c) */
+    game_pause(stack->app);
+    if (stack->app->progress->summaryPending == 0 && stack->app->pBufc8 != (char *)0x0) {
+      stack->app->progress->summaryPending = 1;
+      progress_save(stack->app->progress,STRING_SAVEGAME_DOT_DAT_00127CF4);
+    }
+    stack->app->progress->summaryPending = 0;
+    screen = screen_create((Screen *)0x0,stack,1);
+    screen_add_heading(stack,(UIElement *)screen,0,TEXT_SUMMARY,TEXT_GAME_AUTOSAVED);
+    if (stack->app->pBufc8 != (char *)0x0 && (*g_pHelperFuncs->strlen)(stack->app->pBufc8) != 0)
+      screen_set_soft_key(screen,1,TEXT_CONTINUE,0x76);
+    else {
+      stack->app->progress->summaryPending = 1;
+      progress_save(stack->app->progress,STRING_SAVEGAME_DOT_DAT_00127CF4);
+      screen_set_soft_key(screen,1,TEXT_MENU,6);
+    }
+    screen_set_soft_key(screen,2,TEXT_REPLAY,0x3f);
+    score = progress_score(stack->app->progress);
+    memset(numbers,0x18);
+    numbers[0] = stack->app->progress->munny;
+    numbers[1] = stack->app->progress->levelRewardTwoCount;
+    numbers[2] = stack->app->progress->levelRewardThreeCount;
+    numbers[3] = stack->app->progress->experience;
+    numbers[4] = stack->app->progress->level;
+    numbers[5] = score;
+    x = (int32)screen_stack_scale(stack,0x96,2).low;
+    width = (int32)screen_stack_scale(stack,700,2).low;
+    y = (int32)screen_stack_scale(stack,0xfa,1).low;
+    memcpy_word_aligned(textIds,(void *)DATA_AT_00127B04,0x18);
+    memcpy_word_aligned(colors,(void *)DATA_AT_00127B1C,0x18);
+    for (i = 0; i < 6; i++) {
+      line = text_line_create((TextLine *)0x0,x,y,width,0,(int32 *)stack,textIds[i],0x24);
+      ((UIElement *)line)->primaryColor = (uint32)colors[i];
+      ui_element_add_child((UIElement *)screen,(UIElement *)line,0);
+      line = text_line_create((TextLine *)0x0,x,y,width,0,(int32 *)stack,0,0x22);
+      wide = (AECHAR *)helper_malloc(0x40);
+      part = integer_to_wide((int32)stack,numbers[i]);
+      (*g_pHelperFuncs->wstrcat)(wide,part);
+      (*g_pHelperFuncs->free)(part);
+      text_line_set_text(line,wide);
+      helper_free(wide);
+      ((UIElement *)line)->primaryColor = (uint32)colors[i];
+      ui_element_add_child((UIElement *)screen,(UIElement *)line,0);
+      y = (int32)screen_stack_scale(stack,10,1).low + line->height + y;
+      element = ui_element_create((UIElement *)0x0,(int16)x,(int16)y,(int16)width,1,(int32 *)stack);
+      element->hasBackground = 1;
+      ui_element_add_child((UIElement *)screen,element,0);
+      y = (int32)screen_stack_scale(stack,10,1).low + element->rect->dy + y;
+    }
+    screen_stack_open(stack,(int32 *)screen);
+    records_save(stack->app->progress);
+    if ((*g_pHelperFuncs->strcmp)(stack->app->pBufc4,STRING_TRAINING_00127D10) != 0) {
+      best = 0;
+      progress_find_record(stack->app->progress,stack->app->pBufc4,&best,&second);
+      if (score > best) {
+        progress_set_record(stack->app->progress,stack->app->pBufc4,score,-1);
+        screen_stack_handle_event(stack,0x7c);
+      }
+    }
+    break;
+  case 0x76:   /* the summary's Continue: the downloaded level (pBufc8) becomes the level */
+    if (progress_file_exists(stack->app->progress,stack->app->pBufc8,1) == 0)
+      screen_stack_handle_event(stack,0x6f);
+    else {
+      string_replace(stack->app->context,stack->app->pBufc8,&stack->app->pBufc4);
+      (*g_pHelperFuncs->free)(stack->app->pBufc8);
+      stack->app->pBufc8 = (char *)0x0;
+      stack->app->progress->levelLoaded = 0;
+      progress_save(stack->app->progress,STRING_SAVEGAME_DOT_DAT_00127CF4);
+      screen_stack_handle_event(stack,0x6a);
+    }
+    break;
+  case 0x7c:   /* a new high score: send it? */
+    screen = screen_create((Screen *)0x0,stack,1);
+    screen_add_heading(stack,(UIElement *)screen,0,TEXT_HIGH_SCORE,TEXT_NEW_HIGH_SCORE);
+    screen_set_soft_key(screen,1,TEXT_YES,0x7d);
+    screen_set_soft_key(screen,2,TEXT_NO,-1);
+    screen_stack_open(stack,(int32 *)screen);
+    break;
+  case 0x7d:   /* send the level's score (web_request_post_rank, state 2) */
+    top = (Screen *)screen_stack_top(stack);
+    style = text_style_create((TextStyle *)0x0,6);
+    style->alignment = 0x21;
+    box = text_box_create((TextBox *)0x0,0,(int32)screen_stack_scale(stack,700,1).low,
+                          ((UIElement *)top)->rect->dx,((UIElement *)top)->rect->dy,(int32 *)stack,style);
+    text_box_set_text_id(box,TEXT_SENDING);
+    ui_element_add_child((UIElement *)top,(UIElement *)box,500);
+    screen_set_soft_key(top,1,0,0);
+    screen_set_soft_key(top,2,TEXT_CANCEL,0x56);
+    if (stack->webRequest != (WebRequest *)0x0)
+      web_request_destroy(stack->webRequest,1);
+    stack->webRequest = web_request_create((WebRequest *)0x0,(int32)stack,
+                                           (WebRequestListener)screen_stack_on_web_event);
+    score = progress_score(stack->app->progress);
+    progress_add_play_time(stack->app->progress);
+    web_request_post_rank(stack->webRequest,2,stack->app->progress->userId,score,stack->app->pBufc4,
+                          stack->app->progress->playTime,stack->app->progress->launchCount,(char *)0x0);
+    ui_element_draw((UIElement *)top);
+    break;
+  case 0x7e:   /* the summary after the ranking: as 0x75, with the level's record and its rank */
+    screen = screen_create((Screen *)0x0,stack,1);
+    screen_add_heading(stack,(UIElement *)screen,0,TEXT_SUMMARY,TEXT_GAME_AUTOSAVED);
+    if (stack->app->pBufc8 != (char *)0x0 && (*g_pHelperFuncs->strlen)(stack->app->pBufc8) != 0)
+      screen_set_soft_key(screen,1,TEXT_CONTINUE,0x76);
+    else {
+      stack->app->progress->summaryPending = 1;
+      progress_save(stack->app->progress,STRING_SAVEGAME_DOT_DAT_00127CF4);
+      screen_set_soft_key(screen,1,TEXT_MENU,6);
+    }
+    screen_set_soft_key(screen,2,TEXT_REPLAY,0x3f);
+    best = 0;
+    second = 0;
+    progress_find_record(stack->app->progress,stack->app->pBufc4,&best,&second);
+    memset(numbers,0x1c);
+    numbers[0] = stack->app->progress->munny;
+    numbers[1] = stack->app->progress->levelRewardTwoCount;
+    numbers[2] = stack->app->progress->levelRewardThreeCount;
+    numbers[3] = stack->app->progress->experience;
+    numbers[4] = stack->app->progress->level;
+    numbers[5] = best;
+    numbers[6] = second;
+    x = (int32)screen_stack_scale(stack,0x96,2).low;
+    width = (int32)screen_stack_scale(stack,700,2).low;
+    y = (int32)screen_stack_scale(stack,0xfa,1).low;
+    memcpy_word_aligned(textIds,(void *)DATA_AT_00127B34,0x1c);
+    memcpy_word_aligned(colors,(void *)DATA_AT_00127B50,0x1c);
+    for (i = 0; i < 7; i++) {
+      line = text_line_create((TextLine *)0x0,x,y,width,0,(int32 *)stack,textIds[i],0x24);
+      ((UIElement *)line)->primaryColor = (uint32)colors[i];
+      ui_element_add_child((UIElement *)screen,(UIElement *)line,0);
+      line = text_line_create((TextLine *)0x0,x,y,width,0,(int32 *)stack,0,0x22);
+      wide = (AECHAR *)helper_malloc(0x40);
+      part = integer_to_wide((int32)stack,numbers[i]);
+      (*g_pHelperFuncs->wstrcat)(wide,part);
+      (*g_pHelperFuncs->free)(part);
+      text_line_set_text(line,wide);
+      helper_free(wide);
+      ((UIElement *)line)->primaryColor = (uint32)colors[i];
+      ui_element_add_child((UIElement *)screen,(UIElement *)line,0);
+      y = (int32)screen_stack_scale(stack,10,1).low + line->height + y;
+      element = ui_element_create((UIElement *)0x0,(int16)x,(int16)y,(int16)width,1,(int32 *)stack);
+      element->hasBackground = 1;
+      element->primaryColor = 0xff000000;
+      ui_element_add_child((UIElement *)screen,element,0);
+      y = (int32)screen_stack_scale(stack,10,1).low + element->rect->dy + y;
+    }
+    screen_stack_open(stack,(int32 *)screen);
+    break;
+  case 0x80:   /* back from a download message: the screen under it gets its Menu soft key */
+    screen_stack_close_top(stack,1);
+    screen_set_soft_key((Screen *)screen_stack_top(stack),1,TEXT_MENU,7);
+    break;
+  case 0x82:   /* send the records (web_request_post_rank_ex): their names and best scores, "~"-joined */
+    top = (Screen *)screen_stack_top(stack);
+    style = text_style_create((TextStyle *)0x0,6);
+    style->alignment = 0x21;
+    box = text_box_create((TextBox *)0x0,0,(int32)screen_stack_scale(stack,700,1).low,
+                          ((UIElement *)top)->rect->dx,((UIElement *)top)->rect->dy,(int32 *)stack,style);
+    text_box_set_text_id(box,TEXT_DOWNLOADING);
+    ui_element_add_child((UIElement *)top,(UIElement *)box,500);
+    names = (char *)helper_malloc(0x100);
+    scores = (char *)helper_malloc(0x80);
+    count = 0;
+    for (i = 0; i < 25; i++)
+      if (stack->app->progress->recordNames[i] != (char *)0x0 &&
+          (*g_pHelperFuncs->strcmp)(stack->app->progress->recordNames[i],
+                                    (const char *)DATA_AT_00127D2C) != 0) {
+        if (count != 0) {
+          (*g_pHelperFuncs->strcat)(names,(const char *)DATA_AT_00127D30);
+          (*g_pHelperFuncs->strcat)(scores,(const char *)DATA_AT_00127D30);
+        }
+        (*g_pHelperFuncs->strcat)(names,stack->app->progress->recordNames[i]);
+        best = 0;
+        second = 0;
+        progress_find_record(stack->app->progress,stack->app->progress->recordNames[i],&best,&second);
+        number = (char *)helper_malloc(0x40);
+        (*g_pHelperFuncs->sprintf)(number,STRING_PERCENT_D,best);
+        (*g_pHelperFuncs->strcat)(scores,number);
+        helper_free(number);
+        count = count + 1;
+      }
+    screen_set_soft_key(top,1,0,0);
+    screen_set_soft_key(top,2,TEXT_CANCEL,0x56);
+    if (stack->webRequest != (WebRequest *)0x0)
+      web_request_destroy(stack->webRequest,1);
+    stack->webRequest = web_request_create((WebRequest *)0x0,(int32)stack,
+                                           (WebRequestListener)screen_stack_on_web_event);
+    progress_add_play_time(stack->app->progress);
+    web_request_post_rank_ex(stack->webRequest,stack->app->progress->userId,names,scores,
+                             stack->app->progress->playTime,stack->app->progress->launchCount);
+    helper_free(names);
+    helper_free(scores);
+    ui_element_draw((UIElement *)top);
+    break;
+  case 0x40:   /* the high scores: the records, newest first, with their best score and rank; */
+  case 0x83:   /* 0x40 can update them (0x82), 0x83 (after an update) cannot */
+    screen = screen_create((Screen *)0x0,stack,1);
+    screen->kind = SCREEN_HIGH_SCORES;
+    screen_add_heading(stack,(UIElement *)screen,0,TEXT_HIGH_SCORES,TEXT_SCORE_FORMULA);
+    y = (int32)screen_stack_scale(stack,0xfa,1).low;
+    line = text_line_create((TextLine *)0x0,(int32)screen_stack_scale(stack,0x32,2).low,y,0,0,
+                            (int32 *)stack,TEXT_LEVEL,0x24);
+    ui_element_add_child((UIElement *)screen,(UIElement *)line,0);
+    line = text_line_create((TextLine *)0x0,0,(int32)screen_stack_scale(stack,0xfa,1).low,
+                            ((UIElement *)screen)->rect->dx,0,(int32 *)stack,TEXT_SCORE,0x21);
+    ui_element_add_child((UIElement *)screen,(UIElement *)line,0);
+    y = (int32)screen_stack_scale(stack,0xfa,1).low;
+    line = text_line_create((TextLine *)0x0,(int32)screen_stack_scale(stack,0x3b6,2).low,y,0,0,
+                            (int32 *)stack,TEXT_RANK,0x22);
+    ui_element_add_child((UIElement *)screen,(UIElement *)line,0);
+    count = 1;
+    for (i = 24; i >= 0; i--)
+      if (stack->app->progress->recordNames[i] != (char *)0x0 &&
+          (*g_pHelperFuncs->strcmp)(stack->app->progress->recordNames[i],
+                                    (const char *)DATA_AT_00127D2C) != 0) {
+        rowY = count * 100 + 0xfa;
+        y = (int32)screen_stack_scale(stack,rowY,1).low;
+        nameLine = text_line_create((TextLine *)0x0,(int32)screen_stack_scale(stack,0x32,2).low,y,0,0,
+                                    (int32 *)stack,0,0x24);
+        wide = (AECHAR *)helper_malloc(0x80);
+        (*g_pHelperFuncs->strtowstr)(stack->app->progress->recordNames[i],wide,0x40);
+        first = (AECHAR *)helper_malloc(4);   /* the name's first letter in capitals */
+        first[0] = wide[0];
+        (*g_pHelperFuncs->wstrupper)(first);
+        wide[0] = first[0];
+        helper_free(first);
+        text_line_set_text(nameLine,wide);
+        helper_free(wide);
+        ui_element_add_child((UIElement *)screen,(UIElement *)nameLine,0);
+        best = 0;
+        second = 0;
+        progress_find_record(stack->app->progress,stack->app->progress->recordNames[i],&best,&second);
+        line = text_line_create((TextLine *)0x0,0,(int32)screen_stack_scale(stack,rowY,1).low,
+                                ((UIElement *)screen)->rect->dx,0,(int32 *)stack,0,0x21);
+        wide = (AECHAR *)helper_malloc(0x80);
+        number = (char *)helper_malloc(0x40);
+        (*g_pHelperFuncs->sprintf)(number,STRING_PERCENT_D,best);
+        (*g_pHelperFuncs->strtowstr)(number,wide,0x40);
+        text_line_set_text(line,wide);
+        helper_free(wide);
+        helper_free(number);
+        ui_element_add_child((UIElement *)screen,(UIElement *)line,0);
+        if (second != -1) {   /* a rank from the server */
+          y = (int32)screen_stack_scale(stack,rowY,1).low;
+          line = text_line_create((TextLine *)0x0,(int32)screen_stack_scale(stack,0x3b6,2).low,y,0,0,
+                                  (int32 *)stack,0,0x22);
+          wide = (AECHAR *)helper_malloc(0x80);
+          number = (char *)helper_malloc(0x40);
+          (*g_pHelperFuncs->sprintf)(number,STRING_PERCENT_D,second);
+          (*g_pHelperFuncs->strtowstr)(number,wide,0x40);
+          text_line_set_text(line,wide);
+          helper_free(wide);
+          helper_free(number);
+          ui_element_add_child((UIElement *)screen,(UIElement *)line,0);
+        }
+        /* a line under the row; GUESS: its width, the screen's height, is the binary's slip for dx */
+        element = ui_element_create((UIElement *)0x0,0,
+                                    (int16)(((UIElement *)nameLine)->rect->y + nameLine->height + 2),
+                                    ((UIElement *)screen)->rect->dy,1,(int32 *)stack);
+        element->hasBackground = 1;
+        element->primaryColor = COLOR_PALE_LILAC;
+        ui_element_add_child((UIElement *)screen,element,0);
+        count = count + 1;
+      }
+    if (event == 0x83) {
+      screen_set_soft_key(screen,2,TEXT_BACK,-1);
+      screen_set_soft_key(screen,1,0,0);
+    }
+    else {
+      if (count == 1)   /* no records: nothing to update */
+        screen_set_soft_key(screen,1,0,0);
+      else
+        screen_set_soft_key(screen,1,TEXT_UPDATE,0x82);
+      screen_set_soft_key(screen,2,TEXT_BACK,-1);
+    }
+    screen_stack_open(stack,(int32 *)screen);
+    break;
+  case 0x84:   /* back to the shop from an item */
+    screen_stack_close_top(stack,1);
+    screen_stack_close_top(stack,1);
+    screen_stack_handle_event(stack,4);
+    break;
+  case 0x88:   /* a download failed: a message screen (box 1000) */
+    screen_stack_close_top(stack,1);
+    screen = screen_create((Screen *)0x0,stack,1);
+    screen_set_soft_key(screen,2,TEXT_CANCEL,0x73);
+    screen_set_soft_key(screen,1,0,0);
+    style = text_style_create((TextStyle *)0x0,6);
+    style->alignment = 9;
+    style->fillColor = COLOR_LIGHT_GREY;
+    height = (int32)screen_stack_scale(stack,600,1).low;
+    width = (int32)screen_stack_scale(stack,800,2).low;
+    y = (int32)screen_stack_scale(stack,200,1).low;
+    box = text_box_create((TextBox *)0x0,(int32)screen_stack_scale(stack,100,2).low,y,width,height,
+                          (int32 *)stack,style);
+    text_box_set_text_id(box,TEXT_DOWNLOAD_ERROR);
+    ui_element_add_child((UIElement *)screen,(UIElement *)box,1000);
+    screen_stack_open(stack,(int32 *)screen);
+    break;
+  default:   /* not a menu event */
+    result = 0;
+    break;
   }
-LAB_0010423c:
-  screen_stack_open(param_1,iVar9);
-  return local_34;
+  return result;
 }
 
 /* ==== 0x001051D4  (file offset 0x051D4)  hud_resume ================================================== */
@@ -2583,7 +2251,7 @@ void hud_resume(Hud *hud)
    types 2 and 8 (key picker) keep theirs, and 9 and 10 activate their text control instead (SetActive). It
    is then redrawn. The element that had the focus is left as it is: ui_element_handle_key clears its bit,
    deactivates its control and gives it the unfocused colours. Called by ui_element_handle_key when a key
-   moves the focus, and by FUN_00101ad8 and menu_add_buttons for the first row of a new menu. Returns what
+   moves the focus, and by screen_stack_handle_event and menu_add_buttons for the first row of a new menu. Returns what
    ui_element_draw returns (the binary's tail jump). Verified against the binary under emulation (unicorn,
    callees stubbed): 500 cases, the same. */
 int32 ui_element_set_focus(UIElement *element,Screen *screen)
@@ -2672,7 +2340,7 @@ int32 hud_show_text(Hud *hud,AECHAR *text,int32 left,int32 top,int32 right,int32
    before it (ui_element_set_key_target: AVK_UP / AVK_DOWN in a column, AVK_LEFT / AVK_RIGHT in a row, the
    binary's AVK_UP / AVK_DOWN plus 2); the last is not linked back to the first. The items are not checked.
    Returns r0 as kh.mod leaves it: `count`, reloaded for the loop's last compare (0x001054bc); no caller
-   reads it. Used by the menus (FUN_00101ad8) for their 5-button columns. Verified against the binary under
+   reads it. Used by the menus (screen_stack_handle_event) for their 5-button columns. Verified against the binary under
    emulation (unicorn, callees stubbed): 974 cases, the same. */
 int32 menu_add_buttons(ScreenStack *stack,Screen *screen,int32 count,const int32 *textIds,
                        const int32 *selectEvents,const int32 *ids,int32 type,int32 x,int32 y,int32 width,
@@ -2750,7 +2418,7 @@ void hud_show_scrolling_text(Hud *hud,AECHAR *text,int32 slot)
    titleId, centred (alignment 9); the text a text box from 11% down to the bottom with a margin of 10% of
    the width on each side, its style type 6 with its lines from the top (alignment 0x21), filled with the
    text bodyId. Each gets `color` as its primary colour when it is not 0 (no caller passes one). Both go to
-   the screen as its children with the id 0. The menus (FUN_00101ad8) call it for each screen they build.
+   the screen as its children with the id 0. The menus (screen_stack_handle_event) call it for each screen they build.
    Verified against the binary under emulation (unicorn, callees stubbed): 983 cases, the same. */
 void screen_add_heading(ScreenStack *stack,UIElement *screen,uint32 color,int32 titleId,int32 bodyId)
 
@@ -2803,7 +2471,7 @@ int32 hud_show_loading(Hud *hud,uint32 color)
    focus to it (ui_element_set_focus). The binary is `ldr r0, [r0, #0x60]` and a tail jump to
    list_set_entry, which adds the entry or replaces the one for that key; returns its result, the number of
    entries. Callers link each new row (or button) of a menu with the previous one both ways: AVK_UP /
-   AVK_DOWN in a column, AVK_LEFT / AVK_RIGHT in a row (FUN_00101ad8, menu_add_buttons). Verified against
+   AVK_DOWN in a column, AVK_LEFT / AVK_RIGHT in a row (screen_stack_handle_event, menu_add_buttons). Verified against
    the binary under emulation (unicorn, callees stubbed): 491 cases, the same. */
 int32 ui_element_set_key_target(UIElement *element,int32 keyCode,UIElement *target)
 
@@ -2816,7 +2484,7 @@ int32 ui_element_set_key_target(UIElement *element,int32 keyCode,UIElement *targ
 /* GUESS: name. Undoes a key picker's changes: selects again the option whose key code is the value the
    setting had when key_picker_setup ran (+0x68) and writes it back to the setting. The left / right keys
    change the setting at once (ui_element_handle_key), so this is what leaving the Controls screen without
-   confirming does: FUN_00101ad8 (event 0x48) and screen_stack_destroy call it for the 7 pickers, ids
+   confirming does: screen_stack_handle_event (event 0x48) and screen_stack_destroy call it for the 7 pickers, ids
    400-406. The value must be in the ring: the search has no end test. The label is not redrawn. Verified
    against the binary under emulation (unicorn, callees stubbed): 485 cases, the same. */
 void key_picker_restore_original(UIElement *picker)
@@ -3578,7 +3246,7 @@ void screen_draw(Screen *screen,IDisplay *display,IGraphics *graphics)
 /* ==== 0x00106FA8  (file offset 0x06FA8)  ui_element_draw_nothing ===================================== */
 /* GUESS: name. The draw method (vtable slot 4, +0x10) of the base UI element (VTABLE_00101724): a plain
    element has no content of its own (`bx lr`, 0x00106fa8). ui_element_draw paints its background (when
-   hasBackground is set), calls this, draws its children and calls slot 3; FUN_00101ad8 makes plain
+   hasBackground is set), calls this, draws its children and calls slot 3; screen_stack_handle_event makes plain
    elements (ui_element_create) as containers for rows and buttons. Called with the element's display and
    graphics objects (+0x20 -> +0xc, +0x10; GUESS: display). Ghidra has no function here (only reached
    through the vtable); written from its disassembly. Verified against the binary under emulation (unicorn,
@@ -4062,7 +3730,7 @@ int32 ui_element_find_child(UIElement *element,int32 id)
 /* ==== 0x00107ECC  (file offset 0x07ECC)  integer_to_wide ============================================= */
 /* GUESS: names. `value` as a decimal wide string, in a block the caller frees: sprintf "%d" into a 16-byte
    narrow buffer, then strtowstr into a block of (strlen + 1) * 2 bytes; the narrow buffer is freed. The
-   menu handler FUN_00101ad8 appends the numbers of its pages to their labels with it (wstrcat), or shows
+   menu handler screen_stack_handle_event appends the numbers of its pages to their labels with it (wstrcat), or shows
    one on its own. `owner` (the screen stack the callers pass) is not read. Neither allocation is checked
    (GAME_BUGS.md). Ghidra's listing gave sprintf two more arguments: r3 holds sprintf's own address at the
    call (0x00107f00), and the format takes one. Verified against the binary under emulation (unicorn,
@@ -4198,7 +3866,7 @@ uint32 ui_element_get_primary_color(UIElement *element)
 /* ==== 0x001080AC  (file offset 0x080AC)  screen_stack_top ============================================ */
 /* GUESS: name. The screen on top of the screen stack (the one shown), or 0 when none is open: the binary
    (0x001080ac-0x001080c4) returns 0 when stack->depth is 0, else tail-jumps to list_find_entry with
-   stack->screens and the id depth - 1. 28 callers; most cases of FUN_00101ad8 start with it. Verified
+   stack->screens and the id depth - 1. 28 callers; most cases of screen_stack_handle_event start with it. Verified
    against the binary under emulation (unicorn, callees stubbed): 957 cases, the same. */
 int32 screen_stack_top(ScreenStack *stack)
 
@@ -4273,7 +3941,7 @@ void web_request_post_rank_ex(WebRequest *request,char *userId,char *levelId,cha
 /* ==== 0x001082E0  (file offset 0x082E0)  web_request_post_rank ======================================= */
 /* GUESS: names. Sends a ranking to http://swervenet.superscape.com/disney/rank.php
    (?uid=<userId>&aid=KH&lid=<levelId>&s=<score>&t=<time>&u1=<value>&u2=<text>; userId and text "" when 0),
-   with the state `state` (2 from FUN_00101ad8); the reply is read by web_request_read. Without the IWeb it
+   with the state `state` (2 from screen_stack_handle_event); the reply is read by web_request_read. Without the IWeb it
    tells the listener (5, 3). Verified against the binary under emulation (unicorn, callees stubbed): 3,000
    cases, the same. */
 void web_request_post_rank(WebRequest *request,int32 state,char *userId,int32 score,char *levelId,int32 time,
@@ -4336,11 +4004,11 @@ int32 screen_stack_handle_key(ScreenStack *stack,int32 eventCode,int32 keyCode,i
 /* ==== 0x00108414  (file offset 0x08414)  hud_handle_key ============================================== */
 /* GUESS: names. The HUD screen's key handler (vtable VTABLE_0010165C slot 2, +0x08; `eventCode` is not
    read). While the app is paused (KHApp.field_cc 5) only key 0xE021 (AVK_0) counts: it opens the menu 6
-   (FUN_00101ad8 on the app's screens) and returns 1. Otherwise a soft key (Progress.softKeys) whose entry
+   (screen_stack_handle_event on the app's screens) and returns 1. Otherwise a soft key (Progress.softKeys) whose entry
    is empty (Screen.softKeys) only marks keyPressed (hud_resume reads it), returning 0; with a text in slot
    0 (texts[0]) the Action key (controls[4]) or AVK_SELECT (0xE035) scrolls it down (text_box_scroll_down)
    and, at its end, removes it (hud_remove_text); the Status key (controls[5]) opens the menu 1 (the
-   screen's owner, UIElement.owner; FUN_00101ad8). Returns 1 when the key was used, else 0. Verified
+   screen's owner, UIElement.owner; screen_stack_handle_event). Returns 1 when the key was used, else 0. Verified
    against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
    the same. */
 int32 hud_handle_key(Hud *hud,int32 eventCode,int32 keyCode)
@@ -4353,7 +4021,7 @@ int32 hud_handle_key(Hud *hud,int32 eventCode,int32 keyCode)
   if (app->field_cc == 5) {
     if (keyCode != 0xe021)
       return 0;
-    FUN_00101ad8((int *)app->screens,6);
+    screen_stack_handle_event(app->screens,6);
     return 1;
   }
   progress = app->progress;
@@ -4369,7 +4037,7 @@ int32 hud_handle_key(Hud *hud,int32 eventCode,int32 keyCode)
   }
   if (progress->controls[5] != keyCode)
     return 0;
-  FUN_00101ad8(((UIElement *)hud)->owner,1);
+  screen_stack_handle_event((ScreenStack *)((UIElement *)hud)->owner,1);
   return 1;
 }
 
@@ -4395,7 +4063,7 @@ int32 text_box_handle_key(TextBox *box,int32 eventCode,int32 keyCode)
 /* GUESS: name. Key handler of every UI element. A key picker (type 8) takes LEFT / RIGHT itself: the
    previous / next key of its ring, shown at once and written to the setting at once; UP / DOWN go to
    key_picker_unbind_duplicates with the picker's row, then on as for every element. SELECT sends the
-   element's event to its owner (FUN_00101ad8). Any other key is looked up in the element's key map
+   element's event to its owner (screen_stack_handle_event). Any other key is looked up in the element's key map
    (list_find_entry); without a match it goes to the element's listener (vtable +8), with one the element
    loses the focus (flags bit 1 cleared, its control deactivated) and the found element gets it
    (ui_element_set_focus). Finally the element's two colours are set from its type (its unfocused colours)
@@ -4421,7 +4089,7 @@ int32 ui_element_handle_key(UIElement *element,int32 eventCode,int32 keyCode,int
     if (element->type == 8 && (keyCode == AVK_UP || keyCode == AVK_DOWN))
       key_picker_unbind_duplicates((ScreenStack *)element->owner,element->index);
     if (keyCode == AVK_SELECT) {
-      FUN_00101ad8(element->owner,element->selectEvent);
+      screen_stack_handle_event((ScreenStack *)element->owner,element->selectEvent);
       handled = 1;
     }
     else if ((target = list_find_entry(element->keyMap,keyCode)) == 0) {
@@ -4500,7 +4168,7 @@ int32 ui_element_handle_key_nothing(int32 element,int32 eventCode,int32 keyCode)
 /* ==== 0x0010873C  (file offset 0x0873C)  screen_handle_key =========================================== */
 /* GUESS: names. A screen's key handling: the screen's own handler first (vtable slot 2); then the player's
    two soft keys (Progress.softKeys, the left and the right one) send the event of the screen's first or
-   second soft key entry to the screen stack (FUN_00101ad8) and count as handled; a first entry whose event
+   second soft key entry to the screen stack (screen_stack_handle_event) and count as handled; a first entry whose event
    is -2 instead passes SELECT to the focused element (not counted as handled); any other key goes to the
    focused element (its slot 2: ui_element_handle_key, text_box_handle_key, ...), whose result is returned.
    Called by screen_stack_handle_key for the top screen. Verified against the binary under emulation
@@ -4537,7 +4205,7 @@ int32 screen_handle_key(Screen *screen,int32 eventCode,int32 keyCode,int32 keyPa
       return 0;
     return (*screen->focus->vtable->handleKey)(screen->focus,eventCode,keyCode,keyParameter);
   }
-  FUN_00101ad8(((UIElement *)screen)->owner,event);
+  screen_stack_handle_event((ScreenStack *)((UIElement *)screen)->owner,event);
   return 1;
 }
 
@@ -4563,7 +4231,7 @@ void ui_element_move_by(UIElement *element,int16 dy)
 /* GUESS: names. The screen stack's web request listener (web_request_create's, through web_request_notify;
    `stack` the request's context): 1 progress shows `value` of `detail` on the progress bar (child 700)
    while downloading (state 3); 2 a reply: a finished download (1) closes the screen and runs menu event
-   0x6b (FUN_00101ad8), a message (2, `extra` the text, freed) replaces the bar and the status (500) with a
+   0x6b (screen_stack_handle_event), a message (2, `extra` the text, freed) replaces the bar and the status (500) with a
    new text box of it under the soft keys Back / Menu (when field_60 is 0), and ends the request; 3 a retry
    shows "%s %d/%d" with TEXT_RETRY; 4 no network moves the status up 150 (scaled) to say so and drops the
    bar; 5 a failure ends the request and, by `value`, reopens the menu (event 0x88; 1, 2 as is, 5 "no room
@@ -4600,7 +4268,7 @@ void screen_stack_on_web_event(ScreenStack *stack,int32 event,int32 value,int32 
   case 2:   /* a reply: 1 a download, 2 a message */
     if (value == 1) {
       screen_stack_close_top(stack,1);
-      FUN_00101ad8((int *)stack,0x6b);
+      screen_stack_handle_event(stack,0x6b);
     }
     else if (value == 2) {
       wide = (AECHAR *)helper_malloc(0x100);
@@ -4650,11 +4318,11 @@ void screen_stack_on_web_event(ScreenStack *stack,int32 event,int32 value,int32 
       web_request_destroy(stack->webRequest,1);
     stack->webRequest = (struct WebRequest *)0x0;
     if (value == 2 || value == 1) {
-      FUN_00101ad8((int *)stack,0x88);
+      screen_stack_handle_event(stack,0x88);
       screen = (Screen *)screen_stack_top(stack);
     }
     else if (value == 5) {
-      FUN_00101ad8((int *)stack,0x88);
+      screen_stack_handle_event(stack,0x88);
       screen = (Screen *)screen_stack_top(stack);
       text_box_set_text_id((TextBox *)ui_element_find_child((UIElement *)screen,1000),
                            TEXT_NO_ROOM_TO_DOWNLOAD);
@@ -4667,7 +4335,7 @@ void screen_stack_on_web_event(ScreenStack *stack,int32 event,int32 value,int32 
       screen_set_soft_key(screen,2,TEXT_BACK,-1);
     }
     else if (screen->kind == SCREEN_PICTURE || screen->kind == SCREEN_HIGH_SCORES) {
-      FUN_00101ad8((int *)stack,0x88);
+      screen_stack_handle_event(stack,0x88);
       screen = (Screen *)screen_stack_top(stack);
       text_box_set_text_id((TextBox *)ui_element_find_child((UIElement *)screen,1000),
                            TEXT_NETWORK_UNAVAILABLE);
@@ -4684,7 +4352,7 @@ void screen_stack_on_web_event(ScreenStack *stack,int32 event,int32 value,int32 
                         value);
     screen_stack_close_top(stack,1);
     screen_stack_close_top(stack,1);
-    FUN_00101ad8((int *)stack,0x7e);
+    screen_stack_handle_event(stack,0x7e);
     break;
   case 7:   /* GUESS: the downloaded ranking list: name~value pairs, stored and saved */
     for (i = 0; i < value; i++) {
@@ -4697,7 +4365,7 @@ void screen_stack_on_web_event(ScreenStack *stack,int32 event,int32 value,int32 
     }
     records_save(stack->app->progress);
     screen_stack_close_top(stack,1);
-    FUN_00101ad8((int *)stack,0x83);
+    screen_stack_handle_event(stack,0x83);
     break;
   case 9:
     text_box_set_text_id((TextBox *)ui_element_find_child((UIElement *)screen,500),TEXT_SAVING);
@@ -5115,7 +4783,7 @@ void text_box_set_tail(TextBox *box,int32 x,int32 y)
    LoadResObject with resource 0 and class 0, how ISHELL_LoadImage(pIShell, "file.png") reaches the shell
    (the whole file is the image), with the applet's IShell (the element's screen stack's applet). The image
    is kept at +0x6c; the item's draw method menu_item_draw draws it centred in the item and its destructor
-   menu_item_destroy releases it. A missing file leaves 0. Used by the menu handler FUN_00101ad8 for a
+   menu_item_destroy releases it. A missing file leaves 0. Used by the menu handler screen_stack_handle_event for a
    level's splash picture ("ro_<name>_splash.png") and the Jiminy icon. Returns the image (r0 as kh.mod
    leaves it); Ghidra had declared it void. Verified against the binary under emulation (unicorn, callees
    stubbed): 344 cases, the same. */
@@ -5181,7 +4849,7 @@ int32 sound_set_load_file(SoundSet *set,const char *fileName,int32 index)
 /* GUESS: name. Connects a key picker (a type 8 UI element) to its ring of options and to the setting it
    edits, selects the option whose key code is the setting's current value (it must be in the ring), shows
    that option's label, and remembers the value as the original (for key_picker_restore_original). Called
-   by FUN_00101ad8 (event 0xb, the Controls screen) for the 7 settings Forwards, Backwards, Left, Right,
+   by screen_stack_handle_event (event 0xb, the Controls screen) for the 7 settings Forwards, Backwards, Left, Right,
    Action, Status and Magic: setting = game settings + 0x5cc + 4 * index. Verified against the binary under
    emulation (unicorn, callees stubbed): 369 cases, the same. */
 void key_picker_setup(UIElement *picker,KeyOption *options,int32 *setting,int32 index)
@@ -5235,7 +4903,7 @@ void hud_set_cinematic(Hud *hud,int32 cinematic)
    MENU_ITEM_SOFT_KEY, enabled, not checked) captioned `textId` and sending `selectEvent` (-1: none) is
    added: 330 x 90 (scaled to the display, screen_stack_scale) at the bottom, 20 in from the edges, slot 1
    on the left and 2 on the right, or the other way round when the player's first soft key is AVK_SOFT2
-   (Progress.softKeys). The menus (FUN_00101ad8) set theirs with it, the script's addSoftkey /
+   (Progress.softKeys). The menus (screen_stack_handle_event) set theirs with it, the script's addSoftkey /
    removeSoftkey the HUD's. r0 is left as ui_element_add_child or the remove leaves it; no caller reads it.
    Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void screen_set_soft_key(Screen *screen,int32 slot,int32 textId,int32 selectEvent)
@@ -5457,7 +5125,7 @@ int32 sound_set_set_volume(SoundSet *set,int32 volume)
 /* ==== 0x0010A080  (file offset 0x0A080)  app_restart_timer =========================================== */
 /* GUESS: name. Restarts the app's 0x28 ms timer (app_tick): cancels it, then sets it again, both
    through the IShell (ISHELL_CancelTimer, ISHELL_SetTimer). The set is the binary's tail jump (bx ip at
-   0x0010a0c8), so its result is the function's. The menu handler (FUN_00101ad8) calls it for event 0x71.
+   0x0010a0c8), so its result is the function's. The menu handler (screen_stack_handle_event) calls it for event 0x71.
    Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of
    its round, the same. */
 int32 app_restart_timer(KHApp *app)
@@ -5493,7 +5161,7 @@ int32 sound_set_stop(SoundSet *set)
    the app's state word field_cc to 5 (GUESS: 5 = paused) and, with 0, does not cancel the app's timer
    (app_tick, the 0x28 ms tick; kh_HandleEvent calls app_pause(pMe, 1) on EVT_APP_SUSPEND, which does).
    When the menu that was opened over the game closes, screen_stack_close_top sees field_cc == 5 and
-   resumes. Called 4 times by FUN_00101ad8 (the screen stack's event handler). Verified against the binary
+   resumes. Called 4 times by screen_stack_handle_event (the screen stack's event handler). Verified against the binary
    under emulation (unicorn, callees stubbed): 417 cases, the same. */
 void game_pause(KHApp *app)
 
@@ -5646,7 +5314,7 @@ uint32 display_set_color(int32 owner,IDisplay *display,int32 which,uint32 color)
 /* GUESS: name. On the Controls screen, unbinds the key a picker's row now shares with another: every other
    of the seven key pickers (ScreenStack.keyPickers) whose shown key is that row's is stepped on (its own
    key handler, with the event 0x7000 and AVK_RIGHT, INTEGER_57396) until its setting is AVK_UNDEFINED.
-   ui_element_handle_key calls it for UP / DOWN on a picker, the menu handler (FUN_00101ad8) with the
+   ui_element_handle_key calls it for UP / DOWN on a picker, the menu handler (screen_stack_handle_event) with the
    focused picker's row. Verified against the binary under emulation (unicorn, callees stubbed): 3,000
    cases with the others of its round, the same. */
 void key_picker_unbind_duplicates(ScreenStack *stack,int32 row)
@@ -5931,7 +5599,7 @@ ScreenStack * screen_stack_create(ScreenStack *stack,KHApp *app)
 /* ==== 0x0010AF3C  (file offset 0x0AF3C)  web_request_create ========================================== */
 /* GUESS: names. A web request's constructor: allocates its 0x5c bytes when `request` is 0 (returns 0 when
    out of memory), keeps the app, its IShell, the listener and its context (the screen stack, for
-   screen_stack_on_web_event), and creates the IWeb (AEECLSID_WEB). Made by FUN_00101ad8 for the downloads
+   screen_stack_on_web_event), and creates the IWeb (AEECLSID_WEB). Made by screen_stack_handle_event for the downloads
    and the rankings (KHApp's screen stack +0x18). Verified against the binary under emulation (unicorn,
    callees stubbed): 830 cases, the same. */
 WebRequest * web_request_create(WebRequest *request,int32 context,WebRequestListener listener)
@@ -6493,7 +6161,7 @@ Intro * intro_create(Intro *intro,int32 atTitle,int32 *error)
    inactive, with properties 0x10000, and type 10 input mode 5; type 0xb (the download progress bar) starts
    at 0 of 0. Then `enabled`, a key map (list_create, not checked: GAME_BUGS.md), flags 1 (bit 0; meaning
    unknown, the focus bit 1 clear), and its unfocused colours (ui_element_handle_key with the undefined key
-   0xE010). The menus make every row, button, picture and field with it (FUN_00101ad8, menu_add_buttons).
+   0xE010). The menus make every row, button, picture and field with it (screen_stack_handle_event, menu_add_buttons).
    Verified against the binary under emulation (unicorn, callees stubbed): 3,245 cases, the same. */
 UIElement * menu_item_create(UIElement *item,int32 x,int32 y,int32 width,int32 height,int32 *owner,
                              int32 type,int32 selectEvent,uint8 enabled)
@@ -6547,7 +6215,7 @@ UIElement * menu_item_create(UIElement *item,int32 x,int32 y,int32 width,int32 h
    returns 0 when out of memory): a UI element covering the display (ScreenStack.rect's size), owned by the
    stack, with the app, no focus, two empty soft key entries (their 8-byte block's malloc is not checked)
    and, when `framed` is set, a window frame drawn by screen_draw with frameFillColor (COLOR_PALE_LAVENDER)
-   inside. The menu handler FUN_00101ad8 makes its pages (0) and dialogs (1) with it; the HUD's constructor
+   inside. The menu handler screen_stack_handle_event makes its pages (0) and dialogs (1) with it; the HUD's constructor
    hud_create builds on it. Verified against the binary under emulation (unicorn, callees stubbed): 833
    cases, the same. */
 Screen * screen_create(Screen *screen,ScreenStack *stack,uint8 framed)
@@ -6686,7 +6354,7 @@ SoundSet * sound_set_create(SoundSet *set,char **names,int32 count,int32 fromMem
    `element` is 0 (returns 0 when out of memory), installs VTABLE_00101724 and sets the owner screen, the
    rectangle (x, y, width, height), an empty child list (16 entries, growing by 16), the three colours to
    -1 ("not set": the parent's), no parent, no background, visible. Every other UI class's constructor
-   calls it first and then installs its own vtable (menu_item_create, screen_create, ...); FUN_00101ad8
+   calls it first and then installs its own vtable (menu_item_create, screen_create, ...); screen_stack_handle_event
    makes plain elements with it as containers. Verified against the binary under emulation (unicorn,
    callees stubbed): 6,000 cases, the same. */
 UIElement * ui_element_create(UIElement *element,int16 x,int16 y,int16 width,int16 height,int32 *owner)
@@ -8014,7 +7682,7 @@ boolean kh_HandleEvent(KHApp *pMe,AEEEvent eCode,uint16 wParam,uint32 dwParam)
 /* ==== 0x0010E1F8  (file offset 0x0E1F8)  progress_score ============================================== */
 /* GUESS: name. munny + 100 * experience (0x0010e1f8: experience * 25, shifted left by 2, plus munny). Used
    for a ranking entry (progress_set_record, with the player's name pBufc4), a results screen
-   (web_request_post_rank) and a status screen (FUN_00101ad8). Verified against the binary under emulation
+   (web_request_post_rank) and a status screen (screen_stack_handle_event). Verified against the binary under emulation
    (unicorn, callees stubbed): 584 cases, the same. */
 int32 progress_score(Progress *progress)
 
@@ -8522,7 +8190,7 @@ void game_start_sequence(Game *game,ISwerveObject *node,int32 id)
 /* GUESS: name. Starts the level named pBufc4 (the timer tick, app_tick, on a new game, a load or a
    level change): gameTime is 0; with a name, the animations are reset, the old game (game_destroy) and the
    opening sequence (intro_destroy) destroyed and a new game created (game_create, its error in nErr).
-   Error 0x1F5 opens the menu 0x6F (FUN_00101ad8 on the app's screens) and is cleared; without an error the
+   Error 0x1F5 opens the menu 0x6F (screen_stack_handle_event on the app's screens) and is cleared; without an error the
    scene's animations are added (animations_set_scene, the World pObj6c), run once (animations_update, time
    0) and the game set up (game_setup); with one the new game, if any, is destroyed, nErr is 0x100 and
    there is no game. Either way the music stops (app_context_stop_music). Last, without an error, the app
@@ -8548,7 +8216,7 @@ void app_load_level(KHApp *app)
     game = game_create((Game *)0x0,app->pBufc4,&app->nErr);
     app->pGame = game;
     if (app->nErr == 0x1f5) {
-      FUN_00101ad8((int *)app->screens,0x6f);
+      screen_stack_handle_event(app->screens,0x6f);
       app->nErr = 0;
     }
     if (app->nErr == 0) {
@@ -8895,7 +8563,7 @@ void hitsphere_take_hit(Hitsphere *hitsphere,uint32 damage,uint32 x,uint32 y,uin
 
 /* ==== 0x0010F880  (file offset 0x0F880)  progress_reset ============================================== */
 /* GUESS: name. The values of a new game: health 5.0 of 5.0, MP 5 of 5, no munny or experience, level 0.
-   Called by the Progress constructor (progress_create) and when Training starts (FUN_00101ad8, 0x3d).
+   Called by the Progress constructor (progress_create) and when Training starts (screen_stack_handle_event, 0x3d).
    Verified against the binary under emulation (unicorn, callees stubbed): 752 cases, the same. */
 void progress_reset(Progress *progress)
 
@@ -10276,7 +9944,7 @@ int32 script_command_run(ScriptCommand *command)
       }
       string_replace((AppContext *)context,command->text,&app->pBufc8);
     }
-    FUN_00101ad8((int *)app->screens,0x75);
+    screen_stack_handle_event(app->screens,0x75);
     break;
   case 0x4a:   /* unlink */
     if (command->object != (LevelObject *)0x0)
@@ -11451,7 +11119,7 @@ int32 collision_shape_turn_direction(CollisionShape *shape,uint32 x1,uint32 y1,u
 /* ==== 0x00114120  (file offset 0x14120)  progress_find_record ======================================== */
 /* GUESS: names (and that the first value is a best score). The saved record with the name `name` (a
    level's, e.g. KHApp.pBufc4): its two values in *best and *second and 1; 0 when there is none, the
-   outputs left as they are (the callers clear them first). The menu code (FUN_00101ad8) reads it after a
+   outputs left as they are (the callers clear them first). The menu code (screen_stack_handle_event) reads it after a
    level, to store a better score with progress_set_record, and to list the records. Verified against the
    binary under emulation (unicorn, callees stubbed): 795 cases, the same. */
 int32 progress_find_record(Progress *progress,const char *name,int32 *best,int32 *second)
@@ -13856,7 +13524,7 @@ void game_setup_objects(Game *game,int32 *error)
 /* ==== 0x00119ABC  (file offset 0x19ABC)  screen_stack_all_keys_bound ================================= */
 /* GUESS: name. 1 when each of the Controls screen's 7 key pickers has a key bound (its setting, a
    Progress.controls[] entry, is not AVK_UNDEFINED), else 0; all 7 are checked. The Controls screen
-   (FUN_00101ad8, events 0x46 and 0x48) stays open while it is 0. The binary compares with 0xE010 as `sub
+   (screen_stack_handle_event, events 0x46 and 0x48) stays open while it is 0. The binary compares with 0xE010 as `sub
    ip, r2, #0xe000; subs ip, ip, #0x10`. Verified against the binary under emulation (unicorn, callees
    stubbed): 572 cases, the same. */
 int32 screen_stack_all_keys_bound(ScreenStack *stack)
@@ -14390,11 +14058,11 @@ void kh_OnKey(KHApp *pMe,AEEEvent eCode,uint16 wParam,uint32 dwParam)
     }
     if (top == (Screen *)pMe->hud &&
         (float_compare_greater(pMe->progress->health,0),FLOAT_GT(pMe->progress->health,0))) {
-      FUN_00101ad8((int *)pMe->screens,pMe->field_cc != 5 ? 8 : 7);
+      screen_stack_handle_event(pMe->screens,pMe->field_cc != 5 ? 8 : 7);
       return;
     }
     if (top->softKeys[1] == (UIElement *)0x0) {
-      FUN_00101ad8((int *)pMe->screens,7);
+      screen_stack_handle_event(pMe->screens,7);
       return;
     }
     memcpy_word_aligned(ids,(void *)DATA_AT_001279E0,0x14);
@@ -14404,7 +14072,7 @@ void kh_OnKey(KHApp *pMe,AEEEvent eCode,uint16 wParam,uint32 dwParam)
       if ((*g_pHelperFuncs->wstrcmp)(text,label) == 0) {
         (*g_pHelperFuncs->free)(text);
         if (ids[i] == TEXT_REPLAY) {
-          FUN_00101ad8((int *)pMe->screens,7);
+          screen_stack_handle_event(pMe->screens,7);
           return;
         }
         if (ui_element_find_child((UIElement *)top,600) == 0)
@@ -16764,7 +16432,7 @@ int32 enemy_attack_step(Enemy *enemy,int32 now)
    the first time) is used (GAME_BUGS.md). Each match rebuilds the text: the part before it (strncpy, which
    writes no terminator: BREW's MALLOC zeroes the block), the label and the rest, then frees the old text
    and copies the new one into a second allocation of the same size; none is checked. Used for the help
-   screens (FUN_00101ad8, 0xe / 0xf) and the script's addUIInfo / addUIText. The binary picks the label by
+   screens (screen_stack_handle_event, 0xe / 0xf) and the script's addUIInfo / addUIText. The binary picks the label by
    a binary search over the key codes (0x0011eec4 - 0x0011ef74). Verified against the binary under
    emulation (unicorn, callees stubbed): 3,000 cases, the same. */
 void text_expand_key_names(AppContext *context,char **text)
@@ -17381,7 +17049,7 @@ void animations_set_priority(Animations *animations,int32 index,uint8 priority)
    (unless it is -1) and `downloaded`, and 1 is returned, without saving; otherwise the last free slot
    (name 0 or "") gets the name (string_replace), `best` (even -1) and `downloaded`, the records are saved
    (records_save) and 1 is returned; 0 when all 25 slots are taken. Used after a level for a better score
-   (FUN_00101ad8's level summary, which saved the records just before: an improvement of a known level is
+   (screen_stack_handle_event's level summary, which saved the records just before: an improvement of a known level is
    written only by a later save, GAME_BUGS.md), by the ranking's reply (screen_stack_on_web_event, cases 6
    and 7: the downloaded list's name~value pairs). Verified against the binary under emulation (unicorn,
    callees stubbed): 9,000 cases, the same. */
@@ -17509,7 +17177,7 @@ void enemy_set_target(Enemy *enemy,int32 how)
 /* ==== 0x001200AC  (file offset 0x200AC)  progress_set_user_id ======================================== */
 /* GUESS: name. Stores a copy of the online user id a server reply gave (web_request_parse_reply, for a
    download's and a ranking's reply), unless the player has one already (not 0, not ""): it is the uid= of
-   the web requests (FUN_00101ad8) and is saved with the game (settings_save, settings_load). A stored ""
+   the web requests (screen_stack_handle_event) and is saved with the game (settings_save, settings_load). A stored ""
    is overwritten without being freed, and the malloc is not checked (research_notes/decomp/GAME_BUGS.md).
    Returns nothing: r0 is strcmp's result on the early exit, strcpy's after the tail jump, and no caller
    reads it. Verified against the binary under emulation (unicorn, callees stubbed): 1,025 cases, the same.
@@ -17699,7 +17367,7 @@ void app_context_set_music(AppContext *context,int32 music)
 /* GUESS: names. Stops the music: no music (MUSIC_NONE) and each of the app context's two music sets
    stopped (sound_set_stop), destroyed (sound_set_destroy) and cleared. EVT_APP_SUSPEND (kh_HandleEvent)
    keeps `music` across it, so that EVT_APP_RESUME starts the same music again (app_context_set_music).
-   Also called by the menus (FUN_00101ad8), when a screen closes (screen_stack_close_top) and on a state
+   Also called by the menus (screen_stack_handle_event), when a screen closes (screen_stack_close_top) and on a state
    change (app_load_level). Verified against the binary under emulation (unicorn, callees stubbed): 377
    cases, the same. */
 void app_context_stop_music(AppContext *context)
@@ -18325,7 +17993,7 @@ void level_object_unload_clipart(LevelObject *object,int32 dropAnimations,int32 
    played (playTime), then sets dwStartTimeMS to the time now, so the next call counts from here. The
    leftover milliseconds are dropped, and the clock is read a second time for the new start
    (research_notes/decomp/GAME_BUGS.md). kh_OnAppStop calls it before saving the settings, and the online
-   menu (FUN_00101ad8) before each request that sends playTime as t=. Verified against the binary under
+   menu (screen_stack_handle_event) before each request that sends playTime as t=. Verified against the binary under
    emulation (unicorn, callees stubbed): 388 cases, the same. */
 void progress_add_play_time(Progress *progress)
 
@@ -19735,7 +19403,7 @@ void level_object_update(LevelObject *object,int32 now,int32 elapsed)
    `worldTime`, which it never reads): stage 0 ends after 2000 ms, stage 1 when its animation has finished
    (state 4); a stage change loads the next stage's scene (intro_load_scene with `error`) and starts it, by
    a tail jump to intro_start (0x0012422c). In stage 2, each timeline animation inside its window is shown
-   at time - start; at 4200 ms the title menu opens once (FUN_00101ad8(app->screens, 0x5a); GUESS: the
+   at time - start; at 4200 ms the title menu opens once (screen_stack_handle_event(app->screens, 0x5a); GUESS: the
    menu), and from 13802 ms the timeline goes back to 4467 ms. Verified against the binary under emulation
    (unicorn, callees stubbed): 3,000 cases, the same. */
 void intro_update(Intro *intro,int32 worldTime,int32 elapsed,int32 *error)
@@ -19762,7 +19430,7 @@ void intro_update(Intro *intro,int32 worldTime,int32 elapsed,int32 *error)
         animations_set_position(intro->app->animations,intro->timelineAnimations[i],intro->time - intro->starts[i]);
     if (intro->time >= 4200 && !intro->menuOpened) {
       intro->menuOpened = 1;
-      FUN_00101ad8((int32 *)intro->app->screens,0x5a);
+      screen_stack_handle_event(intro->app->screens,0x5a);
     }
     if (intro->time >= 13802)
       intro->time = INTEGER_4467;
@@ -19827,7 +19495,7 @@ void app_tick(KHApp *app)
       progress_save(app->progress,(const char *)0x0);
       app_load_level(app);
       if (app->progress->summaryPending != 0)
-        FUN_00101ad8((int *)app->screens,0x75);
+        screen_stack_handle_event(app->screens,0x75);
     }
     else if (state == 4) {   /* a save */
       app_context_run_object_script(app->context,WORD_HEXADECIMAL_21BF9442,

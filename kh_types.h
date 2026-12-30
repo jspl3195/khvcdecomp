@@ -83,8 +83,8 @@ typedef struct KHApp {
                                         opening, 2 a new game, 3 the next level, 4 a save, 7 a saved game,
                                         0xd quit, 0xe - 0x10 "Loading" first; 5 paused (app_pause) */
     struct ScreenStack *screens;     /* +0xd0 the open screens (menus); created by screen_stack_create(0,
-                                        pMe), destroyed by screen_stack_destroy. FUN_00101ad8 handles
-                                        its events */
+                                        pMe), destroyed by screen_stack_destroy.
+                                        screen_stack_handle_event handles its events */
     struct Hud    *hud;              /* +0xd4 the in-game HUD (hud_create); cleared when its screen is
                                         closed (screen_stack_close_top) */
     uint32         fpStatus;         /* +0xd8 GUESS: soft-float status word (what a compiler fplib keeps in a
@@ -189,7 +189,7 @@ typedef struct ScreenStack {
     AEERect *rect;                /* +0x14 GUESS: name; the display's rectangle: every screen's size
                                      (screen_create) */
     struct WebRequest *webRequest; /* +0x18 the current ranking or download request: the menu handler
-                                     (FUN_00101ad8) destroys the previous one and creates it, with
+                                     (screen_stack_handle_event) destroys the previous one and creates it, with
                                      screen_stack_on_web_event as its listener; 0 at creation, destroyed by
                                      screen_stack_destroy */
     IImage *frameImages[6];       /* +0x1c the corners of the framed text boxes (text_box_draw): left and
@@ -202,8 +202,9 @@ typedef struct ScreenStack {
                                      -1011 (screen_stack_create; screen_stack_get_text) */
     struct UIElement *keyPickers[7]; /* +0x44 GUESS: name; the Controls screen's key pickers (ids 400 -
                                      406), one per Progress.controls[] entry (screen_stack_all_keys_bound) */
-    int32    field_60;              /* +0x60 0 when FUN_00101ad8 starts a download for event 100, else 1;
-                                     the web reply handler (screen_stack_on_web_event) reads it */
+    int32    field_60;              /* +0x60 0 when screen_stack_handle_event starts a download for event
+                                     100, else 1; the web reply handler (screen_stack_on_web_event) reads
+                                     it */
     char    *savedLevelName;        /* +0x64 GUESS: name; a copy of KHApp.pBufc4 made (string_replace)
                                      before pBufc8 replaces it for a download; 0 at creation */
 } ScreenStack;                    /* 0x68 bytes (screen_stack_create); only the fields named so far */
@@ -262,7 +263,8 @@ typedef struct UIElement {
                                      (ui_element_get_border_color) */
     uint8  hasBackground;         /* +0x1c FUN_00107d24 paints its rectangle (secondary fill, border outline) */
     uint8  unknown_1d[0x03];
-    int32   *owner;                 /* +0x20 the menu (screen) it belongs to; FUN_00101ad8 handles its events */
+    int32   *owner;                 /* +0x20 the menu (screen) it belongs to; screen_stack_handle_event
+                                       handles its events */
     UIList *children;             /* +0x24 its children, by id (ui_element_find_child) */
     int32    nextAutomaticId;       /* +0x28 counts down from 0: the ids -1, -2, ... given to children
                                      added without an id (or with one already in use) */
@@ -488,10 +490,10 @@ typedef struct Progress {
     char    *userId;                /* +0x590 GUESS: name; the online user id (the web requests'
                                      uid=), set once by progress_set_user_id */
     int32    soundVolume;           /* +0x594 GUESS: name; the sound effects' volume: 40 at creation, the
-                                     menu (FUN_00101ad8) cycles it through 20, 40, 60 and 0; set on the
-                                     app's effects (KHApp.effects) with sound_set_set_volume, and an
-                                     effect plays (sound_set_play) only while it is above 0; saved with
-                                     the settings */
+                                     menu (screen_stack_handle_event) cycles it through 20, 40, 60 and 0;
+                                     set on the app's effects (KHApp.effects) with sound_set_set_volume,
+                                     and an effect plays (sound_set_play) only while it is above 0; saved
+                                     with the settings */
     int32    musicVolume;           /* +0x598 GUESS: name; the music's volume: 40 at creation, cycled the
                                      same way; set with sound_set_set_volume on the context's two sound
                                      sets, a level's and the training's music; saved with the settings */

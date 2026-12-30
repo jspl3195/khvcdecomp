@@ -375,7 +375,7 @@ int32 raise_signal(int32 signal,int32 type);   /* 0x00101458 GUESS: name, see kh
 int32 semihosting_exit(void);   /* 0x001014BC (no Ghidra function) */
 int32 default_signal_handler(int32 signal,int32 type);   /* 0x001014D4 (no Ghidra function) */
 int32 debug_write_char(char character);   /* 0x00101638 GUESS: name, see kh_mod.c */
-undefined4 FUN_00101ad8(int *param_1,int param_2);
+int32 screen_stack_handle_event(ScreenStack *stack,int32 event);   /* 0x00101AD8 GUESS: name, see kh_mod.c */
 void hud_resume(Hud *hud);   /* 0x001051D4 GUESS: name, see kh_mod.c */
 int32 ui_element_set_focus(UIElement *element,Screen *screen);   /* 0x00105224 GUESS: name, see kh_mod.c */
 int32 hud_show_text(Hud *hud,AECHAR *text,int32 left,int32 top,int32 right,int32 bottom,int32 tailX,int32 tailY,int32 slot);   /* 0x001052E0 GUESS: name, see kh_mod.c */
@@ -842,7 +842,7 @@ uint32 float_multiply(uint32 a,uint32 b);   /* 0x001269CC GUESS: name, see kh_mo
                                    "Score" (language.m3g) */
 #define TEXT_RANK 0x04D4D70F   /* was DAT_00102b24 (word at 0x00102B24); the text id of
                                   "Rank" (language.m3g) */
-/* The screens' kinds (Screen.kind; GUESS: names), set by the menus (FUN_00101ad8) and hud_create. */
+/* The screens' kinds (Screen.kind; GUESS: names), set by the menus (screen_stack_handle_event) and hud_create. */
 #define SCREEN_PLAIN            0      /* screen_create's */
 #define SCREEN_TITLE            1      /* the title menu (event 0x5a) */
 #define SCREEN_PICTURE          2      /* a picture (event 0x6f); closing it stops the music */
