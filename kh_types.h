@@ -833,7 +833,7 @@ typedef struct Character {
     int32    field_284;             /* +0x284 set to 1 by a script setCombatRegion without a region */
     uint32 field_288;             /* +0x288 a float (its bits); level data 0x1218EC09 */
     uint32 field_28c;             /* +0x28c a float (its bits); level data 0x2073D363 */
-    int32    field_290;             /* +0x290 0 at creation */
+    uint32   field_290;             /* +0x290 a float (its bits): the fall left (character_move_by_keys); 0 at creation */
     uint32 field_294;             /* +0x294 a float (its bits): float_divide(level data 0x1932DEDD,
                                      1000.0) */
     int32    field_298;             /* +0x298 when set (or field_29c), a move leaves its state alone

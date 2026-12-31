@@ -129,6 +129,19 @@ void *swv_memset(void *destination,uint32 value,uint32 byteCount)
   return destination;
 }
 
+/* ==== 0x01000128  (file offset 0x00128)  rt_pvfn ===================================================== */
+/* The ARM C++ library's pure virtual function trap (GUESS: the name; ADS's __pvfn): the entry the static
+   engine vtables (rt/swv_vtables.S) hold for an abstract class's unimplemented slots (swvArray's +0x8 ..
+   +0x10, swvSection's +0x4 / +0x8, swvM3GParser's +0x18 .. +0x24, swvRayIntersectionBase's +0x4). Raises
+   signal 12, "Pure virtual fn called" (SIGNAL_MESSAGE_TABLE), through c_raise as a tail jump, whose 0 it
+   returns. Ghidra had no function here (two instructions after swv_memset; ghidra_scripts/
+   CreateHandWrittenFunctions.java creates it); written from its disassembly. Evidence: 0x01000128 -
+   0x0100012c (`mov r0, #0xc` / `b 0x01000c30`). */
+int32 rt_pvfn(void)
+
+{
+  return c_raise(12);
+}
 /* ==== 0x01000130  (file offset 0x00130)  rt_memclr_w ================================================= */
 /* GUESS: name. memset(destination, 0, byteCount) for a word-aligned destination: the ARM C library's
    __rt_memclr_w (__aeabi_memclr4 in later ABIs), kh.mod's memset (0x00100110) again: r2 = 0, then the fill
@@ -359,12 +372,13 @@ void swv_vec_delete(uint8 *items,uint32 size,uint32 dtor,uint32 dealloc)
     }
   }
   if (dealloc == 0)
-    helper_free(header);
+    helper_free_thunk_1(header);
   else
     (*(code *)dealloc)(header);
 }
 
 /* ==== 0x01000500  (file offset 0x00500)  swv_setjmp ================================================== */
+#ifndef KHVC_ASM_RUNTIME   /* the build uses rt/setjmp.S: this listing no compiler can produce */
 /* setjmp (GUESS: the ARM C library's): stores r8, r9, fp (r11), lr, then r4-r7, then sl (r10), sp into the
    buffer (env[0..9]), and env[10] the r0 left by a `bl` to the next instruction (an absent weak routine,
    so env + 10 itself), and returns 0; swv_longjmp (0x01000524) makes it return again with its value. Used
@@ -383,8 +397,10 @@ int32 swv_setjmp(uint32 *env)
   env[10] = (uint32)(env + 10);
   return result;
 }
+#endif
 
 /* ==== 0x01000524  (file offset 0x00524)  swv_longjmp ================================================= */
+#ifndef KHVC_ASM_RUNTIME   /* the build uses rt/setjmp.S: this listing no compiler can produce */
 /* GUESS: name (the routine is certain: longjmp; GUESS: the ARM C library's). Jumps back to the
    swv_setjmp that filled env, which then returns val (1 when val is 0). Evidence (0x01000524 -
    0x0100054c), from the end of env: env[10] is passed to a `bl` to the next instruction (how the ARM
@@ -402,6 +418,7 @@ void swv_longjmp(uint32 *env,int32 val)
   /* r4-r9 and fp restored from env; returns again from swv_setjmp's call (env[3], lr) with val */
   (*(code *)(env[3] & ~3u))(val);
 }
+#endif
 
 /* ==== 0x01000550  (file offset 0x00550)  math_cos ==================================================== */
 /* GUESS: name (the routine is certain: the C library's cos, fdlibm's cos). |x| <= pi/4 (the high word up
@@ -674,6 +691,7 @@ uint64 ll_udiv(uint32 aLow,uint32 aHigh,uint32 bLow,uint32 bHigh)
 }
 
 /* ==== 0x01000C24  (file offset 0x00C24)  rt_stack_postlongjmp ======================================== */
+#ifndef KHVC_ASM_RUNTIME   /* the build uses rt/setjmp.S: this listing no compiler can produce */
 /* GUESS: name (GUESS: the ARM C library's __rt_stack_postlongjmp, which longjmp calls to reset the stack;
    with one stack, not chunks, it is only this). The binary (0x01000c24 - 0x01000c2c): `stmdb sp!, {r0,
    r1}` / `ldmia sp, {r10, sp}` / `mov pc, lr`: the stack limit (r10, sl) becomes stackLimit and the
@@ -684,6 +702,7 @@ void rt_stack_postlongjmp(uint32 stackLimit,uint32 stackPointer)
 {
   /* r10 = stackLimit; sp = stackPointer */
 }
+#endif
 
 /* ==== 0x01000C30  (file offset 0x00C30)  c_raise ===================================================== */
 /* GUESS: name. The C library's raise(sig) (ISO C 7.14.2.1; GUESS: the ARM C library's, built on its
@@ -1302,7 +1321,7 @@ int32 default_signal_handler(int32 signal,int32 type)
     message = "Unknown signal";
   else {
     /* signal * 0x17 + 0x010429c5: the table at 0x010429dc, entry 1 first */
-    message = (const char *)(signal * 0x17 + DATA_AT_010429C5_OFFSET + 0x1001c45);
+    message = SIGNAL_MESSAGE_TABLE[signal - 1];
     if (signal == 2) {
       if (type & 0x04000000)
         detail = "Invalid Operation";
@@ -1461,11 +1480,11 @@ int AEEStaticMod_New(int16 nSize,IShell *pIShell,AEEHelperFuncs *ph,IModule **pp
       result = 2;
     else {
       vtbl = (IModuleVtbl *)((uint8 *)module + nSize);
-      vtbl->AddRef = (uint32 (*)(IModule *))(ADDRESS_OF_AEEMod_AddRef_OFFSET + 0x10029f8);
-      vtbl->Release = (uint32 (*)(IModule *))(ADDRESS_OF_AEEMod_Release_OFFSET + 0x1002a04);
+      vtbl->AddRef = (uint32 (*)(IModule *))AEEMod_AddRef;
+      vtbl->Release = (uint32 (*)(IModule *))AEEMod_Release;
       vtbl->CreateInstance = (int (*)(IModule *,IShell *,AEECLSID,void **))
-                                 (ADDRESS_OF_AEEMod_CreateInstance_OFFSET + 0x1002a10);
-      vtbl->FreeResources = (void (*)(IModule *,IHeap *,IFileMgr *))(DATA_AT_0100290C_OFFSET + 0x1002a1c);
+                                 (uint32)AEEMod_CreateInstance;
+      vtbl->FreeResources = (void (*)(IModule *,IHeap *,IFileMgr *))AEEMod_FreeResources;
       module->pvt = vtbl;
       module->m_nRefs = 1;
       module->m_pIShell = pIShell;
@@ -1511,9 +1530,9 @@ void swvObject3D_AddAnimationTrackValue(uint8 *object,uint8 *track)
     tracks = (uint8 *)swv_New(0x20);
     if (tracks != NULL) {
       swvArray_Construct(tracks);
-      *(int32 *)tracks = DATA_AT_010025AC_OFFSET + 0x1002ac8;
+      *(int32 *)tracks = (uint32)VTABLE_010025AC;
       swvArray_Construct(tracks + 0x10);
-      *(int32 *)(tracks + 0x10) = DATA_AT_01001EE8_OFFSET + 0x1002ae0;
+      *(int32 *)(tracks + 0x10) = (uint32)VTABLE_01001EE8;
     }
     *(uint8 **)(object + 0x10) = tracks;
   }
@@ -2270,7 +2289,7 @@ uint8 *swvGraphics3DLightTransformArray_Allocate(uint8 *array,int32 capacity)
 
 {
   return swv_vec_new((uint8 *)swv_NewArray(capacity * 68 + 4),capacity,0x44,1,
-                     ADDRESS_OF_swv_Matrix4Construct_OFFSET + 0x1003728);
+                     (uint32)swv_Matrix4Construct);
 }
 
 /* ==== 0x01003740  (file offset 0x03740)  swvGraphics3DLightArray_Allocate ============================ */
@@ -2312,7 +2331,7 @@ uint8 *swvVec3Array_Allocate(uint8 *array,int32 capacity)
 
 {
   return swv_vec_new((uint8 *)swv_NewArray(capacity * 12 + 4),capacity,0xc,1,
-                               ADDRESS_OF_swvVec3_Construct_OFFSET + 0x1003784);
+                               (uint32)swvVec3_Construct);
 }
 
 /* ==== 0x010037A0  (file offset 0x037A0)  swvVertexStageEntryArray_Allocate =========================== */
@@ -2328,7 +2347,7 @@ uint8 *swvVertexStageEntryArray_Allocate(uint8 *array,int32 capacity)
 
 {
   return swv_vec_new((uint8 *)swv_NewArray(capacity * 0x50),capacity,0x50,0,
-                     ADDRESS_OF_swvVertexStageEntry_Construct_OFFSET + 0x10037c8);
+                     (uint32)swvVertexStageEntry_Construct);
 }
 
 /* ==== 0x010037E4  (file offset 0x037E4)  swvReferenceArray_Allocate ================================== */
@@ -2358,7 +2377,7 @@ uint8 *swvClipVertexArray_Allocate(uint8 *array,int32 capacity)
 
 {
   return swv_vec_new((uint8 *)swv_NewArray(capacity * 68 + 4),capacity,0x44,1,
-                     ADDRESS_OF_swvClipVertex_Construct_OFFSET + 0x100381c);
+                     (uint32)swvClipVertex_Construct);
 }
 
 /* ==== 0x01003838  (file offset 0x03838)  swvAppearanceArray_Allocate ================================= */
@@ -2414,7 +2433,7 @@ uint8 *swvVertexStageVectorArray_Allocate(uint8 *array,int32 capacity)
 
 {
   return swv_vec_new((uint8 *)swv_NewArray(capacity * 12 + 4),capacity,0xc,1,
-                     ADDRESS_OF_swvVertexStageVector_Construct_OFFSET + 0x1003888);
+                     (uint32)swvVertexStageVector_Construct);
 }
 
 /* ==== 0x010038A4  (file offset 0x038A4)  swvMorphTargetArray_Allocate ================================ */
@@ -2470,7 +2489,7 @@ uint8 *swvRendererLightArray_Allocate(uint8 *array,int32 capacity)
 
 {
   return swv_vec_new((uint8 *)swv_NewArray(capacity * 144 + 4),capacity,0x90,1,
-                     ADDRESS_OF_swvRendererLight_Construct_OFFSET + 0x10038f4);
+                     (uint32)swvRendererLight_Construct);
 }
 
 /* ==== 0x01003910  (file offset 0x03910)  swvCleanupFrameArray_Allocate =============================== */
@@ -2501,7 +2520,7 @@ uint8 *swvRaySegmentArray_Allocate(uint8 *array,int32 capacity)
 
 {
   return swv_vec_new((uint8 *)swv_NewArray(capacity * 24 + 4),capacity,0x18,1,
-                     ADDRESS_OF_swvRaySegment_Construct_OFFSET + 0x1003944);
+                     (uint32)swvRaySegment_Construct);
 }
 
 /* ==== 0x0100395C  (file offset 0x0395C)  swvSkinBoneArray_Allocate =================================== */
@@ -2531,7 +2550,7 @@ uint8 *swvSkinBoneEntryArray_Allocate(uint8 *array,int32 capacity)
 
 {
   return swv_vec_new((uint8 *)swv_NewArray(capacity * 144 + 4),capacity,0x90,1,
-                     ADDRESS_OF_swvSkinBoneEntry_Construct_OFFSET + 0x1003994);
+                     (uint32)swvSkinBoneEntry_Construct);
 }
 
 /* ==== 0x010039AC  (file offset 0x039AC)  swvUserParameterArray_Allocate ============================== */
@@ -2561,7 +2580,7 @@ uint8 *swvSkinBoneSetArray_Allocate(uint8 *array,int32 capacity)
 
 {
   return swv_vec_new((uint8 *)swv_NewArray(capacity * 76 + 4),capacity,0x4c,1,
-                     ADDRESS_OF_swvSkinBoneSet_Construct_OFFSET + 0x10039e8);
+                     (uint32)swvSkinBoneSet_Construct);
 }
 
 /* ==== 0x01003A00  (file offset 0x03A00)  swvRenderList_Allocate ====================================== */
@@ -3160,7 +3179,7 @@ int32 swvArchive_Open(SwvExtObject *archive,const char *path)
         read = (uint32)(*file->pvt->Read)(file,buffer,0x400);
         if (read < 0x26)
           result = WORD_HEXADECIMAL_0001000B;
-        if ((*g_pHelperFuncs->memcmp)(buffer,(const void *)(DATA_AT_0103FAAC_OFFSET + 0x100444c),0xc) != 0)
+        if ((*g_pHelperFuncs->memcmp)(buffer,(const void *)SWVARC_SIGNATURE,0xc) != 0)
           result = WORD_HEXADECIMAL_0001000B;
         if (buffer[0xc] != 0)
           result = WORD_HEXADECIMAL_0001000B;
@@ -3354,7 +3373,7 @@ int32 swvM3GReader_InitObjectTable(uint8 *reader)
     swvArray_SetCapacity(reader + 0xb0,0x20);
     entry = 0;
     swvM3GObjectTable_Append(reader + 0xa0,&entry);
-    swvReferencedFlagArray_Append(reader + 0xb0,(const uint32 *)(DATA_AT_01040138_OFFSET + 0x10048d4));
+    swvReferencedFlagArray_Append(reader + 0xb0,(REFERENCED_FLAG_VALUES + 1));
   }
   return idle;
 }
@@ -4537,7 +4556,7 @@ uint8 *swvObject3D_CopyFrom(uint8 *object,uint8 *source)
     parameters = (uint8 *)swv_New_2(0x10);
     if (parameters != NULL) {
       swvArray_Construct(parameters);
-      *(uint32 *)parameters = DATA_AT_01002628_OFFSET + 0x10065cc;
+      *(uint32 *)parameters = (uint32)VTABLE_01002628;
     }
     *(uint8 **)(object + 0x14) = parameters;
     swvArray_SetCount(parameters,(int32)count);
@@ -4839,7 +4858,7 @@ uint8 *swvTransformable_CopyFrom(uint8 *transformable,uint8 *source)
     swv_Vec4Copy(*(uint32 **)(transformable + 0x20) + 6,*(const uint32 **)(source + 0x20) + 6);
     swv_Matrix4Assign(*(uint32 **)(transformable + 0x20) + 0xb,*(const uint32 **)(source + 0x20) + 0xb);
     if ((transformable[0x1c] & 4) == 0 && *(void **)(*(uint8 **)(transformable + 0x20) + 0x28) != NULL)
-      helper_free(*(void **)(*(uint8 **)(transformable + 0x20) + 0x28));
+      helper_free_thunk_3(*(void **)(*(uint8 **)(transformable + 0x20) + 0x28));
     if ((source[0x1c] & 4) != 0)
       *(void **)(*(uint8 **)(transformable + 0x20) + 0x28) = *(void **)(*(uint8 **)(source + 0x20) + 0x28);
     else {
@@ -7816,8 +7835,8 @@ void swvFactoryTable_Create(void)
   uint32 *table = (uint32 *)swv_New_2(0x7c);
 
   if (table != NULL) {
-    table[0] = DATA_AT_0100203C_OFFSET + 0x1009924;
-    table[0] = DATA_AT_01002268_OFFSET + 0x1009930;
+    table[0] = (uint32)VTABLE_0100203C;
+    table[0] = (uint32)VTABLE_01002268;
   }
   *(uint32 **)engine = table;
   swvFactoryTable_Init((uint8 *)table);
@@ -7897,13 +7916,13 @@ uint8 *swvPick_NewRecord(void)
   int32 i;
 
   if (record != NULL) {
-    record[0] = DATA_AT_0100203C_OFFSET_2 + 0x1009a28;
-    record[1] = DATA_AT_01001E5C_OFFSET + 0x1009a30;
+    record[0] = (uint32)VTABLE_0100203C;
+    record[1] = (uint32)VTABLE_01001E5C;
     record[2] = 0;
-    record[0] = DATA_AT_01002248_OFFSET + 0x1009a40;
-    record[1] = DATA_AT_01002248_OFFSET + 0x1009a40 + 8;
-    record[0] = DATA_AT_01002324_OFFSET_2 + 0x1009a54;
-    record[1] = DATA_AT_01002324_OFFSET_2 + 0x1009a54 + 8;
+    record[0] = (uint32)VTABLE_01002248;
+    record[1] = (uint32)VTABLE_01002248 + 8;
+    record[0] = (uint32)VTABLE_01002324;
+    record[1] = (uint32)VTABLE_01002324 + 8;
     record[3] = 0;
     record[4] = 0;
     record[5] = 0;
@@ -8038,7 +8057,7 @@ void swvEngineState_FreeErrorFrames(void)
   uint8 *engine = (uint8 *)swv_EngineState();
 
   if (*(uint8 **)(engine + 0xc) != NULL) {
-    helper_free(*(uint8 **)(engine + 0xc));
+    helper_free_thunk_3(*(uint8 **)(engine + 0xc));
     *(uint8 **)(engine + 0xc) = NULL;
   }
 }
@@ -8076,7 +8095,7 @@ void swvEngineState_DestroyCleanupStack(void)
 void swvReferencedFlagArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009C88  (file offset 0x09C88)  swvWordArray_Free =========================================== */
@@ -8086,7 +8105,7 @@ void swvReferencedFlagArray_Free(uint8 *array,uint32 *items)
 void swvWordArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009C90  (file offset 0x09C90)  swvIntArray_Free ============================================ */
@@ -8098,7 +8117,7 @@ void swvWordArray_Free(uint8 *array,uint32 *items)
 void swvIntArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009C98  (file offset 0x09C98)  swvFixedArray_Free ========================================== */
@@ -8110,7 +8129,7 @@ void swvIntArray_Free(uint8 *array,uint32 *items)
 void swvFixedArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009CA0  (file offset 0x09CA0)  swvByteArray_Free =========================================== */
@@ -8120,7 +8139,7 @@ void swvFixedArray_Free(uint8 *array,uint32 *items)
 void swvByteArray_Free(uint8 *array,uint8 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009CA8  (file offset 0x09CA8)  swvHalfwordArray_Free ======================================= */
@@ -8130,7 +8149,7 @@ void swvByteArray_Free(uint8 *array,uint8 *items)
 void swvHalfwordArray_Free(uint8 *array,uint16 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009CB0  (file offset 0x09CB0)  swvEngineState_DestroyFactoryTable ========================== */
@@ -8145,7 +8164,7 @@ void swvHalfwordArray_Free(uint8 *array,uint16 *items)
 void swvEngineState_DestroyFactoryTable(void)
 
 {
-  uint8 *engine = (uint8 *)swv_GetGlobal00();
+  uint8 *engine = (uint8 *)swv_GetGlobal00_thunk();
   int32 *object;
   int32 vtable;
 
@@ -8170,7 +8189,7 @@ void swvEngineState_DestroyFactoryTable(void)
 void swvDoublewordArray_Free(uint8 *array,uint8 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009CF4  (file offset 0x09CF4)  swvAlignmentNodeArray_Free ================================== */
@@ -8182,7 +8201,7 @@ void swvDoublewordArray_Free(uint8 *array,uint8 *items)
 void swvAlignmentNodeArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009CFC  (file offset 0x09CFC)  swvGraphics3DLightTransformArray_Free ======================= */
@@ -8196,7 +8215,7 @@ void swvAlignmentNodeArray_Free(uint8 *array,uint32 *items)
 void swvGraphics3DLightTransformArray_Free(uint8 *array,uint8 *items)
 
 {
-  swv_vec_delete(items,0x44,ADDRESS_OF_swv_Matrix4Destroy_OFFSET + 0x1009d10,0);
+  swv_vec_delete(items,0x44,(uint32)swv_Matrix4Destroy,0);
 }
 
 /* ==== 0x01009D18  (file offset 0x09D18)  swvGraphics3DLightArray_Free ================================ */
@@ -8208,7 +8227,7 @@ void swvGraphics3DLightTransformArray_Free(uint8 *array,uint8 *items)
 void swvGraphics3DLightArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009D20  (file offset 0x09D20)  swvLightArray_Free ========================================== */
@@ -8220,7 +8239,7 @@ void swvGraphics3DLightArray_Free(uint8 *array,uint32 *items)
 void swvLightArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009D28  (file offset 0x09D28)  swvVec3Array_Free =========================================== */
@@ -8233,7 +8252,7 @@ void swvLightArray_Free(uint8 *array,uint32 *items)
 void swvVec3Array_Free(uint8 *array,uint8 *items)
 
 {
-  swv_vec_delete(items,0xc,ADDRESS_OF_swvVec3_Destroy_OFFSET_4 + 0x1009d3c,0);
+  swv_vec_delete(items,0xc,(uint32)swvVec3_Destroy,0);
 }
 
 /* ==== 0x01009D44  (file offset 0x09D44)  swvVertexStageEntryArray_Free =============================== */
@@ -8246,7 +8265,7 @@ void swvVec3Array_Free(uint8 *array,uint8 *items)
 void swvVertexStageEntryArray_Free(uint8 *array,uint8 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009D4C  (file offset 0x09D4C)  swvReferenceArray_Free ====================================== */
@@ -8258,7 +8277,7 @@ void swvVertexStageEntryArray_Free(uint8 *array,uint8 *items)
 void swvReferenceArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009D54  (file offset 0x09D54)  swvClipVertexArray_Free ===================================== */
@@ -8271,7 +8290,7 @@ void swvReferenceArray_Free(uint8 *array,uint32 *items)
 void swvClipVertexArray_Free(uint8 *array,uint8 *items)
 
 {
-  swv_vec_delete(items,0x44,ADDRESS_OF_swvClipVertex_Destroy_OFFSET + 0x1009d68,0);
+  swv_vec_delete(items,0x44,(uint32)swvClipVertex_Destroy,0);
 }
 
 /* ==== 0x01009D70  (file offset 0x09D70)  swvAppearanceArray_Free ===================================== */
@@ -8283,7 +8302,7 @@ void swvClipVertexArray_Free(uint8 *array,uint8 *items)
 void swvAppearanceArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009D78  (file offset 0x09D78)  swvCleanupObjectArray_Free ================================== */
@@ -8295,7 +8314,7 @@ void swvAppearanceArray_Free(uint8 *array,uint32 *items)
 void swvCleanupObjectArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009D80  (file offset 0x09D80)  swvIndexBufferArray_Free ==================================== */
@@ -8307,7 +8326,7 @@ void swvCleanupObjectArray_Free(uint8 *array,uint32 *items)
 void swvIndexBufferArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009D88  (file offset 0x09D88)  swvVertexStageVectorArray_Free ============================== */
@@ -8321,7 +8340,7 @@ void swvIndexBufferArray_Free(uint8 *array,uint32 *items)
 void swvVertexStageVectorArray_Free(uint8 *array,uint8 *items)
 
 {
-  swv_vec_delete(items,0xc,ADDRESS_OF_swvVertexStageVector_Destroy_OFFSET + 0x1009d9c,0);
+  swv_vec_delete(items,0xc,(uint32)swvVertexStageVector_Destroy,0);
 }
 
 /* ==== 0x01009DA4  (file offset 0x09DA4)  swvMorphTargetArray_Free ==================================== */
@@ -8333,7 +8352,7 @@ void swvVertexStageVectorArray_Free(uint8 *array,uint8 *items)
 void swvMorphTargetArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009DAC  (file offset 0x09DAC)  swvM3GObjectTable_Free ====================================== */
@@ -8345,7 +8364,7 @@ void swvMorphTargetArray_Free(uint8 *array,uint32 *items)
 void swvM3GObjectTable_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009DB4  (file offset 0x09DB4)  swvAnimationTrackArray_Free ================================= */
@@ -8357,7 +8376,7 @@ void swvM3GObjectTable_Free(uint8 *array,uint32 *items)
 void swvAnimationTrackArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009DBC  (file offset 0x09DBC)  swvRendererLightArray_Free ================================== */
@@ -8370,7 +8389,7 @@ void swvAnimationTrackArray_Free(uint8 *array,uint32 *items)
 void swvRendererLightArray_Free(uint8 *array,uint8 *items)
 
 {
-  swv_vec_delete(items,0x90,ADDRESS_OF_swvRendererLight_Destroy_OFFSET + 0x1009dd0,0);
+  swv_vec_delete(items,0x90,(uint32)swvRendererLight_Destroy,0);
 }
 
 /* ==== 0x01009DD8  (file offset 0x09DD8)  swvCleanupFrameArray_Free =================================== */
@@ -8384,7 +8403,7 @@ void swvRendererLightArray_Free(uint8 *array,uint8 *items)
 void swvCleanupFrameArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009DE0  (file offset 0x09DE0)  swvRaySegmentArray_Free ===================================== */
@@ -8397,7 +8416,7 @@ void swvCleanupFrameArray_Free(uint8 *array,uint32 *items)
 void swvRaySegmentArray_Free(uint8 *array,uint8 *items)
 
 {
-  swv_vec_delete(items,0x18,ADDRESS_OF_swvRaySegment_Destroy_OFFSET + 0x1009df4,0);
+  swv_vec_delete(items,0x18,(uint32)swvRaySegment_Destroy,0);
 }
 
 /* ==== 0x01009DFC  (file offset 0x09DFC)  swvSkinBoneArray_Free ======================================= */
@@ -8409,7 +8428,7 @@ void swvRaySegmentArray_Free(uint8 *array,uint8 *items)
 void swvSkinBoneArray_Free(uint8 *array,uint8 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009E04  (file offset 0x09E04)  swvSkinBoneEntryArray_Free ================================== */
@@ -8422,7 +8441,7 @@ void swvSkinBoneArray_Free(uint8 *array,uint8 *items)
 void swvSkinBoneEntryArray_Free(uint8 *array,uint8 *items)
 
 {
-  swv_vec_delete(items,0x90,ADDRESS_OF_swvSkinBoneEntry_Destroy_OFFSET_2 + 0x1009e18,0);
+  swv_vec_delete(items,0x90,(uint32)swvSkinBoneEntry_Destroy,0);
 }
 
 /* ==== 0x01009E20  (file offset 0x09E20)  swvUserParameterArray_Free ================================== */
@@ -8434,7 +8453,7 @@ void swvSkinBoneEntryArray_Free(uint8 *array,uint8 *items)
 void swvUserParameterArray_Free(uint8 *array,uint8 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009E28  (file offset 0x09E28)  swvSkinBoneSetArray_Free ==================================== */
@@ -8447,7 +8466,7 @@ void swvUserParameterArray_Free(uint8 *array,uint8 *items)
 void swvSkinBoneSetArray_Free(uint8 *array,uint8 *items)
 
 {
-  swv_vec_delete(items,0x4c,ADDRESS_OF_swvSkinBoneSet_Destroy_OFFSET_2 + 0x1009e3c,0);
+  swv_vec_delete(items,0x4c,(uint32)swvSkinBoneSet_Destroy,0);
 }
 
 /* ==== 0x01009E44  (file offset 0x09E44)  swvRenderList_Free ========================================== */
@@ -8459,7 +8478,7 @@ void swvSkinBoneSetArray_Free(uint8 *array,uint8 *items)
 void swvRenderList_Free(uint8 *array,uint8 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009E4C  (file offset 0x09E4C)  swvAlignmentTrackerArray_Free =============================== */
@@ -8471,7 +8490,7 @@ void swvRenderList_Free(uint8 *array,uint8 *items)
 void swvAlignmentTrackerArray_Free(uint8 *array,uint32 *items)
 
 {
-  helper_free(items);
+  helper_free_thunk_1(items);
 }
 
 /* ==== 0x01009E54  (file offset 0x09E54)  swvAlignmentTracker_Clear =================================== */
@@ -9493,8 +9512,8 @@ void swv_SpanFillTexturedGeneric(uint8 *raster)
   uint32 flags, destination, index;
 
   for (i = 0; i < 6; i++) {
-    alphaUse[i] = ((const int32 *)(DATA_AT_01042834_OFFSET + 0x100bb8c))[i];
-    colourUse[i] = ((const int32 *)(DATA_AT_0104284C_OFFSET + 0x100bba0))[i];
+    alphaUse[i] = TEXTURE_FORMAT_HAS_ALPHA[i];
+    colourUse[i] = TEXTURE_FORMAT_HAS_COLOUR[i];
   }
   for (i = 0; i < *(int32 *)(raster + 0x26c); i++) {
     remaining[i] = 0;
@@ -10169,24 +10188,24 @@ void swv_RasterTriangleSetup(uint8 *raster)
        0x10000))
     *flags |= 0x400;
   if ((*flags & 4) == 0) {
-    *(int32 *)(raster + 0x2b8) = ADDRESS_OF_swv_SpanFillGeneric_OFFSET + 0x100d310;
+    *(int32 *)(raster + 0x2b8) = (uint32)swv_SpanFillGeneric;
     if (*(int32 *)(raster + 0x25c) == 0 && (*flags & 1) != 0 &&
         (*(int32 *)(raster + 0x260) == 0 || (*flags & 0x800) == 0) && (*flags & 0x20) != 0) {
       if ((*flags & 0x40) == 0) {
         if (blend == 0x40)
-          *(int32 *)(raster + 0x2b8) = ADDRESS_OF_swv_SpanFillGouraudAlpha_OFFSET + 0x100d380;
+          *(int32 *)(raster + 0x2b8) = (uint32)swv_SpanFillGouraudAlpha;
       }
       else if (blend == 0x44) {
         if ((*flags & 2) == 0)
-          *(int32 *)(raster + 0x2b8) = ADDRESS_OF_swv_SpanFillFlatDithered_OFFSET + 0x100d35c;
+          *(int32 *)(raster + 0x2b8) = (uint32)swv_SpanFillFlatDithered;
         else
-          *(int32 *)(raster + 0x2b8) = ADDRESS_OF_swv_SpanFillGouraud_OFFSET + 0x100d364;
+          *(int32 *)(raster + 0x2b8) = (uint32)swv_SpanFillGouraud;
         swv_SetupFlatDither(raster);
       }
     }
   }
   else {
-    *(int32 *)(raster + 0x2b8) = ADDRESS_OF_swv_SpanFillTexturedGeneric_OFFSET + 0x100d22c;
+    *(int32 *)(raster + 0x2b8) = (uint32)swv_SpanFillTexturedGeneric;
     format = *(int32 *)(raster + 0x158);
     if (format != 0x5f && *(int32 *)(raster + 0x18c) == 0x5f && *(int32 *)(raster + 0x16c) >= 0 &&
         *(int32 *)(raster + 0x170) >= 0 && (*(int32 *)(raster + 0x260) == 0 || (*flags & 0x800) == 0) &&
@@ -10195,18 +10214,18 @@ void swv_RasterTriangleSetup(uint8 *raster)
       if (blend == 0x44) {
         if ((*flags & 0x40) != 0) {
           if (*(int32 *)(raster + 0x15c) == 0xe4)
-            *(int32 *)(raster + 0x2b8) = ADDRESS_OF_swv_SpanFillTextured_OFFSET + 0x100d2ac;
+            *(int32 *)(raster + 0x2b8) = (uint32)swv_SpanFillTextured;
           else if (*(int32 *)(raster + 0x15c) == 0xe3) {
             if (notWhite)
-              *(int32 *)(raster + 0x2b8) = ADDRESS_OF_swv_SpanFillTexturedModulated_OFFSET + 0x100d2d4;
+              *(int32 *)(raster + 0x2b8) = (uint32)swv_SpanFillTexturedModulated;
             else
-              *(int32 *)(raster + 0x2b8) = ADDRESS_OF_swv_SpanFillTextured_OFFSET + 0x100d2ac;
+              *(int32 *)(raster + 0x2b8) = (uint32)swv_SpanFillTextured;
           }
         }
       }
       else if (format == 100 && blend == 0x40 && (*flags & 0x40) == 0 &&
                *(int32 *)(raster + 0x15c) == 0xe3)
-        *(int32 *)(raster + 0x2b8) = ADDRESS_OF_swv_SpanFillTexturedBlended_OFFSET + 0x100d2fc;
+        *(int32 *)(raster + 0x2b8) = (uint32)swv_SpanFillTexturedBlended;
     }
   }
   *(int32 *)(raster + 8) = *(int32 *)(raster + 0x288) * *row + *(int32 *)(raster + 0x27c);
@@ -10724,7 +10743,7 @@ uint8 *swvMaterial_New(void)
 
   if (material != NULL) {
     swvObject3D_Construct((uint8 *)material);
-    vtable = DATA_AT_01001DF4_OFFSET + 0x100e600;
+    vtable = (uint32)VTABLE_01001DF4;
     material[0] = vtable;
     material[1] = vtable + 8;
     material[7] = WORD_HEXADECIMAL_00333333;
@@ -10755,13 +10774,13 @@ uint8 *swvDepthImage_New(void)
 
   if (image != NULL) {
     swvImage2D_Construct(image);
-    image[0] = DATA_AT_01001E64_OFFSET + 0x100e668;
-    image[1] = DATA_AT_01001E6C_OFFSET + 0x100e674;
+    image[0] = (uint32)VTABLE_01001E64;
+    image[1] = (uint32)VTABLE_01001E6C;
     image[0x13] = 0;
     image[0x14] = 0;
     image[0x16] = 0x3f800000;
     image[0x15] = 0;
-    image[0x12] = DATA_AT_01001FC0_OFFSET_7 + 0x100e68c;
+    image[0x12] = (uint32)VTABLE_01001FC0;
     image[0x18] = 1;
     image[0x17] = 0;
   }
@@ -10842,7 +10861,7 @@ uint8 *swvBackground_New(void)
 
   if (background != NULL) {
     swvObject3D_Construct((uint8 *)background);
-    vtable = DATA_AT_01001FD4_OFFSET_2 + 0x100e750;
+    vtable = (uint32)VTABLE_01001FD4;
     background[0] = vtable;
     background[1] = vtable + 8;
     background[7] = 0;
@@ -10928,24 +10947,24 @@ uint8 *swvSkinnedMesh_New(void)
 
   if (mesh != NULL) {
     swvMesh_Construct(mesh);
-    vtable = DATA_AT_0100212C_OFFSET_2 + 0x100e83c;
+    vtable = (uint32)VTABLE_0100212C;
     mesh[0] = vtable;
     mesh[1] = vtable + 8;
     mesh[0x2b] = 0;
     swvArray_Construct((uint8 *)(mesh + 0x2c));
-    mesh[0x2c] = DATA_AT_01002614_OFFSET + 0x100e864;
+    mesh[0x2c] = (uint32)VTABLE_01002614;
     swvArray_Construct((uint8 *)(mesh + 0x30));
-    mesh[0x30] = DATA_AT_01002600_OFFSET + 0x100e87c;
+    mesh[0x30] = (uint32)VTABLE_01002600;
     swvArray_Construct((uint8 *)(mesh + 0x34));
-    mesh[0x34] = DATA_AT_0100263C_OFFSET + 0x100e894;
+    mesh[0x34] = (uint32)VTABLE_0100263C;
     swvArray_Construct((uint8 *)(mesh + 0x38));
-    mesh[0x38] = DATA_AT_01001FC0_OFFSET + 0x100e8ac;
+    mesh[0x38] = (uint32)VTABLE_01001FC0;
     mesh[0x3c] = 0;
     mesh[0x3d] = 1;
     mesh[0x3e] = 1;
     mesh[0x40] = 0;
     swvArray_Construct((uint8 *)(mesh + 0x41));
-    mesh[0x41] = DATA_AT_010024DC_OFFSET + 0x100e8e0;
+    mesh[0x41] = (uint32)VTABLE_010024DC;
   }
   return (uint8 *)mesh;
 }
@@ -11056,13 +11075,13 @@ uint8 *swvRayIntersection_New(void)
   int32 i;
 
   if (record != NULL) {
-    record[0] = DATA_AT_0100203C_OFFSET_3 + 0x100e9d8;
-    record[1] = DATA_AT_01001E5C_OFFSET_2 + 0x100e9e0;
+    record[0] = (uint32)VTABLE_0100203C;
+    record[1] = (uint32)VTABLE_01001E5C;
     record[2] = 0;
-    record[0] = DATA_AT_01002248_OFFSET_2 + 0x100e9f0;
-    record[1] = DATA_AT_01002248_OFFSET_2 + 0x100e9f0 + 8;
-    record[0] = DATA_AT_01002324_OFFSET_3 + 0x100ea04;
-    record[1] = DATA_AT_01002324_OFFSET_3 + 0x100ea04 + 8;
+    record[0] = (uint32)VTABLE_01002248;
+    record[1] = (uint32)VTABLE_01002248 + 8;
+    record[0] = (uint32)VTABLE_01002324;
+    record[1] = (uint32)VTABLE_01002324 + 8;
     record[3] = 0;
     record[4] = 0;
     record[5] = 0;
@@ -11226,7 +11245,7 @@ uint8 *swvLight_New(void)
 
   if (light != NULL) {
     swvNode_Construct(light);
-    vtable = DATA_AT_01002790_OFFSET_2 + 0x100eba8;
+    vtable = (uint32)VTABLE_01002790;
     light[0] = vtable;
     light[0x25] = 0xffffff;
     light[1] = vtable + 8;
@@ -11294,7 +11313,7 @@ uint8 *swvSprite3D_New(void)
 
   if (sprite != NULL) {
     swvNode_Construct(sprite);
-    vtable = DATA_AT_01002850_OFFSET_2 + 0x100ec6c;
+    vtable = (uint32)VTABLE_01002850;
     sprite[0] = vtable;
     sprite[1] = vtable + 8;
     sprite[0x22] = 0;
@@ -12064,7 +12083,7 @@ uint8 *swvMesh_IndexBufferValue(const uint8 *mesh,int32 index)
 uint8 *swv_ErrorFramesIfAny(void)
 
 {
-  uint8 *engine = (uint8 *)swv_GetGlobal00();
+  uint8 *engine = (uint8 *)swv_GetGlobal00_thunk();
 
   return engine != NULL ? *(uint8 **)(engine + 0xc) : NULL;
 }
@@ -12079,7 +12098,7 @@ uint8 *swv_ErrorFramesIfAny(void)
 uint8 *swv_EngineMarkerIfAny(void)
 
 {
-  uint8 *engine = (uint8 *)swv_GetGlobal00();
+  uint8 *engine = (uint8 *)swv_GetGlobal00_thunk();
 
   return engine != NULL ? *(uint8 **)(engine + 0x8) : NULL;
 }
@@ -12094,7 +12113,7 @@ uint8 *swv_EngineMarkerIfAny(void)
 uint8 *swv_CleanupStackIfAny(void)
 
 {
-  uint8 *engine = (uint8 *)swv_GetGlobal00();
+  uint8 *engine = (uint8 *)swv_GetGlobal00_thunk();
 
   return engine != NULL ? *(uint8 **)(engine + 0x10) : NULL;
 }
@@ -12166,10 +12185,10 @@ uint8 *swvAlignment_Trackers(void)
   if (*(uint8 **)(swv_EngineState() + 0x28) == NULL) {
     list = (uint8 *)swv_New_2(0x14);
     if (list != NULL) {
-      *(uint32 *)list = DATA_AT_0100203C_OFFSET_4 + 0x100f844;
-      *(uint32 *)list = DATA_AT_010023E0_OFFSET + 0x100f850;
+      *(uint32 *)list = (uint32)VTABLE_0100203C;
+      *(uint32 *)list = (uint32)VTABLE_010023E0;
       swvArray_Construct(list + 4);
-      *(uint32 *)(list + 4) = DATA_AT_01002664_OFFSET + 0x100f868;
+      *(uint32 *)(list + 4) = (uint32)VTABLE_01002664;
       swvCleanupStack_Push(swv_CleanupStack(),(int32)list);
     }
     held = NULL;
@@ -12973,6 +12992,23 @@ uint8 *swvMorphingMesh_MorphedBuffer(uint8 *mesh)
   return *(uint8 **)(mesh + 0xb0);
 }
 
+/* ==== 0x010106D0  (file offset 0x106D0)  swvMesh_CheckedVertexBuffer ================================= */
+/* Reached only through the engine vtables (slot +0x34 of the Mesh's and the SkinnedMesh's, 0x010026B0 and
+   0x0100212C; the MorphingMesh's holds swvMorphingMesh_MorphedBuffer there); written from its
+   disassembly. GUESS: name. The mesh's own VertexBuffer (+0x88, as swvMesh_VertexBuffer) for rendering,
+   after checking it has positions (+0x24): error -1300 (IllegalStateException, swv_Throw) when it has
+   none, as swvMorphingMesh_MorphedBuffer checks its base buffer. Ghidra had no function here (between
+   swvMorphingMesh_MorphedBuffer's last literal and swvPolygonMode_Shading; ghidra_scripts/
+   CreateHandWrittenFunctions.java creates it). Evidence: 0x010106d0 - 0x010106f4 (`ldr r0, [r0, #0x88]` /
+   `ldr r0, [r0, #0x24]` / `cmp r0, #0` / `ldreq r0, [pc, #8]` = 0xfffffaec / `bleq 0x0102f7e0`, `ldr r0,
+   [r4, #0x88]`). */
+uint8 *swvMesh_CheckedVertexBuffer(uint8 *mesh)
+
+{
+  if (*(uint8 **)(*(uint8 **)(mesh + 0x88) + 0x24) == NULL)
+    swv_Throw(INTEGER_MINUS_1300);
+  return *(uint8 **)(mesh + 0x88);
+}
 /* ==== 0x010106F8  (file offset 0x106F8)  swvPolygonMode_Shading ====================================== */
 /* GUESS: name. The shading of a native PolygonMode (JSR-184 1.1, PolygonMode.getShading), from its flags
    word (+0x1c): SHADE_FLAT (0xa4) when bit 0x20 is set, else SHADE_SMOOTH (0xa5; the field's 0x40).
@@ -13361,7 +13397,7 @@ uint32 swvAnimationTrack_ComponentCounts(const uint8 *track,int32 property)
 {
   uint32 counts[22];
 
-  swv_memcpy_word_aligned(counts,(void *)(DATA_AT_0104013C_OFFSET + 0x1010dc8),0x58);
+  swv_memcpy_word_aligned(counts,(void *)ANIMATION_TRACK_COMPONENT_COUNTS,0x58);
   return counts[property - 0xff];
 }
 
@@ -14192,7 +14228,7 @@ int32 swvSkinnedMesh_Reference(const uint8 *mesh,int32 index)
     reference = *(const int32 *)(mesh + 0x38);
   else {
     index -= 1;
-    swv_memcpy_word_aligned(own,(void *)(DATA_AT_01042B10_OFFSET + 0x1011d14),0x14);
+    swv_memcpy_word_aligned(own,(void *)(MESH_REFERENCE_TEMPLATE + 2),0x14);
     own[0] = *(const int32 *)(mesh + 0x88);
     own[2] = (int32)(mesh + 0x8c);
     own[4] = (int32)(mesh + 0x9c);
@@ -14223,13 +14259,13 @@ int32 swvMorphingMesh_Reference(const uint8 *mesh,int32 index)
   int32 own[5];
   int32 reference;
 
-  targets[0] = *(const int32 *)(DATA_AT_01042B08_OFFSET + 0x1011d6c);
+  targets[0] = MESH_REFERENCE_TEMPLATE[0];
   targets[1] = (int32)(mesh + 0xc4);
   if (index < 2)
     reference = targets[index];
   else {
     index -= 2;
-    swv_memcpy_word_aligned(own,(void *)(DATA_AT_01042B10_OFFSET_2 + 0x1011d9c),0x14);
+    swv_memcpy_word_aligned(own,(void *)(MESH_REFERENCE_TEMPLATE + 2),0x14);
     own[0] = *(const int32 *)(mesh + 0x88);
     own[2] = (int32)(mesh + 0x8c);
     own[4] = (int32)(mesh + 0x9c);
@@ -14304,7 +14340,7 @@ int32 swvMesh_Reference(const uint8 *mesh,int32 index)
   int32 own[5];
   int32 reference;
 
-  swv_memcpy_word_aligned(own,(void *)(DATA_AT_01042B10_OFFSET_3 + 0x1011ea4),0x14);
+  swv_memcpy_word_aligned(own,(void *)(MESH_REFERENCE_TEMPLATE + 2),0x14);
   own[0] = *(const int32 *)(mesh + 0x88);
   own[2] = (int32)(mesh + 0x8c);
   own[4] = (int32)(mesh + 0x9c);
@@ -14949,14 +14985,14 @@ void swvPickState_Create(void)
   uint32 *state = (uint32 *)swv_New_2(0x3c);
 
   if (state != NULL) {
-    state[0] = DATA_AT_0100203C_OFFSET_5 + 0x10126f4;
-    state[0] = DATA_AT_01001E58_OFFSET + 0x1012700;
-    state[1] = DATA_AT_010025FC_OFFSET + 0x1012708;
-    state[2] = DATA_AT_01001EAC_OFFSET + 0x1012714;
+    state[0] = (uint32)VTABLE_0100203C;
+    state[0] = (uint32)VTABLE_01001E58;
+    state[1] = (uint32)VTABLE_010025FC;
+    state[2] = (uint32)VTABLE_01001EAC;
     state[3] = 0;
     state[4] = 0;
     state[5] = 0;
-    state[2] = DATA_AT_010025E8_OFFSET + 0x1012730;
+    state[2] = (uint32)VTABLE_010025E8;
     swvRaySegment_Construct(state + 6);
   }
   *(uint32 **)(swv_EngineState() + 0x2c) = state;
@@ -14974,13 +15010,13 @@ void swvPickState_Create(void)
 uint8 *swvErrorFrames_Create(void)
 
 {
-  uint8 *engine = (uint8 *)swv_GetGlobal00();
+  uint8 *engine = (uint8 *)swv_GetGlobal00_thunk();
   uint32 *frames;
   int32 i;
 
   if (engine == NULL)
     return NULL;
-  frames = (uint32 *)helper_malloc(0x18);
+  frames = (uint32 *)helper_malloc_thunk_2(0x18);
   if (frames != NULL) {
     frames[5] = 0;
     for (i = 0; i < 5; i++)
@@ -15008,10 +15044,10 @@ uint8 *swvEngineState_InitErrorHandling(void)
 
   if (swvErrorFrames_Create() == NULL || swvCleanupStack_Create() == NULL)
     return NULL;
-  engine = (uint8 *)swv_GetGlobal00();
+  engine = (uint8 *)swv_GetGlobal00_thunk();
   if (engine == NULL)
     return NULL;
-  marker = (uint8 *)helper_malloc(1);
+  marker = (uint8 *)helper_malloc_thunk_2(1);
   if (marker != NULL)
     swvEngineMarker_Construct(marker);
   *(uint8 **)(engine + 8) = marker;
@@ -15253,18 +15289,18 @@ int32 swvLightEntry_Set(uint8 *entry,const uint8 *light,const uint32 *modelView)
 uint8 *swvCleanupStack_Create(void)
 
 {
-  uint8 *engine = (uint8 *)swv_GetGlobal00();
+  uint8 *engine = (uint8 *)swv_GetGlobal00_thunk();
   uint32 *stack = NULL;
 
   if (engine != NULL) {
-    stack = (uint32 *)helper_malloc(0x1c);
+    stack = (uint32 *)helper_malloc_thunk_2(0x1c);
     if (stack != NULL) {
-      stack[0] = DATA_AT_010024D8_OFFSET + 0x1013070;
-      stack[1] = DATA_AT_01001EAC_OFFSET_2 + 0x1013078;
+      stack[0] = (uint32)VTABLE_010024D8;
+      stack[1] = (uint32)VTABLE_01001EAC;
       stack[2] = 0;
       stack[3] = 0;
       stack[4] = 0;
-      stack[1] = WORD_HEXADECIMAL_FFFEF544 + 0x1013090;   /* 0x010025D4 */
+      stack[1] = (uint32)VTABLE_010025D4;   /* 0x010025D4 */
       stack[5] = 0;
     }
     *(uint32 **)(engine + 0x10) = stack;
@@ -15299,7 +15335,7 @@ int32 swv_EngineStartup(void)
 
 {
   uint8 frame[0x88];
-  uint32 *engine = (uint32 *)helper_malloc(0x3c);
+  uint32 *engine = (uint32 *)helper_malloc_thunk_2(0x3c);
   uint32 *matrix;
   uint32 *transform;
   int32 ready = 0;
@@ -15322,7 +15358,7 @@ int32 swv_EngineStartup(void)
     engine[9] = 0;
     engine[14] = 0;
     engine[13] = 0;
-    swv_SetGlobal00((uint32)engine);
+    swv_SetGlobal00_thunk((uint32)engine);
     ready = swvEngineState_InitErrorHandling() != NULL;
   }
   if (!ready) {
@@ -17042,7 +17078,7 @@ void swvPng_ReadFromMemory(uint8 *png_ptr,uint8 *data,uint32 length)
   SwvPngMemoryReader *reader = *(SwvPngMemoryReader **)(png_ptr + 0x94);   /* io_ptr */
 
   if (reader == NULL || reader->next + length > reader->end)
-    png_error(png_ptr,(const char *)(STRING_READ_ERROR_OFFSET + 0x1015a1c));
+    png_error(png_ptr,STRING_READ_ERROR);
   thunk_swv_memcpy(data,reader->next,length);
   reader->next += length;
 }
@@ -17237,7 +17273,7 @@ void swvMesh_Pick(uint8 *picker,uint8 *state,uint8 *mesh)
           triangle[2] = indices[triangle[2]];
         }
         swv_vec_ctor((uint8 *)corners,(uint8 *)(corners + 9),0xc,
-                     ADDRESS_OF_swvVec3_Construct_OFFSET_2 + 0x1015fd4);
+                     (uint32)swvVec3_Construct);
         for (k = flip; k < 3; k += 2 - flip) {
           x = swv_fflt(swvVertexArray_GetComponent(positions,triangle[k],0));
           y = swv_fflt(swvVertexArray_GetComponent(positions,triangle[k],1));
@@ -17288,7 +17324,7 @@ void swvMesh_Pick(uint8 *picker,uint8 *state,uint8 *mesh)
                   swv_Matrix4TranslateVector(matrix,(const uint32 *)(buffer + 0x58 + unit * 12));
                   swv_Matrix4PreMultiply(matrix,swvTransformable_GetCompositeMatrix(texture));
                   swv_vec_ctor((uint8 *)coords,(uint8 *)(coords + 9),0xc,
-                               ADDRESS_OF_swvVec3_Construct_OFFSET_3 + 0x10162ac);
+                               (uint32)swvVec3_Construct);
                   for (k = 0; k < 3; k++) {
                     x = swv_fflt(swvVertexArray_GetComponent(texCoords,triangle[k],0));
                     y = swv_fflt(swvVertexArray_GetComponent(texCoords,triangle[k],1));
@@ -17312,7 +17348,7 @@ void swvMesh_Pick(uint8 *picker,uint8 *state,uint8 *mesh)
                   *(uint32 *)(*(uint8 **)(state + 0x34) + 0x18 + unit * 4) = swv_fdiv(point[0],value);
                   *(uint32 *)(*(uint8 **)(state + 0x34) + 0x20 + unit * 4) = swv_fdiv(point[1],value);
                   swv_vec_dtor((uint8 *)(coords + 6),(uint8 *)coords - 12,-12,
-                               ADDRESS_OF_swvVec3_Destroy_OFFSET + 0x1016444);
+                               (uint32)swvVec3_Destroy);
                 }
               }
               normalArray = *(uint8 **)(buffer + 0x28);
@@ -17321,7 +17357,7 @@ void swvMesh_Pick(uint8 *picker,uint8 *state,uint8 *mesh)
               normal[2] = 0;
               if (normalArray != NULL) {
                 swv_vec_ctor((uint8 *)normals,(uint8 *)(normals + 9),0xc,
-                             ADDRESS_OF_swvVec3_Construct_OFFSET_4 + 0x101648c);
+                             (uint32)swvVec3_Construct);
                 for (k = 0; k < 3; k++) {
                   x = swv_fflt(swvVertexArray_GetComponent(normalArray,triangle[k],0));
                   y = swv_fflt(swvVertexArray_GetComponent(normalArray,triangle[k],1));
@@ -17340,7 +17376,7 @@ void swvMesh_Pick(uint8 *picker,uint8 *state,uint8 *mesh)
                 swv_Vec3Add(point,partial,scaled);
                 swv_Vec3Copy(normal,point);
                 swv_vec_dtor((uint8 *)(normals + 6),(uint8 *)normals - 12,-12,
-                             ADDRESS_OF_swvVec3_Destroy_OFFSET_2 + 0x1016598);
+                             (uint32)swvVec3_Destroy);
               }
               else {
                 swv_Vec3Subtract(delta,corners,corners + 6);
@@ -17355,7 +17391,7 @@ void swvMesh_Pick(uint8 *picker,uint8 *state,uint8 *mesh)
         }
         first += count;
         swv_vec_dtor((uint8 *)(corners + 6),(uint8 *)corners - 12,-12,
-                     ADDRESS_OF_swvVec3_Destroy_OFFSET_3 + 0x101662c);
+                     (uint32)swvVec3_Destroy);
       }
     }
   }
@@ -18253,7 +18289,7 @@ int32 swvM3GReader_ReadHeaderObject(uint8 *reader)
       *(uint8 **)(reader + 0xe0) = header;
       entry = 0;
       swvM3GObjectTable_Append(reader + 0xa0,&entry);
-      swvReferencedFlagArray_Append(reader + 0xb0,(const uint32 *)(DATA_AT_01040134_OFFSET + 0x1017b88));
+      swvReferencedFlagArray_Append(reader + 0xb0,REFERENCED_FLAG_VALUES);
       vtable = **(int32 **)(reader + 0xe0);
       /* engine virtual call, slot +0x4: the Header's M3G record reader, swvM3G_ReadHeader (vtable
          0x010021AC), given the record stream +0x7c */
@@ -18310,7 +18346,7 @@ int32 swvM3GReader_ReadObject(uint8 *reader)
       entry = holder;
       swvM3GObjectTable_Append(reader + 0xa0,(const uint32 *)&entry);
       object = swvCleanupHolder_Release_2(&holder);
-      swvReferencedFlagArray_Append(reader + 0xb0,(const uint32 *)(DATA_AT_01040138_OFFSET_2 + 0x1017c90));
+      swvReferencedFlagArray_Append(reader + 0xb0,(REFERENCED_FLAG_VALUES + 1));
       vtable = *(int32 *)object;
       /* engine virtual call, slot +0x4: the class's M3G record reader, given the record stream +0x7c
          (swvM3G_Read<Class> by ObjectType 1 .. 22: e.g. swvM3G_ReadAnimationController, vtable
@@ -18368,7 +18404,7 @@ int32 swvM3GReader_ReadExternalReferenceObject(uint8 *reader)
       entry = holder;
       swvM3GObjectTable_Append(reader + 0xa0,(const uint32 *)&entry);
       object = swvCleanupHolder_Release_2(&holder);
-      swvReferencedFlagArray_Append(reader + 0xb0,(const uint32 *)(DATA_AT_01040138_OFFSET_3 + 0x1017d70));
+      swvReferencedFlagArray_Append(reader + 0xb0,(REFERENCED_FLAG_VALUES + 1));
       vtable = *(int32 *)object;
       /* engine virtual call, slot +0x4: the External Reference's M3G record reader,
          swvM3G_ReadExternalReference (vtable 0x0100272C), given the record stream +0x7c */
@@ -18627,6 +18663,15 @@ uint32 swvRandom_Next(uint8 *generator)
   return state & 0xffff;
 }
 
+/* ==== 0x010181E0  (file offset 0x181E0)  swvTexture2D_Nothing ======================================== */
+/* Reached only through the Texture2D's engine vtable (0x01001F10, slot +0x2c, the one past its GetType);
+   written from its disassembly. GUESS: name. An empty virtual: returns at once (`bx lr`), texture unread.
+   Ghidra had no function here (the instruction before swvLightEntry_MatchScale; ghidra_scripts/
+   CreateHandWrittenFunctions.java creates it). Evidence: 0x010181e0 (`bx lr`). */
+void swvTexture2D_Nothing(uint8 *texture)
+
+{
+}
 /* ==== 0x010181E4  (file offset 0x181E4)  swvLightEntry_MatchScale ==================================== */
 /* GUESS: name. Brings an OMNI or SPOT light entry (light, 0x90 bytes; swvLightEntry_Set) to the scale of a
    vertex's eye-space position (vertex, its shading record: words 12 / 13 the scale and exponent
@@ -18851,11 +18896,11 @@ void swvProceduralImage_Generate(uint8 *image)
     count = 1 << (*(int32 *)(image + 0x54) + *(int32 *)(image + 0x58));
     grid = (uint8 *)swv_New_2(0x10);
     if (grid != NULL) {
-      *(uint32 *)grid = DATA_AT_0100203C_OFFSET_6 + 0x10184c8;
-      *(uint32 *)grid = DATA_AT_01001EAC_OFFSET_3 + 0x10184d4;
+      *(uint32 *)grid = (uint32)VTABLE_0100203C;
+      *(uint32 *)grid = (uint32)VTABLE_01001EAC;
       *(int32 *)(grid + 4) = 0;
       *(int32 *)(grid + 8) = 0;
-      *(uint32 *)grid = DATA_AT_01001EFC_OFFSET_4 + 0x10184e8;
+      *(uint32 *)grid = (uint32)VTABLE_01001EFC;
       *(int32 *)(grid + 0xc) = 0;
       swvCleanupStack_Push(swv_CleanupStack(),(int32)grid);
     }
@@ -20012,7 +20057,7 @@ void swvObject3D_ClearUserParametersValue(uint8 *object)
     for (i = 0; list = *(uint8 **)(object + 0x14), i < *(int32 *)(list + 8); i++) {
       bytes = *(void **)(*(uint8 **)(list + 4) + i * 12 + 4);
       if (bytes != NULL)
-        helper_free(bytes);
+        helper_free_thunk_3(bytes);
     }
     if (list != NULL) {
       list = *(uint8 **)(object + 0x14);
@@ -22281,7 +22326,7 @@ void swvM3G_ReadObject3D(uint8 *object,uint8 *stream)
     parameters = (uint8 *)swv_New_2(0x10);
     if (parameters != NULL) {
       swvArray_Construct(parameters);
-      *(uint32 *)parameters = DATA_AT_01002628_OFFSET_2 + 0x101dff4;
+      *(uint32 *)parameters = (uint32)VTABLE_01002628;
     }
     *(uint8 **)(object + 0x14) = parameters;
     swvArray_SetCount((uint8 *)parameters,count);
@@ -22377,6 +22422,17 @@ void swvM3G_ReadTexture2D(uint8 *texture,uint8 *stream)
   *(int32 *)(texture + 0x3c) = swvM3G_ReadByteInRange(stream,0xd0,0xd3);
 }
 
+/* ==== 0x0101E284  (file offset 0x1E284)  swvM3G_ReadTransform ======================================== */
+/* Reached only through the Transform's engine vtable (0x01001F50, slot +0x4, the Read slot every class
+   table has); written from its disassembly. GUESS: name. Reads nothing: the M3G file format has no
+   Transform object (JSR-184 1.1, Transform is not an Object3D), so the slot returns at once (`bx lr`),
+   transform and stream unread. Ghidra had no function here (the instruction between swvM3G_ReadTexture2D's
+   last literal and swvM3G_ReadAppearance; ghidra_scripts/CreateHandWrittenFunctions.java creates it).
+   Evidence: 0x0101e284 (`bx lr`). */
+void swvM3G_ReadTransform(uint8 *transform,uint8 *stream)
+
+{
+}
 /* ==== 0x0101E288  (file offset 0x1E288)  swvM3G_ReadAppearance ======================================= */
 /* GUESS: name. M3G file format section 11.3, Appearance (ObjectType 3): reads the record into the native
    Appearance appearance: the Object3D part (swvM3G_ReadObject3D), the layer (+0x1c, a Byte,
@@ -23744,11 +23800,11 @@ void swvAlignment_RegisterReference(uint8 *trackers,uint8 *node,uint8 *reference
     else {
       tracker = (uint8 *)swv_New_2(0x18);
       if (tracker != NULL) {
-        *(uint32 *)tracker = DATA_AT_0100203C_OFFSET_7 + 0x102003c;
-        *(uint32 *)tracker = DATA_AT_01002890_OFFSET + 0x1020048;
+        *(uint32 *)tracker = (uint32)VTABLE_0100203C;
+        *(uint32 *)tracker = (uint32)VTABLE_01002890;
         *(uint8 **)(tracker + 4) = NULL;
         swvArray_Construct(tracker + 8);
-        *(uint32 *)(tracker + 8) = DATA_AT_010023CC_OFFSET + 0x1020060;
+        *(uint32 *)(tracker + 8) = (uint32)VTABLE_010023CC;
         swvCleanupStack_Push(swv_CleanupStack(),(int32)tracker);
       }
       swvAlignmentTracker_SetReference(tracker,reference);
@@ -23795,7 +23851,7 @@ void swvNode_SetAlignmentValue(uint8 *node,uint8 *zReference,int32 zTarget,uint8
     swv_Throw(INTEGER_MINUS_1301);
   if (*(uint32 **)(node + 0x24) != NULL) {
     swvAlignment_Unregister(node);
-    helper_free(*(void **)(node + 0x24));
+    helper_free_thunk_3(*(void **)(node + 0x24));
     *(uint32 **)(node + 0x24) = NULL;
   }
   if (zReference != NULL || zTarget != 0x90 || yReference != NULL || yTarget != 0x90) {
@@ -24644,8 +24700,8 @@ void swv_RasterTriangleGradients(uint8 *raster)
     *(int32 *)(raster + 0x1ec) = (int32)(sum.low >> 16 | (uint32)sum.high << 16) >> 2;
   }
   else {
-    if (*(int32 *)(raster + 0x2b8) != (int32)(ADDRESS_OF_swv_SpanFillFlatDithered_OFFSET_2 + 0x10211fc) &&
-        *(int32 *)(raster + 0x2b8) != (int32)(ADDRESS_OF_swv_SpanFillTextured_OFFSET_2 + 0x102120c)) {
+    if (*(int32 *)(raster + 0x2b8) != (int32)swv_SpanFillFlatDithered &&
+        *(int32 *)(raster + 0x2b8) != (int32)swv_SpanFillTextured) {
       for (k = 0; k < 6; k++)
         *(int32 *)(raster + 0x1c8 + k * 4) = 0;
       *(int32 *)(raster + 0x1e8) = 0;
@@ -25145,6 +25201,38 @@ void swvAppearance_SetMaterialValue(uint8 *appearance,uint8 *material)
   *(uint8 **)(appearance + 0x2c) = kept;
 }
 
+/* ==== 0x01021E94  (file offset 0x21E94)  swvTransformable_TransformChanged =========================== */
+/* Reached only through the engine vtables (slot +0x24 of the Transformable's and the Texture2D's,
+   0x0100226C and 0x01001F10); written from its disassembly. GUESS: name. The transform-changed notice
+   the setters of the transform components (swvTransformable_SetOrientationValue and the others) give as
+   a tail jump: sets the flags byte's (+0x1c) bit 0 (GUESS: the composite transform is stale) unless bit 1
+   (GUESS: the components are shared) is set. swvNode_TransformChanged is the Node classes' version.
+   Ghidra had no function here (after swvAppearance_SetMaterialValue; ghidra_scripts/
+   CreateHandWrittenFunctions.java creates it). Evidence: 0x01021e94 - 0x01021ea4 (`ldrb r1, [r0, #0x1c]` /
+   `tst r1, #2` / `orreq r1, r1, #1` / `strbeq r1, [r0, #0x1c]` / `bx lr`). */
+void swvTransformable_TransformChanged(uint8 *object)
+
+{
+  if ((object[0x1c] & 2) == 0)
+    object[0x1c] |= 1;
+}
+/* ==== 0x01021EA8  (file offset 0x21EA8)  swvNode_TransformChanged ==================================== */
+/* Reached only through the engine vtables (slot +0x24 of the Node classes' tables: Group, World, Mesh,
+   SkinnedMesh, MorphingMesh, Light, Camera, Sprite3D); written from its disassembly. GUESS: name. The Node
+   classes' transform-changed notice: as swvTransformable_TransformChanged sets the flags byte's (+0x1c)
+   bit 0 unless bit 1 is set, then, unless the node's +0x3d has bit 3 (GUESS: already marked), goes on to
+   swvNode_MarkTransformChanged as a tail jump. Ghidra had no function here (before swvLight_SetModeValue;
+   ghidra_scripts/CreateHandWrittenFunctions.java creates it). Evidence: 0x01021ea8 - 0x01021ec4 (`ldrb
+   r1, [r0, #0x1c]` / `tst r1, #2` / `orreq r1, r1, #1` / `strbeq r1, [r0, #0x1c]`, `ldrb r1, [r0,
+   #0x3d]` / `tst r1, #8` / `beq 0x01023d00`, `bx lr`). */
+void swvNode_TransformChanged(uint8 *node)
+
+{
+  if ((node[0x1c] & 2) == 0)
+    node[0x1c] |= 1;
+  if ((node[0x3d] & 8) == 0)
+    swvNode_MarkTransformChanged(node);
+}
 /* ==== 0x01021EC8  (file offset 0x21EC8)  swvLight_SetModeValue ======================================= */
 /* JSR-184 1.1, Light.setMode: stores the mode (+0xa4: AMBIENT 0x80, DIRECTIONAL 0x81, OMNI 0x82, SPOT
    0x83) of the Light light, unchecked. Then +0xa8 set (GUESS: changed), as every Light setter does.
@@ -26740,7 +26828,7 @@ void swvObject3D_SetUserParameterValue(uint8 *object,int32 id,int32 length,const
     list = (uint8 *)swv_New_2(0x10);
     if (list != NULL) {
       swvArray_Construct(list);
-      *(uint32 *)list = DATA_AT_01002628_OFFSET_3 + 0x1023a48;
+      *(uint32 *)list = (uint32)VTABLE_01002628;
     }
     *(uint8 **)(object + 0x14) = list;
     swvArray_SetCount((uint8 *)list,1);
@@ -29169,7 +29257,7 @@ void swv_TryPop(void)
 void swvEngineState_DestroyPickState(void)
 
 {
-  uint8 *engine = (uint8 *)swv_GetGlobal00();
+  uint8 *engine = (uint8 *)swv_GetGlobal00_thunk();
   int32 *object;
   int32 vtable;
 
@@ -29200,7 +29288,7 @@ void swvEngineState_FreeErrorHandling(void)
     swvEngineState_DestroyCleanupStack();
   if (swv_ErrorFramesIfAny() != NULL)
     swvEngineState_FreeErrorFrames();
-  helper_free(swv_EngineMarkerIfAny());
+  helper_free_thunk_3(swv_EngineMarkerIfAny());
 }
 
 /* ==== 0x01026310  (file offset 0x26310)  swvEngineState_DestroyPickRecord ============================ */
@@ -29213,7 +29301,7 @@ void swvEngineState_FreeErrorHandling(void)
 void swvEngineState_DestroyPickRecord(void)
 
 {
-  uint8 *engine = (uint8 *)swv_GetGlobal00();
+  uint8 *engine = (uint8 *)swv_GetGlobal00_thunk();
   int32 *object;
   int32 vtable;
 
@@ -29239,7 +29327,7 @@ void swvEngineState_DestroyPickRecord(void)
 void swvEngineState_DestroyAlignmentTrackers(void)
 
 {
-  uint8 *engine = (uint8 *)swv_GetGlobal00();
+  uint8 *engine = (uint8 *)swv_GetGlobal00_thunk();
   int32 *object = NULL;
   int32 vtable;
 
@@ -29275,19 +29363,19 @@ void swv_EngineShutdown(void)
   swvEngineState_DestroyPickState();
   swvEngineState_DestroyAlignmentTrackers();
   swvEngineState_DestroyFactoryTable();
-  engine = (uint8 *)swv_GetGlobal00();
+  engine = (uint8 *)swv_GetGlobal00_thunk();
   if (engine != NULL) {
     if (*(uint8 **)(engine + 0x20) != NULL)
-      helper_free(*(uint8 **)(engine + 0x20));
+      helper_free_thunk_3(*(uint8 **)(engine + 0x20));
     *(uint8 **)(engine + 0x20) = NULL;
     if (*(uint8 **)(engine + 0x1c) != NULL)
-      helper_free(*(uint8 **)(engine + 0x1c));
+      helper_free_thunk_3(*(uint8 **)(engine + 0x1c));
     *(uint8 **)(engine + 0x1c) = NULL;
   }
   swvEngineState_FreeErrorHandling();
   if (engine != NULL) {
     swvEngineState_Destroy(engine,1);
-    swv_SetGlobal00(0);
+    swv_SetGlobal00_thunk(0);
   }
 }
 
@@ -29745,167 +29833,6 @@ void swvM3GRecord_Append(uint8 *record,const uint8 *bytes,uint32 count)
     swv_Throw(INTEGER_MINUS_1200);
   thunk_swv_memcpy(*(uint8 **)(record + 8) + *(uint32 *)(record + 0x18),bytes,count);
   *(uint32 *)(record + 0x18) += count;
-}
-
-/* ==== 0x01026D84  (file offset 0x26D84)  inflate ===================================================== */
-/* zlib 1.1.4's inflate(z, f) (inflate.c, Mark Adler): the stream-level state machine on z->state
-   (METHOD 0, FLAG, DICT4 .. DICT0, BLOCKS 7, CHECK4 .. CHECK1, DONE 12, BAD 13): reads the zlib header
-   (deflate method, window size against wbits, the FCHECK multiple of 31 and the preset-dictionary
-   flag), runs inflate_blocks, and after the last block resets the blocks state (taking its Adler-32
-   into check.was) and compares the trailer's Adler-32. f is the flush (Z_FINISH 4 turns Z_OK into
-   Z_BUF_ERROR). Returns Z_OK (0) or Z_BUF_ERROR (-5) when the input runs out, Z_STREAM_END (1),
-   Z_NEED_DICT (2, the dictionary's Adler-32 in z->adler), Z_DATA_ERROR (-3, with z->msg "unknown
-   compression method", "invalid window size", "incorrect header check" or "incorrect data check", or
-   from inflate_blocks), Z_STREAM_ERROR (-2) for a NULL z, state or next_in, a bad mode or DICT0 ("need
-   dictionary"). The % 31 is the ARM runtime's division (swv_rt_udiv, the remainder). Called by libpng's
-   png_read_row (0x010374dc) and png_read_finish_row (0x01036f6c) and the engine's swvInflater_Feed.
-   Evidence: 0x01026d84 - 0x01027240 (the 14-way switch on z->state->mode, `cmp r1, #4` / `mvneq r0,
-   #4`, `mov r0, #0x1f` / `bl swv_rt_udiv`, `bl inflate_blocks`, `bl inflate_blocks_reset`). */
-int32 inflate(z_stream *z,int32 f)
-
-{
-  int32 r;
-  uint32 b;
-  internal_state *st;
-
-  if (z == NULL || z->state == NULL || z->next_in == NULL)
-    return -2;   /* Z_STREAM_ERROR */
-  f = f == 4 ? -5 : 0;   /* Z_FINISH ? Z_BUF_ERROR : Z_OK */
-  r = -5;   /* Z_BUF_ERROR */
-  st = (internal_state *)z->state;
-  while (1) {
-    switch (st->mode) {
-    case 0:   /* METHOD */
-      /* NEEDBYTE */
-      if (z->avail_in == 0)
-        return r;
-      r = f;
-      if (((st->sub[0] = (z->avail_in--,z->total_in++,*z->next_in++)) & 0xf) != 8) {   /* Z_DEFLATED */
-        st->mode = 13;   /* BAD */
-        z->msg = (char *)(STRING_UNKNOWN_COMPRESSION_METHOD_OFFSET + 0x1026e5c);
-        st->sub[0] = 5;   /* marker: can't try inflateSync */
-        break;
-      }
-      if ((st->sub[0] >> 4) + 8 > st->wbits) {
-        st->mode = 13;   /* BAD */
-        z->msg = (char *)(STRING_INVALID_WINDOW_SIZE_OFFSET + 0x1026e78);
-        st->sub[0] = 5;   /* marker: can't try inflateSync */
-        break;
-      }
-      st->mode = 1;   /* FLAG */
-      /* falls through */
-    case 1:   /* FLAG */
-      if (z->avail_in == 0)
-        return r;
-      r = f;
-      b = (z->avail_in--,z->total_in++,*z->next_in++);
-      if (swv_rt_udiv(31,(st->sub[0] << 8) + b).high != 0) {   /* % 31 */
-        st->mode = 13;   /* BAD */
-        z->msg = (char *)(STRING_INCORRECT_HEADER_CHECK_OFFSET + 0x1026ed8);
-        st->sub[0] = 5;   /* marker: can't try inflateSync */
-        break;
-      }
-      if (!(b & 0x20)) {   /* PRESET_DICT */
-        st->mode = 7;   /* BLOCKS */
-        break;
-      }
-      st->mode = 2;   /* DICT4 */
-      /* falls through */
-    case 2:   /* DICT4 */
-      if (z->avail_in == 0)
-        return r;
-      r = f;
-      st->sub[1] = (uint32)(z->avail_in--,z->total_in++,*z->next_in++) << 24;
-      st->mode = 3;   /* DICT3 */
-      /* falls through */
-    case 3:   /* DICT3 */
-      if (z->avail_in == 0)
-        return r;
-      r = f;
-      st->sub[1] += (uint32)(z->avail_in--,z->total_in++,*z->next_in++) << 16;
-      st->mode = 4;   /* DICT2 */
-      /* falls through */
-    case 4:   /* DICT2 */
-      if (z->avail_in == 0)
-        return r;
-      r = f;
-      st->sub[1] += (uint32)(z->avail_in--,z->total_in++,*z->next_in++) << 8;
-      st->mode = 5;   /* DICT1 */
-      /* falls through */
-    case 5:   /* DICT1 */
-      if (z->avail_in == 0)
-        return r;
-      r = f;
-      st->sub[1] += (uint32)(z->avail_in--,z->total_in++,*z->next_in++);
-      z->adler = st->sub[1];
-      st->mode = 6;   /* DICT0 */
-      return 2;   /* Z_NEED_DICT */
-    case 6:   /* DICT0 */
-      st->mode = 13;   /* BAD */
-      z->msg = (char *)(STRING_NEED_DICTIONARY_OFFSET + 0x1027058);
-      st->sub[0] = 0;   /* marker: can try inflateSync */
-      return -2;   /* Z_STREAM_ERROR */
-    case 7:   /* BLOCKS */
-      r = inflate_blocks(st->blocks,z,r);
-      if (r == -3) {   /* Z_DATA_ERROR */
-        st->mode = 13;   /* BAD */
-        st->sub[0] = 0;   /* marker: can try inflateSync */
-        break;
-      }
-      if (r == 0)
-        r = f;
-      if (r != 1)   /* Z_STREAM_END */
-        return r;
-      r = f;
-      inflate_blocks_reset(st->blocks,z,&st->sub[0]);   /* check.was */
-      if (st->nowrap) {
-        st->mode = 12;   /* DONE */
-        break;
-      }
-      st->mode = 8;   /* CHECK4 */
-      /* falls through */
-    case 8:   /* CHECK4 */
-      if (z->avail_in == 0)
-        return r;
-      r = f;
-      st->sub[1] = (uint32)(z->avail_in--,z->total_in++,*z->next_in++) << 24;
-      st->mode = 9;   /* CHECK3 */
-      /* falls through */
-    case 9:   /* CHECK3 */
-      if (z->avail_in == 0)
-        return r;
-      r = f;
-      st->sub[1] += (uint32)(z->avail_in--,z->total_in++,*z->next_in++) << 16;
-      st->mode = 10;   /* CHECK2 */
-      /* falls through */
-    case 10:   /* CHECK2 */
-      if (z->avail_in == 0)
-        return r;
-      r = f;
-      st->sub[1] += (uint32)(z->avail_in--,z->total_in++,*z->next_in++) << 8;
-      st->mode = 11;   /* CHECK1 */
-      /* falls through */
-    case 11:   /* CHECK1 */
-      if (z->avail_in == 0)
-        return r;
-      r = f;
-      st->sub[1] += (uint32)(z->avail_in--,z->total_in++,*z->next_in++);
-      if (st->sub[0] != st->sub[1]) {
-        st->mode = 13;   /* BAD */
-        z->msg = (char *)(STRING_INCORRECT_DATA_CHECK_OFFSET + 0x102723c);
-        st->sub[0] = 5;   /* marker: can't try inflateSync */
-        break;
-      }
-      st->mode = 12;   /* DONE */
-      /* falls through */
-    case 12:   /* DONE */
-      return 1;   /* Z_STREAM_END */
-    case 13:   /* BAD */
-      return -3;   /* Z_DATA_ERROR */
-    default:
-      return -2;   /* Z_STREAM_ERROR */
-    }
-  }
 }
 
 /* ==== 0x0102727C  (file offset 0x2727C)  swv_Vec3SubtractFrom ======================================== */
@@ -30370,13 +30297,13 @@ uint8 *swvImage2D_Construct(uint8 *image)
   uint32 *words = (uint32 *)image;
 
   swvObject3D_Construct(image);
-  words[0] = DATA_AT_01001DAC_OFFSET + 0x1027b84;
-  words[7] = DATA_AT_01001EAC_OFFSET_4 + 0x1027b98;
-  words[1] = DATA_AT_01001DB4_OFFSET + 0x1027b90;
+  words[0] = (uint32)VTABLE_01001DAC;
+  words[7] = (uint32)VTABLE_01001EAC;
+  words[1] = (uint32)VTABLE_01001DB4;
   words[8] = 0;
   words[9] = 0;
   words[10] = 0;
-  words[7] = DATA_AT_01001FAC_OFFSET_12 + 0x1027bb4;
+  words[7] = (uint32)VTABLE_01001FAC;
   words[0x10] = 99;
   words[0x11] = 0;
   words[0xd] = 0;
@@ -30403,15 +30330,15 @@ uint8 *swvImage2D_Construct(uint8 *image)
 void swvProceduralImage_ConstructArray(uint8 *holder)
 
 {
-  uint32 baseVtable = DATA_AT_01001EAC_OFFSET_5 + 0x1027c0c;
+  uint32 baseVtable = (uint32)VTABLE_01001EAC;
 
-  *(uint32 *)holder = DATA_AT_01001DF0_OFFSET + 0x1027c00;
+  *(uint32 *)holder = (uint32)VTABLE_01001DF0;
   *(uint32 *)(holder + 4) = 0;
   *(uint32 *)(holder + 8) = baseVtable;
   *(uint32 *)(holder + 0xc) = 0;
   *(uint32 *)(holder + 0x10) = 0;
   *(uint32 *)(holder + 0x14) = 0;
-  *(uint32 *)(holder + 8) = DATA_AT_01002348_OFFSET + 0x1027c24;
+  *(uint32 *)(holder + 8) = (uint32)VTABLE_01002348;
 }
 
 /* ==== 0x01027C34  (file offset 0x27C34)  swvObject3D_Construct ======================================= */
@@ -30431,12 +30358,12 @@ void swvProceduralImage_ConstructArray(uint8 *holder)
 void swvObject3D_Construct(uint8 *object)
 
 {
-  uint32 baseVtable = DATA_AT_01001E5C_OFFSET_3 + 0x1027c48;
+  uint32 baseVtable = (uint32)VTABLE_01001E5C;
   uint32 vtable;
 
-  *(uint32 *)object = DATA_AT_0100203C_OFFSET_8 + 0x1027c40;
+  *(uint32 *)object = (uint32)VTABLE_0100203C;
   *(uint32 *)(object + 4) = baseVtable;
-  vtable = WORD_HEXADECIMAL_FFFDA1D4 + 0x1027c58;
+  vtable = (uint32)VTABLE_01001E2C;
   *(uint32 *)object = vtable;
   *(uint32 *)(object + 4) = vtable + 8;
   *(uint32 *)(object + 8) = 0;
@@ -30458,7 +30385,7 @@ uint8 *swvVec3_Construct(uint8 *vector)
 
 {
   if (vector == NULL) {
-    vector = (uint8 *)helper_malloc(0xc);
+    vector = (uint8 *)helper_malloc_thunk_1(0xc);
     if (vector == NULL)
       return NULL;
   }
@@ -30480,7 +30407,7 @@ uint8 *swvVec3_Construct(uint8 *vector)
 void swvArray_Construct(uint8 *array)
 
 {
-  *(uint32 *)array = DATA_AT_01001EAC_OFFSET_6 + 0x1027cc0;
+  *(uint32 *)array = (uint32)VTABLE_01001EAC;
   *(uint32 *)(array + 4) = 0;
   *(uint32 *)(array + 8) = 0;
   *(uint32 *)(array + 0xc) = 0;
@@ -30503,7 +30430,7 @@ void swvWordArray_Construct(uint8 *array)
   *(uint32 *)(array + 4) = 0;
   *(uint32 *)(array + 8) = 0;
   *(uint32 *)(array + 0xc) = 0;
-  *(uint32 *)array = DATA_AT_01001ED4_OFFSET + 0x1027cf4;
+  *(uint32 *)array = (uint32)VTABLE_01001ED4;
 }
 
 /* ==== 0x01027CFC  (file offset 0x27CFC)  swvVertexStageEntry_Construct =============================== */
@@ -30518,7 +30445,7 @@ uint8 *swvVertexStageEntry_Construct(uint8 *entry)
 
 {
   if (entry == NULL)
-    return (uint8 *)helper_malloc(0x50);
+    return (uint8 *)helper_malloc_thunk_1(0x50);
   return entry;
 }
 
@@ -30538,7 +30465,7 @@ uint8 *swvTexture2D_Construct(uint8 *texture)
   uint32 vtable;
 
   swvTransformable_Construct(texture);
-  vtable = DATA_AT_01001F10_OFFSET_2 + 0x1027d24;
+  vtable = (uint32)VTABLE_01001F10;
   words[0] = vtable;
   words[1] = vtable + 8;
   words[10] = 0xe3;
@@ -30566,9 +30493,9 @@ uint8 *swvTransform_Construct(uint8 *transform)
   uint32 *words = (uint32 *)transform;
   uint32 vtable;
 
-  words[0] = DATA_AT_0100203C_OFFSET_9 + 0x1027d7c;
-  words[1] = DATA_AT_01001E5C_OFFSET_4 + 0x1027d84;
-  vtable = DATA_AT_01001F50_OFFSET_2 + 0x1027d94;
+  words[0] = (uint32)VTABLE_0100203C;
+  words[1] = (uint32)VTABLE_01001E5C;
+  vtable = (uint32)VTABLE_01001F50;
   words[0] = vtable;
   words[1] = vtable + 8;
   words[2] = 0;
@@ -30590,7 +30517,7 @@ uint32 *swvRendererVertex_Construct(uint32 *block)
   int32 i;
 
   if (block == NULL) {
-    block = (uint32 *)helper_malloc(0x5c);
+    block = (uint32 *)helper_malloc_thunk_1(0x5c);
     if (block == NULL)
       return NULL;
   }
@@ -30616,7 +30543,7 @@ uint8 *swvAppearance_Construct(uint8 *appearance)
   int32 i;
 
   swvObject3D_Construct(appearance);
-  vtable = DATA_AT_01001F74_OFFSET + 0x1027e28;
+  vtable = (uint32)VTABLE_01001F74;
   words[0] = vtable;
   words[1] = vtable + 8;
   words[7] = 0;
@@ -30646,7 +30573,7 @@ void swvHalfwordArray_Construct(uint8 *array)
   *(uint32 *)(array + 4) = 0;
   *(uint32 *)(array + 8) = 0;
   *(uint32 *)(array + 0xc) = 0;
-  *(uint32 *)array = DATA_AT_01001FC0_OFFSET_2 + 0x1027e88;
+  *(uint32 *)array = (uint32)VTABLE_01001FC0;
 }
 
 /* ==== 0x01027E90  (file offset 0x27E90)  swvClipVertex_Construct ===================================== */
@@ -30662,7 +30589,7 @@ uint32 *swvClipVertex_Construct(uint32 *vertex)
 
 {
   if (vertex == NULL) {
-    vertex = (uint32 *)helper_malloc(0x44);
+    vertex = (uint32 *)helper_malloc_thunk_1(0x44);
     if (vertex == NULL)
       return NULL;
   }
@@ -30683,7 +30610,7 @@ uint32 *swvClipVertex_Construct(uint32 *vertex)
 void swvSection_Construct(uint8 *section)
 
 {
-  *(uint32 *)section = DATA_AT_0100200C_OFFSET + 0x1027ecc;
+  *(uint32 *)section = (uint32)VTABLE_0100200C;
 }
 
 /* ==== 0x01027ED4  (file offset 0x27ED4)  swvByteString_Construct ===================================== */
@@ -30698,7 +30625,7 @@ void swvSection_Construct(uint8 *section)
 void swvByteString_Construct(uint8 *string,const uint8 *bytes,int32 length)
 
 {
-  uint32 vtable = DATA_AT_01002018_OFFSET + 0x1027ee0;
+  uint32 vtable = (uint32)VTABLE_01002018;
 
   *(const uint8 **)(string + 4) = bytes;
   *(int32 *)(string + 8) = length;
@@ -30724,10 +30651,10 @@ uint8 *swvGraphics3D_Construct(uint8 *graphics)
   uint32 *words = (uint32 *)graphics;
   int32 i;
 
-  words[0] = DATA_AT_0100203C_OFFSET_10 + 0x1027f00;
-  words[1] = DATA_AT_01001E5C_OFFSET_5 + 0x1027f0c;
-  words[0] = DATA_AT_0100201C_OFFSET + 0x1027f1c;
-  words[1] = DATA_AT_01002024_OFFSET + 0x1027f28;
+  words[0] = (uint32)VTABLE_0100203C;
+  words[1] = (uint32)VTABLE_01001E5C;
+  words[0] = (uint32)VTABLE_0100201C;
+  words[1] = (uint32)VTABLE_01002024;
   for (i = 2; i < 0x2c; i++)
     words[i] = 0;
   words[0x1f] = 1;
@@ -30735,9 +30662,9 @@ uint8 *swvGraphics3D_Construct(uint8 *graphics)
   words[0x27] = 1;
   words[0x3c] = 0x20;
   swvArray_Construct(graphics + 0xf4);
-  *(uint32 *)(graphics + 0xf4) = DATA_AT_010023F8_OFFSET + 0x1027ff8;
+  *(uint32 *)(graphics + 0xf4) = (uint32)VTABLE_010023F8;
   swvArray_Construct(graphics + 0x104);
-  *(uint32 *)(graphics + 0x104) = DATA_AT_010023E4_OFFSET + 0x1028010;
+  *(uint32 *)(graphics + 0x104) = (uint32)VTABLE_010023E4;
   return graphics;
 }
 
@@ -30767,7 +30694,7 @@ uint32 *swv_QuaternionFromMatrix(uint32 *quaternion,const uint32 *matrix)
   uint32 inverse;
 
   if (quaternion == NULL) {
-    quaternion = (uint32 *)helper_malloc(0x10);
+    quaternion = (uint32 *)helper_malloc_thunk_1(0x10);
     if (quaternion == NULL)
       return NULL;
   }
@@ -30833,7 +30760,7 @@ uint32 *swvQuaternion_SetAngleAxis(uint32 *quaternion,uint32 angle,const uint32 
   uint32 direction[3];
 
   if (quaternion == NULL) {
-    quaternion = (uint32 *)helper_malloc(16);
+    quaternion = (uint32 *)helper_malloc_thunk_1(16);
     if (quaternion == NULL)
       return NULL;
   }
@@ -30868,7 +30795,7 @@ uint8 *swvIndexBuffer_Construct(uint8 *buffer)
   uint32 vtable;
 
   swvObject3D_Construct(buffer);
-  vtable = DATA_AT_01002040_OFFSET_2 + 0x1028448;
+  vtable = (uint32)VTABLE_01002040;
   words[0] = vtable;
   words[1] = vtable + 8;
   words[7] = 0;
@@ -30904,7 +30831,7 @@ uint8 *swvProceduralImage_Construct(uint8 *image)
 
   swvImage2D_Construct(image);   /* Ghidra had dropped it */
   swvRandom_Construct(image + 0x48);
-  vtable = DATA_AT_0100206C_OFFSET_2 + 0x1028484;
+  vtable = (uint32)VTABLE_0100206C;
   words[0] = vtable;
   words[0x12] = vtable + 0x34;
   words[0x15] = 7;
@@ -30919,7 +30846,7 @@ uint8 *swvProceduralImage_Construct(uint8 *image)
   swvProceduralImage_ConstructArray(image + 0x88);
   swvProceduralImage_ConstructArray(image + 0xa0);
   swvProceduralImage_ConstructArray(image + 0xb8);
-  swv_vec_ctor(image + 0x160,image + 0x190,0xc,ADDRESS_OF_FUNCTION_010294dc_OFFSET + 0x10284fc);
+  swv_vec_ctor(image + 0x160,image + 0x190,0xc,(uint32)swv_Vec3ConstructZero);
   words[100] = 0;
   words[0x65] = 1;
   words[0x13] = WORD_HEXADECIMAL_31417926;
@@ -30967,7 +30894,7 @@ uint8 *swvPolygonMode_Construct(uint8 *mode)
   uint32 vtable;
 
   swvObject3D_Construct(mode);
-  vtable = DATA_AT_010020BC_OFFSET_2 + 0x1028614;
+  vtable = (uint32)VTABLE_010020BC;
   words[0] = vtable;
   words[1] = vtable + 8;
   words[7] = 0xc9;
@@ -30993,10 +30920,10 @@ uint8 *swvM3GParser_Construct(uint8 *parser)
   uint32 table;
   int32 i;
 
-  words[0] = DATA_AT_0100203C_OFFSET_11 + 0x1028644;
-  words[1] = DATA_AT_01001E5C_OFFSET_6 + 0x102864c;
+  words[0] = (uint32)VTABLE_0100203C;
+  words[1] = (uint32)VTABLE_01001E5C;
   words[2] = 0;
-  table = DATA_AT_010020F4_OFFSET_2 + 0x102865c;
+  table = (uint32)VTABLE_010020F4;
   words[0] = table;
   words[1] = table + 0x28;
   words[3] = 0xffffffff;
@@ -31032,17 +30959,17 @@ uint8 *swvVertexArray_Construct(uint8 *array)
   uint32 *words = (uint32 *)array;
 
   swvObject3D_Construct(array);
-  words[0] = DATA_AT_01002174_OFFSET + 0x10286f4;
-  words[1] = DATA_AT_0100217C_OFFSET + 0x1028700;
+  words[0] = (uint32)VTABLE_01002174;
+  words[1] = (uint32)VTABLE_0100217C;
   words[7] = 0;
   words[8] = 0;
   words[9] = 0;
-  words[10] = DATA_AT_01001EAC_OFFSET_14 + 0x1028718;
+  words[10] = (uint32)VTABLE_01001EAC;
   words[0xb] = 0;
   words[0xc] = 0;
   words[0xe] = 1;
   words[0xd] = 0;
-  words[10] = DATA_AT_01001FAC_OFFSET_13 + 0x1028730;
+  words[10] = (uint32)VTABLE_01001FAC;
   words[0xf] = 0;
   return array;
 }
@@ -31065,19 +30992,19 @@ void swvM3GHeader_Construct(uint8 *header)
 {
   uint32 *words = (uint32 *)header;
 
-  words[0] = DATA_AT_0100203C_OFFSET_12 + 0x1028764;
-  words[1] = DATA_AT_01001E5C_OFFSET_7 + 0x102876c;
-  words[0] = DATA_AT_010021AC_OFFSET + 0x102877c;
-  words[1] = DATA_AT_010021AC_OFFSET + 0x1028784;   /* 0x010021B4 */
+  words[0] = (uint32)VTABLE_0100203C;
+  words[1] = (uint32)VTABLE_01001E5C;
+  words[0] = (uint32)VTABLE_010021AC;
+  words[1] = (uint32)VTABLE_010021B4;   /* 0x010021B4 */
   words[2] = 0;
   words[3] = 0;
   words[4] = 0;
   words[5] = 0;
-  words[6] = DATA_AT_01001EAC_OFFSET_12 + 0x1028798;
+  words[6] = (uint32)VTABLE_01001EAC;
   words[7] = 0;
   words[8] = 0;
   words[9] = 0;
-  words[6] = DATA_AT_01001FAC_OFFSET + 0x10287b4;
+  words[6] = (uint32)VTABLE_01001FAC;
 }
 
 /* ==== 0x010287CC  (file offset 0x287CC)  swvMorphingMesh_Construct =================================== */
@@ -31097,17 +31024,17 @@ uint8 *swvMorphingMesh_Construct(uint8 *mesh)
   uint32 vtable;
 
   swvMesh_Construct(mesh);
-  vtable = DATA_AT_010021C4_OFFSET_2 + 0x10287e4;
+  vtable = (uint32)VTABLE_010021C4;
   words[0] = vtable;
   words[1] = vtable + 8;
   words[0x2b] = 1;
   words[0x2c] = 0;
   swvArray_Construct(mesh + 0xb4);
-  words[0x2d] = DATA_AT_01001EE8_OFFSET_2 + 0x1028814;
+  words[0x2d] = (uint32)VTABLE_01001EE8;
   swvArray_Construct(mesh + 0xc4);
-  words[0x31] = DATA_AT_01002584_OFFSET + 0x102882c;
+  words[0x31] = (uint32)VTABLE_01002584;
   swvArray_Construct(mesh + 0xd4);
-  words[0x35] = DATA_AT_01001ED4_OFFSET_2 + 0x1028844;
+  words[0x35] = (uint32)VTABLE_01001ED4;
   return mesh;
 }
 
@@ -31124,9 +31051,9 @@ uint8 *swvRandom_Construct(uint8 *generator)
 
 {
   if (generator == NULL)
-    generator = (uint8 *)helper_malloc(0xc);
+    generator = (uint8 *)helper_malloc_thunk_1(0xc);
   if (generator != NULL) {
-    *(uint32 *)generator = DATA_AT_0100220C_OFFSET + 0x1028884;
+    *(uint32 *)generator = (uint32)VTABLE_0100220C;
     *(uint32 *)(generator + 4) = 0;
     *(uint32 *)(generator + 8) = 0;
   }
@@ -31154,7 +31081,7 @@ uint8 *swvVertexBuffer_Construct(uint8 *buffer)
   int32 i;
 
   swvObject3D_Construct(buffer);
-  vtable = DATA_AT_01002210_OFFSET_2 + 0x10288b0;
+  vtable = (uint32)VTABLE_01002210;
   words[0] = vtable;
   words[1] = vtable + 8;
   words[8] = 0xff000000;
@@ -31164,7 +31091,7 @@ uint8 *swvVertexBuffer_Construct(uint8 *buffer)
   words[0x12] = 0;
   words[0x13] = 0;
   words[0x14] = 0;
-  swv_vec_ctor(buffer + 0x58,buffer + 0x70,0xc,ADDRESS_OF_swvVec3_Construct_OFFSET_5 + 0x10288e4);
+  swv_vec_ctor(buffer + 0x58,buffer + 0x70,0xc,(uint32)swvVec3_Construct);
   words[7] = 0;
   words[8] = 0xffffffff;
   words[9] = 0;
@@ -31189,8 +31116,8 @@ uint8 *swvVertexBuffer_Construct(uint8 *buffer)
 uint8 *swvM3GIdentifier_Construct(uint8 *identifier)
 
 {
-  swvByteString_Construct(identifier,(const uint8 *)(DATA_AT_010427A8_OFFSET + 0x1028960),0xc);
-  *(uint32 *)identifier = DATA_AT_01002260_OFFSET + 0x102896c;
+  swvByteString_Construct(identifier,JSR184_IDENTIFIER,0xc);
+  *(uint32 *)identifier = (uint32)VTABLE_01002260;
   return identifier;
 }
 
@@ -31203,8 +31130,8 @@ uint8 *swvM3GIdentifier_Construct(uint8 *identifier)
 uint8 *swvSwerveIdentifier_Construct(uint8 *identifier)
 
 {
-  swvByteString_Construct(identifier,(const uint8 *)(DATA_AT_0104279C_OFFSET + 0x1028994),0xc);
-  *(uint32 *)identifier = DATA_AT_01002264_OFFSET + 0x10289a0;
+  swvByteString_Construct(identifier,SWERVE_IDENTIFIER,0xc);
+  *(uint32 *)identifier = (uint32)VTABLE_01002264;
   return identifier;
 }
 
@@ -31224,7 +31151,7 @@ int32 *swvFixedVector_FromFloat(int32 *vector,const uint32 *source)
   int32 i;
 
   if (vector == NULL) {
-    vector = (int32 *)helper_malloc(0xc);
+    vector = (int32 *)helper_malloc_thunk_1(0xc);
     if (vector == NULL)
       return NULL;
   }
@@ -31246,7 +31173,7 @@ uint32 *swvVertexStageVector_Construct(uint32 *vector)
 
 {
   if (vector == NULL) {
-    vector = (uint32 *)helper_malloc(0xc);
+    vector = (uint32 *)helper_malloc_thunk_1(0xc);
     if (vector == NULL)
       return NULL;
   }
@@ -31268,7 +31195,7 @@ uint8 *swvEngineMarker_Construct(uint8 *marker)
 
 {
   if (marker == NULL)
-    return (uint8 *)helper_malloc(1);
+    return (uint8 *)helper_malloc_thunk_1(1);
   return marker;
 }
 
@@ -31290,7 +31217,7 @@ uint8 *swvTransformable_Construct(uint8 *transformable)
   uint32 vtable;
 
   swvObject3D_Construct(transformable);
-  vtable = DATA_AT_0100226C_OFFSET_2 + 0x1028a94;
+  vtable = (uint32)VTABLE_0100226C;
   words[0] = vtable;
   words[1] = vtable + 8;
   words[8] = *(uint32 *)(swv_EngineState() + 0x1c);
@@ -31314,7 +31241,7 @@ uint8 *swvAnimationTrack_Construct(uint8 *track)
   uint32 vtable;
 
   swvObject3D_Construct(track);
-  vtable = DATA_AT_0100229C_OFFSET_2 + 0x1028ad4;
+  vtable = (uint32)VTABLE_0100229C;
   words[0] = vtable;
   words[1] = vtable + 8;
   words[7] = 0;
@@ -31332,7 +31259,7 @@ uint8 *swvSectionStored_Construct(uint8 *section)
 
 {
   swvSection_Construct(section);
-  *(uint32 *)section = VTABLE_SECTION_STORED_OFFSET + 0x1028b14;
+  *(uint32 *)section = (uint32)VTABLE_010022D4;
   *(int32 *)(section + 8) = 0;
   return section;
 }
@@ -31346,7 +31273,7 @@ uint8 *swvSectionZlib_Construct(uint8 *section)
 
 {
   swvSection_Construct(section);
-  *(uint32 *)section = VTABLE_SECTION_ZLIB_OFFSET + 0x1028b40;
+  *(uint32 *)section = (uint32)VTABLE_010022E0;
   *(int32 *)(section + 8) = 0;
   *(int32 *)(section + 0xc) = 0;
   return section;
@@ -31368,7 +31295,7 @@ uint8 *swvCompositingMode_Construct(uint8 *mode)
   uint32 vtable;
 
   swvObject3D_Construct(mode);
-  vtable = DATA_AT_010022EC_OFFSET_2 + 0x1028b70;
+  vtable = (uint32)VTABLE_010022EC;
   words[0] = vtable;
   words[1] = vtable + 8;
   words[7] = 1;
@@ -31403,27 +31330,27 @@ uint8 *swvVertexStage_Construct(uint8 *stage)
   int32 i;
 
   if (stage == NULL) {
-    stage = (uint8 *)helper_malloc(0x114);
+    stage = (uint8 *)helper_malloc_thunk_1(0x114);
     if (stage == NULL)
       return NULL;
   }
-  *(uint32 *)stage = DATA_AT_0100235C_OFFSET + 0x1028bd8;
+  *(uint32 *)stage = (uint32)VTABLE_0100235C;
   *(uint32 *)(stage + 4) = 0;
   *(uint32 *)(stage + 0x48) = 0x20;
   *(uint32 *)(stage + 0x8c) = 0x20;
   for (i = 0; i < 6; i++) {
     array = (uint32 *)(stage + 0x90 + i * 0x10);
-    array[0] = DATA_AT_01001EAC_OFFSET_7 + 0x1028bf8;
+    array[0] = (uint32)VTABLE_01001EAC;
     array[1] = 0;
     array[2] = 0;
     array[3] = 0;
   }
-  *(uint32 *)(stage + 0x90) = DATA_AT_01002570_OFFSET_3 + 0x1028c0c;
-  *(uint32 *)(stage + 0xa0) = DATA_AT_01002570_OFFSET_3 + 0x1028c0c;
-  *(uint32 *)(stage + 0xb0) = DATA_AT_01001EFC_OFFSET_3 + 0x1028c3c;
-  *(uint32 *)(stage + 0xc0) = DATA_AT_01001EFC_OFFSET_3 + 0x1028c3c;
-  *(uint32 *)(stage + 0xd0) = DATA_AT_01001FAC_OFFSET_14 + 0x1028c6c;
-  *(uint32 *)(stage + 0xe0) = DATA_AT_010024F0_OFFSET_3 + 0x1028c88;
+  *(uint32 *)(stage + 0x90) = (uint32)VTABLE_01002570;
+  *(uint32 *)(stage + 0xa0) = (uint32)VTABLE_01002570;
+  *(uint32 *)(stage + 0xb0) = (uint32)VTABLE_01001EFC;
+  *(uint32 *)(stage + 0xc0) = (uint32)VTABLE_01001EFC;
+  *(uint32 *)(stage + 0xd0) = (uint32)VTABLE_01001FAC;
+  *(uint32 *)(stage + 0xe0) = (uint32)VTABLE_010024F0;
   *(uint32 *)(stage + 0xf0) = 0;
   for (i = 0xf8; i <= 0x110; i += 4)
     *(uint32 *)(stage + i) = 0;
@@ -31448,7 +31375,7 @@ uint8 *swvKeyframeSequence_ConstructEmpty(uint8 *object)
   uint32 vtable;
 
   swvObject3D_Construct(object);
-  vtable = DATA_AT_01002360_OFFSET_2 + 0x1028ce0;
+  vtable = (uint32)VTABLE_01002360;
   sequence->field_00[0] = vtable;
   sequence->field_00[1] = vtable + 8;
   sequence->interpolation = 0xb0;
@@ -31484,16 +31411,16 @@ uint8 *swvKeyframeSequence_ConstructEmpty(uint8 *object)
 uint8 *swvRenderer_Construct(uint8 *renderer)
 
 {
-  uint32 base = DATA_AT_01001EAC_OFFSET_8 + 0x1028d50;
+  uint32 base = (uint32)VTABLE_01001EAC;
   int32 i;
 
-  *(uint32 *)renderer = DATA_AT_01002398_OFFSET + 0x1028d40;
+  *(uint32 *)renderer = (uint32)VTABLE_01002398;
   *(uint32 *)(renderer + 4) = 0;
   *(uint32 *)(renderer + 8) = 0;
   *(uint32 *)(renderer + 0x10) = base;
   *(uint32 *)(renderer + 0x14) = 0;
   *(uint32 *)(renderer + 0x18) = 0;
-  *(uint32 *)(renderer + 0x10) = DATA_AT_01002650_OFFSET_3 + 0x1028d68;
+  *(uint32 *)(renderer + 0x10) = (uint32)VTABLE_01002650;
   *(uint32 *)(renderer + 0x64) = 0x20;
   *(uint32 *)(renderer + 0x1c) = 0;
   *(uint32 *)(renderer + 0xa8) = 0x20;
@@ -31507,7 +31434,7 @@ uint8 *swvRenderer_Construct(uint8 *renderer)
   *(uint32 *)(renderer + 0x104) = 0;
   *(uint32 *)(renderer + 0x110) = 0;
   *(uint32 *)(renderer + 0x114) = 0;
-  *(uint32 *)(renderer + 0x10c) = DATA_AT_01002518_OFFSET_3 + 0x1028db4;
+  *(uint32 *)(renderer + 0x10c) = (uint32)VTABLE_01002518;
   *(uint32 *)(renderer + 0x118) = 0;
   *(uint32 *)(renderer + 0x338) = 0;
   *(uint32 *)(renderer + 0x33c) = 0;
@@ -31527,32 +31454,32 @@ uint8 *swvRenderer_Construct(uint8 *renderer)
   swvVertexStage_Construct(renderer + 0x408);
   swvVertexStage_Construct(renderer + 0x51c);
   swvVertexStage_Construct(renderer + 0x630);
-  swv_vec_ctor(renderer + 0x744,renderer + 0x96c,0x114,ADDRESS_OF_FUNCTION_01028bb0_OFFSET + 0x1028e28);
+  swv_vec_ctor(renderer + 0x744,renderer + 0x96c,0x114,(uint32)swvVertexStage_Construct);
   *(uint32 *)(renderer + 0x970) = 0;
   *(uint32 *)(renderer + 0x96c) = base;
   *(uint32 *)(renderer + 0x974) = 0;
-  *(uint32 *)(renderer + 0x96c) = DATA_AT_01001FAC_OFFSET_15 + 0x1028e58;
+  *(uint32 *)(renderer + 0x96c) = (uint32)VTABLE_01001FAC;
   *(uint32 *)(renderer + 0x978) = 0;
   *(uint32 *)(renderer + 0x980) = 0;
   *(uint32 *)(renderer + 0x97c) = base;
   *(uint32 *)(renderer + 0x984) = 0;
-  *(uint32 *)(renderer + 0x97c) = DATA_AT_010024DC_OFFSET_5 + 0x1028e74;
+  *(uint32 *)(renderer + 0x97c) = (uint32)VTABLE_010024DC;
   *(uint32 *)(renderer + 0x988) = 0;
   *(uint32 *)(renderer + 0x98c) = base;
   *(uint32 *)(renderer + 0x990) = 0;
   *(uint32 *)(renderer + 0x994) = 0;
-  *(uint32 *)(renderer + 0x98c) = DATA_AT_010025C0_OFFSET_3 + 0x1028e90;
+  *(uint32 *)(renderer + 0x98c) = (uint32)VTABLE_010025C0;
   *(uint32 *)(renderer + 0x998) = 0;
   swv_ColourFromRGB((int32 *)(renderer + 0x99c),0);
   *(uint32 *)(renderer + 0x9a8) = 0;
   *(uint32 *)(renderer + 0x9ac) = base;
   *(uint32 *)(renderer + 0x9b0) = 0;
   *(uint32 *)(renderer + 0x9b4) = 0;
-  *(uint32 *)(renderer + 0x9ac) = DATA_AT_01001FC0_OFFSET_8 + 0x1028ec0;
+  *(uint32 *)(renderer + 0x9ac) = (uint32)VTABLE_01001FC0;
   *(uint32 *)(renderer + 0x9b8) = 0;
   *(uint32 *)(renderer + 0x9bc) = 0;
   *(uint32 *)(renderer + 0x9c0) = 0;
-  swv_vec_ctor(renderer + 0x9c4,renderer + 0xad8,0x5c,ADDRESS_OF_FUNCTION_01027dbc_OFFSET + 0x1028ed4);
+  swv_vec_ctor(renderer + 0x9c4,renderer + 0xad8,0x5c,(uint32)swvRendererVertex_Construct);
   *(uint32 *)(renderer + 0xad8) = 0;
   *(uint32 *)(renderer + 0xadc) = 0;
   *(uint32 *)(renderer + 0xae0) = 0;
@@ -31578,7 +31505,7 @@ uint8 *swvRenderer_Construct(uint8 *renderer)
 uint8 *swvRaster_Construct(uint8 *raster)
 
 {
-  *(uint32 *)raster = DATA_AT_0100240C_OFFSET + 0x1028f68;
+  *(uint32 *)raster = (uint32)VTABLE_0100240C;
   *(uint32 *)(raster + 0x258) = 0;
   *(uint32 *)(raster + 0x25c) = 0;
   *(uint32 *)(raster + 0x260) = 0;
@@ -31622,18 +31549,18 @@ uint8 *swvM3GReader_Construct(uint8 *reader)
   uint32 vtable;
 
   swvM3GParser_Construct(reader);
-  *(uint32 *)reader = DATA_AT_01002410_OFFSET + 0x1029028;
-  *(uint32 *)(reader + 4) = DATA_AT_01002438_OFFSET + 0x1029034;
+  *(uint32 *)reader = (uint32)VTABLE_01002410;
+  *(uint32 *)(reader + 4) = (uint32)VTABLE_01002438;
   *(int32 *)(reader + 0x70) = 0;
   *(int32 *)(reader + 0x74) = 0;
   *(int32 *)(reader + 0x78) = 0;
   swvM3GRecord_Construct(reader + 0x7c);
   swvArray_Construct(reader + 0xa0);
-  *(uint32 *)(reader + 0xa0) = DATA_AT_01002598_OFFSET + 0x1029064;
+  *(uint32 *)(reader + 0xa0) = (uint32)VTABLE_01002598;
   swvArray_Construct(reader + 0xb0);
-  *(uint32 *)(reader + 0xb0) = DATA_AT_01001EC0_OFFSET + 0x102907c;
+  *(uint32 *)(reader + 0xb0) = (uint32)VTABLE_01001EC0;
   swvArray_Construct(reader + 0xc0);
-  vtable = DATA_AT_01001EE8_OFFSET_3 + 0x1029094;
+  vtable = (uint32)VTABLE_01001EE8;
   *(uint32 *)(reader + 0xc0) = vtable;
   swvArray_Construct(reader + 0xd0);
   *(uint32 *)(reader + 0xd0) = vtable;
@@ -31657,7 +31584,7 @@ uint8 *swvTriangleStripArray_Construct(uint8 *strips)
   uint32 vtable;
 
   swvIndexBuffer_Construct(strips);
-  vtable = DATA_AT_01002454_OFFSET_2 + 0x10290dc;
+  vtable = (uint32)VTABLE_01002454;
   words[0] = vtable;
   words[1] = vtable + 8;
   words[8] = 1;
@@ -31684,7 +31611,7 @@ uint32 *swvRendererLight_Construct(uint32 *light)
   int32 i;
 
   if (light == NULL) {
-    light = (uint32 *)helper_malloc(0x90);
+    light = (uint32 *)helper_malloc_thunk_1(0x90);
     if (light == NULL)
       return NULL;
   }
@@ -31718,7 +31645,7 @@ uint8 *swvAnimationController_Construct(uint8 *controller)
   uint32 vtable;
 
   swvObject3D_Construct(controller);
-  vtable = DATA_AT_0100248C_OFFSET + 0x10291d4;
+  vtable = (uint32)VTABLE_0100248C;
   words[0] = vtable;
   words[1] = vtable + 8;
   words[7] = 0;
@@ -31744,15 +31671,15 @@ uint8 *swvCleanupFrame_Construct(uint8 *frame)
   uint32 *words;
 
   if (frame == NULL)
-    frame = (uint8 *)helper_malloc(0x18);
+    frame = (uint8 *)helper_malloc_thunk_1(0x18);
   if (frame != NULL) {
     words = (uint32 *)frame;
-    words[0] = DATA_AT_01002558_OFFSET + 0x1029230;
-    words[1] = DATA_AT_01001EAC_OFFSET_9 + 0x1029238;
+    words[0] = (uint32)VTABLE_01002558;
+    words[1] = (uint32)VTABLE_01001EAC;
     words[2] = 0;
     words[3] = 0;
     words[4] = 0;
-    words[1] = WORD_HEXADECIMAL_FFFD92F0 + 0x1029250;   /* 0x01002540 */
+    words[1] = (uint32)VTABLE_01002540;   /* 0x01002540 */
     words[5] = 0;
   }
   return frame;
@@ -31774,12 +31701,12 @@ void swvM3GRecord_Construct(uint8 *record)
 {
   uint32 *words = (uint32 *)record;
 
-  words[0] = DATA_AT_01002554_OFFSET + 0x1029274;
-  words[1] = DATA_AT_01001EAC_OFFSET_10 + 0x102927c;
+  words[0] = (uint32)VTABLE_01002554;
+  words[1] = (uint32)VTABLE_01001EAC;
   words[2] = 0;
   words[3] = 0;
   words[4] = 0;
-  words[1] = DATA_AT_01001FAC_OFFSET_10 + 0x1029294;
+  words[1] = (uint32)VTABLE_01001FAC;
   words[5] = 0;
   words[6] = 0;
   words[7] = 0;
@@ -31801,7 +31728,7 @@ uint8 *swvFog_Construct(uint8 *fog)
   uint32 vtable;
 
   swvObject3D_Construct(fog);
-  vtable = DATA_AT_01002678_OFFSET_2 + 0x10292d0;
+  vtable = (uint32)VTABLE_01002678;
   words[0] = vtable;
   words[1] = vtable + 8;
   words[8] = 0x3f800000;
@@ -31829,14 +31756,14 @@ uint8 *swvMesh_Construct(uint8 *mesh)
   uint32 vtable;
 
   swvNode_Construct(mesh);
-  vtable = DATA_AT_010026B0_OFFSET_2 + 0x102931c;
+  vtable = (uint32)VTABLE_010026B0;
   words[0] = vtable;
   words[1] = vtable + 8;
   words[0x22] = 0;
   swvArray_Construct(mesh + 0x8c);
-  words[0x23] = DATA_AT_0100255C_OFFSET + 0x1029344;
+  words[0x23] = (uint32)VTABLE_0100255C;
   swvArray_Construct(mesh + 0x9c);
-  words[0x27] = DATA_AT_0100252C_OFFSET + 0x102935c;
+  words[0x27] = (uint32)VTABLE_0100252C;
   return mesh;
 }
 
@@ -31859,7 +31786,7 @@ uint8 *swvNode_Construct(uint8 *node)
   uint32 vtable;
 
   swvTransformable_Construct(node);
-  vtable = DATA_AT_010026F8_OFFSET_2 + 0x1029388;
+  vtable = (uint32)VTABLE_010026F8;
   words[0] = vtable;
   words[1] = vtable + 8;
   words[9] = 0;
@@ -31886,7 +31813,7 @@ uint8 *swvEmptyObject_Construct(uint8 *object)
 
 {
   if (object == NULL)
-    return (uint8 *)helper_malloc(1);
+    return (uint8 *)helper_malloc_thunk_1(1);
   return object;
 }
 
@@ -31907,16 +31834,16 @@ void swvExternalReference_Construct(uint8 *reference)
 {
   uint32 *words = (uint32 *)reference;
 
-  words[0] = DATA_AT_0100203C_OFFSET_13 + 0x10293f0;
-  words[1] = DATA_AT_01001E5C_OFFSET_8 + 0x10293f8;
-  words[0] = DATA_AT_0100272C_OFFSET + 0x1029408;
-  words[1] = DATA_AT_0100272C_OFFSET + 0x1029410;   /* 0x01002734 */
+  words[0] = (uint32)VTABLE_0100203C;
+  words[1] = (uint32)VTABLE_01001E5C;
+  words[0] = (uint32)VTABLE_0100272C;
+  words[1] = (uint32)VTABLE_01002734;   /* 0x01002734 */
   words[2] = 0;
-  words[3] = DATA_AT_01001EAC_OFFSET_13 + 0x1029418;
+  words[3] = (uint32)VTABLE_01001EAC;
   words[4] = 0;
   words[5] = 0;
   words[6] = 0;
-  words[3] = DATA_AT_01001FAC_OFFSET_11 + 0x102942c;
+  words[3] = (uint32)VTABLE_01001FAC;
   words[7] = 0;
   words[8] = 0;
 }
@@ -31937,7 +31864,7 @@ int32 *swvColour_FromFloat(int32 *colour,uint32 red,uint32 green,uint32 blue)
   uint32 scale;
 
   if (colour == NULL) {
-    colour = (int32 *)helper_malloc(0xc);
+    colour = (int32 *)helper_malloc_thunk_1(0xc);
     if (colour == NULL)
       return NULL;
   }
@@ -31958,7 +31885,7 @@ uint32 *swv_Vec3ConstructZero(uint32 *vector)
 
 {
   if (vector == NULL)
-    vector = (uint32 *)helper_malloc(0xc);
+    vector = (uint32 *)helper_malloc_thunk_1(0xc);
   if (vector != NULL) {
     vector[2] = 0;
     vector[1] = 0;
@@ -31983,7 +31910,7 @@ uint8 *swvGroup_Construct(uint8 *group)
 
   swvNode_Construct(group);
   swvEmptyObject_Construct(group + 0x88);
-  vtable = DATA_AT_01002750_OFFSET_2 + 0x102952c;
+  vtable = (uint32)VTABLE_01002750;
   words[0] = vtable;
   words[1] = vtable + 8;
   return group;
@@ -32004,15 +31931,15 @@ uint8 *swvWorld_Construct(uint8 *world)
   uint32 *words = (uint32 *)world;
 
   swvGroup_Construct(world);
-  words[0] = DATA_AT_010027D0_OFFSET + 0x1029558;
-  words[1] = DATA_AT_010027D8_OFFSET + 0x1029564;
+  words[0] = (uint32)VTABLE_010027D0;
+  words[1] = (uint32)VTABLE_010027D8;
   words[0x22] = 0;
   words[0x23] = 0;
-  words[0x24] = DATA_AT_01001EAC_OFFSET_15 + 0x1029578;
+  words[0x24] = (uint32)VTABLE_01001EAC;
   words[0x25] = 0;
   words[0x26] = 0;
   words[0x27] = 0;
-  words[0x24] = DATA_AT_010024C4_OFFSET + 0x1029594;
+  words[0x24] = (uint32)VTABLE_010024C4;
   return world;
 }
 
@@ -32037,7 +31964,7 @@ uint8 *swvCamera_Construct(uint8 *camera)
   uint32 vtable;
 
   swvNode_Construct(camera);
-  vtable = DATA_AT_01002810_OFFSET_2 + 0x10295c4;
+  vtable = (uint32)VTABLE_01002810;
   words[0] = vtable;
   words[1] = vtable + 8;
   words[0x22] = 0x31;
@@ -32065,7 +31992,7 @@ uint32 *swv_Matrix4ConstructIdentity(uint32 *matrix)
 
 {
   if (matrix == NULL) {
-    matrix = (uint32 *)helper_malloc(0x44);
+    matrix = (uint32 *)helper_malloc_thunk_1(0x44);
     if (matrix == NULL)
       return NULL;
   }
@@ -32091,7 +32018,7 @@ uint32 *swv_Matrix4ConstructTranslation(uint32 *matrix,const uint32 *translation
   uint32 epsilon = WORD_HEXADECIMAL_377BA882;
 
   if (matrix == NULL) {
-    matrix = (uint32 *)helper_malloc(0x44);
+    matrix = (uint32 *)helper_malloc_thunk_1(0x44);
     if (matrix == NULL)
       return NULL;
   }
@@ -32119,7 +32046,7 @@ void *swv_Matrix4Copy(void *destination,const void *source)
   void *matrix = destination;
 
   if (matrix == NULL)
-    matrix = helper_malloc(0x44);
+    matrix = helper_malloc_thunk_1(0x44);
   if (matrix != NULL)
     thunk_swv_memcpy(matrix,source,0x44);
   return matrix;
@@ -32144,7 +32071,7 @@ uint32 *swv_Matrix4ConstructScale(uint32 *matrix,uint32 sx,uint32 sy,uint32 sz)
   uint32 difference;
 
   if (matrix == NULL) {
-    matrix = (uint32 *)helper_malloc(0x44);
+    matrix = (uint32 *)helper_malloc_thunk_1(0x44);
     if (matrix == NULL)
       return NULL;
   }
@@ -32178,7 +32105,7 @@ uint32 *swv_Matrix4ConstructElements(uint32 *matrix,uint32 e0,uint32 e1,uint32 e
 
 {
   if (matrix == NULL)
-    matrix = (uint32 *)helper_malloc(0x44);
+    matrix = (uint32 *)helper_malloc_thunk_1(0x44);
   if (matrix != NULL) {
     matrix[0] = e0;
     matrix[1] = e1;
@@ -32215,7 +32142,7 @@ uint32 *swv_Matrix4Construct(uint32 *matrix)
 
 {
   if (matrix == NULL) {
-    matrix = (uint32 *)helper_malloc(0x44);
+    matrix = (uint32 *)helper_malloc_thunk_1(0x44);
     if (matrix == NULL)
       return NULL;
   }
@@ -32238,7 +32165,7 @@ uint32 *swvRaySegment_Construct(uint32 *segment)
   int32 i;
 
   if (segment == NULL) {
-    segment = (uint32 *)helper_malloc(0x18);
+    segment = (uint32 *)helper_malloc_thunk_1(0x18);
     if (segment == NULL)
       return NULL;
   }
@@ -32261,7 +32188,7 @@ uint8 *swvSkinBoneEntry_Construct(uint8 *entry)
 
 {
   if (entry == NULL) {
-    entry = (uint8 *)helper_malloc(0x90);
+    entry = (uint8 *)helper_malloc_thunk_1(0x90);
     if (entry == NULL)
       return NULL;
   }
@@ -32284,7 +32211,7 @@ SwvSkinBoneSet *swvSkinBoneSet_Construct(SwvSkinBoneSet *set)
 
 {
   if (set == NULL) {
-    set = (SwvSkinBoneSet *)helper_malloc(0x4c);
+    set = (SwvSkinBoneSet *)helper_malloc_thunk_1(0x4c);
     if (set == NULL)
       return NULL;
   }
@@ -32292,24 +32219,33 @@ SwvSkinBoneSet *swvSkinBoneSet_Construct(SwvSkinBoneSet *set)
   return set;
 }
 
-/* ==== 0x01029908  (file offset 0x29908)  helper_free ================================================= */
-void helper_free(void *p)
+/* ==== 0x01029908  (file offset 0x29908)  helper_free_thunk_1 ========================================= */
+/* The first of three `b 0x010398d0` branches to helper_free (0x01029908, 0x0102990C, 0x01029910), each the
+   shared tail of a group of destructors (helper_free_thunk_2). Evidence: 0x01029908 (`b 0x010398d0`). */
+void helper_free_thunk_1(void *p)
 
 {
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(p);
-  return;
+  helper_free(p);
 }
 
-/* ==== 0x01029910  (file offset 0x29910)  helper_free ================================================= */
-void helper_free(void *p)
+/* ==== 0x0102990C  (file offset 0x2990C)  helper_free_thunk_2 ========================================= */
+/* The second of three `b 0x010398d0` branches to helper_free (0x01029908, 0x0102990C, 0x01029910),
+   each the shared tail of a group of destructors: a deleting destructor ends with `bne` here when its
+   flag says to free the object. Evidence: 0x0102990c (`b 0x010398d0`); its callers are the conditional
+   branches of the *_Destroy functions. */
+void helper_free_thunk_2(void *p)
 
 {
-                    /* WARNING: Could not recover jumptable at 0x010398e0. Too many branches */
-                    /* WARNING: Treating indirect jump as call */
-  (*g_pHelperFuncs->free)(p);
-  return;
+  helper_free(p);
+}
+
+/* ==== 0x01029910  (file offset 0x29910)  helper_free_thunk_3 ========================================= */
+/* The third of three `b 0x010398d0` branches to helper_free (0x01029908, 0x0102990C, 0x01029910), each the
+   shared tail of a group of destructors (helper_free_thunk_2). Evidence: 0x01029910 (`b 0x010398d0`). */
+void helper_free_thunk_3(void *p)
+
+{
+  helper_free(p);
 }
 
 /* ==== 0x01029914  (file offset 0x29914)  swvImage2D_Destroy ========================================== */
@@ -32326,19 +32262,19 @@ void helper_free(void *p)
 void swvImage2D_Destroy(uint8 *image,int32 deleting)
 
 {
-  uint32 table = DATA_AT_01001DAC_OFFSET_2 + 0x102992c;
+  uint32 table = (uint32)VTABLE_01001DAC;
   uint8 *pixels = image + 0x1c;
 
   *(uint32 *)image = table;
   *(uint32 *)(image + 4) = table + 8;
-  *(uint32 *)pixels = DATA_AT_01001FAC_OFFSET_2 + 0x1029944;
-  helper_free(*(void **)(pixels + 4));
+  *(uint32 *)pixels = (uint32)VTABLE_01001FAC;
+  helper_free_thunk_1(*(void **)(pixels + 4));
   if (*(int32 *)(pixels + 8) == -1)
-    helper_free(*(void **)(pixels + 0xc));
-  *(uint32 *)pixels = DATA_AT_0100203C_OFFSET_14 + 0x1029968;
+    helper_free_thunk_1(*(void **)(pixels + 0xc));
+  *(uint32 *)pixels = (uint32)VTABLE_0100203C;
   swvObject3D_Destroy(image,0);
   if (deleting != 0)
-    helper_free(image);
+    helper_free_thunk_2(image);
 }
 
 /* ==== 0x01029994  (file offset 0x29994)  swvEngineState_Destroy ====================================== */
@@ -32352,7 +32288,7 @@ void swvEngineState_Destroy(uint8 *state,int32 deleting)
 
 {
   if (deleting != 0)
-    helper_free(state);
+    helper_free_thunk_3(state);
 }
 
 /* ==== 0x010299A0  (file offset 0x299A0)  swvProceduralImage_DestroyArray ============================= */
@@ -32369,16 +32305,16 @@ void swvProceduralImage_DestroyArray(uint8 *holder,int32 deleting)
 {
   uint32 baseVtable;
 
-  *(uint32 *)holder = DATA_AT_01001DF0_OFFSET_2 + 0x10299b8;
-  *(uint32 *)(holder + 8) = DATA_AT_01002348_OFFSET_2 + 0x10299c8;
-  helper_free(*(void **)(holder + 0xc));
+  *(uint32 *)holder = (uint32)VTABLE_01001DF0;
+  *(uint32 *)(holder + 8) = (uint32)VTABLE_01002348;
+  helper_free_thunk_1(*(void **)(holder + 0xc));
   if (*(int32 *)(holder + 0x10) == -1)
-    helper_free(*(void **)(holder + 0x14));
-  baseVtable = DATA_AT_0100203C_OFFSET_15 + 0x10299ec;
+    helper_free_thunk_1(*(void **)(holder + 0x14));
+  baseVtable = (uint32)VTABLE_0100203C;
   *(uint32 *)(holder + 8) = baseVtable;
   *(uint32 *)holder = baseVtable;
   if (deleting != 0)
-    helper_free(holder);
+    helper_free_thunk_2(holder);
 }
 
 /* ==== 0x01029A10  (file offset 0x29A10)  swvMaterial_Destroy ========================================= */
@@ -32392,13 +32328,13 @@ void swvProceduralImage_DestroyArray(uint8 *holder,int32 deleting)
 void swvMaterial_Destroy(uint8 *material,int32 deleting)
 
 {
-  uint32 table = DATA_AT_01001DF4_OFFSET_2 + 0x1029a28;
+  uint32 table = (uint32)VTABLE_01001DF4;
 
   *(uint32 *)material = table;
   *(uint32 *)(material + 4) = table + 8;
   swvObject3D_Destroy(material,0);
   if (deleting != 0)
-    helper_free(material);
+    helper_free_thunk_2(material);
 }
 
 /* ==== 0x01029A54  (file offset 0x29A54)  swvObject3D_Destroy ========================================= */
@@ -32416,7 +32352,7 @@ void swvMaterial_Destroy(uint8 *material,int32 deleting)
 void swvObject3D_Destroy(uint8 *object,int32 deleting)
 
 {
-  uint32 vtable = WORD_HEXADECIMAL_FFFD83C0 + 0x1029a6c;
+  uint32 vtable = (uint32)VTABLE_01001E2C;
   uint32 baseVtable;
 
   *(uint32 *)object = vtable;
@@ -32424,11 +32360,11 @@ void swvObject3D_Destroy(uint8 *object,int32 deleting)
   swvObject3D_ClearUserParametersValue(object);
   if (*(int **)(object + 0x10) != NULL)
     swvAnimationTrackList_Destroy(*(uint8 **)(object + 0x10),1);
-  baseVtable = DATA_AT_01001E5C_OFFSET_9 + 0x1029a98;
-  *(uint32 *)object = DATA_AT_0100203C_OFFSET_16 + 0x1029aa0;
+  baseVtable = (uint32)VTABLE_01001E5C;
+  *(uint32 *)object = (uint32)VTABLE_0100203C;
   *(uint32 *)(object + 4) = baseVtable;
   if (deleting != 0)
-    helper_free(object);
+    helper_free_thunk_2(object);
 }
 
 /* ==== 0x01029AC0  (file offset 0x29AC0)  swvPickState_Destroy ======================================== */
@@ -32456,17 +32392,17 @@ void swvPickState_Destroy(uint8 *pick,int32 deleting)
   uint32 base;
 
   swvRaySegment_Destroy((uint32 *)(pick + 0x18),0);
-  destroy = ADDRESS_OF_swvRaySegment_Destroy_OFFSET_4 + 0x1029afc;
-  *(uint32 *)(pick + 8) = DATA_AT_010025E8_OFFSET_2 + 0x1029aec;
+  destroy = (uint32)swvRaySegment_Destroy;
+  *(uint32 *)(pick + 8) = (uint32)VTABLE_010025E8;
   swv_vec_delete(*(uint8 **)(pick + 0xc),0x18,destroy,0);
   if (*(int32 *)(pick + 0x10) == -1)
     swv_vec_delete(*(uint8 **)(pick + 0x14),0x18,destroy,0);
-  base = DATA_AT_0100203C_OFFSET_17 + 0x1029b30;
+  base = (uint32)VTABLE_0100203C;
   *(uint32 *)(pick + 8) = base;
   *(uint32 *)(pick + 4) = base;
   *(uint32 *)pick = base;
   if (deleting != 0)
-    helper_free(pick);
+    helper_free_thunk_2(pick);
 }
 
 /* ==== 0x01029B58  (file offset 0x29B58)  swvRootInterface_Destroy ==================================== */
@@ -32480,9 +32416,9 @@ void swvPickState_Destroy(uint8 *pick,int32 deleting)
 void swvRootInterface_Destroy(uint8 *object,int32 deleting)
 
 {
-  *(uint32 *)object = DATA_AT_01001E5C_OFFSET_11 + 0x1029b64;
+  *(uint32 *)object = (uint32)VTABLE_01001E5C;
   if (deleting != 0)
-    helper_free(object);
+    helper_free_thunk_3(object);
 }
 
 /* ==== 0x01029B74  (file offset 0x29B74)  swvDepthImage_Destroy ======================================= */
@@ -32499,19 +32435,19 @@ void swvRootInterface_Destroy(uint8 *object,int32 deleting)
 void swvDepthImage_Destroy(uint8 *image,int32 deleting)
 
 {
-  uint32 table = DATA_AT_01001E64_OFFSET_2 + 0x1029b8c;
+  uint32 table = (uint32)VTABLE_01001E64;
   uint8 *depth = image + 0x48;
 
   *(uint32 *)image = table;
   *(uint32 *)(image + 4) = table + 8;
-  *(uint32 *)depth = DATA_AT_01001FC0_OFFSET_3 + 0x1029ba4;
-  helper_free(*(void **)(depth + 4));
+  *(uint32 *)depth = (uint32)VTABLE_01001FC0;
+  helper_free_thunk_1(*(void **)(depth + 4));
   if (*(int32 *)(depth + 8) == -1)
-    helper_free(*(void **)(depth + 0xc));
-  *(uint32 *)depth = DATA_AT_0100203C_OFFSET_41 + 0x1029bc8;
+    helper_free_thunk_1(*(void **)(depth + 0xc));
+  *(uint32 *)depth = (uint32)VTABLE_0100203C;
   swvImage2D_Destroy(image,0);
   if (deleting != 0)
-    helper_free(image);
+    helper_free_thunk_2(image);
 }
 
 /* ==== 0x01029BF4  (file offset 0x29BF4)  swvVec3_Destroy ============================================= */
@@ -32528,7 +32464,7 @@ void swvVec3_Destroy(uint8 *vector,int32 deleting)
 
 {
   if (deleting != 0)
-    helper_free(vector);
+    helper_free_thunk_3(vector);
 }
 
 /* ==== 0x01029C00  (file offset 0x29C00)  swvArray_Destroy ============================================ */
@@ -32539,7 +32475,7 @@ void swvVec3_Destroy(uint8 *vector,int32 deleting)
 void swvArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_18 + 0x1029c0c;
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
 }
 
 /* ==== 0x01029C14  (file offset 0x29C14)  swvReferencedFlagArray_Destroy ============================== */
@@ -32557,13 +32493,13 @@ void swvArray_Destroy(uint8 *array,int32 deleting)
 void swvReferencedFlagArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_01001EC0_OFFSET_2 + 0x1029c2c;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_01001EC0;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_19 + 0x1029c50;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x01029C6C  (file offset 0x29C6C)  swvWordArray_Destroy ======================================== */
@@ -32578,13 +32514,13 @@ void swvReferencedFlagArray_Destroy(uint8 *array,int32 deleting)
 void swvWordArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_01001ED4_OFFSET_3 + 0x1029c84;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_01001ED4;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_42 + 0x1029ca8;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x01029CC4  (file offset 0x29CC4)  swvIntArray_Destroy ========================================= */
@@ -32605,13 +32541,13 @@ void swvWordArray_Destroy(uint8 *array,int32 deleting)
 void swvIntArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_01001EE8_OFFSET_5 + 0x1029cdc;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_01001EE8;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_43 + 0x1029d00;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x01029D1C  (file offset 0x29D1C)  swvFixedArray_Destroy ======================================= */
@@ -32630,13 +32566,13 @@ void swvIntArray_Destroy(uint8 *array,int32 deleting)
 void swvFixedArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_01001EFC_OFFSET + 0x1029d34;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_01001EFC;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_20 + 0x1029d58;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x01029D74  (file offset 0x29D74)  swvTexture2D_Destroy ======================================== */
@@ -32651,7 +32587,7 @@ void swvFixedArray_Destroy(uint8 *array,int32 deleting)
 void swvTexture2D_Destroy(uint8 *texture,int32 deleting)
 
 {
-  uint32 table = DATA_AT_01001F10_OFFSET + 0x1029d8c;
+  uint32 table = (uint32)VTABLE_01001F10;
   uint8 *image;
 
   *(uint32 *)texture = table;
@@ -32661,7 +32597,7 @@ void swvTexture2D_Destroy(uint8 *texture,int32 deleting)
     swv_NativeRelease(image + 4);
   swvTransformable_Destroy(texture,0);
   if (deleting != 0)
-    helper_free(texture);
+    helper_free_thunk_2(texture);
 }
 
 /* ==== 0x01029DC8  (file offset 0x29DC8)  swvTransform_Destroy ======================================== */
@@ -32677,11 +32613,11 @@ void swvTexture2D_Destroy(uint8 *texture,int32 deleting)
 void swvTransform_Destroy(uint8 *transform,int32 deleting)
 
 {
-  *(uint32 *)transform = DATA_AT_01001F50_OFFSET + 0x1029dd4;
-  *(uint32 *)transform = DATA_AT_0100203C_OFFSET_71 + 0x1029dec;
-  *(uint32 *)(transform + 4) = DATA_AT_01001E5C_OFFSET_16 + 0x1029de4;
+  *(uint32 *)transform = (uint32)VTABLE_01001F50;
+  *(uint32 *)transform = (uint32)VTABLE_0100203C;
+  *(uint32 *)(transform + 4) = (uint32)VTABLE_01001E5C;
   if (deleting != 0)
-    helper_free(transform);
+    helper_free_thunk_2(transform);
 }
 
 /* ==== 0x01029E04  (file offset 0x29E04)  swvRendererVertex_Destroy =================================== */
@@ -32697,7 +32633,7 @@ void swvRendererVertex_Destroy(uint8 *vertex,int32 deleting)
 
 {
   if (deleting != 0)
-    helper_free(vertex);
+    helper_free_thunk_3(vertex);
 }
 
 /* ==== 0x01029E10  (file offset 0x29E10)  swvAppearance_Destroy ======================================= */
@@ -32714,7 +32650,7 @@ void swvRendererVertex_Destroy(uint8 *vertex,int32 deleting)
 void swvAppearance_Destroy(uint8 *appearance,int32 deleting)
 
 {
-  uint32 table = DATA_AT_01001F74_OFFSET_2 + 0x1029e28;
+  uint32 table = (uint32)VTABLE_01001F74;
   uint8 *part;
   int32 i;
 
@@ -32732,7 +32668,7 @@ void swvAppearance_Destroy(uint8 *appearance,int32 deleting)
   }
   swvObject3D_Destroy(appearance,0);
   if (deleting != 0)
-    helper_free(appearance);
+    helper_free_thunk_2(appearance);
 }
 
 /* ==== 0x01029EB8  (file offset 0x29EB8)  swvByteArray_Destroy ======================================== */
@@ -32747,13 +32683,13 @@ void swvAppearance_Destroy(uint8 *appearance,int32 deleting)
 void swvByteArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_01001FAC_OFFSET_3 + 0x1029ed0;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_01001FAC;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_21 + 0x1029ef4;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x01029F10  (file offset 0x29F10)  swvHalfwordArray_Destroy ==================================== */
@@ -32768,13 +32704,13 @@ void swvByteArray_Destroy(uint8 *array,int32 deleting)
 void swvHalfwordArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_01001FC0_OFFSET_4 + 0x1029f28;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_01001FC0;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_44 + 0x1029f4c;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x01029F68  (file offset 0x29F68)  swvBackground_Destroy ======================================= */
@@ -32790,7 +32726,7 @@ void swvHalfwordArray_Destroy(uint8 *array,int32 deleting)
 void swvBackground_Destroy(uint8 *background,int32 deleting)
 
 {
-  uint32 table = DATA_AT_01001FD4_OFFSET + 0x1029f80;
+  uint32 table = (uint32)VTABLE_01001FD4;
   uint8 *image;
 
   *(uint32 *)background = table;
@@ -32800,7 +32736,7 @@ void swvBackground_Destroy(uint8 *background,int32 deleting)
     swv_NativeRelease(image + 4);
   swvObject3D_Destroy(background,0);
   if (deleting != 0)
-    helper_free(background);
+    helper_free_thunk_2(background);
 }
 
 /* ==== 0x01029FBC  (file offset 0x29FBC)  swvClipVertex_Destroy ======================================= */
@@ -32816,7 +32752,7 @@ void swvClipVertex_Destroy(uint8 *vertex,int32 deleting)
 
 {
   if (deleting != 0)
-    helper_free(vertex);
+    helper_free_thunk_3(vertex);
 }
 
 /* ==== 0x01029FC8  (file offset 0x29FC8)  swvSection_Destroy ========================================== */
@@ -32828,7 +32764,7 @@ void swvClipVertex_Destroy(uint8 *vertex,int32 deleting)
 void swvSection_Destroy(uint8 *section,int32 freeIt)
 
 {
-  *(uint32 *)section = DATA_AT_0100203C_OFFSET_45 + 0x1029fd4;
+  *(uint32 *)section = (uint32)VTABLE_0100203C;
 }
 
 /* ==== 0x01029FDC  (file offset 0x29FDC)  swvByteString_Destroy ======================================= */
@@ -32840,9 +32776,9 @@ void swvSection_Destroy(uint8 *section,int32 freeIt)
 void swvByteString_Destroy(uint8 *string,int32 deleting)
 
 {
-  *(uint32 *)string = DATA_AT_0100203C_OFFSET_22 + 0x1029fe8;
+  *(uint32 *)string = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(string);
+    helper_free_thunk_2(string);
 }
 
 /* ==== 0x01029FF8  (file offset 0x29FF8)  swvGraphics3D_Destroy ======================================= */
@@ -32866,7 +32802,7 @@ void swvByteString_Destroy(uint8 *string,int32 deleting)
 void swvGraphics3D_Destroy(uint8 *g3d,int32 deleting)
 
 {
-  uint32 table = DATA_AT_0100201C_OFFSET_2 + 0x102a010;
+  uint32 table = (uint32)VTABLE_0100201C;
   uint8 *renderer;
   uint8 *camera;
   uint8 *light;
@@ -32892,22 +32828,22 @@ void swvGraphics3D_Destroy(uint8 *g3d,int32 deleting)
     if (light != NULL)
       swv_NativeRelease(light + 4);
   }
-  destroy = ADDRESS_OF_swv_Matrix4Destroy_OFFSET_2 + 0x102a09c;
-  *(uint32 *)(g3d + 0x104) = DATA_AT_010023E4_OFFSET_2 + 0x102a08c;
+  destroy = (uint32)swv_Matrix4Destroy;
+  *(uint32 *)(g3d + 0x104) = (uint32)VTABLE_010023E4;
   swv_vec_delete(*(uint8 **)(g3d + 0x108),0x44,destroy,0);
   if (*(int32 *)(g3d + 0x10c) == -1)
     swv_vec_delete(*(uint8 **)(g3d + 0x110),0x44,destroy,0);
-  base = DATA_AT_0100203C_OFFSET_46 + 0x102a0d0;
+  base = (uint32)VTABLE_0100203C;
   *(uint32 *)(g3d + 0x104) = base;
-  *(uint32 *)(g3d + 0xf4) = DATA_AT_010023F8_OFFSET_2 + 0x102a0e0;
-  helper_free(*(void **)(g3d + 0xf8));
+  *(uint32 *)(g3d + 0xf4) = (uint32)VTABLE_010023F8;
+  helper_free_thunk_1(*(void **)(g3d + 0xf8));
   if (*(int32 *)(g3d + 0xfc) == -1)
-    helper_free(*(void **)(g3d + 0x100));
+    helper_free_thunk_1(*(void **)(g3d + 0x100));
   *(uint32 *)(g3d + 0xf4) = base;
-  *(uint32 *)(g3d + 4) = DATA_AT_01001E5C_OFFSET_12 + 0x102a104;
+  *(uint32 *)(g3d + 4) = (uint32)VTABLE_01001E5C;
   *(uint32 *)g3d = base;
   if (deleting != 0)
-    helper_free(g3d);
+    helper_free_thunk_2(g3d);
 }
 
 /* ==== 0x0102A138  (file offset 0x2A138)  swvRootTable_Destroy ======================================== */
@@ -32921,9 +32857,9 @@ void swvGraphics3D_Destroy(uint8 *g3d,int32 deleting)
 void swvRootTable_Destroy(uint8 *object,int32 deleting)
 
 {
-  *(uint32 *)object = DATA_AT_0100203C_OFFSET_47 + 0x102a144;
+  *(uint32 *)object = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(object);
+    helper_free_thunk_2(object);
 }
 
 /* ==== 0x0102A154  (file offset 0x2A154)  swvIndexBuffer_Destroy ====================================== */
@@ -32942,13 +32878,13 @@ void swvRootTable_Destroy(uint8 *object,int32 deleting)
 void swvIndexBuffer_Destroy(uint8 *buffer,int32 deleting)
 
 {
-  uint32 table = DATA_AT_01002040_OFFSET + 0x102a16c;
+  uint32 table = (uint32)VTABLE_01002040;
 
   *(uint32 *)buffer = table;
   *(uint32 *)(buffer + 4) = table + 8;
   swvObject3D_Destroy(buffer,0);
   if (deleting != 0)
-    helper_free(buffer);
+    helper_free_thunk_2(buffer);
 }
 
 /* ==== 0x0102A198  (file offset 0x2A198)  swvProceduralImage_Destroy ================================== */
@@ -32970,8 +32906,8 @@ void swvIndexBuffer_Destroy(uint8 *buffer,int32 deleting)
 void swvProceduralImage_Destroy(uint8 *image,int32 deleting)
 
 {
-  uint32 table = DATA_AT_0100206C_OFFSET + 0x102a1b0;
-  uint32 destroy = ADDRESS_OF_swvProceduralImageEntry_Destroy_OFFSET + 0x102a1c4;
+  uint32 table = (uint32)VTABLE_0100206C;
+  uint32 destroy = (uint32)swvProceduralImageEntry_Destroy;
 
   *(uint32 *)image = table;
   *(uint32 *)(image + 0x48) = table + 0x34;
@@ -32984,7 +32920,7 @@ void swvProceduralImage_Destroy(uint8 *image,int32 deleting)
   swvRandom_Destroy(image + 0x48,0);
   swvImage2D_Destroy(image,0);
   if (deleting != 0)
-    helper_free(image);
+    helper_free_thunk_2(image);
 }
 
 /* ==== 0x0102A23C  (file offset 0x2A23C)  swvPolygonMode_Destroy ====================================== */
@@ -33000,13 +32936,13 @@ void swvProceduralImage_Destroy(uint8 *image,int32 deleting)
 void swvPolygonMode_Destroy(uint8 *mode,int32 deleting)
 
 {
-  uint32 table = DATA_AT_010020BC_OFFSET + 0x102a254;
+  uint32 table = (uint32)VTABLE_010020BC;
 
   *(uint32 *)mode = table;
   *(uint32 *)(mode + 4) = table + 8;
   swvObject3D_Destroy(mode,0);
   if (deleting != 0)
-    helper_free(mode);
+    helper_free_thunk_2(mode);
 }
 
 /* ==== 0x0102A280  (file offset 0x2A280)  swvM3GParser_Destroy ======================================== */
@@ -33026,7 +32962,7 @@ void swvPolygonMode_Destroy(uint8 *mode,int32 deleting)
 void swvM3GParser_Destroy(uint8 *parser,int32 deleting)
 
 {
-  uint32 table = DATA_AT_010020F4_OFFSET + 0x102a294;
+  uint32 table = (uint32)VTABLE_010020F4;
   uint8 *section;
   int32 vtable;
 
@@ -33041,8 +32977,8 @@ void swvM3GParser_Destroy(uint8 *parser,int32 deleting)
   }
   swvSwerveIdentifier_Destroy(parser + 0x54,0);
   swvM3GIdentifier_Destroy(parser + 0x48,0);
-  *(uint32 *)parser = DATA_AT_0100203C_OFFSET_69 + 0x102a2e4;
-  *(uint32 *)(parser + 4) = DATA_AT_01001E5C_OFFSET_15 + 0x102a2dc;
+  *(uint32 *)parser = (uint32)VTABLE_0100203C;
+  *(uint32 *)(parser + 4) = (uint32)VTABLE_01001E5C;
 }
 
 /* ==== 0x0102A2F4  (file offset 0x2A2F4)  swvSkinnedMesh_Destroy ====================================== */
@@ -33068,7 +33004,7 @@ void swvM3GParser_Destroy(uint8 *parser,int32 deleting)
 void swvSkinnedMesh_Destroy(uint8 *mesh,int32 deleting)
 
 {
-  uint32 table = DATA_AT_0100212C_OFFSET + 0x102a30c;
+  uint32 table = (uint32)VTABLE_0100212C;
   uint8 *skinned;
   uint32 destroy;
 
@@ -33077,37 +33013,37 @@ void swvSkinnedMesh_Destroy(uint8 *mesh,int32 deleting)
   skinned = *(uint8 **)(mesh + 0x100);
   if (skinned != NULL)
     swv_NativeRelease(skinned + 4);
-  destroy = ADDRESS_OF_swvVec3_Destroy_OFFSET_6 + 0x102a344;
-  *(uint32 *)(mesh + 0x104) = DATA_AT_010024DC_OFFSET_4 + 0x102a334;
+  destroy = (uint32)swvVec3_Destroy;
+  *(uint32 *)(mesh + 0x104) = (uint32)VTABLE_010024DC;
   swv_vec_delete(*(uint8 **)(mesh + 0x108),0xc,destroy,0);
   if (*(int32 *)(mesh + 0x10c) == -1)
     swv_vec_delete(*(uint8 **)(mesh + 0x110),0xc,destroy,0);
   swvArray_Destroy(mesh + 0x104,0);
-  *(uint32 *)(mesh + 0xe0) = DATA_AT_01001FC0_OFFSET_6 + 0x102a388;
-  helper_free(*(void **)(mesh + 0xe4));
+  *(uint32 *)(mesh + 0xe0) = (uint32)VTABLE_01001FC0;
+  helper_free_thunk_1(*(void **)(mesh + 0xe4));
   if (*(int32 *)(mesh + 0xe8) == -1)
-    helper_free(*(void **)(mesh + 0xec));
+    helper_free_thunk_1(*(void **)(mesh + 0xec));
   swvArray_Destroy(mesh + 0xe0,0);
-  destroy = ADDRESS_OF_swvSkinBoneSet_Destroy_OFFSET + 0x102a3cc;
-  *(uint32 *)(mesh + 0xd0) = DATA_AT_0100263C_OFFSET_3 + 0x102a3bc;
+  destroy = (uint32)swvSkinBoneSet_Destroy;
+  *(uint32 *)(mesh + 0xd0) = (uint32)VTABLE_0100263C;
   swv_vec_delete(*(uint8 **)(mesh + 0xd4),0x4c,destroy,0);
   if (*(int32 *)(mesh + 0xd8) == -1)
     swv_vec_delete(*(uint8 **)(mesh + 0xdc),0x4c,destroy,0);
   swvArray_Destroy(mesh + 0xd0,0);
-  *(uint32 *)(mesh + 0xc0) = DATA_AT_01002600_OFFSET_3 + 0x102a410;
-  helper_free(*(void **)(mesh + 0xc4));
+  *(uint32 *)(mesh + 0xc0) = (uint32)VTABLE_01002600;
+  helper_free_thunk_1(*(void **)(mesh + 0xc4));
   if (*(int32 *)(mesh + 0xc8) == -1)
-    helper_free(*(void **)(mesh + 0xcc));
+    helper_free_thunk_1(*(void **)(mesh + 0xcc));
   swvArray_Destroy(mesh + 0xc0,0);
-  destroy = ADDRESS_OF_swvSkinBoneEntry_Destroy_OFFSET + 0x102a454;
-  *(uint32 *)(mesh + 0xb0) = DATA_AT_01002614_OFFSET_3 + 0x102a444;
+  destroy = (uint32)swvSkinBoneEntry_Destroy;
+  *(uint32 *)(mesh + 0xb0) = (uint32)VTABLE_01002614;
   swv_vec_delete(*(uint8 **)(mesh + 0xb4),0x90,destroy,0);
   if (*(int32 *)(mesh + 0xb8) == -1)
     swv_vec_delete(*(uint8 **)(mesh + 0xbc),0x90,destroy,0);
   swvArray_Destroy(mesh + 0xb0,0);
   swvMesh_Destroy(mesh,0);
   if (deleting != 0)
-    helper_free(mesh);
+    helper_free_thunk_2(mesh);
 }
 
 /* ==== 0x0102A4CC  (file offset 0x2A4CC)  swvVertexArray_Destroy ====================================== */
@@ -33125,14 +33061,14 @@ void swvVertexArray_Destroy(uint8 *array,int32 deleting)
 {
   uint8 *values = array + 0x28;
 
-  *(uint32 *)values = DATA_AT_01001FAC_OFFSET_6 + 0x102a4e8;
-  helper_free(*(void **)(values + 4));
+  *(uint32 *)values = (uint32)VTABLE_01001FAC;
+  helper_free_thunk_1(*(void **)(values + 4));
   if (*(int32 *)(values + 8) == -1)
-    helper_free(*(void **)(values + 0xc));
-  *(uint32 *)values = DATA_AT_0100203C_OFFSET_48 + 0x102a50c;
+    helper_free_thunk_1(*(void **)(values + 0xc));
+  *(uint32 *)values = (uint32)VTABLE_0100203C;
   swvObject3D_Destroy(array,0);
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102A534  (file offset 0x2A534)  swvM3GHeader_Destroy ======================================== */
@@ -33151,17 +33087,17 @@ void swvM3GHeader_Destroy(uint8 *header,int32 deleting)
 {
   uint8 *authoring = header + 0x18;
 
-  *(uint32 *)header = DATA_AT_010021AC_OFFSET_2 + 0x102a54c;
-  *(uint32 *)(header + 4) = DATA_AT_010021AC_OFFSET_2 + 0x102a554;   /* 0x010021B4 */
-  *(uint32 *)authoring = DATA_AT_01001FAC_OFFSET_9 + 0x102a564;
-  helper_free(*(void **)(authoring + 4));
+  *(uint32 *)header = (uint32)VTABLE_010021AC;
+  *(uint32 *)(header + 4) = (uint32)VTABLE_010021B4;   /* 0x010021B4 */
+  *(uint32 *)authoring = (uint32)VTABLE_01001FAC;
+  helper_free_thunk_1(*(void **)(authoring + 4));
   if (*(int32 *)(authoring + 8) == -1)
-    helper_free(*(void **)(authoring + 0xc));
-  *(uint32 *)authoring = DATA_AT_0100203C_OFFSET_68 + 0x102a588;
-  *(uint32 *)header = DATA_AT_0100203C_OFFSET_68 + 0x102a588;
-  *(uint32 *)(header + 4) = DATA_AT_01001E5C_OFFSET_14 + 0x102a590;
+    helper_free_thunk_1(*(void **)(authoring + 0xc));
+  *(uint32 *)authoring = (uint32)VTABLE_0100203C;
+  *(uint32 *)header = (uint32)VTABLE_0100203C;
+  *(uint32 *)(header + 4) = (uint32)VTABLE_01001E5C;
   if (deleting != 0)
-    helper_free(header);
+    helper_free_thunk_2(header);
 }
 
 /* ==== 0x0102A5B8  (file offset 0x2A5B8)  swvMorphingMesh_Destroy ===================================== */
@@ -33183,7 +33119,7 @@ void swvM3GHeader_Destroy(uint8 *header,int32 deleting)
 void swvMorphingMesh_Destroy(uint8 *mesh,int32 deleting)
 
 {
-  uint32 table = DATA_AT_010021C4_OFFSET + 0x102a5d0;
+  uint32 table = (uint32)VTABLE_010021C4;
   uint8 *morphed;
   uint8 *target;
   uint32 base;
@@ -33199,25 +33135,25 @@ void swvMorphingMesh_Destroy(uint8 *mesh,int32 deleting)
     if (target != NULL)
       swv_NativeRelease(target + 4);
   }
-  *(uint32 *)(mesh + 0xd4) = DATA_AT_01001ED4_OFFSET_4 + 0x102a628;
-  helper_free(*(void **)(mesh + 0xd8));
+  *(uint32 *)(mesh + 0xd4) = (uint32)VTABLE_01001ED4;
+  helper_free_thunk_1(*(void **)(mesh + 0xd8));
   if (*(int32 *)(mesh + 0xdc) == -1)
-    helper_free(*(void **)(mesh + 0xe0));
-  base = DATA_AT_0100203C_OFFSET_72 + 0x102a64c;
+    helper_free_thunk_1(*(void **)(mesh + 0xe0));
+  base = (uint32)VTABLE_0100203C;
   *(uint32 *)(mesh + 0xd4) = base;
-  *(uint32 *)(mesh + 0xc4) = DATA_AT_01002584_OFFSET_5 + 0x102a65c;
-  helper_free(*(void **)(mesh + 0xc8));
+  *(uint32 *)(mesh + 0xc4) = (uint32)VTABLE_01002584;
+  helper_free_thunk_1(*(void **)(mesh + 0xc8));
   if (*(int32 *)(mesh + 0xcc) == -1)
-    helper_free(*(void **)(mesh + 0xd0));
+    helper_free_thunk_1(*(void **)(mesh + 0xd0));
   *(uint32 *)(mesh + 0xc4) = base;
-  *(uint32 *)(mesh + 0xb4) = DATA_AT_01001EE8_OFFSET_6 + 0x102a688;
-  helper_free(*(void **)(mesh + 0xb8));
+  *(uint32 *)(mesh + 0xb4) = (uint32)VTABLE_01001EE8;
+  helper_free_thunk_1(*(void **)(mesh + 0xb8));
   if (*(int32 *)(mesh + 0xbc) == -1)
-    helper_free(*(void **)(mesh + 0xc0));
+    helper_free_thunk_1(*(void **)(mesh + 0xc0));
   *(uint32 *)(mesh + 0xb4) = base;
   swvMesh_Destroy(mesh,0);
   if (deleting != 0)
-    helper_free(mesh);
+    helper_free_thunk_2(mesh);
 }
 
 /* ==== 0x0102A6D8  (file offset 0x2A6D8)  swvRandom_Destroy =========================================== */
@@ -33231,9 +33167,9 @@ void swvMorphingMesh_Destroy(uint8 *mesh,int32 deleting)
 void swvRandom_Destroy(uint8 *generator,int32 deleting)
 
 {
-  *(uint32 *)generator = DATA_AT_0100220C_OFFSET_2 + 0x102a6e4;
+  *(uint32 *)generator = (uint32)VTABLE_0100220C;
   if (deleting != 0)
-    helper_free(generator);
+    helper_free_thunk_3(generator);
 }
 
 /* ==== 0x0102A6F4  (file offset 0x2A6F4)  swvVertexBuffer_Destroy ===================================== */
@@ -33254,7 +33190,7 @@ void swvRandom_Destroy(uint8 *generator,int32 deleting)
 void swvVertexBuffer_Destroy(uint8 *buffer,int32 deleting)
 
 {
-  uint32 table = DATA_AT_01002210_OFFSET + 0x102a70c;
+  uint32 table = (uint32)VTABLE_01002210;
   uint8 *array;
   int32 i;
 
@@ -33275,10 +33211,10 @@ void swvVertexBuffer_Destroy(uint8 *buffer,int32 deleting)
       swv_NativeRelease(array + 4);
   }
   swv_vec_dtor(buffer + 0x64,buffer + 0x4c,-12,
-               ADDRESS_OF_swvVec3_Destroy_OFFSET_7 + 0x102a774);
+               (uint32)swvVec3_Destroy);
   swvObject3D_Destroy(buffer,0);
   if (deleting != 0)
-    helper_free(buffer);
+    helper_free_thunk_2(buffer);
 }
 
 /* ==== 0x0102A7A8  (file offset 0x2A7A8)  swvRayIntersectionBase_Destroy ============================== */
@@ -33293,8 +33229,8 @@ void swvVertexBuffer_Destroy(uint8 *buffer,int32 deleting)
 void swvRayIntersectionBase_Destroy(uint8 *object,int32 deleting)
 
 {
-  *(uint32 *)object = DATA_AT_0100203C_OFFSET_73 + 0x102a7bc;
-  *(uint32 *)(object + 4) = DATA_AT_01001E5C_OFFSET_17 + 0x102a7b4;
+  *(uint32 *)object = (uint32)VTABLE_0100203C;
+  *(uint32 *)(object + 4) = (uint32)VTABLE_01001E5C;
 }
 
 /* ==== 0x0102A7C8  (file offset 0x2A7C8)  swvM3GIdentifier_Destroy ==================================== */
@@ -33306,10 +33242,10 @@ void swvRayIntersectionBase_Destroy(uint8 *object,int32 deleting)
 void swvM3GIdentifier_Destroy(uint8 *identifier,int32 deleting)
 
 {
-  *(uint32 *)identifier = DATA_AT_01002260_OFFSET_2 + 0x102a7e0;
+  *(uint32 *)identifier = (uint32)VTABLE_01002260;
   swvByteString_Destroy(identifier,0);
   if (deleting != 0)
-    helper_free(identifier);
+    helper_free_thunk_2(identifier);
 }
 
 /* ==== 0x0102A804  (file offset 0x2A804)  swvSwerveIdentifier_Destroy ================================= */
@@ -33321,10 +33257,10 @@ void swvM3GIdentifier_Destroy(uint8 *identifier,int32 deleting)
 void swvSwerveIdentifier_Destroy(uint8 *identifier,int32 deleting)
 
 {
-  *(uint32 *)identifier = DATA_AT_01002264_OFFSET_2 + 0x102a81c;
+  *(uint32 *)identifier = (uint32)VTABLE_01002264;
   swvByteString_Destroy(identifier,0);
   if (deleting != 0)
-    helper_free(identifier);
+    helper_free_thunk_2(identifier);
 }
 
 /* ==== 0x0102A840  (file offset 0x2A840)  swvVertexStageVector_Destroy ================================ */
@@ -33341,7 +33277,7 @@ void swvVertexStageVector_Destroy(int32 *vector,int32 deleting)
 
 {
   if (deleting != 0)
-    helper_free(vector);
+    helper_free_thunk_3(vector);
 }
 
 /* ==== 0x0102A84C  (file offset 0x2A84C)  swvFactoryTable_Destroy ===================================== */
@@ -33361,13 +33297,13 @@ void swvFactoryTable_Destroy(uint8 *table,int32 deleting)
 {
   int32 i;
 
-  *(uint32 *)table = DATA_AT_01002268_OFFSET_2 + 0x102a858;
+  *(uint32 *)table = (uint32)VTABLE_01002268;
   for (i = 0; i < 0x1d; i++)
     ((uint32 *)table)[i + 1] = 0;
-  *(uint32 *)table = DATA_AT_0100203C_OFFSET_49 + 0x102a880;
+  *(uint32 *)table = (uint32)VTABLE_0100203C;
   *(uint32 *)(table + 0x78) = 0;
   if (deleting != 0)
-    helper_free(table);
+    helper_free_thunk_2(table);
 }
 
 /* ==== 0x0102A898  (file offset 0x2A898)  swvTransformable_Destroy ==================================== */
@@ -33387,7 +33323,7 @@ void swvFactoryTable_Destroy(uint8 *table,int32 deleting)
 void swvTransformable_Destroy(uint8 *transformable,int32 deleting)
 
 {
-  uint32 table = DATA_AT_0100226C_OFFSET + 0x102a8b0;
+  uint32 table = (uint32)VTABLE_0100226C;
   void *matrix;
 
   *(uint32 *)transformable = table;
@@ -33395,13 +33331,13 @@ void swvTransformable_Destroy(uint8 *transformable,int32 deleting)
   if ((transformable[0x1c] & 4) == 0) {
     matrix = *(void **)(*(uint8 **)(transformable + 0x20) + 0x28);
     if (matrix != NULL)
-      helper_free(matrix);
+      helper_free_thunk_3(matrix);
   }
   if ((transformable[0x1c] & 2) == 0 && *(void **)(transformable + 0x20) != NULL)
-    helper_free(*(void **)(transformable + 0x20));
+    helper_free_thunk_3(*(void **)(transformable + 0x20));
   swvObject3D_Destroy(transformable,0);
   if (deleting != 0)
-    helper_free(transformable);
+    helper_free_thunk_2(transformable);
 }
 
 /* ==== 0x0102A910  (file offset 0x2A910)  swvAnimationTrack_Destroy =================================== */
@@ -33417,7 +33353,7 @@ void swvTransformable_Destroy(uint8 *transformable,int32 deleting)
 void swvAnimationTrack_Destroy(uint8 *track,int32 deleting)
 
 {
-  uint32 table = DATA_AT_0100229C_OFFSET + 0x102a928;
+  uint32 table = (uint32)VTABLE_0100229C;
   uint8 *sequence;
   uint8 *controller;
 
@@ -33431,7 +33367,7 @@ void swvAnimationTrack_Destroy(uint8 *track,int32 deleting)
     swv_NativeRelease(controller + 4);
   swvObject3D_Destroy(track,0);
   if (deleting != 0)
-    helper_free(track);
+    helper_free_thunk_2(track);
 }
 
 /* ==== 0x0102A974  (file offset 0x2A974)  swvSectionStored_Destroy ==================================== */
@@ -33444,10 +33380,10 @@ void swvAnimationTrack_Destroy(uint8 *track,int32 deleting)
 void swvSectionStored_Destroy(uint8 *section,int32 freeIt)
 
 {
-  *(uint32 *)section = VTABLE_SECTION_STORED_OFFSET_2 + 0x102a98c;
+  *(uint32 *)section = (uint32)VTABLE_010022D4;
   swvSection_Destroy(section,0);
   if (freeIt != 0)
-    helper_free(section);
+    helper_free_thunk_2(section);
 }
 
 /* ==== 0x0102A9B0  (file offset 0x2A9B0)  swvSectionZlib_Destroy ====================================== */
@@ -33460,12 +33396,12 @@ void swvSectionStored_Destroy(uint8 *section,int32 freeIt)
 void swvSectionZlib_Destroy(uint8 *section,int32 freeIt)
 
 {
-  *(uint32 *)section = VTABLE_SECTION_ZLIB_OFFSET_2 + 0x102a9c8;
+  *(uint32 *)section = (uint32)VTABLE_010022E0;
   if (swvInflater_Close((SwvInflater **)(section + 8)) == 0)
     thunk_swvInflater_Close((SwvInflater **)(section + 8));
   swvSection_Destroy(section,0);
   if (freeIt != 0)
-    helper_free(section);
+    helper_free_thunk_2(section);
 }
 
 /* ==== 0x0102AA04  (file offset 0x2AA04)  swvCompositingMode_Destroy ================================== */
@@ -33481,13 +33417,13 @@ void swvSectionZlib_Destroy(uint8 *section,int32 freeIt)
 void swvCompositingMode_Destroy(uint8 *mode,int32 deleting)
 
 {
-  uint32 table = DATA_AT_010022EC_OFFSET + 0x102aa1c;
+  uint32 table = (uint32)VTABLE_010022EC;
 
   *(uint32 *)mode = table;
   *(uint32 *)(mode + 4) = table + 8;
   swvObject3D_Destroy(mode,0);
   if (deleting != 0)
-    helper_free(mode);
+    helper_free_thunk_2(mode);
 }
 
 /* ==== 0x0102AA48  (file offset 0x2AA48)  swvRayIntersection_Destroy ================================== */
@@ -33503,16 +33439,16 @@ void swvCompositingMode_Destroy(uint8 *mode,int32 deleting)
 void swvRayIntersection_Destroy(uint8 *intersection,int32 deleting)
 
 {
-  uint32 table = DATA_AT_01002324_OFFSET + 0x102aa60;
+  uint32 table = (uint32)VTABLE_01002324;
 
   *(uint32 *)intersection = table;
   *(uint32 *)(intersection + 4) = table + 8;
   if (*(uint8 **)(intersection + 0xc) != NULL)
     swv_NativeRelease(*(uint8 **)(intersection + 0xc) + 4);
-  *(uint32 *)intersection = DATA_AT_0100203C_OFFSET_67 + 0x102aa8c;
-  *(uint32 *)(intersection + 4) = DATA_AT_01001E5C_OFFSET_13 + 0x102aa84;
+  *(uint32 *)intersection = (uint32)VTABLE_0100203C;
+  *(uint32 *)(intersection + 4) = (uint32)VTABLE_01001E5C;
   if (deleting != 0)
-    helper_free(intersection);
+    helper_free_thunk_2(intersection);
 }
 
 /* ==== 0x0102AAAC  (file offset 0x2AAAC)  swvDoublewordArray_Destroy ================================== */
@@ -33531,13 +33467,13 @@ void swvRayIntersection_Destroy(uint8 *intersection,int32 deleting)
 void swvDoublewordArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_01002348_OFFSET_3 + 0x102aac4;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_01002348;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_50 + 0x102aae8;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102AB04  (file offset 0x2AB04)  swvVertexStage_Destroy ====================================== */
@@ -33565,32 +33501,32 @@ void swvVertexStage_Destroy(uint8 *stage,int32 deleting)
   uint32 table;
   uint32 destroy;
 
-  *(uint32 *)stage = DATA_AT_0100235C_OFFSET_2 + 0x102ab1c;
-  *(uint32 *)(stage + 0xe0) = DATA_AT_010024F0_OFFSET + 0x102ab2c;
-  helper_free(*(void **)(stage + 0xe4));
+  *(uint32 *)stage = (uint32)VTABLE_0100235C;
+  *(uint32 *)(stage + 0xe0) = (uint32)VTABLE_010024F0;
+  helper_free_thunk_1(*(void **)(stage + 0xe4));
   if (*(int32 *)(stage + 0xe8) == -1)
-    helper_free(*(void **)(stage + 0xec));
-  base = DATA_AT_0100203C_OFFSET_51 + 0x102ab50;
+    helper_free_thunk_1(*(void **)(stage + 0xec));
+  base = (uint32)VTABLE_0100203C;
   *(uint32 *)(stage + 0xe0) = base;
-  *(uint32 *)(stage + 0xd0) = DATA_AT_01001FAC_OFFSET_7 + 0x102ab60;
-  helper_free(*(void **)(stage + 0xd4));
+  *(uint32 *)(stage + 0xd0) = (uint32)VTABLE_01001FAC;
+  helper_free_thunk_1(*(void **)(stage + 0xd4));
   if (*(int32 *)(stage + 0xd8) == -1)
-    helper_free(*(void **)(stage + 0xdc));
+    helper_free_thunk_1(*(void **)(stage + 0xdc));
   *(uint32 *)(stage + 0xd0) = base;
-  table = DATA_AT_01001EFC_OFFSET_2 + 0x102ab8c;
+  table = (uint32)VTABLE_01001EFC;
   *(uint32 *)(stage + 0xc0) = table;
-  helper_free(*(void **)(stage + 0xc4));
+  helper_free_thunk_1(*(void **)(stage + 0xc4));
   if (*(int32 *)(stage + 0xc8) == -1)
-    helper_free(*(void **)(stage + 0xcc));
+    helper_free_thunk_1(*(void **)(stage + 0xcc));
   *(uint32 *)(stage + 0xc0) = base;
   *(uint32 *)(stage + 0xb0) = table;
-  helper_free(*(void **)(stage + 0xb4));
+  helper_free_thunk_1(*(void **)(stage + 0xb4));
   if (*(int32 *)(stage + 0xb8) == -1)
-    helper_free(*(void **)(stage + 0xbc));
+    helper_free_thunk_1(*(void **)(stage + 0xbc));
   *(uint32 *)(stage + 0xb0) = base;
-  table = DATA_AT_01002570_OFFSET_2 + 0x102abdc;
+  table = (uint32)VTABLE_01002570;
   *(uint32 *)(stage + 0xa0) = table;
-  destroy = ADDRESS_OF_swvVertexStageVector_Destroy_OFFSET_2 + 0x102abec;
+  destroy = (uint32)swvVertexStageVector_Destroy;
   swv_vec_delete(*(uint8 **)(stage + 0xa4),0xc,destroy,0);
   if (*(int32 *)(stage + 0xa8) == -1)
     swv_vec_delete(*(uint8 **)(stage + 0xac),0xc,destroy,0);
@@ -33601,7 +33537,7 @@ void swvVertexStage_Destroy(uint8 *stage,int32 deleting)
     swv_vec_delete(*(uint8 **)(stage + 0x9c),0xc,destroy,0);
   *(uint32 *)(stage + 0x90) = base;
   if (deleting != 0)
-    helper_free(stage);
+    helper_free_thunk_3(stage);
 }
 
 /* ==== 0x0102AC8C  (file offset 0x2AC8C)  swvKeyframeSequence_Destroy ================================= */
@@ -33620,18 +33556,18 @@ void swvVertexStage_Destroy(uint8 *stage,int32 deleting)
 void swvKeyframeSequence_Destroy(uint8 *sequence,int32 deleting)
 
 {
-  uint32 table = DATA_AT_01002360_OFFSET + 0x102aca4;
+  uint32 table = (uint32)VTABLE_01002360;
 
   *(uint32 *)sequence = table;
   *(uint32 *)(sequence + 4) = table + 8;
-  *(uint32 *)(sequence + 0x3c) = DATA_AT_01001ED4_OFFSET_5 + 0x102acbc;
-  helper_free(*(void **)(sequence + 0x40));
+  *(uint32 *)(sequence + 0x3c) = (uint32)VTABLE_01001ED4;
+  helper_free_thunk_1(*(void **)(sequence + 0x40));
   if (*(int32 *)(sequence + 0x44) == -1)
-    helper_free(*(void **)(sequence + 0x48));
-  *(uint32 *)(sequence + 0x3c) = DATA_AT_0100203C_OFFSET_74 + 0x102ace0;
+    helper_free_thunk_1(*(void **)(sequence + 0x48));
+  *(uint32 *)(sequence + 0x3c) = (uint32)VTABLE_0100203C;
   swvObject3D_Destroy(sequence,0);
   if (deleting != 0)
-    helper_free(sequence);
+    helper_free_thunk_2(sequence);
 }
 
 /* ==== 0x0102AD0C  (file offset 0x2AD0C)  swvRenderer_Destroy ========================================= */
@@ -33663,7 +33599,7 @@ void swvRenderer_Destroy(uint8 *renderer,int32 deleting)
   uint32 destroy;
   int32 vtable;
 
-  *(uint32 *)renderer = DATA_AT_01002398_OFFSET_2 + 0x102ad24;
+  *(uint32 *)renderer = (uint32)VTABLE_01002398;
   object = *(uint8 **)(renderer + 8);
   if (object != NULL) {
     vtable = *(int32 *)object;
@@ -33677,49 +33613,49 @@ void swvRenderer_Destroy(uint8 *renderer,int32 deleting)
     (*(code *)(*(int32 *)vtable + vtable))(object,1);
   }
   swv_vec_dtor(renderer + 0xa7c,renderer + 0x968,-0x5c,
-               ADDRESS_OF_swvRendererVertex_Destroy_OFFSET + 0x102ad70);
-  *(uint32 *)(renderer + 0x9ac) = DATA_AT_01001FC0_OFFSET_5 + 0x102ad98;
-  helper_free(*(void **)(renderer + 0x9b0));
+               (uint32)swvRendererVertex_Destroy);
+  *(uint32 *)(renderer + 0x9ac) = (uint32)VTABLE_01001FC0;
+  helper_free_thunk_1(*(void **)(renderer + 0x9b0));
   if (*(int32 *)(renderer + 0x9b4) == -1)
-    helper_free(*(void **)(renderer + 0x9b8));
-  base = DATA_AT_0100203C_OFFSET_52 + 0x102adbc;
+    helper_free_thunk_1(*(void **)(renderer + 0x9b8));
+  base = (uint32)VTABLE_0100203C;
   *(uint32 *)(renderer + 0x9ac) = base;
-  *(uint32 *)(renderer + 0x98c) = DATA_AT_010025C0_OFFSET_2 + 0x102add0;
-  destroy = ADDRESS_OF_swvRendererLight_Destroy_OFFSET_2 + 0x102ade0;
+  *(uint32 *)(renderer + 0x98c) = (uint32)VTABLE_010025C0;
+  destroy = (uint32)swvRendererLight_Destroy;
   swv_vec_delete(*(uint8 **)(renderer + 0x990),0x90,destroy,0);
   if (*(int32 *)(renderer + 0x994) == -1)
     swv_vec_delete(*(uint8 **)(renderer + 0x998),0x90,destroy,0);
   *(uint32 *)(renderer + 0x98c) = base;
-  *(uint32 *)(renderer + 0x97c) = DATA_AT_010024DC_OFFSET_3 + 0x102ae24;
-  destroy = ADDRESS_OF_swvVec3_Destroy_OFFSET_5 + 0x102ae34;
+  *(uint32 *)(renderer + 0x97c) = (uint32)VTABLE_010024DC;
+  destroy = (uint32)swvVec3_Destroy;
   swv_vec_delete(*(uint8 **)(renderer + 0x980),0xc,destroy,0);
   if (*(int32 *)(renderer + 0x984) == -1)
     swv_vec_delete(*(uint8 **)(renderer + 0x988),0xc,destroy,0);
   *(uint32 *)(renderer + 0x97c) = base;
-  *(uint32 *)(renderer + 0x96c) = DATA_AT_01001FAC_OFFSET_8 + 0x102ae78;
-  helper_free(*(void **)(renderer + 0x970));
+  *(uint32 *)(renderer + 0x96c) = (uint32)VTABLE_01001FAC;
+  helper_free_thunk_1(*(void **)(renderer + 0x970));
   if (*(int32 *)(renderer + 0x974) == -1)
-    helper_free(*(void **)(renderer + 0x978));
+    helper_free_thunk_1(*(void **)(renderer + 0x978));
   *(uint32 *)(renderer + 0x96c) = base;
   swv_vec_dtor(renderer + 0x858,renderer + 0x630,-0x114,
-               ADDRESS_OF_swvVertexStage_Destroy_OFFSET + 0x102ae9c);
+               (uint32)swvVertexStage_Destroy);
   swvVertexStage_Destroy(renderer + 0x630,0);
   swvVertexStage_Destroy(renderer + 0x51c,0);
   swvVertexStage_Destroy(renderer + 0x408,0);
-  *(uint32 *)(renderer + 0x10c) = DATA_AT_01002518_OFFSET_2 + 0x102aef0;
-  destroy = ADDRESS_OF_swvClipVertex_Destroy_OFFSET_2 + 0x102af00;
+  *(uint32 *)(renderer + 0x10c) = (uint32)VTABLE_01002518;
+  destroy = (uint32)swvClipVertex_Destroy;
   swv_vec_delete(*(uint8 **)(renderer + 0x110),0x44,destroy,0);
   if (*(int32 *)(renderer + 0x114) == -1)
     swv_vec_delete(*(uint8 **)(renderer + 0x118),0x44,destroy,0);
   *(uint32 *)(renderer + 0x10c) = base;
-  *(uint32 *)(renderer + 0x10) = DATA_AT_01002650_OFFSET_2 + 0x102af40;
-  helper_free(*(void **)(renderer + 0x14));
+  *(uint32 *)(renderer + 0x10) = (uint32)VTABLE_01002650;
+  helper_free_thunk_1(*(void **)(renderer + 0x14));
   if (*(int32 *)(renderer + 0x18) == -1)
-    helper_free(*(void **)(renderer + 0x1c));
+    helper_free_thunk_1(*(void **)(renderer + 0x1c));
   *(uint32 *)(renderer + 0x10) = base;
   *(uint32 *)renderer = base;
   if (deleting != 0)
-    helper_free(renderer);
+    helper_free_thunk_2(renderer);
 }
 
 /* ==== 0x0102AFAC  (file offset 0x2AFAC)  swvAlignmentNodeArray_Destroy =============================== */
@@ -33739,13 +33675,13 @@ void swvRenderer_Destroy(uint8 *renderer,int32 deleting)
 void swvAlignmentNodeArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_010023CC_OFFSET_3 + 0x102afc4;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_010023CC;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_53 + 0x102afe8;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102B004  (file offset 0x2B004)  swvAlignmentTrackerList_Destroy ============================= */
@@ -33770,7 +33706,7 @@ void swvAlignmentTrackerList_Destroy(uint8 *list,int32 deleting)
   int32 vtable;
   int32 i;
 
-  *(uint32 *)list = DATA_AT_010023E0_OFFSET_2 + 0x102b01c;
+  *(uint32 *)list = (uint32)VTABLE_010023E0;
   for (i = 0; i < *(int32 *)(list + 0xc); i++) {
     tracker = (*(uint8 ***)(list + 8))[i];
     if (tracker != NULL) {
@@ -33781,15 +33717,15 @@ void swvAlignmentTrackerList_Destroy(uint8 *list,int32 deleting)
     }
     (*(uint8 ***)(list + 8))[i] = NULL;
   }
-  *(uint32 *)(list + 4) = DATA_AT_01002664_OFFSET_2 + 0x102b078;
-  helper_free(*(void **)(list + 8));
+  *(uint32 *)(list + 4) = (uint32)VTABLE_01002664;
+  helper_free_thunk_1(*(void **)(list + 8));
   if (*(int32 *)(list + 0xc) == -1)
-    helper_free(*(void **)(list + 0x10));
-  base = DATA_AT_0100203C_OFFSET_54 + 0x102b09c;
+    helper_free_thunk_1(*(void **)(list + 0x10));
+  base = (uint32)VTABLE_0100203C;
   *(uint32 *)(list + 4) = base;
   *(uint32 *)list = base;
   if (deleting != 0)
-    helper_free(list);
+    helper_free_thunk_2(list);
 }
 
 /* ==== 0x0102B0C0  (file offset 0x2B0C0)  swvGraphics3DLightTransformArray_Destroy ==================== */
@@ -33812,15 +33748,15 @@ void swvAlignmentTrackerList_Destroy(uint8 *list,int32 deleting)
 void swvGraphics3DLightTransformArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  uint32 destroy = ADDRESS_OF_swv_Matrix4Destroy_OFFSET_3 + 0x102b0e8;
+  uint32 destroy = (uint32)swv_Matrix4Destroy;
 
-  *(uint32 *)array = DATA_AT_010023E4_OFFSET_3 + 0x102b0d8;
+  *(uint32 *)array = (uint32)VTABLE_010023E4;
   swv_vec_delete(*(uint8 **)(array + 4),0x44,destroy,0);
   if (*(int32 *)(array + 8) == -1)
     swv_vec_delete(*(uint8 **)(array + 0xc),0x44,destroy,0);
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_55 + 0x102b11c;
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102B13C  (file offset 0x2B13C)  swvGraphics3DLightArray_Destroy ============================= */
@@ -33840,13 +33776,13 @@ void swvGraphics3DLightTransformArray_Destroy(uint8 *array,int32 deleting)
 void swvGraphics3DLightArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_010023F8_OFFSET_3 + 0x102b154;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_010023F8;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_56 + 0x102b178;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102B194  (file offset 0x2B194)  swvCleanupHolder_Destroy_2 ================================== */
@@ -33875,7 +33811,7 @@ void swvCleanupHolder_Destroy_2(uint8 **holder,int32 deleting)
     *holder = NULL;
   }
   if (deleting != 0)
-    helper_free(holder);
+    helper_free_thunk_3(holder);
 }
 
 /* ==== 0x0102B1E8  (file offset 0x2B1E8)  swvRaster_Destroy =========================================== */
@@ -33891,9 +33827,9 @@ void swvCleanupHolder_Destroy_2(uint8 **holder,int32 deleting)
 void swvRaster_Destroy(uint8 *raster,int32 deleting)
 
 {
-  *(uint32 *)raster = DATA_AT_0100203C_OFFSET_57 + 0x102b1f4;
+  *(uint32 *)raster = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(raster);
+    helper_free_thunk_2(raster);
 }
 
 /* ==== 0x0102B204  (file offset 0x2B204)  swvM3GReader_Destroy ======================================== */
@@ -33919,7 +33855,7 @@ void swvRaster_Destroy(uint8 *raster,int32 deleting)
 void swvM3GReader_Destroy(uint8 *reader,int32 deleting)
 
 {
-  uint32 table = DATA_AT_01002410_OFFSET_2 + 0x102b21c;
+  uint32 table = (uint32)VTABLE_01002410;
   uint8 *header;
   uint8 *object;
   uint32 base;
@@ -33941,21 +33877,21 @@ void swvM3GReader_Destroy(uint8 *reader,int32 deleting)
   }
   swvIntArray_Destroy(reader + 0xd0,0);
   swvIntArray_Destroy(reader + 0xc0,0);
-  *(uint32 *)(reader + 0xb0) = DATA_AT_01001EC0_OFFSET_3 + 0x102b298;
-  helper_free(*(void **)(reader + 0xb4));
+  *(uint32 *)(reader + 0xb0) = (uint32)VTABLE_01001EC0;
+  helper_free_thunk_1(*(void **)(reader + 0xb4));
   if (*(int32 *)(reader + 0xb8) == -1)
-    helper_free(*(void **)(reader + 0xbc));
-  base = DATA_AT_0100203C_OFFSET_58 + 0x102b2bc;
+    helper_free_thunk_1(*(void **)(reader + 0xbc));
+  base = (uint32)VTABLE_0100203C;
   *(uint32 *)(reader + 0xb0) = base;
-  *(uint32 *)(reader + 0xa0) = DATA_AT_01002598_OFFSET_2 + 0x102b2cc;
-  helper_free(*(void **)(reader + 0xa4));
+  *(uint32 *)(reader + 0xa0) = (uint32)VTABLE_01002598;
+  helper_free_thunk_1(*(void **)(reader + 0xa4));
   if (*(int32 *)(reader + 0xa8) == -1)
-    helper_free(*(void **)(reader + 0xac));
+    helper_free_thunk_1(*(void **)(reader + 0xac));
   *(uint32 *)(reader + 0xa0) = base;
   swvM3GRecord_Destroy(reader + 0x7c,0);
   swvM3GParser_Destroy(reader,0);
   if (deleting != 0)
-    helper_free(reader);
+    helper_free_thunk_2(reader);
 }
 
 /* ==== 0x0102B324  (file offset 0x2B324)  swvTriangleStripArray_Destroy =============================== */
@@ -33972,7 +33908,7 @@ void swvM3GReader_Destroy(uint8 *reader,int32 deleting)
 void swvTriangleStripArray_Destroy(uint8 *strips,int32 deleting)
 
 {
-  uint32 table = DATA_AT_01002454_OFFSET + 0x102b33c;
+  uint32 table = (uint32)VTABLE_01002454;
 
   *(uint32 *)strips = table;
   *(uint32 *)(strips + 4) = table + 8;
@@ -33980,7 +33916,7 @@ void swvTriangleStripArray_Destroy(uint8 *strips,int32 deleting)
   swvHalfwordArray_Destroy(strips + 0x28,0);
   swvIndexBuffer_Destroy(strips,0);
   if (deleting != 0)
-    helper_free(strips);
+    helper_free_thunk_2(strips);
 }
 
 /* ==== 0x0102B380  (file offset 0x2B380)  swvRendererLight_Destroy ==================================== */
@@ -33996,7 +33932,7 @@ void swvRendererLight_Destroy(uint8 *light,int32 deleting)
 
 {
   if (deleting != 0)
-    helper_free(light);
+    helper_free_thunk_3(light);
 }
 
 /* ==== 0x0102B38C  (file offset 0x2B38C)  swvAnimationController_Destroy ============================== */
@@ -34010,13 +33946,13 @@ void swvRendererLight_Destroy(uint8 *light,int32 deleting)
 void swvAnimationController_Destroy(uint8 *controller,int32 deleting)
 
 {
-  uint32 table = DATA_AT_0100248C_OFFSET_2 + 0x102b3a4;
+  uint32 table = (uint32)VTABLE_0100248C;
 
   *(uint32 *)controller = table;
   *(uint32 *)(controller + 4) = table + 8;
   swvObject3D_Destroy(controller,0);
   if (deleting != 0)
-    helper_free(controller);
+    helper_free_thunk_2(controller);
 }
 
 /* ==== 0x0102B3D0  (file offset 0x2B3D0)  swvLightArray_Destroy ======================================= */
@@ -34036,13 +33972,13 @@ void swvAnimationController_Destroy(uint8 *controller,int32 deleting)
 void swvLightArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_010024C4_OFFSET_2 + 0x102b3e8;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_010024C4;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_23 + 0x102b40c;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102B428  (file offset 0x2B428)  swvCleanupStack_Destroy ===================================== */
@@ -34062,19 +33998,19 @@ void swvCleanupStack_Destroy(uint8 *stack,int32 deleting)
   uint8 *frame;
   int32 i;
 
-  *(uint32 *)stack = DATA_AT_010024D8_OFFSET_2 + 0x102b440;
+  *(uint32 *)stack = (uint32)VTABLE_010024D8;
   for (i = 0; i < *(int32 *)(stack + 0xc); i++) {
     frame = (*(uint8 ***)(stack + 8))[i];
     if (frame != NULL)
       swvCleanupFrame_Destroy(frame,1);
   }
-  *(uint32 *)frames = DATA_AT_010025D4_OFFSET + 0x102b480;
-  helper_free(*(void **)(frames + 4));
+  *(uint32 *)frames = (uint32)VTABLE_010025D4;
+  helper_free_thunk_1(*(void **)(frames + 4));
   if (*(int32 *)(frames + 8) == -1)
-    helper_free(*(void **)(frames + 0xc));
-  *(uint32 *)frames = DATA_AT_0100203C_OFFSET_59 + 0x102b4a4;
+    helper_free_thunk_1(*(void **)(frames + 0xc));
+  *(uint32 *)frames = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(stack);
+    helper_free_thunk_3(stack);
 }
 
 /* ==== 0x0102B4C4  (file offset 0x2B4C4)  swvCleanupFrame_Destroy ===================================== */
@@ -34092,15 +34028,15 @@ void swvCleanupFrame_Destroy(uint8 *frame,int32 deleting)
   uint8 *objects = frame + 4;
   uint32 base;
 
-  *(uint32 *)objects = DATA_AT_01002540_OFFSET + 0x102b4e0;
-  helper_free(*(void **)(objects + 4));
+  *(uint32 *)objects = (uint32)VTABLE_01002540;
+  helper_free_thunk_1(*(void **)(objects + 4));
   if (*(int32 *)(objects + 8) == -1)
-    helper_free(*(void **)(objects + 0xc));
-  base = DATA_AT_0100203C_OFFSET_24 + 0x102b504;
+    helper_free_thunk_1(*(void **)(objects + 0xc));
+  base = (uint32)VTABLE_0100203C;
   *(uint32 *)objects = base;
   *(uint32 *)frame = base;
   if (deleting != 0)
-    helper_free(frame);
+    helper_free_thunk_3(frame);
 }
 
 /* ==== 0x0102B524  (file offset 0x2B524)  swvVec3Array_Destroy ======================================== */
@@ -34119,15 +34055,15 @@ void swvCleanupFrame_Destroy(uint8 *frame,int32 deleting)
 void swvVec3Array_Destroy(uint8 *array,int32 deleting)
 
 {
-  uint32 destroy = ADDRESS_OF_swvVec3_Destroy_OFFSET_8 + 0x102b54c;
+  uint32 destroy = (uint32)swvVec3_Destroy;
 
-  *(uint32 *)array = DATA_AT_010024DC_OFFSET_2 + 0x102b53c;
+  *(uint32 *)array = (uint32)VTABLE_010024DC;
   swv_vec_delete(*(uint8 **)(array + 4),0xc,destroy,0);
   if (*(int32 *)(array + 8) == -1)
     swv_vec_delete(*(uint8 **)(array + 0xc),0xc,destroy,0);
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_25 + 0x102b584;
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102B5A4  (file offset 0x2B5A4)  swvVertexStageEntryArray_Destroy ============================ */
@@ -34146,13 +34082,13 @@ void swvVec3Array_Destroy(uint8 *array,int32 deleting)
 void swvVertexStageEntryArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_010024F0_OFFSET_2 + 0x102b5bc;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_010024F0;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_75 + 0x102b5e0;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102B5FC  (file offset 0x2B5FC)  swvReferenceArray_Destroy =================================== */
@@ -34169,13 +34105,13 @@ void swvVertexStageEntryArray_Destroy(uint8 *array,int32 deleting)
 void swvReferenceArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_01002504_OFFSET + 0x102b614;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_01002504;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_26 + 0x102b638;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102B654  (file offset 0x2B654)  swvClipVertexArray_Destroy ================================== */
@@ -34195,15 +34131,15 @@ void swvReferenceArray_Destroy(uint8 *array,int32 deleting)
 void swvClipVertexArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  uint32 destroy = ADDRESS_OF_swvClipVertex_Destroy_OFFSET_3 + 0x102b67c;
+  uint32 destroy = (uint32)swvClipVertex_Destroy;
 
-  *(uint32 *)array = DATA_AT_01002518_OFFSET + 0x102b66c;
+  *(uint32 *)array = (uint32)VTABLE_01002518;
   swv_vec_delete(*(uint8 **)(array + 4),0x44,destroy,0);
   if (*(int32 *)(array + 8) == -1)
     swv_vec_delete(*(uint8 **)(array + 0xc),0x44,destroy,0);
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_27 + 0x102b6b4;
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102B6D4  (file offset 0x2B6D4)  swvAppearanceArray_Destroy ================================== */
@@ -34221,13 +34157,13 @@ void swvClipVertexArray_Destroy(uint8 *array,int32 deleting)
 void swvAppearanceArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_0100252C_OFFSET_2 + 0x102b6ec;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_0100252C;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_28 + 0x102b710;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102B72C  (file offset 0x2B72C)  swvCleanupObjectArray_Destroy =============================== */
@@ -34244,13 +34180,13 @@ void swvAppearanceArray_Destroy(uint8 *array,int32 deleting)
 void swvCleanupObjectArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_01002540_OFFSET_2 + 0x102b744;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_01002540;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_29 + 0x102b768;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102B784  (file offset 0x2B784)  swvCleanupHolder_Destroy_6 ================================== */
@@ -34278,7 +34214,7 @@ void swvCleanupHolder_Destroy_6(uint8 **holder,int32 deleting)
     *holder = NULL;
   }
   if (deleting != 0)
-    helper_free(holder);
+    helper_free_thunk_3(holder);
 }
 
 /* ==== 0x0102B7E0  (file offset 0x2B7E0)  swvCleanupHolder_Destroy_7 ================================== */
@@ -34306,7 +34242,7 @@ void swvCleanupHolder_Destroy_7(uint8 **holder,int32 deleting)
     *holder = NULL;
   }
   if (deleting != 0)
-    helper_free(holder);
+    helper_free_thunk_3(holder);
 }
 
 /* ==== 0x0102B83C  (file offset 0x2B83C)  swvM3GRecord_Destroy ======================================== */
@@ -34325,15 +34261,15 @@ void swvM3GRecord_Destroy(uint8 *record,int32 deleting)
 {
   uint8 *bytes = record + 4;
 
-  *(uint32 *)record = DATA_AT_01002554_OFFSET_2 + 0x102b854;
-  *(uint32 *)bytes = DATA_AT_01001FAC_OFFSET_4 + 0x102b864;
-  helper_free(*(void **)(bytes + 4));
+  *(uint32 *)record = (uint32)VTABLE_01002554;
+  *(uint32 *)bytes = (uint32)VTABLE_01001FAC;
+  helper_free_thunk_1(*(void **)(bytes + 4));
   if (*(int32 *)(bytes + 8) == -1)
-    helper_free(*(void **)(bytes + 0xc));
-  *(uint32 *)bytes = DATA_AT_0100203C_OFFSET_30 + 0x102b888;
-  *(uint32 *)record = DATA_AT_0100203C_OFFSET_30 + 0x102b888;
+    helper_free_thunk_1(*(void **)(bytes + 0xc));
+  *(uint32 *)bytes = (uint32)VTABLE_0100203C;
+  *(uint32 *)record = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(record);
+    helper_free_thunk_2(record);
 }
 
 /* ==== 0x0102B8AC  (file offset 0x2B8AC)  swvCleanupFrame_Destroy_2 =================================== */
@@ -34353,15 +34289,15 @@ void swvCleanupFrame_Destroy_2(uint8 *frame,int32 deleting)
   uint8 *objects = frame + 4;
   uint32 base;
 
-  *(uint32 *)objects = DATA_AT_01002540_OFFSET_3 + 0x102b8c8;
-  helper_free(*(void **)(objects + 4));
+  *(uint32 *)objects = (uint32)VTABLE_01002540;
+  helper_free_thunk_1(*(void **)(objects + 4));
   if (*(int32 *)(objects + 8) == -1)
-    helper_free(*(void **)(objects + 0xc));
-  base = DATA_AT_0100203C_OFFSET_31 + 0x102b8ec;
+    helper_free_thunk_1(*(void **)(objects + 0xc));
+  base = (uint32)VTABLE_0100203C;
   *(uint32 *)objects = base;
   *(uint32 *)frame = base;
   if (deleting != 0)
-    helper_free(frame);
+    helper_free_thunk_2(frame);
 }
 
 /* ==== 0x0102B90C  (file offset 0x2B90C)  swvIndexBufferArray_Destroy ================================= */
@@ -34379,13 +34315,13 @@ void swvCleanupFrame_Destroy_2(uint8 *frame,int32 deleting)
 void swvIndexBufferArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_0100255C_OFFSET_2 + 0x102b924;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_0100255C;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_32 + 0x102b948;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102B964  (file offset 0x2B964)  swvVertexStageVectorArray_Destroy =========================== */
@@ -34406,14 +34342,14 @@ void swvVertexStageVectorArray_Destroy(uint8 *array,int32 deleting)
 {
   uint32 destroy;
 
-  *(uint32 *)array = DATA_AT_01002570_OFFSET + 0x102b97c;
-  destroy = ADDRESS_OF_swvVertexStageVector_Destroy_OFFSET_3 + 0x102b98c;
+  *(uint32 *)array = (uint32)VTABLE_01002570;
+  destroy = (uint32)swvVertexStageVector_Destroy;
   swv_vec_delete(*(uint8 **)(array + 4),0xc,destroy,0);
   if (*(int32 *)(array + 8) == -1)
     swv_vec_delete(*(uint8 **)(array + 0xc),0xc,destroy,0);
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_33 + 0x102b9c4;
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102B9E4  (file offset 0x2B9E4)  swvMorphTargetArray_Destroy ================================= */
@@ -34433,13 +34369,13 @@ void swvVertexStageVectorArray_Destroy(uint8 *array,int32 deleting)
 void swvMorphTargetArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_01002584_OFFSET_4 + 0x102b9fc;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_01002584;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_60 + 0x102ba20;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102BA3C  (file offset 0x2BA3C)  swvM3GObjectTable_Destroy =================================== */
@@ -34459,13 +34395,13 @@ void swvMorphTargetArray_Destroy(uint8 *array,int32 deleting)
 void swvM3GObjectTable_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_01002598_OFFSET_3 + 0x102ba54;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_01002598;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_61 + 0x102ba78;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102BA94  (file offset 0x2BA94)  swvCleanupHolder_Destroy_4 ================================== */
@@ -34495,7 +34431,7 @@ void swvCleanupHolder_Destroy_4(uint8 **holder,int32 deleting)
     *holder = NULL;
   }
   if (deleting != 0)
-    helper_free(holder);
+    helper_free_thunk_3(holder);
 }
 
 /* ==== 0x0102BAF0  (file offset 0x2BAF0)  swvCleanupHolder_Destroy_3 ================================== */
@@ -34525,7 +34461,7 @@ void swvCleanupHolder_Destroy_3(uint8 **holder,int32 deleting)
     *holder = NULL;
   }
   if (deleting != 0)
-    helper_free(holder);
+    helper_free_thunk_3(holder);
 }
 
 /* ==== 0x0102BB44  (file offset 0x2BB44)  swvCleanupHolder_Destroy_5 ================================== */
@@ -34555,7 +34491,7 @@ void swvCleanupHolder_Destroy_5(uint8 **holder,int32 deleting)
     *holder = NULL;
   }
   if (deleting != 0)
-    helper_free(holder);
+    helper_free_thunk_3(holder);
 }
 
 /* ==== 0x0102BBA0  (file offset 0x2BBA0)  swvAnimationTrackArray_Destroy ============================== */
@@ -34573,13 +34509,13 @@ void swvCleanupHolder_Destroy_5(uint8 **holder,int32 deleting)
 void swvAnimationTrackArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_010025AC_OFFSET_2 + 0x102bbb8;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_010025AC;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_34 + 0x102bbdc;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102BBF8  (file offset 0x2BBF8)  swvRendererLightArray_Destroy =============================== */
@@ -34598,15 +34534,15 @@ void swvAnimationTrackArray_Destroy(uint8 *array,int32 deleting)
 void swvRendererLightArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  uint32 destroy = ADDRESS_OF_swvRendererLight_Destroy_OFFSET_3 + 0x102bc20;
+  uint32 destroy = (uint32)swvRendererLight_Destroy;
 
-  *(uint32 *)array = DATA_AT_010025C0_OFFSET + 0x102bc10;
+  *(uint32 *)array = (uint32)VTABLE_010025C0;
   swv_vec_delete(*(uint8 **)(array + 4),0x90,destroy,0);
   if (*(int32 *)(array + 8) == -1)
     swv_vec_delete(*(uint8 **)(array + 0xc),0x90,destroy,0);
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_35 + 0x102bc58;
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102BC78  (file offset 0x2BC78)  swvCleanupFrameArray_Destroy ================================ */
@@ -34624,13 +34560,13 @@ void swvRendererLightArray_Destroy(uint8 *array,int32 deleting)
 void swvCleanupFrameArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_010025D4_OFFSET_2 + 0x102bc90;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_010025D4;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_76 + 0x102bcb4;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102BCD0  (file offset 0x2BCD0)  swvRaySegmentArray_Destroy ================================== */
@@ -34650,15 +34586,15 @@ void swvCleanupFrameArray_Destroy(uint8 *array,int32 deleting)
 void swvRaySegmentArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  uint32 destroy = ADDRESS_OF_swvRaySegment_Destroy_OFFSET_2 + 0x102bcf8;
+  uint32 destroy = (uint32)swvRaySegment_Destroy;
 
-  *(uint32 *)array = DATA_AT_010025E8_OFFSET_3 + 0x102bce8;
+  *(uint32 *)array = (uint32)VTABLE_010025E8;
   swv_vec_delete(*(uint8 **)(array + 4),0x18,destroy,0);
   if (*(int32 *)(array + 8) == -1)
     swv_vec_delete(*(uint8 **)(array + 0xc),0x18,destroy,0);
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_62 + 0x102bd2c;
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102BD4C  (file offset 0x2BD4C)  swvRaySegmentStack_Destroy ================================== */
@@ -34677,18 +34613,18 @@ void swvRaySegmentArray_Destroy(uint8 *array,int32 deleting)
 void swvRaySegmentStack_Destroy(uint8 *stack,int32 deleting)
 
 {
-  uint32 destroy = ADDRESS_OF_swvRaySegment_Destroy_OFFSET_3 + 0x102bd78;
+  uint32 destroy = (uint32)swvRaySegment_Destroy;
   uint32 base;
 
-  *(uint32 *)(stack + 4) = DATA_AT_010025E8_OFFSET_4 + 0x102bd68;
+  *(uint32 *)(stack + 4) = (uint32)VTABLE_010025E8;
   swv_vec_delete(*(uint8 **)(stack + 8),0x18,destroy,0);
   if (*(int32 *)(stack + 0xc) == -1)
     swv_vec_delete(*(uint8 **)(stack + 0x10),0x18,destroy,0);
-  base = DATA_AT_0100203C_OFFSET_63 + 0x102bdac;
+  base = (uint32)VTABLE_0100203C;
   *(uint32 *)(stack + 4) = base;
   *(uint32 *)stack = base;
   if (deleting != 0)
-    helper_free(stack);
+    helper_free_thunk_2(stack);
 }
 
 /* ==== 0x0102BDD0  (file offset 0x2BDD0)  swvSkinBoneArray_Destroy ==================================== */
@@ -34706,13 +34642,13 @@ void swvRaySegmentStack_Destroy(uint8 *stack,int32 deleting)
 void swvSkinBoneArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_01002600_OFFSET_2 + 0x102bde8;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_01002600;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
+    helper_free_thunk_1(*(void **)(array + 0xc));
   swvArray_Destroy(array,0);
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102BE24  (file offset 0x2BE24)  swvSkinBoneEntryArray_Destroy =============================== */
@@ -34733,15 +34669,15 @@ void swvSkinBoneArray_Destroy(uint8 *array,int32 deleting)
 void swvSkinBoneEntryArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  uint32 destroy = ADDRESS_OF_swvSkinBoneEntry_Destroy_OFFSET_3 + 0x102be4c;
+  uint32 destroy = (uint32)swvSkinBoneEntry_Destroy;
 
-  *(uint32 *)array = DATA_AT_01002614_OFFSET_2 + 0x102be3c;
+  *(uint32 *)array = (uint32)VTABLE_01002614;
   swv_vec_delete(*(uint8 **)(array + 4),0x90,destroy,0);
   if (*(int32 *)(array + 8) == -1)
     swv_vec_delete(*(uint8 **)(array + 0xc),0x90,destroy,0);
   swvArray_Destroy(array,0);
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102BE9C  (file offset 0x2BE9C)  swvUserParameterArray_Destroy =============================== */
@@ -34762,13 +34698,13 @@ void swvSkinBoneEntryArray_Destroy(uint8 *array,int32 deleting)
 void swvUserParameterArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_01002628_OFFSET_4 + 0x102beb4;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_01002628;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_64 + 0x102bed8;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102BEF4  (file offset 0x2BEF4)  swvCleanupHolder_Destroy ==================================== */
@@ -34796,7 +34732,7 @@ void swvCleanupHolder_Destroy(uint8 **holder,int32 deleting)
     *holder = NULL;
   }
   if (deleting != 0)
-    helper_free(holder);
+    helper_free_thunk_3(holder);
 }
 
 /* ==== 0x0102BF50  (file offset 0x2BF50)  swvSkinBoneSetArray_Destroy ================================= */
@@ -34816,15 +34752,15 @@ void swvCleanupHolder_Destroy(uint8 **holder,int32 deleting)
 void swvSkinBoneSetArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  uint32 destroy = ADDRESS_OF_swvSkinBoneSet_Destroy_OFFSET_3 + 0x102bf78;
+  uint32 destroy = (uint32)swvSkinBoneSet_Destroy;
 
-  *(uint32 *)array = DATA_AT_0100263C_OFFSET_2 + 0x102bf68;
+  *(uint32 *)array = (uint32)VTABLE_0100263C;
   swv_vec_delete(*(uint8 **)(array + 4),0x4c,destroy,0);
   if (*(int32 *)(array + 8) == -1)
     swv_vec_delete(*(uint8 **)(array + 0xc),0x4c,destroy,0);
   swvArray_Destroy(array,0);
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102BFC8  (file offset 0x2BFC8)  swvRenderList_Destroy ======================================= */
@@ -34841,13 +34777,13 @@ void swvSkinBoneSetArray_Destroy(uint8 *array,int32 deleting)
 void swvRenderList_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_01002650_OFFSET + 0x102bfe0;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_01002650;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_36 + 0x102c004;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102C020  (file offset 0x2C020)  swvAlignmentTrackerArray_Destroy ============================ */
@@ -34867,13 +34803,13 @@ void swvRenderList_Destroy(uint8 *array,int32 deleting)
 void swvAlignmentTrackerArray_Destroy(uint8 *array,int32 deleting)
 
 {
-  *(uint32 *)array = DATA_AT_01002664_OFFSET_3 + 0x102c038;
-  helper_free(*(void **)(array + 4));
+  *(uint32 *)array = (uint32)VTABLE_01002664;
+  helper_free_thunk_1(*(void **)(array + 4));
   if (*(int32 *)(array + 8) == -1)
-    helper_free(*(void **)(array + 0xc));
-  *(uint32 *)array = DATA_AT_0100203C_OFFSET_65 + 0x102c05c;
+    helper_free_thunk_1(*(void **)(array + 0xc));
+  *(uint32 *)array = (uint32)VTABLE_0100203C;
   if (deleting != 0)
-    helper_free(array);
+    helper_free_thunk_2(array);
 }
 
 /* ==== 0x0102C078  (file offset 0x2C078)  swvFog_Destroy ============================================== */
@@ -34889,13 +34825,13 @@ void swvAlignmentTrackerArray_Destroy(uint8 *array,int32 deleting)
 void swvFog_Destroy(uint8 *fog,int32 deleting)
 
 {
-  uint32 table = DATA_AT_01002678_OFFSET + 0x102c090;
+  uint32 table = (uint32)VTABLE_01002678;
 
   *(uint32 *)fog = table;
   *(uint32 *)(fog + 4) = table + 8;
   swvObject3D_Destroy(fog,0);
   if (deleting != 0)
-    helper_free(fog);
+    helper_free_thunk_2(fog);
 }
 
 /* ==== 0x0102C0BC  (file offset 0x2C0BC)  swvMesh_Destroy ============================================= */
@@ -34917,7 +34853,7 @@ void swvFog_Destroy(uint8 *fog,int32 deleting)
 void swvMesh_Destroy(uint8 *mesh,int32 deleting)
 
 {
-  uint32 table = DATA_AT_010026B0_OFFSET + 0x102c0d4;
+  uint32 table = (uint32)VTABLE_010026B0;
   uint8 *buffer;
   uint8 *item;
   uint32 base;
@@ -34938,20 +34874,20 @@ void swvMesh_Destroy(uint8 *mesh,int32 deleting)
     if (item != NULL)
       swv_NativeRelease(item + 4);
   }
-  *(uint32 *)(mesh + 0x9c) = DATA_AT_0100252C_OFFSET_6 + 0x102c15c;
-  helper_free(*(void **)(mesh + 0xa0));
+  *(uint32 *)(mesh + 0x9c) = (uint32)VTABLE_0100252C;
+  helper_free_thunk_1(*(void **)(mesh + 0xa0));
   if (*(int32 *)(mesh + 0xa4) == -1)
-    helper_free(*(void **)(mesh + 0xa8));
-  base = DATA_AT_0100203C_OFFSET_70 + 0x102c180;
+    helper_free_thunk_1(*(void **)(mesh + 0xa8));
+  base = (uint32)VTABLE_0100203C;
   *(uint32 *)(mesh + 0x9c) = base;
-  *(uint32 *)(mesh + 0x8c) = DATA_AT_0100255C_OFFSET_6 + 0x102c190;
-  helper_free(*(void **)(mesh + 0x90));
+  *(uint32 *)(mesh + 0x8c) = (uint32)VTABLE_0100255C;
+  helper_free_thunk_1(*(void **)(mesh + 0x90));
   if (*(int32 *)(mesh + 0x94) == -1)
-    helper_free(*(void **)(mesh + 0x98));
+    helper_free_thunk_1(*(void **)(mesh + 0x98));
   *(uint32 *)(mesh + 0x8c) = base;
   swvNode_Destroy(mesh,0);
   if (deleting != 0)
-    helper_free(mesh);
+    helper_free_thunk_2(mesh);
 }
 
 /* ==== 0x0102C1DC  (file offset 0x2C1DC)  swvNode_Destroy ============================================= */
@@ -34972,19 +34908,19 @@ void swvMesh_Destroy(uint8 *mesh,int32 deleting)
 void swvNode_Destroy(uint8 *node,int32 deleting)
 
 {
-  uint32 table = DATA_AT_010026F8_OFFSET + 0x102c1f4;
+  uint32 table = (uint32)VTABLE_010026F8;
 
   *(uint32 *)node = table;
   *(uint32 *)(node + 4) = table + 8;
   if (*(void **)(node + 0x24) != NULL)
     swvAlignment_Unregister(node);
   swvAlignment_ReferenceDestroyed(node);
-  helper_free(*(void **)(node + 0x24));
+  helper_free_thunk_3(*(void **)(node + 0x24));
   while (*(int32 *)(node + 0x38) != 0)
     swvNode_Detach(*(uint8 **)(node + 0x38));
   swvTransformable_Destroy(node,0);
   if (deleting != 0)
-    helper_free(node);
+    helper_free_thunk_2(node);
 }
 
 /* ==== 0x0102C254  (file offset 0x2C254)  swvExternalReference_Destroy ================================ */
@@ -35005,20 +34941,20 @@ void swvExternalReference_Destroy(uint8 *reference,int32 deleting)
   uint8 *uri = reference + 0xc;
   uint8 *target;
 
-  *(uint32 *)reference = DATA_AT_0100272C_OFFSET_2 + 0x102c26c;
-  *(uint32 *)(reference + 4) = DATA_AT_0100272C_OFFSET_2 + 0x102c274;   /* 0x01002734 */
+  *(uint32 *)reference = (uint32)VTABLE_0100272C;
+  *(uint32 *)(reference + 4) = (uint32)VTABLE_01002734;   /* 0x01002734 */
   target = *(uint8 **)(reference + 0x20);
   if (target != NULL)
     swv_NativeRelease(target + 4);
-  *(uint32 *)uri = DATA_AT_01001FAC_OFFSET_5 + 0x102c294;
-  helper_free(*(void **)(uri + 4));
+  *(uint32 *)uri = (uint32)VTABLE_01001FAC;
+  helper_free_thunk_1(*(void **)(uri + 4));
   if (*(int32 *)(uri + 8) == -1)
-    helper_free(*(void **)(uri + 0xc));
-  *(uint32 *)uri = DATA_AT_0100203C_OFFSET_37 + 0x102c2b8;
-  *(uint32 *)reference = DATA_AT_0100203C_OFFSET_37 + 0x102c2b8;
-  *(uint32 *)(reference + 4) = DATA_AT_01001E5C_OFFSET_10 + 0x102c2c0;
+    helper_free_thunk_1(*(void **)(uri + 0xc));
+  *(uint32 *)uri = (uint32)VTABLE_0100203C;
+  *(uint32 *)reference = (uint32)VTABLE_0100203C;
+  *(uint32 *)(reference + 4) = (uint32)VTABLE_01001E5C;
   if (deleting != 0)
-    helper_free(reference);
+    helper_free_thunk_2(reference);
 }
 
 /* ==== 0x0102C2E8  (file offset 0x2C2E8)  swvProceduralImageEntry_Destroy ============================= */
@@ -35033,7 +34969,7 @@ void swvProceduralImageEntry_Destroy(uint32 *entry,int32 deleting)
 
 {
   if (deleting != 0)
-    helper_free(entry);
+    helper_free_thunk_3(entry);
 }
 
 /* ==== 0x0102C2F4  (file offset 0x2C2F4)  swvGroup_Destroy ============================================ */
@@ -35048,13 +34984,13 @@ void swvProceduralImageEntry_Destroy(uint32 *entry,int32 deleting)
 void swvGroup_Destroy(uint8 *group,int32 deleting)
 
 {
-  uint32 table = DATA_AT_01002750_OFFSET + 0x102c30c;
+  uint32 table = (uint32)VTABLE_01002750;
 
   *(uint32 *)group = table;
   *(uint32 *)(group + 4) = table + 8;
   swvNode_Destroy(group,0);
   if (deleting != 0)
-    helper_free(group);
+    helper_free_thunk_2(group);
 }
 
 /* ==== 0x0102C338  (file offset 0x2C338)  swvLight_Destroy ============================================ */
@@ -35069,13 +35005,13 @@ void swvGroup_Destroy(uint8 *group,int32 deleting)
 void swvLight_Destroy(uint8 *light,int32 deleting)
 
 {
-  uint32 table = DATA_AT_01002790_OFFSET + 0x102c350;
+  uint32 table = (uint32)VTABLE_01002790;
 
   *(uint32 *)light = table;
   *(uint32 *)(light + 4) = table + 8;
   swvNode_Destroy(light,0);
   if (deleting != 0)
-    helper_free(light);
+    helper_free_thunk_2(light);
 }
 
 /* ==== 0x0102C37C  (file offset 0x2C37C)  swvWorld_Destroy ============================================ */
@@ -35096,7 +35032,7 @@ void swvLight_Destroy(uint8 *light,int32 deleting)
 void swvWorld_Destroy(uint8 *world,int32 deleting)
 
 {
-  uint32 table = DATA_AT_010027D0_OFFSET_2 + 0x102c394;
+  uint32 table = (uint32)VTABLE_010027D0;
   uint8 *camera;
   uint8 *background;
 
@@ -35108,14 +35044,14 @@ void swvWorld_Destroy(uint8 *world,int32 deleting)
   background = *(uint8 **)(world + 0x8c);
   if (background != NULL)
     swv_NativeRelease(background + 4);
-  *(uint32 *)(world + 0x90) = DATA_AT_010024C4_OFFSET_3 + 0x102c3cc;
-  helper_free(*(void **)(world + 0x94));
+  *(uint32 *)(world + 0x90) = (uint32)VTABLE_010024C4;
+  helper_free_thunk_1(*(void **)(world + 0x94));
   if (*(int32 *)(world + 0x98) == -1)
-    helper_free(*(void **)(world + 0x9c));
-  *(uint32 *)(world + 0x90) = DATA_AT_0100203C_OFFSET_66 + 0x102c3f0;
+    helper_free_thunk_1(*(void **)(world + 0x9c));
+  *(uint32 *)(world + 0x90) = (uint32)VTABLE_0100203C;
   swvGroup_Destroy(world,0);
   if (deleting != 0)
-    helper_free(world);
+    helper_free_thunk_2(world);
 }
 
 /* ==== 0x0102C41C  (file offset 0x2C41C)  swvCamera_Destroy =========================================== */
@@ -35130,13 +35066,13 @@ void swvWorld_Destroy(uint8 *world,int32 deleting)
 void swvCamera_Destroy(uint8 *camera,int32 deleting)
 
 {
-  uint32 table = DATA_AT_01002810_OFFSET + 0x102c434;
+  uint32 table = (uint32)VTABLE_01002810;
 
   *(uint32 *)camera = table;
   *(uint32 *)(camera + 4) = table + 8;
   swvNode_Destroy(camera,0);
   if (deleting != 0)
-    helper_free(camera);
+    helper_free_thunk_2(camera);
 }
 
 /* ==== 0x0102C460  (file offset 0x2C460)  swv_Matrix4Destroy ========================================== */
@@ -35154,7 +35090,7 @@ void swv_Matrix4Destroy(uint32 *matrix,int32 deleting)
 
 {
   if (deleting != 0)
-    helper_free(matrix);
+    helper_free_thunk_3(matrix);
 }
 
 /* ==== 0x0102C46C  (file offset 0x2C46C)  swvSprite3D_Destroy ========================================= */
@@ -35170,7 +35106,7 @@ void swv_Matrix4Destroy(uint32 *matrix,int32 deleting)
 void swvSprite3D_Destroy(uint8 *sprite,int32 deleting)
 
 {
-  uint32 table = DATA_AT_01002850_OFFSET + 0x102c484;
+  uint32 table = (uint32)VTABLE_01002850;
   uint8 *image;
   uint8 *appearance;
 
@@ -35184,7 +35120,7 @@ void swvSprite3D_Destroy(uint8 *sprite,int32 deleting)
     swv_NativeRelease(appearance + 4);
   swvNode_Destroy(sprite,0);
   if (deleting != 0)
-    helper_free(sprite);
+    helper_free_thunk_2(sprite);
 }
 
 /* ==== 0x0102C4D0  (file offset 0x2C4D0)  swvAnimationTrackList_Destroy =============================== */
@@ -35210,19 +35146,19 @@ void swvAnimationTrackList_Destroy(uint8 *list,int32 deleting)
 
   for (i = 0; i < *(int32 *)(list + 8); i++)
     swv_NativeRelease((*(uint8 ***)(list + 4))[i] + 4);
-  *(uint32 *)ints = DATA_AT_01001EE8_OFFSET_4 + 0x102c518;
-  helper_free(*(void **)(ints + 4));
+  *(uint32 *)ints = (uint32)VTABLE_01001EE8;
+  helper_free_thunk_1(*(void **)(ints + 4));
   if (*(int32 *)(ints + 8) == -1)
-    helper_free(*(void **)(ints + 0xc));
-  base = DATA_AT_0100203C_OFFSET_38 + 0x102c53c;
+    helper_free_thunk_1(*(void **)(ints + 0xc));
+  base = (uint32)VTABLE_0100203C;
   *(uint32 *)ints = base;
-  *(uint32 *)list = DATA_AT_010025AC_OFFSET_3 + 0x102c544;
-  helper_free(*(void **)(list + 4));
+  *(uint32 *)list = (uint32)VTABLE_010025AC;
+  helper_free_thunk_1(*(void **)(list + 4));
   if (*(int32 *)(list + 8) == -1)
-    helper_free(*(void **)(list + 0xc));
+    helper_free_thunk_1(*(void **)(list + 0xc));
   *(uint32 *)list = base;
   if (deleting != 0)
-    helper_free(list);
+    helper_free_thunk_3(list);
 }
 
 /* ==== 0x0102C584  (file offset 0x2C584)  swvRaySegment_Destroy ======================================= */
@@ -35243,7 +35179,7 @@ void swvRaySegment_Destroy(uint32 *segment,int32 deleting)
 
 {
   if (deleting != 0)
-    helper_free(segment);
+    helper_free_thunk_3(segment);
 }
 
 /* ==== 0x0102C590  (file offset 0x2C590)  swvSkinBoneEntry_Destroy ==================================== */
@@ -35263,7 +35199,7 @@ void swvSkinBoneEntry_Destroy(uint8 *entry,int32 deleting)
 
 {
   if (deleting != 0)
-    helper_free(entry);
+    helper_free_thunk_3(entry);
 }
 
 /* ==== 0x0102C59C  (file offset 0x2C59C)  swvSkinBoneSet_Destroy ====================================== */
@@ -35277,7 +35213,7 @@ void swvSkinBoneSet_Destroy(SwvSkinBoneSet *set,int32 deleting)
 
 {
   if (deleting != 0)
-    helper_free(set);
+    helper_free_thunk_3(set);
 }
 
 /* ==== 0x0102C5A8  (file offset 0x2C5A8)  swvAlignmentTracker_Destroy ================================= */
@@ -35296,17 +35232,17 @@ void swvAlignmentTracker_Destroy(uint8 *tracker,int32 deleting)
 {
   uint32 base;
 
-  *(uint32 *)tracker = DATA_AT_01002890_OFFSET_2 + 0x102c5c0;
+  *(uint32 *)tracker = (uint32)VTABLE_01002890;
   swvAlignmentTracker_Clear(tracker);
-  *(uint32 *)(tracker + 8) = DATA_AT_010023CC_OFFSET_2 + 0x102c5d8;
-  helper_free(*(void **)(tracker + 0xc));
+  *(uint32 *)(tracker + 8) = (uint32)VTABLE_010023CC;
+  helper_free_thunk_1(*(void **)(tracker + 0xc));
   if (*(int32 *)(tracker + 0x10) == -1)
-    helper_free(*(void **)(tracker + 0x14));
-  base = DATA_AT_0100203C_OFFSET_39 + 0x102c5fc;
+    helper_free_thunk_1(*(void **)(tracker + 0x14));
+  base = (uint32)VTABLE_0100203C;
   *(uint32 *)(tracker + 8) = base;
   *(uint32 *)tracker = base;
   if (deleting != 0)
-    helper_free(tracker);
+    helper_free_thunk_2(tracker);
 }
 
 /* ==== 0x0102C620  (file offset 0x2C620)  swv_Vec4Equal =============================================== */
@@ -35601,20 +35537,20 @@ void *swv_New_2(uint32 size)
   return block;
 }
 
-/* ==== 0x0102CBF8  (file offset 0x2CBF8)  helper_malloc =============================================== */
+/* ==== 0x0102CBF8  (file offset 0x2CBF8)  helper_malloc_thunk_1 ======================================= */
 /* A branch to the helper_malloc at 0x01039598 (Ghidra gives the three the same name): AEEHelperFuncs
    malloc(size). Evidence: 0x0102cbf8 (`b 0x01039598`). */
-void *helper_malloc(uint32 size)
+void *helper_malloc_thunk_1(uint32 size)
 
 {
   /* the helper_malloc at 0x01039598 */
   return helper_malloc(size);
 }
 
-/* ==== 0x0102CBFC  (file offset 0x2CBFC)  helper_malloc =============================================== */
+/* ==== 0x0102CBFC  (file offset 0x2CBFC)  helper_malloc_thunk_2 ======================================= */
 /* A branch to the helper_malloc at 0x01039598 (Ghidra gives the three the same name): AEEHelperFuncs
    malloc(size). Evidence: 0x0102cbfc (`b 0x01039598`). */
-void *helper_malloc(uint32 size)
+void *helper_malloc_thunk_2(uint32 size)
 
 {
   /* the helper_malloc at 0x01039598 */
@@ -35688,50 +35624,6 @@ SwvSkinBoneSet *swvSkin_BoneSetAt(const uint8 *list,int32 index)
 
 {
   return *(SwvSkinBoneSet *const *)(list + 4) + index;
-}
-
-/* ==== 0x0102CC94  (file offset 0x2CC94)  adler32 ===================================================== */
-/* zlib's adler32(adler, buf, len), from zlib's adler32.c (Mark Adler's checksum; starts from 1): the sums
-   s1 (the low half) and s2 (the high half) kept modulo 65521 (BASE), reduced every 5552 bytes (NMAX) and
-   the bytes taken 16 at a time (zlib's DO16, which the binary has unrolled) then one at a time; 1 for a
-   NULL buf. The reductions are swv_rt_udiv (ARM's __rt_udiv: the quotient in r0, the remainder in r1,
-   which the code keeps; its prototype gives the quotient, so the remainder is the value less quotient *
-   65521). Used by the M3G loader's section checksums (swvM3GReader_Feed, swvM3GReader_UpdateChecksum), by
-   zlib's inflate setup (inflateInit2_ passes its address, the word at 0x010311c0, as the check function)
-   and by swvArchive_Open. Reached through thunk_adler32 (0x01039594). Evidence: 0x0102cc94 - 0x0102cdf0
-   (`mov r5, r0, lsl #16` / `lsr #16`, `moveq r0, #1` / `beq`; `subs r12, r7, #0x1000` / `subcss r12, r12,
-   #0x5b0` the NMAX test, `cmp r0, #0x10` / `bge` the 16-byte blocks; `bl 0x010002c8` / `mov r5, r1` and
-   `mov r6, r1`; `orr r0, r5, r6, lsl #16`). */
-uint32 adler32(uint32 adler,const uint8 *buf,uint32 len)
-
-{
-  uint32 s1 = adler & 0xffff;
-  uint32 s2 = adler >> 16;
-  uint32 checksum = 1;
-  uint32 k;
-  int32 i;
-
-  if (buf != NULL) {
-    while (len != 0) {
-      k = len < INTEGER_5552 ? len : INTEGER_5552;
-      len -= k;
-      for (; k >= 16; k -= 16) {
-        for (i = 0; i < 16; i++) {
-          s1 += buf[i];
-          s2 += s1;
-        }
-        buf += 16;
-      }
-      for (; k != 0; k--) {
-        s1 += *buf++;
-        s2 += s1;
-      }
-      s1 -= swv_rt_udiv(INTEGER_65521,s1).low * INTEGER_65521;
-      s2 -= swv_rt_udiv(INTEGER_65521,s2).low * INTEGER_65521;
-    }
-    checksum = s1 | s2 << 16;
-  }
-  return checksum;
 }
 
 /* ==== 0x0102CDFC  (file offset 0x2CDFC)  swv_Create_AnimationController ============================== */
@@ -35852,15 +35744,15 @@ void swv_InitVtbl_AnimationController(void **pVtbl)
                        swvObj_QueryInterface's table. Slot names: kh_types.h
                        SwerveAnimationControllerVtbl. */
   swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
-  pVtbl[0x12] = (void *)(ADDRESS_OF_swvAnimationController_GetWeight_OFFSET + 0x102cefc);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_swvAnimationController_SetWeight_OFFSET + 0x102cf08);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_swvAnimationController_GetActiveIntervalStart_OFFSET + 0x102cf14);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_swvAnimationController_GetActiveIntervalEnd_OFFSET + 0x102cf20);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_swvAnimationController_GetSpeed_OFFSET + 0x102cf2c);
-  pVtbl[0x17] = (void *)(ADDRESS_OF_swvAnimationController_SetActiveInterval_OFFSET + 0x102cf38);
-  pVtbl[0x18] = (void *)(ADDRESS_OF_swvAnimationController_GetPosition_OFFSET + 0x102cf44);
-  pVtbl[0x19] = (void *)(ADDRESS_OF_swvAnimationController_SetPosition_OFFSET + 0x102cf50);
-  pVtbl[0x1a] = (void *)(ADDRESS_OF_swvAnimationController_SetSpeed_OFFSET + 0x102cf5c);
+  pVtbl[0x12] = (void *)(uint32)swvAnimationController_GetWeight;
+  pVtbl[0x13] = (void *)(uint32)swvAnimationController_SetWeight;
+  pVtbl[0x14] = (void *)(uint32)swvAnimationController_GetActiveIntervalStart;
+  pVtbl[0x15] = (void *)(uint32)swvAnimationController_GetActiveIntervalEnd;
+  pVtbl[0x16] = (void *)(uint32)swvAnimationController_GetSpeed;
+  pVtbl[0x17] = (void *)(uint32)swvAnimationController_SetActiveInterval;
+  pVtbl[0x18] = (void *)(uint32)swvAnimationController_GetPosition;
+  pVtbl[0x19] = (void *)(uint32)swvAnimationController_SetPosition;
+  pVtbl[0x1a] = (void *)(uint32)swvAnimationController_SetSpeed;
   return;
 }
 
@@ -36117,11 +36009,11 @@ void swv_InitVtbl_AnimationTrack(void **pVtbl)
                        (JSR-184 1.1, AnimationTrack). */
   /* Ghidra had dropped the argument (r0 = pVtbl at 0x0102d2b8) */
   swv_InitVtbl_Object3D(pVtbl);
-  pVtbl[0x12] = (void *)(ADDRESS_OF_swvAnimationTrack_Init_OFFSET + 0x102d2c8);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_swvAnimationTrack_GetController_OFFSET + 0x102d2d4);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_swvAnimationTrack_SetController_OFFSET + 0x102d2e0);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_swvAnimationTrack_GetKeyframeSequence_OFFSET + 0x102d2ec);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_swvAnimationTrack_GetTargetProperty_OFFSET + 0x102d2f8);
+  pVtbl[0x12] = (void *)(uint32)swvAnimationTrack_Init;
+  pVtbl[0x13] = (void *)(uint32)swvAnimationTrack_GetController;
+  pVtbl[0x14] = (void *)(uint32)swvAnimationTrack_SetController;
+  pVtbl[0x15] = (void *)(uint32)swvAnimationTrack_GetKeyframeSequence;
+  pVtbl[0x16] = (void *)(uint32)swvAnimationTrack_GetTargetProperty;
   return;
 }
 
@@ -36421,18 +36313,18 @@ void swv_InitVtbl_Appearance(void **pVtbl)
                        mode, texture (swvAppearance_GetLayer .. swvAppearance_SetTexture). */
   /* Ghidra had dropped the argument (r0 = pVtbl at 0x0102d680) */
   swv_InitVtbl_Object3D(pVtbl);
-  pVtbl[0x12] = (void *)(ADDRESS_OF_swvAppearance_GetLayer_OFFSET + 0x102d690);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_swvAppearance_SetLayer_OFFSET + 0x102d69c);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_swvAppearance_GetMaterial_OFFSET + 0x102d6a8);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_swvAppearance_SetMaterial_OFFSET + 0x102d6b4);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_swvAppearance_GetFog_OFFSET + 0x102d6c0);
-  pVtbl[0x17] = (void *)(ADDRESS_OF_swvAppearance_SetFog_OFFSET + 0x102d6cc);
-  pVtbl[0x18] = (void *)(ADDRESS_OF_swvAppearance_GetCompositingMode_OFFSET + 0x102d6d8);
-  pVtbl[0x19] = (void *)(ADDRESS_OF_swvAppearance_SetCompositingMode_OFFSET + 0x102d6e4);
-  pVtbl[0x1a] = (void *)(ADDRESS_OF_swvAppearance_GetPolygonMode_OFFSET + 0x102d6f0);
-  pVtbl[0x1b] = (void *)(ADDRESS_OF_swvAppearance_SetPolygonMode_OFFSET + 0x102d6fc);
-  pVtbl[0x1c] = (void *)(ADDRESS_OF_swvAppearance_GetTexture_OFFSET + 0x102d708);
-  pVtbl[0x1d] = (void *)(ADDRESS_OF_swvAppearance_SetTexture_OFFSET + 0x102d714);
+  pVtbl[0x12] = (void *)(uint32)swvAppearance_GetLayer;
+  pVtbl[0x13] = (void *)(uint32)swvAppearance_SetLayer;
+  pVtbl[0x14] = (void *)(uint32)swvAppearance_GetMaterial;
+  pVtbl[0x15] = (void *)(uint32)swvAppearance_SetMaterial;
+  pVtbl[0x16] = (void *)(uint32)swvAppearance_GetFog;
+  pVtbl[0x17] = (void *)(uint32)swvAppearance_SetFog;
+  pVtbl[0x18] = (void *)(uint32)swvAppearance_GetCompositingMode;
+  pVtbl[0x19] = (void *)(uint32)swvAppearance_SetCompositingMode;
+  pVtbl[0x1a] = (void *)(uint32)swvAppearance_GetPolygonMode;
+  pVtbl[0x1b] = (void *)(uint32)swvAppearance_SetPolygonMode;
+  pVtbl[0x1c] = (void *)(uint32)swvAppearance_GetTexture;
+  pVtbl[0x1d] = (void *)(uint32)swvAppearance_SetTexture;
   return;
 }
 
@@ -36616,19 +36508,19 @@ int32 swv_Create_Ext100(void **ppObj)
   cache = swv_GetVtblCache();
   vtbl = (void **)cache[0x1b];
   if (vtbl == NULL) {
-    vtbl = (void **)helper_malloc(0x18);
+    vtbl = (void **)helper_malloc_thunk_1(0x18);
     if (vtbl != NULL) {
-      vtbl[0] = (void *)(ADDRESS_OF_swvExt_AddRef_OFFSET + 0x102d8ec);
-      vtbl[1] = (void *)(ADDRESS_OF_swvExt_Release_OFFSET + 0x102d8f8);
-      vtbl[2] = (void *)(ADDRESS_OF_swvArchive_EnumInit_OFFSET + 0x102d904);
-      vtbl[3] = (void *)(ADDRESS_OF_swvArchive_EnumNext_OFFSET + 0x102d910);
-      vtbl[4] = (void *)(ADDRESS_OF_swvArchive_Open_OFFSET + 0x102d91c);
-      vtbl[5] = (void *)(ADDRESS_OF_swvArchive_OpenEntry_OFFSET + 0x102d928);
+      vtbl[0] = (void *)(uint32)swvExt_AddRef;
+      vtbl[1] = (void *)(uint32)swvExt_Release;
+      vtbl[2] = (void *)(uint32)swvArchive_EnumInit;
+      vtbl[3] = (void *)(uint32)swvArchive_EnumNext;
+      vtbl[4] = (void *)(uint32)swvArchive_Open;
+      vtbl[5] = (void *)(uint32)swvArchive_OpenEntry;
       cache[0x1b] = vtbl;
     }
   }
   if (vtbl != NULL) {
-    object = (SwvExtObject *)helper_malloc(0x18);
+    object = (SwvExtObject *)helper_malloc_thunk_1(0x18);
     if (object != NULL) {
       ISwerve_AddRef(swv_GetSwerveObject());
       thunk_swv_memset(object,0,0x18);
@@ -36664,16 +36556,16 @@ int32 swv_Create_Ext101(void **ppObj)
   cache = swv_GetVtblCache();
   vtbl = (void **)cache[0x1c];
   if (vtbl == NULL) {
-    vtbl = (void **)helper_malloc(0xc);
+    vtbl = (void **)helper_malloc_thunk_1(0xc);
     if (vtbl != NULL) {
-      vtbl[0] = (void *)(ADDRESS_OF_swvExt_AddRef_OFFSET_2 + 0x102d9d0);
-      vtbl[1] = (void *)(ADDRESS_OF_swvExt_Release_OFFSET_2 + 0x102d9dc);
-      vtbl[2] = (void *)(ADDRESS_OF_swvArchiveEntry_Read_OFFSET + 0x102d9e8);
+      vtbl[0] = (void *)(uint32)swvExt_AddRef;
+      vtbl[1] = (void *)(uint32)swvExt_Release;
+      vtbl[2] = (void *)(uint32)swvArchiveEntry_Read;
       cache[0x1c] = vtbl;
     }
   }
   if (vtbl != NULL) {
-    object = (SwvExtObject *)helper_malloc(0x1c);
+    object = (SwvExtObject *)helper_malloc_thunk_1(0x1c);
     if (object != NULL) {
       ISwerve_AddRef(swv_GetSwerveObject());
       thunk_swv_memset(object,0,0x1c);
@@ -36907,22 +36799,22 @@ void swv_InitVtbl_Background(void **pVtbl)
                        (swvBackground_GetColor .. swvBackground_SetCrop). */
   /* Ghidra had dropped the argument (r0 = pVtbl at 0x0102dc48) */
   swv_InitVtbl_Object3D(pVtbl);
-  pVtbl[0x12] = (void *)(ADDRESS_OF_swvBackground_GetColor_OFFSET + 0x102dc58);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_swvBackground_SetColor_OFFSET + 0x102dc64);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_swvBackground_GetImage_OFFSET + 0x102dc70);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_swvBackground_SetImage_OFFSET + 0x102dc7c);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_swvBackground_GetImageModeX_OFFSET + 0x102dc88);
-  pVtbl[0x17] = (void *)(ADDRESS_OF_swvBackground_GetImageModeY_OFFSET + 0x102dc94);
-  pVtbl[0x18] = (void *)(ADDRESS_OF_swvBackground_GetCropX_OFFSET + 0x102dca0);
-  pVtbl[0x19] = (void *)(ADDRESS_OF_swvBackground_GetCropY_OFFSET + 0x102dcac);
-  pVtbl[0x1a] = (void *)(ADDRESS_OF_swvBackground_GetCropWidth_OFFSET + 0x102dcb8);
-  pVtbl[0x1b] = (void *)(ADDRESS_OF_swvBackground_GetCropHeight_OFFSET + 0x102dcc4);
-  pVtbl[0x1c] = (void *)(ADDRESS_OF_swvBackground_IsColorClearEnabled_OFFSET + 0x102dcd0);
-  pVtbl[0x1d] = (void *)(ADDRESS_OF_swvBackground_SetColorClearEnable_OFFSET + 0x102dcdc);
-  pVtbl[0x1e] = (void *)(ADDRESS_OF_swvBackground_IsDepthClearEnabled_OFFSET + 0x102dce8);
-  pVtbl[0x1f] = (void *)(ADDRESS_OF_swvBackground_SetDepthClearEnable_OFFSET + 0x102dcf4);
-  pVtbl[0x20] = (void *)(ADDRESS_OF_swvBackground_SetImageMode_OFFSET + 0x102dd00);
-  pVtbl[0x21] = (void *)(ADDRESS_OF_swvBackground_SetCrop_OFFSET + 0x102dd0c);
+  pVtbl[0x12] = (void *)(uint32)swvBackground_GetColor;
+  pVtbl[0x13] = (void *)(uint32)swvBackground_SetColor;
+  pVtbl[0x14] = (void *)(uint32)swvBackground_GetImage;
+  pVtbl[0x15] = (void *)(uint32)swvBackground_SetImage;
+  pVtbl[0x16] = (void *)(uint32)swvBackground_GetImageModeX;
+  pVtbl[0x17] = (void *)(uint32)swvBackground_GetImageModeY;
+  pVtbl[0x18] = (void *)(uint32)swvBackground_GetCropX;
+  pVtbl[0x19] = (void *)(uint32)swvBackground_GetCropY;
+  pVtbl[0x1a] = (void *)(uint32)swvBackground_GetCropWidth;
+  pVtbl[0x1b] = (void *)(uint32)swvBackground_GetCropHeight;
+  pVtbl[0x1c] = (void *)(uint32)swvBackground_IsColorClearEnabled;
+  pVtbl[0x1d] = (void *)(uint32)swvBackground_SetColorClearEnable;
+  pVtbl[0x1e] = (void *)(uint32)swvBackground_IsDepthClearEnabled;
+  pVtbl[0x1f] = (void *)(uint32)swvBackground_SetDepthClearEnable;
+  pVtbl[0x20] = (void *)(uint32)swvBackground_SetImageMode;
+  pVtbl[0x21] = (void *)(uint32)swvBackground_SetCrop;
   return;
 }
 
@@ -37251,11 +37143,11 @@ void swv_InitVtbl_Camera(void **pVtbl)
                        (swvCamera_GetProjectionParams .. swvCamera_SetPerspective; the setters check
                        as the spec, setGeneric also refuses a singular matrix). */
   swv_InitVtbl_Node(pVtbl);   /* Ghidra had dropped pVtbl */
-  pVtbl[0x2b] = (void *)(ADDRESS_OF_swvCamera_GetProjectionParams_OFFSET + 0x102e168);
-  pVtbl[0x2c] = (void *)(ADDRESS_OF_swvCamera_GetProjectionTransform_OFFSET + 0x102e174);
-  pVtbl[0x2d] = (void *)(ADDRESS_OF_swvCamera_SetGeneric_OFFSET + 0x102e180);
-  pVtbl[0x2e] = (void *)(ADDRESS_OF_swvCamera_SetParallel_OFFSET + 0x102e18c);
-  pVtbl[0x2f] = (void *)(ADDRESS_OF_swvCamera_SetPerspective_OFFSET + 0x102e198);
+  pVtbl[0x2b] = (void *)(uint32)swvCamera_GetProjectionParams;
+  pVtbl[0x2c] = (void *)(uint32)swvCamera_GetProjectionTransform;
+  pVtbl[0x2d] = (void *)(uint32)swvCamera_SetGeneric;
+  pVtbl[0x2e] = (void *)(uint32)swvCamera_SetParallel;
+  pVtbl[0x2f] = (void *)(uint32)swvCamera_SetPerspective;
   return;
 }
 
@@ -37502,21 +37394,21 @@ void swv_InitVtbl_CompositingMode(void **pVtbl)
                        swvCompositingMode_SetDepthOffset). */
   /* Ghidra had dropped the argument (r0 = pVtbl at 0x0102e514) */
   swv_InitVtbl_Object3D(pVtbl);
-  pVtbl[0x12] = (void *)(ADDRESS_OF_swvCompositingMode_GetAlphaThreshold_OFFSET + 0x102e524);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_swvCompositingMode_SetAlphaThreshold_OFFSET + 0x102e530);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_swvCompositingMode_GetBlending_OFFSET + 0x102e53c);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_swvCompositingMode_SetBlending_OFFSET + 0x102e548);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_swvCompositingMode_IsColorWriteEnabled_OFFSET + 0x102e554);
-  pVtbl[0x17] = (void *)(ADDRESS_OF_swvCompositingMode_SetColorWriteEnable_OFFSET + 0x102e560);
-  pVtbl[0x18] = (void *)(ADDRESS_OF_swvCompositingMode_IsAlphaWriteEnabled_OFFSET + 0x102e56c);
-  pVtbl[0x19] = (void *)(ADDRESS_OF_swvCompositingMode_SetAlphaWriteEnable_OFFSET + 0x102e578);
-  pVtbl[0x1a] = (void *)(ADDRESS_OF_swvCompositingMode_IsDepthWriteEnabled_OFFSET + 0x102e584);
-  pVtbl[0x1b] = (void *)(ADDRESS_OF_swvCompositingMode_SetDepthWriteEnable_OFFSET + 0x102e590);
-  pVtbl[0x1c] = (void *)(ADDRESS_OF_swvCompositingMode_IsDepthTestEnabled_OFFSET + 0x102e59c);
-  pVtbl[0x1d] = (void *)(ADDRESS_OF_swvCompositingMode_SetDepthTestEnable_OFFSET + 0x102e5a8);
-  pVtbl[0x1e] = (void *)(ADDRESS_OF_swvCompositingMode_GetDepthOffsetFactor_OFFSET + 0x102e5b4);
-  pVtbl[0x1f] = (void *)(ADDRESS_OF_swvCompositingMode_GetDepthOffsetUnits_OFFSET + 0x102e5c0);
-  pVtbl[0x20] = (void *)(ADDRESS_OF_swvCompositingMode_SetDepthOffset_OFFSET + 0x102e5cc);
+  pVtbl[0x12] = (void *)(uint32)swvCompositingMode_GetAlphaThreshold;
+  pVtbl[0x13] = (void *)(uint32)swvCompositingMode_SetAlphaThreshold;
+  pVtbl[0x14] = (void *)(uint32)swvCompositingMode_GetBlending;
+  pVtbl[0x15] = (void *)(uint32)swvCompositingMode_SetBlending;
+  pVtbl[0x16] = (void *)(uint32)swvCompositingMode_IsColorWriteEnabled;
+  pVtbl[0x17] = (void *)(uint32)swvCompositingMode_SetColorWriteEnable;
+  pVtbl[0x18] = (void *)(uint32)swvCompositingMode_IsAlphaWriteEnabled;
+  pVtbl[0x19] = (void *)(uint32)swvCompositingMode_SetAlphaWriteEnable;
+  pVtbl[0x1a] = (void *)(uint32)swvCompositingMode_IsDepthWriteEnabled;
+  pVtbl[0x1b] = (void *)(uint32)swvCompositingMode_SetDepthWriteEnable;
+  pVtbl[0x1c] = (void *)(uint32)swvCompositingMode_IsDepthTestEnabled;
+  pVtbl[0x1d] = (void *)(uint32)swvCompositingMode_SetDepthTestEnable;
+  pVtbl[0x1e] = (void *)(uint32)swvCompositingMode_GetDepthOffsetFactor;
+  pVtbl[0x1f] = (void *)(uint32)swvCompositingMode_GetDepthOffsetUnits;
+  pVtbl[0x20] = (void *)(uint32)swvCompositingMode_SetDepthOffset;
   return;
 }
 
@@ -37743,37 +37635,6 @@ void swvCompositingMode_SetDepthWriteEnable(ISwerveObject *po,int32 enable)
   *(int32 *)(mode + 0x28) = enable != 0;
 }
 
-/* ==== 0x0102E860  (file offset 0x2E860)  crc32 ======================================================= */
-/* zlib 1.1.4's crc32(crc, buf, len) (crc32.c, Mark Adler; the byte-wise DO1 / DO8 form, which zlib 1.2.0
-   replaced with the word-wise crc32_little / crc32_big; huft_build pins the version to 1.1.4): the CRC-32
-   (reflected polynomial 0xEDB88320) of len bytes at buf continued from crc; 0 when buf is NULL (so
-   crc32(0, NULL, 0) gives the initial value, png_reset_crc). crc_table is zlib's static table at
-   0x01040A04 (256 words, the same as the generated table). The 8-byte passes (DO8, unrolled in the binary)
-   are the inner loop here. Used for the PNG chunk CRCs only (png_calculate_crc); the M3G checksum is
-   adler32. Evidence: 0x0102e860 - 0x0102e960 (`cmp r1, #0` / `moveq r0, #0` / `bxeq lr`, `mvn ip, r0`,
-   eight `ldrb` / `eor` / `and #0xff` / `ldr [r0, r, lsl #2]` / `eor ..., lsr #8`, `cmp r2, #8` / `bhs`,
-   the byte loop `subs r2, r2, #1` / `bne`, `mvn r0, ip`). */
-uint32 crc32(uint32 crc,const uint8 *buf,uint32 len)
-
-{
-  const uint32 *crc_table = (const uint32 *)(DATA_AT_01040A04_OFFSET + 0x102e880);
-  int32 i;
-
-  if (buf == NULL)
-    return 0;
-  crc = ~crc;
-  while (len >= 8) {
-    for (i = 0; i < 8; i++)
-      crc = crc_table[(crc ^ *buf++) & 0xff] ^ crc >> 8;
-    len -= 8;
-  }
-  while (len != 0) {
-    crc = crc_table[(crc ^ *buf++) & 0xff] ^ crc >> 8;
-    len--;
-  }
-  return ~crc;
-}
-
 /* ==== 0x0102E968  (file offset 0x2E968)  swvSink_Write =============================================== */
 /* GUESS: name. Hands count bytes at buffer to a section's sink (the M3G record reader: its engine vtable
    slot +0x18, swvM3GReader_ReadRecords(sink, buffer, count)) under a try frame (swv_TryPush, swv_setjmp,
@@ -37930,15 +37791,15 @@ void swv_InitVtbl_Fog(void **pVtbl)
                        set of the colour, density and mode, get of the near and far distances, setLinear
                        (swvFog_GetColor .. swvFog_SetLinear; the setters check as the spec). */
   swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
-  pVtbl[0x12] = (void *)(ADDRESS_OF_swvFog_GetColor_OFFSET + 0x102ead4);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_swvFog_SetColor_OFFSET + 0x102eae0);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_swvFog_GetDensity_OFFSET + 0x102eaec);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_swvFog_SetDensity_OFFSET + 0x102eaf8);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_swvFog_GetMode_OFFSET + 0x102eb04);
-  pVtbl[0x17] = (void *)(ADDRESS_OF_swvFog_SetMode_OFFSET + 0x102eb10);
-  pVtbl[0x18] = (void *)(ADDRESS_OF_swvFog_GetNearDistance_OFFSET + 0x102eb1c);
-  pVtbl[0x19] = (void *)(ADDRESS_OF_swvFog_GetFarDistance_OFFSET + 0x102eb28);
-  pVtbl[0x1a] = (void *)(ADDRESS_OF_swvFog_SetLinear_OFFSET + 0x102eb34);
+  pVtbl[0x12] = (void *)(uint32)swvFog_GetColor;
+  pVtbl[0x13] = (void *)(uint32)swvFog_SetColor;
+  pVtbl[0x14] = (void *)(uint32)swvFog_GetDensity;
+  pVtbl[0x15] = (void *)(uint32)swvFog_SetDensity;
+  pVtbl[0x16] = (void *)(uint32)swvFog_GetMode;
+  pVtbl[0x17] = (void *)(uint32)swvFog_SetMode;
+  pVtbl[0x18] = (void *)(uint32)swvFog_GetNearDistance;
+  pVtbl[0x19] = (void *)(uint32)swvFog_GetFarDistance;
+  pVtbl[0x1a] = (void *)(uint32)swvFog_SetLinear;
   return;
 }
 
@@ -38059,10 +37920,10 @@ int32 swvFog_SetMode(ISwerveObject *po,int32 mode)
   return result;
 }
 
-/* ==== 0x0102ECE8  (file offset 0x2ECE8)  swv_SetGlobal00 ============================================= */
+/* ==== 0x0102ECE8  (file offset 0x2ECE8)  swv_SetGlobal00_thunk ======================================= */
 /* A branch to the swv_SetGlobal00 at 0x0103af88 (Ghidra gives both the same name; Ghidra had shown its
    body here): SwerveGlobals->field_00 = value. Evidence: 0x0102ece8 (`b 0x0103af88`). */
-void swv_SetGlobal00(uint32 value)
+void swv_SetGlobal00_thunk(uint32 value)
 
 {
   /* the swv_SetGlobal00 at 0x0103af88 */
@@ -38463,10 +38324,10 @@ uint32 swv_InvSqrt(uint32 x)
   return swv_fmul(swv_fmul(swv_frsb(swv_fmul(swv_fmul(x,y),y),FLOAT_3),0x3f000000),y);
 }
 
-/* ==== 0x0102F464  (file offset 0x2F464)  swv_GetGlobal00 ============================================= */
+/* ==== 0x0102F464  (file offset 0x2F464)  swv_GetGlobal00_thunk ======================================= */
 /* A branch to the swv_GetGlobal00 at 0x01039910 (Ghidra gives both the same name; Ghidra had shown its
    body here): SwerveGlobals->field_00. Evidence: 0x0102f464 (`b 0x01039910`). */
-uint32 swv_GetGlobal00(void)
+uint32 swv_GetGlobal00_thunk(void)
 
 {
   /* the swv_GetGlobal00 at 0x01039910 */
@@ -38487,7 +38348,7 @@ uint32 swv_GetGlobal00(void)
 int32 swv_ReciprocalShifted(int32 value,int32 shift)
 
 {
-  const int32 *table = (const int32 *)(DATA_AT_01040194_OFFSET + 0x102f488);
+  const int32 *table = RECIPROCAL_TABLE;
   int32 negative, result, fraction;
 
   negative = value < 0;
@@ -38541,31 +38402,31 @@ uint8 *thunk_swvRenderer_New(void)
 void swvFactoryTable_RegisterTypes(uint8 *table)
 
 {
-  swvFactoryTable_Register(table,0x1,ADDRESS_OF_FUNCTION_0100eac8_OFFSET + 0x102f528);
-  swvFactoryTable_Register(table,0x2,ADDRESS_OF_FUNCTION_0100e96c_OFFSET + 0x102f538);
-  swvFactoryTable_Register(table,0x3,ADDRESS_OF_FUNCTION_0100e700_OFFSET + 0x102f54c);
-  swvFactoryTable_Register(table,0x4,ADDRESS_OF_FUNCTION_0100e724_OFFSET + 0x102f560);
-  swvFactoryTable_Register(table,0x5,ADDRESS_OF_FUNCTION_0100ec1c_OFFSET + 0x102f574);
-  swvFactoryTable_Register(table,0x6,ADDRESS_OF_FUNCTION_0100e990_OFFSET + 0x102f588);
-  swvFactoryTable_Register(table,0x7,ADDRESS_OF_FUNCTION_0100eaec_OFFSET + 0x102f59c);
-  swvFactoryTable_Register(table,0x9,ADDRESS_OF_FUNCTION_0100eb58_OFFSET + 0x102f5b0);
-  swvFactoryTable_Register(table,0x8,ADDRESS_OF_FUNCTION_0100e7ec_OFFSET + 0x102f5c4);
-  swvFactoryTable_Register(table,0xa,ADDRESS_OF_FUNCTION_0100e5b0_OFFSET + 0x102f5d8);
-  swvFactoryTable_Register(table,0x13,ADDRESS_OF_FUNCTION_0100ea80_OFFSET + 0x102f5ec);
-  swvFactoryTable_Register(table,0xc,ADDRESS_OF_FUNCTION_0100eb7c_OFFSET + 0x102f600);
-  swvFactoryTable_Register(table,0xd,ADDRESS_OF_FUNCTION_0100e5d4_OFFSET + 0x102f614);
-  swvFactoryTable_Register(table,0xe,ADDRESS_OF_FUNCTION_0100eb10_OFFSET + 0x102f628);
-  swvFactoryTable_Register(table,0xf,ADDRESS_OF_FUNCTION_0100e924_OFFSET + 0x102f63c);
-  swvFactoryTable_Register(table,0x1a,ADDRESS_OF_swvRayIntersection_New_OFFSET + 0x102f650);
-  swvFactoryTable_Register(table,0x10,ADDRESS_OF_FUNCTION_0100e810_OFFSET + 0x102f664);
-  swvFactoryTable_Register(table,0x12,ADDRESS_OF_FUNCTION_0100ec40_OFFSET + 0x102f678);
-  swvFactoryTable_Register(table,0x11,ADDRESS_OF_FUNCTION_0100e6b8_OFFSET + 0x102f68c);
-  swvFactoryTable_Register(table,0x1b,ADDRESS_OF_FUNCTION_0100e6dc_OFFSET + 0x102f6a0);
-  swvFactoryTable_Register(table,0xb,ADDRESS_OF_FUNCTION_0100eaa4_OFFSET + 0x102f6b4);
-  swvFactoryTable_Register(table,0x14,ADDRESS_OF_FUNCTION_0100e900_OFFSET + 0x102f6c8);
-  swvFactoryTable_Register(table,0x15,ADDRESS_OF_FUNCTION_0100e948_OFFSET + 0x102f6dc);
-  swvFactoryTable_Register(table,0x16,ADDRESS_OF_FUNCTION_0100ebf8_OFFSET + 0x102f6f0);
-  swvFactoryTable_Register(table,0xff,ADDRESS_OF_swvExternalReference_New_OFFSET + 0x102f704);
+  swvFactoryTable_Register(table,0x1,(uint32)swvAnimationController_New);
+  swvFactoryTable_Register(table,0x2,(uint32)swvAnimationTrack_New);
+  swvFactoryTable_Register(table,0x3,(uint32)swvAppearance_New);
+  swvFactoryTable_Register(table,0x4,(uint32)swvBackground_New);
+  swvFactoryTable_Register(table,0x5,(uint32)swvCamera_New);
+  swvFactoryTable_Register(table,0x6,(uint32)swvCompositingMode_New);
+  swvFactoryTable_Register(table,0x7,(uint32)swvFog_New);
+  swvFactoryTable_Register(table,0x9,(uint32)swvGroup_New);
+  swvFactoryTable_Register(table,0x8,(uint32)swvPolygonMode_New);
+  swvFactoryTable_Register(table,0xa,(uint32)swvImage2D_New);
+  swvFactoryTable_Register(table,0x13,(uint32)swvKeyframeSequence_New);
+  swvFactoryTable_Register(table,0xc,(uint32)swvLight_New);
+  swvFactoryTable_Register(table,0xd,(uint32)swvMaterial_New);
+  swvFactoryTable_Register(table,0xe,(uint32)swvMesh_New);
+  swvFactoryTable_Register(table,0xf,(uint32)swvMorphingMesh_New);
+  swvFactoryTable_Register(table,0x1a,(uint32)swvRayIntersection_New);
+  swvFactoryTable_Register(table,0x10,(uint32)swvSkinnedMesh_New);
+  swvFactoryTable_Register(table,0x12,(uint32)swvSprite3D_New);
+  swvFactoryTable_Register(table,0x11,(uint32)swvTexture2D_New);
+  swvFactoryTable_Register(table,0x1b,(uint32)swvTransform_New);
+  swvFactoryTable_Register(table,0xb,(uint32)swvTriangleStripArray_New);
+  swvFactoryTable_Register(table,0x14,(uint32)swvVertexArray_New);
+  swvFactoryTable_Register(table,0x15,(uint32)swvVertexBuffer_New);
+  swvFactoryTable_Register(table,0x16,(uint32)swvWorld_New);
+  swvFactoryTable_Register(table,0xff,(uint32)swvExternalReference_New);
 }
 
 /* ==== 0x0102F774  (file offset 0x2F774)  swvFactoryTable_RegisterExtraTypes ========================== */
@@ -38579,8 +38440,8 @@ void swvFactoryTable_RegisterTypes(uint8 *table)
 void swvFactoryTable_RegisterExtraTypes(uint8 *table)
 
 {
-  swvFactoryTable_Register(table,0x17,ADDRESS_OF_FUNCTION_0100e798_OFFSET + 0x102f788);
-  swvFactoryTable_Register(table,0x18,ADDRESS_OF_FUNCTION_0100e63c_OFFSET + 0x102f798);
+  swvFactoryTable_Register(table,0x17,(uint32)swvProceduralImage_New);
+  swvFactoryTable_Register(table,0x18,(uint32)swvDepthImage_New);
 }
 
 /* ==== 0x0102F7AC  (file offset 0x2F7AC)  swvFactoryTable_RegisterNone ================================ */
@@ -38842,26 +38703,26 @@ void swv_InitVtbl_Graphics3D(void **pVtbl)
                        vtable (0x5c bytes = 23 slots incl. the 3 shared ones). Called once by
                        swv_WrapObject for internal object type 25 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names in IGraphics3DVtbl (swv_types.h). */
-  pVtbl[3] = (void *)(ADDRESS_OF_swvGraphics3D_GetTargetWidth_OFFSET + 0x102fa3c);
-  pVtbl[4] = (void *)(ADDRESS_OF_swvGraphics3D_GetTargetHeight_OFFSET + 0x102fa48);
-  pVtbl[5] = (void *)(ADDRESS_OF_swvGraphics3D_GetTargetPitch_OFFSET + 0x102fa54);
-  pVtbl[6] = (void *)(ADDRESS_OF_swvGraphics3D_GetTargetPixels_OFFSET + 0x102fa60);
-  pVtbl[7] = (void *)(ADDRESS_OF_swvGraphics3D_BindBitmap_OFFSET + 0x102fa6c);
-  pVtbl[8] = (void *)(ADDRESS_OF_IGraphics3D_BindTarget_OFFSET + 0x102fa78);
-  pVtbl[9] = (void *)(ADDRESS_OF_swvGraphics3D_BindImage_OFFSET + 0x102fa84);
-  pVtbl[10] = (void *)(ADDRESS_OF_swvGraphics3D_SetTargetPixels_OFFSET + 0x102fa90);
-  pVtbl[0xb] = (void *)(ADDRESS_OF_swvGraphics3D_SetTargetHints_OFFSET + 0x102fa9c);
-  pVtbl[0xc] = (void *)(ADDRESS_OF_swvGraphics3D_SetViewport_OFFSET + 0x102faa8);
-  pVtbl[0xd] = (void *)(ADDRESS_OF_swvGraphics3D_SetDepthRange_OFFSET + 0x102fab4);
-  pVtbl[0xe] = (void *)(ADDRESS_OF_swvGraphics3D_Clear_OFFSET + 0x102fac0);
-  pVtbl[0xf] = (void *)(ADDRESS_OF_swvGraphics3D_RenderSubmesh_OFFSET + 0x102facc);
-  pVtbl[0x10] = (void *)(ADDRESS_OF_swvGraphics3D_RenderNode_OFFSET + 0x102fad8);
-  pVtbl[0x11] = (void *)(ADDRESS_OF_swvGraphics3D_RenderWorld_OFFSET + 0x102fae4);
-  pVtbl[0x12] = (void *)(ADDRESS_OF_swvGraphics3D_SetCamera_OFFSET + 0x102faf0);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_swvGraphics3D_SetLight_OFFSET + 0x102fafc);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_swvGraphics3D_AddLight_OFFSET + 0x102fb08);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_swvGraphics3D_ResetLights_OFFSET + 0x102fb14);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_swvGraphics3D_GetProperty_OFFSET + 0x102fb20);
+  pVtbl[3] = (void *)(uint32)swvGraphics3D_GetTargetWidth;
+  pVtbl[4] = (void *)(uint32)swvGraphics3D_GetTargetHeight;
+  pVtbl[5] = (void *)(uint32)swvGraphics3D_GetTargetPitch;
+  pVtbl[6] = (void *)(uint32)swvGraphics3D_GetTargetPixels;
+  pVtbl[7] = (void *)(uint32)swvGraphics3D_BindBitmap;
+  pVtbl[8] = (void *)(uint32)IGraphics3D_BindTarget;
+  pVtbl[9] = (void *)(uint32)swvGraphics3D_BindImage;
+  pVtbl[10] = (void *)(uint32)swvGraphics3D_SetTargetPixels;
+  pVtbl[0xb] = (void *)(uint32)swvGraphics3D_SetTargetHints;
+  pVtbl[0xc] = (void *)(uint32)swvGraphics3D_SetViewport;
+  pVtbl[0xd] = (void *)(uint32)swvGraphics3D_SetDepthRange;
+  pVtbl[0xe] = (void *)(uint32)swvGraphics3D_Clear;
+  pVtbl[0xf] = (void *)(uint32)swvGraphics3D_RenderSubmesh;
+  pVtbl[0x10] = (void *)(uint32)swvGraphics3D_RenderNode;
+  pVtbl[0x11] = (void *)(uint32)swvGraphics3D_RenderWorld;
+  pVtbl[0x12] = (void *)(uint32)swvGraphics3D_SetCamera;
+  pVtbl[0x13] = (void *)(uint32)swvGraphics3D_SetLight;
+  pVtbl[0x14] = (void *)(uint32)swvGraphics3D_AddLight;
+  pVtbl[0x15] = (void *)(uint32)swvGraphics3D_ResetLights;
+  pVtbl[0x16] = (void *)(uint32)swvGraphics3D_GetProperty;
   return;
 }
 
@@ -39443,12 +39304,12 @@ void swv_InitVtbl_Group(void **pVtbl)
                        swv_WrapObject for internal object type 9 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names: kh_types.h SwerveGroupVtbl. */
   swv_InitVtbl_Node(pVtbl);   /* Ghidra had dropped pVtbl */
-  pVtbl[0x2b] = (void *)(ADDRESS_OF_swvGroup_GetChildCount_OFFSET + 0x1030398);
-  pVtbl[0x2c] = (void *)(ADDRESS_OF_swvGroup_GetChild_OFFSET + 0x10303a4);
-  pVtbl[0x2d] = (void *)(ADDRESS_OF_swvGroup_AddChild_OFFSET + 0x10303b0);
-  pVtbl[0x2e] = (void *)(ADDRESS_OF_swvGroup_RemoveChild_OFFSET + 0x10303bc);
-  pVtbl[0x2f] = (void *)(ADDRESS_OF_swvGroup_PickRay_OFFSET + 0x10303c8);
-  pVtbl[0x30] = (void *)(ADDRESS_OF_swvGroup_PickCamera_OFFSET + 0x10303d4);
+  pVtbl[0x2b] = (void *)(uint32)swvGroup_GetChildCount;
+  pVtbl[0x2c] = (void *)(uint32)swvGroup_GetChild;
+  pVtbl[0x2d] = (void *)(uint32)swvGroup_AddChild;
+  pVtbl[0x2e] = (void *)(uint32)swvGroup_RemoveChild;
+  pVtbl[0x2f] = (void *)(uint32)swvGroup_PickRay;
+  pVtbl[0x30] = (void *)(uint32)swvGroup_PickCamera;
   return;
 }
 
@@ -39598,179 +39459,6 @@ int32 swvGroup_RemoveChild(ISwerveObject *po,ISwerveObject *pChild)
   return result;
 }
 
-/* ==== 0x01030624  (file offset 0x30624)  huft_build ================================================== */
-/* zlib 1.1.4's huft_build(b, n, s, d, e, t, m, hp, hn, v) (inftrees.c, Mark Adler): builds inflate's
-   multi-level Huffman decoding tables for the n code lengths at b (s simple codes, the rest looked up in
-   the base and extra-bit lists d and e) in the space hp (*hn entries used, at most MANY 1440), the first
-   table into *t and its lookup bits into *m (bounded by the shortest and longest code), v the values in
-   bit-length order. Returns 0 (Z_OK), -3 (Z_DATA_ERROR) for over-subscribed lengths or too many entries,
-   -5 (Z_BUF_ERROR) for an incomplete set whose longest code is not 1 (the tables still built); all-zero
-   lengths give *t NULL, *m 0 and 0. The entries' exop: 0 a literal, 0x60 (32 + 64) the end of block, e +
-   0x50 (16 + 64) a length or distance, 0xc0 (128 + 64) an invalid code; a link to a subtable holds its
-   bits. The pad halfword is left as it was (in the binary, the stack's). The version is 1.1.4: 1.1.3
-   returned Z_MEM_ERROR (-4) on the MANY overflow, 1.1.4 Z_DATA_ERROR; inflateInit2_ checks its version
-   argument against ZLIB_VERSION "1.1.4" (0x0104004C). zlib's C4 clear of c[] (16 stores) is a loop here.
-   Called by inflate_trees_bits and inflate_trees_dynamic (with cplens / cplext and cpdist / cpdext).
-   Evidence: 0x01030624 - 0x01030a48 (the 16 `str` of 0, `cmp ..., #0x5a0` and the `mvn r0, #2` returns,
-   the exop bytes 0xc0 / 0x60 / + 0x50, `mvn r0, #4`). */
-int32 huft_build(uint32 *b,uint32 n,uint32 s,const uint32 *d,const uint32 *e,inflate_huft **t,uint32 *m,
-                 inflate_huft *hp,uint32 *hn,uint32 *v)
-
-{
-  uint32 a;               /* counter for codes of length k */
-  uint32 c[16];           /* bit length count table */
-  uint32 f;               /* i repeats in table every f entries */
-  int32 g;                /* maximum code length */
-  int32 h;                /* table level */
-  uint32 i;               /* counter, current code */
-  uint32 j;               /* counter */
-  int32 k;                /* number of bits in current code */
-  int32 l;                /* bits per table (returned in m) */
-  uint32 mask;            /* (1 << w) - 1 */
-  uint32 *p;              /* pointer into c[], b[], or v[] */
-  inflate_huft *q;        /* points to current table */
-  inflate_huft r;         /* table entry for structure assignment */
-  inflate_huft *u[15];    /* table stack */
-  int32 w;                /* bits before this table == (l * h) */
-  uint32 x[16];           /* bit offsets, then code stack */
-  uint32 *xp;             /* pointer into x */
-  int32 y;                /* number of dummy codes added */
-  uint32 z;               /* number of entries in current table */
-
-  /* generate counts for each bit length */
-  for (i = 0; i < 16; i++)
-    c[i] = 0;
-  p = b;
-  i = n;
-  do {
-    c[*p++]++;
-  } while (--i);
-  if (c[0] == n) {
-    *t = NULL;
-    *m = 0;
-    return 0;
-  }
-
-  /* find minimum and maximum length, bound *m by those */
-  l = (int32)*m;
-  for (j = 1; j <= 15; j++)
-    if (c[j])
-      break;
-  k = (int32)j;
-  if ((uint32)l < j)
-    l = (int32)j;
-  for (i = 15; i; i--)
-    if (c[i])
-      break;
-  g = (int32)i;
-  if ((uint32)l > i)
-    l = (int32)i;
-  *m = (uint32)l;
-
-  /* adjust last length count to fill out codes, if needed */
-  for (y = 1 << j; j < i; j++, y <<= 1)
-    if ((y -= (int32)c[j]) < 0)
-      return -3;
-  if ((y -= (int32)c[i]) < 0)
-    return -3;
-  c[i] += (uint32)y;
-
-  /* generate starting offsets into the value table for each length */
-  x[1] = j = 0;
-  p = c + 1;
-  xp = x + 2;
-  while (--i)
-    *xp++ = (j += *p++);
-
-  /* make a table of values in order of bit lengths */
-  p = b;
-  i = 0;
-  do {
-    if ((j = *p++) != 0)
-      v[x[j]++] = i;
-  } while (++i < n);
-  n = x[g];
-
-  /* generate the Huffman codes and for each, make the table entries */
-  x[0] = i = 0;
-  p = v;
-  h = -1;
-  w = -l;
-  u[0] = NULL;
-  q = NULL;
-  z = 0;
-  for (; k <= g; k++) {
-    a = c[k];
-    while (a--) {
-      /* make tables up to the required level */
-      while (k > w + l) {
-        h++;
-        w += l;
-        z = (uint32)(g - w);
-        z = z > (uint32)l ? (uint32)l : z;
-        if ((f = 1u << (j = (uint32)(k - w))) > a + 1) {
-          f -= a + 1;
-          xp = c + k;
-          if (j < z)
-            while (++j < z) {
-              if ((f <<= 1) <= *++xp)
-                break;
-              f -= *xp;
-            }
-        }
-        z = 1u << j;
-        if (*hn + z > 1440)
-          return -3;   /* overflow of MANY */
-        u[h] = q = hp + *hn;
-        *hn += z;
-        if (h) {
-          /* connect to the last table */
-          x[h] = i;
-          r.bits = (uint8)l;
-          r.exop = (uint8)j;
-          j = i >> (w - l);
-          r.base = (uint32)(q - u[h - 1] - j);
-          u[h - 1][j] = r;
-        }
-        else
-          *t = q;
-      }
-
-      /* set up the table entry in r */
-      r.bits = (uint8)(k - w);
-      if (p >= v + n)
-        r.exop = 128 + 64;   /* out of values: an invalid code */
-      else if (*p < s) {
-        r.exop = (uint8)(*p < 256 ? 0 : 32 + 64);   /* 256 is the end of block */
-        r.base = *p++;
-      }
-      else {
-        r.exop = (uint8)(e[*p - s] + 16 + 64);
-        r.base = d[*p++ - s];
-      }
-
-      /* fill code-like entries with r */
-      f = 1u << (k - w);
-      for (j = i >> w; j < z; j += f)
-        q[j] = r;
-
-      /* backwards increment the k-bit code i */
-      for (j = 1u << (k - 1); i & j; j >>= 1)
-        i ^= j;
-      i ^= j;
-
-      /* back up over finished tables */
-      mask = (1u << w) - 1;
-      while ((i & mask) != x[h]) {
-        h--;
-        w -= l;
-        mask = (1u << w) - 1;
-      }
-    }
-  }
-  return y != 0 && g != 1 ? -5 : 0;
-}
-
 /* ==== 0x01030A4C  (file offset 0x30A4C)  swv_Create_Image2D ========================================== */
 /* Constructor for class 10 (Image2D): ISwerve_CreateObject(po, 10, ppObj) lands here with ppObj in r0.
    Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
@@ -39916,18 +39604,18 @@ void swv_InitVtbl_Image2D(void **pVtbl)
                        swvImage2D_GetWidth, swvImage2D_GetHeight, swvImage2D_GetPixels,
                        swvImage2D_GetPalette, swvImage2D_GetAlphaPlane, swvImage2D_IsMutable. */
   swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
-  pVtbl[0x12] = (void *)(ADDRESS_OF_swvImage2D_InitFromPixels_OFFSET + 0x1030b9c);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_swvImage2D_InitFromPalette_OFFSET + 0x1030ba8);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_swvImage2D_InitEmpty_OFFSET + 0x1030bb4);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_swvImage2D_InitEmptyEx_OFFSET + 0x1030bc0);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_swvImage2D_GetFormat_OFFSET + 0x1030bcc);
-  pVtbl[0x17] = (void *)(ADDRESS_OF_swvImage2D_GetWidth_OFFSET + 0x1030bd8);
-  pVtbl[0x18] = (void *)(ADDRESS_OF_swvImage2D_GetHeight_OFFSET + 0x1030be4);
-  pVtbl[0x19] = (void *)(ADDRESS_OF_swvImage2D_GetPixels_OFFSET + 0x1030bf0);
-  pVtbl[0x1a] = (void *)(ADDRESS_OF_swvImage2D_GetPalette_OFFSET + 0x1030bfc);
-  pVtbl[0x1b] = (void *)(ADDRESS_OF_swvImage2D_GetAlphaPlane_OFFSET + 0x1030c08);
-  pVtbl[0x1c] = (void *)(ADDRESS_OF_swvImage2D_IsMutable_OFFSET + 0x1030c14);
-  pVtbl[0x1d] = (void *)(ADDRESS_OF_swvImage2D_Set_OFFSET + 0x1030c20);
+  pVtbl[0x12] = (void *)(uint32)swvImage2D_InitFromPixels;
+  pVtbl[0x13] = (void *)(uint32)swvImage2D_InitFromPalette;
+  pVtbl[0x14] = (void *)(uint32)swvImage2D_InitEmpty;
+  pVtbl[0x15] = (void *)(uint32)swvImage2D_InitEmptyEx;
+  pVtbl[0x16] = (void *)(uint32)swvImage2D_GetFormat;
+  pVtbl[0x17] = (void *)(uint32)swvImage2D_GetWidth;
+  pVtbl[0x18] = (void *)(uint32)swvImage2D_GetHeight;
+  pVtbl[0x19] = (void *)(uint32)swvImage2D_GetPixels;
+  pVtbl[0x1a] = (void *)(uint32)swvImage2D_GetPalette;
+  pVtbl[0x1b] = (void *)(uint32)swvImage2D_GetAlphaPlane;
+  pVtbl[0x1c] = (void *)(uint32)swvImage2D_IsMutable;
+  pVtbl[0x1d] = (void *)(uint32)swvImage2D_Set;
   return;
 }
 
@@ -40157,1331 +39845,6 @@ void thunk_swv_InitVtbl_Object3D(void **pVtbl)
   swv_InitVtbl_Object3D(pVtbl);
 }
 
-/* ==== 0x01031034  (file offset 0x31034)  inflateEnd ================================================== */
-/* zlib 1.1.4's inflateEnd(z) (inflate.c, Mark Adler): frees the blocks state (inflate_blocks_free) and
-   the internal state (zfree) and clears z->state; Z_STREAM_ERROR (-2) when z, its state or zfree is
-   NULL, else Z_OK (0) (Ghidra had made it void). Called by inflateInit2_ (on a bad window size or no
-   blocks state), libpng's png_read_destroy (0x01036b48) and the engine's swvInflater_Close (twice).
-   Evidence: 0x01031034 - 0x0103107c (`movs r4, r0` / `ldrne [r4, #0x1c]` / `ldrne [r4, #0x24]` / `mvneq
-   r0, #1`, `blne inflate_blocks_free`, `blx r2` zfree, `str r0, [r4, #0x1c]` of 0). */
-int32 inflateEnd(z_stream *z)
-
-{
-  if (z == NULL || z->state == NULL || z->zfree == NULL)
-    return -2;   /* Z_STREAM_ERROR */
-  if (((internal_state *)z->state)->blocks != NULL)
-    inflate_blocks_free(((internal_state *)z->state)->blocks,z);
-  (*z->zfree)(z->opaque,z->state);   /* ZFREE(z, z->state) */
-  z->state = NULL;
-  return 0;   /* Z_OK */
-}
-
-/* ==== 0x01031080  (file offset 0x31080)  inflateInit2_ =============================================== */
-/* zlib 1.1.4's inflateInit2_(z, w, version, stream_size) (inflate.c, Mark Adler), reached only by
-   inflateInit_'s tail jump (Ghidra read it as inflateInit_'s code): Z_VERSION_ERROR (-6) unless
-   version[0] is zlib's own ZLIB_VERSION's ("1.1.4", 0x0104004C) and stream_size is sizeof(z_stream)
-   (0x38); Z_STREAM_ERROR (-2) for a NULL z; clears msg, defaults zalloc / zfree to zcalloc / zcfree
-   (zcalloc / zcfree, the engine's allocator) with opaque NULL, allocates the internal state
-   (0x18 bytes; Z_MEM_ERROR -4 without), takes a negative w as a raw stream (nowrap), rejects w outside
-   8..15 (inflateEnd, Z_STREAM_ERROR), makes the blocks state with inflate_blocks_new (adler32 as the
-   check unless nowrap, a 1 << w window; inflateEnd and Z_MEM_ERROR without) and resets with
-   inflateReset; Z_OK (0). Evidence: 0x01031080 - 0x010311b0 (`ldrb r0, [r2]` / `ldrb r1, [r1]` / `cmpeq
-   r3, #0x38` / `mvn r0, #5`, `mov r2, #0x18` / `blx r3`, `rsblt r5, r5, #0`, `cmp r5, #8` / `cmp r5,
-   #0xf`, `lsl r2, r0, r5` / `bl inflate_blocks_new`, `bl inflateEnd` twice, `bl inflateReset`; its
-   literals 0x010311b4 - 0x010311c0). */
-int32 inflateInit2_(z_stream *z,int32 w,const char *version,int32 stream_size)
-
-{
-  internal_state *st;
-
-  if (version == NULL || version[0] != *(const char *)(STRING_1_DOT_1_DOT_4_OFFSET + 0x10310a4) ||
-      stream_size != sizeof(z_stream))
-    return -6;   /* Z_VERSION_ERROR */
-
-  /* initialize state */
-  if (z == NULL)
-    return -2;   /* Z_STREAM_ERROR */
-  z->msg = NULL;
-  if (z->zalloc == NULL) {
-    /* zcalloc */
-    z->zalloc = (void *(*)(void *,uint32,uint32))(ZCALLOC_OFFSET + 0x10310e4);
-    z->opaque = NULL;
-  }
-  if (z->zfree == NULL)   /* zcfree */
-    z->zfree = (void (*)(void *,void *))(ZCFREE_OFFSET + 0x10310fc);
-  if ((z->state = (*z->zalloc)(z->opaque,1,sizeof(internal_state))) == NULL)
-    return -4;   /* Z_MEM_ERROR */
-  st = (internal_state *)z->state;
-  st->blocks = NULL;
-
-  /* handle undocumented nowrap option (no zlib header or check) */
-  st->nowrap = 0;
-  if (w < 0) {
-    w = -w;
-    st->nowrap = 1;
-  }
-
-  /* set window size */
-  if (w < 8 || w > 15) {
-    inflateEnd(z);
-    return -2;   /* Z_STREAM_ERROR */
-  }
-  st->wbits = (uint32)w;
-
-  /* create inflate_blocks state */
-  if ((st->blocks = inflate_blocks_new(z,st->nowrap ? NULL : (uint32 (*)(uint32,const uint8 *,uint32))
-                                       (ADDRESS_OF_adler32_OFFSET + 0x1031184),(uint32)1 << w)) == NULL) {
-    inflateEnd(z);
-    return -4;   /* Z_MEM_ERROR */
-  }
-
-  /* reset state */
-  inflateReset(z);
-  return 0;   /* Z_OK */
-}
-
-/* ==== 0x010311C4  (file offset 0x311C4)  inflateInit_ ================================================ */
-/* zlib 1.1.4's inflateInit_(z, version, stream_size) (inflate.c, Mark Adler): inflateInit2_(z,
-   DEF_WBITS 15, version, stream_size), the binary's tail jump (`b 0x01031080`). Called by libpng's
-   png_create_read_struct (0x0103586c) and the engine's swvInflater_Open, both with "1.1.4" (0x0103FAF0 /
-   0x0103FA60) and 0x38. Evidence: 0x010311c4 - 0x010311d0 (`mov r3, r2` / `mov r2, r1` / `mov r1, #0xf`
-   / `b 0x01031080`). */
-int32 inflateInit_(z_stream *z,const char *version,int32 stream_size)
-
-{
-  /* a tail jump (b) to inflateInit2_ */
-  return inflateInit2_(z,15,version,stream_size);
-}
-
-/* ==== 0x010311D4  (file offset 0x311D4)  inflateReset ================================================ */
-/* zlib 1.1.4's inflateReset(z) (inflate.c, Mark Adler): Z_STREAM_ERROR (-2) for a NULL z or state; else
-   clears total_in / total_out and msg, sets mode BLOCKS (7) for a raw stream (nowrap) or METHOD (0),
-   resets the blocks state (inflate_blocks_reset(blocks, z, NULL)) and returns Z_OK (0). Called by
-   inflateInit2_ and libpng's png_read_finish_row (0x01036f6c). Evidence: 0x010311d4 - 0x01031220 (`str`
-   of 0 to +0x14, +8, +0x18, `ldr [r1, #0xc]` / `movne r2, #7`, `mov r2, #0` / `bl
-   inflate_blocks_reset`). */
-int32 inflateReset(z_stream *z)
-
-{
-  if (z == NULL || z->state == NULL)
-    return -2;   /* Z_STREAM_ERROR */
-  z->total_in = z->total_out = 0;
-  z->msg = NULL;
-  /* BLOCKS : METHOD */
-  ((internal_state *)z->state)->mode = ((internal_state *)z->state)->nowrap ? 7 : 0;
-  inflate_blocks_reset(((internal_state *)z->state)->blocks,z,NULL);
-  return 0;   /* Z_OK */
-}
-
-/* ==== 0x01031224  (file offset 0x31224)  inflate_blocks ============================================== */
-/* zlib 1.1.4's inflate_blocks(s, z, r) (infblock.c, Mark Adler): the block-level state machine of
-   inflate (TYPE 0, LENS, STORED, TABLE, BTREE, DTREE, CODES 6, DRY, DONE, BAD 9): reads a block header;
-   copies a stored block into the window; for a fixed block takes the trees from inflate_trees_fixed,
-   for a dynamic one reads the code-length codes in the order `border` (0x01040e04) and builds them with
-   inflate_trees_bits, then the literal / length and distance code lengths (the repeat codes 16 / 17 /
-   18) and the trees with inflate_trees_dynamic; makes a codes state with inflate_codes_new and runs
-   inflate_codes on it (returning through inflate_flush unless it ended the block); after the last block
-   flushes the window. Returns through inflate_flush (zlib's LEAVE): Z_STREAM_END (1) when all blocks
-   are out, Z_DATA_ERROR (-3) with z->msg "invalid block type", "invalid stored block lengths", "too
-   many length or distance symbols" or "invalid bit length repeat" (mode BAD), Z_MEM_ERROR (-4),
-   Z_STREAM_ERROR (-2) on a bad mode, or r when input or output runs out (Ghidra had made it void).
-   Called by inflate. Evidence: 0x01031224 - 0x01031ac4 (the 10-way `addls pc, pc, r0,
-   lsl #2` switch on s->mode, the calls to inflate_trees_fixed / bits / dynamic, inflate_codes_new,
-   inflate_codes, inflate_codes_free, thunk_swv_memcpy and the four `bl inflate_flush`). */
-int32 inflate_blocks(inflate_blocks_state *s,z_stream *z,int32 r)
-
-{
-  uint32 t;                 /* temporary storage */
-  uint32 b;                 /* bit buffer */
-  uint32 k;                 /* bits in bit buffer */
-  uint8 *p;                 /* input data pointer */
-  uint32 n;                 /* bytes available there */
-  uint8 *q;                 /* output window write pointer */
-  uint32 m;                 /* bytes to end of window or read pointer */
-  uint32 bl;                /* literal / length tree bits */
-  uint32 bd;                /* distance tree bits */
-  inflate_huft *tl;         /* literal / length tree */
-  inflate_huft *td;         /* distance tree */
-  inflate_codes_state *c;   /* the new codes state */
-  inflate_huft *h;          /* bit-length code */
-  uint32 i;                 /* index, extra bits of a repeat */
-  uint32 j;                 /* repeat count */
-  uint32 cl;                /* the code length or repeat code (zlib's c) */
-  int32 leave;              /* zlib's LEAVE: stop and flush */
-  const uint32 *border;     /* zlib's border[19]: the order of the bit length code lengths */
-
-  /* s->sub is zlib's union: left (sub[0]); trees: table (sub[0]), index (sub[1]), blens (sub[2]), bb
-     (sub[3]), tb (sub[4]); decode: codes (sub[0]) */
-
-  /* copy input/output information to locals (LOAD; the UPDATE macro restores) */
-  p = z->next_in;
-  n = z->avail_in;
-  b = s->bitb;
-  k = s->bitk;
-  q = s->write;
-  m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
-
-  /* process input based on current state */
-  leave = 0;
-  do {
-    switch (s->mode) {
-    case 0:   /* TYPE */
-      /* NEEDBITS(3) */
-      while (k < 3) {
-        if (n == 0) {
-          leave = 1;
-          break;
-        }
-        r = 0;
-        n--;
-        b |= (uint32)*p++ << k;
-        k += 8;
-      }
-      if (leave)
-        break;
-      t = b & 7;
-      s->last = t & 1;
-      switch (t >> 1) {
-      case 0:   /* stored */
-        b >>= 3;
-        k -= 3;
-        t = k & 7;   /* go to byte boundary */
-        b >>= t;
-        k -= t;
-        s->mode = 1;   /* LENS: get length of stored block */
-        break;
-      case 1:   /* fixed */
-        inflate_trees_fixed(&bl,&bd,&tl,&td,z);
-        s->sub[0] = (uint32)inflate_codes_new(bl,bd,tl,td,z);
-        if (s->sub[0] == 0) {
-          r = -4;   /* Z_MEM_ERROR */
-          leave = 1;
-          break;
-        }
-        b >>= 3;
-        k -= 3;
-        s->mode = 6;   /* CODES */
-        break;
-      case 2:   /* dynamic */
-        b >>= 3;
-        k -= 3;
-        s->mode = 3;   /* TABLE */
-        break;
-      case 3:   /* illegal */
-        b >>= 3;
-        k -= 3;
-        s->mode = 9;   /* BAD */
-        z->msg = (char *)(STRING_INVALID_BLOCK_TYPE_OFFSET + 0x103133c);
-        r = -3;   /* Z_DATA_ERROR */
-        leave = 1;
-        break;
-      }
-      break;
-    case 1:   /* LENS */
-      /* NEEDBITS(32) */
-      while (k < 32) {
-        if (n == 0) {
-          leave = 1;
-          break;
-        }
-        r = 0;
-        n--;
-        b |= (uint32)*p++ << k;
-        k += 8;
-      }
-      if (leave)
-        break;
-      if (((~b >> 16) & 0xffff) != (b & 0xffff)) {
-        s->mode = 9;   /* BAD */
-        z->msg = (char *)(STRING_INVALID_STORED_BLOCK_LENGTHS_OFFSET + 0x1031414);
-        r = -3;   /* Z_DATA_ERROR */
-        leave = 1;
-        break;
-      }
-      s->sub[0] = b & 0xffff;
-      b = k = 0;   /* dump bits */
-      s->mode = s->sub[0] ? 2 : (s->last ? 7 : 0);   /* STORED : DRY : TYPE */
-      break;
-    case 2:   /* STORED */
-      if (n == 0) {
-        leave = 1;
-        break;
-      }
-      /* NEEDOUT */
-      if (m == 0) {
-        /* WRAP */
-        if (q == s->end && s->read != s->window) {
-          q = s->window;
-          m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
-        }
-        if (m == 0) {
-          /* FLUSH */
-          s->write = q;
-          r = inflate_flush(s,z,r);
-          q = s->write;
-          m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
-          /* WRAP */
-          if (q == s->end && s->read != s->window) {
-            q = s->window;
-            m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
-          }
-          if (m == 0) {
-            leave = 1;
-            break;
-          }
-        }
-      }
-      r = 0;
-      t = s->sub[0];
-      if (t > n)
-        t = n;
-      if (t > m)
-        t = m;
-      thunk_swv_memcpy(q,p,t);
-      p += t;
-      n -= t;
-      q += t;
-      m -= t;
-      if ((s->sub[0] -= t) != 0)
-        break;
-      s->mode = s->last ? 7 : 0;   /* DRY : TYPE */
-      break;
-    case 3:   /* TABLE */
-      /* NEEDBITS(14) */
-      while (k < 14) {
-        if (n == 0) {
-          leave = 1;
-          break;
-        }
-        r = 0;
-        n--;
-        b |= (uint32)*p++ << k;
-        k += 8;
-      }
-      if (leave)
-        break;
-      s->sub[0] = t = b & 0x3fff;
-      if ((t & 0x1f) > 29 || ((t >> 5) & 0x1f) > 29) {
-        s->mode = 9;   /* BAD */
-        z->msg = (char *)(STRING_TOO_MANY_LENGTH_OR_DISTANCE_SYMBOLS_OFFSET + 0x10315dc);
-        r = -3;   /* Z_DATA_ERROR */
-        leave = 1;
-        break;
-      }
-      t = 258 + (t & 0x1f) + ((t >> 5) & 0x1f);
-      if ((s->sub[2] = (uint32)(*z->zalloc)(z->opaque,t,sizeof(uint32))) == 0) {
-        r = -4;   /* Z_MEM_ERROR */
-        leave = 1;
-        break;
-      }
-      b >>= 14;
-      k -= 14;
-      s->sub[1] = 0;
-      s->mode = 4;   /* BTREE */
-      /* falls through */
-    case 4:   /* BTREE */
-      border = (const uint32 *)(DATA_AT_01040E04_OFFSET + 0x1031634);
-      while (s->sub[1] < 4 + (s->sub[0] >> 10)) {
-        /* NEEDBITS(3) */
-        while (k < 3) {
-          if (n == 0) {
-            leave = 1;
-            break;
-          }
-          r = 0;
-          n--;
-          b |= (uint32)*p++ << k;
-          k += 8;
-        }
-        if (leave)
-          break;
-        ((uint32 *)s->sub[2])[border[s->sub[1]++]] = b & 7;
-        b >>= 3;
-        k -= 3;
-      }
-      if (leave)
-        break;
-      while (s->sub[1] < 19)
-        ((uint32 *)s->sub[2])[border[s->sub[1]++]] = 0;
-      s->sub[3] = 7;
-      t = (uint32)inflate_trees_bits((uint32 *)s->sub[2],&s->sub[3],(inflate_huft **)&s->sub[4],s->hufts,
-                                     z);
-      if (t != 0) {
-        r = (int32)t;
-        if (r == -3) {   /* Z_DATA_ERROR */
-          (*z->zfree)(z->opaque,(void *)s->sub[2]);   /* ZFREE(z, s->sub.trees.blens) */
-          s->mode = 9;   /* BAD */
-        }
-        leave = 1;
-        break;
-      }
-      s->sub[1] = 0;
-      s->mode = 5;   /* DTREE */
-      /* falls through */
-    case 5:   /* DTREE */
-      while (t = s->sub[0], s->sub[1] < 258 + (t & 0x1f) + ((t >> 5) & 0x1f)) {
-        t = s->sub[3];
-        /* NEEDBITS(t) */
-        while (k < t) {
-          if (n == 0) {
-            leave = 1;
-            break;
-          }
-          r = 0;
-          n--;
-          b |= (uint32)*p++ << k;
-          k += 8;
-        }
-        if (leave)
-          break;
-        h = (inflate_huft *)s->sub[4] + (b & ((const uint32 *)(DATA_AT_010425CC_OFFSET + 0x103174c))[t]);
-        t = h->bits;
-        cl = h->base;
-        if (cl < 16) {
-          b >>= t;
-          k -= t;
-          ((uint32 *)s->sub[2])[s->sub[1]++] = cl;
-        }
-        else {   /* c == 16..18 */
-          i = cl == 18 ? 7 : cl - 14;
-          j = cl == 18 ? 11 : 3;
-          /* NEEDBITS(t + i) */
-          while (k < t + i) {
-            if (n == 0) {
-              leave = 1;
-              break;
-            }
-            r = 0;
-            n--;
-            b |= (uint32)*p++ << k;
-            k += 8;
-          }
-          if (leave)
-            break;
-          b >>= t;
-          k -= t;
-          j += b & ((const uint32 *)(DATA_AT_010425CC_OFFSET_2 + 0x10317d8))[i];
-          b >>= i;
-          k -= i;
-          i = s->sub[1];
-          t = s->sub[0];
-          if (i + j > 258 + (t & 0x1f) + ((t >> 5) & 0x1f) || (cl == 16 && i < 1)) {
-            (*z->zfree)(z->opaque,(void *)s->sub[2]);   /* ZFREE(z, s->sub.trees.blens) */
-            s->mode = 9;   /* BAD */
-            z->msg = (char *)(STRING_INVALID_BIT_LENGTH_REPEAT_OFFSET + 0x1031834);
-            r = -3;   /* Z_DATA_ERROR */
-            leave = 1;
-            break;
-          }
-          cl = cl == 16 ? ((uint32 *)s->sub[2])[i - 1] : 0;
-          do {
-            ((uint32 *)s->sub[2])[i++] = cl;
-          } while (--j);
-          s->sub[1] = i;
-        }
-      }
-      if (leave)
-        break;
-      s->sub[4] = 0;
-      bl = 9;   /* must be <= 9 for lookahead assumptions */
-      bd = 6;   /* must be <= 9 for lookahead assumptions */
-      t = s->sub[0];
-      t = (uint32)inflate_trees_dynamic(257 + (t & 0x1f),1 + ((t >> 5) & 0x1f),(uint32 *)s->sub[2],&bl,&bd,
-                                        &tl,&td,s->hufts,z);
-      if (t != 0) {
-        if (t == (uint32)-3) {   /* Z_DATA_ERROR */
-          (*z->zfree)(z->opaque,(void *)s->sub[2]);   /* ZFREE(z, s->sub.trees.blens) */
-          s->mode = 9;   /* BAD */
-        }
-        r = (int32)t;
-        leave = 1;
-        break;
-      }
-      if ((c = inflate_codes_new(bl,bd,tl,td,z)) == NULL) {
-        r = -4;   /* Z_MEM_ERROR */
-        leave = 1;
-        break;
-      }
-      s->sub[0] = (uint32)c;
-      (*z->zfree)(z->opaque,(void *)s->sub[2]);   /* ZFREE(z, s->sub.trees.blens) */
-      s->mode = 6;   /* CODES */
-      /* falls through */
-    case 6:   /* CODES */
-      /* UPDATE */
-      s->bitb = b;
-      s->bitk = k;
-      z->avail_in = n;
-      z->total_in += (uint32)(p - z->next_in);
-      z->next_in = p;
-      s->write = q;
-      if ((r = inflate_codes(s,z,r)) != 1)   /* Z_STREAM_END */
-        return inflate_flush(s,z,r);
-      r = 0;
-      inflate_codes_free((inflate_codes_state *)s->sub[0],z);
-      /* LOAD */
-      p = z->next_in;
-      n = z->avail_in;
-      b = s->bitb;
-      k = s->bitk;
-      q = s->write;
-      m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
-      if (!s->last) {
-        s->mode = 0;   /* TYPE */
-        break;
-      }
-      s->mode = 7;   /* DRY */
-      /* falls through */
-    case 7:   /* DRY */
-      /* FLUSH */
-      s->write = q;
-      r = inflate_flush(s,z,r);
-      q = s->write;
-      m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
-      if (s->read != s->write) {
-        leave = 1;
-        break;
-      }
-      s->mode = 8;   /* DONE */
-      /* falls through */
-    case 8:   /* DONE */
-      r = 1;   /* Z_STREAM_END */
-      leave = 1;
-      break;
-    case 9:   /* BAD */
-      r = -3;   /* Z_DATA_ERROR */
-      leave = 1;
-      break;
-    default:
-      r = -2;   /* Z_STREAM_ERROR */
-      leave = 1;
-      break;
-    }
-  } while (!leave);
-
-  /* LEAVE: UPDATE, then inflate_flush */
-  s->bitb = b;
-  s->bitk = k;
-  z->avail_in = n;
-  z->total_in += (uint32)(p - z->next_in);
-  z->next_in = p;
-  s->write = q;
-  return inflate_flush(s,z,r);
-}
-
-/* ==== 0x01031AE4  (file offset 0x31AE4)  inflate_blocks_free ========================================= */
-/* zlib 1.1.4's inflate_blocks_free(s, z) (infblock.c, Mark Adler): resets the blocks state
-   (inflate_blocks_reset(s, z, NULL), which frees a codes state or bit-length array in use) and frees
-   the window, the Huffman table space and the state through zfree; returns Z_OK (0). Called by
-   inflateEnd. Evidence: 0x01031ae4 - 0x01031b2c (`mov r2, #0` / `bl inflate_blocks_reset`, `ldr r0,
-   [r4, #0x28]` / `#0x24` and the three zfree `blx`, `mov r0, #0`). */
-int32 inflate_blocks_free(inflate_blocks_state *s,z_stream *z)
-
-{
-  inflate_blocks_reset(s,z,NULL);
-  (*z->zfree)(z->opaque,s->window);
-  (*z->zfree)(z->opaque,s->hufts);
-  (*z->zfree)(z->opaque,s);
-  return 0;   /* Z_OK */
-}
-
-/* ==== 0x01031B30  (file offset 0x31B30)  inflate_blocks_new ========================================== */
-/* zlib 1.1.4's inflate_blocks_new(z, c, w) (infblock.c, Mark Adler): allocates the blocks state (0x40
-   bytes), its Huffman table space (MANY = 1440 entries of 8 bytes) and the w-byte sliding window
-   through zalloc, freeing what it got through zfree when one fails (then NULL); sets end, the check
-   function c (adler32, or NULL for a raw stream) and mode TYPE, and resets it with
-   inflate_blocks_reset(s, z, NULL). Called by inflateInit2_ (w = 0x8000, a 15-bit window). Evidence:
-   0x01031b30 - 0x01031c00 (`mov r1, #1` / `mov r2, #0x40`, `mov r1, #8` / `mov r2, #0x5a0`, the three
-   zfree / two zalloc `blx`, `bl inflate_blocks_reset`). */
-inflate_blocks_state *inflate_blocks_new(z_stream *z,uint32 (*c)(uint32 check,const uint8 *buf,uint32 len),
-                                         uint32 w)
-
-{
-  inflate_blocks_state *s;
-
-  if ((s = (inflate_blocks_state *)(*z->zalloc)(z->opaque,1,sizeof(inflate_blocks_state))) == NULL)
-    return s;
-  if ((s->hufts = (inflate_huft *)(*z->zalloc)(z->opaque,sizeof(inflate_huft),1440)) == NULL) {
-    (*z->zfree)(z->opaque,s);
-    return NULL;
-  }
-  if ((s->window = (uint8 *)(*z->zalloc)(z->opaque,1,w)) == NULL) {
-    (*z->zfree)(z->opaque,s->hufts);
-    (*z->zfree)(z->opaque,s);
-    return NULL;
-  }
-  s->end = s->window + w;
-  s->checkfn = c;
-  s->mode = 0;   /* TYPE */
-  inflate_blocks_reset(s,z,NULL);
-  return s;
-}
-
-/* ==== 0x01031C04  (file offset 0x31C04)  inflate_blocks_reset ======================================== */
-/* zlib 1.1.4's inflate_blocks_reset(s, z, c) (infblock.c, Mark Adler): stores the running check in *c
-   when c is not NULL, frees the bit-length array of a dynamic header in progress (modes BTREE 4 / DTREE
-   5) through zfree or the codes state (mode CODES 6) through inflate_codes_free, then sets mode TYPE
-   (0), empties the bit buffer and the window (read = write = window) and restarts the check with
-   checkfn(0, NULL, 0) into s->check and z->adler when there is a checkfn. Called by inflate_blocks_new,
-   inflate_blocks_free, inflate (at the end of the blocks) and inflateReset. Evidence: 0x01031c04 -
-   0x01031c8c (`cmp #4` / `cmp #5`, `cmp #6` / `bl inflate_codes_free`, the stores to +0, +0x1c, +0x20,
-   +0x30, +0x34, `ldr r3, [r4, #0x38]` / `blx r3`). */
-void inflate_blocks_reset(inflate_blocks_state *s,z_stream *z,uint32 *c)
-
-{
-  if (c != NULL)
-    *c = s->check;
-  if (s->mode == 4 || s->mode == 5)   /* BTREE, DTREE */
-    (*z->zfree)(z->opaque,(void *)s->sub[2]);   /* ZFREE(z, s->sub.trees.blens) */
-  if (s->mode == 6)   /* CODES */
-    inflate_codes_free((inflate_codes_state *)s->sub[0],z);
-  s->mode = 0;   /* TYPE */
-  s->bitk = 0;
-  s->bitb = 0;
-  s->read = s->write = s->window;
-  if (s->checkfn != NULL)
-    z->adler = s->check = (*s->checkfn)(0,NULL,0);
-}
-
-/* ==== 0x01031C90  (file offset 0x31C90)  inflate_codes =============================================== */
-/* zlib 1.1.4's inflate_codes(s, z, r) (infcodes.c, Mark Adler): the state machine that decodes one
-   fixed or dynamic block with the codes state s->sub[0] (START 0, LEN, LENEXT, DIST, DISTEXT, COPY,
-   LIT, WASH, END, BADCODE 9): hands off to inflate_fast while at least 258 window bytes and 10 input
-   bytes are left, otherwise decodes one code at a time, copying literals and matches into the window,
-   flushing it through inflate_flush when it fills. Returns through LEAVE, the binary's tail jump to
-   inflate_flush: Z_STREAM_END (1) at the end of the block, Z_DATA_ERROR (-3) with z->msg "invalid
-   literal/length code" or "invalid distance code", Z_STREAM_ERROR (-2) on a bad mode, or r (Z_OK, or
-   the caller's Z_BUF_ERROR) when input or output runs out. The four inflate_mask lookups each load the
-   table through their own literal. Called by inflate_blocks (mode CODES). Evidence: 0x01031c90 -
-   0x01032248 (the 10-way `addls pc, pc, r2, lsl #2` switch on c->mode, `bl inflate_fast`, three `bl
-   inflate_flush`, the tail jump `b inflate_flush` at 0x010320f4). */
-int32 inflate_codes(inflate_blocks_state *s,z_stream *z,int32 r)
-
-{
-  uint32 j;                 /* temporary storage */
-  inflate_huft *t;          /* temporary pointer */
-  uint32 e;                 /* extra bits or operation */
-  uint32 b;                 /* bit buffer */
-  uint32 k;                 /* bits in bit buffer */
-  uint8 *p;                 /* input data pointer */
-  uint32 n;                 /* bytes available there */
-  uint8 *q;                 /* output window write pointer */
-  uint32 m;                 /* bytes to end of window or read pointer */
-  uint8 *f;                 /* pointer to copy strings from */
-  int32 leave;              /* zlib's LEAVE: stop and flush */
-  inflate_codes_state *c;   /* codes state */
-
-  /* c->sub is zlib's union: code (tree sub[0], need sub[1]), lit (sub[0]), copy (get sub[0], dist
-     sub[1]) */
-  c = (inflate_codes_state *)s->sub[0];
-
-  /* copy input/output information to locals (LOAD; the UPDATE macro restores) */
-  p = z->next_in;
-  n = z->avail_in;
-  b = s->bitb;
-  k = s->bitk;
-  q = s->write;
-  m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
-
-  /* process input and output based on current state */
-  leave = 0;
-  do {
-    switch (c->mode) {   /* waiting for "i:"=input, "o:"=output, "x:"=nothing */
-    case 0:   /* START, x: set up for LEN */
-      if (m >= 258 && n >= 10) {
-        /* UPDATE */
-        s->bitb = b;
-        s->bitk = k;
-        z->avail_in = n;
-        z->total_in += (uint32)(p - z->next_in);
-        z->next_in = p;
-        s->write = q;
-        r = inflate_fast(c->lbits,c->dbits,c->ltree,c->dtree,s,z);
-        /* LOAD */
-        p = z->next_in;
-        n = z->avail_in;
-        b = s->bitb;
-        k = s->bitk;
-        q = s->write;
-        m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
-        if (r != 0) {
-          c->mode = r == 1 ? 7 : 9;   /* WASH : BADCODE */
-          break;
-        }
-      }
-      c->sub[1] = c->lbits;
-      c->sub[0] = (uint32)c->ltree;
-      c->mode = 1;   /* LEN */
-      /* falls through */
-    case 1:   /* LEN, i: get length/literal/eob next */
-      j = c->sub[1];
-      /* NEEDBITS(j) */
-      while (k < j) {
-        if (n == 0) {
-          leave = 1;
-          break;
-        }
-        r = 0;
-        n--;
-        b |= (uint32)*p++ << k;
-        k += 8;
-      }
-      if (leave)
-        break;
-      t = (inflate_huft *)c->sub[0] + (b & ((const uint32 *)(DATA_AT_010425CC_OFFSET_3 + 0x1031df0))[j]);
-      b >>= t->bits;
-      k -= t->bits;
-      e = t->exop;
-      if (e == 0) {   /* literal */
-        c->sub[0] = t->base;
-        c->mode = 6;   /* LIT */
-        break;
-      }
-      if (e & 16) {   /* length */
-        c->sub[0] = e & 15;
-        c->len = t->base;
-        c->mode = 2;   /* LENEXT */
-        break;
-      }
-      if ((e & 64) == 0) {   /* next table */
-        c->sub[1] = e;
-        c->sub[0] = (uint32)(t + t->base);
-        break;
-      }
-      if (e & 32) {   /* end of block */
-        c->mode = 7;   /* WASH */
-        break;
-      }
-      c->mode = 9;   /* BADCODE: invalid code */
-      z->msg = (char *)(STRING_INVALID_LITERAL_SLASH_LENGTH_CODE_OFFSET + 0x1031e60);
-      r = -3;   /* Z_DATA_ERROR */
-      leave = 1;
-      break;
-    case 2:   /* LENEXT, i: getting length extra (have base) */
-      j = c->sub[0];
-      /* NEEDBITS(j) */
-      while (k < j) {
-        if (n == 0) {
-          leave = 1;
-          break;
-        }
-        r = 0;
-        n--;
-        b |= (uint32)*p++ << k;
-        k += 8;
-      }
-      if (leave)
-        break;
-      c->len += b & ((const uint32 *)(DATA_AT_010425CC_OFFSET_4 + 0x1031ec8))[j];
-      b >>= j;
-      k -= j;
-      c->sub[1] = c->dbits;
-      c->sub[0] = (uint32)c->dtree;
-      c->mode = 3;   /* DIST */
-      /* falls through */
-    case 3:   /* DIST, i: get distance next */
-      j = c->sub[1];
-      /* NEEDBITS(j) */
-      while (k < j) {
-        if (n == 0) {
-          leave = 1;
-          break;
-        }
-        r = 0;
-        n--;
-        b |= (uint32)*p++ << k;
-        k += 8;
-      }
-      if (leave)
-        break;
-      t = (inflate_huft *)c->sub[0] + (b & ((const uint32 *)(DATA_AT_010425CC_OFFSET_5 + 0x1031f30))[j]);
-      b >>= t->bits;
-      k -= t->bits;
-      e = t->exop;
-      if (e & 16) {   /* distance */
-        c->sub[0] = e & 15;
-        c->sub[1] = t->base;
-        c->mode = 4;   /* DISTEXT */
-        break;
-      }
-      if ((e & 64) == 0) {   /* next table */
-        c->sub[1] = e;
-        c->sub[0] = (uint32)(t + t->base);
-        break;
-      }
-      c->mode = 9;   /* BADCODE: invalid code */
-      z->msg = (char *)(STRING_INVALID_DISTANCE_CODE_OFFSET + 0x1031f98);
-      r = -3;   /* Z_DATA_ERROR */
-      leave = 1;
-      break;
-    case 4:   /* DISTEXT, i: getting distance extra */
-      j = c->sub[0];
-      /* NEEDBITS(j) */
-      while (k < j) {
-        if (n == 0) {
-          leave = 1;
-          break;
-        }
-        r = 0;
-        n--;
-        b |= (uint32)*p++ << k;
-        k += 8;
-      }
-      if (leave)
-        break;
-      c->sub[1] += b & ((const uint32 *)(DATA_AT_010425CC_OFFSET_6 + 0x1031fd8))[j];
-      b >>= j;
-      k -= j;
-      c->mode = 5;   /* COPY */
-      /* falls through */
-    case 5:   /* COPY, o: copying bytes in window, waiting for space */
-      f = q - c->sub[1];
-      while (f < s->window)             /* modulo window size-"while" instead */
-        f += s->end - s->window;        /* of "if" handles invalid distances */
-      while (c->len) {
-        /* NEEDOUT */
-        if (m == 0) {
-          /* WRAP */
-          if (q == s->end && s->read != s->window) {
-            q = s->window;
-            m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
-          }
-          if (m == 0) {
-            /* FLUSH */
-            s->write = q;
-            r = inflate_flush(s,z,r);
-            q = s->write;
-            m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
-            /* WRAP */
-            if (q == s->end && s->read != s->window) {
-              q = s->window;
-              m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
-            }
-            if (m == 0) {
-              leave = 1;
-              break;
-            }
-          }
-        }
-        r = 0;
-        /* OUTBYTE(*f++) */
-        *q++ = *f++;
-        m--;
-        if (f == s->end)
-          f = s->window;
-        c->len--;
-      }
-      if (leave)
-        break;
-      c->mode = 0;   /* START */
-      break;
-    case 6:   /* LIT, o: got literal, waiting for output space */
-      /* NEEDOUT */
-      if (m == 0) {
-        /* WRAP */
-        if (q == s->end && s->read != s->window) {
-          q = s->window;
-          m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
-        }
-        if (m == 0) {
-          /* FLUSH */
-          s->write = q;
-          r = inflate_flush(s,z,r);
-          q = s->write;
-          m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
-          /* WRAP */
-          if (q == s->end && s->read != s->window) {
-            q = s->window;
-            m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
-          }
-          if (m == 0) {
-            leave = 1;
-            break;
-          }
-        }
-      }
-      r = 0;
-      /* OUTBYTE(c->sub.lit) */
-      *q++ = (uint8)c->sub[0];
-      m--;
-      c->mode = 0;   /* START */
-      break;
-    case 7:   /* WASH, o: got eob, possibly more output */
-      if (k > 7) {   /* return unused byte, if any */
-        k -= 8;
-        n++;
-        p--;   /* can always return one */
-      }
-      /* FLUSH */
-      s->write = q;
-      r = inflate_flush(s,z,r);
-      q = s->write;
-      m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
-      if (s->read != s->write) {
-        leave = 1;
-        break;
-      }
-      c->mode = 8;   /* END */
-      /* falls through */
-    case 8:   /* END */
-      r = 1;   /* Z_STREAM_END */
-      leave = 1;
-      break;
-    case 9:   /* BADCODE, x: got error */
-      r = -3;   /* Z_DATA_ERROR */
-      leave = 1;
-      break;
-    default:
-      r = -2;   /* Z_STREAM_ERROR */
-      leave = 1;
-      break;
-    }
-  } while (!leave);
-
-  /* LEAVE: UPDATE, then a tail jump to inflate_flush */
-  s->bitb = b;
-  s->bitk = k;
-  z->avail_in = n;
-  z->total_in += (uint32)(p - z->next_in);
-  z->next_in = p;
-  s->write = q;
-  return inflate_flush(s,z,r);
-}
-
-/* ==== 0x0103224C  (file offset 0x3224C)  inflate_codes_free ========================================== */
-/* zlib 1.1.4's inflate_codes_free(c, z) (infcodes.c, Mark Adler): frees the codes state c through the
-   stream's zfree, ZFREE(z, c) = (*z->zfree)(z->opaque, c). The call is the binary's tail jump (`bx
-   r2`), so r0 is what zfree leaves: void, as zlib's. Called by inflate_blocks (when
-   inflate_codes ends a block) and inflate_blocks_reset (in mode CODES, 6). Evidence:
-   0x0103224c - 0x0103225c (`ldr r2, [r1, #0x24]!` / `ldr r0, [r1, #4]` / `mov r1, r3` / `bx r2`). */
-void inflate_codes_free(inflate_codes_state *c,z_stream *z)
-
-{
-  /* a tail jump (bx) to zfree */
-  (*z->zfree)(z->opaque,c);
-}
-
-/* ==== 0x01032260  (file offset 0x32260)  inflate_codes_new =========================================== */
-/* zlib 1.1.4's inflate_codes_new(bl, bd, tl, td, z) (infcodes.c, Mark Adler): allocates the codes state
-   through the stream's zalloc, ZALLOC(z, 1, sizeof(struct inflate_codes_state)) (0x1c bytes), and when
-   it got one sets mode START (0), the bits per branch bl and bd (bytes, +0x10 / +0x11) and the literal
-   / length and distance trees tl and td (+0x14 / +0x18); returns it, or NULL (Ghidra had made it void,
-   with two arguments too many on the zalloc call). Called by inflate_blocks (the fixed
-   trees from inflate_trees_fixed, and the dynamic ones). Evidence: 0x01032260 -
-   0x010322a8 (`ldr r3, [r1, #0x20]!` / `ldr r0, [r1, #8]` / `mov r1, #1` / `mov r2, #0x1c` / `blx r3`,
-   `strne` / `strbne` at +0, +0x10, +0x11, +0x14, +0x18). */
-inflate_codes_state *inflate_codes_new(uint32 bl,uint32 bd,inflate_huft *tl,inflate_huft *td,z_stream *z)
-
-{
-  inflate_codes_state *c;
-
-  c = (inflate_codes_state *)(*z->zalloc)(z->opaque,1,sizeof(inflate_codes_state));
-  if (c != NULL) {
-    c->mode = 0;   /* START */
-    c->lbits = (uint8)bl;
-    c->dbits = (uint8)bd;
-    c->ltree = tl;
-    c->dtree = td;
-  }
-  return c;
-}
-
-/* ==== 0x010322AC  (file offset 0x322AC)  inflate_fast ================================================ */
-/* zlib 1.1.4's inflate_fast(bl, bd, tl, td, s, z) (inffast.c, Mark Adler): the fast decoding loop for a
-   fixed or dynamic block, called by inflate_codes when at least 258 bytes of window and 10 of input are
-   left: decodes literals and length / distance pairs with the trees tl / td (bl / bd lookup bits, masks
-   from inflate_mask at 0x010425CC) straight into the window, until less than 258 window bytes or 10
-   input bytes are left (Z_OK), the end of block (Z_STREAM_END, 1) or a bad code (z->msg "invalid
-   literal/length code" or "invalid distance code", Z_DATA_ERROR -3); the unused whole bytes of the bit
-   buffer are given back to the input (UNGRAB) and the state stored (UPDATE). The binary loads
-   inflate_mask through two literals (one for ml / md, one for the rest). Evidence: 0x010322ac -
-   0x01032644 (`cmp r?, #0x14` GRABBITS(20), `ldrb [.., #0]` exop / `ldrb [.., #1]` bits, `tst #0x10` /
-   `#0x40` / `#0x20`, the copy loops, `cmp #0x102` / `cmp #10`). */
-int32 inflate_fast(uint32 bl,uint32 bd,inflate_huft *tl,inflate_huft *td,inflate_blocks_state *s,
-                   z_stream *z)
-
-{
-  inflate_huft *t;              /* temporary pointer */
-  uint32 e;                     /* extra bits or operation */
-  uint32 b;                     /* bit buffer */
-  uint32 k;                     /* bits in bit buffer */
-  uint8 *p;                     /* input data pointer */
-  uint32 n;                     /* bytes available there */
-  uint8 *q;                     /* output window write pointer */
-  uint32 m;                     /* bytes to end of window or read pointer */
-  uint32 ml;                    /* mask for literal/length tree */
-  uint32 md;                    /* mask for distance tree */
-  uint32 c;                     /* bytes to copy */
-  uint32 d;                     /* distance back to copy from */
-  uint8 *r;                     /* copy source pointer */
-  const uint32 *inflate_mask;   /* zlib's inflate_mask[17] */
-
-  /* load input, output, bit values (LOAD) */
-  p = z->next_in;
-  n = z->avail_in;
-  b = s->bitb;
-  k = s->bitk;
-  q = s->write;
-  m = (uint32)(q < s->read ? s->read - q - 1 : s->end - q);
-
-  /* initialize masks */
-  ml = ((const uint32 *)(DATA_AT_010425CC_OFFSET_7 + 0x10322f4))[bl];
-  md = ((const uint32 *)(DATA_AT_010425CC_OFFSET_7 + 0x10322f4))[bd];
-  inflate_mask = (const uint32 *)(DATA_AT_010425CC_OFFSET_8 + 0x103233c);
-
-  /* do until not enough input or output space for fast loop */
-  do {
-    /* get literal/length code: GRABBITS(20) */
-    while (k < 20) {
-      n--;
-      b |= (uint32)*p++ << k;
-      k += 8;
-    }
-    if ((e = (t = tl + (b & ml))->exop) == 0) {
-      b >>= t->bits;
-      k -= t->bits;
-      *q++ = (uint8)t->base;
-      m--;
-      continue;
-    }
-    do {
-      b >>= t->bits;
-      k -= t->bits;
-      if (e & 16) {
-        /* get extra bits for length */
-        e &= 15;
-        c = t->base + (b & inflate_mask[e]);
-        b >>= e;
-        k -= e;
-
-        /* decode distance base of block to copy: GRABBITS(15) */
-        while (k < 15) {
-          n--;
-          b |= (uint32)*p++ << k;
-          k += 8;
-        }
-        e = (t = td + (b & md))->exop;
-        do {
-          b >>= t->bits;
-          k -= t->bits;
-          if (e & 16) {
-            /* get extra bits to add to distance base: GRABBITS(e) */
-            e &= 15;
-            while (k < e) {
-              n--;
-              b |= (uint32)*p++ << k;
-              k += 8;
-            }
-            d = t->base + (b & inflate_mask[e]);
-            b >>= e;
-            k -= e;
-
-            /* do the copy */
-            m -= c;
-            r = q - d;
-            if (r < s->window) {
-              /* wrap if needed */
-              do {
-                r += s->end - s->window;   /* force pointer in window */
-              } while (r < s->window);     /* covers invalid distances */
-              e = (uint32)(s->end - r);
-              if (c > e) {
-                c -= e;   /* wrapped copy */
-                do {
-                  *q++ = *r++;
-                } while (--e);
-                r = s->window;
-                do {
-                  *q++ = *r++;
-                } while (--c);
-              }
-              else {
-                /* normal copy */
-                *q++ = *r++;
-                c--;
-                *q++ = *r++;
-                c--;
-                do {
-                  *q++ = *r++;
-                } while (--c);
-              }
-            }
-            else {
-              /* normal copy */
-              *q++ = *r++;
-              c--;
-              *q++ = *r++;
-              c--;
-              do {
-                *q++ = *r++;
-              } while (--c);
-            }
-            break;
-          }
-          else if ((e & 64) == 0) {
-            t += t->base;
-            e = (t += (b & inflate_mask[e]))->exop;
-          }
-          else {
-            z->msg = (char *)(STRING_INVALID_DISTANCE_CODE_OFFSET_2 + 0x10324b8);
-            /* UNGRAB, UPDATE */
-            c = z->avail_in - n;
-            c = (k >> 3) < c ? k >> 3 : c;
-            n += c;
-            p -= c;
-            k -= c << 3;
-            s->bitb = b;
-            s->bitk = k;
-            z->avail_in = n;
-            z->total_in += (uint32)(p - z->next_in);
-            z->next_in = p;
-            s->write = q;
-            return -3;   /* Z_DATA_ERROR */
-          }
-        } while (1);
-        break;
-      }
-      if ((e & 64) == 0) {
-        t += t->base;
-        if ((e = (t += (b & inflate_mask[e]))->exop) == 0) {
-          b >>= t->bits;
-          k -= t->bits;
-          *q++ = (uint8)t->base;
-          m--;
-          break;
-        }
-      }
-      else if (e & 32) {
-        /* end of block: UNGRAB, UPDATE */
-        c = z->avail_in - n;
-        c = (k >> 3) < c ? k >> 3 : c;
-        n += c;
-        p -= c;
-        k -= c << 3;
-        s->bitb = b;
-        s->bitk = k;
-        z->avail_in = n;
-        z->total_in += (uint32)(p - z->next_in);
-        z->next_in = p;
-        s->write = q;
-        return 1;   /* Z_STREAM_END */
-      }
-      else {
-        z->msg = (char *)(STRING_INVALID_LITERAL_SLASH_LENGTH_CODE_OFFSET_2 + 0x10325fc);
-        /* UNGRAB, UPDATE */
-        c = z->avail_in - n;
-        c = (k >> 3) < c ? k >> 3 : c;
-        n += c;
-        p -= c;
-        k -= c << 3;
-        s->bitb = b;
-        s->bitk = k;
-        z->avail_in = n;
-        z->total_in += (uint32)(p - z->next_in);
-        z->next_in = p;
-        s->write = q;
-        return -3;   /* Z_DATA_ERROR */
-      }
-    } while (1);
-  } while (m >= 258 && n >= 10);
-
-  /* not enough input or output: restore pointers and return (UNGRAB, UPDATE) */
-  c = z->avail_in - n;
-  c = (k >> 3) < c ? k >> 3 : c;
-  n += c;
-  p -= c;
-  k -= c << 3;
-  s->bitb = b;
-  s->bitk = k;
-  z->avail_in = n;
-  z->total_in += (uint32)(p - z->next_in);
-  z->next_in = p;
-  s->write = q;
-  return 0;
-}
-
-/* ==== 0x01032658  (file offset 0x32658)  inflate_flush =============================================== */
-/* zlib 1.1.4's inflate_flush(s, z, r) (infutil.c, Mark Adler): copies as much as the output has room for
-   from the sliding window (s->read up to s->write, or to s->end and then from s->window up to s->write) to
-   z->next_out, counting it off avail_out and into total_out and running the check function (s->checkfn,
-   the stream's adler32 when it is set) over it into s->check and z->adler; r Z_BUF_ERROR (-5) becomes Z_OK
-   when anything was copied; returns r. zmemcpy is the engine's memcpy (thunk_swv_memcpy). Called by
-   inflate_blocks and inflate_codes (also its tail jump), the FLUSH / LEAVE macros.
-   Evidence: 0x01032658 - 0x01032788 (the `ldr [r4, #0x30]` / `#0x34` / `#0x2c` window pointers, `cmn r6,
-   #5`, `ldr r3, [r4, #0x38]` / `blx r3` / `str r0, [r4, #0x3c]` / `str r0, [r5, #0x30]`, the two `bl`
-   thunk_swv_memcpy). */
-int32 inflate_flush(inflate_blocks_state *s,z_stream *z,int32 r)
-
-{
-  uint32 n;
-  uint8 *p;
-  uint8 *q;
-
-  /* local copies of source and destination pointers */
-  p = z->next_out;
-  q = s->read;
-
-  /* compute number of bytes to copy as far as end of window */
-  n = (uint32)((q <= s->write ? s->write : s->end) - q);
-  if (n > z->avail_out)
-    n = z->avail_out;
-  if (n && r == -5)
-    r = 0;
-
-  /* update counters */
-  z->avail_out -= n;
-  z->total_out += n;
-
-  /* update check information */
-  if (s->checkfn != NULL)
-    z->adler = s->check = (*s->checkfn)(s->check,q,n);
-
-  /* copy as far as end of window */
-  thunk_swv_memcpy(p,q,n);
-  p += n;
-  q += n;
-
-  /* see if more to copy at beginning of window */
-  if (q == s->end) {
-    /* wrap pointers */
-    q = s->window;
-    if (s->write == s->end)
-      s->write = s->window;
-
-    /* compute bytes to copy */
-    n = (uint32)(s->write - q);
-    if (n > z->avail_out)
-      n = z->avail_out;
-    if (n && r == -5)
-      r = 0;
-
-    /* update counters */
-    z->avail_out -= n;
-    z->total_out += n;
-
-    /* update check information */
-    if (s->checkfn != NULL)
-      z->adler = s->check = (*s->checkfn)(s->check,q,n);
-
-    /* copy */
-    thunk_swv_memcpy(p,q,n);
-    p += n;
-    q += n;
-  }
-
-  /* update pointers */
-  z->next_out = p;
-  s->read = q;
-  return r;
-}
-
-/* ==== 0x0103278C  (file offset 0x3278C)  inflate_trees_bits ========================================== */
-/* zlib 1.1.4's inflate_trees_bits(c, bb, tb, hp, z) (inftrees.c, Mark Adler): the bit-length code tree
-   of a dynamic block, from the 19 code lengths c: a work area of 19 words from the stream's zalloc
-   (Z_MEM_ERROR, -4, without one), huft_build(c, 19, 19, NULL, NULL, tb, bb, hp, &hn, v), then z->msg
-   "oversubscribed dynamic bit lengths tree" on Z_DATA_ERROR, or "incomplete dynamic bit lengths tree"
-   and Z_DATA_ERROR (-3) when the set is incomplete (Z_BUF_ERROR) or *bb came back 0; the work area
-   freed through zfree. Called by inflate_blocks (mode BTREE). Evidence: 0x0103278c -
-   0x0103284c (`mov r1, #0x13` / `mov r2, #4` / `blx r3`, `bl 0x01030624`, `cmn r0, #3`, `cmn r7, #5` /
-   `ldrne r0, [r6]`, `str r0, [r4, #0x18]`, `ldr r2, [r4, #0x24]!` / `blx r2`). */
-int32 inflate_trees_bits(uint32 *c,uint32 *bb,inflate_huft **tb,inflate_huft *hp,z_stream *z)
-
-{
-  int32 r;
-  uint32 hn = 0;   /* hufts used in space */
-  uint32 *v;       /* work area for huft_build */
-
-  v = (uint32 *)(*z->zalloc)(z->opaque,19,sizeof(uint32));
-  if (v == NULL)
-    return -4;   /* Z_MEM_ERROR */
-  r = huft_build(c,19,19,NULL,NULL,tb,bb,hp,&hn,v);
-  if (r == -3)
-    z->msg = (char *)(STRING_OVERSUBSCRIBED_DYNAMIC_BIT_LENGTHS_TREE_OFFSET + 0x1032814);
-  else if (r == -5 || *bb == 0) {
-    z->msg = (char *)(STRING_INCOMPLETE_DYNAMIC_BIT_LENGTHS_TREE_OFFSET + 0x1032830);
-    r = -3;
-  }
-  (*z->zfree)(z->opaque,v);
-  return r;
-}
-
-/* ==== 0x01032858  (file offset 0x32858)  inflate_trees_dynamic ======================================= */
-/* zlib 1.1.4's inflate_trees_dynamic(nl, nd, c, bl, bd, tl, td, hp, z) (inftrees.c, Mark Adler): the
-   literal / length and distance trees of a dynamic block from the nl + nd code lengths c: a work area
-   of 288 words from zalloc (Z_MEM_ERROR, -4, without one); huft_build of the literal / length tree (257
-   simple codes, cplens / cplext) and, when it succeeded with *bl not 0, of the distance tree (cpdist /
-   cpdext) into the same space; on a failure z->msg is set ("oversubscribed" for Z_DATA_ERROR, else
-   "incomplete" with Z_DATA_ERROR; for the distance tree "empty distance tree with lengths" when *bd is
-   0 and nl is above 257, Z_MEM_ERROR passed on as it is; PKZIP_BUG_WORKAROUND off, as the binary), the
-   work area freed through zfree and the code returned. Called by inflate_blocks (mode
-   DTREE). Evidence: 0x01032858 - 0x010329fc (`mov r1, #0x120` / `mov r2, #4`, the two `bl 0x01030624`,
-   the `cmn #3` / `cmn #5` / `cmn #4` tests, `cmp r6, #0x100` / `cmphi r6, #0x101`). */
-int32 inflate_trees_dynamic(uint32 nl,uint32 nd,uint32 *c,uint32 *bl,uint32 *bd,inflate_huft **tl,
-                            inflate_huft **td,inflate_huft *hp,z_stream *z)
-
-{
-  int32 r;
-  uint32 hn = 0;   /* hufts used in space */
-  uint32 *v;       /* work area for huft_build */
-
-  /* allocate work area */
-  v = (uint32 *)(*z->zalloc)(z->opaque,288,sizeof(uint32));
-  if (v == NULL)
-    return -4;   /* Z_MEM_ERROR */
-
-  /* build literal/length tree */
-  r = huft_build(c,nl,257,(const uint32 *)(DATA_AT_010411F4_OFFSET + 0x10328c4),
-                 (const uint32 *)(DATA_AT_01041270_OFFSET + 0x10328bc),tl,bl,hp,&hn,v);
-  if (r != 0 || *bl == 0) {
-    if (r == -3)
-      z->msg = (char *)(STRING_OVERSUBSCRIBED_LITERAL_SLASH_LENGTH_TREE_OFFSET + 0x1032900);
-    else if (r != -4) {
-      z->msg = (char *)(STRING_INCOMPLETE_LITERAL_SLASH_LENGTH_TREE_OFFSET + 0x1032918);
-      r = -3;
-    }
-    (*z->zfree)(z->opaque,v);
-    return r;
-  }
-
-  /* build distance tree */
-  r = huft_build(c + nl,nd,0,(const uint32 *)(DATA_AT_010412EC_OFFSET + 0x1032964),
-                 (const uint32 *)(DATA_AT_01041364_OFFSET + 0x1032950),td,bd,hp,&hn,v);
-  if (r != 0 || (*bd == 0 && nl > 257)) {
-    if (r == -3)
-      z->msg = (char *)(STRING_OVERSUBSCRIBED_DISTANCE_TREE_OFFSET + 0x10329a0);
-    else if (r == -5) {
-      z->msg = (char *)(STRING_INCOMPLETE_DISTANCE_TREE_OFFSET + 0x10329b4);
-      r = -3;
-    }
-    else if (r != -4) {
-      z->msg = (char *)(STRING_EMPTY_DISTANCE_TREE_WITH_LENGTHS_OFFSET + 0x10329c8);
-      r = -3;
-    }
-    (*z->zfree)(z->opaque,v);
-    return r;
-  }
-
-  /* done */
-  (*z->zfree)(z->opaque,v);
-  return 0;
-}
-
-/* ==== 0x01032A28  (file offset 0x32A28)  inflate_trees_fixed ========================================= */
-/* zlib 1.1.4's inflate_trees_fixed(bl, bd, tl, td, z) (inftrees.c, Mark Adler; BUILDFIXED off, so the
-   tables are inffixed.h's): *bl = fixed_bl 9, *bd = fixed_bd 5, *tl = fixed_tl (0x010413DC, 512
-   entries), *td = fixed_td (0x010423DC, 32 entries); returns Z_OK. z is not read (zlib's own code does
-   not use it either without BUILDFIXED). Called by inflate_blocks (a fixed block).
-   Evidence: 0x01032a28 - 0x01032a54 (`mov ip, #9` / `mov r0, #5`, the two `add ..., pc, ...` / `str`,
-   `mov r0, #0`); the tables match inffixed.h. */
-int32 inflate_trees_fixed(uint32 *bl,uint32 *bd,inflate_huft **tl,inflate_huft **td,z_stream *z)
-
-{
-  *bl = 9;   /* fixed_bl */
-  *bd = 5;   /* fixed_bd */
-  *tl = (inflate_huft *)(DATA_AT_010413DC_OFFSET + 0x1032a44);   /* fixed_tl */
-  *td = (inflate_huft *)(DATA_AT_010423DC_OFFSET + 0x1032a50);   /* fixed_td */
-  return 0;
-}
-
 /* ==== 0x01032A60  (file offset 0x32A60)  swv_Create_KeyframeSequence ================================= */
 /* Constructor for class 12 (KeyframeSequence): ISwerve_CreateObject(po, 12, ppObj) lands here with ppObj
    in r0. Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
@@ -41558,13 +39921,13 @@ void swv_InitVtbl_KeyframeSequence(void **pVtbl)
                        (swvKeyframeSequence_GetRepeatMode), the others the constructor and the
                        setters (kh_types.h SwerveKeyframeSequenceVtbl). */
   swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
-  pVtbl[0x12] = (void *)(ADDRESS_OF_swvKeyframeSequence_Init_OFFSET + 0x1032b08);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_swvKeyframeSequence_GetDuration_OFFSET + 0x1032b14);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_swvKeyframeSequence_SetDuration_OFFSET + 0x1032b20);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_swvKeyframeSequence_GetRepeatMode_OFFSET + 0x1032b2c);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_swvKeyframeSequence_SetRepeatMode_OFFSET + 0x1032b38);
-  pVtbl[0x17] = (void *)(ADDRESS_OF_swvKeyframeSequence_SetKeyframe_OFFSET + 0x1032b44);
-  pVtbl[0x18] = (void *)(ADDRESS_OF_swvKeyframeSequence_SetValidRange_OFFSET + 0x1032b50);
+  pVtbl[0x12] = (void *)(uint32)swvKeyframeSequence_Init;
+  pVtbl[0x13] = (void *)(uint32)swvKeyframeSequence_GetDuration;
+  pVtbl[0x14] = (void *)(uint32)swvKeyframeSequence_SetDuration;
+  pVtbl[0x15] = (void *)(uint32)swvKeyframeSequence_GetRepeatMode;
+  pVtbl[0x16] = (void *)(uint32)swvKeyframeSequence_SetRepeatMode;
+  pVtbl[0x17] = (void *)(uint32)swvKeyframeSequence_SetKeyframe;
+  pVtbl[0x18] = (void *)(uint32)swvKeyframeSequence_SetValidRange;
   return;
 }
 
@@ -41907,20 +40270,20 @@ void swv_InitVtbl_Light(void **pVtbl)
                        get constant / linear / quadratic and set (swvLight_GetConstantAttenuation ..
                        swvLight_SetAttenuation). */
   swv_InitVtbl_Node(pVtbl);   /* Ghidra had dropped pVtbl */
-  pVtbl[0x2b] = (void *)(ADDRESS_OF_swvLight_GetMode_OFFSET + 0x1032f34);
-  pVtbl[0x2c] = (void *)(ADDRESS_OF_swvLight_SetMode_OFFSET + 0x1032f40);
-  pVtbl[0x2d] = (void *)(ADDRESS_OF_swvLight_GetColor_OFFSET + 0x1032f4c);
-  pVtbl[0x2e] = (void *)(ADDRESS_OF_swvLight_SetColor_OFFSET + 0x1032f58);
-  pVtbl[0x2f] = (void *)(ADDRESS_OF_swvLight_GetIntensity_OFFSET + 0x1032f64);
-  pVtbl[0x30] = (void *)(ADDRESS_OF_swvLight_SetIntensity_OFFSET + 0x1032f70);
-  pVtbl[0x31] = (void *)(ADDRESS_OF_swvLight_GetSpotAngle_OFFSET + 0x1032f7c);
-  pVtbl[0x32] = (void *)(ADDRESS_OF_swvLight_SetSpotAngle_OFFSET + 0x1032f88);
-  pVtbl[0x33] = (void *)(ADDRESS_OF_swvLight_GetSpotExponent_OFFSET + 0x1032f94);
-  pVtbl[0x34] = (void *)(ADDRESS_OF_swvLight_SetSpotExponent_OFFSET + 0x1032fa0);
-  pVtbl[0x35] = (void *)(ADDRESS_OF_swvLight_GetConstantAttenuation_OFFSET + 0x1032fac);
-  pVtbl[0x36] = (void *)(ADDRESS_OF_swvLight_GetLinearAttenuation_OFFSET + 0x1032fb8);
-  pVtbl[0x37] = (void *)(ADDRESS_OF_swvLight_GetQuadraticAttenuation_OFFSET + 0x1032fc4);
-  pVtbl[0x38] = (void *)(ADDRESS_OF_swvLight_SetAttenuation_OFFSET + 0x1032fd0);
+  pVtbl[0x2b] = (void *)(uint32)swvLight_GetMode;
+  pVtbl[0x2c] = (void *)(uint32)swvLight_SetMode;
+  pVtbl[0x2d] = (void *)(uint32)swvLight_GetColor;
+  pVtbl[0x2e] = (void *)(uint32)swvLight_SetColor;
+  pVtbl[0x2f] = (void *)(uint32)swvLight_GetIntensity;
+  pVtbl[0x30] = (void *)(uint32)swvLight_SetIntensity;
+  pVtbl[0x31] = (void *)(uint32)swvLight_GetSpotAngle;
+  pVtbl[0x32] = (void *)(uint32)swvLight_SetSpotAngle;
+  pVtbl[0x33] = (void *)(uint32)swvLight_GetSpotExponent;
+  pVtbl[0x34] = (void *)(uint32)swvLight_SetSpotExponent;
+  pVtbl[0x35] = (void *)(uint32)swvLight_GetConstantAttenuation;
+  pVtbl[0x36] = (void *)(uint32)swvLight_GetLinearAttenuation;
+  pVtbl[0x37] = (void *)(uint32)swvLight_GetQuadraticAttenuation;
+  pVtbl[0x38] = (void *)(uint32)swvLight_SetAttenuation;
   return;
 }
 
@@ -42374,10 +40737,10 @@ void swv_InitVtbl_Loader(void **pVtbl)
                        (0x1c bytes = 7 slots incl. the 3 shared ones). Called once by swv_WrapObject
                        for internal object type 28 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names: kh_types.h SwerveLoaderVtbl. */
-  pVtbl[3] = (void *)(ADDRESS_OF_swvLoader_LoadBuffer_OFFSET + 0x1033770);
-  pVtbl[4] = (void *)(ADDRESS_OF_swvLoader_Load_OFFSET + 0x103377c);
-  pVtbl[5] = (void *)(ADDRESS_OF_swvLoader_GetObjectCount_OFFSET + 0x1033788);
-  pVtbl[6] = (void *)(ADDRESS_OF_swvLoader_GetObject_OFFSET + 0x1033794);
+  pVtbl[3] = (void *)(uint32)swvLoader_LoadBuffer;
+  pVtbl[4] = (void *)(uint32)swvLoader_Load;
+  pVtbl[5] = (void *)(uint32)swvLoader_GetObjectCount;
+  pVtbl[6] = (void *)(uint32)swvLoader_GetObject;
   return;
 }
 
@@ -42641,12 +41004,12 @@ void swv_InitVtbl_Material(void **pVtbl)
                        swv_WrapObject for internal object type 13 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names: kh_types.h SwerveMaterialVtbl. */
   swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
-  pVtbl[0x12] = (void *)(ADDRESS_OF_swvMaterial_GetShininess_OFFSET + 0x1033adc);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_swvMaterial_SetShininess_OFFSET + 0x1033ae8);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_swvMaterial_IsVertexColorTrackingEnabled_OFFSET + 0x1033af4);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_swvMaterial_SetVertexColorTrackingEnable_OFFSET + 0x1033b00);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_swvMaterial_GetColor_OFFSET + 0x1033b0c);
-  pVtbl[0x17] = (void *)(ADDRESS_OF_swvMaterial_SetColor_OFFSET + 0x1033b18);
+  pVtbl[0x12] = (void *)(uint32)swvMaterial_GetShininess;
+  pVtbl[0x13] = (void *)(uint32)swvMaterial_SetShininess;
+  pVtbl[0x14] = (void *)(uint32)swvMaterial_IsVertexColorTrackingEnabled;
+  pVtbl[0x15] = (void *)(uint32)swvMaterial_SetVertexColorTrackingEnable;
+  pVtbl[0x16] = (void *)(uint32)swvMaterial_GetColor;
+  pVtbl[0x17] = (void *)(uint32)swvMaterial_SetColor;
   return;
 }
 
@@ -42902,13 +41265,13 @@ void swv_InitVtbl_Mesh(void **pVtbl)
                        swv_WrapObject for internal object type 14 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names: kh_types.h SwerveMeshVtbl. */
   swv_InitVtbl_Node(pVtbl);   /* Ghidra had dropped pVtbl */
-  pVtbl[0x2b] = (void *)(ADDRESS_OF_swvMesh_Init_OFFSET + 0x1033e5c);
-  pVtbl[0x2c] = (void *)(ADDRESS_OF_swvMesh_InitSingle_OFFSET + 0x1033e68);
-  pVtbl[0x2d] = (void *)(ADDRESS_OF_swvMesh_GetSubmeshCount_OFFSET + 0x1033e74);
-  pVtbl[0x2e] = (void *)(ADDRESS_OF_swvMesh_GetVertexBuffer_OFFSET + 0x1033e80);
-  pVtbl[0x2f] = (void *)(ADDRESS_OF_swvMesh_GetIndexBuffer_OFFSET + 0x1033e8c);
-  pVtbl[0x30] = (void *)(ADDRESS_OF_swvMesh_GetAppearance_OFFSET + 0x1033e98);
-  pVtbl[0x31] = (void *)(ADDRESS_OF_swvMesh_SetAppearance_OFFSET + 0x1033ea4);
+  pVtbl[0x2b] = (void *)(uint32)swvMesh_Init;
+  pVtbl[0x2c] = (void *)(uint32)swvMesh_InitSingle;
+  pVtbl[0x2d] = (void *)(uint32)swvMesh_GetSubmeshCount;
+  pVtbl[0x2e] = (void *)(uint32)swvMesh_GetVertexBuffer;
+  pVtbl[0x2f] = (void *)(uint32)swvMesh_GetIndexBuffer;
+  pVtbl[0x30] = (void *)(uint32)swvMesh_GetAppearance;
+  pVtbl[0x31] = (void *)(uint32)swvMesh_SetAppearance;
   return;
 }
 
@@ -42957,7 +41320,7 @@ int32 swvMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 submeshC
     indexArray = (uint8 *)swv_New_2(0x10);
     if (indexArray != NULL) {
       swvArray_Construct(indexArray);
-      *(uint32 *)indexArray = DATA_AT_0100255C_OFFSET_3 + 0x1033f44;
+      *(uint32 *)indexArray = (uint32)VTABLE_0100255C;
     }
     if (indexArray != NULL)
       swvCleanupStack_Push(swv_CleanupStack(),(int32)indexArray);
@@ -42976,7 +41339,7 @@ int32 swvMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 submeshC
     appearanceArray = (uint8 *)swv_New_2(0x10);
     if (appearanceArray != NULL) {
       swvArray_Construct(appearanceArray);
-      *(uint32 *)appearanceArray = DATA_AT_0100252C_OFFSET_3 + 0x1033fd0;
+      *(uint32 *)appearanceArray = (uint32)VTABLE_0100252C;
     }
     if (appearanceArray != NULL)
       swvCleanupStack_Push(swv_CleanupStack(),(int32)appearanceArray);
@@ -43227,12 +41590,12 @@ void swv_InitVtbl_MorphingMesh(void **pVtbl)
                        swv_WrapObject for internal object type 15 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names: kh_types.h SwerveMorphingMeshVtbl. */
   swv_InitVtbl_Mesh(pVtbl);
-  pVtbl[0x32] = (void *)(ADDRESS_OF_swvMorphingMesh_Init_OFFSET + 0x103439c);
-  pVtbl[0x33] = (void *)(ADDRESS_OF_swvMorphingMesh_InitSingle_OFFSET + 0x10343a8);
-  pVtbl[0x34] = (void *)(ADDRESS_OF_swvMorphingMesh_GetMorphTargetCount_OFFSET + 0x10343b4);
-  pVtbl[0x35] = (void *)(ADDRESS_OF_swvMorphingMesh_GetMorphTarget_OFFSET + 0x10343c0);
-  pVtbl[0x36] = (void *)(ADDRESS_OF_swvMorphingMesh_GetWeights_OFFSET + 0x10343cc);
-  pVtbl[0x37] = (void *)(ADDRESS_OF_swvMorphingMesh_SetWeights_OFFSET + 0x10343d8);
+  pVtbl[0x32] = (void *)(uint32)swvMorphingMesh_Init;
+  pVtbl[0x33] = (void *)(uint32)swvMorphingMesh_InitSingle;
+  pVtbl[0x34] = (void *)(uint32)swvMorphingMesh_GetMorphTargetCount;
+  pVtbl[0x35] = (void *)(uint32)swvMorphingMesh_GetMorphTarget;
+  pVtbl[0x36] = (void *)(uint32)swvMorphingMesh_GetWeights;
+  pVtbl[0x37] = (void *)(uint32)swvMorphingMesh_SetWeights;
   return;
 }
 
@@ -43284,7 +41647,7 @@ int32 swvMorphingMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 
     targetArray = (uint8 *)swv_New_2(0x10);
     if (targetArray != NULL) {
       swvArray_Construct(targetArray);
-      *(uint32 *)targetArray = DATA_AT_01002584_OFFSET_2 + 0x103447c;
+      *(uint32 *)targetArray = (uint32)VTABLE_01002584;
     }
     if (targetArray != NULL)
       swvCleanupStack_Push(swv_CleanupStack(),(int32)targetArray);
@@ -43303,7 +41666,7 @@ int32 swvMorphingMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 
     indexArray = (uint8 *)swv_New_2(0x10);
     if (indexArray != NULL) {
       swvArray_Construct(indexArray);
-      *(uint32 *)indexArray = DATA_AT_0100255C_OFFSET_4 + 0x1034514;
+      *(uint32 *)indexArray = (uint32)VTABLE_0100255C;
     }
     if (indexArray != NULL)
       swvCleanupStack_Push(swv_CleanupStack(),(int32)indexArray);
@@ -43322,7 +41685,7 @@ int32 swvMorphingMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 
     appearanceArray = (uint8 *)swv_New_2(0x10);
     if (appearanceArray != NULL) {
       swvArray_Construct(appearanceArray);
-      *(uint32 *)appearanceArray = DATA_AT_0100252C_OFFSET_4 + 0x10345a0;
+      *(uint32 *)appearanceArray = (uint32)VTABLE_0100252C;
     }
     if (appearanceArray != NULL)
       swvCleanupStack_Push(swv_CleanupStack(),(int32)appearanceArray);
@@ -43407,7 +41770,7 @@ int32 swvMorphingMesh_InitSingle(ISwerveObject *po,ISwerveObject *vertexBuffer,u
     targetArray = (uint8 *)swv_New_2(0x10);
     if (targetArray != NULL) {
       swvArray_Construct(targetArray);
-      *(uint32 *)targetArray = DATA_AT_01002584_OFFSET_3 + 0x1034740;
+      *(uint32 *)targetArray = (uint32)VTABLE_01002584;
     }
     if (targetArray != NULL)
       swvCleanupStack_Push(swv_CleanupStack(),(int32)targetArray);
@@ -43632,18 +41995,18 @@ void swv_InitVtbl_Node(void **pVtbl)
 
 {
   swv_InitVtbl_Transformable(pVtbl);
-  pVtbl[0x1f] = (void *)(ADDRESS_OF_swvNode_GetParent_OFFSET + 0x1034a84);
-  pVtbl[0x20] = (void *)(ADDRESS_OF_swvNode_GetAlphaFactor_OFFSET + 0x1034a90);
-  pVtbl[0x21] = (void *)(ADDRESS_OF_swvNode_SetAlphaFactor_OFFSET + 0x1034a9c);
-  pVtbl[0x22] = (void *)(ADDRESS_OF_swvNode_IsRenderingEnabled_OFFSET + 0x1034aa8);
-  pVtbl[0x23] = (void *)(ADDRESS_OF_swvNode_SetRenderingEnable_OFFSET + 0x1034ab4);
-  pVtbl[0x24] = (void *)(ADDRESS_OF_swvNode_IsPickingEnabled_OFFSET + 0x1034ac0);
-  pVtbl[0x25] = (void *)(ADDRESS_OF_swvNode_SetPickingEnable_OFFSET + 0x1034acc);
-  pVtbl[0x26] = (void *)(ADDRESS_OF_swvNode_GetScope_OFFSET + 0x1034ad8);
-  pVtbl[0x27] = (void *)(ADDRESS_OF_swvNode_SetScope_OFFSET + 0x1034ae4);
-  pVtbl[0x28] = (void *)(ADDRESS_OF_swvNode_GetTransformTo_OFFSET + 0x1034af0);
-  pVtbl[0x29] = (void *)(ADDRESS_OF_swvNode_SetAlignment_OFFSET + 0x1034afc);
-  pVtbl[0x2a] = (void *)(ADDRESS_OF_swvNode_Align_OFFSET + 0x1034b08);
+  pVtbl[0x1f] = (void *)(uint32)swvNode_GetParent;
+  pVtbl[0x20] = (void *)(uint32)swvNode_GetAlphaFactor;
+  pVtbl[0x21] = (void *)(uint32)swvNode_SetAlphaFactor;
+  pVtbl[0x22] = (void *)(uint32)swvNode_IsRenderingEnabled;
+  pVtbl[0x23] = (void *)(uint32)swvNode_SetRenderingEnable;
+  pVtbl[0x24] = (void *)(uint32)swvNode_IsPickingEnabled;
+  pVtbl[0x25] = (void *)(uint32)swvNode_SetPickingEnable;
+  pVtbl[0x26] = (void *)(uint32)swvNode_GetScope;
+  pVtbl[0x27] = (void *)(uint32)swvNode_SetScope;
+  pVtbl[0x28] = (void *)(uint32)swvNode_GetTransformTo;
+  pVtbl[0x29] = (void *)(uint32)swvNode_SetAlignment;
+  pVtbl[0x2a] = (void *)(uint32)swvNode_Align;
 }
 
 /* ==== 0x01034B3C  (file offset 0x34B3C)  swvNode_IsPickingEnabled ==================================== */
@@ -44032,11 +42395,11 @@ int32 swvObject3D_GetReferences(ISwerveObject *po,uint32 max,ISwerveObject **ref
       object -= 4;
     array = (int32 *)swv_New_2(0x10);
     if (array != NULL) {
-      array[0] = DATA_AT_0100203C_OFFSET_40 + 0x1034ffc;
-      array[0] = DATA_AT_01001EAC_OFFSET_11 + 0x1035008;
+      array[0] = (uint32)VTABLE_0100203C;
+      array[0] = (uint32)VTABLE_01001EAC;
       array[1] = 0;
       array[2] = 0;
-      array[0] = WORD_HEXADECIMAL_FFFCD4EC + 0x1035018;
+      array[0] = (uint32)VTABLE_01002504;
       array[3] = 0;
       swvCleanupStack_Push(swv_CleanupStack(),(int32)array);
     }
@@ -44141,21 +42504,21 @@ int32 swvObject3D_GetUserParameterAt(ISwerveObject *po,int32 index,int32 size,ui
 void swv_InitVtbl_Object3D(void **pVtbl)
 
 {
-  pVtbl[3] = (void *)(ADDRESS_OF_swvObject3D_GetUserId_OFFSET + 0x1035188);
-  pVtbl[4] = (void *)(ADDRESS_OF_swvObject3D_SetUserId_OFFSET + 0x1035194);
-  pVtbl[5] = (void *)(ADDRESS_OF_swvObject3D_GetAnimationTrackCount_OFFSET + 0x10351a0);
-  pVtbl[6] = (void *)(ADDRESS_OF_swvObject3D_GetAnimationTrack_OFFSET + 0x10351ac);
-  pVtbl[7] = (void *)(ADDRESS_OF_swvObject3D_AddAnimationTrack_OFFSET + 0x10351b8);
-  pVtbl[8] = (void *)(ADDRESS_OF_swvObject3D_RemoveAnimationTrack_OFFSET + 0x10351c4);
-  pVtbl[9] = (void *)(ADDRESS_OF_swvObject3D_Animate_OFFSET + 0x10351d0);
-  pVtbl[10] = (void *)(ADDRESS_OF_swvObject3D_Find_OFFSET + 0x10351dc);
-  pVtbl[11] = (void *)(ADDRESS_OF_swvObject3D_GetReferences_OFFSET + 0x10351e8);
-  pVtbl[12] = (void *)(ADDRESS_OF_swvObject3D_GetUserParameter_OFFSET + 0x10351f4);
-  pVtbl[13] = (void *)(ADDRESS_OF_swvObject3D_SetUserParameter_OFFSET + 0x1035200);
-  pVtbl[14] = (void *)(ADDRESS_OF_swvObject3D_ClearUserParameters_OFFSET + 0x103520c);
-  pVtbl[15] = (void *)(ADDRESS_OF_swvObject3D_GetUserParameterId_OFFSET + 0x1035218);
-  pVtbl[16] = (void *)(ADDRESS_OF_swvObject3D_GetUserParameterAt_OFFSET + 0x1035224);
-  pVtbl[17] = (void *)(ADDRESS_OF_swvObject3D_Duplicate_OFFSET + 0x1035230);
+  pVtbl[3] = (void *)(uint32)swvObject3D_GetUserId;
+  pVtbl[4] = (void *)(uint32)swvObject3D_SetUserId;
+  pVtbl[5] = (void *)(uint32)swvObject3D_GetAnimationTrackCount;
+  pVtbl[6] = (void *)(uint32)swvObject3D_GetAnimationTrack;
+  pVtbl[7] = (void *)(uint32)swvObject3D_AddAnimationTrack;
+  pVtbl[8] = (void *)(uint32)swvObject3D_RemoveAnimationTrack;
+  pVtbl[9] = (void *)(uint32)swvObject3D_Animate;
+  pVtbl[10] = (void *)(uint32)swvObject3D_Find;
+  pVtbl[11] = (void *)(uint32)swvObject3D_GetReferences;
+  pVtbl[12] = (void *)(uint32)swvObject3D_GetUserParameter;
+  pVtbl[13] = (void *)(uint32)swvObject3D_SetUserParameter;
+  pVtbl[14] = (void *)(uint32)swvObject3D_ClearUserParameters;
+  pVtbl[15] = (void *)(uint32)swvObject3D_GetUserParameterId;
+  pVtbl[16] = (void *)(uint32)swvObject3D_GetUserParameterAt;
+  pVtbl[17] = (void *)(uint32)swvObject3D_Duplicate;
 }
 
 /* ==== 0x01035270  (file offset 0x35270)  swvObject3D_RemoveAnimationTrack ============================ */
@@ -44276,2277 +42639,6 @@ uint16 *swvRenderer_DepthBuffer(const uint8 *renderer)
   return buffer;
 }
 
-/* ==== 0x010353B4  (file offset 0x353B4)  png_calculate_crc =========================================== */
-/* A routine Ghidra has no function for (ghidra_scripts/CreateHandWrittenFunctions.java creates it; it
-   follows swvRenderer_DepthBuffer), reached only by png_crc_read's tail jump; written from its
-   disassembly. libpng 1.2.0's png_calculate_crc(png_ptr, ptr, length) (png.c): the CRC is skipped for
-   an ancillary chunk (bit 0x20 of chunk_name[0], +0x150) when the flags (+0xa0) have both
-   PNG_FLAG_CRC_ANCILLARY_USE 0x100 and PNG_FLAG_CRC_ANCILLARY_NOWARN 0x200, and for a critical one when
-   they have PNG_FLAG_CRC_CRITICAL_IGNORE 0x800; else the png_struct's crc (+0x144) = crc32(crc, ptr,
-   length). Evidence: 0x010353b4 - 0x01035400 (`ldrb r3, [r4, #0x150]` / `tst r3, #0x20`, `ldr r3, [r4,
-   #0xa0]`, `mov ip, #0x300` / `bics r3, ip, r3`, `tst r3, #0x800`, `ldr r0, [r4, #0x144]` / `bl
-   0x0102e860` / `str r0, [r4, #0x144]`). */
-void png_calculate_crc(uint8 *png_ptr,const uint8 *ptr,uint32 length)
-
-{
-  int32 need_crc = 1;
-  uint32 flags = *(const uint32 *)(png_ptr + 0xa0);
-
-  if ((png_ptr[0x150] & 0x20) != 0) {   /* ancillary */
-    if ((flags & 0x300) == 0x300)
-      need_crc = 0;
-  }
-  else if ((flags & 0x800) != 0)        /* critical */
-    need_crc = 0;
-  if (need_crc != 0)
-    *(uint32 *)(png_ptr + 0x144) = crc32(*(const uint32 *)(png_ptr + 0x144),ptr,length);
-}
-
-/* ==== 0x01035404  (file offset 0x35404)  png_check_chunk_name ======================================== */
-/* libpng 1.2.0's png_check_chunk_name(png_ptr, chunk_name) (pngrutil.c): png_chunk_error(png_ptr,
-   "invalid chunk type") (the string at 0x010410D0) unless the four bytes are letters, the source's
-   isnonalpha(c) being c < 41 || c > 122 || (c > 90 && c < 97); the error is the binary's tail jump
-   (Ghidra had pasted png_chunk_error's body). Called by png_handle_unknown. Evidence: 0x01035404 -
-   0x01035480 (`cmp r2, #0x29` / `blo`, `cmp r2, #0x7a` / `bhi`, `sub r2, r2, #0x5b` / `cmp r2, #6`,
-   four times, `bxhs lr`, `add r1, pc, r1` / `b png_chunk_error`). */
-void png_check_chunk_name(uint8 *png_ptr,const uint8 *chunk_name)
-
-{
-  /* isnonalpha(c) on each of the four bytes */
-  if (chunk_name[0] < 41 || chunk_name[0] > 122 || (chunk_name[0] > 90 && chunk_name[0] < 97) ||
-      chunk_name[1] < 41 || chunk_name[1] > 122 || (chunk_name[1] > 90 && chunk_name[1] < 97) ||
-      chunk_name[2] < 41 || chunk_name[2] > 122 || (chunk_name[2] > 90 && chunk_name[2] < 97) ||
-      chunk_name[3] < 41 || chunk_name[3] > 122 || (chunk_name[3] > 90 && chunk_name[3] < 97))
-    /* a tail jump (b) to png_chunk_error */
-    png_chunk_error(png_ptr,(const char *)(STRING_INVALID_CHUNK_TYPE_OFFSET + 0x1035484));
-}
-
-/* ==== 0x01035488  (file offset 0x35488)  png_chunk_error ============================================= */
-/* libpng 1.2.0's png_chunk_error(png_ptr, message) (pngerror.c): formats the current chunk name and the
-   message into an 82-byte buffer (png_format_buffer) and raises it with png_error. Evidence: 0x01035488
-   - 0x010354b0 (`sub sp, sp, #0x54`, `bl png_format_buffer`, `bl png_error`). */
-void png_chunk_error(uint8 *png_ptr,const char *message)
-
-{
-  char msg[18 + 64];
-
-  png_format_buffer(png_ptr,msg,message);
-  png_error(png_ptr,msg);
-}
-
-/* ==== 0x010354B4  (file offset 0x354B4)  png_chunk_warning =========================================== */
-/* libpng 1.2.0's png_chunk_warning(png_ptr, message) (pngerror.c): formats the current chunk name and
-   the message into an 82-byte buffer (png_format_buffer) and passes it to png_warning. Evidence:
-   0x010354b4 - 0x010354dc (`sub sp, sp, #0x54`, `bl png_format_buffer`, `bl png_warning`). */
-void png_chunk_warning(uint8 *png_ptr,const char *message)
-
-{
-  char msg[18 + 64];
-
-  png_format_buffer(png_ptr,msg,message);
-  png_warning(png_ptr,msg);
-}
-
-/* ==== 0x010354E0  (file offset 0x354E0)  png_combine_row ============================================= */
-/* libpng 1.2.0's png_combine_row(png_ptr, row, mask) (pngrutil.c, built without
-   PNG_READ_PACKSWAP_SUPPORTED, so the shifts always run from the high bits): with mask 0xff the whole row,
-   png_memcpy(row, png_ptr->row_buf + 1, (png_ptr->width * png_ptr->row_info.pixel_depth + 7) >> 3) (width
-   at +0xfc, row_buf at +0x120, pixel_depth at +0x13f), a tail jump to thunk_swv_memcpy; otherwise the
-   pixels the interlace mask selects (one bit a pixel, from 0x80, repeating every 8), by pixel depth: 1, 2
-   and 4 bits merged into the row's bytes (the keep masks 0x7f7f, 0x3f3f and 0x0f0f shifted), other depths
-   copied whole (thunk_swv_memcpy, pixel_depth >> 3 bytes a pixel). No result: Ghidra's byte * was r0 as
-   the loops leave it. Evidence: 0x010354e0 - 0x010356f8 (`cmp r4, #0xff`, `muleq r3, r2, r9` / `addeq r2,
-   r3, #0x7` / `moveq r2, r2, lsr #0x3` / `beq 0x01039dec`, `cmp r2, #0x1` / `#0x2` / `#0x4`, `eor r6, r1,
-   r10, lsr #0x11` 0x7f7f, `ldr r6, [0x1035700]` 0x3f3f, `ldr r6, [0x10356fc]` 0x0f0f, `tst r1, r4`, `rsb
-   r8, r0, #0x7` / `and r7, r7, r6, lsr r8` / `orr r5, r7, r5, lsl r0`, `movne r1, r1, asr #0x1`, `cmp r12,
-   r9` / `bcc`, `movne r7, r2, lsr #0x3`, `tst r8, r4` / `blne 0x01039dec`, `movne r8, r8, lsr #0x1`). */
-void png_combine_row(uint8 *png_ptr,uint8 *row,int32 mask)
-
-{
-  uint8 *sp = *(uint8 **)(png_ptr + 0x120) + 1;
-  uint8 *dp = row;
-  uint32 row_width = *(uint32 *)(png_ptr + 0xfc);
-  uint32 pixel_depth = *(png_ptr + 0x13f);
-  uint32 pixel_bytes;
-  uint32 i;
-  int32 m = 0x80;
-  int32 shift;
-
-  if (mask == 0xff)
-    thunk_swv_memcpy((undefined4)row,(undefined4)sp,(row_width * pixel_depth + 7) >> 3);
-  else if (pixel_depth == 1) {
-    shift = 7;
-    for (i = 0; i < row_width; i++) {
-      if ((m & mask) != 0)
-        *dp = (uint8)((*dp & 0x7f7f >> (7 - shift)) | ((*sp >> shift & 1) << shift));
-      if (shift == 0) {
-        shift = 7;
-        sp++;
-        dp++;
-      }
-      else
-        shift -= 1;
-      if (m == 1)
-        m = 0x80;
-      else
-        m >>= 1;
-    }
-  }
-  else if (pixel_depth == 2) {
-    shift = 6;
-    for (i = 0; i < row_width; i++) {
-      if ((m & mask) != 0)
-        *dp = (uint8)((*dp & INTEGER_16191 >> (6 - shift)) | ((*sp >> shift & 3) << shift));
-      if (shift == 0) {
-        shift = 6;
-        sp++;
-        dp++;
-      }
-      else
-        shift -= 2;
-      if (m == 1)
-        m = 0x80;
-      else
-        m >>= 1;
-    }
-  }
-  else if (pixel_depth == 4) {
-    shift = 4;
-    for (i = 0; i < row_width; i++) {
-      if ((m & mask) != 0)
-        *dp = (uint8)((*dp & INTEGER_3855 >> (4 - shift)) | ((*sp >> shift & 0xf) << shift));
-      if (shift == 0) {
-        shift = 4;
-        sp++;
-        dp++;
-      }
-      else
-        shift -= 4;
-      if (m == 1)
-        m = 0x80;
-      else
-        m >>= 1;
-    }
-  }
-  else {
-    pixel_bytes = pixel_depth >> 3;
-    for (i = 0; i < row_width; i++) {
-      if ((m & mask) != 0)
-        thunk_swv_memcpy((undefined4)dp,(undefined4)sp,pixel_bytes);
-      if (m == 1)
-        m = 0x80;
-      else
-        m >>= 1;
-      sp += pixel_bytes;
-      dp += pixel_bytes;
-    }
-  }
-}
-
-/* ==== 0x01035704  (file offset 0x35704)  png_crc_error =============================================== */
-/* libpng 1.2.0's png_crc_error(png_ptr) (pngrutil.c): reads the chunk's 4-byte CRC (png_read_data) and
-   returns 1 when it differs from the running crc (+0x144), unless the check is off: for an ancillary
-   chunk (bit 0x20 of chunk_name[0], +0x150) when flags (+0xa0) has both PNG_FLAG_CRC_ANCILLARY_USE
-   (0x100) and _NOWARN (0x200), for a critical one with PNG_FLAG_CRC_CRITICAL_IGNORE (0x800). Ghidra's
-   three extra arguments were phantoms. Called by png_crc_finish and png_handle_PLTE. Evidence:
-   0x01035704 - 0x01035770 (`ldrb [r0, #0x150]` / `tst #0x20`, `bics r0, #0x300, r0`, `tst #0x800`, `mov
-   r2, #4` / `bl png_read_data`, `bl png_get_uint_32` / `ldr [r4, #0x144]` / `cmp`). */
-int32 png_crc_error(uint8 *png_ptr)
-
-{
-  uint8 crc_bytes[4];
-  int32 need_crc = 1;
-
-  if ((png_ptr[0x150] & 0x20) != 0) {   /* ancillary */
-    /* PNG_FLAG_CRC_ANCILLARY_MASK == PNG_FLAG_CRC_ANCILLARY_USE | PNG_FLAG_CRC_ANCILLARY_NOWARN */
-    if ((*(uint32 *)(png_ptr + 0xa0) & 0x300) == 0x300)
-      need_crc = 0;
-  }
-  else if ((*(uint32 *)(png_ptr + 0xa0) & 0x800) != 0)   /* critical, PNG_FLAG_CRC_CRITICAL_IGNORE */
-    need_crc = 0;
-
-  png_read_data(png_ptr,crc_bytes,4);
-  if (need_crc)
-    return png_get_uint_32(crc_bytes) != *(uint32 *)(png_ptr + 0x144);
-  return 0;
-}
-
-/* ==== 0x01035774  (file offset 0x35774)  png_crc_finish ============================================== */
-/* libpng 1.2.0's png_crc_finish(png_ptr, skip) (pngrutil.c): reads the skip bytes left in the chunk
-   through png_crc_read into zbuf (+0xe0), zbuf_size (+0xe4) at a time, then checks the CRC
-   (png_crc_error): on a mismatch png_chunk_warning("CRC error") for an ancillary chunk without
-   PNG_FLAG_CRC_ANCILLARY_NOWARN (0x200) or a critical one with PNG_FLAG_CRC_CRITICAL_USE (0x400), else
-   png_chunk_error, and returns 1; else 0. Called by the chunk handlers (png_handle_IEND and
-   png_handle_unknown by tail jumps), png_read_end and png_read_info. Evidence: 0x01035774 - 0x0103580c
-   (`ldr r6, [r0, #0xe4]`, `cmp r5, r6` / `bhi`, the two `bl png_crc_read`, `bl png_crc_error`, `tst
-   #0x20`, `tst #0x200`, `tst #0x400`, `bl png_chunk_warning`, `bl png_chunk_error`, `mov r0, #1`). */
-int32 png_crc_finish(uint8 *png_ptr,uint32 skip)
-
-{
-  uint32 i;
-  uint32 istop = *(uint32 *)(png_ptr + 0xe4);   /* zbuf_size */
-
-  for (i = skip; i > istop; i -= istop)
-    png_crc_read(png_ptr,*(uint8 **)(png_ptr + 0xe0),*(uint32 *)(png_ptr + 0xe4));
-  if (i != 0)
-    png_crc_read(png_ptr,*(uint8 **)(png_ptr + 0xe0),i);
-
-  if (png_crc_error(png_ptr)) {
-    if (((png_ptr[0x150] & 0x20) != 0 &&   /* ancillary */
-         (*(uint32 *)(png_ptr + 0xa0) & 0x200) == 0) ||   /* PNG_FLAG_CRC_ANCILLARY_NOWARN */
-        ((png_ptr[0x150] & 0x20) == 0 &&   /* critical */
-         (*(uint32 *)(png_ptr + 0xa0) & 0x400) != 0))   /* PNG_FLAG_CRC_CRITICAL_USE */
-      png_chunk_warning(png_ptr,(const char *)(STRING_CRC_ERROR_OFFSET + 0x10357dc));
-    else
-      png_chunk_error(png_ptr,(const char *)(STRING_CRC_ERROR_OFFSET + 0x10357dc));
-    return 1;
-  }
-  return 0;
-}
-
-/* ==== 0x01035814  (file offset 0x35814)  png_crc_read ================================================ */
-/* libpng 1.2.0's png_crc_read(png_ptr, buf, length) (pngrutil.c): png_read_data(png_ptr, buf, length),
-   then png_calculate_crc on the same bytes, a tail jump (0x01035838 `b 0x010353b4`; Ghidra had pasted
-   its code here, with three phantom crc32 arguments and a goto). Evidence: 0x01035814 - 0x01035838 (`bl
-   0x01036b2c`, r0 - r2 restored, `pop {r4, r5, r6, lr}` / `b 0x010353b4`). */
-void png_crc_read(uint8 *png_ptr,uint8 *buf,uint32 length)
-
-{
-  png_read_data(png_ptr,buf,length);
-  png_calculate_crc(png_ptr,buf,length);
-}
-
-/* ==== 0x0103583C  (file offset 0x3583C)  png_create_info_struct ====================================== */
-/* libpng 1.2.0's png_create_info_struct(png_ptr) (png.c, without PNG_USER_MEM_SUPPORTED): NULL for a NULL
-   png_ptr; else a png_info from png_create_struct(PNG_STRUCT_INFO), cleared by png_info_init_3(&info_ptr,
-   sizeof(png_info) 0x40) when there is one. Called by the engine's PNG loader swvLoader_DecodePng.
-   Evidence: 0x0103583c - 0x01035868 (`cmp r0, #0` / `bxeq lr`, `mov r0, #2` / `bl png_create_struct`, `str
-   r0, [sp]` / `movne r0, sp` / `movne r1, #0x40` / `blne png_info_init_3`). */
-uint8 *png_create_info_struct(uint8 *png_ptr)
-
-{
-  uint8 *info_ptr;
-
-  if (png_ptr == NULL)
-    return NULL;
-  if ((info_ptr = (uint8 *)png_create_struct(2)) != NULL)   /* PNG_STRUCT_INFO */
-    png_info_init_3(&info_ptr,0x40);   /* sizeof(png_info) */
-  return info_ptr;
-}
-
-/* ==== 0x0103586C  (file offset 0x3586C)  png_create_read_struct ====================================== */
-/* libpng 1.2.0's png_create_read_struct(user_png_ver, error_ptr, error_fn, warn_fn) (pngread.c, without
-   PNG_USER_MEM_SUPPORTED, built with PNG_NO_STDIO): a png_struct from
-   png_create_struct(PNG_STRUCT_PNG); its jmpbuf armed with swv_setjmp (a longjmp back frees zbuf and
-   the structure and returns NULL); png_set_error_fn; PNG_FLAG_LIBRARY_MISMATCH (0x20000) in flags
-   (+0xa0) when user_png_ver differs from png_libpng_ver "1.2.0" (0x0103FED0), png_error("Incompatible
-   libpng version in application and library") when the major version differs; an 0x2000-byte zbuf
-   (+0xe0, zbuf_size +0xe4, png_malloc), zstream (+0xa8) zalloc / zfree / opaque png_zalloc, png_zfree
-   and png_ptr, inflateInit_(.., "1.1.4" (0x0103FAF0), 0x38) with png_error "zlib version error" / "zlib
-   memory error" / "Unknown zlib error" (one shared call), next_out / avail_out the zbuf, and
-   png_set_read_fn(png_ptr, NULL, NULL). Ghidra had dropped png_malloc's size (r1 still 0x2000). Called
-   by the engine's PNG loader swvLoader_DecodePng. Evidence: 0x0103586c - 0x01035a1c (`mov r0, #1` / `bl
-   png_create_struct`, `bl swv_setjmp`, `bl png_free` / `bl png_destroy_struct`, `bl png_set_error_fn`,
-   the version loop with `orrne r1, r1, #0x20000`, `cmp r0, #0x31` / `#0x30` / `#0x39`, `mov r1,
-   #0x2000` / `str r1, [r4, #0xe4]` / `bl png_malloc`, `str [r4, #0xc8]` / `#0xcc` / `#0xd0`, `mov r2,
-   #0x38` / `bl inflateInit_`, `cmn r0, #6` / `#4` / `#2`, `bl png_set_read_fn`). */
-uint8 *png_create_read_struct(const char *user_png_ver,void *error_ptr,
-                              void (*error_fn)(uint8 *png_ptr,const char *message),
-                              void (*warn_fn)(uint8 *png_ptr,const char *message))
-
-{
-  uint8 *png_ptr;
-  const char *png_libpng_ver = (const char *)(STRING_1_DOT_2_DOT_0_OFFSET_2 + 0x10358ec);
-  int32 i;
-  int32 ret;
-  const char *message;
-
-  if ((png_ptr = (uint8 *)png_create_struct(1)) == NULL)   /* PNG_STRUCT_PNG */
-    return NULL;
-
-  if (swv_setjmp((uint32 *)png_ptr)) {   /* png_ptr->jmpbuf */
-    png_free(png_ptr,*(void **)(png_ptr + 0xe0));   /* zbuf */
-    *(uint8 **)(png_ptr + 0xe0) = NULL;
-    png_destroy_struct(png_ptr);
-    return NULL;
-  }
-
-  png_set_error_fn(png_ptr,error_ptr,error_fn,warn_fn);
-
-  i = 0;
-  do {
-    if (user_png_ver[i] != png_libpng_ver[i])
-      *(uint32 *)(png_ptr + 0xa0) |= 0x20000;   /* flags |= PNG_FLAG_LIBRARY_MISMATCH */
-  } while (png_libpng_ver[i++]);
-
-  if ((*(uint32 *)(png_ptr + 0xa0) & 0x20000) != 0) {
-    /* Libpng 0.90 and later are binary incompatible with libpng 0.89, so we must recompile any
-       applications that use any older library version. For versions after libpng 1.0, we will be
-       compatible, so we need only check the first digit. */
-    if (user_png_ver == NULL || user_png_ver[0] != png_libpng_ver[0] ||
-        (user_png_ver[0] == '1' && user_png_ver[2] != png_libpng_ver[2]) ||
-        (user_png_ver[0] == '0' && user_png_ver[2] < '9'))
-      png_error(png_ptr,
-                (const char *)(STRING_INCOMPATIBLE_LIBPNG_VERSION_IN_APPLICATION_AND_OFFSET + 0x1035974));
-  }
-
-  /* initialize zbuf - compression buffer */
-  *(uint32 *)(png_ptr + 0xe4) = 0x2000;   /* zbuf_size = PNG_ZBUF_SIZE */
-  *(uint8 **)(png_ptr + 0xe0) = (uint8 *)png_malloc(png_ptr,*(uint32 *)(png_ptr + 0xe4));
-  /* zstream (+0xa8): zalloc +0xc8, zfree +0xcc, opaque +0xd0 */
-  *(uint32 *)(png_ptr + 0xc8) = PNG_ZALLOC_OFFSET + 0x1035998;   /* png_zalloc */
-  *(uint32 *)(png_ptr + 0xcc) = PNG_ZFREE_OFFSET + 0x10359a4;   /* png_zfree */
-  *(uint8 **)(png_ptr + 0xd0) = png_ptr;
-
-  /* inflateInit(&png_ptr->zstream): ZLIB_VERSION "1.1.4", sizeof(z_stream) */
-  ret = inflateInit_((z_stream *)(png_ptr + 0xa8),
-                     (const char *)(STRING_1_DOT_1_DOT_4_OFFSET_2 + 0x10359b8),
-                     0x38);
-  message = NULL;
-  if (ret == -6)   /* Z_VERSION_ERROR */
-    message = (const char *)(STRING_ZLIB_VERSION_ERROR_OFFSET + 0x10359cc);
-  else if (ret == -4 || ret == -2)   /* Z_MEM_ERROR, Z_STREAM_ERROR */
-    message = (const char *)(STRING_ZLIB_MEMORY_ERROR_OFFSET + 0x10359e0);
-  else if (ret != 0)   /* Z_OK */
-    message = (const char *)(STRING_UNKNOWN_ZLIB_ERROR_OFFSET + 0x10359f4);
-  /* the binary shares one png_error call */
-  if (message != NULL)
-    png_error(png_ptr,message);
-
-  /* zstream.next_out +0xb4, avail_out +0xb8 */
-  *(uint8 **)(png_ptr + 0xb4) = *(uint8 **)(png_ptr + 0xe0);
-  *(uint32 *)(png_ptr + 0xb8) = *(uint32 *)(png_ptr + 0xe4);
-
-  png_set_read_fn(png_ptr,NULL,NULL);
-  return png_ptr;
-}
-
-/* ==== 0x01035A40  (file offset 0x35A40)  png_create_struct =========================================== */
-/* libpng 1.2.0's png_create_struct(type) (pngmem.c, without PNG_USER_MEM_SUPPORTED, so
-   png_create_struct_2's body): PNG_STRUCT_INFO (2) a png_info (0x40 bytes), PNG_STRUCT_PNG (1) a
-   png_struct (0x184), anything else NULL; allocated with the engine's malloc (farmalloc) and cleared.
-   Called by png_create_read_struct, png_create_info_struct and png_info_init_3. Evidence: 0x01035a40 -
-   0x01035a80 (`cmp r0, #2` / `moveq r4, #0x40`, `cmp r0, #1` / `mov r4, #0x184`, `bl helper_malloc`,
-   `movne r2, r4` / `movne r1, #0` / `blne thunk_swv_memset`; Ghidra had dropped the memset's size). */
-void *png_create_struct(int32 type)
-
-{
-  uint32 size;
-  void *struct_ptr;
-
-  if (type == 2)   /* PNG_STRUCT_INFO */
-    size = 0x40;   /* sizeof(png_info) */
-  else if (type == 1)   /* PNG_STRUCT_PNG */
-    size = 0x184;   /* sizeof(png_struct) */
-  else
-    return NULL;
-
-  if ((struct_ptr = helper_malloc(size)) != NULL)
-    thunk_swv_memset(struct_ptr,0,size);
-  return struct_ptr;
-}
-
-/* ==== 0x01035A84  (file offset 0x35A84)  png_destroy_read_struct ===================================== */
-/* libpng 1.2.0's png_destroy_read_struct(png_ptr_ptr, info_ptr_ptr, end_info_ptr_ptr) (pngread.c, without
-   PNG_USER_MEM_SUPPORTED or text support): png_read_destroy on the three structures (each NULL when its
-   pointer is), then png_destroy_struct on the info, end info and png structures that exist, clearing the
-   caller's pointers. Called by the engine's PNG loader swvLoader_DecodePng. Evidence: 0x01035a84 -
-   0x01035b04 (`movs r7, r0` / `ldrne r4, [r7]`, `ldrne r5, [r8]`, `ldrne r6, [sb]`, `bl png_read_destroy`,
-   the three `bl png_destroy_struct` / `str sl, [..]`). */
-void png_destroy_read_struct(uint8 **png_ptr_ptr,uint8 **info_ptr_ptr,uint8 **end_info_ptr_ptr)
-
-{
-  uint8 *png_ptr = NULL;
-  uint8 *info_ptr = NULL;
-  uint8 *end_info_ptr = NULL;
-
-  if (png_ptr_ptr != NULL)
-    png_ptr = *png_ptr_ptr;
-  if (info_ptr_ptr != NULL)
-    info_ptr = *info_ptr_ptr;
-  if (end_info_ptr_ptr != NULL)
-    end_info_ptr = *end_info_ptr_ptr;
-
-  png_read_destroy(png_ptr,info_ptr,end_info_ptr);
-
-  if (info_ptr != NULL) {
-    png_destroy_struct(info_ptr);
-    *info_ptr_ptr = NULL;
-  }
-  if (end_info_ptr != NULL) {
-    png_destroy_struct(end_info_ptr);
-    *end_info_ptr_ptr = NULL;
-  }
-  if (png_ptr != NULL) {
-    png_destroy_struct(png_ptr);
-    *png_ptr_ptr = NULL;
-  }
-}
-
-/* ==== 0x01035B08  (file offset 0x35B08)  png_destroy_struct ========================================== */
-/* libpng 1.2.0's png_destroy_struct(struct_ptr) (pngmem.c, without PNG_USER_MEM_SUPPORTED): frees a
-   png_struct or png_info with the engine's free (farfree) when it is not NULL; the call is the binary's
-   tail jump (`bne helper_free`). Called by png_create_read_struct, png_destroy_read_struct and
-   png_info_init_3. Evidence: 0x01035b08 - 0x01035b10 (`cmp r0, #0` / `bne 0x010398d0` / `bx lr`). */
-void png_destroy_struct(void *struct_ptr)
-
-{
-  if (struct_ptr != NULL)
-    helper_free(struct_ptr);   /* a tail jump (bne) */
-}
-
-/* ==== 0x01035B14  (file offset 0x35B14)  png_do_chop ================================================= */
-/* libpng 1.2.0's png_do_chop(row_info, row) (pngrtran.c, without PNG_READ_16_TO_8_ACCURATE_SCALE): for
-   a 16-bit row (a png_row_info: width +0, rowbytes +4, color_type +8, bit_depth +9, channels +0xa,
-   pixel_depth +0xb) keeps the high byte of each of the width * channels samples, and sets bit_depth 8,
-   pixel_depth 8 * channels and rowbytes width * channels. Called by png_do_read_transformations for
-   PNG_16_TO_8. Evidence: 0x01035b14 - 0x01035b6c (`ldrb r2, [r0, #9]` / `cmp r2, #0x10` / `bxne lr`,
-   `mul lr, r3, ip`, `ldrblo ip, [r1], #2` / `strblo ip, [r2], #1`, `mov r1, #8` / `strb r1, [r0, #9]`,
-   `lsl r2, r1, #3` / `strb r2, [r0, #0xb]`, `str r2, [r0, #4]`). */
-void png_do_chop(uint8 *row_info,uint8 *row)
-
-{
-  uint8 *sp;
-  uint8 *dp;
-  uint32 i;
-  uint32 istop;
-
-  if (row_info[9] == 16) {   /* bit_depth */
-    sp = row;
-    dp = row;
-    istop = *(uint32 *)row_info * row_info[0xa];   /* width * channels */
-    for (i = 0; i < istop; i++, sp += 2, dp++)
-      /* Simply discard the low order byte */
-      *dp = *sp;
-    row_info[9] = 8;
-    row_info[0xb] = (uint8)(8 * row_info[0xa]);   /* pixel_depth */
-    *(uint32 *)(row_info + 4) = *(uint32 *)row_info * row_info[0xa];   /* rowbytes */
-  }
-}
-
-/* ==== 0x01035B70  (file offset 0x35B70)  png_do_read_interlace ======================================= */
-/* libpng 1.2.0's png_do_read_interlace(png_ptr) (pngrutil.c, without PNG_READ_PACKSWAP_SUPPORTED):
-   expands the current pass's row in place (row_buf +0x120, plus 1; row_info +0x134) to its final width,
-   width * png_pass_inc[pass] (pass +0x158; png_pass_inc {8, 8, 4, 4, 2, 2, 1} at 0x0103FF18), working
-   from the right: 1, 2 and 4-bit pixels shifted within the bytes (masks 0x7f7f, 0x3f3f, 0x0f0f), larger
-   ones copied pixel_depth / 8 bytes at a time through an 8-byte buffer with thunk_swv_memcpy; then sets
-   width and rowbytes. Ghidra's three extra arguments were that buffer, on the stack. Called by
-   png_read_row (Ghidra had dropped png_ptr there). Evidence: 0x01035b70 - 0x01035e70 (`add r4, r0,
-   #0x134`, `ldr r1, [r0, #0x120]` / `adds r1, r1, #1` / `cmpne r4, #0`, `ldr fp, [r3, r2, lsl #2]`,
-   `ldrb r2, [r4, #0xb]` / `cmp #1` / `#2` / `#4`, the literals 0x7f7f, 0x3f3f, 0x0f0f at 0x01035e78 -
-   0x01035e80, `add r0, sp, #4` / `bl thunk_swv_memcpy` twice, `str r5, [r4]`, `str r0, [r4, #4]`). */
-void png_do_read_interlace(uint8 *png_ptr)
-
-{
-  uint8 *row_info = png_ptr + 0x134;
-  uint8 *row = *(uint8 **)(png_ptr + 0x120) + 1;   /* row_buf + 1 */
-  int32 pass = png_ptr[0x158];
-  const int32 *png_pass_inc = (const int32 *)(PNG_PASS_INC_OFFSET + 0x1035b98);
-  uint32 final_width;
-  uint8 *sp;
-  uint8 *dp;
-  int32 sshift;
-  int32 dshift;
-  int32 jstop;
-  uint8 v;
-  uint8 pixel[8];
-  uint32 pixel_bytes;
-  uint32 i;
-  int32 j;
-
-  if (row != NULL && row_info != NULL) {
-    final_width = *(uint32 *)row_info * png_pass_inc[pass];
-    jstop = png_pass_inc[pass];
-
-    switch (row_info[0xb]) {   /* pixel_depth */
-    case 1:
-      sp = row + ((*(uint32 *)row_info - 1) >> 3);
-      dp = row + ((final_width - 1) >> 3);
-      sshift = 7 - (int32)((*(uint32 *)row_info + 7) & 7);
-      dshift = 7 - (int32)((final_width + 7) & 7);
-      for (i = 0; i < *(uint32 *)row_info; i++) {
-        v = (uint8)((*sp >> sshift) & 1);
-        for (j = 0; j < jstop; j++) {
-          *dp &= (uint8)((0x7f7f >> (7 - dshift)) & 0xff);
-          *dp |= (uint8)(v << dshift);
-          if (dshift == 7) {
-            dshift = 0;
-            dp--;
-          }
-          else
-            dshift += 1;
-        }
-        if (sshift == 7) {
-          sshift = 0;
-          sp--;
-        }
-        else
-          sshift += 1;
-      }
-      break;
-    case 2:
-      sp = row + ((*(uint32 *)row_info - 1) >> 2);
-      dp = row + ((final_width - 1) >> 2);
-      sshift = (int32)((3 - ((*(uint32 *)row_info + 3) & 3)) << 1);
-      dshift = (int32)((3 - ((final_width + 3) & 3)) << 1);
-      for (i = 0; i < *(uint32 *)row_info; i++) {
-        v = (uint8)((*sp >> sshift) & 3);
-        for (j = 0; j < jstop; j++) {
-          *dp &= (uint8)((0x3f3f >> (6 - dshift)) & 0xff);
-          *dp |= (uint8)(v << dshift);
-          if (dshift == 6) {
-            dshift = 0;
-            dp--;
-          }
-          else
-            dshift += 2;
-        }
-        if (sshift == 6) {
-          sshift = 0;
-          sp--;
-        }
-        else
-          sshift += 2;
-      }
-      break;
-    case 4:
-      sp = row + ((*(uint32 *)row_info - 1) >> 1);
-      dp = row + ((final_width - 1) >> 1);
-      sshift = (int32)((1 - ((*(uint32 *)row_info + 1) & 1)) << 2);
-      dshift = (int32)((1 - ((final_width + 1) & 1)) << 2);
-      for (i = 0; i < *(uint32 *)row_info; i++) {
-        v = (uint8)((*sp >> sshift) & 0xf);
-        for (j = 0; j < jstop; j++) {
-          *dp &= (uint8)((0xf0f >> (4 - dshift)) & 0xff);
-          *dp |= (uint8)(v << dshift);
-          if (dshift == 4) {
-            dshift = 0;
-            dp--;
-          }
-          else
-            dshift += 4;
-        }
-        if (sshift == 4) {
-          sshift = 0;
-          sp--;
-        }
-        else
-          sshift += 4;
-      }
-      break;
-    default:
-      pixel_bytes = row_info[0xb] >> 3;
-      sp = row + (*(uint32 *)row_info - 1) * pixel_bytes;
-      dp = row + (final_width - 1) * pixel_bytes;
-      for (i = 0; i < *(uint32 *)row_info; i++) {
-        thunk_swv_memcpy(pixel,sp,pixel_bytes);
-        for (j = 0; j < jstop; j++) {
-          thunk_swv_memcpy(dp,pixel,pixel_bytes);
-          dp -= pixel_bytes;
-        }
-        sp -= pixel_bytes;
-      }
-      break;
-    }
-    *(uint32 *)row_info = final_width;
-    *(uint32 *)(row_info + 4) = (final_width * row_info[0xb] + 7) >> 3;   /* rowbytes */
-  }
-}
-
-/* ==== 0x01035E84  (file offset 0x35E84)  png_do_read_transformations ================================= */
-/* libpng 1.2.0's png_do_read_transformations(png_ptr) (pngrtran.c, built with PNG_NO_STDIO and only the
-   16-to-8, pack and user transformations): png_error("NULL row buffer") without a row_buf (+0x120);
-   then on row_info (+0x134) and row_buf + 1, by transformations (+0xa4): PNG_16_TO_8 (0x400)
-   png_do_chop, PNG_PACK (4) png_do_unpack, PNG_USER_TRANSFORM (0x100000) the read_user_transform_fn
-   (+0x98) when set (Ghidra had dropped its row argument and Ghidra's png_error three phantom ones),
-   then pixel_depth (+0x13f) = bit_depth * channels and rowbytes (+0x138) from width. Called by
-   png_read_row. Evidence: 0x01035e84 - 0x01035f28 (`ldr r0, [r0, #0x120]` / `bleq png_error`, `add r5,
-   r4, #0x134`, `tst r0, #0x400` / `blne png_do_chop`, `tst r0, #4` / `blne png_do_unpack`, `tst r0,
-   #0x100000`, `ldr r3, [r4, #0x98]` / `addne r2, r0, #1` / `blxne r3`, `smulbb`, `strb r0, [r4,
-   #0x13f]`, `str r0, [r4, #0x138]`). */
-void png_do_read_transformations(uint8 *png_ptr)
-
-{
-  void (*read_user_transform_fn)(uint8 *png_ptr,uint8 *row_info,uint8 *data);
-
-  if (*(uint8 **)(png_ptr + 0x120) == NULL)   /* row_buf */
-    png_error(png_ptr,(const char *)(STRING_NULL_ROW_BUFFER_OFFSET + 0x1035ea0));
-
-  /* transformations +0xa4, row_info +0x134 */
-  if ((*(uint32 *)(png_ptr + 0xa4) & 0x400) != 0)   /* PNG_16_TO_8 */
-    png_do_chop(png_ptr + 0x134,*(uint8 **)(png_ptr + 0x120) + 1);
-  if ((*(uint32 *)(png_ptr + 0xa4) & 4) != 0)   /* PNG_PACK */
-    png_do_unpack(png_ptr + 0x134,*(uint8 **)(png_ptr + 0x120) + 1);
-  if ((*(uint32 *)(png_ptr + 0xa4) & 0x100000) != 0) {   /* PNG_USER_TRANSFORM */
-    read_user_transform_fn = *(void (**)(uint8 *,uint8 *,uint8 *))(png_ptr + 0x98);
-    if (read_user_transform_fn != NULL)
-      (*read_user_transform_fn)(png_ptr,png_ptr + 0x134,*(uint8 **)(png_ptr + 0x120) + 1);
-    /* row_info.pixel_depth = bit_depth * channels */
-    png_ptr[0x13f] = (uint8)(png_ptr[0x13d] * png_ptr[0x13e]);
-    *(uint32 *)(png_ptr + 0x138) = (*(uint32 *)(png_ptr + 0x134) * png_ptr[0x13f] + 7) >> 3;
-  }
-}
-
-/* ==== 0x01035F30  (file offset 0x35F30)  png_do_unpack =============================================== */
-/* libpng 1.2.0's png_do_unpack(row_info, row) (pngrtran.c): for a row of 1, 2 or 4-bit samples (a
-   png_row_info: width +0, rowbytes +4, color_type +8, bit_depth +9, channels +0xa, pixel_depth +0xb)
-   spreads them, from the right, one to a byte; then for any depth below 8 sets bit_depth 8, pixel_depth
-   8 * channels and rowbytes width * channels. Called by png_do_read_transformations for PNG_PACK.
-   Evidence: 0x01035f30 - 0x01036084 (`ldrb r3, [r0, #9]` / `cmp r3, #8` / `pophs`, `cmp r3, #1` / `#2`
-   / `#4`, `lsr r4, r4, r1` / `and r4, r4, #1` / `#3` / `#0xf`, `strb r4, [ip]`, `mov r1, #8` / `strb
-   r1, [r0, #9]`, `str r1, [r0, #4]`). */
-void png_do_unpack(uint8 *row_info,uint8 *row)
-
-{
-  uint32 i;
-  uint32 row_width;
-  uint8 *sp;
-  uint8 *dp;
-  uint32 shift;
-
-  if (row_info[9] < 8) {   /* bit_depth */
-    row_width = *(uint32 *)row_info;
-    switch (row_info[9]) {
-    case 1:
-      sp = row + ((row_width - 1) >> 3);
-      dp = row + row_width - 1;
-      shift = 7 - (uint32)((row_width + 7) & 7);
-      for (i = 0; i < row_width; i++) {
-        *dp = (uint8)((*sp >> shift) & 1);
-        if (shift == 7) {
-          shift = 0;
-          sp--;
-        }
-        else
-          shift++;
-        dp--;
-      }
-      break;
-    case 2:
-      sp = row + ((row_width - 1) >> 2);
-      dp = row + row_width - 1;
-      shift = (uint32)((3 - ((row_width + 3) & 3)) << 1);
-      for (i = 0; i < row_width; i++) {
-        *dp = (uint8)((*sp >> shift) & 3);
-        if (shift == 6) {
-          shift = 0;
-          sp--;
-        }
-        else
-          shift += 2;
-        dp--;
-      }
-      break;
-    case 4:
-      sp = row + ((row_width - 1) >> 1);
-      dp = row + row_width - 1;
-      shift = (uint32)((1 - ((row_width + 1) & 1)) << 2);
-      for (i = 0; i < row_width; i++) {
-        *dp = (uint8)((*sp >> shift) & 0xf);
-        if (shift == 4) {
-          shift = 0;
-          sp--;
-        }
-        else
-          shift = 4;
-        dp--;
-      }
-      break;
-    }
-    row_info[9] = 8;
-    row_info[0xb] = (uint8)(8 * row_info[0xa]);   /* pixel_depth */
-    *(uint32 *)(row_info + 4) = row_width * row_info[0xa];   /* rowbytes */
-  }
-}
-
-/* ==== 0x01036088  (file offset 0x36088)  png_error =================================================== */
-/* libpng 1.2.0's png_error(png_ptr, message) (pngerror.c, built without PNG_ERROR_NUMBERS_SUPPORTED):
-   calls the png_struct's error_fn (+0x80, an absolute address) with png_ptr and the message when it is
-   set, then png_default_error's longjmp(png_ptr->jmpbuf, 1): swv_longjmp with the jmpbuf at +0 (a tail
-   jump; Ghidra had merged it in, from rt_stack_postlongjmp on). Differs from the source: the default
-   handler prints nothing (no stderr in this build). Does not return. Evidence: 0x01036088 - 0x010360ac
-   (`ldr r2, [r0, #0x80]` / `cmp r2, #0x0` / `movne r0, r4` / `blxne r2` with r1 the message passed
-   through, Ghidra had dropped it; `mov r0, r4` / `mov r1, #0x1` / `b 0x01000524`). */
-void png_error(uint8 *png_ptr,const char *message)
-
-{
-  void (*error_fn)(uint8 *,const char *) = *(void (**)(uint8 *,const char *))(png_ptr + 0x80);
-
-  if (error_fn != NULL)
-    (*error_fn)(png_ptr,message);
-  swv_longjmp((uint32 *)png_ptr,1);
-}
-
-/* ==== 0x010360B0  (file offset 0x360B0)  png_format_buffer =========================================== */
-/* libpng 1.2.0's png_format_buffer(png_ptr, buffer, message) (pngerror.c, static there): writes the
-   chunk name (png_struct +0x150), each byte that is not a letter (isnonalpha: below 41, above 122, or
-   91 .. 96) as "[XX]" in hex from png_digit ("0123456789ABCDEF"), then ": " and the first 64 bytes of
-   the message, cut at 63, or just a NUL without one. Called by png_chunk_error and png_chunk_warning.
-   Evidence: 0x010360b0 - 0x01036150 (`ldrb [.., #0x150]`, `cmp #0x29` / `cmp #0x7a` / `sub #0x5b` /
-   `cmp #6`, `mov #0x5b` / `mov #0x5d`, `mov #0x3a` / `mov #0x20`, `mov r2, #0x40` / `bl
-   thunk_swv_memcpy`, `strb` of 0 at +0x3f). */
-void png_format_buffer(uint8 *png_ptr,char *buffer,const char *message)
-
-{
-  const char *png_digit = (const char *)(STRING_0123456789ABCDEF_OFFSET + 0x10360d0);
-  int32 iout = 0;
-  int32 iin = 0;
-  int32 c;
-
-  while (iin < 4) {
-    c = png_ptr[0x150 + iin++];   /* chunk_name */
-    if (c < 41 || c > 122 || (c > 90 && c < 97)) {   /* isnonalpha(c) */
-      buffer[iout++] = '[';
-      buffer[iout++] = png_digit[(c & 0xf0) >> 4];
-      buffer[iout++] = png_digit[c & 0x0f];
-      buffer[iout++] = ']';
-    }
-    else {
-      buffer[iout++] = (char)c;
-    }
-  }
-
-  if (message == NULL)
-    buffer[iout] = 0;
-  else {
-    buffer[iout++] = ':';
-    buffer[iout++] = ' ';
-    thunk_swv_memcpy(buffer + iout,message,64);
-    buffer[iout + 63] = 0;
-  }
-}
-
-/* ==== 0x01036188  (file offset 0x36188)  png_free ==================================================== */
-/* libpng 1.2.0's png_free(png_ptr, ptr) (pngmem.c, without PNG_USER_MEM_SUPPORTED, so
-   png_free_default's farfree): frees ptr with the engine's free unless png_ptr or ptr is NULL; the call
-   is the binary's tail jump (`bne helper_free`). Evidence: 0x01036188 - 0x01036198 (`cmp r0, #0` /
-   `cmpne r1, #0` / `movne r0, r1` / `bne 0x010398d0`). */
-void png_free(uint8 *png_ptr,void *ptr)
-
-{
-  if (png_ptr == NULL || ptr == NULL)
-    return;
-  helper_free(ptr);   /* a tail jump (bne) */
-}
-
-/* ==== 0x0103619C  (file offset 0x3619C)  png_free_data =============================================== */
-/* libpng 1.2.0's png_free_data(png_ptr, info_ptr, mask, num) (png.c, PNG_FREE_ME_SUPPORTED, with only
-   tRNS, PLTE and the image rows built in): frees what mask and info_ptr->free_me (+0x38) both select:
-   PNG_FREE_TRNS (0x2000) the transparency (+0x28, clearing PNG_INFO_tRNS 0x10 in valid, +8),
-   PNG_FREE_PLTE (0x1000) the palette (+0x10, num_palette +0x14 to 0, PNG_INFO_PLTE 8; source's
-   png_zfree, inlined here as its png_free), PNG_FREE_ROWS (0x40) the row pointers (+0x3c, one per row
-   of height +4, then the array; PNG_INFO_IDAT 0x8000); then clears mask in free_me, without
-   PNG_FREE_MUL (0x4220) unless num is -1. Called by png_info_destroy, png_set_PLTE and png_set_tRNS.
-   Evidence: 0x0103619c - 0x0103629c (`ldr [r5, #0x38]` / `and` / `tst #0x2000`, `#0x1000`, `#0x40`, the
-   four `bl png_free`, `cmn r3, #1` / `bic #0x4200` / `bic #0x20`). */
-void png_free_data(uint8 *png_ptr,uint8 *info_ptr,uint32 mask,int32 num)
-
-{
-  int32 row;
-
-  if (png_ptr == NULL || info_ptr == NULL)
-    return;
-
-  /* free_me +0x38, valid +8 */
-  if ((mask & 0x2000) & *(uint32 *)(info_ptr + 0x38)) {   /* PNG_FREE_TRNS */
-    png_free(png_ptr,*(uint8 **)(info_ptr + 0x28));
-    *(uint32 *)(info_ptr + 8) &= ~0x10;   /* PNG_INFO_tRNS */
-    *(uint8 **)(info_ptr + 0x28) = NULL;
-  }
-
-  /* free any PLTE entry that was internally allocated */
-  if ((mask & 0x1000) & *(uint32 *)(info_ptr + 0x38)) {   /* PNG_FREE_PLTE */
-    png_free(png_ptr,*(uint8 **)(info_ptr + 0x10));   /* the source's png_zfree */
-    *(uint8 **)(info_ptr + 0x10) = NULL;
-    *(uint32 *)(info_ptr + 8) &= ~8;   /* PNG_INFO_PLTE */
-    *(uint16 *)(info_ptr + 0x14) = 0;
-  }
-
-  /* free any image bits attached to the info structure */
-  if ((mask & 0x40) & *(uint32 *)(info_ptr + 0x38)) {   /* PNG_FREE_ROWS */
-    if (*(uint8 ***)(info_ptr + 0x3c) != NULL) {
-      for (row = 0; row < (int32)*(uint32 *)(info_ptr + 4); row++) {
-        png_free(png_ptr,(*(uint8 ***)(info_ptr + 0x3c))[row]);
-        (*(uint8 ***)(info_ptr + 0x3c))[row] = NULL;
-      }
-      png_free(png_ptr,*(uint8 ***)(info_ptr + 0x3c));
-      *(uint8 ***)(info_ptr + 0x3c) = NULL;
-    }
-    *(uint32 *)(info_ptr + 8) &= ~0x8000;   /* PNG_INFO_IDAT */
-  }
-
-  if (num == -1)
-    *(uint32 *)(info_ptr + 0x38) &= ~mask;
-  else
-    *(uint32 *)(info_ptr + 0x38) &= ~(mask & ~0x4220);   /* PNG_FREE_MUL */
-}
-
-/* ==== 0x010362A0  (file offset 0x362A0)  png_get_IHDR ================================================ */
-/* libpng 1.2.0's png_get_IHDR(png_ptr, info_ptr, width, height, bit_depth, color_type, interlace_type,
-   compression_type, filter_type) (pngget.c): with png_ptr, info_ptr and the first four outputs
-   non-NULL, copies the png_info's width (+0), height (+4), bit_depth (+0x18), color_type (+0x19) and,
-   when asked, compression_type (+0x1a), filter_type (+0x1b), interlace_type (+0x1c); warns "Width too
-   large for libpng to process image data." when width > 0x7fffffff / bytes per pixel (the runtime's
-   swv_rt_udiv) and returns 1, else 0. Called by the engine's PNG loader swvLoader_DecodePng. Evidence:
-   0x010362a0 - 0x0103636c (the six NULL tests, `ldrb [r1, #0x18]` .. `#0x1c`, `cmp #3` / `tst #2` /
-   `tst #4`, `mvn r1, #0x80000000` / `bl swv_rt_udiv`, `bl png_warning`). */
-uint32 png_get_IHDR(uint8 *png_ptr,uint8 *info_ptr,uint32 *width,uint32 *height,int32 *bit_depth,
-                    int32 *color_type,int32 *interlace_type,int32 *compression_type,int32 *filter_type)
-
-{
-  int32 pixel_depth;
-  int32 channels;
-  uint32 rowbytes_per_pixel;
-
-  if (png_ptr != NULL && info_ptr != NULL && width != NULL && height != NULL && bit_depth != NULL &&
-      color_type != NULL) {
-    *width = *(uint32 *)(info_ptr + 0);
-    *height = *(uint32 *)(info_ptr + 4);
-    *bit_depth = info_ptr[0x18];
-    *color_type = info_ptr[0x19];
-    if (compression_type != NULL)
-      *compression_type = info_ptr[0x1a];
-    if (filter_type != NULL)
-      *filter_type = info_ptr[0x1b];
-    if (interlace_type != NULL)
-      *interlace_type = info_ptr[0x1c];
-
-    /* check for potential overflow of rowbytes */
-    if (*color_type == 3)   /* PNG_COLOR_TYPE_PALETTE */
-      channels = 1;
-    else if (*color_type & 2)   /* PNG_COLOR_MASK_COLOR */
-      channels = 3;
-    else
-      channels = 1;
-    if (*color_type & 4)   /* PNG_COLOR_MASK_ALPHA */
-      channels++;
-    pixel_depth = *bit_depth * channels;
-    rowbytes_per_pixel = (uint32)((pixel_depth + 7) >> 3);
-    if (*width > swv_rt_udiv(rowbytes_per_pixel,0x7fffffff).low)   /* PNG_MAX_UINT / rowbytes_per_pixel */
-      png_warning(png_ptr,(const char *)(STRING_WIDTH_TOO_LARGE_FOR_LIBPNG_TO_OFFSET + 0x1036360));
-    return 1;
-  }
-  return 0;
-}
-
-/* ==== 0x01036370  (file offset 0x36370)  png_get_PLTE ================================================ */
-/* libpng 1.2.0's png_get_PLTE(png_ptr, info_ptr, palette, num_palette) (pngget.c): with png_ptr,
-   info_ptr, PNG_INFO_PLTE (8) in valid (+8) and palette non-NULL, returns the palette (+0x10) and its
-   size (+0x14, 16 bits) and PNG_INFO_PLTE, else 0. Called by the engine's PNG loader swvLoader_DecodePng.
-   Evidence: 0x01036370 - 0x010363a4 (`ldr [r1, #8]` / `and #8`, `ldr [r1, #0x10]`, `ldrh [r1, #0x14]`,
-   `mov r0, #8`). */
-uint32 png_get_PLTE(uint8 *png_ptr,uint8 *info_ptr,uint8 **palette,int32 *num_palette)
-
-{
-  if (png_ptr != NULL && info_ptr != NULL && (*(uint32 *)(info_ptr + 8) & 8) && palette != NULL) {
-    *palette = *(uint8 **)(info_ptr + 0x10);
-    *num_palette = *(uint16 *)(info_ptr + 0x14);
-    return 8;   /* PNG_INFO_PLTE */
-  }
-  return 0;
-}
-
-/* ==== 0x010363A8  (file offset 0x363A8)  png_get_tRNS ================================================ */
-/* libpng 1.2.0's png_get_tRNS(png_ptr, info_ptr, trans, num_trans, trans_values) (pngget.c): with
-   PNG_INFO_tRNS (0x10) in valid (+8), returns for a palette image the alpha table (+0x28) and for
-   others NULL, the colour key trans_values (+0x2c, a png_color_16) and num_trans (+0x16, 16 bits), each
-   when asked; PNG_INFO_tRNS when anything useful was returned, else 0. Called by the engine's PNG
-   loader swvLoader_DecodePng. Evidence: 0x010363a8 - 0x01036420 (`ldr [r1, #8]` / `tst #0x10`, `ldrb [r1,
-   #0x19]` / `cmp #3`, `ldr [r1, #0x28]`, `add #0x2c`, `ldrh [r1, #0x16]`). */
-uint32 png_get_tRNS(uint8 *png_ptr,uint8 *info_ptr,uint8 **trans,int32 *num_trans,uint8 **trans_values)
-
-{
-  uint32 retval = 0;
-
-  if (png_ptr != NULL && info_ptr != NULL && (*(uint32 *)(info_ptr + 8) & 0x10)) {   /* PNG_INFO_tRNS */
-    if (info_ptr[0x19] == 3) {   /* PNG_COLOR_TYPE_PALETTE */
-      if (trans != NULL) {
-        *trans = *(uint8 **)(info_ptr + 0x28);
-        retval |= 0x10;
-      }
-      if (trans_values != NULL)
-        *trans_values = info_ptr + 0x2c;
-    }
-    else {
-      if (trans_values != NULL) {
-        *trans_values = info_ptr + 0x2c;
-        retval |= 0x10;
-      }
-      if (trans != NULL)
-        *trans = NULL;
-    }
-    if (num_trans != NULL) {
-      *num_trans = *(uint16 *)(info_ptr + 0x16);
-      retval |= 0x10;
-    }
-  }
-  return retval;
-}
-
-/* ==== 0x01036424  (file offset 0x36424)  png_get_uint_16 ============================================= */
-/* libpng 1.2.0's png_get_uint_16(buf) (pngrutil.c): the big-endian 16-bit value at buf. Evidence:
-   0x01036424 - 0x01036434 (`ldrb r1, [r0]` / `ldrb r0, [r0, #1]` / `add r0, r0, r1, lsl #8`). */
-uint16 png_get_uint_16(const uint8 *buf)
-
-{
-  return (uint16)((buf[0] << 8) + buf[1]);
-}
-
-/* ==== 0x01036438  (file offset 0x36438)  png_get_uint_32 ============================================= */
-/* libpng 1.2.0's png_get_uint_32(buf) (pngrutil.c): the big-endian 32-bit value at buf. Evidence:
-   0x01036438 - 0x01036458 (four `ldrb`, `lsl #24` / `#16` / `#8`). */
-uint32 png_get_uint_32(const uint8 *buf)
-
-{
-  return ((uint32)buf[0] << 24) + ((uint32)buf[1] << 16) + ((uint32)buf[2] << 8) + (uint32)buf[3];
-}
-
-/* ==== 0x0103645C  (file offset 0x3645C)  png_get_valid =============================================== */
-/* libpng 1.2.0's png_get_valid(png_ptr, info_ptr, flag) (pngget.c): info_ptr->valid (+8) & flag, or 0 for
-   a NULL png_ptr or info_ptr. Called by the engine's PNG loader swvLoader_DecodePng. Evidence: 0x0103645c
-   - 0x01036470 (`ldrne r0, [r1, #8]` / `andne r0, r0, r2`). */
-uint32 png_get_valid(uint8 *png_ptr,uint8 *info_ptr,uint32 flag)
-
-{
-  if (png_ptr != NULL && info_ptr != NULL)
-    return *(uint32 *)(info_ptr + 8) & flag;
-  else
-    return 0;
-}
-
-/* ==== 0x01036474  (file offset 0x36474)  png_handle_IEND ============================================= */
-/* libpng 1.2.0's png_handle_IEND(png_ptr, info_ptr, length) (pngrutil.c): png_error("No image in file")
-   unless mode (+0x9c) has PNG_HAVE_IHDR (1) and PNG_HAVE_IDAT (4); sets PNG_AFTER_IDAT | PNG_HAVE_IEND
-   (0x18), warns "Incorrect IEND chunk length" (0x01040FEC) for a nonzero length and skips it with
-   png_crc_finish, the binary's tail jump (Ghidra had pasted png_crc_finish's body and given png_error
-   three extra arguments). info_ptr is not read. Called by png_read_end and png_read_info. Evidence:
-   0x01036474 - 0x010364c8 (`tst r0, #1` / `tstne r0, #4` / `bleq png_error`, `orr r0, r0, #0x18`, `blne
-   png_warning`, `mov r1, r5` / `b png_crc_finish`). */
-void png_handle_IEND(uint8 *png_ptr,uint8 *info_ptr,uint32 length)
-
-{
-  /* mode +0x9c: PNG_HAVE_IHDR, PNG_HAVE_IDAT */
-  if ((*(uint32 *)(png_ptr + 0x9c) & 1) == 0 || (*(uint32 *)(png_ptr + 0x9c) & 4) == 0)
-    png_error(png_ptr,(const char *)(STRING_NO_IMAGE_IN_FILE_OFFSET + 0x1036498));
-
-  *(uint32 *)(png_ptr + 0x9c) |= 0x18;   /* PNG_AFTER_IDAT | PNG_HAVE_IEND */
-
-  if (length != 0)
-    png_warning(png_ptr,(const char *)(STRING_INCORRECT_IEND_CHUNK_LENGTH_OFFSET + 0x10364b8));
-  /* a tail jump (b) to png_crc_finish */
-  png_crc_finish(png_ptr,length);
-}
-
-/* ==== 0x010364D4  (file offset 0x364D4)  png_handle_IHDR ============================================= */
-/* libpng 1.2.0's png_handle_IHDR(png_ptr, info_ptr, length) (pngrutil.c, without MNG features):
-   png_error("Out of place IHDR") when PNG_HAVE_IHDR (1) is already in mode (+0x9c) and "Invalid IHDR
-   chunk" unless length is 13; sets PNG_HAVE_IHDR, reads the 13 bytes (png_crc_read, png_crc_finish) and
-   keeps width (+0xfc), height (+0x100), bit_depth (+0x15b), interlaced (+0x157), color_type (+0x15a),
-   channels (+0x15e: 1 grey or palette, 3 RGB, 2 grey + alpha, 4 RGBA; unchanged for the invalid types),
-   pixel_depth (+0x15d) and rowbytes (+0x10c), then png_set_IHDR. Called by png_read_end and
-   png_read_info. Evidence: 0x010364d4 - 0x01036604 (`blne png_error` twice, `cmp r5, #0xd`, `orr r0,
-   r0, #1`, `mov r2, #0xd` / `bl png_crc_read`, `bl png_crc_finish`, the two `bl png_get_uint_32`, `strb
-   [r4, #0x15b]` / `#0x157` / `#0x15a`, `addls pc, pc, r0, lsl #2`, `strb r7, [r4, #0x15e]`, `bl
-   png_set_IHDR`). */
-void png_handle_IHDR(uint8 *png_ptr,uint8 *info_ptr,uint32 length)
-
-{
-  uint8 buf[13];
-  uint32 width;
-  uint32 height;
-  int32 bit_depth;
-  int32 color_type;
-  int32 compression_type;
-  int32 filter_type;
-  int32 interlace_type;
-
-  if ((*(uint32 *)(png_ptr + 0x9c) & 1) != 0)   /* mode & PNG_HAVE_IHDR */
-    png_error(png_ptr,(const char *)(STRING_OUT_OF_PLACE_IHDR_OFFSET + 0x10364fc));
-
-  /* check the length */
-  if (length != 13)
-    png_error(png_ptr,(const char *)(STRING_INVALID_IHDR_CHUNK_OFFSET + 0x1036510));
-
-  *(uint32 *)(png_ptr + 0x9c) |= 1;   /* PNG_HAVE_IHDR */
-
-  png_crc_read(png_ptr,buf,13);
-  png_crc_finish(png_ptr,0);
-
-  width = png_get_uint_32(buf);
-  height = png_get_uint_32(buf + 4);
-  bit_depth = buf[8];
-  color_type = buf[9];
-  compression_type = buf[10];
-  filter_type = buf[11];
-  interlace_type = buf[12];
-
-  /* set internal variables */
-  *(uint32 *)(png_ptr + 0xfc) = width;
-  *(uint32 *)(png_ptr + 0x100) = height;
-  png_ptr[0x15b] = (uint8)bit_depth;
-  png_ptr[0x157] = (uint8)interlace_type;
-  png_ptr[0x15a] = (uint8)color_type;
-
-  /* find number of channels */
-  switch (color_type) {
-  case 0:   /* PNG_COLOR_TYPE_GRAY */
-  case 3:   /* PNG_COLOR_TYPE_PALETTE */
-    png_ptr[0x15e] = 1;
-    break;
-  case 2:   /* PNG_COLOR_TYPE_RGB */
-    png_ptr[0x15e] = 3;
-    break;
-  case 4:   /* PNG_COLOR_TYPE_GRAY_ALPHA */
-    png_ptr[0x15e] = 2;
-    break;
-  case 6:   /* PNG_COLOR_TYPE_RGB_ALPHA */
-    png_ptr[0x15e] = 4;
-    break;
-  }
-
-  /* set up other useful info */
-  png_ptr[0x15d] = (uint8)(png_ptr[0x15e] * bit_depth);   /* pixel_depth */
-  *(uint32 *)(png_ptr + 0x10c) = (width * png_ptr[0x15d] + 7) >> 3;   /* rowbytes */
-  png_set_IHDR(png_ptr,info_ptr,width,height,bit_depth,color_type,interlace_type,compression_type,
-               filter_type);
-}
-
-/* ==== 0x01036610  (file offset 0x36610)  png_handle_PLTE ============================================= */
-/* libpng 1.2.0's png_handle_PLTE(png_ptr, info_ptr, length) (pngrutil.c, without
-   PNG_READ_OPT_PLTE_SUPPORTED): png_error "Missing IHDR before PLTE" / "Duplicate PLTE chunk" (one
-   shared call), or a warning ("Invalid PLTE after IDAT", "Ignoring PLTE chunk in grayscale PNG") and
-   png_crc_finish to skip it; sets PNG_HAVE_PLTE (2) in mode (+0x9c); skips it too for a non-palette
-   colour image. For a palette image a length over 768 or not a multiple of 3 is png_error("Invalid
-   palette chunk") (the source's warning for non-palette images compiles away here, color_type being 3),
-   then length / 3 RGB entries are read (png_crc_read, 3 bytes each) into a 768-byte palette, checked
-   (png_crc_finish; the source's ancillary CRC handling is kept, color_type being reloaded) and stored
-   with png_set_PLTE; an earlier tRNS longer than the palette is cut down with the warnings "Truncating
-   incorrect tRNS chunk length" (num_trans +0x14e) and "Truncating incorrect info tRNS chunk length"
-   (+0x16). The % 3 and / 3 are the runtime's swv_rt_udiv and swv_rt_sdiv. Called by png_read_end and
-   png_read_info. Evidence: 0x01036610 - 0x01036814 (`sub sp, sp, #0x308`, `tst r0, #1` / `#4` / `#2`,
-   `orr r0, r0, #2`, `ldrb [r4, #0x15a]` / `tst #2` / `cmp #3`, `cmp r5, #0x300` / `bl swv_rt_udiv` /
-   `cmp r1, #0`, `bl swv_rt_sdiv`, `mov r2, #3` / `bl png_crc_read`, `bl png_crc_error`, `tst #0x100`,
-   `bl png_set_PLTE`, `ldrh [r5, #0x4e]`, `ldrh [r7, #0x16]`). */
-void png_handle_PLTE(uint8 *png_ptr,uint8 *info_ptr,uint32 length)
-
-{
-  uint8 palette[3 * 256];   /* png_color[PNG_MAX_PALETTE_LENGTH] */
-  int32 num;
-  int32 i;
-  uint8 *pal_ptr;
-  uint8 buf[3];
-  const char *error_message = NULL;
-  const char *message = NULL;
-
-  /* mode +0x9c */
-  if ((*(uint32 *)(png_ptr + 0x9c) & 1) == 0)   /* PNG_HAVE_IHDR */
-    error_message = (const char *)(STRING_MISSING_IHDR_BEFORE_PLTE_OFFSET + 0x1036638);
-  else if ((*(uint32 *)(png_ptr + 0x9c) & 4) != 0)   /* PNG_HAVE_IDAT */
-    message = (const char *)(STRING_INVALID_PLTE_AFTER_IDAT_OFFSET + 0x1036648);
-  else if ((*(uint32 *)(png_ptr + 0x9c) & 2) != 0)   /* PNG_HAVE_PLTE */
-    error_message = (const char *)(STRING_DUPLICATE_PLTE_CHUNK_OFFSET + 0x103665c);
-  /* the binary shares one png_error call */
-  if (error_message != NULL)
-    png_error(png_ptr,error_message);
-
-  if (message == NULL) {
-    *(uint32 *)(png_ptr + 0x9c) |= 2;   /* PNG_HAVE_PLTE */
-    if ((png_ptr[0x15a] & 2) == 0)   /* color_type & PNG_COLOR_MASK_COLOR */
-      message = (const char *)(STRING_IGNORING_PLTE_CHUNK_IN_GRAYSCALE_PNG_OFFSET + 0x1036684);
-  }
-  /* the binary shares one png_warning call, and one png_crc_finish with the non-palette images */
-  if (message != NULL)
-    png_warning(png_ptr,message);
-  if (message != NULL || png_ptr[0x15a] != 3) {   /* PNG_COLOR_TYPE_PALETTE */
-    png_crc_finish(png_ptr,length);
-    return;
-  }
-
-  if (length > 3 * 256 || swv_rt_udiv(3,length).high != 0)
-    png_error(png_ptr,(const char *)(STRING_INVALID_PALETTE_CHUNK_OFFSET + 0x10366d0));
-
-  num = swv_rt_sdiv(3,(int32)length).low;
-  for (i = 0, pal_ptr = palette; i < num; i++, pal_ptr += 3) {
-    png_crc_read(png_ptr,buf,3);
-    pal_ptr[0] = buf[0];   /* red */
-    pal_ptr[1] = buf[1];   /* green */
-    pal_ptr[2] = buf[2];   /* blue */
-  }
-
-  /* If we actually NEED the PLTE chunk (ie for a paletted image), we do whatever the normal CRC
-     configuration tells us.  However, if we have an RGB image, the PLTE can be considered ancillary, so
-     we will act as though it is. */
-  if (png_ptr[0x15a] == 3)
-    png_crc_finish(png_ptr,0);
-  else if (png_crc_error(png_ptr)) {   /* Only if we have a CRC error */
-    /* flags +0xa0 */
-    if ((*(uint32 *)(png_ptr + 0xa0) & 0x100) == 0) {   /* PNG_FLAG_CRC_ANCILLARY_USE */
-      if ((*(uint32 *)(png_ptr + 0xa0) & 0x200) != 0)   /* PNG_FLAG_CRC_ANCILLARY_NOWARN */
-        png_chunk_error(png_ptr,(const char *)(STRING_CRC_ERROR_OFFSET_2 + 0x1036768));
-      else {
-        png_chunk_warning(png_ptr,(const char *)(STRING_CRC_ERROR_OFFSET_2 + 0x1036768));
-        return;
-      }
-    }
-    /* Otherwise, we (optionally) emit a warning and use the chunk. */
-    else if ((*(uint32 *)(png_ptr + 0xa0) & 0x200) == 0)
-      png_chunk_warning(png_ptr,(const char *)(STRING_CRC_ERROR_OFFSET_2 + 0x1036768));
-  }
-
-  png_set_PLTE(png_ptr,info_ptr,palette,num);
-
-  if (png_ptr[0x15a] == 3) {
-    if (info_ptr != NULL && (*(uint32 *)(info_ptr + 8) & 0x10) != 0) {   /* valid & PNG_INFO_tRNS */
-      if (*(uint16 *)(png_ptr + 0x14e) > (uint16)num) {   /* num_trans */
-        png_warning(png_ptr,
-                    (const char *)(STRING_TRUNCATING_INCORRECT_TRNS_CHUNK_LENGTH_OFFSET + 0x10367ec));
-        *(uint16 *)(png_ptr + 0x14e) = (uint16)num;
-      }
-      if (*(uint16 *)(info_ptr + 0x16) > (uint16)num) {
-        png_warning(png_ptr,
-                    (const char *)(STRING_TRUNCATING_INCORRECT_INFO_TRNS_CHUNK_LENGTH_OFFSET + 0x103680c));
-        *(uint16 *)(info_ptr + 0x16) = (uint16)num;
-      }
-    }
-  }
-}
-
-/* ==== 0x01036838  (file offset 0x36838)  png_handle_tRNS ============================================= */
-/* libpng 1.2.0's png_handle_tRNS(png_ptr, info_ptr, length) (pngrutil.c): png_error "Missing IHDR before
-   tRNS"; for a tRNS after IDAT or a second one, and for a bad length ("Incorrect tRNS chunk length", "Zero
-   length tRNS chunk") or a colour type with alpha ("tRNS chunk not allowed with alpha channel"), a warning
-   and png_crc_finish to skip it (the binary shares that png_warning call); "Missing PLTE before tRNS" is
-   only a warning. Reads a palette image's alpha table (length bytes, at most num_palette +0x14c when PLTE
-   came first, into a 256-byte buffer: CVE-2004-0597, a tRNS longer than 256 bytes before PLTE overruns the
-   stack, fixed in libpng 1.2.6; kept as is), an RGB image's 6-byte colour key (trans_values.red / .green /
-   .blue, +0x16a / +0x16c / +0x16e) or a grey image's 2-byte one (.gray, +0x170), sets num_trans (+0x14e),
-   and when png_crc_finish finds the CRC good stores them with png_set_tRNS(png_ptr, info_ptr, readbuf,
-   num_trans, &trans_values +0x168). Called by png_read_end and png_read_info (Ghidra had dropped all three
-   arguments there). Evidence: 0x01036838 - 0x010369d4 (`sub sp, sp, #0x108`, `tst r0, #1` / `bl
-   png_error`, `tst r0, #4`, `ldrne r0, [r7, #8]` / `tstne r0, #0x10`, `ldrb [r4, #0x15a]` / `cmp #3` /
-   `#2` / `#0`, `ldrh [r6, #0x4c]`, `strh [r6, #0x4e]`, the three `bl png_get_uint_16`, `bl png_warning` /
-   `bl png_crc_finish` at 0x0103696c, `add r3, r4, #0x168` / `bl png_set_tRNS`). */
-void png_handle_tRNS(uint8 *png_ptr,uint8 *info_ptr,uint32 length)
-
-{
-  uint8 readbuf[256];   /* PNG_MAX_PALETTE_LENGTH */
-  uint8 buf[6];
-  const char *message = NULL;
-
-  /* mode +0x9c */
-  if ((*(uint32 *)(png_ptr + 0x9c) & 1) == 0)   /* PNG_HAVE_IHDR */
-    png_error(png_ptr,(const char *)(STRING_MISSING_IHDR_BEFORE_TRNS_OFFSET + 0x1036864));
-  else if ((*(uint32 *)(png_ptr + 0x9c) & 4) != 0)   /* PNG_HAVE_IDAT */
-    message = (const char *)(STRING_INVALID_TRNS_AFTER_IDAT_OFFSET + 0x103687c);
-  else if (info_ptr != NULL && (*(uint32 *)(info_ptr + 8) & 0x10) != 0)   /* valid & PNG_INFO_tRNS */
-    message = (const char *)(STRING_DUPLICATE_TRNS_CHUNK_OFFSET + 0x1036894);
-
-  if (message == NULL) {
-    if (png_ptr[0x15a] == 3) {   /* PNG_COLOR_TYPE_PALETTE */
-      if ((*(uint32 *)(png_ptr + 0x9c) & 2) == 0)   /* PNG_HAVE_PLTE */
-        /* Should be an error, but we can cope with it */
-        png_warning(png_ptr,(const char *)(STRING_MISSING_PLTE_BEFORE_TRNS_OFFSET + 0x10368c4));
-      else if (length > *(uint16 *)(png_ptr + 0x14c))   /* num_palette */
-        message = (const char *)(STRING_INCORRECT_TRNS_CHUNK_LENGTH_OFFSET + 0x10368a4);
-
-      if (message == NULL && length == 0)
-        message = (const char *)(STRING_ZERO_LENGTH_TRNS_CHUNK_OFFSET + 0x10368e8);
-      if (message == NULL) {
-        png_crc_read(png_ptr,readbuf,length);
-        *(uint16 *)(png_ptr + 0x14e) = (uint16)length;   /* num_trans */
-      }
-    }
-    else if (png_ptr[0x15a] == 2) {   /* PNG_COLOR_TYPE_RGB */
-      if (length != 6)
-        message = (const char *)(STRING_INCORRECT_TRNS_CHUNK_LENGTH_OFFSET + 0x10368a4);
-      else {
-        png_crc_read(png_ptr,buf,length);
-        *(uint16 *)(png_ptr + 0x14e) = 1;
-        *(uint16 *)(png_ptr + 0x16a) = png_get_uint_16(buf);   /* trans_values.red */
-        *(uint16 *)(png_ptr + 0x16c) = png_get_uint_16(buf + 2);   /* .green */
-        *(uint16 *)(png_ptr + 0x16e) = png_get_uint_16(buf + 4);   /* .blue */
-      }
-    }
-    else if (png_ptr[0x15a] == 0) {   /* PNG_COLOR_TYPE_GRAY */
-      if (length != 2)
-        message = (const char *)(STRING_INCORRECT_TRNS_CHUNK_LENGTH_OFFSET + 0x10368a4);
-      else {
-        png_crc_read(png_ptr,buf,2);
-        *(uint16 *)(png_ptr + 0x14e) = 1;
-        *(uint16 *)(png_ptr + 0x170) = png_get_uint_16(buf);   /* trans_values.gray */
-      }
-    }
-    else
-      message = (const char *)(STRING_TRNS_CHUNK_NOT_ALLOWED_WITH_ALPHA_OFFSET + 0x1036960);
-  }
-
-  if (message != NULL) {
-    png_warning(png_ptr,message);
-    png_crc_finish(png_ptr,length);
-  }
-  else if (png_crc_finish(png_ptr,0) == 0)
-    png_set_tRNS(png_ptr,info_ptr,readbuf,*(uint16 *)(png_ptr + 0x14e),png_ptr + 0x168);
-}
-
-/* ==== 0x010369F4  (file offset 0x369F4)  png_handle_unknown ========================================== */
-/* libpng 1.2.0's png_handle_unknown(png_ptr, info_ptr, length) (pngrutil.c, without unknown or user
-   chunk support): after IDAT (mode +0x9c & 4) any chunk but IDAT (swv_memcmp with "IDAT") sets
-   PNG_AFTER_IDAT (8); checks the name (png_check_chunk_name on chunk_name +0x150), png_chunk_error
-   "unknown critical chunk" for a critical one (bit 0x20 of the first byte clear), and skips the length
-   bytes with png_crc_finish, the binary's tail jump (Ghidra had pasted png_crc_finish's body). info_ptr
-   is not read. Called by png_read_end and png_read_info. Evidence: 0x010369f4 - 0x01036a64 (`add r5,
-   r4, #0x150`, `tst r0, #4`, `mov r2, #4` / `bl swv_memcmp`, `orrne r0, r0, #8`, `bl
-   png_check_chunk_name`, `tst r0, #0x20` / `bleq png_chunk_error`, `mov r1, r6` / `b png_crc_finish`). */
-void png_handle_unknown(uint8 *png_ptr,uint8 *info_ptr,uint32 length)
-
-{
-  if ((*(uint32 *)(png_ptr + 0x9c) & 4) != 0) {   /* mode & PNG_HAVE_IDAT */
-    /* not an IDAT */
-    if (swv_memcmp(png_ptr + 0x150,(const uint8 *)(STRING_IDAT_OFFSET + 0x1036a20),4) != 0)
-      *(uint32 *)(png_ptr + 0x9c) |= 8;   /* PNG_AFTER_IDAT */
-  }
-
-  png_check_chunk_name(png_ptr,png_ptr + 0x150);
-
-  if ((png_ptr[0x150] & 0x20) == 0)   /* critical */
-    png_chunk_error(png_ptr,(const char *)(STRING_UNKNOWN_CRITICAL_CHUNK_OFFSET + 0x1036a54));
-
-  /* skip = length; a tail jump (b) to png_crc_finish */
-  png_crc_finish(png_ptr,length);
-}
-
-/* ==== 0x01036A70  (file offset 0x36A70)  png_info_destroy ============================================ */
-/* libpng 1.2.0's png_info_destroy(png_ptr, info_ptr) (png.c, without unknown-chunk support):
-   png_free_data(png_ptr, info_ptr, PNG_FREE_ALL 0x7fff, -1) and png_info_init_3(&info_ptr, 0x40) to
-   clear it (Ghidra had dropped the -1). Called by png_read_destroy. Evidence: 0x01036a70 - 0x01036a94
-   (`mvn r3, #0` / `lsr r2, r3, #0x11` / `bl png_free_data`, `mov r1, #0x40` / `add r0, sp, #8` / `bl
-   png_info_init_3`). */
-void png_info_destroy(uint8 *png_ptr,uint8 *info_ptr)
-
-{
-  png_free_data(png_ptr,info_ptr,0x7fff,-1);   /* PNG_FREE_ALL */
-  png_info_init_3(&info_ptr,0x40);   /* sizeof(png_info) */
-}
-
-/* ==== 0x01036A98  (file offset 0x36A98)  png_info_init_3 ============================================= */
-/* libpng 1.2.0's png_info_init_3(ptr_ptr, png_info_struct_size) (png.c): when the caller's png_info is
-   smaller than this build's (0x40), destroys it and makes a new one
-   (png_create_struct(PNG_STRUCT_INFO)) into *ptr_ptr; then clears the 0x40 bytes, the memset being the
-   binary's tail jump (r0 is left the info pointer; void, as libpng's). Called by png_create_info_struct
-   and png_info_destroy. Evidence: 0x01036a98 - 0x01036ac8 (`ldr r4, [r0]`, `cmp r1, #0x40` / `bcs`, `bl
-   png_destroy_struct`, `mov r0, #2` / `bl png_create_struct`, `mov r2, #0x40` / `mov r1, #0` / `b
-   thunk_swv_memset`). */
-void png_info_init_3(uint8 **ptr_ptr,uint32 png_info_struct_size)
-
-{
-  uint8 *info_ptr = *ptr_ptr;
-
-  if (0x40 > png_info_struct_size) {   /* sizeof(png_info) */
-    png_destroy_struct(info_ptr);
-    info_ptr = (uint8 *)png_create_struct(2);   /* PNG_STRUCT_INFO */
-    *ptr_ptr = info_ptr;
-  }
-
-  /* set everything to 0; a tail jump (b) to the memset */
-  thunk_swv_memset(info_ptr,0,0x40);
-}
-
-/* ==== 0x01036ACC  (file offset 0x36ACC)  png_init_read_transformations =============================== */
-/* libpng 1.2.0's png_init_read_transformations(png_ptr) (pngrtran.c): empty in this build, its whole
-   body being behind the background, gamma, expand and shift transformations, none of which is built in.
-   Called by png_read_start_row. Evidence: 0x01036acc (`bx lr`). */
-void png_init_read_transformations(uint8 *png_ptr)
-
-{
-}
-
-/* ==== 0x01036AD0  (file offset 0x36AD0)  png_malloc ================================================== */
-/* libpng 1.2.0's png_malloc(png_ptr, size) (pngmem.c, built without PNG_USER_MEM_SUPPORTED, so
-   png_malloc_default's body): NULL when png_ptr or size is 0, else helper_malloc (the source's malloc),
-   with png_error(png_ptr, "Out of Memory") when that fails (the string at 0x010411A4). Evidence:
-   0x01036ad0 - 0x01036b04 (`movs r5, r0` / `cmpne r0, #0x0` / `moveq r0, #0x0`, `bl 0x01039598`, `ldreq
-   r1, [0x1036b08]` / `addeq r1, pc, r1` / `bleq 0x01036088`). */
-void *png_malloc(uint8 *png_ptr,uint32 size)
-
-{
-  void *ret = NULL;
-
-  if (png_ptr != NULL && size != 0) {
-    ret = helper_malloc(size);
-    if (ret == NULL)
-      png_error(png_ptr,(const char *)(STRING_OUT_OF_MEMORY_OFFSET + 0x1036afc));
-  }
-  return ret;
-}
-
-/* ==== 0x01036B0C  (file offset 0x36B0C)  png_memcpy_check ============================================ */
-/* libpng 1.2.0's png_memcpy_check(png_ptr, s1, s2, length) (pngmem.c): memcpy(s1, s2, length) through
-   thunk_swv_memcpy, returning s1; the source's size check (png_error "Overflow in png_memcpy_check.")
-   compiles away on a 32-bit target. Evidence: 0x01036b0c - 0x01036b18 (`mov r0, r1` / `mov r1, r2` / `mov
-   r2, r3` / `b 0x01039dec`, a tail jump to the thunk; Ghidra had merged it, swv_memcpy and rt_memcpy). */
-void *png_memcpy_check(uint8 *png_ptr,void *s1,void *s2,uint32 length)
-
-{
-  void *result = (void *)thunk_swv_memcpy((undefined4)s1,(undefined4)s2,(undefined4)length);
-
-  return result;
-}
-
-/* ==== 0x01036B1C  (file offset 0x36B1C)  png_memset_check ============================================ */
-/* libpng 1.2.0's png_memset_check(png_ptr, s1, value, length) (pngmem.c): memset(s1, value, length)
-   through thunk_swv_memset, its result returned (the binary: the arguments moved down a register and a
-   tail jump to thunk_swv_memset; Ghidra had merged the thunk and swv_memset). The source's size check
-   (png_error "Overflow in png_memset_check.") compiles away on a 32-bit target. Evidence: 0x01036b1c -
-   0x01036b28 (`mov r0, r1` / `mov r1, r2` / `mov r2, r3` / `b 0x01039df0`). */
-void *png_memset_check(uint8 *png_ptr,void *s1,int32 value,uint32 length)
-
-{
-  void *result = (void *)thunk_swv_memset((undefined4)s1,(uint)value,(undefined4)length);
-
-  return result;
-}
-
-/* ==== 0x01036B2C  (file offset 0x36B2C)  png_read_data =============================================== */
-/* libpng 1.2.0's png_read_data(png_ptr, data, length) (pngrio.c): the png_struct's read_data_fn (+0x90, an
-   absolute address) with png_ptr, data and length when it is set (a tail jump, r0 - r2 passed through),
-   else png_error(png_ptr, "Call to NULL read function") (the message at 0x0103FFA4, pc + 0x9464 from the
-   literal at 0x01036b44; a tail jump too; Ghidra had dropped the arguments and merged png_error in).
-   Evidence: 0x01036b2c - 0x01036b44 (`ldr r3, [r0, #0x90]` / `cmp r3, #0x0`, `ldreq r1, [0x1036b44]` /
-   `addeq r1, pc, r1` / `beq 0x01036088`, `bxne r3`). */
-void png_read_data(uint8 *png_ptr,uint8 *data,uint32 length)
-
-{
-  void (*read_data_fn)(uint8 *,uint8 *,uint32) = *(void (**)(uint8 *,uint8 *,uint32))(png_ptr + 0x90);
-
-  if (read_data_fn == NULL)
-    png_error(png_ptr,(const char *)(STRING_CALL_TO_NULL_READ_FUNCTION_OFFSET + 0x1036b40));
-  else
-    (*read_data_fn)(png_ptr,data,length);
-}
-
-/* ==== 0x01036B48  (file offset 0x36B48)  png_read_destroy ============================================ */
-/* libpng 1.2.0's png_read_destroy(png_ptr, info_ptr, end_info_ptr) (pngread.c, PNG_FREE_ME_SUPPORTED,
-   without dither, gamma, background, hIST or progressive reading): png_info_destroy on the info
-   structures given; frees zbuf (+0xe0), big_row_buf (+0x180) and prev_row (+0x11c), the palette
-   (+0x148, png_zfree) and trans (+0x164) when free_me (+0x17c) has PNG_FREE_PLTE (0x1000) /
-   PNG_FREE_TRNS (0x2000), clearing those bits; inflateEnd on the zstream (+0xa8); then clears the
-   0x184-byte png_struct, keeping the jmpbuf (0x80 bytes, through a stack copy), error_fn, warning_fn
-   and error_ptr (+0x80 - +0x88). Called by png_destroy_read_struct. Evidence: 0x01036b48 - 0x01036c20
-   (`sub sp, sp, #0x84`, the two `blne png_info_destroy`, three `bl png_free`, `tst r0, #0x1000` / `blne
-   png_zfree`, `bic #0x1000`, `tst #0x2000` / `blne png_free`, `add r0, r4, #0xa8` / `bl inflateEnd`,
-   `mov r2, #0x80` / `bl thunk_swv_memcpy`, `ldm r7, {r5, r6, r7}`, `mov r2, #0x184` / `bl
-   thunk_swv_memset`, `stm r3, {r5, r6, r7}`). */
-void png_read_destroy(uint8 *png_ptr,uint8 *info_ptr,uint8 *end_info_ptr)
-
-{
-  uint8 tmp_jmp[0x80];   /* jmp_buf */
-  void (*error_fn)(uint8 *png_ptr,const char *message);
-  void (*warning_fn)(uint8 *png_ptr,const char *message);
-  void *error_ptr;
-
-  if (info_ptr != NULL)
-    png_info_destroy(png_ptr,info_ptr);
-  if (end_info_ptr != NULL)
-    png_info_destroy(png_ptr,end_info_ptr);
-
-  png_free(png_ptr,*(void **)(png_ptr + 0xe0));   /* zbuf */
-  png_free(png_ptr,*(void **)(png_ptr + 0x180));   /* big_row_buf */
-  png_free(png_ptr,*(void **)(png_ptr + 0x11c));   /* prev_row */
-
-  /* free_me +0x17c */
-  if ((*(uint32 *)(png_ptr + 0x17c) & 0x1000) != 0)   /* PNG_FREE_PLTE */
-    png_zfree(png_ptr,*(void **)(png_ptr + 0x148));   /* palette */
-  *(uint32 *)(png_ptr + 0x17c) &= ~0x1000;
-  if ((*(uint32 *)(png_ptr + 0x17c) & 0x2000) != 0)   /* PNG_FREE_TRNS */
-    png_free(png_ptr,*(void **)(png_ptr + 0x164));   /* trans */
-  *(uint32 *)(png_ptr + 0x17c) &= ~0x2000;
-
-  inflateEnd((z_stream *)(png_ptr + 0xa8));
-
-  /* Save the important info out of the png_struct, in case it is being used again. */
-  thunk_swv_memcpy(tmp_jmp,png_ptr,0x80);   /* png_ptr->jmpbuf */
-  error_fn = *(void (**)(uint8 *,const char *))(png_ptr + 0x80);
-  warning_fn = *(void (**)(uint8 *,const char *))(png_ptr + 0x84);
-  error_ptr = *(void **)(png_ptr + 0x88);
-
-  thunk_swv_memset(png_ptr,0,0x184);   /* sizeof(png_struct) */
-
-  *(void (**)(uint8 *,const char *))(png_ptr + 0x80) = error_fn;
-  *(void (**)(uint8 *,const char *))(png_ptr + 0x84) = warning_fn;
-  *(void **)(png_ptr + 0x88) = error_ptr;
-  thunk_swv_memcpy(png_ptr,tmp_jmp,0x80);
-}
-
-/* ==== 0x01036C24  (file offset 0x36C24)  png_read_end ================================================ */
-/* libpng 1.2.0's png_read_end(png_ptr, info_ptr) (pngread.c, with only the tRNS ancillary chunk built in):
-   finishes the last IDAT's CRC (png_crc_finish(0)), then reads chunks (a 4-byte length through
-   png_read_data, png_reset_crc, the name into chunk_name +0x150 with png_crc_read) and passes them to
-   png_handle_IHDR / IEND / PLTE / tRNS / unknown, an IDAT being png_error("Too many IDAT's found") unless
-   empty and before PNG_AFTER_IDAT (8) and else skipped with png_crc_finish, until mode (+0x9c) has
-   PNG_HAVE_IEND (0x10). Ghidra's two extra arguments were the chunk_length buffer on the stack. Called by
-   the engine's PNG loader swvLoader_DecodePng. Evidence: 0x01036c24 - 0x01036d9c (`mov r1, #0` / `bl
-   png_crc_finish`, `mov r2, #4` / `bl png_read_data`, `bl png_get_uint_32`, `bl png_reset_crc`, `bl
-   png_crc_read`, the `bl swv_memcmp` chain, `bl png_error`, `tst r0, #0x10`). */
-void png_read_end(uint8 *png_ptr,uint8 *info_ptr)
-
-{
-  uint8 chunk_length[4];
-  uint32 length;
-  uint8 *chunk_name = png_ptr + 0x150;
-
-  png_crc_finish(png_ptr,0);   /* Finish off CRC from last IDAT chunk */
-
-  do {
-    png_read_data(png_ptr,chunk_length,4);
-    length = png_get_uint_32(chunk_length);
-    png_reset_crc(png_ptr);
-    png_crc_read(png_ptr,chunk_name,4);
-
-    if (swv_memcmp(chunk_name,(const uint8 *)(STRING_IHDR_OFFSET + 0x1036ca0),4) == 0)
-      png_handle_IHDR(png_ptr,info_ptr,length);
-    else if (swv_memcmp(chunk_name,(const uint8 *)(STRING_IEND_OFFSET + 0x1036cd0),4) == 0)
-      png_handle_IEND(png_ptr,info_ptr,length);
-    else if (swv_memcmp(chunk_name,(const uint8 *)(STRING_IDAT_OFFSET_2 + 0x1036c44),4) == 0) {
-      /* Zero length IDATs are legal after the last IDAT has been read, but not after other chunks have
-         been read. */
-      if (length > 0 || (*(uint32 *)(png_ptr + 0x9c) & 8) != 0)   /* mode & PNG_AFTER_IDAT */
-        png_error(png_ptr,(const char *)(STRING_TOO_MANY_IDAT_S_FOUND_OFFSET + 0x1036c4c));
-      png_crc_finish(png_ptr,length);
-    }
-    else if (swv_memcmp(chunk_name,(const uint8 *)(STRING_PLTE_OFFSET + 0x1036c54),4) == 0)
-      png_handle_PLTE(png_ptr,info_ptr,length);
-    else if (swv_memcmp(chunk_name,(const uint8 *)(STRING_TRNS_OFFSET + 0x1036c5c),4) == 0)
-      png_handle_tRNS(png_ptr,info_ptr,length);
-    else
-      png_handle_unknown(png_ptr,info_ptr,length);
-  } while ((*(uint32 *)(png_ptr + 0x9c) & 0x10) == 0);   /* PNG_HAVE_IEND */
-}
-
-/* ==== 0x01036DB4  (file offset 0x36DB4)  png_read_filter_row ========================================= */
-/* libpng 1.2.0's png_read_filter_row(png_ptr, row_info, row, prev_row, filter) (pngrutil.c): undoes the
-   row's PNG filter in place over rowbytes (row_info +4) bytes, bpp being (pixel_depth (+0xb) + 7) >> 3:
-   0 none, 1 Sub, 2 Up, 3 Average, 4 Paeth (the predictor of the PNG specification); any other filter
-   warns "Ignoring bad adaptive filter type" and zeroes the first byte. Called by png_read_row (Ghidra
-   had dropped the filter there, the 5th argument on the stack). Evidence: 0x01036db4 - 0x01036f58 (`cmp
-   r12, #4` / `addls pc, pc, r12, lsl #2`, `add r12, r12, #7` / `lsr #3`, the Paeth `rsbmi` absolute
-   values, `bl png_warning`, `strb r0, [r2]`). */
-void png_read_filter_row(uint8 *png_ptr,uint8 *row_info,uint8 *row,uint8 *prev_row,int32 filter)
-
-{
-  uint32 i;
-  uint32 istop;
-  uint32 bpp;
-  uint8 *rp;
-  uint8 *pp;
-  uint8 *lp;
-  uint8 *cp;
-  int32 a;
-  int32 b;
-  int32 c;
-  int32 pa;
-  int32 pb;
-  int32 pc;
-  int32 p;
-
-  switch (filter) {
-  case 0:   /* PNG_FILTER_VALUE_NONE */
-    break;
-  case 1:   /* PNG_FILTER_VALUE_SUB */
-    istop = *(uint32 *)(row_info + 4);   /* rowbytes */
-    bpp = (row_info[0xb] + 7) >> 3;   /* pixel_depth */
-    rp = row + bpp;
-    lp = row;
-    for (i = bpp; i < istop; i++) {
-      *rp = (uint8)(((int32)*rp + (int32)*lp++) & 0xff);
-      rp++;
-    }
-    break;
-  case 2:   /* PNG_FILTER_VALUE_UP */
-    istop = *(uint32 *)(row_info + 4);
-    rp = row;
-    pp = prev_row;
-    for (i = 0; i < istop; i++) {
-      *rp = (uint8)(((int32)*rp + (int32)*pp++) & 0xff);
-      rp++;
-    }
-    break;
-  case 3:   /* PNG_FILTER_VALUE_AVG */
-    rp = row;
-    pp = prev_row;
-    lp = row;
-    bpp = (row_info[0xb] + 7) >> 3;
-    istop = *(uint32 *)(row_info + 4) - bpp;
-    for (i = 0; i < bpp; i++) {
-      *rp = (uint8)(((int32)*rp + ((int32)*pp++ / 2)) & 0xff);
-      rp++;
-    }
-    for (i = 0; i < istop; i++) {
-      *rp = (uint8)(((int32)*rp + (int32)(*pp++ + *lp++) / 2) & 0xff);
-      rp++;
-    }
-    break;
-  case 4:   /* PNG_FILTER_VALUE_PAETH */
-    rp = row;
-    pp = prev_row;
-    lp = row;
-    cp = prev_row;
-    bpp = (row_info[0xb] + 7) >> 3;
-    istop = *(uint32 *)(row_info + 4) - bpp;
-    for (i = 0; i < bpp; i++) {
-      *rp = (uint8)(((int32)*rp + (int32)*pp++) & 0xff);
-      rp++;
-    }
-    for (i = 0; i < istop; i++) {   /* use leftover rp,pp */
-      a = *lp++;
-      b = *pp++;
-      c = *cp++;
-      p = b - c;
-      pc = a - c;
-      pa = p < 0 ? -p : p;
-      pb = pc < 0 ? -pc : pc;
-      pc = (p + pc) < 0 ? -(p + pc) : p + pc;
-      p = (pa <= pb && pa <= pc) ? a : (pb <= pc) ? b : c;
-      *rp = (uint8)(((int32)*rp + p) & 0xff);
-      rp++;
-    }
-    break;
-  default:
-    png_warning(png_ptr,(const char *)(STRING_IGNORING_BAD_ADAPTIVE_FILTER_TYPE_OFFSET + 0x1036f5c));
-    *row = 0;
-    break;
-  }
-}
-
-/* ==== 0x01036F6C  (file offset 0x36F6C)  png_read_finish_row ========================================= */
-/* libpng 1.2.0's png_read_finish_row(png_ptr) (pngrutil.c): counts the row (row_number +0x118); after
-   the last one (num_rows +0x104) of an interlaced image (+0x157) clears prev_row (+0x11c,
-   png_memset_check) and moves on to the next pass (+0x158) with rows in it, setting iwidth (+0x114) and
-   irowbytes (+0x110) and, without PNG_INTERLACE (2) in transformations, num_rows, from the Adam7 tables
-   png_pass_start / _inc / _ystart / _yinc (the divisions are the runtime's swv_rt_udiv); after the last
-   pass, unless PNG_FLAG_ZLIB_FINISHED (0x20) is in flags, inflates (feeding IDAT chunks as png_read_row
-   does) into a 1-byte dummy until Z_STREAM_END, png_error "Not enough image data", "Decompression
-   Error" (or the zstream's msg +0xc0) or "Extra compressed data", then sets PNG_AFTER_IDAT and the
-   flag; png_error("Extra compression data") for any data left; inflateReset. Ghidra's three extra
-   arguments were the chunk_length and dummy buffers on the stack. Called by png_read_row. Evidence:
-   0x01036f6c - 0x01037220 (`ldr [r0, #0x118]` / `add #1`, `bl png_memset_check`, `strb r5, [r4,
-   #0x158]` / `cmp r5, #7`, the two `bl swv_rt_udiv`, `tst r0, #2`, `add r0, sp, #8` / `str r0, [r4,
-   #0xb4]`, `bl inflate`, `bl inflateReset`). */
-void png_read_finish_row(uint8 *png_ptr)
-
-{
-  const int32 *png_pass_start = (const int32 *)(PNG_PASS_START_OFFSET + 0x1036fc8);
-  const int32 *png_pass_inc = (const int32 *)(PNG_PASS_INC_OFFSET_2 + 0x1036fd0);
-  const int32 *png_pass_ystart = (const int32 *)(PNG_PASS_YSTART_OFFSET + 0x1036fd8);
-  const int32 *png_pass_yinc = (const int32 *)(PNG_PASS_YINC_OFFSET + 0x1036fe0);
-  uint8 chunk_length[4];
-  uint8 extra;
-  int32 ret;
-
-  (*(uint32 *)(png_ptr + 0x118))++;   /* row_number */
-  if (*(uint32 *)(png_ptr + 0x118) < *(uint32 *)(png_ptr + 0x104))   /* num_rows */
-    return;
-
-  if (png_ptr[0x157] != 0) {   /* interlaced */
-    *(uint32 *)(png_ptr + 0x118) = 0;
-    png_memset_check(png_ptr,*(void **)(png_ptr + 0x11c),0,*(uint32 *)(png_ptr + 0x10c) + 1);
-    do {
-      png_ptr[0x158]++;   /* pass */
-      if (png_ptr[0x158] >= 7)
-        break;
-      /* iwidth, irowbytes */
-      *(uint32 *)(png_ptr + 0x114) =
-        swv_rt_udiv(png_pass_inc[png_ptr[0x158]],
-                    *(uint32 *)(png_ptr + 0xfc) + png_pass_inc[png_ptr[0x158]] - 1 -
-                    png_pass_start[png_ptr[0x158]]).low;
-      *(uint32 *)(png_ptr + 0x110) = ((*(uint32 *)(png_ptr + 0x114) * png_ptr[0x15d] + 7) >> 3) + 1;
-      if ((*(uint32 *)(png_ptr + 0xa4) & 2) == 0) {   /* !PNG_INTERLACE */
-        *(uint32 *)(png_ptr + 0x104) =
-          swv_rt_udiv(png_pass_yinc[png_ptr[0x158]],
-                      *(uint32 *)(png_ptr + 0x100) + png_pass_yinc[png_ptr[0x158]] - 1 -
-                      png_pass_ystart[png_ptr[0x158]]).low;
-        if (*(uint32 *)(png_ptr + 0x104) == 0)
-          continue;
-      }
-      else
-        break;
-    } while (*(uint32 *)(png_ptr + 0x114) == 0);
-
-    if (png_ptr[0x158] < 7)
-      return;
-  }
-
-  if ((*(uint32 *)(png_ptr + 0xa0) & 0x20) == 0) {   /* PNG_FLAG_ZLIB_FINISHED */
-    *(uint8 **)(png_ptr + 0xb4) = &extra;   /* zstream.next_out */
-    *(uint32 *)(png_ptr + 0xb8) = 1;   /* zstream.avail_out */
-    for (;;) {
-      if (*(uint32 *)(png_ptr + 0xac) == 0) {
-      while (*(uint32 *)(png_ptr + 0x140) == 0) {   /* idat_size */
-        png_crc_finish(png_ptr,0);
-        png_read_data(png_ptr,chunk_length,4);
-        *(uint32 *)(png_ptr + 0x140) = png_get_uint_32(chunk_length);
-        png_reset_crc(png_ptr);
-        png_crc_read(png_ptr,png_ptr + 0x150,4);   /* chunk_name */
-        if (swv_memcmp(png_ptr + 0x150,(const uint8 *)(STRING_IDAT_OFFSET_3 + 0x103708c),4))
-          png_error(png_ptr,(const char *)(STRING_NOT_ENOUGH_IMAGE_DATA_OFFSET + 0x1037094));
-      }
-      /* zstream: next_in +0xa8, avail_in +0xac; zbuf +0xe0, zbuf_size +0xe4 */
-      *(uint32 *)(png_ptr + 0xac) = *(uint32 *)(png_ptr + 0xe4);
-      *(uint8 **)(png_ptr + 0xa8) = *(uint8 **)(png_ptr + 0xe0);
-      if (*(uint32 *)(png_ptr + 0xe4) > *(uint32 *)(png_ptr + 0x140))
-        *(uint32 *)(png_ptr + 0xac) = *(uint32 *)(png_ptr + 0x140);
-      png_crc_read(png_ptr,*(uint8 **)(png_ptr + 0xe0),*(uint32 *)(png_ptr + 0xac));
-      *(uint32 *)(png_ptr + 0x140) -= *(uint32 *)(png_ptr + 0xac);
-      }
-      ret = inflate((z_stream *)(png_ptr + 0xa8),1);   /* Z_PARTIAL_FLUSH */
-      if (ret == 1) {   /* Z_STREAM_END */
-        if (*(uint32 *)(png_ptr + 0xb8) == 0 || *(uint32 *)(png_ptr + 0xac) != 0 ||
-            *(uint32 *)(png_ptr + 0x140) != 0)
-          png_error(png_ptr,(const char *)(STRING_EXTRA_COMPRESSED_DATA_OFFSET + 0x10370a4));
-        *(uint32 *)(png_ptr + 0x9c) |= 8;   /* mode |= PNG_AFTER_IDAT */
-        *(uint32 *)(png_ptr + 0xa0) |= 0x20;   /* flags |= PNG_FLAG_ZLIB_FINISHED */
-        break;
-      }
-      if (ret != 0)   /* Z_OK */
-        png_error(png_ptr,*(const char **)(png_ptr + 0xc0) != NULL ? *(const char **)(png_ptr + 0xc0) :
-                          (const char *)(STRING_DECOMPRESSION_ERROR_OFFSET + 0x103709c));
-      if (*(uint32 *)(png_ptr + 0xb8) == 0)
-        png_error(png_ptr,(const char *)(STRING_EXTRA_COMPRESSED_DATA_OFFSET + 0x10370a4));
-    }
-    *(uint32 *)(png_ptr + 0xb8) = 0;
-  }
-
-  if (*(uint32 *)(png_ptr + 0x140) != 0 || *(uint32 *)(png_ptr + 0xac) != 0)
-    png_error(png_ptr,(const char *)(STRING_EXTRA_COMPRESSION_DATA_OFFSET + 0x10371d4));
-
-  inflateReset((z_stream *)(png_ptr + 0xa8));
-
-  *(uint32 *)(png_ptr + 0x9c) |= 8;   /* PNG_AFTER_IDAT */
-}
-
-/* ==== 0x01037248  (file offset 0x37248)  png_read_image ============================================== */
-/* libpng 1.2.0's png_read_image(png_ptr, image) (pngread.c): sets num_rows (+0x104) to height (+0x100)
-   and reads every row of the image, once per interlace pass (png_set_interlace_handling), with
-   png_read_row(png_ptr, image[i], NULL). Called by the engine's PNG loader swvLoader_DecodePng. Evidence:
-   0x01037248 - 0x010372a4 (`bl png_set_interlace_handling`, `ldr r8, [r6, #0x100]` / `str r8, [r6,
-   #0x104]`, `mov r2, #0` / `ldr r1, [r4]` / `bl png_read_row`, the two loops). */
-void png_read_image(uint8 *png_ptr,uint8 **image)
-
-{
-  uint32 i;
-  uint32 image_height;
-  int32 pass;
-  int32 j;
-  uint8 **rp;
-
-  pass = png_set_interlace_handling(png_ptr);
-  image_height = *(uint32 *)(png_ptr + 0x100);   /* height */
-  *(uint32 *)(png_ptr + 0x104) = image_height;   /* num_rows: make sure this is set correctly */
-
-  for (j = 0; j < pass; j++) {
-    rp = image;
-    for (i = 0; i < image_height; i++) {
-      png_read_row(png_ptr,*rp,NULL);
-      rp++;
-    }
-  }
-}
-
-/* ==== 0x010372A8  (file offset 0x372A8)  png_read_info =============================================== */
-/* libpng 1.2.0's png_read_info(png_ptr, info_ptr) (pngread.c, with only the tRNS ancillary chunk built
-   in): checks the signature bytes not yet seen (sig_bytes +0x160) into info_ptr->signature (+0x20) with
-   png_read_data and png_sig_cmp, png_error "Not a PNG file" or "PNG file corrupted by ASCII conversion"
-   (one shared call), and sets PNG_HAVE_PNG_SIGNATURE (0x1000) when fewer than 3 were checked before;
-   then reads chunks as png_read_end does (IHDR, IEND, PLTE, tRNS, unknown) up to the first IDAT, where
-   png_error("Missing IHDR before IDAT" / "Missing PLTE before IDAT", one shared call) for a bad order,
-   and keeps its length as idat_size (+0x140) with PNG_HAVE_IDAT (4). Ghidra's two extra arguments were
-   the chunk_length buffer on the stack. Called by the engine's PNG loader swvLoader_DecodePng. Evidence:
-   0x010372a8 - 0x01037480 (`ldrb [r0, #0x160]` / `cmp #8`, `add r1, .., #0x20` / `bl png_read_data`,
-   `strb #8`, the two `bl png_sig_cmp`, `orrlo #0x1000`, the chunk loop, `ldrb [.., #0x15a]` / `cmp #3`,
-   `str [.., #0x140]`, `orr #4`). */
-void png_read_info(uint8 *png_ptr,uint8 *info_ptr)
-
-{
-  uint32 num_checked;
-  uint32 num_to_check;
-  uint8 chunk_length[4];
-  uint32 length;
-  uint8 *chunk_name = png_ptr + 0x150;
-  const char *message;
-
-  /* If we haven't checked all of the PNG signature bytes, do so now. */
-  if (png_ptr[0x160] < 8) {   /* sig_bytes */
-    num_checked = png_ptr[0x160];
-    num_to_check = 8 - num_checked;
-    png_read_data(png_ptr,info_ptr + 0x20 + num_checked,num_to_check);   /* info_ptr->signature */
-    png_ptr[0x160] = 8;
-
-    if (png_sig_cmp(info_ptr + 0x20,num_checked,num_to_check)) {
-      if (num_checked < 4 && png_sig_cmp(info_ptr + 0x20,num_checked,num_to_check - 4))
-        message = (const char *)(STRING_NOT_A_PNG_FILE_OFFSET + 0x1037324);
-      else
-        message = (const char *)(STRING_PNG_FILE_CORRUPTED_BY_ASCII_CONVERSION_OFFSET + 0x1037330);
-      png_error(png_ptr,message);
-    }
-    if (num_checked < 3)
-      *(uint32 *)(png_ptr + 0x9c) |= 0x1000;   /* PNG_HAVE_PNG_SIGNATURE */
-  }
-
-  for (;;) {
-    png_read_data(png_ptr,chunk_length,4);
-    length = png_get_uint_32(chunk_length);
-    png_reset_crc(png_ptr);
-    png_crc_read(png_ptr,chunk_name,4);
-
-    if (swv_memcmp(chunk_name,(const uint8 *)(STRING_IHDR_OFFSET_2 + 0x10373ac),4) == 0)
-      png_handle_IHDR(png_ptr,info_ptr,length);
-    else if (swv_memcmp(chunk_name,(const uint8 *)(STRING_IEND_OFFSET_2 + 0x1037350),4) == 0)
-      png_handle_IEND(png_ptr,info_ptr,length);
-    else if (swv_memcmp(chunk_name,(const uint8 *)(STRING_PLTE_OFFSET_2 + 0x1037358),4) == 0)
-      png_handle_PLTE(png_ptr,info_ptr,length);
-    else if (swv_memcmp(chunk_name,(const uint8 *)(STRING_IDAT_OFFSET_4 + 0x1037360),4) == 0)
-      break;
-    else if (swv_memcmp(chunk_name,(const uint8 *)(STRING_TRNS_OFFSET_2 + 0x1037368),4) == 0)
-      png_handle_tRNS(png_ptr,info_ptr,length);
-    else
-      png_handle_unknown(png_ptr,info_ptr,length);
-  }
-
-  /* IDAT; mode +0x9c */
-  message = NULL;
-  if ((*(uint32 *)(png_ptr + 0x9c) & 1) == 0)   /* PNG_HAVE_IHDR */
-    message = (const char *)(STRING_MISSING_IHDR_BEFORE_IDAT_OFFSET + 0x1037450);
-  else if (png_ptr[0x15a] == 3 && (*(uint32 *)(png_ptr + 0x9c) & 2) == 0)   /* palette, no PLTE */
-    message = (const char *)(STRING_MISSING_PLTE_BEFORE_IDAT_OFFSET + 0x103746c);
-  if (message != NULL)
-    png_error(png_ptr,message);
-  *(uint32 *)(png_ptr + 0x140) = length;   /* idat_size */
-  *(uint32 *)(png_ptr + 0x9c) |= 4;   /* PNG_HAVE_IDAT */
-}
-
-/* ==== 0x010374DC  (file offset 0x374DC)  png_read_row ================================================ */
-/* libpng 1.2.0's png_read_row(png_ptr, row, dsp_row) (pngread.c, with interlace handling): starts the
-   rows (png_read_start_row) unless PNG_FLAG_ROW_INIT (0x40); for an interlaced image read with
-   PNG_INTERLACE, a row the current pass (+0x158) does not hold only gets the pass's pixels merged into
-   dsp_row (png_combine_row with png_pass_dsp_mask, 0x0103FF88) and is counted (png_read_finish_row);
-   else png_error("Invalid attempt to read row data") before PNG_HAVE_IDAT, inflates irowbytes (+0x110)
-   into row_buf (+0x120), feeding it IDAT chunks (png_crc_finish, png_read_data, png_reset_crc,
-   png_crc_read; "Not enough image data" for another chunk), with png_error "Extra compressed data" at a
-   premature end and "Decompression error" (or the zstream's msg) on failure; sets row_info (+0x134)
-   from the image, undoes the filter (png_read_filter_row, when row_buf[0] is not 0), keeps it as
-   prev_row (png_memcpy_check), runs png_do_read_transformations, expands interlaced rows
-   (png_do_read_interlace for passes 0 - 5) and merges them into dsp_row and row (png_pass_mask,
-   0x0103FF6C), or copies the row whole (mask 0xff); then png_read_finish_row and the read_row_fn
-   (+0x174) with row_number and pass, a tail call (Ghidra had dropped pass, and the arguments of one
-   png_combine_row). The binary shares one png_combine_row call between the skipped rows' cases and one
-   between the interlaced row and the plain dsp_row. Called by png_read_image. Evidence: 0x010374dc -
-   0x010378e0 (`tst r0, #0x40` / `bleq png_read_start_row`, `addls pc, pc, r1, lsl #2` on the pass, the
-   `ldrne r2, [r8, #..]` masks, `bl png_combine_row` at 0x01037610, 0x01037868, 0x0103789c and
-   0x010378b4, `bl png_read_finish_row` at 0x01037624 and 0x010378bc, `bl inflate`, `bl
-   png_read_filter_row`, `bl png_memcpy_check`, `blne png_do_read_transformations`, `bllo
-   png_do_read_interlace`, `ldr r3, [r4, #0x174]` / `bxne ip`). */
-void png_read_row(uint8 *png_ptr,uint8 *row,uint8 *dsp_row)
-
-{
-  const int32 *png_pass_dsp_mask = (const int32 *)(PNG_PASS_DSP_MASK_OFFSET + 0x1037510);
-  const int32 *png_pass_mask = (const int32 *)(PNG_PASS_MASK_OFFSET + 0x1037880);
-  uint8 chunk_length[4];
-  int32 ret;
-  int32 skip;
-  int32 combine;
-  uint8 *last_row;
-  int32 last_mask;
-  void (*read_row_fn)(uint8 *png_ptr,uint32 row_number,int32 pass);
-
-  if ((*(uint32 *)(png_ptr + 0xa0) & 0x40) == 0)   /* PNG_FLAG_ROW_INIT */
-    png_read_start_row(png_ptr);
-
-  /* if interlaced and we do not need a new row, combine row and return; row_number +0x118, width +0xfc */
-  if (png_ptr[0x157] != 0 && (*(uint32 *)(png_ptr + 0xa4) & 2) != 0) {   /* PNG_INTERLACE */
-    skip = 0;
-    combine = dsp_row != NULL;
-    switch (png_ptr[0x158]) {   /* pass */
-    case 0:
-      skip = (*(uint32 *)(png_ptr + 0x118) & 7) != 0;
-      break;
-    case 1:
-      skip = (*(uint32 *)(png_ptr + 0x118) & 7) != 0 || *(uint32 *)(png_ptr + 0xfc) < 5;
-      break;
-    case 2:
-      skip = (*(uint32 *)(png_ptr + 0x118) & 7) != 4;
-      combine = dsp_row != NULL && (*(uint32 *)(png_ptr + 0x118) & 4) != 0;
-      break;
-    case 3:
-      skip = (*(uint32 *)(png_ptr + 0x118) & 3) != 0 || *(uint32 *)(png_ptr + 0xfc) < 3;
-      break;
-    case 4:
-      skip = (*(uint32 *)(png_ptr + 0x118) & 3) != 2;
-      combine = dsp_row != NULL && (*(uint32 *)(png_ptr + 0x118) & 2) != 0;
-      break;
-    case 5:
-      skip = (*(uint32 *)(png_ptr + 0x118) & 1) != 0 || *(uint32 *)(png_ptr + 0xfc) < 2;
-      break;
-    case 6:
-      skip = (*(uint32 *)(png_ptr + 0x118) & 1) == 0;
-      combine = 0;
-      break;
-    }
-    if (skip) {
-      if (combine)
-        png_combine_row(png_ptr,dsp_row,png_pass_dsp_mask[png_ptr[0x158]]);
-      png_read_finish_row(png_ptr);
-      return;
-    }
-  }
-
-  if ((*(uint32 *)(png_ptr + 0x9c) & 4) == 0)   /* mode & PNG_HAVE_IDAT */
-    png_error(png_ptr,(const char *)(STRING_INVALID_ATTEMPT_TO_READ_ROW_DATA_OFFSET + 0x1037640));
-
-  /* zstream.next_out +0xb4 = row_buf, avail_out +0xb8 = irowbytes */
-  *(uint8 **)(png_ptr + 0xb4) = *(uint8 **)(png_ptr + 0x120);
-  *(uint32 *)(png_ptr + 0xb8) = *(uint32 *)(png_ptr + 0x110);
-  do {
-    if (*(uint32 *)(png_ptr + 0xac) == 0) {
-      while (*(uint32 *)(png_ptr + 0x140) == 0) {   /* idat_size */
-        png_crc_finish(png_ptr,0);
-        png_read_data(png_ptr,chunk_length,4);
-        *(uint32 *)(png_ptr + 0x140) = png_get_uint_32(chunk_length);
-        png_reset_crc(png_ptr);
-        png_crc_read(png_ptr,png_ptr + 0x150,4);   /* chunk_name */
-        if (swv_memcmp(png_ptr + 0x150,(const uint8 *)(STRING_IDAT_OFFSET_5 + 0x103765c),4))
-          png_error(png_ptr,(const char *)(STRING_NOT_ENOUGH_IMAGE_DATA_OFFSET_2 + 0x1037664));
-      }
-      /* zstream: next_in +0xa8, avail_in +0xac; zbuf +0xe0, zbuf_size +0xe4 */
-      *(uint32 *)(png_ptr + 0xac) = *(uint32 *)(png_ptr + 0xe4);
-      *(uint8 **)(png_ptr + 0xa8) = *(uint8 **)(png_ptr + 0xe0);
-      if (*(uint32 *)(png_ptr + 0xe4) > *(uint32 *)(png_ptr + 0x140))
-        *(uint32 *)(png_ptr + 0xac) = *(uint32 *)(png_ptr + 0x140);
-      png_crc_read(png_ptr,*(uint8 **)(png_ptr + 0xe0),*(uint32 *)(png_ptr + 0xac));
-      *(uint32 *)(png_ptr + 0x140) -= *(uint32 *)(png_ptr + 0xac);
-    }
-    ret = inflate((z_stream *)(png_ptr + 0xa8),1);   /* Z_PARTIAL_FLUSH */
-    if (ret == 1) {   /* Z_STREAM_END */
-      if (*(uint32 *)(png_ptr + 0xb8) != 0 || *(uint32 *)(png_ptr + 0xac) != 0 ||
-          *(uint32 *)(png_ptr + 0x140) != 0)
-        png_error(png_ptr,(const char *)(STRING_EXTRA_COMPRESSED_DATA_OFFSET_2 + 0x1037758));
-      *(uint32 *)(png_ptr + 0x9c) |= 8;   /* mode |= PNG_AFTER_IDAT */
-      *(uint32 *)(png_ptr + 0xa0) |= 0x20;   /* flags |= PNG_FLAG_ZLIB_FINISHED */
-      break;
-    }
-    if (ret != 0)   /* Z_OK */
-      png_error(png_ptr,*(const char **)(png_ptr + 0xc0) != NULL ? *(const char **)(png_ptr + 0xc0) :
-                        (const char *)(STRING_DECOMPRESSION_ERROR_OFFSET_2 + 0x1037794));
-  } while (*(uint32 *)(png_ptr + 0xb8) != 0);
-
-  /* row_info +0x134: color_type, width = iwidth, channels, bit_depth, pixel_depth, rowbytes */
-  png_ptr[0x13c] = png_ptr[0x15a];
-  *(uint32 *)(png_ptr + 0x134) = *(uint32 *)(png_ptr + 0x114);
-  png_ptr[0x13e] = png_ptr[0x15e];
-  png_ptr[0x13d] = png_ptr[0x15b];
-  png_ptr[0x13f] = png_ptr[0x15d];
-  *(uint32 *)(png_ptr + 0x138) = (*(uint32 *)(png_ptr + 0x134) * png_ptr[0x13f] + 7) >> 3;
-
-  if ((*(uint8 **)(png_ptr + 0x120))[0] != 0)   /* row_buf[0], the filter */
-    png_read_filter_row(png_ptr,png_ptr + 0x134,*(uint8 **)(png_ptr + 0x120) + 1,
-                        *(uint8 **)(png_ptr + 0x11c) + 1,(int32)(*(uint8 **)(png_ptr + 0x120))[0]);
-
-  /* prev_row = row_buf, rowbytes + 1 */
-  png_memcpy_check(png_ptr,*(void **)(png_ptr + 0x11c),*(void **)(png_ptr + 0x120),
-                   *(uint32 *)(png_ptr + 0x10c) + 1);
-
-  if (*(uint32 *)(png_ptr + 0xa4) != 0)   /* transformations */
-    png_do_read_transformations(png_ptr);
-
-  /* blow up interlaced rows to full size */
-  if (png_ptr[0x157] != 0 && (*(uint32 *)(png_ptr + 0xa4) & 2) != 0) {
-    if (png_ptr[0x158] < 6)
-      png_do_read_interlace(png_ptr);
-    if (dsp_row != NULL)
-      png_combine_row(png_ptr,dsp_row,png_pass_dsp_mask[png_ptr[0x158]]);
-    last_row = row;
-    last_mask = row != NULL ? png_pass_mask[png_ptr[0x158]] : 0;
-  }
-  else {
-    if (row != NULL)
-      png_combine_row(png_ptr,row,0xff);
-    last_row = dsp_row;
-    last_mask = 0xff;
-  }
-  /* the binary shares this call: row with png_pass_mask, or dsp_row with 0xff */
-  if (last_row != NULL)
-    png_combine_row(png_ptr,last_row,last_mask);
-
-  png_read_finish_row(png_ptr);
-
-  read_row_fn = *(void (**)(uint8 *,uint32,int32))(png_ptr + 0x174);
-  if (read_row_fn != NULL)
-    /* a tail call (bx) */
-    (*read_row_fn)(png_ptr,*(uint32 *)(png_ptr + 0x118),png_ptr[0x158]);
-}
-
-/* ==== 0x01037904  (file offset 0x37904)  png_read_start_row ========================================== */
-/* libpng 1.2.0's png_read_start_row(png_ptr) (pngrutil.c, with only the pack and user transformations
-   built in): clears zstream.avail_in (+0xac), runs png_init_read_transformations, and sets num_rows
-   (+0x104), iwidth (+0x114) and irowbytes (+0x110), for an interlaced image from the Adam7 tables (pass
-   0's rows unless PNG_INTERLACE; the divisions are the runtime's swv_rt_udiv; the source's irowbytes
-   overflow check compiles away, png_size_t being 32 bits); then png_mallocs big_row_buf (+0x180) for
-   the widest row (width rounded up to 8 pixels at max_pixel_depth, 8 for packed depths below 8, plus a
-   byte and a pixel, plus 64), row_buf (+0x120) 32 bytes into it, and prev_row (+0x11c) of rowbytes + 1,
-   cleared with png_memset_check; sets PNG_FLAG_ROW_INIT (0x40). Called by png_read_row. Evidence:
-   0x01037904 - 0x01037a5c (`str r0, [r4, #0xac]`, `bl png_init_read_transformations`, `ldrb [r4,
-   #0x157]`, the two `bl swv_rt_udiv`, `cmpne r1, #8` / `movlo r0, #8`, `bic r1, r1, #7`, `add r1, r0,
-   #0x41` / `bl png_malloc`, `add r0, r0, #0x20`, `bl png_malloc`, `bl png_memset_check`, `orr r0, r0,
-   #0x40`). */
-void png_read_start_row(uint8 *png_ptr)
-
-{
-  const int32 *png_pass_yinc = (const int32 *)(PNG_PASS_YINC_OFFSET_2 + 0x103795c);
-  const int32 *png_pass_ystart = (const int32 *)(PNG_PASS_YSTART_OFFSET_2 + 0x1037974);
-  const int32 *png_pass_inc = (const int32 *)(PNG_PASS_INC_OFFSET_3 + 0x1037998);
-  const int32 *png_pass_start = (const int32 *)(PNG_PASS_START_OFFSET_2 + 0x10379ac);
-  int32 max_pixel_depth;
-  uint32 row_bytes;
-
-  *(uint32 *)(png_ptr + 0xac) = 0;   /* zstream.avail_in */
-  png_init_read_transformations(png_ptr);
-  if (png_ptr[0x157] != 0) {   /* interlaced */
-    if ((*(uint32 *)(png_ptr + 0xa4) & 2) == 0)   /* !PNG_INTERLACE */
-      *(uint32 *)(png_ptr + 0x104) =
-        swv_rt_udiv(png_pass_yinc[0],*(uint32 *)(png_ptr + 0x100) + png_pass_yinc[0] - 1 -
-                    png_pass_ystart[0]).low;
-    else
-      *(uint32 *)(png_ptr + 0x104) = *(uint32 *)(png_ptr + 0x100);
-
-    *(uint32 *)(png_ptr + 0x114) =
-      swv_rt_udiv(png_pass_inc[png_ptr[0x158]],
-                  *(uint32 *)(png_ptr + 0xfc) + png_pass_inc[png_ptr[0x158]] - 1 -
-                  png_pass_start[png_ptr[0x158]]).low;
-    row_bytes = ((*(uint32 *)(png_ptr + 0x114) * png_ptr[0x15d] + 7) >> 3) + 1;
-    *(uint32 *)(png_ptr + 0x110) = row_bytes;
-  }
-  else {
-    *(uint32 *)(png_ptr + 0x104) = *(uint32 *)(png_ptr + 0x100);   /* num_rows = height */
-    *(uint32 *)(png_ptr + 0x114) = *(uint32 *)(png_ptr + 0xfc);   /* iwidth = width */
-    *(uint32 *)(png_ptr + 0x110) = *(uint32 *)(png_ptr + 0x10c) + 1;   /* irowbytes = rowbytes + 1 */
-  }
-
-  max_pixel_depth = png_ptr[0x15d];   /* pixel_depth */
-  if ((*(uint32 *)(png_ptr + 0xa4) & 4) != 0 && png_ptr[0x15b] < 8)   /* PNG_PACK, bit_depth */
-    max_pixel_depth = 8;
-
-  /* align the width on the next larger 8 pixels.  Mainly used for interlacing */
-  row_bytes = (*(uint32 *)(png_ptr + 0xfc) + 7) & ~7;
-  /* calculate the maximum bytes needed, adding a byte and a pixel for safety's sake */
-  row_bytes = ((row_bytes * (uint32)max_pixel_depth + 7) >> 3) + 1 + ((max_pixel_depth + 7) >> 3);
-
-  *(uint8 **)(png_ptr + 0x180) = (uint8 *)png_malloc(png_ptr,row_bytes + 64);   /* big_row_buf */
-  *(uint8 **)(png_ptr + 0x120) = *(uint8 **)(png_ptr + 0x180) + 32;   /* row_buf */
-
-  *(uint8 **)(png_ptr + 0x11c) = (uint8 *)png_malloc(png_ptr,*(uint32 *)(png_ptr + 0x10c) + 1);
-  png_memset_check(png_ptr,*(void **)(png_ptr + 0x11c),0,*(uint32 *)(png_ptr + 0x10c) + 1);
-
-  *(uint32 *)(png_ptr + 0xa0) |= 0x40;   /* PNG_FLAG_ROW_INIT */
-}
-
-/* ==== 0x01037A70  (file offset 0x37A70)  png_reset_crc =============================================== */
-/* libpng 1.2.0's png_reset_crc(png_ptr) (png.c): the png_struct's crc (+0x144) = crc32(0, NULL, 0), the
-   initial value (0). Evidence: 0x01037a70 - 0x01037a8c (`mov r0, #0` / `mov r2, #0` / `mov r1, #0` /
-   `bl 0x0102e860` / `str r0, [r4, #0x144]`). */
-void png_reset_crc(uint8 *png_ptr)
-
-{
-  *(uint32 *)(png_ptr + 0x144) = crc32(0,NULL,0);
-}
-
-/* ==== 0x01037A90  (file offset 0x37A90)  png_set_IHDR ================================================ */
-/* libpng 1.2.0's png_set_IHDR(png_ptr, info_ptr, width, height, bit_depth, color_type, interlace_type,
-   compression_type, filter_type) (pngset.c, without MNG features): validates the header (png_error
-   "Image width or height is zero in IHDR", "Invalid image size in IHDR", "Invalid bit depth in IHDR",
-   "Invalid color type in IHDR", "Invalid color type/bit depth combination in IHDR", "Unknown interlace
-   method in IHDR", "Unknown compression method in IHDR", "Unknown filter method in IHDR") and stores it
-   in the png_info with its channels (+0x1d), pixel_depth (+0x1e) and rowbytes (+0xc; 0 with the warning
-   "Width too large to process image data; rowbytes will overflow." when width > 0x7fffffff / bytes per
-   pixel, the runtime's swv_rt_udiv). Called by png_handle_IHDR. Evidence: 0x01037a90 - 0x01037c40 (the
-   eight `bl png_error`, the `strb` at +0x18 .. +0x1e, `bl swv_rt_udiv`, `bl png_warning`). */
-void png_set_IHDR(uint8 *png_ptr,uint8 *info_ptr,uint32 width,uint32 height,int32 bit_depth,
-                  int32 color_type,
-                  int32 interlace_type,int32 compression_type,int32 filter_type)
-
-{
-  int32 rowbytes_per_pixel;
-
-  if (png_ptr == NULL || info_ptr == NULL)
-    return;
-
-  /* check for width and height valid values */
-  if (width == 0 || height == 0)
-    png_error(png_ptr,(const char *)(STRING_IMAGE_WIDTH_OR_HEIGHT_IS_ZERO_OFFSET + 0x1037ad0));
-  if (width > 0x7fffffff || height > 0x7fffffff)   /* PNG_MAX_UINT */
-    png_error(png_ptr,(const char *)(STRING_INVALID_IMAGE_SIZE_IN_IHDR_OFFSET + 0x1037ae8));
-
-  /* check other values */
-  if (bit_depth != 1 && bit_depth != 2 && bit_depth != 4 && bit_depth != 8 && bit_depth != 16)
-    png_error(png_ptr,(const char *)(STRING_INVALID_BIT_DEPTH_IN_IHDR_OFFSET + 0x1037b0c));
-
-  if (color_type < 0 || color_type == 1 || color_type == 5 || color_type > 6)
-    png_error(png_ptr,(const char *)(STRING_INVALID_COLOR_TYPE_IN_IHDR_OFFSET + 0x1037b38));
-
-  if ((color_type == 3 && bit_depth > 8) ||
-      ((color_type == 2 || color_type == 4 || color_type == 6) && bit_depth < 8))
-    png_error(png_ptr,(const char *)(STRING_INVALID_COLOR_TYPE_SLASH_BIT_DEPTH_OFFSET + 0x1037b74));
-
-  if (interlace_type >= 2)   /* PNG_INTERLACE_LAST */
-    png_error(png_ptr,(const char *)(STRING_UNKNOWN_INTERLACE_METHOD_IN_IHDR_OFFSET + 0x1037b8c));
-
-  if (compression_type != 0)   /* PNG_COMPRESSION_TYPE_BASE */
-    png_error(png_ptr,(const char *)(STRING_UNKNOWN_COMPRESSION_METHOD_IN_IHDR_OFFSET + 0x1037ba0));
-
-  if (filter_type != 0)   /* PNG_FILTER_TYPE_BASE */
-    png_error(png_ptr,(const char *)(STRING_UNKNOWN_FILTER_METHOD_IN_IHDR_OFFSET + 0x1037bb4));
-
-  *(uint32 *)(info_ptr + 0) = width;
-  *(uint32 *)(info_ptr + 4) = height;
-  info_ptr[0x18] = (uint8)bit_depth;
-  info_ptr[0x19] = (uint8)color_type;
-  info_ptr[0x1a] = (uint8)compression_type;
-  info_ptr[0x1b] = (uint8)filter_type;
-  info_ptr[0x1c] = (uint8)interlace_type;
-  if (info_ptr[0x19] == 3)   /* PNG_COLOR_TYPE_PALETTE */
-    info_ptr[0x1d] = 1;   /* channels */
-  else if (info_ptr[0x19] & 2)   /* PNG_COLOR_MASK_COLOR */
-    info_ptr[0x1d] = 3;
-  else
-    info_ptr[0x1d] = 1;
-  if (info_ptr[0x19] & 4)   /* PNG_COLOR_MASK_ALPHA */
-    info_ptr[0x1d]++;
-  info_ptr[0x1e] = (uint8)(info_ptr[0x1d] * info_ptr[0x18]);   /* pixel_depth */
-
-  /* check for overflow */
-  rowbytes_per_pixel = (info_ptr[0x1e] + 7) >> 3;
-  if (width > swv_rt_udiv((uint32)rowbytes_per_pixel,0x7fffffff).low) {   /* PNG_MAX_UINT / ... */
-    png_warning(png_ptr,(const char *)(STRING_WIDTH_TOO_LARGE_TO_PROCESS_IMAGE_OFFSET + 0x1037c44));
-    *(uint32 *)(info_ptr + 0xc) = 0;   /* rowbytes */
-  }
-  else
-    *(uint32 *)(info_ptr + 0xc) = (*(uint32 *)(info_ptr + 0) * info_ptr[0x1e] + 7) >> 3;
-}
-
-/* ==== 0x01037C78  (file offset 0x37C78)  png_set_PLTE ================================================ */
-/* libpng 1.2.0's png_set_PLTE(png_ptr, info_ptr, palette, num_palette) (pngset.c): frees the old
-   palette (png_free_data(PNG_FREE_PLTE 0x1000, 0); Ghidra had added an argument), copies the
-   num_palette RGB triples into a new one from png_zalloc, kept in both the png_struct (+0x148,
-   num_palette +0x14c) and the png_info (+0x10, +0x14), and sets PNG_FREE_PLTE in free_me (+0x38) and
-   PNG_INFO_PLTE (8) in valid. Called by png_handle_PLTE. Evidence: 0x01037c78 - 0x01037cf4 (`mov r2,
-   #0x1000` / `mov r3, #0` / `bl png_free_data`, `mov r2, #3` / `bl png_zalloc`, `add r2, r4, r4, lsl
-   #1` / `bl thunk_swv_memcpy`, `strh [.., #0x14c]` / `strh [.., #0x14]`). */
-void png_set_PLTE(uint8 *png_ptr,uint8 *info_ptr,const uint8 *palette,int32 num_palette)
-
-{
-  if (png_ptr == NULL || info_ptr == NULL)
-    return;
-
-  png_free_data(png_ptr,info_ptr,0x1000,0);   /* PNG_FREE_PLTE */
-  /* sizeof(png_color) 3 */
-  *(uint8 **)(png_ptr + 0x148) = (uint8 *)png_zalloc(png_ptr,(uint32)num_palette,3);
-  thunk_swv_memcpy(*(uint8 **)(png_ptr + 0x148),palette,(uint32)num_palette * 3);
-  *(uint8 **)(info_ptr + 0x10) = *(uint8 **)(png_ptr + 0x148);
-  *(uint16 *)(info_ptr + 0x14) = *(uint16 *)(png_ptr + 0x14c) = (uint16)num_palette;
-
-  *(uint32 *)(info_ptr + 0x38) |= 0x1000;   /* free_me |= PNG_FREE_PLTE */
-  *(uint32 *)(info_ptr + 8) |= 8;   /* valid |= PNG_INFO_PLTE */
-}
-
-/* ==== 0x01037CF8  (file offset 0x37CF8)  png_set_error_fn ============================================ */
-/* libpng 1.2.0's png_set_error_fn(png_ptr, error_ptr, error_fn, warning_fn) (pngerror.c): stores
-   error_ptr (+0x88), error_fn (+0x80) and warning_fn (+0x84). Called by png_create_read_struct.
-   Evidence: 0x01037cf8 - 0x01037d04 (`str r2, [r0, #0x80]` / `str r3, [r0, #0x84]` / `str r1, [r0,
-   #0x88]`). */
-void png_set_error_fn(uint8 *png_ptr,void *error_ptr,void (*error_fn)(uint8 *png_ptr,const char *message),
-                      void (*warning_fn)(uint8 *png_ptr,const char *message))
-
-{
-  *(void **)(png_ptr + 0x88) = error_ptr;
-  *(void (**)(uint8 *,const char *))(png_ptr + 0x80) = error_fn;
-  *(void (**)(uint8 *,const char *))(png_ptr + 0x84) = warning_fn;
-}
-
-/* ==== 0x01037D08  (file offset 0x37D08)  png_set_interlace_handling ================================== */
-/* libpng 1.2.0's png_set_interlace_handling(png_ptr) (pngtrans.c): for an interlaced image (+0x157)
-   sets PNG_INTERLACE (2) in transformations (+0xa4) and returns the 7 passes, else 1. Called by
-   png_read_image. Evidence: 0x01037d08 - 0x01037d24 (`ldrb [r0, #0x157]`, `orr #2`, `mov r0, #7`). */
-int32 png_set_interlace_handling(uint8 *png_ptr)
-
-{
-  if (png_ptr[0x157]) {   /* interlaced */
-    *(uint32 *)(png_ptr + 0xa4) |= 2;   /* PNG_INTERLACE */
-    return 7;
-  }
-  return 1;
-}
-
-/* ==== 0x01037D28  (file offset 0x37D28)  png_set_packing ============================================= */
-/* libpng 1.2.0's png_set_packing(png_ptr) (pngtrans.c): for bit depths below 8 (+0x15b) sets PNG_PACK (4)
-   in transformations (+0xa4) and usr_bit_depth (+0x15c) to 8. Called by the engine's PNG loader
-   swvLoader_DecodePng. Evidence: 0x01037d28 - 0x01037d44 (`ldrb [r0, #0x15b]` / `cmp #8`, `orr #4`, `strb
-   [r0, #0x15c]`). */
-void png_set_packing(uint8 *png_ptr)
-
-{
-  if (png_ptr[0x15b] < 8) {   /* bit_depth */
-    *(uint32 *)(png_ptr + 0xa4) |= 4;   /* PNG_PACK */
-    png_ptr[0x15c] = 8;   /* usr_bit_depth */
-  }
-}
-
-/* ==== 0x01037D48  (file offset 0x37D48)  png_set_read_fn ============================================= */
-/* libpng 1.2.0's png_set_read_fn(png_ptr, io_ptr, read_data_fn) (pngrio.c, built with PNG_NO_STDIO, so a
-   NULL read_data_fn is stored as it is): stores io_ptr (+0x94) and read_data_fn (+0x90); when a
-   write_data_fn (+0x8c) is set, clears it and warns twice, the second png_warning being the binary's tail
-   jump (Ghidra had pasted png_warning's code). Called by png_create_read_struct (NULL, NULL) and the
-   engine's PNG loader swvLoader_DecodePng (its read callback swvPng_ReadFromMemory). Evidence: 0x01037d48
-   - 0x01037d8c (`str r1, [r0, #0x94]` / `str r2, [r0, #0x90]`, `ldr r0, [r0, #0x8c]`, `str r0, [r4,
-   #0x8c]` of 0, `bl png_warning`, `b png_warning`). */
-void png_set_read_fn(uint8 *png_ptr,void *io_ptr,
-                     void (*read_data_fn)(uint8 *png_ptr,uint8 *data,uint32 length))
-
-{
-  *(void **)(png_ptr + 0x94) = io_ptr;
-  *(void (**)(uint8 *,uint8 *,uint32))(png_ptr + 0x90) = read_data_fn;
-
-  /* It is an error to write to a read device */
-  if (*(void **)(png_ptr + 0x8c) != NULL) {   /* write_data_fn */
-    *(void **)(png_ptr + 0x8c) = NULL;
-    png_warning(png_ptr,(const char *)(STRING_IT_S_AN_ERROR_TO_SET_OFFSET + 0x1037d74));
-    /* a tail jump (b) to png_warning */
-    png_warning(png_ptr,(const char *)(STRING_SAME_STRUCTURE_DOT_RESETTING_WRITE_DATA_OFFSET + 0x1037d88));
-  }
-}
-
-/* ==== 0x01037D98  (file offset 0x37D98)  png_set_strip_16 ============================================ */
-/* libpng 1.2.0's png_set_strip_16(png_ptr) (pngrtran.c): sets PNG_16_TO_8 (0x400) in transformations
-   (+0xa4). Called by the engine's PNG loader swvLoader_DecodePng. Evidence: 0x01037d98 - 0x01037da4 (`orr
-   #0x400`). */
-void png_set_strip_16(uint8 *png_ptr)
-
-{
-  *(uint32 *)(png_ptr + 0xa4) |= 0x400;   /* PNG_16_TO_8 */
-}
-
-/* ==== 0x01037DA8  (file offset 0x37DA8)  png_set_tRNS ================================================ */
-/* libpng 1.2.0's png_set_tRNS(png_ptr, info_ptr, trans, num_trans, trans_values) (pngset.c): with a
-   palette alpha table trans, frees the old one (png_free_data(PNG_FREE_TRNS 0x2000, 0)) and copies
-   num_trans bytes into a new png_malloc block kept in both the png_struct (+0x164) and the png_info
-   (+0x28), setting PNG_FREE_TRNS in free_me (+0x38); with a colour key trans_values copies its 10-byte
-   png_color_16 to +0x2c (num_trans 0 then counts as 1); stores num_trans (+0x16) and sets PNG_INFO_tRNS
-   (0x10) in valid. Called by png_handle_tRNS. Evidence: 0x01037da8 - 0x01037e44 (`mov r2, #0x2000` /
-   `bl png_free_data`, `bl png_malloc`, `str [.., #0x164]`, the two `bl thunk_swv_memcpy`, `mov r2,
-   #10`, `strh [.., #0x16]`). */
-void png_set_tRNS(uint8 *png_ptr,uint8 *info_ptr,const uint8 *trans,int32 num_trans,
-                  const uint8 *trans_values)
-
-{
-  if (png_ptr == NULL || info_ptr == NULL)
-    return;
-
-  if (trans != NULL) {
-    png_free_data(png_ptr,info_ptr,0x2000,0);   /* PNG_FREE_TRNS */
-    *(uint8 **)(png_ptr + 0x164) = *(uint8 **)(info_ptr + 0x28) =
-      (uint8 *)png_malloc(png_ptr,(uint32)num_trans);
-    thunk_swv_memcpy(*(uint8 **)(info_ptr + 0x28),trans,(uint32)num_trans);
-    *(uint32 *)(info_ptr + 0x38) |= 0x2000;   /* free_me |= PNG_FREE_TRNS */
-  }
-
-  if (trans_values != NULL) {
-    thunk_swv_memcpy(info_ptr + 0x2c,trans_values,10);   /* sizeof(png_color_16) */
-    if (num_trans == 0)
-      num_trans = 1;
-  }
-  *(uint16 *)(info_ptr + 0x16) = (uint16)num_trans;
-  *(uint32 *)(info_ptr + 8) |= 0x10;   /* valid |= PNG_INFO_tRNS */
-}
-
-/* ==== 0x01037E48  (file offset 0x37E48)  png_sig_cmp ================================================= */
-/* libpng 1.2.0's png_sig_cmp (the routine is certain; the engine's PNG decoder is libpng 1.2.0, from
-   its version string). Compares numToCheck bytes of sig, from start, with the PNG signature (89 50 4E 47
-   0D 0A 1A 0A, copied from its literal pool at 0x0103FD70): numToCheck is capped at 8 and clipped to
-   8 - start; 0 when it is 0 or start > 7, else swv_memcmp's result. */
-int32 png_sig_cmp(const uint8 *sig,uint32 start,uint32 numToCheck)
-
-{
-  const uint32 *pool;
-  uint32 signature[2];
-
-  pool = (const uint32 *)(PNG_SIGNATURE_OFFSET + 0x1037e58);
-  signature[0] = pool[0];
-  signature[1] = pool[1];
-  if (numToCheck > 8)
-    numToCheck = 8;
-  else if (numToCheck < 1)
-    return 0;
-  if (start > 7)
-    return 0;
-  if (start + numToCheck > 8)
-    numToCheck = 8 - start;
-  return swv_memcmp(sig + start,(const uint8 *)signature + start,numToCheck);
-}
-
-/* ==== 0x01037EB0  (file offset 0x37EB0)  png_warning ================================================= */
-/* libpng 1.2.0's png_warning(png_ptr, message) (pngerror.c, built without PNG_ERROR_NUMBERS_SUPPORTED, so
-   the "#nnn" error-number prefix is always skipped: up to the first space, offset at most 14) and the rest
-   of the message passed to the png_struct's warning_fn (+0x84, an absolute address; a tail jump); with
-   none set it returns: differs from the source, whose png_default_warning is not in this build. The
-   png_struct's other handlers: error_fn (+0x80, png_error), read_data_fn (+0x90, png_read_data). Evidence:
-   0x01037eb0 - 0x01037ee8 (`cmp r3, #0x23` / `bne`, `ldrb r3, [r1, r2]` / `cmp r3, #0x20` / `addne r2, r2,
-   #0x1` / `cmpne r2, #0xf` / `blt`, `ldr r3, [r0, #0x84]` / `addne r1, r1, r2` / `bxne r3`). */
-void png_warning(uint8 *png_ptr,const char *message)
-
-{
-  void (*warning_fn)(uint8 *,const char *) = *(void (**)(uint8 *,const char *))(png_ptr + 0x84);
-  int32 offset = 0;
-
-  if (*message == '#') {
-    for (offset = 1; offset < 15; offset++)
-      if (message[offset] == ' ')
-        break;
-  }
-  if (warning_fn != NULL)
-    (*warning_fn)(png_ptr,message + offset);
-}
-
-/* ==== 0x01037EEC  (file offset 0x37EEC)  png_zalloc ================================================== */
-/* libpng 1.2.0's png_zalloc(png_ptr, items, size) (png.c, without PNG_NO_ZALLOC_ZERO): zlib's zalloc
-   for libpng's stream (stored at zstream.zalloc, +0xc8) and png_set_PLTE's palette: png_malloc(items *
-   size), cleared, in two memsets of 0x8000 and the rest when it is larger (the binary shares the second
-   memset call with the small case; Ghidra had dropped its size). Evidence: 0x01037eec - 0x01037f38
-   (`mul r5, r2, r1` / `bl png_malloc`, `cmp r5, #0x8000` / `bls`, the two `bl thunk_swv_memset`). */
-void *png_zalloc(void *png_ptr,uint32 items,uint32 size)
-
-{
-  uint32 num_bytes = items * size;
-  uint8 *ptr = (uint8 *)png_malloc((uint8 *)png_ptr,num_bytes);
-  uint8 *p = ptr;
-  uint32 n = num_bytes;
-
-  if (num_bytes > 0x8000) {
-    thunk_swv_memset(ptr,0,0x8000);
-    p = ptr + 0x8000;
-    n = num_bytes - 0x8000;
-  }
-  thunk_swv_memset(p,0,n);
-  return ptr;
-}
-
-/* ==== 0x01037F3C  (file offset 0x37F3C)  png_zfree =================================================== */
-/* libpng 1.2.0's png_zfree(png_ptr, ptr) (png.c): zlib's zfree for libpng's stream (stored at
-   zstream.zfree, +0xcc, by png_create_read_struct): png_free(png_ptr, ptr), the binary's tail jump
-   (Ghidra had named it png_zfree and pasted png_free's code). Also called by png_read_destroy
-   for the palette. Evidence: 0x01037f3c (`b 0x01036188`). */
-void png_zfree(void *png_ptr,void *ptr)
-
-{
-  /* a tail jump (b) to png_free */
-  png_free((uint8 *)png_ptr,ptr);
-}
-
 /* ==== 0x01037F40  (file offset 0x37F40)  swv_Create_PolygonMode ====================================== */
 /* Constructor for class 20 (PolygonMode): ISwerve_CreateObject(po, 20, ppObj) lands here with ppObj in r0.
    Creates the native object inside an error frame and wraps it with swv_WrapObject. Class id from
@@ -46633,16 +42725,16 @@ void swv_InitVtbl_PolygonMode(void **pVtbl)
                        swv_WrapObject for internal object type 8 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names: kh_types.h SwervePolygonModeVtbl. */
   swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
-  pVtbl[0x12] = (void *)(ADDRESS_OF_swvPolygonMode_GetCulling_OFFSET + 0x1038018);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_swvPolygonMode_SetCulling_OFFSET + 0x1038024);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_swvPolygonMode_GetShading_OFFSET + 0x1038030);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_swvPolygonMode_SetShading_OFFSET + 0x103803c);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_swvPolygonMode_GetWinding_OFFSET + 0x1038048);
-  pVtbl[0x17] = (void *)(ADDRESS_OF_swvPolygonMode_SetWinding_OFFSET + 0x1038054);
-  pVtbl[0x18] = (void *)(ADDRESS_OF_swvPolygonMode_SetLocalCameraLightingEnable_OFFSET + 0x1038060);
-  pVtbl[0x19] = (void *)(ADDRESS_OF_swvPolygonMode_SetPerspectiveCorrectionEnable_OFFSET + 0x103806c);
-  pVtbl[0x1a] = (void *)(ADDRESS_OF_swvPolygonMode_IsTwoSidedLightingEnabled_OFFSET + 0x1038078);
-  pVtbl[0x1b] = (void *)(ADDRESS_OF_swvPolygonMode_SetTwoSidedLightingEnable_OFFSET + 0x1038084);
+  pVtbl[0x12] = (void *)(uint32)swvPolygonMode_GetCulling;
+  pVtbl[0x13] = (void *)(uint32)swvPolygonMode_SetCulling;
+  pVtbl[0x14] = (void *)(uint32)swvPolygonMode_GetShading;
+  pVtbl[0x15] = (void *)(uint32)swvPolygonMode_SetShading;
+  pVtbl[0x16] = (void *)(uint32)swvPolygonMode_GetWinding;
+  pVtbl[0x17] = (void *)(uint32)swvPolygonMode_SetWinding;
+  pVtbl[0x18] = (void *)(uint32)swvPolygonMode_SetLocalCameraLightingEnable;
+  pVtbl[0x19] = (void *)(uint32)swvPolygonMode_SetPerspectiveCorrectionEnable;
+  pVtbl[0x1a] = (void *)(uint32)swvPolygonMode_IsTwoSidedLightingEnabled;
+  pVtbl[0x1b] = (void *)(uint32)swvPolygonMode_SetTwoSidedLightingEnable;
   return;
 }
 
@@ -47083,15 +43175,15 @@ void swv_InitVtbl_RayIntersection(void **pVtbl)
                        getIntersected, getSubmeshIndex, getNormalX/Y/Z, getTextureS/T, getRay). Called
                        once by swv_WrapObject for internal object type 26 (SwerveObjectType); class
                        from swvObj_QueryInterface's table. */
-  pVtbl[3] = (void *)(ADDRESS_OF_swvRayIntersection_GetDistance_OFFSET + 0x103859c);
-  pVtbl[4] = (void *)(ADDRESS_OF_swvRayIntersection_GetIntersected_OFFSET + 0x10385a8);
-  pVtbl[5] = (void *)(ADDRESS_OF_swvRayIntersection_GetSubmeshIndex_OFFSET + 0x10385b4);
-  pVtbl[6] = (void *)(ADDRESS_OF_swvRayIntersection_GetNormalX_OFFSET + 0x10385c0);
-  pVtbl[7] = (void *)(ADDRESS_OF_swvRayIntersection_GetNormalY_OFFSET + 0x10385cc);
-  pVtbl[8] = (void *)(ADDRESS_OF_swvRayIntersection_GetNormalZ_OFFSET + 0x10385d8);
-  pVtbl[9] = (void *)(ADDRESS_OF_swvRayIntersection_GetTextureS_OFFSET + 0x10385e4);
-  pVtbl[10] = (void *)(ADDRESS_OF_swvRayIntersection_GetTextureT_OFFSET + 0x10385f0);
-  pVtbl[0xb] = (void *)(ADDRESS_OF_swvRayIntersection_GetRay_OFFSET + 0x10385fc);
+  pVtbl[3] = (void *)(uint32)swvRayIntersection_GetDistance;
+  pVtbl[4] = (void *)(uint32)swvRayIntersection_GetIntersected;
+  pVtbl[5] = (void *)(uint32)swvRayIntersection_GetSubmeshIndex;
+  pVtbl[6] = (void *)(uint32)swvRayIntersection_GetNormalX;
+  pVtbl[7] = (void *)(uint32)swvRayIntersection_GetNormalY;
+  pVtbl[8] = (void *)(uint32)swvRayIntersection_GetNormalZ;
+  pVtbl[9] = (void *)(uint32)swvRayIntersection_GetTextureS;
+  pVtbl[10] = (void *)(uint32)swvRayIntersection_GetTextureT;
+  pVtbl[0xb] = (void *)(uint32)swvRayIntersection_GetRay;
   return;
 }
 
@@ -47346,10 +43438,10 @@ void swv_InitVtbl_SkinnedMesh(void **pVtbl)
                        swv_WrapObject for internal object type 16 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names: kh_types.h SwerveSkinnedMeshVtbl. */
   swv_InitVtbl_Mesh(pVtbl);
-  pVtbl[0x32] = (void *)(ADDRESS_OF_swvSkinnedMesh_Init_OFFSET + 0x10388fc);
-  pVtbl[0x33] = (void *)(ADDRESS_OF_swvSkinnedMesh_InitSingle_OFFSET + 0x1038908);
-  pVtbl[0x34] = (void *)(ADDRESS_OF_swvSkinnedMesh_GetSkeleton_OFFSET + 0x1038914);
-  pVtbl[0x35] = (void *)(ADDRESS_OF_swvSkinnedMesh_AddTransformOFFSET + 0x1038920);
+  pVtbl[0x32] = (void *)(uint32)swvSkinnedMesh_Init;
+  pVtbl[0x33] = (void *)(uint32)swvSkinnedMesh_InitSingle;
+  pVtbl[0x34] = (void *)(uint32)swvSkinnedMesh_GetSkeleton;
+  pVtbl[0x35] = (void *)(uint32)swvSkinnedMesh_AddTransform;
   return;
 }
 
@@ -47400,7 +43492,7 @@ int32 swvSkinnedMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 s
     indexArray = (uint8 *)swv_New_2(0x10);
     if (indexArray != NULL) {
       swvArray_Construct(indexArray);
-      *(uint32 *)indexArray = DATA_AT_0100255C_OFFSET_5 + 0x10389b4;
+      *(uint32 *)indexArray = (uint32)VTABLE_0100255C;
     }
     if (indexArray != NULL)
       swvCleanupStack_Push(swv_CleanupStack(),(int32)indexArray);
@@ -47419,7 +43511,7 @@ int32 swvSkinnedMesh_Init(ISwerveObject *po,ISwerveObject *vertexBuffer,uint32 s
     appearanceArray = (uint8 *)swv_New_2(0x10);
     if (appearanceArray != NULL) {
       swvArray_Construct(appearanceArray);
-      *(uint32 *)appearanceArray = DATA_AT_0100252C_OFFSET_5 + 0x1038a40;
+      *(uint32 *)appearanceArray = (uint32)VTABLE_0100252C;
     }
     if (appearanceArray != NULL)
       swvCleanupStack_Push(swv_CleanupStack(),(int32)appearanceArray);
@@ -47701,17 +43793,17 @@ void swv_InitVtbl_Sprite3D(void **pVtbl)
                        by swv_WrapObject for internal object type 18 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. */
   swv_InitVtbl_Node(pVtbl);   /* Ghidra had dropped pVtbl */
-  pVtbl[0x2b] = (void *)(ADDRESS_OF_swvSprite3D_Init_OFFSET + 0x1038ddc);
-  pVtbl[0x2c] = (void *)(ADDRESS_OF_swvSprite3D_GetAppearance_OFFSET + 0x1038de8);
-  pVtbl[0x2d] = (void *)(ADDRESS_OF_swvSprite3D_SetAppearance_OFFSET + 0x1038df4);
-  pVtbl[0x2e] = (void *)(ADDRESS_OF_swvSprite3D_GetImage_OFFSET + 0x1038e00);
-  pVtbl[0x2f] = (void *)(ADDRESS_OF_swvSprite3D_SetImage_OFFSET + 0x1038e0c);
-  pVtbl[0x30] = (void *)(ADDRESS_OF_swvSprite3D_GetCropHeight_OFFSET + 0x1038e18);
-  pVtbl[0x31] = (void *)(ADDRESS_OF_swvSprite3D_GetCropWidth_OFFSET + 0x1038e24);
-  pVtbl[0x32] = (void *)(ADDRESS_OF_swvSprite3D_GetCropX_OFFSET + 0x1038e30);
-  pVtbl[0x33] = (void *)(ADDRESS_OF_swvSprite3D_GetCropY_OFFSET + 0x1038e3c);
-  pVtbl[0x34] = (void *)(ADDRESS_OF_swvSprite3D_IsScaled_OFFSET + 0x1038e48);
-  pVtbl[0x35] = (void *)(ADDRESS_OF_swvSprite3D_SetCrop_OFFSET + 0x1038e54);
+  pVtbl[0x2b] = (void *)(uint32)swvSprite3D_Init;
+  pVtbl[0x2c] = (void *)(uint32)swvSprite3D_GetAppearance;
+  pVtbl[0x2d] = (void *)(uint32)swvSprite3D_SetAppearance;
+  pVtbl[0x2e] = (void *)(uint32)swvSprite3D_GetImage;
+  pVtbl[0x2f] = (void *)(uint32)swvSprite3D_SetImage;
+  pVtbl[0x30] = (void *)(uint32)swvSprite3D_GetCropHeight;
+  pVtbl[0x31] = (void *)(uint32)swvSprite3D_GetCropWidth;
+  pVtbl[0x32] = (void *)(uint32)swvSprite3D_GetCropX;
+  pVtbl[0x33] = (void *)(uint32)swvSprite3D_GetCropY;
+  pVtbl[0x34] = (void *)(uint32)swvSprite3D_IsScaled;
+  pVtbl[0x35] = (void *)(uint32)swvSprite3D_SetCrop;
   return;
 }
 
@@ -47872,7 +43964,7 @@ int32 swvSprite3D_SetImage(ISwerveObject *po,ISwerveObject *pImage)
 int32 swv_CountLeadingZeros(int32 value)
 
 {
-  const int32 *bitLength = (const int32 *)(DATA_AT_010427E8_OFFSET + 0x10390a0);
+  const int32 *bitLength = BIT_LENGTH_TABLE;
   int32 n = 32;
 
   if (value >= 0x10000) {
@@ -48041,12 +44133,12 @@ void swv_InitVtbl_DepthImage(void **pVtbl)
                        Called once by swv_WrapObject for internal object type 24
                        (SwerveObjectType); class from swvObj_QueryInterface's table. */
   swv_InitVtbl_Image2D(pVtbl);
-  pVtbl[0x1e] = (void *)(ADDRESS_OF_swvDepthImage_Init_OFFSET + 0x1039324);
-  pVtbl[0x1f] = (void *)(ADDRESS_OF_swvDepthImage_InitEmpty_OFFSET + 0x1039330);
-  pVtbl[0x20] = (void *)(ADDRESS_OF_swvDepthImage_GetDepthScale_OFFSET + 0x103933c);
-  pVtbl[0x21] = (void *)(ADDRESS_OF_swvDepthImage_SetDepthScale_OFFSET + 0x1039348);
-  pVtbl[0x22] = (void *)(ADDRESS_OF_swvDepthImage_GetDepthOffset_OFFSET + 0x1039354);
-  pVtbl[0x23] = (void *)(ADDRESS_OF_swvDepthImage_SetDepthOffset_OFFSET + 0x1039360);
+  pVtbl[0x1e] = (void *)(uint32)swvDepthImage_Init;
+  pVtbl[0x1f] = (void *)(uint32)swvDepthImage_InitEmpty;
+  pVtbl[0x20] = (void *)(uint32)swvDepthImage_GetDepthScale;
+  pVtbl[0x21] = (void *)(uint32)swvDepthImage_SetDepthScale;
+  pVtbl[0x22] = (void *)(uint32)swvDepthImage_GetDepthOffset;
+  pVtbl[0x23] = (void *)(uint32)swvDepthImage_SetDepthOffset;
   return;
 }
 
@@ -48316,7 +44408,7 @@ uint32 swvInflater_Open(uint32 tag,void *sink,SwvInflater **pInflater)
       stream->zalloc = NULL;
       stream->zfree = NULL;
       stream->opaque = NULL;
-      if (inflateInit_(stream,(const char *)(STRING_1_DOT_1_DOT_4_OFFSET_3 + 0x103974c),0x38) == 0)
+      if (inflateInit_(stream,STRING_1_DOT_1_DOT_4,0x38) == 0)
         opened = 1;
     }
   }
@@ -48558,7 +44650,7 @@ int32 swvLoader_LoadBuffer(ISwerveObject *po,int32 length,const uint8 *data)
   if (result == 0) {
     *(IFileMgr **)((uint8 *)po + 0x14) = fileMgr;
     /* the file read callback swvLoader_ReadFile */
-    *(int32 *)((uint8 *)po + 0x18) = ADDRESS_OF_swvLoader_ReadFile_OFFSET + 0x1039a74;
+    *(int32 *)((uint8 *)po + 0x18) = (uint32)swvLoader_ReadFile;
     result = swvLoader_ReadBuffer(po,1,length,data);
     (*fileMgr->pvt->Release)(fileMgr);
   }
@@ -48591,12 +44683,12 @@ int32 swvLoader_Load(ISwerveObject *po,const char *name)
   IShell *shell;
   IFileMgr *fileMgr;
 
-  if ((*g_pHelperFuncs->strncmp)((const char *)(STRING_SWVARC_COLON_OFFSET + 0x1039adc),name,7) == 0) {
+  if ((*g_pHelperFuncs->strncmp)(STRING_SWVARC_COLON,name,7) == 0) {
     copy = (*g_pHelperFuncs->strdup)(name);
     if (copy == NULL)
       result = 2;
     else {
-      member = (*g_pHelperFuncs->strstr)(copy,(const char *)(STRING_EXCLAMATION_MARK_OFFSET + 0x1039b14));
+      member = (*g_pHelperFuncs->strstr)(copy,STRING_EXCLAMATION_MARK);
       if (member == NULL)
         result = INTEGER_259;
       else {
@@ -48607,7 +44699,7 @@ int32 swvLoader_Load(ISwerveObject *po,const char *name)
         if (result == 0) {
           *(SwvExtObject **)(loader + 0x14) = archive;
           /* the archive read callback swvLoader_ReadArchiveEntry */
-          *(int32 *)(loader + 0x18) = ADDRESS_OF_swvLoader_ReadArchiveEntry_OFFSET + 0x1039b6c;
+          *(int32 *)(loader + 0x18) = (uint32)swvLoader_ReadArchiveEntry;
           result = swvLoader_LoadStream(po,1,member + 1);
         }
         /* the archive's slot 1: swvExt_Release */
@@ -48622,7 +44714,7 @@ int32 swvLoader_Load(ISwerveObject *po,const char *name)
     if (result == 0) {
       *(IFileMgr **)(loader + 0x14) = fileMgr;
       /* the file read callback swvLoader_ReadFile */
-      *(int32 *)(loader + 0x18) = ADDRESS_OF_swvLoader_ReadFile_OFFSET_2 + 0x1039bdc;
+      *(int32 *)(loader + 0x18) = (uint32)swvLoader_ReadFile;
       result = swvLoader_LoadStream(po,1,name);
       (*fileMgr->pvt->Release)(fileMgr);
     }
@@ -48772,14 +44864,14 @@ int swv_NewSwerve(int16 nSize,IShell *pIShell,IModule *pIModule,ISwerve **ppObj)
       result = 2;
     else {
       vtbl = (ISwerveVtbl *)((uint8 *)po + nSize);
-      vtbl->AddRef = (uint32 (*)(ISwerve *))(ADDRESS_OF_ISwerve_AddRef_OFFSET + 0x1039e78);
-      vtbl->Release = (uint32 (*)(ISwerve *))(ADDRESS_OF_ISwerve_Release_OFFSET + 0x1039e84);
+      vtbl->AddRef = (uint32 (*)(ISwerve *))ISwerve_AddRef;
+      vtbl->Release = (uint32 (*)(ISwerve *))ISwerve_Release;
       vtbl->GetVersion = (void (*)(ISwerve *,SwerveVersion *))
-                             (ADDRESS_OF_ISwerve_GetVersion_OFFSET + 0x1039e90);
+                             (uint32)ISwerve_GetVersion;
       vtbl->GetPixelFormat = (void (*)(ISwerve *,SwervePixelFormat *))
-                                 (ADDRESS_OF_ISwerve_GetPixelFormat_OFFSET + 0x1039e9c);
+                                 (uint32)ISwerve_GetPixelFormat;
       vtbl->CreateObject = (int (*)(ISwerve *,SwerveClassId,void **))
-                               (ADDRESS_OF_ISwerve_CreateObject_OFFSET + 0x1039ea8);
+                               (uint32)ISwerve_CreateObject;
       po->pvt = vtbl;
       po->m_nRefs = 1;
       po->m_pIShell = pIShell;
@@ -48806,7 +44898,7 @@ int swv_NewSwerve(int16 nSize,IShell *pIShell,IModule *pIModule,ISwerve **ppObj)
         swv_SetSectionWriteBack(po);
         swv_SetSectionWriteBack(&savedPpObj);
         (*(SwerveGlobals **)(applet + 0x20))->pfnSavedFreeAppData = *(void **)(applet + 0x1c);
-        *(uint32 *)(applet + 0x1c) = ADDRESS_OF_swv_FreeAppData_OFFSET + 0x1039f74;
+        *(uint32 *)(applet + 0x1c) = (uint32)swv_FreeAppData;
       }
       else {
         helper_free(po);
@@ -48860,7 +44952,7 @@ int32 swv_WrapObject(void *pNative,ISwerveObject **ppOut)
     if (swv_setjmp((uint32 *)swv_TryPush(frame)) != 0) {
       *(int32 *)((uint8 *)pNative + 4) += 1;
       swv_NativeRelease((uint8 *)pNative);
-      helper_free(NULL);   /* r4 (the vtable), as swv_setjmp saved it: 0 */
+      helper_free_thunk_3(NULL);   /* r4 (the vtable), as swv_setjmp saved it: 0 */
       result = 2;
     }
     else {
@@ -48936,10 +45028,10 @@ int32 swv_WrapObject(void *pNative,ISwerveObject **ppOut)
           }
           cache[slot] = pVtbl;
         }
-        pVtbl->AddRef = (uint32 (*)(ISwerveObject *))(ADDRESS_OF_swvObj_AddRef_OFFSET + 0x103a694);
-        pVtbl->Release = (uint32 (*)(ISwerveObject *))(ADDRESS_OF_swvObj_Release_OFFSET + 0x103a6a0);
+        pVtbl->AddRef = (uint32 (*)(ISwerveObject *))swvObj_AddRef;
+        pVtbl->Release = (uint32 (*)(ISwerveObject *))swvObj_Release;
         pVtbl->QueryInterface = (int (*)(ISwerveObject *,SwerveClassId,void **))
-                                (ADDRESS_OF_swvObj_QueryInterface_OFFSET + 0x103a6ac);
+                                (uint32)swvObj_QueryInterface;
         /* the engine virtual call again, slot +0x4 */
         if ((*(code *)(*(int32 *)(*(int32 *)pNative + 4) + *(int32 *)pNative))(pNative) == SWVT_LOADER) {
           po = (ISwerveObject *)swv_New(0x20);
@@ -49049,7 +45141,7 @@ int32 swvLoader_DecodePng(int32 length,const uint8 *data,void **ppImage)
 
   *ppImage = NULL;
   if (data != NULL && png_sig_cmp(data,0,8) == 0) {
-    png_ptr = png_create_read_struct((const char *)(STRING_1_DOT_2_DOT_0_OFFSET + 0x103a7d4),
+    png_ptr = png_create_read_struct(STRING_1_DOT_2_DOT_0,
                                      NULL,NULL,NULL);
     info_ptr = png_create_info_struct(png_ptr);
     if (png_ptr != NULL && info_ptr != NULL) {
@@ -49058,7 +45150,7 @@ int32 swvLoader_DecodePng(int32 length,const uint8 *data,void **ppImage)
       pixels = NULL;
       paletteSize = 0;
       paletteCopy = NULL;
-      swv_memcpy_word_aligned(scale,(void *)(PNG_SAMPLE_SCALE_TABLE_OFFSET + 0x103a810),sizeof scale);
+      swv_memcpy_word_aligned(scale,(void *)PNG_SAMPLE_SCALE_TABLE,sizeof scale);
       bit_depth = 8;
       rows = NULL;
       hasKey = 0;
@@ -49069,7 +45161,7 @@ int32 swvLoader_DecodePng(int32 length,const uint8 *data,void **ppImage)
         reader.next = data;
         reader.end = data + length;
         png_set_read_fn(png_ptr,&reader,(void (*)(uint8 *,uint8 *,uint32))
-                                         (ADDRESS_OF_swvPng_ReadFromMemory_OFFSET + 0x103a85c));
+                                         (uint32)swvPng_ReadFromMemory);
         png_read_info(png_ptr,info_ptr);
         png_get_IHDR(png_ptr,info_ptr,&width,&height,&bit_depth,&color_type,NULL,NULL,NULL);
         if (png_get_valid(png_ptr,info_ptr,0x10) != 0)   /* PNG_INFO_tRNS */
@@ -49645,17 +45737,17 @@ void swv_InitVtbl_Texture2D(void **pVtbl)
                        once by swv_WrapObject for internal object type 17 (SwerveObjectType); class
                        from swvObj_QueryInterface's table. */
   swv_InitVtbl_Transformable(pVtbl);
-  pVtbl[0x1f] = (void *)(ADDRESS_OF_swvTexture2D_Init_OFFSET + 0x103b344);
-  pVtbl[0x20] = (void *)(ADDRESS_OF_swvTexture2D_GetImage_OFFSET + 0x103b350);
-  pVtbl[0x21] = (void *)(ADDRESS_OF_swvTexture2D_SetImage_OFFSET + 0x103b35c);
-  pVtbl[0x22] = (void *)(ADDRESS_OF_swvTexture2D_GetBlending_OFFSET + 0x103b368);
-  pVtbl[0x23] = (void *)(ADDRESS_OF_swvTexture2D_SetBlending_OFFSET + 0x103b374);
-  pVtbl[0x24] = (void *)(ADDRESS_OF_swvTexture2D_GetBlendColor_OFFSET + 0x103b380);
-  pVtbl[0x25] = (void *)(ADDRESS_OF_swvTexture2D_SetBlendColor_OFFSET + 0x103b38c);
-  pVtbl[0x26] = (void *)(ADDRESS_OF_swvTexture2D_GetWrappingS_OFFSET + 0x103b398);
-  pVtbl[0x27] = (void *)(ADDRESS_OF_swvTexture2D_GetWrappingT_OFFSET + 0x103b3a4);
-  pVtbl[0x28] = (void *)(ADDRESS_OF_swvTexture2D_SetWrapping_OFFSET + 0x103b3b0);
-  pVtbl[0x29] = (void *)(ADDRESS_OF_swvTexture2D_SetFiltering_OFFSET + 0x103b3bc);
+  pVtbl[0x1f] = (void *)(uint32)swvTexture2D_Init;
+  pVtbl[0x20] = (void *)(uint32)swvTexture2D_GetImage;
+  pVtbl[0x21] = (void *)(uint32)swvTexture2D_SetImage;
+  pVtbl[0x22] = (void *)(uint32)swvTexture2D_GetBlending;
+  pVtbl[0x23] = (void *)(uint32)swvTexture2D_SetBlending;
+  pVtbl[0x24] = (void *)(uint32)swvTexture2D_GetBlendColor;
+  pVtbl[0x25] = (void *)(uint32)swvTexture2D_SetBlendColor;
+  pVtbl[0x26] = (void *)(uint32)swvTexture2D_GetWrappingS;
+  pVtbl[0x27] = (void *)(uint32)swvTexture2D_GetWrappingT;
+  pVtbl[0x28] = (void *)(uint32)swvTexture2D_SetWrapping;
+  pVtbl[0x29] = (void *)(uint32)swvTexture2D_SetFiltering;
   return;
 }
 
@@ -49926,20 +46018,20 @@ void swv_InitVtbl_Transform(void **pVtbl)
                        swv_WrapObject for internal object type 27 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Every slot is a JSR-184 1.1 Transform method
                        (kh_types.h SwerveTransformVtbl). */
-  pVtbl[3] = (void *)(ADDRESS_OF_swvTransform_InitCopy_OFFSET + 0x103b774);
-  pVtbl[4] = (void *)(ADDRESS_OF_swvTransform_Get_OFFSET + 0x103b780);
-  pVtbl[5] = (void *)(ADDRESS_OF_swvTransform_SetMatrix_OFFSET + 0x103b78c);
-  pVtbl[6] = (void *)(ADDRESS_OF_swvTransform_Set_OFFSET + 0x103b798);
-  pVtbl[7] = (void *)(ADDRESS_OF_swvTransform_SetIdentity_OFFSET + 0x103b7a4);
-  pVtbl[8] = (void *)(ADDRESS_OF_swvTransform_Invert_OFFSET + 0x103b7b0);
-  pVtbl[9] = (void *)(ADDRESS_OF_swvTransform_PostMultiply_OFFSET + 0x103b7bc);
-  pVtbl[10] = (void *)(ADDRESS_OF_swvTransform_PostRotate_OFFSET + 0x103b7c8);
-  pVtbl[0xb] = (void *)(ADDRESS_OF_swvTransform_PostRotateQuat_OFFSET + 0x103b7d4);
-  pVtbl[0xc] = (void *)(ADDRESS_OF_swvTransform_PostScale_OFFSET + 0x103b7e0);
-  pVtbl[0xd] = (void *)(ADDRESS_OF_swvTransform_PostTranslate_OFFSET + 0x103b7ec);
-  pVtbl[0xe] = (void *)(ADDRESS_OF_swvTransform_TransformArray_OFFSET + 0x103b7f8);
-  pVtbl[0xf] = (void *)(ADDRESS_OF_swvTransform_TransformVector_OFFSET + 0x103b804);
-  pVtbl[0x10] = (void *)(ADDRESS_OF_swvTransform_Transpose_OFFSET + 0x103b810);
+  pVtbl[3] = (void *)(uint32)swvTransform_InitCopy;
+  pVtbl[4] = (void *)(uint32)swvTransform_Get;
+  pVtbl[5] = (void *)(uint32)swvTransform_SetMatrix;
+  pVtbl[6] = (void *)(uint32)swvTransform_Set;
+  pVtbl[7] = (void *)(uint32)swvTransform_SetIdentity;
+  pVtbl[8] = (void *)(uint32)swvTransform_Invert;
+  pVtbl[9] = (void *)(uint32)swvTransform_PostMultiply;
+  pVtbl[10] = (void *)(uint32)swvTransform_PostRotate;
+  pVtbl[0xb] = (void *)(uint32)swvTransform_PostRotateQuat;
+  pVtbl[0xc] = (void *)(uint32)swvTransform_PostScale;
+  pVtbl[0xd] = (void *)(uint32)swvTransform_PostTranslate;
+  pVtbl[0xe] = (void *)(uint32)swvTransform_TransformArray;
+  pVtbl[0xf] = (void *)(uint32)swvTransform_TransformVector;
+  pVtbl[0x10] = (void *)(uint32)swvTransform_Transpose;
   return;
 }
 
@@ -50576,19 +46668,19 @@ void swv_InitVtbl_Transformable(void **pVtbl)
 
 {
   swv_InitVtbl_Object3D(pVtbl);
-  pVtbl[0x12] = (void *)(ADDRESS_OF_swvTransformable_GetTranslation_OFFSET + 0x103c188);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_swvTransformable_SetTranslation_OFFSET + 0x103c194);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_swvTransformable_GetScale_OFFSET + 0x103c1a0);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_swvTransformable_SetScale_OFFSET + 0x103c1ac);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_swvTransformable_GetOrientation_OFFSET + 0x103c1b8);
-  pVtbl[0x17] = (void *)(ADDRESS_OF_swvTransformable_SetOrientation_OFFSET + 0x103c1c4);
-  pVtbl[0x18] = (void *)(ADDRESS_OF_swvTransformable_Translate_OFFSET + 0x103c1d0);
-  pVtbl[0x19] = (void *)(ADDRESS_OF_swvTransformable_Scale_OFFSET + 0x103c1dc);
-  pVtbl[0x1a] = (void *)(ADDRESS_OF_swvTransformable_PreRotate_OFFSET + 0x103c1e8);
-  pVtbl[0x1b] = (void *)(ADDRESS_OF_swvTransformable_PostRotate_OFFSET + 0x103c1f4);
-  pVtbl[0x1c] = (void *)(ADDRESS_OF_swvTransformable_GetTransform_OFFSET + 0x103c200);
-  pVtbl[0x1d] = (void *)(ADDRESS_OF_swvTransformable_GetCompositeTransform_OFFSET + 0x103c20c);
-  pVtbl[0x1e] = (void *)(ADDRESS_OF_swvTransformable_SetTransform_OFFSET + 0x103c218);
+  pVtbl[0x12] = (void *)(uint32)swvTransformable_GetTranslation;
+  pVtbl[0x13] = (void *)(uint32)swvTransformable_SetTranslation;
+  pVtbl[0x14] = (void *)(uint32)swvTransformable_GetScale;
+  pVtbl[0x15] = (void *)(uint32)swvTransformable_SetScale;
+  pVtbl[0x16] = (void *)(uint32)swvTransformable_GetOrientation;
+  pVtbl[0x17] = (void *)(uint32)swvTransformable_SetOrientation;
+  pVtbl[0x18] = (void *)(uint32)swvTransformable_Translate;
+  pVtbl[0x19] = (void *)(uint32)swvTransformable_Scale;
+  pVtbl[0x1a] = (void *)(uint32)swvTransformable_PreRotate;
+  pVtbl[0x1b] = (void *)(uint32)swvTransformable_PostRotate;
+  pVtbl[0x1c] = (void *)(uint32)swvTransformable_GetTransform;
+  pVtbl[0x1d] = (void *)(uint32)swvTransformable_GetCompositeTransform;
+  pVtbl[0x1e] = (void *)(uint32)swvTransformable_SetTransform;
 }
 
 /* ==== 0x0103C250  (file offset 0x3C250)  swvTransformable_PostRotate ================================= */
@@ -50971,8 +47063,8 @@ void swv_InitVtbl_TriangleStripArray(void **pVtbl)
                        swvObj_QueryInterface's table. Slots 18 and 19 are the two constructors
                        (kh_types.h SwerveTriangleStripArrayVtbl). */
   thunk_swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
-  pVtbl[0x12] = (void *)(ADDRESS_OF_swvTriangleStripArray_InitImplicit_OFFSET + 0x103c894);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_swvTriangleStripArray_InitExplicit_OFFSET + 0x103c8a0);
+  pVtbl[0x12] = (void *)(uint32)swvTriangleStripArray_InitImplicit;
+  pVtbl[0x13] = (void *)(uint32)swvTriangleStripArray_InitExplicit;
   return;
 }
 
@@ -51088,9 +47180,9 @@ void swv_InitVtbl_VertexArray(void **pVtbl)
                        swv_WrapObject for internal object type 20 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names: kh_types.h SwerveVertexArrayVtbl. */
   swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
-  pVtbl[0x12] = (void *)(ADDRESS_OF_swvVertexArray_Init_OFFSET + 0x103ca3c);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_swvVertexArray_SetShortsOFFSET + 0x103ca48);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_swvVertexArray_SetBytesOFFSET + 0x103ca54);
+  pVtbl[0x12] = (void *)(uint32)swvVertexArray_Init;
+  pVtbl[0x13] = (void *)(uint32)swvVertexArray_SetShorts;
+  pVtbl[0x14] = (void *)(uint32)swvVertexArray_SetBytes;
   return;
 }
 
@@ -51411,17 +47503,17 @@ void swv_InitVtbl_VertexBuffer(void **pVtbl)
                        swv_WrapObject for internal object type 21 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names: kh_types.h SwerveVertexBufferVtbl. */
   swv_InitVtbl_Object3D(pVtbl);   /* Ghidra had dropped pVtbl */
-  pVtbl[0x12] = (void *)(ADDRESS_OF_swvVertexBuffer_GetNormals_OFFSET + 0x103cec8);
-  pVtbl[0x13] = (void *)(ADDRESS_OF_swvVertexBuffer_SetNormals_OFFSET + 0x103ced4);
-  pVtbl[0x14] = (void *)(ADDRESS_OF_swvVertexBuffer_GetColors_OFFSET + 0x103cee0);
-  pVtbl[0x15] = (void *)(ADDRESS_OF_swvVertexBuffer_SetColors_OFFSET + 0x103ceec);
-  pVtbl[0x16] = (void *)(ADDRESS_OF_swvVertexBuffer_GetDefaultColor_OFFSET + 0x103cef8);
-  pVtbl[0x17] = (void *)(ADDRESS_OF_swvVertexBuffer_SetDefaultColor_OFFSET + 0x103cf04);
-  pVtbl[0x18] = (void *)(ADDRESS_OF_swvVertexBuffer_GetVertexCount_OFFSET + 0x103cf10);
-  pVtbl[0x19] = (void *)(ADDRESS_OF_swvVertexBuffer_GetPositions_OFFSET + 0x103cf1c);
-  pVtbl[0x1a] = (void *)(ADDRESS_OF_swvVertexBuffer_SetPositions_OFFSET + 0x103cf28);
-  pVtbl[0x1b] = (void *)(ADDRESS_OF_swvVertexBuffer_GetTexCoords_OFFSET + 0x103cf34);
-  pVtbl[0x1c] = (void *)(ADDRESS_OF_swvVertexBuffer_SetTexCoords_OFFSET + 0x103cf40);
+  pVtbl[0x12] = (void *)(uint32)swvVertexBuffer_GetNormals;
+  pVtbl[0x13] = (void *)(uint32)swvVertexBuffer_SetNormals;
+  pVtbl[0x14] = (void *)(uint32)swvVertexBuffer_GetColors;
+  pVtbl[0x15] = (void *)(uint32)swvVertexBuffer_SetColors;
+  pVtbl[0x16] = (void *)(uint32)swvVertexBuffer_GetDefaultColor;
+  pVtbl[0x17] = (void *)(uint32)swvVertexBuffer_SetDefaultColor;
+  pVtbl[0x18] = (void *)(uint32)swvVertexBuffer_GetVertexCount;
+  pVtbl[0x19] = (void *)(uint32)swvVertexBuffer_GetPositions;
+  pVtbl[0x1a] = (void *)(uint32)swvVertexBuffer_SetPositions;
+  pVtbl[0x1b] = (void *)(uint32)swvVertexBuffer_GetTexCoords;
+  pVtbl[0x1c] = (void *)(uint32)swvVertexBuffer_SetTexCoords;
   return;
 }
 
@@ -51692,10 +47784,10 @@ void swv_InitVtbl_World(void **pVtbl)
                        swv_WrapObject for internal object type 22 (SwerveObjectType); class from
                        swvObj_QueryInterface's table. Slot names: kh_types.h SwerveWorldVtbl. */
   swv_InitVtbl_Group(pVtbl);
-  pVtbl[0x31] = (void *)(ADDRESS_OF_swvWorld_GetActiveCamera_OFFSET + 0x103d2dc);
-  pVtbl[0x32] = (void *)(ADDRESS_OF_swvWorld_SetActiveCamera_OFFSET + 0x103d2e8);
-  pVtbl[0x33] = (void *)(ADDRESS_OF_swvWorld_GetBackground_OFFSET + 0x103d2f4);
-  pVtbl[0x34] = (void *)(ADDRESS_OF_swvWorld_SetBackground_OFFSET + 0x103d300);
+  pVtbl[0x31] = (void *)(uint32)swvWorld_GetActiveCamera;
+  pVtbl[0x32] = (void *)(uint32)swvWorld_SetActiveCamera;
+  pVtbl[0x33] = (void *)(uint32)swvWorld_GetBackground;
+  pVtbl[0x34] = (void *)(uint32)swvWorld_SetBackground;
   return;
 }
 
@@ -51758,35 +47850,6 @@ void swvWorld_SetBackground(ISwerveObject *po,ISwerveObject *pBackground)
   if (background != NULL)
     background -= 4;
   swvWorld_SetBackgroundValue(world,background);
-}
-
-/* ==== 0x0103D3B8  (file offset 0x3D3B8)  zcalloc ===================================================== */
-/* zlib 1.1.4's zcalloc(opaque, items, size) (zutil.c, Jean-loup Gailly): the default zalloc
-   inflateInit2_ installs when the caller leaves z->zalloc NULL (ZCALLOC_OFFSET). Here a plain
-   helper_malloc(items * size), the memory not cleared: zutil.c's calloc(items, size) built against the
-   engine's allocator (GUESS: a calloc macro over the BREW helper's malloc, or MY_ZCALLOC); opaque is
-   not read. Evidence: 0x0103d3b8 - 0x0103d3bc (`mul r0, r2, r1` / `b 0x01039598`, a tail jump to
-   helper_malloc; Ghidra had made it void and read it as an indirect jump). Verified against the binary
-   under emulation (unicorn, helper_malloc stubbed): 10,000 cases, the size passed and the pointer
-   returned the same, 0 mismatches. */
-void *zcalloc(void *opaque,uint32 items,uint32 size)
-
-{
-  return helper_malloc(items * size);
-}
-
-/* ==== 0x0103D3C0  (file offset 0x3D3C0)  zcfree ====================================================== */
-/* zlib 1.1.4's zcfree(opaque, ptr) (zutil.c, Jean-loup Gailly): the default zfree inflateInit2_
-   installs when the caller leaves z->zfree NULL (ZCFREE_OFFSET): free(ptr), the engine's helper_free;
-   opaque is not used (zutil.c's "if (opaque) return;" only keeps the compiler quiet, and the binary only
-   saves r0 in r4 and restores it). Evidence: 0x0103d3c0 - 0x0103d3d0 (`push {r4, lr}` / `mov r4, r0` /
-   `pop {r4, lr}`, `mov r0, r1` / `b 0x010398d0`, a tail jump to helper_free; Ghidra had read it as an
-   indirect jump). Verified against the binary under emulation (unicorn, helper_free stubbed): 10,000
-   cases, the pointer passed the same, 0 mismatches. */
-void zcfree(void *opaque,void *ptr)
-
-{
-  helper_free(ptr);
 }
 
 /* ==== 0x0103D3D4  (file offset 0x3D3D4)  swv_d2f ===================================================== */

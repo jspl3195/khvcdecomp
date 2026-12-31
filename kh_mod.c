@@ -21737,7 +21737,8 @@ float64 double_divide(float64 a,float64 b)
    with bit 0 set when the division was not exact (a sticky bit, for the caller's rounding); it also
    leaves r3 = 2 when the quotient was already normalized and 1 when it was shifted left by one, which
    the caller adds to the exponent (the callers write that as the same comparison).
-   How: an 8-bit estimate of 1/divisor from the table at 0x001253C4 (indexed by the divisor's top byte),
+   How: an 8-bit estimate of 1/divisor from DOUBLE_DIVIDE_RECIPROCALS (0x00125444, indexed by the divisor's
+   top byte less 128; the binary indexes it from 0x001253C4, the function's own start, by the whole byte),
    refined by two Newton-Raphson steps (32-bit arithmetic, as in the binary); four quotient digits from
    it, 13 bits apart (each subtracted, times the divisor, from the 96-bit remainder; the binary writes the
    four out); three last bits by shift and subtract. Verified under emulation (research_notes/
@@ -21759,7 +21760,7 @@ uint64 double_divide_mantissas(uint32 dividendLow,uint32 dividendHigh,uint32 div
   int32 overflow;
   int32 i;
 
-  reciprocal = *(uint8 *)(0x001253c4 + (divisorHigh >> 24));
+  reciprocal = DOUBLE_DIVIDE_RECIPROCALS[(divisorHigh >> 24) - 0x80];
   estimate = 0x800000 - ((divisorHigh >> 16) * reciprocal + reciprocal);
   reciprocal = ((estimate * reciprocal) >> 19) + 2;
   estimate = 0x20000000 - ((divisorHigh >> 13) * reciprocal + reciprocal);

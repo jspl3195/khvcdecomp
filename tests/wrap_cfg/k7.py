@@ -1,0 +1,9 @@
+NOBJ = 8
+def at(k, off=0): return (1, 0x400 + 0x400 * k + off)
+FUNCS = [('node_get_world_position', 0x001147ec, [[at(6, 0x100)], [at(0, 0x100)], [(0, 0), at(2)]])]
+VTABLES = {'obj': {0xa0: 4, 0x3c: 3}}
+VTFIX = {0: 'obj'}
+CHOICEN = {0: {0x10c: [at(3)], 0x110: [0, at(4)]}, 3: {0xa4: [at(5)]}, 5: {0: [at(1)]}}
+VWRITE = {('obj', 0x3c): (2, (0,), [0x3f800000, 0x40000000, 0xc0000000]), ('obj', 0xa0): (3, (0,), [0, 1])}
+VDUMP = {('obj', 0x3c): {2: 4}}
+RIRAND = 1

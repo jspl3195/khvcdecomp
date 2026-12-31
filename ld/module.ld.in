@@ -1,0 +1,31 @@
+/* Linker script of a BREW module (mk/module.mk fills @BASE@ in). The image is one read-only blob:
+   the entry stub at offset 0 (the first instruction is the module's entry point, as BREW expects),
+   then the code and the read-only data. There is no writable data: the sources have none, like the
+   originals. g_pHelperFuncs is the word before the image, where the BREW loader stores the helper
+   table pointer (base - 4). */
+
+OUTPUT_FORMAT("elf32-littlearm", "elf32-bigarm", "elf32-littlearm")
+OUTPUT_ARCH(arm)
+ENTRY(_mod_entry)
+
+__image_base = @BASE@;
+g_pHelperFuncs = __image_base - 4;
+
+SECTIONS
+{
+  . = __image_base;
+
+  .text : {
+    KEEP(*(.text.entry))
+    *(.text .text.*)
+    . = ALIGN(4);
+    *(.rodata .rodata.*)
+    . = ALIGN(4);
+    __image_end = .;
+  }
+
+  /DISCARD/ : {
+    *(.data .data.*) *(.bss .bss.*) *(COMMON)
+    *(.comment) *(.ARM.attributes) *(.ARM.exidx*) *(.ARM.extab*) *(.note*) *(.eh_frame*)
+  }
+}

@@ -1,0 +1,10 @@
+NOBJ = 4
+NATSZ = 0x800
+def at(k, off=0): return (1, 0x400 + 0x800 * k + off)
+VTB = 0x400 + NOBJ * NATSZ + 0xc00 + 0x1000
+FUNCS = [('animations_set_scene', 0x00118640, [[at(0)], [0, at(1)]])]
+VTABLES = {'sw': {8: 3}}
+CHOICEN = {0: {4: [0, at(2), 0, at(3)]}, 1: {0: [(1, VTB)]}}
+VWRITE = {('sw', 8): (2, (0,), [at(2), 0, at(3)])}
+VRET = {('sw', 8): [0, 1]}
+RIRAND = 1

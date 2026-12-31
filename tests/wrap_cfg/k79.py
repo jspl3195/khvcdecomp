@@ -1,0 +1,11 @@
+NOBJ = 6
+NATSZ = 0x400
+def at(k, off=0): return (1, 0x400 + 0x400 * k + off)
+FUNCS = [('kh_OnAppStop', 0x001127E0, [[at(0)]])]
+P = [0, at(1), at(2), at(3)]
+CHOICEN = {0: {o: P for o in (0xd0, 0x9c, 0xa0, 0xc4, 0xc8, 0xa4, 0x98, 0x94, 0xa8, 0x6c, 0x68, 0x70, 0x64)}}
+VTABLES = {'obj': {4: 1}, 'help': {0x6c: 1}}
+VTFIX = {0: 'obj'}
+HELPER = 'help'
+DATAPTR = {'STRING_SETTINGS_DOT_DAT_00127A58': 0x00127A58}
+RIRAND = 1

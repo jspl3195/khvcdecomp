@@ -1,0 +1,3818 @@
+{
+ "AEEMod_Load": {
+  "cpp": "AEEMod_Load",
+  "kind": "glue",
+  "cls": null,
+  "addr": 1048576,
+  "method": null,
+  "self_index": 0
+ },
+ "engine_memory_set_caching": {
+  "cpp": "engine_memory_set_caching",
+  "kind": "glue",
+  "cls": null,
+  "addr": 1048616,
+  "method": null,
+  "self_index": 0
+ },
+ "rt_div0": {
+  "cpp": "rt_div0",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1048836,
+  "method": null,
+  "self_index": 0
+ },
+ "memset": {
+  "cpp": "memset",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1048848,
+  "method": null,
+  "self_index": 0
+ },
+ "memcpy": {
+  "cpp": "memcpy",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1048936,
+  "method": null,
+  "self_index": 0
+ },
+ "memcpy_word_aligned": {
+  "cpp": "memcpy_word_aligned",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1049116,
+  "method": null,
+  "self_index": 0
+ },
+ "rt_sdiv": {
+  "cpp": "rt_sdiv",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1049224,
+  "method": null,
+  "self_index": 0
+ },
+ "rt_udiv": {
+  "cpp": "rt_udiv",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1049436,
+  "method": null,
+  "self_index": 0
+ },
+ "math_acos": {
+  "cpp": "Math::acos",
+  "kind": "math",
+  "cls": null,
+  "addr": 1049628,
+  "method": null,
+  "self_index": 0
+ },
+ "math_cos": {
+  "cpp": "Math::cos",
+  "kind": "math",
+  "cls": null,
+  "addr": 1050612,
+  "method": null,
+  "self_index": 0
+ },
+ "math_sin": {
+  "cpp": "Math::sin",
+  "kind": "math",
+  "cls": null,
+  "addr": 1050832,
+  "method": null,
+  "self_index": 0
+ },
+ "math_sqrt": {
+  "cpp": "Math::sqrt",
+  "kind": "math",
+  "cls": null,
+  "addr": 1051064,
+  "method": null,
+  "self_index": 0
+ },
+ "set_errno": {
+  "cpp": "set_errno",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1051192,
+  "method": null,
+  "self_index": 0
+ },
+ "rt_div0_raise": {
+  "cpp": "rt_div0_raise",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1051212,
+  "method": null,
+  "self_index": 0
+ },
+ "math_kernel_cos": {
+  "cpp": "Math::kernelCos",
+  "kind": "math",
+  "cls": null,
+  "addr": 1051224,
+  "method": null,
+  "self_index": 0
+ },
+ "math_polynomial": {
+  "cpp": "Math::polynomial",
+  "kind": "math",
+  "cls": null,
+  "addr": 1051692,
+  "method": null,
+  "self_index": 0
+ },
+ "math_rem_pio2": {
+  "cpp": "Math::remPio2",
+  "kind": "math",
+  "cls": null,
+  "addr": 1052040,
+  "method": null,
+  "self_index": 0
+ },
+ "math_kernel_sin": {
+  "cpp": "Math::kernelSin",
+  "kind": "math",
+  "cls": null,
+  "addr": 1053288,
+  "method": null,
+  "self_index": 0
+ },
+ "float_raise_exception": {
+  "cpp": "float_raise_exception",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1053664,
+  "method": null,
+  "self_index": 0
+ },
+ "raise_signal_and_exit": {
+  "cpp": "raise_signal_and_exit",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1053760,
+  "method": null,
+  "self_index": 0
+ },
+ "raise_signal": {
+  "cpp": "raise_signal",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1053784,
+  "method": null,
+  "self_index": 0
+ },
+ "semihosting_exit": {
+  "cpp": "semihosting_exit",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1053884,
+  "method": null,
+  "self_index": 0
+ },
+ "default_signal_handler": {
+  "cpp": "default_signal_handler",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1053908,
+  "method": null,
+  "self_index": 0
+ },
+ "debug_write_char": {
+  "cpp": "debug_write_char",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1054264,
+  "method": null,
+  "self_index": 0
+ },
+ "AEEApplet_AddRef": {
+  "cpp": "AEEApplet_AddRef",
+  "kind": "glue",
+  "cls": null,
+  "addr": 1054532,
+  "method": null,
+  "self_index": 0
+ },
+ "AEEApplet_HandleEvent": {
+  "cpp": "AEEApplet_HandleEvent",
+  "kind": "glue",
+  "cls": null,
+  "addr": 1054552,
+  "method": null,
+  "self_index": 0
+ },
+ "AEEApplet_New": {
+  "cpp": "AEEApplet_New",
+  "kind": "glue",
+  "cls": null,
+  "addr": 1054560,
+  "method": null,
+  "self_index": 0
+ },
+ "AEEApplet_Release": {
+  "cpp": "AEEApplet_Release",
+  "kind": "glue",
+  "cls": null,
+  "addr": 1054872,
+  "method": null,
+  "self_index": 0
+ },
+ "AEEClsCreateInstance": {
+  "cpp": "AEEClsCreateInstance",
+  "kind": "glue",
+  "cls": null,
+  "addr": 1055004,
+  "method": null,
+  "self_index": 0
+ },
+ "AEEMod_AddRef": {
+  "cpp": "AEEMod_AddRef",
+  "kind": "glue",
+  "cls": null,
+  "addr": 1055108,
+  "method": null,
+  "self_index": 0
+ },
+ "AEEMod_CreateInstance": {
+  "cpp": "AEEMod_CreateInstance",
+  "kind": "glue",
+  "cls": null,
+  "addr": 1055128,
+  "method": null,
+  "self_index": 0
+ },
+ "AEEMod_FreeResources": {
+  "cpp": "AEEMod_FreeResources",
+  "kind": "glue",
+  "cls": null,
+  "addr": 1055176,
+  "method": null,
+  "self_index": 0
+ },
+ "AEEMod_Release": {
+  "cpp": "AEEMod_Release",
+  "kind": "glue",
+  "cls": null,
+  "addr": 1055180,
+  "method": null,
+  "self_index": 0
+ },
+ "AEEStaticMod_New": {
+  "cpp": "AEEStaticMod_New",
+  "kind": "glue",
+  "cls": null,
+  "addr": 1055256,
+  "method": null,
+  "self_index": 0
+ },
+ "screen_stack_handle_event": {
+  "cpp": "ScreenStack::handleEvent",
+  "kind": "method",
+  "cls": "ScreenStack",
+  "addr": 1055448,
+  "method": "handleEvent",
+  "self_index": 0
+ },
+ "hud_resume": {
+  "cpp": "Hud::resume",
+  "kind": "virtual",
+  "cls": "Hud",
+  "addr": 1069524,
+  "method": "resume",
+  "self_index": 0
+ },
+ "ui_element_set_focus": {
+  "cpp": "MenuItem::setFocus",
+  "kind": "method",
+  "cls": "MenuItem",
+  "addr": 1069604,
+  "method": "setFocus",
+  "self_index": 0
+ },
+ "screen_resume_nothing": {
+  "cpp": "Screen::resume",
+  "kind": "virtual",
+  "cls": "Screen",
+  "addr": 1069788,
+  "method": "resume",
+  "self_index": 0
+ },
+ "hud_show_text": {
+  "cpp": "Hud::showText",
+  "kind": "method",
+  "cls": "Hud",
+  "addr": 1069792,
+  "method": "showText",
+  "self_index": 0
+ },
+ "menu_add_buttons": {
+  "cpp": "ScreenStack::menuAddButtons",
+  "kind": "method",
+  "cls": "ScreenStack",
+  "addr": 1069992,
+  "method": "menuAddButtons",
+  "self_index": 0
+ },
+ "ui_element_add_child": {
+  "cpp": "UIElement::addChild",
+  "kind": "method",
+  "cls": "UIElement",
+  "addr": 1070296,
+  "method": "addChild",
+  "self_index": 0
+ },
+ "hud_show_scrolling_text": {
+  "cpp": "Hud::showScrollingText",
+  "kind": "method",
+  "cls": "Hud",
+  "addr": 1070392,
+  "method": "showScrollingText",
+  "self_index": 0
+ },
+ "screen_add_heading": {
+  "cpp": "ScreenStack::screenAddHeading",
+  "kind": "method",
+  "cls": "ScreenStack",
+  "addr": 1070532,
+  "method": "screenAddHeading",
+  "self_index": 0
+ },
+ "hud_show_loading": {
+  "cpp": "Hud::showLoading",
+  "kind": "method",
+  "cls": "Hud",
+  "addr": 1070800,
+  "method": "showLoading",
+  "self_index": 0
+ },
+ "ui_element_set_key_target": {
+  "cpp": "MenuItem::setKeyTarget",
+  "kind": "method",
+  "cls": "MenuItem",
+  "addr": 1070828,
+  "method": "setKeyTarget",
+  "self_index": 0
+ },
+ "key_picker_restore_original": {
+  "cpp": "MenuItem::keyPickerRestoreOriginal",
+  "kind": "method",
+  "cls": "MenuItem",
+  "addr": 1070836,
+  "method": "keyPickerRestoreOriginal",
+  "self_index": 0
+ },
+ "web_request_parse_reply": {
+  "cpp": "WebRequest::parseReply",
+  "kind": "method",
+  "cls": "WebRequest",
+  "addr": 1070900,
+  "method": "parseReply",
+  "self_index": 0
+ },
+ "hud_destroy": {
+  "cpp": "Hud::~Hud",
+  "kind": "vdtor",
+  "cls": "Hud",
+  "addr": 1072220,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "text_box_destroy": {
+  "cpp": "TextBox::~TextBox",
+  "kind": "vdtor",
+  "cls": "TextBox",
+  "addr": 1072280,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "text_line_destroy": {
+  "cpp": "TextLine::~TextLine",
+  "kind": "vdtor",
+  "cls": "TextLine",
+  "addr": 1072456,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "menu_item_destroy": {
+  "cpp": "MenuItem::~MenuItem",
+  "kind": "vdtor",
+  "cls": "MenuItem",
+  "addr": 1072508,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "screen_destroy": {
+  "cpp": "Screen::~Screen",
+  "kind": "vdtor",
+  "cls": "Screen",
+  "addr": 1072584,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "ui_element_destroy": {
+  "cpp": "UIElement::~UIElement",
+  "kind": "vdtor",
+  "cls": "UIElement",
+  "addr": 1072612,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "web_request_read": {
+  "cpp": "WebRequest::read",
+  "kind": "static",
+  "cls": "WebRequest",
+  "addr": 1072708,
+  "method": "read",
+  "self_index": 0
+ },
+ "web_request_download": {
+  "cpp": "WebRequest::download",
+  "kind": "method",
+  "cls": "WebRequest",
+  "addr": 1073456,
+  "method": "download",
+  "self_index": 0
+ },
+ "web_request_cancel": {
+  "cpp": "WebRequest::cancel",
+  "kind": "method",
+  "cls": "WebRequest",
+  "addr": 1074004,
+  "method": "cancel",
+  "self_index": 0
+ },
+ "hud_draw": {
+  "cpp": "Hud::draw",
+  "kind": "virtual",
+  "cls": "Hud",
+  "addr": 1074072,
+  "method": "draw",
+  "self_index": 0
+ },
+ "text_box_draw": {
+  "cpp": "TextBox::draw",
+  "kind": "virtual",
+  "cls": "TextBox",
+  "addr": 1075004,
+  "method": "draw",
+  "self_index": 0
+ },
+ "text_line_draw": {
+  "cpp": "TextLine::draw",
+  "kind": "virtual",
+  "cls": "TextLine",
+  "addr": 1075860,
+  "method": "draw",
+  "self_index": 0
+ },
+ "menu_item_draw": {
+  "cpp": "MenuItem::draw",
+  "kind": "virtual",
+  "cls": "MenuItem",
+  "addr": 1076180,
+  "method": "draw",
+  "self_index": 0
+ },
+ "screen_draw": {
+  "cpp": "Screen::draw",
+  "kind": "virtual",
+  "cls": "Screen",
+  "addr": 1076804,
+  "method": "draw",
+  "self_index": 0
+ },
+ "ui_element_draw_nothing": {
+  "cpp": "UIElement::draw",
+  "kind": "virtual",
+  "cls": "UIElement",
+  "addr": 1077160,
+  "method": "draw",
+  "self_index": 0
+ },
+ "ui_element_update_nothing": {
+  "cpp": "UIElement::update",
+  "kind": "virtual",
+  "cls": "UIElement",
+  "addr": 1077164,
+  "method": "update",
+  "self_index": 0
+ },
+ "text_box_draw_scroll_bar": {
+  "cpp": "TextBox::drawOverChildren",
+  "kind": "virtual",
+  "cls": "TextBox",
+  "addr": 1077168,
+  "method": "drawOverChildren",
+  "self_index": 0
+ },
+ "menu_item_draw_over_children": {
+  "cpp": "MenuItem::drawOverChildren",
+  "kind": "virtual",
+  "cls": "MenuItem",
+  "addr": 1077808,
+  "method": "drawOverChildren",
+  "self_index": 0
+ },
+ "ui_element_draw_over_children_nothing": {
+  "cpp": "UIElement::drawOverChildren",
+  "kind": "virtual",
+  "cls": "UIElement",
+  "addr": 1079244,
+  "method": "drawOverChildren",
+  "self_index": 0
+ },
+ "hud_draw_gauge": {
+  "cpp": "Hud::drawGauge",
+  "kind": "method",
+  "cls": "Hud",
+  "addr": 1079248,
+  "method": "drawGauge",
+  "self_index": 0
+ },
+ "ui_element_draw_box": {
+  "cpp": "UIElement::drawBox",
+  "kind": "method",
+  "cls": "UIElement",
+  "addr": 1080028,
+  "method": "drawBox",
+  "self_index": 0
+ },
+ "ui_element_draw": {
+  "cpp": "UIElement::render",
+  "kind": "method",
+  "cls": "UIElement",
+  "addr": 1080612,
+  "method": "render",
+  "self_index": 0
+ },
+ "web_request_free_buffers": {
+  "cpp": "WebRequest::freeBuffers",
+  "kind": "method",
+  "cls": "WebRequest",
+  "addr": 1080904,
+  "method": "freeBuffers",
+  "self_index": 0
+ },
+ "list_get_entry": {
+  "cpp": "UIList::getEntry",
+  "kind": "method",
+  "cls": "UIList",
+  "addr": 1080996,
+  "method": "getEntry",
+  "self_index": 0
+ },
+ "ui_element_find_child": {
+  "cpp": "UIElement::findChild",
+  "kind": "method",
+  "cls": "UIElement",
+  "addr": 1081028,
+  "method": "findChild",
+  "self_index": 0
+ },
+ "integer_to_wide": {
+  "cpp": "ScreenStack::integerToWide",
+  "kind": "method",
+  "cls": "ScreenStack",
+  "addr": 1081036,
+  "method": "integerToWide",
+  "self_index": 0
+ },
+ "ui_element_get_border_color": {
+  "cpp": "UIElement::getBorderColor",
+  "kind": "virtual",
+  "cls": "UIElement",
+  "addr": 1081176,
+  "method": "getBorderColor",
+  "self_index": 0
+ },
+ "text_box_get_content_height": {
+  "cpp": "TextBox::getContentHeight",
+  "kind": "method",
+  "cls": "TextBox",
+  "addr": 1081224,
+  "method": "getContentHeight",
+  "self_index": 0
+ },
+ "screen_stack_scale": {
+  "cpp": "ScreenStack::scale",
+  "kind": "method",
+  "cls": "ScreenStack",
+  "addr": 1081296,
+  "method": "scale",
+  "self_index": 0
+ },
+ "screen_stack_get_text": {
+  "cpp": "ScreenStack::getText",
+  "kind": "method",
+  "cls": "ScreenStack",
+  "addr": 1081324,
+  "method": "getText",
+  "self_index": 0
+ },
+ "ui_element_get_secondary_color": {
+  "cpp": "UIElement::getSecondaryColor",
+  "kind": "virtual",
+  "cls": "UIElement",
+  "addr": 1081416,
+  "method": "getSecondaryColor",
+  "self_index": 0
+ },
+ "ui_element_get_primary_color": {
+  "cpp": "UIElement::getPrimaryColor",
+  "kind": "virtual",
+  "cls": "UIElement",
+  "addr": 1081468,
+  "method": "getPrimaryColor",
+  "self_index": 0
+ },
+ "screen_stack_top": {
+  "cpp": "ScreenStack::topScreen",
+  "kind": "method",
+  "cls": "ScreenStack",
+  "addr": 1081516,
+  "method": "topScreen",
+  "self_index": 0
+ },
+ "list_find_entry": {
+  "cpp": "UIList::findEntry",
+  "kind": "method",
+  "cls": "UIList",
+  "addr": 1081544,
+  "method": "findEntry",
+  "self_index": 0
+ },
+ "web_request_post_rank_ex": {
+  "cpp": "WebRequest::postRankEx",
+  "kind": "method",
+  "cls": "WebRequest",
+  "addr": 1081612,
+  "method": "postRankEx",
+  "self_index": 0
+ },
+ "web_request_post_rank": {
+  "cpp": "WebRequest::postRank",
+  "kind": "method",
+  "cls": "WebRequest",
+  "addr": 1082080,
+  "method": "postRank",
+  "self_index": 0
+ },
+ "screen_stack_handle_key": {
+  "cpp": "ScreenStack::handleKey",
+  "kind": "method",
+  "cls": "ScreenStack",
+  "addr": 1082328,
+  "method": "handleKey",
+  "self_index": 0
+ },
+ "hud_handle_key": {
+  "cpp": "Hud::handleKey",
+  "kind": "virtual",
+  "cls": "Hud",
+  "addr": 1082388,
+  "method": "handleKey",
+  "self_index": 0
+ },
+ "text_box_handle_key": {
+  "cpp": "TextBox::handleKey",
+  "kind": "virtual",
+  "cls": "TextBox",
+  "addr": 1082596,
+  "method": "handleKey",
+  "self_index": 0
+ },
+ "ui_element_handle_key": {
+  "cpp": "MenuItem::handleKey",
+  "kind": "virtual",
+  "cls": "MenuItem",
+  "addr": 1082660,
+  "method": "handleKey",
+  "self_index": 0
+ },
+ "screen_handle_key_nothing": {
+  "cpp": "Screen::handleKey",
+  "kind": "virtual",
+  "cls": "Screen",
+  "addr": 1083180,
+  "method": "handleKey",
+  "self_index": 0
+ },
+ "ui_element_handle_key_nothing": {
+  "cpp": "UIElement::handleKey",
+  "kind": "virtual",
+  "cls": "UIElement",
+  "addr": 1083188,
+  "method": "handleKey",
+  "self_index": 0
+ },
+ "screen_handle_key": {
+  "cpp": "Screen::dispatchKey",
+  "kind": "method",
+  "cls": "Screen",
+  "addr": 1083196,
+  "method": "dispatchKey",
+  "self_index": 0
+ },
+ "ui_element_move_by": {
+  "cpp": "UIElement::moveBy",
+  "kind": "method",
+  "cls": "UIElement",
+  "addr": 1083456,
+  "method": "moveBy",
+  "self_index": 0
+ },
+ "screen_stack_on_web_event": {
+  "cpp": "ScreenStack::onWebEvent",
+  "kind": "static",
+  "cls": "ScreenStack",
+  "addr": 1083532,
+  "method": "onWebEvent",
+  "self_index": 0
+ },
+ "text_box_scroll_down": {
+  "cpp": "TextBox::scrollDown",
+  "kind": "method",
+  "cls": "TextBox",
+  "addr": 1085068,
+  "method": "scrollDown",
+  "self_index": 0
+ },
+ "text_box_scroll_up": {
+  "cpp": "TextBox::scrollUp",
+  "kind": "method",
+  "cls": "TextBox",
+  "addr": 1085144,
+  "method": "scrollUp",
+  "self_index": 0
+ },
+ "sound_set_play": {
+  "cpp": "SoundSet::play",
+  "kind": "method",
+  "cls": "SoundSet",
+  "addr": 1085224,
+  "method": "play",
+  "self_index": 0
+ },
+ "screen_stack_close_all": {
+  "cpp": "ScreenStack::closeAll",
+  "kind": "method",
+  "cls": "ScreenStack",
+  "addr": 1085344,
+  "method": "closeAll",
+  "self_index": 0
+ },
+ "screen_stack_close_top": {
+  "cpp": "ScreenStack::closeTop",
+  "kind": "method",
+  "cls": "ScreenStack",
+  "addr": 1085388,
+  "method": "closeTop",
+  "self_index": 0
+ },
+ "screen_stack_open": {
+  "cpp": "ScreenStack::open",
+  "kind": "method",
+  "cls": "ScreenStack",
+  "addr": 1085624,
+  "method": "open",
+  "self_index": 0
+ },
+ "list_set_entry": {
+  "cpp": "UIList::setEntry",
+  "kind": "method",
+  "cls": "UIList",
+  "addr": 1085692,
+  "method": "setEntry",
+  "self_index": 0
+ },
+ "web_request_retry": {
+  "cpp": "WebRequest::retry",
+  "kind": "static",
+  "cls": "WebRequest",
+  "addr": 1085948,
+  "method": "retry",
+  "self_index": 0
+ },
+ "hud_remove_text": {
+  "cpp": "Hud::removeText",
+  "kind": "method",
+  "cls": "Hud",
+  "addr": 1086144,
+  "method": "removeText",
+  "self_index": 0
+ },
+ "ui_element_remove_child": {
+  "cpp": "UIElement::removeChild",
+  "kind": "method",
+  "cls": "UIElement",
+  "addr": 1086216,
+  "method": "removeChild",
+  "self_index": 0
+ },
+ "hud_hide_loading": {
+  "cpp": "Hud::hideLoading",
+  "kind": "method",
+  "cls": "Hud",
+  "addr": 1086312,
+  "method": "hideLoading",
+  "self_index": 0
+ },
+ "list_remove_entry": {
+  "cpp": "UIList::removeEntry",
+  "kind": "method",
+  "cls": "UIList",
+  "addr": 1086336,
+  "method": "removeEntry",
+  "self_index": 0
+ },
+ "thunk_app_resume": {
+  "cpp": "thunk_app_resume",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1086452,
+  "method": null,
+  "self_index": 0
+ },
+ "download_write_file": {
+  "cpp": "WebRequest::downloadWriteFile",
+  "kind": "method",
+  "cls": "WebRequest",
+  "addr": 1086456,
+  "method": "downloadWriteFile",
+  "self_index": 0
+ },
+ "web_request_notify": {
+  "cpp": "WebRequest::notify",
+  "kind": "method",
+  "cls": "WebRequest",
+  "addr": 1086772,
+  "method": "notify",
+  "self_index": 0
+ },
+ "text_box_set_tail": {
+  "cpp": "TextBox::setTail",
+  "kind": "method",
+  "cls": "TextBox",
+  "addr": 1086812,
+  "method": "setTail",
+  "self_index": 0
+ },
+ "ui_element_load_image": {
+  "cpp": "MenuItem::loadImage",
+  "kind": "method",
+  "cls": "MenuItem",
+  "addr": 1087312,
+  "method": "loadImage",
+  "self_index": 0
+ },
+ "sound_set_load_file": {
+  "cpp": "SoundSet::loadFile",
+  "kind": "method",
+  "cls": "SoundSet",
+  "addr": 1087360,
+  "method": "loadFile",
+  "self_index": 0
+ },
+ "key_picker_setup": {
+  "cpp": "MenuItem::keyPickerSetup",
+  "kind": "method",
+  "cls": "MenuItem",
+  "addr": 1087704,
+  "method": "keyPickerSetup",
+  "self_index": 0
+ },
+ "hud_set_cinematic": {
+  "cpp": "Hud::setCinematic",
+  "kind": "method",
+  "cls": "Hud",
+  "addr": 1087808,
+  "method": "setCinematic",
+  "self_index": 0
+ },
+ "screen_set_soft_key": {
+  "cpp": "Screen::setSoftKey",
+  "kind": "method",
+  "cls": "Screen",
+  "addr": 1088016,
+  "method": "setSoftKey",
+  "self_index": 0
+ },
+ "text_box_set_text": {
+  "cpp": "TextBox::setText",
+  "kind": "method",
+  "cls": "TextBox",
+  "addr": 1088332,
+  "method": "setText",
+  "self_index": 0
+ },
+ "text_box_set_text_id": {
+  "cpp": "TextBox::setTextId",
+  "kind": "method",
+  "cls": "TextBox",
+  "addr": 1089280,
+  "method": "setTextId",
+  "self_index": 0
+ },
+ "text_line_set_text": {
+  "cpp": "TextLine::setText",
+  "kind": "method",
+  "cls": "TextLine",
+  "addr": 1089352,
+  "method": "setText",
+  "self_index": 0
+ },
+ "text_line_set_text_id": {
+  "cpp": "TextLine::setTextId",
+  "kind": "method",
+  "cls": "TextLine",
+  "addr": 1089528,
+  "method": "setTextId",
+  "self_index": 0
+ },
+ "sound_set_set_volume": {
+  "cpp": "SoundSet::setVolume",
+  "kind": "method",
+  "cls": "SoundSet",
+  "addr": 1089596,
+  "method": "setVolume",
+  "self_index": 0
+ },
+ "app_restart_timer": {
+  "cpp": "KHApp::restartTimer",
+  "kind": "method",
+  "cls": "KHApp",
+  "addr": 1089664,
+  "method": "restartTimer",
+  "self_index": 0
+ },
+ "sound_set_stop": {
+  "cpp": "SoundSet::stop",
+  "kind": "method",
+  "cls": "SoundSet",
+  "addr": 1089744,
+  "method": "stop",
+  "self_index": 0
+ },
+ "game_pause": {
+  "cpp": "KHApp::gamePause",
+  "kind": "method",
+  "cls": "KHApp",
+  "addr": 1089828,
+  "method": "gamePause",
+  "self_index": 0
+ },
+ "download_save_files": {
+  "cpp": "WebRequest::downloadSaveFiles",
+  "kind": "method",
+  "cls": "WebRequest",
+  "addr": 1089836,
+  "method": "downloadSaveFiles",
+  "self_index": 0
+ },
+ "text_box_layout": {
+  "cpp": "TextBox::layout",
+  "kind": "method",
+  "cls": "TextBox",
+  "addr": 1090068,
+  "method": "layout",
+  "self_index": 0
+ },
+ "graphics_set_color": {
+  "cpp": "ScreenStack::graphicsSetColor",
+  "kind": "method",
+  "cls": "ScreenStack",
+  "addr": 1090536,
+  "method": "graphicsSetColor",
+  "self_index": 0
+ },
+ "display_set_color": {
+  "cpp": "ScreenStack::displaySetColor",
+  "kind": "method",
+  "cls": "ScreenStack",
+  "addr": 1090668,
+  "method": "displaySetColor",
+  "self_index": 0
+ },
+ "key_picker_unbind_duplicates": {
+  "cpp": "ScreenStack::keyPickerUnbindDuplicates",
+  "kind": "method",
+  "cls": "ScreenStack",
+  "addr": 1090712,
+  "method": "keyPickerUnbindDuplicates",
+  "self_index": 0
+ },
+ "hitsphere_create": {
+  "cpp": "Hitsphere::Hitsphere",
+  "kind": "ctor",
+  "cls": "Hitsphere",
+  "addr": 1090856,
+  "method": "create",
+  "self_index": 0
+ },
+ "game_create": {
+  "cpp": "Game::Game",
+  "kind": "ctor",
+  "cls": "Game",
+  "addr": 1091032,
+  "method": "create",
+  "self_index": 0
+ },
+ "hud_create": {
+  "cpp": "Hud::Hud",
+  "kind": "ctor",
+  "cls": "Hud",
+  "addr": 1092236,
+  "method": "create",
+  "self_index": 0
+ },
+ "screen_stack_create": {
+  "cpp": "ScreenStack::ScreenStack",
+  "kind": "ctor",
+  "cls": "ScreenStack",
+  "addr": 1092716,
+  "method": "create",
+  "self_index": 0
+ },
+ "web_request_create": {
+  "cpp": "WebRequest::WebRequest",
+  "kind": "ctor",
+  "cls": "WebRequest",
+  "addr": 1093436,
+  "method": "create",
+  "self_index": 0
+ },
+ "script_command_create": {
+  "cpp": "ScriptCommand::ScriptCommand",
+  "kind": "ctor",
+  "cls": "ScriptCommand",
+  "addr": 1093572,
+  "method": "create",
+  "self_index": 0
+ },
+ "item_drops_create": {
+  "cpp": "ItemDrops::ItemDrops",
+  "kind": "ctor",
+  "cls": "ItemDrops",
+  "addr": 1093652,
+  "method": "create",
+  "self_index": 0
+ },
+ "script_sequence_create": {
+  "cpp": "ScriptSequence::ScriptSequence",
+  "kind": "ctor",
+  "cls": "ScriptSequence",
+  "addr": 1093760,
+  "method": "create",
+  "self_index": 0
+ },
+ "enemy_create": {
+  "cpp": "Enemy::Enemy",
+  "kind": "ctor",
+  "cls": "Enemy",
+  "addr": 1094192,
+  "method": "create",
+  "self_index": 0
+ },
+ "text_box_create": {
+  "cpp": "TextBox::TextBox",
+  "kind": "ctor",
+  "cls": "TextBox",
+  "addr": 1094364,
+  "method": "create",
+  "self_index": 0
+ },
+ "camera_create": {
+  "cpp": "Camera::Camera",
+  "kind": "ctor",
+  "cls": "Camera",
+  "addr": 1094632,
+  "method": "create",
+  "self_index": 0
+ },
+ "combat_region_create": {
+  "cpp": "CombatRegion::CombatRegion",
+  "kind": "ctor",
+  "cls": "CombatRegion",
+  "addr": 1094776,
+  "method": "create",
+  "self_index": 0
+ },
+ "progress_create": {
+  "cpp": "Progress::Progress",
+  "kind": "ctor",
+  "cls": "Progress",
+  "addr": 1094884,
+  "method": "create",
+  "self_index": 0
+ },
+ "motion_entity_create": {
+  "cpp": "MotionEntity::MotionEntity",
+  "kind": "ctor",
+  "cls": "MotionEntity",
+  "addr": 1095144,
+  "method": "create",
+  "self_index": 0
+ },
+ "text_line_create": {
+  "cpp": "TextLine::TextLine",
+  "kind": "ctor",
+  "cls": "TextLine",
+  "addr": 1095248,
+  "method": "create",
+  "self_index": 0
+ },
+ "character_create": {
+  "cpp": "Character::Character",
+  "kind": "ctor",
+  "cls": "Character",
+  "addr": 1095436,
+  "method": "create",
+  "self_index": 0
+ },
+ "animations_create": {
+  "cpp": "Animations::Animations",
+  "kind": "ctor",
+  "cls": "Animations",
+  "addr": 1095684,
+  "method": "create",
+  "self_index": 0
+ },
+ "boss_combat_region_create": {
+  "cpp": "BossCombatRegion::BossCombatRegion",
+  "kind": "ctor",
+  "cls": "BossCombatRegion",
+  "addr": 1095792,
+  "method": "create",
+  "self_index": 0
+ },
+ "level_object_create": {
+  "cpp": "LevelObject::LevelObject",
+  "kind": "ctor",
+  "cls": "LevelObject",
+  "addr": 1095884,
+  "method": "create",
+  "self_index": 0
+ },
+ "collision_shape_create": {
+  "cpp": "CollisionShape::CollisionShape",
+  "kind": "ctor",
+  "cls": "CollisionShape",
+  "addr": 1096116,
+  "method": "create",
+  "self_index": 0
+ },
+ "text_style_create": {
+  "cpp": "TextStyle::TextStyle",
+  "kind": "ctor",
+  "cls": "TextStyle",
+  "addr": 1096200,
+  "method": "create",
+  "self_index": 0
+ },
+ "intro_create": {
+  "cpp": "Intro::Intro",
+  "kind": "ctor",
+  "cls": "Intro",
+  "addr": 1096492,
+  "method": "create",
+  "self_index": 0
+ },
+ "menu_item_create": {
+  "cpp": "MenuItem::MenuItem",
+  "kind": "ctor",
+  "cls": "MenuItem",
+  "addr": 1096608,
+  "method": "create",
+  "self_index": 0
+ },
+ "screen_create": {
+  "cpp": "Screen::Screen",
+  "kind": "ctor",
+  "cls": "Screen",
+  "addr": 1097084,
+  "method": "create",
+  "self_index": 0
+ },
+ "text_table_create": {
+  "cpp": "TextTable::TextTable",
+  "kind": "ctor",
+  "cls": "TextTable",
+  "addr": 1097236,
+  "method": "create",
+  "self_index": 0
+ },
+ "list_create": {
+  "cpp": "UIList::UIList",
+  "kind": "ctor",
+  "cls": "UIList",
+  "addr": 1097324,
+  "method": "create",
+  "self_index": 0
+ },
+ "sound_set_create": {
+  "cpp": "SoundSet::SoundSet",
+  "kind": "ctor",
+  "cls": "SoundSet",
+  "addr": 1097412,
+  "method": "create",
+  "self_index": 0
+ },
+ "ui_element_create": {
+  "cpp": "UIElement::UIElement",
+  "kind": "ctor",
+  "cls": "UIElement",
+  "addr": 1098088,
+  "method": "create",
+  "self_index": 0
+ },
+ "app_context_create": {
+  "cpp": "AppContext::AppContext",
+  "kind": "ctor",
+  "cls": "AppContext",
+  "addr": 1098264,
+  "method": "create",
+  "self_index": 0
+ },
+ "helper_free": {
+  "cpp": "helper_free",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1098384,
+  "method": null,
+  "self_index": 0
+ },
+ "hitsphere_destroy": {
+  "cpp": "Hitsphere::~Hitsphere",
+  "kind": "vdtor",
+  "cls": "Hitsphere",
+  "addr": 1098408,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "game_destroy": {
+  "cpp": "Game::~Game",
+  "kind": "dtor",
+  "cls": "Game",
+  "addr": 1098436,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "screen_stack_destroy": {
+  "cpp": "ScreenStack::~ScreenStack",
+  "kind": "dtor",
+  "cls": "ScreenStack",
+  "addr": 1098744,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "web_request_destroy": {
+  "cpp": "WebRequest::~WebRequest",
+  "kind": "dtor",
+  "cls": "WebRequest",
+  "addr": 1099160,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "script_command_destroy": {
+  "cpp": "ScriptCommand::~ScriptCommand",
+  "kind": "dtor",
+  "cls": "ScriptCommand",
+  "addr": 1099296,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "item_drops_destroy": {
+  "cpp": "ItemDrops::~ItemDrops",
+  "kind": "dtor",
+  "cls": "ItemDrops",
+  "addr": 1099372,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "script_sequence_destroy": {
+  "cpp": "ScriptSequence::~ScriptSequence",
+  "kind": "dtor",
+  "cls": "ScriptSequence",
+  "addr": 1099444,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "enemy_destroy": {
+  "cpp": "Enemy::~Enemy",
+  "kind": "vdtor",
+  "cls": "Enemy",
+  "addr": 1099552,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "camera_destroy": {
+  "cpp": "Camera::~Camera",
+  "kind": "dtor",
+  "cls": "Camera",
+  "addr": 1099580,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "combat_region_destroy": {
+  "cpp": "CombatRegion::~CombatRegion",
+  "kind": "dtor",
+  "cls": "CombatRegion",
+  "addr": 1099664,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "progress_destroy": {
+  "cpp": "Progress::~Progress",
+  "kind": "dtor",
+  "cls": "Progress",
+  "addr": 1099776,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "motion_entity_destroy": {
+  "cpp": "MotionEntity::~MotionEntity",
+  "kind": "dtor",
+  "cls": "MotionEntity",
+  "addr": 1099960,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "character_destroy": {
+  "cpp": "Character::~Character",
+  "kind": "dtor",
+  "cls": "Character",
+  "addr": 1100076,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "animations_destroy": {
+  "cpp": "Animations::~Animations",
+  "kind": "dtor",
+  "cls": "Animations",
+  "addr": 1100252,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "boss_combat_region_destroy": {
+  "cpp": "BossCombatRegion::~BossCombatRegion",
+  "kind": "dtor",
+  "cls": "BossCombatRegion",
+  "addr": 1100316,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "level_object_destroy": {
+  "cpp": "LevelObject::~LevelObject",
+  "kind": "dtor",
+  "cls": "LevelObject",
+  "addr": 1100464,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "collision_shape_destroy": {
+  "cpp": "CollisionShape::~CollisionShape",
+  "kind": "dtor",
+  "cls": "CollisionShape",
+  "addr": 1100956,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "intro_destroy": {
+  "cpp": "Intro::~Intro",
+  "kind": "dtor",
+  "cls": "Intro",
+  "addr": 1101100,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "text_table_destroy": {
+  "cpp": "TextTable::~TextTable",
+  "kind": "dtor",
+  "cls": "TextTable",
+  "addr": 1101220,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "list_destroy": {
+  "cpp": "UIList::~UIList",
+  "kind": "dtor",
+  "cls": "UIList",
+  "addr": 1101272,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "sound_set_destroy": {
+  "cpp": "SoundSet::~SoundSet",
+  "kind": "dtor",
+  "cls": "SoundSet",
+  "addr": 1101320,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "app_context_destroy": {
+  "cpp": "AppContext::~AppContext",
+  "kind": "dtor",
+  "cls": "AppContext",
+  "addr": 1101540,
+  "method": "destroy",
+  "self_index": 0
+ },
+ "helper_malloc": {
+  "cpp": "helper_malloc",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1101644,
+  "method": null,
+  "self_index": 0
+ },
+ "helper_malloc_2": {
+  "cpp": "helper_malloc_2",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1101668,
+  "method": null,
+  "self_index": 0
+ },
+ "kh_GetErrnoPtr": {
+  "cpp": "kh_GetErrnoPtr",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1101692,
+  "method": null,
+  "self_index": 0
+ },
+ "kh_GetFpStatusPtr": {
+  "cpp": "kh_GetFpStatusPtr",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1101728,
+  "method": null,
+  "self_index": 0
+ },
+ "progress_add_experience": {
+  "cpp": "Progress::addExperience",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1101764,
+  "method": "addExperience",
+  "self_index": 0
+ },
+ "progress_add_health": {
+  "cpp": "Progress::addHealth",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1101940,
+  "method": "addHealth",
+  "self_index": 0
+ },
+ "progress_add_magic_points": {
+  "cpp": "Progress::addMagicPoints",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1102220,
+  "method": "addMagicPoints",
+  "self_index": 0
+ },
+ "progress_add_munny": {
+  "cpp": "Progress::addMunny",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1102304,
+  "method": "addMunny",
+  "self_index": 0
+ },
+ "combat_region_all_enemies_defeated": {
+  "cpp": "CombatRegion::allEnemiesDefeated",
+  "kind": "method",
+  "cls": "CombatRegion",
+  "addr": 1102588,
+  "method": "allEnemiesDefeated",
+  "self_index": 0
+ },
+ "combat_region_all_enemies_waiting": {
+  "cpp": "CombatRegion::allEnemiesWaiting",
+  "kind": "method",
+  "cls": "CombatRegion",
+  "addr": 1102676,
+  "method": "allEnemiesWaiting",
+  "self_index": 0
+ },
+ "kh_show_error": {
+  "cpp": "kh_show_error",
+  "kind": "glue",
+  "cls": null,
+  "addr": 1102756,
+  "method": null,
+  "self_index": 0
+ },
+ "string_to_float": {
+  "cpp": "AppContext::stringToFloat",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1103068,
+  "method": "stringToFloat",
+  "self_index": 0
+ },
+ "enemy_leap_attack": {
+  "cpp": "Enemy::leapAttack",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1103212,
+  "method": "leapAttack",
+  "self_index": 0
+ },
+ "enemy_swing_attack": {
+  "cpp": "Enemy::swingAttack",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1103812,
+  "method": "swingAttack",
+  "self_index": 0
+ },
+ "enemy_near_attack": {
+  "cpp": "Enemy::nearAttack",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1104220,
+  "method": "nearAttack",
+  "self_index": 0
+ },
+ "character_attack": {
+  "cpp": "Character::attack",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1104644,
+  "method": "attack",
+  "self_index": 0
+ },
+ "kh_HandleEvent": {
+  "cpp": "kh_HandleEvent",
+  "kind": "glue",
+  "cls": null,
+  "addr": 1106016,
+  "method": null,
+  "self_index": 0
+ },
+ "progress_score": {
+  "cpp": "Progress::score",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1106424,
+  "method": "score",
+  "self_index": 0
+ },
+ "string_to_wide": {
+  "cpp": "AppContext::stringToWide",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1106448,
+  "method": "stringToWide",
+  "self_index": 0
+ },
+ "camera_avoid_walls": {
+  "cpp": "Camera::avoidWalls",
+  "kind": "method",
+  "cls": "Camera",
+  "addr": 1106560,
+  "method": "avoidWalls",
+  "self_index": 0
+ },
+ "character_block_move": {
+  "cpp": "Character::blockMove",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1107016,
+  "method": "blockMove",
+  "self_index": 0
+ },
+ "thunk_animations_add_from_scene": {
+  "cpp": "thunk_animations_add_from_scene",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1108296,
+  "method": null,
+  "self_index": 0
+ },
+ "animations_drop_missing": {
+  "cpp": "Animations::dropMissing",
+  "kind": "method",
+  "cls": "Animations",
+  "addr": 1108300,
+  "method": "dropMissing",
+  "self_index": 0
+ },
+ "animations_release_controllers": {
+  "cpp": "Animations::releaseControllers",
+  "kind": "method",
+  "cls": "Animations",
+  "addr": 1108412,
+  "method": "releaseControllers",
+  "self_index": 0
+ },
+ "screen_clear": {
+  "cpp": "Screen::clear",
+  "kind": "method",
+  "cls": "Screen",
+  "addr": 1108480,
+  "method": "clear",
+  "self_index": 0
+ },
+ "app_update": {
+  "cpp": "KHApp::update",
+  "kind": "method",
+  "cls": "KHApp",
+  "addr": 1108580,
+  "method": "update",
+  "self_index": 0
+ },
+ "enemy_end_attack": {
+  "cpp": "Enemy::endAttack",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1108852,
+  "method": "endAttack",
+  "self_index": 0
+ },
+ "motion_entity_rotate_by_heading": {
+  "cpp": "MotionEntity::rotateByHeading",
+  "kind": "method",
+  "cls": "MotionEntity",
+  "addr": 1109176,
+  "method": "rotateByHeading",
+  "self_index": 0
+ },
+ "float_cos": {
+  "cpp": "Math::cosf",
+  "kind": "math",
+  "cls": null,
+  "addr": 1109312,
+  "method": null,
+  "self_index": 0
+ },
+ "game_start_sequence": {
+  "cpp": "Game::startSequence",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1109332,
+  "method": "startSequence",
+  "self_index": 0
+ },
+ "app_load_level": {
+  "cpp": "KHApp::loadLevel",
+  "kind": "method",
+  "cls": "KHApp",
+  "addr": 1109484,
+  "method": "loadLevel",
+  "self_index": 0
+ },
+ "script_parse_lines": {
+  "cpp": "AppContext::scriptParseLines",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1109756,
+  "method": "scriptParseLines",
+  "self_index": 0
+ },
+ "string_remove_prefix": {
+  "cpp": "AppContext::stringRemovePrefix",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1109972,
+  "method": "stringRemovePrefix",
+  "self_index": 0
+ },
+ "enemy_dying_step": {
+  "cpp": "Enemy::dyingStep",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1110104,
+  "method": "dyingStep",
+  "self_index": 0
+ },
+ "item_drops_get_chances": {
+  "cpp": "ItemDrops::getChances",
+  "kind": "method",
+  "cls": "ItemDrops",
+  "addr": 1110596,
+  "method": "getChances",
+  "self_index": 0
+ },
+ "combat_region_take_one": {
+  "cpp": "CombatRegion::takeOne",
+  "kind": "method",
+  "cls": "CombatRegion",
+  "addr": 1110732,
+  "method": "takeOne",
+  "self_index": 0
+ },
+ "enemy_take_hit": {
+  "cpp": "Enemy::takeHit",
+  "kind": "virtual",
+  "cls": "Enemy",
+  "addr": 1110760,
+  "method": "takeHit",
+  "self_index": 0
+ },
+ "character_die": {
+  "cpp": "Character::die",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1110524,
+  "method": "die",
+  "self_index": 0
+ },
+ "hitsphere_take_hit": {
+  "cpp": "Hitsphere::takeHit",
+  "kind": "virtual",
+  "cls": "Hitsphere",
+  "addr": 1111248,
+  "method": "takeHit",
+  "self_index": 0
+ },
+ "progress_reset": {
+  "cpp": "Progress::reset",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1112192,
+  "method": "reset",
+  "self_index": 0
+ },
+ "progress_set_default_controls": {
+  "cpp": "Progress::setDefaultControls",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1112296,
+  "method": "setDefaultControls",
+  "self_index": 0
+ },
+ "progress_new_game": {
+  "cpp": "Progress::newGame",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1112484,
+  "method": "newGame",
+  "self_index": 0
+ },
+ "enemy_wait": {
+  "cpp": "Enemy::wait",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1112656,
+  "method": "wait",
+  "self_index": 0
+ },
+ "files_remove_by_prefix": {
+  "cpp": "AppContext::filesRemoveByPrefix",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1112744,
+  "method": "filesRemoveByPrefix",
+  "self_index": 0
+ },
+ "item_drops_spawn_around": {
+  "cpp": "ItemDrops::spawnAround",
+  "kind": "method",
+  "cls": "ItemDrops",
+  "addr": 1112976,
+  "method": "spawnAround",
+  "self_index": 0
+ },
+ "item_drops_spawn": {
+  "cpp": "ItemDrops::spawn",
+  "kind": "method",
+  "cls": "ItemDrops",
+  "addr": 1113076,
+  "method": "spawn",
+  "self_index": 0
+ },
+ "planar_distance_squared": {
+  "cpp": "Hitsphere::planarDistanceSquared",
+  "kind": "method",
+  "cls": "Hitsphere",
+  "addr": 1114076,
+  "method": "planarDistanceSquared",
+  "self_index": 0
+ },
+ "planar_distance_squared_2": {
+  "cpp": "Enemy::planarDistanceSquared2",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1114160,
+  "method": "planarDistanceSquared2",
+  "self_index": 0
+ },
+ "string_split": {
+  "cpp": "AppContext::stringSplit",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1114244,
+  "method": "stringSplit",
+  "self_index": 0
+ },
+ "character_fit_move": {
+  "cpp": "Character::fitMove",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1114512,
+  "method": "fitMove",
+  "self_index": 0
+ },
+ "character_drop": {
+  "cpp": "Character::dropItem",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1115492,
+  "method": "dropItem",
+  "self_index": 0
+ },
+ "script_run_if_block": {
+  "cpp": "AppContext::scriptRunIfBlock",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1115808,
+  "method": "scriptRunIfBlock",
+  "self_index": 0
+ },
+ "level_object_run_script": {
+  "cpp": "LevelObject::runScript",
+  "kind": "method",
+  "cls": "LevelObject",
+  "addr": 1116256,
+  "method": "runScript",
+  "self_index": 0
+ },
+ "script_run": {
+  "cpp": "AppContext::scriptRun",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1116332,
+  "method": "scriptRun",
+  "self_index": 0
+ },
+ "script_command_run": {
+  "cpp": "ScriptCommand::run",
+  "kind": "method",
+  "cls": "ScriptCommand",
+  "addr": 1116452,
+  "method": "run",
+  "self_index": 0
+ },
+ "kh_OnAppStop": {
+  "cpp": "kh_OnAppStop",
+  "kind": "glue",
+  "cls": null,
+  "addr": 1124320,
+  "method": null,
+  "self_index": 0
+ },
+ "game_fade": {
+  "cpp": "Game::fade",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1124700,
+  "method": "fade",
+  "self_index": 0
+ },
+ "progress_file_exists": {
+  "cpp": "Progress::fileExists",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1125016,
+  "method": "fileExists",
+  "self_index": 0
+ },
+ "intro_find_animations": {
+  "cpp": "Intro::findAnimations",
+  "kind": "method",
+  "cls": "Intro",
+  "addr": 1125196,
+  "method": "findAnimations",
+  "self_index": 0
+ },
+ "item_drops_find_free_slot": {
+  "cpp": "ItemDrops::findFreeSlot",
+  "kind": "method",
+  "cls": "ItemDrops",
+  "addr": 1125400,
+  "method": "findFreeSlot",
+  "self_index": 0
+ },
+ "item_drops_find_balls": {
+  "cpp": "ItemDrops::findBalls",
+  "kind": "method",
+  "cls": "ItemDrops",
+  "addr": 1125444,
+  "method": "findBalls",
+  "self_index": 0
+ },
+ "boss_combat_region_find_hitsphere": {
+  "cpp": "BossCombatRegion::findHitsphere",
+  "kind": "method",
+  "cls": "BossCombatRegion",
+  "addr": 1125532,
+  "method": "findHitsphere",
+  "self_index": 0
+ },
+ "game_collect_collision_shapes": {
+  "cpp": "Game::collectCollisionShapes",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1125596,
+  "method": "collectCollisionShapes",
+  "self_index": 0
+ },
+ "game_find_free_object_slot": {
+  "cpp": "Game::findFreeObjectSlot",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1125628,
+  "method": "findFreeObjectSlot",
+  "self_index": 0
+ },
+ "animations_find_free_slot": {
+  "cpp": "Animations::findFreeSlot",
+  "kind": "method",
+  "cls": "Animations",
+  "addr": 1125672,
+  "method": "findFreeSlot",
+  "self_index": 0
+ },
+ "progress_find_free_status": {
+  "cpp": "Progress::findFreeStatus",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1125716,
+  "method": "findFreeStatus",
+  "self_index": 0
+ },
+ "game_find_object": {
+  "cpp": "Game::findObject",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1125820,
+  "method": "findObject",
+  "self_index": 0
+ },
+ "script_command_find_object": {
+  "cpp": "ScriptCommand::findObject",
+  "kind": "method",
+  "cls": "ScriptCommand",
+  "addr": 1125920,
+  "method": "findObject",
+  "self_index": 0
+ },
+ "enemy_fit_walk": {
+  "cpp": "Enemy::fitWalk",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1126020,
+  "method": "fitWalk",
+  "self_index": 0
+ },
+ "boss_combat_region_throw": {
+  "cpp": "BossCombatRegion::throwHitsphere",
+  "kind": "method",
+  "cls": "BossCombatRegion",
+  "addr": 1126448,
+  "method": "throwHitsphere",
+  "self_index": 0
+ },
+ "motion_entity_move_to": {
+  "cpp": "MotionEntity::beginMoveTo",
+  "kind": "method",
+  "cls": "MotionEntity",
+  "addr": 1126764,
+  "method": "beginMoveTo",
+  "self_index": 0
+ },
+ "app_context_bind_screen": {
+  "cpp": "AppContext::bindScreen",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1127080,
+  "method": "bindScreen",
+  "self_index": 0
+ },
+ "animations_animate": {
+  "cpp": "Animations::animate",
+  "kind": "method",
+  "cls": "Animations",
+  "addr": 1127232,
+  "method": "animate",
+  "self_index": 0
+ },
+ "direction_to": {
+  "cpp": "AppContext::directionTo",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1127284,
+  "method": "directionTo",
+  "self_index": 0
+ },
+ "game_extend_bounds": {
+  "cpp": "Game::extendBounds",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1127540,
+  "method": "extendBounds",
+  "self_index": 0
+ },
+ "hitsphere_get_player_point": {
+  "cpp": "Hitsphere::getPlayerPoint",
+  "kind": "method",
+  "cls": "Hitsphere",
+  "addr": 1127568,
+  "method": "getPlayerPoint",
+  "self_index": 1
+ },
+ "enemy_get_player_point": {
+  "cpp": "Enemy::getPlayerPoint",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1127716,
+  "method": "getPlayerPoint",
+  "self_index": 1
+ },
+ "animations_get_duration": {
+  "cpp": "Animations::getDuration",
+  "kind": "method",
+  "cls": "Animations",
+  "addr": 1127864,
+  "method": "getDuration",
+  "self_index": 0
+ },
+ "camera_find_target": {
+  "cpp": "Camera::findTarget",
+  "kind": "method",
+  "cls": "Camera",
+  "addr": 1127900,
+  "method": "findTarget",
+  "self_index": 0
+ },
+ "string_hash": {
+  "cpp": "AppContext::stringHash",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1128020,
+  "method": "stringHash",
+  "self_index": 0
+ },
+ "enemy_get_health": {
+  "cpp": "Enemy::getHealth",
+  "kind": "virtual",
+  "cls": "Enemy",
+  "addr": 1128128,
+  "method": "getHealth",
+  "self_index": 0
+ },
+ "level_object_get_surface": {
+  "cpp": "LevelObject::getSurface",
+  "kind": "method",
+  "cls": "LevelObject",
+  "addr": 1128136,
+  "method": "getSurface",
+  "self_index": 0
+ },
+ "level_object_get_height": {
+  "cpp": "LevelObject::getHeight",
+  "kind": "method",
+  "cls": "LevelObject",
+  "addr": 1128324,
+  "method": "getHeight",
+  "self_index": 0
+ },
+ "animations_find": {
+  "cpp": "Animations::find",
+  "kind": "method",
+  "cls": "Animations",
+  "addr": 1128356,
+  "method": "find",
+  "self_index": 0
+ },
+ "vector_length": {
+  "cpp": "AppContext::vectorLength",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1128404,
+  "method": "vectorLength",
+  "self_index": 0
+ },
+ "vector_length3": {
+  "cpp": "AppContext::vectorLength3",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1128480,
+  "method": "vectorLength3",
+  "self_index": 0
+ },
+ "character_move_by_keys": {
+  "cpp": "Character::moveByKeys",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1128556,
+  "method": "moveByKeys",
+  "self_index": 0
+ },
+ "level_object_get_position": {
+  "cpp": "LevelObject::getPosition",
+  "kind": "method",
+  "cls": "LevelObject",
+  "addr": 1129668,
+  "method": "getPosition",
+  "self_index": 1
+ },
+ "animations_get_priority": {
+  "cpp": "Animations::getPriority",
+  "kind": "method",
+  "cls": "Animations",
+  "addr": 1129684,
+  "method": "getPriority",
+  "self_index": 0
+ },
+ "random_floats": {
+  "cpp": "AppContext::randomFloats",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1129724,
+  "method": "randomFloats",
+  "self_index": 0
+ },
+ "collision_shape_turn_direction": {
+  "cpp": "CollisionShape::turnDirection",
+  "kind": "method",
+  "cls": "CollisionShape",
+  "addr": 1129892,
+  "method": "turnDirection",
+  "self_index": 0
+ },
+ "progress_find_record": {
+  "cpp": "Progress::findRecord",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1130784,
+  "method": "findRecord",
+  "self_index": 0
+ },
+ "progress_get_status": {
+  "cpp": "Progress::getStatus",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1130904,
+  "method": "getStatus",
+  "self_index": 0
+ },
+ "animations_get_state": {
+  "cpp": "Animations::getState",
+  "kind": "method",
+  "cls": "Animations",
+  "addr": 1130996,
+  "method": "getState",
+  "self_index": 0
+ },
+ "text_table_get_text": {
+  "cpp": "TextTable::getText",
+  "kind": "method",
+  "cls": "TextTable",
+  "addr": 1131036,
+  "method": "getText",
+  "self_index": 0
+ },
+ "game_get_surface_height": {
+  "cpp": "Game::getSurfaceHeight",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1131072,
+  "method": "getSurfaceHeight",
+  "self_index": 0
+ },
+ "vector_normalize": {
+  "cpp": "AppContext::vectorNormalize",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1131564,
+  "method": "vectorNormalize",
+  "self_index": 0
+ },
+ "user_parameter_get_text": {
+  "cpp": "AppContext::userParameterGetText",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1131660,
+  "method": "userParameterGetText",
+  "self_index": 0
+ },
+ "user_parameter_get_text_2": {
+  "cpp": "AppContext::userParameterGetText2",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1131808,
+  "method": "userParameterGetText2",
+  "self_index": 0
+ },
+ "user_parameter_get_float": {
+  "cpp": "AppContext::userParameterGetFloat",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1131956,
+  "method": "userParameterGetFloat",
+  "self_index": 0
+ },
+ "user_parameter_get_int": {
+  "cpp": "AppContext::userParameterGetInt",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1132048,
+  "method": "userParameterGetInt",
+  "self_index": 0
+ },
+ "boss_combat_region_pick_marker": {
+  "cpp": "BossCombatRegion::pickMarker",
+  "kind": "method",
+  "cls": "BossCombatRegion",
+  "addr": 1132088,
+  "method": "pickMarker",
+  "self_index": 0
+ },
+ "progress_find_variable": {
+  "cpp": "Progress::findVariable",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1132272,
+  "method": "findVariable",
+  "self_index": 0
+ },
+ "level_object_is_visible": {
+  "cpp": "LevelObject::isVisible",
+  "kind": "method",
+  "cls": "LevelObject",
+  "addr": 1132368,
+  "method": "isVisible",
+  "self_index": 0
+ },
+ "text_table_get_wide_text": {
+  "cpp": "TextTable::getWideText",
+  "kind": "method",
+  "cls": "TextTable",
+  "addr": 1132404,
+  "method": "getWideText",
+  "self_index": 0
+ },
+ "node_get_world_position": {
+  "cpp": "AppContext::nodeGetWorldPosition",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1132524,
+  "method": "nodeGetWorldPosition",
+  "self_index": 1
+ },
+ "motion_entity_get_pitch": {
+  "cpp": "MotionEntity::getPitch",
+  "kind": "method",
+  "cls": "MotionEntity",
+  "addr": 1132696,
+  "method": "getPitch",
+  "self_index": 0
+ },
+ "motion_entity_get_heading": {
+  "cpp": "MotionEntity::getHeading",
+  "kind": "method",
+  "cls": "MotionEntity",
+  "addr": 1132704,
+  "method": "getHeading",
+  "self_index": 0
+ },
+ "animations_rewind": {
+  "cpp": "Animations::rewind",
+  "kind": "method",
+  "cls": "Animations",
+  "addr": 1132712,
+  "method": "rewind",
+  "self_index": 0
+ },
+ "animations_finish": {
+  "cpp": "Animations::finish",
+  "kind": "method",
+  "cls": "Animations",
+  "addr": 1132744,
+  "method": "finish",
+  "self_index": 0
+ },
+ "combat_region_take_attack_token": {
+  "cpp": "CombatRegion::takeAttackToken",
+  "kind": "method",
+  "cls": "CombatRegion",
+  "addr": 1132816,
+  "method": "takeAttackToken",
+  "self_index": 0
+ },
+ "character_stop_animations": {
+  "cpp": "Character::stopAnimations",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1132844,
+  "method": "stopAnimations",
+  "self_index": 0
+ },
+ "character_take_hit": {
+  "cpp": "Character::takeHit",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1132940,
+  "method": "takeHit",
+  "self_index": 0
+ },
+ "enemy_hit_player_if_near": {
+  "cpp": "Enemy::hitPlayerIfNear",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1133084,
+  "method": "hitPlayerIfNear",
+  "self_index": 0
+ },
+ "combat_region_hit_enemies": {
+  "cpp": "CombatRegion::hitEnemies",
+  "kind": "method",
+  "cls": "CombatRegion",
+  "addr": 1133204,
+  "method": "hitEnemies",
+  "self_index": 0
+ },
+ "boss_combat_region_hit_target": {
+  "cpp": "BossCombatRegion::hitTarget",
+  "kind": "method",
+  "cls": "BossCombatRegion",
+  "addr": 1133384,
+  "method": "hitTarget",
+  "self_index": 0
+ },
+ "hitsphere_reset": {
+  "cpp": "Hitsphere::reset",
+  "kind": "virtual",
+  "cls": "Hitsphere",
+  "addr": 1133568,
+  "method": "reset",
+  "self_index": 0
+ },
+ "game_setup": {
+  "cpp": "Game::setup",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1134800,
+  "method": "setup",
+  "self_index": 0
+ },
+ "script_command_parse": {
+  "cpp": "ScriptCommand::parse",
+  "kind": "method",
+  "cls": "ScriptCommand",
+  "addr": 1134872,
+  "method": "parse",
+  "self_index": 0
+ },
+ "enemy_setup_type": {
+  "cpp": "Enemy::reset",
+  "kind": "virtual",
+  "cls": "Enemy",
+  "addr": 1143980,
+  "method": "reset",
+  "self_index": 0
+ },
+ "camera_setup": {
+  "cpp": "Camera::setup",
+  "kind": "method",
+  "cls": "Camera",
+  "addr": 1146160,
+  "method": "setup",
+  "self_index": 0
+ },
+ "combat_region_setup": {
+  "cpp": "CombatRegion::setup",
+  "kind": "method",
+  "cls": "CombatRegion",
+  "addr": 1146328,
+  "method": "setup",
+  "self_index": 0
+ },
+ "motion_entity_setup": {
+  "cpp": "MotionEntity::setup",
+  "kind": "method",
+  "cls": "MotionEntity",
+  "addr": 1147076,
+  "method": "setup",
+  "self_index": 0
+ },
+ "character_setup": {
+  "cpp": "Character::setup",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1147672,
+  "method": "setup",
+  "self_index": 0
+ },
+ "animations_set_scene": {
+  "cpp": "Animations::setScene",
+  "kind": "method",
+  "cls": "Animations",
+  "addr": 1148480,
+  "method": "setScene",
+  "self_index": 0
+ },
+ "boss_combat_region_setup": {
+  "cpp": "BossCombatRegion::setup",
+  "kind": "method",
+  "cls": "BossCombatRegion",
+  "addr": 1148556,
+  "method": "setup",
+  "self_index": 0
+ },
+ "level_object_setup": {
+  "cpp": "LevelObject::setup",
+  "kind": "method",
+  "cls": "LevelObject",
+  "addr": 1149200,
+  "method": "setup",
+  "self_index": 0
+ },
+ "collision_shape_setup": {
+  "cpp": "CollisionShape::setup",
+  "kind": "method",
+  "cls": "CollisionShape",
+  "addr": 1150680,
+  "method": "setup",
+  "self_index": 0
+ },
+ "intro_start": {
+  "cpp": "Intro::start",
+  "kind": "method",
+  "cls": "Intro",
+  "addr": 1152504,
+  "method": "start",
+  "self_index": 0
+ },
+ "kh_OnAppStart": {
+  "cpp": "kh_OnAppStart",
+  "kind": "glue",
+  "cls": null,
+  "addr": 1152632,
+  "method": null,
+  "self_index": 0
+ },
+ "game_setup_objects": {
+  "cpp": "Game::setupObjects",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1153576,
+  "method": "setupObjects",
+  "self_index": 0
+ },
+ "screen_stack_all_keys_bound": {
+  "cpp": "ScreenStack::allKeysBound",
+  "kind": "method",
+  "cls": "ScreenStack",
+  "addr": 1153724,
+  "method": "allKeysBound",
+  "self_index": 0
+ },
+ "enemy_is_waiting": {
+  "cpp": "Enemy::isWaiting",
+  "kind": "virtual",
+  "cls": "Enemy",
+  "addr": 1153780,
+  "method": "isWaiting",
+  "self_index": 0
+ },
+ "node_has_tag": {
+  "cpp": "AppContext::nodeHasTag",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1153804,
+  "method": "nodeHasTag",
+  "self_index": 0
+ },
+ "level_object_allows": {
+  "cpp": "LevelObject::allows",
+  "kind": "method",
+  "cls": "LevelObject",
+  "addr": 1154064,
+  "method": "allows",
+  "self_index": 0
+ },
+ "game_find_blocking_shape": {
+  "cpp": "Game::findBlockingShape",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1154144,
+  "method": "findBlockingShape",
+  "self_index": 0
+ },
+ "level_object_find_blocking_shape": {
+  "cpp": "LevelObject::findBlockingShape",
+  "kind": "method",
+  "cls": "LevelObject",
+  "addr": 1154272,
+  "method": "findBlockingShape",
+  "self_index": 0
+ },
+ "collision_shape_allows": {
+  "cpp": "CollisionShape::allows",
+  "kind": "method",
+  "cls": "CollisionShape",
+  "addr": 1154392,
+  "method": "allows",
+  "self_index": 0
+ },
+ "combat_region_update_turns": {
+  "cpp": "CombatRegion::updateTurns",
+  "kind": "method",
+  "cls": "CombatRegion",
+  "addr": 1155828,
+  "method": "updateTurns",
+  "self_index": 0
+ },
+ "game_on_key": {
+  "cpp": "Game::onKey",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1156076,
+  "method": "onKey",
+  "self_index": 0
+ },
+ "camera_on_key": {
+  "cpp": "Camera::onKey",
+  "kind": "method",
+  "cls": "Camera",
+  "addr": 1156256,
+  "method": "onKey",
+  "self_index": 0
+ },
+ "character_on_key": {
+  "cpp": "Character::onKey",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1156312,
+  "method": "onKey",
+  "self_index": 0
+ },
+ "intro_on_key": {
+  "cpp": "Intro::onKey",
+  "kind": "method",
+  "cls": "Intro",
+  "addr": 1157084,
+  "method": "onKey",
+  "self_index": 0
+ },
+ "kh_OnKey": {
+  "cpp": "kh_OnKey",
+  "kind": "glue",
+  "cls": null,
+  "addr": 1157124,
+  "method": null,
+  "self_index": 0
+ },
+ "kh_OnKeyRelease": {
+  "cpp": "kh_OnKeyRelease",
+  "kind": "glue",
+  "cls": null,
+  "addr": 1157740,
+  "method": null,
+  "self_index": 0
+ },
+ "character_on_key_release": {
+  "cpp": "Character::onKeyRelease",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1157840,
+  "method": "onKeyRelease",
+  "self_index": 0
+ },
+ "character_freeze_held_keys": {
+  "cpp": "Character::freezeHeldKeys",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1157984,
+  "method": "freezeHeldKeys",
+  "self_index": 0
+ },
+ "enemy_lunge": {
+  "cpp": "Enemy::lunge",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1158084,
+  "method": "lunge",
+  "self_index": 0
+ },
+ "character_lift": {
+  "cpp": "Character::lift",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1158608,
+  "method": "lift",
+  "self_index": 0
+ },
+ "app_context_add_object": {
+  "cpp": "AppContext::addObject",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1158660,
+  "method": "addObject",
+  "self_index": 0
+ },
+ "level_object_load_clipart": {
+  "cpp": "LevelObject::loadClipart",
+  "kind": "method",
+  "cls": "LevelObject",
+  "addr": 1159236,
+  "method": "loadClipart",
+  "self_index": 0
+ },
+ "progress_read_file": {
+  "cpp": "Progress::readFile",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1159372,
+  "method": "readFile",
+  "self_index": 0
+ },
+ "progress_load": {
+  "cpp": "Progress::load",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1159544,
+  "method": "load",
+  "self_index": 0
+ },
+ "m3g_load_last_object": {
+  "cpp": "AppContext::m3gLoadLastObject",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1160472,
+  "method": "m3gLoadLastObject",
+  "self_index": 0
+ },
+ "records_load": {
+  "cpp": "Progress::recordsLoad",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1160688,
+  "method": "recordsLoad",
+  "self_index": 0
+ },
+ "settings_load": {
+  "cpp": "Progress::settingsLoad",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1160944,
+  "method": "settingsLoad",
+  "self_index": 0
+ },
+ "intro_load_scene": {
+  "cpp": "Intro::loadScene",
+  "kind": "method",
+  "cls": "Intro",
+  "addr": 1161360,
+  "method": "loadScene",
+  "self_index": 0
+ },
+ "m3g_load_world": {
+  "cpp": "AppContext::m3gLoadWorld",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1161740,
+  "method": "m3gLoadWorld",
+  "self_index": 0
+ },
+ "sound_entry_on_notify": {
+  "cpp": "SoundEntry::onNotify",
+  "kind": "static",
+  "cls": "SoundEntry",
+  "addr": 1161984,
+  "method": "onNotify",
+  "self_index": 0
+ },
+ "sound_set_loop": {
+  "cpp": "SoundSet::loop",
+  "kind": "method",
+  "cls": "SoundSet",
+  "addr": 1162072,
+  "method": "loop",
+  "self_index": 0
+ },
+ "character_update_animations": {
+  "cpp": "Character::updateAnimations",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1162140,
+  "method": "updateAnimations",
+  "self_index": 0
+ },
+ "enemy_roam": {
+  "cpp": "Enemy::roam",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1164080,
+  "method": "roam",
+  "self_index": 0
+ },
+ "boss_combat_region_place_hitsphere": {
+  "cpp": "BossCombatRegion::placeHitsphere",
+  "kind": "method",
+  "cls": "BossCombatRegion",
+  "addr": 1165064,
+  "method": "placeHitsphere",
+  "self_index": 0
+ },
+ "enemy_close_in": {
+  "cpp": "Enemy::closeIn",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1165408,
+  "method": "closeIn",
+  "self_index": 0
+ },
+ "motion_entity_move_by": {
+  "cpp": "MotionEntity::moveBy",
+  "kind": "method",
+  "cls": "MotionEntity",
+  "addr": 1165936,
+  "method": "moveBy",
+  "self_index": 0
+ },
+ "motion_entity_translate_by": {
+  "cpp": "MotionEntity::translateBy",
+  "kind": "method",
+  "cls": "MotionEntity",
+  "addr": 1165964,
+  "method": "translateBy",
+  "self_index": 0
+ },
+ "wrap_angle": {
+  "cpp": "AppContext::wrapAngle",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1166132,
+  "method": "wrapAngle",
+  "self_index": 0
+ },
+ "hitsphere_play_animation": {
+  "cpp": "Hitsphere::playAnimation",
+  "kind": "method",
+  "cls": "Hitsphere",
+  "addr": 1166276,
+  "method": "playAnimation",
+  "self_index": 0
+ },
+ "enemy_play_animation": {
+  "cpp": "Enemy::playAnimation",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1166356,
+  "method": "playAnimation",
+  "self_index": 0
+ },
+ "character_play_animation": {
+  "cpp": "Character::playAnimation",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1166436,
+  "method": "playAnimation",
+  "self_index": 0
+ },
+ "hitsphere_react": {
+  "cpp": "Hitsphere::react",
+  "kind": "method",
+  "cls": "Hitsphere",
+  "addr": 1167020,
+  "method": "react",
+  "self_index": 0
+ },
+ "app_context_play_music": {
+  "cpp": "AppContext::playMusic",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1167324,
+  "method": "playMusic",
+  "self_index": 0
+ },
+ "app_context_run_object_script": {
+  "cpp": "AppContext::runObjectScript",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1167424,
+  "method": "runObjectScript",
+  "self_index": 0
+ },
+ "animations_play": {
+  "cpp": "Animations::play",
+  "kind": "method",
+  "cls": "Animations",
+  "addr": 1167620,
+  "method": "play",
+  "self_index": 0
+ },
+ "collision_shape_poly_contains": {
+  "cpp": "CollisionShape::polyContains",
+  "kind": "method",
+  "cls": "CollisionShape",
+  "addr": 1167720,
+  "method": "polyContains",
+  "self_index": 0
+ },
+ "enemy_hopper_turn": {
+  "cpp": "Enemy::hopperTurn",
+  "kind": "static",
+  "cls": "Enemy",
+  "addr": 1168012,
+  "method": "hopperTurn",
+  "self_index": 0
+ },
+ "enemy_turn": {
+  "cpp": "Enemy::turn",
+  "kind": "static",
+  "cls": "Enemy",
+  "addr": 1168364,
+  "method": "turn",
+  "self_index": 0
+ },
+ "enemy_hop_away": {
+  "cpp": "Enemy::hopAway",
+  "kind": "static",
+  "cls": "Enemy",
+  "addr": 1169100,
+  "method": "hopAway",
+  "self_index": 0
+ },
+ "enemy_between_turns": {
+  "cpp": "Enemy::betweenTurns",
+  "kind": "static",
+  "cls": "Enemy",
+  "addr": 1170092,
+  "method": "betweenTurns",
+  "self_index": 0
+ },
+ "save_read_byte": {
+  "cpp": "Progress::saveReadByte",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1170588,
+  "method": "saveReadByte",
+  "self_index": 0
+ },
+ "save_read_float": {
+  "cpp": "Progress::saveReadFloat",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1170664,
+  "method": "saveReadFloat",
+  "self_index": 0
+ },
+ "save_read_int": {
+  "cpp": "Progress::saveReadInt",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1170740,
+  "method": "saveReadInt",
+  "self_index": 0
+ },
+ "save_read_string": {
+  "cpp": "Progress::saveReadString",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1170816,
+  "method": "saveReadString",
+  "self_index": 0
+ },
+ "character_get_root_offset": {
+  "cpp": "Character::getRootOffset",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1170948,
+  "method": "getRootOffset",
+  "self_index": 0
+ },
+ "combat_region_release_attack_token": {
+  "cpp": "CombatRegion::releaseAttackToken",
+  "kind": "method",
+  "cls": "CombatRegion",
+  "addr": 1171044,
+  "method": "releaseAttackToken",
+  "self_index": 0
+ },
+ "enemy_reset_states": {
+  "cpp": "Enemy::resetStates",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1171056,
+  "method": "resetStates",
+  "self_index": 0
+ },
+ "enemy_spawn": {
+  "cpp": "Enemy::spawn",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1171164,
+  "method": "spawn",
+  "self_index": 0
+ },
+ "game_clear": {
+  "cpp": "Game::clear",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1171220,
+  "method": "clear",
+  "self_index": 0
+ },
+ "progress_clear_states": {
+  "cpp": "Progress::clearStates",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1171472,
+  "method": "clearStates",
+  "self_index": 0
+ },
+ "motion_entity_reset": {
+  "cpp": "MotionEntity::reset",
+  "kind": "method",
+  "cls": "MotionEntity",
+  "addr": 1171580,
+  "method": "reset",
+  "self_index": 0
+ },
+ "character_reset": {
+  "cpp": "Character::reset",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1171636,
+  "method": "reset",
+  "self_index": 0
+ },
+ "animations_reset": {
+  "cpp": "Animations::reset",
+  "kind": "method",
+  "cls": "Animations",
+  "addr": 1171708,
+  "method": "reset",
+  "self_index": 0
+ },
+ "app_resume": {
+  "cpp": "KHApp::resume",
+  "kind": "method",
+  "cls": "KHApp",
+  "addr": 1171796,
+  "method": "resume",
+  "self_index": 0
+ },
+ "enemy_lunge_attack": {
+  "cpp": "Enemy::lungeAttack",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1172048,
+  "method": "lungeAttack",
+  "self_index": 0
+ },
+ "enemy_attack": {
+  "cpp": "Enemy::attack",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1172224,
+  "method": "attack",
+  "self_index": 0
+ },
+ "motion_entity_pitch_by": {
+  "cpp": "MotionEntity::pitchBy",
+  "kind": "method",
+  "cls": "MotionEntity",
+  "addr": 1172332,
+  "method": "pitchBy",
+  "self_index": 0
+ },
+ "motion_entity_turn": {
+  "cpp": "MotionEntity::turn",
+  "kind": "method",
+  "cls": "MotionEntity",
+  "addr": 1172416,
+  "method": "turn",
+  "self_index": 0
+ },
+ "motion_entity_start_turn": {
+  "cpp": "MotionEntity::startTurn",
+  "kind": "method",
+  "cls": "MotionEntity",
+  "addr": 1172784,
+  "method": "startTurn",
+  "self_index": 0
+ },
+ "progress_write_file": {
+  "cpp": "Progress::writeFile",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1172852,
+  "method": "writeFile",
+  "self_index": 0
+ },
+ "progress_save": {
+  "cpp": "Progress::save",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1173176,
+  "method": "save",
+  "self_index": 0
+ },
+ "records_save": {
+  "cpp": "Progress::recordsSave",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1174040,
+  "method": "recordsSave",
+  "self_index": 0
+ },
+ "settings_save": {
+  "cpp": "Progress::settingsSave",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1174228,
+  "method": "settingsSave",
+  "self_index": 0
+ },
+ "enemy_attack_step": {
+  "cpp": "Enemy::attackStep",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1174568,
+  "method": "attackStep",
+  "self_index": 0
+ },
+ "text_expand_key_names": {
+  "cpp": "AppContext::textExpandKeyNames",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1174844,
+  "method": "textExpandKeyNames",
+  "self_index": 0
+ },
+ "enemy_enter_mode_3": {
+  "cpp": "Enemy::enterMode3",
+  "kind": "virtual",
+  "cls": "Enemy",
+  "addr": 1176160,
+  "method": "enterMode3",
+  "self_index": 0
+ },
+ "enemy_enter_mode_2": {
+  "cpp": "Enemy::enterMode2",
+  "kind": "virtual",
+  "cls": "Enemy",
+  "addr": 1176172,
+  "method": "enterMode2",
+  "self_index": 0
+ },
+ "combat_region_enemies_enter_mode_2": {
+  "cpp": "CombatRegion::enemiesEnterMode2",
+  "kind": "method",
+  "cls": "CombatRegion",
+  "addr": 1176192,
+  "method": "enemiesEnterMode2",
+  "self_index": 0
+ },
+ "item_drops_show_kind": {
+  "cpp": "ItemDrops::showKind",
+  "kind": "method",
+  "cls": "ItemDrops",
+  "addr": 1176252,
+  "method": "showKind",
+  "self_index": 0
+ },
+ "camera_set_focus": {
+  "cpp": "Camera::setFocus",
+  "kind": "method",
+  "cls": "Camera",
+  "addr": 1176468,
+  "method": "setFocus",
+  "self_index": 0
+ },
+ "camera_set_perspective": {
+  "cpp": "AppContext::cameraSetPerspective",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1176896,
+  "method": "cameraSetPerspective",
+  "self_index": 0
+ },
+ "enemy_enter_mode_1": {
+  "cpp": "Enemy::enterMode1",
+  "kind": "virtual",
+  "cls": "Enemy",
+  "addr": 1177124,
+  "method": "enterMode1",
+  "self_index": 0
+ },
+ "combat_region_enemies_enter_mode_1": {
+  "cpp": "CombatRegion::enemiesEnterMode1",
+  "kind": "method",
+  "cls": "CombatRegion",
+  "addr": 1177136,
+  "method": "enemiesEnterMode1",
+  "self_index": 0
+ },
+ "character_set_control_direction": {
+  "cpp": "Character::setControlDirection",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1177196,
+  "method": "setControlDirection",
+  "self_index": 0
+ },
+ "camera_move_focus": {
+  "cpp": "Camera::moveFocus",
+  "kind": "method",
+  "cls": "Camera",
+  "addr": 1177216,
+  "method": "moveFocus",
+  "self_index": 0
+ },
+ "enemy_swap_model": {
+  "cpp": "Enemy::swapModel",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1177556,
+  "method": "swapModel",
+  "self_index": 0
+ },
+ "game_activate_camera": {
+  "cpp": "Game::activateCamera",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1177772,
+  "method": "activateCamera",
+  "self_index": 0
+ },
+ "character_set_state": {
+  "cpp": "Character::setState",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1177824,
+  "method": "setState",
+  "self_index": 0
+ },
+ "level_object_set_picking": {
+  "cpp": "LevelObject::setPicking",
+  "kind": "method",
+  "cls": "LevelObject",
+  "addr": 1178752,
+  "method": "setPicking",
+  "self_index": 0
+ },
+ "animations_set_position": {
+  "cpp": "Animations::setPosition",
+  "kind": "method",
+  "cls": "Animations",
+  "addr": 1178820,
+  "method": "setPosition",
+  "self_index": 0
+ },
+ "thunk_level_object_set_position": {
+  "cpp": "thunk_level_object_set_position",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1179020,
+  "method": null,
+  "self_index": 0
+ },
+ "level_object_set_position": {
+  "cpp": "LevelObject::setPosition",
+  "kind": "method",
+  "cls": "LevelObject",
+  "addr": 1179024,
+  "method": "setPosition",
+  "self_index": 0
+ },
+ "animations_set_priority": {
+  "cpp": "Animations::setPriority",
+  "kind": "method",
+  "cls": "Animations",
+  "addr": 1179068,
+  "method": "setPriority",
+  "self_index": 0
+ },
+ "progress_set_record": {
+  "cpp": "Progress::setRecord",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1179100,
+  "method": "setRecord",
+  "self_index": 0
+ },
+ "animations_set_speed": {
+  "cpp": "Animations::setSpeed",
+  "kind": "method",
+  "cls": "Animations",
+  "addr": 1179352,
+  "method": "setSpeed",
+  "self_index": 0
+ },
+ "progress_set_status": {
+  "cpp": "Progress::setStatus",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1179380,
+  "method": "setStatus",
+  "self_index": 0
+ },
+ "game_set_static_camera": {
+  "cpp": "Game::setStaticCamera",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1179584,
+  "method": "setStaticCamera",
+  "self_index": 0
+ },
+ "enemy_set_target": {
+  "cpp": "Enemy::setTarget",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1179684,
+  "method": "setTarget",
+  "self_index": 0
+ },
+ "progress_set_user_id": {
+  "cpp": "Progress::setUserId",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1179820,
+  "method": "setUserId",
+  "self_index": 0
+ },
+ "progress_set_variable": {
+  "cpp": "Progress::setVariable",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1179936,
+  "method": "setVariable",
+  "self_index": 0
+ },
+ "level_object_set_visible": {
+  "cpp": "LevelObject::setVisible",
+  "kind": "method",
+  "cls": "LevelObject",
+  "addr": 1180108,
+  "method": "setVisible",
+  "self_index": 0
+ },
+ "motion_entity_set_pitch": {
+  "cpp": "MotionEntity::setPitch",
+  "kind": "method",
+  "cls": "MotionEntity",
+  "addr": 1180228,
+  "method": "setPitch",
+  "self_index": 0
+ },
+ "motion_entity_set_heading": {
+  "cpp": "MotionEntity::setHeading",
+  "kind": "method",
+  "cls": "MotionEntity",
+  "addr": 1180304,
+  "method": "setHeading",
+  "self_index": 0
+ },
+ "camera_set_yaw": {
+  "cpp": "Camera::setYaw",
+  "kind": "method",
+  "cls": "Camera",
+  "addr": 1180364,
+  "method": "setYaw",
+  "self_index": 0
+ },
+ "float_sin": {
+  "cpp": "Math::sinf",
+  "kind": "math",
+  "cls": null,
+  "addr": 1180404,
+  "method": null,
+  "self_index": 0
+ },
+ "float_sqrt": {
+  "cpp": "Math::sqrtf",
+  "kind": "math",
+  "cls": null,
+  "addr": 1180424,
+  "method": null,
+  "self_index": 0
+ },
+ "app_context_set_music": {
+  "cpp": "AppContext::setMusic",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1180444,
+  "method": "setMusic",
+  "self_index": 0
+ },
+ "app_context_stop_music": {
+  "cpp": "AppContext::stopMusic",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1180752,
+  "method": "stopMusic",
+  "self_index": 0
+ },
+ "animations_stop": {
+  "cpp": "Animations::stop",
+  "kind": "method",
+  "cls": "Animations",
+  "addr": 1180848,
+  "method": "stop",
+  "self_index": 0
+ },
+ "string_replace": {
+  "cpp": "AppContext::stringReplace",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1180912,
+  "method": "stringReplace",
+  "self_index": 0
+ },
+ "app_pause": {
+  "cpp": "KHApp::pause",
+  "kind": "method",
+  "cls": "KHApp",
+  "addr": 1181036,
+  "method": "pause",
+  "self_index": 0
+ },
+ "enemy_hurt_step": {
+  "cpp": "Enemy::hurtStep",
+  "kind": "method",
+  "cls": "Enemy",
+  "addr": 1181084,
+  "method": "hurtStep",
+  "self_index": 0
+ },
+ "game_destroy_children": {
+  "cpp": "Game::destroyChildren",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1181452,
+  "method": "destroyChildren",
+  "self_index": 0
+ },
+ "animations_add_from_scene": {
+  "cpp": "Animations::addFromScene",
+  "kind": "method",
+  "cls": "Animations",
+  "addr": 1181836,
+  "method": "addFromScene",
+  "self_index": 0
+ },
+ "game_extend_bounds_by_children": {
+  "cpp": "Game::extendBoundsByChildren",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1182696,
+  "method": "extendBoundsByChildren",
+  "self_index": 0
+ },
+ "game_add_collision_shapes": {
+  "cpp": "Game::addCollisionShapes",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1183628,
+  "method": "addCollisionShapes",
+  "self_index": 0
+ },
+ "game_create_objects": {
+  "cpp": "Game::createObjects",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1184052,
+  "method": "createObjects",
+  "self_index": 0
+ },
+ "level_object_update_trigger": {
+  "cpp": "LevelObject::updateTrigger",
+  "kind": "method",
+  "cls": "LevelObject",
+  "addr": 1184764,
+  "method": "updateTrigger",
+  "self_index": 0
+ },
+ "app_context_remove_object": {
+  "cpp": "AppContext::removeObject",
+  "kind": "method",
+  "cls": "AppContext",
+  "addr": 1185156,
+  "method": "removeObject",
+  "self_index": 0
+ },
+ "level_object_unload_clipart": {
+  "cpp": "LevelObject::unloadClipart",
+  "kind": "method",
+  "cls": "LevelObject",
+  "addr": 1185356,
+  "method": "unloadClipart",
+  "self_index": 0
+ },
+ "progress_add_play_time": {
+  "cpp": "Progress::addPlayTime",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1185476,
+  "method": "addPlayTime",
+  "self_index": 0
+ },
+ "game_update_carried_player": {
+  "cpp": "Game::updateCarriedPlayer",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1185564,
+  "method": "updateCarriedPlayer",
+  "self_index": 0
+ },
+ "camera_pitch_over_ground": {
+  "cpp": "Camera::pitchOverGround",
+  "kind": "method",
+  "cls": "Camera",
+  "addr": 1185664,
+  "method": "pitchOverGround",
+  "self_index": 0
+ },
+ "collision_shape_update_bounds": {
+  "cpp": "CollisionShape::updateBounds",
+  "kind": "method",
+  "cls": "CollisionShape",
+  "addr": 1186480,
+  "method": "updateBounds",
+  "self_index": 0
+ },
+ "camera_recenter_yaw": {
+  "cpp": "Camera::recenterYaw",
+  "kind": "method",
+  "cls": "Camera",
+  "addr": 1186712,
+  "method": "recenterYaw",
+  "self_index": 0
+ },
+ "hitsphere_update": {
+  "cpp": "Hitsphere::update",
+  "kind": "virtual",
+  "cls": "Hitsphere",
+  "addr": 1186924,
+  "method": "update",
+  "self_index": 0
+ },
+ "game_update_objects": {
+  "cpp": "Game::updateObjects",
+  "kind": "method",
+  "cls": "Game",
+  "addr": 1188944,
+  "method": "updateObjects",
+  "self_index": 0
+ },
+ "item_drops_update": {
+  "cpp": "ItemDrops::update",
+  "kind": "method",
+  "cls": "ItemDrops",
+  "addr": 1189608,
+  "method": "update",
+  "self_index": 0
+ },
+ "script_sequence_update": {
+  "cpp": "ScriptSequence::update",
+  "kind": "method",
+  "cls": "ScriptSequence",
+  "addr": 1190044,
+  "method": "update",
+  "self_index": 0
+ },
+ "enemy_update": {
+  "cpp": "Enemy::update",
+  "kind": "virtual",
+  "cls": "Enemy",
+  "addr": 1190228,
+  "method": "update",
+  "self_index": 0
+ },
+ "camera_update": {
+  "cpp": "Camera::update",
+  "kind": "method",
+  "cls": "Camera",
+  "addr": 1190800,
+  "method": "update",
+  "self_index": 0
+ },
+ "combat_region_update": {
+  "cpp": "CombatRegion::update",
+  "kind": "method",
+  "cls": "CombatRegion",
+  "addr": 1191832,
+  "method": "update",
+  "self_index": 0
+ },
+ "motion_entity_update": {
+  "cpp": "MotionEntity::update",
+  "kind": "method",
+  "cls": "MotionEntity",
+  "addr": 1192236,
+  "method": "update",
+  "self_index": 0
+ },
+ "character_update": {
+  "cpp": "Character::update",
+  "kind": "method",
+  "cls": "Character",
+  "addr": 1193352,
+  "method": "update",
+  "self_index": 0
+ },
+ "animations_update": {
+  "cpp": "Animations::update",
+  "kind": "method",
+  "cls": "Animations",
+  "addr": 1195044,
+  "method": "update",
+  "self_index": 0
+ },
+ "boss_combat_region_update": {
+  "cpp": "BossCombatRegion::update",
+  "kind": "method",
+  "cls": "BossCombatRegion",
+  "addr": 1195388,
+  "method": "update",
+  "self_index": 0
+ },
+ "level_object_update": {
+  "cpp": "LevelObject::update",
+  "kind": "method",
+  "cls": "LevelObject",
+  "addr": 1196156,
+  "method": "update",
+  "self_index": 0
+ },
+ "intro_update": {
+  "cpp": "Intro::update",
+  "kind": "method",
+  "cls": "Intro",
+  "addr": 1196456,
+  "method": "update",
+  "self_index": 0
+ },
+ "app_tick": {
+  "cpp": "KHApp::tick",
+  "kind": "static",
+  "cls": "KHApp",
+  "addr": 1196724,
+  "method": "tick",
+  "self_index": 0
+ },
+ "save_write_byte": {
+  "cpp": "Progress::saveWriteByte",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1197684,
+  "method": "saveWriteByte",
+  "self_index": 0
+ },
+ "save_write_float": {
+  "cpp": "Progress::saveWriteFloat",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1197748,
+  "method": "saveWriteFloat",
+  "self_index": 0
+ },
+ "save_write_int": {
+  "cpp": "Progress::saveWriteInt",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1197812,
+  "method": "saveWriteInt",
+  "self_index": 0
+ },
+ "save_write_string": {
+  "cpp": "Progress::saveWriteString",
+  "kind": "method",
+  "cls": "Progress",
+  "addr": 1197876,
+  "method": "saveWriteString",
+  "self_index": 0
+ },
+ "double_to_float": {
+  "cpp": "double_to_float",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1197980,
+  "method": null,
+  "self_index": 0
+ },
+ "double_add": {
+  "cpp": "double_add",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1198420,
+  "method": null,
+  "self_index": 0
+ },
+ "double_reverse_subtract": {
+  "cpp": "double_reverse_subtract",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1198912,
+  "method": null,
+  "self_index": 0
+ },
+ "double_subtract": {
+  "cpp": "double_subtract",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1198980,
+  "method": null,
+  "self_index": 0
+ },
+ "double_reverse_divide": {
+  "cpp": "double_reverse_divide",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1199908,
+  "method": null,
+  "self_index": 0
+ },
+ "double_divide": {
+  "cpp": "double_divide",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1199940,
+  "method": null,
+  "self_index": 0
+ },
+ "double_divide_mantissas": {
+  "cpp": "double_divide_mantissas",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1200620,
+  "method": null,
+  "self_index": 0
+ },
+ "double_compare_equal": {
+  "cpp": "double_compare_equal",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1201364,
+  "method": null,
+  "self_index": 0
+ },
+ "double_to_int": {
+  "cpp": "double_to_int",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1201492,
+  "method": null,
+  "self_index": 0
+ },
+ "int_to_double": {
+  "cpp": "int_to_double",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1201668,
+  "method": null,
+  "self_index": 0
+ },
+ "double_compare_greater": {
+  "cpp": "double_compare_greater",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1201716,
+  "method": null,
+  "self_index": 0
+ },
+ "double_compare_less": {
+  "cpp": "double_compare_less",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1201844,
+  "method": null,
+  "self_index": 0
+ },
+ "double_multiply": {
+  "cpp": "double_multiply",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1201972,
+  "method": null,
+  "self_index": 0
+ },
+ "double_remainder": {
+  "cpp": "double_remainder",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1202664,
+  "method": null,
+  "self_index": 0
+ },
+ "double_sqrt": {
+  "cpp": "double_sqrt",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1203408,
+  "method": null,
+  "self_index": 0
+ },
+ "float_to_double": {
+  "cpp": "float_to_double",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1204808,
+  "method": null,
+  "self_index": 0
+ },
+ "float_add": {
+  "cpp": "float_add",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1204912,
+  "method": null,
+  "self_index": 0
+ },
+ "float_reverse_subtract": {
+  "cpp": "float_reverse_subtract",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1205240,
+  "method": null,
+  "self_index": 0
+ },
+ "float_subtract": {
+  "cpp": "float_subtract",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1205292,
+  "method": null,
+  "self_index": 0
+ },
+ "float_reverse_divide": {
+  "cpp": "float_reverse_divide",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1205768,
+  "method": null,
+  "self_index": 0
+ },
+ "float_divide": {
+  "cpp": "float_divide",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1205784,
+  "method": null,
+  "self_index": 0
+ },
+ "float_compare_equal": {
+  "cpp": "float_compare_equal",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1206256,
+  "method": null,
+  "self_index": 0
+ },
+ "float_to_int": {
+  "cpp": "float_to_int",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1206360,
+  "method": null,
+  "self_index": 0
+ },
+ "int_to_float": {
+  "cpp": "int_to_float",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1206472,
+  "method": null,
+  "self_index": 0
+ },
+ "float_compare_greater": {
+  "cpp": "float_compare_greater",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1206524,
+  "method": null,
+  "self_index": 0
+ },
+ "float_compare_less": {
+  "cpp": "float_compare_less",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1206628,
+  "method": null,
+  "self_index": 0
+ },
+ "float_multiply": {
+  "cpp": "float_multiply",
+  "kind": "drop",
+  "cls": null,
+  "addr": 1206732,
+  "method": null,
+  "self_index": 0
+ }
+}
