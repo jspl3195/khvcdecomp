@@ -10,7 +10,7 @@
  * listing's explicit swvCleanupHolder_Destroy(&holder, 0) calls stay as destroy() calls, where the
  * original placed them; the destructor then finds nothing.
  *
- * Hand-written: tools/cpp_convert_swv.py --emit leaves this directory alone.
+ * Written by hand.
  */
 #ifndef SWV_CLEANUP_HOLDER_HPP
 #define SWV_CLEANUP_HOLDER_HPP

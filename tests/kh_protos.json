@@ -1,0 +1,2399 @@
+{
+"PROTO": {
+"AEEMod_Load": [
+"int32",
+"IShell *pIShell,AEEHelperFuncs *ph,IModule **ppMod",
+1048576
+],
+"AEEApplet_New": [
+"boolean",
+"int16 nIn,AEECLSID clsID,IShell *pIShell,IModule *pIModule,IApplet **ppobj,\n                      AEEHANDLER pAppHandleEvent,PFNFREEAPPDATA pFreeAppData",
+1054560
+],
+"AEEApplet_Release": [
+"uint32",
+"IApplet *po",
+1054872
+],
+"AEEMod_CreateInstance": [
+"int32",
+"IModule *po,IShell *pIShell,AEECLSID ClsId,void **ppObj",
+1055128
+],
+"AEEMod_Release": [
+"uint32",
+"IModule *po",
+1055180
+],
+"AEEStaticMod_New": [
+"int32",
+"int16 nSize,IShell *pIShell,AEEHelperFuncs *ph,IModule **ppMod,\n                       PFNMODCREATEINST pfnMC,PFNFREEMODDATA pfnMF",
+1055256
+],
+"helper_free": [
+"void",
+"void *p",
+1098384
+],
+"helper_malloc": [
+"void *",
+"uint32 size",
+1101644
+],
+"helper_malloc_2": [
+"void *",
+"uint32 size",
+1101668
+],
+"kh_GetErrnoPtr": [
+"int32 *",
+"void",
+1101692
+],
+"kh_GetFpStatusPtr": [
+"uint32 *",
+"void",
+1101728
+],
+"kh_HandleEvent": [
+"boolean",
+"KHApp *pMe,AEEEvent eCode,uint16 wParam,uint32 dwParam",
+1106016
+],
+"kh_OnAppStop": [
+"void",
+"KHApp *pMe",
+1124320
+],
+"kh_OnAppStart": [
+"void",
+"KHApp *pMe",
+1152632
+],
+"kh_OnKey": [
+"void",
+"KHApp *pMe,AEEEvent eCode,uint16 wParam,uint32 dwParam",
+1157124
+],
+"kh_OnKeyRelease": [
+"void",
+"void *pGame,uint16 wParam",
+1157740
+],
+"AEEApplet_AddRef": [
+"uint32",
+"IApplet *po",
+1054532
+],
+"AEEApplet_HandleEvent": [
+"boolean",
+"IApplet *po, AEEEvent evt, uint16 wParam, uint32 dwParam",
+1054552
+],
+"AEEClsCreateInstance": [
+"int32",
+"AEECLSID ClsId, IShell *pIShell, IModule *po, void **ppObj",
+1055004
+],
+"AEEMod_AddRef": [
+"uint32",
+"IModule *po",
+1055108
+],
+"AEEMod_FreeResources": [
+"void",
+"IModule *po, IHeap *ph, IFileMgr *pfm",
+1055176
+],
+"engine_memory_set_caching": [
+"int32",
+"ISwerve *swerve,int32 mode",
+1048616
+],
+"rt_div0": [
+"int32",
+"int32 divisor",
+1048836
+],
+"memset": [
+"void *",
+"void *destination,uint32 byteCount",
+1048848
+],
+"memcpy": [
+"uint64",
+"void *destination,void *source,uint32 byteCount",
+1048936
+],
+"memcpy_word_aligned": [
+"uint64",
+"void *destination,void *source,uint32 byteCount",
+1049116
+],
+"rt_sdiv": [
+"uint64",
+"int32 divisor,int32 dividend",
+1049224
+],
+"rt_udiv": [
+"uint64",
+"uint32 divisor,uint32 dividend",
+1049436
+],
+"math_acos": [
+"float64",
+"float64 x",
+1049628
+],
+"math_cos": [
+"float64",
+"float64 x",
+1050612
+],
+"math_sin": [
+"float64",
+"float64 x",
+1050832
+],
+"math_sqrt": [
+"float64",
+"float64 x",
+1051064
+],
+"set_errno": [
+"int32 *",
+"int32 value",
+1051192
+],
+"rt_div0_raise": [
+"int32",
+"void",
+1051212
+],
+"math_kernel_cos": [
+"float64",
+"float64 x,float64 y",
+1051224
+],
+"math_polynomial": [
+"float64",
+"const float64 *table,int32 count,float64 x",
+1051692
+],
+"math_rem_pio2": [
+"int32",
+"float64 x,float64 *y",
+1052040
+],
+"math_kernel_sin": [
+"float64",
+"float64 x,float64 y,int32 tail",
+1053288
+],
+"float_raise_exception": [
+"float64",
+"uint32 aLow,uint32 aHigh,uint32 bLow,uint32 bHigh,uint32 control",
+1053664
+],
+"raise_signal_and_exit": [
+"int32",
+"int32 signal,int32 type",
+1053760
+],
+"raise_signal": [
+"int32",
+"int32 signal,int32 type",
+1053784
+],
+"semihosting_exit": [
+"int32",
+"void",
+1053884
+],
+"default_signal_handler": [
+"int32",
+"int32 signal,int32 type",
+1053908
+],
+"debug_write_char": [
+"int32",
+"char character",
+1054264
+],
+"screen_stack_handle_event": [
+"int32",
+"ScreenStack *stack,int32 event",
+1055448
+],
+"hud_resume": [
+"void",
+"Hud *hud",
+1069524
+],
+"ui_element_set_focus": [
+"int32",
+"UIElement *element,Screen *screen",
+1069604
+],
+"hud_show_text": [
+"int32",
+"Hud *hud,AECHAR *text,int32 left,int32 top,int32 right,int32 bottom,int32 tailX,int32 tailY,int32 slot",
+1069792
+],
+"menu_add_buttons": [
+"int32",
+"ScreenStack *stack,Screen *screen,int32 count,const int32 *textIds,const int32 *selectEvents,const int32 *ids,int32 type,int32 x,int32 y,int32 width,int32 height,int32 gap,int32 vertical",
+1069992
+],
+"ui_element_add_child": [
+"int32",
+"UIElement *parent,UIElement *child,int32 id",
+1070296
+],
+"hud_show_scrolling_text": [
+"void",
+"Hud *hud,AECHAR *text,int32 slot",
+1070392
+],
+"screen_add_heading": [
+"void",
+"ScreenStack *stack,UIElement *screen,uint32 color,int32 titleId,int32 bodyId",
+1070532
+],
+"hud_show_loading": [
+"int32",
+"Hud *hud,uint32 color",
+1070800
+],
+"ui_element_set_key_target": [
+"int32",
+"UIElement *element,int32 keyCode,UIElement *target",
+1070828
+],
+"key_picker_restore_original": [
+"void",
+"UIElement *picker",
+1070836
+],
+"web_request_parse_reply": [
+"void",
+"WebRequest *caller,WebRequest *request",
+1070900
+],
+"hud_destroy": [
+"void",
+"Hud *hud",
+1072220
+],
+"text_line_destroy": [
+"void",
+"TextLine *line",
+1072456
+],
+"menu_item_destroy": [
+"void",
+"UIElement *item",
+1072508
+],
+"screen_destroy": [
+"void",
+"Screen *screen",
+1072584
+],
+"web_request_read": [
+"void",
+"WebRequest *request",
+1072708
+],
+"web_request_download": [
+"void",
+"WebRequest *request,char *fileName,int32 position,char *userId,int32 time",
+1073456
+],
+"web_request_cancel": [
+"void",
+"WebRequest *request,WebRequest *pending",
+1074004
+],
+"hud_draw": [
+"void",
+"Hud *hud,IDisplay *display,IGraphics *graphics",
+1074072
+],
+"text_box_draw": [
+"void",
+"TextBox *box,IDisplay *display,IGraphics *graphics",
+1075004
+],
+"text_line_draw": [
+"void",
+"TextLine *line,IDisplay *display",
+1075860
+],
+"menu_item_draw": [
+"void",
+"UIElement *item,IDisplay *display,IGraphics *graphics",
+1076180
+],
+"screen_draw": [
+"void",
+"Screen *screen,IDisplay *display,IGraphics *graphics",
+1076804
+],
+"text_box_draw_scroll_bar": [
+"void",
+"TextBox *box,IDisplay *display,IGraphics *graphics",
+1077168
+],
+"menu_item_draw_over_children": [
+"void",
+"UIElement *item,IDisplay *display,IGraphics *graphics",
+1077808
+],
+"hud_draw_gauge": [
+"void",
+"Hud *hud,IGraphics *graphics,int32 side,int32 value,int32 maximum,int32 fullScale, int32 lowThreshold",
+1079248
+],
+"ui_element_draw_box": [
+"void",
+"UIElement *element,int32 mode,IDisplay *display,IGraphics *graphics,AEERect *rect, uint32 lineColour,uint32 fillColour,int16 cut",
+1080028
+],
+"ui_element_draw": [
+"int32",
+"UIElement *element",
+1080612
+],
+"web_request_free_buffers": [
+"void",
+"WebRequest *caller,WebRequest *request",
+1080904
+],
+"list_get_entry": [
+"int32",
+"UIList *list,int32 index",
+1080996
+],
+"ui_element_find_child": [
+"int32",
+"UIElement *element,int32 id",
+1081028
+],
+"integer_to_wide": [
+"AECHAR *",
+"int32 owner,int32 value",
+1081036
+],
+"text_box_get_content_height": [
+"int32",
+"TextBox *box",
+1081224
+],
+"screen_stack_scale": [
+"uint64",
+"ScreenStack *stack,int32 amount,int32 axis",
+1081296
+],
+"screen_stack_get_text": [
+"AECHAR *",
+"ScreenStack *stack,int32 textId",
+1081324
+],
+"screen_stack_top": [
+"int32",
+"ScreenStack *stack",
+1081516
+],
+"list_find_entry": [
+"int32",
+"UIList *list,int32 id",
+1081544
+],
+"web_request_post_rank_ex": [
+"void",
+"WebRequest *request,char *userId,char *levelId,char *score,int32 time, int32 value",
+1081612
+],
+"web_request_post_rank": [
+"void",
+"WebRequest *request,int32 state,char *userId,int32 score,char *levelId,int32 time, int32 value,char *text",
+1082080
+],
+"screen_stack_handle_key": [
+"int32",
+"ScreenStack *stack,int32 eventCode,int32 keyCode,int32 keyParameter",
+1082328
+],
+"hud_handle_key": [
+"int32",
+"Hud *hud,int32 eventCode,int32 keyCode",
+1082388
+],
+"text_box_handle_key": [
+"int32",
+"TextBox *box,int32 eventCode,int32 keyCode",
+1082596
+],
+"ui_element_handle_key": [
+"int32",
+"UIElement *element,int32 eventCode,int32 keyCode,int32 keyParameter",
+1082660
+],
+"screen_handle_key": [
+"int32",
+"Screen *screen,int32 eventCode,int32 keyCode,int32 keyParameter",
+1083196
+],
+"ui_element_move_by": [
+"void",
+"UIElement *element,int16 dy",
+1083456
+],
+"screen_stack_on_web_event": [
+"void",
+"ScreenStack *stack,int32 event,int32 value,int32 detail,int32 extra",
+1083532
+],
+"text_box_scroll_down": [
+"int32",
+"TextBox *box",
+1085068
+],
+"text_box_scroll_up": [
+"int32",
+"TextBox *box",
+1085144
+],
+"sound_set_play": [
+"int32",
+"SoundSet *set,int32 index",
+1085224
+],
+"screen_stack_close_all": [
+"void",
+"ScreenStack *stack",
+1085344
+],
+"screen_stack_close_top": [
+"void",
+"ScreenStack *stack,int32 redraw",
+1085388
+],
+"screen_stack_open": [
+"void",
+"ScreenStack *stack,int32 *screen",
+1085624
+],
+"list_set_entry": [
+"int32",
+"UIList *list,int32 id,int32 entry",
+1085692
+],
+"web_request_retry": [
+"void",
+"WebRequest *request",
+1085948
+],
+"hud_remove_text": [
+"void",
+"Hud *hud,int32 slot",
+1086144
+],
+"ui_element_remove_child": [
+"int32",
+"UIElement *element,int32 id,int32 destroy",
+1086216
+],
+"hud_hide_loading": [
+"void",
+"Hud *hud",
+1086312
+],
+"list_remove_entry": [
+"void",
+"UIList *list,int32 id",
+1086336
+],
+"thunk_app_resume": [
+"void",
+"KHApp *app",
+1086452
+],
+"download_write_file": [
+"int32",
+"WebRequest *caller,WebRequest *request,const char *name,uint32 size, const void *data",
+1086456
+],
+"web_request_notify": [
+"void",
+"WebRequest *request,int32 event,int32 value,int32 detail,int32 extra",
+1086772
+],
+"text_box_set_tail": [
+"void",
+"TextBox *box,int32 x,int32 y",
+1086812
+],
+"ui_element_load_image": [
+"IImage *",
+"UIElement *element,const char *fileName",
+1087312
+],
+"sound_set_load_file": [
+"int32",
+"SoundSet *set,const char *fileName,int32 index",
+1087360
+],
+"key_picker_setup": [
+"void",
+"UIElement *picker,KeyOption *options,int32 *setting,int32 index",
+1087704
+],
+"hud_set_cinematic": [
+"void",
+"Hud *hud,int32 cinematic",
+1087808
+],
+"screen_set_soft_key": [
+"void",
+"Screen *screen,int32 slot,int32 textId,int32 selectEvent",
+1088016
+],
+"text_box_set_text": [
+"int32",
+"TextBox *box,AECHAR *text,int32 narrow",
+1088332
+],
+"text_box_set_text_id": [
+"void",
+"TextBox *box,int32 textId",
+1089280
+],
+"text_line_set_text": [
+"void",
+"TextLine *line,AECHAR *text",
+1089352
+],
+"text_line_set_text_id": [
+"void",
+"TextLine *line,int32 textId",
+1089528
+],
+"sound_set_set_volume": [
+"int32",
+"SoundSet *set,int32 volume",
+1089596
+],
+"app_restart_timer": [
+"int32",
+"KHApp *app",
+1089664
+],
+"sound_set_stop": [
+"int32",
+"SoundSet *set",
+1089744
+],
+"game_pause": [
+"void",
+"KHApp *app",
+1089828
+],
+"download_save_files": [
+"int32",
+"WebRequest *caller,WebRequest *request,const uint8 *bundle",
+1089836
+],
+"text_box_layout": [
+"TextBox *",
+"TextBox *box",
+1090068
+],
+"graphics_set_color": [
+"uint32",
+"int32 owner,IGraphics *graphics,uint32 color,int32 which",
+1090536
+],
+"display_set_color": [
+"uint32",
+"int32 owner,IDisplay *display,int32 which,uint32 color",
+1090668
+],
+"key_picker_unbind_duplicates": [
+"void",
+"ScreenStack *stack,int32 row",
+1090712
+],
+"hitsphere_create": [
+"Hitsphere *",
+"Hitsphere *hitsphere,int32 entity,BossCombatRegion *owner,int32 secondary",
+1090856
+],
+"game_create": [
+"Game *",
+"Game *game,const char *levelName,int32 *error",
+1091032
+],
+"hud_create": [
+"Hud *",
+"Hud *hud,ScreenStack *stack",
+1092236
+],
+"screen_stack_create": [
+"ScreenStack *",
+"ScreenStack *stack,KHApp *app",
+1092716
+],
+"web_request_create": [
+"WebRequest *",
+"WebRequest *request,int32 context,WebRequestListener listener",
+1093436
+],
+"script_command_create": [
+"ScriptCommand *",
+"ScriptCommand *command",
+1093572
+],
+"item_drops_create": [
+"ItemDrops *",
+"ItemDrops *drops,uint32 munnyPerPickup",
+1093652
+],
+"script_sequence_create": [
+"ScriptSequence *",
+"ScriptSequence *sequence,char *text",
+1093760
+],
+"enemy_create": [
+"Enemy *",
+"Enemy *enemy,int32 number,CombatRegion *region,int32 type",
+1094192
+],
+"text_box_create": [
+"TextBox *",
+"TextBox *box,int32 x,int32 y,int32 width,int32 height,int32 *owner,TextStyle *style",
+1094364
+],
+"camera_create": [
+"Camera *",
+"Camera *camera,ISwerveObject *node,char *name",
+1094632
+],
+"combat_region_create": [
+"CombatRegion *",
+"CombatRegion *region,ISwerveObject *node,char *name",
+1094776
+],
+"progress_create": [
+"Progress *",
+"Progress *progress,int32 skipSetup",
+1094884
+],
+"motion_entity_create": [
+"MotionEntity *",
+"MotionEntity *entity,ISwerveObject *node,char *name",
+1095144
+],
+"text_line_create": [
+"TextLine *",
+"TextLine *line,int32 x,int32 y,int32 width,int32 height,int32 *owner,int32 textId, uint32 alignment",
+1095248
+],
+"character_create": [
+"Character *",
+"Character *character,ISwerveObject *node,char *name",
+1095436
+],
+"animations_create": [
+"Animations *",
+"Animations *animations",
+1095684
+],
+"boss_combat_region_create": [
+"BossCombatRegion *",
+"BossCombatRegion *region,ISwerveObject *node,char *name",
+1095792
+],
+"level_object_create": [
+"LevelObject *",
+"LevelObject *object,ISwerveObject *node,char *name",
+1095884
+],
+"collision_shape_create": [
+"CollisionShape *",
+"CollisionShape *shape",
+1096116
+],
+"text_style_create": [
+"TextStyle *",
+"TextStyle *style,int32 type",
+1096200
+],
+"intro_create": [
+"Intro *",
+"Intro *intro,int32 atTitle,int32 *error",
+1096492
+],
+"menu_item_create": [
+"UIElement *",
+"UIElement *item,int32 x,int32 y,int32 width,int32 height,int32 *owner, int32 type,int32 selectEvent,uint8 enabled",
+1096608
+],
+"screen_create": [
+"Screen *",
+"Screen *screen,ScreenStack *stack,uint8 framed",
+1097084
+],
+"text_table_create": [
+"TextTable *",
+"TextTable *table",
+1097236
+],
+"list_create": [
+"UIList *",
+"UIList *list,int32 capacity,int32 growBy",
+1097324
+],
+"sound_set_create": [
+"SoundSet *",
+"SoundSet *set,char **names,int32 count,int32 fromMemory",
+1097412
+],
+"ui_element_create": [
+"UIElement *",
+"UIElement *element,int16 x,int16 y,int16 width,int16 height,int32 *owner",
+1098088
+],
+"app_context_create": [
+"AppContext *",
+"AppContext *context,int32 *error",
+1098264
+],
+"hitsphere_destroy": [
+"void",
+"Hitsphere *hitsphere,int32 freeIt",
+1098408
+],
+"game_destroy": [
+"void",
+"Game *game,int32 freeIt",
+1098436
+],
+"screen_stack_destroy": [
+"void",
+"ScreenStack *stack,int32 freeIt",
+1098744
+],
+"web_request_destroy": [
+"void",
+"WebRequest *request,int32 freeIt",
+1099160
+],
+"script_command_destroy": [
+"void",
+"ScriptCommand *command,int32 freeIt",
+1099296
+],
+"item_drops_destroy": [
+"void",
+"ItemDrops *drops,int32 freeSelf",
+1099372
+],
+"script_sequence_destroy": [
+"void",
+"ScriptSequence *sequence,int32 freeIt",
+1099444
+],
+"enemy_destroy": [
+"void",
+"Enemy *enemy,int32 freeIt",
+1099552
+],
+"camera_destroy": [
+"void",
+"Camera *camera,int32 freeIt",
+1099580
+],
+"combat_region_destroy": [
+"void",
+"CombatRegion *region,int32 freeIt",
+1099664
+],
+"progress_destroy": [
+"void",
+"Progress *progress,int32 freeSelf",
+1099776
+],
+"motion_entity_destroy": [
+"void",
+"MotionEntity *entity,int32 freeIt",
+1099960
+],
+"character_destroy": [
+"void",
+"Character *character,int32 freeIt",
+1100076
+],
+"animations_destroy": [
+"void",
+"Animations *animations,int32 freeIt",
+1100252
+],
+"boss_combat_region_destroy": [
+"void",
+"BossCombatRegion *region,int32 freeIt",
+1100316
+],
+"level_object_destroy": [
+"void",
+"LevelObject *object,int32 freeIt",
+1100464
+],
+"collision_shape_destroy": [
+"void",
+"CollisionShape *shape,int32 freeIt",
+1100956
+],
+"intro_destroy": [
+"void",
+"Intro *intro,int32 freeIt",
+1101100
+],
+"text_table_destroy": [
+"void",
+"TextTable *table,int32 freeIt",
+1101220
+],
+"list_destroy": [
+"void",
+"UIList *list,int32 freeIt",
+1101272
+],
+"screen_resume_nothing": [
+"void",
+"int32 screen",
+1069788
+],
+"text_box_destroy": [
+"void",
+"TextBox *box",
+1072280
+],
+"ui_element_destroy": [
+"void",
+"UIElement *element",
+1072612
+],
+"ui_element_draw_nothing": [
+"void",
+"int32 element,int32 display,int32 graphics",
+1077160
+],
+"ui_element_update_nothing": [
+"void",
+"int32 element,int32 now,int32 elapsed",
+1077164
+],
+"ui_element_draw_over_children_nothing": [
+"void",
+"int32 element,int32 display,int32 graphics",
+1079244
+],
+"ui_element_get_border_color": [
+"uint32",
+"UIElement *element",
+1081176
+],
+"ui_element_get_secondary_color": [
+"uint32",
+"UIElement *element",
+1081416
+],
+"ui_element_get_primary_color": [
+"uint32",
+"UIElement *element",
+1081468
+],
+"screen_handle_key_nothing": [
+"int32",
+"int32 screen,int32 eventCode,int32 keyCode",
+1083180
+],
+"ui_element_handle_key_nothing": [
+"int32",
+"int32 element,int32 eventCode,int32 keyCode",
+1083188
+],
+"enemy_get_health": [
+"uint32",
+"Enemy *enemy",
+1128128
+],
+"enemy_is_waiting": [
+"int32",
+"Enemy *enemy",
+1153780
+],
+"enemy_enter_mode_3": [
+"void",
+"Enemy *enemy",
+1176160
+],
+"enemy_enter_mode_2": [
+"void",
+"Enemy *enemy",
+1176172
+],
+"enemy_enter_mode_1": [
+"void",
+"Enemy *enemy",
+1177124
+],
+"sound_set_destroy": [
+"void",
+"SoundSet *set,int32 freeIt",
+1101320
+],
+"app_context_destroy": [
+"void",
+"AppContext *context,int32 freeIt",
+1101540
+],
+"progress_add_experience": [
+"void",
+"Progress *progress,int32 amount",
+1101764
+],
+"progress_add_health": [
+"void",
+"Progress *progress,uint32 amount",
+1101940
+],
+"progress_add_magic_points": [
+"void",
+"Progress *progress,int32 amount",
+1102220
+],
+"progress_add_munny": [
+"void",
+"Progress *progress,int32 amount",
+1102304
+],
+"combat_region_all_enemies_defeated": [
+"int32",
+"CombatRegion *region",
+1102588
+],
+"combat_region_all_enemies_waiting": [
+"int32",
+"CombatRegion *region",
+1102676
+],
+"kh_show_error": [
+"void",
+"KHApp *app,int32 error",
+1102756
+],
+"string_to_float": [
+"uint32",
+"int32 context,char *text",
+1103068
+],
+"enemy_leap_attack": [
+"int32",
+"Enemy *enemy,int32 now",
+1103212
+],
+"enemy_swing_attack": [
+"int32",
+"Enemy *enemy,int32 now",
+1103812
+],
+"enemy_near_attack": [
+"int32",
+"Enemy *enemy,int32 now",
+1104220
+],
+"character_attack": [
+"void",
+"Character *character,int32 attack",
+1104644
+],
+"progress_score": [
+"int32",
+"Progress *progress",
+1106424
+],
+"string_to_wide": [
+"AECHAR *",
+"int32 context,char **text,AECHAR **wide",
+1106448
+],
+"camera_avoid_walls": [
+"void",
+"Camera *camera,uint32 *from,uint32 *to",
+1106560
+],
+"character_block_move": [
+"int32",
+"Character *character,uint32 *move",
+1107016
+],
+"thunk_animations_add_from_scene": [
+"void",
+"Animations *animations,ISwerveObject *object",
+1108296
+],
+"animations_drop_missing": [
+"void",
+"Animations *animations",
+1108300
+],
+"animations_release_controllers": [
+"int32",
+"Animations *animations",
+1108412
+],
+"screen_clear": [
+"void",
+"Screen *screen",
+1108480
+],
+"app_update": [
+"void",
+"KHApp *app",
+1108580
+],
+"enemy_end_attack": [
+"int32",
+"Enemy *enemy,int32 now",
+1108852
+],
+"motion_entity_rotate_by_heading": [
+"void",
+"MotionEntity *entity,uint32 *vector",
+1109176
+],
+"float_cos": [
+"uint32",
+"uint32 angle",
+1109312
+],
+"game_start_sequence": [
+"void",
+"Game *game,ISwerveObject *node,int32 id",
+1109332
+],
+"character_die": [
+"void",
+"Character *character",
+1110524
+],
+"app_load_level": [
+"void",
+"KHApp *app",
+1109484
+],
+"script_parse_lines": [
+"int32",
+"int32 context,char *text,ScriptCommand ***commands,int32 owner",
+1109756
+],
+"string_remove_prefix": [
+"int32",
+"int32 context,const char *prefix,char *text,char *out",
+1109972
+],
+"enemy_dying_step": [
+"int32",
+"Enemy *enemy,int32 now",
+1110104
+],
+"item_drops_get_chances": [
+"void",
+"ItemDrops *drops,uint32 *chances",
+1110596
+],
+"combat_region_take_one": [
+"int32",
+"CombatRegion *region",
+1110732
+],
+"enemy_take_hit": [
+"uint32",
+"Enemy *enemy,int32 targetNumber,uint32 damage,uint32 x,uint32 y,uint32 z,int32 playerState",
+1110760
+],
+"hitsphere_take_hit": [
+"void",
+"Hitsphere *hitsphere,uint32 damage,uint32 x,uint32 y,uint32 z,int32 playerState",
+1111248
+],
+"progress_reset": [
+"void",
+"Progress *progress",
+1112192
+],
+"progress_set_default_controls": [
+"void",
+"Progress *progress",
+1112296
+],
+"progress_new_game": [
+"void",
+"Progress *progress",
+1112484
+],
+"enemy_wait": [
+"int32",
+"Enemy *enemy,int32 now,int32 duration",
+1112656
+],
+"files_remove_by_prefix": [
+"int32",
+"AppContext *context,const char *prefix",
+1112744
+],
+"item_drops_spawn_around": [
+"void",
+"ItemDrops *drops,uint32 x,uint32 y,uint32 z",
+1112976
+],
+"item_drops_spawn": [
+"void",
+"ItemDrops *drops,uint32 x,uint32 y,uint32 z,uint32 heading,int32 signX,int32 signY,uint32 spread,uint32 minimum,uint32 headingOffset",
+1113076
+],
+"planar_distance_squared": [
+"uint32",
+"void *object,uint32 x1,uint32 y1,uint32 z1,uint32 x2,uint32 y2",
+1114076
+],
+"planar_distance_squared_2": [
+"uint32",
+"void *object,uint32 x1,uint32 y1,uint32 z1,uint32 x2,uint32 y2",
+1114160
+],
+"string_split": [
+"int32",
+"int32 context,char *text,char *separator,char **parts,int32 maxParts",
+1114244
+],
+"character_fit_move": [
+"int32",
+"Character *character,uint32 *move,uint32 *ground",
+1114512
+],
+"character_drop": [
+"void",
+"Character *character,int32 notBehind,LevelObject *target",
+1115492
+],
+"script_run_if_block": [
+"int32",
+"int32 context,int32 *index,int32 holds,ScriptCommand **commands",
+1115808
+],
+"level_object_run_script": [
+"int32",
+"LevelObject *object,int32 which",
+1116256
+],
+"script_run": [
+"int32",
+"int32 context,int32 count,ScriptCommand **commands",
+1116332
+],
+"script_command_run": [
+"int32",
+"ScriptCommand *command",
+1116452
+],
+"game_fade": [
+"int32",
+"Game *game,uint32 from,uint32 to,uint32 color,int32 time",
+1124700
+],
+"progress_file_exists": [
+"int32",
+"Progress *progress,const char *name,int32 addExtension",
+1125016
+],
+"intro_find_animations": [
+"void",
+"Intro *intro",
+1125196
+],
+"item_drops_find_free_slot": [
+"int32",
+"ItemDrops *drops",
+1125400
+],
+"item_drops_find_balls": [
+"void",
+"ItemDrops *drops",
+1125444
+],
+"boss_combat_region_find_hitsphere": [
+"Hitsphere *",
+"BossCombatRegion *region,int32 entity",
+1125532
+],
+"game_collect_collision_shapes": [
+"int32",
+"Game *game,ISwerveObject *node,CollisionShape **shapes",
+1125596
+],
+"game_find_free_object_slot": [
+"int32",
+"Game *game",
+1125628
+],
+"animations_find_free_slot": [
+"int32",
+"Animations *animations",
+1125672
+],
+"progress_find_free_status": [
+"int32",
+"Progress *progress",
+1125716
+],
+"game_find_object": [
+"LevelObject *",
+"Game *game,uint32 nameId",
+1125820
+],
+"script_command_find_object": [
+"LevelObject *",
+"ScriptCommand *command,const char *name",
+1125920
+],
+"enemy_fit_walk": [
+"int32",
+"Enemy *enemy",
+1126020
+],
+"boss_combat_region_throw": [
+"void",
+"BossCombatRegion *region,Hitsphere *hitsphere,uint32 x,uint32 y,uint32 z",
+1126448
+],
+"motion_entity_move_to": [
+"void",
+"MotionEntity *entity,uint32 x,uint32 y,uint32 z,int32 onGround,int32 curveX,int32 curveY,int32 curveZ,int32 delay,int32 duration,uint32 speed,int32 endField38,int32 endScriptsEnabled,int32 endVisible,uint32 bounceHeight,uint32 bounceDamping,LevelObject *scriptObject",
+1126764
+],
+"app_context_bind_screen": [
+"void",
+"AppContext *context",
+1127080
+],
+"animations_animate": [
+"int32",
+"Animations *animations",
+1127232
+],
+"direction_to": [
+"uint32",
+"void *context,uint32 x1,uint32 y1,uint32 x2,uint32 y2",
+1127284
+],
+"game_extend_bounds": [
+"void",
+"Game *game,ISwerveObject *node,uint32 *minimum,uint32 *maximum,int32 useVertices",
+1127540
+],
+"hitsphere_get_player_point": [
+"void",
+"uint32 *point,Hitsphere *hitsphere",
+1127568
+],
+"enemy_get_player_point": [
+"void",
+"uint32 *point,Enemy *enemy",
+1127716
+],
+"animations_get_duration": [
+"int32",
+"Animations *animations,int32 index",
+1127864
+],
+"camera_find_target": [
+"void",
+"Camera *camera",
+1127900
+],
+"string_hash": [
+"uint32",
+"int32 context,const char *text",
+1128020
+],
+"level_object_get_surface": [
+"int32",
+"LevelObject *object,uint32 x,uint32 y,uint32 *bottom,uint32 *top,uint32 radius",
+1128136
+],
+"level_object_get_height": [
+"uint32",
+"LevelObject *object",
+1128324
+],
+"animations_find": [
+"int32",
+"Animations *animations,int32 userId",
+1128356
+],
+"vector_length": [
+"uint32",
+"void *context,uint32 *vector",
+1128404
+],
+"vector_length3": [
+"uint32",
+"void *context,uint32 x,uint32 y,uint32 z",
+1128480
+],
+"character_move_by_keys": [
+"void",
+"Character *character,uint32 *move",
+1128556
+],
+"level_object_get_position": [
+"void",
+"uint32 *position,LevelObject *object",
+1129668
+],
+"animations_get_priority": [
+"uint8",
+"Animations *animations,int32 index",
+1129684
+],
+"random_floats": [
+"uint32 *",
+"int32 context,int32 count",
+1129724
+],
+"collision_shape_turn_direction": [
+"int32",
+"CollisionShape *shape,uint32 x1,uint32 y1,uint32 x2,uint32 y2,uint32 heading",
+1129892
+],
+"progress_find_record": [
+"int32",
+"Progress *progress,const char *name,int32 *best,int32 *second",
+1130784
+],
+"progress_get_status": [
+"uint8",
+"Progress *progress,const char *name",
+1130904
+],
+"animations_get_state": [
+"uint8",
+"Animations *animations,int32 index",
+1130996
+],
+"text_table_get_text": [
+"int32",
+"TextTable *table,int32 textId,char **text",
+1131036
+],
+"game_get_surface_height": [
+"uint32",
+"Game *game,uint32 x,uint32 y,uint32 z,uint32 direction,int32 *found,int32 useTerrainLevel,uint32 radius,int32 withObjects",
+1131072
+],
+"vector_normalize": [
+"void",
+"void *context,uint32 *vector",
+1131564
+],
+"user_parameter_get_text": [
+"int32",
+"int32 context,ISwerveObject *object,int32 id,char **text",
+1131660
+],
+"user_parameter_get_text_2": [
+"int32",
+"int32 context,ISwerveObject *object,int32 id,char **text",
+1131808
+],
+"user_parameter_get_float": [
+"void",
+"AppContext *context,ISwerveObject *node,int32 id,uint32 *value",
+1131956
+],
+"user_parameter_get_int": [
+"void",
+"AppContext *context,ISwerveObject *node,int32 id,int32 *value",
+1132048
+],
+"boss_combat_region_pick_marker": [
+"int32",
+"BossCombatRegion *region",
+1132088
+],
+"progress_find_variable": [
+"int32 *",
+"Progress *progress,const char *name",
+1132272
+],
+"level_object_is_visible": [
+"int32",
+"LevelObject *object",
+1132368
+],
+"text_table_get_wide_text": [
+"void",
+"TextTable *table,int32 textId,AECHAR **text",
+1132404
+],
+"node_get_world_position": [
+"void",
+"uint32 *position,AppContext *context,ISwerveObject *node",
+1132524
+],
+"motion_entity_get_pitch": [
+"uint32",
+"MotionEntity *entity",
+1132696
+],
+"motion_entity_get_heading": [
+"uint32",
+"MotionEntity *entity",
+1132704
+],
+"animations_rewind": [
+"int32",
+"Animations *animations,int32 index",
+1132712
+],
+"animations_finish": [
+"int32",
+"Animations *animations,int32 index",
+1132744
+],
+"combat_region_take_attack_token": [
+"int32",
+"CombatRegion *region",
+1132816
+],
+"character_stop_animations": [
+"void",
+"Character *character",
+1132844
+],
+"character_take_hit": [
+"void",
+"Character *character,uint32 damage",
+1132940
+],
+"enemy_hit_player_if_near": [
+"void",
+"Enemy *enemy,uint32 reach",
+1133084
+],
+"combat_region_hit_enemies": [
+"int32",
+"CombatRegion *region,int32 targetNumber,uint32 damage,uint32 x,uint32 y,uint32 z,int32 playerState",
+1133204
+],
+"boss_combat_region_hit_target": [
+"int32",
+"BossCombatRegion *region,int32 targetNumber,uint32 damage,uint32 x,uint32 y,uint32 z,int32 playerState",
+1133384
+],
+"hitsphere_reset": [
+"void",
+"Hitsphere *hitsphere",
+1133568
+],
+"game_setup": [
+"void",
+"Game *game,int32 *error",
+1134800
+],
+"script_command_parse": [
+"void",
+"ScriptCommand *command,int32 owner,char *text",
+1134872
+],
+"enemy_setup_type": [
+"void",
+"Enemy *enemy",
+1143980
+],
+"camera_setup": [
+"void",
+"Camera *camera,int32 *error",
+1146160
+],
+"combat_region_setup": [
+"void",
+"CombatRegion *region,int32 context",
+1146328
+],
+"motion_entity_setup": [
+"void",
+"MotionEntity *entity,int32 *error",
+1147076
+],
+"character_setup": [
+"void",
+"Character *character,int32 *error",
+1147672
+],
+"animations_set_scene": [
+"void",
+"Animations *animations,ISwerveObject *scene",
+1148480
+],
+"boss_combat_region_setup": [
+"void",
+"BossCombatRegion *region,int32 *error",
+1148556
+],
+"level_object_setup": [
+"void",
+"LevelObject *object,int32 *error",
+1149200
+],
+"collision_shape_setup": [
+"void",
+"CollisionShape *shape,ISwerveObject *node,char *text",
+1150680
+],
+"intro_start": [
+"void",
+"Intro *intro",
+1152504
+],
+"game_setup_objects": [
+"void",
+"Game *game,int32 *error",
+1153576
+],
+"screen_stack_all_keys_bound": [
+"int32",
+"ScreenStack *stack",
+1153724
+],
+"node_has_tag": [
+"int32",
+"AppContext *context,ISwerveObject *node,const char *tag",
+1153804
+],
+"level_object_allows": [
+"int32",
+"LevelObject *object,uint32 x,uint32 y,uint32 z,uint32 radius,uint32 height",
+1154064
+],
+"game_find_blocking_shape": [
+"CollisionShape *",
+"Game *game,uint32 x,uint32 y,uint32 z",
+1154144
+],
+"level_object_find_blocking_shape": [
+"CollisionShape *",
+"LevelObject *object,uint32 x,uint32 y,uint32 z,uint32 radius,uint32 height",
+1154272
+],
+"collision_shape_allows": [
+"uint32",
+"CollisionShape *shape,uint32 x,uint32 y,uint32 z,uint32 radius,uint32 height",
+1154392
+],
+"combat_region_update_turns": [
+"void",
+"CombatRegion *region,int32 now",
+1155828
+],
+"game_on_key": [
+"void",
+"Game *game,int32 key,uint32 dwParam",
+1156076
+],
+"camera_on_key": [
+"void",
+"Camera *camera,int32 key",
+1156256
+],
+"character_on_key": [
+"void",
+"Character *character,int32 key",
+1156312
+],
+"intro_on_key": [
+"void",
+"Intro *intro,int32 key",
+1157084
+],
+"character_on_key_release": [
+"void",
+"Character *character,int32 key",
+1157840
+],
+"character_freeze_held_keys": [
+"void",
+"Character *character",
+1157984
+],
+"enemy_lunge": [
+"int32",
+"Enemy *enemy,int32 now",
+1158084
+],
+"character_lift": [
+"int32",
+"Character *character,LevelObject *object",
+1158608
+],
+"app_context_add_object": [
+"ISwerveObject *",
+"AppContext *context,const char *name,ISwerveObject *group,int32 addAnimations,int32 duplicate",
+1158660
+],
+"level_object_load_clipart": [
+"void",
+"LevelObject *object,int32 addAnimations,int32 createObjects,int32 duplicate,int32 optional,int32 *error",
+1159236
+],
+"progress_read_file": [
+"int32",
+"Progress *progress,const char *name,void *buffer,uint32 size",
+1159372
+],
+"progress_load": [
+"int32",
+"Progress *progress,const char *name",
+1159544
+],
+"m3g_load_last_object": [
+"ISwerveObject *",
+"AppContext *context,const char *name",
+1160472
+],
+"records_load": [
+"int32",
+"Progress *progress",
+1160688
+],
+"settings_load": [
+"void",
+"Progress *progress,const char *name",
+1160944
+],
+"intro_load_scene": [
+"void",
+"Intro *intro,int32 *error",
+1161360
+],
+"m3g_load_world": [
+"ISwerveObject *",
+"AppContext *context,const char *name",
+1161740
+],
+"sound_entry_on_notify": [
+"int32",
+"SoundEntry *entry,AEEMediaCmdNotify *notify",
+1161984
+],
+"sound_set_loop": [
+"int32",
+"SoundSet *set,int32 index",
+1162072
+],
+"character_update_animations": [
+"void",
+"Character *character,uint32 *move",
+1162140
+],
+"enemy_roam": [
+"uint64",
+"Enemy *enemy,int32 now,uint32 walkRange",
+1164080
+],
+"boss_combat_region_place_hitsphere": [
+"void",
+"BossCombatRegion *region,Hitsphere *hitsphere,int32 marker",
+1165064
+],
+"enemy_close_in": [
+"int32",
+"Enemy *enemy,int32 now,uint32 reach",
+1165408
+],
+"motion_entity_move_by": [
+"int32",
+"MotionEntity *entity,uint32 dx,uint32 dy,uint32 dz,int32 relative",
+1165936
+],
+"motion_entity_translate_by": [
+"int32",
+"MotionEntity *entity,uint32 dx,uint32 dy,uint32 dz,int32 relative",
+1165964
+],
+"wrap_angle": [
+"void",
+"int32 context,uint32 *angle",
+1166132
+],
+"hitsphere_play_animation": [
+"void",
+"Hitsphere *hitsphere,int32 index,int32 loop",
+1166276
+],
+"enemy_play_animation": [
+"void",
+"Enemy *enemy,int32 index,int32 loop",
+1166356
+],
+"character_play_animation": [
+"int32",
+"Character *character,int32 index,int32 channel,int32 loop",
+1166436
+],
+"hitsphere_react": [
+"void",
+"Hitsphere *hitsphere",
+1167020
+],
+"app_context_play_music": [
+"int32",
+"AppContext *context,char *fileName,int32 loop",
+1167324
+],
+"app_context_run_object_script": [
+"void",
+"AppContext *context,uint32 objectName,int32 parameter",
+1167424
+],
+"animations_play": [
+"int32",
+"Animations *animations,int32 index,int32 loop",
+1167620
+],
+"collision_shape_poly_contains": [
+"int32",
+"CollisionShape *shape,uint32 x,uint32 y",
+1167720
+],
+"enemy_hopper_turn": [
+"int32",
+"Enemy *enemy,int32 now",
+1168012
+],
+"enemy_turn": [
+"int32",
+"Enemy *enemy,int32 now",
+1168364
+],
+"enemy_hop_away": [
+"void",
+"Enemy *enemy,int32 now",
+1169100
+],
+"enemy_between_turns": [
+"int32",
+"Enemy *enemy,int32 now",
+1170092
+],
+"save_read_byte": [
+"uint32",
+"Progress *progress,const uint8 *data,int32 *position",
+1170588
+],
+"save_read_float": [
+"uint32",
+"Progress *progress,const uint8 *data,int32 *position",
+1170664
+],
+"save_read_int": [
+"int32",
+"Progress *progress,const uint8 *data,int32 *position",
+1170740
+],
+"save_read_string": [
+"char *",
+"Progress *progress,const uint8 *data,int32 *position",
+1170816
+],
+"character_get_root_offset": [
+"void",
+"Character *character,uint32 *offset",
+1170948
+],
+"combat_region_release_attack_token": [
+"void",
+"CombatRegion *region",
+1171044
+],
+"enemy_reset_states": [
+"void",
+"Enemy *enemy",
+1171056
+],
+"enemy_spawn": [
+"int32",
+"Enemy *enemy",
+1171164
+],
+"game_clear": [
+"void",
+"Game *game",
+1171220
+],
+"progress_clear_states": [
+"void",
+"Progress *progress",
+1171472
+],
+"motion_entity_reset": [
+"void",
+"MotionEntity *entity",
+1171580
+],
+"character_reset": [
+"void",
+"Character *character",
+1171636
+],
+"animations_reset": [
+"void",
+"Animations *animations",
+1171708
+],
+"app_resume": [
+"void",
+"KHApp *app",
+1171796
+],
+"enemy_lunge_attack": [
+"int32",
+"Enemy *enemy,int32 now",
+1172048
+],
+"enemy_attack": [
+"int32",
+"Enemy *enemy,int32 now",
+1172224
+],
+"motion_entity_pitch_by": [
+"void",
+"MotionEntity *entity,uint32 angle",
+1172332
+],
+"motion_entity_turn": [
+"void",
+"MotionEntity *entity,uint32 angle",
+1172416
+],
+"motion_entity_start_turn": [
+"void",
+"MotionEntity *entity,uint32 angle,uint32 speed",
+1172784
+],
+"progress_write_file": [
+"int32",
+"Progress *progress,const char *name,const void *data,uint32 size",
+1172852
+],
+"progress_save": [
+"int32",
+"Progress *progress,const char *name",
+1173176
+],
+"records_save": [
+"int32",
+"Progress *progress",
+1174040
+],
+"settings_save": [
+"int32",
+"Progress *progress,const char *name",
+1174228
+],
+"enemy_attack_step": [
+"int32",
+"Enemy *enemy,int32 now",
+1174568
+],
+"text_expand_key_names": [
+"void",
+"AppContext *context,char **text",
+1174844
+],
+"combat_region_enemies_enter_mode_2": [
+"void",
+"CombatRegion *region",
+1176192
+],
+"item_drops_show_kind": [
+"void",
+"ItemDrops *drops,ISwerveObject *item,int32 kind",
+1176252
+],
+"camera_set_focus": [
+"void",
+"Camera *camera,LevelObject *target,int32 field_1d0,uint32 targetHeading,int32 snap",
+1176468
+],
+"camera_set_perspective": [
+"void",
+"AppContext *context,uint32 fovy,uint32 aspect,uint32 nearZ,uint32 farZ",
+1176896
+],
+"combat_region_enemies_enter_mode_1": [
+"void",
+"CombatRegion *region",
+1177136
+],
+"character_set_control_direction": [
+"void",
+"Character *character,int32 direction",
+1177196
+],
+"camera_move_focus": [
+"void",
+"Camera *camera,uint32 x,uint32 y,uint32 z,int32 elapsed",
+1177216
+],
+"enemy_swap_model": [
+"void",
+"Enemy *enemy,int32 attacking",
+1177556
+],
+"game_activate_camera": [
+"void",
+"Game *game",
+1177772
+],
+"character_set_state": [
+"void",
+"Character *character,int32 state",
+1177824
+],
+"level_object_set_picking": [
+"void",
+"LevelObject *object,int32 enable",
+1178752
+],
+"animations_set_position": [
+"int32",
+"Animations *animations,int32 index,int32 position",
+1178820
+],
+"thunk_level_object_set_position": [
+"int32",
+"LevelObject *object,uint32 x,uint32 y,uint32 z",
+1179020
+],
+"level_object_set_position": [
+"int32",
+"LevelObject *object,uint32 x,uint32 y,uint32 z",
+1179024
+],
+"animations_set_priority": [
+"void",
+"Animations *animations,int32 index,uint8 priority",
+1179068
+],
+"progress_set_record": [
+"int32",
+"Progress *progress,const char *name,int32 best,int32 downloaded",
+1179100
+],
+"animations_set_speed": [
+"void",
+"Animations *animations,int32 index,uint32 speed",
+1179352
+],
+"progress_set_status": [
+"void",
+"Progress *progress,const char *name,int32 flag",
+1179380
+],
+"game_set_static_camera": [
+"void",
+"Game *game,int32 userId",
+1179584
+],
+"enemy_set_target": [
+"void",
+"Enemy *enemy,int32 how",
+1179684
+],
+"progress_set_user_id": [
+"void",
+"Progress *progress,const char *userId",
+1179820
+],
+"progress_set_variable": [
+"void",
+"Progress *progress,const char *name,int32 value",
+1179936
+],
+"level_object_set_visible": [
+"void",
+"LevelObject *object,int32 visible",
+1180108
+],
+"motion_entity_set_pitch": [
+"void",
+"MotionEntity *entity,uint32 pitch",
+1180228
+],
+"motion_entity_set_heading": [
+"void",
+"MotionEntity *entity,uint32 heading",
+1180304
+],
+"camera_set_yaw": [
+"void",
+"Camera *camera,uint32 angle",
+1180364
+],
+"float_sin": [
+"uint32",
+"uint32 angle",
+1180404
+],
+"float_sqrt": [
+"uint32",
+"uint32 value",
+1180424
+],
+"app_context_set_music": [
+"void",
+"AppContext *context,int32 music",
+1180444
+],
+"app_context_stop_music": [
+"void",
+"AppContext *context",
+1180752
+],
+"animations_stop": [
+"void",
+"Animations *animations,int32 index,int32 immediately",
+1180848
+],
+"string_replace": [
+"char *",
+"AppContext *context,const char *text,char **slot",
+1180912
+],
+"app_pause": [
+"int32",
+"KHApp *app,int32 cancelTimer",
+1181036
+],
+"enemy_hurt_step": [
+"int32",
+"Enemy *enemy,int32 now",
+1181084
+],
+"game_destroy_children": [
+"void",
+"Game *game,LevelObject *parent",
+1181452
+],
+"animations_add_from_scene": [
+"void",
+"Animations *animations,ISwerveObject *object",
+1181836
+],
+"game_extend_bounds_by_children": [
+"void",
+"Game *game,ISwerveObject *group,uint32 *minimum,uint32 *maximum,int32 useVertices",
+1182696
+],
+"game_add_collision_shapes": [
+"void",
+"Game *game,ISwerveObject *node,CollisionShape **shapes,int32 *count,int32 depth",
+1183628
+],
+"game_create_objects": [
+"void",
+"Game *game,ISwerveObject *node,LevelObject *parent",
+1184052
+],
+"level_object_update_trigger": [
+"LevelObject *",
+"LevelObject *object,uint32 x,uint32 y,uint32 z,uint32 radius,uint32 height,uint32 heading",
+1184764
+],
+"app_context_remove_object": [
+"void",
+"AppContext *context,ISwerveObject *object,ISwerveObject *group,int32 dropAnimations",
+1185156
+],
+"level_object_unload_clipart": [
+"void",
+"LevelObject *object,int32 dropAnimations,int32 destroyChildren",
+1185356
+],
+"progress_add_play_time": [
+"void",
+"Progress *progress",
+1185476
+],
+"game_update_carried_player": [
+"void",
+"Game *game,int32 now,int32 elapsed",
+1185564
+],
+"camera_pitch_over_ground": [
+"void",
+"Camera *camera,uint32 *point,int32 elapsed",
+1185664
+],
+"collision_shape_update_bounds": [
+"void",
+"CollisionShape *shape",
+1186480
+],
+"camera_recenter_yaw": [
+"void",
+"Camera *camera,int32 elapsed",
+1186712
+],
+"hitsphere_update": [
+"void",
+"Hitsphere *hitsphere,int32 now,int32 elapsed",
+1186924
+],
+"game_update_objects": [
+"void",
+"Game *game,int32 now,int32 elapsed",
+1188944
+],
+"item_drops_update": [
+"void",
+"ItemDrops *drops,int32 now,int32 elapsed",
+1189608
+],
+"script_sequence_update": [
+"int32",
+"ScriptSequence *sequence,int32 now,int32 elapsed",
+1190044
+],
+"enemy_update": [
+"void",
+"Enemy *enemy,int32 now,int32 elapsed",
+1190228
+],
+"camera_update": [
+"void",
+"Camera *camera,int32 now,int32 elapsed",
+1190800
+],
+"combat_region_update": [
+"void",
+"CombatRegion *region,int32 now,int32 elapsed",
+1191832
+],
+"motion_entity_update": [
+"void",
+"MotionEntity *entity,int32 now,int32 elapsed",
+1192236
+],
+"character_update": [
+"void",
+"Character *character,int32 now,int32 elapsed",
+1193352
+],
+"animations_update": [
+"void",
+"Animations *animations,int32 worldTime,int32 elapsed,int32 animate",
+1195044
+],
+"boss_combat_region_update": [
+"void",
+"BossCombatRegion *region,int32 now,int32 elapsed",
+1195388
+],
+"level_object_update": [
+"void",
+"LevelObject *object,int32 now,int32 elapsed",
+1196156
+],
+"intro_update": [
+"void",
+"Intro *intro,int32 worldTime,int32 elapsed,int32 *error",
+1196456
+],
+"app_tick": [
+"void",
+"KHApp *app",
+1196724
+],
+"save_write_byte": [
+"void",
+"Progress *progress,uint8 byte,uint8 *data,int32 *position",
+1197684
+],
+"save_write_float": [
+"void",
+"Progress *progress,uint32 value,uint8 *data,int32 *position",
+1197748
+],
+"save_write_int": [
+"void",
+"Progress *progress,int32 value,uint8 *data,int32 *position",
+1197812
+],
+"save_write_string": [
+"int32",
+"Progress *progress,const char *text,uint8 *data,int32 *position",
+1197876
+],
+"double_to_float": [
+"uint32",
+"float64 x",
+1197980
+],
+"double_add": [
+"float64",
+"float64 a,float64 b",
+1198420
+],
+"double_reverse_subtract": [
+"float64",
+"float64 a,float64 b",
+1198912
+],
+"double_subtract": [
+"float64",
+"float64 a,float64 b",
+1198980
+],
+"double_reverse_divide": [
+"float64",
+"float64 a,float64 b",
+1199908
+],
+"double_divide": [
+"float64",
+"float64 a,float64 b",
+1199940
+],
+"double_divide_mantissas": [
+"uint64",
+"uint32 dividendLow,uint32 dividendHigh,uint32 divisorLow,uint32 divisorHigh",
+1200620
+],
+"double_compare_equal": [
+"uint32",
+"float64 a,float64 b",
+1201364
+],
+"double_to_int": [
+"int32",
+"float64 x",
+1201492
+],
+"int_to_double": [
+"float64",
+"int32 value",
+1201668
+],
+"double_compare_greater": [
+"uint32",
+"float64 a,float64 b",
+1201716
+],
+"double_compare_less": [
+"uint32",
+"float64 a,float64 b",
+1201844
+],
+"double_multiply": [
+"float64",
+"float64 a,float64 b",
+1201972
+],
+"double_remainder": [
+"float64",
+"float64 a,float64 b",
+1202664
+],
+"double_sqrt": [
+"float64",
+"float64 x",
+1203408
+],
+"float_to_double": [
+"float64",
+"uint32 a",
+1204808
+],
+"float_add": [
+"uint32",
+"uint32 a,uint32 b",
+1204912
+],
+"float_reverse_subtract": [
+"uint32",
+"uint32 a,uint32 b",
+1205240
+],
+"float_subtract": [
+"uint32",
+"uint32 a,uint32 b",
+1205292
+],
+"float_reverse_divide": [
+"uint32",
+"uint32 a,uint32 b",
+1205768
+],
+"float_divide": [
+"uint32",
+"uint32 a,uint32 b",
+1205784
+],
+"float_compare_equal": [
+"uint32",
+"uint32 a,uint32 b",
+1206256
+],
+"float_to_int": [
+"int32",
+"uint32 a",
+1206360
+],
+"int_to_float": [
+"uint32",
+"int32 value",
+1206472
+],
+"float_compare_greater": [
+"uint32",
+"uint32 a,uint32 b",
+1206524
+],
+"float_compare_less": [
+"uint32",
+"uint32 a,uint32 b",
+1206628
+],
+"float_multiply": [
+"uint32",
+"uint32 a,uint32 b",
+1206732
+]
+},
+"VTADDR": {
+"Hitsphere": 1054288,
+"Hud": 1054300,
+"Enemy": 1054336,
+"TextBox": 1054368,
+"TextLine": 1054400,
+"MenuItem": 1054432,
+"Screen": 1054464,
+"UIElement": 1054500
+}
+}

@@ -1,5 +1,5 @@
 /*
- * kh_data.hpp - kh.mod (applet 0x01026191): the named constants and the read-only data (from kh_mod.h)
+ * kh_data.hpp - kh.mod (applet 0x01026191): the named constants and the read-only data
  *
  * The float constants (FLOAT_*) and the double constants (the *_LOW_WORD / *_HIGH_WORD pairs) are typed
  * float / double here; the arrays the code reads as floats or doubles are typed so too.

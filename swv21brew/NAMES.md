@@ -1,4 +1,4 @@
-# swv21brew.mod: the C listing's functions and their C++ forms
+# swv21brew.mod: the listing's functions and their C++ forms
 
 | C name | C++ | address |
 |---|---|---|

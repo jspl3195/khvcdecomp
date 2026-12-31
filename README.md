@@ -1,8 +1,8 @@
 # khvcdecomp
 
-A decompilation of KH V-CAST, the BREW game, into C.
+A decompilation of KH V-CAST, the BREW game, into C++.
 
-This repository contains no game assets, only C reconstructed from the game's machine code. The code was decompiled with [Ghidra](https://github.com/nationalsecurityagency/ghidra) and AI tools. Function names and types are recovered over time; a `GUESS:` comment marks a name or meaning that is inferred, not certain. The code builds into working BREW modules with the GNU ARM toolchain (see [Building](#building)); it has not been built against the BREW SDK, and the build is a functional reconstruction, not a byte-identical one.
+This repository contains no game assets, only C++ (and, for zlib and libpng, C) reconstructed from the game's machine code. The code was decompiled with [Ghidra](https://github.com/nationalsecurityagency/ghidra) and AI tools. Function names and types are recovered over time; a `GUESS:` comment marks a name or meaning that is inferred, not certain. The code builds into working BREW modules with the GNU ARM toolchain (see [Building](#building)); it has not been built against the BREW SDK, and the build is a functional reconstruction, not a byte-identical one.
 
 This work was possible thanks to [khvcemu](https://github.com/khrecast/khvcemu).
 
@@ -10,19 +10,15 @@ This work was possible thanks to [khvcemu](https://github.com/khrecast/khvcemu).
 
 | File | What it is |
 |---|---|
-| `kh_mod.c`, `kh_mod.h` | kh.mod, the game applet: 477 functions, with globals and prototypes |
-| `kh_types.h` | the game's structures (application, characters, enemies, levels, ...) |
-| `common.h` | the types and macros both modules' headers share: Ghidra's type names, the 64-bit word types and their macros |
-| `swv21brew.c`, `swv21brew.h` | swv21brew.mod, the Swerve 3D engine 2.1 the game loads: 1476 functions (1558 with the two libraries below) |
-| `zlib/` | the module's zlib 1.1.4 (22 functions, the inflate side), split into upstream's files, with its own [README](zlib/README.md) and the zlib licence; built into `build/libz.a` |
-| `libpng/` | the module's libpng 1.2.0 (60 functions, the read side), split into upstream's files, with its own [README](libpng/README.md) and the libpng licence; built into `build/libpng.a` |
-| `swv_types.h` | Swerve types and class IDs |
-| `swv_vtables.h`, `rt/swv_vtables.S` | the engine's static class vtables (0x01001DAC–0x01002893), generated from the original module by `tools/gen_swv_vtables.py` |
-| `brew_types.h` | the BREW interfaces both modules use (IShell, IDisplay, the helper table, ...) |
-| `Makefile`, `mk/`, `ld/`, `rt/`, `tools/mkmod.py` | the build: toolchain flags, the per-module and per-library rules, the linker script, the entry stub and the assembly routines (`rt/entry.S`, `rt/insn.S`, `rt/setjmp.S`), the ELF-to-.mod step |
-| `tests/` | `load_test.py` (a module loaded away from its link address, under unicorn) and `run_test.py` (the game booted in khvcemu with the built modules) |
-| `cpp/`, `tools/cpp_convert.py`, `tools/cpp_convert_swv.py` | both modules rewritten as C++98, generated from the C listings by the two scripts (libpng and zlib stay C); `make cpp` builds `build/cpp/kh.mod` and `build/cpp/swv21brew.mod`; see [cpp/README.md](cpp/README.md) |
-| `tests/wrap_cpp.py`, `tests/wrap_cfg/` | the per-function harness of the C++ kh.mod (host g++ -m32 against the original module under unicorn) and its 110 round configurations; the C++ engine is checked by the run-time tests below |
+| `kh_mod/` | kh.mod, the game applet: `kh_mod.hpp` (the classes, free functions and BREW glue), `kh_data.hpp` (constants and read-only tables), one `.cpp` per class, `NAMES.md` / `names.json` (listing name, C++ form, address), `layout_check.cpp` (object sizes and field offsets) |
+| `swv21brew/` | swv21brew.mod, the Swerve 3D engine 2.1 the game loads: the same layout (`swv21brew.hpp`, `swv_data.hpp`, `swv_types.hpp`), plus `hand/` (the cleanup holder template, run-time pieces, the C run-time zlib and libpng call) |
+| `brew/` | the BREW and Swerve interfaces as abstract classes in ABI slot order |
+| `rt/` | the run-time the compiler needs (`rt.cpp`, `rt.hpp`: `new` / `delete` over the helper table, `memcpy`, `memset`, `Math::`) and the assembly: entry stub, status-register / cp15 helpers, the engine's setjmp / longjmp |
+| `zlib/` | the module's zlib 1.1.4 (22 functions, the inflate side), split into upstream's files, with its own [README](zlib/README.md) and licence; built into `build/libz.a` |
+| `libpng/` | the module's libpng 1.2.0 (60 functions, the read side), with its own [README](libpng/README.md) and licence; built into `build/libpng.a` |
+| `common.h`, `brew_types.h` | types shared with the C libraries |
+| `Makefile`, `mk/`, `ld/`, `tools/mkmod.py` | the build: flags, per-module and per-library rules, linker script, the ELF-to-.mod step |
+| `tests/` | `load_test.py`, `run_test.py`, and `wrap_cpp.py` with its round configurations `wrap_cfg/` and `kh_protos.json` |
 
 Each function starts with a banner that gives its address in the module and its offset in the file:
 
@@ -30,46 +26,27 @@ Each function starts with a banner that gives its address in the module and its 
 /* ==== 0x00124954  (file offset 0x24954)  double_add ==== */
 ```
 
-## Target C version
+The code began as a C90 listing (`kh_mod.c`, `swv21brew.c`) in which every function was checked against the binary under emulation. The C++ was derived from it and replaced it; the listing is in the history (commit 23fcf2a). Comments that say "the listing", or name those files, mean that version.
 
-`kh_mod.c` and `swv21brew.c` are written in **strict C90 (ISO/IEC 9899:1990), without compiler extensions**. That is the language of the ARM C compiler the game was built with (the originals are ADS / RVCT output, and the engine's was C++: see [Building](#building)).
+## Code and conventions
 
-They are checked with:
+The originals were C++ built with ARM ADS / RVCT: relative (ROPI) vtables, `this`-first method families, constructor / destructor pairs, `helper_malloc` as `operator new`. The code is that program written back as C++98, freestanding, without exceptions, RTTI or the standard library.
 
-```sh
-make check          # gcc -std=c90 -pedantic -Wall -I. -fsyntax-only kh_mod.c, swv21brew.c, zlib/*.c, libpng/*.c
-```
-
-This must give no errors and no `-Wpedantic`, `-Wlong-long`, `-Woverflow` or shift-width warnings. The warnings that remain come from Ghidra's types, mostly an integer passed where a pointer is expected, and are being fixed function by function.
-
-## Conventions
-
-- **64-bit values.** C90 has no 64-bit integer type, so a 64-bit value is two 32-bit words, as the ARM code holds it in r0:r1:
-
-  ```c
-  typedef struct uint64 { uint32 low; uint32 high; } uint64;   /* Ghidra's ulonglong; undefined8 is uint64 */
-  typedef struct int64 { uint32 low; int32 high; } int64;      /* Ghidra's longlong: a distinct type */
-  ```
-
-  The 64-bit arithmetic is done with macros in `kh_mod.h`: `MAKE_WORDS`, `MULTIPLY_WORDS`, `ADD_WORDS`, `SUBTRACT_WORDS`, `SUBTRACT_WORD` and `SHIFT_LEFT_WORDS`. The double-precision routines return their result this way.
-- **Floating point.** The phones had no FPU, and the game does its float and double arithmetic in its own soft-float routines. Floats are kept as their 32-bit patterns (`uint32`), and doubles as two words.
-- **Shifts by a variable count.** The binary uses the count's low byte, and a count of 32 or more gives 0 (or the sign, for an arithmetic shift). C leaves such a shift undefined, so these shifts are written with the macros `SHIFT_LEFT`, `SHIFT_RIGHT` and `SHIFT_RIGHT_SIGNED`. The carry and overflow tests are `ADD_CARRIES`, `ADD_OVERFLOWS` and `SUBTRACT_OVERFLOWS`, and the leading-zero count is `LEADING_ZEROS`. All of these are macros, not calls.
-- **Returns.** Where the binary returns through the caller's link register with the result already in r0:r1, the code is a plain `return`.
-- **Tail jumps.** Where the binary ends a function by jumping into another function, the code calls that function, even when Ghidra pasted the target's code inline.
-- **Stack buffers.** A stack area whose address the code passes on is a typed local, such as an `AEERect`, an `AEEImageInfo` or a `uint32` vector.
-- **Data.** The binary reaches its read-only data through offsets from the program counter. In the C, each address the code takes is an object in the module's header (`kh_mod.h`, `swv21brew.h`): strings are string literals, and other data are arrays of words or bytes reaching to the next such address, with the address in the comment. A function's address is the function itself, `(uint32)name` or `(void *)(uint32)name` where the binary stores it. No address is written as a number: the modules are built to load anywhere.
-- **Vtables.** The game's own objects use vtables whose entries hold the method's offset from the table (kh.mod: 0x00101650–0x00101743; the engine: 0x01001DAC–0x01002893, its classes' tables). In kh.mod's C they are arrays of function pointers (`VTABLE_<address>`), and a call through them is `(*(code *)*(int *)(*object + slot))(object)`. The engine's tables are kept in their original relative form in `rt/swv_vtables.S` (see [Building](#building)), declared in `swv_vtables.h`, and the C stores them with `*(uint32 *)object = (uint32)VTABLE_<address>` and calls through them as `(*(code *)(*(int32 *)(vtable + slot) + vtable))(object, ...)`. Methods and routines that Ghidra has no function for are written from the disassembly and say so in their comment.
-- **Compares in the flags.** The soft-float compares leave their result in the CPU flags. The listing writes such a compare as the call, then the test its branch makes on the bits, with the `FLOAT_LT` / `FLOAT_LE` / `FLOAT_GT` / `FLOAT_GE` / `FLOAT_EQ` macros of `common.h` (floats are their `uint32` bits): `(float_compare_greater(a,b), FLOAT_GT(a,b))`.
-- **Rewritten functions.** Functions that have been cleaned up have named, typed parameters, no `goto`, and the same calls as the binary, with none added or removed. The one exception is the privileged status-register and cp15 (MMU / cache) instructions of `engine_memory_set_caching`, `swv_RestoreSectionCaching` and `swv_SetSectionWriteBack`: they have no C equivalent and are written as the instruction helpers declared in `common.h` (`cpsr_read`, `cp15_*`).
-- **Ghidra names.** Names such as `FUN_<address>`, `uVar3` and `param_1` are Ghidra's and have not been reviewed yet.
+- **Classes.** kh.mod: `UIElement` with `TextLine`, `TextBox`, `MenuItem`, `Screen` (and `Hud`), `Hitsphere`, `Enemy` and the rest, with virtual methods in the slot order of its 8 vtables (0x00101650–0x00101743). Its classes have virtual destructors, so these tables are not the binary's layout; no other module calls them.
+- **The engine's object model.** A native object has the class's vtable pointer at +0 (`RootObject`), for classes other code holds a second one at +4 (`RootInterface`), then the reference count. `static_cast<RootInterface *>(object)` is the pointer `ISwerveObject.pNative` holds. The virtual methods keep the slot order of the original tables.
+- **ABI interfaces** (`brew/`) have no virtual destructor, so their slots match what the other module calls.
+- **Types.** Floating point is `float` / `double`, 64-bit integers `long long`: the two-word forms of the binary are the compiler's r0:r1 convention.
+- **Run-time code.** The ARM run-time of the original (soft float, `__rt_sdiv` / `__rt_udiv`, `memcpy` / `memset`, the array construction helpers, signals, thunks) is left to the compiler. Each dropped routine is listed with its address in the `NAMES.md` files; some still appear under [Known code](#known-code) as descriptions of the binary.
+- **Layout.** Every class keeps the binary's object size and field offsets, checked at compile time by `layout_check.cpp`.
+- **Open items.** The renderer's per-vertex slots and the rasteriser's texture-unit state are still accessed by raw offset; the render list has no element struct; the dynamic arrays could be one `Array<T>` template.
 
 ## Dependencies
 
-The code shows it was built against these libraries. Their code is split out of `swv21brew.c` into `zlib/` and `libpng/`, in upstream's files, and linked back as `build/libz.a` and `build/libpng.a` (each directory's README has the address-to-file table and the licence). Their types and prototypes are in `zlib/zlib.h` and `libpng/png.h`, which `swv21brew.h` includes; the Ghidra header scripts (`CreateHeaderTypes.java`, `UpdateHeaderStructs.java`) take a header path, so those files can be given to them:
+The code shows it was built against these libraries. Their code is kept in C in `zlib/` and `libpng/`, in upstream's files, and linked back as `build/libz.a` and `build/libpng.a` (each directory's README has the address-to-file table and the licence). Their types and prototypes are in `zlib/zlib.h` and `libpng/png.h`, which the engine includes:
 
 | Library | Module | Evidence |
 |---|---|---|
-| libpng 1.2.0 | swv21brew.mod (the PNG decoder) | the version string `"1.2.0"` (0x0103FAA4) the engine's loader passes to `png_create_read_struct` (0x0103586C), which compares it with its own `png_libpng_ver` `"1.2.0"` (0x0103FED0) for its "Incompatible libpng version in application and library" check, and every routine of the read path matching libpng 1.2.0's source (`png_read_info`, `png_read_row`, `png_read_end`, the chunk handlers, `png_sig_cmp`, `png_error`, `png_malloc`, `png_combine_row` and the rest). It carries CVE-2004-0597: `png_handle_tRNS` (0x01036838) checks a palette image's tRNS length against the palette only when PLTE came first, so a tRNS chunk longer than 256 bytes before PLTE overruns its 256-byte stack buffer (fixed in libpng 1.2.6); the rewrite keeps this behaviour |
+| libpng 1.2.0 | swv21brew.mod (the PNG decoder) | the version string `"1.2.0"` (0x0103FAA4) the engine's loader passes to `png_create_read_struct` (0x0103586C), which compares it with its own `png_libpng_ver` `"1.2.0"` (0x0103FED0) for its "Incompatible libpng version in application and library" check, and every routine of the read path matching libpng 1.2.0's source (`png_read_info`, `png_read_row`, `png_read_end`, the chunk handlers, `png_sig_cmp`, `png_error`, `png_malloc`, `png_combine_row` and the rest). It carries CVE-2004-0597: `png_handle_tRNS` (0x01036838) checks a palette image's tRNS length against the palette only when PLTE came first, so a tRNS chunk longer than 256 bytes before PLTE overruns its 256-byte stack buffer (fixed in libpng 1.2.6); the code keeps this behaviour |
 | zlib 1.1.4 (libpng 1.2.0 came with 1.1.3) | swv21brew.mod (libpng's inflate and CRCs) | zlib's ZLIB_VERSION `"1.1.4"` (0x0104004c), which `inflateInit2_` checks, and the `"1.1.4"` libpng and the engine pass to `inflateInit_` (0x0103faf0, 0x0103fa60); `huft_build`'s Z_DATA_ERROR on its table-space (MANY) overflow, which 1.1.3 returned as Z_MEM_ERROR; libpng's "zlib version error" / "zlib memory error" messages, `adler32`, and `crc32` in its byte-wise DO1 / DO8 form with the static `crc_table`, which zlib 1.2.0 replaced |
 
 ## Known code
@@ -114,7 +91,7 @@ Some routines are known code, recognised from their structure. Their comments na
 
 ## Building
 
-The C builds into two BREW modules, `build/kh.mod` and `build/swv21brew.mod`, that are **drop-in compatible** with the originals: the same file form (a raw ARM image whose first instruction is `AEEMod_Load(IShell *, AEEHelperFuncs *, IModule **)` and which reads the helper table pointer from the word before its base), loadable at any address, the same BREW interfaces (IModule, IApplet, the class ids 0x01026191 and 0x0102bbfc), the same engine interfaces between the two (ISwerve, ISwerveObject, the engine object vtables kh.mod calls) and the same BREW helper and IShell calls. The originals were compiled with ARM ADS / RVCT, so gcc does not reproduce them byte for byte; the build is checked by running it, not by comparing it.
+The code builds into two BREW modules, `build/kh.mod` and `build/swv21brew.mod`, that are **drop-in compatible** with the originals: the same file form (a raw ARM image whose first instruction is `AEEMod_Load(IShell *, AEEHelperFuncs *, IModule **)` and which reads the helper table pointer from the word before its base), loadable at any address, the same BREW interfaces (IModule, IApplet, the class ids 0x01026191 and 0x0102bbfc), the same engine interfaces between the two (ISwerve, ISwerveObject, the engine object vtables kh.mod calls) and the same BREW helper and IShell calls. The originals were compiled with ARM ADS / RVCT, so gcc does not reproduce them byte for byte; the build is checked by running it, not by comparing it.
 
 ### Toolchain
 
@@ -124,11 +101,10 @@ The GNU ARM Embedded toolchain (`arm-none-eabi-gcc`, 13.x), GNU make and Python 
 sudo apt install gcc-arm-none-eabi make python3     # Ubuntu / Debian
 make                # build/kh.mod and build/swv21brew.mod (and build/libz.a, build/libpng.a they need)
 make libz libpng    # the two libraries alone (zlib/Makefile and libpng/Makefile forward here)
-make check          # the C90 syntax check of every source with the host gcc, no cross compiler needed
+make check          # syntax check of zlib and libpng with the host gcc, no cross compiler needed
 make load-test      # tests/load_test.py on both modules (needs the unicorn Python package)
 make run-test       # tests/run_test.py: the game booted in khvcemu with the built modules, three mixes
-make cpp            # build/cpp/kh.mod and build/cpp/swv21brew.mod from the C++ rewrite in cpp/ (arm-none-eabi-g++; see cpp/README.md)
-make test-cpp       # the per-function harness over the C++ kh.mod, every round (from Windows, see cpp/README.md)
+make test-cpp       # the per-function harness over kh.mod, every round (from Windows)
 make clean
 ```
 
@@ -136,21 +112,19 @@ make clean
 
 ### How the modules are made
 
-- **Flags** (`mk/toolchain.mk`): `-march=armv5te -marm -mfloat-abi=soft -Os -std=c90 -pedantic -ffreestanding -fno-builtin -nostdlib`, every function and object in its own section. swv21brew.mod links `build/libpng.a` and `build/libz.a` (`mk/lib.mk`, the same flags); the only other library is `-lgcc`, for the integer division gcc emits (`__aeabi_idiv`, ...; the originals have the ARM library's `__rt_sdiv` for the same purpose).
+- **Flags** (`mk/toolchain.mk`): `-march=armv5te -marm -mfloat-abi=soft -Os -ffreestanding -fno-builtin -nostdlib`, every function and object in its own section; C++ as `-std=gnu++98 -fno-exceptions -fno-rtti`, the libraries as `-std=c90 -pedantic`. swv21brew.mod links `build/libpng.a` and `build/libz.a`; the only other library is `-lgcc`, for the soft-float, 64-bit and division helpers.
 - **Layout** (`ld/module.ld.in`, filled in for each module's base by `mk/module.mk`): the entry stub first, then the code and the read-only data, nothing else: the sources have no writable file-scope data, like the originals (BREW modules keep their state in the applet). `g_pHelperFuncs` is the word at base − 4.
-- **Position independence.** The originals were built ROPI (read-only position independent, every address relative to the pc), which gcc has no mode for. So the image is linked at the base khvcemu uses (0x00100000, 0x01000000) and **relocates itself**: `ld --emit-relocs` keeps the relocations, `tools/mkmod.py` appends the offsets of every word that holds an absolute address (literal pools, kh.mod's function-pointer tables) to the image as a fix-up table, and the entry stub `rt/entry.S` adds (load address − link address) to each of them the first time the module is entered, then continues into the C `AEEMod_Load` with its arguments untouched. A BREW loader never sees the difference: it copies the file to RAM and jumps to offset 0.
-- **The engine's class vtables** (`rt/swv_vtables.S`, `swv_vtables.h`): the engine's 126 static vtables (0x01001DAC–0x01002893, 566 words) hold each method's offset from the table, and 97 of them are stored into objects by the C with the exact layout the 229 call sites depend on (secondary tables inside the primary ones for the two-slot `Destroy` / `GetType` interface, this-adjusting thunks between the tables, the pure-virtual slots). They are generated from the original module by `tools/gen_swv_vtables.py` as `.word method - TABLE` (an `R_ARM_REL32` the linker resolves, no fix-up needed). Six routines only those tables reach were added to the C from the disassembly: `rt_pvfn` (0x01000128), `swvMesh_CheckedVertexBuffer` (0x010106D0), `swvTexture2D_Nothing` (0x010181E0), `swvM3G_ReadTransform` (0x0101E284), `swvTransformable_TransformChanged` (0x01021E94) and `swvNode_TransformChanged` (0x01021EA8).
-- **Code without a C form**: `rt/insn.S` has the status-register and cp15 helpers of `common.h`; `rt/setjmp.S` has the engine's `swv_setjmp`, `swv_longjmp` and `rt_stack_postlongjmp` (the ARM library's setjmp / longjmp, instruction for instruction from the original), whose C listings stay in `swv21brew.c` for reading under `#ifndef KHVC_ASM_RUNTIME` (the build defines it): a compiler cannot produce a routine that saves and restores its caller's registers.
+- **Position independence.** The originals were built ROPI (read-only position independent, every address relative to the pc), which gcc has no mode for. So the image is linked at the base khvcemu uses (0x00100000, 0x01000000) and **relocates itself**: `ld --emit-relocs` keeps the relocations, `tools/mkmod.py` appends the offsets of every word that holds an absolute address (literal pools, vtables) to the image as a fix-up table, and the entry stub `rt/entry.S` adds (load address − link address) to each of them the first time the module is entered, then continues into `AEEMod_Load` with its arguments untouched. A BREW loader never sees the difference: it copies the file to RAM and jumps to offset 0.
+- **Assembly** (`rt/`): the status-register and cp15 helpers (`insn.S`) and the engine's `swv_setjmp`, `swv_longjmp` and `rt_stack_postlongjmp` (`setjmp.S`, instruction for instruction from the original).
 
 ### Tests
 
-- `tests/load_test.py MODULE LINK_BASE CLASS_ID LOAD_BASE` loads a module at a base other than the one it was linked at, as the OS does (the helper table pointer at base − 4, a stub IShell), and checks that `AEEMod_Load` returns 0 with an IModule whose vtable points into the image, that no word of the image still holds a link-base address apart from the stub's own literal, the class ids and a few constants that look like addresses (they are listed), that `CreateInstance` of the module's class works and that `Release` frees everything through the helper table. The original modules pass the same test (they are ROPI), with the same number of calls out of the module as the rebuilt ones.
-- `tests/run_test.py [--kh MOD] [--swv MOD] [--world]` copies the dump with the chosen modules and boots the game headless in khvcemu (the one this repository sits in, or `--khvcemu DIR`): 11 s of game time must draw the title screen with no CPU fault and the 3D engine loaded, and with `--world` a new game is started and the first level (the training scene) must load and render. `make run-test` runs the three mixes: built kh.mod with the original engine, the original kh.mod with the built engine, both built. khvcemu's speed patches are skipped for a rebuilt engine (it is not the module they were written for), which it logs.
-- `tests/wrap_cpp.py ROUND [N]` runs one of the `tests/wrap_cfg/k*.py` rounds against the C++ kh.mod: the method compiled for the host (WSL `g++ -m32`, every other method stubbed) and the original kh.mod under unicorn must leave the same memory, result and call log on N random cases. See cpp/README.md.
-- Every function changed for the build was re-run in the per-function harness (the C compiled for the host against the original module under unicorn, every callee stubbed), as the rewrites before it.
+- `tests/load_test.py MODULE LINK_BASE CLASS_ID LOAD_BASE` loads a module away from its link address, as the OS does, and checks `AEEMod_Load`, the module's vtables, the fix-ups, `CreateInstance` and `Release`.
+- `tests/run_test.py [--kh MOD] [--swv MOD] [--world] [--dump DIR]` boots the game headless in khvcemu with the chosen modules: the title screen must draw with no CPU fault, and with `--world` the first level must load and render. `orig` means the module in the dump folder, so that folder must hold the original modules. `make run-test` runs the three mixes. khvcemu's speed patches are skipped for a rebuilt engine.
+- `tests/wrap_cpp.py ROUND [N]` runs a `tests/wrap_cfg/k*.py` round: a kh.mod method compiled for the host (WSL `g++ -m32`, everything else stubbed) and the original function under unicorn must leave the same memory, result and call log on N random cases. `KHMOD` names the original kh.mod (default `dumps/mod/11839/kh.mod` of khvcemu). Only kh.mod has this harness; the engine is checked by running it.
 
 ## Status
 
-Many of kh.mod's functions are still Ghidra's output with renamed constants and comments. The rest have been rewritten.
+Both modules build and run: title and first level load with no CPU fault in all three mixes, and the engine's title and first-level frames are pixel-identical to the original engine's. All kh.mod harness rounds report the same results as the binary.
 
-The soft-float routines (single and double precision) have been checked against the original binary under emulation and give the same results on hundreds of thousands of cases each.
+Many of kh.mod's functions still read as Ghidra's output with renamed constants and comments.

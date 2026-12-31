@@ -1,9 +1,9 @@
 /*
  * kh_mod.hpp - kh.mod (applet 0x01026191) as C++: the classes of the game and the applet.
  *
- * Generated from the C listing (kh_mod.c, kh_mod.h, kh_types.h) by the conversion described in README.md.
+ * See README.md for the layout and conventions.
  * Every class keeps the layout of the object in the binary (layout_check.cpp holds the sizes and offsets);
- * the methods' comments are the listing's and name the functions by their C names (NAMES.md maps them).
+ * the methods' comments name the functions by their listing names (NAMES.md maps them).
  */
 #ifndef KH_MOD_HPP
 #define KH_MOD_HPP

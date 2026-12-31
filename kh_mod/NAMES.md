@@ -1,4 +1,4 @@
-# kh.mod: the C listing's functions and their C++ forms
+# kh.mod: the listing's functions and their C++ forms
 
 | C name | C++ | address |
 |---|---|---|

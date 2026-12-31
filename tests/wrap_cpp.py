@@ -1,10 +1,10 @@
-# wrap_cpp.py - the kh_mod harness for the C++ tree: a method of cpp/kh_mod (host g++ -m32, in WSL) against
+# wrap_cpp.py - the kh.mod harness: a method of kh_mod/ (host g++ -m32, in WSL) against
 # the same function of the original kh.mod (unicorn), every callee stubbed on both sides, the same random
 # cases, and the call log, the return value and the memory image compared afterwards.
 #
 # usage: python tests/wrap_cpp.py ROUNDFILE [N]     (Windows python with unicorn; g++ -m32 through WSL)
 #   ROUNDFILE: a round configuration of the C harness (tests/wrap_cfg/k*.py): FUNCS = [(cname, addr, argkinds)]
-#   and the optional keys described below; the C names are mapped to the C++ methods by cpp/kh_mod/names.json.
+#   and the optional keys described below; the C names are mapped to the C++ methods by kh_mod/names.json.
 #   N: cases (3000 by default).  Environment: KHMOD (the original kh.mod, dumps/mod/11839/kh.mod by default),
 #   WSL_DISTRO (Ubuntu-24.04), DUMPEXP (write the expected lines to that file), WL (line width of the report).
 #
@@ -48,16 +48,13 @@ import shutil, time
 HERE0 = os.path.join(KH, 'build', 'wrap', os.path.splitext(os.path.basename(RF))[0] + ('' if ONLY is None else '_%d' % ONLY))
 if os.path.isdir(HERE0): shutil.rmtree(HERE0, ignore_errors=True)
 HERE = os.path.join(HERE0, 'r%d_%d' % (int(time.time()), os.getpid())); os.makedirs(HERE, exist_ok=True)
-c = open(os.path.join(KH, 'kh_mod.c'), encoding='latin-1').read()
-h = open(os.path.join(KH, 'kh_mod.h'), encoding='latin-1').read()
-NAMES = json.load(open(os.path.join(KH, 'cpp', 'kh_mod', 'names.json')))
-HPP = open(os.path.join(KH, 'cpp', 'kh_mod', 'kh_mod.hpp'), encoding='utf-8').read()
-CPPS = {fn: open(os.path.join(KH, 'cpp', 'kh_mod', fn), encoding='utf-8').read()
-        for fn in os.listdir(os.path.join(KH, 'cpp', 'kh_mod')) if fn.endswith('.cpp')}
-# ---- the C side: header prototypes name -> (ret, params, addr), as the C harness
-PROTO = {}
-for m in re.finditer(r'^([A-Za-z_][\w \*]*?)\b(\w+)\(([^;]*?)\);\s*/\* (0x[0-9A-F]{8})', h, re.M):
-    PROTO[m.group(2)] = (m.group(1).strip(), m.group(3), int(m.group(4), 16))
+PROTOS = json.load(open(os.path.join(D, 'kh_protos.json')))   # the functions' C names, signatures and addresses; the vtables
+NAMES = json.load(open(os.path.join(KH, 'kh_mod', 'names.json')))
+HPP = open(os.path.join(KH, 'kh_mod', 'kh_mod.hpp'), encoding='utf-8').read()
+CPPS = {fn: open(os.path.join(KH, 'kh_mod', fn), encoding='utf-8').read()
+        for fn in os.listdir(os.path.join(KH, 'kh_mod')) if fn.endswith('.cpp')}
+# ---- the round configurations' view: C prototypes name -> (ret, params, addr)
+PROTO = {n: tuple(v) for n, v in PROTOS['PROTO'].items()}
 def params(p):
     p = p.strip()
     if p in ('', 'void'): return []
@@ -114,17 +111,14 @@ STUBS = sorted(n for n in PROTO if n not in SELF and n not in UNHOOKED)
 POLY = set(d['cls'] for n, d in DECL.items() if d['kind'] == 'virtual' or (d['kind'] == 'dtor' and NAMES[n]['kind'] == 'vdtor'))
 POLY |= set(cl for cl in CLASSBASE if any(a in POLY for a in ancestors(cl)))
 # the binary's vtable of each class: the store in its constructor
-VTADDR = {}
-for m in re.finditer(r'(?:\*\)|\(int32\))VTABLE_([0-9A-F]{8});', c):
-    fn = re.findall(r'^[A-Za-z_][\w \*]*?\b(\w+)\([^;]*?\)\s*\n\{', c[:m.start()], re.M)
-    if fn and fn[-1] in NAMES and NAMES[fn[-1]]['cls']: VTADDR.setdefault(NAMES[fn[-1]]['cls'], int(m.group(1), 16))
+VTADDR = PROTOS['VTADDR']
 def cpp_body(cname):
-    """the C++ definition of the function with that C banner, from the generated sources"""
+    """the C++ definition of the function with that C banner, from the sources"""
     addr = NAMES[cname]['addr']
     for fn, text in CPPS.items():
         m = re.search(r'^/\* ==== 0x%08X ' % addr, text, re.M)
         if m: return text[m.start():text.index('\n}\n', m.start()) + 3]
-    raise SystemExit('%s: no definition found in cpp/kh_mod' % cname)
+    raise SystemExit('%s: no definition found in kh_mod/' % cname)
 def operand_end(code, k):
     """the end of the unary expression starting at code[k] (casts and prefix operators, a primary, postfixes)"""
     n = len(code)
@@ -722,7 +716,7 @@ def wslpath(p):
     p = p.replace('\\', '/')
     return '/mnt/%s%s' % (p[0].lower(), p[2:]) if len(p) > 1 and p[1] == ':' else p
 DISTRO = os.environ.get('WSL_DISTRO', 'Ubuntu-24.04')
-CXX = 'g++ -m32 -std=gnu++98 -O0 -fno-rtti -fno-exceptions -msse2 -mfpmath=sse -fno-strict-aliasing -fno-builtin -no-pie -fno-pie -g -rdynamic -w -I %s -o t t.cpp' % wslpath(os.path.join(KH, 'cpp'))
+CXX = 'g++ -m32 -std=gnu++98 -O0 -fno-rtti -fno-exceptions -msse2 -mfpmath=sse -fno-strict-aliasing -fno-builtin -no-pie -fno-pie -g -rdynamic -w -I %s -o t t.cpp' % wslpath(KH)
 r = subprocess.run(['wsl', '-d', DISTRO, '--', 'sh', '-c', 'cd %s && %s && ./t' % (wslpath(HERE), CXX)], capture_output=True)
 out = (r.stdout + r.stderr).decode('utf-8', 'replace').replace('\0', '')
 errs = [l for l in out.splitlines() if 'error' in l]

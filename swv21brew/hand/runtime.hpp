@@ -1,5 +1,5 @@
 /*
- * runtime.hpp - hand-written pieces of the engine's C++ tree the listing has no type for (cpp/README.md,
+ * runtime.hpp - hand-written pieces of the engine's C++ tree the listing has no type for (README.md,
  * "Run-time code"). swv21brew.hpp includes it inside namespace swv, after the classes.
  */
 #ifndef SWV_HAND_RUNTIME_HPP

@@ -16,7 +16,7 @@ extern "C" int AEEMod_Load(IShell *pIShell, AEEHelperFuncs *ph, IModule **ppMod)
 }
 
 /* ==== 0x01000500  (file offset 0x00500)  swv_setjmp ================================================== */
-#ifndef KHVC_ASM_RUNTIME   /* the build uses rt/setjmp.S: this listing no compiler can produce */
+#if 0   /* for reading only: the build uses rt/setjmp.S, no compiler can produce this */
 /* setjmp (GUESS: the ARM C library's): stores r8, r9, fp (r11), lr, then r4-r7, then sl (r10), sp into the
    buffer (env[0..9]), and env[10] the r0 left by a `bl` to the next instruction (an absent weak routine,
    so env + 10 itself), and returns 0; swv_longjmp (0x01000524) makes it return again with its value. Used
@@ -37,7 +37,7 @@ int32 swv_setjmp(uint32 *env)
 #endif
 
 /* ==== 0x01000524  (file offset 0x00524)  swv_longjmp ================================================= */
-#ifndef KHVC_ASM_RUNTIME   /* the build uses rt/setjmp.S: this listing no compiler can produce */
+#if 0   /* for reading only: the build uses rt/setjmp.S, no compiler can produce this */
 /* GUESS: name (the routine is certain: longjmp; GUESS: the ARM C library's). Jumps back to the
    swv_setjmp that filled env, which then returns val (1 when val is 0). Evidence (0x01000524 -
    0x0100054c), from the end of env: env[10] is passed to a `bl` to the next instruction (how the ARM

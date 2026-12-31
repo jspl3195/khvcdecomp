@@ -1,6 +1,6 @@
 /* The engine's setjmp / longjmp (the ARM C library's, 0x01000500, 0x01000524, 0x01000C24), instruction for
-   instruction from the original module. swv21brew.c keeps their C listings for reading (swv_setjmp,
-   swv_longjmp, rt_stack_postlongjmp) under #ifndef KHVC_ASM_RUNTIME: a compiler cannot produce them from
+   instruction from the original module. swv21brew/brew_glue.cpp keeps their listings for reading (swv_setjmp,
+   swv_longjmp, rt_stack_postlongjmp) under #if 0: a compiler cannot produce them from
    C, since they save and restore the caller's registers, stack pointer and return address.
 
    The jump buffer is 11 words: r8, r9, fp, lr, r4 - r7, sl, sp, and the address after the setjmp's own

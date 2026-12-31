@@ -1,7 +1,7 @@
 # Rules for one module. Parameters (set before $(eval $(call MODULE,name))):
 #   name_OUT   the .mod file name
 #   name_BASE  the link (and usual load) address
-#   name_SRCS  the C sources (.c) or C++ sources (.cpp)
+#   name_SRCS  the C++ sources (.cpp) or C sources (.c)
 #   name_ASMS  assembly sources in rt/ besides rt/entry.S and rt/insn.S (every module gets those two)
 #   name_LIBS  archives to link (built by their own Makefiles)
 

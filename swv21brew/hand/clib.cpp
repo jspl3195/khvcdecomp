@@ -1,10 +1,10 @@
-/* clib.cpp - the C run-time routines zlib and libpng (C, compiled as in the C tree) call from the engine
+/* clib.cpp - the C run-time routines zlib and libpng (C, compiled as C) call from the engine
    module: the BREW helper table's malloc / free (helper_malloc 0x01039598, helper_free 0x010398D0), the
    memcpy / memset thunks (0x01039DEC, 0x01039DF0, branches to swv_memcpy 0x010000F0 and swv_memset
    0x0100010C), swv_memcmp (0x01000080) and ARM's __rt_udiv / __rt_sdiv (swv_rt_udiv 0x010002C8,
    swv_rt_sdiv 0x010001F4: the quotient in r0, the remainder in r1; a zero divisor returned __rt_div0's
    value in the original, here the quotient 0 and the dividend as remainder). The C++ engine code itself
-   uses operator new / delete, the compiler's memcpy / memset and the / and % operators (cpp/README.md
+   uses operator new / delete, the compiler's memcpy / memset and the / and % operators (README.md
    "Run-time code"). The two-word results are common.h's uint64 / int64 structs (low word first). */
 #include "../../rt/rt.hpp"
 

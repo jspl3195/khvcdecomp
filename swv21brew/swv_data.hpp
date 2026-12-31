@@ -1,5 +1,5 @@
 /*
- * swv_data.hpp - the named constants of the engine (from swv21brew.h). The WORD_HEXADECIMAL_* / INTEGER_* / FLOAT_*
+ * swv_data.hpp - the named constants of the engine. The WORD_HEXADECIMAL_* / INTEGER_* / FLOAT_*
  * names of the listing are written as literals in the C++; the *_LOW_WORD / *_HIGH_WORD pairs are doubles.
  */
 #ifndef SWV_DATA_HPP

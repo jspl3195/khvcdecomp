@@ -4,15 +4,55 @@ NATSZ = 0x800
 def at(k, off=0): return (1, 0x400 + 0x800 * k + off)
 SCR = 0x400 + NOBJ * NATSZ + 0xc00
 def vt(j): return (1, SCR + 0x1000 + 0x400 * j)
-_KH = CFGDIR + '/../../'
-_c = open(_KH + 'kh_mod.c', encoding='latin-1').read()
-_b = _c[_c.index('int32 script_command_run(ScriptCommand *command)'):]
-_b = _b[:_b.index('\n}\n')]
-_h = open(_KH + 'kh_mod.h', encoding='latin-1').read()
-DATAPTR = {}
-for _n in set(re.findall(r'\b((?:STRING|DATA_AT)_\w+)', _b)):
-    _m = re.search(r'\b%s\[\d*\][^/\n]*/\* (0x[0-9A-F]{8})' % _n, _h)
-    DATAPTR[_n] = int(_m.group(1), 16)
+# the addresses of the data script_command_run uses
+DATAPTR = {
+    'DATA_AT_0012710C': 0x0012710C,
+    'DATA_AT_001276CC': 0x001276CC,
+    'DATA_AT_001276EC': 0x001276EC,
+    'DATA_AT_001276F4': 0x001276F4,
+    'DATA_AT_001276FC': 0x001276FC,
+    'STRING_ACTIVATE': 0x00127658,
+    'STRING_ALL_00127714': 0x00127714,
+    'STRING_ALL_00127728': 0x00127728,
+    'STRING_AND_AND': 0x001276D4,
+    'STRING_ATTACK': 0x0012736C,
+    'STRING_BAR_BAR': 0x001276D0,
+    'STRING_BLIZZARD': 0x00127510,
+    'STRING_DOT_M3G_0012770C': 0x0012770C,
+    'STRING_DROP': 0x001273CC,
+    'STRING_ELIXIR': 0x001276C4,
+    'STRING_ENEMY': 0x00127718,
+    'STRING_ENGINE_VER': 0x001276D8,
+    'STRING_EQUALS_001276E8': 0x001276E8,
+    'STRING_EQUALS_001276F0': 0x001276F0,
+    'STRING_EQUALS_001276F8': 0x001276F8,
+    'STRING_EQUALS_EQUALS': 0x001276E4,
+    'STRING_ETHER': 0x001276BC,
+    'STRING_EXP': 0x001276A4,
+    'STRING_FIRE': 0x00127508,
+    'STRING_GRAB': 0x00127664,
+    'STRING_HEALTH': 0x0012768C,
+    'STRING_HIDE': 0x00127730,
+    'STRING_HIPOTION': 0x001276B0,
+    'STRING_LIFT_001273C4': 0x001273C4,
+    'STRING_LOADING_00127738': 0x00127738,
+    'STRING_LOADING_00127740': 0x00127740,
+    'STRING_LOCK': 0x0012766C,
+    'STRING_MAGIC': 0x00127694,
+    'STRING_MAIN_MENU': 0x00127634,
+    'STRING_MUNNY': 0x0012769C,
+    'STRING_OPEN': 0x00127674,
+    'STRING_OPTIONS': 0x0012762C,
+    'STRING_PLACE': 0x00127684,
+    'STRING_POTION': 0x001276A8,
+    'STRING_RESTART_GAME': 0x00127640,
+    'STRING_SAVE': 0x0012761C,
+    'STRING_SHOP': 0x00127624,
+    'STRING_SHOW': 0x00127720,
+    'STRING_TALK': 0x0012767C,
+    'STRING_THUNDER': 0x0012751C,
+    'STRING_UNPAUSE': 0x00127650,
+}
 TYPES = [3, 4, 5, 6, 0xe, 0xf, 0x10, 0x13, 0x14, 0x15, 0x16, 0x17, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x22, 0x23,
          0x24, 0x25, 0x26, 0x27, 0x29, 0x29, 0x29, 0x29, 0x29, 0x2c, 0x2d, 0x2e, 0x2f, 0x30, 0x31, 0x32, 0x33, 0x35, 0x36,
          0x38, 0x39, 0x3a, 0x3b, 0x3c, 0x3d, 0x3e, 0x3f, 0x40, 0x41, 0x42, 0x42, 0x43, 0x44, 0x46, 0x47, 0x48, 0x49, 0x4a,

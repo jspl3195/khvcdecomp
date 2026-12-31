@@ -2,8 +2,7 @@
  * swv21brew.hpp - swv21brew.mod (the Swerve engine, class 0x0102bbfc) as C++: the native object classes, the
  * BREW-facing wrapper functions (namespace api) and the free routines (namespace swv).
  *
- * Generated from the C listing (swv21brew.c, swv21brew.h, swv_types.h, swv_vtables.h) by tools/cpp_convert_swv.py,
- * see README.md. Every class keeps the layout of the object in the binary (layout_check.cpp holds the sizes and
+ * See README.md for the layout and conventions. Every class keeps the layout of the object in the binary (layout_check.cpp holds the sizes and
  * offsets): a native object has the class's own vtable pointer at +0 (RootObject) and, for the classes other code
  * holds through ISwerveObject.pNative, a second one at +4 (RootInterface); gcc lays `class X : public RootObject,
  * public RootInterface` out the same way. The methods' comments are the listing's and name the functions by their
@@ -16,8 +15,8 @@
 #include "swv_types.hpp"
 #include "swv_data.hpp"
 extern "C" {
-#include "../../zlib/zlib.h"
-#include "../../libpng/png.h"
+#include "../zlib/zlib.h"
+#include "../libpng/png.h"
 }
 
 namespace swv {

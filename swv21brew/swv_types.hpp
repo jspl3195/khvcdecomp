@@ -1,15 +1,15 @@
 /*
- * swv_types.hpp - the engine's shared types (from swv_types.h): the class ids, object types, error codes, animation
+ * swv_types.hpp - the engine's shared types: the class ids, object types, error codes, animation
  * targets, the ISwerve / ISwerveObject / IGraphics3D vtables the engine fills at run time, the globals.
  */
 #ifndef SWV_TYPES_HPP
 #define SWV_TYPES_HPP
 #include "../rt/rt.hpp"
-#define COMMON_H   /* the C tree's common.h: its types come from brew.hpp (C++ has bool); what zlib / libpng need: */
+#define COMMON_H   /* common.h: its types come from brew.hpp (C++ has bool); what zlib / libpng need: */
 typedef unsigned char byte;
 typedef long long int64; typedef unsigned long long uint64;   /* the run-time division helpers' prototypes */
 extern "C" {
-#include "../../zlib/zlib.h"
+#include "../zlib/zlib.h"
 }
 
 typedef enum SwerveClassId {
