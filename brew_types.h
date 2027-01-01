@@ -69,9 +69,11 @@ typedef enum FloatOperationType {
     FO_ADD = 0, FO_SUB = 1, FO_MUL = 2, FO_DIV = 3
 } FloatOperationType;
 
+/* The game uses only 7 (FillRect with colour 0 after each 3D frame, IPARM_ROP of the HUD icons): it is the
+   transparent copy, which leaves the 3D picture alone. GUESS: that 6 is then the mask. */
 typedef enum AEERasterOpValue {
     AEE_RO_OR = 0, AEE_RO_XOR = 1, AEE_RO_COPY = 2, AEE_RO_NOT = 3, AEE_RO_MERGENOT = 4,
-    AEE_RO_ANDNOT = 5, AEE_RO_TRANSPARENT = 6, AEE_RO_MASK = 7
+    AEE_RO_ANDNOT = 5, AEE_RO_MASK = 6, AEE_RO_TRANSPARENT = 7
 } AEERasterOpValue;
 
 typedef enum AVKType {

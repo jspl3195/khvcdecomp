@@ -44,11 +44,11 @@ AppContext::~AppContext()
 
 /* ==== 0x0010D4DC  (file offset 0x0D4DC)  string_to_float ============================================= */
 /* GUESS: names. The number written in `text` (the narrow text widened, then BREW's wstrtofloat), as a
-   float's bits; 0 when out of memory. `context` (the app's context) is not read. Verified against the
+   float; 0 when out of memory. `context` (the app's context) is not read. Verified against the
    binary under emulation (unicorn, callees stubbed): 1,040 cases, the same. */
 float AppContext::stringToFloat(char *text)
 {
-  uint32 value = 0;
+  float value = 0;
   int32 size;
   AECHAR *wide;
   double number;

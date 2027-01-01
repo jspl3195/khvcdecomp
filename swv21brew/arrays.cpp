@@ -3046,9 +3046,7 @@ AnimationTrackList::~AnimationTrackList()
   for (i = 0; i < count; i++)
     swv_NativeRelease(static_cast<RootInterface *>(((((AnimationTrack * *)items))[i])));
 
-  operator delete(items);
-  if (count == -1)
-    operator delete((void *)capacity);
+  /* the group counts and the tracks' array: ~IntArray and ~AnimationTrackArray, run after this body */
 }
 
 /* ==== 0x0102CC80  (file offset 0x2CC80)  swvSkin_BoneSetAt =========================================== */

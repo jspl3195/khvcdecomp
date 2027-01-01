@@ -214,7 +214,7 @@ int32 Progress::score()
 void Progress::reset()
 {
   health = maximumHealth = FLOAT_5;
-  gaugeFullHealth = FLOAT_5 + 0x700000; /* 9.0f */
+  gaugeFullHealth = 9.0f;
   lowHealth = 2.0f;              /* 2.0f */
   magicPoints = maximumMagicPoints = 5;
   munny = 0;

@@ -597,7 +597,7 @@ void Renderer::copyDepthImage(int32 x, int32 y, int32 width, int32 height, int32
           s = s - wrapU;
         *depth++ = value;
       }
-      depth = (uint16 *)((uint8 *)depth + (stride - width));
+      depth = depth + (stride - width);
     }
     v = v + dv;
     if (v >= wrapV)

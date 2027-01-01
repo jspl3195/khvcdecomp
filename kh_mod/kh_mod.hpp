@@ -292,7 +292,7 @@ struct Hitsphere {
 
     virtual void reset();   /* hitsphere_reset, 0x00114C00 */
     virtual void update(int32 now, int32 elapsed);   /* hitsphere_update, 0x00121C6C */
-    virtual void takeHit(float damage, float x, float y, uint32 z, int32 playerState);   /* hitsphere_take_hit, 0x0010F4D0 */
+    virtual void takeHit(float damage, float x, float y, float z, int32 playerState);   /* hitsphere_take_hit, 0x0010F4D0 */
 
     float planarDistanceSquared(float x1, float y1, float z1, float x2, float y2);   /* planar_distance_squared, 0x0010FFDC */
     void getPlayerPoint(float *point);   /* hitsphere_get_player_point, 0x00113490 */
@@ -361,7 +361,7 @@ struct Enemy {
     virtual void enterMode1();   /* enemy_enter_mode_1, 0x0011F624 */
     virtual void enterMode2();   /* enemy_enter_mode_2, 0x0011F26C */
     virtual void enterMode3();   /* enemy_enter_mode_3, 0x0011F260 */
-    virtual float takeHit(int32 targetNumber, float damage, float x, float y, uint32 z, int32 playerState);   /* enemy_take_hit, 0x0010F2E8 */
+    virtual float takeHit(int32 targetNumber, float damage, float x, float y, float z, int32 playerState);   /* enemy_take_hit, 0x0010F2E8 */
     virtual float getHealth();   /* enemy_get_health, 0x001136C0 */
     virtual int32 isWaiting();   /* enemy_is_waiting, 0x00119AF4 */
 

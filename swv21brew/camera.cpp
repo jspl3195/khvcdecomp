@@ -228,7 +228,7 @@ void Camera::updateProjection()
    tail jump to swv_Throw, whose code Ghidra had pasted here). Evidence: 0x0101fba8 - 0x0101fcb8 (r0 and r1
    kept for swvM3G_ReadNode: Ghidra had dropped them; `addeq r1, r4, #0x94` / `beq 0x0101977c`; `bl
    0x0103f534` (swv_fcmp_b) / `bhi` past the error and `bls` / `blls` to it, `bl 0x0103f59c` (swv_fcmp_c)
-   with the float 180.0 (HIGH_WORD_OF_DOUBLE_5_POINT_629499534_TIMES_TEN_TO_THE_15, 0x43340000) / `bcc`
+   with the float 180.0 (FLOAT_180, 0x43340000) / `bcc`
    past it; `bl 0x0103f064` (swv_fsub) / `bic r0, r0, #0x80000000`; GUESS: an unordered compare sets the
    carry, as __aeabi_cfcmple; swvM3G_ReadFloat32 refuses NaNs anyway). */
 void Camera::read(M3GRecord *stream)
@@ -251,7 +251,7 @@ void Camera::read(M3GRecord *stream)
     else {
       fovy = stream->readFloat32();
       if (((fovy) <= 0) ||
-          !((fovy) < HIGH_WORD_OF_DOUBLE_5_POINT_629499534_TIMES_TEN_TO_THE_15))
+          !((fovy) < FLOAT_180))
         swv::throwError(SWVE_BAD_FILE);
     }
     aspectRatio = stream->readFloat32();

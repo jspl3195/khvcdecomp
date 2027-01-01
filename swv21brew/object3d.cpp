@@ -559,8 +559,8 @@ void Object3D::removeAnimationTrack(const AnimationTrack *track)
     count = tracks->count;
     items = (AnimationTrack **)tracks->items;
     for (i = 0; i < count; i++) {
-      if (*(const int32 *)(items[i] + 0x24) != property) {
-        property = *(const int32 *)(items[i] + 0x24);
+      if (items[i]->targetProperty != property) {
+        property = items[i]->targetProperty;
         group++;
       }
       if (items[i] == track)

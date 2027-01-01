@@ -788,21 +788,7 @@ SkinnedMesh::~SkinnedMesh()
   skinned = field_100;
   if (skinned != NULL)
     swv_NativeRelease(static_cast<RootInterface *>(skinned));
-  delete[] ((Vec3 *)field_104.items);
-  if (field_104.count == -1)
-    delete[] ((Vec3 *)field_104.capacity);
-  operator delete(field_e0.items);
-  if (field_e0.count == -1)
-    operator delete((void *)field_e0.capacity);
-  delete[] ((Vec3 *)field_d0.items);
-  if (field_d0.count == -1)
-    delete[] ((Vec3 *)field_d0.capacity);
-  operator delete(field_c0.items);
-  if (field_c0.count == -1)
-    operator delete((void *)field_c0.capacity);
-  delete[] ((Vec3 *)field_b0.items);
-  if (field_b0.count == -1)
-    delete[] ((Vec3 *)field_b0.capacity);
+  /* field_104, field_e0, field_d0, field_c0 and field_b0: the arrays' own destructors, run after this body */
 }
 
 /* ==== 0x01038794  (file offset 0x38794)  swvSkinnedMesh_AddTransform ================================= */

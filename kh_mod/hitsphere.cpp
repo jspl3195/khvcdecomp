@@ -49,7 +49,7 @@ Hitsphere::~Hitsphere()
    noBallsOnMagic / noBallsOnHit) items drop along the boss's heading + 180.0 (item_drops_spawn, from its
    target's position, with its drop settings). Verified against the binary under emulation (unicorn,
    callees stubbed): 3,000 cases, the same. */
-void Hitsphere::takeHit(float damage, float x, float y, uint32 z, int32 playerState)
+void Hitsphere::takeHit(float damage, float x, float y, float z, int32 playerState)
 {
   float position[3];
   float distance;

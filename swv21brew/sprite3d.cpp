@@ -337,8 +337,8 @@ void Sprite3D::pick(PickState *state)
         state->intersection->textureS[0] = ((float)s * 1.5258789e-05f);
         state->intersection->textureT[0] = ((float)t * 1.5258789e-05f);
         for (i = 1; i < 2; i++) {
-          *(uint32 *)(state->intersection->textureS + i * 4) = 0;
-          *(uint32 *)(state->intersection->textureT + i * 4) = 0;
+          state->intersection->textureS[i] = 0;
+          state->intersection->textureT[i] = 0;
         }
         normal[0] = 0;
         normal[1] = 0;

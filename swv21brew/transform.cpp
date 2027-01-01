@@ -192,7 +192,7 @@ int32 Transform::setMatrix(int32 length, const float *matrix)
    r0, #1` / `blhi`, `movne r1, #0x3f800000`, `cmp sl, #2` / `movle r0, #0`, the three `bl 0x0100e490` /
    `bl 0x0103f500`, `stm sp, {r2, r6}` / `bl 0x0101471c`, `add r6, r6, #0x10`). Verified against the binary
    under emulation (see swvTransform_TransformVectorValue). */
-void Transform::transformArray(VertexArray *vertexArray, int32 outLength, Matrix4 *out, int32 w)
+void Transform::transformArray(VertexArray *vertexArray, int32 outLength, float *out, int32 w)
 {
   int32 count = vertexArray->vertexCount;
   int32 components = vertexArray->componentsPerVertex;
@@ -226,7 +226,7 @@ void Transform::transformArray(VertexArray *vertexArray, int32 outLength, Matrix
    Transform slots and the five other natives against the binary under emulation (unicorn, every callee
    stubbed but swv_fcmp_a, error frames entered and failed): 12,000 cases, every call, its arguments, the
    stores and the result the same, 0 mismatches. */
-void Transform::transformVector(int32 length, Matrix4 *vectors)
+void Transform::transformVector(int32 length, float *vectors)
 {
   int32 count;
   float x;
@@ -237,10 +237,10 @@ void Transform::transformVector(int32 length, Matrix4 *vectors)
   if ((length & 3) != 0)
     swv::throwError(SWVE_ILLEGAL_ARGUMENT);
   for (count = length / 4; count > 0; count--) {
-    w = swv::checkFloat(vectors->m[3]);
-    z = swv::checkFloat(vectors->m[2]);
-    y = swv::checkFloat(vectors->m[1]);
-    x = swv::checkFloat(vectors->m[0]);
+    w = swv::checkFloat(vectors[3]);
+    z = swv::checkFloat(vectors[2]);
+    y = swv::checkFloat(vectors[1]);
+    x = swv::checkFloat(vectors[0]);
     swv::matrix4TransformVector4(&matrix, x, y, z, w, vectors);
     vectors += 4;
   }
@@ -677,7 +677,7 @@ int32 api::Transform_Set(ISwerveObject *po, ISwerveObject *pSource)
    (`ldr r7, [sp, #0xb0]` W, `subne r8, r0, #4`, `ldrne r0, [r6, #4]` / `subne r6, r0, #4`, the two `bleq
    0x0102f7e0`, `movs r3, r7` / `movne r3, #1` / `str r3, [sp]`, `bl 0x01025a50`). Verified against the
    binary under emulation (see swvTransform_TransformVectorValue). */
-int32 api::Transform_TransformArray(ISwerveObject *po, ISwerveObject *pIn, int32 outLength, Matrix4 *out, int32 w)
+int32 api::Transform_TransformArray(ISwerveObject *po, ISwerveObject *pIn, int32 outLength, float *out, int32 w)
 {
   int32 result = 0;
   int32 error;
@@ -710,7 +710,7 @@ int32 api::Transform_TransformArray(ISwerveObject *po, ISwerveObject *pIn, int32
    vectors). Returns 0, or on an error its result code (swv_ErrorToResult). Evidence: 0x0103be9c -
    0x0103bf14 (`ldr r0, [r6, #4]` / `subne`, `cmp r4, #0` / `bleq 0x0102f7e0`, `bl 0x01025b30`). Verified
    against the binary under emulation (see swvTransform_TransformVectorValue). */
-int32 api::Transform_TransformVector(ISwerveObject *po, int32 length, Matrix4 *vectors)
+int32 api::Transform_TransformVector(ISwerveObject *po, int32 length, float *vectors)
 {
   int32 result = 0;
   int32 error;

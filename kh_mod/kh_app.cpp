@@ -263,7 +263,7 @@ void KHApp::tick(KHApp *app)
     if (top != (Screen *)0x0 && top->kind == SCREEN_HUD && app->hud->cinematic == 1)
       app->hud->clear();
     app->pSwerveTarget->Render(app->pObj6c);
-    app->pScreenDIB->FillRect(&app->rcView, 0, 7);
+    app->pScreenDIB->FillRect(&app->rcView, 0, AEE_RO_TRANSPARENT);
   }
   if (top != (Screen *)0x0)
     top->render();

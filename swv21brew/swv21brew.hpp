@@ -536,8 +536,8 @@ public:
     void setIdentity();   /* swvTransform_SetIdentityValue, 0x01021AB4 */
     int32 set(const uint8 *source);   /* swvTransform_SetValue, 0x01023F30 */
     int32 setMatrix(int32 length, const float *matrix);   /* swvTransform_SetMatrixValue, 0x01023F50 */
-    void transformArray(VertexArray *vertexArray, int32 outLength, Matrix4 *out, int32 w);   /* swvTransform_TransformArrayValue, 0x01025A50 */
-    void transformVector(int32 length, Matrix4 *vectors);   /* swvTransform_TransformVectorValue, 0x01025B30 */
+    void transformArray(VertexArray *vertexArray, int32 outLength, float *out, int32 w);   /* swvTransform_TransformArrayValue, 0x01025A50 */
+    void transformVector(int32 length, float *vectors);   /* swvTransform_TransformVectorValue, 0x01025B30 */
     int32 transpose();   /* swvTransform_TransposeValue, 0x01025E20 */
     int32 isInvertible() const;   /* swvTransform_IsInvertible, 0x0102DA44 */
     static Transform *create();   /* swvTransform_New, 0x0100E6DC */
@@ -2442,7 +2442,7 @@ int32 isPowerOfTwo(int32 value);   /* swv_IsPowerOfTwo, 0x01013AF8 */
 int32 checkNotNull(int32 pointer);   /* swv_CheckNotNull, 0x01013BB4 */
 void quaternionLog(float *quaternion);   /* swv_QuaternionLog, 0x010145C8 */
 float vec3Length(const Vec3 *vector);   /* swv_Vec3Length, 0x010146C8 */
-void matrix4TransformVector4(const Matrix4 *matrix, float x, float y, float z, float w, Matrix4 *result);   /* swv_Matrix4TransformVector4, 0x0101471C */
+void matrix4TransformVector4(const Matrix4 *matrix, float x, float y, float z, float w, float *result);   /* swv_Matrix4TransformVector4, 0x0101471C */
 void quaternionToMatrix(const float *quaternion, Matrix4 *matrix);   /* swv_QuaternionToMatrix, 0x010148C8 */
 void matrix4MultiplyAffine(Matrix4 *result, const Matrix4 *left, const Matrix4 *right, int32 withoutTranslation);   /* swv_Matrix4MultiplyAffine, 0x01014B3C */
 void matrix4MultiplyByAffine(Matrix4 *result, const Matrix4 *left, const Matrix4 *right);   /* swv_Matrix4MultiplyByAffine, 0x01014D10 */
@@ -2812,8 +2812,8 @@ namespace api {
     void Transform_SetIdentity(ISwerveObject *po);   /* swvTransform_SetIdentity, 0x0103BCD8 */
     int32 Transform_SetMatrix(ISwerveObject *po, int32 length, const Matrix4 *matrix);   /* swvTransform_SetMatrix, 0x0103BCE8 */
     int32 Transform_Set(ISwerveObject *po, ISwerveObject *pSource);   /* swvTransform_Set, 0x0103BD64 */
-    int32 Transform_TransformArray(ISwerveObject *po, ISwerveObject *pIn, int32 outLength, Matrix4 *out, int32 w);   /* swvTransform_TransformArray, 0x0103BDE8 */
-    int32 Transform_TransformVector(ISwerveObject *po, int32 length, Matrix4 *vectors);   /* swvTransform_TransformVector, 0x0103BE9C */
+    int32 Transform_TransformArray(ISwerveObject *po, ISwerveObject *pIn, int32 outLength, float *out, int32 w);   /* swvTransform_TransformArray, 0x0103BDE8 */
+    int32 Transform_TransformVector(ISwerveObject *po, int32 length, float *vectors);   /* swvTransform_TransformVector, 0x0103BE9C */
     int32 Transform_Transpose(ISwerveObject *po);   /* swvTransform_Transpose, 0x0103BF18 */
     int32 Transformable_GetCompositeTransform(ISwerveObject *po, ISwerveObject *pTransform);   /* swvTransformable_GetCompositeTransform, 0x0103BF28 */
     void Transformable_GetOrientation(ISwerveObject *po, float *angleAxis);   /* swvTransformable_GetOrientation, 0x0103BFAC */

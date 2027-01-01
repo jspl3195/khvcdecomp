@@ -455,8 +455,8 @@ void Mesh::pick(PickState *state)
                   swv::vec3Add((Vec3 *)point, (const Vec3 *)partial, (const Vec3 *)scaled);
                   value = (((w[0] - w[2]) * weight0) + w[2]);
                   value = (((w[1] - w[2]) * weight1) + value);
-                  *(float *)(state->intersection->textureS + unit * 4) = (point[0] / value);
-                  *(float *)(state->intersection->textureT + unit * 4) = (point[1] / value);
+                  state->intersection->textureS[unit] = (point[0] / value);
+                  state->intersection->textureT[unit] = (point[1] / value);
                 }
               }
               normalArray = (VertexArray *)(*(uint8 **)(buffer + 0x28));

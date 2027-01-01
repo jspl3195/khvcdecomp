@@ -55,10 +55,7 @@ void PickState::create()
    other five, the same. */
 PickState::~PickState()
 {
-  segment.~RaySegment();
-  delete[] ((RaySegment *)segments.segments.items);
-  if (segments.segments.count == -1)
-    delete[] ((RaySegment *)segments.segments.capacity);
+  /* the segment and the stack's array: their own destructors, run after this body */
 }
 
 /* ==== 0x010126D0  (file offset 0x126D0)  swvPickState_Construct ========================================= */

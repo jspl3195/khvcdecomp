@@ -47,7 +47,7 @@ VertexBuffer *VertexBuffer::copyFrom(VertexBuffer *source)
     object = (VertexArray *)(((uint8 **)(source->texCoords))[unit]);
     kept = static_cast<VertexArray *>(swv::assignReference(old, object));
     texCoords[unit] = kept;
-    swv::vec3Copy((Vec3 *)(&textureCoordinatesBias[0] + unit * 3), (const Vec3 *)(&source->textureCoordinatesBias[0] + unit * 3));
+    swv::vec3Copy(&textureCoordinatesBias[unit], &source->textureCoordinatesBias[unit]);
     ((uint32 *)((uint8 *)this + 0x70))[unit] = ((const uint32 *)((uint8 *)source + 0x70))[unit];
   }
   swv::vec3Copy((Vec3 *)(&positionsBias), (const Vec3 *)(&source->positionsBias));

@@ -359,7 +359,7 @@ int32 Enemy::dyingStep(int32 now)
    for type 2), the last two stores swapped. Returns the health (a float's bits) on every path; Ghidra's
    64-bit return was a leftover r1. Verified against the binary under emulation (unicorn, callees stubbed):
    3,000 cases, the same. */
-float Enemy::takeHit(int32 targetNumber, float damage, float x, float y, uint32 z, int32 playerState)
+float Enemy::takeHit(int32 targetNumber, float damage, float x, float y, float z, int32 playerState)
 {
   float distance;
 
@@ -440,9 +440,9 @@ int32 Enemy::fitWalk()
   float y;
 
   while ((((halfX > FLOAT_0_POINT_1)) ||
-          ((halfX < (FLOAT_0_POINT_1 + 0x80000000)))) &&
+          ((halfX < (-FLOAT_0_POINT_1)))) &&
          (((halfY > FLOAT_0_POINT_1)) ||
-          ((halfY < (FLOAT_0_POINT_1 + 0x80000000))))) {
+          ((halfY < (-FLOAT_0_POINT_1))))) {
     halfX = (halfX * 0.5f);
     halfY = (halfY * 0.5f);
     y = (walkStart[1] + walk[1]);
@@ -1282,8 +1282,7 @@ void Enemy::hopAway(Enemy *enemy, int32 now)
       value = enemy->planarDistanceSquared2(enemy->hopStart[0], enemy->hopStart[1], enemy->hopStart[2], enemy->hopSpots[i][0], enemy->hopSpots[i][1]);
       if (((value > FLOAT_0_POINT_1))) {
         value = enemy->app->context->directionTo(enemy->hopStart[0], enemy->hopStart[1], enemy->hopSpots[i][0], enemy->hopSpots[i][1]);
-        value = (uint32)(int32)((value - playerDirection) + FLOAT_360);
-        value = (float)((int32)(((int32)value) % 360));   /* the remainder, % 360 */
+        value = (float)((int32)((value - playerDirection) + FLOAT_360) % 360);
         if (((value > FLOAT_180)))
           value = (FLOAT_360 - value);
         if (((value > best))) {

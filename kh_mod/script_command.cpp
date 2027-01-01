@@ -55,6 +55,7 @@ int32 ScriptCommand::run()
   int32 i;
   int32 negate;
   int32 value;
+  float ground;
   int32 index;
   int32 found;
   int32 textId;
@@ -221,7 +222,7 @@ int32 ScriptCommand::run()
       app->progress->spells[2] = number[0] != 0;
     break;
   case 0xe:   /* fade */
-    ((Game *)game)->fade((uint32)this->value[0], (uint32)this->value[1], (uint32)number[0], number[1]);
+    ((Game *)game)->fade(this->value[0], this->value[1], (uint32)number[0], number[1]);
     break;
   case 0xf:   /* fireProjectile: from the object, at the target or at an offset from the object */
     if (this->object == (LevelObject *)0x0)
@@ -313,9 +314,9 @@ int32 ScriptCommand::run()
       break;
     }
     if (flag[0] != 0) {
-      value = ((Game *)app->pGame)->getSurfaceHeight(position[0], position[1], FLOAT_1000, FLOAT_MINUS_1, (int32 *)&found, 1, 0, 1);
+      ground = ((Game *)app->pGame)->getSurfaceHeight(position[0], position[1], FLOAT_1000, FLOAT_MINUS_1, (int32 *)&found, 1, 0, 1);
       if (found != 0)
-        position[2] = value;
+        position[2] = ground;
     }
     moveObject = 1;
     break;
@@ -624,9 +625,9 @@ int32 ScriptCommand::run()
     if (number[0] == 0)
       position[2] = vector[2];
     else if (number[0] == -1) {
-      value = ((Game *)app->pGame)->getSurfaceHeight(position[0], position[1], FLOAT_1000, FLOAT_MINUS_1, (int32 *)&found, 1, 0, 1);
+      ground = ((Game *)app->pGame)->getSurfaceHeight(position[0], position[1], FLOAT_1000, FLOAT_MINUS_1, (int32 *)&found, 1, 0, 1);
       if (found != 0)
-        position[2] = value;
+        position[2] = ground;
     }
     moveObject = 1;
     break;

@@ -74,8 +74,8 @@ void ClipVertex::interpolateClipVertex(const uint8 *from, const uint8 *to, int32
     ((int32 *)this)[i] += (int32)(product >> 16);
   }
   for (i = 0x20; i < 0x22; i++) {
-    product = (int64)(int32)(t) * (int32)((int32)to[i] - (int32)from[i]);
-    ((uint32 *)this)[i] = (uint8)(((uint32)product >> 16 | (uint32)(uint32)(product >> 32) << 16) + ((uint32 *)this)[i]);
+    product = (int64)t * ((int32)to[i] - (int32)from[i]);
+    ((uint8 *)this)[i] = (uint8)((int32)(product >> 16) + ((uint8 *)this)[i]);
   }
 }
 

@@ -445,7 +445,7 @@ float vec3Length(const Vec3 *vector)
    Evidence: 0x0101471c - 0x010148dc (`ldr r5, [sp, #0x40]` w and `ldr r1, [sp, #0x44]` result, four rows
    of `ldr r0, [r4, #...]` / `bl 0x0103f604` and `bl 0x0103eee8`, `str r0, [r1], #4`). Verified against the
    binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
-void matrix4TransformVector4(const Matrix4 *matrix, float x, float y, float z, float w, Matrix4 *result)
+void matrix4TransformVector4(const Matrix4 *matrix, float x, float y, float z, float w, float *result)
 {
   float sum;
   int32 i;
@@ -455,7 +455,7 @@ void matrix4TransformVector4(const Matrix4 *matrix, float x, float y, float z, f
     sum = ((matrix->m[4 + i] * y) + sum);
     sum = ((matrix->m[8 + i] * z) + sum);
     sum = ((matrix->m[12 + i] * w) + sum);
-    result->m[i] = sum;
+    result[i] = sum;
   }
 }
 

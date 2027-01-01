@@ -372,7 +372,7 @@ void Hud::setCinematic(int32 cinematic)
    hud_draw), its blink clock started, no key pressed yet, the target's low-health threshold from the
    progress, the MP and the player's gauge shown, the target's hidden, its five text slots empty (their
    scroll speeds are not cleared: BREW's MALLOC zeroes them), the two gauge icons "kh.bar" 5001 and 5002
-   (IShell LoadResObject; IImage SetParm 3, 7: GUESS: IPARM_ROP, AEE_RO_TRANSPARENT), its hidden "loading"
+   (IShell LoadResObject; IImage SetParm 3, 7: IPARM_ROP (GUESS), AEE_RO_TRANSPARENT), its hidden "loading"
    text in the middle (text_line_create, child 900; not checked) and the full view (hud_set_cinematic 0).
    Made for each level by game_create (KHApp.hud). Verified against the binary under emulation (unicorn,
    callees stubbed): 3,000 cases, the same. */
@@ -398,9 +398,9 @@ Hud::Hud(ScreenStack *stack) : Screen(stack,0)   /* 0xe4 bytes */
   playerIcon = (IImage *)stack->app->a.m_pIShell->LoadResObject(STRING_KH_DOT_BAR_00127A98, (uint16)INTEGER_5001, 0);
   targetIcon = (IImage *)stack->app->a.m_pIShell->LoadResObject(STRING_KH_DOT_BAR_00127A98, (uint16)INTEGER_5002, 0);
   if (playerIcon != (IImage *)0x0)
-    playerIcon->SetParm(3, 7, 0);
+    playerIcon->SetParm(3, AEE_RO_TRANSPARENT, 0);
   if (targetIcon != (IImage *)0x0)
-    targetIcon->SetParm(3, 7, 0);
+    targetIcon->SetParm(3, AEE_RO_TRANSPARENT, 0);
   loadingText = (UIElement *)new TextLine(rect->dx / 2, rect->dy / 2, 0, 0, (int32 *)app->screens, (int32)TEXT_LOADING, 9);
   addChild(loadingText, 900);
   loadingText->visible = 0;
