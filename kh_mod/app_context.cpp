@@ -142,27 +142,34 @@ int32 AppContext::stringRemovePrefix(const char *prefix, char *text, char *out)
 /* ==== 0x0010FAA8  (file offset 0x0FAA8)  files_remove_by_prefix ====================================== */
 /* GUESS: names. Removes every file of the module's folder whose name starts with `prefix` (case-
    insensitive, strnicmp over strlen(prefix)): an IFileMgr from the app's IShell, files only enumerated
-   from the root (""), each match removed (IFileMgr Remove) while the enumeration goes on (GAME_BUGS.md).
-   Returns CreateInstance's error, else EnumInit's result (0 on success). Its only caller, the menus' event
-   9 (screen_stack_on_web_event), removes the downloaded worlds ("island", "wonderland", "agrabah",
-   "castle"). Verified against the binary under emulation (unicorn, callees stubbed): 6,000 cases, the
-   same. */
+   from the root (""), each match removed (IFileMgr Remove). Returns CreateInstance's error, else the last EnumInit's
+   result (0 on success). Its only caller, the menus' event 9 (screen_stack_on_web_event), removes the
+   downloaded worlds ("island", "wonderland", "agrabah", "castle").
+   FIXED (GAME_BUGS.md, "The world files are removed while they are enumerated"): the binary removed each
+   match inside one enumeration, which BREW does not define. Here the enumeration is started again after
+   each removal, until a pass removes nothing (a file that cannot be removed is passed over). Differs from the
+   binary since. */
 int32 AppContext::filesRemoveByPrefix(const char *prefix)
 {
   int32 result;
   IFileMgr *fileMgr;            /* sp+0x50 */
   FileInfo info;                /* sp+0x04 */
   IShell *shell = app->a.m_pIShell;
+  int32 removed;                /* whether the pass removed a file: then the folder is listed again */
 
   result = shell->CreateInstance(AEECLSID_FILEMGR_VALUE, (void **)&fileMgr);
   if (result == 0) {
-    result = fileMgr->EnumInit(STRING_EMPTY_00127F78, 0);
-    if (result == 0) {
-      while (fileMgr->EnumNext(&info) != 0) {
-        if ((*g_pHelperFuncs->strnicmp)(info.szName, prefix, (*g_pHelperFuncs->strlen)(prefix)) == 0)
-          fileMgr->Remove(info.szName);
+    do {
+      removed = 0;
+      result = fileMgr->EnumInit(STRING_EMPTY_00127F78, 0);
+      if (result == 0) {
+        while (removed == 0 && fileMgr->EnumNext(&info) != 0) {
+          if ((*g_pHelperFuncs->strnicmp)(info.szName, prefix, (*g_pHelperFuncs->strlen)(prefix)) == 0 &&
+              fileMgr->Remove(info.szName) == 0)
+            removed = 1;
+        }
       }
-    }
+    } while (removed != 0);
     fileMgr->Release();
   }
   return result;
@@ -171,12 +178,12 @@ int32 AppContext::filesRemoveByPrefix(const char *prefix)
 /* ==== 0x00110084  (file offset 0x10084)  string_split ================================================ */
 /* GUESS: names. Splits `text` at each `separator` character (its first; a longer separator is also
    skipped): returns the number of parts, and with maxParts > 0 stores each part as a new string in parts[0
-   ...]. Called first with no array to count the parts, then with an array that many long. It stores part n
-   while n <= maxParts, one more than the array has room for, so a text with more parts than maxParts
-   writes past the array (research_notes/decomp/GAME_BUGS.md); its callers pass the count they got, except
-   script_sequence_create, which splits each line at ":" into 2. `context` (the app's context) is not read.
-   Written from its disassembly (0x00110084 - 0x0011017c). Verified against the binary under emulation
-   (unicorn, callees stubbed): 1,045 cases, the same. */
+   ...]. Called first with no array to count the parts, then with an array that many long; its callers pass
+   the count they got, except script_sequence_create, which splits each line at ":" into 2. `context` (the
+   app's context) is not read. Written from its disassembly (0x00110084 - 0x0011017c).
+   FIXED (GAME_BUGS.md, "The string splitter can write one part past its array"): the binary stored part n
+   while n <= maxParts, one more than the array has room for. Here it stores while n < maxParts; a part
+   whose allocation fails is left 0. Differs from the binary since (only for more parts than maxParts). */
 int32 AppContext::stringSplit(char *text, char *separator, char **parts, int32 maxParts)
 {
   int32 length;
@@ -193,10 +200,12 @@ int32 AppContext::stringSplit(char *text, char *separator, char **parts, int32 m
   for (;;) {
     if ((*g_pHelperFuncs->strncmp)(text + i, separator, 1) == 0 || i == length) {
       size = i - start + 1;
-      if (count <= maxParts && maxParts > 0) {
+      if (count < maxParts) {
         parts[count] = (char *)operator new[](size);
-        (*g_pHelperFuncs->strncpy)(parts[count], text + start, size - 1);
-        parts[count][size - 1] = 0;
+        if (parts[count] != (char *)0x0) {
+          (*g_pHelperFuncs->strncpy)(parts[count], text + start, size - 1);
+          parts[count][size - 1] = 0;
+        }
       }
       count++;
       next = i + (int32)(*g_pHelperFuncs->strlen)(separator);
@@ -813,13 +822,15 @@ void AppContext::runObjectScript(uint32 objectName, int32 parameter)
    the label of the key bound to that control (Progress.controls[0..6]: "0".."9", "*" or "#" for
    AVK_0..AVK_9, AVK_STAR and AVK_POUND), and "#VER" (code -1, KEY_NAME_CODES) the string resource 8 of no
    file (IShell LoadResString with NULL): BREW then reads the applet's MIF, whose string 8 is the version,
-   "1.1.1" (11839.mif). Another key code copies no label, so the previous one (or the uninitialised buffer,
-   the first time) is used (GAME_BUGS.md). Each match rebuilds the text: the part before it (strncpy, which
-   writes no terminator: BREW's MALLOC zeroes the block), the label and the rest, then frees the old text
-   and copies the new one into a second allocation of the same size; none is checked. Used for the help
-   screens (screen_stack_handle_event, 0xe / 0xf) and the script's addUIInfo / addUIText. The binary picks the label by
-   a binary search over the key codes (0x0011eec4 - 0x0011ef74). Verified against the binary under
-   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+   "1.1.1" (11839.mif). Each match rebuilds the text: the part before it (strncpy, which writes no
+   terminator: BREW's MALLOC zeroes the block), the label and the rest, then frees the old text and copies
+   the new one into a second allocation of the same size. Used for the help screens
+   (screen_stack_handle_event, 0xe / 0xf) and the script's addUIInfo / addUIText. The binary picks the
+   label by a binary search over the key codes (0x0011eec4 - 0x0011ef74).
+   FIXED (GAME_BUGS.md, "A key with no label shows the previous one"): in the binary another key code
+   copied no label, so the previous one (or the uninitialised buffer) was used, and no allocation was
+   checked. Here another key code gives an empty label; a failed first allocation leaves the text as it is,
+   a failed second one keeps the first block as the text. Differs from the binary since. */
 void AppContext::textExpandKeyNames(char **text)
 {
   char tags[8][8];                /* sp+0xa4 */
@@ -893,17 +904,26 @@ void AppContext::textExpandKeyNames(char **text)
         (*g_pHelperFuncs->wstrtostr)(wide, narrow, 0x20);
         (*g_pHelperFuncs->strcpy)(label, narrow);
         break;
+      default:                                    /* a control with no key, or a key with no label */
+        label[0] = 0;
+        break;
       }
       foundLength = (*g_pHelperFuncs->strlen)(found);
       prefixLength = (*g_pHelperFuncs->strlen)(*text) - foundLength;
       tagLength = (*g_pHelperFuncs->strlen)(tag);
       size = (int32)(prefixLength + foundLength - tagLength + (*g_pHelperFuncs->strlen)(label) + 1);
       expanded = (char *)(*g_pHelperFuncs->malloc)(size);
+      if (expanded == (char *)0x0)
+        return;
       (*g_pHelperFuncs->strncpy)(expanded, *text, prefixLength);
       (*g_pHelperFuncs->strcat)(expanded, label);
       (*g_pHelperFuncs->strcat)(expanded, found + tagLength);
       (*g_pHelperFuncs->free)(*text);
       *text = (char *)(*g_pHelperFuncs->malloc)(size);
+      if (*text == (char *)0x0) {
+        *text = expanded;
+        return;
+      }
       (*g_pHelperFuncs->strcpy)(*text, expanded);
       (*g_pHelperFuncs->free)(expanded);
     }
@@ -1007,10 +1027,11 @@ void AppContext::stopMusic()
 
 /* ==== 0x001204F0  (file offset 0x204F0)  string_replace ============================================== */
 /* GUESS: name. Replaces the heap string in *slot by a copy of `text` (the old one freed first) and returns
-   the copy (r0 is strcpy's result). The terminator is written again after the strcpy, as the binary does;
-   the malloc is not checked (research_notes/decomp/GAME_BUGS.md). `context` (the app's, at every call) is
-   not read. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same.
-   */
+   the copy (r0 is strcpy's result). The terminator is written again after the strcpy, as the binary does.
+   `context` (the app's, at every call) is not read.
+   FIXED (GAME_BUGS.md, "The string setter does not check its allocation"): the binary copied into the
+   block without testing it. Here a failed allocation leaves *slot 0 and returns 0. Differs from the binary
+   since (only when out of memory). */
 char *AppContext::stringReplace(const char *text, char **slot)
 {
   uint32 length;
@@ -1024,6 +1045,8 @@ char *AppContext::stringReplace(const char *text, char **slot)
   }
   length = (*g_pHelperFuncs->strlen)(text);
   *slot = (char *)(*g_pHelperFuncs->malloc)(length + 1);
+  if (*slot == (char *)0x0)
+    return *slot;
   (*g_pHelperFuncs->strcpy)(*slot, text);
   (*slot)[length] = 0;
   return *slot;

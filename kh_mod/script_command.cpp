@@ -235,6 +235,9 @@ int32 ScriptCommand::run()
     }
     else if (target != (LevelObject *)0x0)
       target->getPosition(position);
+    else   /* FIXED (GAME_BUGS.md, "fireProjectile at a missing target uses an unset position"): the binary
+              fired all the same, at whatever the stack held (0x0011112c); here nothing is fired */
+      break;
                     /* the binary also stores 0xff, 0xff, 0xff, 0, 0 and 0 after these arguments */
     ((MotionEntity *)this->object)->beginMoveTo(position[0], position[1], position[2], 0, 0, 0, 0, 0, number[0], FLOAT_MINUS_1, 0xff, 0xff, 0xff, 0, 0, (LevelObject *)0x0);
     break;
@@ -813,8 +816,9 @@ int32 ScriptCommand::run()
       left = 1;
     else if ((variable = app->progress->findVariable(words[0])) != 0)
       left = *variable;
-    else   /* words[2], not words[0]: research_notes/decomp/GAME_BUGS.md */
-      left = (int32)(((AppContext *)context)->stringToFloat(words[2]));
+    else   /* FIXED (GAME_BUGS.md, "ifVar reads its left number from the wrong word"): the binary parsed
+              words[2], the right side's word (0x001113d8) */
+      left = (int32)(((AppContext *)context)->stringToFloat(words[0]));
     if ((variable = app->progress->findVariable(words[2])) != 0)
       right = *variable;
     else
@@ -1053,9 +1057,9 @@ void ScriptCommand::parse(int32 owner, char *text)
       if ((*g_pHelperFuncs->strcmp)(words[4], one) == 0)
         flag[1] = 1;
       if (count >= 6) {
+        /* FIXED (GAME_BUGS.md, "loadClipart tests its fifth word twice"): the binary had this test twice
+           (the stores at 0x00115928 and 0x00115944); the second one is dropped */
         if ((*g_pHelperFuncs->strcmp)(words[5], one) == 0)
-          flag[2] = 1;
-        if ((*g_pHelperFuncs->strcmp)(words[5], one) == 0)   /* the same test again, as the binary has it */
           flag[2] = 1;
         if (count >= 7 && (*g_pHelperFuncs->strcmp)(words[6], one) == 0)
           flag[3] = 1;
@@ -1362,8 +1366,9 @@ void ScriptCommand::parse(int32 owner, char *text)
   }
   else if ((*g_pHelperFuncs->strcmp)(words[0], STRING_SETSCREENMODE) == 0) {
     type = 0x38;
-                    /* reads words[1] even when the line has no second word, as the binary does */
-    if ((*g_pHelperFuncs->strcmp)(words[1], STRING_CINEMATIC) == 0)
+    /* FIXED (GAME_BUGS.md, "setScreenMode reads a word the line may not have"): the binary read words[1]
+       without testing the count */
+    if (count >= 2 && (*g_pHelperFuncs->strcmp)(words[1], STRING_CINEMATIC) == 0)
       this->number[0] = 1;
     else
       this->number[0] = 0;

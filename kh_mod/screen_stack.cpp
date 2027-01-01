@@ -136,7 +136,8 @@ int32 ScreenStack::handleEvent(int32 event)
       line = new TextLine(x, y, width, 0, (int32 *)this, 0, 0x22);
       wide = (AECHAR *)operator new[](0x40);
       part = integerToWide(numbers[i]);
-      (*g_pHelperFuncs->wstrcat)(wide, part);
+      if (part != (AECHAR *)0x0)
+        (*g_pHelperFuncs->wstrcat)(wide, part);
       (*g_pHelperFuncs->free)(part);
       if (i < 2) {   /* health and MP: " of " their maximum */
         part = getText(TEXT_OF);
@@ -144,7 +145,8 @@ int32 ScreenStack::handleEvent(int32 event)
         (*g_pHelperFuncs->free)(part);
         part = integerToWide(i == 0 ? (int32)app->progress->maximumHealth :
                                                      app->progress->maximumMagicPoints);
-        (*g_pHelperFuncs->wstrcat)(wide, part);
+        if (part != (AECHAR *)0x0)
+          (*g_pHelperFuncs->wstrcat)(wide, part);
         (*g_pHelperFuncs->free)(part);
       }
       line->setText(wide);
@@ -490,13 +492,15 @@ int32 ScreenStack::handleEvent(int32 event)
       line = new TextLine(x, y, width, 0, (int32 *)this, 0, 0x22);
       wide = (AECHAR *)operator new[](0x40);
       part = integerToWide(numbers[i]);
-      (*g_pHelperFuncs->wstrcat)(wide, part);
+      if (part != (AECHAR *)0x0)
+        (*g_pHelperFuncs->wstrcat)(wide, part);
       if (i == 5) {   /* " of " their number */
         first = getText(TEXT_OF);
         (*g_pHelperFuncs->wstrcat)(wide, first);
         (*g_pHelperFuncs->free)(first);
         first = integerToWide(app->progress->collectables);
-        (*g_pHelperFuncs->wstrcat)(wide, first);
+        if (first != (AECHAR *)0x0)
+          (*g_pHelperFuncs->wstrcat)(wide, first);
         (*g_pHelperFuncs->free)(first);
       }
       line->setText(wide);
@@ -810,7 +814,8 @@ int32 ScreenStack::handleEvent(int32 event)
       line = new TextLine(x, y, width, 0, (int32 *)this, 0, 0x22);
       wide = (AECHAR *)operator new[](0x40);
       part = integerToWide(numbers[i]);
-      (*g_pHelperFuncs->wstrcat)(wide, part);
+      if (part != (AECHAR *)0x0)
+        (*g_pHelperFuncs->wstrcat)(wide, part);
       (*g_pHelperFuncs->free)(part);
       line->setText(wide);
       operator delete[](wide);
@@ -823,7 +828,6 @@ int32 ScreenStack::handleEvent(int32 event)
       y = (int32)scale(10, 1) + element->rect->dy + y;
     }
     open((int32 *)screen);
-    app->progress->recordsSave();
     if ((*g_pHelperFuncs->strcmp)(app->pBufc4, STRING_TRAINING_00127D10) != 0) {
       best = 0;
       app->progress->findRecord(app->pBufc4, &best, &second);
@@ -832,6 +836,10 @@ int32 ScreenStack::handleEvent(int32 event)
         handleEvent(0x7c);
       }
     }
+    /* FIXED (GAME_BUGS.md, "A better score for a known level is not saved at once"): the binary saved the
+       records before the new best was stored (0x00102dc4 follows records_save), so a better score for a
+       level that had a record was written only by a later save. Here the save comes after. */
+    app->progress->recordsSave();
     break;
   case 0x76:   /* the summary's Continue: the downloaded level (pBufc8) becomes the level */
     if (app->progress->fileExists(app->pBufc8, 1) == 0)
@@ -903,7 +911,8 @@ int32 ScreenStack::handleEvent(int32 event)
       line = new TextLine(x, y, width, 0, (int32 *)this, 0, 0x22);
       wide = (AECHAR *)operator new[](0x40);
       part = integerToWide(numbers[i]);
-      (*g_pHelperFuncs->wstrcat)(wide, part);
+      if (part != (AECHAR *)0x0)
+        (*g_pHelperFuncs->wstrcat)(wide, part);
       (*g_pHelperFuncs->free)(part);
       line->setText(wide);
       operator delete[](wide);
@@ -1142,10 +1151,11 @@ void ScreenStack::screenAddHeading(UIElement *screen, uint32 color, int32 titleI
 /* GUESS: names. `value` as a decimal wide string, in a block the caller frees: sprintf "%d" into a 16-byte
    narrow buffer, then strtowstr into a block of (strlen + 1) * 2 bytes; the narrow buffer is freed. The
    menu handler screen_stack_handle_event appends the numbers of its pages to their labels with it (wstrcat), or shows
-   one on its own. `owner` (the screen stack the callers pass) is not read. Neither allocation is checked
-   (GAME_BUGS.md). Ghidra's listing gave sprintf two more arguments: r3 holds sprintf's own address at the
-   call (0x00107f00), and the format takes one. Verified against the binary under emulation (unicorn,
-   callees stubbed): 3,000 cases, the same. */
+   one on its own. `owner` (the screen stack the callers pass) is not read. Ghidra's listing gave sprintf
+   two more arguments: r3 holds sprintf's own address at the call (0x00107f00), and the format takes one.
+   FIXED (GAME_BUGS.md, "The number-to-text helper does not check its allocations"): the binary wrote into
+   both blocks without testing them. Here 0 is returned when either fails, and the callers that append the
+   number (wstrcat) pass over a missing one. Differs from the binary since (only when out of memory). */
 AECHAR *ScreenStack::integerToWide(int32 value)
 {
   char *text;
@@ -1153,10 +1163,13 @@ AECHAR *ScreenStack::integerToWide(int32 value)
   AECHAR *wide;
 
   text = (char *)operator new[](0x10);
+  if (text == (char *)0x0)
+    return (AECHAR *)0x0;
   (*g_pHelperFuncs->sprintf)(text, STRING_PERCENT_D, value);   /* helper[8] (AEEHelperFuncs +0x20) */
   size = ((*g_pHelperFuncs->strlen)(text) + 1) * 2;          /* helper[5] (+0x14) */
   wide = (AECHAR *)operator new[](size);
-  (*g_pHelperFuncs->strtowstr)(text, wide, size);              /* helper[16] (+0x40) */
+  if (wide != (AECHAR *)0x0)
+    (*g_pHelperFuncs->strtowstr)(text, wide, size);            /* helper[16] (+0x40) */
   operator delete[](text);
   return wide;
 }
@@ -1493,13 +1506,17 @@ void ScreenStack::keyPickerUnbindDuplicates(int32 row)
    cyScreen} from IShell GetDeviceInfo (into a temporary 0x40-byte block, freed); the key glyphs "0" - "9",
    "*", "#" as one-character wide strings (strtowstr limited to 4 bytes) in a list by the ids -1000 - -1011
    (DATA_AT_00127AA0, DATA_AT_00127AD0); and the six corner images of the framed text boxes (kh.bar 5003 -
-   5008). keyPickers and field_60 are not written: 0 only because BREW's MALLOC zeroes the block. None of
-   the allocations after the first is checked, nor CreateInstance; the device info's wStructSize is left 0
-   (GAME_BUGS.md). Verified against the binary under emulation (unicorn, callees stubbed): 3,263 cases, the
-   same. */
+   5008). keyPickers and field_60 are not written: 0 only because BREW's MALLOC zeroes the block.
+   FIXED (GAME_BUGS.md, "The screen stack's constructor checks only its own allocation", "The screen size
+   is read without setting wStructSize"): the binary checked none of the allocations after the first, and
+   left the device info's wStructSize 0. Here wStructSize is set to the block's size, the rectangle is
+   filled only when it and the info were allocated (without the rectangle or the list of screens the app's
+   start fails: kh_OnAppStart tests them), and a glyph or the glyph list that cannot be allocated is passed over. The IGraphics is
+   stored as CreateInstance leaves it (0 when it fails; the destructor tests it). Differs from the binary
+   since. */
 ScreenStack::ScreenStack(KHApp *app)   /* 0x68 bytes */
 {
-  IGraphics *graphics;        /* [sp+0x3c]: CreateInstance's result */
+  IGraphics *graphics = (IGraphics *)0x0;   /* [sp+0x3c]: CreateInstance's result */
   AEEDeviceInfo *info;
   uint32 ids[12];
   uint32 keys[3];
@@ -1515,12 +1532,17 @@ ScreenStack::ScreenStack(KHApp *app)   /* 0x68 bytes */
   applet->a.m_pIShell->CreateInstance(AEECLSID_GRAPHICS_VALUE, (void **)&graphics);
   this->graphics = graphics;
   info = (AEEDeviceInfo *)(*g_pHelperFuncs->malloc)(0x40);
-  applet->a.m_pIShell->GetDeviceInfo(info);
+  if (info != (AEEDeviceInfo *)0x0) {
+    info->wStructSize = 0x40;
+    applet->a.m_pIShell->GetDeviceInfo(info);
+  }
   rect = (AEERect *)operator new[](8);
-  rect->x = 0;
-  rect->y = 0;
-  rect->dx = info->cxScreen;
-  rect->dy = info->cyScreen;
+  if (rect != (AEERect *)0x0 && info != (AEEDeviceInfo *)0x0) {
+    rect->x = 0;
+    rect->y = 0;
+    rect->dx = info->cxScreen;
+    rect->dy = info->cyScreen;
+  }
   (*g_pHelperFuncs->free)(info);
   this->app = app;
   webRequest = (WebRequest *)0x0;
@@ -1530,10 +1552,12 @@ ScreenStack::ScreenStack(KHApp *app)   /* 0x68 bytes */
   keys[0] = DATA_AT_00127AD0[0];                            /* "0123456789*#" */
   keys[1] = DATA_AT_00127AD0[1];
   keys[2] = DATA_AT_00127AD0[2];
-  for (i = 0; i < 12; i++) {
+  for (i = 0; i < 12 && keyTexts != (UIList *)0x0; i++) {
     glyph = (AECHAR *)operator new[](4);
-    (*g_pHelperFuncs->strtowstr)((const char *)keys + i, glyph, 4);
-    keyTexts->setEntry((int32)ids[i], (int32)glyph);
+    if (glyph != (AECHAR *)0x0) {
+      (*g_pHelperFuncs->strtowstr)((const char *)keys + i, glyph, 4);
+      keyTexts->setEntry((int32)ids[i], (int32)glyph);
+    }
   }
   frameImages[0] = (IImage *)this->app->a.m_pIShell->LoadResObject(STRING_KH_DOT_BAR_00127CC4, INTEGER_5003, 0);
   frameImages[1] = (IImage *)this->app->a.m_pIShell->LoadResObject(STRING_KH_DOT_BAR_00127CC4, INTEGER_5004, 0);
@@ -1550,10 +1574,12 @@ ScreenStack::ScreenStack(KHApp *app)   /* 0x68 bytes */
    screen left open does not keep half-edited keys; the key glyphs are freed and their list destroyed; the
    current web request is destroyed; the Controls screen's key options and the saved level name are freed;
    every screen is closed (screen_stack_close_all) and the list of screens destroyed; the rectangle is
-   freed, the IGraphics and IDisplay released (not checked), and the six frame images released; the stack
-   itself is freed when `freeIt` is set (the binary's tail jump to helper_free at 0x0010c58c). The glyph
-   list's count is read before the list is checked (0x0010c454, then 0x0010c460): GAME_BUGS.md. Verified
-   against the binary under emulation (unicorn, callees stubbed): 6,000 cases, the same. */
+   freed, the IGraphics and IDisplay released, and the six frame images released; the stack
+   itself is freed when `freeIt` is set (the binary's tail jump to helper_free at 0x0010c58c).
+   FIXED (GAME_BUGS.md, "The screen stack's destructor tests the glyph list after using it", "The screen
+   stack releases its graphics without checking them"): the binary read the glyph list's count before it
+   tested the list (0x0010c454, then 0x0010c460), and released the IGraphics and IDisplay untested. Here
+   the list is tested first and both are tested. Differs from the binary since. */
 ScreenStack::~ScreenStack()
 {
   int32 i;
@@ -1566,10 +1592,11 @@ ScreenStack::~ScreenStack()
         ((MenuItem *)picker)->keyPickerRestoreOriginal();
     }
   }
-  for (i = 0; i < keyTexts->count; i++)
-    operator delete[]((void *)keyTexts->getEntry(i));
-  if (keyTexts != (UIList *)0x0)
+  if (keyTexts != (UIList *)0x0) {
+    for (i = 0; i < keyTexts->count; i++)
+      operator delete[]((void *)keyTexts->getEntry(i));
     delete keyTexts;
+  }
   if (webRequest != (WebRequest *)0x0) {
     delete webRequest;
     webRequest = (WebRequest *)0x0;
@@ -1586,8 +1613,10 @@ ScreenStack::~ScreenStack()
   if (screens != (UIList *)0x0)
     delete screens;
   operator delete[](rect);
-  graphics->Release();
-  display->Release();
+  if (graphics != (IGraphics *)0x0)
+    graphics->Release();
+  if (display != (IDisplay *)0x0)
+    display->Release();
   for (i = 0; i < 6; i++) {
     if (frameImages[i] != (IImage *)0x0)
       frameImages[i]->Release();

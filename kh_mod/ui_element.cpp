@@ -88,10 +88,11 @@ void UIElement::drawOverChildren(IDisplay *display, IGraphics *graphics)
    `fillColour`. Mode 2: the light half of a bevel, up the left side, round the top-left corner and along
    the top (DrawPolyline, 4 points, unfilled, in `lineColour`); mode 3: the dark half, down the right side,
    round the bottom-right corner and along the bottom; the two leave out the top-right and bottom-left
-   corners. Any other mode draws nothing. `display` is not read. The block is not checked before the points
-   are written into it (GAME_BUGS.md). Written from its disassembly (0x00107adc - 0x00107d18): Ghidra's
-   listing outlined mode 1 in `fillColour` always. Verified against the binary under emulation (unicorn,
-   callees stubbed): 3,000 cases, the same. */
+   corners. Any other mode draws nothing. `display` is not read. Written from its disassembly (0x00107adc -
+   0x00107d18): Ghidra's listing outlined mode 1 in `fillColour` always.
+   FIXED (GAME_BUGS.md, "The menu items' box drawer does not check its allocation"): the binary wrote the
+   points into the block without testing it. Here nothing is drawn when the allocation fails. Differs from
+   the binary since (only when out of memory). */
 void UIElement::drawBox(int32 mode, IDisplay *display, IGraphics *graphics, AEERect *rect, uint32 lineColour, uint32 fillColour, int16 cut)
 {
   int16 right = rect->x + rect->dx;
@@ -101,6 +102,8 @@ void UIElement::drawBox(int32 mode, IDisplay *display, IGraphics *graphics, AEER
   AEEPolygon outline;
 
   points = (AEEPoint *)(*g_pHelperFuncs->malloc)(0x20);     /* helper[26] (AEEHelperFuncs +0x68) */
+  if (points == (AEEPoint *)0x0)
+    return;
   points[0].x = rect->x;                        /* the left side's lower end */
   points[0].y = bottom - cut;
   points[1].x = rect->x;

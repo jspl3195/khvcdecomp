@@ -37,6 +37,7 @@ Progress::Progress(int32 skipSetup)   /* INTEGER_1836 bytes */
   musicVolume = 40;
   launchCount = 1;
   playTime = 0;
+  collectablesText = (AECHAR *)0x0;               /* not in the binary: progress_new_game now frees it */
   newGame();
   reset();
   setDefaultControls();
@@ -265,10 +266,11 @@ void Progress::setDefaultControls()
 /* GUESS: name. Progress's reset for a new game (with progress_reset): the named states cleared
    (progress_clear_states), the level-up table (levels 0 - 8: 4, 8, 50, 100, 150, 200, 300, 400 and 500
    experience, the rewards 1, 2, 3 in turn; levels[9] 500 and 0, GUESS: an entry nothing reads), the enemy
-   health shown, no collectables (their name is dropped without being freed: research_notes/decomp/
-   GAME_BUGS.md) and no level loaded. The stores are in the binary's order. Called by progress_create, by
-   the menu when there is no saved game to load (event 0x3e) and by app_tick (case 2). Verified against the
-   binary under emulation (unicorn, callees stubbed): 742 cases, the same. */
+   health shown, no collectables and no level loaded. The stores are in the binary's order. Called by
+   progress_create, by the menu when there is no saved game to load (event 0x3e) and by app_tick (case 2).
+   FIXED (GAME_BUGS.md, "A new game drops the collectables' name without freeing it"): the binary cleared
+   collectablesText without freeing it. Here it is freed first, except on the call from the constructor,
+   where the field is not set yet (progress_create clears it before). Differs from the binary since. */
 void Progress::newGame()
 {
   clearStates();
@@ -293,6 +295,8 @@ void Progress::newGame()
   showEnemyHealth = 1;
   levels[9].reward = 0;
   levels[9].experienceNeeded = 500;
+  if (collectablesText != (AECHAR *)0x0)
+    (*g_pHelperFuncs->free)(collectablesText);
   collectablesText = (AECHAR *)0x0;
   collectables = 0;
   levelLoaded = 0;
@@ -399,37 +403,40 @@ int32 *Progress::findVariable(const char *name)
 /* GUESS: names. Reads up to `size` bytes of the file `name` into `buffer`: an IFileMgr from the app's
    IShell (the progress's app), the file opened for reading, read and released; returns 1 when the read
    gave any bytes (a short read counts), else 0. With no buffer, BREW's Read gives the bytes left, which
-   progress_file_exists uses as its test. The file manager's word on the stack is where `size` (r3) was
-   pushed at entry (Ghidra's local_18 = param_4), and it is released even when CreateInstance failed
-   (0x0011b15c): a Release through `size` or 0 (GAME_BUGS.md). Verified against the binary under emulation
-   (unicorn, callees stubbed): 3,000 cases with the others of its round, the same. */
+   progress_file_exists uses as its test. FIXED (GAME_BUGS.md, "The file reader releases a file manager it never got"): in
+   the binary the file manager's word on the stack was where `size` (r3) was pushed at entry, and it was
+   released even when CreateInstance failed (0x0011b15c). Here it starts as 0 and is released only when it
+   was created. Differs from the binary since (only when CreateInstance fails). */
 int32 Progress::readFile(const char *name, void *buffer, uint32 size)
 {
-  IFileMgr *fileMgr = (IFileMgr *)size;   /* [sp]: r3 pushed at entry, until CreateInstance writes it */
+  IFileMgr *fileMgr = (IFileMgr *)0x0;
   IFile *file;
   int32 result;
 
   if (app->a.m_pIShell->CreateInstance(AEECLSID_FILEMGR_VALUE, (void **)&fileMgr) == 0 &&
+      fileMgr != (IFileMgr *)0x0 &&
       (file = fileMgr->OpenFile(name, 1)) != (IFile *)0x0) {
     result = file->Read(buffer, size) != 0;
     file->Release();
   }
   else
     result = 0;
-  fileMgr->Release();
+  if (fileMgr != (IFileMgr *)0x0)
+    fileMgr->Release();
   return result;
 }
 
 /* ==== 0x0011B178  (file offset 0x1B178)  progress_load =============================================== */
 /* GUESS: name. Loads the player's progress in progress_save's format: from the file `name`
    ("savegame.dat", "replaygame.dat"; progress_read_file, 0x800 bytes), or with no name from saveCopy.
-   Returns 0 when there is nothing to load (the read failed, or no name and no saveCopy: then its
-   0x800-byte buffer is not freed). Otherwise clears the states (progress_clear_states) and reads the
+   Returns 0 when there is nothing to load (the read failed, or no name and no saveCopy). Otherwise clears the states (progress_clear_states) and reads the
    record back (save_read_*): health, MP, munny, experience, level, spells (bytes, '0' = unset), the
    level's names (KHApp.pBufc4 / pBufc8, the old strings freed), the status flags and texts and the script
    variables (each list a count, then its entries; old strings freed), and field_5b8; frees the buffer and
-   returns 1. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the
-   same. */
+   returns 1.
+   FIXED (GAME_BUGS.md, "The saved-progress loader leaks its buffer"): the binary returned without freeing
+   its buffer when there was no saveCopy, and did not check the allocation. Here the buffer is freed, and 0
+   returned when it cannot be allocated. Differs from the binary since. */
 int32 Progress::load(const char *name)
 {
   uint8 *data;
@@ -437,15 +444,18 @@ int32 Progress::load(const char *name)
   int32 count;
   int32 i;
 
-  data = (uint8 *)(*g_pHelperFuncs->malloc)(0x800);
+  data = (uint8 *)(*g_pHelperFuncs->malloc)(SAVE_BUFFER_SIZE);
+  if (data == (uint8 *)0x0)
+    return 0;
   if (name == (const char *)0x0) {
-    if (saveCopy == (uint8 *)0x0)
-      return 0;
-    (*g_pHelperFuncs->memmove)(data, saveCopy, 0x800);
-  }
-  else if (readFile(name, data, 0x800) == 0) {
-    if (data != (uint8 *)0x0)
+    if (saveCopy == (uint8 *)0x0) {
       (*g_pHelperFuncs->free)(data);
+      return 0;
+    }
+    (*g_pHelperFuncs->memmove)(data, saveCopy, SAVE_BUFFER_SIZE);
+  }
+  else if (readFile(name, data, SAVE_BUFFER_SIZE) == 0) {
+    (*g_pHelperFuncs->free)(data);
     return 0;
   }
   clearStates();
@@ -505,18 +515,19 @@ int32 Progress::load(const char *name)
 /* GUESS: name. Loads the 25 records (each one's name, best and downloaded; save_read_*) from
    "scoredata.dat" through a 0x800-byte buffer (progress_read_file), as records_save wrote them; each old
    name is freed first. Returns 1, or 0 when the file could not be read (the records are then kept).
-   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of
-   its round, the same. */
+   FIXED (GAME_BUGS.md, "The save writers do not check the buffer's size"): the buffer's allocation is
+   checked, which the binary did not do. Differs from the binary since (only when out of memory). */
 int32 Progress::recordsLoad()
 {
   uint8 *data;
   int32 position;
   int32 i;
 
-  data = (uint8 *)(*g_pHelperFuncs->malloc)(0x800);   /* helper[26] (AEEHelperFuncs +0x68) */
-  if (readFile(STRING_SCOREDATA_DOT_DAT, data, 0x800) == 0) {
-    if (data != (uint8 *)0x0)
-      (*g_pHelperFuncs->free)(data);   /* helper[27] (AEEHelperFuncs +0x6c) */
+  data = (uint8 *)(*g_pHelperFuncs->malloc)(SAVE_BUFFER_SIZE);   /* helper[26] (AEEHelperFuncs +0x68) */
+  if (data == (uint8 *)0x0)
+    return 0;
+  if (readFile(STRING_SCOREDATA_DOT_DAT, data, SAVE_BUFFER_SIZE) == 0) {
+    (*g_pHelperFuncs->free)(data);   /* helper[27] (AEEHelperFuncs +0x6c) */
     return 0;
   }
   position = 0;
@@ -535,19 +546,24 @@ int32 Progress::recordsLoad()
 }
 
 /* ==== 0x0011B6F0  (file offset 0x1B6F0)  settings_load =============================================== */
-/* GUESS: name. Loads the settings file `name` ("settings.dat") through a 0x40-byte buffer
+/* GUESS: name. Loads the settings file `name` ("settings.dat") through a SETTINGS_BUFFER_SIZE buffer
    (progress_read_file), as settings_save wrote them: the 7 controls, the sound and music volumes, the user
    id (the old one freed first), the time played and the launch count, which goes up by one when the app
    has just started (KHApp.bStarted, which is then cleared). When the file cannot be read only the buffer
-   is freed (the binary's tail jump at 0x0011b744). Verified against the binary under emulation (unicorn,
-   callees stubbed): 3,000 cases with the others of its round, the same. */
+   is freed (the binary's tail jump at 0x0011b744).
+   FIXED (GAME_BUGS.md, "The save writers do not check the buffer's size"): the binary's buffer was 0x40
+   bytes, which a user id of more than 19 characters overran when saved and cut when loaded, and was not
+   checked. Here it is SETTINGS_BUFFER_SIZE (a shorter file reads the same) and checked. Differs from the
+   binary since. */
 void Progress::settingsLoad(const char *name)
 {
   uint8 *data;
   int32 position;
 
-  data = (uint8 *)(*g_pHelperFuncs->malloc)(0x40);   /* helper[26] (AEEHelperFuncs +0x68) */
-  if (readFile(name, data, 0x40) == 0) {
+  data = (uint8 *)(*g_pHelperFuncs->malloc)(SETTINGS_BUFFER_SIZE);   /* helper[26] (AEEHelperFuncs +0x68) */
+  if (data == (uint8 *)0x0)
+    return;
+  if (readFile(name, data, SETTINGS_BUFFER_SIZE) == 0) {
     (*g_pHelperFuncs->free)(data);   /* helper[27] (AEEHelperFuncs +0x6c) */
     return;
   }
@@ -627,9 +643,10 @@ int32 Progress::saveReadInt(const uint8 *data, int32 *position)
 /* ==== 0x0011DD80  (file offset 0x1DD80)  save_read_string ============================================ */
 /* GUESS: names. The next string of the saved game (`data` at *position, zero-terminated), as a new copy;
    *position is moved past its terminator. The terminator is written again after the copy, as the binary
-   does. There is no check that the malloc worked (research_notes/decomp/GAME_BUGS.md). `progress` (what
-   the loaders fill) is not read. Verified against the binary under emulation (unicorn, callees stubbed):
-   243 cases, the same. */
+   does. `progress` (what the loaders fill) is not read.
+   FIXED (GAME_BUGS.md, "The saved game's string reader does not check its allocation"): the binary copied
+   into the block without testing it. Here a failed allocation returns 0 (the loaders' fields then hold no
+   string), with *position still moved on. Differs from the binary since (only when out of memory). */
 char *Progress::saveReadString(const uint8 *data, int32 *position)
 {
   int32 size = 0;
@@ -640,8 +657,10 @@ char *Progress::saveReadString(const uint8 *data, int32 *position)
                     /* helper[26] void * malloc(uint32 size), helper[0] void * memmove(void *dst, const
                        void *src, uint32 n)  (AEEHelperFuncs +0x68, +0x0, via *(base-4)) */
   text = (char *)(*g_pHelperFuncs->malloc)(size);
-  (*g_pHelperFuncs->memmove)(text, data + *position, size);
-  text[size - 1] = 0;
+  if (text != (char *)0x0) {
+    (*g_pHelperFuncs->memmove)(text, data + *position, size);
+    text[size - 1] = 0;
+  }
   *position = *position + size;
   return text;
 }
@@ -674,17 +693,19 @@ void Progress::clearStates()
 /* ==== 0x0011E574  (file offset 0x1E574)  progress_write_file ========================================= */
 /* GUESS: names. Writes `size` bytes of `data` to the file `name` through "tmp.dat": an IFileMgr from the
    app's IShell (none: returns 0), "tmp.dat" opened for reading and writing and emptied (Truncate 0) or
-   else created, the data written and the file released; on success the old `name` is removed and "tmp.dat"
-   renamed to it, otherwise "tmp.dat" is removed. Returns 1, or 0 when the file could not be opened, no
-   byte was written or the rename failed. A short write counts as written, and the old file is removed
-   before the rename, so a full disk or a failed rename can lose the save (GAME_BUGS.md). The savers:
-   progress_save, records_save, settings_save. Verified against the binary under emulation (unicorn,
-   callees stubbed): 3,000 cases, the same. */
+   else created, the data written and the file released; on success the old `name` is set aside as "bak.dat",
+   "tmp.dat" renamed to `name` and "bak.dat" removed; otherwise "tmp.dat" is removed. Returns 1, or 0 when
+   the file could not be opened, not all of the data was written or the rename failed (the old file then
+   gets its name back). The savers: progress_save, records_save, settings_save.
+   FIXED (GAME_BUGS.md, "A save cut short or a failed rename loses the save"): the binary counted any write
+   of more than 0 bytes as done, and removed the old file before the rename, so a full disk or a failed
+   rename lost the save. Differs from the binary since. */
 int32 Progress::writeFile(const char *name, const void *data, uint32 size)
 {
   IFileMgr *fileMgr;              /* [sp] */
   IFile *file;
   int32 result = 1;
+  int32 setAside;                 /* whether the old file was renamed to "bak.dat" */
 
   if (app->a.m_pIShell->CreateInstance(AEECLSID_FILEMGR_VALUE, (void **)&fileMgr) != 0)
     return 0;
@@ -697,14 +718,21 @@ int32 Progress::writeFile(const char *name, const void *data, uint32 size)
       result = 0;
   }
   if (file != (IFile *)0x0) {
-    if (file->Write(data, size) == 0)
+    if (file->Write(data, size) != size)
       result = 0;
     file->Release();
   }
   if (result != 0) {
-    fileMgr->Remove(name);
-    if (fileMgr->Rename(STRING_TMP_DOT_DAT, name) != 0)
+    fileMgr->Remove(STRING_BAK_DOT_DAT);
+    setAside = fileMgr->Rename(name, STRING_BAK_DOT_DAT) == 0;   /* fails when there is no old file */
+    if (fileMgr->Rename(STRING_TMP_DOT_DAT, name) != 0) {
       result = 0;
+      if (setAside != 0)
+        fileMgr->Rename(STRING_BAK_DOT_DAT, name);
+      fileMgr->Remove(STRING_TMP_DOT_DAT);
+    }
+    else
+      fileMgr->Remove(STRING_BAK_DOT_DAT);
   }
   else
     fileMgr->Remove(STRING_TMP_DOT_DAT);
@@ -715,11 +743,12 @@ int32 Progress::writeFile(const char *name, const void *data, uint32 size)
 /* ==== 0x0011E6B8  (file offset 0x1E6B8)  progress_save =============================================== */
 /* GUESS: name. Saves the player's progress: writes the record (health, MP, munny, experience, level,
    spells, the level's names, the status flags and texts, the script variables; save_write_*) into a
-   0x800-byte buffer (the helper table's malloc; not checked), copies it to saveCopy (allocated the first
-   time) and, when `name` names a file ("savegame.dat", "replaygame.dat"), writes it there
-   (progress_write_file), returning that result; else returns 1. The buffer is freed. Verified against the
-   binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round, the same.
-   */
+   0x800-byte buffer (the helper table's malloc), copies it to saveCopy (allocated the first time) and,
+   when `name` names a file ("savegame.dat", "replaygame.dat"), writes it there (progress_write_file),
+   returning that result; else returns 1. The buffer is freed.
+   FIXED (GAME_BUGS.md, "The save writers do not check the buffer's size"): the binary's writers have no
+   limit and its allocations were not checked. Here the record's size is worked out first, and 0 returned
+   (nothing saved) when it is more than the buffer or an allocation fails. Differs from the binary since. */
 int32 Progress::save(const char *name)
 {
   uint8 *data;
@@ -727,8 +756,24 @@ int32 Progress::save(const char *name)
   int32 result = 1;
   int32 count;
   int32 i;
+  uint32 size;                    /* the record's size: 66 bytes and the strings */
 
-  data = (uint8 *)(*g_pHelperFuncs->malloc)(0x800);   /* helper[26] (AEEHelperFuncs +0x68) */
+  size = 66 + 2;
+  if (app->pBufc4 != (char *)0x0)
+    size += (*g_pHelperFuncs->strlen)(app->pBufc4);
+  if (app->pBufc8 != (char *)0x0)
+    size += (*g_pHelperFuncs->strlen)(app->pBufc8);
+  for (i = 0; i < 100; i++) {
+    if (statusFlags[i] != 0)
+      size += 2 + (statusTexts[i] != (char *)0x0 ? (*g_pHelperFuncs->strlen)(statusTexts[i]) : 0);
+    if (variableNames[i] != (char *)0x0)
+      size += 5 + (*g_pHelperFuncs->strlen)(variableNames[i]);
+  }
+  if (size > SAVE_BUFFER_SIZE)
+    return 0;
+  data = (uint8 *)(*g_pHelperFuncs->malloc)(SAVE_BUFFER_SIZE);   /* helper[26] (AEEHelperFuncs +0x68) */
+  if (data == (uint8 *)0x0)
+    return 0;
   position = 0;
   saveWriteFloat(health, data, &position);
   saveWriteFloat(maximumHealth, data, &position);
@@ -775,8 +820,12 @@ int32 Progress::save(const char *name)
   }
   saveWriteInt(field_5b8, data, &position);
   if (saveCopy == (uint8 *)0x0)
-    saveCopy = (uint8 *)(*g_pHelperFuncs->malloc)(0x800);
-  (*g_pHelperFuncs->memmove)(saveCopy, data, 0x800);   /* helper[0] (AEEHelperFuncs +0x0) */
+    saveCopy = (uint8 *)(*g_pHelperFuncs->malloc)(SAVE_BUFFER_SIZE);
+  if (saveCopy == (uint8 *)0x0) {
+    (*g_pHelperFuncs->free)(data);
+    return 0;
+  }
+  (*g_pHelperFuncs->memmove)(saveCopy, data, SAVE_BUFFER_SIZE);   /* helper[0] (AEEHelperFuncs +0x0) */
   if (name != (const char *)0x0)
     result = writeFile(name, data, position);
   (*g_pHelperFuncs->free)(data);   /* helper[27] (AEEHelperFuncs +0x6c) */
@@ -785,17 +834,27 @@ int32 Progress::save(const char *name)
 
 /* ==== 0x0011EA18  (file offset 0x1EA18)  records_save ================================================ */
 /* GUESS: name. Saves the 25 records (each one's name, best and downloaded; save_write_*) through a
-   0x800-byte buffer (not checked) to "scoredata.dat" (progress_write_file), returning that result;
-   records_load reads them back. Verified against the binary under emulation (unicorn, callees stubbed):
-   3,000 cases with the others of its round, the same. */
+   0x800-byte buffer to "scoredata.dat" (progress_write_file), returning that result; records_load reads
+   them back.
+   FIXED (GAME_BUGS.md, "The save writers do not check the buffer's size"): as progress_save, the size is
+   worked out first and 0 returned when it is more than the buffer or the allocation fails. Differs from
+   the binary since. */
 int32 Progress::recordsSave()
 {
   uint8 *data;
   int32 position;
   int32 result;
   int32 i;
+  uint32 size = 25 * 9;           /* each record: a terminator and two words, and its name */
 
-  data = (uint8 *)(*g_pHelperFuncs->malloc)(0x800);   /* helper[26] (AEEHelperFuncs +0x68) */
+  for (i = 0; i < 25; i++)
+    if (recordNames[i] != (char *)0x0)
+      size += (*g_pHelperFuncs->strlen)(recordNames[i]);
+  if (size > SAVE_BUFFER_SIZE)
+    return 0;
+  data = (uint8 *)(*g_pHelperFuncs->malloc)(SAVE_BUFFER_SIZE);   /* helper[26] (AEEHelperFuncs +0x68) */
+  if (data == (uint8 *)0x0)
+    return 0;
   position = 0;
   for (i = 0; i < 25; i++) {
     saveWriteString(recordNames[i], data, &position);
@@ -809,17 +868,23 @@ int32 Progress::recordsSave()
 
 /* ==== 0x0011EAD4  (file offset 0x1EAD4)  settings_save =============================================== */
 /* GUESS: name. Saves the settings (the 7 controls, the sound and music volumes, the user id, the time
-   played and the launch count; save_write_*) through a 0x40-byte buffer (not checked) to the file `name`,
-   "settings.dat" (progress_write_file), returning that result; settings_load reads them back. Verified
-   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
-   the same. */
+   played and the launch count; save_write_*) through a SETTINGS_BUFFER_SIZE buffer to the file `name`,
+   "settings.dat" (progress_write_file), returning that result; settings_load reads them back.
+   FIXED (GAME_BUGS.md, "The save writers do not check the buffer's size"): the binary's buffer was 0x40
+   bytes, unchecked, which a user id of more than 19 characters overran. Here the buffer is
+   SETTINGS_BUFFER_SIZE, and 0 is returned when the settings do not fit or the allocation fails. Differs
+   from the binary since. */
 int32 Progress::settingsSave(const char *name)
 {
   uint8 *data;
   int32 position;
   int32 result;
 
-  data = (uint8 *)(*g_pHelperFuncs->malloc)(0x40);   /* helper[26] (AEEHelperFuncs +0x68) */
+  if (userId != (char *)0x0 && (*g_pHelperFuncs->strlen)(userId) + 45 > SETTINGS_BUFFER_SIZE)
+    return 0;                                     /* 11 words, the id and its terminator */
+  data = (uint8 *)(*g_pHelperFuncs->malloc)(SETTINGS_BUFFER_SIZE);   /* helper[26] (AEEHelperFuncs +0x68) */
+  if (data == (uint8 *)0x0)
+    return 0;
   position = 0;
   saveWriteInt(controls[0], data, &position);
   saveWriteInt(controls[1], data, &position);
@@ -843,8 +908,8 @@ int32 Progress::settingsSave(const char *name)
    (unless it is -1) and `downloaded`, and 1 is returned, without saving; otherwise the last free slot
    (name 0 or "") gets the name (string_replace), `best` (even -1) and `downloaded`, the records are saved
    (records_save) and 1 is returned; 0 when all 25 slots are taken. Used after a level for a better score
-   (screen_stack_handle_event's level summary, which saved the records just before: an improvement of a known level is
-   written only by a later save, GAME_BUGS.md), by the ranking's reply (screen_stack_on_web_event, cases 6
+   (screen_stack_handle_event's level summary, which saves the records after it: GAME_BUGS.md, "A better
+   score for a known level is not saved at once"), by the ranking's reply (screen_stack_on_web_event, cases 6
    and 7: the downloaded list's name~value pairs). Verified against the binary under emulation (unicorn,
    callees stubbed): 9,000 cases, the same. */
 int32 Progress::setRecord(const char *name, int32 best, int32 downloaded)
@@ -880,9 +945,9 @@ int32 Progress::setRecord(const char *name, int32 best, int32 downloaded)
 /* GUESS: names. Sets the player's status text `name` (a named flag, progress_get_status): with `flag` 0,
    removes the first text equal to it (its flag cleared, the text freed); else stores a copy of it with the
    flag (its low byte) in a free slot (progress_find_free_status), when there is one and `name` is not
-   empty. It does not look for the name first, so setting it again adds a second copy (see
-   research_notes/decomp/GAME_BUGS.md). Used for "OUT_OF_MAGIC" and by the script's setState. Verified
-   against the binary under emulation (unicorn, callees stubbed): 1,900 cases, the same. */
+   empty. Used for "OUT_OF_MAGIC" and by the script's setState.
+   FIXED (GAME_BUGS.md, "Setting a status flag again adds a second copy"): the binary did not look for the
+   name first. Here a text already stored only gets the new flag. Differs from the binary since. */
 void Progress::setStatus(const char *name, int32 flag)
 {
   int32 i;
@@ -901,6 +966,12 @@ void Progress::setStatus(const char *name, int32 flag)
       }
     return;
   }
+  for (i = 0; i < 100; i++)
+    if (statusTexts[i] != (char *)0x0 &&
+        (*g_pHelperFuncs->strcmp)(statusTexts[i], name) == 0) {
+      statusFlags[i] = (uint8)flag;
+      return;
+    }
   i = findFreeStatus();
   if (i == -1 || (*g_pHelperFuncs->strlen)(name) == 0)
     return;
@@ -911,11 +982,11 @@ void Progress::setStatus(const char *name, int32 flag)
 /* ==== 0x001200AC  (file offset 0x200AC)  progress_set_user_id ======================================== */
 /* GUESS: name. Stores a copy of the online user id a server reply gave (web_request_parse_reply, for a
    download's and a ranking's reply), unless the player has one already (not 0, not ""): it is the uid= of
-   the web requests (screen_stack_handle_event) and is saved with the game (settings_save, settings_load). A stored ""
-   is overwritten without being freed, and the malloc is not checked (research_notes/decomp/GAME_BUGS.md).
-   Returns nothing: r0 is strcmp's result on the early exit, strcpy's after the tail jump, and no caller
-   reads it. Verified against the binary under emulation (unicorn, callees stubbed): 1,025 cases, the same.
-   */
+   the web requests (screen_stack_handle_event) and is saved with the game (settings_save, settings_load). Returns
+   nothing: r0 is strcmp's result on the early exit, strcpy's after the tail jump, and no caller reads it.
+   FIXED (GAME_BUGS.md, "Storing the online user id leaks an empty one"): the binary overwrote a stored ""
+   without freeing it and did not check the allocation. Here the "" is freed, and the copy made only when
+   the allocation worked. Differs from the binary since. */
 void Progress::setUserId(const char *userId)
 {
                     /* helper[4] int strcmp(const char *a, const char *b), helper[5] uint32 strlen(const
@@ -924,8 +995,11 @@ void Progress::setUserId(const char *userId)
   if (this->userId != (char *)0x0 &&
       (*g_pHelperFuncs->strcmp)(this->userId, STRING_EMPTY_001278E8) != 0)
     return;
+  if (this->userId != (char *)0x0)
+    operator delete[](this->userId);
   this->userId = (char *)operator new[]((*g_pHelperFuncs->strlen)(userId) + 1);
-  (*g_pHelperFuncs->strcpy)(this->userId, userId);   /* the binary's tail jump (0x00120114) */
+  if (this->userId != (char *)0x0)
+    (*g_pHelperFuncs->strcpy)(this->userId, userId);
 }
 
 /* ==== 0x00120120  (file offset 0x20120)  progress_set_variable ======================================= */
@@ -956,22 +1030,23 @@ void Progress::setVariable(const char *name, int32 value)
 
 /* ==== 0x001216C4  (file offset 0x216C4)  progress_add_play_time ====================================== */
 /* GUESS: name. Adds the whole seconds since the app's dwStartTimeMS (set at EVT_APP_START) to the time
-   played (playTime), then sets dwStartTimeMS to the time now, so the next call counts from here. The
-   leftover milliseconds are dropped, and the clock is read a second time for the new start
-   (research_notes/decomp/GAME_BUGS.md). kh_OnAppStop calls it before saving the settings, and the online
-   menu (screen_stack_handle_event) before each request that sends playTime as t=. Verified against the binary under
-   emulation (unicorn, callees stubbed): 388 cases, the same. */
+   played (playTime), then moves dwStartTimeMS on by those seconds, so the next call counts from there.
+   kh_OnAppStop calls it before saving the settings, and the online menu (screen_stack_handle_event) before
+   each request that sends playTime as t=.
+   FIXED (GAME_BUGS.md, "The time played falls behind"): the binary dropped the leftover milliseconds by
+   reading the clock a second time for the new start. Here the start moves on by the seconds counted only,
+   so the leftover stays for the next call. Differs from the binary since. */
 void Progress::addPlayTime()
 {
   uint32 now;
+  uint32 seconds;
 
                     /* helper[43] uint32 aee_GetTimeMS(void)  (AEEHelperFuncs +0xac, via *(base-4))
                         */
   now = (*g_pHelperFuncs->aee_GetTimeMS)();
-  playTime = playTime + ((uint32)(now - app->dwStartTimeMS) / 1000);
-                    /* helper[43] uint32 aee_GetTimeMS(void)  (AEEHelperFuncs +0xac, via *(base-4))
-                        */
-  app->dwStartTimeMS = (*g_pHelperFuncs->aee_GetTimeMS)();
+  seconds = (uint32)(now - app->dwStartTimeMS) / 1000;
+  playTime = playTime + seconds;
+  app->dwStartTimeMS = app->dwStartTimeMS + seconds * 1000;
 }
 
 /* ==== 0x00124674  (file offset 0x24674)  save_write_byte ============================================= */
@@ -1020,7 +1095,8 @@ void Progress::saveWriteInt(int32 value, uint8 *data, int32 *position)
 /* GUESS: name. Appends a string with its terminator to the saved game being written (`data` at *position,
    which it advances past it); a null one is written as "", so that save_read_string gives back an empty
    string: level names, status texts, variable and record names, the user id. There is no check against the
-   buffer's size (research_notes/decomp/GAME_BUGS.md). `progress` is not read. Returns the new position (r0
+   buffer's size: the savers work the size out before they write (GAME_BUGS.md, "The save writers do not
+   check the buffer's size"). `progress` is not read. Returns the new position (r0
    is what it stores last); no caller reads it. Verified against the binary under emulation (unicorn,
    callees stubbed): 731 cases, the same. */
 int32 Progress::saveWriteString(const char *text, uint8 *data, int32 *position)

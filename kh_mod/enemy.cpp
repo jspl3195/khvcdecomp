@@ -347,26 +347,36 @@ int32 Enemy::dyingStep(int32 now)
 
 /* ==== 0x0010F2E8  (file offset 0x0F2E8)  enemy_take_hit ============================================== */
 /* GUESS: names. The enemy's take-hit method (EnemyVtbl slot 5; combat_region_hit_enemies, for every enemy
-   of the region). A hit is ignored in player state 7 by an enemy with ignoresState7 (type 9), out of range
+   of the region). A hit is ignored in player state 7 by an enemy with ignoresState7 (type 9), when the player
+   does not face the enemy (see FIXED below), out of range
    (the planar squared distance from the attack's point not below 1.0; `z` is stored for
    planar_distance_squared_2 at sp+8 but not read) and while hitCooldownLeft runs. A full hit (type 2, an
    ordinary swing, targetNumber 0, while field_88 is 2005 - 2008, or any hit on an enemy with alwaysHurt)
    takes `damage` off its health (not below 0), shows its health in the HUD's target gauge, resets its
    states (enemy_reset_states), puts field_88 in 2004 (the recoil) and starts the cool-down (hitCooldown
-   ms). Otherwise a targeted strike on this enemy (targetNumber == number) only takes the damage off. The
-   direction from the enemy to the player's point, the player's heading and two `% 360` (rt_div0) are
-   computed first and never used (GAME_BUGS.md). The binary has the full hit twice (0x0010f3d8, 0x0010f464
+   ms). Otherwise a targeted strike on this enemy (targetNumber == number) only takes the damage off. The binary has the full hit twice (0x0010f3d8, 0x0010f464
    for type 2), the last two stores swapped. Returns the health (a float's bits) on every path; Ghidra's
-   64-bit return was a leftover r1. Verified against the binary under emulation (unicorn, callees stubbed):
-   3,000 cases, the same. */
+   64-bit return was a leftover r1.
+   FIXED (GAME_BUGS.md, "The enemies' facing check does nothing"): the binary computed the direction from
+   the player's point to the enemy (direction_to, 0x0010f334), the player's heading (0x0010f344) and two
+   `% 360` of which only the divide checks are left, and used none of them, so every enemy in range was
+   hit whichever way the player faced. Here the hit needs the player to face the enemy: that direction
+   minus the heading, wrapped, within FLOAT_HIT_FACING_ANGLE either side (the form of
+   level_object_update_trigger's facing test). GUESS: the limit, 90 degrees; the binary has no value for
+   it. Combat is harder than in the original for it: an enemy behind the player is not hit. Differs from
+   the binary since. */
 float Enemy::takeHit(int32 targetNumber, float damage, float x, float y, float z, int32 playerState)
 {
   float distance;
+  float angle;                    /* how far the enemy is from straight ahead of the player, degrees */
 
   if (playerState == 7 && ignoresState7 != 0)
     return health;
-  app->context->directionTo(playerPoint[0], playerPoint[1], position[0], position[1]);
-  ((MotionEntity *)((Game *)app->pGame)->character)->getHeading();
+  angle = app->context->directionTo(playerPoint[0], playerPoint[1], position[0], position[1]);
+  angle = (angle - ((MotionEntity *)((Game *)app->pGame)->character)->getHeading());
+  app->context->wrapAngle(&angle);
+  if (angle > FLOAT_HIT_FACING_ANGLE || angle < (-FLOAT_HIT_FACING_ANGLE))
+    return health;
   distance = planarDistanceSquared2(position[0], position[1], position[2], x, y);
   if (!((distance < 1.0f)) || hitCooldownLeft > 0)
     return health;
@@ -425,14 +435,16 @@ float Enemy::planarDistanceSquared2(float x1, float y1, float z1, float x2, floa
 
 /* ==== 0x00112E84  (file offset 0x12E84)  enemy_fit_walk ============================================== */
 /* GUESS: names. Fits the enemy's walk (walk, from walkStart) to what its region allows, by halving: while
-   both halves of the step are larger than 0.1 (the float compares leave their result in the flags: `bhi` /
+   either half of the step is larger than 0.1 (the float compares leave their result in the flags: `bhi` /
    `bhs` / `blo` at 0x00112f58 - 0x00112f88, written after the comma), halves them, and moves the walk's
    end forward when level_object_allows accepts walkStart + walk (at walkStart's height, 0.001 across),
    back when it does not; then steps back once. Returns 0 when the walk is then 0, else whether its end is
-   allowed. A walk with one component 0 (four of ENEMY_WALK_DIRECTIONS) never enters the loop, so it is cut
-   to 0 and refused (research_notes/decomp/GAME_BUGS.md). r1, which Ghidra returned as the high word, is
-   only a register leftover. Called by enemy_roam. Verified against the binary under emulation (unicorn,
-   callees stubbed): 3,000 cases, the same. */
+   allowed. r1, which Ghidra returned as the high word, is only a register leftover. Called by enemy_roam.
+   FIXED (GAME_BUGS.md, "Enemies never walk straight along an axis"): the binary looped only while both
+   halves were larger than 0.1, so a walk with one component 0 (four of ENEMY_WALK_DIRECTIONS) never
+   entered the loop, was cut to 0 and refused. Here the loop runs while either half is. GUESS: that this is
+   what the source meant; enemies now also walk along the axes, which the original never did. Differs from
+   the binary since. */
 int32 Enemy::fitWalk()
 {
   float halfX = walk[0];
@@ -440,7 +452,7 @@ int32 Enemy::fitWalk()
   float y;
 
   while ((((halfX > FLOAT_0_POINT_1)) ||
-          ((halfX < (-FLOAT_0_POINT_1)))) &&
+          ((halfX < (-FLOAT_0_POINT_1)))) ||
          (((halfY > FLOAT_0_POINT_1)) ||
           ((halfY < (-FLOAT_0_POINT_1))))) {
     halfX = (halfX * 0.5f);
@@ -828,7 +840,9 @@ int32 Enemy::lunge(int32 now)
     ((LevelObject *)field_20)->getPosition(lungeStart);
     getPlayerPoint(target);
     heading = ((MotionEntity *)field_20)->getHeading();
-    angle = ((double)(heading + FLOAT_90) * DOUBLE_0_POINT_0175);
+    /* FIXED (GAME_BUGS.md, "Degrees turned into radians with 0.0175"): the binary multiplies by the double
+       0.0175 (the words at 0x0011ADB8), 0.27% more than pi / 180 */
+    angle = ((double)(heading + FLOAT_90) * DOUBLE_PI_OVER_180);
     speedX = (float)((Math::cos(angle) * TWO_DOUBLE) / DOUBLE_800);
     walk[0] = speedX;
     speedY = (float)((Math::sin(angle) * TWO_DOUBLE) / DOUBLE_800);

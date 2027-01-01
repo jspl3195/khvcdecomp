@@ -2,7 +2,7 @@
 
 A decompilation of KH V-CAST, the BREW game, into C++.
 
-This repository contains no game assets, only C++ (and, for zlib and libpng, C) reconstructed from the game's machine code. The code was decompiled with [Ghidra](https://github.com/nationalsecurityagency/ghidra) and AI tools. Function names and types are recovered over time; a `GUESS:` comment marks a name or meaning that is inferred, not certain. The code builds into working BREW modules with the GNU ARM toolchain (see [Building](#building)); it has not been built against the BREW SDK, and the build is a functional reconstruction, not a byte-identical one.
+This repository contains no game assets, only C++ (and, for zlib and libpng, C) reconstructed from the game's machine code. The code was decompiled with [Ghidra](https://github.com/nationalsecurityagency/ghidra) and AI tools. Function names and types are recovered over time; a `GUESS:` comment marks a name or meaning that is inferred, not certain. The code builds into working BREW modules with the GNU ARM toolchain (see [Building](#building)); it has not been built against the BREW SDK, and the build is a functional reconstruction, not a byte-identical one. The bugs found in the game's own code are fixed here, so in those places the rebuilt game does not behave as the original: see [Game bugs](#game-bugs).
 
 This work was possible thanks to [khvcemu](https://github.com/khrecast/khvcemu).
 
@@ -19,6 +19,7 @@ This work was possible thanks to [khvcemu](https://github.com/khrecast/khvcemu).
 | `common.h`, `brew_types.h` | types shared with the C libraries |
 | `Makefile`, `mk/`, `ld/`, `tools/mkmod.py` | the build: flags, per-module and per-library rules, linker script, the ELF-to-.mod step |
 | `tests/` | `load_test.py`, `run_test.py`, and `wrap_cpp.py` with its round configurations `wrap_cfg/` and `kh_protos.json` |
+| `GAME_BUGS.md` | the bugs found in kh.mod's own code: what the original binary does, and how each is fixed here |
 
 Each function starts with a banner that gives its address in the module and its offset in the file:
 
@@ -112,7 +113,7 @@ make clean
 
 ### How the modules are made
 
-- **Flags** (`mk/toolchain.mk`): `-march=armv5te -marm -mfloat-abi=soft -Os -ffreestanding -fno-builtin -nostdlib`, every function and object in its own section; C++ as `-std=gnu++98 -fno-exceptions -fno-rtti`, the libraries as `-std=c90 -pedantic`. swv21brew.mod links `build/libpng.a` and `build/libz.a`; the only other library is `-lgcc`, for the soft-float, 64-bit and division helpers.
+- **Flags** (`mk/toolchain.mk`): `-march=armv5te -marm -mfloat-abi=soft -Os -ffreestanding -fno-builtin -nostdlib`, every function and object in its own section; C++ as `-std=gnu++98 -fno-exceptions -fno-rtti -fno-delete-null-pointer-checks` (the engine tests `this` against 0 in a few methods, as the binary does), the libraries as `-std=c90 -pedantic`. swv21brew.mod links `build/libpng.a` and `build/libz.a`; the only other library is `-lgcc`, for the soft-float, 64-bit and division helpers.
 - **Layout** (`ld/module.ld.in`, filled in for each module's base by `mk/module.mk`): the entry stub first, then the code and the read-only data, nothing else: the sources have no writable file-scope data, like the originals (BREW modules keep their state in the applet). `g_pHelperFuncs` is the word at base − 4.
 - **Position independence.** The originals were built ROPI (read-only position independent, every address relative to the pc), which gcc has no mode for. So the image is linked at the base khvcemu uses (0x00100000, 0x01000000) and **relocates itself**: `ld --emit-relocs` keeps the relocations, `tools/mkmod.py` appends the offsets of every word that holds an absolute address (literal pools, vtables) to the image as a fix-up table, and the entry stub `rt/entry.S` adds (load address − link address) to each of them the first time the module is entered, then continues into `AEEMod_Load` with its arguments untouched. A BREW loader never sees the difference: it copies the file to RAM and jumps to offset 0.
 - **Assembly** (`rt/`): the status-register and cp15 helpers (`insn.S`) and the engine's `swv_setjmp`, `swv_longjmp` and `rt_stack_postlongjmp` (`setjmp.S`, instruction for instruction from the original).
@@ -121,10 +122,35 @@ make clean
 
 - `tests/load_test.py MODULE LINK_BASE CLASS_ID LOAD_BASE` loads a module away from its link address, as the OS does, and checks `AEEMod_Load`, the module's vtables, the fix-ups, `CreateInstance` and `Release`.
 - `tests/run_test.py [--kh MOD] [--swv MOD] [--world] [--dump DIR]` boots the game headless in khvcemu with the chosen modules: the title screen must draw with no CPU fault, and with `--world` the first level must load and render. `orig` means the module in the dump folder, so that folder must hold the original modules. `make run-test` runs the three mixes. khvcemu's speed patches are skipped for a rebuilt engine.
-- `tests/wrap_cpp.py ROUND [N]` runs a `tests/wrap_cfg/k*.py` round: a kh.mod method compiled for the host (WSL `g++ -m32`, everything else stubbed) and the original function under unicorn must leave the same memory, result and call log on N random cases. `KHMOD` names the original kh.mod (default `dumps/mod/11839/kh.mod` of khvcemu). Only kh.mod has this harness; the engine is checked by running it.
+- `tests/wrap_cpp.py ROUND [N]` runs a `tests/wrap_cfg/k*.py` round: a kh.mod method compiled for the host (WSL `g++ -m32`, everything else stubbed) and the original function under unicorn must leave the same memory, result and call log on N random cases. `KHMOD` names the original kh.mod (default `dumps/mod/11839/kh.mod` of khvcemu). Only kh.mod has this harness; the engine is checked by running it. The rounds of functions changed by a bug fix differ from the binary on purpose (see [Game bugs](#game-bugs)).
+
+## Game bugs
+
+`GAME_BUGS.md` lists 46 bugs in kh.mod's own code, found while decompiling it: unchecked allocations, leaks, a dangling pointer, frees of stack memory, divisions by zero, and logic slips. All are fixed in the C++: each function says so in a `FIXED (GAME_BUGS.md, "<title>")` comment, and each entry of the list has a *Status* line. The original binary is described in the entries; it is not changed.
+
+Three fixes rest on a guess about what the source meant, and change how the game plays:
+
+- **Enemies are hit only from the front.** The binary computes whether the player faces the enemy and then ignores it. Here a hit needs the enemy within `FLOAT_HIT_FACING_ANGLE` (90 degrees, a guess) either side of the player's heading, so combat is harder than in the original. 180 gives the original behaviour back.
+- **Enemies also walk straight along an axis**, which the binary always refused.
+- **The camera is pulled in along its ray near walls**, height included; the binary kept the planned height.
+
+Harness rounds that differ from the binary since the fixes, each checked by hand (all other rounds report the same as the binary):
+
+| Round | Function | Difference |
+|---|---|---|
+| `k4` | `Camera::avoidWalls` | stores the pulled-in z |
+| `k11` | `Progress::settingsSave` | a 0x100-byte buffer instead of 0x40 |
+| `k17` | `Progress::recordsLoad`, `settingsLoad` | return when the buffer cannot be allocated; the settings buffer's size |
+| `k18` | `SoundSet::SoundSet` | the count is the number of entries made |
+| `k24` | `Enemy::lunge` | pi / 180 instead of 0.0175 |
+| `k27` | `Progress::load` | returns when the buffer cannot be allocated; frees it when there is no saved copy |
+| `k80`, `k80b` | `kh_OnAppStart` | error 265 when the screen stack has no rectangle (the round's stubbed constructor gives none) |
+| `k85` | `ScriptCommand::run` | ifVar parses its left number from the first word |
+
+The other fixed functions have no round configuration; the logic fixes among them were checked by calling the original and the rebuilt function under emulation with the same input (string split, enemy walk, enemy hit, turn direction, outer sphere, play time, status flags, boss marker, web retry, trigger angle).
 
 ## Status
 
-Both modules build and run: title and first level load with no CPU fault in all three mixes, and the engine's title and first-level frames are pixel-identical to the original engine's. All kh.mod harness rounds report the same results as the binary.
+Both modules build and run: title and first level load with no CPU fault in all three mixes, and the engine's title and first-level frames are pixel-identical to the original engine's. The kh.mod harness rounds report the same results as the binary, except the nine listed under [Game bugs](#game-bugs).
 
 Many of kh.mod's functions still read as Ghidra's output with renamed constants and comments.

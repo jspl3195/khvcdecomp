@@ -401,12 +401,13 @@ void LevelObject::setVisible(int32 visible)
    not read) and, with needsFacing, facing it (the direction from the player to the object minus `heading`
    within +-facingAngle) runs its onEntry script (level_object_run_script 1, while scriptsEnabled) and
    marks the player inside; while inside, facing away (with needsFacing) or entering its second shape runs
-   onExit (2) and marks the player outside. The angle difference is not wrapped to +-180 degrees
-   (GAME_BUGS.md). Returns r0 as kh.mod leaves it, which no caller reads: the binary pops the r0 it pushed
+   onExit (2) and marks the player outside. Returns r0 as kh.mod leaves it, which no caller reads: the binary pops the r0 it pushed
    (`object`), but that stack word is also the first stack argument of the calls, so it is 0 after a
    collision_shape_allows call and the object's position[1] after a direction_to call (`result`); Ghidra
-   had built a 64-bit value. Written from the disassembly (0x001213fc - 0x00121580). Verified against the
-   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+   had built a 64-bit value. Written from the disassembly (0x001213fc - 0x00121580).
+   FIXED (GAME_BUGS.md, "A trigger's facing angle is not wrapped"): the binary tested the difference as it
+   was, so facing an object across the +-180 degree line counted as facing away. Here it is brought into
+   -180..180 first (wrap_angle). Differs from the binary since. */
 LevelObject *LevelObject::updateTrigger(float x, float y, float z, float radius, float height, float heading)
 {
   float angle;
@@ -422,6 +423,7 @@ LevelObject *LevelObject::updateTrigger(float x, float y, float z, float radius,
     if (needsFacing != 0) {
       /* the binary leaves position[1]'s bits in r0 here; game_update discards the result */
       angle = (app->context->directionTo(x, y, position[0], position[1]) - heading);
+      app->context->wrapAngle(&angle);
       limit = facingAngle;
       if ((((-limit) > angle)) ||
           ((angle > limit)))
@@ -435,6 +437,7 @@ LevelObject *LevelObject::updateTrigger(float x, float y, float z, float radius,
   if (needsFacing != 0) {
     /* the binary leaves position[1]'s bits in r0 here; game_update discards the result */
     angle = (app->context->directionTo(x, y, position[0], position[1]) - heading);
+    app->context->wrapAngle(&angle);
     limit = facingAngle;
     if (!((((-limit) > angle)) ||
           ((angle > limit)))) {

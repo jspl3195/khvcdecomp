@@ -43,15 +43,18 @@ CollisionShape::~CollisionShape()
    Segment Intersection", Graphics Gems III, 1992, run against each edge of the shape). Which way a mover
    blocked by `shape` turns to slide along it (character_block_move, which turns by 5 degrees times the
    result): the move from (x1, y1) to (x2, y2) is tested against the shape's edges in vertex order (vertex
-   i to i + 1, the last to the first); for the first one it crosses, the edge's normal (its direction_to
+   i to i + 1, the last to the first); for the crossed one nearest the move's start, the edge's normal (its direction_to
    minus 90, wrapped) is compared with the mover's heading: 1 when the normal minus the heading is not
    above 0, -1 when it is, both negated for a clockwise poly and again for an "outer" shape; 0 when no edge
    is crossed. A cuboid's test starts at the shape's position instead (GUESS: so the side the target lies
    beyond is found). Each edge is rejected first by the two segments' X and then Y bounding boxes, then by
-   the edge's parameter d / f and the move's e / f (each between 0 and f), then when f is 0 (parallel). The
-   first crossed edge, not the nearest, is taken (GAME_BUGS.md). Ghidra had lost the soft-float compares'
-   results; written from the disassembly (0x00113da4 - 0x00114118). Verified against the binary under
-   emulation (unicorn, callees stubbed): 9,000 cases, the same. */
+   the move's parameter d / f and the edge's e / f (each between 0 and f), then when f is 0 (parallel).
+   Ghidra had lost the soft-float compares' results; written from the disassembly (0x00113da4 -
+   0x00114118).
+   FIXED (GAME_BUGS.md, "A blocked move turns by the first crossed edge, not the nearest"): the binary
+   returned at the first crossed edge in vertex order (0x00114090). Here every edge is tested and the one
+   crossed nearest the move's start (the smallest d / f) decides, its normal worked out after the loop.
+   Differs from the binary since (only when the move crosses more than one edge). */
 int32 CollisionShape::turnDirection(float x1, float y1, float x2, float y2, float heading)
 {
   int32 sign = 1;                 /* sp+0x0c */
@@ -60,7 +63,11 @@ int32 CollisionShape::turnDirection(float x1, float y1, float x2, float y2, floa
   float x3, y3, x4, y4;          /* the edge, from vertex i to vertex next */
   float ax, ay, bx, by, cx, cy;  /* Antonio's A = move end - start, B = edge start - end, C = move start -
                                      edge start */
-  float d, e, f;                 /* f the denominator; d / f along the edge, e / f along the move */
+  float d, e, f;                 /* f the denominator; d / f along the move, e / f along the edge */
+  float along;                   /* d / f of the edge being tested */
+  float nearest = 0;             /* the smallest d / f so far, and its edge */
+  float nearX3 = 0, nearY3 = 0, nearX4 = 0, nearY4 = 0;
+  int32 crossed = 0;
   float lo, hi;
   float product;
   float normal;                  /* sp+0x08 */
@@ -120,7 +127,7 @@ int32 CollisionShape::turnDirection(float x1, float y1, float x2, float y2, floa
     else if (((hi < y3)) ||
              ((y4 < lo)))
       continue;
-    /* the edge's parameter: 0 <= d <= f (f > 0) or f <= d <= 0 */
+    /* the move's parameter: 0 <= d <= f (f > 0) or f <= d <= 0 */
     cx = (x1 - x3);
     cy = (y1 - y3);
     product = (by * cx);
@@ -135,7 +142,7 @@ int32 CollisionShape::turnDirection(float x1, float y1, float x2, float y2, floa
     else if (((d > 0)) ||
              ((d < f)))
       continue;
-    /* the move's parameter, the same way */
+    /* the edge's parameter, the same way */
     product = (ax * cy);
     e = (product - (ay * cx));   /* ax * cy - ay * cx */
     if ((f > 0)) {
@@ -148,15 +155,25 @@ int32 CollisionShape::turnDirection(float x1, float y1, float x2, float y2, floa
       continue;
     if ((f == 0))   /* parallel */
       continue;
-    normal = (app->context->directionTo(x3, y3, x4, y4) - FLOAT_90);
-    app->context->wrapAngle(&normal);
-    turn = (normal - heading);
-    app->context->wrapAngle(&turn);
-    if ((turn > 0))
-      return -sign;
-    return sign;
+    along = d / f;
+    if (crossed == 0 || along < nearest) {
+      crossed = 1;
+      nearest = along;
+      nearX3 = x3;
+      nearY3 = y3;
+      nearX4 = x4;
+      nearY4 = y4;
+    }
   }
-  return 0;
+  if (crossed == 0)
+    return 0;
+  normal = (app->context->directionTo(nearX3, nearY3, nearX4, nearY4) - FLOAT_90);
+  app->context->wrapAngle(&normal);
+  turn = (normal - heading);
+  app->context->wrapAngle(&turn);
+  if ((turn > 0))
+    return -sign;
+  return sign;
 }
 
 /* ==== 0x00118ED8  (file offset 0x18ED8)  collision_shape_setup ======================================= */
@@ -322,12 +339,14 @@ void CollisionShape::setup(ISwerveObject *node, char *text)
    also tests z the same way, outer with a 0.0001 margin on the body's feet (WORD_HEXADECIMAL_38D1B717). 8
    poly: (x, y) inside the box and the polygon (collision_shape_poly_contains) (inner) or not (outer); with
    a height above 0, also the z range from position[2] to position[2] + height. 7 sphere: the distance to
-   the body's middle (z + height / 2) plus the radius, under the shape's radius (inner) or not (outer). The
-   outer test adds the radius where the circle's subtracts it (research_notes/decomp/GAME_BUGS.md). any
+   the body's middle (z + height / 2) plus the radius, under the shape's radius (inner), or less the radius and not under it (outer). any
    other form: 1. The compares are the binary's float_compare_greater / float_compare_less with their
    branches, written after the comma. level_object_find_blocking_shape returns the first of an object's
-   shapes that does not allow a position. Verified against the binary under emulation (unicorn, callees
-   stubbed): 13,000 cases, the same. */
+   shapes that does not allow a position.
+   FIXED (GAME_BUGS.md, "An outer sphere lets a body overlap it"): the binary's outer sphere test added the
+   radius (float_add at 0x0011a2d0) where the circle's and cylinder's subtract it, so a body could sink
+   into an outer sphere by twice its radius. Here it subtracts. Differs from the binary since (outer
+   spheres only). */
 uint32 CollisionShape::allows(float x, float y, float z, float radius, float height)
 {
   float top = (z + height);
@@ -481,7 +500,7 @@ uint32 CollisionShape::allows(float x, float y, float z, float radius, float hei
     distance = (distance + radius);
     return ((distance < this->radius));
   }
-  distance = (distance + radius);
+  distance = (distance - radius);
   return ((distance >= this->radius));
 }
 

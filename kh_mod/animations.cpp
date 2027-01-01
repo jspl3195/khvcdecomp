@@ -35,11 +35,12 @@ Animations::~Animations()
    Object3D.find) and the slot is freed (user id -1) when nothing is found, else the found controller is
    released again at once. Called after the old scene leaves the World (script_command_run's loadScene) and
    after an object is removed from its group (app_context_remove_object); animations_set_scene calls it
-   right after animations_reset, when every slot is already free. The result is cleared only once, before
-   the loop (0x0010e95c): when the engine fails inside Find before writing it, the previous slot's
-   controller, already released, is released again and the slot kept (GAME_BUGS.md). r0 is left as 0 or the
-   last Release's result, read by no caller. Verified against the binary under emulation (unicorn, callees
-   stubbed): 3,000 cases with the others of its round, the same. */
+   right after animations_reset, when every slot is already free. r0 is left as 0 or the last Release's
+   result, read by no caller.
+   FIXED (GAME_BUGS.md, "A failed lookup can release an animation's controller twice"): the binary cleared
+   the result only once, before the loop (0x0010e95c), so when the engine failed inside Find before writing
+   it, the previous slot's controller, already released, was released again and the slot kept. Here it is
+   cleared before each lookup. Differs from the binary since (only when Find fails). */
 void Animations::dropMissing()
 {
   ISwerveObject *controller = (ISwerveObject *)0x0;   /* [sp]: written by Find only */
@@ -47,6 +48,7 @@ void Animations::dropMissing()
 
   for (i = 0; i < 100; i++) {
     if (userIds[i] != -1) {
+      controller = (ISwerveObject *)0x0;
       if (app->pObj6c != (ISwerveObject *)0x0)
         ((ISwerveObject3D *)app->pObj6c)->Find(userIds[i], &controller);
       if (controller == (ISwerveObject *)0x0)

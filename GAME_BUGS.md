@@ -1,7 +1,14 @@
 # Bugs in kh.mod
 
-Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. The C in
-`khvcdecomp/kh_mod.c` keeps them as the binary has them. This file is not part of khvcdecomp.
+Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. Each entry describes the
+original binary. **khvcdecomp fixes them**: the entry's *Status* line says how, and the function carries a
+`FIXED (GAME_BUGS.md, "<title>")` comment. So the `kh.mod` built from this repository does not behave as the
+original in these places, and the harness rounds of the fixed functions differ from the binary (README,
+"Tests"). Three of the fixes rest on a guess about what the source meant, and change how the game plays:
+the enemies' facing check, the enemies' walk along an axis, and the camera's height near walls.
+
+The names are the C names of the first listing (`web_request_retry`); `kh_mod/names.json` maps them to the
+C++ methods (`WebRequest::retry`), and each function's banner comment carries its address.
 
 ## The web request's retry never retries
 
@@ -18,6 +25,10 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **Likely intent:** test the state before cancelling, or keep it in a local.
 - **Effect in khvcemu:** none unless a download fails; a failed one is reported straight away instead
   of after up to three retries.
+- **Status in khvcdecomp:** fixed: `WebRequest::retry` reads the state before cancelling, so a failed
+  download is sent again from the bytes received, up to 3 times. The resend passes no file name;
+  `WebRequest::download` rebuilds the base URL only when given one and creates its file manager only once
+  (both were wrong in the code the binary never reached).
 
 ## A text box's tail can be left dangling
 
@@ -32,6 +43,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   from the level's script (script_command_run → FUN_001052e0, an addUIText), so it depends on the data. Not seen in
   practice.
 - **Likely intent:** set `box->tail = 0` after freeing it.
+- **Status in khvcdecomp:** fixed: `TextBox::setTail` clears `tail` when it frees it, and checks the new
+  tail's allocation.
 
 ## The web response reader leaks its read buffer on failure
 
@@ -41,6 +54,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   0x00105f54), it returns (0x00105fd4) without freeing that buffer. Only the failed grow (0x001060d8)
   frees it before reporting.
 - **Effect:** 1 KB lost per such failure; harmless in practice.
+- **Status in khvcdecomp:** fixed: `WebRequest::read` frees the buffer once on every path, and checks its
+  allocation (out of memory is reported as event 5, reason 1).
 
 ## The string splitter can write one part past its array
 
@@ -53,6 +68,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   that string is never freed.
 - **Effect:** none with the game's own scripts (no extra ':' in the sequence lines); only malformed data.
 - **Likely intent:** `count < maxParts`.
+- **Status in khvcdecomp:** fixed: `AppContext::stringSplit` stores part n only while n < maxParts; a part
+  whose allocation fails is left 0.
 
 ## ifVar reads its left number from the wrong word
 
@@ -64,6 +81,7 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **Effect:** none when the left side is a variable (or ENGINE_VER), as the game's scripts seem to use
   it.
 - **Likely intent:** `words[0]` (`ldr r1, [r5]`).
+- **Status in khvcdecomp:** fixed: the left number is parsed from `words[0]`.
 
 ## setScreenMode reads a word the line may not have
 
@@ -72,12 +90,14 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   word (every other command checks the count). A line `setScreenMode` alone reads past the 4-byte words
   array.
 - **Effect:** only with such a line; the game's scripts always give the mode.
+- **Status in khvcdecomp:** fixed: the count is tested first; a line with no mode gives mode 0.
 
 ## loadClipart tests its fifth word twice
 
 - **Where:** `script_command_parse`, `loadClipart`: two identical `strcmp(words[5], "1")` setting
   flag 2 (the stores at 0x00115928 and 0x00115944), then `words[6]` for flag 3.
 - **Effect:** none (the second test repeats the first); likely a copy-paste slip.
+- **Status in khvcdecomp:** fixed: the second test is removed.
 
 ## fireProjectile at a missing target uses an unset position
 
@@ -85,6 +105,7 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **What it does:** with a target (flag 0) it reads the target's position only when the target exists;
   with no target it fires anyway, from whatever the stack holds at sp+0x34.
 - **Effect:** only when the named target is not in the level.
+- **Status in khvcdecomp:** fixed: with a target that is not in the level nothing is fired.
 
 ## Setting a status flag again adds a second copy (possible, not seen)
 
@@ -98,6 +119,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   set. The spell code (0x0010DB04) also sets it when it spends the last MP. Whether the game ever calls
   `progress_add_magic_points` that way has not been checked.
 - **Likely intent:** reuse the slot of an existing name, as the record setter (FUN_0011fddc) does.
+- **Status in khvcdecomp:** fixed: `Progress::setStatus` looks for the name first and only updates the flag
+  of a text already stored.
 
 ## The saved game's string reader does not check its allocation
 
@@ -106,6 +129,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **What it does:** it allocates the string's length (`malloc` at 0x0011ddbc) and copies into it at once
   (`memmove` at 0x0011dddc) without testing the result.
 - **Effect:** when the allocation fails while loading, it writes to address 0; only when out of memory.
+- **Status in khvcdecomp:** fixed: `Progress::saveReadString` returns 0 when the allocation fails (the
+  position still moves on).
 
 ## Storing the online user id leaks an empty one
 
@@ -117,6 +142,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **Effect:** 1 byte leaked for each id stored while the stored one is ""; a write to address 0 when
   out of memory. Whether an empty id is ever stored (a server reply with an empty id field, or a saved
   game with "") has not been checked.
+- **Status in khvcdecomp:** fixed: `Progress::setUserId` frees a stored "" and copies only into a block it
+  got.
 
 ## The string setter does not check its allocation
 
@@ -126,6 +153,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **What it does:** it allocates the length + 1 (`malloc` at 0x00120544) and copies into it at once
   (`strcpy` at 0x00120558), then writes the terminator again, without testing the result.
 - **Effect:** when the allocation fails, it writes to address 0; only when out of memory.
+- **Status in khvcdecomp:** fixed: `AppContext::stringReplace` leaves the slot 0 and returns 0 when the
+  allocation fails.
 
 ## The framed screen's draw method checks its allocation only for the copy
 
@@ -137,6 +166,7 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   it (`strh` at 0x00106ebc and on) all the same.
 - **Effect:** when the allocation fails, ClearRectBg gets a NULL rectangle and the game writes to
   address 0; only when out of memory.
+- **Status in khvcdecomp:** fixed: `Screen::draw` draws nothing when the copy cannot be allocated.
 
 ## The menu items' box drawer does not check its allocation
 
@@ -145,6 +175,7 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **What it does:** it allocates 32 bytes for the box's 8 points (`malloc` at 0x00107b9c) and writes them
   into the block at once (`strh` at 0x00107ba8 and on) without testing the result.
 - **Effect:** when the allocation fails, it writes to address 0; only when out of memory.
+- **Status in khvcdecomp:** fixed: `UIElement::drawBox` draws nothing when the block cannot be allocated.
 
 ## The number-to-text helper does not check its allocations
 
@@ -154,6 +185,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   once (0x00107f00), then allocates the wide copy (`helper_malloc` at 0x00107f20) and converts into it
   (`strtowstr` at 0x00107f3c), testing neither result.
 - **Effect:** when an allocation fails, it writes to address 0; only when out of memory.
+- **Status in khvcdecomp:** fixed: `ScreenStack::integerToWide` returns 0 when an allocation fails; the
+  callers that append the number pass over a missing one.
 
 ## A downloaded file cut short counts as saved (possible, not seen)
 
@@ -165,6 +198,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   game goes on as if it had been saved. The other way round, a file of size 0 makes `Write` return 0, is
   reported as failed (event 5) and stops the rest of the bundle. Whether the server ever sends either has
   not been checked.
+- **Status in khvcdecomp:** fixed: `WebRequest::downloadWriteFile` fails (event 5) unless `Write` returns
+  the whole size, so a short write fails and an empty file passes.
 
 ## The download's file writers do not check their allocations
 
@@ -173,6 +208,7 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   another (`malloc` at 0x00109450), and both are written into at once (`strncpy` at 0x0010a184, `strcpy`
   at 0x0010946c) without testing the result.
 - **Effect:** when an allocation fails, it writes to address 0; only when out of memory.
+- **Status in khvcdecomp:** fixed: both return event 5 when the allocation fails.
 
 ## A bundle with no files reports a garbage event
 
@@ -182,6 +218,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   0x0010a204).
 - **Effect:** an empty "*d" reply is reported to the listener with whatever web_request_parse_reply had in
   r9 as the event. Whether the server ever sends one has not been checked.
+- **Status in khvcdecomp:** fixed: `WebRequest::downloadSaveFiles` returns event 2 (done) for a bundle with
+  no files.
 
 ## The screen stack's constructor checks only its own allocation
 
@@ -191,6 +229,9 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   both at once, and allocates the 12 key glyphs (`helper_malloc` at 0x0010adc4) for `strtowstr` to write
   into, testing none of them; the IGraphics from `CreateInstance` (0x0010acf4) is not tested either.
 - **Effect:** when an allocation fails, it writes to address 0; only when out of memory at start-up.
+- **Status in khvcdecomp:** fixed: `ScreenStack::ScreenStack` passes over a block it did not get, and
+  `kh_OnAppStart` fails with error 265 when the stack has no rectangle or no list of screens. The IGraphics
+  stays unchecked while drawing (only the destructor tests it).
 
 ## The screen size is read without setting wStructSize (possible, not seen)
 
@@ -200,6 +241,7 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **Effect:** BREW 3.x fills the structure only up to `wStructSize`; if a handset's `GetDeviceInfo`
   honours a size of 0, the screen stack's rectangle (every menu screen's size) is 0 x 0. Older BREW and
   khvcemu fill the fields regardless. Whether a real handset does this has not been checked.
+- **Status in khvcdecomp:** fixed: `wStructSize` is set to the block's size (0x40) before `GetDeviceInfo`.
 
 ## A menu item's key map is not checked
 
@@ -209,6 +251,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   `ui_element_handle_key` searches it on every key.
 - **Effect:** when the allocation fails, those writes and reads go through address 0; only when out of
   memory.
+- **Status in khvcdecomp:** fixed: `MenuItem::setKeyTarget` and `MenuItem::handleKey` pass over a missing
+  key map.
 
 ## The screen stack's destructor tests the glyph list after using it
 
@@ -218,6 +262,7 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **Effect:** the test protects nothing: a stack whose glyph list was never created (an allocation failure
   in `screen_stack_create`) is read through address 0 when the app stops. Only after an out-of-memory
   start-up.
+- **Status in khvcdecomp:** fixed: the list is tested before its count is read.
 
 ## The screen stack releases its graphics without checking them
 
@@ -227,6 +272,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   `CreateInstance(AEECLSID_GRAPHICS)` either.
 - **Effect:** on a handset that cannot create an IGraphics, quitting the game calls through address 0
   (and the menus could not have drawn before that).
+- **Status in khvcdecomp:** fixed: `ScreenStack::~ScreenStack` tests the IGraphics and the IDisplay before
+  releasing them.
 
 ## A sound set is destroyed without checking its sounds (possible)
 
@@ -241,6 +288,9 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   destroyed: when a level's sounds are replaced (the script's loadSounds) or when the game quits. The
   later test of the entry protects nothing. Whether a target handset lacks one of the classes has not been
   checked.
+- **Status in khvcdecomp:** fixed: `SoundSet::SoundSet` checks its allocations, frees an entry that got no
+  IMedia and sets the count to the entries it made, so play, loop, stop and set-volume see the later sounds
+  as out of range; `SoundSet::~SoundSet` tests the entry and its IMedia before the release.
 
 ## The error screen frees stack memory
 
@@ -254,6 +304,7 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **Effect:** BREW's FREE of a pointer that MALLOC did not return is undefined: on a handset it can
   corrupt the heap or abort the app, and it repeats on every timer tick while the error screen is up.
   khvcemu's heap ignores pointers it does not own, so there the screen works.
+- **Status in khvcdecomp:** fixed: the `free` is removed from `kh_show_error`.
 
 ## The save writers do not check the buffer's size (possible, not seen)
 
@@ -266,6 +317,11 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   characters writes past the 0x40-byte block. The game save (0x800 bytes, FUN_0011e6b8) could overflow
   the same way only with very many or very long status texts and variable names. How long the server's
   ids are has not been checked.
+- **Status in khvcdecomp:** fixed: `Progress::save`, `recordsSave` and `settingsSave` work out the size
+  first and return 0 (nothing saved) when it does not fit or the buffer cannot be allocated; the loaders
+  check their buffers too. The settings buffer is 0x100 bytes for saving and loading (0x40 in the binary),
+  so a user id of up to 210 characters is kept; a shorter file still loads. The original game cannot read
+  the settings of an id longer than 19 characters written this way.
 
 ## A new game drops the collectables' name without freeing it
 
@@ -276,6 +332,7 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   `string_to_wide` (after freeing the previous one), and `progress_destroy` frees it.
 - **Effect:** when a level has set collectables and the game is then reset, that wide string leaks
   (a few dozen bytes per reset).
+- **Status in khvcdecomp:** fixed: `Progress::newGame` frees the text first.
 
 ## An outer sphere lets a body overlap it (possible, not seen)
 
@@ -286,6 +343,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **Effect:** a body counts as clear of an outer sphere while its centre is still up to one radius
   inside it, i.e. it can sink in by up to twice its radius. Whether a level uses outer spheres, and
   whether the "+" is intended, has not been checked.
+- **Status in khvcdecomp:** fixed: the outer test subtracts the radius, as the circle's and cylinder's do.
+  Intent not proven: a level that relied on the "+" would now keep bodies further out.
 
 ## The time played falls behind (possible, small)
 
@@ -297,6 +356,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   instead of advancing the old one by the seconds counted.
 - **Effect:** each call loses up to 999 ms plus the time between the two clock reads, so `t=` and the
   saved time fall a little behind real play time at every save and every web request.
+- **Status in khvcdecomp:** fixed: `Progress::addPlayTime` reads the clock once and moves the start on by
+  the seconds counted, so the remainder is kept.
 
 ## Degrees turned into radians with 0.0175 (possible, small)
 
@@ -307,6 +368,7 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **Effect:** the angle the cosine and sine get grows wrong with the heading: about 0.5 degree off at 180
   degrees, about 1 degree at 360. Whether that is visible, and what the vector is used for, has not been
   checked.
+- **Status in khvcdecomp:** fixed: `Enemy::lunge` multiplies by pi / 180 (`DOUBLE_PI_OVER_180`).
 
 ## Enemies never walk straight along an axis (possible)
 
@@ -321,6 +383,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   tries the next direction: every second try fails at once. A random walk is refused only when one of its
   two remainders is exactly the middle value. Whether the source meant "either half is large" cannot be
   told from the binary.
+- **Status in khvcdecomp:** fixed: `Enemy::fitWalk` loops while either half is larger than 0.1. Intent not
+  proven from the binary: enemies now also walk along the axes, which the original never did.
 
 ## The wall check pulls the camera in only flat (possible)
 
@@ -335,6 +399,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   wall's or ceiling's geometry. How much this shows depends on the levels' geometry and has not been
   checked. The source may have meant it: the height comes from the pitch, which
   `camera_pitch_over_ground` keeps above the ground on its own.
+- **Status in khvcdecomp:** fixed: `Camera::avoidWalls` stores the pulled-in z too. Intent not proven from
+  the binary: near walls the camera can sit at a different height than in the original.
 
 ## A failed lookup can release an animation's controller twice (possible, not seen)
 
@@ -347,6 +413,7 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **Effect:** that controller is released a second time, which can free an object the scene still uses,
   and the slot whose lookup failed is kept. It needs an engine error inside Find, which the game is not
   known to cause.
+- **Status in khvcdecomp:** fixed: `Animations::dropMissing` clears the result before each lookup.
 
 ## The screen clear does not check its allocation (possible, not seen)
 
@@ -369,6 +436,9 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **And the HUD's "loading" text:** `hud_create` (0x0010aa8c) adds the text line `text_line_create`
   returns as a child and hides it (0x0010ac38 - 0x0010ac40) without checking it, so with no memory
   it writes to address 4.
+- **Status in khvcdecomp:** fixed: `Screen::clear` passes the screen's own rectangle when the copy cannot be
+  allocated; `MenuItem::draw` and `MenuItem::drawOverChildren` draw nothing without their copy; `Hud::Hud`,
+  `Hud::showLoading` and `Hud::hideLoading` pass over a missing "loading" text.
 
 ## The enemies' facing check does nothing (possible)
 
@@ -382,6 +452,11 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   that hits only in front), but the comparison is gone, so every enemy within the attack's range (squared
   planar distance below 1.0) is hit, whichever way the player faces. Whether the source meant to drop it
   cannot be told from the binary.
+- **Status in khvcdecomp:** fixed: `Enemy::takeHit` ignores a hit unless the player faces the enemy: the
+  direction from the player's point to the enemy minus the player's heading, wrapped, must be within
+  `FLOAT_HIT_FACING_ANGLE` either side. The limit, 90 degrees, is a guess (the binary has no value for it),
+  and so is the intent. **Combat is harder than in the original**: an enemy behind the player is no longer
+  hit. Set the constant to 180 to get the original behaviour back.
 
 ## The world files are removed while they are enumerated (possible, not seen)
 
@@ -392,6 +467,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **Effect:** BREW does not say what EnumNext returns after the current file is removed; on a file system
   whose enumeration moves on by position, the file after each removed one can be skipped, so some of a
   world's files would stay behind. khvcemu lists the folder at EnumInit, so there every match is removed.
+- **Status in khvcdecomp:** fixed: `AppContext::filesRemoveByPrefix` starts the enumeration again after each
+  removal, until a pass removes nothing.
 
 ## A blocked move turns by the first crossed edge, not the nearest (possible, not seen)
 
@@ -403,6 +480,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **Effect:** on a concave "poly", or a move long enough to cross two edges, the turn can follow the normal
   of an edge farther along the move than the wall actually hit, so the mover turns the wrong way and stays
   stuck or slides off at an angle. The game's moves are short steps, so this is unlikely to show.
+- **Status in khvcdecomp:** fixed: `CollisionShape::turnDirection` tests every edge and takes the one
+  crossed nearest the move's start.
 
 ## The file reader releases a file manager it never got (possible, not seen)
 
@@ -415,6 +494,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   whatever is left in the word: `size` (0x800, 0x40, or a leftover) if BREW does not touch it, or a null
   pointer if BREW clears it. Either way it crashes. A file manager is rarely refused, so this is unlikely
   to show.
+- **Status in khvcdecomp:** fixed: `Progress::readFile` starts the pointer at 0 and releases it only when it
+  was created.
 
 ## The saved-progress loader leaks its buffer (small)
 
@@ -422,6 +503,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **What it does:** it allocates its 0x800-byte buffer first, then returns 0 when there is no saved copy
   (`saveCopy` is 0) without freeing it. The file path frees it on a failed read.
 - **Effect:** 2 KB lost each time the in-memory copy is asked for before a game was saved.
+- **Status in khvcdecomp:** fixed: `Progress::load` frees the buffer on that path, and checks its
+  allocation.
 
 ## A save cut short or a failed rename loses the save (possible, not seen)
 
@@ -436,6 +519,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   cut short. When the rename fails, the save under its name is gone and only "tmp.dat" holds it, which
   nothing reads back. Writing to a temporary file was meant to keep the old save safe; these two cases
   defeat it.
+- **Status in khvcdecomp:** fixed: `Progress::writeFile` fails unless the whole size was written; the old
+  file is renamed to "bak.dat" until "tmp.dat" has its name, and gets its name back when that rename fails.
 
 ## A key with no label shows the previous one (possible, not seen)
 
@@ -448,6 +533,7 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   garbage if it is the first one. The Controls screen's key pickers offer those twelve keys and
   AVK_UNDEFINED (a control with no key), so an unbound control's tag shows a wrong label; the screen
   asks for every key to be bound before leaving (screen_stack_all_keys_bound), which makes this rare.
+- **Status in khvcdecomp:** fixed: another key code gives an empty label; the two allocations are checked.
 
 ## A trigger's facing angle is not wrapped (possible)
 
@@ -461,6 +547,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
   -179: a difference of 358) counts as facing away, so the player cannot trigger it from that side, or is
   sent out of it (onExit) at once. Whether any level has such a trigger has not been checked. The
   player is also tested against the trigger's shapes as a point (radius 0), which looks meant.
+- **Status in khvcdecomp:** fixed: `LevelObject::updateTrigger` wraps the difference into -180..180 before
+  both tests.
 
 ## A scrolled-out HUD text is never removed (possible, not seen)
 
@@ -473,6 +561,7 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **Effect:** the text keeps moving up off the screen and stays allocated until its slot is used again
   (the next munny message removes it), or until its 16-bit y wraps after many minutes and the test
   passes. Nothing shows on screen.
+- **Status in khvcdecomp:** fixed: the test is `y + dy < 0`.
 
 ## The download bar divides 0 by 0 before the size is known (possible, not seen)
 
@@ -485,6 +574,7 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **Effect:** if the bar is drawn before the download's size arrives, the filled width is whatever
   `float_to_int` makes of a NaN, so the bar can show full, empty or spill out of its frame for that
   moment. Whether the menu draws it that early has not been checked.
+- **Status in khvcdecomp:** fixed: while `progressMaximum` is 0 only the bar's frame is drawn.
 
 ## A boss with no visible marker divides by zero (possible, not seen)
 
@@ -496,6 +586,8 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **Effect:** when every marker is hidden (the script's setVis can hide level objects), the count is 0
   and `rt_sdiv` goes to the divide-by-zero handler (`rt_div0_raise`: SIGFPE), which ends the
   application. Whether any level can hide all of a boss's markers has not been checked.
+- **Status in khvcdecomp:** fixed: `BossCombatRegion::pickMarker` then picks among all the markers (0 when
+  the region has none).
 
 ## A better score for a known level is not saved at once (possible)
 
@@ -508,3 +600,5 @@ Bugs in the game's own code (kh.mod, build 11839), found while decompiling it. T
 - **Effect:** a better score on a level that already has a record reaches "scoredata.dat" only with the
   next save of the records (the next level summary, or the ranking list's download). If the game is
   closed before that, the improvement is lost; a first score for a level is saved at once.
+- **Status in khvcdecomp:** fixed: the level summary saves the records after it stores the new best, not
+  before.

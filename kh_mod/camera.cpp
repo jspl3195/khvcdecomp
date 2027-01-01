@@ -48,11 +48,12 @@ Camera::~Camera()
    RayIntersection, and when it hits (field_204's slot +0xc gives the distance: JSR-184 1.1,
    RayIntersection.getDistance, in lengths of the ray's direction, normalized here, so in world units)
    closer than the way + 1.1, pulls `to` in to 1.1 short of the hit along the ray and points the yaw from
-   the target to it (+ 90). Only x and y are pulled in: z keeps the planned height
-   (research_notes/decomp/GAME_BUGS.md). The distance test is the binary's float_compare_less and bcs,
-   written after the comma. Called by camera_update unless skipCollision or fixedView is set. Verified
-   against the binary under emulation (unicorn, callees stubbed): 3,000 cases with the others of its round,
-   the same. */
+   the target to it (+ 90). The distance test is the binary's float_compare_less and bcs,
+   written after the comma. Called by camera_update unless skipCollision or fixedView is set.
+   FIXED (GAME_BUGS.md, "The wall check pulls the camera in only flat"): the binary worked out the
+   pulled-in point for x, y and z (0x0010e3ac - 0x0010e3d4) but stored only x and y, so z kept the planned
+   height and the point was off the ray. Here z is stored too. GUESS: that the source meant it; the camera
+   can now sit lower or higher near walls than in the original. Differs from the binary since. */
 void Camera::avoidWalls(float *from, float *to)
 {
   ISwerveObject *root;
@@ -85,6 +86,7 @@ void Camera::avoidWalls(float *from, float *to)
     move[2] = (direction[2] * distance);
     to[0] = (from[0] + move[0]);
     to[1] = (from[1] + move[1]);
+    to[2] = (from[2] + move[2]);
     yaw = (app->context->directionTo(target->position[0], target->position[1], to[0], to[1]) + FLOAT_90);
     app->context->wrapAngle(&yaw);
   }

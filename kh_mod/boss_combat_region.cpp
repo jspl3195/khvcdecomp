@@ -82,9 +82,11 @@ void BossCombatRegion::throwHitsphere(Hitsphere *hitsphere, float x, float y, fl
    of the visible markers (level_object_is_visible) in visibleMarkers (each entry first set to -1), takes
    one random float (random_floats, freed with the helper table's free) times 1000 as a whole number, made
    positive, and returns the visible marker at that number % their count (rt_sdiv). The boss's hitspheres
-   aim at the marker it returns (hitsphere_reset and hitsphere_update, which set their +0x80). With no
-   visible marker the count is 0 and rt_sdiv divides by 0 (rt_div0_raise: the app stops; GAME_BUGS.md).
-   Verified against the binary under emulation (unicorn, callees stubbed): 995 cases, the same. */
+   aim at the marker it returns (hitsphere_reset and hitsphere_update, which set their +0x80).
+   FIXED (GAME_BUGS.md, "A boss with no visible marker divides by zero"): with no visible marker the
+   binary's rt_sdiv divided by 0 (rt_div0_raise: the app stops). Here one of all the markers is picked
+   then (hitsphere_update already handles a marker that is not visible), or 0 when the region has none.
+   Differs from the binary since (only with no visible marker). */
 int32 BossCombatRegion::pickMarker()
 {
   int32 count = 0;
@@ -102,6 +104,8 @@ int32 BossCombatRegion::pickMarker()
   (*g_pHelperFuncs->free)(random);
   if (number < 0)
     number = -number;
+  if (count == 0)                                 /* no visible marker: any marker */
+    return markerCount > 0 ? (int32)(number % markerCount) : 0;
   return visibleMarkers[(int32)(number % count)];   /* number % count */
 }
 

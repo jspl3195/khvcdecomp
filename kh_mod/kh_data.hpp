@@ -1540,4 +1540,14 @@ static const double HALF_PI_DOUBLE = 1.5707963267948966;
 static const union { uint32 words[2]; double value; } DOUBLE_DEFAULT_NAN_BITS = { { 0x00000000u, 0x7FF80000u } };
 #define DOUBLE_DEFAULT_NAN (DOUBLE_DEFAULT_NAN_BITS.value)   /* a NaN: not a finite double, so built from its words */
 
+/* Not in the binary: added with the fixes of GAME_BUGS.md. */
+static const char STRING_BAK_DOT_DAT[] = "bak.dat";   /* progress_write_file: the old save, until the new
+                                                         one has its name */
+#define SAVE_BUFFER_SIZE 0x800       /* the saved game's and the records' buffer, as the binary has it */
+#define SETTINGS_BUFFER_SIZE 0x100   /* the settings' buffer; 0x40 in the binary, too small for a user id of
+                                        more than 19 characters */
+static const double DOUBLE_PI_OVER_180 = 0.017453292519943295;   /* enemy_lunge: the binary has 0.0175 */
+static const float FLOAT_HIT_FACING_ANGLE = 90.0f;   /* GUESS: enemy_take_hit, how far to either side of the
+                                                        player's heading an enemy can be and still be hit */
+
 #endif /* KH_DATA_HPP */

@@ -65,11 +65,13 @@ void Hud::showScrollingText(AECHAR *text, int32 slot)
 /* GUESS: names. The HUD (KHApp.hud) shows its "loading" text (the hidden child 900 its constructor
    hud_create makes, text 0x254DA109) and takes `color` (0xRRGGBB) as its primary colour, the old one kept
    in savedColor; then it is drawn (the binary's tail jump to ui_element_draw, 0x001056e8), whose result it
-   returns. The level script's "LOADING r g b"; hud_hide_loading ("!LOADING") undoes it. Verified against
-   the binary under emulation (unicorn, callees stubbed): 496 cases, the same. */
+   returns. The level script's "LOADING r g b"; hud_hide_loading ("!LOADING") undoes it. The text is tested
+   first, which the binary does not do (GAME_BUGS.md, "The screen clear does not check its allocation", the
+   HUD's "loading" text). */
 int32 Hud::showLoading(uint32 color)
 {
-  loadingText->visible = 1;
+  if (loadingText != (UIElement *)0x0)
+    loadingText->visible = 1;
   savedColor = primaryColor;
   primaryColor = color;
   return render();   /* the binary's tail jump (0x001056e8) */
@@ -98,9 +100,11 @@ Hud::~Hud()
    1); and, in a combat or boss region, the target's gauge (left). Then it moves the texts that scroll
    (hud_show_scrolling_text) by the frame's elapsed time times their speed: in while above the top, out
    once `leaving` is set (slot 3, the munny message, when its messageTime runs out). A text that has
-   scrolled out is meant to be removed, but the test is the box's height minus its y below 0, which never
-   holds for a box moving up (GAME_BUGS.md). Written from the disassembly (0x00106398 - 0x0010672c).
-   Verified against the binary under emulation (unicorn, callees stubbed): 12,000 cases, the same. */
+   scrolled out (its bottom above the screen) is removed. Written from the disassembly (0x00106398 -
+   0x0010672c).
+   FIXED (GAME_BUGS.md, "A scrolled-out HUD text is never removed"): the binary tested the box's height
+   minus its y below 0 (0x001066fc - 0x0010671c), which never holds for a box moving up. Here the test is
+   y + height below 0. Differs from the binary since. */
 void Hud::draw(IDisplay *display, IGraphics *graphics)
 {
   AEEArc arc;                     /* [sp] */
@@ -183,7 +187,7 @@ void Hud::draw(IDisplay *display, IGraphics *graphics)
       box = texts[i];
       dy = (int32)(scrollPositions[i] - (float)(((UIElement *)box)->rect->y));
       box->moveBy((int16)dy);
-      if (((UIElement *)texts[i])->rect->dy - ((UIElement *)texts[i])->rect->y < 0) {
+      if (((UIElement *)texts[i])->rect->y + ((UIElement *)texts[i])->rect->dy < 0) {
         leaving[i] = 0;
         removeText(i);
       }
@@ -328,11 +332,12 @@ void Hud::removeText(int32 slot)
 /* ==== 0x00109368  (file offset 0x09368)  hud_hide_loading ============================================ */
 /* GUESS: names. Undoes hud_show_loading: hides the HUD's "loading" text, puts its primary colour back and
    clears its rectangle (screen_clear, the binary's tail jump at 0x0010937c). The level script's
-   "!LOADING". Verified against the binary under emulation (unicorn, callees stubbed): 1,909 cases, the
-   same. */
+   "!LOADING". The text is tested first, which the binary does not do (GAME_BUGS.md, "The screen clear does
+   not check its allocation", the HUD's "loading" text). */
 void Hud::hideLoading()
 {
-  loadingText->visible = 0;
+  if (loadingText != (UIElement *)0x0)
+    loadingText->visible = 0;
   primaryColor = savedColor;
   clear();          /* the binary's tail jump (0x0010937c) */
 }
@@ -373,9 +378,11 @@ void Hud::setCinematic(int32 cinematic)
    progress, the MP and the player's gauge shown, the target's hidden, its five text slots empty (their
    scroll speeds are not cleared: BREW's MALLOC zeroes them), the two gauge icons "kh.bar" 5001 and 5002
    (IShell LoadResObject; IImage SetParm 3, 7: IPARM_ROP (GUESS), AEE_RO_TRANSPARENT), its hidden "loading"
-   text in the middle (text_line_create, child 900; not checked) and the full view (hud_set_cinematic 0).
-   Made for each level by game_create (KHApp.hud). Verified against the binary under emulation (unicorn,
-   callees stubbed): 3,000 cases, the same. */
+   text in the middle (text_line_create, child 900) and the full view (hud_set_cinematic 0).
+   Made for each level by game_create (KHApp.hud).
+   FIXED (GAME_BUGS.md, "The screen clear does not check its allocation", the HUD's "loading" text): the
+   binary added and hid the text line without testing it. Here a missing one is passed over. Differs from
+   the binary since (only when out of memory). */
 Hud::Hud(ScreenStack *stack) : Screen(stack,0)   /* 0xe4 bytes */
 {
   int32 i;
@@ -402,8 +409,10 @@ Hud::Hud(ScreenStack *stack) : Screen(stack,0)   /* 0xe4 bytes */
   if (targetIcon != (IImage *)0x0)
     targetIcon->SetParm(3, AEE_RO_TRANSPARENT, 0);
   loadingText = (UIElement *)new TextLine(rect->dx / 2, rect->dy / 2, 0, 0, (int32 *)app->screens, (int32)TEXT_LOADING, 9);
-  addChild(loadingText, 900);
-  loadingText->visible = 0;
+  if (loadingText != (UIElement *)0x0) {
+    addChild(loadingText, 900);
+    loadingText->visible = 0;
+  }
   setCinematic(0);
 }
 

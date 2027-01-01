@@ -229,11 +229,12 @@ int32 TextBox::scrollUp()
    draws it under a type 0 box): the tip is the point, the base 10 pixels on the side the point is outside
    (the top, the bottom, the left or the right; past a corner, the side it is further outside), placed at
    the point but at least 7 pixels from the start of the side and 17 from its end. A point inside the box
-   gives no tail - but the old tail has been freed by then and box->tail still points at it (a bug in the
-   game, kept here as the binary has it: research_notes/decomp/GAME_BUGS.md). Called by hud_show_text for a
-   screen's first text-box row, with a point from the level's script (script_command_run, two floats of the
-   command). Written from its disassembly (0x0010955c - 0x00109740). Verified against the binary under
-   emulation (unicorn, callees stubbed): 3,355 cases, the same. */
+   gives no tail. Called by hud_show_text for a screen's first text-box row, with a point from the level's
+   script (script_command_run, two floats of the command). Written from its disassembly (0x0010955c -
+   0x00109740).
+   FIXED (GAME_BUGS.md, "A text box's tail can be left dangling"): the binary freed the old tail and, for a
+   point inside the box, returned with box->tail still pointing at it. Here the pointer is cleared when the
+   tail is freed, and the new tail's allocation is checked. Differs from the binary since. */
 void TextBox::setTail(int32 x, int32 y)
 {
   AEERect *rect = this->rect;
@@ -246,6 +247,7 @@ void TextBox::setTail(int32 x, int32 y)
 
   if (tail != (AEETriangle *)0x0)
     operator delete[](tail);
+  tail = (AEETriangle *)0x0;
   above = rect->y - y;
   below = y - (rect->y + rect->dy);
   rightOf = x - (rect->x + rect->dx);
@@ -259,8 +261,10 @@ void TextBox::setTail(int32 x, int32 y)
   else if (rightOf > 0)
     side = 8;
   else
-    return;                                       /* inside: box->tail is left pointing at the freed tail */
+    return;                                       /* inside: no tail */
   tail = (AEETriangle *)operator new[](0xc);
+  if (tail == (AEETriangle *)0x0)
+    return;
   tail->p0.x = (int16)x;
   tail->p0.y = (int16)y;
   if (side == 1 || side == 2) {

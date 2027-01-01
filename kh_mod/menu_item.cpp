@@ -46,11 +46,13 @@ int32 MenuItem::setFocus(Screen *screen)
    presses `keyCode`, ui_element_handle_key finds `target` in the element's key map (+0x60) and moves the
    focus to it (ui_element_set_focus). The binary is `ldr r0, [r0, #0x60]` and a tail jump to
    list_set_entry, which adds the entry or replaces the one for that key; returns its result, the number of
-   entries. Callers link each new row (or button) of a menu with the previous one both ways: AVK_UP /
+   entries (0 with no key map: GAME_BUGS.md, "A menu item's key map is not checked"). Callers link each new row (or button) of a menu with the previous one both ways: AVK_UP /
    AVK_DOWN in a column, AVK_LEFT / AVK_RIGHT in a row (screen_stack_handle_event, menu_add_buttons). Verified against
    the binary under emulation (unicorn, callees stubbed): 491 cases, the same. */
 int32 MenuItem::setKeyTarget(int32 keyCode, UIElement *target)
 {
+  if (keyMap == (UIList *)0x0)
+    return 0;
   return keyMap->setEntry(keyCode, (int32)target);
 }
 
@@ -90,13 +92,15 @@ MenuItem::~MenuItem()
 /* GUESS: names. The menu item's draw method (slot 4 of VTABLE_001016E0): its background, in its secondary
    colour (getSecondaryColor), by type. A row (MENU_ITEM_ROW): a filled IGraphics rectangle (the binary's
    tail jump to DrawRect at 0x00106c80). An enabled key picker: a box on a copy of its rectangle
-   (helper_malloc_2, not checked: GAME_BUGS.md), with a COLOR_SLATE_GREY frame and the box inset by 3
+   (helper_malloc_2), with a COLOR_SLATE_GREY frame and the box inset by 3
    pixels when it has the focus (ui_element_draw_box). The text entries and the progress bar: nothing here
    (their text control draws itself, the bar is menu_item_draw_over_children's). A picture: a white
    backdrop of its size, at the screen's origin rather than at the item (the game's pictures are all at 0,
    0), and its image centred on the item. Any other type: the usual cut-corner box (ui_element_draw_box,
-   cut 4). Verified against the binary under emulation (unicorn, callees stubbed): 6,000 cases, the same.
-   */
+   cut 4).
+   FIXED (GAME_BUGS.md, "The screen clear does not check its allocation", the key picker's draw): the
+   binary inset the copy and drew with it when its allocation had failed. Here the picker then draws no
+   box. Differs from the binary since (only when out of memory). */
 void MenuItem::draw(IDisplay *display, IGraphics *graphics)
 {
   uint32 colour = getSecondaryColor();
@@ -117,8 +121,9 @@ void MenuItem::draw(IDisplay *display, IGraphics *graphics)
     if (enabled == 0)
       break;
     inset = (AEERect *)operator new[](8);
-    if (inset != (AEERect *)0x0)
-      memcpy(inset,rect,8);
+    if (inset == (AEERect *)0x0)
+      break;
+    memcpy(inset,rect,8);
     cut = 4;
     if ((flags & UI_ELEMENT_FOCUSED) != 0) {
       drawBox(1, display, graphics, rect, COLOR_SLATE_GREY, COLOR_SLATE_GREY, 4);
@@ -164,10 +169,13 @@ void MenuItem::draw(IDisplay *display, IGraphics *graphics)
    each side (IGraphics DrawTriangle; 1 pixel larger when it has no focus), with a highlight edge on each
    when it has the focus (DrawLine). A text entry: its text control's Redraw. The progress bar: a frame
    (IGraphics DrawRect) and, inside it, progressValue / progressMaximum of its width (helper f_op FO_DIV on
-   doubles; 0 / 0 while the size is not known, GAME_BUGS.md) filled with the background colour
-   (ClearRectBg). The copies are written to when the allocation failed (GAME_BUGS.md). khvcemu does not
-   implement f_op, so there the bar is always empty. Verified against the binary under emulation (unicorn,
-   callees stubbed): 3,000 cases, the same. */
+   doubles) filled with the background colour (ClearRectBg). khvcemu does not implement f_op, so there the
+   bar is always empty.
+   FIXED (GAME_BUGS.md, "The screen clear does not check its allocation", "The download bar divides 0 by 0
+   before the size is known"): the binary wrote to the copies when their allocation had failed, and divided
+   0 by 0 while progressMaximum was 0. Here nothing is drawn without the copy, a key picker without its
+   second copy has no frames, and the bar is only framed until the size is known. Differs from the binary
+   since. */
 void MenuItem::drawOverChildren(IDisplay *display, IGraphics *graphics)
 {
   AEERect *copy;
@@ -191,8 +199,9 @@ void MenuItem::drawOverChildren(IDisplay *display, IGraphics *graphics)
   double ratio;
 
   copy = (AEERect *)operator new[](8);
-  if (copy != (AEERect *)0x0)
-    memcpy(copy,rect,8);
+  if (copy == (AEERect *)0x0)
+    return;
+  memcpy(copy,rect,8);
   switch (type) {
   case 1:
   case MENU_ITEM_SOFT_KEY:
@@ -220,16 +229,17 @@ void MenuItem::drawOverChildren(IDisplay *display, IGraphics *graphics)
   case MENU_ITEM_KEY_PICKER:
     if (enabled != 0) {
       pickerCopy = (AEERect *)operator new[](8);
-      if (pickerCopy != (AEERect *)0x0)
+      if (pickerCopy != (AEERect *)0x0) {
         memcpy(pickerCopy,rect,8);
-      pickerCopy->x += 1;
-      pickerCopy->y += 1;
-      pickerCopy->dx -= 2;
-      pickerCopy->dy -= 2;
-      inner = (flags & UI_ELEMENT_FOCUSED) == 0 ? COLOR_PALE_LAVENDER : COLOR_PALE_LILAC;
-      drawBox(2, display, graphics, pickerCopy, inner, 0, 4);
-      drawBox(3, display, graphics, pickerCopy, (flags & UI_ELEMENT_FOCUSED) == 0 ? COLOR_SLATE_GREY : outer, 0, 4);
-      operator delete[](pickerCopy);
+        pickerCopy->x += 1;
+        pickerCopy->y += 1;
+        pickerCopy->dx -= 2;
+        pickerCopy->dy -= 2;
+        inner = (flags & UI_ELEMENT_FOCUSED) == 0 ? COLOR_PALE_LAVENDER : COLOR_PALE_LILAC;
+        drawBox(2, display, graphics, pickerCopy, inner, 0, 4);
+        drawBox(3, display, graphics, pickerCopy, (flags & UI_ELEMENT_FOCUSED) == 0 ? COLOR_SLATE_GREY : outer, 0, 4);
+        operator delete[](pickerCopy);
+      }
     }
     ((UIElement *)label)->primaryColor =
         *setting == AVK_UNDEFINED ? COLOR_RED : COLOR_CHARCOAL;   /* an unbound key in red */
@@ -287,6 +297,8 @@ void MenuItem::drawOverChildren(IDisplay *display, IGraphics *graphics)
     graphics->DrawRect(&frame);
     graphics->SetFillMode(1);
     ((ScreenStack *)owner)->graphicsSetColor(graphics, COLOR_SLATE_GREY, 3);
+    if (progressMaximum == 0)                     /* the size is not known yet: no 0 / 0 */
+      break;
     maximum = (double)progressMaximum;
     value = (double)progressValue;
     /* helper[37] f_op (AEEHelperFuncs +0x94): v1 in r0:r1, v2 in r2:r3, the operation at [sp]
@@ -338,7 +350,7 @@ int32 MenuItem::handleKey(int32 eventCode, int32 keyCode, int32 keyParameter)
       ((ScreenStack *)owner)->handleEvent(selectEvent);
       handled = 1;
     }
-    else if ((target = keyMap->findEntry(keyCode)) == 0) {
+    else if (keyMap == (UIList *)0x0 || (target = keyMap->findEntry(keyCode)) == 0) {
       if (listener != (ITextCtl *)0x0)
         handled = listener->HandleEvent(eventCode, keyCode, keyParameter);
     }
@@ -430,10 +442,12 @@ void MenuItem::keyPickerSetup(KeyOption *options, int32 *setting, int32 index)
    control and no image. Type 8 (key picker) starts with no selected option; types 9 and 10 (text entry)
    get a text control (IShell CreateInstance 0x01003009; GUESS: an ITextCtl) set to the item's rectangle,
    inactive, with properties 0x10000, and type 10 input mode 5; type 0xb (the download progress bar) starts
-   at 0 of 0. Then `enabled`, a key map (list_create, not checked: GAME_BUGS.md), flags 1 (bit 0; meaning
+   at 0 of 0. Then `enabled`, a key map (list_create), flags 1 (bit 0; meaning
    unknown, the focus bit 1 clear), and its unfocused colours (ui_element_handle_key with the undefined key
    0xE010). The menus make every row, button, picture and field with it (screen_stack_handle_event, menu_add_buttons).
-   Verified against the binary under emulation (unicorn, callees stubbed): 3,245 cases, the same. */
+   FIXED (GAME_BUGS.md, "A menu item's key map is not checked"): the binary used the key map without
+   testing it. The constructor is as the binary has it; ui_element_set_key_target and ui_element_handle_key
+   now pass over a missing map. */
 MenuItem::MenuItem(int32 x, int32 y, int32 width, int32 height, int32 *owner, int32 type, int32 selectEvent, uint8 enabled) : UIElement((int16)x,(int16)y,(int16)width,(int16)height,owner)   /* 0x70 bytes */
 {
   AEERect rect;

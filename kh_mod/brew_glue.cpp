@@ -293,9 +293,10 @@ int32 AEEStaticMod_New(int16 nSize, IShell *pIShell, AEEHelperFuncs *ph, IModule
    three lines centred around the middle of the screen, 10 pixels apart: "The application has failed", "and
    will close (Error %x)" with `error` in hex, "Press any key to continue"; then IDisplay Update.
    kh_OnAppStart shows it when the start fails, and the app's timer tick (app_tick) on every tick while
-   KHApp.nErr is set. Each line's wide copy is in a stack buffer, which is then passed to the helper
-   table's free (0x0010d4a0): a free of stack memory, three per draw (GAME_BUGS.md). Verified against the
-   binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+   KHApp.nErr is set. Each line's wide copy is in a stack buffer.
+   FIXED (GAME_BUGS.md, "The error screen frees stack memory"): the binary passed each stack buffer to the
+   helper table's free after drawing it (0x0010d4a0), three per draw. The free is dropped. Differs from the
+   binary since. */
 void kh_show_error(KHApp *app, int32 error)
 {
   char lines[3][40];          /* sp+0x14, +0x3c, +0x64 */
@@ -311,7 +312,6 @@ void kh_show_error(KHApp *app, int32 error)
   for (i = 0; i < 3; i++) {
     (*g_pHelperFuncs->strtowstr)(lines[i], wide[i], 0x50);
     app->a.m_pIDisplay->DrawText(0x8000, wide[i], -1, 0, top + i * 10, (const AEERect *)0x0, 0x20);
-    (*g_pHelperFuncs->free)(wide[i]);           /* a stack buffer: the binary frees it (0x0010d4a0) */
   }
   app->a.m_pIDisplay->Update(1);
   return;
@@ -453,8 +453,9 @@ void kh_OnAppStop(KHApp *pMe)
    and the screens (265); the animations get the scene (animations_set_scene) and the opening starts
    (intro_start). Done, field_8c is the text TEXT_30 as a number (string_to_float, float_to_int; 30 without
    it) and the app resumes (app_resume); else the error is shown (kh_show_error), twice when it is still
-   set, or with 257 (a World) / 258 and nErr -1 when it was cleared meanwhile. Verified against the binary
-   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+   set, or with 257 (a World) / 258 and nErr -1 when it was cleared meanwhile. A screen stack without its
+   rectangle or its list of screens also counts as failed (265), which the binary does not test (GAME_BUGS.md, "The screen stack's
+   constructor checks only its own allocation"). */
 void kh_OnAppStart(KHApp *pMe)
 {
   void *font;
@@ -534,7 +535,9 @@ void kh_OnAppStart(KHApp *pMe)
   }
   if (pMe->nErr == 0) {
     pMe->screens = new ScreenStack(pMe);
-    if (pMe->screens == (ScreenStack *)0x0)
+    if (pMe->screens == (ScreenStack *)0x0 ||
+        pMe->screens->rect == (AEERect *)0x0 ||   /* not in the binary: see screen_stack_create */
+        pMe->screens->screens == (UIList *)0x0)
       pMe->nErr = INTEGER_265;
   }
   if (pMe->nErr == 0)

@@ -23,9 +23,12 @@ CFLAGS    := $(ARCHFLAGS) -Os -std=c90 -pedantic -Wall -Wno-long-long \
              -ffunction-sections -fdata-sections -fno-asynchronous-unwind-tables -fno-unwind-tables \
              -MMD -MP -I.
 # The modules' C++: C++98 freestanding, no exceptions, no RTTI, no standard library; the compiler's own
-# soft-float and 64-bit helpers come from libgcc.
+# soft-float and 64-bit helpers come from libgcc. -fno-delete-null-pointer-checks: the engine tests `this`
+# against 0 in a few methods, as the binary does (cleanup_frame.cpp, mesh.cpp, node.cpp, random.cpp), and
+# the compiler may otherwise drop those tests.
 CXXFLAGS  := $(ARCHFLAGS) -Os -std=gnu++98 -Wall -Wno-invalid-offsetof -Wno-overloaded-virtual \
              -fno-exceptions -fno-rtti -fno-threadsafe-statics -fno-use-cxa-atexit \
+             -fno-delete-null-pointer-checks -Wno-nonnull-compare \
              -ffreestanding -fno-builtin -nostdlib -fno-common -fno-strict-aliasing \
              -fno-tree-loop-distribute-patterns -fno-jump-tables \
              -ffunction-sections -fdata-sections -fno-asynchronous-unwind-tables -fno-unwind-tables \

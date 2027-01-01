@@ -132,10 +132,12 @@ void WebRequest::parseReply(WebRequest *request)
    (Readable), reports progress every 20 reads (notify 1: bytes received, content length), and at the end
    of the data terminates it, reports it and hands it to web_request_parse_reply. An HTTP status outside
    200-299 (or no response information), or a read error, sets the 1000 ms retry timer (web_request_retry).
-   Out of memory (notify 5, 1) or no room (5, 5) is reported, and then the binary returns without freeing
-   its 1 KB buffer (only the failed grow frees it first). Written from its disassembly (0x00105e44 -
-   0x00106120). Verified against the binary under emulation (unicorn, callees stubbed): 9,000 cases, the
-   same. */
+   Out of memory (notify 5, 1) or no room (5, 5) is reported. Written from its disassembly (0x00105e44 -
+   0x00106120).
+   FIXED (GAME_BUGS.md, "The web response reader leaks its read buffer on failure"): the binary returned
+   without freeing its 1 KB buffer on those failures (only the failed grow freed it first); here the buffer
+   is freed once on every path, before the listener is told, and its own allocation is checked. Differs
+   from the binary since. */
 void WebRequest::read(WebRequest *request)
 {
   char *buffer;
@@ -147,6 +149,10 @@ void WebRequest::read(WebRequest *request)
   char *grown;
 
   buffer = (char *)(*g_pHelperFuncs->malloc)(0x400);
+  if (buffer == (char *)0x0) {
+    request->notify(5, 1, 0, 0);
+    return;
+  }
   info = request->response->GetInfo();
   if (info == (WebRespInfo *)0x0 || info->nCode < 200 || info->nCode >= 300)
     request->shell->SetTimer(1000, (PFNNOTIFY)WebRequest::retry, request);
@@ -182,10 +188,8 @@ void WebRequest::read(WebRequest *request)
       else {
         if (request->received + count > request->dataSize) {
           grown = (char *)(*g_pHelperFuncs->realloc)(request->data, request->dataSize + 0x400);
-          if (grown == (char *)0x0) {
-            (*g_pHelperFuncs->free)(buffer);
+          if (grown == (char *)0x0)
             reason = 1;
-          }
           else {
             request->data = grown;
             request->dataSize = request->dataSize + 0x400;
@@ -203,11 +207,9 @@ void WebRequest::read(WebRequest *request)
       }
     }
   }
-  if (reason != 0) {
+  (*g_pHelperFuncs->free)(buffer);
+  if (reason != 0)
     request->notify(5, reason, 0, 0);
-    return;
-  }
-  (*g_pHelperFuncs->free)(buffer);                /* the binary's tail call (0x00106120) */
 }
 
 /* ==== 0x00106130  (file offset 0x06130)  web_request_download ======================================== */
@@ -216,19 +218,24 @@ void WebRequest::read(WebRequest *request)
    (?f=<file>.dat&uid=<userId>&aid=KH&t=<time>; userId "" when 0) and starts the counts at 0; then the URL
    is the base URL with &s=<position>, the retry timer is cancelled and the IWeb asked for the response
    (web_request_read reads it). Needs the IFileMgr it creates and the IWeb, else tells the listener (5, 3).
-   State 3: downloading. Verified against the binary under emulation (unicorn, callees stubbed): 3,000
-   cases, the same. */
+   State 3: downloading.
+   FIXED with the retry (GAME_BUGS.md, "The web request's retry never retries"), which calls this again:
+   the IFileMgr is created only when the request has none (the binary created another one each call and
+   lost the first), and the base URL is rebuilt only when a file name is given (the retry passes none, so a
+   retry from position 0 keeps it; the binary would have built it from the old URL). Differs from the
+   binary since. */
 void WebRequest::download(char *fileName, int32 position, char *userId, int32 time)
 {
   char *file;
 
   state = 3;
-  shell->CreateInstance(AEECLSID_FILEMGR_VALUE, (void **)&fileMgr);
+  if (fileMgr == (IFileMgr *)0x0)
+    shell->CreateInstance(AEECLSID_FILEMGR_VALUE, (void **)&fileMgr);
   if (fileMgr == (IFileMgr *)0x0 || web == (IWeb *)0x0) {
     notify(5, 3, 0, 0);
     return;
   }
-  if (position == 0) {
+  if (position == 0 && fileName != (char *)0x0) {
     if (baseUrl != (char *)0x0)
       operator delete[](baseUrl);
     baseUrl = (char *)0x0;
@@ -384,24 +391,26 @@ void WebRequest::postRank(int32 state, char *userId, int32 score, char *levelId,
 
 /* ==== 0x001091FC  (file offset 0x091FC)  web_request_retry =========================================== */
 /* GUESS: name. The retry timer (set by web_request_read when the server does not answer or the read fails,
-   1000 ms): meant to send the download again from the bytes already received, at most 3 times (state 3),
-   and to report a failure after that (notify 5, 4). But it starts with web_request_cancel, which sets the
-   state to 1, so the state is never 3 when it is tested (0x0010920c) and the binary always takes the
-   second branch: the buffers are freed and the listener told (5, 4, 0). The first branch is written as the
-   binary has it. Verified against the binary under emulation (unicorn, callees stubbed): 973 cases, the
-   same. */
+   1000 ms): sends a download (state 3) again from the bytes already received, at most 3 times, telling the
+   listener each time (notify 3), and gives up after that (notify 4); a failed ranking request frees its
+   buffers and reports the failure (notify 5, 4).
+   FIXED (GAME_BUGS.md, "The web request's retry never retries"): the binary tested the state after
+   web_request_cancel had set it to 1 (0x0010920c), so it always took the second branch and one failed read
+   ended a download. Here the state is read before the cancel. The resend passes no file name (see
+   web_request_download). Differs from the binary since. */
 void WebRequest::retry(WebRequest *request)
 {
   int32 event;
   int32 value;
   int32 detail;
+  int32 state = request->state;                   /* before the cancel sets it to 1 */
 
   request->cancel(request);
-  if (request->state == 3) {
+  if (state == 3) {
     if (request->retries < 3) {
       request->retries++;
       request->notify(3, request->retries, 3, 0);
-      request->download(request->url, request->received, (char *)0x0, request->app->progress->playTime);
+      request->download((char *)0x0, request->received, (char *)0x0, request->app->progress->playTime);
       return;
     }
     request->retries = -1;
@@ -424,11 +433,12 @@ void WebRequest::retry(WebRequest *request)
    prefix; GUESS: a directory left empty) followed by `name`; an existing file is opened (IFileMgr
    OpenFile, _OFM_READWRITE) and emptied (IFile Truncate 0), else it is created (_OFM_CREATE); `size` bytes
    of `data` are written (IFile Write) and the file released. Returns the web event: 2 done, or 5 when the
-   file cannot be opened or nothing was written. Only a write of 0 bytes counts as failed: a short write
-   passes, and an empty file fails; the path's allocation is not checked (GAME_BUGS.md). `caller` and
-   `request` are the same request (web_request_parse_reply); the file manager is the caller's, `request` is
-   not read. Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same.
-   */
+   file cannot be opened or not all of it was written. `caller` and `request` are the same request
+   (web_request_parse_reply); the file manager is the caller's, `request` is not read.
+   FIXED (GAME_BUGS.md, "A downloaded file cut short counts as saved", "The download's file writers do not
+   check their allocations"): the binary failed only on a write of 0 bytes, so a short write passed and an
+   empty file failed, and it did not check the path's allocation. Here the write must be `size` bytes and a
+   failed allocation gives event 5. Differs from the binary since. */
 int32 WebRequest::downloadWriteFile(WebRequest *request, const char *name, uint32 size, const void *data)
 {
   int32 event = 2;
@@ -438,6 +448,8 @@ int32 WebRequest::downloadWriteFile(WebRequest *request, const char *name, uint3
 
   prefixLength = (*g_pHelperFuncs->strlen)(STRING_EMPTY);
   path = (char *)(*g_pHelperFuncs->malloc)(prefixLength + (*g_pHelperFuncs->strlen)(name) + 1);
+  if (path == (char *)0x0)
+    return 5;
   (*g_pHelperFuncs->strcpy)(path, STRING_EMPTY);
   (*g_pHelperFuncs->strcat)(path, name);
   file = fileMgr->OpenFile(path, 2);   /* _OFM_READWRITE */
@@ -448,7 +460,7 @@ int32 WebRequest::downloadWriteFile(WebRequest *request, const char *name, uint3
   if (file == (IFile *)0x0)
     event = 5;
   else {
-    if (file->Write(data, size) == 0)
+    if (file->Write(data, size) != size)
       event = 5;
     file->Release();
   }
@@ -471,10 +483,12 @@ void WebRequest::notify(int32 event, int32 value, int32 detail, int32 extra)
 /* GUESS: names. Saves the files of a downloaded bundle, the rest of a "*d" reply
    (web_request_parse_reply): a count byte, then for each file a name length byte, the name, 4 bytes that
    are skipped, the size as a big-endian word and the data. Each name is copied into a block of its own
-   (malloc, strncpy, a terminator; not checked) and the file written with download_write_file; the first
-   event other than 2 (done) stops the loop. Returns the last file's event, which becomes the reply's; with
-   no files r9 is returned as the caller left it (GAME_BUGS.md). Verified against the binary under
-   emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+   (malloc, strncpy, a terminator) and the file written with download_write_file; the first event other
+   than 2 (done) stops the loop. Returns the last file's event, which becomes the reply's.
+   FIXED (GAME_BUGS.md, "A bundle with no files reports a garbage event", "The download's file writers do
+   not check their allocations"): the binary returned r9 as its caller left it for a bundle with no files,
+   and did not check the name's allocation. Here an empty bundle is done (event 2) and a failed allocation
+   gives event 5. Differs from the binary since. */
 int32 WebRequest::downloadSaveFiles(WebRequest *request, const uint8 *bundle)
 {
   int32 count = bundle[0];
@@ -483,11 +497,13 @@ int32 WebRequest::downloadSaveFiles(WebRequest *request, const uint8 *bundle)
   int32 nameLength;
   int32 size;
   char *name;
-  int32 event;   /* r9: never set when the count is 0, the binary then returns r9 as the caller left it */
+  int32 event = 2;                                /* done, also for a bundle with no files */
 
   for (i = 0; i < count; i++) {
     nameLength = bundle[position];
     name = (char *)(*g_pHelperFuncs->malloc)(nameLength + 1);
+    if (name == (char *)0x0)
+      return 5;
     (*g_pHelperFuncs->strncpy)(name, (const char *)bundle + position + 1, nameLength);
     name[nameLength] = 0;
     position += 1 + nameLength;                 /* then 4 bytes not read */

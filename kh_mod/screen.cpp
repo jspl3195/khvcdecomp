@@ -29,9 +29,11 @@ Screen::~Screen()
    IGraphics' background colour (ClearRectBg): the whole screen in purple grey, then, above the bottom 15%
    of the display height, a grey lilac border 2% of the display width in from the screen's sides and top,
    and 2% further in the window itself in frameFillColor (pale lavender from screen_create). An unframed
-   screen draws nothing. The rectangle is a heap copy of the screen's; its allocation is only checked
-   before the copy (GAME_BUGS.md). `display` is not read. Ends in a tail jump to helper_free (0x00106f9c).
-   Verified against the binary under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+   screen draws nothing. The rectangle is a heap copy of the screen's. `display` is not read. Ends in a tail
+   jump to helper_free (0x00106f9c).
+   FIXED (GAME_BUGS.md, "The framed screen's draw method checks its allocation only for the copy"): the
+   binary skipped only the memcpy when the allocation failed and then wrote through the pointer. Here
+   nothing is drawn then. Differs from the binary since (only when out of memory). */
 void Screen::draw(IDisplay *display, IGraphics *graphics)
 {
   ScreenStack *stack = (ScreenStack *)owner;
@@ -42,8 +44,9 @@ void Screen::draw(IDisplay *display, IGraphics *graphics)
   if (framed == 0)
     return;
   frame = (AEERect *)operator new[](8);
-  if (frame != (AEERect *)0x0)
-    memcpy(frame,rect,8);
+  if (frame == (AEERect *)0x0)
+    return;
+  memcpy(frame,rect,8);
   stack->graphicsSetColor(graphics, COLOR_PURPLE_GREY, 3);
   graphics->ClearRectBg(frame);
   frame->dy -= (int16)stack->scale(150, 1);    /* the bottom 15% of the display */
@@ -186,9 +189,10 @@ Screen::Screen(ScreenStack *stack, uint8 framed) : UIElement(0,0,stack->rect->dx
    memcpy), sets the screen stack's IGraphics background to 0 (graphics_set_color, which 3) and fills the
    copy with it (IGraphics ClearRectBg), then frees the copy (the binary's tail jump to helper_free at
    0x0010ea60). The screens are the display's size, so the HUD's covers the whole view; every caller passes
-   the HUD (KHApp.hud). The copy is not checked: when the allocation fails, ClearRectBg gets no rectangle
-   (GAME_BUGS.md). Verified against the binary under emulation (unicorn, callees stubbed): 781 cases, the
-   same. */
+   the HUD (KHApp.hud).
+   FIXED (GAME_BUGS.md, "The screen clear does not check its allocation"): in the binary ClearRectBg got no
+   rectangle when the allocation failed. Here it then gets the screen's own rectangle. Differs from the
+   binary since (only when out of memory). */
 void Screen::clear()
 {
   AEERect *rect = (AEERect *)operator new[](8);
@@ -196,7 +200,7 @@ void Screen::clear()
   if (rect != (AEERect *)0x0)
     memcpy(rect,this->rect,8);
   app->screens->graphicsSetColor(app->screens->graphics, 0, 3);
-  app->screens->graphics->ClearRectBg(rect);
+  app->screens->graphics->ClearRectBg(rect != (AEERect *)0x0 ? rect : this->rect);
   operator delete[](rect);
   return;
 }
