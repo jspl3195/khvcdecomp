@@ -1699,9 +1699,9 @@ public:
     int32 field_264;                   /* +0x264 */
     int32 field_268;                   /* +0x268 */
     int32 field_26c;                   /* +0x26c */
-    uint32 field_270;                  /* +0x270 */
-    uint32 field_274;                  /* +0x274 */
-    uint32 field_278;                  /* +0x278 */
+    int32  field_270;                  /* +0x270 */
+    int32  field_274;                  /* +0x274 */
+    int32  field_278;                  /* +0x278 */
     uint8 *pixels;                     /* +0x27c */
     int32 field_280;                   /* +0x280 */
     int32 field_284;                   /* +0x284 */

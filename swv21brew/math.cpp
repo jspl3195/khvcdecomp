@@ -525,10 +525,10 @@ double Math::polynomial(const double *table, int32 count, double x)
    Fog): 1.0 for x == 0 (swv_fcmp_a), 0 below -88.0 (swv_fcmp_c), the largest float 0x7f7fffff above 88.0
    (swv_fcmp_b); else 2^(x log2 e): t = x times log2 e (0x3fb8aa3b), n its integer part (swv_ffix), f = t -
    n - 0.5 (swv_fflt, swv_frsb, swv_fsub), and with f2 = f^2 the rational form 2^(f + 0.5) = sqrt 2 (Q + P)
-   / (Q - P), P = f ((60.6149 f2 + 30287.0) f2 + 2080384.4) and Q = ((f2 + 1749.29) f2 + 327682.0) f2 +
+   / (Q - P), P = f ((60.6149 f2 + 30287.0) f2 + 2080384.4) and Q = ((f2 + 1749.29) f2 + 327725.16) f2 +
    6002720.5 (GUESS: Hart et al.'s Computer Approximations' 2^x pair; swv_fmul, swv_fadd, swv_frdiv); then
    n added to that result's exponent field: 0 when it comes to less than 1, 0x7f7fffff above 254. The
-   literal words at 0x0102f3bc .. 0x0102f3d0 are single floats (0x7f7fffff, log2 e, 6002720.5, 327682.0,
+   literal words at 0x0102f3bc .. 0x0102f3d0 are single floats (0x7f7fffff, log2 e, 6002720.5, 327725.16,
    1749.29), not the two doubles an earlier reading had. Callers: swvRenderer_DrawSprite3D and
    swvRenderer_DrawSubmesh (each vertex's fog). Evidence: 0x0102f264 - 0x0102f3b0 (`bl 0x0103f428` / `moveq
    r0, #0x3f800000`, `bl 0x0103f59c` / `movlo r0, r7`, `bl 0x0103f534` / `ldrhi r0` 0x7f7fffff, `ldr r1,

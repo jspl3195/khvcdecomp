@@ -53,7 +53,9 @@ Camera::~Camera()
    FIXED (GAME_BUGS.md, "The wall check pulls the camera in only flat"): the binary worked out the
    pulled-in point for x, y and z (0x0010e3ac - 0x0010e3d4) but stored only x and y, so z kept the planned
    height and the point was off the ray. Here z is stored too. GUESS: that the source meant it; the camera
-   can now sit lower or higher near walls than in the original. Differs from the binary since. */
+   can now sit lower or higher near walls than in the original. Differs from the binary since.
+   FIXED (GAME_BUGS.md, "A camera that stands still reads an unset byte"): `hit` is cleared before the
+   pick, which the engine refuses when the direction is 0. */
 void Camera::avoidWalls(float *from, float *to)
 {
   ISwerveObject *root;
@@ -75,6 +77,7 @@ void Camera::avoidWalls(float *from, float *to)
   if (field_204 == (ISwerveObject *)0x0)
     return;
   root = ((Game *)app->pGame)->root;
+  hit[0] = 0;   /* a refused pick does not write it */
   ((ISwerveGroup *)root)->Pick(1, origin, direction, field_204, hit);
   if (hit[0] == 0)
     return;

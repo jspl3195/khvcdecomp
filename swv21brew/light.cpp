@@ -129,7 +129,7 @@ void Light::specularTerm(int32 *vertex, const int32 *direction, int32 factor)
     half[i] = direction[i] - eye[i];
   if (cachedNodeToWorldMatrix.flags != 0) {
     for (i = 0; i < 3; i++)
-      term[i] = Math::floatBits(-(&normal->x)[i]);
+      term[i] = -((const int32 *)normal)[i];
     normal = (Vec3 *)term;
   }
   dot = (int32)(uint32)swv::vec3DotFixed((const Vec3 *)half, normal);

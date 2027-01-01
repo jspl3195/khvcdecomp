@@ -218,7 +218,7 @@ void RendererLight::omniTerm(RendererLight *light, int32 *vertex)
     toLight[i] = ((int32 *)&light->field_28)[i] - position[i];
   if (light->backSide != 0) {
     for (i = 0; i < 3; i++)
-      term[i] = Math::floatBits(-(&normal->x)[i]);
+      term[i] = -((const int32 *)normal)[i];
     normal = (Vec3 *)term;
   }
   dot = (int32)(uint32)swv::vec3DotFixed(normal, (const Vec3 *)toLight);
@@ -296,7 +296,7 @@ void RendererLight::directionalTerm(RendererLight *light, int32 *vertex)
     normal = (Vec3 *)(*(const int32 **)(vertex + 17));
     if (light->backSide != 0) {
       for (i = 0; i < 3; i++)
-        vector[i] = Math::floatBits(-(&normal->x)[i]);
+        vector[i] = -((const int32 *)normal)[i];
       normal = (Vec3 *)vector;
     }
     dot = (int32)(uint32)swv::vec3DotFixed(normal, &light->field_1c);
@@ -376,7 +376,7 @@ void RendererLight::spotTerm(RendererLight *light, int32 *vertex)
     toLight[i] = ((int32 *)&light->field_28)[i] - position[i];
   if (light->backSide != 0) {
     for (i = 0; i < 3; i++)
-      term[i] = Math::floatBits(-(&normal->x)[i]);
+      term[i] = -((const int32 *)normal)[i];
     normal = (Vec3 *)term;
   }
   dot = (int32)(uint32)swv::vec3DotFixed(normal, (const Vec3 *)toLight);

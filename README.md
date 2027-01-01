@@ -2,9 +2,11 @@
 
 A decompilation of KH V-CAST, the BREW game, into C++.
 
-This repository contains no game assets, only C++ (and, for zlib and libpng, C) reconstructed from the game's machine code. The code was decompiled with [Ghidra](https://github.com/nationalsecurityagency/ghidra) and AI tools. Function names and types are recovered over time; a `GUESS:` comment marks a name or meaning that is inferred, not certain. The code builds into working BREW modules with the GNU ARM toolchain (see [Building](#building)); it has not been built against the BREW SDK, and the build is a functional reconstruction, not a byte-identical one. The bugs found in the game's own code are fixed here, so in those places the rebuilt game does not behave as the original: see [Game bugs](#game-bugs).
+This repository contains no game assets, only C++ (and, for zlib and libpng, C) reconstructed from the game's machine code. The decompilation was made with the help of AI, working on the output of [Ghidra](https://github.com/nationalsecurityagency/ghidra). Function names and types are recovered over time; a `GUESS:` comment marks a name or meaning that is inferred, not certain. The code builds into working BREW modules with the GNU ARM toolchain (see [Building](#building)); it has not been built against the BREW SDK, and the build is a functional reconstruction, not a byte-identical one. The bugs found in the game's own code are fixed here, so in those places the rebuilt game does not behave as the original: see [Game bugs](#game-bugs).
 
-This work was possible thanks to [khvcemu](https://github.com/khrecast/khvcemu).
+**The decompilation is still a work in progress.**
+
+Many thanks to [khvcemu](https://github.com/khrecast/khvcemu) for its precious inputs, which made this work possible.
 
 ## Contents
 
@@ -126,7 +128,7 @@ make clean
 
 ## Game bugs
 
-`GAME_BUGS.md` lists 46 bugs in kh.mod's own code, found while decompiling it: unchecked allocations, leaks, a dangling pointer, frees of stack memory, divisions by zero, and logic slips. All are fixed in the C++: each function says so in a `FIXED (GAME_BUGS.md, "<title>")` comment, and each entry of the list has a *Status* line. The original binary is described in the entries; it is not changed.
+`GAME_BUGS.md` lists 48 bugs in kh.mod's own code, found while decompiling it: unchecked allocations, leaks, a dangling pointer, frees of stack memory, divisions by zero, and logic slips. All are fixed in the C++: each function says so in a `FIXED (GAME_BUGS.md, "<title>")` comment, and each entry of the list has a *Status* line. The original binary is described in the entries; it is not changed.
 
 Three fixes rest on a guess about what the source meant, and change how the game plays:
 
@@ -138,7 +140,8 @@ Harness rounds that differ from the binary since the fixes, each checked by hand
 
 | Round | Function | Difference |
 |---|---|---|
-| `k4` | `Camera::avoidWalls` | stores the pulled-in z |
+| `k4` | `Camera::avoidWalls` | stores the pulled-in z; clears the hit byte before the pick |
+| `k8` | `Game::getSurfaceHeight` | sets `*found` with a script's terrain level |
 | `k11` | `Progress::settingsSave` | a 0x100-byte buffer instead of 0x40 |
 | `k17` | `Progress::recordsLoad`, `settingsLoad` | return when the buffer cannot be allocated; the settings buffer's size |
 | `k18` | `SoundSet::SoundSet` | the count is the number of entries made |
@@ -147,10 +150,19 @@ Harness rounds that differ from the binary since the fixes, each checked by hand
 | `k80`, `k80b` | `kh_OnAppStart` | error 265 when the screen stack has no rectangle (the round's stubbed constructor gives none) |
 | `k85` | `ScriptCommand::run` | ifVar parses its left number from the first word |
 
+`k46` also reports 1 of its 3,000 cases, which is not a difference in the code: the word already holds ARM's default NaN (0x7fc00000), and the host build writes x86's (0xffc00000) over it, which the harness counts as a change.
+
 The other fixed functions have no round configuration; the logic fixes among them were checked by calling the original and the rebuilt function under emulation with the same input (string split, enemy walk, enemy hit, turn direction, outer sphere, play time, status flags, boss marker, web retry, trigger angle).
+
+## Limits
+
+Both come from the original program:
+
+- **Maximum internal resolution: 1024x1024 px.** The 3D engine draws into a viewport of at most 1024 by 1024 pixels (`Graphics3D::setViewport` refuses a larger one, and a larger render target is clamped).
+- **Frame rate capped at 25 fps.** The game runs one tick every 40 ms (`KHApp::tick`).
 
 ## Status
 
-Both modules build and run: title and first level load with no CPU fault in all three mixes, and the engine's title and first-level frames are pixel-identical to the original engine's. The kh.mod harness rounds report the same results as the binary, except the nine listed under [Game bugs](#game-bugs).
+Both modules build and run: title and first level load with no CPU fault in all three mixes, and the engine's title and first-level frames are pixel-identical to the original engine's. The kh.mod harness rounds report the same results as the binary, except the ten listed under [Game bugs](#game-bugs).
 
 Many of kh.mod's functions still read as Ghidra's output with renamed constants and comments.

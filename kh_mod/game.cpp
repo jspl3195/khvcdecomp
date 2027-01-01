@@ -287,7 +287,9 @@ void Game::extendBounds(ISwerveObject *node, float *minimum, float *maximum, int
    that height and z (level_object_get_surface with `radius`: a shape's top for the ground, its bottom for
    the ceiling). *found tells whether anything was found. The compares leave their result in the flags
    (`blo` / `bhs` / `bls` at 0x001143b8 - 0x00114400), written after the comma. Verified against the binary
-   under emulation (unicorn, callees stubbed): 3,000 cases, the same. */
+   under emulation (unicorn, callees stubbed): 3,000 cases, the same.
+   FIXED (GAME_BUGS.md, "A script's terrain level is returned without saying it was found"): *found is set
+   with the terrain level. Differs from the binary since. */
 float Game::getSurfaceHeight(float x, float y, float z, float direction, int32 *found, int32 useTerrainLevel, float radius, int32 withObjects)
 {
   ISwerveObject *ray;
@@ -301,8 +303,10 @@ float Game::getSurfaceHeight(float x, float y, float z, float direction, int32 *
   LevelObject *object;
   int32 i;
 
-  if (useTerrainLevel != 0 && terrainLevelSet != 0)
+  if (useTerrainLevel != 0 && terrainLevelSet != 0) {
+    *found = 1;
     return terrainLevel;
+  }
   height = (direction * 999999.0f);
   *found = 0;
   if (app->pSwerve->CreateObject(SWV_RAYINTERSECTION, (void **)&ray)

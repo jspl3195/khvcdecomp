@@ -923,16 +923,16 @@ int32 matrix4Classify(Matrix4 *matrix)
   int32 diagonal;
   int32 unit;
 
-  if ((value = Math::fabsf(matrix->m[3]), value > epsilon)
-      || (value = Math::fabsf(matrix->m[7]), value > epsilon)
-      || (value = Math::fabsf(matrix->m[11]), value > epsilon)
-      || (value = Math::fabsf((matrix->m[15] - 1.0f)), value > epsilon)) {
+  if ((value = Math::fabsf(matrix->m[3]), !(value <= epsilon))
+      || (value = Math::fabsf(matrix->m[7]), !(value <= epsilon))
+      || (value = Math::fabsf(matrix->m[11]), !(value <= epsilon))
+      || (value = Math::fabsf((matrix->m[15] - 1.0f)), !(value <= epsilon))) {
     matrix->flags = 1;
     return 1;
   }
   translated = (value = Math::fabsf(matrix->m[12]), Math::floatBits(value) <= 0x7f800000 && value > epsilon) || (value = Math::fabsf(matrix->m[13]), Math::floatBits(value) <= 0x7f800000 && value > epsilon) || (value = Math::fabsf(matrix->m[14]), Math::floatBits(value) <= 0x7f800000 && value > epsilon);
-  diagonal = !((value = Math::fabsf(matrix->m[1]), value > epsilon) || (value = Math::fabsf(matrix->m[2]), value > epsilon) || (value = Math::fabsf(matrix->m[4]), value > epsilon) || (value = Math::fabsf(matrix->m[6]), value > epsilon) || (value = Math::fabsf(matrix->m[8]), value > epsilon) || (value = Math::fabsf(matrix->m[9]), value > epsilon));
-  unit = !((value = Math::fabsf((matrix->m[0] - 1.0f)), value > epsilon) || (value = Math::fabsf((matrix->m[5] - 1.0f)), value > epsilon) || (value = Math::fabsf((matrix->m[10] - 1.0f)), value > epsilon));
+  diagonal = !((value = Math::fabsf(matrix->m[1]), !(value <= epsilon)) || (value = Math::fabsf(matrix->m[2]), !(value <= epsilon)) || (value = Math::fabsf(matrix->m[4]), !(value <= epsilon)) || (value = Math::fabsf(matrix->m[6]), !(value <= epsilon)) || (value = Math::fabsf(matrix->m[8]), !(value <= epsilon)) || (value = Math::fabsf(matrix->m[9]), !(value <= epsilon)));
+  unit = !((value = Math::fabsf((matrix->m[0] - 1.0f)), !(value <= epsilon)) || (value = Math::fabsf((matrix->m[5] - 1.0f)), !(value <= epsilon)) || (value = Math::fabsf((matrix->m[10] - 1.0f)), !(value <= epsilon)));
   if (translated)
     matrix->flags = diagonal && unit ? 0x13 : 3;
   else if (!diagonal)
@@ -1086,9 +1086,9 @@ void colourFromFloats(uint8 *colour, float red, float green, float blue)
 /* ==== 0x01022C5C  (file offset 0x22C5C)  swvFixedMatrix_FromFloat ==================================== */
 /* GUESS: name. Makes an engine fixed-point matrix (0x50 bytes, swv_types.h; swvVertexStage_BuildMatrices
    keeps them at a vertex stage's +0xe4) from the float matrix matrix (a 4x4 by columns, [12] .. [15] the
-   translation column, [16] the classification word) for positions of up to bits bits. For each row: the
-   sum of the magnitudes of its three linear entries times 2^bits (range, swv_fflt) and half that times
-   2^-16 (0x37800000, GUESS: the half extent of the transformed box), and the row's translation. With
+   translation column, [16] the classification word) for positions below bits (the caller passes its bound
+   + 1). For each row: the sum of the magnitudes of its three linear entries times bits made a float
+   (range, swv_fflt) and half that times 2^-16 (0x37800000, GUESS: the half extent of the transformed box), and the row's translation. With
    testVisible: the box is hidden when for any of x, y, z its low end (translation - half, swv_fsub) is
    above w (w's half + translation) or its high end (translation + half) below -w (swv_fcmp_b, FLOAT_GT):
    the clip volume test; then 0 is returned at once with stopIfHidden (no matrix made), else the result
@@ -2152,7 +2152,7 @@ float *quaternionFromMatrix(float *quaternion, const Matrix4 *matrix)
 /* ==== 0x01028344  (file offset 0x28344)  swvQuaternion_SetAngleAxis ================================== */
 /* GUESS: name. The quaternion of a rotation by angle (radians, float bits) about axis (3 floats): for a
    NULL quaternion a new one of 16 bytes (helper_malloc; NULL returned when that fails); the half angle
-   (angle times 2^28 times 2^-29, two swv_fmul) made a double (swv_f2d), w its cosine and the axis, copied
+   (angle times 2^29 times 2^-30, two swv_fmul) made a double (swv_f2d), w its cosine and the axis, copied
    and normalized (swv_Vec3NormalizeFloat), times its sine (math_sin / math_cos, each made a float by
    swv_d2f); returns the quaternion (x, y, z, w). Used by JSR-184 1.1, Transform.postRotate
    (swvTransform_PostRotate), the Transformable orientation setters and the M3G reader's orientation.
@@ -2754,10 +2754,8 @@ int32 safeDivide(int32 dividend, int32 divisor)
    swv_rt_div0 hooked): 1,000,000 cases, the same; the binary's quotients all exact. */
 int64 safeDivide64(uint32 aLow, int32 aHigh, uint32 bLow, int32 bHigh)
 {
-  int64 result;
-
   if ((uint32)bHigh == ZERO_DOUBLE_HIGH_WORD && bLow == ZERO_DOUBLE_LOW_WORD)
-    return result;
+    return 0x7fffffffffffffffLL;
   return ((long long)Math::fromHalves(aHigh, aLow) / (long long)Math::fromHalves(bHigh, bLow));
 }
 

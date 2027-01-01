@@ -602,3 +602,27 @@ C++ methods (`WebRequest::retry`), and each function's banner comment carries it
   closed before that, the improvement is lost; a first score for a level is saved at once.
 - **Status in khvcdecomp:** fixed: the level summary saves the records after it stores the new best, not
   before.
+
+## A camera that stands still reads an unset byte (small)
+
+- **Where:** `camera_avoid_walls` (0x0010e280), called by `camera_update` on every frame.
+- **What it does:** it casts a ray from the camera's position toward its next one (`Group.pick`) and tests a
+  byte on its stack that the pick sets when it hits. When the camera does not move the direction is 0; the
+  engine refuses such a ray and returns an error without writing the byte, and the error is not looked at. So
+  the test reads whatever the stack held.
+- **Effect:** when the byte happens not to be 0, the distance of an earlier hit is used and the yaw is worked
+  out again from the positions, which can turn the camera by under 0.001 degrees and change a few pixels. Seen in 2
+  of 14 random plays of 75 seconds.
+- **Likely intent:** no hit.
+- **Status in khvcdecomp:** fixed: `Camera::avoidWalls` clears the byte before the pick.
+
+## A script's terrain level is returned without saying it was found (possible)
+
+- **Where:** `game_get_surface_height` (0x00114240), asked for the ground with `useTerrainLevel` by
+  `character_*` (the climb and fall), `motion_entity_begin_move_to` and two script commands.
+- **What it does:** when a script has set a terrain level it returns that level at once, before `*found` is
+  written. Its callers then test their own `found`, which they never set.
+- **Effect:** whether the level counts as ground depends on what the stack held. It only happens in a level
+  whose script sets a terrain level. Found by reading and by random tests; not seen in play.
+- **Likely intent:** the level is the ground.
+- **Status in khvcdecomp:** fixed: `Game::getSurfaceHeight` sets `*found` with the terrain level.

@@ -182,9 +182,9 @@ int32 VertexArray::updateBounds()
     componentMaximum[2] = -65535;
     componentMaximum[1] = -65535;
     componentMaximum[0] = -65535;
-    componentMinimum[2] = -65535 >> 16;
-    componentMinimum[1] = -65535 >> 16;
-    componentMinimum[0] = -65535 >> 16;
+    componentMinimum[2] = 65535;
+    componentMinimum[1] = 65535;
+    componentMinimum[0] = 65535;
     for (i = 0; i < componentsPerVertex * vertexCount; i++) {
       if (bytesPerComponent == 1)
         value = ((const int8 *)field_28.items)[i];
